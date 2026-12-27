@@ -1505,20 +1505,24 @@ export function* landmarkSteps({
   // 빠진 충돌 외곽 받기(collF 1 → 받는 중 2 → 다 받으면 3). 실패하면 10초 뒤 다시. 받으면 충돌 상자를 만들고, near GLB가 기다리고 있으면(e.fitMs) 맞춤 시작
   function loadColl(e, now) {
     e.collF = 2;
-    return e.collP = readLandmarkColl(e.id, e.collG).then(c => {
+    const install = c => {
       if (disposed) return;
       e.coll = c; e.collF = 3;
       const f = e.footprints = buildLandmarkFootprints(e, e.y);
-      footprints.push(...f); coll?.addExtra(f);
+      coll?.addExtra(f);
       // The walking camera caches nearby walls by list identity.
       if (coll && e.viewColl) coll.viewWalls = viewWalls = viewWalls.concat(sightFaces(e));
       if (e.fitMs && !e.fit && e.nearLoaded) tryFit(e, e.nearGen);
-    }).catch(err => { if (disposed) return; e.collF = 1; e.collRetry = now + 10000; e.collErr = String(err?.message || err); });
+    };
+    // The packed source survives a long trip. Rebuild from it before this
+    // frame's first ray or footstep, without another fetch or decode.
+    if (e.coll) return install(e.coll);
+    return e.collP = readLandmarkColl(e.id, e.collG).then(install).catch(err => { if (disposed) return; e.collF = 1; e.collRetry = now + 10000; e.collErr = String(err?.message || err); });
   }
   function tryFit(e, gen) {
     if (e.fitPending) return;
     // 충돌 외곽을 아직 받는 중이면 e.fitMs를 남겨 두고 기다림(loadColl 또는 update가 다시 부름)
-    if (!(e.coll?.length > 1)) { e.fitErr = e.collF ? 'coll loading (data/lm-coll)' : 'coll < 2'; return; }
+    if ((e.collF && e.collF < 3) || !(e.coll?.length > 1)) { e.fitErr = e.collF ? 'coll loading (data/lm-coll)' : 'coll < 2'; return; }
     e.fitPending = true;
     groundFit().then(G => {
       if (disposed || gen !== e.nearGen || !e.fitMs) { e.fitPending = false; return; }
@@ -1706,7 +1710,7 @@ export function* landmarkSteps({
     fitTick++;
     screenTime.value = elapsed;
     if (disposed || !pos) return;
-    let frustum = null;
+    let frustum = null, stale, wallBudget = 384;
     if (camera?.isCamera) {
       if (zeroHitch) {
         frustum = zeroHitch.updateFrustum(camera);
@@ -1732,12 +1736,33 @@ export function* landmarkSteps({
       else if(!pendingPalace && e.nearLoaded && Math.abs(e.x)<2200 && Math.abs(e.z)<2300) loadPalace();
       const distanceSquared = dx * dx + dz * dz;
       const nr = e.nearRadius * k, isNear = distanceSquared < nr * nr;
-      if (e.collF === 1 && distanceSquared < (e.nearRadius + 1500) ** 2 && !(e.collRetry > now)) loadColl(e, now);
+      // A return to the centre can wake 12,000 walls. Never defer the
+      // player's surroundings. Spread only cached, distant rebuilds.
+      if (e.collF === 1 && distanceSquared < (e.nearRadius + 1500) ** 2 && !(e.collRetry > now) &&
+          (!e.coll || wallBudget > 0 || distanceSquared < (e.boundR + 200) ** 2)) {
+        if (e.coll) wallBudget -= e.coll.length;
+        loadColl(e, now);
+      }
 
-      const pre = nr + e.pre;
+      const pre = nr + e.pre, evictR = pre + e.ev;
+      const outer = Math.max(evictR, e.nearRadius + 3000);
+      // A player can cross the outline prefetch ring without ever seeing
+      // the near model. Retire its walls even if no GLB was loaded.
+      if (e.collF === 3 && distanceSquared > outer * outer && !e.fitPending && coll?.removeExtra) {
+        // Change the list identity only if this entrance contributed
+        // camera walls. A canopy may have an independent, permanent outline.
+        if (e.viewColl) coll.viewWalls = viewWalls = viewWalls.filter(w => !e.footprints.includes(w));
+        (stale ??= []).push(...e.footprints);
+        e.footprints = [];
+        e.collF = 1;
+      }
       const far = e.farMesh;
       if (!e.nearPromise && distanceSquared >= pre * pre) {
-        const d = Math.sqrt(distanceSquared), r = Math.min(d - pre, e.collF === 1 || e.collF === 2 ? d - e.nearRadius - 1500 : 1e9, far ? Math.abs(d - e.farRadius) : 1e9) - 1;
+        const d = Math.sqrt(distanceSquared);
+        // Do not sleep across either boundary or a late response.
+        const walls = !e.collF ? Infinity : e.collF === 3 ? outer - d :
+          e.collF === 2 ? 0 : d - e.nearRadius - 1500;
+        const r = Math.min(d - pre, walls, far ? Math.abs(d - e.farRadius) : Infinity) - 1;
         if (r > 0) { SR[i] = r; SX[i] = px; SZ[i] = pz; e._li = i; }
         if (!far) continue;
         const s = SS[i] ??= new THREE.Sphere();
@@ -1795,7 +1820,6 @@ export function* landmarkSteps({
         }
       }
 
-      const evictR = pre + e.ev;
       if (e.nearPromise && distanceSquared > evictR * evictR) {
         if (e.nearLoaded) e.evictions++;
         clearNear(e);
@@ -1841,6 +1865,8 @@ export function* landmarkSteps({
         e.farMesh.visible = (isFar || wait) && inView;
       }
     }
+    // One grid update for a whole district, including the cached roof.
+    if (stale) coll.removeExtra(stale);
     showTrim();
   }
 
@@ -1861,6 +1887,7 @@ export function* landmarkSteps({
     khs?.dispose();
     scene.remove(root);
     for (const e of entries) {
+      if (e.collF === 3) footprints.push(...e.footprints);
       if (e.nearObj || e.nearPromise) clearNear(e);
       if (e.farMesh) e.farMesh.geometry?.dispose?.();
     }
