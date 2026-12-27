@@ -1,4 +1,4 @@
-import { compact, districtLeaves, MAX_PAGES, namePlan } from '../indexing.js';
+import { compact, districtLeaves, MAX_PAGES } from '../indexing.js';
 import { loadIndex, loadPage, lookup } from '../lookup.js';
 import { labels } from '../place.js';
 import { checkedDistrict, openDirectory } from './directory.js';
@@ -13,6 +13,8 @@ const categories = new Map(Object.entries(labels).map(([kind, text]) =>
 for (const [text, kind] of Object.entries({
   체육시설: 'sport', 체육관: 'sport', 문화시설: 'civic', 주민시설: 'civic',
   sports: 'sport', civic: 'civic', communitycenter: 'civic',
+  슈퍼: 'grocer', 수퍼: 'grocer', 슈퍼마켓: 'grocer', 수퍼마켓: 'grocer', 동네슈퍼: 'grocer',
+  grocery: 'grocer', groceryshop: 'grocer', supermarket: 'grocer',
   주유소: 'fuel', 방앗간: 'mill', 안내판: 'board', 농기계임대소: 'machinery',
   gasstation: 'fuel', mill: 'mill', protectedtree: 'tree', villagegate: 'hamlet',
   정류장: 'bus', 버스정류소: 'bus', 철도역: 'rail', 화장실: 'restroom',
@@ -177,25 +179,42 @@ export async function nameSearch(index, options, get = loadPage) {
   if (!query || !/[\s/]/.test(query)) return lookup(index, options, get);
   let count = 0;
   const exact = index.areas?.some(area => area && query.startsWith(area + ' '));
-  if (!exact && !query.includes('/')) {
+  if (!exact && !query.includes('/') && !options.nameWindow?.scoped) {
     const full = await lookup(index, options, get);
-    if (full.rows.length || full.partial) return full;
+    if (full.rows.length || full.partial || options.nameWindow?.page) return full;
     count = full.count;
   }
   signal.throwIfAborted();
   const target = areaPrefix(index, query, romanize);
   if (!target) return { rows: [], count, partial: false };
-  const prefix = compact(target.query);
-  const key = /[가-힣]/.test(prefix) ? 'ko' : 'en';
-  const ranges = index[key];
-  const pages = namePlan(ranges, prefix);
-  const budget = MAX_PAGES - count;
-  const subset = pages.slice(0, budget).map(({ page }) => ranges[page]);
-  const result = await lookup({ ...index, [key]: subset }, { ...options, query: target.query },
+  const nameWindow = { budget: MAX_PAGES - count, ...options.nameWindow };
+  const result = await lookup(index, { ...options, query: target.query, nameWindow },
     async (...args) => {
       const rows = await get(...args);
       signal.throwIfAborted();
       return rows.filter(row => target.ids.has(row[4]));
     });
-  return { ...result, count: result.count + count, partial: pages.length > budget };
+  if (result.next) result.next.scoped = true;
+  return { ...result, count: result.count + count };
+}
+
+// Rank each group relative to the original position. Only bookmarks
+// survive a page turn, never a decoded name index or leaf.
+export async function browseNames(index, action, options, get) {
+  const { query, previous } = options;
+  let current = { page: 0 }, history = [], pos = { x: options.pos.x, z: options.pos.z };
+  if (action === 'names:next' || action === 'names:prev') {
+    const pager = previous?.pager;
+    if (!pager || pager.query !== query) throw Error('Stale name search');
+    const forward = action === 'names:next';
+    current = forward ? pager.next : pager.history.at(-1);
+    if (!current) throw Error('Invalid name page');
+    history = forward ? [...pager.history, pager.current] : pager.history.slice(0, -1);
+    pos = pager.pos;
+  }
+  const result = await nameSearch(index, { ...options, pos, nameWindow: current }, get);
+  if (result.next || history.length) {
+    result.pager = { query, pos, current, history, next: result.next };
+  }
+  return result;
 }
