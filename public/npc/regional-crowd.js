@@ -295,11 +295,12 @@ export const dayPopK = (sido, h, we) => {
 export const walkK = sido => (WALK_SHARE[sido] ? Math.min(1.4, Math.max(0.55, WALK_SHARE[sido] / WALK_NAT)) : 1);
 const sidoXZ = (x, z) => { const g = globalThis.__game, O = g?.manifest?.origin; return O ? g.streamer?.korea?.detectRegion?.(O.lat - z / O.kz, O.lon + x / O.kx)?.sido ?? null : null; };
 
+// towns: the rows of public/data/country/fivedays.json, five-day markets of the towns, in metres of the map
 // markets: [name, sido, lat, lon, [day digits]] as MARKET_DATA.markets; toXZ(lat, lon) -> [x, z]; day = KST day of month
 // Friday and Saturday nights in the regional downtowns (traffic-ext/nightlife.js): the walking crowd is lifted toward NIGHT_PED of
 // the 18:00 peak, by the night weight (time x place), until 01:00
 export function createRegionalCrowd(data, toXZ) {
-  const mk = (data?.markets || []).map(([name, , la, lo, ds]) => { const [x, z] = toXZ(la, lo); return { name, x, z, ds }; }), NL = createNightlife(toXZ);
+  const mk = (data?.markets || []).map(([name, , la, lo, ds]) => { const [x, z] = toXZ(la, lo); return { name, x, z, ds }; }).concat((data?.towns || []).map(([name, , ds, x, z]) => ({ name, x, z, ds }))), NL = createNightlife(toXZ);
   const tm = TERMINALS.map(t => { const [x, z] = toXZ(t.lat, t.lon); return { name: t.n, x, z }; });
   const dn = NIGHT_SPOTS.map(([name, la, lo, r]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r }; });
   // the station lists are fetched in a page only (taxi-demand load); until then only the downtowns count

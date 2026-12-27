@@ -64,6 +64,9 @@ const touches = (list, x, z, r) => {
   return false;
 };
 
+export const nearCar = (x, z, r) => touches(cars(x, z, r), x, z, r);
+export const nearShelter = (x, z, r) => touches(shelters(x, z, r + 5), x, z, r);
+
 /** Whether nothing the game draws stands within r metres */
 export function isFree(x, z, r) {
   return clear(x, z, r) && !cellOf(Math.floor(x / 500), Math.floor(z / 500)).seoul && !touches(shelters(x, z, r + 5), x, z, r + 4.6)

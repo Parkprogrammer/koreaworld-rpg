@@ -2747,8 +2747,16 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 업적(장 구경, 축제 구경) 기록 칸: 저장된 값이 물건이 아니면 새로
   const VISIT_M = 400, savedObj = k => (core.saved[k] && typeof core.saved[k] === 'object' && !Array.isArray(core.saved[k]) ? core.saved[k] : (core.saved[k] = {}));
   const market = createMarketCore(MARKET_DATA, toXZ), mkSeen = new Set();
+  // 2,7일장 아랫장은 순창이 아니라 순천에 있다 (목록을 바로잡기 전 저장 옮김)
+  for (const k of ['mktv', 'hag']) { const v = core.saved[k], old = v?.['순창 아랫장']; if (old) { v['순천 아랫장'] ||= old; delete v['순창 아랫장']; } }
   let stalls = null;
   const dsTxt = m => m.ds.map(d => d || 10).join(',');
+  // public/fivedays 가 전국 오일장을 실제 노점으로 세운다: 거기 있는 장은 상자 노점 대신 그 자리를 쓰고, 20곳 목록에 없는 읍면 장날도 같은 알림과 흥정을 쓴다
+  const fiveDays = () => G?.scene?.userData?.fiveDays;
+  const marketNear = (x, z, now) => {
+    const m = market.nearToday(x, z, now), far = fiveDays()?.today(x, z, kstDay(now).d, m ? Math.min(1200, Math.hypot(m.x - x, m.z - z) + 300) : 1200);
+    return far ? { name: far.name, sd: far.sido, x: far.x, z: far.z, ds: far.days } : m;
+  };
   function dropStalls() {
     if (!stalls) return;
     G?.scene?.remove?.(stalls.group);
@@ -2775,7 +2783,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     stalls = { m, group: grp, n, road: { x: road.x, z: road.z, w: road.w }, at: spots.map(([x, z]) => [x, z]) };
   }
   function checkMarket(x, z, now = Date.now()) {
-    const m = market.nearToday(x, z, now), K = kstDay(now), H = market.hours;
+    const m = marketNear(x, z, now), K = kstDay(now), H = market.hours;
     if (m && !mkSeen.has(m.name + K.key)) {
       mkSeen.add(m.name + K.key);
       toast?.(`🧺 오늘은 ${m.name} 장날 (${dsTxt(m)}일장, ${H[0]}~${H[1]}시, 추정)`);
@@ -2783,6 +2791,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     // 업적용 장 구경 기록(알림 없이): 장 서는 시간에 장터 VISIT_M 안
     if (m && market.open(now) && Math.hypot(m.x - x, m.z - z) < VISIT_M) { const v = savedObj('mktv'); if (!v[m.name]) { v[m.name] = K.key; save(); } }
     if (stalls && (!market.isDay(stalls.m, now) || !market.open(now) || Math.hypot(stalls.m.x - x, stalls.m.z - z) > DROP_R)) dropStalls();
+    const real = m && fiveDays()?.open(m.name);
+    if (real) { dropStalls(); stalls = { m, group: { children: [] }, n: real.length, at: real }; return m; }
     if (!stalls && m && market.open(now) && Math.hypot(m.x - x, m.z - z) < PROP_R && G?.THREE && G?.scene) {
       // 넓은 장 길 먼저(market-core pickRoad), 없으면 근처 길이 충분히 불러와진 뒤(MIN_SEGS)에만 가장 가까운 길: 순간이동 직후
       // 청크가 덜 들어온 때 골목을 잡아 굳히지 않게. roadSegsAround 가 없는 streamer 는 예전처럼 가장 가까운 길
@@ -2817,6 +2827,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     if (!m) { toast?.('🤝 흥정은 장날 노점 가까이에서 걸을 때 Shift+H'); return null; }
     const ev = haggle.haggle(m.name, kstDay(now).key);
     if (ev.again) { toast?.(`🧑‍🌾 ${ev.line}`); return ev; }
+    if (fiveDays()) fiveDays().bargain = { market: m.name, day: kstDay(now).key, share: ev.cut / ev.price };
     toast?.(`🙋 ${ev.ask}`);
     setTimeout(() => toast?.(`🧑‍🌾 ${ev.yes}`), 1200);
     const p = ev.price.toLocaleString(), f = ev.final.toLocaleString(), c = ev.cut.toLocaleString();
@@ -4491,7 +4502,7 @@ body.photo-mode #view-hint{display:none}`;
     let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
     const cityId = core.cityAt(x, z)?.id || null, K = kstDay(now);
     if (on('bus')) { const e = T.bus.step(x, z, rd, cityId, now); if (e) out.push(weekly.mark('bus', e.city, now)); }
-    if (on('market')) { const m = market.nearToday(x, z, now); if (m && market.open(now) && Math.hypot(m.x - x, m.z - z) < VISIT_M) out.push(weekly.mark('market', m.name, now)); }
+    if (on('market')) { const m = marketNear(x, z, now); if (m && market.open(now) && Math.hypot(m.x - x, m.z - z) < VISIT_M) out.push(weekly.mark('market', m.name, now)); }
     if (on('sun')) { const e = T.sun.step({ x, z, ok: !st || st.mode !== 'fly', camYaw: st?.camYaw, tod: G?.env?.tod }, now); if (e.stamped) out.push(weekly.mark('sun', e.stamped.id, now)); }
     if (on('night')) { const m = night.nearOpen(x, z, now, WEEK_NIGHT_R); if (m) out.push(weekly.mark('night', `${m.id}@${K.key}`, now)); }
     if (on('metro') && !(st && (st.mode !== 'walk' || rd))) { const e = T.metro.step(x, z, now); if (e) out.push(weekly.mark('metro', e.station.id, now)); }
