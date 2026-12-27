@@ -19,12 +19,27 @@ const eachNear = (m, gx, gz, fn, r = 1) => { for (let dx = -r; dx <= r; dx++) fo
 // [t, x, z, d2, L2] of (x, z) projected on segment a-b
 const segProj = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0, px = ax + dx * t, pz = az + dz * t; return [t, px, pz, (x - px) ** 2 + (z - pz) ** 2, L]; };
 
+// A two-way side street must point at a vertex within 2 m. The target
+// must continue across the gap, nearly perpendicular to the approaching car.
+function bendTarget(q, j, x, z, ux, uz, ul, locked) {
+  const dx = q[j] - x, dz = q[j + 1] - z, d2 = dx * dx + dz * dz;
+  if (d2 > 4 || dx * ux + dz * uz < .8 * ul * Msqrt(d2)) return false;
+  // The driving graph already splits when both vertices share its 4 m cell.
+  if (Mround(x / 4) === Mround(q[j] / 4) && Mround(z / 4) === Mround(q[j + 1] / 4)) return false;
+  const ax = q[j] - q[j - 2], az = q[j + 1] - q[j - 1];
+  const bx = q[j + 2] - q[j], bz = q[j + 3] - q[j + 1];
+  const al = Mhypot(ax, az), bl = Mhypot(bx, bz);
+  return al >= 4 && bl >= 4 && ax * bx + az * bz >= .9 * al * bl &&
+    Mabs(ax * ux + az * uz) <= .65 * al * ul && Mabs(bx * ux + bz * uz) <= .65 * bl * ul &&
+    !locked?.(q[j], q[j + 1]);
+}
+
 // [BLDG-B] Regional near-chunk ways ([c, w, x0, z0, x1, z1, ...] + OSM one-way flag) arrive once per chunk they touch, and Juso/OSM lines
 // cross without a shared vertex, while buildRoadGraph joins roads only at shared vertices: the Seomyeon graph fell into 785 strongly
 // connected pieces (largest 63 nodes), so cars and buses circled tiny pockets. Drop duplicate ways, put a shared vertex where two ways cross
 // at grade (not with class 0 expressways), and snap a way end that stops within 4 m of another way onto it (T junction).
-export function noderizeWays(R, OW, locked) {
-  const seen = new Map(), A = [], O = [], rings = [];
+export function noderizeWays(R, OW, locked, owned = false) {
+  const seen = new Map(), siblings = new Map(), A = [], O = [], rings = [];
   // Two arms around a block can share both endpoints and the vertex count.
   // Compare the interiors only on key collisions, before any T snaps. A shift
   // along the same polyline is still a duplicate, not a new carriageway.
@@ -40,14 +55,26 @@ export function noderizeWays(R, OW, locked) {
   }
   R.forEach((r, i) => {
     const n=r.length;
-    let k=Mround(r[2])+','+Mround(r[3])+','+Mround(r[n-2])+','+Mround(r[n-1])+','+n;
-    while (seen.has(k)) {
-      const other=seen.get(k);
-      if (!diverges(r,other) && !diverges(other,r)) return;
-      k+='+';
+    // Most starting metres are unique. Allocate a collision chain only
+    // when multiple roads leave the same point. Check both rounded ends
+    // before comparing geometry, including any packed-key collisions.
+    const x = Mround(r[2]), z = Mround(r[3]), k = x * 16777216 + z;
+    const first = seen.get(k);
+    if (!first) seen.set(k, r);
+    else {
+      const ex = Mround(r[n-2]), ez = Mround(r[n-1]);
+      let other = first;
+      for (;;) {
+        if (other.length === n && Mround(other[2]) === x && Mround(other[3]) === z &&
+            Mround(other[n-2]) === ex && Mround(other[n-1]) === ez &&
+            !diverges(r,other) && !diverges(other,r)) return;
+        if (!siblings.has(other)) break;
+        other = siblings.get(other);
+      }
+      siblings.set(other, r);
     }
-    seen.set(k,r);
-    const line = r.slice();
+    // regionalWays already made private copies of the streamed polylines.
+    const line = owned ? r : r.slice();
     if (line[0] && OW[i] === '1') {
       const radius = ringRadius(line, 2);
       if (radius) {
@@ -93,7 +120,7 @@ export function noderizeWays(R, OW, locked) {
     const edge = r[0] > 0 && x % 500 !== 0 && z % 500 !== 0 &&
       (Mabs(x - cx * 50 - 25) > 21 || Mabs(z - cz * 50 - 25) > 21);
     const o = e === 2 ? 4 : r.length - 4, ux = x - r[o], uz = z - r[o+1], ul = Mhypot(ux, uz);
-    let joined = false;
+    let joined = false, bend = -1;
     // Each 50 m bucket already stores consecutive road and vertex indices.
     // Keep insertion order for ties without constructing a pair for every test.
     const own = G.get(cellKey(cx, cz));
@@ -105,6 +132,11 @@ export function noderizeWays(R, OW, locked) {
       // 진출입로처럼 45도 안으로 나란히 닿는 끝만 잇는다 (아래 ramp joins과 같은 기준)
       if (!q[0] && r[0] > 0 && Mabs(ux * (q[j + 2] - q[j]) + uz * (q[j + 3] - q[j + 1])) / (ul || 1) / (L || 1) <= 0.7) { xr++; continue; }
       if (p[3] < .01) joined = true;
+      else if (p[3] <= 4 && j > 2 && !joined && !best && bend !== -2 && ul > 4 &&
+          r[0] >= 3 && r[0] <= 4 && q[0] >= 3 && q[0] <= 4 && !O[a] && !O[b] && !q.ring &&
+          bendTarget(q, j, x, z, ux, uz, ul, locked)) {
+        bend = bend < 0 ? k : -2; // two plausible target roads: leave the original tip alone
+      }
       if ((!r[0] || !q[0]) && p[3]>=.01) continue;
       if (p[3] < bd && p[0] * L > 3 && (1 - p[0]) * L > 3) {
         // The centre of a divided road and the two carriageways can all be
@@ -132,6 +164,12 @@ export function noderizeWays(R, OW, locked) {
           }
         }
       }
+    }
+    // The ordinary 3 m end margins exclude bends, including existing
+    // vertices in the middle of a road. Only repair a unique missing T.
+    if (!best && !joined && bend >= 0 && x % 500 && z % 500) {
+      const q = A[own[bend]], j = own[bend + 1];
+      r[e] = q[j]; r[e + 1] = q[j + 1];
     }
     if (best) { r[e] = best[3]; r[e + 1] = best[4]; (ins[best[0]] ||= []).push([best[1], best[2], best[3], best[4]]); }
     // Older centreline data can still stop at a motorway shoulder.
@@ -1410,7 +1448,7 @@ export function regionalWays(ways) {
       }
     }
   }
-  const [roads,ow]=noderizeWays(ground,direction,locked);
+  const [roads,ow]=noderizeWays(ground,direction,locked,true);
   if(locked)roads.ports={locked,connectRamps};
   const used=new Set();
   for(const p of separate) {
