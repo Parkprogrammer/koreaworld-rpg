@@ -87,3 +87,46 @@ export function coverWrists(h,m,source) {
   index.set(m.index);index.set(add,next);
   m.index=index;
 }
+
+// The inner shirt ends just under a knit sleeve. A fold wider than the
+// opening can poke through it as the arm turns. Measure each cuff in the
+// bind pose, once per outfit. Both pieces follow the same forearm joint.
+export function fitCuffs(h,body) {
+  let shirt,outer;
+  for (const part of body) if (part.name==='cloth') {
+    const map=h.slots[h.kinds.cloth.slot[part.own[0]]].map;
+    if (/^shirt-[fm]-c$/.test(map)) shirt=part;
+    if (/^(sweater-v|cardigan)-[fm]-c$/.test(map)) outer=part;
+  }
+  if (!shirt || !outer) return;
+  const offset=new Vector3();
+  for (const side of ['L','R']) {
+    const arm=h.bones.findIndex(b=>b.name==='LowerArm.'+side);
+    const wrist=h.bones.find(b=>b.name==='Wrist.'+side);
+    if (arm<0 || !wrist) continue;
+    const start=new Vector3(...wrist.bindP);
+    const axis=new Vector3(...h.bones[arm].bindP).sub(start);
+    const length2=axis.lengthSq();
+    if (!length2) continue;
+    function visit(part,fn) {
+      for (let i=0;i<part.own.length;i++) {
+        if (part.joints[4*part.own[i]]!==arm) continue;
+        offset.fromArray(part.position,3*i).sub(start);
+        const t=offset.dot(axis)/length2;
+        if (t>0 && t<.36) fn(i,t,offset.addScaledVector(axis,-t).length());
+      }
+    }
+    const radii=[];
+    visit(outer,(_,t,r)=>{ if (t>=.08 && t<=.25) radii.push(r); });
+    if (radii.length<8) continue;
+    // Allow for yarn thickness and ignore isolated points in the lining.
+    const limit=radii.sort((a,b)=>a-b)[Math.floor(radii.length*.05)]*.95;
+    visit(shirt,(i,t,r)=>{
+      if (!(r>limit)) return;
+      // Preserve the visible end of the shirt and fade out up the arm.
+      const k=Math.min(1,t/.1,(.36-t)/.1);
+      const inset=Math.min(.16,1-limit/r)*k*k*(3-2*k);
+      for (let j=0;j<3;j++) shirt.position[3*i+j]-=inset*offset.getComponent(j);
+    });
+  }
+}

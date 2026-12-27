@@ -102,7 +102,7 @@ export function installConversations({origin,budget,cues}) {
       const direct=a.talkT>0 && a.w?.w===a && a.w.talkT>0 && paired(a,a.w,5);
       const greeting=a.grT>0 && a.grW?.grW===a && a.grW.grT>0 && paired(a,a.grW,3);
       const scene=row.reader || st?.scene && st.peer;
-      const wave=st?.scene==='friend' && a.act?.name==='wave' && scene?.npc &&
+      const wave=(st?.scene==='friend' || st?.scene==='seeoff') && a.act?.name==='wave' && scene?.npc &&
         seen.has(scene) && !blocked(scene) && Math.abs(a.y-scene.y)<1.05 && distance(a,scene)<=400;
       const staged=scene && (scene.npc ? wave || paired(a,scene,6) && scene.st?.scene===st.scene :
         Number.isFinite(scene.x+scene.z) && distance(a,scene)<36);
@@ -236,6 +236,15 @@ export function installConversations({origin,budget,cues}) {
             const listen=beat(heard,.38+seed*.34,.85);
             brow=.28*listen;
             if (friendly && !bend) bend=.052*listen;
+            // Follow the other person's pointing direction after first
+            // looking at them. Their body turn still belongs to the game.
+            if (other?.name==='point' && (st.scene==='ask' || st.scene==='way') &&
+                Number.isFinite(peer.st?.yaw)) {
+              const delta=peer.st.yaw-a.yaw;
+              const glance=Math.atan2(Math.sin(delta),Math.cos(delta));
+              if (Math.abs(glance)<2.6)
+                yaw+=(clamp(glance,-.8,.8)-face[1]-yaw)*envelope(heard-.25,1.35,.43);
+            }
           }
           if (st.scene==='quarrel' && name!=='hug' && name!=='laugh') joy=-.18;
           // Only the source can start a search or assign a helper. Keep
@@ -318,7 +327,11 @@ export function installConversations({origin,budget,cues}) {
       // Start a reach at the top of a wave, or bring the raised phone
       // straight into view after a selfie. The two numbers describing
       // the outgoing pose are local solver inputs only.
-      const reach=hand===cues.high_five[0] && free && last.side===side;
+      // In the friends scene two simultaneous 'take' gestures mean a
+      // two-handed greeting. Both people need both hands available.
+      const clasp=hand===cues.take[0] && st?.scene==='friend' && free===2;
+      if (clasp && last.side) side=last.side;
+      const reach=(hand===cues.high_five[0] || clasp) && free && last.side===side;
       const review=hand===cues.text[0] && last.holding && last.side===side && st?.scene==='selfie';
       if (!(reach || review) || elapsed>.52) last.from=null;
       else if (last.hand===(review?cues.selfie:cues.wave)[0] && last.weight>.015) {
@@ -345,8 +358,10 @@ export function installConversations({origin,budget,cues}) {
         const request=[face[0],arm?last.hand:0,arm?last.side:last.holding||last.side,last.elapsed,arm?last.weight:0,last.brow,voice];
         // Local solver hint: no partner, retain the original grip.
         if (carry) request.push(-1,last.holding);
-        if (arm && last.hand===cues.high_five[0] && a.act?.name==='high_five' && peer?.st?.peer===a &&
-            peer.act?.name==='high_five' && paired(a,peer,1.32)) request.push(cast.get(peer).face[0]);
+        row.clasp=arm && last.hand===cues.take[0] && st?.scene==='friend';
+        if (arm && (last.hand===cues.high_five[0] || row.clasp) && peer?.st?.peer===a &&
+            a.act?.name===(row.clasp?'take':'high_five') && peer.act?.name===a.act.name &&
+            paired(a,peer,1.32)) request.push(cast.get(peer).face[0]);
         if (last.from && (review || request.length===8)) {
           if (review) request.push(-1);
           request.push(...last.from);
@@ -371,14 +386,15 @@ export function installConversations({origin,budget,cues}) {
       const out=[];
       for (const [a,row] of cast) {
         const action=project(a,row,seen);
-        if (action) out.push({action,range:distance(a,viewer)});
+        if (action) out.push({action,clasp:row.clasp,range:distance(a,viewer)});
       }
       if (!out.length) return;
-      const selected=out.sort((a,b)=>a.range-b.range).slice(0,limit).map(x=>x.action);
+      const group=out.sort((a,b)=>a.range-b.range).slice(0,limit);
+      const selected=group.map(x=>x.action);
       // An incomplete greeting must never leave one palm hanging in space.
-      for (const action of selected) {
-        if (action[1]===cues.high_five[0] &&
-            !selected.some(other=>other[0]===action[7] && other[7]===action[0])) {
+      for (const {action,clasp} of group) {
+        if ((action[1]===cues.high_five[0] || clasp) &&
+            !selected.some(other=>other[0]===action[7] && other[7]===action[0] && other[1]===action[1])) {
           if (action.length===10) action[7]=-1;
           else action.length=7;
           action[1]=cues.wave_small[0];
@@ -386,8 +402,8 @@ export function installConversations({origin,budget,cues}) {
       }
       // The distance cap can split a pair. Never transfer to a culled
       // hand, or to an unrelated person who reused the same actor slot.
-      return selected.filter(action=>{
-        if (action.length!==8 || action[1]===cues.high_five[0]) return true;
+      return selected.filter((action,i)=>{
+        if (action.length!==8 || action[1]===cues.high_five[0] || group[i].clasp) return true;
         const other=action[1]===cues.give[0]?cues.take[0]:cues.give[0];
         if (selected.some(g=>g[0]===action[7] && g[7]===action[0] && g[1]===other && g[3]===action[3])) return true;
         if ((action[1]===cues.give[0])!==(action[3]<.67)) return false;

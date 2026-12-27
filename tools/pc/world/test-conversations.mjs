@@ -154,13 +154,13 @@ try {
   stepNeighborGreeting([one,two],3,2);
   assert.equal(sample(20).gestures,undefined);
 
-  for (const kind of ['ask','quarrel','friend']) {
+  for (const kind of ['ask','quarrel','friend','seniors','seeoff']) {
     const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>kind==='friend' ? .55 : .21});
     const roster=[actor(50,-3),actor(51,3)];
     if (kind==='friend') roster[0].carry={w:.1};
     for (const a of roster) {
       Object.assign(a,{z:8,ws:0,_cid:'cr:'+a.hs0,gaitMode:1});
-      a.npc.age=26;
+      a.npc.age=kind==='seniors'?72:26;
     }
     actors(...roster);
     const advance=()=>{
@@ -168,10 +168,10 @@ try {
       for (const a of roster) if (a.st) Object.assign(a,{x:a.st.x,z:a.st.z,yaw:a.st.yaw,gaitMode:0});
       return step(.05,false);
     };
-    advance();assert.ok(scenes.start(kind),kind);
+    advance();assert.ok(scenes.start(kind==='seniors'?'friend':kind),kind);
     const moves=new Set();
-    let nod=false,contact=false,raised=false;
-    for (let i=0;i<700 && scenes.live.length;i++) {
+    let nod=false,contact=false,raised=false,farewell=false,answered=false;
+    for (let i=0;i<(kind==='seniors'?850:700) && scenes.live.length;i++) {
       const f=advance();
       for (const [,n] of f.gestures??[]) if (n) moves.add(n);
       if (kind==='friend') {
@@ -184,14 +184,46 @@ try {
           if (x[4]>.95 && y[4]>.95) contact=true;
         }
       }
+      if (kind==='seniors') {
+        const x=byIndex(f,0),y=byIndex(f,1);
+        if (x?.[1]===cues.take[0]) {
+          assert.deepEqual([x[7],y[1],y[7]],[1,cues.take[0],0]);
+          if (x[4]>.95 && y[4]>.95) {
+            contact=true;
+            assert.deepEqual(view(),f,'no drift when sampling a clasp twice');
+          }
+          if (x[9] || y[9]) raised=true;
+        }
+      }
+      if (kind==='seeoff') {
+        const [a,b]=roster;
+        const i=a.st?0:1;
+        if (!!a.st!==!!b.st && byIndex(f,i)?.[1]===cues.wave[0] && byIndex(f,i)[4]>.6) farewell=true;
+        if (farewell && f.gestures?.filter(r=>r[1]===cues.wave[0] && r[4]>.4).length===2) answered=true;
+      }
       if (f.faces.some(face=>face[2]>.6)) nod=true;
       if (kind==='quarrel') assert.ok(f.faces.every(face=>face[3]<=0),'no smiling at an argument');
     }
     assert.ok(!scenes.live.length);
     if (kind==='friend') assert.ok(raised && contact && moves.has(cues.wave_small[0]),'raised wave, contact and smaller farewell');
+    else if (kind==='seniors') assert.ok(raised && contact && nod,'wave, hold both hands, then bow');
+    else if (kind==='seeoff') assert.ok(farewell && answered,'wave to the departing person and receive a wave back');
     else assert.ok(nod,kind+' includes a nod or bow');
     assert.ok(moves.has(cues[kind==='ask'?'point':kind==='quarrel'?'talk_both':'wave'][0]),kind);
     assert.equal(sample(22).gestures,undefined,'let go after a scene');
+  }
+  // An existing direction request. Wait for the speaker to point, then
+  // look along the indicated street and turn back to the speaker.
+  {
+    const a=actor(520,0),b=actor(521,1);
+    a.yaw=Math.PI/2;b.yaw=Math.PI;
+    a.st={scene:'ask',peer:b,yaw:a.yaw};
+    b.st={scene:'ask',peer:{x:1,z:-2},yaw:b.yaw};
+    b.act={name:'point'};
+    actors(a,b);
+    assert.ok(Math.abs(sample(5).faces[0][1])<.1);
+    assert.ok(sample(13).faces[0][1]>.58);
+    assert.ok(Math.abs(sample(24).faces[0][1])<.1);
   }
   // Let the game's original street director choose all roles, requests,
   // targets and timings. Only the approach walk is advanced to its mark.

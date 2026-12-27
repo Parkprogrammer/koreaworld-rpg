@@ -16,6 +16,12 @@ const quantum=4096;
 const motion=new WeakMap();
 const carry={w:1,run:o=>o.fingers(o.side,'phone')};
 
+function touch(point,side,t,w,scale,fitted) {
+  const {x,y,z,palm,height,width,fingers,hand}=point;
+  const h=fitted?scale:scale*height,d=fitted?scale:scale*width;
+  return at('touch',t,{side,w,arg:{point:[x/d,y/h,z/d],palm,fingers:fingers||[0,1,0],hand:hand||'palm'}});
+}
+
 function solver(bank,rig,fitted) {
   const {bones,leg,bodyY,scale,clips}=rig;
   const body=createBody(THREE,bank,{bones,leg,bodyY});
@@ -50,11 +56,6 @@ function solver(bank,rig,fitted) {
     for (const [bone,q] of spine) q.copy(bone.quaternion);
     start.copy(body.bones.Body.position);
     const opts={side:side<0?'L':'R',w:prior?1:w};
-    if (contact) {
-      const {x,y,z,palm,height,width}=contact;
-      const h=fitted?scale:scale*height,d=fitted?scale:scale*width;
-      opts.arg={point:[x/d,y/h,z/d],palm,fingers:contact.fingers||[0,1,0],hand:contact.hand||'palm'};
-    }
     if (prior) {
       // Solve both poses from the same step. A wave leans the spine,
       // which would otherwise displace the target of the reaching arm.
@@ -68,7 +69,10 @@ function solver(bank,rig,fitted) {
     const holding=phones && !contact && !holdsPhone(name);
     const gripSide=holding && name==='thumb_up'?1:side;
     const pose=holding?[{...carry,side:gripSide<0?'L':'R'}]:[];
-    if (name) pose.push(at(contact?'touch':name,t,opts));
+    if (contact) {
+      pose.push(touch(contact,opts.side,t,opts.w,scale,fitted));
+      if (contact.other) pose.push(touch(contact.other,side<0?'R':'L',t,opts.w,scale,fitted));
+    } else if (name) pose.push(at(name,t,opts));
     poser.apply({},pose);
     if (prior) for (const {q,from,to} of blend) {
       to.copy(q);q.slerp(from,1-w);
@@ -109,10 +113,11 @@ function sample(bank,rig,fitted,row,gait,name,side,t,w,contact,prior,phones) {
 // Two palms share a target in metres. Project it back through each person's
 // yaw and proportions. The existing arm solver limits shoulder and wrist
 // travel. Never shift a foot, stretch a limb or chase a departing partner.
-function palms(frame,rigs,request,width) {
+function palms(frame,rigs,request,width,other) {
   const [i,code,side,t,,,,j]=request;
-  const other=frame.gestures.find(r=>r[0]===j && r[7]===i && r[1]===code);
-  if (!other || i===j || !Number.isInteger(j) || actions[code-1]!=='high_five')
+  const clasp=actions[code-1]==='take';
+  if (other?.[7]!==i || other[1]!==code || i===j || !Number.isInteger(j) ||
+      !clasp && actions[code-1]!=='high_five')
     throw Error('Unpaired greeting');
   const a=frame.actors[i],b=frame.actors[j];
   const height=a[8],k=b[8];
@@ -126,6 +131,25 @@ function palms(frame,rigs,request,width) {
   const bh=rigs.get(b[2].split('_')[0]).height*k;
   // Allow the longer arm to cover slightly more of the shared distance.
   const span=length*h/(h+bh),across=.08*(other[2]-side);
+  if (clasp) {
+    // Each right palm faces up to meet the other person's left palm.
+    // Lift the joined hands slightly on the same beat, then let go.
+    if (length>(h+bh)*.35 || Math.abs(h-bh)>.42 || localZ<.93 ||
+        x*Math.sin(b[6])+z*Math.cos(b[6])>-.93) return;
+    const phase=Math.min(1,Math.max(0,((t+other[3])*.5-.56)/.91));
+    const y=Math.min(a[4]+h*.71,b[4]+bh*.71)-a[4]+.027*Math.sin(Math.PI*phase);
+    // A slight stagger leaves room for both thumbs. Keep the lower
+    // hand open and let the upper fingers rest across it.
+    const reach=span-.04;
+    const hand=s=>{
+      const lateral=s*.17-.012;
+      return {
+        x:localX*reach-localZ*lateral,y:y-.0095*s,z:localZ*reach+localX*lateral,
+        height,width:height*width,palm:[0,s,0],fingers:[-s*localX,.2-s*.05,localZ]
+      };
+    };
+    return {...hand(side),other:hand(-side)};
+  }
   const away=Math.min(1,Math.max(0,(Math.abs((t+other[3])*.5-.58)-.055)/.3));
   const release=away*away*(3-2*away);
   const reach=span-.009-.095*release;
@@ -149,7 +173,7 @@ export function gestureBlock(frame,bank,rigs,readFit,devices) {
       (!code?values[8]===side:action==='thumb_up' && side===-1 && values[8]===1);
     if ((values.length!==7 && values.length!==8 && !held && !prior) || !values.every(Number.isFinite) || !Number.isInteger(index) ||
         values.length===8 && values[7]===-1 ||
-        prior && ((values[7]===-1 ? action!=='wave_small' && action!=='text' : action!=='high_five') ||
+        prior && ((values[7]===-1 ? action!=='wave_small' && action!=='text' : action!=='high_five' && action!=='take') ||
           prior.t<0 || prior.t>6 || prior.w<=0 || prior.w>1) ||
         index<=previous || !Number.isInteger(code) || code<0 || code>actions.length ||
         Math.abs(side)!==1 || t<0 || t>6 || w<0 || w>1 || (!code && w) ||
@@ -161,15 +185,15 @@ export function gestureBlock(frame,bank,rigs,readFit,devices) {
       throw Error('Missing gesture actor');
     const [arch,n]=actor[2].split('_'),row=Number(n);
     const paired=values.length>7 && values[7]!==-1;
-    const pass=paired && (action==='give' || action==='take');
+    const other=paired && frame.gestures.find(g=>g[0]===values[7]);
+    const pass=paired && (action==='give' || action==='take' && other?.[1]!==code);
     const width=frame.faces[cursor][5];
     let contact;
     if (pass) {
-      const other=frame.gestures.find(g=>g[0]===values[7]);
-      if (other?.[7]!==index || other[3]!==t || other[2]!==1 || side!==1 ||
+      if (prior || other?.[7]!==index || other[3]!==t || other[2]!==1 || side!==1 ||
           actions[other[1]-1] !== (action==='give'?'take':'give')) throw Error('Unpaired handoff');
       if (!devices || !(contact=exchangeTarget(frame,rigs,values,width,action==='give'))) continue;
-    } else if (paired) contact=palms(frame,rigs,values,width);
+    } else if (paired) contact=palms(frame,rigs,values,width,other);
     const name=paired && !contact?'wave_small':action;
     if (!devices && (held || holdsPhone(name))) continue;
     const phones=held || holdsPhone(name) || contact?.transfer?.show ? [] : undefined;

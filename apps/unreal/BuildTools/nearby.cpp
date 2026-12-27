@@ -18,7 +18,7 @@ static Bytes Read(const std::string& Path)
 
 // Test the posed vertices in world centimetres, including different widths,
 // headings and rig heights. An isolated hand wave cannot pass this test.
-static float PalmGap(const Collection& Table,const Bytes& BytesIn,bool Moving=true)
+static float PalmGap(const Collection& Table,const Bytes& BytesIn,bool Moving=true,bool OtherSide=false)
 {
     KoopLayers::Frame Pair;
     assert(Pair.Open(BytesIn.data(),BytesIn.size()) && Pair.Count==2);
@@ -37,7 +37,7 @@ static float PalmGap(const Collection& Table,const Bytes& BytesIn,bool Moving=tr
         const float Sign=I?-1.f:1.f; // facing west and east
         for (const auto& V:R->Rest)
         {
-            if ((U32(V.UV[0])>>8)!=(I?13u:9u)) continue;
+            if ((U32(V.UV[0])>>8)!=((bool(I)!=OtherSide)?13u:9u)) continue;
             const auto T=R->Skin(V,P,Row,G);
             Hands[I].push_back({A.At.X+Sign*T.P[1]*W,A.At.Y-Sign*T.P[0]*W,A.At.Z+T.P[2]*A.Scale});
         }
@@ -223,6 +223,10 @@ static void CheckGestures(const std::string& Root)
     const float Apart=PalmGap(Table,Read(Root+"Released.kxl"),false);
     assert(Contact<3 && Apart>45 && Contact<Returning && Returning<Apart);
     std::cout<<"[PASS] Palm gap in cm "<<Contact<<" at greeting, "<<Returning<<" returning and "<<Apart<<" after release\n";
+    const auto Clasp=Read(Root+"Clasp.kxl");
+    const float Left=PalmGap(Table,Clasp),Right=PalmGap(Table,Clasp,true,true);
+    std::cout<<"Hand clasp in cm "<<Left<<" and "<<Right<<std::endl;
+    assert(Left<2.f && Right<2.f);
     const auto* R=Table.Find(A.Model,Row);
     assert(R);
     const auto Base=R->Sample(Row,G);

@@ -136,7 +136,7 @@ try {
     }
   }
   assert.deepEqual(link.write(social,3,channel.motion),acting);
-  // Use different bodies and widths. Only one hand of each person is free.
+  // Use different bodies and widths. A high five uses one hand each.
   const pair=[first,second].map((a,i)=>({...a,arch:i?'kr-youth-m':'kr-office-f',
     wf:i?1.18:1.08,x:1+i*1.1,yaw:i?-Math.PI/2:Math.PI/2,gaitMode:0,fadeWeight:0}));
   const friends=worldFrame({...game,npc:{active:pair}});
@@ -147,6 +147,20 @@ try {
   save('Greeting.kxl',greet(.58,1));
   save('Return.kxl',greet(1.22,.15));
   save('Released.kxl',link.write(friends,5));
+  const together=pair.map((_,i)=>[i,cues.take[0],i?1:-1,.95,1,0,0,1-i]);
+  const clasp=link.write({...friends,gestures:together},4);
+  assert.ok(clasp.includes('GST1') && !clasp.includes('GST2'),'no device in a two-handed greeting');
+  save('Clasp.kxl',clasp);
+  const away=structuredClone(friends);
+  away.actors[0][6]+=Math.PI;
+  const small=together.map(([i,,side,t,w])=>[i,cues.wave_small[0],side,t,w,0,0]);
+  assert.deepEqual(link.write({...away,gestures:together},4),link.write({...away,gestures:small},4),
+    'both release when one turns away');
+  const separated=structuredClone(friends);
+  separated.actors[1][4]+=.3;
+  assert.deepEqual(link.write({...separated,gestures:together},4),link.write({...separated,gestures:small},4),
+    'do not reach across a step');
+  assert.throws(()=>gestureBlock({...friends,gestures:[together[0]]}),/Unpaired handoff/);
   // The first sample of the shared reach must still be the raised wave,
   // even for fitted fingers. At contact only the new solution remains.
   const greeting={...friends,near:both.near.map(([i,slot,rev])=>[i,slot,rev,friends.actors[i][0]])};
@@ -157,6 +171,9 @@ try {
   assert.equal(waving.length,link.write(greeting,4).length+8+2*1320);
   assert.deepEqual(transition(0),waving);
   assert.deepEqual(transition(1),contact);
+  const clasping=w=>render((i,side)=>[cues.take[0],side,.52*w,w,0,0,1-i,1.1,.96]);
+  assert.deepEqual(clasping(0),waving);
+  assert.deepEqual(clasping(1),render((i,side)=>[cues.take[0],side,.52,1,0,0,1-i]));
   const halfway=transition(.5);
   assert.equal(halfway.length,waving.length);
   assert.ok(!halfway.equals(waving) && !halfway.equals(contact));

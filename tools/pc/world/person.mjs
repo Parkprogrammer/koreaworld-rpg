@@ -17,7 +17,7 @@ import { patternTone,PATTERNS } from '../../../public/people/props.js';
 import { openMotion } from '../../../public/avatar/motion-clips.js';
 import { MeshoptSimplifier } from '../../../public/lib/meshopt_simplifier.js';
 import { channels } from './expression.mjs';
-import { armRoom,coverWrists,measureRoom } from './arm-room.mjs';
+import { armRoom,coverWrists,fitCuffs,measureRoom } from './arm-room.mjs';
 import { fitWaist } from './waist.mjs';
 
 const root=new URL('../../../public/',import.meta.url),packs=new URL('people-packs/',root).href;
@@ -506,7 +506,10 @@ export async function fitPerson(raw,level='full',social=false) {
     if (u.uLift) m.a.position[0].forEach((_,i,p)=>{ p[i]+=m.a.normal[0][i]*u.uLift*.5; });
     onBody('cloth',m,colours,{rough:clamp(u.roughness??.9),cloth:true});
   }
-  if (social) fitWaist(h,body);
+  if (social) {
+    fitWaist(h,body);
+    fitCuffs(h,body);
+  }
 
   // motion: the recorded clips the browser uses. Phase zero is the same foot
   // as in the crowd (passer.mjs), so a change of detail never swaps the legs.

@@ -10,7 +10,7 @@ import { gaitBlock,withLayers,frameWriter } from './layers.mjs';
 import { faceBlock } from './faces.mjs';
 import { citizenRigs } from './models.mjs';
 import { tuckWaist,fitWaist } from './waist.mjs';
-import { coverWrists } from './arm-room.mjs';
+import { coverWrists,fitCuffs } from './arm-room.mjs';
 
 // A waistband clips a simplified sweater. The matching sleeve, head, feet
 // and the hem itself must stay exactly where they were in the original.
@@ -49,6 +49,24 @@ import { coverWrists } from './arm-room.mjs';
   assert.deepEqual([...m.index],source.slice(0,6));
   assert.ok(m.a.position[0][11]<p[11]);
   for (let i=0;i<p.length;i++) if (i!==11) assert.equal(m.a.position[0][i],p[i]);
+}
+
+// The shirt edge under a knit top should sit inside the opening without
+// changing the exposed hem, a narrower fold, or the outer sleeve.
+{
+  const h={bones:[{name:'Wrist.R',bindP:[0,0,0]},{name:'LowerArm.R',bindP:[0,.25,0]}],
+    kinds:{cloth:{slot:[0,0,0,0,1]}},slots:[{map:'shirt-m-c'},{map:'sweater-v-m-c'}]};
+  const shirt={name:'cloth',position:Float32Array.of(.044,.04,0, .044,-.01,0, .01,.04,0, .05,.12,0),
+    own:[0,1,2,3],joints:new Uint8Array(16).fill(1)};
+  const outer={name:'cloth',position:Float32Array.from({length:24},(_,i)=>[.04,.03,0][i%3]),
+    own:Array.from({length:8},(_,i)=>4+i),joints:new Uint8Array(48).fill(1)};
+  const before=shirt.position.slice(),outside=outer.position.slice();
+  fitCuffs(h,[shirt]);
+  assert.deepEqual(shirt.position,before);
+  fitCuffs(h,[shirt,outer]);
+  assert.ok(shirt.position[0]<.04 && shirt.position[0]>.036);
+  assert.deepEqual(shirt.position.slice(1),before.slice(1));
+  assert.deepEqual(outer.position,outside);
 }
 
 // Each of the two cuffs and the neckline must have continuous skin from
