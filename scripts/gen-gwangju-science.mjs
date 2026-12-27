@@ -3,7 +3,7 @@
 // OpenStreetMap contributors (ODbL), main building 398110506 and
 // Space 360 gallery 565081133, and reflecting pools 473540624 and
 // 473541081. See audit/regional-landmarks/gwangju-science.md.
-import {addBox,addStrut,addPolyFrustum} from './lib/heritage-park-kit.mjs';
+import {addBox,addStrut,addPolyFrustum,BUCKET} from './lib/heritage-park-kit.mjs';
 import {farBox,flat,letters,outward,parapet,prism,rect,toWorld,wallFrame} from './lib/modern-kit.mjs';
 import {civicGlass} from './lib/civic-glass.mjs';
 import {writeOffice} from './lib/songdo-office.mjs';
@@ -21,6 +21,18 @@ const plan=world([[-10.4,-85.84],[-4.24,-85.86],[5.9,-83.49],[16.22,-84.05],[21.
   [-27.92,-20.14],[-20.49,-51.51],[-19.85,-54.24]]);
 const facade=civicGlass({seed:398110506,base:[32,69,83],occupancy:.21,rough:.17,metal:.24});
 const {b,wrap,glass,lit}=facade;
+// The blue lettering stays dark. A softly lit back plate and the
+// recessed light in the canopy locate the entrance from the forecourt.
+function strip(points,day,night,u){
+  const offset=(14*512+u)*4;
+  for(let j=-5;j<=5;j++)for(let i=-5;i<=5;i++){
+    const index=offset+(i+j*512)*4;
+    facade.day.data.set(day,index);
+    facade.night.data.set(night,index);
+  }
+  if(!b.pushQuad(BUCKET.WATER,...points,0xffffff))throw Error('Degenerate light');
+  for(let i=0;i<4;i++)facade.uv.push((u+.5)/512,14.5/512);
+}
 const coll=[],plat=[];
 const pearl=0xe3e4e0,ice=0xb9ced7,tin=0xc9d1d1,slate=0x677984,edge=0x42545e,ink=0x22363e;
 const dark=0x294552,blue=0x087bac,azure=0x2396c9,deep=0x163558,light=0xf3f1da;
@@ -297,6 +309,7 @@ for(let i=0;i<2;i++){
 }
 for(const y of [11.46,14.04])box(-1.02,11.23,y,y+.147,65.59,65.9,slate);
 box(-.31,10.63,8.34,10.73,65.61,65.84,pearl);
+strip(front(-.259,10.58,8.395,10.675,65.858),[225,227,222],[131,151,160],11);
 letters(b,'국립광주과학관',{x:5.16,y:8.76,z:65.91,h:1.25,depth:.095,hex:deep,weight:.144});
 for(let j=0;j<3;j++){
   const u=2.41+j*2.08;
@@ -320,6 +333,7 @@ for(const y of [4.11,5.96]){
 }
 glass(front(1.28,7.708,4.31,5.93,65.686),6,1,33,7);
 box(.87,8.22,3.52,3.76,65.51,66.51,steel);
+lit(front(1.12,7.98,3.56,3.649,66.527),'warm');
 coll.push({pts:rect(.87,8.22,65.59,66.51),low:3.52,h:3.76});
 
 // Each paved section uses its own grade. The player samples offsets
@@ -405,12 +419,18 @@ for(let i=0;i<steps;i++){
   face([p(inner,-.43),q(inner,-.43),q(outer,-.43),p(outer,-.43)],slate);
   for(const [r,d] of [[inner,.106],[outer,-.106]]){
     face([p(r,-.43),q(r,-.43),q(r),p(r)],pearl);
+    if(i%2===1){
+      const edge=(t,a)=>mix(p(r+d*a,.021),q(r+d*a,.021),t);
+      lit([edge(.39,2.04),edge(.61,2.04),edge(.61,3.64),edge(.39,3.64)],'warm');
+    }
     rail(p(r+d),q(r+d));
-    if(i%3===1){
+    {
       // Both faces need the same offset from the chord, towards
       // the pool on the inside and away from it on the outside.
       const light=(t,y)=>mix(p(r-d*.24,y),q(r-d*.24,y),t);
-      lit([light(.24,-.33),light(.76,-.33),light(.76,-.21),light(.24,-.21)],'frost');
+      // Continue the narrow guide light up to the landing. Recess
+      // a short gap at every joint so the curve stays legible at night.
+      lit([light(.042,-.306),light(.958,-.306),light(.958,-.136),light(.042,-.136)],'sky');
     }
   }
   if(i%3===2){
@@ -421,6 +441,7 @@ for(let i=0;i<steps;i++){
     coll.push({pts:ring(u,v,.704,10),low:y-.64,h:y-.362});
   }
 }
+lit(front(sx+.02,sx+4.208,bridge-.306,bridge-.136,sz+outer+.02),'sky');
 const bend=rect(sx,sx+4.22,sz+inner,sz+outer);
 const crossing=rect(sx,sx+4.22,sz+11.71,sz+inner);
 for(const P of [bend,crossing]){
@@ -611,5 +632,5 @@ const far=[
 ];
 await writeOffice({id:'gwangju-science',name:'국립광주과학관',title:'Gwangju National Science Museum',
   gu:'광주 북구',x,z,top,deck,dem:25.9,ry,groundOffset:[...toWorld(2.41,65.82,ry),0],
-  treeOffset:toWorld(-16,36,ry),treeRadius:102,plan,coll,plat,far,walls:[0,0,0,0,0],radius:162,...facade,glassShadow:true,shareVertices:true,
+  treeOffset:toWorld(-16,36,ry),treeRadius:102,plan,coll,plat,far,walls:[0,0,0,0,0],radius:162,...facade,glassShadow:true,shareVertices:true,repeatedPixels:true,
   notes:'Original model and textures by scripts/gen-gwangju-science.mjs. Main hall and Space 360 footprint references from OpenStreetMap contributors (ODbL), ways 398110506 and 565081133. Reflecting ponds based on ways 473540624 and 473541081. Heights, facade, gallery ramp and landscaping estimated. See audit/regional-landmarks/gwangju-science.md.'});
