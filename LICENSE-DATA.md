@@ -16,6 +16,9 @@ Revisions of this repository prior to the AGPL-3.0 upgrade were published under 
 
 Geodata, elevation tiles, textures and 3D assets follow their respective open data and open content licenses (documented in full in [docs/ASSETS.md](docs/ASSETS.md)):
 
+- Administrative labels / 지역 이름 ([SGIS, vuski/admdongkor, CC BY 4.0](docs/REGIONAL-AREAS.md)). Offline polygon matching only.
+- Regional cycle access / 지역 자전거 이용 환경 ([data.go.kr bicycle storage and rental records / 공공데이터포털 자전거 보관소와 대여소](docs/REGIONAL-CYCLING.md)). Unrestricted use. Historical infrastructure informs estimated path weights.
+- Regional explorer / 지역 탐색 ([sources and limits / 자료와 한계](docs/REGIONAL-SEARCH.md)) uses KOIES schools, Wikidata (CC0), SEMAS signs and MOLIT, TS and OpenStreetMap via Overture bus stops (ODbL for the derived bus layer).
 - North Korea / 북한 (`public/north/`) uses OSM and Overture (ODbL-1.0), Copernicus DEM, Sentinel, ESA WorldCover and 3D-GloBFP. See [source credits and terms / 자료 출처와 이용 조건](docs/NORTH.md).
 - Ground of the first Pangyo Techno Valley / 판교테크노밸리 지형 (`scripts/pangyo-towers/north.json`): levels after the Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Rock peaks of Maisan and Sanbangsan / 마이산과 산방산 (`public/nature/maisan-ground.js`, `sanbang-ground.js`, `public/data/nature/`): heights after the Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Outlines and summits from OpenStreetMap (ODbL-1.0)
