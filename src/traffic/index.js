@@ -3794,7 +3794,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (krN || north) LY?.clear(); else LY?.frame(dt, px, pz);
     if (!ridingAgent) {
       if (car) addOb(playerCarPos.x, playerCarPos.y, playerCarPos.z, 2.2, 3, null);
-      else if (st?.mode !== 'fly') addOb(px, py, pz, 0.5, 2, null);
+      // Seated in a taxi, a patrol car or an ambulance, the player is part of that vehicle and not somebody standing in the road:
+      // oncoming drivers squeezed past the "pedestrian" into the vehicle around them.
+      else if (st?.mode !== 'fly' && !(st?.seat && agents.some(a => a.active && Mabs(a.motion[5] - py) < 3 && Mabs((px - a.motion[4]) * a.motion[7] + (pz - a.motion[6]) * a.motion[8]) < a.len * .5 && Mabs((px - a.motion[4]) * a.motion[8] - (pz - a.motion[6]) * a.motion[7]) < a.wid * .5))) addOb(px, py, pz, 0.5, 2, null);
     }
     if (car && !apP) apLoad();
     if (APM?.on) { if (car) APM.update(dt); else APM.set(false); } else APM?.idle();
