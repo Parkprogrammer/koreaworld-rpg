@@ -55,20 +55,27 @@ function soil(site, env) {
 test('all regional summit approaches join cleanly, including on local elevation patches', () => {
   const raw = readFileSync('public/data/dem-patches.bin');
   const patches = decodeDemPatches(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
-  const stats = { peaks: 0, surveyed: 0, seams: 0, oldWidthSteps: 0, samples: 0, oldRaised: 0, oldQueries: 0, queries: 0 };
+  const surveyed = new Set();
+  const stats = { peaks: 0, slopes: 0, seams: 0, oldWidthSteps: 0, samples: 0, oldRaised: 0, oldQueries: 0, queries: 0 };
   for (const p of PEAKS) {
     if (p.marked || p.parts.bare) continue;
     const dem = patches.filter(q => patchHeight([q], p.x, p.z));
-    // At peaks without a bundled DEM the width test only needs a level
-    // fixture. Include only surveyed approaches in elevation comparisons.
-    const H = dem.length ? (x, z) => patchHeight(dem, x, z)[0] : () => p.ele;
+    // The base map includes a local DEM for Mani among these approaches.
+    // Exercise the remaining sites on reproducible convex slopes instead
+    // of treating a flat fixture as a surveyed summit. Heights stay local
+    // to this test and never enter the player map.
+    const grade = .12 + (stats.peaks % 17) * .015;
+    const H = dem.length
+      ? (x, z) => patchHeight(dem, x, z)[0]
+      : (x, z) => p.ele - grade * Math.hypot(x - p.x, (z - p.z) * .75);
     const env = { H, road: () => null, cover: () => 1 };
     const { x, z } = topOf(H, p);
     const sites = approach({ p, x, z }, env);
     const paths = sites.filter(s => s.t === 'soil');
     assert(paths.length > 1, p.id);
     stats.peaks++;
-    if (dem.length) stats.surveyed++;
+    if (dem.length) surveyed.add(p.id);
+    else stats.slopes++;
     let prev;
     for (const site of paths) {
       const row = soil(site, env);
@@ -79,7 +86,6 @@ test('all regional summit approaches join cleanly, including on local elevation 
         if ([1, 2].some(d => Math.abs(hash(key - 1, d, 3) - hash(key, d, 3)) * .224 > .01)) stats.oldWidthSteps++;
       }
       prev = row;
-      if (!dem.length) continue;
       const old = lineOf(site.way.pts, (a, b) => { stats.oldQueries++; return H(a, b); });
       const line = site.way.ridgeLine(site.way.pts, (a, b) => { stats.queries++; return H(a, b); });
       for (let j = 0; j <= 8; j++) for (const side of [-1, -.3, .3, 1]) {
@@ -94,8 +100,14 @@ test('all regional summit approaches join cleanly, including on local elevation 
       }
     }
   }
-  console.log(stats);
-  assert(stats.peaks >= 90 && stats.surveyed >= 20);
+  console.log({ ...stats, surveyed: [...surveyed] });
+  assert(surveyed.has('mani'), 'bundled elevation patch at Manisan');
+  // The independent summit pack adds 28 small elevation grids. Verify
+  // its full coverage when the integrated game includes those patches.
+  if (patches.some(q => q.n === 21 && q.name.endsWith('두타산'))) assert(surveyed.size >= 29);
+  assert(stats.peaks >= 90);
+  assert.equal(surveyed.size + stats.slopes, stats.peaks);
+  assert.equal(stats.samples, (stats.seams + stats.peaks) * 36);
   // A convex ridge already lifts the ground above the old road plane.
   assert(stats.oldRaised > stats.samples / 3);
   assert(stats.oldWidthSteps > stats.seams * .9);
