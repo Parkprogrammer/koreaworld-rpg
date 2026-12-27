@@ -44,7 +44,9 @@ function plazaSteps(site) {
     // .2225 m at once puts a walking avatar in free fall on each riser.
     // A continuous surface with a flat landing keeps the feet planted.
     const flight = (a,y) => [y,round(-s*rise/run),0,round(c*rise/run),round(-a/c)];
-    add(start,mid,flight(start,0));
+    // Extend the same plane just below the plaza at the low corner.
+    // The terrain wins until it meets the ramp, avoiding a vertical lip.
+    add(start-.3,mid,flight(start,0));
     add(mid,mid+.45,[deck/2,0,0]);
     add(mid+.45,top-run/2,flight(mid+.45,deck/2));
     add(top-run/2,door,[deck,0,0]);
@@ -52,6 +54,9 @@ function plazaSteps(site) {
   site.coll = footprints;
   site.plat = platforms;
   site.walkSlope = true;
+  // Seat the station on the plaza just before the north flight. The track
+  // centre is ~0.84 m lower in the 10 m terrain, burying 3-4 risers.
+  site.groundOffset = rotate(stairs[0][1]-.56,stairs[0][0]);
 }
 
 const table = join(import.meta.dirname, '../public/data/landmarks-meta.json');

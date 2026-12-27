@@ -207,9 +207,20 @@ def lancets(f, top, high):
         f.ledge(TRIM, x-r-.14, x+r+.14, y-.12, y, .02, .21)
 
 
-def entrance(f, y, central=False):
-    # A continuous approach at the median ground sample runs between the two
-    # piers. The dark inset is a closed exterior door, not a routable interior.
+# Streamed terrain at the two jambs of each pair of doors, in local metres.
+# At coll[1, 9, 17], sample f.at(mid + u, .095) for u = -2, 0, 2 plus or
+# minus .96 m, rotate by site ry, then subtract terrain at the model origin.
+DOOR_GRADES = {
+    1: ((-.73, -.98), (-.99, -1.21), (-1.22, -1.39)),
+    9: ((-1.44, -1.57), (-1.58, -1.71), (-1.72, -1.88)),
+    17: ((-8.46, -8.55), (-8.56, -8.65), (-8.65, -8.75)),
+}
+
+
+def entrance(f, y, wall):
+    # Keep the lintel level and the sloping approach walkable between piers.
+    # The closed facade needs no extra platform or raised collision surface.
+    central = wall == 9
     mid, height = f.w / 2, y + 3.45
     r = 4.55 if central else 4.1
     a, b = mid - r, mid + r
@@ -217,12 +228,17 @@ def entrance(f, y, central=False):
     # Keep their overhangs inside the previous lip and clear of the road.
     d = min(4.2, (17.86 - max(f.at(a-.14).y, f.at(b+.14).y)) / f.n.y - .13)
     f.panel(RETURN, mid-3.32, mid+3.32, y-1, height, .05)
-    for j in range(3):
+    for j, (left, right) in enumerate(DOOR_GRADES[wall]):
         x = mid - 2.96 + j * 2
-        f.panel(DOOR, x, x+1.92, y-.16, height-.37, .095)
-        f.ledge(METAL, x+.93, x+1, y-.06, height-.38, .09, .18)
+        level = (left + right) / 2
+        sill = level + .16
+        # Cut only the kick plate to grade, leaving the glazing rectangular.
+        face(METAL, [f(x, left-.05, .095), f(x+1.92, right-.05, .095),
+                     f(x+1.92, sill, .095), f(x, sill, .095)])
+        f.panel(DOOR, x, x+1.92, sill, height-.37, .095)
+        f.ledge(METAL, x+.93, x+1, sill, height-.38, .09, .18)
         for u in (x+.81, x+1.09):
-            f.panel(TRIM, u-.022, u+.022, y+.79, y+1.41, .145)
+            f.panel(TRIM, u-.022, u+.022, level+.79, level+1.41, .145)
     for x in (a+.21, b-.86):
         f.ledge(TRIM, x, x+.65, y-2.48, height, d-.98, d-.34, True)
         f.ledge(STONE, x-.05, x+.7, y-2.68, y+.31, d-1.05, d-.29, True)
@@ -282,9 +298,9 @@ def hall(f, base, eaves, rise, depth, kind, south=False):
             c = WALLS[9]["pts"]
             entry = Plane(c[3], c[2])
             entry.ledge(PLASTER, 0, entry.w, base-5, base+3.92, -1.65, 0, True)
-            entrance(entry, base-.47, True)
+            entrance(entry, base-.47, 9)
         else:
-            entrance(f, base-.47)
+            entrance(f, base-.47, 17 if south else 1)
         # Eight additional windows in the broad pediment. The end two are shorter.
         for i in range(8):
             x = f.w * (.203 + .594*i/7)
