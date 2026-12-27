@@ -680,7 +680,9 @@ export function lowTiles(bufs, own) {
     if (!buf) continue;
     let t = lowBanks.get(buf);
     if (t === undefined) {
-      const { tx, tz, x0, z0, n, cell, heights, cover, wf } = decodeSurfaceTile(buf);
+      // The bank sampler needs a private copy. Registering its temporary
+      // decode as the live grid would break reuse on a quick return.
+      const { tx, tz, x0, z0, n, cell, heights, cover, wf } = decodeTerrainTile(buf, 1, dryHanBank);
       lowBanks.set(buf, t = wf?.some(f => f > 0) && (!own || own.has(terrainTileKey(tx, tz))) ? { tx, tz, x0, z0, n, cell, heights, cover } : null);
     }
     if (t) out.push(t);
