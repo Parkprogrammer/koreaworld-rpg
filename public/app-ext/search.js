@@ -1,6 +1,5 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
-import { airportRows } from '../airports/search.js';
-import { arrivalRows } from '../airports/arrival-guide.js';
+import { airportRows, arrivalRows } from '../airports/search.js';
 import { queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
 export default function make(__lib) {
 const { getSh, fmt, ldJ, svJ, romanizeKo, matchTok, toChoseong, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide, assetUrl } = __lib;

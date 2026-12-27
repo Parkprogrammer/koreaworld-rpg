@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { arrivalTrail } from '../public/airports/arrival-trails.js';
-import { arrivalRows, showArrivalGuide } from '../public/airports/arrival-guide.js';
+import { showArrivalGuide } from '../public/airports/arrival-guide.js';
+import { arrivalRows } from '../public/airports/search.js';
 import { sites } from '../public/airports/sites.js';
 import { xz } from '../scripts/lib/korea-cells.mjs';
 
