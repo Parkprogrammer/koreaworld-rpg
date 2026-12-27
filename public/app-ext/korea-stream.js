@@ -15,6 +15,7 @@ import { createPlazaGround } from './plaza-ground.js';
 import { createTrackside } from '../structs/trackside/page.js';
 import { createRounds } from '../structs/roundabouts/index.js';
 import { createWalkSurvey } from '../structs/footways/page.js';
+import { openShops } from './region-shops.js';
 import { decodeTunnels, tunnelIndex, cutBores, gradeMouths } from '../structs/korea-tunnels.js';
 export default function make(__lib) {
 const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, COVER_COL, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_BUSLANE, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, firstFile, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
@@ -764,7 +765,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
   let kov = null, atlas = null, horizon = null, gHex = 0, sCtx = null;
   let hanokXZ = [], precinctXZ = [], roadR = [], poiR = [], luR = [], urls = ['', ''], roofP = [[1, 2, 6, 8, 9, 15], [1, 3, 4, 5, 10, 14]];
-  const demC = new Map(), demI = new Map(), chC = new Map(), chI = new Map(), mSet = new Set(), rSet = new Set(), xwSet = new Set(), xwSlotC = new Map(), xwSlotI = new Map(), lakeC = new Map(), lakeYC = new Map(), regXZ = [], placeXZ = [], lcSet = new Set(), sgSet = new Set();
+  const demC = new Map(), demI = new Map(), chC = new Map(), chI = new Map(), mSet = new Set(), rSet = new Set(), xwSet = new Set(), psSet = new Set(), xwSlotC = new Map(), xwSlotI = new Map(), lakeC = new Map(), lakeYC = new Map(), regXZ = [], placeXZ = [], lcSet = new Set(), sgSet = new Set();
 
   const getCtx = () => sCtx ||= typeof OffscreenCanvas < 'u'
     ? new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: true })
@@ -894,7 +895,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     const at = await r.json();
     if (!at || ![at.mTiles, at.rTiles, at.xwTiles, at.regions].some(Array.isArray))
       throw Error('Invalid map catalogue');
-    const sets = [[mSet,at.mTiles], [lcSet,at.lcTiles], [sgSet,at.sgTiles], [rSet,at.rTiles], [xwSet,at.xwTiles]];
+    const sets = [[mSet,at.mTiles], [lcSet,at.lcTiles], [sgSet,at.sgTiles], [rSet,at.rTiles], [xwSet,at.xwTiles], [psSet,at.psTiles]];
     for (const [, pairs] of sets) if (pairs != null && (!Array.isArray(pairs) || pairs.length % 2 || !pairs.every(Number.isInteger)))
       throw Error('Invalid regional coordinates');
     const regions = (at.regions || []).map(([sido, sigungu, lat, lon, rKm]) => {
@@ -998,6 +999,16 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     return regionPack(await new Response(stream).arrayBuffer(), buildings);
   });
   const buildingFiles = regionFiles(true), roadFiles = regionFiles(false);
+  // More shop names for the middle of cities, where the building tile was full (scripts/build-regional-shops.mjs). Without the file a street keeps its first 80.
+  const shopFiles = tileFiles(12, async (key, signal) => {
+    const r = await fetchR(assetUrl(`korea/ps_${key}.json`), signal, 240);
+    if (!r.ok) throw Error('Shop names unavailable');
+    return r.json();
+  });
+  const moreShops = async (tx, tz) => {
+    const key = `${tx >> 5}_${tz >> 5}`, rows = psSet.has(key) && (await shopFiles(key))?.[((tz & 31) << 5) | (tx & 31)];
+    return (rows || []).map(([x, z, cat, name]) => [tx * CHUNK_SIZE + x / 4, tz * CHUNK_SIZE + z / 4, cat, name]);
+  };
   const emptyMap = {};
   async function recovered(missing) {
     if (missing.atlas) return !!(atlas || await loadAtlas());
@@ -1948,7 +1959,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   // Only the final ordering matches the worker. This includes culling,
   // the building cap and any Seoul buildings before a border addition.
   // Keep replacement triangles tied to the same buffer across retries.
-  const roofCaps = new WeakMap(), roofRings = [];
+  const roofCaps = new WeakMap(), shopFronts = new WeakMap(), roofRings = [];
   function encodeRegion(tx, tz, buildings, roads) {
     const raw = encodeChunk(tx, tz, buildings, roads);
     let caps;
@@ -2139,12 +2150,13 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     fitBases(bases, bCands, b => { b.flags = packRoofFlags(0, 4); });
     // 청크당 건물 상한: m_ 타일 900동(scripts/patch-korea-buildings-overture.mjs M_CAP) + OSM 빈틈. 서울 청크는 같은 워커로 1,449동까지 짓는다
     if (bCands.length > REGIONAL_BLDG_CAP) bCands.sort((a, b) => b.score - a.score).length = REGIONAL_BLDG_CAP;
-    const signs = [], seenP = new Set(), addSign = (px, pz, cat, nm) => {
-      if (signs.length >= 96 || px < cx0 - 8 || px > cx1 + 8 || pz < cz0 - 8 || pz > cz1 + 8) return;
+    const extra = await moreShops(tx, tz), signs = [], seenP = new Set(), addSign = (px, pz, cat, nm, most = 96) => {
+      if (signs.length >= most || px < cx0 - 8 || px > cx1 + 8 || pz < cz0 - 8 || pz > cz1 + 8) return;
       const pk = `${Mr(px / 4)},${Mr(pz / 4)}:${nm}`; if (!seenP.has(pk)) { seenP.add(pk); signs.push([px, pz, 0, cat, nm]); }
     };
     for (const s of sk?.signs || []) addSign(s[0], s[1], s[3], s[4]);
     for (const m of mvts) for (const [px, pz, cat, nm] of m.p) addSign(px, pz, cat, nm);
+    for (const [px, pz, cat, nm] of extra) addSign(px, pz, cat, nm, 176);
     await brk();
     folkLanes(roads, folkEx());
     const paths=await nodeRoads(roads);
@@ -2153,6 +2165,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // source for a listed cell. A successfully decoded empty slot is final.
     await Promise.all([levelTunnels(tx, tz), deckSurvey.ready(tx, tz), trackside.ready(tx, tz), plazas.ready(tx, tz), walkSurvey.ready(tx, tz)]);
     const result = { raw: encodeRegion(tx, tz, bCands, paths), signs, reach: roadReach(tx,tz,paths) };
+    shopFronts.set(result.raw, openShops(bCands, krSigns(signs), pip)); // in the order encodeRegion left them
     const noBuildings = sk === undefined && mSet.has(key), noRoads = !rSlot && rSet.has(key);
     if (needsAtlas || noBuildings || noRoads || gaps)
       result.missing = { key, atlas: needsAtlas, buildings: noBuildings, roads: noRoads, vectors: gaps };
@@ -2216,7 +2229,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     readyP, enableNorth, disableNorth, scenery, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
     macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); hills?.light(hex); north?.relief?.light(hex); },
-    buildTerrain, dressTile, lotOf, buildChunk, roofCaps, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
+    buildTerrain, dressTile, lotOf, buildChunk, roofCaps, shopFronts, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
     roadNamesAt, boresOf, decksOf: deckSurvey.of, clearTrack: trackside.clear, clearPlazas: plazas.clearTrees, onPlazas: plazas.at, walksOf: walkSurvey.of, tunnelsNear, get nameRev() { return vectorMap.nameRev; },
     hasLakeEntry: (tx, tz) => lakeC.has(`${tx},${tz}`),
