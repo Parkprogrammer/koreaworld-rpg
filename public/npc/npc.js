@@ -472,7 +472,15 @@ export function createNpcManager(
   }
 
   const minDist = (pts, x, z) => { let b = 1e9; for (const p of pts) b = min(b, d2(p[0], p[1], x, z)); return b; };
-  const swA = (x, z, d = 1) => coll.sidewalkAt?.(x, z, d) ?? -1e9, rfA = (x, z) => { const r = coll.roofAt(x, z, 1 / 0); return r > -1e8 ? coll.roofAt(x, z, 1 / 0, .6, heightAt(x, z) + 3) : r; }, /* people walk below a building over a street */ hRd = (x, z) => coll.hasRoad?.(x, z);
+  const swA = (x, z, d = 1) => coll.sidewalkAt?.(x, z, d) ?? -1e9, rfA = (x, z) => { const r = coll.roofAt(x, z, 1 / 0); return r > -1e8 ? coll.roofAt(x, z, 1 / 0, .6, heightAt(x, z) + 3) : r; }, /* people walk below a building over a street */ hRd = (x, z) => coll.hasRoad?.(x, z) || beachTile(x, z);
+  // A seafront tile can have a mapped walk and buildings but no road
+  // triangles. Use its live collider list as the tile identity in that
+  // case, so the sidewalk queue still invalidates on stream-out.
+  let beachKeys;
+  function beachTile(x, z) {
+    const key = beachKeys?.get(x * 65536 + z);
+    return key ? coll.byChunk?.get(key) : null;
+  }
   // Only tagged streets, during graph assembly. Allow the ordinary curb,
   // or a clear underpass (0.23 m curb + 2.09 m headroom + 1.38 m deck).
   // Check low stairs on chains and joins even before the park loads.
@@ -1561,10 +1569,6 @@ export function createNpcManager(
       // Split carriageways spread walkers over more sidewalks. Only try a second route
       // in chunks touching the nearby 80 m area, within the same candidate and crowd caps.
       const nearNight = rc?.nightW && abs(mid(net.tx) - px) <= CS / 2 + 80 && abs(mid(net.tz) - pz) <= CS / 2 + 80;
-      // Long beach walks can span several chunks. During the evening
-      // promenade peak, let new walkers try two alternatives in the
-      // same chunk. Keep the original if neither is a nearby beach.
-      const beachEvening = rc && h >= 18 && h < 22 && abs(mid(net.tx) - px) <= CS / 2 + 80 && abs(mid(net.tz) - pz) <= CS / 2 + 80;
       if (streets && nCr >= 24) for (const c of net.chs) {
         if (c.l >= 56 && commercialSide(c) && dpOf(c) < 65+c.l*.5) streets.push(c);
       }
@@ -1582,12 +1586,9 @@ export function createNpcManager(
         let pick = p0;
         // up to 6 weighted picks (golden ratio steps): the first connected chain within 185 m
         if (isoCh(p0)) for (let k = 0; k < 6; k++) { const q = pickW(net.chs, wsP, ((r0 + k * .618) % 1) * totP); if (!isoCh(q) && dpOf(q) <= 185) { pick = q; break; } }
-        if ((nearNight || (beachEvening && pick.beach)) && !o && dpOf(pick) > 80) {
-          const attempts = nearNight ? 1 : 2;
-          for (let k = 1; k <= attempts; k++) {
-            const alt = pickW(net.chs, wsP, ((r0 + k * .618) % 1) * totP);
-            if ((nearNight || alt.beach) && !isoCh(alt) && dpOf(alt) <= 80) { pick = alt; break; }
-          }
+        if (nearNight && !o && dpOf(pick) > 80) {
+          const alt = pickW(net.chs, wsP, ((r0 + .618) % 1) * totP);
+          if (!isoCh(alt) && dpOf(alt) <= 80) pick = alt;
         }
         const dM = dpOf(pick);
         if (dM <= 245 || o) cands.push({ i: id, h: hs0, c: pick, c0: pick !== p0 && !o ? p0 : null, f: .06 + ((hs0 >>> 8) % 88) * .01, r: gPool[(hs0 + s) % gPool.length], g: cGu, d: o ? dpOf(o) : dM, n: net, s, p: gPool, o });
@@ -3934,6 +3935,11 @@ export function createNpcManager(
         pedL = m.pedLines && manifest?.origin ? [...m.pedLines(cf?.w, manifest.origin), ...m.pedLines(cfm?.w, manifest.origin), ...m.pedLines(cfm?.wMore, manifest.origin), ...gWalks] : null;
         // [BLDG-B] the walkway on top of the city walls (props-ext/wall-walks.json, regional-crowd.js wallLines)
         wallL = m.wallLines ? m.wallLines(wwj) : null;
+        beachKeys = new Map();
+        for (const line of promL) if (line.beach) for (const [x,z] of line.P) {
+          const tx = floor(x / CS), tz = floor(z / CS), id = tx * 65536 + tz;
+          if (!beachKeys.has(id)) beachKeys.set(id, tx + ',' + tz);
+        }
         promM = m; sidewalks.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; import('../journey/metro-times.js').then(t => { regMet.times = t.entranceFlow; }, () => {}); /* real hours and headways of provincial stations */ regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.(regRide) || null;
