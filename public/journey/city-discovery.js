@@ -513,10 +513,17 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const ercss = D.createElement('style');
   ercss.textContent = '#journey-errand{position:fixed;right:16px;bottom:300px;z-index:39;max-width:min(260px,72vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-errand.on{opacity:1;transform:none;pointer-events:auto}#journey-errand button{margin-top:4px;padding:3px 10px;border:0;border-radius:8px;background:#2f6fd1;color:#fff;font:inherit;cursor:pointer}';
   D.head?.appendChild?.(ercss); D.body?.appendChild?.(erBox);
+  // A phone route may finish while a discovery, errand or tour borrows its pin.
+  // Keep manual pins independent, even at exactly the same place.
+  const rememberPin = m => ({ pin: m.dest || null, phone: m.dest === m.phoneGoal });
+  function releasePin(m, marker, previous) {
+    if (marker && m?.dest === marker)
+      m.dest = previous.phone && previous.pin !== m.phoneGoal ? null : previous.pin;
+  }
   let erOffer = null, erKeyOn = false, erSig = '', erMsg = null, erMsgT = 0, erD = null, erPrev = null;
   const mmss = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, Math.floor(s)) % 60).padStart(2, '0')}`;
-  const erUnmark = () => { const m = G?.map; if (m && erD && m.dest === erD) m.dest = erPrev || null; erD = erPrev = null; };
-  const erMark = j => { const m = G?.map; if (!m) return; if (!erD || m.dest !== erD) erPrev = m.dest || null; m.dest = erD = { x: j.x, z: j.z, label: j.to }; };
+  const erUnmark = () => { releasePin(G?.map, erD, erPrev); erD = erPrev = null; };
+  const erMark = j => { const m = G?.map; if (!m) return; if (!erD || m.dest !== erD) erPrev = rememberPin(m); m.dest = erD = { x: j.x, z: j.z, label: j.to }; };
   const erClaim = e => e?.type !== 'keyup' && keyIs(ER_KEY, e) && !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '');
   const erKd = e => {
     if (!keyIs(ER_KEY, e)) return;
@@ -3196,9 +3203,9 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 지도 목적지(G.map.dest, 미니맵 가장자리 방향 점, 차에서 Z 자동 주행)를 다음 미발견 지점에 빌려 씀. 다른 모듈처럼 앞 목적지를 기억했다 돌려줌
   const map = () => G?.map;
   let mealStop = null;
-  const unmark = () => { const m = map(); if (m && markD && m.dest === markD) m.dest = prevD || null; markD = prevD = mealStop = null; };
+  const unmark = () => { releasePin(map(), markD, prevD); markD = prevD = mealStop = null; };
   function setMark(m, spot, meal = null) {
-    if (!markD || m.dest !== markD) prevD = m.dest || null;
+    if (!markD || m.dest !== markD) prevD = rememberPin(m);
     mealStop = meal;
     m.dest = markD = { x: spot.x, z: spot.z, label: spot.name };
   }
@@ -3653,8 +3660,8 @@ body.photo-mode #view-hint{display:none}`;
   const tourDest = () => {
     const m = map(); if (!m) return;
     const nx = tour.next();
-    if (!nx) { if (tourD && m.dest === tourD) m.dest = tourPrevD || null; tourD = tourPrevD = null; return; }
-    if (!tourD || m.dest !== tourD) tourPrevD = m.dest || null;
+    if (!nx) { releasePin(m, tourD, tourPrevD); tourD = tourPrevD = null; return; }
+    if (!tourD || m.dest !== tourD) tourPrevD = rememberPin(m);
     m.dest = tourD = { x: nx.stop.x, z: nx.stop.z, label: nx.stop.name };
   };
   function drawTourRoute(st) {
@@ -3723,7 +3730,8 @@ body.photo-mode #view-hint{display:none}`;
     if (ev.done) toast?.(`🏆 ${ev.tour.city} 시티 투어 한 바퀴 완주! ${ev.stop.name}까지 ${ev.total}곳 +${R.tour[0]} XP, ${R.tour[1].toLocaleString()}원`);
     else toast?.(`🚌 ${ev.tour.city} 시티 투어 ${ev.n}/${ev.total}: ${ev.stop.name} 도착! 다음 ${ev.next.stop.name} ${fmtD(Math.hypot(ev.next.stop.x - x, ev.next.stop.z - z))}`);
     try { reward?.(ev.done ? R.tour[0] : R.tourStop[0], ev.done ? R.tour[1] : R.tourStop[1]); } catch {}
-    tourDest(); save();
+    if (ev.done || map()?.dest === tourD) tourDest();
+    save();
     return ev;
   }
   function tourCard(x, z) {

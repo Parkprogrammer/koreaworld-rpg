@@ -225,4 +225,34 @@ cd.tick(busanC.spots[0].x, busanC.spots[0].z); const hv = cd.hint(); assert.ok(!
   assert.deepEqual(paid9, [], 'tagged search jump pays nothing at once');
   assert.equal(cd9.trips.km, 0, 'tagged search jump adds no trip distance');
 }
+// The phone can arrive or be cancelled while the next discovery owns the map.
+{
+  mem.clear();
+  const map = {}, trip = createCityDiscovery({ G: { map }, toXZ });
+  const city = trip.core.cities.find(c => c.id === '경기 고양시');
+  const site = city.spots.find(s => s.name.includes('KINTEX'));
+  const pin = { x: site.x, z: site.z, label: site.name };
+  for (const first of [true, false]) {
+    const route = map.dest = map.phoneGoal = { ...pin };
+    const visit = trip.tick(site.x + 40, site.z);
+    assert.equal(!!visit.first, first);
+    assert.ok(trip.mark() && map.dest !== route);
+    trip.tick(site.x, site.z);
+    map.phoneGoal = null;
+    trip.tick(0, 0);
+    assert.equal(map.dest, null, 'Z must not drive back to a completed phone route');
+  }
+  const borrow = () => { trip.tick(site.x, site.z); assert.ok(trip.mark()); };
+  map.dest = map.phoneGoal = pin;
+  borrow(); trip.tick(0, 0);
+  assert.equal(map.dest, pin, 'an active phone route resumes');
+  borrow(); map.phoneGoal = { ...pin }; trip.tick(0, 0);
+  assert.equal(map.dest, null, 'a new route at the same place cannot revive the old one');
+  map.dest = pin;
+  borrow(); map.phoneGoal = null; trip.tick(0, 0);
+  assert.equal(map.dest, pin, 'a manual pin at the same place is independent');
+  map.phoneGoal = pin;
+  borrow(); map.phoneGoal = null; const manual = map.dest = { ...pin }; trip.tick(0, 0);
+  assert.equal(map.dest, manual, 'a newer pin wins');
+}
 console.log(`[PASS] city discovery: ${CITY_DATA.cities.length} cities, ${spotIds.size} spots, arrive/find/complete/save`);
