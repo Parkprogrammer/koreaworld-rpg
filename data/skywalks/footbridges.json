@@ -32,5 +32,16 @@
     { "id": "sujupal", "ko": "충주 수주팔봉 출렁다리", "lat": 36.898282, "lon": 127.924571, "at": ["bm 7434"], "reach": 30, "fit": "ground", "len": 47.75, "w": 1.5, "form": "none", "deck": ["grating"], "year": 2021, "hours": [[3, 10, 9, 18], [11, 2, 9, 17]], "src": ["https://www.telltrip.com/domestic-travel/chungju-sujupalbong-man-made-waterfall/", "https://www.telltrip.com/domestic-travel/chungju-sujupalbong/"], "est": ["w", "deck"] },
     { "id": "daedun", "ko": "대둔산 금강구름다리", "lat": 36.123722, "lon": 127.322194, "at": ["bm 2502"], "reach": 40, "fit": "ground", "len": 50, "w": 1, "up": 81, "form": "none", "deck": ["grating"], "tint": "red", "year": 2021, "src": ["https://www.telltrip.com/domestic-travel/daedunsan-cable-car-suspension-bridge-hike/", "https://encykorea.aks.ac.kr/Article/E0014302"], "est": ["deck"] },
     { "id": "jwagu", "ko": "증평 좌구산 명상구름다리", "lat": 36.708536, "lon": 127.650195, "at": ["bm 5542", "kto 2633957"], "reach": 40, "fit": "ground", "len": 230, "main": 130, "w": 2, "up": 50, "form": "two", "shape": "gate", "deck": ["wood"], "year": 2017, "hours": [[4, 10, 9, 19], [11, 3, 9, 18]], "est": ["tower", "shape", "deck"] }
+  ],
+  "known_about": "Bridges that already stand in the game as models (public/data/landmarks-meta.json). The game adds their hours, rest days, tickets and weather, and the walkway where the model has none",
+  "known": [
+    { "id": "sky-nonsan-tapjeong-bridge", "ko": "논산 탑정호 출렁다리", "at": ["kto 2714510"], "len": 600, "w": 2.2, "year": 2021, "hours": [[3, 5, 9, 18], [6, 8, 9, 20], [9, 10, 9, 18], [11, 2, 9, 17]], "src": ["https://www.koreadaily.com/article/20260703160047254"] },
+    { "id": "sky-yesan-yedang-bridge", "ko": "예산 예당호 출렁다리", "at": ["kto 2606199"], "len": 402, "year": 2019, "hours": [[3, 11, 9, 22], [12, 2, 9, 20]], "shut": 1, "nth": [1], "show": "fountain" },
+    { "id": "sky-cheongyang-cheonjang-bridge", "ko": "청양 천장호 출렁다리", "at": ["kto 1937712"], "len": 207, "w": 1.5, "year": 2009, "hours": [[1, 12, 9, 18]] },
+    { "id": "sky-paju-majang-bridge", "ko": "파주 마장호수 출렁다리", "at": ["kto 2633942"], "len": 220, "w": 1.5, "hours": [[3, 4, 9, 18], [5, 10, 9, 20], [11, 2, 9, 17]] },
+    { "id": "sky-sunchang-chaegyesan-bridge", "ko": "순창 채계산 출렁다리", "at": ["kto 2654773"], "len": 270, "year": 2020, "hours": [[3, 10, 9, 18], [11, 2, 9, 17]] },
+    { "id": "sky-goesan-yeonhahyeop-bridge", "ko": "괴산 연하협구름다리", "at": ["kto 2761669"], "len": 167, "w": 2.1, "year": 2016, "hours": [[3, 10, 9, 18], [11, 2, 9, 17]] },
+    { "id": "ulsan-daewangam-bridge", "ko": "울산 대왕암공원 출렁다리", "at": ["kto 2728939"], "len": 303, "year": 2021, "hours": [[1, 12, 9, 18]], "shut": 2, "nth": [2], "src": ["https://www.imaeil.com/page/view/2026050716464736332"] },
+    { "id": "wonju-sogeumsan-bridge", "ko": "원주 소금산 출렁다리", "at": ["kto 2638572"], "len": 200, "w": 1.5, "year": 2018, "hours": [[5, 10, 9, 18], [11, 4, 9, 17]], "shut": 1, "fee": 9000 }
   ]
 }

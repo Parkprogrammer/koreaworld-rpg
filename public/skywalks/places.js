@@ -26,4 +26,12 @@ export const PLACES = [
   ['sujupal', 83523, 74139, 543],
   ['daedun', 30371, 160076, 545],
   ['jwagu', 59313, 95191, 707],
+  ['sky-nonsan-tapjeong-bridge', 15964, 153635, 550],
+  ['sky-yesan-yedang-bridge', -15529, 102925, 451],
+  ['sky-cheongyang-cheonjang-bridge', -5498, 127772, 354],
+  ['sky-paju-majang-bridge', -4406, -23231, 360],
+  ['sky-sunchang-chaegyesan-bridge', 22649, 239082, 385],
+  ['sky-goesan-yeonhahyeop-bridge', 75807, 91743, 334],
+  ['ulsan-daewangam-bridge', 217137, 229956, 402],
+  ['wonju-sogeumsan-bridge', 74711, 21958, 350],
 ];

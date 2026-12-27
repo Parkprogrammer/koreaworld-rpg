@@ -9,7 +9,7 @@ import { lcAt } from './lib/korea-landcover.mjs';
 
 const root = new URL('../', import.meta.url), WATER = 13;
 const { origin: O } = JSON.parse(fs.readFileSync(new URL('public/chunks/manifest.json', root)));
-const { bridges } = JSON.parse(fs.readFileSync(new URL('data/skywalks/footbridges.json', root)));
+const { bridges, known } = JSON.parse(fs.readFileSync(new URL('data/skywalks/footbridges.json', root)));
 const round = (v, k) => Math.round(v * k) / k;
 
 const seen = new Map();
@@ -28,16 +28,29 @@ export function bakeBridge({ id, ko, lat, lon, at, src, fit, reach = 60, ...fact
   return { row: { ...row, x: round(line.x, 10), z: round(line.z, 10), yaw: round(line.yaw, 1000) }, fit: line };
 }
 
+/** A bridge that stands as a model: its place and the direction of its longest side, from the outline or the walkway that the model comes with */
+export function bakeKnown({ at, src, ...facts }, heroes, metas) {
+  const hero = heroes.find(h => h.id === facts.id), meta = metas.find(m => m.id === facts.id);
+  const pts = meta.plat ? meta.plat.flatMap(p => p.pts) : hero.exclusionOutline || meta.coll.flatMap(c => c.pts);
+  let far = [0, 0, 0];
+  for (const [ax, az] of pts) for (const [bx, bz] of pts) { const d = Math.hypot(ax - bx, az - bz); if (d > far[0]) far = [d, bx - ax, bz - az, (ax + bx) / 2, (az + bz) / 2]; }
+  const yaw = (Math.atan2(far[1], far[2]) + Math.PI) % Math.PI;
+  return { ...facts, x: round((hero.lon - O.lon) * O.kx + far[3], 10), z: round(-(hero.lat - O.lat) * O.kz + far[4], 10), yaw: round(yaw, 1000) };
+}
+
 /** Metres from the middle at which a bridge is fetched: it is seen from farther away the longer it is */
 export const reachOf = len => Math.round(500 + len * .9);
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const baked = bridges.map(bakeBridge);
   for (const { row, fit } of baked) if (fit) console.log(row.id.padEnd(9), `${row.len} m, ${Math.round(fit.off)} m from the source, ${Math.round(fit.over * 100)} % over water, ends ${fit.dry ? 'on land' : 'WET'}`);
+  const heroes = JSON.parse(fs.readFileSync(new URL('public/data/world-static.json', root))).heroLandmarks;
+  const metas = JSON.parse(fs.readFileSync(new URL('public/data/landmarks-meta.json', root))).meta;
+  const models = known.map(k => bakeKnown(k, heroes, metas)), rows = [...baked.map(b => b.row), ...models];
   const files = {
-    'public/data/skywalks/footbridges.json': '[\n' + baked.map(b => JSON.stringify(b.row)).join(',\n') + '\n]\n',
+    'public/data/skywalks/footbridges.json': '[\n' + rows.map(r => JSON.stringify(r)).join(',\n') + '\n]\n',
     'public/skywalks/places.js': '// scripts/bake-footbridges.mjs output, do not edit: id, x, z, metres from which the bridge is fetched\nexport const PLACES = [\n'
-      + baked.map(({ row: { id, x, z, len } }) => `  ['${id}', ${Math.round(x)}, ${Math.round(z)}, ${reachOf(len)}],\n`).join('') + '];\n',
+      + rows.map(({ id, x, z, len }, i) => `  ['${id}', ${Math.round(x)}, ${Math.round(z)}, ${i < baked.length ? reachOf(len) : Math.round(len / 2 + 250)}],\n`).join('') + '];\n',
   };
   for (const [name, text] of Object.entries(files)) {
     const f = new URL(name, root);

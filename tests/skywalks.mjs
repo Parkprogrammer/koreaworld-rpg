@@ -12,18 +12,19 @@ execFileSync(process.execPath, ['scripts/bake-footbridges.mjs', '--check'], { cw
 
 const table = read('data/skywalks/footbridges.json');
 const baked = read('public/data/skywalks/footbridges.json');
-assert.equal(baked.length, table.bridges.length);
+assert.equal(baked.length, table.bridges.length + table.known.length);
 assert.deepEqual(PLACES.map(p => p[0]), baked.map(b => b.id));
 assert.equal(new Set(PLACES.map(p => p[0])).size, PLACES.length, 'every bridge once');
 
+for (const b of [...table.bridges, ...table.known]) for (const a of b.at) assert(table.sources[a.split(' ')[0]], `${b.id}: unknown source ${a}`);
 for (const b of table.bridges) {
-  for (const a of b.at) assert(table.sources[a.split(' ')[0]], `${b.id}: unknown source ${a}`);
   for (const k of ['len', 'w', 'form', 'deck']) assert(b[k], `${b.id}: no ${k}`);
   for (const k of ['main', 'tower', 'up', 'shape']) assert(k in b || b.est.includes(k) || k !== 'up' && b.form === 'none' || b.fit === 'ground' || k === 'main' && b.form === 'one', `${b.id}: ${k} is neither given nor marked as an estimate`);
   for (const [from, to, opens, closes] of b.hours || []) assert(from >= 1 && to <= 12 && opens < closes, `${b.id}: hours`);
   assert(!b.hours || Array.from({ length: 12 }, (_, i) => i + 1).every(m => b.hours.filter(([f, t]) => (f <= t ? m >= f && m <= t : m >= f || m <= t)).length === 1), `${b.id}: one row of hours for each month`);
 }
-for (const b of baked.filter(b => 'yaw' in b)) {
+const fresh = baked.filter(b => b.form);
+for (const b of fresh.filter(b => 'yaw' in b)) {
   const at = t => wet(...onLine(b, t));
   let n = 0;
   for (let i = -20; i <= 20; i++) if (at(b.len * .45 * i / 20)) n++;
@@ -34,7 +35,7 @@ for (const b of baked.filter(b => 'yaw' in b)) {
 // Existing models of bridges keep their place: nothing here stands on one of them
 const heroes = read('public/data/world-static.json').heroLandmarks.filter(h => /^sky-|bridge/.test(h.id));
 const O = read('public/chunks/manifest.json').origin;
-for (const b of baked) for (const h of heroes) {
+for (const b of fresh) for (const h of heroes) {
   const d = hypot((h.lon - O.lon) * O.kx - b.x, -(h.lat - O.lat) * O.kz - b.z);
   assert(d > b.len / 2 + 20, `${b.id} stands on ${h.id} (${Math.round(d)} m)`);
 }

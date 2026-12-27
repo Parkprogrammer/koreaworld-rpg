@@ -1,6 +1,6 @@
 // What a player can do in the game and where: the list the help tab of the menu shows first (ui/menu.js fetches this file when help is opened).
 // Rows are [what, where and when]. A new activity adds its row here in the same change, and both texts get their English in public/i18n/en.json.
-// Places are those of the modules that hold the activity (visit/places.js, visit/east/list.js, visit/west/list.js, rides/index.js, sights/,
+// Places are those of the modules that hold the activity (visit/places.js, visit/east/list.js, visit/west/list.js, skywalks/places.js, rides/index.js, sights/,
 // interact/rooms/, jobs/, data/ski/); an activity that is open only in a season or at certain hours says so.
 export const THINGS = [
   ['할 수 있는 일: 놀이와 운동', [
@@ -23,6 +23,7 @@ export const THINGS = [
     ['골목 구경', '북촌, 인사동, 익선동, 서촌, 남산골 한옥마을'],
     ['성곽 돌기, 이엉 잇기, 그네', '고창읍성, 낙안읍성, 남원 광한루원'],
     ['철길마을, 수문병 교대, 역고드름', '군산 경암동, 공주 공산성, 마이산 탑사'],
+    ['출렁다리 건너기', '여주 남한강, 영천 보현산댐, 원주 소금산, 강진 가우도, 진천 초평호 등 전국 34곳. 여는 시간과 쉬는 날이 있고, 바람이 세거나 눈이 오면 막아요.'],
     ['갯배, 모래시계, 해맞이, 큰 우체통', '속초, 정동진, 포항 호미곶, 울산 간절곶'],
     ['탈놀이, 유등, 단오제, 드론 쇼', '안동 하회마을과 월영교, 진주 남강, 강릉, 부산 광안리(토요일)'],
     ['로켓 발사와 우주 비행', '고흥 나로우주센터'],
