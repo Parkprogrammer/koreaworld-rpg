@@ -1,4 +1,4 @@
-// The beaches of the east coast and what only they have. Same rows and loader as busan-places.js, each file part is fetched near its beach.
+// The beaches of the east coast and what only they have. Same rows as busan-places.js, which loads them, each file part is fetched near its beach.
 const from = id => () => import('./east-beaches.js').then(m => ({ site: m[id] }));
 // [name, longitude, latitude, metres at which its file is fetched, loader]
 export const PLACES = [
