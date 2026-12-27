@@ -58,7 +58,9 @@ export function sorter(dist) {
     return votes ? Object.keys(votes).sort((a, b) => votes[b] - votes[a])[0] : 'seoul';
   };
   return file => {
-    if (file.startsWith('korea/regional-pages/') || file === 'app-ext/regional-index.json' ||
+    if (file.startsWith('korea/regional-pages/') || file.startsWith('korea/bus-links/') ||
+        file.startsWith('korea/rail-links/') || file.startsWith('korea/rail-inbound/') ||
+        file === 'app-ext/regional-index.json' || file === 'app-ext/regional-initials.json' ||
         file.startsWith('app-ext/regional/')) return 'regional';
     if (file.startsWith('models/khs/')) return 'palaces';
     if (file.startsWith('north/')) return 'north';

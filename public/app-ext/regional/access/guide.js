@@ -36,6 +36,11 @@ export async function accessGuide(action, context) {
   if (command === 'undo' && stops.length > 1) {
     return itinerary({ base, stops: stops.slice(0, -1) }, context);
   }
+  if (command.startsWith('bus')) {
+    const { busGuide } = await import('./bus.js');
+    signal.throwIfAborted();
+    return busGuide(command, value, state, context);
+  }
   if (command.startsWith('rail')) {
     const { railGuide } = await import('./rail.js');
     signal.throwIfAborted();

@@ -21,7 +21,7 @@ function destination(action, title, extra) {
 }
 
 // Bearings describe positions on the game plane only. Positive z points south.
-function direction(anchor, point) {
+export function direction(anchor, point) {
   const dx = point[3] - anchor[3], dz = point[4] - anchor[4];
   if (!dx && !dz) return '';
   const sector = Math.round(Math.atan2(dx, -dz) * 4 / Math.PI);
@@ -45,6 +45,7 @@ export function itinerary(access, { enN }) {
   const { legs, sum } = measure(stops);
   let html = button('results', '검색 결과로');
   if (stops.length > 1) html += button('undo', '마지막 장소 빼기');
+  if (stops.at(-1)[1].split(',')[0] === '버스 정류장') html += button('bus', '다음 정류장과 버스 노선');
   if (stops.at(-1)[1].split(',')[0] === '기차역') html += button('rail', '환승 없는 열차 시간표');
   if (stops.length < MAX_STOPS) html += button('types', '다음 장소 추가');
   html += '<b>' + enN(stops.at(-1)[0]) + '</b>';
