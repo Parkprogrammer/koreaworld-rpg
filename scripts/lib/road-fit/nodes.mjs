@@ -100,3 +100,19 @@ export function followed(p, moves) {
   }
   return out;
 }
+
+// Metres along a chain at which other roads cross it or come up to its line, whether or not they share a point with it.
+const REACH = 3;
+export function meetings(ch, index) {
+  const out = [], step = 16;
+  for (let i = 1; i < ch.P.length; i++) {
+    const [ax, az] = ch.P[i - 1], l = ch.S[i] - ch.S[i - 1], ux = (ch.P[i][0] - ax) / l, uz = (ch.P[i][1] - az) / l, seen = new Set();
+    for (let s = 0; s <= l + step; s += step) for (const e of index.near(ax + ux * min(s, l), az + uz * min(s, l), step)) {
+      if (e.ch === ch || e.ch.c > 4 || seen.has(e)) continue; seen.add(e);
+      const det = ux * e.uz - uz * e.ux; if (abs(det) < .3) continue;
+      const dx = e.ax - ax, dz = e.az - az, t = (dx * e.uz - dz * e.ux) / det, q = (dx * uz - dz * ux) / det;
+      if (t > -REACH && t < l + REACH && q > -REACH && q < e.l + REACH) out.push(max(0, min(ch.L, ch.S[i - 1] + t)));
+    }
+  }
+  return out.sort((a, b) => a - b).filter((s, i, a) => !i || s - a[i - 1] > 1);
+}

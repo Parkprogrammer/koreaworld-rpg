@@ -1,9 +1,9 @@
 // The whole fit: national tiles in, the same tiles with fitted records out, and what every point did.
 import { cellMap } from '../regional-decks/road-net.mjs';
-import { chainIndex, chainsOf, keyOf, mayFit, placeAt } from './chains.mjs';
+import { chainIndex, chainsOf, keyOf, mayFit } from './chains.mjs';
 import { claimLanes } from './claim.mjs';
 import { lanePoints } from './lanes.mjs';
-import { followed, movePoints, passOn } from './nodes.mjs';
+import { followed, meetings, movePoints, passOn } from './nodes.mjs';
 import { crowded, doubled, planChain } from './plan.mjs';
 import { createRoom } from './room.mjs';
 import { rewrite } from './apply.mjs';
@@ -20,11 +20,12 @@ function* lanesOf(hd, tiles) { for (const k of tiles) yield* lanePoints(hd, ...k
 export function fitRoads(tiles, { hd, hdTiles, korea, keepOut = () => false, held = () => false, log = () => {} }) {
   const near = new Set(); // 500 m cells within reach of the survey
   for (const k of hdTiles) { const [i, j] = k.split('_').map(Number); for (let a = -1; a <= 4; a++) for (let b = -1; b <= 4; b++) near.add((i * 4 + a) + ',' + (j * 4 + b)); }
-  const fit = [], other = [], still = new Set(), degree = new Map(), ends = [];
+  const fit = [], other = [], still = new Set(), degree = new Map(), shared = new Map(), ends = [];
   for (const [k, t] of tiles) {
     if (!near.has(k)) continue;
     for (const r of t.roads) {
       const p = r.pts, n = p.length;
+      if (r.c <= 4) for (let i = 0; i < n; i += 2) { const id = keyOf(p[i], p[i + 1]); shared.set(id, (shared.get(id) || 0) + (i && i < n - 2 ? 2 : 1)); }
       if (fixed(r)) { for (let i = 0; i < n; i += 2) still.add(keyOf(p[i], p[i + 1])); if (!(r.fl & 1)) other.push(r); continue; }
       (mayFit(r) ? fit : other).push(r);
       for (const e of [0, 1]) {
@@ -51,9 +52,9 @@ export function fitRoads(tiles, { hd, hdTiles, korea, keepOut = () => false, hel
   log(`${plans.size} chains change`);
   for (const [ch] of plans) for (const [x, z] of ch.P) if (held(x, z)) still.add(keyOf(x, z));
   for (const [k, x, z] of ends) if (held(x, z)) still.add(k);
-  const moves = movePoints(plans, index, still, ends), shared = new Set(moves.keys()), meets = new Set(ends.map(e => e[0]));
+  const moves = movePoints(plans, index, still, ends), meets = new Set(ends.map(e => e[0]));
   const made = new Map();
-  for (const [ch, p] of plans) for (const [r, list] of rewrite(ch, p, moves, shared, p.S.map(s => nodeNear(...placeAt(ch, s))))) made.set(r, list);
+  for (const [ch, p] of plans) for (const [r, list] of rewrite(ch, p, moves, shared, meetings(ch, index))) made.set(r, list);
   // Roads that are not fitted hand the move on from one to the next until it has faded.
   const loose = [];
   for (const [k, t] of tiles) if (near.has(k)) for (const r of t.roads) if (!fixed(r) && !made.has(r)) loose.push(r);
