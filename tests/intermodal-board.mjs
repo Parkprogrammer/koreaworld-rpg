@@ -24,6 +24,8 @@ assert.equal(morning.items[0].headsign, train('서울'));
 assert.equal(morning.items[0].estimated, false);
 assert.equal(morning.lastToday, 1347);
 assert.equal(morning.nextDay, 1760);
+assert.equal(morning.lastEstimated, false);
+assert.equal(morning.nextEstimated, false);
 assert.deepEqual(departures(rail, { ...query, limit: 0 }), { ...morning, items: [] });
 
 const after = departures(rail, { ...query, minute: 1348 });
@@ -54,8 +56,23 @@ const example = (runs, changes = {}) => ({
   line: 'line', base: 17, days: 127, flags: 0, runs, calls: [0, 0, 0, 1, 8, 10, 0, 20, 22, 2, 40, 40], ...changes
 });
 const board = (rows, options) => departures(rows, { id: 17, weekday: 0, minute: 0, ...options });
-const closed = { items: [], lastToday: null, nextDay: null };
+const closed = { items: [], lastToday: null, nextDay: null, lastEstimated: false, nextEstimated: false };
 const loop = example([400], { flags: 1 });
+// The same coach has a published departure at its origin and an estimated
+// departure on returning to it. The header is independent of the list size.
+assert.deepEqual(board([loop], { limit: 0 }), {
+  ...closed, lastToday: 422, nextDay: 1840, lastEstimated: true,
+});
+const estimated = example([400], { flags: 3 });
+const published = example([400]);
+for (const rows of [[estimated, published], [published, estimated]]) {
+  assert.deepEqual(board(rows, { limit: 0 }), { ...closed, lastToday: 422, nextDay: 1840 });
+}
+const inferred = board([estimated], { minute: 430 });
+assert.ok(inferred.lastEstimated && inferred.nextEstimated);
+const jumunjin = departures(coach, { id: bay('주문진'), weekday: 0, minute: 1375 });
+assert.equal(jumunjin.lastToday, 1375);
+assert.equal(jumunjin.lastEstimated, true);
 assert.deepEqual(board([loop]).items.map(t => [t.depart, t.departureEstimated]), [[400, false], [422, true]]);
 assert.deepEqual(board([loop], { destination: 18 }).items.map(t => t.depart), [400]);
 assert.equal(board([loop], { destination: 17 }).items.length, 1);
@@ -76,7 +93,7 @@ assert.equal(midnight.lastToday, 22);
 assert.equal(midnight.nextDay, 1440);
 assert.deepEqual(board([example([0])]).items.map(t => t.depart), [0, 22]);
 assert.equal(board([example([0], { days: 1 })], { minute: 1439, weekday: 6 }).items[0].depart, 1440);
-assert.deepEqual(board([example([800], { days: 2 })]), { items: [], lastToday: null, nextDay: 2240 });
+assert.deepEqual(board([example([800], { days: 2 })]), { ...closed, nextDay: 2240 });
 assert.deepEqual(board([example([1440], { days: 32 })]), closed);
 assert.equal(board([example([2870], { days: 32 })]).items[0].depart, 12, 'two calendar days after service date');
 for (const bad of [{ id: -1 }, { weekday: 7 }, { minute: 1440 }, { minute: NaN }, { limit: -1 },

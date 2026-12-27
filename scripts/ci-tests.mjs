@@ -747,7 +747,7 @@ const owners = [
   [/^(?:public\/carjack\/parts\.js|src\/fleet\/models\.js|public\/data\/fleet-meta\.json)$/, ['patrol-lettering']],
   [/^(?:public\/(?:phone|data)|tools)\/intermodal\//, [
     'intermodal-access', 'intermodal-alternatives', 'intermodal-app', 'intermodal-board',
-    'intermodal-coach', 'intermodal-pack', 'intermodal-rail', 'intermodal-route',
+    'intermodal-coach', 'intermodal-journal', 'intermodal-pack', 'intermodal-ports', 'intermodal-rail', 'intermodal-route',
   ]],
   [/^public\/traffic-ext\/bus-service\.js$/, ['bus-service-gaps']],
   [/^public\/(?:traffic-ext\/terminals|npc\/regional-crowd)\.js$/, ['terminal-coach-calls']],

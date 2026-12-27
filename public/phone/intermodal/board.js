@@ -56,6 +56,7 @@ export function departures(rows, { id, weekday, minute, limit = 20, destination 
   }
   const best = [];
   let lastToday = null, nextDay = null;
+  let lastEstimated = false, nextEstimated = false;
   for (const row of rows) {
     const { base, calls, runs, days, flags } = row;
     const local = id - base;
@@ -81,11 +82,19 @@ export function departures(rows, { id, weekday, minute, limit = 20, destination 
         const split = lowerBound(runs, DAY - shift);
         if (split > 0) {
           const time = runs[split - 1] + shift;
-          if (time >= 0 && (lastToday === null || time > lastToday)) lastToday = time;
+          // A published departure at the same minute confirms that time even
+          // if another service reaching the platform then was interpolated.
+          if (time >= 0 && (lastToday === null || time > lastToday || (time === lastToday && lastEstimated))) {
+            lastToday = time;
+            lastEstimated = departureEstimated;
+          }
         }
         if (split < runs.length) {
           const time = runs[split] + shift;
-          if (time < 2 * DAY && (nextDay === null || time < nextDay)) nextDay = time;
+          if (time < 2 * DAY && (nextDay === null || time < nextDay || (time === nextDay && nextEstimated))) {
+            nextDay = time;
+            nextEstimated = departureEstimated;
+          }
         }
         if (!limit) continue;
         for (let i = lowerBound(runs, minute - shift); i < runs.length; i++) {
@@ -96,5 +105,5 @@ export function departures(rows, { id, weekday, minute, limit = 20, destination 
       }
     }
   }
-  return { items: best.map(display), lastToday, nextDay };
+  return { items: best.map(display), lastToday, nextDay, lastEstimated, nextEstimated };
 }

@@ -1,6 +1,7 @@
 import { directory, plan } from './load.js';
 import { form, picker, results, stationList, tr } from './views.js';
 import { departureView, otherStops } from './departures.js';
+import { harbourScreen, journalScreen } from './excursions.js';
 import { nearby } from './access.js';
 
 export function gameTime(date, hour) {
@@ -57,6 +58,8 @@ export function create(ui) {
       show('board');
       return true;
     }
+    if (page === 'portStops') { state.signs = null; show('ports'); return true; }
+    if (page === 'ports' && state.port != null) { actions.port(null); return true; }
     const prev = page;
     cancel();
     if (!data) return false;
@@ -75,6 +78,54 @@ export function create(ui) {
     navigate({ name, x, z }) { ui.setNav({ name, x, z }); ui.close(); },
     select(index) { state.index = index; show('results'); },
     tomorrow() { state.weekday = (state.weekday + 1) % 7; state.minute = 0; actions.run(); },
+    ports() {
+      request(async () => (await import('./ports.js')).harbours(data), ports => {
+        state.ports = ports;
+        state.port = null;
+        show('ports');
+      });
+    },
+    port(id) { state.port = id; show('ports'); },
+    localPort(port) {
+      request(signal => nearby(port, signal), signs => {
+        state.station = { label: tr(port.name, port.en) };
+        state.signs = signs;
+        show('portStops');
+      });
+    },
+    endpoint(id, key) {
+      state[key] = id;
+      if (state.from === state.to) {
+        if (key === 'to') nearest();
+        else state.to = null;
+      }
+      show('home');
+    },
+    journal() {
+      state.notice = '';
+      state.confirm = false;
+      request(async () => (await import('./journal.js')).journal(data), log => {
+        state.log = log;
+        show('journal');
+      });
+    },
+    visit(id) {
+      const status = state.log.visit(id, ui.P, Date.now());
+      state.notice = {
+        ok: tr('방문을 기록했습니다.', 'Visit saved.'),
+        duplicate: tr('최근에 기록한 곳입니다.', 'Already checked in recently.'),
+        far: tr('조금 더 가까이 이동하세요.', 'Move a little closer.'),
+        unavailable: tr('저장할 수 없습니다.', 'Storage unavailable.'),
+      }[status];
+      state.confirm = false;
+      show('journal');
+    },
+    clear() {
+      if (state.confirm) state.notice = state.log.clear() ? tr('기록 삭제 완료', 'Visits cleared') :
+        tr('저장할 수 없습니다.', 'Storage unavailable.');
+      state.confirm = !state.confirm;
+      show('journal');
+    },
     trip(index) { state.trip = index; show('board'); },
     board(filter = false) {
       const { from: id, weekday, minute } = state;
@@ -167,16 +218,18 @@ export function create(ui) {
       tr('철도는 2026년 9~11월 시각표입니다. 버스 구간 시간, 역방향과 배차 간격으로 복원한 시각은 추정입니다. 실제 운행 여부와 도보 통행 가능 여부는 다를 수 있습니다.',
         'Historical rail service. Bus durations, reverse and interpolated times are estimates. Service and walking access may vary.') +
       data.modes.map(mode => '<p>' + m(esc(mode.source)) + '</p>').join('') + btn(tr('닫기', 'Close'), back));
-    if (page === 'local') {
+    if (page === 'local' || page === 'portStops') {
       const { partial, stops } = state.signs;
       return card(esc(state.station.label) + ' / 650 m',
         m(tr('직선거리 순 / 표지판에 있는 노선만 표시', 'Straight-line distances / posted routes only')) +
         (partial ? '<p>' + tr('일부 지역 자료 누락', 'Incomplete coverage') + '</p>' : '') +
         (stops.map(s => ui.row('🚏', ui.nm(s.name), esc([s.ref, s.routes].filter(Boolean).join(' / ')),
           s.meters + ' m', () => actions.navigate(s))).join('') || '<p>' + tr('확인된 정류장이 없습니다.', 'No stops found.') + '</p>') +
-        btn(tr('경로로 돌아가기', 'Back to trip'), back));
+        btn(page === 'portStops' ? tr('항구로 돌아가기', 'Back to port') : tr('경로로 돌아가기', 'Back to trip'), back));
     }
     const list = stationList(data, ui);
+    if (page === 'journal') return journalScreen(state.log, list, state, ui, actions);
+    if (page === 'ports') return harbourScreen(state.ports, list, state, ui, actions);
     if (page === 'board') return departureView(list, state, ui, actions);
     if (page === 'results') return results(list, state, ui, actions) + otherStops(list, state, ui, actions);
     queueMicrotask(() => bind(list));

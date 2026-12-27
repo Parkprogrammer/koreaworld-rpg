@@ -60,6 +60,7 @@ export function form(list, state, ui, actions) {
       '<button data-plan class=btn data-k=' + A(actions.run) + (state.to == null ? ' disabled' : '') + '>' +
       tr('경로 검색', 'Find routes') + '</button>' +
       btn(tr('출발지 시간표', 'Departure board'), () => actions.board(), 'k') +
+      pair(btn(tr('여객선 항구', 'Ferry ports'), actions.ports, 'k'), btn(tr('방문 기록', 'Travel log'), actions.journal, 'k')) +
       pair(btn(tr('현재 시각', 'Game time'), actions.now, 'k'), btn(tr('자료 출처', 'Sources'), actions.sources, 'k')) +
       m(tr('게임용 과거 시각표 / 버스 시간 추정 포함', 'Historical game timetable / includes bus estimates')));
 }

@@ -1,6 +1,6 @@
 import { clock, tr } from './views.js';
 
-const at = time => time == null ? '-' : clock(time);
+const at = (time, estimate) => time == null ? '-' : clock(time) + (estimate ? tr(' 추정', ' est.') : '');
 const minutes = n => n + tr('분', ' min');
 export function departureView(list, state, ui, actions) {
   const { card, btn, esc, row, m, nm } = ui;
@@ -21,8 +21,8 @@ export function departureView(list, state, ui, actions) {
   }
   const last = lastToday != null && lastToday < state.minute
     ? tr('오늘 운행 종료', 'Last departure passed') : tr('오늘 막차', 'Last today');
-  return card(title, last + ' ' + at(lastToday) + '<br>' +
-    tr('내일 첫차 ', 'First tomorrow ') + at(nextDay) + '<br>' +
+  return card(title, last + ' ' + at(lastToday, state.board.lastEstimated) + '<br>' +
+    tr('내일 첫차 ', 'First tomorrow ') + at(nextDay, state.board.nextEstimated) + '<br>' +
     m(tr('게임 시각표 / 버스 시간 추정 포함', 'Game schedule / includes bus estimates')) +
     (state.to != null ? btn(target ? tr('전체 방면 보기', 'All directions') :
       tr('목적지 경유만', 'Via destination'), () => actions.board(!target), 'k') : '') +
@@ -41,6 +41,6 @@ export function otherStops(list, state, ui, actions) {
     state.options.map((opt, i) => {
       const names = list[opt.from].label + ' → ' + list[opt.to].label;
       return ui.row('↗', names, opt.fromMeters + ' m / ' + opt.toMeters + ' m',
-        clock(opt.journey.arrive), () => actions.use(i));
+        at(opt.journey.arrive, opt.journey.legs.some(l => l.estimated)), () => actions.use(i));
     }).join(''));
 }
