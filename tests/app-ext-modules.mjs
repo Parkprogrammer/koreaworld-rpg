@@ -277,7 +277,7 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./interior-kit.js', './cockpit-panels.js']);
   } else if (f === 'public/app-ext/block-watch.js') {
     // The street clock owns the lifetime of the Gangnam renderer.
-    assert.deepEqual(imps, ['../lib/nearby.js', './block-draw.js']);
+    assert.deepEqual(imps, ['../lib/nearby.js', './ground-behind.js', './block-draw.js']);
     assert.match(rd(f), /import\('\.\/block-draw\.js'\)/);
   } else if (f === 'public/app-ext/block-draw.js') {
     assert.deepEqual(imps, ['./block-watch.js']);
