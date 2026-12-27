@@ -1804,7 +1804,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     },
     walls(tx, tz) {
       if(!this.owns(tx,tz))return;
-      if(tx===236 && tz===-940)return samjiyonHomes;
+      if((tx===236 || tx===237) && tz===-940)return samjiyonHomes;
       if(shopCells.has(tx*65536+tz))return shops;
       if(tx===465 && (tz===-887 || tz===-888))return jungphyongHomes;
       if(tx===-201 && tz===-316)return jangchonHomes;
