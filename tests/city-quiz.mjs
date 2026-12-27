@@ -16,6 +16,7 @@ const { FOOD_DATA } = await import('../public/journey/food-data.js');
 const { QUIZ_DATA } = await import('../public/journey/quiz-data.js');
 const { createQuizCore, createQuizLog, N_OPT } = await import('../public/journey/quiz-core.js');
 const DM = JSON.parse(readFileSync(new URL('public/data/korea-demography.json', root), 'utf8'));
+const units = JSON.parse(readFileSync(new URL('public/data/gov/korea-gov.json', root))).units;
 const ATLAS = JSON.parse(readFileSync(new URL('public/data/korea-atlas.json', root), 'utf8'));
 
 // 1. 인구 데이터 = korea-demography official 2022
@@ -40,7 +41,8 @@ for (const c of CITY_DATA.cities) {
     if (q.kind === 'prov') {
       assert.equal(a, sidoFull.get(c.id));
       // 원본 korea-atlas regions 의 시도와 같음(도시 id 앞부분)
-      assert.ok(ATLAS.regions.some(r => r[0] === c.id.split(' ')[0] && c.id.endsWith(' ' + r[1].split(/[\s,]/)[0])), 'atlas ' + c.id);
+      const inAtlas = ATLAS.regions.some(r => r[0] === c.id.split(' ')[0] && c.id.endsWith(' ' + r[1].split(/[\s,]/)[0]));
+      if (!inAtlas) assert.ok(units.some(u => u.short.slice(0, 2) + ' ' + u.name === c.id && u.lat === c.lat && u.lon === c.lon), 'municipality ' + c.id);
       for (const w of wrong) assert.notEqual(w, a);
     } else if (q.kind === 'pop') {
       assert.equal(a, `${QUIZ_DATA.metroPop.findIndex(m => m[0] === c.id) + 1}위`);

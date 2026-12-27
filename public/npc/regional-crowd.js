@@ -317,6 +317,9 @@ export function createRegionalCrowd(data, toXZ) {
     return 1;
   };
   const near = (L, x, z) => { let w = 0, s = null; for (const q of L) { const v = spotW(q, x, z); if (v > w) { w = v; s = q; } } return { w, name: s?.name || null }; };
+  // Only check the open cohort. No per-tick filtering or distance arrays.
+  const marketDays = Array.from({ length: 10 }, () => []);
+  for (const q of mk) for (const digit of q.ds) marketDays[digit].push(q);
   const hours = data?.hours || [8, 16];
   // 시도 걷기 몫: 1 km 칸마다 한 번 (sido(x, z)는 시험용, 없으면 게임의 국토 스트리머)
   const wkC = new Map(), sidoAt = data?.sido || sidoXZ;
@@ -333,7 +336,12 @@ export function createRegionalCrowd(data, toXZ) {
     const mul = 1 + (byHour(we ? DOWN_WE : DOWN_WD, h) - 1) * dw.w + (uv - 1) * uw.w;
     const b = pedDensity(h, we) * mul, n = wd == null ? { w: 0, name: null } : NL.at(x, z, h, wd), p0 = b + Math.max(0, NIGHT_PED * (n.w ? nightEve() : 1) - b) * n.w, lw = TD.at(x, z, h).w, p = p0 + Math.max(0, LATE_PED - p0) * lw;
     let m = null;
-    if (h >= hours[0] && h < hours[1]) for (const q of mk) if (q.ds.includes(day % 10) && Math.hypot(q.x - x, q.z - z) < MKT_R) { m = q; break; }
+    if (h >= hours[0] && h < hours[1] && marketDays[day % 10]) {
+      for (const q of marketDays[day % 10]) {
+        const dx = q.x - x, dz = q.z - z;
+        if (dx * dx + dz * dz < MKT_R * MKT_R) { m = q; break; }
+      }
+    }
     const t = termOpen(h) ? tm.find(q => Math.hypot(q.x - x, q.z - z) < TERM_CR) : null;
     const hh = ((h % 24) + 24) % 24, tp = !t ? 1 : lunarPhase() ? TERM_HOL : (wd === 5 && hh >= 15 && hh < 21) || (wd === 0 && hh >= 13 && hh < 20) ? TERM_PEAK : wd === 6 && hh >= 8 && hh < 12 ? 1.2 : 1;
     // [BLDG-B] an open visitor site in reach (VISIT_SITES)

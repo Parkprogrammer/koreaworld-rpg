@@ -2,7 +2,7 @@
 // 까닭: 지방 지형(src/korea-stream.js buildTerrain)은 terrarium 타일(AWS elevation-tiles-prod z14)을 런타임에 받음. 받지 못하면(막힌 망, 오프라인)
 //   2 km 개요 평균이 땅이 되어 언덕이 사라짐: gpu-a shots-1215-c 목포 유달산 yd0, yd1, yd4 땅 16.4, 17.6, 17.3 m(= 개요 16.3, 17.7, 17.3 m,
 //   DEM 은 66, 120, 97 m), ±60 m 높이 차 2 m. 다시 받기(DEM_RETRY)는 망이 돌아와야 소용 있음.
-// 조각: 이름 난 전망 산,언덕(public/journey/view-data.js 12곳, 정상 자리는 view-top.js) + 목포 유달산 둘레 PATCH_R m 네모를 PATCH_CELL m 격자로.
+// 조각: 이름 난 전망 산,언덕(public/journey/view-data.js, 정상 자리는 view-top.js) + 목포 유달산 둘레 PATCH_R m 네모를 PATCH_CELL m 격자로.
 //   격자점 높이는 게임과 같은 표본(z14, 픽셀마다 0.1 m int16, 쌍선형: korea-stream sampleH16)이라 망이 돌아와 DEM 으로 다시 지어도 높이가 그대로.
 //   런타임은 DEM 표본이 없는 칸에서만 이 조각을 씀(가장자리 FEATHER m 는 개요로 녹임).
 // 형식(작은 끝): 'DEMP' u32, 판 u16, 개수 u16, 조각마다 x0 f32, z0 f32 (세계 좌표, 격자 첫 점), n u16, cell u16, 이름 길이 u8 + UTF-8 이름, 높이 n*n int16 (0.1 m)
@@ -12,6 +12,8 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
+
+import { regionalViews } from './viewpoint-peaks.mjs';
 
 const root = new URL('../', import.meta.url);
 const { VIEW_DATA } = await import(new URL('public/journey/view-data.js', root).href);
@@ -53,12 +55,20 @@ async function dem(la, lo, z = 14) {
 const spots = [...VIEW_DATA.views.map(([name, , la, lo]) => [name, ...(VIEW_TOP[name] ? VIEW_TOP[name].slice(0, 2) : [la, lo])]), ...EXTRA];
 const patches = [];
 for (const [name, la, lo] of spots) {
-  const [cx, cz] = toXZ(la, lo), n = Math.round(2 * PATCH_R / PATCH_CELL) + 1;
-  const x0 = Math.round((cx - PATCH_R) / PATCH_CELL) * PATCH_CELL, z0 = Math.round((cz - PATCH_R) / PATCH_CELL) * PATCH_CELL, h = new Int16Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [a, b] = toLL(x0 + i * PATCH_CELL, z0 + j * PATCH_CELL); h[j * n + i] = Math.max(-500, Math.min(32700, Math.round(await dem(a, b) * 10))); }
-  patches.push({ name, x0, z0, n, cell: PATCH_CELL, h });
+  // A 500 m radius keeps the 150 m stamp ring clear of the 300 m feather.
+  // Center the compact grid on the baked top so steep summits retain their height.
+  const compact = regionalViews.some(([id]) => id === name);
+  const radius = compact ? 500 : PATCH_R, cell = compact ? 50 : PATCH_CELL;
+  const [cx, cz] = toXZ(la, lo), n = Math.round(2 * radius / cell) + 1;
+  const start = c => compact ? c - radius : Math.round((c - radius) / cell) * cell;
+  const x0 = start(cx), z0 = start(cz), h = new Int16Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const [a, b] = toLL(x0 + i * cell, z0 + j * cell);
+    h[j * n + i] = Math.max(-500, Math.min(32700, Math.round(await dem(a, b) * 10)));
+  }
+  patches.push({ name, x0, z0, n, cell, h });
   let mx = -1e9; for (const v of h) mx = Math.max(mx, v / 10);
-  console.log(`${name}: ${n}x${n} at ${PATCH_CELL} m, top ${mx.toFixed(1)} m`);
+  console.log(`${name}: ${n}x${n} at ${cell} m, top ${mx.toFixed(1)} m`);
 }
 const buf = encodeDemPatches(patches);
 if (process.argv.includes('--check')) {

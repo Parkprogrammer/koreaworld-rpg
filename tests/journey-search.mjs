@@ -45,10 +45,24 @@ assert.ok(src.includes("jp = import(/* @vite-ignore */ new URL('journey/search-i
 assert.ok(/const teleportByInput = async txt => \{[\s\S]{0,400}init\(\); await (?:jp;|Promise\.all\(\[jp\b)/.test(src), 'teleportByInput waits for the rows');
 assert.ok(existsSync(new URL('public/journey/search-index.js', root)));
 // 같은 자료를 다시 받아도 한 번만 넣는다. 동명 장소의 거리별 구분은 nav-search-nationwide에서 검증한다.
-// Exercise the same insertion function used by journey rows and late map extensions.
-const insert = src.match(/const pushDb = (row => \{[\s\S]*?\n  \});/);
-assert.ok(insert, 'search row insertion function');
-const pins = [], pushPin = vm.runInNewContext('(' + insert[1] + ')', { db: pins, seen: new Map() });
+assert.ok(src.includes('const { db, pushDb } = searchRows()'));
+const { searchRows } = await import('../public/app-ext/search-rows.js');
+const { db, pushDb } = searchRows();
+rows.forEach(pushDb);
+rows.forEach(r => pushDb(r.slice()));
+assert.deepEqual(db, rows);
+const before = db.length;
+for (let pass = 0; pass < 2; pass++) {
+  pushDb(['고성', '강원', 'l', 1, 2]);
+  pushDb(['고성', '경남', 'l', 3, 4]);
+  pushDb(['고성', '경남', 'l', 3, 5]);
+  pushDb(['고성', '경남', 'p', 3, 5]);
+  pushDb(['고성', '경남|해안', 'p', 3, 5]);
+  pushDb(['고성|경남', '해안', 'p', 3, 5]);
+}
+assert.equal(db.length, before + 6, 'retain same-name places and literal separators');
+
+const { db: pins, pushDb: pushPin } = searchRows();
 const original = [...rows[0]], enriched = Object.assign([...original], { en: 'Museum' });
 pushPin(original);
 pushPin(enriched);

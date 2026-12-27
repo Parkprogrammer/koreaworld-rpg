@@ -75,7 +75,7 @@ import { createMetroCollector, REACH_M as METRO_R } from './metro-core.js';
 import { buildTours, createTourCore, REACH_M as TOUR_REACH_M } from './tour-core.js';
 import { createTasting, TASTE_R, TASTE_REWARD } from './taste-core.js';
 import { createHaggle, nearStall, HAGGLE_XP } from './haggle-core.js';
-import { scenicSpots, frame as sceneFrame, clearShot, createAlbum, SCENE_R, SCENE_REWARD } from './scenic-core.js';
+import { scenicSpots, nearestScenic, frame as sceneFrame, clearShot, createAlbum, SCENE_R, SCENE_REWARD } from './scenic-core.js';
 import { createQuizCore, createQuizLog, N_OPT as QUIZ_N } from './quiz-core.js';
 import { MAP_DATA } from './map-data.js';
 import { createCinema, isMetro as cineMetro } from './cine-core.js';
@@ -206,7 +206,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   let cardT = 0, seenTp = null;
   function railCard(t, ev) {
     // 이름,시간은 따로 감싸 영어 화면 번역이 조각마다 맞게
-    card.innerHTML = `<b>🚄 ${t.line}</b><br><span>${t.from}</span> → <span>${t.to}</span><br><span>${t.min ? `약 ${fmtMin(t.min)}` : '시간 정보 없음'}</span> <span class="rc-est">(추정, 기다림 포함)</span>`
+    card.innerHTML = `<b>🚄 <span>${t.line}</span>${t.via ? ' → <span>' + t.nextLine + '</span>' : ''}</b><br><span>${t.from}</span> → ${t.via ? '<span>' + t.via + '</span> → ' : ''}<span>${t.to}</span><br><span>${t.min ? `약 ${fmtMin(t.min)}` : '시간 정보 없음'}</span> <span class="rc-est">(추정, 기다림 포함)</span>`
       + (ev.stamped.length ? `<br>🎫 철도 여행자 도장 ${rail.progress().got}/${rail.progress().n}` : '');
     card.classList.add('on'); clearTimeout(cardT); cardT = setTimeout(() => card.classList.remove('on'), 6500);
   }
@@ -215,18 +215,23 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const tp = G?.st?.tpFrom, R = REWARD, held = jumpHeld(x, z);
     let t = null;
     // 검색 순간이동은 기차 여행이 아님: 철도 카드, 광역시 순례, 기차 거리에 넣지 않는다
-    if (tp && tp !== seenTp) { seenTp = tp; if (!(tp[2] < performance.now() - 5e3) && jumpAt?.tp !== tp) t = rail.trip(tp[0], tp[1], x, z); }
+    if (tp && tp !== seenTp) { seenTp = tp; if (!(tp[2] < performance.now() - 5e3) && jumpAt?.tp !== tp && !relocation(tp)) t = rail.trip(tp[0], tp[1], x, z); }
     const ev = rail.stamp(x, z);
     if (t) {
       railCard(t, ev); hopTrip(t, tp);
       const a = rail.stations.find(s => s.name === t.from), b = rail.stations.find(s => s.name === t.to);
-      if (a && b) { railLog.add(Math.hypot(a.x - b.x, a.z - b.z) / 1e3); save(); }
+      if (a && b) {
+        const via = t.via && rail.stations.find(s => s.name === t.via);
+        const km = (u, v) => Math.hypot(u.x - v.x, u.z - v.z) / 1e3;
+        railLog.add(via ? km(a, via) + km(via, b) : km(a, b));
+        save();
+      }
     }
     const pay = (xp, won, msg) => { if (held) holdPay({ xp, won, msg }); else { if (msg) toast?.(msg); try { reward?.(xp, won); } catch {} } };
     for (const s of ev.stamped) pay(R.rail[0], R.rail[1], `🚄 철도 여행자 도장: ${s.name} (${rail.progress().got}/${rail.progress().n}) +${R.rail[0]} XP`);
     for (const l of ev.lines) pay(R.railLine[0], R.railLine[1], `🚆 ${l.name} 모든 역 도장! +${R.railLine[0]} XP`);
     if (ev.complete) {
-      setTimeout(() => show(`<div class="cb-name">🏆 철도 여행자</div><div class="cb-line"></div><div class="cb-meta">KTX,SRT 주요 역 ${rail.stations.length}곳 도장 완성 +${R.railAll[0]} XP, ${R.railAll[1].toLocaleString()}원</div>`), 4400);
+      setTimeout(() => show(`<div class="cb-name">🏆 철도 여행자</div><div class="cb-line"></div><div class="cb-meta">고속, 일반열차 주요 역 ${rail.stations.length}곳 도장 완성 +${R.railAll[0]} XP, ${R.railAll[1].toLocaleString()}원</div>`), 4400);
       pay(R.railAll[0], R.railAll[1], held ? `🏆 철도 여행자 +${R.railAll[0]} XP` : '');
     }
     if (ev.stamped.length || ev.lines.length || ev.complete) save();
@@ -2190,7 +2195,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 칸의 힘 막대가 오르내리고 '던지기'를 누른 순간의 세기로 보는 쪽에 던짐. 바람은 날씨 바람을 손 높이로 줄인 것(handWind). 서서 던져야 하고(0.5 m/s 밑)
   // 항아리에서 1.5~6 m, 항아리 쪽 AIM_MAX 도 안을 볼 때만. 메시 3개(항아리, 귀 2개 InstancedMesh, 화살 ARROWS 개 InstancedMesh: 그리기 3번)는
   // 놀이 중과 끝난 뒤 TH_REST_S 초만. 걷지 않거나 다른 도시, 항아리에서 LEAVE_M m 넘게, 비,눈이면 그만둠(기록 안 함)
-  const TH_REST_S = 8, TH_SITES = CITY_DATA.cities.flatMap(c => (c.spots || []).filter(s => s[1] === 'l').map(([n, , la, lo]) => { const [x, z] = toXZ(la, lo); return { city: c.id, name: n, x, z }; }));
+  const TH_REST_S = 8;
   const tuho = createTuho(core.saved), thBox = D.createElement('div');
   thBox.id = 'journey-tuho';
   const thcss = D.createElement('style');
@@ -2285,7 +2290,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const onFoot = !!st && (st.mode === 'walk' || st.mode === 'run') && !rd && toastLevel !== 'off';
     const hr = clockNow(now), wx = bbWx(), wet = wx === 'rain' || wx === 'snow', c = onFoot ? core.cityAt(x, z) : null;
     thSite = null;
-    if (c && hr >= TH_DAY_H[0] && hr < TH_DAY_H[1] && !wet) { let bd = TH_R; for (const t of TH_SITES) { if (t.city !== c.id) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; thSite = t; } } }
+    if (c && hr >= TH_DAY_H[0] && hr < TH_DAY_H[1] && !wet) { let bd = TH_R; for (const t of c.spots) { if (t.kind !== 'l') continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; thSite = { city: c.id, name: t.name, x: t.x, z: t.z }; } } }
     const g = tuho.game;
     if (g) {
       if (!onFoot || !c || c.id !== g.city) thQuit('', now);
@@ -2834,11 +2839,14 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 퀘스트 창 '전국 도시' 탭: 오늘 장 서는 곳 카드 하나, '가장 가까운 장으로'
   function marketCard(x, z, now = Date.now()) {
     const L = market.today(now), K = kstDay(now);
-    let nx = null, bd = Infinity;
-    for (const m of L) { const d = Math.hypot(m.x - x, m.z - z); if (d < bd) { bd = d; nx = m; } }
+    const distance2 = m => (m.x - x) ** 2 + (m.z - z) ** 2;
+    L.sort((a, b) => distance2(a) - distance2(b));
+    const nx = L[0];
+    const names = list => list.map(m => '<span>' + m.name + '</span>').join(SEP);
+    const more = L.length > 4 ? '<details><summary>+' + (L.length - 4) + '</summary>' + names(L.slice(4)) + '</details>' : '';
     return {
       got: false, title: `🧺 오늘 장 서는 곳 (${K.d}일)`, haggle: hgLine(),
-      desc: L.map(m => `<span>${m.name}</span>`).join(SEP) + `<br>닷새마다 서는 장, ${market.hours[0]}~${market.hours[1]}시 (추정)`,
+      desc: names(L.slice(0, 4)) + more + `<br>닷새마다 서는 장, ${market.hours[0]}~${market.hours[1]}시 (추정)`,
       go: nx && (() => teleport?.(nx.x, nx.z, nx.name)),
     };
   }
@@ -3488,7 +3496,9 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 퀘스트 창 '전국 도시' 탭 카드: 도착한 도시 먼저, 그다음 이름순
   function cards(x, z) {
     const S = core.saved, cur = core.current;
-    return core.cities.slice().sort((a, b) => (!!S.cities[b.id] - !!S.cities[a.id]) || (a.name < b.name ? -1 : 1)).map(c => {
+    return core.cities.slice().sort((a, b) => Number(b === cur) - Number(a === cur)
+      || (!!S.cities[b.id] - !!S.cities[a.id]) || (a.name < b.name ? -1 : 1))
+      .map(c => {
       const { got, n } = core.progress(c), been = !!S.cities[c.id], done = got === n;
       const items = c.spots.map(s => `${S.spots[s.id] ? '✅' : '⬜'} ${s.name}`).join(SEP);
       const near = c === cur && core.nextSpot(x, z);
@@ -3546,7 +3556,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const meta = [`<span>가장 많이 간 날 ${s.best}곳</span>`, s.badge ? `<span>🏅 배지 (해낸 날 ${s.days}일)</span>` : ''].filter(Boolean).join(SEP);
     return {
       got: !!s.badge, title: `${s.badge ? '🏅' : '🚄'} 광역시 기차 순례 (오늘 ${s.got}/${s.goal})`,
-      desc: `${cities}<br>${legs}<br>${meta}<br><small>하루(한국 시간 날짜) 안에 KTX,SRT 로 광역시 ${HOP_GOAL}곳을 오가면 배지예요. 기차역 800 m 안으로 바로 가면 기차 여행이에요</small>`,
+      desc: `${cities}<br>${legs}<br>${meta}<br><small>하루(한국 시간 날짜) 안에 고속, 일반열차로 광역시 ${HOP_GOAL}곳을 오가면 배지예요. 기차역 800 m 안으로 바로 가면 기차 여행이에요</small>`,
       btns: nx ? [[`🚄 다음 기차: ${nx.st.name}`, () => teleport?.(nx.st.x, nx.st.z, nx.st.name)]] : [],
       next: nx,
     };
@@ -3719,8 +3729,18 @@ body.photo-mode #view-hint{display:none}`;
   // 전망 안내(#view-hint)는 둘러보기 %가 0.5 s 마다 바뀌어 읽기 알림을 일부러 안 붙임(처음 알림이 같은 말을 알려 줌)
   const vel = Object.assign(D.createElement('div'), { id: 'view-hint' });
   D.body.appendChild(vel);
-  const CITY_XZ = CITY_DATA.cities.map(c => { const [x, z] = toXZ(c.lat, c.lon); return { name: c.name, x, z }; });
-  const nearCity = (x, z) => CITY_XZ.reduce((b, c) => (Math.hypot(c.x - x, c.z - z) < Math.hypot(b.x - x, b.z - z) ? c : b));
+  const CITY_XZ = CITY_DATA.cities.map((c, i) => {
+    const [x, z] = toXZ(c.lat, c.lon);
+    return { city: core.cities[i], name: c.name, x, z };
+  });
+  function nearCity(x, z) {
+    let best, min = Infinity;
+    for (const point of CITY_XZ) {
+      const d = (point.x - x) ** 2 + (point.z - z) ** 2;
+      if (d < min) { best = point; min = d; }
+    }
+    return best;
+  }
   let vAt = null;
   function checkView(x, z, now = Date.now()) {
     const st = G?.st, walk = !!st && st.mode === 'walk' && st.onGround !== false && !trafficNow()?.riding;
@@ -3829,13 +3849,13 @@ body.photo-mode #view-hint{display:none}`;
   const postSeen = new Set();
   // 지방 사진 명소(scenic-core.js): 광역시 밖 도시 명소(l, p) SCENE_R 안에서 사진 모드(F2)를 켜면 명소 쪽으로 구도를 잡고 엽서 앨범에 담음.
   // F2 는 메뉴(public/ui/menu.js)가 먼저 잡아 멈추므로 키 대신 body.photo-mode 가 켜지는 순간을 0.5 s 확인에서 봄. 엽서(Shift+P)도 여기서 되고 앨범에 담김
-  const scenic = scenicSpots(CITY_DATA.cities, toXZ, { skipCities: PHOTO_DATA.cities.map(c => c.id), avoid: [...photo.spots, ...view.views] });
+  const scenic = scenicSpots(CITY_DATA.cities, toXZ, { projected: core.cities, skipCities: PHOTO_DATA.cities.map(c => c.id), avoid: [...photo.spots, ...view.views] });
   const album = createAlbum(core.saved), sceneSeen = new Set();
   let scenePm = false, sceneDist = null;
   // 가림막 확인(clearShot): 청크 충돌체(streamer.collider) 건물 지붕 아래(roofAt)와 담,벽(push, 랜드마크 제외). src/lazy-entry.js shotBlocked 와 같은 판정
   const sceneTmp = { x: 0, y: 0, z: 0 };
   const sceneBlocked = () => { const c = G?.streamer?.collider; if (!c?.roofAt) return null; return (x, y, z) => { if (c.roofAt(x, z, Infinity, .6, y) > y) return true; if (!c.push) return false; sceneTmp.x = x; sceneTmp.y = y; sceneTmp.z = z; const w = c.push(sceneTmp, 0.3, y); return !!(w && !w.b?._landmark); }; };
-  const sceneNear = (x, z) => { let b = null, bd = SCENE_R; for (const s of scenic) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { b = s; bd = d; } } return b; };
+  const sceneNear = (x, z) => nearestScenic(scenic, x, z, SCENE_R);
   const sceneId = s => 's:' + s.id;
   const sceneGot = () => scenic.filter(s => album.has(sceneId(s))).length;
   function checkScene(x, z) {
@@ -3867,7 +3887,7 @@ body.photo-mode #view-hint{display:none}`;
   }
   function albumCard(x, z) {
     const ls = album.list(), got = sceneGot(), n = scenic.length;
-    const nx = scenic.filter(s => !album.has(sceneId(s))).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    const nx = nearestScenic(scenic, x, z, Infinity, s => !album.has(sceneId(s)));
     const day = t => { const d = new Date(t + 9 * 36e5); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
     return {
       got: got === n, title: `🖼️ 엽서 앨범 (${ls.length})`,
@@ -4224,7 +4244,7 @@ body.photo-mode #view-hint{display:none}`;
     return { m: K.m, d: K.d, dow: K.dow, weather, month: K.m, sun, markets: today.map(m => m.name), nextMarket, fest: fs?.name || null, nextFest, nearFest: nearFest && { name: nearFest.name, km: nearFest.km }, night: nm ? { name: nm.name, from: hm(nm.hours[0]), to: hm(nm.hours[1]) } : null, dish, go: today[0] || fs || nearFest?.f || null };
   }
   function todayCard(x, z, now = Date.now()) {
-    const here = core.cityAt(x, z), city = here || CITY_DATA.cities.map(c => { const [cx, cz] = toXZ(c.lat, c.lon); return { c: core.cities.find(q => q.id === c.id), d: Math.hypot(cx - x, cz - z) }; }).sort((a, b) => a.d - b.d)[0]?.c;
+    const here = core.cityAt(x, z), city = here || nearCity(x, z)?.city;
     if (!city) return null;
     const st = todayState(city, now), go = st.go;
     const meal = here?.food.length ? mealCard(city, x, z) : null;

@@ -2,6 +2,7 @@
 // Only transfer plain XY pairs, never the meshes or the physics objects.
 import { CHUNK_SIZE as S, TERRAIN_TILE_SIZE as T } from './chunk-format.js';
 import { mkCv, getCachedT } from './streamer.js';
+import { roadBounds } from './map-road-bounds.js';
 import { spent } from './spent.js';
 import { paintStreets, streetInk } from './map-ink.js';
 
@@ -63,7 +64,7 @@ function pack(list, kind) {
 
 export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
   const grids = [new Map(), null, new Map()],
-    country = [], // The nationwide roads are few but long: a list with [cells, way] instead of a grid of 100,000 cells.
+    country = roadBounds(),
     store = new WeakMap();
   let old = [],
     cur = [],
@@ -140,7 +141,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
       }
       if (max(u - x, v - z) > (layer === 1 ? 224000 : 28000)) continue;
       if (!grid) {
-        country.push([floor(x / T), floor(z / T), floor(u / T), floor(v / T), r]);
+        country.add(r, floor(x / T), floor(z / T), floor(u / T), floor(v / T));
         continue;
       }
       cells(x, z, u, v, T, (i, j) => {
@@ -225,7 +226,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
       for (const a of grids[2].get(k) || []) links.add(a);
       if (!coarse) return;
       if (inSeoul(i * T + T / 2, j * T + T / 2)) for (const a of grids[0].get(k) || []) overview.add(a);
-      else for (const [x0, z0, x1, z1, a] of country) if (x0 <= i && i <= x1 && z0 <= j && j <= z1) overview.add(a);
+      else country.collect(i, j, overview);
     });
     return { links, overview };
   }
@@ -326,7 +327,7 @@ export function makeMiniBase(streamer, cfg, mkCov, inSeoul, refresh) {
       stop();
       image?.close?.();
       for (const grid of grids) grid?.clear();
-      country.length = 0;
+      country.clear();
       old.length = cur.length = 0;
       halls.length = spans.length = seen.length = 0;
       spent(marks);

@@ -82,6 +82,8 @@ G.streamer.nearestRoad = () => null; cd.checkMarket(js.x, js.z, day); assert.equ
 const card = cd.marketCard(js.x + 3000, js.z, day);
 assert.equal(card.title, '🧺 오늘 장 서는 곳 (12일)');
 assert.ok(mc.today(day).every(m => card.desc.includes(`<span>${m.name}</span>`)));
+assert.ok(card.desc.startsWith('<span>정선 아리랑시장</span>'));
+assert.equal(mc.today(day).filter(m => card.desc.split('<details>')[0].includes(m.name)).length, 4);
 card.go(); assert.equal(tps.at(-1)[2], '정선 아리랑시장', 'nearest market today');
 
 // 4. 영어 화면: 장 이름 모두, 알림, 카드
@@ -95,4 +97,4 @@ const chk = s => { for (const q of String(s).split(/<[^>]+>/)) if (/[가-힣]/.t
 for (const m of mc.markets) { chk(m.name); chk(`🧺 오늘은 ${m.name} 장날 (${m.ds.map(d => d || 10).join(',')}일장, 8~16시, 추정)`); }
 chk(card.title); chk(card.desc); chk('🧺 가장 가까운 장으로');
 assert.deepEqual(left, [], 'Korean left: ' + left.slice(0, 8).join(' | '));
-console.log(`[PASS] market days: ${mc.markets.length} five-day markets (korea.json o5, Herald K list), KST day digit, toast once, 10 stalls (3 draw calls) on market hours, dispose, card, English`);
+console.log(`[PASS] market days: ${mc.markets.length} five-day markets (korea.json o5, Herald K and SEMAS), KST day digit, toast once, 10 stalls (3 draw calls) on market hours, dispose, card, English`);

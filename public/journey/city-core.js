@@ -2,6 +2,8 @@
 // data: city-data.js 의 CITY_DATA, toXZ(lat, lon) → [x, z] 미터, saved: 저장된 도장 { cities: {id: 시각}, spots: {id: 시각} }
 // step(x, z, now) → { arrive, found, complete }: 도시에 새로 들어왔을 때 arrive(도시), 새로 찾은 발견 found[], 도시 발견을 다 모았을 때 complete
 // food(선택): food-data.js 의 FOOD_DATA, 광역시 시장,먹거리 골목. 따로 저장(saved.food)하고 foodFound[], foodComplete 로 알림
+import { latitudeIndex } from './city-index.js';
+
 export const SPOT_R = { r: 200, s: 300, a: 350, l: 350, p: 350, m: 300, f: 300 };
 export const LEAVE_K = 1.3;
 
@@ -14,16 +16,25 @@ export function createCityCore(data, toXZ, saved, food) {
   const cities = data.cities.map(c => {
     const city = { id: c.id, name: c.name, full: c.full };
     city.regions = c.regions.map(([la, lo, rKm]) => { const [x, z] = toXZ(la, lo); return { x, z, rM: rKm * 1e3 }; });
-    city.spots = c.spots.map(([name, kind, la, lo]) => { const [x, z] = toXZ(la, lo); return { id: `${c.id}/${name}`, name, kind, x, z, r: SPOT_R[kind] || 300 }; });
+    city.spots = c.spots.map(([name, kind, la, lo]) => { const [x, z] = toXZ(la, lo); return { id: `${c.id}/${name}`, name, kind, x, z, city: c.id, cityName: c.name, r: SPOT_R[kind] || 300 }; });
     const fd = foodOf.get(c.id);
     city.food = (fd?.spots || []).map(([name, kind, la, lo]) => { const [x, z] = toXZ(la, lo); return { id: `${c.id}/${name}`, name, kind, x, z, r: SPOT_R[kind] || 300, food: 1 }; });
     city.blurb = fd?.blurb || null;
     return city;
   });
-  const regions = cities.flatMap(city => city.regions.map(g => ({ ...g, city })));
-  // 도심 원 밖의 섬이나 이웃 시내에 더 가까운 역도 자기 도시의 발견 지점이다.
-  // 도장 반경 안에서만 지점 소속이 우선. 겹치면 더 가까운 곳을 따른다.
-  const places = cities.flatMap(city => [...city.spots, ...city.food].map(s => ({ x: s.x, z: s.z, r: s.r, city, place: true })));
+  // Keep the original projected points. A city owns a single result object per
+  // lookup mode, even when it spans multiple islands or has many market stops.
+  const index = places => {
+    const points = [], owners = [];
+    for (const city of cities) {
+      const area = { city, place: places };
+      for (const list of (places ? [city.spots, city.food] : [city.regions])) {
+        for (const point of list) { points.push(point); owners.push(area); }
+      }
+    }
+    return latitudeIndex(points, places, owners);
+  };
+  const regionAt = index(false), placeAt = index(true);
   const d2 = (x, z, p) => (x - p.x) ** 2 + (z - p.z) ** 2;
   let cur = null;
 
@@ -32,20 +43,8 @@ export function createCityCore(data, toXZ, saved, food) {
   const locate = (x, z) => {
     if (x === lastX && z === lastZ) return lastArea;
     lastX = x; lastZ = z;
-    let best = null, bd = Infinity;
-    for (const p of places) {
-      const d = d2(x, z, p);
-      if (d < bd && d < p.r * p.r) { bd = d; best = p; }
-    }
-    if (!best) {
-      for (const g of regions) {
-        const d = d2(x, z, g);
-        if (d < bd) { bd = d; best = g; }
-      }
-      if (best && bd >= best.rM * best.rM) best = null;
-    }
-    lastArea = best;
-    return best;
+    lastArea = placeAt(x, z) || regionAt(x, z);
+    return lastArea;
   };
   const cityAt = (x, z) => locate(x, z)?.city ?? null;
   const progress = c => ({ got: c.spots.filter(s => S.spots[s.id]).length, n: c.spots.length });

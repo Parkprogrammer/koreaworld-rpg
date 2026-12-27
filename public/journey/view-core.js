@@ -2,6 +2,7 @@
 // 전망 지점(view-data.js) 가까이 걸어서 올라 '정말 높은 곳'(지형 높이: 둘레 150 m 8곳보다 높고 평균보다 12 m 이상)에 서면 둘러보기 안내.
 // 플레이어가 직접 카메라를 3/4 바퀴(270°) 넘게 돌려 둘러보면 도장. 카메라는 절대 움직이지 않음(안내 화살표와 알림만)
 export const NEAR_R = { peak: 600, view: 500, hill: 500 }, RING_M = 150, RISE_M = 12, TOP_SLACK = 3, TURN = Math.PI * 1.5;
+const maxRadius = Math.max(...Object.values(NEAR_R));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // tops(view-top.js, scripts/viewpoint-dem.mjs 가 게임 지형으로 확인): 지점마다 isTop 을 넘는 정상 자리(tx, tz). 주면 원래 좌표나 그 정상 자리
@@ -15,7 +16,13 @@ export function createViewCore(data, toXZ, saved, tops = null) {
   });
   function near(x, z) {
     let b = null, bd = Infinity;
-    for (const v of views) { const d = Math.min(Math.hypot(v.x - x, v.z - z), Math.hypot(v.tx - x, v.tz - z)); if (d < NEAR_R[v.kind] && d < bd) { bd = d; b = v; } }
+    for (const v of views) {
+      const dx = v.x - x, tx = v.tx - x;
+      if (Math.abs(dx) >= maxRadius && Math.abs(tx) >= maxRadius) continue;
+      const radius = NEAR_R[v.kind], dz = v.z - z, tz = v.tz - z;
+      const d = Math.min(dx * dx + dz * dz, tx * tx + tz * tz);
+      if (d < radius * radius && d < bd) { bd = d; b = v; }
+    }
     return b;
   }
   // 지금 선 자리가 둘레보다 높은 곳인가. 높이를 못 읽으면(청크가 아직 없음) false

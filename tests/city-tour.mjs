@@ -19,7 +19,11 @@ const src = { cities: CITY_DATA.cities, photo: PHOTO_DATA.cities, food: FOOD_DAT
 const tours = buildTours(src, toXZ);
 
 // 1. 투어: 이미 있는 데이터만, 도시 안, 3~5곳, 이름 겹침 없음, 가장 짧은 고리
-const expectedCities = ['경북 경주시', '광주', '대구', '대전', '부산', '울산', '인천'];
+const expectedCities = [
+  '경기 여주시', '경남 밀양시', '경남 산청군', '경남 의령군', '경남 창녕군',
+  '경북 고령군', '경북 봉화군', '경북 예천군', '경북 청도군',
+  '전남 장성군', '전남 장흥군', '전남 화순군', '충남 서산시', '충남 예산군',
+  '경북 경주시', '광주', '대구', '대전', '부산', '울산', '인천'];
 assert.deepEqual(tours.map(t => t.id).sort(), expectedCities.slice().sort());
 const known = new Set([
   ...PHOTO_DATA.cities.flatMap(c => c.spots.map(s => s[0])), ...FOOD_DATA.cities.flatMap(c => c.spots.map(s => s[0])),
@@ -106,7 +110,7 @@ const toasts = [], rewards = [];
 const { createCityDiscovery, REWARD } = await import('../public/journey/city-discovery.js');
 const cd = createCityDiscovery({ toast: m => toasts.push(m), toXZ, G, reward: (x, w) => rewards.push([x, w]) });
 const card0 = cd.tourCard(0, 0);
-assert.equal(card0.title, '🚌 시티 투어 버스 (완주 0/7)'); assert.equal(card0.btns.length, 7);
+assert.equal(card0.title, '🚌 시티 투어 버스 (완주 0/21)'); assert.equal(card0.btns.length, 21);
 card0.btns.find(([b]) => b === '🚌 대구')[1]();
 assert.equal(toasts.at(-1), '🚌 대구 시티 투어 출발: 5곳 한 바퀴 17.8km, 첫 정류장 동인동 찜갈비 골목 (지도에 표시, 차에서 Z: 자동 주행)');
 assert.equal(mapApi.dest.label, '동인동 찜갈비 골목');
@@ -138,11 +142,11 @@ calls.length = 0; mapApi.drawMini(st); assert.equal(calls.length, 0, 'no ring wh
 // 그만두기
 cd.startTour('부산'); assert.equal(cd.tourCard(0, 0).btns.length, 2); cd.stopTour();
 assert.equal(toasts.at(-1), '🚌 부산 시티 투어 그만둠'); assert.equal(mapApi.dest, prev);
-assert.equal(cd.tourCard(0, 0).title, '🚌 시티 투어 버스 (완주 1/7)');
+assert.equal(cd.tourCard(0, 0).title, '🚌 시티 투어 버스 (완주 1/21)');
 cd.tourCard(0, 0).btns.find(([label]) => label === '🚌 경주')[1]();
 assert.equal(mapApi.dest.label, '경주 첨성대');
 for (const s of gj.stops) { st.pos.x = s.x; st.pos.z = s.z; poll(); }
-assert.equal(cd.tourCard(0, 0).title, '🚌 시티 투어 버스 (완주 2/7)');
+assert.equal(cd.tourCard(0, 0).title, '🚌 시티 투어 버스 (완주 2/21)');
 assert.equal(mapApi.dest, prev);
 assert.deepEqual(warns, []); console.warn = cw;
 const qs = fs.readFileSync(path.join(ROOT, 'public/quests/quests.js'), 'utf8');
@@ -156,5 +160,5 @@ const ictx = vm.createContext({ window: win, document: { documentElement: { lang
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'public/i18n/i18n.js'), 'utf8'), ictx);
 await win.__i18n.enable();
 for (const t of toasts) assert.ok(!/[가-힣]/.test(win.__i18n.tr(t)) && !/Siti|Tueo/.test(win.__i18n.tr(t)), 'English: ' + win.__i18n.tr(t));
-assert.equal(win.__i18n.tr('🚌 시티 투어 버스 (완주 1/7)'), '🚌 City tour bus (1/7 completed)');
+assert.equal(win.__i18n.tr('🚌 시티 투어 버스 (완주 1/21)'), '🚌 City tour bus (1/21 completed)');
 console.log(`[PASS] city tour bus: ${tours.length} city tours of 3 to 5 existing photo, food, view and landmark spots, shortest loop, J card start, map destination, minimap ring in map.js projection, toast per stop, completion, getter G poll, English`);
