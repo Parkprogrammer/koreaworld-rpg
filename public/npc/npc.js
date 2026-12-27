@@ -20,6 +20,7 @@ import { sunPhase } from '../lib/sun-times.js';
 import { street } from './street-events.js';
 import { witness } from '../life/witness.js';
 import { createCallers } from '../life/callers.js';
+import { createWalkerCallers } from './ambient-callers.js';
 import { createReacts } from './street-reacts.js';
 import { createSirens } from './sirens.js';
 import { createWalkerFights } from './ambient-fight.js';
@@ -656,10 +657,16 @@ export function createNpcManager(
             let vx = 0, vz = 0, sy = -1e9, lw = 0;
             // Sparse offsets in metres at the shelter and the path light.
             if (path) cands[0][0] = path[2]?.[i+','+j] || 0;
-            for (const [off, w2] of cands) {
+            let track = null; // the pavement here is a cycle track (surveyed, public/structs/footways): look for a place beside it first
+            for (let n = 0; n < cands.length + (track ? 7 : 0); n++) {
+              const [off, w2] = cands[n] || [hw + 2.4 + (n - cands.length) * .7, .3];
               const tx2 = bx + nx * off, tz2 = bz + nz * off, y2 = pw ? heightAt(tx2, tz2) : swA(tx2, tz2);
-              if (pw ? rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3 : y2 > -1e8 && swA(tx2 + nx * .22, tz2 + nz * .22) > -1e8 && swA(tx2 - nx * .22, tz2 - nz * .22) > -1e8 && rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3) { vx = tx2; vz = tz2; sy = y2; lw = w2; break; }
+              if (pw ? rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3 : y2 > -1e8 && swA(tx2 + nx * .22, tz2 + nz * .22) > -1e8 && swA(tx2 - nx * .22, tz2 - nz * .22) > -1e8 && rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3) {
+                if (reg && !pw && coll.onTrack?.(tx2, tz2, .2)) { track ||= [tx2, tz2, y2, w2]; continue; }
+                vx = tx2; vz = tz2; sy = y2; lw = w2; break;
+              }
             }
+            if (sy <= -1e8 && track) [vx, vz, sy, lw] = track; // a path shared with bicycles over its whole width
             if (deck && sy > -1e8 && lowHeadroom(vx, vz)) sy = -1e9;
             if (sy <= -1e8) { if (reg && raw.length) gap = 1; else flush(); continue; }
             const last = raw.at(-1), ds = last ? d2(vx, vz, last[0], last[1]) : 0;
@@ -2139,8 +2146,9 @@ export function createNpcManager(
     solid(x, z) { reP.x = x; reP.z = z; return !!coll.hits?.(reP, .26); },
     turn: turnStride, steer: (a, x, z, v, dt) => a._walk ? flow.steer(a, x, z, v, dt) : null,
     free(a) { pl?.free(a.st?.k); }, join: a => { if (a.pts === a.ch?.p) navDone(a); }, witness(a) { deed(a.npc?.uuid, 'w'); },
+    rival: () => amb?.sim.fights?.fighter() || null,
   });
-  const callers = createCallers({ witness, reacts, open: (x, z) => rfA(x, z) <= -1e8, player: () => st?.pos }); // 119, 112에 신고하는 시민
+  const callers = createCallers({ witness, reacts, open: (x, z) => rfA(x, z) <= -1e8, player: () => st?.pos, walkers: () => (guestOnly || room?.kind ? null : amb?.sim.callers) }); // 119, 112에 신고하는 시민
   const room = st?.pos && createRoomHost({ st, CA, witness, find: callers.find, bubble: createBubble(), deed }), pairs = []; // 버스, 지하철, 가게, 홀 안 사람들이 플레이어에게 하는 일
   function pedestrianHit(p, dt) {
     const hit = touch(PC,p,.32,dt);
@@ -2230,7 +2238,7 @@ export function createNpcManager(
   // The same for somebody of the far crowd (ambient-crowd.js), who has no name: the seed is the person, i their place in the crowd now
   function injureWalker(i, fall, S) {
     const id = ambArs?.[S.arch[i]]?.id || '';
-    if (CA.hurt('walker-' + (S.seed[i] >>> 0), harmOf(fall.harm, AMB_KID.test(id) ? 10 : AMB_OLD.test(id) ? 70 : 40, STREET)) <= 0) layWalker(i, fall, S);
+    if (CA.hurt('walker-' + (S.seed[i] >>> 0), harmOf(fall.harm, AMB_KID.test(id) ? 10 : AMB_OLD.test(id) ? 70 : 40, STREET)) <= 0) layWalker(i, fall, S); S.fights?.dread.mark(i, 'x');
   }
   function layWalker(i, fall, S) {
     const key = 'walker-' + (S.seed[i] >>> 0);
@@ -2241,6 +2249,8 @@ export function createNpcManager(
   const ageOf = a => +a.npc?.age || 40;
   // The player's fists on somebody of the far crowd (ambient-fight.js). They stay off the carriageway, except where the street is all there is
   const spotP = { x: 0, z: 0 }, fightsOf = S => createWalkerFights(S, { foe: FOE, hp: CA.hp, hurt: CA.hurt, fell: (i, f) => layWalker(i, f, S), bubble: createBubble(),
+    rival: () => reacts.fighter(), police: () => street.live().some(e => e.kind === 'chase'),
+    taken(x, z) { for (const list of [active, crowd]) for (const a of list) if (!a.ab && abs(a.x - x) < .45 && abs(a.z - z) < .45) return true; return false; },
     scare: (x, z, y) => street.post('shock', x, z, { y, who: 'fist-fight' }),
     ok(x, z, y) { spotP.x = x; spotP.z = z; return !coll.inTrafficLane?.(x, z, y) && !coll.hits?.(spotP, .26); },
     solid(i) { spotP.x = S.x[i]; spotP.z = S.z[i]; if (coll.push?.(spotP, .3, S.y[i] + .5)) { S.x[i] = spotP.x; S.z[i] = spotP.z; } } });
@@ -2355,7 +2365,7 @@ export function createNpcManager(
             if (!pool.length && !oldP && !kd && !(sc && !adult)) pool = usable.filter(k => !kids.includes(k) && !old.includes(k));
             return (pool.length ? pool : usable)[(sd >>> 4) % (pool.length || usable.length)];
           } });
-        amb.sim.fights = fightsOf(amb.sim); ambM = m;
+        amb.sim.fights = fightsOf(amb.sim); amb.sim.callers = createWalkerCallers(amb.sim, amb.sim.fights.voices.say); ambM = m;
       }).catch(e => {
         if (ambP !== loading || disposed) return;
         console.warn('[amb] off', e.message);
@@ -2550,7 +2560,7 @@ export function createNpcManager(
       if (ambE.pave(x - nx * (b + .35), z - nz * (b + .35), open)) b += .35;
       return [a, b];
     },
-    pave: (x, z, open) => { const k = coll.kindAt?.(x, z); return k === 2 || open === 2 ? (k === 1 || k === 2) && !(rfA(x, z) > -1e9) && !coll.inTrafficLane?.(x, z, heightAt(x, z)) : !!open && k === 0 && coverAt?.(x, z) === 0 && !(rfA(x, z) > -1e9); },
+    pave: (x, z, open) => { const k = coll.kindAt?.(x, z); if (k === 2 && coll.onTrack?.(x, z)) return false; return k === 2 || open === 2 ? (k === 1 || k === 2) && !(rfA(x, z) > -1e9) && !coll.inTrafficLane?.(x, z, heightAt(x, z)) : !!open && k === 0 && coverAt?.(x, z) === 0 && !(rfA(x, z) > -1e9); },
     // Paving a landmark lays over the ground counts too (plaza flagstones, meta.plat d, and walkable steps), as it does for the player
     // and the near citizens (groundAt): a square has no kerbed pavement, so the far crowd stood on the terrain under the paving, shoes
     // and contact shade hidden (Gwanghwamun Square .13 m). Only a top within .6 m above the pavement or terrain: no terrace, no deck.
