@@ -1,6 +1,11 @@
 {
   "환승 없는 열차 시간표": "Direct train timetables",
   "시간표를 불러오지 못했습니다.": "Could not load this timetable.",
+  "한 번 갈아타기": "One transfer",
+  "도착역 첫 글자의 초성을 선택하세요.": "Choose the first Korean consonant of the arrival station.",
+  "같은 역에서 10~120분 대기하는 환승 예시입니다.": "Examples with a 10 to 120 minute wait at the same station.",
+  "해당 요일에 맞는 환승편이 없습니다.": "No matching connections for this day.",
+  "경로를 누르면 환승역과 도착역이 일정에 추가됩니다.": "Select a route to add both stations to your itinerary.",
   "도착역 선택": "Choose arrival station",
   "열차 운행일 기준, 2026.09.08~11.13 자료, 실시간 정보 아님": "Service day, Sep 8 to Nov 13, 2026, No live updates",
   "해당 요일에 환승 없이 가는 열차가 없습니다.": "No direct services on this day.",
