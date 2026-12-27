@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import {NodeIO} from '@gltf-transform/core';
 import {PNG} from 'pngjs';
+import {parseExact} from './json-merge.mjs';
 import {exportHeritageGlb} from './heritage-park-kit.mjs';
 
 export async function writeOffice(site){
@@ -33,8 +34,10 @@ export async function writeOffice(site){
 export function registerTower({id,name,title,x,z,top,plan,coll,far,walls,radius,notes,
   gu='인천 연수구',dem=3,treeRadius=27,ry=0,plat}){
   const glb='models/heroes/'+id+'.glb';
-  const read=path=>JSON.parse(fs.readFileSync('public/'+path+'.json'));
-  const world=read('data/world-static'),catalog=read('data/landmarks-meta'),trees=read('data/landmark-tree-clear');
+  // Keep other sites' numeric literals (including -0 and trailing .0) intact.
+  const read=(path,parser=JSON.parse)=>parser(fs.readFileSync('public/'+path+'.json','utf8'));
+  const world=read('data/world-static',parseExact),catalog=read('data/landmarks-meta',parseExact);
+  const trees=read('data/landmark-tree-clear',parseExact);
   const origin=read('chunks/manifest').origin;
   const ll=(x,z)=>[+(origin.lat-z/origin.kz).toFixed(7),+(origin.lon+x/origin.kx).toFixed(7)];
   function put(list,value){
@@ -60,5 +63,5 @@ export function registerTower({id,name,title,x,z,top,plan,coll,far,walls,radius,
     license:'CC-BY-SA-4.0',attribution:'KO-OP (yj-yu/koreaworld-rpg)',author:'yj-yu',ownWork:true,noBrands:true,aiAssisted:true,
     origin:[lon,lat],notes},null,2)+'\n');
   for(const [key,data] of [['world-static',world],['landmark-tree-clear',trees]])fs.writeFileSync('public/data/'+key+'.json',JSON.stringify(data,null,key==='world-static'?0:2)+'\n');
-  fs.writeFileSync('public/data/landmarks-meta.json',JSON.stringify(catalog,(_,v)=>Object.is(v,-0)?'__NEG_ZERO__':v).replaceAll('"__NEG_ZERO__"','-0'));
+  fs.writeFileSync('public/data/landmarks-meta.json',JSON.stringify(catalog));
 }
