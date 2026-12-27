@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { PNG } from 'pngjs';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { Raycaster, Vector3, Scene, DoubleSide } from 'three';
 import { checkGlbStats, inspectGlb, summary } from '../public/contribute/asset-checks.mjs';
@@ -21,7 +22,7 @@ assert.ok(coex.far && farShapes.coex.length);
 assert.equal(fpRects.coex, undefined, 'axis-aligned podium cuts into the Artium');
 assert.equal(meta.filter(m=>m.id === 'samseong-artium').length, 1, 'one Artium display');
 const stats = inspectGlb(read(coex.glb));
-assert.deepEqual((await checkLocalGlb(read(coex.glb), new URL(`../public/${coex.glb}`, import.meta.url).pathname, 'landmark')).errors, []);
+assert.deepEqual((await checkLocalGlb(read(coex.glb), fileURLToPath(new URL(`../public/${coex.glb}`, import.meta.url)), 'landmark')).errors, []);
 assert.equal(stats.textures.length, 1);
 assert.ok(stats.drawCalls <= 4 && stats.tris < 20000 && stats.bytes <= 768 * 1024);
 assert.ok(Math.abs(stats.max[1] - 228) < .06 && stats.min[1] <= -5.95);

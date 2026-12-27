@@ -1,8 +1,8 @@
 # 지방 버스 환승 / Regional transfers
 
-Before `b040ec458049dde1f081d9e445e00327a4db6805`
+Before `aac6f208cd0f5b0091fbc50851d287f7d530fe14`
 
-After `7e91c065c1f47cfeccea080f2567ff558d083055`
+After `092a065fb67d08b0f743b3d27887ecb2539bbc37`
 
 영덕 금음3리에서 울진 본동까지 한 번 갈아타는 여정이다.
 기존 버스 첫 화면과 비교했다. 기존 버전에 없는 화면도 같은 첫 화면을 기준으로 삼았다.
