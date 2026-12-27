@@ -16,7 +16,8 @@ Revisions of this repository prior to the AGPL-3.0 upgrade were published under 
 
 Geodata, elevation tiles, textures and 3D assets follow their respective open data and open content licenses (documented in full in [docs/ASSETS.md](docs/ASSETS.md)):
 
-- Administrative labels / 지역 이름 ([SGIS, vuski/admdongkor, CC BY 4.0](docs/REGIONAL-AREAS.md)). Offline polygon matching only.
+- Administrative labels and district estimates for facilities, towns and regional population capacity use [SGIS boundaries](docs/REGIONAL-AREAS.md), KOGL Type 1, adapted by vuski/admdongkor under CC BY 4.0. The polygons are offline inputs only.
+  지역 이름을 표시하고 공공시설, 읍면 시설, 인구 수용력의 소속 시군구를 추정할 때 통계청 SGIS 행정경계(공공누리 제1유형)를 vuski/admdongkor가 가공한 자료(CC BY 4.0)를 사용합니다. 경계는 데이터 생성 시에만 사용합니다.
 - Regional cycle access / 지역 자전거 이용 환경 ([data.go.kr bicycle storage and rental records / 공공데이터포털 자전거 보관소와 대여소](docs/REGIONAL-CYCLING.md)). Unrestricted use. Historical infrastructure informs estimated path weights.
 - Regional explorer / 지역 탐색 ([sources and limits / 자료와 한계](docs/REGIONAL-SEARCH.md)) uses KOIES schools, Wikidata (CC0), SEMAS signs and MOLIT, TS and OpenStreetMap via Overture bus stops (ODbL for the derived bus layer).
 - North Korea / 북한 (`public/north/`) uses OSM and Overture (ODbL-1.0), Copernicus DEM, Sentinel, ESA WorldCover and 3D-GloBFP. See [source credits and terms / 자료 출처와 이용 조건](docs/NORTH.md).
@@ -36,8 +37,6 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   (https://github.com/microsoft/global-renewables-watch/blob/main/LICENSE; the permission notice printed below for Rocketbox applies in the same words).
   Solar outlines marked 1 in `data/energy/solar-parks.json` come from OpenStreetMap contributors (ODbL-1.0).
   풍력발전기와 태양광 단지 위치: 한국에너지공단 풍력기 위치정보(이용허락범위 제한 없음), Global Renewables Watch(MIT, 일부 외곽선은 OpenStreetMap ODbL).
-- District assignment of government facilities and countryside service groups uses [SGIS boundaries](docs/REGIONAL-AREAS.md), KOGL Type 1, adapted by vuski/admdongkor under CC BY 4.0. The polygons are build inputs only.
-- 공공시설과 읍면 시설의 소속은 통계청 SGIS 행정경계(공공누리 제1유형)를 vuski/admdongkor가 가공한 자료(CC BY 4.0)로 판정합니다. 경계는 데이터 생성 시에만 사용합니다.
 - Public cemeteries and hot springs outside Seoul / 서울 밖 공원묘지와 온천 (`public/data/country/cemeteries.json`, `springs.json`): bus stop names from data.go.kr (no restriction on use) and OpenStreetMap contributors via Overture Maps (ODbL-1.0); clearings from ESA WorldCover 2021 (CC BY 4.0); outlines of buildings from the regional tiles named here (V-World KOGL Type 1, OpenStreetMap ODbL-1.0); firms from Overture Maps places (CDLA-Permissive-2.0). Grounds and choice of building are estimated
 - Heritage sites and protected old trees outside Seoul (`data/heritage/`, `public/data/heritage-kr/`): register of the Korea Heritage Service (open API of www.khs.go.kr: names, classes and positions only)
   and protected trees of the Korea Forest Service (end of 2025) with the positions of the national protected tree data set (data.go.kr, no restriction on use), joined by github.com/cirmax82-beep/boho-finder.

@@ -8,7 +8,7 @@
 
 생성기는 [2026년 10월 1일 SGIS 경계 자료](../REGIONAL-AREAS.md)를 사용한다. 칸 중앙점이 한 시군구 안에 있으면 행정 중심지까지의 거리와 관계없이 그 지역을 쓴다. 일반구는 소속 시에 합치고 자치구는 구별한다. 인구 자료에 없는 인천 검단구와 영종구는 인천 내 45 km 이내 중심지로 추정한다. 경계가 겹치거나 작은 섬이 빠진 경우에는 기존 45 km 기준을 유지한다. 해안의 한 칸이 여러 지역에 걸칠 수 있다.
 
-이번 자료에서 기존 방식과 비교해 52,765칸의 배정이 달라졌고 옹진군 171칸과 신안군 67칸을 포함해 296칸을 복원했다. 223,610칸 중 5,885칸은 경계가 불확실하고 592칸은 인천의 대체 중심지를 쓴다.
+이번 자료에서 기존 방식과 비교해 52,766칸의 배정이 달라졌고 옹진군 171칸과 신안군 67칸을 포함해 296칸을 복원했다. 223,611칸 중 5,885칸은 경계가 불확실하고 592칸은 인천의 대체 중심지를 쓴다.
 
 ## 실행 중 동작
 
@@ -22,7 +22,7 @@ The model estimates residents, jobs, school places, shop visits and leisure capa
 
 The offline compiler checks each cell centre against [SGIS boundaries dated 1 October 2026](../REGIONAL-AREAS.md). A unique district wins even far from its administrative centre. City wards roll up to their city while autonomous districts remain distinct. Geomdan and Yeongjong lack matching population figures, so they use a proxy within Incheon and within 45 km. Missing small islands and ambiguous boundaries retain the previous 45 km fallback. One coastal cell can span several districts.
 
-Compared with the former centre-based method, 52,765 cells changed assignment. Another 296 cells were recovered, including 171 in Ongjin and 67 in Sinan. Of 223,610 cells, 5,885 have uncertain boundaries and 592 use Incheon proxies.
+Compared with the former centre-based method, 52,766 cells changed assignment. Another 296 cells were recovered, including 171 in Ongjin and 67 in Sinan. Of 223,611 cells, 5,885 have uncertain boundaries and 592 use Incheon proxies.
 
 The client reads the same 16-byte rows in 16 km tiles. Boundary vertices stay offline. Runtime labels normally use nearby administrative centres. When none is nearby, the index supplies 22 tile hints in `islands`, each formatted as `[gx, gz, short, name]`. A tile can include other districts and unverified cells. Empty ground and water have district index -1.
 
