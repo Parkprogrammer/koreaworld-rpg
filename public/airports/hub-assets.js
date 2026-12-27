@@ -24,7 +24,7 @@ function maker(level) {
   }
   /** A box from y up, its edges cut by r when seen from near. */
   function box(x, y, z, w, h, d, tone, m = MATTE, r = .012) {
-    const big = max(w, h, d); if (level < 2 && big < (level ? .1 : .3)) return;
+    const big = max(w, h, d); if (level < 2 && big < (level ? .12 : .45)) return;
     const X = w / 2, Z = d / 2, k = linear(tone); r = level > 1 && m !== LIT ? min(r, w / 3, h / 3, d / 3) : 0;
     const P = (i, e, f, axis) => { const v = [i * X, e > 0 ? h : 0, f * Z]; for (let j = 0; j < 3; j++) if (j !== axis) v[j] -= [i, e, f][j] * r; return [v[0] + x, v[1] + y, v[2] + z]; };
     const S = [-1, 1], N = (...n) => { const l = hypot(...n); return n.map(v => v / l); };
@@ -38,7 +38,7 @@ function maker(level) {
   }
   /** An outline [z, y] drawn out along s from x0 to x1. smooth rounds the shade over its corners. */
   function run(pts, x0, x1, tone, m = MATTE, { smooth = false, open = false, caps = true } = {}) {
-    if (level < 1 && pts.length > 8) pts = pts.filter((p, i) => i % 2 === 0); const n = pts.length, k = linear(tone); let area = 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
+    if (level < 1 && pts.length > 8) pts = pts.filter((p, i) => pts.length === 20 ? i % 5 === 0 || i % 5 === 4 : i % 2 === 0); const n = pts.length, k = linear(tone); let area = 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
     const o = area > 0 ? 1 : -1, N = i => { const a = pts[(i + n) % n], b = pts[(i + 1 + n) % n], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return [0, -(b[0] - a[0]) / l * o, (b[1] - a[1]) / l * o]; };
     const mix = (a, b) => { const v = a.map((e, j) => e + b[j]), l = hypot(...v) || 1; return v.map(e => e / l); };
     for (let i = 0; i < n - +open; i++) { const a = pts[i], b = pts[(i + 1) % n], e = N(i), u = smooth ? mix(N(i - 1), e) : e, v = smooth ? mix(e, N(i + 1)) : e; quad([x0, a[1], a[0]], [x1, a[1], a[0]], [x1, b[1], b[0]], [x0, b[1], b[0]], k, m, [u, u, v, v]); }
@@ -121,7 +121,7 @@ export const pieces = {
   },
   kiosk(g, { look, say }) { terminal(g, look, say('셀프 체크인', { h: 48, bg: '#0d3a57', fg: '#ffffff', pad: 10 })); },
   /** Post of a belt barrier; the belt is drawn between two posts. */
-  post(g) { g.under(0, 0, .55, .55); g.turn(0, 0, [[.17, .0], [.17, .02], [.14, .035], [.03, .05], [.028, .86], [.04, .865], [.04, .96], [.028, .985], [0, .99]], 0xa7adb1, METAL, g.near ? 10 : g.level ? 6 : 4); if (g.near) g.box(0, .885, 0, .09, .055, .04, dark, SATIN, .008); },
+  post(g) { g.under(0, 0, .55, .55); g.turn(0, 0, !g.level ? [[.16, .02], [.03, .05], [.03, .98]] : !g.near ? [[.17, .0], [.16, .03], [.03, .05], [.03, .86], [.04, .97], [0, .98]] : [[.17, .0], [.17, .02], [.14, .035], [.03, .05], [.028, .86], [.04, .865], [.04, .96], [.028, .985], [0, .99]], 0xa7adb1, METAL, g.near ? 10 : g.level ? 5 : 4); if (g.near) g.box(0, .885, 0, .09, .055, .04, dark, SATIN, .008); },
   info(g, { look, say, plan }) { // a long counter with rounded ends and a lit pillar
     const wood = plan.stone ? 0x6d5a48 : 0xb98f5f, n = g.near ? 12 : g.level ? 6 : 3, x0 = 1.9; g.under(0, .1, 5.8, 2.3);
     const wall = (r, y, h, tone, m) => { for (const [x, a] of [[x0, -PI / 2], [-x0, -PI / 2]]) g.turn(x, .55, [[r, y], [r, y + h]], tone, m, n >> 1, x > 0 ? [a, 0] : [a, -PI]); g.quad([-x0, y, .55 - r], [x0, y, .55 - r], [x0, y + h, .55 - r], [-x0, y + h, .55 - r], tone, m, [0, 0, -1]); };
@@ -138,7 +138,7 @@ export const pieces = {
       const k = j / n * 4, e = k - Math.floor(k) + w, q = Math.floor(k) % 4, a = (q >> 1) * PI + e * PI; return q % 2 ? [cos(a) * r, (q === 1 ? H : -H) + sin(a) * r, a] : [q ? -r : r, q ? H - e * 2 * H : e * 2 * H - H, q ? PI : 0]; }, a0 = U(r0, i), b0 = U(r0, i + 1), a1 = U(r1, i), b1 = U(r1, i + 1), l = hypot(r1 - r0, y1 - y0), up = abs(r1 - r0) / l, out = (y1 - y0) / l * (r1 <= r0 ? 1 : -1), N = a => [cos(a) * out, up, sin(a) * out]; g.quad([a0[0], y0, a0[1]], [b0[0], y0, b0[1]], [b1[0], y1, b1[1]], [a1[0], y1, a1[1]], tone2 && i % 2 ? tone2 : tone, m, [N(a0[2]), N(b0[2]), N(b1[2]), N(a1[2])]); } };
     g.under(0, 0, 4.4, 15.6); ring(1.66, 0, 1.66, .1, dark, SATIN); ring(1.74, .1, 1.74, .34, steel, METAL); ring(1.74, .34, 1.62, .375, rubber, SATIN); ring(1.62, .362, .74, .362, 0x33383c, MATTE, 0x3c4246); ring(.74, .36, .7, .46, steel, METAL); ring(.7, .46, .58, .78, 0xcfd3d4, SATIN); ring(.58, .78, .3, .92, 0xdcdfe0, SATIN); ring(.3, .92, 0, .95, 0xdcdfe0, SATIN);
     if (g.near) for (let i = 0; i < 40; i++) { const p = path(1.2, i / 40), q = [cos(p[2]), sin(p[2])]; g.quad([p[0] - q[0] * .42 + q[1] * .012, .368, p[1] - q[1] * .42 - q[0] * .012], [p[0] + q[0] * .42 + q[1] * .012, .368, p[1] + q[1] * .42 - q[0] * .012], [p[0] + q[0] * .42 - q[1] * .012, .368, p[1] + q[1] * .42 + q[0] * .012], [p[0] - q[0] * .42 - q[1] * .012, .368, p[1] - q[1] * .42 + q[0] * .012], 0x1d2124, MATTE, [0, 1, 0]); }
-    g.box(0, .9, 0, .9, .3, .5, 0x3a4147, SATIN, .03); g.rod([[0, 1.1, 0], [0, 3.1, 0]], .06, steel); for (const z of [-3.4, 3.4]) { g.box(0, .92, z, .34, .5, .34, 0x3a4147, SATIN, .03); g.turn(0, z, [[.05, 1.42], [.05, 1.52], [0, 1.54]], 0xff9d2e, LIT); }
+    g.box(0, .9, 0, .9, .3, .5, 0x3a4147, SATIN, .03); g.rod([[0, 1.1, 0], [0, 2.3, 0]], .06, steel); for (const z of [-3.4, 3.4]) { g.box(0, .92, z, .34, .5, .34, 0x3a4147, SATIN, .03); g.turn(0, z, [[.05, 1.42], [.05, 1.52], [0, 1.54]], 0xff9d2e, LIT); }
   },
   cart(g) { // four trolleys pushed into each other
     g.under(0, .1, .8, 2.1); const n = g.level ? 4 : 2; for (let i = 0; i < n; i++) g.at(0, 0, i * .26 * (4 / n) - .5, 0, () => {
@@ -154,17 +154,17 @@ export const pieces = {
   // ---- security ----
   pass(g) { // two cabinets with rounded ends: boarding pass readers. s -.75 and .75, 1.3 deep
     for (const s of [-.75, .75]) { g.under(s, 0, .5, 1.6); const n = g.near ? 5 : g.level ? 3 : 1; for (const [z, a] of [[-.53, PI], [.53, 0]]) g.turn(s, z, [[.12, .0], [.12, .96], [.1, 1], [0, 1.01]], 0xdde1e2, SATIN, n * 2, [a, a + PI]); g.box(s, 0, 0, .24, 1, 1.06, 0xdde1e2, SATIN, .004); g.box(s, 1, 0, .2, .012, 1.1, black, SATIN, .004);
-      if (g.level) { for (const e of [-.123, .123]) { g.box(s + e, .28, 0, .004, .03, 1.02, green, LIT); g.box(s + e, .5, .0, .004, .36, .5, 0x99a3a8, METAL, .002); } } if (s > 0) { g.box(s, 1.01, -.42, .19, .09, .22, dark, SATIN, .03); g.glow(s, 1.1, -.5, .13, .012, green, 1, .15); g.box(s, 1.01, -.2, .15, .16, .03, dark, SATIN, .01); g.glow(s, 1.03, -.217, .13, .11, 0x7fe0b2); } }
+      if (g.level) { for (const e of [-.123, .123]) { g.box(s + e, .28, 0, .004, .03, 1.02, green, LIT); if (g.near) g.box(s + e, .5, .0, .004, .36, .5, 0x99a3a8, METAL, .002); } } if (s > 0) { g.box(s, 1.01, -.42, .19, .09, .22, dark, SATIN, .03); g.glow(s, 1.1, -.5, .13, .012, green, 1, .15); g.box(s, 1.01, -.2, .15, .16, .03, dark, SATIN, .01); g.glow(s, 1.03, -.217, .13, .11, 0x7fe0b2); } }
   },
   lane(g, { say }) { // 14 m of roller tables and belt with a CT scanner in the middle. s 0 is the belt's middle, t runs with the trays
     g.under(0, 0, 2.1, 13.4); const legs = (z0, z1) => { for (let z = z0; z <= z1 + .01; z += (z1 - z0) / 2) for (const s of [-.5, .5]) g.rod([[s, 0, z], [s, .7, z]], .025, steel); };
-    for (const [z0, z1] of [[-5.6, -1.9], [1.9, 5.6]]) { const c = (z0 + z1) / 2, L = z1 - z0; legs(z0 + .2, z1 - .2); for (const s of [-.56, .56]) g.box(s, .62, c, .07, .2, L, 0xc3c9cc, METAL, .015); g.box(0, .66, c, 1.06, .06, L, 0x5c6368); if (g.near) for (let i = 0; i < 30; i++) { const z = z0 + .08 + i * (L - .16) / 29; g.run([[z - .03, .722], [z - .018, .745], [z + .018, .745], [z + .03, .722]], -.52, .52, 0xb4bbbf, METAL, { open: true, smooth: true }); } else if (g.level) for (let i = 0; i < 12; i++) g.plate(0, .73, z0 + .15 + i * (L - .3) / 11, 1.04, .12, 0xaab1b5, METAL); if (g.level) g.box(0, .24, c, 1.0, .03, L - .5, 0x7d868b); }
+    for (const [z0, z1] of [[-5.6, -1.9], [1.9, 5.6]]) { const c = (z0 + z1) / 2, L = z1 - z0; if (g.level) legs(z0 + .2, z1 - .2); for (const s of [-.56, .56]) g.box(s, .62, c, .07, .2, L, 0xc3c9cc, METAL, .015); g.box(0, .66, c, 1.06, .06, L, 0x5c6368); if (g.near) for (let i = 0; i < 30; i++) { const z = z0 + .08 + i * (L - .16) / 29; g.run([[z - .03, .722], [z - .018, .745], [z + .018, .745], [z + .03, .722]], -.52, .52, 0xb4bbbf, METAL, { open: true, smooth: true }); } else if (g.level) for (let i = 0; i < 12; i++) g.plate(0, .73, z0 + .15 + i * (L - .3) / 11, 1.04, .12, 0xaab1b5, METAL); if (g.level) g.box(0, .24, c, 1.0, .03, L - .5, 0x7d868b); }
     // Scanner: a rounded housing, lead curtains in its mouths, a band in the colour of the hall.
     const hood = round4(-1.55, 1.55, .18, 1.78, .22, g.near ? 5 : 2); g.run(hood, -.95, .95, 0xe6e9e9, SATIN, { smooth: true }); for (const e of [-1, 1]) { g.run([[e * 1.5, .5], [e * 1.95, .56], [e * 1.95, 1.36], [e * 1.5, 1.42]], -.68, .68, 0xd3d8d9, SATIN); g.quad([-.52, .745, e * 1.956], [.52, .745, e * 1.956], [.52, 1.24, e * 1.956], [-.52, 1.24, e * 1.956], black, MATTE, [0, 0, e]); if (g.near) for (let i = 0; i < 9; i++) g.box(-.46 + i * .115, .75, e * 1.962, .1, .48, .006, i % 2 ? 0x2c3237 : 0x23282c, MATTE, .002); }
     g.box(0, .1, 0, 1.7, .1, 2.9, dark); for (const s of [-.956, .956]) { g.box(s, 1.2, 0, .012, .14, 2.5, 0x2b6f86, SATIN, .004); if (g.level) { g.box(s, .4, -.7, .012, .66, 1.2, 0xdadedf, SATIN, .004); g.box(s, .4, .7, .012, .66, 1.2, 0xdadedf, SATIN, .004); } if (g.near) { g.turn(s, -1.2, [[.0, 1.44], [.04, 1.44], [.04, 1.5], [0, 1.5]], 0xd23b32, SATIN, 8); g.box(s, 1.42, 1.1, .016, .1, .2, 0x2c3237, SATIN, .004); } }
     g.turn(.7, 0, [[.045, 1.78], [.045, 1.95], [0, 1.98]], green, LIT); g.label(say('X-RAY', { h: 40, bg: '#2b6f86', fg: '#ffffff', pad: 8 }), 0, 1.5, -1.545, .5, .14);
     // Belt through the machine, spare trays at the start, more trays coming back below.
-    g.box(0, .7, 0, 1.0, .04, 3.8, rubber); const stack = (x, y, z, n) => { for (let i = 0; i < (g.near ? n : 1); i++) { const h = g.near ? .055 : .05 * n; g.box(x, y + i * .05, z, .62, h, .44, i % 2 ? 0x5d8197 : 0x54778c, SATIN, .02); } if (g.level) g.plate(x, y + n * .05 + .007, z, .54, .36, 0x3f5d6f); };
+    g.box(0, .7, 0, 1.0, .04, 3.8, rubber); const stack = (x, y, z, n) => { if (!g.level) return g.box(x, y, z, .62, .05 * n, .44, 0x54778c); for (let i = 0; i < (g.near ? n : 1); i++) { const h = g.near ? .055 : .05 * n; g.box(x, y + i * .05, z, .62, h, .44, i % 2 ? 0x5d8197 : 0x54778c, SATIN, .02); } if (g.level) g.plate(x, y + n * .05 + .007, z, .54, .36, 0x3f5d6f); };
     stack(0, .27, -4.6, 6); stack(0, .27, -3.7, 4); stack(0, .27, 4.4, 5);
     // The officer's place: two screens on a sloping desk behind a low glass.
     g.box(-1.45, 0, 1.3, .62, .74, 1.5, 0x4a535a, SATIN, .02); g.box(-1.45, .74, 1.3, .7, .03, 1.56, 0xc9cdce, SATIN, .01); for (const z of [.95, 1.62]) g.at(-1.3, .77, z, PI / 2, () => monitor(g, 0, 0, 0, .54, 0, 0x2d8f7f)); g.at(-1.55, .772, 1.3, PI / 2, () => keyboard(g, 0, 0, 0)); g.at(-2.1, 0, 1.3, PI / 2, () => stool(g, 0, 0));
@@ -269,7 +269,7 @@ export const pieces = {
     g.box(.55, 1.1, .12, .8, .42, .46, 0xc3c9cb, METAL, .05); g.box(.55, 1.3, -.13, .74, .16, .04, 0x2a2f33, SATIN, .01); if (g.near) { for (const x of [.32, .55, .78]) { g.turn(x, -.12, [[.035, 1.24], [.035, 1.3]], dark, SATIN, 6); g.rod([[x, 1.26, -.13], [x, 1.255, -.26]], .012, dark); } for (let i = 0; i < 6; i++) g.turn(.3 + i * .1, .14, [[.03, 1.52], [.04, 1.6], [.038, 1.6]], 0xf5f3ee, SATIN, 7); }
     g.at(1.45, 1.1, 0, 0, () => monitor(g, 0, 0, 0, .34)); g.box(1.75, 1.1, -.15, .1, .05, .15, black, SATIN, .02);
     for (const x of [-1.35, 0, 1.35]) g.label(say(['커피  Coffee', '차  Tea', '빵  Bakery'][round(x / 1.35) + 1], { h: 56, bg: '#241c17', fg: '#ffe9bf', w: 300 }), x, 2.2, 1.25, 1.25, .34);
-    for (const x of [-1.4, 0, 1.4]) { g.turn(x, -.15, [[.2, 2.08], [.12, 2.24], [.03, 2.3]], 0x2b2f33, SATIN); g.turn(x, -.15, [[0, 2.1], [.17, 2.1]], 0xffe8bd, LIT); g.rod([[x, 2.3, -.15], [x, 3.02, -.15]], .0101, dark); }
+    for (const x of [-.68, .68]) { g.turn(x, -.15, [[.2, 2.08], [.12, 2.24], [.03, 2.3]], 0x2b2f33, SATIN); g.turn(x, -.15, [[0, 2.1], [.17, 2.1]], 0xffe8bd, LIT); g.rod([[x, 2.3, -.15], [x, 3.02, -.15]], .0101, dark); }
   },
   table(g, { wood = true }) { // small round table and two chairs at s -.75 and .75
     g.under(0, 0, 2.2, .95); g.turn(0, 0, [[.24, 0], [.24, .015], [.04, .03], [.03, .7], [.12, .71]], dark, SATIN); g.turn(0, 0, [[.36, .71], [.38, .72], [.38, .745], [.36, .752], [0, .752]], wood ? 0xb98d5c : 0xe9e6de, SATIN);

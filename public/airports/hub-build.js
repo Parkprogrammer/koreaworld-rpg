@@ -219,7 +219,7 @@ export function buildHub(T, t, plan, root) {
         const e = turned(f, side);
         for (let i = 0; i < n; i++) { const u = 4 + i * 3.1; const self = i > n - 5; desk(e, side * u, -3.4, y, c.letter, self); if (!self) person(e, side * u + .3, -2.72, y, PI, { staff: [0x2a4e78, 0x7a3b45, 0x35614f][c.letter.charCodeAt(0) % 3], role: 'air-ground', task: 'till', taskY: .8 }); else if (i === n - 2) person(e, side * u + 1.1, -4.5, y, PI * .86, { staff: [0x2a4e78, 0x7a3b45, 0x35614f][c.letter.charCodeAt(0) % 3], role: 'air-ground' }); if (i % 3 === 1 && !self) for (let q = 0; q < 2 + i % 2; q++) { person(e, side * u, -4.6 - q, y, 0, { line: true }); luggage(e, side * u + .45, -4.7 - q, y); } }
         spots.push(spot(e, side * (4 + (n - 4) * 3.1 / 2), -4.6, y, 'counter', c.letter, n * 1.35), spot(e, side * (4 + (n - 2) * 3.1), -4.6, y, 'drop', c.letter, 4.2));
-        board(e, side * (4 + (n - 2) * 3.1), -3.2, y + 3.05, .5, '셀프 수하물 위탁  Self bag drop', { bg: '#0f6fa8', fg: '#ffffff', one: true });
+        board(e, side * (4 + (n - 2) * 3.1), -3.79, y + 3.05, .5, '셀프 수하물 위탁  Self bag drop', { bg: '#0f6fa8', fg: '#ffffff', one: true });
       }
       box(f, 0, 3 + L / 2 - .5, .5, L - 4, y, 3.5, look.wall, { shade: .92 }); box(f, 0, 3 + L / 2 - .5, 1.6, L - 4, y, .5, belt); box(f, 0, 3 + L / 2 - .5, 7.4, L - 3, y + 2.98, .22, plan.wood ? 0xf0ebe0 : 0xd8dad9);
       K.block(f, 0, 3 + L / 2 - .8, 7.9, L - 3, y);
@@ -327,7 +327,7 @@ export function buildHub(T, t, plan, root) {
     // The number everyone looks for, on a lit panel over the door and on a totem beside the seats.
     box(f, 0, -.55, 3.7, .3, y + 2.85, 1.35, ink); sign(f, 0, -.71, 1.9, y + 2.92, 1.2, no); 
     for (const s of [-1, 1]) sign(f, s * 1.42, -.71, .8, y + 3.2, .5, say(s < 0 ? '탑승구' : 'Gate', { h: 64, w: 104, pad: 4 }));
-    stand('totem', f, -4.6, -4, y, { solid: [.6, .6] }); sign(f, -4.6, -4.262, .44, y + 2.6, .5, no); sign(f, -4.6, -3.738, .44, y + 2.6, .5, no, -1); for (const s of [-1, 1]) quad(at(f, -4.6 + s * .262, -4.22, y + 2.6), at(f, -4.6 + s * .262, -3.78, y + 2.6), at(f, -4.6 + s * .262, -3.78, y + 3.1), at(f, -4.6 + s * .262, -4.22, y + 3.1), 0xffffff, 1, 'sign', s < 0 ? [no[0], no[1], no[2], no[1], no[2], no[3], no[0], no[3]] : [no[2], no[1], no[0], no[1], no[0], no[3], no[2], no[3]]);
+    stand('totem', f, -4.6, -4, y, { solid: [.6, .6] }); sign(f, -4.6, -4.262, .44, y + 2.6, .5, no); sign(f, -4.6, -3.738, .44, y + 2.6, .5, no, -1); for (const s of [-1, 1]) quad(at(f, -4.6 + s * .262, -4.22, y + 2.6), at(f, -4.6 + s * .262, -3.78, y + 2.6), at(f, -4.6 + s * .262, -3.78, y + 3.1), at(f, -4.6 + s * .262, -4.22, y + 3.1), 0xffffff, 1, 'sign', s > 0 ? [no[0], no[1], no[2], no[1], no[2], no[3], no[0], no[3]] : [no[2], no[1], no[0], no[1], no[0], no[3], no[2], no[3]]);
     // Desk with the pass readers.
     stand('podium', f, 2.9, -2.4, y, { solid: [2.1, .8] }); for (const e of [-1.15, 1.2]) stand('reader', f, e, -1.7, y, { solid: [.28, .56] }); stand('notice', f, 5.4, -1.3, y, { solid: [.8, .4] });
     const crew = { staff: [0x2a4e78, 0x7a3b45, 0x35614f][g.no % 3], role: 'air-ground' }; person(f, 2.35, -1.68, y, PI, { ...crew, task: 'till', taskY: .82 }); if (g.no % 2) person(f, -1.7, -2.1, y, PI * .9, crew);
@@ -427,7 +427,7 @@ export function buildHub(T, t, plan, root) {
   // square roots in 8 bits with the picture to use as the fourth number, and its place on the picture in 16 bits.
   // The buffers hold only the tiles in view, and small things only when they are near: a whole terminal would be 14 MB.
   const floors = tiles(T, plan.wood ? planks : (x, n) => speckle(x, n, plan.marble ? '#b8b0a0' : '#aeb1b2'), 384), ceils = tiles(T, plan.wood ? slats('#c9ab7c', 12) : plan.marble ? coffer : slats('#cdd0d1', 8), 256);
-  const KIND = { floor: 1, ceil: 2, sign: 3, board: 4, wall: 5, shine: 1 }, RANGE = { fine: 70, sign: 230, shine: 110 }, FAR = { suitcase: 36, column: 170, truss: 130, head: 170, totem: 120, desk: 110, drop: 110, info: 110, tree: 110, carousel: 110, lane: 90 }, DETAIL = 20000, layers = [];
+  const KIND = { floor: 1, ceil: 2, sign: 3, board: 4, wall: 5, shine: 1 }, RANGE = { fine: 70, sign: 230, shine: 110 }, FAR = { suitcase: 36, column: 170, truss: 130, head: 170, totem: 120, desk: 110, drop: 110, info: 110, tree: 110, carousel: 110, lane: 90 }, DETAIL = 9000, layers = [];
   // What a polished face mirrors, by the direction r in which the eye is thrown back: floor below, bright ceiling with lines of lamps above.
   const mirror = 'float hall(vec3 r) { vec2 q = r.xz / max(r.y, .12); float lamps = smoothstep(.82, .98, cos(q.x * 1.7)) * smoothstep(-.2, .5, cos(q.y * .8)) * smoothstep(.1, .3, r.y); return mix(.3, .74, smoothstep(-.35, .3, r.y)) + .4 * lamps; }';
   const picked = (options, map, others) => {
@@ -486,7 +486,7 @@ export function buildHub(T, t, plan, root) {
     Object.assign(seen, { d, k, y, a, wide }); const low = y < 3, x = sin(a), z = cos(a), limit = wide + .34;
     // The pieces near by: the nearest in full detail while the allowance lasts, others standard, far ones plain.
     const near = []; for (const o of stands) { const e = o.d - d, f = o.k - k, r = hypot(e, f), b = o.p.r; if (r > (FAR[o.p.name] || 72) + b || abs(o.y - y) > 9 && r > 40 || abs(o.y - y) > 2.5 && r > 90) continue; if (r > b + 9 && Math.acos(max(-1, min(1, (e * x + f * z) / r))) > limit + Math.asin(min(1, b / r))) continue; o.r = r; near.push(o); }
-    near.sort((p, q) => p.r - q.r); let left = DETAIL; for (const o of near) { const n = o.p[2][0].idx.length / 3; o.level = o.r - o.p.r < 11 && left > n ? 2 : o.r < 30 ? 1 : 0; if (o.level > 1) left -= n; }
+    near.sort((p, q) => p.r - q.r); let left = DETAIL; for (const o of near) { const n = o.p[2][0].idx.length / 3; o.level = o.r - o.p.r < 11 && left > n ? 2 : o.r < 19 ? 1 : 0; if (o.level > 1) left -= n; }
     for (const [which, l] of layers.entries()) {
       let n = 0, m = 0; for (const o of near) { const g = o.p[o.level][which]; n += g.pos.length / 3; m += g.idx.length; } const list = l.tiles.filter(g => {
         if (g.gate === skip) return false; const e = g.d - d, f = g.k - k, r = hypot(e, f); if (r > (RANGE[g.name] || 420) + g.r) return false;
