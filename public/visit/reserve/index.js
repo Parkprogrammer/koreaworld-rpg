@@ -14,9 +14,10 @@ const ROOMS = {
 const GROUNDS = (K, PLAN) => import('./grounds/index.js').then(m => K.signal.aborted ? null : m.createGrounds(K, PLAN));
 const EXERCISE = () => import('./miles.js').then(m => m.openMiles);
 
+// parts.walls: () => what stops a laser and a trainee, the solid boxes of the plan [{ pts, low, top }]
 export const centre = (PLAN, parts = {}) => ({
   async create(K) {
-    const { rooms, exercise, grounds } = { rooms: ROOMS, exercise: EXERCISE, grounds: GROUNDS, ...parts };
+    const { rooms, exercise, grounds, walls } = { rooms: ROOMS, exercise: EXERCISE, grounds: GROUNDS, walls: () => [], ...parts };
     const ground = await grounds(K, PLAN), { arena, doors } = PLAN, voice = { x: 0, y: 0, z: 0, height: 1.7 };
     let miles = null, asked = false, busy = false, dead = false, retry = 0;
     const kept = () => Day.today(K.kept, gameDay());
@@ -48,7 +49,7 @@ export const centre = (PLAN, parts = {}) => ({
       asked = true;
       try {
         const open = await exercise(); if (dead || !asked) return;
-        const it = await open({ THREE: K.THREE, scene: K.scene, coll: K.G().streamer.collider, arena, toast: K.say,
+        const it = await open({ THREE: K.THREE, scene: K.scene, coll: K.G().streamer.collider, arena, walls: walls(), toast: K.say,
           sayAt: (x, y, z, text) => { Object.assign(voice, { x, y, z }); speak(voice, K.L(text), 4); }, onDone: r => { if (!dead) finish(Day.fromMiles(r)); } });
         if (dead || !asked) it?.close?.(); else miles = it;
       } catch (e) { console.warn('[reserve] miles', e); asked = false; retry = performance.now() + 15000; }

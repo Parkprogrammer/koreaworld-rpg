@@ -67,6 +67,8 @@ export const COVER = [...half, ...half.map(q => ({ ...q, u: -q.u, r: -q.r })), t
 // Panels round the yard, 2.2 m high: [u, v, u, v]. Open in the west (way in from the halls) and in the east (service way)
 export const FENCE = [[-38, -32, 38, -32], [-38, 32, 38, 32], [-38, -32, -38, -5], [-38, 2, -38, 32], [38, -32, 38, -3], [38, 3, 38, 32]];
 export const FENCE_H = 2.2;
+// Two concrete poles with a wire bracket: [u, v], r thick at the foot, h high
+export const POLES = { at: [[-31.5, 4.3], [31.5, -4.3]], r: .17, h: 8.6 };
 
 const box = (town, u0, v0, u1, v1, low, high, what) => {
   const a = town.x, b = town.z, y = town.level;
@@ -94,6 +96,7 @@ export function walls(plan = PLAN) {
     out.push(box(town, q.u0, q.v0, q.u1, q.v1, FLOOR.h, q.floors * FLOOR.h + .3, 'upper'));
   }
   for (const [a, b, c, d] of fence) out.push(box(town, Math.min(a, c) - .05, Math.min(b, d) - .05, Math.max(a, c) + .05, Math.max(b, d) + .05, 0, FENCE_H, 'fence'));
+  for (const [u, v] of plan.poles?.at || []) { const r = plan.poles.r * .9; out.push(box(town, u - r, v - r, u + r, v + r, 0, plan.poles.h, 'pole')); }
   for (const q of cover) {
     const c = Math.cos(q.r), s = Math.sin(q.r);
     out.push({ pts: [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([i, j]) => { const a = i * q.w / 2, b = j * q.d / 2; return [q.x + a * c + b * s, q.z - a * s + b * c]; }), low: town.level, top: town.level + q.h, what: q.k });
@@ -103,4 +106,4 @@ export function walls(plan = PLAN) {
 
 const arena = { id: 'seocho', x: TOWN.x, z: TOWN.z, y: () => TOWN.level, bounds: { x0: TOWN.x0, x1: TOWN.x1, z0: TOWN.z0, z1: TOWN.z1 }, starts: TOWN.starts, flag: TOWN.flag, desk: TOWN.desk };
 /** Everything about this site in one piece. Another site is another object of this form */
-export const PLAN = { id: 'seocho', name: '서초 과학화예비군훈련장', est, town: TOWN, arena, doors: DOORS, halls: HALLS, houses: HOUSES, cover: COVER, fence: FENCE, gate: GATE, stand: STAND, drill: DRILL, path: PATH };
+export const PLAN = { id: 'seocho', name: '서초 과학화예비군훈련장', est, town: TOWN, arena, doors: DOORS, halls: HALLS, houses: HOUSES, cover: COVER, fence: FENCE, poles: POLES, gate: GATE, stand: STAND, drill: DRILL, path: PATH };

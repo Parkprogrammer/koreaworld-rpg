@@ -26,7 +26,7 @@ import * as Day from '../public/visit/reserve/day.js';
   globalThis.document = { baseURI: 'http://x/', getElementById: () => null, createElement: () => ({ style: {}, append() {}, setAttribute() {} }), head: { append() {} }, body: { append() {}, classList: { contains: () => false } }, addEventListener() {} };
   const { centre } = await import('../public/visit/reserve/index.js');
   const room = async o => { done = o.onDone; return true; };
-  const it = await centre({ name: 'x', arena, doors }, { grounds: async () => ({ dispose() { calls.push('ground gone'); } }), rooms: { reception: async () => room, cpr: async () => room },
+  const it = await centre({ name: 'x', arena, doors }, { grounds: async () => ({ dispose() { calls.push('ground gone'); } }), walls: () => ['wall'], rooms: { reception: async () => room, cpr: async () => room },
     exercise: async () => o => { squad = o; return { near: (x, z, out) => out.push({ label: 'squad' }), step() {}, close() { calls.push('squad gone'); } }; } }).create(K);
   const ask = x => { const out = []; it.near(x, 0, out); return out; };
   assert.equal(ask(10)[0].label, '입소 접수를 먼저 해야 해요'); ask(10)[0].run(); assert.equal(done, null);
@@ -36,7 +36,7 @@ import * as Day from '../public/visit/reserve/day.js';
   ask(10)[0].run(); await flush(); done({ id: 'cpr', pass: false, score: 40 }); assert.equal(keptAll.best.cpr, undefined);
   done({ id: 'cpr', pass: true, score: 80 }); done({ id: 'cpr', pass: true, score: 60 }); assert.equal(keptAll.best.cpr, 80, 'a pass after a fail in the same visit counts');
   assert.equal(said.filter(s => /완료/.test(s)).length, 2);
-  pos.x = 190; it.step(.1); await flush(); assert.equal(ask(190)[0].label, 'squad'); squad.onDone({ won: true });
+  pos.x = 190; it.step(.1); await flush(); assert.equal(ask(190)[0].label, 'squad'); assert.deepEqual(squad.walls, ['wall']); squad.onDone({ won: true });
   assert.equal(ask(0)[0].label, '퇴소하기'); ask(0)[0].run(); assert(calls.includes('reward150')); assert.equal(keptAll.times, 1);
   pos.x = 0; it.step(.1); assert.equal(calls.filter(c => c === 'squad gone').length, 1); it.dispose(); it.dispose(); assert.equal(calls.filter(c => c === 'ground gone').length, 1);
 }

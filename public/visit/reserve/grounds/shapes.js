@@ -119,7 +119,7 @@ function town(M, plan) {
   M.at(T.x0 - .02, T.level, T.z - 7.2, -PI / 2); for (const x of [-1.5, 1.5]) M.box(x - .05, 0, -.05, x + .05, 2.9, .05, TRIM);
   M.box(-1.7, 1.95, -.05, 1.7, 2.8, .05, 0x3a3d40, PLAIN, 's'); M.quad([-1.7, 1.95, .055], [1.7, 1.95, .055], [1.7, 2.8, .055], [-1.7, 2.8, .055], 0xffffff, 'town');
   // two concrete poles with a wire bracket
-  for (const [x, z] of [[-31.5, 4.3], [31.5, -4.3]]) { M.at(T.x + x, T.level, T.z + z); M.turn(0, 0, [[.17, 0], [.1, 8.6]], 0xa09f99, 8); M.box(-.9, 7.7, -.05, .9, 7.82, .05, 0x7c8083, PLAIN, ''); }
+  for (const [x, z] of plan.poles?.at || []) { M.at(T.x + x, T.level, T.z + z); M.turn(0, 0, [[plan.poles.r, 0], [.1, plan.poles.h]], 0xa09f99, 8); M.box(-.9, 7.7, -.05, .9, 7.82, .05, 0x7c8083, PLAIN, ''); }
 }
 /** a filled sack: two bands of faces with rounded shading */
 function pillow(M, x, y, a, b, h, hex, top) {
