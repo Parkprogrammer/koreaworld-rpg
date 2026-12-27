@@ -93,10 +93,10 @@ for (const f of [test,fresh]) for (const p of f.pools) {
   }
   const rear = plant(0, 22);
   plant(-38, 2); plant(0, -36); plant(45, -12);
-  function look(angle, pitch = -80, enabled = true) {
+  function look(angle, pitch = -80, enabled = true, focus) {
     cam.rotation.set(pitch * Math.PI / 180, angle * Math.PI / 180, 0, 'YXZ');
     cam.updateMatrixWorld();
-    pack(cam, enabled);
+    pack(cam, enabled, focus);
     return Array.from({ length: p.near }, (_, i) => im.instanceMatrix.array[i * 16 + 14]).sort();
   }
   cam.position.set(0, 32, 0);
@@ -117,6 +117,18 @@ for (const f of [test,fresh]) for (const p of f.pools) {
   plant(0, 96, 10);
   assert.equal(look(0, 0).length, 11);
   assert.equal(im.count, 11, 'no distant third row behind the camera');
+  // The road stays at the same distance from the player when the camera
+  // circles them. Only the tree at 106 m is outside the 96 m shadow disk.
+  const focus = { x: 0, y: 2, z: 0 }, boundary = look(0, 0, true, focus);
+  for (const r of [3, 7.25, 15]) for (let i = 0; i < 360; i += 5) {
+    const a = i * Math.PI / 180;
+    cam.position.set(r * Math.sin(a), 4, r * Math.cos(a));
+    assert.deepEqual(look(i, -10, true, focus), boundary, 'fixed player at the shadow boundary');
+  }
+  focus.z = -20;
+  assert.equal(look(0, -10, true, focus).length, 9, 'travelling moves the shadow disk');
+  cam.position.set(0, 2, 0);
+  look(0, 0);
   // A full buffer belongs to visible trees, whatever order the tiles arrived in.
   const tiny = treeInstances(undefined, material, 3), small = { im: tiny, hs: new Set() };
   tiny.treeSlot = 'pineC';

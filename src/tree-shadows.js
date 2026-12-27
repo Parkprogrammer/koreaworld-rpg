@@ -85,7 +85,7 @@ export function prepareStands(h) {
   if (h.lod || h.p.im.treeSlot?.startsWith('far')) groupsOf(h);
 }
 
-// Distance from the camera to the box around a stand, height included, so
+// Distance from the focus to the box around a stand, height included, so
 // that a wood seen from the air is not drawn leaf by leaf.
 // open: some lone trees ask for less, such as those of apartment yards.
 function sortStand(c, eye, scale, open = OPEN) {
@@ -194,11 +194,13 @@ const close = (a, i, x, z) => (a[i + 12] - x) ** 2 + (a[i + 14] - z) ** 2 <= SHA
 export function treePacker(pools, reach = () => 1, phone = () => false) {
   let eye;
   const world = new Matrix4(), projection = new Matrix4(), inverse = new Matrix4();
-  return (cam, shadows) => {
+  // Orbiting changes the frustum. The shadow disk and the level of detail
+  // stay centred on the player, even when a turn moves the camera by 12 m.
+  return (cam, shadows, focus = cam.position) => {
     const same = projection.equals(cam.projectionMatrix) && inverse.equals(cam.matrixWorldInverse);
     if (!same) { projection.copy(cam.projectionMatrix); inverse.copy(cam.matrixWorldInverse); }
     let frustum;
-    const { x, y, z } = cam.position, k = reach(), touch = !!phone(), moved = !eye || k !== eye[3] || touch !== eye[4] || Math.hypot(x - eye[0], y - eye[1], z - eye[2]) > 12;
+    const { x, y, z } = focus, k = reach(), touch = !!phone(), moved = !eye || k !== eye[3] || touch !== eye[4] || Math.hypot(x - eye[0], y - eye[1], z - eye[2]) > 12;
     if (moved) eye = [x, y, z, k, touch];
     for (const p of pools.values()) {
       if (p.im.treeSlot?.startsWith('far')) {
