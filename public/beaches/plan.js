@@ -1,6 +1,6 @@
 // What stands where along a beach: every stretch of SEG metres has its own list, told by its number and the state of the beach. Pure.
 // A piece: { shape, a: metres along the stretch from its middle, d: metres from the water, or back: metres behind the last sand (below 0: before it),
-//   turn, r, rough: see hand.js, o: what its shape wants to know }.
+//   turn, r, rough, low: see hand.js, o: what its shape wants to know }.
 // ESTIMATED: all distances. Towers stand 120 m apart, one shower house is at the middle of the beach and one more every 480 m.
 import { hash } from '../nature/kit.js';
 
@@ -32,9 +32,9 @@ export function rolesOf(b, i) {
     lesson: surf && i === mid + 3,
     report: surf && i === mid + 1,
     sculptures: b.id === 'haeundae' && Math.abs(i - mid) < 5,
-    walk: b.id === 'sinduri' && i >= n - 11 && i < n - 1,
+    walk: b.id === 'sinduri' && i > 0 && i < 13, // the dune lies behind the north of the beach, houses behind the south
     pine: b.has('pine'),
-    dune: b.has('dune'),
+    dune: b.has('dune') && (b.id !== 'sinduri' || i < n * .6),
     fence: b.has('fence'),
   };
 }
@@ -86,9 +86,9 @@ export function piecesOf(b, i, now) {
   // what the sea brings: every few stretches a log in winter, taken away before the season
   if (b.has('pebble')) return out;
   const storms = md >= 1101 || md <= 415;
-  add('wrack', 0, { d: 5.5 }, { much: summer ? .12 : storms ? .8 : .45 }, { r: .3, rough: 1 });
-  add('shells', 0, { d: 4 }, {}, { r: .3, rough: 1 });
-  add('ripples', (draw(1) - .5) * 24, { d: 2.4 }, {}, { r: .3, rough: 1 });
+  add('wrack', 0, { d: 5.5 }, { much: summer ? .12 : storms ? .8 : .45 }, { r: .3, rough: 1, low: 0 });
+  add('shells', 0, { d: 4 }, {}, { r: .3, rough: 1, low: 0 });
+  add('ripples', (draw(1) - .5) * 24, { d: 2.4 }, {}, { r: .3, rough: 1, low: 0 });
   if (storms && draw(2) < .45) add('driftwood', (draw(3) - .5) * 30, { d: 9 + 6 * draw(4) }, {}, { r: .7, rough: .8, turn: (draw(5) - .5) * 1.4 });
   return out;
 }

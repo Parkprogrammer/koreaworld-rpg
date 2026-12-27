@@ -61,6 +61,17 @@ export const speedAt = d => BEAT * (11 + .06 * d) ** 2 / 11;
 /** Metres from the shore where the waves begin to break. surge: that of the sea map, 0 to 1, times the height of the coast */
 export const breaking = surge => max(.5, surge * 34);
 
+const smooth = (a, b, v) => {
+  const t = max(0, min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** Metres that the last wave runs up the sand at this moment, without the unevenness of its edge */
+export function swash(beat, surge) {
+  const s = fract(beat);
+  const reach = 1.2 + 5 * surge;
+  return reach * (smooth(0, .24, s) * (1 - smooth(.22, 1, s)) - .4);
+}
+
 const N = 512;
 /** Reads the picture of public/nature/sea.js as the shader does: { d: metres to the shore (land below 0), surge } or null where there is none */
 export function seaAt(x, z, sea = globalThis.__koopSea) {
@@ -77,4 +88,16 @@ export function seaAt(x, z, sea = globalThis.__koopSea) {
     return (at(0, 0) * (1 - s) + at(1, 0) * s) * (1 - t) + (at(0, 1) * (1 - s) + at(1, 1) * s) * t;
   };
   return { d: read(0) * 127.5 - 24, surge: read(1) * min(1, u[7]) };
+}
+
+/** Whether the tide has left a point of the sea dry, as the shader decides it from the map of the flats (public/nature/tidal-flats.js) */
+export function bareAt(x, z, sea = globalThis.__koopSea) {
+  const u = sea?.uSea?.value;
+  const data = sea?.tSea?.value?.image?.data;
+  if (!u || !data || !(u[3] > 0) || u[19] < .5) return false;
+  const i = floor((x - u[0]) * u[2] / 2);
+  const j = floor((z - u[1]) * u[2] / 2);
+  if (i < 15 || j < 15 || i > 240 || j > 240) return false;
+  const o = ((N + j) * N + 256 + i) * 4;
+  return data[o + 3] > 127 && 1 - data[o] / 255 > u[16];
 }

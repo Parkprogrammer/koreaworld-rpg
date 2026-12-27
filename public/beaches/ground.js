@@ -1,6 +1,7 @@
 // The real edge of the water and depth of the sand at a place of a beach, read from the ground that is drawn (cells of 10 m). The line of the beach comes from
 // cells of 40 m, so the drawn water may begin some 30 m before or behind it.
 import { frame } from './places.js';
+import { middleOf } from './plan.js';
 
 const WATER = 3;
 const SAND = new Set([8, 9, 12]);
@@ -38,6 +39,23 @@ export function across(env, b, s) {
     else if (d - deep > 2 * STEP) break;
   }
   return deep < 2 * STEP ? null : { ...f, x: f.x + f.nx * edge, z: f.z + f.nz * edge, edge, deep };
+}
+
+const KEPT = 8e3; // ms: after that a stretch is measured again, because finer ground comes bit by bit
+/**
+ * across() for the middle of a stretch, remembered. left: { n } how many may still be measured in this look. null: not known yet, or no sand there. mark: a
+ * short text that changes with the measure
+ */
+export function measure(env, b, i, left) {
+  b.cut ||= new Map();
+  let m = b.cut.get(i);
+  const now = performance.now();
+  if ((!m || now - m.at > KEPT) && left.n > 0) {
+    left.n--;
+    const g = across(env, b, middleOf(b, i));
+    b.cut.set(i, m = { at: now, g: g && { ...g, mark: `${Math.round(g.edge)}/${g.deep}` } });
+  }
+  return m?.g || null;
 }
 
 /** A point of the beach: a metres along the shore and d inland from the place that across() found */

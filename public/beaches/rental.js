@@ -33,7 +33,7 @@ export function createRental({ K, b, env, place, piece, water, now, board, hide 
   const lean = () => (held(RIGHT) ? 1 : 0) - (held(LEFT) ? 1 : 0);
   const good = () => {
     const v = now();
-    return surfing(v.t, v.sun) && v.flag !== 'red' && surf(v.sea, v.weather) > 0 && surf(v.sea, v.weather) < 4;
+    return !water.dry && surfing(v.t, v.sun) && v.flag !== 'red' && surf(v.sea, v.weather) > 0 && surf(v.sea, v.weather) < 4;
   };
 
   async function hire() {

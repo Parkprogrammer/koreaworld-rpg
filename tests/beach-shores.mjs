@@ -100,3 +100,24 @@ console.log(`beach shores OK: ${beaches.length} beaches, sand behind ${(100 * sa
   assert(inland('haeundae', 700)[1] < -.7 && inland('sinji', 700)[1] < -.7 && inland('mallipo', 900)[0] > .7 && inland('ingu', 300)[0] < -.5);
   assert.equal(near(list, 0, 0, 5000).length, 0, 'none in Seoul');
 }
+
+// ---- walks for the street crowd ----
+
+{
+  const { read } = await import('../public/beaches/places.js');
+  const { walkLines } = await import('../public/beaches/walk-lines.js');
+  const { promChains } = await import('../public/npc/regional-crowd.js');
+  const L = walkLines(read(json('public/data/country/beaches.json')));
+  assert(L.length > 150);
+  const drawn = (x, z) => classAt(x, z) !== SEA;
+  let sand = 0;
+  let wrong = 0;
+  for (const line of L.filter((_, i) => i % 12 === 0)) {
+    const [x, z] = line.P[line.P.length >> 1];
+    for (const c of promChains([line], Math.floor(x / 500), Math.floor(z / 500), 500, drawn, () => 1)) {
+      if (c.sand) sand++;
+      for (let i = 0; i < c.p.length; i += 2) if (!drawn(c.p[i], c.p[i + 1])) wrong++;
+    }
+  }
+  assert(sand > 12 && !wrong, `${sand} walks on the sand`);
+}

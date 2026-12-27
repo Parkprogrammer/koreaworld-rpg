@@ -3,6 +3,7 @@
 // a frame only moves the parts that move. Loaded near a beach and given back when the player leaves (life.js).
 import { puppet, shapes } from '../visit/rig.js';
 import { makeKit } from '../visit/kit.js';
+import { createMudPrints } from '../nature/mud-prints.js';
 import { createPeople } from '../visit/west/kit/people.js';
 import { hash } from '../nature/kit.js';
 import { GULL, SURFER, detector, guest, gull, loose, surfer, swimmer } from './actors/figures.js';
@@ -17,13 +18,15 @@ import { frame, locate } from './places.js';
 import { middleOf, piecesOf, stretches } from './plan.js';
 import { createRental } from './rental.js';
 import { suit } from './sea-state.js';
-import { seaAt, shiftAt } from './waves.js';
+import { bareAt, seaAt, shiftAt, swash } from './waves.js';
 
 const { atan2, floor, hypot, max, min, round, sin } = Math;
 const MOVED = 40; // metres along the shore after which the places are looked up again
 const AGAIN = 25; // seconds: finer ground may have come
 const HEARD = 130;
-const FULL = { swim: 26, sit: 16, stand: 14, surf: 8, gulls: 12, real: 10 };
+const WET = 7; // metres of sand beside the water that take a footprint which can be told from the trodden dry sand
+const WADE = 160; // metres that people walk out over a flat to reach the water
+const FULL = { swim: 22, sit: 16, stand: 14, surf: 8, gulls: 12, real: 10 };
 const HALF = { swim: 14, sit: 9, stand: 8, surf: 5, gulls: 7, real: 6 };
 
 /** Bones in a row: { swim, sit, stand, surf, gulls, probe, board, count } */
@@ -66,6 +69,7 @@ export async function createVisit(b, scene, env) {
   const say = createAnnouncer();
   const night = { value: 0 };
   const P = () => G().st.pos;
+  const prints = createMudPrints(env, scene); // of the player, one draw call while there are any; none in summer, when the sand is trodden everywhere
   const flock = resting(n.gulls, b.index + 3);
   const gullsHere = hash(b.index, 9) < .7;
 
@@ -108,6 +112,15 @@ export async function createVisit(b, scene, env) {
   const put = (k, x, y, z, yaw, size = 1) => R.put(k, x - origin[0], y - origin[1], z - origin[2], yaw, 0, 0, size);
   const guests = createGuests({ people, most: n.real, pools: { sit: [bone.sit, n.sit], stand: [bone.stand, n.stand] }, put, hide: k => R.hide(k) });
 
+  /** Metres of flat that the tide has laid bare before the beach, beyond WADE: more than people walk */
+  function ebb(s) {
+    for (let d = 5; d <= WADE; d += 5) {
+      const w = place(s, -d);
+      if (!bareAt(w.x, w.z)) return d - 5;
+    }
+    return WADE + 1;
+  }
+
   function settle(s) {
     at = s;
     age = 0;
@@ -124,8 +137,9 @@ export async function createVisit(b, scene, env) {
       seats.push({ ...q, x, z, y: K.ground(x, z) + q.up, yaw: atan2(-g.nx, -g.nz) + q.turn });
     }
     guests.set(seats);
-    swimmers = inWater(b, s, now, n.swim).flatMap(q => {
-      const w = place(q.s, -q.d);
+    const low = ebb(s);
+    swimmers = inWater(b, s, now, low > WADE ? 0 : n.swim).flatMap(q => {
+      const w = place(q.s, -q.d - low);
       return env.cover(w.x, w.z) === 3 ? [{ ...q, x: w.x, z: w.z, y: env.H(w.x, w.z) }] : [];
     });
     for (let i = swimmers.length; i < n.swim; i++) R.hide(bone.swim + i);
@@ -138,6 +152,7 @@ export async function createVisit(b, scene, env) {
   const water = {
     surge: .5,
     gap: 0,
+    dry: false,
     beatAt(s, d) {
       const w = place(s, -(d - water.gap));
       return beatNow(shiftAt(w.x, w.z), performance.now() / 1000);
@@ -148,9 +163,10 @@ export async function createVisit(b, scene, env) {
     const m = seaAt(w.x, w.z);
     water.gap = m ? m.d - 30 : 0;
     water.surge = m ? m.surge : .4 * min(1.5, now.sea.wave);
+    water.dry = bareAt(w.x, w.z);
   }
   function crew() {
-    const want = round(n.surf * now.surfers);
+    const want = water.dry ? 0 : round(n.surf * now.surfers); // at low water a flat beach has no waves to ride
     while (board.length < want) board.push(createSurfer(b.index * 40 + board.length, spot() + (hash(b.index, board.length, 4) - .5) * 90));
     while (board.length > want) {
       board.pop();
@@ -223,14 +239,16 @@ export async function createVisit(b, scene, env) {
     if (!R) return;
     age += .5;
     const key = [now.words, round(now.people.sand * 8), round(now.people.water * 8), now.dawn, now.bears].join();
-    if (Math.abs(s - at) > MOVED || age > AGAIN || key !== decide.key) {
+    if (Math.abs(s - at) > MOVED || age > AGAIN || Math.abs(ebb(s) - decide.low) > 12 || key !== decide.key) {
       decide.key = key;
+      decide.low = ebb(s);
       settle(s);
     }
     guests.look(p.x, p.z);
-    if (now.surfers || board.length) sound();
+    sound();
     crew();
     walkers(s);
+    prints.tick(washed);
     const line = say(now.state, now.flag);
     if (line && b.season && off < HEARD) {
       globalThis.__koopSfx?.cue?.('ripple_chime', .5);
@@ -252,7 +270,21 @@ export async function createVisit(b, scene, env) {
     });
     if (searcher) R.put(bone.probe, searcher.x - origin[0], searcher.y - origin[1], searcher.z - origin[2], searcher.yaw + .28 * sin(t * 2.1), 0, 0, searcher.shown === false ? 0 : 1);
     gulls(dt, t);
+    track();
   }
+
+  /** Prints of the player in the wet sand: the waves of the shader wash them away */
+  function track() {
+    const p = P();
+    const here = locate(b, p.x, p.z);
+    const d = here.d - (shoreAt(stretchOf(here.s))?.edge ?? 0);
+    const wet = now.state.phase === 'rest' && K.onFoot() && !rental.ride && here.off < 60 && d > .5 && d < WET;
+    prints.walk(p.x, p.y, p.z, wet ? { depth: 0, soft: .7 - .08 * d } : null);
+  }
+  const washed = (x, z) => {
+    const here = locate(b, x, z);
+    return here.d - (shoreAt(stretchOf(here.s))?.edge ?? 0) < swash(beatNow(shiftAt(x, z), performance.now() / 1000), water.surge);
+  };
 
   let sand = null; // where the flock rests, looked up with the places
   function gulls(dt, t) {
@@ -274,6 +306,9 @@ export async function createVisit(b, scene, env) {
       poseGull(R, bone.gulls + i * GULL, { ...q, x: q.x - origin[0], y: q.y - origin[1], z: q.z - origin[2] }, t);
     });
   }
+
+  // swim/swim.js asks whether lifeguards are on duty here now
+  const guarded = scene.userData.beach = { guarded: () => now.state.swim };
 
   return {
     b, people, rental,
@@ -300,9 +335,11 @@ export async function createVisit(b, scene, env) {
       R.flush();
     },
     dispose() {
+      if (scene.userData.beach === guarded) delete scene.userData.beach;
       rental.dispose();
       guests.clear();
       people.dispose();
+      prints.dispose();
       K.clear();
       R?.free();
       R = null;

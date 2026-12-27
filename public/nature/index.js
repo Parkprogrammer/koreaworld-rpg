@@ -32,7 +32,7 @@ import { createSeaFarms } from './sea-farms.js';
 import { createSquidBoats } from './squid-boats.js';
 import { createSolarParks } from './solar-parks.js';
 import { createIndustry } from '../industry/index.js';
-import { naturePool, sculpt, CAP, LOW } from './kit.js';
+import { naturePool, sculpt, CAP, LOW, WORN } from './kit.js';
 import { bareAt } from '../lib/tree-season.js';
 import { wearProp } from '../app-ext/prop-wear.js';
 import { solidsOf } from '../traffic-ext/moving-solids.js';
@@ -63,7 +63,7 @@ export function strip(P, hw, rail) {
   return out;
 }
 export function createNature({ THREE, atlas, line }, scene) {
-  const G = () => globalThis.__game, mods = [], built = new Map(), wait = new Map(), jobs = [], pool = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6 }), atlas);
+  const G = () => globalThis.__game, mods = [], built = new Map(), wait = new Map(), jobs = [], pool = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6, where: WORN }), atlas);
   let own = null; // a second mesh of the same kind, made only near sites of a module that exports OWN: large things seen from afar, which the trees round them would push out
   let dead = 0, raf = 0, lx = 1e9, lz = 1e9, ver = 0, seen = -1, glow = null;
   const stats = scene.userData.nature = { built, sites: 0, tris: 0, maxMs: 0, failed: [] };
@@ -142,7 +142,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     const L = low(), parts = [], big = [];
     for (const [id, b] of built) { const d = D(b), k = L && !b.own ? .55 : 1, to = b.own ? big : parts; if (d < b.R * k) to.push({ id, d, g: b.far }); if (d < b.F * k) to.push({ id: id + '+', d: d + (b.own ? 1e4 : 5), g: b.near }); if (b.words && d < TEXT_R) parts.push({ id: id + '"', d, g: b.words }); }
     stats.tris = pool.show(parts.sort((a, b) => a.d - b.d), L ? LOW : CAP) / 3; stats.sites = built.size;
-    if (big.length && !own) { own = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6 }), null, 'nature-large'); own.U.uNatFill.value = pool.U.uNatFill.value; }
+    if (big.length && !own) { own = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6, where: WORN }), null, 'nature-large'); own.U.uNatFill.value = pool.U.uNatFill.value; }
     if (own) { stats.large = own.show(big.sort((a, b) => a.d - b.d)) / 3; if (!big.length) { own.dispose(); own = null; } }
   }, 500);
   stats.peaks = peaks;

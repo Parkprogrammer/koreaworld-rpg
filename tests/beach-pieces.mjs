@@ -32,7 +32,7 @@ const at = (b, when, weather = 'clear', live = { windSpeedMs: 3.6 }) => {
 };
 const site = (b, i, now) => {
   const [x, z] = b.L[theme.pointOf(b, i)];
-  return { k: `${b.id},${i}`, x, z, r: 36, b, i, now };
+  return { k: `${b.id},${i}`, x, z, r: 36, b, i, g: across(env, b, middleOf(b, i)), now };
 };
 
 // ---- the plan ----
@@ -62,6 +62,7 @@ const used = new Set();
 let most = [0, 0];
 const check = (b, i, now) => {
   const s = site(b, i, now);
+  if (!s.g) return;
   const a = buildSite(theme, s, env);
   const c = buildSite(theme, s, env);
   a.shapes.forEach((g, k) => {
@@ -85,7 +86,7 @@ for (const id of ['daecheon', 'haeundae', 'mallipo', 'sinduri', 'ingu', 'gijang'
   const m = stretches(b) >> 1;
   for (const when of ['2026-08-01T14:00', '2026-12-27T10:00', '2026-05-20T12:00']) {
     const now = at(b, when);
-    for (const i of new Set([m - 6, m - 1, m, m + 1, m + 2, m + 3, stretches(b) - 4])) if (i >= 0 && i < stretches(b)) check(b, i, now);
+    for (const i of new Set([3, m - 6, m - 1, m, m + 1, m + 2, m + 3, stretches(b) - 4])) if (i >= 0 && i < stretches(b)) check(b, i, now);
   }
 }
 for (const s of ['tower', 'stacks', 'trap', 'driftwood', 'boardWalk', 'sedge', 'vitex', 'ropeFence', 'grove', 'resting', 'sculpture', 'barrier', 'rack', 'lesson', 'report', 'ripples']) assert(used.has(s), s + ' was built');
@@ -102,8 +103,23 @@ for (const s of ['tower', 'stacks', 'trap', 'driftwood', 'boardWalk', 'sedge', '
   for (const p of places0) for (const q of places0) if (p !== q) assert(Math.hypot(p.a - q.a, p.d - q.d) > 3);
   assert(places0.filter(p => p.taken).length < shadesOf(b, m + 1, 60, 1, true).filter(p => p.taken).length);
   const now = at(b, '2026-08-01T14:00');
-  const a = buildSite(shades, { x: g.x, z: g.z, b, i: m + 1, full: 1, open: true }, env);
+  const a = buildSite(shades, { x: g.x, z: g.z, b, i: m + 1, g: across(env, b, middleOf(b, m + 1)), full: 1, open: true }, env);
   assert(a.tris[0] > 200 && a.tris[0] < 1500 && a.tris[1] < 3200, `${a.tris} triangles of parasols`);
   assert(now.state.let);
+}
+
+// ---- the ground comes late ----
+
+{
+  const late = { ...by('daecheon'), cut: undefined, kept: undefined };
+  const [x, z] = late.L[40];
+  let loaded = false;
+  const waiting = Object.create(env, { cover: { value: (a, c) => (loaded ? cover(a, c) : GRASS) }, day: { value: 0 } });
+  for (let k = 0; k < 9; k++) assert.equal(theme.sites([late], x, z, 200, waiting).length, 0, 'nothing is built on ground that is not there');
+  loaded = true;
+  late.cut = undefined;
+  let n = 0;
+  for (let k = 0; k < 9; k++) n = theme.sites([late], x, z, 200, waiting).length;
+  assert(n > 7, `${n} stretches once it is`);
 }
 console.log(`beach pieces OK: ${used.size} kinds, at most ${most.join(' far and ')} near triangles on 40 m`);

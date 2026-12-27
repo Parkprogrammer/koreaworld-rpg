@@ -3,7 +3,7 @@
 import { surfboard, FOAM } from '../shapes/surfing.js';
 
 const { PI, cos, sin } = Math;
-const SKIN = [0xd9a583, 0xc99474, 0xb98262];
+const SKIN = [0xf0c8a8, 0xe6b592, 0xd8a27e];
 const HAIR = [0x17130f, 0x2a1d16, 0x3a2a20];
 const SWIM = [0x1d3a5c, 0xc23b3b, 0x1b1b20, 0xe0a63a, 0x2f7f86, 0xd9608a, 0xf0ede2];
 const COATS = [0x23262d, 0x1d2b45, 0x5b5f63, 0x7a1f24, 0xc8bda6, 0x3d4a35, 0x8c6b4a];
@@ -31,7 +31,7 @@ export function swimmer(T, b, i, cap = 0) {
     const n = 8;
     for (let k = 0; k < n; k++) {
       const at = q => [cos(q / n * 2 * PI) * .36, .02, sin(q / n * 2 * PI) * .36];
-      const [p, q] = [at(k), at(k + 1)];
+      const [p, q] = [at(k - .06), at(k + 1.06)]; // a little longer than its share, so that no gap opens at the outside
       T.skin(b, [[...p, .1, .1, k % 2 ? pick(TUBE, i) : 0xf4f2ea], [...q, .1, .1]], 4, false);
     }
   }

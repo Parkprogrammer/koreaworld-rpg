@@ -18,14 +18,14 @@ export function createHand(env, out, b, g) {
     near: out.near,
     /**
      * Moves to a metres along the shore and d metres from the water, front towards the sea, turned by `turn`. r: free ground round it, rough: metres the
-     * ground may differ under it. false: nothing can stand there
+     * ground may differ under it, low: metres over the sea that it has to stand. false: nothing can stand there
      */
-    at(a, d, { turn = 0, r = .5, rough = .35 } = {}) {
+    at(a, d, { turn = 0, r = .5, rough = .35, low: least = .15 } = {}) {
       const [px, pz] = spot(g, a, d);
       if (taken(px, pz, r) || !env.free(px, pz, r)) return false;
       const H = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([u, v]) => env.H(px + u, pz + v));
       const low = min(...H);
-      if (max(...H) - low > rough || low < .15) return false;
+      if (max(...H) - low > rough || low < least) return false;
       [x, y, z, yaw] = [px, low, pz, base + turn];
       settle();
       return true;

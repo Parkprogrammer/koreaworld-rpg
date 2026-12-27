@@ -1,5 +1,7 @@
 // Colours (sRGB, 0 to 1) and small helpers that the pieces of the beaches share.
-import { hash } from '../../nature/kit.js';
+import { UNWORN as SOFT, hash } from '../../nature/kit.js';
+
+export { SOFT }; // mark(0, SOFT): cloth, foam, sand and plants do not rust like the paint of street furniture
 
 export const RED = [.8, .12, .1];
 export const YELLOW = [.95, .75, .12];
@@ -31,7 +33,7 @@ export function ring(S, x, y, z, r, thick, col, other = col, { sides = 8, up = f
 
 /** Cloth on a pole that stands at x, z: it blows along +x, more at its free end */
 export function cloth(S, x, y, z, long, high, col, { tail = 1 } = {}) {
-  S.mark(0, 0, p => Math.max(0, (p[0] - x) / long) ** 1.4);
+  S.mark(0, SOFT, p => Math.max(0, (p[0] - x) / long) ** 1.4);
   const n = 3;
   for (let i = 0; i < n; i++) {
     const [a, c] = [i / n, (i + 1) / n];

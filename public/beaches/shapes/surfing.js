@@ -13,7 +13,7 @@ const OUTLINE = [[-.5, .1], [-.46, .2], [-.2, .285], [.15, .28], [.38, .19], [.5
 export function surfboard(S, at, long, col, { thick = .07 } = {}) {
   for (let i = 0; i + 1 < OUTLINE.length; i++) {
     const [[a, p], [c, q]] = [OUTLINE[i], OUTLINE[i + 1]];
-    const P = (u, v, w) => at(u * long, v, w + max(0, u - .3) ** 2 * long * 1.5); // the nose turns up
+    const P = (u, v, w) => at(u * long, v, w + max(0, u - .05) ** 2 * long * .5); // the nose turns up
     S.quad(P(a, -p, thick), P(c, -q, thick), P(c, q, thick), P(a, p, thick), i === 2 ? WHITE : col);
     S.quad(P(a, p, 0), P(c, q, 0), P(c, -q, 0), P(a, -p, 0), tint(col, .75));
     S.quad(P(a, p, thick), P(c, q, thick), P(c, q, 0), P(a, p, 0), tint(col, .85));

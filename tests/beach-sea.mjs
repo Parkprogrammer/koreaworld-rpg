@@ -13,7 +13,7 @@ const by = id => list.find(b => b.id === id);
 // ---- the numbers of waves.js are those of the shader ----
 
 const glsl = file('data/shaders/streamer-shaders/terrain.0.glsl') + file('data/shaders/streamer-shaders/terrain.1.glsl');
-for (const line of ['shift=2.2*trN(r03(l,.0137,1024.)+2.3)+.7*trN(r03(l,.061,1024.)+9.1);', 'beat=uTime*.13+shift;', 'float at=beat+d/(11.+.06*d),s=fract(at),line=floor(at);', 'float zone=max(surge*(12.+44.*where),.5)', 'p=fract(mod(p,1024.)*vec2(127.1,311.7));', 'p+=dot(p,p+34.23);']) assert(glsl.includes(line), 'the shader changed: ' + line);
+for (const line of ['shift=2.2*trN(r03(l,.0137,1024.)+2.3)+.7*trN(r03(l,.061,1024.)+9.1);', 'beat=uTime*.13+shift;', 'float at=beat+d/(11.+.06*d),s=fract(at),line=floor(at);', 'float zone=max(surge*(12.+44.*where),.5)', 'reach=(1.2+5.*surge)*', 'float run=reach*S(0.,.24,s)*(1.-S(.22,1.,s))', 'p=fract(mod(p,1024.)*vec2(127.1,311.7));', 'p+=dot(p,p+34.23);']) assert(glsl.includes(line), 'the shader changed: ' + line);
 assert(file('src/streamer.js').includes('_px.uTime.value = SWAY_U.uSwayT.value = now * .001'), 'the clock of the waves');
 
 let sum = 0;
@@ -37,6 +37,7 @@ for (const beat of [0, 3.7, 811.2]) {
     assert(Math.abs((d - later) / .5 - W.speedAt(d)) < .35 * W.speedAt(d) && later < d, 'and runs in at that speed');
   }
 }
+assert(W.swash(.23, .8) > 2.5 && W.swash(.99, .8) < 0 && W.swash(.23, .8) > W.swash(.23, .2), 'up the sand and back');
 { // the picture of the sea is read as the shader reads it: a shore along x = 0
   const n = 512;
   const data = new Uint8Array(n * n * 4);

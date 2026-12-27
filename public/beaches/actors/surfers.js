@@ -96,8 +96,8 @@ export function poseSurfer(R, b, u, at, sea, t) {
     const way = land - u.way * .85 * min(1, u.t);
     const up = min(1, u.t / .9);
     const dip = .2 + .06 * sin(t * 2.2 + b);
-    R.put(b, x, y + .1, z, way, .1, u.way * -.12);
-    R.body(b + 1, x, y + .16 - dip * up - .5 * (1 - up), z, way + PI / 2, .3 + .9 * (1 - up), .1 * sin(t * 1.9));
+    R.put(b, x, y + .03, z, way, .06, u.way * -.12);
+    R.body(b + 1, x, y + .1 - dip * up - .5 * (1 - up), z, way + PI / 2, .3 + .9 * (1 - up), .1 * sin(t * 1.9));
     R.limb(b + 2, .2, SHOULDER, 0, -.4, 1.25 + .2 * sin(t * 2.6));
     R.limb(b + 3, -.2, SHOULDER, 0, -.4, -1.05 + .2 * sin(t * 2.3));
     R.limb(b + 4, .1, HIP, 0, -.55, .42);
