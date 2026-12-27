@@ -13,12 +13,15 @@ export function behind(x, y, z, m, ex, ez) {
 // With both of its ends beyond the same edge of the picture, or all of it behind one building, there is nothing to draw: true for most
 // of the people behind the camera. frustum: of the picture. The sun is asked for once a frame with sunward().
 const DROP = 2, WIDE = 2.2, FLAT = 60; // metres: how far the ground may fall away under a shadow, room round the line, the longest shadow
-const sun = { x: 0, y: 0, z: 0, on: false };
+const sun = { x: 0, y: 0, z: 0, long: 0, on: false };
 export function sunward(light = globalThis.__game?.sun) {
   sun.on = false; if (!light?.target) return;
   const a = light.position, b = light.target.position, x = a.x - b.x, y = a.y - b.y, z = a.z - b.z; if (!(y > 0)) return;
-  const k = Math.min((TALL + DROP) / y, FLAT / Math.hypot(x, y, z)); sun.x = -x * k; sun.y = -y * k; sun.z = -z * k; sun.on = true;
+  const k = Math.min((TALL + DROP) / y, FLAT / Math.hypot(x, y, z)); sun.x = -x * k; sun.y = -y * k; sun.z = -z * k; sun.long = Math.hypot(sun.x, sun.z) + .5; sun.on = true;
 }
+// Is the shadow of somebody d metres from the eye at least a pixel high in the picture? It lies on the ground, seen the flatter the
+// further away: at eye level and with the sun 30 degrees up that ends about 60 m away. rise: of the eye over their feet, focal: pixels.
+export const dark = (d, rise, focal) => !sun.on || d * d < sun.long * Math.max(1.5, Math.abs(rise)) * focal;
 export function shades(frustum, x, y, z, ex, ez) {
   if (!sun.on) return true;
   for (const { normal: n, constant } of frustum.planes) {
