@@ -1,6 +1,6 @@
-# Yeouido cruise · 여의도 유람선
+# Yeouido cruise / 여의도 유람선
 
-Before `391150709b1747661685371f903c581aa631d9ae` · After `e32b04118bd83cab4bb80cfb1ceb385293ab8c66`
+Before `391150709b1747661685371f903c581aa631d9ae` / After `e32b04118bd83cab4bb80cfb1ceb385293ab8c66`
 
 Chrome, ko-KR, PC 1280×720, mobile touch 390×844, DPR 1.
 
