@@ -215,9 +215,12 @@ for (const f of walk('public/app-ext')) {
         assert.notDeepEqual(trace(paintSite, 1, lamps), trace(paintSite, 2, lamps));
       }
     }
+  } else if (f === 'public/app-ext/nature-search.js') {
+    assert.deepEqual(imps, ['./nature-query.js']);
+    assert.ok(!rd(f).includes('import.meta.glob'));
   } else if (f === 'public/app-ext/search.js') {
-    // Search may share the public airfield coordinates and its own nearby-place ranker, never scene or fleet code.
-    assert.deepEqual(imps, ['../airports/search.js', './search-near.js']);
+    // Search may share the public airfield coordinates and its nearby-place ranker and lazy nature lookup, never scene or fleet code.
+    assert.deepEqual(imps, ['../airports/search.js', './search-near.js', './nature-search.js']);
     const {airportRows}=await import('../public/airports/search.js');
     assert.equal(airportRows().filter(row=>row[0].includes('여객청사')).length,18);
   } else if (f === 'public/app-ext/north-masikryong.js') {
