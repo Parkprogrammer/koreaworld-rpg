@@ -58,7 +58,7 @@ export async function railGuide(command, value, state, context) {
   let html = list ? button('back', '뒤로') : button('raillist', '도착역 선택');
   const name = id => context.enN(rail.places[id][0]);
   html += '<b>' + context.enN(anchor[0]) + (list ? '' : ' → ' + name(to)) + '</b>';
-  html += '<b>열차 운행일 기준 · 2026.09.08~11.13 자료 · 실시간 정보 아님</b>';
+  html += '<b>열차 운행일 기준, 2026.09.08~11.13 자료, 실시간 정보 아님</b>';
   html += days.map((d, i) => button('railday:' + i, i === day ? '✓ ' + d : d, i === day)).join('');
   if (!options.length) html += '<b>해당 요일에 환승 없이 가는 열차가 없습니다.</b>';
   if (list) {
@@ -66,14 +66,14 @@ export async function railGuide(command, value, state, context) {
   } else if (options.length) {
     const [, x, z] = rail.places[to];
     if (stops.length < MAX_STOPS && !stops.some(row => row[3] === x && row[4] === z)) html += button('railadd', '도착역을 일정에 추가');
-    html += '<b>출발 → 도착 · (+1)은 다음 날</b>';
+    html += '<b>출발 → 도착, (+1)은 다음 날</b>';
   }
   html += pageNav(page, options.length);
   for (const item of options.slice(page * SIZE, (page + 1) * SIZE)) {
     if (list) html += button('railto:' + item[0], name(item[0]) + ' (' + item[1] + ')');
     else {
       const [type, no, dep, arr] = item;
-      html += '<b><span>' + types[type] + '</span> ' + no + ' · ' + clock(dep) + ' → ' + clock(arr) + '</b>';
+      html += '<b><span>' + types[type] + '</span> ' + no + ', ' + clock(dep) + ' → ' + clock(arr) + '</b>';
     }
   }
   return { head: '<nav class=kr>' + html + '</nav>', rows: [],
