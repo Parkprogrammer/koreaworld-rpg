@@ -57,7 +57,7 @@ const profile = (G, L) => {
   if (best) return best;
   const P = [[0, TOP]]; for (let d = 1; d < L; d++) P.push([d, G(d) + 0.2]); P.push([L, y1]);
   const H = []; for (const p of P) { while (H.length > 1 && (H.at(-1)[1] - H.at(-2)[1]) * (p[0] - H.at(-2)[0]) <= (p[1] - H.at(-2)[1]) * (H.at(-1)[0] - H.at(-2)[0])) H.pop(); H.push(p); }
-  for (let k = 1; k + 1 < H.length;) { const [a, b] = H[k - 1], [c, e] = H[k + 1]; if (H[k][1] - b - (e - b) * (H[k][0] - a) / (c - a) < 0.08) H.splice(k, 1); else k++; } return H;
+  for (let k = 1; k + 1 < H.length;) { const [a, b] = H[k - 1], [c, e] = H[k + 1]; if (H[k][1] - b - (e - b) * (H[k][0] - a) / (c - a) < 0.08 && clear(H.filter((p, i) => i !== k)) > 0.05) H.splice(k, 1); else k++; } return H;
 };
 const ways = (id, bx, bz, ux, uz, a, b) => LINKS.filter(l => l.pier === id).map(l => {
   const at = ([lo, la]) => { const x = X(lo) - bx, z = Z(la) - bz; return [x * ux + z * uz, -x * uz + z * ux]; }, e = at(l.to), s = Math.max(-a, Math.min(a, e[0])), t = Math.max(-b, Math.min(b, e[1])), W = (p, q) => [bx + ux * p - uz * q, bz + uz * p + ux * q];

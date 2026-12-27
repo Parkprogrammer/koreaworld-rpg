@@ -10,6 +10,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { fittedBank } from '../scripts/lib/approach-grade.mjs';
+import { pathGround } from '../scripts/lib/han-path-ground.mjs';
 import { decodeTerrainTile, terrainTileCoords } from '../src/chunk-format.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,9 +57,11 @@ const ht = (x, z) => {
   return t.heights[j * t.n + i];
 };
 // The ground under the roads on the levee lies where scripts/fit-han-levee.mjs put it from the surveyed lane heights (NGII HD road map).
-let beds = 0;
+// Beside the roads the level ground of the cycle paths comes first (scripts/grade-han-paths.mjs).
+let beds = 0, underPaths = 0; const paths = pathGround();
 for (const [x0, z, ...h] of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/hangang/han-levee-beds.json'), 'utf8')).rows)
-  h.forEach((v, i) => { const y = ht(x0 + i * 10, z); if (Number.isFinite(y)) { beds++; assert.ok(Math.abs(y - v / 10) < .06, `surveyed ground ${x0 + i * 10},${z}: ${y} m, not ${v / 10}`); } });
+  h.forEach((v, i) => { const y = ht(x0 + i * 10, z), p = paths.get(x0 + i * 10 + ',' + z); if (Number.isFinite(y)) { beds++; if (p !== undefined && p !== v) underPaths++; assert.ok(Math.abs(y - (p ?? v) / 10) < .06, `surveyed ground ${x0 + i * 10},${z}: ${y} m, not ${(p ?? v) / 10}`); } });
+assert.ok(underPaths < beds * .08, `cycle paths change ${underPaths} of ${beds} points of the surveyed ground`);
 assert.ok(beds > 40000, `surveyed ground ${beds}`);
 // Noryangjin, two ramp feet next to a parallel levee: no step into the lower road.
 for (const [x, z] of [[-3310, 5520], [-3010, 5450]]) {

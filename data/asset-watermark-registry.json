@@ -72338,16 +72338,16 @@
     {
       "path": "models/heroes/yeouido-park-street.glb",
       "watermarkId": "models/heroes/yeouido-park-street.glb",
-      "sha256": "5796e730b5ea991d8099c4227e5c9fb9ddb39ea32335dbd45c39167ca9f32df1",
-      "bytes": 84064,
+      "sha256": "62670255dbbf05b1e495be904d0369b69eb9bdfa27aa53aa05fc5a8ae0e8995c",
+      "bytes": 84060,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 841,
-      "matchedBits": 592,
-      "matchRate": 0.703924,
-      "zScore": 11.8276,
+      "geomBits": 836,
+      "matchedBits": 593,
+      "matchRate": 0.70933,
+      "zScore": 12.105,
       "tris": 8142,
       "quantTransforms": [
         {

@@ -303,6 +303,8 @@ for (const [nm, x, z, ux, uz, w, y] of GJ) {
 }
 // The mouths of the underpasses at the river stand on the ground the game draws, not on the stored tiles (up to 7 m higher there).
 execFileSync(process.execPath, [path.join(ROOT, 'scripts/refit-underpasses.mjs'), '--check'], { stdio: 'pipe' });
+// The cycle paths by the river have level ground under them, and outside the Seoul chunks they are paths, not streets with pavements.
+for (const f of ['grade-han-paths', 'mark-korea-river-paths']) execFileSync(process.execPath, [path.join(ROOT, `scripts/${f}.mjs`), '--check'], { stdio: 'pipe' });
 {
   // The road worker gets those banks as `low`. The walls at the mouth of Magok underpass begin 1 m over the path there, not metres higher.
   setHanRiverData(JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/han-river.json'), 'utf8')));
@@ -314,7 +316,7 @@ execFileSync(process.execPath, [path.join(ROOT, 'scripts/refit-underpasses.mjs')
     assert.equal(lastMsg?.type, 'built', lastMsg?.message); const p = lastMsg.road.pos; let y = -1e9; for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i] - x, p[i + 2] - z) < 3) y = Math.max(y, p[i + 1]); return y - it.Y[0];
   };
   const high = await top(null), low = await top(lowTiles([demBuf]));
-  assert.ok(high > 4, `the stored ground raises the walls here ${high}`);
+  assert.ok(high >= low - .01, `the stored ground is not under the bank as drawn ${high} ${low}`);
   assert.ok(low > .9 && low < 3, `walls at the mouth of Magok underpass ${low.toFixed(1)} m over the path`);
 }
 console.log(`[PASS] road-structures: ${cnt(4)} underpasses, ${items.filter(i => i.nm).length} names, ${cnt(0)} footbridge decks, ${cnt(1)} stairs, ${cnt(2)} tunnels, ${walk} worker decks walkable, ${GJ.length} junction gantries, ${graph.edges.filter(e => e.tun).length} traffic edges through tunnels, ${(buf.byteLength / 1024).toFixed(1)} KB`);

@@ -17,5 +17,5 @@ export function hanGround(root) {
   const ground = (x, z) => { const t = tileAt(x, z); if (!t) return NaN; const u = (x - t.x0) / t.cell, v = (z - t.z0) / t.cell, i = floor(u), j = floor(v), q = j * t.n + i, h = t.heights; return quadH(h[q], h[q + 1], h[q + t.n], h[q + t.n + 1], u - i, v - j, quadFlip(h, t.cover, q, t.n)); };
   const wet = (x, z) => { const t = tileAt(x, z); return !t || t.cover[round((z - t.z0) / t.cell) * t.n + round((x - t.x0) / t.cell)] === 3; };
   const dry = (x, z, r) => !wet(x, z) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => ground(x + a, z + b) > DRY);
-  return { ground, wet, dry };
+  return { ground, wet, dry, tileAt };
 }

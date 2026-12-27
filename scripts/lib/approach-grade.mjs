@@ -2,6 +2,7 @@
 // Heights use the game's vertical datum. Only relative survey Z is fitted.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { pathGround } from './han-path-ground.mjs';
 
 export const sample = JSON.parse(fs.readFileSync(new URL('../../data/roads/approach-sections.json',import.meta.url)));
 const { x1, z1, ux, uz } = sample.southAndNorth;
@@ -19,8 +20,10 @@ export const centre = (name, t) => {
 
 // Surveyed beds of the roads on the Han levee (scripts/fit-han-levee.mjs). They replaced the estimated grades that stood here for the
 // Noryang and Ichon approaches, which hung on an estimated levee 5 m too high.
+// Away from the roads the ground of the cycle paths comes first (grade-han-paths.mjs).
+const paths = pathGround();
 export const beds = new Map(JSON.parse(fs.readFileSync(new URL('../../data/hangang/han-levee-beds.json',import.meta.url))).rows
-  .flatMap(([x,z,...h]) => h.map((v,i) => [(x+i*10)+','+z,v/10])));
+  .flatMap(([x,z,...h]) => h.map((v,i) => [(x+i*10)+','+z,(paths.get((x+i*10)+','+z) ?? v)/10])));
 export const bedHeight = (x,z,height) => beds.get(x+','+z) ?? height;
 
 export const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t*t*(3-2*t);
