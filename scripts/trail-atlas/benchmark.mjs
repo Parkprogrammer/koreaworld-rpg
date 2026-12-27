@@ -2,7 +2,7 @@
 // Warm CPU measurements on the local Chromium build, not a device test.
 // No pass/fail threshold is attached to scheduler-dependent timings.
 import { readFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launchBrowser } from './browser.mjs';
 import { readIndex, readSection } from '../../public/trails/data.js';
 
 const root = new URL('../../public/', import.meta.url);
@@ -121,7 +121,7 @@ async function benchmark({ index, origin, cases }) {
 }
 
 const cases = selectSamples();
-const browser = await chromium.launch({ headless: true });
+const browser = await launchBrowser();
 try {
   for (const mobile of [false, true]) {
     const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };

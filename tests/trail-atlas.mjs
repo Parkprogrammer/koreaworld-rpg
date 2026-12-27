@@ -3,7 +3,7 @@
 // game state, coordinate conversion and teleport are replaced.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { launchBrowser } from '../scripts/trail-atlas/browser.mjs';
 
 const host = 'https://trails.test';
 const html = `<!doctype html><html lang="en"><style>
@@ -11,7 +11,7 @@ const html = `<!doctype html><html lang="en"><style>
   #sw-srch { display: grid; place-items: center; height: 100vh; }
 </style>
 <div id="sw-srch"><div class="sw-card"><button data-trails>Open</button></div></div></html>`;
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 async function gate(event, message) {
   let timer;
   const timeout = new Promise((_, reject) => {

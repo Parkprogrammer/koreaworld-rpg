@@ -1,9 +1,9 @@
 // node tests/trail-detail.mjs
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { launchBrowser } from '../scripts/trail-atlas/browser.mjs';
 
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 1050, height: 660 } });
   const errors = [];

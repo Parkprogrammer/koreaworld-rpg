@@ -48,8 +48,8 @@ console.log('Fitted sections:', sections);
 if (process.argv.includes('--browser')) await runBrowser();
 
 async function runBrowser() {
-  const { chromium } = await import('playwright');
-  const browser = await chromium.launch();
+  const { launchBrowser } = await import('../scripts/trail-atlas/browser.mjs');
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage({ deviceScaleFactor: 3 });
     const errors = [];
