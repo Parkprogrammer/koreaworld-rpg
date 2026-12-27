@@ -64,6 +64,7 @@ node tools/regional-transit/cities.mjs --check
 node tools/regional-transit/links.mjs --check
 node tools/regional-transit/nearby.mjs --check
 node tests/regional-cities.mjs
+node tests/regional-jeju-timetable.mjs
 node tests/regional-nearby.mjs
 node tests/regional-calendar.mjs
 python -B tools/regional-transit/test_stops.py
@@ -125,8 +126,12 @@ or the service date invalidate the checkpoint. See [transfer links](LINKS.md).
 
 ## 지자체 시간표 / Municipal timetables
 
-OSM 28개와 [지자체 134개 권역](cities-list.mjs)의 노선 변형 14,962개 중 12,070개는 정류장 순서가 추정이다.
-제주는 평일 시각 목록이 있는 360개만, 밀양의 휴일 노선 12개는 해당일에만 제공한다.
+OSM 28개와 [지자체 134개 권역](cities-list.mjs)의 노선 변형 15,089개 중 12,166개는 정류장 순서가 추정이다.
+[제주 원본](../../data/bus/routes/jeju/jeju.json)의 노선 번호 247개와 정류장 3,836곳을 모두 포함한다.
+평일 시각 목록이 있는 기존 360개에 농어촌, 마을, 야간, 주말 전용 운행 등을 더해 487개를 제공한다.
+추가한 127개 중 96개는 정류장 순서가 추정이다. 하루 한두 번 운행하는 편은 기점 출발 시각을 그대로 쓴다.
+권역 파일 크기를 유지하기 위해 기존 번호와 정류장을 쓰는 추정 경로 158개는 제외했다.
+밀양의 휴일 노선 12개는 해당일에만 제공한다.
 구미 13번 1310 항목은 [운행 자료](https://www.data.go.kr/data/15179964/fileData.do)와
 [경유지 자료](https://www.data.go.kr/data/15049478/fileData.do)가 달라 제외했다.
 위키백과에서 가공한 강원 노선은 CC BY-SA 4.0, OSM 파생 승강장과 환승 자료는 ODbL 1.0을 유지한다.
@@ -160,11 +165,17 @@ and July 31, 2026 service table (KOGL Type 1, sources linked above). It omits
 estimated feeds, nonnumeric labels and number families already served by OSM.
 Departures between the published bounds are estimates.
 
-The 134 selected municipal feeds supplement 28 OSM packs. Of 14,962 variants,
-12,070 have estimated stop order. See `sources` and `hubSources` in each pack.
+The 134 selected municipal feeds supplement 28 OSM packs. Of 15,089 variants,
+12,166 have estimated stop order. See `sources` and `hubSources` in each pack.
 Adapted Wikipedia routes in Gangwon retain CC BY-SA 4.0 and OSM-derived stop
 and interchange data retain ODbL 1.0. See `coverage` for exclusions.
-Jeju includes only the 360 variants with weekday lists. Miryang includes
+Jeju covers all 247 public numbers and 3,836 stops in the [source feed](../../data/bus/routes/jeju/jeju.json).
+The 360 original weekday lists retain their indices. The 127 additional variants
+include rural, village, night and weekend-only services. Of these, 96 have
+estimated stop order. For single and double runs the published times specify
+every departure at the origin. To stay below the largest existing area size,
+158 inferred variants on existing numbers and platforms remain excluded.
+Miryang includes
 12 holiday-only variants. Gumi route 1310 is excluded pending reconciliation
 of the two sources above. Interpolated times are estimates. The game considers
 next-day service before 03:00 for searches starting at 21:00 or later.

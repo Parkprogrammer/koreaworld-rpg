@@ -49,6 +49,23 @@ function existingService(region, slug) {
   return { id, numbers, families: new Set(Array.from(numbers, numberFamily)) };
 }
 
+// Jeju encodes even fully documented departures as counts when a service
+// runs at most twice. Keep the original weekday-list indices stable, then
+// add rural and night services, weekend-only trips, documented stop orders
+// and all previously missing lines and platforms. The remaining short turns
+// have inferred stop order and would grow the largest mobile download.
+function jejuService(routes) {
+  const base = routes.filter(r => typeof r.wd[2] !== 'number');
+  const numbers = new Set(base.map(r => r.no));
+  const platforms = new Set(base.flatMap(r => r.stops));
+  const extra = routes.filter(r => typeof r.wd[2] === 'number' && (
+    r.wd[2] === 0 || !r.est?.includes('stops') ||
+    ['rural', 'village', 'night'].includes(r.kind) ||
+    !numbers.has(r.no) || r.stops.some(i => !platforms.has(i))
+  ));
+  return [...base, ...extra];
+}
+
 export function makeCity(region, slug, name, input = read(new URL(region + '/' + slug + '.json', feeds))) {
   const id = 'kr-' + region + '-' + slug;
   if (!input.sources.length || input.sources.some(s => !s.name || !s.license || (!s.url && !s.for))) {
@@ -61,7 +78,9 @@ export function makeCity(region, slug, name, input = read(new URL(region + '/' +
   const existing = existingService(region, slug);
   const excluded = {};
   function skip(reason) { excluded[reason] = (excluded[reason] || 0) + 1; }
-  for (const r of input.routes) {
+  const selected = slug === 'jeju' ? jejuService(input.routes) : input.routes;
+  if (selected.length < input.routes.length) excluded.estimatedVariants = input.routes.length - selected.length;
+  for (const r of selected) {
     if (existing?.numbers.has(numberKey(r.no))) {
       skip('existingNumber');
       continue;
@@ -94,9 +113,6 @@ export function makeCity(region, slug, name, input = read(new URL(region + '/' +
       skip('conflictingService');
       continue;
     }
-    // The whole island does not fit the mobile area budget. Keep complete
-    // departure lists instead of selecting arbitrary geographic fragments.
-    if (slug === 'jeju' && typeof r.wd[2] === 'number') continue;
     // A timetable attached to a non-boarding departure cannot be shifted
     // to the first passenger stop without an observed running time.
     if (['gimcheon', 'goyang'].includes(slug) && PASS.test(input.stops[r.stops[0]][1])) {
@@ -141,7 +157,7 @@ export function makeCity(region, slug, name, input = read(new URL(region + '/' +
   attachCityHubs(pack);
   if (!routes.length) throw Error('No passenger routes in ' + id);
   if (existing || routes.length !== input.routes.length) {
-    pack.coverage = { sourceRoutes: input.routes.length, ...(slug === 'jeju' ? { selection: 'weekday-lists' } : { excluded }) };
+    pack.coverage = { sourceRoutes: input.routes.length, excluded };
     if (existing) pack.coverage.complements = existing.id;
   }
   if (Buffer.byteLength(encode(pack)) > 650000) throw Error('Area exceeds budget: ' + id + ' ' + Buffer.byteLength(encode(pack)));

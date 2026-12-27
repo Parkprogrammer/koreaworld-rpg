@@ -20,6 +20,7 @@ for (const place of ['강원 고성', '경남 고성', '인제', '청양', '곡�
 }
 const exclusions = {
   gumi: { conflictingService: 1 },
+  jeju: { estimatedVariants: 158 },
   gimcheon: { passThroughOrigin: 5 }, goyang: { passThroughOrigin: 1 },
   gochang: { noPassengerSection: 1 }, jangseong: { noPassengerSection: 1 }
 };
@@ -65,14 +66,15 @@ for (const [region, slug, name] of cities) {
     assert.equal(new Set(pack.stops.map(s => s.id)).size, pack.stops.length);
     assert.equal(new Set(pack.routes.map(r => r.id)).size, pack.routes.length);
   }
-  const retained = city.routes.filter(r => {
+  // The original Jeju weekday lists retain their positions. The separate
+  // Jeju timetable test verifies all additions and exclusions by service.
+  const retained = slug === 'jeju' ? pack.routes.map(r => city.routes.find(s => r.id === 'jeju-' + s.id)) : city.routes.filter(r => {
     if (slug === 'incheon') {
       const digits = r.no.match(/^(\d+)(?:-\d+)?$/);
       return digits && !r.est?.length && !baseline.routes.some(o => +o.name.match(/\d+/)[0] === +digits[1]);
     }
     if (slug === 'ulsan') return ['195011540', '196004140'].includes(r.id);
     if (existing) return !existing.has(clean(r.no));
-    if (slug === 'jeju') return typeof r.wd[2] !== 'number';
     if (slug === 'gumi') return r.id !== '1310';
     if (!exclusions[slug]) return true;
     const calls = r.stops.map(i => city.stops[i]);
@@ -80,10 +82,7 @@ for (const [region, slug, name] of cities) {
     return calls.some(s => !PASS.test(s[1]) && s !== calls[0]);
   });
   assert.equal(pack.routes.length, retained.length);
-  if (slug === 'jeju') {
-    assert.equal(pack.coverage.sourceRoutes, city.routes.length);
-    assert.equal(pack.coverage.selection, 'weekday-lists');
-  } else if (complement) {
+  if (complement) {
     const excluded = { existingNumber: complement.excluded };
     if (slug === 'incheon') {
       Object.assign(excluded, { estimatedService: 83, nonNumericLabel: 56, existingFamily: 6 });
