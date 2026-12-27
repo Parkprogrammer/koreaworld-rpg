@@ -163,16 +163,20 @@ if (parentPort) {
     assert.equal(benchPush(-.48),0);
     g.st.metro=null;
     // A sculpture can have only walls. A terrace has an extra floor owner.
-    for (const [id, a, b, range] of [
-      ['gagwonsa', 36.835157, 127.19688, 340],
-      ['udo-light', 33.49295, 126.966, 420],
+    for (const [id, a, b, range, deck, walls] of [
+      ['naksansa-gwaneum', 38.12649, 128.62847, 420, 0],
+      ['gohado', 34.777924275, 126.3592348, 480, 1],
+      ['gagwonsa', 36.835157, 127.19688, 340, 0],
+      ['udo-light', 33.49295, 126.966, 420, 1],
     ]) {
       const center=[a,b];
       along(center,red,range+1); await expect();
       along(center,red,range-1); await expect(id);
       const model=scene.children[0];
-      assert.ok(owner.extra.length);
-      assert.equal(owner.solids.list.length,id==='udo-light' ? 1 : 0);
+      if (walls===undefined) assert.ok(owner.extra.length);
+      else assert.equal(owner.extra.length,walls);
+      assert.equal(owner.solids.list.length,deck ? 1 : 0);
+      if (deck>1) assert.equal(owner.solids.list[0].parts.length,deck);
       along(center,red,range+124); await expect(id);
       assert.equal(scene.children[0],model);
       along(center,red,range+126); await expect(); gone();

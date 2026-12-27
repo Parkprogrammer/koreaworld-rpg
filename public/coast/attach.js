@@ -46,7 +46,8 @@ export function install(THREE, scene, g, site, data, joinLine) {
 // A terrain refinement must not bring a visitor back up after a dive.
 const landed = new WeakSet();
 
-function mount(g, { id, x, z }, { walls, floors, axis, y, fill }) {
+function mount(g, site, { datum, walls, floors, axis, y, fill }) {
+  const { id, x, z } = site;
   const coll = g.streamer.collider;
   const decks = floors.length && solidsOf(coll);
   let deck, removed = false;
@@ -64,6 +65,10 @@ function mount(g, { id, x, z }, { walls, floors, axis, y, fill }) {
     coll.addExtra(walls);
     if (decks) {
       deck = decks.add(floors);
+      if (Number.isFinite(datum)) {
+        deck.site = site;
+        deck.datum = datum;
+      }
       decks.move(deck, x, 0, z, axis?.[0] ?? 0, axis?.[1] ?? 1);
       // A walk starting inside a just-loaded low stage would otherwise
       // be pushed off the edge one tick before surfaceAt can lift it.
@@ -76,6 +81,17 @@ function mount(g, { id, x, z }, { walls, floors, axis, y, fill }) {
         const arriving = id === 'sorae' && trip?.[4] === p.x && trip[5] === p.z && !landed.has(trip);
         if (arriving) landed.add(trip);
         if (st.onGround || arriving && st.vy <= 0) {
+          // A rigid multi-storey building may move farther than a
+          // storey in either direction. Match the occupied floor on
+          // the old and new surveys before applying the step limit.
+          if (deck.site && st.onGround) {
+            const old = decks.list.find(b => b !== deck && b.site === site && b.on);
+            if (old && Math.abs(decks.topOf(old, p.x, p.z, p.y + .02) - p.y) <= .02) {
+              const aim = p.y + datum - old.datum;
+              const next = decks.topOf(deck, p.x, p.z, aim + .02);
+              if (Math.abs(next - aim) <= .02) { p.y = next; return dispose; }
+            }
+          }
           // The pond can load before the Tri-bowl plates. At Pier 5 the
           // first tile may be water. Lift only as far as the quay there,
           // never to a flight of stairs above the visitor.
