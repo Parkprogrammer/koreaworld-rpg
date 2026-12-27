@@ -24,7 +24,10 @@ test('every shipped detail page has one owner, a matching digest and bounded byt
   assert.ok(index.length <= 320000);
   const pages = routes.flatMap(r => r.pages);
   assert.equal(new Set(pages).size, pages.length, 'duplicate page key');
-  const names = readdirSync(root).filter(x => x.endsWith('.json')).sort();
+  // The stage catalog and its numbered packs have a separate ownership
+  // check in data-contracts. Unknown JSON names must still fail here.
+  const names = readdirSync(root).filter(x => x.endsWith('.json') &&
+    !/^(?:catalog|pack-\d+)\.json$/.test(x)).sort();
   assert.deepEqual(names, ['index.json', ...pages.map(k => k + '.json')].sort());
   const indexGzip = gzipSync(index).length;
   let rawMax = 0, gzipMax = 0, sum = 0;
