@@ -63,7 +63,7 @@ export async function create(K, id = R.HOME) {
       place(dt, o) {
         if (jumped(o, flight === f)) return false;
         f.step(dt, (down(LEFT) ? 1 : 0) - (down(RIGHT) ? 1 : 0), down(GO) ? 1 : down(STOP) ? -1 : 0);
-        if (!f.landed && f.t > 2 && G().streamer?.collider?.hits?.(w3(f.x, f.y, f.z), .6)) { f.landed = true; f.rough = true; }
+        if (!f.landed && f.t > 2 && f.agl < 40 && G().streamer?.collider?.hits?.(w3(f.x, f.y, f.z), .6)) { f.landed = true; f.rough = true; }
         o.x = f.x; o.y = f.y - SEAT; o.z = f.z; o.yaw = f.yaw;
         if (performance.now() - (st.lastMouse || 0) > 1500) { const d = f.yaw + PI - st.camYaw; st.camYaw += atan2(sin(d), cos(d)) * min(1, dt * 1.6); }
         return !f.landed;
@@ -78,7 +78,7 @@ export async function create(K, id = R.HOME) {
   /** the wing and the pilot follow the passenger; the small gauge says height, speed and climb twice a second */
   function show(dt) {
     const f = flight, Rg = S.R, x = f.x - at[0], y = f.y - y0, z = f.z - at[1];
-    Rg.put(WING, x, y + .25, z, f.yaw, .06, -f.bank * .8); Rg.put(PILOT, x, y - .1, z, f.yaw, 0, -f.bank * .5);
+    Rg.put(WING, x, y + .25, z, f.yaw, .06, -f.bank * .8); Rg.put(PILOT, x, y - .45, z, f.yaw, 0, -f.bank * .5);
     if ((shown -= dt) <= 0 && gauge) { shown = .5; const v = f.vs; gauge.textContent = K.L('고도 {h}m  시속 {v}km  {a} {c}m/s', { h: round(f.y), v: round(f.speed * 3.6), a: v >= 0 ? '▲' : '▼', c: Math.abs(v).toFixed(1) }); }
   }
   function told(f) {
