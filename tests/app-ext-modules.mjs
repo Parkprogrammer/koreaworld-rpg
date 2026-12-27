@@ -273,9 +273,14 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-transit.js']);
     assert.ok(fs.existsSync(new URL('../public/app-ext/' + imps[0], import.meta.url)));
   } else if (f === 'public/app-ext/korea-stream.js') {
+    // The last dependency clips surveyed access roads before they are streamed.
+    assert.equal(imps.pop(), '../structs/regional-lanes.js');
+    const lanes = await import('../public/structs/regional-lanes.js');
+    assert.equal(typeof lanes.tileWays, 'function');
+    assert.equal(typeof lanes.uncoveredWays, 'function');
     // Lakes with islands: the only user of the polygon cutter, which stays out of the bundle with it.
     // the painted village, the mapped ground of a campus, the beaches and the ground of Jeju: they import nothing but the kit of public/nature
-    assert.deepEqual(imps, ['../structs/regional-lanes.js', './earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', './shore-edits.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', './plaza-ground.js', '../structs/trackside/page.js', '../structs/roundabouts/index.js', '../structs/footways/page.js', './region-shops.js', '../structs/korea-tunnels.js', '../nature/deokjin-pond.js', '../nature/jeju-ground.js', '../nature/halla-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/ulsan-ground.js', '../mountains/ground.js', '../nature/mudeung-ground.js']);
+    assert.deepEqual(imps, ['./earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', './shore-edits.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', './plaza-ground.js', '../structs/trackside/page.js', '../structs/roundabouts/index.js', '../structs/footways/page.js', './region-shops.js', '../structs/korea-tunnels.js', '../nature/deokjin-pond.js', '../nature/jeju-ground.js', '../nature/halla-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/ulsan-ground.js', '../mountains/ground.js', '../nature/mudeung-ground.js']);
     assert.equal(typeof (await import('../public/app-ext/earcut.js')).default, 'function');
   } else if (f === 'public/app-ext/crags.js' || f === 'public/app-ext/hyeongje-ground.js') {
     // Rock of the mountains: the one noise all of public/nature shares.

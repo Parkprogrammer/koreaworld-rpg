@@ -5,7 +5,6 @@
 // [BLDG-A] V90 mountain sites (public/props/mountain-sites-drop.js, scripts/bake-mountain-sites.mjs: OSM points, 0.6 KB): pavilion boxes left out
 //   (public/props/mountain-sites.js draws the pavilions), tall boxes by summit transmitter masts made low equipment houses
 //   (MOUNTAIN_DROP, MOUNTAIN_LOWER come in the deps: app-ext modules import nothing from the bundle)
-import { tileWays, uncoveredWays } from '../structs/regional-lanes.js';
 import earcut from './earcut.js';
 import { hillHome, hillTile, hillView } from '../structs/hill-paint.js';
 import { groundOf, coverGround, dressTile, lotOf } from './campus-ground.js';
@@ -19,6 +18,7 @@ import { createRounds } from '../structs/roundabouts/index.js';
 import { createWalkSurvey } from '../structs/footways/page.js';
 import { openShops } from './region-shops.js';
 import { decodeTunnels, tunnelIndex, cutBores, gradeMouths } from '../structs/korea-tunnels.js';
+import { tileWays, uncoveredWays } from '../structs/regional-lanes.js';
 // Sapgyo Sea Park, Dangjin. The surveyed deck replaces the two bridge
 // lines and central loop at water level. Require every point on the deck
 // so the inland bridge, ordinary paths and neighbouring piers remain.
