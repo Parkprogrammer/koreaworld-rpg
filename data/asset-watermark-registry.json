@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3448,
-  "layer2Assets": 3343,
+  "totalAssets": 3450,
+  "layer2Assets": 3345,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -22817,6 +22817,64 @@
             0.001,
             0.001,
             0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/everland-ropeways.glb",
+      "watermarkId": "models/heroes/everland-ropeways.glb",
+      "sha256": "7b92640e3e6648f867a24724a3b62d1aba3ecd30354eef834802f7b59685d51f",
+      "bytes": 75260,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 0,
+      "geomBits": 1558,
+      "matchedBits": 1061,
+      "matchRate": 0.681001,
+      "zScore": 14.2888,
+      "tris": 2420,
+      "quantTransforms": [
+        {
+          "s": [
+            0.01,
+            0.01,
+            0.01
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/everland-safaris.glb",
+      "watermarkId": "models/heroes/everland-safaris.glb",
+      "sha256": "106a97700ec3b6b09c49935977db2a200e624fbfe79ef79cb4a5a53bd16b4397",
+      "bytes": 799720,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1527,
+      "matchedBits": 1307,
+      "matchRate": 0.855927,
+      "zScore": 27.817,
+      "tris": 17049,
+      "quantTransforms": [
+        {
+          "s": [
+            0.01,
+            0.01,
+            0.01
           ],
           "t": [
             0,
