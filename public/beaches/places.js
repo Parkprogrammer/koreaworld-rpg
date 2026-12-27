@@ -14,7 +14,7 @@ function unpack(row, seasons, index) {
   const zs = L.map(p => p[1]);
   const at = lengths(L);
   const tags = new Set(row.tags || []);
-  return { id: row.id, name: row.name, wide: row.wide, season: seasons[row.season] || null, has: t => tags.has(t), index, L, at, long: at.at(-1), box: [min(...xs), min(...zs), max(...xs), max(...zs)], keep: row.keep || [] };
+  return { id: row.id, name: row.name, wide: row.wide, season: seasons[row.season] || null, has: t => tags.has(t), index, L, at, long: at.at(-1), box: [min(...xs), min(...zs), max(...xs), max(...zs)], keep: [...(row.keep || []), ...(row.sea || [])] };
 }
 
 export const read = data => data.beaches.map((row, i) => unpack(row, data.seasons, i));

@@ -4,6 +4,9 @@ import { seaward, spot } from './ground.js';
 
 const { cos, sin, hypot, max, min } = Math;
 
+/** Whether one of the models or structures that a beach has already is within r of a point */
+export const taken = (b, px, pz, r) => b.keep.some(([kx, kz, kr]) => hypot(px - kx, pz - kz) < kr + r);
+
 export function createHand(env, out, b, g) {
   const base = seaward(g);
   let [x, y, z, yaw] = [g.x, 0, g.z, base];
@@ -12,7 +15,6 @@ export function createHand(env, out, b, g) {
     out.near.at(x, y, z, yaw);
   };
   const point = (dx, dz) => [x + cos(yaw) * dx + sin(yaw) * dz, z - sin(yaw) * dx + cos(yaw) * dz];
-  const taken = (px, pz, r) => b.keep.some(([kx, kz, kr]) => hypot(px - kx, pz - kz) < kr + r);
   return {
     far: out.far,
     near: out.near,
@@ -22,7 +24,7 @@ export function createHand(env, out, b, g) {
      */
     at(a, d, { turn = 0, r = .5, rough = .35, low: least = .15 } = {}) {
       const [px, pz] = spot(g, a, d);
-      if (taken(px, pz, r) || !env.free(px, pz, r)) return false;
+      if (taken(b, px, pz, r) || !env.free(px, pz, r)) return false;
       const H = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([u, v]) => env.H(px + u, pz + v));
       const low = min(...H);
       if (max(...H) - low > rough || low < least) return false;
@@ -33,7 +35,7 @@ export function createHand(env, out, b, g) {
     /** The same out on the water, at sea level: nothing is asked but that it is water */
     afloat(a, d, turn = 0) {
       const [px, pz] = spot(g, a, -d);
-      if (env.cover(px, pz) !== 3) return false;
+      if (env.cover(px, pz) !== 3 || taken(b, px, pz, 2)) return false;
       [x, y, z, yaw] = [px, max(0, env.H(px, pz)), pz, base + turn];
       settle();
       return true;

@@ -24,7 +24,7 @@ export function sites(list, x, z, r, env) {
   const out = [];
   const left = { n: LOOKS };
   for (const b of near(list, x, z, r + ROOM)) {
-    if (!b.season || b.has('pebble')) continue;
+    if (!b.season || b.has('pebble') || b.has('straw')) continue; // straw: parasols of straw stand there all year (props-ext/busan-beach-gwangalli.js)
     const { state, people } = nowOf(b, env);
     if (state.phase !== 'summer' || state.night) continue;
     const full = Math.ceil(people.sand * LEVELS) / LEVELS;

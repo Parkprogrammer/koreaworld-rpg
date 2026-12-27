@@ -13,6 +13,7 @@ import { beatNow, createSurfer, poseSurfer } from './actors/surfers.js';
 import { createAnnouncer } from './announce.js';
 import { across } from './ground.js';
 import { createGuests } from './guests.js';
+import { taken } from './hand.js';
 import { nowOf } from './now.js';
 import { frame, locate } from './places.js';
 import { middleOf, piecesOf, stretches } from './plan.js';
@@ -144,7 +145,7 @@ export async function createVisit(b, scene, env) {
     const low = ebb(s);
     swimmers = inWater(b, s, now, low > WADE ? 0 : n.swim).flatMap(q => {
       const w = place(q.s, -q.d - low);
-      return env.cover(w.x, w.z) === 3 ? [{ ...q, x: w.x, z: w.z, y: env.H(w.x, w.z) }] : [];
+      return env.cover(w.x, w.z) === 3 && !taken(b, w.x, w.z, 2) ? [{ ...q, x: w.x, z: w.z, y: env.H(w.x, w.z) }] : [];
     });
     for (let i = swimmers.length; i < n.swim; i++) R.hide(bone.swim + i);
   }

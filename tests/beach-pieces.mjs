@@ -161,4 +161,28 @@ for (const s of ['tower', 'stacks', 'trap', 'driftwood', 'boardWalk', 'sedge', '
   }
   assert(n > 200, `${n} people under parasols and on towers`);
 }
+{
+  // what other modules have built is not doubled: parasols of straw, fences, piers, the rack and the waves of Jukdo
+  const middle = (o, k) => [0, 1, 2].map(q => (o.p[k + q] + o.p[k + 3 + q] + o.p[k + 6 + q]) / 3);
+  assert(!by('jukdo').has('surf') && !names(by('jukdo'), at(by('jukdo'), '2026-12-27T14:00')).has('rack'));
+  assert.equal(shades.sites([by('gwangalli')], ...by('gwangalli').L[20], 200, env).length, 0);
+  for (const id of ['jukdo', 'gwangalli', 'haeundae', 'dadaepo', 'songjeong-busan', 'jinha', 'sangju', 'hakdong']) {
+    const b = by(id);
+    const here = b.keep;
+    assert(here.length > 1, id);
+    for (const when of ['2026-08-01T14:00', '2026-12-27T14:00']) {
+      const now = at(b, when);
+      for (let i = 0; i < stretches(b); i++) {
+        const s = site(b, i, now);
+        for (const g of s.g ? buildSite(theme, s, env).shapes : []) {
+          // sedge, wrack and rope fences are some metres long, so half a circle is asked for
+          for (let k = 0; k < g.p.length; k += 9) {
+            const [x, , z] = middle(g, k);
+            assert(!here.some(([a, c, r]) => Math.hypot(x - a, z - c) < r / 3), `${s.k}: a piece on what stands there already`);
+          }
+        }
+      }
+    }
+  }
+}
 console.log(`beach pieces OK: ${used.size} kinds, at most ${most.join(' far and ')} near triangles on 40 m`);

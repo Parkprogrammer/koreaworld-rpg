@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { toXZ } from './lib/beaches/cover.mjs';
+import { SURF, structures } from './lib/beaches/structures.mjs';
 import { trace, widthAt } from './lib/beaches/trace.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -18,7 +19,9 @@ const { seasons, beaches } = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/be
 const MODELS = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8')).heroLandmarks.filter(h => h.kr && Number.isFinite(h.lat))
   .map(h => [...toXZ(h.lat, h.lon), h.exclusionRadius || 10]);
 const BESIDE = 130; // metres from the water line
-const keepOf = L => MODELS.filter(([x, z, r]) => L.some(p => Math.hypot(p[0] - x, p[1] - z) < BESIDE + r)).map(m => m.map(Math.round));
+const beside = (list, L) => list.filter(([x, z, r]) => L.some(p => Math.hypot(p[0] - x, p[1] - z) < BESIDE + r)).map(m => m.map(Math.round));
+const keepOf = L => beside([...MODELS, ...structures()], L);
+const sea = L => beside(SURF, L); // ground and water of the waves that visit/east/surf draws
 
 const at = beaches.map(b => toXZ(...b.at));
 
@@ -53,7 +56,7 @@ const rows = beaches.flatMap((b, n) => {
   if (long < SHORTEST) wrong.push(`${b.id}: only ${long} m of sand`);
   // corner first, then steps: a third of the size
   const steps = L.flatMap((p, i) => (i ? [p[0] - L[i - 1][0], p[1] - L[i - 1][1]] : p));
-  return [{ id: b.id, name: b.name, ...(b.season === 'none' ? {} : { season: b.season }), wide: b.width || Math.max(20, median(widths)), ...(b.tags ? { tags: b.tags } : {}), ...(keepOf(L).length ? { keep: keepOf(L) } : {}), line: steps }];
+  return [{ id: b.id, name: b.name, ...(b.season === 'none' ? {} : { season: b.season }), wide: b.width || Math.max(20, median(widths)), ...(b.tags ? { tags: b.tags } : {}), ...(keepOf(L).length ? { keep: keepOf(L) } : {}), ...(sea(L).length ? { sea: sea(L) } : {}), line: steps }];
 });
 if (wrong.length) {
   console.error(wrong.join('\n'));

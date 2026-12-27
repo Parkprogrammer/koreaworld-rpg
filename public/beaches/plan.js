@@ -26,7 +26,7 @@ export function rolesOf(b, i) {
     speaker: !!b.season && every(i, mid + 1, 5),
     wash: !!b.season && every(i, mid, 12),
     huts: !!b.season && every(i, mid + 1, 12),
-    stall: !!b.season && !b.has('pebble') && every(i, mid - 1, 6),
+    stall: !!b.season && !b.has('pebble') && !b.has('straw') && every(i, mid - 1, 6),
     rules: i === mid,
     rack: surf && (i === mid + 2 || n > 20 && i === mid - 6),
     lesson: surf && i === mid + 3,
