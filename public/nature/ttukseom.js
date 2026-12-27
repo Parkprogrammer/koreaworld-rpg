@@ -54,18 +54,46 @@ export const korea = (t = Date.now()) => { const d = new Date(t + 324e5); return
 export const within = (md, a, b) => { const p = a[0] * 100 + a[1], q = b[0] * 100 + b[1]; return p <= q ? md >= p && md <= q : md >= p || md <= q; };
 export const hillStands = (D, md) => within(md, D.sled.stands, D.sled.gone);
 
-export async function load(env) { return env.json('nature/ttukseom.json'); }
+// The yard loads before its activities. Share the layout during their
+// overlapping visits, even if one of the two enters while a fetch is pending.
+const visits = new WeakMap();
+export async function load({ scene, signal, json }) {
+  const read = s => json ? json('nature/ttukseom.json', s)
+    : fetch(new URL('data/nature/ttukseom.json', document.baseURI), { signal: s }).then(r => r.json());
+  if (!scene || !signal) return read(signal);
+  if (signal.aborted) throw signal.reason;
+  let visit = visits.get(scene);
+  if (!visit) {
+    const controller = new AbortController(), data = Promise.resolve(read(controller.signal));
+    visit = { controller, data, users: 0 };
+    visits.set(scene, visit);
+    data.catch(() => { if (visits.get(scene) === visit) visits.delete(scene); });
+  }
+  visit.users++;
+  return new Promise((resolve, reject) => {
+    visit.data.then(resolve, reject);
+    signal.addEventListener('abort', () => {
+      reject(signal.reason);
+      if (--visit.users === 0 && visits.get(scene) === visit) {
+        visits.delete(scene);
+        visit.controller.abort();
+      }
+    }, { once: true });
+  });
+}
 const mid = P => { let x = 0, z = 0; for (const p of P) { x += p[0] / P.length; z += p[1] / P.length; } return [x, z]; };
-let list = null, was = '';
+const layouts = new WeakMap();
 export function sites(D, x, z, r) {
   const md = korea().md, hill = hillStands(D, md), swim = within(md, D.swim.open, D.swim.close), key = hill + ',' + swim;
-  if (!list || was !== key) {
-    was = key; const S = (k, p, rad, o) => ({ k, x: p[0], z: p[1], r: rad, D, swim, ...o });
-    list = [hill ? S('hill', HILL.at(37, 6), 46) : S('pool' + (swim ? '-open' : ''), mid(D.pool), 48), ...(hill ? [S('hill-foot', HILL.at(20, 27), 30)] : []),
+  let layout = layouts.get(D);
+  if (layout?.key !== key) {
+    const S = (k, p, rad, o) => ({ k, x: p[0], z: p[1], r: rad, D, swim, ...o });
+    const list = [hill ? S('hill', HILL.at(37, 6), 46) : S('pool' + (swim ? '-open' : ''), mid(D.pool), 48), ...(hill ? [S('hill-foot', HILL.at(20, 27), 30)] : []),
       S('kids' + (swim ? '-open' : ''), mid([...D.kids, ...D.splash]), 48, { hill }), S('huts', mid(D.huts.flatMap(h => h.p)), 40), S('wall', WALL.at(11, 6), 16),
       S('rose', [8450, 4270], 30), ...PLOTS.map((p, i) => S('roses' + i, GARDEN.at(...p), 19, { i }))];
+    layouts.set(D, layout = { key, list });
   }
-  return list.filter(s => hypot(s.x - x, s.z - z) < r + s.r);
+  return layout.list.filter(s => hypot(s.x - x, s.z - z) < r + s.r);
 }
 
 // triangles of any simple outline (ears cut off one by one)
