@@ -107,7 +107,12 @@ for (const city of fresh().cities) for (const p of [...city.spots, ...city.food]
 }
 
 // 3. UI 모듈: DOM, localStorage 흉내
-const mem = new Map(), toasts = [], el = () => ({ classList: { add() {}, remove() {} }, setAttribute() {}, style: {}, innerHTML: '' });
+const mem = new Map(), toasts = [];
+function el() {
+  const names = new Set();
+  const classList = { add: name => names.add(name), remove: name => names.delete(name), contains: name => names.has(name) };
+  return { classList, setAttribute() {}, style: {}, innerHTML: '' };
+}
 globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
 globalThis.document = { createElement: el, head: { appendChild() {} }, body: { appendChild() {} } };
 const { createCityDiscovery, STORE_KEY, REWARD } = await import('../public/journey/city-discovery.js');
