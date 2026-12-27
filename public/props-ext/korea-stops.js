@@ -10,22 +10,45 @@ const SEARCH = R + NEIGHBOR, LOAD = SEARCH + 64;
 // Each visit owns the request and its retry. An old response cannot
 // replace a newer one even if the player returns to the same tile.
 function load(request, read, ready) {
-  const controller = new AbortController(), { signal } = controller;
-  let timer, delay = 1000;
-  async function attempt() {
-    if (signal.aborted) return;
-    let data;
-    try {
-      const response = await request(signal);
-      if (response.ok && !signal.aborted) data = read(await response.json());
-    } catch { /* A failed request or truncated JSON can be retried. */ }
-    if (signal.aborted) return;
-    if (data) { ready(data); return; }
+  let current, timer, delay = 1000, closed = false;
+  function retry() {
+    clearTimeout(timer);
+    current = null;
     timer = setTimeout(attempt, delay);
     delay = Math.min(delay * 4, 60000);
   }
+  async function attempt() {
+    if (closed) return;
+    const job = new AbortController();
+    current = job;
+    // Cover both the headers and the body. Some caches can finish a
+    // stale response even after abort, so only the active job can publish.
+    timer = setTimeout(() => {
+      if (current !== job) return;
+      retry();
+      job.abort();
+    }, 15000);
+    let data;
+    try {
+      const response = await request(job.signal);
+      if (response.ok && current === job) {
+        const raw = await response.json();
+        if (current === job) data = read(raw);
+      }
+    } catch { /* Retry failed requests and truncated responses. */ }
+    if (current !== job) return;
+    if (!data) { retry(); return; }
+    clearTimeout(timer);
+    current = null;
+    ready(data);
+  }
   attempt();
-  return () => { clearTimeout(timer); controller.abort(); };
+  return () => {
+    closed = true;
+    clearTimeout(timer);
+    current?.abort();
+    current = null;
+  };
 }
 
 function index(data) {
