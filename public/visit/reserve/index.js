@@ -22,8 +22,9 @@ export const centre = (PLAN, parts = {}) => ({
     const kept = () => Day.today(K.kept, gameDay());
 
     function finish(result) {
-      const k = kept();
-      if (!Day.record(k, result)) { if (!result?.pass) K.say('아직 합격이 아니에요. 다시 해 볼 수 있어요'); return; }
+      // The room itself tells of a fail. Each later pass counts too: the best score stays, and it is announced the first time only
+      const k = kept(), again = Day.passed(k, result?.id); if (!Day.record(k, result)) return;
+      if (again) return K.save();
       const s = Day.SUBJECTS.find(q => q.id === result.id), rest = Day.left(k).length;
       K.save();
       K.say(rest ? '{name} 완료. 남은 과목 {n}개' : '{name} 완료. 접수처에서 퇴소할 수 있어요', { name: K.L(s.name), n: rest });
@@ -32,10 +33,9 @@ export const centre = (PLAN, parts = {}) => ({
       const no = Day.blocked(kept(), id); if (no) return K.say(no);
       if (busy) return; busy = true;
       const same = visitor(K), owns = samePlayer(K), door = doors[id];
-      let told = false;
-      try {
+            try {
         const open = await rooms[id](); if (!same() || !K.onFoot()) return;
-        await open({ site: door, name: PLAN.name, exit: door, onDone: r => { if (told || dead || !owns()) return; told = true; finish({ ...r, id }); } });
+        await open({ site: door, name: PLAN.name, exit: door, onDone: r => { if (!dead && owns()) finish({ ...r, id }); } });
       } catch (e) { console.warn('[reserve]', id, e); K.say('지금은 들어갈 수 없어요. 잠시 뒤에 다시 해 보세요'); }
       finally { busy = false; }
     }
