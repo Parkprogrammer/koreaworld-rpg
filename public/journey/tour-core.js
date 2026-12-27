@@ -64,7 +64,7 @@ const BEFORE_STATIONS = {
 function resume(t, active, saved) {
   if (!t || !Array.isArray(active?.got)) return null;
   const order = t.stops.map(s => s.name);
-  const indices = [...new Set(active.got.filter(i => Number.isInteger(i) && i >= 0 && i < MAX_STOPS))];
+  const indices = [...new Set(active.got.slice(0, 20).filter(i => Number.isInteger(i) && i >= 0 && i < MAX_STOPS))];
   let previous = Array.isArray(active.order) ? active.order : order;
   const old = BEFORE_STATIONS[t.id];
   if (previous === order && old && indices.every(i => i < old.length)) {
@@ -76,51 +76,96 @@ function resume(t, active, saved) {
   return got.length === order.length ? null : { id: t.id, order, got };
 }
 
+const isDistrict = id => typeof id === 'string' && id.startsWith('district:');
+
 export function createTourCore(tours, saved, resolveDistrict) {
   if (!saved.tour || typeof saved.tour !== 'object' || Array.isArray(saved.tour)) saved.tour = {};
   const S = saved.tour;
-  if (!S.done || typeof S.done !== 'object') S.done = {};
   const byId = id => tours.find(t => t.id === id) || null;
-  let act, route, revision = 0;
-  // A save stores visit names and indices only. Coordinates always come from
-  // the current local catalogue, never from an imported code.
+  let route, act, paused, savedPaused, revision = 0;
+
+  function syncPaused() {
+    if (Object.keys(paused).length) S.paused = paused;
+    else delete S.paused;
+    savedPaused = S.paused ?? null;
+  }
+
+  // District routes are loaded only on selection or active restore. Keep
+  // paused names compact and validate against actual stops when resuming.
+  function keep(id, names, t) {
+    if (!Array.isArray(names) || (!t && !isDistrict(id))) return;
+    const present = n => typeof n === 'string' && n.length > 0 &&
+      (!t || (t.hasStop ? t.hasStop(n) : t.stops.some(s => s.name === n)));
+    const kept = [...new Set(names.slice(0, MAX_STOPS).filter(present))];
+    if (kept.length && kept.length < (t ? t.size ?? t.stops.length : MAX_STOPS)) paused[id] = kept;
+  }
+
   function restore() {
-    S.done ??= {};
     const token = ++revision;
-    act = route = null;
-    const entry = S.active;
-    if (typeof entry?.id === 'string' && entry.id.startsWith('district:')) {
-      // Draft saves also pass through restore before the import commits.
-      // Preserve the pending entry there without starting a download.
+    if (!S.done || typeof S.done !== 'object' || Array.isArray(S.done)) S.done = {};
+    paused = {};
+    if (S.paused && typeof S.paused === 'object' && !Array.isArray(S.paused)) {
+      for (const [id, names] of Object.entries(S.paused)) keep(id, names, byId(id));
+    }
+    route = null;
+    // Track the pending record itself. Polling must not restart its import.
+    const entry = act = S.active;
+    if (entry) delete paused[entry.id];
+    syncPaused();
+    function assign(found) {
+      if (token !== revision || entry !== S.active) return;
+      act = S.active = resume(found, entry, saved);
+      route = act ? found : null;
+    }
+    if (isDistrict(entry?.id)) {
+      // Save-code drafts must preserve the route without requesting data.
       if (!resolveDistrict) return;
-      return resolveDistrict(entry.id).then(found => {
-        if (token !== revision || entry !== S.active) return;
-        act = S.active = resume(found, entry, saved);
-        route = act ? found : null;
-      }).catch(() => {
-        // Offline. Preserve progress for the next load or a manual retry.
+      return resolveDistrict(entry.id).then(assign).catch(() => {
+        // Offline: retain progress for retry, pause or the next load.
       });
     }
-    const found = byId(entry?.id);
-    act = S.active = resume(found, entry, saved);
-    route = act ? found : null;
+    assign(byId(entry?.id));
   }
   restore();
-  const active = () => route;
+
+  // Save-code imports replace records in place.
+  function active() {
+    if (S.active !== act || (S.paused ?? null) !== savedPaused) restore();
+    return route;
+  }
+  function progress(id) {
+    active();
+    if (act?.id === id && Array.isArray(act.got) && Array.isArray(act.order))
+      return act.got.slice(0, MAX_STOPS).map(i => act.order[i]);
+    return Object.hasOwn(paused, id) ? paused[id].slice() : [];
+  }
+  function stop() {
+    const t = active();
+    if (act) {
+      keep(act.id, progress(act.id), t);
+      syncPaused();
+    }
+    ++revision;
+    act = S.active = route = null;
+  }
   // Cards and dialogs may outlive the state they were rendered from.
-  // Recheck at activation, including a restore still waiting for its data.
   function startIfIdle(id, district) {
     return S.active ? null : start(id, district);
   }
   function start(id, district) {
-    const t = district?.id === id && id?.startsWith('district:') ? district : byId(id);
+    if (active() && route.id === id) return route;
+    const t = isDistrict(id) && district?.id === id ? district : byId(id);
     if (!t) return null;
-    ++revision;
+    stop();
+    const order = t.stops.map(s => s.name);
+    const got = progress(id).map(name => order.indexOf(name)).filter(i => i >= 0);
+    delete paused[id];
+    syncPaused();
+    // A shortened route must not pay completion credit on load.
+    act = S.active = { id, order, got: got.length === order.length ? [] : got };
     route = t;
-    act = S.active = { id, order: t.stops.map(s => s.name), got: [] };
     return t;
   }
-  function stop() { ++revision; route = act = S.active = null; }
   // 다음 정류장: 마지막으로 닿은 곳 다음부터 고리 순서대로 첫 미도착(아직 없으면 출발점)
   function next() {
     const t = active(); if (!t) return null;
@@ -135,11 +180,10 @@ export function createTourCore(tours, saved, resolveDistrict) {
     if (i < 0) return null;
     act.got.push(i);
     const done = act.got.length === t.stops.length;
-    if (done) { S.done[t.id] = now; stop(); }
+    if (done) { S.done[t.id] = now; act = S.active = route = null; }
     return { tour: t, stop: t.stops[i], i, n: done ? t.stops.length : act.got.length, total: t.stops.length, next: done ? null : next(), done };
   }
-  return {
-    tours, byId, start, startIfIdle, stop, step, next, restore,
-    get pending() { return !route && S.active || null; },
-    get active() { return active(); }, get got() { return act ? act.got.slice() : []; }, get saved() { return S; } };
+  return { tours, byId, start, startIfIdle, stop, step, next, progress, restore,
+    get pending() { return !active() && S.active || null; },
+    get active() { return active(); }, get got() { return active() ? act.got.slice() : []; }, get saved() { active(); return S; } };
 }
