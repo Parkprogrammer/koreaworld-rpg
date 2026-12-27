@@ -1,7 +1,7 @@
 // UECO after dusk. Light levels are estimates. Keep the entrance warmer
 // than the inclined facade, with cooler spill along the public ramp.
 import { bakeEntryLight, glass } from '../entry-light.mjs';
-import { U, deck, stair, walk, columns } from './ueco-walk.mjs';
+import { U, lowerFloor, deck, stair, walk, columns } from './ueco-walk.mjs';
 
 const { abs, min, max, exp, cos, sin } = Math;
 const pool = (d, r) => exp(-((d/r)**2));
@@ -19,6 +19,7 @@ const stepWash = (u,v) => {
 };
 
 function sample(u,y,v,r,g,b) {
+  y += lowerFloor;
   if (v>-53 || y < -1.45) return [0,0];
   const pane = glass(r,g,b);
   const door = pool(distance(u,doors),2.82);

@@ -8,6 +8,9 @@ https://tong.visitkorea.or.kr/cms/resource/67/3581367_image2_1.jpg .
 The same public series shows the raked windows, soffit and wood ceilings
 (3581363, 3581364, 3581366) and the raised metal roof edges (3581362).
 https://www.koreatriptips.com/cultural-facilities/2714152.html links the set.
+The plan at https://www.ueco.or.kr/facility/floor shows one basement
+level. The aerial view at https://www.ueco.or.kr/facility/Parking shows
+the stone terrace, lower glazing and the sloping approach to Gate C.
 These were visual references only. Profiles, heights, signs' sizes, material
 colours, planting, lighting, doors and access geometry are estimates fitted to the
 game's 10 m mesh and existing plot. No downloaded image is in the model.
@@ -125,36 +128,98 @@ def terrace():
     # The west end of the drop exceeds 24 m on the game's decoded ground.
     # Continue the retaining wall into the site instead of lifting the road.
     shell.face(TILE,(-112,D,-68),(84,D,-68),(84,D,-54.4),(-105.1,D,-54.4))
-    front(shell,0x858784,-112,84,-27,D,-68)
-    side(shell,0x92948E,84,-27,D,-68,-54.4)
-    front(shell,0x92948E,80.1,84,-27,D,-54.4)
-    shell.face(0x8E928D,(-112,-27,-68),(-105.1,-27,-54.4),(-105.1,D,-54.4),(-112,D,-68))
+    floor = layout['lowerFloor']
+    # Keep roughly 2 metres of overlap on the hillside, even on the
+    # diagonal return. The east end is close to the service yard grade.
+    base = [(-112,-26.25), (-63,-16.5), (-14,-6.5), (84,-6.5)]
+    for (x,h),(q,k) in zip(base,base[1:]):
+        shell.face(0x858784,(x,h,-68),(x,D,-68),(q,D,-68),(q,k,-68))
+    side(shell,0x92948E,84,-6.5,D,-68,-54.4)
+    front(shell,0x92948E,80.1,84,-6.5,D,-54.4)
+    shell.face(0x8E928D,(-112,-26.25,-68),(-105.1,-20.75,-54.4),(-105.1,D,-54.4),(-112,D,-68))
+
+    # The edge of the lowest slab wraps around the west end of the slope.
+    # A shadow joint and tapered concrete panels break up the exposed toe.
+    front(shell,0xA29F96,-112,-14,floor-.37,floor,-68.09)
+    lid(shell,PALE,-112,-14,floor,-68.09,-68)
+    lid(shell,BASALT,-112,-14,floor-.37,-68.09,-68)
+
+    def corner(t,y,projection):
+        return (-112+6.9*t-.892*projection,y,-68+13.6*t+.452*projection)
+
+    for y,h,offset,colour in ((floor-.37,floor,.09,0xADAAA0),
+                              (floor-.51,floor-.37,.026,0x5F6362)):
+        shell.face(colour,corner(0,y,offset),corner(1,y,offset),
+                   corner(1,h,offset),corner(0,h,offset))
+    for y,colour in ((floor,PALE),(floor-.37,BASALT)):
+        shell.face(colour,corner(0,y,0),corner(1,y,0),corner(1,y,.09),corner(0,y,.09))
+        shell.face(colour,corner(0,y,0),corner(0,y,.09),(-112,y,-68.09))
+    shell.face(0xA29F96,corner(0,floor,.09),corner(0,floor-.37,.09),
+               (-112,floor-.37,-68.09),(-112,floor,-68.09))
+    front(shell,0x5F6362,-112,-14,floor-.51,floor-.37,-68.026)
+
+    def footing(t):
+        return -26.25+9.75*t+.25*max(0,t-1)
+
+    # Form joints line up with the half-bays above. Each run follows
+    # the foot of the wall so no horizontal stripe hangs off the hill.
+    for i in range(22):
+        t,w = (i+.01)/12,(i+.99)/12
+        x,q = -112+49*t,-112+49*w
+        lo,hi = footing(t),footing(w)
+        stone = (0x92928C,0x9A9990,0x8E918C,0x98968E)[i%4]
+        detail.face(stone,(x,lo,-68.03),(x,floor-.51,-68.03),
+                    (q,floor-.51,-68.03),(q,hi,-68.03))
+        if i:
+            front(detail,0x626661,x-.074,x,lo,floor-.51,-68.035)
+        for j in range(1,10):
+            y = floor-.51-1.95*j
+            if y<hi:
+                break
+            front(detail,0x70716C,x,q,y,y+.055,-68.048)
+        if i<4:
+            u,w = (i+.01)/4,(i+.99)/4
+            detail.face(stone,corner(u,-26.25+5.5*u,.03),corner(w,-26.25+5.5*w,.03),
+                        corner(w,floor-.51,.03),corner(u,floor-.51,.03))
+            for j in range(1,10):
+                y = floor-.51-1.95*j
+                if y< -26.25+5.5*w:
+                    break
+                detail.face(0x70716C,corner(u,y,.048),corner(w,y,.048),
+                            corner(w,y+.055,.048),corner(u,y+.055,.048))
     for i in range(24):
         x = -112+i*196/24
         q = x+196/24
         col = (0xABA8A0,0xB7B3AA,0xB1AFA9,0xB7B4AE)[i%4]
         front(shell,col,x,q,-1.8,D-.12,-68.03)
         front(detail,BASALT,x,x+.048,-1.8,D-.12,-68.055)
-        if i>=12:
-            continue
-        for j in range(3):
-            a = -5.65-j*4.1
-            front(shell,0x31404A,x+.65,q-.65,a,a+2.84,-68.047)
-            front(detail,0x5F7078,x+.65,q-.65,a+2.48,a+2.72,-68.068)
-            for k in range(3):
-                u = x+.72+k*2.44
-                front(detail,0xA0A098,u,u+.12,a,a+2.81,-68.079)
-            if (i+j)%3==1:
-                front(detail,0xB1A58B,x+1,x+3,a+2.15,a+2.28,-68.09,True)
-    for y in [-14.05,-9.96,-5.81,-1.71,.31]:
+    # A single row of B1 bays, with a deeply shadowed lintel and side
+    # reveals. Layers below the slab hold back the hill and have no glass.
+    for i in range(12):
+        x = -112+i*196/24+.65
+        q = x+196/24-1.30
+        a = -5.65
+        front(shell,0x31404A,x,q,a,a+2.84,-68.047)
+        front(detail,0x5F7078,x,q,a+2.48,a+2.72,-68.068)
+        front(shell,0x465058,x-.05,q+.05,a+2.76,a+3.04,-68.08)
+        for k in range(3):
+            u = x+.07+k*2.44
+            front(detail,0xA0A098,u,u+.12,a,a+2.81,-68.079)
+        side(detail,0xACAAA1,x,a,a+2.76,-68.09,-68)
+        side(detail,0x86867F,q,a,a+2.76,-68.09,-68)
+        if i%3==1:
+            front(detail,0xB1A58B,x+.35,x+2.35,a+2.15,a+2.28,-68.09,True)
+    for y in [-5.81,-1.71,.31]:
         front(detail,0x797B79,-112,-14,y,y+.105,-68.085)
     # Preserve the old 400 mm edge projection outside both openings.
-    for a,b in ((-112,-11.1),(3.8,14),(22,84)):
-        front(shell,PALE,a,b,D-.41,D-.11,-68.4)
-        lid(shell,PEARL,a,b,D-.11,-68.4,-68)
-        lid(shell,BASALT,a,b,D-.41,-68.4,-68)
+    lip = layout['lip']
+    low,high,v = D-lip['bottom'], D-lip['top'], lip['front']
+    for a,b in ((-112,lip['end']),(3.8,14),(22,84)):
+        front(shell,PALE,a,b,low,high,v)
+        lid(shell,PEARL,a,b,high,v,-68)
+        lid(shell,BASALT,a,b,low,v,-68)
         for x in (a,b):
-            side(shell,TILE,x,D-.41,D-.11,-68.4,-68)
+            side(shell,TILE,x,low,high,v,-68)
     for z in [-65.85,-62.23,-58.5]:
         lid(detail,0x8C8D88,-106.95,83.9,D+.016,z,z+.05)
     for i in range(50):

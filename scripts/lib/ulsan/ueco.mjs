@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {surface,slab,ribbon,edge,GLOW} from '../leveled-kit.mjs';
 import {ringWall,prism} from './shared.mjs';
 import {signText} from '../hangul-mesh.mjs';
-import {U,uecoLayout} from './ueco-walk.mjs';
+import {U,lowerFloor,uecoLayout} from './ueco-walk.mjs';
 
 const WHITE = 0xd6d6d2, PANEL = 0xb9bec1, PANEL2 = 0xa3aaae, GL = 0x4c6c80, GL2 = 0x5d7f93, FRAME = 0xb5bcc0, STONE = 0x99958b, DECK = 0xaaa79e, DARK = 0x454c52, ROOF = 0xc3c7c8, SEAM = 0xaeb4b7;
 // u runs along the front to the south east, v to the back (south west).
@@ -48,9 +48,15 @@ function approach({b,d},rim) {
 
 export function ueco(L) {
   L.everyDevice=true;
-  const { b, d } = L, S = -27;
+  const { b, d } = L;
   const plan = [[-105.1, -54.4], [80.1, -54.4], [81.7, 33], [-123.4, 33], [-130.9, 25.4]].map(p => at(...p));
-  ringWall(b, plan, S, .2, STONE);
+  // Keep the footings below the sloping terrain. Only the north-west
+  // corner needs the full return. The service yard is much higher.
+  const toe = [-20.75,-6.5,-6.5,-6.5,-6.5];
+  plan.forEach(([x,z],i) => {
+    const j=(i+1)%plan.length, [u,v]=plan[j];
+    b.pushQuad(0,[x,toe[i],z],[x,.2,z],[u,.2,v],[u,toe[j],v],STONE);
+  });
   // Existing west glass, service walls and roof equipment.
   const sky = (e, u0, v0, u1, v1, n, wall) => { for (let k = 0; k < n; k++) { const a = k / n, c = (k + 1) / n, ya = roof(lerp(u0, u1, a), lerp(v0, v1, a)) - .7, yc = roof(lerp(u0, u1, c), lerp(v0, v1, c)) - .7; wall(e.len * a, e.len * c, ya, yc, k); } };
   const sheet = (e, s, t, y0, ya, yc, o, hex, to = b) => to.pushQuad(0, e.p(s, y0, o), e.p(s, ya, o), e.p(t, yc, o), e.p(t, y0, o), hex);
@@ -59,7 +65,11 @@ export function ueco(L) {
     sheet(W, s, t, .2, ya, yc, 0, k % 2 ? GL : GL2); W.bar(b, s, s + .35, .2, Math.min(ya, yc), 0, .7, WHITE); if (k % 4 === 1) W.quad(b, s + .5, t - .2, 6.7, 7.05, .04, 0xe9e2cc, GLOW);
     for (const y of [3.2, 8.7, 14.6, 17.6, 20.6]) if (y < Math.min(ya, yc) - .5) ribbon(d, [W.p(s, y, .06), W.p(t, y, .06)], .08, FRAME);
   });
-  for (let k = 0; k < 9; k++) { const s = 2 + k * 9; W.bar(b, s - 1.2, s - .7, S, .2, 0, .35, DECK); if (k < 7) for (const y of k < 4 ? [-4.6, -9.6] : [-4.6]) W.quad(b, s + .4, s + 6.6, y, y + 2.6, .05, DARK); }
+  for (let k = 0; k < 9; k++) {
+    const s = 2 + k * 9;
+    W.bar(b, s - 1.2, s - .7, lerp(toe[0],toe[4],(s-1.2)/W.len), .2, 0, .35, DECK);
+    if (k < 7) W.quad(b, s + .4, s + 6.6, -4.6, -2, .05, DARK);
+  }
   for (const y of [5.4, 11.9]) W.bar(b, 0, W.len, y, y + .9, 0, .5, WHITE);
   { const e = edge(at(-130.9, 25.4), at(-123.4, 33), -1); sky(e, -130.9, 25.4, -123.4, 33, 1, (s, t, ya, yc) => sheet(e, s, t, .2, ya, yc, 0, PANEL)); }
   // Back and hall end: ribbed metal with loading doors and glazed stairs.
@@ -92,4 +102,7 @@ export function ueco(L) {
     return [u,roof(u,-63)];
   });
   approach(L,rim);
+  // Export both detail levels in the same frame, including the lamps.
+  for (const layer of [b,d]) for (const {pos} of layer.buckets)
+    for (let i=1;i<pos.length;i+=3) pos[i]-=lowerFloor;
 }

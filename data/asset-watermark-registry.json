@@ -17930,17 +17930,17 @@
     {
       "path": "models/heroes/civic-ulsan-ueco.glb",
       "watermarkId": "models/heroes/civic-ulsan-ueco.glb",
-      "sha256": "3523412d8bcd426ad930572feb9920b66423f4629e9a1e482a8389d770fc03a6",
-      "bytes": 503056,
+      "sha256": "d6f2fcf3b691aaa7a73790db4b939624046012fa0274bd67ff5ee2ad1f6bfb26",
+      "bytes": 511624,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1733,
-      "matchedBits": 1480,
-      "matchRate": 0.85401,
-      "zScore": 29.4744,
-      "tris": 11569,
+      "geomBits": 1752,
+      "matchedBits": 1492,
+      "matchRate": 0.851598,
+      "zScore": 29.4336,
+      "tris": 11755,
       "quantTransforms": [
         {
           "s": [

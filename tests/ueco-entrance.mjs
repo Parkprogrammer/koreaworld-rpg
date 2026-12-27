@@ -8,6 +8,7 @@ import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import '../scripts/lib/world-static.mjs';
 import { offlineGround } from './lib/offline-ground.mjs';
 import { ChunkCollider, sampleTri } from '../src/streamer.js';
+import { createWalkCamera } from '../public/structs/walk-camera.js';
 import { createWalking } from '../src/walking.js';
 import { columns, uecoWalk } from '../scripts/lib/ulsan/ueco-walk.mjs';
 
@@ -137,7 +138,10 @@ const node = nodes.find(n=>n.getName()===id+'_panel');
 assert.equal(node.getExtras().everyDevice, true, 'keep close detail on mobile');
 const prim = node.getMesh().listPrimitives()[0];
 const positions = prim.getAttribute('POSITION');
-const matrix = new Matrix4().fromArray(node.getWorldMatrix());
+// Cast in the game's vertical frame so the floor, placement and ground
+// can disagree independently. A translated asset must still meet the stairs.
+const matrix = new Matrix4().makeTranslation(0,site.yOff,0)
+  .multiply(new Matrix4().fromArray(node.getWorldMatrix()));
 const vertices = Array.from({length:positions.getCount()},(_,i) =>
   new Vector3().fromArray(positions.getElement(i,[])).applyMatrix4(matrix));
 const index = prim.getIndices().getArray(), hit = new Vector3();
@@ -154,9 +158,30 @@ for (const count of [index.length, node.getExtras().standardCount]) {
     samples++;
     return dist;
   }
+  // The camera can start below the B1 lip or above it on the deck.
+  // Include the terrain clamp that precedes the walking camera in main.
+  function boom(u,v,dx,dz,pitch,y=ground(world(u,v))-base,open=false) {
+    const foot=world(u,v,y), head=foot.clone();
+    assert.ok(!coll.push(foot.clone(),.35,foot.y+.5),'blocked at '+[u,v]);
+    head.y+=1.6;
+    const eye=head.clone().addScaledVector(point(dx,dz).normalize(),7*Math.cos(pitch));
+    eye.y=Math.max(eye.y+7*Math.sin(pitch),floor(eye.x,eye.z,foot.y,1.5)+.8);
+    createWalkCamera(coll)(eye,head,1/30);
+    const arm=eye.sub(head), d=arm.length(), gap=cast(head.sub(anchor),arm)-d;
+    assert.ok(gap>.08 && (open ? d>6.99 : d<6.99), 'UECO camera '+[u,v,pitch,d,gap]);
+  }
+  for (const pitch of [-.6,.12,.28,.8]) {
+    boom(-98,-69.5,0,1,pitch);
+    boom(-110.33,-60.3,13.6,-6.9,pitch);
+  }
+  boom(-98,-69.5,0,1,1.45,undefined,true);
+  boom(-98,-65.25,0,-1,.12,1.77,true);
+  // The stair landing is past the lip. Keep the normal downhill view.
+  const turn=8*Math.PI/180+.45;
+  boom(...stair(4.32,1.42),Math.cos(turn),Math.sin(turn),.28,-.10,true);
   function check(u,v,h) {
     const p=world(u,v), floor=lm.platformAt(p.x,p.z,base,2,true)-base;
-    const mesh=4.5+site.yOff-cast(point(u,v,4.5),new Vector3(0,-1,0));
+    const mesh=4.5-cast(point(u,v,4.5),new Vector3(0,-1,0));
     assert.ok(Math.abs(floor-h)<.002 && Math.abs(mesh-floor)<.038,
       'floor mismatch '+[u,v,floor,mesh,h]);
     assert.ok(ground(p)<base+floor+.002,'buried floor '+[u,v,ground(p),base+floor]);
@@ -180,10 +205,24 @@ for (const count of [index.length, node.getExtras().standardCount]) {
     assert.ok(Math.abs(d-3.59)<.01,'door mismatch '+[u,d]);
   }
   for (const u of [-111.5,-105,-83,-54,-35]) {
-    const h=ground(world(u,-68))-base-site.yOff+.20;
+    const h=ground(world(u,-68))-base+.20;
     const d=cast(point(u,-69,h),point(0,1));
     assert.ok(Math.abs(d-1)<.11,'open basement '+[u,h,d]);
   }
+  // The overview hides the lowest part of the west return. Probe the
+  // deep side even when the detailed terrain isn't available in CI.
+  for (const [u,y] of [[-111.6,-24.6],[-104,-22.3],[-96,-20.5],[-72,-15.4]]) {
+    const d=cast(point(u,-69,y),point(0,1));
+    assert.ok(Math.abs(d-1)<.11,'missing retaining wall '+[u,y,d]);
+  }
+  for (const t of [.03,.27,.53,.8,.97]) {
+    const face=point(-112+6.9*t,-68+13.6*t,-24.6+5.65*t);
+    const normal=point(13.6,-6.9).normalize();
+    const d=cast(face.clone().sub(normal),normal);
+    assert.ok(Math.abs(d-1)<.11,'open corner '+[t,d]);
+  }
 }
+const minY=Math.min(...vertices.map(p=>p.y))-site.yOff;
+assert.ok(minY>=-20 && minY<=0,'UECO model skirt '+minY);
 lm.dispose();
 console.log('UECO', {walks,obstacles:obstacles.length,samples,peak,maxToe,maxLip});

@@ -32,12 +32,13 @@ function sampler(p) {
   };
 }
 
-// Local metres. Door = [left, right, bottom, top, ray Z].
+// UECO heights are relative to the game anchor. Other sites use local metres.
+// Door = [left, right, bottom, top, ray Z].
 // Approach = [left, right, near Z, far Z, ray height].
 const sites=[
   ['cheongju-culture-factory', [-9.41,-1.64,.78,3.13,18.2], [-9.35,-1.67,17.23,17.69,1], 1],
   ['iksan-jewelry-museum', [-26.29,-19.72,6.77,8.99,36.8], [-26.29,-19.72,36,38.45,7], 1],
-  ['civic-ulsan-ueco', [-13.43,-10.57,2.73,5.18,-62], [-12.94,-10.85,-63.3,-61.7,3.1], 2]
+  ['civic-ulsan-ueco', [-13.43,-10.57,2.08,4.53,-62], [-12.94,-10.85,-63.3,-61.7,2.45], 2]
 ];
 for (const [id,door,step,draws] of sites) {
   const file='models/heroes/'+id+'.glb';
@@ -52,7 +53,10 @@ for (const [id,door,step,draws] of sites) {
   const [p]=node.getMesh().listPrimitives(), sample=sampler(p);
   const pos=p.getAttribute('POSITION'), coords=p.getAttribute('TEXCOORD_0'), idx=p.getIndices().getArray();
   const matrix=new Matrix4().fromArray(node.getWorldMatrix());
-  if(ueco)matrix.premultiply(new Matrix4().makeRotationY(Math.atan2(U[1],U[0])));
+  if(ueco) {
+    const site=JSON.parse(readFileSync('public/data/landmarks-meta.json')).meta.find(s=>s.id===id);
+    matrix.premultiply(new Matrix4().makeRotationY(Math.atan2(U[1],U[0])).setPosition(0,site.yOff,0));
+  }
   const vertices=Array.from({length:pos.getCount()},(_,i)=>new Vector3().fromArray(pos.getElement(i,[])).applyMatrix4(matrix));
   const cut=node.getExtras().standardCount;
   assert.ok(cut>0 && cut<idx.length && cut%3===0);
