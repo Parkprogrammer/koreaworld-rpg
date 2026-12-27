@@ -1,4 +1,5 @@
 import { loadIndex, loadPage, lookup } from '../lookup.js';
+import { districtLeaves } from '../indexing.js';
 
 // A result page can point back to the district through the action itself.
 // Retain the index and at most one province only while browsing this mode.
@@ -48,7 +49,7 @@ export async function openDirectory(action, options, io = { loadIndex, loadPage,
   if (!kind) return { ...state, district };
   const category = categories.find(([key]) => key === kind);
   if (!category) throw Error('Unknown category for district');
-  const table = category[2].map(p => index.nearby[kind][p]);
+  const table = districtLeaves(index.nearby[kind], category[2], category[3]);
   const selected = { ...index, nearby: { [kind]: table } };
   const result = await io.lookup(selected, { kind, area: id, pos, signal, assetUrl, query: '' }, io.loadPage);
   signal.throwIfAborted();

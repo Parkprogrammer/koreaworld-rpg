@@ -1,6 +1,6 @@
 // Exercise the production search manager and the real DOM at phone width.
 // The 3D renderer, outside map providers and device GPS are not needed.
-import { chromium } from 'playwright';
+import { launchRegionalBrowser } from './regional/browser.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ const html = read('index.html');
 const modal = html.slice(html.indexOf('<div id="sw-srch"'), html.indexOf('<div id="oss-modal"'));
 const srch = JSON.parse(read('public/data/streamer-shaders.json')).ui.srch;
 const css = read('src/search/search.css');
-const browser = await chromium.launch({ headless: true });
+const browser = await launchRegionalBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 360, height: 740 }, hasTouch: true });
   page.setDefaultTimeout(8000);

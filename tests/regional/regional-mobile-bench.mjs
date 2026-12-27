@@ -1,16 +1,14 @@
 // Run from the game checkout: node tests/regional/regional-mobile-bench.mjs
 // Chromium, 360 x 740, optional CPU slowdown. Network timings are loopback,
 // compressed bytes exclude headers and no whole-game performance is inferred.
-import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { launchRegionalBrowser } from './browser.mjs';
 import assert from 'node:assert/strict';
 import { fixture, install } from './mobile-fixture.mjs';
-const { chromium } = createRequire(resolve('package.json'))('playwright');
 const rate = Number(process.env.CPU_RATE || 1);
 const rounds = 15;
 const cancellations = 10;
 const source = await fixture();
-const browser = await chromium.launch({ headless: true });
+const browser = await launchRegionalBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
   const errors = [];

@@ -14,6 +14,10 @@ From any list of places, choose Explore nearby and select a starting point. Add 
 
 ### Sources and limits
 
+- [Public toilets](https://www.data.go.kr/data/15012892/standard.do) and [fishing sites](https://www.data.go.kr/data/15021144/standard.do) use Ministry of the Interior and Safety national standard tables with unrestricted use. Both extracts date from 2017 through 2020. The year range is part of the category in search, trip planning and previews. The points do not establish current opening, access or fishing rights. The filters exclude temporary and privately opened toilets and indoor fishing businesses.
+- [Korea Heritage Service sites](../data/heritage/README.md) reuse outdoor marker coordinates from the game's 16 km tiles. The importer excludes unassigned markers and nearby names already covered by the culture layer. The search does not load monuments or protected tree models.
+- Rail station names and coordinates come from the Korail timetable via korean-train-stats (CC BY 4.0), as credited in [the data register](../LICENSE-DATA.md). The importer ignores neighbours, track geometry and buildings. Search does not report live arrivals.
+
 - National public data standards on data.go.kr, unrestricted use as indicated on each file page. [Libraries](https://www.data.go.kr/data/15013109/fileData.do), [rural experiences](https://www.data.go.kr/data/15013113/fileData.do), [recreation forests](https://www.data.go.kr/data/15013111/fileData.do), [tourist information](https://www.data.go.kr/data/15013112/fileData.do), [traditional markets](https://www.data.go.kr/data/15012894/fileData.do) and [designated attractions](https://www.data.go.kr/data/15021141/fileData.do). Reporting dates vary. A tourist area's marker can be its centre. The offline extracts omit contact information.
 
 - [Korea Institute of Educational Facility Safety, school locations, 2026-09-20](https://www.data.go.kr/data/15159184/fileData.do). Unrestricted use as listed by the portal. The importer keeps only the name and coordinates of operating schools outside the Seoul education office. Identical names at identical coordinates are merged.
@@ -29,12 +33,16 @@ Run `node scripts/regional-services/build.mjs` offline from the repository root.
 python scripts/regional-services/import-schools.py --download --check
 python -B scripts/regional-services/import-portal.py --download --check
 python -B scripts/regional-services/import-attractions.py --download --check
+python -B scripts/regional-services/import-restrooms.py --download --check
+python -B scripts/regional-services/import-fishing.py --download --check
 node scripts/regional-services/import-areas.mjs --download --check
 node scripts/regional-services/nature.mjs
 node scripts/regional-services/culture.mjs
 node scripts/regional-services/build.mjs --check
 node --test tests/regional-*.test.mjs
 node scripts/regional-services/audit-areas.mjs --check-boundaries
+node scripts/regional-services/audit-school-pages.mjs --all
+node tests/regional/regional-interactions.mjs
 node tests/regional-browser.mjs
 node tests/regional/regional-mobile-bench.mjs
 ```
@@ -54,6 +62,9 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 검색 결과에서 주변 둘러보기를 누르고 기준 장소를 선택합니다. 2, 10, 30km 안에서 다음 장소를 골라 최대 다섯 곳까지 담을 수 있습니다. 거리는 게임 속 직선거리입니다. 실제 길이나 운행 여부는 알 수 없습니다. 검색을 닫으면 목록을 지웁니다.
 
 ### 출처와 한계
+
+- 행정안전부 공중화장실과 낚시터 표준데이터는 2017년부터 2020년까지의 기록입니다. 현재 개방 여부나 낚시 허용 여부는 알 수 없습니다. 이동식 화장실과 개방화장실, 실내 낚시터는 제외했습니다.
+- 국가유산청 목록에서 게임에 이미 반영한 야외 유산의 위치를 사용합니다. 같은 이름의 가까운 문화시설은 중복을 줄였습니다. 기차역은 기존 코레일 시간표의 역 이름과 좌표만 사용합니다. 열차 운행 여부와 도착 시간은 표시하지 않습니다.
 
 - 공공데이터포털 전국 표준데이터의 도서관, 농어촌 체험마을, 휴양림, 관광안내소, 전통시장과 관광지 자료를 사용합니다. 이용허락범위 제한 없음. 각 원본 링크는 위 영문 출처에 있습니다. 자료 기준일은 지역마다 다릅니다. 관광지 대표 좌표는 입구에서 떨어진 구역 중심일 수 있습니다. 연락처는 저장하지 않습니다.
 

@@ -1,12 +1,12 @@
 // Run from the checkout with node tests/regional/regional-interactions.mjs.
 // The loopback fixture uses real regional pages and the production search manager.
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { launchRegionalBrowser } from './browser.mjs';
 import { fixture, install } from './mobile-fixture.mjs';
 import { MAX_STOPS } from '../../public/app-ext/regional/access/plan.js';
 import { MAX_PAGES } from '../../public/app-ext/regional/indexing.js';
 
-const browser = await chromium.launch({ headless: true });
+const browser = await launchRegionalBrowser();
 let source;
 try {
   source = await fixture();

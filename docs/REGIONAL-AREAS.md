@@ -2,6 +2,8 @@
 
 ## English
 
+When a category spans more than three pages, its province directory includes the bounding box of district members on each page. The client can discard distant pages even when the same page also covers a nearby town. It still stops after three place pages and marks incomplete results. The school compiler compares both median cuts by the area covered within 30 km of the child boxes. The manual school audit reports both increases and decreases in page reads.
+
 District names distinguish places with the same name, such as Goseong in Gangwon and Goseong in South Gyeongsang. The offline compiler tests each map point against the administrative polygons for 1 October 2026. The district is an estimate for the map marker. It does not identify a verified postal address. The Seoul districts are excluded. A point outside the polygons, on an edge or in overlapping districts stays searchable without a district. Small coastal islands may be missing from the source boundaries.
 
 The regional catalogue contains only district names and a numeric lookup on each point. Zero means unknown. IDs are local to that catalogue and are unsuitable as permanent save keys. Neither the geometry nor the coverage checks ship to the browser.

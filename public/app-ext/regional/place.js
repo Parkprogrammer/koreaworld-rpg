@@ -3,7 +3,9 @@ export const labels = {
   mountain: '산', island: '섬', waterfall: '폭포', lighthouse: '등대',
   temple: '사찰', museum: '박물관', heritage: '유적', park: '공원',
   bus: '버스 정류장', school: '학교', market: '지역 장터', bookstore: '서점',
-  pharmacy: '약국', clinic: '의원'
+  pharmacy: '약국', clinic: '의원',
+  rail: '기차역', monument: '국가유산',
+  fishery: '낚시터 (2017~2020 자료)', restroom: '공중화장실 (2017~2020 자료)'
 };
 
 // Optional fifth field indexes an area label. The same place must keep

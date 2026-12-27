@@ -14,6 +14,23 @@ export function spatialPlan(boxes, position) {
     .sort((a, b) => a.distance - b.distance);
 }
 
+// A nearby town can make its shared leaf look close even when all points
+// belonging to the selected district are far away. Tighten only this lookup;
+// the same catalog still serves adjacent towns and nationwide searches.
+export function districtLeaves(table, pages, bounds) {
+  if (bounds === undefined) return pages.map(page => table[page]);
+  if (!Array.isArray(bounds) || bounds.length !== pages.length) throw Error('Invalid district bounds');
+  return pages.map((page, i) => {
+    const leaf = table[page], box = bounds[i];
+    if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite) ||
+        box[0] > box[2] || box[1] > box[3] ||
+        box[0] < leaf[0] || box[1] < leaf[1] || box[2] > leaf[2] || box[3] > leaf[3]) {
+      throw Error('Invalid district bounds');
+    }
+    return [...box, leaf.at(-1)];
+  });
+}
+
 // Repeated names can straddle a leaf boundary. Seek by the last key
 // instead of the first one, so both copies remain reachable.
 export function namePlan(ranges, prefix) {

@@ -1,8 +1,8 @@
-import { PAGE_BYTES, MAX_ROWS } from '../../public/app-ext/regional/indexing.js';
+import { PAGE_BYTES, MAX_ROWS, MAX_PAGES } from '../../public/app-ext/regional/indexing.js';
 
 // One small directory per province points into the existing spatial index.
-// A leaf straddling district boundaries is referenced by each relevant area,
-// but neither names nor coordinates are duplicated in the directory.
+// A leaf straddling district boundaries is referenced by each relevant area.
+// Only categories that can exceed the page budget need local bounding boxes.
 export function districtDirectory(names) {
   if (names[0] !== '' || new Set(names).size !== names.length) throw Error('Bad district names');
   const provinces = new Map();
@@ -19,16 +19,27 @@ export function districtDirectory(names) {
   function add(kind, page, rows) {
     if (!/^[a-z]+$/.test(kind) || page !== (next.get(kind) ?? 0)) throw Error('Unexpected district leaf');
     next.set(kind, page + 1);
-    for (const [, , , type, id] of rows) {
-      if (type !== kind || !Number.isInteger(id) || id < 0 || id >= areas.length) {
+    for (const [, x, z, type, id] of rows) {
+      if (type !== kind || !Number.isInteger(id) || id < 0 || id >= areas.length ||
+          !Number.isFinite(x) || !Number.isFinite(z)) {
         throw Error('Invalid district row');
       }
       if (!id) continue;
       const district = areas[id];
-      if (!district.has(kind)) district.set(kind, [kind, 0, []]);
+      if (!district.has(kind)) district.set(kind, [kind, 0, [], []]);
       const entry = district.get(kind);
       entry[1]++;
-      if (entry[2].at(-1) !== page) entry[2].push(page);
+      const [, , pages, bounds] = entry;
+      if (pages.at(-1) !== page) {
+        pages.push(page);
+        bounds.push([x, z, x, z]);
+      } else {
+        const box = bounds.at(-1);
+        box[0] = Math.min(box[0], x);
+        box[1] = Math.min(box[1], z);
+        box[2] = Math.max(box[2], x);
+        box[3] = Math.max(box[3], z);
+      }
     }
   }
 
@@ -37,7 +48,8 @@ export function districtDirectory(names) {
     for (const [province, ids] of provinces) {
       let total = 0;
       const rows = ids.map(id => {
-        const entries = [...areas[id].values()];
+        const entries = [...areas[id].values()].map(entry =>
+          entry[2].length > MAX_PAGES ? entry : entry.slice(0, 3));
         const count = entries.reduce((n, entry) => n + entry[1], 0);
         total += count;
         return [id, count, entries];

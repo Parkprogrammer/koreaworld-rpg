@@ -226,7 +226,7 @@ for (const f of walk('public/app-ext')) {
       'access/nearby.js': ['../lookup.js', '../indexing.js', '../place.js', './plan.js'],
       'access/plan.js': [],
       'access/view.js': ['./plan.js', './nearby.js'],
-      'district/directory.js': ['../lookup.js'],
+      'district/directory.js': ['../lookup.js', '../indexing.js'],
       'district/guide.js': ['../place.js', './directory.js'],
     };
     assert.deepEqual(imps, edges[f.slice('public/app-ext/regional/'.length)], f);

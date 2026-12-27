@@ -34,14 +34,18 @@ export async function loadPage(hash, signal, assetUrl) {
 
 const distance = (row, pos) => Math.hypot(row[1] - pos.x, row[2] - pos.z);
 const limit = 14;
-function accept(best, match) {
-  const i = best.findIndex(r => r.score > match.score);
-  if (i < 0) {
-    if (best.length < limit) best.push(match);
-  } else {
-    best.splice(i, 0, match);
-    if (best.length > limit) best.pop();
+function accept(best, row, score) {
+  // Most candidates on a second page lose to the existing shortlist.
+  // Skip allocating them, and keep original order for equal distances.
+  if (best.length === limit && score >= best[limit - 1].score) return;
+  let lo = 0, hi = best.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (score < best[mid].score) hi = mid;
+    else lo = mid + 1;
   }
+  best.splice(lo, 0, { row, score });
+  if (best.length > limit) best.pop();
 }
 
 // Search is explicit. No work while walking, no retained decoded leaves,
@@ -76,7 +80,7 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
         if (!key.startsWith(prefix)) continue;
         if (key !== prefix) score += 1e6;
       }
-      accept(best, { row, score });
+      accept(best, row, score);
     }
   }
   return { rows: best.map(r => r.row), partial, count };

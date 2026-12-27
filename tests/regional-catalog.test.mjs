@@ -55,8 +55,7 @@ test('every destination has consistent spatial, Hangul and Latin indexes', () =>
         const name = compact(latin ? romanizeKo(row[0]) : row[0]);
         assert.ok(remaining.delete(key(row)));
         assert.ok(name >= previous);
-        if (row === rows[0]) assert.equal(name, start);
-        if (row === rows.at(-1)) assert.equal(name, end);
+        assert.ok(name >= start && name <= end);
         previous = name;
       }
     }

@@ -3,6 +3,9 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync, unlinkSync } from 
 import { districtDirectory } from './districts.mjs';
 import { loadAreas } from './areas.mjs';
 import { portal } from './portal.mjs';
+import { outdoors } from './outdoors.mjs';
+import { monuments } from './monuments.mjs';
+import { stations } from './stations.mjs';
 import { attractions } from './attractions.mjs';
 import { nature } from './nature.mjs';
 import { culture } from './culture.mjs';
@@ -46,7 +49,7 @@ const directory = districtDirectory(areas.names);
 const groups = new Map();
 const sources = {};
 const seen = new Set();
-for (const provider of [nature, culture, schools, community, transit, portal, attractions]) {
+for (const provider of [nature, culture, schools, community, transit, portal, attractions, outdoors, stations, () => monuments(areas)]) {
   for await (const { name, x, z, kind, source } of provider()) {
     if (!Number.isFinite(x) || !Number.isFinite(z) || !/^[a-z]+$/.test(kind) ||
         !name || name.length > 100 || /[<>\p{Cc}\p{Cf}]/u.test(name)) throw Error('Invalid ' + kind + ': ' + name);
@@ -73,7 +76,9 @@ function index(partition, kind) {
 
 const nearby = {};
 for (const [kind, rows] of groups) {
-  nearby[kind] = index(emit => spatialLeaves(rows, emit), kind);
+  // Compare both median cuts for rural schools at the largest trip radius.
+  const radius = kind === 'school' ? 30000 : 0;
+  nearby[kind] = index(emit => spatialLeaves(rows, emit, radius), kind);
   console.log(kind, rows.length, sources[kind]);
 }
 const all = [...groups.values()].flat();
