@@ -2,6 +2,7 @@
 // 틀린 보기가 정답일 수 없음, 굽기 확인, 화면(배너 뒤 열림, 키 1/2/3 와 Esc, 20 s 넘김, 도시마다 한 번, 그만 보기와 다시 켜기, 보상), 영어 화면
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { townHalls } from '../scripts/journey/heritage.mjs';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
@@ -42,7 +43,12 @@ for (const c of CITY_DATA.cities) {
       assert.equal(a, sidoFull.get(c.id));
       // 원본 korea-atlas regions 의 시도와 같음(도시 id 앞부분)
       const inAtlas = ATLAS.regions.some(r => r[0] === c.id.split(' ')[0] && c.id.endsWith(' ' + r[1].split(/[\s,]/)[0]));
-      if (!inAtlas) assert.ok(units.some(u => u.short.slice(0, 2) + ' ' + u.name === c.id && u.lat === c.lat && u.lon === c.lon), 'municipality ' + c.id);
+      if (!inAtlas) {
+        const unit = units.find(u => u.short.slice(0, 2) + ' ' + u.name === c.id);
+        assert.ok(unit, 'municipality ' + c.id);
+        const point = townHalls.get(c.id)?.slice(1) ?? [unit.lat, unit.lon];
+        assert.deepEqual([c.lat, c.lon], point, 'arrival point ' + c.id);
+      }
       for (const w of wrong) assert.notEqual(w, a);
     } else if (q.kind === 'pop') {
       assert.equal(a, `${QUIZ_DATA.metroPop.findIndex(m => m[0] === c.id) + 1}위`);
