@@ -1721,7 +1721,8 @@ export function createNpcManager(
         if (slot < 0) continue;
       } else {
         if (low && cr.length >= 7) break;
-        if (cr.length >= CROWD_MAX + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break;
+        // a stall never stands without its seller, also where a regional market street is over the usual number
+        if (cr.length >= (e.i.startsWith('vd:street') ? max(crMax, CROWD_MAX) : CROWD_MAX) + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break;
         // One id is one person. A second entry with the same id found the first one's citizen below and listed it again
         if (keptCr.has(e.i)) continue;
       }
