@@ -21,12 +21,18 @@ assert.ok(mesh.isMesh && !mesh.children.length && mesh.material.vertexColors && 
 assert.ok(readers.size<=220 && g.index.count/3<=8500 && solids.length<=170);
 assert.ok(g.index.array.byteLength+Object.values(g.attributes).reduce((n,t)=>n+t.array.byteLength,0)<430000);
 mesh.updateMatrixWorld();
+const banks=[0,0];
 for(let i=0;i<g.index.count;i+=3) {
   const [a,b,c]=[0,1,2].map(k=>new THREE.Vector3().fromBufferAttribute(position,g.index.getX(i+k)));
   const n=new THREE.Vector3().fromBufferAttribute(normal,g.index.getX(i));
+  // Both exposed ends of the fields need a sloping stone base. Only
+  // count tall faces, never the narrow lip above the grass.
+  const span=Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y);
+  if (span>1.4 && Math.abs(n.x)>.9 && n.y>.03) banks[n.x>0 ? 1 : 0]++;
   const v=b.sub(a).cross(c.sub(a));
   assert.ok(v.length()>1e-5 && v.normalize().dot(n)>.99 && n.y>=0);
 }
+assert.ok(banks.every(n=>n>100));
 const {floors,walls}=surfaces({x,z},solids,axis);
 assert.equal(walls.length,0);
 const coll=new ChunkCollider(),decks=coll.solids=createSolids(),deck=decks.add(floors);

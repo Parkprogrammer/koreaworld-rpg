@@ -161,7 +161,7 @@ export function build({THREE,x,z,height}) {
     }
     const next=h===a?b:a;
     const start=h.top-.08;
-    const end=start-min(1.1,(h.top-next.top)*.58);
+    const end=start-min(.22,(h.top-next.top)*.22);
     const at=(t,y)=>[a.u,y,mix(h.v,next.v,t)];
     const seam=t=>at(t,mix(start,end,t));
     function wall(l,r,L,R,color) {
@@ -172,10 +172,19 @@ export function build({THREE,x,z,height}) {
       const [t,y]=rim[i-1],[u,v]=rim[i];
       wall(at(t,h.top+y),at(u,h.top+v),seam(t),seam(u),stone[floor(i/2)]);
     }
+    // Batter the dry stone below the cap. Each foot stays buried and
+    // the visible lean is bounded by the clearance beside the lane.
+    const spread=min(.46,.36/(h.top-min(h.h,next.h)+.21))*(h===a?1:-1);
+    const toe=t=>[a.u+spread*(mix(start,end,t)-foot),foot,mix(h.v,next.v,t)];
+    for (const t of [0,1]) {
+      const A=seam(t), B=toe(t), D=at(t,foot);
+      if (t===(h===a?1:0)) face(A,D,B,B,stone[1]);
+      else face(A,B,D,D,stone[3]);
+    }
     const n=1+floor(abs(a.v-b.v)/2);
     for(let i=0;i<n;i++) {
       const l=i/n,r=(i+1)/n;
-      wall(seam(l),seam(r),at(l,foot),at(r,foot),stone[(i+4)%stone.length]);
+      wall(seam(l),seam(r),toe(l),toe(r),stone[(i+4)%stone.length]);
     }
   }
 
