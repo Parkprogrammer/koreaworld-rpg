@@ -35,37 +35,85 @@ const spent = (...lists) => { for (const a of lists) if (a && a.buffer.byteLengt
 function* soften(a, n, times) {
   const t = new Float32Array(n);
   for (let p = 0; p < times; p++) {
-    for (let j = 0; j < n; j++) { const o = j * n; let l = a[o]; for (let i = 0; i < n; i++) { const c = a[o + i], r = a[o + min(n - 1, i + 1)]; a[o + i] = (l + 2 * c + r) * .25; l = c; } }
+    for (let j = 0; j < n; j++) {
+      const o = j * n;
+      let l = a[o];
+      for (let i = 0; i < n; i++) {
+        const c = a[o + i], r = a[o + min(n - 1, i + 1)];
+        a[o + i] = (l + 2 * c + r) * .25;
+        l = c;
+      }
+      if ((j & 63) === 63 && j + 1 < n) yield;
+    }
     yield;
     t.set(a.subarray(0, n));
-    for (let j = 0; j < n; j++) { const o = j * n, d = j < n - 1 ? o + n : o; for (let i = 0; i < n; i++) { const c = a[o + i]; a[o + i] = (t[i] + 2 * c + a[d + i]) * .25; t[i] = c; } }
+    for (let j = 0; j < n; j++) {
+      const o = j * n, d = j < n - 1 ? o + n : o;
+      for (let i = 0; i < n; i++) {
+        const c = a[o + i];
+        a[o + i] = (t[i] + 2 * c + a[d + i]) * .25;
+        t[i] = c;
+      }
+      if ((j & 63) === 63 && j + 1 < n) yield;
+    }
     yield;
   }
 }
 /** Signed distance in cells to the line where `wet` (0 to 1) passes one half, and the index of the cell that line runs by. Water is positive. */
 export function* shoreline(wet, n) {
   const px = new Float32Array(n * n).fill(1e6), pz = new Float32Array(n * n).fill(1e6), near = new Int32Array(n * n).fill(-1);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const q = j * n + i, v = wet[q] - .5, r = i < n - 1 ? wet[q + 1] - .5 : v, d = j < n - 1 ? wet[q + n] - .5 : v;
-    const put = (k, x, z, a, b) => { if (hypot(x - a, z - b) < hypot(px[k] - a, pz[k] - b)) { px[k] = x; pz[k] = z; near[k] = k; } };
-    if (v * r < 0) { const t = v / (v - r); put(q, i + t, j, i, j); put(q + 1, i + t, j, i + 1, j); }
-    if (v * d < 0) { const t = v / (v - d); put(q, i, j + t, i, j); put(q + n, i, j + t, i, j + 1); }
+  // Coordinates are bounded by the map. Compare squared distances and
+  // only take a square root when emitting the signed field.
+  let coast = false;
+  function put(k, x, z, a, b) {
+    const dx = x - a, dz = z - b, cx = px[k] - a, cz = pz[k] - b;
+    if (dx * dx + dz * dz < cx * cx + cz * cz) {
+      px[k] = x; pz[k] = z; near[k] = k;
+      coast = true;
+    }
   }
-  yield;
-  const take = (q, k, i, j) => { if (near[k] < 0) return; const a = px[k] - i, b = pz[k] - j, c = px[q] - i, d = pz[q] - j; if (a * a + b * b < c * c + d * d) { px[q] = px[k]; pz[q] = pz[k]; near[q] = near[k]; } };
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const q = j * n + i, v = wet[q] - .5, r = i < n - 1 ? wet[q + 1] - .5 : v, d = j < n - 1 ? wet[q + n] - .5 : v;
+      if (v * r < 0) { const t = v / (v - r); put(q, i + t, j, i, j); put(q + 1, i + t, j, i + 1, j); }
+      if (v * d < 0) { const t = v / (v - d); put(q, i, j + t, i, j); put(q + n, i, j + t, i, j + 1); }
+    }
+    if ((j & 31) === 31) yield;
+  }
+  // Nothing to propagate on open water or inland. Retain the sign of
+  // individual cells even on a threshold plateau with no crossings.
+  if (!coast) {
+    spent(pz);
+    for (let q = 0; q < px.length; q++) if (wet[q] < .5) px[q] = -1e6;
+    return { dist: px, near };
+  }
+  function take(q, k, i, j) {
+    const source = near[k];
+    if (source < 0 || source === near[q]) return;
+    const a = px[k] - i, b = pz[k] - j, c = px[q] - i, d = pz[q] - j;
+    if (a * a + b * b < c * c + d * d) {
+      px[q] = px[k]; pz[q] = pz[k]; near[q] = source;
+    }
+  }
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) { const q = j * n + i; if (i) take(q, q - 1, i, j); if (j) { take(q, q - n, i, j); if (i) take(q, q - n - 1, i, j); if (i < n - 1) take(q, q - n + 1, i, j); } }
     for (let i = n - 2; i >= 0; i--) take(j * n + i, j * n + i + 1, i, j);
-    if ((j & 63) === 63) yield;
+    if ((j & 15) === 15) yield;
   }
   for (let j = n - 1; j >= 0; j--) {
     for (let i = n - 1; i >= 0; i--) { const q = j * n + i; if (i < n - 1) take(q, q + 1, i, j); if (j < n - 1) { take(q, q + n, i, j); if (i) take(q, q + n - 1, i, j); if (i < n - 1) take(q, q + n + 1, i, j); } }
     for (let i = 1; i < n; i++) take(j * n + i, j * n + i - 1, i, j);
-    if ((j & 63) === 0) yield;
+    if ((j & 15) === 0) yield;
   }
   const dist = px;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i, d = near[q] < 0 ? 1e6 : hypot(px[q] - i, pz[q] - j); dist[q] = wet[q] >= .5 ? d : -d; }
-  yield;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const q = j * n + i, a = px[q] - i, b = pz[q] - j;
+      const d = near[q] < 0 ? 1e6 : Math.sqrt(a * a + b * b);
+      dist[q] = wet[q] >= .5 ? d : -d;
+    }
+    if ((j & 31) === 31) yield;
+  }
   spent(pz);
   return { dist, near };
 }
@@ -89,7 +137,15 @@ export function* seaMap(px, pz, cover, land, data, place = null) {
   const wide = new Float32Array(M * M);
   let any = 0;
   for (let j = 0; j < M; j++) {
-    for (let i = 0; i < M; i++) { let k = 0; for (const [a, b] of [[-32, -32], [32, -32], [-32, 32], [32, 32]]) k += land(WX + i * WIDE + a, WZ + j * WIDE + b) === 1; wide[j * M + i] = k / 4; any += k; }
+    const z = WZ + j * WIDE;
+    for (let i = 0; i < M; i++) {
+      // Four subcell samples without allocating a list of offsets per cell.
+      const x = WX + i * WIDE;
+      const k = (land(x - 32, z - 32) === 1) + (land(x + 32, z - 32) === 1)
+              + (land(x - 32, z + 32) === 1) + (land(x + 32, z + 32) === 1);
+      wide[j * M + i] = k / 4;
+      any += k;
+    }
     if ((j & 15) === 15) yield;
   }
   if (!any) { spent(wide); return null; }
@@ -133,7 +189,9 @@ export function* seaMap(px, pz, cover, land, data, place = null) {
     const m = near[q];
     if (m >= 0) { if (dist[q] > -5) { const s = spot(m); surge[q] = max(s[0], step(25, 60, dist[q])); sand[q] = s[1]; } }
     else surge[q] = wet[q];
-    if (n > 1500) { n = 0; yield; }
+    // Long runs on the same shore can hit the cache all the way across
+    // the map. Bound the slice by pixels as well as by newly sampled spots.
+    if (n > 600 || (q & 8191) === 8191) { n = 0; yield; }
   }
   // Sea or river is decided on the water side of the shore and carried a few cells inland for the run-up.
   // No more shore types are sampled. Reuse the two byte grids for this binary flood fill.
@@ -142,7 +200,10 @@ export function* seaMap(px, pz, cover, land, data, place = null) {
   spent(near);
   for (let k = 0; k < 4; k++) {
     was.set(open);
-    for (let q = N + 1; q < N * N - N - 1; q++) if (wet[q] < .5 && !was[q]) open[q] = max(was[q - 1], was[q + 1], was[q - N], was[q + N]);
+    for (let q = N + 1; q < N * N - N - 1; q++) {
+      if (wet[q] < .5 && !was[q]) open[q] = max(was[q - 1], was[q + 1], was[q - N], was[q + N]);
+      if ((q & 32767) === 32767) yield;
+    }
     yield;
   }
   spent(wet, was);
@@ -164,13 +225,14 @@ export function* seaMap(px, pz, cover, land, data, place = null) {
       const u = clamp(i / 8 - .5, 0, B - 1.001), a = floor(u), s = u - a, o = b * B + a;
       sand[q] += ((sum[o] * (1 - s) + sum[o + 1] * s) * (1 - t) + (sum[o + B] * (1 - s) + sum[o + B + 1] * s) * t - sand[q]) * k;
     }
+    if ((j & 31) === 31) yield;
   }
-  yield;
   // Inland maps return above. The caller keeps its own picture if provided.
   if (data === undefined) data = new Uint8Array(N * (N + M) * 4);
   for (let q = 0; q < N * N; q++) {
     const o = q * 4;
     data[o] = clamp(round((dist[q] * CELL + 24) * 2), 0, 255); data[o + 1] = clamp(surge[q], 0, 1) * 255; data[o + 2] = clamp(sand[q], 0, 1) * 255; data[o + 3] = open[q] * 255;
+    if ((q & 16383) === 16383) yield;
   }
   spent(surge, open, sum, num);
   yield;
