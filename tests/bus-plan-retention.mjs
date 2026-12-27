@@ -7,7 +7,10 @@ import { setImmediate as settle } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 if (!globalThis.gc) {
-  const run = spawnSync(process.execPath, ['--expose-gc', fileURLToPath(import.meta.url)], { stdio: 'inherit' });
+  // V8 12 (Node 22) can keep planSteps' context in the background
+  // compiler's IdentityMap across collections. Compile synchronously so
+  // the weak references measure only what the running service retains.
+  const run = spawnSync(process.execPath, ['--expose-gc', '--no-concurrent-recompilation', fileURLToPath(import.meta.url)], { stdio: 'inherit' });
   if (run.error) throw run.error;
   process.exit(run.status ?? 1);
 }
