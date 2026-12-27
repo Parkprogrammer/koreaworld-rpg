@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import * as T from 'three';
+// Match the exports actually passed to createHanWater by src/lazy-entry.js.
+import * as T from '../src/three-ns.js';
 import {heightAt} from '../scripts/bake-props.mjs';
 import cells from '../public/hanriver/yeouido-grid-data.js';
 import {tileHeight} from '../public/hanriver/yeouido-grid.js';

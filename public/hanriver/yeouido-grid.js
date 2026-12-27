@@ -1,3 +1,4 @@
+import earcut from '../app-ext/earcut.js';
 import cells from './yeouido-grid-data.js';
 
 // Coordinates inside a 50 m tile are stored in centimetres. Heights are the
@@ -16,12 +17,20 @@ export function tileHeight(h,x,z){
 }
 const colors=[0x79924f,0x92aa55,0x58783f,0x777a79,0x529371,0xc6beb1,0x9e5749,0xaaa499,0xffdf83,0xfff9e4,0xe2dace,0xc9c8be,0x65686a,0xb4d8e6,0xf3bf35,0x4aaec4,0xf0eddc,0xbba383,0xd5ad83,0xab977c,0x838383,0xf8f6ea,0x87a557,0xb05b4d,0xf4c94e,0xf1eee2,0x866344,0xbab5aa,0x98958f,0x666969,0xeee6d9,0xbeb9ac,0xbeb6a4,0x666969,0xf9f9eb,0xe9b73e,0x66676a,0xb8b5aa,0xf3ba26,0xf4f3eb,0xfaf9ed];
 const lift=[.012,.025,.027,.037,.042,.067,.079,.084,.094,.151,.096,.113,.087,.095,.137,.106,.113,.091,.071,.07,.078,.061,.065,.101,.115,.114,.084,.074,.075,.09,.102,.105,.099,.041,.162,.176,.135,.139,.155,.154,.159];
+function area(ring){
+  let p=ring.at(-1),sum=0;
+  for(const q of ring){sum+=p.x*q.y-q.x*p.y;p=q;}
+  return sum*.5;
+}
 function cut(ring,dist){
   const out=[];
   let p=ring.at(-1);
   for(const q of ring){
     const a=dist(p),b=dist(q);
-    if((a<0)!==(b<0))out.push(p.clone().lerp(q,a/(a-b)));
+    if((a<0)!==(b<0)){
+      const t=a/(a-b);
+      out.push({x:p.x+t*(q.x-p.x),y:p.y+t*(q.y-p.y)});
+    }
     if(b>=0)out.push(q);
     p=q;
   }
@@ -29,7 +38,7 @@ function cut(ring,dist){
 }
 // Intersect each terrain triangle with survey-aligned bands, including the riser.
 // Only the footprint is surveyed. Tread heights and nosings are illustrative.
-function terraces(T,g,poly,h,tx,tz,kind,axis){
+function terraces(g,poly,h,tx,tz,kind,axis){
   const stand=kind===32;
   const step=axis?(stand?.92:.42):(stand?.265:.145);
   const base=p=>tileHeight(h,p.x,p.y);
@@ -41,7 +50,7 @@ function terraces(T,g,poly,h,tx,tz,kind,axis){
   for(let i=Math.floor(Math.min(...heights)/step);i<=last;i++){
     const a=i*step,b=a+step;
     const tread=cut(cut(poly,p=>y(p)-a),p=>b-y(p));
-    if(tread.length<3||Math.abs(T.ShapeUtils.area(tread))<.00001)continue;
+    if(tread.length<3||Math.abs(area(tread))<.00001)continue;
     const top=b;
     g.face(tread.map(p=>world(p,top)),i%2?colors[kind]:kind===32?0xcac4b8:0xc7c3b9);
     for(let j=0;j<tread.length;j++){
@@ -53,16 +62,24 @@ function terraces(T,g,poly,h,tx,tz,kind,axis){
     }
   }
 }
-function paving(T,g,[tx,tz,h,polys,,,,axes]){
+function paving(g,[tx,tz,h,polys,,,,axes]){
   for(const [index,[kind,,...loops]] of polys.entries()){
-    const rings=loops.map(coords=>{
-      const pts=[];
-      for(let i=0;i<coords.length;i+=2)pts.push(new T.Vector2(coords[i]/100,coords[i+1]/100));
-      return pts;
-    });
-    const indices=T.ShapeUtils.triangulateShape(rings[0],rings.slice(1)),points=rings.flat();
-    for(const tri of indices){
-      const vertices=tri.map(i=>points[i]);
+    // The game's slim Three namespace omits ShapeUtils. Use the same
+    // hole-aware earcut as the regional terrain, including islands.
+    const flat=[],holes=[],points=[];
+    for(const coords of loops){
+      if(points.length)holes.push(points.length);
+      let end=coords.length;
+      if(end>2 && coords[0]===coords[end-2] && coords[1]===coords[end-1])end-=2;
+      for(let i=0;i<end;i+=2){
+        const x=coords[i]/100,y=coords[i+1]/100;
+        flat.push(x,y);
+        points.push({x,y});
+      }
+    }
+    const indices=earcut(flat,holes);
+    for(let i=0;i<indices.length;i+=3){
+      const vertices=[points[indices[i]],points[indices[i+1]],points[indices[i+2]]];
       const xs=vertices.map(p=>p.x),zs=vertices.map(p=>p.y);
       const right=Math.max(...xs),bottom=Math.max(...zs);
       // Split at both DEM axes and the diagonal. A long thin cycleway can
@@ -75,8 +92,8 @@ function paving(T,g,[tx,tz,h,polys,,,,axes]){
           const rect=cut(cut(strip,p=>p.y-z),p=>z+step-p.y);
           for(const sign of [-1,1]){
             const poly=cut(rect,p=>sign*(p.x+p.y-x-z-step));
-            if(poly.length<3||Math.abs(T.ShapeUtils.area(poly))<.00001)continue;
-            if(kind===31||kind===32){terraces(T,g,poly,h,tx,tz,kind,axes?.[index]);continue;}
+            if(poly.length<3||Math.abs(area(poly))<.00001)continue;
+            if(kind===31||kind===32){terraces(g,poly,h,tx,tz,kind,axes?.[index]);continue;}
             g.face(poly.map(p=>[tx*50+p.x,kind===17?Math.max(4.08,tileHeight(h,p.x,p.y)+.06):tileHeight(h,p.x,p.y)+lift[kind],tz*50+p.y]),colors[kind]);
           }
         }
@@ -332,7 +349,7 @@ export function buildGrid(T,scene,tools,grove,existing,getMeter){
   function build(group){
     const m=tools.batch(T,scene,'grid-'+group.id,g=>{
       for(const cell of group.cells){
-        paving(T,g,cell);
+        paving(g,cell);
         const [x,z,h,,marks,rail]=cell;
         const point=(u,v)=>[x*50+u/100,tileHeight(h,u/100,v/100),z*50+v/100];
         for(const [k,u,v,a,length,end] of marks){
