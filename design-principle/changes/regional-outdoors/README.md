@@ -2,7 +2,7 @@
 
 | | Before | After |
 |---|---|---|
-| Git | 3a56e4322e2bd88f2c0accfca2f993e42fd8a9b3 | 23a0549cc5d4bdbb052882999da109a7f19dc4c3 |
+| Git | 3a56e4322e2bd88f2c0accfca2f993e42fd8a9b3 | 319b809ed4f078a110fd7cacc6f5192dd131567d |
 | Search | [PC](pc-before.png) / [Mobile](mobile-before.png) | [PC](pc-after.png) / [Mobile](mobile-after.png) |
 | Routes | [PC](routes/pc-before.png) / [Mobile](routes/mobile-before.png) | [PC](routes/pc-after.png) / [Mobile](routes/mobile-after.png) |
 | Course | [PC](course/pc-before.png) / [Mobile](course/mobile-before.png) | [PC](course/pc-after.png) / [Mobile](course/mobile-after.png) |
