@@ -18,12 +18,12 @@ export function installConversations({origin,budget,cues}) {
   const rise=x=>(x=clamp(x),x*x*(3-2*x));
   const beat=(age,at,length)=>rise(1-Math.abs((age-at)*2/length-1));
   const envelope=(age,length,fade)=>rise(age/fade)*rise((length-age)/fade);
-  const blocked=a=>a.ab || a.sit || a.kdT>0 || a.shv || a._crossWalk || a.xg || a.re ||
-    a.specT>0 || a.dgT>0 || a.fell || a._escort ||
+  const blocked=(a,joining)=>a.ab || a.sit || a.kdT>0 || a.shv || a.re ||
+    a.specT>0 || a.dgT>0 || a.fell || !joining && (a._crossWalk || a.xg || a._escort) ||
     a.st?.loud && a.st.scene!=='child' && a.st.scene!=='elder' ||
     // habits.js suspends screen and call walk styles during a street scene.
     a.hl || a.wsPh && !a.st?.scene || a.gesture && a.gesture!=='none' || a.gaitMode===2 ||
-    (a.gaitMode<0 && a.gaitMode!==-3) || globalThis.__koopDetail?.alert?.(a);
+    (a.gaitMode<0 && a.gaitMode!==-3) || globalThis.__koopDetail?.alert?.(a,joining);
   // Respect the original hand assignments in people/habits.js. A briefcase
   // or cane leaves the left hand free, a cup or shopping bag the right.
   const both=new Set(['talk_both','give','take','think','surprise','hips','cheer',
@@ -37,26 +37,72 @@ export function installConversations({origin,budget,cues}) {
     return right && left ? 2 : right ? 1 : left ? -1 : 0;
   };
   const distance=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
-  let past=new WeakMap(),requests=new WeakMap(),previous,previousFrame;
+  let past=new WeakMap(),requests=new WeakMap(),grips=new WeakMap(),previous,previousFrame;
   globalThis.__koopConversations=(viewer,owner,frame)=>{
     if (!viewer || owner!==previous || frame<previousFrame) {
-      past=new WeakMap();requests=new WeakMap();
+      past=new WeakMap();requests=new WeakMap();grips=new WeakMap();
     }
     previous=owner;previousFrame=frame;
     if (!viewer) return;
     const cast=new Map();
+    let walkers;
     const so=globalThis.__seoulsim?.so;
     function observe(a,face) {
-      if (!(a.st?.peer || a._cp || a.drunk || a.grT>0 || a.talkT>0 || past.has(a)) ||
+      const joining=a.hH && (a.hih || a.hihK?.hih) && !a.st;
+      if (!(joining || a.st?.peer || a._cp || a.drunk || a.grT>0 || a.talkT>0 || past.has(a)) ||
           !a.npc?.uuid || a.npc.uuid===owner || !(distance(a,viewer)<radius*radius) ||
-          !(Math.abs(a.y-viewer.y)<2) || blocked(a)) {
+          !(Math.abs(a.y-viewer.y)<2) || blocked(a,joining)) {
         past.delete(a);
         return;
       }
       const t=Number.isFinite(so?.t)?so.t:face[4];
+      if (joining) {
+        if (a.strl || a.trl || a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip ||
+            a._umb || a.task || a.gaitMode<0 || a.fadeMode<0 || a.fadeWeight && a.fadeMode===2 ||
+            a.wv>0 || (a.hih ? a.carry || a.snack : a.smk || a._dog || a.activity==='dog_walk')) {
+          past.delete(a);
+          return;
+        }
+        const row={face,t};
+        (walkers??=new Map()).set(a,row);
+        // Preserve an ongoing conversation, except when looking for traffic.
+        if ((a._cp || a.talkT>0 || past.has(a)) && !blocked(a)) cast.set(a,row);
+        else past.delete(a);
+        return;
+      }
       const job=a.st?.scene && a.act;
       if (job && typeof job==='object' && !requests.has(job)) requests.set(job,t);
       cast.set(a,{face,t});
+    }
+    // npc.js chooses the two walkers and computes the same grip once
+    // per actor. They may have stepped at slightly different times.
+    function holdHands(out,point) {
+      for (const [a,row] of walkers) {
+        const {face,t}=row;
+        const b=a.hihK,peer=walkers.get(b);
+        if (a.hih || !peer || !b.hih || (b.cmp || b.npc.guardianUuid)!==a.npc.uuid ||
+            a.npc.uuid===b.npc.uuid || !(Math.abs(a.y-b.y)<.24)) continue;
+        const p=a.hH,q=b.hH;
+        if (!(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<.22)) continue;
+        const dx=b.x-a.x,dz=b.z-a.z,c=Math.cos(a.yaw),s=Math.sin(a.yaw);
+        const across=dx*c-dz*s,along=dx*s+dz*c;
+        const close=rise((across-.16)/.18)*rise((.88-across)/.27)*
+          rise((.6-Math.abs(along))/.26)*rise((Math.cos(b.yaw-a.yaw)-.35)/.52);
+        if (!(close>0)) continue;
+        let grip=grips.get(a);
+        if (!grip || grip.leader!==a.npc || grip.follower!==b.npc || t<grip.t || t-grip.t>.3) {
+          grip={leader:a.npc,follower:b.npc,start:t};
+          grips.set(a,grip);
+        }
+        grip.t=t;
+        const w=close*rise((t-grip.start)/.32);
+        if (!(w>.01)) continue;
+        const [x,y,z]=point((p.x+q.x)/2,(p.y+q.y)/2,(p.z+q.z)/2);
+        const i=face[0],j=peer.face[0],range=Math.max(distance(a,viewer),distance(b,viewer));
+        row.grip=[i,cues.reach[0],-1,0,w,0,0,j,x,y,z];
+        peer.grip=[j,cues.reach[0],1,0,w,0,0,i,x,y,z];
+        out.push({range,action:row.grip},{range,action:peer.grip});
+      }
     }
     function paired(a,b,range) {
       if (!cast.has(a) || !cast.has(b) || a===b || a.npc.uuid===b.npc.uuid ||
@@ -402,9 +448,9 @@ export function installConversations({origin,budget,cues}) {
         return request;
       }
     }
-    return {observe,finish(seen) {
-      if (!cast.size) return;
-      turns();
+    return {observe,finish(seen,point) {
+      if (!cast.size && !walkers) return;
+      if (cast.size) turns();
       // After the photographer leaves, only the companion still has a
       // reference to the owner who is showing them the picture.
       for (const a of cast.keys()) {
@@ -425,9 +471,18 @@ export function installConversations({origin,budget,cues}) {
         }
       }
       const out=[];
+      if (walkers) holdHands(out,point);
       for (const [a,row] of cast) {
         const action=project(a,row,seen);
-        if (action) out.push({action,greeting:row.greeting,range:distance(a,viewer)});
+        if (!action) continue;
+        if (!row.grip) out.push({action,greeting:row.greeting,range:distance(a,viewer)});
+        else {
+          row.grip[5]=action[5];
+          row.grip[6]=action[6];
+          const busy=a.hih ? a.sbg || a.smk || a._dog || a.activity==='dog_walk' : a.carry || a.snack;
+          if (!busy && action[6] && row.turn?.speaking)
+            row.grip[3]=1.6*row.turn.age/row.turn.length;
+        }
       }
       if (!out.length) return;
       const group=out.sort((a,b)=>a.range-b.range).slice(0,limit);
@@ -444,6 +499,8 @@ export function installConversations({origin,budget,cues}) {
       // The distance cap can split a pair. Never transfer to a culled
       // hand, or to an unrelated person who reused the same actor slot.
       return selected.filter((action,i)=>{
+        if (action.length===11)
+          return selected.some(g=>g.length===11 && g[0]===action[7] && g[7]===action[0]);
         if (action.length!==8 || action[1]===cues.reach[0] || group[i].greeting) return true;
         const other=action[1]===cues.give[0]?cues.take[0]:cues.give[0];
         if (selected.some(g=>g[0]===action[7] && g[7]===action[0] && g[1]===other && g[3]===action[3])) return true;

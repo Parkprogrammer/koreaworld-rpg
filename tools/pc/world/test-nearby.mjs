@@ -178,6 +178,38 @@ try {
   assert.deepEqual(link.write(close,4,channel.motion),link.write({...close,gestures:small},4,channel.motion));
   close.actors[1][6]-=Math.PI;
   assert.deepEqual(link.write(close,4,channel.motion),hug,'reach the same spots after turning back');
+  // Follow both hands over a full stride, changing heading and the
+  // follower's height. The original game writes the grip in metres.
+  function walk(child,k) {
+    const yaw=k*Math.PI/8,c=Math.cos(yaw),s=Math.sin(yaw);
+    const points=pair.map((p,i)=>({...p,arch:i && child?'kr-child-girl':p.arch,
+      x:1+i*(.42*c-.12*s),z:1-i*(.42*s+.12*c),yaw,gaitMode:1,p:(k+.4+i*7)/16}));
+    const f=worldFrame({...game,npc:{active:points}});
+    f.gestures=points.map((_,i)=>[i,cues.reach[0],i?1:-1,0,1,0,0,1-i,1+.23*c,12.72,1-.23*s]);
+    return f;
+  }
+  for (const child of [false,true]) for (let k=0;k<16;k++)
+    save((child?'HoldingChild':'Holding')+k+'.kxl',link.write(walk(child,k),4));
+  const walking=walk(false,3);
+  walking.near=both.near.map(([i,slot,rev])=>[i,slot,rev,walking.actors[i][0]]);
+  const held=link.write(walking,4,channel.motion);
+  assert.equal(held.length,link.write({...walking,gestures:undefined},4).length+8+2*1320);
+  assert.ok(held.includes('GST1') && !held.includes('GST2'));
+  const speaking=structuredClone(walking);
+  speaking.gestures[0][3]=.8;
+  const speakingHands=link.write(speaking,4,channel.motion);
+  const bodyAt=held.indexOf('GST1')+8+24;
+  const arm=(bytes,i)=>bytes.subarray(bodyAt+96*i,bodyAt+96*(i+1));
+  assert.deepEqual(arm(speakingHands,0),arm(held,0),'keep the handhold steady');
+  assert.notDeepEqual(arm(speakingHands,1),arm(held,1),'only the outside arm gestures');
+  assert.throws(()=>gestureBlock({...walking,gestures:walking.gestures.slice(0,1)}),/Unpaired walking hands/);
+  const broken=structuredClone(walking);
+  broken.gestures[0][10]+=.5;
+  assert.throws(()=>gestureBlock(broken),/Unpaired walking hands/);
+  broken.gestures[1][10]+=.5;
+  assert.deepEqual(link.write(broken,4,channel.motion),link.write({...broken,gestures:undefined},4),
+    'release both hands if only one can reach');
+  assert.deepEqual(link.write(walking,4,channel.motion),held,'same step after a release');
   // One of the two helpers may be out of view. The other hand follows
   // the supported person's walk samples, even as the helper stands still.
   const steady=structuredClone(greeting);

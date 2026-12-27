@@ -103,6 +103,18 @@ try {
   actors(v,w);walk=sample(38,true);
   assert.deepEqual(hands(walk),[0],'the reply survives reordering');
   assert.equal(byIndex(walk,0)[2],-1);
+  // Gripping a hand should not silence a walk-and-talk or remove the
+  // glance at the current speaker. Use the ongoing reply from the game.
+  v.x=w.x+.42;v.z=w.z-.12;v.cmp=w.npc.uuid;v.hih=true;w.hihK=v;
+  w.hH=v.hH={x:w.x+.23,y:.72,z:w.z};
+  const linked=sample(9);
+  assert.deepEqual(hands(linked),[0,1]);
+  assert.ok(linked.gestures.every(a=>a.length===11));
+  assert.ok(linked.gestures[0][6]>.05 && linked.gestures[1][6]===0,'keep the reply');
+  assert.ok(linked.gestures[0][3]>0 && linked.gestures[1][3]===0,'gesture with the outside hand');
+  assert.ok(linked.faces[1][1]>.1,'listener glances across');
+  v.sbg=1;
+  assert.equal(byIndex(step(.05,false),0)[3],0,'keep the outside hand on a bag');
   actors(v);
   assert.equal(step().gestures,undefined,'the companion left');
   sim.tick([],.5);
@@ -399,6 +411,73 @@ try {
     scenes.leave(roster[0]);
     assert.equal(sample(12).gestures,undefined);
   }
+  // npc.js has already chosen who holds hands and written the grip in
+  // world space. A nearby stranger, even in the same lane, is not a partner.
+  for (const child of [false,true]) {
+    const leader=actor(72,0),walker=actor(73,.42),stranger=actor(74,.45);
+    leader._escort=child;leader.hihK=walker;walker.hih=true;
+    for (const a of [leader,walker,stranger]) Object.assign(a,{yaw:0,gaitMode:1,z:2});
+    walker.z=1.88;
+    if (child) {
+      walker.arch='kr-child-girl';walker.npc.guardianUuid=leader.npc.uuid;
+      walker._crossWalk=leader.xg=true;
+    } else walker.cmp=leader.npc.uuid;
+    const grip={x:.23,y:.72,z:2};
+    leader.hH=walker.hH=grip;
+    actors(leader,walker,stranger);
+    const start=step(.05,false);
+    const moving=sample(10);
+    assert.deepEqual(hands(moving),[0,1]);
+    assert.deepEqual(view(),moving);
+    if (child) {
+      leader.lrT=so.t;
+      globalThis.__koopDetail.frame(game.npc,.05);
+      assert.ok(globalThis.__koopDetail.alert(leader));
+      assert.deepEqual(hands(step(.05,false)),[0,1],'keep holding hands while looking both ways');
+    }
+    for (const [i,code,side,,w,,,other,x,y,z] of moving.gestures) {
+      assert.equal(code,cues.reach[0]);
+      assert.deepEqual([other,side,x,y,z],[1-i,i?1:-1,grip.x,grip.y,grip.z]);
+      assert.ok(w>.98 && (byIndex(start,i)?.[4]||0)<.1,'ease into the shared grip');
+    }
+    actors(walker,stranger,leader);
+    const reordered=step(.05,false);
+    assert.deepEqual(reordered.gestures.map(g=>[g[0],g[7]]),[[0,2],[2,0]]);
+    // Same point in a different tile, including a crossing of x=0.
+    for (const p of [leader,walker,stranger,grip,game.st.pos]) { p.x-=.1;p.z+=3000; }
+    const shifted=step(.05,false);
+    assert.ok(Math.abs(shifted.gestures[0][8]-shifted.actors[2][3]-.23)<1e-9);
+    assert.equal(shifted.gestures[1][10],2);
+    for (const p of [leader,walker,stranger,grip,game.st.pos]) { p.x+=.1;p.z-=3000; }
+    walker.soloCanopy=true;
+    assert.equal(step(.05,false).gestures,undefined);
+    delete walker.soloCanopy;
+    walker.yaw=Math.PI;
+    assert.equal(sample(10).gestures,undefined);
+    walker.yaw=0;
+    assert.deepEqual(hands(sample(10)),[0,2]);
+    actors(leader,stranger);
+    assert.equal(step(.05,false).gestures,undefined,'no hand reaching for an absent partner');
+    actors(leader,walker);
+    walker.hH=null;
+    assert.equal(sample(10).gestures,undefined);
+    walker.hH=grip;walker.npc={...walker.npc,guardianUuid:stranger.npc.uuid};walker.cmp=undefined;
+    assert.equal(sample(10).gestures,undefined,'ignore a stale link after reuse');
+  }
+  // Only five of the six nearby slots remain. Keep both hands of the
+  // first two pairs, even if the third pair would straddle the limit.
+  const near=actor(80,0),far=actor(81,4.5);
+  near.z=far.z=3;near.w=far;far.w=near;near.say=true;near.talkT=far.talkT=2;
+  const walkers=Array.from({length:4},(_,k)=>{
+    const a=actor(82+2*k,0),b=actor(83+2*k,.42);
+    a.hihK=b;b.hih=true;b.cmp=a.npc.uuid;
+    a.yaw=b.yaw=0;a.z=b.z=4+k;
+    a.hH=b.hH={x:.23,y:.72,z:a.z};
+    return [a,b];
+  }).flat();
+  actors(near,far,...walkers);
+  const limited=sample(10).gestures;
+  assert.deepEqual(limited.map(g=>g[0]),[0,2,3,4,5]);
   const guests=Array.from({length:30},(_,i)=>actor(100+i,i%2));
   for (let i=0;i<guests.length;i+=2) {
     const [x,y]=guests.slice(i,i+2);

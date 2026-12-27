@@ -19,7 +19,7 @@ const carry={w:1,run:o=>o.fingers(o.side,'phone')};
 function touch(point,side,t,w,scale,fitted) {
   const {x,y,z,palm,height,width,fingers,hand}=point;
   const h=fitted?scale:scale*height,d=fitted?scale:scale*width;
-  const arg={point:[x/d,y/h,z/d],palm,fingers:fingers||[0,1,0],hand:hand||'palm'};
+  const arg={point:[x/d,y/h,z/d],palm,fingers:fingers||[0,1,0],hand:hand||'palm',via:point.via};
   if (point.pole) {
     arg.pole=point.pole;
     return {side,w:Math.min(1,w/.8),run:o=>o.hand(o.side,arg)};
@@ -76,6 +76,8 @@ function solver(bank,rig,fitted) {
     const pose=holding?[{...carry,side:gripSide<0?'L':'R'}]:[];
     if (contact) {
       pose.push(touch(contact,opts.side,t,opts.w,scale,fitted));
+      if (contact.via==='grip' && t>0 && t<1.6)
+        pose.push(at('talk_hand',t,{side:side<0?'R':'L',w:.33*w*Math.sin(t*Math.PI/1.6)**2}));
       if (contact.other) pose.push(touch(contact.other,side<0?'R':'L',t,opts.w,scale,fitted));
     } else if (name) pose.push(at(name,t,opts));
     poser.apply({},pose);
@@ -205,6 +207,30 @@ function shoulderDepth(frame,j,side,readFit,height,estimate=.026) {
   return z>-.1*height && z<.04*height?z-.013:fallback;
 }
 
+// Both walkers must still be able to reach the shared point on this
+// step. Use the same grip and finger direction as people/habits.js.
+function handInHand(frame,rigs,request,width,other) {
+  const [i,code,side,,w,,,j,x,y,z]=request;
+  const a=frame.actors[i],b=frame.actors[j];
+  if (!Number.isInteger(j) || i===j || b?.[1]!=='citizen' || other?.length!==11 ||
+      other[1]!==code || other[2]!==-side || other[4]!==w || other[7]!==i ||
+      other[8]!==x || other[9]!==y || other[10]!==z) throw Error('Unpaired walking hands');
+  if (!(Math.cos(a[6]-b[6])>.32 && Math.abs(a[4]-b[4])<.24)) return;
+  let contact;
+  for (const p of [a,b]) {
+    const k=p===a?side:-side;
+    const [arch,row]=p[2].split('_');
+    const dx=x-p[3],dz=z-p[5],c=Math.cos(p[6]),s=Math.sin(p[6]);
+    const across=dx*c-dz*s,forward=dx*s+dz*c,up=y-p[4],height=p[8];
+    const h=rigs.get(arch)?.height*height;
+    if (!(row<20 && height>=.4 && height<=2 && -k*across>-.03 && -k*across<.53 &&
+          Math.abs(forward)<.48 && up>h*.27 && up<h*.8)) return;
+    if (p===a) contact={x:across,y:up,z:forward,height,width:height*width,
+      palm:[-.9,0,-.3],fingers:[0,-1,.15],hand:'loose',via:'grip'};
+  }
+  return contact;
+}
+
 // The two helpers in a walking group each steady the nearer shoulder
 // blade. Estimate the contact in the supported person's frame, then
 // transform it into the helper's. Keep the elbow behind the two backs.
@@ -242,10 +268,11 @@ export function gestureBlock(frame,bank,rigs,readFit,devices) {
   for (const values of frame.gestures) {
     const [index,code,side,t,w,brow,voice]=values;
     const action=actions[code-1];
+    const joined=values.length===11 && action==='reach';
     const prior=values.length===10 && {name:action==='text'?'selfie':'wave',t:values[8],w:values[9]};
     const held=values.length===9 && values[7]===-1 &&
       (!code?values[8]===side:action==='thumb_up' && side===-1 && values[8]===1);
-    if ((values.length!==7 && values.length!==8 && !held && !prior) || !values.every(Number.isFinite) || !Number.isInteger(index) ||
+    if ((values.length!==7 && values.length!==8 && !held && !prior && !joined) || !values.every(Number.isFinite) || !Number.isInteger(index) ||
         values.length===8 && values[7]===-1 ||
         prior && ((values[7]===-1 ? action!=='wave_small' && action!=='text' : action!=='high_five' && action!=='take') ||
           prior.t<0 || prior.t>6 || prior.w<=0 || prior.w>1) ||
@@ -263,7 +290,10 @@ export function gestureBlock(frame,bank,rigs,readFit,devices) {
     const pass=paired && (action==='give' || action==='take' && other?.[1]!==code);
     const width=frame.faces[cursor][5];
     let contact;
-    if (paired && action==='reach') {
+    if (joined) {
+      contact=handInHand(frame,rigs,values,width,other);
+      if (!contact) continue;
+    } else if (paired && action==='reach') {
       contact=steadyBack(frame,rigs,values,width,readFit);
       if (!contact) continue;
     } else if (pass) {
