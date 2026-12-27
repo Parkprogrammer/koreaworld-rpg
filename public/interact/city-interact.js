@@ -1522,7 +1522,7 @@ export async function createCityInteract(g) {
     } else if (c && !warmKinds.has(J.rooms[c.sk])) {
       const kind = J.rooms[c.sk]; warmKinds.add(kind); warmed = 1;
       idle(async () => {
-        try { const mod = await roomMod; if (!inside && !entering) mod?.buildInterior(g.THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, hour: hourNow(), real: true }).dispose(); } catch {}
+        try { const mod = await roomMod; await mod?.ready?.(kind); if (!inside && !entering) mod?.buildInterior(g.THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, hour: hourNow(), real: true }).dispose(); } catch {}
         warmed = 2;
       });
     }
@@ -1561,6 +1561,7 @@ export async function createCityInteract(g) {
     st.seat = control; prompt.style.display = 'none'; lastPh = null;
     const walked = door.approach(at);
     const [mod, spm] = await Promise.all([roomMod ||= import(new URL('interact/interiors.js', D.baseURI).href + retry), real ? loadPeople() : null, indoor()]);
+    await Promise.race([mod.ready?.(J.rooms[c.sk]), new Promise(f => setTimeout(f, 2500))]);   // chairs and breads from a file; the room does without them
     // A body swap, boarded bus or teleport can precede the first lazy import.
     const gone = () => entering !== mine || mine.cancel || st.mode !== 'walk' || st.home?.active || g.traffic?.()?.riding ||
       hypot(st.pos.x - mine.x, st.pos.z - mine.z) > 7; // entering !== mine: called off on the waiting screen

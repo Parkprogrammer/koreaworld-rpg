@@ -70,14 +70,18 @@ The models `gwanghwamun-square.glb` and `palace-gyeongbokgung.glb` in `public/mo
 
 ### Neighborhood interiors / 동네 가게와 집
 
-The rooms, furnishings, window views and light maps are original KO-OP artwork (CC-BY-SA-4.0). They depict fictional shops and flats. All generators below are under `scripts/blender/`. Shops, restaurants and cafes are drawn at run time by `public/interact/rooms/` and need no file.
+The rooms, furnishings, window views and light maps are original KO-OP artwork (CC-BY-SA-4.0). They depict fictional shops and flats. All generators below are under `scripts/blender/`. Shops, restaurants and cafes are drawn at run time by `public/interact/rooms/`, except for the chairs and baked goods below.
 
-실내와 창밖 거리는 특정 상점이나 집을 본뜨지 않은 창작입니다. 가게, 식당, 카페는 `public/interact/rooms/`가 실행 중에 그리므로 파일이 없습니다.
+실내와 창밖 거리는 특정 상점이나 집을 본뜨지 않은 창작입니다. 가게, 식당, 카페는 `public/interact/rooms/`가 실행 중에 그리며, 아래 의자와 빵만 파일을 씁니다.
 
 | In `public/` / 파일 | Generator / 생성기 |
 | --- | --- |
 | `zones/interior-home-dining.glb` | `build_home_dining.py` |
 | `zones/interior-home-cushion.glb`, `zones/interior-home-duvet.glb` | `build_home_softgoods.py` |
+
+`zones/interior-goods.glb` and `textures/interior-goods.webp` (bentwood chair, wooden stool, chocolate cake slice, croissant, bagel, donut in cafes, western restaurants and bakeries) are not KO-OP originals. They come from the [NVIDIA SimReady assets](https://huggingface.co/datasets/nvidia/simready-assets), (c) NVIDIA, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): `furniture_chair_wooden_old_a01`, `furniture_stool_woodenOld_b01`, `food_prepared_cake_a01`, `food_prepared_croissant_a01`, `food_prepared_bagel_b01`, `food_prepared_donut_a01`. KO-OP cut them down to 120 to 1,000 triangles, kept only the colour picture at 256 px and changed their size and tint, with `scripts/bake-room-goods.mjs`. NVIDIA does not endorse this project.
+
+카페, 양식당, 빵집의 곡목 의자, 나무 스툴, 초코 케이크 조각, 크루아상, 베이글, 도넛은 NVIDIA SimReady 에셋(CC BY 4.0)을 KO-OP가 삼각형 120~1,000개로 줄이고 색 그림만 남겨 크기와 색을 조정한 것입니다. NVIDIA가 이 프로젝트를 보증하지 않습니다.
 
 ### Some Sevit / 세빛섬
 
