@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+import { findLinks } from '../tools/regional-transit/links.mjs';
+import { joinAreas, linkedAreas } from '../public/phone/transit/network.js';
+import { preparePack } from '../public/phone/transit/catalog.js';
+import { createPlanner } from '../public/app-ext/regional-transit/planner.js';
+
+const point = (id, metres) => ({ id, name: 'Park', lon: 129, lat: 36 + metres / 111195 });
+const pack = (id, stops) => ({ id, stops, routes: [{ stops: stops.map((_, i) => i) }] });
+const a = pack('osm-a', [point('n1', -500), point('n2', 0)]);
+const b = pack('osm-b', [point('n2', 0), point('n3', 500)]);
+const walk = pack('osm-w', [point('n4', 179.9), point('n5', 2000)]);
+const far = pack('osm-f', [point('n6', 180.1), point('n7', 3000)]);
+const across = pack('osm-k', [point('n8', 0), point('n9', 4000)]);
+const local = pack('local-b', [point('n2', 0), point('n3', 500)]);
+const links = (...packs) => findLinks(packs).get(a.id);
+const same = { id: b.id, same: 1, walk: 0 };
+assert.deepEqual(links(a, b), [same]);
+assert.deepEqual(findLinks([a, b]).get(b.id), []);
+assert.deepEqual(links(a, far), []);
+assert.deepEqual(links(a, walk), [{ id: walk.id, same: 0, walk: 1 }]);
+// Separate platforms remain a walk even with coincident coordinates.
+assert.deepEqual(links(a, across), [{ id: across.id, same: 0, walk: 1 }]);
+assert.deepEqual(links(a, local), [{ id: local.id, same: 0, walk: 1 }]);
+assert.deepEqual(links(a, { ...b, routes: [{ stops: [1, 0] }] }), []);
+assert.deepEqual(links(a, { ...b, routes: [{ stops: [0, 1], departures: [] }] }), []);
+assert.deepEqual(links({ ...a, serviceDate: '2026-07-06' }, { ...b, serviceDate: '2026-07-07' }), []);
+assert.deepEqual(links(a, { ...b, routes: [{ stops: [0, 1, 0, 1] }, ...b.routes] }), [same]);
+assert.deepEqual(links(a, b, local, walk), links(walk, b, local, a));
+assert.throws(() => findLinks([a, a]), /Duplicate area/);
+assert.throws(() => links(a, { ...b, stops: [point('n2', 100), point('n3', 500)] }), /Conflicting/);
+assert.throws(() => links(a, { ...b, routes: [{ stops: [0, 8] }] }), /Unknown platform/);
+
+const base = new URL('../public/data/regional-transit/', import.meta.url);
+const load = id => JSON.parse(readFileSync(new URL(id + '.json', base), 'utf8'));
+const manifest = load('index');
+const packs = manifest.regions.map(({ id }) => load(id));
+const expected = findLinks(packs);
+for (const area of manifest.regions) {
+  assert.deepEqual(area.links, expected.get(area.id), 'Stale links for ' + area.name);
+  assert.equal(linkedAreas(manifest.regions, area.id).length, area.links.length);
+}
+
+// Check every directed pair against a distance scan independent of the
+// planner's grid. The time search can still reject a missed connection.
+function endpoints(pack, board) {
+  const ids = new Set();
+  for (const r of pack.routes) {
+    if (r.departures?.length === 0) continue;
+    for (const i of board ? r.stops.slice(0, -1) : r.stops.slice(1)) ids.add(i);
+  }
+  return [...ids].map(i => pack.stops[i]);
+}
+
+const boarding = packs.map(p => endpoints(p, true));
+for (const origin of packs) {
+  const exits = endpoints(origin, false);
+  for (const [i, destination] of packs.entries()) {
+    if (origin === destination) continue;
+    if (origin.serviceDate && destination.serviceDate && origin.serviceDate !== destination.serviceDate) {
+      assert(!expected.get(origin.id).some(link => link.id === destination.id));
+      continue;
+    }
+    let same = 0, walk = 0;
+    for (const x of exits) {
+      for (const y of boarding[i]) {
+        if (Math.abs(x.lat - y.lat) > .002 || Math.abs(x.lon - y.lon) > .003) continue;
+        const east = (x.lon - y.lon) * Math.cos((x.lat + y.lat) * Math.PI / 360);
+        if (Math.hypot(east, x.lat - y.lat) * 111195 > 180) continue;
+        if (origin.id.startsWith('osm-') && destination.id.startsWith('osm-') && x.id === y.id) same++;
+        else walk++;
+      }
+    }
+    const link = expected.get(origin.id).find(link => link.id === destination.id);
+    assert.deepEqual(link, same + walk ? { id: destination.id, same, walk } : undefined);
+  }
+}
+
+// Both cross-area journeys start and finish on platforms unique to their
+// own pack. Running the real planner verifies that boarding order works.
+function prepared(name) {
+  const p = packs.find(p => p.name === name);
+  return preparePack(p, p.id, (lat, lon) => [(lon - 126.978) * 88237.38, (37.5665 - lat) * 110950]);
+}
+const left = prepared('영덕'), right = prepared('울진');
+const network = joinAreas(left, right);
+const planner = createPlanner(network);
+function cross(from, to) {
+  assert(!left.stops.some(s => s.id === to));
+  assert(!right.stops.some(s => s.id === from));
+  const index = id => network.stops.findIndex(s => s.id === id);
+  const result = planner.plan(index(from), index(to), 600);
+  assert.equal(result.status, 'ok');
+  assert.deepEqual(result.legs.filter(l => l.type === 'bus').map(l => network.routes[l.route].areaId),
+    [left.id, right.id]);
+  return result.legs;
+}
+const shared = cross('n11717565611', 'n11677616072');
+assert.equal(shared.length, 2);
+assert.equal(shared[0].to, shared[1].from);
+const withWalk = cross('n11721109447', 'n11721109406');
+assert.equal(withWalk[1].type, 'walk');
+assert.equal(withWalk[1].meters, 20);
+assert.notEqual(withWalk[1].from, withWalk[1].to);
+const all = manifest.regions.flatMap(r => r.links);
+console.log('PASS directed transfer links', {
+  links: all.length, same: all.reduce((s, a) => s + a.same, 0), walk: all.reduce((s, a) => s + a.walk, 0),
+  manifestGzipBytes: gzipSync(JSON.stringify(manifest)).length
+});

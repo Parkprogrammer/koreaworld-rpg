@@ -1,0 +1,63 @@
+import { walkBetween } from '../../app-ext/regional-transit/planner-walk.js';
+import { areaView } from './network.js';
+import { transferReady } from './transfer.js';
+
+function location(pack, index, area) {
+  const stop = pack.stops[index];
+  return { area, id: stop.id, lat: stop.lat, lon: stop.lon, name: stop.name };
+}
+
+// Persist a transfer only after a confirmed exit. Never save a planned
+// teleport, live traffic geometry, a worker, or the arrays of route stops.
+export function checkpoint(state, time) {
+  const { pack, origin, originArea, journey, dest, plannedAt, arrival } = state;
+  const legs = journey.legs.filter(l => l.type === 'bus');
+  const next = legs[0], final = legs.at(-1);
+  return {
+    version: 1, time, plannedAt, arrival, serviceDate: pack.serviceDate || '',
+    areas: (pack.parts || [pack]).map(a => a.id),
+    from: location(pack, origin, originArea),
+    board: location(pack, next.from, pack.routes[next.route].areaId || pack.id),
+    target: location(pack, dest, pack.routes[final.route].areaId || pack.id)
+  };
+}
+
+export function pendingTransfer(sv, regions) {
+  const p = sv.pendingRegional, last = sv.regional?.trips?.[0];
+  if (p?.version !== 1 || !last || !Number.isSafeInteger(p.time) || p.time !== last.time ||
+      p.from?.name !== last.to || !Number.isInteger(p.plannedAt) || !Number.isInteger(p.arrival) ||
+      p.plannedAt < 0 || p.plannedAt >= 1440 || p.arrival < p.plannedAt || p.arrival >= 2880 ||
+      !Array.isArray(p.areas) || ![1, 2].includes(p.areas.length)) return null;
+  const [first, other] = p.areas;
+  if (!p.areas.every(id => typeof id === 'string' && /^[a-zA-Z0-9_-]+$/.test(id)
+    && regions.some(r => r.id === id))) return null;
+  if (other && !regions.find(r => r.id === first).links?.some(l => l.id === other)) return null;
+  for (const s of [p.from, p.board, p.target]) {
+    if (!s || !p.areas.includes(s.area) || !Number.isFinite(s.lat) || !Number.isFinite(s.lon) ||
+        typeof s.name !== 'string' || !s.name.trim() || s.name.length > 160 ||
+        typeof s.id !== 'string' || !s.id || s.id.length > 128) return null;
+  }
+  return p;
+}
+
+// Look up stable, agency-scoped platform IDs after reloading. Reordering a
+// feed is safe. A moved or removed stop requires a fresh route selection.
+export function restoreTransfer(pack, p) {
+  if ((pack.serviceDate || '') !== p.serviceDate) return null;
+  const locate = ref => areaView(pack, ref.area)?.stops.find(
+    s => s.id === ref.id && s.name === ref.name && s.lat === ref.lat && s.lon === ref.lon);
+  const from = locate(p.from), board = locate(p.board), target = locate(p.target);
+  if (!from || !board || !target || target.index === board.index) return null;
+  let footpath = null;
+  if (from.index !== board.index) {
+    const link = walkBetween(from, board);
+    if (!link) return null;
+    footpath = { type: 'walk', from: from.index, to: board.index, depart: p.arrival,
+      arrive: p.arrival + link.minutes, meters: link.meters, estimated: true };
+  }
+  return {
+    transfer: true, footpath, transferStop: board.index, origin: from.index, dest: target.index,
+    originArea: p.from.area, targetArea: p.target.area, plannedAt: p.plannedAt, arrival: p.arrival,
+    ready: transferReady({ legs: footpath ? [footpath] : [] }, p.arrival)
+  };
+}

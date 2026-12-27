@@ -1,0 +1,87 @@
+// Run the actual browser worker module on an isolated Node thread.
+import assert from 'node:assert/strict';
+import { Worker as Thread } from 'node:worker_threads';
+import { createPlanner } from '../public/app-ext/regional-transit/planner.js';
+import { createSearch } from '../public/phone/transit/async-plan.js';
+
+const original = globalThis.Worker;
+const pack = {
+  stops: [0, 1, 2, 3].map(i => ({ lat: 36, lon: 127 + [0, 0.02, 0.0201, 0.04][i], name: 'Platform ' + i })),
+  routes: [
+    { stops: [0, 1], offsets: [0, 6], departures: [400], departuresEstimated: true, name: 'A' },
+    { stops: [2, 3], kind: 'rural', shape: [1, 2, 3] }
+  ]
+};
+const local = createPlanner(pack);
+const jobs = [[0, 3, 398], [0, 1, 400], [2, 3, 401], [3, 0, 380], [0, 1, 405]];
+const reference = jobs.map(job => local.plan(...job));
+let starts = 0, stops = 0, initializations = 0;
+
+class BrowserWorker {
+  constructor(url, options) {
+    starts++;
+    assert.equal(options.type, 'module');
+    const entry = `
+      import { parentPort } from 'node:worker_threads';
+      globalThis.self = { postMessage: data => parentPort.postMessage(data) };
+      await import(${JSON.stringify(url.href)});
+      parentPort.on('message', data => self.onmessage({ data }));
+    `;
+    this.thread = new Thread(new URL('data:text/javascript,' + encodeURIComponent(entry)));
+    this.thread.on('message', data => this.onmessage?.({ data }));
+    this.thread.on('error', error => this.onerror?.(error));
+  }
+  postMessage(data, transfer) {
+    if (data.positions) {
+      initializations++;
+      assert.equal(data.positions.length, 8);
+      assert.ok(!data.stops && !data.routes[0].name && !data.routes[1].shape);
+      assert.equal(transfer[0], data.positions.buffer);
+    }
+    this.thread.postMessage(data, transfer);
+  }
+  terminate() {
+    stops++;
+    this.thread.terminate();
+  }
+}
+
+try {
+  globalThis.Worker = BrowserWorker;
+  const remote = createSearch(pack, { plan() { throw new Error('unexpected fallback'); } });
+  try {
+    assert.equal(starts, 0, 'reading a board never starts a worker');
+    const results = await Promise.all(jobs.map(values => remote.plan(...values)));
+    assert.deepEqual(results, reference);
+    assert.equal(starts, 1);
+    assert.equal(initializations, 1);
+    assert.equal(pack.stops[0].name, 'Platform 0');
+    assert.deepEqual(pack.routes[1].stops, [2, 3]);
+    const stale = remote.plan(...jobs[0]);
+    remote.dispose();
+    assert.equal(await stale, null);
+    assert.equal(await remote.plan(...jobs[1]), null);
+  } finally {
+    remote.dispose();
+  }
+  assert.equal(stops, 1);
+
+  for (const unsupported of [
+    undefined,
+    class { constructor() { throw new Error('blocked'); } },
+    class {
+      postMessage(data) { if (data.positions) queueMicrotask(() => this.onerror?.()); }
+      terminate() {}
+    }
+  ]) {
+    globalThis.Worker = unsupported;
+    const search = createSearch(pack, local);
+    assert.deepEqual(await Promise.all(jobs.map(job => search.plan(...job))), reference);
+    assert.deepEqual(await search.plan(...jobs[0]), reference[0]);
+    search.dispose();
+  }
+} finally {
+  if (original === undefined) delete globalThis.Worker;
+  else globalThis.Worker = original;
+}
+console.log('[PASS] isolated regional planner worker, reuse, disposal and webview fallback');
