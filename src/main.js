@@ -640,11 +640,12 @@ async function land(x, z, label, options, onP) {
   }
   if (st.mode !== 'fly') {
     // A landmark's walls are here before the chunk that holds its streets. Wait for the streets instead of standing on its roof.
-    if (coll.roofAt(P.x, P.z, Infinity) > surfaceAt(P.x, P.z) + .5 && !streamer.nearestRoad(P.x, P.z, 55)) {
+    let [g, roof] = arrivalLevels(coll, P, surfaceAt);
+    if (roof > g + .5 && !streamer.nearestRoad(P.x, P.z, 55)) {
       await streamer.ensureInitial(P.x, P.z);
       if (id !== travelId) return false;
+      [g, roof] = arrivalLevels(coll, P, surfaceAt);
     }
-    const g = surfaceAt(P.x, P.z), roof = coll.roofAt(P.x, P.z, Infinity);
     if (roof > g + .5) { const r = streamer.nearestRoad(P.x, P.z, 55); if (r) P.set(r.x, surfaceAt(r.x, r.z), r.z); else P.y = roof; }
     else {
       P.y = g;
@@ -1064,7 +1065,7 @@ function enterCity(pk, bs, named, loading) {
 let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
 
 // Defer the walking guide and entrance meshes until the player approaches central Seoul.
-import { canLeave } from './arrival.js';
+import { arrivalLevels, canLeave } from './arrival.js';
 import {leaveHall,hallLight} from './hall.js';
 let palaceGuide, palaceLoading = false, palaceRetry = 0;
 const propNames = [], keepBody = steadyBody({ st, vel: velVec, camera, car: C });

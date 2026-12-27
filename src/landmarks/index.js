@@ -1293,7 +1293,11 @@ export function* landmarkSteps({
     });
   }
   let SR = new Float64Array(0), SX = SR, SZ = SR, SS, sK = 0;
-  const footprints = [], viewWalls = [];
+  const footprints = [];
+  let viewWalls = [];
+  // A curved facade and the open space below a canopy already have exact
+  // footprints. Reuse their world coordinates, yaw and streamed elevations.
+  const sightFaces = e => e.viewColl.map(i => e.footprints[i]).filter(Boolean);
 
   // 1,700 landmarks stand in the list and a few dozen are ever near: the group of one is made when something first asks for it.
   // It is added to the scene once loaded. Three updates even invisible object matrices.
@@ -1380,6 +1384,7 @@ export function* landmarkSteps({
     entry.footprints = meta.collF ? [] : buildLandmarkFootprints(entry, demY);
     footprints.push(...entry.footprints);
     // 실제로 가리는 면만. 높은 출입문이 지상 통로를 막지 않게 한다.
+    if (meta.viewColl && !meta.collF) viewWalls.push(...sightFaces(entry));
     if (meta.viewWalls) {
       entry.viewWalls = meta.viewWalls.map(([left, right, front, back, low, high]) => ({
         ...rotPolyFootprint(x, z, left, right, front, back, entry.ry || 0, demY + high), low: demY + low,
@@ -1538,6 +1543,8 @@ export function* landmarkSteps({
       e.coll = c; e.collF = 3;
       const f = e.footprints = buildLandmarkFootprints(e, e.y);
       footprints.push(...f); coll?.addExtra(f);
+      // The walking camera caches nearby walls by list identity.
+      if (coll && e.viewColl) coll.viewWalls = viewWalls = viewWalls.concat(sightFaces(e));
       if (e.fitMs && !e.fit && e.nearLoaded) tryFit(e, e.nearGen);
     }).catch(err => { if (disposed) return; e.collF = 1; e.collRetry = now + 10000; e.collErr = String(err?.message || err); });
   }
@@ -1681,10 +1688,13 @@ export function* landmarkSteps({
     if (disposed || !pos) return Promise.resolve([]);
     const jobs = [], walls = [];
     for (const e of entries) {
-      if (Math.hypot(e.x - pos.x, e.z - pos.z) < e.nearRadius * nk() + e.pre) {
+      const distance = Math.hypot(e.x - pos.x, e.z - pos.z);
+      if (distance < e.nearRadius * nk() + e.pre) {
         jobs.push(loadNear(e));
-        // An arrival must not end inside a building whose outline is still on its way
-        if (e.collG && e.collF < 3) walls.push(e.collF === 1 ? loadColl(e, performance.now()) : e.collP);
+        // Also wait for a separately packed outline at the arrival point.
+        // Leave unrelated large files in the wider prefetch ring asynchronous.
+        if (e.collF < 3 && (e.collG || distance < e.r + 12))
+          walls.push(e.collF === 1 ? loadColl(e, performance.now()) : e.collP);
       }
     }
     return Promise.all(walls).then(() => Promise.all(jobs));

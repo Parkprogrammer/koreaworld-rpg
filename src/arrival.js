@@ -1,3 +1,10 @@
+// Map arrivals on foot start at the street or its walkable deck. An open
+// portico above head height is still a roof when descending from the sky.
+export function arrivalLevels(coll, p, groundAt) {
+  const floor = groundAt(p.x, p.z);
+  return [floor, coll.roofAt(p.x, p.z, Infinity, .6, floor + 1.8)];
+}
+
 // Can someone standing at p walk away on foot? A courtyard closed by the buildings around it has no way out,
 // so an arrival there would leave the player walking on the spot. Tries a 40 cm grid with the same push as walking,
 // going outwards first, until one cell is `far` metres away.
