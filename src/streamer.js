@@ -52,7 +52,7 @@ import { createHorizon } from './horizon.js';
 import { skylineBox, skylineView } from './skyline-view.js';
 import { loadWorkerData, shopRows } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
-import { carWet } from './fleet/exterior.js';
+import { carWet } from './fleet/finish-values.js';
 
 import { chunkSpecies } from './tree-species.js';
 import { crownMap, midTreeGeometry, sprayVertices, LEAF_F, PINE_F, TWIG_F } from './tree-distance.js';
@@ -148,6 +148,7 @@ export function chunkTask(manifest, region, tx, tz, job, source=job.buffer) {
   job.type = 'build';
   job.roofParts = manifest.roofParts?.[job.key];
   job.caps = region?.roofCaps?.get(source);
+  job.shops = region?.shopFronts?.get(source); // public/app-ext/region-shops.js
   job.walls = region?.north?.walls(tx,tz);
   // One field for the structures handed over with a chunk: a rail truss in the north, else the tunnels under this
   // chunk (public/structs/korea-tunnels.js). The two never share one.
@@ -2150,7 +2151,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const { signFaces: faces, treeClear, community, commSigns } = data;
     signFaces = faces;
     communityData = community; if (commSigns) commSignsMap = commSigns;
-    treeClearC = (treeClear || []).map(([x, z, r2]) => [x, z, Msq(r2)]); bvCmt = -1;
+    treeClearC = (treeClear || []).map(([x, z, r2, run]) => [x, z, Msq(r2), run]); bvCmt = -1;
     init = chunkInit(manifest,document.baseURI,overviewBuf ? OV : null,hanB,data);
     init.ready = shell?.ready; // builders finish tiles for the shared buffers (public/lib/tile-ready.js)
     workers.forEach(sl => sl.w.postMessage(init));
