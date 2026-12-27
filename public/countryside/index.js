@@ -22,6 +22,7 @@ export const THEMES = [
   () => import('./roadside/index.js'),
   () => import('./stream/index.js'),
   () => import('./town/index.js'),
+  () => import('./works/index.js'),
   () => import('./paddy/theme.js'), // the ground of the paddies, and one more draw call among standing crops
   () => import('./animals/theme.js'), // one more draw call near farm animals
   () => import('./birds/theme.js'), // one more draw call near a wintering place, in season
