@@ -144,6 +144,8 @@ lib/strip-upload.js
 lib/taxi-out.js
 lib/tenure.js
 lib/tree-season.js
+lib/vaccine-log.js
+lib/vaccine-rules.js
 lib/weak-chip.js
 life/building-door.js
 life/callers.js
