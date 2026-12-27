@@ -17292,8 +17292,8 @@
     {
       "path": "models/heroes/civic-jeju-icc.glb",
       "watermarkId": "models/heroes/civic-jeju-icc.glb",
-      "sha256": "3666714e8fa65ea2fbc3ee6de1f97365e8c37d84d5c61d6b20fe77857ee9509b",
-      "bytes": 558472,
+      "sha256": "e0eed802ba7f44570327b802030713c35dd7d43c4cfafc31b141b2f55ac25e05",
+      "bytes": 558580,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -32113,8 +32113,8 @@
     {
       "path": "models/heroes/gyeongju-hwabaek-convention.glb",
       "watermarkId": "models/heroes/gyeongju-hwabaek-convention.glb",
-      "sha256": "f87e207ba95b5434d9b62d084d5d4d5ef8f18d01fe712a7cdde750ac0b9c4ba0",
-      "bytes": 368752,
+      "sha256": "392aae8052c9e3d1b6a2c3b6f2ae7155ae63c795d6445f935a7d244fe227a230",
+      "bytes": 368792,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,

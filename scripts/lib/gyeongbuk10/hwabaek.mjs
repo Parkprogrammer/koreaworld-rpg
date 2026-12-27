@@ -29,6 +29,8 @@ function spline(P, n) {
 
 export function build() {
   const L = createLeveled({ flat: true, emissive: [1, .71, .39], seed: 10, glass: { rough: .3, metal: .2 } }), { b, d } = L;
+  // Wind lobby frames and handles need the short draw range on phones too.
+  L.everyDevice = true;
   const curve = spline(CURVE, 3);
 
   // Roof ring round the hall with a parapet.

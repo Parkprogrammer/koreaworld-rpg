@@ -89,7 +89,8 @@ const PT = 9.6, Q0 = W(33.2, 18.6), Q1 = W(-50.5, 92.4);
 // Continue the bridge along its old axis to meet the inset glazing.
 { const a = W(-83.5, -84), c = W(-44.3, -53.51), l = Math.hypot(c[0] - a[0], c[1] - a[1]), n = [-(c[1] - a[1]) / l * 2.6, (c[0] - a[0]) / l * 2.6], P = [[a[0] - n[0], a[1] - n[1]], [a[0] + n[0], a[1] + n[1]], [c[0] + n[0], c[1] + n[1]], [c[0] - n[0], c[1] - n[1]]];
   block(P, 11.2, 12, white, 0x9b9d99, true); block(P, 15, 15.4, white, 0xd3d5d3, true); for (const [p, q] of [[P[0], P[3]], [P[2], P[1]]]) { const f = wall(p, q); for (let i = 0; i < 9; i++) { pane(f, i * l / 9 + .08, (i + 1) * l / 9 - .08, 12, 15, -.1, .3); } } for (const t of [.06, .38, .7]) { const x = a[0] + (c[0] - a[0]) * t, z = a[1] + (c[1] - a[1]) * t; addPolyFrustum(b, { cx: x, cz: z, y0: 0, y1: 11.2, r0: .7, r1: .6, sides: 10, hex: 0xb7b4ad, capTop: false }); } }
-await finishModel(b, id, { quantum: .004, fine: 1.6 });
+// The small emitters on the ramp need the same distance cut as the rails.
+await finishModel(b, id, { quantum: .004, fine: 1.6, closeOnMobile: 230 });
 if (!process.env.HERO_OUT) {
   writeIccWalk();
   writeForecourt(id);

@@ -118,7 +118,14 @@ const base=e.y;
 // while the entrance collision and ramp polygons are in world axes.
 const io = new NodeIO().registerExtensions([KHRMeshQuantization]);
 const doc = await io.read('public/'+site.glb);
-const node = doc.getRoot().listNodes().find(n=>n.getName()===id+'_panel');
+const nodes = doc.getRoot().listNodes().filter(n=>n.getMesh());
+assert.equal(nodes.length,2);
+for (const n of nodes) {
+  const { standardCount, detailWithin, everyDevice } = n.getExtras();
+  assert.ok(everyDevice && detailWithin === 230, 'show the posts and rail lights together on phones');
+  assert.ok(standardCount > 0 && standardCount < n.getMesh().listPrimitives()[0].getIndices().getCount());
+}
+const node = nodes.find(n=>n.getName()===id+'_panel');
 const prim = node.getMesh().listPrimitives()[0], a=prim.getAttribute('POSITION');
 const matrix=new Matrix4().fromArray(node.getWorldMatrix());
 const verts=Array.from({length:a.getCount()},(_,i)=>

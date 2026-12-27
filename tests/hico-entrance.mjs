@@ -96,6 +96,8 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({'meshopt.decoder': MeshoptDecoder});
 const doc=await io.read('public/models/heroes/gyeongju-hwabaek-convention.glb');
 const meshes=doc.getRoot().listNodes().filter(n=>n.getMesh()).map(n=>{
+  const { everyDevice, detailWithin } = n.getExtras();
+  assert.ok(everyDevice && detailWithin >= 130 && detailWithin <= 300, 'close lobby detail on phones');
   const prim=n.getMesh().listPrimitives()[0],p=prim.getAttribute('POSITION');
   const matrix=new Matrix4().fromArray(n.getWorldMatrix());
   const xyz=Array.from({length:p.getCount()}, (_,i)=>
