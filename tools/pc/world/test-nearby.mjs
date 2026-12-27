@@ -128,6 +128,16 @@ try {
   // Starting another action must not accumulate elbow or finger rotation.
   for (const [name,[code,seconds]] of Object.entries(cues)) for (const side of [-1,1]) {
     const f={...both,gestures:[[0,code,side,seconds*.48,.97,.18,.12]]};
+    if (name==='touch') {
+      assert.throws(()=>gestureBlock(f),/Invalid gesture/);
+      const hand=f.gestures[0];
+      hand.push(-.12,.8,4);
+      assert.throws(()=>gestureBlock(f),/Invalid gesture/);
+      hand[9]=.4;
+      const raised=link.write(f,3,channel.motion);
+      hand[8]=.67;
+      assert.ok(!raised.equals(link.write(f,3,channel.motion)),'follow the local point on the window');
+    }
     const bytes=link.write(f,3,channel.motion);
     assert.equal(bytes.length,acting.length+(holdsPhone(name)?56:0));
     if (holdsPhone(name)) {

@@ -74,7 +74,8 @@ function solver(bank,rig,fitted) {
     const holding=phones && !contact && !holdsPhone(name);
     const gripSide=holding && name==='thumb_up'?1:side;
     const pose=holding?[{...carry,side:gripSide<0?'L':'R'}]:[];
-    if (contact) {
+    if (contact?.local) pose.push(at(name,t,{...opts,arg:{point:contact.local}}));
+    else if (contact) {
       pose.push(touch(contact,opts.side,t,opts.w,scale,fitted));
       if (contact.via==='grip' && t>0 && t<1.6)
         pose.push(at('talk_hand',t,{side:side<0?'R':'L',w:.33*w*Math.sin(t*Math.PI/1.6)**2}));
@@ -275,10 +276,12 @@ export function gestureBlock(frame,bank,rigs,readFit,devices) {
     const [index,code,side,t,w,brow,voice]=values;
     const action=actions[code-1];
     const joined=values.length===11 && action==='reach';
-    const prior=values.length===10 && {name:action==='text'?'selfie':'wave',t:values[8],w:values[9]};
+    const local=action==='touch';
+    const prior=!local && values.length===10 && {name:action==='text'?'selfie':'wave',t:values[8],w:values[9]};
     const held=values.length===9 && values[7]===-1 &&
       (!code?values[8]===side:action==='thumb_up' && side===-1 && values[8]===1);
-    if ((values.length!==7 && values.length!==8 && !held && !prior && !joined) || !values.every(Number.isFinite) || !Number.isInteger(index) ||
+    if ((local ? values.length!==10 || values.slice(7).some(n=>Math.abs(n)>2) :
+        values.length!==7 && values.length!==8 && !held && !prior && !joined) || !values.every(Number.isFinite) || !Number.isInteger(index) ||
         values.length===8 && values[7]===-1 ||
         prior && ((values[7]===-1 ? action!=='wave_small' && action!=='text' : action!=='high_five' && action!=='take') ||
           prior.t<0 || prior.t>6 || prior.w<=0 || prior.w>1) ||
@@ -291,12 +294,13 @@ export function gestureBlock(frame,bank,rigs,readFit,devices) {
     if (gait?.[0]!==index || actor?.[1]!=='citizen' || frame.faces[cursor]?.[0]!==index)
       throw Error('Missing gesture actor');
     const [arch,n]=actor[2].split('_'),row=Number(n);
-    const paired=values.length>7 && values[7]!==-1;
+    const paired=!local && values.length>7 && values[7]!==-1;
     const other=paired && frame.gestures.find(g=>g[0]===values[7]);
     const pass=paired && (action==='give' || action==='take' && other?.[1]!==code);
     const width=frame.faces[cursor][5];
     let contact;
-    if (joined) {
+    if (local) contact={local:values.slice(7)};
+    else if (joined) {
       contact=handInHand(frame,rigs,values,width,other);
       if (!contact) continue;
     } else if (paired && action==='reach') {

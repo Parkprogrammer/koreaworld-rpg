@@ -5,7 +5,7 @@ import { GESTURES } from '../../../public/people/gestures.js';
 export const actions=['talk_hand','talk_both','wave_small','wave','point','give','take',
   'think','laugh','surprise','v_sign','hips','cheer','high_five','reach','beckon',
   'thumb_up','shrug','big_heart','smile_hair','hug','tears',
-  'phone','photo','selfie','text','call'];
+  'phone','photo','selfie','text','call','touch'];
 export const cues=Object.fromEntries(actions.map((name,i)=>[name,[i+1,GESTURES[name].seconds]]));
 
 // Self-contained for page.addInitScript. Keep clocks outside pooled actors.
@@ -18,8 +18,10 @@ export function installConversations({origin,budget,cues}) {
   const rise=x=>(x=clamp(x),x*x*(3-2*x));
   const beat=(age,at,length)=>rise(1-Math.abs((age-at)*2/length-1));
   const envelope=(age,length,fade)=>rise(age/fade)*rise((length-age)/fade);
+  const atWindow=a=>a.st?.scene==='window' && a.st.peer?.st?.scene==='window' &&
+    a.st.peer.npc?.guardianUuid===a.npc.uuid;
   const blocked=(a,joining)=>a.ab || a.sit || a.kdT>0 || a.shv || a.re ||
-    a.specT>0 || a.dgT>0 || a.fell || !joining && (a._crossWalk || a.xg || a._escort) ||
+    a.specT>0 || a.dgT>0 || a.fell || !joining && (a._crossWalk || a.xg || a._escort && !atWindow(a)) ||
     a.st?.loud && a.st.scene!=='child' && a.st.scene!=='elder' ||
     // habits.js suspends screen and call walk styles during a street scene.
     a.hl || a.wsPh && !a.st?.scene || a.gesture && a.gesture!=='none' || a.gaitMode===2 ||
@@ -29,7 +31,7 @@ export function installConversations({origin,budget,cues}) {
   const both=new Set(['talk_both','give','take','think','surprise','hips','cheer',
     'shrug','big_heart','hug','tears','photo','selfie','text'].map(name=>cues[name][0]));
   const available=a=>{
-    if (a.hH || a.hih || a.strl || a.soloCanopy || a.sharedCanopy || a.passGrip ||
+    if (a.hH || a.hih && a.st?.scene!=='window' || a.strl || a.soloCanopy || a.sharedCanopy || a.passGrip ||
         a.liftGrip || a._umb || a.task || a.gaitMode<0 || a.fadeMode<0 || a.wv>0 ||
         a.carry && typeof a.carry!=='object' || a.sbg && !Number.isInteger(a.sbg)) return 0;
     const right=!(a.carry || a.snack);
@@ -272,6 +274,11 @@ export function installConversations({origin,budget,cues}) {
               bend=-.033*strength;
               joy=.34*strength;
             }
+          } else if (st.scene==='window' && name==='touch' && act.hold && Array.isArray(act.arg?.point) &&
+              act.arg.point.length===3 && act.arg.point.every(n=>Number.isFinite(n) && Math.abs(n)<=2)) {
+            // This mark is already in the child's local posing space.
+            hand=cues.touch[0];elapsed=Math.min(s,5);strength=rise(s/.45);
+            last.touch=act.arg.point;
           } else if (steady) {
             // The source chose two companions to walk the person home.
             // Use only the inside arm. Let go when falling behind or
@@ -321,12 +328,27 @@ export function installConversations({origin,budget,cues}) {
             if (friendly && !bend) bend=.052*listen;
             // Follow the other person's pointing direction after first
             // looking at them. Their body turn still belongs to the game.
-            if (other?.name==='point' && (st.scene==='ask' || st.scene==='way') &&
+            if (other?.name==='point' && (st.scene==='ask' || st.scene==='way' || atWindow(a)) &&
                 Number.isFinite(peer.st?.yaw)) {
               const delta=peer.st.yaw-a.yaw;
               const glance=Math.atan2(Math.sin(delta),Math.cos(delta));
               if (Math.abs(glance)<2.6)
                 yaw+=(clamp(glance,-.8,.8)-face[1]-yaw)*envelope(heard-.25,1.35,.43);
+            }
+          }
+          if (st.scene==='window') {
+            if (name==='point' || name==='beckon') {
+              speak(s,1.6);
+              if (friendly) joy=.28*envelope(s,1.85,.45);
+            }
+            // The child is still facing the shop. Look back briefly
+            // when called, then turn with the source's final body cue.
+            const g=row.guardian;
+            if (g?.act?.name==='beckon' && !scene.npc) {
+              const k=envelope(t-requests.get(g.act)-.18,1.72,.55);
+              const to=Math.atan2(g.x-a.x,g.z-a.z)-a.yaw;
+              yaw+=(clamp(Math.atan2(Math.sin(to),Math.cos(to)),-.85,.85)-yaw-face[1])*k;
+              bend=-.05*k;
             }
           }
           if (st.scene==='quarrel' && name!=='hug' && name!=='laugh') joy=-.18;
@@ -372,7 +394,8 @@ export function installConversations({origin,budget,cues}) {
         // of it belongs in FAC1, which also moves the shoulders. Keep
         // authored bows, reaching hands and emergency poses in charge.
         if (Math.abs(turnTo)<1.45 && !greeting && !st?.loud && !a.sit && !peer.sit &&
-            (!staged || a.act?.name==='talk_hand' || a.act?.name==='talk_both') &&
+            (!staged || a.act?.name==='talk_hand' || a.act?.name==='talk_both' ||
+              st.scene==='window' && (a.act?.name==='beckon' || !a.act)) &&
             a.hM>.65 && a.hM<2.5 && peer.hM>.65 && peer.hM<2.5) {
           const dy=.92*(a.hM-peer.hM)+a.y-peer.y;
           const line=Math.atan2(dy,Math.max(.42,Math.sqrt(distance(a,peer))-.4));
@@ -438,6 +461,7 @@ export function installConversations({origin,budget,cues}) {
       const carry=last.holding && (!arm || last.hand===cues.thumb_up[0] && last.side===-1);
       if (arm || carry || last.brow>.01 || voice>.01) {
         const request=[face[0],arm?last.hand:0,arm?last.side:last.holding||last.side,last.elapsed,arm?last.weight:0,last.brow,voice];
+        if (arm && last.hand===cues.touch[0]) request.push(...last.touch);
         // Local solver hint: no partner, retain the original grip.
         if (carry) request.push(-1,last.holding);
         const meet=last.hand===cues.take[0] && st?.scene==='friend'?'take':
@@ -463,6 +487,7 @@ export function installConversations({origin,budget,cues}) {
       // reference to the owner who is showing them the picture.
       for (const a of cast.keys()) {
         const b=a.st?.peer;
+        if (atWindow(a) && paired(a,b,6)) cast.get(b).guardian=a;
         if (a.st?.scene==='photo' && b?.st?.scene==='photo' && b.act?.name==='text' && paired(a,b,1.6))
           cast.get(b).reader=a;
         // Three colleagues stand in a ring before their parting bows.

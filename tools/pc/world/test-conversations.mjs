@@ -422,6 +422,53 @@ try {
     scenes.leave(roster[0]);
     assert.equal(sample(12).gestures,undefined);
   }
+  // The child keeps the companion flag while looking at a shop window.
+  // Neither is still holding hands when the game sends the child ahead.
+  {
+    const scenes=createStreetScenes({ok:()=>true,wall:x=>x>2,rand:()=>.92});
+    const adult=actor(91,0),kid=actor(92,.42),roster=[adult,kid];
+    Object.assign(adult,{_escort:true,hihK:kid,hM:1.72,z:6.8});
+    Object.assign(kid,{arch:'kr-child-girl',hih:true,hM:1.15,z:8});
+    adult.npc.age=35;kid.npc.age=7;kid.npc.guardianUuid=adult.npc.uuid;
+    for (const a of roster) Object.assign(a,{yaw:0,ws:0,isCrowd:false,gaitMode:1});
+    actors(...roster);
+    const advance=()=>{
+      scenes.step(so.t,.05,roster,0,0,15);
+      for (const a of roster) if (a.st) Object.assign(a,{x:a.st.x,z:a.st.z,yaw:a.st.yaw,gaitMode:0});
+      return step(.05,false);
+    };
+    advance();assert.ok(scenes.start('window'));
+    let point=false,follow=false,call=false,turn=false,glass=false,reach=false,spot;
+    for (let i=0;i<370 && scenes.live.length;i++) {
+      const f=advance(),a=byIndex(f,0),b=byIndex(f,1);
+      if (b?.[1]===cues.point[0] && b[4]>.6 && b[6]>.01) {
+        point=true;
+        if (f.faces[0][1]>.28) follow=true;
+      }
+      if (a?.[1]===cues.beckon[0] && a[4]>.6 && a[6]>.01) {
+        call=true;
+        if (f.faces[1][1]>.36) turn=true;
+      }
+      if (kid.act?.name==='touch') spot=kid.act.arg.point;
+      if (b?.[1]===cues.touch[0] && b[4]>.6) {
+        glass=true;
+        assert.deepEqual(b.slice(7),spot);
+      }
+      if (a?.[1]===cues.reach[0] && a[4]>.55) reach=true;
+    }
+    assert.deepEqual({point,follow,call,turn,glass,reach},
+      {point:true,follow:true,call:true,turn:true,glass:true,reach:true});
+    assert.equal(sample(12).gestures,undefined);
+    adult.st={scene:'window',peer:kid};
+    kid.st={scene:'window',peer:{x:kid.x+2,z:kid.z}};
+    kid.hH={x:kid.x,y:.72,z:kid.z};
+    adult.act={name:'beckon'};kid.act={name:'point'};
+    kid.npc={...kid.npc,guardianUuid:'different'};
+    assert.deepEqual(hands(sample(8)),[],'no beckoning at a recycled slot or pointing with a held hand');
+    kid.npc.guardianUuid=adult.npc.uuid;
+    adult.xg=true;
+    assert.deepEqual(hands(sample(6)),[],'a crossing takes precedence over the window');
+  }
   // npc.js has already chosen who holds hands and written the grip in
   // world space. A nearby stranger, even in the same lane, is not a partner.
   for (const child of [false,true]) {
