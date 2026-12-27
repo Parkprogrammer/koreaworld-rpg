@@ -15,6 +15,7 @@ import { chunaPaid, chunaShown, chunaWon } from '../lib/chuna.js';
 import { hospitalWon, outpatientOpen } from '../lib/hospital-tier.js';
 import { VISIT_ER, erWon, gradeAt } from '../lib/er-copay.js';
 import { dentalShown, dentalWon, scalePaid } from '../lib/dental-copay.js';
+import { vaccinePaid, vaccinePrice, vaccineShown } from '../lib/vaccine-log.js';
 import { rxHas, rxPaid, rxWon } from '../lib/prescription.js';
 import { postWon } from '../lib/post-rates.js';
 import { createPostOffice } from './post-office.js';
@@ -651,8 +652,6 @@ export async function createCityInteract(g) {
   // ['T', 절기, 앞 날, 뒤 날]: 그 해 절기(lib/sun-times.js termDay, 태양 황경) 날짜에서 며칠 (동지 팥죽)
   const termNear = (t, n, a, b) => { const d = new Date(t + 9 * 36e5), y = d.getUTCFullYear(), md = termDay(y, n); if (!md) return false; const g = (Date.UTC(y, d.getUTCMonth(), d.getUTCDate()) - Date.UTC(y, +md.slice(0, 2) - 1, +md.slice(2))) / 864e5; return g >= a && g <= b; };
   const inSeason = (name, t = Date.now()) => { const r = J.season?.[name]; if (!Array.isArray(r)) return true; if (r[0] === 'L') return lunarNear(t, r[1], r[2], r[3]); if (r[0] === 'T') return termNear(t, r[1], r[2], r[3]); const d = new Date(t + 9 * 36e5), m = typeof r[0] === 'string' ? String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0') : d.getUTCMonth() + 1; return r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]; };
-  // 나이 값(J.agePrice: 이름 -> { baby 만 6세 미만, child 6~12, youth 13~18, elder 65 이상 }): 깃든 시민의 나이. 예방접종 등. 의원 본인부담금과 영화 관람료(lib/cinema-fare.js)는 셈이 따로 있다
-  const ageCat = () => { const a = +g.npc?.()?.life?.n?.age; return !(a >= 0) ? null : a < 6 ? 'baby' : a <= 12 ? 'child' : a <= 18 ? 'youth' : a >= 65 ? 'elder' : null; };
   // 청소년보호법 (만 19세 미만, 깃든 시민의 나이): 술은 팔지 않고(J.minor.drinks), PC방, 노래방은 22시부터 9시까지 출입 금지
   const minor = () => { const a = +g.npc?.()?.life?.n?.age; return a >= 0 && a < 19; };
   const noDrink = name => !(minor() && J.minor?.drinks?.includes(name));
@@ -689,7 +688,10 @@ export async function createCityInteract(g) {
   };
   // 의원, 한의원 본인부담금(lib/clinic-copay.js): 해마다 바뀌는 진찰료, 토요일, 휴일, 밤 가산, 65세 이상 정액제 구간. 생계급여로 지내는 시민은 의료급여 값
   let onAid = null; import('../god/body.js').then(m => { onAid = m.onLivelihood; }, () => {});
-  const agePrice = (name, n, id) => { const p = g.npc?.()?.life?.n, who = { age: +p?.age, aid: !!p && !!onAid?.(p), h: hourNow() }, w = clinicWon(name, who) ?? rxWon(name, who) ?? cinemaWon(name, who) ?? hospitalWon(name, id, who) ?? (name === VISIT_ER ? erWon(gradeAt(id, st.pos.x, st.pos.z, g.traffic?.()?.dispatch?.bases?.('hospital')), { ...who, name: id, mild: true }) : null) ?? dentalWon(name, id, who) ?? chunaWon(name, who) ?? postWon(name, regionSido(st.pos)); if (w != null) return w; const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
+  const agePrice = (name, n, id) => { const p = g.npc?.()?.life?.n, who = { age: +p?.age, aid: !!p && !!onAid?.(p), h: hourNow() }, w = clinicWon(name, who) ?? rxWon(name, who) ?? cinemaWon(name, who) ?? hospitalWon(name, id, who) ?? (name === VISIT_ER ? erWon(gradeAt(id, st.pos.x, st.pos.z, g.traffic?.()?.dispatch?.bases?.('hospital')), { ...who, name: id, mild: true }) : null) ?? dentalWon(name, id, who) ?? chunaWon(name, who) ?? vaccinePrice(name, patient()) ?? postWon(name, regionSido(st.pos)); return w ?? n; };
+  // 예방접종(lib/vaccine-log.js): 깃든 시민의 나이, 성별, 형편으로 대상과 값을 가른다
+  const patient = () => { const p = g.npc?.()?.life?.n; return { id: rxId(), age: +p?.age, female: /여/.test(p?.sex || ''), aid: !!p && !!onAid?.(p) }; };
+  const shotTold = name => { const r = vaccinePaid(name, patient()); if (r) g.toast(r.next ? fmt(globalThis.__i18n?.tr?.(T.shotNext) ?? T.shotNext, { d: r.next }) : T.shotDone, true); };
   // 국가건강검진(J.checkup, 국민건강보험공단 일반건강검진): 만 20세 이상, 2년마다 출생 연도 짝홀이 그해와 같은 사람(사무직 기준), 본인부담 없음.
   //   깃든 시민의 나이로 출생 연도를 어림(생일 모름, 단순화). 그해 받았으면 다시 안 보임
   const CK_KEY = 'seoulworld-rpg.checkup.v1', yNow = () => new Date(Date.now() + 9 * 36e5).getUTCFullYear();
@@ -702,7 +704,7 @@ export async function createCityInteract(g) {
   // 도서관(library-desk.js): 빌린 책은 반납일까지 돌려준다. 늦으면 그 일수만큼 못 빌린다
   const library = createLibraryDesk({ who: rxId, say: s => g.toast(s, true), T });
   setInterval(library.tick, 5000)?.unref?.();
-  const checkDone = name => { if (post.sent(name)) return; if (rxPaid(name, rxId())) g.toast(T.rxGot, true); if (scalePaid(name, rxId())) g.toast(T.scaleUsed, true); const left = chunaPaid(name, rxId()); if (left != null) g.toast(left ? fmt(globalThis.__i18n?.tr?.(T.chunaLeft) ?? T.chunaLeft, { n: left }) : T.chunaOut, true); if (name !== J.checkup?.name) return; try { const d = JSON.parse(localStorage.getItem(CK_KEY)) || {}; d[g.npc?.()?.life?.n?.uuid || 'me'] = yNow(); localStorage.setItem(CK_KEY, JSON.stringify(d)); } catch {} };
+  const checkDone = name => { if (post.sent(name)) return; shotTold(name); if (rxPaid(name, rxId())) g.toast(T.rxGot, true); if (scalePaid(name, rxId())) g.toast(T.scaleUsed, true); const left = chunaPaid(name, rxId()); if (left != null) g.toast(left ? fmt(globalThis.__i18n?.tr?.(T.chunaLeft) ?? T.chunaLeft, { n: left }) : T.chunaOut, true); if (name !== J.checkup?.name) return; try { const d = JSON.parse(localStorage.getItem(CK_KEY)) || {}; d[g.npc?.()?.life?.n?.uuid || 'me'] = yNow(); localStorage.setItem(CK_KEY, JSON.stringify(d)); } catch {} };
   // 지방 개인서비스 값(J.svcRegion.kinds: 미용, 목욕, 세탁, 노래방 등): 서울 값 x 그 시도 외식 물가 비(MEAL_BY, 추정). 공공 요금, 진료비, 물건 값은 그대로
   //   시도 표(J.svcRegion.by: 참가격 개인서비스요금 2026-07 [세탁, 숙박, 이용, 미용, 목욕])가 있으면 그 비(svcRatio), 없으면 외식 물가 비
   // 종량제 봉투: 시도 값(J.bagRegion, 참가격 공공요금 2026-07) x 묶음 장수. 서울 모드와 표에 없는 곳은 서울 값
@@ -767,7 +769,7 @@ export async function createCityInteract(g) {
       }
     };
   }
-  const buy = (k, icon, id = '', kind = k, shopName, active) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).filter(([name]) => k !== 'dent' || dentalShown(name, rxId(), +g.npc?.()?.life?.n?.age)).filter(([name]) => k !== 'kmed' || chunaShown(name, rxId())).filter(([name]) => k !== 'er' || !J.erInfo.day.includes(name) || outpatientOpen(hourNow(), dayType())).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, bagWon(name, n0), id), name), fx]).map(([name, n, fx]) => [name, n, async () => {
+  const buy = (k, icon, id = '', kind = k, shopName, active) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).filter(([name]) => k !== 'dent' || dentalShown(name, rxId(), +g.npc?.()?.life?.n?.age)).filter(([name]) => k !== 'kmed' || chunaShown(name, rxId())).filter(([name]) => vaccineShown(name, patient())).filter(([name]) => k !== 'er' || !J.erInfo.day.includes(name) || outpatientOpen(hourNow(), dayType())).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, bagWon(name, n0), id), name), fx]).map(([name, n, fx]) => [name, n, async () => {
     const at = kind === 'cafe' ? seatAt : undefined, ticket = at ? inside?.people?.ticket?.(name) : active?.ticket?.(name);
     const card = active && panel.firstChild;
     const label = kind === 'street' && shopName ? fmt(shopName, {s:name}) : shopName;
