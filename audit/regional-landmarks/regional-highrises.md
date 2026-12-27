@@ -1,0 +1,27 @@
+# 전국 고층 건물 26동 / 26 regional towers
+
+![위는 초안, 아래는 수정안 / Draft above, revision below](regional-highrises-review.jpg)
+![낮과 밤 / Day and night](regional-highrises.jpg)
+
+왼쪽부터 고양 백석동 2동, 파주 운정역 3동, 속초 동명항 1동, 청주 오창호수공원 7동, 대전 석봉동 3동, 광주 첨단지구 3동, 여수 웅천 2동, 울산 태화로터리 1동, 부산 용호만 4동이다. 사진은 각 지역 첫 동을 화면 높이에 맞춰 렌더링한 것이다. 지면 아래로 내려가는 기초도 보인다.
+
+Each column shows the first tower in a group, fitted to the frame including its foundation. Left to right are Goyang, Paju, Sokcho, Cheongju, Daejeon, Gwangju, Yeosu, Ulsan and Busan. Compare vertically within each column. A–G distinguish models on the map and do not denote official building numbers.
+
+## 검토와 수정 / Review
+
+초안은 높은 벽을 같은 창으로 채워 모서리가 흐려지고 밤에는 옥상이 사라졌다. 좁은 벽에 기둥을 세우고 층을 묶는 돌출 띠를 둘렀다. 해안의 경사진 프레임, 단차가 있는 상부, 이중 레일을 두른 개방형 옥상으로 윤곽을 구분했다. 옥상 설비에는 환기구를 추가하고 상부 띠와 현관 위에 빛을 넣었다.
+
+The draft lost corners in the window grid and the roof edge went dark at night. Projecting piers and floor bands break up the walls. Raked, stepped and double-rail crowns give the three profiles different outlines. The revised roofs have louvred plant rooms and light below the rail. The pictures use a fixed camera per pair in Three.js. The Yongho Bay A comparison also ran in Blender.
+
+## 근거와 한계 / Evidence and limits
+
+게임의 전국 건물 타일에서 각 동의 외곽과 높이(125~245m)를 불러오고, 지반은 Terrarium 지형 자료를 시가지 방식으로 보간했다. 도로와 차양 자리의 여유를 확인했다. 공식 동명, 실제 높이와 층수, 출입구 위치, 외벽과 옥상 설비, 조명은 현장 사진이나 건축 도면으로 검증하지 않았다. 글자는 지도에서 구분하기 위한 표기다.
+
+The generator selects one existing polygon per site from public/korea/m_*.bin, including adjacent cells, and keeps its encoded height. The same polygon drives collision and replacement. See [data credits](../../LICENSE-DATA.md) and [site samples](../../scripts/lib/regional-tower-sites.mjs). Ground uses the project's urban Terrarium sampler. The facades, floor divisions, entrances, colours, roof equipment, lights and distant silhouettes are estimates. No elevation photographs or architectural plans were verified. No interior is added.
+
+프로젝트 루트에서 아래 명령으로 재생성하고 검사한다. Run from the repository root to regenerate and check.
+
+```sh
+node scripts/gen-regional-highrises.mjs
+node tests/regional-highrises.mjs
+```

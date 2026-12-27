@@ -1,0 +1,19 @@
+{
+  "id": "busan-yongho-rise-a",
+  "kind": "landmark",
+  "name": "Yongho Bay, Busan High-rise A (부산 용호만 고층동 A)",
+  "files": [
+    "models/heroes/busan-yongho-rise-a.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.1111889,
+    35.1341791
+  ],
+  "notes": "Original procedural model from scripts/gen-regional-highrises.mjs. KO-OP regional footprint and encoded height. Estimated facade, entrance, floors, lighting and crown. See audit/regional-landmarks/regional-highrises.md."
+}
