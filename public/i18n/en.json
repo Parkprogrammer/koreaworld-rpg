@@ -27430,5 +27430,20 @@
   "도 전체 보기": "Show province",
   "배달 코스": "Delivery routes",
   "수거": "Pickup",
-  "정류장 · 국토교통부, 한국교통안전공단, OpenStreetMap 기여자, Overture Maps": "Stops from MOLIT, KOTSA, OpenStreetMap contributors, Overture Maps"
+  "정류장 · 국토교통부, 한국교통안전공단, OpenStreetMap 기여자, Overture Maps": "Stops from MOLIT, KOTSA, OpenStreetMap contributors, Overture Maps",
+  "공중화장실": "Public toilet",
+  "‹ 돌아가기": "‹ Back",
+  "코스 주변 시설": "Facilities along route",
+  "경유지 선택": "Choose stop",
+  "코스 전체 · 종류별 최단거리": "Closest per type on route",
+  "정류장 반경 2km · 같은 시군 · 직선거리": "Within 2 km of the stop, same district, straight line",
+  "주변에 등록된 시설이 없어요": "No listed facilities nearby",
+  "‹ 시설 목록": "‹ Facilities",
+  "정류장에서": "From stop",
+  "공공데이터 기준일": "Public data dates",
+  "게임 지도용 참고 위치입니다. 운영 여부나 실제 출입 경로는 확인되지 않았습니다.": "Game map reference only. Opening status and access paths are unverified.",
+  "여행 수첩에서 원래 목적지를 다시 표시할 수 있습니다.": "Return to your route using Show next stop in Journeys.",
+  "시설 위치 표시": "Mark facility",
+  "지도를 사용할 수 없어요": "Map unavailable",
+  "시설 정보를 불러오지 못했어요": "Could not load local facilities"
 }

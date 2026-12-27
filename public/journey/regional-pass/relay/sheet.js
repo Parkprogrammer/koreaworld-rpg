@@ -7,7 +7,7 @@ const heading = 'display:block;font-size:18px;line-height:1.4;overflow-wrap:anyw
 const subtitle = 'font-size:13px;line-height:1.55;color:#b8d8d5;overflow-wrap:anywhere';
 const PAGE = 6;
 
-export function openDesk({ui,ctx,pass,reset,home,loads}) {
+export function openDesk({facilities,ui,ctx,pass,reset,home,loads}) {
   const {t,en,button,body,action,el,d,note} = ui;
   const name = row => en ? row.en : row.name;
   const done = new Set(Array.isArray(ctx.saved.passMail) ?
@@ -149,6 +149,7 @@ export function openDesk({ui,ctx,pass,reset,home,loads}) {
         'margin:12px 0;overflow-wrap:anywhere;line-height:1.55',list);
       if (i) el('div','+ '+km(legs[i-1]),subtitle,li);
     });
+    action(t('코스 주변 시설','Facilities along route'),()=>facilities(row,0,()=>preview(row,goBack)));
     const same = pass.active?.route.id===row.id;
     const call = same ? t('이어가기','Resume') :
       pass.active ? t('진행 중인 여행을 바꾸고 출발','Replace current journey') :
