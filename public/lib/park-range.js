@@ -1,6 +1,6 @@
 // Activities and scenery share their geographic anchors. The last number
 // here is the activity radius. Scenery must cover the most distant prop.
-import { followNearby } from '../lib/nearby.js';
+import { followNearby } from './nearby.js';
 
 export const PARKS = {
   banpo: [37.5112, 126.9955, 700], mulbit: [37.5312, 126.9284, 700], sixtythree: [37.51981, 126.94028, 260], 'hyundai-seoul': [37.5259, 126.9284, 260],
@@ -11,17 +11,17 @@ export const PARKS = {
 // Entry distance in metres includes room to prepare the first visible site.
 // Banpo includes the downstream docks. Leave a second margin on departure.
 export const scenery = {
-  banpo: [1280, () => import('./banpo.js')],
-  mulbit: [700, () => import('./mulbit.js')],
-  sixtythree: [490, () => import('./sixtythree.js')],
-  'hyundai-seoul': [400, () => import('./hyundai-seoul.js')],
-  seonyudo: [700, () => import('./seonyudo.js')],
-  ttukseom: [1100, () => import('./ttukseom.js')],
-  seoulsup: [840, () => import('./seoulsup.js')],
-  seouldal: [780, () => import('./seouldal.js')],
-  insecthouse: [430, () => import('./insecthouse.js')],
-  windhill: [600, () => import('./windhill.js')],
-  jamsu: [830, () => import('./jamsu.js')],
+  banpo: [1280, () => import('../nature/banpo.js')],
+  mulbit: [700, () => import('../nature/mulbit.js')],
+  sixtythree: [490, () => import('../nature/sixtythree.js')],
+  'hyundai-seoul': [400, () => import('../nature/hyundai-seoul.js')],
+  seonyudo: [700, () => import('../nature/seonyudo.js')],
+  ttukseom: [1100, () => import('../nature/ttukseom.js')],
+  seoulsup: [840, () => import('../nature/seoulsup.js')],
+  seouldal: [780, () => import('../nature/seouldal.js')],
+  insecthouse: [430, () => import('../nature/insecthouse.js')],
+  windhill: [600, () => import('../nature/windhill.js')],
+  jamsu: [830, () => import('../nature/jamsu.js')],
 };
 
 // One shared file for the courts, plazas, parking and riverside furniture.
@@ -49,7 +49,7 @@ export function nearBank({ x, z }, margin = 0) {
 
 export function followParks(scene, env, attach, failed, refresh, catalog = scenery) {
   const parks = Object.entries(catalog).map(([id, [R, load]]) => ({ id, R, load, visit: null, retry: 0 }));
-  if (catalog === scenery) parks.push({ id: 'han-park', load: () => import('./han-park.js'), retry: 0, bank: true });
+  if (catalog === scenery) parks.push({ id: 'han-park', load: () => import('../nature/han-park.js'), retry: 0, bank: true });
   const inside = (p, pos, margin) => p.bank ? nearBank(pos, margin) : (pos.x - p.x) ** 2 + (pos.z - p.z) ** 2 <= (p.R + margin) ** 2;
   function leave(p) {
     const v = p.visit;

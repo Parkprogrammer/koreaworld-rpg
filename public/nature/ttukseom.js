@@ -60,7 +60,8 @@ const visits = new WeakMap();
 export async function load({ scene, signal, json }) {
   const read = s => json ? json('nature/ttukseom.json', s)
     : fetch(new URL('data/nature/ttukseom.json', document.baseURI), { signal: s }).then(r => r.json());
-  if (!scene || !signal) return read(signal);
+  // A standalone activity has no scenery to share with. Let its signal own the fetch.
+  if (!scene || !signal || (!json && !scene.userData?.nature)) return read(signal);
   if (signal.aborted) throw signal.reason;
   let visit = visits.get(scene);
   if (!visit) {

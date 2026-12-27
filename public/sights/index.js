@@ -6,7 +6,7 @@
 import { visitor } from '../lib/visitor.js';
 import { followNearby } from '../lib/nearby.js';
 import { sculpt } from '../nature/kit.js';
-import { PARKS } from '../nature/park-range.js';
+import { PARKS } from '../lib/park-range.js';
 
 // id: [lat, lon, R]
 export const SIGHTS = {

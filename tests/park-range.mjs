@@ -1,7 +1,7 @@
 // The stationary parts of the riverside parks share the existing street clock.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PARKS, scenery, followParks, nearBank } from '../public/nature/park-range.js';
+import { PARKS, scenery, followParks, nearBank } from '../public/lib/park-range.js';
 import { SIGHTS } from '../public/sights/index.js';
 
 const env = {
@@ -119,13 +119,13 @@ assert.deepEqual(errors, []);
 // can leave and return while the scenery still owns the layout.
 {
   const { load } = await import('../public/nature/ttukseom.js');
-  const requests = [], scene = {};
+  const requests = [], scene = { userData: { nature: {} } };
   const json = (key, signal) => new Promise((resolve, reject) => requests.push({ key, signal, resolve, reject }));
-  const join = () => {
+  const join = (reader = json) => {
     const a = new AbortController();
-    return { ready: load({ scene, signal: a.signal, json }), stop: () => a.abort() };
+    return { ready: load({ scene, signal: a.signal, json: reader }), stop: () => a.abort() };
   };
-  const yard = join(), ride = join();
+  const yard = join(), ride = join(null);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].key, 'nature/ttukseom.json');
   ride.stop();

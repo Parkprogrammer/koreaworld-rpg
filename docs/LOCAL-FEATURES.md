@@ -49,7 +49,7 @@ For a new group on the street layer, call [followNearby](../public/lib/nearby.js
 
 ### Han River activities
 
-Register fixed scenery in [the park loader](../public/nature/park-range.js). Activities and scenery can start at different distances from the same centre. Include the furthest prop and its viewing range, then leave another 120 m on the way out. The courts, parking and street furniture share one data file across eleven riverside parks. Keep the bounds for all eleven sites in sync with that file. Run `node tests/park-range.mjs` after moving an object. It also checks returning during a download, subway travel and disposal.
+Register fixed scenery in [the park loader](../public/lib/park-range.js). Activities and scenery can start at different distances from the same centre. Include the furthest prop and its viewing range, then leave another 120 m on the way out. The courts, parking and street furniture share one data file across eleven riverside parks. Keep the bounds for all eleven sites in sync with that file. Run `node tests/park-range.mjs` after moving an object. It also checks returning during a download, subway travel and disposal.
 
 Use [Han River sights](../public/sights/index.js) for waterfront activities. Match the shape of the activity. Four boat jetties have separate 320 m approach circles. Picnic areas use short bands around park edges, shops and delivery zones, with a 180 m margin. Both add 40 m on exit. Run `node scripts/han-picnic-banks.mjs` after editing those sources to regenerate the table. The original polygons decide where a mat can go. Run `node tests/sights-range.mjs` to check the full shoreline and `node tests/sights-room-life.mjs` to exercise two indoor visits.
 
@@ -120,7 +120,7 @@ Run `node tests/ride-regions.mjs` for a late return from the worker, `node tests
 
 ### 강변 활동
 
-고정 시설은 [공원 로더](../public/nature/park-range.js)에 등록합니다. 같은 중심을 쓰는 체험과 시설도 불러오는 거리는 다를 수 있습니다. 가장 먼 시설의 위치와 보이는 거리까지 포함하고, 떠날 때는 120m를 더 둡니다. 운동장, 주차장, 거리 가구는 한강공원 11곳이 파일 하나를 공유합니다. 배치를 바꾸면 각 공원의 경계도 확인하고 `node tests/park-range.mjs`를 실행하세요. 내려받는 중 재진입, 지하철 이동, 해제도 함께 검사합니다.
+고정 시설은 [공원 로더](../public/lib/park-range.js)에 등록합니다. 같은 중심을 쓰는 체험과 시설도 불러오는 거리는 다를 수 있습니다. 가장 먼 시설의 위치와 보이는 거리까지 포함하고, 떠날 때는 120m를 더 둡니다. 운동장, 주차장, 거리 가구는 한강공원 11곳이 파일 하나를 공유합니다. 배치를 바꾸면 각 공원의 경계도 확인하고 `node tests/park-range.mjs`를 실행하세요. 내려받는 중 재진입, 지하철 이동, 해제도 함께 검사합니다.
 
 [한강 명소](../public/sights/index.js)에서는 활동 범위에 맞게 경계를 정합니다. 오리배는 선착장 네 곳에서 각각 320m 안으로 오면 준비합니다. 피크닉은 공원 경계, 매점과 배달 구역을 짧은 띠로 나눠 180m 여유를 둡니다. 둘 다 이탈 경계는 40m 더 넓습니다. 원본을 바꾸면 `node scripts/han-picnic-banks.mjs`로 표를 다시 만듭니다. 돗자리를 놓을 수 있는 곳은 기존 공원 경계로 판정합니다. `node tests/sights-range.mjs`로 강변 전체를, `node tests/sights-room-life.mjs`로 실내 두 곳을 검사합니다.
 
