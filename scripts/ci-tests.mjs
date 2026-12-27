@@ -656,6 +656,7 @@ const owners = [
   [/^public\/countryside\/field\//, ['countryside-field']],
   [/^public\/countryside\/hill\//, ['countryside-hill']],
   [/^public\/countryside\/roadside\//, ['countryside-roadside']],
+  [/^(?:public\/(?:fivedays\/|data\/country\/fivedays(?:-pitches)?\.json)|data\/fivedays\/|scripts\/(?:bake-fivedays\.mjs|lib\/fivedays\/))/, ['fivedays-places', 'fivedays-plan', 'fivedays-stalls', 'fivedays-stream']],
   [/^(?:public\/countryside\/harbour\/|public\/data\/country\/harbours\.json|scripts\/bake-country-harbours\.mjs)/, ['countryside-harbour']],
   [/^public\/countryside\/(?:stream|field|hill|roadside|village|harbour)\//, ['countryside-stream']],
   [/^(?:public\/countryside\/(?:town|village)\/|public\/data\/country\/towns\.json|scripts\/(?:bake-country-towns\.mjs|lib\/country\/town-))/, ['countryside-town']],

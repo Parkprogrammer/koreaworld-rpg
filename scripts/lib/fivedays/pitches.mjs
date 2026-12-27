@@ -140,16 +140,30 @@ export function yardPitches(at, taken) {
 /** Takes n pitches, nearest first, that keep clear of each other. Answers the pitches and the lines of the closed streets */
 export function choose(at, n, taken, reach = REACH) {
   const out = [];
-  const add = (list, most) => {
+  const add = (list, most, compact = false) => {
     for (const p of list) {
       if (out.length >= most) return;
-      if (out.every(q => apart(p, q)) && roomFor(p, WIDTH, DEPTH)) out.push(p);
+      // Outlying pitches on opposite sides of a town should not close two unrelated streets.
+      // Keep the entire market within a short walk, including sites found by the wider search.
+      // Check both the awning and the corners of the counter inside it. A thin wall can pass between the outer probes.
+      if (out.every(q => apart(p, q) && (!compact || Math.hypot(q.x - p.x, q.z - p.z) <= 225))
+          && roomFor(p, WIDTH, DEPTH) && roomFor(p, 2.6, 1.6)) out.push(p);
     }
   };
   const yard = yardPitches(at, taken);
   add(yard, yard.length >= 8 ? Math.ceil(n * .7) : 0);
-  add(streetPitches(at, taken, reach), n);
+  const street = streetPitches(at, taken, reach);
+  add(street, n);
   add(yard, n);
+  // Keep all stalls if the actual rounded centre can reach every one.
+  const cx = Math.round(out.reduce((sum, p) => sum + p.x, 0) / (out.length || 1));
+  const cz = Math.round(out.reduce((sum, p) => sum + p.z, 0) / (out.length || 1));
+  if (out.some(p => Math.hypot(p.x - cx, p.z - cz) > 229)) {
+    out.length = 0;
+    add(yard, yard.length >= 8 ? Math.ceil(n * .7) : 0, true);
+    add(street, n, true);
+    add(yard, n, true);
+  }
   return { pitches: out, closed: closedLines(out.filter(p => p.street)), lorries: lorrySpots(at, out, Math.min(6, Math.round(n / 7)), taken) };
 }
 
@@ -199,10 +213,11 @@ function closedLines(pitches) {
   for (const list of rows.values()) {
     list.sort((a, b) => a.t - b.t);
     let from = 0;
+    // Match the decimetre precision of the packed stalls. Whole metres can move a narrow lane into a row.
     for (let i = 1; i <= list.length; i++) {
       if (i < list.length && list[i].t - list[i - 1].t < 22 && list[i].t - list[from].t < CLOSED) continue;
       const [a, b] = [list[from], list[i - 1]];
-      if (b.t - a.t > 6) lines.push([a.px, a.pz, b.px, b.pz].map(v => Math.round(v)));
+      if (b.t - a.t > 6) lines.push([a.px, a.pz, b.px, b.pz].map(v => Math.round(v * 10) / 10));
       from = i;
     }
   }

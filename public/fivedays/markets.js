@@ -17,22 +17,56 @@ function decode([name, place, days, x, z, stalls, known, streets], no) {
 /** index: the parsed file, ground(): resolves to the parsed list of pitches, asked for once when the first market comes near */
 export function createMarkets(index, ground) {
   const list = index.markets.map(decode);
-  let asked = false;
+  // The shared response contains packed numbers. Expand only nearby rows and let go of
+  // the stalls, sellers and cached geometry descriptions when the player leaves.
+  let nearby = [];
+  let rows = null;
+  let loading = false;
   let failed = 0;
 
+  function unpack() {
+    for (const m of nearby) {
+      if (m.pitches) continue;
+      [m.pitches, m.lorries] = rows[m.no].map(p => unpackPitches(m.x, m.z, p));
+    }
+  }
+
   function settle() {
-    if (asked || failed > 2) return;
-    asked = true;
-    ground().then(({ pitches }) => {
-      list.forEach((m, i) => { [m.pitches, m.lorries] = pitches[i].map(p => unpackPitches(m.x, m.z, p)); });
-    }, () => { asked = false; failed++; });
+    if (rows) return unpack();
+    if (loading || failed > 2) return;
+    loading = true;
+    ground().then(data => {
+      const pitches = data?.pitches;
+      loading = false;
+      if (!Array.isArray(pitches) || pitches.length !== list.length) {
+        failed++;
+        globalThis.dispatchEvent?.(new Event('koop:skew'));
+        return;
+      }
+      rows = pitches;
+      unpack();
+    }, () => { loading = false; failed++; });
+  }
+
+  function focus(next) {
+    for (const m of nearby) {
+      if (next.includes(m) || !m.pitches) continue;
+      m.pitches = m.lorries = m.sites = m.now = null;
+      m.traders = [];
+      m.states = [];
+      m.stamp = m.today = '';
+    }
+    nearby = next;
+    if (nearby.length) settle();
   }
 
   return {
     list,
+    away() { focus([]); },
     near(x, z, r) {
-      const out = list.filter(m => Math.hypot(m.x - x, m.z - z) < r + WIDE);
-      if (out.length) settle();
+      const limit = (r + WIDE) ** 2;
+      const out = list.filter(m => (m.x - x) ** 2 + (m.z - z) ** 2 < limit);
+      focus(out);
       return out;
     },
     /** The next market that is held on this date within r metres, or null */
