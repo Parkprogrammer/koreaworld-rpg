@@ -2508,15 +2508,29 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
   }
 
+  function forgetGrid(k, file) {
+    const d = tDataC.get(k);
+    if (!d) return;
+    // A quick return can reuse this grid until the browser collects it.
+    if (file && typeof WeakRef === 'function') {
+      const source = tileSources.get(file);
+      if (source && source === tileSources.get(d)) source.grid = new WeakRef(d);
+    }
+    tDataC.delete(k);
+    if (tDataN.get(d._nk) === d) tDataN.delete(d._nk);
+    if (lTile === d) { lTx = lTz = 1e9; lTile = null; }
+  }
   function cacheTD(k, buf, force = false) {
     let d = !force && lruG(tDataC, k);
     if (d) { if (d._nk !== undefined) tDataN.set(d._nk, d); return d; }
-    d = decodeSurfaceTile(buf); const nk = d._nk = tKey(d.tx, d.tz);
+    const source = !force && tileSources.get(buf);
+    d = (source && source.spine === HAN_RIVER_SPINE && source.grid?.deref()) || decodeSurfaceTile(buf);
+    const nk = d._nk = tKey(d.tx, d.tz);
     tDataC.set(k, d); tDataN.set(nk, d);
     if (lTx === d.tx && lTz === d.tz) lTile = d;
-    if (tDataC.size > MAX_TD) for (const [ck, v] of tDataC) {
+    if (tDataC.size > MAX_TD) for (const ck of tDataC.keys()) {
       if (tDataC.size <= MAX_TD) break;
-      if (!tLoaded.has(ck)) { tDataC.delete(ck); if (v?._nk !== undefined) tDataN.delete(v._nk); if (v === lTile) { lTx = lTz = 1e9; lTile = null; } }
+      if (!tLoaded.has(ck)) forgetGrid(ck);
     }
     return d;
   }
@@ -3063,10 +3077,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const m of [tRawC, tFetch, tInFl, tFast]) {
       for (const k of m.keys()) if (matches(k, true)) m.delete(k);
     }
-    for (const [k, v] of tDataC) if (matches(k, true)) {
-      tDataC.delete(k); tDataN.delete(v._nk);
-      if (v === lTile) { lTx = lTz = 1e9; lTile = null; }
-    }
+    for (const k of tDataC.keys()) if (matches(k, true)) forgetGrid(k);
   }
 
   let winT = 0, lFrT = 0;
@@ -3148,6 +3159,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     tQ.sort((a, b) => a.s - b.s);
     for (const e of tLoaded.values()) if (e.wu !== wu && farUnp(tMid(e.tx), tMid(e.tz), tEv)) {
       visual.evict(e); tLoaded.delete(e.key); tInFl.delete(e.key); stages.drop(e.key);
+      // After a long jump the original Seoul file alone is enough for a return.
+      // Keep nearby heights, pinned arrivals and regional DEM retries intact.
+      if (tSet.has(e.key) && tRawC.has(e.key) && farUnp(tMid(e.tx), tMid(e.tz), tEv + TERRAIN_TILE_SIZE)) forgetGrid(e.key, tRawC.get(e.key));
     }
 
     const ptx = Mf(pos.x / CHUNK_SIZE), ptz = Mf(pos.z / CHUNK_SIZE), sp = Mc(lodCfg.midR / CHUNK_SIZE) + 1;
