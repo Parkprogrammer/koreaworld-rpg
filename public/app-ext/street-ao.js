@@ -399,9 +399,13 @@ void main() {
       vec2 cell = first + vec2(x,y) + .5;
       vec4 tap = textureLod(obscurance, cell / size, 0.);
 #ifdef COLOR_BOUNCE
-      // Match the gather pass even when a cell lands on a pixel boundary.
-      // Sample at its centre and let the depth sampler clamp the outer taps.
+      // NEAREST selects floor(uv * fullSize). Break exact ties towards
+      // the next pixel, or address the pixel centre on finer grids.
+#ifdef DIRECT_DEPTH
+      vec2 depthUV = cell / size + vec2(1. / 8388608.);
+#else
       vec2 depthUV = (floor(cell * fullSize / size) + .5) * pixelSize;
+#endif
       float depthAtTap = linearDepth(textureLod(sceneDepth, depthUV, 0.).x);
 #else
       float depthAtTap = dot(tap.gb, vec2(1., 1./255.)) * rangeEnd;
@@ -497,6 +501,16 @@ void main() {
 #endif
   gl_FragColor = vec4(printGrade(clamp(color.rgb,0.,1.)),1.);
 }`;
+
+// Cell centres are (2i+1)/(2*cells). Their smallest nonzero distance
+// from a pixel edge is at least gcd(pixels,cells)/(2*pixels*cells).
+// Keep four float32 steps of clearance for rounding and the one-step
+// tie break. The gather pass also needs an exact half-integer product.
+export function directDepthAxis(pixels, cells) {
+  let a = pixels, b = cells;
+  while (b) [a, b] = [b, a % b];
+  return pixels * cells <= 2 ** 23 && pixels * cells <= a * 2 ** 20;
+}
 
 export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, city) {
   let meadow;
@@ -720,6 +734,10 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
           : Math.max(.5,Math.min(density,1920/Math.max(width,height)));
         gatherSize.set(Math.ceil(width*scale),Math.ceil(height*scale));
         if (resized || half.width!==gatherSize.x || half.height!==gatherSize.y) {
+          // resetHistory already invalidates the resolve shader on resize.
+          if (temporal && directDepthAxis(width, gatherSize.x) && directDepthAxis(height, gatherSize.y))
+            resolve.defines.DIRECT_DEPTH = 1;
+          else delete resolve.defines.DIRECT_DEPTH;
           half.setSize(gatherSize.x,gatherSize.y);
           renderer.setRenderTarget(half);
           if (!seen && !complete()) return false;
