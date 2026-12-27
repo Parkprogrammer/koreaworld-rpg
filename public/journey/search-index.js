@@ -3,7 +3,7 @@
 // 지도 장소와 이름이 같으면 검색 쪽(pushDb)이 먼저 들어온 것만 둠
 // 부제에 '도장', '맛 지도', '사진 명소', 노선 이름을 넣어 그 말로도 찾게 함(검색은 이름 + 부제로 맞춤)
 import { CITY_DATA } from './city-data.js';
-import { FOOD_DATA } from './food-data.js';
+import { FOOD_DATA, regionalMeals } from './food-data.js';
 import { PHOTO_DATA } from './photo-data.js';
 import { RAIL_DATA } from './rail-data.js';
 
@@ -15,6 +15,12 @@ export function journeyRows(toXZ) {
   for (const p of PHOTO_DATA.cities) for (const [n, k, la, lo] of p.spots) row(n, `${name.get(p.id) || p.id} 📸 사진 명소`, k, la, lo);
   for (const f of FOOD_DATA.cities) for (const [n, k, la, lo] of f.spots) row(n, `${name.get(f.id) || f.id} 🍜 맛 지도`, k, la, lo);
   for (const c of CITY_DATA.cities) for (const [n, k, la, lo] of c.spots) row(n, `${c.name} 🎫 도시 도장`, k, la, lo);
+  // These names are game dishes, not a restaurant listing. Use the dish as
+  // the search title for exact and translated matches. The market address
+  // is the same point used by on-foot tasting, even outside city circles.
+  for (const [city, market, lat, lon, dish] of regionalMeals()) {
+    row(dish, market + ', ' + (name.get(city) || city) + ', 맛보기', 'm', lat, lon);
+  }
   const lines = RAIL_DATA.stations.map(() => []);
   for (const [, ln, st] of RAIL_DATA.lines) for (const i of st) if (!lines[i].includes(ln)) lines[i].push(ln);
   RAIL_DATA.stations.forEach(([n, la, lo], i) => {

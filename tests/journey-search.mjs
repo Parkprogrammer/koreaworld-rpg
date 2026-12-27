@@ -10,7 +10,7 @@ const O = JSON.parse(readFileSync(new URL('public/chunks/manifest.json', root), 
 const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
 const { journeyRows } = await import('../public/journey/search-index.js');
 const { CITY_DATA } = await import('../public/journey/city-data.js');
-const { FOOD_DATA } = await import('../public/journey/food-data.js');
+const { FOOD_DATA, regionalMeals } = await import('../public/journey/food-data.js');
 const { PHOTO_DATA } = await import('../public/journey/photo-data.js');
 const { RAIL_DATA } = await import('../public/journey/rail-data.js');
 const rows = journeyRows(toXZ);
@@ -30,6 +30,14 @@ for (const [n, la, lo] of RAIL_DATA.stations) {
   assert.equal(r[2], 's', label + ' must be on the station tab');
   assert.equal(r[3], x, label + ' rail easting');
   assert.equal(r[4], z, label + ' rail northing');
+}
+const meals = regionalMeals();
+assert.ok(meals.length >= 59);
+assert.equal(new Set(meals.map(m => m[4])).size, meals.length, 'one result per regional dish');
+for (const [, market, lat, lon, dish] of meals) {
+  const result = has(dish, market);
+  assert.deepEqual(result.slice(2), ['l', ...toXZ(lat, lon)], dish);
+  assert.equal(rows.filter(r => r[0] === dish).length, 1);
 }
 const t = has('태화강전망대', '울산 📸 사진 명소');
 assert.equal(t[2], 'p');
