@@ -257,7 +257,12 @@ const shared = new Map(Object.entries({
   'public/i18n/en.json': ['i18n-names-en', 'i18n-no-romanised-ui', 'project-atlas', 'who-deck'],
   'public/i18n/keep-ko.json': ['who-deck'], // place names in public/who come from the romaniser (build-who-deck.mjs)
   'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names', 'who-deck'],
-  'public/journey/city-discovery.js': ['city-discovery', 'journey-visit'],
+  'public/journey/city-discovery.js': ['city-discovery', 'journey-visit', 'city-tour', 'regional-pass'],
+  'public/journey/regional-pass/index.js': ['regional-pass', 'city-tour'],
+  'public/journey/regional-pass/bus.js': ['regional-pass', 'regional-pass-bus'],
+  'public/journey/regional-pass/ferry.js': ['regional-pass', 'regional-pass-ferry'],
+  'public/journey/regional-pass/trails.js': ['regional-pass', 'regional-pass-heritage'],
+  'public/journey/regional-pass/tourism.js': ['regional-pass', 'regional-pass-heritage'],
   // 31차: the game date is read by the holiday calendar, so every calendar test imports it. Its own contract and the day consumers.
   'public/lib/game-day.js': ['game-day', 'skip-away', 'market-days', 'korea-nightlife', 'npc-daily-life'],
   'public/contribute/asset-checks.mjs': ['validate-assets'],
@@ -762,6 +767,7 @@ const owners = [
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/visit\/(?:east\/|rig\.js|places\.js)/, ['visit-east', 'visit-east2', 'visit-guards']],
   [/^(?:public\/(?:visit\/east\/|data\/ski\/|people\/gestures\.js)|scripts\/ski\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-ski']],
+  [/^public\/(?:interact\/(?:rooms\/ski|room-kit|interiors|shop-(?:crew|floor|people)|till)\.js|visit\/east\/ski\/|people\/(?:goods|street)\.js|data\/(?:ski\/|city-interact\.json))/, ['ski-house']],       // the walk-in ski house of the resorts
   [/^(?:public\/visit\/east\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-para', 'visit-east-dive', 'visit-east-surf', 'visit-east-zip']],
   [/^public\/(?:interact\/(?:bowl-(?:core|game)|city-interact)\.js|data\/city-interact\.json|ui\/things-to-do\.js)$/, ['bowl']],
   [/^(?:public\/(?:ui\/(?:things-to-do|menu)\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
