@@ -61,6 +61,7 @@ export function build() {
   H.yard(box(PLOT.manjukjae), [4, 8, 2], [-1, 0]); H.yard(box(PLOT.haeudang), [3, 5, 2], [-1, 0]); H.yard(box(PLOT.sangjin), [4, 9, 2], [-1, 0]); H.yard(box(PLOT.jeongsa), [5, 8, 2], [-1, 0]);
   H.wall([[71, -72], [68, -56], [88, -48], [96, -68], [92, -82], [76, -84]]);
   H.wall([[21, -67], [20, -52], [24, -36], [38, -32]], { h: 1.1 }); H.wall([[39, -64], [40, -48]], { h: 1.1 });
+  L.fineMargin = 60; // plain from the academy, 200 m away
   return L;
 }
 export const solids = () => made(build());

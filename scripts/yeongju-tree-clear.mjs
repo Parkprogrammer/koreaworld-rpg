@@ -22,6 +22,10 @@ const rows = PLACES.flatMap(id => {
     return Array.from({ length: n + 1 }, (_, i) => { const s = n ? reach * (2 * i / n - 1) : 0; return [+(l.lat - (z0 + uz * s) / KZ).toFixed(6), +(l.lon + (x0 + ux * s) / KX).toFixed(6), r, NOTE + id]; });
   });
 });
+// The walled yards of the academy hold few trees, the pine wood stands outside them: circles over the whole ground inside its edge.
+{ const l = marks.find(q => q.id === 'yeongju-sosuseowon-yard'), P = l.exclusionPoly.map(([lat, lon]) => [(lon - l.lon) * KX, (l.lat - lat) * KZ]), R = 11;
+  const inside = (x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+  for (let z = -90; z <= 90; z += 15) for (let x = -90; x <= 90; x += 15) if (inside(x, z)) rows.push([+(l.lat - z / KZ).toFixed(6), +(l.lon + x / KX).toFixed(6), R, NOTE + l.id]); }
 // a circle inside a larger one adds nothing
 const at = ([lat, lon]) => [lon * KX, lat * KZ], order = rows.sort((p, q) => q[2] - p[2]), kept = [];
 for (const c of order) { const [x, z] = at(c); if (!kept.some(k => { const [p, q] = at(k); return Math.hypot(x - p, z - q) + c[2] <= k[2] + 1; })) kept.push(c); }

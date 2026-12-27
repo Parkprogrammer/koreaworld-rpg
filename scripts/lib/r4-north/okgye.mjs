@@ -51,6 +51,7 @@ export function build() {
     for (let k = 0; k <= 8; k++) { const s = -h + .1 + (B.l - .2) * k / 8; for (const t of [-w, w]) { const p = P(s, t * .96, 0); addBox(b, p[0] - .06, p[0] + .06, Y(s) - .1, Y(s) + 1.12, p[2] - .06, p[2] + .06, 0x5f4833); } }
     for (const s of [-3.6, 3.6]) { for (const t of [-w * .75, w * .75]) { const p = P(s, t, 0), g = S.y(...at(s, t)); addBox(b, p[0] - .14, p[0] + .14, g - .6, Y(s) - .3, p[2] - .14, p[2] + .14, 0x5f4833); } }
   }
+  L.fineMargin = 25; // plain from the academy, 200 m away
   return L;
 }
 // the rails are solid only over their own deck: somebody down in the bed walks under the bridge
