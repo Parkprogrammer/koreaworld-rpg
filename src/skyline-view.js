@@ -73,10 +73,9 @@ export function skylineView(scene, blocks, night) {
     // every frame, including camera cuts, but avoid shifting thousands of
     // instances for a head bob. Retire a stale fringe after looking away.
     // On a street the next block hides most of the city behind it (src/horizon.js). It has just been told where the eye is.
-    const sight = P && cam.userData.main ? globalThis.__koopHorizon : null;
-    const behind = g => sight?.box(...g.box);
+    const seen = (g, more) => inSphere(P, g.x, g.y, g.z, g.r + more) && !(cam.userData.main && globalThis.__koopHorizon?.box(...g.box));
     let needed = 0, repack = !P;
-    if (P) for (const g of groups) if (inSphere(P, g.x, g.y, g.z, g.r) && !behind(g)) {
+    if (P) for (const g of groups) if (seen(g, 0)) {
       if (g.at < 0) { repack = true; break; }
       needed += g.count;
     }
@@ -88,7 +87,7 @@ export function skylineView(scene, blocks, night) {
       if (!repack && g.at < 0) continue;
       // Plane 5 is the near plane. Allow 4% of depth for small turns
       // and 24 metres for translations close to the camera.
-      if (repack && P && (behind(g) || !inSphere(P, g.x, g.y, g.z, g.r + Math.max(24, P[5].distanceToPoint(g) * .04)))) {
+      if (repack && P && !seen(g, Math.max(24, P[5].distanceToPoint(g) * .04))) {
         g.at = -1;
         continue;
       }
