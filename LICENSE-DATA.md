@@ -151,3 +151,4 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   and logos belong to their owners; the game does not draw brand logos.
 - Community Contributions (`contributions/**`, `public/zones/**`):
   Contributed under CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, ODbL-1.0, MIT or AGPL-3.0-or-later as declared per entry.
+- Regional route and facility data / 지역 여행길과 시설 자료 (`public/data/trails/`), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derivative database under ODbL 1.0. Estimated terrain from Mapzen Terrain Tiles (USGS, NOAA). [Sources and processing / 출처와 가공](docs/trails.md).
