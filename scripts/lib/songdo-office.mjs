@@ -6,7 +6,7 @@ import {PNG} from 'pngjs';
 import {exportHeritageGlb} from './heritage-park-kit.mjs';
 
 export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,walls,radius,b,uv,day,night,notes,
-  gu='인천 연수구',dem=3,treeRadius=27,glassShadow=false}){
+  gu='인천 연수구',dem=3,treeRadius=27,glassShadow=false,ry=0,plat}){
   const glb='models/heroes/'+id+'.glb',file='public/'+glb;
   const stats=await exportHeritageGlb(b,{prefix:id,outPath:file});
   const io=new NodeIO(),doc=await io.read(file),root=doc.getRoot();
@@ -38,7 +38,7 @@ export async function writeOffice({id,name,title,x,z,top,deck,plan,coll,far,wall
   const names=read('i18n/en');
   const [lat,lon]=ll(x,z);
   put(catalog.meta,{id,r:radius,far:true,near:2450,pre:300,ev:650,approxDims:true,approxFacade:true,
-    emissiveNight:1,glb,ry:0,coll,yOff:0});
+    emissiveNight:1,glb,ry,coll,...(plat?.length?{plat,walkSlope:true}:{}),yOff:0});
   catalog.farShapes[id]=far;
   catalog.skyline.walls[id]=walls;
   put(world.heroLandmarks,{id,name,gu,lat,lon,h:top,exclusionRadius:radius,
