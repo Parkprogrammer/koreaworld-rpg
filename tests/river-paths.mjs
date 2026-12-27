@@ -7,6 +7,9 @@ import { decodeChunk } from '../src/chunk-format.js';
 import { setHanRiverData } from '../src/hanriver.js';
 import { buildTerrainTileMesh, decodeSurfaceTile } from '../src/streamer.js';
 import { stationSignature } from '../public/structs/road-paint.js';
+import { readPacks } from '../scripts/lib/regional-packs.mjs';
+import { hanGround } from '../scripts/lib/han-ground.mjs';
+import { workerFor } from '../scripts/lib/regional-worker.mjs';
 
 const root = new URL('../', import.meta.url), read = p => readFileSync(new URL(p, root)), { abs, hypot, round } = Math;
 const checks = ['paint-stream-terraces', 'add-river-paths'].map(s => new Promise((ok, no) => execFile('node', [`scripts/${s}.mjs`, '--check'], { cwd: root }, (e, out, err) => e ? no(new Error(s + ': ' + err + out)) : ok())));
@@ -40,4 +43,13 @@ assert.ok(walk > 50e3 && walk < 62e3, `${(walk / 1e3).toFixed(1)} km of added wa
 const some = { stops: [], crossings: [] }, roads = [{ c: 2, w: 12, flags: 0, pts: [0, 0, 50, 0] }];
 for (const w of [2.7, 3]) assert.equal(stationSignature({ roads: [...roads, { c: 7, w, flags: 0, pts: [5, 9, 5, 20] }] }, some), stationSignature({ roads }, some));
 await Promise.all(checks);
+// Just outside the Seoul chunks (Gangseo) the cycle path lies on the bank as it is drawn, not up to 9 m above it on the stored ground.
+{
+  setHanRiverData(JSON.parse(read('public/data/han-river.json')));
+  const tile = readPacks('public/korea', [-1, -1]).get('-26,-4'), roads = tile.roads.map(r => ({ c: r.c, flags: r.fl, w: r.w10 / 10, pts: r.pts }));
+  assert.ok(roads.some(r => r.c === 7) && !roads.some(r => r.c === 4), 'the path is no street');
+  const { pos } = (await workerFor({ tx: -26, tz: -4, roads: roads.filter(r => r.c === 7) })).run(null, true).road, { ground } = hanGround('.'); let high = 0, n = 0;
+  for (let i = 0; i < pos.length; i += 3) { high = Math.max(high, pos[i + 1] - ground(pos[i], pos[i + 2])); n++; }
+  assert.ok(n > 40 && high < 1, `cycle path ${high.toFixed(1)} m over the bank`);
+}
 console.log(`river paths ok: ${(cycle / 1e3).toFixed(1)} km cycle, ${(walk / 1e3).toFixed(1)} km walks added, ${met} water points between tiles`);
