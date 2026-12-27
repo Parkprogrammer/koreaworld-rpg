@@ -513,6 +513,10 @@ Search for **Chongjin Youth Park Lake** to face the footbridge to the pavilion. 
 
 [Maps and photographs](NORTH_PHOTOS.md#chongjin-lake) place the water, islands, crossings and pavilion. A 1985 photograph informed the architecture and railing. Their present appearance is uncertain. The island seating area, water depth, levels, slopes and planting are estimates.
 
+북서쪽 진입로가 모래색 길을 비스듬히 가로지른다. 안장을 걸어 둔 가로대 옆에 낮은 발판이 있다. 흰 난간이 끊긴 자리로 들어가 동쪽으로 한 바퀴 돌면 서쪽에서 극장 담장과 섬 사이로 길이 좁아진다. 이 길은 청진청년공원 호수 둘레에 낸 **승마 주로**다. 도로의 경계석부터 길 양쪽의 잔디, 물가의 난간까지 그렸다. [주로를 담은 사진 두 장](NORTH_PHOTOS.md#chongjin-track)을 바탕으로 폭 8m, 둘레 약 1.27km로 잡았다. 굽이와 통로의 정확한 위치, 흙의 질감과 난간, 입구의 승마용품은 추정이다.
+
+The northwest entrance crosses a sandy path at an angle. Look for the mounting steps beside a saddle on a rail. Enter through the break in the white rail. Eastwards around the lake the path curves back to run between the theatre grounds and the western islands. This is the **riding track** around Chongjin Youth Park Lake. [Two overhead photographs](NORTH_PHOTOS.md#chongjin-track) place the course at about 8 m wide and 1.27 km around. The precise curves and openings, grass verges, sand, bankside rail and tack are estimates.
+
 ### 청진해수욕장 / Chongjin Beach
 
 **청진해수욕장**에서는 청년공원 호수와 바다 사이의 길로 나온다. 지붕을 얹은 쉼터의 긴 의자 너머로 해안 산책로가 보인다. 네 갈래 진입로를 따라 모래사장으로 내려가면 6월부터 8월까지 그늘막 사이로 튜브, 돗자리와 얼음상자가 놓인다. 바다 쪽으로 난 길과 모래밭을 가로지르는 길은 계속 열려 있다.
@@ -848,6 +852,70 @@ With `--compare-tiles`, verification uses the game decoders to check all pages a
 At **Inpung Health Complex, Kanggye**, step through the break in the white railing and follow the planting beds to the ten steps. From the landing, look either way for the two small projecting pavilions. Follow the path around the wings or come back in the evening when light picks out the tiles above the gilt lettering.
 
 The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors can walk as far as the entrance doors. The backs of the wings, their connections, the heights and the dimensions of the stairs are estimates.
+
+### 라선 비파 유람선 선착장 / Bipa Sightseeing Pier, Rason
+
+**비파 유람선 선착장**을 검색하면 비파도다리 북쪽에 도착한다. 흰 물범상 옆에서 초록색 판자 길로 들어서자. 오른쪽 파란 난간이 끊긴 자리로 건너가 구명조끼 옆 계단으로 올라가면 바다와 다리가 보인다. 배는 매어 둔 상태로 선실 안에는 들어갈 수 없다.
+
+Search **Bipa Sightseeing Pier** to arrive north of the causeway. Follow the green boards past the white seal. Step through the gap in the right rail, turn by the rack of life jackets and climb to the open deck overlooking the water. The boat stays moored and the cabin is closed.
+
+[사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#bipa-pier)
+
+### 삼지연 청봉거리 / Chongbong Street, Samjiyon
+
+**삼지연 청봉거리**를 검색하면 다리 동쪽 보도에 선다. 동쪽을 보고 왼편을 올려다보면 짙은 창 사이로 층마다 흰 띠가 보이고 그 위를 큰 곡선이 가로지른다. 가까운 10층 집에는 두 줄의 창 위로 작은 아치가 있다. 길 건너 13층 집에는 나란히 선 발코니가 있다.
+
+세 집 앞에 붉은 지붕이 낮게 이어진다. 팔각 건물의 처마를 따라 돌면 유리문과 청록색 띠가 보인다. 건너편 잡화상점 위를 올려다보면 붉은 철판 사이로 작은 지붕창이 솟아 있다.
+
+다리 동쪽 길 양편에는 밑동이 녹색인 가로등이 서 있다. 저녁에 작은 소용돌이 장식 아래로 등이 켜진다. [봇나무 보호틀](NORTH_PHOTOS.md#chongbong-lamps) 안의 나무는 단풍이 지고 나면 흰 줄기와 가지만 남는다.
+
+[거리와 준공 사진](NORTH_PHOTOS.md#chongbong)을 참고했다. 식당은 기존 업종 표시를 유지했다. 외관만 볼 수 있다.
+
+Search **Chongbong Street, Samjiyon** for the south pavement beyond the bridge. Looking east, find the white curve crossing the horizontal bands on the taller block to the left. Walk towards the smaller arch above two columns of windows. Across the road, two banks of balconies face the street.
+
+A row of lower, red roofs fronts the three blocks. Follow the eaves of the octagonal building round to its glass doors and teal frieze. Look above the general store across the road for small dormers with red pitched roofs.
+
+The lamps beyond the bridge have green bases. Look for a warm light under the two white scrolls in the evening. In winter the white trunks stand out above the [birch guards](NORTH_PHOTOS.md#chongbong-lamps).
+
+The [street and opening photographs](NORTH_PHOTOS.md#chongbong) informed the exteriors. The existing restaurant sign remains. The interiors are closed.
+
+### 련포 농장마을 / Ryonpho Farm Village
+
+**련포 농장마을**을 검색하면 박공지붕 두 개가 직각으로 만나는 옥색 집 앞에 선다. 양쪽 출입문 사이에 벽돌 무늬가 있고 지붕 위로 작은 굴뚝 두 개가 올라온다. 동쪽으로 두 집을 더 걸으면 붉은 지붕 밑에 벽돌 기둥이 있는 집이 나온다.
+
+[농장 준공 사진](NORTH_PHOTOS.md#ryonpho-village)에 담긴 북쪽 두 줄의 집을 따라 걸을 수 있다. 모퉁이에 붙어 있는 주황색 집 두 채는 지붕 높이가 서로 다르다.
+
+Search **Ryonpho Farm Village** for a mint house with two ridges at right angles. A brick panel sits between the doors, with two small chimneys above the ridge. Walk two houses east to see the brick piers under a red gable.
+
+The two rows at the north end follow the [photographs of the farm](NORTH_PHOTOS.md#ryonpho-village). The adjoining orange buildings on the corner have roofs at different heights.
+
+옥색 집 옆 골목으로 들어가 첫 사거리에서 푸른 지붕 두 채를 찾아보자. 양쪽 경사지붕 사이에 흰 난간이 있는 낮은 옥상이 드러난다.
+
+At the first crossing behind the mint house, look for two blue roofs. Both have a low terrace with a white parapet between the slopes.
+
+### 중평 농장마을 / Jungphyong Farm Village
+
+**중평 농장마을**을 검색하면 녹색 지붕이 두 채 이어지는 골목에 선다. 현관 위의 세 환기구와 양쪽에 한 층씩 포개진 발코니를 올려다볼 수 있다. 골목 안쪽에는 붉은 지붕 네 채가 있다. 서쪽 원형 건물은 하얀 아치가 끊어지는 자리에서 푸른 지붕의 이음새가 보인다.
+
+[화보와 위성 영상](NORTH_PHOTOS.md#jungphyong-village)을 바탕으로 외관을 그렸다. 집 안은 들어갈 수 없다. 원형 건물의 용도와 간판 글자는 확인하지 못했다.
+
+Search **Jungphyong Farm Village** to start by two green roofs near the north end of the lane. Look above the timber double doors for the vents in the gable. Stacked balconies flank each stairwell. Four red roofs stand farther south. Follow the lane west to the circular building with white arches.
+
+The [village photographs](NORTH_PHOTOS.md#jungphyong-village) show the exteriors. The interiors are closed. The purpose of the round building and the lettering over its windows remain unclear.
+
+하얀 난간이 낮게 둘러선 두 현관 사이에 포장길이 이어진다. 집 앞길 건너 원형 건물 북쪽으로 가면 네 갈래 오솔길이 흰 그늘막으로 모인다. 바닥에는 지붕의 살 사이로 햇빛이 비치고, 기둥 안쪽을 따라 나무 의자가 둥글게 놓여 있다.
+
+A paved path connects the two front doors through gaps in the low white railings. Across the lane, north of the round building, four paths meet under the open roof of a white pergola. Sunlight comes through the slats onto curved wooden benches.
+
+### 중평과 련포의 온실 / The greenhouses at Jungphyong and Ryonpho
+
+**중평남새온실농장**을 검색하면 함경북도 경성군의 흰 작업실 앞에 선다. 녹색 미닫이문 옆으로 돌아가면 낮은 아치들이 줄지어 있다. 옆길을 따라 걸으면 기둥 사이로 피복을 말아 올린 선과 빗물받이가 이어진다. **련포온실농장**에서는 푸른색 문과 창틀을 단 함경남도 함주군의 작업실을 찾을 수 있다.
+
+[온실 사진과 지도](NORTH_PHOTOS.md#glasshouses)를 대조해 중평 19동과 련포 18동의 큰 지붕을 각각 25칸으로 나눴다. 작업실의 용도, 높이와 마감, 칸 수는 추정이다. 외관만 구현했다.
+
+Search **Jungphyong Vegetable Greenhouse Farm** and walk past the green doors to see a row of arches. Follow the long side to the last pair of braces under the gutter. **Ryonpho Greenhouse Farm** opens on a blue entrance across the lane from the next range.
+
+The [photographs and maps](NORTH_PHOTOS.md#glasshouses) show broad production halls with rows of shallow arches. Each of the 19 large halls at Jungphyong and 18 at Ryonpho has 25 spans in the game. The span count, use of the attached buildings as workrooms, heights and finishes are estimates. Only the exteriors are modelled.
 
 ### 사리원 미곡농장 / Migok Farm in Sariwon
 

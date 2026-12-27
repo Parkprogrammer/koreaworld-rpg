@@ -66,7 +66,7 @@ const seconds = {
   'hd-zebra-clearance': 16, 'korea-rush-congestion': 16, 'traffic-natural': 16, 'korea-roadworks': 15,
   'regional-expressway-ramps': 15, 'regional-daejeon-eunhaeng': 15, 'road-continuity': 14, 'traffic-snu': 13,
   'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'police-chase': 40, 'traffic-stop': 10, 'station-strength': 20, 'mass-dispatch': 45, 'emergency-rush': 20, 'bullet-taxi': 60, 'emergency-bypass': 26, 'emergency-kerb': 34, 'make-way': 24, 'korea-night-services': 12,
-  'korea-rush-queue-depth': 12, 'traffic-fork-clearance': 12, 'sidewalk-props': 12, 'regional-beach-nights': 12,
+  'korea-rush-queue-depth': 12, 'regional-signals-drive': 105, 'traffic-fork-clearance': 12, 'sidewalk-props': 12, 'regional-beach-nights': 12,
   'webgpu-people': 14, 'alleys': 40, 'webgpu-palace': 300,
   'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 190, 'webgpu-cull': 140, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-hooks': 130, 'webgpu-lamps': 64, 'webgpu-pictures': 1, 'webgpu-shader-room': 1, 'webgpu-shelf': 1, 'webgpu-webkit': 1, 'webgpu-memory': 55, 'webgpu-pace': 1, 'webgpu-air': 1, 'korea-crowd-time': 11,
   'regional-gwangju-chungjang': 10, 'regional-props-rail': 9, 'seoul-bus-dwell': 9, 'metro-interchange': 9,
@@ -242,7 +242,8 @@ const shared = new Map(Object.entries({
   'public/app-ext/prop-levels.js': ['prop-levels','station-street-details','street-furniture','street-prop-recovery'],
   'src/props/rooftop-props.js': ['street-prop-recovery','street-furniture','regress-push-props'],
   'src/districts.js': ['landmark-anchors', 'i18n-place-names'],
-  'public/data/korea-atlas.json': ['korea-stream'],
+  'public/data/korea-atlas.json': ['korea-stream', 'sejong-grade'],
+  'scripts/bake-sejong-grade.py': ['sejong-grade'],
   'public/data/korea-overview.bin': ['korea-stream'],
   'public/data/traffic-meta.json': ['traffic-signals', 'traffic-smooth', 'regional-night-lights'],
   'public/data/world-static.json': ['data-contracts', 'landmark-anchors', 'regional-station-halls-v77', 'project-atlas', 'han-reflections', 'regional-night-lights'],
@@ -310,6 +311,8 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  // The coast worker loads the models through assemble.js, beyond the direct imports of coast-live.
+  [/^public\/coast\/[^/]+\.js$/, ['coast-live']],
   // side-roads.json and turn-links.json are built from the roads in the chunks. PR 744 moved a road and left them old.
   [/^public\/(?:chunks\/(?:c_[-\d_]+\.bin|manifest\.json)$|data\/(?:road-links|side-roads|turn-links|tunnel-roads)\.json$)/, ['traffic-smooth', 'traffic-glide']],
   // Alleys as roads for cars, ambulances and patrol cars.
@@ -354,7 +357,7 @@ const owners = [
   [/^data\/shaders\/streamer-shaders\/(?:terrain\.[01]|road\.[01]\.1)\.glsl$/, ['trodden-snow']],
   [/^(?:public\/data\/(?:seoul-community-props|rooftop-props-meta)\.json|scripts\/(?:(?:gen|place)-small-fittings|bake-props|lib\/(?:small-fittings|fittings-mesh|near-world))\.mjs)$/, ['small-fittings']],
   [/^public\/(?:online\/(?:univ-online|seated|aircrew)|airports\/(?:seats|service|flight-view))\.js$/, ['online-avatar']],
-  [/^public\/airports\//, ['domestic-airports', 'aircraft-models', 'search']],
+  [/^public\/airports\//, ['domestic-airports', 'airport-hubs', 'aircraft-models', 'search']],
   [/^public\/props-ext\/station-halls\.(?:js|json)$/, ['station-hall-recovery', 'regional-station-halls-ground', 'regional-station-halls']],
   [/^public\/props\/(?:block-yards|hanok-lanes|ktx-forecourts|open-lamps|sea-walls|shop-fronts|station-plazas|station-skins|town-fronts)\.js$/, ['street-prop-stream']],
   [/^public\/(?:props\/(?:gyeongju-sites(?:-data)?|hanok-signs|tumuli-look|heritage-sites|heritage-data)|props-ext\/plaza-season)\.js$/, ['gyeongju-sites', 'regional-gyeongju-heritage']],
@@ -429,11 +432,21 @@ const owners = [
   [/^(?:public\/(?:traffic-ext|props|props-ext|interact|sites|sights)\/.+\.js|src\/three-ns\.js)$/, ['lazy-three-ns-symbols']],
   [/^public\/chunks\/c_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'twin', 'promote-local-assets', 'tower-driveways', 'alley-parking', 'guide-masts']],
   [/^public\/chunks\/height_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'han-reflections', 'promote-local-assets']],
+  // Surveyed arrows and lines outside Seoul, and the yellow kerb bits they put on a road.
+  [/^(?:public\/(?:data\/road-marks\/.+|traffic-ext\/(?:road-marks\/.+|hd-roads|lane-arrows)\.js)|scripts\/(?:build-regional-marks|lib\/regional-marks\/.+)\.mjs)$/, ['regional-road-marks', 'regional-marks-bake']],
+  [/^(?:public\/(?:traffic-ext\/(?:road-marks\/.+|hd-paint)|structs\/(?:road-structs|pavement))\.js|data\/shaders\/streamer-shaders\/(?:misc\.gl\.5|road\.1\.1)\.glsl)$/, ['regional-marks-paint', 'kerb-line']],
   // Surveyed decks outside Seoul follow the same roads.
   [/^(?:public\/(?:data\/regional-decks\/.+|structs\/(?:deck-survey\/.+|road-structs)\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:build-regional-decks|lib\/regional-decks\/.+)\.mjs)$/, ['regional-decks', 'deck-level']],
   // Railway tunnels outside Seoul join the ends of these tracks. Trees keep off both.
   [/^(?:public\/(?:data\/rail-tunnels\.bin|structs\/(?:rail-bores\/.+|tunnels)\.js|props-ext\/(?:railways|trains)\.js|korea\/rw_-?\d+_-?\d+\.json)|scripts\/(?:build-rail-tunnels|lib\/(?:bore-axis|rail-tunnels\/.+))\.mjs|data\/ngii\/tunnels-n3a-a0110020\.geojson\.gz)$/, ['rail-tunnels', 'rail-bores', 'rail-bore-trains', 'trackside']],
   [/^public\/structs\/trackside\/.+\.js$/, ['trackside']],
+  // Surveyed roundabouts and safety zones outside Seoul follow them too.
+  [/^(?:public\/(?:data\/regional-roundabouts\.bin|structs\/roundabouts\/.+\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:build-regional-roundabouts|lib\/roundabouts\/.+)\.mjs)$/, ['regional-roundabouts']],
+  [/^(?:public\/(?:data\/safety-zones\/.+|structs\/safety-zones\/.+\.js)|scripts\/(?:build-safety-zones|lib\/(?:safety-zones|roundabouts)\/.+)\.mjs)$/, ['safety-zones']],
+  // Surveyed signals outside Seoul: the survey reading, the fit to the street graph, cars at the lights.
+  [/^(?:public\/(?:data\/regional-signals\/.+|traffic-ext\/(?:signal-survey\/.+|signal-plan|regional)\.js)|scripts\/(?:build-regional-signals|audit-regional-signals|lib\/regional-signals\/.+)\.mjs|tests\/helpers\/regional-city\.mjs|src\/traffic\/signals\.js)$/, ['regional-signals-bake', 'regional-signals-fit', 'regional-signals-drive']],
+  // Measured pavements outside Seoul: tied to the bytes of these roads, laid by the worker, read by people and props.
+  [/^(?:public\/(?:data\/regional-footways\/.+|structs\/(?:footways\/.+|road-structs|sidewalk-corners|pavement)\.js|korea\/r_-?\d+_-?\d+\.bin)|src\/(?:chunk-worker|track-index)\.js|scripts\/(?:build-regional-footways|lib\/regional-footways\/.+)\.mjs)$/, ['regional-footways', 'footway-layer']],
   // Tunnels outside Seoul: their table is cut from these roads.
   [/^(?:public\/(?:data\/korea-tunnels\.bin|structs\/(?:korea-tunnels|tunnels|tunnel-detail|road-structs)\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:build-korea-tunnels|lib\/bore-axis)\.mjs|data\/ngii\/tunnels-n3a-a0110020\.geojson\.gz)$/, ['korea-tunnels']],
   // Ground under a portal or beside the old city wall: cars jumped and the wall's bank stood free (PR 1425).
@@ -524,7 +537,11 @@ const owners = [
   [/^public\/(?:traffic-ext\/(?:subdue|custody|police-foot)|life\/carried)\.js$/, ['arrest-subdue']],
   [/^public\/(?:life\/(?:fight|rights)|people\/fight-moves|traffic-ext\/(?:police-standoff|police-foot)|npc\/street-reacts)\.js$/, ['fist-fight']],
   // 이름 없는 행인과 그 밖의 거리 사람들도 주먹에 맞는다
-  [/^public\/(?:life\/blow|people\/fight-moves|npc\/(?:ambient-(?:fight|crowd|events)|street-(?:reacts|events)))\.js$/, ['ambient-fight']],
+  [/^public\/(?:life\/blow|people\/fight-moves|npc\/(?:ambient-(?:fight|crowd|events|voice|callers)|step-in|dread|greet-back|street-(?:reacts|events))|life\/callers)\.js$/, ['ambient-fight']],
+  [/^public\/(?:npc\/(?:incident-scenes|street-scenes|street-reacts|npc)|traffic-ext\/(?:incidents|impacts|after-crash|dispatch)|life\/(?:callers|casualties))\.js$/, ['street-incidents']],
+  [/^public\/npc\/step-in\.js$/, ['street-reacts']],
+  // 가게, 역, 열차, 버스 안으로 들어오는 구급대와 경찰
+  [/^public\/(?:npc\/room-(?:help|sites|reacts)|metro\/metro-passengers|traffic-ext\/(?:emergency-crew|police-standoff|subdue|pursuit|bus-interior)|life\/casualties)\.js$/, ['room-help']],
   [/^public\/life\/blow\.js$/, ['crew-bodies', 'room-reacts', 'role-people', 'encounters', 'after-crash', 'fist-fight']],
   [/^public\/(?:hanriver\/port-boats|traffic-ext\/(?:boat-(?:cabin|details|geometry|models)|coastal-ferry-(?:cabin|worker)|moving-solids))\.js$/, ['ferry-cabin']],
   [/^public\/traffic-ext\/(?:cruise-(?:plan|hull|fittings|details|rooms|worker|ship|material)|boat-(?:cabin|geometry)|coastal-ferry-cabin|moving-solids)\.js$/, ['cruise-ship', 'cruise-aboard']],
@@ -671,6 +688,8 @@ const owners = [
   [/^(?:tools\/pc\/world\/(?:facade-finish|tile-geometry|windows)\.mjs|apps\/unreal\/(?:Source\/KOOPWorldEditor\/KoopMaterials\.h|BuildTools\/shaders\.py)|public\/props-ext\/facade-relief\.js|data\/shaders\/streamer-shaders\/wall\.0\.1\.glsl)$/, ['pc-facade']],
   [/^tools\/pc\/(?:gltf|hero-images)\.mjs$/, ['pc-source','pc-reuse']],
   [/^public\/models\/heroes\/tex\//, ['pc-source']],
+  [/^(?:scripts\/(?:gen-cheonan-pentaport|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|public\/models\/heroes\/cheonan-pentaport-10[13]\.glb)$/, ['cheonan-pentaport']],
+  [/^(?:scripts\/(?:gen-yongho-w|lib\/(?:residential-shell|songdo-office))\.mjs|public\/models\/heroes\/yongho-w\.glb)$/, ['yongho-w']],
   [/^scripts\/lib\/residential-shell\.mjs$/, ['daegu-zenith', 'beomeo-w', 'opera-w', 'suseong-view']],
   [/^(?:scripts\/gen-suseong-view\.mjs|public\/models\/heroes\/suseong-view-10[1-7]\.glb)$/, ['suseong-view']],
   [/^(?:scripts\/regional-landmarks\/bespoke\/.+\.json|scripts\/regional-landmarks\/build-seoul-kit\.mjs|scripts\/gen-incheon-art-platform\.mjs|scripts\/regional-landmarks\/heritage\/.+\.mjs|scripts\/lib\/(?:modern-kit|heritage-park-kit|level-ground)\.mjs|public\/data\/landmarks-meta\.json)$/, ['bespoke-landmarks']],
@@ -713,13 +732,17 @@ const owners = [
   [/^(?:src\/(?:ui|npc)\/.*\.css|src\/mobile-touch\.css|public\/(?:npc\/npc-ui|ui\/menu)\.js)/, ['citizen-drawer']],
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
-  [/^public\/visit\/(?:east\/|rig\.js|places\.js)/, ['visit-east', 'visit-guards']],
+  [/^public\/visit\/(?:east\/|rig\.js|places\.js)/, ['visit-east', 'visit-east2', 'visit-guards']],
+  [/^(?:public\/(?:visit\/east\/|data\/ski\/|people\/gestures\.js)|scripts\/ski\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-ski']],
+  [/^public\/(?:interact\/(?:bowl-(?:core|game)|city-interact)\.js|data\/city-interact\.json|ui\/things-to-do\.js)$/, ['bowl']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],
   [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport', 'search-rank']],
   [/^src\/(?:map-|minimap)/, ['minimap-geometry', 'minimap-landmarks']],
-  [/^public\/nav\/street-/, ['street-route']],
+  [/^public\/nav\/street-/, ['street-route', 'regional-roundabouts']],
+  [/^(?:public\/(?:data\/regional-roundabouts\.bin|traffic-ext\/(?:regional|roundabout-drive)\.js)|src\/traffic\/(?:index|road-graph)\.js)$/, ['regional-bus-turns']],
+  [/^tests\/helpers\/regional-junction\.mjs$/, ['regional-roundabouts']],
   [/^scripts\/(?:bake-metro-halls|lib\/metro-halls)\.mjs$/, ['metro-exit-doors']],
-  [/^(?:src\/(?:subway|metro)|public\/(?:app-ext\/subway|metro\/))/, ['metro-view', 'metro-walk', 'metro-stations', 'metro-exit-doors', 'metro-escalator', 'metro-interchange', 'transit-transfer', 'online-avatar']],
+  [/^(?:src\/(?:subway|metro)|public\/(?:app-ext\/subway|metro\/))/, ['metro-view', 'metro-walk', 'metro-stations', 'metro-exit-doors', 'rail-layout', 'metro-escalator', 'metro-interchange', 'transit-transfer', 'online-avatar']],
   [/^(?:src\/avatar\/|public\/avatar\/)/, ['avatar-motion', 'avatar-profile']],
   [/^(?:public\/traffic-ext\/autopilot|src\/traffic\/index)/, ['autopilot-drive']],
   [/^src\/traffic\//, ['traffic-smooth', 'traffic-shapes', 'road-graph-size', 'traffic-glide']],
@@ -766,6 +789,8 @@ const owners = [
   [/^(?:scripts\/(?:(?:build|paint|fill)-estate-green\.(?:py|mjs)|lib\/estate-walls\.mjs)|public\/data\/seoul-estate-green\.bin|data\/(?:regional-estate-lawn\.bin|new-estate-walls\.json))$/, ['park-planting']],
   [/^(?:scripts\/(?:(?:clear-old-estates|add-seoul-gap-buildings)\.mjs|lib\/seoul-new-estates\.json)|public\/chunks\/bake\.json)$/, ['new-estates']],
   [/^(?:scripts\/(?:(?:regional-new-estates|repair-korea-heights-scope)\.mjs|lib\/(?:regional-estates\.mjs|regional-new-estates\.json))|public\/korea\/m_-1_0\.bin)$/, ['new-estates', 'korea-heights-scope', 'korea-overture-buildings', 'korea-overture-nationwide']],
+  [/^(?:scripts\/(?:jongno\/(?:areas|fit-insadong)|lib\/slab-site)\.mjs|data\/(?:shop-street-walls|real-shops|jongno\/insadong)\.json|public\/visit\/insadong-line\.js|public\/chunks\/c_[01]_-2\.bin)$/, ['jongno-insadong']],
+  [/^(?:scripts\/(?:jongno\/(?:fit-insadong|gen-insadong)|lib\/(?:slab-site|leveled-kit|district\/site))\.mjs|public\/models\/heroes\/jongno-insadong-fronts\.glb|public\/chunks\/c_[01]_-2\.bin)$/, ['jongno-insadong-fronts']],
   [/^(?:scripts\/(?:raise-low-lots\.mjs|lib\/seoul-lot-heights\.json)|public\/chunks\/hlod\.bin)$/, ['lot-heights']],
   [/^(?:scripts\/(?:hlod-(?:prune-stale|add-tall)|fit-gangnam-crossing|setback-road-buildings|lib\/(?:slab-site|skyline-lots))\.mjs|public\/chunks\/hlod\.bin)$/, ['skyline-centres']],
   [/^(?:scripts\/(?:gen-namsan-hotels|lib\/(?:namsan-hotels|hanok-roof|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|scripts\/lib\/shilla-plan\.json|public\/models\/heroes\/(?:shilla-seoul|grand-hyatt-seoul)\.glb|public\/chunks\/(?:c_(?:4_2|3_6)|height_[12]_[13])\.bin)$/, ['namsan-hotels']],
@@ -1051,7 +1076,8 @@ const nightlyParallel = new Set([
 
 // Reuse the idle browser runner after its GPU probes. Partition only after
 // deduplication and keep all timing-sensitive tests in a serial queue.
-const regionalOrTransport = /^(?:regional|korea|seoul|road|traffic|bus|station|lane|freight)-/;
+// The WebGPU pictures (28 minutes) go there too: with them the verify runner passed its limit of 150 minutes on 2026-12-26.
+const regionalOrTransport = /^(?:regional|korea|seoul|road|traffic|bus|station|lane|freight|webgpu)-/;
 export function regressionGroups(entries, nightly, runner = 'all') {
   const safe = nightly ? nightlyParallel : independent;
   const parallel = entries.filter(e => safe.has(e.name));

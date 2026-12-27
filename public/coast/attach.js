@@ -43,7 +43,11 @@ export function install(THREE, scene, g, site, data, joinLine) {
   };
 }
 
-function mount(g, { id, x, z }, { walls, floors }) {
+// A terrain refinement must not bring a visitor back up after a dive.
+const landed = new WeakSet();
+
+function mount(g, site, { datum, walls, floors, axis, y, fill }) {
+  const { id, x, z } = site;
   const coll = g.streamer.collider;
   const decks = floors.length && solidsOf(coll);
   let deck, removed = false;
@@ -61,24 +65,68 @@ function mount(g, { id, x, z }, { walls, floors }) {
     coll.addExtra(walls);
     if (decks) {
       deck = decks.add(floors);
-      decks.move(deck, x, 0, z, 0, 1);
+      if (Number.isFinite(datum)) {
+        deck.site = site;
+        deck.datum = datum;
+      }
+      decks.move(deck, x, 0, z, axis?.[0] ?? 0, axis?.[1] ?? 1);
       // A walk starting inside a just-loaded low stage would otherwise
       // be pushed off the edge one tick before surfaceAt can lift it.
       const st = g.st, p = st.pos;
-      if (st.mode === 'walk' && st.onGround && !st.seat && !st.metro && p) {
-        const step = id === 'wolmi' ? 4 : 1.2;
-        const from = Math.max(p.y, g.heightAt(p.x, p.z));
-        p.y = Math.max(p.y, decks.topOf(deck, p.x, p.z, from + step));
+      if (st.mode === 'walk' && !st.seat && !st.metro && p) {
+        // A walk-in may be passing below the bridge. Only a direct arrival
+        // still at the exact requested point gets the same height as a
+        // teleport with the bridge already in view.
+        const trip = st.tpFrom;
+        const arriving = id === 'sorae' && trip?.[4] === p.x && trip[5] === p.z && !landed.has(trip);
+        if (arriving) landed.add(trip);
+        if (st.onGround || arriving && st.vy <= 0) {
+          // A rigid multi-storey building may move farther than a
+          // storey in either direction. Match the occupied floor on
+          // the old and new surveys before applying the step limit.
+          if (deck.site && st.onGround) {
+            const old = decks.list.find(b => b !== deck && b.site === site && b.on);
+            if (old && Math.abs(decks.topOf(old, p.x, p.z, p.y + .02) - p.y) <= .02) {
+              const aim = p.y + datum - old.datum;
+              const next = decks.topOf(deck, p.x, p.z, aim + .02);
+              if (Math.abs(next - aim) <= .02) { p.y = next; return dispose; }
+            }
+          }
+          // The pond can load before the Tri-bowl plates. At Pier 5 the
+          // first tile may be water. Lift only as far as the quay there,
+          // never to a flight of stairs above the visitor.
+          // The Udo plinth is closed to the ground. Its seaward rim
+          // stands up to 3.67 m above the sampled cliff on a late visit.
+          // The single layer of paddies may cover up to 3.73 m of slope.
+          // At the tower keep this below the gap to the next turn.
+          const step = id === 'darang' || id === 'wolmi' || id === 'udo-light' ? 4
+            : id === 'jangtae' || id === 'tribowl' ? 2.1 : 1.2;
+          const from = Math.max(p.y, g.heightAt(p.x, p.z));
+          let limit = id === 'shrimp' ? Math.max(from + step, y) : from + step;
+          // A filled island can arrive after the visitor. Resolve the
+          // buried position only inside its footprint, never below a span.
+          if (fill && from < y) {
+            const [fx, fz] = axis || [0, 1];
+            const dx = p.x - x, dz = p.z - z;
+            const u = dx * fz - dz * fx, v = dx * fx + dz * fz;
+            if (u >= fill[0] && u <= fill[1] && v >= fill[2] && v <= fill[3]) limit = y + step;
+          }
+          const top = decks.topOf(deck, p.x, p.z, arriving ? Infinity : limit);
+          if (top > p.y) {
+            p.y = top;
+            if (arriving) { st.onGround = true; st.vy = 0; }
+          }
+        }
       }
     }
     return dispose;
   } catch (error) { dispose(); throw error; }
 }
 
-// The lookout already has a model. Follow the actual near group and
+// Only support the visible landmark. Follow the real near group and
 // its elevation, including replacements and its own visibility boundary.
-async function lookout(game) {
-  const [lm, { support }] = await Promise.all([game.ensureLandmarks(), import('./wolmi-lookout.js')]);
+async function landmark(game, id, name, module) {
+  const [lm, { support }] = await Promise.all([game.ensureLandmarks(), module]);
   let remove, group, at, collider;
   function dispose(leaving) {
     remove?.(leaving);
@@ -87,13 +135,13 @@ async function lookout(game) {
   return {
     dispose,
     update(g) {
-      const entry = lm.get('incheon-wolmi-observatory');
+      const entry = lm.get(name);
       const live = entry?.nearLoaded && entry.nearGroup;
       if (!live?.visible || g !== game) return dispose();
       const owner = g.streamer.collider, p = live.position;
       if (group === live && collider === owner && at.equals(p)) return;
       dispose();
-      remove = mount(g, p, surfaces(p, support(entry)));
+      remove = mount(g, {id, x: p.x, z: p.z}, surfaces(p, support(entry)));
       group = live;
       at = p.clone();
       collider = owner;
@@ -101,14 +149,13 @@ async function lookout(game) {
   };
 }
 
-export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin, r }, game) {
-  if (id === 'lookout') return lookout(game);
+export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin }, game, current) {
+  if (id === 'lookout') return landmark(game, id, 'incheon-wolmi-observatory', import('./wolmi-lookout.js'));
+  if (id === 'tribowl') return landmark(game, id, 'songdo-tri-bowl', import('./tribowl.js'));
   const site = { id, section, x, z, origin };
   let points, ready, joinLine, previous, remove, collider, disposed = false, busy = false, retry = 0;
   function valid(g, owner) {
-    const pos = g.st?.pos;
-    return !disposed && g === globalThis.__game && pos && !g.st.metro && g.streamer?.collider === owner &&
-      (pos.x-x) ** 2 + (pos.z-z) ** 2 <= (r+125) ** 2;
+    return !disposed && g.streamer?.collider === owner && current();
   }
   function changed(read, old) {
     if (!old) return true;
@@ -121,15 +168,24 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin,
   function refresh(g, owner) {
     if (!valid(g, owner)) return;
     const read = g.streamer.terrainHeightAt ?? g.heightAt;
-    if (ready && !ready({x, z, height: read})) return;
-    if (owner === collider && !changed(read, previous)) return;
+    // Four independently refined tiles meet under the terraces. A stale
+    // field may hang nine metres above the ground across a mixed seam.
+    const aligned = !ready || ready({x, z, height: read});
+    if (aligned && owner === collider && !changed(read, previous)) return;
+    if (id === 'darang' && remove) {
+      remove();
+      remove = previous = collider = null;
+    }
+    if (!aligned) return;
     const heights = Float64Array.from(points, ([u,v]) => read(u,v));
     return build(g, owner, heights);
   }
   async function build(g, owner, heights) {
     const data = await aside(new URL('./assemble.js', import.meta.url), 'assemble', [String(sceneryKit), site, heights]);
     // The detailed terrain may arrive between the fast tile and this mesh.
-    if (!valid(g, owner) || changed(g.streamer.terrainHeightAt ?? g.heightAt, heights)) return retire(data);
+    if (!valid(g, owner)) return retire(data);
+    const read = g.streamer.terrainHeightAt ?? g.heightAt;
+    if (changed(read, heights) || (id === 'darang' && !ready({x, z, height: read}))) return retire(data);
     const next = install(THREE, scene, g, site, data, joinLine);
     remove?.();
     remove = next;
@@ -137,7 +193,7 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin,
     collider = owner;
   }
   async function start(g, owner) {
-    if (id === 'line' && section > 0) ({joinLine} = await import('./line-view.js'));
+    if (id === 'silo' || id === 'line') ({joinLine} = await import('./line-view.js'));
     ({points, ready} = await survey(site));
     return refresh(g, owner);
   }

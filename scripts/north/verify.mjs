@@ -19,7 +19,7 @@ import { streetSampler } from './street-sampler.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley, verifyTrolleySwitch } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
-import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField, chongjinLake } from '../../public/app-ext/north-world.js';
+import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField, chongjinLake, chongbongWalk, ryonphoGardens } from '../../public/app-ext/north-world.js';
 import { modelGroups } from './models.mjs';
 import { detailPlanes, Model } from './model-kit.mjs';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
@@ -754,7 +754,7 @@ let skiSigns=0,hotelSigns=0;
 let sinuijuSigns=0;
 let rajinSigns=0;
 let courtPanels=0,stadiumPanels=0,hamPanels=0,bowlingPanels=0,iceSigns=0,wardSigns=0,hyesanSigns=0,riverSigns=0,squareSigns=0,shoreSigns=0,reefSigns=0,yardSigns=0,hallSigns=0,rungnaSigns=0,splashSigns=0,daesongSigns=0,yokjonSigns=0,hwasongSigns=0,gakSigns=0;
-const local = await loadNorth({ toXZ:xy, scene, land,
+const local = await loadNorth({ toXZ:xy, scene, land, sampleTri,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
   loadStops:()=>import('../../public/app-ext/north-stops.js'),
@@ -1449,8 +1449,9 @@ assert.equal(new Set(avenue.map(k=>sites[k].view.slice(0,2).join(','))).size,6);
 assert.ok(avenue.reduce((n,k)=>n+counts.get(k)[0],0)<=6300*3,'Distant Ryomyong triangle budget');
 // A single refresh can recolour a treeless burial mound and nearby trees.
 const seasonalSites=Object.values(sites).filter(s=>crowns.has(s.key)||grassRanges.has(s.key));
-// The theatre and the lake share one season update when both are in view.
-seasonalSites.push({...chongjinLake,key:'chongjinLake'});
+// Nearby street scenes can share one season update with a landmark.
+seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'chongbongWalk'},
+  {...ryonphoGardens,key:'ryonphoGardens'});
 function checkSeasons(p,x,z,obj) {
   const leaves=crowns.get(p.key)?.[1];
   const turf=grassRanges.get(p.key)?.[1];
@@ -1785,6 +1786,10 @@ for(const p of heritage) {
   }
   nearby.addExtra(boxes);
   assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  if(p.key==='samjiyonHotel'){
+    assert.equal(scene.getObjectByName('KP Chongbong lamps')?.count,12);
+    assert.equal(scene.getObjectByName('KP Chongbong birches')?.count,20);
+  }
   if(p.key==='chongjinWalk'){
     assert.ok(p.estimated && p.walks.length>=18);
     for(const tex of [obj.material.map,obj.material.emissiveMap]){
@@ -1850,6 +1855,11 @@ for(const p of heritage) {
     assert.ok(!chunk.buildings.some(o=>pointInPoly(x,z,o.pts)),'Remove the old simplified ring');
   }
   if(p.key==='chongjinTheatre'){
+    // A failed terrain sample in a neighbouring display can leave the
+    // theatre visible and its entire lakeside approach missing.
+    for(const name of ['KP Chongjin lake','KP Chongjin riding track']){
+      assert.ok(scene.getObjectByName(name)?.geometry.index.count>0,name);
+    }
     assert.ok(p.estimated && p.walks.length>=20);
     assert.equal(obj.geometry.groups.length,2);
     assert.ok(obj.material[1].isMeshStandardMaterial && obj.material[1].metalness<.3);

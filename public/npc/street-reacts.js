@@ -5,6 +5,7 @@
 // Every time, distance and share here is an estimate.
 import { respond, away, KINDS } from './street-events.js';
 import { REACH } from '../life/blow.js';
+import { fightOf, join, keep, lastWord, nextLine, placeOf, rages, roomFor, turn } from './step-in.js';
 const { min, max, abs, sin, cos, atan2, hypot, floor, PI } = Math;
 const cl = (x, a, b) => x < a ? a : x > b ? b : x, wrap = r => atan2(sin(r), cos(r));
 
@@ -15,6 +16,8 @@ const SAY = {
   hit: [['어떡해, 많이 다친 거 아니에요?', '구급차 불렀대요. 금방 올 거예요.'], ['차가 너무 빨리 오더라고요.', '저도 봤어요. 아찔했어요.']],
   crash: [['어우, 소리 엄청 크게 났죠?', '네, 다친 사람은 없어야 할 텐데.'], ['또 사고네. 여기 자주 나요.', '그러니까요. 조심해야지.']],
   chase: [['뭐야, 경찰이 누구 쫓는 거야?', '글쎄요, 무슨 일이래요?']],
+  ill: [['어떡해, 갑자기 푹 쓰러지셨어요.', '구급차 불렀대요. 금방 올 거예요.'], ['걷다가 그냥 쓰러지시던데요.', '숨은 쉬고 계시대요. 자리 좀 비켜 드려요.']],
+  blow: [['어떡해, 많이 맞은 것 같아요.', '구급차 불렀대요. 금방 올 거예요.'], ['말리다가 늦었어요.', '경찰도 온대요. 좀 떨어져 있죠.']],
   shock: [['방금 봤어요? 무슨 일이래요?', '모르겠어요. 좀 떨어져 있죠.']],
 };
 // somebody the player has hit: what they shout, and what they say when they have had enough
@@ -24,11 +27,12 @@ SAY.pursuit = [['와, 경찰차가 몇 대야?', '무슨 큰일 났나 봐요.']
 // somebody steps in to stop a fight: on the way and beside them, once it is over, and to those who fight on
 const PART = ['그만하세요! 말로 하세요!', '두 분 다 진정하세요!', '아이고, 왜들 이러세요. 떨어지세요!', '경찰 오기 전에 그만해요!'], PARTED = ['이제 그만하고 가세요.', '다들 다친 데 없죠? 그만 가요.'];
 SAY.fire = [['저 차 불난 거 맞죠?', '네, 더 가까이 가지 마세요.']];
-const CALL = { blast: '119죠? 여기 차가 폭발했어요!', fire: '119죠? 길에 세운 차에 불이 났어요!', hit: '119죠? 사람이 차에 치였어요. 빨리 와 주세요!', crash: '112죠? 여기 교통사고 났어요.' };
+const CALL = { blast: '119죠? 여기 차가 폭발했어요!', fire: '119죠? 길에 세운 차에 불이 났어요!', hit: '119죠? 사람이 차에 치였어요. 빨리 와 주세요!', crash: '112죠? 여기 교통사고 났어요.', ill: '119죠? 길에서 사람이 갑자기 쓰러졌어요!', blow: '119죠? 사람이 맞아서 쓰러졌어요!' };
+const topic = e => e.kind === 'hit' && e.who?.fell?.why || e.kind; // why somebody lies there (life/casualties.js)
 const HOLD = ['이리 와! 손 꼭 잡아!', '뛰어! 손 놓지 마!'], SOOTHE = ['괜찮아, 이제 괜찮아.', '많이 놀랐지? 다 끝났어.'];
 const ASK = ['괜찮으세요? 움직이지 마세요.', '제 말 들리세요? 구급차 불렀어요.'], UP = ['네... 이제 괜찮은 것 같아요.', '아야... 다리가 좀 아프네요.'], TOGETHER = ['뛰어! 이쪽이야!', '빨리, 이쪽으로!'];
 export const LINES = [...Object.values(SAY).flat(2), ...Object.values(CALL), ...HOLD, ...SOOTHE, ...ASK, ...UP, ...TOGETHER, ...BACK, ...ENOUGH, ...RUN, ...PART, ...PARTED];
-export { BACK, ENOUGH, RUN, GUARD }; // the same people indoors: room-reacts.js
+export { BACK, ENOUGH, RUN, GUARD, PART, PARTED }; // the same people indoors (room-reacts.js) and the far crowd (ambient-fight.js)
 // Whether somebody hits back: grown and not old, more often the outgoing, less often the gentle and the anxious. About a third of all
 export function brave(seed, age = 35, b5 = null) { const [, , E = 0, A = 0, N = 0] = b5 || []; return age >= 19 && age < 62 && one(seed, 77, 21) < .34 + .14 * E - .16 * A - .10 * N; }
 // Whether somebody steps in when people hit each other: a grown-up in their best years, more often the gentle and outgoing: about one in three.
@@ -45,11 +49,12 @@ const one = (seed, id, k) => { let h = Math.imul(seed ^ Math.imul(id + k * 101, 
 
 // env: ok(x, z, a) somebody on foot may stand there (never a carriageway), solid(x, z) a pole or wall is there, turn(a, dx, dz, dt) -> share
 // of the step (gait.js turnStride), steer(a, fx, fz, v, dt) -> { fx, fz, scale } round other people, free(a) gives up a bench,
-// join(a) back to the nearest path when their own is out of reach, witness(a) saw the player run somebody over
+// join(a) back to the nearest path when their own is out of reach, witness(a) saw the player run somebody over,
+// rival() a walker of the far crowd who fights the player { x, z, hold() } or null (ambient-fight.js)
 export function createReacts(street, env, clock = () => performance.now() / 1000) {
   const OUT = { mv: false, lx: 0, lz: 0, lk: 0 }, dir = { x: 0, z: 0 }, roles = new Map(); let all = [], now = 0, count = 0, foe = null, dreads = 0;
   const still = (lx = 0, lz = 0, lk = 0) => { OUT.mv = false; OUT.lx = lx; OUT.lz = lz; OUT.lk = lk; return OUT; };
-  const roleOf = e => { let r = roles.get(e.id); if (!r) { if (roles.size > 24) roles.delete(roles.keys().next().value); roles.set(e.id, r = { help: 0, call: 0, film: 0, part: 0, said: 0, hold: 0 }); } return r; };
+  const roleOf = e => { let r = roles.get(e.id); if (!r) { if (roles.size > 24) roles.delete(roles.keys().next().value); roles.set(e.id, r = { help: 0, call: 0, film: 0, said: 0, hold: 0 }); } return r; };
   const say = (a, line, s = 2.6) => { a.gm = now + s; a.gl = line; };
   const live = e => clock() - e.last < e.K.life;
   const place = e => { const w = e.kind === 'hit' && e.who; if (w?.kdT > 0) { e.x = w.x; e.z = w.z; } return e; };
@@ -115,7 +120,7 @@ export function createReacts(street, env, clock = () => performance.now() / 1000
     // nobody steps over somebody on the ground
     if (e.kind === 'hit' && d < 14 && (!r || r.act === 'glance')) r = { act: 'watch', delay: .4 + .6 * q, dur: 5 + 5 * q, ring: 2.6 + 2 * q, speed: 1.4 };
     // fists: now and then somebody comes between them, unless the police are at it already
-    if (e.who === 'fist-fight' && foe && role.part < 2 && d < 20 && !a.strl && !a._escort && !a.cmp && steps(a.hs0, e.id, age, a.b5) && !street.live().some(o => o.kind === 'chase')) r = { act: 'part', delay: .8 + 1.2 * q, dur: 30, ring: 1, speed: 3 };
+    if (rages(e, foe, () => street.live().some(o => o.kind === 'chase')) && roomFor(e) && d < 20 && !a.strl && !a._escort && !a.cmp && steps(a.hs0, e.id, age, a.b5)) r = { act: 'part', delay: .8 + 1.2 * q, dur: 30, ring: 1, speed: 3 };
     // the timid keep their distance from somebody hurt, they do not run
     if (r?.act === 'flee' && d > e.K.run) r = { ...r, act: 'watch', dur: 4 + 4 * q, ring: e.K.ring * 1.6, speed: 1.4 };
     if (!r) return;
@@ -127,7 +132,7 @@ export function createReacts(street, env, clock = () => performance.now() / 1000
     if (e.kind === 'hit' && e.player && act !== 'glance') env.witness?.(a);
     // in the middle of a crossing or hailed by the player: no scene, only a faster step
     if (a._crossWalk && !env.ok(a.x, a.z, a)) { if (act === 'flee' || act === 'duck') a.rushT = now + 4; act = 'glance'; r = { ...r, act, dur: 1.5 }; }
-    const n = start(a, e, act, r, d);
+    const n = start(a, e, act, r, d); if (n.act === 'part') join(e, a, () => a.re === n && n.act === 'part' && /startle|part/.test(n.ph));
     if (hurry) n.wait = min(n.wait, .12 + .22 * q);
     if (act === 'glance') { n.ph = 'glance'; n.hot = false; return; }
     if (act === 'flee' && e.K.fear < .6) { n.dur = min(n.dur, 2.2 + 2 * q); n.ring = e.K.ring + 3 * q; }
@@ -187,7 +192,7 @@ export function createReacts(street, env, clock = () => performance.now() / 1000
   function phoning(R) { set(R, 'watch'); R.v = 0; R.act2 = 'call'; R.told = 0; R.dur = 60; R.kid = null; }
   // afterwards: a few words with whoever stands next to them
   function talk(a, R) {
-    const role = roleOf(R.e), L = SAY[R.e.kind]; if (!L || kid(a) || role.said > 3) return false;
+    const role = roleOf(R.e), L = SAY[topic(R.e)]; if (!L || kid(a) || role.said > 3) return false;
     let b = null, bd = 4.2; for (const p of all) { const q = p.re; if (p === a || !q || q.e !== R.e || q.mate || q.stay || kid(p) || !/calm|watch/.test(q.ph) || q.pose === 'call' || q.pose === 'squat') continue; const d = hypot(p.x - a.x, p.z - a.z); if (d < bd) { bd = d; b = p; } }
     if (!b && one(a.hs0, R.e.id, 13) > .3) return false;
     const pair = L[(role.said++ + R.e.id) % L.length]; set(R, 'talk'); R.dur = b ? 5.6 : 2.4; R.line = pair[0]; R.mate = b;
@@ -286,7 +291,7 @@ export function createReacts(street, env, clock = () => performance.now() / 1000
       case 'go': { const r = hypot(R.tx - a.x, R.tz - a.z); if (r < .15 || R.blk > .8 || R.t > 14) { R.v = 0; set(R, 'watch'); return still(); } return toward(a, R, R.tx, R.tz, R.speed, dt); }
       case 'watch': {
         const what = R.act2 || R.act; R.pose = R.t > .5 && !a.sit && /film|call/.test(what) ? what : null; R.hot = what === 'call' && R.t < 6; R.v = 0;
-        if (what === 'call' && !R.told && R.t > 1.6) { R.told = 1; if (R.phone) { a.gm = 0; say(a, R.phone, 4.5); } else if (CALL[e.kind]) say(a, CALL[e.kind], 3.2); }
+        if (what === 'call' && !R.told && R.t > 1.6) { R.told = 1; if (R.phone) { a.gm = 0; say(a, R.phone, 4.5); } else if (CALL[topic(e)]) say(a, CALL[topic(e)], 3.2); }
         // they make room when it comes closer
         if (!a.sit && !R.stay && !R.phone && e.kind !== 'hit' && e.kind !== 'crash' && d < e.K.ring * .28 && live(e)) { away(e, a.x, a.z, dir); if ((R.probe -= dt) > 0 || (R.probe = .3, heading(a, R, dir.x, dir.z))) return go(a, R, R.hx, R.hz, 1.8, dt); }
         const over = e.kind === 'hit' && e.who && !(e.who.kdT > 0) && R.t > 3;
@@ -310,14 +315,12 @@ export function createReacts(street, env, clock = () => performance.now() / 1000
         return face(a, F.x, F.z, 10);
       }
       case 'part': {          // comes up to the two, palms out, and talks to them until it is over
-        const F = foe, L = F ? hypot(F.x - a.x, F.z - a.z) : 99, M = F && all.find(b => b !== a && b.re?.ph === 'fight' && hypot(b.x - F.x, b.z - F.z) < 5);
-        if (!F?.on() || L > 22 || R.t > 40 || !M && F.quiet() > 5) { R.pose = null; if (R.there && F?.on() && L < 6) say(a, PARTED[a.hs0 & 1], 2.6); calm(a, R); return still(); }
+        const { F, M, on, over } = fightOf(e, foe, () => fighter(a) || env.rival?.() || null, dt) || { F: e, on: false }, L = hypot(F.x - a.x, F.z - a.z);
+        if (!on || L > 22 || R.t > 40 || over) { R.pose = null; a.gm = 0; if (R.there && on && L < 6 && lastWord(e)) say(a, nextLine(e, PARTED), 2.6); calm(a, R); return still(); }
         // beside the middle of the two, on the side they come from. With only the player there: before them
-        let x, z; const cx = M ? (F.x + M.x) / 2 : F.x, cz = M ? (F.z + M.z) / 2 : F.z;
-        if (M) { const l = hypot(M.x - F.x, M.z - F.z) || 1, ux = (M.z - F.z) / l, uz = (F.x - M.x) / l, s = (a.x - cx) * ux + (a.z - cz) * uz >= 0 ? .95 : -.95; x = cx + ux * s; z = cz + uz * s; if (!free(a, x, z)) { x = cx - ux * s; z = cz - uz * s; } }
-        else { x = F.x + (a.x - F.x) / (L || 1) * 1.15; z = F.z + (a.z - F.z) / (L || 1) * 1.15; }
-        const far = hypot(x - a.x, z - a.z), near = hypot(cx - a.x, cz - a.z) < 2.6; if (near) { R.there = (R.there || 0) + dt; if (M) M.re.held = now; }
-        if (!(R.word > now) && L < 12) { R.word = now + 3.4; say(a, PART[(a.hs0 + (R.words = (R.words || 0) + 1)) % PART.length], 2.6); }
+        let p = placeOf(e, a, a.x, a.z, F, M); if (!free(a, p.x, p.z)) p = placeOf(e, a, a.x, a.z, F, M, true); const { x, z, cx, cz } = p;
+        const far = hypot(x - a.x, z - a.z), near = hypot(cx - a.x, cz - a.z) < 2.6; if (near) R.there = (R.there || 0) + dt; keep(e, a, M, near);
+        const mine = turn(e, a, dt); if (mine && !(R.word > now) && L < 12) { R.word = now + 3.4; say(a, nextLine(e, PART), 2.6); }
         if (far > (near ? .5 : .2) && R.blk < 1.2) { R.pose = null; return toward(a, R, x, z, far > 3 ? R.speed : 1.8, dt); }
         R.v = 0; R.blk = max(0, R.blk - dt * .3); R.pose = 'part'; return face(a, cx, cz, 7);
       }
@@ -343,6 +346,8 @@ export function createReacts(street, env, clock = () => performance.now() / 1000
     return null;
   }
 
+  // who fights the player here, besides a
+  function fighter(a) { const b = foe && all.find(b => b !== a && b.re?.ph === 'fight' && hypot(b.x - foe.x, b.z - foe.z) < 5); return b ? { x: b.x, z: b.z, hold() { if (b.re) b.re.held = now; } } : null; }
   function hitBack(a, foe) {
     const R0 = a.re; if (R0?.ph === 'fight') { R0.stun = .38; if (R0.blow != null && !R0.hit) { R0.blow = null; a.act = GUARD; } return; }
     if (R0?.punched && /flee|startle|cower/.test(R0.ph)) return;
@@ -354,7 +359,7 @@ export function createReacts(street, env, clock = () => performance.now() / 1000
     say(a, (up ? BACK : RUN)[(a.hs0 >> 2) % 4], 2.4); if (up && R.act === 'fight') { set(R, 'fight'); R.foe = foe; R.limit = q < .5 ? 34 : 0; R.stun = .45; R.beat = .4; a.act = GUARD; }
   }
   return {
-    step, finish,
+    step, finish, fighter: () => fighter(null),
     // once a frame before anybody steps
     frame(list, simT) { all = list; now = simT; if (count) { count = 0; for (const a of list) if (a.re) count++; } if (!street.any && !count && roles.size) roles.clear(); },
     get busy() { return count > 0; },
