@@ -697,11 +697,13 @@ export function decodeSurfaceTile(buf) {
   return tile;
 }
 export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached) {
-  const source = isSeoul && tileSources.get(buf);
-  const reuse = source && source.spine === HAN_RIVER_SPINE && source === tileSources.get(cached);
+  // Regional meshes read the unmodified DEM. A Han bank correction sets wf
+  // and can change both cover and height, so never borrow that surface here.
+  const source = tileSources.get(buf);
+  const reuse = source && source.spine === HAN_RIVER_SPINE && source === tileSources.get(cached) && (isSeoul || !cached.wf);
   const { tx, tz, cell, n, halo, heights, cover: CV, wf } = reuse ? cached : isSeoul ? dryHanBank(decodeTerrainTile(buf, 1)) : decodeTerrainTile(buf, 1);
   // Lake beds and shores are adjusted for rendering only. Keep collision heights intact.
-  const H = reuse ? heights.slice() : heights;
+  const H = reuse && isSeoul ? heights.slice() : heights;
   const stp = Mr(TERRAIN_TILE_SIZE / cell), bX = tx * TERRAIN_TILE_SIZE, bZ = tz * TERRAIN_TILE_SIZE, v3 = (stp + 1) ** 2 * 3;
   const lyg = isSeoul ? new Float32Array(n * n).fill(-1e9) : null;
   const lk = isSeoul ? extractSeoulLakes(H, CV, n, halo, stp, cell, bX, bZ, edgeY, lyg) : null;

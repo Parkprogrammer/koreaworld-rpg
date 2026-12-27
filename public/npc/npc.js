@@ -472,7 +472,15 @@ export function createNpcManager(
   }
 
   const minDist = (pts, x, z) => { let b = 1e9; for (const p of pts) b = min(b, d2(p[0], p[1], x, z)); return b; };
-  const swA = (x, z, d = 1) => coll.sidewalkAt?.(x, z, d) ?? -1e9, rfA = (x, z) => { const r = coll.roofAt(x, z, 1 / 0); return r > -1e8 ? coll.roofAt(x, z, 1 / 0, .6, heightAt(x, z) + 3) : r; }, /* people walk below a building over a street */ hRd = (x, z) => coll.hasRoad?.(x, z);
+  const swA = (x, z, d = 1) => coll.sidewalkAt?.(x, z, d) ?? -1e9, rfA = (x, z) => { const r = coll.roofAt(x, z, 1 / 0); return r > -1e8 ? coll.roofAt(x, z, 1 / 0, .6, heightAt(x, z) + 3) : r; }, /* people walk below a building over a street */ hRd = (x, z) => coll.hasRoad?.(x, z) || beachTile(x, z);
+  // A seafront tile can have a mapped walk and buildings but no road
+  // triangles. Use its live collider list as the tile identity in that
+  // case, so the sidewalk queue still invalidates on stream-out.
+  let beachKeys;
+  function beachTile(x, z) {
+    const key = beachKeys?.get(x * 65536 + z);
+    return key ? coll.byChunk?.get(key) : null;
+  }
   // Only tagged streets, during graph assembly. Allow the ordinary curb,
   // or a clear underpass (0.23 m curb + 2.09 m headroom + 1.38 m deck).
   // Check low stairs on chains and joins even before the park loads.
@@ -3934,6 +3942,11 @@ export function createNpcManager(
         pedL = m.pedLines && manifest?.origin ? [...m.pedLines(cf?.w, manifest.origin), ...m.pedLines(cfm?.w, manifest.origin), ...m.pedLines(cfm?.wMore, manifest.origin), ...gWalks] : null;
         // [BLDG-B] the walkway on top of the city walls (props-ext/wall-walks.json, regional-crowd.js wallLines)
         wallL = m.wallLines ? m.wallLines(wwj) : null;
+        beachKeys = new Map();
+        for (const line of promL) if (line.beach) for (const [x,z] of line.P) {
+          const tx = floor(x / CS), tz = floor(z / CS), id = tx * 65536 + tz;
+          if (!beachKeys.has(id)) beachKeys.set(id, tx + ',' + tz);
+        }
         promM = m; sidewalks.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; import('../journey/metro-times.js').then(t => { regMet.times = t.entranceFlow; }, () => {}); /* real hours and headways of provincial stations */ regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.(regRide) || null;

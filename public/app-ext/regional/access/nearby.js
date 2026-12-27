@@ -6,7 +6,7 @@ import { copyStop, RADII } from './plan.js';
 // One category per user request. All radius changes reuse up to fourteen
 // already ranked destinations. No country-wide pool or player GPS is used.
 export const categories = [
-  'bus', 'attraction', 'traditional', 'touristinfo', 'village', 'forest', 'library', 'market', 'bookstore', 'park', 'museum', 'temple', 'heritage',
+  'bus', 'attraction', 'traditional', 'touristinfo', 'village', 'forest', 'library', 'market', 'bookstore', 'park', 'museum', 'sport', 'civic', 'temple', 'heritage',
   'waterfall', 'mountain', 'island', 'lighthouse', 'school', 'pharmacy', 'clinic', 'rail', 'monument', 'tree', 'fishery', 'restroom',
   'board', 'machinery', 'hamlet', 'mill', 'fuel'
 ];

@@ -1,6 +1,7 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 import { airportRows } from '../airports/search.js';
 import { queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
+import { searchRows } from './search-rows.js';
 export default function make(__lib) {
 const { getSh, fmt, ldJ, svJ, romanizeKo, matchTok, toChoseong, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide, assetUrl } = __lib;
 const _SR = getSh().ui.srch;
@@ -13,24 +14,14 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const xz = (a, o) => [(o - lon) * kx, -(a - lat) * kz], ll = (x, z) => [lat - z / kz, lon + x / kx];
   const fx = (...v) => v.map(x => x.toFixed(4)) + '', fj = u => fetch(u).then(r => r.json()).catch(() => 0);
   const [rt, inp, ls, ce, nv, kk, t0] = SR.ids.split(',').map(s => doc.getElementById('sw-' + s)), wh = doc.getElementById('where'), ds = rt.dataset;
-  let jp = null, ldI = 0, db = [], seen = new Map(), ex = 0, op = false, tab = 'a', tb = t0, ai = 0, vw = [], nt = 0, rid = 0, nom = [], ct = '';
+  let jp = null, ldI = 0, ex = 0, op = false, tab = 'a', tb = t0, ai = 0, vw = [], nt = 0, rid = 0, nom = [], ct = '';
   const dist = i => Math.hypot(i[3] - pos.x, i[4] - pos.z) / 1e3, esc = s => (s || '').replace(/</g, '&lt;');
-  const pushDb = row => {
-    const key = row.join('|');
-    const existing = seen.get(key);
-    if (existing) {
-      // A later map extension may supply the English name for an existing pin.
-      if (row.en) existing.en = row.en;
-      return;
-    }
-    seen.set(key, row);
-    db.push(row);
-  };
+  const { db, pushDb } = searchRows();
   const add = (n, s, c, a, o) => pushDb([n, s, c, ...xz(a, o)]);
   const stg = v => (v ? svJ(ds.k, v) : ldJ(ds.k, []));
-  function remember(i, angle) {
+  function remember(i, arrival) {
     const previous = stg().filter(r => r[0] !== i[0] || Math.hypot(r[3] - i[3], r[4] - i[4]) >= 5);
-    stg([[...i.slice(0, 5), '최근', ...(angle ? [angle] : [])], ...previous].slice(0, 6));
+    stg([[...i.slice(0, 5), '최근', ...(arrival ? [arrival] : [])], ...previous].slice(0, 6));
   }
   const rememberPoint = (x, z, label) => remember([label || fx(...ll(x, z)), '', 'p', x, z]);
   const syncPool = () => { map.syncCommunity?.(); for (const p of map.pool) pushDb(Object.assign([p.n, p.s, p.c, p.x, p.z], { en: ltn(p.en?.normalize('NFD') || '') || undefined })); };
@@ -83,13 +74,21 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     set(0); const [a, o] = ll(i[3], i[4]);
     // 역 중심 대신 광장에서 정면을 보게 한다. 원래 검색 좌표와 최근 기록, 외부 지도 링크는 보존한다.
     let [, , , x, z] = i;
+    // Only regional island rows have a checked dry start. Keep the original
+    // map pin, coordinates and selection for navigation and shared links.
+    const delta = i[2] === 'p' && i[6]?.island;
+    const walk = Array.isArray(delta) && delta.length === 2 && delta.every(Number.isSafeInteger) &&
+      Math.hypot(...delta) <= 120 && delta;
     if ((!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' && st.mode !== 'fly') {
       // Optional arrival heading from a walking spot. A same-name place in a
       // different neighbourhood, shared URL or flight must keep its own view.
       const pin = globalThis.__jumpSpots?.find(p => p[0] === i[0] && Number.isFinite(p[3]) && Math.hypot(x - p[1], z - p[2]) < 1);
       const view = pin ? [x, z, pin[3]] : i[0] === '서울역' && Math.hypot(x + 584, z - 1178) < 2 ? [-502, 1289, 1.68]
         : /^왕십리역?$/.test(i[0]) && Math.hypot(x - 5300, z - 560) < 80 ? [5242, 560, -1.69] : null;
-      if (view) {
+      if (walk && st.mode === 'walk') {
+        x += walk[0];
+        z += walk[1];
+      } else if (view) {
         [x, z, st.camYaw] = view;
         st.camPitch = view[3] ?? -.04; st.yaw = st.camYaw - Math.PI;
       }
@@ -104,7 +103,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       [st.camYaw, st.camPitch] = angle;
       st.yaw = st.camYaw - Math.PI;
     }
-    if (!ns) remember(i, angle);
+    if (!ns) remember(i, walk ? { island: walk } : angle);
     return { ok: true, lat: a, lon: o, label: i[0], source: src };
   };
   // 영어로 찾기 ("Gyeongbokgung", "Busan", "Haeundae"): 로마자 표기(즉시)와 en.json 번역(불러온 뒤)을 함께 비교한다
@@ -198,13 +197,21 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     previewRow(vw[ai]);
     return e;
   };
-  let regionRequest;
+  let regionRequest, regionTimer, flushRegion, composing;
+  function cancelTyping() {
+    clearTimeout(regionTimer);
+    regionTimer = flushRegion = undefined;
+  }
   function leaveRegion() {
+    cancelTyping();
+    composing = false;
     regionRequest?.abort();
     regionRequest = null;
   }
-  async function region(action, typing = false) {
-    const previous = guide?.retryBase ?? guide;
+  function region(action, typing = false, event) {
+    // A typed query starts a fresh guide. Drop the old directory or
+    // timetable immediately, even if the new request fails.
+    const previous = typing ? undefined : guide?.retryBase ?? guide;
     leaveRegion();
     clearTimeout(nt);
     ++rid;
@@ -218,11 +225,26 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     }
     const request = regionRequest = new AbortController();
     const query = inp.value.trim();
-    const pending = guide = { rows: [], head: '<nav class=kr><button data-region=close>뒤로</button><b role=status>명소 목록을 불러오는 중입니다.</b></nav>' };
-    draw();
-    try {
-      if (typing && query) await new Promise(resolve => setTimeout(resolve, 240));
+    const reuse = typing && guide?.loading;
+    const pending = guide = reuse ? guide : { loading: true, rows: [], head: '<nav class=kr><button data-region=close>뒤로</button><b role=status>명소 목록을 불러오는 중입니다.</b></nav>' };
+    if (!reuse) draw();
+    // Hangul often generates several input events per syllable. Keep just
+    // one cancellable timer and never fetch an unfinished composition.
+    if (typing && event?.isComposing) {
+      composing = true;
+      return;
+    }
+    const run = () => {
       if (request.signal.aborted) return;
+      cancelTyping();
+      return loadRegion(action, typing, request, query, previous, pending);
+    };
+    if (!typing || !query || event?.inputType === 'insertFromPaste') return run();
+    flushRegion = run;
+    regionTimer = setTimeout(run, 240);
+  }
+  async function loadRegion(action, typing, request, query, previous, pending) {
+    try {
       const mod = await import('./regional/guide.js');
       if (request.signal.aborted) return;
       const result = await mod.regionalGuide(action, {
@@ -266,8 +288,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     draw();
     ls.querySelector?.('[aria-pressed=true],[data-tour=open]')?.focus({preventScroll:true});
   }
-  const upd = () => {
-    if (regionRequest) return region('names', true);
+  const upd = event => {
+    if (regionRequest) return region('names', true, event);
     guide=null;
     ai = 0; nom = []; clearTimeout(nt);
     const q = inp.value.trim(), id = ++rid;
@@ -342,10 +364,14 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     } else if (e.target === rt || b) set(0);
   };
   inp.oninput = upd;
+  inp.oncompositionend = () => {
+    if (composing) region('names', true);
+  };
   inp.onkeydown = e => {
     if (e.isComposing || e.keyCode === 229) return;
     const k = e.key, n = vw.length, d = (k === 'ArrowDown') - (k === 'ArrowUp');
     if (d || k === 'Enter') e.preventDefault();
+    if (k === 'Enter' && flushRegion) return flushRegion();
     if (d && n) {
       ai = (ai + d + n) % n; draw();
       ls.querySelector?.('[data-i].a')?.scrollIntoView({ block: 'nearest' });

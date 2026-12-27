@@ -41,7 +41,7 @@ try {
     const { romanizeKo } = await import('/src/road-name-roman.js');
     window.__i18n = { on: false };
     const { createSearchManager } = make({
-      getSh: () => ({ ui: { srch } }), romanizeKo, ldJ: () => [], svJ() {},
+      getSh: () => ({ ui: { srch } }), romanizeKo, ldJ: () => window.saved || [], svJ(k, rows) { window.saved = rows; },
       fmt: (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''),
       matchTok: () => false, toChoseong: s => s, parseExternalMapInput: () => null, rankSearchMatch: () => 0,
       QUICK_JUMPS: [], KOREA_QUICK_JUMPS: [], NORTH_JUMPS: []
@@ -49,9 +49,9 @@ try {
     document.querySelector('#sw-srch').dataset.f = '';
     const origin = { lat: 37.5665, lon: 126.978, kx: 88237.38064104556, kz: 110950 };
     window.visits = [];
-    const manager = createSearchManager({
-      manifest: { origin, zones: [] }, st: { pos: { x: -157557, z: 319651 } },
-      bridges: [], map: { pool: [], ext: () => ['', ''], preview: p => { window.preview = p; } },
+    const manager = window.search = createSearchManager({
+      manifest: { origin, zones: [] }, st: window.state = { mode: 'walk', pos: { x: -157557, z: 319651 } },
+      bridges: [], map: { pool: [], ext: () => ['', ''], preview: (p, close, trip) => { window.preview = p; window.takeTrip = trip; } },
       teleport: (...args) => window.visits.push(args)
     });
     manager.openModal();
@@ -104,9 +104,69 @@ try {
   await click('access:results');
   await first.filter({ hasText: '독도박물관' }).waitFor();
   assert.equal(requests.filter(p => p.includes('regional-pages')).length, afterLookup);
+  await inp.fill('고성 약국');
+  for (const region of ['강원 고성군', '경남 고성군']) {
+    const choice = page.locator('[data-region^="scope:"]').filter({ hasText: region });
+    await choice.tap();
+    await first.filter({ hasText: region }).waitFor();
+    assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#sw-list').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  }
+  for (const text of ['경북 울릉군 독도박물관', '제주도/중앙약국', 'Ulleung / Dokdo']) {
+    const label = text.startsWith('제주') ? '중앙약국' : '독도박물관';
+    const before = requests.filter(p => p.includes('regional-pages')).length;
+    await inp.fill(text);
+    await first.filter({ hasText: label }).waitFor();
+    assert.equal(requests.filter(p => p.includes('regional-pages')).length - before, 1);
+    await first.tap();
+    assert.ok((await page.evaluate(() => window.preview.label)).includes(label));
+  }
+  await inp.fill('Busan park');
+  await first.filter({ hasText: '부산' }).waitFor();
+  assert.match(await first.innerText(), /공원/);
   await inp.fill('Ulleung');
   await first.waitFor();
   assert.match(await first.innerText(), /울릉/);
+  // A pause longer than the normal typing delay is common halfway
+  // through a syllable. Only the final committed value should be read.
+  const regionalReads = () => requests.filter(path => path.endsWith('regional-index.json')).length;
+  const start = regionalReads();
+  await inp.evaluate(el => {
+    el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    for (const value of ['동', '동대', '동대ㄱ', '동대구']) {
+      el.value = value;
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+      const status = document.querySelector('#sw-list [role=status]');
+      if (!status || (window.loading && status !== window.loading)) throw Error('Replaced pending controls');
+      window.loading = status;
+    }
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+  });
+  await page.waitForTimeout(320);
+  assert.equal(regionalReads(), start);
+  await inp.evaluate(el => {
+    el.value = '동대구역';
+    el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    delete window.loading;
+  });
+  await first.filter({ hasText: '동대구역' }).waitFor();
+  assert.equal(regionalReads(), start + 1);
+  await inp.evaluate(el => {
+    el.value = '한라산';
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }));
+  });
+  await first.filter({ hasText: '한라산' }).waitFor();
+  await inp.evaluate(el => {
+    el.value = '독도박물관';
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
+  });
+  await first.filter({ hasText: '독도박물관' }).waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(regionalReads(), start + 3);
+  assert.deepEqual(await page.evaluate(() => window.visits), []);
+
   await click('menu');
   offline = true;
   await click('bus');
@@ -121,6 +181,66 @@ try {
   await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-region=close]').count(), 0);
   assert.deepEqual(await page.evaluate(() => window.visits), []);
+  await inp.fill('');
+  await click('menu');
+  assert.ok(!requests.some(p => p.includes('regional-initials')));
+  // The same short prefix has thousands of destinations. Moving while
+  // browsing must not reorder the previous page or keep a stale cursor.
+  await inp.fill('ㅈㅇ');
+  const nextName = page.locator('[data-region="names:next"]');
+  await nextName.waitFor();
+  const nameRows = page.locator('#sw-list [data-i]');
+  const originalNames = await nameRows.allInnerTexts();
+  assert.equal(originalNames.length, 14);
+  await click('names:next');
+  await page.locator('[data-region="names:prev"]').waitFor();
+  assert.notDeepEqual(await nameRows.allInnerTexts(), originalNames);
+  await click('names:prev');
+  await nextName.waitFor();
+  assert.deepEqual(await nameRows.allInnerTexts(), originalNames);
+  assert.equal(await page.locator('[data-region="names:prev"]').count(), 0);
+  const beforeInitials = requests.length;
+  await inp.fill('울릉군 / ㄷㄷㅂㅁㄱ');
+  await first.filter({ hasText: '독도박물관' }).waitFor();
+  const initials = requests.slice(beforeInitials);
+  assert.equal(initials.filter(p => p.includes('regional-initials')).length, 1);
+  assert.ok(!initials.some(p => p.includes('regional-index')));
+  assert.ok(initials.filter(p => p.includes('regional-pages')).length <= 3);
+  await inp.fill('남해군 체육시설');
+  await page.locator('#sw-list [data-i]').filter({ hasText: '남해스포츠파크' }).first().waitFor();
+  await inp.fill('남해군 문화시설');
+  await first.filter({ hasText: '남해문화센터' }).waitFor();
+  assert.match(await first.innerText(), /경남 남해군/);
+  assert.equal(await page.locator('#sw-list').evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  await click('close');
+  // A walking start must not change the preview, flight, links or recent pin.
+  const starts = JSON.parse(read('data/places/island-starts.json'));
+  const [isle, x, z, [dx, dz]] = starts.filter(r => Array.isArray(r[3]))
+    .sort((a, b) => b[0].length - a[0].length)[0];
+  await inp.fill('');
+  await click('menu');
+  await inp.fill(isle);
+  const landing = page.locator('#sw-list [data-i]').filter({ hasText: isle }).filter({ hasText: '도보 도착점' }).first();
+  await landing.tap();
+  assert.deepEqual(await page.evaluate(() => [window.preview.x, window.preview.z]), [x, z]);
+  const reads = requests.length;
+  const last = () => page.evaluate(() => window.visits.at(-1).slice(0, 2));
+  await page.evaluate(() => window.takeTrip());
+  assert.deepEqual(await last(), [x + dx, z + dz]);
+  assert.deepEqual(await page.evaluate(() => window.saved[0].slice(3, 5)), [x, z]);
+  await page.evaluate(() => window.search.visit(window.saved[0], 'offline'));
+  assert.deepEqual(await last(), [x + dx, z + dz]);
+  await page.evaluate(() => {
+    window.state.mode = 'fly';
+    return window.search.visit(window.saved[0]);
+  });
+  assert.deepEqual(await last(), [x, z]);
+  await page.evaluate(() => {
+    window.state.mode = 'walk';
+    return window.search.visit(window.saved[0], 'link');
+  });
+  assert.deepEqual(await last(), [x, z]);
+  assert.equal(requests.length, reads);
   assert.deepEqual(errors, []);
   console.log('Regional search, phone layout, preview, cancellation and retry passed');
 } finally {

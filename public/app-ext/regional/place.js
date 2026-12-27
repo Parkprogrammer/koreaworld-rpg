@@ -1,5 +1,6 @@
 export const labels = {
   attraction: '관광지', library: '도서관', village: '농어촌 체험마을', forest: '휴양림', touristinfo: '관광안내소', traditional: '전통시장',
+  sport: '생활체육시설', civic: '주민문화시설',
   mountain: '산', island: '섬', waterfall: '폭포', lighthouse: '등대',
   temple: '사찰', museum: '박물관', heritage: '유적', park: '공원',
   bus: '버스 정류장', school: '학교', market: '지역 장터', bookstore: '서점',
@@ -12,7 +13,7 @@ export const labels = {
 
 // Optional fifth field indexes an area label. The same place must keep
 // its category, provenance and area in discovery, previews and recents.
-export function toRow([name, x, z, kind, id], sources, areas) {
+export function toRow([name, x, z, kind, id, walk], sources, areas) {
   // Some KFS village addresses share a registry coordinate. The KHS
   // natural monuments in the same rendering layer have separate titles.
   const modeled = ['semas', 'busStops', 'kfs', 'townProps', 'villageGates'].includes(sources[kind]);
@@ -24,5 +25,15 @@ export function toRow([name, x, z, kind, id], sources, areas) {
     }
   }
   if (modeled) detail.push('추정 위치');
+  if (kind === 'island') {
+    if (walk === 0) detail.push('게임 수면 위 위치');
+    if (Array.isArray(walk) && walk.length === 2 && walk.every(Number.isSafeInteger)) {
+      const metres = Math.hypot(...walk);
+      if (metres > 0 && metres <= 120) {
+        detail.push('도보 도착점 약 ' + Math.round(metres) + ' m 이동');
+        return [name, detail.join(', '), 'p', x, z, '', { island: walk.slice() }];
+      }
+    }
+  }
   return [name, detail.join(', '), 'p', x, z];
 }
