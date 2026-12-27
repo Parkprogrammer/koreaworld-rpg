@@ -24,3 +24,8 @@ export const PLAYER = { id: 'reserve', dress(p) { delete p.trim; if (p.acc) for 
 /** 다른 옷(근무복, 한복)을 빌려 입고 있으면 그대로 둔다. 돌려주는 값: 지금 이 옷을 입었나 */
 export function putOn(st = globalThis.__game?.st) { if (st && !st.costume) { st.costume = PLAYER; return true; } return false; }
 export function takeOff(st = globalThis.__game?.st) { if (st?.costume === PLAYER) st.costume = null; }
+/** 방문을 여는 동안: 갈아입은 몸이 준비될 때까지 잠깐 기다린다 */
+export async function dressed(g = globalThis.__game, limit = 2500) {
+  const on = () => { let yes = false; g.getPerson?.()?.traverse?.(o => { if (o.userData?.look?.wear?.some?.(w => w.name === 'jacket-field')) yes = true; }); return yes; };
+  for (const t = performance.now(); performance.now() - t < limit && !on();) await new Promise(ok => setTimeout(ok, 50));
+}

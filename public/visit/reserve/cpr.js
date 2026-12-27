@@ -6,11 +6,11 @@
 import { openStay } from '../../life/stay-room.js';
 import { lock } from '../../life/carried.js';
 import { sayAt } from '../../npc/speech-bubble.js';
-import { buildCpr, CPR } from './hall-build.js';
-import { reservist, staff, putOn, takeOff } from './uniform.js';
-import { createPresser, rate, advice, result, neighbour, flipped, STEPS, SAY, SET, DEPTH, RATE } from './cpr-core.js';
+import { buildCpr, drawScreen, CPR } from './hall-build.js';
+import { reservist, staff, putOn, takeOff, dressed } from './uniform.js';
+import { createPresser, rate, advice, result, neighbour, flipped, STEPS, SAY, SET, DEPTH } from './cpr-core.js';
 
-const { PI, min, max, round, sin } = Math, G = () => globalThis.__game, F = '"Pretendard Variable",Pretendard,sans-serif';
+const { PI, min, round } = Math, G = () => globalThis.__game;
 const cue = (n, v = .4) => globalThis.__koopSfx?.cue?.(n, v), tr = s => globalThis.__i18n?.tr?.(s) ?? s;
 const ME = CPR.places[CPR.mine], BEAT = 60 / 110;
 let busy = false;
@@ -31,7 +31,7 @@ const CSS = `#cpr-hud{position:fixed;z-index:44;left:50%;bottom:calc(28px + var(
 #cpr-hud button{grid-column:1/-1;min-height:56px;border:0;border-radius:12px;background:#d8473c;color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}#cpr-hud button.on{background:#a92f27;transform:translateY(2px)}#cpr-hud button b{display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:50%;background:#fff;opacity:.25}#cpr-hud button b.on{opacity:1}
 #cpr-hud kbd{margin-left:8px;padding:2px 8px;border-radius:5px;background:#ffffff33;font:inherit;font-size:13px}body.mb-touch #cpr-hud kbd{display:none}body.mb-touch #cpr-hud button{min-height:84px}
 @media(max-width:560px){#cpr-hud{grid-template-columns:auto auto auto;gap:8px 14px;padding:12px 14px}#cpr-hud p{grid-column:1/-1;order:-1;text-align:center}}@media(max-height:480px){#cpr-hud{bottom:8px;padding:8px 14px;gap:6px 16px}#cpr-hud .bar{height:56px}body.mb-touch #cpr-hud button{min-height:60px}}
-body.cpr-on :is(#mb-stick,#mb-joy,#mb-pad,#mb-ctx,#mb-act){visibility:hidden}`;
+body.cpr-on :is(#mb-stick,#mb-stickzone,#mb-actions){visibility:hidden}`;
 function createHud() {
   const D = document, life = new AbortController(), { signal } = life; if (!D.getElementById('cpr-css')) { const s = D.createElement('style'); s.id = 'cpr-css'; s.textContent = CSS; D.head.append(s); }
   const el = D.createElement('div'); el.id = 'cpr-hud'; el.hidden = true; const top = DEPTH[0] / 7.5 * 100, tall = (DEPTH[1] - DEPTH[0]) / 7.5 * 100;
@@ -46,20 +46,9 @@ function createHud() {
   return {
     get down() { return down || key; },
     show(on) { if (el.hidden === !on) return; el.hidden = !on; key = false; set(false); D.body.classList.toggle('cpr-on', on); lock('cpr', on); if (on) press.focus({ preventScroll: true }); },
-    draw({ depth, bpm, n, tip, beat }) { q('i').style.transform = `scaleY(${min(1, depth / 7.5).toFixed(3)})`; text(q('[data-a=depth]'), 'd', depth.toFixed(1)); text(q('[data-a=rate]'), 'r', String(bpm)); text(q('p'), 't', `${SAY[tip]} (${n}/${SET})`); q('p').dataset.k = tip; q('b').classList.toggle('on', beat); },
+    draw({ depth, bpm, n, tip, beat }) { q('i').style.transform = `scaleY(${min(1, depth / 7.5).toFixed(3)})`; text(q('[data-a=depth]'), 'd', depth.toFixed(1)); text(q('[data-a=rate]'), 'r', String(bpm)); text(q('p'), 't', `${tr(SAY[tip])} (${n}/${SET})`); q('p').dataset.k = tip; q('b').classList.toggle('on', beat); },
     dispose() { life.abort(); el.remove(); D.body.classList.remove('cpr-on'); lock('cpr', false); },
   };
-}
-
-// ---- 앞 화면: 자리 여덟 칸 ----
-function drawScreen(c, cells, head) {
-  const x = c.getContext('2d'), W = c.width, H = c.height, w = W / 4, h = (H - 44) / 2; x.fillStyle = '#0e1c25'; x.fillRect(0, 0, W, H); x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillStyle = '#e8eef0'; x.font = `700 25px ${F}`; x.fillText(head, W / 2, 24);
-  cells.forEach((q, i) => {
-    const a = i % 4 * w + 5, b = 44 + (i / 4 | 0) * h + 4, cw = w - 10, ch = h - 9, me = i === CPR.mine; x.fillStyle = me ? '#1f4a3a' : '#182d39'; x.fillRect(a, b, cw, ch); if (me) { x.strokeStyle = '#7be3a5'; x.lineWidth = 3; x.strokeRect(a + 1.5, b + 1.5, cw - 3, ch - 3); }
-    x.fillStyle = me ? '#7be3a5' : '#8fa8b3'; x.font = `700 21px ${F}`; x.textAlign = 'left'; x.fillText(`${i + 1}번${me ? ' 나' : ''}`, a + 14, b + 21);
-    const by = b + 40, bh = ch - 54; x.fillStyle = '#0b161d'; x.fillRect(a + 14, by, 24, bh); x.fillStyle = '#2f8a55'; x.fillRect(a + 14, by + bh * DEPTH[0] / 7.5, 24, bh * (DEPTH[1] - DEPTH[0]) / 7.5); const d = min(1, q.depth / 7.5); x.fillStyle = '#e8eef0'; x.fillRect(a + 14, by + bh * d - 3, 24, 5);
-    const ok = q.bpm >= RATE[0] - 3 && q.bpm <= RATE[1] + 3; [['깊이', q.peak ? q.peak.toFixed(1) : '-', q.peak >= DEPTH[0] - .25 && q.peak <= DEPTH[1] + .25], ['속도', q.bpm || '-', ok], ['횟수', q.n, true]].forEach(([k, v, fine], j) => { const y = b + 50 + j * 36; x.fillStyle = '#8fa8b3'; x.font = `500 19px ${F}`; x.textAlign = 'left'; x.fillText(k, a + 56, y); x.textAlign = 'right'; x.fillStyle = v === '-' ? '#8fa8b3' : fine ? '#7be3a5' : '#ffb35c'; x.font = `700 28px ${F}`; x.fillText(String(v), a + cw - 16, y); });
-  });
 }
 
 async function setup(s, R, hud, { onDone, leave }) {
@@ -105,8 +94,8 @@ async function setup(s, R, hud, { onDone, leave }) {
       if (P.list.length >= SET && P.depth < .5) { set++; if (set > 1) finish(); else { hud.show(false); next('pads'); R.unit.visible = true; say(helper, '자동심장충격기 가져왔습니다'); } }
       else if (t > 75) { hud.show(false); stand(); G().toast?.('가슴압박을 멈춰서 실습을 끝냈어요', 'info'); } // 자리를 비운 사람이 갇히지 않게
     } else R.press(CPR.mine, 0);
-    if ((painted -= dt) <= 0) { painted = .1; drawScreen(R.canvas, cells, phase === 'press' ? `가슴압박 ${set + 1}회차: 약 5 cm, 분당 100~120회` : '심폐소생술 실습'); R.refresh(); }
-    s.focus(phase === 'free' ? 1.55 : .75); s.dist = phase === 'free' ? 3.6 : 3.3;
+    if ((painted -= dt) <= 0) { painted = .1; drawScreen(R.canvas, cells, phase === 'press' ? set + 1 : 0); R.refresh(); }
+    s.focus(phase === 'free' ? 1.55 : .75); s.dist = phase === 'free' ? 3.6 : 2.7;
 
     if (phase === 'press') return s.offer(null);
     if (STEPS[phase]) return ask(phase);
@@ -118,5 +107,6 @@ async function setup(s, R, hud, { onDone, leave }) {
   };
   const at = i => { const p = CPR.places[i], [x, z] = s.at(p.x, p.z - CPR.reach); return [x, s.y + CPR.chest, z]; };
   s.job = { get phase() { return phase; }, get last() { return last; }, get presser() { return P; }, kneel, pick, stand, leave, press };
+  await dressed();
   for (let q = performance.now(); performance.now() - q < 3000 && !s.crew.list.every(m => m.ready);) await new Promise(ok => setTimeout(ok, 50));
 }

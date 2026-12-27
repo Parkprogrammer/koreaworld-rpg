@@ -6,7 +6,7 @@
 import { openStay } from '../../life/stay-room.js';
 import { sayAt } from '../../npc/speech-bubble.js';
 import { buildReception, HALL } from './hall-build.js';
-import { reservist, staff, putOn, takeOff } from './uniform.js';
+import { reservist, staff, putOn, takeOff, dressed } from './uniform.js';
 
 const { PI } = Math, G = () => globalThis.__game;
 const cue = (n, v = .4) => globalThis.__koopSfx?.cue?.(n, v);
@@ -70,5 +70,6 @@ async function setup(s, { exit, onDone, mine }) {
     s.offer(q ? { title: q.title, line: line(step) } : { title: '접수를 마쳤어요', line: '문으로 나가 원하는 과목부터 시작하세요' });
   };
   s.job = { get step() { return step; }, get act() { return act; }, start, leave };
+  await dressed();
   for (let t = performance.now(); performance.now() - t < 3000 && !s.crew.list.every(m => m.ready);) await new Promise(ok => setTimeout(ok, 50));
 }

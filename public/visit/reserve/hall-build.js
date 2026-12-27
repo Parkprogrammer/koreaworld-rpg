@@ -3,7 +3,8 @@
 // 실제 부대의 평면이나 표지를 옮기지 않았다. 3D 글자는 한국어로 둔다.
 // 좌표: 가운데가 원점, 바닥 y = 0, +z가 들어오는 문.
 import { kit } from '../../life/er-build.js';
-const { sin, cos, PI, max, abs } = Math, F = '"Pretendard Variable",Pretendard,sans-serif';
+import { DEPTH, RATE } from './cpr-core.js';
+const { sin, cos, PI, min, max, abs } = Math, F = '"Pretendard Variable",Pretendard,sans-serif';
 const WALL = '#efeee8', BAND = '#7c8873', RAIL = '#5d6956', STEEL = '#aeb6b6', DARK = '#262c2f', WHITE = '#f3f4f0', OAK = '#c4a67c', SEAT = '#55614f';
 
 function canvas(doc, w, h, draw) { const c = doc.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
@@ -85,7 +86,7 @@ export function buildReception(THREE, { title = '', D: doc = document } = {}) {
   for (let i = 0; i < 6; i++) { const x = -5.2 + i * 1.1; b.box('#8f9a91', x, .95, -hd + .24, 1.04, 1.9, .46); for (const y of [.5, 1.35]) for (const s of [-1, 1]) { b.box('#a4aea5', x + s * .255, y, -hd + .475, .49, .8, .012); b.box(DARK, x + s * .05, y, -hd + .487, .015, .12, .015); } }
   for (const x of [1.9, 2.5, 3.1, 3.7]) { b.box(OAK, x, .7, -hd + .3, .56, 1.4, .5); for (let k = 0; k < 4; k++) b.box(['#3d5a78', '#6a7f58', '#9b7a44', '#7c3f3a'][(k + x * 10 | 0) % 4], x - .18 + k * .12, 1.56, -hd + .3, .07, .3, .24); }
   // 위쪽 큰 화면: 오늘의 과목
-  b.soft(DARK, -3, 2.5, -hd + .06, 3.3, 1.0, .08, .02); sign(-3, 2.5, -hd + .108, 3.18, .9, 0, 760, (x, w, h) => { x.fillStyle = '#10212b'; x.fillRect(0, 0, w, h); x.fillStyle = '#e3b94a'; text(x, '오늘의 훈련', h * .2, w / 2, h * .15); x.textAlign = 'left'; ['1  영상모의사격', '2  실내사격', '3  시가지 전투훈련', '4  심폐소생술'].forEach((s, i) => { x.fillStyle = i % 2 ? '#1c3644' : '#18303d'; x.fillRect(w * .03, h * (.29 + i * .17), w * .94, h * .15); x.fillStyle = '#eef4f6'; text(x, s, h * .105, w * .06, h * (.37 + i * .17)); x.textAlign = 'right'; x.fillStyle = '#93c5a5'; text(x, '자율 선택', h * .085, w * .94, h * (.37 + i * .17), 999, 500); x.textAlign = 'left'; }); x.textAlign = 'center'; });
+  b.soft(DARK, -3, 2.5, -hd + .06, 3.3, 1.0, .08, .02); sign(-3, 2.5, -hd + .108, 3.18, .9, 0, 760, (x, w, h) => { x.fillStyle = '#10212b'; x.fillRect(0, 0, w, h); x.fillStyle = '#e3b94a'; text(x, '오늘의 훈련', h * .2, w / 2, h * .15); x.textAlign = 'left'; ['1  영상모의사격', '2  실내사격', '3  시가지 전술훈련', '4  심폐소생술'].forEach((s, i) => { x.fillStyle = i % 2 ? '#1c3644' : '#18303d'; x.fillRect(w * .03, h * (.29 + i * .17), w * .94, h * .15); x.fillStyle = '#eef4f6'; text(x, s, h * .105, w * .06, h * (.37 + i * .17)); x.textAlign = 'right'; x.fillStyle = '#93c5a5'; text(x, i < 2 ? '준비 중' : '자율 선택', h * .085, w * .94, h * (.37 + i * .17), 999, 500); x.textAlign = 'left'; }); x.textAlign = 'center'; });
   // 스마트워치 수령대: 충전대에 줄지어 놓인 시계
   { const { x, z } = HALL.watch; b.box('#59654f', x, .46, z, .7, .92, 2.9); b.soft('#e4e1d6', x, .95, z, .84, .06, 3.04, .025);
     for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) { const u = z - 1.2 + i * .3, v = x + .06 + r * .2; if (r === 0 && (i === 4 || i === 5)) continue; b.box('#d9dbd5', v, 1.0, u, .15, .045, .2, { rz: .3 }); b.soft('#1d2124', v - .01, 1.05, u, .042, .014, .042, .006, { rz: .3 }); b.box('#2b3034', v - .01, 1.036, u, .026, .01, .15, { rz: .3 }); g.box(i % 3 ? '#2d6d8f' : '#4fae74', v - .013, 1.0585, u, .03, .003, .03, { rz: .3 }); }
@@ -151,4 +152,17 @@ export function buildCpr(THREE, { D: doc = document } = {}) {
   for (const [a, y, c, r] of [[p.x - .115, .238, z + .075, .1], [p.x + .10, .208, z - .165, -.35]]) { v.soft('#f4f5f1', a, y, c, .11, .008, .085, .003, { rx: r }); v.soft('#4a86c0', a, y + .005, c, .05, .004, .04, .001, { rx: r }); v.tube('#c8ccc8', [a, y + .004, c], [p.x - .08, .11, z - .40], .004, 5); }
   const am = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 }), unit = S.put(u.done(), am, 'reserve-cpr-aed'), pads = S.put(v.done(), am, 'reserve-cpr-pads'); unit.visible = pads.visible = false;
   return room(S, CPR, { press: set, unit, pads, canvas: c, refresh() { tv.needsUpdate = true; } });
+}
+
+// ---- 앞 화면: 자리 여덟 칸 ----
+/** cells: 자리마다 { depth, peak, bpm, n }. turn: 플레이어가 누르는 중인 회차(1, 2), 아니면 0 */
+export function drawScreen(c, cells, turn) {
+  const head = turn ? `가슴압박 ${turn}회차: 약 5 cm, 분당 100~120회` : '심폐소생술 실습';
+  const x = c.getContext('2d'), W = c.width, H = c.height, w = W / 4, h = (H - 44) / 2; x.fillStyle = '#0e1c25'; x.fillRect(0, 0, W, H); x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillStyle = '#e8eef0'; x.font = `700 25px ${F}`; x.fillText(head, W / 2, 24);
+  cells.forEach((q, i) => {
+    const a = i % 4 * w + 5, b = 44 + (i / 4 | 0) * h + 4, cw = w - 10, ch = h - 9, me = i === CPR.mine; x.fillStyle = me ? '#1f4a3a' : '#182d39'; x.fillRect(a, b, cw, ch); if (me) { x.strokeStyle = '#7be3a5'; x.lineWidth = 3; x.strokeRect(a + 1.5, b + 1.5, cw - 3, ch - 3); }
+    x.fillStyle = me ? '#7be3a5' : '#8fa8b3'; x.font = `700 21px ${F}`; x.textAlign = 'left'; x.fillText(`${i + 1}번${me ? ' 나' : ''}`, a + 14, b + 21);
+    const by = b + 40, bh = ch - 54; x.fillStyle = '#0b161d'; x.fillRect(a + 14, by, 24, bh); x.fillStyle = '#2f8a55'; x.fillRect(a + 14, by + bh * DEPTH[0] / 7.5, 24, bh * (DEPTH[1] - DEPTH[0]) / 7.5); const d = min(1, q.depth / 7.5); x.fillStyle = '#e8eef0'; x.fillRect(a + 14, by + bh * d - 3, 24, 5);
+    const ok = q.bpm >= RATE[0] - 3 && q.bpm <= RATE[1] + 3; [['깊이', q.peak ? q.peak.toFixed(1) : '-', q.peak >= DEPTH[0] - .25 && q.peak <= DEPTH[1] + .25], ['속도', q.bpm || '-', ok], ['횟수', q.n, true]].forEach(([k, v, fine], j) => { const y = b + 50 + j * 36; x.fillStyle = '#8fa8b3'; x.font = `500 19px ${F}`; x.textAlign = 'left'; x.fillText(k, a + 56, y); x.textAlign = 'right'; x.fillStyle = v === '-' ? '#8fa8b3' : fine ? '#7be3a5' : '#ffb35c'; x.font = `700 28px ${F}`; x.fillText(String(v), a + cw - 16, y); });
+  });
 }
