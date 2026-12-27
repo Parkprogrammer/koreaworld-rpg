@@ -6,7 +6,7 @@ import path from 'node:path';
 import { O } from './lib/korea-cells.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/props/mainland-beach-keep.js'), STEP = 34, R = 28;
-const EXTRA = [[127.9848, 34.7182, 70], [129.34905, 35.38578, 45], [129.3478, 35.38675, 45]]; // plaza of Sangju, bar and north arc of Jinha
+const EXTRA = [[127.9848, 34.7182, 115], [129.34905, 35.38578, 45], [129.3478, 35.38675, 45]]; // plaza of Sangju, bar and north arc of Jinha
 const at = ([lon, lat]) => [(lon - O.lon) * O.kx, (O.lat - lat) * O.kz], out = EXTRA.map(([a, b, r]) => [...at([a, b]).map(Math.round), r]);
 for (const { ring } of Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/osm-beaches.json'), 'utf8')).beaches)) {
   const P = ring.map(at); let next = 0, s = 0;
