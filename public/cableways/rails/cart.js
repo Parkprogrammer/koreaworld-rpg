@@ -1,6 +1,6 @@
-// The shapes of a rail bike: a cart for four with pedals under every seat and a roof against the sun, the others of the party, a tunnel with
+// The shapes of a rail bike: a cart for four with pedals under every seat and a roof against the sun, a tunnel with
 // lights, a ticket booth. z of a bone looks ahead, y = 0 is the top of the rails. Sizes and colours are ESTIMATES of a common cart.
-const STEEL = 0x8f989d, DARK = 0x24292d, SEAT = 0x2c3338, SKIN = 0xe0b293, GAUGE = .7175;
+const STEEL = 0x8f989d, DARK = 0x24292d, SEAT = 0x2c3338, GAUGE = .7175;
 export const SEATS = [[.42, .62], [-.42, .62], [.42, -.55], [-.42, -.55]], SIT = .62; // x and z of the four seats, their height; the player takes the first
 
 export function cart(T, b, THREE, rgb) {
@@ -17,13 +17,6 @@ export function cart(T, b, THREE, rgb) {
 export function cranks(T, b) {
   T.box(b, STEEL, 0, 0, 0, 1.3, .035, .035);
   for (const x of [SEATS[0][0], SEATS[1][0]]) for (const s of [-1, 1]) T.box(b, DARK, x + s * .13, s * .075, 0, .03, .17, .03).box(b, DARK, x + s * .17, s * .15, 0, .1, .03, .09);
-}
-/** somebody who sits on a seat of a cart; the legs reach the pedals */
-export function sitter(T, b, i, coat, hair) {
-  const [x, z] = SEATS[i], y = SIT;
-  T.skin(b, [[x, y - .02, z - .1, .17, .14, coat], [x, y + .22, z - .13, .165, .12], [x, y + .46, z - .15, .19, .115], [x, y + .55, z - .15, .07, .07], [x, y + .6, z - .14, .05, .05, SKIN]], 7);
-  T.skin(b, [[x, y + .6, z - .14, .06, .07, SKIN], [x, y + .7, z - .12, .085, .1], [x, y + .79, z - .13, .08, .095, hair], [x, y + .87, z - .14, .03, .04]], 7);
-  for (const s of [-1, 1]) T.box(b, 0x34465e, x + s * .09, y + .03, z + .14, .13, .13, .42, { rx: .12 }).box(b, 0x34465e, x + s * .09, y - .2, z + .38, .11, .42, .12, { rx: -.2 }).box(b, coat, x + s * .2, y + .34, z + .06, .08, .08, .44, { rx: .28 }).box(b, SKIN, x + s * .14, y + .3, z + .32, .07, .07, .08);
 }
 export const BORE = 96, RING = 6; // metres of tunnel that go along with the cart, metres between two rings of light
 /** the inside of a tunnel round the cart: dark walls, a ring of coloured light every 6 m, darkness at both ends */

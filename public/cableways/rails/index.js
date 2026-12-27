@@ -8,10 +8,11 @@ import { stopped, span, clockText } from '../hours.js';
 import { createSeat } from '../seat.js';
 import { createCourse } from './course.js';
 import { roll } from './pedal.js';
-import { cart, cranks, sitter, bore, booth, SEATS, SIT, RING } from './cart.js';
+import { sitter, LOOKS } from '../people.js';
+import { cart, cranks, bore, booth, SEATS, SIT, RING } from './cart.js';
 
 const CARTS = 5, CART = 0, CRANK = CARTS, BORE = CARTS + 2, BOOTH = BORE + 1, COUNT = BOOTH + 2; // carts: the player's, two that stand at the start, two on the way
-const { sin, cos, hypot, min, max, atan2, PI } = Math, GAP = 14, PACE = 4.2, SPARE = [7, 11.5], RIDERS = [[0xc8483a, 0x1d1a18], [0x3f6fa8, 0x3a2a20], [0xe0b04a, 0x1d1a18], [0x5b8a62, 0x2b2522]];
+const { sin, cos, hypot, min, max, atan2, PI } = Math, GAP = 14, PACE = 4.2, SPARE = [7, 11.5], seated = (T, b, k, who) => sitter(T, b, SEATS[k][0], SIT, SEATS[k][1], 1, LOOKS[who % 4]);
 
 let book = null;
 const lines = () => (book ||= fetch(new URL('data/cableways/rail-bikes.json', document.baseURI)).then(r => { if (!r.ok) throw new Error('rail bikes ' + r.status); return r.json(); }).catch(e => { book = null; throw e; }));
@@ -25,7 +26,7 @@ export function create(K, line) {
     at, r: 60, seen: W.length + 1500,
     *build(S, T) {
       W.lay(ground); base = [at[0], ground(...at), at[1]]; yield;
-      for (let i = 0; i < CARTS; i++) { cart(T, CART + i, K.THREE, [0xd8452f, 0x2f7fc4, 0xf0b52a, 0x3a9a62, 0xd8452f][i]); if (i > 2) for (let k = 0; k < 4; k++) sitter(T, CART + i, k, ...RIDERS[(i + k) % 4]); else if (!i) for (let k = 1; k < 4; k++) sitter(T, CART, k, ...RIDERS[k]); yield; }
+      for (let i = 0; i < CARTS; i++) { cart(T, CART + i, K.THREE, [0xd8452f, 0x2f7fc4, 0xf0b52a, 0x3a9a62, 0xd8452f][i]); if (i > 2) for (let k = 0; k < 4; k++) seated(T, CART + i, k, i + k); else if (!i) for (let k = 1; k < 4; k++) seated(T, CART, k, k); yield; }
       cranks(T, CRANK); cranks(T, CRANK + 1); T.lit = 0; bore(T, BORE, K.THREE); yield; booth(T, BOOTH, 0x2f7fc4); booth(T, BOOTH + 1, 0x2f7fc4); yield;
       S.mesh(COUNT, ...base, { reach: W.length + 200 }); S.R.mesh.castShadow = false; S.R.hide(0, COUNT); spots = [];
     },

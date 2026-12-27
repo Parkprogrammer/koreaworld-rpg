@@ -32,7 +32,7 @@ export function create(K, line) {
       O.plan(); C ||= createCycle(line, O.legs.map(l => l.length)); if (!T) T = Date.now() / 1000; yield;
       B = layout(O); base = [at[0], from.y, at[1]]; yield* shapesOf(shapes, K.THREE, O, B); yield;
       S.mesh(B.count, ...base, { reach: O.length + 200 }); S.R.mesh.castShadow = false; // the shadow of a rope 20 m up is not worth a second drawing of the line
-      view = createView(O, B, S.R, base); view.fixed(); view.cabins(C, T, S.P.x, S.P.z, -1, 0); gates = []; seen = O.sum;
+      view = createView(O, B, S.R, base); view.fixed(); view.cabins(C, T, S.P.x, S.P.z, -1, 0, false); gates = []; seen = O.sum;
       for (const l of O.legs) for (const [s, , g] of l.sup.slice(1, -1)) S.block(l.x + l.u * s, l.z + l.v * s, 1.3, 1.3, l.yaw, g + 12);
       O.at.forEach((e, i) => { if (e.end.own) { const l = O.legs[min(i, O.legs.length - 1)], k = i === O.at.length - 1 ? 2 : -2; S.block(e.x + l.u * k, e.z + l.v * k, O.gauge + 2.5, 7.5, l.yaw, e.floor); } });
     },
@@ -41,7 +41,7 @@ export function create(K, line) {
       held = !!why && !me; // whoever is under way arrives, as in reality: slowly when the wind is strong
       if (!held) T += dt * (me ? (keyW() ? HURRY : why === 'wind' ? .5 : 1) : wait && S.rate > .002 ? HURRY : 1); // alone, the clock of the game runs fast and so does the wait
       if (S.slow) { refresh(); if (wait) queue(S, why); if (me) views = sights(peaks, marks(), eye.x, eye.z, eye.y - G().heightAt(eye.x, eye.z), clearness(w?.mode)); }
-      const q = me ? eye : S.P; view.cabins(C, T, q.x, q.z, me ? me.i : -1, me ? me.nod : 0);
+      const q = me ? eye : S.P; view.cabins(C, T, q.x, q.z, me ? me.i : -1, me ? me.nod : 0, !why);
     },
     offers,
     leave() { wait = null; me = null; view = null; seat?.off(); },
