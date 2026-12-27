@@ -76,19 +76,26 @@ assert(sea.surfersOut(at('jukdo', 1), 'clear', true) > 0, 'they go in winter too
 const kst = s => cal.clock(Date.parse(s + ':00+09:00'));
 const sun = { rise: 5.5, set: 19.6 };
 const state = (id, s) => cal.stateOf(by(id), kst(s), sun);
-const hae = ['2026-06-25T12:00', '2026-06-26T12:00', '2026-09-15T12:00', '2026-09-16T12:00'].map(s => state('haeundae', s).swim);
-assert.deepEqual(hae, [false, true, true, false], 'the days of Haeundae');
-assert(!state('haeundae', '2026-07-20T08:59').swim && state('haeundae', '2026-07-20T09:00').swim && !state('haeundae', '2026-07-20T18:00').swim, 'nine to six');
-assert(!state('haeundae', '2026-09-10T12:00').let && state('haeundae', '2026-08-30T12:00').let, 'parasols until the end of August');
-assert(state('mallipo', '2026-08-14T20:30').swim && !state('mallipo', '2026-08-18T20:30').swim, 'open at night for six days');
+const days = ['2026-07-03T12:00', '2026-07-04T12:00', '2026-08-23T12:00', '2026-08-24T12:00'].map(s => state('nongso', s).swim);
+assert.deepEqual(days, [false, true, true, false], 'the days of Geoje');
+assert(!state('nongso', '2026-07-20T08:59').swim && state('nongso', '2026-07-20T09:00').swim && !state('nongso', '2026-07-20T18:00').swim, 'nine to six');
+assert(state('nongso', '2026-08-01T18:30').swim && !state('nongso', '2026-08-10T18:30').swim, 'an hour longer for sixteen days');
+{ // the switch of public/beach/season.js turns these beaches too
+  const { mode } = await import('../public/beach/season.js');
+  mode.season = 'winter';
+  assert.equal(state('nongso', '2026-08-01T12:00').phase, 'rest');
+  mode.season = 'summer';
+  assert(state('nongso', '2026-12-27T12:00').swim && kst('2026-12-27T12:00').month === 7);
+  mode.season = null;
+}
 assert(!state('yonghan', '2026-07-30T12:00').swim, 'no season without a source');
-assert(state('mallipo', '2026-12-27T12:00').stored && state('mallipo', '2026-12-27T12:00').traps && !state('mallipo', '2026-06-20T12:00').stored);
+assert(state('kkotji', '2026-12-27T12:00').stored && state('kkotji', '2026-12-27T12:00').traps && !state('kkotji', '2026-06-20T12:00').stored);
 const full = (id, s, w = 'clear') => cal.crowd(by(id), kst(s), state(id, s), w);
-assert(full('daecheon', '2026-08-01T15:00').sand === 1 && full('daecheon', '2026-08-01T15:00').water === 1);
-assert(full('daecheon', '2026-08-05T15:00').sand < 1 && full('daecheon', '2026-08-01T19:00').water === 0, 'weekday; nobody in the water after six');
-assert(full('daecheon', '2026-08-01T15:00', 'rain').sand < .1 && full('daecheon', '2026-08-01T15:00', 'storm').sand === 0);
-assert(full('daecheon', '2026-12-27T14:00').sand < .06 && full('daecheon', '2026-12-27T03:00').sand === 0);
-for (let h = 0; h < 24; h += .5) { const c = cal.crowd(by('daecheon'), { ...kst('2026-08-01T12:00'), hour: h }, state('daecheon', '2026-08-01T12:00'), 'clear'); assert(c.sand >= 0 && c.sand <= 1); }
+assert(full('sampo', '2026-08-01T15:00').sand === 1 && full('sampo', '2026-08-01T15:00').water === 1);
+assert(full('sampo', '2026-08-05T15:00').sand < 1 && full('sampo', '2026-08-01T19:00').water === 0, 'weekday; nobody in the water after six');
+assert(full('sampo', '2026-08-01T15:00', 'rain').sand < .1 && full('sampo', '2026-08-01T15:00', 'storm').sand === 0);
+assert(full('sampo', '2026-12-27T14:00').sand < .06 && full('sampo', '2026-12-27T03:00').sand === 0);
+for (let h = 0; h < 24; h += .5) { const c = cal.crowd(by('sampo'), { ...kst('2026-08-01T12:00'), hour: h }, state('sampo', '2026-08-01T12:00'), 'clear'); assert(c.sand >= 0 && c.sand <= 1); }
 {
   const winter = cal.sunOf(37.69, 129.03, Date.parse('2027-01-01T07:30:00+09:00'));
   assert(winter.rise > 7.5 && winter.rise < 7.8, 'sunrise at Jeongdongjin on New Year: ' + winter.rise);
@@ -96,7 +103,4 @@ for (let h = 0; h < 24; h += .5) { const c = cal.crowd(by('daecheon'), { ...kst(
   assert.equal(cal.dawn(kst('2027-01-01T07:20'), winter, false, 'clear'), 0);
   assert.equal(cal.dawn(kst('2027-01-01T09:20'), winter, true, 'clear'), 0);
 }
-assert.deepEqual(['2027-01-17T11:30', '2027-01-16T11:30', '2027-01-18T11:30'].map(s => cal.bears('haeundae', kst(s))), ['swim', 'day', '']);
-assert.equal(cal.bears('gwangalli', kst('2027-01-17T11:30')), '');
-assert(cal.sculptures('haeundae', kst('2026-06-14T11:30')) && !cal.sculptures('haeundae', kst('2026-06-15T11:30')) && !cal.sculptures('gwangalli', kst('2026-06-01T11:30')));
 console.log('beach sea OK: waves of the shader, sea by month, wetsuits, flags, opening days');

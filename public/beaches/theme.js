@@ -12,7 +12,6 @@ import * as dune from './shapes/dune.js';
 import * as guard from './shapes/guard.js';
 import * as pine from './shapes/pine.js';
 import * as rent from './shapes/rent.js';
-import * as sculpture from './shapes/sculpture.js';
 import * as strand from './shapes/strand.js';
 import * as surfing from './shapes/surfing.js';
 import * as wash from './shapes/wash.js';
@@ -28,8 +27,8 @@ const ROOM = HALF + 16; // metres round the middle of a stretch that its pieces 
 /** Pieces that run along the shore, and how far to both sides */
 const LONG = { wrack: 20, shells: 20, ripples: 8, trap: 20, ropeFence: 20, boardWalk: 20, sedge: 8, vitex: 8 };
 /** Pieces of cloth, foam, sand, wood and plants, which do not wear like painted steel */
-const UNPAINTED = new Set(['stall', 'stacks', 'trap', 'driftwood', 'sedge', 'vitex', 'wrack', 'shells', 'ripples', 'sculpture', 'rack', 'lesson']);
-export const SHAPES = { ...guard, ...wash, ...rent, ...winter, ...dune, ...pine, ...strand, ...sculpture, ...surfing };
+const UNPAINTED = new Set(['stall', 'stacks', 'trap', 'driftwood', 'sedge', 'vitex', 'wrack', 'shells', 'ripples', 'rack', 'lesson']);
+export const SHAPES = { ...guard, ...wash, ...rent, ...winter, ...dune, ...pine, ...strand, ...surfing };
 
 export { load } from './places.js';
 
@@ -77,7 +76,6 @@ export function* build({ k, b, i, g, now }, env, out) {
     if (d > g.deep - 2 || back !== undefined && at < 7) continue;
     if (!h.at(a, at, { turn, r, rough, low, long: LONG[shape] })) continue;
     if (shape === 'grove') o.free = (dx, dz) => { const [px, pz] = h.point(dx, dz); return env.free(px, pz, 1.2) && !taken(b, px, pz, 1.2) && env.H(px, pz) > .8; };
-    if (shape === 'sculpture') o.kind = sculpture.KINDS[o.kind];
     const glow = UNPAINTED.has(shape) ? SOFT : 0;
     out.far.mark(0, glow);
     out.near.mark(0, glow);

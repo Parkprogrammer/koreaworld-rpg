@@ -1,5 +1,5 @@
 // The rows of parasols in the open season, as a theme of the countryside with a mesh of its own (OWN: one draw call near an open beach, none in the other ten
-// months), so that a long row can be seen from its end. Kinds and prices: shapes/rent.js, days: calendar.js.
+// months), so that a long row can be seen from its end. Kinds: shapes/rent.js, days: calendar.js.
 import { measure } from './ground.js';
 import { createHand } from './hand.js';
 import { nowOf } from './now.js';
@@ -24,7 +24,7 @@ export function sites(list, x, z, r, env) {
   const out = [];
   const left = { n: LOOKS };
   for (const b of near(list, x, z, r + ROOM)) {
-    if (!b.season || b.has('pebble') || b.has('straw')) continue; // straw: parasols of straw stand there all year (props-ext/busan-beach-gwangalli.js)
+    if (!b.season || b.has('pebble')) continue;
     const { state, people } = nowOf(b, env);
     if (state.phase !== 'summer' || state.night) continue;
     const full = Math.ceil(people.sand * LEVELS) / LEVELS;
@@ -32,7 +32,7 @@ export function sites(list, x, z, r, env) {
       const g = measure(env, b, i, left);
       if (!g) continue;
       const [px, pz] = b.L[pointOf(b, i)];
-      out.push({ k: `${follows}${b.id},${i},${g.mark},${state.let ? full : 'shut'}`, x: px, z: pz, r: ROOM, b, i, g, full, open: state.let });
+      out.push({ k: `${follows}${b.id},${i},${g.mark},${state.swim ? full : 'shut'}`, x: px, z: pz, r: ROOM, b, i, g, full, open: state.swim });
     }
   }
   return out;

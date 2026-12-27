@@ -1,5 +1,5 @@
 // The state of a beach at this moment for everything that stands or moves on it. Looked up once every half minute of the game's clock for each beach near the player.
-import { bears, clock, crowd, dawn, sculptures, searching, stateOf, sunOf, surfing } from './calendar.js';
+import { clock, crowd, dawn, searching, stateOf, sunOf, surfing } from './calendar.js';
 import { RATING, flag, seaOf, suit, surf, surfersOut } from './sea-state.js';
 import { moment } from '../nature/tidal-flats.js';
 import { hash } from '../nature/kit.js';
@@ -31,11 +31,9 @@ export function look(b, ms, weather, live) {
     people: red ? { sand: people.sand * .5, water: 0 } : people,
     surfers: boards,
     surf: b.has('surf') ? { sea, mm, words: RATING[surf(sea, weather)], out: boards > 0 } : null,
-    sculptures: sculptures(b.id, t),
-    bears: bears(b.id, t),
     dawn: dawn(t, sun, sea.coast === 'east_sea', weather),
     search: searching(t, state, weather, hash(day, b.index, 5)),
-    words: [state.phase[0], +state.swim, +state.let, state.to, +state.stored, +state.night, +state.traps, colour[0], Math.floor(t.md / 100), +(b.has('surf') && boards > 0), +sculptures(b.id, t)].join(''),
+    words: [state.phase[0], +state.swim, state.to, +state.stored, +state.night, +state.traps, colour[0], Math.floor(t.md / 100), +(b.has('surf') && boards > 0)].join(''),
     report: [sea.wave.toFixed(1), Math.round(sea.wind), mm, Math.round(sea.temp)].join('/'),
   };
 }

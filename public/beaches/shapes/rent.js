@@ -1,6 +1,4 @@
 // What is let in summer: rows of parasols with mats, the tent with tubes and life jackets.
-// Sources: at Haeundae in 2026 a parasol with a mat, a tube or a beach bed costs 10,000 won a time, a life jacket 5,000 won
-//   (https://www.telltrip.com/domestic-travel/haeundae-beach-opens-for-2026-summer/).
 // ESTIMATED: sizes, distance of the parasols (3.4 m along the shore, 4 m between rows), colours by section, how many tubes lie in a stack.
 import { hash, tint } from '../../nature/kit.js';
 import { coolBox, parasol } from '../../countryside/stream/parts.js';
@@ -23,8 +21,8 @@ export function shade(h, { seed, section, open, taken }) {
   if (hash(seed, 6) < .4) ring(near, .9, .12, .75, .34, .11, oneOf(TUBE, seed, 7), WHITE, { sides: 7 });
 }
 
-/** The tent of the people who let them. price: what they ask, or null where it is not known */
-export function stall(h, { seed, price }) {
+/** The tent of the people who let them */
+export function stall(h, { seed }) {
   const { far, near } = h;
   const col = oneOf([BLUE, RED, [.16, .5, .42]], seed, 1);
   for (const x of [-1.45, 1.45]) for (const z of [-1.4, 1.4]) far.bar([x, -.2, z], [x, 2.15, z], .03, .03, 4, STEEL);
@@ -43,7 +41,6 @@ export function stall(h, { seed, price }) {
   for (const x of [-2.9, -1.7]) far.bar([x, 0, .2], [x, 1.35, .2], .02, .02, 3, STEEL);
   for (let i = 0; i < 5; i++) near.box(-2.8 + i * .25, .72, .2, .16, .58, .22, i % 2 ? ORANGE : YELLOW, { bottom: true, taper: .8 });
   h.text('파라솔 튜브 대여', 0, 1.6, 1.3, 1.91, .16, tint(col, .7));
-  if (price) h.text(`1회 ${price.toLocaleString('en-US')}원`, 0, 1.21, .8, .32, .22, DARK);
   h.solid(0, .4, 1.5, 2.2);
   h.solid(2.8, .1, .9, 1.2);
 }

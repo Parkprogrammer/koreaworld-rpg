@@ -43,9 +43,9 @@ export function bonesOf(n) {
 }
 
 /** All shapes, in small steps. T: shapes() of rig.js */
-export function* draw(T, n, at, { warm, wear, bears }) {
+export function* draw(T, n, at, { warm, wear }) {
   for (let i = 0; i < n.swim; i++) {
-    swimmer(T, at.swim + i, i, bears ? 0xef6a1c : 0);
+    swimmer(T, at.swim + i, i);
     if (i % 4 === 3) yield;
   }
   for (let i = 0; i < n.sit; i++) guest(T, at.sit + i, i, { sit: true, warm });
@@ -216,7 +216,7 @@ export async function createVisit(b, scene, env) {
 
   function rebuild() {
     const T = shapes(THREE);
-    const steps = draw(T, n, bone, { warm: now.sea.temp > 18, wear: suit(now.sea.temp), bears: !!now.bears });
+    const steps = draw(T, n, bone, { warm: now.sea.temp > 18, wear: suit(now.sea.temp) });
     work = { T, steps };
   }
   function finish() {
@@ -236,14 +236,14 @@ export async function createVisit(b, scene, env) {
     const { s, off } = locate(b, p.x, p.z);
     now = nowOf(b, env);
     const wear = suit(now.sea.temp);
-    const next = [now.sea.temp > 18, wear.mm, !!now.bears].join();
+    const next = [now.sea.temp > 18, wear.mm].join();
     if (next !== look && !work) {
       look = next;
       rebuild();
     }
     if (!R) return;
     age += .5;
-    const key = [now.words, round(now.people.sand * 8), round(now.people.water * 8), now.dawn, now.bears, standState(b, stretchOf(max(0, s - REACH)), stretchOf(min(b.long, s + REACH)), built())].join();
+    const key = [now.words, round(now.people.sand * 8), round(now.people.water * 8), now.dawn, standState(b, stretchOf(max(0, s - REACH)), stretchOf(min(b.long, s + REACH)), built())].join();
     if (Math.abs(s - at) > MOVED || age > AGAIN || Math.abs(ebb(s) - decide.low) > 12 || key !== decide.key) {
       decide.key = key;
       decide.low = ebb(s);

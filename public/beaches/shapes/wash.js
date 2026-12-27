@@ -1,5 +1,4 @@
 // Washing and changing: the shower house, the post with taps for the feet, changing huts.
-// Price of a shower and a changing room at Haeundae in 2026: 1,000 won (https://www.telltrip.com/domestic-travel/haeundae-beach-opens-for-2026-summer/).
 // ESTIMATED: all sizes. A shower house is a container of 6 by 2.4 m, a hut 1.1 m square.
 import { tint } from '../../nature/kit.js';
 import { BLUE, CONCRETE, DARK, STEEL, WHITE, oneOf } from './colours.js';

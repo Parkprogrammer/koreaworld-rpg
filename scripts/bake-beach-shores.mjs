@@ -1,11 +1,12 @@
 // The beaches of the mainland (data/beaches/beaches.json: name, place, opening days) laid along the sand of the land cover.
 //   Reads public/korea/lc_*.bin (ESA WorldCover 2021, CC BY 4.0), writes public/data/country/beaches.json. A beach whose place has no sand beside open sea within
 //   reach is an error: the place is wrong. Two beaches on one strand share it at the middle between their places.
-//   node scripts/bake-beach-shores.mjs [--check]
+//   A beach that public/beach/ draws is left out (lib/beaches/handover.mjs), so run this again when a site is added there.
+//   node scripts/bake-beach-shores.mjs [--check] [--list]
 import fs from 'node:fs';
 import path from 'node:path';
 import { toXZ } from './lib/beaches/cover.mjs';
-import { SURF, structures } from './lib/beaches/structures.mjs';
+import { takenBy, theirs } from './lib/beaches/handover.mjs';
 import { trace, widthAt } from './lib/beaches/trace.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -19,22 +20,19 @@ const { seasons, beaches } = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/be
 const MODELS = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8')).heroLandmarks.filter(h => h.kr && Number.isFinite(h.lat))
   .map(h => [...toXZ(h.lat, h.lon), h.exclusionRadius || 10]);
 const BESIDE = 130; // metres from the water line
-const beside = (list, L) => list.filter(([x, z, r]) => L.some(p => Math.hypot(p[0] - x, p[1] - z) < BESIDE + r)).map(m => m.map(Math.round));
-const keepOf = L => beside([...MODELS, ...structures()], L);
-const sea = L => beside(SURF, L); // ground and water of the waves that visit/east/surf draws
+const keepOf = L => MODELS.filter(([x, z, r]) => L.some(p => Math.hypot(p[0] - x, p[1] - z) < BESIDE + r)).map(m => m.map(Math.round));
 
 const at = beaches.map(b => toXZ(...b.at));
 
-const dayOf = s => {
-  const [m, d] = s.split('-').map(Number);
-  return m * 100 + d;
-};
+// as a site of public/beach/ has them: public/beach/season.js reads both
 const season = ({ open, close, hours, late }) => ({
-  open: dayOf(open), close: dayOf(close), hours: hours || [9, 18], ...(hours ? {} : { guess: 1 }), ...(late ? { late: [dayOf(late[0]), dayOf(late[1]), late[2]] } : {}),
+  open: [open, close], hours: hours || [9, 18], ...(hours ? {} : { guess: 1 }), ...(late ? { late } : {}),
 });
 
 const median = L => [...L].sort((a, b) => a - b)[L.length >> 1];
 const wrong = [];
+const sites = await theirs();
+const left = [];
 const rows = beaches.flatMap((b, n) => {
   const [x, z] = at[n];
   const own = (a, c) => {
@@ -47,6 +45,11 @@ const rows = beaches.flatMap((b, n) => {
     return [];
   }
   const L = t.line;
+  const other = takenBy(sites, L);
+  if (other) {
+    left.push(`${b.id} (${other.id})`);
+    return [];
+  }
   const widths = L.slice(1).map((p, i) => {
     const [dx, dz] = [p[0] - L[i][0], p[1] - L[i][1]];
     const l = Math.hypot(dx, dz) || 1;
@@ -56,16 +59,17 @@ const rows = beaches.flatMap((b, n) => {
   if (long < SHORTEST) wrong.push(`${b.id}: only ${long} m of sand`);
   // corner first, then steps: a third of the size
   const steps = L.flatMap((p, i) => (i ? [p[0] - L[i - 1][0], p[1] - L[i - 1][1]] : p));
-  return [{ id: b.id, name: b.name, ...(b.season === 'none' ? {} : { season: b.season }), wide: b.width || Math.max(20, median(widths)), ...(b.tags ? { tags: b.tags } : {}), ...(keepOf(L).length ? { keep: keepOf(L) } : {}), ...(sea(L).length ? { sea: sea(L) } : {}), line: steps }];
+  return [{ id: b.id, name: b.name, ...(b.season === 'none' ? {} : { season: b.season }), wide: b.width || Math.max(20, median(widths)), ...(b.tags ? { tags: b.tags } : {}), ...(keepOf(L).length ? { keep: keepOf(L) } : {}), line: steps }];
 });
 if (wrong.length) {
   console.error(wrong.join('\n'));
   process.exit(1);
 }
 
+const used = new Set(rows.map(r => r.season));
 const text = `{"source": "scripts/bake-beach-shores.mjs: days data/beaches/beaches.json; shore lines ESA WorldCover 2021 (CC BY 4.0), estimated from cells of 40 m",
 "seasons": {
-${Object.entries(seasons).map(([k, s]) => `${JSON.stringify(k)}: ${JSON.stringify(season(s))}`).join(',\n')}
+${Object.entries(seasons).filter(([k]) => used.has(k)).map(([k, s]) => `${JSON.stringify(k)}: ${JSON.stringify(season(s))}`).join(',\n')}
 },
 "beaches": [
 ${rows.map(r => JSON.stringify(r)).join(',\n')}
@@ -78,5 +82,8 @@ if (process.argv.includes('--check')) {
   }
 } else fs.writeFileSync(OUT, text);
 const metres = rows.map(r => (r.line.length / 2 - 1) * 20);
-console.log(`[beach shores] ${rows.length} beaches, ${(metres.reduce((a, b) => a + b) / 1000).toFixed(1)} km of sand, ${(text.length / 1024).toFixed(0)} KB`);
-if (process.argv.includes('--list')) rows.forEach((r, i) => console.log(r.id, metres[i], 'm long,', r.wide, 'm wide'));
+console.log(`[beach shores] ${rows.length} beaches, ${(metres.reduce((a, b) => a + b) / 1000).toFixed(1)} km of sand, ${(text.length / 1024).toFixed(0)} KB, ${left.length} left to public/beach`);
+if (process.argv.includes('--list')) {
+  rows.forEach((r, i) => console.log(r.id, metres[i], 'm long,', r.wide, 'm wide'));
+  console.log('left to public/beach:', left.join(', '));
+}

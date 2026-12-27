@@ -27,22 +27,20 @@ const sand = (id, when, weather) => onSand(by(id), by(id).long / 2, at(id, when,
 
 // ---- people ----
 
-const full = sand('daecheon', '2026-08-01T14:30');
+const full = sand('sampo', '2026-08-01T14:30');
 assert(full.length > 60, `${full.length} on the fullest day`);
 assert(full.filter(q => q.guard).every(q => q.up > DECK) && full.some(q => q.guard));
 assert.equal(new Set(full.map(q => q.id)).size, full.length, 'nobody twice');
-assert(sand('daecheon', '2026-08-01T18:30').every(q => !q.guard), 'the lifeguards go home at six');
-assert(sand('daecheon', '2026-12-27T14:30').length < full.length / 8 && sand('daecheon', '2026-12-27T03:30').length === 0);
-assert(sand('daecheon', '2026-08-01T14:30', 'storm').length < 6);
+assert(sand('sampo', '2026-08-01T18:30').every(q => !q.guard), 'the lifeguards go home at six');
+assert(sand('sampo', '2026-12-27T14:30').length < full.length / 8 && sand('sampo', '2026-12-27T03:30').length === 0);
+assert(sand('sampo', '2026-08-01T14:30', 'storm').length < 6);
 assert(sand('jeongdongjin', '2027-01-01T07:25').length > 20 && sand('jeongdongjin', '2027-01-01T10:25').length < 15, 'the first sunrise');
-assert(sand('mallipo', '2027-01-01T07:25').length < 12, 'the west coast sleeps');
-assert(sand('haeundae', '2027-01-17T11:20').length > 40);
+assert(sand('kkotji', '2027-01-01T07:25').length < 12, 'the west coast sleeps');
 
 const swim = (id, when, w) => inWater(by(id), 700, at(id, when, w), 26).length;
-assert(swim('daecheon', '2026-08-01T14:30') > 20 && swim('daecheon', '2026-08-01T18:05') === 0 && swim('daecheon', '2026-12-27T14:30') === 0);
-assert.equal(swim('daecheon', '2026-08-01T14:30', 'storm'), 0, 'nobody under a red flag');
-assert(swim('haeundae', '2027-01-17T11:20') > 20, 'the winter swim');
-for (const q of inWater(by('daecheon'), 700, at('daecheon', '2026-08-01T14:30'), 26)) assert(q.d >= 4 && q.d <= 34, 'inside the buoys');
+assert(swim('sampo', '2026-08-01T14:30') > 20 && swim('sampo', '2026-08-01T18:05') === 0 && swim('sampo', '2026-12-27T14:30') === 0);
+assert.equal(swim('sampo', '2026-08-01T14:30', 'storm'), 0, 'nobody under a red flag');
+for (const q of inWater(by('sampo'), 700, at('sampo', '2026-08-01T14:30'), 26)) assert(q.d >= 4 && q.d <= 34, 'inside the buoys');
 {
   const seats = Array.from({ length: 30 }, (_, i) => ({ id: i, x: i * 3, z: 0 }));
   const { real, stiff } = share(seats, 0, 0, 10);
@@ -157,7 +155,7 @@ function play(press, lean) {
 for (const n of [{ swim: 26, sit: 16, stand: 14, surf: 8, gulls: 12 }, { swim: 14, sit: 9, stand: 8, surf: 5, gulls: 7 }]) {
   const T = shapes(THREE);
   const bone = bonesOf(n);
-  for (const _ of draw(T, n, bone, { warm: true, wear: { mm: 3, long: true }, bears: false }));
+  for (const _ of draw(T, n, bone, { warm: true, wear: { mm: 3, long: true } }));
   assert(T.triangles < (n.swim > 20 ? 14000 : 8000), `${T.triangles} triangles`);
   const g = T.finish(false);
   const used = new Set();

@@ -4,8 +4,7 @@
 import { hash } from '../nature/kit.js';
 import { frame, read } from './places.js';
 
-// these have a walk of their own in public/props/promenades.json
-const OWN = new Set(['haeundae', 'gwangalli', 'gyeongpo', 'yeongildae', 'ilsan', 'sokcho', 'songjeong-busan']);
+const OWN = new Set(['ilsan']); // has a walk of its own in public/props/promenades.json, like those of public/beach/
 const STEP = 30;
 const STRAY = 1.6; // metres: people do not walk in a line
 const WET = [4.5, 8, 11.5]; // metres from the water

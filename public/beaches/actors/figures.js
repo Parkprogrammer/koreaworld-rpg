@@ -15,19 +15,19 @@ export const GULL = 3; // body, left wing, right wing
 export const HIP = .82;
 export const SHOULDER = 1.36;
 
-function head(T, b, y, i, cap = 0) {
+function head(T, b, y, i) {
   T.skin(b, [[0, y - .1, 0, .05, .05, pick(SKIN, i)], [0, y, .012, .066, .08, pick(SKIN, i)], [0, y + .1, .01, .075, .09, pick(SKIN, i)], [0, y + .19, 0, .05, .06, pick(SKIN, i)]], 6);
-  T.skin(b, [[0, y + .02, -.03, .08, .08, cap || pick(HAIR, i)], [0, y + .13, -.015, .09, .1, cap || pick(HAIR, i)], [0, y + .22, 0, .045, .05, cap || pick(HAIR, i)]], 6);
+  T.skin(b, [[0, y + .02, -.03, .08, .08, pick(HAIR, i)], [0, y + .13, -.015, .09, .1, pick(HAIR, i)], [0, y + .22, 0, .045, .05, pick(HAIR, i)]], 6);
 }
 
-/** Head and shoulders over the water; every second one in a tube, every third in a life jacket. cap: colour of a bathing cap for the winter swim */
-export function swimmer(T, b, i, cap = 0) {
+/** Head and shoulders over the water; every second one in a tube, every third in a life jacket */
+export function swimmer(T, b, i) {
   const vest = i % 3 === 1;
   const col = vest ? 0xef6a1c : i % 2 ? pick(SKIN, i) : pick(SWIM, i);
   T.skin(b, [[0, -.3, 0, .17, .11, col], [0, 0, 0, .18, .115, col], [0, .1, 0, .16, .1, col], [0, .17, 0, .06, .06, pick(SKIN, i)]], 6);
-  head(T, b, .3, i, cap);
+  head(T, b, .3, i);
   for (const e of [-1, 1]) T.skin(b, [[e * .18, .07, 0, .045, .045, pick(SKIN, i)], [e * .3, -.02, .16, .04, .04, pick(SKIN, i)], [e * .24, -.02, .36, .035, .035, pick(SKIN, i)]], 4, false);
-  if (i % 2 === 0 && !cap) {
+  if (i % 2 === 0) {
     const n = 8;
     for (let k = 0; k < n; k++) {
       const at = q => [cos(q / n * 2 * PI) * .36, .02, sin(q / n * 2 * PI) * .36];

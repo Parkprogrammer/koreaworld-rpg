@@ -1,57 +1,46 @@
 // The year and the day on a beach. Pure: everything follows from a moment in Korea, the opening days of the beach and the weather.
 // Sources
-//   opening days and hours: data/beaches/beaches.json
-//   parasols and tubes are let until 31 August where the beach stays open longer (Haeundae, https://www.trvlogue.com/ko/haeundae-beach-busan-2026-guide)
-//   sand sculptures of Haeundae: 15 May to 14 June 2026, 17 works (https://www.busan.go.kr/eng/bsevents/1725994, newsis NISX20260515_0003631231)
-//   40th polar bear festival of Haeundae: 16 and 17 January 2027 (https://event-us.kr/bearbusan40/event/139921)
-// ESTIMATED: how full a beach is by hour, weekday and weather; the hours of the swim; the sculptures come back on the same days in later years;
-//   sand traps stand from November to April; when gulls, walkers with a metal detector and people waiting for the sun are about.
+//   opening days and hours: data/beaches/beaches.json, read by the rules of public/beach/season.js, with its switch for summer and winter
+// ESTIMATED: how full a beach is by hour, weekday and weather; sand traps stand from November to April; when gulls, walkers with a metal detector and people waiting for the sun are about.
+import { hoursOf, isOpen, monthNow } from '../beach/season.js';
 import { lifeWeekday } from '../lib/kr-holidays.js';
 import { sunTimes } from '../lib/sun-times.js';
 
 const KST = 324e5;
 const HOUR = 36e5;
+const DAY_MS = 864e5;
 const { max, min } = Math;
 
-/** The parts of a moment in Korea: { ms, year, md (month * 100 + day), month, hour (with fraction), weekend } */
+/** The parts of a moment in Korea: { ms, md (month * 100 + day), month, hour (with fraction), weekend } */
 export function clock(ms) {
   const t = new Date(ms + KST);
   const weekday = lifeWeekday(ms);
-  return { ms, year: t.getUTCFullYear(), month: t.getUTCMonth() + 1, md: (t.getUTCMonth() + 1) * 100 + t.getUTCDate(), hour: (ms + KST) % 864e5 / HOUR, weekend: weekday === 0 || weekday === 6 };
+  return { ms, month: monthNow(ms), md: (t.getUTCMonth() + 1) * 100 + t.getUTCDate(), hour: (ms + KST) % DAY_MS / HOUR, weekend: weekday === 0 || weekday === 6 };
 }
 
 const within = (md, a, b) => md >= a && md <= b;
-const LET_UNTIL = 831;
-const BUILD_UP = 100; // a month in month * 100 + day
-export const SCULPTURES = [515, 614];
+const BUILD_UP = 30; // days
 const TRAPS = [1101, 430];
 
-/** First and last hour in the water on a day of the season */
-export function hours(season, md) {
-  const [from, to] = season.hours;
-  return [from, season.late && within(md, season.late[0], season.late[1]) ? season.late[2] : to];
-}
-
 /**
- * What a beach is like: phase 'summer' (open season) or 'rest'; swim: lifeguards are on duty and the water is open; let: parasols and tubes are let;
+ * What a beach is like: phase 'summer' (open season) or 'rest'; swim: lifeguards are on duty and the water is open, parasols and tubes are let;
  * closing: hours until the water closes, or null; night: it is dark
  */
 export function stateOf(b, t, sun) {
   const { season } = b;
-  const summer = !!season && within(t.md, season.open, season.close);
-  const [from, to] = summer ? hours(season, t.md) : [0, 0];
+  const summer = isOpen(season, t.ms);
+  const [from, to] = summer ? hoursOf(season, t.ms) : [0, 0];
   const swim = summer && t.hour >= from && t.hour < to;
   return {
     phase: summer ? 'summer' : 'rest',
     swim,
-    let: swim && t.md <= LET_UNTIL,
     from,
     to,
     closing: swim ? to - t.hour : null,
     night: t.hour < sun.rise - .5 || t.hour > sun.set + .5,
     traps: t.md >= TRAPS[0] || t.md <= TRAPS[1],
     // towers and platforms lie stacked at the back of the beach until a month before it opens
-    stored: !!season && !summer && !within(t.md, season.open - BUILD_UP, season.open),
+    stored: !!season && !summer && !isOpen(season, t.ms + BUILD_UP * DAY_MS),
   };
 }
 
@@ -91,16 +80,6 @@ export function dawn(t, sun, east, weather) {
   if (left > .75 || left < -.25) return 0;
   return t.md === 101 ? 1 : t.weekend ? .4 : .15;
 }
-
-const BEAR = { 2027: [116, 117] };
-/** The winter swim of Haeundae: '' or 'day' (stands and people) or 'swim' (they are in the water) */
-export function bears(id, t) {
-  const days = id === 'haeundae' && BEAR[t.year];
-  if (!days || !within(t.md, ...days) || t.hour < 9 || t.hour >= 16) return '';
-  return t.md === days[1] && t.hour >= 11 && t.hour < 12 ? 'swim' : 'day';
-}
-
-export const sculptures = (id, t) => id === 'haeundae' && within(t.md, ...SCULPTURES);
 
 /** Somebody with a metal detector walks the sand in the morning after the season and on quiet days all winter */
 export const searching = (t, state, weather, draw) => state.phase === 'rest' && t.hour > 7 && t.hour < 11 && SKY[weather] > .5 && draw < (t.md > 817 && t.md < 1015 ? .7 : .25);

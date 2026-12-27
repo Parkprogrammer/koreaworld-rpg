@@ -6,7 +6,7 @@ import { DECK } from '../shapes/guard.js';
 
 export const REACH = 110; // metres along the shore on both sides of the player
 const { abs, floor, PI } = Math;
-// numbers of the people of a stretch: 0 the lifeguard, then those under the parasols, the strollers, those who come for a sunrise or a swim
+// numbers of the people of a stretch: 0 the lifeguard, then those under the parasols, the strollers, those who come for a sunrise
 const STROLL = 100;
 const EVENT = 150;
 
@@ -28,7 +28,7 @@ export function onSand(b, s, now, deepOf) {
     const draw = (k, q) => hash(seed * 31 + k, q, 53);
     const add = (k, o) => out.push({ id: `${b.id}-${i}-${k}`, i, k: seed * 256 + k, turn: 0, sit: false, up: 0, does: '', ...o });
     if (tower && state.swim) add(0, { a: -.3, d: 13, up: DECK + .09, does: 'look', guard: true, on: ['tower', 0] });
-    if (state.let) {
+    if (state.swim) {
       shadesOf(b, i, deep, people.sand, true).filter(p => p.taken).forEach((p, k) => {
         const q = draw(k + 1, 1);
         if (q < .62) add(k + 1, { a: p.a + .45, d: p.d - .1, sit: true, turn: (q - .3) * .7, on: ['shade', p.seed] });
@@ -47,24 +47,19 @@ export function onSand(b, s, now, deepOf) {
       const close = Math.max(0, 1 - abs(i - middle) / 5);
       for (let k = 0; k < Math.round(now.dawn * 9 * close); k++) add(EVENT + k, { a: (draw(k, 11) - .5) * 30, d: 6 + draw(k, 12) * 7, turn: (draw(k, 13) - .5) * .5, does: draw(k, 14) < .4 ? 'photo' : '' });
     }
-    if (now.bears && abs(i - middle) < 3) {
-      for (let k = 0; k < 12; k++) add(EVENT + k, { a: (draw(k, 15) - .5) * 34, d: 7 + draw(k, 16) * 9, turn: (draw(k, 17) - .5) * 1.4, does: now.bears === 'swim' ? 'clap' : '' });
-    }
   }
   return out;
 }
 
 /** People in the water round s: [{ s, d (metres out), k }]. most: bones there are */
 export function inWater(b, s, now, most) {
-  const swim = now.bears === 'swim' && abs(s - b.long / 2) < 220;
-  const n = Math.round(most * (swim ? 1 : now.people.water));
+  const n = Math.round(most * now.people.water);
   const out = [];
   for (let k = 0; k < n; k++) {
     const draw = q => hash(b.index * 97 + k, q, 29);
-    const from = swim ? b.long / 2 : s;
-    const at = from + (draw(1) - .5) * (swim ? 60 : 150);
+    const at = s + (draw(1) - .5) * 150;
     if (at < 4 || at > b.long - 4) continue;
-    out.push({ s: at, d: swim ? 5 + 18 * draw(2) : 4 + 30 * draw(2) ** 1.4, k, yaw: draw(3) * 2 * PI });
+    out.push({ s: at, d: 8 + 26 * draw(2) ** 1.4, k, yaw: draw(3) * 2 * PI });
   }
   return out;
 }

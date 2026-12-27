@@ -11,7 +11,6 @@ export const stretches = b => Math.max(1, Math.floor(b.long / SEG));
 /** Metres along the line of the middle of a stretch */
 export const middleOf = (b, i) => (i + .5) * b.long / stretches(b);
 
-const FRONT = new Set(['haeundae', 'gwangalli']); // their lifeguard towers and boards stand in props-ext/seaside.js
 const every = (i, mid, n) => (i - mid) % n === 0;
 
 /** What a stretch is: numbers that never change */
@@ -21,17 +20,16 @@ export function rolesOf(b, i) {
   const surf = b.has('surf');
   return {
     seed: b.index * 1000 + i,
-    tower: !!b.season && !FRONT.has(b.id) && every(i, mid, 3),
+    tower: !!b.season && every(i, mid, 3),
     post: every(i, mid, 5),
     speaker: !!b.season && every(i, mid + 1, 5),
     wash: !!b.season && every(i, mid, 12),
     huts: !!b.season && every(i, mid + 1, 12),
-    stall: !!b.season && !b.has('pebble') && !b.has('straw') && every(i, mid - 1, 6),
+    stall: !!b.season && !b.has('pebble') && every(i, mid - 1, 6),
     rules: i === mid,
     rack: surf && (i === mid + 2 || n > 20 && i === mid - 6),
     lesson: surf && i === mid + 3,
     report: surf && i === mid + 1,
-    sculptures: b.id === 'haeundae' && Math.abs(i - mid) < 5,
     walk: b.id === 'sinduri' && i > 0 && i < 13, // the dune lies behind the north of the beach, houses behind the south
     pine: b.has('pine'),
     dune: b.has('dune') && (b.id !== 'sinduri' || i < n * .6),
@@ -39,7 +37,7 @@ export function rolesOf(b, i) {
   };
 }
 
-/** Pieces of a stretch. now: { state (calendar.js), flag, md, surf: { sea, mm, words, out } or null, sculptures } */
+/** Pieces of a stretch. now: { state (calendar.js), flag, md, surf: { sea, mm, words, out } or null } */
 export function piecesOf(b, i, now) {
   const w = rolesOf(b, i);
   const { state, md } = now;
@@ -58,17 +56,12 @@ export function piecesOf(b, i, now) {
     add('footTaps', -1, { back: -1 }, { wrapped: md >= 1115 || md <= 315 }, { r: 1.1, rough: .4 });
   }
   if (w.huts && summer) add('huts', -4, { back: -2 }, {}, { r: 1.9, rough: .5 });
-  if (w.stall && state.let) add('stall', 3, { back: -7 }, { price: b.id === 'haeundae' ? 10000 : null }, { r: 2.6, rough: .5 });
+  if (w.stall && state.swim) add('stall', 3, { back: -7 }, {}, { r: 2.6, rough: .5 });
   if (w.rules) add('rules', -9, { back: 1 }, { name: `${b.name}해수욕장`, hours: [state.from, state.to], open: summer }, { r: 1, turn: Math.PI });
 
   if (w.rack) add('rack', 6, { back: -4 }, {}, { r: 1.5, rough: .5 });
   if (w.lesson && now.surf?.out && !state.night) add('lesson', 0, { d: 14 }, {}, { r: 3, rough: 1 });
   if (w.report && now.surf) add('report', -5, { back: -2 }, { ...now.surf, name: b.name }, { r: .8, turn: Math.PI });
-
-  if (w.sculptures && now.sculptures) {
-    for (const a of [-10, 10]) add('sculpture', a, { d: 24 }, { kind: (seed + (a > 0 ? 1 : 0)) % 4 }, { r: 2.9, rough: .8, turn: Math.PI });
-    add('barrier', 0, { d: 29 }, {}, { r: .4, rough: 1 });
-  }
 
   if (w.fence && state.traps) add('trap', 0, { back: -4 }, { legs: 14 }, { r: .6, rough: 1.2 });
   if (w.dune) {

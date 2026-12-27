@@ -40,20 +40,18 @@ const site = (b, i, now) => {
 // ---- the plan ----
 
 const names = (b, now) => new Set(Array.from({ length: stretches(b) }, (_, i) => piecesOf(b, i, now).map(p => p.shape)).flat());
-const summer = names(by('daecheon'), at(by('daecheon'), '2026-08-01T14:00'));
+const summer = names(by('sampo'), at(by('sampo'), '2026-08-01T14:00'));
 for (const s of ['tower', 'lifePost', 'speaker', 'showers', 'footTaps', 'huts', 'stall', 'rules', 'wrack', 'shells']) assert(summer.has(s), s);
-const winter = names(by('daecheon'), at(by('daecheon'), '2026-12-27T14:00'));
+const winter = names(by('sampo'), at(by('sampo'), '2026-12-27T14:00'));
 assert(winter.has('stacks') && winter.has('driftwood') && !winter.has('tower') && !winter.has('stall') && !winter.has('huts'));
 assert(names(by('baramarae'), at(by('baramarae'), '2026-12-27T14:00')).has('trap') && !names(by('baramarae'), at(by('baramarae'), '2026-07-27T14:00')).has('trap'));
 assert(names(by('sinduri'), at(by('sinduri'), '2026-06-27T14:00')).has('boardWalk'));
-assert(names(by('ingu'), at(by('ingu'), '2026-12-27T14:00')).has('rack') && !winter.has('rack'));
-assert(names(by('haeundae'), at(by('haeundae'), '2026-05-20T14:00')).has('sculpture') && !names(by('haeundae'), at(by('haeundae'), '2026-07-20T14:00')).has('sculpture'));
-assert(!names(by('haeundae'), at(by('haeundae'), '2026-07-20T14:00')).has('tower'), 'its towers stand in props-ext/seaside.js');
-assert(!names(by('hakdong'), at(by('hakdong'), '2026-07-20T14:00')).has('shells'), 'a beach of stones');
+assert(names(by('gisamun'), at(by('gisamun'), '2026-12-27T14:00')).has('rack') && !winter.has('rack'));
+assert(!names(by('mangchi'), at(by('mangchi'), '2026-07-20T14:00')).has('shells'), 'a beach of stones');
 {
-  const night = piecesOf(by('daecheon'), stretches(by('daecheon')) >> 1, at(by('daecheon'), '2026-08-01T21:00'));
+  const night = piecesOf(by('sampo'), stretches(by('sampo')) >> 1, at(by('sampo'), '2026-08-01T21:00'));
   assert.equal(night.find(p => p.shape === 'tower').o.flag, null, 'the flag comes down');
-  const storm = piecesOf(by('daecheon'), stretches(by('daecheon')) >> 1, at(by('daecheon'), '2026-08-01T14:00', 'storm'));
+  const storm = piecesOf(by('sampo'), stretches(by('sampo')) >> 1, at(by('sampo'), '2026-08-01T14:00', 'storm'));
   assert.equal(storm.find(p => p.shape === 'tower').o.flag, 'red');
 }
 for (const b of list) for (let i = 0; i < stretches(b); i++) assert.deepEqual(rolesOf(b, i), rolesOf(b, i));
@@ -82,7 +80,7 @@ const check = (b, i, now) => {
   piecesOf(b, i, now).forEach(p => used.add(p.shape));
   return a;
 };
-for (const id of ['daecheon', 'haeundae', 'mallipo', 'sinduri', 'ingu', 'gijang', 'baramarae', 'sangju', 'songjiho', 'hakdong', 'dadaepo']) {
+for (const id of ['sampo', 'kkotji', 'sinduri', 'gisamun', 'gijang', 'baramarae', 'songho', 'songjiho', 'mangchi', 'seonyudo']) {
   const b = by(id);
   if (!b) continue;
   const m = stretches(b) >> 1;
@@ -91,12 +89,12 @@ for (const id of ['daecheon', 'haeundae', 'mallipo', 'sinduri', 'ingu', 'gijang'
     for (const i of new Set([3, m - 6, m - 1, m, m + 1, m + 2, m + 3, stretches(b) - 4])) if (i >= 0 && i < stretches(b)) check(b, i, now);
   }
 }
-for (const s of ['tower', 'stacks', 'trap', 'driftwood', 'boardWalk', 'sedge', 'vitex', 'ropeFence', 'grove', 'resting', 'sculpture', 'barrier', 'rack', 'lesson', 'report', 'ripples']) assert(used.has(s), s + ' was built');
+for (const s of ['tower', 'stacks', 'trap', 'driftwood', 'boardWalk', 'sedge', 'vitex', 'ropeFence', 'grove', 'resting', 'rack', 'lesson', 'report', 'ripples']) assert(used.has(s), s + ' was built');
 
 // ---- parasols ----
 
 {
-  const b = by('daecheon');
+  const b = by('sampo');
   const m = stretches(b) >> 1;
   const g = across(env, b, middleOf(b, m));
   assert(g.deep >= 20, `${g.deep} m of sand at Daecheon`);
@@ -107,13 +105,13 @@ for (const s of ['tower', 'stacks', 'trap', 'driftwood', 'boardWalk', 'sedge', '
   const now = at(b, '2026-08-01T14:00');
   const a = buildSite(shades, { x: g.x, z: g.z, b, i: m + 1, g: across(env, b, middleOf(b, m + 1)), full: 1, open: true }, env);
   assert(a.tris[0] > 200 && a.tris[0] < 1500 && a.tris[1] < 3200, `${a.tris} triangles of parasols`);
-  assert(now.state.let);
+  assert(now.state.swim);
 }
 
 // ---- the ground comes late ----
 
 {
-  const late = { ...by('daecheon'), cut: undefined, kept: undefined };
+  const late = { ...by('sampo'), cut: undefined, kept: undefined };
   const [x, z] = late.L[40];
   let loaded = false;
   const waiting = Object.create(env, { cover: { value: (a, c) => (loaded ? cover(a, c) : GRASS) }, day: { value: 0 } });
@@ -126,7 +124,7 @@ for (const s of ['tower', 'stacks', 'trap', 'driftwood', 'boardWalk', 'sedge', '
 }
 {
   // the rows round a player and what lies under the nearest fit the one mesh together, on the widest beaches too
-  for (const id of ['daecheon', 'haeundae', 'ingu', 'gyeongpo']) {
+  for (const id of ['sampo', 'seonyudo', 'gisamun', 'kkotji']) {
     const b = by(id);
     const now = at(b, '2026-08-01T14:00');
     const T = Array.from({ length: stretches(b) }, (_, i) => {
@@ -143,7 +141,7 @@ for (const s of ['tower', 'stacks', 'trap', 'driftwood', 'boardWalk', 'sedge', '
 }
 {
   // a lifeguard or a guest under a parasol has a place only while the tower or the parasol stands
-  const b = by('daecheon');
+  const b = by('sampo');
   const now = at(b, '2026-08-01T14:00');
   const drawn = new Map();
   let n = 0;
@@ -162,23 +160,17 @@ for (const s of ['tower', 'stacks', 'trap', 'driftwood', 'boardWalk', 'sedge', '
   assert(n > 200, `${n} people under parasols and on towers`);
 }
 {
-  // what other modules have built is not doubled: parasols of straw, fences, piers, the rack and the waves of Jukdo
+  // nothing is set on the models that a beach has already
   const middle = (o, k) => [0, 1, 2].map(q => (o.p[k + q] + o.p[k + 3 + q] + o.p[k + 6 + q]) / 3);
-  assert(!by('jukdo').has('surf') && !names(by('jukdo'), at(by('jukdo'), '2026-12-27T14:00')).has('rack'));
-  assert.equal(shades.sites([by('gwangalli')], ...by('gwangalli').L[20], 200, env).length, 0);
-  for (const id of ['jukdo', 'gwangalli', 'haeundae', 'dadaepo', 'songjeong-busan', 'jinha', 'sangju', 'hakdong']) {
-    const b = by(id);
-    const here = b.keep;
-    assert(here.length > 1, id);
+  for (const b of list.filter(q => q.keep.length)) {
     for (const when of ['2026-08-01T14:00', '2026-12-27T14:00']) {
       const now = at(b, when);
       for (let i = 0; i < stretches(b); i++) {
         const s = site(b, i, now);
         for (const g of s.g ? buildSite(theme, s, env).shapes : []) {
-          // sedge, wrack and rope fences are some metres long, so half a circle is asked for
           for (let k = 0; k < g.p.length; k += 9) {
             const [x, , z] = middle(g, k);
-            assert(!here.some(([a, c, r]) => Math.hypot(x - a, z - c) < r / 3), `${s.k}: a piece on what stands there already: ${piecesOf(b, i, now).map(p => p.shape)}`);
+            assert(!b.keep.some(([a, c, r]) => Math.hypot(x - a, z - c) < r / 3), `${s.k}: a piece on a model: ${piecesOf(b, i, now).map(p => p.shape)}`);
           }
         }
       }
