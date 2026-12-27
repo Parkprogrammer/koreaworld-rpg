@@ -321,10 +321,18 @@ function checkGate(a,model,s) {
     assert.equal(messages.length,0,'no sightseeing prompt on the bridge');
     move(0,1,notify);
     assert.equal(messages.length,1,'guide appears on entering the arrivals hall');
-    assert.ok(messages[0].includes(arrivalTrail('RSU')[0].name));
+    assert.match(messages[0],/중앙 계단.*정문/);
     move(0,0,notify);
     move(0,3,notify);
     assert.equal(messages.length,1,'walking farther does not repeat the guide');
+    move(0,33,notify);
+    assert.equal(messages.length,2,'sightseeing waits for the public doors');
+    assert.ok(messages[1].includes(arrivalTrail('RSU')[0].name));
+    gate.clear();
+    p.copy(vector(0,24));
+    move(0,-8,notify);
+    move(0,4,notify);
+    assert.equal(messages.length,2,'a walk-in visit is not a flight arrival');
     gate.clear();
     // A late arrival at a kiosk gets the next departure. Cross the
     // checkpoint on foot, then leave a standing passenger in the cabin.

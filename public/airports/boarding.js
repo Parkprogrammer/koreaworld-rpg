@@ -68,6 +68,7 @@ function occupants(field,t) {
 export function boarding(field,stands,ready,detach,time=clock) {
   let inside, ticket, flight, passenger, reservation, run, pilot, left=null;
   let screened=false,checking=0,arrival=false;
+  let leavingHall=false;
   const current=(t,ms=time.now())=>schedule(field,t,ms);
   const checkIn=regionalCheckIn();
   const seatLabel=(t,st)=>t.hub?st.airTrip?.seat:checkIn.seat;
@@ -120,7 +121,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     cancelPilot();
     if(passenger)passenger.hallEye=false;
     inside=ticket=passenger=run=undefined;
-    checking=0;screened=arrival=false;
+    checking=0;screened=arrival=leavingHall=false;
   }
   function walk(p,oldX,oldZ,st,toast,dt) {
     if(inside && (passenger!==st || ticket!==st.tpFrom || !st.hallEye))clear();
@@ -220,6 +221,17 @@ export function boarding(field,stands,ready,detach,time=clock) {
       if(!screened&&b<scanLine)continue;
       if(allowed(x,b,open))z=b;
     }
+    // The gate releases the stand as soon as the passenger reaches the
+    // lounge. Keep directions separate from that boarding state. A long
+    // step can cross both the gate and the street doors in one frame.
+    if(arrival && !t.hub && z> -16.7){
+      leavingHall=true;
+      if(z< -6)toast(sign('중앙 계단을 내려가 정문으로 곧장 나가세요.'));
+    }
+    if(leavingHall && z>=19.8){
+      leavingHall=false;
+      showArrivalGuide(field.code,toast);
+    }
     if(z>24.95||z>19.8&&Math.abs(x)>2.65) {clear();st.hallEye=false;return;}
     [p.x,p.z]=point(t,t.door+x,z);
     // Back at the wall of a big terminal: hub-walk.js takes the next step.
@@ -227,13 +239,13 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(z>scanLine+.8 && screened){screened=false;checking=0;}
     if(!t.hub&&!screened&&!arrival)checkIn.scan(x,z,dt,current,t,toast,st.airCrew?.id);
     if(!arrival && z< -16.8 && Math.abs(x)<1.05 && !run && open){
+      leavingHall=false;
       run=service;
       if(!t.hub)checkIn.validate(run,toast);
     }
     if(pilot && !cabin(st))cancelPilot();
     if(z> -16.7){
       run=undefined;
-      if(arrival && !t.hub)showArrivalGuide(field.code,toast);
       arrival=false;
     }
     if(k>=23 && z<23)st.camPitch=.02;

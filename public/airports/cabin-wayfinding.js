@@ -22,11 +22,12 @@ export function servicePanel(k,side,z,seats) {
 // Each row number is legible from both ends of the aisle, including while
 // boarding. The existing letter labels sit underneath in flight. Coordinates
 // below are in the sign's local plane, with v increasing towards the floor.
-const digits=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+// A continuous vertical bar uses a single face instead of two half bars.
+const digits=['aRdL','R','abdeg','aRdg','Rfg','acdfg','acdLg','aR','aRdLg','aRdfg'];
 const strokes={
   a:[.45,0,4.55,1.15], b:[3.85,.45,5,4.5], c:[3.85,4.5,5,8.55],
   d:[.45,7.85,4.55,9], e:[0,4.5,1.15,8.55], f:[0,.45,1.15,4.5],
-  g:[.45,3.925,4.55,5.075]
+  g:[.45,3.925,4.55,5.075], L:[0,.45,1.15,8.55], R:[3.85,.45,5,8.55]
 };
 export function rowMarker(k,side,z,row,section) {
   const text=String(row);
@@ -49,6 +50,34 @@ export function rowMarker(k,side,z,row,section) {
         rect(left+x*.01,y*.01,(r-x)*.01,(b-y)*.01,.006,0xfff8e9,2.4);
       }
     }
+  }
+}
+
+// The parked jet has one open door. The rear-facing side of each monitor
+// points down the aisle, then the little sign above the door marks the
+// turn onto the bridge. Cabin +x is left when looking towards the nose.
+export function bridgeSign(k,z,door=false) {
+  const scale=door?.46:1, depth=z+(door?.026:.04);
+  const at=(u,v,d)=>[-u*scale,(door?2.06:2)+v*scale,depth+d];
+  function stroke(x,y,r,b,width=.027) {
+    const dx=r-x,dy=b-y,f=width/2/Math.hypot(dx,dy);
+    const p=(u,v,s)=>at(u+s*dy*f,v-s*dx*f,.002);
+    k.face(p(x,y,1),p(r,b,1),p(r,b,-1),p(x,y,-1),0xf6fff9,[0,0,1],3);
+  }
+  const corner=(x,y)=>at(x*.438,y*.111,0);
+  k.face(corner(-1,-1),corner(1,-1),corner(1,1),corner(-1,1),0x087354,[0,0,1],2.5);
+  // E X I T
+  stroke(-.177,-.073,-.177,.073);
+  for(const y of [-.06,0,.06])stroke(-.165,y,-.088,y);
+  stroke(-.056,-.067,.018,.067);
+  stroke(-.056,.067,.018,-.067);
+  stroke(.065,-.073,.065,.073);
+  stroke(.106,.06,.212,.06);
+  stroke(.159,.047,.159,-.073);
+  for(const x of [-.31,.31]) {
+    const point=(u,v)=>door?[x-v,u]:[x+u,v];
+    stroke(...point(0,-.078),...point(0,.065));
+    for(const s of [-1,1])stroke(...point(.061*s,.009),...point(-.008*s,.078));
   }
 }
 
