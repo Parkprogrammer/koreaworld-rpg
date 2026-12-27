@@ -318,6 +318,8 @@ const northPacks = new Map(Object.entries({
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
   // The coast worker loads the models through assemble.js, beyond the direct imports of coast-live.
+  [/^public\/(?:props-ext\/(?:site-kit|busan-places|east-places|east-beaches)|nature\/lake-woods)\.js$/, ['east-beaches']],
+  [/^public\/app-ext\/(?:coast-pines|shore-edits|korea-stream)\.js$/, ['coast-pines']],
   [/^public\/coast\/[^/]+\.js$/, ['coast-live']],
   // side-roads.json and turn-links.json are built from the roads in the chunks. PR 744 moved a road and left them old.
   [/^public\/(?:chunks\/(?:c_[-\d_]+\.bin|manifest\.json)$|data\/(?:road-links|side-roads|turn-links|tunnel-roads)\.json$)/, ['traffic-smooth', 'traffic-glide']],
