@@ -220,12 +220,25 @@ export function installConversations({origin,budget,cues}) {
             move(emphatic?'talk_both':'talk_hand',s-.08,walk ? .38 : formal ? .64 : .86,len-.12);
           }
         }
+        // Estimate the standing eye line as in npc-life.js. Only a little
+        // of it belongs in FAC1, which also moves the shoulders. Keep
+        // authored bows, reaching hands and emergency poses in charge.
+        if (Math.abs(turnTo)<1.45 && !greeting && !st?.loud && !a.sit && !peer.sit &&
+            (!staged || a.act?.name==='talk_hand' || a.act?.name==='talk_both') &&
+            a.hM>.65 && a.hM<2.5 && peer.hM>.65 && peer.hM<2.5) {
+          const dy=.92*(a.hM-peer.hM)+a.y-peer.y;
+          const line=Math.atan2(dy,Math.max(.42,Math.sqrt(distance(a,peer))-.4));
+          bend+=clamp(.32*line,-.052,.093);
+        }
         if (Math.abs(turnTo)>2.1 && !staged) yaw=bend=joy=brow=voice=strength=0;
       } else last.mode=null;
       const follow=1-Math.exp(-dt*(peer?12:8));
-      for (const [key,to] of [['yaw',yaw],['bend',bend],['joy',joy],['brow',brow]])
+      // In a three-person exchange the next speaker may be on the other
+      // side. Let the head turn at a bounded rate, even on a dropped frame.
+      last.yaw+=clamp((yaw-last.yaw)*follow,-3.1*dt,3.1*dt);
+      for (const [key,to] of [['bend',bend],['joy',joy],['brow',brow]])
         last[key]+=(to-last[key])*follow;
-      if (!peer && Math.abs(last.yaw)+last.bend+Math.abs(last.joy)+last.brow+last.weight<.002) {
+      if (!peer && Math.abs(last.yaw)+Math.abs(last.bend)+Math.abs(last.joy)+last.brow+last.weight<.002) {
         past.delete(a);
         return;
       }
@@ -233,7 +246,7 @@ export function installConversations({origin,budget,cues}) {
         face[1]=clamp(face[1]+last.yaw,-1.1,1.1);
         const lean=face[2]<.5?-face[2]*.14:(face[2]-.5)*.44;
         const tilt=lean+last.bend;
-        if (last.bend>.0001) face[2]=tilt<0?clamp(-tilt/.14,0,.49):clamp(.5+tilt/.44);
+        if (Math.abs(last.bend)>.0001) face[2]=tilt<0?clamp(-tilt/.14,0,.49):clamp(.5+tilt/.44);
         if (Math.abs(face[3])<.65) face[3]=clamp(face[3]+last.joy*(1-Math.abs(face[3])/.65),-1,1);
         if (st?.loud || st?.scene==='quarrel') face[3]=Math.min(0,face[3]);
       }
@@ -245,17 +258,32 @@ export function installConversations({origin,budget,cues}) {
         if (!free || last.side!==free || both.has(last.hand)) last.weight=0;
         if (free) side=free;
       }
+      // A friend may already have a hand up when the greeting changes.
+      // Keep its pose as the starting point for the shared reach. The
+      // extra two numbers are local solver inputs, never part of GST1.
+      const reach=hand===cues.high_five[0] && free && last.side===side;
+      if (!reach || elapsed>.52) last.wave=null;
+      else if (last.hand===cues.wave[0] && last.weight>.015) {
+        last.wave=[last.elapsed,last.weight];
+        last.hand=hand;last.weight=0;
+      }
+      const maxStep=dt*2.35;
       if (last.weight>.015 && (last.hand!==hand || last.side!==side)) {
-        last.weight*=Math.exp(-dt*18);last.elapsed+=dt;
+        last.weight-=Math.min(maxStep,last.weight*(1-Math.exp(-dt*18)));
+        last.elapsed+=dt;
       } else {
         last.hand=hand;last.side=side;last.elapsed=elapsed;
-        last.weight+=(strength-last.weight)*(1-Math.exp(-dt*18));
+        last.weight+=clamp((strength-last.weight)*(1-Math.exp(-dt*18)),-maxStep,maxStep);
       }
-      const arm=last.hand && last.weight>.015;
+      // The outgoing wave already has its own recovery. Applying that
+      // and the link's fade together would lower the arm twice as fast.
+      if (last.hand===cues.wave[0]) last.elapsed=Math.min(last.elapsed,1.85);
+      const arm=last.hand && (last.weight>.015 || last.wave);
       if (arm || last.brow>.01 || voice>.01) {
         const request=[face[0],arm?last.hand:0,last.side,last.elapsed,arm?last.weight:0,last.brow,voice];
-        if (arm && last.hand===cues.high_five[0] && hand===last.hand && peer?.st?.peer===a &&
+        if (arm && last.hand===cues.high_five[0] && a.act?.name==='high_five' && peer?.st?.peer===a &&
             peer.act?.name==='high_five' && paired(a,peer,1.32)) request.push(cast.get(peer).face[0]);
+        if (last.wave && request.length===8) request.push(...last.wave);
         return request;
       }
     }
@@ -273,7 +301,8 @@ export function installConversations({origin,budget,cues}) {
       for (const action of selected) {
         if (action[1]===cues.high_five[0] &&
             !selected.some(other=>other[0]===action[7] && other[7]===action[0])) {
-          action.length=7;
+          if (action.length===10) action[7]=-1;
+          else action.length=7;
           action[1]=cues.wave_small[0];
         }
       }

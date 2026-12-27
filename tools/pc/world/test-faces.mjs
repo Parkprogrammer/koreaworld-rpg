@@ -9,7 +9,8 @@ import { encodeFrame } from './protocol.mjs';
 import { gaitBlock,withLayers,frameWriter } from './layers.mjs';
 import { faceBlock } from './faces.mjs';
 import { citizenRigs } from './models.mjs';
-import { tuckWaist } from './passer.mjs';
+import { tuckWaist,fitWaist } from './waist.mjs';
+import { coverWrists } from './arm-room.mjs';
 
 // A waistband clips a simplified sweater. The matching sleeve, head, feet
 // and the hem itself must stay exactly where they were in the original.
@@ -23,6 +24,31 @@ import { tuckWaist } from './passer.mjs';
   assert.ok(position[11]<.1 && before[11]-position[11]<.025);
   for (let i=0;i<position.length;i++) if (i<9 || i>=18 || i%3===1) assert.equal(position[i],before[i]);
   assert.ok(!tuckWaist(mesh),'do not tighten a second time');
+  const h={slots:[{map:'joggers-f-c'},{map:'hoodie-f-c'}],kinds:{cloth:{slot:[0,0,0,1,1,1]}},bones:[{name:'Hips'}]};
+  const legs={name:'cloth',position:before.slice(9,18),index:[0,1,2],own:[0,1,2]};
+  const top={...legs,position:before.slice(0,9),own:[3,4,5],joints:new Uint8Array(24)};
+  assert.ok(fitWaist(h,[legs,top]));
+  assert.deepEqual(legs.position,position.slice(9,18));
+  assert.deepEqual(top.position,before.slice(0,9));
+  h.slots[0].map='skirt-f-c';
+  legs.position=before.slice(9,18);
+  assert.ok(!fitWaist(h,[legs,top]));
+  assert.deepEqual(legs.position,before.slice(9,18));
+}
+
+// Keep the exposed palm as authored, restore only the missing cuff, and
+// leave gloves and unknown source layouts alone.
+{
+  const h={leg:.9,bones:['L','R'].flatMap((s,i)=>['Wrist','LowerArm'].map((j,k)=>({name:j+'.'+s,bindP:[i?1:-1,k*.3,0]})))};
+  const source=[0,1,2,2,1,3,4,5,6],p=Float32Array.of(-1,0,0,-1,0,.02,-1,.02,0,-1,.02,.02,0,0,0,0,.02,0,0,0,.02);
+  const m={a:{position:[p.slice()],normal:[Float32Array.from(p,(_,i)=>i%3===2?1:0)]},index:[0,1,2]};
+  coverWrists({...h,gloved:true},m,source);
+  coverWrists(h,m,[2,1,0,...source.slice(3)]);
+  assert.deepEqual(m.index,[0,1,2]);
+  coverWrists(h,m,source);
+  assert.deepEqual([...m.index],source.slice(0,6));
+  assert.ok(m.a.position[0][11]<p[11]);
+  for (let i=0;i<p.length;i++) if (i!==11) assert.equal(m.a.position[0][i],p[i]);
 }
 
 // Each of the two cuffs and the neckline must have continuous skin from

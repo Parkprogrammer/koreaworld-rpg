@@ -111,6 +111,13 @@ try {
   p.talkT=q.talkT=5;p.w=q;q.w=p;p.say=true;
   actors(p,q);
   assert.deepEqual(hands(sample(12)),[0]);
+  const angle=q=>q<.5?-q*.14:(q-.5)*.44;
+  p.hM=1.84;q.hM=1.49;
+  const [high,low]=sample(20).faces;
+  assert.ok(angle(high[2])>.06 && angle(low[2])<-.03,'different eye heights on level ground');
+  q.y=.92*(p.hM-q.hM);
+  assert.ok(sample(16).faces.every(f=>Math.abs(angle(f[2]))<.005),'level eyes on a step');
+  q.y=0;delete p.hM;delete q.hM;
   p.carry={w:.1,rigid:true};
   assert.equal(byIndex(sample(5),0)[2],-1,'a briefcase leaves the left hand free');
   p.sbg=3;
@@ -163,7 +170,7 @@ try {
     };
     advance();assert.ok(scenes.start(kind),kind);
     const moves=new Set();
-    let nod=false,contact=false;
+    let nod=false,contact=false,raised=false;
     for (let i=0;i<700 && scenes.live.length;i++) {
       const f=advance();
       for (const [,n] of f.gestures??[]) if (n) moves.add(n);
@@ -172,6 +179,8 @@ try {
         if (byIndex(f,0)?.[1]===cues.high_five[0]) {
           const x=byIndex(f,0),y=byIndex(f,1);
           assert.deepEqual([x[7],x[2],y[7],y[2]],[1,-1,0,1]);
+          if (x[3]<.18 && [x,y].some(q=>q[9]>.7)) raised=true;
+          assert.deepEqual(view(),f,'sampling again does not advance the reach');
           if (x[4]>.95 && y[4]>.95) contact=true;
         }
       }
@@ -179,7 +188,7 @@ try {
       if (kind==='quarrel') assert.ok(f.faces.every(face=>face[3]<=0),'no smiling at an argument');
     }
     assert.ok(!scenes.live.length);
-    if (kind==='friend') assert.ok(contact && moves.has(cues.wave_small[0]),'paired greeting and smaller farewell');
+    if (kind==='friend') assert.ok(raised && contact && moves.has(cues.wave_small[0]),'raised wave, contact and smaller farewell');
     else assert.ok(nod,kind+' includes a nod or bow');
     assert.ok(moves.has(cues[kind==='ask'?'point':kind==='quarrel'?'talk_both':'wave'][0]),kind);
     assert.equal(sample(22).gestures,undefined,'let go after a scene');

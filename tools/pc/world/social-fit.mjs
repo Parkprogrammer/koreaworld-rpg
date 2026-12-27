@@ -4,6 +4,35 @@
 import { fittedJoints } from './social-motion.mjs';
 import { morphLayers,hasMotion } from './expressive-outfit.mjs';
 
+// A fitted head is attached once. The adjoining ring of skin still lives
+// in the moving body, so it needs the same turn, falling off at the neck.
+// Store only influences, once per outfit. No extra per-frame data.
+export function neckFit(person,{out}) {
+  const head=person.motion.bones.findIndex(b=>b.name==='Head');
+  if (head<0) return;
+  const body=out.readUInt32LE(12),bytes=Buffer.alloc(24+4*body);
+  bytes.write('KNK1');
+  out.copy(bytes,4,4,20);
+  let base=0,n=0;
+  for (const {own,joints,weights} of person.body) {
+    for (let i=0;i<own.length;i++) {
+      let amount=0;
+      for (let k=own[i]*4;k<own[i]*4+4;k++) if (joints[k]===head) amount+=weights[k];
+      if (!amount) continue;
+      bytes.writeUInt16LE(base+i,24+4*n);
+      // Match the rigid triangle threshold used by fitPerson at the seam.
+      bytes[26+4*n]=amount>=253 ? 255 : amount;
+      n++;
+    }
+    base+=own.length;
+  }
+  if (base!==body) throw Error('Unmatched neck mesh');
+  bytes.writeUInt32LE(n,20);
+  // Short Buffer.from(view) allocations may share a non-transferable
+  // Node pool. The worker needs an independently owned ArrayBuffer.
+  if (n) return Buffer.from(bytes.buffer.slice(0,24+4*n));
+}
+
 export function socialFit(person,{out,expression}) {
   const b=out.readUInt32LE(12),active=expression?.readUInt32LE(20)??0;
   const map=person.motion.bones.map(b=>fittedJoints.indexOf(b.name));

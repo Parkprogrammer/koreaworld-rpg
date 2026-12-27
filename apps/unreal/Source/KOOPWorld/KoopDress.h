@@ -27,6 +27,7 @@ struct FPrepared
     TArray<uint8> Bytes;
     TArray<uint8> Movement,Bindings;
     KoopSocial::Fit Hands;
+    KoopCrowd::Neck Collar;
     bool bPalette=false;
     KoopOutfit::View View;
     KoopExpression::View Expression;
@@ -59,6 +60,12 @@ inline FReady ReadOutfit(const FString& File,uint32 Session,uint32 Revision)
         Item->Bindings.Empty();
     const FString Finish=FPaths::Combine(FPaths::GetPath(File),TEXT("Palette.kwp"));
     TArray<uint8> Bytes;
+    const FString NeckPath=FPaths::Combine(FPaths::GetPath(File),TEXT("Neck.knk"));
+    const int64 NeckSize=IFileManager::Get().FileSize(*NeckPath);
+    if (NeckSize>0 && NeckSize<=KoopCrowd::Neck::MaximumBytes &&
+        FFileHelper::LoadFileToArray(Bytes,*NeckPath))
+        Item->Collar.Open(Bytes.GetData(),Bytes.Num(),V,Session);
+    Bytes.Reset();
     KoopPalette::View Palette;
     const int64 LengthOfFinish=IFileManager::Get().FileSize(*Finish);
     Item->bPalette=LengthOfFinish>0 && LengthOfFinish<=KoopPalette::MaximumBytes &&
@@ -296,6 +303,7 @@ struct FDisplay
                     Vertices[int32(I)]+=Vec(P);
                     Normals[int32(I)]+=Vec(D);
                 });
+            if (Guest) Worn->Collar.Turn(V,*Guest,Vertices,Normals);
             for (int32 I=0;I<N;++I)
             {
                 Normals[I]=Normals[I].GetSafeNormal();

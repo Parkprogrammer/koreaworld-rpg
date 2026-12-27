@@ -5,6 +5,7 @@
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <utility>
 
 using namespace KoopCrowd;
 using Bytes=std::vector<Byte>;
@@ -49,6 +50,78 @@ static float PalmGap(const Collection& Table,const Bytes& BytesIn,bool Moving=tr
         Gap=std::min(Gap,KoopLive::Dot(V,V));
     }
     return std::sqrt(Gap);
+}
+
+static void CheckNeck(const Bytes& Data,const KoopOutfit::View& V,U32 Session)
+{
+    Neck Collar;
+    assert(!Collar.Open(Data.data(),Data.size(),V,Session+1));
+    assert(!Collar.Open(Data.data(),Data.size()-1,V,Session));
+    for (const auto I:{0u,4u,8u,12u,16u,20u,24u,27u})
+    {
+        auto Test=Data;
+        Test.at(I)^=255;
+        if (I==24) Test.at(25)=255;
+        assert(!Collar.Open(Test.data(),Test.size(),V,Session));
+    }
+    auto Repeated=Data;
+    std::memcpy(Repeated.data()+28,Data.data()+24,4);
+    assert(!Collar.Open(Repeated.data(),Repeated.size(),V,Session));
+    assert(Collar.Open(Data.data(),Data.size(),V,Session));
+    using P=KoopLive::Position;
+    std::vector<P> Points,Normals;
+    for (U32 I=0;I<V.Vertices(false);++I)
+    {
+        const auto B=V.Point(false,16,I);
+        Points.push_back(B.Point);
+        Normals.push_back(B.Normal);
+    }
+    const auto Rest=Points,Before=Normals;
+    Closeup G;
+    G.Current={16,17,.75f};
+    G.Previous={1,2,.5f};
+    G.Weight=.25f;
+    Collar.Turn(V,G,Points,Normals);
+    assert(!std::memcmp(Rest.data(),Points.data(),Points.size()*sizeof(P)));
+    G.Yaw=-.68f;
+    G.Pitch=-.16f;
+    Collar.Turn(V,G,Points,Normals);
+    P Origin{};
+    for (const auto& Row:{std::pair<U32,float>{16,.1875f},{17,.5625f},{1,.125f},{2,.125f}})
+    {
+        const P At=V.Transform(Row.first).Origin;
+        Origin.X+=At.X*Row.second;
+        Origin.Y+=At.Y*Row.second;
+        Origin.Z+=At.Z*Row.second;
+    }
+    U32 Turned=0,Pinned=0;
+    // Check against the rigid head transform, including the pitch axis.
+    for (std::size_t At=24;At<Data.size();At+=4)
+    {
+        const auto I=KoopOutfit::Read<std::uint16_t>(Data.data()+At);
+        const auto W=Data[At+2]/255.f;
+        if (W==1) ++Pinned;
+        const auto Check=[&](P Start,P Result,P O)
+        {
+            const double X=Start.X-O.X,Y=Start.Y-O.Y,Z=Start.Z-O.Z;
+            const double Tilt=std::cos(double(G.Pitch))*X+std::sin(double(G.Pitch))*Z;
+            const double A=Tilt*std::cos(double(G.Yaw))-Y*std::sin(double(G.Yaw));
+            const double B=Tilt*std::sin(double(G.Yaw))+Y*std::cos(double(G.Yaw));
+            const double C=Z*std::cos(double(G.Pitch))-X*std::sin(double(G.Pitch));
+            assert(std::abs(Result.X-Start.X-W*(A-X))<.0001);
+            assert(std::abs(Result.Y-Start.Y-W*(B-Y))<.0001);
+            assert(std::abs(Result.Z-Start.Z-W*(C-Z))<.0001);
+        };
+        Check(Rest[I],Points[I],Origin);
+        Check(Before[I],Normals[I],{});
+        ++Turned;
+    }
+    assert(Pinned>10 && Turned>Pinned && Turned<Points.size()/2);
+    assert(!Collar.Open(nullptr,0,V,Session));
+    Points=Rest;
+    Collar.Turn(V,G,Points,Normals);
+    assert(!std::memcmp(Rest.data(),Points.data(),Points.size()*sizeof(P)));
+    std::cout<<"[PASS] Fitted head: "<<Pinned<<" seam vertices, "<<Turned<<" moving neck points\n";
 }
 
 static void CheckGestures(const std::string& Root)
@@ -99,6 +172,7 @@ static void CheckGestures(const std::string& Root)
     KoopExpression::View Curves;
     KoopSocial::Fit Fit;
     assert(V.Open(B.data(),B.size(),F.Session,Ticket->Revision));
+    CheckNeck(Read(Path+"Neck.knk"),V,F.Session);
     assert(Curves.Open(M.data(),M.size(),V,F.Session));
     assert(!Fit.Open(H.data(),H.size(),V,F.Session+1,Curves));
     assert(!Fit.Open(H.data(),H.size()-1,V,F.Session,Curves));

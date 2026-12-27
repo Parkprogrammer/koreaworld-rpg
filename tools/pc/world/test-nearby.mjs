@@ -140,6 +140,20 @@ try {
   save('Greeting.kxl',greet(.58,1));
   save('Return.kxl',greet(1.22,.15));
   save('Released.kxl',link.write(friends,5));
+  // The first sample of the shared reach must still be the raised wave,
+  // even for fitted fingers. At contact only the new solution remains.
+  const greeting={...friends,near:both.near.map(([i,slot,rev])=>[i,slot,rev,friends.actors[i][0]])};
+  const render=f=>link.write({...greeting,gestures:pair.map((_,i)=>[i,...f(i,i?1:-1)])},4,channel.motion);
+  const waving=render((i,side)=>[cues.wave[0],side,1.1,.96,0,0]);
+  const transition=w=>render((i,side)=>[cues.high_five[0],side,.52*w,w,0,0,1-i,1.1,.96]);
+  const contact=render((i,side)=>[cues.high_five[0],side,.52,1,0,0,1-i]);
+  assert.equal(waving.length,link.write(greeting,4).length+8+2*1320);
+  assert.deepEqual(transition(0),waving);
+  assert.deepEqual(transition(1),contact);
+  const halfway=transition(.5);
+  assert.equal(halfway.length,waving.length);
+  assert.ok(!halfway.equals(waving) && !halfway.equals(contact));
+  assert.deepEqual(link.write(social,3,channel.motion),acting,'no transition leaks to the next wardrobe');
   console.log('[PASS] Gesture packet, both hands, garment revision and unchanged walking fallback');
   let n=0;
   const bad=blocks=>save('Bad'+(n++)+'.kxl',withLayers(base,blocks));
@@ -288,7 +302,7 @@ async function gameVisit() {
       last=revision;oldID=id;
       const view=readFileSync(join(folder,'Latest.kwf'));
       assert.ok(view.includes('NAR1') && view.includes('GAI1') && view.includes('FAC1'));
-      for(const file of ['Outfit.kwo','Palette.kwp','Expression.kwe','Hands.kwh']) {
+      for(const file of ['Outfit.kwo','Palette.kwp','Expression.kwe','Hands.kwh','Neck.knk']) {
         const raw=readFileSync(join(folder,'Close0',file));
         assert.equal(raw.readUInt32LE(4),stream.session);
         assert.equal(raw.readUInt32LE(8),revision);
