@@ -229,7 +229,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
       if(x+dx<-1 && dx<0 && x>=jetX+1 && Math.abs(z-elbow)<1.04)
         z+=clamp(elbow-z,dx*.5,-dx*.5);
       // At the forward stop the aisle extends slightly beyond the door.
-      if(arrival && dx>0 && x<jetX+1 && Math.abs(z-elbow)<.5)
+      // Guide both arrivals and passengers turning back before pushback.
+      if(dx>0 && x<jetX+1 && Math.abs(z-elbow)<.5)
         z+=clamp(elbow-z,-dx*.5,dx*.5);
       if(dz<0 && z<=elbow && Math.abs(x-jetX)<.48)
         x+=clamp(jetX-x,dz,-dz);
