@@ -751,6 +751,9 @@ const owners = [
   [/^(?:public\/countryside\/(?:workshops|town)\/|public\/data\/country\/workshops\.json|scripts\/(?:bake-country-works\.mjs|lib\/country\/works-))/, ['countryside-workshops', 'data-contracts']],
   [/^(?:public\/countryside\/(?:people|village|yard|field|paddy|hill|harbour|stream|animals)\/|public\/nature\/farmland-plan\.js|tests\/lib\/country-people\.mjs)/, ['countryside-people']],
   [/^(?:public\/countryside\/(?:sound|paddy|animals|birds|village|hill|field)\/|public\/sfx\/|public\/heritage-kr\/tiles\.js)/, ['countryside-sound']],
+  // Falls and lighthouses: water, ice and beams share modules of the nature system, places are checked against the map.
+  [/^public\/(?:waterfalls\/|nature\/(?:jeju-falls|ice-plan)\.js|waterworks\/sound\.js|data\/world-static\.json)/, ['waterfalls']],
+  [/^public\/(?:lighthouses\/|nature\/(?:sea-lights|kit)\.js|visit\/places\.js)/, ['lighthouses', 'nature-sea-lights']],
   // Footbridges: the tests read the baked table and the land cover, and build on the kit and the walked strips of the nature system.
   [/^(?:public\/(?:skywalks|data\/skywalks)\/|data\/skywalks\/|scripts\/bake-footbridges\.mjs|public\/nature\/kit\.js$|public\/traffic-ext\/moving-solids\.js$|public\/visit\/(?:rig|kit|east\/(?:when|glow))\.js$)/, ['skywalks', 'skywalks-build']],
   // Heritage sites and old trees outside Seoul, drawn by the nature system.
