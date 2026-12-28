@@ -18,7 +18,7 @@ import { play, shades } from './water/shore.js';
 
 export const id = 'rides';
 export const R = 190;
-export const FINE = 34;
+export const FINE = 24;
 export { away, load };
 export const sites = (_, x, z, r, env) => listed(x, z, r, env, false);
 

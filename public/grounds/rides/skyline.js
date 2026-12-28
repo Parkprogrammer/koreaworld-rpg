@@ -10,7 +10,7 @@ import { slide, tower } from './water/slide.js';
 
 export const id = 'rides-skyline';
 export const R = 480;
-export const FINE = 42;
+export const FINE = 28;
 export { away, load };
 export const sites = (_, x, z, r, env) => listed(x, z, r, env, true);
 

@@ -23,7 +23,7 @@ export function* supports(site, frames, style, colour, env, { far, near, solid }
       const out = e * spread(high);
       const [u, v] = [top[0] + cx * out, top[2] + cz * out];
       const ground = env.H(u + site.x, v + site.z);
-      far.bar([u, ground - .3, v], top, r, r * .85, high > 4 ? 4 : 3, colour);
+      far.bar([u, ground - .3, v], top, r, r * .85, 3, colour);
       if (r > .08) {
         near.box(u, ground - .5, v, r * 4, .65, r * 4, CONCRETE);
         near.box(u, ground + .15, v, r * 3, .05, r * 3, tint(colour, .7));
@@ -35,7 +35,7 @@ export function* supports(site, frames, style, colour, env, { far, near, solid }
         const t = h / high;
         const w = spread(high) * (1 - t);
         const y = top[1] - high + h;
-        strip(high > 14 ? far : near, [top[0] - cx * w, y, top[2] - cz * w], [top[0] + cx * w, y, top[2] + cz * w], .09, [0, 1, 0], colour);
+        strip(near, [top[0] - cx * w, y, top[2] - cz * w], [top[0] + cx * w, y, top[2] + cz * w], .09, [0, 1, 0], colour);
       }
     }
     yield;

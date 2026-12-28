@@ -13,7 +13,7 @@ const [CHAIN, BRAKE] = [1, 2];
 const LIFT_LEGS = 8;  // metres from which a support has two legs
 const PLATFORM = 6.6; // metres round the track in its station that the platform and its stair take
 const HOLD = 1.3;     // metres that a support needs to another part of the track
-const SPAN = { coaster: 9, small: 5, alpine: 5, tube: 8, pedal: 8 }; // metres from one support to the next
+const SPAN = { coaster: 11, small: 5, alpine: 5, tube: 8, pedal: 8 }; // metres from one support to the next
 
 const faceOf = (a, b) => Math.atan2(b[0] - a[0], -(b[1] - a[1])); // which way is right of the way from a to b
 
@@ -78,7 +78,7 @@ function cutUp({ id, type, look, points, closed, relief, station = null, drive =
   const P = unwound(points);
   const n = P.length;
   const changes = new Set(P.map((_, i) => i).filter(i => i && (drive(P[i]) !== drive(P[i - 1]) || hidden(P[i]) !== hidden(P[i - 1]))));
-  const kept = thin(n, i => [P[i].x, P[i].y, P[i].z, P[i].bank * 1.2, P[i].face * .3], { off: type === 'coaster' ? .07 : .1, most: 6, cuts: changes });
+  const kept = thin(n, i => [P[i].x, P[i].y, P[i].z, P[i].bank * 1.2, P[i].face * .3], { off: type === 'coaster' ? .13 : .12, most: 8, cuts: changes });
   if (closed && n - 1 - kept.at(-2) < 2) kept.splice(-2, 1);
   const line = kept.map(i => P[i]);
   if (closed) line.push({ ...line[0], face: line.at(-1).face + ((line[0].face - line.at(-1).face + 3 * Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, last: true });
