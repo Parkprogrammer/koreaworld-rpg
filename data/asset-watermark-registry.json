@@ -2785,17 +2785,17 @@
     {
       "path": "models/heroes/airport-daegu-terminal.glb",
       "watermarkId": "models/heroes/airport-daegu-terminal.glb",
-      "sha256": "76537da9b8063df6b5dd7b048b704501902783e566747755d34b0524753b867a",
-      "bytes": 111944,
+      "sha256": "7e4c6ea6f5d242406ccd4482c42732171455f5c8a6b8791066cd73050a608f9b",
+      "bytes": 409088,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 453,
-      "matchedBits": 443,
-      "matchRate": 0.977925,
-      "zScore": 20.3441,
-      "tris": 3412,
+      "geomBits": 1265,
+      "matchedBits": 1145,
+      "matchRate": 0.905138,
+      "zScore": 28.819,
+      "tris": 9208,
       "quantTransforms": [
         {
           "s": [
@@ -15099,17 +15099,17 @@
     {
       "path": "models/heroes/changwon-ceco.glb",
       "watermarkId": "models/heroes/changwon-ceco.glb",
-      "sha256": "36b8321af2cd2dda07a988e7d689d0988750067fdd9e469eae15faecf922cef2",
-      "bytes": 229420,
+      "sha256": "a2330b7b70e90c4c01ec1f40f15ad7f2e152d3a609927f02e7b268a88bccb4f7",
+      "bytes": 494712,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1107,
-      "matchedBits": 901,
-      "matchRate": 0.813911,
-      "zScore": 20.8887,
-      "tris": 6325,
+      "geomBits": 1950,
+      "matchedBits": 1604,
+      "matchRate": 0.822564,
+      "zScore": 28.4881,
+      "tris": 10407,
       "quantTransforms": [
         {
           "s": [
@@ -17123,17 +17123,17 @@
     {
       "path": "models/heroes/civic-busan-bexco.glb",
       "watermarkId": "models/heroes/civic-busan-bexco.glb",
-      "sha256": "37db152fd37581aa0d71836d3757dc2091b1a094518ad054bf1adbae4c01fdc2",
-      "bytes": 254516,
+      "sha256": "6dba2af928ce1d41e351be6ff6ddad9319d86ef344260592202c29ece705e0a8",
+      "bytes": 458932,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1235,
-      "matchedBits": 1106,
-      "matchRate": 0.895547,
-      "zScore": 27.801,
-      "tris": 8135,
+      "geomBits": 1241,
+      "matchedBits": 1083,
+      "matchRate": 0.872683,
+      "zScore": 26.2576,
+      "tris": 9661,
       "quantTransforms": [
         {
           "s": [

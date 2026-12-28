@@ -6,7 +6,7 @@ import { createLeveled, exportLeveled } from './lib/leveled-kit.mjs';
 import { wind } from './lib/changwon/giwa.mjs';
 import { yeongnamnu } from './lib/changwon/yeongnamnu.mjs';
 import { ballpark } from './lib/changwon/ballpark.mjs';
-import { ceco } from './lib/changwon/ceco.mjs';
+import { writeCeco } from './lib/changwon/ceco.mjs';
 import { gyeongnam } from './lib/changwon/civic.mjs';
 import { changwonHall } from './lib/r8-coast/changwon-hall.mjs';
 import { jeodo } from './lib/changwon/jeodo.mjs';
@@ -28,9 +28,9 @@ const RECIPES = {
   // Field 101, 123, 122 m, fence 3.3 m, 22,112 seats, opened 2019: https://en.wikipedia.org/wiki/Changwon_NC_Park
   // The 33.1 by 18 m screen, the axis and the deck layout are estimated.
   'changwon-masan-baseball': { build: ballpark, opts: { matte: { rough: .8, metal: .02 }, emissive: [.95, .95, 1] } },
-  // Opened 2005, 7,827 m2 of exhibition space with a 10 m ceiling, 8 m convention hall, third floor conference hall:
-  // https://www.cvent.com/venues/ko-KR/changwon/convention-center/changwon-exhibition-and-convention-center/venue-002f82d1-d4bc-47c5-aa38-ce8ed24a5fa2
-  'changwon-ceco': { build: ceco, opts: { emissive: [1, .88, .68] } },
+  // 1F public doors, 3F exhibition halls, 11F west block. Requires Blender 4.3.2.
+  // https://www.ceco.co.kr/bbx/content.php?co_id=02_01
+  'changwon-ceco': { write: writeCeco },
   // Plan of the long slab, its three forecourts and the rear offices from the map footprints. Storeys and front are estimated.
   'civic-gyeongnam-office': { build: gyeongnam, opts: { emissive: [1, .9, .7] } },
   // 170 m long, 3 m wide, 13.5 m over the sea, 1980s: https://sports.khan.co.kr/article/200610252200183
