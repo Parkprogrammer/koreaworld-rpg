@@ -119,6 +119,11 @@ export function hubs(field, api) {
   const say = (toast, text, kind) => { const t = performance.now(); if (text === told && t - toldT < 6000) return; told = text; toldT = t; toast?.(tr(text), kind); };
   function enter(h, who, at) {
     on = h; st = who; ticket = who.tpFrom; [d, k, y] = at; aimKey = ''; near = null; hold = 0; walkers = null; who.hallEye = true; who.vy = 0; api.show(h, true);
+    // A road exit before security keeps the ticket for a return visit.
+    // At a different terminal the same slot can mean another departure,
+    // gate and bag counter. Arrivals no longer carry a departure flight.
+    const issued = who.airTrip?.flight?.terminal;
+    if (issued && issued !== h.key) who.airTrip = null;
     const J = trip(); if (at[2] < 1) { J.stage = 0; if (J.arrived || J.leaving) J.bag = ''; J.arrived = J.leaving = false; } if (J.flight && J.flight.at <= now() + 5 && !J.arrived) { J.flight = null; J.stage = 0; J.bag = ''; }
   }
   function leave() {
@@ -140,7 +145,7 @@ export function hubs(field, api) {
 
   // ---- the desks ----
   function checkIn(choice) {
-    const J = trip(); J.flight = { slot: choice.slot, gate: choice.gate, at: choice.at, number: choice.number, letter: choice.letter, time: choice.time, name: choice.dest.name, en: choice.dest.en, code: choice.dest.code, abroad: !!choice.dest.abroad };
+    const J = trip(); J.flight = { terminal: on.key, slot: choice.slot, gate: choice.gate, at: choice.at, number: choice.number, letter: choice.letter, time: choice.time, name: choice.dest.name, en: choice.dest.en, code: choice.dest.code, abroad: !!choice.dest.abroad };
     J.bag = choice.bag === 'drop' ? 'with' : 'hand'; J.seat = choice.seat; J.arrived = false; aimKey = ''; api.aim(on, choice.frame);
   }
   function desk(spot, toast) {

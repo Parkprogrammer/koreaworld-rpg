@@ -12,6 +12,7 @@ import { itinerary, followTimetable, schedule } from '../public/airports/service
 import { realFlight, useTimetable, useAbroad } from '../public/airports/timetable.js';
 import { hubOf, flight, upcoming, atGate, freeGate, OPEN, SHUT } from '../public/airports/hub-flights.js';
 import { hubPlan, letterOf, UPPER } from '../public/airports/hubs.js';
+import { hubs } from '../public/airports/hub-walk.js';
 import { elbow, jetX, sill } from '../public/airports/boarding.js';
 import { clearDoors } from '../public/airports/clearance.js';
 import { indoorPlan } from '../public/ui/indoor-map.js';
@@ -107,6 +108,24 @@ function journey(f, t) {
   w.place(...hall.f.to(s, -4), UPPER);
   assert.ok(follow(() => w.offer?.text === '수하물 부치기'), name + ' reach the right counter'); w.offer.run(); for (let i = 0; i < 40; i++) tick();
   assert.ok(J().bag === 'sent' && passes === 2, name + ' suitcase on the belt');
+  // A checked passenger can still leave by the road before security.
+  // Re-enter from the street with that same ticket, including after a
+  // terminal unload. A slot only identifies a flight at its own terminal.
+  for (const [other, terminal] of all) {
+    const target = hubOf(other, terminal);
+    const [x, z] = target.world(...target.plan.door.to(0, -1));
+    const visitor = { pos: new T.Vector3(x, other.y, z), onGround: true, airTrip: structuredClone(J()) };
+    const entry = hubs(other, { gate: {}, show() {}, time: clock });
+    entry.walk(visitor.pos, x, z, visitor, toast, .1);
+    assert.equal(entry.on, target);
+    if (target === h) {
+      assert.deepEqual(entry.trip.flight, J().flight);
+      assert.equal(entry.trip.tag, J().tag);
+    } else {
+      assert.equal(entry.trip.flight, null, name + ' ticket at ' + target.key);
+      assert.ok(!entry.trip.tag && !entry.trip.bag && !entry.trip.seat);
+    }
+  }
   assert.ok(follow(() => J().stage >= 1), name + ' pass check'); assert.ok(follow(() => J().stage >= 2), name + ' security'); assert.ok(follow(() => J().stage >= 3), name + ' through');
   assert.equal(heard('출국심사를 마쳤습니다'), !!(P.passports && J().flight.abroad), name + ' passports only on the way abroad');
   // Back through security is closed, and so is another gate.
