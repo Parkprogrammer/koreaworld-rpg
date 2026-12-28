@@ -85,13 +85,14 @@ const E = [edge(0, 0, 1, -300, 0, 0, 0), edge(1, 1, 2, 0, 0, 200, 0, { stopS: 10
 // ---- 타고 내리기 한 바퀴 ----
 const el = () => ({ style: {}, hidden: false, textContent: '', kids: [], setAttribute() {}, addEventListener(k, f) { this[k] = f; }, append(...a) { this.kids.push(...a); for (const k of a) if (k && typeof k === 'object') k.parentNode = this; }, replaceChildren(...a) { this.kids = a; }, remove() {}, blur() {} });
 globalThis.document = { createElement: el, head: el(), body: el(), getElementById: () => null };
-function world({ pay = true, service, routes = [] } = {}) {
+function world({ pay = true, service, routes = [], regionalStop, fareAreaAt } = {}) {
   const V = (x, y, z) => ({ x, y, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } });
   const st = { mode: 'walk', onGround: true, pos: V(100, 10.1, 6), yaw: 0, camYaw: 0, walkPhase: 0, vy: 0 };
   const b = makeBus(-100, 2); Object.assign(b, { edge: E[0], off: false }); b.motion[0] = 200;
   const w = { st, bus: b, t: 0, rider: null, trip: null, said: [], paid: 0, keys: new Set() };
   globalThis.__game = { keys: w.keys, velVec: V(0, 0, 0), busStops: { stops: [] }, surfaceAt: () => 10.1, interact: { async busEnter(no, on, coach, stop) { w.paid++; w.coach = coach; w.stop = stop; return pay; } } };
   w.api = createBusBoarding({
+    regionalStop, fareAreaAt,
     THREE, scene: { userData: {}, add() {} }, st, fleet: () => [b], uBusDoor: { value: new Float32Array(12) }, unseen: () => true, inShot: () => false, spawnAgent: () => false, busLine() {},
     nearestBus: () => null, frameBusExit() { w.framed = true; }, sample: (e, m, o) => { o[0] = e.pts[0] + e.dx0 * m[0]; o[1] = e.pts[1] + e.dz0 * m[0]; o[2] = e.dx0; o[3] = e.dz0; },
     no: () => '101', name: () => '', fmt: s => s, toast: s => w.said.push(s), text: k => k, texts: {}, eachNear: (x, z, f) => E.forEach(f), now: () => w.t, night: () => 0, routes: () => routes, service,
@@ -185,20 +186,24 @@ function world({ pay = true, service, routes = [] } = {}) {
   first.nextVisit = second;
   S.passes.push({ r, seq: [e, E[2], e], stop: new Map([[e, first]]) });
   assert.equal(S.boardingStop({ edge: e, krt: 0, kri: 1 }), undefined);
-  for (const mode of ['real', 'fallback', 'seoul']) {
-    const fallback = { x: 7999.9, z: 6, fareArea: '강원|인제군' };
-    const routes = [{ fareStops: new WeakMap([[e, fallback], [E[1], fallback]]) }];
+  for (const mode of ['real', 'fallback', 'synthetic', 'seoul']) {
+    const fallback = { x: 7999.9, z: 6, name: '시험 정류장' };
+    let queries = 0;
+    const regionalStop = edge => mode === 'synthetic' ? null : fallback;
+    const fareAreaAt = stop => { queries++; return S.fareAreaAt(stop); };
     const service = mode === 'real' ? () => ({ of: S.of, at: S.at, boardingStop: S.boardingStop, fareAreaAt: S.fareAreaAt, due: () => [] }) : undefined;
-    const w = world({ service, routes }), b = w.bus;
+    const w = world({ service, regionalStop, fareAreaAt }), b = w.bus;
     Object.assign(b, { edge: mode === 'seoul' ? E[1] : e, krt: 0, kri: 2, servedStop: true, doorAt: 0 });
     b.motion[0] = b.motion[4] = 100; b._dw = b.motion[2] = 60;
     await w.run(1); w.api.board(b, true); await w.run(12, () => w.paid);
     assert.equal(w.paid, 1, mode);
-    assert.deepEqual(w.stop, mode === 'seoul' ? undefined : mode === 'real' ? { x: 8000.1, z: 6, fareArea: '강원|양구군' } : fallback);
+    assert.equal(queries, mode === 'fallback' ? 1 : 0, 'only query at fallback tap');
+    assert.deepEqual(w.stop, mode === 'real' ? { x: 8000.1, z: 6, fareArea: '강원|양구군' }
+      : mode === 'fallback' ? { x: 7999.9, z: 6, fareArea: '강원|인제군' } : undefined);
   }
   await load(126796.6, 17645.4);
   assert.equal(S.fareAreaAt(r.stops[1]), undefined, 'evicted tiles cannot set a fare');
-  const { api } = world({ service: () => S });
+  const { api } = world({ service: () => null, fareAreaAt: S.fareAreaAt });
   assert.equal(api.fareAreaAt({ x: 126796.6, z: 17645.4 }), '강원|평창군');
   assert.equal(api.fareAreaAt({ x: 126801.6, z: 17645.4, name: '주진2리' }), '강원|평창군');
   assert.equal(api.fareAreaAt({ x: 126801.7, z: 17645.4, name: '주진2리' }), undefined);

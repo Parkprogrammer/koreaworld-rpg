@@ -448,8 +448,13 @@ export function createBusBoarding(c) {
     const to = goal(bus), service = c.service?.(), r = service?.of(bus);
     const coach = to ? quote(r?.kind, to.km, to.name, r?.from) : null;
     if (!isCoach(bus) && bus.edge?.kr) {
-      const stop = service?.boardingStop?.(bus) ?? c.routes()[bus.krt]?.fareStops?.get(bus.edge);
+      const stop = service?.boardingStop?.(bus);
       if (stop?.fareArea) return I.busEnter(c.no(bus), active, coach, stop);
+      const source = c.regionalStop?.(bus.edge);
+      if (source) {
+        const fareArea = source.fareArea ?? c.fareAreaAt?.(source);
+        if (fareArea) return I.busEnter(c.no(bus), active, coach, { x: source.x, z: source.z, fareArea });
+      }
     }
     return I.busEnter(c.no(bus), active, coach);
   };
@@ -631,7 +636,7 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
 
   return {
     frame, open, leave, press, wait, ring, board, skip, fly, get places() { return priced(); },
-    fareAreaAt: stop => c.service?.()?.fareAreaAt?.(stop),
+    fareAreaAt: c.fareAreaAt ?? (stop => c.service?.()?.fareAreaAt?.(stop)),
     /** 같은 채널의 다른 플레이어와 같은 버스를 본다. kit: ./shared-bus.js (online/univ-online.js가 함께하기를 켰을 때만 받는다) */
     share: kit => SB ||= kit.createSharedBus(c), shared: ag => SB?.begin(ag) || null,
     /** 걷지 않고 바로 타기 (점검용) */
