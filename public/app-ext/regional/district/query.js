@@ -1,6 +1,6 @@
 import { compact, districtLeaves, initialKey, initialPrefix, MAX_PAGES, namePlan } from '../indexing.js';
 import { loadIndex, loadPage, lookup } from '../lookup.js';
-import { labels } from '../place.js';
+import { englishLandmark, labels } from '../place.js';
 import { batch, checkedDistrict, openDirectory, turn } from './directory.js';
 
 // Reuse the same spellings across all the districts in a province. Only
@@ -377,17 +377,21 @@ export function areaPrefix(index, text, romanize, initials = false) {
 const aliases = { 초교: '초등학교', 고교: '고등학교', 터미날: '터미널', apt: '아파트' };
 function spelling(index, options, get) {
   const { query, nameWindow } = options;
-  if (!query || !/초교|고교|터미날|apt/i.test(query) || !/[가-힣]/.test(query) ||
-      nameWindow?.page || (nameWindow?.score !== undefined && !nameWindow.alias)) {
+  if (!query || nameWindow?.page || (nameWindow?.score !== undefined && !nameWindow.alias)) {
     return lookup(index, options, get);
   }
+  if (/^[a-z0-9]/i.test(query) && query.includes(' ')) {
+    const landmark = englishLandmark(query, options.romanize);
+    if (landmark) return tryAlias(index, options, get, compact(landmark), index.en);
+  }
+  if (!/초교|고교|터미날|apt/i.test(query) || !/[가-힣]/.test(query)) return lookup(index, options, get);
   const key = compact(query);
   const expanded = key.replace(/(초교|고교|터미날)|(^|[^a-z])apt(?![a-z])/, (_, ko, before) =>
     ko ? aliases[ko] : before + aliases.apt);
   return expanded === key ? lookup(index, options, get) : tryAlias(index, options, get, expanded);
 }
 
-async function tryAlias(index, options, get, expanded) {
+async function tryAlias(index, options, get, expanded, ranges = index.ko) {
   let hash, leaf;
   // Compact aliases omit the consonant suffix, so use only the literal range.
   if (/[ㄱ-ㅎᄀ-ᄒ]\s*$/.test(options.query)) return lookup(index, options, get);
@@ -399,8 +403,8 @@ async function tryAlias(index, options, get, expanded) {
       return leaf;
     });
     if (literal.rows.length || literal.partial || literal.count !== 1) return literal;
-    const pages = namePlan(index.ko, expanded);
-    if (pages.length !== 1 || index.ko[pages[0].page].at(-1) !== hash) return literal;
+    const pages = namePlan(ranges, expanded);
+    if (pages.length !== 1 || ranges[pages[0].page].at(-1) !== hash) return literal;
   }
   const result = await lookup(index, { ...options, query: expanded }, leaf ? () => leaf : get);
   if (result.next) result.next.alias = true;
