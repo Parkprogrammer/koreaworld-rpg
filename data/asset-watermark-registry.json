@@ -10720,40 +10720,28 @@
     {
       "path": "models/heroes/cablecar-chuncheon-samaksan.glb",
       "watermarkId": "models/heroes/cablecar-chuncheon-samaksan.glb",
-      "sha256": "ddfcc5b3da2244adc9178a262c059b4e168d9d5d972eeb356e6bd2aa1edb83a0",
-      "bytes": 189648,
+      "sha256": "0cd54e65cc72a47c5c0ba467cea19aade50ad3f2f9e3594590d8dbe5308d586b",
+      "bytes": 390996,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 635,
-      "matchedBits": 591,
-      "matchRate": 0.930709,
-      "zScore": 21.707,
-      "tris": 4876,
+      "geomBits": 1364,
+      "matchedBits": 1309,
+      "matchRate": 0.959677,
+      "zScore": 33.954,
+      "tris": 8620,
       "quantTransforms": [
         {
           "s": [
-            0.004247748644768811,
-            0.004247748644768811,
-            0.004247748644768811
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
-            -0.23992919921875,
-            12.217405319213867,
-            115.81765174865723
-          ]
-        },
-        {
-          "s": [
-            0.0006991873568355188,
-            0.0006991873568355188,
-            0.0006991873568355188
-          ],
-          "t": [
-            -12.710272312164307,
-            9.285000041127205,
-            -1.4057235717773438
+            0,
+            0,
+            0
           ]
         }
       ]
