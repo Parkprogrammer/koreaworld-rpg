@@ -23,12 +23,16 @@ export function lakeAt(scene, x, z) {
   tilesOf(scene)?.children.forEach(o => { if (o.name === 'water') look(o); });
   return level;
 }
-let tiles = null;
-/** The group of the ground tiles. Found once: it stays for the whole game */
+// Each streamer adds its own tile group to its scene. A retired scene
+// must not supply lake heights to a later game or be pinned by the cache.
+const tileGroups = new WeakMap();
 function tilesOf(scene) {
-  if (tiles?.parent) return tiles;
-  tiles = null;
+  const cached = tileGroups.get(scene);
+  if (cached?.parent === scene) return cached;
+  if (cached) tileGroups.delete(scene);
+  let tiles = null;
   scene.traverse?.(o => { if (!tiles && o.name === 'water' && o.isMesh) tiles = o.parent; });
+  if (tiles) tileGroups.set(scene, tiles);
   return tiles;
 }
 

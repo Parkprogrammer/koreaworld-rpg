@@ -34,15 +34,44 @@ export function encodeTowns(towns) {
   });
 }
 
-function decode([name, x, z, numbers]) {
+function decode([name, x, z, numbers], start = 0, end = numbers.length) {
   const [sido, county, town] = name.split('|');
   const district = county.split(' ')[0];
   const places = [];
-  for (let i = 0; i < numbers.length; i += 3) {
+  for (let i = start; i < end; i += 3) {
     const role = ROLES[Math.floor(numbers[i + 2] / STEPS)];
     places.push({ x: x + numbers[i], z: z + numbers[i + 1], yaw: numbers[i + 2] % STEPS / STEPS * TURN, role: role.id, r: role.r, sido, county: district, town });
   }
   return places;
+}
+
+// The live game keeps only 32 decoded groups. Release the JSON arrays between
+// visits, retaining each name, the metre coordinates and the signed offsets.
+// The coverage test checks the on-disk values against the packed widths.
+function packedReader(rows, size) {
+  const names = new Array(rows.length);
+  const centres = new Int32Array(rows.length * 3 + 1);
+  const steps = new Int16Array(size);
+  let offset = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i], at = i * 3;
+    names[i] = row[0];
+    centres[at] = offset;
+    centres[at + 1] = row[1];
+    centres[at + 2] = row[2];
+    steps.set(row[3], offset);
+    offset += row[3].length;
+  }
+  centres[rows.length * 3] = offset;
+  const get = i => {
+    const at = i * 3;
+    return decode([names[i], centres[at + 1], centres[at + 2], steps], centres[at], centres[at + 3]);
+  };
+  return { get, x: i => centres[i * 3 + 1], z: i => centres[i * 3 + 2] };
+}
+
+function directReader(rows) {
+  return { get: i => decode(rows[i]), x: i => rows[i][1], z: i => rows[i][2] };
 }
 
 /** Leave the terrain survey compact until the player approaches a town. */
@@ -62,8 +91,8 @@ export function createPlaces(rows, limit = Infinity) {
     widest = Math.max(widest, span);
     count += numbers.length / 3;
   }
-  const index = pointIndex(rows.length, AREA, i => rows[i][1], i => rows[i][2],
-    i => decode(rows[i]), limit);
+  const reader = Number.isFinite(limit) ? packedReader(rows, count * 3) : directReader(rows);
+  const index = pointIndex(rows.length, AREA, reader.x, reader.z, reader.get, limit);
   return {
     count,
     clear: index.clear, retained: index.retained,
@@ -73,8 +102,8 @@ export function createPlaces(rows, limit = Infinity) {
       for (let i = Math.floor((x - far) / AREA); i <= Math.floor((x + far) / AREA); i++) {
         for (let j = Math.floor((z - far) / AREA); j <= Math.floor((z + far) / AREA); j++) {
           for (let n = index.first(i, j); n >= 0; n = index.next(n)) {
-            const row = rows[n], bound = r + spans[n];
-            if (Math.abs(row[1] - x) > bound || Math.abs(row[2] - z) > bound) continue;
+            const bound = r + spans[n];
+            if (Math.abs(reader.x(n) - x) > bound || Math.abs(reader.z(n) - z) > bound) continue;
             const places = index.get(n);
             for (const p of places) {
               const dx = p.x - x, dz = p.z - z, reach = r + p.r;
