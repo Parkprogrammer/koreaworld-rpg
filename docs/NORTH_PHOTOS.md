@@ -1011,6 +1011,18 @@ The [August 2022 views in RFA](https://www.rfa.org/korean/in_focus/nk_nuclear_ta
 
 OpenStreetMap ways 157989423 and 103303977 and the Sentinel-2 dates above constrain the water line and road. The 40 m source grid left square pools in the sand. The [swimming photograph](https://www.snkpress.kr/news/articleView.html?idxno=2039) informed only the colours of the rings and parasols. The game interprets the blue roofs as open shelters. Their function, profile, seating, summer items, scalloped trim, slope and opening dates are estimates.
 
+<a id="sariwon-food"></a>
+
+### 사리원 민속거리의 지짐집과 장기판 / Pancakes and janggi on Sariwon Folk Street
+
+[음식점 창구](https://www.flickr.com/photos/zaruka/3994828751/)에서 흰 반소매 옷과 초록색 선을 두른 검은 앞치마, 파란 그릇 선반과 빨간 깔때기를 살폈다. [가게](https://www.flickr.com/photos/zaruka/3996155536/)와 [거리에서 장기 두는 모습](https://www.flickr.com/photos/zaruka/3996155856/)도 참고했다. [민속 안내 책자](https://bannedthought.net/Korea-DPRK/Art-Culture/UnderstandingKorea-07-Folklore-2017.pdf#page=76)에서 민속거리의 지짐과 떡, 장기 이야기를 확인했다.
+
+[2019년 사리원 장기판 사진](https://immanuel-kant-gymnasium.de/wp-content/uploads/2021/12/Schach-am-IKG-Teil-11.pdf#page=9)에는 밝은 돌탁자와 팔각 장기알, 소맷단의 단추 네 개와 원이 겹친 바닥 무늬가 보인다. 북한에는 [한글 장기알](https://www.rfa.org/korean/weekly_program/d1b5c77cbb38d654c0b0cc45/fe-hk-02122016134946.html)도 있지만 이 자리에는 사진에 보이는 붉고 검은 한자를 새겼다. 사진마다 장소와 시점이 다르다. 창구와 탁자를 처마 아래에 나란히 둔 배치, 치수, 장기 기물의 위치와 수순, 일하는 시간과 몸짓은 추정했다. 세 사람은 이 장면에서만 보인다.
+
+The serving hatch photograph shows a white short-sleeved shirt, a black apron with green piping, a blue rack and a red funnel. The shop and street photographs and the guide to folk customs informed the choice of foods and the outdoor game. The 2019 photograph shows a pale stone table, octagonal pieces, four cuff buttons and a pattern of interlocking circles in the paving. Some Korean sets use Hangul. Here the pieces carry the red and black Chinese characters visible in the photograph.
+
+The photographs show different places and dates. The arrangement of the hatch and table on one porch, dimensions, position and sequence of play, hours and gestures are estimates. The three people appear only in this scene.
+
 <a id="migok"></a>
 
 ### 사리원 미곡농장 / Migok Farm in Sariwon

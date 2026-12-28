@@ -174,6 +174,18 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/temporal-light.js') {
     // Fast flight blurs the finished picture the same way with and without the history.
     assert.deepEqual(imps, ['./rush-blur.js']);
+  } else if (f === 'public/app-ext/north-sariwon-ink.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-sariwon-counter.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-sariwon-ink.js']);
+  } else if (f === 'public/app-ext/north-sariwon-people.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
+  } else if (f === 'public/app-ext/north-sariwon-cook.js') {
+    assert.deepEqual(imps, ['./north-arm-poses.js', './north-moorings.js', './north-sariwon-people.js', './north-sariwon-counter.js']);
+  } else if (f === 'public/app-ext/north-sariwon-street.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-pedestrian.js', './north-sariwon-ink.js', './north-sariwon-counter.js', './north-sariwon-janggi.js', './north-sariwon-cook.js']);
+  } else if (f === 'public/app-ext/north-sariwon-janggi.js') {
+    assert.deepEqual(imps, ['./north-arm-poses.js', './north-moorings.js', './north-pedestrian.js', './north-sariwon-people.js', './north-sariwon-ink.js']);
   } else if (f === 'public/app-ext/north-hotel-guide.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-map-letters.js']);
     assert.equal(typeof (await import('../public/app-ext/north-map-letters.js')).caption, 'function');
