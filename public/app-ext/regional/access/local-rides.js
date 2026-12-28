@@ -89,10 +89,12 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
       !Array.isArray(tile.r) || tile.r.length > 640) throw Error('Invalid bus tile');
   // One short locator shared by the road pins. Never keep the tile itself.
   const source = tileKey && { bus: region + '/' + tileKey };
+  // Only route calls on the first leg count toward the returned mask (start 1, end 2).
+  let reached = 0;
   const left = leg(routes, tile.s.length);
   const right = next && leg(next.routes, tile.s.length);
   for (let i = 0; i < tile.s.length; i++) nearby(tile.s[i], a, b, next?.end, source, left, right, i);
-  let remaining = 10000, reached = 0;
+  let remaining = 10000;
   for (const row of tile.r) {
     if (!Array.isArray(row) || row.length !== 11 || !safe(row[0]) || !Array.isArray(row[10])) {
       throw Error('Invalid route record');
