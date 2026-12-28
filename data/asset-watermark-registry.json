@@ -19186,28 +19186,28 @@
     {
       "path": "models/heroes/culture-changwon-seongsan.glb",
       "watermarkId": "models/heroes/culture-changwon-seongsan.glb",
-      "sha256": "5b10f231eff925b010564343003bb3e87a7b6b920524da2da20f49ae924e568c",
-      "bytes": 178508,
+      "sha256": "5e53af9f8370dc167f410d2c5e7830fc543942705b71b61ff0f20bd54c7384c0",
+      "bytes": 478504,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 766,
-      "matchedBits": 706,
-      "matchRate": 0.921671,
-      "zScore": 23.3409,
-      "tris": 5014,
+      "geomBits": 1412,
+      "matchedBits": 1299,
+      "matchRate": 0.919972,
+      "zScore": 31.5622,
+      "tris": 10020,
       "quantTransforms": [
         {
           "s": [
-            0.001953125,
-            0.001953125,
-            0.001953125
+            0.002010943269905698,
+            0.002010943269905698,
+            0.002010943269905698
           ],
           "t": [
-            0,
-            0,
-            0
+            6.9140625,
+            11.150390625,
+            18.326171875
           ]
         }
       ]
@@ -19314,28 +19314,28 @@
     {
       "path": "models/heroes/culture-pohang-hall.glb",
       "watermarkId": "models/heroes/culture-pohang-hall.glb",
-      "sha256": "c69c97ecc90669a9979c113db4286aed1f35d0ca7e658a65dc5e8628c28fd697",
-      "bytes": 190308,
+      "sha256": "9dea1593b38e4b484cbf737a88ad1593ba800bd051f86c7b6c38a82ace79ac0e",
+      "bytes": 450408,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 703,
-      "matchedBits": 678,
-      "matchRate": 0.964438,
-      "zScore": 24.6284,
-      "tris": 5269,
+      "geomBits": 1580,
+      "matchedBits": 1568,
+      "matchRate": 0.992405,
+      "zScore": 39.1454,
+      "tris": 9891,
       "quantTransforms": [
         {
           "s": [
-            0.001953125,
-            0.001953125,
-            0.001953125
+            0.001522751546020303,
+            0.001522751546020303,
+            0.001522751546020303
           ],
           "t": [
-            0,
-            0,
-            0
+            -3.1659984588623047,
+            9.34000015258789,
+            0.2960014343261719
           ]
         }
       ]
@@ -32692,23 +32692,23 @@
     {
       "path": "models/heroes/gwangyang-jeonnam-art-museum.glb",
       "watermarkId": "models/heroes/gwangyang-jeonnam-art-museum.glb",
-      "sha256": "a484e0556d13fcc6c2def5b0d4cbe465d1b2c71c5593cf62edde94f7dd74702c",
-      "bytes": 187300,
+      "sha256": "c405d8196f3f41c00eb0233a27267bc63635b61a51639e964eb8f266c3efe49c",
+      "bytes": 460484,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 902,
-      "matchedBits": 894,
-      "matchRate": 0.991131,
-      "zScore": 29.5006,
-      "tris": 4939,
+      "geomBits": 1572,
+      "matchedBits": 1535,
+      "matchRate": 0.976463,
+      "zScore": 37.7821,
+      "tris": 9542,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
