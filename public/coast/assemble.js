@@ -17,6 +17,7 @@ function model(id) {
   if (id === 'jangtae') return import('./jangtae.js');
   if (id === 'darang') return import('./darang.js');
   if (id === 'sorae') return import('./sorae.js');
+  if (id === 'jangsa') return import('./jangsa.js');
   if (id === 'oido') return import('./oido.js');
   if (id === 'oryukdo') return import('./oryukdo.js');
   if (id === 'seuldo') return import('./seuldo.js');
@@ -67,10 +68,10 @@ export function surfaces(site, solids, axis) {
   return { walls, floors, axis };
 }
 
-// Only worker output which will never be installed or re-used. These
+// Only worker output which will never be installed or re-used. The mesh and any instance
 // buffers crossed together and belong exclusively to this packet.
 export function retire(data) {
-  for (const a of [data.pos, data.normals, data.colors, data.indices, data.finish, data.rock?.bins]) {
+  for (const a of [data.pos, data.normals, data.colors, data.indices, data.finish, data.rock?.bins, data.grove?.mats]) {
     if (a?.byteLength && a.buffer.byteLength === a.byteLength) a.buffer.transfer?.(0);
   }
 }
@@ -84,7 +85,7 @@ export async function assemble(kit, site, heights) {
     return h;
   }
   const feature = module.build({ ...context(site), THREE, height });
-  const { mesh, solids, axis, fill, datum } = feature;
+  const { mesh, solids, axis, fill, datum, grove } = feature;
   const { geometry, material, position } = mesh;
   try {
     const finish = feature.url ? await (await import('./placed-model.js')).place(THREE, feature) : undefined;
@@ -97,6 +98,10 @@ export async function assemble(kit, site, heights) {
     const buffers = [data.pos.buffer, data.normals.buffer, data.colors.buffer, data.indices.buffer];
     if (finish) buffers.push(finish.buffer);
     if (feature.rock) buffers.push(feature.rock.bins.buffer);
+    if (grove) {
+      data.grove = grove;
+      buffers.push(grove.mats.buffer);
+    }
     return give(data, buffers);
   } finally {
     geometry.dispose();

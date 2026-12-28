@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, unlinkSync } from 'node:fs';
+import { joinedTable } from './joined-ambiguity.mjs';
 import { districtDirectory } from './districts.mjs';
 import { loadAreas } from './areas.mjs';
 import { portal } from './portal.mjs';
@@ -9,10 +10,27 @@ import { stations } from './stations.mjs';
 import { attractions } from './attractions.mjs';
 import { nature } from './nature.mjs';
 import { culture } from './culture.mjs';
+import { venues } from './venues.mjs';
+import { leisure } from './leisure.mjs';
+import { collectLandmarks } from './shop-landmarks.mjs';
+import { fuelSigns } from './fuel-signs.mjs';
+import { grocers } from './grocers.mjs';
+import { collectTravelSigns, travelSigns } from './travel-signs.mjs';
+import { mills } from './mills.mjs';
+import { regionalSigns } from './signs.mjs';
 import { community } from './community.mjs';
 import { schools } from './schools.mjs';
 import { transit } from './transit.mjs';
-import { nameLeaves, spatialLeaves } from './partition.mjs';
+import { townServices } from './town-services.mjs';
+import { hamlets } from './hamlets.mjs';
+import { attachShoreStarts } from './attach-shore.mjs';
+import { attachGateStarts } from './gate-starts.mjs';
+import { landingRanges } from './landing-ranges.mjs';
+import { attachIslandStarts } from './island-starts.mjs';
+import { venueLeaves } from './venue-partition.mjs';
+import { localLeaves } from './local-partition.mjs';
+import { initialKey } from '../../public/app-ext/regional/indexing.js';
+import { nameLeaves, spatialLeaves, sortedLeaves } from './partition.mjs';
 
 const check = process.argv.includes('--check');
 const root = new URL('../../public/', import.meta.url);
@@ -35,8 +53,12 @@ function page(rows) {
   const hash = createHash('sha256').update(text).digest('hex').slice(0, 20);
   if (!hashes.has(hash)) {
     const file = hash + '.json';
-    // Keep unmodified, content-addressed leaves intact on incremental rebuilds.
-    if (check || !stale.has(file)) save(new URL(file, pages), text);
+    // A merge can leave conflict markers under a valid content-addressed
+    // filename. Preserve unchanged files, but repair damaged pages on rebuild.
+    const url = new URL(file, pages);
+    if (check || !stale.has(file) || readFileSync(url, 'utf8').replaceAll('\r\n', '\n') !== text) {
+      save(url, text);
+    }
     hashes.add(hash);
     stale.delete(hash + '.json');
     largest = Math.max(largest, Buffer.byteLength(text));
@@ -49,12 +71,23 @@ const directory = districtDirectory(areas.names);
 const groups = new Map();
 const sources = {};
 const seen = new Set();
-for (const provider of [nature, culture, schools, community, transit, portal, attractions, outdoors, stations, () => monuments(areas)]) {
+const millCandidates = [], fuelCandidates = [], groceryCandidates = [];
+const travel = { homestay: [], garage: [] };
+const shops = () => community(collectLandmarks(collectTravelSigns(regionalSigns(), travel),
+  millCandidates, fuelCandidates, groceryCandidates));
+for (const provider of [nature, culture, schools, shops, transit, portal, attractions, outdoors, stations,
+  () => monuments(areas), townServices, () => hamlets(groups), () => mills(millCandidates, groups),
+  () => fuelSigns(fuelCandidates, groups), () => leisure(groups, areas), () => venues(groups, areas),
+  () => grocers(groceryCandidates, groups), () => travelSigns(travel, groups)]) {
   for await (const { name, x, z, kind, source } of provider()) {
     if (!Number.isFinite(x) || !Number.isFinite(z) || !/^[a-z]+$/.test(kind) ||
         !name || name.length > 100 || /[<>\p{Cc}\p{Cf}]/u.test(name)) throw Error('Invalid ' + kind + ': ' + name);
-    if (sources[kind] && sources[kind] !== source) throw Error('Ambiguous source');
-    sources[kind] = source;
+    if ((kind === 'park' || kind === 'museum') && (source === 'wikidata' || source === 'dataPortal')) {
+      sources[kind] = 'wikidata+dataPortal';
+    } else {
+      if (sources[kind] && sources[kind] !== source) throw Error('Ambiguous source');
+      sources[kind] = source;
+    }
     const row = [name, Math.round(x), Math.round(z), kind];
     row.push(areas.at(row[1], row[2]));
     const key = JSON.stringify(row);
@@ -74,18 +107,30 @@ function index(partition, kind) {
   return keys.map((key, i) => [...key, files[i]]);
 }
 
+attachIslandStarts(groups.get('island'));
+attachShoreStarts(groups);
+attachGateStarts(groups.get('hamlet'), areas);
 const nearby = {};
 for (const [kind, rows] of groups) {
-  // Compare both median cuts for rural schools at the largest trip radius.
-  const radius = kind === 'school' ? 30000 : 0;
-  nearby[kind] = index(emit => spatialLeaves(rows, emit, radius), kind);
+  const local = ['bus', 'school', 'clinic', 'pharmacy', 'restroom'].includes(kind);
+  const split = kind === 'sport' || kind === 'civic' ? venueLeaves : spatialLeaves;
+  nearby[kind] = index(emit => local ? localLeaves(rows, emit, kind) : split(rows, emit), kind);
   console.log(kind, rows.length, sources[kind]);
 }
 const all = [...groups.values()].flat();
 const ko = index(emit => nameLeaves(all, false, emit));
 const en = index(emit => nameLeaves(all, true, emit));
-const catalog = encode({ version: 1, nearby, ko, en, sources, areas: areas.names, districts: directory.finish(page) });
-if (Buffer.byteLength(catalog) > 65536) throw Error('Regional catalog exceeds 64 KiB');
+const directoryRows = directory.finish(page);
+const joined = joinedTable(all, { nearby, areas: areas.names, districts: directoryRows });
+const catalog = encode({ version: 1, nearby, ko, en, joined, sources, areas: areas.names, districts: directoryRows,
+  landings: landingRanges(groups) });
+if (Buffer.byteLength(catalog) > 65536) throw Error('Regional catalog exceeds 64 KiB: ' + Buffer.byteLength(catalog));
+// No nearby boxes or Latin ranges transfer for consonant searches.
+const initials = index(emit => sortedLeaves(all, initialKey, emit));
+const districts = directoryRows.map(([province]) => [province]);
+const alternate = encode({ version: 1, initials, sources, areas: areas.names, districts });
+if (Buffer.byteLength(alternate) > 32768) throw Error('Initial index exceeds 32 KiB');
+save(new URL('app-ext/regional-initials.json', root), alternate);
 save(manifest, catalog);
 if (check && stale.size) throw Error('Unreferenced regional pages');
 for (const file of stale) unlinkSync(new URL(file, pages));

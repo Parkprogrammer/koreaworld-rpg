@@ -100,6 +100,12 @@ assert.deepEqual(nextTrials([1, 2, 3, 4], [], 2, [2, 4]), { trials: [[2, 4], [1,
 assert.deepEqual(nextTrials([1, 2, 3, 4, 5], [[3], [5]], 2, [2]), { trials: [[2], [3]], later: [[5]] }, 'the rest comes back by itself');
 assert.deepEqual(nextTrials([1, 2], [], 1, [2]), { trials: [[2]], later: [] });
 assert.deepEqual(nextTrials([2], [], 2, [2]).trials, [[2]]);
+// A long queue rides in groups of fifteen, first come first, and the second group behind the first
+{ const q = Array.from({ length: 40 }, (_, k) => k + 1), t = nextTrials(q, []);
+  assert.deepEqual(t.trials, [q.slice(0, 15), q.slice(15, 30)]); assert.deepEqual(t.later, [], 'those who wait are free to ride with newcomers');
+  assert.deepEqual(nextTrials(q, [[38, 39]]).trials, [q.slice(0, 15), [38, 39]], 'a group that failed before still gets its turn');
+  assert.deepEqual(nextTrials(q, [q.slice(0, 20)], 3).trials, [q.slice(20, 35), q.slice(0, 15), q.slice(15, 20)], 'a larger group that failed is cut as well');
+  assert.deepEqual(nextTrials(q, [], 2, [], 100).trials, [q]); }
 
 // The real loop with pretend PRs. A result is the list of PRs in it, a check takes some ticks, and time only moves when everybody waits.
 async function world({ arrive, takes = 10, behind = takes, breaks = () => false, leave = {}, names = true, urgent = [], leaving = () => false, broken = false }) {
@@ -336,6 +342,25 @@ try {
   const keyed = assemble(glsl, [s1, s2, s3, s4, s5, s6]);
   assert.deepEqual([keyed.aboard, keyed.later, keyed.alone].map(l => l.map(p => p.number)), [[20, 21, 24], [22, 23, 25], []]);
   assert.equal(git('show', keyed.tip + ':s.js'), shader('top one', 9, 'foot two').trim(), 'both changes, the name of the first aboard');
+  // Two distant insertions both increment the header by one. Git accepts that line once.
+  const registry = 'data/asset-watermark-registry.json';
+  const models = names => ({ [registry]: JSON.stringify({
+    totalAssets: names.length, layer2Assets: names.length, unitArchAssets: 0,
+    assets: [...names].map(path => ({ path, mode: 'layer1+layer2' })),
+  }, null, 2) + '\n' });
+  git('checkout', '-q', '--detach', old); mkdirSync('data', { recursive: true });
+  const origin = commit(models('bdfhjlnp'));
+  const left = commit(models('bdefhjlnp'));
+  git('checkout', '-q', '--detach', origin);
+  const right = commit(models('bdfhjlnop'));
+  const raw = git('merge-tree', '--write-tree', left, right);
+  assert.equal(JSON.parse(git('show', raw + ':' + registry)).totalAssets, 9);
+  const both = assemble(left, [{ number: 32, head: { sha: right, label: 'o:models' }, title: 'new' }]);
+  const want = models('bdefhjlnop')[registry].trim();
+  assert.equal(git('show', both.tip + ':' + registry), want);
+  execFileSync(process.execPath, [join(start, 'scripts/merge-main.mjs'), left]);
+  assert.equal(git('show', 'HEAD:' + registry), want);
+
   // The same new text from two PRs, on two lines git joins without a conflict, stays once. With another English text the second PR waits.
   assert.deepEqual(sayOnce('{\n "a": "1",\n "b": "2",\n "a": "1"\n}\n'), { text: '{\n "a": "1",\n "b": "2"\n}\n', clash: undefined });
   assert.equal(sayOnce('{\n "a": "1",\n "a": "2"\n}\n').clash, 'a');

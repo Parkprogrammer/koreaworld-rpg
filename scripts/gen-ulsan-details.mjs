@@ -16,7 +16,7 @@
  *  civic-ulsan-city-hall      footprint and 47.5 m from the map data. Estimated: massing above the plan, facade grid.
  *  station-ktx-ulsan          two floors, crane form: https://encykorea.aks.ac.kr/Article/E0081099 . Estimated: heights, roof curve.
  *  airport-ulsan-terminal     8,886 m2, December 1997: https://encykorea.aks.ac.kr/Article/E0068324 . Estimated: heights, facade, roof curve.
- *  civic-ulsan-ueco           place: https://www.ktriptips.com/kor/culture/2714152 . Estimated: heights, roof curve, facade, parking level, entrance place.
+ *  civic-ulsan-ueco           Korea Tourism Organization photos in the Blender source. Heights, roof, entrance and lights are estimates.
  *  arts-ulsan-culture         1,484 and 472 seat halls, central steps between two plazas (ko.wikipedia). Estimated: heights, roofs, facade, columns.
  *  terminal-ulsan             in use since January 2001 (ko.wikipedia). Estimated: facade, sign frame, bays and canopy.
  *  hospital-ulsan-univ        footprints and 34.5 m, 41 m from the map data. Estimated: floors, facade, canopy, helipad place, bridges.
@@ -27,10 +27,13 @@ import { createLeveled, exportLeveled } from './lib/leveled-kit.mjs';
 import { observatory } from './lib/ulsan/observatory.mjs';
 import { ganjeolgot, ulgi } from './lib/ulsan/lighthouses.mjs';
 import { munsu } from './lib/ulsan/munsu.mjs';
-import { cityHall } from './lib/ulsan/city-hall.mjs';
+import { cityHall, writeCityHall } from './lib/ulsan/city-hall.mjs';
 import { station } from './lib/ulsan/station.mjs';
 import { airport } from './lib/ulsan/airport.mjs';
 import { ueco } from './lib/ulsan/ueco.mjs';
+import { lightUeco } from './lib/ulsan/ueco-light.mjs';
+import { registerFiles } from './watermark-assets.mjs';
+import { writeUecoWalk } from './lib/ulsan/ueco-walk.mjs';
 import { arts } from './lib/ulsan/arts.mjs';
 import { terminal } from './lib/ulsan/bus-terminal.mjs';
 import { hospital } from './lib/ulsan/hospital.mjs';
@@ -42,7 +45,7 @@ const MODELS = {
   'ulsan-munsu-stadium': [munsu, { emissive: [1, .95, .82], seed: 12, flat: true, matte: { rough: .62 } }],
   'ulsan-ganjeolgot-lighthouse': [ganjeolgot, { emissive: [1, .86, .58], seed: 13 }],
   'ulsan-ulgi-lighthouse': [ulgi, { emissive: [1, .86, .58], seed: 14 }],
-  'civic-ulsan-city-hall': [cityHall, { emissive: [1, .87, .64], seed: 15, flat: true }],
+  'civic-ulsan-city-hall': [cityHall, { emissive: [1, .87, .64], seed: 15 }],
   'station-ktx-ulsan': [station, { emissive: [1, .9, .72], seed: 16, matte: { rough: .5 } }],
   'airport-ulsan-terminal': [airport, { emissive: [1, .9, .72], seed: 17, flat: true, matte: { rough: .55 } }],
   'civic-ulsan-ueco': [ueco, { emissive: [1, .9, .72], seed: 18, flat: true, matte: { rough: .5 } }],
@@ -57,5 +60,15 @@ const pick = process.argv.slice(2);
 for (const id of pick.length ? pick : Object.keys(MODELS)) {
   const [build, opts] = MODELS[id], L = createLeveled(opts);
   build(L);
-  console.log(JSON.stringify(await exportLeveled(L, id)));
+  if (id === 'civic-ulsan-city-hall') {
+    const result = await writeCityHall(L);
+    registerFiles(['public/models/heroes/'+id+'.glb']);
+    console.log(JSON.stringify(result));
+    continue;
+  }
+  console.log(JSON.stringify(await exportLeveled(L, id, { finish: id === 'civic-ulsan-ueco' ? lightUeco : undefined })));
+  if (id === 'civic-ulsan-ueco') {
+    writeUecoWalk();
+    registerFiles(['public/models/heroes/'+id+'.glb']);
+  }
 }
