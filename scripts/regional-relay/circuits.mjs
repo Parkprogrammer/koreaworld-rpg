@@ -1,16 +1,16 @@
 import { createHash } from 'node:crypto';
+import { identityPoint } from './identity.mjs';
 import { metres } from './districts.mjs';
 import { englishLabel, title } from './labels.mjs';
 
 const priority = ['post', 'county', 'city', 'town', 'pier', 'cooperative', 'clinic',
   'library', 'welfare', 'market', 'hall', 'safety', 'depot'];
 const pointOrder = (a, b) => a.lat - b.lat || a.lon - b.lon || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-const key = stop => [stop.name, stop.lat, stop.lon];
 
 // Identity depends on the itinerary, never its array position, nearby route
 // count, or the current English spelling. A changed itinerary gets a new ID.
 export function routeId(area, stops) {
-  const fingerprint = createHash('sha256').update(JSON.stringify(stops.map(key))).digest('hex');
+  const fingerprint = createHash('sha256').update(JSON.stringify(stops.map(stop => identityPoint(area.id,stop)))).digest('hex');
   return 'rel-' + area.id + '-' + fingerprint.slice(0, 12);
 }
 

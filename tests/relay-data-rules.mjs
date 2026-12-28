@@ -102,3 +102,14 @@ assert.throws(() => verifyStop([first[0], first[1], NaN, 128], area, lookup), /l
 assert.throws(() => verifyStop([first[0], 'Clinic', 37, 128], area, lookup), /role/);
 assert.throws(() => verifyStop(['우체국', '우체국', 37, 128], area, lookup));
 console.log('[PASS] Relay stop labels, identity, eligibility, grouping and separation');
+
+import { identityPoint } from '../scripts/regional-relay/identity.mjs';
+
+// Same label at another municipality or a materially different position
+// must not restore the old delivery. Keep the playable coordinate untouched.
+const pin = Object.freeze({name:'진천중학교',lat:36.8638,lon:127.44612});
+const anchor = ['진천중학교',36.863699,127.44612];
+assert.deepEqual(identityPoint('q50327',pin),anchor);
+assert.equal(identityPoint('other',pin)[1],pin.lat);
+assert.equal(identityPoint('q50327',{...pin,lat:36.865})[1],36.865);
+assert.equal(identityPoint('q50327',{...pin,name:'진천중학교앞'})[1],pin.lat);
