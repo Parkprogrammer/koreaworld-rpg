@@ -59,7 +59,7 @@ function routeCard(item,dialog,options,{pair,routes,reverse},filters,kinds) {
 }
 
 function renderArea(root,dialog,options,data,pinned,touring=false,menus={},signKinds) {
-  const kinds = signKinds ?? (touring ? tourCategories : categories);
+  const kinds = data.school ? {school:'학교 인근 정류장'} : signKinds ?? (touring ? tourCategories : categories);
   const form = element('form',root,null,'md-filters');
   form.onsubmit = e=>e.preventDefault();
   const query = element('input',form,null,'md-search');
@@ -84,7 +84,7 @@ function renderArea(root,dialog,options,data,pinned,touring=false,menus={},signK
   if (touring) exact.checked = exact.defaultChecked = exact.disabled = true;
   button(form,tr('검색 초기화'),()=>{ form.reset(); day.value=currentDay(); reviseHubs(); });
   const nav = element('div',root,null,'md-bar');
-  if (data.library) {
+  if (data.library || data.school) {
     category.remove();
     exact.parentElement.remove();
   }
@@ -164,23 +164,29 @@ export function openBusDirectory(options,onward) {
   if (!view) return;
   const {dialog,status,controller} = view;
   if (!onward) {
-    const open = button(dialog,tr('공공도서관 가는 버스'),async()=>{
-      open.disabled = true;
-      try {
-        const {openLibraries} = await import('./library-bus-directory.js');
-        if (!dialog.open) return;
-        // Let the old view cancel its fetch and release the modal before
-        // mounting a second one, including immediate keyboard navigation.
-        dialog.addEventListener('close',()=>{
-          openLibraries(options,renderArea,openConnectionDirectory,display);
-        },{once:true});
-        dialog.close();
-      } catch {
-        open.disabled = false;
-        open.textContent = tr('도서관 노선 다시 불러오기');
-      }
-    });
-    open.dataset.libraries = '';
+    const choices = element('div',dialog,null,'md-bar');
+    choices.style.flexWrap = 'wrap';
+    function directory(title,retry,load) {
+      const open = button(choices,tr(title),async()=>{
+        open.disabled = true;
+        try {
+          const show = await load();
+          if (!dialog.open) return;
+          // Let the previous modal release its data and cancel its request.
+          dialog.addEventListener('close',()=>show(options,renderArea,openConnectionDirectory,display),{once:true});
+          dialog.close();
+        } catch {
+          open.disabled = false;
+          open.textContent = tr(retry);
+        }
+      });
+      open.style.flex = '1 1 8rem';
+      return open;
+    }
+    directory('공공도서관 가는 버스','도서관 노선 다시 불러오기',
+      async()=>(await import('./library-bus-directory.js')).openLibraries).dataset.libraries = '';
+    directory('학교 인근 정류장','학교 인근 노선 다시 불러오기',
+      async()=>(await import('./school-bus-directory.js')).openSchools).dataset.schools = '';
   }
   dialog.style.overflowWrap = 'anywhere';
   const bar = element('div',dialog,null,'md-bar');
