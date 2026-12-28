@@ -80,15 +80,39 @@ async function getFile(name, signal) {
   return name.endsWith('.json') ? r.json() : new Uint8Array(await r.arrayBuffer());
 }
 
-/** Loads the themes one by one and hands each to add({ m, data, env }) */
+// Handle errors immediately even if the preceding theme is still loading.
+// A failed lookup is reported in order, or discarded if this visit ends.
+async function prepare(theme) {
+  try { return { module: await theme() }; }
+  catch (error) { return { error }; }
+}
+
+/** Register one theme at a time, importing at most one extra module ahead. */
 export async function loadCountry(env, add, failed, signal) {
   if (signal?.aborted) return;
-  const own = countryEnv(env, getFile, env.json('nature/farmland.json'));
+  const own = countryEnv(env, getFile, env.json('nature/farmland.json', signal));
+  // Keep scene-owned requests cancellable. Shared tide tables belong to
+  // other scenes too, so leave their lifetime with the original provider.
+  own.json = (name, request) => env.json(name, request ?? (name.startsWith('country/') ? signal : undefined));
   let outsideHome = false;
   signal?.addEventListener('abort', () => own.villages.away(), { once: true });
-  for (const theme of THEMES) {
+  let pending;
+  for (let i = 0; i < THEMES.length; i++) {
+    if (signal?.aborted) return;
     try {
-      const m = await theme();
+      let m;
+      if (i < 3) {
+        // Leave the network to the village, yards and fields on arrival.
+        m = await THEMES[i]();
+      } else {
+        // Import one dependency tree at a time. Overlap the next import
+        // with this theme's data, not its burst of JavaScript requests.
+        const result = await (pending || prepare(THEMES[i]));
+        if (signal?.aborted) return;
+        pending = i + 1 < THEMES.length ? prepare(THEMES[i + 1]) : null;
+        if ('error' in result) throw result.error;
+        m = result.module;
+      }
       if (signal?.aborted) return;
       const data = await m.load?.(own);
       if (signal?.aborted) return;
