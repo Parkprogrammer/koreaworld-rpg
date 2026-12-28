@@ -95,7 +95,8 @@ export function skate({ long, wide, seed, ramps }) {
     });
   }
   for (const [k, e] of [-1, 1].entries()) {
-    if (hash(seed, k, 54) < .5) still.push({ role: 'fan', u: (hash(seed, k, 55) - .5) * long * .6, v: e * (wide / 2 - .5), yaw: e > 0 ? PI : 0 });
+    const [u, v] = [(hash(seed, k, 55) - .5) * long * .6, e * (wide / 2 - .5)];
+    if (hash(seed, k, 54) < .5 && ramps.every(q => hypot(q.u - u, q.v - v) > q.r + .3)) still.push({ role: 'fan', u, v, yaw: e > 0 ? PI : 0 });
   }
   return { beat: 2.6, people, balls: [], still };
 }

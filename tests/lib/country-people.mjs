@@ -1,6 +1,7 @@
 // For tests/countryside-people.mjs: the pose of a person by the shader's own formulas, turned into JavaScript, what bodies have to keep to in it, and a game with
 // nothing in it but the people.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import * as SHIPPED from '../../src/three-ns.js';
 import { CHANNELS, FOOT, GROUND, HEAD, TALL, TOOL } from '../../public/countryside/people/body.js';
@@ -53,6 +54,15 @@ let date = 0;
 Object.defineProperty(globalThis.performance, 'now', { value: () => { now += .002; return now; }, configurable: true });
 Date.now = () => date;
 globalThis.document = { baseURI: 'http://localhost/' };
+/** Tiles of the grounds come from the files */
+globalThis.fetch = async url => {
+  try {
+    const bytes = await readFile(new URL('../../public' + new URL(url).pathname, import.meta.url));
+    return { ok: true, json: async () => JSON.parse(bytes), arrayBuffer: async () => new Uint8Array(bytes).buffer };
+  } catch {
+    return { ok: false, status: 404 };
+  }
+};
 /** Lets time go by */
 export const pass = ms => { now += ms; };
 
