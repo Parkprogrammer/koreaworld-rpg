@@ -20365,23 +20365,23 @@
     {
       "path": "models/heroes/daejeon-convention-center-2.glb",
       "watermarkId": "models/heroes/daejeon-convention-center-2.glb",
-      "sha256": "ff76d7a6f9cbf16dc4ef04ef44fb936a4c041a43c26d2d5ece73635a82057da6",
-      "bytes": 186140,
+      "sha256": "e7d5a303c3d37161d12c89697e5f66bbbcd969e8f0e3ef639ff4d3e7b7b2dc02",
+      "bytes": 403888,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 519,
-      "matchedBits": 500,
-      "matchRate": 0.963391,
-      "zScore": 21.1136,
-      "tris": 4268,
+      "geomBits": 1534,
+      "matchedBits": 1487,
+      "matchRate": 0.969361,
+      "zScore": 36.7663,
+      "tris": 8924,
       "quantTransforms": [
         {
           "s": [
-            0.005,
-            0.005,
-            0.005
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,

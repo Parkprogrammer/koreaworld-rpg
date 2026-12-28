@@ -167,16 +167,26 @@ export async function buildEntrances(b,d,gu,enGu) {
     throw Error(JSON.stringify(report));
   const name='대전컨벤션센터 제2전시장', en='Daejeon Convention Center Exhibition Hall 2';
   const lat=36.375329,lon=127.389482;
-  // Preserve the site, tree clearance and fallback datum. Only the fitted
-  // entry in landmarks-meta.json changes on register-bespoke.
+  // The yard generator limits tree circles to 60 m. Keep parking and its
+  // planting off the hall and the three walks to the kerb. Leave the
+  // neighbouring parking courts available. The paths are world metres.
+  const {origin:o}=JSON.parse(readFileSync(join(root,'public/chunks/manifest.json'),'utf8'));
+  const x=(lon-o.lon)*o.kx,z=(o.lat-lat)*o.kz;
+  const yards=doors.map(g=>{
+    const w=g.width, v={A:40,B:31.4,C:30.1}[g.name];
+    return [[-w,0],[w,0],[w,v],[-w,v]].map(([a,b])=>{
+      const [dx,dz]=front(g,a,b);
+      return [+(x+dx).toFixed(1),+(z+dz).toFixed(1)];
+    });
+  });
   const hero={id,name,gu,lat,lon,h:26.5,exclusionRadius:111,
     exclusionOutline:[[-70,-69],[33,-69],[33,-53],[46,-53],[45,7],[51,60],[53,85],[-70,85]],kr:1,est:1};
-  const entry={hero,demY:43.4,meta,treeClear:[lat,lon,114,'실제 건물 '+name],i18n:{[name]:en,[gu]:enGu}};
+  const entry={hero,demY:43.4,meta,openPlot:true,yards,treeClear:[lat,lon,114,'실제 건물 '+name],i18n:{[name]:en,[gu]:enGu}};
   const notes=[
     'Original KO-OP second hall on the mapped 16,239 m2 outline west of the first hall. Opened in 2022 on the former trade exhibition site. Two basement and three upper floors, 49,754 m2 of floor area.',
     'Korea Tourism Organization K-MICE, https://k-mice.visitkorea.or.kr/vr/sites/DCC.kto?lang=ko. Outdoor scenes 3243, 3245 and 3246 show gates A, B and C, level glazed thresholds, posts and projecting canopies. Scenes 3244 and 3241 distinguish the parking entry and the loading yard. Aerial scenes 3200, 3201 and 3203 establish orientation.',
     'Daejeon Convention Bureau https://www.daejeoncvb.kr/why-dj confirms the solar roof, sunken court and river gallery. The opening photos at https://www.hellodd.com/news/articleView.html?idxno=96439 show the metal doors and lobby. Day and night views at https://sbnnews.co.kr/mobile/article.html?no=100086 show the glazed corner and amber eaves.',
-    'Gate positions and bay dimensions, heights, back and roof services, the scaled Korean lettering, finishes and radiance are estimates. Paving slopes are fitted to the two game terrain layers. Exterior only. Original Blender geometry with procedural light maps. No photos, logos or event banners.',
+    'Gate positions and bay dimensions, heights, back and roof services, the scaled Korean lettering, finishes and radiance are estimates. Paving slopes are fitted to the two game terrain layers. The three approaches are fitted to the mapped kerbs. Exterior only. Original Blender geometry with procedural light maps. No photos, logos or event banners.',
   ].join(' ');
   const credit={id,kind:'landmark',name:en+' ('+name+')',files:[meta.glb],license:'CC-BY-SA-4.0',
     attribution:'KO-OP (yj-yu/koreaworld-rpg)',author:'yj-yu',ownWork:true,noBrands:true,aiAssisted:true,origin:[lon,lat],notes};

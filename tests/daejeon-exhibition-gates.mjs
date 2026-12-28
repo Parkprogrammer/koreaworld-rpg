@@ -10,6 +10,7 @@ import {PNG} from 'pngjs';
 import '../scripts/lib/world-static.mjs';
 import {verifyGlbBuffer} from '../scripts/lib/glb-watermark.mjs';
 import {id,A,B,C,doors,front,local,siteMeta,centres,gradeAt,postDepth} from '../scripts/regional-landmarks/chungcheong/exhibition-gates.mjs';
+import {LANDMARK_LAWNS} from '../public/props/landmark-lawns-data.js';
 import {ChunkCollider, sampleTri} from '../src/streamer.js';
 import {inPoly,segD} from '../scripts/lib/korea-cells.mjs';
 import {createWalking} from '../src/walking.js';
@@ -54,6 +55,22 @@ assert.ok(!files.length||files.length===2);
 // with both ends outside the square. Require a sidewalk start and space
 // for the complete player cylinder along each route to the gate.
 const streetStart=g=>g===A?40:g===B?31.4:30.1;
+// block-yards caps circular exclusions at 60 m. Test the actual published
+// pavement polygons, including the paths beyond the toes of all three ramps.
+const paved=LANDMARK_LAWNS.filter(poly=>poly.some((x,i)=>i%2===0&&Math.hypot(x-e.x,poly[i+1]-e.z)<120));
+const clear=(x,z)=>paved.some(poly=>inPoly(e.x+x,e.z+z,poly));
+for(const outline of site.coll.slice(0,2)) {
+  for(const [x,z] of outline.pts) assert.ok(clear(x,z),'parking under hall '+[x,z]);
+}
+for(const g of doors) {
+  for(const u of [-g.width+.2,0,g.width-.2]) {
+    for(let v=.2;v<streetStart(g)-.1;v+=.5) {
+      assert.ok(clear(...front(g,u,v)),'parking on gate approach '+[g.name,u,v]);
+    }
+  }
+}
+// Neither the adjoining parking area nor the first hall belongs to this building.
+assert.ok(!clear(70,45)&&!clear(122,0));
 let edges=[], buildings=[], checked=new Set();
 function sceneData(a) {
   checked.clear();
@@ -118,12 +135,15 @@ async function grade(i) {
 const path='public/models/heroes/daejeon-convention-center-2.glb';
 assert.equal('public/'+site.glb,path);
 const raw=readFileSync(path);
+const record=read('data/asset-watermark-registry.json').assets.find(row=>row.path===site.glb);
+assert.equal(record?.bytes,raw.length,'register the rebuilt model');
 for(const blind of [false,true]) assert.ok(verifyGlbBuffer(raw,{blind}).passed,'watermark');
 const doc=await new NodeIO().registerExtensions([KHRMeshQuantization]).readBinary(raw);
 const root=doc.getRoot(), [node]=root.listNodes(), [p]=node.getMesh().listPrimitives();
 assert.equal(root.listNodes().length,1);
 assert.equal(node.getMesh().listPrimitives().length,1);
 const {standardCount,detailWithin,everyDevice}=node.getExtras(), I=p.getIndices().getArray();
+assert.equal(record.tris,I.length/3);
 assert.ok(standardCount>0&&standardCount<I.length&&standardCount%3===0&&detailWithin>=242&&detailWithin<=278&&everyDevice);
 assert.ok(standardCount/3<=4268&&I.length/3<=4268+6000&&raw.length<600000);
 const P=p.getAttribute('POSITION'), matrix=new Matrix4().fromArray(node.getWorldMatrix());
