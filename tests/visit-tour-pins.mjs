@@ -221,3 +221,45 @@ test('revisits offer directions without repeating a reward or its save', async t
   assert.equal(map.dest, null);
   tour.dispose();
 });
+
+test('do not release a borrowed destination at an unplaced or covered post', async t => {
+  cardStub(t);
+  for (const situation of ['waiting', 'occupied', 'different floor']) {
+    const { enter, press, map, kit, P } = visit('silla');
+    const before = map.dest = map.phoneGoal = { x: 500, z: 300 };
+    let last;
+    kit.props = { add(s) { last = s; }, remove() {} };
+    const tour = enter();
+    await press(tour, tour.stops[0]);
+    const pin = map.dest;
+    const post = tour.stops.find(s => s.name === pin.label);
+    const { x, z } = pin;
+    assert.equal(post.y, null);
+    if (situation === 'waiting') kit.place = () => null;
+    else {
+      Object.assign(P, { x: x + 50, z });
+      tour.step();
+      assert.equal(post.y, 0);
+      if (situation === 'occupied')
+        kit.G.streamer.collider.hits = q => q.x === x && q.z === z;
+      else P.y = 5;
+    }
+    Object.assign(P, { x, z: z + 8 });
+    tour.step();
+    assert.equal(map.dest, pin, situation);
+    if (situation === 'occupied') last.redo();
+    delete kit.G.streamer.collider.hits;
+    kit.place = (x, z) => ({ x: x + 21, y: 0, z });
+    if (situation !== 'different floor') {
+      tour.step();
+      assert.equal(post.x, x + 21);
+      assert.equal(pin.x, post.x);
+      assert.equal(map.dest, pin);
+    }
+    Object.assign(P, { x: post.x, y: 0, z: post.z + .62 });
+    tour.step();
+    assert.equal(map.dest, before);
+    assert.equal(tour.info().n, 1);
+    tour.dispose();
+  }
+});

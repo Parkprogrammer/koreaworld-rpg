@@ -14,7 +14,10 @@ export function createTour(kit, site, id) {
     // A distant post is placed on free ground only when its street loads.
     pin.marker.x = target.x;
     pin.marker.z = target.z;
-    if (kit.away(target) < 12) clear();
+    // The district's prop pass can still move the post when this tile
+    // finishes loading. Wait until its own floor is reachable.
+    if (target.y != null && kit.away(target) < 12 && Math.abs(P.y - target.y) <= 1.2 &&
+        !G.streamer.collider.hits?.(target, .12)) clear();
   }
   function guide() {
     const n = nextStop(stops, got(), P.x, P.z), m = G.map;
