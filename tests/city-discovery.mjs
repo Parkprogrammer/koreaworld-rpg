@@ -107,7 +107,12 @@ for (const city of fresh().cities) for (const p of [...city.spots, ...city.food]
 }
 
 // 3. UI 모듈: DOM, localStorage 흉내
-const mem = new Map(), toasts = [], el = () => ({ classList: { add() {}, remove() {} }, setAttribute() {}, style: {}, innerHTML: '' });
+const mem = new Map(), toasts = [];
+function el() {
+  const names = new Set();
+  const classList = { add: name => names.add(name), remove: name => names.delete(name), contains: name => names.has(name) };
+  return { classList, setAttribute() {}, style: {}, innerHTML: '' };
+}
 globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
 globalThis.document = { createElement: el, head: { appendChild() {} }, body: { appendChild() {} } };
 const { createCityDiscovery, STORE_KEY, REWARD } = await import('../public/journey/city-discovery.js');
@@ -212,6 +217,61 @@ cd.tick(busanC.spots[0].x, busanC.spots[0].z); const hv = cd.hint(); assert.ok(!
   G7.st.tpFrom = [0, 0, performance.now()]; const n8 = paid7.length;
   cd7.tick(0, 0); const e8 = cd7.tick(c8.regions[0].x, c8.regions[0].z); assert.ok(e8.first, c8.id);
   assert.ok(paid7.length > n8, 'train arrival after a used search pays at once');
+}
+
+// The HUD and the 500 ms position poll see the same platform while a
+// train waits. Explore only after the player steps off, even in walk mode.
+{
+  mem.clear();
+  const intervals = [], native = globalThis.setInterval;
+  const G = { st: { mode: 'walk', pos: { x: 0, z: 0 }, metro: { ride: {} } } };
+  const notices = [];
+  let game;
+  try {
+    globalThis.setInterval = (fn, ms) => { intervals.push({ fn, ms }); return { unref() {} }; };
+    game = createCityDiscovery({ G, toXZ, toast: m => notices.push(m) });
+  } finally {
+    globalThis.setInterval = native;
+  }
+  assert.equal(intervals.length, 1);
+  const { fn: poll, ms } = intervals[0];
+  assert.equal(ms, 500);
+  const station = name => game.rail.stations.find(s => s.name === name);
+  const via = station('제천'), stop = station('원주'), from = station('청량리');
+  G.st.tpFrom = [from.x, from.z, performance.now(), 'travel'];
+  for (const s of [via, stop]) {
+    G.st.pos = { x: s.x, z: s.z };
+    game.tick(s.x, s.z);
+    poll();
+  }
+  assert.equal(game.railSummary().got, 0);
+  assert.equal(game.core.stampCount(), 0);
+  assert.equal(game.trips.n, 0);
+  G.st.metro.ride = null;
+  poll();
+  game.tick(stop.x, stop.z);
+  assert.equal(game.railSummary().got, 1);
+  assert.equal(game.railLog.n, 0, 'boarding must consume a recent teleport');
+  assert.equal(notices.filter(m => m.includes('철도 여행자 도장: 원주')).length, 1);
+  const saved = JSON.parse(mem.get(STORE_KEY));
+  assert.ok(saved.rail['원주'] && !saved.rail['제천']);
+
+  // Yeonsan also has a local discovery outside the station.
+  const transfer = game.metro.stations.find(s => s.id === 'busan/연산');
+  const [x, z] = transfer.ent[0];
+  G.st.metro.ride = {};
+  G.st.pos = { x, z };
+  poll();
+  assert.ok(!game.metro.saved[transfer.id] && !game.legends.saved['busan-yeonsan']);
+  G.st.metro.ride = null;
+  poll();
+  assert.ok(game.metro.saved[transfer.id] && game.legends.saved['busan-yeonsan']);
+  for (const kind of ['spawn', 'search']) {
+    G.st.tpFrom = [from.x, from.z, performance.now(), kind];
+    assert.ok(!game.checkRail(via.x, via.z), kind);
+    assert.equal(game.railLog.n, 0, kind);
+  }
+  assert.ok(game.rail.saved['제천'], 'visiting a station and taking a train are separate');
 }
 
 // 새 클라이언트: main.js 가 내린 순간 tpFrom[3]='search' 를 적는다. 지도를 늦게 받아도 같은 판정으로 미룬다
