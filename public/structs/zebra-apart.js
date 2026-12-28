@@ -6,17 +6,26 @@ const {abs,floor,min,max}=Math;
 const DEPTH=1.8, STEP=.25, FAR=8, GAP=.4, HIT=.3;
 
 // How far two zebras (centre x z, across u v, half width w) reach into each other. Below zero they are apart.
+function axis(a,b,dx,dz,x,z) {
+  // Keep the projection sum in paint order, including near the gap limit.
+  const reach=abs(a.u*x+a.v*z)*a.w+abs(a.u*z-a.v*x)*DEPTH+
+              abs(b.u*x+b.v*z)*b.w+abs(b.u*z-b.v*x)*DEPTH;
+  return reach-abs(dx*x+dz*z);
+}
 export function overlap(a,b) {
   const dx=b.x-a.x,dz=b.z-a.z;
-  // Keep the summation order of the two projections on all four axes.
-  function reach(x,z) {
-    const span=abs(a.u*x+a.v*z)*a.w+abs(a.u*z-a.v*x)*DEPTH+
-      abs(b.u*x+b.v*z)*b.w+abs(b.u*z-b.v*x)*DEPTH;
-    return span-abs(dx*x+dz*z);
-  }
-  return min(reach(a.u,a.v),reach(-a.v,a.u),reach(b.u,b.v),reach(-b.v,b.u));
+  return min(axis(a,b,dx,dz,a.u,a.v),axis(a,b,dx,dz,-a.v,a.u),
+             axis(a,b,dx,dz,b.u,b.v),axis(a,b,dx,dz,-b.v,b.u));
 }
-const crossing=(a,b,limit)=>abs(a.y-b.y)<1.5 && abs(a.u*b.u+a.v*b.v)<.97 && overlap(a,b)>limit;
+
+// Most pairs on a tile are on different streets. Even rotated, a pad
+// fits inside a square of half-size w + DEPTH. Allow for the clearance
+// check too by expanding both half-extents of one rectangle by GAP.
+function close(a,b) {
+  const reach=abs(a.w)+abs(b.w)+2*(DEPTH+GAP);
+  return abs(a.x-b.x)<=reach && abs(a.z-b.z)<=reach && abs(a.y-b.y)<1.5;
+}
+const crossing=(a,b,limit)=>close(a,b) && abs(a.u*b.u+a.v*b.v)<.97 && overlap(a,b)>limit;
 
 // Pads of the worker, laid down as rows of 3 or 5 vertices, first those at the junction.
 function estimates({pos:p,uv,detail:d},first,end) {
@@ -119,8 +128,12 @@ export function separateZebras(road,first,end,cutEnd) {
     const height=pad.height||=faces(pad);
     for(let t=STEP;t<=FAR;t+=STEP) {
       const to=shifted(pad,t);
-      if(all.some(q=>q!==pad && !drop.has(q) && (crossing(to,q,-GAP) ||
-          abs(to.y-q.y)<1.5 && overlap(to,q)>max(0,overlap(pad,q)))))continue;
+      if(all.some(q=>{
+        if(q===pad || drop.has(q) || !close(to,q))return false;
+        const depth=overlap(to,q);
+        return abs(to.u*q.u+to.v*q.v)<.97 && depth>-GAP ||
+               depth>0 && depth>overlap(pad,q);
+      }))continue;
       const on=(u,v)=>height(to.x+u*pad.u+v*pad.s,to.z+u*pad.v+v*pad.c,to.y+v*pad.dy)!=null;
       if([-.85,0,.85].every(u=>on(u*pad.w,-DEPTH) && on(u*pad.w,DEPTH) && on(u*pad.w,pad.len-DEPTH)))return t;
     }

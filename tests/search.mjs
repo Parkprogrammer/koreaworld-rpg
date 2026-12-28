@@ -161,6 +161,10 @@ const {
     // Match the English name and romanized district in either order, even
     // when the nationwide directory arrives after the first query.
     const names = async q => (await mgr.suggest(q)).map(row => row[0]);
+    const yeosu = ['순천만 자연생태관', '순천만 국가정원 동문광장', '순천만국가정원 꿈의다리'];
+    assert.deepEqual(await names('RSU 여행'), yeosu);
+    assert.deepEqual(await names(' rsu  TRIP '), yeosu);
+    assert.equal(teleports.length, 0, 'previewing a regional trail does not move the player');
     assert.deepEqual(await names('Busan Beach'), []);
     map.pool.push(
       { n: '해운대해수욕장', s: '부산광역시', en: 'Haeundae Beach', c: 'p', x: 320000, z: 120000 },
@@ -563,6 +567,51 @@ const {
     assert.deepEqual(pinHistory[1], ['Map pin', '', 'p', 31, -91, '최근']);
     assert.equal(pinHistory.filter(row => row[0] === 'Map pin').length, 1);
     assert.equal(teleports.length, visits, 'recording a map click must not travel twice');
+    // The same itinerary must stay local even if typed on a filtered tab.
+    mgr.openModal('');
+    const station = makeEl('button');
+    station.dataset.t = 's';
+    rt.onclick({ target: station });
+    let directoryRequests = 0;
+    map.destinations = () => { directoryRequests++; };
+    inp.value = 'rsu trip';
+    inp.oninput();
+    assert.ok(!ls.innerHTML.includes(yeosu[0]));
+    station.dataset.t = 'a';
+    rt.onclick({ target: station });
+    for (const label of yeosu) assert.ok(ls.innerHTML.includes(label));
+    assert.equal(teleports.length, visits);
+    await mgr.teleportByInput('RSU 여행');
+    assert.equal(teleports.at(-1).label, yeosu[0]);
+    assert.equal(directoryRequests, 0);
+    delete map.destinations;
+
+    // Let init() import the same journey rows as the browser. No preloaded
+    // catalogue: a direct query must wait for the first asynchronous import.
+    document.baseURI = new URL('../public/', import.meta.url).href;
+    const meals = createSearchManager({
+      manifest, st, bridges: [], map: { pool: [] }, onToast() {},
+      teleport: async (x, z, label, a, o, options) => { teleports.push({ x, z, label, options }); },
+    });
+    const { regionalMeals } = await import('../public/journey/food-data.js');
+    for (const [, market, la, lo, dish] of regionalMeals()) {
+      const result = await meals.teleportByInput(dish);
+      assert.ok(result.ok, dish);
+      const dest = teleports.at(-1);
+      assert.equal(dest.label, dish);
+      assert.ok(dest.options.search);
+      assert.deepEqual([dest.x, dest.z], [(lo - lon) * kx, (lat - la) * kz], market);
+    }
+    const previousWindow = globalThis.window;
+    try {
+      globalThis.window = { __i18n: { en: text => en[text] } };
+      const result = await meals.teleportByInput('Hallabong juice');
+      assert.ok(result.ok);
+      assert.equal(teleports.at(-1).label, '한라봉주스');
+    } finally {
+      if (previousWindow === undefined) delete globalThis.window;
+      else globalThis.window = previousWindow;
+    }
     console.log('[PASS] Walking photo spots, crossing cancellation and recent views');
     console.log('[PASS] Empty input, Korean composition, preview, picker, travel and recents');
 

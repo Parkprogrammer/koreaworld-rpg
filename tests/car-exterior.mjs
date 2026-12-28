@@ -92,10 +92,8 @@ setPlateFinish(undefined);
 assert.ok(metal > 5000, 'bright trim found');
 
 // The production plugin trims GLSL literals, including trailing newlines. Keep directives on their own lines.
-const base = new URL('../src/fleet/exterior.js', import.meta.url);
-const src = fs.readFileSync(base, 'utf8');
-const code = (minifyGLSLInCode(src) || src).replace(/from '([.][^']+)'/g, (_, path) =>
-  'from ' + JSON.stringify(new URL(path, base).href));
+const src = fs.readFileSync(new URL('../src/fleet/exterior.js', import.meta.url), 'utf8');
+const code = (minifyGLSLInCode(src) || src).replace(/ from '(\.[^']+)'/g, (_, f) => ' from ' + JSON.stringify(new URL(f, new URL('../src/fleet/', import.meta.url)).href));
 const built = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 const g = create('sedan_c').getObjectByName('body').geometry;
 for (const part of [null, { n: 'body' }]) {

@@ -70,6 +70,27 @@ const held = a => !!(a.carry || a.bagHand);
 // 데이터: public/data/npc/places.json (scripts/bake-npc-places.mjs). 시간대 규칙은 추정이다.
 const { floor, PI, sin, cos, atan2, max, min } = Math;
 
+// Queue members already point to their own stop. Check the actual
+// position, not the intended slot: someone approaching is still in rain.
+export function underBusRoof(a, seoul) {
+  if (a.gaitMode > 0 || a.sit) return false;
+  const q = a._rd === 10 && a.st?.qk;
+  if (q && q.roof !== undefined) {
+    if (q.roof === 2) return false; // signpost
+    const dx = a.x - q.x, dz = a.z - q.z;
+    const u = Math.abs(dx * q.ux + dz * q.uz), v = dz * q.ux - dx * q.uz;
+    if (q.roof === 1) return u < 1.95 && Math.abs(v) < 1.1;
+    if (q.roof === 3) return u < 1.75 && Math.abs(v - .05) < .59;
+    return u < 3.9 && Math.abs(v + .1) < .95;
+  }
+  if (seoul) for (const r of seoul) {
+    const dx = a.x - r.x, dz = a.z - r.z;
+    if (dx * dx + dz * dz > 25) continue;
+    if (Math.abs(dx * r.tx + dz * r.tz) < 3.9 && Math.abs(dz * r.tx - dx * r.tz + .1) < .95) return true;
+  }
+  return false;
+}
+
 // The anchor is the centre of the slats. Walk to the space in front
 // instead. Reuse the same safe path in reverse when rejoining the street.
 // Only tested on choosing a seat (within seven metres), never on patrol.
@@ -355,7 +376,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   // [BLDG-B] the named meshes (benches, vending machines, bus stops) are looked up once and kept while they are still in the scene: a
   // whole-scene name search per call, several calls per frame, was about 2 % of the world step (perf check 1212). A missing or
   // removed mesh is searched again on the next call.
-  const vendors = [...P.vd, ['myeongdong-central', 0, -1.12, 0]];
+  const vendors = [...P.vd, ['myeongdong-central', 0, -1.12, 0], ['street-stall-sellers', 0, 0, 0]]; // the last: open street stalls, at the seller's own place (props-ext/stall-field.js)
   const named = new Map(), inScene = o => { while (o && o !== scene) o = o.parent; return !!o; };
   const byName = name => { let m = named.get(name); if (!m || !inScene(m)) { m = scene.getObjectByName(name); if (m) named.set(name, m); else named.delete(name); } return m; };
   const inst = (name, px, pz, r, cb) => {
@@ -568,10 +589,10 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       if (!lunarOff) for (const [nm, ox, oz, dy] of vendors) inst(nm, px, pz, K.vendR, (e, o, i) => {
         const central = nm === 'myeongdong-central', market = nm === 'market-stall-awning' || central;
         const cx = e[o + 12], cz = e[o + 14], sx = e[o + 8], sz = e[o + 10];
-        if (!(market && shopHours.streetStallOpen ? shopHours.streetStallOpen(cx, cz, h, t) : regular)) return;
+        if (!(market && shopHours.streetStallOpen ? shopHours.streetStallOpen(cx, cz, h, t) : regular || nm === 'street-stall-sellers')) return;
         const id = central ? vendorKey(cx,cz) : 'vd:' + nm + i;
         const q = hs(id), x = cx + e[o] * ox + sx * oz, z = cz + e[o + 2] * ox + sz * oz;
-        const vendor = { i:id, a:ar[[4, 8, 7, 1][q % 4]], x, z, y:atan2(sx,sz) + dy, ac:'work_focus', ph:0 };
+        const vendor = { i:id, a:ar[[nm === 'street-stall-sellers' ? 0 : 4, 8, 7, 1][q % 4]], x, z, y:atan2(sx,sz) + dy, ac:'work_focus', ph:0 };
         if (!central) return out.push(vendor);
         // 명동8길은 매대 앞이 보도이고 뒤편 일자리는 보도 밖일 수 있다.
         // 상인만 지상 빈터를 허용하며 매대, 건물, 지하철 출구는 양쪽 모두 피한다.
@@ -844,8 +865,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const sun = !rain && ps && !a.strl && !a.trl && !a.sit && !a.stall && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
         const shared = rain && a.sharedCanopy?.weight > 0 && a.sharedCanopy;
         const underAwning = a.stall && a._cid === a.stall;
-        // 버스 정류장 지붕 아래 서 있으면 우산을 접는다 (서울 쉘터 7.9 x 1.9 m 지붕, src/props/bus-stops.js xsS. 지나가는 사람은 그대로 쓴다)
-        const xs = rain && !(a.gaitMode > 0) && !a.sit && scene.userData?.xsS, underRoof = !!xs && xs.some(r => { const dx = a.x - r.x, dz = a.z - r.z; if (dx * dx + dz * dz > 25) return false; const u = dx * r.tx + dz * r.tz, v = dz * r.tx - dx * r.tz + .1; return Math.abs(u) < 3.9 && Math.abs(v) < .95; });
+        const underRoof = rain && underBusRoof(a, scene.userData?.xsS);
         const open=shared || a.passGrip || !underRoof && (rain && (q >>> 5) % 100 < ub || sun || sn && q % 100 < SNOW_UMB && !a._cid?.startsWith('sn:'));
         // Changing weather can interrupt the fold. Reverse from the current
         // phase, but never borrow a chair pose or a two-person exchange.

@@ -1,13 +1,14 @@
 // 버스 기사 근무(번들 밖, jobs/duty.js가 부른다): 실제 노선의 정류장을 차례로 돌며 손님을 태우고 내려 준다.
 // 정류장의 자리와 차례는 교통이 쓰는 실제 노선 자료(traffic-ext/bus-service.js)에서 온다. 노선 자료가 없는 곳에서는 가까운 정류소를 이어 돈다(추정).
-// 기다리는 사람 수, 타고 내리는 시간, 보수는 놀이를 위한 추정이다. 손님은 차 안에 따로 보이지 않는다(단순화).
+// 기다리는 사람 수, 타고 내리는 시간은 놀이를 위한 추정이다. 손님은 차 안에 따로 보이지 않는다(단순화).
 import { createCrew } from '../traffic-ext/emergency-crew.js';
 import { citizenWear } from '../npc/citizen-double.js';
 import { crew as uniform } from './wear.js';
 import { rng } from './roles.js';
+import { worth, SEC } from './pay.js';
 
 const { sin, cos, hypot, max, abs } = Math, G = () => globalThis.__game;
-export const RUN = 5, REACH = 17, SLOW = .6, PAY = 18000, FAR = 1800; // 한 번 운행의 정류장 수, 서야 하는 거리(m), 멈춘 속도(m/s), 보수(추정), 다음 정류장까지의 가장 먼 거리(m)
+export const RUN = 5, REACH = 17, SLOW = .6, FAR = 1800; // 한 번 운행의 정류장 수, 서야 하는 거리(m), 멈춘 속도(m/s), 다음 정류장까지의 가장 먼 거리(m)
 /** 노선 하나에서 여기부터 이어서 설 정류장들. stops [{ name, x, z, i }] */
 export function nextStops(stops, x, z, n = RUN) {
   const S = [...stops].sort((a, b) => a.i - b.i); let k = -1, d = Infinity; S.forEach((s, i) => { const q = hypot(s.x - x, s.z - z); if (q < d) { d = q; k = i; } });
@@ -31,7 +32,7 @@ export function create(c, D) {
     all.sort((a, b) => a.w - b.w); let r = all[0];
     if (!r) { const S = (G()?.traffic?.graph?.busStops || []).filter(s => hypot(s.x - p.x, s.z - p.z) < 6000), list = []; let q = p; while (list.length < RUN && S.length) { S.sort((a, b) => hypot(a.x - q.x, a.z - q.z) - hypot(b.x - q.x, b.z - q.z)); q = S.shift(); list.push(q); } if (list.length > 1) r = { no: '', name: '', key: '', list }; }
     if (!r) return null; let list = r.list; if (after && list.length > 3 && hypot(list[0].x - after.x, list[0].z - after.z) < 60) list = list.slice(1);
-    return { key: r.key, no: r.no, name: r.name, list, k: 0, got: 0, miss: 0, on: 0, t: 0, near: Infinity, pass: null, roll: rng(`bus${++serial}|${r.key}`) };
+    return { key: r.key, no: r.no, name: r.name, list, k: 0, got: 0, sec: 0, miss: 0, on: 0, t: 0, near: Infinity, pass: null, roll: rng(`bus${++serial}|${r.key}`) };
   }
   const title = () => L.no ? `${L.no}번 ${L.name}` : L.name || '버스 운행';
   // 정류장에 서서 기다리는 사람들
@@ -44,13 +45,13 @@ export function create(c, D) {
   const clear = () => { for (const m of L?.pass || []) m.remove(); if (L) L.pass = null; };
   function leave(C, s) { for (let i = 0, n = Math.min(L.on, L.roll() * 3 | 0); i < n; i++) { const [x, z] = door(C, -.5 - i * .7), id = `bus-off-${serial}-${L.k}-${i}`, m = crew.add({ id, dress: citizenWear(id), x, z, y: c.surf(x, z, C.pos.y + 1), yaw: C.yaw, color: 0x5a6675 }), a = L.roll() * 6.28; m.go(s.x + sin(a) * 14, s.z + cos(a) * 14, { speed: 1.35 }); leavers.push({ m, t: 0 }); L.on--; } }
   function next(stopped) {
-    clear(); if (stopped) L.got++; else { L.miss++; D.say('정류장을 그냥 지나쳤습니다'); } L.k++; L.t = 0; L.near = Infinity; L.open = false;
+    clear(); if (stopped) { const s = L.list[L.k], b = L.list[L.k - 1]; L.got++; L.sec += SEC.bus(b ? hypot(s.x - b.x, s.z - b.z) : 0); } else { L.miss++; D.say('정류장을 그냥 지나쳤습니다'); } L.k++; L.t = 0; L.near = Infinity; L.open = false;
     if (L.k < L.list.length) return;
     const last = { ...L.list.at(-1), key: L.key }; settle(); L = plan(last);
   }
   function settle() { // 다닌 정류장만큼 받는다
-    const n = L.list.length, got = L.got, r = title(); clear(); L = null;
-    if (got) D.done({ base: Math.round(PAY * got / RUN / 100) * 100, xp: 40 * got, tip: got === n ? 3000 : 0, text: `🚌 ${r} 정류장 ${got}곳 운행` }); else D.lost('');
+    const n = L.list.length, got = L.got, base = worth('bus', L.sec), r = title(); clear(); L = null;
+    if (got) D.done({ base, xp: 40 * got, tip: got === n ? 1000 : 0, text: `🚌 ${r} 정류장 ${got}곳 운행` }); else D.lost('');
   }
   function other() { if (!L) return; const { key } = L; settle(); L = plan(null, key); } // 너무 멀거나 가기 싫은 노선은 바꾼다
   function rest() {

@@ -32,6 +32,7 @@ import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createSuitUp } from './suit-up.js';
 import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
 import { claimed } from './key-claims.js';
+import { frameLimit } from '../public/lib/frame-pacer.js';
 import { weakChip } from '../public/lib/weak-chip.js';
 import './ui/ui.css';
 import './ui/exploration.css';
@@ -411,8 +412,14 @@ const closeModals = all => {
   if (all) { R.racing?.handleKey('Escape'); fleet.garageOpen && fleet.toggleGarage(false); avatar.wardrobeOpen && avatar.toggleWardrobe(false); }
   else if (R.racing?.modalOpen) R.racing.toggleModal(false);
 };
+function cruiseAction() {
+  if (st.mode !== 'walk' || st.bike || traffic.riding || st.seat || anyOpen() || D.body.classList.contains('ui-modal')) return false;
+  const used=R.hw?.ride?.use(st, ensureQuests, toast);
+  if (used && trip.goal) trip.stop();
+  return used;
+}
 const kH = [
-  () => (R.npc?.open ? R.npc.closeDrawer() : R.interact?.use() || ensureNpc().then(n => n?.interactNearest())),
+  () => (R.npc?.open ? R.npc.closeDrawer() : cruiseAction() || R.interact?.use() || ensureNpc().then(n => n?.interactNearest())),
   () => { if (!coll.airport?.inside && R.cj?.nearCar && R.cj.f()) return; if (!exploration?.useNearby()) toggleCar(); } /* 차 빼앗기 안내가 떠 있으면 그것이 먼저 */, () => traffic.toggleBusRide(),
   e => st.mode === 'fly' && !e?.shiftKey && !fleet.garageOpen && R.cj ? R.cj.setFp(!R.cj.fp) : fleet.toggleGarage() /* 날 때 C 는 하강이라 시점은 V 차고는 Shift+V */,
   () => ensureRacing().then(r => r.toggleModal()), () => subway.toggleModal(), () => quests.toggle(),
@@ -537,6 +544,7 @@ function syncDock() {
 function setMode(m, launching = false) {
   if (m === st.mode) return;
   settling = standUp = false;
+  R.hw?.ride?.release(st);
   st.modeAt = performance.now(); // 성격 질문 카드(public/god/me.js)가 모드를 바꾼 뒤 20초 쉬고, 떠 있던 카드는 닫는다
   if (autoFly.on) stopAF();
   if (m !== 'walk') { fleet.stowParachute(true); traffic.toggleBusRide(true); }
@@ -580,6 +588,7 @@ async function teleport(x, z, prepared = false, options) {
   }
   const id = travelId;
   st.metro?.cancel();
+  R.hw?.ride?.release(st);
   trip.stop();
   if (autoFly.on) stopAF();
   st.flyVel.set(0, 0, 0);
@@ -588,7 +597,7 @@ async function teleport(x, z, prepared = false, options) {
   st.tpFrom = [P.x, P.z, performance.now(), options?.search ? 'search' : options?.spawn ? 'spawn' : 'travel', x, z];
   if (st.mode === 'drive') setMode('walk');
   fleet.stowParachute(true);
-  if (Mh(x - P.x, z - P.z) > 1800) { warmFrames.rearm(6); streamer.preempt(x, z); }
+  if (Mh(x - P.x, z - P.z) > 1800) { warmFrames.rearm(6); streamer.preempt(x, z); window.__game?.frameGuard?.rest(12); }
   const snapY = () => { settleArrival(coll, P, surfaceAt); if (st.mode === 'fly') P.y += 40; };
   P.set(x, 0, z); snapY(); st.vy = 0; velVec.set(0, 0, 0); syncP();
   R.npc?.onTeleport?.(P);
@@ -671,7 +680,7 @@ async function land(x, z, label, options, onP) {
 map.suggest = q => ensureSearch().then(s => s.suggest(q)).catch(() => []);
 map.preview = (...args) => ensureUi().then(ui => ui.preview(...args));
 map.onPick = async (x, z, label, row) => {
-  // Players choose a destination (public/ui/map-place.js). One press that jumps at once stays for development: set __koopTeleport in the console.
+  // Players choose a destination and can jump from its card (public/ui/map-place.js mp-warp). One press that jumps at once stays for development: set __koopTeleport in the console.
   if (!globalThis.__koopTeleport) return void hud?.then(() => window.__game.screens?.place.choose(x, z, label));
   // Suggestion rows come from the already loaded search manager.
   const visit = row && (() => R.search.visit(row));
@@ -856,6 +865,7 @@ function updateCamera(dt) {
   st.airView?.apply(camera,tgt,dt);
   const feel = st.mode === 'fly' && !suitCine.on && flightFx?.feel;
   if (feel) feel.view(camera, tgt, st, dt, coll);
+  if (R.hw?.ride?.area) R.hw.ride.view(st,camera,tgt);
   camera.lookAt(tgt);
   if (feel) feel.lean(camera, st, dt);
   if (drv) fleet.view.apply(camera);
@@ -1145,7 +1155,20 @@ function stepWorld(dt, fdt, live) {
     return;
   }
   trip.step(dt);
+  // Sync the vessel before walking, avatar transforms and the first-person camera.
+  R.hw?.update(dt,P,env.tod);
+  const ride=R.hw?.ride;
+  if (ride) {
+    if (ride.area && (st.mode!=='walk'||traffic.riding||st.bike)) ride.release(st);
+    ride.hud(st.mode==='walk' && !traffic.riding && !st.bike && !anyOpen() ? ride.status(P) : '', cruiseAction);
+  }
   if (traffic.wanted?.held && st.mode === 'walk' && !st.seat && st.onGround) velVec.set(0, 0, 0);
+  else if (ride?.area) {
+    const [fwd,side,run]=axes(keys);
+    ride.walk(st,dt,fwd,side,run,velVec);
+    person.position.copy(P);
+    person.rotation.set(0,st.yaw,0);
+  }
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) piece('walk', updateWalk, dt, palaceGuide?.forward(dt)); else if (st.mode === 'fly') piece('fly', updateFly, dt);
   part('fleet', fleet, dt, keys, velVec); part('racing', R.racing, dt, env.tod); part('traffic', traffic, dt, P, C.pos, R.npc); if (st.seat?.late) piece('seat', st.seat.late, dt);
   if (border.needed(P.x,P.z,true)) {
@@ -1171,7 +1194,7 @@ function stepWorld(dt, fdt, live) {
   piece('camera', updateCamera, dt); st.window?.(1); flightFx?.shakeCam(camera); part('streamer', streamer, P, st.seat?.vel || velVec, false, camera); part('zones', zones, P); part('landmarks', landmarks, P, camera, clock.elapsedTime);
   if (live) part('river', hanRiver, clock.elapsedTime, su.sunPosition.value, env.tod, isLow(), weather, env.sunShade);
   part('streetlights', R.streetlights, dt, P, env.tod); part('busStops', R.busStops, dt, P, env.tod); part('rooftops', R.rooftops, dt, P, env.tod);
-  part('mountainDecks', R.mountainDecks, dt, P, env.tod); part('tunnels', R.tunnels, dt, P, env.tod); part('highways', R.hw, dt, P, env.tod);
+  part('mountainDecks', R.mountainDecks, dt, P, env.tod); part('tunnels', R.tunnels, dt, P, env.tod);
   part('subway', subway, dt, P, env.tod); part('weather', weather, dt, P, env.tod); part('interact', R.interact, dt, P, env.tod); part('carjack', R.cj, dt, P, env.tod); st.window?.();
   env.setOvercast(Mx(weather.wet || 0, (weather.snow || 0) * .95, weather.cloudO || 0), false, weather.dust || 0, weather.dustY, weather.air);
   { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; flashI = hemi.intensity = flashB * (1 + 3 * f); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)
@@ -1191,11 +1214,13 @@ function stepWorld(dt, fdt, live) {
 }
 
 // The loading overlay hands off to this loop once, after the citizen is ready.
-let lastF = 0, worldFrames = 0, contextLost = false, unseen = false; // unseen: the loading screen hides the city, so the time goes into building it
+const frameDue = frameLimit();
+let worldFrames = 0, contextLost = false, unseen = false; // unseen: the loading screen hides the city, so the time goes into building it
 function resumeFrames(n) {
   clock._t = performance.now();
   clock.between = 0;
-  lastF = frames = fpsT = 0;
+  frameDue(0, 0);
+  frames = fpsT = 0;
   warmFrames.rearm(n);
 }
 D.addEventListener('visibilitychange', () => { if (!D.hidden) resumeFrames(3); });
@@ -1212,7 +1237,9 @@ let plain = false;
 let streetAO, createAO, loadingAO;
 function drawScene() {
   if (st.metro) return st.metro.draw();
-  zeroHitch.renderFrame();
+  const hidePassenger = R.hw?.ride?.area && person.visible && !photo;
+  if (hidePassenger) person.visible = false;
+  try { zeroHitch.renderFrame(); } finally { if (hidePassenger) person.visible = true; }
 }
 // Window reflections are captured around the character on foot or in the suit, so turning the orbit camera does not move their centre. Vehicles and fixed photo views keep the camera.
 const lightAnchor = v => { if (photo || st.mode === 'drive') return false; v.copy(st.pos).y += 1.6; return true; };
@@ -1251,7 +1278,7 @@ function requestPicture() { requested = true; }
 function resumeLoop() { loop(performance.now()); }
 function loop(now) {
   const { width, height } = renderer.domElement, blank = width !== drawnW || height !== drawnH;
-  const paced = !blank && !D.hidden && !contextLost && !st.fpsCap && !pacer && !window.__loopHook && draws >= 12;
+  const paced = !blank && !D.hidden && !contextLost && (!st.fpsCap || st.fpsCap >= 60) && !pacer && !window.__loopHook && draws >= 12;
   if (paced && lead.later(resumeLoop)) return;
   requestAnimationFrame(loop);
   if (!paced) lead.reset(contextLost);
@@ -1261,7 +1288,7 @@ function loop(now) {
   const ready = warmFrames.ready() || blank && drawnW > 0;
   if (!ready && !unseen) return;
   if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now) && !blank) return; }
-  else if (!blank && st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
+  else if (!frameDue(now, blank ? 0 : st.fpsCap)) return;
   const t0 = performance.now();
   const raw = clock.getDelta(), slice = clock.frame?.(raw) ?? raw;
   const dt = Mn(slice, .05), fdt = Mn(slice, 1), frameTime = Mn(clock.span ?? raw, 1);

@@ -9,7 +9,9 @@ export const terminals={
   천안아산:plan(37,8,'arcade','cobalt',[0,-11,11],48,22,7,'gallery',1,2),
   오송:plan(42,9,'bow','silver',[0,-9,9],54,23,6,'grid',-1,3),
   대전:plan(38,10,'slab','cobalt',[0,-8,8],52,26,10,'pillars',1,4),
-  김천구미:plan(34,7,'shell','ivory',[0,9],38,20,8,'coffer',1,2),
+  // The narrow lobby is centred between the two automatic doors.
+  김천구미:{...plan(34,7,'shell','ivory',[0,9],38,20,8,'coffer',1,2),
+    vestibule:15.3,vestibuleOffset:4.5,vestibuleDepth:2.36},
   동대구:plan(50,9,'sweep','sea',[0,-15,-7.5,7.5,15],64,28,9,'coffer',-1,4),
   경주:plan(44,8,'fan','pine',[0,-10,10],54,22,10,'grid',1,3),
   울산:plan(38,9,'portico','silver',[0,-9,9],46,24,9,'slats',-1,3),
@@ -41,9 +43,11 @@ export const terminals={
   만종:plan(28,7,'fold','sand',[0,-8],34,16,8,'slats',-1,2),
   진부:plan(34,8,'wave','wood',[0,-9,9],38,19,9,'timber',1,2),
   강릉:plan(42,10,'oval','ivory',[0,-9,9],52,24,11,'truss',1,3),
-  원주:plan(32,8,'tilt','stone',[0,8],38,19,8,'clerestory',-1,2),
-  제천:plan(34,9,'crescent','silver',[0,-9,9],42,20,7,'slats',1,3),
-  영주:plan(36,9,'fins','wood',[0,-10,10],44,21,9,'timber',1,3),
+  원주:{...plan(32,8,'tilt','stone',[0,6.4],38,19,8,'clerestory',-1,2),vestibule:20.6},
+  // Jecheon: the existing three entrances share one recessed wing.
+  // The landmark supplies its upper glass wall and illuminated name.
+  제천:{...plan(34,9,'crescent','silver',[0,-6.4,6.4],42,20,7,'slats',1,3),vestibule:20.4},
+  영주:plan(28,4.4,'canopy','stone',[0,-10,10],44,21,9,'timber',1,3),
   안동:plan(44,8,'wave','brick',[0,-9,9],48,22,9,'ring',-1,3),
   영등포:plan(30,12,'mall','sand',[0,-7,7],48,22,7,'gallery',1,3),
   수원:plan(46,11,'oval','silver',[0,-12,12],60,26,12,'ring',-1,4),

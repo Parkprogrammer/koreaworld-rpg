@@ -17,6 +17,8 @@ function draw(THREE, scene, { id, x, z }, data, sections) {
   if (sections) mesh.userData.sections = sections;
   mesh.position.set(x, data.y, z);
   mesh.receiveShadow = true;
+  // A moored ship stays in the near sun cache until this site leaves.
+  mesh.castShadow = id === 'jangsa';
   function release() {
     mesh.removeFromParent();
     globalThis.__koopRest?.discard?.(geo);
@@ -29,7 +31,7 @@ function draw(THREE, scene, { id, x, z }, data, sections) {
 }
 
 export function install(THREE, scene, g, site, data, joinLine) {
-  const detach = mount(g, site, data);
+  const detach = mount(g, site, data, scene.userData);
   let clear;
   try {
     clear = joinLine ? joinLine(THREE, scene, site, data, draw)
@@ -46,14 +48,16 @@ export function install(THREE, scene, g, site, data, joinLine) {
 // A terrain refinement must not bring a visitor back up after a dive.
 const landed = new WeakSet();
 
-function mount(g, site, { datum, walls, floors, axis, y, fill }) {
+function mount(g, site, { datum, walls, floors, axis, y, fill, grove }, view) {
   const { id, x, z } = site;
   const coll = g.streamer.collider;
   const decks = floors.length && solidsOf(coll);
-  let deck, removed = false;
+  let deck, releaseTrees, pruned, removed = false;
   function dispose(leaving) {
     if (removed) return;
     removed = true;
+    if (pruned && view?.prunedTree === pruned) delete view.prunedTree;
+    releaseTrees?.();
     if (deck) decks.remove(deck);
     if (!walls.length) return;
     if (!leaving) return coll.removeExtra(walls);
@@ -63,6 +67,20 @@ function mount(g, site, { datum, walls, floors, axis, y, fill }) {
   }
   try {
     coll.addExtra(walls);
+    if (grove) {
+      releaseTrees = g.streamer.addTrees(grove.kind, grove.mats, grove.bounds, grove.reach);
+      // Short crowns keep the street model even right beside the benches.
+      // The shared tree pools copy the world matrices without moving them.
+      const { kind, mats } = grove;
+      pruned = (species, tx, tz) => {
+        if (kind !== species) return false;
+        for (let i = 12; i < mats.length; i += 16) {
+          if (mats[i] === tx && mats[i + 2] === tz) return true;
+        }
+        return false;
+      };
+      if (view) view.prunedTree = pruned;
+    }
     if (decks) {
       deck = decks.add(floors);
       if (Number.isFinite(datum)) {
@@ -90,6 +108,15 @@ function mount(g, site, { datum, walls, floors, axis, y, fill }) {
               const aim = p.y + datum - old.datum;
               const next = decks.topOf(deck, p.x, p.z, aim + .02);
               if (Math.abs(next - aim) <= .02) { p.y = next; return dispose; }
+              // Only the shore end of the Jangsa gangway moves. Follow
+              // its slope where each survey has just one floor.
+              if (id === 'jangsa') {
+                const only = (d, y) => decks.topOf(d, p.x, p.z, Infinity) === y &&
+                  !Number.isFinite(decks.topOf(d, p.x, p.z, y - .02));
+                const was = decks.topOf(old, p.x, p.z, p.y + .02);
+                const top = decks.topOf(deck, p.x, p.z, Infinity);
+                if (Number.isFinite(top) && only(old, was) && only(deck, top)) { p.y = top; return dispose; }
+              }
             }
           }
           // The pond can load before the Tri-bowl plates. At Pier 5 the
@@ -153,9 +180,15 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
   if (id === 'lookout') return landmark(game, id, 'incheon-wolmi-observatory', import('./wolmi-lookout.js'));
   if (id === 'tribowl') return landmark(game, id, 'songdo-tri-bowl', import('./tribowl.js'));
   const site = { id, section, x, z, origin };
+  // The west facades meet the main landmark, not the raw terrain.
+  // Its near group can disappear while the worker is building a visit.
+  const hall = id === 'nodeul-hall' ? () => {
+    const island = game.landmarks?.get?.('nodeul-island');
+    if (island?.nearLoaded && island.nearGroup?.visible) return island.y;
+  } : null;
   let points, ready, joinLine, previous, remove, collider, disposed = false, busy = false, retry = 0;
   function valid(g, owner) {
-    return !disposed && g.streamer?.collider === owner && current();
+    return !disposed && g.streamer?.collider === owner && current() && (!hall || Number.isFinite(hall()));
   }
   function changed(read, old) {
     if (!old) return true;
@@ -167,12 +200,12 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
   }
   function refresh(g, owner) {
     if (!valid(g, owner)) return;
-    const read = g.streamer.terrainHeightAt ?? g.heightAt;
+    const read = hall ?? g.streamer.terrainHeightAt ?? g.heightAt;
     // Four independently refined tiles meet under the terraces. A stale
     // field may hang nine metres above the ground across a mixed seam.
     const aligned = !ready || ready({x, z, height: read});
     if (aligned && owner === collider && !changed(read, previous)) return;
-    if (id === 'darang' && remove) {
+    if ((id === 'darang' || hall) && remove) {
       remove();
       remove = previous = collider = null;
     }
@@ -184,7 +217,7 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
     const data = await aside(new URL('./assemble.js', import.meta.url), 'assemble', [String(sceneryKit), site, heights]);
     // The detailed terrain may arrive between the fast tile and this mesh.
     if (!valid(g, owner)) return retire(data);
-    const read = g.streamer.terrainHeightAt ?? g.heightAt;
+    const read = hall ?? g.streamer.terrainHeightAt ?? g.heightAt;
     if (changed(read, heights) || (id === 'darang' && !ready({x, z, height: read}))) return retire(data);
     const next = install(THREE, scene, g, site, data, joinLine);
     remove?.();
@@ -205,6 +238,11 @@ export function visit({ THREE, sceneryKit }, scene, { id, section, x, z, origin 
   return {
     update(g) {
       if (disposed || !sceneryKit) return;
+      if (hall && !Number.isFinite(hall())) {
+        remove?.();
+        remove = previous = collider = null;
+        return;
+      }
       if (collider && collider !== g.streamer.collider) { remove?.(); remove = previous = collider = null; }
       if (busy || retry > Date.now() || g.streamer.groundReady?.(x,z) === false) return;
       // At steady elevation the shared street tick needs no async task.

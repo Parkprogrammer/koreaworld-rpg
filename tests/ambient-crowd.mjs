@@ -2,7 +2,10 @@
 // Far street crowd (public/npc/ambient-crowd.js): density target, keep right, walk light, spacing, cost. Synthetic pavement grid.
 // node tests/ambient-crowd.mjs
 import assert from 'node:assert/strict';
-import { createAmbientCrowd, createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople, ambRand } from '../public/npc/ambient-crowd.js';
+import { createContact } from '../public/interact/contact.js';
+import { GAIT } from '../public/npc/ambient-events.js';
+import { COUNTS, HONGDAE, countShape, countedPerM, hongdaeHour, markHongdae } from '../public/npc/street-counts.js';
+import { createAmbientCrowd, createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople, ambRand, zoneCap, chainWeight } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
 // A 4 x 4 block grid (120 m blocks), pavement both sides of every street, crossings at every corner.
@@ -128,6 +131,45 @@ const E = {
   walk: (mx, mz, dx, dz) => green(dx, dz),
   red: (mx, mz, dx, dz) => !green(dx, dz),
 };
+// The same obstacle proxy can walk, run and return to walking. Each contact
+// sample must reflect the current gait, not the distance since the last sample.
+{
+  const m = createAmbientSim(1, ambRand(21)), samples = [];
+  const env = { ...E, nets: [{ chs: [chain([0, 0, 60, 0])] }], px: 30, avoid: o => samples.push(o.walkBy) };
+  for (let f = 0; f < 12; f++) {
+    if (f === 4 || f === 8) m.stride(0, m.x[0], m.z[0], f === 4 ? 3.4 : 1.1);
+    m.frame(1 / 30, env);
+  }
+  assert.deepEqual(samples, [true, false, true, true]);
+}
+// A shove must reach the visible walker. The object passed to avoid is not
+// on the list of full citizens whose knockdown timers count down each frame.
+for (const [age, speed, falls] of [[35, 5, true], [35, 1.4, false], [10, 5, false]]) {
+  const m = createAmbientSim(1, ambRand(21)), pos = { x: 0, y: 0, z: 0 };
+  const body = createContact({ st: { pos, yaw: 0 }, velVec: { x: 0, z: speed } });
+  const env = { ...E, nets: [{ chs: [chain([0, 0, 60, 0])] }], px: 30, age: () => age };
+  const step = () => { m.frame(1 / 30, env); body.step(1 / 30); };
+  step();
+  const seed = m.seed[0];
+  env.px = m.x[0]; env.pz = m.z[0];
+  let hit, passed = false;
+  env.avoid = (a, dt) => {
+    if (hit) { if (!(a.kdT > 0)) passed = true; return; }
+    hit = a;
+    pos.x = a.x; pos.z = a.z - .4;
+    assert.ok(body.meet(a, dt) > 0);
+  };
+  for (let f = 0; f < 3; f++) step();
+  assert.ok(hit);
+  assert.equal(m.falls.has(0), falls, 'only a running impact on an adult causes a fall');
+  if (!falls) assert.ok(m.bump(0)?.hard > 0);
+  for (let f = 0; f < 45; f++) step();
+  assert.equal(m.gait[0] === GAIT.LIE, falls);
+  assert.ok(!m.bump(0));
+  for (let f = 0; f < 180; f++) step();
+  assert.equal(m.seed[0], seed);
+  assert.ok(passed && !m.falls.size && m.v[0] > 0, 'the same walker moves and avoids obstacles again');
+}
 // Both directions use the whole pavement: the line lies 1.8 m from the carriageway with 3.5 m of paving on the other side.
 {
   const A = chain([0, 0, 160, 0]); A.n0 = []; A.n1 = []; const crowd = createAmbientSim(60, ambRand(21));
@@ -431,6 +473,7 @@ console.log('[ambient] ok');
     if (f < 300) continue;
     for (let b = 0; b < 400; b++) {
       if (!T7.tc[b]) { prev[2 * b] = NaN; pc[b] = null; continue; }
+      assert.equal(T7.tSpeed[b], Math.hypot(T7.tVx[b], T7.tVz[b]), 'cached stride follows turns, stops and partner changes');
       T7.pos(b);
       const st = Math.hypot(T7.tx[b] - prev[2 * b], T7.tz[b] - prev[2 * b + 1]);
       if (pc[b] === T7.tseed[b] && st > 1.4 * 1.5 * dt + .05) jumps++;
@@ -637,4 +680,53 @@ console.log('[ambient] ok');
   assert.deepEqual(midnight, await clips(23.99));
   assert.deepEqual(midnight, await clips(.01));
   assert.notDeepEqual(midnight, await clips(12));
+}
+
+// More people than can be simulated: the street in front of the eye and all within AMB.near are full, those behind the buildings
+// keep a share, and people move over where nobody sees it. Walkers out of sight take fewer steps but keep their pace.
+{
+  const rows = [], street = z => { const a = chain([-120, z, 0, z]), b = chain([0, z, 120, z]); a.n1 = [[b, 0, false]]; b.n0 = [[a, 1, false]]; a.n0 = []; b.n1 = []; rows.push(a, b); };
+  for (let z = -120; z <= 120; z += 20) street(z);
+  let facing = 0; const open = (x, z) => Math.abs(z - facing) < 1;
+  const seen = (x, z) => open(x, z) && x > 0, sim = createAmbientSim(300, ambRand(9)), env = { nets: [{ chs: rows }], px: 0, pz: 0, ok: () => true, density: () => .35, walk: () => true, seen, open, hidden: (x, z) => !open(x, z), ground: () => 0 };
+  const on = z => { let n = 0; for (let i = 0; i < sim.N; i++) if (sim.ch[i] && Math.abs(sim.z[i] - z) < 3) n++; return n; }, full = .35 * 240;
+  let popped = 0, last = new Map();
+  const run = secs => { for (let f = 0; f < secs * 30; f++) { sim.frame(1 / 30, env); if (f > 200) { for (const [i, q] of last) if (sim.seed[i] !== q[0] && seen(q[1], q[2]) && Math.abs(q[1]) < 100) popped++; } last = new Map(); for (let i = 0; i < sim.N; i++) if (sim.ch[i] && sim.fade[i] > .5) last.set(i, [sim.seed[i], sim.x[i], sim.z[i]]); } };
+  run(40); const here = on(0), away = (on(-100) + on(100)) / 2;
+  assert.ok(sim.stats.want > 700, `${sim.stats.want} wanted, a street that needs sharing out`);
+  assert.ok(here > full * .5 && here > 2 * 300 / 13, /* twice an equal share: in view nobody steps out of a door, so it fills from its ends */ `${here} of ${full} in the street in view`); assert.ok(away > full * .1 && away < here * .6, `${away} in a street behind`);
+  assert.equal(popped, 0, 'nobody comes or goes in view');
+  let far = 0, metres = 0, secs = 0; const at0 = []; for (let i = 0; i < sim.N; i++) if (sim.ch[i] && sim.hid[i] && sim.st[i] === 1) at0[i] = [sim.seed[i], sim.x[i]];
+  for (let f = 0; f < 64; f++) sim.frame(1 / 30, env);
+  at0.forEach((q, i) => { if (sim.seed[i] === q[0] && sim.st[i] === 1 && Math.hypot(sim.x[i], sim.z[i]) > 60) { far++; metres += Math.abs(sim.x[i] - q[1]); secs += 64 / 30; } });
+  assert.ok(far > 30 && metres / secs > .8 && metres / secs < 1.6, `${far} out of sight walk at ${(metres / secs).toFixed(2)} m/s`);
+  facing = 100; run(40); assert.ok(on(100) > away * 1.5, `${on(100)} in the street now in view, ${away} before`);
+  console.log(`[ambient] shared out: ${here} of ${full} in view, ${away} in a street behind, ${on(100)} there once it is in view`);
+}
+// A pedestrian shopping street carries more than an alley, the wide one more than the narrow one, up to what was counted in Myeongdong.
+{
+  const w = ped => ({ c: 6, zn: 'commercial', ...(ped ? { ped } : null) });
+  assert.ok(zoneCap(w(8)) > 2 * zoneCap(w()) && zoneCap(w(10)) > zoneCap(w(4))); assert.ok(chainWeight(w(8)) > chainWeight(w(4)) && chainWeight(w(4)) > chainWeight(w()));
+  assert.ok(2 * zoneCap(w(8)) > 66633 / 14 / 3600 / 1.2 && 2 * zoneCap(w(20)) < 3, 'both sides of the street together');
+}
+// Streets where the city counted passers-by: on the street itself, not on one across it, and not more than people fit.
+{
+  const toX = lo => (lo - 126.98) * 88237, toZ = la => (37.5636 - la) * 110950, [la0, lo0, la1, lo1, , day] = COUNTS[0], at = (turn, more) => { const x = (toX(lo0) + toX(lo1)) / 2, z = (toZ(la0) + toZ(la1)) / 2; return { ...chain(turn ? [x, z - 30, x, z + 30] : [x - 30, z, x + 30, z], 6), x, z, ped: 8, ...more }; };
+  const per = countedPerM(at(false), toX, toZ); assert.ok(Math.abs(2 * per * 1.2 * 3600 * 14 - day) < 1, 'both sides together carry the count');
+  assert.equal(countedPerM(at(true), toX, toZ), 0); assert.equal(countedPerM(at(false, { ped: 0 }), toX, toZ), 0, 'a footway is no street'); assert.equal(countedPerM(at(false, { z: 500 }), toX, toZ), 0);
+  assert.ok(countShape(900, 300) < 2 && countShape(150, 300) === .5 && countShape(5, 0) === 0);
+  for (const r of COUNTS) assert.ok(r.length >= 6 && r[5] > 1e4 && r[5] / 14 / 3600 / 1.2 * 1.7 < 3, 'at most 3 people a metre'); assert.equal(zoneCap({ c: 1, zn: 'commercial', cnt: 1.5 }), 1.5);
+}
+// Hongdae: the lines the map draws side by side on one street share its count, none beside or across it takes any, and the hours follow the
+// survey: a weekday afternoon is no lull, Saturday evening is the peak, and Friday and Saturday run on past midnight.
+{
+  const toX = lo => (lo - 126.978) * 88237.38, toZ = la => (37.5665 - la) * 110950, line = (la0, lo0, la1, lo1, off = 0, more) => { const x0 = toX(lo0), z0 = toZ(la0), x1 = toX(lo1), z1 = toZ(la1), L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L * off, nz = (x1 - x0) / L * off; return { ...chain([x0 + nx, z0 + nz, x1 + nx, z1 + nz], 6), x: (x0 + x1) / 2 + nx, z: (z0 + z1) / 2 + nz, ped: 6, ...more }; };
+  const [day, , pace, g] = HONGDAE.rows[0], plaza = [-9, -4, 4, 9].map(o => line(g[2], g[3], g[4], g[5], o)), wide = line(g[2], g[3], g[4], g[5], 0, { ped: 12 }), full = day / 14 / 3600 / pace;
+  const across = line(37.5566, 126.9240, 37.5551, 126.9246), away = line(37.4985, 127.0275, 37.5038, 127.0244), square = line(g[2], g[3], g[4], g[5], 1, { plaza: 1 });
+  markHongdae([...plaza, across, away, square], toX, toZ); assert.ok(Math.abs(plaza.reduce((a, c) => a + c._hd, 0) - full) < .01 * full, 'four lines carry the street once'); assert.deepEqual([across._hd, away._hd, square._hd], [0, 0, 0]);
+  markHongdae([...plaza, wide], toX, toZ); assert.ok(Math.abs(wide._hd / plaza[0]._hd - 2) < .01, 'the wide line takes twice as many');
+  for (const [d, m, v] of HONGDAE.rows) assert.ok(d > 5e3 && d / 14 / 3600 / v * Math.max(...HONGDAE.sat) / m < .25, 'room for everybody at the peak, .25 people per square metre at most');
+  for (let d = 0; d < 7; d++) for (let h = 0; h < 24; h += .25) { const v = hongdaeHour(h, d); assert.ok(v > 0 && v < 3.4); assert.ok(Math.abs(hongdaeHour((h + .25) % 24, h === 23.75 ? (d + 1) % 7 : d) - v) < .3, 'no jump, midnight included'); }
+  assert.ok(hongdaeHour(14.5, 1) > .9 * hongdaeHour(12.5, 1), 'no lull after lunch'); assert.ok(hongdaeHour(18.5, 6) > 1.4 * hongdaeHour(18.5, 2) && hongdaeHour(18.5, 6) > hongdaeHour(14.5, 6));
+  assert.ok(hongdaeHour(.5, 0) > 3 * hongdaeHour(.5, 3) && hongdaeHour(23.5, 6) > 1.8 * hongdaeHour(23.5, 2), 'Saturday night is long'); assert.ok(hongdaeHour(4.5, 3) < .05);
 }
