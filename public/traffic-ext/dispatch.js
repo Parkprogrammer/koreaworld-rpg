@@ -614,7 +614,7 @@ export function createDispatch(c) {
     if (ag.edge === h.plan.e && !ag.hl && d < 90) ag.hl = { a: h, s: h.plan.s, t: 0 };
     if (abs(d - h.was) > 2) { h.was = d; h.still = 0; } else h.still += dt;
     if (d < 1.5 && m[1] < .5) { const f = h.stops.find(f => f[0] === h.plan.e); stats.home = (stats.home || 0) + 1; force.back(h.unit, m); h.unit = null; ag.sr = false; drop(ag); if (f && f[2] < YARD) yard(ag, base, -1); return; }
-    if (h.still > 90) drop(ag); // 길이 막혔다: 그냥 다니다가 안 보일 때 사라진다
+    if (h.still > 180) drop(ag); // 길이 막혔다(사이렌 없이 신호와 줄을 기다린다. 90초는 차가 는 의정부역 앞 교차로에서 모자랐다): 그냥 다니다가 안 보일 때 사라진다
   }
 
   /** 차고 문에서 길로 꺾어 나와 닿는 자리(ahead > 0), 꺾어 들어가기 시작하는 자리(< 0). 문을 모르면 s 그대로 */
@@ -820,6 +820,8 @@ export function createDispatch(c) {
     eta(kind, x, z) { const from = KINDS[kind]?.base; if (!from || ![from].flat().some(k => DB?.[k]?.length)) return null; const n = basesNear(from, x, z, REACH[1]).find(([, b]) => force.free(b, kind) > 0); return n ? arrival(n[0]) : Infinity; },
     add(s) { services.push(s); return () => { const i = services.indexOf(s); if (i >= 0) services.splice(i, 1); }; },
     services,
+    /** 거리의 차를 빌려 쓰는 것(상금 레이스 racing/rivals.js)에 넘기는 교통의 도구 */
+    street: c,
     /** 필요할 때 받는 일(근무 public/jobs/duty.js)에 여기 모듈들과 같은 도구를 준다 */
     open: make => make({ ...c, dispatch: api, G }),
     dispose() { for (const r of [...runs]) end(r, 'cancel', false, false); for (const h of [...homes]) drop(h.ag); for (const s of services) s.dispose?.(); services.length = 0; F?.dispose(); F = null; },
