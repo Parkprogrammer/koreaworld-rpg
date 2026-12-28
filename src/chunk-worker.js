@@ -85,16 +85,8 @@ function geo(d) {
     k: mk => {
       if (!m) return null;
       const pos = mk(p);
-      // Read the rounded positions in the same order along each axis.
-      // Write each bound once instead of updating the array for every coordinate.
-      const b = bounds(); let r = 0;
-      for (let k = 0; k < 3; k++) {
-        let lo = INF, hi = -INF;
-        for (let j = k; j < pos.length; j += 3) {
-          lo = min(lo, pos[j]); hi = max(hi, pos[j]);
-        }
-        b[k] = lo; b[k + 3] = hi;
-      }
+      const b = bounds(); let k = 0, r = 0;
+      for (; k < pos.length; k++) { const j = k % 3; b[j] = min(b[j], pos[k]); b[j + 3] = max(b[j + 3], pos[k]); }
       const [cx, cy, cz] = bMid(b);
       // Compare squared distances first. One square root per mesh, including
       // dense junctions with many short paint and curb triangles.
@@ -986,7 +978,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   // Positions and trees are lists. Typed attributes need only their used prefix,
   // preserving Uint32 for indices and a separate transferable buffer for each.
   const mk = (v, n) => {
-    const a = n == null ? new Float32Array(v) : v.slice(0, n);
+    const a = n ? v.slice(0, n) : new Float32Array(v);
     transfers.push(a.buffer);
     return a;
   };
