@@ -44,7 +44,7 @@ const legendMesh = (atlas, P, U, I, name, col = [1, 1, 1], em = .7) => {
 let extP;
 const ext = (name, ...args) => {
   let o = null, dead = 0;
-  if (globalThis.document?.baseURI) (extP ||= import(/* @vite-ignore */ new URL('props-ext/sign-extras.js', document.baseURI).href)).then(m => { if (!dead) o = m[name]({ atlas: getSignAtlas(), line, legendMesh, THREE, sceneryKit: __lib.sceneryKit, heroLandmarks: __lib.getHeroLandmarks?.() }, ...args); }, () => {});
+  if (globalThis.document?.baseURI) (extP ||= import(/* @vite-ignore */ new URL('props-ext/sign-extras.js', document.baseURI).href)).then(m => { if (!dead) o = m[name]({ atlas: getSignAtlas(), line, legendMesh, mastSign, THREE, sceneryKit: __lib.sceneryKit, heroLandmarks: __lib.getHeroLandmarks?.() }, ...args); }, () => {});
   return { get busy() { return !!o?.busy; }, update: (...a) => o?.update(...a), dispose() { dead = 1; o?.dispose(); } };
 };
 const createRoofBillboards = host => ext('createRoofBillboards', host);
@@ -267,6 +267,13 @@ function mastText(atlas, uv, P, U, I, m, [ahead, left, right]) {
   ahead.forEach((d, i) => put(d, ahead.length > 1 ? (i * 2 - 1) * 1.13 : 0, .46, ahead.length > 1 ? 1.02 : 2, .92));
   if (left) put(left, -1.25, .44, .98, -.3); if (right) put(right, 1.25, .44, .98, -.3);
 }
+// The same sign for the roads outside Seoul (props-ext/road-signs/guide-boards.js), put into the buffers of another mesh of this material.
+function mastSign(m, dests, B) {
+  const atlas = getSignAtlas();
+  mastFrame(m, dests, atlas.solidUv([]), B);
+  mastText(atlas, [0, 0, 0, 0], B.P, B.U, B.I, m, dests);
+  while (B.E.length < B.P.length / 3) { B.C.push(1, 1, 1); B.E.push(REFLEX); }
+}
 // what a driver reads: up to two names ahead, one to the left, one to the right
 function mastDests(D, g, m) {
   if (!D) return [[], null, null];
@@ -347,5 +354,5 @@ function createGuideSigns(host, toX, toZ) {
     dispose() { mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = frame = pending = D = null; },
   };
 }
-return { createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, pickDests, faceDests, postsOf, createGuideSigns };
+return { createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, pickDests, faceDests, postsOf, mastSign, createGuideSigns };
 }
