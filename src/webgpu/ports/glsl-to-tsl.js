@@ -215,11 +215,12 @@ const READS_SCREEN = /^(dFd|fwidth|texture|texel|BRDF)/;
 
 export class Shader {
   // globals: result of parse(). inputs: name -> value for everything the text reads but does not declare.
-  constructor(globals, uniforms, inputs = {}) {
+  // gather: whether the card can read four texels at once (WebGPU, not WebGL 2).
+  constructor(globals, uniforms, inputs = {}, gather = false) {
     this.g = globals; this.uniforms = uniforms; this.inputs = inputs;
     this.root = { vars: new Map(), up: null };
     this.fns = new Map(); this.pure = new Map(); this.loops = 0;
-    this.table = [...globals.uniforms.values()].filter(u => u.type.startsWith('sampler')).length < ROOM;
+    this.table = gather && [...globals.uniforms.values()].filter(u => u.type.startsWith('sampler')).length < ROOM;
     for (const d of globals.consts) this.statement(d, this.root);
   }
   scope() { return { vars: new Map(), up: this.root }; }

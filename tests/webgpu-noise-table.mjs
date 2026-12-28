@@ -36,11 +36,13 @@ assert.ok(off < 200, `${off} of 20000 numbers differ`);
 assert.ok(Math.abs(sum / 20000 - .5) < .02);
 
 // A shader with many pictures of its own has no room for one more.
-const shader = n => new Shader(parse(Array.from({ length: n }, (_, i) => `uniform sampler2D t${i};`).join('') + 'float trN(vec2 p){return p.x;}float trF(vec2 p){return trN(p);}', new Map()), {});
+const shader = (n, gather = true) => new Shader(parse(Array.from({ length: n }, (_, i) => `uniform sampler2D t${i};`).join('') + 'float trN(vec2 p){return p.x;}float trF(vec2 p){return trN(p);}', new Map()), {}, {}, gather);
 for (const [n, table] of [[ROOM - 1, true], [ROOM, false]]) {
   const s = shader(n), [f] = s.g.functions.get('trF');
   assert.equal(s.table, table);
   // A function that reads a picture cannot stay one of its own.
   assert.equal(s.isPure(f), !table);
 }
+// Three's WebGL 2 backend uses the same materials, and it cannot gather.
+assert.equal(shader(1, false).table, false);
 console.log('webgpu noise table: ok');
