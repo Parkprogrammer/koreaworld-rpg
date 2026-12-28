@@ -54,22 +54,27 @@ function sameChoice(p, q) {
 }
 
 // Revisit displayed services with a walk between kerbs. The boarding and
-// final stops stay fixed. Keep the nearest pair unless the lines share a stop
+// final stops stay fixed. Prefer a shorter walk between the lines
 // without increasing the number of stops ridden. No new route or day mask
 // is inferred. The original call and at most six alternatives per leg
 // bound the comparison to 49 checks per displayed pair.
-function sharedKerb(pair, incoming, outgoing) {
+function shortenWalk(pair, incoming, outgoing) {
   const { first, second } = pair;
   const left = incoming.filter(call => call.ride === first);
   const right = outgoing.filter(call => call.ride === second);
   if (!left.length && !right.length) return;
   left.unshift({ stop: first.to, distance: first.end, hops: first.hops });
   right.unshift({ stop: second.from, distance: second.start, hops: second.hops });
-  let best = hops(pair), a, b;
+  const limit = hops(pair);
+  let gap = pair.gap, best = limit, a, b;
   for (const x of left) for (const y of right) {
     const count = x.hops + y.hops;
-    if (count > best || (a && count === best)) continue;
-    if (x.stop[3] !== y.stop[3] || x.stop[4] !== y.stop[4] || x.stop[0] !== y.stop[0]) continue;
+    if (count > limit) continue;
+    const distance = separation(x.stop, y.stop);
+    if (distance > gap || (distance === gap && (!a || count >= best))) continue;
+    // Coincident map coordinates alone cannot establish a shared stop.
+    if (!distance && x.stop[0] !== y.stop[0]) continue;
+    gap = distance;
     best = count;
     a = x;
     b = y;
@@ -77,7 +82,7 @@ function sharedKerb(pair, incoming, outgoing) {
   if (!a) return;
   pair.first = { ...first, to: a.stop, end: a.distance, access: first.start + a.distance, hops: a.hops };
   pair.second = { ...second, from: b.stop, start: b.distance, access: b.distance + second.end, hops: b.hops };
-  pair.gap = 0;
+  pair.gap = gap;
   return true;
 }
 
@@ -116,13 +121,13 @@ export async function findTransfer(a, b, c, context) {
       const b = alternatives(right.rides, outgoing.extras, false);
       partial = combine(a, b, direct, pairs) || incoming.partial || outgoing.partial || partial;
     }
-  } else if (walk(pairs[0]) > 0) {
+  } else {
     let outgoing, improved = false;
     for (const pair of pairs) {
       if (!pair.gap) continue;
       incoming ??= changeStops(first.selected, left.rides, separation(start, via), true);
       outgoing ??= changeStops(next.selected, right.rides, separation(via, end), false);
-      if (sharedKerb(pair, incoming.extras, outgoing.extras)) improved = true;
+      if (shortenWalk(pair, incoming.extras, outgoing.extras)) improved = true;
     }
     if (improved) pairs.sort(compare);
   }

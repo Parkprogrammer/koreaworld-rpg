@@ -204,7 +204,7 @@ test('Jeju 211 and 721-2 share the Susan 2-ri stop when the pins are off the roa
   assert.equal(pair.second.end, separation(end, pair.second.to));
 });
 
-test('only an identical kerb can replace a walk and the selected trip keeps its direction', async t => {
+test('only an identical kerb can eliminate a walk and the selected trip keeps its direction', async t => {
   const tiles = fixture(t);
   const middle = tiles[1];
   middle.s[2] = stop(11900);
@@ -215,4 +215,28 @@ test('only an identical kerb can replace a walk and the selected trip keeps its 
   middle.s.push([...stop(12800).slice(0, 4), 'Other platform']);
   middle.r[1][10] = [[0, 0, 3, 2]];
   assert.equal((await search()).gap, 100);
+});
+
+test('shorter walks between distinct platforms keep the original hop budget', async t => {
+  const middle = fixture(t)[1];
+  middle.s[2] = stop(11900);
+  middle.s.push(stop(12830));
+  middle.r[0][10] = [[1, 0, 1, 0]];
+  middle.r[1][10] = [[0, 0, 3, 2]];
+  const search = async () => (await findTransfer(a, b, c, context())).pairs[0];
+  const { first, second, gap } = await search();
+  assert.deepEqual([first.to[3], second.from[3], gap], [12800, 12830, 30]);
+  assert.deepEqual([first.hops, second.hops], [1, 2]);
+  assert.deepEqual([first.access, second.access], [800, 830]);
+  middle.r[0][10] = [[1, 0, 0, 1]];
+  assert.equal((await search()).gap, 100);
+});
+
+test('Jeju 131 to 231 reduces the transfer walk near Namwon without zeroing it', async t => {
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  const result = await findTransfer(pin('A', -24027, 476071), pin('B', -22502, 475453),
+    pin('C', -23077, 472217), context());
+  const pair = result.pairs.find(p => p.first.no === '131' && p.second.no === '231');
+  assert.equal(pair.gap, separation(pair.first.to, pair.second.from));
+  assert.ok(pair.gap > 0 && pair.gap < 26);
 });
