@@ -1008,7 +1008,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // A car can finish a retired edge. Drop its queue flag with the signal so rush.note never reads lights[-1].
     for (let i = E0; i < edges.length; i++) Object.assign(edges[i], { dead: 1, u: N0, v: N0, el: -1, jc: 0, ms: null });
     for (const k of KB) { const a = edgeBuckets.get(k).filter(id => id < E0); a.length ? edgeBuckets.set(k, a) : edgeBuckets.delete(k); }
-    KB.clear(); edges.length = E0; nodes.length = N0; lights.length = L0; krJC.length = krJB.length = krJA.length = krJR.length = krAP.length = 0;
+    rush.retire?.(); KB.clear(); edges.length = E0; nodes.length = N0; lights.length = L0; krJC.length = krJB.length = krJA.length = krJR.length = krAP.length = 0;
     nodes.push([0, 0, 9, [], -1, N0]);
     LY?.clear();
     if (!n) return regionalBuses();
@@ -2165,7 +2165,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // 공사로 막은 길가 차로(합류 구간 30 m 앞부터 끝 10 m 뒤까지)에는 차를 대지 않는다. 택배 트럭이 라바콘 안 굴착기 자리에 섰다(대구).
   const inWorks = (e, s) => { const z = e.rw?.z; if (!z) return false; const S = e.rw.o + s; return S > z.s0 - 30 && S < z.s3 + 10; };
   const RL = { rl: 1 }, RS = { rl: 2 }, RS_STOP = 1.5, RS_GO = 10;
-  const { at: obAt, add: addOb, walkers: addWalkers, clear: clearObstacles, visit: visitObstacles } = createObstacleGrid();
+  const { at: obAt, occupied: obRow, add: addOb, walkers: addWalkers, clear: clearObstacles, visit: visitObstacles } = createObstacleGrid();
   let pursueX = 0, pursueZ = 0;
   // kind: 0 AI 차, 1 차도 위 보행자, 2 걷는 플레이어, 3 플레이어 차, 4 인도 위 보행자(차를 막지 않는다)
   // 같은 쪽으로 가는 플레이어 차보다 이 차가 앞서 있으면(합류,나란히 달리다 앞선 차) 플레이어 차 때문에 서지 않는다(서로 기다리는 교착 방지).
@@ -2217,7 +2217,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       // 이미 그 앞에 설 수 없으면 먼저 들어온 차로서 그대로 빠져나간다. 출구 자리에 서면 나오는 차와 모서리가 닿는다
       if (free > m[1] * m[1] * .1 - .5 && cap < sp) { sp = cap; who = 0; whoV = 9; ag._wr = o; }
     }
-    for (let gx = cx - rr; gx <= cx + rr; gx++) for (let gz = cz - rr; gz <= cz + rr; gz++) {
+    // Visit the same cells in increasing z, including across zero and word boundaries.
+    const z0 = cz - rr, width = 2 * rr + 1;
+    for (let gx = cx - rr; gx <= cx + rr; gx++) for (let bits = obRow(gx, z0, width); bits; bits &= bits - 1) {
+      const gz = z0 + 31 - Math.clz32(bits & -bits);
       const arr = obAt(gx, gz);
       if (!arr) continue;
       for (let i = 0; i < arr.length; i++) {
