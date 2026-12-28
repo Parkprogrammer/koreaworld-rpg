@@ -345,6 +345,22 @@ assert.ok(readFileSync('public/visit/east/ski/index.js', 'utf8').includes('data/
 for (const name of skiJson) assert.ok(name === 'ski/yongpyong.json' || skiList.includes(`['${name.slice(4, -5)}',`), `${name} is a place of the list`);
 const provincialGuides = ['gg','gw','cb','cn','jb','jn','gb','gn','jeju'].flatMap(id =>
   [`heritage-local/${id}.json`, `tree-local/${id}.json`]);
+const museumReader = read('public/journey/museum-directory-core.js').toString();
+for (const [id, province] of Object.entries({
+  gg:'경기', gw:'강원', cb:'충북', cn:'충남', jb:'전북', jn:'전남', gb:'경북', gn:'경남', jj:'제주',
+})) {
+  const name = 'museum-local/' + id + '.json';
+  assert.ok(museumReader.includes("'../data/" + name + "'"), name);
+  const data = json(name);
+  assert.equal(data.v, 1, name);
+  assert.equal(data.province, province, name);
+  assert.ok(rows(data.rows, row => Array.isArray(row) && row.length === 4 &&
+    text(row[0]) && /[시군]$/.test(row[0]) && text(row[1]) && row[1].length <= 72 &&
+    Number.isFinite(row[2]) && row[2] > 33 && row[2] < 39 &&
+    Number.isFinite(row[3]) && row[3] > 124 && row[3] < 132), name);
+  assert.ok(data.rows.length <= 180, name);
+  provincialGuides.push(name);
+}
 const terminalGuides = [
   'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong',
   'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju',
