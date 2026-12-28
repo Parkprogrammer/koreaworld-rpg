@@ -48077,23 +48077,23 @@
     {
       "path": "models/heroes/muju-taekwondowon.glb",
       "watermarkId": "models/heroes/muju-taekwondowon.glb",
-      "sha256": "33f61b44961e576fa7ccdc3893fcb92e0cc848791d8f59476797337abd7c9d22",
-      "bytes": 274416,
+      "sha256": "9de310cfd293c9197aa833e88f82e93fe1bcaf30d1fa80db876653369d6771f0",
+      "bytes": 483708,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1029,
-      "matchedBits": 977,
-      "matchRate": 0.949466,
-      "zScore": 28.8359,
-      "tris": 7486,
+      "geomBits": 1215,
+      "matchedBits": 1018,
+      "matchRate": 0.83786,
+      "zScore": 23.5535,
+      "tris": 9584,
       "quantTransforms": [
         {
           "s": [
-            0.0055,
-            0.0055,
-            0.0055
+            0.0078125,
+            0.0078125,
+            0.0078125
           ],
           "t": [
             0,
@@ -66582,17 +66582,17 @@
     {
       "path": "models/heroes/station-ktx-pohang.glb",
       "watermarkId": "models/heroes/station-ktx-pohang.glb",
-      "sha256": "35df9a9f91d5402b8b71423ee1137237231a9224bf9f72f621c175cc30e03077",
-      "bytes": 175268,
+      "sha256": "5107be0fb8a97c53cb44946217536b6f1333fda575a93bc44cb43f93fe15818b",
+      "bytes": 457120,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 649,
-      "matchedBits": 620,
-      "matchRate": 0.955316,
-      "zScore": 23.1988,
-      "tris": 5230,
+      "geomBits": 1386,
+      "matchedBits": 1353,
+      "matchRate": 0.97619,
+      "zScore": 35.4562,
+      "tris": 9704,
       "quantTransforms": [
         {
           "s": [
@@ -70208,17 +70208,17 @@
     {
       "path": "models/heroes/tongyeong-concert-hall.glb",
       "watermarkId": "models/heroes/tongyeong-concert-hall.glb",
-      "sha256": "46ee111ef0ecc410ad87bad92d30567633376eb9ed068f8d3f15877274b49a99",
-      "bytes": 143144,
+      "sha256": "72ab3bf71eff7374fe1dc5b76036ca5ec8a24319e3b737264fa3c6add88fed7c",
+      "bytes": 434764,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 736,
-      "matchedBits": 662,
-      "matchRate": 0.899457,
-      "zScore": 21.674,
-      "tris": 3837,
+      "geomBits": 1713,
+      "matchedBits": 1526,
+      "matchRate": 0.890835,
+      "zScore": 32.3521,
+      "tris": 9627,
       "quantTransforms": [
         {
           "s": [
