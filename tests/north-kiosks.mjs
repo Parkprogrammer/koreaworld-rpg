@@ -23,11 +23,12 @@ import { createScenery as yard } from '../public/app-ext/north-yard.js';
 import { createScenery as hut } from '../public/app-ext/north-chimchon.js';
 import { createCrossings } from '../public/props-ext/level-crossings.js';
 import { createScenery as avenue } from '../public/app-ext/north-chongbong.js';
+import { createScenery as wallSet, courtyards } from '../public/app-ext/north-songhak-walls.js';
 import { createScenery as gardenWalls, plots as gardens, lanes, rows } from '../public/app-ext/north-ryonpho-gardens.js';
 import { createScenery as boatPier } from '../public/app-ext/north-bipa-pier.js';
 import { createScenery as fishing } from '../public/app-ext/north-rajin-landing.js';
 import { createScenery as haean } from '../public/app-ext/north-haean.js';
-import { haeanGate, rajinLanding, bipaPier, ryonphoGardens, chongbongWalk, jungphyongGreen, chimchon, stockyard, kitchenGardens, kosan, migok, chongjinBeach, chongjinLake, kioskSites, posterSites, cycleLots, postBoxes, museumPlan } from '../public/app-ext/north-world.js';
+import { haeanGate, rajinLanding, bipaPier, songhak, ryonphoGardens, chongbongWalk, jungphyongGreen, chimchon, stockyard, kitchenGardens, kosan, migok, chongjinBeach, chongjinLake, kioskSites, posterSites, cycleLots, postBoxes, museumPlan } from '../public/app-ext/north-world.js';
 import { createScenery } from '../public/app-ext/north-kiosks.js';
 
 const read=path=>readFileSync(new URL('../public/'+path,import.meta.url));
@@ -109,6 +110,7 @@ try{
   points.push([294032,-514039],[293998,-514072]);
   points.push([301450,-525369],[301534,-525358]);
   points.push([118445,-469603],[118450,-469737],[118556,-469692]);
+  points.push([223360,-535100],[223400,-534920],[223297,-534798]);
   points.push([48766,-248006],[48842,-247970]);
   points.push([232738,-443418],[232750,-443520]);
   points.push([234292.11, -442374.66],[48218.16, -247048.16]);
@@ -374,6 +376,42 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Bipa pier,',steps,'steps,',tris,'triangles,',bytes,'bytes');
+  }
+  // Songhak-ri, through each gate to the veranda and back to the lane.
+  {
+    const lots=courtyards(songhak);
+    assert.equal(lots.length,83);
+    const make=()=>wallSet({T,scene,terrain:world.north.terrain,sites:[songhak],collider});
+    const display=make();
+    await display.ready;
+    const {tris,bytes,getReleased}=measure(scene);
+    assert.deepEqual(scene.children.map(m=>m.count),[332,664]);
+    assert.ok(tris<=20000&&bytes<8e5);
+    assert.equal(collider.extra.length,base+332);
+    const hit=([x,z],r=.43)=>collider.push({x,z},r,surfaceAt(x,z)+.45);
+    for(const {at,gate,half,depth} of lots){
+      for(const u of [-.59,0,.59]){
+        for(let i=0;i<=17;i++)assert.ok(!hit(at(u,.72+i*.38)));
+      }
+      for(const s of [-1,1]){
+        for(const k of [0,.25,.5,.75,1]){
+          for(const p of [at(s*(gate+(half-gate)*k),depth),at(s*half,.21+(depth-.21)*k)]){
+            const y=surfaceAt(...p);
+            assert.ok(Number.isFinite(y));
+            assert.ok(!Number.isFinite(collider.roadAt(...p,y+.7,y)));
+            assert.ok(hit(p,.22));
+          }
+        }
+      }
+    }
+    display.dispose();display.dispose();
+    assert.equal(getReleased(),6);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    const late=make();late.dispose();await late.ready;
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    console.log('[PASS] Songhak-ri,',lots.length,'gates,',tris,'triangles,',bytes,'bytes');
   }
   // Ryonpho, from both sides of the lane through each pair of gates.
   {

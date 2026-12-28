@@ -81,6 +81,7 @@ export const rajinLanding={x:294031.835,z:-514038.695,angle:-135.510341,clear:[[
 export const bipaPier={x:301450.48,z:-525369.02,angle:7.361792,clear:[[-6.1,0,18.1,10.6]]};
 export const ryonphoGardens={x:48804,z:-248020.42,angle:-.67,lat:39.8,y:3,clear:
   [-73.37,-36.4,.47,37.94,75.16].flatMap(u=>[[u,25.24,26.8,39.76],[u,69.93,26.8,41.66]])};
+export const songhak={x:223430.22,z:-534972.56,angle:29.69,lat:42.388,y:301};
 export const jungphyongGreen={x:232700,z:-443489};
 export const kosan={x:42184.368,z:-144346.483,angle:9.925};
 // Western farm entrance on lane 178262155 outside Sariwon.
@@ -1385,6 +1386,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const parkGate=streetDisplays([haeanGate],'north-haean.js',420);
   const inshore=streetDisplays([rajinLanding],'north-rajin-landing.js',265);
   const jetty=streetDisplays([bipaPier],'north-bipa-pier.js',334);
+  const lattice=streetDisplays([songhak],'north-songhak-walls.js',454);
   const smallPlots=streetDisplays([ryonphoGardens],'north-ryonpho-gardens.js',254);
   const birches=streetDisplays([chongbongWalk],'north-chongbong.js',297);
   const pergola=streetDisplays([jungphyongGreen],'north-jungphyong-green.js',245);
@@ -1637,6 +1639,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(nets)work.push(nets);
     const launch=jetty.refresh(x,z,collider);
     if(launch)work.push(launch);
+    const fences=lattice.refresh(x,z,collider);
+    if(fences)work.push(fences);
     const lowWalls=smallPlots.refresh(x,z,collider);
     if(lowWalls)work.push(lowWalls);
     const streetLights=birches.refresh(x,z,collider);
@@ -1794,6 +1798,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       parkGate.release();
       inshore.release();
       jetty.release();
+      lattice.release();
       smallPlots.release();
       birches.release();
       pergola.release();

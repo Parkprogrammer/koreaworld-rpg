@@ -1110,6 +1110,10 @@ The lane and footprints follow OpenStreetMap. The May 2007 photograph records th
 
 Contains modified Copernicus Sentinel data (2025–2026).
 
+[창효리의 흰 기둥과 회색 기단](https://www.ccietv.com/uploadfile/2022/1116/20221116052815519.jpg), [맞배지붕 앞의 낮은 담](https://www.ccietv.com/uploadfile/2022/1116/20221116052853224.jpg)을 보고 격자 모양과 색을 정했다. 송학리의 담 위치는 추정했다. 게임 지도에서 도로가 가까운 열 곳은 비워 두고, 나머지 83곳은 현관 앞에 폭 2.34m의 출입구를 뒀다.
+
+The perforated apricot blocks, painted posts and cement footings draw on the two Changhyo-ri photographs above. The 83 yards, three courses of openings and gate widths are artistic choices fitted to the mapped houses and lane clearances.
+
 <a id="jungphyong-village"></a>
 
 ### 중평 농장마을 / Jungphyong Farm Village

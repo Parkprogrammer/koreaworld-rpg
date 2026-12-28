@@ -927,6 +927,10 @@ At the first crossing behind the mint house, look for two blue roofs. Both have 
 
 Choose **Songhak-ri Farm Village** to arrive on the main lane southwest of central Hoeryong. Four rows of red gables line the terrace. Look for white corner boards and attic vents against pale yellow walls. From behind the houses, the chimneys differ in height and finish.
 
+대문 앞에서 살구색 담을 따라가면 세 줄로 뚫린 구멍 사이로 마당이 보인다. 문간의 흰 기둥은 양옆 기둥보다 조금 높다. 큰길이 현관에 바짝 붙는 열 곳에는 담을 세우지 않았다.
+
+Look through the three courses of pierced brickwork into a yard. The two taller white posts frame the way to the front step. Ten houses close to a cross street have open frontages.
+
 ### 중평 농장마을 / Jungphyong Farm Village
 
 **중평 농장마을**을 검색하면 녹색 지붕이 두 채 이어지는 골목에 선다. 현관 위의 세 환기구와 양쪽에 한 층씩 포개진 발코니를 올려다볼 수 있다. 골목 안쪽에는 붉은 지붕 네 채가 있다. 서쪽 원형 건물은 하얀 아치가 끊어지는 자리에서 푸른 지붕의 이음새가 보인다.
