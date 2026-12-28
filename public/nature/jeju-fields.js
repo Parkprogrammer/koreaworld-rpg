@@ -2,7 +2,7 @@
 //   Drawn only where the ground is farmland (land cover 11, ESA WorldCover) and no road, building or water is in the way. Two instanced meshes, two draw calls,
 //   no shadow, at most 1,150 wall pieces (11,500 triangles) and 420 bushes or hedge rows (8,400 triangles), within 210 m of the player.
 //   ESTIMATED: the field pattern itself (no open map of the walls), wall height of 0.9 to 1.5 m, which fields are groves (a quarter in the south, few elsewhere).
-import { cropDay } from './jeju-calendar.js';
+import { cropDay } from '../lib/jeju-calendar.js';
 import { hash } from './kit.js';
 import { stones } from '../props/jeju-walls.js';
 const { hypot, sin, cos, atan2, PI, floor, ceil, min, max, abs } = Math, W = 1150, T = 420, R = 210, NEAR = 85, U0 = 47, V0 = 33;

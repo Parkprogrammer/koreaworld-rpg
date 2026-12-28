@@ -1,4 +1,4 @@
-import { gameDay } from '../lib/game-day.js';
+import { gameDay } from './game-day.js';
 
 // Both crops count from zero on 1 January. Preview seasons follow the
 // existing canola presets. Online play uses the live Korean date via gameDay.

@@ -2,7 +2,7 @@
 //   no shadow, at most 6,000 cards (12,000 triangles), only within 400 m of the field.
 // Place: OpenStreetMap viewpoints 'Canola Flower Field' beside the car park (ODbL). Sown in autumn for visitors, the fields round Seongsan flower from
 //   about the new year to April. ESTIMATED: the outline of the plot, plant height, dates to the day, colours.
-import { cropDay } from './jeju-calendar.js';
+import { cropDay } from '../lib/jeju-calendar.js';
 import { hash } from './kit.js';
 import { CANOLA, inCanola } from './jeju-ground.js';
 const { hypot, sin, cos, min, max, PI, floor } = Math, MAXN = 6000, S = 1.25;
