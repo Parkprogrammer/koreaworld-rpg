@@ -59,6 +59,8 @@ Read the metre survey as soon as it is available to a tree or rail, even if the 
 
 At the Han waterline, [the boat update](../public/hanriver/han-water.js) checks the bank limits in kilometre columns before loading [the bank strip](../public/hanriver/banks.js). Each column leaves 300 m of approach beyond the 760 m strip. On departure keep a further 220 m of slack. Going below ground cancels the visit immediately. Abort the survey request, release the meshes and remove the camera callback. A turn can cull reeds outside the view. Keep all willow casters when shadows are enabled. Run `node tests/han-banks.mjs` to check the entire waterline and a return to Nodeul.
 
+On phones, the last tile to leave a GPU page larger than 4 MiB schedules a check after the current render. A new reservation in the same batch keeps the page alive. Smaller empty pages remain available for 30 seconds. Test the return to Gangnam after a trip along the river. Reading a resting attribute's array wakes it and invalidates the memory reading.
+
 ### Check in the browser
 
 Start far away and inspect network requests and frame work. Approach, board or interact, leave during loading, return and leave again. Include a rapid reversal at the boundary. Verify one instance, one prompt and a safe exit. After repeated trips compare draw calls, live objects and GPU memory at the same camera and settings. Check phone and desktop settings. Record the change in the PR. Use the [performance budget](../CLAUDE.md#4-성능-예산) and the existing checks for the affected feature.
@@ -135,6 +137,8 @@ Run `node tests/ride-regions.mjs` for a late return from the worker, `node tests
 여의도 나무와 난간은 다음 구역의 포장면을 그리기 전에도 도착한 1 m 높이 자료를 읽습니다. 측정한 구역의 자료가 아직 없으면 나무를 심기 전에 기다립니다. 낮은 화질은 108 m, 그 외에는 168 m까지 잔가지를 표시합니다. 돌아올 때는 이보다 24 m 더 다가와야 합니다. 그림자를 드리울 때는 해당 묶음의 나무를 모두 유지합니다. 줄기와 잎은 위치를 공유하고 한 번 방문할 때 잎 무늬 한 장을 씁니다. 보이는 행을 첫 칸부터 채우면 그만큼만 GPU에 전송해도 됩니다. 중간에 빈칸이 있으면 변경 범위를 따로 추적합니다.
 
 한강 호안은 [배 갱신 루프](../public/hanriver/han-water.js)에서 카메라가 강 가까이에 있는지 확인한 뒤 [호안 모듈](../public/hanriver/banks.js)을 불러옵니다. 동서로 1 km씩 나눠 물가의 남북 범위를 기록했습니다. 760 m 안쪽을 그리기 위해 300 m 앞에서 준비하고, 떠날 때는 220 m 여유를 둡니다. 지하철을 타면 바로 정리합니다. 지형 자료 요청을 취소하고 메시와 카메라 콜백을 해제합니다. 화면 밖의 갈대는 생략해도 그림자를 켠 경우 버드나무는 모두 유지합니다. `node tests/han-banks.mjs`로 강변 전체의 범위와 노들섬 재방문을 확인합니다.
+
+휴대폰에서는 4 MiB를 넘는 그래픽 버퍼 페이지가 비면 현재 렌더링을 마친 뒤 회수합니다. 그사이에 다른 타일이 같은 페이지를 예약하면 유지합니다. 작은 빈 페이지는 재사용할 수 있도록 30초간 남겨 둡니다. 여러 한강공원을 거쳐 강남으로 돌아와서도 확인하세요. 메모리를 잴 때 이미 비워 둔 정점 배열을 읽으면 그 배열을 다시 불러옵니다.
 
 ### 브라우저 검증
 

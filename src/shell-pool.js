@@ -362,7 +362,8 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     for (const [name, , sz] of pool.attrs) g.setAttribute(name, WORDS[name] ? mk(Int16Array, 4, 'vcap') : mk(Float32Array, sz, 'vcap'));
     g.setIndex(mk(Uint32Array, 1, 'icap', 1));
     const m = new THREE.Mesh(g, pool.mat);
-    page = { m, buf, vcap, icap, max, n: pool.attrs.length + 1, vf: [[0, vcap]], xf: [[0, icap]], ranges: new Set() };
+    const stride = Object.values(g.attributes).reduce((n, a) => n + a.words * 4, 0);
+    page = { m, buf, stride, vcap, icap, max, n: pool.attrs.length + 1, vf: [[0, vcap]], xf: [[0, icap]], ranges: new Set() };
     Object.assign(m, {
       isBatchedMesh: true, frustumCulled: false, castShadow: true, receiveShadow: pool.recv, renderOrder: pool.mat.userData.ro | 0, boundingSphere: new THREE.Sphere(new THREE.Vector3(), 1e6),
       _matricesTexture: MT, _indirectTexture: IT, _colorsTexture: null, _multiDrawStarts: new Int32Array(MAXD), _multiDrawCounts: new Int32Array(MAXD), _multiDrawCount: 0,
@@ -371,6 +372,9 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     root.add(m); pool.pages.push(page);
     return page;
   };
+  // On phones, keep the usual 30 s cache only for small pages.
+  const largePage = p => SMALL && p.stride * p.vcap + 4 * p.icap > 4 * 1024 * 1024;
+  let sweeping = false;
   function free(r) {
     if (cutting?.r === r) cutting = null;
     settle(r);
@@ -384,15 +388,25 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
         r.q = r.batch = null;
       }
       give(r.page.vf, r.vs, r.nv); give(r.page.xf, r.is, r.ni);
-      if (!r.page.ranges.size) r.page.empty = now();
+      if (!r.page.ranges.size) {
+        r.page.empty = now();
+        // One surveyed tile can occupy 30 MiB. An empty page can be
+        // reused in this batch, then let it go before the next frame.
+        // Free can run while the renderer still holds the page.
+        if (!sweeping && largePage(r.page)) {
+          sweeping = true;
+          queueMicrotask(sweep);
+        }
+      }
     }
   }
   // Release pages that stayed empty, even if never drawn after prime() or growth.
   function sweep() {
+    sweeping = false;
     const t = now();
     for (const pool of pools.values()) for (let i = pool.pages.length - 1; i >= 0; i--) {
       const page = pool.pages[i];
-      if (page.ranges.size || !(t - page.empty >= EMPTY_MS)) continue;
+      if (page.ranges.size || !(t - page.empty >= EMPTY_MS || largePage(page))) continue;
       pool.pages.splice(i, 1); root.remove(page.m);
       const g = page.m.geometry;
       for (const at of [...Object.values(g.attributes), g.index]) if (at.isGLBufferAttribute && gl && at.buffer) gl.deleteBuffer(at.buffer);
@@ -464,6 +478,10 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       [src, cut] = yield* runs(pack.pos, src, flat, sliced);
     }
     for (const p of pool.pages) {
+      // A small tile must not pin an entire empty survey page. Allow
+      // up to 1 MiB of slack in each stream (32 bytes per vertex).
+      if (flat && !p.ranges.size && largePage(p) &&
+          ((p.vcap - nv) * p.stride > 1048576 || p.icap - ni > 262144)) continue;
       if ((vs = room(p, 'vcap', nv)) < 0) continue;
       if ((is = room(p, 'icap', ni)) >= 0) { page = p; break; }
     }

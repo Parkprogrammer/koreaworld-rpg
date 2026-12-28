@@ -234,6 +234,74 @@ pool.free(terrStep.value);
   assert.deepEqual(r.page.xf, [[0, r.page.icap]]);
 }
 
+// Detailed mobile terrain pages can exceed 20 MiB each. Walking or
+// teleporting away should not leave a string of empty pages in the scene.
+{
+  const previous = globalThis.__koopLite;
+  let mobile;
+  try {
+    globalThis.__koopLite = true;
+    mobile = await import('../src/shell-pool.js?phone');
+  } finally {
+    if (previous === undefined) delete globalThis.__koopLite;
+    else globalThis.__koopLite = previous;
+  }
+  assert.equal(mobile.SMALL, 1);
+  const world = new Scene(), root = new Group(), slots = new Map(), live = new Set();
+  let now = 0;
+  const shell = mobile.createShellPool(root, world, null, null, null, () => now);
+  const spare = ['pos', 'norm', 'col', 'idx'], square = new Int16Array(2601);
+  const reserve = count => {
+    const fine = new Map();
+    for (let i = 0; i < count; i++) fine.set((i % 20) * 2048 + Math.floor(i / 20), square);
+    const tile = refineMeter({
+      pos: new Float32Array(30603), col: new Float32Array(30603), idx: new Uint16Array(60000), bs: [500, 0, 500, 720],
+    }, fine, 0, 0, 100, true);
+    const job = shell.prepare('terrain', material, true, false, tile, new Object3D(), false, spare);
+    const r = job.next();
+    assert.ok(r.done && r.value.bands);
+    return r.value;
+  };
+  const gl = {
+    ARRAY_BUFFER: 34962, ELEMENT_ARRAY_BUFFER: 34963, COPY_WRITE_BUFFER: 36663,
+    FLOAT: 5126, UNSIGNED_INT: 5125, canvas: new EventTarget(), isContextLost: () => false,
+    getParameter: k => slots.get(k - 2), bindBuffer: (target, b) => slots.set(target, b),
+    createBuffer() { const b = {}; live.add(b); return b; },
+    deleteBuffer(b) { assert.ok(live.delete(b)); }, bufferData() {}, bufferSubData() {},
+  };
+  const a = reserve(120);
+  await shell.prime({ getContext: () => gl }, camera, cb => cb());
+  assert.equal(live.size, 4);
+  let disposed = 0;
+  a.page.m.geometry.addEventListener('dispose', () => disposed++);
+  shell.free(a);
+  const b = reserve(120);
+  assert.equal(b.page, a.page, 'reuse in the same batch');
+  await Promise.resolve();
+  assert.equal(disposed, 0, 'the next upload has a reservation');
+  shell.free(b);
+  const c = reserve(1);
+  assert.notEqual(c.page, b.page, 'a small patch cannot hold the large empty buffers');
+  assert.equal(disposed, 0, 'wait for the current render to finish');
+  await Promise.resolve();
+  assert.equal(disposed, 1);
+  assert.equal(live.size, 0);
+  assert.deepEqual(root.children, [c.page.m]);
+  const d = reserve(1);
+  assert.equal(c.page, d.page);
+  shell.free(c);
+  await Promise.resolve();
+  assert.equal(root.children.length, 1, 'the shared page stays until its last tile leaves');
+  shell.free(d);
+  await Promise.resolve();
+  assert.equal(root.children.length, 1, 'a small empty buffer stays available for local reuse');
+  now += mobile.EMPTY_MS;
+  shell.sweep();
+  assert.equal(root.children.length, 0);
+  assert.equal(shell.pending, 0);
+  console.log('[PASS] Survey buffers clear between phone frames after their last reservation');
+}
+
 // In flight the caller can cancel a prepared worker pack just after
 // reserving a page. No upload, empty reservation and no spent normals.
 {
