@@ -6,6 +6,7 @@ import { SPOTS } from '../public/nature/ice-fishing-plan.js';
 import { CELL, MOST_CM, SIZE, iceMap, shores } from '../public/nature/ice-map.js';
 import { profile, read } from '../public/nature/ice-plan.js';
 import { createLakeIce } from '../public/nature/lake-ice.js';
+import { createSlopes } from '../public/visit/east/ski/slopes.js';
 
 // Independent oracle: walk diagonally as far as possible, then straight.
 // The open boundary contributes no dry cells.
@@ -130,4 +131,71 @@ ice.dispose();
 assert.equal(releases, 2);
 assert.equal(__koopSea.tSea.value, coastal);
 assert.equal(__koopSea.uSea.value[3], 1);
+
+// Ski snow and coastal water take turns with ice in the same sampler.
+// Returning before the normal refresh delay must restore collision as well.
+const slot = __koopSea;
+const blank = slot.tSea.value = {};
+slot.uSea.value = new Float32Array(24);
+sea.stats.on = false;
+let jobs = 0;
+__koopWork.run = steps => { jobs++; return runAll(steps); };
+const lakes = createLakeIce({ THREE, H: () => 100 }, sea);
+const flush = () => new Promise(resolve => setImmediate(resolve));
+const other = toXZ(...SPOTS[2].at);
+lakes.tick(...point);
+await flush();
+lakes.tick(...point);
+const cm = lakes.at(...point), pixels = slot.tSea.value.image.data;
+assert.ok(cm > 0);
+const resort = createSlopes({ THREE, G: () => __game }, {}, [[0, 0, 6]], []);
+runAll(resort.make());
+resort.step(false);
+clock += 500;
+lakes.tick(0, 0);
+assert.equal(slot.uSea.value[3], -2);
+assert.equal(lakes.at(...point), 0);
+resort.dispose();
+assert.equal(slot.tSea.value, blank);
+clock += 500;
+lakes.tick(...point);
+assert.equal(slot.tSea.value.image.data, pixels);
+assert.equal(lakes.at(...point), cm);
+assert.equal(jobs, 1);
+
+function coast() {
+  sea.stats.on = true;
+  slot.tSea.value = coastal;
+  slot.uSea.value[3] = 1;
+  lakes.tick(0, 0);
+}
+function inland(where) {
+  sea.stats.on = false;
+  slot.tSea.value = blank;
+  slot.uSea.value[3] = 0;
+  lakes.tick(...where);
+}
+coast();
+inland(other);
+assert.equal(jobs, 2, 'immediately sample the distant reservoir');
+assert.equal(lakes.at(...point), 0);
+await flush();
+assert.ok(lakes.at(...other) > 0);
+coast();
+clock += 21000;
+coast();
+inland(other);
+assert.equal(jobs, 3, 'a long absence needs fresh pixels');
+await flush();
+clock += 3000;
+let finish;
+__koopWork.run = steps => new Promise(resolve => { finish = () => resolve(runAll(steps)); });
+lakes.tick(...point);
+coast();
+inland(other);
+finish();
+await flush();
+assert.ok(lakes.at(...other) > 0, 'an old job cannot overwrite the resumed map');
+assert.equal(lakes.at(...point), 0);
+lakes.dispose();
 console.log('[OK] ice distance, pixels and texture reuse', { spots: SPOTS.length, wet: total });

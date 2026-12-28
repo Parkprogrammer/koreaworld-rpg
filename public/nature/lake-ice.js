@@ -8,6 +8,7 @@ import { today } from './farmland.js';
 const { hypot, round, floor, max } = Math;
 const WATER = 3;
 const AGAIN = 420; // metres until the map is drawn again
+const FRESH = 20000; // ms before sampling the banks again
 const REMIND = 12e4; // ms between two warnings
 
 /** What to say to a walker: 'broke' when it gives way, 'thin' where it barely carries, or '' */
@@ -27,6 +28,8 @@ export function createLakeIce({ THREE, H }, sea) {
   let map = null;
   let tex = null;
   let busy = false;
+  let paused = false;
+  let visit = 0;
   let dead = false;
   let next = 0;
   let last = 0;
@@ -46,6 +49,16 @@ export function createLakeIce({ THREE, H }, sea) {
   const carries = (x, z) => at(x, z) >= HOLDS;
 
   function show() {
+    if (!tex) {
+      tex = new THREE.DataTexture(map.data, SIZE, SIZE, THREE.RedFormat);
+      tex.magFilter = tex.minFilter = THREE.LinearFilter;
+      tex.generateMipmaps = false;
+      tex.needsUpdate = true;
+    } else if (tex.image.data !== map.data) {
+      // Change the pixels and their world bounds in the same tick.
+      tex.image.data = map.data;
+      tex.needsUpdate = true;
+    }
     const u = U.uSea.value;
     if (U.tSea.value !== tex) U.tSea.value = tex;
     u.set([map.box[0], map.box[1], map.box[2] / SIZE, -1]);
@@ -62,13 +75,13 @@ export function createLakeIce({ THREE, H }, sea) {
     tex.dispose();
     tex = null;
   }
-  async function make(x, z) {
+  async function make(x, z, started) {
     const g = game();
     const o = g.manifest.origin;
     const line = profile(o.lat - z / o.kz, o.lon + x / o.kx, max(0, H(x, z) || 0), day);
     const place = { x, z };
     if (line[0] < .5) {
-      map = { ...place, wet: 0, most: 0 };
+      map = { ...place, wet: 0, most: 0, made: performance.now() };
       stats.wet = stats.most = 0;
       off();
       return;
@@ -76,22 +89,14 @@ export function createLakeIce({ THREE, H }, sea) {
     const st = g.streamer;
     const steps = iceMap(x, z, (a, b) => (st.hasTerrainAt(a, b) ? g.coverAt(a, b) : -1), line, undefined, true);
     const r = await (globalThis.__koopWork ? globalThis.__koopWork.run(steps) : (() => { let s; do s = steps.next(); while (!s.done); return s.value; })());
-    if (dead || sea.stats.on || U.slopes) return;
+    if (dead || started !== visit || sea.stats.on || U.slopes) return;
     const visible = r.wet && r.most >= .5;
     map = visible ? { ...r, ...place } : { ...place, wet: 0, most: 0 };
+    map.made = performance.now();
     stats.wet = r.wet;
     stats.most = r.most;
-    if (!visible) return off();
-    if (!tex) {
-      tex = new THREE.DataTexture(r.data, SIZE, SIZE, THREE.RedFormat);
-      tex.magFilter = tex.minFilter = THREE.LinearFilter;
-      tex.generateMipmaps = false;
-    } else {
-      // A finished map is immutable. Share its pixels with collision reads
-      // instead of keeping a second buffer after every move.
-      tex.image.data = r.data;
-    }
-    tex.needsUpdate = true;
+    if (visible) show();
+    else off();
   }
 
   function warn(x, z) {
@@ -115,24 +120,33 @@ export function createLakeIce({ THREE, H }, sea) {
     tick(x, z) {
       const now = performance.now();
       if (dead || !U || day > 150) return;
-      // the sea comes first where there is one
-      // At a ski resort the same slot holds prepared snow.
+      // Let the sea or ski slopes use the sampler. Release the GPU texture
+      // now, keeping just the fresh thickness bytes for a quick return.
       if (sea.stats.on || U.slopes) {
-        map = null;
+        if (!paused) visit++;
+        paused = true;
+        if (map && now - map.made >= FRESH) map = null;
         stats.cm = stats.wet = stats.most = 0;
         return off();
+      }
+      const fresh = map && now - map.made < FRESH && hypot(x - map.x, z - map.z) < AGAIN;
+      if (paused) {
+        paused = false;
+        next = 0;
+        if (!fresh) map = null;
+        else { stats.wet = map.wet; stats.most = map.most; }
       }
       if (map?.wet && map.most >= .5) show();
       else off();
       warn(x, z);
       if (busy || now < next || !game().streamer?.hasTerrainAt?.(x, z)) return;
       if (globalThis.__koopRush) return;
-      if (map && hypot(x - map.x, z - map.z) < AGAIN && now - map.made < 2e4) return;
+      if (fresh) return;
       busy = true;
-      make(x, z).catch(e => console.warn('[ice]', e)).finally(() => {
+      const started = visit;
+      make(x, z, started).catch(e => console.warn('[ice]', e)).finally(() => {
         busy = false;
-        if (map) map.made = performance.now();
-        next = performance.now() + 2500;
+        next = started === visit ? performance.now() + 2500 : 0;
       });
     },
     dispose() {
