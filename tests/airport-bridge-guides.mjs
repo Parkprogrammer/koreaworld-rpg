@@ -25,7 +25,7 @@ const trim={
 };
 terminalInterior({t:{door:0,u:1,v:0}}, {
   trim, light:empty, sleeve:empty, panes:empty, barrier:empty,
-  security:batch(T,new T.Group()), box() {}, lightbox() {},
+  security:batch(T,new T.Group(),new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})), box() {}, lightbox() {},
   pt:(_,x,z,y)=>[x,y,z], label:(text,points)=>labels.push({text,points})
 });
 const exit=labels.find(({text,points})=>text.includes('Exit') && points.every(p=>p[2]<-18.5 && p[2]>-19));
