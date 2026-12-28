@@ -26,6 +26,7 @@ import { createScenery as hut } from '../public/app-ext/north-chimchon.js';
 import { createCrossings } from '../public/props-ext/level-crossings.js';
 import { createScenery as avenue } from '../public/app-ext/north-chongbong.js';
 import { createScenery as gardenWalls, plots as gardens, lanes, rows } from '../public/app-ext/north-ryonpho-gardens.js';
+import { createScenery as stationCarts } from '../public/app-ext/north-hyesan-handcarts.js';
 import { createScenery as boatPier } from '../public/app-ext/north-bipa-pier.js';
 import { createScenery as villageYards } from '../public/app-ext/north-rajin-yards.js';
 import { createScenery as fishing } from '../public/app-ext/north-rajin-landing.js';
@@ -2189,6 +2190,63 @@ try{
   }finally{
     if(work===undefined)delete globalThis.__koopWork;
     else globalThis.__koopWork=work;
+  }
+  {
+    const site=world.north.sites.find(p=>p.key==='hyesanStation');
+    assert.ok(site);
+    const open=()=>stationCarts({T,scene,sites:[site]});
+    const handcarts=open();
+    await handcarts.ready;
+    const mesh=scene.getObjectByName('KP Hyesan freight lashings');
+    const {tris,bytes,getReleased}=measure(scene,false);
+    assert.ok(tris<20000&&bytes<2e6);
+    assert.equal(mesh.position.x,site.x);
+    assert.equal(mesh.position.y,site.y);
+    assert.equal(mesh.position.z,site.z);
+    const p=mesh.geometry.attributes.position;
+    const a=site.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    // Each vertex belongs to one parked barrow. The centre one is empty.
+    const spots=[[29.12,11.16,-1.19],[34.77,10.09,-.36],[-26.47,12.73,.9]];
+    const hits=spots.map(()=>[0,0,0,0]);
+    for(let j=0;j<p.count;j++){
+      const u=p.getX(j)*c+p.getZ(j)*s,v=p.getZ(j)*c-p.getX(j)*s,y=p.getY(j);
+      let owners=0;
+      for(let i=0;i<spots.length;i++){
+        const [x,z,t]=spots[i];
+        const w=(u-x)*Math.cos(t)+(v-z)*Math.sin(t);
+        const d=(v-z)*Math.cos(t)-(u-x)*Math.sin(t);
+        if(Math.abs(w)>.697||d<-.812||d>2.008)continue;
+        assert.ok(y>-.004&&y<(i===1?.91:1.667));
+        if(y>1.39)hits[i][0]++;
+        if(d>1.72)hits[i][1]++;
+        if(Math.abs(Math.hypot(d,y-.351)-.34)<.009&&Math.abs(w)>.568)hits[i][w<0?2:3]++;
+        owners++;
+      }
+      assert.equal(owners,1);
+    }
+    for(const [i,[high,grip,left,right]] of hits.entries()){
+      assert.equal(high>0,i!==1);
+      assert.ok(grip>20&&left>=36&&right>=36);
+    }
+    handcarts.dispose();handcarts.dispose();
+    assert.equal(getReleased(),2);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    const work=globalThis.__koopWork;
+    try{
+      let resume;
+      globalThis.__koopWork={async run(it){
+        assert.ok(!it.next().done);
+        await new Promise(r=>{resume=r;});
+        assert.ok(it.next().done);
+      }};
+      const slow=open();
+      slow.dispose();resume();await slow.ready;
+      assert.equal(scene.children.length,0);
+    }finally{
+      if(work===undefined)delete globalThis.__koopWork;else globalThis.__koopWork=work;
+    }
+    console.log('[PASS] Hyesan freight',tris,'triangles',bytes,'bytes, 3 carts, 6 wheels');
   }
 }finally{
   globalThis.fetch=savedFetch;
