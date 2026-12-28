@@ -70,8 +70,10 @@ export function createWorkout(env, nearby) {
     const action = motion(m);
     const valid = () => owner() && mounted(m) && available(st) && G()?.hands === hands &&
       Math.abs(st.pos.y - m.y) < .55 && Math.hypot(st.pos.x - m.x, st.pos.z - m.z) < 2.2;
+    let walkingAway = false;
     const promise = hands.do(action.name, action.grip, {
       ...action, own: true, valid, mustFinish: true, hold: SECONDS, facing: m.yaw + Math.PI,
+      walkAway() { walkingAway = true; },
       touch: () => g.toast?.(text('운동을 시작했어요. 걸으면 멈춰요.')),
     });
     if (!st.seat) return;
@@ -79,14 +81,16 @@ export function createWorkout(env, nearby) {
     const completed = await promise;
     if (held !== token) return;
     held = null;
-    if (!owner() || !available(st) || st.seat || Math.abs(st.pos.y - m.y) > .55 ||
+    // Movement may release the player inside the post's collision box.
+    // Never reposition on removal, a scene change or another controller.
+    if ((!completed && !walkingAway) || !valid() || st.seat || hands.busy ||
         Math.hypot(st.pos.x - action.stand.x, st.pos.z - action.stand.z) > .45) return;
     const exit = landing(env, m);
     if (!exit) return;
     st.pos.set(exit.x, exit.y, exit.z);
     // The normal workout also spends energy and hygiene. Use the game's
     // existing effect exactly once, after both the exercise and release.
-    if (completed && valid()) {
+    if (completed) {
       dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'fit', icon: '💪' } }));
       g.toast?.(text('운동을 마쳤어요.'));
     }

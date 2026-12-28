@@ -101,6 +101,7 @@ for (const kind of [0, 1, 2]) {
     assert(hand.busy);
     tick(155);
     assert.equal(st.seat.doing.do, kind === 2 ? 'use_at' : 'waist');
+    const lastPosition = [pos.x, pos.y, pos.z];
     if (how === 'walk') keys.add('KeyW');
     if (how === 'leave') env.exerciseStations.leave();
     if (how === 'replace') built.delete(key);
@@ -110,6 +111,8 @@ for (const kind of [0, 1, 2]) {
     tick(2);
     await task;
     if (how === 'travel') assert(Math.hypot(pos.x - m.x, pos.z - m.z) > 499);
+    else if (how === 'walk') assert(Math.abs(Math.hypot(pos.x - m.x, pos.z - m.z) - 1.35) < .01);
+    else assert.deepEqual([pos.x, pos.y, pos.z], lastPosition, how);
     keys.clear();
     publish();
     look();

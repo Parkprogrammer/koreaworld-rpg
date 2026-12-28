@@ -59,6 +59,7 @@ export function createHands({ st, keys, velVec, coll, G = () => globalThis.__gam
     // still counts as soon as the hand touches its target.
     if (j.o.valid && !j.o.valid()) { end(false); return false; }
     if (moving() && (j.o.mustFinish || !(j.phase === 'hold' && j.t < .08))) {
+      j.o.walkAway?.();
       end(!j.o.mustFinish && j.touched);
       return false;
     }
