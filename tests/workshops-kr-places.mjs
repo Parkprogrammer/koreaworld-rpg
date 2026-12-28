@@ -16,7 +16,7 @@ import { ANVIL } from '../public/workshops-kr/fire/forge.js';
 import { ROLES as CAST, SLEDGE, TASKS, posesOf } from '../public/workshops-kr/folk/cast.js';
 import { MOST, createFolk, gather } from '../public/workshops-kr/folk/index.js';
 import { rising } from '../public/workshops-kr/live/air.js';
-import { HANDS, spotOf } from '../public/workshops-kr/live/hands.js';
+import { HANDS, createHands, spotOf } from '../public/workshops-kr/live/hands.js';
 import { TOLD } from '../public/workshops-kr/live/words.js';
 import { ROLES } from '../public/workshops-kr/places.js';
 import { fireOf, stateOf } from '../public/workshops-kr/state.js';
@@ -147,4 +147,37 @@ assert(gaps[1] - gaps[0] > .5 && gaps[2] - gaps[1] > .5, 'one after the other');
 folk.show([], day, forge.x, forge.z);
 assert.equal(scene.children.length, 0, 'nothing is left behind');
 folk.dispose();
+
+// ---- the player lends a hand ----
+
+{
+  const acts = [];
+  globalThis.dispatchEvent = e => acts.push(e.detail.fx);
+  const st = { mode: 'walk', yaw: 0, pos: Object.assign(new THREE.Vector3()) };
+  const said = [];
+  const K = { G: () => ({ st }), kept: {}, save() {}, say: (text, slots) => said.push([text, slots]), ground: env.H, onFoot: () => !st.seat, L: s => s };
+  const hands = createHands(K);
+  for (const role of ['kiln', 'vat', 'dyevat', 'terrace', 'forge', 'weaver']) {
+    const p = all.find(q => q.role === role);
+    const t = moments.find(m => m.hour === 11 && HANDS[role].when(stateOf(p, m)));
+    p.state = stateOf(p, t);
+    buildSite(theme, { piece: p, state: p.state, moment: t }, env);
+    const { x, z } = spotOf(p, t, true);
+    st.pos.set(x + 1, 0, z);
+    const offer = () => { const out = []; hands.near([p], st.pos.x, st.pos.z, t, () => true, out); return out; };
+    for (const again of [false, true]) {
+      const [act] = offer();
+      assert.equal(act?.label, HANDS[role].label);
+      said.length = acts.length = 0;
+      act.run();
+      assert.deepEqual(offer(), [], 'nothing else is offered meanwhile');
+      let seconds = 0;
+      while (st.seat && seconds < 30) { st.seat(.1); seconds += .1; }
+      assert(!st.seat && seconds < 12, `${role} takes ${seconds.toFixed(1)} s`);
+      assert.deepEqual(said.map(([text]) => text), HANDS[role].says.map(([, text]) => text), role);
+      for (const [text, slots] of said) for (const [, name] of text.matchAll(/\{(\w+)\}/g)) assert(Number.isFinite(slots[name]), `${role}: {${name}}`);
+      assert.equal(acts.length, again ? 0 : 1, `${role}: good for the mood once a day`);
+    }
+  }
+}
 console.log(`workshops-kr places: ${data.places.all.length} places, ${all.length} pieces on free ground, ${seen.size} states built, ${manned.size} kinds of workers [OK]`);
