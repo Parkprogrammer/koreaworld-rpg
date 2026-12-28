@@ -37,7 +37,8 @@ test('tied stops across overlapping leaves can be visited once and paged back', 
   let result = await act('find:bus', begin);
   const batches = [];
   for (;;) {
-    assert.ok(reads.length <= MAX_PAGES + 1);
+    assert.ok(reads.length <= MAX_PAGES + (batches.length ? 0 : 1));
+    assert.equal(reads.filter(url => url.endsWith('regional-index.json')).length, batches.length ? 0 : 1);
     assert.ok(result.access.options.length <= 14);
     assert.ok(batches.length < 15);
     batches.push(names(result));
@@ -51,11 +52,14 @@ test('tied stops across overlapping leaves can be visited once and paged back', 
   assert.ok(!JSON.stringify(result.access.past).includes('정류장'));
   assert.equal((await act('add:0', result)).rows[1][0], names(result)[0]);
   await assert.rejects(act('nearpage:next', result));
+  reads.length = 0;
   for (const batch of batches.slice(0, -1).reverse()) {
     assert.match(result.head, /access:nearpage:prev/);
     result = await act('nearpage:prev', result);
     assert.deepEqual(names(result), batch);
   }
+  assert.ok(!reads.some(url => url.endsWith('regional-index.json')));
+  assert.equal((await act('back', result)).access.result, undefined);
   await assert.rejects(act('nearpage:prev', result));
 });
 

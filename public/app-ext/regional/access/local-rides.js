@@ -123,9 +123,8 @@ function offer(result, ride) {
 
 // Within a single direction the best origin seen so far suffices. Reset
 // before boarding at the turn, but allow alighting there from either end.
-export function bestRides(routes, a, b, changes) {
+export function bestRides(routes, a, b, selected) {
   const direct = separation(a, b), result = [];
-  const retained = changes && [];
   for (const route of routes.values()) {
     const { no, turn, estimate, counts, points } = route;
     const calls = route.positions ?? route.calls;
@@ -137,7 +136,7 @@ export function bestRides(routes, a, b, changes) {
       calls.sort(points ? (x, y) => x - y : (x, y) => x.index - y.index);
       break;
     }
-    let first, boarding, best, startIndex, last = -1;
+    let first, boarding, startIndex, from, to, hops, access = direct, last = -1;
     for (const call of calls) {
       const index = points ? call >>> SHIFT : call.index;
       const point = points ? points[call & MASK] : call.point;
@@ -145,14 +144,15 @@ export function bestRides(routes, a, b, changes) {
       last = index;
       if (first && boarding < turn && index > turn) first = undefined;
       if (first && point.end <= WALK) {
-        const access = first.start + point.end;
-        if (access < direct) {
-          const candidate = { no, estimate, counts, access, hops: index - boarding,
-            from: first.stop, to: point.stop, start: first.start, end: point.end };
-          if (!best || compare(candidate, best) < 0) {
-            best = candidate;
-            startIndex = boarding;
-          }
+        const distance = first.start + point.end;
+        // The estimate is constant within one service. Only build a ride
+        // after choosing the best walk, then the shortest stop sequence.
+        if (distance < access || (from && distance === access && index - boarding < hops)) {
+          from = first;
+          to = point;
+          startIndex = boarding;
+          hops = index - boarding;
+          access = distance;
         }
       }
       if (index === turn) first = undefined;
@@ -161,28 +161,32 @@ export function bestRides(routes, a, b, changes) {
         boarding = index;
       }
     }
-    if (!best) continue;
-    const rank = offer(result, best);
-    if (retained && rank < 12) {
-      retained.splice(rank, 0, { route, startIndex });
-      if (retained.length > 12) retained.pop();
-    }
-  }
-  // Only transfer searches inspect additional stops on the shortlisted
-  // services. Don't expose route tables or all nearby points to the guide.
-  if (retained) for (let i = 0; i < retained.length; i++) {
-    const { route, startIndex } = retained[i];
-    const ride = result[i], endIndex = startIndex + ride.hops;
-    for (const n of route.positions) {
-      const index = n >>> SHIFT;
-      const from = changes.incoming ? startIndex : index;
-      const to = changes.incoming ? index : endIndex;
-      if (from >= to || (from < route.turn && to > route.turn)) continue;
-      const point = route.points[n & MASK];
-      const distance = changes.incoming ? point.end : point.start;
-      const access = distance + (changes.incoming ? ride.start : ride.end);
-      if (distance <= WALK && access < direct) changes.add(ride, point.stop, distance, to - from);
+    if (!from) continue;
+    const rank = offer(result, { no, estimate, counts, access, hops,
+      from: from.stop, to: to.stop, start: from.start, end: to.end });
+    if (selected && rank < 12) {
+      for (let i = Math.min(11, selected.length); i > rank; i--) selected[i] = selected[i - 1];
+      selected[rank] = { route, startIndex };
     }
   }
   return result;
+}
+
+// Only inspect the twelve transfer services chosen by bestRides. Keep the
+// original outer stop fixed, staying on the same side of the turnaround.
+export function visitChanges(selected, ride, direct, incoming, add) {
+  const { route, startIndex } = selected;
+  const endIndex = startIndex + ride.hops;
+  const best = incoming ? ride.to : ride.from;
+  for (const n of route.positions) {
+    const index = n >>> SHIFT;
+    const from = incoming ? startIndex : index, to = incoming ? index : endIndex;
+    if (from >= to || (from < route.turn && to > route.turn)) continue;
+    const point = route.points[n & MASK], stop = point.stop;
+    if (stop[3] === best[3] && stop[4] === best[4]) continue;
+    const distance = incoming ? point.end : point.start;
+    if (distance <= WALK && distance + (incoming ? ride.start : ride.end) < direct) {
+      add(stop, distance, to - from);
+    }
+  }
 }

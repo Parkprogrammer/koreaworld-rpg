@@ -81,7 +81,7 @@ export async function accessGuide(action, context) {
   // Onward sailings have a fixed 2 km range. Do not read faraway
   // pages that a land itinerary could use when changing the radius.
   const around = (kind, current) => nearby(landing || stops.at(-1), kind, context, current,
-    landing ? RADII[0] : RADII.at(-1));
+    landing ? RADII[0] : RADII.at(-1), current && state.result?.scope);
   if (command === 'types') return types({ base, stops, landing }, context);
   if (command === 'find' || (command === 'retry' && state.failed)) {
     const kind = command === 'retry' ? state.kind : value;

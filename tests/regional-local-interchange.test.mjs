@@ -75,6 +75,28 @@ function fixture(t) {
   return tiles;
 }
 
+test('a fully shared tile expands only when the nearest stops cannot connect', async t => {
+  const tile = { s: [1500, 3800, 4800, 4200, 6500].map(stop), r: [
+    route('1', 0, [[0, 0, 0, 1, 2]]), route('2', 0, [[0, 0, 2, 3, 4]])] };
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    requests++;
+    if (String(url).endsWith('/bus-cells.json')) return Response.json(grid);
+    assert.match(String(url), /gangwon\/t_0_0\.json$/);
+    return Response.json(tile);
+  });
+  const search = async () => {
+    requests = 0;
+    const { pairs } = await findTransfer(pin('A', 1500), pin('B', 4000), pin('C', 6500), context());
+    assert.equal(requests, 2);
+    return pairs.map(({ gap, first, second }) => [gap, first.hops, second.hops]);
+  };
+  assert.deepEqual(await search(), [[0, 2, 2]]);
+  // The nearest pair takes priority even with a zero-gap alternative.
+  tile.s[3] = stop(3900);
+  assert.deepEqual(await search(), [[100, 1, 1]]);
+});
+
 test('alternative calls respect turns, route indices, common days and walking bounds', async t => {
   const tiles = fixture(t);
   const search = async () => (await findTransfer(a, b, c, context())).pairs;

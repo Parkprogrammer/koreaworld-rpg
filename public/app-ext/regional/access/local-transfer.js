@@ -1,66 +1,43 @@
 import { directory, findLocal } from './local-search.js';
 import { read } from '../lookup.js';
-import { collectTile } from './local-rides.js';
+import { collectTile, visitChanges } from './local-rides.js';
 import { planTiles } from './local-cells.js';
 import { copyStop, separation } from './plan.js';
 
-// The stop nearest the middle pin may be the wrong one for changing buses.
-// Keep six other distinct stops per shortlisted service, not whole routes.
-function changes(incoming) {
-  const byRide = new Map();
-  return {
-    incoming, byRide, partial: false,
-    add(ride, stop, distance, hops) {
-      const best = incoming ? ride.to : ride.from;
-      if (stop[3] === best[3] && stop[4] === best[4]) return;
-      let list = byRide.get(ride);
-      if (!list) byRide.set(ride, list = []);
-      const old = list.find(c => c.stop[3] === stop[3] && c.stop[4] === stop[4]);
-      if (old) {
-        if (old.hops > hops) { old.stop = stop; old.hops = hops; }
-        return;
+// One flat list with at most six additional stops per selected service.
+function changeStops(selected, rides, direct, incoming) {
+  const extras = [];
+  let partial = false;
+  for (let i = 0; i < selected.length; i++) {
+    const ride = rides[i], begin = extras.length, limit = begin + 6;
+    visitChanges(selected[i], ride, direct, incoming, (stop, distance, hops) => {
+      let at = begin;
+      while (at < extras.length && extras[at].distance <= distance) {
+        const other = extras[at];
+        if (other.stop[3] === stop[3] && other.stop[4] === stop[4]) {
+          if (hops < other.hops) { other.stop = stop; other.hops = hops; }
+          return;
+        }
+        at++;
       }
-      let i = list.length;
-      while (i && distance < list[i - 1].distance) i--;
-      list.splice(i, 0, { stop, distance, hops });
-      if (list.length > 6) { list.pop(); this.partial = true; }
-    }
-  };
+      if (extras.length === limit) partial = true;
+      if (at === limit) return;
+      for (let j = Math.min(extras.length, limit - 1); j > at; j--) extras[j] = extras[j - 1];
+      extras[at] = { ride, stop, distance, hops };
+    });
+  }
+  return { extras, partial };
 }
 
-function alternatives(rides, changes) {
+function alternatives(rides, extras, incoming) {
+  if (!extras.length) return rides;
   const all = rides.slice();
-  for (const ride of rides) {
-    const list = changes.byRide.get(ride);
-    if (!list) continue;
-    for (const { stop, distance, hops } of list) {
-      all.push(changes.incoming
-        ? { ...ride, to: stop, end: distance, access: ride.start + distance, hops }
-        : { ...ride, from: stop, start: distance, access: distance + ride.end, hops });
-    }
+  for (const { ride, stop, distance, hops } of extras) {
+    all.push(incoming
+      ? { ...ride, to: stop, end: distance, access: ride.start + distance, hops }
+      : { ...ride, from: stop, start: distance, access: distance + ride.end, hops });
   }
   return all;
-}
-
-async function twoLegs(a, b, c, context, incoming, outgoing) {
-  const { signal } = context;
-  const grid = await read(directory, signal, 24576);
-  signal.throwIfAborted();
-  const first = planTiles(grid, a, b);
-  first.changes = incoming;
-  const next = { ...planTiles(grid, b, c), routes: new Map(), changes: outgoing };
-  // For common tiles keep only calls near the second leg. No decoded
-  // tile survives its iteration and direct searches need no second map.
-  first.consume = (region, key, tile) => {
-    const i = next.files.findIndex(f => f.region === region && f.key === key);
-    if (i < 0) return;
-    collectTile(next.routes, region, tile, b, c, key);
-    next.files.splice(i, 1);
-  };
-  const left = await findLocal(a, b, context, first);
-  signal.throwIfAborted();
-  if (!left.rides.length) return [left];
-  return [left, await findLocal(b, c, context, next)];
 }
 
 const LIMIT = 12;
@@ -82,20 +59,42 @@ export async function findTransfer(a, b, c, context) {
   context.signal.throwIfAborted();
   const start = copyStop(a), via = copyStop(b), end = copyStop(c);
   const direct = separation(start, end), pairs = [];
-  const incoming = changes(true), outgoing = changes(false);
-  const [left, right] = await twoLegs(start, via, end, context, incoming, outgoing);
-  context.signal.throwIfAborted();
+  const { signal } = context;
+  const grid = await read(directory, signal, 24576);
+  signal.throwIfAborted();
+  const first = { ...planTiles(grid, start, via), selected: [] };
+  const next = { ...planTiles(grid, via, end), routes: new Map(), selected: [] };
+  // Shared tiles supply both legs without keeping decoded tiles alive.
+  first.consume = (region, key, tile) => {
+    const i = next.files.findIndex(f => f.region === region && f.key === key);
+    if (i < 0) return;
+    collectTile(next.routes, region, tile, via, end, key);
+    next.files.splice(i, 1);
+  };
+  const left = await findLocal(start, via, context, first);
+  signal.throwIfAborted();
   if (!left.rides.length) return { pairs, partial: left.partial };
 
-  // findLocal caps each leg at twelve rides. Keep only the best twelve
-  // combinations even when every pair of routes meets at the same stop.
-  let partial = left.partial || right.partial;
-  partial = combine(left.rides, right.rides, direct, pairs) || partial;
-  // Preserve existing successful suggestions. A failed join may still have
-  // matching kerbs elsewhere within the same walk and direction limits.
-  if (!pairs.length && right.rides.length && (incoming.byRide.size || outgoing.byRide.size)) {
-    const a = alternatives(left.rides, incoming), b = alternatives(right.rides, outgoing);
-    partial = combine(a, b, direct, pairs) || incoming.partial || outgoing.partial || partial;
+  // Release the first leg's route tables before waiting for more data.
+  // If every tile was shared, try the nearest stops before any expansion.
+  let incoming;
+  if (next.files.length) {
+    incoming = changeStops(first.selected, left.rides, separation(start, via), true);
+    first.selected.length = 0;
+  }
+  const right = await findLocal(via, end, context, next);
+  signal.throwIfAborted();
+  if (!right.rides.length) return { pairs, partial: left.partial || right.partial };
+
+  let partial = combine(left.rides, right.rides, direct, pairs) || left.partial || right.partial;
+  if (!pairs.length) {
+    incoming ??= changeStops(first.selected, left.rides, separation(start, via), true);
+    const outgoing = changeStops(next.selected, right.rides, separation(via, end), false);
+    if (incoming.extras.length || outgoing.extras.length) {
+      const a = alternatives(left.rides, incoming.extras, true);
+      const b = alternatives(right.rides, outgoing.extras, false);
+      partial = combine(a, b, direct, pairs) || incoming.partial || outgoing.partial || partial;
+    }
   }
   return { pairs, partial };
 }

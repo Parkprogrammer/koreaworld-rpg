@@ -83,8 +83,7 @@ function validate(row, sources, kind) {
 
 // The compiler sorts each name page by this same compact key. Seek the
 // first possible match, including earlier copies of a repeated name.
-function lowerBound(rows, prefix, key, sources) {
-  let lo = 0, hi = rows.length;
+function lowerBound(rows, prefix, key, sources, lo = 0, hi = rows.length) {
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
     validate(rows[mid], sources);
@@ -147,15 +146,24 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
     signal.throwIfAborted();
     count++;
     const start = kind ? 0 : lowerBound(rows, prefix, key, index.sources);
-    for (let i = start; i < rows.length; i++) {
+    let end = rows.length, exactEnd = -1;
+    for (let i = start; i < end; i++) {
       const row = rows[i];
       validate(row, index.sources, kind);
       if (area && !inArea(area, row[4])) continue;
       let penalty = 0;
-      if (!kind) {
+      if (exactEnd >= 0) penalty = i < exactEnd ? 0 : 1e6;
+      else if (!kind) {
         const nameKey = key(row[0]);
         if (!nameKey.startsWith(prefix)) break;
         if (nameKey !== prefix) penalty = 1e6;
+        // Short results need no extra searches. After eight matches, seek
+        // both ends of the sorted runs instead of romanizing every row.
+        // Compact keys contain neither sentinel. Exact keys come first.
+        if (i === start + 7 && end - i > 16) {
+          end = lowerBound(rows, prefix + '\uffff', key, index.sources, i + 1);
+          exactEnd = penalty ? i : lowerBound(rows, prefix + '\0', key, index.sources, i + 1, end);
+        }
       }
       // Either axis alone can rule a point out. Keep hypot for contenders:
       // bookmarks and stable tie order use the original unrounded score.

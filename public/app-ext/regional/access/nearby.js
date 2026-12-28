@@ -19,25 +19,32 @@ export function nextNearby(result, radius) {
   if (result.unread?.lower <= radius) return { page: result.unread.page };
 }
 
-export async function nearby(anchor, kind, { signal, labels, assetUrl }, current = { page: 0 }, outer = RADII.at(-1)) {
+export async function nearby(anchor, kind, { signal, labels, assetUrl }, current = { page: 0 }, outer = RADII.at(-1), scope) {
   if (!categories.includes(kind) || !Object.hasOwn(labels, kind)) throw Error('Unknown place type');
   const [, , , x, z] = copyStop(anchor);
   const pos = { x, z };
   signal.throwIfAborted();
-  const index = await loadIndex(signal);
-  signal.throwIfAborted();
-  const leaves = index.nearby[kind].filter(box => boxDistance(box, pos) <= outer);
-  if (!leaves.length) return { rows: [], partial: false, count: 0 };
+  // Keep only matching boxes and attribution while paging this category.
+  if (!scope || scope.x !== x || scope.z !== z || scope.kind !== kind || scope.outer !== outer) {
+    const index = await loadIndex(signal);
+    signal.throwIfAborted();
+    const leaves = index.nearby[kind].filter(box => boxDistance(box, pos) <= outer);
+    if (!leaves.length) return { rows: [], partial: false, count: 0 };
+    scope = {
+      x, z, outer, kind, areas: index.areas,
+      nearby: { [kind]: leaves }, sources: { [kind]: index.sources[kind] }
+    };
+  }
 
   // Filter by exact distance in the plan. A bounding box can contain places
   // beyond the outer radius, especially for sparse types like lighthouses.
-  const subset = { nearby: { [kind]: leaves }, sources: index.sources };
-  const result = await lookup(subset, { kind, query: '', pos, signal, assetUrl, spatialWindow: current });
+  const result = await lookup(scope, { kind, query: '', pos, signal, assetUrl, spatialWindow: current });
   signal.throwIfAborted();
   return {
-    rows: result.rows.map(raw => copyStop(toRow(raw, index.sources, index.areas))),
+    rows: result.rows.map(raw => copyStop(toRow(raw, scope.sources, scope.areas))),
     partial: result.partial,
     count: result.count,
+    scope: result.next || result.unread || current.page || current.score !== undefined ? scope : undefined,
     current, next: result.next, hidden: result.hidden, unread: result.unread
   };
 }
