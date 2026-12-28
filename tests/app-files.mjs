@@ -32,8 +32,8 @@ function build(files) {
   fs.writeFileSync(path.join(dist, 'app-files.txt'), list);
   return list;
 }
-const guideFiles = ['korea/coach-links/index.json', 'korea/coach-links/example.json',
-  'app-ext/regional-initials.json', 'korea/bus-links/20.json',
+const guideFiles = ['korea/camp-search/0.json', 'korea/coach-links/index.json', 'korea/coach-links/example.json',
+  'app-ext/regional-initials.json', 'app-ext/regional/nearby-index.json', 'korea/bus-links/20.json',
   'korea/rail-links/-3_15.json', 'korea/rail-inbound/stations.json', 'korea/rail-inbound/-3_15.json'];
 const first = { ...Object.fromEntries(guideFiles.map(name => [name, '[]'])), 'korea/regional-pages/abc.json': '[]', 'app-ext/regional-index.json': '{}',
   'app-ext/regional/lookup.js': 'export{}', build: 'aaaaa1', 'data/a.json': '{"a":1}', 'data/한글 b.json': 'b', 'lib/x.js': 'export{};\n//Key_-1', 'models/heroes/busan-tower-far.glb': 'far', 'models/heroes/busan-gate.glb': 'gate',
@@ -58,6 +58,8 @@ assert.throws(() => parse(build(first).slice(0, -1)), /bad list/, 'a list that w
   const { regions } = JSON.parse(fs.readFileSync(path.join(pub, busRoot, 'index.json'), 'utf8'));
   assert.equal(place(busRoot + 'index.json'), 'base');
   assert.equal(place('phone/transit/boards/0.bin'), 'base');
+  for (const area of ['buseoksa', 'sosu', 'station', 'museom'])
+    assert.equal(place('data/yeongju-' + area + '.bin'), 'gyeongsang', 'keep terrain with its landmarks');
   const optional = new Set(PACKS.filter(([, selected]) => !selected).map(([key]) => key));
   for (const { id } of regions) {
     const key = place(busRoot + id + '.json');

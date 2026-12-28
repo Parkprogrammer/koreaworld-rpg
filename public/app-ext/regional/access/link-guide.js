@@ -1,7 +1,7 @@
-import { choices, kinds, loadBoard, loadDirectory, loadLinks, ridePoints } from './coach-data.js';
-import { pairs, insertRide } from './link-pairs.js';
+import { changeDetails, choices, kinds, loadBoard, loadDirectory, loadLinks, ridePoints } from './coach-data.js';
+import { coachOptions, insertRide } from './link-pairs.js';
 import { button, itinerary } from './view.js';
-import { units } from './plan.js';
+import { appendStop, MAX_STOPS, units } from './plan.js';
 
 function pick(key, n) {
   if (!/^[0-9]$/.test(key) || +key >= n) throw Error('Invalid leg selection');
@@ -11,6 +11,41 @@ function pick(key, n) {
 const back = button('back', '뒤로');
 const retry = action => '<b role=alert>노선을 불러오지 못했습니다.</b>' + button(action, '다시 시도');
 
+// Two services at the same terminal may use different kerbs. Preserve
+// the shortest example and, if it cannot fit, offer one actual through
+// service of the same kind that reuses an endpoint. Never mix rows.
+export function legServices(data, rows, from, to, stops, leg) {
+  const options = choices(data, rows, undefined, to);
+  if (stops.length !== MAX_STOPS - 1) return options;
+  const a = stops[leg], b = stops[leg + 1];
+  function fits(option) {
+    const { row, at } = option, [, x, z] = row[4][at];
+    if ((row[2] !== a[3] || row[3] !== a[4]) && (x !== b[3] || z !== b[4])) return false;
+    try {
+      insertRide(stops, leg, ridePoints(data, from, option));
+      return true;
+    } catch { return false; }
+  }
+  // At most three original kinds and one additional example per kind.
+  const count = options.length;
+  for (let i = 0; i < count; i++) {
+    const original = options[i];
+    if (fits(original)) continue;
+    let best;
+    for (const row of rows) {
+      if (row[0] !== original.row[0]) continue;
+      for (let at = 0; at < row[4].length; at++) {
+        if (row[4][at][0] !== to) continue;
+        if (best && (at > best.at || (at === best.at && row[5] >= best.row[5]))) continue;
+        const candidate = { row, id: to, at };
+        if (fits(candidate)) best = candidate;
+      }
+    }
+    if (best) options.push(best);
+  }
+  return options;
+}
+
 export async function linkGuide(command, value, state, context) {
   const { stops, base } = state;
   const { enN, signal } = context;
@@ -19,35 +54,37 @@ export async function linkGuide(command, value, state, context) {
     head: '<nav class=kr>' + text + '</nav>', rows: [], access: { base, stops, ...extra }
   });
   const title = i => enN(stops[i][0]) + ' → ' + enN(stops[i + 1][0]);
-  if (command === 'link') {
-    let html = back + '<b>구간별 직행버스 찾기</b>';
-    for (let i = 0; i < stops.length - 1; i++) html += button('linkleg:' + i, title(i));
+  const transfer = command === 'linktransfer' || command === 'linktransferleg';
+  if (command === 'link' || command === 'linktransfer') {
+    let html = back + (transfer ? '<b>구간별 환승버스 찾기</b>' : '<b>구간별 직행버스 찾기</b>');
+    for (let i = 0; i < stops.length - 1; i++) html += button(command + 'leg:' + i, title(i));
     return show(html);
   }
 
-  let { data, leg, results, services, index } = state;
+  let { data, leg, results, services, index, changes, detail } = state;
   const name = id => {
     const [label, , , , side] = data.places[id];
     return enN(label) + (side === undefined ? '' : ' (' + ['N','NE','E','SE','S','SW','W','NW'][side] + ')');
   };
   const route = ({ from, to }) => name(from) + ' → ' + name(to);
-  const legs = button('link', '다른 구간 선택');
-  if (command === 'linkleg') {
+  const legs = button(transfer ? 'linktransfer' : 'link', '다른 구간 선택');
+  if (command === 'linkleg' || transfer) {
     leg = pick(value, stops.length - 1);
     try {
       data = await loadDirectory(context);
       const graph = await loadLinks(data, context);
-      results = pairs(data, graph, stops[leg], stops[leg + 1]);
+      ({ results, changes } = coachOptions(data, graph, stops[leg], stops[leg + 1]));
     } catch {
       signal.throwIfAborted();
-      return show(legs + retry('linkleg:' + leg));
+      return show(legs + retry(command + ':' + leg));
     }
   }
-  const list = { data, leg, results };
+  const list = { data, leg, results, changes };
   if (command === 'linkleg' || command === 'linklist') {
     let html = back + legs + '<b>' + title(leg) + '</b>';
     html += '<b>양쪽 30 km 이내 정류장까지의 직선거리 합이 짧은 순서로 최대 8개를 표시합니다.</b>';
     if (!results.length) html += '<b>이 구간의 직행버스를 찾지 못했습니다.</b>';
+    if (changes.length) html += button('linkchanges', '한 번 갈아타는 버스 찾기');
     results.forEach((pair, i) => {
       html += button('linkpair:' + i, '<span>' + route(pair) + '<small>' +
         units(pair.start) + ' + ' + units(pair.end) + '</small></span>');
@@ -55,12 +92,77 @@ export async function linkGuide(command, value, state, context) {
     return show(html, list);
   }
   const previous = button('linklist', '승하차 지점 선택');
+  if (command === 'linkchanges' || transfer) {
+    let html = previous + button('linktransfer', '다른 구간 선택') + back + '<b>' + title(leg) + '</b>' +
+      '<b>양쪽 30 km 이내에서 직행이 없는 정류장 쌍을 찾습니다. 양 끝 직선거리 합이 짧은 순서로 최대 8개입니다.</b>' +
+      '<b>노선 연결 예시이며 시간표와 실제 환승 가능 여부는 확인되지 않습니다.</b>';
+    if (!changes.length) html += '<b>이 구간에는 한 번 갈아타는 경로가 없습니다.</b>';
+    changes.forEach(({ from, via, to, start, end, span }, i) => {
+      html += button('linkvia:' + i, '<span>' + name(from) + ' → ' + name(via) + ' → ' + name(to) +
+        '<small>접근 ' + units(start) + ' + ' + units(end) + '</small>' +
+        '<small>터미널 간 직선거리 합 ' + units(span) + '</small></span>');
+    });
+    return show(html, list);
+  }
+  if (command === 'linkvia' || command === 'linkviaadd' || command === 'linkride' || command === 'linkbays') {
+    const menu = button('linkchanges', '환승 경로 선택');
+    if (command === 'linkvia') {
+      index = pick(value, changes.length);
+      try {
+        detail = await changeDetails(data, changes[index], context);
+      } catch {
+        signal.throwIfAborted();
+        return show(menu + retry('linkvia:' + index), list);
+      }
+    }
+    const { from, via, to } = changes[index];
+    const { first, second, gap, estimates } = detail;
+    const [boarding, arrival] = ridePoints(data, from, first);
+    const [onward, finish] = ridePoints(data, via, second);
+    // Keep both actual kerbs for a walk. Only an identical coordinate
+    // can serve twice, even if the terminal names agree.
+    const same = (a, b) => a[3] === b[3] && a[4] === b[4];
+    const middle = same(arrival, onward) ? [arrival] : [arrival, onward];
+    const all = middle.slice();
+    if (!same(stops[leg], boarding)) all.unshift(boarding);
+    if (!same(stops[leg + 1], finish)) all.push(finish);
+    const insert = pins => [...stops.slice(0, leg + 1), ...pins, ...stops.slice(leg + 1)].reduce(appendStop, []);
+    if (command !== 'linkvia') {
+      signal.throwIfAborted();
+      const pins = command === 'linkride' ? all : command === 'linkbays' ? middle : [arrival];
+      return itinerary({ base, stops: insert(pins) }, context);
+    }
+    const ride = (id, { row, at }) => '<b>' + kinds[row[0]] + ' ' + enN(row[1]) + '</b><b>' +
+      [name(id), ...row[4].slice(0, at + 1).map(([stop]) => name(stop))].join(' → ') + '</b>';
+    let html = menu + back + '<b>' + route({ from, to }) + '</b>' +
+      '<b>게임 노선 자료입니다. 시간표와 환승 연결은 보장되지 않습니다.</b>' +
+      ride(from, first) + '<b>' + name(via) + ' 환승, 승강장 간 추정 직선거리 ' + units(gap) + '</b>' +
+      ride(via, second);
+    if (estimates) html += '<b>정류장 순서가 추정된 노선이 포함됩니다.</b>';
+    // Keep the single arrival action on short itineraries too. Preview
+    // with the same duplicate and capacity rules used when saving.
+    function fits(pins) {
+      if (stops.length + pins.length > MAX_STOPS) return false;
+      try { insert(pins); return true; } catch { return false; }
+    }
+    if (fits([arrival])) {
+      html += button('linkviaadd', '환승 하차 위치만 일정에 넣기');
+      if (all.length > 1 && fits(all)) {
+        html += button('linkride', '두 버스의 승하차 위치를 일정에 넣기');
+      } else if (middle.length === 2 && all.length > 2 && fits(middle)) {
+        html += button('linkbays', '환승 하차와 다음 승차 위치를 일정에 넣기');
+      }
+    } else {
+      html += '<b>일정에 같은 장소가 있거나 남은 칸이 부족합니다.</b>';
+    }
+    return show(html, { ...list, index, detail });
+  }
   if (command === 'linkpair') {
     index = pick(value, results.length);
     const { from, to } = results[index];
     try {
       const rows = await loadBoard(data, from, context);
-      services = choices(data, rows).filter(option => option.id === to);
+      services = legServices(data, rows, from, to, stops, leg);
       if (!services.length) throw Error('Link no longer runs');
     } catch {
       signal.throwIfAborted();

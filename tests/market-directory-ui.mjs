@@ -28,6 +28,7 @@ class Element {
   remove() { this.parent.children = this.parent.children.filter(c => c !== this); }
   get value() { return this._value ?? (this.tag === 'select' ? this.children[0].value : ''); }
   set value(v) { this._value = String(v); }
+  contains(node) { return this.all().includes(node); }
   all() { return [this, ...this.children.flatMap(c => c.all())]; }
 }
 const body = new Element('body');
@@ -111,8 +112,10 @@ let resolve;
 globalThis.fetch = () => new Promise(r => { resolve = r; });
 const pending = openMarketDirectory(options);
 button(dict['닫기']).onclick();
-resolve({ ok: true, json: async () => data });
+let readsAfterClose = 0;
+resolve({ ok: true, json: async () => { readsAfterClose++; return data; } });
 await pending;
+assert.equal(readsAfterClose, 0, 'closing the directory should skip parsing a late response');
 assert.equal(body.children.length, 0);
 console.log('[PASS] market directory UI, translation, navigation, failed load and teardown');
 

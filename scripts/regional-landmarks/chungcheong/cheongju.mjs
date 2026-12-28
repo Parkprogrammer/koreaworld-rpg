@@ -118,9 +118,10 @@ sites['cheongju-national-museum'] = async () => {
 // glazed pier towards the apron, boarding bridges. The airport layer (public/airports/render.js) draws side wings from 64 m on,
 // the door at x 81 and one stand at x 71, so the anchor and heading stay and x 60 to 95 is left free on the apron side.
 sites['cheongju-airport-terminal'] = async () => {
+  const { finishCjj } = await import('./cheongju-airport.mjs');
   const b = builder(23), white = '#dfe3e4', steel = '#aeb8bd', glass = '#41687c', stone = '#c3c4c0', roofA = '#9ba6aa', roofB = '#8d999e', roofC = '#a8b2b5', teal = '#4d827b', pv = '#2c3444';
   const wx0 = -67, wx1 = 56, wz0 = -2.5, wz1 = 63, E = 15.4;
-  box(b, wx0, wx1, -5, .35, wz0, wz1, stone); box(b, wx0 - 1, wx1 + 1, -5, .16, wz1, wz1 + 7, '#b9bab5');
+  box(b, wx0, wx1, -5, .35, wz0, wz1, stone);
   // Two groups of two by two bays. Corners lie low, edge middles higher, each bay rises to its centre: eight facets a bay.
   const bay = (x0, x1, z0, z1, out) => {
     const m = [(x0 + x1) / 2, (z0 + z1) / 2], P = [[x0, z0], [m[0], z0], [x1, z0], [x1, m[1]], [x1, z1], [m[0], z1], [x0, z1], [x0, m[1]]], y = i => (i % 2 ? 18 : 16.8);
@@ -130,25 +131,22 @@ sites['cheongju-airport-terminal'] = async () => {
   };
   for (const [x0, x1] of [[-1, 59.5], [-71, -10]]) { const xm = (x0 + x1) / 2;
     bay(x0, xm, -5.8, 32, [0, 3]); bay(xm, x1, -5.8, 32, [0, 1]); bay(x0, xm, 32, 69.5, [2, 3]); bay(xm, x1, 32, 69.5, [1, 2]);
-    flat(b, rect(x0, x1, -5.8, 69.5), E, '#c9cecf', { up: false });
+    flat(b, rect(x0, x1, -5.8, 69.5), E, '#626864', { up: false });
     for (let i = 1; i < 6; i++) { const x = x0 + (x1 - x0) * i / 6; box(b, x - .15, x + .15, E - .5, E, 63, 69.3, steel, { top: false }); }
     // Rooflight on the valley between the bays towards the apron.
     box(b, xm - 4, xm + 4, 17.4, 20.9, 15.5, 24, '#6f97a5', { bucket: GLASS, roofHex: '#86aab4' }); for (const z of [17, 18.7, 20.4, 22.1]) box(b, xm - 4.1, xm + 4.1, 17.4, 21.05, z - .1, z + .1, white); }
   // Strip that joins the two halls, stepping back to a glazed court on the apron side.
   box(b, -10, -1, E - .2, 16.6, 19, 69.5, white, { roofHex: roofB }); { const f = wallFrame([-10, 19.2], [-1, 19.2]); pane(b, f, 0, f.L, 8, E, 0, glass, GLASS); }
-  // Walls: glass front in tall bays with slender columns, half solid sides.
-  const wall = (p, q, step, solid) => { const f = wallFrame(p, q), n = round(f.L / step), w = f.L / n;
-    pane(b, f, 0, f.L, .3, E, 0, solid ? '#c4c9c9' : '#37586a', solid ? WALL : GLASS);
+  // The tall street curtain wall is generated in Blender with the portals.
+  const wall = (p, q, step) => { const f = wallFrame(p, q), n = round(f.L / step), w = f.L / n;
+    pane(b, f, 0, f.L, .3, E, 0, '#c4c9c9', WALL);
     for (let i = 0; i < n; i++) { const u = i * w;
-      for (const [a, c] of solid ? [[1, 4.2], [6, 9.4]] : [[.6, 4.5], [6, 10], [10.3, 14.8]]) pane(b, f, u + .18, u + w - .18, a, c, .06, glass, b.rng() < .5 ? LIT : GLASS);
-      rib(b, f, u - .16, u + .16, .3, E, 0, i % 2 ? .3 : .6, white, { under: false }); if (!solid) pane(b, f, u + w / 2 - .05, u + w / 2 + .05, .3, E, .1, steel); }
+      for (const [a, c] of [[1, 4.2], [6, 9.4]]) pane(b, f, u + .18, u + w - .18, a, c, .06, glass, b.rng() < .5 ? LIT : GLASS);
+      rib(b, f, u - .16, u + .16, .3, E, 0, i % 2 ? .3 : .6, white, { under: false }); }
     rib(b, f, 0, f.L, 4.8, 5.7, 0, .35, white, { ends: false }); };
-  wall([wx1, wz1], [wx0, wz1], 4.4); wall([wx0, wz1], [wx0, wz0], 5.4, true); wall([wx1, wz0], [wx1, wz1], 5.4, true); wall([wx0, wz0], [wx1, wz0], 5, true);
-  // Eave columns with forked heads, kerb canopy, doors, sign on the eave.
-  for (let i = 0; i < 9; i++) { const x = -64 + i * 14.7; lathe(b, x, 67, [[.4, -5], [.36, 9]], white, { sides: 8 }); for (const d of [-3.2, 3.2]) tube(b, [[x, 9, 67], [x + d, E, 67.6]], .2, white, { sides: 5 }); tube(b, [[x, 9, 67], [x, E, 63]], .2, white, { sides: 5 }); }
-  box(b, -60, 50, 4.9, 5.4, 63, 68.8, white); box(b, -59.6, 49.6, 4.83, 4.9, 66.4, 67, '#e6dfc9', { bucket: LIT });
-  for (const x of [-47, -20, 10, 37]) { const f = wallFrame([x + 5, 63.1], [x - 5, 63.1]); lathe(b, x, 64, [[1.7, .3], [1.7, 3.1]], '#4f7385', { sides: 12, bucket: GLASS }); lathe(b, x, 64, [[1.8, 3.1], [1.8, 3.5], [.01, 3.5]], steel, { sides: 12 }); pane(b, f, .3, 9.7, .35, 3.4, .08, '#d9cfae', LIT); }
-  letters(b, '청주국제공항', { x: 29, y: 18.1, z: 69.6, h: 3, bucket: LIT, hex: '#2f5f8c', depth: .35 }); for (let i = 0; i < 9; i++) tube(b, [[19 + i * 2.5, 17, 69.4], [19 + i * 2.5, 19.4, 69.4]], .07, steel, { sides: 3 });
+  wall([wx0, wz1], [wx0, wz0], 5.4); wall([wx1, wz0], [wx1, wz1], 5.4); wall([wx0, wz0], [wx1, wz0], 5);
+  // The name is on the low white return on the right in the airport's photograph.
+  letters(b, '청주국제공항', { x: 46.35, y: 5.92, z: 63.54, h: 1.91, hex: '#202b40', depth: .09 });
   // Lower hall behind and beside, green roof with solar panels, grey roof towards the north-east.
   box(b, wx1 - .2, 64.2, -5, 11.9, -18.6, 18.6, '#c6cbca', { roofHex: teal }); box(b, -20, 60, -5, 9.6, -27, wz0 + .1, '#c6cbca', { roofHex: teal }); box(b, -63.9, -20, -5, 9.6, -27, wz0 + .1, '#c6cbca', { roofHex: '#a4abad' });
   for (let i = 0; i < 3; i++) for (const [x0, x1] of [[4, 28], [31, 57]]) { const z = -24.5 + i * 3.4; b.pushQuad(GLASS, [x0, 9.9, z + 2.6], [x1, 9.9, z + 2.6], [x1, 10.7, z], [x0, 10.7, z], pv); facing(b, WALL, [[x0, 9.6, z], [x1, 9.6, z], [x1, 10.7, z], [x0, 10.7, z]], [0, 0, -1], '#9aa1a3'); }
@@ -160,18 +158,18 @@ sites['cheongju-airport-terminal'] = async () => {
   windows(b, [60, -32.6], [60, -19], { y0: 4.2, floors: 1, fh: 4, bay: 4, style: 'curtain', glass, frame: white }); windows(b, [-104, -19], [-104, -32.6], { y0: .4, floors: 2, fh: 3.8, bay: 4, style: 'curtain', glass, frame: white });
   box(b, -20, -9, 8.6, 11.6, -33.6, -26.5, white, { roofHex: '#e5e7e4' });
   // Boarding bridges: a fixed leg to a round head, a telescopic leg to the cab.
-  const coll = [[wx0, 64, wz0, wz1, 17], [-63.9, 60, -27, wz0, 9.6], [-104, 60, -32.6, -27, 8.6], [-104, -64, -27, -18.8, 7.4]];
+  const coll = [[wx0 - .6, wx1 + .6, wz0, wz1 + .32, 17], [wx1, 64.2, -18.6, 18.6, 11.9], [-63.9, 60, -27, wz0, 9.6], [-104, 60, -32.6, -27, 8.6], [-104, -64, -27, -18.8, 7.4]];
   const leg = (p, q, w, y, h, hex) => { const L = hypot(q[0] - p[0], q[1] - p[1]), n = [-(q[1] - p[1]) / L * w / 2, (q[0] - p[0]) / L * w / 2]; prism(b, [[p[0] - n[0], p[1] - n[1]], [q[0] - n[0], q[1] - n[1]], [q[0] + n[0], q[1] + n[1]], [p[0] + n[0], p[1] + n[1]]], y, y + h, hex, { bottom: true, roofHex: '#f0f1ef' });
     for (const s of [-1, 1]) { const o = [n[0] * s * 1.03, n[1] * s * 1.03]; facing(b, GLASS, [[p[0] + o[0], y + 1.1, p[1] + o[1]], [q[0] + o[0], y + 1.1, q[1] + o[1]], [q[0] + o[0], y + 2.1, q[1] + o[1]], [p[0] + o[0], y + 2.1, p[1] + o[1]]], [o[0], 0, o[1]], '#5b7683'); } };
   for (const [a, m, c] of [[[-74, -32], [-77, -52], [-91, -61]], [[19.5, -32], [22, -51], [7.5, -65]]]) {
     leg(a, m, 2.8, 4.6, 2.8, '#e2e5e4'); leg(m, [(m[0] + c[0]) / 2, (m[1] + c[1]) / 2], 3.3, 4.3, 3.1, '#e2e5e4'); leg([(m[0] + c[0]) / 2, (m[1] + c[1]) / 2], c, 2.7, 4.5, 2.7, '#d2d7d7');
     lathe(b, ...m, [[2.4, 4.2], [2.4, 7.7], [.01, 8]], white, { sides: 12 }); lathe(b, ...m, [[.7, -4], [.7, 4.2]], steel, { sides: 8 }); lathe(b, ...c, [[2.3, 4.1], [2.3, 7.5], [.01, 7.8]], '#c2c9ca', { sides: 10 });
-    const k = [(m[0] + 2 * c[0]) / 3, (m[1] + 2 * c[1]) / 3]; for (const s of [-1, 1]) lathe(b, k[0] + s * 1.1, k[1], [[.25, -3], [.25, 4.4]], '#e0b23c', { sides: 6 }); coll.push([m[0] - .7, m[0] + .7, m[1] - .7, m[1] + .7, 4.2]); }
-  // Footbridges from the upper floor across the kerb.
-  for (const x of [25.6, -40.5]) { box(b, x - 2.4, x + 2.4, 5.7, 9, 63, 86, '#7f9aa3', { bucket: GLASS, roofHex: '#dfe4e2' }); box(b, x - 2.6, x + 2.6, 5.4, 5.9, 63, 86, white); box(b, x - 2.6, x + 2.6, 8.8, 9.2, 68, 86, white); box(b, x - 2.6, x + 2.6, -5, 9.4, 82.4, 86, '#c9cdca'); coll.push([x - 2.6, x + 2.6, 82.4, 86, 9.4]); }
-  await finishSite(b, { id: 'cheongju-airport-terminal', name: '청주국제공항 여객터미널', en: 'Cheongju International Airport Terminal', gu, enGu, lat: 36.72188, lon: 127.496, ry: -2.46905, near: 1600,
-    footprint: [[-105, -33], [106, -33], [106, -21.8], [96.5, -21.8], [96.5, -2], [90, -2], [90, 52.5], [58, 52.5], [58, 70], [28.5, 70], [28.5, 86.5], [22.5, 86.5], [22.5, 70], [-37.5, 70], [-37.5, 86], [-43.5, 86], [-43.5, 70], [-71, 70], [-71, -4.5], [-105, -4.5]], coll,
-    notes: 'Passenger terminal completed in 1996 with 22,406 m2 of floor (https://koreascience.or.kr/article/JAKO201425560113118.pdf). Position, outline and roof (two groups of four folded square bays with rooflights, lower rear hall with solar panels, white pier, footbridges, boarding bridges) compared with satellite imagery. The side wings, kerb and one gate stand come from the airport layer; the third bridge is left out where that stand is. Heights, fold depth, facade division, colours of walls, columns, canopy and sign are estimates. No imagery or logos.' });
+    const k = [(m[0] + 2 * c[0]) / 3, (m[1] + 2 * c[1]) / 3]; for (const s of [-1, 1]) lathe(b, k[0] + s * 1.1, k[1], [[.25, -3], [.25, 4.4]], '#e0b23c', { sides: 6 }); coll.push([m[0] - .7, m[0] + .7, m[1] - .7, m[1] + .7, 4.2]);
+    for (const s of [-1, 1]) coll.push([k[0] + s * 1.1 - .25, k[0] + s * 1.1 + .25, k[1] - .25, k[1] + .25, 4.4]);
+  }
+  // The two projecting covers and the kerb are built together so their
+  // landing piers, round columns and occupied ground use the same dimensions.
+  await finishCjj(b, coll);
 };
 
 // Express bus terminal rebuilt as a mixed-use block: a shopping and terminal podium with a 49 storey tower and a second tower at the ring road.
@@ -487,24 +485,39 @@ sites['hyanggyo-cheongju'] = async () => {
 
 // Municipal library in Yongam-dong: a tall narrow bar and a wide lower block on the mapped outline, a free wall beside the way in.
 sites['lib-cheongju-municipal'] = async () => {
-  const b = builder(5031), white = '#d9d8d2', pale = '#c6c5be', dark = '#4b5358', glass = '#45606e';
-  const bar = [[-17.1, 29], [-9.1, 30], [-5.6, 28], [-5.6, -36], [-17.1, -36]], low = [[-5.6, 11], [2, 11], [1.5, 20.8], [8.9, 24.4], [21, 3], [19.8, -31], [-2.6, -26], [-5.6, -26]], H = 16.4, B = 12.4;
-  prism(b, bar, -6, H, white, { roofHex: '#cfcfca' }); parapet(b, bar, H, .9, white, { t: .35 }); prism(b, low, -6, B, pale, { roofHex: '#d3d2cc' }); parapet(b, low, B, .9, white, { t: .35 });
-  windowsAll(b, bar, { y0: .4, floors: 4, fh: 4, bay: 3.2, style: 'ribbon', sill: 1, head: .8, glass, frame: '#b9bdbd', lit: .3, minEdge: 9 });
-  windowsAll(b, low, { y0: .4, floors: 3, fh: 4, bay: 3, style: 'punched', gap: 1, sill: 1, head: .8, glass, frame: '#b9bdbd', lit: .3, minEdge: 7 });
-  // long shading blade along the south-east eaves
-  for (const y of [H + .6, H - 3.4]) box(b, -19, -17.1, y, y + .35, -36, 29.5, white); for (let z = -35; z < 30; z += 6.4) box(b, -19, -18.6, -4, H + .6, z - .2, z + .2, pale);
-  // raised middle roof, plant rooms, round dome and tank on the lower block
-  box(b, -15.5, -4.5, H, H + 2.6, -29, 4, '#cdccc6'); box(b, -14, -8, H, H + 3.4, 9, 17, '#aeb1b0'); for (let k = 0; k < 6; k++) box(b, -13.6 + k * .9, -13.1 + k * .9, H + 3.4, H + 3.9, 9.6, 16.4, dark);
-  { const p = []; for (let k = 0; k <= 7; k++) p.push([3.3 * cos(k / 7 * PI / 2), B + .8 + 3.3 * sin(k / 7 * PI / 2)]); lathe(b, 9, 12, [[3.4, B], [3.4, B + .8], ...p], '#4c6286', { sides: 20 }); } box(b, 7, 12, B, B + 1.8, 2.5, 6.5, '#566a8c');
-  for (const [x, z] of [[4, -10], [12, -18], [15, -6]]) box(b, x - 1.3, x + 1.3, B, B + 1.2, z - .9, z + .9, '#a9adac');
-  // free wall that leads visitors in from the crossing, glazed hall between the two blocks
-  box(b, -5.5, -4.9, -5, 9.6, 28, 45, white); box(b, -4.9, 1.6, -5, .3, 11, 24, '#b1ada3'); box(b, -4.9, 1.8, 4.6, 5, 11, 19, '#e4e3de');
-  { const f = wallFrame([-5.4, 11], [2, 11]); pane(b, f, .1, f.L - .1, .3, 11.4, .1, '#6f8b96', LIT); for (let k = 0; k <= 5; k++) rib(b, f, max(0, k * f.L / 5 - .08), min(f.L, k * f.L / 5 + .08), .3, 11.4, .1, .3, '#dfe1df', { under: false }); for (const y of [3.6, 7.6]) rib(b, f, 0, f.L, y, y + .25, .1, .28, '#dfe1df'); }
-  stairs(b, -4.9, 1.6, 24, 0, .3, '#b8b4aa'); letters(b, '청주시립도서관', { x: -12.6, y: H - 2.2, z: 30.05, h: .85, hex: '#3f4a52', depth: .15, dir: [1, 0] });
-  await finishSite(b, { id: 'lib-cheongju-municipal', name: '청주시립도서관', en: 'Cheongju Municipal Library', gu, enGu, lat: 36.612435, lon: 127.505839, ry: 2.527, near: 1800, footprint: [[-19.2, -36.4], [-2, -36.6], [20, -31.4], [21.6, 3], [9, 25], [2, 25], [-4.5, 46], [-6, 46], [-9, 31], [-19.2, 30]],
-    coll: [{ pts: bar.flat(), h: H }, { pts: low.flat(), h: B }, [-5.6, -4.8, 28, 45, 9.6]],
-    notes: 'Moved about 2.5 km from a road junction to the published address, Yongam-ro 55 (https://wiki.onul.works/w/%EC%B2%AD%EC%A3%BC%EC%8B%9C%EB%A6%BD%EB%8F%84%EC%84%9C%EA%B4%80), which agrees with the library point in Overture Maps. Documented: opened in September 2003. Walls follow the mapped outline; the raised roof, the round dome, the free wall to the north-east and the white colour were compared with satellite imagery. Estimated: storeys, heights, windows, entrance and sign, no photo of the fronts was found.' });
+  const { finishLibrary } = await import('./municipal-library.mjs');
+  const b = builder(5031), d = builder(2024), white = '#d9d8d2', pale = '#c6c5be', dark = '#4b5358', glass = '#45606e';
+  const bar = [[-17.1, 29], [-9.1, 30], [-5.6, 28], [-5.6, -36], [-17.1, -36]], low = [[-5.6, 11], [2, 11], [1.5, 20.8], [8.9, 24.4], [21, 3], [19.8, -31], [-2.6, -26], [-5.6, -26]], H = 16.4, B = 13.39;
+  const upper = [[-5.6, 11], [2, 11], [2, 7.6], [18.4, 7.6], ...low.slice(4)];
+  prism(b, bar, -6, H, white, { roofHex: '#cfcfca' });
+  parapet(d, bar, H, .9, white, { t: .35 });
+  prism(b, low, -6, 9.1, pale, { roofHex: '#beb6a4' });
+  prism(b, upper, 9.1, B, pale, { roofHex: '#d3d2cc' });
+  parapet(d, upper, B, .9, white, { t: .35 });
+  // Three public storeys. Keep the separated windows, corner returns and
+  // south-east row of structural blades. The terrace is open on the third.
+  const sides = { rng: b.rng, pushQuad: (m, ...v) => (m ? b : d).pushQuad(m, ...v) };
+  const band = { y0: .45, floors: 3, fh: 5.1, bay: 3.2, style: 'ribbon', sill: 1, head: .88, glass, frame: '#b9bdbd', lit: .3 };
+  windows(sides, bar[0], bar[4], band);
+  windows(sides, bar[4], bar[3], band);
+  windows(sides, bar[3], [-5.6, -26], band);
+  for (let i = 4; i < 6; i++) windows(sides, low[i + 1], low[i], {
+    y0: .47, floors: 3, fh: 4.28, bay: 3, style: 'punched', gap: .94, sill: 1, head: .74, glass, frame: '#a3aeb2', lit: .3,
+  });
+  for (const y of [H + .6, H - 3.4]) box(b, -19, -17.1, y, y + .35, -36, 29.5, white);
+  const posts = [];
+  for (let z = -35; z < 30; z += 6.4) {
+    box(b, -19, -18.6, -4, H + .6, z - .2, z + .2, pale);
+    posts.push([-19, -18.6, z - .2, z + .2, H + .6]);
+  }
+  // The round blue patch in plan is a hole in the roof above the terrace.
+  box(b, -15.5, -4.5, H, H + 2.6, -29, 4, '#cdccc6'); box(b, -14, -8, H, H + 3.4, 9, 17, '#aeb1b0'); for (let k = 0; k < 6; k++) box(d, -13.6 + k * .9, -13.1 + k * .9, H + 3.4, H + 3.9, 9.6, 16.4, dark);
+  box(b, 7, 12, B, B + 1.8, 2.5, 6.5, '#566a8c');
+  for (const [x, z] of [[4, -10], [12, -18], [15, -6]]) box(d, x - 1.3, x + 1.3, B, B + 1.2, z - .9, z + .9, '#a9adac');
+  letters(d, '청주시립도서관', { x: -4.877, y: 12.06, z: 36.15, h: .91, hex: '#b38b45', depth: .102, dir: [0, -1] });
+  await finishLibrary(b, d, { id: 'lib-cheongju-municipal', name: '청주시립도서관', en: 'Cheongju Municipal Library', gu, enGu, lat: 36.612435, lon: 127.505839, ry: 2.527, near: 1800, footprint: [[-19.2, -36.4], [-2, -36.6], [20, -31.4], [21.6, 3], [9, 25], [2, 25], [-4.5, 46], [-6, 46], [-9, 31], [-19.2, 30]],
+    coll: [{ pts: bar.flat(), h: H }, { pts: low.flat(), h: B }, ...posts],
+    notes: 'At 55 Yongam-ro, Yongam-dong, not the temporary library. Opened September 2003. Previous location correction of about 2.5 km based on the published address (https://wiki.onul.works/w/%EC%B2%AD%EC%A3%BC%EC%8B%9C%EB%A6%BD%EB%8F%84%EC%84%9C%EA%B4%80) and Overture Maps. The municipal library confirms three floors above ground, a reading stair through all three levels and a top-floor book cafe (https://library.cheongju.go.kr/lib/front/index.php?g_page=guide&m_page=guide15_02). Reopened 28 June 2024 (https://library.cheongju.go.kr/lib/front/index.php?g_page=guide&m_page=guide14). Original Blender modelling from the existing mapped outline and visual comparison with Esri World Imagery. Reopening views (https://www.ccdailynews.com/news/articleView.html?idxno=2282780) show the gold name over a tall opening in a stone screen, a glazed gable, flat panelled canopy, sliding doors, step-free paved path with a yellow guide, pines and a round roof opening over the terrace. The reading stair and shelves behind the glass are suggested with a tinted relief based on https://www.inews365.com/news/article.html?no=930724. Heights, opening dimensions, inner layout, rear walls, lighting, landscaping and slopes are estimates. Existing lettering retained. No emblem, banners, inscriptions, third-party imagery or fonts used.' });
 };
 
 // Post office in the north of the city: a long building with solar roofs and a sports court on its lower rear part.

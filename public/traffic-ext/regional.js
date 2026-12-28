@@ -8,6 +8,7 @@ import { ringRadius } from '../structs/roundabouts/ring.js';
 import { lanesAt } from '../structs/roundabouts/index.js';
 import { fitSignals } from './signal-survey/fit.js';
 import { createSignalPacks } from './signal-survey/packs.js';
+import { createTurnRules } from './turn-rules/packs.js';
 // Regional (non-Seoul) street graph helpers for src/traffic/index.js, outside the main bundle (totalJS budget): the traffic manager loads this
 // module next to seoul-signals.bin (readySignals waits for both) and regional graphs wait for it. Self-contained (no imports from src).
 // [BLDG-B] 2026-12-11: noderizeWays (regional ways joined at crossings and T junctions), planRegionalBuses (estimated routes through stops).
@@ -336,17 +337,24 @@ export const estRouted = (graph, stops) => stops.filter(s => { const e = graph.e
 // two-way street, belongs to the edge going that way). extra(e): metres added to the distance of a road less likely to carry buses,
 // Infinity for one no bus can use. st.free: take the stop on either side of the line (a median stop, or a wide road), but only on a road
 // running within 60 degrees of tx, tz. wide: metres to search, for a terminal set back from the road.
-export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null, wide = 20) {
+export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null, wide = 20, reaches) {
   const x = st.x, z = st.z, gx = Mfloor(x/250), gz = Mfloor(z/250);
   let be, bd = extra ? Infinity : 400, bs;
   for (let u = gx-1; u <= gx+1; u++) for (let v = gz-1; v <= gz+1; v++) {
     const ids = edgeBuckets.get(cellKey(u,v));
     if (!ids) continue;
+    // Each road midpoint lies within 125 m of the bucket centre on both axes.
+    // Reuse the longest reach from the first visit to reject the whole bucket.
+    // Equality must still visit the edges, in their original order.
+    const bound = reaches?.get(ids);
+    if (bound !== undefined && (Mabs(x - (u*250+125)) > bound || Mabs(z - (v*250+125)) > bound)) continue;
+    let longest = 0;
     for (let i=0; i<ids.length; i++) {
       const id = ids[i];
       if (id < e0 || id >= e1) continue;
       const e = edges[id];
       const reach = e.L*.5+wide;
+      if (reaches && bound === undefined && reach > longest) longest = reach;
       if (Mabs(x-e.mx)>reach || Mabs(z-e.mz)>reach || e.L<25 || e.dead) continue;
       const radius = wide>20 ? wide : Mmin(20,e.w*.5+9);
       const P = e.pts;
@@ -367,6 +375,7 @@ export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null
         }
       }
     }
+    if (reaches && bound === undefined) reaches.set(ids, 125 + longest);
   }
   return be && [be,bs];
 }
@@ -532,7 +541,7 @@ const doorLead = (GATES[0][0] + GATES[0][1]) / 2;
 const splitStop = (18 - 7) / 2 + doorLead;
 
 export function planRegionalBuses(graph, e0, xs, ride) {
-  const { edges, nodes, edgeBuckets } = graph, routes = [], snap = new Map(), out = { routes, stops: 0, edges: 0 };
+  const { edges, nodes, edgeBuckets } = graph, routes = [], out = { routes, stops: 0, edges: 0 };
   let base = nodes.length, estimate = 1;
   for (let i = e0; i < edges.length; i++) {
     const e = edges[i], to = e.v;
@@ -553,6 +562,8 @@ export function planRegionalBuses(graph, e0, xs, ride) {
   if (!xs?.length) return out;
   const size = nodes.length - base, dist = new Float64Array(size), prev = new Int32Array(size);
   const seen = new Uint32Array(size), costs = new Float64Array(edges.length-e0+1), ids = new Int32Array(costs.length);
+  // Bound each visited bucket for this plan only. Rebuilds can replace its roads.
+  const reaches = new Map();
   // Before routing, reuse the empty predecessor and heap buffers for
   // incoming roads. Index the regional slice at most once, only if a
   // platform lies near a segment start. Later searches read only entries
@@ -579,18 +590,22 @@ export function planRegionalBuses(graph, e0, xs, ride) {
     return only;
   }
   const S = [];
+  // Reuse the duplicate-stop check as the boarding lookup. Only this plan
+  // knows which approach road owns a surveyed platform. Never retain edges
+  // or invent a fare district for synthetic arterial stops.
+  const snap = out.fareStops = new WeakMap();
   for (const st of xs) {
-    const match = snapStop(st, edges, edgeBuckets, e0);
-    if (!match || snap.has(match[0].id)) continue;
+    const match = snapStop(st, edges, edgeBuckets, e0, Infinity, null, 20, reaches);
+    if (!match || snap.has(match[0])) continue;
     let [be,bs] = match;
     // A 1.4 m offset in Busan Seomyeon fits the road behind. At 17 m
     // moving back would put the door over 19 m short of the shelter.
     if (bs < splitStop) {
       const out = nodes[be.u]?.[3] || [];
       const p = approach(be);
-      if (p && p.L >= 25 && !snap.has(p.id) && out.every(id => id === be.id || edges[id].v === p.u) && p.dx1*be.dx0 + p.dz1*be.dz0 > .9) { bs = p.L; be = p; }
+      if (p && p.L >= 25 && !snap.has(p) && out.every(id => id === be.id || edges[id].v === p.u) && p.dx1*be.dx0 + p.dz1*be.dz0 > .9) { bs = p.L; be = p; }
     }
-    snap.set(be.id, 1);
+    snap.set(be, st.est ? null : st.regionalStop ?? st);
     // stop point: the stop's own place along the edge, kept 18 m from the edge start (the bus fits behind it, slowing in) and 7 m from its
     // end (its front short of the junction ahead). It was clamped to 30 m from either end, so on 50 to 110 m edges the bus stood 19 to 42 m
     // off the shelter (tests/korea-bus-shelters.mjs).
@@ -1564,7 +1579,12 @@ export function regionalWays(ways) {
 // lane and signal rules and keep a private scratch object for phase readings.
 export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, throughEnd, unseen, corridorOffset, getData }) {
   const { nodes, edges, lights, edgeBuckets } = graph, _sigOut = {}, survey = getData ? createSignalPacks(f => getData('data/regional-signals/' + f)) : null;
+  const turns = getData && createTurnRules(graph, f => getData('data/regional-turns/' + f), agents); // 회전 금지 (OSM), graph.tb에 넣는다
   let signals = null; // what the last street graph took from the survey
+  // Posted speed limits outside Seoul (speed-survey/packs.js): the module and its tiles are asked for with the first regional graph,
+  // which waits for them a second at most. After that the estimate serves and a later arrival rebuilds the graph (late).
+  let limits = null, limitsNew = false, limitsAsked = null, limitsT = 0;
+  const askLimits = () => getData && (limitsAsked ||= import('./speed-survey/packs.js').then(m => { limits = m.createLimitPacks(f => getData('data/regional-speed/' + f)); limitsNew = true; }, () => {}));
   function attach(W, origin, CF, KB, krJC, krJA, krJR, krJB) {
     const [WR, WO] = regionalWays(W), g = buildRoadGraph(WR, null, null, WO, undefined, { arms: 1 }), E1 = edges.length, N1 = nodes.length, by = g.lights.map(() => []), map = [];
     // 실측 신호(signal-survey)가 있는 교차로는 그대로 세우고, 측량했는데 등이 없는 곳은 비운다. 측량하지 않은 곳은 추정:
@@ -1611,6 +1631,7 @@ export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, a
     }
     outlets(g.edges);
     edgeLimits(edges, E1); /* 지방 길 법정 속도 e.vl(carjack/street-traffic.js flow가 씀) */
+    limits?.apply(graph, E1, e => curveKmh(edgeRadius(e.pts)) / 3.6); // 표지 제한속도가 있는 길은 그 값(e.vo true), 나머지는 위 추정 그대로
     // [BLDG-B] urban expressway on-ramps (regional.js isOnRamp): e.jr marks them (queue starts, the merge hold in advanceAgentSpeed);
     // they and the expressway edges into and out of their merge node take the congestion weight RAMP_JW
     {
@@ -1619,6 +1640,7 @@ export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, a
       if (mn.size) for (const f of g.edges) if (f.c === 1 && f.w >= RAMP_MAIN_W && (mn.has(f.u) || mn.has(f.v))) f.jw = Mmax(f.jw, RAMP_JW);
     }
     feeders(E1, krJC, krJB);
+    turns?.enter(E1, N1);
   }
   function outlets(added) {
     for (const e of added) if (e.el >= 0 && e.c <= 2 && !e.ow && nodes[e.v][3].length >= 4) {
@@ -1813,7 +1835,7 @@ export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, a
       front - lights[e.el][7] >= ag.len + follower.len + 1.6 - jamK*JAM_GAP;
   }
   // ready: the surveyed signals around a place are in (or not to be had). The street graph is built after that.
-  return { attach, approaches, join, opposite, speed, note, fitsPair, ready: (x, z, t) => !survey || survey.ready(x, z, t), late: () => !!survey?.late(), get signals() { return signals; } };
+  return { attach, retire: () => turns?.leave(), turns, approaches, join, opposite, speed, note, fitsPair, ready: (x, z, t) => { if (!limitsAsked) limitsT = t; askLimits(); limitsNew = false; const posted = limits ? limits.ready(x, z, t) : !getData || t - limitsT >= 1; return (!survey || survey.ready(x, z, t)) && posted; }, late: () => !!survey?.late() || limitsNew || !!limits?.late(), get signals() { return signals; } };
 }
 
 // [번들 밖] 서울 실제 신호(data/seoul-signals.bin)와 버스정류장(seoul-transit-points.bin)을 도로 그래프에 합치는 일. src/traffic/index.js

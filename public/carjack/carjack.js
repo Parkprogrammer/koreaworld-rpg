@@ -554,7 +554,7 @@ export function createCarjack(g) {
   // 운전자(순찰차면 근무복 경찰관)는 빼앗기 안내가 뜬 차에 대해 미리 받아 둔다(warmDriver). 처음 받는 아바타가 늦으면
   //   끌어내는 순간 빈 좌석에서 아무도 나오지 않았다(순찰차 탈취). 받는 동안은 손잡이를 당기며 잠깐 기다린다(stepJack reach).
   const driverId = ag => 'driver-' + ag.model + '-' + ag.slot + '-' + ag.edge?.id;
-  const uniformOf = ag => ag.kind === 'swat' ? '#17181b' : ag.police ? '#283e60' : ag.isBus || ag.hw ? '#597996' : null;
+  const uniformOf = ag => ag.kind === 'swat' ? '#17181b' : ag.police || ag.kind === 'policecoach' ? '#283e60' : ag.isBus || ag.hw ? '#597996' : null;
   // 구급차, 소방차, 견인차, 청소차, 단속차, 배달 오토바이에서는 그 일을 하는 사람이 나온다(driver-wear.js). null: 사복이나 uniformOf
   const WORKS = /^(ambulance|firetruck|garbage|sweeper|tow|enforce)$/, works = ag => WORKS.test(ag.kind) || !!(ag.isBus || ag.hw || ag.im?.riderSlots);
   let wearing = null, lines = null; const wardrobe = () => wearing ||= import('./driver-wear.js').then(m => { lines = m.linesOf; return m; }).catch(e => { wearing = null; throw e; });
@@ -1902,6 +1902,7 @@ export function createCarjack(g) {
   D.body.appendChild(mhud);
   const emLine = t => { if (em) em.line = t; const on = t && workLine(em.kind === 'amb' ? '🚑 119 구급' : '🚒 119 화재', t); mhud.style.display = t && !on ? 'block' : 'none'; mhud.textContent = t; };
   let em = null, emT = 4, emBlink = 0, emParts = null, emModel = null;
+  let hospitalMisses = 0;
   // 경광등: 켜진 쪽은 스스로 빛나고 꺼진 쪽은 어두운 렌즈로 남는다. 사이렌을 끄면 원래 재질로 돌아온다
   function emLights(dt, on) {
     const F = fl(), m = F?.root?.children?.find?.(o => o.userData?.fleetId || o.name === F.currentId);
@@ -1948,6 +1949,7 @@ export function createCarjack(g) {
   function stepEm(dt) {
     const id = fl()?.currentId, on = st.mode === 'drive' && (id === 'ambulance' || id === 'firetruck') && !C.raceMode;
     emLights(dt, !!fl()?.sirenOn); if (id !== 'ambulance') rear?.stop(); rear?.step(dt, C.speed, fl()?.sirenOn ? (emBlink | 0) & 1 ? 16 : 8 : 0);
+    if (!on || id !== 'ambulance') hospitalMisses = 0;
     if (!on) emRetryAt = 0;
     else if (!emPickP && performance.now() >= emRetryAt) {
       emPickP = import(new URL('./em-base-core.js', import.meta.url).href).then(m => { emPick = m; }).catch(() => {
@@ -1963,14 +1965,27 @@ export function createCarjack(g) {
       const a = random() * PI * 2, R = 130 + random() * 170, r = roadNear(C.pos.x + sin(a) * R, C.pos.z + cos(a) * R, 70);
       if (!r) { emT = 2; return; }
       const lx = -r.dz, lz = r.dx, ll = hypot(lx, lz) || 1, sd = random() < 0.5 ? 1 : -1;
-      fl().siren?.(true); // 출동하면 사이렌부터 켠다. L로 끌 수 있다
       if (id === 'ambulance') {
-        const off = (r.w || 8) / 2 + 1.6, x = r.x + lx / ll * off * sd, z = r.z + lz / ll * off * sd, y = g.surfaceAt(x, z, C.pos.y + 5);
+        const off = (r.w || 8) / 2 + 1.6, x = r.x + lx / ll * off * sd, z = r.z + lz / ll * off * sd;
+        // Do not promise a patient a trip that would be cancelled at pickup.
+        // The ambulance can stop on the road within 10 m of the pavement.
+        const near = (px, pz) => emBase('hospital', EM?.hospitals, px, pz)?.d <= 6000;
+        if (!near(x, z) && !(off < 10 && near(r.x, r.z))) {
+          // Allow time for the regional list to arrive. Explain a long wait
+          // once, then keep sampling as the player drives into another town.
+          if (hospitalMisses < 3 && ++hospitalMisses === 3) toast('🚑 근처에 병원 정보가 없습니다');
+          emT = 2;
+          return;
+        }
+        hospitalMisses = 0;
+        fl().siren?.(true);
+        const y = g.surfaceAt(x, z, C.pos.y + 5);
         const pax = passenger('ambulance-patient', x, z); pax.position.set(x, y + 0.15, z); pax.rotation.set(-1.5, random() * 6, 0, 'YXZ');
         em = { kind: 'amb', x, z, far: hypot(C.pos.x - x, C.pos.z - z), pax, t: 0, hp: 100, onboard: false };
         setDest(x, z, '응급 환자', 0xff3030);
         toast(`🚑 119 출동! ${pick(['길에서 쓰러진 시민', '자전거 사고 부상자', '계단에서 넘어진 어르신', '열사병 환자'])}이 있습니다 (빨간 기둥)`);
       } else {
+        fl().siren?.(true);
         const off = (r.w || 8) / 2 + 5, x = r.x + lx / ll * off * sd, z = r.z + lz / ll * off * sd, y = g.surfaceAt(x, z, C.pos.y + 5);
         const st0 = emBase('fire', EM?.fire, x, z);
         em = { kind: 'fire', x, z, y, far: hypot(C.pos.x - x, C.pos.z - z), t: 0, fire: 100, fx: fireFx(x, y, z) };

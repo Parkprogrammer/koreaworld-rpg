@@ -10,6 +10,15 @@ import { piers } from './piers.js';
 
 const links = [
   // from, to, minutes, interval, vessel (source keys in scripts/audit-island-routes.py)
+  ['incheon', 'deok', 90, 150, 'mixed'],
+  ['daebu', 'deok', 110, 240, 'car'],
+  ['sammok', 'jangbong', 40, 60, 'car'],
+  ['gudo', 'gopa', 35, 180, 'car'],
+  ['sinjin', 'gaui', 30, 180, 'car'],
+  ['daecheon', 'janggo', 70, 180, 'car'],
+  ['hyang', 'songi', 95, 240, 'car'],
+  ['hyang', 'nak', 80, 180, 'car'],
+  ['docho', 'ui', 70, 240, 'car'],
   ['mokpo', 'docho', 130, 180, 'car'],
   ['mokpo', 'hong', 150, 240, 'foot'],
   ['mokpo', 'jeju', 270, 360, 'car'],
@@ -32,6 +41,15 @@ const links = [
   // Visit Jeju, CNTS_300000000014703: the Udo endpoints vary by sailing.
   ['seong', 'udo', 15, 30, 'restricted'],
   ['seong', 'udo2', 15, 30, 'restricted'],
+  ['gaochi', 'saryang', 45, 120, 'car'],
+  ['unjin', 'mara', 35, 90, 'foot'],
+  ['sani', 'mara', 30, 80, 'foot'],
+  ['songgong', 'heuksan', 155, 240, 'car'],
+  ['singi', 'yeocheon', 30, 90, 'car'],
+  ['hwaheung', 'soan', 60, 120, 'car'],
+  ['junghwa', 'yokji', 65, 150, 'car'],
+  ['tong', 'dumi', 95, 240, 'car'],
+  ['mukho', 'sadong', 190, 360, 'foot'],
 ];
 
 export const sailings = links.map(([a, b, minutes, interval, vessel]) => ({
@@ -42,6 +60,9 @@ export const sailings = links.map(([a, b, minutes, interval, vessel]) => ({
 const land = [
   ['udo', 'udo2', 30],
   ['jeju', 'seong', 100],
+  ['jeo', 'sadong', 25],
+  ['jeju', 'unjin', 100],
+  ['unjin', 'sani', 20],
 ].map(([a, b, minutes]) => ({ a, b, minutes, id: a + '/' + b, land: true }));
 
 const graph = new Map(Object.keys(piers).map(id => [id, []]));
@@ -55,14 +76,21 @@ export const edges = id => graph.get(id) || [];
 export const leg = (from, to) => edges(from).find(e => e.to === to);
 
 export function distance(p, q) {
-  if (!p || !q || ![p.lat, p.lon, q.lat, q.lon].every(Number.isFinite)) return Infinity;
+  if (!Number.isFinite(p?.lat) || !Number.isFinite(p?.lon) ||
+      !Number.isFinite(q?.lat) || !Number.isFinite(q?.lon)) return Infinity;
   return Math.hypot((p.lat - q.lat) * 110950, (p.lon - q.lon) * 88237.38);
+}
+
+// Do not extend the boarding radius across the gap between the two stops.
+export function meetingDistance(pos, pier) {
+  const road = distance(pos, pier);
+  return pier.hall ? Math.min(road, distance(pos, pier.hall)) : road;
 }
 
 export function nearest(pos) {
   let best = null;
-  for (const [id, p] of Object.entries(piers)) {
-    const metres = distance(pos, p);
+  for (const id of graph.keys()) {
+    const metres = meetingDistance(pos, piers[id]);
     if (metres <= 180 && (!best || metres < best.metres)) best = { id, metres };
   }
   return best;
@@ -79,37 +107,69 @@ export function hold(weather) {
 
 export const minute = d => d.getHours() * 60 + d.getMinutes();
 
+// Keep the daily service bounds shared by the forward and reverse planners.
+const close = 18 * 60;
+const opening = line => 390 + (line.from === line.b ? 15 : 0);
+
+// Callers decide whether the deadline applies to departure or arrival.
+export function lastDeparture(line, cutoff) {
+  if (cutoff < 0) return null;
+  if (line.land) return next(line, cutoff);
+  const first = opening(line);
+  if (cutoff < first) return null;
+  const intervals = Math.floor((Math.min(close, cutoff) - first) / line.interval);
+  const start = first + intervals * line.interval;
+  return { start, end: start + line.minutes };
+}
+
 export function next(leg, time) {
   if (leg.land) return { start: time, end: time + leg.minutes };
   // In-game interpolation only. No live departure data in the route sources.
   const base = Math.floor(time / 1440) * 1440;
-  const first = 390 + (leg.from === leg.b ? 15 : 0);
+  const first = opening(leg);
   let departure = first + Math.max(0, Math.ceil((time - base - first) / leg.interval)) * leg.interval;
-  if (departure > 18 * 60) departure = 1440 + first;
+  if (departure > close) departure = 1440 + first;
   return { start: base + departure, end: base + departure + leg.minutes };
 }
 
 // Earliest arrival through a time-dependent network. Service is FIFO and
 // one interval between arrivals and transfers is sufficient at every pier.
-export function itineraries(origin, time) {
+function search(origin, time, target, exitOnly, summary) {
   if (!graph.has(origin) || !Number.isFinite(time)) return [];
   const seen = new Set();
-  const trips = new Map([[origin, { to: origin, end: time, legs: [] }]]);
+  const trips = new Map([[origin, { to: origin, end: time, legs: summary ? 0 : [] }]]);
   while (true) {
     let current;
     for (const p of trips.values()) {
       if (!seen.has(p.to) && (!current || current.end > p.end)) current = p;
     }
     if (!current) break;
+    // Once settled, the requested return trip cannot be improved.
+    if (current.to === target) return current.to === origin ? [] : [current];
     seen.add(current.to);
+    // The first mainland port ends a recovery trip. Do not let another
+    // crossing displace a valid exit when searching for mainland ports.
+    if (exitOnly && !piers[current.to].island) continue;
     for (const e of edges(current.to)) {
       if (seen.has(e.to)) continue;
-      const slot = next(e, current.end + (current.legs.length ? 15 : 0));
+      const slot = next(e, current.end + (current.to !== origin ? 15 : 0));
       if (trips.has(e.to) && trips.get(e.to).end <= slot.end) continue;
-      const legs = [...current.legs, { ...e, ...slot }];
+      const legs = summary ? current.legs + 1 : [...current.legs, { ...e, ...slot }];
       trips.set(e.to, { to: e.to, end: slot.end, legs });
     }
   }
+  if (target !== undefined) return [];
   trips.delete(origin);
+  if (summary) return trips.values();
   return [...trips.values()].sort((a, b) => a.end - b.end);
+}
+
+export function itineraries(origin, time, { target, exitOnly } = {}) {
+  return search(origin, time, target, exitOnly, false);
+}
+
+// The journal only needs arrival times and leg counts. Avoid allocating
+// full paths or sorting them before rendering the visible cards.
+export function arrivalSummaries(origin, time) {
+  return search(origin, time, undefined, false, true);
 }

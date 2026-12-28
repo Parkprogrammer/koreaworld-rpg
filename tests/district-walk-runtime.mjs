@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { toWorld } from '../scripts/heritage-kr/ground.mjs';
 import { CITY_DATA } from '../public/journey/city-data.js';
 import { createTourCore } from '../public/journey/tour-core.js';
+import { tourCatalog } from '../public/journey/tour-catalog.js';
+import { provinces } from '../public/journey/heritage-directory-core.js';
 import { resolveDistrict } from '../public/journey/district-tour-core.js';
 import { districtRows } from '../public/journey/district-tour-data.js';
 import { walkRows } from '../public/journey/district-walk-data.js';
@@ -31,7 +33,7 @@ const cases = [
 for (const row of cases) {
   const city = row[0], id = walkId(city), parent = district.has(city) ? 'district:' + city : city;
   const before = requests, route = await resolve(id);
-  assert.equal(requests - before, new Set(row.slice(2).map(n => n % 3).filter(n => n !== 2)).size);
+  assert.equal(requests - before, Number(row.slice(2).some(n => n % 3 !== 2)));
   assert.equal(route.id, id);
   const save = {};
   const game = createTourCore([], save, resolve);
@@ -80,6 +82,43 @@ for (const row of cases) {
   assert.equal(restored.saved.done[id], 999);
 }
 
+// One device is still on a walk that the other finished before starting
+// another tour. The finished walk must not displace that new destination.
+const catalog = tourCatalog(cities, toWorld);
+let checked = 0;
+for (const [province] of provinces) {
+  const area = rows.filter(([city]) => city.startsWith(province + ' '));
+  for (const walk of await loadWalks(area, cities, toWorld)) {
+    const city = walk.district;
+    const current = { tour: { done: { [city]: 123 } } };
+    const live = createTourCore(catalog, current);
+    live.start(walk.id, walk);
+    visit(live, walk.stops[0]);
+    const remote = structuredClone(current);
+    const other = createTourCore(catalog, remote);
+    other.start(walk.id, walk);
+    for (const site of walk.stops.slice(1)) visit(other, site);
+    assert.equal(other.saved.done[walk.id], 999);
+    // Ordinary tours remain replayable even with a previous completion.
+    const replay = other.start(city);
+    const before = requests;
+    for (const n of [0, 1]) {
+      if (n) visit(other, replay.stops[0]);
+      for (const pair of [[current, remote], [remote, current]]) {
+        const combined = merge(...pair, catalog);
+        assert.equal(combined.tour.active?.id, city, walk.id);
+        assert.equal(combined.tour.paused, undefined);
+        const restored = createTourCore(catalog, combined, resolve);
+        assert.equal(restored.next().stop.name, replay.stops[n].name);
+        assert.equal(restored.start(walk.id, walk), null);
+      }
+    }
+    assert.equal(requests, before, 'a completed walk needs no pack on merge');
+    checked++;
+  }
+}
+assert.equal(checked, rows.length);
+
 // Publishing is never allowed after a region switch or close, even when the
 // network ignores cancellation. Stale row numbers must not navigate elsewhere.
 const parent = new AbortController(), outstanding = [], displayed = [];
@@ -103,4 +142,34 @@ await assert.rejects(loadWalks([damaged], cities, toWorld), /catalogue/);
 const badFetch = async () => ({ ok: false, status: 503 });
 const withPack = rows.find(r => r.slice(2).some(n => n % 3 !== 2));
 await assert.rejects(resolveWalk(walkId(withPack[0]), cities, toWorld, { fetchData: badFetch }), /503/);
+
+// A late response may outlive a tab switch even if fetch ignores abort.
+// Do not decode obsolete province data or raise a version warning for it.
+{
+  const region = rows.filter(([id]) => id.split(' ')[0] === withPack[0].split(' ')[0]);
+  const obsolete = new AbortController();
+  let fetched = 0, decoded = 0;
+  const fetchData = async () => {
+    fetched++;
+    return { ok: true, json() { decoded++; return null; } };
+  };
+  const options = { signal: obsolete.signal, fetchData };
+  const late = loadWalks(region, cities, toWorld, options);
+  obsolete.abort();
+  assert.deepEqual(await late, []);
+  assert.ok(fetched > 0);
+  assert.equal(decoded, 0);
+  const before = fetched;
+  assert.deepEqual(await loadWalks(region, cities, toWorld, options), []);
+  assert.equal(fetched, before);
+
+  const parsing = new AbortController();
+  const cancelDuringDecode = async () => ({
+    ok: true,
+    async json() { parsing.abort(); return null; },
+  });
+  assert.deepEqual(await loadWalks(region, cities, toWorld, {
+    signal: parsing.signal, fetchData: cancelDuringDecode,
+  }), []);
+}
 console.log('[PASS] hidden walk unlock, pause, import, single completion and cancellation');

@@ -27,8 +27,30 @@ function prefer(arrive, leave, wait, old) {
       (leave === old.leave && wait < old.wait)));
 }
 
-// One earliest-arriving example per interchange.
+const duration = item => item.arrive - item.leave;
+const earliest = (a, b) => a.arrive - b.arrive || b.leave - a.leave || a.via - b.via;
+
+// Service-day offset of the second train relative to the first. This
+// also covers a call after midnight on the preceding service. A second
+// day ahead would always arrive outside the two-day timetable.
+export function connectionShift(trip, at, next, start, end) {
+  const delta = start - at;
+  const shift = delta < MIN_CHANGE ? 1 : delta > MAX_CHANGE ? -1 : 0;
+  const wait = delta + shift * DAY;
+  if (wait < MIN_CHANGE || wait > MAX_CHANGE) return null;
+  if (trip[1] === next[1] && trip[2] === next[2]) return null;
+  const arrive = end + shift * DAY;
+  return arrive < DAY * 2 && arrive > trip[3] ? shift : null;
+}
+
+// The itinerary guide only needs earliest arrivals.
 export function connections(out, incoming, day) {
+  return connectionChoices(out, incoming, day, false)[0];
+}
+
+// Keep at most three examples per interchange in one timetable pass.
+// Different rankings can share the same immutable journey.
+export function connectionChoices(out, incoming, day, alternatives = true) {
   if (!Number.isInteger(day) || day < 0 || day > 6 || coordinate(out.from) === coordinate(incoming.from)) {
     throw Error('Invalid transfer endpoints');
   }
@@ -44,7 +66,7 @@ export function connections(out, incoming, day) {
     matches++;
     return id;
   });
-  if (!matches) return [];
+  if (!matches) return alternatives ? [[], [], []] : [[]];
   for (const trip of out.trips) {
     if (!(trip[0] & (1 << day))) continue;
     for (let i = 4; i < trip.length; i += 2) {
@@ -53,11 +75,14 @@ export function connections(out, incoming, day) {
     }
   }
   const best = new Array(out.places.length);
+  const fastest = alternatives && [], latest = alternatives && [];
   const windows = [];
   for (const next of incoming.trips) {
     const end = 2879 - next[3];
     for (let i = 4; i < next.length; i += 2) {
-      const via = shared[next[i]], all = arrivals[via];
+      const via = shared[next[i]];
+      if (via < 0) continue;
+      const all = arrivals[via];
       if (!all?.length) continue;
       const start = 2879 - next[i + 1];
       // A small station is cheaper to scan directly. Index the others only
@@ -77,20 +102,30 @@ export function connections(out, incoming, day) {
   function consider(calls, via, start, end, next) {
     for (let j = 0; j < calls.length; j += 2) {
       const trip = calls[j], at = calls[j + 1];
-      if (trip[1] === next[1] && trip[2] === next[2]) continue;
-      // Align the connecting service with the first eligible departure.
-      // A post-midnight call can originate on the preceding service day.
-      const shift = Math.ceil((at + MIN_CHANGE - start) / DAY);
+      const shift = connectionShift(trip, at, next, start, end);
+      if (shift === null || !(next[0] & (1 << ((day + shift + 7) % 7)))) continue;
       const change = start + shift * DAY, wait = change - at;
-      if (wait > MAX_CHANGE || !(next[0] & (1 << ((day + shift + 7) % 7)))) continue;
       const arrive = end + shift * DAY;
-      if (arrive >= DAY * 2 || arrive <= trip[3]) continue;
-      if (!prefer(arrive, trip[3], wait, best[via])) continue;
-      best[via] = {
-        via, leave: trip[3], at, change, arrive, wait,
+      const leave = trip[3], elapsed = arrive - leave;
+      const early = prefer(arrive, leave, wait, best[via]);
+      const fast = alternatives && (!fastest[via] || elapsed < duration(fastest[via]) ||
+        (elapsed === duration(fastest[via]) && prefer(arrive, leave, wait, fastest[via])));
+      const late = alternatives && (!latest[via] || leave > latest[via].leave ||
+        (leave === latest[via].leave && prefer(arrive, leave, wait, latest[via])));
+      if (!early && !fast && !late) continue;
+      const item = {
+        via, leave, at, change, arrive, wait,
         firstType: trip[1], firstNo: trip[2], secondType: next[1], secondNo: next[2]
       };
+      if (early) best[via] = item;
+      if (fast) fastest[via] = item;
+      if (late) latest[via] = item;
     }
   }
-  return best.filter(Boolean).sort((a, b) => a.arrive - b.arrive || b.leave - a.leave || a.via - b.via);
+  const lists = [best.filter(Boolean).sort(earliest)];
+  if (alternatives) lists.push(
+    fastest.filter(Boolean).sort((a, b) => duration(a) - duration(b) || earliest(a, b)),
+    latest.filter(Boolean).sort((a, b) => b.leave - a.leave || earliest(a, b))
+  );
+  return lists;
 }

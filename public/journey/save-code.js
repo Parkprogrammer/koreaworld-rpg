@@ -181,10 +181,15 @@ function progress(data, id) {
 }
 
 function mergeTours(local, incoming, done) {
-  const active = local.active ?? incoming.active;
+  // Only bonus walks are single-use. Check the combined stamps before
+  // choosing a destination, or restore will discard the winning walk and
+  // the other device's active route will have already been displaced.
+  const finishedWalk = id => id.startsWith('district:walk:') && Object.hasOwn(done, id);
+  const playable = trip => trip && !finishedWalk(trip.id) ? trip : null;
+  const active = playable(local.active) ?? playable(incoming.active);
   const paused = {};
   const keep = (id, names) => {
-    if (!names?.length || names.length >= MAX_STOPS) return;
+    if (!names?.length || names.length >= MAX_STOPS || finishedWalk(id)) return;
     if (!Object.hasOwn(paused, id) || paused[id].length <= names.length) paused[id] = names.slice();
   };
   for (const source of [incoming, local]) {
@@ -262,6 +267,17 @@ export function merge(local, inc, tours) {
   if (L.week || I.week) out.week = mergeWeek(L, I, out);
   // Two individually valid maps may exceed the per-field limit together.
   return validate(out).data;
+}
+
+// next is a detached result of decode or merge, owned by this import.
+// Only clone local fields still needed by the draft. Copying all stamps
+// and photos before clearing them can double the temporary storage cost.
+export function importDraft(saved, next) {
+  const retained = { ...saved };
+  for (const key of Object.keys(next)) {
+    if (Object.hasOwn(SCHEMA, key)) delete retained[key];
+  }
+  return applyInPlace(JSON.parse(JSON.stringify(retained)), next);
 }
 
 // 저장 객체를 그 자리에서 바꿈: 여러 기능이 안쪽 객체(saved.cities 등)를 붙잡고 있으므로 안쪽 객체는 비우고 다시 채움(참조 그대로)

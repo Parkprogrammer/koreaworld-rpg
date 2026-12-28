@@ -17,24 +17,27 @@ export async function directory(signal) {
 }
 
 export async function calculate(data, query, signal) {
-  const [{ decode }, { prepare, search }] = await Promise.all([import('./service.js'), import('./route.js')]);
+  const [{ decode }, engine] = await Promise.all([
+    import('./service.js'), query.board ? import('./board.js') :
+      query.arriveBy ? import('./arrive.js') : import('./route.js')
+  ]);
+  signal?.throwIfAborted();
   const tables = await Promise.all(['coach', 'rail'].map(async (mode, i) => {
     if (query.mode !== 'any' && mode !== query.mode) return [];
     const buffer = await (await read(mode + '.bin', signal)).arrayBuffer();
     signal?.throwIfAborted();
-    return decode(buffer, data.modes[i]);
+    return decode(buffer, data.modes[i], query.board ? query : undefined, !query.board);
   }));
   signal?.throwIfAborted();
   if (query.board) {
-    const { departures } = await import('./board.js');
-    return departures(tables[query.mode === 'coach' ? 0 : 1], query);
+    return engine.departures(tables[query.mode === 'coach' ? 0 : 1], query);
   }
-  const graph = prepare(data, tables);
-  const journeys = search(graph, query);
+  const graph = engine.prepare(data, tables, query.arriveBy);
+  const journeys = query.arriveBy ? engine.latest(graph, query) : engine.search(graph, query);
   if (journeys.length) return { journeys, options: [] };
   const { alternatives, otherNetwork } = await import('./alternatives.js');
   signal?.throwIfAborted();
-  const options = alternatives(data, graph, query);
+  const options = query.arriveBy ? engine.nearbyDeadlines(data, graph, query) : alternatives(data, graph, query);
   const retryMode = !options.length && otherNetwork(data, query);
   return retryMode ? { journeys, options, retryMode } : { journeys, options };
 }

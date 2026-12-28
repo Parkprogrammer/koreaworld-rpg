@@ -53,32 +53,49 @@ export function around(env) {
   const g = globalThis.__game;
   const live = g?.weather?.liveData;
   const mode = g?.weather?.mode;
-  const moment = momentOf(Date.now(), { hour: env.hour, rain: mode === 'rain' || mode === 'storm' });
+  const moment = momentOf(env.dayMs ?? Date.now(), { hour: env.hour, rain: mode === 'rain' || mode === 'storm' });
   const celsius = Number.isFinite(live?.tempC) ? live.tempC : USUAL[moment.month - 1];
   return { moment, air: { celsius, humidity: Number.isFinite(live?.humidity) ? live.humidity / 100 : .6, wind: live?.windSpeedMs ?? 1.5 } };
 }
 const USUAL = [-2, 0, 6, 12, 18, 22, 25, 26, 21, 14, 7, 0]; // degrees by month in the middle of the country, where the weather of the game is not there
 
 export async function load(env) {
-  return { places: createPlaces(await env.json('country/retreats.json')), live: null, asked: false };
+  return { places: createPlaces(await env.json('country/retreats.json')), live: null, pending: null, active: new Set() };
 }
 
 /** The live part is fetched the first time a retreat is near, and told where the player is twice a second */
-function wake(data, near, x, z, env) {
-  if (data.live) data.live.tick(near, x, z, env);
-  else if (near.length && !data.asked) {
-    data.asked = true;
-    import('./live/index.js').then(m => { data.live = m.createLive(env, globalThis.__game.scene); }, () => { data.asked = false; });
+function wake(data, near, x, z, env, snapshot) {
+  if (data.live) data.live.tick(near, x, z, env, snapshot);
+  else if (!near.length) data.pending = null;
+  else if (!data.pending) {
+    const scene = globalThis.__game.scene;
+    const request = data.pending = import('./live/index.js');
+    request.then(m => {
+      if (request !== data.pending) return;
+      data.pending = null;
+      if (scene === globalThis.__game?.scene) data.live = m.createLive(env, scene);
+    }, () => { if (request === data.pending) data.pending = null; });
   }
 }
 
 export function sites(data, x, z, r, env) {
   const near = globalThis.__koopRetreats === false ? [] : data.places.near(x, z, r); // the switch is for scripts/perf-ab.mjs
-  if (globalThis.__game?.scene) wake(data, near, x, z, env);
-  if (!near.length) return near;
-  const { moment, air } = around(env);
+  // The nature pool may reuse a finished mesh or an unfinished job for
+  // R + 160 metres. Its original ground transform must survive this band.
+  for (const place of data.active ?? []) {
+    if (Math.hypot(place.x - x, place.z - z) <= R + 160 + place.wide + 1) continue;
+    place.pieces = null;
+    data.active.delete(place);
+  }
+  if (!near.length) {
+    if (globalThis.__game?.scene) wake(data, near, x, z, env);
+    return near;
+  }
+  const snapshot = around(env);
+  const { moment, air } = snapshot;
   const out = [];
   for (const place of near) {
+    data.active?.add(place);
     for (const p of place.pieces) {
       if (!BUILD[p.role] || Math.hypot(p.x - x, p.z - z) > r + p.r) continue;
       const state = stateOf(p, moment, air);
@@ -90,6 +107,8 @@ export function sites(data, x, z, r, env) {
       out.push({ k: p.k, was: p.was, x: p.x, z: p.z, r: p.r, piece: p, state, moment });
     }
   }
+  // Visitors, fires and steam read the pieces just classified for this tick.
+  if (globalThis.__game?.scene) wake(data, near, x, z, env, snapshot);
   return out;
 }
 
@@ -97,7 +116,11 @@ export function* build(site, env, out) {
   yield* BUILD[site.piece.role](site.piece, env, out, site);
 }
 
-/** The player is back in Seoul: what is live went when the last retreat was left */
-export function away() {
+/** A direct jump into Seoul or a scene abort skips the last empty tick. */
+export function away(data) {
+  data.pending = null;
+  data.live?.close();
+  for (const place of data.active ?? []) place.pieces = null;
+  data.active?.clear();
   return [];
 }

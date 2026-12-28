@@ -151,8 +151,17 @@ test('Gimje and Gunsan services share Daecheong-ri without extra hops or tile re
     'app-ext/regional/bus-cells.json', 'bus/jeolla/t_-2_23.json', 'bus/jeolla/t_-2_22.json'
   ]);
   assert.equal(partial, false);
-  assert.equal(pairs.length, 3);
-  const [{ first, second, gap, days }, other] = pairs;
+  assert.equal(pairs.length, 5);
+  const [{ first, second, gap, days }, express, ordinary, other, last] = pairs;
+  for (const pair of [express, ordinary]) {
+    assert.equal(pair.first.no, '23');
+    assert.equal(pair.first.to[0], '척산');
+    assert.deepEqual(pair.first.to, pair.second.from);
+    assert.deepEqual(pair.days, [true, true, true]);
+    assert.deepEqual([pair.first.hops, pair.second.hops, pair.gap], [15, 1, 0]);
+  }
+  assert.deepEqual([express.second.no, ordinary.second.no], ['18-1', '18']);
+  assert.deepEqual([last.first.no, last.second.no], ['13(하행)', '대청리 방면']);
   assert.deepEqual([first.no, second.no], ['23', '대청리 방면']);
   assert.deepEqual([first.start, gap, second.end], [0, 0, 0]);
   assert.deepEqual(first.to, second.from);
@@ -204,7 +213,7 @@ test('Jeju 211 and 721-2 share the Susan 2-ri stop when the pins are off the roa
   assert.equal(pair.second.end, separation(end, pair.second.to));
 });
 
-test('only an identical kerb can replace a walk and the selected trip keeps its direction', async t => {
+test('only an identical kerb can eliminate a walk and the selected trip keeps its direction', async t => {
   const tiles = fixture(t);
   const middle = tiles[1];
   middle.s[2] = stop(11900);
@@ -215,4 +224,78 @@ test('only an identical kerb can replace a walk and the selected trip keeps its 
   middle.s.push([...stop(12800).slice(0, 4), 'Other platform']);
   middle.r[1][10] = [[0, 0, 3, 2]];
   assert.equal((await search()).gap, 100);
+});
+
+test('shorter walks between distinct platforms keep the original hop budget', async t => {
+  const middle = fixture(t)[1];
+  middle.s[2] = stop(11900);
+  middle.s.push(stop(12830));
+  middle.r[0][10] = [[1, 0, 1, 0]];
+  middle.r[1][10] = [[0, 0, 3, 2]];
+  const search = async () => (await findTransfer(a, b, c, context())).pairs[0];
+  const { first, second, gap } = await search();
+  assert.deepEqual([first.to[3], second.from[3], gap], [12800, 12830, 30]);
+  assert.deepEqual([first.hops, second.hops], [1, 2]);
+  assert.deepEqual([first.access, second.access], [800, 830]);
+  middle.r[0][10] = [[1, 0, 0, 1]];
+  assert.equal((await search()).gap, 100);
+});
+
+test('Jeju 131 to 231 reduces the transfer walk near Namwon without zeroing it', async t => {
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  const result = await findTransfer(pin('A', -24027, 476071), pin('B', -22502, 475453),
+    pin('C', -23077, 472217), context());
+  const pair = result.pairs.find(p => p.first.no === '131' && p.second.no === '231');
+  assert.equal(pair.gap, separation(pair.first.to, pair.second.from));
+  assert.ok(pair.gap > 0 && pair.gap < 26);
+});
+
+test('a zero-walk weekday pair does not hide a shared weekend kerb', async t => {
+  const [left, middle, right] = fixture(t);
+  middle.s[2] = stop(11900);
+  middle.r[0][10] = [[1, 0, 1, 0]];
+  // Services 1 and 2 operate on weekends. They both call at 12800,
+  // though their nearest individual stops are 100 metres apart.
+  for (const tile of [left, middle, right]) {
+    for (const row of tile.r) {
+      row[7][2] = 0;
+      row[8][2] = 3;
+    }
+  }
+  left.r.push(route('3', 0, [[0, 0, 0]]));
+  middle.s.push(stop(12000));
+  middle.r.push(route('3', 0, [[1, 0, 3]]), route('4', 0, [[0, 0, 3]]));
+  right.r.push(route('4', 0, [[1, 0, 0]]));
+  const { pairs } = await findTransfer(a, b, c, context());
+  assert.equal(pairs.length, 2);
+  const weekend = pairs.find(p => p.days[1]);
+  assert.deepEqual(weekend.days, [false, true, true]);
+  assert.equal(weekend.gap, 0);
+  assert.deepEqual(weekend.first.to, weekend.second.from);
+  assert.equal(weekend.first.to[3], 12800);
+  assert.equal(weekend.first.hops + weekend.second.hops, 3);
+  assert.equal(pairs.find(p => p.days[0]).first.to[3], 12000);
+});
+
+test('a weekday connection does not mask a weekend transfer beyond the nearest bays', async t => {
+  const [left, middle, right] = fixture(t);
+  // Nearest calls of 1 and 2 are 400 m apart. Only the secondary
+  // calls at 12800 connect on the weekend. Lines 3 and 4 run weekdays.
+  for (const tile of [left, middle, right]) for (const row of tile.r) {
+    row[7][2] = 0;
+    row[8][2] = 3;
+  }
+  left.r.push(route('3', 0, [[0, 0, 0]]));
+  middle.s.push(stop(12000));
+  middle.r.push(route('3', 0, [[1, 0, 3]]), route('4', 0, [[0, 0, 3]]));
+  right.r.push(route('4', 0, [[1, 0, 0]]));
+  const { pairs } = await findTransfer(a, b, c, context());
+  assert.equal(pairs.length, 2);
+  const weekend = pairs.find(p => p.days[1]);
+  assert.deepEqual(weekend.days, [false, true, true]);
+  assert.deepEqual([weekend.first.no, weekend.second.no, weekend.gap], ['1', '2', 0]);
+  assert.equal(weekend.first.to[3], 12800);
+  assert.equal(pairs.find(p => p.days[0]).first.to[3], 12000);
+  middle.r[0][5] = left.r[0][5] = 1;
+  assert.equal((await findTransfer(a, b, c, context())).pairs.length, 1);
 });

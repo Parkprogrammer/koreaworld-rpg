@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 const rd = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const B = await import('../public/journey/bus-ride-core.js');
+const { doorOpen } = await import('../public/traffic-ext/bus-doors.js');
 const { nextStops, stopName, createBusRide, rideCard, NEXT_N, BUS_FARE, BUS_CITIES } = B;
 
 // 1. 다음 정류장: 노선 차례를 따라, 지난 정류장은 빼고, 끝에서는 loop 부터
@@ -124,6 +125,45 @@ assert.equal(box.innerHTML,'');
 // 서울에서는 없음
 riding = { showNo: '472', ...r(e0, 10) }; assert.equal(cd.checkBus(0, 0), null);
 
+// Travel through provincial discovery circles and the gaps between them.
+// Snapshots and route labels may change while the actual boarding stays put.
+{
+  const city = cd.core.cities.find(c => c.id === '강원 강릉시');
+  const next = cd.core.cities.find(c => c.id === '강원 동해시');
+  const a = city.regions[0], b = next.regions[0];
+  const original = G.traffic;
+  const trip = {};
+  G.traffic = { get riding() { return riding; }, busTrip: trip };
+  riding = { ...r(e0, 10), showNo: '12', showName: '시청' };
+  assert.equal(cd.checkBus(a.x, a.z).stops.length, 3);
+  assert.equal(saved().busFare[city.id], 1);
+  const first = cd.busRide.ride;
+  riding = { ...riding };
+  assert.equal(cd.checkBus(b.x, b.z).city, city.id);
+  assert.equal(cd.busRide.ride, first);
+  assert.equal(cd.checkBus(-900000, -900000).city, city.id);
+  riding = { ...riding, showNo: '12-1' };
+  cd.checkBus(a.x, a.z);
+  assert.ok(box.innerHTML.includes('12-1'));
+  assert.equal(cd.busRide.ride.t, first.t);
+  assert.equal(saved().busFare[city.id], 1);
+  assert.equal(saved().busFare[next.id], undefined);
+  // Change buses between polls, without an intervening walking frame.
+  G.traffic.busTrip = {};
+  cd.checkBus(b.x, b.z);
+  assert.equal(saved().busFare[next.id], 1);
+  G.traffic.busTrip = {};
+  cd.checkBus(b.x, b.z);
+  assert.equal(saved().busFare[next.id], 2);
+  riding = { ...riding, coach: true };
+  assert.equal(cd.checkBus(b.x, b.z), null);
+  assert.equal(cd.busRide.ride, null);
+  assert.equal(saved().busFare[next.id], 2);
+  G.traffic = original;
+  riding = null;
+  cd.checkBus(b.x, b.z);
+}
+
 // Only an explicit choice can alight. Pass the first stop, then change
 // the route array and approach the requested kerb with closed doors.
 {
@@ -173,7 +213,18 @@ riding = { showNo: '472', ...r(e0, 10) }; assert.equal(cd.checkBus(0, 0), null);
   arrive(e3,19,false,[...seq]);
   assert.ok(box.innerHTML.includes('짐 챙기세요'));
   assert.equal(exits,0);
+  // Door time starts before the panels clear the aisle. The same button
+  // rings the bell instead of alighting until the door is half open.
+  Object.assign(bus,{ isBus:true, _dw:6.14 });
+  Object.assign(G.traffic,{ boarding:{}, busDoor:doorOpen });
   arrive(e3,19,true,[...seq]);
+  assert.equal(exits,0,'regional rider must wait for the actual door');
+  assert.ok(box.innerHTML.includes('자동 하차 취소'));
+  assert.equal(log.recall('passenger').seat.guided,undefined);
+  bus.motion[2] = 5.72;
+  cd.checkBus(bx,bz);
+  delete G.traffic.boarding;
+  delete G.traffic.busDoor;
   cd.checkBus(bx,bz);
   assert.equal(exits,1);
   assert.ok(!claimed(digit) && !box.cl.has('on'));
@@ -299,12 +350,31 @@ riding = { showNo: '472', ...r(e0, 10) }; assert.equal(cd.checkBus(0, 0), null);
   trip={bus,spawn:bus.spawnN,stops:1};
   cd.checkBus(0,0);
   assert.equal(exits,0);
+  Object.assign(bus,{isBus:true, _dw:10});
+  Object.assign(G.traffic,{boarding:{},busDoor:doorOpen});
+  start('cancel-opening');
+  trip.stops++;bus.doorAt++;
+  bus.motion[2]=9.9;
+  cd.checkBus(0,0);
+  press(key);
+  bus.motion[2]=9.5;
+  cd.checkBus(0,0);
+  assert.equal(exits,0,'the rider can still cancel as the doors open');
+  assert.equal(log.recall('cancel-opening').seat.guided,undefined);
   start('seoul');
   bus.motion[2]=0;bus.motion[1]=5;
   cd.checkBus(0,0);
   assert.equal(exits,0,'no timer or braking alone can drop the player');
   trip.stops++;bus.doorAt++;
   bus.edge=e2;bus.motion=[59,0,10];riding.e=e2;riding.s=59;
+  for (const elapsed of [0,.133,.349]) {
+    bus.motion[2]=10-elapsed;
+    cd.checkBus(0,0);
+    assert.equal(exits,0,'do not ring for another stop during the opening stroke');
+    assert.ok(box.innerHTML.includes('자동 하차 취소'));
+    assert.equal(log.recall('seoul').seat.guided,undefined);
+  }
+  bus.motion[2]=9.64;
   cd.checkBus(0,0);cd.checkBus(0,0);
   assert.equal(exits,1);
   assert.ok(log.recall('seoul').seat.guided);

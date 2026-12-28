@@ -113,6 +113,19 @@ function callsByEdge(calls) {
   return stops;
 }
 
+// Municipal routes sometimes serve two separate platforms with the same
+// village name in succession. Keep calls around a turnaround, duplicate
+// survey points and missing fragments under the old name filter.
+export function distinctRegionalCalls(route, previous, stop) {
+  if (!previous || !stop || previous.name !== stop.name || typeof stop.name !== 'string' ||
+      stop.name === '공공시설' || !stop.name.trim() || previous.via || stop.via) return false;
+  if (!route || route.coach || COACH.has(route.kind) || typeof route.id !== 'string' ||
+      !route.id.includes(':') || route.id.startsWith('seoul:')) return false;
+  if (!Number.isInteger(previous.i) || previous.i < 0 || stop.i !== previous.i + 1 || (route.turn > 0 && (previous.i === route.turn || stop.i === route.turn))) return false;
+  const dx = stop.x - previous.x, dz = stop.z - previous.z;
+  return Number.isFinite(dx) && Number.isFinite(dz) && dx * dx + dz * dz >= 10000;
+}
+
 function visit(p, e, k) {
   let c = p?.stop.get(e);
   while (c && c.k < k) c = c.nextVisit;
@@ -136,7 +149,7 @@ export function createBusService({ origin, get }) {
   // Batch changes until the planner checks the version. A slow tile on a
   // previous route must not delay usable local routes in the next town.
   let deadline = 0;
-  const { tiles, lists, load: nearby, pendingHere, dispose: disposeTiles } = createBusTiles(get, () => {
+  const { tiles, lists, load: nearby, pendingHere, dispose: disposeTiles, fareAreaAt } = createBusTiles(get, () => {
     // Give neighbouring tiles up to half a service tick to arrive together.
     deadline ||= performance.now() + 250;
   });
@@ -514,7 +527,11 @@ export function createBusService({ origin, get }) {
     const h = hour * 60, jump = Number.isNaN(T) || abs(((h - hour0 + DAY * 1.5) % DAY) - DAY / 2) > 5 || h !== hour0 && abs(((h - T + DAY * 1.5) % DAY) - DAY / 2) > 45; // 시각을 멈춰 둔 하늘에서는 버스 시계만 간다
     if (jump) { T = h; ahead = 0; done.clear(); } else { T += dt / 60; if (T >= DAY) { T -= DAY; day++; days = [days[1], days[2], (days[2] + 1) % 7]; } }
     hour0 = h; if (o.days?.some((d, i) => d !== days[i])) days = o.days;
-    if (real !== !!o.real) { real = !real; done.clear(); tickT = 0; ver++; }
+    if (real !== !!o.real) {
+      real = !real;
+      if (!real) CR?.release();
+      done.clear(); tickT = 0; ver++;
+    }
     if ((tickT -= dt) > 0) return; tickT = .5;
     ride = rider && runs.get(rider)?.n === rider.spawnN ? rider : null;
     load(px, pz);
@@ -585,7 +602,7 @@ export function createBusService({ origin, get }) {
     get air() { return air; }, set air(v) { if (air !== v) { air = v; cityReset(); ver++; } },
     tick, plan, planSteps, due, start, headway,
     clear() { cityReset(); clear(); },
-    dispose() { disposeTiles(); cityReset(); clear(); },
+    dispose() { disposeTiles(); CR?.release(); cityReset(); clear(); },
     load(x, z) { cityReset(); load(x, z); },
     /** 서울 둘레 노선을 한 프레임에 1.5 ms씩 놓는다. 다 놓은 프레임에만 노선 목록을 돌려준다 */
     city,
@@ -603,10 +620,35 @@ export function createBusService({ origin, get }) {
       const q = runs.get(a); if (!q || a.spawnN !== q.n) return null;
       // 화면 여러 곳이 한 프레임에 스무 번쯤 묻는다: 버스가 그대로면 앞의 답을 다시 준다
       if (seen?.a === a && seen.n === q.n && seen.e === a.edge && seen.s === a.motion[0] && seen.d === q.d) return seen.out;
-      const p = passes[a.krt], k = p ? p.seq.indexOf(a.edge, max(0, a.kri ?? 0)) : -1, S = (p?.r || q.r)?.stops || [], out = [];
-      const add = (s, d) => { if (!s.via && d > 2 && out.at(-1)?.name !== s.name) out.push({ name: s.name, d: round(d) }); };
+      const p = passes[a.krt], k = p ? p.seq.indexOf(a.edge, max(0, a.kri ?? 0)) : -1, route = p?.r || q.r, S = route?.stops || [], out = [];
+      // Keep the raw call local. The display cache stores only names and
+      // distances, never a reference to a route or a decoded tile.
+      let previousCall;
+      const add = (s, d) => {
+        if (s.via || !(d > 2)) return;
+        // A suppressed duplicate still advances the source index. A later
+        // same-name stop can be far away, as on Chuncheon's 조양2리 loop.
+        const previous = previousCall;
+        previousCall = s;
+        if (previous?.name === s.name && !distinctRegionalCalls(route, previous, s)) return;
+        out.push({ name: s.name, d: round(d) });
+      };
       let from = null; // [노선 거리, 거기까지 남은 길]
-      if (k >= 0) { const here = p.arc[k] + a.motion[0], c = p.calls.at(-1); for (const c of p.calls) if (!c.via) add(S.find(s => s.i === c.i) || { name: c.e.sn }, c.a - here); from = [c.d, c.a - here, c.i]; }
+      if (k >= 0) {
+        const here = p.arc[k] + a.motion[0], last = p.calls.at(-1);
+        // joinTiles orders the stop fragments by source index. Walk that
+        // list once instead of searching it from the start at every call.
+        let cursor = 0;
+        for (const c of p.calls) {
+          const distance = c.a - here;
+          if (c.via || !(distance > 2)) continue;
+          if (cursor && S[cursor - 1].i >= c.i) cursor = 0;
+          while (cursor < S.length && S[cursor].i < c.i) cursor++;
+          const stop = S[cursor];
+          add(stop && stop.i === c.i ? stop : { name: c.e.sn }, distance);
+        }
+        from = [last.d, last.a - here, last.i];
+      }
       else if (q.to && q.way?.includes(a.edge)) { const w = q.way.slice(q.way.indexOf(a.edge), -1).reduce((m, e) => m + e.L, q.to.at) - a.motion[0]; add(S.find(s => s.i === q.to.i) || {}, w); from = [q.to.d, w, q.to.i]; }
       else from = [q.d, 0, S.findLast(s => s.d <= q.d + 1)?.i ?? -1];
       let previous = from[2];
@@ -656,6 +698,17 @@ export function createBusService({ origin, get }) {
     at(a, e) {
       const p = passes[a.krt], c = visit(p, e, a.kri ?? 0);
       return c ? { takes: takes(p, c), drops: c.i > 0 } : null;
+    },
+    // Only at card tap. Use the current visit on a loop, not the first
+    // stop with this name or the nearest shelter on the opposite side.
+    fareAreaAt,
+    boardingStop(a) {
+      const p = passes[a.krt];
+      if (!p || p.coach || p.seq[a.kri] !== a.edge) return;
+      const c = visit(p, a.edge, a.kri);
+      if (!takes(p, c) || c.k !== a.kri) return;
+      const fareArea = fareAreaAt(c);
+      if (fareArea) return { x: c.x, z: c.z, fareArea };
     },
     calls: (a, e) => { const p = passes[a.krt]; return !p || p.stop.has(e); },
     /** 정류장 길 e에서 고속버스로 갈 수 있는 곳 [{ name, km, kind, est, stops, across }] 가까운 차례 */

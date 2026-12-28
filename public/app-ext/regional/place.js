@@ -12,6 +12,78 @@ export const labels = {
   fishery: '낚시터 (2017~2020 자료)', restroom: '공중화장실 (2017~2020 자료)'
 };
 
+// The English index stores the romanized Korean name, including the
+// building type. Translate a complete type only after a named stem.
+const endings = {
+  'elementary school': '초등학교', 'primary school': '초등학교',
+  'middle school': '중학교', 'high school': '고등학교',
+  'art museum': '미술관', museum: '박물관', library: '도서관',
+  waterfall: '폭포', lighthouse: '등대', 'bus terminal': '버스터미널',
+  'health center': '보건소', 'health centre': '보건소'
+};
+
+export function englishLandmark(text, romanize) {
+  if (!romanize || text.length > 100 || !/^[a-z0-9][-a-z0-9 ]* [a-z]+$/i.test(text)) return;
+  const words = text.toLowerCase().split(/ +/);
+  for (let size = Math.min(2, words.length - 1); size > 0; size--) {
+    const ending = words.slice(-size).join(' ');
+    if (!Object.hasOwn(endings, ending)) continue;
+    const stem = words.slice(0, -size).join('').replaceAll('-', '');
+    return stem + romanize(endings[ending]);
+  }
+}
+
+// The same ending appears in names of stops, schools and shops. Only
+// accept a translated facility when the indexed kind and full name agree.
+const facilities = {
+  park: ['park', '공원'],
+  'neighborhood park': ['park', '근린공원'],
+  'childrens park': ['park', '어린이공원'],
+  'pocket park': ['park', '소공원'],
+  'sports park': ['park', '체육공원'],
+  'waterfront park': ['park', '수변공원'],
+  'history park': ['park', '역사공원'],
+  'culture park': ['park', '문화공원'],
+  'tourist information center': ['touristinfo', '관광안내소'],
+  'tourist information office': ['touristinfo', '관광안내센터'],
+  'recreational forest': ['forest', '자연휴양림'],
+  'traditional market': ['traditional', '전통시장'],
+  market: ['traditional', '시장'],
+  gymnasium: ['sport', '체육관'],
+  'sports ground': ['sport', '운동장'],
+  'sports center': ['sport', '체육센터'],
+  'public sports center': ['sport', '국민체육센터'],
+  'tennis court': ['sport', '테니스장'],
+  'gateball court': ['sport', '게이트볼장'],
+  'swimming pool': ['sport', '수영장'],
+  'park golf course': ['sport', '파크골프장'],
+  'soccer field': ['sport', '축구장'],
+  'baseball field': ['sport', '야구장'],
+  'administrative welfare center': ['civic', '행정복지센터'],
+  'cultural hall': ['civic', '문화회관'],
+  'cultural center': ['civic', '문화센터'],
+  'village hall': ['civic', '마을회관'],
+  'welfare center': ['civic', '복지관']
+};
+
+export function englishFacility(text, romanize) {
+  if (!romanize || text.length > 100) return;
+  const value = text.toLowerCase().replace(/ +/g, ' ').replace(/children['’]s park$/, 'childrens park')
+    .replace(/neighbourhood park$/, 'neighborhood park').replace(/ centre$/, ' center')
+    .replace(/\b(?:natural )?recreation forest$/, 'recreational forest')
+    .replace(/\bcommunity service center$/, 'administrative welfare center');
+  if (!/^[a-z0-9][-a-z0-9 ]* [a-z]+$/.test(value) || Object.hasOwn(facilities, value)) return;
+  const words = value.split(' ');
+  for (let size = Math.min(3, words.length - 1); size > 0; size--) {
+    const ending = words.slice(-size).join(' ');
+    if (!Object.hasOwn(facilities, ending)) continue;
+    const stem = words.slice(0, -size).join('').replaceAll('-', '');
+    if (stem.length < 3 || !/[a-z]/.test(stem)) return;
+    const [kind, suffix] = facilities[ending];
+    return { kind, suffix, name: stem + romanize(suffix) };
+  }
+}
+
 // Optional fifth field indexes an area label. The same place must keep
 // its category, provenance and area in discovery, previews and recents.
 export function toRow([name, x, z, kind, id, walk], sources, areas) {

@@ -97,7 +97,7 @@ export function ridePanel(G, toast) {
   }
   function checkBus(x, z, now = Date.now()) {
     let traffic, rd = null; try { traffic = trafficNow(); rd = traffic?.riding || null; } catch {}
-    const regional = journey?.step(rd,x,z,now);
+    const regional = journey?.step(rd,x,z,now,traffic?.busTrip);
     const passenger = rd && G?.npc?.busSeat;
     // Once the helper has left, only an already chosen stop can survive.
     const seat = passenger?.left && (!drop || passenger !== busSeat) ? null : passenger;
@@ -133,11 +133,13 @@ export function ridePanel(G, toast) {
       rideCard(ride, stops, ride.city);
     if (!help || seat !== busSeat) drop = null;
     const status = drop && (drop.next ? nextCallState(seat,rd,traffic.busTrip) : dropState(drop, rd, seat.ride, stops));
+    // A stop is recorded as the doors start moving. Earlier than the
+    // half-open threshold in boarding.press(), a press rings for the next stop.
     if (status === 'lost') {
       drop = null;
       toast?.('정류장이 바뀌어 자동 하차를 취소했어요.');
       if (local || reminder) return checkBus(x,z,now);
-    } else if (status === 'open') {
+    } else if (status === 'open' && (!traffic.boarding || traffic.busDoor(seat.ride.bus) >= .5)) {
       const name = drop.name, away = seat.away;
       drop = null;
       traffic.toggleBusRide();

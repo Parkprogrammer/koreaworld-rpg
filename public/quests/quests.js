@@ -664,6 +664,9 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
                   guide('지역 국가유산 찾기',
                     async () => (await import(new URL('../journey/heritage-directory.js', import.meta.url).href)).openHeritageDirectory,
                     '등록 자료를 불러오지 못했습니다.'),
+                  guide('박물관과 미술관',
+                    async () => (await import(new URL('../journey/museum-directory.js', import.meta.url).href)).openMuseumDirectory,
+                    '등록 자료를 불러오지 못했습니다.'),
                 ];
                 if (!cd.tour?.saved?.active) explore.unshift(guide('시군 순환 코스',
                   async () => (await import(new URL('../journey/district-tour-directory.js', import.meta.url).href)).openDistrictTours,
@@ -836,7 +839,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       cityMod().then(cd => {
         if (tok !== cityTok || tab !== MTAB || !open || !cd.mapView) return;
         // 같은 시도를 다시 고르면 닫힘. 다시 그린 뒤 고른 단추에 초점(키보드로 이어 고르기)
-        const v = cd.mapView(mapSel), bs = v.provs.filter(p => p.n);
+        const v = cd.mapView(mapSel, { stats: false }), bs = v.provs.filter(p => p.n);
         const pick = k => { mapSel = mapSel === k ? -1 : k; mapFocus = bs.findIndex(p => p.k === k); renderModal(); };
         addCard(v.got, v.title, v.desc, bs.map(p => [p.label, () => pick(p.k)]));
         bodyEl.querySelectorAll?.('.jmap [data-prov]').forEach(el => { el.onclick = () => pick(+el.dataset.prov); });
