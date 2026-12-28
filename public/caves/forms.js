@@ -17,7 +17,7 @@ export function stalactite(B, R, s, u, len, r, seed = 1, col = tone(seed)) {
   if (l < .12) return;
   const n = l > 1 ? 5 : 3, rings = [[y + .5 + r, r * 1.5]];
   for (let i = 0; i <= n; i++) { const t = i / n; rings.push([y - l * t, max(.006, r * (1 - t) ** .75)]); }
-  B.as(1).turned(x, z, rings, r > .15 ? 8 : 5, bands(col, seed), { rough: .22, seed });
+  B.as(1).turned(x, z, rings, r > .15 ? 8 : 5, bands(col, seed), { rough: .22, seed, folds: r > .15 ? 5 : 0 });
 }
 export function straws(B, R, s, u, len, count, seed = 1) {
   B.as(1);
@@ -37,15 +37,15 @@ export function stalagmite(B, R, s, u, h, r, seed = 1, col = tone(seed)) {
 export function column(B, R, s, u, r, seed = 1, col = tone(seed), waist = .45) {
   const a = foot(R, s, u) - .3, b = top(R, s, u) + .6, [x, z] = R.side(s, u), rings = [];
   for (let i = 0; i <= 10; i++) { const t = i / 10; rings.push([a + (b - a) * t, r * (waist + (1 - waist) * (2 * t - 1) ** 2) * (1 + .1 * sin(i * 2.3 + seed))]); }
-  B.as(1).turned(x, z, rings, r > .5 ? 14 : 9, bands(col, seed), { rough: .2, seed });
+  B.as(1).turned(x, z, rings, r > .2 ? 16 : 9, bands(col, seed), { rough: .2, seed, folds: r > .2 ? 7 : 0 });
 }
 /** A frozen fall of calcite down the wall on the side of u: wide is measured along the trail */
 export function flowstone(B, R, s, side, h, wide, seed = 1, col = CALCITE[0]) {
-  const rows = [], n = 14, m = Math.max(10, Math.round(wide * 3)), high = min(h, R.h(s) - .3);
+  const rows = [], n = Math.round(min(30, 10 + h)), m = Math.max(12, Math.round(wide * 5)), high = min(h, R.h(s) - .3);
   for (let i = 0; i <= n; i++) {
     const t = i / n, row = [];
     for (let j = 0; j <= m; j++) {
-      const q = j / m * 2 - 1, at = s + q * wide / 2 * (1.12 - .3 * t), u0 = R.w(at) / 2 * (1 - .9 * max(0, t - .75)), out = (.5 + h * .07) * (1 - t) ** 1.4 + .3 * Math.abs(sin(q * wide * 2.1 + seed)) * (.4 + .6 * (1 - t)) + .12 * sin(t * 19 + q * 3);
+      const q = j / m * 2 - 1, at = s + q * wide / 2 * (1.12 - .3 * t), u0 = R.w(at) / 2 * (1 - .9 * max(0, t - .75)), fold = Math.abs(sin(q * wide * 1.5 + seed + .8 * sin(t * 5))), out = (.5 + h * .05) * (1 - t) ** 1.4 + (.34 + h * .018) * fold * (1.1 - .6 * t) + .16 * Math.abs(sin(t * (6 + h * .9) + q * 3));
       const u = side * max(1.35, u0 - out * Math.sqrt(max(0, 1 - q * q)) - .05), [x, z] = R.side(at, u);
       row.push([x, R.y(at) + bed(R, at, u) - .2 + high * t, z]);
     }

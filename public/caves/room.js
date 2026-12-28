@@ -14,7 +14,8 @@ import { planRoute } from './route.js';
 import { createCaveSound } from './sound.js';
 import { SEGMENT, createWalker, segmentOf, walk } from './walk.js';
 const { cos, hypot, max, min, PI, sin } = Math;
-const HEAD = { dark: 3.2, lit: .16 }, DISTANCE = 3.6;
+const EXPOSURE = .8;     // the eye has got used to the dark; outside it follows the sun
+const HEAD = { dark: 1.7, lit: .16 }, DISTANCE = 3.6;
 
 /** Floor plan of the stretch round the visitor for the minimap (public/ui/indoor-map.js) */
 export function planOf(R, k, O) {
@@ -110,7 +111,9 @@ export async function enterCave({ K, cave, low, asleep, onStep, near, onLeave })
     cam.updateMatrixWorld();
     lamp.position.copy(cam.position); lamp.target.position.copy(s.pos); lamp.target.updateMatrixWorld();
     if (person) { person.position.copy(s.pos); person.rotation.set(0, c.yaw, 0); person.visible = seen; scene.add(person); }
-    try { draw0.call(renderer, scene, cam); } finally { if (person) { if (parent) parent.add(person); else person.removeFromParent(); person.visible = visible; } }
+    const e = renderer.toneMappingExposure;
+    renderer.toneMappingExposure = EXPOSURE;
+    try { draw0.call(renderer, scene, cam); } finally { renderer.toneMappingExposure = e; if (person) { if (parent) parent.add(person); else person.removeFromParent(); person.visible = visible; } }
   }
 
   /** stay: the visitor is somewhere else already and must not be brought back to the gate */

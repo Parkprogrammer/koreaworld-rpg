@@ -1,12 +1,13 @@
 // The eye in a cave: behind the walker, drawn in where the wall is near, and out of the walker's own eyes where the roof is low.
 import { bed, roof } from './rock.js';
 const { abs, cos, max, min, sin } = Math;
+const BESIDE = 1.5; // metres from the middle of the trail that the eye keeps within, or the rail would stand in the picture
 const LOW = 2.1; // under a roof lower than this one sees with one's own eyes
 
 /** Free space at a place of the cave near metre s */
 export function openAt(R, x, y, z, s) {
   const [q, u] = R.find(x, z, s, 9);
-  if (q <= .2 || q >= R.L - .2 || abs(u) > R.w(q) / 2 * .82 - .1) return false;
+  if (q <= .2 || q >= R.L - .2 || abs(u) > min(BESIDE, R.w(q) / 2 * .82 - .1)) return false;
   const h = y - R.y(q);
   return h > max(.12, bed(R, q, u) + .25) && h < roof(R, q, u) - .35;
 }

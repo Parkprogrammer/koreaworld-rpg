@@ -3,7 +3,7 @@
 import { DECK, bed } from './rock.js';
 import { dice } from './builder.js';
 
-const WARM = [1, .82, .58], WHITE = [.92, .95, 1];
+const GOLD = [1, .66, .18], WARM = [1, .82, .58], WHITE = [.92, .95, 1];
 const HUES = [[.25, .45, 1], [.8, .25, .95], [.2, .85, .75], [1, .62, .25]];
 const GAP = 9;
 
@@ -16,14 +16,15 @@ export function lampsOf(R) {
   const lit = s => !cave.dark || R.parts[R.P[Math.floor(s)]].k === 'hall';
   for (let s = 4, i = 0; s < L; s += GAP, i++) {
     if (!lit(s)) continue;
-    const big = Math.min(3.2, Math.max(1, R.w(s) / 7)), left = i % 2 ? 1 : -1, narrow = R.w(s) / 2 < DECK + .55;
+    const big = Math.min(2.6, Math.max(.8, R.w(s) / 8)), left = i % 2 ? 1 : -1, narrow = R.w(s) / 2 < DECK + .55;
     const colour = cave.colour && R.parts[R.P[Math.floor(s)]].k !== 'stair' ? HUES[Math.floor(s / 45) % HUES.length] : dice(i, 3) > .8 ? WHITE : WARM;
     if (narrow) add(s, left * (R.w(s) / 2 - .16), R.h(s) * .62, .7, WARM, false);
     else add(s, left * Math.min(R.w(s) / 2 - .5, DECK + .5 + big * .4), .22, big, colour);
+    if (R.w(s) > 11) add(s + GAP / 2 < L ? s + GAP / 2 : s, -left * R.w(s) * .3, .3, Math.min(5, R.w(s) / 7), colour); // a floodlight out in the hall for its walls and roof
   }
   for (const f of cave.sights) if (lit(f.at)) for (const e of [-1, 1]) {
     const s = Math.max(1, Math.min(L - 1, f.at + e * 2.2)), side = sideOf(f);
-    add(s, side * Math.min(R.w(s) / 2 - .4, DECK + .45), .25, Math.max(1.3, Math.min(4, (f.h || 1) * .5)), WHITE);
+    add(s, side * Math.min(R.w(s) / 2 - .4, DECK + .45), .25, Math.max(1, Math.min(2.6, (f.h || 1) * .4)), f.gold ? GOLD : WHITE);
   }
   return out.sort((a, b) => a.s - b.s);
 }
@@ -39,7 +40,7 @@ export function lightFrom(lamps, from, to) {
       const dx = l.x - p[0], dy = l.y - p[1], dz = l.z - p[2], d2 = dx * dx + dy * dy + dz * dz, r = 2.6 * l.power;
       if (d2 > r * r * 60) continue;
       const d = Math.sqrt(d2) || .01, face = (dx * n[0] + dy * n[1] + dz * n[2]) / d;
-      const k = l.power * (.16 + .84 * Math.max(0, face)) * 1.5 / (1 + d2 / (r * r) * 3.2);
+      const k = l.power * (.16 + .84 * Math.max(0, face)) * .62 / (.55 + d2 / (r * r) * 3.4);
       out[0] += l.colour[0] * k; out[1] += l.colour[1] * k; out[2] += l.colour[2] * k;
     }
     return out;

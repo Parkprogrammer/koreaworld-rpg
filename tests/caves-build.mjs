@@ -59,7 +59,7 @@ for (const [id, R] of plans) {
   }
   most = max(most, ...sizes.map((_, i) => sizes.slice(i, i + 5).reduce((a, b) => a + b, 0)));
 }
-assert(most < 70000, `${most} triangles round a visitor`);
+assert(most < 125000, `${most} triangles round a visitor`);
 for (const c of caves) assert.equal(roosts(c).length > 0, !!c.bats, `${c.id}: bats only where a source has them`);
 assert(lampsOf(plans.get('baengnyong')).every(l => plans.get('baengnyong').P[Math.floor(l.s)] === 5), 'Baengnyong has lamps in its last hall only');
 
@@ -90,7 +90,7 @@ for (const c of caves.filter(q => q.gate.mouth)) {
   let gone = 0;
   const all = s => { while (!pieces.step(s, 50)); for (const m of pieces.live.values()) if (!m.seen) { m.seen = 1; m.geometry.addEventListener('dispose', () => gone++); } };
   all(2); const first = pieces.live.size;
-  for (let s = 20; s < R.L; s += 20) { all(s); assert(pieces.live.size <= 7, `${pieces.live.size} pieces`); }
+  for (let s = 20; s < R.L; s += 20) { all(s); assert(pieces.live.size <= 8, `${pieces.live.size} pieces`); }
   assert(gone > 20 && first >= 2);
   pieces.dispose();
   assert.equal(root.children.length, 0);

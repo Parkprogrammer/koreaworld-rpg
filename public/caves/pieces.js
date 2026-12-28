@@ -10,7 +10,7 @@ import { buildTrail } from './trail.js';
 import { buildWater } from './water.js';
 
 export const LONG = 32;                 // metres of trail in a piece
-const AHEAD = 78, BEHIND = 46, SLACK = 24, SLICE = 2.5; // metres built both ways; metres kept beyond; ms a frame
+const AHEAD = 118, BEHIND = 60, SLACK = 24, SLICE = 2.5; // metres built both ways; metres kept beyond; ms a frame
 
 /** Generator: one piece; returns the arrays of its mesh */
 export function* buildPiece(R, lamps, k, { low = false, asleep = false } = {}) {

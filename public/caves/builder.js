@@ -48,11 +48,11 @@ export function createBuilder(lightAt) {
       for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < m; j++) B.tri(ids[i][j], ids[i][j + 1], ids[i + 1][j + 1]).tri(ids[i][j], ids[i + 1][j + 1], ids[i + 1][j]);
       return B;
     },
-    /** a round body along rings [y, radius] over (x, z): stalagmites upwards, stalactites downwards; rough 0..1 */
-    turned(x, z, rings, sides, colour, { rough = 0, lean = [0, 0], seed = 0, flat = 1 } = {}) {
+    /** a round body along rings [y, radius] over (x, z): stalagmites upwards, stalactites downwards; rough 0..1, folds: flutes round it */
+    turned(x, z, rings, sides, colour, { rough = 0, lean = [0, 0], seed = 0, flat = 1, folds = 0 } = {}) {
       const y0 = rings[0][0], down = rings.at(-1)[0] < y0, span = Math.abs(rings.at(-1)[0] - y0) || 1;
       const rows = rings.map(([y, r]) => Array.from({ length: sides + 1 }, (_, j) => {
-        const a = (down ? -1 : 1) * j % sides / sides * 2 * PI, k = r * (1 + rough * noise(cos(a) * 1.7 + seed, y * 2.1, sin(a) * 1.7 + seed)), t = Math.abs(y - y0) / span;
+        const a = (down ? -1 : 1) * j % sides / sides * 2 * PI, k = r * (1 + rough * noise(cos(a) * 1.7 + seed, y * 2.1, sin(a) * 1.7 + seed) - (folds ? .16 * Math.abs(sin(a * folds / 2 + sin(y * 1.3 + seed))) : 0)), t = Math.abs(y - y0) / span;
         return [x - cos(a) * k + lean[0] * t, y, z + sin(a) * k * flat + lean[1] * t];
       }));
       return B.skin(rows, colour, true);

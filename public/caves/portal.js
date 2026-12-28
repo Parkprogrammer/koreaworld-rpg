@@ -21,7 +21,7 @@ export function* portalShape(S, { mouth: [w, h], mine }) {
     const t = PI * i / 12, c = cos(t), v = sin(t), r = 1.4 + .5 * ((i * 7) % 4) / 3;
     S.rock(c * (a + r + .5), v * (h + r * .4), -1.7 - (i % 3) * .5, r, r * 1.1, r * 1.3, i % 2 ? STONE : [.48, .46, .4], { seed: i + 3, rough: .4, sunk: .35 });
   }
-  for (let i = 0; i < 7; i++) S.rock((i - 3) * (a + 2) / 2.4, h * .5, -deep - 1.4, 2.4, h * .7 + 1, 2.4, [.42, .44, .33], { seed: i + 40, rough: .35, sunk: .5 });
+  for (let i = 0; i < 7; i++) S.rock((i - 3) * (a + 2) / 2.4, h * .5, -deep - 3.4, 2.4, h * .7 + 1, 2.4, [.42, .44, .33], { seed: i + 40, rough: .35, sunk: .5 });
   yield;
   // ticket booth and board
   const x = a + 3.4;

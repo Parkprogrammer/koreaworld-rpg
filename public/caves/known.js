@@ -17,7 +17,7 @@ const BUILD = {
   column(B, R, { at }, e) { const w = R.w(at) / 2; for (const [d, u, r] of [[0, 2.2, .42], [1.7, 3.1, .26], [-1.6, 2.9, .2]]) if (u < w + .4) column(B, R, at + d, e * min(u, max(1.5, w - .3)), r, at + d); },
   throne(B, R, { at, h }, e) { // a broad seat of flowstone with a hollow middle
     const u = e * beside(R, at, 2.6, 3), y = R.y(at) + bed(R, at, u), [x, z] = R.side(at, u);
-    B.as(1).turned(x, z, [[y - .4, 3.1], [y + h * .3, 2.8], [y + h * .7, 2.2], [y + h, 1.75], [y + h * .96, 1.45], [y + h * .72, 1.1], [y + h * .7, .01]], 20, (i, j) => CALCITE[(i + j) % 2], { rough: .14, seed: at });
+    B.as(1).turned(x, z, [[y - .4, 3.1], [y + h * .3, 2.8], [y + h * .7, 2.2], [y + h, 1.75], [y + h * .96, 1.45], [y + h * .72, 1.1], [y + h * .7, .01]], 30, (i, j) => CALCITE[(i + (j >> 1)) % 2], { rough: .2, seed: at, folds: 13 });
     for (let i = 0; i < 9; i++) stalagmite(B, R, at + (i - 4) * .8, u + e * 2.4, .4 + dice(i, at) * .9, .13, i);
   },
   rim(B, R, { at }, e) { rimstone(B, R, at, e, 7, .95, at); },
@@ -44,7 +44,7 @@ const BUILD = {
     const u = e * 1.55, [x, z] = R.side(at, u), y = R.y(at) + bed(R, at, u);
     for (let i = 0; i < 9; i++) B.as(0).box(x + .42 * Math.cos(i * .7), y - .05, z + .42 * Math.sin(i * .7), .2, .2, .16, i * .7, [.2, .18, .17]);
     disc(B, x, y + .03, z, .34, 9, [.05, .05, .05]);
-    coral(B, R, at, e, 50, h * .12, at, [.045, .04, .04]);
+    coral(B, R, at, e, 70, h * .05, at, [.045, .04, .04]);
   },
   lines(B, R, { at }, e) { for (const q of [e, -e]) flowLines(B, R, at, q, 26, [.7, 1.05, 1.3, 1.75, 2.1]); },
   shelf(B, R, { at, h }, e) { for (const q of [e, -e]) flowLines(B, R, at, q, 22, [h], min(.9, R.w(at) * .08)); },

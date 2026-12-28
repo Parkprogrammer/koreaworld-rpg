@@ -27,8 +27,9 @@ void main() {
   vec3 col = vCol, n = normalize(vN);
   float far = length(vView), fine = 1. - smoothstep(6., 22., far), shine = 0.;
   if (vKind < 1.5) {
-    float g = grain(vPos * 2.3) * .55 + grain(vPos * vec3(9., 14., 9.)) * .45 * fine + .22 * (1. - fine);
-    col *= .55 + .85 * g;
+    float g = grain(vPos * 2.3) * .5 + (grain(vPos * vec3(9., 14., 9.)) * .3 + grain(vPos * 34.) * .2) * fine + .25 * (1. - fine);
+    float bed = grain(vec3(vPos.x * .35, vPos.y * 3.4 + grain(vPos * .7) * 2.2, vPos.z * .35)), pit = grain(vPos * 4.6 + 9.);
+    col *= (.45 + 1.05 * g) * (.72 + .4 * bed) * (.84 + .16 * smoothstep(.1, .5, pit));
     shine = vKind > .5 ? .35 * smoothstep(.5, .8, g) : 0.;
   } else if (vKind < 2.5) {
     col *= .8 + .4 * grain(vPos * 18.) * fine;
@@ -42,8 +43,8 @@ void main() {
   vec3 to = uEye - vPos;
   float d = length(to), face = max(0., dot(n, to / d)), head = uHead * (.25 + .75 * face) / (1. + d * d * .035);
   vec3 lit = vKind > 4.5 ? vLit : vLit + vec3(1., .93, .8) * head;
-  col = col * lit * 1.5 + shine * lit * pow(face, 3.) * .22;
-  col = mix(vec3(.004, .005, .007), col, exp(-far * .013));
+  col = col * lit + shine * lit * pow(face, 3.) * .22;
+  col = mix(vec3(.004, .005, .007), col, exp(-far * .014) * (1. - smoothstep(70., 112., far)));
   gl_FragColor = vec4(col, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
