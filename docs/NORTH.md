@@ -955,6 +955,10 @@ The lamps beyond the bridge have green bases. Look for a warm light under the tw
 
 The [street and opening photographs](NORTH_PHOTOS.md#chongbong) informed the exteriors. The existing restaurant sign remains. The interiors are closed.
 
+북한의 낮은 살림집은 지붕을 올려다보면 조금씩 다르다. 혜산 사진에 나온 작은 발전판은 처마 부근에 낮게 붙였다. 물을 데우는 설비는 그보다 경사가 급하고 용마루 쪽에 가로로 긴 물통과 붉은 받침이 있다. [마을 사진](NORTH_PHOTOS.md#roof-collectors)에서 읽은 모양을 햇볕이 드는 일부 지붕에 적용했다. 어느 집에서 어떤 설비를 쓰는지는 추정했다.
+
+Look near the eaves of low houses in the North for small, silver-edged electricity panels. The hot water units sit higher up. Their dark tubes run down from a horizontal tank with red end caps. [Photographs](NORTH_PHOTOS.md#roof-collectors) guide the shapes. The individual roofs are examples, with a preference for sun-facing slopes. The model does not measure ownership or change household electricity use.
+
 ### 련포 농장마을 / Ryonpho Farm Village
 
 **련포 농장마을**을 검색하면 박공지붕 두 개가 직각으로 만나는 옥색 집 앞에 선다. 양쪽 출입문 사이에 벽돌 무늬가 있고 지붕 위로 작은 굴뚝 두 개가 올라온다. 동쪽으로 두 집을 더 걸으면 붉은 지붕 밑에 벽돌 기둥이 있는 집이 나온다.
