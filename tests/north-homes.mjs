@@ -124,6 +124,84 @@ assert.ok(cores[0]>30 && cores[3]<48);
 assert.ok(Math.abs(door[0]+door[1]-cores[0]-cores[1])<.01);
 const slab=await build(true,0,3,rectangle,1,28);
 assert.ok(slab.det.idx.length>120 && slab.coll[0].win>20);
+// A continuous concrete gallery, two short stacks, and an east-facing
+// block near the edge of the map. Keep the original number of windows
+// and the old detail ceiling (triangles and vertices, including the pots).
+for(const [x,z,w,rows,east,limit,stacks,kind] of [
+  [19,24,36,4,false,154,2,'plain'],
+  [19,24,18,8,false,168,1,'plant'],
+  [-225000,-501123,18,8,true,168,1,'cloth'],
+  [-225000,-501123,48,15,false,414,1,'plant'],
+]){
+  const pts=east?[x,z,x,z+w,x+9,z+w,x+9,z]:[x,z,x+w,z,x+w,z+9,x,z+9];
+  const h=3*rows,near=await build(true,0,3,pts,1,h);
+  const mid=await build(true,0,3,pts,1,h,'mid');
+  assert.deepEqual(mid.wall,near.wall);
+  assert(!mid.det && !mid.coll);
+  assert.equal(near.coll[0].win,2*rows*w/3);
+  assert.equal(near.coll[0].top,h);
+  const {pos,idx,detail,col,norm}=near.det;
+  assert(idx.length<=3*limit && pos.length<=6*limit);
+  const depth=i=>pos[i*3+(east?0:2)]-(east?x:z)-9;
+  let leaf=false,hem=false;
+  const sills=new Map();
+  for(let i=0;i<detail.length;i++){
+    if(detail[i]!==5000)continue;
+    const y=pos[3*i+1],d=depth(i);
+    assert(y>2.8&&y<h&&d>.39&&d<1);
+    if(d>.90)hem=true;
+    if(col[3*i+1]>col[3*i]*1.19&&col[3*i+2]<col[3*i+1]*.7)leaf=true;
+    const floor=Math.round((y+.13)/3);
+    if(Math.abs(y+.13-3*floor)<.001)
+      sills.set(floor,(sills.get(floor)||0)+1);
+  }
+  for(let i=1;i<rows;i++)assert.equal(sills.get(i),stacks*2);
+  assert.equal(hem,kind==='cloth');
+  assert.equal(leaf,kind==='plant');
+  // No zero-area or back-facing triangles after Float32 projection.
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
+  for(let i=0;i<idx.length;i+=3){
+    const v=idx[i];
+    a.fromArray(pos,3*v);
+    b.fromArray(pos,idx[i+1]*3).sub(a);
+    c.fromArray(pos,idx[i+2]*3).sub(a);
+    assert(b.cross(c).dot(a.fromArray(norm,3*v))>1e-5);
+  }
+}
+// Actual projected corners from Hyesan, Hamhung and Chongjin. Exercise
+// both pitched shapes and the Float32 spacing at the northern edge.
+for(const [pts,h,shape,finish,tank] of [
+  [[106357.8984375,-425741.59375,106367.703125,-425746.8125,106370.796875,-425740.8125,106361.1015625,-425735.59375],5,1,4,false],
+  [[48343.19921875,-260151.796875,48353.19921875,-260158.796875,48357.8984375,-260152.203125,48347.8984375,-260145.203125],4,2,7,false],
+  [[250428.09375,-468216.5,250440.203125,-468214.59375,250439.296875,-468208.6875,250427.203125,-468210.59375],5,1,6,true],
+]){
+  const near=await build(true,shape,finish,pts,2,h);
+  const far=await build(true,shape,finish,pts,2,h,'mid');
+  assert.deepEqual(near.wall,far.wall);
+  assert.equal(near.coll.length,1);
+  const {ridge,top}=near.coll[0];
+  const [a,b,c,d,rise,run]=ridge;
+  const span=Math.hypot(c-a,d-b),ax=(c-a)/span,az=(d-b)/span;
+  const {detail,pos,col,idx}=near.det;
+  let lowest=Infinity,highest=-Infinity,red=0,dark=0;
+  for(let j=0;j<detail.length;j++)if(detail[j]===7000){
+    const x=pos[3*j]-a,y=pos[3*j+1],z=pos[3*j+2]-b;
+    const depth=ax*z-az*x,along=ax*x+az*z;
+    assert(depth>0 && depth<run+.02 && along>0 && along<span);
+    const above=y-top+rise*depth/run;
+    lowest=Math.min(lowest,above);
+    highest=Math.max(highest,above);
+    if(col[j*3]>2*col[j*3+2])red++;
+    if(col[j*3+2]>1.65*col[j*3])dark++;
+  }
+  assert(dark>=8 && lowest>=-.105 && lowest<.03,'mounts meet the pitch');
+  assert.equal(red>8,tank);
+  assert(tank ? highest>1 && highest<2.1 : highest>.13 && highest<.41);
+  assert(idx.length/3<242);
+  const tiled=await build(true,2,8,pts,2,h);
+  assert(!tiled.det.detail.includes(7000),'no collectors on tile hips');
+}
+
 const shed=await build(true,1,6,rectangle,6,6);
 assert.equal(shed.coll[0].proceduralFacade,2);
 // Only the mapped 3.5 m utility arches carry tied plastic film. A

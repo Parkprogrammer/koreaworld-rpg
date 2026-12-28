@@ -2,21 +2,32 @@
 const nearby = /^(?:nearest|closest|nearby|near me|near)\s+|\s+(?:near me|nearby|near here|around here)$|^(?:근처|주변|가까운)\s*|\s*(?:근처|주변|가까운\s*곳)$/;
 
 function serviceText(q) {
-  if (typeof q !== 'string' || q.length > 64) return '';
+  if (typeof q !== 'string' || q.length > 64) return {};
   let text = q.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
+  const original = text;
   for (let i = 0; i < 2; i++) text = text.replace(nearby, '').trim();
-  return text.replace(/^(?:a|an|the) /, '');
+  return { text: text.replace(/^(?:a|an|the) /, ''), scoped: text !== original };
 }
 
 export function parkingKind(q) {
-  const text = serviceText(q);
+  const { text } = serviceText(q);
   if (/^(?:무료 ?(?:공영 ?)?주차장|free (?:public )?(?:parking(?: lot)?|car park))$/.test(text)) return 'free';
   if (/^(?:(?:공영 ?)?주차장|(?:public )?(?:parking(?: lot)?|car park))$/.test(text)) return 'public';
   return null;
 }
 
 export function civicKinds(q) {
-  const text = serviceText(q);
+  const { text, scoped } = serviceText(q);
+  // Keep ordinary name searches intact. Only an explicit nearby request
+  // opts into the named regional pages.
+  if (scoped) {
+    if (/^(?:(?:농어촌 ?)?체험 ?마을|(?:farm|rural) experience villages?)$/.test(text)) return ['village'];
+    if (/^(?:박물관|museums?)$/.test(text)) return ['museum'];
+    if (/^(?:관광 ?안내소|tourist information (?:cent(?:er|re)|office)s?)$/.test(text)) return ['touristinfo'];
+    if (/^(?:(?:자연 ?)?휴양림|(?:natural )?recreation(?:al)? forests?)$/.test(text)) return ['forest'];
+    if (/^(?:관광지|tourist attractions?)$/.test(text)) return ['attraction'];
+    if (/^(?:사찰|temples?)$/.test(text)) return ['temple'];
+  }
   if (/^(?:주민 ?센터|행정 ?복지 ?센터|[읍면동] ?사무소|community cent(?:er|re)|township office|village office)$/.test(text)) return ['dong_office'];
   if (/^(?:[시군구]청|시군구청|city hall|county office|district office)$/.test(text)) return ['gu_office'];
   if (/^(?:관공서|행정기관|government office|local government office)$/.test(text)) return ['dong_office', 'gu_office'];
