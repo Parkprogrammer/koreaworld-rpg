@@ -1,10 +1,26 @@
 import assert from 'node:assert/strict';
 import {checkCivic} from './helpers/civic-landmark.mjs';
+import {openMap} from '../tools/pc/world/terrain.mjs';
+import {placements} from '../tools/pc/world/landmarks.mjs';
+
+// The office belongs to (24,119), but its entrance is 5.5 m inside
+// (24,120). The stored 18.18 m is not the offline terrain height.
+const id='sejong-nts',fallback=39.963;
+const map=await openMap();
+try{
+  const owner=await map.mesh(24,119);
+  const matches=placements(24,119,owner).filter(p=>p.id===id);
+  assert.equal(matches.length,1);
+  assert.equal(matches[0].datum,'terrain');
+  assert.ok(Math.abs(matches[0].location[2]/100-fallback)<.001);
+}finally{
+  map.restore();
+}
 
 await checkCivic({
   excludeYards:true,
-  id:'sejong-nts',x:24926,z:119988,ry:.532,h:57.81,dem:18.18,
-  entry:[2.4,21.73],fallback:39.963,hidden:[10],clearance:3,pathClearance:1,
+  id,x:24926,z:119988,ry:.532,h:57.81,dem:18.18,
+  entry:[2.4,21.73],fallback,hidden:[10],clearance:3,pathClearance:1,
   clearWalk:[[2.4,21.97],[-71.39,31.15],[-66.32,48.511],[71.92,24.52],[7.73,47.43]],
   check({wall,roof,walk,sight}){
     // Every group of openings must expose the glass behind the stone.
