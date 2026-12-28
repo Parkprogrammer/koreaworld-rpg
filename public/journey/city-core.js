@@ -2,7 +2,7 @@
 // data: city-data.js 의 CITY_DATA, toXZ(lat, lon) → [x, z] 미터, saved: 저장된 도장 { cities: {id: 시각}, spots: {id: 시각} }
 // step(x, z, now) → { arrive, found, complete }: 도시에 새로 들어왔을 때 arrive(도시), 새로 찾은 발견 found[], 도시 발견을 다 모았을 때 complete
 // food(선택): food-data.js 의 FOOD_DATA, 광역시 시장,먹거리 골목. 따로 저장(saved.food)하고 foodFound[], foodComplete 로 알림
-import { latitudeIndex } from './city-index.js';
+import { latitudeIndex, townshipAt } from './city-index.js';
 
 export const SPOT_R = { r: 200, s: 300, a: 350, l: 350, p: 350, m: 300, f: 300 };
 export const LEAVE_K = 1.3;
@@ -44,7 +44,7 @@ export function createCityCore(data, toXZ, saved, food) {
     lastX = x; lastZ = z;
     const spot = placeAt(x, z);
     onSpot = !!spot;
-    lastArea = spot || regionAt(x, z);
+    lastArea = spot || regionAt(x, z) || townshipAt(data.townships, cities, x, z);
     return lastArea;
   };
   const cityAt = locate;
