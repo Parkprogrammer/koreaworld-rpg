@@ -11,6 +11,7 @@ export const id = 'zoo';
 export const R = 235; // a little more than SEEN in herds.js
 export const FINE = 40;
 export const OWN = true;
+export const SHADED = true; // no shadow pass: with the animals this is already the second draw call here
 
 /** Ice on the pool, and why nobody is outside */
 export const stateOf = ({ place, n }, t, celsius) => `${celsius < -1 ? 'i' : ''}|${boardNote(place, t, ANIMALS[place.animals[n]], celsius)}`;
