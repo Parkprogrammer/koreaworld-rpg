@@ -119,6 +119,48 @@ try {
     assert.equal(probes, 0, name);
   }
   assert.ok(checks >= skipped, 'borrow the regional streamer index');
+  const east = towns.find(t => t.name === '강릉시');
+  const inland = towns.find(t => t.name === '춘천시');
+  const fetchTile = globalThis.fetch, work = globalThis.__koopWork;
+  const held = [];
+  globalThis.fetch = (url, { signal }) => new Promise(resolve => {
+    held.push({ signal, finish: () => resolve(fetchTile(url)) });
+  });
+  clock += 5000;
+  sea.tick(east.x, east.z);
+  assert.ok(held.length);
+  clock += 500;
+  sea.tick(inland.x, inland.z);
+  assert.ok(held.every(tile => tile.signal.aborted));
+  globalThis.fetch = fetchTile;
+  // Immediately return while the old transport ignores cancellation.
+  let finish;
+  globalThis.__koopWork = { run(steps) {
+    assert.equal(steps.next().done, false);
+    return new Promise(resolve => {
+      finish = () => {
+        const last = steps.next();
+        assert.ok(last.done, 'retire the abandoned frame queue');
+        resolve(last.value);
+      };
+    });
+  } };
+  clock += 500;
+  sea.tick(east.x, east.z);
+  held.forEach(tile => tile.finish());
+  for (let i = 0; !finish && i < 20000; i++) await flush();
+  assert.ok(finish);
+  clock += 500;
+  sea.tick(inland.x, inland.z);
+  const lake = uniforms.tSea.value = {};
+  uniforms.uSea.value[3] = -1;
+  finish();
+  await flush();
+  assert.equal(sea.stats.maps, 0);
+  assert.equal(sea.stats.on, false);
+  assert.equal(uniforms.tSea.value, lake);
+  assert.equal(uniforms.uSea.value[3], -1);
+  globalThis.__koopWork = work;
   const coast = await visit('강릉시');
   assert.ok(requests.length && sea.stats.on && uniforms.uSea.value[3]);
   const pixels = uniforms.tSea.value.image.data.slice();
