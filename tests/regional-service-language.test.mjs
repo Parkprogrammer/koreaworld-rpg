@@ -29,6 +29,22 @@ test('phone initials resolve the final administrative unit, leaving collisions s
   }
 });
 
+test('a particle after district initials keeps the same choices and scope', () => {
+  for (const [phrase, plain] of [
+    ['강원 ㄱㅅ에 있는 약국', '강원 ㄱㅅ 약국'],
+    ['경남 ㄱㅅㄱ에서약국찾기', '경남 ㄱㅅㄱ 약국'],
+    ['수원시 ㅇㅌ의 도서관', '수원시 ㅇㅌ 도서관'],
+    ['ㄱㅅ에있는버스정류장', 'ㄱㅅ 버스 정류장'],
+    ['경기도 수원 ᄋᄐᄀ에서 공중 화장실', '경기 수원 영통구 공중화장실']
+  ]) {
+    assert.ok(find(plain), plain);
+    assert.deepEqual(find(phrase), find(plain), phrase);
+  }
+  for (const invalid of ['강원 ㄱ에 있는 약국', '강원 ㄱㅅ약국', 'ㄱㅅ의중앙약국', 'ㄱㅅ의apt', '강원 ㄱㅅ에서약국거리']) {
+    assert.equal(find(invalid), undefined, invalid);
+  }
+});
+
 test('every catalog district can be selected by final unit initials without romanization', () => {
   const order = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
   const noLatin = () => assert.fail('Korean search must not romanize');

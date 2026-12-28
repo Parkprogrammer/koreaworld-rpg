@@ -131,7 +131,8 @@ export function serviceAreas(index, query, romanize) {
   // Only after ordinary district names have had priority. Require a particle
   // and a complete category so a shop name such as 고성약국 remains literal.
   const text = words.join('');
-  if (!/^[가-힣]+$/.test(text)) return;
+  // resolveArea validates the final unit, including phone initials before a particle.
+  if (!/^[가-힣ㄱ-ㅎᄀ-ᄒ]+$/.test(text)) return;
   for (const match of text.matchAll(/에있는|에서|의/g)) {
     if (match.index < 2) continue;
     const suffix = text.slice(match.index + match[0].length).replace(/찾기$/, '');
