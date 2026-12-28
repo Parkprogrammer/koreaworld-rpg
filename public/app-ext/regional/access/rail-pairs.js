@@ -1,6 +1,7 @@
 import { read } from '../lookup.js';
 import { departures, timetable, trainStop } from './rail-data.js';
 import { rankPairs } from './link-pairs.js';
+import { MAX_STOPS } from './plan.js';
 
 function checkDay(day) {
   if (!Number.isInteger(day) || day < 0 || day > 6) throw Error('Invalid service day');
@@ -88,7 +89,7 @@ export function trainsBetween(data, day, a, b, stops = [a, b]) {
       if (Math.abs(p[1] - b[3]) > REACH || Math.abs(p[2] - b[4]) > REACH) return;
       if (!check || !repeats(p, b, stops)) visit(to);
     });
-  });
+  }, MAX_STOPS - stops.length);
 }
 
 // Verify both labels and coordinates against the actual departure page.
