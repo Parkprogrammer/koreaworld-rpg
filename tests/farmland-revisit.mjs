@@ -185,3 +185,66 @@ assert.deepEqual(shift(364), winter);
 hanging.dispose();
 crew.dispose();
 assert.equal(yardScene.children.length, 0);
+
+// A stalled salt file must not block inland fields. Let each optional
+// request fail while the base registry succeeds, then recover in place.
+const { saltBlocks } = await import('../public/nature/salt-pans.js');
+const panKeys = saltBlocks(pans);
+const panKey = [...panKeys][0];
+const [pi, pj] = panKey.split(',').map(Number);
+const px = (pi + .5) * CELL, pz = (pj + .5) * CELL;
+const offlineScene = new THREE.Scene();
+const slow = Promise.withResolvers();
+const fixedClock = Object.getOwnPropertyDescriptor(performance, 'now');
+let clock = 1, panReads = 0, districtReads = 0, farmReads = 0;
+Object.defineProperty(performance, 'now', {value:() => clock, configurable:true});
+const recovered = createFarmland({
+  THREE, xz:toXZ, H:() => 4, cover:() => 11, free:() => true,
+  async json(file) {
+    if (file.endsWith('salt-pans.json')) return ++panReads === 1 ? slow.promise : pans;
+    farmReads++;
+    return farms;
+  },
+  async unzip() {
+    if (++districtReads === 1) throw Error('offline');
+    return index;
+  },
+}, offlineScene);
+const plots = offlineScene.userData.farms.blocks;
+const poll = (x = px, z = pz) => recovered.tick(x, z, () => true);
+poll();
+await turn();
+poll();
+draw();
+const prior = plots.get(panKey);
+assert.ok(prior && prior.farm !== 'salt', 'do not wait for the pending salt file');
+slow.reject(Error('offline'));
+await turn();
+for (let frame = 0; frame < 120; frame++) poll();
+draw();
+assert.deepEqual([farmReads, panReads, districtReads], [1,1,1]);
+clock += 30000;
+poll(0,0);
+assert.deepEqual([panReads, districtReads], [1,1], 'no retries in Seoul');
+poll();
+draw();
+const occupiedPan = plots.get(panKey);
+await turn();
+poll();
+draw();
+assert.deepEqual([farmReads, panReads, districtReads], [1,2,2]);
+assert.ok(recovered.district);
+assert.equal(plots.get(panKey), occupiedPan);
+assert.ok(occupiedPan.replan);
+poll(px + CELL * 3);
+draw();
+assert.equal(plots.get(panKey).farm, 'salt');
+clock += 120000;
+poll();
+draw();
+assert.deepEqual([farmReads, panReads, districtReads], [1,2,2]);
+recovered.dispose();
+if (fixedClock) Object.defineProperty(performance, 'now', fixedClock);
+else delete performance.now;
+assert.deepEqual(collider.extra, [foreign]);
+console.log('Farm district and salt recovery', {sites:sites.length, salt:panKeys.size});
