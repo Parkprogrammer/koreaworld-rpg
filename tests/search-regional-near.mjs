@@ -22,6 +22,10 @@ const near = createNear({ manifest, pos, streamer: { korea: kr }, fetchJson: p =
   requests.push(p);
   return json(p);
 } });
+// An uncached remote cell must never trigger a building or overflow request.
+const cold = requests.length;
+assert.deepEqual(await kr.searchShops(409, 433, queryCategory('민박')), []);
+assert.equal(requests.length, cold);
 for (const [city, a, o] of [
   ['Busan', 35.1578, 129.0592], ['Daegu', 35.869, 128.596],
   ['Gwangju', 35.148, 126.916], ['Daejeon', 36.35, 127.385],
@@ -37,6 +41,15 @@ for (const [city, a, o] of [
   assert.ok(local.length, city);
   for (const [, , , x, z] of local)
     assert.ok(Math.abs(pos.x - x) <= 1010 && Math.abs(pos.z - z) <= 1010, city);
+  const before = requests.length;
+  const tx = Math.floor(pos.x / 500), tz = Math.floor(pos.z / 500);
+  for (const name of ['민박', '카센터', '농기계', '방앗간', '주유소', '동물병원']) {
+    const cat = queryCategory(name);
+    const hits = await kr.searchShops(tx, tz, cat);
+    const full = await kr.searchShops(tx, tz);
+    assert.deepEqual(hits, full.filter(r => r[3] === cat.shop || r[3] === cat.alternate));
+  }
+  assert.equal(requests.length, before, 'warm packed signs need no more requests');
   const coffee = local.filter(r => categoryMatch(queryCategory('카페'), r));
   assert.ok(coffee.length, city);
   assert.deepEqual(local.filter(r => categoryMatch(queryCategory('coffee'), r)), coffee);
