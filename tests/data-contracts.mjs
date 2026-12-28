@@ -329,6 +329,7 @@ const COUNTRY = { 'country/index.json': 'villages.js', 'country/harbours.json': 
   'country/cemeteries.json': 'cemetery/index.js', 'country/springs.json': 'springs/index.js', 'country/works.json': 'works/index.js', 'country/substations.json': 'substation/index.js', 'country/fivedays.json': '../fivedays/theme.js', 'country/fivedays-pitches.json': '../fivedays/theme.js', 'country/retreats.json': '../retreats/theme.js', 'country/beaches.json': '../beaches/places.js' };
 const countryJson = files('public/data/country', /\.json$/).map(path => path.slice('public/data/'.length));
 COUNTRY['country/workshops.json'] = 'workshops/index.js';
+COUNTRY['country/zoos.json'] = '../zoos/theme.js';
 for (const name of countryJson) assert.ok(readFileSync(`public/countryside/${COUNTRY[name]}`, 'utf8').includes(name.slice('country/'.length)), `${name} is read by its module`);
 // public/visit/east/ski reads data/ski/<resort>.json when the player comes near (scripts/ski/resort.py): Yongpyong by itself, the others named in the list of places
 const skiJson = files('public/data/ski', /\.json$/).map(path => path.slice('public/data/'.length)), skiList = readFileSync('public/visit/east/list.js', 'utf8');
