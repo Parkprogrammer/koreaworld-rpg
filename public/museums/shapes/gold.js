@@ -19,12 +19,12 @@ export function sillaCrown(F, { h, d, tiers = 4, birds = false }) {
   F.as('gold').skin([.001, band * .5, band].map(y => Array.from({ length: 49 }, (_, j) => { const a = -j / 48 * 2 * PI; return [-sin(a) * r, y, cos(a) * r]; })), GOLD, { ring: true });
   for (const y of [.002, band - .001]) F.tube(Array.from({ length: 41 }, (_, j) => { const a = j / 40 * 2 * PI; return [sin(a) * r, y, cos(a) * r]; }), .0009, DEEP, { seg: 4, caps: false });
   for (let i = 0; i < 26; i++) { const a = i / 26 * 2 * PI, p = [sin(a) * (r + .003), band * (i % 2 ? .72 : .42), cos(a) * (r + .003)]; i % 3 ? spangle(F, p, a) : comma(F, [p[0], band * .4, p[2]], a, .008); }
-  for (const at of [0, -.86, .86]) {
+  for (const at of [0, -.95, .95]) {
     const bend = round(r, at, .02), leaf = (x, y) => F.as('gold').plate(heart(.017, .02).map(([a, b]) => [a + x, b + y]), .0006, GOLD, bend);
     F.as('gold').ribbon([[0, .004], [0, top * .5], [0, top]], .0115, .0006, GOLD, bend);
     leaf(0, top + .008);
     for (let k = 0; k < tiers; k++) for (const e of [-1, 1]) {
-      const y = band + .012 + step * k, w = .036 - k * .0015;
+      const y = band + .012 + step * k, w = .029 - k * .001;
       F.as('gold').ribbon([[0, y], [e * w * .5, y], [e * w, y]], .009, .0006, GOLD, bend).ribbon([[e * w, y - .0045], [e * w, y + step * .5], [e * w, y + step * .78]], .009, .0006, GOLD, bend);
       leaf(e * w, y + step * .86);
       spangle(F, ...stand(bend, at, e * w * .55, y)); spangle(F, ...stand(bend, at, e * w, y + step * .5));

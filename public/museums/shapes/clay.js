@@ -6,9 +6,9 @@ const GREY = [.42, .42, .42], RED = [.62, .38, .25], BROWN = [.47, .33, .23], DA
 const burnt = (c, seed = 0, k = .3) => (i, j) => c.map(v => v * (1 - k / 2 + k * rough(i * 1.3 + seed, j * .9 + seed * 2)));
 
 /** Large jar: h high, mouth and belly as shares of h. bands: raised strips of clay round it */
-export function jar(F, { h, belly = .36, mouth = .24, foot = .12, neck = .1, bands = 0, colour = BROWN, seed = 1 }) {
-  const P = spline([[foot, 0], [foot * 1.5, .06], [belly * .8, .28], [belly, .56], [belly * .84, .78], [mouth * .82, 1 - neck], [mouth * .84, 1 - neck * .5], [mouth, .99]], 4).map(([r, y]) => [r * h, y * h]);
-  F.as('clay').lathe([[0, 0, 1], ...P, [mouth * h * .98, h, 1], [mouth * h * .9, h * .995], [mouth * h * .74, h * (1 - neck)], [mouth * h * .7, h * (1 - neck * 1.6)], [0, h * .5]], burnt(colour, seed), { seg: 36, shape: (a, y, r) => r * (1 + .012 * sin(a * 2 + seed + y * 3)) });
+export function jar(F, { h, belly = .36, mouth = .24, foot = .12, neck = .1, bands = 0, colour = BROWN, seed = 1, seg = 36 }) {
+  const P = spline([[foot, 0], [foot * 1.5, .06], [belly * .8, .28], [belly, .56], [belly * .84, .78], [mouth * .82, 1 - neck], [mouth * .84, 1 - neck * .5], [mouth, .99]], seg > 30 ? 4 : 2).map(([r, y]) => [r * h, y * h]);
+  F.as('clay').lathe([[0, 0, 1], ...P, [mouth * h * .98, h, 1], [mouth * h * .9, h * .995], [mouth * h * .74, h * (1 - neck)], [mouth * h * .7, h * (1 - neck * 1.6)], [0, h * .5]], burnt(colour, seed), { seg, shape: (a, y, r) => r * (1 + .012 * sin(a * 2 + seed + y * 3)) });
   for (let i = 0; i < bands; i++) { const y = .3 + i / bands * .5, k = P.reduce((b, p) => (abs(p[1] - y * h) < abs(b[1] - y * h) ? p : b)); F.lathe([[k[0] * .99, k[1] - .01 * h], [k[0] * 1.03, k[1]], [k[0] * .99, k[1] + .01 * h]], burnt(colour, seed), { seg: 36 }); }
 }
 
@@ -43,11 +43,11 @@ export function faceTile(F, { d }) {
   const r = d / 2, bump = (x, y, cx, cy, sx, sy, k) => k * exp(-(((x - cx) / sx) ** 2) - ((y - cy) / sy) ** 2);
   const relief = (x, y) => { // x, y -1..1; heights as shares of r
     const cheek = .13 * max(0, 1 - (x * x + (y * .95) ** 2) * 1.05) ** .5 * 2, eye = e => -bump(x, y, e * .33, .2 - .05 * abs(x - e * .33), .16, .035, .055) + bump(x, y, e * .33, .27, .2, .07, .05), smile = -.38 + .32 * x * x;
-    return cheek + eye(-1) + eye(1) + bump(x, y, 0, .02, .085, .3, .13) + bump(x, y, 0, -.13, .13, .08, .06) - .07 * exp(-(((y - smile) / .032) ** 2)) * (abs(x) < .46 ? 1 : 0) + bump(x, y, -.05, -.5, .2, .07, .05) + bump(x, y, .5, -.13, .17, .17, .05) + bump(x, y, -.5, -.13, .17, .17, .05) - bump(x, y, 0, -.24, .05, .06, .03);
+    return cheek + eye(-1) + eye(1) + bump(x, y, 0, .02, .085, .3, .13) + bump(x, y, 0, -.13, .13, .08, .06) - .07 * exp(-(((y - smile) / .06) ** 2)) * exp(-((x / .44) ** 6)) + bump(x, y, -.05, -.5, .2, .07, .05) + bump(x, y, .5, -.13, .17, .17, .05) + bump(x, y, -.5, -.13, .17, .17, .05) - bump(x, y, 0, -.24, .05, .06, .03);
   };
   // the break takes the lower right away: how far the clay reaches in every direction
   const reach = a => { const k = cos(a) * .78 - sin(a) * .62, u = sin(a * 11) * .025 + sin(a * 27) * .014; return k > .001 ? min(1, (.8 + u) / k) : 1; };
-  const R = 30, T = 96, z = (x, y) => (x * x + y * y > .93 ? .1 : relief(x, y)) * r * 1.25 + .006, at = (i, j) => { const a = j / T * 2 * PI, k = reach(a) * i / R; return [cos(a) * k, sin(a) * k]; };
+  const R = 36, T = 140, z = (x, y) => (x * x + y * y > .93 ? .1 : relief(x, y)) * r * 1.25 + .006, at = (i, j) => { const a = j / T * 2 * PI, k = reach(a) * i / R; return [cos(a) * k, sin(a) * k]; };
   const clay = (i, j) => [.5, .47, .42].map(v => v * (.86 + .24 * rough(i * .7, (j % T) * .5)));
   F.as('clay').on({ y: .004, rx: -.3 }, () => F.on({ y: r }, () => {
     F.skin(Array.from({ length: R + 1 }, (_, i) => Array.from({ length: T + 1 }, (_, j) => { const [x, y] = at(R - i, j); return [x * r, y * r, z(x, y)]; })), clay, { ring: true });
@@ -84,8 +84,8 @@ const POTS = {
 export const AGES = Object.keys(POTS);
 export function pot(F, age, i) {
   const { colour, pots, glaze } = POTS[age], p = pots[i % pots.length], h = p.h * (.9 + .2 * rough(i * 3.3, 1)), seed = i + 1;
-  jar(F.as('clay'), { ...p, h, seed, colour });
+  jar(F.as('clay'), { ...p, h, seed, colour, seg: 22 });
   if (glaze) return;
-  if (age === 'comb') for (let k = 0; k < 7; k++) for (let j = 0; j < 16; j++) { const y = h * (.45 + k * .07), r = h * .262 * (1 + .1 * (y / h - .5)), a = j / 16 * 2 * PI; F.tube([[sin(a) * r, y, cos(a) * r], [sin(a + .22) * r * 1.01, y + (k % 2 ? 1 : -1) * h * .03, cos(a + .22) * r * 1.01]], .0016, DARK, { seg: 3 }); }
+  if (age === 'comb') for (let k = 0; k < 7; k++) for (let j = 0; j < 16; j++) { const y = h * (.45 + k * .07), r = h * .262 * (1 + .1 * (y / h - .5)), a = j / 16 * 2 * PI; F.tube([[sin(a) * r, y, cos(a) * r], [sin(a + .22) * r * 1.01, y + (k % 2 ? 1 : -1) * h * .03, cos(a + .22) * r * 1.01]], .0016, DARK, { seg: 3, caps: false }); }
 }
 export const glazed = age => !!POTS[age].glaze;

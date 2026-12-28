@@ -9,7 +9,7 @@ export function bell(F, { h, d, plain = false }) {
   const body = h * .82, r = d / 2, at = y => r * (.66 + .34 * sin(min(1, y + .06) * PI * .5) ** .8 * (y > .72 ? 1 - (y - .72) * .12 : 1)), R = y => at(1 - y), relief = plain ? .4 : 1;
   F.as('bronze');
   F.lathe([[r * .9, 0], [r, 0, 1], [R(.02) * 1.012, .004 * h], ...Array.from({ length: 13 }, (_, i) => { const y = .03 + i / 12 * .9; return [R(y), y * body]; }), [R(.97) * .93, body * .975], [R(.97) * .72, body, 1], [0, body * 1.004]], BRONZE, { seg: 48 });
-  F.lathe([[r * .86, body * .9], [r * .9, 0]], [.1, .11, .09], { seg: 32 });
+  F.lathe([[r * .5, body * .88], [r * .72, body * .6], [r * .9, 0]], [.1, .11, .09], { seg: 32 });
   const ring = (y0, y1, out) => F.lathe([[R(y0), y0 * body], [R(y0) + out, y0 * body + .001, 1], [R(y1) + out, y1 * body, 1], [R(y1), y1 * body + .001]], WARM, { seg: 48 });
   ring(.02, .1, r * .02 * relief); ring(.88, .95, r * .02 * relief);
   const on = (a, y, f) => F.on({ x: sin(a) * R(y), y: y * body, z: cos(a) * R(y), ry: a }, f);
@@ -84,7 +84,11 @@ export function gun(F, { l, bore, d, mortar = false }) {
     F.lathe(P, mortar ? WARM : BRONZE, { seg: 28 });
     for (const y of mortar ? [l * .74] : [l * .3, l * .72]) F.tube(spline([[-r * .4, y, r * .8], [-r * .3, y, r * 1.5], [r * .3, y, r * 1.5], [r * .4, y, r * .8]].map(([x, q, z]) => [0, q + x, -z]), 5), r * .11, WARM, { seg: 7 }); // carrying loops on the back
   });
-  for (const z of [-l * .3, l * .28]) { const y = lift + (z * sin(tilt)); F.as('wood').box(0, 0, z, d * 1.5, max(.03, y - r * .86), l * .09, WOOD); for (const e of [-1, 1]) F.box(e * d * .62, 0, z, d * .26, y - r * .3, l * .09, WOOD); }
+  for (const z of [-l * .3, l * .28]) { // rests cut to the round of the barrel
+    const k = r * (mortar && z < 0 ? .56 : 1.02) / cos(tilt), y = lift + (z + l / 2 * cos(tilt)) * Math.tan(tilt);
+    F.as('wood').box(0, 0, z, k * 2.9, max(.02, y - k), l * .09, WOOD);
+    for (const e of [-1, 1]) F.box(e * k * 1.18, 0, z, k * .54, y - k * .4, l * .09, WOOD);
+  }
 }
 /** The iron-cased shell that a mortar threw, with its wooden lid */
 export const shell = (F, { d }) => F.as('iron').lathe([[0, .002], [d * .22, .004], [d * .44, d * .2], [d * .5, d * .46], [d * .44, d * .74], [d * .22, d * .92], [d * .12, d * .93, 1], [d * .12, d * .9], [0, d * .9]], IRON, { seg: 22 });

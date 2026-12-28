@@ -12,7 +12,7 @@ export function niche(F, { h, w }) {
   F.as('stone');
   const n = outer.length, col = grain(GRANITE), at = (P, z) => P.map(([x, y]) => [x, y, z]), band = (A, B, c) => { for (let i = 0; i + 1 < n; i++) F.quad(B[i], B[i + 1], A[i + 1], A[i], c); };
   band(at(outer, D), at(rim, D), GRANITE); band(at(rim, D), at(rim, D - .035), PALE); band(at(rim, D - .035), at(hole, D - .035), GRANITE); band(at(hole, D - .035), at(hole, D - .3), [.5, .48, .44]);
-  F.plate(hole.slice().reverse(), .004, [.36, .35, .32], (x, y) => [x, y, D - .3]);
+  { const k = w * .29, y0 = h * .16, top = y0 + .45 - k, rows = Array.from({ length: 13 }, (_, i) => { const y = y0 + .45 * i / 12, half = k * (y > top ? max(0, 1 - ((y - top) / k) ** 2) ** .5 : 1); return Array.from({ length: 9 }, (_, j) => [(j / 4 - 1) * half, y, D - .3]); }); F.skin(rows, [.36, .35, .32]); }
   F.quad([-r, 0, D], [r, 0, D], [rim[n - 1][0], rim[n - 1][1], D], [rim[0][0], rim[0][1], D], GRANITE).quad([rim[0][0], rim[0][1], D], [rim[n - 1][0], rim[n - 1][1], D], [hole[n - 1][0], hole[n - 1][1], D - .3], [hole[0][0], hole[0][1], D - .3], PALE);
   F.skin([at(outer, -D), at(outer, D)].map(q => q.slice().reverse()), col); F.plate(outer.slice().reverse(), .002, GRANITE, (x, y) => [x, y, -D]);
   for (const e of [-1, 1]) for (let i = 0; i < 10; i++) for (let q = 0; q < 4; q++) { const s = .016, up = (i + q) % 2; F.box(e * w * .42 + (up ? ((q % 3) - 1) * s * .5 : 0), h * .72 - i * .05 + (up ? 0 : q * s * .5), D, up ? .003 : s * 1.2, up ? s * 1.6 : .003, .0016, [.3, .29, .26]); }
