@@ -17,6 +17,9 @@ try {
       if (u.origin!==server.url) return route.abort();
       const path = u.pathname;
       if (path.includes('park-bus')) files.push(path);
+      // The park timetable uses the game calendar, outside the fixture's app directory.
+      if (/^\/lib\/(?:kr-holidays|sun-times|game-day)\.js$/.test(path))
+        return route.fulfill({path:resolve('public','.'+path)});
       if (/^\/(?:data\/park-buses\/\d+\.json|i18n\/[a-z0-9-]+\.(?:js|json))$/.test(path)) {
         return route.fulfill({path:resolve('public','.'+path)});
       }
