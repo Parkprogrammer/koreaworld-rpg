@@ -6,13 +6,13 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { areas } from '../../public/journey/connection-index.js';
 import { packVisits } from './connection-pack.mjs';
-import { tourLinks } from './tour-links.mjs';
+import { countyKinds, tourLinks } from './tour-links.mjs';
 
 const root = resolve(import.meta.dirname,'../../public');
 const folder = 'data/connection-tours';
 
 export function packTours(area,visits) {
-  return packVisits(area,visits,'tour');
+  return packVisits(area,visits,'tour',countyKinds);
 }
 
 function bake(check) {

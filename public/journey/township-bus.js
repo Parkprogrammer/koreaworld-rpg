@@ -14,7 +14,7 @@ export function readTownship(data,area,hub,position,display) {
       !Array.isArray(data.lines) || data.lines.some(line=>line[2]&1)) {
     throw Error('Unexpected township connections');
   }
-  return connections(data,area,position,display,signKinds);
+  return connections(data,area,position,display,display,signKinds);
 }
 
 export function showTownship(context) {
@@ -45,7 +45,7 @@ export function showTownship(context) {
     status.textContent = tr('버스 노선 불러오는 중');
     return load(id,data=>{
       const rows = readTownship(data,area,hubs[id][0],options.position,display);
-      context.renderArea(list,context.dialog,options,rows,true,false,signKinds);
+      context.renderArea(list,context.dialog,options,rows,true,false,{},signKinds);
       status.hidden = true;
     },()=>{
       list.replaceChildren();

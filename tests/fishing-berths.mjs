@@ -114,6 +114,14 @@ for (const boat of fishing) {
   if (verifyCourse(boat, route, water).length) turns++;
 }
 assert.ok(routes > fishing.length * .95 && turns > 0);
+let probes = 0;
+const open = seaward(0, 0, () => { probes++; return true; });
+assert.equal(open.a, 0);
+assert.ok(probes < 400, 'stop after checking the first full-length open-water route');
+probes = 0;
+const enclosed = seaward(0, 0, (x, z) => { probes++; return Math.hypot(x, z) < 90; });
+assert.equal(enclosed, null);
+assert.equal(probes, 129, 'only the origin and 128 candidate exits are needed inside a blocked harbour');
 const elbow = (x, z) => (Math.abs(x) < 35 && z >= 0 && z <= 170) ||
   (x >= 0 && x < 600 && Math.abs(z - 130) < 35);
 let draws = 0;

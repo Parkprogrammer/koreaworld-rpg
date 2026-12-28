@@ -1,5 +1,5 @@
 // Shared column deduplication and route ranking for optional connections.
-import { version } from '../../public/journey/connection-core.js';
+import { version, countyTour } from '../../public/journey/connection-core.js';
 
 function column(rows) {
   const ids = new Map();
@@ -10,7 +10,7 @@ function column(rows) {
   };
 }
 
-export function packVisits(area,visits,mode) {
+export function packVisits(area,visits,mode,countyKinds) {
   const data = {v:version,[mode]:1,area,terms:[],sites:[],stops:[],lines:[],rows:[]};
   const hub = column(data.terms), site = column(data.sites);
   const stop = column(data.stops), line = column(data.lines);
@@ -24,7 +24,10 @@ export function packVisits(area,visits,mode) {
       a.gap,b.gap,a.stop.i,v.count,pin(v.next),v.cost,
     ]);
   }
-  data.rows.sort((a,b)=>a[0]-b[0] || a[1]-b[1] || a[2]-b[2] || a[11]-b[11]);
+  // Keep older tourism pairs first. Township packs have no county extension.
+  const extra = data.sites.map(site=>Number(!!countyKinds?.has(site[3])));
+  if (mode==='tour' && extra.some(Boolean)) data.tour = countyTour;
+  data.rows.sort((a,b)=>extra[a[1]]-extra[b[1]] || a[0]-b[0] || a[1]-b[1] || a[2]-b[2] || a[11]-b[11]);
   for (const row of data.rows) row.pop();
   return data;
 }
