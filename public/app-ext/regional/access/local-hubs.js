@@ -1,8 +1,9 @@
-import { read } from '../lookup.js';
+import { read, readBytes } from '../lookup.js';
 import { copyStop } from './plan.js';
+import { directory } from './local-search.js';
 import { findTransfer } from './local-transfer.js';
 
-export const LIMIT = 32768, PAGES = 32;
+export const LIMIT = 49152, PAGES = 96, CENTRES = 12;
 // The world fits within 128 north-south cells. Hash the origin alone so
 // any search, including one across operator boundaries, needs one page.
 export function cell(x, z) {
@@ -11,7 +12,56 @@ export function cell(x, z) {
   }
   return Math.floor(x / 8000) * 128 + Math.floor(z / 8000);
 }
-export const pageFor = id => (id % PAGES + PAGES) % PAGES;
+export const pageFor = id => ((id * 31 + Math.floor(id / 128)) % PAGES + PAGES) % PAGES;
+
+// A lookup owns its own cache. Keep bounded response bytes, never a
+// collection of decoded route tables or references from a previous trip.
+const exhausted = Symbol('tile limit');
+function tileReader(signal) {
+  const cache = new Map();
+  let remaining = 384 * 1024, requests = 0;
+  const decoder = new TextDecoder();
+  return async url => {
+    signal.throwIfAborted();
+    const key = String(url);
+    let bytes = cache.get(key);
+    if (!bytes) {
+      if (++requests > 12) throw exhausted;
+      bytes = await readBytes(url, signal, 163840);
+      signal.throwIfAborted();
+      if (bytes.length <= remaining) {
+        cache.set(key, bytes.buffer.byteLength === bytes.length ? bytes : bytes.slice());
+        remaining -= bytes.length;
+      }
+    }
+    return JSON.parse(decoder.decode(bytes));
+  };
+}
+
+function centres(page, origin, target) {
+  if (page.v !== 2 || !page.cells || typeof page.cells !== 'object' || Array.isArray(page.cells)) {
+    throw Error('Invalid hub page');
+  }
+  const entry = page.cells[origin];
+  if (entry === undefined) return [];
+  if (!Array.isArray(entry) || entry.length !== 2) throw Error('Invalid hub list');
+  const [points, groups] = entry;
+  if (!Array.isArray(points) || points.length % 2 || !Array.isArray(groups)) throw Error('Invalid hub data');
+  for (const group of groups) {
+    if (!Array.isArray(group) || group.length !== 2 || !Array.isArray(group[0])) throw Error('Invalid destinations');
+    if (!group[0].includes(target)) continue;
+    const ids = group[1];
+    if (!Array.isArray(ids) || !ids.length || ids.length > CENTRES) throw Error('Invalid hub count');
+    return ids.map(id => {
+      if (!Number.isSafeInteger(id) || id < 0 || id >= points.length / 2) throw Error('Invalid hub index');
+      const x = points[id * 2], z = points[id * 2 + 1];
+      if (!Number.isInteger(x) || !Number.isInteger(z)) throw Error('Invalid hub point');
+      cell(x, z);
+      return ['환승 후보지', '', 'p', x, z];
+    });
+  }
+  return [];
+}
 
 export async function automatic(a, b, context) {
   const { signal, assetUrl } = context;
@@ -22,18 +72,20 @@ export async function automatic(a, b, context) {
   const url = assetUrl ? assetUrl(file) : new URL('../../../' + file, import.meta.url);
   const page = await read(url, signal, LIMIT);
   signal.throwIfAborted();
-  if (page.v !== 1 || !page.cells || typeof page.cells !== 'object' || Array.isArray(page.cells)) {
-    throw Error('Invalid hub page');
-  }
-  const rows = page.cells[origin] ?? [];
-  if (!Array.isArray(rows)) throw Error('Invalid hub list');
-  for (const row of rows) {
-    if (!Array.isArray(row) || row.length < 3 || !row.every(Number.isSafeInteger)) throw Error('Invalid hub');
-    if (!row.includes(target, 2)) continue;
-    const [x, z] = row;
-    cell(x, z);
-    const centre = ['환승 후보지', '', 'p', x, z];
-    return findTransfer(start, centre, end, context);
+  const candidates = centres(page, origin, target);
+  if (!candidates.length) return { pairs: [], partial: true };
+  if (candidates.length === 1) return findTransfer(start, candidates[0], end, context);
+  const grid = await read(directory, signal, 24576);
+  const search = { ...context, readTile: tileReader(signal) };
+  for (const centre of candidates) {
+    try {
+      const result = await findTransfer(start, centre, end, search, grid);
+      signal.throwIfAborted();
+      if (result.pairs.length) return result;
+    } catch (error) {
+      if (error !== exhausted) throw error;
+      break;
+    }
   }
   return { pairs: [], partial: true };
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { automatic, cell, pageFor, PAGES, LIMIT } from '../public/app-ext/regional/access/local-hubs.js';
+import { automatic, cell, pageFor, PAGES, LIMIT, CENTRES } from '../public/app-ext/regional/access/local-hubs.js';
 import { localGuide } from '../public/app-ext/regional/access/local-guide.js';
 
 const root = new URL('../public/', import.meta.url);
@@ -23,14 +23,18 @@ test('each cell pair belongs to one bounded hint page', () => {
     const raw = readFileSync(new URL('korea/bus-hubs/' + page + '.json', root));
     assert.ok(raw.length <= LIMIT);
     const { v, cells } = JSON.parse(raw);
-    assert.equal(v, 1);
-    for (const [key, groups] of Object.entries(cells)) {
+    assert.equal(v, 2);
+    for (const [key, [points, groups]] of Object.entries(cells)) {
       assert.equal(pageFor(+key), page);
       assert.ok(!origins.has(key));
       origins.add(key);
       const targets = new Set();
-      for (const [x, z, ...ends] of groups) {
-        assert.ok(Number.isInteger(cell(x, z)));
+      assert.equal(points.length % 2, 0);
+      for (let i = 0; i < points.length; i += 2) assert.ok(Number.isInteger(cell(points[i], points[i + 1])));
+      for (const [ends, ids] of groups) {
+        assert.ok(ids.length && ids.length <= CENTRES);
+        assert.equal(new Set(ids).size, ids.length);
+        assert.ok(ids.every(id => Number.isInteger(id) && id >= 0 && id < points.length / 2));
         assert.ok(ends.length);
         for (const id of ends) {
           assert.ok(Number.isSafeInteger(id) && !targets.has(id));
@@ -84,15 +88,43 @@ test('two endpoints suffice for local bus changes across all eight operators', a
 test('a centre alone never implies service, and failed or cancelled reads are distinct', async t => {
   const a = pin(-1, -1), b = pin(24000, 24000);
   const abort = new AbortController(), context = { signal: abort.signal, enN: s => s };
-  let page = { v: 1, cells: {} };
+  let page = { v: 2, cells: {} };
   t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(page)));
   assert.deepEqual((await automatic(a, b, context)).pairs, []);
-  page = { v: 1, cells: { [cell(-1, -1)]: [[900000, 0, cell(24000, 24000)]] } };
+  page = { v: 2, cells: { [cell(-1, -1)]: [[900000, 0], [[[cell(24000, 24000)], [0]]]] } };
   await assert.rejects(automatic(a, b, context), /location/);
   const error = await localGuide('localauto', '0', { stops: [a, b] }, context);
   assert.match(error.head, /role=alert/);
   assert.match(error.head, /access:localauto:0/);
   await assert.rejects(localGuide('localauto', '1', { stops: [a, b] }, context), /selection/);
   abort.abort();
+  await assert.rejects(automatic(a, b, context), { name: 'AbortError' });
+});
+
+test('a second transfer area connects Hyeon-ri to Wondong without fetching the same tile twice', async t => {
+  const a = pin(118182, -43144), b = pin(90264, -38733);
+  const requests = new Set(), abort = new AbortController();
+  let firstOnly = true, cancel = false;
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.ok(!requests.has(url.href), 'repeated request ' + url.pathname);
+    requests.add(url.href);
+    if (cancel && requests.size === 3) abort.abort();
+    const bytes = readFileSync(url);
+    if (firstOnly && url.pathname.includes('/bus-hubs/')) {
+      const page = JSON.parse(bytes);
+      for (const [, ids] of page.cells[cell(a[3], a[4])][1]) ids.splice(1);
+      return new Response(JSON.stringify(page));
+    }
+    return new Response(bytes);
+  });
+  const context = { signal: abort.signal };
+  assert.deepEqual((await automatic(a, b, context)).pairs, []);
+  requests.clear();
+  firstOnly = false;
+  const { pairs } = await automatic(a, b, context);
+  assert.deepEqual([pairs[0].first.no, pairs[0].second.no], ['57', '22']);
+  assert.ok(requests.size <= 14);
+  requests.clear();
+  cancel = true;
   await assert.rejects(automatic(a, b, context), { name: 'AbortError' });
 });

@@ -2,8 +2,8 @@
 // in which the ordinary two-leg search checks stops, directions and days.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { joinTiles } from '../../public/traffic-ext/bus-net.js';
-import { REGIONS } from '../../public/app-ext/regional/access/local-cells.js';
-import { cell, pageFor, PAGES, LIMIT } from '../../public/app-ext/regional/access/local-hubs.js';
+import { REGIONS, WALK } from '../../public/app-ext/regional/access/local-cells.js';
+import { cell, pageFor, PAGES, LIMIT, CENTRES } from '../../public/app-ext/regional/access/local-hubs.js';
 
 const root = new URL('../../public/', import.meta.url);
 const hubs = new Map();
@@ -50,22 +50,49 @@ for (const point of hubs.values()) {
       if (score === 1 && incoming.has(outgoing.values().next().value)) continue;
       if (!hints.has(start)) hints.set(start, new Map());
       const choices = hints.get(start);
-      if (!choices.has(end) || choices.get(end).score < score) choices.set(end, { score, point });
+      if (!choices.has(end)) choices.set(end, []);
+      choices.get(end).push({ score, point, incoming, outgoing });
     }
   }
 }
 
-// Share coordinates among all destinations with the same best centre.
-const pages = Array.from({ length: PAGES }, () => ({ v: 1, cells: {} }));
+function covered(lines, seen) {
+  for (const no of lines) if (!seen.has(no)) return false;
+  return true;
+}
+
+// Preserve the highest-scoring stop first. Adjacent bays tend to
+// reproduce the same empty search, so reserve retries for distinct areas.
+const pages = Array.from({ length: PAGES }, () => ({ v: 2, cells: {} }));
 let count = 0, bytes = 0;
 for (const [start, choices] of hints) {
-  const groups = new Map();
-  for (const [end, { point }] of choices) {
-    if (!groups.has(point)) groups.set(point, [point.x, point.z]);
-    groups.get(point).push(end);
+  const groups = new Map(), points = new Map();
+  for (const [end, candidates] of choices) {
+    // Prefer stops adding a different incoming or outgoing line before
+    // retrying the same line numbers at another point along the corridor.
+    const centres = [], first = new Set(), second = new Set();
+    const ranked = candidates.sort((a, b) => b.score - a.score);
+    for (const distinct of [true, false]) {
+      for (const { point, incoming, outgoing } of ranked) {
+        if (centres.length === CENTRES) break;
+        if (centres.some(p => Math.hypot(p.x - point.x, p.z - point.z) < WALK)) continue;
+        if (distinct && covered(incoming, first) && covered(outgoing, second)) continue;
+        centres.push(point);
+        for (const no of incoming) first.add(no);
+        for (const no of outgoing) second.add(no);
+      }
+    }
+    const ids = centres.map(p => {
+      if (!points.has(p)) points.set(p, points.size);
+      return points.get(p);
+    });
+    const key = ids.join(',');
+    if (!groups.has(key)) groups.set(key, [[], ids]);
+    groups.get(key)[0].push(end);
     count++;
   }
-  pages[pageFor(start)].cells[start] = [...groups.values()];
+  const coordinates = [...points.keys()].flatMap(p => [p.x, p.z]);
+  pages[pageFor(start)].cells[start] = [coordinates, [...groups.values()]];
 }
 
 const dir = new URL('korea/bus-hubs/', root);

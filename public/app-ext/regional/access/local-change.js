@@ -63,7 +63,7 @@ export async function transferGuide(command, value, state, context) {
   const extra = auto ? { via, pairs, partial, auto } : { via, pairs, partial };
   if (command === 'localvia' || command === 'localauto' || command === 'localpairs') {
     let html = back + legs + title + warning;
-    if (auto) html += '<b>환승 후보지는 최대 한 곳만 검색합니다. 다른 환승 지점도 있을 수 있습니다.</b>';
+    if (auto) html += '<b>연결편이 없으면 다른 환승 지점도 검색합니다. 모든 노선을 확인하지는 않습니다.</b>';
     else html += '<b>가운데 장소에서 1.2 km 이내의 정류장끼리 연결합니다. 가운데 장소를 방문하는 경로는 아닙니다.</b>';
     if (partial) html += '<b>일부 지역이나 노선만 표시했습니다.</b>';
     if (!pairs.length) html += '<b>조회한 구간에 환승 거리가 200 m 이내인 노선 조합이 없습니다.</b>';
