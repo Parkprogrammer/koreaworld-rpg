@@ -122,8 +122,14 @@ export function hubs(field, api) {
     // A road exit before security keeps the ticket for a return visit.
     // At a different terminal the same slot can mean another departure,
     // gate and bag counter. Arrivals no longer carry a departure flight.
-    const issued = who.airTrip?.flight?.terminal;
-    if (issued && issued !== h.key) who.airTrip = null;
+    const issued = who.airTrip?.flight;
+    if (issued?.terminal && issued.terminal !== h.key) who.airTrip = null;
+    else if (issued?.terminal && at[2] < 1) {
+      // On a return from the road the timetable may have recovered from
+      // an offline visit. The same gate and slot can now fly elsewhere.
+      const current = flightOf(h, issued.slot, now(), api.real());
+      if (current.number !== issued.number || current.dest.code !== issued.code) who.airTrip = null;
+    }
     const J = trip(); if (at[2] < 1) { J.stage = 0; if (J.arrived || J.leaving) J.bag = ''; J.arrived = J.leaving = false; }
     if (J.flight && J.flight.at <= now() + 5 && !J.arrived) who.airTrip = newTrip();
   }

@@ -25,6 +25,36 @@ const craft = decode(Uint8Array.from(gunzipSync(readFileSync('public/craft/airli
 const start = Date.UTC(2026, 11, 28, 4, 10) + (Number(process.argv[3]) || 0) * 1000, all = airports.flatMap(f => f.terminals.map(t => [f, t])).filter(([f, t]) => hubPlan(f.code, t.label));
 assert.deepEqual(all.map(([f, t]) => f.code + t.label).sort(), ['GMPGMP', 'GMPINTL', 'ICNT1', 'ICNT2']);
 
+// A Friday-night fallback ticket can survive a trip outside the streaming
+// radius. Reload after midnight with the real weekend timetable available.
+for (const [field, terminal] of all) {
+  const h = hubOf(field, terminal);
+  const friday = Date.UTC(2026, 11, 25, 14, 56) / 1000;
+  const offline = upcoming(h, friday, null, 8, 300).find(r =>
+    r.dest.code !== flight(h, r.slot, friday, realFlight).dest.code);
+  assert.ok(offline, h.key);
+  const saturday = friday + 245;
+  const actual = flight(h, offline.slot, saturday, realFlight);
+  assert.equal(actual.gate, offline.gate);
+  assert.ok(actual.open && actual.real);
+  function resume(run, timetable) {
+    const [x, z] = h.world(...h.plan.door.to(0, -1));
+    const pass = { terminal:h.key, slot:run.slot, gate:run.gate, at:run.at, number:run.number, code:run.dest.code };
+    const visitor = { pos:new T.Vector3(x, field.y, z), onGround:true,
+      airTrip:{ flight:pass, seat:'14A', bag:'sent', tag:'KO123456', stage:0 } };
+    const entry = hubs(field, { gate:{}, show() {}, time:{now:()=>saturday*1000}, real:()=>timetable });
+    entry.walk(visitor.pos, x, z, visitor, () => {}, .1);
+    return entry.trip;
+  }
+  assert.equal(resume(offline, null).tag, 'KO123456');
+  assert.equal(resume(actual, realFlight).tag, 'KO123456');
+  assert.equal(resume({...actual, number:'KO000000'}, realFlight).flight, null);
+  assert.equal(resume({...actual, dest:offline.dest}, realFlight).flight, null);
+  const changed = resume(offline, realFlight);
+  assert.equal(changed.flight, null, h.key + ' cannot transfer a ticket to ' + actual.dest.code);
+  assert.ok(!changed.seat && !changed.bag && !changed.tag);
+}
+
 for (const [f, t] of all) { // the plan and its flights, without a scene
   const h = hubOf(f, t), name = h.key, now = start / 1000;
   assert.equal(new Set(h.gates.map(g => g.gate)).size, h.gates.length, name + ' gate numbers');
@@ -115,13 +145,13 @@ function journey(f, t) {
     const target = hubOf(other, terminal);
     const [x, z] = target.world(...target.plan.door.to(0, -1));
     const visitor = { pos: new T.Vector3(x, other.y, z), onGround: true, airTrip: structuredClone(J()) };
-    const entry = hubs(other, { gate: {}, show() {}, time: clock });
+    const entry = hubs(other, { gate: {}, show() {}, time: clock, real: () => realFlight });
     entry.walk(visitor.pos, x, z, visitor, toast, .1);
     assert.equal(entry.on, target);
     if (target === h) {
       assert.deepEqual(entry.trip.flight, J().flight);
       assert.equal(entry.trip.tag, J().tag);
-      const later = hubs(other, { gate: {}, show() {}, time: { now: () => J().flight.at * 1000 } });
+      const later = hubs(other, { gate: {}, show() {}, time: { now: () => J().flight.at * 1000 }, real: () => realFlight });
       visitor.pos.set(x, other.y, z);
       later.walk(visitor.pos, x, z, visitor, toast, .1);
       assert.equal(later.trip.flight, null);
