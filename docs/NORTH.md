@@ -889,6 +889,12 @@ At **Inpung Health Complex, Kanggye**, step through the break in the white raili
 
 The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors can walk as far as the entrance doors. The backs of the wings, their connections, the heights and the dimensions of the stairs are estimates.
 
+### 대홍단 감자밭 / Potato fields in Taehongdan
+
+지도에서 **대홍단 감자밭**을 찾아 바퀴 자국을 따라 내려간다. 여름에는 파란 뜨락또르 옆 이랑마다 흰 감자꽃이 핀다. 가을에는 붉은 굴취기 뒤로 쇠살이 드러난다. 맑은 날 낮에 기계 옆으로 돌아가면 밀짚모자를 쓴 사람이 한 손으로 자루를 잡고 다른 손으로 감자를 주워 담는다. 해 질 무렵에는 농기계와 자루가 남는다. 봄철과 잎이 진 뒤에는 흙 두둑만 보인다. [농장 사진과 배치 근거](NORTH_PHOTOS.md#taehongdan)
+
+Search for **Potato Fields, Taehongdan** and follow the tyre marks downhill. White flowers fill the rows beside a blue tractor in summer. In autumn, walk behind the red digger to see its open belt. On dry days a worker in a straw hat holds a sack open and picks up potatoes. The machinery and sacks stay after dusk. In spring and after the autumn harvest, only the ridges and tracks remain. [Field photographs and placement](NORTH_PHOTOS.md#taehongdan)
+
 ### 만포 포상 농로 / Posang Farm Track, Manpo
 
 **만포 포상 농로**를 검색하면 달구지가 보이는 길에 선다. 채소 이랑 사이로 들어가면 누운 황소의 코뚜레에서 마부의 손을 지나 짐칸에 묶인 고삐가 보인다. 맑은 낮에 사람들이 포대를 든 채 잠시 쉬고, 밤이 되거나 비나 눈이 오면 달구지만 남는다. 농로를 따라가다 보면 굽은 길에 맞춰 이랑의 방향이 달라진다. 가을에는 베어 낸 옥수숫대를 묶어 밭에 세워 두고 겨울에는 그루터기와 마른 잎이 남는다.

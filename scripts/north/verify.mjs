@@ -30,6 +30,7 @@ import { locate, crossing } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
+import { taehongdan } from '../../public/app-ext/north-world.js';
 import { withinRoofRange } from '../../src/autofly.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
 import { ChunkCollider, sampleTri, pointInPoly } from '../../src/streamer.js';
@@ -4765,6 +4766,33 @@ assert.ok(!fleet.children.some(m=>m.visible));
     globalThis.cancelAnimationFrame=oldCancel;
     globalThis.__game.streamer=current;
   }
+}
+// At Taehongdan, check an interrupted request and a second visit.
+// The dry autumn scene changes at dusk without removing the lorry.
+{
+  const {x,z}=taehongdan,name='KP Taehongdan rows',worker='KP Taehongdan harvest';
+  const saved=displayHour;
+  assert.ok(!scene.getObjectByName(name));
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(name));
+  for(const visit of [1,2]){
+    displayHour=13;
+    await local.prime(x,z,collider);
+    const farm=scene.getObjectByName(name),picker=scene.getObjectByName(worker);
+    local.update({x:x+5,z:z-11},new Map(),collider,()=>({k:'autumn'}));
+    assert.ok(farm&&picker.visible);
+    assert.equal(farm.geometry.drawRange.start,0);
+    displayHour=21;
+    local.update({x,z},new Map(),collider,()=>({k:'autumn'}));
+    assert.ok(!picker.visible);
+    assert.equal(farm.geometry.drawRange.start,0);
+    await local.prime(0,0,collider);
+    assert.equal(farm.parent,null);
+    assert.equal(picker.parent,null);
+  }
+  displayHour=saved;
 }
 // The stair is indexed only while the foreshore model is present.
 {
