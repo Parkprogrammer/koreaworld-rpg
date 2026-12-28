@@ -180,6 +180,10 @@ for (const f of walk('public/app-ext')) {
     // Shore levels and sand must both follow the same course.
     assert.deepEqual(imps, ['./north-display-kit.js', './north-chongjin-lakebed.js']);
     assert.equal(typeof (await import('../public/app-ext/north-chongjin-lakebed.js')).circuit, 'function');
+  } else if (f === 'public/app-ext/north-kimchaek-kit.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
+  } else if (f === 'public/app-ext/north-kimchaek-lane.js' || f === 'public/app-ext/north-kimchaek-river.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-arm-poses.js', './north-pedestrian.js', './north-kimchaek-kit.js']);
   } else if (f === 'public/app-ext/north-arm-poses.js') {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-pedestrian.js') {

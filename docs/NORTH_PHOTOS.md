@@ -963,6 +963,18 @@ The visible bands in Sentinel-2 L2A scenes from 12 August 2025, 14 May and 11 an
 
 [Page 29 of the pictorial](https://www.kancc.org/data/file/pdf_ebook/1238483169_u6DfnM4C_aa700117c1d5fe2f22140e5139f955fd626dca5c.pdf#page=29) shows buttons and pockets on a pink work jacket, a pale hat with a broad pink brim and a basket on a shoulder strap. Compare the [white supports between the trees](https://www.bannedthought.net/Korea-DPRK/PictorialKorea/2014/PK2014-11-OCR.pdf#page=4), [fruit being loaded](https://www.kancc.org/bbs/board.php?bo_table=news&page=605&wr_id=37716) and [lanes between the plots](https://bannedthought.net/Korea-DPRK/PictorialKorea/2016/PK2016-11-OCR.pdf#page=3). The worker is fictional. The pose, location and hours are artistic choices. The figure is excluded from population counts.
 
+<a id="kimchaek-walks"></a>
+
+### 김책역 북쪽 빨래터와 김책시장 북쪽 기와골목 / Two walks in Kimchaek
+
+- [2014년 김책의 하천과 낮은 다리](https://www.flickr.com/photos/21005841%40N04/15916208388/)를 보고 자갈밭을 가르는 좁은 물길과 물가의 대야, 빨래하는 두 무리, 다리 난간의 간격과 교각 모양을 잡았다. [동해안 길을 따라 찍은 AP 사진](https://www.theguardian.com/world/gallery/2014/oct/24/sp-north-korea-pictures-road-trip)에서 돌이 드러난 하상과 둑 위의 흰 담도 살폈다.
+- [김책의 흰 담 앞을 지나는 사람들](https://www.flickr.com/photos/32681890%40N06/23938671732/)을 보고 녹색 담장 기와와 회색 테두리, 하얀 용마루와 짚, 배추밭을 만들었다. 장화 색과 밀짚모자, 낫과 붉은 기, 자전거 앞바구니도 이 사진에서 따왔다. 자전거를 손으로 끌 때의 자세는 [개성 인근 사진](https://www.flickr.com/photos/mytripsmypics/39182628314)도 참고했다.
+- [다리](https://www.openstreetmap.org/way/226988712)와 [시장](https://www.openstreetmap.org/way/1112243788) 북쪽의 [길](https://www.openstreetmap.org/way/226988295)을 센티널 2호의 [2025년 9월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EL/2025/9/S2A_52TEL_20250927_0_L2A/TCI.tif), [2026년 6월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EL/2026/6/S2C_52TEL_20260602_0_L2A/TCI.tif), [2026년 9월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EL/2026/9/S2A_52TEL_20260912_0_L2A/TCI.tif) 영상과 대조했다. 10 m 해상도에서는 물길과 시가지의 큰 방향만 참고했다. 사진을 찍은 정확한 위치, 집의 뒷면과 치수는 알 수 없어 추정했다. 두 이름은 게임에서 찾기 쉽게 붙였다.
+
+The Kimchaek photographs informed the two groups by the stream, low bridge, framed plaster wall, tiled roofs, clothing and hand tools. The AP series and the rural bicycle photograph helped with the riverbed and stance. The mapped bridge and lane and 10 m imagery informed the general layout. The search names, placement, unseen sides, dimensions, characters, motions and seasonal changes are interpretations for the game. All meshes and textures were made for these scenes.
+
+© OpenStreetMap contributors. Contains modified Copernicus Sentinel data (2025, 2026).
+
 <a id="chongjin-walk"></a>
 
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
