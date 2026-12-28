@@ -8,10 +8,13 @@ import { edgeOf } from './line.js';
 const WATER = 3;     // land cover
 const BED = 1.15;    // metres the ground of the game lies under the water of a lake (app-ext/korea-stream.js)
 const TRUST = 12;    // metres between the level of the bake and the water that is found: beyond, it is another water
-export const LIFT = .1; // metres of a face above the ground
+const LIFT = .1; // metres of a face above the ground
+const RISE = 4;
 const HILL = 1.2;    // ground this much above the crest is hillside: no dam there
+const RIDGE = 4;     // but away from the ends it is a bump of the survey, and the crest goes over it
 const MOVED = .3;
 const HOLE = 12;
+const THIN = .35;    // metres of a body under which it ends: the hill below may fall as steeply as the slope itself
 
 const median = a => a.sort((p, q) => p - q)[a.length >> 1];
 
@@ -44,8 +47,8 @@ export function fitOf(dam, env) {
   const water = dam.kind === 'dike' ? dam.level : foundLevel(dam, env) ?? dam.level;
   const half = dam.crest / 2;
   const middle = Array.from({ length: line.last + 1 }, (_, i) => ground(i, 0));
-  // the ridge of the survey may be higher than water and freeboard say: then the crest follows it a little
-  const crest = Math.max(water + dam.freeboard, Math.min(median([...middle]) + LIFT, water + dam.freeboard + 1.5));
+  // the ridge of the survey may be higher than water and freeboard say: then the crest follows it some way
+  const crest = Math.max(water + dam.freeboard, Math.min(median([...middle]) + LIFT, water + dam.freeboard + RISE));
   const tops = middle.map((y, i) => (dam.road ? y : Math.max(crest, y + LIFT, ground(i, -half) + LIFT, ground(i, half) + LIFT)));
   return dam.fit = {
     env, dam, water, crest, ground,
@@ -53,11 +56,11 @@ export function fitOf(dam, env) {
       const a = Math.min(line.last - 1, Math.floor(i));
       return tops[a] + (tops[a + 1] - tops[a]) * (i - a);
     },
-    stands: i => dam.valley[i] > 0 && middle[i] < crest + HILL && crest - middle[i] < 45,
+    stands: i => dam.valley[i] > 0 && middle[i] < crest + (Math.abs(i / line.last - .5) < .35 ? RIDGE : HILL),
   };
 }
 
-/** Before the parts of a dam are listed: whether the ground or the season is another one than when it was built. cheap: ten heights */
+/** Before the parts of a dam are listed: whether the ground or the season is another one than when it was built. It reads ten heights */
 export function settle(dam, env) {
   const { line } = dam;
   const now = [0, .25, .5, .75, 1].flatMap(q => [0, -dam.crest - 6].map(d => env.H(...line.at(q * line.last, d))));
@@ -83,7 +86,7 @@ export function slopeOf(dam, fit, i, side, { slope, limit, rows, berm = 0 }) {
   const far = Math.max(edge + 1, limit);
   const line = d => top - (d - edge) / slope;
   let toe = edge + 1;
-  while (toe < far && line(toe) > fit.ground(i, side * toe) && (side > 0 || line(toe) > least)) toe += 1;
+  while (toe < far && line(toe) > fit.ground(i, side * toe) + THIN && (side > 0 || line(toe) > least)) toe += 1;
   toe = Math.min(toe, far);
   const foot = side < 0 && line(toe) <= least + .5 ? Math.max(least, fit.ground(i, -toe) - .1) : fit.ground(i, side * toe) - .1;
   const drop = top - foot;

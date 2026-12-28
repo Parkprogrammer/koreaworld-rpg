@@ -16,11 +16,11 @@ const HALF = .5;
  * the line at which its water comes out of a tunnel or culvert below the body. run: metres to the end of its chute. bays, bay, gate: number,
  * width and height of its gates, no bays: an open sill. intake: 0 none, 1 a sluice on the slope, 2 a tower. town: it keeps drinking water, and has lamps
  */
-export const UNITS = {
+const UNITS = {
   level: DM, freeboard: DM, floor: DM, crest: DM, inward: .01, outward: .01, road: DM, look: 1,
   spill: 1, wide: 1, mouth: HALF, run: HALF, bays: 1, bay: DM, gate: DM, intake: 1, town: 1,
 };
-export const FIELDS = Object.keys(UNITS);
+const FIELDS = Object.keys(UNITS);
 
 // fill: earth with stone on the lake side    rock: rockfill with a core    faced: rockfill under a slab of concrete    wall: concrete gravity dam
 // dike: sea dike    weir: low sill in a river    sluice: gates between piers in a channel

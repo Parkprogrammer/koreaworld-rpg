@@ -1,17 +1,16 @@
 // The parts of a dam as sites of their own, so that the nearest are drawn first and none is too big. Bodies are seen from far (skyline.js), furniture from near (theme.js).
 //   ESTIMATED: where the furniture stands: intake and gauge at a third or two thirds of the crest, boards at both ends, stairs near the middle, a lamp every 48 m.
-import { hash } from '../../nature/kit.js';
 import { edgeOf } from './line.js';
 
 const SECTION = 2; // intervals between stations in one section of a body
 const PIECE = 16;  // metres of a chute in one part
 const WIDEST = 27; // metres of a row of bays in one part
 const SPAN = 12;   // metres between the piers of the footbridge over an open sill
-export const TOWER_OUT = 9; // metres from the water line on the slope to the intake tower
+const TOWER_OUT = 9; // metres from the water line on the slope to the intake tower
 const HAS_FURNITURE = new Set(['fill', 'rock', 'faced', 'dike', 'wall']);
 
 /** Lake side: metres from the line to where the body goes under the water for good */
-export const lakeReach = dam => edgeOf(dam) + (dam.freeboard + 1.5) * dam.inward;
+const lakeReach = dam => edgeOf(dam) + (dam.freeboard + 1.5) * dam.inward;
 
 /** A part between two stations, its middle d metres across the line, and how far it reaches from there */
 function part(dam, kind, from, to, d, r, more) {
@@ -64,7 +63,7 @@ function* bodies(dam) {
 }
 
 /** The bays of the spillway: how many side by side, and the metres from one to the next */
-export function baysOf(dam) {
+function baysOf(dam) {
   const across = dam.line.s[dam.spill + dam.wide] - dam.line.s[dam.spill];
   const count = dam.bays || Math.max(1, Math.round(across / SPAN));
   return { count, pitch: across / count };
@@ -117,5 +116,3 @@ function* furniture(dam) {
 export const FAR = new Set(['bank', 'wall', 'over', 'chute', 'weir', 'sluice', 'tower']);
 
 export const partsOf = dam => [...bodies(dam), ...furniture(dam)];
-/** 0 to 1, always the same for one part */
-export const chance = (p, n) => hash(Math.round(p.x), Math.round(p.z), n);

@@ -62,11 +62,13 @@ export function* bank(part, env, out) {
       S.mark(ground);
       sheet(S, cells, row => colour(a + row, k, (cells[row][0][1] + cells[row + 1][0][1]) / 2 - fit.water));
     };
-    strip(0, LAKE, 1);
+    // a road that the game has laid lower than the lake has no slope of its own towards it, only the shore
+    const sunk = dam.road && fit.top(stations[k]) < fit.water;
+    if (!sunk) strip(0, LAKE, 1);
     if (!dam.road) strip(LAKE, LAKE + 1, 1); // the road of the game is the top
     strip(LAKE + 1, LAKE + 1 + VALLEY, 1);
     S.mark();
-    walkable(fit, out, stations[k], rows[k], rows[k + 1], dam.road ? [LAKE, LAKE + 1] : null);
+    walkable(fit, out, stations[k], sunk ? rows[k].slice(LAKE + 1) : rows[k], sunk ? rows[k + 1].slice(LAKE + 1) : rows[k + 1], dam.road && !sunk ? [LAKE, LAKE + 1] : null);
     yield;
   }
   // a wing wall where the body ends in the open: beside a spillway, a road, a house
