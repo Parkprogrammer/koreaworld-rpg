@@ -36909,40 +36909,28 @@
     {
       "path": "models/heroes/hospital-kangwon-univ.glb",
       "watermarkId": "models/heroes/hospital-kangwon-univ.glb",
-      "sha256": "170944709bbb2cb02579690e4f564ce0cb948281642cf17f3cc1031566d6fca5",
-      "bytes": 385884,
+      "sha256": "c0c9d50524e314260eda8e6107b63bc86cd6fb3cbe4544679fa9ddc541109a9c",
+      "bytes": 560976,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1791,
-      "matchedBits": 1784,
-      "matchRate": 0.996092,
-      "zScore": 41.9894,
-      "tris": 9960,
+      "geomBits": 2266,
+      "matchedBits": 2233,
+      "matchRate": 0.985437,
+      "zScore": 46.216,
+      "tris": 11796,
       "quantTransforms": [
         {
           "s": [
-            0.002648209333674466,
-            0.002648209333674466,
-            0.002648209333674466
+            0.0078125,
+            0.0078125,
+            0.0078125
           ],
           "t": [
-            30.715002059936523,
-            14.750000476837158,
-            68.65387439727783
-          ]
-        },
-        {
-          "s": [
-            0.0026337837253931104,
-            0.0026337837253931104,
-            0.0026337837253931104
-          ],
-          "t": [
-            1.9766654968261719,
-            16.82499921321869,
-            68.64119148254395
+            0,
+            0,
+            0
           ]
         }
       ]
