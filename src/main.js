@@ -137,7 +137,7 @@ try {
   farShadow = (await farMod)?.createFarShadow?.({ THREE, scene, sun, renderer, version: () => streamer?.committedCount });
   await step(UI.st[0], .5);
   const terrainOverview = buildTerrainOverview(scene, renderer.isWebGLRenderer && renderer.getContext().getExtension('WEBGL_multi_draw'));
-  hanRiver = (await hanMod)?.default(hanRiverDeps()).buildHanRiverSystem(scene, manifest.origin, undefined, renderer) ?? null; // without it the game runs with no river
+  hanRiver = (await hanMod)?.default(hanRiverDeps()).buildHanRiverSystem(scene, manifest.origin, undefined, renderer, camera.position) ?? null; // without it the game runs with no river
   await step(UI.st[1], .6);
   streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias);
   coll = streamer.collider;
