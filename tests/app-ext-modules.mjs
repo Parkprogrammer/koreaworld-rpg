@@ -128,6 +128,8 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
     assert.ok(fs.existsSync(new URL('../public/ui/turntable.js', import.meta.url)));
+  } else if (f === 'public/app-ext/shore-edits.js') {
+    assert.deepEqual(imps, ['../coast/jangsa-lane.js']);
   } else if (f === 'public/app-ext/street-ao.js') {
     // Keep the desktop lighting helpers local to the public renderer.
     assert.deepEqual(imps, ['./meadow.js', './cinematic-glow.js', './skyline-light.js', './temporal-light.js', './rush-blur.js']);
