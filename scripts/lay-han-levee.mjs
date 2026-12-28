@@ -15,6 +15,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { levelRoads } from './lib/level-roads.mjs';
+import { laneSpots } from './lib/lane-spots.mjs';
 import { leveeCrossings } from './lib/levee-crossings.mjs';
 import { HAN_RIVER } from './lib/han-river.mjs';
 import { setHanRiverData } from '../src/hanriver.js';
@@ -55,7 +57,8 @@ for (const file of fs.readdirSync(DIR).filter(f => /^c_-?\d+_-?\d+\.bin$/.test(f
   const { roads } = decodeChunk(fs.readFileSync(path.join(DIR, file)), true); ways.push([file, roads]);
   for (const { pts: p, w, c, flags } of roads) if (c <= 4 && !(flags & 1)) for (let i = 2; i < p.length; i += 2) paint(p[i - 2], p[i - 1], p[i], p[i + 1], w / 2 + 2, 16);
 }
-for (const [x, z] of [...json('anchors'), ...json('extension')]) paint(x, z, x, z, 2, 12, true);
+const spots = [...json('anchors'), ...json('extension')].filter(([x, z]) => !laneSpots.some(s => hypot(s.x - x, s.z - z) < 1)); // the survey, but for three spots on lanes
+for (const [x, z] of spots) paint(x, z, x, z, 2, 12, true);
 for (const [i, j] of json('rim')) paint(i * 50 + 25, j * 50 + 25, i * 50 + 25, j * 50 + 25, 52, 15, true);
 for (const [x, z, X, Z, r] of ROOM) paint(x, z, X, Z, r, 16);
 for (const [x, z, X, Z, r, fade] of KEPT) paint(x, z, X, Z, r, fade, true);
@@ -86,13 +89,40 @@ for (const { file, b, old, t, o } of tiles) {
 const GRADE = .07, MOST = 4, WIDE = 1.2, FADE = 5, at = (x, z) => { const h = ground.get(id(floor(x / 50), floor(z / 50))); return h ? h[(z - floor(z / 50) * 50) * 51 + x - floor(x / 50) * 50] / 100 : NaN; };
 const spot = (x, z) => { const a = floor(x), b = floor(z), u = x - a, v = z - b; return (at(a, b) * (1 - u) + at(a + 1, b) * u) * (1 - v) + (at(a, b + 1) * (1 - u) + at(a + 1, b + 1) * u) * v; };
 // spot heights and the outer edge stay as surveyed
-const fixed = [...json('anchors'), ...json('extension')], still = new Map(); for (const [x, z] of fixed) for (let a = floor(x) - 6; a <= x + 6; a++) for (let b = floor(z) - 6; b <= z + 6; b++) { const f = max(0, min(1, (hypot(a - x, b - z) - 1.5) / 4)), k = a * 65536 + b; still.set(k, min(f, still.get(k) ?? 1)); }
+const fixed = spots, still = new Map(); for (const [x, z] of fixed) for (let a = floor(x) - 6; a <= x + 6; a++) for (let b = floor(z) - 6; b <= z + 6; b++) { const f = max(0, min(1, (hypot(a - x, b - z) - 1.5) / 4)), k = a * 65536 + b; still.set(k, min(f, still.get(k) ?? 1)); }
+const onLane = new Set(); // vertices held by a spot height that itself lies on a road, and those right beside any spot
+{
+  const roads = ways.flatMap(([, l]) => l.filter(r => r.c <= 4 && !(r.flags & 1))), near = new Map(); for (const r of roads) for (let i = 2; i < r.pts.length; i += 2) { const [a, b, c, d] = r.pts.slice(i - 2, i + 2), n = Math.ceil(hypot(c - a, d - b) / 25) || 1; for (let s = 0; s <= n; s++) { const k = id(floor((a + (c - a) * s / n) / 50), floor((b + (d - b) * s / n) / 50)); (near.get(k) || near.set(k, new Set()).get(k)).add([a, b, c, d, r.w / 2]); } }
+  for (const [x, z] of spots) { let on = false; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [a, b, c, d, h] of near.get(id(floor(x / 50) + i, floor(z / 50) + j)) || []) { const u = c - a, v = d - b, s = max(0, min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); if (hypot(x - a - u * s, z - b - v * s) < h) on = true; }
+    for (let a = floor(x) - 6; a <= x + 6; a++) for (let b = floor(z) - 6; b <= z + 6; b++) if (on || hypot(a - x, b - z) < 1.6) onLane.add(a * 65536 + b); }
+}
 const rim = new Set(json('rim').map(([i, j]) => id(i, j))), inland = (x, z) => { // 0 at the outer edge of the patches and in the rim, 1 from 6 m in
   if (rim.has(id(floor(x / 50), floor(z / 50)))) return 0; const u = x - floor(x / 50) * 50, v = z - floor(z / 50) * 50; if (min(u, v) > 6 && max(u, v) < 44) return 1;
   for (let d = 0; d < 7; d++) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = id(floor((x + a * (d + .5)) / 50), floor((z + b * (d + .5)) / 50)); if (!ground.has(k) || rim.has(k)) return max(0, d - 1) / 5; }
   return 1;
 };
 const set = (x, z, v) => { for (const [i, u] of x % 50 ? [[floor(x / 50), x - floor(x / 50) * 50]] : [[x / 50, 0], [x / 50 - 1, 50]]) for (const [j, w] of z % 50 ? [[floor(z / 50), z - floor(z / 50) * 50]] : [[z / 50, 0], [z / 50 - 1, 50]]) { const h = ground.get(id(i, j)); if (h) h[w * 51 + u] = v; } };
+// 1a. the roads the levee changed, level across their lanes (scripts/lib/level-roads.mjs)
+{
+  const { lines } = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/hangang/han-levee.json'), 'utf8')), roads = [], FADE = 6, from = new Map(tiles.flatMap(({ o }) => [...o.fine]));
+  for (const [, list] of ways) for (const { pts, w, c, flags } of list) if (c <= 2) roads.push({ half: w / 2, pts, bridge: !!(flags & 1) });
+  const away = ([x, z, X, Z, r, fade], px, pz) => { const u = X - x, v = Z - z, s = max(0, min(1, ((px - x) * u + (pz - z) * v) / (u * u + v * v || 1))); return min(1, max(0, 1 - (hypot(px - x - u * s, pz - z - v * s) - r) / fade)); };
+  const own = [[-7480, -7020, 860, 1420], [1540, 1940, 6100, 6440], [-1140, -950, 5120, 5200], [-900, -780, 5180, 5270], [-785, -715, 5255, 5345], [-2120, -1950, 4590, 4720], [-10670, -10530, 10, 80], [5450, 5640, 2980, 3180]], inYeouido = (x, z) => !blocks.has(id(floor(x / 50), floor(z / 50))) && ground.has(id(floor(x / 50), floor(z / 50)));
+  // the ground at the ends of decks, which were fitted to it, and nothing higher than before under a deck
+  const ends = new Map(), decks = new Map(), file = (m, x, z, o) => { const k = floor(x / 40) + ',' + floor(z / 40); (m.get(k) || m.set(k, []).get(k)).push(o); }, close = (m, x, z) => { const o = [], i = floor(x / 40), j = floor(z / 40); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) o.push(...m.get((i + a) + ',' + (j + b)) || []); return o; };
+  for (const [, list] of ways) for (const { pts: p, w, c, flags } of list) if (c <= 5 && flags & 1) { for (const i of [0, p.length - 2]) file(ends, p[i], p[i + 1], [p[i], p[i + 1], w / 2]);
+    for (let i = 2; i < p.length; i += 2) { const L = hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]), n = Math.ceil(L / 6) || 1; for (let s = 0; s <= n; s++) file(decks, p[i - 2] + (p[i] - p[i - 2]) * s / n, p[i - 1] + (p[i + 1] - p[i - 1]) * s / n, [p[i - 2] + (p[i] - p[i - 2]) * s / n, p[i - 1] + (p[i + 1] - p[i - 1]) * s / n, w / 2 + 4]); } }
+  const under = (x, z) => close(decks, x, z).some(([a, b, r]) => hypot(a - x, b - z) < r), landing = (x, z) => close(ends, x, z).reduce((m, [a, b, r]) => max(m, min(1, 1 - (hypot(a - x, b - z) - r - 3) / 9)), 0);
+  const held = (x, z) => own.some(([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d) || inYeouido(x, z) || inland(x, z) < .5 ? 1 : max(landing(x, z), ...KEPT.map(k => away(k, x, z)), ...ROOM.map(k => away([...k, 10], x, z)));
+  const was = (x, z) => { const i = floor(x / 50), j = floor(z / 50), h = from.get(id(i, j)); return h ? h[(z - j * 50) * 51 + x - i * 50] / 100 : NaN; };
+  const bed = levelRoads(roads, lines, (x, z) => { const y = spot(x, z); return Number.isFinite(y) ? y : NaN; }, held, FADE, (x, z) => { const s = laneSpots.find(s => hypot(s.x - x, s.z - z) < 22); return s ? hypot(s.x - x, s.z - z) < 4 ? s.y : true : false; }); let laid = 0;
+  const moved = new Map(), shift = (x, z) => { const k = floor(x / 10) * 65536 + floor(z / 10); if (!moved.has(k)) { let m = 0; for (let a = -10; a <= 20; a += 5) for (let b = -10; b <= 20; b += 5) { const X = floor(x / 10) * 10 + a, Z = floor(z / 10) * 10 + b, d = Math.abs(at(X, Z) - was(X, Z)); if (d > m) m = d; } moved.set(k, m); } return moved.get(k); };
+  const wants = [];
+  for (const [k, [y, e]] of bed) { const x = round(k / 65536), z = k - x * 65536, old = at(x, z); if (!Number.isFinite(old) || y > old && under(x, z) && !laneSpots.some(s => hypot(s.x - x, s.z - z) < 25)) continue; const g = e <= 0 ? 1 : 1 - e / FADE, hold = held(x, z);
+    const near = spots.length ? still.get(k) ?? 1 : 1, f = g * g * (3 - 2 * g) * min(1, max(0, (shift(x, z) - .1) / .3)) * (1 - hold) * (e <= 0 && !onLane.has(k) ? 1 : near) * inland(x, z); if (f > 0) wants.push([x, z, round((old + (y - old) * f) * 100)]); }
+  for (const w of wants) { if (w[2] !== round(at(w[0], w[1]) * 100)) laid++; set(...w); }
+  console.log(`[lay-han-levee] ${laid} points of the levee roads laid level across the lanes`);
+}
 // 1b. two levee roads one above the other, without an underpass in the game: the upper one stays level and the lower one climbs to it (scripts/lib/levee-crossings.mjs)
 {
   const { lines } = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/hangang/han-levee.json'), 'utf8')), close = new Set(), roads = [], own = [[-7480, -7020, 860, 1420], [1740, 1940, 6100, 6440], [-1140, -850, 5120, 5260], [-10670, -10530, 10, 80], [5450, 5640, 2980, 3180]]; // underpasses that exist: KEPT of fit-han-levee.mjs

@@ -1,3 +1,4 @@
+import {laneSpots} from '../scripts/lib/lane-spots.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {decodeTerrainTile,fineHeight,quadH,quadFlip} from '../src/chunk-decode.js';
@@ -136,15 +137,19 @@ assert.equal(anchors.length,348);
 const extension=JSON.parse(fs.readFileSync(new URL('./han-bank-extension.json',import.meta.url)));
 assert.equal(extension.length,49);
 const cache=new Map();
-let peak=0;
+let peak=0,lanes=0;
 for(const [x,z,y] of [...anchors,...extension]){
   const f='height_'+Math.floor(x/1000)+'_'+Math.floor(z/1000)+'.bin';
   if(!cache.has(f))cache.set(f,decodeTerrainTile(fs.readFileSync(new URL(f,dir))));
+  // Three spots on lanes, where the ground follows the lane height of the HD road map instead.
+  const lane=laneSpots.find(s=>Math.hypot(s.x-x,s.z-z)<1);
+  if(lane){lanes++;const off=Math.abs(fineHeight(cache.get(f),x,z)-lane.y);assert(off<.5,'lane height '+[x,z,lane.y,off]);continue;}
   const error=Math.abs(fineHeight(cache.get(f),x,z)-y);
   assert(error<0.006,'bank anchor '+[x,z,y,error]);
   peak=Math.max(peak,error);
 }
 console.log({peak});
+assert(lanes===3&&laneSpots.length===3);
 assert.equal(count,11139);
 assert.equal(tiles,105);
 assert.throws(()=>decodeTerrainTile(largest.subarray(0,-1)));
