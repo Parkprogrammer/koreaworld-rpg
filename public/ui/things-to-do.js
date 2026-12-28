@@ -4,7 +4,7 @@
 // one place needs no label. Trailheads are the first points of public/data/nature/mountain-courses.json, ski
 // resorts the bases of public/data/ski/, Magic Island its street door (rides/magic-island.js).
 // A new activity adds its row here in the same change, and both texts get their English in public/i18n/en.json.
-// Places are those of the modules that hold the activity (visit/places.js, visit/east/list.js, visit/west/list.js, rides/index.js, sights/,
+// Places are those of the modules that hold the activity (visit/places.js, visit/east/list.js, visit/west/list.js, skywalks/places.js, rides/index.js, sights/,
 // interact/rooms/, jobs/, data/ski/); an activity that is open only in a season or at certain hours says so.
 import { REGIONS } from '../visit/reserve/regions/index.js';
 export const THINGS = [
@@ -36,6 +36,7 @@ export const THINGS = [
     ['철길마을, 수문병 교대, 역고드름', '군산 경암동, 공주 공산성, 마이산 탑사', [['군산 경암동', 'gyeongam'], ['공주 공산성', 'gongsan'], ['마이산 탑사', 'tapsa']]],
     ['갯배, 모래시계, 해맞이, 큰 우체통', '속초, 정동진, 포항 호미곶, 울산 간절곶', [['속초', 'gaetbae'], ['정동진', 'hourglass'], ['포항 호미곶', 'homigot'], ['울산 간절곶', 'ganjeolgot']]],
     ['탈놀이, 유등, 단오제, 드론 쇼', '안동 하회마을과 월영교, 진주 남강, 강릉, 부산 광안리(토요일)', [['안동 하회마을', 'hahoe'], ['안동 월영교', 'moonbridge'], ['진주 남강', 'jinju'], ['강릉', 'danoje'], ['부산 광안리', 'drones']]],
+    ['출렁다리 건너기', '여주 남한강, 영천 보현산댐, 원주 소금산, 강진 가우도, 진천 초평호 등 전국 34곳. 여는 시간과 쉬는 날이 있고, 바람이 세거나 눈이 오면 막아요.', [['여주 남한강', 37.29709, 127.65383], ['영천 보현산댐', 36.13527, 128.94412], ['원주 소금산', 37.36557, 127.82126], ['강진 가우도', 34.5325, 126.7798], ['진천 초평호', 36.82718, 127.49754]]],
     ['로켓 발사와 우주 비행', '고흥 나로우주센터', [['', 34.4319, 127.5347]]],
     ['사진 찍기', '어디서나, 메뉴의 꾸미기와 함께하기'],
   ]],
