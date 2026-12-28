@@ -29,7 +29,10 @@ export function districtKey(name, romanizeKo) {
     /-(gun|si|gu)$/i.test(name) ? '' : suffix);
 }
 
-const provinceKeys = {
+// Atlas camping uses a separate bounded page instead of the OSM prefix page.
+export const campPage = key => String(parseInt(pageFor(key), 16) & 7);
+
+export const provinceKeys = {
   강원: '강원특별자치도', 경기: '경기도', 경남: '경상남도', 경북: '경상북도',
   전북: '전북특별자치도', 전남: '전남광주통합특별시', 충남: '충청남도',
   충북: '충청북도', 제주: '제주특별자치도', 부산: '부산광역시', 대전: '대전광역시',
@@ -37,6 +40,7 @@ const provinceKeys = {
 };
 
 const aliases = {
+  캠핑장: 'camp', 야영장: 'camp', 캠핑: 'camp', camping: 'camp', campground: 'camp', campgrounds: 'camp', campsite: 'camp', campsites: 'camp',
   봉우리: 'peak', 산봉우리: 'peak', 해수욕장: 'beach', 선착장: 'ferry',
   약수터: 'spring', 전망: 'viewpoint', 도서: 'island', 항: 'harbour',
   harbor: 'harbour', beaches: 'beach', ferries: 'ferry', harbors: 'harbour', passes: 'pass',
@@ -131,5 +135,5 @@ export function queryPlan(raw, romanizeKo) {
   const name = normalize(parts.join(''));
   const district = kind ? districtKey(region, romanizeKo) : '';
   const key = kind ? district + '/' + kind : prefix(name);
-  if (key) return { province, region, district, name, kind, key, page: pageFor(key) };
+  if (key) return { province, region, district, name, kind, key, page: kind === 'camp' ? campPage(key) : pageFor(key) };
 }

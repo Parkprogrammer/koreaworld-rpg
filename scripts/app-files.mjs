@@ -74,7 +74,7 @@ export function sorter(dist) {
   };
   return file => {
     if (buses.has(file)) return buses.get(file);
-    if (file.startsWith('korea/regional-pages/') || file === 'app-ext/regional-index.json' ||
+    if (file.startsWith('korea/regional-pages/') || file.startsWith('korea/camp-search/') || file === 'app-ext/regional-index.json' ||
         file.startsWith('app-ext/regional/')) return 'regional';
     // Static trip directories belong with search, even when the playable
     // vehicles for the same area are installed as a separate bus pack.
