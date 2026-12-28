@@ -809,6 +809,12 @@ const owners = [
   [/^(?:public\/(?:carjack\/car(?:-climb|-tops|jack)\.js|interact\/vault\.js|people\/contact-moves\.js|people\/player\.js|models\/fleet-pack\.fmb)|scripts\/bake-car-tops\.mjs)$/, ['car-climb', 'carjack', 'vault']],          // standing on cars
   [/^public\/(?:traffic-ext\/(?:street-dents|impacts)|app-ext\/car-dents|carjack\/parts)\.js$|^public\/data\/traffic-parts\.json$/, ['street-dents', 'vehicle-impacts', 'carjack']],
   [/^(?:public\/carjack\/parts\.js|src\/fleet\/models\.js|public\/data\/fleet-meta\.json)$/, ['patrol-lettering']],
+  [/^(?:public\/(?:phone|data)|tools)\/intermodal\//, [
+    'intermodal-access', 'intermodal-alternatives', 'intermodal-app', 'intermodal-board',
+    'intermodal-coach', 'intermodal-journal', 'intermodal-pack', 'intermodal-ports', 'intermodal-rail', 'intermodal-route',
+  ]],
+  [/^public\/traffic-ext\/bus-service\.js$/, ['bus-service-gaps']],
+  [/^public\/(?:traffic-ext\/terminals|npc\/regional-crowd)\.js$/, ['terminal-coach-calls']],
   [/^public\/pad\//, ['gamepad']],
   [/^public\/(?:app-ext\/(?:fleet|car-dents|glass-bits|scooter-scars)|traffic-ext\/street-dents)\.js$/, ['crash-scars', 'car-dents', 'street-dents', 'carjack']],
   [/^public\/(?:app-ext\/(?:fleet|fleet-drive)|traffic-ext\/(?:humps|autopilot)|props-ext\/speed-humps)\.js$/, ['hump-ride', 'speed-humps', 'autopilot-drive']],

@@ -1105,6 +1105,23 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const ext = {}, ui = { A, btn, row, card, m, note, h4, esc, dist, dd, dir, setNav: p => { setNav(p); refresh(); }, refresh: force => refresh(force), go: id => go(id), close: () => close(), toast };
   const addApp = d => { if (!d?.id || unavailable(d.id) || ext[d.id] || APPS[d.id]) return; ext[d.id] = d; APPS[d.id] = [() => d.render(ui)]; if (!J.apps.some(a => a[0] === d.id)) J.apps.push([d.id, d.e, d.l, d.c]); if (open && !cur) render(); };
   for (const d of G.phoneApps || []) addApp(d);
+  let intercity, openingIntercity, intercityFailed;
+  const inIntercity = () => open && cur === 'intercity' && !call;
+  addApp({ id: 'intercity', e: '🚍', l: window.__i18n?.on ? 'Intercity' : '시외 환승', c: '#087e83', render() {
+    if (intercity) return intercity.render();
+    if (intercityFailed) return btn(window.__i18n?.on ? 'Retry' : '다시 시도', () => {
+      intercityFailed = false;
+      refresh(true);
+    });
+    openingIntercity ||= import(U('phone/intermodal/app.js')).then(mod => {
+      intercity = mod.create({ ...ui, view, active: inIntercity, P, nm, norm, match, gameHour,
+        date: () => GD?.gameNow?.() ?? Date.now() });
+    }).catch(() => { intercityFailed = true; }).finally(() => {
+      openingIntercity = null;
+      if (inIntercity()) refresh(true);
+    });
+    return note('…');
+  } });
 
   let previewAt = 0;
   const camFx = () => {
@@ -1157,6 +1174,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   }
 
   const paths = {
+    intercity: 'M5 4h14v12H5zM5 11h14M8 16v2m8-2v2M2 21h20m-4-3 4 3-4 3',
     ...extra,
     search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
     pin: 'M12 22Q4 13 4 9a8 8 0 1 1 16 0q0 4-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -1197,6 +1215,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   ];
   let folder = -1;
   const group = id => {
+    if (id === 'intercity') return 0;
     const n = folders.findIndex(a => a[2].includes(id));
     return n < 0 ? folders.length - 1 : n;
   };
@@ -1210,6 +1229,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   const pickFolder = index => { folder = index; view.scrollTop = 0; render(); view.querySelector('.ph-g')?.scrollTo(0, 0); };
   const back = () => {
+    if (cur === 'intercity' && intercity?.back()) return;
     if (cur === 'msg' && chatU) { chatU = null; render(); }
     else if (cur === 'bus' && regionalOpen) {
       if (transitLoad) { dropTransit(); drawTransit(); }
@@ -1350,6 +1370,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   }
   const go = id => {
     if (unavailable(id) || (id && !APPS[id])) return;
+    if (cur === 'intercity' && id !== cur) intercity?.cancel();
     if (!open) toggle(true);
     if (id && !J.dock.includes(id)) {
       sv.recent = [id, ...(sv.recent || []).filter(k => k !== id)].slice(0, 4); save();
@@ -1384,6 +1405,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
 
   let stowId = 0;
   function toggle(on = !open) {
+    if (!on) intercity?.cancel();
     const id = ++stowId;
     if (on) root.classList.remove('stowing');
     open = on; if (on) placeLine(); root.inert = !open; root.classList.toggle('on', open); D.body.classList.toggle('ui-modal', open);
