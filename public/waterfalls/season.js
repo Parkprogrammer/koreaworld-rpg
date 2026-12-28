@@ -1,6 +1,6 @@
 // How full a fall runs and how much of it is ice. Pure: no page, no three.js.
 // Sources: rain of the months, normals 1991 to 2020 of Seoul, Korea Meteorological Administration. Ice: the frost sums of public/nature/ice-plan.js, a normal winter.
-// ESTIMATED: the way from rain to water, how fast a valley fills and empties, and the ice of falling water, which freezes from the splash on the rock.
+// ESTIMATED: the months of Seoul stand for all three valleys (Cheongsong is drier in truth), the way from rain to water, how fast a valley fills and empties, and the ice of falling water, which freezes from the splash on the rock.
 import { means, thickness, winterDay } from '../nature/ice-plan.js';
 
 const { min, max, sqrt, exp } = Math;
