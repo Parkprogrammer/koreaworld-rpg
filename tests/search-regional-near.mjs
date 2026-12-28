@@ -142,6 +142,40 @@ console.log('[PASS] regional sign and platform search');
   assert.equal(visits.filter(([i, j]) => i === -1 && j === 0).length, 1);
 }
 
+// Even a dense overflow pack should yield the same stable nearest 14 as a
+// complete sort. Rejected trades and invalid coordinates never take a slot.
+{
+  const pos = { x: 250, z: 250 };
+  const signs = Array.from({ length: 300 }, (_, i) =>
+    [1499 - Math.floor(i / 3), 250, 0, 2, '마을약국' + i]);
+  const expected = signs.slice().sort((a, b) => a[0] - b[0]).slice(0, 14);
+  const source = [...signs, [1000, 250, 0, 1, '약국상회'], [1001, 250, 0, 2, '의원'],
+    [NaN, 250, 0, 2, '약국'], [1002, Infinity, 0, 2, '약국']];
+  const nearby = createNear({ manifest: { origin: {} }, pos, fetchJson: () => [],
+    streamer: { korea: { searchShops: (i, j) => i === 2 && !j ? source : [] } } });
+  const rows = await nearby.ensure('약국');
+  assert.deepEqual(rows.map(row => row[0]), expected.map(sign => sign[4]));
+  assert.ok(rows.every(row => categoryMatch(queryCategory('pharmacy'), row)));
+  assert.equal(source[0][0], 1499, 'the shared tile stays in its original order');
+}
+
+// Movement while reading the first nine cells must not mix the previous
+// tile bounds with the next position. The next search takes a new snapshot.
+{
+  const pos = { x: 0, z: 0 };
+  const nearby = createNear({ manifest: { origin: {} }, pos, fetchJson: () => [],
+    streamer: { korea: { searchShops(i, j) {
+      if (j !== 0) return [];
+      if (i === -6) return [[-3000, 0, 0, 2, '서쪽약국']];
+      if (i === 6) return [[3001, 0, 0, 2, '동쪽약국']];
+      return [];
+    } } } });
+  const pending = nearby.ensure('약국');
+  pos.x = 2;
+  assert.deepEqual((await pending).map(row => row[0]), ['서쪽약국']);
+  assert.deepEqual((await nearby.ensure('약국')).map(row => row[0]), ['동쪽약국']);
+}
+
 // A new position or query stops a scan after the current batch.
 {
   let unlock, count = 0;

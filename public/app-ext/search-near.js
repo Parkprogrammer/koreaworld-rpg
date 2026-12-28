@@ -170,6 +170,8 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
     return labels = list.filter(r => r[0] === 'hospital' || r[0] === 'park' || r[0] === 'market')
       .map(([t, n, x, z]) => [n, '', t === 'hospital' ? 'h' : t === 'park' ? 'p' : 'm', x, z]);
   }
+  const validSign = r => r?.[4] && !NO_NAME.test(r[4]) && Number.isFinite(r[0]) && Number.isFinite(r[1]);
+  const displaySign = r => Object.assign([String(r[4]), '', 'b', r[0], r[1]], { k: r[3] });
   async function shops(tx, tz, region) {
     const chunk = manifest?.chunks?.[tx + ',' + tz];
     let list;
@@ -184,8 +186,7 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
       list = await kr.searchShops(tx, tz);
     }
     if (!Array.isArray(list)) throw Error('Shop tile unavailable');
-    return list.filter(r => r?.[4] && !NO_NAME.test(r[4]) && Number.isFinite(r[0]) && Number.isFinite(r[1]))
-      .map(r => Object.assign([String(r[4]), '', 'b', r[0], r[1]], { k: r[3] }));
+    return list.filter(validSign).map(displaySign);
   }
   // Typing "bus" and then "bus stop" changes the platform filter, not
   // the nine sign cells. Share the pending decode as well as the final rows.
@@ -221,7 +222,7 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
         local.some(row => row[2] === 'b' && categoryMatch(cat, row))) return local;
     const kr = cell.korea;
     if (!kr?.searchShops || current !== visit) return local;
-    const { x, z } = pos, radius = 3000, max = Math.ceil(radius / size);
+    const { x, z } = visit, radius = 3000, max = Math.ceil(radius / size);
     const cells = [];
     // Distance to the cell rectangle gives a lower bound for every sign.
     // Include a metre for the rounding of the packed coordinates.
@@ -236,23 +237,39 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
       }
     }
     cells.sort((a, b) => a.d - b.d);
-    const found = [];
+    // Overflow cells can contain hundreds of unrelated trades. Rank raw
+    // signs in stable tile order and materialize only the displayed rows.
+    const limit = 14, found = [], distances = new Float64Array(limit);
+    const probe = Object.assign(['', '', 'b'], { k: cat.shop });
     for (let offset = 0; offset < cells.length; offset += 8) {
       if (current !== visit) return local;
-      if (found.length >= 14 && cells[offset].d > found[13].distance + 1) break;
+      if (found.length === limit && cells[offset].d > distances[limit - 1] + 1) break;
       const batch = await Promise.all(cells.slice(offset, offset + 8).map(async ({ i, j }) => {
-        try { return await shops(i, j, () => kr); }
-        catch { visit.retry = true; return []; }
+        try {
+          const signs = await kr.searchShops(i, j);
+          if (Array.isArray(signs)) return signs;
+        } catch { /* Retry this query on the next visit. */ }
+        visit.retry = true;
+        return [];
       }));
-      for (const list of batch) for (const row of list) {
-        if (!categoryMatch(cat, row)) continue;
-        const distance = Math.hypot(row[3] - x, row[4] - z);
-        if (distance <= radius) found.push({ row, distance });
+      if (current !== visit) return local;
+      for (const list of batch) for (const sign of list) {
+        if (sign?.[3] !== cat.shop || !validSign(sign)) continue;
+        probe[0] = String(sign[4]);
+        if (!categoryMatch(cat, probe)) continue;
+        const distance = Math.hypot(sign[0] - x, sign[1] - z);
+        if (distance > radius || (found.length === limit && distance >= distances[limit - 1])) continue;
+        let n = Math.min(found.length, limit - 1);
+        while (n > 0 && distances[n - 1] > distance) {
+          distances[n] = distances[n - 1];
+          found[n] = found[n - 1];
+          n--;
+        }
+        distances[n] = distance;
+        found[n] = sign;
       }
-      found.sort((a, b) => a.distance - b.distance);
-      if (found.length > 14) found.length = 14;
     }
-    return found.length ? local.concat(found.map(hit => hit.row)) : local;
+    return found.length ? local.concat(found.map(displaySign)) : local;
   }
 
   function ensure(q = '') {
@@ -262,7 +279,7 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
     const trade = cat?.shop >= 0 ? cat.id : '';
     const key = trade ? trade + ',' + pos.x + ',' + pos.z : tx + ',' + tz + ',' + bus;
     if (current?.key === key) return current.wait;
-    const visit = current = { key };
+    const visit = current = { key, x: pos.x, z: pos.z };
     const cell = neighbourhood(tx, tz);
     rows = []; stops = [];
     const read = async path => {
