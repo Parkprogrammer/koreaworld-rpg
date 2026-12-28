@@ -3,7 +3,7 @@ import { hold, itineraries, minute, nearest } from './network.js';
 import { islandAtlas } from './atlas.js';
 import { activity, cargo, completed, openBook, rescue } from './log.js';
 import { controls, liveBoard } from './view.js';
-import { prepare, remaining, nearby, displayTime, dayReturn, fromHere } from './connections.js';
+import { prepare, remaining, nearby, displayTime, dayReturn, fromHere, follows } from './connections.js';
 import { returnView } from './return-view.js';
 import { boardView } from './port-board.js';
 
@@ -193,8 +193,13 @@ export function mount(root, ctx) {
         button(t('짐 전달하기'), () => act({ type: 'deliver' }, '배송 도장을 받았어요.'), p, true);
       } else if (!s.trip) {
         button(t('배송 구간 보기'), () => {
+          // A parcel must take its contracted crossing, even when an
+          // indirect trip is faster. Preserve a matching onward itinerary.
           origin = s.parcel.from;
-          dest = s.parcel.to;
+          const resume = follows(s.plan, origin, s.parcel.to);
+          dest = resume ? s.plan.stops.at(-1) : s.parcel.to;
+          direct = !resume && !s.parcel.crossed;
+          freight = false;
           draw();
         }, p);
       }
@@ -265,7 +270,10 @@ export function mount(root, ctx) {
       });
     }
     title(t('목적지와 환승'));
-    select(list.map(q => [q.to, name(q.to) + (q.legs.length > 1 ? ' / ' + t('환승') : '')]),
+    select(list.map(q => {
+      const shown = q.to === trip.to ? trip : q;
+      return [q.to, name(q.to) + (shown.legs.length > 1 ? ' / ' + t('환승') : '')];
+    }),
       dest, t('목적지와 환승'), id => { dest = id; direct = freight = false; draw(); });
     const show = displayTime;
     if (!continuing) button(t('이 여정 저장'), () => act({ type: 'plan', plan: itinerary }, '여정을 저장했어요.'));
