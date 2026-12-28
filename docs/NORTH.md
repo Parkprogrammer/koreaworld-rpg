@@ -772,6 +772,10 @@ The arched greenhouses around [Jangchon](https://www.openstreetmap.org/way/10120
 
 The lifted corners on some rectangular hipped roofs and the timber below them follow [a lane in Kaesong](https://commons.wikimedia.org/?curid=39855393). Door frames and thresholds draw on [Chongsan-ri](https://commons.wikimedia.org/?curid=31722924) and [Chonsam-ri](https://commons.wikimedia.org/?curid=47775676). Short balconies and long galleries reflect apartment blocks in [Kaesong](https://commons.wikimedia.org/?curid=24690272) and [Wonsan](https://commons.wikimedia.org/?curid=31724825). Individual windows and stairwells are estimates. Roof collision follows the primary slopes and omits the slight curl of the eaves.
 
+함흥과 청진의 거리에서 보이는 아파트처럼 일부 건물은 발코니가 길게 이어지고, 남포처럼 양쪽 끝에 짧게 붙은 곳도 있다. 층마다 돌출된 바닥 밑으로 그늘이 진다. 꼭대기에는 비를 가리는 차양이 있고, 집 사이 칸막이는 창과 창 사이에 선다. [거리 사진](NORTH_PHOTOS.md#concrete-balconies)을 참고해 낡은 난간 끝과 화분, 천을 표현했다. 개별 동의 구조와 살림살이는 추정했다.
+
+Look up from the street in Hamhung, Chongjin or Nampo. Some apartment blocks have long balconies, others two short stacks. Look for the canopy above the top storey, the shadow under each slab and the partitions between windows. The worn parapets, planter boxes and folded cloth draw on [street photographs](NORTH_PHOTOS.md#concrete-balconies). The arrangement on each block and the household details are inferred.
+
 북한 건물을 그리는 모듈은 해당 구역의 건물을 처음 그릴 때 불러온다. 한 지붕의 용마루와 처마 높이는 근경과 중경에서 같다. 마당이 파인 집은 실제 외곽선을 따라 지붕을 나눈다. 경사진 지붕은 충돌면도 경사를 적용한다. 지표 고도는 기본 40 m 격자에 맞췄고 주요 지역에는 더 조밀한 격자를 쓴다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 추정이다.
 
 The building module loads with the first KP building job. Ridge and eave heights match across near and middle distance. Roof planes follow re-entrant corners around courtyards. The collision surface follows the roof slope. Elevation uses a 40 m base grid and a finer grid in selected areas. Railings, eaves, stone steps, bridge members and lighting are estimates.
@@ -964,6 +968,20 @@ The two rows at the north end follow the [photographs of the farm](NORTH_PHOTOS.
 옥색 집 옆 골목으로 들어가 첫 사거리에서 푸른 지붕 두 채를 찾아보자. 양쪽 경사지붕 사이에 흰 난간이 있는 낮은 옥상이 드러난다.
 
 At the first crossing behind the mint house, look for two blue roofs. Both have a low terrace with a white parapet between the slopes.
+
+### 송학리 농촌마을 / Songhak-ri Farm Village
+
+지도에서 **송학리 농촌마을**을 고르면 회령시 남서쪽 마을의 큰길에 도착한다. 붉은 맞배지붕이 네 줄로 이어진다. 담황색 벽에 흰 모서리와 환기창이 있고, 집 뒤쪽에서는 굴뚝마다 높이와 빛깔이 다르다. [지도, 위성사진과 집의 외관 자료](NORTH_PHOTOS.md#songhak-ri)를 참고했다.
+
+Choose **Songhak-ri Farm Village** to arrive on the main lane southwest of central Hoeryong. Four rows of red gables line the terrace. Look for white corner boards and attic vents against pale yellow walls. From behind the houses, the chimneys differ in height and finish.
+
+대문 앞에서 살구색 담을 따라가면 세 줄로 뚫린 구멍 사이로 마당이 보인다. 문간의 흰 기둥은 양옆 기둥보다 조금 높다. 큰길이 현관에 바짝 붙는 열 곳에는 담을 세우지 않았다.
+
+Look through the three courses of pierced brickwork into a yard. The two taller white posts frame the way to the front step. Ten houses close to a cross street have open frontages.
+
+마당마다 디딤길 양쪽에 흙을 돋웠다. 여름과 가을에는 잎채소가 자라고, 겨울과 봄에는 빈 이랑이 보인다. 담 너머로 가까이 가면 창틀의 살과 물끊기, 흰 처마 안쪽과 현관 계단도 살펴볼 수 있다.
+
+Raised beds flank the paving slabs. Look for leafy vegetables in summer and autumn and bare ridges in winter and spring. Up close, look under the white eaves and along the projecting sills and the front step.
 
 ### 중평 농장마을 / Jungphyong Farm Village
 

@@ -2284,7 +2284,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // [BLDG-B] bvReal starts as (and falls back to) an all-estimated Seoul grid, so a failed Seoul street tree grid load never drops the 25 building
   // rule for regional chunks (realTrees used to be null then, and every arterial, rural ones included, got estimated trees; reviewer 1211 nit)
   const BV_EST = { at: () => -1 };
-  let bvX = 1e9, bvZ = 1e9, bvCmt = -1, bvAv = [], bvList = [], bvH = null, bvFn = null, bvReal = BV_EST;
+  let bvX = 1e9, bvZ = 1e9, bvCmt = -1, bvAv = [], bvList = [], bvH = null, bvFn = null, bvMore = null, bvLite = [], bvReal = BV_EST;
   let bvJob = null, grates;
   // 가로수 배치는 생성기로 프레임마다 3 ms까지만 돌린다 (빠른 비행 중 한 번에 20 ms 걸렸다). 다 끝나면 한꺼번에 바꿔 끼우고, 그 전엔 이전 가로수를 그대로 둔다
   const syncBv = (px, pz) => {
@@ -2311,7 +2311,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       realTrees: { at: (x, z) => { const c = chunkCoords(x, z); return cKeys.has(cKey(...c)) ? bvReal.at(x, z) : collider.byChunk?.get(chunkKey(...c))?.length > 25 ? -1 : 0; } },
     } : null;
   };
-  const bvSteps = args => bvFn.steps ? bvFn.steps(args) : (function* () { return bvFn(args); })();
+  // bvMore: rows the rule for main streets does not know (public/props-ext/stream-trees.js)
+  const bvSteps = function* (args) { const l = bvFn.steps ? yield* bvFn.steps(args) : bvFn(args); return bvMore ? bvMore(args, l) : l; };
   const startBv = (px, pz, cmt) => {
     bvX = px; bvZ = pz; bvCmt = cmt;
     const args = bvArgs(px, pz, 360);
@@ -2401,7 +2402,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     bvList = settleBv(clearOfSignals(list, bvSig), px, pz, 360);
     if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt, mats.road.emissive))(bvList, px, pz);
     const A = [[], [], [], [], []];
-    for (const t of bvList) A[t.k].push(...bvMatrix(t));
+    const L = {}; // t.lite: rows drawn as mid-distance trees (9 triangles) however near; t.lite(near) gives the smaller ones that fill the crown
+    for (const t of bvList) if (t.lite) for (const q of t.lite(Mh(t.x - px, t.z - pz) < 110)) (L[t.k ? 'farZ' : 'farG'] ||= []).push(...(q.m ? [...q.m.slice(0, 12), markCherry(q.m[12], t.k === 4), ...q.m.slice(13)] : bvMatrix(q))); else A[t.k].push(...bvMatrix(t));
+    bvLite.forEach(detachTrees); bvLite = Object.keys(L).map(sl => { const h = { p: getTPool(sl, mats.farLeaf), a: new Float32Array(L[sl]), b: [0, 0, 0, 1e9], on: false }; attachTrees(h); return h; });
     for (const v of farBv.values()) farShow(v);
     const b = [px, heightAt(px, pz), pz, 390];
     if (!bvH) {
@@ -3278,6 +3281,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // when the near model streams out, without clearing the whole load radius.
     get treeClear() { return treeClearC; },
     yardExclusions: lmEx.filter((e, i) => e.poly && SEOUL_HERO_LANDMARKS[i].excludeYards).map(e => e.poly),
+    // The same polygons stay in yardExclusions for open-ground lamps.
+    yardClips: lmEx.flatMap(({ poly }, i) => {
+      const { name, yardFootprints } = SEOUL_HERO_LANDMARKS[i];
+      if (!poly || !yardFootprints) return [];
+      const blocks = yardFootprints.map(({ tx, tz, h, pts }) => ({ tx, tz, h, pts: new Float32Array(pts) }));
+      return [{ name, poly, blocks }];
+    }),
     // Instanced archetypes keep their own bounds outside the tile shells.
     facadeTiles: ARCH_ON ? null : loaded, root, mats, hlod, lakeUniforms: lakeMat.uniforms, collider, terrainHeightAt: readH, groundReady: (x, z) => !!getCachedT(x, z),
     shopsAt, // 청크의 실제 가게 목록 [x, z, 방향, 분류, 이름] (자동 생활 가게 고르기)
@@ -3320,7 +3330,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     },
     setSpikeLabel: l => { spLbl = l || null; }, drainDisposals,
     get windowRates() { return _px.uWindowRates.value.slice(); }, litShops: spill.fronts,
-    setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeSignals: a => { const k = a.map(p => (p.x | 0) + ',' + (p.z | 0)).sort().join(); if (k === bvSigKey) return; bvSigKey = k; bvSig = a; if (bvRaw) applyBv(...bvRaw); }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
+    setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setMoreTrees: fn => { bvMore = fn; bvCmt = -1; farBv.forEach(v => { v.e = 0; }); }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeSignals: a => { const k = a.map(p => (p.x | 0) + ',' + (p.z | 0)).sort().join(); if (k === bvSigKey) return; bvSigKey = k; bvSig = a; if (bvRaw) applyBv(...bvRaw); }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
     update, ensureInitial, ensureArrivalGround, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
     // A service clock must not depend on which detailed tiles are in
     // one player's cache. Rail profiles use the common overview DEM.

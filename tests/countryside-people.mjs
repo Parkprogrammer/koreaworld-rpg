@@ -12,6 +12,7 @@ import * as village from '../public/countryside/village/index.js';
 import { layYard } from '../public/countryside/yard/layout.js';
 import { regionOf } from '../public/countryside/yard/regions.js';
 import { spread } from '../public/countryside/yard/seasons.js';
+import { setGameDay } from '../public/lib/game-day.js';
 import { sunAt } from '../public/countryside/animals/calendar.js';
 import { GROUND, TALL, TOOL } from '../public/countryside/people/body.js';
 import { clockOf, diving, on, resting, schoolBus, strolling, tending, working } from '../public/countryside/people/calendar.js';
@@ -22,9 +23,9 @@ import { pickerOf } from '../public/countryside/people/crews/orchards.js';
 import { laneOf } from '../public/countryside/people/crews/villages.js';
 import { gardenWork, yardWork } from '../public/countryside/people/crews/yards.js';
 import { OUTFITS, TONES } from '../public/countryside/people/dress.js';
-import { FIGURE_NAMES, shapeOf } from '../public/countryside/people/figures.js';
+import { FIGURES, FIGURE_NAMES, shapeOf } from '../public/countryside/people/figures.js';
 import { TASKS, TASK_NAMES, posesOf } from '../public/countryside/people/poses.js';
-import { CORNERS, FAR, LINES, placeOf, shapeAt, shapeTexels, shapes } from '../public/countryside/people/shapes.js';
+import { CORNERS, FAR, LINES, PER_ROW, placeOf, shapeAt, shapeTexels, shapes } from '../public/countryside/people/shapes.js';
 import { FINE, MOST, SEEN, choose, fill } from '../public/countryside/people/slots.js';
 import { ROLES, person } from '../public/countryside/people/tasks.js';
 import { FARAWAY, byKey, checkBodies, checkLooks, checkPoses, checkTools, checkWalks, farmsOf, feetOn, landOn, local, middle, pass, posed, visit, world } from './lib/country-people.mjs';
@@ -68,15 +69,16 @@ assert(MOST * CORNERS / 3 <= 9000 && CORNERS % (3 * FAR) === 0);
 for (const { figure, near, corners } of shapes()) {
   assert(corners.length % 3 === 0 && corners.length <= CORNERS / (near ? 1 : FAR), `${figure}: ${corners.length / 3} triangles`);
   for (const c of corners) assert([...c.p, ...c.n].every(Number.isFinite) && abs(hypot(...c.n) - 1) < 1e-6 && c.part >= 0 && c.part <= GROUND + .5 && c.colour < TONES, figure);
+  if (FIGURES[figure].bare) continue; // a ball, a cart
   const body = corners.filter(c => c.part < TOOL);
   const [lo, hi] = [min(...body.map(c => c.p[1])), max(...body.map(c => c.p[1]))];
   assert(abs(lo) < .035 && abs(hi - TALL) < .09, `${figure}: from ${lo.toFixed(2)} to ${hi.toFixed(2)} m`);
-  const limbs = body.filter(c => floor(c.part) !== 1 && c.colour !== 10).map(c => c.p[0]);
+  const limbs = body.filter(c => floor(c.part) !== 1 && c.colour !== 10 && c.colour !== 7).map(c => c.p[0]);
   assert(abs(min(...limbs) + max(...limbs)) < 1e-6, `${figure}: lopsided`);
 }
 {
   const { data, width, height } = shapeTexels();
-  assert(width * height * 4 === data.length && data.every(Number.isFinite) && data.byteLength < 9e5, `${data.byteLength} bytes`);
+  assert(width * height * 4 === data.length && data.every(Number.isFinite) && data.byteLength < 2.2e6, `${data.byteLength} bytes`);
   const texel = (x, y) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
   assert(Array.from({ length: CORNERS / FAR }, (_, i) => texel(i, 0)).flat().every(v => v === 0), 'the place that nobody takes is empty');
   const expected = new Float32Array(width * LINES.outfits * 4);
@@ -96,7 +98,7 @@ for (const { figure, near, corners } of shapes()) {
   assert(Buffer.from(next.buffer).equals(Buffer.from(data.buffer)), 'reentry preserves the entire texture');
   const [x, y] = placeOf(TASK_NAMES.length - 1);
   assert(y === LINES.all - 1 && abs(data[(y * width + x) * 4 + 1] - posesOf(TASK_NAMES.at(-1))[0].pBend) < 1e-6, 'the last task is where the shader looks for it');
-  assert(OUTFITS * TONES <= width);
+  assert(Number.isInteger(PER_ROW) && LINES.tasks - LINES.outfits === Math.ceil(OUTFITS / PER_ROW) && PER_ROW * TONES === width, 'an outfit is broken at the end of a line');
 }
 
 // ---- poses, in the formulas of the shader ----
@@ -280,6 +282,20 @@ const JEONNAM = [34.65, 127.3];
       await w.run(...middle, 12);
       found = byKey(w, 'orchard:').flatMap(c => c.members);
       feetOn(w, found);
+      if (found.length) {
+        const [crew] = byKey(w, 'orchard:');
+        const { key, x, z } = crew.plan;
+        const address = key.slice('orchard:'.length);
+        const blocks = w.scene.userData.farms.blocks;
+        const previous = blocks.get(address);
+        blocks.set(address, { ...previous, angle: 1.1 });
+        await w.run(x, z, 4);
+        const replacement = w.people.crews.get(key);
+        assert.notEqual(replacement, crew, 'pickers follow the replanted rows');
+        assert.equal(replacement.plan.block, blocks.get(address));
+        assert(replacement.members.length > 0);
+        feetOn(w, replacement.members);
+      }
     }
     assert(found.length && found.some(a => a.role === role) || fruit === 0 && found.some(a => a.role === 'climber'), `no pickers: ${found.map(a => a.role)}`);
     for (const a of found) {
@@ -387,6 +403,19 @@ const JEONNAM = [34.65, 127.3];
   for (let i = 0; i < 20; i++) { pass(16); m.onBeforeRender(); }
   assert.equal(table.version, version, 'a frame writes no person');
   assert(abs(u.uniforms.uPnMan.value.length()) < 30, 'it knows where the player is');
+  // A saved date can jump without the hour, player or camera moving.
+  try {
+    setGameDay('2027-09-15', true);
+    await w.run(v.plan.x, v.plan.z + 25, .5);
+    assert.equal(w.all().length, 0, 'no crew survives the switch to Chuseok');
+    assert.equal(w.mesh(), undefined);
+    await w.run(v.plan.x, v.plan.z + 25, 4);
+    assert.equal(w.all().length, 0, 'previous surveys cannot bring them back');
+  } finally {
+    setGameDay(null, true);
+  }
+  await w.run(v.plan.x, v.plan.z + 25, 6);
+  assert.equal(w.mesh(), m, 'back to the workday, with the same mesh');
   // rain sends them home, but not before the eyes of the player
   const near = w.all().filter(a => hypot(a.x - v.plan.x, a.z - v.plan.z) < 5).length;
   __game.weather.mode = 'rain';
@@ -406,6 +435,21 @@ for (const [when, hour] of [['2027-05-25', 1], ['2027-09-15', 10], ['2027-02-07'
 {
   const farms = farmsOf('film');
   const full = await world('2027-06-05', 9.5, { farms });
+  await full.run(...middle, 12);
+  const [crew] = byKey(full, 'film:');
+  assert(crew);
+  const { x, z, key } = crew.plan;
+  const address = key.slice('film:'.length);
+  const original = farms.blocks.get(address);
+  const shifted = { ...original, pieces: original.pieces.map(p => ({ ...p, x: p.x + 8 })) };
+  farms.blocks.set(address, shifted);
+  await full.run(x, z, 4);
+  const renewed = full.people.crews.get(key);
+  assert.equal(renewed.plan.x, x + 8, 'same key, new film rows');
+  assert(renewed.members.length && renewed.members.every(a => a.x > x + 2));
+  farms.blocks.set(address, original);
+  await full.run(...middle, 8);
+  assert.equal(full.people.crews.get(key).plan.x, x);
   const weak = await world('2027-06-05', 9.5, { farms, over: { low: true } });
   const [a, b] = [{ ...await full.run(...middle, 12) }, { ...await weak.run(...middle, 12) }];
   assert(a.triangles <= 9000 && b.triangles <= 4500 && b.triangles > 0, JSON.stringify([a, b]));

@@ -14,12 +14,11 @@ import { gameNow } from '../../lib/game-day.js';
 import { isRestDay, isSchoolDay, kstDate, lunarPhase } from '../../lib/kr-holidays.js';
 import { moment } from '../../nature/tidal-flats.js';
 import { koreanTime } from '../index.js';
+import { skyOf } from './visitors/sky.js';
+import { on, within } from './days.js';
 
 const DAY = 864e5;
-const STARTS = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-/** Day of the year, 0 for the first of January */
-export const on = (month, date) => STARTS[month - 1] + date - 1;
-export const within = (day, from, to) => day >= from && day <= to;
+export { on, within };
 
 const WET = ['rain', 'snow', 'storm'];
 const HOT = [on(7, 1), on(8, 31)];
@@ -42,12 +41,14 @@ export function clockOf(game, now = gameNow()) {
   const { key } = kstDate(t);
   if (cached.key !== key) Object.assign(cached, { key, chuseok: toChuseok(t) });
   return {
-    ...koreanTime(t),
+    ...koreanTime(t), key, time: t,
     rest: isRestDay(t),
     festival: lunarPhase(t) === 2,
     school: isSchoolDay(t),
     chuseok: cached.chuseok,
     wet: WET.includes(game?.weather?.mode),
+    weekday: kstDate(t).wd,
+    ...skyOf(game?.weather, kstDate(t).m),
   };
 }
 
