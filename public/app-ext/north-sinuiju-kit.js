@@ -1,5 +1,5 @@
-// Shared by two streets on Wihwa Island. Loaded at the first of the
-// two stops to enter range. No global materials or terrain are retained.
+// Shared by three streets in Sinuiju, including two on Wihwa Island.
+// Loaded on approach. No global materials or terrain are retained.
 const {max,min,floor}=Math;
 
 // Texture borders stay inside each cell when the mip level changes.
@@ -125,4 +125,79 @@ export function islander(k,rings,skin,hair,navy){
       [0,1.526,-.048,.112,.11,hair],[0,1.552,-.065,.105,.105,hair]],10);
   }
   return {groups,joint,face,features};
+}
+
+// The same material is shared with a skinned resident. Only the static
+// geometry carries this byte. Keep the colour and light buffers together
+// smaller than the old 16-bit RGB buffer. No light objects or extra passes.
+export function evening(T,mesh,windows,lanterns=[],wash=[],patch){
+  const g=mesh.geometry,mat=mesh.material,base=g.attributes.color;
+  const rgb=new T.BufferAttribute(Uint8Array.from(base.array,c=>Math.round(c/257)),3,true);
+  const lamp=new T.BufferAttribute(new Uint8Array(base.count),1);
+  g.setAttribute('color',rgb);
+  g.setAttribute('kpLamp',lamp);
+  mat.customProgramCacheKey=()=>patch?'kp-quay-lights':'kp-musu-lights';
+  mat.onBeforeCompile=s=>{
+    s.vertexShader=`varying float vKpLight;
+#ifndef USE_SKINNING
+attribute float kpLamp;
+#endif
+`+s.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
+#ifdef USE_SKINNING
+  vKpLight = 0.;
+#else
+  vKpLight = kpLamp;
+#endif`);
+    // The stair walls all use one atlas patch. Measure the distance from
+    // its lower edge and the two narrow pools of light under the eaves.
+    const columns=patch?`
+      else {
+        vec2 q = (vMapUv - kpPatch.xy) / kpPatch.zw;
+        float y = clamp(q.y, 0., 1.);
+        // The upper street starts on the two-storey shop roof.
+        float d = vKpLight>5.5 ? clamp((y-.34)/.66,0.,1.) : y;
+        float edge = abs(q.x - .5);
+        float low = 1. - smoothstep(.06, .25 + d, edge);
+        float high = 1. - smoothstep(.04, .27, abs(edge - .31));
+        vec3 wash = mod(floor(vKpLight+.5),2.) > .5 ? vec3(1., .69, .33) : vec3(.67, .81, 1.);
+        float f = low * (.83 * pow(1.-d, 14.) + .24 * pow(1.-d, 3.));
+        if(vKpLight>5.5)f *= smoothstep(.319,.349,y);
+        totalEmissiveRadiance += wash * f + vec3(.73,.82,1.) * high * pow(y, 16.);
+      }`:'';
+    if(patch){
+      const [x,y,w,h]=patch;
+      s.uniforms.kpPatch={value:new Float32Array([x/512,1-(y+h)/256,w/512,h/256])};
+    }
+    s.fragmentShader='varying float vKpLight;\n'+(patch?'uniform vec4 kpPatch;\n':'')+
+      s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+    if(vKpLight>.5){
+      if(vKpLight<3.5) totalEmissiveRadiance += diffuseColor.rgb * (.47*vKpLight);
+      ${columns}
+    }`);
+  };
+  let state;
+  const color=new T.Color();
+  return hour=>{
+    const few=(hour>=22&&hour<23)||(hour>=5&&hour<7);
+    const next=hour>=17&&hour<22?1:few?2:0;
+    if(next===state)return;
+    state=next;
+    for(const [start,tint,i] of windows){
+      const on=next===1||next===2&&(i%5===1||i%7===3);
+      const amber=patch?i%3===0:i%2===0;
+      color.setHex(on?(amber?0xffd999:0xe3edff):tint);
+      for(let j=0;j<4;j++){
+        const f=j<2?(patch?.71:.64):1;
+        rgb.setXYZ(start+j,color.r*f,color.g*f,color.b*f);
+        lamp.setX(start+j,on?1+(i%4===0):0);
+      }
+    }
+    for(const i of lanterns)lamp.array.fill(next?3:0,i,i+24);
+    for(const [i,warm,raised] of wash){
+      const code=(raised?6:4)+Number(warm);
+      lamp.array.fill(next?code:0,i,i+4);
+    }
+    rgb.needsUpdate=true;
+    lamp.needsUpdate=true;
+  };
 }

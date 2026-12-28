@@ -787,7 +787,31 @@ try{
     }
     view.watch(dry,19,pos,8414);
     assert.notDeepEqual(g.attributes.color.array,colors);
+    // Window paint alone disappears in the night exposure. Only the
+    // static mesh should emit. The resident uses the same material.
+    const lamp=g.attributes.kpLamp;
+    assert.equal(lamp.count,g.attributes.position.count);
+    assert.equal(figure.geometry.attributes.kpLamp,undefined);
+    const shader={uniforms:{},vertexShader:'#include <color_vertex>',fragmentShader:'#include <emissivemap_fragment>'};
+    town.material.onBeforeCompile(shader);
+    assert.ok(shader.vertexShader.includes('USE_SKINNING')&&shader.fragmentShader.includes('totalEmissiveRadiance'));
+    const evening=lamp.array.slice();
+    const rooms=a=>a.filter(k=>k===1||k===2).length;
+    assert.ok(rooms(evening)>16);
+    if(origin===hadanQuay){
+      assert.ok(shader.uniforms.kpPatch.value.every(Number.isFinite));
+      for(const kind of [3,4,5,6,7])assert.ok(evening.includes(kind));
+    }else assert.ok(!evening.some(k=>k>2));
+    view.watch(dry,22,pos);
+    const lateLights=lamp.array.slice();
+    assert.ok(rooms(lateLights)>0&&rooms(lateLights)<rooms(evening));
+    assert.ok(lateLights.every((k,j)=>!k||k===evening[j]));
+    view.watch(dry,23,pos);
+    assert.ok(!lamp.array.some(Boolean));
+    view.watch(dry,5,pos);
+    assert.deepEqual(lamp.array,lateLights);
     view.watch(dry,12,pos,8701);
+    assert.ok(!lamp.array.some(Boolean));
     assert.ok(figure.visible&&collider.extra.length===full);
     assert.deepEqual(g.attributes.color.array,colors);
     view.dispose();view.dispose();

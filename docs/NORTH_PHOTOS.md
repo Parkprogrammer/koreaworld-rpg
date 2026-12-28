@@ -1136,9 +1136,10 @@ The [Musu street photograph](https://www.flickr.com/photos/kernbeisser/241211308
 ### 신의주 위화도 하단동 상가 / Hadan Shops, Wihwa Island
 
 - [2025년 7월 말 강 건너에서 찍은 전경](https://cdn.tongilnews.com/news/photo/202508/214134_110198_344.jpg)과 [유리창을 닦는 주민과 양복점 간판](https://cdn.tongilnews.com/news/photo/202508/214134_110199_415.jpg)을 함께 봤다. [사진 설명](https://blog.jinbo.net/pulip41/23323)과 [수해 뒤 달라진 강변](https://www.asiapress.org/korean/2025/10/recommended/after_one_year/)도 참고했다.
+- [밤에 강 건너에서 본 위화도 주택](https://www.asiapress.org/korean/2025/10/photo/after_one_year-2/2/)에서는 흰빛과 노란빛이 계단실 아래와 처마에 비치고, 이웃한 집마다 창의 밝기가 다르다. 이 사진을 참고해 하단동 건물에 빛을 입혔다. 사진에 나온 동과 게임 속 건물이 같은지는 확인되지 않았다. 밝기와 점등 시간은 연출이다.
 - [하단1양복점](https://www.openstreetmap.org/node/14124572552)과 [신문도서열람실](https://www.openstreetmap.org/node/14124572551) 위치 부근에 긴 상가와 계단실이 돌출된 살림집을 배치했다. 맞은편에서 보이지 않는 뒷벽과 현관, 보도, 강 쪽 난간과 빨래는 추정했다.
 
-The [riverbank view](https://cdn.tongilnews.com/news/photo/202508/214134_110198_344.jpg) and [closer photograph](https://cdn.tongilnews.com/news/photo/202508/214134_110199_415.jpg) show the two-storey frontage, stair projections and a resident cleaning a window. We used the two shop points from © OpenStreetMap contributors. Rear entrances, steps and the river walk are inferred. The character is an original model.
+The [riverbank view](https://cdn.tongilnews.com/news/photo/202508/214134_110198_344.jpg) and [closer photograph](https://cdn.tongilnews.com/news/photo/202508/214134_110199_415.jpg) show the two-storey frontage, stair projections and a resident cleaning a window. We used the two shop points from © OpenStreetMap contributors. Rear entrances, steps and the river walk are inferred. The character is an original model. We used [night photographs of Wihwa](https://www.asiapress.org/korean/2025/10/photo/after_one_year-2/2/) for the warm and cool uplighting. The exact blocks and times are uncertain.
 
 <a id="sinuiju-wihwa"></a>
 

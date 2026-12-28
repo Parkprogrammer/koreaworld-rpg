@@ -5,6 +5,7 @@ import {workshop,footprint} from './north-display-kit.js';
 import {rod} from './north-moorings.js';
 import {arm,rings} from './north-arm-poses.js';
 import {skinned} from './north-pedestrian.js';
+import {evening} from './north-sinuiju-kit.js';
 
 const {abs,cos,floor,hypot,max,min,PI,round,sin,sqrt}=Math;
 const tau=2*PI,degree=PI/180,sides=[-1,1];
@@ -676,7 +677,7 @@ export function createScenery({T,scene,collider,sites:[site]}){
   const {x,y,z,angle}=site;
   const c=cos(angle*degree),s=sin(angle*degree);
   const solids=[],lit=[],queue=[];
-  let shop,group,map,gone=false,state,day,reader;
+  let shop,group,map,gone=false,illuminate,day,reader;
   const bounds=(list,u,v,t,w,a,b,h)=>{
     const p={x:x+c*u-s*v,z:z+s*u+c*v,y,angle:angle+t};
     list.push(footprint(p,w,a,b,h));
@@ -702,6 +703,7 @@ export function createScenery({T,scene,collider,sites:[site]}){
     mesh.visible=false;
     material.alphaHash=false;
     shop=new T.Mesh(k.finish(),material);
+    illuminate=evening(T,shop,lit);
     shop.name='KP Musu Food Store';
     for(const item of [shop,mesh]){
       item.position.set(x,y,z);
@@ -740,18 +742,7 @@ export function createScenery({T,scene,collider,sites:[site]}){
       }
       group.pose(pos&&(pos.x-x)**2+(pos.z-z)**2<39**2,now);
     }
-    const next=hour>=17&&hour<22?1:hour>=5&&hour<7?2:0;
-    if(next===state)return;
-    state=next;
-    const rgb=shop.geometry.attributes.color,swatch=new T.Color();
-    for(const [start,paint,i]of lit){
-      swatch.setHex(next&&(next===1||i%3===0)?i%2?0xf3c577:0xd5b27a:paint);
-      for(let j=0;j<4;j++){
-        const f=j<2?.64:1;
-        rgb.setXYZ(start+j,swatch.r*f,swatch.g*f,swatch.b*f);
-      }
-    }
-    rgb.needsUpdate=true;
+    illuminate(hour);
   }
   return {ready,watch,dispose(){
     if(gone)return;
@@ -767,6 +758,6 @@ export function createScenery({T,scene,collider,sites:[site]}){
       }
       shop.material.dispose();shop=group=null;
     }
-    map?.dispose();map=null;reader=null;
+    map?.dispose();map=null;reader=null;illuminate=null;
   }};
 }

@@ -5,7 +5,7 @@ import {workshop,footprint,plotHeight} from './north-display-kit.js';
 import {rod} from './north-moorings.js';
 import {rings} from './north-arm-poses.js';
 import {skinned,reach} from './north-pedestrian.js';
-import {paving,sheet,islander} from './north-sinuiju-kit.js';
+import {paving,sheet,islander,evening} from './north-sinuiju-kit.js';
 
 const {abs,cos,floor,max,min,round,sin,PI}=Math;
 const degree=PI/180,sides=[-1,1],white=0xffffff;
@@ -134,13 +134,14 @@ function pediment(k,u,y,z,w,h,tone){
 function glassRow(k,lit,i,x,y,z,w,h,art,shade=0x99a2a3){
   const {front}=k;
   const c=i%7===0?0xb8b9ab:i%5===0?0x808f93:shade;
-  if(i%4===0||i%5===1)lit.push([k.count,c,i]);
+  const room=Math.imul(97*i+31*round(10*x)+round(y*10),0x9e3779b1)>>>8;
+  if(room%11<5)lit.push([k.count,c,room]);
   front(x,y,z,w,h,c,art,.71);
 }
 
 // Long middle block. Recess the balcony doors and project the two
 // stairwells to the face of the rails, as in the view from Dandong.
-function* terraces(k,lit,site,solid){
+function* terraces(k,lit,site,solid,wash){
   const {box,front,place}=k;
   const [cx,cy,cz]=site,w=44.8,d=13.56,step=2.89,h=8*step;
   place(...site,0);
@@ -154,6 +155,7 @@ function* terraces(k,lit,site,solid){
     for(const u of stair){
       box(u,h*.5-.703,.613,4.03,h+1.266,1.23,cream,joints);
       box(u,-.56,1.167,4.041,1.415,.157,stone,strips);
+      wash.push([k.count,true,s===1]);
       front(u,h*.5,1.237,2.596,h-.69,0xdcbfa6,render);
       const sx=cx+s*u;
       place(sx,cy,cz+s*(d/2+1.3),s===1?0:180);
@@ -173,7 +175,10 @@ function* terraces(k,lit,site,solid){
     }
     for(const [n,x]of [-17.8,-4.6,4.6,17.8].entries()){
       const half=4.6;
-      for(const u of [x-3.77,x+3.77])box(u,h/2-.628,.531,.793,h+1.256,1.12,limestone,render);
+      for(const u of [x-3.77,x+3.77]){
+        if(n===0||n===3)wash.push([k.count,false,s===1&&cx+u>-30]);
+        box(u,h/2-.628,.531,.793,h+1.256,1.12,limestone,render);
+      }
       box(x,h-.412,.771,9.197,.51,1.458,cornice);
       for(let j=0;j<8;j++){
         const f=j*step,t=n*8+j+(s===1?1:33),bal=j>0;
@@ -257,7 +262,7 @@ function* landings(k,ground,stairs){
 
 // Keep the side streets distinct in silhouette and at walking height.
 // The corners turn inwards below the uppermost rail of the tower.
-function* high(k,lit,at,solid,tall){
+function* high(k,lit,at,solid,tall,wash){
   const {box,front,place}=k;
   const [cx,cy,cz]=at;
   const step=2.936,n=tall?12:6,w=tall?33.68:37.14,h=n*step,d=tall?16.23:13.57;
@@ -283,6 +288,7 @@ function* high(k,lit,at,solid,tall){
     for(let i=0;i<=8;i++){
       const u=(i-4)*uw,apron=i%4===0;
       const band=apron?1.076:.327;
+      if(apron)wash.push([k.count,i===4,s===1&&tall&&i===0]);
       box(u,h*.5-.689,band/2,apron?1.27:.519,h+1.056,band+.139,apron?limestone:cream,render);
       if(i===8)break;
       const x=u+uw*.5;
@@ -800,8 +806,8 @@ const blocks=[[-18.68,.356,-11.85],[30.38,.608,-11.214],[-84.57,.176,-8.803]];
 export function createScenery({T,scene,collider,terrain,sites:[origin]}){
   const {x,y,z,angle}=origin,c=cos(angle*degree),s=sin(angle*degree);
   const world=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
-  const list=[],lit=[],stairs=[],lights=[];
-  let mesh,resident,job,state,winter,foliage,linenStart,readSeason,day,gone=false;
+  const list=[],lit=[],stairs=[],lights=[],wash=[];
+  let mesh,resident,job,illuminate,winter,foliage,linenStart,readSeason,day,gone=false;
   const surface={x0:x-27,z0:z-114,x1:x+54,z1:z+58,
     floor(px,pz){
       if(!mesh)return;
@@ -823,9 +829,9 @@ export function createScenery({T,scene,collider,terrain,sites:[origin]}){
   }
   function* build(ground){
     const kit=workshop(T,height,blank);
-    yield* terraces(kit,lit,blocks[0],solid);
-    yield* high(kit,lit,blocks[1],solid,true);
-    yield* high(kit,lit,blocks[2],solid,false);
+    yield* terraces(kit,lit,blocks[0],solid,wash);
+    yield* high(kit,lit,blocks[1],solid,true,wash);
+    yield* high(kit,lit,blocks[2],solid,false,wash);
     yield* arcade(kit,lit,solid);
     yield* landings(kit,ground,stairs);
     const align=yield* pavement(kit,ground,world);
@@ -845,6 +851,7 @@ export function createScenery({T,scene,collider,terrain,sites:[origin]}){
     actor.material.alphaTest=.48;
     mesh=new T.Mesh(kit.finish(),actor.material);
     align(mesh.geometry);
+    illuminate=evening(T,mesh,lit,lights,wash,render);
     const {index}=mesh.geometry;
     foliage=index.array.indexOf(firstLeaf);
     linenStart=index.array.indexOf(towels);
@@ -886,26 +893,11 @@ export function createScenery({T,scene,collider,terrain,sites:[origin]}){
     if(actor.visible&&pos&&(pos.x-actor.position.x)**2+(pos.z-actor.position.z)**2<49**2){
       resident.pose(now);
     }
-    const next=light>=17&&light<22?1:light>=5&&light<7?2:0;
-    if(next===state)return;
-    state=next;
-    const rgb=mesh.geometry.attributes.color,t=new T.Color();
-    for(const [start,tint,i]of lit){
-      t.setHex(next&&(next===1||i%3===0)?i%3?0xfbecbe:0xf9d28d:tint);
-      for(let j=0;j<4;j++){
-        const f=j<2?.71:1;
-        rgb.setXYZ(start+j,t.r*f,t.g*f,t.b*f);
-      }
-    }
-    for(const i of lights){
-      t.setHex(next?0xffba54:0xfff4d0);
-      for(let j=0;j<24;j++)rgb.setXYZ(i+j,t.r,t.g,t.b);
-    }
-    rgb.needsUpdate=true;
+    illuminate(light);
   }
   return {ready,surface,watch,dispose(){
     if(gone)return;
-    gone=true;job?.return();
+    gone=true;job?.return();illuminate=null;
     if(mesh){
       collider?.removeExtra(list);
       resident.mesh.skeleton.dispose();
