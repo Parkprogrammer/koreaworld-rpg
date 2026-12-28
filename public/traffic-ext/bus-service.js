@@ -7,6 +7,7 @@
 import { COACH, createBusTiles, dayOf, departures, joinCoach, joinTiles } from './bus-net.js';
 import { regionsNear } from './bases.js';
 import { busPath, snapStop } from './regional.js';
+import { remainingCoachCalls, replaceRideRoute } from './bus-net.js';
 
 const { abs, ceil, floor, hypot, max, min, round } = Math;
 const NEAR = 2600, FAR = 9000;   // 이 안에 걸치는 타일을 받는다(m). FAR: 버스에 타 있을 때
@@ -122,7 +123,14 @@ export function createBusService({ origin, get }) {
   }
 
   // ---- 길 위에 놓기 ----
-  function clear() { for (const p of passes) for (const e of p.seq) if (e.nbs) { e.nbs = null; e.rt = -1; } passes = []; cand = []; }
+  function clear() {
+    for (const p of passes) for (const e of p.seq) if (e.nbs) { e.nbs = null; e.rt = -1; }
+    passes = []; cand = [];
+    // These caches otherwise keep the retired route array until a rider
+    // enables frequent mode or picks another coach destination.
+    beatOf = beatAt = wishOf = null;
+    bound.clear();
+  }
   // 큰길에서 갈 수 있고 큰길로 돌아올 수도 있는 교차점들. 끊긴 골목이나 옆 도로 조각에 정류장을 붙이면 노선이 거기서 끊긴다
   let core = null;
   function* throughRoads({ edges, nodes }, lo, hi) {
@@ -154,18 +162,33 @@ export function createBusService({ origin, get }) {
   }
   /** 같은 일을 조금씩: 다 되기 전까지는 앞의 노선이 그대로 다닌다. 서울 도심은 한 번에 하면 40 ms가 넘는다 */
   const rideId = () => { const q = ride && runs.get(ride); return q ? q.key.slice(0, q.key.indexOf('|')) : ''; };
+  // A getter created inside planSteps can keep the whole search alive
+  // through one displayed route, including the reverse graph and leg cache.
+  function passHeadway() { return headway(this.r); }
   function* planSteps(graph, lo, hi, x, z, reach, wipe) {
     const { edges, nodes, edgeBuckets } = graph, T = [...tiles].filter(([, t]) => t), ix = lists.get('coach')?.ix, near = [], alike = new Map(), my = rideId();
     // 탄 고속버스의 노선은 멀리까지 놓는다: 지나는 점이 1.4 km마다 있어 좁게 놓으면 빠르게 달리다 노선 밖으로 나간다
     const span = r => (r.coach && r.id === my ? max(reach, 6000) : reach), inside = (s, r) => abs(s.x - x) < span(r) && abs(s.z - z) < span(r);
-    const R = joinTiles(T.filter(([k]) => !k.startsWith('coach/')).map(([, t]) => t)); yield;
-    if (ix) for (const [id, r] of joinCoach(ix, T.filter(([k]) => k.startsWith('coach/')).map(([, t]) => t))) R.set(id, r); yield;
+    const area = { x, z, reach, ride: my }, local = [], coaches = [];
+    for (const [key, t] of T) (key.startsWith('coach/') ? coaches : local).push(t);
+    const R = joinTiles(local, area); yield;
+    if (ix) for (const [id, r] of joinCoach(ix, coaches, area)) R.set(id, r); yield;
     for (const r of R.values()) {
       const S = r.stops.filter(s => inside(s, r)); if (!S.length) continue;
       if (r.coach && S.every(s => s.via) && r.id !== my) { const k = S.map(s => s.x + ',' + s.z).join(), n = alike.get(k) || 0; alike.set(k, n + 1); if (n >= ALIKE) continue; }
       near.push(r);
     }
-    const mine = ride && runs.get(ride); if (mine) mine.r = R.get(mine.key.slice(0, mine.key.indexOf('|'))) || mine.r;
+    const mine = ride && runs.get(ride);
+    if (mine) {
+      const id = rideId();
+      // Boarding may have changed during a yield, outside the original area.
+      let route = R.get(id);
+      if (!route && id !== my) {
+        const only = { ride: id };
+        route = id.startsWith('coach:') ? ix && joinCoach(ix, coaches, only).get(id) : joinTiles(local, only).get(id);
+      }
+      replaceRideRoute(mine, route, ix);
+    }
     if (!near.length && !mine) { clear(); return null; }
     if (wipe) { clear(); wipe(); }
     yield;
@@ -236,7 +259,7 @@ export function createBusService({ origin, get }) {
       p.end = !nx ? 1 : inside(nx, r) && hasRoad(nx) && !r.coach ? 2 : 0; // 고속버스는 여기서 못 이어도 다음 지나는 점들 쪽으로 가다가 다시 노선에 오른다
       // 번호가 없는 농어촌 노선(위안리 방면)은 번호 자리를 비우고 가는 곳을 이름으로 보인다
       const numbered = /\d/.test(p.no); p.showNo = numbered ? p.no : ''; p.showName = numbered ? p.name : p.no;
-      Object.defineProperty(p, 'headwayMin', { get: () => headway(p.r) });
+      Object.defineProperty(p, 'headwayMin', { get: passHeadway });
       routes.push(p);
     }
     clear();
@@ -278,9 +301,7 @@ export function createBusService({ origin, get }) {
   /** 탄 고속버스가 앞으로 서는 곳 [{ name, x, z, km }] (먼 곳까지) */
   function line(a) {
     const q = runs.get(a), r = q && a.spawnN === q.n && q.r, ix = lists.get('coach')?.ix; if (!r?.calls || !ix) return null;
-    const last = r.stops.findLast(s => !s.via && s.d <= q.d + 30)?.name, names = stopsOf(r), at = max(0, names.indexOf(last)); let d = 0, seen = null;
-    const out = r.calls.map((k, i) => { const s = ix.s[k]; if (seen) d += hypot(s[1] - seen[1], s[2] - seen[2]); seen = s; return { name: s[0], x: s[1], z: s[2], d, i }; });
-    const f = r.km * 1000 / max(1, d); return out.filter(s => s.i > at || s.i === at && !last).map(s => ({ name: s.name, x: s.x, z: s.z, km: max(0, round((s.d * f - q.d) / 1000)) }));
+    return remainingCoachCalls(q, ix);
   }
   // 고른 행선지로 가나: 기다리는 정류장(want)보다 뒤에 그 이름이 있는 노선
   let wishAt = '', wishOf = null; const bound = new Map();

@@ -136,3 +136,28 @@ test('batch nearby arrivals without waiting indefinitely for one slow request', 
   await settle();
   assert.equal(service.ver, 2);
 });
+
+test('dense city service polls the indexed batch together and drops it on departure', async () => {
+  const calls = [];
+  const net = createBusTiles(url => {
+    calls.push(url);
+    if (url === 'bus/coach/index.json') return { t: ['0_0'], r: [], s: [] };
+    if (url === 'bus/coach/t_0_0.json') return { s: [], w: [] };
+    return url.endsWith('/index.json') ? ['0_0'] : tile;
+  }, () => {});
+  const poll = () => net.load(['seoul', 'coach'], center(0), center(0), 2600);
+  poll();
+  await settle();
+  assert.deepEqual(calls, ['bus/seoul/index.json', 'bus/coach/index.json']);
+  poll();
+  await settle();
+  assert.deepEqual(calls.slice(2), ['bus/seoul/t_0_0.json', 'bus/coach/t_0_0.json']);
+  assert.equal(net.tiles.size, 2);
+  poll();
+  await settle();
+  assert.equal(calls.length, 4);
+  net.load(['jeju'], center(-1), center(56), 2600);
+  await settle();
+  assert.equal(net.tiles.size, 0);
+  net.dispose();
+});
