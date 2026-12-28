@@ -5,7 +5,7 @@ await checkCivic({
   id:'gyeongju-khnp',x:212949,z:196660,ry:.307,h:54.68,dem:88.23,
   entry:[44,15.71],fallback:169.36,hidden:[15],excludeYards:true,clearance:77.75,pathClearance:53,meshClearance:53,
   clearWalk:[[40.13,16.41],[35.57,31],[44.69,46],[40.13,84]],
-  check({wall,roof,floor,walk}){
+  check({wall,roof,floor,walk,sight}){
     const grade=(_,v)=>v<23?.43:v<50?.43-(v-23)*.008:v<76?.214-(v-50)*.047:-1.008-(v-76)*.099;
     // Cross every seam and return under the canopy at each door.
     for(const u of [35.57,40.13,44.69]){
@@ -20,6 +20,9 @@ await checkCivic({
       wall(u,19.72,4.67,true);
       wall(u,19.72,4.36,false);
       roof?.(u,21.7,4.94);
+      // The canopy used to hide half of a second sign. Keep the
+      // glass above it clear across all three entrance bays.
+      for(const t of [-.7,.64])sight?.(u+t,27.41,6.27,u+t,15.71);
       for(const v of [23.85,39.61,58.61,86.54,103.11])roof?.(u,v,grade(u,v),.05);
     }
     // Walk across each grassy shoulder from the path. A road-side

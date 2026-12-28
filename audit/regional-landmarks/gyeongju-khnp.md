@@ -23,6 +23,10 @@ The first inscription blended into the stone at a distance. The revised stone ha
 
 Tilting up from the main doors put the camera too close to the light strips. The canopy limit now includes their undersides. At the northern return a separate boundary reaches the handles of the oblique door. Three walking lines remain clear under the glazed bridge.
 
+정문으로 걷는 화면에서 큰 이름판 아래쪽이 차양에 가렸다. 사진처럼 차양 위의 유리면을 드러내고 건물 상단과 정원 표지석에 이름을 남겼다. 동쪽 낮은 동의 금속판은 사선 유리창과 작은 개구부의 가장자리에서 끊어 이음새가 창을 가로지르지 않게 했다.
+
+On approach, the canopy hid the bottom of a large sign. The glazing above the canopy is now exposed as in the reference view. The name remains on the top of the building and on the garden marker. The metal panels on the east wing stop at the sloping glass and the edges of each small window.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 1동을 교체했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드를 사용해 39개 경로를 왕복했다. 총 144,156스텝에서 발이 뜨거나 진행선에서 2mm 넘게 벗어난 경우는 없었다. 한 걸음의 최대 높이 차는 4.75cm였다.
@@ -35,7 +39,7 @@ The camera checks compare the boom with the model triangles, including a repeat 
 
 ## 재생성 / Reproduction
 
-GLB 1,417,108 bytes, 18,357 triangles, 2 draws.
+GLB 1,411,780 bytes, 18,379 triangles, 2 draws.
 
 ```sh
 node scripts/gen-gyeongju-khnp.mjs

@@ -285,14 +285,16 @@ for(const [u,v] of [[-80,-62],[-88.5,-73.29],[-96.45,-84.27]]){
   coll.push({pts:ellipse(u,v,2.46,2.46,12),low:19.13,h:19.64});
 }
 
-// Curved bronze return at the east end. The low glazing rises towards
-// the far corner. Recessed slots are set into the continuous opaque band.
+// The east return has staggered slots in a darker, panelled finish.
+// Cut each course at the rising glass line and each opening. A seam
+// drawn across the entire elevation would also run across the windows.
+const metal=[0x716962,0x766e68,0x6c665f,0x6e6661,0x756c63,0x706963];
 const eastWing=[...outline.slice(9,14),[67.19,35.09],[63.24,34.98],[61.82,34.88],[60.4,34.19],
   [59.82,33.08],[59.29,31.04],[55.28,15.93],[55.28,15.11],[95.14,14.94]];
 prism(b,eastWing,skirt,-.94,ink);
 wrap(eastWing,-.94,deck-.53,2,{pitch:1.66,floor:25});
 const edgeEast=inset(eastWing,.35);
-cap(edgeEast,deck-.53,deck+.12,bronze);
+cap(edgeEast,deck-.53,deck+.12,metal[2]);
 flat(b,inset(eastWing,-.22),deck+.164,slate);
 coll.push({pts:eastWing,h:deck-.52},{pts:edgeEast,low:deck-.53,h:deck+.17});
 function bronzeWall(p,q,lo,hi,holes){
@@ -300,9 +302,32 @@ function bronzeWall(p,q,lo,hi,holes){
   const A=(d,y,depth=.18)=>at(d,y,depth);
   const cut=(d,y)=>A(d,y,.41);
   const floor=d=>lo+(hi-lo)*d/L;
-  const band=(u,v,y,h)=>face([cut(v,y),cut(u,y),cut(u,h),cut(v,h)],bronze);
-  const base=Math.max(lo,hi)+.06;
-  face([cut(L,hi),cut(0,lo),cut(0,base),cut(L,base)],bronze);
+  const base=Math.min(lo,hi);
+  const m=Math.max(1,Math.round(L/1.92)),pitch=L/m;
+  function band(u,v,y,h){
+    // Clip the base of each panel against the diagonal. Share the cut
+    // between adjacent courses so no glass shows through the joints.
+    for(let k=0;k<m;k++){
+      const a=Math.max(u,k*pitch),d=Math.min(v,(k+1)*pitch);
+      if(d-a<.0001)continue;
+      const n=Math.max(1,Math.round((h-y)/.87));
+      for(let j=0;j<n;j++){
+        const low=y+(h-y)*j/n,high=y+(h-y)*(j+1)/n;
+        const tone=metal[(k*7+Math.round(low*11)+j*4)%metal.length];
+        const corners=[[d,low],[a,low],[a,high],[d,high]],pts=[];
+        for(let i=0;i<4;i++){
+          const [x,bottom]=corners[i],[z,top]=corners[(i+1)%4];
+          const r=bottom-floor(x),s=top-floor(z);
+          if(r>=0)pts.push(cut(x,bottom));
+          if(r*s<0){
+            const t=r/(r-s);
+            pts.push(cut(x+(z-x)*t,bottom+(top-bottom)*t));
+          }
+        }
+        for(let i=2;i<pts.length;i++)b.pushTri(0,pts[0],pts[i-1],pts[i],tone);
+      }
+    }
+  }
   face([A(0,lo),A(L,hi),cut(L,hi),cut(0,lo)],ink);
   face([cut(0,deck),cut(L,deck),A(L,deck),A(0,deck)],umber);
   let y=base;
@@ -326,12 +351,6 @@ function bronzeWall(p,q,lo,hi,holes){
     y=H;
   }
   band(0,L,y,deck);
-  const m=Math.max(1,Math.floor(L/2.46));
-  for(let j=1;j<m;j++){
-    const u=L*j/m;
-    face([A(u+.017,floor(u),.428),A(u-.017,floor(u),.428),
-      A(u-.017,deck,.428),A(u+.017,deck,.428)],0x57423e);
-  }
 }
 for(let i=0;i<4;i++)bronzeWall(eastWing[i],eastWing[i+1],4.87,4.87,[]);
 bronzeWall(eastWing[4],eastWing[5],9.25,.47,[]);
@@ -345,7 +364,7 @@ bronzeWall(eastWing[10],eastWing[11],.47,.47,[
   [2,[[1.19,.87],[2.41,.69],[4.18,1.36],[6.07,1.12]]],[3,[[.65,.9],[3.18,1.51],[5.61,.63]]],
   [4,[[1.47,.72],[3.5,.83],[5.41,.78],[6.69,.76]]],
 ]);
-for(const p of eastWing.slice(1,11))pole(...p,.38,deck,.42,.42,bronze,9);
+for(const p of eastWing.slice(1,11))pole(...p,.38,deck,.42,.42,metal[3],9);
 
 // The western awning wraps the end of a low glazed projection.
 const porch=[[-1.12,-4.15],[24.95,-4.15],...outline.slice(17,21)];
@@ -423,8 +442,12 @@ for(let i=0;i<11;i++){
   const u=32.472+i*1.53;
   face(front(u-.018,u+.018,4.598,4.911,22.923),bronze);
 }
-box(33.66,46.55,5.402,7.19,16.07,16.162,ink);
-letters(sign,'한국수력원자력',{x:40.11,y:5.61,z:16.19,h:1.34,track:.21,weight:.101,depth:.04});
+// Leave the glazing above the awning open. The name on the stone
+// frame and the low marker are legible from opposite ends of the drive.
+for(let i=0;i<3;i++){
+  const u=35.57+i*4.56;
+  face(front(u-2.221,u+2.221,7.126,7.184,15.757),steel);
+}
 
 // On detailed terrain the drive falls away from the glass. The offline
 // slope is flatter. Three straight grades let the paving run into either.
