@@ -66,7 +66,14 @@ export function bake() {
     for (const city of CITY_DATA.cities.filter(c => c.id.startsWith(code + ' '))) {
       const { id } = city, refs = references(id, packs);
       if (!first.has(id)) throw Error('Missing initial circuit ' + id);
-      const walk = chooseWalk(city, refs, packs, first.get(id), land, why => count(audit.rejected, why));
+      // Supplemental photo stops are published as part of their district's
+      // circuit. A newly eligible tree must not displace one of a full trio.
+      const fixed = refs.filter(ref => ref % 3 === 2 && Math.floor(ref / 3) >= SCENE_BASE);
+      const choices = fixed.length === 3 ? fixed : refs;
+      const walk = chooseWalk(city, choices, packs, first.get(id), land, why => count(audit.rejected, why));
+      if (fixed.some(ref => !walk?.sites.some(site => site.ref === ref))) {
+        throw Error('Review supplemental photo stops for ' + id);
+      }
       if (!walk) { audit.omitted.push(id); continue; }
       count(audit.provinces, code);
       for (const s of walk.sites) {

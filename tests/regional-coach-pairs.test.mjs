@@ -210,3 +210,57 @@ test('selecting a leg loads two bounded files, details one, backtracking none', 
   controller.abort();
   await assert.rejects(run('linkleg', { stops }), { name: 'AbortError' });
 });
+
+test('Jumunjin to Pohang records the actual departure, shared transfer and final kerb without another read', async t => {
+  const context = { signal: new AbortController().signal, enN: s => s };
+  let reads = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    reads++;
+    return new Response(readFileSync(url));
+  });
+  const stops = ['주문진', '포항고속버스터미널'].map(label => place(data.places.find(p => p[0] === label)));
+  const menu = await linkGuide('linktransferleg', '0', { stops }, context);
+  const detail = await linkGuide('linkvia', '0', menu.access, context);
+  assert.match(detail.head, /access:linkride"/);
+  assert.match(detail.head, /access:linkviaadd"/);
+  assert.doesNotMatch(detail.head, /access:linkbays"/);
+  const before = reads;
+  const trip = await linkGuide('linkride', '', detail.access, context);
+  assert.deepEqual(trip.access.stops.map(([name, , , x, z]) => [name, x, z]), [
+    ['주문진', 163001, -35350], ['주문진', 162988, -35351], ['강릉', 167746, -20907],
+    ['포항', 209338, 172313], ['포항고속버스터미널', 210832, 170810]
+  ]);
+  assert.equal(stops.length, 2);
+  const again = await linkGuide('linkride', '', detail.access, context);
+  assert.deepEqual(again.access.stops, trip.access.stops);
+  assert.equal(reads, before);
+});
+
+test('Goyang to Julpo keeps both Jeongeup kerbs or just the alighting point when space is short', async t => {
+  const controller = new AbortController();
+  const context = { signal: controller.signal, enN: s => s };
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  const [a, b] = ['고양', '줄포'].map(label => place(data.places.find(p => p[0] === label)));
+  async function open(stops, leg) {
+    const menu = await linkGuide('linktransferleg', String(leg), { stops }, context);
+    return linkGuide('linkvia', '0', menu.access, context);
+  }
+  const first = ['첫 장소', '', 'p', 1000, 3000], last = ['마지막', '', 'p', 1100, 3200];
+  const detail = await open([first, a, b], 1);
+  assert.match(detail.head, /access:linkbays"/);
+  assert.doesNotMatch(detail.head, /access:linkride"/);
+  const trip = await linkGuide('linkbays', '', detail.access, context);
+  const [, , off, on] = trip.access.stops;
+  assert.deepEqual(off.slice(3), [-11705, 221094]);
+  assert.deepEqual(on.slice(3), [-11718, 221101]);
+  assert.deepEqual(trip.access.stops, [first, a, off, on, b]);
+  const short = await open([first, a, b, last], 1);
+  assert.doesNotMatch(short.head, /access:link(bays|ride)"/);
+  assert.match(short.head, /access:linkviaadd"/);
+  await assert.rejects(linkGuide('linkbays', '', short.access, context), /Too many stops/);
+  assert.deepEqual((await linkGuide('linkviaadd', '', short.access, context)).access.stops, [first, a, off, b, last]);
+  const repeated = await open([off, a, b], 1);
+  assert.doesNotMatch(repeated.head, /access:link(bays|ride|viaadd)"/);
+  controller.abort();
+  await assert.rejects(linkGuide('linkbays', '', detail.access, context), { name: 'AbortError' });
+});

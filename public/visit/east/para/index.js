@@ -73,7 +73,12 @@ export async function create(K, id = R.HOME) {
   }
   const month = () => K.kst().getUTCMonth() + 1, ok = () => R.flying(K.hour(), S.wet, S.wind, D, month());
   function about() { K.say(ok() ? '🪂 {name}: 해발 {high}m 정상에서 떠서 아래 착륙장에 내립니다. 비행은 {from}~{to}, 비나 눈, 강풍에는 쉽니다' : '🪂 {name}: 지금은 비행하지 않습니다. {from}~{to}, 비나 눈, 강풍이 없을 때 뜹니다', { name, high: D.high, from: R.hhmm(D.open), to: R.hhmm(D.close(month())) }); }
-  async function pay() { if (!ok()) return about(); if (!await K.pay(D.price)) return K.say('💸 돈이 모자랍니다'); K.kept.paid = S.day.n; K.save(); sound('chae', .3); K.say('🪂 신청했습니다. 조종사가 장비를 채워 줍니다. 앞쪽 이륙장으로 가서 이륙하세요'); }
+  function pay() {
+    if (!ok()) return about();
+    return S.buy(spot.board, 2.6, D.price, () => !flight && ok() && K.kept.paid !== S.day.n, () => {
+      K.kept.paid = S.day.n; K.save(); sound('chae', .3); K.say('🪂 신청했습니다. 조종사가 장비를 채워 줍니다. 앞쪽 이륙장으로 가서 이륙하세요');
+    });
+  }
 
   /** something else moved the player (a jump on the map, a taxi, a quest): the flight lets go instead of pulling them back */
   const jumped = (o, f) => { const p = G().st.pos; return hypot(p.x - o.x, p.z - o.z) > 60 || !f; };
