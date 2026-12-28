@@ -1149,6 +1149,7 @@ const owners = [
   [/^scripts\/lib\/sogong-windows\.mjs$/, ['sogong-lotte']],
   [/^(?:scripts\/(?:gen-(?:konkuk-station|classic-500|lotte-star-city)|lib\/(?:classic-(?:500|skin)|lotte-star-city|star-city-(?:name|skin|frontage)))\.mjs|public\/models\/heroes\/(?:the-classic-500|starcity-youngzone|lotte-star-city)\.glb)$/, ['konkuk-station', 'konkuk-complex']],
   [/^scripts\/lib\/highrise-site\.mjs$/, ['konkuk-station', 'konkuk-complex', 'teheran-towers']],
+  [/^(?:(?:data|scripts)\/konkuk\/|scripts\/(?:snu-station\/(?:build|fronts)|lib\/raise-rows)\.mjs$|public\/chunks\/c_1[56]_[456]\.bin$|public\/data\/building-colors\.json$)/, ['konkuk-streets', 'storefronts']],
   [/^(?:src\/landmarks\/index\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_16_6|height_8_3)\.bin)$/, ['konkuk-complex']],
   [/^(?:scripts\/(?:gen-teheran-towers|lib\/(?:yeoksam-(?:grade|facades)|(?:yeoksam|daechi|si|aju)-tower|teheran-(?:glass|office|sites)))\.mjs|public\/models\/heroes\/(?:gs-tower|db-financial-center|seoul-international-tower|aju-building)\.glb)$/, ['teheran-towers']],
   [/^scripts\/lib\/yeoksam-tower\.mjs$/, ['gs-tower']],
