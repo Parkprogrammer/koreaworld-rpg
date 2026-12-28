@@ -32000,28 +32000,28 @@
     {
       "path": "models/heroes/gunsan-wolmyeong-stadium.glb",
       "watermarkId": "models/heroes/gunsan-wolmyeong-stadium.glb",
-      "sha256": "b3378c10b4cb12f703ff42c94b69c0653c3c0392dc72ccae86efd7d46fa57034",
-      "bytes": 262684,
+      "sha256": "5d4558708df0b457dbe0c26b2bb1cb4cef6e436d4f08fa575c1dfacf32cbd28d",
+      "bytes": 531176,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 541,
-      "matchedBits": 534,
-      "matchRate": 0.987061,
-      "zScore": 22.6575,
-      "tris": 5928,
+      "geomBits": 1361,
+      "matchedBits": 1255,
+      "matchRate": 0.922116,
+      "zScore": 31.1452,
+      "tris": 11561,
       "quantTransforms": [
         {
           "s": [
-            0.003043784167356413,
-            0.003043784167356413,
-            0.003043784167356413
+            0.0030466228087769804,
+            0.0030466228087769804,
+            0.0030466228087769804
           ],
           "t": [
-            5.849292755126953,
+            5.8513641357421875,
             13.149999618530273,
-            3.7299156188964844
+            4.0207061767578125
           ]
         }
       ]
@@ -60859,23 +60859,23 @@
     {
       "path": "models/heroes/sejong-presidential-archives.glb",
       "watermarkId": "models/heroes/sejong-presidential-archives.glb",
-      "sha256": "d859964aa50bcf09f35325930f5a41d82013dc90cd7de82384f8414ab056a662",
-      "bytes": 127468,
+      "sha256": "d468bbf05eca4d38610fab38703189dd530f25bfcbdc7b2b1c77bfd877c96845",
+      "bytes": 343836,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 414,
-      "matchedBits": 386,
-      "matchRate": 0.932367,
-      "zScore": 17.5947,
-      "tris": 2653,
+      "geomBits": 1469,
+      "matchedBits": 1396,
+      "matchRate": 0.950306,
+      "zScore": 34.5183,
+      "tris": 7520,
       "quantTransforms": [
         {
           "s": [
-            0.005,
-            0.005,
-            0.005
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,
