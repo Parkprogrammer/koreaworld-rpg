@@ -75,24 +75,29 @@ export function streetGraph(sets) {
   // A dangling arm can be present in the SKRR pack and in the streamed
   // tile. A positive entry keeps the sole eligible segment number plus one.
   // Other single ends use their existing reach. At a pair, try one tight T.
-  const OTHER = -1, PAIR = -2, JOINED = -3, surface = [];
+  const OTHER = -1, PAIR = -2, JOINED = -3, PACK_PAIR = -4, surface = [], exact = [];
   function touch(n, index, r, eligible) {
     const prev = only[n];
     if (prev === JOINED) return;
     if (eligible && (index === 2 || index === r.length - 2) &&
         Math.fround(X[n]) === Math.fround(r[index]) && Math.fround(Z[n]) === Math.fround(r[index + 1])) {
       if (!prev) { only[n] = segs.length; return; }
-      if (prev > 0 && sameArm(n, segs[prev - 1], segs[segs.length - 1])) { only[n] = PAIR; return; }
+      if (prev > 0) { only[n] = sameArm(n, prev - 1, segs.length - 1); return; }
     }
     only[n] = prev ? JOINED : OTHER;
   }
-  function sameArm(n, p, s) {
-    if (p.c !== s.c || p.reach === s.reach || (p.a === n) !== (s.a === n)) return false;
+  function sameArm(n, i, j) {
+    const p = segs[i], s = segs[j];
+    // Two SKRR rows can trace the very same terminal chord under different
+    // street classes. A nearby snapped vertex is not proof of a shared tip.
+    if (p.reach === 25 && s.reach === 25 && p.a === s.a && p.b === s.b &&
+        (exact[i >> 5] & 1 << i) && (exact[j >> 5] & 1 << j)) return PACK_PAIR;
+    if (p.c !== s.c || p.reach === s.reach || (p.a === n) !== (s.a === n)) return JOINED;
     const a = p.a === n ? p.b : p.a, b = s.a === n ? s.b : s.a;
-    if (a === b) return true;
+    if (a === b) return PAIR;
     // The streamed road can have an extra vertex before the next junction.
     const x = X[a] - X[n], z = Z[a] - Z[n], u = X[b] - X[n], v = Z[b] - Z[n];
-    return x * u + z * v > 0 && abs(x * v - z * u) < .5 * max(hypot(x, z), hypot(u, v));
+    return x * u + z * v > 0 && abs(x * v - z * u) < .5 * max(hypot(x, z), hypot(u, v)) ? PAIR : JOINED;
   }
   // routeRounds inserts the one-way loops first. Keep their snapped node owners.
   const loop = [], links = [];
@@ -110,9 +115,12 @@ export function streetGraph(sets) {
       // Two consecutive approach vertices can snap to different points on one loop.
       // A second edge between them would also let a driver go the wrong way.
       else if (loop[a] && loop[a] === loop[b]) { a = b; continue; }
-      // Keep one bit per segment during assembly, outside the long-lived graph.
-      if (!(segs.length & 31)) surface.push(0);
+      // Two temporary bits per segment. Neither survives graph construction.
+      if (!(segs.length & 31)) { surface.push(0); exact.push(0); }
       if (eligible) surface[segs.length >> 5] |= 1 << segs.length;
+      if (eligible && reach === 25 && (i === 4 || i + 2 === r.length) &&
+          X[a] === r[i-2] && Z[a] === r[i-1] && X[b] === r[i] && Z[b] === r[i+1])
+        exact[segs.length >> 5] |= 1 << segs.length;
       const s = { a, b, c: r[0], w: r[1], way, reach, cut: null };
       // Keep the measured end chord of a regional ground ramp when a
       // nearby junction displaced a pin. 50 = REGIONAL_ROUTED | RFLAG_ONEWAY.
@@ -128,14 +136,14 @@ export function streetGraph(sets) {
   const lines = grid(200);
   segs.forEach((s, i) => lines.line(X[s.a], Z[s.a], X[s.b], Z[s.b], i));
   const project = projection(X, Z);
-  function joinCopy(n, own) {
+  function joinCopy(n, own, pack) {
     const x = X[n], z = Z[n];
     let best = null, bd = 1, bt = 0, blocked = false;
     lines.near(x, z, 1, i => {
       const s = segs[i];
       if (s.a === n || s.b === n) return;
       const [t, u, v] = project(s, x, z), d = hypot(u - x, v - z);
-      if (d < 1 && !(surface[i >> 5] & 1 << i)) blocked = true;
+      if (d < 1 && (!(surface[i >> 5] & 1 << i) || (pack && best && s !== best))) blocked = true;
       if (d < bd) { bd = d; best = s; bt = t; }
     });
     // Only extend a repeated tip across a plain street. Avoid parallel traces,
@@ -147,7 +155,10 @@ export function streetGraph(sets) {
   }
   // Many side streets end at the kerb of the larger road, without a point of that road there.
   for (const own of segs) for (const n of [own.a, own.b]) if (only[n] !== JOINED) {
-    if (only[n] === PAIR) { only[n] = JOINED; joinCopy(n, own); continue; }
+    if (only[n] === PAIR || only[n] === PACK_PAIR) {
+      const pack = only[n] === PACK_PAIR;
+      only[n] = JOINED; joinCopy(n, own, pack); continue;
+    }
     const x = X[n], z = Z[n];
     let best = null, bd = Infinity, bt = 0;
     lines.near(x, z, own.reach + 20, i => {
