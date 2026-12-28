@@ -55,6 +55,7 @@ const buildConsumers = {
   'regional-footways/index.json': ['public/structs/footways/page.js'],
   'regional-speed/index.json': ['scripts/bake-regional-speed.mjs'],
   'regional-signals/index.json': ['scripts/build-regional-signals.mjs'],
+  'enforcement/index.json': ['scripts/bake-enforcement-cameras.mjs'],
   'road-furniture/index.json': ['public/props-ext/road-furniture-tiles.js'],
   'credits.json': ['scripts/credits.mjs'], // written there, read by public/ui/menu.js and public/project/index.html
   'ddareungi-parks.json': ['scripts/bake-bike-parks.mjs'],
