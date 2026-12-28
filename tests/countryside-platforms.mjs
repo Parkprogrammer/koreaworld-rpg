@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createCountryPeople } from '../public/countryside/people/index.js';
 import { inVillages } from '../public/countryside/people/crews/villages.js';
 import * as village from '../public/countryside/village/index.js';
@@ -131,4 +133,5 @@ assert.equal(last.seatReady(true), false);
 village.away(data);
 assert.equal(handlers[0].data, null);
 assert.equal(handlers[0].env, null);
+execFileSync(process.execPath, ['--expose-gc', fileURLToPath(new URL('./lib/village-crews-lifetime.mjs', import.meta.url))]);
 console.log('Village platform placement, seasons, occupants, stale prompts and release passed.');

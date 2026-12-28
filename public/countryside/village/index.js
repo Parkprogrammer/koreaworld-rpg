@@ -61,10 +61,12 @@ function sitesOf(v, env) {
 export function sites(data, x, z, r, env) {
   const out = [];
   let day, cold, drying, clock;
-  if (data?.nearby) data.nearby.length = 0;
+  if (data?.nearby?.length) data.nearby.length = 0;
   for (const v of env.villages.near(x, z, r + PAST)) {
     for (const s of sitesOf(v, env)) {
-      if (Math.hypot(s.x - x, s.z - z) >= r + s.r) continue;
+      const dx = s.x - x, dz = s.z - z, range = r + s.r;
+      const distance2 = dx * dx + dz * dz;
+      if (distance2 >= range * range) continue;
       // Do not read the clock for unbuilt or permanently static sites.
       if (s.phase !== undefined) {
         if (clock === undefined) {
@@ -79,7 +81,7 @@ export function sites(data, x, z, r, env) {
           if (next !== s.phase) { s.phase = next; s.version = (s.version || 0) + 1; }
         }
       }
-      if (data?.nearby && s.canDry != null && Math.hypot(s.x - x, s.z - z) < 19) {
+      if (distance2 < 19 * 19 && s.canDry != null && data?.nearby) {
         const key = 'village:' + s.k;
         const drawn = globalThis.__game?.scene?.userData?.nature?.built?.get(key);
         const seats = platforms.get(drawn?.coll);
@@ -93,7 +95,7 @@ export function sites(data, x, z, r, env) {
   }
   if (reader && data?.nearby) {
     if (data.nearby.length) reader.attach(data, env);
-    else reader.detach(data);
+    else if (data.provider) reader.detach(data);
   }
   return out;
 }

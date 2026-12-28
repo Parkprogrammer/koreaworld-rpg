@@ -24,6 +24,7 @@ export function attach(data, env) {
     providers.set(interact, p);
     interact.register(p);
   }
+  if (data.provider === p && p.data === data && p.env === env) return;
   if (data.provider !== p) detach(data);
   data.provider = p;
   p.data = data;
