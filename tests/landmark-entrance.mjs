@@ -10,11 +10,28 @@ import { taskTravel } from '../src/task-travel.js';
 import { phoneDestination } from '../public/nav/landmark-entrance.js';
 import { plan } from '../public/nav/nav.js';
 
+// A quarter turn puts the local forward axis along world X. Check each
+// approach independently, including in builds without its regional model.
+const paving = {
+  'naju-kepco': [32,-13,.5],
+  'wonju-nhis': [40,2,.815], // .807 and .824 on the two versions of the slope
+  'daegu-kogas': [36,-48,.17],
+  'jeonju-nps': [31,-23.54,-1.871],
+};
+for (const [id,[dx,dz]] of Object.entries(paving)) {
+  const pin = { x:20, z:50, name:id, route:true };
+  const entries = [{ ...pin, id, ry:Math.PI/2 }];
+  const {walkTo} = phoneDestination(pin,null,{entries});
+  assert.ok(Math.hypot(walkTo.x-pin.x-dx,walkTo.z-pin.z-dz) < 1e-6,id);
+}
 const sites = [
   'civic-incheon-city-hall', 'terminal-cheongju', 'civic-suwon-convention',
   'goyang-kintex-1', 'goyang-kintex-2', 'daejeon-national-science-museum',
+  'wonju-nhis',
 ];
 const pack = JSON.parse(readFileSync('public/data/landmarks-meta.json'));
+// Exercise every installed office with the actual collision and paving data.
+for (const {id} of pack.meta) if (Object.hasOwn(paving,id) && !sites.includes(id)) sites.push(id);
 pack.meta = pack.meta.filter(m => sites.includes(m.id));
 globalThis.fetch = async url => {
   assert.equal(url, 'data/landmarks-meta.json');
@@ -38,8 +55,10 @@ for (const id of sites) {
   assert.equal(phoneDestination(goal,goal,landmarks),goal,'taxi within walking range');
   assert.deepEqual(phoneDestination(goal,null,landmarks).walkTo,door,'directions after a taxi ride');
   assert.equal(collider.hits(door,.36,null),false,id);
+  // Jeonju's path runs diagonally towards the gate at (31.01, 64).
+  const heading = m.ry + (id === 'jeonju-nps' ? Math.atan2(31.01-23.54, 64-31) : 0);
   assert.ok(door && Math.hypot(door.x-goal.x,door.z-goal.z)>25,id);
-  const start = { x:door.x+24*Math.sin(m.ry), z:door.z+24*Math.cos(m.ry) };
+  const start = { x:door.x+24*Math.sin(heading), z:door.z+24*Math.cos(heading) };
   const st = { mode:'walk', pos:start }, map = { phoneGoal:goal, mission:()=>null };
   const fly = createAutoFly(collider,heightAt);
   let dest, found, carGoal;
@@ -62,6 +81,22 @@ for (const id of sites) {
   assert.deepEqual(dest,door,id);
   assert.ok(found.ok && !found.part && !fly.on && !map.moving(),id);
   assert.ok(Math.hypot(st.pos.x-door.x,st.pos.z-door.z)<1,id);
+  if (Object.hasOwn(paving,id)) {
+    // Follow the planner's polyline over the sloped drop-off, including turns.
+    assert.ok(Math.abs(landmarks.platformAt(door.x,door.z)-m.y-paving[id][2]) < .012, id);
+    let last = landmarks.platformAt(start.x,start.z);
+    for (let i = 1; i < found.pts.length; i++) {
+      const [x,z] = found.pts[i-1], [u,v] = found.pts[i];
+      const steps = Math.ceil(Math.hypot(u-x,v-z)/.5);
+      for (let j = 1; j <= steps; j++) {
+        const p = { x:x+(u-x)*j/steps, z:z+(v-z)*j/steps };
+        const y = landmarks.platformAt(p.x,p.z);
+        assert.ok(Math.abs(y-last) < .055, id + ' missing or discontinuous paving');
+        assert.equal(collider.hits(p,.36,null),false,id + ' blocked approach');
+        last = y;
+      }
+    }
+  }
   // The same selected destination still belongs to the road network.
   st.mode = 'drive';
   await map.travel(goal);
@@ -114,4 +149,4 @@ for (const [from,to] of [[first,second],[second,first]]) {
 }
 assert.deepEqual(phoneDestination(index,null,landmarks).walkTo,first.walkTo);
 assert.equal(phoneDestination({...index,x:index.x+4},null,landmarks).walkTo,undefined);
-console.log('[PASS] Six walkable forecourts, short taxi handoff, ground arrivals and original driving pins');
+console.log('[PASS]',sites.length,'walkable forecourts, short taxi handoff, ground arrivals and original driving pins');

@@ -8,6 +8,10 @@ const aprons = {
   'goyang-kintex-1': [-.5, 143],
   'goyang-kintex-2': [93.5, 142],
   'daejeon-national-science-museum': [0, 40.5],
+  'naju-kepco': [13, 32],
+  'wonju-nhis': [-2, 40],
+  'daegu-kogas': [48, 36],
+  'jeonju-nps': [23.54, 31],
 };
 
 function entrance(p, landmarks) {
