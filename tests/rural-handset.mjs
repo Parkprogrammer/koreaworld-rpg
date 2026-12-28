@@ -1,6 +1,7 @@
 // Isolated handset replay. Intercept every request, including the first
 // page, so this checks only the on-demand graph and never contacts a server.
 import { chromium } from 'playwright';
+import { MARKET_DATA } from '../public/journey/market-data.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
@@ -110,7 +111,12 @@ try {
   assert.equal(await page.getByRole('button', { name: '납품하고 정산' }).isDisabled(), true);
 
   // Reopening the panel after travel restores the consignment.
-  const market = { lat: 36.4359, lon: 129.0571 };
+  // The former marker is outside the delivery radius. The published market
+  // pin must work even after a reload, independently of the rural route code.
+  await open({ lat: 36.4359, lon: 129.0571 }, 'ko');
+  assert.equal(await page.getByRole('button', { name: '납품하고 정산' }).isDisabled(), true);
+  const [, , lat, lon] = MARKET_DATA.markets.find(([name]) => name === '청송시장');
+  const market = { lat, lon };
   await open(market, 'ko');
   await tap('납품하고 정산');
   await page.waitForFunction(() => window.receipt);
