@@ -41,8 +41,13 @@ for (const { hero, demY, meta, treeClear, i18n } of entries) {
   assert.ok(Math.abs(stats.max[1] * scale + (meta.yOff ?? 0) - hero.h) < .1, `${id}: height ${hero.h}, model ${stats.max[1] * scale + (meta.yOff ?? 0)}`);
   assert.ok(stats.min[1] * scale + (meta.yOff ?? 0) < -.4, `${id}: bury the base`);
   assert.ok(Array.isArray(meta.coll) && meta.coll.length, `${id}: collision`);
-  for (const box of meta.coll) if (Array.isArray(box)) assert.ok(box[0] < box[1] && box[2] < box[3] && box[4] > stats.min[1] * scale + (meta.yOff ?? 0) // steps down a slope end below the anchor
-    && box[0] > stats.min[0] - 1 && box[1] < stats.max[0] + 1 && box[2] > stats.min[2] - 1 && box[3] < stats.max[2] + 1, `${id}: collision box ${box}`);
+  for (const box of meta.coll) if (Array.isArray(box)) {
+    assert.ok(box[0] < box[1] && box[2] < box[3] && box[4] > stats.min[1] * scale + (meta.yOff ?? 0), `${id}: collision box ${box}`); // steps down a slope end below the anchor
+    // A sixth number is the box's own turn in place of the landmark's (src/landmarks/index.js). Bring its corners into the model's axes.
+    const a = (box[5] ?? meta.ry ?? 0) - (meta.ry ?? 0), c = Math.cos(a), n = Math.sin(a);
+    for (const u of [box[0], box[1]]) for (const v of [box[2], box[3]]) { const x = u * c + v * n, z = v * c - u * n;
+      assert.ok(x > stats.min[0] - 1 && x < stats.max[0] + 1 && z > stats.min[2] - 1 && z < stats.max[2] + 1, `${id}: collision box ${box}`); }
+  }
   // Sites still on a shared archetype keep 250 m to their neighbours.
   for (const other of world.heroLandmarks) if (other.id !== id && live.get(other.id)?.glb?.includes('/shared-kr-'))
     assert.ok(metres(hero, other) >= 250, `${id}: ${metres(hero, other).toFixed()} m from ${other.id}`);
