@@ -36,7 +36,7 @@ export default function build(THREE, C, parent, waterMat, night, time) {
     add(i => { const c = tint(COL.wall, Mn(1, (top(i) - base(i) - .15) / 10), sg > 0 ? 0 : 1); return [[sg * (hw(i) - .06), top(i) + .25, top(i) - base(i) - .15, c], [sg * hw(i), base(i) + .4, 0, c]]; }, 1, top0);
     if (under.length) { const rest = [...mouth]; let s = -1; for (const [a, b] of under) { if (a > s) rest.push([Mx(0, s), a]); s = b; } rest.push([s, 1e9]); add(i => { const y = top(i) - .35, c = tint(COL.wall, Mn(1, (y - base(i) + .4) / 10), sg > 0 ? 0 : 1); return [[sg * (hw(i) - .06), y, y - base(i) - .4, c], [sg * hw(i), base(i) + .4, 0, c]]; }, 1, rest); } // 석축 벽
     const gap = C.gaps.filter(m => m[2] === sg), dry = f => add(f, gap.length, gap); // the path and the bank stop where a tributary runs in
-    const floor = D.at && sg < 0 ? tint(COL.walk, COL.walk[0], 0) : COL.walk; // no green: the bank with the red cycle path
+    const floor = D.at && sg > 0 ? tint(COL.walk, COL.walk[0], 0) : COL.walk; // no green: the west bank (sg 1, the stream runs south) with the red path
     dry(i => [[sg * hw(i), base(i) + .4, 0, floor], [sg * (hw(i) - wk(i)), base(i) + .4, wk(i), floor]]);                    // 산책로
     if (D.gw) dry(i => [[sg * (hw(i) - wk(i)), base(i) + KERB + .02, 0, COL.bank], [sg * (hw(i) - gw(i)), base(i) + KERB + .02, .02, COL.bank]]); // 길과 물가 사이 풀밭
     dry(i => [[sg * (hw(i) - gw(i)), base(i) + (i * st < SILL ? .4 : KERB + .02), 0, COL.bank], [sg * (hw(i) - gw(i) - w[i]), base(i) + BED, 1, COL.bank]]); // 물가 둔덕

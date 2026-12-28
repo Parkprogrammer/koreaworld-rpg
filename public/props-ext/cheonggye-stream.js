@@ -12,6 +12,7 @@
 //   scripts/lib/cheonggye-street.mjs. The place of the tracks is surveyed; their colour, lines and symbols are estimates.
 // Textures: scripts/textures/build-cheonggye.mjs (drawn, no photographs). Loaded by sign-extras.js, follows the player by itself.
 import { fold, reeds } from './brook-mesh.js';
+import { arch, edges, mouth } from './stream-mouth.js';
 import { bareAt, foliageAt } from '../lib/tree-season.js';
 const { floor, min, max, sin, cos, abs, hypot, PI, round } = Math;
 
@@ -31,8 +32,8 @@ export const riffleAt = k => k * RIFFLE + 9 * sin(k * 2.399);
 export const ART = [{ id: 'procession', a: 396, b: 588, y0: .75, y1: 3.15, north: true }, { id: 'culture', a: 2692, b: 2750, y0: .7, y1: 3.2, north: true }, { id: 'saekdong', a: 2797, b: 2815, y0: .9, y1: 2.4, north: true }, { id: 'wishes', a: 4165, b: 4215, y0: .6, y1: 2.8, north: false }];
 // Three kinds of stone facing, as the city names them (Gwanggyo stone, castle stone, embankment stone); where one gives way to the next is an estimate.
 export const REACH = [2100, 4032];
-// Three piers of the old elevated road left standing (존치교각) between Biudanggyo and Muhakgyo; the exact metres and sizes are estimates.
-export const PIERS = [4440, 4490, 4540];
+// Three piers of the old elevated road left standing (존치교각) just below the mouth of Seongbukcheon, the last one without its head (photograph of a walker, December 2026); the exact metres and sizes are estimates.
+export const PIERS = [4465, 4487, 4508], SIDE = -3;
 const F1 = v => v.toFixed(3), IN = (k, m = 0) => `p.x>${F1(ART[k].a - m)}&&p.x<${F1(ART[k].b + m)}&&y>${F1(ART[k].y0 - m)}&&y<${F1(ART[k].y1 + m)}`;
 
 const VARY = 'varying vec3 cgP;varying vec3 cgC;varying vec3 cgW;\n';
@@ -282,7 +283,21 @@ const WATER = `#include <color_fragment>
   totalCg=cgWall*vec3(1.,.66,.36)*uCgNight*4.*exp(-lamp*lamp*.26)*exp(-abs(y-.35)*.95)*cgFres*(1.-foam);
 }`;
 // Seongbukcheon: reeds are part of the stone mesh (brook-mesh.js), kind 9, uv in the plant sheet, red the shade
-const REEDS = `else if(cgK>8.5){
+// Kind 10 is the ford and the steel arches where Seongbukcheon ends (stream-mouth.js), 9 the reeds
+const REEDS = `else if(cgK>9.5){
+    float m=floor(vColor.g*4.+.5),t=texture2D(tCg,cgW.xz*.8+cgW.y*.7).r,lit=.9;
+    if(m<.5){c=vec3(.33,.108,.045)*vColor.r*1.275*(.8+.4*big.y);cgRough=.5;} // steel painted orange
+    else if(m<1.5){c=vec3(.165,.152,.126)*vColor.r*1.275*(.62+.55*t)*(.8+.5*big.x);c*=1.-.35*mid*(1.-smoothstep(.006,.014+px,abs(fract(p.y/3.+.5)-.5)*3.));} // concrete
+    else if(m<2.5){ // round stones: the nearest of nine
+      vec2 g=p*vec2(3.3,2.6),id=floor(g),f=g-id,o=vec2(0.),v=vec2(0.);float a=9.,b=9.;
+      for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 q=vec2(float(i),float(j)),r=q+.5+.6*(vec2(cgH(id+q),cgH(id+q+37.))-.5)-f;float d=dot(r,r);if(d<a){b=a;a=d;o=id+q;v=r;}else if(d<b)b=d;}
+      float gap=sqrt(b)-sqrt(a),dome=smoothstep(.0,.17,gap)*(1.-.75*smoothstep(.3,.75,sqrt(a)));c=mix(vec3(.15,.138,.112),vec3(.31,.288,.245),cgH(o+5.))*vColor.r*1.275*(.7+.45*t)*mix(.66,mix(.2,1.1,dome),midX*midY);
+      cgTilt.xy=v*-1.1*midX*midY;
+    }
+    else{c=vec3(.42,.43,.42)*vColor.r;lit=.7;if(vColor.r>.9){cgGlow=vec3(1.,.93,.78)*uCgNight*3.;lit=0.;}} // posts, cloth, lamps
+    if(lit>0.)cgGlow=c*vec3(1.,.72,.42)*uCgNight*lit;
+  }
+  else if(cgK>8.5){
     vec4 q=texture2D(tCgPlant,cgP.xy);float soft=max(fwidth(cgP.x)*576.,fwidth(cgP.y)*288.);
     if(q.a*(1.+.22*clamp(soft-1.,0.,5.))<.42)discard;
     float l=dot(q.rgb,vec3(.3,.6,.1));
@@ -297,15 +312,15 @@ export const outOfSight = (was, d, up) => was ? d > 165 && up < 14 : d > 195 && 
 export function skins(THREE, C, U) {
   const swap = (s, list, k) => { for (const [a, b] of list) s[k] = s[k].replace(a, b); };
   const vert = c => [VERT[0], ['#include <begin_vertex>', VERT[1][1] + `\ncgP=vec3(uv,0.);${c}`]];
-  const { mat, flow } = C, brook = !!C.at, stone = brook ? STONE.replace('else{ // dressed stone', REEDS).replace('cgK>6.5&&cgK<7.5?0.:1.', 'cgK>6.5&&cgK<7.5||cgK>8.5?0.:1.') : STONE;
+  const { mat, flow } = C, brook = !!C.at, stone = brook ? STONE.replace('else{ // dressed stone', REEDS).replace('cgK>6.5&&cgK<7.5?0.:1.', 'cgK>6.5&&cgK<9.5&&(cgK<7.5||cgK>8.5)||cgK>9.5&&abs(vColor.g*4.-1.5)>1.?0.:1.') : STONE;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
-    swap(s, vert(brook ? 'if(color.a*12.75>8.5){float sw=(sin(uCgTime*1.4+position.x*.31+position.z*.23)+.45*sin(uCgTime*3.3+position.x*1.9))*.1*uv.y*uv.y;transformed.x+=sw;transformed.z+=sw*.6;}' : ''), 'vertexShader');
+    swap(s, vert(brook ? 'if(color.a*12.75>8.5&&color.a*12.75<9.5){float sw=(sin(uCgTime*1.4+position.x*.31+position.z*.23)+.45*sin(uCgTime*3.3+position.x*1.9))*.1*uv.y*uv.y;transformed.x+=sw;transformed.z+=sw*.6;}' : ''), 'vertexShader');
     if (brook) swap(s, [['#include <common>', '#include <common>\nuniform float uCgTime;']], 'vertexShader');
     swap(s, [['#include <common>', '#include <common>\n' + HEAD + PROC + (brook ? 'uniform sampler2D tCgPlant;\n' : '')], ['#include <color_fragment>', stone], ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=cgRough;'], ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=cgMetal;'],
-      ['#include <normal_fragment_maps>', brook ? TILT.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(cgK>8.5)normal*=faceDirection;') : TILT], ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=cgGlow;']], 'fragmentShader');
+      ['#include <normal_fragment_maps>', brook ? TILT.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(cgK>8.5&&cgK<9.5)normal*=faceDirection;') : TILT], ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=cgGlow;']], 'fragmentShader');
   };
-  mat.customProgramCacheKey = () => brook ? 'cgc-stone-brook-3' : 'cgc-stone-2';
+  mat.customProgramCacheKey = () => brook ? 'cgc-stone-brook-4' : 'cgc-stone-2';
   flow.color.setRGB(1, 1, 1); flow.vertexColors = true; flow.roughness = .07; flow.name = 'stream-water';
   flow.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
@@ -426,7 +441,7 @@ export function solids(C, k, far = false) {
     }
   }
   // railings along the bridge decks
-  if (!far) for (const line of deckEdges(C, k)) for (let i = 1; i < line.length; i++) { const A = line[i - 1], B = line[i], up = (p, h) => [p[0], p[1] + h, p[2]]; for (const h of [.55, 1.1]) bar(out, up(A, h), up(B, h), h > .8 ? .036 : .02); for (let j = 0, n = max(1, round(hypot(B[0] - A[0], B[2] - A[2]) / 2.5)); j < n + (i === line.length - 1); j++) { const p = [0, 1, 2].map(c => A[c] + (B[c] - A[c]) * j / n); bar(out, p, up(p, 1.1), .03); } }
+  if (!far) for (const line of deckEdges(C, k)) for (let i = 1; i < line.length; i++) { const A = line[i - 1], B = line[i], up = (p, h) => [p[0], p[1] + h, p[2]], paint = C.D.ford && s0 >= 3600 ? [8, 45] : []; for (const h of [.55, 1.1]) bar(out, up(A, h), up(B, h), h > .8 ? .036 : .02, ...paint); for (let j = 0, n = max(1, round(hypot(B[0] - A[0], B[2] - A[2]) / 2.5)); j < n + (i === line.length - 1); j++) { const p = [0, 1, 2].map(c => A[c] + (B[c] - A[c]) * j / n); bar(out, p, up(p, 1.1), .03, ...paint); } }
   if (head) return out;
   // rocks across a riffle
   for (let j = floor(s0 / RIFFLE) - 1; j <= s1 / RIFFLE + 1; j++) {
@@ -435,7 +450,7 @@ export function solids(C, k, far = false) {
     for (let o = r, i = 0; o < l; i++) { const w = .2 + .22 * hash(j, i, 3), d = .8 * (hash(j, i, 4) - .5); if (hash(j, i, 6) < (C.at && s > 2900 ? .4 : .82)) boulder(out, P.x + P.nx * o + P.nz * d, P.y + C.BED, P.z + P.nz * o - P.nx * d, w, .3 + .2 * hash(j, i, 5), j * 53 + i, P.y + .12); o += w * 1.7 + .5 * hash(j, i, 7); }
   }
   // stepping stones: square granite blocks from kerb to kerb
-  for (const s of C.rows) if (s >= s0 && s < s1) {
+  for (const s of C.rows) if (s >= s0 && s < s1 && !(C.D.ford && s > C.D.ford[0])) {
     const P = at(C, s), l = P.hw[0] - walkAt(C, s, 0), r = -(P.hw[1] - walkAt(C, s, 1)), n = max(3, round((l - r) / 1.02)), w = (l - r) / n;
     for (let i = 0; i < n; i++) { const o = r + (i + .5) * w, a = .04 * (hash(i, floor(s), 1) - .5); box(out, P, a - .42, a + .42, o - w * .42, o + w * .42, P.y - .25, P.y + .4 + .03 * hash(i, floor(s), 2), 8, 1.12, 31, .37 * i); }
   }
@@ -468,6 +483,9 @@ export function solids(C, k, far = false) {
   return out;
 }
 
+/** The last bridge of Seongbukcheon and the ford under it, for a viewer at s metres. Pure. */
+export const ford = (C, s) => C.D.ford && abs(s - C.D.ford[0]) < 400 ? mouth(C, sink(C.at), { at, box, boulder, hash }, abs(s - C.D.ford[0]) < 90) : sink(C.at);
+
 /** Round stems of the trees beside the stream near s metres (stream-trees.js draws the crowns), up to the fork. Pure. */
 export function stems(C, list, s) {
   const out = sink(C.at), P = at(C, s);
@@ -483,10 +501,10 @@ export function stems(C, list, s) {
 export function piers(C) {
   const out = sink();
   for (const [i, s] of piersOf(C).entries()) {
-    const P = at(C, s), y = P.y + C.BED, top = y + 8.1, w = 5.6, d = .95, X = (a, b) => P.x + P.nz * a + P.nx * b, Z = (a, b) => P.z - P.nx * a + P.nz * b;
-    box(out, P, -1.7, 1.7, -1.9, 1.9, y - .3, y + 1.1, 8, .8, 31, i * .3); box(out, P, -d, d, -1.35, 1.35, y + 1.1, top - 1.5, 8, .84, 30, i * .3);
+    const Q = at(C, s), P = { ...Q, x: Q.x + Q.nx * SIDE, z: Q.z + Q.nz * SIDE }, y = P.y + C.BED, top = y + 11, w = 6.7, d = .95, X = (a, b) => P.x + P.nz * a + P.nx * b, Z = (a, b) => P.z - P.nx * a + P.nz * b;
+    box(out, P, -1.6, 1.6, -1.6, 1.6, y - .3, y + 1.5, 8, .5, 31, i * .3); box(out, P, -d, d, -1.05, 1.05, y + 1.5, i > 1 ? y + 6 : top - 1.9, 8, i > 1 ? 1.05 : .84, i > 1 ? 31 : 30, i * .3); if (i > 1) continue;
     // the head: a deep middle that thins towards both ends, where the beams were cut
-    const line = [[-w, top], [w - .5 * i, top], [w - .3 - .5 * i, top - .62], [1.7, top - 1.6], [-1.7, top - 1.6], [-w + .4, top - .7]], flat = (n, a) => { const o = out.n; for (const [b, v] of line) out.put(X(a, b), v, Z(a, b), P.nz * n, 0, -P.nx * n, i * .3, 0, 165, 8); for (let k = 1; k < 5; k++) out.idx.push(o, ...(n > 0 ? [o + k + 1, o + k] : [o + k, o + k + 1])); };
+    const line = [[-w, top], [w - .8 * i, top + .15], [w - .3 - 1.2 * i, top - .8], [1.5, top - 2.3], [-1.5, top - 2.3], [-w + .3, top - .85]], flat = (n, a) => { const o = out.n; for (const [b, v] of line) out.put(X(a, b), v, Z(a, b), P.nz * n, 0, -P.nx * n, i * .3, 0, 165, 8); for (let k = 1; k < 5; k++) out.idx.push(o, ...(n > 0 ? [o + k + 1, o + k] : [o + k, o + k + 1])); };
     flat(1, d); flat(-1, -d);
     for (let k = 0; k < 6; k++) { const [b0, y0] = line[k], [b1, y1] = line[(k + 1) % 6], l = hypot(b1 - b0, y1 - y0), nb = -(y1 - y0) / l, ny = (b1 - b0) / l, o = out.n; for (const a of [-d, d]) for (const [b, v] of [[b0, y0], [b1, y1]]) out.put(X(a, b), v, Z(a, b), P.nx * nb, ny, P.nz * nb, i * .3, 0, ny > 0 ? 170 : 120, 8); out.idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
   }
@@ -515,7 +533,9 @@ export function barriers(C, k) {
   }
   // both edges of the bridge decks, only at the height of the deck: people walk below
   for (const line of deckEdges(C, k)) for (let i = 1; i < line.length; i++) { const [x0, y0, z0] = line[i - 1], [x1, y1, z1] = line[i], l = hypot(x1 - x0, z1 - z0) || 1, u = (x1 - x0) / l, v = (z1 - z0) / l, w = .14, pts = [x0 - u * .05 - v * w, z0 - v * .05 + u * w, x1 + u * .05 - v * w, z1 + v * .05 + u * w, x1 + u * .05 + v * w, z1 + v * .05 - u * w, x0 - u * .05 + v * w, z0 - v * .05 - u * w], X = [0, 2, 4, 6].map(i => pts[i]), Z = [1, 3, 5, 7].map(i => pts[i]); out.push({ pts: new Float32Array(pts), x0: min(...X), x1: max(...X), z0: min(...Z), z1: max(...Z), low: min(y0, y1) - .6, top: max(y0, y1) + 1.35, spark: 0 }); }
-  for (const s of piersOf(C)) if (s >= s0 && s < s1) quad(s - 1.7, s + 1.7, (R, e) => e ? 1.9 : -1.9, -1e9, at(C, s).y + 7);
+  for (const s of piersOf(C)) if (s >= s0 && s < s1) quad(s - 1.6, s + 1.6, (R, e) => SIDE + (e ? 1.6 : -1.6), -1e9, at(C, s).y + 5.5);
+  // the feet of the two arches at the mouth of Seongbukcheon, as high as a person
+  if (C.D.ford && k === floor(C.D.ford[0] / PIECE)) for (const e of edges(C)) { const { point } = arch(C, e, at); for (const [u, v] of [[-1, -.88], [.88, 1]]) { const p = [point(u, .1), point(v, .1), point(v, .8), point(u, .8)], X = p.map(q => q[0]), Z = p.map(q => q[2]); out.push({ pts: new Float32Array(p.flatMap(q => [q[0], q[2]])), x0: min(...X), x1: max(...X), z0: min(...Z), z1: max(...Z), low: -1e9, top: p[0][1] + 2.2, spark: 0 }); } }
   return out;
 }
 
@@ -609,7 +629,7 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
       const all = []; for (let k = a; k <= b; k++) { const away = abs((k + .5) * PIECE - s); for (const p of plant.get(k)) if (away < RANGE * .5 || p[8] < .6) all.push([away, p]); }
       all.sort((p, r) => p[1][8] * (.35 + p[0] / RANGE) - r[1][8] * (.35 + r[0] / RANGE)); yield;
       const R = reeds(all.slice(0, CAP_AT), RANGE); yield;
-      tub.set(s, [...list, stems(C, stood = scene.userData.streamTrees || [], s), R]); bare = false; api.stats = { triangles: tub.triangles, plants: min(CAP_AT, all.length), solids: ni / 3 }; return;
+      tub.set(s, [...list, ford(C, s), stems(C, stood = scene.userData.streamTrees || [], s), R]); bare = false; api.stats = { triangles: tub.triangles, plants: min(CAP_AT, all.length), solids: ni / 3 }; return;
     }
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uv = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let o = 0, q = 0;
     for (const v of list) { pos.set(v.pos, o * 3); uv.set(v.uv, o * 2); col.set(v.col, o * 4); for (let i = 0; i < v.n; i++) for (let c = 0; c < 3; c++) nor[(o + i) * 4 + c] = v.nor[i * 3 + c] * 127; for (let i = 0; i < v.idx.length; i++) idx[q++] = v.idx[i] + o; o += v.n; }

@@ -126,6 +126,8 @@ export function cgcFloorAt(x, z, under) {
   }
   if (q.s < SILL) return y + .1;
   const gw = gwAt(q.i, q.t, sg > 0 ? 0 : 1); if (o < wk + gw) return y + KERB;
+  // ford [바닥판 시작, 돌비탈 시작, 비탈 끝, 바닥판 높이, 징검다리 반폭]: 성북천 끝 다리 밑 (public/props-ext/stream-mouth.js)
+  const F = D.ford; if (F && q.s > F[0] && q.s < F[2] && o > wk) { for (const r of rows) if (Ma(q.s - r) < F[4]) return y + .52; return y + (q.s < F[1] ? F[3] : F[3] - (F[3] - BED) * (q.s - F[1]) / (F[2] - F[1])); }
   for (const r of rows) if (Ma(q.s - r) < .45) return y + .42;
   const w = bk[sg > 0 ? 0 : 1], b = w[q.i] + (w[q.i + 1] - w[q.i]) * q.t, f = (o - wk - gw) / b;
   return y + (f < 1 ? KERB + (BED - KERB) * f : BED);
