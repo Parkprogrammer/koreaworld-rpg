@@ -151,9 +151,9 @@ export function openBusDirectory(options,onward) {
     label(province,'환승 지점 기준 지역');
     bar.style.flexWrap = 'wrap';
     element('small',bar,tr('대표 노선')+' / '+tr('가까운 순'));
-    const toggle = button(bar,tr('관광지·마을 보기'),()=>{
+    const toggle = button(bar,tr('관광지와 마을 보기'),()=>{
       touring = !touring;
-      toggle.textContent = tr(touring ? '기본 노선 보기' : '관광지·마을 보기');
+      toggle.textContent = tr(touring ? '기본 노선 보기' : '관광지와 마을 보기');
       refresh();
     });
     toggle.dataset.tour = '';
