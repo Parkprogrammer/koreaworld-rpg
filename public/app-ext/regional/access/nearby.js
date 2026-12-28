@@ -8,7 +8,7 @@ import { copyStop, RADII } from './plan.js';
 export const categories = [
   'bus', 'attraction', 'traditional', 'touristinfo', 'village', 'forest', 'library', 'market', 'bookstore', 'park', 'museum', 'sport', 'civic', 'temple', 'heritage',
   'waterfall', 'mountain', 'island', 'lighthouse', 'school', 'pharmacy', 'clinic', 'rail', 'monument', 'tree', 'fishery', 'restroom',
-  'board', 'machinery', 'hamlet', 'mill', 'fuel', 'grocer'
+  'board', 'machinery', 'hamlet', 'mill', 'fuel', 'grocer', 'homestay', 'garage'
 ];
 
 // A page of the nearest stops can be full even in a small village.

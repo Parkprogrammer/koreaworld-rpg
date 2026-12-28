@@ -318,7 +318,7 @@ for (const f of walk('public/app-ext')) {
       'access/rail-pairs.js': ['../lookup.js', './rail-data.js', './link-pairs.js'],
       'access/link-guide.js': ['./coach-data.js', './link-pairs.js', './view.js', './plan.js'],
       'access/link-pairs.js': ['./plan.js'],
-      'access/current.js': ['./nearby.js', './plan.js', './view.js'],
+      'access/current.js': ['../lookup.js', '../indexing.js', './nearby.js', './plan.js', './view.js'],
       'access/editor.js': ['./plan.js', './trip.js', './view.js'],
       'access/trip.js': ['./plan.js'],
       'access/coach.js': ['./coach-data.js', './view.js', './plan.js'],
