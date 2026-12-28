@@ -54,43 +54,8 @@ function turned(b, cx, cz, a, fn) {
     k.pos[j] = x + cx; k.pos[j + 2] = z + cz; k.norm[j] = n; k.norm[j + 2] = m; } });
 }
 
-// Chungbuk Provincial Office main building, 1937: a long three storey block in orange brown brick tile, separate windows in dark
-// frames, a taller centre with five window slots and a pale granite porch.
-sites['civic-chungbuk-office'] = async () => {
-  const b = builder(21), tile = '#a8733f', granite = '#c3c4c1', shade = '#7f552e', glass = '#3a4f63', dark = '#33302d', panel = '#6d6d70', cope = '#e6e7e4', blue = '#3f74b4', fh = 4.4, top = 14;
-  const out = [[-42, 10.4], [-42, -6.4], [-26.2, -6.4], [-26.2, 1.4], [-9.1, 1.4], [-9.1, -6.7], [2.4, -6.7], [2.4, -.2], [32, -.2], [32, -3.4], [39.6, -3.4], [39.6, 10.4]];
-  prism(b, out, -4, .5, '#8f867a', { top: false });
-  prism(b, inset(out, -.08), .5, top, tile, { roofHex: blue }); parapet(b, inset(out, .1), top, .8, tile, { t: .7, copeHex: cope });
-  // One window: reveal, dark frame with a mullion and a transom, thin sill.
-  const win = (f, u, y, w = 1.8, h = 2.4, d = 0) => { rib(b, f, u - .1, u + w + .1, y - .14, y, 0, .12, shade, { ends: false, under: false }); pane(b, f, u - .07, u + w + .07, y, y + h, d + .03, dark);
-    for (const k of [0, 1]) pane(b, f, u + .05 + k * (w / 2), u + w / 2 - .05 + k * w / 2, y + .08, y + h * .64, d + .07, glass, b.rng() < .3 ? LIT : GLASS), pane(b, f, u + .05 + k * (w / 2), u + w / 2 - .05 + k * w / 2, y + h * .7, y + h - .08, d + .07, glass, GLASS); };
-  for (const [p, q, n, m] of [[[39.7, 10.48], [6.6, 10.48], 9, 1], [[-9.6, 10.48], [-42.1, 10.48], 8, 1]]) { const f = wallFrame(p, q), w = (f.L - m) / n; for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) win(f, m / 2 + w * (i + .5) - .9, 1.1 + k * fh); rib(b, f, 0, f.L, top + .5, top + .8, 0, .2, cope, { ends: false }); }
-  for (let i = 0; i < out.length - 1; i++) { const p = out[i], q = out[i + 1], s = inset(out, -.08), a = s[i], c = s[i + 1]; if (hypot(p[0] - q[0], p[1] - q[1]) < 5) continue; windows(b, a, c, { y0: 0, floors: 3, fh, bay: 4, sill: 1.1, head: .9, gap: 2.1, margin: .6, glass, frame: dark, sillHex: shade, lit: .3 }); }
-  // Stair tower between the rear wings.
-  box(b, 26.4, 31.8, -3, 15, -6.6, 0, tile, { roofHex: '#d9dad6' }); windows(b, [31.8, -6.6], [26.4, -6.6], { y0: 1.5, floors: 3, fh, bay: 2.4, glass, frame: dark, sillHex: shade });
-  // Centre bay: taller and a little in front, five slots of window and grey panel from the first floor up.
-  const c = [-9.4, 6.2, -2, 11.6], cx = -1.6, f = wallFrame([c[1], 11.6], [c[0], 11.6]), U = x => f.L / 2 - x;
-  box(b, c[0], c[1], -3, 17.1, c[2], c[3], tile, { roofHex: blue }); parapet(b, rect(...c), 17.1, .8, tile, { t: .6, copeHex: cope }); rib(b, f, -.15, f.L + .15, 17.65, 17.95, 0, .25, cope);
-  for (let i = -2; i <= 2; i++) { const u = U(i * 2.8) - .68, w = 1.36;
-    rib(b, f, u - .12, u, 5.5, 15.2, 0, .1, shade, { under: false }); rib(b, f, u + w, u + w + .12, 5.5, 15.2, 0, .1, shade, { under: false });
-    pane(b, f, u, u + w, 5.5, 15.2, .03, panel); win(f, u + .06, 5.6, w - .12, 2.5, .04); win(f, u + .06, 10.4, w - .12, 2.4, .04);
-    if (abs(i) === 2) win(f, u, 1.1, w, 2.8); }
-  rib(b, f, -.3, f.L + .3, 5.05, 5.4, 0, .4, cope);
-  letters(b, '충청북도', { x: cx - 5.4, y: 15.95, z: 11.62, h: .72, hex: '#f0f1ee', depth: .12 });
-  // Granite porch: two broad piers, a deep lintel, steps between them, glazed doors behind.
-  const zf = 16.8, px = 5;
-  for (const s of [-1, 1]) { const x0 = cx + (s < 0 ? -px : 3.3), x1 = cx + (s < 0 ? -3.3 : px); box(b, x0, x1, -3, 6.2, 11.6, zf, granite, { top: false }); box(b, x0 - .1, x1 + .1, -3, .7, 11.6, zf + .1, '#a9aaa7'); box(b, cx + s * 2.95 - .35, cx + s * 2.95 + .35, .5, 4.4, zf - 1.1, zf - .5, '#b3b4b1', { top: false }); }
-  box(b, cx - 3.3, cx + 3.3, 4.4, 6.2, 11.6, zf, granite, { top: false }); box(b, cx - px - .15, cx + px + .15, 6.2, 6.6, 11.6, zf + .15, '#cfd0cd');
-  box(b, cx - 2, cx + 2, 5, 5.85, zf, zf + .08, '#54342a'); letters(b, '그림책정원', { x: cx, y: 5.17, z: zf + .1, h: .5, hex: '#efe9da', depth: .04 });
-  box(b, cx - 3.3, cx + 3.3, -3, .6, 11.6, zf - .6, '#b3ab9d'); stairs(b, cx - 3.3, cx + 3.3, zf - .6, -.2, .6, '#c2b8a4');
-  pane(b, f, U(3.2), U(-3.2), .6, 4.4, .04, '#4b4d4f'); for (const x of [-2.2, 0, 2.2]) { pane(b, f, U(x + .85), U(x - .85), .65, 3.2, .1, x ? '#33414b' : '#cfc09a', x ? GLASS : LIT); pane(b, f, U(x + .85), U(x - .85), 3.35, 4.1, .1, '#33414b', GLASS); }
-  // Clipped hedge along the foot.
-  for (const [x0, x1] of [[-40, -8], [4.6, 37]]) for (let x = x0; x < x1 - 2; x += 5.4) box(b, x, x + 4.4, -2, .75, 12.2, 13.3, '#4c6b34');
-  await finishSite(b, { id: 'civic-chungbuk-office', name: '충청북도청', en: 'Chungbuk Provincial Government', gu, enGu, lat: 36.635484, lon: 127.491482, ry: .0745,
-    footprint: [[-42.6, 11.2], [-42.6, -7], [-26.2, -7], [-26.2, .8], [-9.7, .8], [-9.7, -7.3], [3, -7.3], [3, -.8], [25.8, -.8], [25.8, -7.2], [32.4, -7.2], [32.4, -4], [40.2, -4], [40.2, 11.2]],
-    coll: [[-42, -26.7, -6.4, 10.4, 14.8], [-26.7, 39.6, -.2, 10.4, 14.8], [-9.4, 6.2, -.2, 11.6, 17.9], [-9.1, 2.4, -6.7, 0, 14.8], [26.4, 39.6, -3.4, 0, 14.8], [26.4, 31.8, -6.6, -3.4, 15]],
-    notes: 'Main building of 1937, registered heritage no. 55, long rectangular plan in brick with tile facing (https://hangyo.com/mobile/article.html?no=56106 and https://theme.archives.go.kr/next/place/govLoaclAdmin.do?flag=3). Outline and heading from the mapped building; the three rear wings, blue roof and pale edges compared with satellite imagery, where the roof leans about 5 m west of the mapped foot. Fronts compared with public photographs (https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=cd4aa40a-143f-4f77-9c38-b96aba7ead9a, the building now houses a picture book library): three storeys, orange brown brick, separate dark framed windows, taller centre with five window slots, granite porch with steps, places of the two signs. Heights and bay widths are read off by proportion to the mapped width and stay estimates; back and ends, doors and hedges are estimates. No imagery or logos.' });
-};
+// Retain one registration for the old main building and its east passage.
+sites['civic-chungbuk-office'] = async () => (await import('./chungbuk-office.mjs')).buildOffice();
 
 // Cheongju National Museum, Kim Swoo-geun: long gabled concrete halls in parallel rows down the slope, big ribs across the roofs.
 sites['cheongju-national-museum'] = async () => {

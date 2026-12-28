@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3480,
-  "layer2Assets": 3375,
+  "totalAssets": 3482,
+  "layer2Assets": 3377,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -9567,17 +9567,17 @@
     {
       "path": "models/heroes/busan-national-science-museum.glb",
       "watermarkId": "models/heroes/busan-national-science-museum.glb",
-      "sha256": "0c315c179a92d54bec543a5920610564041a39aca1494f96add7209e50af7b66",
-      "bytes": 229344,
+      "sha256": "5ea4c4255e11594fa25fce90aee7ab15e10c4d94253dc45283a0716068f4a502",
+      "bytes": 455396,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 780,
-      "matchedBits": 638,
-      "matchRate": 0.817949,
-      "zScore": 17.7596,
-      "tris": 6915,
+      "geomBits": 1175,
+      "matchedBits": 956,
+      "matchRate": 0.813617,
+      "zScore": 21.5005,
+      "tris": 10019,
       "quantTransforms": [
         {
           "s": [
@@ -17367,23 +17367,23 @@
     {
       "path": "models/heroes/civic-chungbuk-office.glb",
       "watermarkId": "models/heroes/civic-chungbuk-office.glb",
-      "sha256": "c2e999ce64668f761ed1f4f748c6d01dd3c9f00d0d815d44bf24b6f9938729e4",
-      "bytes": 165464,
+      "sha256": "02f43e6ea0d473b991de1f534379b1ed0297155e74e0becc362b9372d7372cb4",
+      "bytes": 517460,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 567,
-      "matchedBits": 529,
-      "matchRate": 0.932981,
-      "zScore": 20.6201,
-      "tris": 3360,
+      "geomBits": 1292,
+      "matchedBits": 1277,
+      "matchRate": 0.98839,
+      "zScore": 35.1098,
+      "tris": 8090,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
@@ -44502,23 +44502,23 @@
     {
       "path": "models/heroes/lib-jeonju-kkotsim.glb",
       "watermarkId": "models/heroes/lib-jeonju-kkotsim.glb",
-      "sha256": "9ab93d2f818920c6c459138c36abb4413cf79cec4b2566464d1eebbd567c5b18",
-      "bytes": 204916,
+      "sha256": "59175c17a223de4df126ae793f5f0feaf1188cab00858eba6292df6f0166671b",
+      "bytes": 535932,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 784,
-      "matchedBits": 775,
-      "matchRate": 0.98852,
-      "zScore": 27.3571,
-      "tris": 6070,
+      "geomBits": 1341,
+      "matchedBits": 1284,
+      "matchRate": 0.957494,
+      "zScore": 33.5066,
+      "tris": 8844,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
