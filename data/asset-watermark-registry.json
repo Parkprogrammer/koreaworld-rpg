@@ -17454,17 +17454,17 @@
     {
       "path": "models/heroes/civic-daegu-exco.glb",
       "watermarkId": "models/heroes/civic-daegu-exco.glb",
-      "sha256": "fd8919639acf88db5c94330a9c68ff2b721d442d74a9e3f7020158f632eb1f69",
-      "bytes": 325796,
+      "sha256": "f9599043b02317e876a650e0c13b62c5a39ee37bf02ac1920e53074bc925cf6c",
+      "bytes": 557856,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1607,
-      "matchedBits": 1442,
-      "matchRate": 0.897324,
-      "zScore": 31.8554,
-      "tris": 9373,
+      "geomBits": 2162,
+      "matchedBits": 1909,
+      "matchRate": 0.882979,
+      "zScore": 35.615,
+      "tris": 12765,
       "quantTransforms": [
         {
           "s": [

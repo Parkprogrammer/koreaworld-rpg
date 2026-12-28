@@ -38,6 +38,11 @@ for (const [id, [file, fn]] of Object.entries(MODELS)) {
   if (only.length && !only.includes(id)) continue;
   const m = await import(`./lib/daegu/${file}.mjs`);
   const L = m[fn]();
+  if (id === 'civic-daegu-exco') {
+    const {writeExco} = await import('./lib/daegu/exco-porch.mjs');
+    console.log(JSON.stringify(await writeExco(L)));
+    continue;
+  }
   // The old town centre holds many models in one view: glass goes into the wall call.
   if (id === 'daegu-gyesan-cathedral') L.b.flat = true;
   console.log(JSON.stringify(await exportLeveled(L, id)));
