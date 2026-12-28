@@ -14,8 +14,9 @@ function pick(key, length) {
 
 // Search pins and road-snapped boarding points can differ by a few metres.
 // Preserve an existing bus stop only when the name agrees as well.
+const SNAP = 15;
 const endpoint = (stop, pin) => pin[0] === stop[0] &&
-  pin[1].split(',')[0] === '버스 정류장' && separation(pin, stop) <= 15 ? pin : stop;
+  pin[1].split(',')[0] === '버스 정류장' && separation(pin, stop) <= SNAP ? pin : stop;
 
 function insert(stops, leg, ride) {
   return insertRide(stops, leg, [
@@ -27,6 +28,7 @@ function lastSlot(stops, leg) {
   if (stops.length !== MAX_STOPS - 1) return;
   const start = stops[leg], end = stops[leg + 1];
   return ride => {
+    if (ride.start > SNAP && ride.end > SNAP) return false;
     // Identical coordinates are already skipped by insertRide. For
     // offset pins, check the boarding label before building an itinerary.
     if (ride.start && ride.end && endpoint(ride.from, start) !== start &&

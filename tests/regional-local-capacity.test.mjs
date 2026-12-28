@@ -74,6 +74,16 @@ test('honor the 15 m pin tolerance and avoid displacing usable or full lists', a
   assert.deepEqual(await list(stops), [...original.slice(0,11), 'nearest valid']);
   const saved = (await search(stops)).access.rides[11].to;
   assert.equal((await list([saved, ...stops.slice(1)])).at(-1), 'valid');
+  // A two-metre displacement along one axis is a repeat. A diagonal
+  // displacement of that size on each axis is outside the repeat radius.
+  const offset = (dx, dz) => [saved[0], saved[1], 'p', saved[3]+dx, saved[4]+dz];
+  assert.equal((await list([offset(2,0), ...stops.slice(1)])).at(-1), 'valid');
+  assert.equal((await list([offset(2,2), ...stops.slice(1)])).at(-1), 'nearest valid');
+  // Reject malformed and repeated stops on unrelated legs just as the
+  // actual insertion does, while still allowing timetable browsing.
+  for (const bad of [pin('bad', NaN, 0), pin('<bad>', 0, 0), stops[3]]) {
+    assert.deepEqual(await list([bad, ...stops.slice(1)]), original);
+  }
   assert.deepEqual(await list(stops.slice(0,3)), original);
   assert.deepEqual(await list([...stops, pin('full',900,900)]), original);
   add('already fits', 1600, 'A', 6399);
