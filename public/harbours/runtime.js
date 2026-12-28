@@ -61,7 +61,7 @@ export function createHarbours({ THREE, scene, boats }) {
   for (const l of lines) for (const e of [0, 1]) {
     const id = e ? l.b : l.a, p = PORTS[id], K = KIND[p.ship || 'ferry'], i = p.ship ? -1 : boats.find(p.at[0], p.at[1]); if (i < 0 && !p.ship) { console.warn('[harbours] no berth', id); continue; }
     const w = l.ways[e], q = [w.f, w.f + PI].find(a => { const s = w.at(w.T * 0.02 + 6), dx = s.x - p.at[0], dz = s.z - p.at[1]; return dx * cos(a) - dz * sin(a) < 0; });
-    ports.push({ id, l, e, i, K, ...p, yaw: q, f: w.f, ok: null, quay: null, hold: [], sig: '', wait: 0 });
+    ports.push({ id, l, e, i, K, ...p, ticket: null, yaw: q, f: w.f, ok: null, quay: null, hold: [], sig: '', wait: 0 });
   }
   const other = P => ports.find(q => q.l === P.l && q.e !== P.e);
   // the ship of a harbour: a place of port-boats.js, or the one cruise ship, which stands at the harbour nearest to the player
@@ -140,8 +140,18 @@ export function createHarbours({ THREE, scene, boats }) {
   }
 
   // ── tickets ──
-  let ticket = null, busy = false; // { l, e, n }: good for sailing n and later ones from that end
-  const has = P => !!ticket && ticket.l === P.l && ticket.e === P.e;
+  // Each departure keeps at most one unused fare, including later sailings.
+  // Keep the single-ticket diagnostic for clients that inspect the last sale.
+  let ticket = null, busy = false;
+  const has = P => P.ticket != null;
+  function issue(P) {
+    ticket = P.ticket = { l: P.l, e: P.e };
+  }
+  function consume(P) {
+    const used = P.ticket;
+    P.ticket = null;
+    if (used && ticket === used) ticket = ports.find(has)?.ticket ?? null;
+  }
   const say = (s, o) => G()?.toast?.(tr(s, o)) ?? null;
   async function pay(n, what = '여객선 승선권', current) {
     const q = await G()?.ensureQuests?.().catch(() => null);
@@ -161,7 +171,7 @@ export function createHarbours({ THREE, scene, boats }) {
   async function buy(P) {
     const st = now(P.l); if (busy) return; if (!goes(P.l, st)) { say(why()); return; }
     if (has(P)) { say(st.open ? '승선권이 있어요. 문을 지나 승선 다리로 배에 타세요.' : '승선권이 있어요. 배가 들어오면 타는 곳 문이 열려요.'); return; }
-    busy = true; const F = fareOf(P), to = nm(other(P)); try { if (await pay(F.won)) { ticket = { l: P.l, e: P.e }; if (F.who) say('{to} 승선권을 샀어요. {who} 요금 {n}원이에요.', { to, who: tr(WHO[F.who]), n: won(F.won) }); else say('{to} 승선권을 샀어요. 타는 곳에서 배에 타세요.', { to }); } } finally { busy = false; }
+    busy = true; const F = fareOf(P), to = nm(other(P)); try { if (await pay(F.won)) { issue(P); if (F.who) say('{to} 승선권을 샀어요. {who} 요금 {n}원이에요.', { to, who: tr(WHO[F.who]), n: won(F.won) }); else say('{to} 승선권을 샀어요. 타는 곳에서 배에 타세요.', { to }); } } finally { busy = false; }
   }
 
   // ── on board ──
@@ -174,7 +184,7 @@ export function createHarbours({ THREE, scene, boats }) {
   function cut(P, from, ashore) {
     const to = other(P), S0 = G().st, h = P.l.min / 60 | 0, m = P.l.min % 60;
     const dx = S0.pos.x - from.x, dz = S0.pos.z - from.z, s = sin(from.yaw), c = cos(from.yaw);
-    jump = { to, sailing: ride.n, y: S0.pos.y, a: dx * s + dz * c, b: dx * c - dz * s, yaw: from.yaw, t: 0, ashore, done: false };
+    jump = { from: P, to, sailing: ride.n, y: S0.pos.y, a: dx * s + dz * c, b: dx * c - dz * s, yaw: from.yaw, t: 0, ashore, done: false };
     const time = h && m ? tr('{h}시간 {m}분', { h, m }) : h ? tr('{h}시간', { h }) : tr('{m}분', { m });
     shade(1, tr('{to}까지 가는 중', { to: nm(to) }) + '\n' + tr('실제 뱃길 {t}은 건너뛰어요.', { t: time }));
   }
@@ -202,7 +212,8 @@ export function createHarbours({ THREE, scene, boats }) {
         const w = world({ x: P.at[0], z: P.at[1], s: sin(P.yaw), c: cos(P.yaw) }, 40, 0);
         g.safeTeleport?.(w[0], w[1]);
       }
-      shade(0); jump = null; ticket = null;
+      shade(0); jump = null;
+      if (J.from) consume(J.from);
       ride = J.ashore ? null : { P, stage: q.stage, pose: p, n: q.n, at: [J.b, J.y, J.a] };
       if (J.ashore) say('{to}에 도착했어요.', { to: nm(P) });
     }
@@ -210,7 +221,7 @@ export function createHarbours({ THREE, scene, boats }) {
   // Finish at this end, even when the local quay has been streamed out.
   // This leg has already accounted for the crossing and its fare.
   function landHere(P) {
-    if (P.quay) { ashore(P); ticket = null; ride = null; }
+    if (P.quay) { ashore(P); ride = null; }
     else {
       jump = { to: P, t: 0, ashore: true, local: true };
       shade(1, tr('{to}까지 가는 중', { to: nm(P) }));
@@ -269,7 +280,7 @@ export function createHarbours({ THREE, scene, boats }) {
       pay(n, undefined, current).then(ok => {
         if (ok == null || !current()) return;
         if (!ok) return ashore(P);
-        ticket = { l: P.l, e: P.e };
+        issue(P);
         say('배 안에서 {to} 승선권을 샀어요. {n}원', { to, n: won(n) });
       });
     }
