@@ -102,6 +102,16 @@ const rim = new Set(json('rim').map(([i, j]) => id(i, j))), inland = (x, z) => {
   return 1;
 };
 const set = (x, z, v) => { for (const [i, u] of x % 50 ? [[floor(x / 50), x - floor(x / 50) * 50]] : [[x / 50, 0], [x / 50 - 1, 50]]) for (const [j, w] of z % 50 ? [[floor(z / 50), z - floor(z / 50) * 50]] : [[z / 50, 0], [z / 50 - 1, 50]]) { const h = ground.get(id(i, j)); if (h) h[w * 51 + u] = v; } };
+// 1. The corner of the Yeouido survey at the railway bridge keeps the old height of Olympic-daero, up to 4 m above the surveyed lanes beside it:
+// it comes down to them over JOIN metres.
+{
+  const JOIN = 48, rows = [], outer = (x, z) => { const { now } = fresh.find(({ now: n }) => x >= n.x0 && z >= n.z0 && x < n.x0 + 1000 && z < n.z0 + 1000); return level(now, x, z); };
+  const y0 = (x, z) => { const i = Math.ceil(x / 50) - 1, j = Math.ceil(z / 50) - 1; return ground.get(id(i, j))[(z - j * 50) * 51 + x - i * 50] / 100; }; // from the inner side of the edge
+  for (let x = -2950; x <= -2800; x++) rows.push([x, 5450]); for (let z = 5400; z < 5450; z++) rows.push([-2800, z]);
+  const off = rows.map(([x, z]) => [x, z, outer(x, z) - y0(x, z)]).filter(q => q[2] < -.05), want = [];
+  for (let x = -3000; x <= -2800; x++) for (let z = 5401; z <= 5450; z++) { let d = 0; for (const [a, b, e] of off) d = min(d, e * (1 - hypot(a - x, b - z) / JOIN)); if (d < 0) want.push([x, z, round((y0(x, z) + d) * 100)]); }
+  for (const w of want) set(...w); console.log(`[lay-han-levee] ${want.length} points at the corner of the Yeouido survey joined to the levee`);
+}
 // 1a. the roads the levee changed, level across their lanes (scripts/lib/level-roads.mjs)
 {
   const { lines } = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/hangang/han-levee.json'), 'utf8')), roads = [], FADE = 6, from = new Map(tiles.flatMap(({ o }) => [...o.fine]));

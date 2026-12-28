@@ -157,3 +157,20 @@ const mesh=await buildTerrainTileMesh(largest,true,true);
 assert.equal(mesh.idx.length,60000+14850*decodeTerrainTile(largest).fine.size);
 for(const a of [mesh.pos,mesh.norm,mesh.col])assert(a.every(Number.isFinite));
 console.log({count,tiles,joins,old,max});
+
+// No wall across a road: 4 m along the middle of a ground road on the 1 m patches rise or fall by 3 m at most. The steep streets below had
+// more before the levee roads were laid at their surveyed heights: [x, z, step then]. They may not get more than .4 m worse.
+{
+  const {decodeChunk}=await import('../src/chunk-format.js'),{heightAt:ground}=await import('../scripts/bake-props.mjs'); // as the game draws it
+  const known=[[-7803, -397, 6.1], [-9502, -1159, 5.4], [-9506, -1158, 5.2], [-13991, -2028, 2.9], [-13993, -2024, 2.9], [-1638, 6272, 3.0], [-1808, 6438, 3.1], [-3099, 5545, 3.3], [-3303, 5609, 3.4], [-3102, 5570, 3.5], [10968, 2755, 3.3], [11708, 919, 4.5], [11711, 921, 4.8], [11715, 922, 3.1], [11727, 905, 6.0], [11650, 1692, 4.5], [11641, 1684, 3.8], [11638, 1681, 5.3], [1448, 4764, 7.0], [1450, 4761, 7.0], [1456, 4755, 3.1], [1458, 4752, 7.8], [1461, 4749, 6.1], [2642, 3992, 3.1], [2811, 3748, 4.0], [2809, 3738, 4.0], [3358, 2465, 3.5], [3360, 2475, 3.1], [3285, 3138, 4.5], [3287, 3142, 3.4], [3714, 2375, 5.7], [3711, 2373, 14.5], [3708, 2370, 10.3], [3702, 2365, 9.0], [3734, 2378, 7.0], [3696, 2361, 9.9], [3710, 2358, 8.2], [3714, 2360, 10.2], [3604, 2385, 11.8], [3608, 2385, 11.9], [3612, 2386, 3.0], [3616, 2387, 3.7], [3622, 2388, 13.6], [3626, 2388, 5.4], [3692, 2363, 8.6], [-7947, 245, 3.2]]; // the last one is new: a side street beside the levee road
+  const on=(x,z)=>patches.has(Math.floor(x/50)*2048+Math.floor(z/50));let tried=0;
+  for(const f of fs.readdirSync(dir)){
+    const m=/^c_(-?\d+)_(-?\d+)\.bin$/.exec(f);if(!m||Math.abs(m[1])>40||m[2]< -12||m[2]>18)continue;
+    for(const {pts:p,c,flags} of decodeChunk(Uint8Array.from(fs.readFileSync(new URL(f,dir))).buffer).roads)if(c<=4&&!(flags&1))for(let i=2;i<p.length;i+=2){
+      const [x,z,u,v]=p.slice(i-2,i+2),L=Math.hypot(u-x,v-z);
+      for(let s=0;s+4<=L;s+=4){const X=x+(u-x)*s/L,Z=z+(v-z)*s/L,U=X+(u-x)*4/L,V=Z+(v-z)*4/L;if(!on(X,Z)&&!on(U,V))continue;tried++;
+        const step=Math.abs(ground(X,Z)-ground(U,V));assert(step<=3||known.some(([a,b,h])=>Math.hypot(a-X,b-Z)<8&&step<h+.4),'wall across a road '+[X,Z,c,step].map(a=>+a.toFixed(1)));}
+    }
+  }
+  assert(tried>50000);
+}
