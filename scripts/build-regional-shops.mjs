@@ -16,7 +16,7 @@ import zlib from 'node:zlib';
 import { CHUNK_SIZE } from '../src/chunk-format.js';
 import { cleanSignName } from './lib/sign-names.mjs';
 import { shopTrade } from './lib/overture-trades.mjs';
-import { registerName, registerTrade } from './lib/register-shops.mjs';
+import { offCity, registerName, registerTrade } from './lib/register-shops.mjs';
 
 const DRY = process.argv.includes('--dry'), FULL = 80, MORE = +(process.argv.find(a => a.startsWith('--more='))?.slice(7) || 480), STEP = 4, CROWD = 4, SAME = 60, PUBLIC = /(대학교?|학교|보건소|보건지소|[시군구도]청|행정복지센터|주민센터|경찰서|소방서|우체국|교회|성당)$/; // positions in quarter metres
 const IN = process.argv.find(a => a.startsWith('--in='))?.slice(5) || 'raw/overture/places-korea.json';
@@ -30,6 +30,7 @@ const tileOf = (lat, lon) => {
   return [x - tx * CHUNK_SIZE, z - tz * CHUNK_SIZE, tx + ',' + tz];
 };
 function candidate(lat, lon, trade, name, order) {
+  name = offCity(name);
   if (!/[가-힣]/.test(name) || name.length > 12 || Buffer.byteLength(name) > 36 || PUBLIC.test(name)) return;
   const [x, z, key] = tileOf(lat, lon);
   if (chunks[key] || !full.has(key)) return;

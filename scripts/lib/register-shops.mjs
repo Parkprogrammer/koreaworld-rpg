@@ -24,6 +24,12 @@ function offBranch(s, places, around) {
   return cut && own(s) ? s : all;
 }
 
+// The city at the end is where the shop is, not what its sign says: 더벤티광주, CGV 대전. A name that is only a city is no name.
+// Without a space it goes for the big cities alone, and never from a short name (대구 is also a fish: 생대구, 왕대구).
+const CITY = '부산|대구|인천|광주|대전|울산', TOWN = CITY + '|세종|수원|전주|청주|천안|창원|포항|제주|춘천|원주|강릉';
+const CITY_END = [new RegExp(`^(.{2,}?) (?:${TOWN})$`), new RegExp(`^(.{3,}?)(?<![생왕동서남북]|바다)(?:${CITY})$`), /^(?!경기|전남|한국)(.{2,}?)광주$/], ONLY = new RegExp(`^(${TOWN})$`);
+export const offCity = s => ONLY.test(s) ? '' : CITY_END.map(e => e.exec(s)).find(Boolean)?.[1].trim() || s;
+
 export function registerName(raw, branch = '', places = [], around = []) {
   let s = String(raw || '').replace(/\u00B7/g, ',').replace(/\(주\)|㈜|\(유\)|주식회사|유한회사/g, ' ').replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
   for (const [re, name] of CHAINS) if (re.test(s)) return name;
