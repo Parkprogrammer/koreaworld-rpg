@@ -23,6 +23,9 @@ try {
       const panel = { screened: true, checking: beltSeconds, arrival: true, reclaim: true };
       const g = stand.security.geometry, pos = g.attributes.position;
       const count = model.root.children.length;
+      const rest = pos.array.slice();
+      for (const elapsed of [.4, 1.1, 2.3, beltSeconds, 1.2, .5, 0]) stand.moveCheckpoint(elapsed);
+      assert.deepEqual(pos.array, rest, 'a reversed scan restores both doors and trays exactly');
       stand.status(run, panel);
       assert.equal(g.drawRange.count, Infinity);
       const revision = pos.version;

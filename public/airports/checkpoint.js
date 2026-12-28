@@ -11,7 +11,7 @@ export function checkpoint(stand,{b,trim,panes,light,security}) {
   function moving(dx,dz,draw) {
     const first=security.count;
     draw();
-    parts.push({first,end:security.count,dx,dz});
+    parts.push({first,end:security.count,dx,dz,offset:0});
   }
   // Two nested detector frames, an illuminated stop line and a clear lane.
   b(0,10.55,4.52,.21,2.49,1.21,navy);
@@ -93,7 +93,13 @@ export function checkpoint(stand,{b,trim,panes,light,security}) {
   }
 
   const mesh=security.finish(),g=mesh.geometry,attr=g.attributes.position;
-  const rest=attr.array.slice(),{u,v}=stand.t;
+  // The belt and scanner doors translate horizontally. Keep just X/Z
+  // at rest so reversing a crossing does not accumulate rounding errors.
+  const rest=new Float32Array(attr.count*2),{u,v}=stand.t;
+  for(let i=0,j=0;i<attr.array.length;i+=3){
+    rest[j++]=attr.array[i];
+    rest[j++]=attr.array[i+2];
+  }
   stand.security=mesh;
   g.computeBoundingSphere();
   g.boundingSphere.radius+=5;
@@ -108,15 +114,20 @@ export function checkpoint(stand,{b,trim,panes,light,security}) {
     if(last===progress && previousReturn===arrival)return;
     previousReturn=arrival;
     last=progress;
+    const door=smooth(unit((seconds-.86)/(scanSeconds-.86))),belt=smooth(progress);
+    let changed=false;
     for(const part of parts) {
       const {first,end,dx,dz}=part;
-      const along=dx*smooth(unit((seconds-.86)/(scanSeconds-.86)));
-      const across=arrival&&part===claimTray?0:dz*smooth(progress);
-      for(let i=first*3;i<end*3;i+=3){
-        attr.array[i]=rest[i]+along*u-across*v;
-        attr.array[i+2]=rest[i+2]+along*v+across*u;
+      const offset=dx?door:arrival&&part===claimTray?0:belt;
+      if(offset===part.offset)continue;
+      part.offset=offset;
+      changed=true;
+      const along=dx*offset,across=dz*offset;
+      for(let i=first*3,j=first*2;i<end*3;i+=3,j+=2){
+        attr.array[i]=rest[j]+along*u-across*v;
+        attr.array[i+2]=rest[j+1]+along*v+across*u;
       }
     }
-    attr.needsUpdate=true;
+    if(changed)attr.needsUpdate=true;
   };
 }
