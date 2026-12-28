@@ -2,12 +2,14 @@
 export const MIN_CHANGE = 10;
 export const MAX_CHANGE = 120;
 const DAY = 1440;
-const coordinate = ([, x, z]) => x + '_' + z;
+// Validated coordinates have |z| <= 510000 and |x| <= 450000.
+// The stride exceeds the entire z range and the key fits in a safe integer.
+const coordinate = p => p[1] * 1048576 + p[2];
 
-function prefer(c, old) {
-  return !old || c.arrive < old.arrive ||
-    (c.arrive === old.arrive && (c.leave > old.leave ||
-      (c.leave === old.leave && c.wait < old.wait)));
+function prefer(arrive, leave, wait, old) {
+  return !old || arrive < old.arrive ||
+    (arrive === old.arrive && (leave > old.leave ||
+      (leave === old.leave && wait < old.wait)));
 }
 
 // One earliest-arriving example per interchange.
@@ -15,17 +17,24 @@ export function connections(out, incoming, day) {
   if (!Number.isInteger(day) || day < 0 || day > 6 || coordinate(out.from) === coordinate(incoming.from)) {
     throw Error('Invalid transfer endpoints');
   }
-  const ids = new Map(out.places.map((p, i) => [coordinate(p), i]));
+  const ids = new Map();
+  for (let i = 0; i < out.places.length; i++) ids.set(coordinate(out.places[i]), i);
+  // Only store first-leg calls for stations that also serve the destination.
+  const arrivals = new Array(out.places.length);
+  let matches = 0;
   const shared = incoming.places.map(p => {
     const id = ids.get(coordinate(p));
-    return id !== undefined && out.places[id][0] === p[0] ? id : -1;
+    if (id === undefined || out.places[id][0] !== p[0]) return -1;
+    arrivals[id] = [];
+    matches++;
+    return id;
   });
-  const arrivals = new Array(out.places.length);
+  if (!matches) return [];
   for (const trip of out.trips) {
     if (!(trip[0] & (1 << day))) continue;
     for (let i = 4; i < trip.length; i += 2) {
       const id = trip[i];
-      (arrivals[id] ??= []).push(trip, trip[i + 1]);
+      arrivals[id]?.push(trip, trip[i + 1]);
     }
   }
   const best = new Array(out.places.length);
@@ -45,11 +54,11 @@ export function connections(out, incoming, day) {
         if (wait > MAX_CHANGE || !(next[0] & (1 << ((day + shift + 7) % 7)))) continue;
         const arrive = end + shift * DAY;
         if (arrive >= DAY * 2 || arrive <= trip[3]) continue;
-        const option = {
+        if (!prefer(arrive, trip[3], wait, best[via])) continue;
+        best[via] = {
           via, leave: trip[3], at, change, arrive, wait,
           firstType: trip[1], firstNo: trip[2], secondType: next[1], secondNo: next[2]
         };
-        if (prefer(option, best[via])) best[via] = option;
       }
     }
   }

@@ -16,11 +16,16 @@ async function fetchPage(key, limit, { signal, assetUrl }) {
   return page;
 }
 
-export function stationGroups(rows, from) {
+export function stationGroups(rows, from, day) {
+  if (!Number.isInteger(day) || day < 0 || day > 6) throw Error('Invalid weekday');
   if (!Array.isArray(rows) || rows.length > 300) throw Error('Invalid station list');
   const groups = [], seen = new Set();
   for (const station of rows) {
-    if (!Array.isArray(station) || station.length !== 3) throw Error('Invalid station row');
+    if (!Array.isArray(station) || (station.length !== 3 && station.length !== 4)) throw Error('Invalid station row');
+    // Everyday destinations omit the optional service mask.
+    const mask = station.length === 3 ? 127 : station[3];
+    if (!Number.isInteger(mask) || mask < 1 || mask > 127) throw Error('Invalid transfer days');
+    if (!(mask & (1 << day))) continue;
     const [name, , , x, z] = trainStop(station);
     const key = x + '_' + z;
     if (seen.has(key)) throw Error('Duplicate station');
@@ -69,12 +74,14 @@ export async function changeGuide(command, value, state, context) {
   if (command === 'railx') {
     if (!groups) {
       try {
-        groups = stationGroups(await fetchPage('stations', 12288, context), rail.from);
+        const key = 'to-' + rail.from[1] + '_' + rail.from[2];
+        groups = stationGroups(await fetchPage(key, 12288, context), rail.from, day);
       } catch {
         signal.throwIfAborted();
         return failure();
       }
     }
+    if (!groups.length) return show(back + '<b>해당 요일에 맞는 환승편이 없습니다.</b>', { groups });
     return show(back + '<b>도착역 첫 글자의 초성을 선택하세요.</b>' +
       groups.map((g, i) => button('railxgroup:' + i, g.letter + ' (' + g.stations.length + ')')).join(''), { groups });
   }
