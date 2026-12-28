@@ -75,7 +75,7 @@ export function findMuseums(rows,{query='',district,theme}={}) {
     if (district && row.area.name!==district || theme && !(row.mask & (1<<bit))) return false;
     for (const term of terms) {
       if (term.ranges) {
-        if (!districtMatch(term,row.area.name,row.area.search,row.name)) return false;
+        if (!districtMatch(term,row.area.name,row.area.search,row.local ?? row.name)) return false;
       } else if (term.latin && /[가-힣]/.test(term.text)) {
         // Mixed-script titles such as 영월Y파크 need the original Latin letter.
         if (!row.local || (!row.local.includes(term.text) &&

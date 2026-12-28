@@ -48,6 +48,11 @@ for (const {name,rows,text,bytes,gzip} of packs) {
     assert.ok(findMuseums(list,{query:row.name}).includes(row),row.name);
     assert.ok(findMuseums(list,{query:row.en}).includes(row),row.en);
     assert.ok(findMuseums(list,{query:row.area.name+row.name}).includes(row),row.name);
+    const short = row.area.name.slice(0,-1)+row.name.replaceAll(' ','');
+    assert.ok(findMuseums(list,{query:short}).includes(row),short);
+    const initials = row.name.replaceAll(' ','').replace(/[가-힣]/g,
+      ch=>'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[Math.floor((ch.charCodeAt(0)-0xac00)/588)]);
+    assert.ok(findMuseums(list,{query:initials}).includes(row),initials);
   }
   for (const [theme] of themes) {
     for (const row of findMuseums(list,{theme})) reached.add(row);
@@ -62,6 +67,8 @@ for (const theme of ['science','children']) {
   assert.deepEqual(findMuseums(rows,{theme}).map(r=>r.name),['어린이 과학관']);
 }
 assert.equal(findMuseums(rows,{theme:'other'})[0].name,'가산박물관');
+assert.deepEqual(findMuseums(rows,{query:'음성가산박물관'}),[]);
+assert.equal(findMuseums(rows,{query:'옥천ㄱㅅㅂㅁㄱ'})[0].name,'가산박물관');
 assert.equal(findMuseums(rows,{query:'옥천군ㄱㅅㅂㅁㄱ'})[0].name,'가산박물관');
 assert.deepEqual(findMuseums(rows,{district:'옥천군',query:'과학관'}),[]);
 assert.deepEqual(findMuseums(rows,{query:'음성군가산박물관'}),[]);
