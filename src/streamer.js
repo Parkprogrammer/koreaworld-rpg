@@ -2285,11 +2285,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // rule for regional chunks (realTrees used to be null then, and every arterial, rural ones included, got estimated trees; reviewer 1211 nit)
   const BV_EST = { at: () => -1 };
   let bvX = 1e9, bvZ = 1e9, bvCmt = -1, bvAv = [], bvList = [], bvH = null, bvFn = null, bvReal = BV_EST;
-  let bvJob = null, grates;
+  // Road queries can advance before a tile reaches the GPU. Plant against
+  // the same generation as the picture, including during a replacement.
+  const BV_RADIUS = 360, BV_PAD = 60, BV_EXTENT = CHUNK_SIZE * .5 + BV_RADIUS + BV_PAD;
+  let bvJob = null, grates, streetRevision = 0;
   // 가로수 배치는 생성기로 프레임마다 3 ms까지만 돌린다 (빠른 비행 중 한 번에 20 ms 걸렸다). 다 끝나면 한꺼번에 바꿔 끼우고, 그 전엔 이전 가로수를 그대로 둔다
   const syncBv = (px, pz) => {
     if (!shell || !bvFn || !treeClearC.length) return;
-    const cmt = totCmt + loaded.size * 100003;
+    const cmt = streetRevision;
     if (globalThis.__koopRush ? Mh(px - bvX, pz - bvZ) >= 180 : cmt !== bvCmt || Mh(px - bvX, pz - bvZ) >= 60) startBv(px, pz, cmt);
     if (!bvJob) return farBvStep(px, pz);
     const t0 = performance.now(); let r;
@@ -2297,10 +2300,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const { px: jx, pz: jz } = bvJob; bvJob = null; applyBv(r.value, jx, jz);
   };
   const bvArgs = (px, pz, R) => {
-    const roads = [...roadWaysAround(px, pz, R + 60)], blds = [];
-    const [x0, z0] = chunkCoords(px - R - 60, pz - R - 60), [x1, z1] = chunkCoords(px + R + 60, pz + R + 60);
+    const roads = [], blds = [];
+    const range = R + BV_PAD;
+    const [x0, z0] = chunkCoords(px - range, pz - range), [x1, z1] = chunkCoords(px + range, pz + range);
     for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) {
-      const a = collider.byChunk?.get(chunkKey(tx, tz)); if (a) blds.push(...a);
+      const k = chunkKey(tx, tz), e = loaded.get(k), shown = e?.waiting ? e.back : e;
+      if (shown?.lod === 'near' && shown.rs) roads.push(...shown.rs);
+      const a = collider.byChunk?.get(k); if (a) blds.push(...a);
     }
     return roads.length ? {
       roads, blds, cx: px, cz: pz, R, heightAt, coverAt,
@@ -2314,21 +2320,26 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const bvSteps = args => bvFn.steps ? bvFn.steps(args) : (function* () { return bvFn(args); })();
   const startBv = (px, pz, cmt) => {
     bvX = px; bvZ = pz; bvCmt = cmt;
-    const args = bvArgs(px, pz, 360);
+    const args = bvArgs(px, pz, BV_RADIUS);
     if (args) bvJob = { px, pz, g: bvSteps(args) };
     else { bvJob = null; applyBv([], px, pz); }
   };
   // Street trees beyond the 360 m around the player: the same rule once per near tile, drawn as the light mid-distance trees.
   // Only while nothing nearer waits. farBv: tile key -> { e: the tile it was made for, list, hs: its handles in the far pools }
   const farBv = new Map();
+  // The previous ring stays visible while the next local job yields.
+  // Signal updates during that job must use the ring on screen.
+  let ringX, ringZ, ringMarked;
   let farJob = null, farAt = 0, farCmt = -1;
   const farDrop = v => { v.hs.forEach(detachTrees); v.hs = []; };
   // The scene can change while the far placement pass sleeps for an entire
   // flight. Retire with the visible tile, after its replacement uploads.
   const farSwap = (e, on) => {
     const k = e.key, v = farBv.get(k);
+    // Only a street inside the placement query can change the local rows.
+    if (Math.abs(cMid(e.tx) - bvX) <= BV_EXTENT && Math.abs(cMid(e.tz) - bvZ) <= BV_EXTENT) streetRevision++;
     if (farJob?.k === k) farJob = null;
-    if (on && e.lod === 'near') {
+    if (on && e.lod === 'near' && e.rs?.length) {
       // Keep the rows until their replacements arrive, never the old mesh.
       if (v) v.e = null;
       farAt = 0;
@@ -2338,7 +2349,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     farDrop(v);
     const A = {};
     for (const t of v.list) {
-      if ((t.x - bvX) ** 2 + (t.z - bvZ) ** 2 <= 360 ** 2) continue;
+      if ((t.x - ringX) ** 2 + (t.z - ringZ) ** 2 <= BV_RADIUS ** 2) continue;
       const a = A[['farG', 'farZ', 'farC'][t.k] || 'farZ'] ||= [];
       a.push(...bvMatrix(t));
     }
@@ -2409,11 +2420,16 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   let bvRaw = null, bvSig = [], bvSigKey = '';
   const applyBv = (list, px, pz) => {
     bvRaw = [list, px, pz];
-    bvList = settleBv(clearOfSignals(list, bvSig), px, pz, 360);
+    bvList = settleBv(clearOfSignals(list, bvSig), px, pz, BV_RADIUS);
     if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt, mats.road.emissive))(bvList, px, pz);
     const A = [[], [], [], [], []];
     for (const t of bvList) A[t.k].push(...bvMatrix(t));
-    for (const v of farBv.values()) farShow(v);
+    // New and replaced rows call farShow individually. Existing ones
+    // only need another cut when the boundary or species marking moves.
+    if (px !== ringX || pz !== ringZ || ringMarked !== !!bvReal.species) {
+      ringX = px; ringZ = pz; ringMarked = !!bvReal.species;
+      for (const v of farBv.values()) farShow(v);
+    }
     const b = [px, heightAt(px, pz), pz, 390];
     if (!bvH) {
       bvH = [['ginkC', mats.tree1, 0], ['ginkT', mats.trunk, 0], ['zelkC', mats.tree1, 1], ['zelkT', mats.trunk, 1], ['pineC', mats.tree0, 2], ['pineT', mats.trunk, 2], ['planC', mats.tree1, 3], ['planT', mats.trunk, 3], ['chryC', mats.tree1, 4], ['chryT', mats.trunk, 4]].map(([sl, m, k]) => ({ sl, m, b, on: true, k }));
@@ -2837,6 +2853,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const groundChanged = e.ground?.changed;
     const fast = !tSet.has(k) && (groundChanged || tFast.has(k));
     tLoaded.set(k, { key: k, tx, tz, mesh, lakeMesh, fast, groundChanged, wu: 0 });
+    streetRevision++; // Elevation queries use the committed terrain straight away.
     visual.replace(tLoaded.get(k), prev, TERRAIN_TILE_SIZE);
     return true;
   }

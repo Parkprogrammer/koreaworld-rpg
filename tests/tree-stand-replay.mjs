@@ -303,7 +303,11 @@ material.dispose();
   let streets, tiles;
   rail.refresh = (p, t, b, x) => { streets = b; tiles = t; refresh(p, t, b, x); };
   stream.reserveRail(rail);
-  stream.setTreePlacer(({ cx, cz }) => cx === -1250 && cz === 3750 ? [{ x: cx, y: 10, z: cz, h: 8, k: 0, rot: 0 }] : []);
+  // The same tile reaches into the player's local ring. Ask for a stem
+  // on either side of the ring so both placement paths see this upload.
+  const near = { x: -1037, y: 10, z: 3700, h: 8, k: 0, rot: 0 };
+  stream.setTreePlacer(({ cx, cz, R }) => R === 360 ? [near]
+    : cx === -1250 && cz === 3750 ? [{ ...near, x: cx, z: cz }] : []);
   const clock = performance.now;
   // Hold periodic streaming until the forced flight step below.
   performance.now = () => 1;
@@ -311,14 +315,47 @@ material.dispose();
     await stream.ensureInitial(pos.x, pos.z);
     assert.ok(tiles.get(key).waiting);
     for (let i = 0; i < 6; i++) stream.update(pos, speed, false, camera);
-    assert.equal(streets.size, 0, 'no trees before the road is visible');
+    assert.ok(stream.roadsOfChunk(-3, 7).length, 'road queries already work');
+    assert.equal(streets.size, 0, 'no distant trees before the road is visible');
+    assert.equal(stream.boulevardTrees.length, 0, 'no local trees before the road is visible');
     for (let i = 0; i < 12; i++) {
       fakeRender(scene, stream.root, camera);
       stream.update(pos, speed, false, camera);
     }
     assert.equal(streets.size, 1);
     assert.ok(streets.get(key)?.e === tiles.get(key));
-    const [h] = streets.get(key).hs;
+    assert.deepEqual(stream.boulevardTrees, [near], 'the upload wakes local planting at a stationary camera');
+    const street = streets.get(key), [first] = street.hs;
+    assert.ok(first.p.hs.has(first));
+
+    // Move the ring over the distant stem. A signal can change between
+    // placement slices. The displayed ring still owns both sides.
+    const distant = street.list[0];
+    let time = 1;
+    performance.now = () => time;
+    stream.setTreePlacer({ *steps({ cx }) {
+      time += 4;
+      yield;
+      return cx < -900 ? [near, distant] : [near];
+    } });
+    const step = () => stream.update(pos, speed, false, camera);
+    pos.x = -960;
+    step();
+    stream.setTreeSignals([{ x: 0, z: 1 }]);
+    assert.deepEqual(stream.boulevardTrees, [near]);
+    assert.equal(street.hs.length, 1, 'the far stem disappeared while local placement was pending');
+    assert.ok(street.hs[0] === first, 'a signal need not repack the far rows');
+    step();
+    assert.deepEqual(stream.boulevardTrees, [near, distant]);
+    assert.equal(street.hs.length, 0);
+    assert.equal(first.p.hs.has(first), false);
+    pos.x = -707;
+    step();
+    stream.setTreeSignals([]);
+    assert.equal(street.hs.length, 0, 'the stem must not be in both draws');
+    step();
+    assert.deepEqual(stream.boulevardTrees, [near]);
+    const [h] = street.hs;
     assert.ok(h.p.hs.has(h));
     speed.x = 240;
     pos.y = 250;
