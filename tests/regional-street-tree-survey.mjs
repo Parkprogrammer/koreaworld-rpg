@@ -97,12 +97,18 @@ for (const id of index.tiles) {
   const size = statSync(dir + id + '.bin').size; total += size;
   assert.ok(size < 64 * 1024, id + ' ' + size);
   const code = decodeTrees(buffer(readFileSync(dir + id + '.bin'))), [gx, gz] = id.split('_').map(Number);
+  // Check the file once per occupied 500 m chunk, still decoding every square.
+  const checked = new Set();
   let known = 0;
   for (let i = 0; i < 640; i++) for (let j = 0; j < 640; j++) {
     const x = gx * TILE + i * 25 + 12, z = gz * TILE + j * 25 + 12, c = code(x, z);
     if (c < 0) continue;
     known++; assert.ok(c <= 5); assert.equal(tileId(x, z), id);
-    assert.ok(!seoulChunk(Math.floor(x / 500), Math.floor(z / 500)), 'Seoul keeps its own grid');
+    const tx = Math.floor(x / 500), tz = Math.floor(z / 500), key = tx + ',' + tz;
+    if (!checked.has(key)) {
+      assert.ok(!seoulChunk(tx, tz), 'Seoul keeps its own grid: ' + key);
+      checked.add(key);
+    }
   }
   assert.ok(known > 0, id + ' is empty');
 }
