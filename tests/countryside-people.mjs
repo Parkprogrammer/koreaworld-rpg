@@ -60,6 +60,38 @@ for (let d = 0; d < 365; d += 9) {
 }
 assert(out(schoolBus, '2027-04-14', 7.8) && !out(schoolBus, '2027-04-17', 7.8) && !out(schoolBus, '2027-08-04', 7.8) && !out(schoolBus, '2027-05-05', 7.8), 'no bus at weekends, in the holidays and on Children\'s Day');
 assert(out(diving, '2027-04-14', 12) > out(diving, '2027-07-14', 12) && out(diving, '2027-07-14', 12) > 0, 'fewer divers while conch is protected');
+for (const year of [2027, 2028]) {
+  for (const [date, share] of [['05-31', .6], ['06-01', .25], ['08-31', .25], ['09-01', .6]]) {
+    const when = year + '-' + date;
+    assert.equal(out(diving, when, 11), share, 'Jeju conch season on ' + when);
+  }
+}
+
+// All fixed-date rules use the same calendar in common and leap years.
+// Keep daylight stable here, and leave the real ordinal for cutting grass.
+const fixedSun = { rise: 6, set: 19 };
+for (const year of [2027, 2028]) {
+  const activity = (rule, date, hour) => rule(at(year + '-' + date, hour), fixedSun);
+  for (const [date, heat] of [['06-30', false], ['07-01', true], ['08-31', true], ['09-01', false]]) {
+    assert.equal(activity(working, date, 14), !heat);
+    assert.equal(activity(strolling, date, 14), !heat);
+    assert.equal(activity(resting, date, 12), heat ? 1 : 0);
+  }
+  for (const [date, winter] of [['02-28', true], ['03-01', false], ['11-20', false], ['11-21', true]]) {
+    assert.equal(activity(working, date, 8), !winter);
+    assert.equal(activity(strolling, date, 10), !winter);
+  }
+  for (const [date, share] of [['04-09', 0], ['04-10', .4], ['05-31', .4], ['06-01', 1],
+    ['09-10', 1], ['09-11', .4], ['10-25', .4], ['10-26', 0]]) {
+    assert.equal(activity(resting, date, 14), share);
+  }
+}
+assert.equal(working(at('2028-02-29', 8), fixedSun), false);
+assert.equal(strolling(at('2028-02-29', 10), fixedSun), false);
+const leapCut = at('2028-09-10', 10);
+assert.equal(leapCut.day, on(9, 10) + 1);
+assert.equal(tending(leapCut, fixedSun, leapCut.day), true);
+assert.equal(tending(leapCut, fixedSun, leapCut.day - 1), false);
 assert(at('2027-09-01', 9).chuseok === 14 && at('2027-10-10', 9).chuseok === 60);
 assert(!out((c, s) => tending(c, s, on(9, 1)), '2027-10-02', 10) && out((c, s) => tending(c, s, on(9, 1)), '2027-09-01', 10) && out((c, s) => tending(c, s, on(9, 1)), '2027-08-29', 10), 'the day of the family, or the Sunday before');
 
