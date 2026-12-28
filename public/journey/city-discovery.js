@@ -33,7 +33,7 @@ import { createPicnic, siteOf as pcSiteOf, slipsFor, heat as pcHeat, daytime as 
 import { createBusking, buskerOn, evening as bkEvening, songFor, notesBetween, midiHz, hash as bkHash, SHOW_R as BK_SHOW_R, LISTEN_R as BK_LISTEN_R, LEAVE_R as BK_LEAVE_R, BUSK_XP, BUSK_PARTS, BUSK_COL } from './busk-core.js';
 import { createClamDig } from './clam-dig.js';
 import { createBankAccess, bankCell, createFishing, waterKind, FISH, FISH_KEY, FISH_XP, BITE_S as FISH_BITE_S, WATER_NAME, FLOAT_PARTS, FLOAT_COL } from './fish-core.js';
-import { SITES as VISIT_SITES } from './visit/sites.js';
+import { visitLookup } from './visit/nearby.js';
 import { createKite, kiteSites, KITE_R, KITE_PARTS, KITE_COL, HOLD_S as KITE_HOLD_S, DAY_H as KITE_DAY_H, KITE_XP } from './kite-core.js';
 import { createPigeons, PIGEON_XP, FLY_S as PG_FLY_S } from './pigeon-core.js';
 import { createJegi, localPlaySites, JEGI_R, WIN as JEGI_WIN, REC_XP as JEGI_XP, GOAL as JEGI_GOAL, GOAL_XP as JEGI_GOAL_XP } from './jegi-core.js';
@@ -3248,11 +3248,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const pollWarned = new Set(), guard = (k, f) => (x, z) => { try { return f(x, z); } catch (e) { if (!pollWarned.has(k)) { pollWarned.add(k); console.warn('[journey] ' + k + ' failed', e); } } };
   // What a visitor can do at the main sights (visit/): the module comes with the first of them that is near
   let visit = null, visitP = null;
-  const visitSites = G?.scene ? VISIT_SITES.map(v => { const [vx, vz] = toXZ(...v.at); return { x: vx, z: vz, r: v.r }; }) : [];
+  const visitSites = G?.scene ? visitLookup(toXZ) : null;
   function checkVisit(x, z) {
     if (visit) return visit.step(x, z);
-    if (visitP || !G?.interact?.show || !visitSites.some(v => Math.hypot(v.x - x, v.z - z) < v.r + 100)) return null;
-    visitP = import('./visit/index.js').then(m => { visit = m.createVisit({ G, toast, toXZ, reward, saved: core.saved, save }); }).catch(e => console.warn('[visit]', e));
+    if (visitP || !G?.interact?.show || !visitSites?.(x, z, 100)) return null;
+    visitP = import('./visit/index.js').then(m => { visit = m.createVisit({ G, toast, toXZ, reward, saved: core.saved, save, visitSites }); }).catch(e => console.warn('[visit]', e));
     return null;
   }
   const pollChecks = { checkVisit, checkBell, checkPuddle, checkStone, checkBubble, checkPlane, checkEcho, checkFire, checkSnow, checkPicnic, checkBusk, checkFish, checkKite, checkPigeons, checkJegi, checkYut, checkBoat, checkErrand, checkCats, checkSkip, checkFinds, checkBus, checkMail, checkWx, checkBites, checkReview, checkHero, checkScene, checkTaste, checkHaggle, checkWeek, checkLegend, checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkTour, checkView, checkFest, checkFestStalls, checkFestPins, checkStars, checkShelf, checkPass, checkTop, checkPinwheel, checkTuho, checkMeteor };
