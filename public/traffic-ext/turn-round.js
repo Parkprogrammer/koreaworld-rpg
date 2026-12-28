@@ -9,7 +9,7 @@
 // road is wide enough, otherwise forward, back, forward. createTurns drives cars along it.
 const { min, max, abs, hypot, sqrt, sin, cos, atan2, floor, ceil, PI } = Math, TAU = PI * 2;
 const wrap = a => a - Math.round(a / TAU) * TAU, mod = a => a - floor(a / TAU) * TAU;
-const STEP = .25, LAT = 3.3, REV = 1.8, PAUSE = .3;
+const STEP = .25, LAT = 3.3, REV = 1.8, PAUSE = .3, STOP_GAP = .15;
 export const radiusOf = ag => ag.len < 7 ? max(3.4, ag.len * 1.05) : ag.len * .85;
 
 /** 방향각은 atan2(tz, tx), 오른쪽으로 돌면 커진다. 토막은 [곡률 부호(+ 오른쪽), 길이(- 뒤로)] */
@@ -72,7 +72,23 @@ export function planTurn({ x, z, h, R, lines, room = null, off = () => 0, wide =
   const segs = shuffle(F, R, room.len / 2, room.wid / 2, room.left, -room.right, room.ahead); if (!segs) return best;
   // 끝에서 가장 가까운 차로 위의 자리
   const P = trace(x, z, h, R, segs.map(([k, q]) => [-k, q])), e = P.at(-1); let bs = l.s0, bd = Infinity; for (let s = max(0, l.s0 - 12); s <= l.s1; s += .25) { const q = l.at(s), g = hypot(q[0] - e.x, q[1] - e.z); if (g < bd) { bd = g; bs = s; } }
-  return bd < 3.5 ? Object.assign(P, { line: l, s: bs, parts: segs.length }) : best;
+  if (bd >= 3.5) return best;
+  // The closest lane sample may be its start while the car is still
+  // behind it. Only the lateral offset survives the handover. Finish the
+  // approach on the wheels, including a gear change if backing up.
+  let parts = segs.length;
+  if (!bs || e.d < 0) {
+    const target = e.d < 0 ? min(l.s1, bs + STEP) : bs;
+    const [u, v, a, b] = l.at(target), along = cos(e.h) * a + sin(e.h) * b;
+    const forward = (u - e.x) * a + (v - e.z) * b;
+    if (along > .98 && forward > .001 && forward <= 3.5 + STEP) {
+      const last = trace(e.x, e.z, e.h, R, [[0, forward / along]]);
+      for (let i = 1; i < last.length; i++) { last[i].s += e.s; P.push(last[i]); }
+      if (e.d < 0) parts++;
+      bs = target;
+    }
+  }
+  return Object.assign(P, { line: l, s: bs, parts });
 }
 /** 자리마다 낼 수 있는 빠르기: 굽은 만큼, 뒤로 갈 때, 앞뒤를 바꾸기 전에 */
 function speeds(P, k) {
@@ -138,7 +154,7 @@ export function createTurns(c = {}) {
       for (const a of near) {
         // Right of way between moving turns never erases a stopped body.
         if (a[7]?.yard?.by === 'turn' && a[6] >= .3 && ag.order < a[7].order && d > 1.5) continue;
-        if (hit(q, a[0] + a[2] * a[6] * t, a[1] + a[3] * a[6] * t, a[2], a[3], a[4], a[5], a[6] > .4 ? .35 : .15)) {
+        if (hit(q, a[0] + a[2] * a[6] * t, a[1] + a[3] * a[6] * t, a[2], a[3], a[4], a[5], a[6] > .4 ? .35 : STOP_GAP)) {
           ag._who = a[7] ? 0 : 3; ag._wr = a[7]; return d;
         }
       }
@@ -147,14 +163,22 @@ export function createTurns(c = {}) {
     return Infinity;
   }
   /** 길 P 위에 다른 차가 서 있거나 돌고 있나 */
-  function taken(ag, P, start = 2) {
+  function taken(ag, P, start = 1) {
     const m = ag.motion;
     for (const a of agents()) {
       if (a === ag || !a.active || !a.edge) continue; const q = a.motion; if (abs(q[4] - m[4]) > 20 || abs(q[6] - m[6]) > 20 || abs(q[5] - m[5]) > 3) continue;
       const turning = a.yard?.by === 'turn'; if (!turning && q[1] > .3) continue;
       if (turning && !a.yard.mute && hypot(q[4] - m[4], q[6] - m[6]) < 9) return true;
       const g0 = gap(m[4], m[6], m[7], m[8], ag.len, ag.wid, q[4], q[6], q[7], q[8], a.len, a.wid);
-      for (let i = start; i < P.length; i += 3) { const p = P[i], g = gap(p.x, p.z, cos(p.h), sin(p.h), ag.len, ag.wid, q[4], q[6], q[7], q[8], a.len, a.wid); if (g < .1 && g < g0 - .02) return true; }
+      // A sweep is only useful if drive() can finish it. Test the same
+      // margin all the way to the endpoint, skipping distant poses cheaply.
+      const reach = (ag.len + ag.wid + a.len + a.wid) * .5 + 2 * STOP_GAP;
+      for (let i = start; i < P.length; i++) {
+        const p = P[i], x = p.x - q[4], z = p.z - q[6];
+        if (x * x + z * z > reach * reach) continue;
+        const g = gap(p.x, p.z, cos(p.h), sin(p.h), ag.len, ag.wid, q[4], q[6], q[7], q[8], a.len, a.wid);
+        if (g < STOP_GAP && g < g0 - .02) return true;
+      }
     }
     return false;
   }

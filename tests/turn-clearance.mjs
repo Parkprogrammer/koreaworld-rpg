@@ -77,11 +77,11 @@ assert.deepEqual(fail,[], 'no body overlap, respawn or permanent stop after clea
 
 // Two one-way approaches, with the first lane blocked permanently.
 // Use the live lane layout, and put the blockade on each side in turn.
-function alternate(D,lane,u,v,when=0,hz=30){
+function alternate(D,lane,u,v,when=0,hz=30,rush=true){
  const anchor=lane===0?-1.6:1.6;
  const e={id:14097,pts:[-64,-anchor,5,-anchor],cumLen:[0,69],w:6.4,ow:1,el:-1,dx0:1,dz0:0,dx1:1,dz1:0,L:69,u:5,v:6};
  const p={id:14201,pts:[5,-D+anchor,-95,-D+anchor],cumLen:[0,100],w:6.4,ow:1,el:-1,dx0:-1,dz0:0,dx1:-1,dz1:0,L:100,u:8,v:9};
- const taxi={kind:'taxi',edge:e,active:true,nf:e,nx:p,sr:true,wild:true,em:{carry:true},slot:3,order:3,spawnN:1,lane,lo:anchor,len:4.91,wid:1.86,motion:new Float64Array([64,0,0,0,0,0,0,1,0,0,0,0,0,0]),sa:0};
+ const taxi={kind:'taxi',edge:e,active:true,nf:e,nx:p,sr:rush,wild:rush,em:rush?{carry:true}:null,slot:3,order:3,spawnN:1,lane,lo:anchor,len:4.91,wid:1.86,motion:new Float64Array([64,0,0,0,0,0,0,1,0,0,0,0,0,0]),sa:0};
  const suv={kind:'suv_mid',active:true,edge:p,lane,slot:7,order:7,spawnN:1,len:4.815,wid:1.90,motion:new Float64Array([5-u,0,0,0,u,0,v,-1,0,0,0,0,0,0])};
  const ctx={agents:[taxi,suv],laneOffset,laneCount,laneRight,coll:{roadAt:(x,z)=>x>=-8&&x<11&&z>=-D+anchor-3.2&&z<=3.2-anchor?0:-Infinity,sidewalkAt:()=>-Infinity}};
 
@@ -109,6 +109,12 @@ function alternate(D,lane,u,v,when=0,hz=30){
 }
 alternate(14,0,0,-14);
 alternate(14,1,0,-14.8);
+// Exit centred in its lane. A 13.8 cm near miss makes the chosen sweep
+// undriveable, including when it occurs only on the final sample.
+for(const rush of [true,false]){
+ alternate(14,1,0,-14,0,30,rush);
+ alternate(13.6,1,-2,-13.6,0,30,rush);
+}
 // The exit can become occupied after the turn has started, too.
 for(const hz of [20,30,60])for(const when of [.08,.67,1.34,2])
  for(const lane of [0,1])alternate(14,lane,0,lane?-14.4:-14,when,hz);
@@ -138,3 +144,36 @@ function blockedRide({moveAt,passenger=true,by='turn',rush=true}={}) {
 assert.deepEqual(blockedRide(),[['stuck',60]]);
 assert.deepEqual(blockedRide({moveAt:30}),[['stuck',90]]);
 for(const opt of [{passenger:false},{by:'driveway'},{rush:false}])assert.deepEqual(blockedRide(opt),[]);
+
+// Nonhyeon, 90 s at 30 Hz. Rotate the three real approaches into +X.
+// After reversing they were still .54, 1.08 and 1.15 m behind the
+// first lane sample. On the next frame their positions snapped forward.
+for (const [w,len,wid,lo,d] of [
+  [5.6,4.815,1.90,1.232,6.59242],
+  [5.2,4.64,1.865,1.3675,6.50250],
+  [5.2,4.64,1.865,1.144,6.50265],
+  [5.2,5.13,1.75,1.144,6.74927] // last reverse already on the road
+]) for (const hz of [20,30,60]) {
+  const e = {...edge(1,-22,0,1,22),w}, out = {...edge(2,0,0,-1,22),w};
+  const m = new Float64Array(14);
+  m.set([22-d,0,0,0,-d,0,lo,1,0]);
+  const car = {edge:e,motion:m,len,wid,active:true,spawnN:1,lane:0,sa:0,lo};
+  const tr = createTurns({agents:[car],laneCount,laneOffset,laneRight});
+  const P = tr.plan(car,e,out,{split:true});
+  assert.ok(P?.parts && P.some(q=>q.d<0));
+  const Y = tr.follow(car,P,out);
+  let reverse=false, paused=false, forward=false;
+  for(let n=0;car.yard && n<35*hz;n++) {
+    const x=m[4],z=m[6];
+    Y.drive(car,m,1/hz);
+    const step=(m[4]-x)*m[7]+(m[6]-z)*m[8];
+    if(step< -1e-6){reverse=true;paused=forward=false;}
+    if(reverse && !m[1])paused=true;
+    if(reverse && step>1e-6){assert.ok(paused); forward=true;}
+    assert.ok(hypot(m[4]-x,m[6]-z) <= 3.01/hz);
+  }
+  assert.ok(!car.yard && car.edge===out);
+  // The normal lane driver restores only car.lo from the turn.
+  assert.ok(hypot(m[4]+m[0],m[6]+car.lo)<.001, 'longitudinal jump from '+m[4].toFixed(3)+' m');
+  assert.ok(reverse && paused && forward);
+}
