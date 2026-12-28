@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3480,
-  "layer2Assets": 3375,
+  "totalAssets": 3482,
+  "layer2Assets": 3377,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -64924,17 +64924,17 @@
     {
       "path": "models/heroes/station-city-jinju.glb",
       "watermarkId": "models/heroes/station-city-jinju.glb",
-      "sha256": "a5698ff5e70ea709a17509f9991766cb936716322391ba14b29066cddafb17e3",
-      "bytes": 456580,
+      "sha256": "389b207f2ba3b202dd27c133b1ea5e48bd9c2d8ae41d3a8883a0a77a77efad9f",
+      "bytes": 453208,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1750,
-      "matchedBits": 1518,
-      "matchRate": 0.867429,
-      "zScore": 30.7413,
-      "tris": 14136,
+      "geomBits": 1498,
+      "matchedBits": 1347,
+      "matchRate": 0.899199,
+      "zScore": 30.9012,
+      "tris": 11980,
       "quantTransforms": [
         {
           "s": [
@@ -66897,17 +66897,17 @@
     {
       "path": "models/heroes/terminal-busan-sasang.glb",
       "watermarkId": "models/heroes/terminal-busan-sasang.glb",
-      "sha256": "f07d837562383517969032c28f7545dcc5c0a9b092a655a81bc845f02b6d10c7",
-      "bytes": 213932,
+      "sha256": "6f49b12b6e30c922d0af6d07158314b645c125dbb410068a9d98b03e88962dc2",
+      "bytes": 313228,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 861,
-      "matchedBits": 829,
-      "matchRate": 0.962834,
-      "zScore": 27.1617,
-      "tris": 5911,
+      "geomBits": 1149,
+      "matchedBits": 1099,
+      "matchRate": 0.956484,
+      "zScore": 30.9468,
+      "tris": 6853,
       "quantTransforms": [
         {
           "s": [
@@ -67269,23 +67269,23 @@
     {
       "path": "models/heroes/terminal-suncheon.glb",
       "watermarkId": "models/heroes/terminal-suncheon.glb",
-      "sha256": "aed6751cc3f1b860be713bc2e8651209f42f21ce39a9d5976aab6ab2226b3a59",
-      "bytes": 280484,
+      "sha256": "f5b2bf7de2f13267da9a42e746ca6acfb7ccd569428ca3483e69abbd85cb6804",
+      "bytes": 547764,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1137,
-      "matchedBits": 1083,
-      "matchRate": 0.952507,
-      "zScore": 30.5165,
-      "tris": 7636,
+      "geomBits": 1079,
+      "matchedBits": 933,
+      "matchRate": 0.86469,
+      "zScore": 23.9587,
+      "tris": 9022,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
@@ -67327,17 +67327,17 @@
     {
       "path": "models/heroes/terminal-ulsan.glb",
       "watermarkId": "models/heroes/terminal-ulsan.glb",
-      "sha256": "f08cd255985e2de2f757668f84ce537ecc2b2a62d7d5167b5feefaaeda6bee7a",
-      "bytes": 109592,
+      "sha256": "6d16cff26518919808d1ebb522995914a68bb14d53b356affc609c62b85b3c64",
+      "bytes": 286628,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 400,
-      "matchedBits": 383,
-      "matchRate": 0.9575,
-      "zScore": 18.3,
-      "tris": 2952,
+      "geomBits": 915,
+      "matchedBits": 881,
+      "matchRate": 0.962842,
+      "zScore": 28.001,
+      "tris": 5179,
       "quantTransforms": [
         {
           "s": [
@@ -67356,40 +67356,28 @@
     {
       "path": "models/heroes/terminal-wonju.glb",
       "watermarkId": "models/heroes/terminal-wonju.glb",
-      "sha256": "788508d1b5f798754219e45566cb4ea50a8cfd9b1b16b7be11a498009b2a946c",
-      "bytes": 372320,
+      "sha256": "9d298f6ed943585cae394b3e414383a3b17d669c63c65708120ca13c0cb44ddb",
+      "bytes": 584976,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1460,
-      "matchedBits": 1429,
-      "matchRate": 0.978767,
-      "zScore": 36.5873,
-      "tris": 9992,
+      "geomBits": 1916,
+      "matchedBits": 1829,
+      "matchRate": 0.954593,
+      "zScore": 39.797,
+      "tris": 12604,
       "quantTransforms": [
         {
           "s": [
-            0.0018601031176363665,
-            0.0018601031176363665,
-            0.0018601031176363665
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
-            -4.5,
-            14.920000188052654,
-            -15.749998092651367
-          ]
-        },
-        {
-          "s": [
-            0.002037110449313375,
-            0.002037110449313375,
-            0.002037110449313375
-          ],
-          "t": [
-            -4.5,
-            25.711402893066406,
-            -14.94999885559082
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -67397,23 +67385,23 @@
     {
       "path": "models/heroes/terminal-yeosu.glb",
       "watermarkId": "models/heroes/terminal-yeosu.glb",
-      "sha256": "039257ecb8c7370a1a3d17b85e5e22a859f2e971c549fabaaa8109016543cee5",
-      "bytes": 240484,
+      "sha256": "635058a208e752578857154c4c0f9a6daf3b213b67e969ed45104723145ae025",
+      "bytes": 562788,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1013,
-      "matchedBits": 960,
-      "matchRate": 0.94768,
-      "zScore": 28.4972,
-      "tris": 6576,
+      "geomBits": 1128,
+      "matchedBits": 988,
+      "matchRate": 0.875887,
+      "zScore": 25.2488,
+      "tris": 9824,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
