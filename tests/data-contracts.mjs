@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { regions as campRegions, validate as checkCamps } from '../public/journey/trails/camps/catalog.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
 import { tours } from '../public/journey/tour-index.js';
 import { FILES as STOREFRONTS } from '../public/props-ext/storefronts.js';
@@ -363,6 +364,13 @@ for (const name of countryJson) assert.ok(readFileSync(`public/countryside/${COU
 const skiJson = files('public/data/ski', /\.json$/).map(path => path.slice('public/data/'.length)), skiList = readFileSync('public/visit/east/list.js', 'utf8');
 assert.ok(readFileSync('public/visit/east/ski/index.js', 'utf8').includes('data/ski/${id}.json') && skiJson.includes('ski/yongpyong.json'));
 for (const name of skiJson) assert.ok(name === 'ski/yongpyong.json' || skiList.includes(`['${name.slice(4, -5)}',`), `${name} is a place of the list`);
+for (const [region, , url] of campRegions) {
+  const name = 'camp-fields/' + url.pathname.split('/').pop();
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name), 'duplicate camping page');
+  checkCamps(json(name), region);
+  buildConsumers[name] = ['public/journey/trails/camps/catalog.js'];
+}
 // Load only registered product pages. A five-day market calendar cannot substitute for a province.
 for (const [province, url] of marketRegions) {
   const name = 'daily-markets/' + url.pathname.split('/').pop();
