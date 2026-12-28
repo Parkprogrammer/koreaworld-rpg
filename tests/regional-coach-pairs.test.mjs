@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { visitLinks, pairs, insertRide, transfers } from '../public/app-ext/regional/access/link-pairs.js';
+import { coachOptions, visitLinks, pairs, insertRide, transfers } from '../public/app-ext/regional/access/link-pairs.js';
 import { linkGuide } from '../public/app-ext/regional/access/link-guide.js';
 import { changeDetails, checkRoutes, directory } from '../public/app-ext/regional/access/coach-data.js';
 
@@ -24,6 +24,23 @@ test('a late origin tied on walking can win on span at the exact radius', () => 
   // Direct service excludes only that origin, even at a shared interchange.
   links[0] = btoa(String.fromCharCode(11, 1));
   assert.deepEqual(search().map(p => p.from), [8, 1, 2, 3, 4, 5, 6, 7]);
+});
+
+test('a transfer that is also a nearby origin is decoded once and keeps both roles', () => {
+  const places = [['A', 0, 0, 1], ['B', 1000, 0, 1], ['C', 50000, 0, 0]];
+  const graph = { v: 1, pages: [], links: ['', '', ''] };
+  const reads = [];
+  // A goes to B, B goes to C. C has no departures.
+  for (const from of [0, 1]) Object.defineProperty(graph.links, from, {
+    get() { reads.push(from); return btoa(String.fromCharCode(from + 2)); }
+  });
+  const search = () => coachOptions({ places, pages: [] }, graph, place(places[0]), place(places[2]));
+  const { results, changes } = search();
+  assert.deepEqual(reads, [0, 1]);
+  assert.deepEqual(results, [{ from: 1, to: 2, start: 1000, end: 0, total: 1000 }]);
+  assert.deepEqual(changes, [{ from: 0, via: 1, to: 2, start: 0, end: 0, total: 0, span: 50000 }]);
+  search();
+  assert.deepEqual(reads, [0, 1, 0, 1], 'no terminal cache survives the guide action');
 });
 
 test('one-change results match actual directed boards without loops or direct alternatives', t => {
@@ -48,9 +65,10 @@ test('one-change results match actual directed boards without loops or direct al
       for (let j = 0; j < x.length; j++) if (x[j] !== y[j]) return x[j] - y[j];
       return 0;
     });
-    const options = transfers(data, graph, place(a), place(b));
+    const { results, changes: options } = coachOptions(data, graph, place(a), place(b));
+    assert.deepEqual(results, pairs(data, graph, place(a), place(b)));
     assert.deepEqual(options.map(p => [p.total, p.span, p.start, p.from, p.to, p.via]), candidates.slice(0, 8));
-    if (options.length && !pairs(data, graph, place(a), place(b)).length) recovered++;
+    if (options.length && !results.length) recovered++;
   }
   t.diagnostic(recovered + ' searches with transfers but no nearby direct service');
   assert.ok(recovered > 0);

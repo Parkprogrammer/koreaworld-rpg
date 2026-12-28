@@ -11,6 +11,7 @@ import { CLOUD, FIELD, ROOST, SEASONS, monthOf, placeAt, present } from '../publ
 import { MOTION_GLSL, bird, centre, flight, holdUntil } from '../public/countryside/birds/motion.js';
 import { flying, resting, spread, steps } from '../public/countryside/birds/layout.js';
 import { farBird, nearBird } from '../public/countryside/birds/shapes.js';
+import { lakeAt } from '../public/countryside/birds/surface.js';
 import { ROWS } from '../public/countryside/birds/shader.js';
 import { MOST, createCountryBirds, detail, flocksOf } from '../public/countryside/birds/index.js';
 import { sunTimes } from '../public/lib/sun-times.js';
@@ -278,6 +279,29 @@ for (const s of sites) {
   const calm = row(w).time;
   w.run(x + 30, z, 3);
   assert(calm > 60 && row(w).time < 4, 'they take off');
+}
+{
+  // Two games can have terrain at the same coordinates while the first is retiring.
+  const addLake = (scene, level) => {
+    const bed = new THREE.BufferGeometry();
+    bed.setAttribute('position', new THREE.Float32BufferAttribute([-1, level, -1, 1, level, -1, 0, level, 1], 3));
+    bed.setIndex([0, 1, 2]);
+    const water = new THREE.Mesh(bed);
+    water.name = 'water';
+    const tiles = new THREE.Group().add(water);
+    scene.add(tiles);
+    return tiles;
+  };
+  const first = new THREE.Scene(), next = new THREE.Scene();
+  addLake(first, 4);
+  assert.equal(lakeAt(first, 0, 0), 4);
+  assert.equal(lakeAt(next, 0, 0), null);
+  const tiles = addLake(next, 16);
+  assert.equal(lakeAt(next, 0, 0), 16);
+  assert.equal(lakeAt(first, 0, 0), 4);
+  next.remove(tiles);
+  addLake(next, 25);
+  assert.equal(lakeAt(next, 0, 0), 25);
 }
 {
   // as a theme: no sites, a flock while the player is near, gone when he is back in Seoul
