@@ -96,6 +96,7 @@ for (const cancel of ['call', 'pose', 'shot']) {
 // The first visit still belongs to the player after a cancellation. A new wallet cannot collect an old shot.
 for (const when of ['load', 'call', 'pose', 'shot']) for (const move of [
   g => { g.npc.life = null; },
+  g => { g.st.pos.x += 230; }, // a relocation can keep the same seat, camera and tpFrom
   g => { g.st.tpFrom = [g.st.pos.x, g.st.pos.z]; g.st.pos.x += 240; },
 ]) {
   const b = trip();

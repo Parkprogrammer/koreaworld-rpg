@@ -32,7 +32,7 @@ export function createPhoto(kit, site, ll) {
     // The camera runs on its own frame loop. Leave the new visitor or seat alone.
     const seat = st.seat;
     let count = 3, view = st.airView;
-    const owns = run.owns = () => here() && kit.afoot() && st.seat === seat && st.airView === view;
+    const owns = run.owns = () => on === run && here() && kit.afoot() && kit.away(at) < 9 && st.seat === seat && st.airView === view;
     kit.loop(dt => {
       if (on !== run) return false;
       if (!owns()) { stop(); return false; }
