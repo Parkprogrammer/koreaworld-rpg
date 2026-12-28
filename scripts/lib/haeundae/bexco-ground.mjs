@@ -72,7 +72,11 @@ function replace(file, original, next) {
 export function registerBexco(geometry) {
   const file = new URL('../../../public/data/landmarks-meta.json',import.meta.url);
   const atlas = new URL('../../../public/data/korea-atlas.json',import.meta.url);
-  const found = JSON.parse(readFileSync(file)).meta.filter(e=>e.id==='civic-busan-bexco');
+  const world = new URL('../../../public/data/world-static.json',import.meta.url);
+  const id = 'civic-busan-bexco';
+  const sites = JSON.parse(readFileSync(world)).heroLandmarks.filter(e=>e.id===id);
+  if (sites.length!==1 || !(sites[0].exclusionPoly?.length>=3)) throw Error('Missing BEXCO yard outline');
+  const found = JSON.parse(readFileSync(file)).meta.filter(e=>e.id===id);
   if (found.length!==1 || found[0].ry || found[0].yOff) throw Error('Unexpected BEXCO placement');
   const pads = JSON.parse(readFileSync(atlas)).cfg.pads;
   const patches = bexcoPads(), existing = [];
@@ -99,4 +103,7 @@ export function registerBexco(geometry) {
   }
   replace(atlas,pads,next);
   replace(file,found[0],{...found[0],...geometry});
+  // The gallery crosses a chunk edge outside the tree-clear circles.
+  // Give block-yards and open-lamps the existing mapped site outline.
+  replace(world,sites[0],{...sites[0],excludeYards:true});
 }
