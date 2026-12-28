@@ -490,28 +490,193 @@ def north(k):
             letters(k, '원주종합버스터미널', 0, 6.55, .5, 1.5, 'f4efe2', 'letter', .12)
 
 
+def coach_hull(k, paint):
+    # A common bevelled profile for both LODs. The windscreen leans back
+    # more than the vertical engine cover. Leave 6 cm for the bumpers.
+    def ring(y, w, front, back):
+        a = w - .21
+        return [(-a, y, front), (a, y, front), (w, y, front - .24),
+                (w, y, back + .24), (a, y, back), (-a, y, back),
+                (-w, y, back + .24), (-w, y, front - .24)]
+
+    foot = ring(.32, 1.186, -.04, -11.44)
+    belt = ring(1.49, 1.186, -.04, -11.44)
+    head = ring(2.95, 1.186, -.26, -11.44)
+    cap = ring(3.23, 1.065, -.41, -11.30)
+    for a, b, low, high in ((foot, belt, tint(paint, .65), tint(paint, 1.17)),
+                            (belt, head, '172026', '293740'),
+                            (head, cap, 'c0c3c3', 'f1f1ed')):
+        for j in range(8):
+            i = j - 1
+            k.face([a[i], a[j], b[j], b[i]], [low, low, high, high])
+    k.face(cap, 'daddda', (0, 1, 0))
+    with k.extra():
+        k.face(foot, '1a1e21', (0, -1, 0))
+        k.box(-.76, .76, 3.22, 3.30, -7.8, -4.12, 'b5bbbd', 'b', top='d3d7d6')
+        k.face(ring(.012, .994, -.53, -11.05), '353739', (0, 1, 0))
+        # Continue the belt and marker reflectors around the bevelled corners.
+        for s in (-1, 1):
+            for f, b in ((-.028, -.28), (-11.454, -11.20)):
+                k.face([(s * .974, 1.14, f), (s * 1.194, 1.14, b),
+                        (s * 1.194, 1.31, b), (s * .974, 1.31, f)],
+                       'e4e4d9', (s, 0, 0))
+            k.face([(s * .977, .76, -11.455), (s * 1.15, .76, -11.255),
+                    (s * 1.15, .88, -11.255), (s * .977, .94, -11.455)],
+                   'af2129', (s, 0, -1))
+
+
+def coach_wheel(k, x, rear):
+    # The octagon is still present in the distance. Up close the shoulder,
+    # polished rim and inset hub fit inside the original 2.48 m footprint.
+    def disc(radius, z, n, color):
+        pts = [(x + radius * cos(tau * i / n), .505 + radius * sin(tau * i / n), z)
+               for i in range(n)]
+        k.face(pts, color, (0, 0, 1))
+
+    disc(.505, 1.204, 8, '181c20')
+    with k.extra():
+        arch = [(x + .578 * cos(i * pi / 8), .505 + .578 * sin(i * pi / 8), 1.198)
+                for i in range(9)]
+        k.face(arch + [(x - .578, .32, 1.198), (x + .578, .32, 1.198)], '10151a')
+        # Expose the lower tread below the skirt. The rear tyres are paired.
+        inside = .72 if rear else .92
+        for i in range(6, 12):
+            a, b = tau * i / 12, tau * (i + 1) / 12
+            u, h = x + .505 * cos(a), .505 + .505 * sin(a)
+            v, t = x + .505 * cos(b), .505 + .505 * sin(b)
+            k.face([(u, h, inside), (v, t, inside), (v, t, 1.212), (u, h, 1.212)],
+                   '191d21', (cos((a + b) / 2), sin((a + b) / 2), 0))
+        disc(.505, 1.212, 12, '23272b')
+        disc(.307, 1.222, 12, ['a7aaad', 'd8dddf', 'fbfbf8', 'c6d1d7', 'bfcbd0', '98a8b1',
+                               'c1ccd0', 'f8fafd', 'b4c1c7', '94a1a7', '697781', 'bbc6cb'])
+        disc(.247, 1.230, 10, '334049' if rear else '58626a')
+        disc(.143 if rear else .185, 1.237, 8,
+             ['bfcad0', 'e1e8ea', 'f0f3f3', 'd8e1e4', 'b1babc', '8a969b', '777f85', '959fa4'])
+
+
+def coach_side(k, side, paint):
+    # Viewed from the outside. Distances start at the front bumper.
+    def plate(a, b, low, high, depth, color, glow=False):
+        x, u = sorted((a * side, b * side))
+        quad(k, x, u, low, high, depth, color, glow)
+
+    with k.at(0, 0, side * pi / 2):
+        coach_wheel(k, side * 2.4, False)
+        coach_wheel(k, side * 8.6, True)
+        with k.extra():
+            plate(.28, 11.20, 1.14, 1.31, 1.196, 'e4e4d9')
+            plate(.33, 11.14, 1.39, 1.43, 1.196, METAL)
+            plate(.49, 11.14, 2.869, 2.91, 1.196, METAL)
+            # Glazing set between dark pillars. Reuse the blue sky reflection.
+            for i in range(8):
+                a = 1.55 + i * 1.205
+                plate(a, a + 1.139, 1.59, 2.84, 1.195, '839fac', 'office')
+                plate(a + 1.139, a + 1.162, 1.592, 2.84, 1.201, '58666e')
+                if i not in (1, 6):
+                    plate(a + .03, a + .115, 1.62, 2.81, 1.206, '475862')
+            if side < 0:
+                plate(.53, 1.51, .34, 2.89, 1.206, '1c252c')
+                plate(.589, 1.431, .65, 2.778, 1.215, 'a6b6bf', 'office')
+                plate(.57, 1.4, 1.44, 1.5, 1.226, '222c32')
+                plate(1.379, 1.441, .87, 1.179, 1.226, METAL)
+                plate(.575, 1.451, .575, .619, 1.224, '727e81')
+                plate(.48, 1.46, .37, .426, 1.218, METAL)
+            else:
+                plate(.32, 1.505, 1.23, 1.51, 1.208, '212a30')
+                plate(.514, 1.45, 1.31, 2.82, 1.217, 'a0b5bd', 'office')
+            # Three luggage doors and a louvred engine intake.
+            for j in range(3):
+                a = 3.14 + 1.55 * j
+                plate(a, a + .035, .36, 1.135, 1.202, tint(paint, .53))
+                plate(a + .64, a + .91, .96, 1.03, 1.204, '28323a')
+            plate(7.79, 7.825, .36, 1.135, 1.202, tint(paint, .53))
+            plate(9.59, 11.04, .54, 1.066, 1.201, '1d2529')
+            for j in range(4):
+                y = .594 + .113 * j
+                plate(9.62, 11.01, y, y + .045, 1.213, tint(paint, 1.24))
+            for a in (1.55, 5.4, 10.93):
+                plate(a, a + .147, .454, .512, 1.211, 'fcb147')
+            plate(3.08, 7.89, .33, .38, 1.2, '283039')
+            plate(9.25, 11.11, .33, .38, 1.2, '283039')
+            # Folded mirrors against the A-pillars.
+            k.box(min(side * .35, side * .54), max(side * .35, side * .54),
+                  1.96, 2.43, 1.09, 1.235, '22292f', 'b')
+
+
+def coach_front(k, paint):
+    # The glazing follows the rake of the nose, leaving the apron clear.
+    def screen(a, b, h, t, offset, color, glow=False):
+        z = offset - .151 * (h - 1.49)
+        w = offset - .151 * (t - 1.49)
+        k.face([(a, h, z), (b, h, z), (b, t, w), (a, t, w)], color, glow=glow)
+
+    screen(-.967, .967, 1.19, 2.94, -.024, '162027')
+    screen(-.93, .93, 1.31, 2.69, -.014, 'a1bfd2', 'office')
+    screen(-.02, .02, 1.31, 2.69, -.004, '35444b')
+    screen(-.81, .81, 2.74, 2.91, -.013, '10171b')
+    for s in (-1, 1):
+        x = s * .479
+        for p, q, y, t in ((.28, .04, 1.334, 1.447), (.04, -.29, 1.447, 1.492)):
+            a, b = x + s * p, x + s * q
+            z, w = .022 - .151 * (y - 1.334), .022 - .151 * (t - 1.334)
+            k.face([(a, y, z), (b, t, w), (b, t + .035, w), (a, y + .035, z)],
+                   '121a1e', (0, 0, 1))
+        screen(x * 1.77 - .062, x * 1.77 + .062, 2.771, 2.849, .001, 'ffb74d')
+        # Slim wraparound headlamps with an amber outer lens.
+        k.face([(s * .52, .65, -.009), (s * .972, .65, -.009),
+                (s * .972, 1.017, -.009), (s * .614, .931, -.009)],
+               '152028', (0, 0, 1))
+        quad(k, x * 1.61 - .172, x * 1.61 + .172, .896, .941, .001, METAL)
+        quad(k, x * 1.56 - .158, x * 1.56 + .158, .76, .875, .006, 'fff7de', 'bulb')
+        quad(k, x * 1.72 - .099, x * 1.72 + .099, .692, .736, .008, 'f3a142')
+        k.face([(s * .975, .74, -.018), (s * 1.146, .74, -.21),
+                (s * 1.146, .89, -.21), (s * .975, .93, -.018)],
+               'e6a841', (s, 0, 1))
+    k.box(-.963, .963, .33, .62, -.052, .008, paint, 'n', foot=tint(paint, .55))
+    quad(k, -.61, .61, .386, .555, .02, '1e282f')
+    quad(k, -.53, .53, .71, .916, -.017, DARK)
+    quad(k, -.51, .51, .795, .849, -.004, METAL)
+    quad(k, -.977, .977, 1.14, 1.192, -.018, 'd6dad9')
+    quad(k, -.22, .22, .478, .617, .028, 'c8b98a')
+
+
+def coach_rear(k, paint):
+    # Dark rubber gasket, recessed engine lid, narrow unlit tail lamps.
+    with k.at(0, 0, pi):
+        k.box(-.956, .956, .32, .60, 11.425, 11.49, paint, 'n', foot=tint(paint, .54))
+        quad(k, -.934, .934, .368, .422, 11.499, '354047')
+        quad(k, -.968, .968, 1.48, 1.84, 11.452, tint(paint, 1.15))
+        quad(k, -.96, .96, 1.738, 1.806, 11.462, 'dfdfd7')
+        quad(k, -.912, .912, 1.912, 2.795, 11.459, '9eaebe', 'office')
+        quad(k, -.881, .881, 1.844, 1.884, 11.461, METAL)
+        quad(k, -.79, .79, 2.813, 2.842, 11.46, METAL)
+        quad(k, -.351, .351, 2.851, 2.915, 11.463, 'c12630')
+        quad(k, -.815, .815, .608, 1.628, 11.464, '232c32')
+        quad(k, -.785, .785, .638, 1.59, 11.473, [tint(paint, .8)] * 2 + [tint(paint, 1.14)] * 2)
+        for i in range(5):
+            y = 1.073 + .098 * i
+            quad(k, -.707, .707, y, y + .053, 11.49, '151b20')
+            k.face([(-.707, y + .053, 11.49), (.707, y + .053, 11.49),
+                    (.707, y + .084, 11.476), (-.707, y + .084, 11.476)], tint(paint, 1.33))
+        quad(k, -.346, .346, .681, .955, 11.484, '2c3439')
+        quad(k, -.24, .24, .739, .895, 11.494, 'c9b676')
+        for x in (-.893, .893):
+            quad(k, x - .08, x + .08, .62, 1.652, 11.464, '361b23')
+            for y, h, c in ((.67, .194, 'aa1522'), (.905, .102, 'ffe2bc'),
+                            (1.044, .146, 'ff8e22'), (1.228, .36, 'ee2634')):
+                quad(k, x - .059, x + .059, y, y + h, 11.479, c)
+            quad(k, x - .046, x + .046, 2.851, 2.915, 11.463, 'dc2837')
+
 
 def coach(k, x, z, color):
-    """A plain parked coach, nose to the platform."""
+    """An unbranded coach parked inside the existing 11.53 m by 2.48 m collider."""
     with k.at(x, z, -pi / 2, TARMAC):
-        k.box(-1.22, 1.22, .42, 1.55, -11.5, 0, color, '', foot=tint(color, .7))
-        k.box(-1.2, 1.2, 1.55, 2.85, -11.4, -.12, '27333b', 'bt')
-        k.box(-1.24, 1.24, 2.85, 3.3, -11.5, -.05, 'e8e8e4', '')
-        k.box(-1.23, 1.23, 1.05, 1.2, -11.4, .02, 'e9e6dc', 'bt')
-        quad(k, -.95, .95, .54, .68, .043, DARK)
+        coach_hull(k, color)
+        for side in (-1, 1):
+            coach_side(k, side, color)
         with k.extra():
-            quad(k, -.055, .055, 1.55, 2.85, -.05, METAL)
-            for a in (-1.23, 1.23):
-                k.box(a - .12, a + .12, 1.95, 2.35, -.28, -.16, FRAME, '')
-            for i in range(0, 6, 2):
-                for s in (-1, 1):
-                    k.box(s * 1.2 - .03, s * 1.2 + .03, 1.55, 2.85, -10 + i * 1.9, -9.86 + i * 1.9, tint(color, .9), 'bt')
-        for zz in (-2.4, -8.6):
-            for s in (-1, 1):
-                with k.at(s * 1.13, zz, s * pi / 2, .5):
-                    k.face([(.5 * cos(tau * i / 10), .5 * sin(tau * i / 10), .13) for i in range(10)], '1d1f21', (0, 0, 1))
-        for s in (-1, 1):
-            quad(k, s * .9 - .22, s * .9 + .22, .68, .9, .03, 'fff4d8', True)
+            coach_front(k, color)
+            coach_rear(k, color)
 
 
 def parking(k):
