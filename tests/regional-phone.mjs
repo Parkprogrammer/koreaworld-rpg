@@ -132,6 +132,22 @@ async function verify(browser, english) {
   await plan();
   await plan();
   await journal.locator('svg').waitFor();
+  // The saved route references a pier, not the centre of the island.
+  // Routing closes the phone without teleporting or advancing a stop.
+  await byLabel('길 안내').last().click();
+  const pin = await page.evaluate(() => ({
+    open: phone.open, pos: __game.st.pos, goal: __game.map.phoneGoal,
+    label: document.querySelector('#ph-nav span').textContent,
+  }));
+  assert.equal(pin.open, false);
+  assert.deepEqual(pin.pos, { x:0, z:0 });
+  assert.equal(pin.label, english ? lang['청산도 도청항'] : '청산도 도청항');
+  assert.equal(pin.goal.name, pin.label);
+  assert.ok(Math.abs(pin.goal.x - (126.858309 - 126.755) * 90000) < .01);
+  assert.ok(Math.abs(pin.goal.z - (34.316 - 34.180015) * 111000) < .01);
+  await page.evaluate(() => phone.toggle(true));
+  await plan();
+  await journal.locator('svg').waitFor();
   await journal.locator('button[aria-label^="' + (english ? 'Remove ' : '빼기 ') + '"]').first().click();
   await byLabel('일정 시작').click();
   await journal.getByRole('button', { name:english ? lang['열기'] : '열기', exact:true }).click();
@@ -174,6 +190,27 @@ async function verify(browser, english) {
   const last = await heap();
   console.log(english ? 'EN' : 'KO', 'phone heap deltas (bytes), first visit:', first - before,
     'three more visits:', last - first);
+  // Start a real survey and walk while the handset is closed. Only the
+  // ordinary one-second phone clock should feed this tracker's samples.
+  await page.evaluate(() => phone.toggle(true));
+  await visit('trails');
+  const trails = page.locator('[data-travel="trails"]');
+  await trails.locator('input[type="search"]').fill(english ? 'Olle Trail 6' : '올레길6');
+  await trails.locator('button').filter({ hasText:english ? 'Olle Trail 6 1-1' : '올레길6 1-1' }).first().click();
+  await byLabel('출발점으로 이동').click();
+  await page.waitForFunction(() => !phone.open);
+  await page.evaluate(async () => {
+    const { activeTrip } = await import('/journey/trails/active.js');
+    window.walk = activeTrip({ game: __game });
+  });
+  await page.waitForFunction(() => !!walk.state.last, null, { timeout: 4000 });
+  await page.evaluate(() => {
+    const p = walk.line.point(4), m = __game.manifest.origin;
+    __game.st.pos.x = (p.lon - m.lon) * m.kx;
+    __game.st.pos.z = (m.lat - p.lat) * m.kz;
+  });
+  await page.waitForFunction(() => walk.state.at >= 3, null, { timeout: 4000 });
+  assert.equal(await page.evaluate(() => phone.open), false);
   assert.deepEqual(errors, []);
   await page.close();
 }
