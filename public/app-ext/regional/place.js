@@ -69,7 +69,9 @@ const facilities = {
 export function englishFacility(text, romanize) {
   if (!romanize || text.length > 100) return;
   const value = text.toLowerCase().replace(/ +/g, ' ').replace(/children['’]s park$/, 'childrens park')
-    .replace(/neighbourhood park$/, 'neighborhood park').replace(/ centre$/, ' center');
+    .replace(/neighbourhood park$/, 'neighborhood park').replace(/ centre$/, ' center')
+    .replace(/\b(?:natural )?recreation forest$/, 'recreational forest')
+    .replace(/\bcommunity service center$/, 'administrative welfare center');
   if (!/^[a-z0-9][-a-z0-9 ]* [a-z]+$/.test(value) || Object.hasOwn(facilities, value)) return;
   const words = value.split(' ');
   for (let size = Math.min(3, words.length - 1); size > 0; size--) {

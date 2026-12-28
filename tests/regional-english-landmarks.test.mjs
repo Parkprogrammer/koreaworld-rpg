@@ -76,6 +76,9 @@ test('regional guide resolves named facilities without extra page requests', asy
     ['Goam Children’s Park', '고암어린이공원', '충남 홍성군'],
     ['Noam Neighbourhood Park', '노암근린공원', '충북 증평군'],
     ['Imja Tourist Information Centre', '임자 관광안내소', '전남광주 신안군'],
+    ['Gaetgol Recreation Forest', '갯골자연휴양림', '강원 인제군'],
+    ['Gosan Natural Recreation Forest', '고산자연휴양림', '전북 완주군'],
+    ['Seomyeon Community Service Center', '서면행정복지센터', '강원 홍천군'],
     ['Gosan Recreational Forest', '고산자연휴양림', '전북 완주군'],
     ['Geojin Traditional Market', '거진전통시장', '강원 고성군'],
     ['Seohwa Tennis Court', '서화테니스장', '강원 인제군'],
@@ -129,7 +132,7 @@ test('English facility searches keep exact names, categories and district bounda
 
 test('facility fallback rejects unqualified types and respects cancellation and page boundaries', async () => {
   for (const text of ['Park', 'Sports Park', "Children's Park", 'Traditional Market', 'Public Sports Centre',
-    '123 Park', 'Ab Park', 'Ari <park>', 'A'.repeat(100) + ' Park']) {
+    'Natural Recreation Forest', 'Community Service Centre', '123 Park', 'Ab Park', 'Ari <park>', 'A'.repeat(100) + ' Park']) {
     assert.equal(englishFacility(text, romanize), undefined, text);
   }
   assert.equal(englishFacility('Ari Park'), undefined);
