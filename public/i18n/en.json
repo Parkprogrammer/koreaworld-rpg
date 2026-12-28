@@ -21436,7 +21436,6 @@
   "불국사 청운교와 연화교 석축": "Bulguksa Front Terrace with Cheongungyo and Yeonhwagyo",
   "🏪 가게 수입": "🏪 Shop income",
   "🏪 이번 달 가게 수입을 정리했어요": "🏪 This month's shop income is settled",
-  "이번 달 가게에서 남은 돈(보험료, 세금 뗀 어림) {n} 가운데 저축 {s}를 빼고 {v}을 생활비 통장으로 옮겼어요.": "Of this month's shop earnings ({n} after rough insurance and tax), {s} went to savings and {v} moved to your living-expenses account.",
   "제주 드림타워": "Jeju Dream Tower",
   "대전 엑스포 타워": "Daejeon Expo Tower",
   "대구 디아크 문화관": "The ARC, Daegu",
@@ -21450,7 +21449,6 @@
   "이번 달 용돈 {n} 가운데 저축 {s}를 빼고 {v}을 보내 주셨어요.": "Your parents sent {v} of this month's {n} allowance, after {s} put into savings.",
   "🌾 농사 수입": "🌾 Farm income",
   "🌾 이번 달 농사 수입을 정리했어요": "🌾 Settled this month's farm income",
-  "이번 달 농사로 남은 돈(보험료, 세금 뗀 어림) {n} 가운데 저축 {s}를 빼고 {v}을 생활비 통장으로 옮겼어요.": "Of this month's farm earnings after insurance and tax (rough) {n}, {s} went to savings and {v} moved to the living account.",
   "국기봉(돌산바위)": "Gukgibong Peak (Dolsan Rock)",
   "농림어업 숙련 종사자": "Skilled agricultural, forestry and fishery worker",
   "월세": "monthly rent",
@@ -28350,5 +28348,13 @@
   "수하물표 {0} / 도착 후 가방을 찾으세요.": "Bag tag {0}. Collect your bag on arrival.",
   "항공편이 변경됐습니다. 기내에서 빈 좌석을 선택하세요.": "Your flight has changed. Choose an available seat on board.",
   "항공편 변경으로 가방을 돌려받았습니다. 기내에서 빈 좌석을 선택하세요.": "Flight changed. Your bag was returned. Choose an available seat on board.",
-  "{0} 등 명소 3곳 / 검색창에 “{1} 여행” 입력": "Explore {0} and two more sights. Search “{1} trip”"
+  "{0} 등 명소 3곳 / 검색창에 “{1} 여행” 입력": "Explore {0} and two more sights. Search “{1} trip”",
+  "실수령은 번 돈 {g}에서 지역가입자 보험료 {a}을 뺀 값. 소득세는 5월에 신고해 내고, 많으면 11월에 절반을 미리 내요.": "Take-home is earnings of {g} minus {a} in national pension and health insurance. Income tax is filed and paid in May, and half of a larger bill is prepaid in November.",
+  "실수령은 번 돈 {g}에서 지역가입자 보험료 {a}을 뺀 값. 농사와 고기잡이로 번 돈에는 대개 소득세가 없어요.": "Take-home is earnings of {g} minus {a} in national pension and health insurance. Farming and fishing income is mostly free of income tax.",
+  "이번 달은 지난해 번 돈의 종합소득세 {v}을 저축에서 내요 (추정).": "Income tax on last year's earnings, {v}, is paid from savings this month (estimate).",
+  "이번 달은 종합소득세 중간예납 {v}을 저축에서 내요 (추정).": "The November income tax prepayment, {v}, is paid from savings this month (estimate).",
+  "지난해 번 돈의 종합소득세 {v}을 저축에서 냈어요 (추정).": "Income tax on last year's earnings, {v}, was paid from savings (estimate).",
+  "종합소득세 중간예납 {v}을 저축에서 냈어요 (추정).": "The November income tax prepayment, {v}, was paid from savings (estimate).",
+  "이번 달 가게에서 남은 돈(보험료 뗀 어림) {n} 가운데 저축 {s}를 빼고 {v}을 생활비 통장으로 옮겼어요.": "Of this month's shop earnings ({n} after rough insurance), {s} went to savings and {v} moved to your living-expenses account.",
+  "이번 달 농사로 남은 돈(보험료 뗀 어림) {n} 가운데 저축 {s}를 빼고 {v}을 생활비 통장으로 옮겼어요.": "Of this month's farm earnings after insurance (rough) {n}, {s} went to savings and {v} moved to the living account."
 }
