@@ -6,14 +6,18 @@ import { test } from 'node:test';
 import { readPacks } from '../scripts/lib/regional-packs.mjs';
 import { streetGraph, findWay } from '../public/nav/street-graph.js';
 
+const DRIVE = 128;
+
 function graph(roads, reach = 25) {
   return streetGraph([{ regional: true, reach, roads }]);
 }
 
 function count(g, a, b) {
   let n = 0;
-  const list = g.out[a];
-  for (let i = 0; i < list.length; i += 4) if (list[i] === b && list[i + 3]) n++;
+  const { offsets, targets, flags } = g.out;
+  for (let i = offsets[a]; i < offsets[a + 1]; i++) {
+    if (targets[i] === b && (flags[i] & DRIVE)) n++;
+  }
   return n;
 }
 
