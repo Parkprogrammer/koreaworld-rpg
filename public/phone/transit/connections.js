@@ -5,6 +5,12 @@ import { TERMINALS } from '../../traffic-ext/terminals.js';
 import { FERRIES } from '../../traffic-ext/ferries-data.js';
 
 const stationKey = name => name.replace(/\s+/g, '').replace(/역$/, '');
+// Only pair these local hall labels with the corresponding rail marker
+// at the same site. The two Pangyo stations serve different lines.
+const hallNames = new Map([
+  ['판교(경기)', '판교'], ['판교(판교테크노밸리)', '판교'], ['판교(충남)', '판교(서천)'],
+  ['진부(오대산)', '진부'], ['울산(통도사)', '울산'], ['여수EXPO', '여수엑스포'], ['경주', '신경주']
+]);
 const railDetails = RAIL_DATA.stations.map((_, i) =>
   RAIL_DATA.lines.filter(([, , calls]) => calls.includes(i)).map(([, title]) => title).join(', '));
 
@@ -24,7 +30,7 @@ export function connections(project, hubs = []) {
         // A station hall may be closer than the route marker. Keep its
         // coordinates for navigation, but carry the rail lines across only
         // when both the name and location identify the same station.
-        const match = rail.get(station)?.filter(s => Math.hypot(s.x - x, s.z - z) <= 180);
+        const match = rail.get(hallNames.get(station) ?? station)?.filter(s => Math.hypot(s.x - x, s.z - z) <= 180);
         if (match?.length === 1) detail = match[0].detail;
       }
     }
@@ -46,12 +52,24 @@ export function connections(project, hubs = []) {
 }
 
 export function nearbyConnections(stop, points, radius = 650) {
-  const byKind = new Map();
+  const byKind = new Map(), stations = [];
   for (const point of points) {
     const meters = Math.hypot(stop.x - point.x, stop.z - point.z);
-    if (!Number.isFinite(meters) || meters > radius || meters > (point.reach ?? radius) ||
-        meters >= (byKind.get(point.kind)?.meters ?? Infinity)) continue;
+    if (!Number.isFinite(meters) || meters > radius || meters > (point.reach ?? radius)) continue;
+    if (point.kind === 'station' && point.detail) stations.push(point);
+    if (meters >= (byKind.get(point.kind)?.meters ?? Infinity)) continue;
     byKind.set(point.kind, { point, meters });
+  }
+  // A large station can have its hall and line marker over 180 m apart.
+  // Only borrow lines for an exact name if both points are reachable
+  // from this stop and the reachable markers agree. Keep the nearer pin.
+  const hall = byKind.get('station');
+  if (hall && !hall.point.detail && stations.length) {
+    const { name, x, z } = hall.point;
+    const key = stationKey(name);
+    const lines = new Set(stations.filter(p => stationKey(p.name) === key &&
+      Math.hypot(p.x - x, p.z - z) <= 650).map(p => p.detail));
+    if (lines.size === 1) hall.point = { ...hall.point, detail: lines.values().next().value };
   }
   return [...byKind.values()].sort((a, b) => a.meters - b.meters);
 }
