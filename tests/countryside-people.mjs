@@ -59,6 +59,12 @@ for (let d = 0; d < 365; d += 9) {
 }
 assert(out(schoolBus, '2027-04-14', 7.8) && !out(schoolBus, '2027-04-17', 7.8) && !out(schoolBus, '2027-08-04', 7.8) && !out(schoolBus, '2027-05-05', 7.8), 'no bus at weekends, in the holidays and on Children\'s Day');
 assert(out(diving, '2027-04-14', 12) > out(diving, '2027-07-14', 12) && out(diving, '2027-07-14', 12) > 0, 'fewer divers while conch is protected');
+for (const year of [2027, 2028]) {
+  for (const [date, share] of [['05-31', .6], ['06-01', .25], ['08-31', .25], ['09-01', .6]]) {
+    const when = year + '-' + date;
+    assert.equal(out(diving, when, 11), share, 'Jeju conch season on ' + when);
+  }
+}
 assert(at('2027-09-01', 9).chuseok === 14 && at('2027-10-10', 9).chuseok === 60);
 assert(!out((c, s) => tending(c, s, on(9, 1)), '2027-10-02', 10) && out((c, s) => tending(c, s, on(9, 1)), '2027-09-01', 10) && out((c, s) => tending(c, s, on(9, 1)), '2027-08-29', 10), 'the day of the family, or the Sunday before');
 

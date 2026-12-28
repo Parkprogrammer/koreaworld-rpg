@@ -39,13 +39,14 @@ const cached = { key: '', chuseok: 60 };
 /** What the rules below ask for, from the date and the clock of the game */
 export function clockOf(game, now = gameNow()) {
   const t = moment(game, now);
-  const { key } = kstDate(t);
+  const { key, m } = kstDate(t);
   if (cached.key !== key) Object.assign(cached, { key, chuseok: toChuseok(t) });
   return {
     ...koreanTime(t),
     rest: isRestDay(t),
     festival: lunarPhase(t) === 2,
     school: isSchoolDay(t),
+    month: m,
     chuseok: cached.chuseok,
     wet: WET.includes(game?.weather?.mode),
   };
@@ -99,7 +100,8 @@ export function tending(clock, sun, cut) {
 
 /** Share of the diving villages whose women come out of the sea now */
 export function diving(clock, sun) {
-  const { day, hour } = clock;
+  const { hour } = clock;
   if (kept(clock, sun) || hour < 10.5 || hour > 15) return 0;
-  return within(day, on(6, 1), on(8, 31)) ? .25 : .6;
+  // The Jeju conch season follows calendar months, even after 29 February.
+  return within(clock.month, 6, 8) ? .25 : .6;
 }
