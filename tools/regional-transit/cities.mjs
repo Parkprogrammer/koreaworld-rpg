@@ -8,6 +8,7 @@ import { PASS } from '../../scripts/lib/bus-place.mjs';
 import { clean } from '../../scripts/bus/lib.mjs';
 import { cities, complements } from './cities-list.mjs';
 import { jejuShortTurns } from './jeju-short-turns.mjs';
+import { attachCoachHubs } from './coach-hubs.mjs';
 import { attachCityHubs } from './city-hubs.mjs';
 export { cities };
 
@@ -177,6 +178,7 @@ export function makeCity(region, slug, name, input = read(new URL(region + '/' +
     if (remaining) excluded.estimatedVariants = remaining;
   }
   attachCityHubs(pack);
+  attachCoachHubs(pack);
   if (!routes.length) throw Error('No passenger routes in ' + id);
   if (existing || routes.length !== input.routes.length) {
     pack.coverage = { sourceRoutes: input.routes.length, excluded };

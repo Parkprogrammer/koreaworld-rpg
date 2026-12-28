@@ -57,10 +57,13 @@ python -m pip install osmium==4.4.0
 python -B tools/regional-transit/bake.py ../south-korea-261226.osm.pbf
 python -B tools/regional-transit/hubs.py ../south-korea-261226.osm.pbf
 node tools/regional-transit/cities.mjs
+node tools/regional-transit/coach-hubs.mjs
 node tools/regional-transit/shelters.mjs
 node tools/regional-transit/links.mjs
 node tools/regional-transit/nearby.mjs
 node tools/regional-transit/cities.mjs --check
+node tools/regional-transit/coach-hubs.mjs --check
+node tests/regional-coach-hubs.mjs
 node tools/regional-transit/links.mjs --check
 node tools/regional-transit/nearby.mjs --check
 node tests/regional-cities.mjs
@@ -220,3 +223,23 @@ node tests/regional-service-midnight.mjs
 node tests/regional-service-weekend.mjs
 node tests/regional-service-transfers.mjs
 ```
+
+## 시외·고속버스 승차 위치 / Coach boarding locations
+
+지방 버스 검색과 하차 안내에 36개 권역의 승차 위치 37곳을 추가했다.
+한 곳이 여러 권역과 연결되는 경우를 포함하면 48건이다. [기존 승차 자료](../../data/bus/README.md)와
+[배치한 노선](../../scripts/coach-guide/calls.mjs)을 대조한다. 시외·고속 노선 중
+정차 순서가 추정이 아닌 편이 출발하는 곳만 사용한다. 공항, 휴게소, 역 이름만 있는
+표지와 기존 터미널 350 m 이내 지점은 제외한다. 지역 버스 승하차가 모두 가능한 곳을
+찾아 새 지점의 안내 반경을 직선 180 m로 제한한다. 실제 보행로, 운행 시각, 연계 승차는 보장하지 않는다.
+
+The [coach supplement](coach-hubs.mjs) reads the baked coach boards offline.
+It keeps a real in-game boarding kerb for each uniquely matched stop within
+60 m of its source position. It requires local boarding and alighting within
+140 m before shelter adjustment. A sixth field on the hub row limits both
+wayfinding and stop search to 180 m after adjustment. Older hubs keep their
+650 m search radius. No extra directory is requested on the phone.
+The local planner does not sell through tickets or promise a walkable route.
+See the [MOLIT stop register](https://www.data.go.kr/data/15067528/fileData.do),
+[Korean Wikipedia source revisions](../../data/bus/coach/pages.tsv) (CC BY-SA 4.0)
+and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL 1.0).

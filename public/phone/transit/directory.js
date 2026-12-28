@@ -7,33 +7,40 @@ const directory = new WeakMap();
 const BOARD = 1, EXIT = 2;
 const normalize = s => String(s).toLowerCase().replace(/\s+/g, '');
 
+// Use the same day and direction rules for the whole directory and for
+// an individual line. A different service at the same bay cannot supply
+// a missing departure, or turn the selected line's terminal into a start.
+function markCalls(flags, route, stops, minute) {
+  const seq = route.stops;
+  if (route.departures?.length !== 0) {
+    for (let i = 0; i < seq.length; i++) {
+      if (i) flags[seq[i]] |= EXIT;
+      if (i + 1 < seq.length) flags[seq[i]] |= BOARD;
+    }
+    return false;
+  }
+  if (!route.previousDepartures?.length && !route.nextDepartures?.length) return false;
+  // A day off can still have a previous service in flight. A rider
+  // cannot exit from it until after a boardable visit in this window.
+  const service = serviceFor(route, stops);
+  let boarded = false;
+  for (let i = 0; i < seq.length; i++) {
+    if (boarded) flags[seq[i]] |= EXIT;
+    if (i + 1 < seq.length && Number.isFinite(nextOrigin(service, i, minute))) {
+      flags[seq[i]] |= BOARD;
+      boarded = true;
+    }
+  }
+  return true;
+}
+
 function indexFor(pack, minute) {
   const cached = directory.get(pack);
   if (cached && (cached.minute == null || cached.minute === minute)) return cached;
   let timed = false;
   const flags = new Uint8Array(pack.stops.length);
   for (const route of pack.routes || []) {
-    const seq = route.stops;
-    if (route.departures?.length === 0) {
-      if (!route.previousDepartures?.length && !route.nextDepartures?.length) continue;
-      // A day off can still have a previous service in flight. A rider
-      // cannot exit from it until after a boardable visit in this window.
-      timed = true;
-      const service = serviceFor(route, pack.stops);
-      let boarded = false;
-      for (let i = 0; i < seq.length; i++) {
-        if (boarded) flags[seq[i]] |= EXIT;
-        if (i + 1 < seq.length && Number.isFinite(nextOrigin(service, i, minute))) {
-          flags[seq[i]] |= BOARD;
-          boarded = true;
-        }
-      }
-      continue;
-    }
-    for (let i = 0; i < seq.length; i++) {
-      if (i) flags[seq[i]] |= EXIT;
-      if (i + 1 < seq.length) flags[seq[i]] |= BOARD;
-    }
+    if (markCalls(flags, route, pack.stops, minute)) timed = true;
   }
   // A joined view's indices can be offset or shared. Route sequences above
   // and array positions here both refer to the view's native platform order.
@@ -73,7 +80,7 @@ function hubLinks(pack, index, role) {
   // Only the closest usable boarding or exit platforms for each facility.
   // Keep nearby alternative kerbs, never merge IDs. Check the same walking
   // radius as interchange navigation, including optional shelter offsets.
-  for (const [type, name, lat, lon] of pack.hubs || []) {
+  for (const [type, name, lat, lon, , radius = 650] of pack.hubs || []) {
     const x = (lon - 126.978) * 88237.38064104556, z = (37.5665 - lat) * 110950;
     const kind = type === 'station' ? 'rail' : type;
     const pool = [];
@@ -84,7 +91,7 @@ function hubLinks(pack, index, role) {
     }
     const candidates = closest(pool, { x, z }, undefined, 4);
     for (const [stop, d] of candidates) {
-      if (d > 650 || d > candidates[0][1] + 65) break;
+      if (d > Math.min(radius, 650) || d > candidates[0][1] + 65) break;
       if (!links.has(stop)) links.set(stop, []);
       links.get(stop).push({ kind, name });
     }
@@ -93,20 +100,43 @@ function hubLinks(pack, index, role) {
   return links;
 }
 
+// Only scan route names for plausible bus numbers. Pool branches with the
+// exact public label, including loops and short workings. Discard this
+// one-byte-per-stop scratch space after the search.
+function lineCalls(pack, q, minute) {
+  if (!/^[a-z]?\d{1,5}(?:-\d{1,4})?[a-z]?번?$/.test(q)) return null;
+  const number = q.replace(/번$/, '');
+  let flags;
+  for (const route of pack.routes || []) {
+    if (normalize(route.name).replace(/번$/, '') !== number) continue;
+    flags ??= new Uint8Array(pack.stops.length);
+    markCalls(flags, route, pack.stops, minute);
+  }
+  return flags;
+}
+
 // Match platform codes, initials, local scripts and the displayed name.
 // Keep results bounded even for a one-character search on a small screen.
 export function findStops(pack, origin, query, names, match, filter, use, minute = 0) {
   const q = normalize(query);
   const role = use === 'board' ? BOARD : use === 'exit' ? EXIT : 0;
   const index = indexFor(pack, minute);
-  const hubs = filter || q ? hubLinks(pack, index, role) : null;
+  const line = q && lineCalls(pack, q, minute);
+  const hubs = filter || (q && !line) ? hubLinks(pack, index, role) : null;
   const matches = s => match(s, q) || match(names(s), q);
   return closest(pack.stops, origin, stop => {
-    if (role && !(index.flags[index.positions.get(stop)] & role)) return false;
+    const position = role || line ? index.positions.get(stop) : 0;
+    if (role && !(index.flags[position] & role)) return false;
     const links = hubs?.get(stop);
     if (filter && category(stop.name) !== filter && !links?.some(h => h.kind === filter)) return false;
     if (!q) return 1;
-    if (normalize(stop.id) === q) return 3;
+    if (normalize(stop.id) === q) return 4;
+    if (line) {
+      // Preserve exact platform names and codes. Partial digits in an
+      // unrelated national ID would otherwise crowd out the real line.
+      if (normalize(stop.name) === q || normalize(names(stop.name)) === q) return 3;
+      return line[position] & (role || BOARD | EXIT) ? 2 : 0;
+    }
     // A village name often occurs in every nearby school, junction and
     // industrial park. Keep its own platforms ahead of those partial hits.
     if (matches(stop.name)) {
