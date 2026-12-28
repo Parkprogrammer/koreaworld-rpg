@@ -4667,10 +4667,10 @@ body.photo-mode #view-hint{display:none}`;
   function prepareImport(next, now, mode) {
     const draft = JSON.parse(JSON.stringify(core.saved));
     applyInPlace(draft, next);
-    // Only one guide may own navigation. Keep a local regional journey
-    // when merging a backup following a city tour elsewhere.
-    if (mode === 'merge' && core.saved.passTrip && !tour.saved.active) draft.tour.active = null;
-    createTourCore(tour.tours, draft);
+    // Keep local pass navigation while retaining the imported tour's visited
+    // stops. Pausing the draft also works offline for named district stops.
+    const importedTour = createTourCore(tour.tours, draft);
+    if (mode === 'merge' && core.saved.passTrip && !tour.saved.active) importedTour.stop();
     if (draft.tour.active) delete draft.passTrip;
     const gifts = createSouvenirs(draft);
     for (const id of Object.keys(draft.cities)) gifts.grant(id, now);
