@@ -50,8 +50,8 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
   // endpoint. Test both directions, plus proper crossings in the interior.
   const side=(a,b,c,d,u,v)=>Math.sign((c-a)*(v-b)-(d-b)*(u-a));
   function checkSpace(shapes,gap,point){
-    let nearest=Infinity;
     for(const {pts} of shapes){
+      let nearest=Infinity;
       assert.ok(pts.length>=3);
       const poly=pts.flatMap(([u,v])=>{
         assert.ok(Math.hypot(u,v)<m.r);
@@ -81,8 +81,9 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
           nearest=Math.min(nearest,dist-width);
         }
       }
+      const required=typeof gap==='function'?gap(pts):gap;
+      assert.ok(nearest>required,'road clearance '+nearest+' m, expected over '+required+' m');
     }
-    assert.ok(nearest>gap,'road clearance '+nearest+' m, expected over '+gap+' m');
   }
   // Collision polygons follow the model yaw. platformAt reads offsets in
   // the world axes, so rotating those vertices here would test a different path.

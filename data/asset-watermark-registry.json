@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3556,
-  "layer2Assets": 3451,
+  "totalAssets": 3557,
+  "layer2Assets": 3452,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -33328,6 +33328,21 @@
           ]
         }
       ]
+    },
+    {
+      "path": "models/heroes/gwangju-science.glb",
+      "watermarkId": "models/heroes/gwangju-science.glb",
+      "sha256": "fcf42637d0ea1e5ce70b800c09f5ff5afb926fe269a00c80bacefd2753c8bcac",
+      "bytes": 1522220,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.001,
+      "geomMask": 7,
+      "geomBits": 2754,
+      "matchedBits": 2749,
+      "matchRate": 0.998184,
+      "zScore": 52.288,
+      "tris": 18360
     },
     {
       "path": "models/heroes/gwangju-seonggeosa-pagoda.glb",
