@@ -26,6 +26,9 @@ export function tuckPath(o) {
   const reach = p => { let g = Infinity; for (const q of cars) if (abs(q[0] - p[0]) + abs(q[1] - p[1]) < 24) g = min(g, gap(...p, len, wid, ...q) - CAR);
     for (const q of dots) { const dx = q[0] - p[0], dz = q[1] - p[1]; g = min(g, hypot(max(0, abs(dx * p[2] + dz * p[3]) - len / 2), max(0, abs(dx * p[3] - dz * p[2]) - wid / 2)) - q[2]); } return g; };
   const start = reach(pose(s0, lo0, 0)); // 이미 가까운 것에는 더 다가가지 않는다
+  // Keep an already narrow parallel gap while clearing a parked vehicle.
+  // Allow one micrometre for projection roundoff. The final bay still needs CAR.
+  const clearance = start < -.13 && start >= .10 - CAR ? start - 1e-6 : max(-.13, min(0, start - .02));
   for (let s = max(o.from, s0 - BEHIND); s <= min(o.to, s0 + AHEAD); s += 1) {
     const [x, z] = pose(s, o.kerb(s), 0), c = o.cost(s, x, z); if (c < Infinity) { const g = c + abs(s - s0) * .3; goals.push([g, s, 1], [g + 5, s, -1]); } // 뒤로 넣는 것은 앞으로 갈 데가 마땅치 않을 때
   }
@@ -43,7 +46,7 @@ export function tuckPath(o) {
         if (!ok) break; const n = max(1, ceil(abs(b - a) / .3)), d = b > a ? 1 : -1;
         for (let k = out.length ? 1 : 0; k <= n && ok; k++) {
           const u = k / n, s = a + (b - a) * u, lo = bend ? lo0 + (lo1 - lo0) * u * u * (3 - 2 * u) : now === lo0 ? lo0 : o.kerb(s), p = pose(s, lo, bend ? (lo1 - lo0) * 6 * u * (1 - u) / (b - a) : 0);
-          if (lo < o.inner(s) - .3 || lo > o.kerb(s) + .35 && lo > lo0 + .01 || k % 2 === 0 && reach(p) < (abs(s - s0) > 1 ? max(-.13, min(0, start - .02)) : min(0, start - .02))) ok = false;
+          if (lo < o.inner(s) - .3 || lo > o.kerb(s) + .35 && lo > lo0 + .01 || k % 2 === 0 && reach(p) < (abs(s - s0) > 1 ? clearance : min(0, start - .02))) ok = false;
           out.push({ x: p[0], z: p[1], tx: p[2], tz: p[3], d, w: false, s });
         }
         if (bend) now = lo1;
