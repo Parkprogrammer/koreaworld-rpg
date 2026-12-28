@@ -1,7 +1,7 @@
 import { changeDetails, choices, kinds, loadBoard, loadDirectory, loadLinks, ridePoints } from './coach-data.js';
 import { pairs, transfers, insertRide } from './link-pairs.js';
 import { button, itinerary } from './view.js';
-import { appendStop, units } from './plan.js';
+import { appendStop, MAX_STOPS, units } from './plan.js';
 
 function pick(key, n) {
   if (!/^[0-9]$/.test(key) || +key >= n) throw Error('Invalid leg selection');
@@ -10,6 +10,41 @@ function pick(key, n) {
 
 const back = button('back', '뒤로');
 const retry = action => '<b role=alert>노선을 불러오지 못했습니다.</b>' + button(action, '다시 시도');
+
+// Two services at the same terminal may use different kerbs. Preserve
+// the shortest example and, if it cannot fit, offer one actual through
+// service of the same kind that reuses an endpoint. Never mix rows.
+export function legServices(data, rows, from, to, stops, leg) {
+  const options = choices(data, rows, undefined, to);
+  if (stops.length !== MAX_STOPS - 1) return options;
+  const a = stops[leg], b = stops[leg + 1];
+  function fits(option) {
+    const { row, at } = option, [, x, z] = row[4][at];
+    if ((row[2] !== a[3] || row[3] !== a[4]) && (x !== b[3] || z !== b[4])) return false;
+    try {
+      insertRide(stops, leg, ridePoints(data, from, option));
+      return true;
+    } catch { return false; }
+  }
+  // At most three original kinds and one additional example per kind.
+  const count = options.length;
+  for (let i = 0; i < count; i++) {
+    const original = options[i];
+    if (fits(original)) continue;
+    let best;
+    for (const row of rows) {
+      if (row[0] !== original.row[0]) continue;
+      for (let at = 0; at < row[4].length; at++) {
+        if (row[4][at][0] !== to) continue;
+        if (best && (at > best.at || (at === best.at && row[5] >= best.row[5]))) continue;
+        const candidate = { row, id: to, at };
+        if (fits(candidate)) best = candidate;
+      }
+    }
+    if (best) options.push(best);
+  }
+  return options;
+}
 
 export async function linkGuide(command, value, state, context) {
   const { stops, base } = state;
@@ -108,7 +143,7 @@ export async function linkGuide(command, value, state, context) {
     const { from, to } = results[index];
     try {
       const rows = await loadBoard(data, from, context);
-      services = choices(data, rows).filter(option => option.id === to);
+      services = legServices(data, rows, from, to, stops, leg);
       if (!services.length) throw Error('Link no longer runs');
     } catch {
       signal.throwIfAborted();

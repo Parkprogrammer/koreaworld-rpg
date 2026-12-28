@@ -128,9 +128,10 @@ export async function changeDetails(data, { from, via, to }, context) {
 
 // Select the shortest sequence of calls for each destination and type.
 // Keep the actual service so the rider can inspect intermediate stops.
-export function choices(data, rows, lastKerb) {
+export function choices(data, rows, lastKerb, destination) {
   const byDestination = new Map();
   for (const row of rows) row[4].forEach(([id], at) => {
+    if (destination !== undefined && id !== destination) return;
     const key = id * 10 + row[0];
     const old = byDestination.get(key);
     // With one slot left, only a service from the exact last pin can
