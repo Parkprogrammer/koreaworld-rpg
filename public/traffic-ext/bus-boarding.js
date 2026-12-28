@@ -508,6 +508,8 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     dest.addEventListener('click', e => {
       e.stopPropagation(); dest.blur();
       if (c.rider()) return fly();
+      // Retry expired timetable reads on an explicit open, never on HUD refresh.
+      if (!picker.open) CR?.sweep();
       const list = priced(), S = c.service?.();
       picker.toggle(list, S?.wish || '', S?.target);
     });
