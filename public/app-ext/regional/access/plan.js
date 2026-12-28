@@ -62,9 +62,8 @@ export function measure(stops) {
 
 // Preserve the lookup's distance order, including the order of equidistant
 // namesakes. A radius includes its boundary in world metres.
-export function candidates(stops, matches, radius) {
+export function candidates(stops, matches, radius, anchor = stops.at(-1)) {
   if (!RADII.includes(radius) || !stops.length) throw Error('Invalid search area');
-  const anchor = stops.at(-1);
   const result = [];
   for (const raw of matches) {
     const row = copyStop(raw);

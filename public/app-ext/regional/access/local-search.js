@@ -23,6 +23,6 @@ export async function findLocal(start, end, { assetUrl, signal }, plan) {
     collectTile(routes, region, tile, a, b, key);
     plan.consume?.(region, key, tile);
   }
-  const choices = bestRides(routes, a, b);
+  const choices = bestRides(routes, a, b, plan.selected);
   return { rides: choices.slice(0, 12), partial: partial || choices.length > 12 };
 }

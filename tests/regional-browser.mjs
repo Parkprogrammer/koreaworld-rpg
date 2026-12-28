@@ -1,3 +1,4 @@
+import { islandTrip } from './regional/island-trip.mjs';
 import { checkShoreArrival } from './regional/shore-arrival.mjs';
 import { ruralRide, ruralTransfer } from './regional/local-bus.mjs';
 // Exercise the production search manager and the real DOM at phone width.
@@ -423,6 +424,7 @@ try {
   await click('access:tripclear');
   await ruralRide({ page, click, inp, first, savedBefore });
   await ruralTransfer({ page, click, inp, first, savedBefore });
+  await islandTrip({ page, inp, click, first });
   await checkShoreArrival({ page, click, first, read });
   await page.evaluate(() => window.search.openModal(''));
   // A walking start must not change the preview, flight, links or recent pin.
