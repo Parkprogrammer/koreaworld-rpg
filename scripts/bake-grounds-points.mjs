@@ -37,15 +37,16 @@ const roomOf = ({ wide, deep }) => Math.hypot(wide, deep) / 2;
 export function plan() {
   const { items, source, release } = readGrounds('points');
   const more = JSON.parse(gunzipSync(readFileSync(new URL('../data/grounds/points-ways.json.gz', import.meta.url))));
-  const [room, ways, stations, lit] = [createPlaces(), readWays('points'), readStations(), createSquares()];
-  const lamps = (x, z, r) => [...lit.near(x, z, r)].some(p => Math.hypot(p[0] - x, p[1] - z) < r);
+  const [room, ways, stations] = [createPlaces(), readWays('points'), readStations()];
+  const kept = { lamp: createSquares(), bin: createSquares() }; // near.lamp(x, z, r): one that is kept already stands within r metres
+  const near = Object.fromEntries(Object.entries(kept).map(([kind, of]) => [kind, (x, z, r) => [...of.near(x, z, r)].some(p => Math.hypot(p[0] - x, p[1] - z) < r)]));
   const all = items.map(s => ({ ...s, at: middle(s.points) })).map(s => ({ s, q: s.at.map(v => Math.floor(v / SQUARE)) }));
   all.sort((a, b) => a.q[0] - b.q[0] || a.q[1] - b.q[1] || ORDER.indexOf(a.s.kind) - ORDER.indexOf(b.s.kind) || (a.s.id < b.s.id ? -1 : 1));
   const [things, lost] = [[], {}];
   for (const { s } of all) {
     const [x, z] = s.at;
     const seed = k => hash(Math.round(x * 2), Math.round(z * 2), 90 + k);
-    const found = BY[s.kind]({ ...s, x, z, way: ways(s.id), arms: more.arms[s.id] || [], name: more.names[s.id], cover: landAt(x, z)?.cover, seed }, { room, stations, lamps });
+    const found = BY[s.kind]({ ...s, x, z, way: ways(s.id), arms: more.arms[s.id] || [], name: more.names[s.id], cover: landAt(x, z)?.cover, seed }, { room, stations, near });
     if (found.why) {
       lost[found.why] ||= {};
       lost[found.why][s.kind] = (lost[found.why][s.kind] || 0) + 1;
@@ -53,7 +54,7 @@ export function plan() {
     }
     for (const thing of found.all || [found]) {
       room.put(thing.x, thing.z, roomOf(thing));
-      if (thing.kind === 'lamp') lit.put([thing.x, thing.z], thing.x, thing.z, thing.x, thing.z);
+      kept[thing.kind]?.put([thing.x, thing.z], thing.x, thing.z, thing.x, thing.z);
       things.push({ ...thing, mapped: s.kind, id: s.id });
     }
   }

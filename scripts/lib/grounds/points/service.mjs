@@ -1,6 +1,7 @@
 // Bins, bicycle racks, charging bays, post boxes and machines. MEASURED: place, how many bicycles or cars where the map says so, the outline of some bicycle parks.
 import { readFileSync } from 'node:fs';
 import { NOTE } from '../../../../public/grounds/points/format.js';
+import { hash } from '../../../../public/nature/kit.js';
 import { onBuilding } from '../clear.mjs';
 import { smallestRect } from '../shapes.mjs';
 import { places } from './place.mjs';
@@ -8,6 +9,7 @@ import { toWay, turned } from './turn.mjs';
 
 const RACK = { apart: .75, deep: 1.9, longest: 9, usual: 8 }; // metres between two stands: one bicycle on each side of them. ESTIMATED: how many
 const BAY = [2.6, 5.4];  // metres of a charging bay: 2.5 by 5 m (주차장법 시행규칙, article 3) with its lines
+const BINS = { apart: 6, area: 1500 }; // metres round a bin that is one of a row in the map: one or two boxes stand for all; metres of an area with bins of one type
 const MACHINES = { parking_tickets: 'paystation' };
 const INDOORS = new Set(['public_transport_tickets', 'fuel', 'newspapers', 'trading_cards', 'parcel_pickup', 'flowers', 'cigarettes']);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -21,13 +23,15 @@ function facing(item, room, kind, [wide, deep, high], reach = 3) {
   return { kind, x: at[0], z: at[1], yaw, wide, deep, high, look: Math.floor(item.seed(9) * 64), notes: NOTE.size + (told ? NOTE.told : 0) };
 }
 
-export function bin(item, { room }) {
+export function bin(item, { room, near }) {
   const why = seen(item, room);
   if (why) return { why };
   if (item.tags.landuse) return { why: 'a works' };
-  const made = { wood: 0, plastic: 2, metal: 1 }[item.tags.material];
+  if (near.bin(item.x, item.z, BINS.apart)) return { why: 'one of a row of bins' };
+  const type = Math.floor(hash(Math.floor(item.x / BINS.area), Math.floor(item.z / BINS.area), 95) * 4);
+  const made = { wood: 0, plastic: 2, metal: 1 }[item.tags.material] ?? type;
   const thing = facing(item, room, 'bin', [.6, .45, 1]);
-  return thing.why || made === undefined ? thing : { ...thing, look: made + 4 * (thing.look >> 2) };
+  return thing.why ? thing : { ...thing, look: made + 4 * (thing.look >> 2) };
 }
 
 export const postbox = (item, { room }) => {

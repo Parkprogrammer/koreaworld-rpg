@@ -16,7 +16,7 @@ const AREA = 1200;   // metres: lamps in one square of the land are of one type
 const MAIN = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
 const HIGH = { path: 4, lane: 5.5, square: 7 }; // metres. ESTIMATED: park lamps of 3.5 to 4.5 m, lamps of lanes and car parks of 5 to 8 m
 
-export function lamp(item, { room, lamps }) {
+export function lamp(item, { room, near }) {
   const { x, z, tags, way, seed } = item;
   const taken = room.taken(x, z);
   if (taken) return { why: taken };
@@ -31,7 +31,7 @@ export function lamp(item, { room, lamps }) {
     lane ||= q.c <= 6 && q.d < LANE;
   }
   if (isWet(x, z)) return { why: 'in the water of the game' };
-  if (lamps(x, z, TWIN)) return { why: 'mapped twice' };
+  if (near.lamp(x, z, TWIN)) return { why: 'mapped twice' };
   const at = room.fit(x, z, .3, 2.4);
   if (!at) return { why: 'no room' };
   const { yaw, told } = turned({ ...item, x: at[0], z: at[1], way: way && { ...way, x: x + way.x - at[0], z: z + way.z - at[1] } });
