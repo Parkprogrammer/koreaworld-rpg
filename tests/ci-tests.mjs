@@ -197,6 +197,14 @@ assert.equal(plan(['tests/phone.mjs', 'src/main.js']).testsOnly, false);
 assert.equal(plan(['tests/perf-budget.mjs']).testsOnly, false);
 
 const names = files => [...plan(files).selected.keys()];
+for (const file of ['data/bus/official/routes.tsv.gz', 'scripts/bus/official.mjs', 'scripts/bus/daily-calendar.mjs']) {
+  const selected = names([file]);
+  assert.ok(selected.includes('bus-daily-calendar.mjs') && selected.includes('bus-daily-services.mjs'), file);
+}
+for (const file of ['data/bus/routes/jeolla/haenam.json', 'public/bus/chungcheong/t_6_7.json',
+  'public/data/regional-transit/kr-gyeongbuk-uiseong.json']) {
+  assert.ok(names([file]).includes('bus-daily-services.mjs'), file);
+}
 assert.ok(names(['src/chunk-worker.js']).includes('seoul-station.mjs'));
 assert.ok(names(['src/streamer.js']).includes('tree-distance.mjs'));
 for (const file of ['tree-distance', 'worker-tree-clearance', 'pc-compat', 'pc-world']) {

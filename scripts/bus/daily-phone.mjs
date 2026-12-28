@@ -22,7 +22,8 @@ for (const [region,city,name] of cities) {
   }
   if (changed.size) throw Error('Missing routes in '+file);
   pack.sources = fresh.sources;
-  const saved = JSON.stringify(pack)+'\n';
+  // Keep the checkout's newline convention, including on Windows.
+  const saved = JSON.stringify(pack)+(raw.endsWith('\r\n')?'\r\n':'\n');
   // Validate the same canonical data as cities.mjs --check before writing
   // any files. Shelter annotations are produced by a separate stage.
   for (const stop of pack.stops) delete stop.shelter;
