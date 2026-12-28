@@ -96,7 +96,7 @@ try {
   // Compare all rig configurations against the current sender. Adding
   // scenery must leave the weather-only negotiation above unchanged.
   const all=Object.values(capabilities).reduce((n,bit)=>n|bit,0);
-  const rig=capabilities.gait,faces=capabilities.faces|capabilities.near|capabilities.social;
+  const rig=capabilities.gait,faces=capabilities.faces|capabilities.near|capabilities.social|capabilities.stance;
   const support=Buffer.alloc(8*4);
   for (let i=0;i<8;i++) {
     const hasRig=(i&2)!==0,hasFaces=hasRig && (i&1)!==0;

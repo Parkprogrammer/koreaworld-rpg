@@ -54,7 +54,7 @@ struct FWalker
         }
         const int32 N=int32(R.Rest.size());
         Pose P=R.Sample(Row,G);
-        if (Action) Action->Apply(P.V+6*12);
+        if (Action) Action->Apply(P.V);
         const Expression E(F,A.Id,Action);
         Points.SetNumUninitialized(N);
         Normals.SetNumUninitialized(N);

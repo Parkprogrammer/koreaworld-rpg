@@ -19,11 +19,11 @@ using KoopLive::U32;
 // feature does not require a protocol revision or an unrelated asset pack.
 enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u, FaceData=8u, NearbyData=16u,
     TransportData=32u, PaintData=64u, ActivityData=128u, DistrictData=256u, LandmarkData=512u, SceneData=1024u, StreetData=2048u,
-    FlightData=4096u,PoseData=8192u,GestureData=16384u,HandsetData=32768u };
+    FlightData=4096u,PoseData=8192u,GestureData=16384u,HandsetData=32768u,StanceData=65536u };
 inline U32 Supported(bool HasRig,bool HasFaces=false,bool HasHandset=false)
 {
     return LightSchedules | WeatherData | TransportData | PaintData | ActivityData | DistrictData | LandmarkData | SceneData | StreetData | FlightData | PoseData |
-        (HasRig ? MotionData | (HasFaces ? FaceData | NearbyData | GestureData |
+        (HasRig ? MotionData | (HasFaces ? FaceData | NearbyData | GestureData | StanceData |
             (HasHandset ? HandsetData : 0u) : 0u) : 0u);
 }
 inline constexpr U32 CloseupLimit=4;
@@ -271,9 +271,9 @@ struct Frame
                 PaintBytes=Data+Cursor;
                 PaintLength=Bytes;
             }
-            else if (!std::memcmp(Tag,"GST1",4) || !std::memcmp(Tag,"GST2",4))
+            else if (!std::memcmp(Tag,"GST1",4) || !std::memcmp(Tag,"GST2",4) || !std::memcmp(Tag,"GST3",4))
             {
-                if (Result.Gestures.Count || !Result.Gestures.Open(Data+Cursor,Bytes,Tag[3]=='2')) return false;
+                if (Result.Gestures.Count || !Result.Gestures.Open(Data+Cursor,Bytes,Tag[3]=='2',Tag[3]=='3')) return false;
             }
             else if (!std::memcmp(Tag,"NAR1",4))
             {
@@ -356,7 +356,8 @@ struct Frame
                 if (H.Revision && (!C || H.Revision!=C->Revision)) return false;
                 U32 Prefix,Row;
                 const auto G=Result.At(J);
-                if (H.Moving && (!Split(A.Model,Prefix,Row) || Row>=20 || (G.Weight && G.From>=20)))
+                const auto CanMove=[&](float R) {return R<20 || (H.Moving==3 && R>=32 && R<48);};
+                if (H.Moving && (!Split(A.Model,Prefix,Row) || !CanMove(float(Row)) || (G.Weight && !CanMove(G.From))))
                     return false;
             }
         }

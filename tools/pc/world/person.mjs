@@ -546,6 +546,8 @@ export async function fitPerson(raw,level='full',social=false) {
     }
     if (backRow>=0 && l.name==='cloth') backDepths(p,bind.bindP[1]*1.1*scale,back,backRow);
   };
-  const motion=social?{bones:h.bones,leg:h.leg,bodyY:h.bodyY,scale,clips,rest,back}:undefined;
+  // The fingers' resting curl varies with build and age. The solver must
+  // subtract the same resting hand that is baked into this wardrobe.
+  const motion=social?{bones:h.bones,leg:h.leg,bodyY:h.bodyY,seed:h.seed,age:h.age,scale,clips,rest,back}:undefined;
   return {body,rigid,pose,place,motion,dispose(){ for (const l of rigid) l.mesh.geometry.dispose(); }};
 }

@@ -22,7 +22,7 @@ for (const get of looks) {
         try { result.neck=neckFit(model,result); }
         catch { console.warn('기본 목 자세 유지 / Keeping the original neck pose'); }
         try {
-          result.hands=socialFit(model,result);
+          result.hands=socialFit(model,result,social==='stance');
           result.motion=model.motion;
         } catch { console.warn('기본 자세 유지 / Keeping the original gesture pose'); }
       }

@@ -348,7 +348,7 @@ try {
       const f=advance(),list=f.gestures||[];
       if (kind!=='way' && scenes.live.length) {
         const devices=list.filter(g=>g.length===9 || g[1]===cues.call[0] || g[1]===cues.photo[0] ||
-          g[1]===cues.text[0] || g[1]===cues.selfie[0] ||
+          g[1]===cues.text[0] || g[1]===cues.selfie[0] || g[1]===cues.pick_up[0] ||
           g.length===8 && g[1]===(g[3]<.67?cues.give:cues.take)[0]);
         assert.ok(devices.length<2,'never duplicate a borrowed phone');
         if (devices.length) {
@@ -361,6 +361,11 @@ try {
       }
       for (const [index,code,side,age,strength,,,peer] of list) if (strength>.3) {
         actions.add(code);
+        if (code===cues.pick_up[0]) {
+          const g=byIndex(f,index);
+          assert.ok(Math.abs(g[7])<.01 && Math.abs(g[8]-.006)<.001 && Math.abs(g[9]-.4)<.01);
+          assert.equal(g[10],loaded?0:1,'brace on a knee only when the other hand is free');
+        }
         if (code===cues.give[0] || code===cues.take[0]) {
           const other=byIndex(f,peer);
           assert.equal(other[7],index);
@@ -384,6 +389,7 @@ try {
         continue;
       }
       assert.deepEqual(owners,[0,1],'return the dropped phone only once');
+      assert.ok(actions.has(cues.pick_up[0]));
       if (!loaded) assert.ok(actions.has(cues.surprise[0]));
       assert.ok(actions.has(cues.take[0]));
     }

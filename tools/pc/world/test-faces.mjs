@@ -92,6 +92,12 @@ try {
   const active=[];
   for await (const {body,index:i,person} of citizenRigs()) {
     assert.equal(tuckWaist(person),false,body.id+' has a stable waistband');
+    for (const [i,pair] of person.pair.entries()) {
+      if (person.position[i*3+1]>.025) continue;
+      const a=pair>>8,b=pair&255;
+      if (a===16 && b===15 || a===19 && b===18) assert.equal(person.share[i],1,body.id+' sole');
+      if (a===15 && b===16 || a===18 && b===19) assert.equal(person.share[i],0,body.id+' sole');
+    }
     for (const joint of [5,9,13]) assert.ok(seam(person,joint),body.id+' has a continuous joint '+joint);
     active.push({
       arch:body.id,x:i,y:20,z:0,yaw:0,hdY:i%2?.48:-.4,hs:.98,wf:.9+i*.02,spd:.5,

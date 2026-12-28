@@ -105,6 +105,7 @@ public:
         };
         auto Pivot=Origin(G.Current);
         if (G.Weight>0) Pivot=Mix(Pivot,Origin(G.Previous),G.Weight);
+        if (G.Action && G.Action->FittedLegs) Pivot=G.Action->Head().Origin;
         const float CY=std::cos(G.Yaw),SY=std::sin(G.Yaw),CP=std::cos(G.Pitch),SP=std::sin(G.Pitch);
         // The same yaw * pitch order as the head's quaternion. Caller
         // normalizes normals after all pose corrections have been applied.

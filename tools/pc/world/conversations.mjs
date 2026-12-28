@@ -5,7 +5,7 @@ import { GESTURES } from '../../../public/people/gestures.js';
 export const actions=['talk_hand','talk_both','wave_small','wave','point','give','take',
   'think','laugh','surprise','v_sign','hips','cheer','high_five','reach','beckon',
   'thumb_up','shrug','big_heart','smile_hair','hug','tears',
-  'phone','photo','selfie','text','call','touch'];
+  'phone','photo','selfie','text','call','touch','pick_up','bow','bow_deep','lean_knees'];
 export const cues=Object.fromEntries(actions.map((name,i)=>[name,[i+1,GESTURES[name].seconds]]));
 
 // Self-contained for page.addInitScript. Keep clocks outside pooled actors.
@@ -24,12 +24,13 @@ export function installConversations({origin,budget,cues}) {
     a.specT>0 || a.dgT>0 || a.fell || !joining && (a._crossWalk || a.xg || a._escort && !atWindow(a)) ||
     a.st?.loud && a.st.scene!=='child' && a.st.scene!=='elder' ||
     // habits.js suspends screen and call walk styles during a street scene.
-    a.hl || a.wsPh && !a.st?.scene || a.gesture && a.gesture!=='none' || a.gaitMode===2 ||
+    a.hl || a.wsPh && !a.st?.scene || a.gesture && a.gesture!=='none' ||
+    a.gaitMode===2 && !(a.st?.scene==='dropped' && !a.st.peer?.st) ||
     (a.gaitMode<0 && a.gaitMode!==-3) || globalThis.__koopDetail?.alert?.(a,joining);
   // Respect the original hand assignments in people/habits.js. A briefcase
   // or cane leaves the left hand free, a cup or shopping bag the right.
   const both=new Set(['talk_both','give','take','think','surprise','hips','cheer',
-    'shrug','big_heart','hug','tears','photo','selfie','text'].map(name=>cues[name][0]));
+    'shrug','big_heart','hug','tears','photo','selfie','text','bow','bow_deep','lean_knees'].map(name=>cues[name][0]));
   const available=a=>{
     if (a.hH || a.hih && a.st?.scene!=='window' || a.strl || a.soloCanopy || a.sharedCanopy || a.passGrip ||
         a.liftGrip || a._umb || a.task || a.gaitMode<0 || a.fadeMode<0 || a.wv>0 ||
@@ -163,15 +164,19 @@ export function installConversations({origin,budget,cues}) {
         Math.abs(a.y-scene.y)<1.05 && distance(a,scene)<=400;
       const steady=st?.scene==='tipsy' && a.act?.name==='restrain' && a.act.hold &&
         (scene?.drunk || scene?.st?.scene==='tipsy') && paired(a,scene,1.05);
-      const staged=scene && (scene.npc ? farewell || steady || paired(a,scene,6) && scene.st?.scene===st.scene :
-        Number.isFinite(scene.x+scene.z) && distance(a,scene)<36);
-      const turn=row.turn;
-      const peer=direct?a.w:greeting?a.grW:staged?scene:turn?.peer;
       let last=past.get(a);
       if (last && (last.id!==id || last.npc!==a.npc || last.t>t || t-last.t>.6 ||
           last.frame>frame || last.peer?.npc!==last.person || last.person?.uuid!==last.peerId)) {
         past.delete(a);last=null;
       }
+      // The owner keeps walking and has no marker until the finder
+      // catches up. Only a pickup from this scene can start the carry.
+      const picking=st?.scene==='dropped' && a.act?.name==='pick_up' && a.act.hold && typeof a.act.at==='function';
+      const found=st?.scene==='dropped' && scene?.npc && (picking || last?.found===scene.npc && a.act?.name!=='give');
+      const staged=scene && (scene.npc ? found || farewell || steady || paired(a,scene,6) && scene.st?.scene===st.scene :
+        Number.isFinite(scene.x+scene.z) && distance(a,scene)<36);
+      const turn=row.turn;
+      const peer=direct?a.w:greeting?a.grW:staged?scene:turn?.peer;
       if (!peer && (!last || !cast.has(last.peer) || st && last.st!==st || a.talkT>0 || a.grT>0)) {
         past.delete(a);
         return;
@@ -186,7 +191,8 @@ export function installConversations({origin,budget,cues}) {
       const free=available(a);
       const shoot=staged && !direct && !greeting && (free===2 || free && st.scene==='dropped') &&
         (st.scene==='photo' || st.scene==='selfie' || st.scene==='dropped');
-      if (!shoot || last.st!==st) last.holding=0;
+      if (!shoot || last.st!==st && !found) last.holding=0;
+      if (!shoot || !found) last.found=null;
       const seed=((Math.imul(a.hs0|0,2654435761)>>>8)+.5)/16777216;
       let yaw=0,bend=0,joy=0,brow=0,voice=0,hand,side=seed<.23?-1:1,elapsed=0,strength=0,exchange,support;
       if (peer) {
@@ -241,7 +247,29 @@ export function installConversations({origin,budget,cues}) {
           // The photographer borrows the phone, then gives it back. Both
           // reaches start on the later request. Neither changes ownership
           // in the simulation, and the third person keeps posing for them.
-          if ((st.scene==='photo' || st.scene==='dropped') && (name==='give' || name==='take')) {
+          if (found && shoot) {
+            side=last.holding=free<0?-1:1;
+            last.found=scene.npc;
+            if (picking) {
+              const p=act.at(),dx=p.x-a.x,dz=p.z-a.z,c=Math.cos(a.yaw),sn=Math.sin(a.yaw);
+              const x=dx*c-dz*sn,y=p.y-a.y-.024,z=dx*sn+dz*c;
+              const k=act.arg?.k;
+              if (!(Math.abs(x)<=.6 && Math.abs(y)<=.15 && z>=.1 && z<=.8 && k>=0 && k<=1)) {
+                past.delete(a);return;
+              }
+              // Keep the prop on the original mark, including when a
+              // frame is sampled twice or the actor enters view late.
+              if (last.pick!==act) { last.pick=act;last.k=0;last.lift=false; }
+              if (k<last.k) last.lift=true;
+              last.k=k;last.ground=[x,y,z,+(free===2)];
+              hand=cues.pick_up[0];elapsed=last.lift?2.1-.6*k:.7*k;
+              strength=rise(k);yaw=-face[1]*strength;
+            } else {
+              brow=.53*beat(s,0,.88);
+              if (s>.7) speak(s-.7,1.65);
+              if (a.gaitMode===2) yaw*=.25;
+            }
+          } else if ((st.scene==='photo' || st.scene==='dropped') && (name==='give' || name==='take')) {
             // When a hand is occupied the street director uses a
             // one-handed 'give' in place of the two-handed 'take'.
             // Only the original donor has the phone requirement.
@@ -279,6 +307,8 @@ export function installConversations({origin,budget,cues}) {
             // This mark is already in the child's local posing space.
             hand=cues.touch[0];elapsed=Math.min(s,5);strength=rise(s/.45);
             last.touch=act.arg.point;
+          } else if (name==='lean_knees' && act.hold) {
+            hand=cues.lean_knees[0];elapsed=Math.min(s,5);strength=rise(s/.65);
           } else if (steady) {
             // The source chose two companions to walk the person home.
             // Use only the inside arm. Let go when falling behind or
@@ -298,6 +328,10 @@ export function installConversations({origin,budget,cues}) {
               (name!=='hug' || distance(a,peer)<.55)) move(name,s);
           if (name==='bow') bend=.15*envelope(s,1.9,.52);
           if (name==='bow_deep') bend=.21*envelope(s,3,.7);
+          if (name==='bow' || name==='bow_deep') {
+            if (last.holding) side=last.holding;
+            yaw*=1-strength;
+          }
           if (name==='nod') bend=.095*beat(s,.04,.56)+.056*beat(s,.63,.55);
           if (name==='hug' && other?.name==='hug' && strength) {
             // Turning towards the same local shoulder puts the two
@@ -444,7 +478,10 @@ export function installConversations({origin,budget,cues}) {
         last.hand=hand;last.weight=0;
       }
       const maxStep=dt*(last.support?1.65:2.35);
-      if (last.weight>.015 && (last.hand!==hand || last.side!==side)) {
+      if (hand===cues.pick_up[0] || last.hand===cues.pick_up[0]) {
+        last.weight=strength;last.hand=hand;last.side=side;last.elapsed=elapsed;
+        last.exchange=last.support=null;
+      } else if (last.weight>.015 && (last.hand!==hand || last.side!==side)) {
         last.weight-=Math.min(maxStep,last.weight*(1-Math.exp(-dt*18)));
         last.elapsed=Math.min(6,last.elapsed+dt);
       } else {
@@ -457,11 +494,14 @@ export function installConversations({origin,budget,cues}) {
       // The outgoing wave already has its own recovery. Applying that
       // and the link's fade together would lower the arm twice as fast.
       if (last.hand===cues.wave[0]) last.elapsed=Math.min(last.elapsed,1.85);
-      const arm=last.hand && (last.weight>.015 || last.from) && (!last.exchange || last.exchange===exchange);
-      const carry=last.holding && (!arm || last.hand===cues.thumb_up[0] && last.side===-1);
+      const arm=last.hand && (last.weight>.015 || last.from || last.hand===cues.pick_up[0]) &&
+        (!last.exchange || last.exchange===exchange);
+      const carry=last.holding && (!arm || last.hand===cues.thumb_up[0] && last.side===-1 ||
+        last.hand===cues.bow[0] || last.hand===cues.bow_deep[0]);
       if (arm || carry || last.brow>.01 || voice>.01) {
         const request=[face[0],arm?last.hand:0,arm?last.side:last.holding||last.side,last.elapsed,arm?last.weight:0,last.brow,voice];
         if (arm && last.hand===cues.touch[0]) request.push(...last.touch);
+        if (arm && last.hand===cues.pick_up[0]) request.push(...last.ground);
         // Local solver hint: no partner, retain the original grip.
         if (carry) request.push(-1,last.holding);
         const meet=last.hand===cues.take[0] && st?.scene==='friend'?'take':
@@ -532,7 +572,7 @@ export function installConversations({origin,budget,cues}) {
       // The distance cap can split a pair. Never transfer to a culled
       // hand, or to an unrelated person who reused the same actor slot.
       return selected.filter((action,i)=>{
-        if (action.length===11)
+        if (action.length===11 && action[1]===cues.reach[0])
           return selected.some(g=>g.length===11 && g[0]===action[7] && g[7]===action[0]);
         if (action.length!==8 || action[1]===cues.reach[0] || group[i].greeting) return true;
         const other=action[1]===cues.give[0]?cues.take[0]:cues.give[0];

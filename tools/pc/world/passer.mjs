@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { kit,fitPerson } from './person.mjs';
 import { armRoom } from './arm-room.mjs';
 import { tuckWaist } from './waist.mjs';
+import { soleWeights } from './footwear.mjs';
 import { MeshoptSimplifier } from '../../../public/lib/meshopt_simplifier.js';
 import { createBody,farNames } from '../../../public/people/pose.js';
 import { createPoser } from '../../../public/people/poser.js';
@@ -241,10 +242,12 @@ export async function fitPasser(arch,boneNames,social=false) {
   const colour=new Float32Array(n*3),normal=new Float32Array(n*3),classes=new Uint8Array(n);
   const head=boneNames.indexOf('Head'),fixed=new Set(['Neck','Head','Wrist.L','Wrist.R','Foot.L','Foot.R'].map(x=>boneNames.indexOf(x)));
   const index=Uint32Array.from(mesh.index.subarray(0,mesh.solid));
+  const sole=soleWeights(boneNames,bones);
   const each=(kind,f)=>{ if (span[kind]) new Set(index.subarray(span[kind][1],span[kind][2])).forEach(f); };
   for (let i=0;i<n;i++) {
     const a=joint[mesh.joints[i*4]],b=joint[mesh.joints[i*4+1]];
-    pair[i]=a*256+b;share[i]=a===b?1:mesh.joints[i*4+2]/255;
+    pair[i]=a*256+b;
+    share[i]=a===b?1:sole(pair[i],mesh.position[i*3+1],mesh.joints[i*4+2]/255);
     const open=.55+.45*mesh.color[i*4+3]/255,l=Math.hypot(...mesh.normal.subarray(i*4,i*4+3))||1;
     for (let k=0;k<3;k++) { colour[i*3+k]=Math.min(1,(mesh.color[i*4+k]/255)**2*open);normal[i*3+k]=mesh.normal[i*4+k]/l; }
   }

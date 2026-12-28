@@ -266,7 +266,8 @@ struct FDisplay
             if (!Item || Item->View.Revision()!=Requested || !Install(Owner,MoveTemp(Item)))
                 UE_LOG(LogTemp,Warning,TEXT("KOOP_LINK retained the shared model after an invalid outfit"));
         }
-        if (!Worn || Worn->View.Revision()!=Requested || !Body.IsValid())
+        if (!Worn || Worn->View.Revision()!=Requested || !Body.IsValid() ||
+            (Guest && Guest->Action && Guest->Action->Legs && !Worn->Hands.Supports(Guest->Action)))
         {
             Visible(false);
             return false;
@@ -329,6 +330,7 @@ struct FDisplay
                     Prior.Blend(Local(V.Transform(Prev.A)),Local(V.Transform(Prev.B)),Prev.Alpha);
                     Pose.BlendWith(Prior,Guest->Weight);
                 }
+                if (Guest->Action && Guest->Action->FittedLegs) Pose=Local(Guest->Action->Head());
                 Pose.SetRotation(FQuat(FVector::UpVector,Guest->Yaw)*
                     FQuat(FVector::RightVector,Guest->Pitch)*Pose.GetRotation());
             }

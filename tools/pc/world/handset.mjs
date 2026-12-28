@@ -92,6 +92,15 @@ export function grip(body,bones,scale) {
       q.slerp(turn.set(0,Math.cos(half),Math.sin(half),0),2*blend);
     }
     p.multiplyScalar(scale);
+    if (contact?.ground) {
+      // Stay flat at the source mark through the descent. Lift with the
+      // fingers, easing into the same grip used for the following walk.
+      const {x,y,z,width,height,lift}=contact;
+      const flat=lift?w:1;
+      target.set(x/width,y/height,z/width);
+      p.lerp(target,flat**18);
+      q.copy(relaxed).slerp(turn.set(-Math.SQRT1_2,0,0,Math.SQRT1_2),flat);
+    }
     const h=contact?.transfer;
     if (h) {
       // A shared centre at contact prevents a jump at the ownership change.

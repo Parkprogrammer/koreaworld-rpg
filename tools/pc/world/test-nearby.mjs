@@ -32,7 +32,7 @@ const game={
 };
 const dir=mkdtempSync(join(tmpdir(),'koop-near-')),session=873;
 const save=(name,bytes)=>writeFileSync(join(dir,name),bytes);
-const channel=closeups(dir,session,'ultra',undefined,true);
+const channel=closeups(dir,session,'ultra',undefined,'stance');
 try {
   assert.equal(closeups(dir,session,'shared'),undefined);
   assert.equal(closeups(dir,session,'mini'),undefined);
@@ -83,7 +83,7 @@ try {
   const link=frameWriter(dir,session,()=>Date.now(),true);
   await link.prepare();
   const ack=Buffer.alloc(12);
-  ack.write('KXA1');ack.writeUInt32LE(session,4);ack.writeUInt32LE(25|capabilities.social|capabilities.handsets,8);
+  ack.write('KXA1');ack.writeUInt32LE(session,4);ack.writeUInt32LE(25|capabilities.social|capabilities.handsets|capabilities.stance,8);
   save('Features.kxl',ack);
   assert.equal(link.canFit,false);
   assert.ok(!link.write(get(),1).includes('NAR1'));
@@ -102,6 +102,20 @@ try {
   await channel.idle();
   const both=await advance(305);
   assert.equal(both.near.length,2);
+  // Rebuild an arm-only wardrobe from the same fitted vertices. Keep
+  // the original bind positions, weight totals and expression curves.
+  const file=readFileSync(join(dir,'Close0','Hands.kwh'));
+  assert.equal(file.toString('ascii',0,4),'KWH2');
+  const head=Buffer.from(file.subarray(0,36)),arms=[];
+  const end=36+36*file.readUInt32LE(24);
+  for (let i=36;i<end;i+=36) {
+    const row=Buffer.from(file.subarray(i,i+36));
+    for (let k=28;k<32;k++) if (row[k]>=46) row[k]=row[k+4]=0;
+    if (row.readUInt32LE(32)) arms.push(row);
+  }
+  assert.ok(arms.length>0 && arms.length<file.readUInt32LE(24));
+  head.write('KWH1');head.writeUInt32LE(arms.length,24);
+  save('Close0/Legacy.kwh',Buffer.concat([head,...arms,file.subarray(end)]));
   assert.equal(JSON.stringify(first.avatar),avatarBefore);
   const base=encodeFrame(both,session,3);
   const GAI1=gaitBlock(both),FAC1=faceBlock(both),NAR1=nearBlock(both);
@@ -138,7 +152,14 @@ try {
       hand[8]=.67;
       assert.ok(!raised.equals(link.write(f,3,channel.motion)),'follow the local point on the window');
     }
+    if (name==='pick_up') f.gestures[0].push(0,.006,.4,1);
     const bytes=link.write(f,3,channel.motion);
+    if (['pick_up','bow','bow_deep','lean_knees'].includes(name)) {
+      assert.ok(bytes.includes('GST3'));
+      assert.equal(bytes.length,acting.length+26*24+48+(name==='pick_up'?56:0));
+      assert.equal(gestureBlock(f),undefined,'requires a client with stance support');
+      continue;
+    }
     assert.equal(bytes.length,acting.length+(holdsPhone(name)?56:0));
     if (holdsPhone(name)) {
       assert.ok(bytes.includes('GST2') && !bytes.includes('private-'));
@@ -271,6 +292,40 @@ try {
   save('Picture.kxl',photo);
   const GST2=photo.subarray(photo.indexOf('GST2')+8);
   assert.equal(GST2.length,1320+56);
+  const stationary=structuredClone(both);
+  stationary.actors[0][2]=first.arch+'_16';
+  stationary.gait[0]=[0,0,0,0,0];
+  const atRest=link.write(stationary,3,channel.motion);
+  const bend=(name,side=1,t=1,w=1,other=1)=>{
+    const hand=[0,cues[name][0],side,t,w,0,0];
+    if (name==='pick_up') hand.push(0,.006,.4,other);
+    return link.write({...stationary,gestures:[hand]},3,channel.motion);
+  };
+  const kneel=bend('pick_up',1,.7);
+  const GST3=kneel.subarray(kneel.indexOf('GST3')+8);
+  assert.equal(GST3.length,1320+26*24+48+56);
+  assert.equal(GST3.readUInt32LE(12),7);
+  for (const side of [-1,1]) {
+    const low=bend('pick_up',side,.7);
+    save((side===1?'Right':'Left')+'Pickup.kxl',low);
+    const down=bend('pick_up',side,.35,.5);
+    assert.deepEqual(down.subarray(-56),low.subarray(-56),'stay on the pavement until the grasp');
+    const up=bend('pick_up',side,1.8,.5);
+    assert.ok(up.readFloatLE(up.length-20)>low.readFloatLE(low.length-20)+15);
+    assert.ok(!low.equals(bend('pick_up',side,.7,1,0)),'free hand supports the knee');
+  }
+  save('SmallBow.kxl',bend('bow'));
+  save('DeepBow.kxl',bend('bow_deep'));
+  save('RestKnees.kxl',bend('lean_knees'));
+  assert.deepEqual(link.write(stationary,3,channel.motion),atRest,'leave the original idle untouched');
+  const chase=structuredClone(stationary);
+  chase.actors[0][2]=first.arch+'_33';
+  chase.gait[0]=[0,.3,1,.12,.4];
+  chase.gestures=[[0,0,1,0,0,0,0,-1,1]];
+  const jogging=link.write(chase,3,channel.motion);
+  assert.ok(jogging.includes('GST2'),'keep the recovered handset through a jog');
+  save('CatchOwner.kxl',jogging);
+  assert.throws(()=>gestureBlock({...stationary,gestures:[[0,cues.pick_up[0],1,.5,1,0,0,0,0,4,1]]}),/Invalid gesture/);
   const lower=[0,0,1,0,0,0,0,-1,1];
   const signal=[0,cues.thumb_up[0],-1,.62,.95,.12,0,-1,1];
   const show=g=>link.write({...both,gestures:[g]},3,channel.motion);
@@ -348,6 +403,16 @@ try {
     bad({GAI1,FAC1,NAR1,GST2:b});
   }
   assert.equal(n,32);
+  bad({GAI1,FAC1,NAR1,GST3:GST1});
+  bad({GAI1,FAC1,NAR1,GST2:GST3});
+  bad({GAI1,FAC1,NAR1,GST3:GST3.subarray(0,-1)});
+  bad({GAI1,FAC1,NAR1,GST1,GST3});
+  for (const offset of [1320,1320+12*24,1320+26*24,1320+26*24+36]) {
+    const b=Buffer.from(GST3);
+    if (offset<1320+26*24) b.writeUInt16LE(0x7fff,offset);else b.writeFloatLE(NaN,offset);
+    bad({GAI1,FAC1,NAR1,GST3:b});
+  }
+  assert.equal(n,40);
   assert.throws(()=>nearBlock({...both,near:[both.near[0],both.near[0]]}));
   assert.throws(()=>nearBlock({...both,near:[[0,0,1,99]]}));
   assert.throws(()=>nearBlock({...both,player:{...both.player,inside:true}}));
