@@ -83,6 +83,8 @@
 - 차값, 월세, 이자, 감가는 2026년 자료에서 옮긴 추정입니다.
 - 갖고 있으면 드는 돈(`public/life/upkeep.js`, 모두 추정): 보험료는 시민의 보험(`lib/car-insurance.js`)과 같은 표에 나이와 사고 경력을 평균으로 두고, 자동차세는 시민과 같은 `lib/car-tax.js`로 셈합니다. 125cc 스쿠터에는 자동차세가 없습니다. 정비비는 차령에 따른 고정 몫과 내 차로 실제 달린 거리에서 나옵니다. 관리비는 집 넓이와 서울 안팎으로 다르고, 공과금에는 집이 있는 지역의 이달 난방, 냉방비가 더해집니다.
 - 집은 모두 세 들어 사는 것이라 재산세를 내지 않습니다. 시민의 몸은 공과금과 원래 타던 세단의 보험, 세금을 그 사람의 살림에서 이미 내므로 관리비(스스로 계약했을 때)와 새로 산 차의 몫만 냅니다. 주차비와 휴대폰, 인터넷 요금은 아직 없습니다.
+- 상금 레이스(`public/racing/cup.js`, 규칙과 금액은 `prize-rules.js`): 참가비를 내고 내 차나 빌린 차로 같은 급의 상대 다섯 대와 겨뤄 3등까지 상금을 받습니다. 상금은 코스마다 게임 하루에 한 번, 첫 우승 상금은 코스와 차급마다 한 번입니다. 기록은 `own.v1`의 `n.cup`에 둡니다. 내 차로 달리다 상하면 끝나고 내구도 1에 400원(정비소의 4만 원과 같은 값)을 내고 달리기 전 상태로 돌려받습니다. 빌린 차는 물어내지 않습니다. 내구도 16에서 멈춰 완주하지 못한 것이 되므로 내 차가 터지지는 않습니다. 돈이 모자라면 상한 차가 그대로 남습니다.
+- 상대 차는 `racing-lines.json`의 줄을 같은 차의 힘과 붙잡는 힘으로 달리고, 플레이어에게 맞춰 빨라지거나 느려지지 않습니다. 솜씨와 금액은 모두 추정입니다. 상대 차와 막아 둔 길은 달리는 사람의 화면에만 있고, 같은 방의 다른 사람에게는 그 사람이 모는 차만 보입니다.
 
 ## 지켜야 할 것
 
@@ -146,6 +148,8 @@ Older web saves can have a combined monthly total with no reliable attribution. 
 - Prices, rents, interest and depreciation are estimates from 2026 sources.
 - Running costs live in `public/life/upkeep.js` and are all estimates. Insurance uses the citizens' table (`lib/car-insurance.js`) for an average driver, vehicle tax the citizens' `lib/car-tax.js`. A 125cc scooter pays no vehicle tax. Servicing has a fixed part that grows with age and a part for the distance really driven. The maintenance fee follows the size of the home and whether it is in Seoul. Utilities add this month's heating or cooling where the home stands.
 - Every home is rented, so there is no property tax. A citizen's body already pays utilities and the original sedan from that person's budget, so it pays only the fee of a home you signed for and the cars you bought. Parking, phone and internet bills are not modelled yet.
+- Prize races (`public/racing/cup.js`, rules and amounts in `prize-rules.js`): you pay an entry fee and race your own car or a loan car against five rivals in the same class. The first three places are paid. A course pays once per game day, and a first win once per course and class. The record is `n.cup` in `own.v1`. Damage to your own car is billed after the race at 400 won per point (the garage's 40,000 won for a full repair) and the car returns as it was. Loan cars are never billed. A car stops at 16 points and does not finish, so your own car never explodes. Without enough money it stays damaged.
+- Rivals follow the lines in `racing-lines.json` with the same power and grip as the player's car and never speed up or slow down for the player. Skills and amounts are estimates. Rivals and the closed road exist only on the racer's screen. Others in the room see only the racer's car.
 
 ### Switching and recovery
 

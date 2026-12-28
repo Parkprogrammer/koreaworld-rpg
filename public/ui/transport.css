@@ -178,3 +178,23 @@ body.explore #seoul-metro-modal .sm-btn.sub:not(#sm-close-btn) {background:#1525
 }
 
 body.explore #rc-list .rc-item[aria-pressed=true] b {color:#101c29}
+
+/* 레이스: 무엇으로 나갈지, 참가비와 상금 (racePicker offer) */
+.tr-enter {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px 22px;align-items:center;margin-top:14px;flex:none}
+.tr-enter .tr-seg {grid-column:1/-1}
+.tr-enter .tr-seg button:disabled {opacity:.45}
+.tr-enter .tr-car {border:0;min-width:0}
+.tr-enter .tr-car {gap:10px}
+.tr-enter .tr-car img {width:92px;height:58px;object-fit:contain;flex:none}
+.tr-enter .tr-car>div {min-width:0}
+.tr-enter .tr-swap {height:36px;padding:0 14px;font-size:14px;margin-left:auto;flex:none}
+.tr-enter .tr-deal {margin:0;max-width:none;gap:5px;font-size:14px}
+.tr-enter .tr-deal b {text-align:right}
+.tr-cash {margin:0;text-align:right}
+.tr-course .tr-stats {margin:14px 0 4px}
+@media(max-width:700px) {
+  .tr-enter {grid-template-columns:minmax(0,1fr)}
+  .tr-enter .tr-seg button {padding:0 4px;font-size:13px}
+  .tr-cash {font-size:14px}
+  .tr-cash+.tr-primary {min-width:150px;padding:0 14px;font-size:15px}
+}

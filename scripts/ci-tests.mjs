@@ -834,7 +834,7 @@ const owners = [
   [/^public\/app-ext\/(?:fleet|fleet-drive|fleet-light|fleet-wheels|kerb-ride)\.js$/, ['kerb-ride', 'hump-ride', 'drive-feel']],
   [/^public\/sfx\/(?:engine-voice|street-core)\.js$/, ['street-sound', 'engine-voice']],
   [/^(?:public\/sfx\/(?:engines\/|engine-voice\.js|sfx\.js|sfx-core\.js)|public\/app-ext\/fleet-drive\.js|scripts\/sfx\/build_engine_sounds\.py)/, ['engine-voice', 'sfx']],
-  [/^public\/racing\//, ['kr-racing-walking-realism', 'racing-replay']],
+  [/^public\/racing\//, ['kr-racing-walking-realism', 'racing-replay', 'race-rivals']],
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
   // 화면 메시지 거르기와 접히는 카드
   [/^public\/(?:ui\/messages|life\/carried|journey\/toast-level)\.js$/, ['screen-messages']],

@@ -150,18 +150,44 @@ function courseMap(pts) {
   });
   return svg;
 }
-function racePicker(modal,list,circuits,times,pbs,fmtT,start) {
+// cup: 상금 레이스의 규칙과 지갑 (racing/cup.js). way: own 내 차로, lent 빌린 차로, time 상대 없이 기록만
+let way='own', mount=null;
+function racePicker(modal,list,circuits,times,pbs,fmtT,start,cup) {
   const card=modal.querySelector('.rc-card'), opt=card.querySelector('.rc-opt');
   const detail=el('div','tr-course'),foot=el('div','tr-foot'),body=el('div','tr-races');
   let selected;
+  const go=button('tr-btn tr-primary','레이싱 시작',()=>start(selected.id,way==='time'?undefined:way==='lent'?'lent':mount)), purse=el('span','tr-purse tr-cash');
+  const mine=cup.cars(); if (!mine.includes(mount)) mount=mine[0]||null;
+  if (way==='own'&&!mount) way='lent';
+  const row=(k,v,big)=>{const d=el('div',big?'tr-sum':'');d.append(el('span','',k),el('b','',v));return d;};
   card.querySelector('h2').textContent='스트리트 레이싱';
   card.querySelector('#rc-close').textContent='닫기';
   opt.querySelector('span').textContent='추천 시간대 적용';
-  foot.append(opt,button('tr-btn tr-primary','레이싱 시작',()=>start(selected.id)));
+  foot.append(opt,purse,go);
   body.append(list,detail);
   card.querySelector('.tr-races')?.remove();
   card.querySelector('.tr-foot')?.remove();
   card.append(body,foot);
+  // 무엇으로 나갈지와 그때의 돈
+  function offer(box,c) {
+    const {won,fill}=cup, e=way==='time'?null:cup.entry(way==='lent'?c.vehicle:mount,way==='lent'), why=way==='time'?'':cup.why(e,c.id);
+    const seg=el('div','tr-seg'), car=el('div','tr-car'), about=el('div'), deal=el('div','tr-deal');
+    for (const [v,t] of [['own','내 차로'],['lent','빌린 차로'],['time','혼자 기록 재기']]) {
+      const b=button('',t,()=>{way=v;offer(box,c);}); b.setAttribute('aria-pressed',String(v===way)); b.disabled=v==='own'&&!mine.length; seg.append(b);
+    }
+    const id=way==='own'?mount:c.vehicle, label=globalThis.__game?.fleet?.specs?.[id]?.name||'';
+    about.append(el('b','',label),el('small','',e?.lent?'빌린 차. 상해도 물어내지 않아요':e?e.name:'상대 없이 달려요. 돈은 오가지 않아요'));
+    car.append(image(id),about);
+    if (way==='own'&&mine.length>1) car.append(button('tr-btn tr-swap','다른 내 차',()=>{mount=mine[(mine.indexOf(mount)+1)%mine.length];offer(box,c);}));
+    if (e) {
+      const first=cup.first(e,c.id);
+      deal.append(row('참가비',won(e.fee)),row('1등 / 2등 / 3등',e.prize.map(v=>won(v)).join(' / ')),...(first?[row('이 코스 첫 우승',fill('{a} 더',{a:won(first)}),1)]:[]),
+        el('small','',e.lent?'같은 차 5대와 겨뤄요. 상금은 코스마다 하루 한 번':'같은 급 5대와 겨뤄요. 부딪히면 끝나고 수리비를 내요. 상금은 코스마다 하루 한 번'));
+    }
+    box.replaceChildren(seg,car,...(e?[deal]:[]));
+    purse.textContent=fill('지갑 {a}',{a:won(cup.cash())}); if (why) purse.append(el('small','',why));
+    purse.hidden=!e; go.disabled=!!why; go.textContent=e?fill('참가비 {a} 내고 출발',{a:won(e.fee)}):'레이싱 시작';
+  }
   for (const c of circuits) {
     const km=(c.lengthM/1000).toFixed(2)+' km', time=(times[c.recTod] || '').replace(/^[^가-힣A-Za-z]+/u,'');
     const level=['하','중','상'][c.difficulty.split('★').length-2], pb=pbs[c.id];
@@ -169,14 +195,13 @@ function racePicker(modal,list,circuits,times,pbs,fmtT,start) {
     const b=button('rc-item','',()=>{
       selected=c;
       mark(list,b);
-      const car=el('div','tr-car'),about=el('div');
-      about.append(el('small','','지정 차량'),el('b','',c.vehicle==='roadster_open'?'전기 로드스터 오픈':'전기 로드스터'));
-      car.append(image(c.vehicle),about,el('span','tr-gold',time+'　난이도 '+level));
-      detail.replaceChildren(el('h2','',name),el('p','',en?c.descEn:c.descKo),courseMap(c.checkpoints),
-        stats([['거리',km],['목표 시간',fmtT(c.parSec).slice(0,5)],['체크포인트',c.checkpoints.length-1+'개'],['개인 기록',pb!=null?fmtT(pb):'없음']]),car);
+      const enter=el('div','tr-enter');
+      detail.replaceChildren(el('h2','',name),el('p','',en?c.descEn:c.descKo),courseMap(c.checkpoints),enter,
+        stats([['거리',km],['목표 시간',fmtT(c.parSec).slice(0,5)],['체크포인트',c.checkpoints.length-1+'개'],['개인 기록',pb!=null?fmtT(pb):'없음']]));
+      offer(enter,c);
       detail.scrollTop=0;
     });
-    b.append(el('b','',name),el('small','',`${km}　${time}　난이도 ${level}`));
+    b.append(el('b','',name),el('small','',[km,cup.fill(time),cup.fill('난이도 '+level)].join('　')));
     list.append(b);
   }
   list.firstElementChild?.click();

@@ -4048,6 +4048,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   }
   function placeImpact(ag, pitch, roll) {
     const m = ag.motion;
+    if (ag.veil) return writeInstanceMatrix(ag); // 몸을 따로 그리는 차
     m[12] = m[13] = NaN;
     if (ag.draped && !ag.skid?.height && !ag.skid?.tip) {
       const plane = parkingPlane(ag, heightAt, coll);
