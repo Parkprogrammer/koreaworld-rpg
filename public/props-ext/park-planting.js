@@ -108,8 +108,8 @@ export function groveAt(x, z) {
   const u = x / 46, v = z / 46, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, s = f * f * (3 - 2 * f), t = g * g * (3 - 2 * g);
   return (hash(i, j) * (1 - s) + hash(i + 1, j) * s) * (1 - t) + (hash(i, j + 1) * (1 - s) + hash(i + 1, j + 1) * s) * t;
 }
-// collects the pieces of one 250 m tile or small park. env: { free(x, z, r) is the ground there usable, H(x, z) ground height, open(x, z) wide lawn: lamps and benches
-//   by its paths, no hedges, beds or trees }
+// collects the pieces of one 250 m tile or small park. env: { free(x, z, r) is the ground there usable, H(x, z) ground height, open(x, z) wide lawn or deep wood: lamps and
+//   benches by its paths, no hedges, beds or tree rows }
 export function planter(env) {
   const out = { fol: [], box: [], lamps: [], trees: [], wraps: [], coll: [] }, occ = new Map(), trunks = new Map();
   const cellOf = (x, z) => Math.floor(x / 4) * 65536 + Math.floor(z / 4);
@@ -515,7 +515,7 @@ export function createParkPlanting({ THREE }, scene) {
     };
     // The Yeouido street model brings tall lamps of its own.
     const own = river && LIT.map(([la, lo, r]) => { const { lat, lon, kx, kz } = g.manifest.origin; return [(lo - lon) * kx, (lat - la) * kz, r]; }), lit = (x, z) => own.some(o => Math.hypot(o[0] - x, o[1] - z) < o[2]);
-    const pl = planter({ free, open: forest ? (x, z) => g.coverAt(x, z) === 32 : null, H: (x, z) => g.heightAt(x, z), lit, river, yard: !!green, trees: river ? stand?.get(job.k) || [] : null });
+    const pl = planter({ free, open: forest ? (x, z) => g.coverAt(x, z) !== 15 : null, H: (x, z) => g.heightAt(x, z), lit, river, yard: !!green, trees: river ? stand?.get(job.k) || [] : null });
     if (job.P) { for (const [x, z, r] of job.taken) if (r !== 8) pl.take(x, z, r === 3 ? .15 : r * .62); yield* pl.edge(job.P); }
     else if (green) yield* pl.estate(x0, z0, job.yard.yaw, green);
     else {
