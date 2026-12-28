@@ -8,12 +8,12 @@ Who built KO-OP and how much, as of 2026-12-28. Thank you all. Points come only 
 
 | # | Who | Points | Share | With AI | Commits | Recognition |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 4286.5 | 59.9% | 31.3% | 7260 | Pillar |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1284.8 | 18.0% | 18.6% | 2250 | Pillar |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1046.5 | 14.6% | 0.0% | 1092 | Pillar |
-| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 194.4 | 2.7% | 0.0% | 57 | Core contributor |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 4290.0 | 59.9% | 31.3% | 7265 | Pillar |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1288.6 | 18.0% | 18.6% | 2271 | Pillar |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1047.4 | 14.6% | 0.0% | 1095 | Pillar |
+| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 194.6 | 2.7% | 0.0% | 58 | Core contributor |
 | 5 | [usingcolor](https://github.com/usingcolor) | 177.2 | 2.5% | 100.0% | 54 | Core contributor |
-| 6 | Codex | 85.0 | 1.2% | 0.0% | 66 | Thanks list |
+| 6 | Codex | 85.7 | 1.2% | 0.0% | 68 | Thanks list |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.3% | 0.0% | 11 | Thanks list |
 | 8 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 0.3% | 0.0% | 6 | Thanks list |
 | 9 | [acensia](https://github.com/acensia) | 19.8 | 0.3% | 0.0% | 14 | Thanks list |
@@ -23,12 +23,12 @@ Who built KO-OP and how much, as of 2026-12-28. Thank you all. Points come only 
 
 | # | Who | Points | Share of the week |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1573.0 | 43.2% |
-| 2 | [eetaekim](https://github.com/eetaekim) | 941.6 | 25.9% |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 692.4 | 19.0% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1576.4 | 43.2% |
+| 2 | [eetaekim](https://github.com/eetaekim) | 945.4 | 25.9% |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 693.3 | 19.0% |
 | 4 | [usingcolor](https://github.com/usingcolor) | 177.2 | 4.9% |
-| 5 | [Parkprogrammer](https://github.com/Parkprogrammer) | 120.1 | 3.3% |
-| 6 | Codex | 85.0 | 2.3% |
+| 5 | [Parkprogrammer](https://github.com/Parkprogrammer) | 120.3 | 3.3% |
+| 6 | Codex | 85.7 | 2.3% |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.7% |
 | 8 | [acensia](https://github.com/acensia) | 19.8 | 0.5% |
 | 9 | yj-yu | 8.3 | 0.2% |
@@ -184,7 +184,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 ### Codex
 
-- Main areas: `tests`, `public/journey`, `public/app-ext`, `public/phone`
+- Main areas: `tests`, `public/journey`, `public/app-ext`, `public/countryside`
 - Biggest pieces of work:
   - 2026-12-28 [8969b85](https://github.com/yj-yu/koreaworld-rpg/commit/8969b85bb9cb862ca6343f165fd669d6a39671e3) Add 90 regional heritage stamp walks with spatial lookup and verified placement at 328 sites
   - 2026-12-28 [2e8e8ca](https://github.com/yj-yu/koreaworld-rpg/commit/2e8e8ca33558103c5d03f0710bf41ddfabd2347e) Find nearby shops and bus platforms across regional Korea from existing map tiles
@@ -250,12 +250,12 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 | # | 누구 | 점수 | 비율 | AI와 함께 | 커밋 | 인정 |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 4286.5 | 59.9% | 31.3% | 7260 | 기둥 |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1284.8 | 18.0% | 18.6% | 2250 | 기둥 |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1046.5 | 14.6% | 0.0% | 1092 | 기둥 |
-| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 194.4 | 2.7% | 0.0% | 57 | 핵심 기여자 |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 4290.0 | 59.9% | 31.3% | 7265 | 기둥 |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1288.6 | 18.0% | 18.6% | 2271 | 기둥 |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1047.4 | 14.6% | 0.0% | 1095 | 기둥 |
+| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 194.6 | 2.7% | 0.0% | 58 | 핵심 기여자 |
 | 5 | [usingcolor](https://github.com/usingcolor) | 177.2 | 2.5% | 100.0% | 54 | 핵심 기여자 |
-| 6 | Codex | 85.0 | 1.2% | 0.0% | 66 | 감사 명단 |
+| 6 | Codex | 85.7 | 1.2% | 0.0% | 68 | 감사 명단 |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.3% | 0.0% | 11 | 감사 명단 |
 | 8 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 0.3% | 0.0% | 6 | 감사 명단 |
 | 9 | [acensia](https://github.com/acensia) | 19.8 | 0.3% | 0.0% | 14 | 감사 명단 |
@@ -265,12 +265,12 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 | # | 누구 | 점수 | 이번 주 비율 |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1573.0 | 43.2% |
-| 2 | [eetaekim](https://github.com/eetaekim) | 941.6 | 25.9% |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 692.4 | 19.0% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1576.4 | 43.2% |
+| 2 | [eetaekim](https://github.com/eetaekim) | 945.4 | 25.9% |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 693.3 | 19.0% |
 | 4 | [usingcolor](https://github.com/usingcolor) | 177.2 | 4.9% |
-| 5 | [Parkprogrammer](https://github.com/Parkprogrammer) | 120.1 | 3.3% |
-| 6 | Codex | 85.0 | 2.3% |
+| 5 | [Parkprogrammer](https://github.com/Parkprogrammer) | 120.3 | 3.3% |
+| 6 | Codex | 85.7 | 2.3% |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.7% |
 | 8 | [acensia](https://github.com/acensia) | 19.8 | 0.5% |
 | 9 | yj-yu | 8.3 | 0.2% |
@@ -426,7 +426,7 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 
 ### Codex
 
-- 주로 한 곳: `tests`, `public/journey`, `public/app-ext`, `public/phone`
+- 주로 한 곳: `tests`, `public/journey`, `public/app-ext`, `public/countryside`
 - 가장 큰 작업:
   - 2026-12-28 [8969b85](https://github.com/yj-yu/koreaworld-rpg/commit/8969b85bb9cb862ca6343f165fd669d6a39671e3) Add 90 regional heritage stamp walks with spatial lookup and verified placement at 328 sites
   - 2026-12-28 [2e8e8ca](https://github.com/yj-yu/koreaworld-rpg/commit/2e8e8ca33558103c5d03f0710bf41ddfabd2347e) Find nearby shops and bus platforms across regional Korea from existing map tiles
