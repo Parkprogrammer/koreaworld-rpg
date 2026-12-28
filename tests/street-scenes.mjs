@@ -208,4 +208,24 @@ for (const how of ['throws', 'called off', 'flowers']) {
   // the shop goes out of the picture while somebody has its door in hand
   play({}, { minutes: 3, drawn: false, gone: s => { m.count = s.live.some(s => s.kind === 'shopin' && s.cast[0].act) ? 0 : 1; } });
 }
+// Keep speech tied to its original person and bubble. A takeover in the
+// same simulation tick can give someone else's line the very same expiry.
+for (const change of ['none', 'quiet', 'bubble', 'person', 'time']) {
+  const all = [walker(-3, 7, 1, 26), walker(3, 7, 1, 26)];
+  const scenes = createStreetScenes({ ok: pave, wall: () => false, rand: () => .24, quiet: () => change === 'quiet' });
+  scenes.step(0, 0, all, 0, 0, 15);
+  const [a] = scenes.start('friend').cast;
+  for (let i = 1; i <= 12; i++) scenes.step(i / 20, .05, all, 0, 0, 15);
+  if (change === 'quiet') { assert.equal(scenes.speechAge(a), undefined); continue; }
+  assert.ok(scenes.speechAge(a) > .1 && scenes.speechAge(a) < .3);
+  if (change === 'bubble') a.gl = 'new line';
+  if (change === 'person') a.npc = { ...a.npc };
+  if (change === 'time') a.gm += 1;
+  const end = a.gm;
+  if (change !== 'none') assert.equal(scenes.speechAge(a), undefined);
+  scenes.cancel();
+  assert.equal(a.gm, change === 'none' ? 0 : end);
+  assert.equal(scenes.speechAge(a), undefined);
+}
+
 console.log('street scenes ok:', KINDS.join(', '));
