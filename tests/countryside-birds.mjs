@@ -14,6 +14,7 @@ import { farBird, nearBird } from '../public/countryside/birds/shapes.js';
 import { lakeAt } from '../public/countryside/birds/surface.js';
 import { ROWS } from '../public/countryside/birds/shader.js';
 import { MOST, createCountryBirds, detail, flocksOf } from '../public/countryside/birds/index.js';
+import { settle } from '../public/countryside/birds/surface.js';
 import { sunTimes } from '../public/lib/sun-times.js';
 
 const { hypot } = Math;
@@ -222,6 +223,42 @@ async function theme(when, hour) {
   const w = await world(when, hour);
   globalThis.__game.scene = w.scene;
   return w;
+}
+{
+  // The shore permits 70% of the spread, but the sloping field permits
+  // only 45%. Its height must match the offset passed to the shader.
+  const env = {
+    H: (x, z) => x + 2 * z,
+    cover: x => x < 50 ? (x <= 14 ? 3 : 11) : (x <= 109 ? 11 : 3),
+  };
+  const job = settle(env, {}, [[0, 0], [100, 0]], Array(17).fill([20, 10]), [true, false]);
+  assert.equal(job.next().done, false);
+  assert.equal(job.next().done, false);
+  const [a, b] = job.next().value;
+  assert.deepEqual(a.spots[0], [9, 4.5, 18]);
+  assert.deepEqual(b.spots[0], [9, 4.5, 18]);
+  assert.equal(b.spots.length, 17);
+}
+
+// At every site, let one minute pass across the first arrival of a
+// migration season. Neither a teleport nor a clock jump should be needed.
+for (const s of sites) {
+  const at = t => flocksOf(s, monthOf(t), false).length;
+  const start = kst('2027-01-01T00:00');
+  let t = start + 36e5;
+  while (t < start + 365 * 864e5 && (!at(t) || at(t - 36e5))) t += 36e5;
+  assert.ok(t < start + 365 * 864e5, s.name);
+  const w = await world('2027-01-01', 12);
+  delete __game.hour;
+  date = t - 30000;
+  assert.equal(w.run(s.x, s.z, 1).flocks, 0, s.name);
+  date = t + 30000;
+  assert.equal(w.run(s.x, s.z, 1).flocks, at(t), s.name);
+  assert.ok(w.mesh()?.count, s.name);
+  date = t - 30000;
+  assert.equal(w.run(s.x, s.z, 1).flocks, 0, s.name);
+  assert.equal(w.mesh(), undefined);
+  w.birds.dispose();
 }
 const camera = new THREE.PerspectiveCamera(65, 1, .3, 24000);
 /** What the shader is told of the first flock: seconds of its flight, when that ends and how long it turns */
