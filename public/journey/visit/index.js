@@ -29,7 +29,7 @@ export function createVisit(o) {
       s.name = area;
       s.do = { tour: s.id };
       s.route = {
-        name: L('도장 찍기') + ' · ' + L(area),
+        name: L('도장 찍기') + ' / ' + L(area),
         stops: stops.map(([id, name, lat, lon]) => [id, L(name), lat, lon]),
       };
     }
