@@ -76,6 +76,14 @@ const of = kind => all.filter(p => p.kind === kind);
 
 const sample = [{ area: '충남|보령시', places: [{ x: 5000, z: 90010, yaw: 6.28, kind: 'scale' }, { x: 5100, z: 89900, yaw: 1.5, kind: 'gate', sign: '주포농공단지' }] }];
 const back = decodeWorks(encodeWorks(sample));
+{
+  const encode = patch => encodeWorks([{ area: '전남|해남군', places: [{ kind: 'rice', x: -31, z: 2, yaw: 0, ...patch }] }]);
+  for (const patch of [{ x: 1.25 }, { z: -2147483649 }, { x: 2147483648 }, { kind: 'unknown' }, { yaw: NaN }]) {
+    assert.throws(() => encode(patch), RangeError);
+  }
+  const [edge] = decodeWorks(encode({ x: -2147483648, z: 2147483647, yaw: -Math.PI / 2 }));
+  assert.deepEqual([edge.x, edge.z, edge.yaw], [-2147483648, 2147483647, 3 * Math.PI / 2]);
+}
 assert.deepEqual(back.map(p => [p.x, p.z, p.kind, p.county, p.sign]), [[5000, 90010, 'scale', '보령시', undefined], [5100, 89900, 'gate', '보령시', '주포농공단지']]);
 assert(Math.cos(back[0].yaw - 6.28) > .999 && Math.abs(back[1].yaw - 1.5) < .02, 'a full turn does not spill into the kind');
 

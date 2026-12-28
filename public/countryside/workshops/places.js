@@ -33,8 +33,12 @@ export function encodeWorks(groups) {
     const x = Math.round(places.reduce((s, p) => s + p.x, 0) / places.length);
     const z = Math.round(places.reduce((s, p) => s + p.z, 0) / places.length);
     const numbers = places.flatMap(p => {
+      // Check the packed index format at bake time, before a typed array could truncate a value.
+      const kind = kindOf(p.kind);
+      if (p.x !== (p.x | 0) || p.z !== (p.z | 0)) throw new RangeError(area + ': expected signed 32-bit metre coordinates');
+      if (kind < 0 || kind * STEPS >= 65536 || !Number.isFinite(p.yaw)) throw new RangeError(area + ': invalid workshop kind or heading');
       const turn = Math.round((p.yaw % TURN + TURN) % TURN / TURN * STEPS) % STEPS;
-      return [p.x - x, p.z - z, kindOf(p.kind) * STEPS + turn];
+      return [p.x - x, p.z - z, kind * STEPS + turn];
     });
     const signs = places.filter(p => p.kind === 'gate').map(p => p.sign);
     return signs.length ? [area, x, z, numbers, signs] : [area, x, z, numbers];
