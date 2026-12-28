@@ -1,8 +1,8 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 import { airportRows, arrivalRows } from '../airports/search.js';
 import { civicKinds } from './search-civic-query.js';
-import { queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
-import { searchRows } from './search-rows.js';
+import { categoryMatch, queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
+import { firstPlaces, searchRows } from './search-rows.js';
 export default function make(__lib) {
 const { getSh, fmt, ldJ, svJ, romanizeKo, matchTok, toChoseong, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide, assetUrl } = __lib;
 const _SR = getSh().ui.srch;
@@ -154,7 +154,12 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const nearReady = q => q && q.trim() ? near.ensure(q) : Promise.resolve([]);
   function nearbyInput(q, id) {
     if (!q) return near.cancel();
-    near.ensure(q).then(rows => {
+    const lookup = near.ensure(q);
+    // The caller paints immediately. A warm lookup may already be in
+    // that paint, including the platforms for an unchanged bus filter.
+    const signs = near.rows, platforms = near.stops;
+    lookup.then(rows => {
+      if (rows === signs && near.stops === platforms) return;
       if (op && rid === id && !guide && rows === near.rows) draw();
     });
   }
@@ -200,42 +205,38 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const trail = arrivalRows(q, c);
     if (trail) return trail;
     init();
-    const matches = [], latin = ltn(q), accepts = prepareQuery(q, latin);
+    const latin = ltn(q), accepts = q && prepareQuery(q, latin);
     const opt = { cat: q && queryCategory(q), northQuery: namesNorth(q) };
-    const scan = list => { for (const i of list) {
+    const scan = (list, add) => { for (const i of list) {
       if (c !== 'a' && i[2] !== c) continue;
-      // Category queries can also match by type. Otherwise skip distance
-      // calculations for rows already rejected by the text filter.
+      // Only rows eligible for a category match can survive a text miss.
+      // Skip distance calculations for rejected rows, including non-signs.
       const matched = !q || accepts(i);
-      if (!matched && !opt.cat) continue;
+      if (!matched && (!opt.cat || !categoryMatch(opt.cat, i))) continue;
       const d = dist(i), base = matched ? sub(i, rankSearchMatch(i, q, d, latin ? enOf(i) : '')) : null;
-      if (base == null && (!opt.cat || (opt.cat.signOnly && i[2] !== 'b'))) continue;
-      opt.north = northOf(i);
+      if (base == null && !opt.cat) continue;
+      // Empty searches have no country penalty. Don't decorate the entire
+      // nationwide index when the player merely opens the panel.
+      if (q) opt.north = northOf(i);
       const score = q ? nearScore(i, base, d, opt) : base;
-      if (score != null) matches.push({ row: i, score });
+      if (score != null) add(i, score);
     } };
-    scan(db);
-    if (q) scan(near.rows);
     const stop = near.platformQuery(q);
-    if (stop !== null && (c === 'a' || c === 's')) {
-      const en = ltn(stop), test = stop && prepareQuery(stop, en);
-      for (const i of near.stops) {
+    const platforms = stop !== null && (c === 'a' || c === 's');
+    const en = platforms && ltn(stop), test = platforms && stop && prepareQuery(stop, en);
+    return firstPlaces(add => {
+      scan(db, add);
+      if (q) scan(near.rows, add);
+      if (platforms) for (const i of near.stops) {
         const d = dist(i);
         if (d > 1.5 || (test && !test(i))) continue;
         // Match complete public codes and routes ahead of embedded digits.
         const code = stop && i[1].split(', ').slice(1).some(value => value.toLowerCase() === stop.toLowerCase());
         const score = test && !code ? rankSearchMatch(i, stop, d, en ? enOf(i) : '') : d;
-        matches.push({ row: i, score });
+        add(i, score);
       }
-    }
-    if (q && (c === 'a' || c === 'p')) matches.push(...extra);
-    matches.sort((a, b) => a.score - b.score);
-    const results = [];
-    for (const { row: i } of matches) {
-      appendUnique(results, i);
-      if (results.length === 14) break;
-    }
-    return results;
+      if (q && (c === 'a' || c === 'p')) for (const hit of extra) add(hit.row, hit.score);
+    }, appendUnique);
   };
   // Explicitly pinned regional stops live only in this search manager.
   let guide, keptTrip;
@@ -470,8 +471,10 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const trail = arrivalRows(txt, 'a');
     if (trail) return go(trail[0], 'offline');
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
+    const points = civicQuery(txt) ? civicFor(txt) : null;
     init(); await Promise.all([jp, map.destinations?.(txt), nearReady(txt)]);
-    const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : civicQuery(txt) ? find(txt, 'a', await civicFor(txt))[0]
+    const facilities = points && await points;
+    const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : facilities ? find(txt, 'a', facilities)[0]
       : find(txt, 'a', [])[0] ?? (await natureFor(txt.trim()))[0]?.row;
     return i ? go(i, e?.source || 'offline') : (e && onToast(ds.oob), e || { ok: false });
   };
@@ -550,10 +553,11 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!q.trim()) return [];
     const trail = arrivalRows(q, 'a');
     if (trail) return trail;
-    init(); await Promise.all([jp, nearReady(q)]);
+    init();
+    const [facilities] = await Promise.all([civicQuery(q) ? civicFor(q) : null, jp, nearReady(q)]);
     const e = parseExternalMapInput(q);
     if (e) return e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon)]] : [];
-    if (civicQuery(q)) return find(q, 'a', await civicFor(q));
+    if (facilities) return find(q, 'a', facilities);
     const base = find(q, 'a', []);
     return base.length ? base : (await natureFor(q.trim())).map(hit => hit.row);
   };

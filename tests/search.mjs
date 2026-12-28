@@ -638,6 +638,11 @@ const {
         mgr.openModal('광화문');
         await tick();
         assert.equal(reads, 9, 'reuse the warm neighbourhood');
+        const prior = ls.paints;
+        inp.value = '광화문광장';
+        inp.oninput();
+        await tick();
+        assert.equal(ls.paints, prior + 1, 'a warm text edit paints only once');
       }
       mgr.close();
     }
