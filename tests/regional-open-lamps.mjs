@@ -9,6 +9,7 @@
 //  3. runtime: dark by day, heads and pools at night with the street lamp pool material; Seoul chunks get nothing; dispose
 //  4. wired into the street props bundle after block-yards (aptNumbers.life x 6)
 // Run: node tests/regional-open-lamps.mjs
+import { regionalRoadQueries } from './lib/regional-road-queries.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -165,9 +166,8 @@ console.log('[PASS] 2. park paths: park ground only, every 25 m, seam-stable, cl
 {
   const [, x, z] = SPOTS[1];
   const coll = new ChunkCollider(); for (const [k, c] of built) coll.setChunk(k, c.coll);
-  const segs = [...built.values()].flatMap(c => c.roads);
   const glow = { value: 0 };
-  const streamer = { root: { children: [] }, mats: {}, committedCount: 1, hasTerrainAt: () => true, *roadWaysAround() { yield* segs; } };
+  const streamer = { root: { children: [] }, mats: {}, committedCount: 1, hasTerrainAt: () => true, ...regionalRoadQueries(built) };
   const scene = new THREE.Scene(), pools = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uGlow: glow } }));
   pools.name = 'streetlight-pools'; scene.add(pools);
   const mk = o => OL.create({ scene, streamer, coll, isLowSpec: () => false, heightAt: () => 0, coverAt: cover, openLampsEx: EXO, openLampsParks: PARKS, openLampsLit: LIT, ...o });
