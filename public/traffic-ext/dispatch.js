@@ -312,6 +312,16 @@ export function createDispatch(c) {
       const v = pickVehicle(o.kind, p);
       if (v && (!best || cost + v.d * .08 < best.cost + best.d * .08)) best = { ...p, ...v };
     }
+    // A legal stop further along this very carriageway can rank behind
+    // three nearer ones that are all behind us or on disconnected roads.
+    // Keep the original stop filters, including the passenger-side check.
+    if (!best && from?.em?.passed && !from.em.carry && o.kind === 'taxi') {
+      const next = S.find(([e, s]) => e === from.edge && s > from.motion[0]);
+      if (next) {
+        const [e, s, cost] = next;
+        return { e, s, cost, d: s - from.motion[0], tree: new Map() };
+      }
+    }
     return best;
   }
   const left = (a, p) => a.edge === p.e ? (a.motion[0] < p.s + 1 ? max(0, p.s - a.motion[0]) : -1) : p.tree.has(a.edge) ? a.edge.L - a.motion[0] + p.tree.get(a.edge).d : fork_(a, p.tree);
@@ -323,7 +333,14 @@ export function createDispatch(c) {
     let on = null, spare = null;
     for (const a of agents) {
       if (a.kind !== kind || !usable(a)) continue;
-      if (a.active) { const d = left(a, p); if (d > 40 && d < 700 && (!on || d < on.d)) on = { ag: a, d }; }
+      if (a.active) {
+        const d = left(a, p);
+        // A taxi already approaching on this kerb needn't go through the
+        // junction to be eligible. Allow room to pull in and brake.
+        const near = kind === 'taxi' && a.edge === p.e && d <= 40 &&
+          d > max(10 + offKerb(a) * 4, 1 + a.motion[1] ** 2 / 4.4);
+        if ((d > 40 || near) && d < 700 && (!on || d < on.d)) on = { ag: a, d };
+      }
       if (!spare && !a.home && (!a.active || hypot(a.motion[4] - P.x, a.motion[6] - P.z) > 150 && c.canRetire(a, P.x, P.z))) spare = a;
     }
     if (on) return on;
@@ -675,6 +692,8 @@ export function createDispatch(c) {
     const { ag } = run, m = ag.motion, mine = ag.em === run; if (ag.yard?.stay && mine) ag.yard = null;
     run.state = 'end'; run.why = w; run.job = null; runs.splice(runs.indexOf(run), 1);
     stats.ended[w] = (stats.ended[w] || 0) + 1; if (w === 'done') stats.done++;
+    // A released taxi rejoins the ordinary fleet, including after a cancelled call.
+    if (run.kind === 'taxi' && ag.run === run) ag.run = null;
     if (mine) {
       ag.em = ag.way = ag.hl = null; ag.sig = 0; ag.quiet = ag.wild = false;
       if (run.away) ag.sr = false;
@@ -801,7 +820,15 @@ export function createDispatch(c) {
         run.plan = q; run.look = 0; run.lost = 0; follow(run); d = q.d;
       }
       run.lost = 0; run.left = run.stage ? d + beyond(run) : d;
-      if (!run.stage && run.lane < 0 && ag.edge === run.plan.e && !ag.hl && d < 90) ag.hl = { a: run, s: run.plan.s, t: 0 };   // 길가 차로로 붙인다
+      if (!run.stage && run.lane < 0 && !ag.hl && d < 90) {
+        const { e, s, tree } = run.plan, a = ag.edge;
+        if (a === e) ag.hl = { a: run, s, t: 0 };
+        // The pickup may be just beyond the next node. Carry the hail over
+        // that seam (traffic/index.js subtracts a.L), never round a turn.
+        else if (run.kind === 'taxi' && !run.carry && s < 40 && !a.ring && !a.ys && !a.ly && !e.ly &&
+          tree.get(a)?.n === e && a.dx1 * e.dx0 + a.dz1 * e.dz0 > .97)
+          ag.hl = { a: run, s: a.L + s, t: 0 };
+      }
       if (abs(d - run.d0) > 2) { run.d0 = d; run.still = 0; } else run.still += dt;
       const near = hypot(m[4] - run.x, m[6] - run.z);
       // 달리고는 있는데 목적지에 가까워지지 않는다: 길 자료가 끊겨 같은 동네를 돌고 있다(서귀포에서 본 일)
