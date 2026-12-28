@@ -3,7 +3,7 @@
 import { area, inside, lengthOf } from '../shapes.mjs';
 import { triangulate } from './triangles.mjs';
 
-const STEP = 3;      // metres between two sections
+export const STEP = 3;      // metres between two sections
 const STRAY = .4;    // metres a shore may move when needless stations go
 const LONGEST = 24;  // metres between two stations
 const ARM = 1.05;    // an arm sticks out by more than this share of its own foot, anything less is a corner
@@ -145,25 +145,32 @@ export const headings = (line, reach = 1) => line.map((_, i) => {
   return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
 });
 
-/** Fewer stations: those stay without which a shore would move, and no two lie too far apart */
-export function thin(run, stray = STRAY) {
-  const keep = new Set([0, run.length - 1]);
+/**
+ * Fewer stations: those stay without which a shore would move, or the height that may stand behind its four numbers, and no two lie too far apart.
+ * keep(i): one that has to stay. Answers their places in the run
+ */
+export function thin(run, keep = () => false, { stray = STRAY, longest = LONGEST } = {}) {
+  const middle = i => middleOf(run[i]);
+  const out = new Set([0, run.length - 1]);
   const split = (a, b) => {
     let [most, at] = [0, -1];
-    const whole = gap([(run[a][0] + run[a][2]) / 2, (run[a][1] + run[a][3]) / 2], [(run[b][0] + run[b][2]) / 2, (run[b][1] + run[b][3]) / 2]);
     for (let i = a + 1; i < b; i++) {
       const t = (i - a) / (b - a);
-      const off = Math.max(...[0, 2].map(k => Math.hypot(...[0, 1].map(q => run[a][k + q] + (run[b][k + q] - run[a][k + q]) * t - run[i][k + q]))));
-      if (off > most) [most, at] = [off, i];
+      const off = k => run[a][k] + (run[b][k] - run[a][k]) * t - run[i][k];
+      // the stations lie evenly, so where one lies along the run does not matter
+      const d = Math.max(Math.hypot(off(0), off(1)), Math.hypot(off(2), off(3)), run[i].length > 4 ? 4 * Math.abs(off(4)) : 0) + (keep(i) ? 1e3 : 0);
+      if (d > most) [most, at] = [d, i];
     }
-    if (most <= stray && whole > LONGEST * 1.05 && b - a > 1) at = Math.floor((a + b) / 2);
-    else if (most <= stray) return;
-    keep.add(at);
+    if (most <= stray) {
+      if (b - a < 2 || gap(middle(a), middle(b)) <= longest) return;
+      at = Math.floor((a + b) / 2);
+    }
+    out.add(at);
     split(a, at);
     split(at, b);
   };
   split(0, run.length - 1);
-  return run.filter((_, i) => keep.has(i));
+  return [...out].sort((a, b) => a - b);
 }
 
 /** Stations along a middle line whose shores are those of the outline. feet: [[p, q] ...] where arms begin, whose shores are not its own. foot: its own, if it is an arm */
@@ -192,7 +199,7 @@ function sections(line, ring, half, feet, foot) {
   return run;
 }
 
-/** Runs of an outline, the longest first: [{ run: [[lx, lz, rx, rz] ...], arm }]. arm: it begins at the shore of another run */
+/** Runs of an outline, the longest first, a station every STEP metres: [{ run: [[lx, lz, rx, rz] ...], arm }]. arm: it begins at the shore of another run */
 export function runsOf(ring) {
   const width = meanWidth(ring);
   const round = lengthOf([...ring, ring[0]]);
@@ -221,7 +228,7 @@ export function runsOf(ring) {
     const head = on(soft.at(-1 - back), soft.at(-1));
     const tail = foot ? null : on(soft[back], soft[0]);
     const whole = [...(tail ? [tail] : []), ...soft, ...(head ? [head] : [])];
-    return { run: thin(sections(whole, ring, width, feet, foot && foot.map(i => P[i]))), arm: !!foot };
+    return { run: sections(whole, ring, width, feet, foot && foot.map(i => P[i])), arm: !!foot };
   }).filter(Boolean);
 }
 
@@ -229,7 +236,7 @@ export function runsOf(ring) {
 export function runAlong(line, half) {
   const L = resample(line, STEP);
   const D = headings(L, 1);
-  return thin(L.map(([x, z], i) => [x + D[i][1] * half, z - D[i][0] * half, x - D[i][1] * half, z + D[i][0] * half]));
+  return L.map(([x, z], i) => [x + D[i][1] * half, z - D[i][0] * half, x - D[i][1] * half, z + D[i][0] * half]);
 }
 
 export const middleOf = ([a, b, c, d]) => [(a + c) / 2, (b + d) / 2];
