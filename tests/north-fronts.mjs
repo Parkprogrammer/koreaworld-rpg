@@ -54,9 +54,26 @@ try {
     assert.equal(shop.shop,null);
     assert.ok(!(await draw(walls,'mid')).det);
     const {detail,uv,pos,idx} = shop.det;
-    // Rooftop equipment and other worker details may follow the shop.
-    const start = detail.indexOf(5000), end = detail.lastIndexOf(5000);
-    assert.ok(start >= 0, kind+' needs painted fittings');
+    // Balcony rails, plants and washing use the same paint code.
+    // Match every painted vertex of the plain building in order, even
+    // if fitting the store displaced a generic entrance before them.
+    // Only the following paint belongs to the counter. Rooftop kit
+    // can still follow it.
+    let start = detail.indexOf(5000);
+    const end = detail.lastIndexOf(5000);
+    if (plain.det) {
+      const before = plain.det;
+      for (let i=0; i<before.detail.length; i++) {
+        if (before.detail[i] !== 5000) continue;
+        assert.ok(start >= 0, kind+' lost painted trim');
+        for (const key of ['pos','col','norm']) {
+          assert.deepEqual(shop.det[key].subarray(3*start,3*start+3),
+            before[key].subarray(3*i,3*i+3),kind+' changed painted trim');
+        }
+        start = detail.indexOf(5000,start+1);
+      }
+    }
+    assert.ok(start >= 0 && start < end, kind+' needs painted fittings');
     let glass = 0;
     for (let i=start; i<=end; i++) {
       if (detail[i] === 5000) continue;
