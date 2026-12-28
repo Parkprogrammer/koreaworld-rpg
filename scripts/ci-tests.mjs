@@ -934,6 +934,7 @@ const owners = [
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
   [/^public\/(?:journey\/(?:regional\/|islands\/network\.js|rural\/places\.js)|data\/trails\/catalog\.json)/, ['regional-outings']],
+  [/^public\/data\/(?:township-buses|regional-sports)\/.*\.json$/, ['data-contracts']],
   [/^(?:public\/data\/township-buses\/|public\/journey\/(?:township-|connection-(?:core|directory)\.js)|scripts\/journey\/(?:township-|connection-(?:matches|pack)\.mjs))/,
     ['township-buses']],
   [/^public\/journey\/(?:rural\/|islands\/piers\.js)/, ['rural-economy', 'rural-week', 'rural-handset', 'rural-depots', 'rural-packing', 'rural-outlook', 'rural-fair-handoff', 'rural-fair-network', 'rural-fair-board']],
