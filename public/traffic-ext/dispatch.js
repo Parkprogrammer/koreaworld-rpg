@@ -164,7 +164,11 @@ export function stopsNear(p, edges, sample, { along = 0, min: gap = 0, reach = 9
   const out = [], at = [0, 0, 0, 0];
   for (const e of edges) {
     if (e.dead || e.cf || e.ys || e.ring || e.L < len + 8 || e.ly && (e.ly.k || e.ly.free < 2.9)) continue; // 골목(alleys.js)의 어귀 토막과 막힌 골목에는 서지 않는다
-    let bs = 0, bc = Infinity;
+    // A taxi turning onto a wide road can't reach the kerb in the first
+    // car length. Allow for the turn and a diagonal approach. Keep a short
+    // approach available if it is the only place in range or allowed by ok.
+    const approach = p.kind === 'taxi' && !p.lane && e.w >= 10 ? min(e.L * .4, 12 + e.w * .6) : 0;
+    let bs = 0, bc = Infinity, fallback = 0, alternate = Infinity;
     for (let s = len / 2 + 2; s <= e.L - len / 2 - 3; s += 2) {
       at[0] = s; sample(e, at, at);
       const off = max(0, (e.w || 6) / 2 - 1.4), x = at[0] - at[3] * off, z = at[1] + at[2] * off, dx = p.x - x, dz = p.z - z;
@@ -174,9 +178,12 @@ export function stopsNear(p, edges, sample, { along = 0, min: gap = 0, reach = 9
       // 앞뒤로 어긋난 만큼, 옆으로 떨어진 만큼(건너편 차로는 길을 건너야 하므로 더), 너무 가까우면 크게
       const c = abs(f - along) + r + (dz * at[2] - dx * at[3] < -2 ? 3 : 0) + max(0, gap - d) * 25 + (e.c === 0 && e.kr ? 60 : 0)
         + (e.ly || e.kr ? 0 : max(0, 45 - e.L) * .25 + (e.el >= 0 && e.L - s - len / 2 < (e.sr ?? 12) ? 8 : 0)); // 교차로에 낀 짧은 길과 정지선 너머에 서면 네 방향이 다 막힌다. 대원이 훨씬 멀리 걸을 만큼은 아니다
-      if (c < bc && (!ok || c < reach + 40 && ok(e, s, x, z, at[2], at[3]))) { bc = c; bs = s; }
+      if (s < approach) {
+        if (c < alternate && c < reach + 40 && (!ok || ok(e, s, x, z, at[2], at[3]))) { alternate = c; fallback = s; }
+      } else if (c < bc && (!ok || c < reach + 40 && ok(e, s, x, z, at[2], at[3]))) { bc = c; bs = s; }
     }
     if (bc < reach + 40) out.push([e, bs, bc]);
+    else if (fallback) out.push([e, fallback, alternate]);
   }
   return out.sort((a, b) => a[2] - b[2]);
 }
