@@ -74,7 +74,7 @@ try {
     await page.evaluate(() => window.detached());
     assert.deepEqual(await page.evaluate(() => window.calls), []);
     await selects.nth(3).selectOption('0');
-    await dialog.locator('input').fill(english ? 'Geumsan' : '금산');
+    await dialog.locator('input').fill(english ? 'Geumsan Fresh Ginseng' : '금산 수삼');
     await cards.first().locator('button').first().tap();
     await dialog.waitFor({ state: 'detached' });
     assert.deepEqual(await page.evaluate(() => window.calls), [['mark', 127.499057, 36.100468, '금산수삼시장']]);
