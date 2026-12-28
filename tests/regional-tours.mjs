@@ -78,6 +78,27 @@ for (const t of catalog) {
   assert.equal(saved.tour.done[t.id],12345);
 }
 
+// The county centre corrections changed the first stop in three loops.
+// Restore by name even when an old index now points at another place.
+for (const [id, order] of [
+  ['경북 영양군', ['영양시장','서부공원','영양 현리 삼층석탑','영양사정','영양도서관']],
+  ['전북 김제시', ['금만시장','김제학생교육문화관','김제 백산서원','김제군 관아와 향교','재궁리석등']],
+  ['충남 청양군', ['청양전통시장','청양도서관','청양삼층석탑','청양향교','지천생태공원']],
+]) {
+  const current = catalog.find(t => t.id === id).stops.map(s => s.name);
+  const got = [3, 2, 0];
+  const retained = got.map(i => order[i]).filter(name => current.includes(name));
+  for (const record of [{ active: { id, order, got } }, { paused: { [id]: got.map(i => order[i]) } }]) {
+    const saved = { tour: { ...record, done: { [id]: 12345 } } };
+    const game = createTourCore(catalog, saved);
+    game.start(id);
+    assert.deepEqual(game.progress(id), retained);
+    assert.deepEqual(game.got.map(i => current[i]), retained);
+    assert.equal(saved.tour.done[id], 12345);
+    assert(!retained.includes(game.next().stop.name));
+  }
+}
+
 // Traverse the exact picker callbacks used by the journey panel.
 let selection;
 const reachable = new Set();

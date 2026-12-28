@@ -22,9 +22,13 @@ const kmBetween = (la1, lo1, la2, lo2) => Math.hypot((la1 - la2) * 111.0, (lo1 -
 export function buildTours(src, toXZ) {
   const tours = [];
   for (const c of src.cities) {
-    const inside = (la, lo) => c.regions.some(([a, b, r]) => kmBetween(a, b, la, lo) <= r) && kmBetween(c.lat, c.lon, la, lo) <= TOUR_KM;
+    // Town arrival pins can move independently of an established tour.
+    // Keep its eligibility radius and its original first-stop ordering.
+    const regions = c.tourRegion ? [c.tourRegion] : c.regions;
+    const lat = c.tourRegion?.[0] ?? c.lat, lon = c.tourRegion?.[1] ?? c.lon;
+    const inside = (la, lo) => regions.some(([a, b, r]) => kmBetween(a, b, la, lo) <= r) && kmBetween(lat, lon, la, lo) <= TOUR_KM;
     const seen = new Set(), groups = { v: [], f: [], l: [] };
-    const add = (g, name, kind, la, lo) => { if (seen.has(name) || !inside(la, lo)) return; seen.add(name); groups[g].push({ name, kind, la, lo, d: kmBetween(c.lat, c.lon, la, lo) }); };
+    const add = (g, name, kind, la, lo) => { if (seen.has(name) || !inside(la, lo)) return; seen.add(name); groups[g].push({ name, kind, la, lo, d: kmBetween(lat, lon, la, lo) }); };
     // 사진 명소 좌표(정류장 근거, 공원 입구 쪽)를 먼저: 같은 이름 전망 지점은 정상 자리 대신 이 자리로 한 번만
     for (const [name, , la, lo] of src.photo.find(p => p.id === c.id)?.spots || []) add('v', name, 'p', la, lo);
     for (const [name, , vla, vlo] of src.views) { const t = src.tops?.[name]; if (t === null) continue; add('v', name, 'v', t ? t[0] : vla, t ? t[1] : vlo); }

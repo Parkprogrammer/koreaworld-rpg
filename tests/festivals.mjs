@@ -72,9 +72,33 @@ assert.equal(banner.innerHTML.includes('지금 축제 기간'), !!cd.festFor('�
 // 함평군 도장 추가 후 나비 축제도 도착 배너로 안내한다.
 const hp = F('hampyeong-butterfly'), may1 = at(2027, 5, 1, 11);
 assert.equal(cd.festFor('전남 함평군', may1)?.id, hp.id);
-cd.checkFest(hp.x + 3000, hp.z, may1);
 cd.checkFest(hp.x, hp.z, may1);
 assert.deepEqual(toasts.filter(t => t.includes('축제 기간')), []);
+// A traveller passing outside the new 2 km arrival circle still gets the
+// normal 4 km approach notice once, without losing the city calendar.
+cd.checkFest(hp.x + 4001, hp.z, may1);
+assert.deepEqual(toasts.filter(t => t.includes('축제 기간')), []);
+assert.notEqual(cd.core.cityAt(hp.x + 3000, hp.z)?.id, '전남 함평군');
+cd.checkFest(hp.x + 3000, hp.z, may1);
+cd.checkFest(hp.x + 2900, hp.z, may1);
+assert.equal(toasts.filter(t => t.includes(hp.name)).length, 1);
+assert.equal(cd.festFor('전남 함평군', may1)?.id, hp.id);
+const now = Date.now;
+try {
+  Date.now = () => may1;
+  cd.tick(hp.x, hp.z);
+  assert.ok(!banner.innerHTML.includes(hp.name), 'the banner must not repeat an approach toast');
+  cd.tick(0, 0);
+  const may2 = at(2027, 5, 2, 11);
+  Date.now = () => may2;
+  cd.tick(hp.x, hp.z);
+  assert.ok(banner.innerHTML.includes(hp.name), 'a direct visit keeps the festival banner');
+  cd.checkFest(hp.x + 3000, hp.z, may2);
+  assert.equal(toasts.filter(t => t.includes(hp.name)).length, 1, 'no duplicate notice on departure');
+} finally {
+  Date.now = now;
+}
+toasts.length = 0;
 // 태백 눈 축제는 여전히 도심 밖이라 4 km 안에서 한 번만 안내한다.
 const snow = F('taebaek-snow'), jan = at(2027, 1, 24, 11);
 assert.equal(cd.core.cityAt(snow.x, snow.z), null);
