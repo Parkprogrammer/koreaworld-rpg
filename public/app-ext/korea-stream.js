@@ -936,7 +936,15 @@ const nodeRoads = async roads => {
   for (const r of roads) (r.c >= 1 && r.c <= 4 && !(r.flags & RFLAG_BRIDGE) &&
     (r.flags<REGIONAL_ROUTED || r.flags>=128) && r.pts.length >= 4 ? J : keep).push(r);
   if (J.length < 2) return roads;
-  const [A, O] = rx.noderizeWays(J.map(r => [r.c, r.w, ...r.pts]), J);
+  // Give the junction pass its own writable lines. The packed source points
+  // and metadata stay untouched for other consumers of this road tile.
+  const lines = J.map(({ c, w, pts }) => {
+    const line = new Array(pts.length + 2);
+    line[0] = c; line[1] = w;
+    for (let i = 0; i < pts.length; i++) line[i + 2] = pts[i];
+    return line;
+  });
+  const [A, O] = rx.noderizeWays(lines, J, undefined, true);
   // [BLDG-B] drop a vertex within 0.25 m of the previous one: noderizeWays puts a crossing or T junction point on a vertex the line
   // already has (the other line's segment ends there), and the zero-length segments gave the worker degenerate ribbon and junction
   // triangles (patchy junction surface, Seomyeon 35.15767,129.05908, gpu-a 1211-d)
@@ -1001,11 +1009,11 @@ function terrainBounds(x0, z0, x1, z1, cell) {
   return { x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad };
 }
 
-function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false) {
+function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false, signsOnly = false) {
   const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
   if (o1 <= o0 + 2) return null;
   let o = o0; const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, dc = (q, b) => Mr((b - 250 + q / 64) * 10) * .1;
-  const nb = dv.getUint16(o, true), blds = bounds ? [] : new Array(nb); o += 2;
+  const nb = dv.getUint16(o, true), blds = signsOnly ? null : bounds ? [] : new Array(nb); o += 2;
   // Reject only footprints entirely beyond the same side of the window.
   // SKRB stores coordinates in 1/64 m relative to the slot minus 250 m.
   let left, right, top, bottom;
@@ -1015,6 +1023,7 @@ function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false) {
   }
   for (let k = 0; k < nb; k++) {
     const hd = dv.getUint16(o, true), h8 = u8[o + 2], ay = u8[o + 3], nv = hd & 15, kd = hd >>> 4 & 7; o += 4;
+    if (signsOnly) { o += nv ? nv * 4 : 6; continue; }
     if (bounds) {
       if (onlyGreenhouses && !(hd & 8192)) { o += nv ? nv * 4 : 6; continue; }
       if (nv) {
@@ -1421,7 +1430,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     for (let a = Mf((x - r) / CHUNK_SIZE); a <= Mf((x + r) / CHUNK_SIZE); a++) for (let b = Mf((z - r) / CHUNK_SIZE); b <= Mf((z + r) / CHUNK_SIZE); b++) for (const t of B.at(a, b)) if (levelled(t)) out.add(t);
     return [...out];
   };
-  const readSlot = async (tx, tz, missing, bounds) => {
+  const readSlot = async (tx, tz, missing, bounds, signsOnly = false) => {
     await readyP;
     const kp = north?.owns(tx, tz), key = `${tx >> 5}_${tz >> 5}`;
     const m = kp ? await north.macro('m', tx, tz) : mSet.has(key) && await buildingFiles(key);
@@ -1430,8 +1439,27 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       return undefined;
     }
     await kBrk();
-    return decodeBuildingSlot(m, tx, tz, kp, bounds);
+    return decodeBuildingSlot(m, tx, tz, kp, bounds, false, signsOnly);
   };
+
+  // Same 500 m cell and trade codes as the sign painter. The existing
+  // building and overflow caches share requests with streaming and NPCs.
+  async function searchShops(tx, tz) {
+    await readyP;
+    if (north?.owns(tx, tz)) return [];
+    if (!atlas && !await loadAtlas()) return null;
+    let missing = false;
+    const slot = await readSlot(tx, tz, () => { missing = true; }, undefined, true);
+    if (missing) return null;
+    if (!slot) return [];
+    // build-regional-shops writes overflow only when the 80 places in
+    // a regular cell filled up. Sparse villages need no extra request.
+    const signs = slot.signs;
+    if (signs.length >= 80) {
+      appendShopSigns(await moreShops(tx, tz), tx, tz, (x, z, trade, name) => signs.push([x, z, 0, trade, name]));
+    }
+    return krSigns(signs);
+  }
 
   const tileLoop = (x0, z0, x1, z1, z, fn) => {
     const [laN, loW] = toLL(x0, z0), [laS, loE] = toLL(x1, z1), out = [];
@@ -2575,7 +2603,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
 
   return {
     readyP, enableNorth, disableNorth, scenery, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
-    macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
+    macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, searchShops, setTileMasked,
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); hills?.light(hex); north?.relief?.light(hex); },
     buildTerrain, dressTile, lotOf, buildChunk, roofCaps, shopFronts, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
