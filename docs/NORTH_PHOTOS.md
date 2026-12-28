@@ -1011,6 +1011,18 @@ The [August 2022 views in RFA](https://www.rfa.org/korean/in_focus/nk_nuclear_ta
 
 OpenStreetMap ways 157989423 and 103303977 and the Sentinel-2 dates above constrain the water line and road. The 40 m source grid left square pools in the sand. The [swimming photograph](https://www.snkpress.kr/news/articleView.html?idxno=2039) informed only the colours of the rings and parasols. The game interprets the blue roofs as open shelters. Their function, profile, seating, summer items, scalloped trim, slope and opening dates are estimates.
 
+<a id="sariwon-food"></a>
+
+### 사리원 민속거리의 지짐집과 장기판 / Pancakes and janggi on Sariwon Folk Street
+
+[음식점 창구](https://www.flickr.com/photos/zaruka/3994828751/)에서 흰 반소매 옷과 초록색 선을 두른 검은 앞치마, 파란 그릇 선반과 빨간 깔때기를 살폈다. [가게](https://www.flickr.com/photos/zaruka/3996155536/)와 [거리에서 장기 두는 모습](https://www.flickr.com/photos/zaruka/3996155856/)도 참고했다. [민속 안내 책자](https://bannedthought.net/Korea-DPRK/Art-Culture/UnderstandingKorea-07-Folklore-2017.pdf#page=76)에서 민속거리의 지짐과 떡, 장기 이야기를 확인했다.
+
+[2019년 사리원 장기판 사진](https://immanuel-kant-gymnasium.de/wp-content/uploads/2021/12/Schach-am-IKG-Teil-11.pdf#page=9)에는 밝은 돌탁자와 팔각 장기알, 소맷단의 단추 네 개와 원이 겹친 바닥 무늬가 보인다. 북한에는 [한글 장기알](https://www.rfa.org/korean/weekly_program/d1b5c77cbb38d654c0b0cc45/fe-hk-02122016134946.html)도 있지만 이 자리에는 사진에 보이는 붉고 검은 한자를 새겼다. 사진마다 장소와 시점이 다르다. 창구와 탁자를 처마 아래에 나란히 둔 배치, 치수, 장기 기물의 위치와 수순, 일하는 시간과 몸짓은 추정했다. 세 사람은 이 장면에서만 보인다.
+
+The serving hatch photograph shows a white short-sleeved shirt, a black apron with green piping, a blue rack and a red funnel. The shop and street photographs and the guide to folk customs informed the choice of foods and the outdoor game. The 2019 photograph shows a pale stone table, octagonal pieces, four cuff buttons and a pattern of interlocking circles in the paving. Some Korean sets use Hangul. Here the pieces carry the red and black Chinese characters visible in the photograph.
+
+The photographs show different places and dates. The arrangement of the hatch and table on one porch, dimensions, position and sequence of play, hours and gestures are estimates. The three people appear only in this scene.
+
 <a id="migok"></a>
 
 ### 사리원 미곡농장 / Migok Farm in Sariwon
@@ -1157,6 +1169,13 @@ The outlines and storey counts are from © OpenStreetMap contributors. Modified 
 위 사진들에서 붉은 모임지붕이 이어지는 위치와 넓은 창, 가로 띠를 살폈다. [팔각 건물](https://www.openstreetmap.org/way/1229655128)과 [길 건너편 집](https://www.openstreetmap.org/way/1075902579), [네 층 집](https://www.openstreetmap.org/way/1075902581) 등 여덟 동의 평면을 유지했다. 지붕 형식과 층수가 모두 있는 집은 다섯 동이다. 한 동은 [세 층](https://www.openstreetmap.org/way/1228111891)으로만 표기됐다. 나머지 [낮은 집](https://www.openstreetmap.org/way/1228111888)과 팔각 건물은 게임에 기록된 높이로 두 층을 잡았다. 철판의 이음새와 눈막이, 지붕창과 통풍구, 처마 무늬와 가게 창의 배치는 추정이다.
 
 The low roofs follow the bridge view above. All eight outlines are mapped, including the eight sides of the corner building. Five have both a hip roof and a floor count recorded. A sixth has a floor count only. The other two keep the heights already used on the map. The standing seams, snow guards, dormers, vents, eaves and arrangement of display windows are estimates.
+
+<a id="roof-collectors"></a>
+### 살림집의 발전판과 온수기 / Rooftop panels and water heaters
+
+- [2025년 9월 혜산](https://www.asiapress.org/rimjin-gang/2026/10/society-economy/home-appliances/)의 첫 사진에서 처마에서 조금 물러난 낮은 틀과 푸른 전지판, 가는 가로줄을 봤다. [38 North의 접경 도시 사진](https://www.38north.org/2023/05/north-koreas-energy-sector-civilian-solar-power/)에서 크기와 기울기를 비교했다. A low frame and rows of cells follow the first photograph from Hyesan, taken in September 2025. The border town photographs show how the size and tilt vary.
+- [데일리NK의 지붕 사진](https://www.dailynk.com/english/massive-increase-in-solar-panel-use-in-north-korea/) 오른쪽의 파란 지붕과 [온수기 근접 사진](https://www.fntoday.co.kr/news/articleView.html?idxno=405175)에서 붉은 받침과 가로 물통, 물통 아래로 비스듬히 내려오는 관들을 확인했다. The water heater above the blue roof has a cylindrical tank and a red frame. The closer view shows the tubes and triangular braces below.
+- 지붕 방향과 경사, 용마루 길이를 보고 놓을 수 있는 곳만 골랐다. 위치, 크기, 전지와 관의 수, 나타나는 빈도는 추정했다. 공동주택 창밖에 매단 판은 별개다. The renderer uses roof direction, slope and available ridge length. The fittings, dimensions, cell and tube counts and frequency are illustrative. Panels hanging from apartment windows are a separate case.
 
 <a id="ryonpho-village"></a>
 
