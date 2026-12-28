@@ -18,6 +18,9 @@ import { fileURLToPath } from 'node:url';
 import { ASSUMPTIONS as A } from './build-citizen-capacity.mjs';
 import { decodeCapacity } from '../public/npc/citizen-sim.js';
 import { capacityDistricts } from './lib/capacity-districts.mjs';
+import { loadAreas } from './regional-services/areas.mjs';
+import { visitSites } from './lib/visit-sites.mjs';
+import { calibrateVisits } from './lib/capacity-visits.mjs';
 import { calibrateSchools } from './lib/capacity-schools.mjs';
 import { capacityAges } from './lib/capacity-ages.mjs';
 
@@ -55,7 +58,8 @@ export function bake({ audit } = {}) {
   const G = JSON.parse(rd('public/data/gov/korea-gov.json')), N = JSON.parse(rd('public/data/economy/national.json'));
   const units = G.units.filter(u => u.short !== '서울').map(u => ({ ...u, prov: u.short === '전남광주' ? (u.type === '구' ? '광주' : '전남') : u.short }));
   const islands = new Map();
-  const district = capacityDistricts(units, G.noPop, { audit, islands });
+  const areas = loadAreas();
+  const district = capacityDistricts(units, G.noPop, { areas, audit, islands });
   // 1. 원시 값
   const rows = [];
   for (let t = 0; t < mt.length; t += 2) {
@@ -91,12 +95,18 @@ export function bake({ audit } = {}) {
   for (const r of rows) r.stu = Math.min(65535, Math.round(r.stu * uScale[r.u]));
   const schools = calibrateSchools(rows);
   if (audit) audit.schools = schools;
+  for (const r of rows) {
+    r.retail = Math.min(65535, Math.round(r.retail));
+    r.leisure = Math.min(65535, Math.round(r.leisure + 0.5));
+  }
+  const visits = calibrateVisits(rows, visitSites(areas));
+  if (audit) audit.visits = visits;
   const tiles = new Map(), ages = capacityAges();
   for (const r of rows) {
     const us = uScale[r.u], js = pScale.get(units[r.u].prov) || 1, k = r.gx + '_' + r.gz;
     const residents = Math.round(r.res * us);
     ages.add(k, r.district, residents);
-    (tiles.get(k) || tiles.set(k, []).get(k)).push([r.sl, residents, Math.round(r.jobs * js), r.stu, Math.min(65535, Math.round(r.retail)), Math.min(65535, Math.round(r.leisure + 0.5))]);
+    (tiles.get(k) || tiles.set(k, []).get(k)).push([r.sl, residents, Math.round(r.jobs * js), r.stu, r.retail, r.leisure]);
   }
   const out = new Map(), idx = [];
   for (const [k, L] of [...tiles].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
@@ -114,7 +124,7 @@ export function bake({ audit } = {}) {
   const meta = {
     schema: 'koop.korea-capacity.v1', est: true,
     note: '서울 밖 500 m 청크 생활 수용력 추정치. 건물 연면적(브이월드, Overture 매크로 타일)을 서울 capacity.bin과 같은 면적 원단위로 사람 수로 바꾸고, 시군구 주민등록 인구와 시도 고용에 맞춰 스케일했다. 실측 인구, 종사자 통계가 아니다.',
-    source: 'scripts/bake-korea-capacity.mjs (public/korea/m_*.bin, public/data/gov/korea-gov.json, public/data/economy/national.json, SGIS via vuski/admdongkor CC BY 4.0, KOIES schools 2026-09-20, MOIS age register 2026-11, docs/REGIONAL-AREAS.md)',
+    source: 'scripts/bake-korea-capacity.mjs (public/korea/m_*.bin, public/data/gov/korea-gov.json, public/data/economy/national.json, SGIS via vuski/admdongkor CC BY 4.0, data/places/portal-regions.json, KOIES schools 2026-09-20, MOIS age register 2026-11, docs/REGIONAL-AREAS.md)',
     chunks: rows.length, residents, jobs, tiles: idx,
     ages: ages.encode(idx, audit),
     islands: [...islands.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]),
