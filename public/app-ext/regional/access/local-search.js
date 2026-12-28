@@ -22,15 +22,11 @@ export async function search(a, b, { files, partial, routes = new Map() }, { ass
     const url = assetUrl ? assetUrl(path) : new URL('../../../' + path, import.meta.url);
     const tile = await read(url, signal, 163840);
     signal.throwIfAborted();
-    collectTile(routes, region, tile, a, b);
-    // The two legs often overlap near the interchange. Extract just the
-    // second leg's calls now so the decoded tile can be released.
-    if (next) {
-      const i = next.files.findIndex(f => f.region === region && f.key === key);
-      if (i < 0) continue;
-      collectTile(next.routes, region, tile, b, next.end);
-      next.files.splice(i, 1);
-    }
+    // Shared tiles supply both legs in one pass. Keep only the calls
+    // in reach of each leg, then release the decoded tile.
+    const i = next ? next.files.findIndex(f => f.region === region && f.key === key) : -1;
+    collectTile(routes, region, tile, a, b, i < 0 ? undefined : next);
+    if (i >= 0) next.files.splice(i, 1);
   }
   const choices = bestRides(routes, a, b);
   return { rides: choices.slice(0, 12), partial: partial || choices.length > 12 };
