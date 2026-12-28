@@ -2381,7 +2381,7 @@ export function createNpcManager(
               const adults = usable.filter(i => !kids.includes(i));
               return adults[(sd >>> 0) % adults.length] ?? usable[0];
             }
-            const so = !adult && !oldP && pl?.schoolOut && x !== undefined ? pl.schoolOut(x, z, effH(), isWeekend()) : 0, sc = so && ((sd >>> 7) % 1000) / 1000 < (pl.scAr ?? .5);
+            const so = !adult && !oldP && pl?.schoolOut && x !== undefined ? pl.schoolOut(x, z, effH(), isWeekend()) : 0, sc = so && ((sd >>> 7) % 1000) / 1000 < (pl.scAr ?? .5) * (ambM.onCounted(x, z, toX, toZ) ? .1 : 1); // a school's pupils are few among the people of a counted street (estimated)
             const kd = !adult && (so ? sc && so === 1 : ambKids > 0 && (sd % 1000) / 1000 < ambKids), ra = ((sd >>> 13) % 1000) / 1000;
             pick.school = !!so; // children by a school gate at school-out walk with friends, not with a parent
             const adP = ((sd >>> 17) % 1000) / 1000 < studentShare(x ?? ambE.px, z ?? ambE.pz) ? youth : ra < ambAd[1] ? work : ra < ambAd[1] + (1 - ambAd[1]) * ambAd[0] ? office : youth;

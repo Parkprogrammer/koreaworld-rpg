@@ -6,7 +6,7 @@ import { createContact } from '../public/interact/contact.js';
 import { GAIT } from '../public/npc/ambient-events.js';
 import { decodeChunk } from '../src/chunk-format.js';
 import fs from 'node:fs';
-import { COUNTS, HONGDAE, HOURS, counted, hongdaeHour, hourOf, markHongdae } from '../public/npc/street-counts.js';
+import { COUNTS, HONGDAE, HOURS, counted, hongdaeHour, hourOf, markHongdae, onCounted } from '../public/npc/street-counts.js';
 import { createAmbientCrowd, createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople, ambRand, zoneCap, chainWeight } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
@@ -725,6 +725,7 @@ console.log('[ambient] ok');
     for (const w of roads(Math.floor(x / 500), Math.floor(z / 500))) if (w.c === 6 ? m <= 16 && w.w > 6 : m > 16 && w.c <= 3) for (let i = 0; i + 3 < w.pts.length; i += 2) { const ax = w.pts[i], az = w.pts[i + 1], bx = w.pts[i + 2] - ax, bz = w.pts[i + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1))); near = Math.min(near, Math.hypot(ax + bx * t - x, az + bz * t - z)); }
     assert.ok(near < (m > 16 ? 18 : 5), `${at} ${day}: ${near.toFixed(1)} m from its street at ${x | 0},${z | 0}`);
   }
+  assert.ok(onCounted(mapX(126.98642), mapZ(37.57276), mapX, mapZ) && !onCounted(mapX(126.9890), mapZ(37.5740), mapX, mapZ), 'Insadong-gil, not the block east of it');
   // The counted hours: a full day each, no lull on a weekday afternoon, no jump, empty before dawn.
   for (const [at, H] of Object.entries(HOURS)) {
     for (const k of ['week', 'fri', 'sat', 'sun']) assert.ok(H[k].length === 24 && H[k].every(v => v > 0 && v < 3), `${at} ${k}`);

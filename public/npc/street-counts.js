@@ -72,6 +72,14 @@ export function counted(c, toX, toZ) {
   }
   return best;
 }
+// Whether a place lies on one of those streets.
+export const onCounted = (x, z, toX, toZ) => COUNTS.some(([m, , , g]) => {
+  for (let k = 0; k + 3 < g.length; k += 2) {
+    const ax = toX(g[k + 1]), az = toZ(g[k]), bx = toX(g[k + 3]) - ax, bz = toZ(g[k + 2]) - az, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
+    if ((ax + bx * t - x) ** 2 + (az + bz * t - z) ** 2 < m * m) return true;
+  }
+  return false;
+});
 // A table's value at hour h of day 0 (Sunday or a holiday) to 6.
 export function hourOf(H, h, day) {
   const of = d => d === 0 ? H.sun : d === 5 ? H.fri : d === 6 ? H.sat : H.week, x = h - .5, i = Math.floor(x), f = x - i;
