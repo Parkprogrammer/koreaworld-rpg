@@ -2423,20 +2423,24 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     function* add(k, mat, cs, rs) {
       if (!built[k]) return null;
       if (shell) {
-        const ro = k === 'shop' || k === 'road', px = ro ? new THREE.Mesh(makeGeo(built[k]), mat) : new THREE.Object3D();
-        px.visible = false; g.add(px);
-        // Arrays that nobody reads later. The collider and the walkers keep reading roads, signs read shop fronts, and near walls and
-        // glass are read once more for the parts on their facades.
-        // A phone on the low preset draws no such parts (partsOff in props-ext/box-set.js), and only the collider reads a road: its colours only through keepCrossings.
+        // Only roads and shop fronts have CPU geometry clients. A pooled
+        // facade needs a visibility flag, not a node in every scene traversal.
+        const ro = k === 'shop' || k === 'road', flag = { visible: false, userData: {} };
+        // Near facades share these arrays with their detail pass. Ground
+        // queries and pedestrians still need roads after the upload.
         const spare = k === 'road' ? ['col'] : ro || built.parts ? null : TILE;
-        if (k === 'road' && crossings) yield* crossings.keepCrossings(built.road);
-        const h = yield* shell.prepare(k === 'det' ? 'wall' : k, mat, !!rs, cs, built[k], px, sliced, spare, !ro && !spare);
-        if (h) { // 그리기는 풀이 맡고 프록시는 CPU 조회용(도로: 위치+인덱스 groundIndex, 상가 띠: 위치,법선,색 facesFromShop,간판)만, 나머지 속성 사본은 버린다
-          if (ro) for (const a in px.geometry.attributes) if (a !== 'position' && (k === 'road' || a !== 'normal' && a !== 'color' && a !== 'uv')) px.geometry.deleteAttribute(a);
-          return px.layers.mask = 0, (g.userData.shell ||= []).push(h), px;
+        if (k === 'road' && !built.road.bars && crossings) yield* crossings.keepCrossings(built.road);
+        const h = yield* shell.prepare(k === 'det' ? 'wall' : k, mat, !!rs, cs, built[k], flag, sliced, spare, !ro && !spare);
+        if (h) {
+          (g.userData.shell ||= []).push(h);
+          if (!ro) return flag;
+          // Safe to cancel here. The hidden range belongs to the group.
+          if (sliced) yield;
+          const { pos, idx, bs, norm, uv, col } = built[k];
+          const px = new THREE.Mesh(makeGeo(k === 'road' ? { pos, idx, bs } : { pos, idx, bs, norm, uv, col }), mat);
+          px.layers.mask = 0; px.visible = false; g.add(px);
+          return h.vis = px;
         }
-        if (ro) { px.visible = true; px.castShadow = !!cs; px.receiveShadow = !!rs; return px; }
-        g.remove(px);
       }
       const m = new THREE.Mesh(makeGeo(built[k]), mat); m.castShadow = !!cs; m.receiveShadow = !!rs; g.add(m); return m;
     }
