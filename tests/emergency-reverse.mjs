@@ -16,6 +16,8 @@ function scenario(hz, scene, give = false) {
     motion: [s, 0, 0, 0, point(s).x, 0, point(s).z, dir * fx, dir * fz],
   });
   const car = vehicle(s0, !give), lead = vehicle(s0 + 7.5, give, give ? -1 : 1);
+  const hitch = scene === 'towed' || scene === 'otherTow';
+  if (hitch) car.len = 8;
   car.ru = !give; car.rhT = 1.3;
   const agents = [car, lead], st = { mode: 'walk', pos: { x: 100, y: 0, z: 100 } };
   if (scene === 'rearCar') agents.push(vehicle(s0 - car.len / 2 - 2.7, false));
@@ -50,7 +52,12 @@ function scenario(hz, scene, give = false) {
       forward = rush.ahead(car, 10);
       break;
     }
-    const person = scene !== 'clear' && scene !== 'rearCar';
+    // wrecks.js marks a towed vehicle twice as kind 1, owned by the tow truck.
+    if (hitch) {
+      const q = point(rear - .39);
+      grid.add(q.x, 0, q.z, .9, 1, scene === 'towed' ? car : lead);
+    }
+    const person = !hitch && scene !== 'clear' && scene !== 'rearCar';
     if (player) grid.add(p.x, p.y, p.z, .5, 2, null);
     else if (person) grid.walkers([p], 0, 0, 0, t, dt, coll);
     const prev = m[0];
@@ -72,6 +79,8 @@ function scenario(hz, scene, give = false) {
 
 for (const hz of [20, 30, 60]) {
   assert.equal(scenario(hz, 'forward').forward, 10, 'a walker behind must not stop forward travel');
+  assert.equal(scenario(hz, 'towed').moved, scenario(hz, 'clear').moved, 'own tow marker');
+  assert.equal(scenario(hz, 'otherTow').moved, 0, 'another truck occupies the space');
   for (const give of [false, true]) {
     const clear = scenario(hz, 'clear', give).moved;
     assert.ok(Math.abs(clear - .3 * (give ? 1.6 : 1.1)) < 1e-8, 'unchanged backing speed');

@@ -229,7 +229,8 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
     for (let i = ix - 1; i <= ix + 1; i++) for (let j = iz - 1; j <= iz + 1; j++) {
       const cell = obAt(i, j); if (!cell) continue;
       for (const o of cell) {
-        if (o.kind !== 1 && o.kind !== 2 && o.kind !== 4 || o.ref?.rl || abs(o.y - m[5]) > 2.2) continue;
+        if (o.ref === ag || o.ref?.rl || abs(o.y - m[5]) > 2.2) continue;
+        if (o.kind !== 1 && o.kind !== 2 && o.kind !== 4) continue;
         const dx = o.x - x, dz = o.z - z, vx = o.vx || 0, vz = o.vz || 0;
         const f = dx * tx + dz * tz, end = f + d + (vx * tx + vz * tz) * dt;
         if (max(f, end) < -o.r || min(f, end) > o.r) continue;
