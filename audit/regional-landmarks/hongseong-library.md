@@ -1,5 +1,11 @@
 # 홍성 충남도서관 / Chungnam Library, Hongseong
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](hongseong-library-review.jpg)
+
+왼쪽은 교체 전(`7096fe268`), 오른쪽은 교체 후(`2499b8070`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`7096fe268`, left) and after (`2499b8070`, right) from the same position, orientation and field of view.
+
 ## 위치와 자료 / Site and references
 
 충남 홍성군 홍북읍. 흰 외곽 틀이 공원 쪽으로 접히고 입구 위로 열람실이 돌출된다. 북쪽 입구 건너편의 낮은 별관은 본관과 다른 윤곽으로 만들었다.
@@ -23,6 +29,12 @@ Simple stacked blocks give little sense of depth below this overhang. Recessing 
 광장의 글자 모양 좌석은 계단을 피해서 놓고 가운데 둥근 글자 안쪽까지 면을 냈다. 현관 앞은 캐노피와 유리문을 따로 검사해 문을 마주 볼 때 머리 위 차양이 시야를 가리지 않도록 했다.
 
 The letter seats stand to the side of the stairs. The round letter has an open centre with a lined inner edge. Separate tests for the canopy and the glazing keep the camera below the overhang when approaching the doors.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](hongseong-library.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 
