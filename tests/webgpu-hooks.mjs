@@ -33,6 +33,8 @@ try {
     const hook = await page.evaluate('api.hook()'); console.log(mode, 'hook', JSON.stringify(hook));
     assert.ok(hook.quick && hook.right && hook.objects === 2); assert.equal(hook.calls, 24, mode + ': once for each object and picture, not for shadows');
     assert.ok(hook.dark < 20 && hook.lit > 180, mode + ': a value that a hook changes is not drawn');
+    const fitted = await page.evaluate('api.fitted()'); console.log(mode, 'fitted', JSON.stringify(fitted));
+    assert.ok(fitted.seen > 1000 && fitted.off < fitted.seen * .05, mode + ': a shape whose points became floats is drawn with the old shader');
     const late = await page.evaluate('api.late()'); console.log(mode, 'late', JSON.stringify(late));
     assert.ok(late.threw && late.same, mode + ': a failed compile leaves its state behind');
     assert.ok(late.shown[0] > 120 && late.shown[1] < 60 && late.gone.every((v, i) => Math.abs(v - late.floor[i]) < 12) && !late.failed && late.said === 0, mode + ': a picture that came late is not shown, or the canvas stands still');

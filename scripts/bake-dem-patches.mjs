@@ -23,7 +23,6 @@ const { fillPits } = await import(new URL('src/korea-stream.js', root).href);
 // Optional, downloaded only on the Chogangcheon bend. Both sides of
 // the channel fit inside 450 m, plus the usual 300 m of feathering.
 const bend = process.argv.includes('--chogang');
-const defaultRadius = bend ? 750 : PATCH_R;
 const OUT = new URL(bend ? 'public/data/chogang.bin' : 'public/data/dem-patches.bin', root);
 const URL0 = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/';
 const argi = process.argv.indexOf('--cache'), CACHE = argi > 0 ? process.argv[argi + 1] : path.join(tmpdir(), 'viewpoint-dem-cache');
@@ -63,8 +62,8 @@ const patches = [];
 for (const [name, la, lo] of spots) {
   // A 500 m radius keeps the 150 m stamp ring clear of the 300 m feather.
   // Center the compact grid on the baked top so steep summits retain their height.
-  const compact = regionalViews.some(([id]) => id === name);
-  const radius = compact ? 500 : defaultRadius, cell = compact ? 50 : PATCH_CELL;
+  const compact = !bend && regionalViews.some(([id]) => id === name);
+  const radius = bend ? 750 : compact ? 500 : PATCH_R, cell = compact ? 50 : PATCH_CELL;
   const [cx, cz] = toXZ(la, lo), n = Math.round(2 * radius / cell) + 1;
   const start = c => compact ? c - radius : Math.round((c - radius) / cell) * cell;
   const x0 = start(cx), z0 = start(cz), h = new Int16Array(n * n);
