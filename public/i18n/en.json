@@ -31977,5 +31977,12 @@
   "인제 한계사지 북 삼층석탑": "North Three-story Stone Pagoda at Hangyesa Temple Site, Inje",
   "보성 전일리 팽나무 숲": "Hackberry Grove in Jeonil-ri, Boseong",
   "울진 매화리 윤광수 가옥": "House of Yun Gwang-su in Maehwa-ri, Uljin",
-  "OpenStreetMap 아파트 동 번호, 건물 이름 (서울 밖, Overture Maps 경유)": "OpenStreetMap apartment block numbers and building names (outside Seoul, through Overture Maps)"
+  "OpenStreetMap 아파트 동 번호, 건물 이름 (서울 밖, Overture Maps 경유)": "OpenStreetMap apartment block numbers and building names (outside Seoul, through Overture Maps)",
+  "경유지나 여행 이름으로 찾기": "Find by checkpoint or journey",
+  "여행 경유지 불러오는 중": "Loading checkpoints",
+  "경유지를 불러오지 못했어요": "Could not load checkpoints",
+  "경유지를 찾아 여행을 선택하세요. 여행은 첫 지점부터 시작합니다.": "Find a checkpoint. Each journey begins at its first stop.",
+  "일부 여행을 읽지 못했어요": "Some journeys unavailable",
+  "검색어 지우기": "Clear search",
+  "경유지, 여행 이름, 출발 지역": "Checkpoint, journey or starting area"
 }
