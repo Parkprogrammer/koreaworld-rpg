@@ -26,7 +26,7 @@ function roadsLoaded(x, z, r) {
 }
 
 export function createRoadside(known = roadsLoaded) {
-  const places = createPlaces(known);
+  const places = createPlaces(known, true);
   let calm = 0;
   let tiles = -1;
   let count = -1;
@@ -45,5 +45,6 @@ export function createRoadside(known = roadsLoaded) {
 export const sites = createRoadside();
 
 export function* build(site, env, out) {
+  if (site.hidden) return;
   yield* KINDS[site.kind].build(site, env, out);
 }
