@@ -190,6 +190,43 @@ assert.equal(G.map.dest, null, 'cancelling an errand cannot revive finished phon
   assert.equal(cd.errands.offer(null, x, z, fairJob.day, m, cd.core.cities), null);
   assert.ok(cd.errands.offer(null, x, z, fairJob.day, { ...m, town: 'another township' }, cd.core.cities));
   assert.ok(cd.errands.offer(null, x, z, 'next', m, cd.core.cities));
+  // A second town has no city discovery spot in range. Only the live
+  // trader may request a new destination, and a tap must recheck it.
+  const fallback = fairs.list.find(row => row.name === '거진전통시장');
+  const stops = JSON.parse(rd('public/data/country/fair-errands.json'));
+  const target = stops['fair/강원 고성군/거진읍/거진전통시장'];
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  try {
+    globalThis.fetch = async url => {
+      requests++;
+      assert(url.pathname.endsWith('/data/country/fair-errands.json'));
+      return { status: 200, json: async () => stops };
+    };
+    T = Date.UTC(2027, 6, fallback.days[0] + 10, 2);
+    fairs.near(fallback.x, fallback.z, 120);
+    wake(fallback, T, 'clear');
+    const trader = fallback.traders.find((_, i) => fallback.states[i]?.phase === 'open');
+    const p = fallback.pitches[trader.no];
+    G.st.pos = { x: p.x, z: p.z };
+    document.documentElement.lang = 'en';
+    tick(p.x, p.z);
+    await new Promise(resolve => setImmediate(resolve));
+    tick(p.x, p.z);
+    assert.equal(requests, 1);
+    assert(box.innerHTML.includes(target[3]));
+    box.on.click({ target: { dataset: { errand: '1' } } });
+    assert.equal(cd.errands.job.to, target[3]);
+    assert.equal(G.map.dest.label, target[3]);
+    assert.deepEqual([G.map.dest.x, G.map.dest.z], target.slice(0, 2));
+    key();
+    assert.equal(cd.errands.job, null);
+    assert.deepEqual(cd.errandCard(), card);
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete document.documentElement.lang;
+    fairs.away();
+  }
   delete G.scene;
 }
 
