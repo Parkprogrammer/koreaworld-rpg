@@ -39,7 +39,7 @@ import { createPigeons, PIGEON_XP, FLY_S as PG_FLY_S } from './pigeon-core.js';
 import { createJegi, localPlaySites, JEGI_R, WIN as JEGI_WIN, REC_XP as JEGI_XP, GOAL as JEGI_GOAL, GOAL_XP as JEGI_GOAL_XP } from './jegi-core.js';
 import { createYut, NODES, LABEL, YUT_XP, YUT_R } from './yut-core.js';
 import { createBoats, findLaunch, BOAT_COL, BOAT_XP, GOAL_M as BT_GOAL, REST_S as BT_REST_S } from './boat-core.js';
-import { createErrands, PARCELS as ERRAND_PARCELS } from './errand-core.js';
+import { createErrands, OFFER_R as ER_RADIUS, PARCELS as ERRAND_PARCELS } from './errand-core.js';
 import { plainView } from '../lib/plain-view.js';
 import { lineIcons } from '../ui/line-icons.js';
 import { placeCat, placeFlock } from './street-animals.js';
@@ -520,7 +520,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + `<br><small><span>지방 도시 골목을 걷다 보면 가끔 길고양이가 앉아 있어요</span> <span>(뛰면 달아나요)</span></small>`,
     };
   }
-  // 시장 심부름 배달(errand-core.js): 광역시 전통시장 안을 걸으면 오른쪽 아래 칸에 가게 주인의 부탁(같은 도시 다른 곳까지 꾸러미, 제한 시간).
+  // 시장 심부름 배달(errand-core.js): 광역시 전통시장 또는 오일장 영업 중인 노점 근처를 걸으면 오른쪽 아래 칸에 가게 주인의 부탁(같은 도시 다른 곳까지 꾸러미, 제한 시간).
   // Shift+O(또는 단추)로 맡으면 지도 목적지를 빌려 씀(다른 모듈처럼 앞 목적지를 기억했다 돌려줌). 닿으면 '+XP' 알림, 늦거나 순간이동하면 칸에만 알림.
   // 키는 칸이 떠 있을 때만 잡음. 알림 '끔'이면 부탁도 칸도 없음(맡은 일은 계속). 그리기 0
   const ER_KEY = { label: 'Shift+O', code: 'KeyO', shift: true };
@@ -574,7 +574,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     else if (ev?.type === 'lost') { erUnmark(); erMsg = `<b>🌀 순간이동했어요</b><div><small>꾸러미는 시장으로 돌아갔어요</small></div>`; erMsgT = now + 5000; }
     let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
     const onFoot = !!st && (st.mode === 'walk' || st.mode === 'run') && !rd && toastLevel !== 'off';
-    erOffer = onFoot ? errands.offer(core.cityAt(x, z)?.id || null, x, z, kstDay(now).key) : null;
+    erOffer = onFoot && !errands.job ? errands.offer(core.cityAt(x, z)?.id || null, x, z, kstDay(now).key,
+      fiveDays()?.tradingAt?.(x, z, ER_RADIUS), core.cities) : null;
     erDraw(x, z, now);
     return ev;
   }
@@ -582,12 +583,20 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   function errandNow(x = G?.st?.pos?.x, z = G?.st?.pos?.z, now = Date.now()) {
     if (errands.job) { errands.cancel(); erUnmark(); erMsg = '<b>✋ 심부름을 그만뒀어요</b>'; erMsgT = now + 3000; erDraw(x, z, now); return null; }
     if (!erOffer) return null;
+    if (erOffer.key) {
+      const shown = erOffer;
+      checkErrand(x, z, now);
+      if (shown !== erOffer) return null;
+    }
     const j = errands.accept(erOffer, now, kstDay(now).key);
+    if (!j) return null;
     erOffer = null; erMark(j); save(); erDraw(x, z, now);
     return j;
   }
   function errandCard() {
-    const S = errands.saved, met = errands.cities(), all = Object.keys(erPlaces);
+    // The six-city award still counts only the original metro markets.
+    const S = errands.saved, all = Object.keys(erPlaces);
+    const met = errands.cities().filter(id => Object.hasOwn(erPlaces, id));
     return {
       got: met.length >= all.length, title: `${met.length >= all.length ? '🏆' : '📦'} 시장 심부름 (도시 ${met.length}/${all.length})`,
       desc: all.map(k => `${S.cities[k] ? '✅' : '⬜'} <span>${CITY_NAME[k] || k}</span>${S.cities[k] ? ` <small>${S.cities[k]}번 배달</small>` : ''}`).join(SEP)
