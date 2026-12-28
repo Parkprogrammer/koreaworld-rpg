@@ -116,3 +116,17 @@ assert.equal(canSwapStop(start, lonePeak, [peak, marker], 15000, peak.key, []), 
 assert.equal(swapStop(start, lonePeak, [peak, marker], 15000, peak.key, []), null);
 assert.equal(swapStop(start, lonePeak, [marker, coast[1]], 15000, peak.key, []).legs[0].stop, coast[1]);
 console.log('[PASS] local itineraries', { routes, areas: regions.size, threeStops: rich.size, combined, altered });
+
+// The combined point wins the first choice, but visiting both sides
+// even in the cheaper order would cost 10.2 km in a 10 km budget. Rebuild only
+// an automatic suggestion and preserve the original kinds of activity.
+const split = [
+  ['west',-3800,DISCOVERY|PHOTO], ['east',3200,DISCOVERY],
+  ['bridge',3500,PHOTO], ['end',3800,DISCOVERY],
+].map(([key,x,mask])=>({key,name:key,x,z:0,mask}));
+const filled = planTrip(start,split,5000,3);
+assert.deepEqual(filled.legs.map(l=>l.stop.key),['east','bridge','end']);
+assert.equal(filled.total,3800);
+const unique = [{...split[0],mask:DISCOVERY|VIEW},...split.slice(1)];
+assert.deepEqual(planTrip(start,unique,5000,3).legs.map(l=>l.stop.key),['west']);
+assert.deepEqual(restoreTrip(start,split,5000,3,['west']).legs.map(l=>l.stop.key),['west']);

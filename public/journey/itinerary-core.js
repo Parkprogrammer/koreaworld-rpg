@@ -85,10 +85,28 @@ function nextStop(origin, route, candidates, radius, excluded, probe = false, re
 
 export function planTrip(origin, candidates, radius, limit) {
   if (!RADII.includes(radius) || !LIMITS.includes(limit)) throw new RangeError('Invalid itinerary filter');
+  const route = fill(origin, candidates, radius, limit);
+  if (route.legs.length === limit || route.legs.length === candidates.length) return route;
+  // An automatic suggestion can trade a distant stop for two nearby
+  // ones. Never change an existing plan or a manual replacement this way.
+  const activities = trip => trip.legs.reduce((mask, leg) => mask | leg.stop.mask, 0);
+  const required = activities(route);
+  let best = route;
+  for (const {stop} of route.legs) {
+    const alternative = fill(origin, candidates, radius, limit, new Set([stop.key]));
+    if (alternative.legs.length > best.legs.length && (activities(alternative) & required) === required) {
+      best = alternative;
+    }
+    if (best.legs.length === limit) break;
+  }
+  return best;
+}
+
+function fill(origin, candidates, radius, limit, excluded) {
   const selected = [];
   let route = orderStops(origin, selected);
   while (selected.length < limit) {
-    const point = nextStop(origin, route, candidates, radius);
+    const point = nextStop(origin, route, candidates, radius, excluded);
     if (!point) break;
     selected.push(point);
     route = orderStops(origin, selected);
