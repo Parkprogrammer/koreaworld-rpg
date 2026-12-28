@@ -1,8 +1,8 @@
 # 지역 공공자전거 / Regional bike share
 
-Before `4d2d7fa31d0e26a115c720b281aa2f49bca24744`
+Before `db67bbe0f91d102e05c3d2b5c8a9a13366b03e08`
 
-After `97a64e7b90ebb8cbb729ae35f1934de8f1918893`
+After `05eb365083f035386bf4672464ee54cfd0c00a13`
 
 ## 한국어
 
