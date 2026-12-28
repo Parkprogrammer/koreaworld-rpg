@@ -2,9 +2,9 @@
 
 [디자인 원칙](../../ui-ux/README.md) / [Design principles](../../ui-ux/README.en.md)
 
-레이스는 늘 혼자 달렸고 상금이 없었다. 이제 같은 급 상대 차 다섯 대와 겨루고 등수대로 상금을 받는다. 고르는 화면에서 내 차, 빌린 차, 혼자 기록 재기 중 하나를 고르면 참가비와 상금이 그 자리에서 바뀌고, 돈이 모자라거나 근무 중이면 까닭이 단추 옆에 뜬다. 달리는 화면에는 등수 한 칸만 더했다. 결과 화면은 순위표와 이번에 번 돈을 나란히 보여 준다.
+레이스는 늘 혼자 달렸고 상금이 없었다. 이제 같은 급 상대 차 다섯 대와 겨루고 등수대로 상금을 받는다. 고르는 화면에서 내 차, 빌린 차, 혼자 기록 재기 중 하나를 고르면 참가비와 상금이 그 자리에서 바뀌고, 돈이 모자라거나 근무 중이면 까닭이 단추 옆에 뜬다. 코스는 빈 격자 대신 실제 도로, 건물, 물과 녹지가 있는 지도 위에 달리는 길 그대로 그린다. 달리는 화면에는 등수 한 칸만 더했다. 결과 화면은 순위표와 이번에 번 돈을 나란히 보여 준다.
 
-Races used to be solo with no prize. You now race five rival cars of the same class and are paid by finishing place. Choose your own car, a loan car or a solo time trial on the picker. The fee and prizes change in place, and the reason shows when you cannot enter. The race screen gains one number, your place. The result sheet lists the order and the money side by side.
+Races used to be solo with no prize. You now race five rival cars of the same class and are paid by finishing place. Choose your own car, a loan car or a solo time trial on the picker. The fee and prizes change in place, and the reason shows when you cannot enter. The course is drawn along the road it really follows, on a map with streets, buildings, water and green instead of an empty grid. The race screen gains one number, your place. The result sheet lists the order and the money side by side.
 
 변경 전 `6487ae27f`, 변경 후는 이 가지. 소프트웨어 렌더, 테헤란로 밤, 출발 4.9초 뒤. 달리는 차와 카메라 위치가 달라 거리 배경도 차이에 잡힌다. 결과 화면은 결승선 앞에서 이어 달려 찍었다.
 
@@ -42,3 +42,12 @@ Before is `6487ae27f`, after is this branch. Software rendering, Teheran-ro at n
 | 스포츠카 급, 영어 / Sports class, English | 결과, 영어 / Result, English |
 | --- | --- |
 | ![roadster](roadster-pc-en-after.jpg) | ![result en](result-pc-en-after.jpg) |
+
+| 코스 지도 / Course map | PC | 세로 폰 / Portrait |
+| --- | --- | --- |
+| 북악스카이웨이 / Bugak Skyway | ![bukak pc](map-bukak-pc-after.jpg) | ![bukak phone](map-bukak-phone-after.jpg) |
+| 부산 / Busan | ![busan pc](map-busan-pc-after.jpg) | ![busan phone](map-busan-phone-after.jpg) |
+
+![제주, 가로 폰, 영어 / Jeju, landscape phone, English](map-jeju-land-en-after.jpg)
+
+지도: OpenStreetMap, Overture Maps (ODbL), ESA WorldCover 2021 (CC BY 4.0). `node scripts/bake-race-maps.mjs`

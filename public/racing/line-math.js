@@ -48,3 +48,11 @@ export function paces(T, { lat, brake, top }) {
   }
   return V;
 }
+
+/** 코스 지도 그림의 크기(고르는 화면의 단위). 화면 상자의 가로세로 비가 달라도 빈자리가 없게 640 x 280보다 넓다 */
+export const MAP = { w: 1400, h: 440 };
+/** 길이 640 x 280 안에 여백을 두고 들어오는 배율과 가운데 */
+export function frame(P) {
+  const xs = P.map(p => p[0]), zs = P.map(p => p[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...zs), d = Math.max(...zs);
+  return { x: (a + b) / 2, z: (c + d) / 2, scale: Math.min(544 / (b - a || 1), 200 / (d - c || 1)) };
+}

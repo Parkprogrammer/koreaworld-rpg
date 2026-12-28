@@ -1,3 +1,4 @@
+import { MAP, frame } from '../racing/line-math.js';
 
 const el = (tag, cls='', text='') => Object.assign(document.createElement(tag), {className:cls,textContent:text});
 const button = (cls,label,onclick) => Object.assign(el('button',cls,label),{type:'button',onclick});
@@ -127,27 +128,28 @@ function garagePicker(panel,list,specs,apply,load,dispose,market) {
   },hide};
 }
 
-// Fit actual checkpoints to the viewport without distorting the course.
-function courseMap(pts) {
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+// The real map with the course on it. The picture, its frame and the way come from scripts/bake-race-maps.mjs.
+function courseMap(c) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'), pts=c.checkpoints;
   svg.setAttribute('viewBox','0 0 640 280');
-  svg.setAttribute('aria-label','체크포인트 경로');
-  const xs=pts.map(p=>p.x), zs=pts.map(p=>p.z);
-  const x=Math.min(...xs), z=Math.min(...zs), w=Math.max(...xs)-x, h=Math.max(...zs)-z;
-  const scale=Math.min(544/(w||1),200/(h||1));
-  const xy=pts.map(p=>[320+(p.x-x-w/2)*scale,140+(p.z-z-h/2)*scale]);
+  svg.setAttribute('aria-label','코스 지도');
+  const way=c.way?Array.from({length:c.way.length/2},(_,i)=>[c.way[i*2],c.way[i*2+1]]):pts.map(p=>[p.x,p.z]), F=frame(way);
+  const at=([x,z])=>[320+(x-F.x)*F.scale,140+(z-F.z)*F.scale].map(v=>+v.toFixed(1));
   function shape(tag,attrs,text) {
     const n=document.createElementNS(svg.namespaceURI,tag);
     for (const [key,v] of Object.entries(attrs)) n.setAttribute(key,v);
     if (text) n.textContent=text;
     svg.append(n);
   }
-  for (const [stroke,width] of [['#081426',15],['#ffda79',6]]) shape('polyline',{points:xy.join(' '),stroke,'stroke-width':width,fill:'none','stroke-linejoin':'round'});
-  xy.forEach(([cx,cy],i)=>{
-    const finish=i===pts.length-1;
-    shape('circle',{cx,cy,r:!i||finish?11:6,fill:finish?'white':'#ffda79',stroke:'#132333','stroke-width':3});
-    if (!i||finish) shape('text',{x:cx,y:cy+(finish?31:-19),fill:'white','font-size':18,'text-anchor':'middle'},finish?'도착':'출발');
-  });
+  if (c.way) shape('image',{href:new URL(`../racing/maps/${c.id}.webp`,import.meta.url).href,x:320-MAP.w/2,y:140-MAP.h/2,width:MAP.w,height:MAP.h});
+  for (const [stroke,width] of [['#081426',10],['#ffda79',5]]) shape('polyline',{points:way.map(at).join(' '),stroke,'stroke-width':width,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'});
+  const first=at(way[0]), last=at(way[way.length-1]);
+  pts.slice(1,-1).forEach(p=>{const [cx,cy]=at([p.x,p.z]);shape('circle',{cx,cy,r:5,fill:'#ffda79',stroke:'#132333','stroke-width':3});});
+  for (const [[cx,cy],name,fill,other] of [[first,'출발','#ffda79',last],[last,'도착','white',first]]) {
+    const below=cy>other[1]||cy===other[1]&&fill==='white';
+    shape('circle',{cx,cy,r:10,fill,stroke:'#132333','stroke-width':3});
+    shape('text',{x:cx,y:cy+(below?30:-18),fill:'white',stroke:'#081426','stroke-width':4,'paint-order':'stroke','font-size':18,'font-weight':700,'text-anchor':'middle'},name);
+  }
   return svg;
 }
 // cup: 상금 레이스의 규칙과 지갑 (racing/cup.js). way: own 내 차로, lent 빌린 차로, time 상대 없이 기록만
@@ -196,7 +198,7 @@ function racePicker(modal,list,circuits,times,pbs,fmtT,start,cup) {
       selected=c;
       mark(list,b);
       const enter=el('div','tr-enter');
-      detail.replaceChildren(el('h2','',name),el('p','',en?c.descEn:c.descKo),courseMap(c.checkpoints),enter,
+      detail.replaceChildren(el('h2','',name),el('p','',en?c.descEn:c.descKo),courseMap(c),enter,
         stats([['거리',km],['목표 시간',fmtT(c.parSec).slice(0,5)],['체크포인트',c.checkpoints.length-1+'개'],['개인 기록',pb!=null?fmtT(pb):'없음']]));
       offer(enter,c);
       detail.scrollTop=0;

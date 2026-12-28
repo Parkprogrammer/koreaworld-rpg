@@ -106,7 +106,7 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
   const vis = (e, v) => { if (e) e.style.display = v || 'none'; }, op = (e, v) => { if (e) e.style.opacity = v; };
   const mkIM = (g, m, n, ex) => { const im = Object.assign(new THREE.InstancedMesh(g, m, n), { frustumCulled: false, ...ex }); root.add(im); return im; };
   const banner = (tx, sm = false, sec = 1.2) => { banEl.textContent = tx; banEl.className = sm ? 'sm' : ''; op(banEl, '1'); if (act) act.bt = sec; };
-  const getCircuits = async () => circuits || (({ fx: fxMap = {}, circuits = [] } = await fetch(assetUrl('data/racing-circuits.json')).then(r => { if (!r.ok) throw Error(r.status); return r.json(); })), circuits);
+  const getCircuits = async () => circuits || (({ fx: fxMap = {}, circuits = [] } = await fetch(assetUrl('data/racing-circuits.json')).then(r => { if (!r.ok) throw Error(r.status); return r.json(); })), await fetch(assetUrl('data/racing-maps.json')).then(r => r.json()).then(m => circuits.forEach(c => { c.way = m[c.id]; })).catch(() => {}), circuits);
 
   async function toggleModal(force) {
     modalOpen = force != null ? !!force : !modalOpen;

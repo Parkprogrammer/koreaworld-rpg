@@ -1,7 +1,7 @@
 // 상금 레이스: 주행선, 상대 차의 달리기, 규칙과 돈, 연결. Run: node tests/race-rivals.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { readLine, project, at } from '../public/racing/line-math.js';
+import { readLine, project, at, frame, MAP } from '../public/racing/line-math.js';
 import { createField, limits, slot, SKILL, HEAD, NEAR } from '../public/racing/rivals.js';
 import * as R from '../public/racing/prize-rules.js';
 import { createDrive } from '../public/app-ext/fleet-drive.js';
@@ -67,6 +67,19 @@ assert.ok(SKILL.length === R.RIVALS && limits(specs.sedan_l).lat > limits(specs.
   assert.equal(R.repair(e, 0), 40000); assert.equal(R.repair(e, NaN), 0); assert.equal(R.repair(R.entry('roadster', true), 10), 0);
   // 늘 이겨도 하루에 받을 수 있는 돈이 코스 수로 묶인다
   assert.ok(circuits.length * (R.CLASSES.sport.prize[0] - R.CLASSES.sport.fee) / (circuits.length * 3.5 / 60) < 620000, 'an unbeaten driver stays under about 600,000 won an hour');
+}
+
+// 고르는 화면의 지도: 코스마다 그림과 길이 있고, 길은 출발선에서 결승선까지 코스를 따라간다
+{
+  const maps = json('public/data/racing-maps.json');
+  for (const c of circuits) {
+    const m = maps[c.id], P = Array.from({ length: m.length / 2 }, (_, i) => [m[i * 2], m[i * 2 + 1]]), end = c.checkpoints.at(-1), F = frame(P);
+    const off = (x, z) => Math.min(...P.slice(1).map(([bx, bz], i) => { const [ax, az] = P[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * t - x, az + dz * t - z); }));
+    assert.ok(Math.hypot(P[0][0] - c.grid.x, P[0][1] - c.grid.z) < 45 && Math.hypot(P.at(-1)[0] - end.x, P.at(-1)[1] - end.z) < 20, c.id + ' map ends');
+    for (const p of c.checkpoints) assert.ok(off(p.x, p.z) < 25, c.id + ' map leaves the course');
+    assert.ok(F.scale > 0 && MAP.w >= 640 && MAP.h >= 280);
+    const pic = fs.statSync(`public/racing/maps/${c.id}.webp`).size; assert.ok(pic > 2e4 && pic < 25e4, c.id + ' map picture ' + pic);
+  }
 }
 
 // 4. 연결: 상대 차와 부딪힌 것은 합의나 신고가 되지 않고, 내 차는 경주에서 터지지 않는다

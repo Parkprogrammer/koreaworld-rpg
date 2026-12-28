@@ -171,6 +171,7 @@ const staticConsumers = {
   'quests-catalog.json': ['public/quests/quests.js'],
   'racing-circuits.json': ['public/racing/racing.js'],
   'racing-lines.json': ['public/racing/cup.js'],
+  'racing-maps.json': ['public/racing/racing.js'],
   'racing-meta.json': ['public/racing/racing.js'],
   'road-names/index.json': ['src/traffic/index.js'],
   'intersections.json': ['src/traffic/index.js'],
