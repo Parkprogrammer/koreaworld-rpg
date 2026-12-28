@@ -90,3 +90,29 @@ test('Dongdaegu to Ganam via Chungju is reachable without a direct train', () =>
   assert.equal(depart.places[best.via][0], '충주역');
   assert.deepEqual([best.firstNo, best.secondNo, best.wait, best.arrive], [4301, 734, 75, 678]);
 });
+
+test('interchanges keep the latest departure then shortest wait at equal arrival', () => {
+  const west = ['서쪽역', -450000, 510000];
+  const east = ['서쪽역', -449999, -510000];
+  const depart = {
+    from: origin, places: [west, east, hub],
+    trips: [
+      [2, 1, 40, 390, 0, 420, 2, 435],
+      [2, 1, 41, 400, 0, 430],
+      [2, 1, 42, 400, 0, 440],
+      [2, 1, 43, 405, 1, 450]
+    ]
+  };
+  const arrive = {
+    from: dest, places: [east, west],
+    trips: [
+      [2, 1, 56, 2879 - 530, 1, 2879 - 465],
+      [2, 1, 57, 2879 - 500, 1, 2879 - 460],
+      [2, 1, 58, 2879 - 500, 0, 2879 - 470]
+    ]
+  };
+  const rows = connections(depart, arrive, 1);
+  assert.deepEqual(rows.map(r => [r.via, r.firstNo, r.secondNo, r.wait]),
+    [[1, 43, 58, 20], [0, 42, 57, 20]]);
+  assert.deepEqual(connections(depart, arrive, 2), []);
+});
