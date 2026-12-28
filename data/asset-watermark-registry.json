@@ -66582,17 +66582,17 @@
     {
       "path": "models/heroes/station-ktx-pohang.glb",
       "watermarkId": "models/heroes/station-ktx-pohang.glb",
-      "sha256": "35df9a9f91d5402b8b71423ee1137237231a9224bf9f72f621c175cc30e03077",
-      "bytes": 175268,
+      "sha256": "5107be0fb8a97c53cb44946217536b6f1333fda575a93bc44cb43f93fe15818b",
+      "bytes": 457120,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 649,
-      "matchedBits": 620,
-      "matchRate": 0.955316,
-      "zScore": 23.1988,
-      "tris": 5230,
+      "geomBits": 1386,
+      "matchedBits": 1353,
+      "matchRate": 0.97619,
+      "zScore": 35.4562,
+      "tris": 9704,
       "quantTransforms": [
         {
           "s": [
