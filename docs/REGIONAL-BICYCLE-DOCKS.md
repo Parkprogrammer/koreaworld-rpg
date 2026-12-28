@@ -1,6 +1,6 @@
 # Regional bike share / 지역 공공자전거
 
-[English](#english) · [한국어](#한국어)
+[English](#english) | [한국어](#한국어)
 
 ## English
 
@@ -56,4 +56,4 @@ With Playwright and Chrome installed, run `node tests/phone-docks.mjs` to check 
 
 이름을 내려받는 명령에 `--check`를 추가하면 저장한 명칭 자료와 비교할 수 있습니다. 지역별 수록 범위와 명칭 변경을 검토하고 위 두 번째 명령 묶음으로 오프라인 검사를 실행합니다.
 
-Playwright와 Chrome이 설치돼 있으면 `node tests/phone-docks.mjs`로 휴대폰 대여·반납 과정과 다운로드 중단 시 처리, 서울 자료 불러오기를 확인합니다.
+Playwright와 Chrome이 설치돼 있으면 `node tests/phone-docks.mjs`로 휴대폰에서 자전거를 빌리고 반납하는 과정과 다운로드 중단 시 처리, 서울 자료 불러오기를 확인합니다.
