@@ -45,7 +45,7 @@ test('a Seongsan ride still identifies its boarding point after editing and resu
   const choice = await busGuide('busnext', String(index), next.access, context);
   assert.match(choice.head, /500-2/);
   const added = await busGuide('busadd', '', choice.access, context);
-  assert.deepEqual(added.access.stops.at(-1)[6], at[6]);
+  assert.deepEqual(added.access.stops.at(-1)[6], { ...at[6], roadOnly: true });
   assert.equal(reads.length, 2);
   reads.length = 0;
   assert.ok((await board(arrival)).access.links.length);
@@ -66,10 +66,16 @@ test('Yuseong Spa Station exit 6 crosses a tile on line 655 and reopens exit 5',
   const detail = await busGuide('busnext', '0', start.access, context);
   const trip = await busGuide('busadd', '', detail.access, context);
   const [, next] = snapshot(trip.access.stops);
-  assert.deepEqual(next, [...pin('유성온천역5번출구', 31937, 134496), '', { bus: 'chungcheong/3_16' }]);
+  assert.deepEqual(next, [...pin('유성온천역5번출구', 31937, 134496), '', { bus: 'chungcheong/3_16', roadOnly: true }]);
   const onward = await open(trip.access);
   assert.ok(onward.access.links.some(o => o.row[0] === '유성자이아파트' && o.lines.includes('655')));
-  assert.equal(paths.length, 4);
+  assert.equal(paths.length, 3);
+  assert.ok(paths[2].endsWith('/road_' + bucket(next[3], next[4]) + '.json'));
+  const legacy = next.slice();
+  legacy[6] = { bus: next[6].bus };
+  const fallback = await open({ base: {}, stops: [legacy] });
+  assert.equal(paths.length, 5);
+  assert.deepEqual(onward.access.links, fallback.access.links);
   assert.ok(paths.every(p => p.includes('/korea/bus-links/')));
 });
 
@@ -107,7 +113,13 @@ test('rounded tile edges preserve source identity and reject malformed targets',
   const pages = [[...row, 'jeju/1_0'], [...row, 'jeju/0_0']];
   assert.deepEqual(decodeRoad(pages.slice(0, 1), a), []);
   assert.equal(decodeRoad(pages, a)[0].row[6].bus, 'jeju/1_0');
-  for (const bad of [0, '0_0', '1_0/extra', '../1_0', '1_0?x', null]) {
+  link[1] = 0;
+  link[2] = 1;
+  link[5] = 1;
+  assert.throws(() => decodeRoad(pages, a), /Ambiguous road tile/);
+  link[1] = 1;
+  link[2] = 0;
+  for (const bad of [0, 2, '0_0', '1_0/extra', '../1_0', '1_0?x', null]) {
     link[5] = bad;
     assert.throws(() => decodeRoad(pages, a));
   }

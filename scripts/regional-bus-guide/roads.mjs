@@ -60,7 +60,12 @@ export function* roadRows(region, files, known = new Set()) {
   for (const p of pieces) add(p.calls.at(-1), p.indices.get(p.follow), p);
   for (const [a, links] of boards) {
     const exits = Array.from(links, ([b, lines]) => {
-      const link = [b.name, b.x - a.x, b.z - a.z, [], [], a.tile === b.tile ? 0 : b.tile];
+      // A destination with another road board is absent from the shelter
+      // index by construction. Use one digit instead of the tile string
+      // only when its rounded coordinates identify an unambiguous tile.
+      const roadOnly = boards.has(b) && b.x % 8000 !== 0 && b.z % 8000 !== 0;
+      const target = roadOnly ? 1 : a.tile === b.tile ? 0 : b.tile;
+      const link = [b.name, b.x - a.x, b.z - a.z, [], [], target];
       for (const [no, estimated] of lines) link[3 + estimated].push(no);
       return link;
     });

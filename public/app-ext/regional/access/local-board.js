@@ -20,14 +20,20 @@ export function decodeRoad(rows, anchor) {
   const decoded = decodeLinks(hit[3], x, z, true);
   for (let i = 0; i < decoded.length; i++) {
     const { row } = decoded[i];
-    const dest = hit[3][i][5], target = dest === 0 ? tile : dest;
+    const dest = hit[3][i][5];
+    // Legacy zero and explicit tile keys keep shelter-first lookup.
+    const target = dest === 1 ? Math.floor(row[3] / 8000) + '_' + Math.floor(row[4] / 8000)
+      : dest === 0 ? tile : dest;
+    if (dest === 1 && (!(row[3] % 8000) || !(row[4] % 8000))) throw Error('Ambiguous road tile');
     if (!matches(target, row[3], row[4])) throw Error('Invalid destination tile');
-    row.push('', { bus: region + '/' + target });
+    const pin = { bus: region + '/' + target };
+    if (dest === 1) pin.roadOnly = true;
+    row.push('', pin);
   }
   return decoded;
 }
 
-// Only after an exact shelter miss. Read a single prejoined page in place
+// After a verified shelter miss. Read a single prejoined page in place
 // of the original route tile, including calls crossing its boundary.
 export async function roadBoard(anchor, { signal, assetUrl }) {
   signal.throwIfAborted();

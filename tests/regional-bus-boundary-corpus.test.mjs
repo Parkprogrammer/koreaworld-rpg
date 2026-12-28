@@ -69,11 +69,11 @@ test('every road board preserves adjacent calls, source tiles and service confid
       const decoded = decodeRoad(rows, anchor);
       assert.equal(decoded.length, links.length);
       packed.set(from, JSON.stringify(decoded.map(({ row, lines, confirmed }) =>
-        [row[0], row[3], row[4], row[6].bus, lines.slice(0, confirmed), lines.slice(confirmed)])));
+        [row[0], row[3], row[4], row[6].bus, lines.slice(0, confirmed), lines.slice(confirmed), row[6].roadOnly === true])));
     }
   }
 
-  const totals = { boards: packed.size, destinations: 0, lines: 0, crossed: 0, newlyLinked: 0, largest };
+  const totals = { boards: packed.size, destinations: 0, lines: 0, crossed: 0, newlyLinked: 0, directReads: 0, largest };
   for (const region of REGIONS) {
     const boards = expected(region, shelters);
     let reached = 0;
@@ -83,8 +83,15 @@ test('every road board preserves adjacent calls, source tiles and service confid
       packed.delete(from);
       const source = JSON.parse(from)[3];
       let count = 0, crossings = 0;
-      for (const [name, x, z, destination, known, estimated] of links) {
+      for (const [name, x, z, destination, known, estimated, roadOnly] of links) {
         const to = key(name, x, z, destination);
+        // The shortcut must never hide a shelter or advertise a terminal
+        // with no onward service, even at rounded tile boundaries.
+        assert.equal(roadOnly, boards.has(to) && x % 8000 !== 0 && z % 8000 !== 0);
+        if (roadOnly) {
+          assert.ok(!shelters.has(key(name, x, z)));
+          totals.directReads++;
+        }
         const lines = targets.get(to);
         assert.ok(lines, 'unexpected direction ' + from + ' -> ' + to);
         targets.delete(to);

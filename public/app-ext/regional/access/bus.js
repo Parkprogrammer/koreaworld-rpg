@@ -15,12 +15,15 @@ function index(value, limit) {
 
 async function board(anchor, { signal, assetUrl }) {
   signal.throwIfAborted();
-  const file = 'korea/bus-links/' + bucket(anchor[3], anchor[4]) + '.json';
-  const url = assetUrl ? assetUrl(file) : new URL('../../../' + file, import.meta.url);
-  const rows = await read(url, signal, 32768);
-  signal.throwIfAborted();
-  const links = decodeBoard(rows, anchor);
-  if (links.length || !anchor[6]?.bus) return links;
+  // Only a verified continuation may omit the ordinary shelter read.
+  if (!anchor[6]?.bus || anchor[6].roadOnly !== true) {
+    const file = 'korea/bus-links/' + bucket(anchor[3], anchor[4]) + '.json';
+    const url = assetUrl ? assetUrl(file) : new URL('../../../' + file, import.meta.url);
+    const rows = await read(url, signal, 32768);
+    signal.throwIfAborted();
+    const links = decodeBoard(rows, anchor);
+    if (links.length || !anchor[6]?.bus) return links;
+  }
   const { roadBoard } = await import('./local-board.js');
   return roadBoard(anchor, { signal, assetUrl });
 }
