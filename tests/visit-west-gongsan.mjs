@@ -1,6 +1,7 @@
 // Gongsanseong: the days and hours of the change of the guard, steps without jumps, chestnuts that burst, burn or turn golden.
 import assert from 'node:assert/strict';
 import { game, landmark, mapped, open, sound } from './visit-west-kit.mjs';
+import { interruptVisitors } from '../public/lib/visitor.js';
 import * as R from '../public/visit/west/gongsan/rules.js';
 import { BOARD, CART, DRUM, world } from '../public/visit/west/gongsan/build.js';
 import { create } from '../public/visit/west/gongsan/index.js';
@@ -24,4 +25,48 @@ const real = Date.now, at = iso => { Date.now = () => Date.parse(iso + '+09:00')
   assert.equal(g.said.length, before, 'a cancelled pose is not a photograph');
   g.hands.do = perform;
   await v.press('사진'); assert.ok(g.said.at(-1).includes('찰칵')); g.hour = 12.5; v.run(1); assert.equal(v.it.people.list.length, 0); triangles = Math.max(triangles, v.triangles); v.it.dispose(); }
+// Play the original five beats on a controlled clock. Changing maps can
+// interrupt a performance before the visit owner gets its next scan.
+for (const mode of ['complete', 'leave', 'map', 'trip', 'afterBeats']) {
+  at('2026-05-09T12:30:00');
+  const settings = { x: e.x, z: e.z, ground: () => 30, hour: 12.5, landmarks: [e] };
+  const g = game(settings), v = await open('gongsan', create);
+  const { drum } = v.it.c.spots;
+  v.go(drum.x, drum.z);
+  const timers = new Map(), beats = [], before = g.said.length;
+  const schedule = globalThis.setTimeout, cancel = globalThis.clearTimeout;
+  globalThis.setTimeout = (run, ms) => { timers.set(ms, run); return ms; };
+  globalThis.clearTimeout = id => timers.delete(id);
+  v.it.c.sounds.drum = (...args) => beats.push(args);
+  try {
+    const action = v.press('북 쳐 보기');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual([...timers.keys()], [0, 450, 900, 1120, 1340, 1600]);
+    timers.get(0)();
+    timers.delete(0);
+    if (mode === 'leave') {
+      v.it.dispose();
+      assert.equal(timers.size, 0, 'leaving clears all pending beats and the finish timer');
+    }
+    const other = mode === 'map' ? game(settings) : null;
+    if (mode === 'trip') interruptVisitors(g.st);
+    for (const [ms, run] of timers) {
+      timers.delete(ms);
+      if (mode === 'afterBeats' && ms === 1600) interruptVisitors(g.st);
+      run();
+    }
+    await action;
+    assert.equal(timers.size, 0);
+    assert.equal(v.it.c.acts.busy, false);
+    const rates = mode === 'complete' || mode === 'afterBeats' ? [1, 1, 1.12, 1.12, 1.12] : [1];
+    assert.deepEqual(beats, rates.map(rate => [drum.x, drum.z, .5, rate]));
+    assert.equal(g.purse.xp, mode === 'complete' ? 30 : 0);
+    assert.equal(g.said.length - before, mode === 'complete' ? 1 : 0);
+    if (other) assert.deepEqual([other.purse.xp, other.said.length], [0, 0]);
+  } finally {
+    globalThis.setTimeout = schedule;
+    globalThis.clearTimeout = cancel;
+    v.it.dispose();
+  }
+}
 Date.now = real; console.log(`visit-west-gongsan ok: ${triangles} triangles`);
