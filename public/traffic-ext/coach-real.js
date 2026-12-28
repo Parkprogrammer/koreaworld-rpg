@@ -12,9 +12,9 @@ const read = (f, signal) => fetch(new URL(BASE + f, import.meta.url), { signal }
 /** get(파일 이름) → Promise(JSON 또는 null), changed(): 새 파일이 다 왔을 때 한 번 부른다. 시험에서는 파일을 읽는 함수를 넣는다 */
 export function createCoachReal(get = read, changed = null, now = () => performance.now()) {
   const sets = new Map(), used = new Set(), pending = new Map(), failed = new Map();
-  let db, counts, find = pairs([]), byRid = new Map(), dirty = false;
+  let db, find = pairs([]), byRid = new Map(), dirty = false;
   function rebuild() {
-    const all = [...sets.values()].flat();
+    const all = sets.size === 1 ? sets.values().next().value : [...sets.values()].flat();
     find = pairs(all);
     byRid = ridIndex(all);
   }
@@ -29,16 +29,9 @@ export function createCoachReal(get = read, changed = null, now = () => performa
       const json = await get((slug || 'index') + '.json', controller.signal);
       if (pending.get(slug) !== job) return;
       if (!slug) {
-        const index = decodeIndex(json);
-        if (!index.nodes.length || !index.files.length || !Array.isArray(index.grades) ||
-            !index.grades.length || index.grades.some(g => typeof g !== 'string' || !g) ||
-            index.nodes.some(n => !Array.isArray(n.names) || !Array.isArray(n.tago)) ||
-            json.p.some(([k,,n]) => !/^[a-z]+$/.test(k) || !Number.isInteger(n) || n < 0)) throw Error('Invalid coach index');
-        counts = new Map(json.p.map(([k,,n]) => [k,n]));
-        db = index;
+        db = decodeIndex(json);
       } else {
-        const routes = decodeRoutes(json);
-        if (routes.length !== counts.get(slug) || !routes.every(r => validRoute(r, db, slug))) throw Error('Invalid coach schedule');
+        const routes = decodeRoutes(json, db, slug);
         sets.set(slug, routes);
         rebuild();
       }
@@ -58,7 +51,7 @@ export function createCoachReal(get = read, changed = null, now = () => performa
       return false;
     }
     const slug = db.byName.get(name)?.slug;
-    if (!counts.get(slug)) return false;
+    if (!db.counts.get(slug)) return false;
     used.add(slug);
     if (sets.has(slug)) return true;
     if (!pending.has(slug) && !failed.has(slug)) request(slug);
@@ -99,16 +92,4 @@ export function createCoachReal(get = read, changed = null, now = () => performa
     },
     get loaded() { return [...sets.keys()]; },
   };
-}
-
-// Validate a province before publishing either the fare or the service
-// index. A fare-only route legitimately has no timed departures.
-function validRoute(r, db, slug) {
-  return db.nodes[r.from]?.slug === slug && db.nodes[r.to] && r.kind &&
-    Number.isFinite(r.min) && Number.isFinite(r.max) && r.min >= 0 && r.max >= r.min &&
-    Array.isArray(r.rids) && r.rids.every(Number.isSafeInteger) &&
-    Array.isArray(r.deps) && r.deps.length === r.grade.length &&
-    r.deps.every((m,i) => Number.isInteger(m) && m >= 0 && m <= 1440 && (!i || m >= r.deps[i-1])) &&
-    r.fares.size && r.grade.every(g => r.fares.has(g)) &&
-    [...r.fares].every(([g,n]) => db.grades[g] && Number.isSafeInteger(n) && n >= 0);
 }

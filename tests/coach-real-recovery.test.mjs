@@ -128,3 +128,20 @@ test('each published province loads once, including fare-only and midnight recor
   db.sweep();
   assert.deepEqual(db.loaded,[]);
 });
+
+test('decoder rejects incomplete fares, invalid departure order and stale province IDs', () => {
+  for (const damage of [
+    r => r[5].pop(),
+    r => { r[5][1] = -1; },
+    r => { r[7] = '55 '; },
+    r => { r[6][1] = r[6][0]-1; },
+    r => { r[6][2] = 1441; },
+    r => { r[0] = index.byName.get('서울경부').i; },
+    r => { r[1] = index.nodes.length; },
+    r => { r[9] = [NaN]; },
+  ]) {
+    const page = read('gyeongnam.json');
+    damage(page.r.find(r => r[9].includes(rid)));
+    assert.throws(() => decodeRoutes(page,index,'gyeongnam'),/Invalid coach/);
+  }
+});
