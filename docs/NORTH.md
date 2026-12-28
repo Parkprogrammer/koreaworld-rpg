@@ -907,7 +907,9 @@ Search for **Haeju Hotel** to start on the square. Look past the letters on the 
 
 Search for **Taebong Pavilion, Haeju** on the path from Puyong. Step onto the stone paving and look over the rail to see the turtle carrying the stele. Walk through the side bays to see the brackets under the double eaves and the pair of dragons above the stone. A shelf leans against a tree by the path. Look for an open picture book on the bench opposite.
 
-[치수와 사진 / Dimensions and photographs](NORTH_PHOTOS.md#taebong-pavilion) · [책장 사진 / Lending shelf](NORTH_PHOTOS.md#haeju-books) · [정류장 / Shelter](NORTH_PHOTOS.md#haeju-stops)
+- [치수와 사진 / Dimensions and photographs](NORTH_PHOTOS.md#taebong-pavilion)
+- [책장 사진 / Lending shelf](NORTH_PHOTOS.md#haeju-books)
+- [정류장 / Shelter](NORTH_PHOTOS.md#haeju-stops)
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
