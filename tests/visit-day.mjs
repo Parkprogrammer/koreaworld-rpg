@@ -65,6 +65,74 @@ try {
   assert.equal(clock.step(23, real).md, '1229');
   assert.equal(clock.step(.2, real).md, '1230');
   assert.equal(clock.step(12, real).md, '1229');
+
+  // A summit counts once on each Korean date, including an earlier online
+  // day. Returning to either clock or restoring a save is not a new climb.
+  const day = Date.parse('2028-02-28') / 864e5;
+  const realDay = offset => { Date.now = () => (day + offset) * 864e5 - 9 * 36e5; };
+  const savedDay = offset => {
+    game.online = null;
+    setGameDay(new Date((day + offset) * 864e5).toISOString().slice(0, 10), true);
+  };
+  realDay(0);
+  savedDay(1);
+  let record = {};
+  const reach = () => climb(record, 'jiri', today().no);
+  assert.equal(reach().times, 1);
+  game.online = { hour: 0 };
+  assert.equal(reach().times, 2);
+  assert.deepEqual(record.done.jiri, [day + 1, 2, day]);
+  game.online = null;
+  assert.equal(reach(), null);
+  savedDay(4);
+  assert.equal(reach().times, 3);
+  savedDay(5);
+  assert.equal(reach().times, 4);
+  record = JSON.parse(JSON.stringify(record));
+  game.online = { hour: 0 };
+  assert.equal(reach(), null);
+  realDay(1);
+  assert.equal(reach(), null);
+  realDay(2);
+  assert.equal(reach().times, 5, 'a skipped date remains available');
+  assert.deepEqual(record.done.jiri, [day + 1, 5, day + 2, day + 4, day + 5]);
+  game.online = null;
+  assert.equal(reach(), null);
+  game.online = { hour: 0 };
+  realDay(4);
+  assert.equal(reach(), null);
+  realDay(5);
+  assert.equal(reach(), null);
+  realDay(6);
+  assert.equal(reach().times, 6);
+  assert.deepEqual(record.done.jiri, [day + 1, 6, day + 6], 'no interval after real time catches up');
+
+  // Old saves remember only their first and last dates. Do not assume that
+  // the player climbed every day between them or award a second first visit.
+  record = { done: { jiri: [day + 6, 2, day + 9] } };
+  assert.equal(reach(), null);
+  savedDay(9);
+  assert.equal(reach(), null);
+  savedDay(7);
+  assert.deepEqual(reach(), { first: false, times: 3, got: 1, all: false });
+  savedDay(9);
+  assert.equal(reach(), null);
+
+  // Ordinary daily visits stay at three numbers. A run of future climbs
+  // needs one extra pair, independent of its length.
+  record = {};
+  game.online = { hour: 0 };
+  for (let i = 0; i < 40; i++) {
+    realDay(i);
+    assert.equal(reach().times, i + 1);
+    assert.equal(record.done.jiri.length, 3);
+  }
+  record = {};
+  for (let i = 40; i < 80; i++) {
+    savedDay(i);
+    assert.equal(reach().times, i - 39);
+  }
+  assert.deepEqual(record.done.jiri, [day + 40, 40, day + 79, day + 41, day + 78]);
 } finally {
   setGameDay(null, true);
   Date.now = now;
