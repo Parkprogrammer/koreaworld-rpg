@@ -6,6 +6,7 @@
 // ESTIMATED: every single spot and form; steps, times and numbers have sources, see the modules and data/workshops/README.md.
 import { culms, weaver } from './bamboo/yard.js';
 import { board } from './board.js';
+import { stand as openGround } from '../heritage-kr/place.js';
 import { clock, indigo as growth } from './calendar.js';
 import { dyevat, indigo, lines } from './cloth/dye.js';
 import { loom } from './cloth/loom.js';
@@ -87,7 +88,7 @@ export function sites(data, x, z, r, env) {
       if (state !== p.state) {
         p.was = p.state === undefined ? undefined : p.k;
         p.state = state;
-        p.k = `${follows}${p.role}${p.x},${p.z}:${state}`;
+        p.k = `${follows}${p.id}:${state}`;
       }
       out.push({ k: p.k, was: p.was, x: p.x, z: p.z, r: p.r, piece: p, state, moment });
     }
@@ -96,7 +97,25 @@ export function sites(data, x, z, r, env) {
   return out;
 }
 
+const ROOM = .8; // share of the radius of a piece that has to be free
+const STRAY = 16; // metres a piece may move
+
+/**
+ * The map the pieces were laid out on knows roads and houses only. When a piece is first built it looks for ground that is free of car parks, shelters, trees and whatever
+ * else stands in the game, and stays there for good: later states would meet the solids of the one before.
+ */
+function* settle(piece, env) {
+  piece.settled = true;
+  const others = piece.place.pieces.filter(q => q !== piece);
+  const free = (x, z, r) => env.free(x, z, r) && others.every(q => Math.hypot(q.x - x, q.z - z) > (q.r + piece.r) * .9);
+  const at = yield* openGround(Object.create(env, { free: { value: free } }), piece.x, piece.z, piece.r * ROOM, STRAY);
+  if (at) [piece.x, piece.z] = at;
+  else piece.nowhere = true;
+}
+
 export function* build(site, env, out) {
+  if (!site.piece.settled) yield* settle(site.piece, env);
+  if (site.piece.nowhere) return;
   const steps = BUILD[site.piece.role](site.piece, env, out, site);
   if (steps) yield* steps;
 }

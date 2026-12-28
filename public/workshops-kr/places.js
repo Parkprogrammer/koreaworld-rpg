@@ -37,7 +37,7 @@ export const encode = (pieces, x, z) => pieces.map(p => [p.role, Math.round(p.x)
 
 const decode = place => place.at.map(([role, u, v, turn]) => {
   const [x, z] = [place.x + u, place.z + v];
-  return { role, r: radiusOf[role], x, z, yaw: turn / STEPS * TURN, seed: Math.abs(x * 31 + z), place };
+  return { id: `${role}${x},${z}`, role, r: radiusOf[role], x, z, yaw: turn / STEPS * TURN, seed: Math.abs(x * 31 + z), place };
 });
 
 /** near(x, z, r) answers the places whose ground comes within r metres, always the same objects, each with its pieces */

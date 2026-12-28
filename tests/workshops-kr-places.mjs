@@ -45,7 +45,7 @@ for (const p of data.places.all) {
 
 // ---- every state of a year ----
 
-const LIMIT = { terrace: [2300, 1900], indigo: [1900, 500], ware: [80, 1200], meju: [130, 1100], dyevat: [950, 560] };
+const LIMIT = { terrace: [2300, 1900], indigo: [1900, 500], ware: [80, 1200], meju: [130, 1100], dyevat: [950, 560], tunnel: [650, 1800] };
 const seen = new Set();
 const manned = new Set();
 const moments = [];
@@ -56,7 +56,7 @@ for (const t of moments) {
     const kind = `${p.role} ${state.split(' ').slice(0, 2).join(' ')} ${p.role === 'tunnel' || p.place.crafts[0]}`;
     if (seen.has(kind)) continue;
     seen.add(kind);
-    const piece = { ...p, x: 40, z: 30, state };
+    const piece = { ...p, x: 40, z: 30, state, settled: true };
     const site = { k: kind, x: 40, z: 30, r: p.r + 2.5, piece, state, moment: t };
     const [far, near] = LIMIT[p.role] || [700, 1300];
     const built = checkSite(theme, site, env, { far, near, high: 10, deep: 3 });
@@ -89,6 +89,25 @@ buildSite(theme, { piece: kiln, state: kiln.state, moment: night }, env);
 assert(gather([kiln], night, kiln.x, kiln.z, env.H).some(a => a.role === 'stoker'));
 const board = kiln.place.pieces.find(p => p.role === 'board');
 assert.match(rowsOf(kiln.place, stateOf(board, night)).at(-1)[0], /불을 때는/);
+
+// a piece moves out of a car park or from under a tree, never onto its neighbour, and stays where it was first built
+{
+  const lot = data.places.all.find(p => p.crafts.includes('paper'));
+  const shed = lot.pieces.find(p => p.role === 'vat');
+  const [x, z] = [shed.x, shed.z];
+  const taken = await testEnv({ cover: () => 1, free: (a, b, r) => Math.hypot(a - x, b - z) > r + 2 });
+  const place = state => buildSite(theme, { piece: shed, state, moment: night }, taken);
+  Object.assign(shed, { settled: false });
+  place('');
+  const moved = [shed.x, shed.z];
+  assert(Math.hypot(moved[0] - x, moved[1] - z) > 4 && Math.hypot(moved[0] - x, moved[1] - z) < 18);
+  for (const q of lot.pieces) if (q !== shed) assert(Math.hypot(q.x - shed.x, q.z - shed.z) > .9 * (q.r + shed.r) - 1e-6, q.role);
+  place('work');
+  assert.deepEqual([shed.x, shed.z], moved);
+  const full = await testEnv({ cover: () => 1, free: () => false });
+  const lines = all.find(p => p.role === 'lines');
+  assert.equal(buildSite(theme, { piece: lines, state: 'out', moment: night }, full).tris[0], 0, 'left out where there is no room');
+}
 
 // ---- bodies and tools ----
 
