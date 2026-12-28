@@ -211,17 +211,44 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
       const gap = abs((q[4] - m[4]) * m[7] + (q[6] - m[6]) * m[8]) - (ag.len + w.len * abs(q[7] * m[7] + q[8] * m[8])) / 2; const far = 5 + 4 * (ag.rh?.n || 0); if (gap > far - .5) return 0; // 거듭 막히면 더 멀리 물러나 다른 틈을 찾는다
       ag.rhG = far - max(0, gap);
     }
-    if (!behind(ag)) return stop();
-    const d = min(m[0] - from - .1, 1.1 * dt, ag.rhG); ag.rhG -= d; if (ag.rhG < 1e-3) ag.rhG = 0; return max(0, d);
+    const d = min(m[0] - from - .1, 1.1 * dt, ag.rhG);
+    if (!behind(ag, d, dt)) return stop();
+    ag.rhG -= d; if (ag.rhG < 1e-3) ag.rhG = 0; return max(0, d);
   }
-  /** 뒤에 선 차가 없으면 참 */
-  const behind = ag => { const m = ag.motion; for (const a of agents) if (a !== ag && a.active) { const p = a.motion, x = p[4] - m[4], z = p[6] - m[6], al = x * m[7] + z * m[8]; if (al < 0 && al > -(ag.len + a.len) / 2 - .9 && abs(x * m[8] - z * m[7]) < (ag.wid + a.wid) / 2 + .2 && abs(p[5] - m[5]) < LEVEL) return false; } return true; };
+  /** 뒤에 선 차와 이번 후진에 닿을 사람을 확인한다. */
+  function behind(ag, d, dt) {
+    const m = ag.motion;
+    for (const a of agents) if (a !== ag && a.active) {
+      const p = a.motion, x = p[4] - m[4], z = p[6] - m[6], al = x * m[7] + z * m[8];
+      if (al < 0 && al > -(ag.len + a.len) / 2 - .9 && abs(x * m[8] - z * m[7]) < (ag.wid + a.wid) / 2 + .2 && abs(p[5] - m[5]) < LEVEL) return false;
+    }
+    // A bumper can extend over a kerb. Include pavement walkers in its path,
+    // using the same vertical separation as street-contact.js.
+    const tx = m[7], tz = m[8], x = m[4] - tx * ag.len / 2, z = m[6] - tz * ag.len / 2;
+    const ix = floor(x / OB), iz = floor(z / OB);
+    for (let i = ix - 1; i <= ix + 1; i++) for (let j = iz - 1; j <= iz + 1; j++) {
+      const cell = obAt(i, j); if (!cell) continue;
+      for (const o of cell) {
+        if (o.kind !== 1 && o.kind !== 2 && o.kind !== 4 || o.ref?.rl || abs(o.y - m[5]) > 2.2) continue;
+        const dx = o.x - x, dz = o.z - z, vx = o.vx || 0, vz = o.vz || 0;
+        const f = dx * tx + dz * tz, end = f + d + (vx * tx + vz * tz) * dt;
+        if (max(f, end) < -o.r || min(f, end) > o.r) continue;
+        const s = dx * tz - dz * tx, next = s + (vx * tz - vz * tx) * dt, side = ag.wid / 2 + o.r + TIGHT;
+        if (max(s, next) >= -side && min(s, next) <= side) return false;
+      }
+    }
+    return true;
+  }
   function give(ag, dt) {
     const m = ag.motion, w = ag.gvW || ag._wr, q = w?.motion, x = q && q[4] - m[4], z = q && q[6] - m[6], a = q && x * m[7] + z * m[8];
     if (!w?.active || !w.ru || ag.cv || m[0] < 2 || a < 0 || q[7] * m[7] + q[8] * m[8] > -.6) { ag.gvW = null; return; }
     if (!ag.gvW) { if (!(w.rhT > 1.5) || w._wr !== ag || m[1] > .3) return; ag.gvW = w; ag.gvT = 0; }
     const gap = a - (ag.len + w.len) / 2; if ((ag.gvT += dt) > 12 || gap > 14) { ag.gvW = null; return; }
-    m[1] = 0; if (gap < 9 && behind(ag)) m[0] -= min(m[0] - 1, 1.6 * dt);
+    m[1] = 0;
+    if (gap < 9) {
+      const d = min(m[0] - 1, 1.6 * dt);
+      if (behind(ag, d, dt)) m[0] -= d;
+    }
   }
   const top = (ag, e) => ag.wild ? wildSpeed(e.w || 6, e.c ?? 4) : topSpeed(e.w || 6, e.c ?? 4, ag.len);
   /** 녹색이 아닌 교차로: 내가 지나갈 때 상자 안에 있을 가로지르는 차가 있으면 시속 40 km로 살피며 들어가고, 없으면 줄이지 않는다 */
