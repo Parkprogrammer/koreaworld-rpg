@@ -18,7 +18,16 @@ const BED = [...BANK, ...RIVER.slice(12, 32).map(p => [p[0], p[1]]).reverse()];
 export const BRIDGE = [[-25, 183], [-33, 190], [-47, 199], [-64, 203], [-81, 208], [-94, 216], [-102, 225], [-108, 237], [-112, 258], [-111, 268], [-123, 286], [-133, 295], [-143, 301], [-158, 305]];
 const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 // distance to a line, less the half width where the points carry one
-const toLine = (P, x, z) => { let d = 1e9; for (let i = 1; i < P.length; i++) { const [ax, az, aw = 0] = P[i - 1], [bx, bz, bw = 0] = P[i], u = bx - ax, v = bz - az, t = max(0, min(1, ((x - ax) * u + (z - az) * v) / (u * u + v * v))); d = min(d, hypot(x - ax - u * t, z - az - v * t) - aw - (bw - aw) * t); } return d; };
+const toLine = (P, x, z) => {
+  let d = 1e9;
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i], ax = x - a[0], az = z - a[1], aw = a[2] ?? 0;
+    const u = b[0] - a[0], v = b[1] - a[1], t = max(0, min(1, (ax * u + az * v) / (u * u + v * v)));
+    const dx = ax - u * t, dz = az - v * t;
+    d = min(d, Math.sqrt(dx * dx + dz * dz) - aw - ((b[2] ?? 0) - aw) * t);
+  }
+  return d;
+};
 /** Metres from the edge of the water at a place (east and south of MU), below 0 in it */
 export const shore = (x, z) => toLine(RIVER, x, z);
 /** Whether a mapped way (x, z pairs in world metres) is the log footbridge itself */
@@ -48,8 +57,8 @@ export function paint(x0, z0, n, cell, heights, cover, lcRiv, uncut) {
       heights[q] = uncut[q];
     }
     const w = heights[q];
-    const bridge = toLine(BRIDGE, x, z);
     if (inside(BED, x, z)) {
+      const bridge = toLine(BRIDGE, x, z);
       const bank = toLine(BANK, x, z), top = LEVEL + SAND + .008 * d;
       cover[q] = 8; heights[q] = top + max(0, min(w - top, 2.5)) * (1 - sm(0, 35, bank)) * sm(8, 26, bridge);
     } else {

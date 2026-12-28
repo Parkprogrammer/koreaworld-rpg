@@ -74,7 +74,7 @@ function save(OUT, patches) {
 }
 if (yeongju) {
   // Same 10 m lattice as buildTerrain, including the slopes under the houses.
-  for (const [file, ...spot] of YEONGJU_DEM) save(new URL('public/' + file, root), [await sample(...spot, 10)]);
+  for (const [file, name, x, z, radius] of YEONGJU_DEM) save(new URL('public/' + file, root), [await sample(name, x, z, radius, 10)]);
 } else {
   const spots = bend ? [['월류봉 초강천', 36.2336087, 127.8910359]] : [...VIEW_DATA.views.map(([name, , la, lo]) => [name, ...(VIEW_TOP[name] ? VIEW_TOP[name].slice(0, 2) : [la, lo])]), ...EXTRA];
   const patches = [];
