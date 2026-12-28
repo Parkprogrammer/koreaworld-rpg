@@ -129,6 +129,17 @@ export function createBusBoarding(c) {
     const way = new Map();
     for (const [edge, link] of tree) way.set(edge, link.n);
     bus.way = way;
+    // The Seoul fallback bus may already have chosen the wrong exit, even
+    // one link ahead. Keep committed turns and let the usual planner steer.
+    const e = bus.edge, next = way.get(e);
+    if (!next || e.kr || e.nbs || e.ring || e.ys || bus.cv || bus.rc === e ||
+        e.laneRoutes && !e.laneRoutes[bus.lane]?.includes(next)) return;
+    const here = bus.nf === e && bus.nx !== next;
+    const ahead = bus.nx === next && bus.n2e === next && way.has(next) && bus.n2 !== way.get(next);
+    // Allow two body lengths or three seconds before the changed exit (est.).
+    if ((here || ahead) && e.L - bus.motion[0] + (here ? 0 : next.L) >
+        max(2 * bus.len, 3 * bus.motion[1], (here ? e : next).el >= 0 ? 32 : 0))
+      bus.nf = bus.n2e = bus.n3e = null;
   }
   function claim() {
     const e = stop, S = c.service?.(), buses = fleet();

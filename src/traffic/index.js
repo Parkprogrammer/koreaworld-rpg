@@ -447,7 +447,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         densityRoll: (i * .618 + k.length * .37) % 1,
         serviceRoll: isBus ? (i * .6180339887 + .29) % 1 : (i * .618 + .41) % 1,
         kind: k, model, slot: i, order: agents.length, im, isBus, bi: isBus ? busOrd - 1 : -1, lineNo: r?.no || '', lineName: r?.name || '', headwayMin: r?.headwayMin || 0, l0: r || null, edge: null,
-        maxSpeed: NaN, active: false, off: i >= cap, c0: i >= cap && i < cnt, xtra: i >= from && i < cnt ? ((i - from) * .7548776662 + k.length * .1) % 1 + 1e-6 : 0, police: k === 'police' || k === 'swat', hw, fz: fx?.z || 0, emg: k === 'ambulance' || k === 'firetruck', len: NaN, wid: NaN,
+        maxSpeed: NaN, active: false, off: i >= cap, c0: i >= cap && i < cnt, xtra: i >= from && i < cnt ? ((i - from) * .7548776662 + k.length * .1) % 1 + 1e-6 : 0, police: k === 'police' || k === 'swat', hw, fz: fx?.z || 0, emg: k === 'ambulance' || k === 'firetruck' || k === 'policecoach', len: NaN, wid: NaN,
         lane: 0, otT: 0, otL: 0, otE: null, shut: null, shiftE: null, rampExit: null, lo: NaN, sa: 0, bp: 0, br: 0, _br: 0, bq: 0, bs: 0, pv: NaN, py: NaN, blockT: 0, goT: -9, goS: 0, yT: -9, yS: 0, blockRecycle: 0, spF: 0, honkCd: 0, ease: 999, shy: 0, lamp: 0, pursuit: false, swT: 0, stuckT: 0, sig: 0, sigT: 0, rtW: 0, rtH: null, turn: 0, pt: 0, cv: null, jq: null, brk: false,
         rsv: i >= cnt ? 1 : 0, ci: -1, cuT: 0, uT: 0, rb: 0, // 수배: 예비 순찰차, 추격 차례, 다시 합류할 수 있는 시각, 차단선에 서 있을 시각
         jrT: 0, jrF: 0, // [BLDG-B] rush hour recycle time and queue start flag (declared here so the agents keep one shape)
@@ -780,7 +780,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         if (cast && e < reach) hulls.add(M, o, X ? X.fit : i < slots && !im.unseated?.has(i) ? im.fitR : im.fit);
         if (im.dent && !X && e < farD * 2 && im.dent(im, i, M, C, im.sigA[i] + 32 * i)) continue; // dented by a crash: traffic-ext/street-dents.js draws it alone
         if (i === cabin) continue; // the player is inside: traffic-ext/bus-cabin.js draws it
-        if (X) { BF.add(X, M, C, i, im.sigA[i] + 32 * (i + r.geometry.busRows[0]), e, midD, farD); continue; }
+        if (X) { BF.add(X, M, C, i, im.sigA[i] + 32 * (i + (r.geometry.busRows?.[0] || 0)), e, midD, farD); continue; }
         // 상세 모델이 비동기 셰이더 준비로 숨겨진 동안은 기존 모델을 계속 그린다.
         const near = !im.unseated?.has(i) && h?.visible && h.material.wR && !farLod && (lowSpec
           ? first?.im === im && first.slot === i || second?.im === im && second.slot === i
@@ -919,6 +919,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   trafficExt('bus-service.js').then(m => { if (!disposed && manifest?.origin) BS = m.createBusService({ origin: manifest.origin, get: (u, init) => fetch(assetUrl(u), init).then(r => r.ok ? r.json() : null) }); }, () => {});
   // 버스가 길 e에서 설 자리. 실제 노선이 서지 않는 정류장은 지나간다
   const busStop = (ag, e) => BS?.on && !BS.calls(ag, e) ? 0 : e.stopS;
+  const stopOn = (ag, e) => ag.isBus ? busStop(ag, e) : ag.hw && !ag.ic ? e.ts : 0;
   const regionalBuses = () => {
     perfN.buses++; bsV = BS?.ver;
     const ud = scene?.userData, xs = krN ? ud?.xs : null, t0 = performance.now();
@@ -1008,7 +1009,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // A car can finish a retired edge. Drop its queue flag with the signal so rush.note never reads lights[-1].
     for (let i = E0; i < edges.length; i++) Object.assign(edges[i], { dead: 1, u: N0, v: N0, el: -1, jc: 0, ms: null });
     for (const k of KB) { const a = edgeBuckets.get(k).filter(id => id < E0); a.length ? edgeBuckets.set(k, a) : edgeBuckets.delete(k); }
-    KB.clear(); edges.length = E0; nodes.length = N0; lights.length = L0; krJC.length = krJB.length = krJA.length = krJR.length = krAP.length = 0;
+    rush.retire?.(); KB.clear(); edges.length = E0; nodes.length = N0; lights.length = L0; krJC.length = krJB.length = krJA.length = krJR.length = krAP.length = 0;
     nodes.push([0, 0, 9, [], -1, N0]);
     LY?.clear();
     if (!n) return regionalBuses();
@@ -1431,7 +1432,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     ag.edge = e; ag.active = true; ag._u = !e.ys; ag.spawnN = (ag.spawnN || 0) + 1; ag.lane = pickLane(ag, e); ag.rtW = ag.turn = ag.pt = ag.sig = 0; ag.cv = ag.jq = ag.hl = ag.shiftE = ag.rampExit = ag.rtH = null; ag.sr = ag.emg && !anyView && hashSeed(salt, 7) < 0.3; ag.lo = NaN; ag.sa = ag.bp = ag.br = 0; ag.pv = ag.py = NaN; ag.swT = ag.stuckT = ag.blockT = ag.respawn = ag.blockRecycle = 0; ag.bx = -1; ag.bt = 1e9;
     if (ag.isBus) BF?.dress(ag, !e.kr);
     if (ag.sr) barNow(ag);
-    m[0] = ah ? AH.place(e, salt) : spawnS(e, salt, !ag.isBus && !ag.hw && !ag.fz); if (m[0] < 0) ah = null, m[0] = spawnS(e, salt, true); m[1] = ag.maxSpeed * 0.6; m[2] = 0; m[3] = 5; m[11] = NaN;
+    m[0] = ah ? AH.place(e, salt) : spawnS(e, salt, !ag.isBus && !ag.hw && !ag.fz); if (m[0] < 0) ah = null, m[0] = spawnS(e, salt, true); m[1] = ag.maxSpeed * 0.6; m[2] = 0;
+    // Loop coaches can start a block short of their terminal. Count down only after a call.
+    m[3] = ag.hw && !ag.ic ? 0 : 5; m[11] = NaN;
     const jq = _jamSp && !at && (e.el >= 0 || e.jr) && !inBox(e);
     _jamSp = 0; ag.jrG = null;
     if (e.kr && !ag.isBus) { ag.nf = ag.rc = ag.n2e = ag.nx = ag.otE = null; ag.sigT = ag.rw = ag.otT = 0; }
@@ -2128,7 +2131,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     trafficExt('bus-boarding.js').then(m => { if (!disposed) BB = m.createBusBoarding(c); }, () => {});
     // 신고를 받고 오는 구급차와 소방차 (번들 밖)
     trafficExt('dispatch.js').then(m => {
-      if (!disposed) DP = m.createDispatch({ ...c, off: a => kerbSide(a.edge, a.motion[0], a.len) - a.wid * .5 - .3 - a.lo, agents, obs: apX.obs, laneOffset, laneCount, laneMin, laneRight, coll, lowSpec, aid, canRetire, barNow, veil: (ag, on) => { ag.veil = on; writeInstanceMatrix(ag); ag.im.instanceMatrix.needsUpdate = true; }, ground: heightAt, surf: (x, z, y) => surfaceAt ? surfaceAt(x, z, y, 3.2) : heightAt(x, z),
+      if (!disposed) DP = m.createDispatch({ ...c, off: a => kerbSide(a.edge, a.motion[0], a.len) - a.wid * .5 - .3 - a.lo, agents, obs: apX.obs, laneOffset, laneCount, laneMin, laneRight, coll, lowSpec, aid, canRetire, barNow, veil: (ag, on) => { ag.veil = on; writeInstanceMatrix(ag); ag.im.instanceMatrix.needsUpdate = true; }, ground: heightAt, surf: (x, z, y) => surfaceAt ? surfaceAt(x, z, y, 3.2) : heightAt(x, z), suit: (ag, kind) => !!BF?.hire(ag, kind),
         edges: () => edges, nearAll: nearRoads, get alleys() { return LY; }, banned: (a, b) => (a.ly || b.ly) && !LY?.joins(a, b) || graph.tb?.has(a.id * 1048576 + (b.ly?.of || b).id), light: (e, x) => signalPhaseState(lights[e.el], simTime, x ? 1 - e.ea : e.ea, _sigOut).veh, lamp: e => lights[e.el], asset: assetUrl, hide: ag => { dropHail(ag); ag.active = false; ag.edge = ag.yard = null; writeInstanceMatrix(ag); ag.im.instanceMatrix.needsUpdate = true; }, draw: writeInstanceMatrix,
         ready: () => edges.length && !inNorth(pursueX, pursueZ), closed: () => disposed, pursuit: () => PU, bases: () => (krN ? EM : EMs)?.bases });
     }, () => {});
@@ -2165,7 +2168,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // 공사로 막은 길가 차로(합류 구간 30 m 앞부터 끝 10 m 뒤까지)에는 차를 대지 않는다. 택배 트럭이 라바콘 안 굴착기 자리에 섰다(대구).
   const inWorks = (e, s) => { const z = e.rw?.z; if (!z) return false; const S = e.rw.o + s; return S > z.s0 - 30 && S < z.s3 + 10; };
   const RL = { rl: 1 }, RS = { rl: 2 }, RS_STOP = 1.5, RS_GO = 10;
-  const { at: obAt, add: addOb, walkers: addWalkers, clear: clearObstacles, visit: visitObstacles } = createObstacleGrid();
+  const { at: obAt, occupied: obRow, add: addOb, walkers: addWalkers, clear: clearObstacles, visit: visitObstacles } = createObstacleGrid();
   let pursueX = 0, pursueZ = 0;
   // kind: 0 AI 차, 1 차도 위 보행자, 2 걷는 플레이어, 3 플레이어 차, 4 인도 위 보행자(차를 막지 않는다)
   // 같은 쪽으로 가는 플레이어 차보다 이 차가 앞서 있으면(합류,나란히 달리다 앞선 차) 플레이어 차 때문에 서지 않는다(서로 기다리는 교착 방지).
@@ -2217,7 +2220,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       // 이미 그 앞에 설 수 없으면 먼저 들어온 차로서 그대로 빠져나간다. 출구 자리에 서면 나오는 차와 모서리가 닿는다
       if (free > m[1] * m[1] * .1 - .5 && cap < sp) { sp = cap; who = 0; whoV = 9; ag._wr = o; }
     }
-    for (let gx = cx - rr; gx <= cx + rr; gx++) for (let gz = cz - rr; gz <= cz + rr; gz++) {
+    // Visit the same cells in increasing z, including across zero and word boundaries.
+    const z0 = cz - rr, width = 2 * rr + 1;
+    for (let gx = cx - rr; gx <= cx + rr; gx++) for (let bits = obRow(gx, z0, width); bits; bits &= bits - 1) {
+      const gz = z0 + 31 - Math.clz32(bits & -bits);
       const arr = obAt(gx, gz);
       if (!arr) continue;
       for (let i = 0; i < arr.length; i++) {
@@ -2737,15 +2743,25 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (brK < 1 && !ag.pursuit && !ag.sr && !ag.emg && !ag.police) sp *= e.bridge ? brK : e.tun ? 1 : wetK; /* 터널 안은 마른 길(19조는 젖은 노면) */
     if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && schoolZone(e)) sp = Mmin(sp, SZ_V);
     else if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && ag.nx && ag.nx !== e && e.L - m[0] < 60 && schoolZone(ag.nx)) sp = Mmin(sp, Msqrt(SZ_V * SZ_V + 3 * (e.L - m[0]))); /* 보호구역 앞에서 미리 1.5 m/s²로 */
-    const sS = ag.isBus ? busStop(ag, e) : ag.hw && !ag.ic ? e.ts : 0;
+    const sS = stopOn(ag, e);
     const bayCap = ag.kind === 'coach' && !ag.ic && TB && sS > 0 && m[3] <= 0 && m[0] <= sS && m[0] > sS - 40
       ? TB.approach(ag, e) : Infinity;
     // The approach to a stop: 1.5 m/s2 (estimate, what a city bus brakes at in service) from as far as its speed needs, 40 m from
     // 40 km/h. It used to start 18 m out at 0.6 /s of the distance, about 6 m/s2 at first (median of the hardest 0.3 s before a call).
     // A stop on the next road is braked for from this one: 1,531 of the 4,174 stops lie within 42 m of where their road begins.
     let halt = Infinity; // the speed towards its stop, which passing someone at the kerb (4 m/s below) must not raise
-    const sN = !(sS > 0 && !ag.servedStop && m[0] <= sS) && ag.isBus && ag.nf === e && ag.nx ? busStop(ag, ag.nx) : 0;
-    if (sN > 0 && m[3] <= 0 && bayCap === Infinity) sp = Mmin(sp, halt = Msqrt(.04 + 3 * (e.L - m[0] + sN - 1.8)));
+    if ((ag.isBus || ag.hw) && ag.nf === e && ag.nx && !(sS > 0 && !ag.servedStop && m[0] <= sS)) {
+      const sN = stopOn(ag, ag.nx);
+      if (sN > 0) {
+        // A bell or a call at this particular stop clears the cooldown on entry.
+        // At an 18 m stop that is too late to begin braking.
+        const call = BB?.call;
+        if (m[3] <= 0 || ag === ridingAgent && busTrip?.bell ||
+            call?.bus === ag && call.spawn === ag.spawnN && call.e === ag.nx) {
+          sp = Mmin(sp, halt = Msqrt(.04 + 3 * (e.L - m[0] + sN - 1.8)));
+        }
+      }
+    }
     // One stop per directed edge. A bus can be boxed in at the kerb
     // longer than the cooldown, even after closing its doors.
     if (sS > 0 && m[3] <= 0 && bayCap === Infinity && !ag.servedStop) {
@@ -2766,7 +2782,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       } else if (s >= 1.8) {
         // A stop that falls due (the 28 s since the last call run out) when the bus can no longer stand even at 3 m/s2 is passed, as it
         // was a moment earlier. It stood on the brake for it: 9 m/s to 0 within a bus length. Not the bus the player rides or has called.
-        if (m[1] * m[1] > 1.04 + 6 * (s - 1.8) && ag !== ridingAgent && !ag.way) ag.servedStop = true;
+        if (ag.isBus && m[1] * m[1] > 1.04 + 6 * (s - 1.8) && ag !== ridingAgent && !ag.way) ag.servedStop = true;
         else sp = Mmin(sp, halt = Msqrt(.04 + 3 * (s - 1.8)));
       }
     }

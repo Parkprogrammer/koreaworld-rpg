@@ -8,13 +8,13 @@ Who built KO-OP and how much, as of 2026-12-28. Thank you all. Points come only 
 
 | # | Who | Points | Share | With AI | Commits | Recognition |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 4248.4 | 60.7% | 31.6% | 7222 | Pillar |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1261.0 | 18.0% | 18.7% | 2124 | Pillar |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1025.3 | 14.6% | 0.0% | 1084 | Pillar |
-| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 190.1 | 2.7% | 0.0% | 53 | Core contributor |
-| 5 | [usingcolor](https://github.com/usingcolor) | 151.2 | 2.2% | 100.0% | 39 | Core contributor |
-| 6 | Codex | 48.2 | 0.7% | 0.0% | 34 | Thanks list |
-| 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.4% | 0.0% | 11 | Thanks list |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 4282.8 | 60.3% | 31.3% | 7254 | Pillar |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1279.7 | 18.0% | 18.7% | 2236 | Pillar |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1046.5 | 14.7% | 0.0% | 1092 | Pillar |
+| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 191.3 | 2.7% | 0.0% | 56 | Core contributor |
+| 5 | [usingcolor](https://github.com/usingcolor) | 151.2 | 2.1% | 100.0% | 39 | Core contributor |
+| 6 | Codex | 76.0 | 1.1% | 0.0% | 53 | Thanks list |
+| 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.3% | 0.0% | 11 | Thanks list |
 | 8 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 0.3% | 0.0% | 6 | Thanks list |
 | 9 | [acensia](https://github.com/acensia) | 19.8 | 0.3% | 0.0% | 14 | Thanks list |
 | 10 | yj-yu | 8.3 | 0.1% | 0.0% | 1 |  |
@@ -23,14 +23,14 @@ Who built KO-OP and how much, as of 2026-12-28. Thank you all. Points come only 
 
 | # | Who | Points | Share of the week |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1534.8 | 44.0% |
-| 2 | [eetaekim](https://github.com/eetaekim) | 917.8 | 26.3% |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 671.3 | 19.2% |
-| 4 | [usingcolor](https://github.com/usingcolor) | 151.2 | 4.3% |
-| 5 | [Parkprogrammer](https://github.com/Parkprogrammer) | 115.9 | 3.3% |
-| 6 | Codex | 48.2 | 1.4% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1569.2 | 43.6% |
+| 2 | [eetaekim](https://github.com/eetaekim) | 936.4 | 26.0% |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 692.4 | 19.3% |
+| 4 | [usingcolor](https://github.com/usingcolor) | 151.2 | 4.2% |
+| 5 | [Parkprogrammer](https://github.com/Parkprogrammer) | 117.1 | 3.3% |
+| 6 | Codex | 76.0 | 2.1% |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.7% |
-| 8 | [acensia](https://github.com/acensia) | 19.8 | 0.6% |
+| 8 | [acensia](https://github.com/acensia) | 19.8 | 0.5% |
 | 9 | yj-yu | 8.3 | 0.2% |
 
 Share is each person's points over all people's points. "With AI" is the part done through AI agents or machines working for that person. Recognition: Pillar 500+, Core contributor 100+, Thanks list 10+ points.
@@ -184,13 +184,13 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 ### Codex
 
-- Main areas: `tests`, `public/app-ext`, `public/journey`, `public/structs`
+- Main areas: `tests`, `public/app-ext`, `public/journey`, `public/phone`
 - Biggest pieces of work:
   - 2026-12-28 [2e8e8ca](https://github.com/yj-yu/koreaworld-rpg/commit/2e8e8ca33558103c5d03f0710bf41ddfabd2347e) Find nearby shops and bus platforms across regional Korea from existing map tiles
+  - 2026-12-28 [8d3062b](https://github.com/yj-yu/koreaworld-rpg/commit/8d3062b6c21b799638f28428e98f3bda4b58f1d8) Compare Jeju walking and cycling suggestions on desktop and mobile
+  - 2026-12-28 [9001a58](https://github.com/yj-yu/koreaworld-rpg/commit/9001a58acfa31a090eafa4e3e3593f1c1615b66e) Compare directory and checkpoint results on mobile and desktop
   - 2026-12-28 [fb68d85](https://github.com/yj-yu/koreaworld-rpg/commit/fb68d853e1609bf14b4401dc8dc9847d86affd6e) Keep regional access roads and walking paths continuous across map cells
   - 2026-12-28 [ca6dd42](https://github.com/yj-yu/koreaworld-rpg/commit/ca6dd42f65c2b7358f4b060ad21914752801a7e8) Connect 149 regional play locations and restore daily picnics for 19 missing cities
-  - 2026-12-28 [d93b5fd](https://github.com/yj-yu/koreaworld-rpg/commit/d93b5fd60f5295949ed71f16c1d21ed4124c1978) Compare regional building footprints before filling gaps in the national map
-  - 2026-12-28 [4223741](https://github.com/yj-yu/koreaworld-rpg/commit/42237412cbe3935e020d2374d717da1039ce0097) Connect provincial rail exits to first and last train taxi and pedestrian demand
 
 ### [YeonwooSung](https://github.com/YeonwooSung)
 
@@ -250,13 +250,13 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 | # | 누구 | 점수 | 비율 | AI와 함께 | 커밋 | 인정 |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 4248.4 | 60.7% | 31.6% | 7222 | 기둥 |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1261.0 | 18.0% | 18.7% | 2124 | 기둥 |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1025.3 | 14.6% | 0.0% | 1084 | 기둥 |
-| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 190.1 | 2.7% | 0.0% | 53 | 핵심 기여자 |
-| 5 | [usingcolor](https://github.com/usingcolor) | 151.2 | 2.2% | 100.0% | 39 | 핵심 기여자 |
-| 6 | Codex | 48.2 | 0.7% | 0.0% | 34 | 감사 명단 |
-| 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.4% | 0.0% | 11 | 감사 명단 |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 4282.8 | 60.3% | 31.3% | 7254 | 기둥 |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1279.7 | 18.0% | 18.7% | 2236 | 기둥 |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1046.5 | 14.7% | 0.0% | 1092 | 기둥 |
+| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 191.3 | 2.7% | 0.0% | 56 | 핵심 기여자 |
+| 5 | [usingcolor](https://github.com/usingcolor) | 151.2 | 2.1% | 100.0% | 39 | 핵심 기여자 |
+| 6 | Codex | 76.0 | 1.1% | 0.0% | 53 | 감사 명단 |
+| 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.3% | 0.0% | 11 | 감사 명단 |
 | 8 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 0.3% | 0.0% | 6 | 감사 명단 |
 | 9 | [acensia](https://github.com/acensia) | 19.8 | 0.3% | 0.0% | 14 | 감사 명단 |
 | 10 | yj-yu | 8.3 | 0.1% | 0.0% | 1 |  |
@@ -265,14 +265,14 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 | # | 누구 | 점수 | 이번 주 비율 |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1534.8 | 44.0% |
-| 2 | [eetaekim](https://github.com/eetaekim) | 917.8 | 26.3% |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 671.3 | 19.2% |
-| 4 | [usingcolor](https://github.com/usingcolor) | 151.2 | 4.3% |
-| 5 | [Parkprogrammer](https://github.com/Parkprogrammer) | 115.9 | 3.3% |
-| 6 | Codex | 48.2 | 1.4% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1569.2 | 43.6% |
+| 2 | [eetaekim](https://github.com/eetaekim) | 936.4 | 26.0% |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 692.4 | 19.3% |
+| 4 | [usingcolor](https://github.com/usingcolor) | 151.2 | 4.2% |
+| 5 | [Parkprogrammer](https://github.com/Parkprogrammer) | 117.1 | 3.3% |
+| 6 | Codex | 76.0 | 2.1% |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.7% |
-| 8 | [acensia](https://github.com/acensia) | 19.8 | 0.6% |
+| 8 | [acensia](https://github.com/acensia) | 19.8 | 0.5% |
 | 9 | yj-yu | 8.3 | 0.2% |
 
 비율은 전체 점수 가운데 그 사람의 점수입니다. "AI와 함께"는 그 사람을 위해 AI 에이전트나 기기가 한 부분입니다. 인정 단계: 기둥 500+, 핵심 기여자 100+, 감사 명단 10+점.
@@ -426,13 +426,13 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 
 ### Codex
 
-- 주로 한 곳: `tests`, `public/app-ext`, `public/journey`, `public/structs`
+- 주로 한 곳: `tests`, `public/app-ext`, `public/journey`, `public/phone`
 - 가장 큰 작업:
   - 2026-12-28 [2e8e8ca](https://github.com/yj-yu/koreaworld-rpg/commit/2e8e8ca33558103c5d03f0710bf41ddfabd2347e) Find nearby shops and bus platforms across regional Korea from existing map tiles
+  - 2026-12-28 [8d3062b](https://github.com/yj-yu/koreaworld-rpg/commit/8d3062b6c21b799638f28428e98f3bda4b58f1d8) Compare Jeju walking and cycling suggestions on desktop and mobile
+  - 2026-12-28 [9001a58](https://github.com/yj-yu/koreaworld-rpg/commit/9001a58acfa31a090eafa4e3e3593f1c1615b66e) Compare directory and checkpoint results on mobile and desktop
   - 2026-12-28 [fb68d85](https://github.com/yj-yu/koreaworld-rpg/commit/fb68d853e1609bf14b4401dc8dc9847d86affd6e) Keep regional access roads and walking paths continuous across map cells
   - 2026-12-28 [ca6dd42](https://github.com/yj-yu/koreaworld-rpg/commit/ca6dd42f65c2b7358f4b060ad21914752801a7e8) Connect 149 regional play locations and restore daily picnics for 19 missing cities
-  - 2026-12-28 [d93b5fd](https://github.com/yj-yu/koreaworld-rpg/commit/d93b5fd60f5295949ed71f16c1d21ed4124c1978) Compare regional building footprints before filling gaps in the national map
-  - 2026-12-28 [4223741](https://github.com/yj-yu/koreaworld-rpg/commit/42237412cbe3935e020d2374d717da1039ce0097) Connect provincial rail exits to first and last train taxi and pedestrian demand
 
 ### [YeonwooSung](https://github.com/YeonwooSung)
 
