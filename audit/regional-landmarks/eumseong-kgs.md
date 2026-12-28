@@ -1,5 +1,11 @@
 # 음성 한국가스안전공사 본사 / Korea Gas Safety Corporation Headquarters, Eumseong
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](eumseong-kgs-review.jpg)
+
+왼쪽은 교체 전(`7096fe268`), 오른쪽은 교체 후(`2499b8070`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`7096fe268`, left) and after (`2499b8070`, right) from the same position, orientation and field of view.
+
 ## 위치와 자료 / Site and references
 
 충북 음성군 맹동면 원중로 1390. 유리로 덮인 본관과 낮은 서쪽 동은 중정을 사이에 두고 이어진다. 주소와 건물 배치는 공사 안내도와 신사옥 자료를 대조했다.
@@ -23,6 +29,12 @@ The repeated windows made the lobby hard to pick out from the street. Two inclin
 낮은 해상도의 지형은 경사로 옆에서 더 빨리 낮아진다. 포장의 횡단 경사를 따라 옹벽과 두 줄의 난간을 이어 노면과의 틈을 가렸다. 화단 경계는 진입로를 따라 꺾고 동쪽 관리 도로와 운동장은 남겼다.
 
 The coarse terrain falls away more quickly at the side of the ramp. A retaining wall and two rails follow the crossfall of the walk. The beds turn with the entrance lane, leaving the eastern service road and playing field in place.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](eumseong-kgs.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 
