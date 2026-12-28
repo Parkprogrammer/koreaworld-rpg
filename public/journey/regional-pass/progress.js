@@ -41,10 +41,15 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
     const dx = x-active.x, dz = z-active.z;
     if (!(dx*dx + dz*dz <= reach*reach)) return false;
     const {category,route,index,stop:here} = active;
-    const en = english(), cargo = category === 'delivery';
+    const en = english(), cargo = category === 'delivery' || category === 'relay';
     if (index+1 === route.stops.length) {
-      done.add(route.id);
-      saved.passStamps = [...done];
+      if (category==='relay') {
+        const stamps = Array.isArray(saved.passMail) ? saved.passMail : [];
+        if (!stamps.includes(route.id)) saved.passMail = [...stamps,route.id];
+      } else {
+        done.add(route.id);
+        saved.passStamps = [...done];
+      }
       stop();
       const end = cargo ? (en?'Delivered':'배송 완료') : (en?'Completed':'완주');
       toast?.(end + '  ' + (en?route.en:route.name));
@@ -52,7 +57,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
       target(category,route,index+1);
       point();
       save();
-      const hit = cargo ? (en?'Picked up':'수령 완료') : label(here);
+      const hit = category==='delivery' ? (en?'Picked up':'수령 완료') : label(here);
       toast?.(hit+'  →  '+label(active.stop));
     }
     return true;
