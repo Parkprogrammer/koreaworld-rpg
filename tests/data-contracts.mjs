@@ -355,7 +355,7 @@ const sightJson = files('public/data', /\.json$/).map(path => path.slice('public
 for (const name of sightJson) assert.ok(readFileSync(`public/${name.replace(/json$/, 'js')}`, 'utf8').includes(name), `${name} is read by its module`);
 // public/countryside reads data/country: the index of the village tiles in villages.js, the list of a theme in its own index.js
 const COUNTRY = { 'country/index.json': 'villages.js', 'country/harbours.json': 'harbour/index.js', 'country/birds.json': 'birds/index.js', 'country/towns.json': 'town/index.js', 'country/ranches.json': 'animals/index.js',
-  'country/cemeteries.json': 'cemetery/index.js', 'country/springs.json': 'springs/index.js', 'country/works.json': 'works/index.js', 'country/substations.json': 'substation/index.js', 'country/fivedays.json': '../fivedays/theme.js', 'country/fivedays-pitches.json': '../fivedays/theme.js', 'country/retreats.json': '../retreats/theme.js', 'country/beaches.json': '../beaches/places.js' };
+  'country/cemeteries.json': 'cemetery/index.js', 'country/springs.json': 'springs/index.js', 'country/gardens.json': '../gardens/theme.js', 'country/works.json': 'works/index.js', 'country/substations.json': 'substation/index.js', 'country/fivedays.json': '../fivedays/theme.js', 'country/fivedays-pitches.json': '../fivedays/theme.js', 'country/retreats.json': '../retreats/theme.js', 'country/beaches.json': '../beaches/places.js' };
 const countryJson = files('public/data/country', /\.json$/).map(path => path.slice('public/data/'.length));
 COUNTRY['country/fair-errands.json'] = '../journey/errand-core.js';
 COUNTRY['country/workshops.json'] = 'workshops/index.js';
@@ -395,6 +395,18 @@ for (const [id, province] of Object.entries({
     Number.isFinite(row[2]) && row[2] > 33 && row[2] < 39 &&
     Number.isFinite(row[3]) && row[3] > 124 && row[3] < 132), name);
   assert.ok(data.rows.length <= 180, name);
+  provincialGuides.push(name);
+}
+// Rural experience villages: one page per province, tests/village-programs.mjs compares them with the source
+const { provinces: villagePages, programs: villagePrograms } = await import('../public/journey/rural/villages/catalog.js');
+for (const [province,, url] of villagePages) {
+  const name = 'village-programs/' + new URL(url).pathname.split('/').pop();
+  assert.equal(new URL(url).href, new URL('../public/data/' + name, import.meta.url).href);
+  const data = json(name);
+  assert.ok(data.version === 1 && data.province === province && rows(data.towns, text) && data.rows.length <= 256, name);
+  assert.ok(rows(data.rows, row => Array.isArray(row) && row.length === 5 && text(row[0]) && row.slice(1).every(Number.isSafeInteger) &&
+    row[1] >= 0 && row[1] < data.towns.length && row[2] > 33e6 && row[2] < 39e6 && row[3] > 124e6 && row[3] < 132e6 &&
+    row[4] > 0 && row[4] < 2 ** villagePrograms.length), name);
   provincialGuides.push(name);
 }
 const terminalGuides = [
