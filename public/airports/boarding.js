@@ -1,6 +1,6 @@
 import {cabinPrompt,seatPlan,targetSeat} from './seats.js';
 import {settleTicket} from './seat-allocation.js';
-import {scanSeconds,beltSeconds} from './checkpoint.js';
+import {scanSeconds,beltSeconds,claimLine} from './checkpoint.js';
 import {cabinLength,aisle,seats as cabinSeats} from './cabin.js';
 import {clock,schedule,standSchedule,departure,passengerTrip,itinerary,flightRoom,terminalSlot} from './service.js';
 import {local, point} from './layout.js';
@@ -67,10 +67,11 @@ function occupants(field,t) {
 
 export function boarding(field,stands,ready,detach,time=clock) {
   let inside, ticket, flight, passenger, reservation, run, pilot, left=null;
+  let cabinRow;
   let screened=false,checking=0,arrival=false;
-  let leavingHall=false;
+  let leavingHall=false,claimTag;
   const current=(t,ms=time.now())=>schedule(field,t,ms);
-  const checkIn=regionalCheckIn();
+  const checkIn=regionalCheckIn(time);
   const seatLabel=(t,st)=>t.hub?st.airTrip?.seat:checkIn.seat;
   function cancelPilot() {
     if(passenger?.flightPlan?.phase==='seat')passenger.flightPlan=null;
@@ -117,10 +118,15 @@ export function boarding(field,stands,ready,detach,time=clock) {
   }
   function clear() {
     checkIn.reset();
+    if(inside?.indicators){
+      inside.indicators.pass=null;
+      inside.indicators.reclaim=inside.indicators.arrival=false;
+    }
+    claimTag=undefined;
     leaveCabin();
     cancelPilot();
     if(passenger)passenger.hallEye=false;
-    inside=ticket=passenger=run=undefined;
+    inside=ticket=passenger=run=cabinRow=undefined;
     checking=0;screened=arrival=leavingHall=false;
   }
   function walk(p,oldX,oldZ,st,toast,dt) {
@@ -140,6 +146,9 @@ export function boarding(field,stands,ready,detach,time=clock) {
     const [d,k]=local(t,oldX,oldZ), [nx,nz]=local(t,p.x,p.z);
     if(Math.abs(d-t.door)>17 || k<elbow-cabinLength || k>26) {clear();return;}
     if(!arrival && run && time.now()>=run.at*1000) {
+      // This frame's requested step has not passed collision yet. Freeze
+      // the last accepted position before deciding who made the flight.
+      p.x=oldX;p.z=oldZ;
       if(cabin(st)) {
         const stand=inside, booking=run;
         const manual=pilot?.ready && pilot.crew===st.airCrew && pilot;
@@ -173,7 +182,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
         return p.y;
       }
       // Nobody is left standing on a moving bridge after a missed flight.
-      cancelPilot();run=undefined;
+      cancelPilot();run=cabinRow=undefined;
       if(t.hub){[p.x,p.z]=point(t,0,-16.4);left={t,missed:true};clear();st.hallEye=true;return field.y+t.deck;}
       [p.x,p.z]=point(t,t.door,-11);
       checkIn.missed(toast);
@@ -187,9 +196,10 @@ export function boarding(field,stands,ready,detach,time=clock) {
     }
     // The bridge latch only needs a fresh departure while approaching
     // the gate. An occupied cabin already owns its departure.
-    const service=screened&&!arrival&&!run&&Math.min(k,nz)<-13.6?current(t):null;
+    const service=screened&&!arrival&&!run&&Math.min(k,nz)<-13.6?standSchedule(field,inside,time.now()):null;
     const open=ready()&&!inside.away&&(arrival||!!run||service?.open);
     if(!screened && k<=scanLine+.22 && k>=scanLine-.01 && Math.abs(d-t.door)<1.18) {
+      leavingHall=false;
       checking+=dt;
       if(checking>=scanSeconds) {
         screened=true;
@@ -197,6 +207,15 @@ export function boarding(field,stands,ready,detach,time=clock) {
       }
     } else if(!screened)checking=0;
     else checking=Math.min(beltSeconds,checking+dt);
+    // The straight length of the bridge is a single unobstructed rectangle.
+    // Keep the bend, direction cue and both ends on the collision path.
+    // Here the requested world position can be used without round-tripping it.
+    if(open&&screened&&!pilot&&!st.airCabin&&(arrival||run)&&
+       k< -19&&nz< -19&&k>elbow+4&&nz>elbow+4&&
+       Math.abs(d-t.door)<1.049999&&Math.abs(nx-t.door)<1.049999){
+      st.vy=0;
+      return field.y+floorAt(nz,nx-t.door,t.hub);
+    }
     // Substeps prevent sprinting through a railing or the bend at low fps.
     const steps=Math.max(1,Math.ceil(Math.hypot(nx-d,nz-k)/.15));
     const dx=(nx-d)/steps,dz=(nz-k)/steps;
@@ -232,6 +251,14 @@ export function boarding(field,stands,ready,detach,time=clock) {
       leavingHall=false;
       showArrivalGuide(field.code,toast);
     }
+    // The gate was released in the lounge. Keep the tag until the
+    // passenger crosses the landside end of the belt, even in a long step.
+    if(claimTag && z>=claimLine){
+      const tag=claimTag;
+      claimTag=undefined;
+      toast(tag===true ? sign('부친 가방을 받았습니다.') :
+        sign('수하물표 {0} / 부친 가방을 받았습니다.').replace('{0}',tag),true);
+    }
     if(z>24.95||z>19.8&&Math.abs(x)>2.65) {clear();st.hallEye=false;return;}
     [p.x,p.z]=point(t,t.door+x,z);
     // Back at the wall of a big terminal: hub-walk.js takes the next step.
@@ -240,24 +267,28 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(!t.hub&&!screened&&!arrival)checkIn.scan(x,z,dt,current,t,toast,st.airCrew?.id);
     if(!arrival && z< -16.8 && Math.abs(x)<1.05 && !run && open){
       leavingHall=false;
-      run=service;
+      claimTag=undefined;
+      // The stand ticks its clock in place. Only take a private snapshot
+      // when the passenger crosses the barrier, even after a long wait.
+      run={...service};
       if(!t.hub)checkIn.validate(run,toast);
     }
     if(pilot && !cabin(st))cancelPilot();
     if(z> -16.7){
-      run=undefined;
+      run=cabinRow=undefined;
       arrival=false;
     }
     if(k>=23 && z<23)st.camPitch=.02;
     if(arrival && k<elbow-.5 && z>=elbow-.5 && x<jetX+1)
       toast(sign('앞쪽 출입문에서 탑승교로 나가세요.'));
     if(!arrival && k>elbow+4 && z<=elbow+4)toast(sign('← 왼쪽 기내 입구'));
-    if(!arrival && d-t.door>jetX+1 && x<=jetX+1)
-      toast(sign('탑승 완료. 기다리면 자동으로 출발합니다.'));
     if(!open && Math.abs(x)<1.05 && k>-16.7 && z<=-16.7)toast(sign('탑승 준비 중'));
     st.hallEye=true;
     if(run&&!arrival&&Math.abs(x-jetX)<=1&&z<=elbow+.5){
-      if(!st.airCabin)enterCabin(st,t,toast);
+      if(!st.airCabin){
+        toast(sign('탑승 완료. 기다리면 자동으로 출발합니다.'));
+        enterCabin(st,t,toast);
+      }
       st.airCabin.offer(x-jetX,elbow-z);
     }else leaveCabin();
     st.vy=0;
@@ -366,18 +397,19 @@ export function boarding(field,stands,ready,detach,time=clock) {
     st.camPitch=row ? .08 : .02;
     st.camYaw=row?t.ry+Math.PI:t.ry-Math.PI/2;
     if(row){st.yaw=t.ry;st.walkPhase=0;st.vy=0;}
-    // An ordinary airport hands a checked suitcase back on arrival. The big terminals have their own belts.
-    const bag=!t.hub&&st.airTrip?.bag==='sent';
+    // Hub belts use the original ticket. A regional walk retains just
+    // the claim number, or true for older tickets without a number.
+    if(!t.hub&&st.airTrip?.bag==='sent')claimTag=st.airTrip.tag||true;
     if(!t.hub)st.airTrip=null;
     if(row){
-      toast(sign(bag?'부친 가방을 받았습니다. 통로를 따라 기내 앞쪽으로 이동하세요.':'도착했습니다. 통로를 따라 기내 앞쪽으로 이동하세요.'));
+      toast(sign(claimTag?'통로를 따라 앞으로 이동하세요. 부친 가방은 1층 중앙 벨트에서 찾으세요.':'도착했습니다. 통로를 따라 기내 앞쪽으로 이동하세요.'));
       return;
     }
-    toast(sign(bag?'도착했습니다. 부친 가방도 함께 받았습니다. 출구로 이동하세요.':'도착했습니다. 탑승교를 건너 출구로 이동하세요.'));
+    toast(sign(claimTag?'탑승교를 건너 1층 중앙 벨트에서 부친 가방을 찾으세요.':'도착했습니다. 탑승교를 건너 출구로 이동하세요.'));
   }
   function update(p) {
     if(inside && (passenger.mode!=='walk'||ticket!==passenger.tpFrom||!passenger.hallEye))clear();
-    const now=time.now();
+    const now=time.now(), loaded=ready();
     for(const s of stands) {
       s.wrecked; // paints a burnt jet
       const active=s===inside, booking=standSchedule(field,s,now);
@@ -386,17 +418,41 @@ export function boarding(field,stands,ready,detach,time=clock) {
       const boarded=active&&!!run;
       const elapsed=booking.elapsed;
       const away=incoming || moving || (!exit && !boarded && elapsed>=departure);
-      if(ready() && !!s.away!==away)detach(s,away);
-      if(ready()&&!moving) {
+      if(loaded && !!s.away!==away)detach(s,away);
+      if(loaded&&!moving) {
         const f=incoming?1-clamp(reservation.remaining/1.6,0,1):
           exit||boarded?1:away?1-clamp((elapsed-departure)/1.6,0,1):clamp((elapsed-2)/4,0,1);
         s.extend(.26+f*.74);
         if(away&&!incoming&&s.taken!==booking.slot)s.idle?.(elapsed-departure);
       }
-      s.status?.(booking,{inCabin:active&&!away&&!!(boarded||exit),screened:active&&screened,checking:active?checking:0,
-        pass:active&&!s.hub&&!exit&&!incoming?checkIn.pass:null,
-        open:ready()&&!away&&(exit||boarded||booking.open),boarded,exit,
-        manual:active&&!!pilot?.ready,occupied:active&&occupied(),incoming});
+      if(!s.status)continue;
+      // A stand reads its instruments synchronously. Keep its own scratch
+      // row so adjacent gates never share a passenger or scanner state.
+      const panel=s.indicators??={};
+      panel.inCabin=active&&!away&&!!(boarded||exit);
+      panel.screened=active&&screened;
+      panel.checking=active?checking:0;
+      panel.pass=active&&!s.hub&&!exit&&!incoming?checkIn.pass:null;
+      panel.open=loaded&&!away&&(exit||boarded||booking.open);
+      panel.boarded=boarded;
+      panel.exit=exit;
+      panel.arrival=active&&!s.hub&&(arrival||leavingHall&&!checkIn.pass);
+      panel.reclaim=active&&!!claimTag;
+      panel.manual=active&&!!pilot?.ready;
+      panel.occupied=active&&occupied();
+      panel.incoming=incoming;
+      // A late timetable download can replace a regional flight mid-boarding.
+      // Keep its ticket intact and tick a separate monitor row until exit.
+      // The replacement's onward flights don't belong to this ticket.
+      if(boarded&&!s.hub&&(run.slot!==booking.slot||run.number!==booking.number||
+         run.dest!==booking.dest||run.time!==booking.time)){
+        const row=cabinRow??={...run,real:false};
+        row.elapsed=now/1000-run.start;
+        row.left=Math.ceil(run.at-now/1000);
+        row.open=booking.slot===run.slot&&booking.open;
+        row.next=booking.next;
+        s.status(row,panel);
+      }else s.status(booking,panel);
     }
     reservation=null;
   }

@@ -36,7 +36,7 @@ import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePas
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,
-  decodeTerrainTile, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
+  decodeTerrainTile, prepareSurvey, fineHeight, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
 } from './chunk-format.js';
 import { buildSignChunkMesh, createSignChunkTask, setSignBrands, setSignFaces } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
@@ -95,43 +95,22 @@ const newBuilder = also => {
   return w;
 };
 let early;
-export function headStart() {
+export function headStart(filesModule) {
   const load = f => import(/* @vite-ignore */ new URL(f, document.baseURI).href);
-  early = { builders: [newBuilder(['data/deck-ends.json', 'data/pier-veto.json']), newBuilder()], data: loadWorkerData(assetUrl), files: new Map(), hd: load('traffic-ext/hd-roads.js') };
+  early = { filesModule, builders: [newBuilder(['data/deck-ends.json', 'data/pier-veto.json']), newBuilder()], data: loadWorkerData(assetUrl), files: new Map(), hd: load('traffic-ext/hd-roads.js') };
   early.hd.then(h => h.patience(12000)).catch(() => {});
-  // The ground waits for the airfields. Ask for their whole chain of modules in one step.
-  for (const f of ['airports/runtime', 'airports/sites', 'airports/seats', 'airports/cabin', 'app-ext/interior-kit', 'metro/metro-clock']) load(f + '.js').catch(() => {});
+  filesModule?.then(m => m?.warmGround(load)).catch(() => {});
 }
 const ahead = (u, key = '') => { if (early && !early.files.has(u)) early.files.set(u, steadyBuffer(assetUrl(u + key)).catch(() => null)); return early?.files.get(u); };
-// Regional: the builder and its two tables together, then the 16 km packs under the start that the catalogue lists.
-async function firstRegion(tx, tz) {
-  const load = f => import(/* @vite-ignore */ new URL('app-ext/' + f + '.js', document.baseURI).href).catch(() => {});
-  import('./lazy-entry.js').catch(() => {}); for (const f of ['korea-stream', 'earcut', 'campus-ground']) load(f);
-  ahead('data/korea-overview.bin');
-  const b = await ahead('data/korea-atlas.json'); if (!b) return;
-  const at = JSON.parse(new TextDecoder().decode(b)), keys = new Set();
-  for (const a of [-2, 2]) for (const c of [-2, 2]) keys.add([tx + a >> 5, tz + c >> 5] + '');
-  for (const n of ['r', 'xw', 'lc', 'sg', 'm']) for (let i = 0, p = at[n + 'Tiles'] || []; i < p.length; i += 2)
-    if (keys.has([p[i], p[i + 1]] + '')) ahead(`korea/${n}_${p[i]}_${p[i + 1]}.bin`);
-}
-// The map index and the start are known well before the streamer: ask for the files of its first tiles now.
+// The map arrives before the first view. The optional file list shares
+// the same request as the prefetch of people and traffic on the start screen.
 export function firstFiles(manifest, { x, z }) {
-  const NM = SH.ui.stS.nm, [sx, sz] = chunkCoords(x, z), { tiles = [], template = NM[4] + NM[6] } = manifest.terrain || {}, own = new Set(tiles);
-  const tile = u => ahead(u, manifest.tileKey?.(u.slice(NM[4].length)));
-  ahead('data/seoul-crossings.bin'); ahead('data/sign-brands.json');
-  // Four corners reach every pack of the surveyed paint under the nine tiles.
-  early?.hd.then(h => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => h.hdChunk({ tx: sx + a, tz: sz + b }))).catch(() => {});
-  // Outside Seoul the regional builder comes first.
-  if (!manifest.chunks[chunkKey(sx, sz)]) return firstRegion(sx, sz).catch(() => {});
-  n3((a, b) => n3((c, d) => { const m = manifest.chunks[chunkKey(sx + a + c, sz + b + d)]; if (m) tile(NM[4] + m.file); }));
-  n3((a, b) => {
-    const m = manifest.chunks[chunkKey(sx + a, sz + b)]; if (!m) return;
-    if (m.sFile) tile(NM[4] + m.sFile);
-    for (const [c, d] of chunkTerrainOffsets(m.tx, m.tz)) {
-      const tx = Mf(m.tx / 2) + c, tz = Mf(m.tz / 2) + d;
-      if (own.has(terrainTileKey(tx, tz))) tile(template.replace('{tx}', tx).replace('{tz}', tz));
-    }
-  });
+  const [sx, sz] = chunkCoords(x, z), names = SH.ui.stS.nm;
+  if (!manifest.chunks[chunkKey(sx, sz)]) import('./lazy-entry.js').catch(() => {});
+  const start = early;
+  start?.filesModule?.then(m => start === early && m?.streetTiles(manifest, sx, sz, {
+    prefix: names[4], suffix: names[6], hd: start.hd, ahead, n3, chunkKey, chunkTerrainOffsets, terrainTileKey,
+  })).catch(() => {});
 }
 export const firstFile = u => { const p = early?.files.get(u); early?.files.delete(u); return p; };
 // The browser workers and offline PC renderer take their initial data
@@ -200,9 +179,9 @@ export function sampleTri(H, nx, nz, x0, z0, cell, x, z, CV) {
   return quadH(H[o], H[o + 1], H[o + nx], H[o + nx + 1], u, v, quadFlip(H, CV, o, nx));
 }
 function readH(x, z, out, idx) {
-  const t = getCachedT(x, z), cf = cgcFloorAt(x, z) ?? (z < -11000 ? _kr?.north?.deck?.(x,z) ?? null : null);
+  const t = getCachedT(x, z), cf = _kr?.rockAt?.(x,z) ?? cgcFloorAt(x, z) ?? (z < -11000 ? _kr?.north?.deck?.(x,z) ?? null : null);
   const h = cf !== null ? cf : t && x >= t.x0 && z >= t.z0 && x <= t.x0 + (t.n - 1.0001) * t.cell && z <= t.z0 + (t.n - 1.0001) * t.cell
-    ? sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover)
+    ? fineHeight(t,x,z) ?? sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover)
     : pavementLevel?.(x,z) ?? (inOv(x, z) || (OV && !_kr) ? sampleTri(OV.heights, OV.nx, OV.nz, OV.x0, OV.z0, OV.cell, x, z, OV.cover)
       : _kr ? _kr.macroHeightAt(x, z) : 0);
   if (out) { out[idx] = h; return; }
@@ -249,6 +228,7 @@ export function settleBankTrees(built, hasTile=getCachedT, elevation=readH, cove
 }
 
 export function coverAt(x, z) {
+  if (_kr?.rockAt?.(x,z) != null) return 6;
   if (z < -11000 && _kr?.north?.deck?.(x,z) != null) return 0;
   const t = getCachedT(x, z);
   if (t) { const i = Mr((x - t.x0) / t.cell), j = Mr((z - t.z0) / t.cell); if (i >= 0 && j >= 0 && i < t.n && j < t.n) return t.cover[j * t.n + i]; }
@@ -680,7 +660,9 @@ export function lowTiles(bufs, own) {
     if (!buf) continue;
     let t = lowBanks.get(buf);
     if (t === undefined) {
-      const { tx, tz, x0, z0, n, cell, heights, cover, wf } = dryHanBank(decodeTerrainTile(buf, 1));
+      // The bank sampler needs a private copy. Registering its temporary
+      // decode as the live grid would break reuse on a quick return.
+      const { tx, tz, x0, z0, n, cell, heights, cover, wf } = decodeTerrainTile(buf, 1, dryHanBank);
       lowBanks.set(buf, t = wf?.some(f => f > 0) && (!own || own.has(terrainTileKey(tx, tz))) ? { tx, tz, x0, z0, n, cell, heights, cover } : null);
     }
     if (t) out.push(t);
@@ -691,17 +673,18 @@ export function lowTiles(bufs, own) {
 // keeping either alive, and invalidate the match when the river data changes.
 const tileSources = new WeakMap();
 export function decodeSurfaceTile(buf) {
-  const tile = dryHanBank(decodeTerrainTile(buf, 1)), source = { spine: HAN_RIVER_SPINE };
+  const tile = decodeTerrainTile(buf, 1, dryHanBank), source = { spine: HAN_RIVER_SPINE };
   tileSources.set(buf, source);
   tileSources.set(tile, source);
   return tile;
 }
-export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached) {
+import {refineMeter} from './meter-mesh.js';
+export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached, compact = false) {
   // Regional meshes read the unmodified DEM. A Han bank correction sets wf
   // and can change both cover and height, so never borrow that surface here.
   const source = tileSources.get(buf);
-  const reuse = source && source.spine === HAN_RIVER_SPINE && source === tileSources.get(cached) && (isSeoul || !cached.wf);
-  const { tx, tz, cell, n, halo, heights, cover: CV, wf } = reuse ? cached : isSeoul ? dryHanBank(decodeTerrainTile(buf, 1)) : decodeTerrainTile(buf, 1);
+  const reuse = source && source.spine === HAN_RIVER_SPINE && source === tileSources.get(cached) && (isSeoul || !cached.wf && !cached.fine);
+  const { tx, tz, cell, n, halo, fine, heights, cover: CV, wf } = reuse ? cached : isSeoul ? decodeTerrainTile(buf, 1, dryHanBank) : decodeTerrainTile(buf, 1);
   // Lake beds and shores are adjusted for rendering only. Keep collision heights intact.
   const H = reuse && isSeoul ? heights.slice() : heights;
   const stp = Mr(TERRAIN_TILE_SIZE / cell), bX = tx * TERRAIN_TILE_SIZE, bZ = tz * TERRAIN_TILE_SIZE, v3 = (stp + 1) ** 2 * 3;
@@ -763,7 +746,7 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
   }
   const cx = (x0 + x1) * .5, cy = (y0 + y1) * .5, cz = (z0 + z1) * .5; let r2 = 0;
   for (k = 0; k < pos.length; k += 3) r2 = Mx(r2, (pos[k] - cx) ** 2 + (pos[k + 1] - cy) ** 2 + (pos[k + 2] - cz) ** 2);
-  return { tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake };
+  return refineMeter({ tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake }, fine, bX, bZ, stp, compact);
 }
 
 function recipeTex(k) {
@@ -2598,6 +2581,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       try {
         let buf = isS ? await fetchBuf(tTpl.replace('{tx}', tx).replace('{tz}', tz), cx, cz, ab) : await withCtrl(cx, cz, ab, s => krMod.buildTerrain(tx, tz, s, fast));
         if (!buf) return null;
+        if (isS) await prepareSurvey(buf);
         await airData;
         if (fields) buf = fields.grade(buf,tx,tz,decodeTerrainTile,encodeTerrainTile);
         // [BLDG-C] a regional tile built while its DEM failed (korea-stream demMissed) stays 'fast', so the upgrade below builds it again
@@ -2624,15 +2608,17 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     tFetch.set(k, pr); return pr;
   }
 
-  // 첫 화면과 순간이동에서만 인접 구역의 원본 요청을 공유한다.
-  // 주행 중에는 거리 기준 취소가 가능해야 하므로 별도로 읽는다.
-  const initialReads = new Map(), partial = new WeakMap();
+  // Adjacent streets ask for the same files. A read in motion may
+  // be cancelled by distance, so a teleport must never wait on it.
+  const liveReads = new Map(), initialReads = new Map(), partial = new WeakMap();
   function fetchRaw(k, meta, ab = true) {
-    if (ab) return readRaw(k, meta, true);
-    let pending = initialReads.get(k);
+    const reads = ab ? liveReads : initialReads;
+    let pending = reads.get(k);
     if (!pending) {
-      pending = readRaw(k, meta, false).finally(() => initialReads.delete(k));
-      initialReads.set(k, pending);
+      pending = readRaw(k, meta, ab).finally(() => {
+        if (reads.get(k) === pending) reads.delete(k);
+      });
+      reads.set(k, pending);
     }
     return pending;
   }
@@ -2943,7 +2929,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const dr = await fetchTRaw(tx, tz, !i); if (!dr) return tClr(k, tk);
     if (!i && !tCur(k, tk)) return;
     stages.dem(k, tk, 'mesh');
-    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k));
+    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k), SMALL && lodCfg === UI.lods.low);
     if (!tSet.has(k)) await krMod?.dressTile?.(b, COVER_COL);
     if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return drop(b), tClr(k, tk);
     const p = { t: 1, k, tx, tz, b, i, tk, ground: pendingGround.get(dr), s: it.s ?? it.d ?? 0, y: upBytes(b) };
@@ -2986,19 +2972,19 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if(extra.length)tiles.push(...await Promise.all(extra.map(dem)));
     }
     at('patch');
-    // police, fire and hospital buildings are public ones, without shop fronts
-    const own = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw, partial) : raw.slice(0), cp = (!m.kr && await baseP || null)?.(m.tx, m.tz, own) || own, dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
-    if (am) xf.push(am.mask.buffer);
+    // Keep partial regional coverage attached to its own copy.
+    const patched = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw, partial) : null;
+    const fit = m.kr ? null : await baseP;
+    if (!i && !cCur(k, lod, tk)) return;
     at('neighbours');
     const neighbours = nbP ? (await nbP).filter(Boolean) : [];
-    const nb = neighbours.map(x => x.slice(0));
     at('crossings');
     const xa = nbP ? await seoulAt(m.tx, m.tz) : noXw;
     const regionalXw = m.kr && lod === 'near' && krMod?.crossings ? await krMod.crossings(m.tx, m.tz) : noXw;
     if (!xa) (readers ||= []).push(seoulAt);
     if (!regionalXw) (readers ||= []).push(krMod.crossings);
     if (krMod) {
-      const missing = partial.get(m.kr ? raw : own);
+      const missing = partial.get(m.kr ? raw : patched);
       if (missing) (readers ||= []).push(krMod.recovered.bind(null, missing));
       // Neighbour roads clip the pavement at the border. The worker
       // needs another pass when a missing road at that edge returns.
@@ -3013,9 +2999,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         (readers ||= []).push(krMod.recovered.bind(null, { key: gap.key, atlas: gap.atlas, roads: true }));
       }
     }
-    const xw = xa?.length || regionalXw?.length ? Float32Array.from([...(xa || []), ...(regionalXw || [])]) : null;
     if (!i && !cCur(k, lod, tk)) return;
-    xf.push(...nb);
     at('hd');
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
@@ -3023,6 +3007,16 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     at('workers'); await workersReady; await it.walls;
     if (!i && !cCur(k, lod, tk)) return;
     at('worker');
+    if (!i && hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)) return cClr(k, tk);
+    // A flight can abandon the job during any of the awaits above. Copy
+    // only when we can transfer to a worker in the same turn. The cached
+    // terrain and the eight neighbour buffers are shared by other jobs.
+    const own = patched || raw.slice(0), cp = fit?.(m.tx, m.tz, own) || own;
+    const dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0));
+    const nb = neighbours.map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
+    if (am) xf.push(am.mask.buffer);
+    xf.push(...nb);
+    const xw = xa?.length || regionalXw?.length ? Float32Array.from([...(xa || []), ...(regionalXw || [])]) : null;
     const b = await runW(chunkTask(manifest,krMod,m.tx,m.tz,{ key:k, lod, buffer:cp, demBuf:dc,
       extraDemBufs:ex, arch:am?.mask, nbBufs:nb, xw, hd:paint, low:m.kr ? null : lowTiles([dr,...tiles], tSet) },m.kr ? raw : cp), xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
@@ -3084,7 +3078,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const e of tLoaded.values()) if (kp.terrainAt(e.tx, e.tz)) {
       visual.evict(e); tLoaded.delete(e.key);
     }
-    for (const m of [rawC, signC, inFl, initialReads, krMetas]) {
+    for (const m of [rawC, signC, inFl, liveReads, initialReads, krMetas]) {
       for (const k of m.keys()) if (matches(k, false)) m.delete(k);
     }
     for (const m of [tRawC, tFetch, tInFl, tFast]) {
@@ -3194,6 +3188,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const e of loaded.values()) if (e.wu !== wu && farUnp(cMid(e.tx), cMid(e.tz), lodCfg.evictR)) {
       evictChunk(e);
     }
+  }
+
+  // A direct jump can precede Korea startup. In that case readH clamps
+  // to the Seoul overview edge, even for an island off Busan. Share just
+  // the destination grid. Leave meshes and neighbours to update().
+  async function ensureArrivalGround(x, z) {
+    if (getCachedT(x, z)) return;
+    if (nearKr(x, z)) await enableKorea();
+    await fetchTRaw(Mf(x / TERRAIN_TILE_SIZE), Mf(z / TERRAIN_TILE_SIZE), false);
   }
 
   async function ensureInitial(x, z, onP) {
@@ -3310,7 +3313,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     setSpikeLabel: l => { spLbl = l || null; }, drainDisposals,
     get windowRates() { return _px.uWindowRates.value.slice(); }, litShops: spill.fronts,
     setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeSignals: a => { const k = a.map(p => (p.x | 0) + ',' + (p.z | 0)).sort().join(); if (k === bvSigKey) return; bvSigKey = k; bvSig = a; if (bvRaw) applyBv(...bvRaw); }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
-    update, ensureInitial, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
+    update, ensureInitial, ensureArrivalGround, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
     // A service clock must not depend on which detailed tiles are in
     // one player's cache. Rail profiles use the common overview DEM.
     railGround: (x,z,grid) => {
