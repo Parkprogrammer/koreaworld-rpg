@@ -1663,8 +1663,9 @@ export function createCarjack(g) {
 
   // ---- 택시 영업: 택시(중형 택시)를 몰면 근처 길가에 손님이 손을 들고, 태워서 목적지에 내려 주면 요금 ----
   // 요금은 손님이 탄 시도의 중형택시 요금표와 심야 할증(public/quests/shift.js taxiMeter), 빨리 도착하면 팁.
-  let taxi = null, taxiT = 3, beacon = null, meter = null;
+  let taxi = null, taxiT = 3, beacon = null, meter = null, duty = null; // duty: 119 출동의 보수(jobs/pay.js)
   import('../quests/shift.js').then(m => { meter = m.taxiMeter; }).catch(() => {});
+  import('../jobs/pay.js').then(m => { duty = m; }).catch(() => {});
   const roadNear = (x, z, r) => G().streamer?.nearestRoad?.(x, z, r);
   function mkBeacon() {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 60, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
@@ -1948,7 +1949,7 @@ export function createCarjack(g) {
     if (em && em.kind !== (id === 'ambulance' ? 'amb' : 'fire')) emEnd();
     const spd = abs(C.speed);
     if (!em) {
-      if ((emT -= dt) > 0 || taxi) return;
+      if ((emT -= dt) > 0 || taxi || !duty) return;
       const a = random() * PI * 2, R = 130 + random() * 170, r = roadNear(C.pos.x + sin(a) * R, C.pos.z + cos(a) * R, 70);
       if (!r) { emT = 2; return; }
       const lx = -r.dz, lz = r.dx, ll = hypot(lx, lz) || 1, sd = random() < 0.5 ? 1 : -1;
@@ -1956,13 +1957,13 @@ export function createCarjack(g) {
       if (id === 'ambulance') {
         const off = (r.w || 8) / 2 + 1.6, x = r.x + lx / ll * off * sd, z = r.z + lz / ll * off * sd, y = g.surfaceAt(x, z, C.pos.y + 5);
         const pax = passenger('ambulance-patient', x, z); pax.position.set(x, y + 0.15, z); pax.rotation.set(-1.5, random() * 6, 0, 'YXZ');
-        em = { kind: 'amb', x, z, pax, t: 0, hp: 100, onboard: false };
+        em = { kind: 'amb', x, z, far: hypot(C.pos.x - x, C.pos.z - z), pax, t: 0, hp: 100, onboard: false };
         setDest(x, z, '응급 환자', 0xff3030);
         toast(`🚑 119 출동! ${pick(['길에서 쓰러진 시민', '자전거 사고 부상자', '계단에서 넘어진 어르신', '열사병 환자'])}이 있습니다 (빨간 기둥)`);
       } else {
         const off = (r.w || 8) / 2 + 5, x = r.x + lx / ll * off * sd, z = r.z + lz / ll * off * sd, y = g.surfaceAt(x, z, C.pos.y + 5);
         const st0 = emBase('fire', EM?.fire, x, z);
-        em = { kind: 'fire', x, z, y, t: 0, fire: 100, fx: fireFx(x, y, z) };
+        em = { kind: 'fire', x, z, y, far: hypot(C.pos.x - x, C.pos.z - z), t: 0, fire: 100, fx: fireFx(x, y, z) };
         setDest(x, z, '화재 현장', 0xff8a1a);
         toast(`🚒 화재 출동!${st0 ? ' ' + st0.n + ' 관할,' : ''} ${pick(['상가 쓰레기 더미', '주차된 오토바이', '음식점 주방 덕트', '가로수 옆 적치물'])}에 불이 났습니다 (주황 기둥)`);
       }
@@ -1994,7 +1995,7 @@ export function createCarjack(g) {
       emLine(`🚑 환자 상태 ${Math.max(0, em.hp | 0)}%  ${em.h.n} ${d | 0}m`);
       if (d < 35 && spd < 2) {
         rearOpen({ empty: true });
-        const won = 15000 + Math.round(Math.max(0, em.hp) * 150 / 100) * 100;
+        const won = Math.round(duty.worth('amb', duty.SEC.amb(em.far, em.h.d)) * (.8 + .5 * Math.max(0, em.hp) / 100) / 100) * 100; // 서둘러 보통으로 도착하면(상태 40 %쯤) 표의 값
         save.rescues = (save.rescues || 0) + 1; store(); const r = paid('amb', won, 0, save.rescues, em); dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'help' } }));
         emEnd(`🏥 ${em.h.n} 도착! 환자를 무사히 이송했습니다 +${(r?.won ?? won).toLocaleString()}원 (누적 ${save.rescues}명)`);
       } else if (em.hp <= 0) emEnd('🚑 이송이 너무 늦었습니다');
@@ -2016,7 +2017,7 @@ export function createCarjack(g) {
     } else fx.drops.count = 0;
     emLine(em.fire > 0 ? `🚒 불길 ${em.fire | 0}%  ${spray ? '물 뿌리는 중!' : d < 22 ? '차를 세우면 물을 뿌립니다' : '현장까지 ' + (d | 0) + 'm'}` : '');
     if (em.fire <= 0) {
-      const won = 20000 + Math.max(0, Math.round((90 - em.t) * 2)) * 100;
+      const won = Math.round(duty.worth('fire', duty.SEC.fire(em.far)) * (.8 + .4 * Math.max(0, 1 - em.t / 90)) / 100) * 100;
       save.fires = (save.fires || 0) + 1; store(); const r = paid('fire', won, 0, save.fires, em); dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'help' } }));
       emEnd(`🚒 화재 진압 완료! +${(r?.won ?? won).toLocaleString()}원 (누적 ${save.fires}건)`);
     } else if (em.t > 240 || d > 700) emEnd('🚒 다른 소방대가 불을 껐습니다');
