@@ -68,7 +68,7 @@ import { PASS_CITIES } from './transit-pass.js';
 import { MIN_STOPS as TOUR_MIN, MAX_STOPS as TOUR_MAX } from './tour-core.js';
 import { STAMP_R as RAIL_STAMP_R } from './rail-core.js';
 import { createWeekly, isoWeek, WEEK_REWARD } from './challenge-core.js';
-import { createFriendMail, MAIL_FRIENDS } from './friend-mail.js';
+import { createFriendMail, MAIL_DELAY_S, MAIL_FRIENDS } from './friend-mail.js';
 import { allow as toastAllow, readLevel as readToastLevel, sceneLevel, writeLevel as writeToastLevel, LEVELS as TOAST_LEVELS } from './toast-level.js';
 import { encode as saveEncode, decode as saveDecode, merge as saveMerge, applyInPlace, summary as saveSummary } from './save-code.js';
 import { compose as radioCompose, createRadioGate, TRAFFIC_R as RADIO_R, DELAY as RADIO_DELAY } from './radio-core.js';
@@ -4849,8 +4849,14 @@ body.photo-mode #view-hint{display:none}`;
   // 0.5 s 폴에서 확인(저절로 뜨는 알림이라 알림 설정을 따름: '조용히','끔'이면 숨고 J 카드에만). 명소로 가기는 J 카드 버튼(순간이동)
   const mailedPhoto = s => album.has(sceneId(s));
   function checkMail(x, z, now = Date.now()) {
+    const played = (now - mailT0) / 1e3;
+    if (played < MAIL_DELAY_S) return null;
+    const wk = isoWeek(now);
+    if (mail.last?.week === wk.key) return null;
+    // Only resolve the nearby album site once a postcard is due.
     const here = core.cityAt(x, z)?.id || null;
-    const p = mail.due(isoWeek(now), (now - mailT0) / 1e3, here, core.cities, id => !!core.saved.spots?.[id], now, scenic, mailedPhoto);
+    const p = mail.due(wk, played, here, core.cities, id => !!core.saved.spots?.[id],
+      now, scenic, mailedPhoto, sceneNear(x, z)?.city);
     if (!p) return null;
     toast?.(`💌 ${p.city} 친구의 엽서: ${p.msg} ➡️ ${p.name} (J 창에서 바로 가기)`);
     save();
