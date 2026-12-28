@@ -855,6 +855,8 @@ const owners = [
   [/^tools\/tago\//, ['regional-tago']],
   [/^scripts\/regional-gtfs\//, ['regional-gtfs']],
   [/^scripts\/lib\/text-files\.mjs$/, ['raw-inputs', 'community-oss']],
+  // The music page and its taps, on the frame that ui.css gives the phone.
+  [/^public\/(?:phone\/(?:phone\.css|music\.js)|music\/player\.js)$/, ['music-focus']],
   [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport', 'search-rank', 'search-regional-near']],
   [/^src\/(?:map-|minimap)/, ['minimap-geometry', 'minimap-landmarks']],
   [/^public\/nav\/street-/, ['street-route', 'regional-roundabouts']],
