@@ -1127,7 +1127,7 @@
     {"n":"강감찬 building","lat":37.4798729,"lon":126.9581153,"r":2,"wall":"#7c5754","style":"brick","detail":[],"estimated":["wall","style"],"area":"snu-station/nakseongdae"},
     {"n":"building -4_19/415","lat":37.4771958,"lon":126.9583783,"r":2,"wall":"#8d514f","accent":"#d4ccb4","style":"brick","detail":[],"estimated":["wall","style","accent"],"area":"snu-station/nakseongdae"},
     {"n":"태양의맛 building","lat":37.4801243,"lon":126.958461,"r":2,"wall":"#82605a","style":"stone","detail":[],"estimated":["wall","style"],"area":"snu-station/nakseongdae"},
-    {"n":"building -4_19/453","lat":37.4773571,"lon":126.9583354,"r":2,"wall":"#51745c","style":"panel","detail":[],"estimated":["wall","style"],"area":"snu-station/nakseongdae"},
+    {"n":"building -4_19/453","lat":37.4773571,"lon":126.9583354,"r":2,"wall":"#667a6c","style":"panel","detail":[],"estimated":["wall","style"],"area":"snu-station/nakseongdae"},
     {"n":"와돈 building","lat":37.479989,"lon":126.9584632,"r":2,"wall":"#a89c8c","style":"stone","detail":[],"estimated":["wall","style"],"area":"snu-station/nakseongdae"},
     {"n":"리나글로벌 building","lat":37.4774529,"lon":126.9585292,"r":2,"wall":"#b0aea8","style":"stone","detail":[],"estimated":["wall","style"],"area":"snu-station/nakseongdae"},
     {"n":"building -4_19/313","lat":37.4781187,"lon":126.9584298,"r":2,"wall":"#75564c","style":"brick","detail":[],"estimated":["wall","style"],"area":"snu-station/nakseongdae"},
