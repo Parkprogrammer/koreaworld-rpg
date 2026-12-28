@@ -15,7 +15,9 @@ export function copyStop(row) {
   if (Array.isArray(walk) && walk.length === 2 && walk.every(Number.isSafeInteger) &&
       Math.hypot(...walk) <= (key === 'gate' ? 3 : key === 'shore' ? 50 : 120)) result.push('', { [key]: walk.slice() });
   else if (typeof row[6]?.bus === 'string' && row[6].bus.length <= 32) {
-    result.push('', { bus: row[6].bus });
+    const pin = { bus: row[6].bus };
+    if (row[6].roadOnly === true) pin.roadOnly = true;
+    result.push('', pin);
   }
   return result;
 }
