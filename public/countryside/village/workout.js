@@ -58,6 +58,10 @@ function motion(m) {
   };
 }
 
+// A provider can outlive every scene. Keep its relay outside the workout
+// closure so clearing read also releases the first environment and nearby list.
+function relay(x, z, out) { this.read?.(x, z, out); }
+
 export function createWorkout(env, nearby) {
   let provider, held, closed = false;
   const mounted = m => !closed && !env.signal?.aborted && nearby.includes(m) &&
@@ -120,7 +124,7 @@ export function createWorkout(env, nearby) {
       if (closed || !interact?.register) return;
       let next = providers.get(interact);
       if (!next) {
-        next = { near(x, z, out) { this.read?.(x, z, out); } };
+        next = { near: relay };
         providers.set(interact, next);
         interact.register(next);
       }

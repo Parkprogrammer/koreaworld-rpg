@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { setImmediate as settle } from 'node:timers/promises';
 import { exercise } from '../public/countryside/village/leisure.js';
@@ -184,4 +186,5 @@ await done;
 assert.equal(effects.length, 3);
 assert(!hand.busy);
 assert.equal(providers[0].read, null);
+execFileSync(process.execPath, ['--expose-gc', fileURLToPath(new URL('./lib/workout-lifetime.mjs', import.meta.url))], { stdio: 'inherit' });
 console.log('Village exercise passed for all three machines, contact, release, cancellation and one completed effect.');
