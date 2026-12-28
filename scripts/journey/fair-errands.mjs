@@ -12,12 +12,14 @@ import { CITY_DATA } from '../../public/journey/city-data.js';
 import { createCityCore } from '../../public/journey/city-core.js';
 import { D_MAX, D_MIN, OFFER_R } from '../../public/journey/errand-core.js';
 import { REGIONS } from '../../public/journey/regional-pass/relay/directory.js';
+import { unpack } from '../../public/journey/regional-pass/outings-data.js';
 
 const file = path => new URL('../../public/' + path + '.json', import.meta.url);
 const read = path => JSON.parse(readFileSync(file(path)));
 const { origin } = read('chunks/manifest');
 const project = (lat, lon) => [(lon - origin.lon) * origin.kx, (origin.lat - lat) * origin.kz];
 const distance = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+const publicFacilities = new Set(['15013109', '15012890', '15017323']);
 
 function publicStops() {
   const stops = new Map();
@@ -38,9 +40,19 @@ function publicStops() {
       const district = region.districts.find(d => d.id === route.district);
       for (const stop of route.stops) add(region.name + ' ' + district.name, stop, true);
     }
-    for (const [, , districts, route, source] of pack('outings')) {
-      if (districts.length !== 1 || source === 'khs') continue;
-      for (const stop of route) add(region.name + ' ' + districts[0][0], stop, false);
+    const evidence = new URL('../../data/journey/outings/' + region.id + '.json', import.meta.url);
+    const records = JSON.parse(readFileSync(evidence));
+    const { routes } = unpack(region.id, pack('outings'));
+    for (const [i, route] of routes.entries()) {
+      const [id, ...refs] = records[i];
+      if (id !== route.id || refs.length !== route.stops.length) throw Error('Check sources for ' + route.id);
+      for (const [j, stop] of route.stops.entries()) {
+        const [code, ref] = refs[j];
+        if (!publicFacilities.has(code) || !ref) continue;
+        // Linked outings visit two stops in each of two districts.
+        const town = route.towns[route.theme === 'link' && j >= 2 ? 1 : 0];
+        add(region.name + ' ' + town, stop, false);
+      }
     }
   }
   return stops;

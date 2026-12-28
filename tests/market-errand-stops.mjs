@@ -18,6 +18,18 @@ const bytes = read('data/country/fair-errands');
 const targets = JSON.parse(bytes);
 assert.deepEqual(buildErrands(), targets);
 assert(gzipSync(bytes).length < 5000);
+// Verify both district positions in linked outings. A facility may also
+// appear in a later single-district pack without changing this destination.
+for (const [province, route, index, market] of [
+  ['jn', 'jn-boseong-jangheung-link', 0, 'fair/전남 보성군/보성읍/보성향토시장'],
+  ['gg', 'gg-gapyeong-namyangju-link', 2, 'fair/경기 남양주시/화도읍/마석 5일장'],
+]) {
+  const rows = JSON.parse(read('journey/regional-pass/outings/' + province));
+  const [, , towns, stops] = rows.find(([id]) => id === route);
+  const [ko, en, lat, lon] = stops[index];
+  assert(market.split('/')[1].endsWith(towns[index / 2][0]));
+  assert.deepEqual(targets[market], [...project(lat, lon).map(Math.round), ko, en]);
+}
 const prior = new Set(), served = new Set(), checked = new Set();
 const districts = rows => new Set([...rows].map(m => m.sido + ' ' + m.county.split(' ')[0]));
 const saved = {};
