@@ -144,6 +144,23 @@ try {
     const count = calls.length;
     const {routes} = await loadProvince(region.id);
     assert.deepEqual(calls.slice(count),[url]);
+    // Valid JSON can still omit a trip. A partial download must not
+    // look like a retired route and erase the saved checkpoint.
+    const complete = response;
+    const trip = {category,id:routes.at(-1).id,index:1};
+    for (const partial of [
+      rows=>complete(rows.slice(0,-1)),
+      rows=>({...complete(rows),status:206}),
+    ]) {
+      response = partial;
+      const interrupted = context({passTrip:{...trip}},false,original);
+      const restored = await connect(interrupted);
+      assert.equal(restored.active,null);
+      assert.deepEqual(interrupted.saved.passTrip,trip);
+      assert.equal(interrupted.writes,0);
+      assert.equal(interrupted.map().dest,original);
+    }
+    response = complete;
     const sources = provenance.get(region.id);
     for (const [n,r] of routes.entries()) {
       checkRoute(region,r,sources[n]);

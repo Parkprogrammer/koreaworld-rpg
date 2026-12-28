@@ -40,15 +40,18 @@ export async function connect(ctx) {
     else ready = await restore(pass,trip,sections,extend,{signal:ctx.signal,valid:current});
   }
 
-  async function restoreOuting(trip,valid) {
+  async function restoreOuting(trip,valid,signal=ctx.signal) {
+    const {category,id,index} = trip;
+    const unchanged = () => valid() && !signal?.aborted && ctx.saved.passTrip===trip &&
+      trip.category===category && trip.id===id && trip.index===index;
     try {
       const {provinceFor,loadProvince} = await import('./outings-data.js');
-      if (!valid()) return;
-      const region = provinceFor(trip.id);
-      const data = region && await loadProvince(region,ctx.signal);
-      if (!valid() || ctx.saved.passTrip!==trip) return;
-      const route = data?.routes.find(r=>r.id===trip.id);
-      if (!route || !Number.isInteger(trip.index) || !pass.start('outings',route,trip.index,true)) pass.stop();
+      if (!unchanged()) return;
+      const region = provinceFor(id);
+      const data = region && await loadProvince(region,signal,id);
+      if (!unchanged()) return;
+      const route = data?.routes[0];
+      if (!route || !pass.start('outings',route,index,true)) pass.stop();
     } catch {
       // A network failure must leave this save recoverable.
     }
@@ -159,7 +162,7 @@ export async function connect(ctx) {
           const token = reset();
           action(t('‹ 여행 목록','‹ Journeys'),home);
           note(t('불러오는 중','Loading'));
-          await restoreOuting(ctx.saved.passTrip,()=>token===revision && d.open);
+          await restoreOuting(ctx.saved.passTrip,()=>token===revision && d.open,loads.begin());
           if (token===revision && d.open) home();
         });
       }
