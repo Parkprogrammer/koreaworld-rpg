@@ -729,6 +729,8 @@ const owners = [
   [/^(?:public\/sights\/index\.js|public\/props-ext\/sign-extras\.js)$/, ['sights-banpo', 'sights-hyundai-seoul', 'sights-insecthouse', 'sights-mulbit', 'sights-pedalo', 'sights-picnic', 'sights-seonyudo', 'sights-seouldal', 'sights-seoulsup', 'sights-sixtythree', 'sights-ttukseom']],
   [/^public\/nature\/(?:kit|index)\.js$/, ['nature-far-south', 'countryside-village']],
   [/^(?:public\/countryside\/[\w-]+\.js|public\/data\/country\/(?:v_[\d_-]+\.bin|index\.json)|scripts\/(?:bake-villages\.mjs|lib\/country\/)|tests\/lib\/countryside\.mjs)/, ['countryside-villages', 'countryside-village', 'countryside-yard']],
+  // Open grounds outside Seoul: pitches, playgrounds, golf courses, walls and fences.
+  [/^(?:public\/grounds\/[\w-]+\.js|public\/data\/grounds\/index\.json|data\/grounds\/.+|scripts\/(?:fetch-overture-grounds\.py|lib\/grounds\/[\w-]+\.mjs)|public\/countryside\/hill\/frame\.js)$/, ['grounds-shared']],
   [/^public\/countryside\/village\//, ['countryside-village']],
   [/^public\/countryside\/yard\//, ['countryside-yard']],
   [/^public\/countryside\/field\//, ['countryside-field']],
