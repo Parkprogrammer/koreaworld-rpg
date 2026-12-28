@@ -1,6 +1,6 @@
 # Open grounds outside Seoul / 서울 밖 야외 시설
 
-Pitches, running tracks, playgrounds, golf courses, walls and fences outside 13 km round Seoul City Hall and south of the border, from [Overture Maps](https://overturemaps.org) release 2026-12-16.0 (OpenStreetMap contributors, ODbL 1.0).
+Pitches, running tracks, playgrounds, golf courses, walls and fences, building sites, allotments and nurseries, quarries and landfills, masts, driving schools, dog parks and small standing things outside 13 km round Seoul City Hall and south of the border, from [Overture Maps](https://overturemaps.org) release 2026-12-16.0 (OpenStreetMap contributors, ODbL 1.0).
 서울시청 13 km 밖, 휴전선 남쪽의 경기장, 달리기 트랙, 놀이터, 골프장, 담장과 울타리입니다. 출처는 Overture Maps 2026-12-16.0 (OpenStreetMap 기여자, ODbL 1.0)입니다.
 
 | File | Rows | Read by |
@@ -9,12 +9,19 @@ Pitches, running tracks, playgrounds, golf courses, walls and fences outside 13 
 | `playgrounds.json.gz` | 8,545 | `scripts/bake-grounds-playgrounds.mjs` |
 | `golf.json.gz` | 8,220 | `scripts/bake-grounds-golf.mjs`, `scripts/paint-golf-ground.mjs` |
 | `barriers.json.gz`, `barrier-areas.json` | 18,178 | `scripts/bake-grounds-barriers.mjs` |
+| `construction.json.gz` | 2,578 | `scripts/bake-grounds-construction.mjs`, `scripts/paint-construction-ground.mjs` |
+| `plots.json.gz` | 5,020 | `scripts/bake-grounds-plots.mjs` |
+| `pits.json.gz` | 573 | `scripts/bake-grounds-pits.mjs` |
+| `yards.json.gz` | 125 | `scripts/bake-grounds-training.mjs` |
+| `masts.json.gz` | 3,933 | `scripts/bake-grounds-masts.mjs` |
+| `standing.json.gz`, `standing-ways.json.gz` | 20,049 | `scripts/bake-grounds-standing.mjs` |
+| `relief.json.gz` | heights under quarries, landfills and driving schools | `scripts/bake-grounds-pits.mjs`, `scripts/bake-grounds-training.mjs` |
 
 ## Rebuild / 다시 만들기
 
-1. `python3 scripts/fetch-overture-grounds.py` and `python3 scripts/fetch-overture-barrier-areas.py` read the release from its public bucket.
-2. Bake pitches, playgrounds and golf, in any order, then barriers: they stay off pitches and playgrounds that have a fence. / 경기장, 놀이터, 골프장을 먼저, 담장을 마지막에 만듭니다.
-3. `node scripts/paint-golf-ground.mjs`, then `node scripts/paint-pitch-ground.mjs`, write fairways, rough and the ground under pitches and playgrounds into `public/korea/sg_*.bin`, so that no tree of the woods stands there. Run them again after `scripts/build-korea-school-grounds.py`, which writes the same files. / 학교 운동장 자료를 다시 만든 뒤에는 이 두 명령도 다시 실행합니다.
+1. `python3 scripts/fetch-overture-grounds.py` and `python3 scripts/fetch-overture-barrier-areas.py` read the release from its public bucket. `scripts/fetch-overture-standing-ways.py` adds the ways beside standing things, `node scripts/fetch-grounds-relief.mjs` the heights, from the public Terrarium tiles that the game uses too.
+2. Bake pitches, playgrounds and golf, in any order, then barriers: they stay off pitches and playgrounds that have a fence. After them building sites, plots, pits, training grounds and masts, and standing things last. / 경기장, 놀이터, 골프장을 먼저, 그다음 담장, 이어서 공사장, 텃밭, 채석장, 교습장, 탑, 마지막에 서 있는 시설을 만듭니다.
+3. `node scripts/paint-golf-ground.mjs`, then `node scripts/paint-pitch-ground.mjs` and `node scripts/paint-construction-ground.mjs`, write fairways, rough, the ground under pitches and playgrounds and the bare earth of building sites into `public/korea/sg_*.bin`, so that no tree of the woods stands there. Run them again after `scripts/build-korea-school-grounds.py`, which writes the same files. / 학교 운동장 자료를 다시 만든 뒤에는 이 세 명령도 다시 실행합니다.
 
 Every bake has `--check`, which only compares with what is written. / 모든 명령은 `--check`로 저장된 파일과 비교만 할 수 있습니다.
 
