@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process';
 import * as THREE from 'three';
 import { cgcFloorAt, cgcShape, buildCgcMeshes, setCheonggyeData } from '../src/cheonggyecheon.js';
 import { readStreams, loadStreams } from '../scripts/lib/streams.mjs';
-import { at, solids, plants, barriers, pathAt, PIECE, RANGE, NEAR } from '../public/props-ext/cheonggye-stream.js';
+import { at, CAP, solids, plants, barriers, pathAt, PIECE, RANGE, NEAR } from '../public/props-ext/cheonggye-stream.js';
+import { fold, reeds } from '../public/props-ext/brook-mesh.js';
 import { streamWalks } from '../public/npc/stream-walks.js';
 
 for (const s of ['grade-seongbukcheon', 'build-seongbukcheon']) { const r = spawnSync(process.execPath, [`scripts/${s}.mjs`, '--check'], { encoding: 'utf8' }); assert.equal(r.status, 0, s + ' ' + r.stdout + r.stderr); }
@@ -38,5 +39,13 @@ for (const d of B.street.deck) { const i = Math.round(d[0] / st); for (let k = 2
 // close up
 let most = 0; for (let s = RANGE; s < N * st - RANGE; s += 25) { let t = 0; for (let k = Math.floor((s - RANGE) / PIECE); k <= Math.floor((s + RANGE) / PIECE); k++) t += solids(C, k, Math.abs((k + .5) * PIECE - s) > NEAR).idx.length / 3; most = Math.max(most, t); }
 assert.ok(most < 13300, most + ' triangles of stone near one viewer'); assert.ok(plants(C, 200).length > 20);
+// what the game draws of it: two meshes, under 20,000 triangles beside it and a third of that from afar
+const tub = fold(THREE, brook, st); tub.set(0, [], -1); const bare = tub.triangles; assert.ok(bare < 8000, bare + ' triangles from afar'); let drawn = 0;
+for (let s = RANGE; s < N * st - RANGE; s += 45) {
+  const list = [], P = []; for (let k = Math.floor((s - RANGE) / PIECE); k <= Math.floor((s + RANGE) / PIECE); k++) { const away = Math.abs((k + .5) * PIECE - s); list.push(solids(C, k, away > NEAR)); for (const p of plants(C, k)) if (away < RANGE * .5 || p[8] < .6) P.push([away, p]); }
+  P.sort((p, r) => p[1][8] * (.35 + p[0] / RANGE) - r[1][8] * (.35 + r[0] / RANGE)); tub.set(s, [...list, reeds(P.slice(0, CAP), RANGE)]); drawn = Math.max(drawn, tub.triangles);
+  for (const m of brook.children) { const g = m.geometry, n = g.attributes.position.count; for (let i = 0; i < g.drawRange.count; i++) assert.ok(g.index.array[i] < n); }
+}
+assert.ok(drawn < 20000, drawn + ' triangles beside it');
 const walk = []; for (let x = 4; x < 10; x++) for (let z = -7; z < 0; z++) walk.push(...streamWalks(B, x, z)); assert.ok(walk.reduce((t, w) => t + w.pts.length, 0) * st > 3300, 'people stroll along it');
-console.log(`seongbukcheon: PASS (${((N - 1) * st / 1000).toFixed(2)} km, ${B.street.deck.length / 2} bridges, ${tris} triangles in 2 draws, ${most} near a viewer, floor query ${(() => { const t = performance.now(); for (let k = 0; k < 2e5; k++) cgcFloorAt(4400 + k % 7, -900 - k % 90); return ((performance.now() - t) / 200).toFixed(2); })()} us)`);
+console.log(`seongbukcheon: PASS (${((N - 1) * st / 1000).toFixed(2)} km, ${B.street.deck.length / 2} bridges, ${tris} triangles in 2 draws, ${bare} from afar, at most ${drawn} beside it, floor query ${(() => { const t = performance.now(); for (let k = 0; k < 2e5; k++) cgcFloorAt(4400 + k % 7, -900 - k % 90); return ((performance.now() - t) / 200).toFixed(2); })()} us)`);

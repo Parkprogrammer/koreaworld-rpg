@@ -11,6 +11,7 @@
 // The street above the walls (railing gaps at the bridges, railings along the decks, cycle tracks): data/cheonggye-track.json, made by
 //   scripts/lib/cheonggye-street.mjs. The place of the tracks is surveyed; their colour, lines and symbols are estimates.
 // Textures: scripts/textures/build-cheonggye.mjs (drawn, no photographs). Loaded by sign-extras.js, follows the player by itself.
+import { fold, reeds } from './brook-mesh.js';
 import { bareAt, foliageAt } from '../lib/tree-season.js';
 const { floor, min, max, sin, cos, abs, hypot, PI, round } = Math;
 
@@ -266,6 +267,15 @@ const WATER = `#include <color_fragment>
   cgFres=.02+.98*pow(1.-nv,5.);
   totalCg=cgWall*vec3(1.,.66,.36)*uCgNight*4.*exp(-lamp*lamp*.26)*exp(-abs(y-.35)*.95)*cgFres*(1.-foam);
 }`;
+// Seongbukcheon: reeds are part of the stone mesh (brook-mesh.js), kind 9, uv in the plant sheet, red the shade
+const REEDS = `else if(cgK>8.5){
+    vec4 q=texture2D(tCgPlant,cgP.xy);float soft=max(fwidth(cgP.x)*576.,fwidth(cgP.y)*288.);
+    if(q.a*(1.+.22*clamp(soft-1.,0.,5.))<.42)discard;
+    float l=dot(q.rgb,vec3(.3,.6,.1));
+    c=mix(q.rgb*.66,vec3(.3,.52,.12)*(.12+l*1.15),uCgGreen*(1.-smoothstep(.42,.6,l)*.85))*vColor.r*1.275*mix(.42,1.,smoothstep(0.,.45,cgP.y));
+    cgRough=.95;cgTilt=vec3(0.);cgGlow=c*vec3(1.,.66,.36)*uCgNight*.2;
+  }
+  else{ // dressed stone`;
 const G = () => globalThis.__game;
 // out of sight before? metres to the middle of the stream, metres of the eye above the ground
 export const outOfSight = (was, d, up) => was ? d > 165 && up < 14 : d > 195 && up < 8;
@@ -273,14 +283,15 @@ export const outOfSight = (was, d, up) => was ? d > 165 && up < 14 : d > 195 && 
 export function skins(THREE, C, U) {
   const swap = (s, list, k) => { for (const [a, b] of list) s[k] = s[k].replace(a, b); };
   const vert = c => [VERT[0], ['#include <begin_vertex>', VERT[1][1] + `\ncgP=vec3(uv,0.);${c}`]];
-  const { mat, flow } = C;
+  const { mat, flow } = C, brook = !!C.at, stone = brook ? STONE.replace('else{ // dressed stone', REEDS).replace('cgK>6.5&&cgK<7.5?0.:1.', 'cgK>6.5&&cgK<7.5||cgK>8.5?0.:1.') : STONE;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
-    swap(s, vert(''), 'vertexShader');
-    swap(s, [['#include <common>', '#include <common>\n' + HEAD + PROC], ['#include <color_fragment>', STONE], ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=cgRough;'], ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=cgMetal;'],
-      ['#include <normal_fragment_maps>', TILT], ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=cgGlow;']], 'fragmentShader');
+    swap(s, vert(brook ? 'if(color.a*12.75>8.5){float sw=(sin(uCgTime*1.4+position.x*.31+position.z*.23)+.45*sin(uCgTime*3.3+position.x*1.9))*.1*uv.y*uv.y;transformed.x+=sw;transformed.z+=sw*.6;}' : ''), 'vertexShader');
+    if (brook) swap(s, [['#include <common>', '#include <common>\nuniform float uCgTime;']], 'vertexShader');
+    swap(s, [['#include <common>', '#include <common>\n' + HEAD + PROC + (brook ? 'uniform sampler2D tCgPlant;\n' : '')], ['#include <color_fragment>', stone], ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=cgRough;'], ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=cgMetal;'],
+      ['#include <normal_fragment_maps>', brook ? TILT.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(cgK>8.5)normal*=faceDirection;') : TILT], ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=cgGlow;']], 'fragmentShader');
   };
-  mat.customProgramCacheKey = () => 'cgc-stone-2';
+  mat.customProgramCacheKey = () => brook ? 'cgc-stone-brook-1' : 'cgc-stone-2';
   flow.color.setRGB(1, 1, 1); flow.vertexColors = true; flow.roughness = .07; flow.name = 'stream-water';
   flow.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
@@ -519,7 +530,9 @@ export function createCheonggyeStream({ THREE: T0 }, scene, name = 'cheonggyeche
     if (channel) channel.visible = !sunk; if (main) for (const o of scene.children) if (LANTERNS.test(o.name)) o.layers.mask = sunk ? 0 : 1;
   };
   const nearest = (x, z) => { const S = C.D.s; let b = -1, d = 1e18; for (let i = 0; i < S.length; i += 2) { const e = (S[i][0] - x) ** 2 + (S[i][1] - z) ** 2; if (e < d) { d = e; b = i; } } return [b * C.D.step, Math.sqrt(d)]; };
+  let tub = null, bare = true, dressed = false; // Seongbukcheon: one mesh for walls, stones and reeds (brook-mesh.js)
   function make(atlas) {
+    if (tub) { U.tCgPlant = { value: atlas }; dressed = true; return; }
     body = new T0.Mesh(new T0.BufferGeometry(), C.mat); body.name = 'cgc-solids-levels'; body.receiveShadow = true; body.visible = false; body.raycast = () => {}; scene.add(body);
     // three crossed cards; normals lean up so a clump is lit as one soft mass
     const p = [], n = [], uv = [], idx = [];
@@ -550,6 +563,12 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
       if (!plant.has(k)) { plant.set(k, plants(C, k)); yield; }
     }
     if (piersOf(C).some(p => abs(p - s) < 700)) { const v = old ||= piers(C); nv += v.n; ni += v.idx.length; list.push(v); }
+    if (tub) {
+      const all = []; for (let k = a; k <= b; k++) { const away = abs((k + .5) * PIECE - s); for (const p of plant.get(k)) if (away < RANGE * .5 || p[8] < .6) all.push([away, p]); }
+      all.sort((p, r) => p[1][8] * (.35 + p[0] / RANGE) - r[1][8] * (.35 + r[0] / RANGE)); yield;
+      const R = reeds(all.slice(0, CAP), RANGE); yield;
+      tub.set(s, [...list, R]); bare = false; api.stats = { triangles: tub.triangles, plants: min(CAP, all.length), solids: ni / 3 }; return;
+    }
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uv = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let o = 0, q = 0;
     for (const v of list) { pos.set(v.pos, o * 3); uv.set(v.uv, o * 2); col.set(v.col, o * 4); for (let i = 0; i < v.n; i++) for (let c = 0; c < 3; c++) nor[(o + i) * 4 + c] = v.nor[i * 3 + c] * 127; for (let i = 0; i < v.idx.length; i++) idx[q++] = v.idx[i] + o; o += v.n; }
     yield;
@@ -563,24 +582,25 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
     leaves.count = n; leaves.visible = n > 0; leaves.instanceMatrix.needsUpdate = leaves.instanceColor.needsUpdate = true;
     api.stats = { triangles: ni / 3 + n * 12, plants: n, solids: ni / 3 };
   }
+  const strip = () => { if (tub && !bare) { job = null; tub.set(0, [], -1); bare = true; } }; // nobody near: walls and water in long pieces
   const pump = () => { if (dead || !job) return; const t = performance.now(); while (performance.now() - t < 2) if (job.next().done) { job = null; return; } setTimeout(pump, 16); };
   const api = {
-    stats: null, get ready() { return !!body && !job; }, get pictures() { return art === 2; },
+    stats: null, get ready() { return (!!body || dressed) && !job; }, get pictures() { return art === 2; },
     update() {
       const g = G(), eye = g?.camera?.position || g?.st?.pos; if (dead || !eye) return;
-      if (!C) { channel = scene.getObjectByName?.(name); C = channel?.userData.cgc; if (C && !main) C.street = C.D.street; else if (C && street) C.street = street; } if (!C) return;
+      if (!C) { channel = scene.getObjectByName?.(name); C = channel?.userData.cgc; if (C && !main) C.street = C.D.street; else if (C && street) C.street = street; if (C && !main) { tub = fold(T0, channel, C.D.step); tub.set(0, [], -1); } } if (!C) return;
       if (C.night) U.uCgNight = C.night; if (C.time) U.uCgTime = C.time;
       const [s, d] = nearest(eye.x, eye.z); sink(d, eye);
       // the player's own place counts for what stops a body, the camera's for what is drawn
       const p = g.st?.pos || eye, [ps, pd] = nearest(p.x, p.z); if (pd < 60) enclose(ps, g.streamer?.collider); else if (fence.length) unfence();
-      if (d > 700) { if (lane) lane.visible = false; if (body) body.visible = leaves.visible = false; atS = NaN; return; }
+      if (d > 700) { if (lane) lane.visible = false; if (body) body.visible = leaves.visible = false; atS = NaN; strip(); return; }
       if (!asked) { asked = true; blank = new T0.Texture(Object.assign(document.createElement('canvas'), { width: 1, height: 1 })); blank.needsUpdate = true; U.tCgArt.value = blank; Promise.all([picture('cheonggye_detail'), picture('cheonggye_plants', true)]).then(([t, a]) => { if (dead) return; U.tCg.value = t; skins(T0, C, U); make(a); }, e => console.warn('[cheonggye-stream]', e?.message || e)); return; }
       const now = g.news?.now?.() ?? Date.now(); U.uCgGreen.value = bareAt(now, 37.57) ? 0 : 1 - .75 * foliageAt(now, 37.57);
       U.uCgWet.value = g.weather?.wet || 0; U.uCgSnow.value = g.weather?.snowCover || 0;
       if (main) pave(d, s);
-      if (!body) return;
+      if (!body && !dressed) return;
       if (main) mural(s);
-      if (d > 160 || scene.userData.underRoof) { body.visible = leaves.visible = false; atS = NaN; return; }
+      if (d > 160 || scene.userData.underRoof) { if (body) body.visible = leaves.visible = false; atS = NaN; strip(); return; }
       if (!job && !(abs(s - atS) < MOVE)) { atS = s; job = rebuild(s); pump(); }
     },
     dispose() { dead = true; clearInterval(timer); for (const m of [body, leaves]) if (m) { m.removeFromParent(); m.geometry.dispose(); if (m === leaves) m.material.dispose(); } if (lane) { lane.removeFromParent(); lane.geometry.dispose(); } paint?.dispose(); for (const u of [U.tCg, U.tCgArt]) if (u.value && u.value !== blank) give(u.value); blank?.dispose(); unfence(); },
