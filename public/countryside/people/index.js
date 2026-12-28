@@ -31,6 +31,13 @@ export function createCountryPeople(env, scene, spots) {
   const stats = { crews: 0, people: 0, drawn: 0, triangles: 0, ms: 0 };
   const near = createCrews(env, spots);
   const crews = new Map(); // key -> { plan, state, members, work }
+  // A scheduled or settling crew holds its place until the actual departure,
+  // even when the clock has advanced inside the 45 m quiet zone.
+  const occupied = key => {
+    const c = crews.get(key);
+    return !!(c?.members.length || c?.work);
+  };
+  env.villageOccupied = occupied;
   let drawing = prepare(); // the shapes, until all of them are made
   let mesh = null;
   let uniforms = null;
@@ -194,6 +201,7 @@ export function createCountryPeople(env, scene, spots) {
       rest.stop();
       hide();
       crews.clear();
+      if (env.villageOccupied === occupied) delete env.villageOccupied;
       if (!mesh) return;
       mesh.geometry.dispose();
       mesh.material.dispose();
