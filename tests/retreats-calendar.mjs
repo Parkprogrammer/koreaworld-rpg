@@ -1,4 +1,5 @@
 // When a recreational forest is shut, what it costs, who camps in which night, when a foot bath runs and when steam is seen over it.
+import { sites } from '../public/retreats/theme.js';
 import assert from 'node:assert/strict';
 import { bathOpen, boothOpen, doing, feeToday, momentOf, share, shut, taken } from '../public/retreats/calendar.js';
 import { callers } from '../public/retreats/live/voices.js';
@@ -66,4 +67,56 @@ assert.deepEqual(callers({ day: 150, dark: false, rain: false, hour: 12 }), []);
 assert.deepEqual(callers({ day: 150, dark: true, rain: true, hour: 23 }), []);
 assert(callers({ day: 150, dark: true, rain: false, hour: 23 }).includes('scops'));
 assert(!callers({ day: 20, dark: true, rain: false, hour: 23 }).includes('scops'), 'the scops owl calls from April to September');
+
+// Follow the game day without moving or changing the hour. The visitor
+// layer must see the same pieces and calendar as the static geometry.
+{
+  const forest = { ...national, kind: 'forest' };
+  const spring = { ...dongnae, foot: true, kind: 'spring' };
+  const camp = { kind: 'camp', months: [7, 8] };
+  const piece = (role, place, x) => ({ role, place, x, z: 0, r: 1, seed: x });
+  const pieces = [piece('board', forest, 0), piece('booth', forest, 1),
+    piece('bath', spring, 2), piece('board', spring, 3), piece('play', camp, 4),
+    ...Array.from({ length: 50 }, (_, i) => piece('pitch', camp, i + 5))];
+  let seen, weather;
+  const data = { places: { near: () => [{ pieces }] }, live: {
+    tick(near, x, z, env, snapshot) {
+      seen = near.flatMap(p => p.pieces.map(q => q.state));
+      weather = snapshot;
+    },
+  } };
+  const previous = globalThis.__game;
+  globalThis.__game = { scene: {} };
+  try {
+    const visit = day => {
+      const env = { dayMs: Date.parse(day), hour: 16 };
+      const rows = sites(data, 0, 0, 100, env);
+      assert.deepEqual(seen, rows.map(row => row.state));
+      assert(rows.every(row => row.moment === weather.moment));
+      assert.equal(weather.moment.now, env.dayMs);
+      return rows;
+    };
+    const tue = visit('2026-10-13');
+    assert.deepEqual(seen.slice(0, 5), ['1000 closed', '', '', '', '']);
+    const wed = visit('2026-10-14');
+    assert.deepEqual(seen.slice(0, 5), ['1000', 'open', 'open', 'open', '']);
+    assert.equal(wed[0].was, tue[0].k);
+    assert.equal(visit('2026-10-14')[0].k, wed[0].k);
+    visit('2026-08-08');
+    assert.equal(seen[4], 'filled');
+    assert(seen.slice(5).some(Boolean));
+    assert.equal(weather.air.celsius, 26);
+    visit('2026-12-27');
+    assert.equal(seen[0], '0');
+    assert(!seen.slice(4).some(Boolean));
+    assert.equal(weather.air.celsius, 0);
+    data.places.near = () => [];
+    assert.deepEqual(sites(data, 0, 0, 100, {}), []);
+    assert.deepEqual(seen, []);
+  } finally {
+    if (previous === undefined) delete globalThis.__game;
+    else globalThis.__game = previous;
+  }
+}
+
 console.log('retreats calendar: day off, fees, nights, foot baths, steam and owls [OK]');
