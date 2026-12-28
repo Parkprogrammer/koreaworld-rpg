@@ -278,10 +278,14 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(!arrival && z< -16.8 && Math.abs(x)<1.05 && !run && open){
       leavingHall=false;
       claimTag=undefined;
+      if(!t.hub && !checkIn.validate(service,toast)){
+        [p.x,p.z]=point(t,t.door,-11);
+        st.vy=0;
+        return field.y+sill;
+      }
       // The stand ticks its clock in place. Only take a private snapshot
       // when the passenger crosses the barrier, even after a long wait.
       run={...service};
-      if(!t.hub)checkIn.validate(run,toast);
     }
     if(pilot && !cabin(st))cancelPilot();
     if(z> -16.7){
