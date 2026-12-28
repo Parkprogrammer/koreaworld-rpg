@@ -188,7 +188,10 @@ export function createNpcManager(
       cls(tickerEl, 'show', 0);
     }
   }
+  // Outside Seoul public workers get a real public building as their workplace (npc/civic-work.js, fetched with the first provincial pool)
+  const civicWork = pool => { import('./civic-work.js').then(m => m.upgrade(pool, manifest.origin)).catch(() => {}); };
   const regCit = createRegionalCitizens({ hash: hashString, trait: npkTrait, T: () => T });
+  regCit.onPool = civicWork;
   let dens = null, sim = null, T, ui, rainShock = false, speedMult = 1, simClockH = null, socClk = 0, socAcc = 0, evAcc = 0, modeLbl = '', bubCd = 0, bubU = '', quietMode = true;
 
   let lastLow = false;
@@ -251,6 +254,7 @@ export function createNpcManager(
     const { directory } = await import('./national-citizens.js');
     const n = (await directory()).resolve(u, restOn);
     applyDay(n);
+    if (n) civicWork([n]);
     return n;
   }
   const bump = n => { unread = open ? 0 : min(99, unread + n); const b = D.getElementById(NID[1]); if (b && ui) b.textContent = fmtTpl(ui.rd.hud[+!!unread], [unread]); };
@@ -472,7 +476,15 @@ export function createNpcManager(
   }
 
   const minDist = (pts, x, z) => { let b = 1e9; for (const p of pts) b = min(b, d2(p[0], p[1], x, z)); return b; };
-  const swA = (x, z, d = 1) => coll.sidewalkAt?.(x, z, d) ?? -1e9, rfA = (x, z) => { const r = coll.roofAt(x, z, 1 / 0); return r > -1e8 ? coll.roofAt(x, z, 1 / 0, .6, heightAt(x, z) + 3) : r; }, /* people walk below a building over a street */ hRd = (x, z) => coll.hasRoad?.(x, z);
+  const swA = (x, z, d = 1) => coll.sidewalkAt?.(x, z, d) ?? -1e9, rfA = (x, z) => { const r = coll.roofAt(x, z, 1 / 0); return r > -1e8 ? coll.roofAt(x, z, 1 / 0, .6, heightAt(x, z) + 3) : r; }, /* people walk below a building over a street */ hRd = (x, z) => coll.hasRoad?.(x, z) || beachTile(x, z);
+  // A seafront tile can have a mapped walk and buildings but no road
+  // triangles. Use its live collider list as the tile identity in that
+  // case, so the sidewalk queue still invalidates on stream-out.
+  let beachKeys;
+  function beachTile(x, z) {
+    const key = beachKeys?.get(x * 65536 + z);
+    return key ? coll.byChunk?.get(key) : null;
+  }
   // Only tagged streets, during graph assembly. Allow the ordinary curb,
   // or a clear underpass (0.23 m curb + 2.09 m headroom + 1.38 m deck).
   // Check low stairs on chains and joins even before the park loads.
@@ -1721,7 +1733,8 @@ export function createNpcManager(
         if (slot < 0) continue;
       } else {
         if (low && cr.length >= 7) break;
-        if (cr.length >= CROWD_MAX + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break;
+        // a stall never stands without its seller, also where a regional market street is over the usual number
+        if (cr.length >= (e.i.startsWith('vd:street') ? max(crMax, CROWD_MAX) : CROWD_MAX) + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break;
         // One id is one person. A second entry with the same id found the first one's citizen below and listed it again
         if (keptCr.has(e.i)) continue;
       }
@@ -2622,7 +2635,8 @@ export function createNpcManager(
   // are drawn under this group while it is visible. It must be detached
   // before the disposable station is traversed.
   let metroGroup;
-  function metroGuests(dt, records, pos) {
+  // hall: the scene other players stand in there (online/univ-online.js). Their bodies are drawn with these people
+  function metroGuests(dt, records, pos, hall = null) {
     if (!ready || disposed || !citizens.length) return;
     if (!metroGroup) {
       metroGroup = new THREE.Group();
@@ -2636,6 +2650,7 @@ export function createNpcManager(
     uT.value = performance.now() / 1e3 % 1e4;
     dressForWeather();
     camera?.updateMatrixWorld();
+    if (nearAv) { nearAv.lobby = metroGroup; nearAv.beside = hall; }
     drawNear(dt, indoor, pos, null, records);
     finishDraw();
     return metroGroup;
@@ -2643,6 +2658,7 @@ export function createNpcManager(
   function endMetro() {
     if (!metroGroup) return;
     room?.end();
+    if (nearAv) nearAv.lobby = nearAv.beside = null;
     nearAv?.hideAll();
     metroGroup.removeFromParent();
     metroGroup = null;
@@ -3930,7 +3946,14 @@ export function createNpcManager(
         pedL = m.pedLines && manifest?.origin ? [...m.pedLines(cf?.w, manifest.origin), ...m.pedLines(cfm?.w, manifest.origin), ...m.pedLines(cfm?.wMore, manifest.origin), ...gWalks] : null;
         // [BLDG-B] the walkway on top of the city walls (props-ext/wall-walks.json, regional-crowd.js wallLines)
         wallL = m.wallLines ? m.wallLines(wwj) : null;
+        beachKeys = new Map();
+        for (const line of promL) if (line.beach) for (const [x,z] of line.P) {
+          const tx = floor(x / CS), tz = floor(z / CS), id = tx * 65536 + tz;
+          if (!beachKeys.has(id)) beachKeys.set(id, tx + ',' + tz);
+        }
         promM = m; sidewalks.clear(); lastKey = '';
+        // the sand of the other beaches outside Seoul (data/country/beaches.json)
+        import('../beaches/walk-lines.js').then(w => w.load()).then(L => { if (!disposed) { promL.push(...L); sidewalks.clear(); lastKey = ''; } }, () => {});
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; import('../journey/metro-times.js').then(t => { regMet.times = t.entranceFlow; }, () => {}); /* real hours and headways of provincial stations */ regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.(regRide) || null;
       regRide.onBoard = seatBook(m).board; regRide.onAlight = busSeats.alight;
