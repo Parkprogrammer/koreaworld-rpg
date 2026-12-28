@@ -3,7 +3,7 @@ import { mount } from '../public/journey/islands/index.js';
 import { departureBoard } from '../public/journey/islands/port-board.js';
 import { optionsFor, matches } from '../public/journey/islands/atlas.js';
 import { piers } from '../public/journey/islands/piers.js';
-import { itineraries } from '../public/journey/islands/network.js';
+import { distance, itineraries } from '../public/journey/islands/network.js';
 import { openBook, readBook, KEY } from '../public/journey/islands/log.js';
 import {
   validPlan, remaining, prepare, dayReturn, nearby, displayTime, counterLocation,
@@ -213,5 +213,28 @@ button('다음 미방문 섬으로')();
 assert.equal(selected()[0], 'wando');
 assert.ok(piers[selected()[1]].island);
 assert.equal(book('visitor').current().plan, null);
+// Independent points on the two public approaches to ferry-seongsanpo,
+// not derived from piers. A return should bring the citizen back to the
+// building used on the way out, not to the old roadside meeting point.
+for (const [to, lon, lat] of [
+  ['udo', 126.934893, 33.472737],  // east entrance
+  ['udo2', 126.934178, 33.472731], // dome
+]) {
+  actor = 'seong-' + to;
+  pos = { lat, lon };
+  const start = stamps.length;
+  show({ intent: { from: 'seong', to } });
+  await button('승선 후 빠른 이동 → ' + piers[to].name)();
+  assert.equal(book(actor).current().trip.to, to);
+  show();
+  button('하선하고 방문 기록')();
+  button('온 길로 돌아가기 → 제주 성산항')();
+  await button('승선 후 빠른 이동 → 제주 성산항')();
+  assert.ok(distance(pos, { lat, lon }) < 80, 'return to the terminal forecourt');
+  show();
+  button('하선하고 방문 기록')();
+  assert.equal(book(actor).current().trip, null);
+  assert.deepEqual(stamps.slice(start).map(row => row[2]), ['seong', to]);
+}
 dispose();
 console.log('Island transfer, counter navigation and interruption checks passed');

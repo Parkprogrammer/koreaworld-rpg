@@ -31,7 +31,9 @@ export const piers = {
   jeo: port('울릉도 저동항', 37.496255, 130.909715, 15500, 'fish'),
   jeju: port('제주항', 33.518724, 126.535833, 52000, 'fruit'),
   chuja: port('추자도 신양항', 33.939409, 126.323526, 6700, 'fish'),
-  seong: port('제주 성산항', 33.470367, 126.930074, 17500, 'fruit'),
+  // ferry-seongsanpo south forecourt, 0.8 m past the access road end to
+  // clear turning cars. Udo waiting hall: Visit Jeju CNTS_000000000022377.
+  seong: port('제주 성산항', 33.472708, 126.935001, 17500, 'fruit'),
   udo: port('우도 천진항', 33.492745, 126.951908, 3700),
   udo2: port('우도 하우목동항', 33.507343, 126.942658, 3700),
 };
