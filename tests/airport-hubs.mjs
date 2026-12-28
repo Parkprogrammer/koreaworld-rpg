@@ -126,6 +126,34 @@ function journey(f, t) {
   assert.equal(gate.block(st, 'airliner', toast), true, 'no aircraft called indoors');
   tick(); assert.equal(w.next.key, 'kiosk');
   const map = indoorPlan({ pos: p, ...st }, null) || hub.map(st, 300); assert.ok(map.floors.length && map.marks.length && map.label === '도착층', name + ' floor plan');
+  // Passengers placed together share a candidate scan. Even an empty
+  // floor is scanned once, but it must not poison the next placement.
+  {
+    const way = hub.view(h).way, cells = way.cells, at = w.at;
+    let reads = 0, floor = cells;
+    Object.defineProperty(way, 'cells', {configurable:true, get() { reads++; return floor; }});
+    const moving = () => hub.visitors().filter(r => /\/w\d+$/.test(r.id));
+    const expected = cells.filter(c => c.i != null && c.near.length > 5 && Math.abs(c.y-at.y) < 1 &&
+      Math.hypot(c.d-at.d,c.k-at.k) < 55 && Math.hypot(c.d-at.d,c.k-at.k) > 14);
+    const walkers = moving();
+    assert.equal(reads, 1, name + ' one initial passenger search');
+    assert.equal(walkers.length, 9);
+    walkers.forEach((r,i) => {
+      const cell = expected[(i*97 + Math.floor(clock.now()/1000*7)) % expected.length];
+      assert.deepEqual([r.x,r.z], h.world(cell.d,cell.k));
+    });
+    moving();
+    assert.equal(reads, 1, name + ' no scan for settled walkers');
+    floor = [];
+    w.place(at.d, at.k, UPPER);
+    assert.equal(moving().length, 0);
+    assert.equal(reads, 2, name + ' one empty floor search');
+    floor = cells;
+    w.place(at.d, at.k, at.y);
+    assert.equal(moving().length, 9);
+    assert.equal(reads, 3, name + ' retry on return');
+    Object.defineProperty(way, 'cells', {value:cells, writable:true});
+  }
   // Nobody gets past the first reader without a pass.
   const hall = P.clear[0], lane = (hall.lanes >> 1) - (hall.lanes - 1) / 2, s = lane * 5.4 + 1.25;
   w.place(...hall.f.to(s, -1), UPPER); for (let i = 0; i < 40; i++) toward(...hall.f.to(s, 6)); assert.ok(hall.f.from(w.at.d, w.at.k)[1] < 1.76 && heard('탑승권이 없습니다'), name + ' no pass, no entry');
