@@ -143,49 +143,52 @@ sites['daejeon-government-complex'] = async () => {
 
 // Arts centre: a round glass foyer under a great tiled roof shaped like the hull of a ship, the stage tower turned 45 degrees at its north-west corner, low stone blocks around, broad steps.
 sites['arts-daejeon-center'] = async () => {
+  const { front, paving, finishStage } = await import('../../lib/daejeon-stage.mjs');
   const b = createHeritageBuilder({ seed: 31, emissive: [.86, .66, .4], waterOpts: { rough: .12, metal: .3 } });
+  const detail = createHeritageBuilder({seed:31});
   const wall = '#c4b8a3', shade = '#9c917f', white = '#e9e9e5', glass = '#465e69', roof = '#857b6c', Y = 24;
-  const P = [[-43, 56.4], [-41.3, 45.9], [-55.6, 45.8], [-42.4, 22.6], [-38.3, -1.9], [-38.6, -19.6], [-45.4, -26.4], [.1, -55.8], [10.2, -64.8], [32.5, -54.9], [93, -54.2], [66.1, -22.9], [66.3, 34.8], [18.5, 39.4], [18.2, 56.2]];
-  prism(b, P, -14, .12, '#b5aa98');
+  const P = [[-43, 56.4], [-41.3, 45.9], [-55.6, 45.8], [-42.4, 22.6], [-38.3, -1.9], [-38.6, -19.6], [-45.4, -26.4], [.1, -55.8], [10.2, -64.8], [32.5, -54.9], [93, -54.2], [66.1, -22.9], ...front, [18.2, 45.1], [18.2, 56.2], [0, 56.2]];
+  prism(b, P, -14, paving, '#ada18e', { top: false });
+  // Blender makes the paved sector, sharing this inner corner with the side wings.
+  flat(b, [...P.slice(0,12), front[0], [24,3], front.at(-1), ...P.slice(-3)], paving, '#b9ae9e');
   // low blocks of stone: square to the stage tower on the north and west, square to the streets on the south
-  const low = (Q, h, wins = true) => { prism(b, Q, -14, h, wall, { roofHex: roof }); joints(b, Q, [2.4, 4.8, 7.2, 9.6].filter(y => y < h - .8), shade, 7); parapet(b, Q, h, .8, '#d2c8b5', { t: .5 }); if (wins) windowsAll(b, Q, { y0: .4, floors: Math.max(1, Math.floor(h / 4.8)), fh: 4.6, bay: 5, gap: 3.4, sill: 1.1, head: 1.1, glass, frame: shade, lit: .25, minEdge: 9 }); };
+  const low = (Q, h, wins = true) => { prism(b, Q, -14, h, wall, { roofHex: roof }); joints(detail, Q, [2.4, 4.8, 7.2, 9.6].filter(y => y < h - .8), shade, 7); parapet(b, Q, h, .8, '#d2c8b5', { t: .5 }); if (wins) windowsAll(detail, Q, { y0: .4, floors: Math.max(1, Math.floor(h / 4.8)), fh: 4.6, bay: 5, gap: 3.4, sill: 1.1, head: 1.1, glass, frame: shade, lit: .25, minEdge: 9 }); };
   low([[-39.5, -18], [-28.1, -28.4], [-20.5, -20.7], [-31.9, -9.3]], 12); low([[-34, -7], [-21, -20], [-15, -14], [-15, 12], [-21.5, 6.8]], 10, false); low([[-44.5, -11], [-39, -16.5], [-29, -5], [-34.5, 1]], 5, false);
   low([[4.6, -44.2], [17.2, -55.6], [35, -36.6], [30, -27], [17, -27]], 12); low([[35, -54.6], [92, -54], [79, -38.6], [36.5, -38.6]], 8);
   low(rect(-35, -15, 9, 18), 7, false); low(rect(-44.7, -26.4, 18, 41), 8.4); low(rect(-22, -1, 27, 47.5), 8.4); low(rect(-34, -1, 47.5, 55.5), 3.6, false);
   { const S = rect(-39.8, -30.4, 24.6, 34); prism(b, S, 8.4, 10, white, { top: false }); parapet(b, S, 10, .1, white, { t: 1.6 }); flat(b, inset(S, -1.5), 9.7, '#5d7480', { bucket: GLASS }); }
   for (let i = 0; i < 9; i++) box(b, -33 + i * 3.7, -32.5 + i * 3.7, 47.8, 55.3, 3.6, 4.7, '#d2c8b5');
   // great roof: dark weathered felt in broad waves between white side bands, white tiles on its front and belly, no columns
-  const X0 = -17.5, X1 = 65.2, Z0 = -31.8, Z1 = 34.4, belly = hull(b, X0, X1, Z0, Z1, Y, 6.6);
+  // Keep the complete roof profile in the standard mesh. Only its narrow
+  // seams use the second index range, as do the ashlar joints on the wings.
+  const line = '#a9a59c', dark = '#8b847b';
+  const hullLayers = { pushQuad(k,a,c,d,e,color) {
+    return (color === line || color === dark ? detail : b).pushQuad(k,a,c,d,e,color);
+  } };
+  const X0 = -17.5, X1 = 65.2, Z0 = -31.8, Z1 = 34.4, belly = hull(hullLayers, X0, X1, Z0, Z1, Y, 6.6, {line,dark});
   sheet(b, (u, v) => [X0 + 7 + (X1 - X0 - 14) * u, Y + .05, Z1 - .4 - (Z1 - Z0 - .8) * v], 3, 24, (u, v) => { const s = .5 + .5 * Math.sin(v * 22 + Math.sin(u * 5) * .9); return ['#33302e', '#3d312e', '#4a302c', '#56322d'][Math.min(3, Math.floor(s * 4))]; });
   for (const [a, c] of [[X0, X0 + 7], [X1 - 7, X1]]) flat(b, rect(a, c, Z0, Z1 - .4), Y + .05, white);
   // under it: the round foyer, all glass with fine bars, a tiled collar that carries on up to the belly, and the stone body of the hall behind
-  const drum = Array.from({ length: 36 }, (_, i) => { const a = i * Math.PI / 18; return [24 + 25.5 * Math.cos(a), 3 + 25.5 * Math.sin(a)]; }), hallBody = rect(-10, 50, -29, 2);
-  prism(b, hallBody, -14, belly, wall, { top: false }); for (const x of [-10, 50]) for (const y of [4, 8, 12]) pane(b, x < 0 ? wallFrame([x, 2], [x, -29]) : wallFrame([x, -29], [x, 2]), 0, 31, y, y + .07, .03, shade);
+  const drum = Array.from({ length: 36 }, (_, i) => { const a = i * Math.PI / 18; return [24 + 25.5 * Math.cos(a), 3 + 25.5 * Math.sin(a)]; }), hallBody = rect(-10, 50, -29, 3.03);
+  prism(b, hallBody, -14, belly, wall, { top: false }); for (const x of [-10, 50]) for (const y of [4, 8, 12]) pane(b, x < 0 ? wallFrame([x, 3.03], [x, -29]) : wallFrame([x, -29], [x, 3.03]), 0, 32, y, y + .07, .03, shade);
   prism(b, drum, 15.6, belly, '#cfc8bc', { top: false });
-  edges(drum).forEach((f, i, F) => { const [x, , z] = f.at(f.L / 2); if (z < 1) return;
-    pane(b, f, 0, f.L, -14, 15.6, 0, '#6f939d', GLASS); if (i % 2) pane(b, f, 0, f.L, 5.2, 9.8, .02, '#86a6ab', LIT); if (i % 3 === 0) pane(b, f, 0, f.L, .5, 4.2, .02, '#8fa9a8', LIT);
-    rib(b, f, 0, f.L, 15.4, 16.3, 0, .6, '#e6e1d8', { ends: false });
-    for (const u of [0, f.L / 3, f.L * 2 / 3]) pane(b, f, u, u + .1, .1, 15.4, .07, '#d5dbda');
-    for (const y of [2.6, 5, 7.6, 10.2, 12.8]) pane(b, f, 0, f.L, y, y + .1, .06, '#d5dbda'); });
-  box(b, 26.5, 29.5, -.2, .8, Y, Y + .9, white); for (const [x, z] of [[31, -16], [33, -18], [0, 10], [29, 11], [31, 9]]) box(b, x, x + .6, z, z + .6, Y, Y + .8, '#b9b9b5');
+  box(detail, 26.5, 29.5, -.2, .8, Y, Y + .9, white); for (const [x, z] of [[31, -16], [33, -18], [0, 10], [29, 11], [31, 9 ]]) box(detail, x, x + .6, z, z + .6, Y, Y + .8, '#b9b9b5');
   // stage tower, turned 45 degrees
-  const fly = [[-22.9, -24.5], [-1.7, -45.8], [22, -22.6], [1.8, -.2]]; prism(b, fly, -14, 36, wall, { roofHex: '#b7aa91' }); joints(b, fly, [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33], shade); parapet(b, fly, 36, .9, '#d2c8b5', { t: .6 });
+  const fly = [[-22.9, -24.5], [-1.7, -45.8], [22, -22.6], [1.8, -.2]]; prism(b, fly, -14, 36, wall, { roofHex: '#b7aa91' }); joints(detail, fly, [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33], shade); parapet(b, fly, 36, .9, '#d2c8b5', { t: .6 });
   { const f = edges(fly).sort((a, c) => c.at(c.L / 2, 0)[2] + c.at(c.L / 2, 0)[0] - a.at(a.L / 2, 0)[2] - a.at(a.L / 2, 0)[0])[0]; for (const u of [6, 8.4, 20, 22.4]) rib(b, f, u, u + 1.3, 32, 33.4, 0, .5, white); }
   // forecourt: half round skylight, glazed stair to the basement, doors, steps
-  const disc = Array.from({ length: 11 }, (_, i) => { const a = Math.PI / 2 + Math.PI * i / 10; return [14 + 6.6 * Math.cos(a), 44 + 6.6 * Math.sin(a)]; }); prism(b, disc, .1, 1, '#d2c8b5', { top: false }); flat(b, disc, 1, '#3f6975', { bucket: GLASS }); parapet(b, disc, 1, .2, white, { t: .35 });
-  box(b, 14.6, 18, 42, 55.5, -14, 1.9, '#4a7672', { bucket: GLASS }); for (let i = 0; i <= 5; i++) box(b, 14.5, 18.1, 42 + i * 2.65, 42.2 + i * 2.65, 1.85, 2.05, white);
-  box(b, 19, 29, 24, 30.6, -14, 3.1, '#8fa9a8', { bucket: GLASS, roofHex: '#e6e1d8' }); doors(b, 19.4, 28.6, 30.65, 2.7); stairs(b, 0, 14, 56, -3, .12, '#c0b6a4');
-  prism(b, [[18.5, 38], [66, 36], [66, 41], [18.5, 41]], -14, .12, '#a99c93'); stairs(b, 18.5, 66, 41, -3, .12, '#a99c93', { tread: .42 });
-  letters(b, '대전예술의전당', { x: -11.5, y: 4.5, z: 47.55, h: 1.5, bucket: LIT, hex: '#4f5557', depth: .2 });
-  await finishSite(b, { id: 'arts-daejeon-center', name: '대전예술의전당', en: 'Daejeon Arts Center', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
+  const disc = Array.from({ length: 11 }, (_, i) => { const a = Math.PI / 2 + Math.PI * i / 10; return [14 + 6.6 * Math.cos(a), 44 + 6.6 * Math.sin(a)]; }); prism(b, disc, 1, 2.2, '#d2c8b5', { top: false }); flat(b, disc, 2.2, '#3f6975', { bucket: GLASS }); parapet(b, disc, 2.2, .2, white, { t: .35 });
+  box(b, 14.6, 18, 42, 55.5, -14, 3.06, '#4a7672', { bucket: GLASS }); for (let i = 0; i <= 5; i++) box(b, 14.5, 18.1, 42 + i * 2.65, 42.2 + i * 2.65, 3.02, 3.19, white);
+  await finishStage(b, detail, P, disc, { id: 'arts-daejeon-center', name: '대전예술의전당', en: 'Daejeon Arts Center', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
     lat: 36.366591, lon: 127.383584, ry: 0, town: false, yOff: 1, footprint: [[-45, 63], [-45, 47.5], [-59, 47.5], [-46, 18], [-46, -9], [-41, -18], [-48, -27], [10, -67], [33, -56.5], [96, -56], [68, -22], [68, 37], [20, 41], [20, 63]],
-    coll: [{ pts: pts(drum.filter((_, i) => i % 3 === 0)), h: 16 }, { pts: pts(hallBody), h: 17 }, { pts: pts(fly), h: 36 }, [-44.7, -26.4, 18, 41, 8.4], [-22, -1, 27, 47.5, 8.4], [-34, -1, 47.5, 55.5, 3.6], { pts: pts([[-39.5, -18], [-28.1, -28.4], [-20.5, -20.7], [-31.9, -9.3]]), h: 12 }, { pts: pts([[4.6, -44.2], [17.2, -55.6], [35, -36.6], [30, -27], [17, -27]]), h: 12 }, { pts: pts([[35, -54.6], [92, -54], [79, -38.6], [36.5, -38.6]]), h: 8 }], notes: 'Stands on the mapped outline. Position and outline of the great roof, the turned stage tower and the low blocks compared with satellite imagery, the lean of the picture removed by estimate. A 1,546 seat hall with a full stage and a 634 seat second hall: https://www.daejeon.go.kr/english/EngContentsHtmlView.do?menuSeq=7049. Fronts compared with public photographs (https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=366736bd-80ec-434e-96c1-46ff92abaab9): they confirm the round glass foyer with fine bars, the tiled roof that sags like a hull from thin ends and stands without columns in front, the stone side blocks and the broad granite steps. All heights, the exact radius of the foyer, the sag, doors, position of the steps and lettering are estimates. Hand-drawn lettering, no imagery.' });
+    coll: [{ pts: pts(hallBody), h: 17 }, { pts: pts(fly), h: 36 }, [-44.7, -26.4, 18, 41, 8.4], [-22, -1, 27, 47.5, 8.4], [-34, -1, 47.5, 55.5, 3.6], { pts: pts([[-39.5, -18], [-28.1, -28.4], [-20.5, -20.7], [-31.9, -9.3]]), h: 12 }, { pts: pts([[4.6, -44.2], [17.2, -55.6], [35, -36.6], [30, -27], [17, -27]]), h: 12 }, { pts: pts([[35, -54.6], [92, -54], [79, -38.6], [36.5, -38.6]]), h: 8 }], notes: 'Stands on the mapped outline. Position and outline of the great roof, the turned stage tower and the low blocks compared with satellite imagery, the lean of the picture removed by estimate. A 1,546 seat hall with a full stage and a 634 seat second hall: https://www.daejeon.go.kr/english/EngContentsHtmlView.do?menuSeq=7049. Fronts compared with public photographs (https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=366736bd-80ec-434e-96c1-46ff92abaab9): they confirm the round glass foyer with fine bars, the tiled roof that sags like a hull from thin ends and stands without columns in front, the stone side blocks and the broad granite steps. Entrance studied in Yoo Chung’s photograph https://en.wikipedia.org/wiki/File:Daejeon_Culture_and_Arts_Center.jpg (2007). Four curved glass door bays, stone supports and steps modelled in Blender. Dimensions, individual risers, railings, glazing reflections and lighting estimated. Exterior only. No image, logo or lettering used.' });
 };
 
 // Museum of art: a long gallery bar at the back, a taller square hall in the middle with a wing on each side, a low front with a waving glass wall, and curved terraces.
 sites['daejeon-museum-of-art'] = async () => {
+  const {finishMuseum} = await import('../../lib/daejeon-museum-court.mjs');
   const b = createHeritageBuilder({ seed: 41, emissive: [.84, .7, .46], waterOpts: { rough: .14, metal: .25 } });
-  const wall = '#cfc3b1', shade = '#a89c8a', white = '#e8e8e4', glass = '#465c67', roof = '#d9d9d5', fr = '#d9dbd9';
+  const wall = '#cfc3b1', shade = '#a89c8a', white = '#e8e8e4', glass = '#465c67', roof = '#d9d9d5';
   const block = (Q, h, long = 7) => { prism(b, Q, -14, h, wall, { roofHex: roof }); joints(b, Q, [1.5, 3, 4.5, 6, 7.5, 9, 10.5, 12, 13.5, 15].filter(y => y < h - .6), shade, long); parapet(b, Q, h, .8, white, { t: .5 }); };
   const slots = (p, q, y0, y1, step = 5) => { const f = wallFrame(p, q), n = Math.round(f.L / step); for (let i = 0; i < n; i++) { const u = f.L * (i + .5) / n; pane(b, f, u - .7, u + .7, y0, y1, .06, glass, i % 3 ? GLASS : LIT); for (const s of [-.9, .7]) rib(b, f, u + s, u + s + .2, y0 - .2, y1, 0, .25, shade, { under: false }); } };
   // gallery bar with two rows of roof lights, broken by the lift and stair block
@@ -195,28 +198,21 @@ sites['daejeon-museum-of-art'] = async () => {
   // middle: link, wings with paired roof lights and the raised square
   block(rect(-18, -13.5, -16.4, -7.5), 9); block(rect(-4.6, 24.4, -16.4, 7.8), 13); block(rect(-30.4, -4.6, -8, 7.8), 13); block(rect(24.4, 37.2, -8, 7.8), 13);
   for (const [x0, x1] of [[-29.6, -11.4], [24, 36.4]]) { panels(b, x0, x1, -7.4, -1, 13, 2.4); panels(b, x0, x1, .2, 6.8, 13, 2.4); } panels(b, -11.4, -4.4, -1, 1.2, 13, 9);
-  { const low = hull(b, -4.6, 22, -11.4, 8.4, 19.4, 4.2, { n: 14, tile: 2.2, tip: .25, bow: .9, hex: '#eeeeea', under: '#b7b5b0' }), C = rect(-.5, 18, -9.5, 5.4); flat(b, rect(-4, 21.4, -10.8, 7.8), 19.45, '#cfd9dd');
-    prism(b, C, 13, low, '#3f545f', { bucket: GLASS, top: false }); for (const f of edges(C)) for (let i = 0; i <= 6; i++) pane(b, f, Math.max(0, f.L * i / 6 - .08), Math.min(f.L, f.L * i / 6 + .08), 13, 15, .05, fr); }
   slots([-30.4, -8], [-30.4, 7.8], 2, 9); slots([37.2, 7.8], [37.2, -8], 2, 9);
   // small pavilion on the west
   block(rect(-51.5, -42, .4, 7.6), 5.5); panels(b, -50.6, -43, 1, 7, 5.5, 2.4); block(rect(-42, -30.4, 1, 7.6), 4.2);
-  // front: a low white roofed lobby, and beside it a glass wall that runs in waves under a white roof
-  const lob = rect(-2.4, 30.4, 7.8, 18); block(lob, 8.6); panels(b, -.8, 22, 9.2, 13.4, 8.6, 2.4);
-  gridFace(b, wallFrame([30.4, 18], [-2.4, 18]), { u0: 1.2, u1: 31.6, y0: .2, floors: 2, fh: 3.8, bay: 2.5, band: .45, w: .16, d: .15, pd: .35, glass, wall: fr, lit: .55 });
-  const wave = Array.from({ length: 15 }, (_, i) => { const t = i / 14; return [-24 + 21.6 * t, 9.6 + 9.6 * t + 1.1 * Math.sin(t * 13)]; }), W = [...wave, [-2.4, 7.8], [-24, 7.8]];
-  prism(b, W, -14, 7.4, '#4c656f', { bucket: GLASS, top: false }); prism(b, W.map(([x, z], i) => [x, i < 15 ? z + .7 : z]), 7.4, 8.2, white, { bottom: true, roofHex: '#e4e4e0' });
-  for (let i = 0; i < 14; i++) { const f = wallFrame(wave[i + 1], wave[i]); rib(b, f, 0, .14, .1, 7.4, 0, .22, fr, { under: false }); pane(b, f, 0, f.L, 3.6, 3.9, .08, fr); if (i % 3) pane(b, f, .1, f.L, .3, 3.5, .06, '#cfbd90', LIT); }
-  // entrance court: beams on slender posts, seats, and the curved terraces that lead down to the pond
-  doors(b, 6, 13, 18.35, 2.8); box(b, 4.5, 14.5, 18, 22.5, 3.4, 3.8, white, { bottom: true }); for (const x of [5, 14]) tube(b, [[x, 0, 22], [x, 3.4, 22]], .15, '#8b9092', { sides: 6 });
-  box(b, -2.4, 31, 18, 25, -14, .1, '#b9ab98'); 
-  // tall open frame of stone in front of the lobby: square posts that rise above the beams, exhibition banners (plain colours) between them
-  for (let i = 0; i < 6; i++) { const x = 13.6 + i * 3.3; box(b, x, x + .95, 24.2, 25.15, -14, 10.4, wall); box(b, x + .15, x + .8, 18, 24.2, 8, 9.5, wall, { bottom: true }); }
-  box(b, 13.7, 30.9, 24.35, 25, 8, 9.5, wall, { bottom: true }); [['#ece8e4', '#e0568c'], ['#34303c', '#e0568c'], ['#f0cf4c', '#e8793a']].forEach(([c, d], i) => { const f = wallFrame([20.85 + i * 3.3, 25.05], [17.85 + i * 3.3, 25.05]); pane(b, f, .15, 2.55, 3, 9.3, .1, c); pane(b, wallFrame([17.85 + i * 3.3, 24.3], [20.85 + i * 3.3, 24.3]), .45, 2.85, 3, 9.3, .02, c); for (const y of [4, 5.6, 7.4]) pane(b, f, .5, 2.2, y, y + .7, .13, d); });
+  // The glazed drum, the wave wall below the sign and the sloping court
+  // are built in Blender. Retain the mapped lobby and roof light wells.
+  const lob = rect(-2.4, 30.4, 7.8, 18); block(lob, 10.2); panels(b, -.8, 22, 9.2, 13.4, 10.2, 2.4);
+  const wave = Array.from({ length: 17 }, (_, i) => {
+    const t = i / 16;
+    return [+(-24 + 21.6 * t).toFixed(3), +(9.6 + 9.65 * t + .7 * Math.sin(t * 4 * Math.PI)).toFixed(3)];
+  });
+  const W = [...wave, [-2.4, 7.8], [-24, 7.8]];
   letters(b, '대전시립미술관', { x: -13.2, y: 9.2, z: 8, h: 1.5, hex: '#4b4f50', depth: .2 });
-  for (const [r0, r1, y] of [[52.5, 56.5, .55], [48.5, 52.5, .35], [44.5, 48.5, .18]]) { const at = (r, t) => { const a = -(2.42 - .92 * t); return [10 + r * Math.cos(a), 79 + r * Math.sin(a)]; }, N = 9; prism(b, [...Array.from({ length: N }, (_, i) => at(r1, i / (N - 1))), ...Array.from({ length: N }, (_, i) => at(r0, 1 - i / (N - 1)))], -14, y, '#c9b59c'); }
-  await finishSite(b, { id: 'daejeon-museum-of-art', name: '대전시립미술관', en: 'Daejeon Museum of Art', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
-    lat: 36.366836, lon: 127.38572, ry: 0, town: false, yOff: -1, footprint: [[-46, -33], [4, -33], [4, -36], [14.5, -36], [14.5, -33], [43.5, -33], [43.5, 10], [33, 27], [18, 37], [-22, 50], [-34, 42], [-22, 25], [-26, 9.5], [-53, 9.5], [-53, -1], [-46, -4]],
-    coll: [[-44.4, 42.2, -31.2, -16.2, 14], [-4.6, 24.4, -16.4, 7.8, 18], [-30.4, -4.6, -8, 7.8, 13], [24.4, 37.2, -8, 7.8, 13], [-2.4, 30.4, 7.8, 18, 8.6], { pts: pts(W), h: 7.4 }, [-51.5, -30.4, .4, 7.6, 5.5]], notes: 'Position and outline of the gallery bar, raised middle square, wings, front lobby, waving glass wall and curved terraces compared with satellite imagery, the lean of the picture removed by estimate. Opened on 15 April 1998 with about 8,400 m2 of floor and five exhibition halls: https://en.wikipedia.org/wiki/Daejeon_Museum_of_Art and https://encykorea.aks.ac.kr/Article/E0069284. Fronts compared with public photographs (https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=5e9a066c-e236-4b40-91d7-291804562fe8): they confirm the white panelled roof that sags like a hull over a band of dark glass, the beige stone walls and the tall open stone frame with banners in front of the lobby. All heights, stone colour, windows, size and place of the frame, the entrance and lettering are estimates. Hand-drawn lettering, no artworks or imagery.' });
+  await finishMuseum(b, { id: 'daejeon-museum-of-art', name: '대전시립미술관', en: 'Daejeon Museum of Art', gu: '대전 서구', enGu: 'Seo-gu, Daejeon',
+    lat: 36.366836, lon: 127.38572, ry: 0, wave, footprint: [[-46, -33], [4, -33], [4, -36], [14.5, -36], [14.5, -33], [43.5, -33], [43.5, 10], [33, 27], [18, 37], [-22, 50], [-34, 42], [-22, 25], [-26, 9.5], [-53, 9.5], [-53, -1], [-46, -4]],
+    coll: [[-44.4, 42.2, -31.2, -16.2, 14], [-4.6, 24.4, -16.4, 7.8, 18], [-30.4, -4.6, -8, 7.8, 13], [24.4, 37.2, -8, 7.8, 13], [-2.4, 30.4, 7.8, 18.18, 10.2], { pts: W, h: 8.2 }, [-51.5, -30.4, .4, 7.6, 5.5]], notes: 'Original mapped galleries, wings, museum name and orientation retained. The Mannyeon main gallery opened in 1998 with five exhibition rooms (https://encykorea.aks.ac.kr/Article/E0069284). Korea Tourism Organization and Seo-gu photograph (https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=5e9a066c-e236-4b40-91d7-291804562fe8) shows six stone uprights, a recessed banner rack and the panelled white roof. The paired curved approach, inclined glass, flagpoles, pine garden and stone end seats are visible at https://commons.wikimedia.org/wiki/File:Daejeon_Museum_of_Art.jpg and the clerestory and east-facing side at https://commons.wikimedia.org/wiki/File:Daejeon_Museum_of_Art_in_South_Korea_01.jpg. Orientation checked against Esri World Imagery and OpenStreetMap contributors (ODbL). Dimensions, external stair placement, landing height, door arrangement, colours and lights are estimated. Original modelling and plain colour banners. No photographs, exhibitor artwork or new text.' });
 };
 
 // Lee Ungno Museum: one flat white roof over glass rooms and small courts, with a frame of white beams all the way round and long white walls.
