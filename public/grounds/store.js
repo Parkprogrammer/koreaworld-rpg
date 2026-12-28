@@ -7,7 +7,8 @@ const AGAIN = 20000; // ms until a failed request is tried again
 const SQUARE = 500;
 
 let index;
-const root = () => new URL('data/grounds/', globalThis.document?.baseURI ?? 'http://localhost/');
+const INDEX = 'data/grounds/index.json'; // which tiles there are; the tiles stand beside it
+const root = () => new URL(INDEX, globalThis.document?.baseURI ?? 'http://localhost/');
 
 export async function fetchFile(name) {
   const r = await fetch(new URL(name, root()));
