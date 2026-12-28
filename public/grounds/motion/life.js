@@ -52,6 +52,13 @@ export function live(life, want, now, make, jump) {
   }
   if (!life.queue.length) return false;
   let changed = false;
+  if (want !== null && life.m.alike?.(life.mode, want)) { // the same rounds, only seen otherwise
+    if (life.coming?.mode !== want) make(life, want);
+    if (!life.coming.plan) return false;
+    life.queue = [];
+    Object.assign(life, { mode: want, plan: life.coming.plan, coming: null });
+    return true;
+  }
   if (life.until === EVER) {
     life.until = now;
     life.rest = restAt(life, now);

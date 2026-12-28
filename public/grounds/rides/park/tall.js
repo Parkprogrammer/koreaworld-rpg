@@ -64,7 +64,7 @@ export function chair(far, near, site, i, x = 0, y = 0, z = 0, yaw = 0) {
   const low = y - chainOf(site.size);
   const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
   far.box(x, low, z, .5, .08, .5, colour, { yaw, bottom: true });
-  near.box(x - .2 * c, low, z + .2 * s, .06, .6, .5, colour, { yaw });
+  near.box(x - .22 * s, low, z - .22 * c, .5, .6, .06, colour, { yaw }); // one looks along the way
   for (const e of [-.2, .2]) strip(near, [x + s * e, low + .5, z + c * e], [x + s * e, y, z + c * e], .012, [c, 0, -s], STEEL);
 }
 /** The crown, and the mast that carries it up */

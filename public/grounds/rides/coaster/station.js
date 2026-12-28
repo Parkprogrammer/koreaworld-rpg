@@ -2,6 +2,7 @@
 // ESTIMATED throughout. Where a building of the game stands over the track the bake puts none.
 import { tint } from '../../../nature/kit.js';
 import { field } from '../../../countryside/town/forms.js';
+import { moves } from '../../motion/claims.js';
 import { handrail } from '../../masts/round.js';
 import { blockRect, footing } from '../../stand.js';
 import { CONCRETE, DARK, GLASS, LAMP, PAINT, STEEL, WHITE, YELLOW, pick } from '../paint.js';
@@ -58,22 +59,29 @@ export function* station(site, f, out) {
   }
 }
 
-/** A train of open cars, two rows of two seats in each */
+export const CAR = 2.3; // metres from one car to the next
+
+/** An open car with two rows of two seats, its middle at u on the rails, looking along +x. first: it has the nose of the train */
+export function car(far, near, site, u, first) {
+  const [body, trim] = pick(PAINT, site.look + 3);
+  far.box(u, .12, 0, 2, .5, 1.25, body, { bottom: true });
+  for (const s of [-.5, .5]) {
+    far.box(u + s - .25, .62, 0, .16, .8, 1.15, DARK);
+    near.box(u + s + .05, .5, 0, .45, .2, 1.1, tint(DARK, 1.4));
+    near.bar([u + s + .3, .9, -.5], [u + s + .3, .9, .5], .035, .035, 5, YELLOW, 2);
+  }
+  near.box(u, .3, 0, 2.04, .12, 1.3, trim, { bottom: true });
+  for (const a of [-.7, .7]) for (const e of [-.55, .55]) near.bar([u + a, 0, e - .06], [u + a, 0, e + .06], .12, .12, 6, DARK, 2);
+  if (first) far.box(u + CAR / 2 - .1, .14, 0, .5, .62, 1.1, trim, { taper: .7, bottom: true });
+}
+
+/** A train that waits in the station. While it runs (public/grounds/motion/machines/coaster.js) nothing is here */
 export function* cars(site, f, out) {
-  const { count, look } = site;
-  const [body, trim] = pick(PAINT, look + 3);
-  const { far, near } = onFloor(site, f, out, count * 2.3, 1.8);
+  if (moves(site)) return;
+  const { count } = site;
+  const { far, near } = onFloor(site, f, out, count * CAR, 1.8);
   for (let i = 0; i < count; i++) {
-    const u = (i - (count - 1) / 2) * 2.3;
-    far.box(u, .12, 0, 2, .5, 1.25, body, { bottom: true });
-    for (const s of [-.5, .5]) {
-      far.box(u + s - .25, .62, 0, .16, .8, 1.15, DARK);
-      near.box(u + s + .05, .5, 0, .45, .2, 1.1, tint(DARK, 1.4));
-      near.bar([u + s + .3, .9, -.5], [u + s + .3, .9, .5], .035, .035, 5, YELLOW, 2);
-    }
-    near.box(u, .3, 0, 2.04, .12, 1.3, trim, { bottom: true });
-    for (const a of [-.7, .7]) for (const e of [-.55, .55]) near.bar([u + a, 0, e - .06], [u + a, 0, e + .06], .12, .12, 6, DARK, 2);
+    car(far, near, site, (i - (count - 1) / 2) * CAR, i === count - 1);
     yield;
   }
-  far.box((count / 2) * 2.3 - .1, .14, 0, .5, .62, 1.1, trim, { taper: .7, bottom: true });
 }

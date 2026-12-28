@@ -31,8 +31,20 @@ function cab(h, z0, z1, y, high, half, colour) {
   for (const e of [-1, 1]) sideField(near, e * (half + .04), g, (z0 + z1) / 2, (z1 - z0) * .72, high * .48, GLASS);
 }
 
+/** The arms of a loader are hinged there, its bucket at their end: [x, y, z] */
+export const LOADER = { arms: [0, 1.75, 1], bucket: [0, .55, 3.25] };
+
 export function* loader(h) {
-  const { far, near } = h;
+  truck(h.far, h.near);
+  yield;
+  arms(h.far, h.near);
+  scoop(h.far, h.near);
+  for (const z of [-2.8, -1, 1, 3.2]) h.solid(0, z, 1.3, z < 2 ? 3 : 1.2);
+}
+
+/** All of it but arms and bucket */
+export function truck(far, near) {
+  const h = { far, near };
   prism(far, [[-3.7, 1], [-1, .8], [-1, 2.3], [-3.5, 2.1]], -1.1, 1.1, YELLOW);      // engine
   far.box(0, .8, .7, 1.3, 1, 3.2, tint(YELLOW, .85), { bottom: true });              // front frame, behind it the joint it turns on
   cab(h, -1.1, .5, 1.9, 1.5, .75, tint(YELLOW, 1.05));
@@ -40,18 +52,21 @@ export function* loader(h) {
     wheel(far, x, z, .82, .62, 10);
     rim(near, x, z, .82, .62, .5, YELLOW);
   }
-  yield;
-  // arms down to the bucket on the ground
+  near.bar([.7, 2.2, -2.6], [.7, 3, -2.6], .07, .07, 5, DARK, 1);
+  for (const x of [-.8, .8]) near.box(x, 2.12, -3.55, .3, .16, .1, [.6, .1, .08], { bottom: true }).box(x * .8, 3.4, .42, .22, .14, .1, [.9, .9, .84], { bottom: true });
+  for (let k = 0; k < 4; k++) near.box(-1.2, .6 + k * .33, -.75, .4, .05, .3, DARK, { bottom: true });
+}
+
+export function arms(far, near) {
   for (const e of [-1, 1]) far.bar([e * .5, 1.75, 1], [e * .5, .55, 3.25], .13, .13, 4, tint(YELLOW, .9));
   near.bar([0, 1.9, 1], [0, .95, 3.2], .08, .08, 5, STEEL);
+}
+
+export function scoop(far, near) {
   prism(far, [[3.3, .06], [4.3, .06], [4.3, .14], [3.3, .2]], -1.5, 1.5, SHOVEL);
   prism(far, [[3.15, .06], [3.3, .06], [3.3, 1.15], [3.15, 1.25]], -1.5, 1.5, SHOVEL);
   for (const x of [-1.46, 1.46]) prism(far, [[3.2, .1], [4.2, .1], [3.3, 1.15], [3.2, 1.15]], x - .04, x + .04, SHOVEL);
   for (let k = 0; k < 7; k++) near.box((k - 3) * .45, .08, 4.32, .14, .06, .2, STEEL, { bottom: true });
-  near.bar([.7, 2.2, -2.6], [.7, 3, -2.6], .07, .07, 5, DARK, 1);
-  for (const x of [-.8, .8]) near.box(x, 2.12, -3.55, .3, .16, .1, [.6, .1, .08], { bottom: true }).box(x * .8, 3.4, .42, .22, .14, .1, [.9, .9, .84], { bottom: true });
-  for (let k = 0; k < 4; k++) near.box(-1.2, .6 + k * .33, -.75, .4, .05, .3, DARK, { bottom: true });
-  for (const z of [-2.8, -1, 1, 3.2]) h.solid(0, z, 1.3, z < 2 ? 3 : 1.2);
 }
 
 export function* dumper(h) {

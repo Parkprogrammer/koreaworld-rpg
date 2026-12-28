@@ -2,6 +2,7 @@
 // boats at the pontoons, and all that one walks on or runs into. Their mass and the lights are the other module, skyline.js.
 //   A run is cut into pieces of 10 to 18 m (pieces.js), so that the nearest are drawn first.
 //   armour.js    works.js what is fixed to quays    deck.js railings    float.js gangways, boats    walk.js ways and solids    real.js for the layers that guess
+import { versionOf } from '../motion/claims.js';
 import { armour, warning } from './armour.js';
 import { fittings } from './deck.js';
 import { boat, gangway } from './float.js';
@@ -27,8 +28,10 @@ export const away = () => {
 export function sites(_, x, z, r) {
   const out = [];
   for (const s of store.near(x, z, r)) {
-    if (THING[s.kind]) out.push(s);
-    else if (s.stations) for (const p of piecesOf(s)) if (Math.hypot(p.x - x, p.z - z) < r + p.r) out.push(p);
+    if (THING[s.kind]) {
+      if (s.kind === 'boat') s.version = versionOf(s);
+      out.push(s);
+    } else if (s.stations) for (const p of piecesOf(s)) if (Math.hypot(p.x - x, p.z - z) < r + p.r) out.push(p);
   }
   return out;
 }

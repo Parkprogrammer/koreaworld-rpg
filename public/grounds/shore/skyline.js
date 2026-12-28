@@ -7,6 +7,7 @@ import { deck } from './deck.js';
 import { pontoon } from './float.js';
 import { light } from './lights.js';
 import { store } from './real.js';
+import { versionOf } from '../motion/claims.js';
 
 export const id = 'shore-skyline';
 export const R = 650;
@@ -22,7 +23,11 @@ export const away = () => {
   store.clear();
   return [];
 };
-export const sites = (_, x, z, r) => store.near(x, z, r).filter(s => !NEAR.has(s.kind) && !(Math.hypot(s.x - x, s.z - z) - s.r > (REACH[s.kind] || Infinity)));
+export const sites = (_, x, z, r) => store.near(x, z, r).filter(s => {
+  if (NEAR.has(s.kind) || Math.hypot(s.x - x, s.z - z) - s.r > (REACH[s.kind] || Infinity)) return false;
+  s.version = versionOf(s);
+  return true;
+});
 
 export function* build(site, env, out) {
   if (BUILD[site.kind]) yield* BUILD[site.kind](site, out);

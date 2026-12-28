@@ -56,9 +56,9 @@ export function createMotion(env, scene, { machines = machinesNear, clock = seco
   /** What a still site hands over when it is built without its moving parts. Its plan is made in the time of that site */
   function* given(site, place) {
     const m = bySite.get(site);
-    if (!m) return null;
+    if (!m?.id) return null; // a site that only gives way to a free machine
     const life = createLife(m, place);
-    const mode = m.mode(day) ?? m.idle;
+    const mode = m.mode(day, player) ?? m.idle;
     start(life, mode, yield* planned(life, mode));
     return life;
   }
@@ -69,18 +69,22 @@ export function createMotion(env, scene, { machines = machinesNear, clock = seco
     return { corners: plan.corners[0], parts: plan.parts.length, texels: texelsOf(plan) };
   };
 
+  /** Whether a still site is in sight. One of which nothing is left, as a boat, is there as soon as it is built */
+  const stands = (id, b) => !!b && (seen.drawn.has(id) || !b.far.n);
+
   /** Whether the parts of a life are to be seen: what they are taken from is there without them */
   function visible(life) {
     const { m, plan } = life;
     if (!seen || !plan) return false;
-    if (m.id) return seen.drawn.has(m.id) && seen.built.get(m.id)?.given === life;
-    return m.seen(seen.drawn, seen.built);
+    if (m.id) return stands(m.id, seen.built.get(m.id)) && seen.built.get(m.id).given === life;
+    // what is no longer wanted goes at once, or when that which stood in its place is back
+    return (life.wanted || m.sites?.length > 0) && m.seen(seen.drawn);
   }
 
   /** The still mesh has changed: before the next frame so does this one */
   function shown(built, drawn) {
     seen = { built, drawn };
-    for (const [id, b] of built) if (b.given && drawn.has(id)) lives.set(b.given.m.key, b.given);
+    for (const [id, b] of built) if (b.given && stands(id, b)) lives.set(b.given.m.key, b.given);
     draw();
   }
 
@@ -114,13 +118,13 @@ export function createMotion(env, scene, { machines = machinesNear, clock = seco
       else {
         let life = lives.get(m.key);
         if (!life) {
-          const mode = m.mode(day);
+          const mode = m.mode(day, player);
           lives.set(m.key, life = createLife(m, null));
           life.mode = mode;
           work.push((function* () { start(life, mode, yield* planned(life, mode)); })());
         }
         life.wanted = true;
-        if (m.site && life.plan) bySite.set(m.site, m);
+        if (life.plan) for (const s of m.sites || []) bySite.set(s, m);
       }
     }
     take(new Set(bySite.keys()), given);
@@ -137,14 +141,14 @@ export function createMotion(env, scene, { machines = machinesNear, clock = seco
     let times = false;
     for (const life of lives.values()) {
       if (!life.plan) continue;
-      const want = life.m.mode(day);
+      const want = life.m.mode(day, player);
       const unseen = life.m.hush && hypot(life.m.x - x, life.m.z - z) - (life.m.r || 0) > HUSH;
       if (life.m.hush && !jump && !unseen) continue;
       times = live(life, want, now, make, jump || unseen) || times;
     }
     const list = env.low ? [] : machines(x, z, env).filter(m => {
       const life = lives.get(m.key);
-      return life ? !life.over || m.mode(day) !== null : m.mode(day) !== null;
+      return life ? !life.over || m.mode(day, player) !== null : m.mode(day, player) !== null;
     });
     stats.near = list.length;
     choose(list);
