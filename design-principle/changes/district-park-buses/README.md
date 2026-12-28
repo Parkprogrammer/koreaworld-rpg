@@ -1,7 +1,7 @@
 # 공원 연계 버스 / Park connections
 
-- Before / origin/main `fec6b61adf47b65e3e32c0c658852bdec0fe5aae`
-- After / feature `10656ffdc83bdf6c4a0a9788d1a7fcd36d7f6de0`
+- Before / origin/main `e7814472ae9e4ff33de071b8a28155a0deab33ae`
+- After / feature `c9e8b6d4048167ec5514fe7c386a3c0ba8c89df7`
 
 |화면 / View|기기 / Device|변경 전|변경 후|차이 / Diff|
 |---|---|---|---|---|
