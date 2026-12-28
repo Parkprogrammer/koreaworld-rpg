@@ -182,7 +182,7 @@ export function createFuelStations({ THREE, scene, assetUrl, url = 'data/fuel-st
   };
   // 가장 가까운 전기차 충전소(r m 안, 그려진 것만): { x, z, d, bays } (bays 2 = 2칸, 3 = 4칸 지붕형). interact/city-interact.js 충전
   /** 가장 가까운 주유소(그려지지 않은 먼 곳도) { x, z, d } | null */
-  api.nearest = (x, z) => grid?.nearest(x, z) ?? null;
+  api.nearest = (x, z, inner, outer) => grid?.nearest(x, z, inner, outer) ?? null;
   api.evNear = (x, z, r) => { let b = null; if (data) for (const [, i] of near) { if (!data.s[i * D + 6]) continue; const d = hypot(data.s[i * D] - x, data.s[i * D + 1] - z); if (d < (b ? b.d : r)) b = { x: data.s[i * D], z: data.s[i * D + 1], d, bays: data.s[i * D + 6] }; } return b; };
   if (globalThis.__game) globalThis.__game[key] = api;
   return api;
