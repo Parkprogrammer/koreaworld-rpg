@@ -50,7 +50,22 @@ assert.equal(plan(['scripts/ci-tests.mjs']).ui, false, 'a new mapping line needs
 assert.ok(['render', 'flight', 'ui'].every(k => plan(['.github/workflows/ci.yml'])[k]));
 const main = plan(['src/main.js']);
 assert.deepEqual(main, buildPlan(['src/main.js']), 'same selection as the default file reader');
-assert.deepEqual(splitChecks(main), ['render', 'flight', 'ui'], 'a few quick tests join the build job');
+// The number of tests reading main.js grows with the suite. Its browser
+// jobs must be present whether those tests fit in build or need a runner.
+assert.deepEqual(splitChecks(main), ['render', 'flight', 'ui', ...splitChecks({ selected: main.selected })]);
+{
+  // Each unmeasured test costs one second. Exercise both sides of the
+  // 35-second limit independently of which files happen to import main.js.
+  const names = Array.from({ length: 36 }, (_, i) => 'quick-fixture-' + i + '.mjs');
+  for (const count of [35, 36]) {
+    const tests = names.slice(0, count);
+    const checks = { ...main, selected: new Map(tests.map(n => [n, 1])) };
+    const extra = count === 35 ? [] : ['tests-1'];
+    assert.deepEqual(splitChecks(checks), ['render', 'flight', 'ui', ...extra]);
+    assert.deepEqual(testsFor('build', checks), count === 35 ? tests : []);
+    if (extra.length) assert.deepEqual(testsFor('tests-1', checks).sort(), tests.sort());
+  }
+}
 assert.deepEqual(splitChecks(plan(['src/traffic/index.js'])), ['tests-1']);
 const pick = (...names) => new Map(names.map(n => [n + '.mjs', 1]));
 assert.deepEqual(splitChecks({ render: true, flight: true, selected: pick('phone') }), ['render', 'flight']);
