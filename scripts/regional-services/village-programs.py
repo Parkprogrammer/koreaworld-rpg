@@ -5,6 +5,7 @@ Discard program names, personal details and contact fields.
 """
 import argparse
 from collections import defaultdict
+from dataclasses import replace
 import hashlib
 import json
 from pathlib import Path
@@ -66,7 +67,8 @@ def main():
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     group = json.loads(SOURCE.read_bytes())["groups"]["village"]
-    data = extract(group, download(TABLES["village"], village_programs=True))
+    table = replace(TABLES["village"], village_programs=True)
+    data = extract(group, download(table))
     payload = (json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
     if args.check:
         if payload != OUT.read_bytes():

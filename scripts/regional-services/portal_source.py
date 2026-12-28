@@ -21,6 +21,11 @@ class Table:
     title: str
     name: str
     minimum: int
+    village_programs: bool = False
+
+    def __post_init__(self):
+        if self.village_programs and self.pk != 15013113:
+            raise ValueError("Only the village table provides program categories")
 
     @property
     def url(self):
@@ -72,9 +77,7 @@ def region(item, codes):
     return ""
 
 
-def download(table, read=get, *, village_programs=False):
-    if village_programs and table != TABLES["village"]:
-        raise ValueError("Program fields require the village table")
+def download(table, read=get):
     terms = read(table.terms)
     if not re.search(r"이용허락범위\s*제한 없음", terms):
         raise ValueError(f"Recheck terms at {table.terms}")
@@ -100,12 +103,11 @@ def download(table, read=get, *, village_programs=False):
             raise ValueError(f"Incomplete portal page for {table.pk}")
         for item in items:
             rows.append({
+                **({"programs": item[codes["체험프로그램구분"]]} if table.village_programs else {}),
                 "name": item[codes[table.name]],
                 "lat": item.get(codes["위도"]),
                 "lon": item.get(codes["경도"]),
                 "date": item[codes["데이터기준일자"]],
                 "province": region(item, codes),
             })
-            if village_programs:
-                rows[-1]["programs"] = item[codes["체험프로그램구분"]]
     return rows
