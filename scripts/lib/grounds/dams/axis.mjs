@@ -1,4 +1,5 @@
 // The crest line of a mapped dam. The map has either that line itself or the outline of the whole body, from the shore of the lake to the foot in the valley.
+import { rights } from '../../../../public/grounds/dams/line.js';
 import { fromSegment, lengthOf, smallestRect } from '../shapes.mjs';
 
 export const STEP = 12; // metres between two stations
@@ -16,21 +17,21 @@ export function resample(P, n) {
   });
 }
 
-/** Every station but the ends moves halfway to the middle of its neighbours: the corners of a map line go, a real curve stays */
-export function smooth(P, times = 2) {
+const MOST_TURN = .4; // radians from one interval to the next: a sharper bend would fold the inner edge of the crest
+
+const sharpest = P => Math.max(0, ...P.slice(1, -1).map((p, i) => {
+  const [a, b] = [Math.atan2(p[1] - P[i][1], p[0] - P[i][0]), Math.atan2(P[i + 2][1] - p[1], P[i + 2][0] - p[0])];
+  return Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+}));
+
+/** Every station but the ends moves halfway to the middle of its neighbours, again until no bend is too sharp: the corners of a map line go, a real curve stays */
+export function smooth(P) {
   let out = P;
-  for (let k = 0; k < times; k++) {
+  for (let k = 0; k < 40 && (k < 2 || sharpest(out) > MOST_TURN); k++) {
     out = out.map((p, i) => (i && i < out.length - 1 ? [0, 1].map(e => p[e] / 2 + (out[i - 1][e] + out[i + 1][e]) / 4) : p));
   }
   return out;
 }
-
-/** To the right of the way at every station, a unit: downstream, once the line runs the right way round */
-export const rights = P => P.map((_, i) => {
-  const [a, b] = [P[Math.max(0, i - 1)], P[Math.min(P.length - 1, i + 1)]];
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-  return [(a[1] - b[1]) / l, (b[0] - a[0]) / l];
-});
 
 const stationsOf = length => Math.max(2, Math.round(length / STEP));
 
