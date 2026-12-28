@@ -34,7 +34,23 @@ export function trips(r, days) { // days: 어제, 오늘, 내일의 요일. 공�
   return q.A;
 }
 /** 차례로 놓인 A에서 v 이상인 첫 자리 */
-const from = (A, v) => { let a = 0, b = A.length; while (a < b) { const m = a + b >> 1; A[m] < v ? a = m + 1 : b = m; } return a; };
+const from = (A, v, b = A.length) => { let a = 0; while (a < b) { const m = a + b >> 1; A[m] < v ? a = m + 1 : b = m; } return a; };
+
+// Mirror bus-net.departures without allocating a departure array for each
+// vehicle's displayed interval. A three-entry day is a frequency range;
+// explicit triples instead carry a fourth, negative sentinel.
+function countOf(d) {
+  if (!d) return 0;
+  if (d.length === 3) return max(0, d[2]);
+  return d.length - (d[d.length - 1] < 0 ? 1 : 0);
+}
+
+function interval(d, n, minute) {
+  if (n < 2) return n ? DAY : 0;
+  if (d.length === 3) return max(1, round((d[1] - d[0]) / (n - 1)));
+  const i = max(1, min(n - 1, from(d, minute, n)));
+  return max(1, round(d[i] - d[i - 1]));
+}
 
 /** 노선 하나를 길 위에 놓는다: 둘레 안에서 잇달아 서는 정류장마다 한 '지나감' */
 export function layRoute(r, snap, leg) {
@@ -332,10 +348,17 @@ export function createBusService({ origin, get }) {
     // timetable (including holidays) and compare its local minutes.
     const clock = now(), next = clock >= DAY;
     const t = next ? clock - DAY : clock;
-    const D = departures(dayOf(r, days[next ? 2 : 1]));
-    if (D.length < 2) return D.length ? DAY : 0;
-    let i = D.findIndex(d => d >= t); if (i < 1) i = i < 0 ? D.length - 1 : 1;
-    return max(1, round(D[i] - D[i - 1]));
+    const today = dayOf(r, days[next ? 2 : 1]), n = countOf(today);
+    // A 24:55 Friday departure still runs on Friday's headway at 00:10
+    // Saturday. Do not replace an already-started Saturday service.
+    if (!n || t < today[0]) {
+      const prior = dayOf(r, days[next ? 1 : 0]), m = countOf(prior);
+      if (m && prior[0] <= DAY + t) {
+        const last = prior.length === 3 && m > 1 ? prior[1] : prior[m - 1];
+        if (last >= DAY + t) return interval(prior, m, DAY + t);
+      }
+    }
+    return interval(today, n, t);
   }
   // 출발 하나의 이름: 날을 넘겨도 그대로다. 같은 분에 둘이 떠나면 차례로 가른다
   const name = (p, A, i) => { let k = 0; while (A[i - k - 1] === A[i]) k++; return p.id + '|' + (day * DAY + A[i]) + ',' + k; };

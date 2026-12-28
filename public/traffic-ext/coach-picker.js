@@ -26,15 +26,44 @@ function shorthand(token) {
   return new RegExp(pattern);
 }
 
+// Match the province and county together without storing a second set of
+// search strings on every row. Province abbreviations are the ones shipped
+// by bus-terminals. Keep the literal token as the first choice for names.
+const provinces = new Map([
+  ['강원특별자치도', '강원'], ['강원도', '강원'], ['경기도', '경기'],
+  ['충청북도', '충북'], ['충청남도', '충남'], ['경상북도', '경북'], ['경상남도', '경남'],
+  ['전북특별자치도', '전북'], ['전라북도', '전북'], ['전라남도', '전남'],
+  ['세종특별자치시', '세종'], ['제주특별자치도', '제주'], ['제주도', '제주'],
+  ...['부산', '대구', '인천', '광주', '대전', '울산'].map(s => [s + '광역시', s]),
+]);
+const shortNames = new Set(provinces.values());
+function districtTerm(token) {
+  if (token.length < 3) return null;
+  for (const [long, short] of provinces) {
+    if (token.startsWith(long)) return ' ' + short + ' ' + token.slice(long.length);
+  }
+  const prefix = token.slice(0, 2);
+  return shortNames.has(prefix) ? ' ' + prefix + ' ' + token.slice(2) : null;
+}
+
 // Search only this stop's offered destinations. A passenger can type
 // the county before the terminal even when its alias lists them in
 // reverse order. Each word must be present on the same destination.
 export function coachMatcher(input) {
   const terms = input.normalize('NFC').trim().toLowerCase().split(/\s+/);
-  const tests = terms.map(shorthand);
+  // Most edits contain one word. Avoid a term loop on every button.
+  if (terms.length === 1) {
+    const word = terms[0], initials = shorthand(word);
+    if (initials) return text => initials.test(text) || text.includes(word);
+    const district = districtTerm(word);
+    if (district) return text => text.includes(district) || text.includes(word);
+    return text => text.includes(word);
+  }
+  const tests = terms.map(shorthand), districts = terms.map(districtTerm);
   return text => {
     for (let i = 0; i < terms.length; i++) {
-      if (!text.includes(terms[i]) && !tests[i]?.test(text)) return false;
+      if (text.includes(terms[i]) || tests[i]?.test(text)) continue;
+      if (!districts[i] || !text.includes(districts[i])) return false;
     }
     return true;
   };
@@ -50,6 +79,10 @@ function coachBase(p, label, kind) {
 
 function withAliases(base, words, place) {
   if (!words) return base;
+  // SGIS groups Jeonnam and Gwangju on one page. The merged page key
+  // isn't an alias of either destination. Keep terminal names untouched.
+  if (words.startsWith('전남광주 ')) words = (words.endsWith('구') ? '광주' : '전남') + words.slice(4);
+  else if (words === '세종시') words = '세종 세종시';
   const translated = place(words);
   return base + ' ' + (translated === words ? words : words + ' ' + translated).toLowerCase();
 }
