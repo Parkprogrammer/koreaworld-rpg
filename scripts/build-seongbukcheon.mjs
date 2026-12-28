@@ -62,6 +62,9 @@ const stands = [[1072, 1152, 1]], SEATS = 6 * .8; for (const [a, b] of stands) f
 // the round stone plaza over the water on the other bank, below Donam-dong church, with a paved slope behind it (the same photographs, sizes estimated)
 const plaza = [[1082, 1148, -1, 2.8, 3, 1096, 1143]]; for (const [a, b] of plaza) for (let i = 0; i < N; i++) { const u = (i * STEP - (a + b) / 2) / ((b - a) / 2); if (abs(u) < 1) walks[1][i] = max(walks[1][i], (W[1][i] - .6) * sqrt(1 - u * u)); }
 const paved = i => { const s = i * STEP, [a, b] = stands[0]; return min(1, max(0, (s - a + 12) / 12), max(0, (b + 12 - s) / 12)); }; // no grass here: water from wall to wall
+// the red cycle path on the west bank through Sinseol-dong, across the water from the green path for walkers (photographs, opinionnews.co.kr 142996).
+// It starts where the map has a path on that side; its width is an estimate
+const CYCLE = 2480; for (let i = CYCLE / STEP - 2; i < N; i++) walks[1][i] = max(walks[1][i], min(PATH, FOOT + (PATH - FOOT) * (i - CYCLE / STEP + 2) / 2));
 // the water winds: 3 to 5.5 m of it show between two level strips of grass and reeds, the bank itself is SHORE wide. In the lower reach through
 // Yongdu-dong and Sinseol-dong it lies broad and still, about 8.5 m, with narrow green edges (photograph, opinionnews.co.kr 142996), and under the last
 // bridge it reaches from path to path, with stepping stones (JOIN), as walkers describe it. The metres are estimates.

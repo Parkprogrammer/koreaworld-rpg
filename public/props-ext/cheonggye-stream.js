@@ -173,6 +173,10 @@ vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
     float plain=step(REACH0,p.x)*(1.-kerb);c=mix(c,mix(vec3(.185,.125,.1),vec3(.2,.165,.128),step(REACH1,p.x))*(.62+.8*texture2D(tCg,cgW.xz*1.9).r)*(.8+.6*big.x),plain);
     // Seongbukcheon (metres from 22770): green-grey asphalt for walkers and bicycles
     c=mix(c,vec3(.12,.142,.122)*(.72+.56*texture2D(tCg,cgW.xz*2.3).r)*(.85+.4*big.x),step(2e4,p.x));plain=max(plain,step(2e4,p.x));
+    if(vColor.g<.1&&p.x>25250.){ // the red cycle path of the lower reach (from metre 2480): dashed yellow middle, pale borders
+      float edge=max(1.-smoothstep(.16,.19+px,p.y),smoothstep(2.81-px,2.84,p.y)),dash=step(fract(p.x/5.),.6)*(1.-smoothstep(.05,.07+px,abs(p.y-1.5)));
+      c=mix(vec3(.34,.105,.095)*(.76+.48*texture2D(tCg,cgW.xz*2.3).r)*(.85+.4*big.x),vec3(.42,.4,.35),edge);c=mix(c,vec3(.6,.42,.12),dash*.85);
+    }
     if(p.x>23838.&&p.x<23926.){ // pale slabs of the plaza and in front of the seats, with loose groups of dark ones (metres 1068 to 1156)
       vec3 v=cgBond(p,.9,.6,0.);float u=texture2D(tCg,cgW.xz*.71+v.z).r,dark=step(.62,v.z)*smoothstep(.44,.5,texture2D(tCg,floor(p/vec2(.9,.6))*.037).r);
       c=mix(mix(vec3(.3,.292,.275),vec3(.37,.36,.34),v.z),vec3(.15,.147,.142),dark)*(.72+.52*u);c*=1.-.4*mid*(1.-smoothstep(.003,.008+px,min(v.x,v.y)));
@@ -298,7 +302,7 @@ export function skins(THREE, C, U) {
     swap(s, [['#include <common>', '#include <common>\n' + HEAD + PROC + (brook ? 'uniform sampler2D tCgPlant;\n' : '')], ['#include <color_fragment>', stone], ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=cgRough;'], ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=cgMetal;'],
       ['#include <normal_fragment_maps>', brook ? TILT.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(cgK>8.5)normal*=faceDirection;') : TILT], ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=cgGlow;']], 'fragmentShader');
   };
-  mat.customProgramCacheKey = () => brook ? 'cgc-stone-brook-2' : 'cgc-stone-2';
+  mat.customProgramCacheKey = () => brook ? 'cgc-stone-brook-3' : 'cgc-stone-2';
   flow.color.setRGB(1, 1, 1); flow.vertexColors = true; flow.roughness = .07; flow.name = 'stream-water';
   flow.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);

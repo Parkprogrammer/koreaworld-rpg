@@ -62,6 +62,8 @@ const walk = []; for (let x = 4; x < 10; x++) for (let z = -7; z < 0; z++) walk.
 { const M = main.userData.cgc, [[a, b, g]] = M.gaps, q = g > 0 ? 0 : 1, f = (s, o) => { const P = at(M, s), d = g * (P.hw[q] - o); return cgcFloorAt(P.x + P.nx * d, P.z + P.nz * d, true) - P.y; }; assert.ok(b - a > 14);
   for (let s = a + 2; s < b - 2; s += 2) for (const o of [.5, 2, 3.4, 5]) assert.ok(f(s, o) < .1, `the mouth is barred at ${s}, ${o}`); for (const s of [a - 1.5, b + 1.5]) assert.ok(Math.abs(f(s, 1.5) - .4) < .05, 'the path ends short of the tributary');
   for (let k = Math.floor(a / PIECE); k <= b / PIECE; k++) for (const p of (await import('../public/props-ext/cheonggye-stream.js')).plants(M, k)) { const i = cgcFloorAt(p[0], p[2], true); assert.ok(i !== null); } }
+// the red cycle path: unbroken on the west bank from 2.48 km to the mouth, beside the green one on the other
+for (let s = 2485; s < B.mouth[1][0]; s += 5) assert.ok(pathAt(C, s, 1) > 2.9 && pathAt(C, s, 0) > 2.9, `one of the two paths is broken at ${s}`);
 // trees along the street: outside the channel, never on a stair or a bridge, and handed to the streamer without doubles
 { const { unpack, more } = await import('../public/props-ext/stream-trees.js'), T = unpack(JSON.parse(fs.readFileSync(new URL('../public/data/seongbukcheon-trees.json', import.meta.url)))); assert.ok(T.length > 400 && T.filter(t => t[2] === 4).length > 200, 'cherry trees');
   for (const [x, z] of T) assert.equal(cgcFloorAt(x, z, true), null, `a tree in the stream at ${x}, ${z}`);
