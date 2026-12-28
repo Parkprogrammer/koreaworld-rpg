@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { parseOsm, destinations, junctionName } from '../scripts/lib/road-signs/osm-parse.mjs';
 import { snap, placeShields, SPACE } from '../scripts/lib/road-signs/match.mjs';
 import { placeBoards, walkBack, BACK, ADVANCE } from '../scripts/lib/road-signs/boards.mjs';
@@ -76,7 +77,7 @@ const world = segs => () => segs;
 console.log('[PASS] road signs: tags, matching rule, boards, tile format');
 
 // 5. what is committed
-const ROOT = new URL('../', import.meta.url).pathname, DIR = ROOT + 'public/data/road-signs/', index = JSON.parse(fs.readFileSync(DIR + 'index.json'));
+const ROOT = fileURLToPath(new URL('../', import.meta.url)), DIR = ROOT + 'public/data/road-signs/', index = JSON.parse(fs.readFileSync(DIR + 'index.json'));
 const { origin, chunks } = JSON.parse(fs.readFileSync(ROOT + 'public/chunks/manifest.json'));
 assert.equal(index.size, TILE); assert.equal(index.license, 'ODbL-1.0');
 assert.deepEqual(fs.readdirSync(DIR).sort(), [...index.tiles.map(id => id + '.json'), 'index.json'].sort(), 'the index lists every tile');
