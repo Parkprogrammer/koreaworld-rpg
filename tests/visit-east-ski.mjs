@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { interruptVisitors } from '../public/lib/visitor.js';
 import { visit } from './helpers/east-world.mjs';
 import { personDouble, rigs } from './helpers/person-double.mjs';
 import { EAST } from '../public/visit/east/list.js';
@@ -164,6 +165,10 @@ async function shop(w, kind) {
     await Promise.resolve();
     return (!valid || valid()) && pay(cost);
   };
+  const previous = at(0).find(o => o.icon === '🎫');
+  interruptVisitors(w.G.st);
+  await previous.run();
+  assert.equal(w.won, before, 'a ticket prompt from the previous visit cannot charge on return');
   const ticket = at(0).find(o => o.icon === '🎫');
   const away = ticket.run();
   at(4);
@@ -180,6 +185,12 @@ async function shop(w, kind) {
   assert.ok(paid < before);
   await ticket.run();
   assert.equal(w.won, paid, 'an active pass is not sold twice');
+  const old = at(4).find(o => o.icon === '🎿');
+  const npc = w.G.npc;
+  w.G.npc = () => ({ life: { n: { uuid: 'another visitor' } } });
+  await old.run();
+  assert.equal(w.won, paid, 'an earlier visitor cannot rent equipment for a new character');
+  w.G.npc = npc;
   const offers = at(4), first = offers.find(o => o.icon === (kind === 'ski' ? '🎿' : '🏂'));
   const other = offers.find(o => o !== first);
   await Promise.all([first.run(), other.run()]);
@@ -187,6 +198,10 @@ async function shop(w, kind) {
   assert.equal(w.K.kept.gear.k, kind);
   await other.run();
   assert.equal(w.won, rented, 'the second rental cannot replace the first');
+  const stale = at(8).find(o => o.icon === '↩️');
+  interruptVisitors(w.G.st);
+  stale.run();
+  assert.equal(w.K.kept.gear?.k, kind, 'an old return cannot remove equipment from another visit');
   const drop = at(8).find(o => o.icon === '↩️'), gear = w.K.kept.gear;
   at(0);
   drop.run();

@@ -4,6 +4,7 @@
 //   a typical one drawn in ../../../interact/rooms/ski.js.
 //   The order of things inside is the usual one: a lift pass at the ticket desk, height and shoe size typed in at a screen, gear over the
 //   rental counter, boots changed on a bench, the rest in a locker, gear back over the same counter.
+import { visitor } from '../../../lib/visitor.js';
 import { DOORS } from './plan.js';
 
 const { hypot, atan2 } = Math;
@@ -34,7 +35,16 @@ export const facts = (price, hours, R, runs, lifts) => ({ ...price, hours, lifts
 export function desks(K, won, act) {
   return (room, lx, lz, out, till) => {
     const D = room.desks; if (!D) return;
-    const offer = (spots, r, icon, label, run, slots) => { let d = 1e9; for (const [x, z] of spots) d = Math.min(d, hypot(lx - x, lz - z)); if (d < r) out.push({ kind: 'desk', d, r, low: -1, icon, label: K.L(label, slots), run }); };
+    const offer = (spots, r, icon, label, run, slots) => {
+      let d = Infinity;
+      for (const [x, z] of spots) d = Math.min(d, hypot(lx - x, lz - z));
+      if (!(d < r)) return;
+      // K.pay protects a payment in progress. Bind the prompt itself to
+      // this visit too, before another player can press the same key.
+      const current = visitor(K);
+      out.push({ kind: 'desk', d, r, low: -1, icon, label: K.L(label, slots),
+        run: () => current() ? run() : undefined });
+    };
     // Shop movement is local to this room. The same resort can remain
     // loaded after exit or while a new instance of the room opens.
     const at = (spots, radius) => () => {
