@@ -95,9 +95,17 @@ console.log('[PASS] 1. real downtown chunks: ' + JSON.stringify(res));
 {
   const [, x, z] = SPOTS[0];
   const coll = new ChunkCollider(); for (const [k, c] of built) coll.setChunk(k, c.coll);
-  const segs = [...built.values()].flatMap(c => c.roads);
+  // A one-metre query at a chunk centre sees just that chunk. Returning every
+  // city's roads for each neighbour can exhaust the frame before placement starts.
+  const roadsOfChunk = (tx, tz) => built.get(tx + ',' + tz)?.roads ?? [];
   const glow = { value: 0 };
-  const streamer = { root: { children: [] }, mats: {}, committedCount: 1, hasTerrainAt: () => true, *roadWaysAround() { yield* segs; } };
+  const streamer = {
+    root: { children: [] }, mats: {}, committedCount: 1, hasTerrainAt: () => true, roadsOfChunk,
+    *roadWaysAround(x, z, r) {
+      for (let tz = Math.floor((z - r) / CHUNK_SIZE); tz <= Math.floor((z + r) / CHUNK_SIZE); tz++)
+        for (let tx = Math.floor((x - r) / CHUNK_SIZE); tx <= Math.floor((x + r) / CHUNK_SIZE); tx++) yield* roadsOfChunk(tx, tz);
+    },
+  };
   const scene = new THREE.Scene(), pools = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uGlow: glow } }));
   pools.name = 'streetlight-pools'; scene.add(pools);
   const run = async manifest2 => {
@@ -105,6 +113,7 @@ console.log('[PASS] 1. real downtown chunks: ' + JSON.stringify(res));
     const p = { x, y: 0, z };
     glow.value = 0;
     for (let f = 0; f < 6000 && (f < 10 || layer.busy); f++) { layer.update(1 / 60, p); await new Promise(r => setImmediate(r)); }
+    assert.equal(layer.busy, false, 'lamp placement finished before checking the layout');
     return layer;
   };
   const layer = await run({ origin: O, chunks: {} });
