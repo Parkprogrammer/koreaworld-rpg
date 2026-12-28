@@ -40,8 +40,10 @@ for (const [wet, sun, low, real] of [[0, 0, false], [1, 1, false], [0, 1, false]
   assert.ok(total < CAP);
   if (low) assert.ok(total / 3 <= 8186, 'preserve the old low-setting budget');
   assert.equal(pool.show(draw), total);
+  assert.deepEqual(pool.drawn, new Set(draw.filter(p => p.g.n).map(p => p.id)));
   assert.equal(scene.children.length, 1);
   assert.ok(pool.show(draw, LOW) <= LOW);
+  assert.equal(pool.count, draw.reduce((n, p) => n + (pool.drawn.has(p.id) ? p.g.n : 0), 0));
 
   // 보행면과 실제 메시의 첫 단 높이 및 낮은 수로 양쪽 벽의 접합을 각각 확인한다.
   const g = draw.find(p => p.id === 'stairsfar').g;
@@ -129,6 +131,7 @@ for (const [wet, sun, low, real] of [[0, 0, false], [1, 1, false], [0, 1, false]
   assert.equal(floor(25.4, 26.45), -Infinity);
   assert.equal(pool.show([]), 0);
   assert.equal(pool.mesh.visible, false);
+  assert.equal(pool.drawn.size, 0);
 }
 pool.dispose();
 assert.equal(scene.children.length, 0);

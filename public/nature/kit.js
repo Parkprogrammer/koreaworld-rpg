@@ -141,8 +141,8 @@ export function appendSite(parts, big, id, b, d, low) {
 
 /** A small detail can fit in the remaining vertex budget when its support
  * did not. Skip it and keep looking for a complete site that fits. */
-export function selectParts(parts, cap, use) {
-  const selected = new Set();
+export function selectParts(parts, cap, use, selected = new Set()) {
+  selected.clear();
   let n = 0;
   for (const p of parts) {
     if (!p.g.n || n + p.g.n > cap || (p.requires && !selected.has(p.requires))) continue;
@@ -170,12 +170,15 @@ export function naturePool(THREE, scene, wear = m => m, atlas = null, name = 'na
   const mesh = new THREE.Mesh(geo, mat); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; mesh.visible = false;
   // letters are quads of the same mesh with the glyph sheet of the signs; their edges are smoothed by the multisampled screen where there is one
   let first = true; mesh.onBeforeRender = r => { U.uNatT.value = performance.now() / 1000 % 1e4; if (first) { first = false; if (atlas && r.getContextAttributes?.()?.antialias) { mat.alphaToCoverage = true; mat.needsUpdate = true; } } if (atlas) { atlas.upload?.(r); U.uNatV.value = atlas.vScale; U.uNatInk.value = atlas.texture; } };
+  // Some places have a distant stand-in. Expose only the ids that
+  // survived the current draw budget so it stays up through loading.
   let sig = '';
+  const drawn = new Set();
   return {
-    mesh, U, get count() { return geo.drawRange.count; },
+    mesh, U, drawn, get count() { return geo.drawRange.count; },
     // parts: [{ id, g: done() result }], nearest first
     show(parts, cap = CAP) {
-      const use = [], n = selectParts(parts, cap, use);
+      const use = [], n = selectParts(parts, cap, use, drawn);
       const s = use.map(p => p.id).sort().join(); if (s === sig) return n; sig = s;
       let o = 0, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; const mx = use[0]?.g.ax || 0, mz = use[0]?.g.az || 0, A = at.position.array;
       for (const { g } of use) { const dx = (g.ax || 0) - mx, dz = (g.az || 0) - mz; for (let i = 0; i < g.p.length; i += 3) { A[o * 3 + i] = g.p[i] + dx; A[o * 3 + i + 1] = g.p[i + 1]; A[o * 3 + i + 2] = g.p[i + 2] + dz; } at.normal.array.set(g.v, o * 4); at.color.array.set(g.c, o * 4); at.aNat.array.set(g.k, o * 4); if (g.u) at.aNatUv.array.set(g.u, o * 2); o += g.n; for (let i = 0; i < g.p.length; i++) { const j = i % 3, v = g.p[i] + (j === 0 ? dx : j === 2 ? dz : 0); if (v < lo[j]) lo[j] = v; if (v > hi[j]) hi[j] = v; } }
@@ -185,6 +188,6 @@ export function naturePool(THREE, scene, wear = m => m, atlas = null, name = 'na
       if (o) { geo.boundingSphere.center.set((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2); geo.boundingSphere.radius = hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2; if (!mesh.parent) scene.add(mesh); }
       return o;
     },
-    dispose() { mesh.removeFromParent(); geo.dispose(); mat.dispose(); },
+    dispose() { drawn.clear(); mesh.removeFromParent(); geo.dispose(); mat.dispose(); },
   };
 }

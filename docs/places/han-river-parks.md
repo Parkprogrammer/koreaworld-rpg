@@ -32,6 +32,12 @@ From Nodeul Square, walk down the stairs and follow the wall to the two doors of
 
 The local renderer requests the courtyard material with the site survey within 200 m of the hall. It reuses the hall mesh for the paving, deck and planting bed. The shade under the stairs is part of the floor colours. Projected joint widths use both screen derivatives to avoid a brightness shift during a turn. Beyond 325 m or when you enter the subway, the site releases its mesh, material, tree handles and collisions. See [local features](../LOCAL-FEATURES.md) for the separate riverside loaders.
 
+## 물빛광장 바닥 / Mulbit paving
+
+제방 쪽 자전거길과 보행로 두 줄은 높은 쪽에 남기고, 수조 쪽에서만 1 m 지형을 낮춥니다. 입구의 15단과 위쪽 난간, 수조 바닥 높이 7.3 m는 주변 높이와 사진에 맞춘 추정치입니다. 계단과 보행 판정은 같은 빗면을 따라갑니다. 강 쪽 물계단은 13단입니다. 네 구간이 모두 그려지기 전까지는 먼 거리용 포장이 남습니다. 가까운 분수가 켜지면 먼 거리용 물줄기는 꺼지고, 방문자가 떠나면 다시 원래 상태로 돌아갑니다.
+
+Both paths stay on the upper bank. Only the plaza side of the 1 m grid drops to the basins. The 15 entrance steps, handrails and 7.3 m base are estimates fitted to the nearby heights and photographs. Walking surfaces follow the same slanted ends as the stone. There are 13 water steps at the river. Keep the distant paving until all four sections are visible. The two spray effects take turns as the visitor arrives and leaves.
+
 ## 저사양에서 확인하기 / Checking the low setting
 
 뚝섬 수영장 안쪽에서 빈 수조가 강물 깊이로 내려간 곳은 바깥 길 높이로 추정한 해발 11 m에 맞춥니다. 여름 수영장과 겨울 눈썰매장이 같은 바닥을 씁니다. 낮은 쪽 1 m 격자의 끝점은 인접한 10 m 삼각형에 맞춥니다. 강의 물 높이는 그대로입니다.
@@ -47,6 +53,10 @@ At Ttukseom the fountain jets, star and spirals should share the phone budget wi
 On small screens at low detail, turn in place at Nodeul and then zoom in across the river. The nearest edge of a square must be at least 320 m away before the renderer can simplify it. A narrower field of view pushes the transition farther out. Enter the distant setting 32 m beyond the return distance. Turning alone keeps the same detail. Ground queries always use the survey. Compared with the metre mesh, the limit is 2 cm nearby and on tagged paving, and 45 cm for distant unmarked ground. The extra indices never exceed the space freed by sharing vertices in the same tile. Check seam coverage and the two draw ranges with `node tests/meter-mesh.mjs` and `node tests/stream-shell-prepare.mjs`.
 
 ## 재현 / Reproduction
+
+물빛광장의 1 m 지형을 다시 맞춘 뒤 `node scripts/bake-yeouido-plaza.mjs --refit`으로 기존 텐트와 주차칸 위치를 유지하며 높이를 다시 계산합니다. `--check`를 함께 쓰면 파일을 바꾸지 않고 검사합니다. `node tests/yeouido-slopes.mjs`로 교차 지점과 진입로를, `node tests/yeouido-plaza.mjs`로 수조와 방문자의 발 위치, 분수의 중복 여부를 확인합니다.
+
+After fitting the 1 m plaza, run `node scripts/bake-yeouido-plaza.mjs --refit` to keep the tent and parking layouts. Add `--check` for a read-only comparison. Check junctions and approaches with `node tests/yeouido-slopes.mjs` and visitors' footing and spray handover with `node tests/yeouido-plaza.mjs`.
 
 Run `node tests/park-range.mjs` to check interrupted arrivals and `node tests/coast-nodeul-hall.mjs` to check the stairs, floor surfaces and cleanup across two visits. Run `node scripts/fit-ttukseom.mjs --check` and `node scripts/fit-mulbit.mjs --check` to inspect the ground tiles. The focused checks are `node tests/nature-mulbit-waterfront.mjs`, `node tests/sights-ttukseom.mjs`, `node tests/nature-dalbit.mjs` and `node tests/nature-ichon.mjs`. When baking park furniture again, retain the exclusions at the three overlapping plazas.
 

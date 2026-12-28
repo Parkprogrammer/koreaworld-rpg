@@ -413,14 +413,18 @@ function parkPeople(T,scene,time,seated) {
     // Keep the original full bounds and compact just the visible matrices.
     // No matrix allocations or uploads while the player stays in place.
     const original=mesh.instanceMatrix.array.slice();
-    let lastX=Infinity,lastZ=Infinity;
-    mesh.userData.showNear=(x,z)=>{
-      if((lastX-x)**2+(lastZ-z)**2>16) {
+    let lastX=Infinity,lastZ=Infinity,lastMask=0;
+    if(!seated) mesh.boundingSphere.radius+=1;
+    mesh.userData.showNear=(x,z,mask=0)=>{
+      if(mask!==lastMask || (lastX-x)**2+(lastZ-z)**2>16) {
+        lastMask=mask;
         lastX=x; lastZ=z;
         let count=0;
         for(let j=0;j<rows.length;j++) {
           if((rows[j][0]-x)**2+(rows[j][2]-z)**2>125**2) continue;
-          mesh.instanceMatrix.array.set(original.subarray(16*j,16*j+16),16*count++);
+          const offset=16*count++;
+          mesh.instanceMatrix.array.set(original.subarray(16*j,16*j+16),offset);
+          if(!seated) mesh.instanceMatrix.array[offset+13]=(mask&rows[j][5])?rows[j][6]:rows[j][1]+.038;
         }
         mesh.count=count;
         mesh.instanceMatrix.needsUpdate=true;
@@ -845,6 +849,18 @@ function athletes(T,scene,ride){
   return {meshes,update};
 }
 
+// A low setting can fit only some sections into the shared nature mesh.
+// Keep the background paving until all four are visible, even in winter.
+const sections=['mulbit:basin0','mulbit:basin1','mulbit:basin2','mulbit:stairs'];
+function detailMask(ids) {
+  let mask=0;
+  if(ids)for(let i=0;i<sections.length;i++){
+    const key=sections[i];
+    if(ids.has(key) || ids.has(key+'*') || ids.has(key+'~*') || ids.has(key+'~')) mask|=1<<i;
+  }
+  return mask;
+}
+
 // Export the synchronous constructor for scene tools. The game advances
 // the same sequence a few milliseconds at a time on approach.
 export function createYeouido(T,scene,getMeter) {
@@ -914,8 +930,9 @@ export function* prepareYeouido(T,world,getMeter,background=false) {
       update(dt,P) {
         cruise.update(dt,P);grid.update(P,dt);
         const near=Math.hypot(P.x+4318,P.z-3957);
-        floor.visible=near<620;
-        steps.visible=near<385;
+        const mask=near<620?detailMask(world.userData?.nature?.drawn):0;
+        floor.visible=near<620 && mask!==15;
+        steps.visible=near<385 && !mask;
         sails.visible=Math.hypot(P.x+4000,P.z-4140)<385;
         plants.visible=near<460;
         mats.visible=Math.hypot(P.x+4000,P.z-4140)<230;
@@ -933,10 +950,10 @@ export function* prepareYeouido(T,world,getMeter,background=false) {
         rest.visible=near<430 || trees.visible;
         const distance=Math.hypot(P.x+4130,P.z-4160);
         for(const m of lot)m.visible=distance<(m.isInstancedMesh?235:390);
-        const active=!wet && hour>=5 && hour<23 && (floor.visible || trees.visible);
+        const active=!wet && hour>=5 && hour<23 && (near<620 || trees.visible);
         runners.update(dt,P,active);
         riders.update(dt,P,active);
-        if (!floor.visible && !mats.visible && !trees.visible && !grid.hasTrees) return;
+        if (near>=620 && !mats.visible && !trees.visible && !grid.hasTrees) return;
         const date=new Date(Date.now()+324e5);
         mats.visible &&= !wet && hour>=9 && hour<22 && date.getUTCMonth()>=2 && date.getUTCMonth()<11;
         if(mats.visible && Math.hypot(P.x+4000,P.z-4140)<178) for(const mesh of people)mesh.userData.showNear(P.x,P.z);
@@ -945,8 +962,8 @@ export function* prepareYeouido(T,world,getMeter,background=false) {
         trees.visible &&= season.value!==0;
         grid.setLeaves(season.value!==0);
         water.value=mulbitOn(date,hour,wet)?1:0;
-        jets.visible=near<300 && !!water.value;
-        if(near<205 && water.value) for(const mesh of crowd)mesh.userData.showNear(P.x,P.z);
+        jets.visible=near<300 && !!water.value && world.userData?.mulbitWater==null;
+        if(near<205 && water.value) for(const mesh of crowd)mesh.userData.showNear(P.x,P.z,mask);
         time.value=(time.value+dt)%3600;
       },
       dispose,

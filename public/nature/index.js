@@ -182,7 +182,7 @@ export function createNature({ THREE, atlas, line }, scene) {
   const G = () => globalThis.__game, mods = [], built = new Map(), wait = siteReadiness(), jobs = [], pool = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6, where: WORN }), atlas);
   let own = null; // a second mesh of the same kind, made only near sites of a module that exports OWN: large things seen from afar, which the trees round them would push out
   let dead = 0, raf = 0, lx = 1e9, lz = 1e9, ver = 0, seen = -1, glow = null;
-  const stats = scene.userData.nature = { built, sites: 0, tris: 0, maxMs: 0, failed: [] };
+  const stats = scene.userData.nature = { built, drawn: pool.drawn, sites: 0, tris: 0, maxMs: 0, failed: [] };
   const low = () => { const g = G(); return !!g?.mobile?.lowSpecActive || g?.env?.quality === 'low'; };
   const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
   const at = { x: 0, z: 0 };
