@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { createNature } from '../public/nature/index.js';
-import { IL } from '../public/nature/jeju-ground.js';
+import { CANOLA, IL } from '../public/nature/jeju-ground.js';
 
 test('Jeju scenery is local to a visit, including pending imports and frame jobs', async t => {
   let nature;
@@ -85,4 +85,31 @@ test('Jeju scenery is local to a visit, including pending imports and frame jobs
     assert.equal(textures.size, 0);
     assert.equal(used.size, 0, 'dispose each mesh buffer and material on departure');
   }
+
+  // The winter flower texture is expensive to paint. Crossing the strait
+  // must neither repaint it nor wait for another dynamic import on return.
+  let paintings = 0, releases = 0;
+  replace('location', { search: '?season=winter' });
+  document.createElement = () => ({ getContext: () => ({
+    save() {}, restore() {}, translate() {}, rotate() {}, beginPath() {},
+    moveTo() {}, lineTo() {}, quadraticCurveTo() {}, fill() {}, stroke() {}, arc() {},
+    getImageData(x, y, w, h) {
+      paintings++;
+      return { data: new Uint8ClampedArray(w * h * 4) };
+    },
+  }) });
+  go(CANOLA.x, CANOLA.z);
+  const crop = scene.getObjectByName('canola-field');
+  assert.ok(crop?.count);
+  crop.material.map.addEventListener('dispose', () => releases++);
+  go();
+  drain();
+  assert.equal(crop.parent, null);
+  go(CANOLA.x, CANOLA.z);
+  assert.equal(scene.getObjectByName('canola-field'), crop);
+  assert.equal(paintings, 1);
+  assert.equal(releases, 0);
+  nature.dispose();
+  assert.equal(releases, 1);
+  assert.equal(crop.parent, null);
 });

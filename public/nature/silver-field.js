@@ -30,39 +30,11 @@ function picture(sea) {
   img.leaf = leaf.map((v, i) => v * .55 + hair[i] * .4 * sea.plume + v * .3 * (1 - sea.plume)); return img;
 }
 export function createSilver(env, scene) {
-  const { THREE } = env; let mesh = null, top = null, D = null, C = null, Y = null, yn = 0, state = 0, lx = 1e9, lz = 1e9, dead = 0;
-  let pending, expires = 0;
-  function release() {
-    pending?.abort();
-    pending = null;
-    for (const m of [mesh, top]) {
-      if (!m) continue;
-      m.removeFromParent();
-      m.material.map.dispose();
-      m.material.dispose();
-      m.geometry.dispose();
-      if (m.isInstancedMesh) m.dispose();
-    }
-    mesh = top = D = C = Y = null;
-    state = yn = expires = 0;
-  }
-  function load() {
-    state = 1;
-    pending = new AbortController();
-    const { signal } = pending;
-    env.json('nature/silver-field.json', signal).then(j => {
-      if (signal.aborted) return;
-      D = j;
-      C = cells(j);
-      Y = new Float32Array(C.length);
-      pending = null;
-      state = 2;
-    }, () => { if (!signal.aborted) pending = null; });
-  }
+  const { THREE } = env; let mesh = null, top = null, tex = null, D = null, C = null, Y = null, yn = 0, state = 0, lx = 1e9, lz = 1e9, dead = 0;
   const U = { uSilT: { value: 0 }, uSilFill: { value: new THREE.Color(0) } };
   function build() {
     const n9 = new Date(Date.now() + 324e5), q = new URLSearchParams(globalThis.location?.search || '').get('season'), day = { spring: 110, blossom: 100, summer: 210, autumn: 290, bare: 355, winter: 355 }[q] ?? floor((n9 - Date.UTC(n9.getUTCFullYear(), 0, 1)) / 864e5), sea = silverSeason(day), img = picture(sea);
-    const tex = new THREE.DataTexture(new Uint8Array(img.data.buffer), 1024, 256, THREE.RGBAFormat); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 4; tex.needsUpdate = true;
+    tex = new THREE.DataTexture(new Uint8Array(img.data.buffer), 1024, 256, THREE.RGBAFormat); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 4; tex.needsUpdate = true;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, .995, 1, .995, 1, .01, 0, .01], 2)); geo.setIndex([0, 1, 2, 0, 2, 3]);
     const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, alphaTest: .42 });
     mat.onBeforeCompile = s => { // width of the card picks its piece of the picture; tops sway; both faces are lit from above
@@ -108,22 +80,9 @@ float n = mix(mix(SH(vec2(0.)), SH(vec2(1., 0.)), f.x), mix(SH(vec2(0., 1.)), SH
     get mesh() { return mesh; },
     /** called twice a second with the player's place, ready(s): ground and roads round s are there */
     tick(px, pz, ready, lamp) {
-      if (dead) return;
       const d = hypot(px - AREA[0], pz - AREA[1]) - AREA[2];
-      if (d > 300) {
-        if (!state) return;
-        // Keep a painted field for quick turns at the visibility boundary.
-        // Travelling to another region should never retain its two textures.
-        if (!mesh || d > 2500 || expires && performance.now() >= expires) return release();
-        if (!expires) {
-          mesh.removeFromParent();
-          top.removeFromParent();
-          expires = performance.now() + 30000;
-        }
-        return;
-      }
-      expires = 0;
-      if (!state) load();
+      if (d > 300) { if (mesh?.parent) { mesh.removeFromParent(); top.removeFromParent(); } return; }
+      if (!state) { state = 1; env.json('nature/silver-field.json').then(j => { D = j; C = cells(j); Y = new Float32Array(C.length); state = 2; }, () => {}); }
       if (state === 2 && ready({ x: AREA[0], z: AREA[1], r: 250 })) { // ground heights, 4 ms at a time
         for (const t0 = performance.now(); yn < C.length && performance.now() - t0 < 4;) for (let k = 0; k < 50 && yn < C.length; k++, yn++) { const c = C[yn], x = D.x0 + c % D.nx * 2 + 1, z = D.z0 + floor(c / D.nx) * 2 + 1, H = env.H; Y[yn] = Math.abs(H(x + 6, z) - H(x - 6, z)) + Math.abs(H(x, z + 6) - H(x, z - 6)) > 7 ? -1e4 : H(x, z); } // no grass on a cliff
         if (yn >= C.length) { state = 3; const k = C.map((c, i) => [c, Y[i]]).filter(q => q[1] > -1e3 && q[1] < 9e3), m = k.map(q => q[1]).sort((a, b) => a - b)[k.length >> 1], v = k.filter(q => Math.abs(q[1] - m) < 25); C = v.map(q => q[0]); Y = Float32Array.from(v, q => q[1]); build(); canopy(); }
@@ -132,6 +91,6 @@ float n = mix(mix(SH(vec2(0.)), SH(vec2(1., 0.)), f.x), mix(SH(vec2(0., 1.)), SH
       if (!mesh.parent || hypot(px - lx, pz - lz) > 4) { lx = px; lz = pz; fill(px, pz); scene.add(mesh, top); }
       const c = globalThis.__game?.camera?.position; top.visible = !!c && c.y > env.H(c.x, c.z) + 5 && mesh.userData.h > .4;
     },
-    dispose() { dead = 1; release(); },
+    dispose() { dead = 1; if (mesh) { for (const m of [top, mesh]) m.removeFromParent(); top.material.map.dispose(); top.material.dispose(); top.geometry.dispose(); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); } tex?.dispose(); },
   };
 }
