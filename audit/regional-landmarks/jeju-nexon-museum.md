@@ -1,5 +1,11 @@
 # 제주 넥슨뮤지엄 / Nexon Museum, Jeju
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](jeju-nexon-museum-review.jpg)
+
+왼쪽은 교체 전(`7096fe268`), 오른쪽은 교체 후(`2499b8070`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`7096fe268`, left) and after (`2499b8070`, right) from the same position, orientation and field of view.
+
 ## 위치와 자료 / Site and references
 
 제주시 1100로 3198-8. 큰 유리창이 난 직육면체와 어두운 저층부가 단차를 사이에 두고 만난다. 안내판은 시설 이름을 일반 글자로만 표시했다. 주출입구 앞마당과 건물 아래쪽 모서리의 경사로는 높이와 방향이 다르다.
@@ -24,6 +30,12 @@ There is less than seven metres of space behind a visitor at the inner door. Sep
 현무암 담은 줄마다 돌의 폭과 이음 위치를 달리했다. 길가에서는 느티나무 한 그루의 위치를 약 1.2m 조정해 경계석과 겹치지 않게 했다. 두 번 꺾이는 경사로에서는 포장 줄눈의 높이와 실제 발이 닿는 면을 맞췄다.
 
 The basalt wall alternates stone widths and joints by course. Moving one zelkova about 1.2 m cleared the kerb. The ramp changes grade twice, and the paving joints follow the same planes as the walking surface.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](jeju-nexon-museum.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 
