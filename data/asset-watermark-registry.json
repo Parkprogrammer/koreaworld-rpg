@@ -68614,17 +68614,17 @@
     {
       "path": "models/heroes/terminal-daegu-seobu.glb",
       "watermarkId": "models/heroes/terminal-daegu-seobu.glb",
-      "sha256": "c5b9c32ae1ad01267ef3fe7839605b5a60c6628e206386c5709c3f9048405ffd",
-      "bytes": 151904,
+      "sha256": "1a60e8670a4e64eb94049d2fbd047ea8bc0be616204088bd2a5ea0158e43116a",
+      "bytes": 480960,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 713,
-      "matchedBits": 692,
-      "matchRate": 0.970547,
-      "zScore": 25.1291,
-      "tris": 4141,
+      "geomBits": 1131,
+      "matchedBits": 1048,
+      "matchRate": 0.926614,
+      "zScore": 28.6943,
+      "tris": 7619,
       "quantTransforms": [
         {
           "s": [
