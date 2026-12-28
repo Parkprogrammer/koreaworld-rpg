@@ -4669,7 +4669,7 @@ body.photo-mode #view-hint{display:none}`;
     applyInPlace(draft, next);
     // Only one guide may own navigation. Keep a local regional journey
     // when merging a backup following a city tour elsewhere.
-    if (mode === 'merge' && core.saved.passTrip && !tour.active) draft.tour.active = null;
+    if (mode === 'merge' && core.saved.passTrip && !tour.saved.active) draft.tour.active = null;
     createTourCore(tour.tours, draft);
     if (draft.tour.active) delete draft.passTrip;
     const gifts = createSouvenirs(draft);
@@ -4714,7 +4714,7 @@ body.photo-mode #view-hint{display:none}`;
     weekly.sync(now);
     // Refresh or release a tour hidden under another activity, too.
     tourDest(hadTourDestination || !map()?.dest);
-    if (core.saved.passTrip && !tour.active) loadPass();
+    if (core.saved.passTrip && !tour.saved.active) loadPass();
     const sum = saveSummary(core.saved);
     // 두 틀을 따로(겹친 틀은 영어 화면에서 로마자로 바뀜)
     const msg = mode === 'replace' ? `📥 여정을 덮어썼어요: 도시 ${sum.cities}곳, 발견 ${sum.spots}곳, 맛 지도 ${sum.food}곳, 철도 역 ${sum.rail}곳` : `📥 여정을 합쳤어요: 도시 ${sum.cities}곳, 발견 ${sum.spots}곳, 맛 지도 ${sum.food}곳, 철도 역 ${sum.rail}곳`;
