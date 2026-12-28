@@ -25,8 +25,10 @@ const { ground, wet } = hanGround(ROOT), { passages } = JSON.parse(fs.readFileSy
 const b = fs.readFileSync(at(BIN)); let items = [], o = 8;
 for (let k = b.readUInt32LE(4); k--;) { const n = b.readUInt16LE(o + 2); items.push({ raw: b.subarray(o, o + 4 + 10 * n), type: b[o], nm: '' }); o += 4 + 10 * n; }
 for (let k = b.readUInt16LE(o), p = o + 2; k--;) { const l = b[p + 2]; items[b.readUInt16LE(p)].nm = b.toString('utf8', p + 3, p + 3 + l); p += 3 + l; }
-let mine = false; items = items.filter(it => { mine = it.type === 8 ? names.has(it.nm) : mine && (it.type === 9 || it.type === 5); return !mine; });
+let mine = false, place = items.findIndex(it => it.type === 8 && names.has(it.nm)); // they go back where they stood, other scripts keep theirs at the end
+items = items.filter(it => { mine = it.type === 8 ? names.has(it.nm) : mine && (it.type === 9 || it.type === 5); return !mine; });
 
+const kept = items.length;
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, u = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return hypot(ax + dx * u - x, az + dz * u - z); };
 const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if (P[i + 1] > z !== P[j + 1] > z && x < (P[j] - P[i]) * (z - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) c = !c; return c; };
 const chunks = new Map(), chunk = k => { if (!chunks.has(k)) { const f = at(`public/chunks/c_${k}.bin`); chunks.set(k, fs.existsSync(f) ? decodeChunk(Uint8Array.from(fs.readFileSync(f)).buffer) : { roads: [], buildings: [] }); } return chunks.get(k); };
@@ -73,6 +75,7 @@ for (const { name, tunnel: [a, e], line, ramps } of passages) {
   }
   if (!CHECK) console.log(`[park-passages] ${name}: ${n} m, ends ${R[0].g.toFixed(1)} and ${R[n].g.toFixed(1)}, floor ${min(...Y).toFixed(1)}, open ${best.open} m, slopes ${best.k}`);
 }
+if (place >= 0) items.splice(place, 0, ...items.splice(kept));
 const head = Buffer.alloc(8), tag = items.flatMap((it, i) => { if (!it.nm) return []; const t = Buffer.from(it.nm), h = Buffer.alloc(3); h.writeUInt16LE(i, 0); h[2] = t.length; return [h, t]; }), count = Buffer.alloc(2);
 b.copy(head, 0, 0, 4); head.writeUInt32LE(items.length, 4); count.writeUInt16LE(items.filter(i => i.nm).length, 0);
 const out = [[BIN, Buffer.concat([head, ...items.map(i => i.raw), count, ...tag])], [LINKS, Buffer.from(`{"source":"scripts/add-park-passages.mjs, after OpenStreetMap contributors (ODbL)","ways":[\n${links.map(l => JSON.stringify(l)).join(',\n')}\n]}\n`)]];
