@@ -5,6 +5,7 @@
 // [BLDG-A] V90 mountain sites (public/props/mountain-sites-drop.js, scripts/bake-mountain-sites.mjs: OSM points, 0.6 KB): pavilion boxes left out
 //   (public/props/mountain-sites.js draws the pavilions), tall boxes by summit transmitter masts made low equipment houses
 //   (MOUNTAIN_DROP, MOUNTAIN_LOWER come in the deps: app-ext modules import nothing from the bundle)
+import { catalogueLayers } from './catalogue-layers.js';
 import earcut from './earcut.js';
 import { hillHome, hillTile, hillView } from '../structs/hill-paint.js';
 import { groundOf, coverGround, dressTile, lotOf, schoolRaster, copySchoolGround } from './campus-ground.js';
@@ -236,6 +237,10 @@ const COAST_DROP = [
   // Replace just the octagonal statue outline and the stacked hulls.
   [145633.15, -62130.89], [-54599, 309392],
   [-31892, 10105], [-32884.1, 10022.3], [-32809.33, 10019.38], [-33423.6, 9890.2], [-33578.2, 10665.4],
+  // Seuldo lighthouse.
+  [216447.74, 231701.65],
+  // Oryukdo light station. A pair of adjoining proxy footprints.
+  [189600.95, 274634.19], [189606.71, 274621.19],
   [-32539.5, 28128.72], [-32528.87, 28179.8], [-32535.86, 28146.79],
   // The Deokjin island. The centroid of the bent wing is in its court.
   [12820.74, 190538.08], [12834.41, 190555.48],
@@ -1012,7 +1017,7 @@ function terrainBounds(x0, z0, x1, z1, cell) {
   return { x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad };
 }
 
-function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false, signsOnly = false) {
+function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false, signsOnly = false, trade) {
   const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
   if (o1 <= o0 + 2) return null;
   let o = o0; const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, dc = (q, b) => Mr((b - 250 + q / 64) * 10) * .1;
@@ -1067,7 +1072,10 @@ function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false, sign
   const ns = o < o1 ? u8[o++] : 0, signs = [];
   for (let k = 0; k < ns && o + 6 <= o1; k++) {
     const sx = dc(dv.getUint16(o, true), cx0), sz = dc(dv.getUint16(o + 2, true), cz0), ct = u8[o + 4], ln = u8[o + 5]; o += 6;
-    if (o + ln <= o1) signs.push([sx, sz, 0, ct, TD.decode(u8.subarray(o, o += ln))]);
+    if (o + ln > o1) break;
+    if (!trade || ct === trade.shop || ct === trade.alternate)
+      signs.push([sx, sz, 0, ct, TD.decode(u8.subarray(o, o + ln))]);
+    o += ln;
   }
   return { blds, signs };
 }
@@ -1077,7 +1085,8 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
   let kov = null, atlas = null, horizon = null, gHex = 0, sCtx = null;
   let hanokXZ = [], precinctXZ = [], roadR = [], poiR = [], luR = [], urls = ['', ''], roofP = [[1, 2, 6, 8, 9, 15], [1, 3, 4, 5, 10, 14]];
-  const demC = new Map(), demI = new Map(), chC = new Map(), chI = new Map(), mSet = new Set(), rSet = new Set(), xwSet = new Set(), psSet = new Set(), xwSlotC = new Map(), xwSlotI = new Map(), lakeC = new Map(), lakeYC = new Map(), regXZ = [], placeXZ = [], lcSet = new Set(), sgSet = new Set();
+  const demC = new Map(), demI = new Map(), chC = new Map(), chI = new Map(), xwSlotC = new Map(), xwSlotI = new Map(), lakeC = new Map(), lakeYC = new Map(), regXZ = [], placeXZ = [];
+  let [hasBuildings, hasCover, hasSchools, hasRoads, hasCrossings, hasShops] = catalogueLayers([null, null, null, null, null, null]);
 
   const getCtx = () => sCtx ||= typeof OffscreenCanvas < 'u'
     ? new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: true })
@@ -1208,9 +1217,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     const at = await r.json();
     if (!at || ![at.mTiles, at.rTiles, at.xwTiles, at.regions].some(Array.isArray))
       throw Error('Invalid map catalogue');
-    const sets = [[mSet,at.mTiles], [lcSet,at.lcTiles], [sgSet,at.sgTiles], [rSet,at.rTiles], [xwSet,at.xwTiles], [psSet,at.psTiles]];
-    for (const [, pairs] of sets) if (pairs != null && (!Array.isArray(pairs) || pairs.length % 2 || !pairs.every(Number.isInteger)))
-      throw Error('Invalid regional coordinates');
+    const layers = catalogueLayers([at.mTiles, at.lcTiles, at.sgTiles, at.rTiles, at.xwTiles, at.psTiles]);
     const regions = (at.regions || []).map(([sido, sigungu, lat, lon, rKm]) => {
       const [x, z] = toXZ(lat, lon);
       return { sido, sigungu, lat, lon, x, z, rM: (rKm || 8) * 1e3 };
@@ -1230,8 +1237,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     }
     for (const region of regions) regXZ.push(region);
     for (const place of places) placeXZ.push(place);
-    for (const [set, pairs] of sets) if (pairs)
-      for (let i = 0; i < pairs.length; i += 2) set.add(`${pairs[i]}_${pairs[i + 1]}`);
+    [hasBuildings, hasCover, hasSchools, hasRoads, hasCrossings, hasShops] = layers;
     atlas = at;
     return at;
   });
@@ -1321,7 +1327,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     return tile;
   });
   const moreShops = async (tx, tz) => {
-    const key = `${tx >> 5}_${tz >> 5}`, rows = psSet.has(key) && (await shopFiles(key))?.[((tz & 31) << 5) | (tx & 31)];
+    const key = `${tx >> 5}_${tz >> 5}`, rows = hasShops(tx >> 5, tz >> 5) && (await shopFiles(key))?.[((tz & 31) << 5) | (tx & 31)];
     return rows;
   };
   const emptyMap = {};
@@ -1368,7 +1374,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       await readyP;
       if (!atlas && !await loadAtlas()) return null;
       const key = `${tx >> 5}_${tz >> 5}`;
-      if (!xwSet.has(key)) return lruS(xwSlotC, ck, [], 384);
+      if (!hasCrossings(tx >> 5, tz >> 5)) return lruS(xwSlotC, ck, [], 384);
       const index = await crossingPack(key);
       return index ? lruS(xwSlotC, ck, await rounds.crossings(crossingSlot(index, tx, tz), tx, tz), 384) : null;
     });
@@ -1380,9 +1386,9 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     await readyP;
     const key = `${tx >> 5}_${tz >> 5}`;
     const kp = north?.owns(tx, tz);
-    const m = kp ? await north.macro('r', tx, tz) : rSet.has(key) && await roadFiles(key);
+    const m = kp ? await north.macro('r', tx, tz) : hasRoads(tx >> 5, tz >> 5) && await roadFiles(key);
     if (!m) {
-      if (!kp && rSet.has(key)) missing?.(roadFiles, key);
+      if (!kp && hasRoads(tx >> 5, tz >> 5)) missing?.(roadFiles, key);
       return null;
     }
     await kBrk(); // a macro tile resolves every slot read waiting on it in one task
@@ -1436,9 +1442,9 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   const readSlot = async (tx, tz, missing, bounds, signsOnly = false) => {
     await readyP;
     const kp = north?.owns(tx, tz), key = `${tx >> 5}_${tz >> 5}`;
-    const m = kp ? await north.macro('m', tx, tz) : mSet.has(key) && await buildingFiles(key);
+    const m = kp ? await north.macro('m', tx, tz) : hasBuildings(tx >> 5, tz >> 5) && await buildingFiles(key);
     if (!m) {
-      if (!kp && mSet.has(key)) missing?.(buildingFiles, key);
+      if (!kp && hasBuildings(tx >> 5, tz >> 5)) missing?.(buildingFiles, key);
       return undefined;
     }
     await kBrk();
@@ -1447,7 +1453,25 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
 
   // Same 500 m cell and trade codes as the sign painter. The existing
   // building and overflow caches share requests with streaming and NPCs.
-  async function searchShops(tx, tz) {
+  function searchShops(tx, tz, cachedTrade) {
+    // Extra rural categories can inspect surrounding cells only in packs
+    // already loaded by the game. Do not queue cold buildings or overflow
+    // tiles, or keep a second sign cache. Skip unrelated UTF-8 strings.
+    if (!cachedTrade) return loadShopSigns(tx, tz);
+    if (north?.owns(tx, tz)) return [];
+    const key = (tx >> 5) + '_' + (tz >> 5);
+    const pack = buildingFiles.peek(key);
+    if (!pack) return [];
+    const slot = decodeBuildingSlot(pack, tx, tz, false, undefined, false, true, cachedTrade);
+    if (!slot) return [];
+    const extra = shopFiles.peek(key)?.[((tz & 31) << 5) | (tx & 31)];
+    appendShopSigns(extra, tx, tz, (x, z, code, name) => {
+      if (code === cachedTrade.shop || code === cachedTrade.alternate)
+        slot.signs.push([x, z, 0, code, name]);
+    });
+    return krSigns(slot.signs);
+  }
+  async function loadShopSigns(tx, tz) {
     await readyP;
     if (north?.owns(tx, tz)) return [];
     if (!atlas && !await loadAtlas()) return null;
@@ -1694,17 +1718,17 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       // Up to sixteen building or road slots can share one map file.
       if (!layers?.some(([f, k]) => f === files && k === name)) (layers ??= []).push([files, name]);
     }
-    async function layer(set, files, gx, gz) {
+    async function layer(has, files, gx, gz) {
+      if (!has(gx, gz)) return null;
       const name = `${gx}_${gz}`;
-      if (!set.has(name)) return null;
       const data = await files(name);
       if (!data) missing(files, name);
       return data;
     }
-    const getLc = (gx, gz) => layer(lcSet, coverFiles, gx, gz);
+    const getLc = (gx, gz) => layer(hasCover, coverFiles, gx, gz);
     const LM = 16e3, LCM = BEACH_M + 80, lcs = [];
     for (let gz = Mf((z0 - LCM) / LM); gz <= Mf((z1 + LCM) / LM); gz++) for (let gx = Mf((x0 - LCM) / LM); gx <= Mf((x1 + LCM) / LM); gx++) lcs.push(getLc(gx, gz));
-    const sgs = []; if (land) for (let gz = Mf(z0 / LM); gz <= Mf(z1 / LM); gz++) for (let gx = Mf(x0 / LM); gx <= Mf(x1 / LM); gx++) sgs.push(layer(sgSet, schoolFiles, gx, gz));
+    const sgs = []; if (land) for (let gz = Mf(z0 / LM); gz <= Mf(z1 / LM); gz++) for (let gx = Mf(x0 / LM); gx <= Mf(x1 / LM); gx++) sgs.push(layer(hasSchools, schoolFiles, gx, gz));
     const [dEnt, mvts, sks, rSlots, lcT, sgT] = await Promise.all([
       // DEM box widened by the bump filter's margin (BUMP_M), so the filter sees the same samples on every tile
       Promise.all(tileLoop(x0 - BUMP_M, z0 - BUMP_M, x1 + BUMP_M, z1 + BUMP_M, zm, (mx, my) => getH16(zm, mx, my, sig).then(v => [`${mx}_${my}`, v]))),
@@ -2312,6 +2336,10 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     if (tx > 129 && tx < 133 && tz > -72 && tz < -69) { const g = await import('../nature/ulsan-ground.js').catch(() => null), d = g?.near(tx, tz) && await g.load(); if (d) g.paint(d, x0, z0, n, cell, heights, cover); } // Ulsanbawi, after the crags: its own surface
     { const g = await import('../mountains/ground.js').catch(() => null), tops = g?.near(tx, tz); if (tops?.length) g.paint(tops, x0, z0, n, cell, (x, z) => elevation(x, z) ?? fbW(x, z)[0], cover); } // open ground, rock and scrub on the summits instead of tall wood
     if (tz === 271 && (tx === 1 || tx === 2)) { const g = await import('../nature/mudeung-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover); } // the stone columns of Mudeungsan, a step it lays down to a slope
+    if (tx === 189 && tz === 274) {
+      const island = await import('../coast/deungdaeseom.js').catch(() => null);
+      island?.paint(x0, z0, n, cell, heights, cover);
+    }
     if (miss || noGrid || noAtlas || layers) demMiss.set(key, {
       t: Date.now(), n: miss ? missedBefore + 1 : 0, overview: noGrid, catalogue: noAtlas, layers,
     });
@@ -2549,7 +2577,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     await Promise.all([levelTunnels(tx, tz), deckSurvey.ready(tx, tz), trackside.ready(tx, tz), plazas.ready(tx, tz), walkSurvey.ready(tx, tz)]);
     const result = { raw: encodeRegion(tx, tz, bCands, paths), signs, reach: roadReach(tx,tz,paths) };
     shopFronts.set(result.raw, openShops(bCands, krSigns(signs), pip)); // in the order encodeRegion left them
-    const noBuildings = sk === undefined && mSet.has(key), noRoads = !rSlot && rSet.has(key);
+    const noBuildings = sk === undefined && hasBuildings(tx >> 5, tz >> 5), noRoads = !rSlot && hasRoads(tx >> 5, tz >> 5);
     if (needsAtlas || noBuildings || noRoads || gaps)
       result.missing = { key, atlas: needsAtlas, buildings: noBuildings, roads: noRoads, vectors: gaps };
     return lruS(chC, `${tx},${tz}`, result, 96);
@@ -2562,7 +2590,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     if (!atlas) await loadAtlas();
     const needsAtlas = !atlas, key = `${tx >> 5}_${tz >> 5}`;
     const slot = await readSlot(tx, tz);
-    if (partial && !north?.owns(tx, tz) && (needsAtlas || slot === undefined && mSet.has(key))) {
+    if (partial && !north?.owns(tx, tz) && (needsAtlas || slot === undefined && hasBuildings(tx >> 5, tz >> 5))) {
       // Only the copy passed to this worker depends on a regional file.
       // Never invalidate or modify the original Seoul payload.
       const copy = raw.slice(0);
