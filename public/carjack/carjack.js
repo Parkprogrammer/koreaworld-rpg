@@ -5,7 +5,7 @@
 // 이 게임의 교통 인스턴스 차량(src/traffic agents)과 플레이어 차(src/fleet)에 맞게 다시 썼습니다.
 import { createStanding, ledge, local as localOn, spot as spotOn, topOf } from './car-climb.js';
 import { createStreetTops } from './street-tops.js';
-import { TOP, meetPosts } from './street-posts.js';
+import { TOP, BOLLARD, CANOPY, DOCKS, DOCK_TOP, meetPosts } from './street-posts.js';
 import { sayAt, aboard } from '../npc/speech-bubble.js';
 import { createStreetBikes, lightBox } from './street-bikes.js';
 import { CABS, along, busGate, climb, createGate, modelDoor, places, streetDoor } from './door-spot.js';
@@ -344,14 +344,22 @@ export function createCarjack(g) {
   // 옥상,보도 소품(rooftop-props)과 건물은 이미 coll.push가 막는다. 나머지 InstancedMesh는 0.4초마다 플레이어 주변 50m만
   // 인스턴스 행렬을 읽어 원기둥(c)과 선분 벽(s)으로 4m 칸 색인에 넣고, 매 프레임 플레이어와 NPC를 밀어낸다.
   const SHELTER = [[-3.68, 0.68, 3.55, 0.68, 0.1], [3.55, -0.42, 3.55, 0.68, 0.08], [-3.68, -0.6, -3.68, 0.7, 0.12], [4.65, -0.45, 4.65, -0.45, 0.15]];
-  const CANOPY = [[-2, -2.9, -2, 2.9, 0.1], [2, -2.9, 2, 2.9, 0.1], [-2, 2.9, 2, 2.9, 0.1]];
   function classify(o) {
     const n = o.name, pn = o.parent?.name || '';
     if (n === 'streetlights' || n === 'streetlights-tee' || n === 'traffic-light-poles') return 1;
     if (n === 'bus-stops') return 2;
+    if (n === 'crossing-bollards') return 6;
+    if (n === 'ddareungi-station') return 7;
+    // A trunk pool is told by its slot (src/streamer.js treeSlot, as traffic-ext/road-impacts.js tells it). Its shape no longer says
+    // it: once the detailed tree has taken the pool's place (props-ext/street-trees.js) a bare zelkova is 0.903 m, a pine 0.907 m
+    // and a cherry 0.76 m across, past the limits below. A pool first looked at after that was never a trunk: whoever walked or
+    // flew went through every tree of that kind.
+    if (o.treeSlot) return o.treeSlot.endsWith('T') ? 3 : 0;
     // Ignore unrelated instances before reading their vertices back from the GPU.
     const tree = !n && pn === 'chunk-streamer', metro = pn === 'seoul-metro-network';
-    const pole = !n && !pn && o.material?.type === 'MeshLambertMaterial';
+    // Not a mesh that changes its shape (morph targets): the numbers on apartment end walls (src/apt-numbers.js) passed for
+    // utility poles, as three.js adds the box of every glyph to the model's, and stood as unseen posts beside the wall.
+    const pole = !n && !pn && o.material?.type === 'MeshLambertMaterial' && !o.geometry?.morphAttributes?.position;
     if (!tree && !metro && !pole) return 0;
     // Several street instances can share the same shape after its vertices have left RAM.
     // Use an existing local box only while the position buffer is still the original.
@@ -381,20 +389,22 @@ export function createCarjack(g) {
     // unfolded transformer and line fittings (morph targets), so classify() let every pole through and people walked through them.
     const poles = G().streetPoles?.mesh;
     sc.traverse(o => {
-      if (!o.isInstancedMesh || !o.count || !o.visible && o.name !== 'bus-stops' && o.name !== 'traffic-light-poles') return;
+      if (!o.isInstancedMesh || !o.count || !o.visible && o.name !== 'bus-stops' && o.name !== 'traffic-light-poles' && o.name !== 'crossing-bollards' && o.name !== 'ddareungi-station') return;
       const k = o === poles ? 1 : kindOf(o); if (!k) return;
       // how high the post stands for whoever flies (street-posts.js). A trunk: its model, as tall as the tree was drawn
       const up = o === poles ? TOP.pole : k === 1 ? TOP[o.name] : k === 5 ? TOP.sign : k === 3 ? o.geometry.boundingBox?.max.y || .9 : 0;
-      const a = o.instanceMatrix.array, segs = k === 2 ? SHELTER : k === 4 ? CANOPY : null;
+      const a = o.instanceMatrix.array, segs = k === 2 ? SHELTER : k === 4 ? CANOPY : k === 7 ? DOCKS : null, high = k === 7 ? DOCK_TOP : 2.6;
       for (let i = 0; i < o.count; i++) {
         const j = i * 16, x = a[j + 12], y = a[j + 13], z = a[j + 14];
         if (abs(x - P.x) > R || abs(z - P.z) > R || !(a[j] || a[j + 2])) continue;
-        if ((k === 1 || k === 3) && a[j + 5] < .3) continue;
+        if ((k === 1 || k === 3 || k === 6) && a[j + 5] < .3) continue;
+        // A bollard at a crossing and the bicycles in a bike station were air: people, the player and the sky suit went through them.
+        if (k === 6) { addOb({ ax: x, az: z, bx: x, bz: z, r: BOLLARD.r, y0: y - 0.5, y1: y + BOLLARD.top, t: y + BOLLARD.top }); continue; }
         if (!segs) { addOb({ ax: x, az: z, bx: x, bz: z, r: k === 3 ? 0.32 : k === 5 ? 0.3 : 0.2, y0: y - 0.5, y1: y + (k === 3 ? 3.2 : 4), t: up ? y + (k === 3 ? up * hypot(a[j + 4], a[j + 5], a[j + 6]) : up) : undefined }); continue; }
         // 인스턴스 회전(크기 제거)으로 지역 좌표 벽을 월드로
         const sx = hypot(a[j], a[j + 2]) || 1, c0 = a[j] / sx, s0 = a[j + 2] / sx, sz = hypot(a[j + 8], a[j + 10]) || 1, c2 = a[j + 8] / sz, s2 = a[j + 10] / sz;
         const W = (u, v) => [x + c0 * u * sx + c2 * v * sz, z + s0 * u * sx + s2 * v * sz];
-        for (const [u0, v0, u1, v1, r] of segs) { const [ax, az] = W(u0, v0), [bx, bz] = W(u1, v1); addOb({ ax, az, bx, bz, r, y0: y - 0.5, y1: y + 2.6, t: y + 2.6 }); }
+        for (const [u0, v0, u1, v1, r] of segs) { const [ax, az] = W(u0, v0), [bx, bz] = W(u1, v1); addOb({ ax, az, bx, bz, r, y0: y - 0.5, y1: y + high, t: y + high }); }
       }
     });
     // 주차된 차: 행인(근거리 시민, 플레이어 45 m 안 원경 군중)이 차 몸을 뚫고 걷지 않고 돌아간다. 차 길이 방향 선분 + 반 폭 (캡슐, 단순화).
