@@ -84,6 +84,17 @@ try {
     await page.locator('#market-directory[open] article').first().waitFor();
     assert.equal(await page.locator('dialog[open]').count(), 1);
     assert.equal(pages().length, 3);
+    // Reopen in the same turn, before the browser dispatches the previous close event.
+    await page.evaluate(() => {
+      document.querySelector('#market-directory').close();
+      return window.start();
+    });
+    await page.locator('#market-directory[open] article').first().waitFor();
+    await daily();
+    await region.selectOption('충남');
+    await cards.first().locator('button').last().tap();
+    await dialog.waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), ['travel', 127.499057, 36.100468, '금산수삼시장']);
     assert.deepEqual(errors, []);
     await page.close();
   }
