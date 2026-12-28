@@ -184,6 +184,21 @@ for (const file of ['public/chunks/manifest.json', 'public/chunks/c_-19_8.bin', 
   assert.ok(names([file]).includes('tower-driveways.mjs'), file);
 }
 assert.ok(names(['public/data/parking/p_-1_-1.bin']).includes('parking-crossings.mjs'));
+// The forecourts are fixed in world coordinates. The roads and buildings
+// around them can move even when neither fuel pack changes.
+const forecourts = ['fuel-stations', 'regional-osm-fuel-ev', 'regional-fuel-rail'];
+for (const [file, expected] of [
+  ['public/korea/r_-2_3.bin', forecourts],
+  ['public/korea/m_17_-2.bin', forecourts],
+  ['public/korea/rw_0_19.json', ['regional-fuel-rail']],
+  ['scripts/bake-fuel-stations.mjs', forecourts],
+  ['scripts/bake-regional-osm-fuel.mjs', ['regional-osm-fuel-ev', 'regional-fuel-rail']],
+  ['public/korea/bs_-2_3.json', []],
+  ['public/korea/xw_0_2.bin', []],
+]) {
+  const selected = plan([file]).selected;
+  assert.deepEqual(forecourts.filter(t => selected.has(t + '.mjs')), expected, file);
+}
 const derived = ['han-reflections', 'project-atlas', 'promote-local-assets', 'regional-night-lights', 'regress-playgrounds', 'twin'];
 for (const [file, expected] of [
   ['public/chunks/manifest.json', ['han-reflections', 'regress-playgrounds', 'twin']],
