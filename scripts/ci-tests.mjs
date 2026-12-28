@@ -885,6 +885,7 @@ const owners = [
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
+  [/^public\/journey\/regional-pass\/(?:outings(?:-|\/)|(?:index|planner)\.js$)/, ['outing-favorites', 'outings-ui', 'district-outings', 'regional-pass-planner']],
   [/^public\/(?:journey\/(?:regional\/|islands\/network\.js|rural\/places\.js)|data\/trails\/catalog\.json)/, ['regional-outings']],
   [/^public\/journey\/(?:rural\/|islands\/piers\.js)/, ['rural-economy', 'rural-week', 'rural-handset', 'rural-depots', 'rural-packing', 'rural-outlook', 'rural-fair-handoff', 'rural-fair-network', 'rural-fair-board']],
   [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui']],
