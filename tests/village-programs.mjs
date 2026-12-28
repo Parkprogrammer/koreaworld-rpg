@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { O as origin } from '../scripts/lib/korea-cells.mjs';
+import { journeySession } from '../public/journey/regional/session.js';
 import { compile, pages } from '../scripts/regional-services/village-pages.mjs';
 import { provinces, programs } from '../public/journey/rural/villages/catalog.js';
 import { validate, reader, arrived, position, filter, reach } from '../public/journey/rural/villages/directory.js';
@@ -18,6 +20,15 @@ assert.equal(outside, 14);
 assert.equal(unclassified, 3);
 assert.equal(result.size, 16);
 let total = 0, rural = 0, districts = 0, counties = 0, all = 0, max = 0, sample;
+// Boarding a real bus leaves the avatar in walk mode with grounded feet.
+// The phone reads the live bus trip, not a flag on the avatar.
+const G = {
+  st: { mode: 'walk', onGround: true, pos: {} },
+  manifest: { origin },
+  traffic: { busTrip: null },
+};
+let pin;
+const handset = journeySession({ G, setNav: point => { pin = point; }, close() {} }).context();
 const seen = new Set();
 for (const [province,, url] of provinces) {
   const page = result.get(province);
@@ -32,6 +43,13 @@ for (const [province,, url] of provinces) {
     const key = JSON.stringify(row.slice(0, 1).concat(row.slice(2, 4)));
     assert(!seen.has(key));
     seen.add(key);
+    const { lat, lon } = position(row);
+    assert(handset.navigate(lat, lon, row[0]));
+    G.st.pos = pin;
+    G.traffic.busTrip = { bus: {} };
+    assert(!arrived(handset, row), row[0] + ' while riding past');
+    G.traffic.busTrip = null;
+    assert(arrived(handset, row), row[0] + ' after getting off');
     if (page.towns[row[1]].endsWith('군')) rural++;
     all |= row[4];
     if (!sample && (row[4] & (row[4] - 1))) sample = row;
