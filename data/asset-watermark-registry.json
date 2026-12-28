@@ -17669,23 +17669,23 @@
     {
       "path": "models/heroes/civic-gwangju-convention.glb",
       "watermarkId": "models/heroes/civic-gwangju-convention.glb",
-      "sha256": "df1452f2393d3fb13f68eb48212e828d6aa845ad5bb6dbfcf2819cdc8f2e0b77",
-      "bytes": 230792,
+      "sha256": "4d5970a5e45c335b91891e291a871544b84b8809a5923c050edd4848178e5b55",
+      "bytes": 452460,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 914,
-      "matchedBits": 893,
-      "matchRate": 0.977024,
-      "zScore": 28.8432,
-      "tris": 6109,
+      "geomBits": 1233,
+      "matchedBits": 1112,
+      "matchRate": 0.901865,
+      "zScore": 28.2223,
+      "tris": 8560,
       "quantTransforms": [
         {
           "s": [
-            0.004,
-            0.004,
-            0.004
+            0.0078125,
+            0.0078125,
+            0.0078125
           ],
           "t": [
             0,
