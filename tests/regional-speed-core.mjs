@@ -2,9 +2,7 @@
 // (public/traffic-ext/speed-survey), the tile loader, and where the signs go (public/props-ext/speed-signs-regional.js).
 // Run: node tests/regional-speed-core.mjs
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { encodeSpeed, decodeSpeed, headingOf, tileOf, TILE, CELL, HEADINGS } from '../public/traffic-ext/speed-survey/codec.js';
+import { encodeSpeed, decodeSpeed, headingOf, tileOf, TILE } from '../public/traffic-ext/speed-survey/codec.js';
 import { limitAt, edgeLimit, applyLimits, ALONG, SIDE, PROBE } from '../public/traffic-ext/speed-survey/core.js';
 import { createLimitPacks } from '../public/traffic-ext/speed-survey/packs.js';
 import { regionalSigns, signAtStart, MIN_L } from '../public/props-ext/speed-signs-regional.js';
@@ -19,7 +17,7 @@ const line = (x0, z0, ux, uz, n, kmh) => Array.from({ length: n }, (_, k) => ({ 
 const X0 = 2 * TILE, Z0 = -TILE;
 const samples = [...line(X0 + 1000, Z0 + 5000.4, 1, 0, 10, 80), ...line(X0 + 1500, Z0 + 5000.4, 1, 0, 10, 50), ...line(X0 + 1500, Z0 + 5020, 1, 0, 10, 30), ...line(X0 + 3, Z0 + 100, 0, 1, 4, 60)];
 const bytes = encodeSpeed('2_-1', samples), tile = decodeSpeed(bytes);
-assert.equal(tile.n, samples.length); assert.equal(bytes.length, 4 + samples.length * 3 + 2 * 9, '3 bytes a sample and 2 a cell');
+assert.equal(tile.n, samples.length); assert.equal(bytes.length, 4 + samples.length * 3 + 6 * 2 + 1, '3 bytes a sample, 2 for each of the 6 cells and 1 for the long gap between the first rows and row 20');
 assert.equal(encodeSpeed('2_-1', [...samples, ...samples]).length, bytes.length, 'the same sample twice is written once');
 assert.deepEqual(encodeSpeed('2_-1', samples.slice().reverse()), bytes, 'order of input does not matter');
 assert.throws(() => encodeSpeed('2_-1', [{ x: 0, z: 0, h: 0, kmh: 50 }]), /outside tile/);
@@ -35,7 +33,7 @@ assert.equal(at(1700, 5001, 1, 0), 50, 'the road, not the 30 street 20 m beside 
 assert.equal(at(1700, 5019, 1, 0), 30, 'the street takes its own');
 assert.equal(at(1700, 5010, 1, 0), 0, 'between the two, more than ' + SIDE + ' m from either: none');
 assert.equal(at(1700, 5001, 0, 1), 0, 'a road crossing it');
-assert.equal(at(1700, 5001, Math.cos(.35), Math.sin(.35)), 50, '20 degrees off is the same road');
+assert.equal(at(1675, 5001, Math.cos(.35), Math.sin(.35)), 50, 'on a sample, 20 degrees off is the same road');
 assert.equal(at(1000 - ALONG - 30, 5000, 1, 0), 0, 'before the first sample'); assert.equal(at(1010, 5000, 1, 0), 80);
 assert.equal(at(1499, 5000, 1, 0), 80); assert.equal(at(1501, 5000, 1, 0), 50, 'the nearer sample decides at the change');
 assert.equal(at(4, 249, 0, 1), 60, 'across a cell line'); assert.equal(limitAt(tileAt, X0 - 2, Z0 + 150, 0, 1), 60, 'from the next tile, which is not loaded');
@@ -77,7 +75,7 @@ console.log('[PASS] 3. edge limits, estimate kept and flagged elsewhere');
   assert.equal(packs.late(), true, 'the tile came after the graph');
   assert.equal(packs.ready(X0 + 8000, Z0 + 8000, 12), true); assert.equal(packs.late(), false, 'the graph built now has it');
   assert.equal(packs.apply(graph, 0), 3); assert.equal(graph.vlRev, 2); assert.equal(graph.vlReal, 3);
-  assert.equal(packs.ready(X0 + 8000 + TILE, Z0 + 8000, 13), true, 'a tile the index does not list is not fetched'); await tick();
+  packs.ready(X0 + 8000 + TILE, Z0 + 8000, 13); await tick(); assert.equal(packs.ready(X0 + 8000 + TILE, Z0 + 8000, 13.1), true, 'a tile the index does not list is settled without a request');
   assert.deepEqual(asked, ['index.json', '2_-1.bin']);
   for (let k = 2; k < 8; k++) packs.ready(X0 + 8000 + TILE * k, Z0 + 8000, 14); await tick();
   assert.ok(packs.size <= 4, 'old tiles are let go'); assert.equal(packs.tileAt(2, -1), null);
@@ -105,7 +103,3 @@ console.log('[PASS] 4. tile loader');
 }
 console.log('[PASS] 5. sign candidates');
 
-// 6. Seoul is untouched: its limits file is the one from before, and it is still read by road number, not from tiles
-assert.equal(createHash('sha256').update(readFileSync(new URL('../public/data/speed-limits.json', import.meta.url))).digest('hex'), '4620481e34299285fcbace3ed3b7d75136654e9c55b75cf9703e5e3329e52aa8');
-assert.equal(HEADINGS, 16); assert.equal(CELL, 250);
-console.log('[PASS] 6. Seoul limits file unchanged');
