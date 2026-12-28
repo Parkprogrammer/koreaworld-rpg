@@ -157,3 +157,31 @@ assert.equal(changing.reads(), 1);
 changing.layer.dispose();
 setGameDay(null, true);
 assert.deepEqual(collider.extra, [foreign]);
+
+// Near the player the solid rack stays until they leave. Its load and
+// crew must still follow the season without a movement event.
+const { createHanging } = await import('../public/nature/hanging.js');
+const { createYardCrew } = await import('../public/nature/yard-crew.js');
+const { layBlock } = await import('../public/nature/farmland-plan.js');
+const yardScene = new THREE.Scene(), yardEnv = { THREE, H:() => 0 };
+const pieces = layBlock(2, 3, 'racks', { fish:0 }, .5, 364).map(p => ({ ...p, y:5, rise:p.l*.03 }));
+const row = pieces.find(p => p.h < 4.5 && p.count === 0);
+const yard = yardScene.userData.farms = {
+  day:364, near:new THREE.Vector3(),
+  blocks:new Map([['2,3', { farm:'racks', i:2, j:3, pieces }]]),
+};
+globalThis.__game.hour = 9.5;
+const hanging = createHanging(yardEnv, yardScene), crew = createYardCrew(yardEnv, yardScene);
+function shift(day) {
+  yard.day = day;
+  hanging.tick(row.x, row.z);
+  crew.tick(row.x, row.z);
+  return [hanging.stats.things, crew.stats.people];
+}
+const winter = shift(364), summer = shift(200);
+assert.ok(winter[0] > summer[0] && winter[1] > 0);
+assert.equal(summer[1], 0);
+assert.deepEqual(shift(364), winter);
+hanging.dispose();
+crew.dispose();
+assert.equal(yardScene.children.length, 0);
