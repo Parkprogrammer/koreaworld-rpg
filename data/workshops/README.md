@@ -21,4 +21,7 @@ Anseong, the lacquer halls of Tongyeong, Wonju and Namwon, and the paper halls o
 The main hall of the Korea Bamboo Museum is being rebuilt from August 2026 into 2027; its garden and training centre stay open, and the work is shown outdoors.
 
 Sources of the steps, seasons and numbers are named at the head of `public/workshops-kr/calendar.js`, `fire/firing.js` and of every module that draws a thing.
+At rows whose `source` is only `map` (Jeonju Hanji Museum, the natural dyeing museum of Daegu, Chimok, the paste museum of Sejong) the craft follows from the name of the hall;
+that it is worked there in the open every day is an estimate.
+
 Estimated: every single spot of a piece, all sizes without a source, how often a kiln is fired, which day a step falls on, how many people work, all poses and sounds.

@@ -16,7 +16,8 @@ const SEEN = 110;
 const FINE = 40; // from here on the simple shape
 const SLICE = 1.5; // ms
 const WHO = GIVEN.length / 4;
-const POSE = CHANNELS.length / 4;
+const EACH = CHANNELS.length; // numbers of a pose
+const POSE = EACH / 4;
 
 const lanes = (names, from) => names.map((n, i) => `${n} = ${from}[who * ${names.length / 4} + ${i >> 2}].${'xyzw'[i & 3]};`).join(' ');
 const HEAD = `
@@ -74,7 +75,7 @@ export function createFolk(THREE, scene, env) {
     uCrNow: { value: 0 }, uCrMan: { value: new THREE.Vector2(1e6, 1e6) }, uCrFill: { value: new THREE.Color(0) },
   };
   let mesh = null;
-  let here = []; // [{ poses, cycle, phase, ... }]
+  let here = []; // [{ poses: the key poses one after the other, cycle, phase, ... }]
   let sign = '';
   let work = null;
   let tones = null;
@@ -93,8 +94,8 @@ export function createFolk(THREE, scene, env) {
       const k = floor(at);
       const q = at - k;
       const share = q * q * (3 - 2 * q);
-      const [a, b] = [poses[k], poses[(k + 1) % KEYS]];
-      for (let c = 0; c < CHANNELS.length; c++) to[i * CHANNELS.length + c] = a[CHANNELS[c]] * (1 - share) + b[CHANNELS[c]] * share;
+      const [a, b] = [k * EACH, (k + 1) % KEYS * EACH];
+      for (let c = 0; c < EACH; c++) to[i * EACH + c] = poses[a + c] * (1 - share) + poses[b + c] * share;
     }
   }
 
@@ -137,7 +138,7 @@ export function createFolk(THREE, scene, env) {
     mesh.position.set(ox, oy, oz);
     mesh.updateMatrixWorld();
     mesh.onBeforeRender = pose;
-    here = made.map(({ a, poses }) => ({ ...a, poses, cycle: TASKS[ROLES[a.role].task].cycle }));
+    here = made.map(({ a, poses }) => ({ ...a, poses: Float32Array.from(poses.flatMap(p => CHANNELS.map(c => p[c]))), cycle: TASKS[ROLES[a.role].task].cycle }));
     pose();
     scene.add(mesh);
     Object.assign(stats, { people: here.length, triangles: n / 3 });
