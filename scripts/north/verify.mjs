@@ -19,7 +19,7 @@ import { streetSampler } from './street-sampler.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley, verifyTrolleySwitch } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
-import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField, chongjinLake, chongbongWalk, ryonphoGardens } from '../../public/app-ext/north-world.js';
+import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField, chongjinLake, chongbongWalk, ryonphoGardens, wihwaFarm } from '../../public/app-ext/north-world.js';
 import { modelGroups } from './models.mjs';
 import { detailPlanes, Model } from './model-kit.mjs';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
@@ -4188,6 +4188,26 @@ for(const p of heritage) {
     local.update({x,z},new Map(),collider);
     assert.equal(scene.getObjectByName(p.name).material.customProgramCacheKey(),'north-falls');
   }
+}
+// Exercise the same dispatch as the game, including the offline sky override.
+// No worker or collision may pop in on top of a player at the packing table.
+{
+  await local.prime(wihwaFarm.x,wihwaFarm.z,collider);
+  const actor=scene.getObjectByName('KP Wihwa packer');
+  assert.ok(actor);
+  const {x,z}=actor.position,summer=()=>({k:'summer',a:0});
+  const step=dx=>local.update({x:x+dx,z},new Map(),collider,summer);
+  displayHour=12;
+  step(0);
+  assert.equal(actor.visible,false);
+  step(3);
+  assert.equal(actor.visible,true);
+  globalThis.__game.env={pinnedTod:'night'};
+  step(3);
+  assert.equal(actor.visible,false);
+  delete globalThis.__game.env;
+  step(3);
+  assert.equal(actor.visible,true);
 }
 // The towers replace 17 ordinary skyline records. Approaching from across
 // the river must reveal them before the nearer heritage packs load.

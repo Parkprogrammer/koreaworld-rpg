@@ -1969,7 +1969,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       smallPlots.current?.watch(treeSeason);
       porters.current?.watch(treeSeason,light,pos);
       arcade.current?.watch(treeSeason,light,pos);
-      wihwa.current?.watch(treeSeason);
+      wihwa.current?.watch(treeSeason,light,pos);
       birches.current?.watch(treeSeason,light);
       harvest.current?.watch();
       orchard.current?.watch(treeSeason);
