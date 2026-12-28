@@ -141,8 +141,9 @@ function offer(result, ride) {
 
 // Within a single direction the best origin seen so far suffices. Reset
 // before boarding at the turn, but allow alighting there from either end.
-export function bestRides(routes, a, b, selected) {
+export function bestRides(routes, a, b, selected, fits) {
   const direct = separation(a, b), result = [];
+  let usable;
   for (const route of routes.values()) {
     const { no, turn, estimate, counts, points } = route;
     const calls = route.positions ?? route.calls;
@@ -180,11 +181,22 @@ export function bestRides(routes, a, b, selected) {
       }
     }
     if (!from) continue;
-    const rank = offer(result, { no, estimate, counts, access, hops,
-      from: from.stop, to: to.stop, start: from.start, end: to.end });
+    const ride = { no, estimate, counts, access, hops,
+      from: from.stop, to: to.stop, start: from.start, end: to.end };
+    const rank = offer(result, ride);
+    if (!selected && fits && (!usable || compare(ride, usable) < 0) && fits(ride)) usable = ride;
     if (selected && rank < 12) {
       for (let i = Math.min(11, selected.length); i > rank; i--) selected[i] = selected[i - 1];
       selected[rank] = { route, startIndex };
+    }
+  }
+  // Keep the nearest twelve unless every one exceeds the itinerary budget.
+  // Transfer searches keep their parallel route indices and original order.
+  if (usable && result.length > 12) {
+    const index = result.indexOf(usable);
+    if (index < 0 || index >= 12) {
+      result[12] = result[11];
+      result[11] = usable;
     }
   }
   return result;
