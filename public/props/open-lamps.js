@@ -36,6 +36,7 @@ import { pavementLevel } from '../airports/layout.js';
 import { make as makeGrounds } from './apt-grounds.js';
 import { make as makeLots } from './apt-lots.js';
 import { nearLantern } from './block-yards.js';
+import { boxesRound, waitForPlaygrounds } from '../grounds/playgrounds/real.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, run } = L;
   const { max: Mmax, min: Mmin, floor: Mfloor, hypot: Mhypot, atan2: Matan2, abs: Mabs, cos: Mcos, sin: Msin, PI } = Math;
@@ -359,7 +360,8 @@ export function make(L) {
         // [BLDG-B] with the garden park data (park-walks.json; bldg-d's garden-walks.json when there)
         if (!litF) litP ||= Promise.all([get('./river-parks.json'), get('../traffic-ext/bike-paths.json'), get('./seafronts.json'), get('./promenades.json'), get('./park-walks.json'), get('./garden-walks.json')]).then(a => { gardenF = gardenOf(a.slice(4)); litF = litOf(a); });
         while (!ex || !parks || !litF || rails === undefined) yield 'wait';
-        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, lit: litF, rails, O: o.manifest?.origin, garden: gardenF, yardExclusions: o.streamer?.yardExclusions });
+        yield* waitForPlaygrounds(ctx); // mapped playgrounds are left out like small parks
+        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks: parks.concat(boxesRound((ctx.tx + 0.5) * 500, (ctx.tz + 0.5) * 500, 450)), mk, lit: litF, rails, O: o.manifest?.origin, garden: gardenF, yardExclusions: o.streamer?.yardExclusions });
       },
       write: (it, i, m) => { m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); m.setColorAt(i, C.setRGB(...it.col)); },
       onRebuild: placed => { lit = placed.filter(it => it.lh); dirty = true; },

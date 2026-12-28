@@ -36,6 +36,7 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now }
   const tiles = new Map();
   let known = null;
   let asked = false;
+  let lost = false; // the index could not be had
 
   const list = async () => {
     index ||= get('index.json').catch(e => {
@@ -59,11 +60,21 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now }
   const gap = (v, g) => Math.max(g * TILE - v, v - (g + 1) * TILE, 0);
   return {
     tiles,
+    /** Asks for the tiles near by. true once each of them has come or failed, for work that is done only once */
+    ready(x, z) {
+      this.near(x, z, 0);
+      if (!known) return lost;
+      for (const t of tiles.values()) if (!t.of && !t.failed && Math.hypot(gap(x, t.i), gap(z, t.j)) <= AHEAD) return false;
+      return true;
+    },
     near(x, z, r) {
       if (!known) {
         if (!asked) {
           asked = true;
-          list().catch(() => setTimeout(() => { asked = false; }, AGAIN));
+          list().catch(() => {
+            lost = true;
+            setTimeout(() => { asked = false; }, AGAIN);
+          });
         }
         return [];
       }

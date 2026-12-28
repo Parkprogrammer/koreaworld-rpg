@@ -25,6 +25,8 @@ export const BEACH_AT = [[-58623, 483286], [-63332, 483226], [-59937, 481766], [
 export const BARLEY_AT = [[-38592, 243089]], BARLEY_ON = 1500, BARLEY_OFF = 2000;
 export const BAMBOO_AT = [[658, 248461]], BAMBOO_ON = 1500, BAMBOO_OFF = 2000;
 import { make as makeGardens, NEAR_ON as GD_ON, NEAR_OFF as GD_OFF } from './gardens.js';
+// Mapped playgrounds (OSM, public/grounds/playgrounds) in these parks: their ground, lamps, seats and trees leave them free
+import { playgroundsRound, waitForPlaygrounds } from '../grounds/playgrounds/real.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, hash, run } = L;
   const { max: Mmax, min: Mmin, sin: Msin, cos: Mcos, floor: Mfloor, ceil: Mceil, hypot: Mhypot, atan2: Matan2, PI } = Math;
@@ -61,7 +63,8 @@ export function make(L) {
   function* placeSteps({ tx, tz, bAt, rd, H, BY, smooth = false, lamps = false, flush = false }) {
     const out = [], st = { parks: 0, pavilions: 0, gyms: 0, benches: 0, trees: 0, skipped: 0, ground: 0, cells: 0, ...(lamps ? { lamps: 0 } : {}) };
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
-    const ok = (x, z) => !rd(x, z, 0.3, 6) && !inB(x, z);
+    const real = playgroundsRound((tx + 0.5) * C0, (tz + 0.5) * C0, 450);
+    const ok = (x, z) => !rd(x, z, 0.3, 6) && !inB(x, z) && !real.covers(x, z, 0.3);
     // 바닥: 1 m 칸(세계 축) 가운데가 면 안, 칸 가운데와 둘레 8점(귀,변 가운데 ±0.5)이 건물 밖, 가운데가 길(등급 ≤ 6) 0.55 m 밖이고 둘레 8점이 0.05 m 밖이면 칸(0.5 m보다 가는 건물 끝은 들 수 있음). 줄(z)마다 이어진 칸을 12 m 이하 판으로
     //   판 (길이) × 0.3 × 1.02, 윗면 = 양끝 줄 위아래 지반 최고 + 0.04, 줄 방향 기울기. 색: 정자,운동 마당 가운데 5 m 안은 흙색, 나머지 풀색 × 해시 0.92 ~ 1.08
     const CELL9 = [[-0.5, -0.5], [0, -0.5], [0.5, -0.5], [-0.5, 0], [0.5, 0], [-0.5, 0.5], [0, 0.5], [0.5, 0.5]];
@@ -70,7 +73,7 @@ export function make(L) {
       for (let i = 0; i < R.length; i += 2) { x0 = Mmin(x0, R[i]); x1 = Mmax(x1, R[i]); z0 = Mmin(z0, R[i + 1]); z1 = Mmax(z1, R[i + 1]); }
       const hubs = pk.props.filter(q => q[0] <= 1).map(q => [q[1], q[2]]);
       const tone = (x, z) => hubs.some(([a, b]) => Mhypot(x - a, z - b) < 5) ? 1 : 0;
-      const cell = (x, z) => pip(x, z, R) && !rd(x, z, 0.55, 6) && !inB(x, z) && CELL9.every(([a, b]) => !inB(x + a, z + b) && !rd(x + a, z + b, 0.05, 6));
+      const cell = (x, z) => pip(x, z, R) && !real.covers(x, z, 0) && !rd(x, z, 0.55, 6) && !inB(x, z) && CELL9.every(([a, b]) => !inB(x + a, z + b) && !rd(x + a, z + b, 0.05, 6));
       const top = (x, z) => Mmax(H(x, z - 0.5), H(x, z + 0.5)) + 0.04;
       const run = (a, b, z, t) => {
         const k = Mceil((b - a) / 12);
@@ -193,7 +196,7 @@ export function make(L) {
       const BY = index(d);
       inner = createStreetProps({
         ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 16000, radius: [450, 280], move: 60, target: 'coll', col: true,
-        compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? yield* placeSteps({ ...ctx, BY, smooth: true, lamps: true, flush: true }) : []; },
+        compute: function* (ctx) { if (!isKr(o, ctx.tx, ctx.tz)) return []; yield* waitForPlaygrounds(ctx); return yield* placeSteps({ ...ctx, BY, smooth: true, lamps: true, flush: true }); },
         // 공원등 머리(lh)는 상자 메시에선 0 크기(자리만), 밤 층이 그림
         write: (it, i, m) => { Q.setFromAxisAngle(UP, it.yaw); if (it.p) Q.multiply(QP.setFromAxisAngle(RX, it.p)); if (it.rl) Q.multiply(QP.setFromAxisAngle(RZ, it.rl)); m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, it.lh ? S.set(1e-4, 1e-4, 1e-4) : S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
         onRebuild: placed => { plant(placed); lit = placed.filter(it => it.lh); dirty = true; },

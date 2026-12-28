@@ -17,6 +17,7 @@
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o)
 import { BEACH_SAND } from './beach-keep.js';
 import { make as makeGrounds } from './apt-grounds.js';
+import { boxesRound, waitForPlaygrounds } from '../grounds/playgrounds/real.js';
 import { make as makeLots } from './apt-lots.js';
 import { make as makeSchools } from './school-yards.js';
 import { TAKEN } from '../grounds/pitches/taken.js';
@@ -713,6 +714,7 @@ export function make(L) {
         // Water works, concrete plants and mills (public/countryside/works): their yards are no car parks. Asked for with the first tile outside Seoul
         works ||= import('../countryside/works/yards.js').then(m => m.loadYards()).catch(() => []).then(a => { exP.push(...a); worksIn = true; });
         while (!ex || !parks || !worksIn) yield 'wait';
+        yield* waitForPlaygrounds(ctx); // mapped playgrounds are left out like small parks
         while (!railQ() && performance.now() - t0r < RAIL_WAIT) yield 'wait';
         // 숲 나무 줄기 자리: streamer 나무 풀 중 줄기 재질(mats.trunk) 인스턴스의 위치(청크 + 40 m)
         const trunks = [], tm = st?.mats?.trunk, X0 = ctx.tx * 500 - 40, Z0 = ctx.tz * 500 - 40;
@@ -722,7 +724,7 @@ export function make(L) {
           for (let i = 0; i < c.count; i++) { const x = A[i * 16 + 12], z = A[i * 16 + 14]; if (x >= X0 && x < X0 + 580 && z >= Z0 && z < Z0 + 580) trunks.push(x, z); }
         }
         const OG = o.manifest?.origin, terms = OG ? TERMINALS.map(t => [(t.lon - OG.lon) * OG.kx, (OG.lat - t.lat) * OG.kz]) : [];
-        const out = yield* placeSteps({ ...ctx, taken: yield* TAKEN.round(ctx), cover: o.coverAt, ex: ex.concat(yards()), parks, mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ(), exP }), ud = scene?.userData;
+        const out = yield* placeSteps({ ...ctx, taken: yield* TAKEN.round(ctx), cover: o.coverAt, ex: ex.concat(yards()), parks: parks.concat(boxesRound((ctx.tx + 0.5) * C0, (ctx.tz + 0.5) * C0, 450)), mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ(), exP }), ud = scene?.userData;
         if (ud) {
           const A = ud.aptStalls ||= new Map();
           // [BLDG-A] V70 terminal coach bays as '#bays' (each { x, z, y, yaw, k: 11 }: traffic stands a coach there by the hour)

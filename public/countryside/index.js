@@ -39,6 +39,8 @@ export const THEMES = [
   () => import('../fivedays/theme.js'), // five-day markets, one more draw call near a cauldron or pan
   () => import('../retreats/theme.js'), // recreational forests, camp sites, hot springs: one more draw call where smoke or steam rises
   () => import('../grounds/golf/theme.js'), // golf courses: greens, tees, bunkers, ranges
+  () => import('../grounds/pitches/theme.js'), // sports pitches and running tracks
+  () => import('../grounds/playgrounds/theme.js'), // playgrounds of estates, parks and villages
 ];
 
 const KST = 324e5;
