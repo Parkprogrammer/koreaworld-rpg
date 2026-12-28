@@ -18,7 +18,7 @@ const { circles } = read('public/data/landmark-tree-clear.json');
 // well as the mask on both wings.
 const origin = read('public/chunks/manifest.json').origin;
 for (const [id, inside, outside] of [
-  ['terminal-cheonan', [[-112.98, -11.31], [88, -4.48]], [22, 65]],
+  ['terminal-cheonan', [[-112.98, -11.31], [88, -4.48], [-26.81, 55.22], [48.4, 43.56], [100.98, -31.47], [113.19, 5.23]], [22, 65]],
   ['terminal-cheongju', [[-69.39, 102.44], [-76.45, 119.65]], [64, 0]],
   ['terminal-daejeon', [[-98.84, 27.65], [12.39, -93.82], [-6.59, 98.70]], [109, 0]],
 ]) {

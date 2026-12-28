@@ -66892,23 +66892,23 @@
     {
       "path": "models/heroes/terminal-cheonan.glb",
       "watermarkId": "models/heroes/terminal-cheonan.glb",
-      "sha256": "5dc6b79a88f29eebdf310b444b3722834e9cbf7b5ad860fa076294cb5a5473a3",
-      "bytes": 296412,
+      "sha256": "5d90e5ac10b64f798f9f7b09a3328751165e517beae109749e36bf3d1771d941",
+      "bytes": 588136,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 806,
-      "matchedBits": 754,
-      "matchRate": 0.935484,
-      "zScore": 24.7269,
-      "tris": 5998,
+      "geomBits": 1329,
+      "matchedBits": 1239,
+      "matchRate": 0.93228,
+      "zScore": 31.5179,
+      "tris": 9740,
       "quantTransforms": [
         {
           "s": [
-            0.005,
-            0.005,
-            0.005
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,
