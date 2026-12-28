@@ -282,12 +282,13 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(arrival && k<elbow-.5 && z>=elbow-.5 && x<jetX+1)
       toast(sign('앞쪽 출입문에서 탑승교로 나가세요.'));
     if(!arrival && k>elbow+4 && z<=elbow+4)toast(sign('← 왼쪽 기내 입구'));
-    if(!arrival && d-t.door>jetX+1 && x<=jetX+1)
-      toast(sign('탑승 완료. 기다리면 자동으로 출발합니다.'));
     if(!open && Math.abs(x)<1.05 && k>-16.7 && z<=-16.7)toast(sign('탑승 준비 중'));
     st.hallEye=true;
     if(run&&!arrival&&Math.abs(x-jetX)<=1&&z<=elbow+.5){
-      if(!st.airCabin)enterCabin(st,t,toast);
+      if(!st.airCabin){
+        toast(sign('탑승 완료. 기다리면 자동으로 출발합니다.'));
+        enterCabin(st,t,toast);
+      }
       st.airCabin.offer(x-jetX,elbow-z);
     }else leaveCabin();
     st.vy=0;
