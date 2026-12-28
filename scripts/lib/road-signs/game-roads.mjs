@@ -47,8 +47,9 @@ export function gameRoads(root) {
   };
   return {
     // every segment with a grid cell inside the square of half side r around (x, z)
+    // A segment is filed under the slot of its middle, so the slots around are read too: the answer must not depend on the queries before.
     near(x, z, r) {
-      for (let tx = Math.floor((x - r) / SLOT); tx <= Math.floor((x + r) / SLOT); tx++) for (let tz = Math.floor((z - r) / SLOT); tz <= Math.floor((z + r) / SLOT); tz++) slot(tx, tz);
+      for (let tx = Math.floor((x - r) / SLOT) - 1; tx <= Math.floor((x + r) / SLOT) + 1; tx++) for (let tz = Math.floor((z - r) / SLOT) - 1; tz <= Math.floor((z + r) / SLOT) + 1; tz++) slot(tx, tz);
       const out = new Set();
       for (let gx = Math.floor((x - r) / CELL); gx <= Math.floor((x + r) / CELL); gx++)
         for (let gz = Math.floor((z - r) / CELL); gz <= Math.floor((z + r) / CELL); gz++) for (const s of grid.get(gx + ',' + gz) || []) out.add(s);

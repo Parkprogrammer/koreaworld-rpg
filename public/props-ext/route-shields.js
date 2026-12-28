@@ -41,14 +41,13 @@ export function createRouteShields(deps, scene, heightAt) {
       if (!D || dead) return;
       const G = globalThis.__game;
       if (!reg && outside(G, px, pz)) { reg = {}; import('./road-signs/index.js').then(m => { if (dead) return; reg = m.createRegionalSigns(); key = ''; }, () => { reg = null; }); }
-      const k = Math.round(px / 200) + ',' + Math.round(pz / 200) + ',' + Math.round((G?.streamer?.committedCount || 0) / 8) + ',' + (reg?.version ?? '') + (globalThis.__koopRoadSigns === 0 ? 'x' : '');
+      const k = Math.round(px / 200) + ',' + Math.round(pz / 200) + ',' + Math.round((G?.streamer?.committedCount || 0) / 8) + ',' + (reg?.version ?? '');
       if (k === key) return;
       key = k;
       const B = signPlates(deps);
       for (const row of D) if ((row[0] - px) ** 2 + (row[1] - pz) ** 2 <= R2) shield(B, G, heightAt, row);
       // 서울 지도 안으로 돌아와 가까운 전국 표지가 없으면 타일을 놓는다
-      // __koopRoadSigns = 0 은 켜고 끄며 비용을 재는 스위치(npm run perf:ab)
-      if (reg?.fill && globalThis.__koopRoadSigns !== 0 && !reg.fill(B, G, heightAt, px, pz, shield) && !outside(G, px, pz)) { reg.dispose(); reg = null; }
+      if (reg?.fill && !reg.fill(B, G, heightAt, px, pz, shield) && !outside(G, px, pz)) { reg.dispose(); reg = null; }
       clear();
       if (mesh = B.mesh('route-shields')) scene.add(mesh);
     },
