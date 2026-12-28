@@ -26,7 +26,7 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / 'data/grounds'
 LAT, LON, KX, KZ = 37.5665, 126.978, 88237.38064104556, 110950
 HOME = 13000  # metres round Seoul City Hall, as in public/countryside/index.js
 WEST, SOUTH, EAST, NORTH = 124.5, 33.0, 131.0, 38.65
-# the border and Tsushima, as in scripts/lib/korea-cells.mjs
+# the border as in scripts/lib/korea-cells.mjs
 BORDER = [(124, 37.62), (126.1, 37.72), (126.68, 37.95), (127.0, 38.0), (127.2, 38.28), (127.6, 38.32), (128.1, 38.33), (128.32, 38.62), (132, 38.62)]
 GROUPS = {
     'pitches': ('land_use', ['pitch']),
@@ -48,7 +48,8 @@ LOOSE = .15  # metres a line may move when needless points go
 
 
 def korea(lon, lat):
-    if lon > 129.6 and lat < 34.9:
+    # Tsushima and Iki, Hirado and Goto
+    if lon > 129.05 and lat < 34.9 or lon > 127.6 and lat < 34.05:
         return False
     for (a, u), (b, v) in zip(BORDER, BORDER[1:]):
         if a <= lon <= b:
