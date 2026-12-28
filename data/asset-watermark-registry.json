@@ -48077,23 +48077,23 @@
     {
       "path": "models/heroes/muju-taekwondowon.glb",
       "watermarkId": "models/heroes/muju-taekwondowon.glb",
-      "sha256": "33f61b44961e576fa7ccdc3893fcb92e0cc848791d8f59476797337abd7c9d22",
-      "bytes": 274416,
+      "sha256": "9de310cfd293c9197aa833e88f82e93fe1bcaf30d1fa80db876653369d6771f0",
+      "bytes": 483708,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1029,
-      "matchedBits": 977,
-      "matchRate": 0.949466,
-      "zScore": 28.8359,
-      "tris": 7486,
+      "geomBits": 1215,
+      "matchedBits": 1018,
+      "matchRate": 0.83786,
+      "zScore": 23.5535,
+      "tris": 9584,
       "quantTransforms": [
         {
           "s": [
-            0.0055,
-            0.0055,
-            0.0055
+            0.0078125,
+            0.0078125,
+            0.0078125
           ],
           "t": [
             0,
