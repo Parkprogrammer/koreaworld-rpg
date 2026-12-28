@@ -20,7 +20,8 @@ export const SHAPES = { ...beds, ...landing, ...lines, ...nets, ...pots, ...shor
 
 const SUNK = -.55; // metres: foot of a tetrapod against the sea
 
-export const load = async env => createSpots(await env.json('country/harbours.json'));
+export const load = async env => createSpots(await env.json('country/harbours.json'), 128);
+export const away = data => data.clear();
 
 /** Work that is taken in at night has two versions of its site, of which one replaces the other */
 export function sites(spots, x, z, r, env) {
