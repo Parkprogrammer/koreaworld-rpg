@@ -98,12 +98,13 @@ export function siteReadiness() {
 // A trip can retire a whole park before the next simulation tick.
 // Remove each owner's walls together, through the collider's grid update.
 // The current world may already have a different collider or path list.
-export function releaseSites(built, keys) {
+export function releaseSites(built, keys, markers) {
   let walls, count = 0;
   for (const k of keys) {
     const b = built.get(k);
     if (!b) continue;
     built.delete(k);
+    markers?.delete(k);
     count++;
     if (b.coll.length) {
       const batch = (walls ||= new Map()).get(b.owner);
@@ -161,6 +162,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     const data = await m.load?.(env);
     if (!dead) mods.push({ m, data });
   }).catch(e => { if (!dead) stats.failed.push(String(e)); });
+  const retire = keys => releaseSites(built, keys, env.markers);
   const stopParks = followParks(scene, env, (m, data, current) => {
     const entry = { m, data, current }, prefix = m.id + ':';
     mods.push(entry);
@@ -168,7 +170,7 @@ export function createNature({ THREE, atlas, line }, scene) {
       mods.splice(mods.indexOf(entry), 1);
       for (let i = jobs.length - 1; i >= 0; i--) if (jobs[i].m === m) jobs.splice(i, 1);
       wait.forget(prefix);
-      const n = releaseSites(built, [...built.keys()].filter(k => k.startsWith(prefix)));
+      const n = retire([...built.keys()].filter(k => k.startsWith(prefix)));
       ver += n;
       return n !== 0;
     };
@@ -195,6 +197,9 @@ export function createNature({ THREE, atlas, line }, scene) {
       const reg = o?.ways.length ? solidsOf() : null, ways = reg ? o.ways.map(([parts, ...at]) => { const b = reg.add(parts); reg.move(b, ...at); return b; }) : [];
       const owner = o?.coll.length ? G().streamer.collider : null;
       built.set(j.k, { owner, reg, ways, trees: o?.crowns.length ? plantCrowns(G().streamer, o.crowns) : [], x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, shaded: j.m.SHADED, far: o ? o.far.done(ax, az) : { n: 0 }, near: o ? o.near.done(ax, az) : { n: 0 }, coll: o ? o.coll : [], words: o?.words.length && atlas ? letters(o.words, ax, az) : null });
+      // Only successfully placed boards and stones can be read. Keep their
+      // exact positions for the same lifetime as the site's collision shapes.
+      if (o?.marker) (env.markers ||= new Map()).set(j.k, o.marker);
       if (owner) owner.addExtra(o.coll);
       ver++;
     }
@@ -215,17 +220,17 @@ export function createNature({ THREE, atlas, line }, scene) {
     for (const { m, data, current } of mods) {
       if (current && !current()) continue;
       const listed = m.follows && new Set(); for (const s of m.sites(data, P.x, P.z, m.R + 40, env)) {
-      const k = m.id + ':' + s.k; listed?.add(k); if (s.was && built.has(k) && built.has(m.id + ':' + s.was)) ver += releaseSites(built, [m.id + ':' + s.was]); if (built.has(k) || jobs.some(j => j.k === k) || !ready(s)) continue;
+      const k = m.id + ':' + s.k; listed?.add(k); if (s.was && built.has(k) && built.has(m.id + ':' + s.was)) ver += retire([m.id + ':' + s.was]); if (built.has(k) || jobs.some(j => j.k === k) || !ready(s)) continue;
       if (wait.observed(k)) start(m, s, k, current);
     }
-    if (listed) ver += releaseSites(built, left(built, listed, m.id + ':' + m.follows)); }
+    if (listed) ver += retire(left(built, listed, m.id + ':' + m.follows)); }
     peaks.tick(P.x, P.z);
     silver.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive); domes.tick(P.x, P.z, g.streamer.mats?.road?.emissive); maisan.tick(P.x, P.z, g.streamer.mats?.road?.emissive); sanbang.tick(P.x, P.z, g.streamer.mats?.road?.emissive); halla.tick(P.x, P.z, g.streamer.mats?.road?.emissive); ulsan.tick(P.x, P.z, g.streamer.mats?.road?.emissive); falls.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive); winterBirds.tick(P.x, P.z, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); weir.tick(P.x, P.z, g.streamer.mats?.road?.emissive); singok.tick(P.x, P.z, g.streamer.mats?.road?.emissive); woods.tick(P.x, P.z); hillWoods.tick(P.x, P.z); stats.woods = woods.up; stats.hillWoods = hillWoods.up; balloon.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); farms.tick(P.x, P.z, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); lights.tick(P.x, P.z, pool.U.uNatGlow.value); sun.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive); farmland.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); seaFarms.tick(P.x, P.z, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); squid.tick(P.x, P.z); nearby(P, g.streamer.mats?.road?.emissive); flatWalk.tick(); mudLife.tick(P.x, P.z, flatWalk.stats.on && g.st.mode === 'walk', g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); lakeIce.tick(P.x, P.z); if (P.z > 43e4) jeju ||= import('./jeju.js').then(m => { if (!dead) jeju = m.createJeju(env, scene); }, () => {}); jeju?.tick?.(P.x, P.z, ready, g.streamer.mats?.road?.emissive);
     plants.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value);
     const D = b => Math.hypot(b.x - P.x, b.z - P.z) - b.r;
     let past;
     for (const [k, b] of built) if (D(b) > b.R + 160) (past ||= []).push(k);
-    if (past) ver += releaseSites(built, past);
+    if (past) ver += retire(past);
     if (jobs.length) raf ||= requestAnimationFrame(pump);
     pool.U.uNatFill.value.copy(g.streamer.mats?.road?.emissive || pool.U.uNatFill.value.set(0));
     glow ||= scene.getObjectByName('streetlight-pools')?.material?.uniforms?.uGlow || null; if (glow) pool.U.uNatGlow.value = glow.value; if (own) own.U.uNatGlow.value = pool.U.uNatGlow.value;
@@ -252,7 +257,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     cancelAnimationFrame(raf);
     stopParks();
     jobs.length = mods.length = 0;
-    releaseSites(built, built.keys());
+    retire(built.keys());
     pool.dispose(); own?.dispose(); peaks.dispose(); silver.dispose(); domes.dispose(); maisan.dispose(); sanbang.dispose(); halla.dispose(); ulsan.dispose();
     falls.dispose(); weir.dispose(); singok.dispose(); hillWoods.dispose(); woods.dispose(); winterBirds.dispose(); sea.dispose(); balloon.dispose(); farms.dispose();
     lights.dispose(); sun.dispose(); farmland.dispose(); seaFarms.dispose(); squid.dispose(); boats.dispose(); icemen.dispose(); hanging.dispose(); crew.dispose(); plants.dispose(); flatWalk.dispose();

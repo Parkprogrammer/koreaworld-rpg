@@ -474,6 +474,7 @@ traffic-ext/fires.js
 traffic-ext/humps.js
 traffic-ext/impacts.js
 traffic-ext/junctions.js
+traffic-ext/lane-choice.js
 traffic-ext/make-way.js
 traffic-ext/moving-solids.js
 traffic-ext/near-cars.js
