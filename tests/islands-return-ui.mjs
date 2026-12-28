@@ -75,6 +75,25 @@ button('배편으로 돌아가기')();
 assert.ok(has('배편으로 돌아가기') === false);
 unmodified();
 
+// The 17:00 boat leaves 30 minutes on Udo. One minute later the
+// next sailing arrives as the last return boat leaves. The calculator
+// must agree with the departure board even when refreshed in place.
+pos = piers.seong;
+time = 17 * 60;
+show({ from: 'seong', to: 'udo' });
+button('당일치기 계산')();
+assert.ok(has('최대 체류 시간 30 분'));
+assert.ok(has('부족한 시간 30 분'));
+time++;
+button('위치와 시간 새로고침')();
+assert.ok(has('다음 날 이후 도착'));
+assert.ok(has('도착 후 오늘 안에 출발지로 돌아갈 연결편이 없어요.'));
+assert.ok(!has('오늘 복귀할 수 있는 마지막 출발'));
+assert.ok(!has('최대 체류 시간'));
+button('배편으로 돌아가기')();
+assert.ok(has('오늘 안에 돌아오는 배가 없을 수 있어요.'));
+unmodified();
+
 // In the island interior the panel offers walking navigation rather
 // than granting a boarding or a stamp.
 time = 360;
@@ -290,6 +309,61 @@ await cross('wando');
 pickDeparture('jeju');
 await cross('jeju');
 assert.deepEqual(book().current().back.stops, ['jeju', 'wando']);
+
+// The fastest itinerary can change after collection, but a receipt is
+// for one crossing. Removing a plan explicitly keeps the active parcel.
+const destination = () => root.all().find(c => c.attrs['aria-label'] === '목적지와 환승')
+  .children.find(c => c.selected).textContent;
+for (const [from, to, via, departure] of [
+  ['wando', 'jeju', 'chuja', 870],
+  ['jeju', 'wando', 'chuja', 885],
+  ['chuja', 'jeju', 'wando', 690],
+]) {
+  actor = from + '-' + to;
+  pos = piers[from];
+  time = departure;
+  show({ from, to });
+  button('배송 맡기')();
+  button('여정 지우기')();
+  const collected = book().current();
+  assert.deepEqual(collected.parcel, { from, to, crossed: false });
+  assert.equal(collected.plan, null);
+  time++;
+  show({ from, to });
+  assert.ok(has('승선 후 빠른 이동 → ' + piers[via].name));
+  assert.equal(destination(), piers[to].name + ' / 환승');
+  button('배송 구간 보기')();
+  assert.ok(has('승선 후 빠른 이동 → ' + piers[to].name), actor);
+  assert.equal(destination(), piers[to].name);
+  assert.deepEqual(book().current(), collected, 'preview does not alter the travel book');
+  ctx.game.weather.mode = 'wind';
+  await button('승선 후 빠른 이동')();
+  assert.deepEqual(book().current(), collected, 'weather rechecked on boarding');
+  ctx.game.weather.mode = 'clear';
+  await button('승선 후 빠른 이동')();
+  assert.deepEqual(book().current().trip, { from, to });
+  show();
+  button('하선하고 방문 기록')();
+  assert.deepEqual(book().current().deliveries, {});
+  button('짐 전달하기')();
+  assert.deepEqual(Object.keys(book().current().deliveries), [from + '/' + to]);
+  assert.equal(book().current().parcel, null);
+}
+
+// Resuming a shipment on the first leg must not truncate the rest of
+// an already saved trip to Seongsan.
+actor = 'onward';
+time = 871;
+pos = piers.wando;
+const onward = { stops: ['wando', 'jeju', 'seong'], index: 0 };
+book().apply({ type: 'collect', to: 'jeju', plan: onward },
+  { at: ctx.now().getTime(), position: pos, mode: 'foot' });
+show();
+button('배송 구간 보기')();
+await button('승선 후 빠른 이동 → 제주항')();
+show();
+button('하선하고 방문 기록')();
+assert.deepEqual(book().current().plan, { ...onward, index: 1 });
 
 dispose();
 assert.deepEqual(root.children, []);
