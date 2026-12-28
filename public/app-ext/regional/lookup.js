@@ -150,7 +150,6 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
     for (let i = start; i < end; i++) {
       const row = rows[i];
       validate(row, index.sources, kind);
-      if (area && !inArea(area, row[4])) continue;
       let penalty = 0;
       if (exactEnd >= 0) penalty = i < exactEnd ? 0 : 1e6;
       else if (!kind) {
@@ -165,6 +164,9 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
           exactEnd = penalty ? i : lowerBound(rows, prefix + '\0', key, index.sources, i + 1, end);
         }
       }
+      // Name pages remain sorted nationwide. End the prefix run before
+      // applying the district filter, even if the next district is far away.
+      if (area && !inArea(area, row[4])) continue;
       // Either axis alone can rule a point out. Keep hypot for contenders:
       // bookmarks and stable tie order use the original unrounded score.
       const dx = row[1] - pos.x, dz = row[2] - pos.z;

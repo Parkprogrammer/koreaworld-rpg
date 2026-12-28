@@ -105,6 +105,10 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
   for (let id = 1; id < index.areas.length; id++) {
     const area = index.areas[id];
     if (!area) continue;
+    // Every Korean spelling starts with a syllable in the source name,
+    // including the two separate aliases of 전남광주. Reject unrelated
+    // districts before allocating their city, ward and province variants.
+    if (!latin && !area.includes(locality[0])) continue;
     const [region, city, ward] = area.split(' '), province = parents.get(region);
     if (province === undefined) continue;
     const aliases = regionNames(region, city || '');
@@ -240,11 +244,7 @@ export async function nameSearch(index, options, get = loadPage) {
     if (!input.includes('/')) return lookup(index, options, get);
     const target = areaPrefix(index, input, romanize, true);
     if (!target) return { rows: [], count: 0, partial: false };
-    return lookup(index, options, async (...args) => {
-      const rows = await get(...args);
-      signal.throwIfAborted();
-      return rows.filter(row => target.ids.has(row[4]));
-    });
+    return lookup(index, { ...options, area: target.ids }, get);
   }
   if (!query || !/[\s/]/.test(query)) return spelling(index, options, get);
   let count = 0;
@@ -258,12 +258,7 @@ export async function nameSearch(index, options, get = loadPage) {
   const target = areaPrefix(index, query, romanize);
   if (!target) return { rows: [], count, partial: false };
   const nameWindow = { budget: MAX_PAGES - count, ...options.nameWindow };
-  const result = await spelling(index, { ...options, query: target.query, nameWindow },
-    async (...args) => {
-      const rows = await get(...args);
-      signal.throwIfAborted();
-      return rows.filter(row => target.ids.has(row[4]));
-    });
+  const result = await spelling(index, { ...options, query: target.query, nameWindow, area: target.ids }, get);
   if (result.next) result.next.scoped = true;
   return { ...result, count: result.count + count };
 }
