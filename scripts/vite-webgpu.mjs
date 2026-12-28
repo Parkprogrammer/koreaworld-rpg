@@ -72,6 +72,8 @@ const KINDS = [
   // Shapes in floats and in whole numbers (packed models) read their points differently, so they cannot share a shader. Three
   // did not tell them apart: whichever came second was left out of the picture.
   ["if ( attribute.normalized ) cacheKey += 'n,';", "cacheKey += attribute.normalized ? 'n,' : attribute.kind instanceof Float32Array ? '' : attribute.kind?.constructor.name + ',';", 1],
+  // An error halfway through a list of bindings left the first half behind, and it spoiled the next list of any object.
+  ["_bindGroupDescriptor.label = 'bindGroup_' + bindGroup.name;", "_bindGroupDescriptor.reset(); _bindGroupDescriptor.label = 'bindGroup_' + bindGroup.name;", 1],
   ['geometry.index.array instanceof Uint16Array', 'geometry.index.kind instanceof Uint16Array', 1],
   ['const indexFormat = ( index.array instanceof Uint16Array )', 'const indexFormat = ( index.kind instanceof Uint16Array )', 1],
   ['const bytesPerElement = geometryAttribute.array.BYTES_PER_ELEMENT;', 'const bytesPerElement = geometryAttribute.kind.BYTES_PER_ELEMENT;', 1],
@@ -112,6 +114,7 @@ export function webgpuPlugin() {
       }
       const edits = EDITS[path.relative(root, id.split('?')[0]).replaceAll('\\', '/')];
       if (!edits) return;
+      code = code.replaceAll('\r\n', '\n'); // a checkout on Windows
       for (const [from, to] of edits) {
         if (code.split(from).length !== 2) this.error('WebGPU build: expected once in ' + id + ': ' + from);
         code = code.replace(from, () => to);
