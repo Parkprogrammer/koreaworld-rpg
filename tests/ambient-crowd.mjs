@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createContact } from '../public/interact/contact.js';
 import { GAIT } from '../public/npc/ambient-events.js';
-import { COUNTS, HONGDAE, countShape, countedPerM, hongdaeHour, markHongdae } from '../public/npc/street-counts.js';
+import { COUNTS, HONGDAE, HOURS, counted, hongdaeHour, hourOf, markHongdae } from '../public/npc/street-counts.js';
 import { createAmbientCrowd, createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople, ambRand, zoneCap, chainWeight } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
@@ -712,10 +712,18 @@ console.log('[ambient] ok');
 // Streets where the city counted passers-by: on the street itself, not on one across it, and not more than people fit.
 {
   const toX = lo => (lo - 126.98) * 88237, toZ = la => (37.5636 - la) * 110950, [la0, lo0, la1, lo1, , day] = COUNTS[0], at = (turn, more) => { const x = (toX(lo0) + toX(lo1)) / 2, z = (toZ(la0) + toZ(la1)) / 2; return { ...chain(turn ? [x, z - 30, x, z + 30] : [x - 30, z, x + 30, z], 6), x, z, ped: 8, ...more }; };
-  const per = countedPerM(at(false), toX, toZ); assert.ok(Math.abs(2 * per * 1.2 * 3600 * 14 - day) < 1, 'both sides together carry the count');
-  assert.equal(countedPerM(at(true), toX, toZ), 0); assert.equal(countedPerM(at(false, { ped: 0 }), toX, toZ), 0, 'a footway is no street'); assert.equal(countedPerM(at(false, { z: 500 }), toX, toZ), 0);
-  assert.ok(countShape(900, 300) < 2 && countShape(150, 300) === .5 && countShape(5, 0) === 0);
-  for (const r of COUNTS) assert.ok(r.length >= 6 && r[5] > 1e4 && r[5] / 14 / 3600 / 1.2 * 1.7 < 3, 'at most 3 people a metre'); assert.equal(zoneCap({ c: 1, zn: 'commercial', cnt: 1.5 }), 1.5);
+  const per = counted(at(false), toX, toZ).n; assert.ok(Math.abs(2 * per * 1.2 * 3600 * 14 - day) < 1, 'both sides together carry the count');
+  assert.equal(counted(at(true), toX, toZ), null); assert.equal(counted(at(false, { ped: 0 }), toX, toZ), null, 'a footway is no street'); assert.equal(counted(at(false, { z: 500 }), toX, toZ), null);
+  for (const r of COUNTS) assert.ok(HOURS[r[6]] && r[5] > 1e4 && r[5] / 14 / 3600 / 1.2 * Math.max(...HOURS[r[6]].sat, ...HOURS[r[6]].fri) < 4.5, 'room for everybody at the peak');
+  // The counted hours: a full day each, no lull on a weekday afternoon, no jump, empty before dawn.
+  for (const [at, H] of Object.entries(HOURS)) {
+    for (const k of ['week', 'fri', 'sat', 'sun']) assert.ok(H[k].length === 24 && H[k].every(v => v > 0 && v < 3), `${at} ${k}`);
+    for (let h = 13; h <= 17; h += .25) assert.ok(hourOf(H, h, 2) > .7, `${at} ${h} h on a Tuesday: ${hourOf(H, h, 2)}`);
+    for (let d = 0; d < 7; d++) for (let h = 0; h < 24; h += .25) assert.ok(Math.abs(hourOf(H, (h + .25) % 24, h === 23.75 ? (d + 1) % 7 : d) - hourOf(H, h, d)) < .3, `${at} day ${d} ${h} h`);
+    assert.ok(hourOf(H, 4.5, 3) < .25);
+  }
+  assert.ok(hourOf(HOURS.gangnam, 19.5, 5) > 2 * hourOf(HOURS.gangnam, 14.5, 5) && hourOf(HOURS.myeongdong, 14.5, 2) > .85 * hourOf(HOURS.myeongdong, 12.5, 2)); 
+  assert.equal(zoneCap({ c: 1, zn: 'commercial', cnt: 1.5 }), 1.5);
 }
 // Hongdae: the lines the map draws side by side on one street share its count, none beside or across it takes any, and the hours follow the
 // survey: a weekday afternoon is no lull, Saturday evening is the peak, and Friday and Saturday run on past midnight.
