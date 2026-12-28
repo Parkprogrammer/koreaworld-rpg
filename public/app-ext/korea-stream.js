@@ -2184,6 +2184,9 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       for (const w of ws) { lakeLvl.set(w, ly); if (w.id) lruS(lakeYC, w.id, ly, 512); }
     }
 
+    const uiam = !mvts.length && tx >= 59 && tx <= 66 && tz >= -40 && tz <= -29
+      ? await import('../nature/uiam-lake.js').catch(() => null) : null;
+    if (uiam) waterMaps = uiam.uiam(tx, tz, lakeLvl);
     const sgq = new Uint8Array(n * n), sgG = new Uint8Array(n * n); let sgOn = false;
     for (const t of sgT || []) if (t) {
       if (copySchoolGround(t.raster, (x0 - t.gx * LM) / cell, (z0 - t.gz * LM) / cell, sgq, n)) sgOn = true;
@@ -2384,9 +2387,14 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     if (lcRiv.includes(1)) {
       outer = await outerBuildings(true);
       const dry = q => { cover[q] = 0; inlandW[q] = 0; lcRiv[q] = 0; heights[q] += 1.1; };
+      // Match the local six metre setback across Uiam's eastern inlet.
+      // Rounding an outer building box outwards can dry a shared sample
+      // up to a grid cell beyond the setback used by the owning tile.
+      const inlet = uiam && tz === -34 && (tx === 64 || tx === 65);
+      const first = inlet ? Mc : Mf, last = inlet ? Mf : Mc;
       for (const sk of outer) if (sk) for (const b of sk.blds) {
         if (b.x1 + 6 < x0 || b.x0 - 6 > x1 || b.z1 + 6 < z0 || b.z0 - 6 > z1) continue;
-        for (let jj = Mx(0, Mf((b.z0 - 6 - z0) / cell)); jj <= Mn(n - 1, Mc((b.z1 + 6 - z0) / cell)); jj++) for (let ii = Mx(0, Mf((b.x0 - 6 - x0) / cell)); ii <= Mn(n - 1, Mc((b.x1 + 6 - x0) / cell)); ii++) { const q = jj * n + ii; if (lcRiv[q]) dry(q); }
+        for (let jj = Mx(0, first((b.z0 - 6 - z0) / cell)); jj <= Mn(n - 1, last((b.z1 + 6 - z0) / cell)); jj++) for (let ii = Mx(0, first((b.x0 - 6 - x0) / cell)); ii <= Mn(n - 1, last((b.x1 + 6 - x0) / cell)); ii++) { const q = jj * n + ii; if (lcRiv[q]) dry(q); }
       }
     }
     await brk();
@@ -2407,6 +2415,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       await brk();
     }
     await brk();
+    if (uiam && (fast || anyNoDem)) uiam.banks(n, cell, x0, z0, heights, noDem, fast, hPre, inlandW, lakeYG);
     chogang?.level(x0, z0, n, cell, heights, cover, inlandW, lakeYG);
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
     if (mvts.length && await nearSea(x0, z0, x1, z1, getLc)) await beachGround({ n, cell, x0, z0, heights, cover, inlandW, open: openG, wood: (x, z) => lcRaw(Mf(x / lcCell), Mf(z / lcCell)) === 1, ground: lcAt, scanInside, ringRow, brk, outlines: SHORE_BEACHES,
