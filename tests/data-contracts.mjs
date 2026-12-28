@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
 import { tours } from '../public/journey/tour-index.js';
 import { FILES as STOREFRONTS } from '../public/props-ext/storefronts.js';
 import { PLACES } from '../public/industry/places.js';
@@ -8,6 +9,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { urls as ruralFiles } from '../public/app-ext/regional/district/rural-index.js';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
+import { townshipHubs } from '../public/journey/township-index.js';
+import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { createArchPool } from '../src/arch-instancing.js';
@@ -359,6 +362,14 @@ for (const name of countryJson) assert.ok(readFileSync(`public/countryside/${COU
 const skiJson = files('public/data/ski', /\.json$/).map(path => path.slice('public/data/'.length)), skiList = readFileSync('public/visit/east/list.js', 'utf8');
 assert.ok(readFileSync('public/visit/east/ski/index.js', 'utf8').includes('data/ski/${id}.json') && skiJson.includes('ski/yongpyong.json'));
 for (const name of skiJson) assert.ok(name === 'ski/yongpyong.json' || skiList.includes(`['${name.slice(4, -5)}',`), `${name} is a place of the list`);
+// Load only registered product pages. A five-day market calendar cannot substitute for a province.
+for (const [province, url] of marketRegions) {
+  const name = 'daily-markets/' + url.pathname.split('/').pop();
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name), 'duplicate market page');
+  checkMarkets(json(name), province);
+  buildConsumers[name] = ['public/journey/daily-markets/catalog.js'];
+}
 const provincialGuides = ['gg','gw','cb','cn','jb','jn','gb','gn','jeju'].flatMap(id =>
   [`heritage-local/${id}.json`, `tree-local/${id}.json`, `walk-local/${id}.json`]);
 const tourGuides = tours.map(([id, , url]) => {
@@ -376,6 +387,35 @@ const trailPacks = new Set(json('trails/catalog.json').rows.map(row => {
   assert.ok(Number.isSafeInteger(row.pack) && row.pack >= 0);
   return 'trails/pack-' + row.pack + '.json';
 }));
+// Check the generated URL against each hub identity, including its coordinates.
+// The complete inventory check below also rejects abandoned pages.
+const townshipAreas = [
+  'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi',
+  'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju',
+];
+for (const area of townshipAreas) {
+  const hubs = townshipHubs(area);
+  assert.ok(hubs.length, area);
+  for (const [hub, url] of hubs) {
+    const key = createHash('sha256').update(JSON.stringify(hub)).digest('hex').slice(0, 12);
+    const name = 'township-buses/' + area + '-' + key + '.json';
+    assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+    assert.ok(!Object.hasOwn(buildConsumers, name), name);
+    const pack = json(name);
+    assert.equal(pack.area, area);
+    assert.equal(pack.township, 1);
+    assert.deepEqual(pack.terms, [hub]);
+    buildConsumers[name] = ['public/journey/township-index.js'];
+  }
+}
+for (const [province,, url] of sportsRegions) {
+  const name = 'regional-sports/' + url.pathname.split('/').pop();
+  assert.match(name, /^regional-sports\/[a-z]{2}\.json$/);
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name), name);
+  validateSports(json(name), province);
+  buildConsumers[name] = ['public/journey/trails/sports/catalog.js'];
+}
 // The optional library directory loads one file for the selected district.
 for (const [area,id,url] of libraryDistricts) {
   assert.ok(Number.isSafeInteger(id) && id>0);

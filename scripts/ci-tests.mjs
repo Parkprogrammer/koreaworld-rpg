@@ -938,6 +938,8 @@ const owners = [
   [/^public\/(?:journey\/(?:regional\/|islands\/network\.js|rural\/places\.js)|data\/trails\/catalog\.json)/, ['regional-outings']],
   [/^(?:public\/data\/township-buses\/|public\/journey\/(?:township-|connection-(?:core|directory)\.js)|scripts\/journey\/(?:township-|connection-(?:matches|pack)\.mjs))/,
     ['township-buses']],
+  [/^public\/(?:journey\/(?:daily-markets\/|market-directory(?:-core)?\.js|directory-controls\.js|market-directory\.css)|data\/daily-markets\/)/, ['daily-markets', 'daily-markets-ui', 'market-directory', 'market-directory-ui']],
+  [/^(?:scripts\/regional-services\/(?:daily-pages\.mjs|daily-markets\.py|portal_source\.py|import-portal\.py|areas\.mjs)|data\/places\/(?:portal-regions\.json|daily-market-goods\.json|regional-areas\.json\.gz)|public\/(?:data\/market-directory\.json|journey\/(?:market-data|rural\/fair-directory)\.js))$/, ['daily-markets', 'daily-markets-ui']],
   [/^public\/journey\/(?:rural\/|islands\/piers\.js)/, ['rural-economy', 'rural-week', 'rural-handset', 'rural-depots', 'rural-packing', 'rural-outlook', 'rural-fair-handoff', 'rural-fair-network', 'rural-fair-board']],
   [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui']],
   [/^(?:public\/(?:journey|data)|scripts)\/trails\//, ['regional-trails', 'trails-days', 'trails-planner']],
