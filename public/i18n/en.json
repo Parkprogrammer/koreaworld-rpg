@@ -1,4 +1,10 @@
 {
+  "시군구청": "Local government office",
+  "경찰관서": "Police office",
+  "경찰서": "Police station",
+  "소방기관": "Fire service",
+  "보건기관": "Public health facility",
+  "지도상 추정 위치": "Approximate location on the map",
   "봉황사": "Bonghwangsa",
   "개목사": "Gaemoksa",
   "보광사": "Bogwangsa",
@@ -31418,5 +31424,7 @@
   "통리장": "Tongni Market",
   "함열장": "Hamyeol Market",
   "함평장": "Hampyeong Market",
-  "해남장": "Haenam Market"
+  "해남장": "Haenam Market",
+  "국립광주과학관": "Gwangju National Science Museum",
+  "정부세종2청사 국세청동": "National Tax Service, Government Complex Sejong II"
 }
