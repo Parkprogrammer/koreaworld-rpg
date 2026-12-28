@@ -18,6 +18,7 @@ import { createRounds } from '../structs/roundabouts/index.js';
 import { createWalkSurvey } from '../structs/footways/page.js';
 import { openShops } from './region-shops.js';
 import { decodeTunnels, tunnelIndex, cutBores, gradeMouths } from '../structs/korea-tunnels.js';
+import { tileWays, uncoveredWays } from '../structs/regional-lanes.js';
 // Sapgyo Sea Park, Dangjin. The surveyed deck replaces the two bridge
 // lines and central loop at water level. Require every point on the deck
 // so the inland bridge, ordinary paths and neighbouring piers remain.
@@ -628,50 +629,55 @@ function shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW = null, R = 3) 
 // Add the OSM vector-tile ways of class 4..7 (already fetched for buildings) only where no official road ribbon lies (width = class default, estimated).
 // A run that meets an official road keeps its first covered point so the alley still joins the street.
 function minorRoadsFill(base, mvts, tx, tz) {
-  const C = 32, G = new Map(), gk = (x, z) => Mf(x / C) * 100003 + Mf(z / C), out = [], seen = new Set();
-  for (const { w, pts: P } of base) for (let i = 0; i + 3 < P.length; i += 2) {
-    const ax = P[i], az = P[i + 1], bx = P[i + 2], bz = P[i + 3], e = w * .5 + 9;
-    for (let gx = Mf((Mn(ax, bx) - e) / C); gx <= Mf((Mx(ax, bx) + e) / C); gx++)
-      for (let gz = Mf((Mn(az, bz) - e) / C); gz <= Mf((Mx(az, bz) + e) / C); gz++) { const k = gx * 100003 + gz; (G.get(k) || G.set(k, []).get(k)).push([ax, az, bx, bz, w * .5]); }
+  if (!mvts.length) return [];
+  const ways = tileWays(mvts, tx, tz, CHUNK_SIZE);
+  if (!ways.length) return [];
+  const grid = new Map(), out = [], cell = 32;
+  const key = (i,j) => i*100003+j;
+  let official = 0, mapped = 0, arterial = 0;
+  // The spatial index must cover the widest search, including a boulevard
+  // plus its clearance. A fixed halo left holes along cell boundaries.
+  let halo = 0;
+  for (const {c,w,length} of ways) {
+    if (c >= 1 && c <= 4) mapped += length;
+    if (c >= 1 && c <= 3) arterial += length;
+    halo = Mx(halo,w/2+6);
   }
-  // footways get a wider margin: OSM sidewalks drawn beside a road would double the worker's own sidewalk strip
-  const cov = (x, z, hw, m) => (G.get(gk(x, z)) || []).some(s => segProj(x, z, s[0], s[1], s[2], s[3])[3] < (s[4] + hw + m) ** 2);
-  // [BLDG-B] new towns the road-name map has not caught up with (Cheonan-Asan station, Tangjeong 2026-12-13: 9 official roads within 300 m,
-  // OSM 51 arterial ways): where OSM's class 1..4 length in this chunk reaches 1.6x the official length and its arterials (class 1..3)
-  // 1 km, OSM arterials are filled too, 6 m clear of official roads and only for 30 m runs. Established centres measure 0.3..1.4x.
-  const L = P => { let s = 0; for (let i = 2; i < P.length; i += 2) s += Mh(P[i] - P[i - 2], P[i + 1] - P[i - 1]); return s; };
-  let oL = 0, mL = 0, aL = 0;
-  for (const r of base) oL += L(r.pts);
-  for (const m of mvts) for (const r of m.r) {
-    if (r.c < 1 || r.c > 4) continue;
-    for (let i = 0, P = r.pts; i + 3 < P.length; i += 2) {
-      const mx = (P[i] + P[i + 2]) * .5, mz = (P[i + 1] + P[i + 3]) * .5, sk = `${r.c}:${Mr(mx * 2)},${Mr(mz * 2)}`;
-      if (Mf(mx / CHUNK_SIZE) !== tx || Mf(mz / CHUNK_SIZE) !== tz || seen.has(sk)) continue;
-      seen.add(sk); const l = Mh(P[i + 2] - P[i], P[i + 3] - P[i + 1]); mL += l; if (r.c <= 3) aL += l;
-    }
-  }
-  seen.clear();
-  const art = mL >= oL * 1.6 && aL >= 1000;
-  for (const m of mvts) for (const r of m.r) {
-    if (r.c < (art ? 1 : 4) || r.c > 7) continue;
-    const P = r.pts, hw = r.w * .5, mg = r.c > 5 ? 4.5 : r.c < 4 ? 6 : 1.5;
-    let run = null, last = null;
-    const flush = () => {
-      if (run?.length >= 4 && L(run) >= (r.c < 4 ? 30 : 6)) out.push({ c: r.c, w: r.w, flags: r.fl, pts: run });
-      run = null;
-    };
-    for (let i = 0; i + 3 < P.length; i += 2) {
-      const ax = P[i], az = P[i + 1], bx = P[i + 2], bz = P[i + 3], mx = (ax + bx) * .5, mz = (az + bz) * .5, sk = `${r.c}:${Mr(mx * 2)},${Mr(mz * 2)}`;
-      if (Mf(mx / CHUNK_SIZE) !== tx || Mf(mz / CHUNK_SIZE) !== tz || seen.has(sk)) { flush(); last = null; continue; }
-      seen.add(sk);
-      for (let k = last ? 1 : 0, st = Mx(1, Mc(Mh(bx - ax, bz - az) / 3)); k <= st; k++) {
-        const px = ax + (bx - ax) * k / st, pz = az + (bz - az) * k / st, c = cov(px, pz, hw, mg);
-        if (!c) { if (!run) run = last?.c ? [last.x, last.z, px, pz] : [px, pz]; else if (k === st) run.push(px, pz); }
-        else if (run) { run.push(px, pz); flush(); }
-        last = { x: px, z: pz, c };
+  for (const {w,pts:p,flags} of base) for (let i=2; i<p.length; i+=2) {
+    const a=p[i-2], b=p[i-1], x=p[i], z=p[i+1], radius=w/2+halo;
+    const dx=x-a, dz=z-b, l2=dx*dx+dz*dz;
+    if (!l2) continue;
+    official += Math.sqrt(l2);
+    const segment = {a,b,x,z,dx,dz,l2,half:w/2,bridge:flags & RFLAG_BRIDGE};
+    for (let u=Mf((Mn(a,x)-radius)/cell); u<=Mf((Mx(a,x)+radius)/cell); u++)
+      for (let v=Mf((Mn(b,z)-radius)/cell); v<=Mf((Mx(b,z)+radius)/cell); v++) {
+        const k=key(u,v);
+        if (!grid.has(k)) grid.set(k,[]);
+        grid.get(k).push(segment);
       }
+  }
+  // Preserve the new-town rule. Buffered copies and the continuation in
+  // another chunk must not count towards the local 1 km threshold.
+  const art = mapped >= official*1.6 && arterial >= 1000;
+  let bridge;
+  function covered(x,z,margin,dx,dz) {
+    const candidates=grid.get(key(Mf(x/cell),Mf(z/cell)));
+    if (!candidates) return false;
+    for (const s of candidates) {
+      const d2=segProj(x,z,s.a,s.b,s.x,s.z)[3];
+      if (d2 >= (s.half+margin)**2) continue;
+      // Only suppress a duplicate on the same level. A ground path below
+      // an elevated span must not end at the deck's projected edge.
+      const across = (dx*s.dz-dz*s.dx)**2 >= .25*(dx*dx+dz*dz)*s.l2;
+      if (bridge !== s.bridge && across) continue;
+      if (!across || d2 <= s.half*s.half) return true;
     }
-    flush();
+    return false;
+  }
+  for (const way of ways) {
+    if (way.c < (art ? 1 : 4) || way.c > 7) continue;
+    bridge = way.flags & RFLAG_BRIDGE;
+    uncoveredWays(way,covered,out);
   }
   return out;
 }
@@ -2041,7 +2047,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     await kBrk();
     // same 8 ms breaks as buildTerrain: a dense city chunk (Daegu centre) took 121 ms in one task after its inputs arrived
     const brk = kBrk;
-    const roads = [], rGrid = new Map(), seenS = new Set(), rgK = (x, z) => x * 100003 + z;
+    const roads = [], rGrid = new Map(), rgK = (x, z) => x * 100003 + z;
     const regRoadSeg = (ax, az, bx, bz, c, fl) => {
       if (!(fl & RFLAG_BRIDGE) && c <= 4) for (let gx = Mf(Mn(ax, bx) / 28), x1 = Mf(Mx(ax, bx) / 28); gx <= x1; gx++)
         for (let gz = Mf(Mn(az, bz) / 28), z1 = Mf(Mx(az, bz) / 28); gz <= z1; gz++) { const k = rgK(gx, gz); (rGrid.get(k) || rGrid.set(k, []).get(k)).push([ax, az, bx, bz, c]); }
@@ -2056,19 +2062,10 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
         for (let i = 0; i + 3 < r.pts.length; i += 2) regRoadSeg(r.pts[i], r.pts[i + 1], r.pts[i + 2], r.pts[i + 3], r.c, r.flags);
       }
     } else if (mvts.length) {
-      for (const m of mvts) for (const r of m.r) {
-        if (!ovl(r, cx0, cz0, cx1, cz1, 30)) continue;
-        const P = r.pts; let run = null;
-        const flush = () => { if (run?.length >= 4) roads.push({ c: r.c, w: r.w, flags: r.fl, pts: run }); run = null; };
-        for (let i = 0; i + 3 < P.length; i += 2) {
-          const ax = P[i], az = P[i + 1], bx = P[i + 2], bz = P[i + 3], mx = (ax + bx) * .5, mz = (az + bz) * .5;
-          if (Mf(mx / CHUNK_SIZE) === tx && Mf(mz / CHUNK_SIZE) === tz) {
-            const sk2 = `${r.c}:${Mr(mx * 2)},${Mr(mz * 2)}`; if (seenS.has(sk2)) { flush(); continue; } seenS.add(sk2);
-            regRoadSeg(ax, az, bx, bz, r.c, r.fl);
-            if (!run) run = [ax, az, bx, bz]; else run.push(bx, bz);
-          } else flush();
-        }
-        flush();
+      for (const { c,w,flags,pts } of tileWays(mvts,tx,tz,CHUNK_SIZE)) {
+        roads.push({ c,w,flags,pts });
+        for (let i=2; i<pts.length; i+=2)
+          regRoadSeg(pts[i-2],pts[i-1],pts[i],pts[i+1],c,flags);
       }
     } else if (!rSlot && atlas?.roads) {
       for (const ar of atlas.roads) for (let i = 2; i + 3 < ar.length; i += 2) {
