@@ -116,7 +116,9 @@ function wallLimit(p, dx, dy, dz, d, walls, reach) {
     const f = b.pts, step = b.in ? 8 : f.length;
     const cap = b.low != null && dy !== 0 ? ((dy > 0 ? b.low : b.top) - p.y) / dy : 0;
     for (let off = 0; off < f.length; off += step) {
-      if (cap > 0 && cap <= 1 && cap*d < reach + .18 &&
+      // A previous face can limit reach without lowering the minimum.
+      if (cap > 0 && cap <= 1 &&
+          (cap*d < reach + .18 || (b._landmark && cap*d*.9 < minimum)) &&
           faceContains(f, off, step, p.x + dx*cap, p.z + dz*cap)) {
         reach = min(reach, cap*d - .18);
         if (b._landmark) minimum = min(minimum, cap*d*.9);
