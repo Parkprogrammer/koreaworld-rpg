@@ -184,7 +184,7 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-pedestrian.js') {
     assert.deepEqual(imps, ['./north-moorings.js', './north-arm-poses.js']);
-  } else if (f === 'public/app-ext/north-apple-picker.js') {
+  } else if (f === 'public/app-ext/north-apple-picker.js' || f === 'public/app-ext/north-posang.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
@@ -320,8 +320,8 @@ for (const f of walk('public/app-ext')) {
       'access/coach.js': ['./coach-data.js', './view.js', './plan.js'],
       'access/coach-data.js': ['../lookup.js', './plan.js'],
       'access/bus.js': ['../lookup.js', './plan.js', './view.js', './bus-page.js', './local-board.js'],
-      'access/local-board.js': ['../lookup.js', './local-cells.js'],
-      'access/bus-page.js': [],
+      'access/local-board.js': ['../lookup.js', './local-cells.js', './bus-page.js'],
+      'access/bus-page.js': ['./plan.js'],
       'access/rail.js': ['./rail-data.js', './plan.js', './view.js', './rail-transfer.js'],
       'access/rail-transfer.js': ['../lookup.js', './rail-data.js', './rail-change.js', './plan.js', './view.js'],
       'access/rail-change.js': [],
@@ -415,7 +415,10 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./scene-movers.js']);
   } else if (f === 'public/app-ext/han-river.js') {
     // Han River water and bridges (moved 2026-12-23): the bridge structure parts came along.
-    assert.deepEqual(imps, ['./han-parts.js']);
+    assert.deepEqual(imps, ['./mapo-bridge.js', './han-parts.js']);
+    const mapo = rd('public/app-ext/mapo-bridge.js');
+    assert.match(mapo, /export function buildMapo\(/);
+    assert.doesNotMatch(mapo, /\bimport\s*[( {'"]/);
   } else if (f === 'public/app-ext/fleet-damage.js') {
     // When and where a vehicle burns is here, how the smoke and fire look is its sibling.
     assert.deepEqual(imps, ['./damage-fx.js']);

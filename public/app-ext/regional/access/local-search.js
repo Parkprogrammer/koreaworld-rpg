@@ -1,5 +1,5 @@
 import { read } from '../lookup.js';
-import { planTiles } from './local-cells.js';
+import { canStillRide, planTiles } from './local-cells.js';
 import { bestRides, collectTile } from './local-rides.js';
 import { copyStop } from './plan.js';
 
@@ -15,7 +15,9 @@ export async function findLocal(start, end, { assetUrl, signal }, plan) {
   const { files, partial, routes = new Map() } = plan;
   // A dense city tile may contain thousands of calls. Consume one file
   // before downloading the next, keeping only stops within reach.
-  for (const { region, key } of files) {
+  for (let i = 0; i < files.length; i++) {
+    if (i && !routes.size && !canStillRide(files, i, a, b)) break;
+    const { region, key } = files[i];
     const path = 'bus/' + region + '/t_' + key + '.json';
     const url = assetUrl ? assetUrl(path) : new URL('../../../' + path, import.meta.url);
     const tile = await read(url, signal, 163840);

@@ -77,6 +77,7 @@ const [isle, ix, iz, delta] = read('island').find(r => Array.isArray(r[3]));
 const [name, x, z, kind, dx, dz] = read('shore')[0];
 
 for (const [source, raw, offset] of [
+  ['gate', ['마현2리 (근남면)', 48284, -78319, 'hamlet', 211, 26], [2, 0]],
   ['island', [isle, ix, iz, 'island', 1, delta], delta],
   ['shore', [name, x, z, kind, 1, { shore: [dx, dz] }], [dx, dz]]
 ]) {
@@ -122,7 +123,8 @@ for (const [source, raw, offset] of [
 
 test('ordinary places and invalid offsets stay ordinary', async () => {
   for (const arrival of [undefined, { shore: [dx + 1, dz] }, { shore: [dx + 100, dz] },
-    { island: [dx + 200, dz] }, { shore: [1.5, 1] }, { bus: 'jeju/1_2' }]) {
+    { island: [dx + 200, dz] }, { shore: [1.5, 1] }, { gate: [3, 1] }, { gate: [0, 0] },
+    { gate: [1.5, 0] }, { bus: 'jeju/1_2' }]) {
     reset();
     const ui = reload();
     ui.preview({ label: name, detail: '장소', x, z, arrival }, () => {});

@@ -1,74 +1,49 @@
 import { read } from '../lookup.js';
 import { REGIONS } from './local-cells.js';
+import { bucket, decodeLinks } from './bus-page.js';
 
-// A pin from a local ride can be on the road rather than at the shelter.
-// Reopen only its originating route tile. No nearest-name substitution,
-// guesses across tile seams or joining the ends of disconnected fragments.
-function tilePath(anchor) {
-  const source = anchor[6]?.bus;
-  if (typeof source !== 'string' || source.length > 32) return;
-  const parts = /^([a-z-]+)\/(-?\d{1,2})_(-?\d{1,2})$/.exec(source);
-  if (!parts || !REGIONS.includes(parts[1])) return;
-  const [, region, x, z] = parts;
-  // Rounding the original decimetres can place a pin on the upper edge.
-  const dx = anchor[3] - x * 8000, dz = anchor[4] - z * 8000;
-  if (dx < 0 || dx > 8000 || dz < 0 || dz > 8000) return;
-  return 'bus/' + region + '/t_' + x + '_' + z + '.json';
+// Rounding the original decimetres can put a pin on the upper tile edge.
+// The operator and the origin tile are part of its identity, never a URL.
+function matches(tile, x, z) {
+  if (typeof tile !== 'string' || tile.length > 7 || !/^-?\d{1,2}_-?\d{1,2}$/.test(tile)) return false;
+  const [u, v] = tile.split('_');
+  const dx = x - u * 8000, dz = z - v * 8000;
+  return dx >= 0 && dx <= 8000 && dz >= 0 && dz <= 8000;
 }
 
-const valid = (n, limit) => Number.isSafeInteger(n) && n >= 0 && n < limit;
-
-// Return the compact bus-links schema. The same decoder checks labels,
-// line counts, coordinates and directions on both kinds of board.
-export function roadCalls({ s, r }, [name, , , x, z]) {
-  if (!Array.isArray(s) || s.length > 1500 || !Array.isArray(r) || r.length > 640) {
-    throw Error('Invalid bus tile');
+export function decodeRoad(rows, anchor) {
+  if (!Array.isArray(rows) || rows.length > 256) throw Error('Invalid road page');
+  const [name, , , x, z] = anchor, source = anchor[6].bus;
+  const hit = rows.find(r => Array.isArray(r) && r[0] === name && r[1] === x && r[2] === z && r[4] === source);
+  if (!hit) return [];
+  const [region, tile] = source.split('/');
+  const decoded = decodeLinks(hit[3], x, z, true);
+  for (let i = 0; i < decoded.length; i++) {
+    const { row } = decoded[i];
+    const dest = hit[3][i][5];
+    // Legacy zero and explicit tile keys keep shelter-first lookup.
+    const target = dest === 1 ? Math.floor(row[3] / 8000) + '_' + Math.floor(row[4] / 8000)
+      : dest === 0 ? tile : dest;
+    if (dest === 1 && (!(row[3] % 8000) || !(row[4] % 8000))) throw Error('Ambiguous road tile');
+    if (!matches(target, row[3], row[4])) throw Error('Invalid destination tile');
+    const pin = { bus: region + '/' + target };
+    if (dest === 1) pin.roadOnly = true;
+    row.push('', pin);
   }
-  const hits = new Set();
-  for (let i = 0; i < s.length; i++) {
-    const point = s[i];
-    if (!Array.isArray(point) || point.length !== 5 || !Number.isSafeInteger(point[0]) ||
-        !Number.isSafeInteger(point[1])) throw Error('Invalid bus point');
-    if (point[4] === name && Math.round(point[0] / 10) === x && Math.round(point[1] / 10) === z) hits.add(i);
-  }
-  if (!hits.size) return [];
-  const exits = new Map();
-  let remaining = 10000, count = 0;
-  for (const row of r) {
-    if (!Array.isArray(row) || row.length !== 11 || !valid(row[6], 8) || !Array.isArray(row[10])) {
-      throw Error('Invalid bus service');
-    }
-    for (const part of row[10]) {
-      if (!Array.isArray(part) || part.length < 3 || !valid(part[0], 1000) ||
-          part[0] + part.length - 2 > 1000 || (remaining -= part.length - 2) < 0) throw Error('Invalid bus part');
-      for (let i = 2; i < part.length; i++) {
-        if (!valid(part[i], s.length)) throw Error('Unknown stop');
-        if (i === 2 || !hits.has(part[i - 1])) continue;
-        const [u, v, , , label] = s[part[i]];
-        const dx = Math.round(u / 10) - x, dz = Math.round(v / 10) - z;
-        if (!dx && !dz) continue;
-        const key = JSON.stringify([label, dx, dz]);
-        if (!exits.has(key)) exits.set(key, { label, dx, dz, lines: new Map() });
-        const { lines } = exits.get(key);
-        const no = row[1];
-        if (!lines.has(no) && ++count > 512) throw Error('Too many route numbers');
-        lines.set(no, Math.min(lines.get(no) ?? 1, row[6] & 1));
-      }
-    }
-  }
-  return Array.from(exits.values(), ({ label, dx, dz, lines }) => {
-    const link = [label, dx, dz, [], []];
-    for (const [no, estimated] of lines) link[3 + estimated].push(no);
-    return link;
-  });
+  return decoded;
 }
 
+// After a verified shelter miss. Read a single prejoined page in place
+// of the original route tile, including calls crossing its boundary.
 export async function roadBoard(anchor, { signal, assetUrl }) {
   signal.throwIfAborted();
-  const path = tilePath(anchor);
-  if (!path) return [];
+  const source = anchor[6]?.bus;
+  if (typeof source !== 'string' || source.length > 32) return [];
+  const parts = source.split('/');
+  if (parts.length !== 2 || !REGIONS.includes(parts[0]) || !matches(parts[1], anchor[3], anchor[4])) return [];
+  const path = 'korea/bus-links/road_' + bucket(anchor[3], anchor[4]) + '.json';
   const url = assetUrl ? assetUrl(path) : new URL('../../../' + path, import.meta.url);
-  const tile = await read(url, signal, 163840);
+  const rows = await read(url, signal, 32768);
   signal.throwIfAborted();
-  return [[anchor[0], anchor[3], anchor[4], roadCalls(tile, anchor)]];
+  return decodeRoad(rows, anchor);
 }

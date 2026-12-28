@@ -55,7 +55,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const choose = i => {
     if (pick || !map.preview) return go(i);
     const place={ label: i[0], detail: i[1], x: i[3], z: i[4] };
-    if (i[2] === 'p' && (i[6]?.shore || i[6]?.island)) place.arrival = i[6];
+    if (i[2] === 'p' && (i[6]?.shore || i[6]?.island || i[6]?.gate)) place.arrival = i[6];
     if(guide?.viewNote)place.note=guide.viewNote(i,doc);
     else if(i[2]==='l' && hereNorth()?.sites?.some(p=>p.name===i[0] && Math.hypot(p.x-i[3],p.z-i[4])<2)){
       const slot=place.note=doc.createElement('div');
@@ -76,12 +76,12 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     set(0); const [a, o] = ll(i[3], i[4]);
     // 역 중심 대신 광장에서 정면을 보게 한다. 원래 검색 좌표와 최근 기록, 외부 지도 링크는 보존한다.
     let [, , , x, z] = i;
-    // Island and shoreline pins may carry a verified walking start. Keep the original
+    // Island, shoreline and gate pins may carry a verified walking start. Keep the original
     // map pin, coordinates and selection for navigation and shared links.
-    const key = i[6]?.shore ? 'shore' : 'island';
+    const key = i[6]?.gate ? 'gate' : i[6]?.shore ? 'shore' : 'island';
     const delta = i[2] === 'p' && i[6]?.[key];
     const walk = Array.isArray(delta) && delta.length === 2 && delta.every(Number.isSafeInteger) &&
-      Math.hypot(...delta) <= (key === 'shore' ? 50 : 120) && delta;
+      Math.hypot(...delta) <= (key === 'gate' ? 3 : key === 'shore' ? 50 : 120) && delta;
     if ((!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' && st.mode !== 'fly') {
       // Optional arrival heading from a walking spot. A same-name place in a
       // different neighbourhood, shared URL or flight must keep its own view.

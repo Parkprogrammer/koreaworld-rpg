@@ -429,11 +429,11 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (!arrival || !Number.isSafeInteger(x) || !Number.isSafeInteger(z) ||
         typeof detail !== 'string' || !detail || detail.length > 100 ||
         typeof q.n !== 'string' || !q.n || q.n.length > 100 || /[<>\p{Cc}\p{Cf}]/u.test(q.n + detail)) return;
-    const key = arrival.shore ? 'shore' : 'island', offset = arrival[key];
+    const key = arrival.gate ? 'gate' : arrival.shore ? 'shore' : 'island', offset = arrival[key];
     if (!Array.isArray(offset) || offset.length !== 2 || !offset.every(Number.isSafeInteger)) return;
     const distance = Math.hypot(...offset);
-    if (!distance || distance > (key === 'shore' ? 50 : 120) ||
-        (x + offset[0]) % 10 || (z + offset[1]) % 10) return;
+    if (!distance || distance > (key === 'gate' ? 3 : key === 'shore' ? 50 : 120) ||
+        (key !== 'gate' && ((x + offset[0]) % 10 || (z + offset[1]) % 10))) return;
     const [lat, lon] = toLL(x, z);
     if (+lat.toFixed(5) !== q.lat || +lon.toFixed(5) !== q.lon) return;
     return [q.n, detail, 'p', x, z, '', { [key]: offset.slice() }];
