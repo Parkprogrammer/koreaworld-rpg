@@ -12,7 +12,9 @@ export function startTrip(ctx, line, chain = [], goal = null) {
   if (goal && !validGoal(goal, line.row, chain)) return null;
   const previous = activeTrip(ctx);
   if (previous?.line === line && sameGoal(previous.goal, goal)) return previous;
-  previous?.stop();
+  // Keep the old listener until the new stage has a usable save. Flush
+  // the short tail first so changing goals on the same leg cannot rewind.
+  if (previous && !previous.checkpoint()) return null;
   const book = readJournal(actor);
   if (!book) return null;
   const entry = book.legs[key];
@@ -29,14 +31,21 @@ export function startTrip(ctx, line, chain = [], goal = null) {
   const terminal = goal?.key === key;
   const hint = goal ? approachHints(goal, line, state) : null;
   const follow = continuation(ctx, line, terminal ? [] : chain, current);
-  const trip = { line, state, stop, current, goal, render: null, advance: null,
+  const trip = { line, state, stop, current, checkpoint, goal, render: null, advance: null,
     continuous: !terminal && chain.length > 1 };
-  function store() {
-    if (!current()) return false;
+  function checkpoint() {
+    return current() && (trip.state.at <= saved || persist());
+  }
+  function persist() {
     if (saveLeg(actor, key, record(line, trip.state), entry?.revision)) {
       saved = trip.state.at;
       return true;
     }
+    return false;
+  }
+  function store() {
+    if (!current()) return false;
+    if (persist()) return true;
     ctx.notify(ctx.t('기록을 저장할 수 없어 걷기를 멈췄어요.'));
     stop(false);
     return false;
@@ -122,7 +131,8 @@ export function startTrip(ctx, line, chain = [], goal = null) {
     }
     if (prev.at !== next.at || prev.reason !== next.reason || found || !next.last) trip.render?.();
   }
-  if (!store()) return null;
+  if (!current() || !persist()) return null;
+  previous?.stop(false);
   release = register(ctx.game, trip);
   off = ctx.track(update, stop);
   globalThis.document?.addEventListener?.('visibilitychange', suspend);
