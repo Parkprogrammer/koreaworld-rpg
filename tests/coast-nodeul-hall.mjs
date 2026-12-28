@@ -1,13 +1,25 @@
 // 실제 건물의 원점, 계단과 보행교를 근경에서 그대로 사용한다.
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { heightAt } from '../scripts/bake-props.mjs';
+import { readFileSync } from 'node:fs';
+import { heightAt, fitNodeulFixtures } from '../scripts/bake-props.mjs';
 import { ChunkCollider } from '../src/streamer.js';
 import { loadLandmarks } from './helpers/landmark-block.mjs';
 import { survey, assemble, retire } from '../public/coast/assemble.js';
 import { model } from '../public/coast/steel.js';
 import { addYard } from '../public/coast/nodeul-yard.js';
 import { install } from '../public/coast/attach.js';
+
+// Keep the facility inside Gallery 2. The other toilet nearer the river survives.
+const cabin = 'public-toilet', fixture = [-1788.78,8.7,5394.12,2.74];
+const other = [-1787.2,10.4,5436.7,-.43], next = [-1788.7,8.7,5394.1,2.74];
+assert.deepEqual(fitNodeulFixtures(cabin,[fixture,other,next]), [other,next]);
+assert.deepEqual(fitNodeulFixtures('bench',[fixture]),[fixture]);
+const publicChunk = name => JSON.parse(readFileSync(new URL('../public/chunks/'+name+'.json',import.meta.url)));
+const room = publicChunk('bake-meta').names.indexOf(cabin);
+const nearby = publicChunk('bake_-2_5').filter(r=>r[0]===room);
+assert.ok(!nearby.some(r=>r[1]===-1788.8 && r[3]===5394.1));
+assert.ok(nearby.some(r=>r[1]===other[0] && r[3]===other[2]));
 
 const coll = new ChunkCollider(), scene = new THREE.Scene();
 const { lm, models } = await loadLandmarks(coll, m => m.id === 'nodeul-island', heightAt);
@@ -127,6 +139,11 @@ for (let visit=0; visit<2; visit++) {
   floor(-30,26,.16);
   floor(-35,29,6.06);
   floor(-13,42,6.06);
+  // Full clearance and two marked entrances on the gallery wall, below the stairs.
+  for (const v of [38.9,42.5]) {
+    for (let i=0;i<=28;i++) floor(-18.4+i*.25,v,.16);
+    near(hits(-17,1.78,v,1,0,0)[0].distance, 6.08);
+  }
   for (let i=0; i<36; i++) {
     const u=-67.5+(i+.5)*.35+Math.floor(i/12)*1.85;
     for (const v of [10,25.2,45,55]) floor(u,v,.24+(i+1)*5.82/36);
