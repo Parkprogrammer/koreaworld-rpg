@@ -1,7 +1,10 @@
 export const tr = (ko, en) => globalThis.__i18n?.on ? en : ko;
 const pad = n => String(n).padStart(2, '0');
-export const clock = minute => (minute >= 1440 ? '+1 ' : '') +
-  pad(Math.floor(minute / 60) % 24) + ':' + pad(minute % 60);
+export function clock(minute) {
+  const local = (minute + 1440) % 1440;
+  const day = minute < 0 ? '-1 ' : minute >= 1440 ? '+1 ' : '';
+  return day + pad(Math.floor(local / 60)) + ':' + pad(local % 60);
+}
 const distance = n => n < 1000 ? Math.round(n) + ' m' : (n / 1000).toFixed(1) + ' km';
 const weekdays = () => tr('월 화 수 목 금 토 일', 'Mon Tue Wed Thu Fri Sat Sun').split(' ');
 const pair = (a, b) => '<div class="two">' + a + b + '</div>';
@@ -45,7 +48,7 @@ export function form(list, state, ui, actions) {
     '<select style="width:100%;padding:8px 3px;background:#29364c;color:white;border-radius:9px;border:0" data-choice="' + name + '">' +
     values.map(([v, t]) => '<option value="' + v + '"' + (state[name] === v ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>';
   const day = controls('weekday', tr('요일', 'Day'), weekdays().map((v, i) => [i, v]));
-  const time = '<label>' + tr('출발 시각', 'Leave at') +
+  const time = '<label>' + tr('기준 시각', 'Time') +
     '<input style="color-scheme:dark;min-width:0" type=time data-time value="' + clock(state.minute) + '"></label>';
   const changes = controls('transfers', tr('환승', 'Changes'), [0, 1, 2, 3].map(n =>
     [n, n ? tr('최대 ' + n + '회', 'Up to ' + n) : tr('직통', 'Direct')]));
@@ -58,7 +61,8 @@ export function form(list, state, ui, actions) {
     card(tr('여행 조건', 'Journey options'),
       '<div style="display:grid;grid-template-columns:2fr 3fr;gap:6px">' + day + time + changes + walks + '</div>' +
       '<button data-plan class=btn data-k=' + A(actions.run) + (state.to == null ? ' disabled' : '') + '>' +
-      tr('경로 검색', 'Find routes') + '</button>' +
+      tr('이 시각부터 출발', 'Leave at or after') + '</button>' +
+      btn(tr('이 시각까지 도착', 'Arrive by'), actions.arrive, 'k', state.to == null) +
       btn(tr('출발지 시간표', 'Departure board'), () => actions.board(), 'k') +
       pair(btn(tr('여객선 항구', 'Ferry ports'), actions.ports, 'k'), btn(tr('방문 기록', 'Travel log'), actions.journal, 'k')) +
       pair(btn(tr('현재 시각', 'Game time'), actions.now, 'k'), btn(tr('자료 출처', 'Sources'), actions.sources, 'k')) +
@@ -68,6 +72,13 @@ export function form(list, state, ui, actions) {
 export function results(list, state, ui, actions) {
   const { card, btn, m, esc, row } = ui;
   const title = weekdays()[state.weekday] + ' ' + clock(state.minute);
+  if (!state.results.length && state.arriveBy) {
+    return card(title + tr('까지 도착', ' arrival deadline'),
+      tr('이전 24시간에 출발해 제시간에 도착하는 경로가 없습니다. 시각이나 환승 조건을 바꿔 보세요.',
+        'No trip leaving in the previous 24 hours meets this deadline. Try a different time or transfer limit.') +
+      btn(tr('조건 변경', 'Edit search'), actions.back) +
+      (state.retryMode ? btn(tr('다른 교통수단도 확인', 'Check other transport'), actions.otherMode, 'k') : ''));
+  }
   if (!state.results.length) {
     return card(title, tr('24시간 안에 도착할 경로를 찾지 못했습니다. 인근 역이나 다른 요일도 확인해 보세요.',
       'No arrival within 24 hours. Try another day or nearby station.') +
@@ -79,7 +90,7 @@ export function results(list, state, ui, actions) {
   const text = (minute, estimate) => clock(minute) + (estimate ? tr(' 추정', ' est.') : '');
   const route = state.results[state.index];
   const options = state.results.map((r, i) => btn(
-    clock(r.arrive) + (r.legs.some(l => l.estimated) ? tr(' 추정', ' est.') : '') + tr(' 도착 / 환승 ', ' arrival / changes ') + r.transfers +
+    (state.arriveBy ? clock(r.depart) + ' → ' : '') + clock(r.arrive) + (r.legs.some(l => l.estimated || (state.arriveBy && l.departureEstimated)) ? tr(' 추정', ' est.') : '') + tr(' 도착 / 환승 ', ' arrival / changes ') + r.transfers +
     (r.walking ? ' / ' + distance(r.walking) : ''), () => actions.select(i), i === state.index ? '' : 'k')).join('');
   const go = id => {
     const s = list[id];
@@ -95,7 +106,8 @@ export function results(list, state, ui, actions) {
       timing + go(leg.from) + go(leg.to) +
       btn(tr('도착지 주변 버스', 'Local buses at arrival'), () => actions.access(leg.to), 'k')) + '</div>';
   }).join('');
-  return '<section data-journey>' + card(title + tr(' 이후', ' onwards'),
+  return '<section data-journey>' + card(title + (state.arriveBy ? tr('까지 도착', ' arrival deadline') : tr(' 이후', ' onwards')),
+    (state.arriveBy ? m(tr('늦게 출발하는 순 / -1은 전날입니다.', 'Latest departure first / -1 means previous day.')) : '') +
     m(tr('게임용 시각표 / 환승 8분 이상 / 도보 직선거리', 'Game schedule / 8 min to change / straight-line walks')) +
     options + pair(btn(tr('조건 변경', 'Edit search'), actions.back, 'k'),
       btn(tr('출발지 버스', 'Local buses'), () => actions.access(state.from), 'k'))) + legs + '</section>';
