@@ -89,6 +89,8 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
       !Array.isArray(tile.r) || tile.r.length > 640) throw Error('Invalid bus tile');
   // One short locator shared by the road pins. Never keep the tile itself.
   const source = tileKey && { bus: region + '/' + tileKey };
+  // Only route calls on the first leg count toward the returned mask (start 1, end 2).
+  let reached = 0;
   const left = leg(routes, tile.s.length);
   const right = next && leg(next.routes, tile.s.length);
   for (let i = 0; i < tile.s.length; i++) nearby(tile.s[i], a, b, next?.end, source, left, right, i);
@@ -106,6 +108,12 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
         if (!integer(index, tile.s.length - 1)) throw Error('Unknown stop');
         const position = (part[0] + j - 2) << SHIFT;
         if (left.hits[index]) {
+          // A nearby stop with no route entry cannot complete a ride.
+          if (reached !== 3) {
+            const point = left.points[left.hits[index] - 1];
+            if (point.start <= WALK) reached |= 1;
+            if (point.end <= WALK) reached |= 2;
+          }
           route ??= service(left, region, row);
           route.positions.push(position | (left.hits[index] - 1));
         }
@@ -116,6 +124,7 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
       }
     }
   }
+  return reached;
 }
 
 // Different route IDs can produce the same option to the rider. Compare
