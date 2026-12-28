@@ -37,6 +37,7 @@ export function streamWalks(D, tx, tz, CS = 500) {
     for (let i = 0; i < N; i++) {
       const a = S[Math.max(0, i - 1)], b = S[Math.min(N - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, P = S[i], wk = D.wk ? D.wk[sd > 0 ? 0 : 1][i] / 10 : full;
       if (wk < full - .5) { flush(); continue; } // only a footing under this wall
+      if (!D.at && (D.mouth || []).some(([a, b, g]) => g === sd && i * (D.step || 5) > a && i * (D.step || 5) < b)) { flush(); continue; } // a tributary runs in: open water
       const o = sd * ((sd > 0 ? P[2] : P[3]) - wk / 2), x = P[0] - (b[1] - a[1]) / L * o, z = P[1] + (b[0] - a[0]) / L * o;
       if (x < X0 || x > X1 || z < Z0 || z > Z1) { flush(); continue; }
       pts.push([+x.toFixed(2), +z.toFixed(2)]); ys.push(+(P[4] - D.depth + .4).toFixed(2)); // walkway height (src/cheonggyecheon.js)

@@ -62,9 +62,12 @@ const stands = [[1072, 1152, 1]], SEATS = 6 * .8; for (const [a, b] of stands) f
 // the round stone plaza over the water on the other bank, below Donam-dong church, with a paved slope behind it (the same photographs, sizes estimated)
 const plaza = [[1082, 1148, -1, 2.8, 3, 1096, 1143]]; for (const [a, b] of plaza) for (let i = 0; i < N; i++) { const u = (i * STEP - (a + b) / 2) / ((b - a) / 2); if (abs(u) < 1) walks[1][i] = max(walks[1][i], (W[1][i] - .6) * sqrt(1 - u * u)); }
 const paved = i => { const s = i * STEP, [a, b] = stands[0]; return min(1, max(0, (s - a + 12) / 12), max(0, (b + 12 - s) / 12)); }; // no grass here: water from wall to wall
-// the water winds: 3 to 5.5 m of it show between two level strips of grass and reeds, the bank itself is SHORE wide
+// the water winds: 3 to 5.5 m of it show between two level strips of grass and reeds, the bank itself is SHORE wide. In the lower reach through
+// Yongdu-dong and Sinseol-dong it lies broad and still, about 8.5 m, with narrow green edges (photograph, opinionnews.co.kr 142996), and under the last
+// bridge it reaches from path to path, with stepping stones (JOIN), as walkers describe it. The metres are estimates.
+const JOIN = 3617.5, ramp = (s, a, b) => min(1, max(0, (s - a) / (b - a)));
 const SHORE = 1.6, bank = [[], []], grass = [[], []];
-S.forEach((_, i) => { const s = i * STEP, left = W[0][i] + W[1][i] - walks[0][i] - walks[1][i], bed = max(1.4, min(left * .4, 4.2 + .9 * sin(s / 37) + .5 * sin(s / 13)) - 1.14 * SHORE), rest = max(0, left - bed - 2 * SHORE), lean = .5 + .3 * sin(s / 71) + .12 * sin(s / 29 + 1), w = min(SHORE, (left - bed) / 2), k = 1 - paved(i); bank[0].push(max(.3, w * (.2 + .8 * k))); bank[1].push(max(.3, w * (.2 + .8 * k))); grass[0].push(rest * lean * k); grass[1].push(rest * (1 - lean) * k); });
+S.forEach((_, i) => { const s = i * STEP, left = W[0][i] + W[1][i] - walks[0][i] - walks[1][i], low = ramp(s, 2850, 2960), bed = max(1.4, min(left * (.4 + .22 * low), 4.2 + 4.3 * low + .9 * sin(s / 37) + .5 * sin(s / 13)) - 1.14 * SHORE), rest = max(0, left - bed - 2 * SHORE), lean = .5 + .3 * sin(s / 71) + .12 * sin(s / 29 + 1), w = min(SHORE, (left - bed) / 2), k = 1 - paved(i), g = k * (1 - ramp(s, 3575, 3602)); bank[0].push(max(.3, w * (.2 + .8 * k))); bank[1].push(max(.3, w * (.2 + .8 * k))); grass[0].push(rest * lean * g); grass[1].push(rest * (1 - lean) * g); });
 const out = { v: 1, source: M.source, flags: 'estimated width, depth and banks', step: STEP, depth: DEPTH, walk: PATH, sill: -1, rail: 0, at: 22770, // 495 riffles of the shader, so they fall where the rocks stand
   s: S.map(([x, z], i) => [r1(x), r1(z), r1(W[0][i]), r1(W[1][i]), r1(top[i]), r1(edge[3][i]), r1(edge[7][i])]),
   edge: S.map((_, i) => edge.map(a => cm(a[i] - r1(top[i])))), wk: walks.map(a => a.map(dm)), bw: bank.map(a => a.map(dm)), gw: grass.map(a => a.map(dm)), stands, plaza, cross: masks.map(c => c.map(r1)) };
@@ -73,6 +76,7 @@ const street = await streetside({ rows: out.s, across: S.map(() => 0), surveyed:
 out.street = street.file; for (const [q, k] of [[0, 0], [1, 4]]) out.edge.forEach((e, i) => { const y = street.pave[q][i]; if (y > -1e8) e[k] = max(e[k], cm(y - r1(top[i]))); });
 Object.assign(out, places({ ...out, cross: [...out.cross, ...street.feet].sort((a, b) => a[0] - b[0]) })); // no stair under a footbridge
 { const [a, , sg] = plaza[0], i = a / STEP | 0, up = out.s[i][4] + out.edge[i][sg > 0 ? 0 : 4] / 100, n = round((up - out.s[i][4] + DEPTH - .4) / RISE); out.stairs = [...out.stairs.filter(([s, g]) => g !== sg || abs(s - a) > 40), [a, sg, n, cm(up) / 100]].sort((p, q) => p[0] - q[0]); } // down to the plaza
+out.rows = [...out.rows.filter(r => abs(r - JOIN) > 25), JOIN];
 // its own walls end where they reach that wall: [from, to, side], and the two corners for build-cheonggyecheon.mjs
 out.mouth = [1, -1].map((sg, q) => { const pt = s => { const i = min(N - 2, floor(s / STEP)), t = s / STEP - i, f = k => out.s[i][k] + (out.s[i + 1][k] - out.s[i][k]) * t, [nx, nz] = nrm(i); return [f(0) + nx * sg * f(2 + q), f(1) + nz * sg * f(2 + q)]; }; let s = (N - 30) * STEP; while (s < (N - 1) * STEP && inside(...pt(s)) < 0) s += .25; (out.join ||= []).push(pt(s).map(r1)); return [r1(s), (N - 1) * STEP + 1, sg]; });
 // Trees between the coping and the street on both banks: the species of the Seoul street tree survey 2026 (50 m cells: cherry along the upper

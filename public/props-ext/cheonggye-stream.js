@@ -404,7 +404,7 @@ export function solids(C, k, far = false) {
     if (!head) for (let i = 0; i < 6; i++) {
       const s = s0 + (i + hash(k, i, q)) / 6 * PIECE; if (hash(floor(s / 14), q, 5) + .5 * hash(k, i, q + 9) < .52 || C.rows.some(r => abs(r - s) < 1.2)) continue;
       const P = at(C, s), r = .2 + .42 * hash(k, i, q + 20) ** 2, f = .34 + .3 * hash(k, i, q + 30), o = sg * (P.hw[q] - walkAt(C, s, q) - P.bank[q] * f);
-      if (P.bank[q] < .9 || far && r < .3) continue;
+      if (P.bank[q] < .9 || far && r < .3 || C.gaps?.some(([a, b, g]) => g === sg && s > a - 1 && s < b + 1)) continue;
       boulder(out, P.x + P.nx * o, P.y + C.KERB + (C.BED - C.KERB) * f - .05, P.z + P.nz * o, r, r * .8, k * 31 + i * 7 + q, P.y + .12);
     }
     if (far) continue;
@@ -425,7 +425,7 @@ export function solids(C, k, far = false) {
   for (let j = floor(s0 / RIFFLE) - 1; j <= s1 / RIFFLE + 1; j++) {
     const s = riffleAt(j); if (s < s0 || s >= s1 || C.rows.some(r => abs(r - s) < 5)) continue;
     const P = at(C, s), l = P.hw[0] - walkAt(C, s, 0) - P.bank[0] * .6, r = -(P.hw[1] - walkAt(C, s, 1) - P.bank[1] * .6);
-    for (let o = r, i = 0; o < l; i++) { const w = .2 + .22 * hash(j, i, 3), d = .8 * (hash(j, i, 4) - .5); if (hash(j, i, 6) < .82) boulder(out, P.x + P.nx * o + P.nz * d, P.y + C.BED, P.z + P.nz * o - P.nx * d, w, .3 + .2 * hash(j, i, 5), j * 53 + i, P.y + .12); o += w * 1.7 + .5 * hash(j, i, 7); }
+    for (let o = r, i = 0; o < l; i++) { const w = .2 + .22 * hash(j, i, 3), d = .8 * (hash(j, i, 4) - .5); if (hash(j, i, 6) < (C.at && s > 2900 ? .4 : .82)) boulder(out, P.x + P.nx * o + P.nz * d, P.y + C.BED, P.z + P.nz * o - P.nx * d, w, .3 + .2 * hash(j, i, 5), j * 53 + i, P.y + .12); o += w * 1.7 + .5 * hash(j, i, 7); }
   }
   // stepping stones: square granite blocks from kerb to kerb
   for (const s of C.rows) if (s >= s0 && s < s1) {
@@ -505,7 +505,7 @@ export function barriers(C, k) {
 export function plants(C, k) {
   const out = [], s0 = k * PIECE, end = (C.D.s.length - 2) * C.D.step; if (s0 < C.SILL + 25 || s0 + PIECE > end) return out;
   for (const [q, sg] of [[0, 1], [1, -1]]) for (let i = 0; i < 44; i++) {
-    const s = s0 + hash(k, i, q) * PIECE, P = at(C, s), lawn = C.sward?.(s, q) || 0, w = P.bank[q] + lawn; if (i > 9 * w + 6 || w < .7 || !C.clear(s, 1.5) || C.rows.some(r => abs(r - s) < .9)) continue;
+    const s = s0 + hash(k, i, q) * PIECE, P = at(C, s), lawn = C.sward?.(s, q) || 0, w = P.bank[q] + lawn; if (C.gaps?.some(([a, b, g]) => g === sg && s > a - 1 && s < b + 1)) continue; if (i > 9 * w + 6 || w < .7 || !C.clear(s, 1.5) || C.rows.some(r => abs(r - s) < .9)) continue;
     const patch = .5 + .32 * sin(s / 11 + q * 1.7) + .24 * sin(s / 4.3 + q * 5); if (hash(k, i, q + 11) > .3 + patch * .75) continue;
     const f = lawn ? .02 + .96 * hash(k, i, q + 21) * (1 - .5 * P.bank[q] / w) : .04 + .5 * hash(k, i, q + 21) ** .8, big = f * w > .55 && f < .47, kind = hash(floor(s / 9), q, 31), card = !big ? 3 : kind < .4 ? 0 : kind < .72 ? 1 : hash(k, i, q + 5) < .4 ? 2 : 3;
     const h = [1.75, 1.55, 1.5, .72][card] * (.72 + .5 * hash(k, i, q + 41)) * (card === 3 && f * w < .35 ? .6 : 1), o = sg * (P.hw[q] - pathAt(C, s, q) - w * f), down = max(0, w * f - lawn) / P.bank[q];

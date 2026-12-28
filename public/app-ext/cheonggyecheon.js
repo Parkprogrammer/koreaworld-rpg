@@ -11,7 +11,7 @@ export default function build(THREE, C, parent, waterMat, night, time) {
   const flow = new THREE.MeshStandardMaterial({ color: 0x24332c, roughness: .1 });
   // 곧은 곳은 최대 20 m까지 한 칸으로 잇는다: 사이 표본이 모두 이은 선에서 가까울 때만(중심선과 폭 5 cm, 땅 12 cm)
   const val = (i, k) => k < 5 ? S[i][k] : edgeY(i, k > 7 ? -1 : 1, [0, 1, 3][(k - 5) % 3]), near = (a, b) => { for (let i = a + 1; i < b; i++) for (let k = 0; k < 11; k++) if (Ma(val(i, k) - val(a, k) - (val(b, k) - val(a, k)) * (i - a) / (b - a)) > (k < 5 || k % 3 != 1 ? .05 : .12) * (D.at ? 1.7 : 1)) return false; return true; };
-  const stops = [SILL / st, SEG, 2 * SEG, ...[...(D.mouth || []), ...(D.at ? D.street.open.flat() : [])].flatMap(([a, b]) => [Math.floor(a / st), Mn(N - 1, Math.ceil(b / st))])].sort((a, b) => a - b), keep = [0]; for (let i = 0; i < N - 1;) { let b = Mn(N - 1, i + 4); const stop = stops.find(v => v > i && v < b); if (stop) b = stop; while (b > i + 1 && !near(i, b)) b--; keep.push(i = b); }
+  const stops = [SILL / st, SEG, 2 * SEG, ...[...(D.mouth || []), ...C.gaps, ...(D.at ? D.street.open.flat() : [])].flatMap(([a, b]) => [Math.floor(a / st), Mn(N - 1, Math.ceil(b / st))])].sort((a, b) => a - b), keep = [0]; for (let i = 0; i < N - 1;) { let b = Mn(N - 1, i + 4); const stop = stops.find(v => v > i && v < b); if (stop) b = stop; while (b > i + 1 && !near(i, b)) b--; keep.push(i = b); }
   const part = (I, strips, m, name, order) => {
     const n = I.length, ends = strips.flatMap(f => (f.holes || []).flatMap(([a, b]) => [[Math.floor(a / st), a / st], [b / st, Math.ceil(b / st)]]).filter(([u, v]) => v - u > .01 && v <= N - 1 && Math.floor(u) >= I[0] && Math.floor(u) < I[n - 1]).map(e => [f, ...e])), size = n * strips.length + ends.length * 2; // the wall goes on to the very corner of the mouth, between two samples
     const pos = new Float32Array(size * 6), uv = new Float32Array(size * 4), col = new Uint8Array(size * 8), idx = []; let o = 0;
@@ -35,14 +35,19 @@ export default function build(THREE, C, parent, waterMat, night, time) {
     add(i => [[sg * (hw(i) + .5), top(i) - .3, .8, COL.cap], [sg * (hw(i) + .5), top(i) + .25, .5, COL.cap]], 1, top0);               // 갓돌 바깥 면
     add(i => { const c = tint(COL.wall, Mn(1, (top(i) - base(i) - .15) / 10), sg > 0 ? 0 : 1); return [[sg * (hw(i) - .06), top(i) + .25, top(i) - base(i) - .15, c], [sg * hw(i), base(i) + .4, 0, c]]; }, 1, top0);
     if (under.length) { const rest = [...mouth]; let s = -1; for (const [a, b] of under) { if (a > s) rest.push([Mx(0, s), a]); s = b; } rest.push([s, 1e9]); add(i => { const y = top(i) - .35, c = tint(COL.wall, Mn(1, (y - base(i) + .4) / 10), sg > 0 ? 0 : 1); return [[sg * (hw(i) - .06), y, y - base(i) - .4, c], [sg * hw(i), base(i) + .4, 0, c]]; }, 1, rest); } // 석축 벽
-    add(i => [[sg * hw(i), base(i) + .4, 0, COL.walk], [sg * (hw(i) - wk(i)), base(i) + .4, wk(i), COL.walk]]);                    // 산책로
-    if (D.gw) add(i => [[sg * (hw(i) - wk(i)), base(i) + KERB + .02, 0, COL.bank], [sg * (hw(i) - gw(i)), base(i) + KERB + .02, .02, COL.bank]]); // 길과 물가 사이 풀밭
-    add(i => [[sg * (hw(i) - gw(i)), base(i) + (i * st < SILL ? .4 : KERB + .02), 0, COL.bank], [sg * (hw(i) - gw(i) - w[i]), base(i) + BED, 1, COL.bank]]); // 물가 둔덕
+    const gap = C.gaps.filter(m => m[2] === sg), dry = f => add(f, gap.length, gap); // the path and the bank stop where a tributary runs in
+    dry(i => [[sg * hw(i), base(i) + .4, 0, COL.walk], [sg * (hw(i) - wk(i)), base(i) + .4, wk(i), COL.walk]]);                    // 산책로
+    if (D.gw) dry(i => [[sg * (hw(i) - wk(i)), base(i) + KERB + .02, 0, COL.bank], [sg * (hw(i) - gw(i)), base(i) + KERB + .02, .02, COL.bank]]); // 길과 물가 사이 풀밭
+    dry(i => [[sg * (hw(i) - gw(i)), base(i) + (i * st < SILL ? .4 : KERB + .02), 0, COL.bank], [sg * (hw(i) - gw(i) - w[i]), base(i) + BED, 1, COL.bank]]); // 물가 둔덕
   }
   const wl = i => S[i][2] - wide(i, 0) - green(i, 0), wr = i => S[i][3] - wide(i, 1) - green(i, 1);
   strips.push(i => [[wl(i), base(i) + BED, wl(i), COL.bed], [-wr(i), base(i) + BED, -wr(i), COL.bed]]); // 물 바닥
   // 수면: 색에 물 깊이와 양쪽 벽까지의 거리를 담는다(깊이 + 0.4 m, 폭 / 25)
   const at = (i, off, d) => [off, base(i) + .12, off, [d + .4, S[i][2] / 25, S[i][3] / 25, 0]];
+  if (!D.at && C.gaps.length) { // there the bed and the water go on to the line of the wall
+    const [[a, b, sg]] = C.gaps, shut = i => i < Math.floor(a / st) || i >= Math.ceil(b / st), edge = i => sg > 0 ? [S[i][2], wl(i) - bk[0][i]] : [bk[1][i] - wr(i), -S[i][3]];
+    const bed = i => edge(i).map(o => [o, base(i) + BED, o, COL.bed]), top = i => edge(i).map(o => at(i, o, .32)); bed.open = top.open = shut; strips.push(bed); wet.push(top);
+  }
   wet.push(i => [at(i, wl(i), .12 - KERB), at(i, wl(i) - bk[0][i], .32)], i => [at(i, wl(i) - bk[0][i], .32), at(i, bk[1][i] - wr(i), .32)], i => [at(i, bk[1][i] - wr(i), .32), at(i, -wr(i), .12 - KERB)]);
   const cut = (a, b) => keep.filter(i => i >= a && i <= b), sill = Mx(0, Mn(N - 1, SILL / st));
   for (let s0 = 0; s0 < N - 1; s0 += SEG) part(cut(s0, Mn(N - 1, s0 + SEG)), strips, mat, 'cgc-stone', 0);

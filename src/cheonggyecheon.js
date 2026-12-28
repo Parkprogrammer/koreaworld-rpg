@@ -18,6 +18,9 @@ const use = c => { [D, B, bb, cs, bk, rows, stairs, SILL] = c; };
 const dm = (a, i, t) => (a[i] + (a[i + 1] - a[i]) * t) / 10, wkAt = (i, t, q) => D.wk ? dm(D.wk[q], i, t) : D.walk;
 // gw: 길과 물가 사이 평평한 풀밭, stands: 물가 계단 좌석 [시작, 끝, 쪽]
 const gwAt = (i, t, q) => D.gw ? dm(D.gw[q], i, t) : 0, SEAT = { n: 6, go: .8, rise: .42 };
+// 지류가 들어오는 입구: 산책로와 둔덕을 끊고 물이 벽 자리까지 이어진다. 양 끝 LAP m는 지류의 산책로가 와 닿는 자리
+// 지류의 산책로는 본류 산책로 폭만큼만 더 나간다
+const LAP = 3.2, OUT = 3.6, gaps = d => (d.mouth || []).map(([a, b, g]) => d.at ? [a + OUT, b, g] : [a + LAP, b - LAP, g]).filter(m => m[1] - m[0] > .4), inGap = (s, sg) => (D.mouth || []).some(([a, b, g]) => g === sg && (D.at ? s > a + OUT : s > a + LAP && s < b - LAP));
 // plaza [시작, 끝, 쪽, 비탈 깊이, 비탈 높이, 비탈 시작, 비탈 끝]: 벽에 기댄 돌 비탈이 벽에서 o m인 곳에서 길보다 높은 만큼
 const slope = (s, sg, o) => { let h = 0; for (const [, , g, go, rise, a, b] of D.plaza || []) if (g === sg && o < go) h = Mx(h, rise * Mn(1, (s - a) / 6, (b - s) / 6) * (1 - o / go)); return h; };
 
@@ -115,6 +118,7 @@ export function dryTrees(built) {
 export function cgcFloorAt(x, z, under) {
   const q = locate(x, z); if (!q || Ma(q.sd) >= q.hw || !under && inCross(q.s)) return null;
   const y = q.top - D.depth, o = q.hw - Ma(q.sd), sg = q.sd > 0 ? 1 : -1, wk = wkAt(q.i, q.t, sg > 0 ? 0 : 1);
+  if (inGap(q.s, sg) && o < wk + bk[sg > 0 ? 0 : 1][q.i]) return y + BED;
   if (o < Mx(wk, D.wk ? STW : 0) && (o < wk || stairs.some(t => t.sg === sg && q.s > t.s && q.s < t.e))) {
     if (o < STW) for (const t of stairs) if (t.sg === sg && q.s > t.s && q.s < t.e) { const n = Mf((q.s - t.s - 1.5) / GO) + 1; return Mx(y + .4, t.top - Mx(0, n) * RISE); }
     for (const [a, b, g] of D.stands || []) if (g === sg && q.s > a && q.s < b && o < SEAT.n * SEAT.go) return y + .4 + SEAT.rise * (SEAT.n - Mf(o / SEAT.go));
@@ -134,7 +138,7 @@ export const cgcUnder = (x, z, c) => { if (!(c < 1e9)) return null; const y = cg
 export const cgcShape = (c = all[0]) => {
   use(c); const own = f => (...a) => (use(c), f(...a)), st = D.step, d = D;
   const strip = g => (s, q) => { use(c); const f = Mx(0, Mn(d.s.length - 1.001, s / st)), i = Mf(f); return g(i, f - i, q); };
-  return { D, SILL, SEAT, slope: own(slope), walk: strip(wkAt), sward: strip(gwAt), KERB, BED, RISE, GO, STW, bank: bk, rows, stairs, edgeY: own(edgeY), clear: own(clear), frame: own(nrm) };
+  return { D, SILL, SEAT, slope: own(slope), gaps: gaps(d), walk: strip(wkAt), sward: strip(gwAt), KERB, BED, RISE, GO, STW, bank: bk, rows, stairs, edgeY: own(edgeY), clear: own(clear), frame: own(nrm) };
 };
 const load = () => import(/* @vite-ignore */ globalThis.process?.versions?.node ? import.meta.url.replace(/\/src\/.*$/, '/public/app-ext/cheonggyecheon.js') : new URL('app-ext/cheonggyecheon.js', document.baseURI).href);
 export async function buildCgcMeshes(...to) {
