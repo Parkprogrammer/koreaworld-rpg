@@ -4,17 +4,17 @@
 // (E-Today, 15 Jul 2010). Newer counts of single pavements were not found, so today's numbers may differ. How far along the street a
 // count holds is an estimate. The gates of the stations (OA-12914, October 2015 against October 2026) count as many people in Myeongdong now,
 // and 15 % fewer in Gangnam, where the survey of 2015 had 87,159: still about the number below.
-// [lat, lon, lat, lon of the stretch, metres to either side, people a day, whose hours (HOURS)]
+// [metres to either side, people a day, whose hours (HOURS), then lat, lon along the middle of the street]
 export const COUNTS = [
-  [37.56362, 126.98225, 37.56362, 126.98345, 16, 99635, 'myeongdong'],    // Myeongdong-gil by the cinema (2014)
-  [37.56362, 126.98345, 37.56385, 126.98560, 16, 60969, 'myeongdong'],    // Myeongdong-gil by UNESCO House (2014)
-  [37.56362, 126.98420, 37.56090, 126.98610, 16, 47929, 'myeongdong'],    // Myeongdong 8-gil by M Plaza (2009)
-  [37.56560, 126.98190, 37.56390, 126.98200, 40, 49172, 'myeongdong'],    // Namdaemun-ro by the department store (2009)
-  [37.49850, 127.02750, 37.50380, 127.02440, 40, 71842, 'gangnam'],    // Gangnam-daero (2014; 113,606 at its north end in 2009)
-  [37.57010, 126.98330, 37.57035, 126.98760, 32, 50197, 'jongno'],    // Jongno 2-ga (2014)
-  [37.57150, 126.98680, 37.57430, 126.98480, 14, 38941, 'insadong'],    // Insadong-gil (2009)
-  [37.51610, 126.90560, 37.51680, 126.90900, 40, 37059, 'yeongdeungpo'],    // Yeongdeungpo Station (2009)
-  [37.51330, 126.94100, 37.51370, 126.94400, 32, 48106, 'noryangjin'],    // Noryangjin (2014)
+  [16, 99635, 'myeongdong', [37.56364, 126.98227, 37.56366, 126.98347]], // Myeongdong-gil by the cinema (2014)
+  [16, 60969, 'myeongdong', [37.56366, 126.98347, 37.56377, 126.98447, 37.56385, 126.98512, 37.56398, 126.98576]], // Myeongdong-gil by UNESCO House (2014)
+  [10, 47929, 'myeongdong', [37.56377, 126.98447, 37.56336, 126.98460, 37.56234, 126.98481, 37.56199, 126.98485, 37.56125, 126.98498]], // Myeongdong 8-gil by M Plaza (2009)
+  [28, 49172, 'myeongdong', [37.56563, 126.98260, 37.56499, 126.98247, 37.56425, 126.98223, 37.56389, 126.98210]], // Namdaemun-ro by the department store (2009)
+  [36, 71842, 'gangnam', [37.49848, 127.02737, 37.50428, 127.02464]], // Gangnam-daero (2014; 113,606 at its north end in 2009)
+  [28, 50197, 'jongno', [37.57021, 126.98330, 37.57023, 126.98763]], // Jongno 2-ga (2014)
+  [10, 38941, 'insadong', [37.57166, 126.98703, 37.57224, 126.98674, 37.57276, 126.98642, 37.57317, 126.98608, 37.57338, 126.98582, 37.57399, 126.98491, 37.57436, 126.98440]], // Insadong-gil (2009)
+  [28, 37059, 'yeongdeungpo', [37.51604, 126.90560, 37.51650, 126.90700, 37.51696, 126.90830, 37.51723, 126.90900]], // Yeongdeungpo Station (2009)
+  [28, 48106, 'noryangjin', [37.51358, 126.94100, 37.51367, 126.94230, 37.51376, 126.94400]], // Noryangjin (2014)
 ];
 // People in those streets hour by hour, 1 = the weekday mean of the count from 7 to 21 h. 7 to 21 h: the raw tables of the same survey
 // (data.seoul.go.kr OA-21704 and OA-21707, KOGL type 1, 2009 to 2015), the mean of the busiest points on or beside each stretch. A weekday
@@ -65,9 +65,9 @@ const PACE = 1.2, COUNTED = 14, SIDE = .75; // m/s; hours of a count; what the p
 export function counted(c, toX, toZ) {
   if (c.plaza || c.yd || c.trail || !(c.ped || c.c <= 3)) return null;
   const p = c.p, dx = p.at(-2) - p[0], dz = p.at(-1) - p[1], L = Math.sqrt(dx * dx + dz * dz) || 1; let best = null;
-  for (const [la0, lo0, la1, lo1, m, day, at] of COUNTS) {
-    const ax = toX(lo0), az = toZ(la0), bx = toX(lo1) - ax, bz = toZ(la1) - az, l2 = bx * bx + bz * bz, t = ((c.x - ax) * bx + (c.z - az) * bz) / l2;
-    if (t < 0 || t > 1 || Math.abs((c.x - ax) * bz - (c.z - az) * bx) / Math.sqrt(l2) > m || Math.abs(dx * bx + dz * bz) / L / Math.sqrt(l2) < .85) continue;
+  for (const [m, day, at, g] of COUNTS) for (let k = 0; k + 3 < g.length; k += 2) {
+    const ax = toX(g[k + 1]), az = toZ(g[k]), bx = toX(g[k + 3]) - ax, bz = toZ(g[k + 2]) - az, l = Math.sqrt(bx * bx + bz * bz), u = ((c.x - ax) * bx + (c.z - az) * bz) / l;
+    if (u < -m / 4 || u > l + m / 4 || Math.abs((c.x - ax) * bz - (c.z - az) * bx) / l > m || Math.abs(dx * bx + dz * bz) / L / l < .85) continue;
     const n = day / COUNTED / 3600 / PACE * (c.ped ? .5 : SIDE); if (!best || n > best.n) best = { n, at: HOURS[at] }; // a pedestrian street has two chains, the count took both
   }
   return best;

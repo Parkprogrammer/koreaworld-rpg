@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import { createContact } from '../public/interact/contact.js';
 import { GAIT } from '../public/npc/ambient-events.js';
+import { decodeChunk } from '../src/chunk-format.js';
+import fs from 'node:fs';
 import { COUNTS, HONGDAE, HOURS, counted, hongdaeHour, hourOf, markHongdae } from '../public/npc/street-counts.js';
 import { createAmbientCrowd, createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople, ambRand, zoneCap, chainWeight } from '../public/npc/ambient-crowd.js';
 
@@ -711,10 +713,18 @@ console.log('[ambient] ok');
 }
 // Streets where the city counted passers-by: on the street itself, not on one across it, and not more than people fit.
 {
-  const toX = lo => (lo - 126.98) * 88237, toZ = la => (37.5636 - la) * 110950, [la0, lo0, la1, lo1, , day] = COUNTS[0], at = (turn, more) => { const x = (toX(lo0) + toX(lo1)) / 2, z = (toZ(la0) + toZ(la1)) / 2; return { ...chain(turn ? [x, z - 30, x, z + 30] : [x - 30, z, x + 30, z], 6), x, z, ped: 8, ...more }; };
+  const toX = lo => (lo - 126.98) * 88237, toZ = la => (37.5636 - la) * 110950, [, day, , [la0, lo0, la1, lo1]] = COUNTS[0], at = (turn, more) => { const x = (toX(lo0) + toX(lo1)) / 2, z = (toZ(la0) + toZ(la1)) / 2; return { ...chain(turn ? [x, z - 30, x, z + 30] : [x - 30, z, x + 30, z], 6), x, z, ped: 8, ...more }; };
   const per = counted(at(false), toX, toZ).n; assert.ok(Math.abs(2 * per * 1.2 * 3600 * 14 - day) < 1, 'both sides together carry the count');
   assert.equal(counted(at(true), toX, toZ), null); assert.equal(counted(at(false, { ped: 0 }), toX, toZ), null, 'a footway is no street'); assert.equal(counted(at(false, { z: 500 }), toX, toZ), null);
-  for (const r of COUNTS) assert.ok(HOURS[r[6]] && r[5] > 1e4 && r[5] / 14 / 3600 / 1.2 * Math.max(...HOURS[r[6]].sat, ...HOURS[r[6]].fri) < 4.5, 'room for everybody at the peak');
+  for (const r of COUNTS) assert.ok(HOURS[r[2]] && r[1] > 1e4 && r[1] / 14 / 3600 / 1.2 * Math.max(...HOURS[r[2]].sat, ...HOURS[r[2]].fri) < 4.5, 'room for everybody at the peak');
+  // Each stretch lies on its street as the map has it: Myeongdong 8-gil and Insadong-gil once ran across the blocks and most of them got nobody.
+  const seen = new Map(), roads = (tx, tz) => { const k = `${tx}_${tz}`; if (!seen.has(k)) { const b = fs.readFileSync(`public/chunks/c_${k}.bin`); seen.set(k, decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)).roads); } return seen.get(k); };
+  const O = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8')).origin, mapX = lo => (lo - O.lon) * O.kx, mapZ = la => (O.lat - la) * O.kz;
+  for (const [m, day, at, g] of COUNTS) for (let k = 0; k + 3 < g.length; k += 2) for (const f of [.2, .5, .8]) {
+    const x = mapX(g[k + 1] + (g[k + 3] - g[k + 1]) * f), z = mapZ(g[k] + (g[k + 2] - g[k]) * f); let near = 1e9;
+    for (const w of roads(Math.floor(x / 500), Math.floor(z / 500))) if (w.c === 6 ? m <= 16 && w.w > 6 : m > 16 && w.c <= 3) for (let i = 0; i + 3 < w.pts.length; i += 2) { const ax = w.pts[i], az = w.pts[i + 1], bx = w.pts[i + 2] - ax, bz = w.pts[i + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1))); near = Math.min(near, Math.hypot(ax + bx * t - x, az + bz * t - z)); }
+    assert.ok(near < (m > 16 ? 18 : 5), `${at} ${day}: ${near.toFixed(1)} m from its street at ${x | 0},${z | 0}`);
+  }
   // The counted hours: a full day each, no lull on a weekday afternoon, no jump, empty before dawn.
   for (const [at, H] of Object.entries(HOURS)) {
     for (const k of ['week', 'fri', 'sat', 'sun']) assert.ok(H[k].length === 24 && H[k].every(v => v > 0 && v < 3), `${at} ${k}`);
