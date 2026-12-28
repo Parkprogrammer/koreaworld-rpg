@@ -54,7 +54,7 @@ function point(row,translate) {
 // A default closure here can keep the entire source pack alive via LocalName.
 const identity = s => s;
 
-export function connections(data,area,position,translate=identity) {
+export function connections(data,area,position,translate=identity,siteKinds) {
   if (data?.v!==version || data.area!==area ||
       ![data.terms,data.sites,data.stops,data.lines,data.rows].every(a=>Array.isArray(a) && a.length && a.length<=10000)) {
     throw Error('Unexpected bus connection data');
@@ -77,7 +77,7 @@ export function connections(data,area,position,translate=identity) {
     p.distance = Math.hypot(position.x-p.x,position.z-p.z);
     return p;
   });
-  const destinations = data.tour===1 ? tourCategories : categories;
+  const destinations = siteKinds ?? (data.tour===1 ? tourCategories : categories);
   const sites = data.sites.map(row=>{
     if (!Object.hasOwn(destinations,row[3])) throw Error('Unknown bus destination');
     const p = point(row,translate);
@@ -123,11 +123,11 @@ export function connections(data,area,position,translate=identity) {
     pairs:[...pairs.values()].sort((a,b)=>a.terminal.distance-b.terminal.distance)};
 }
 
-export function filterConnections(pairs,{query='',hub='',terminal='',category='',day=1,back=0,both=false,exact=false}={}) {
+export function filterConnections(pairs,{query='',hub='',terminal='',category='',day=1,back=0,both=false,exact=false,timed=false}={}) {
   // Classify each word once. Only Latin tokens need translated labels.
   const tokens = query.trim().split(/\s+/).map(fold).filter(Boolean)
     .map(q=>({q,latin:/[a-z]/.test(q)}));
-  const valid = leg => (leg.line.days & day) && !(exact && (leg.line.est & 1));
+  const valid = leg => (leg.line.days & day) && !(exact && (leg.line.est & 1)) && !(timed && (leg.line.est & 6));
   const terminalId = terminal === '' ? null : Number(terminal);
   const result = [];
   for (const pair of pairs) {

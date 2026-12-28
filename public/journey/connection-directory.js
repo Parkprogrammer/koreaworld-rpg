@@ -139,7 +139,7 @@ export function openBusDirectory(options,onward) {
   const {dialog,status,controller} = view;
   dialog.style.overflowWrap = 'anywhere';
   const bar = element('div',dialog,null,'md-bar');
-  let province, touring = false;
+  let province, touring = false, township = false;
   if (onward) {
     onward.signal.addEventListener('abort',()=>dialog.close(),{signal:controller.signal});
     element('strong',bar,onward.name);
@@ -153,10 +153,18 @@ export function openBusDirectory(options,onward) {
     element('small',bar,tr('대표 노선')+' / '+tr('가까운 순'));
     const toggle = button(bar,tr('관광지와 마을 보기'),()=>{
       touring = !touring;
+      signs.hidden = touring;
       toggle.textContent = tr(touring ? '기본 노선 보기' : '관광지와 마을 보기');
       refresh();
     });
     toggle.dataset.tour = '';
+    const signs = button(bar,tr('읍면 생활권 버스'),()=>{
+      township = !township;
+      signs.textContent = tr(township ? '기본 노선 보기' : '읍면 생활권 버스');
+      toggle.hidden = township;
+      refresh();
+    });
+    signs.dataset.townships = '';
   }
   element('small',dialog,tr('정류장 연결은 직선거리 기준 추정입니다. 실제 보행로와 운행 여부는 다를 수 있습니다.'));
   const root = element('div',dialog);
@@ -178,6 +186,15 @@ export function openBusDirectory(options,onward) {
     status.textContent = tr('버스 노선 불러오는 중');
     credit.textContent = touring ? 'data.go.kr / Wikidata / korean-train-stats (CC BY 4.0) / TAGO / © OpenStreetMap contributors (ODbL)'
       : '© OpenStreetMap contributors (ODbL) / TAGO / SEMAS / KHS';
+    if (township) {
+      try {
+        const { showTownship } = await import('./township-bus.js');
+        if (!signal.aborted) showTownship({root,dialog,status,signal,area,credit,display,options,routeCard});
+      } catch {
+        if (!signal.aborted) unavailable();
+      }
+      return;
+    }
     let sources = areas;
     if (touring) {
       try {
