@@ -21,7 +21,10 @@ export function boardingIndex(pack, sign, planner, minute) {
   const identity = signIdentity(sign);
   if (!identity || sign.boardArea !== pack.id) return -1;
   let found = -1;
-  for (const [index, s] of pack.stops.entries()) {
+  // Confirm uniqueness across the entire service area without allocating
+  // a pair for every platform while the phone opens a departure board.
+  for (let index = 0; index < pack.stops.length; index++) {
+    const s = pack.stops[index];
     if (!s.shelter || s.shelter[0] !== sign.x || s.shelter[1] !== sign.z) continue;
     if (found !== -1 || signIdentity({ x: sign.x, z: sign.z, name: s.name }) !== identity) return -1;
     found = index;
