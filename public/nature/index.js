@@ -126,6 +126,18 @@ export function beginSite(job, env) {
   job.gen = job.m.build(job.s, env, out);
 }
 
+// Only publish interactions when the whole site has finished building.
+// Mountain markers and shelter benches have separate, local readers.
+export function publishSite(env, key, out) {
+  if (out?.marker) (env.markers ||= new Map()).set(key, out.marker);
+  if (out?.bench) (env.townBenches ||= new Map()).set(key, out.bench);
+}
+
+export function unpublishSite(env, key) {
+  env.markers?.delete(key);
+  env.townBenches?.delete(key);
+}
+
 // Use the same retention distance as finished sites. Preserve FIFO order
 // and keep a site until its last edge is outside the band.
 export function trimJobs(jobs, x, z) {
@@ -183,7 +195,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     const data = await m.load?.(env);
     if (!dead) mods.push({ m, data });
   }).catch(e => { if (!dead) stats.failed.push(String(e)); });
-  function drop(k) { const b = built.get(k), ex = G()?.streamer?.collider?.extra; built.delete(k); env.markers?.delete(k); if (ex && b.coll.length) { const s = new Set(b.coll); let n = 0; for (let i = 0; i < ex.length; i++) if (!s.has(ex[i])) ex[n++] = ex[i]; ex.length = n; } for (const o of b.ways) solidsOf()?.remove(o); for (const free of b.trees) free(); ver++; }
+  function drop(k) { const b = built.get(k), ex = G()?.streamer?.collider?.extra; built.delete(k); unpublishSite(env, k); if (ex && b.coll.length) { const s = new Set(b.coll); let n = 0; for (let i = 0; i < ex.length; i++) if (!s.has(ex[i])) ex[n++] = ex[i]; ex.length = n; } for (const o of b.ways) solidsOf()?.remove(o); for (const free of b.trees) free(); ver++; }
   // letters become quads of the shared mesh, in the layout of sculpt().done() plus the place in the glyph sheet
   function letters(W, ax, az) {
     const Pp = [], Uu = [], Ii = [], C = [], F = [], uv = [0, 0, 0, 0];
@@ -214,9 +226,7 @@ export function createNature({ THREE, atlas, line }, scene) {
       if (atlas && near.n && o?.nearWords?.length) near.words = letters(o.nearWords, ax, az);
       if (words || near.words) atlas.flush();
       built.set(j.k, { ways, version: j.version, requires: o?.requires, trees: o?.crowns.length ? plantCrowns(G().streamer, o.crowns) : [], x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, shaded: j.m.SHADED, far: o ? o.far.done(ax, az) : { n: 0 }, near, coll: o ? o.coll : [], words });
-      // Only successfully placed boards and stones can be read. Keep their
-      // exact positions for the same lifetime as the site's collision shapes.
-      if (o?.marker) (env.markers ||= new Map()).set(j.k, o.marker);
+      publishSite(env, j.k, o);
       if (o?.coll.length) G().streamer.collider.extra.push(...o.coll); ver++;
     }
     const ms = performance.now() - t0; if (ms > stats.maxMs) { stats.maxMs = ms; stats.slowest = j.k; } // the longest slice and whose it was

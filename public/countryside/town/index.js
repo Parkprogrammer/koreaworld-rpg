@@ -12,6 +12,7 @@ import * as monument from './monument.js';
 import { createPlaces } from './places.js';
 import { layout, stateOf } from './plan.js';
 import * as rental from './rental.js';
+import { bindBenches } from './seats.js';
 import * as shade from './shade.js';
 import * as square from './square.js';
 import { truck } from './truck.js';
@@ -41,6 +42,7 @@ function sitesOf(place, state, before = []) {
 }
 
 export function sites(places, x, z, r, env) {
+  bindBenches(env.townBenches, globalThis.__game?.interact);
   const now = { day: env.day, hour: Math.floor(env.hour), ...dateOf(env), wind: globalThis.__game?.weather?.mode === 'storm' };
   const stamp = `${now.day},${now.hour},${now.weekday},${now.holiday},${now.wind}`;
   const out = [];
