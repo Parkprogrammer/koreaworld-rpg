@@ -917,6 +917,12 @@ Follow the scalloped green caps along the brick walls. Flagstones lead through e
 
 [거리 사진과 위치 자료 / Street photographs and location](NORTH_PHOTOS.md#rajin-shore-homes)
 
+### 온성 남양농장 / Namyang Farm, Onsong
+
+**온성 남양농장**을 찾으면 붉은 양개문이 달린 창고와 여물통이 보인다. 비나 눈이 내리지 않는 낮에는 마당에서 거위가 낟알을 줍는다. 천천히 다가가면 목을 세우고 몇 걸음 물러선다. 멀찍이 서서 기다리면 다시 모여든다. 가을에는 배추밭 옆에 볏가리가 생긴다. 싸리문 사이로 들어가면 흰 벽에 푸른 띠를 두른 살림집이 아홉 채다. 해가 드는 지붕에는 옥수수를 널어 놓았다.
+
+Search for **Namyang Farm, Onsong**. On dry days, geese peck at grain beside a trough and the red double doors of the storehouse. Walk closer and they raise their heads and back away. Give them room and they return. In autumn, look for rice stacks beside the cabbages. The gaps in the brush fence lead to nine white houses with blue trim and ears of maize drying on the roofs.
+
 ### 라진 해안공원 북문 / North entrance to Haean Park in Rajin
 
 **라진 해안공원**을 검색하면 라진광장에서 바다로 가는 길에 선다. 푸른 기와지붕 세 채 아래로 걸어 들어가면 두 줄의 기둥 사이로도 지날 수 있다. 공원 쪽에서 돌아보면 양옆 처마 위로 솟은 가운데 용마루가 보인다.

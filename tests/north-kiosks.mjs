@@ -27,6 +27,8 @@ import { createScenery as yard } from '../public/app-ext/north-yard.js';
 import { createScenery as hut } from '../public/app-ext/north-chimchon.js';
 import { createCrossings } from '../public/props-ext/level-crossings.js';
 import { createScenery as avenue } from '../public/app-ext/north-chongbong.js';
+import { namyang } from '../public/app-ext/north-world.js';
+import { createScenery as threshing } from '../public/app-ext/north-namyang.js';
 import { createScenery as wallSet, courtyards } from '../public/app-ext/north-songhak-walls.js';
 import { createScenery as gardenWalls, plots as gardens, lanes, rows } from '../public/app-ext/north-ryonpho-gardens.js';
 import { createScenery as stationCarts } from '../public/app-ext/north-hyesan-handcarts.js';
@@ -119,6 +121,7 @@ try{
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   points.push([249320,-467668],[249450,-467440],[249515,-467497]);
   points.push([293284,-518945],[293288,-518914]);
+  points.push([namyang.x,namyang.z]);
   points.push([posangField.x,posangField.z]);
   points.push([-69108,-393166],[-69131,-393255]);
   points.push([294032,-514039],[293998,-514072]);
@@ -725,6 +728,65 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Bipa pier,',steps,'steps,',tris,'triangles,',bytes,'bytes');
+  }
+  // Namyang. Walk the two gaps through the brush, find the cross gables
+  // in the worker tile and leave space for the autumn harvest.
+  {
+    const n=world.north,pin=n.places.find(p=>p.name==='온성 남양농장');
+    assert.equal(pin?.en,'Namyang Farm, Onsong');
+    const {x,z,y}=namyang,[px,pz,yaw]=n.view(pin.name,pin.x,pin.z);
+    assert.ok(Math.cos(Math.atan2(pin.x-px,pz-pin.z)+yaw)>.999);
+    assert.ok(n.walls(507,-1194).endsWith('/north-namyang-roofs.js'));
+    assert.notEqual(n.walls(506,-1194),n.walls(507,-1194));
+    const spawn=()=>threshing({scene,T,collider,terrain:n.terrain,sites:[namyang]});
+    const early=spawn();early.dispose();await early.ready;
+    assert.equal(scene.children.length,0);
+    const farm=spawn();await farm.ready;
+    const [pen,birds]=scene.children,{tris,bytes,getReleased}=measure(scene);
+    assert.equal(scene.children.length,2);
+    assert.ok(tris<17000&&bytes+4096<1490000);
+    const pos={x:px,z:pz},pile={x:x-41.92,z:z-6.51};
+    const fall=()=>({k:'autumn'}),beds=()=>({k:'summer'});
+    const warm=collider.extra.length;
+    const range=pen.geometry.drawRange;
+    farm.watch(beds,14,pos,0);
+    const foliage=range.count;
+    assert.ok(birds.visible);
+    farm.watch(fall,14,pile,80);
+    assert.equal(collider.extra.length,warm);
+    farm.watch(fall,14,pos,200);
+    assert.equal(collider.extra.length,warm+8);
+    assert.equal(range.start,0);
+    assert.equal(range.count,pen.geometry.index.count);
+    assert.ok(collider.push({...pile},.38,y+.63));
+    const clear=(u,v)=>!collider.push({x:x+u,z:z+v},.4,surfaceAt(x+u,z+v)+.51);
+    assert.ok(clear(px-x,pz-z));
+    for(const [a,b,c,d]of [[5.81,-38.8,5.37,-49.25],[-28.87,-17.354,-28.74,-38.23],
+      [-27.274,-53.517,-27.721,-121.94],[-.41,-52.25,-.491,-119.218],[-48.3,-1.92,-42.39,.794]]){
+      const steps=Math.ceil(Math.hypot(c-a,d-b)/.153);
+      for(let j=0;j<=steps;j++)assert.ok(clear(a+(c-a)*j/steps,b+(d-b)*j/steps));
+    }
+    for(const [a,b,h]of [[11.753,-64.923,6.2],[-14.505,-82.423,6.376],[-40.895,-99.516,6.385]]){
+      assert.ok(Math.abs(collider.roofAt(x+a,z+b,Infinity)-y-h)<.02);
+      assert.ok(Math.abs(collider.roofAt(x+a-.103,z+b+4.8,Infinity)-y-h+1.24)<.025);
+    }
+    const bones=birds.skeleton.bones;
+    assert.equal(bones.filter(p=>p.name.startsWith('bill')).length,9);
+    const ankle=bones.find(b=>b.name==='left2'),start=ankle.position.clone();
+    for(let j=1;j<=34;j++)farm.watch(fall,13,{x:x-43,z:z-2.75},200+69*j);
+    assert.ok(ankle.position.distanceTo(start)>.52);
+    for(let j=1;j<=44;j++)farm.watch(fall,13,pos,2666+77*j);
+    assert.ok(ankle.position.distanceTo(start)<.001);
+    farm.watch(()=>({k:'bare'}),21,pos,8000);
+    assert.ok(!birds.visible&&range.count<pen.geometry.index.count);
+    assert.equal(collider.extra.length,warm+8);
+    farm.watch(beds,13,pos,9000);
+    assert.equal(range.count,foliage);
+    assert.equal(collider.extra.length,warm);
+    assert.ok(clear(-41.92,-6.51));
+    farm.dispose();farm.dispose();
+    assert.equal(getReleased(),4);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
   }
   // Songhak-ri, through each gate to the veranda and back to the lane.
   {
