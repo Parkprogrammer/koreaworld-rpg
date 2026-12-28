@@ -5,11 +5,12 @@ import { names, round } from './yard-quiz.js';
 const local = name => globalThis.__i18n?.on ? globalThis.__i18n.place?.(name) || name : name;
 const areaName = area => area.split('|').map(local).join(' ');
 
-export function openYard({ place, active, signal, map }) {
-  if (!active()) return;
+export function openYard({ place, active, signal, map, release }) {
+  if (!active()) return release();
   const view = openDirectory('yard-guide', '농기계 보유 기록', tr('불러오는 중'));
-  if (!view) return;
+  if (!view) return release();
   const { dialog, status, controller } = view;
+  controller.signal.addEventListener('abort', release, { once:true });
   signal.addEventListener('abort', () => dialog.close(), { once:true, signal:controller.signal });
   const body = element('div', dialog);
   const live = () => dialog.open && !signal.aborted && active();

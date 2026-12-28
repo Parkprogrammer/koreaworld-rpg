@@ -39,11 +39,12 @@ try {
       if (english) await window.__i18n.enable();
       const { openYard } = await import('/countryside/town/yard-guide.js');
       window.current = true;
+      window.released = 0;
       window.map = {};
       window.point = { x,z };
       document.getElementById('enter').onclick = () => {
         window.visit = new AbortController();
-        return openYard({ active:() => window.current, signal:window.visit.signal, map:window.map, place:window.point });
+        return openYard({ active:() => window.current, signal:window.visit.signal, map:window.map, place:window.point, release:() => window.released++ });
       };
     }, { x,z,english });
     assert.equal(count,0);
@@ -86,6 +87,7 @@ try {
     await page.locator('article').first().waitFor();
     assert.equal(await page.locator('section .md-bar').count(),0);
     await click('닫기','Close');
+    await page.waitForFunction(() => window.released === 3);
     assert.deepEqual(errors,[]);
     await page.close();
   }

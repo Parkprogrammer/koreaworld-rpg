@@ -84,17 +84,23 @@ function boardReader(game, slot, board, marker, nearby, env) {
         out.push({ kind:'visit', x:marker.x, z:marker.z, d:Math.hypot(p.x-marker.x, p.z-marker.z),
           r:5, icon:'🚜', label:lang ? 'Check farm equipment' : '농기계 기록 보기',
           async run() {
-            if (!owns() || !active(game.st.pos) || reader.pending || (reader.current && !reader.current())) return;
+            if (!owns() || !active(game.st.pos) || reader.pending || reader.current) return;
             reader.pending = true;
             const current = () => owns() && active(game.st.pos);
             try {
               const url = new URL('./yard-guide.js', import.meta.url);
               const { openYard } = await import(url.href);
               if (!current()) return;
-              const controller = reader.controller ||= new AbortController();
+              const controller = reader.controller = new AbortController();
               reader.current = current;
-              return await openYard({ place:board.place, active:current, signal:controller.signal, map:game.map });
+              const release = () => {
+                reader.current = null;
+                reader.controller = null;
+              };
+              return await openYard({ place:board.place, active:current, signal:controller.signal, map:game.map, release });
             } catch {
+              reader.controller?.abort();
+              reader.current = reader.controller = null;
               if (current()) reader.interact.show(lang ? 'Farm equipment' : '농기계 보유 기록',
                 [lang ? 'Could not load the records.' : '농기계 자료를 불러오지 못했습니다.'], []);
             } finally {
