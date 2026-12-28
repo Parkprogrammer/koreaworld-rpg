@@ -1158,6 +1158,13 @@ The outlines and storey counts are from © OpenStreetMap contributors. Modified 
 
 The low roofs follow the bridge view above. All eight outlines are mapped, including the eight sides of the corner building. Five have both a hip roof and a floor count recorded. A sixth has a floor count only. The other two keep the heights already used on the map. The standing seams, snow guards, dormers, vents, eaves and arrangement of display windows are estimates.
 
+<a id="roof-collectors"></a>
+### 살림집의 발전판과 온수기 / Rooftop panels and water heaters
+
+- [2025년 9월 혜산](https://www.asiapress.org/rimjin-gang/2026/10/society-economy/home-appliances/)의 첫 사진에서 처마에서 조금 물러난 낮은 틀과 푸른 전지판, 가는 가로줄을 봤다. [38 North의 접경 도시 사진](https://www.38north.org/2023/05/north-koreas-energy-sector-civilian-solar-power/)에서 크기와 기울기를 비교했다. A low frame and rows of cells follow the first photograph from Hyesan, taken in September 2025. The border town photographs show how the size and tilt vary.
+- [데일리NK의 지붕 사진](https://www.dailynk.com/english/massive-increase-in-solar-panel-use-in-north-korea/) 오른쪽의 파란 지붕과 [온수기 근접 사진](https://www.fntoday.co.kr/news/articleView.html?idxno=405175)에서 붉은 받침과 가로 물통, 물통 아래로 비스듬히 내려오는 관들을 확인했다. The water heater above the blue roof has a cylindrical tank and a red frame. The closer view shows the tubes and triangular braces below.
+- 지붕 방향과 경사, 용마루 길이를 보고 놓을 수 있는 곳만 골랐다. 위치, 크기, 전지와 관의 수, 나타나는 빈도는 추정했다. 공동주택 창밖에 매단 판은 별개다. The renderer uses roof direction, slope and available ridge length. The fittings, dimensions, cell and tube counts and frequency are illustrative. Panels hanging from apartment windows are a separate case.
+
 <a id="ryonpho-village"></a>
 
 ### 련포 농장마을 / Ryonpho Farm Village
