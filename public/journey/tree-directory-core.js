@@ -15,6 +15,10 @@ export const treeProvinces = [
 const normalize = value => value.normalize('NFC').toLowerCase().replace(/[\s'()-]/g, '');
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+// Most entries have no nearby walk. Share their empty list, never the
+// references used by a walk in a specific open directory.
+const noWalk = Object.freeze([]);
+
 export function treeRows(data, key, position, toXZ) {
   if (data?.v !== 1 || data.province !== key || !Array.isArray(data.rows) ||
       !data.rows.length || data.rows.length > 1000) throw Error('Invalid tree catalogue');
@@ -30,6 +34,10 @@ export function treeRows(data, key, position, toXZ) {
   });
   // Resolve indices before sorting. These references remain within one open panel.
   for (const row of rows) {
+    if (!row.near.length) {
+      row.near = noWalk;
+      continue;
+    }
     row.near = row.near.map(i => {
       const other = rows[i];
       if (!Number.isInteger(i) || other?.district !== row.district || other === row ||
@@ -65,8 +73,8 @@ export function treeSearch(rows, english) {
         translated = area + normalize(label(row.locality) + label(row.species) + label(row.use));
       }
       for (const term of terms) {
-        if (text.includes(term.text) || translated.includes(term.text)) continue;
-        if (!term.qualified && !term.initial && !term.latin) return false;
+        if (!term.ranges && (text.includes(term.text) || translated.includes(term.text))) continue;
+        if (!term.qualified && !term.ranges && !term.latin) return false;
         const tail = term.latin ? translated.slice(area.length) : text.slice(row.district.length);
         if (!districtMatch(term, row.district, area, tail)) return false;
       }

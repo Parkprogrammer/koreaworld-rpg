@@ -76,9 +76,23 @@ for (const [province, , address] of treeProvinces) {
     const { district, species } = group[0];
     assert.deepEqual(local.find({ query: init, district, species }), group, init);
   }
+  const solitary = rows.filter(row => !row.near.length);
+  if (solitary.length > 1) {
+    assert.equal(solitary[0].near, solitary[1].near);
+    assert.ok(Object.isFrozen(solitary[0].near));
+    assert.deepEqual(treeWalk(solitary[0]), [{ tree: solitary[0], metres: 0 }]);
+  }
   const nearby = search.find({ nearby: true });
   assert.ok(nearby.length && nearby.every(row => row.near.length));
   starts += nearby.length;
+  if (province === '경북') {
+    const probe = '울진군 회화나무';
+    const expected = local.find({ query: probe, nearby: true });
+    assert.ok(expected.length && expected.every(row => row.district === '울진군' && row.species === '회화나무'));
+    for (const query of ['ㅇㅈㄱㅎㅎㄴㅁ', '울진군ㅎㅎㄴㅁ', 'ㅇㅈㄱ회화나무']) {
+      assert.deepEqual(local.find({ query, nearby: true, district: '울진군' }), expected, query);
+    }
+  }
   const first = nearby[0];
   const criteria = { district: first.district, species: first.species, nearby: true };
   const compact = first.district + first.species;
