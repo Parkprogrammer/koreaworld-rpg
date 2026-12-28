@@ -150,17 +150,17 @@ export function segmentCells(edges, size) {
     edge[q] = ids[o]; point[q] = points[o];
   }
   from[cells] = n;
-  return segmentLookup(edge, point, x0, start, row, from);
+  return roadSquares(x0, columns, start, row, from, edge, point);
 }
 
-// Keep the lookup out of the builder's closure. The three passes above
-// share the roads and scratch arrays (14 bytes per entry) only while sorting.
-function segmentLookup(edge, point, x0, start, row, from) {
+// Keep lookup outside the builder. Its callbacks close over the temporary
+// sorting arrays and the road graph, which are no longer needed by find.
+function roadSquares(x0, columns, start, row, from, edge, point) {
   return {
     edge, point, end: 0,
     find(i, j) {
       const c = i - x0;
-      if (!(c >= 0 && c < start.length - 1)) return this.end = 0;
+      if (!(c >= 0 && c < columns)) return this.end = 0;
       let a = start[c], b = start[c + 1];
       const stop = b;
       while (a < b) { const m = (a + b) >> 1; if (row[m] < j) a = m + 1; else b = m; }
