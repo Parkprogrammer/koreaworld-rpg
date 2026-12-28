@@ -83,6 +83,11 @@ const cost = name => name.includes(' ') ? 95 : seconds[name.replace(/\.mjs$/, ''
 // Share the selected tests between runners. Frame budgets need an idle CPU and
 // stay together on the first one. The two taxi checks share one process.
 const runnerSeconds = 150;
+// Large combined changes exhausted all three 15-minute runners with
+// over 4,300 estimated worker-seconds. Keep ordinary plans intact. Past
+// three six-minute shares, leave room for setup and slower hosted CPUs.
+const combinedWorkerSeconds = 2 * 360;
+const maxTestJobs = 8;
 const pairs = new Map([['regional-taxi-stands.mjs', 'regional-ktx-taxi-queue.mjs'],
   ['regional-ktx-taxi-queue.mjs', 'regional-taxi-stands.mjs']]);
 export function shards(selected) {
@@ -91,9 +96,15 @@ export function shards(selected) {
   const rest = names.filter(n => phaseFor(n) !== 'isolated').sort((a, b) => cost(b) - cost(a) || a.localeCompare(b));
   // Two workers halve the remaining tests. Isolated ones run alone.
   const total = isolated.reduce((s, n) => s + cost(n) * 2, 0) + rest.reduce((s, n) => s + cost(n), 0);
-  const count = Math.min(3, Math.ceil(total / (runnerSeconds * 2)));
+  const ordinary = Math.min(3, Math.ceil(total / (runnerSeconds * 2)));
+  const count = Math.min(maxTestJobs, Math.max(ordinary, Math.ceil(total / combinedWorkerSeconds)));
   const groups = Array.from({ length: count }, () => ({ names: [], load: 0 }));
-  if (count) for (const n of isolated) { groups[0].names.push(n); groups[0].load += cost(n) * 2; }
+  // Serial frame samples cannot overlap. On broad runs reserve the
+  // observed setup time for each, including ones without a cost entry.
+  if (count) for (const n of isolated) {
+    groups[0].names.push(n);
+    groups[0].load += (count > 3 ? Math.max(35, cost(n)) : cost(n)) * 2;
+  }
   for (const n of rest) {
     const twin = pairs.get(n);
     const g = groups.find(x => x.names.includes(twin)) || groups.reduce((a, b) => b.load < a.load ? b : a);
@@ -135,7 +146,7 @@ export function splitChecks({ render, flight, ui, selected }) {
 export function testsFor(job, checks) {
   const names = [...checks.selected.keys()];
   if (job === 'build') return splitChecks(checks).some(j => j.startsWith('tests-')) ? names.filter(n => needsBuild.has(n)) : names;
-  const group = shards(names)[Number(/^tests-([1-3])$/.exec(job)?.[1]) - 1];
+  const group = shards(names)[Number(/^tests-([1-9]\d*)$/.exec(job)?.[1]) - 1];
   if (!group) throw new Error('Unknown test job ' + job);
   return group;
 }
