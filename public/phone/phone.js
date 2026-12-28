@@ -32,7 +32,14 @@ const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul
 const mix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return (h ^ h >>> 16) >>> 0; }, mh = s => mix(hash(s));
 const nextArr = (seed, h) => h - (Date.now() / 1e3 + hash(seed) % h) % h;
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', cho = s => s.replace(/[가-힣]/g, c => CHO[F((c.charCodeAt(0) - 44032) / 588)]);
-const norm = s => s.toLowerCase().replace(/\s+/g, ''), match = (t, q) => !q || norm(t).includes(q) || cho(norm(t)).includes(q);
+const norm = s => s.toLowerCase().replace(/\s+/g, '');
+export function match(t, q) {
+  if (!q) return true;
+  const name = norm(t);
+  // Replacing syllables can only introduce initial consonants. Every
+  // substring without one was already present before that conversion.
+  return name.includes(q) || (/[ㄱ-ㅎ]/.test(q) && cho(name).includes(q));
+}
 // 폰 시계는 게임 시계(__game.clockH: 깃든 시민의 일과 시계, 미니맵 시계)와 같다. 없을 때만 실제 한국 시각. 날짜(달력, 공휴일)는 실제 날짜
 const kst = () => { const h = window.__game?.clockH?.(); if (!(h >= 0)) return new Date().toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }); const m = Math.floor(h * 60) % 1440; return String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 
