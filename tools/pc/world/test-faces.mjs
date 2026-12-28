@@ -10,7 +10,7 @@ import { gaitBlock,withLayers,frameWriter } from './layers.mjs';
 import { faceBlock } from './faces.mjs';
 import { citizenRigs } from './models.mjs';
 import { tuckWaist,fitWaist } from './waist.mjs';
-import { coverWrists,fitCuffs } from './arm-room.mjs';
+import { coverWrists,fitCuffs,measureRoom } from './arm-room.mjs';
 
 // A waistband clips a simplified sweater. The matching sleeve, head, feet
 // and the hem itself must stay exactly where they were in the original.
@@ -67,6 +67,28 @@ import { coverWrists,fitCuffs } from './arm-room.mjs';
   assert.ok(shirt.position[0]<.04 && shirt.position[0]>.036);
   assert.deepEqual(shirt.position.slice(1),before.slice(1));
   assert.deepEqual(outer.position,outside);
+}
+
+// A wrist already clear of the hip needs a little extra space in a
+// winter coat. Short sleeves and isolated trim should keep the same pose.
+{
+  const names=['Hips','Shoulder.L','UpperArm.L','LowerArm.L','Wrist.L'];
+  const bones=names.map((name,i)=>({name,parent:names[i-1],bindP:[i?.24:0,[1,1.4,1.35,1.1,.85][i],0]}));
+  const matrices=bones.flatMap(({bindP:[x,y,z]})=>[1,0,0,x,0,1,0,y,0,0,1,z]);
+  const actor={names,play(){},world:()=>matrices};
+  function coat(radius,count=12) {
+    const cloth={position:[.18,1,0],joints:[0,0,0,0]};
+    for (let i=0;i<count;i++) {
+      cloth.position.push(.24,.89+i*.002,radius);
+      cloth.joints.push(3,0,0,0);
+    }
+    return measureRoom(actor,{bones,leg:1,kinds:{cloth}},{T:2});
+  }
+  assert.deepEqual(coat(.03),[]);
+  assert.deepEqual(coat(.08,1),[]);
+  const [[joint,q]]=coat(.08);
+  assert.equal(joint,'UpperArm.L');
+  assert.ok(q[2]>0 && q[2]<.1);
 }
 
 // Each of the two cuffs and the neckline must have continuous skin from

@@ -306,13 +306,17 @@ try {
   assert.equal(GST3.length,1320+26*24+48+56);
   assert.equal(GST3.readUInt32LE(12),7);
   for (const side of [-1,1]) {
+    const arm=side===1?'Right':'Left';
     const low=bend('pick_up',side,.7);
-    save((side===1?'Right':'Left')+'Pickup.kxl',low);
+    save(arm+'Pickup.kxl',low);
     const down=bend('pick_up',side,.35,.5);
+    save(arm+'Lower.kxl',down);
     assert.deepEqual(down.subarray(-56),low.subarray(-56),'stay on the pavement until the grasp');
     const up=bend('pick_up',side,1.8,.5);
     assert.ok(up.readFloatLE(up.length-20)>low.readFloatLE(low.length-20)+15);
-    assert.ok(!low.equals(bend('pick_up',side,.7,1,0)),'free hand supports the knee');
+    const busy=bend('pick_up',side,.7,1,0);
+    save(arm+'Busy.kxl',busy);
+    assert.ok(!low.equals(busy),'free hand supports the knee');
   }
   save('SmallBow.kxl',bend('bow'));
   save('DeepBow.kxl',bend('bow_deep'));

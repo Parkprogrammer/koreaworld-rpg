@@ -243,7 +243,8 @@ static void CheckStance(const std::string& Root,const Collection& Table,const Ko
     };
     const auto Rest=V.Transform(16).Origin;
     float Shallow=0,Deep=0;
-    for (const std::string Which:{"SmallBow","DeepBow","RestKnees","LeftPickup","RightPickup","CatchOwner"})
+    for (const std::string Which:{"SmallBow","DeepBow","RestKnees","LeftLower","RightLower",
+                                  "LeftPickup","RightPickup","LeftBusy","RightBusy","CatchOwner"})
     {
         const auto File=Read(Root+Which+".kxl");
         KoopLayers::Frame Frame;
@@ -261,7 +262,8 @@ static void CheckStance(const std::string& Root,const Collection& Table,const Ko
         const auto A=Frame.Base.At(0);
         const auto G=Frame.At(0);
         const auto* R=Table.Find(A.Model,Row);
-        assert(R && Row==16 && Drop>60);
+        const bool Lowering=Which=="LeftLower" || Which=="RightLower";
+        assert(R && Row==16 && (Lowering || Drop>60));
         auto P=R->Sample(Row,G);
         const auto Original=P;
         Cue->Apply(P.V);
@@ -270,24 +272,44 @@ static void CheckStance(const std::string& Root,const Collection& Table,const Ko
         const auto Target=Cue->Phone(true).Centre;
         assert(Distance(Phone.Centre,Target)<.01f && std::abs(Target.Z-.6f)<.01f);
         float Gap=1e5f,FittedGap=1e5f,Floor=1e5f,FittedFloor=1e5f,Foot=0;
-        const U32 Hand=Which=="LeftPickup"?9:13;
+        const U32 Hand=Which.rfind("Left",0)==0?9:13;
+        std::vector<Point> Sleeve,Legs;
+        const bool Carrying=Which=="LeftBusy" || Which=="RightBusy";
+        float Back=-1e5f;
         for (const auto& Vert:R->Rest)
         {
             const U32 Bone=U32(Vert.UV[0])>>8;
-            if (Bone!=Hand && Bone!=16 && Bone!=19) continue;
+            if (Carrying && Bone==(Hand==9?13u:9u))
+                Back=std::max(Back,R->Skin(Vert,P,Row,G).P[0]*Width);
+            if (Bone!=Hand && Bone!=Hand-1 && Bone<14) continue;
             const auto X=R->Skin(Vert,P,Row,G);
+            const Point World{X.P[0]*Width,X.P[1]*Width,X.P[2]*A.Scale};
+            if (Bone==Hand-1 || Bone==Hand) Sleeve.push_back(World);
+            else if (Bone!=16 && Bone!=19) Legs.push_back(World);
             if (Bone==Hand)
             {
-                Gap=std::min(Gap,Distance({X.P[0]*Width,X.P[1]*Width,X.P[2]*A.Scale},Target));
+                Gap=std::min(Gap,Distance(World,Target));
                 Floor=std::min(Floor,X.P[2]*A.Scale);
             }
-            else
+            else if (Bone==16 || Bone==19)
             {
                 const auto Y=R->Skin(Vert,Original,Row,G);
                 if (Y.P[2]<4)
                     Foot=std::max(Foot,Distance({X.P[0],X.P[1],X.P[2]},{Y.P[0],Y.P[1],Y.P[2]}));
             }
         }
+        // Skin the sleeve as well as checking the fingertip. The latter
+        // can touch the phone even with the forearm inside the knee.
+        assert(!Sleeve.empty() && !Legs.empty());
+        float Clearance=1e5f;
+        for (const auto& Arm:Sleeve) for (const auto& Leg:Legs)
+            Clearance=std::min(Clearance,Distance(Arm,Leg));
+        std::cout<<Which<<" arm to leg in cm "<<Clearance<<std::endl;
+        assert(Clearance>1 && Foot<.1f);
+        // Forward is negative X. The occupied hand should stay in front
+        // of the feet instead of swinging behind the hips with the spine.
+        if (Carrying) assert(Back>-1e5f && Back<0);
+        if (Lowering) continue;
         Fit.Move(Cue,[&](U32 I,Point D,Point) {
             const auto B=V.Point(false,16,I).Point;
             if (B.Z<4) Foot=std::max(Foot,std::sqrt(KoopLive::Dot(D,D)));

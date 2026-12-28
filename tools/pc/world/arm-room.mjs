@@ -18,6 +18,25 @@ export function backDepths(points,height,track,row) {
   track[2*row]=left;track[2*row+1]=right;
 }
 
+// Both the uncut garment and the simplified pieces refer to the same
+// forearm. Measure from its axis, starting at the wrist.
+function visitCuff(h,side,part,fn) {
+  const arm=h.bones.findIndex(b=>b.name==='LowerArm.'+side);
+  const wrist=h.bones.find(b=>b.name==='Wrist.'+side);
+  if (arm<0 || !wrist) return;
+  const start=new Vector3(...wrist.bindP),offset=new Vector3();
+  const axis=new Vector3(...h.bones[arm].bindP).sub(start);
+  const length2=axis.lengthSq();
+  if (!length2) return;
+  const count=part.own?.length??part.position.length/3;
+  for (let i=0;i<count;i++) {
+    if (part.joints[4*(part.own?part.own[i]:i)]!==arm) continue;
+    offset.fromArray(part.position,3*i).sub(start);
+    const t=offset.dot(axis)/length2;
+    if (t>0 && t<.36) fn(i,t,offset.addScaledVector(axis,-t).length(),offset);
+  }
+}
+
 export function measureRoom(actor,h,stand) {
   const cloth=h.kinds.cloth;
   if (!cloth || !stand) return;
@@ -40,6 +59,12 @@ export function measureRoom(actor,h,stand) {
     const width=values[Math.floor(.01*values.length)],sign=i?-1:1;
     const arm='UpperArm.'+side,joint=actor.names.indexOf(arm),parent=actor.names.indexOf(bones[joint].parent);
     const probes=['Wrist','Thumb3','Index4','Ring4','Pinky4'].map(n=>actor.names.indexOf(n+'.'+side));
+    // A thick sleeve can meet the thigh even with all fingers clear.
+    // Sample a fifth of the way from wrist to elbow, only on long sleeves.
+    const sleeve=[];
+    visitCuff(h,side,cloth,(_,t,r)=>{if (t>=.08 && t<=.32) sleeve.push(r);});
+    const radius=sleeve.length>=8?sleeve.sort((a,b)=>b-a)[Math.floor(.025*sleeve.length)]:0;
+    const elbow=actor.names.indexOf('LowerArm.'+side);
     let angle=0;
     const axis=new Vector3();
     for (const t of [0,.6,1.2]) {
@@ -48,10 +73,18 @@ export function measureRoom(actor,h,stand) {
       if (t===.6) axis.fromArray(m,parent*12+8).normalize();
       for (const [j,k] of probes.entries()) {
         if (k<0) continue;
-        const down=m[joint*12+7]-m[k*12+7];
+        let x=m[k*12+3],y=m[k*12+7],room=leg*(j===0?.039:.033);
+        if (j===0 && radius>room && elbow>=0) {
+          x+=.2*(m[elbow*12+3]-x);
+          y+=.2*(m[elbow*12+7]-y);
+          // Leave room for folds and for the sideways shift as the
+          // first few frames of a gesture blend out of the idle clip.
+          room=radius+.018*leg;
+        }
+        const down=m[joint*12+7]-y;
         if (down<leg*.3) continue;
-        const lateral=sign*(m[k*12+3]-m[hip*12+3]);
-        const need=width+leg*(j===0?.039:.033)-lateral;
+        const lateral=sign*(x-m[hip*12+3]);
+        const need=width+room-lateral;
         if (need>0) angle=Math.max(angle,Math.atan2(need,down));
       }
     }
@@ -114,29 +147,13 @@ export function fitCuffs(h,body) {
     if (/^(sweater-v|cardigan)-[fm]-c$/.test(map)) outer=part;
   }
   if (!shirt || !outer) return;
-  const offset=new Vector3();
   for (const side of ['L','R']) {
-    const arm=h.bones.findIndex(b=>b.name==='LowerArm.'+side);
-    const wrist=h.bones.find(b=>b.name==='Wrist.'+side);
-    if (arm<0 || !wrist) continue;
-    const start=new Vector3(...wrist.bindP);
-    const axis=new Vector3(...h.bones[arm].bindP).sub(start);
-    const length2=axis.lengthSq();
-    if (!length2) continue;
-    function visit(part,fn) {
-      for (let i=0;i<part.own.length;i++) {
-        if (part.joints[4*part.own[i]]!==arm) continue;
-        offset.fromArray(part.position,3*i).sub(start);
-        const t=offset.dot(axis)/length2;
-        if (t>0 && t<.36) fn(i,t,offset.addScaledVector(axis,-t).length());
-      }
-    }
     const radii=[];
-    visit(outer,(_,t,r)=>{ if (t>=.08 && t<=.25) radii.push(r); });
+    visitCuff(h,side,outer,(_,t,r)=>{ if (t>=.08 && t<=.25) radii.push(r); });
     if (radii.length<8) continue;
     // Allow for yarn thickness and ignore isolated points in the lining.
     const limit=radii.sort((a,b)=>a-b)[Math.floor(radii.length*.05)]*.95;
-    visit(shirt,(i,t,r)=>{
+    visitCuff(h,side,shirt,(i,t,r,offset)=>{
       if (!(r>limit)) return;
       // Preserve the visible end of the shirt and fade out up the arm.
       const k=Math.min(1,t/.1,(.36-t)/.1);

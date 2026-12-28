@@ -56,15 +56,24 @@ function recover(o) {
   // Shift the weight toward the toes before extending the arm. A shorter
   // reach should come from the knees, without stretching the wrist.
   o.hips(0,-.165*o.leg,.02*o.scale);
-  o.spine(.47);o.head(-.13);
+  // Bring the reaching shoulder forward while keeping the face over
+  // the phone. Open that knee a little more than the supporting one.
+  const turn=o.side==='L'?-.4:.4;
+  o.spine(.45,turn);o.head(-.13,-turn*.5);
   for (const s of ['L','R']) {
-    const bone='Foot.'+s;
-    o.foot(s,o.joint(bone).slice(),o.turned(bone),o.w,[s==='L'?.46:-.46,0,1]);
+    const bone='Foot.'+s,spread=s===o.side?.8:.42;
+    o.foot(s,o.joint(bone).slice(),o.turned(bone),o.w,[s==='L'?spread:-spread,0,1]);
   }
-  if (o.arg.brace) o.hand(o.other,{at:'knee',off:[-.09,.08,.08],palm:[-.45,-1,0],
-    fingers:[-.3,-.45,.8],pole:[1,-.6,0],hand:'loose'});
-  o.hand(o.side,{point:o.arg.point,via:'index',palm:[-.4,-.8,0],fingers:[-.1,-.9,.5],
-    pole:[.8,-.2,-.6],hand:'loose'});
+  if (o.arg.brace) o.hand(o.other,{at:'knee',level:true,off:[.045,.03,.025],palm:[0,-1,0],
+    fingers:[-.22,-.35,.94],pole:[1,.2,-.35],hand:'loose'});
+  // Keep the occupied hand beside the knee without opening the grip.
+  else o.hand(o.other,{at:'air',level:true,via:'wrist',off:[.4,-.3,.35],keep:true,
+    palm:[-1,0,0],fingers:[0,-.45,1],pole:[1,-.7,0]});
+  // Route the forearm in front of the knee on the way down and back.
+  // The arc vanishes at both ends so the fingertip meets the real mark.
+  const [x,y,z]=o.arg.point,arc=4*o.w*(1-o.w)*o.scale;
+  o.hand(o.side,{point:[x,y+.16*arc,z+.35*arc],via:'index',palm:[-.4,-.8,0],
+    fingers:[-.1,-.9,.5],pole:[.2,1,-.3],hand:'loose'});
 }
 
 function solver(bank,rig,fitted) {
@@ -124,7 +133,8 @@ function solver(bank,rig,fitted) {
       const {x,y,z,width,height,brace}=contact;
       const d=fitted?scale:scale*width,h=fitted?scale:scale*height;
       // Clear the ground while the wrist rotates into and out of the grip.
-      const clearance=(fitted?(side<0?.012:.009):.030)+.52*(1-w)*w**6;
+      const edge=fitted?(side<0?.012:.009):.0165*rig.height*height;
+      const clearance=edge+.52*(1-w)*w**6;
       // The director supplies a single weight for the descent and the
       // ascent. Evaluate the authored crouch at its planted middle pose.
       pose.push(at(name,1.2,opts),{...opts,run:recover,
