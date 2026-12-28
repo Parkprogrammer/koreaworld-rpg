@@ -32,6 +32,8 @@ for (const c of order) { const [x, z] = at(c); if (!kept.some(k => { const [p, q
 const before = read('landmark-tree-clear.json'), data = JSON.parse(before);
 data.circles = [...data.circles.filter(c => !String(c[3]).startsWith(NOTE)), ...kept];
 const after = JSON.stringify(data, null, 2) + (before.endsWith('\n') ? '\n' : '');
-if (process.argv.includes('--check')) { if (after !== before) { console.error('run node scripts/yeongju-tree-clear.mjs'); process.exit(1); } }
+// Other places add their circles behind these, so the check does not mind the order.
+const list = text => JSON.parse(text).circles.map(String).sort().join('\n');
+if (process.argv.includes('--check')) { if (list(after) !== list(before)) { console.error('run node scripts/yeongju-tree-clear.mjs'); process.exit(1); } }
 else fs.writeFileSync(file('landmark-tree-clear.json'), after);
 console.log(`[yeongju-tree-clear] ${kept.length} circles`);
