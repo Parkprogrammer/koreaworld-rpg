@@ -154,7 +154,7 @@ export function create(ui) {
       Object.assign(state, { from, to, index: 0, results: [journey], options: [] });
       show('results');
     },
-    otherMode() { if (state.retryMode) actions.run(false, state.retryMode); },
+    otherMode() { if (state.retryMode) actions.run(false, state.retryMode, state.arriveBy); },
     arrive() { actions.run(false, undefined, true); },
     run(nextDay = false, retryMode, arriveBy = false) {
       if (state.to == null) return;

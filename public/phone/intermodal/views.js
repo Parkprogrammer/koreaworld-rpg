@@ -76,7 +76,8 @@ export function results(list, state, ui, actions) {
     return card(title + tr('까지 도착', ' arrival deadline'),
       tr('이전 24시간에 출발해 제시간에 도착하는 경로가 없습니다. 시각이나 환승 조건을 바꿔 보세요.',
         'No trip leaving in the previous 24 hours meets this deadline. Try a different time or transfer limit.') +
-      btn(tr('조건 변경', 'Edit search'), actions.back));
+      btn(tr('조건 변경', 'Edit search'), actions.back) +
+      (state.retryMode ? btn(tr('다른 교통수단도 확인', 'Check other transport'), actions.otherMode, 'k') : ''));
   }
   if (!state.results.length) {
     return card(title, tr('24시간 안에 도착할 경로를 찾지 못했습니다. 인근 역이나 다른 요일도 확인해 보세요.',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { prepare } from '../public/phone/intermodal/route.js';
-import { latest } from '../public/phone/intermodal/arrive.js';
+import { latest, nearbyDeadlines } from '../public/phone/intermodal/arrive.js';
 import { clock } from '../public/phone/intermodal/views.js';
 
 const data = { stops: Array(8), modes: [{ base: 0 }, { base: 4 }], walks: [[1, 4, 0], [2, 5, 66], [3, 6, 750]] };
@@ -117,3 +117,16 @@ for (let i = 0; i < 1200; i++) {
   }
 }
 console.log('[PASS] arrival deadlines, overnight walks and 1200 forward comparisons');
+
+const area = { ...data, stops: [0, 1, 2, 3, 4, 5, 6, 7].map(i => ['', i * 10000, 0]) };
+area.stops[1][1] = 5000;
+area.stops[6][1] = 69990;
+const nearby = { ...q, from: 1, to: 6 };
+assert.deepEqual(nearbyDeadlines(area, graph, nearby),
+  [{ from: 0, to: 7, fromMeters: 5000, toMeters: 10, journey: cross }]);
+for (const patch of [{ transfers: 0 }, { minute: 19 }, { maxWalk: 65 }, { mode: 'rail' }, { to: 1 }]) {
+  assert.deepEqual(nearbyDeadlines(area, graph, { ...nearby, ...patch }), []);
+}
+area.stops[1][1]++;
+assert.deepEqual(nearbyDeadlines(area, graph, nearby), []);
+console.log('[PASS] alternative arrivals honour distance, deadline, transfer and walk limits');
