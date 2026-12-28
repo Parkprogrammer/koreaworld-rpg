@@ -65,15 +65,69 @@ export function strip(P, hw, rail) {
   }
   return out;
 }
+// The player must stay near a ready site for three successive scans.
+// Keep only observations from this scan and the preceding one. Crossing
+// many villages in flight must not accumulate keys for every place passed.
+export function siteReadiness() {
+  let current = new Map(), prior = new Map();
+  return {
+    begin() {
+      const reuse = prior;
+      prior = current;
+      current = reuse;
+      current.clear();
+    },
+    observed(key) {
+      if (current.has(key)) return false;
+      const count = (prior.get(key) || 0) + 1;
+      current.set(key, count);
+      // Allow another attempt on later scans when start did not retain a job.
+      return count >= 3;
+    },
+    // A park can be out of range and back before the next scan.
+    // A new visit must earn its own three observations.
+    forget(prefix) {
+      for (const scan of [current, prior]) {
+        for (const key of scan.keys()) if (key.startsWith(prefix)) scan.delete(key);
+      }
+    },
+    get size() { return current.size + prior.size; }
+  };
+}
+
+// A trip can retire a whole park before the next simulation tick.
+// Remove each owner's walls together, through the collider's grid update.
+// The current world may already have a different collider or path list.
+export function releaseSites(built, keys) {
+  let walls, count = 0;
+  for (const k of keys) {
+    const b = built.get(k);
+    if (!b) continue;
+    built.delete(k);
+    count++;
+    if (b.coll.length) {
+      const batch = (walls ||= new Map()).get(b.owner);
+      if (batch) batch.push(...b.coll);
+      else walls.set(b.owner, b.coll.slice());
+    }
+    for (const path of b.ways) b.reg.remove(path);
+    for (const free of b.trees) free();
+  }
+  if (walls) for (const [owner, list] of walls) owner.removeExtra(list);
+  return count;
+}
+
 export function createNature({ THREE, atlas, line }, scene) {
-  const G = () => globalThis.__game, mods = [], built = new Map(), wait = new Map(), jobs = [], pool = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6, where: WORN }), atlas);
+  const G = () => globalThis.__game, mods = [], built = new Map(), wait = siteReadiness(), jobs = [], pool = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6, where: WORN }), atlas);
   let own = null; // a second mesh of the same kind, made only near sites of a module that exports OWN: large things seen from afar, which the trees round them would push out
   let dead = 0, raf = 0, lx = 1e9, lz = 1e9, ver = 0, seen = -1, glow = null;
   const stats = scene.userData.nature = { built, sites: 0, tris: 0, maxMs: 0, failed: [] };
   const low = () => { const g = G(); return !!g?.mobile?.lowSpecActive || g?.env?.quality === 'low'; };
   const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
   const at = { x: 0, z: 0 };
+  const visit = new AbortController();
   const env = {
+    signal: visit.signal,
     THREE, H: (x, z) => G().heightAt(x, z), cover: (x, z) => G().coverAt(x, z),
     xz(lat, lon) { const o = G().manifest.origin; return [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz]; },
     json: (f, signal) => fetch(new URL('data/' + f, document.baseURI), { signal }).then(r => r.json()),
@@ -93,7 +147,7 @@ export function createNature({ THREE, atlas, line }, scene) {
   // the drying yards: solid fish, leaves and fruit round the player, and the people at work
   const hanging = createNear(() => import('./hanging.js'), m => m.createHanging(env, scene));
   const crew = createNear(() => import('./yard-crew.js'), m => m.createYardCrew(env, scene));
-  let country = null; // villages, farmyards, canals, hills, harbours and roadsides outside Seoul, public/countryside: more modules for the shared mesh
+  let country = false; // villages, farmyards, canals, hills, harbours and roadsides outside Seoul, public/countryside: more modules for the shared mesh
   function nearby(P, light) {
     boats.tick(seaFarms.here, P.x, P.z, light, pool.U.uNatGlow.value);
     icemen.tick(lakeIce.stats.on && lakeIce.stats.most >= 13, P.x, P.z, light);
@@ -102,18 +156,21 @@ export function createNature({ THREE, atlas, line }, scene) {
     crew.tick(yard < 260, P.x, P.z, light);
     stats.workBoats = boats.stats; stats.iceFishing = icemen.stats; stats.hanging = hanging.stats; stats.yardCrew = crew.stats;
   }
-  for (const f of LIST) f().then(async m => { const data = await m.load?.(env); if (!dead) mods.push({ m, data }); }).catch(e => stats.failed.push(String(e)));
-  function drop(k) { const b = built.get(k), ex = G()?.streamer?.collider?.extra; built.delete(k); if (ex && b.coll.length) { const s = new Set(b.coll); let n = 0; for (let i = 0; i < ex.length; i++) if (!s.has(ex[i])) ex[n++] = ex[i]; ex.length = n; } for (const o of b.ways) solidsOf()?.remove(o); for (const free of b.trees) free(); ver++; }
+  for (const f of LIST) f().then(async m => {
+    if (dead) return;
+    const data = await m.load?.(env);
+    if (!dead) mods.push({ m, data });
+  }).catch(e => { if (!dead) stats.failed.push(String(e)); });
   const stopParks = followParks(scene, env, (m, data, current) => {
     const entry = { m, data, current }, prefix = m.id + ':';
     mods.push(entry);
     return () => {
       mods.splice(mods.indexOf(entry), 1);
       for (let i = jobs.length - 1; i >= 0; i--) if (jobs[i].m === m) jobs.splice(i, 1);
-      for (const k of wait.keys()) if (k.startsWith(prefix)) wait.delete(k);
-      const before = ver;
-      for (const k of built.keys()) if (k.startsWith(prefix)) drop(k);
-      return ver !== before;
+      wait.forget(prefix);
+      const n = releaseSites(built, [...built.keys()].filter(k => k.startsWith(prefix)));
+      ver += n;
+      return n !== 0;
     };
   }, (id, e) => stats.failed.push(id + ' ' + e), show);
   function start(m, s, k, current) {
@@ -136,8 +193,10 @@ export function createNature({ THREE, atlas, line }, scene) {
     if (r.done) {
       jobs.shift(); const o = j.out, ax = Math.round(j.s.x), az = Math.round(j.s.z);
       const reg = o?.ways.length ? solidsOf() : null, ways = reg ? o.ways.map(([parts, ...at]) => { const b = reg.add(parts); reg.move(b, ...at); return b; }) : [];
-      built.set(j.k, { ways, trees: o?.crowns.length ? plantCrowns(G().streamer, o.crowns) : [], x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, shaded: j.m.SHADED, far: o ? o.far.done(ax, az) : { n: 0 }, near: o ? o.near.done(ax, az) : { n: 0 }, coll: o ? o.coll : [], words: o?.words.length && atlas ? letters(o.words, ax, az) : null });
-      if (o?.coll.length) G().streamer.collider.extra.push(...o.coll); ver++;
+      const owner = o?.coll.length ? G().streamer.collider : null;
+      built.set(j.k, { owner, reg, ways, trees: o?.crowns.length ? plantCrowns(G().streamer, o.crowns) : [], x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, shaded: j.m.SHADED, far: o ? o.far.done(ax, az) : { n: 0 }, near: o ? o.near.done(ax, az) : { n: 0 }, coll: o ? o.coll : [], words: o?.words.length && atlas ? letters(o.words, ax, az) : null });
+      if (owner) owner.addExtra(o.coll);
+      ver++;
     }
     const ms = performance.now() - t0; if (ms > stats.maxMs) { stats.maxMs = ms; stats.slowest = j.k; } // the longest slice and whose it was
     if (jobs.length) raf = requestAnimationFrame(pump);
@@ -146,19 +205,27 @@ export function createNature({ THREE, atlas, line }, scene) {
   const tick = setInterval(() => {
     const g = G(), P = g?.st?.pos; if (dead || !P || !g.streamer?.collider?.kindAt || !g.streamer.roadsOfChunk || !g.manifest?.origin) return;
     sea.tick(P.x, P.z);
-    if (!country && Math.hypot(P.x, P.z) > 13000) country = import('../countryside/index.js').then(c => c.loadCountry(env, t => { if (!dead) mods.push(t); }, e => stats.failed.push(String(e))), () => { country = null; });
+    if (!country && Math.hypot(P.x, P.z) > 13000) {
+      country = true;
+      import('../countryside/index.js').then(c =>
+        c.loadCountry(env, t => { if (!dead) mods.push(t); }, e => stats.failed.push(String(e)), visit.signal),
+      () => { country = false; });
+    }
+    wait.begin();
     for (const { m, data, current } of mods) {
       if (current && !current()) continue;
       const listed = m.follows && new Set(); for (const s of m.sites(data, P.x, P.z, m.R + 40, env)) {
-      const k = m.id + ':' + s.k; listed?.add(k); if (s.was && built.has(k) && built.has(m.id + ':' + s.was)) drop(m.id + ':' + s.was); if (built.has(k) || jobs.some(j => j.k === k) || !ready(s)) continue;
-      const n = (wait.get(k) || 0) + 1; if (n < 3) { wait.set(k, n); continue; } wait.delete(k); start(m, s, k, current);
+      const k = m.id + ':' + s.k; listed?.add(k); if (s.was && built.has(k) && built.has(m.id + ':' + s.was)) ver += releaseSites(built, [m.id + ':' + s.was]); if (built.has(k) || jobs.some(j => j.k === k) || !ready(s)) continue;
+      if (wait.observed(k)) start(m, s, k, current);
     }
-    if (listed) for (const k of left(built, listed, m.id + ':' + m.follows)) drop(k); }
+    if (listed) ver += releaseSites(built, left(built, listed, m.id + ':' + m.follows)); }
     peaks.tick(P.x, P.z);
     silver.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive); domes.tick(P.x, P.z, g.streamer.mats?.road?.emissive); maisan.tick(P.x, P.z, g.streamer.mats?.road?.emissive); sanbang.tick(P.x, P.z, g.streamer.mats?.road?.emissive); halla.tick(P.x, P.z, g.streamer.mats?.road?.emissive); ulsan.tick(P.x, P.z, g.streamer.mats?.road?.emissive); falls.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive); winterBirds.tick(P.x, P.z, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); weir.tick(P.x, P.z, g.streamer.mats?.road?.emissive); singok.tick(P.x, P.z, g.streamer.mats?.road?.emissive); woods.tick(P.x, P.z); hillWoods.tick(P.x, P.z); stats.woods = woods.up; stats.hillWoods = hillWoods.up; balloon.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); farms.tick(P.x, P.z, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); lights.tick(P.x, P.z, pool.U.uNatGlow.value); sun.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive); farmland.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); seaFarms.tick(P.x, P.z, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); squid.tick(P.x, P.z); nearby(P, g.streamer.mats?.road?.emissive); flatWalk.tick(); mudLife.tick(P.x, P.z, flatWalk.stats.on && g.st.mode === 'walk', g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value); lakeIce.tick(P.x, P.z); if (P.z > 43e4) jeju ||= import('./jeju.js').then(m => { if (!dead) jeju = m.createJeju(env, scene); }, () => {}); jeju?.tick?.(P.x, P.z, ready, g.streamer.mats?.road?.emissive);
     plants.tick(P.x, P.z, ready, g.streamer.mats?.road?.emissive, pool.U.uNatGlow.value);
     const D = b => Math.hypot(b.x - P.x, b.z - P.z) - b.r;
-    for (const [k, b] of built) if (D(b) > b.R + 160) drop(k);
+    let past;
+    for (const [k, b] of built) if (D(b) > b.R + 160) (past ||= []).push(k);
+    if (past) ver += releaseSites(built, past);
     if (jobs.length) raf ||= requestAnimationFrame(pump);
     pool.U.uNatFill.value.copy(g.streamer.mats?.road?.emissive || pool.U.uNatFill.value.set(0));
     glow ||= scene.getObjectByName('streetlight-pools')?.material?.uniforms?.uGlow || null; if (glow) pool.U.uNatGlow.value = glow.value; if (own) own.U.uNatGlow.value = pool.U.uNatGlow.value;
@@ -177,5 +244,18 @@ export function createNature({ THREE, atlas, line }, scene) {
   stats.peaks = peaks;
   stats.industry = plants.stats;
   stats.sea = sea.stats; stats.farms = farms.stats; stats.beams = lights.stats; stats.solar = sun.stats; stats.farmland = farmland.stats; stats.seaFarms = seaFarms.stats; stats.squid = squid.stats; stats.flatWalk = flatWalk.stats; stats.mudLife = mudLife.stats; stats.winterBirds = winterBirds.stats; stats.lakeIce = lakeIce.stats;
-  return { stats, dispose() { dead = 1; clearInterval(tick); cancelAnimationFrame(raf); stopParks(); for (const k of [...built.keys()]) drop(k); pool.dispose(); own?.dispose(); peaks.dispose(); silver.dispose(); domes.dispose(); maisan.dispose(); sanbang.dispose(); halla.dispose(); ulsan.dispose(); falls.dispose(); weir.dispose(); singok.dispose(); hillWoods.dispose(); woods.dispose(); winterBirds.dispose(); sea.dispose(); balloon.dispose(); farms.dispose(); lights.dispose(); sun.dispose(); farmland.dispose(); seaFarms.dispose(); squid.dispose(); boats.dispose(); icemen.dispose(); hanging.dispose(); crew.dispose(); plants.dispose(); flatWalk.dispose(); mudLife.dispose(); lakeIce.dispose(); jeju?.dispose?.(); } };
+  return { stats, dispose() {
+    if (dead) return;
+    dead = 1;
+    visit.abort();
+    clearInterval(tick);
+    cancelAnimationFrame(raf);
+    stopParks();
+    jobs.length = mods.length = 0;
+    releaseSites(built, built.keys());
+    pool.dispose(); own?.dispose(); peaks.dispose(); silver.dispose(); domes.dispose(); maisan.dispose(); sanbang.dispose(); halla.dispose(); ulsan.dispose();
+    falls.dispose(); weir.dispose(); singok.dispose(); hillWoods.dispose(); woods.dispose(); winterBirds.dispose(); sea.dispose(); balloon.dispose(); farms.dispose();
+    lights.dispose(); sun.dispose(); farmland.dispose(); seaFarms.dispose(); squid.dispose(); boats.dispose(); icemen.dispose(); hanging.dispose(); crew.dispose(); plants.dispose(); flatWalk.dispose();
+    mudLife.dispose(); lakeIce.dispose(); jeju?.dispose?.();
+  } };
 }

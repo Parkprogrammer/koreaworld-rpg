@@ -4,6 +4,26 @@ import { readFileSync } from 'node:fs';
 import { PARKS, scenery, followParks, nearBank } from '../public/lib/park-range.js';
 import { SIGHTS } from '../public/sights/index.js';
 
+{
+  // Leaving a park clears both samples even on an immediate return.
+  const { siteReadiness } = await import('../public/nature/index.js');
+  const pending = siteReadiness();
+  for (let i = 0; i < 2; i++) {
+    pending.begin();
+    assert.equal(pending.observed('han-park:6'), false);
+    assert.equal(pending.observed('ichon:4'), false);
+  }
+  pending.forget('han-park:');
+  assert.equal(pending.size, 2);
+  pending.begin();
+  assert.equal(pending.observed('ichon:4'), true);
+  assert.equal(pending.observed('han-park:6'), false);
+  pending.begin();
+  assert.equal(pending.observed('han-park:6'), false);
+  pending.begin();
+  assert.equal(pending.observed('han-park:6'), true);
+}
+
 const env = {
   xz: (lat, lon) => [(lon - 126.978) * 88237.38064104556, (37.5665 - lat) * 110950],
   json: async f => JSON.parse(readFileSync(new URL('../public/data/' + f, import.meta.url))),
@@ -148,5 +168,52 @@ assert.deepEqual(errors, []);
   assert.ok(requests[2].signal.aborted);
   requests[2].reject(Error('left'));
   await assert.rejects(retry.ready, { name: 'AbortError' });
+}
+// Retiring a park is one collision edit, including on a world switch.
+// Leave other owners, roof surfaces and the neighbouring site intact.
+{
+  const { releaseSites } = await import('../public/nature/index.js');
+  const { ChunkCollider } = await import('../src/streamer.js');
+  const make = () => {
+    const c = new ChunkCollider(), remove = c.removeExtra.bind(c);
+    c.scans = 0;
+    c.removeExtra = list => { c.scans++; remove(list); };
+    return c;
+  };
+  const east = make(), west = make(), built = new Map(), tracks = new Set(), trees = new Set();
+  const wall = x => ({ x0: x, z0: 1, x1: x + 2, z1: 3, pts: [x, 1, x + 2, 1, x + 2, 3, x, 3], top: 4 });
+  const old = Array.from({ length: 70 }, (_, i) => wall(500 + i * 10));
+  east.addExtra(old);
+  west.addExtra(old);
+  const reg = { remove(path) { assert.ok(tracks.delete(path)); } };
+  function put(key, owner, x) {
+    const coll = [wall(x)];
+    owner.addExtra(coll);
+    tracks.add(key);
+    trees.add(key);
+    built.set(key, { owner, coll, ways: [key], reg, trees: [() => assert.ok(trees.delete(key))] });
+  }
+  const lost = [];
+  for (let i = 0; i < 27; i++) {
+    const k = 'site-' + i;
+    put(k, i < 26 ? east : west, 5 + i * 8);
+    lost.push(k);
+  }
+  put('kept', east, 404);
+  assert.ok(east.hits({ x: 6, z: 2 }, .4));
+  assert.ok(west.hits({ x: 214, z: 2 }, .4));
+  assert.equal(releaseSites(built, lost), lost.length);
+  assert.equal(releaseSites(built, lost), 0);
+  assert.deepEqual([east.scans, west.scans], [1, 1]);
+  assert.deepEqual([...tracks], ['kept']);
+  assert.deepEqual([...trees], ['kept']);
+  assert.ok(!east.hits({ x: 6, z: 2 }, .4));
+  assert.ok(!west.hits({ x: 214, z: 2 }, .4));
+  assert.ok(east.hits({ x: 405, z: 2 }, .4));
+  assert.ok(west.hits({ x: 501, z: 2 }, .4));
+  assert.equal(releaseSites(built, built.keys()), 1);
+  assert.deepEqual(east.extra, old);
+  assert.deepEqual(west.extra, old);
+  assert.equal(trees.size + tracks.size + built.size, 0);
 }
 console.log('[PASS] riverside scenery ranges, lazy imports, aborted fetch, rapid return, travel, subway and disposal');
