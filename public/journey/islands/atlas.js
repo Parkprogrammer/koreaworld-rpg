@@ -1,5 +1,5 @@
 import { piers } from './piers.js';
-import { nearest, edges, minute, itineraries } from './network.js';
+import { nearest, edges, minute, arrivalSummaries } from './network.js';
 import { activity, completed } from './log.js';
 import { nearby, displayTime } from './connections.js';
 
@@ -21,11 +21,11 @@ export function optionsFor(pos, time, state) {
   for (const { id, metres } of departures) {
     if (covered.has(id)) continue;
     covered.add(id);
-    for (const trip of itineraries(id, time)) {
+    for (const trip of arrivalSummaries(id, time)) {
       covered.add(trip.to);
       if (!piers[trip.to].island || choices.has(trip.to) || trip.to === here) continue;
       choices.set(trip.to, {
-        origin: id, metres, local: id === here, end: trip.end, legs: trip.legs.length,
+        origin: id, metres, local: id === here, end: trip.end, legs: trip.legs,
       });
     }
   }
