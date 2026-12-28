@@ -746,7 +746,7 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
   }
   const cx = (x0 + x1) * .5, cy = (y0 + y1) * .5, cz = (z0 + z1) * .5; let r2 = 0;
   for (k = 0; k < pos.length; k += 3) r2 = Mx(r2, (pos[k] - cx) ** 2 + (pos[k + 1] - cy) ** 2 + (pos[k + 2] - cz) ** 2);
-  return refineMeter({ tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake }, fine, bX, bZ, stp, compact);
+  return refineMeter({ tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake }, fine, bX, bZ, stp, compact && 'packed');
 }
 
 function recipeTex(k) {
