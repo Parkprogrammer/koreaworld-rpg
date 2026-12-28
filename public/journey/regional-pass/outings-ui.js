@@ -52,21 +52,20 @@ export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid
     if (signal.aborted || !valid(token)) return;
 
     // Keep only this region's index while its list or detail is open.
-    const entries = data.routes.map(r => ({r}));
+    const entries = data.routes, index = [];
     function eligible(r) {
       if (state.district && !r.towns.includes(state.district)) return false;
       if (state.unfinished && pass.done.has(r.id)) return false;
       if (state.theme && state.theme !== r.theme) return false;
       return true;
     }
-    function searchText(entry) {
-      const {r} = entry;
-      if (entry.search === undefined) {
+    function searchText(r,i) {
+      if (index[i] === undefined) {
         let text = r.name+'|'+r.en+'|'+r.towns.join('|')+'|'+r.townsEn.join('|');
         for (const stop of r.stops) text += '|'+stop[0]+'|'+stop[1];
-        entry.search = normalize(text);
+        index[i] = normalize(text);
       }
-      return entry.search;
+      return index[i];
     }
     // Use one idle period between focus and the first keystroke. Immediate
     // pastes and browsers with no idle time still use the regular filter.
@@ -83,10 +82,10 @@ export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid
       idle = requestIdleCallback(deadline=>{
         signal.removeEventListener('abort',cancelIndex);
         idle = undefined;
-        for (const entry of entries) {
-          if (entry.search !== undefined || !eligible(entry.r)) continue;
+        for (let i=0;i<entries.length;i++) {
+          if (index[i] !== undefined || !eligible(entries[i])) continue;
           if (signal.aborted || deadline.timeRemaining() <= 1) break;
-          searchText(entry);
+          searchText(entries[i],i);
         }
       });
     }
@@ -94,7 +93,7 @@ export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid
     function list() {
       reset();
       action(text('‹ 권역 선택','‹ Regions'),choose);
-      const completed = entries.filter(({r}) => pass.done.has(r.id)).length;
+      const completed = entries.reduce((count,r)=>count+Number(pass.done.has(r.id)),0);
       el('strong',label(p)+'  '+text('완주 도장','Stamps')+' '+completed+'/'+entries.length,
         'display:block;margin:8px 0;overflow-wrap:anywhere',body);
       const search = el('input','',field,body);
@@ -108,7 +107,7 @@ export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid
       const theme = el('select','',field+';flex:1',controls);
       theme.setAttribute('aria-label',text('주제','Theme'));
       for (const [key,ko,english] of themes) {
-        if (!key || entries.some(({r})=>r.theme===key))
+        if (!key || entries.some(r=>r.theme===key))
           el('option',text(ko,english),'',theme).value = key;
       }
       theme.value = state.theme;
@@ -143,13 +142,20 @@ export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid
       const summary = note('');
       summary.setAttribute('role','status');
       const rows = el('div','','display:grid;gap:6px;grid-template-columns:minmax(0,1fr)',body);
+      // Hangul composition often changes the query without changing the five
+      // displayed routes. Keep those buttons mounted as long as their stamps
+      // and the enabled navigation choices are still current.
+      let shown;
       function draw() {
         const query = normalize(state.query);
-        const hits = entries.filter(entry=>eligible(entry.r) && (!query || searchText(entry).includes(query)));
+        const hits = !query && !state.theme && !state.district && !state.unfinished ? entries
+          : entries.filter((r,i)=>eligible(r) && (!query || searchText(r,i).includes(query)));
         const pages = Math.ceil(hits.length/pageSize);
         state.page = Math.max(0,Math.min(state.page,pages-1));
-        rows.replaceChildren();
         if (!hits.length) {
+          if (shown===null) return;
+          shown = null;
+          rows.replaceChildren();
           summary.textContent = text('조건에 맞는 코스가 없어요.','No matching routes.');
           button(rows,text('필터 초기화','Clear filters'),()=>{
             if (state.district) {
@@ -167,7 +173,15 @@ export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid
         summary.textContent = text('코스 '+hits.length+'개',hits.length+' '+(hits.length===1?'route':'routes'))+
           (pages>1?'   '+(state.page+1)+'/'+pages:'');
         const offset = state.page*pageSize;
-        for (const {r} of hits.slice(offset,offset+pageSize)) {
+        const visible = hits.slice(offset,offset+pageSize);
+        const activeId = pass.active?.route.id, progress = pass.active?.index;
+        const stamps = visible.reduce((mask,r,i)=>pass.done.has(r.id)?mask|(1<<i):mask,0);
+        if (shown && shown.offset===offset && shown.pages===pages && shown.stamps===stamps &&
+            shown.activeId===activeId && shown.progress===progress && shown.visible.length===visible.length &&
+            visible.every((route,i)=>route===shown.visible[i])) return;
+        shown = {offset,pages,visible,stamps,activeId,progress};
+        rows.replaceChildren();
+        for (const r of visible) {
           const active = pass.active?.route.id === r.id;
           const name = (pass.done.has(r.id)?'✓ ':'')+(en?r.en:r.name);
           const b = button(rows,name,()=>detail('outings',r,data,list));

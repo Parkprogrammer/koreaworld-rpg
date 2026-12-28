@@ -6,7 +6,7 @@ import { provinces, provinceFor, loadProvince, unpack } from '../public/journey/
 
 const path = '../public/journey/regional-pass/';
 
-const sourceCodes = new Set(['khs','15012890','15012894','15013109','15013111','15013112','15017323','15021141']);
+const sourceCodes = new Set(['khs','15012890','15012894','15013109','15013111','15013113','15013112','15017323','15021141']);
 const toXZ = (lat,lon) => [(lon-126.978)*88237.38, (37.5665-lat)*110950];
 const gap = (a,b) => Math.hypot((a[2]-b[2])*110950,(a[3]-b[3])*88237.38);
 const category = 'outings';
@@ -179,7 +179,7 @@ try {
       assert(!live.saved.passTrip);
     }
   }
-  assert.deepEqual([seen.size,links.size,districts.size,visits,coordinates.size],[423,113,153,1382,1339]);
+  assert.deepEqual([seen.size,links.size,districts.size,visits,coordinates.size],[458,113,153,1487,1408]);
   // A cross-district stage alone should never count as a local outing.
   assert.deepEqual(localDistricts, new Set(districts.keys()));
   const coverage = provinces.map(p => [...localDistricts].filter(key => key.startsWith(p.ko+' ')).length);
