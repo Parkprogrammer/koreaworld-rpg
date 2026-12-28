@@ -1284,6 +1284,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Subway stations and lines | Wikidata, OpenStreetMap | CC0-1.0, ODbL-1.0 |
 | Litter bins on the streets of Seoul (`seoul-street-bins.json`, [OA-15069](https://data.seoul.go.kr/dataList/OA-15069/F/1/datasetView.do), November 2025, about 20 m along the street estimated) | Seoul Open Data Plaza (OA-15069, OA-15067, OA-16094, OA-16095) | KOGL Type 1 |
 | Street trees, bus lanes, intersections, safety centres, senior halls, living population | Seoul Open Data Plaza (OA-22904, OA-22396, OA-21072, OA-15052, OA-15439) | KOGL Type 1 |
+| People in Hongdae's streets by hour (`public/npc/street-counts.js`, tables rounded; streets nobody counted are estimates) | Seoul Open Data Plaza: pedestrian survey 2009 to 2015 ([OA-21704](https://data.seoul.go.kr/dataList/OA-21704/F/1/datasetView.do), OA-21707), living population (OA-14991), station gates (OA-12914, OA-12921) | KOGL Type 1 |
 | Shop names on signs | Small Enterprise and Market Service commercial district data | KOGL Type 1 |
 | Parking lots outside Seoul (`public/data/parking-std/`, 17,598 lots: place, name, bay count, hours, tariff; data of 2026-11-20 via `iseohyun/transit` commit `7e18f771`; stall positions and fill estimated) | Ministry of the Interior and Safety [national parking lot standard data](https://www.data.go.kr/data/15012896/standard.do) | KOGL Type 1 |
 | Statistics for the population, economy and governance simulations | Statistics Korea KOSIS, MOIS resident registration population | KOGL Type 1 |
