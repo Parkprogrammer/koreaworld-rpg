@@ -29,8 +29,7 @@ assert.equal(LIGHTHOUSES.length, STATIONS.length + 1);
 for (const s of all) {
   const [x, z] = place(s);
   const foot = s.form === 'observatory' ? 6.1 : s.form === 'drum' ? 7.1 : 2.4;
-  if (STATIONS.includes(s)) assert(landAt(x, z) && !landAt(x, z).sea, `${s.id} stands on land`);
-  else assert(round(x, z, 1).land >= 1, `${s.id} stands on a breakwater of the map`);
+  assert(landAt(x, z) && !landAt(x, z).sea, `${s.id} stands on land or on a breakwater of the map`);
   assert(round(x, z, 8).sea > 40, `${s.id} looks over the sea`);
   near(x, z, c => {
     for (const p of c.b) {

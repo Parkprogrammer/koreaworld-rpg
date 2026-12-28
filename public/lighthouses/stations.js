@@ -9,6 +9,7 @@
 //   off the outline of the building beside them, about the rounding of the source.
 // Harbour mouths, PIERS: buoyage region B of IALA, red to starboard of a ship that comes in, green to port, on a red and on a white tower. Place, colour and rhythm by
 //   marinetraffic.com (lights 1000023277, 1000023278 and 1000023297) and by the Lighthouse Directory (krsok, krgang), which has the heights and forms of the towers.
+//   They stand up to 29 m from the listed point, on the breakwater as the 40 m cells of the game map have it.
 //   Left out: lamps whose place is given in one source only (Geumjin south, both of Daejin) and the one of Geojin, whose breakwater the game map does not have.
 // ESTIMATED: colours, widths, windows, railings and door sides.
 
@@ -24,9 +25,9 @@ export const STATIONS = [
 
 /** Towers on breakwaters. mouth: harbour they belong to, side: hand of a ship that comes in, lamp: colour of the light */
 export const PIERS = [
-  { id: 'sokcho-north', mouth: 'sokcho', lat: 38.20553, lon: 128.602, side: 'starboard', lamp: 'red', form: 'pier', high: 11, period: 4, flashes: 1, ground: 2.4, door: 300 },
-  { id: 'sokcho-south', mouth: 'sokcho', lat: 38.20615, lon: 128.5997, side: 'port', lamp: 'green', form: 'pier', high: 11, period: 4, flashes: 1, ground: 2.4, door: 300 },
-  { id: 'geumjin', mouth: 'geumjin', name: '금진항 방파제등대', lat: 37.64795, lon: 129.0509, side: 'starboard', lamp: 'red', form: 'pier', high: 10, period: 5, flashes: 1, ground: 2.4, door: 0 },
+  { id: 'sokcho-north', mouth: 'sokcho', lat: 38.205484, lon: 128.602325, side: 'starboard', lamp: 'red', form: 'pier', high: 11, period: 4, flashes: 1, ground: 2.4, door: 300 },
+  { id: 'sokcho-south', mouth: 'sokcho', lat: 38.206218, lon: 128.599466, side: 'port', lamp: 'green', form: 'pier', high: 11, period: 4, flashes: 1, ground: 2.4, door: 300 },
+  { id: 'geumjin', mouth: 'geumjin', name: '금진항 방파제등대', lat: 37.6479, lon: 129.050873, side: 'starboard', lamp: 'red', form: 'pier', high: 10, period: 5, flashes: 1, ground: 2.4, door: 0 },
 ];
 /** What wakes together and shares one mesh: a lighthouse and the lamps of the harbour below it */
 export const GROUPS = [...STATIONS, PIERS.at(-1)].map(s => [s, ...PIERS.filter(p => p !== s && s.mouth === p.mouth)]);
