@@ -271,6 +271,9 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   // velocity), pose, look, leader (-1) or follower of tlead, fade
   const tc = new Array(TN).fill(null), tg = new Int32Array(TN), td = new Int8Array(TN), tl = new Float32Array(TN), tv = new Float32Array(TN);
   const tsB = new Float64Array(TN), tt0 = new Float64Array(TN), tEnd = new Float64Array(TN), tAx = new Float32Array(TN), tAy = new Float32Array(TN), tAz = new Float32Array(TN);
+  // Velocity is constant until a piece changes, including for followers.
+  // Keep the same double precision stride for rendering and handoff.
+  const tSpeed = new Float64Array(TN);
   const tVx = new Float32Array(TN), tVy = new Float32Array(TN), tVz = new Float32Array(TN), tyaw = new Float32Array(TN), tph = new Float32Array(TN), tarch = new Uint8Array(TN), tseed = new Uint32Array(TN);
   const tlead = new Int16Array(TN).fill(-1), tfol = new Int16Array(TN).fill(-1), tpid = new Uint32Array(TN), tfade = new Float32Array(TN), tfd = new Int8Array(TN), tx = new Float32Array(TN), ty = new Float32Array(TN), tz = new Float32Array(TN), tpv = new Array(TN).fill(null);
   // running (tRun: until when, tv0: the pace before) from event tEv
@@ -873,7 +876,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       if (fresh) { tAx[b] = tAx[L] + nx0 * o; tAz[b] = tAz[L] + nz0 * o; tAy[b] = tAy[L]; } else { tAx[b] = tx[b]; tAy[b] = ty[b]; tAz[b] = tz[b]; }
       // the leader stopped: step level at walking pace, then stand (the place holds at tEnd)
       const fd = tVx[L] === 0 && tVz[L] === 0 ? min(du, max(.05, hypot(ex - tAx[b], ez - tAz[b]) / 1.2)) : du;
-      tVx[b] = (ex - tAx[b]) / fd; tVy[b] = (ey - tAy[b]) / fd; tVz[b] = (ez - tAz[b]) / fd; tEnd[b] = tt0[b] + fd;
+      tVx[b] = (ex - tAx[b]) / fd; tVy[b] = (ey - tAy[b]) / fd; tVz[b] = (ez - tAz[b]) / fd; tSpeed[b] = hypot(tVx[b], tVz[b]); tEnd[b] = tt0[b] + fd;
       return;
     }
     const s0 = tsB[b], g = tg[b] = at(c, min(c.l, max(0, s0 + dir * 1e-3)), tg[b]);
@@ -883,7 +886,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     at(c, s1, g);
     const bx = P.x - P.tz * tl[b], bz = P.z + P.tx * tl[b], gy = gAt(E, c, bx, bz), by = Number.isFinite(gy) ? gy : tAy[b];
     const dx = bx - tAx[b], dz = bz - tAz[b], len = hypot(dx, dz), dur = max(.05, len / tv[b]);
-    tVx[b] = dx / dur; tVy[b] = max(-.5, min(.5, (by - tAy[b]) / dur)); tVz[b] = dz / dur;
+    tVx[b] = dx / dur; tVy[b] = max(-.5, min(.5, (by - tAy[b]) / dur)); tVz[b] = dz / dur; tSpeed[b] = hypot(tVx[b], tVz[b]);
     if (len > .05) tyaw[b] = atan2(dx, dz);
     tsB[b] = s1; tt0[b] = clk; tEnd[b] = clk + dur; tpid[b] = ++tPid;
   }
@@ -896,7 +899,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   function tRest(b) { tv[b] = tv0[b]; tRun[b] = 0; tEv[b] = null; }
   // the way somebody of the outer ring came
   function tBack(b, E) {
-    const sNow = tsB[b] - td[b] * hypot(tVx[b], tVz[b]) * max(0, tEnd[b] - clk), c = tc[b];
+    const sNow = tsB[b] - td[b] * tSpeed[b] * max(0, tEnd[b] - clk), c = tc[b];
     tCut(b, E); td[b] = -td[b]; tl[b] = clampLat(c, -tl[b]); tsB[b] = min(c.l, max(0, sNow)); tPiece(b, E, false);
   }
   // Something has happened out there: those near it run, straight away from it as far as their pavement goes. Nobody that far off
@@ -907,7 +910,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       const q = hypot(tx[b] - e.x, tz[b] - e.z); if (q > e.K.run * (.6 + .4 * e.power) || abs(ty[b] - e.y) > 12) continue;
       const f = tfol[b], kid = E.tkid?.(b) || f >= 0 && E.tkid?.(f); tEv[b] = e; tv0[b] = tv[b]; tRun[b] = clk + 5 + 6 * rand() + (e.K.run - q) / 5;
       tv[b] = kid ? 2.8 : tv[b] < 1.15 ? 1.9 : 3 + rand();
-      if (tVx[b] * (e.x - tx[b]) + tVz[b] * (e.z - tz[b]) > 0) tBack(b, E); else { const s1 = tsB[b] - td[b] * hypot(tVx[b], tVz[b]) * max(0, tEnd[b] - clk); tCut(b, E); tsB[b] = min(tc[b].l, max(0, s1)); tPiece(b, E, false); }
+      if (tVx[b] * (e.x - tx[b]) + tVz[b] * (e.z - tz[b]) > 0) tBack(b, E); else { const s1 = tsB[b] - td[b] * tSpeed[b] * max(0, tEnd[b] - clk); tCut(b, E); tsB[b] = min(tc[b].l, max(0, s1)); tPiece(b, E, false); }
     }
     for (const e of react.list) tLast = max(tLast, e.id);
   }
@@ -988,13 +991,13 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   // place now on the piece; at the piece end the stride phase moves on by the piece length (the renderer adds the part walked)
   function tPos(b) { const e = min(clk, tEnd[b]) - tt0[b]; tx[b] = tAx[b] + tVx[b] * e; ty[b] = tAy[b] + tVy[b] * e; tz[b] = tAz[b] + tVz[b] * e; }
   function tEndAt(b, E) {
-    const du = tEnd[b] - tt0[b], len = hypot(tVx[b], tVz[b]) * du;
+    const du = tEnd[b] - tt0[b], len = tSpeed[b] * du;
     tx[b] = tAx[b] + tVx[b] * du; ty[b] = tAy[b] + tVy[b] * du; tz[b] = tAz[b] + tVz[b] * du;
     if (len > 1e-5) tph[b] = E.phase ? E.phase(tph[b], len, tarch[b], null, b) : (tph[b] + len * .7) % 1;
   }
   // cut the piece short where the body is now (a turn back): place now, stride phase on by the part walked
   function tCut(b, E) {
-    const e = max(0, min(clk, tEnd[b]) - tt0[b]), len = hypot(tVx[b], tVz[b]) * e;
+    const e = max(0, min(clk, tEnd[b]) - tt0[b]), len = tSpeed[b] * e;
     tx[b] = tAx[b] + tVx[b] * e; ty[b] = tAy[b] + tVy[b] * e; tz[b] = tAz[b] + tVz[b] * e;
     if (len > 1e-5) tph[b] = E.phase ? E.phase(tph[b], len, tarch[b], null, b) : (tph[b] + len * .7) % 1;
   }
@@ -1033,7 +1036,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         if (tRun[b] && clk > tRun[b]) tRest(b);
         if (react.on && moving && react.into(tx[b], tz[b], sin(tyaw[b]), cos(tyaw[b]))) { td[b] = -td[b]; tl[b] = clampLat(c, -tl[b]); tPiece(b, E, false); }
         else if (moving && !atEnd && !tRun[b] && rand() < (tEnd[b] - tt0[b]) * (busy ? AMB.stopRate : AMB.stopRate * .4) * (E.stopMul || 1)) {
-          tAx[b] = tx[b]; tAy[b] = ty[b]; tAz[b] = tz[b]; tVx[b] = tVy[b] = tVz[b] = 0; tt0[b] = clk; tEnd[b] = clk + (3 + rand() * 9) * (E.stopMul > 1 ? 1.6 : 1); tpid[b] = ++tPid;
+          tAx[b] = tx[b]; tAy[b] = ty[b]; tAz[b] = tz[b]; tSpeed[b] = tVx[b] = tVy[b] = tVz[b] = 0; tt0[b] = clk; tEnd[b] = clk + (3 + rand() * 9) * (E.stopMul > 1 ? 1.6 : 1); tpid[b] = ++tPid;
           stats.tailStops = (stats.tailStops || 0) + 1;
         } else {
           // from the air: where a zebra crossing leaves the end of the pavement a full walker takes over, waits for the light and
@@ -1350,7 +1353,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     door(i, X, Z) { if (!hl[i] || st[i] !== STOP) return; if (X == null) { dr[i] = 0; return; } dr[i] = 1; drX[i] = X; drZ[i] = Z; },
     board(i) { if (!ch[i]) return; stats.boarded++; free(i); }, hid, st, x, y, z, yaw, ph, gait, fade, arch, seed, ch, d, lat, s, v, v0, mate, g3, hd,
     get live() { return live; }, get target() { return target; },
-    tail: { TN, tRun, tc, tx, ty, tz, tyaw, tph, tarch, tseed, tfade, tlead, tpid, tAx, tAy, tAz, tVx, tVy, tVz, tt0, tEnd, pos: tPos, get clk() { return clk; }, get live() { return tLive; } },
+    tail: { TN, tRun, tc, tx, ty, tz, tyaw, tph, tarch, tseed, tfade, tlead, tpid, tAx, tAy, tAz, tVx, tVy, tVz, tSpeed, tt0, tEnd, pos: tPos, get clk() { return clk; }, get live() { return tLive; } },
     clear() { ob.length = 0; self.fights?.clear(); for (let i = 0; i < N; i++) if (ch[i]) free(i); for (let b = 0; b < TN; b++) tFree(b); stats.spawned = 0; sinceCand = 1e9; },
     STATES: { FREE, WALK, WAIT, CROSS, STOP },
   };
@@ -1476,7 +1479,7 @@ export function createAmbientCrowd(o) {
     for (let b = 0; b < TN; b++) {
       const L = tlooks[b]; if (T.tfade[b] <= .02 || !T.tc[b] || !L) continue; const te = min(tk, T.tEnd[b]) - T.tt0[b], X = T.tAx[b] + T.tVx[b] * te, Y = T.tAy[b] + T.tVy[b] * te, Z = T.tAz[b] + T.tVz[b] * te;
       sp.center.set(X, Y + .9, Z); HOW.seen = fr.intersectsSphere(sp); if (HOW.plain && !HOW.seen || gone(L, X, Y, Z)) continue;
-      const v = hypot(T.tVx[b], T.tVz[b]), sd = T.tseed[b];
+      const v = T.tSpeed[b], sd = T.tseed[b];
       HOW.held = !!U && T.tfade[b] * solid > .5 && open(sd);
       const H = W.add(L, X, Y, Z, T.tyaw[b], v > 0 ? stepOf(T.tph[b], v * te, null, b) : T.tph[b], v > 0 && tk < T.tEnd[b] ? tRunning(b) ? GAIT.RUN : 1 : 0, tsty[b], T.tfade[b] * solid, HOW); if (H && HOW.seen) canopy(H, X, Z, T.tyaw[b], sd, false, -1);
     }
