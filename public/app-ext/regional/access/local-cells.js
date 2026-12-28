@@ -86,17 +86,49 @@ export function planTiles({ v, grid }, a, b) {
   return reserve(useful);
 }
 
+// At most four files. A short linear scan avoids a map, composite keys
+// and two temporary arrays per candidate pair.
 function reserve(pairs) {
-  const files = new Map();
+  const files = [];
   let partial = false;
   for (const { region, a, b } of pairs) {
-    const keys = a === b ? [a] : [a, b];
-    const missing = keys.filter(key => !files.has(region + '/' + key));
-    if (missing.length + files.size > MAX_FILES) {
+    let first = true, second = a !== b;
+    for (const file of files) {
+      if (file.region !== region) continue;
+      if (file.key === a) first = false;
+      if (file.key === b) second = false;
+    }
+    if (files.length + first + second > MAX_FILES) {
       partial = true;
       continue;
     }
-    for (const key of missing) files.set(region + '/' + key, { region, key });
+    if (first) files.push({ region, key: a });
+    if (second) files.push({ region, key: b });
   }
-  return { files: [...files.values()], partial };
+  return { files, partial };
+}
+
+// An occupied cell covers several square kilometres. Once the loaded
+// tiles have yielded no usable calls, a direct ride needs both endpoints
+// in the remaining files of a single operator. Use the whole tile here:
+// even stops rounded onto an adjacent tile's boundary must remain eligible.
+export function canStillRide(files, first, a, b) {
+  let starts = 0, ends = 0;
+  for (let i = first; i < files.length; i++) {
+    const { key, region } = files[i];
+    const split = key.indexOf('_');
+    const x = Number(key.slice(0, split)) * TILE;
+    const z = Number(key.slice(split + 1)) * TILE;
+    const bit = 1 << REGIONS.indexOf(region);
+    if (inRange(a, x, z)) starts |= bit;
+    if (inRange(b, x, z)) ends |= bit;
+    if (starts & ends) return true;
+  }
+  return false;
+}
+
+function inRange(pin, x, z) {
+  const dx = Math.max(0, x - pin[3], pin[3] - x - TILE);
+  const dz = Math.max(0, z - pin[4], pin[4] - z - TILE);
+  return dx * dx + dz * dz <= R * R;
 }
