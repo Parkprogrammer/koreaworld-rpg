@@ -21,8 +21,8 @@ function poleBreak(name) {
   let best = 0, cost = Infinity;
   for (let i = 1; i < name.length; i++) {
     if (/[\d.]/.test(name[i - 1]) && /[\d.]/.test(name[i])) continue;
-    if (/[\uDC00-\uDFFF).,\u00b7]/.test(name[i]) || name[i - 1] === '(') continue;
-    const score = Math.abs(mid - i) - (/[ .\u00b7,)]/.test(name[i - 1]) || name[i] === '(' ? 3 : 0);
+    if (/[\uDC00-\uDFFF).,\u00B7]/.test(name[i]) || name[i - 1] === '(') continue;
+    const score = Math.abs(mid - i) - (/[ .\u00B7,)]/.test(name[i - 1]) || name[i] === '(' ? 3 : 0);
     if (score < cost) { cost = score; best = i; }
   }
   return best;
