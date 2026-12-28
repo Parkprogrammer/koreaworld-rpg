@@ -22,8 +22,8 @@ import { decodeTerrainTile, decodeChunk, quadH, quadFlip } from '../src/chunk-de
 
 const ROOT = path.resolve(import.meta.dirname, '..'), DIR = path.join(ROOT, 'public/chunks'), CHECK = process.argv.includes('--check'), HEAD = 33091;
 const FROM = process.argv.find(a => a.startsWith('--from='))?.slice(7) || '2372e58151fcc3063a533f7f21548f0073aa1440';
-// Fitted to the ground of the survey: x, z, X, Z, radius. The Yeouiharyu interchange and the entrances of the Caelitus towers
-const KEPT = [[-6090, 3700, -6060, 3860, 130], [149, 5524, 215, 5445, 60]];
+// Fitted to the ground of the survey: x, z, X, Z, radius, fade. The Yeouiharyu interchange and the entrances of the Caelitus towers
+const KEPT = [[-6090, 3700, -6060, 3860, 130, 60], [149, 5524, 215, 5445, 45, 20]];
 // Foot of the ramps west of Seongsu Bridge: the decks were fitted to the levee
 const ROOM = [[4795, 2734, 4797, 2775, 10]];
 const { floor, max, min, round, hypot } = Math, id = (i, j) => i * 2048 + j, json = n => JSON.parse(fs.readFileSync(path.join(ROOT, `tests/han-bank-${n}.json`)));
@@ -57,16 +57,20 @@ for (const file of fs.readdirSync(DIR).filter(f => /^c_-?\d+_-?\d+\.bin$/.test(f
 for (const [x, z] of [...json('anchors'), ...json('extension')]) paint(x, z, x, z, 2, 12, true);
 for (const [i, j] of json('rim')) paint(i * 50 + 25, j * 50 + 25, i * 50 + 25, j * 50 + 25, 52, 15, true);
 for (const [x, z, X, Z, r] of ROOM) paint(x, z, X, Z, r, 16);
-for (const [x, z, X, Z, r] of KEPT) paint(x, z, X, Z, r, 60, true);
+for (const [x, z, X, Z, r, fade] of KEPT) paint(x, z, X, Z, r, fade, true);
 const weight = (x, z) => { const i = floor(x / 50), j = floor(z / 50); return (masks.get(id(i, j))?.[(z - j * 50) * 50 + x - i * 50] || 0) / 255; };
 const level = (t, x, z) => { const u = (x - t.x0) / 10, v = (z - t.z0) / 10, a = floor(u), b = floor(v), { heights: h, n } = t, k = b * n + a; return quadH(h[k], h[k + 1], h[k + n], h[k + n + 1], u - a, v - b, quadFlip(h, t.cover, k, n)); };
 
+// The bus piers (step 3): height of the ground dug out under and beside a pontoon
+const piers = JSON.parse(fs.readFileSync(path.join(DIR, '../data/hangang-water.json'), 'utf8')).piers.filter(q => /한강버스/.test(q.name) && !/여의도/.test(q.name)).map(q => [...q.c, ...q.u, q.hl + 4, q.hw + 4]);
+const basin = ([cx, cz, ux, uz, a, b], x, z) => hypot(x - cx, z - cz) > a + b + 26 ? Infinity : 2.4 + hypot(max(0, Math.abs((x - cx) * ux + (z - cz) * uz) - a), max(0, Math.abs((z - cz) * ux - (x - cx) * uz) - b)) / 2;
 const fresh = [], ground = new Map(); let points = 0, files = 0, most = 0; const stale = [];
 for (const { file, b, old, t, o } of tiles) {
   const out = Buffer.concat([b.subarray(0, HEAD), old.subarray(HEAD)]), ranges = []; let p = HEAD;
+  for (let k = 0; k < t.n * t.n; k++) { const x = t.x0 + k % t.n * 10, z = t.z0 + floor(k / t.n) * 10; for (const q of piers) if (basin(q, x, z) < 2.41 && t.heights[k] > 3.4) out.writeInt16LE(24, 16 + k * 2); } // step 3 on the 10 m ground, only right under the pontoon
   for (const tag of ['YDM1', 'HBM1']) { if (out.toString('ascii', p, p + 4) !== tag) continue; const n = out.readUInt16LE(p + 4); p += 6; for (let k = 0; k < n; k++) { ranges.push([out.readInt16LE(p), out.readInt16LE(p + 2), p + 4]); p += tag === 'HBM1' ? 5858 : 5206; } }
-  if (out.toString('ascii', p, p + 4) === 'HTM1') for (p += 6; p < out.length; p += 4) { const k = out.readUInt16LE(p), x = t.x0 + k % t.n * 10, z = t.z0 + floor(k / t.n) * 10; out.writeInt16LE(round(out.readInt16LE(p + 2) + (t.heights[k] - o.heights[k]) * 100 * weight(x, z)), p + 2); }
-  const now = decodeSurfaceTile(out); fresh.push({ file, b, out, ranges });
+  if (out.toString('ascii', p, p + 4) === 'HTM1') for (p += 6; p < out.length; p += 4) { const k = out.readUInt16LE(p), x = t.x0 + k % t.n * 10, z = t.z0 + floor(k / t.n) * 10; out.writeInt16LE(round(out.readInt16LE(p + 2) + (t.heights[k] - o.heights[k]) * 100 * weight(x, z)), p + 2); if (out.readInt16LE(p + 2) > 340 && piers.some(q => basin(q, x, z) < 2.41)) out.writeInt16LE(240, p + 2); }
+  const now = decodeSurfaceTile(out); fresh.push({ file, b, out, ranges, now });
   for (const [i, j, at] of ranges) {
     const h = Int16Array.from(o.fine.get(id(i, j)).subarray(0, 2601)); if (!blocks.has(id(i, j))) { ground.set(id(i, j), h); continue; }
     for (let k = 0; k < 2601; k++) {
@@ -122,6 +126,20 @@ for (const [k, [d, y, r]] of bed) {
   const v = round((old + (y - old) * f) * 100); if (v === round(old * 100)) continue; paths++;
   for (const [i, u] of x % 50 ? [[floor(x / 50), x - floor(x / 50) * 50]] : [[x / 50, 0], [x / 50 - 1, 50]]) for (const [j, w] of z % 50 ? [[floor(z / 50), z - floor(z / 50) * 50]] : [[z / 50, 0], [z / 50 - 1, 50]]) { const h = ground.get(id(i, j)); if (h) h[w * 51 + u] = v; }
 }
+// 3. The bus piers opened after the survey of the bank: the river bed under their pontoons, and a slope of 1 in 2 up to the surveyed ground.
+let dug = 0;
+for (const q of piers) {
+  const [cx, cz, , , a0, b0] = q, R = a0 + b0 + 26;
+  for (let x = Math.ceil(cx - R); x <= cx + R; x++) for (let z = Math.ceil(cz - R); z <= cz + R; z++) {
+    const top = basin(q, x, z), old = at(x, z);
+    if (!Number.isFinite(old) || still.get(x * 65536 + z) < 1) continue;
+    const near = [-1, 0].flatMap(a => [-1, 0].map(b => id(floor((x + a) / 50), floor((z + b) / 50)))); if (near.some(k => rim.has(k))) continue;
+    const edge = near.some(k => !ground.has(k)), tile = edge && fresh.find(({ now: n }) => x >= n.x0 && z >= n.z0 && x < n.x0 + 1000 && z < n.z0 + 1000); // the outer edge meets the 10 m ground
+    const v = round((edge ? level(tile.now, x, z) : min(old, top)) * 100); if (v === round(old * 100)) continue; dug++;
+    for (const [i, a] of x % 50 ? [[floor(x / 50), x - floor(x / 50) * 50]] : [[x / 50, 0], [x / 50 - 1, 50]]) for (const [j, w] of z % 50 ? [[floor(z / 50), z - floor(z / 50) * 50]] : [[z / 50, 0], [z / 50 - 1, 50]]) { const h = ground.get(id(i, j)); if (h) h[w * 51 + a] = v; }
+  }
+}
+console.log(`[lay-han-levee] ${dug} points dug out under the pontoons of the bus piers`);
 for (const { file, b, out, ranges } of fresh) {
   for (const [i, j, p] of ranges) { const h = ground.get(id(i, j)); for (let k = 0; k < 2601; k++) { const d = h[k] - (k ? h[k % 51 ? k - 1 : k - 51] : 0); out[p + k] = d & 255; out[p + 2601 + k] = d >> 8; } }
   if (!out.equals(b)) { files++; stale.push(file); if (!CHECK) fs.writeFileSync(path.join(DIR, file), out); }
