@@ -314,7 +314,7 @@ for (const f of walk('public/app-ext')) {
       'access/local-transfer.js': ['./local-search.js', '../lookup.js', './local-rides.js', './local-cells.js', './plan.js'],
       'access/local-search.js': ['../lookup.js', './local-cells.js', './local-rides.js', './plan.js'],
       'access/local-rides.js': ['./local-cells.js', './plan.js'],
-      'access/local-cells.js': [],
+      'access/local-cells.js': ['./plan.js'],
       'bus-cells.json': [],
       'access/ferry.js': ['./view.js', './plan.js'],
       'access/train-guide.js': ['./rail-pairs.js', './rail-data.js', './link-pairs.js', './view.js', './plan.js', './train-change.js'],
