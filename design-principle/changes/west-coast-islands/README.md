@@ -1,6 +1,6 @@
 # 서해 섬 여행 / West coast island journeys
 
-Before 81e90e3653a9a69caed1ed487dda2edd6ac22fbc, After e72954e1e469f7111d78eb6c1d165e3a78db9d5e
+Before 7096fe2687f0fe53932d2001485fa5b6d2731bbb, After 0598fccc4447e13c564548869ec782bd6dba1548
 
 영광 향화도에서 송이도와 하낙월도로 가거나, 도초도에서 배를 갈아타고 우이도로 갈 수 있습니다. 인천과 대부도 양쪽에서 덕적도로 연결됩니다. 서해 섬 8곳과 항로 9개를 추가했습니다. 버스 데이터 4개 권역에는 승차와 하차가 모두 가능한 선착장 연결 5건을 반영했습니다.
 
@@ -39,5 +39,5 @@ Median post-GC JS heap and DOM counters across three sessions. Opening time meas
 
 | Version | Cards | Journal heap (B) | Nodes | Listeners | Closing delta (B) | Median (ms) | p90 (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| before | 16 | 4701488 | 408 | 82 | 92748 | 3.50 | 6.20 |
-| after | 6 | 4670640 | 240 | 64 | 58312 | 1.90 | 2.80 |
+| before | 16 | 4698864 | 408 | 82 | 92744 | 3.75 | 7.30 |
+| after | 6 | 4670584 | 240 | 64 | 56328 | 2.00 | 3.90 |
