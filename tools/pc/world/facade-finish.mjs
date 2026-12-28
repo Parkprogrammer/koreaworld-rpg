@@ -2,6 +2,7 @@
 // The finished colour goes into the vertex colour and the class into its alpha, so that the Unreal wall material needs no
 // second copy of the colour rules. Classes, finishes and shares are estimates, as they are in the browser.
 import { wallClass,cladding,finish } from '../../../public/props-ext/facade-relief.js';
+import { aptWall,schemeOf } from '../../../public/structs/house-types.js';
 
 export const CURTAIN=7; // glass towers, a class of its own here
 export const TILE=0,STONE=1,METAL=2,PLAIN=3;
@@ -49,6 +50,7 @@ export function facadeColours(part,tags,group) {
         let skin=PLAIN;
         rgb=body;
         if (kind===4) rgb=brickTone(body);
+        else if (kind===3 && D<5000 && schemeOf(body)>=0) rgb=aptWall(body,schemeOf(body),1,9); // paint of the estate, without its bands yet
         else if (windowed && D<5000 && [0,1,2,5].includes(kind)) {
           // The regional repaint keeps its own colours, as in the shader.
           if (kind===0 || body.every((v,k)=>v===[r,g,b][k])) [skin,rgb]=skinned(kind,...body);
