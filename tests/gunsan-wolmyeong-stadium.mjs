@@ -75,6 +75,7 @@ for (const dy of [0, 13, 0]) {
 // turn the walking camera back into the reveals, stair faces and soffits.
 let arms = 0;
 for (const [x,z] of [[-73.82,-32.44], [9.24,105.8], [8.94,99.17],
+  [8.96,97.21], [8.96,97.52], [9.11,101.13],
   [-43.09,42.02], [-47.66,45.4], box, porch(0,2.75), porch(-9.4,3.6)]) {
   const [u,v] = world(x,z), h = floor(u,v)+1.6;
   const head = new Vector3(u,h,v);

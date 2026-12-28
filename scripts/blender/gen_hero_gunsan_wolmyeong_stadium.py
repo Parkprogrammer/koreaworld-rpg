@@ -216,7 +216,10 @@ class Wolmyeong(Stadium):
             # long, low camera boom looking back uphill through the steps.
             # The walking camera checks the top of each segment. Keep
             # each rise below head height even near the segment boundary.
-            sections = [0, .2, .4, .6, .8, 1] if watch else [1, .6, .3, 0]
+            # The lower south stairs are below the asset origin. Split at
+            # that datum so the first ridge starts at ground level and
+            # its slope still runs all the way down to the parking apron.
+            sections = [0, .2, .4, .6, .8, 1] if watch else [1, self.FIELD/(self.FIELD-end), .3, 0]
             for i, j in zip(sections, sections[1:]):
                 lo, hi = pair(i*run, 0), pair(j*run, 0)
                 x, y, _ = hi[0]
