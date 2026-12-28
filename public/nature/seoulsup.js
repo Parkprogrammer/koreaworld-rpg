@@ -3,7 +3,7 @@
 //   What moves and what can be used is public/sights/seoulsup.js; fence and feed machine of the deer yard are big-parks.js.
 //   Places: OpenStreetMap (ODbL): horses node 6807931336, fountain way 924019515, mirror pond 924019558, playground 856378843 with its steps, deer yard.
 //   Facts: mediahub.seoul.go.kr: running horses with jockeys recall the Ttukseom race track (1954 to 1989; the park opened in 2005); the floor
-//   fountain is behind them; metasequoias stand beside the mirror pond; the ginkgos are saplings of a nursery left as they grew; inside the giant
+//   fountain is behind them; metasequoias stand in rows along the south side of the mirror pond, a walk of bare earth between them, stepping stones at the water, setts and a low hoop fence on the north side; one broad old ginkgo stands alone on the family lawn (photographs mediahub.seoul.go.kr 2010950 and 2014027, place from Sentinel-2); the ginkgos are saplings of a nursery left as they grew; inside the giant
 //   one climbs through his body. The pond is drained in winter (koreaclear.com, 2026), here the water stays. White letters, hay racks, log screens: Wikimedia Commons pictures.
 //   Fountain square 25 by 23 m, way 924019515. The gallery garden (갤러리정원, garden of 950 m2) keeps the concrete of the old water works: walls with creepers under a
 //   grid of beams (mediahub.seoul.go.kr/archives/1301833). The four round tanks are the settling tanks of the Ttukdo Arisu water works, whose outlines the map has.
@@ -20,6 +20,8 @@ export const POSTS = [[5657.5, 2512, .33], [5600, 2466, .33], [5462, 2553, .5], 
 export const FOUNTAIN = { x: 5625.5, z: 2483.2, yaw: -.333, half: 7.4 };
 /** mirror pond: middle, turn, half its sides. The water is public/sights/seoulsup.js */
 export const POND = { x: 5562.3, z: 2468.1, yaw: -.326, a: 26.4, b: 3.95 };
+/** the lone ginkgo of the family lawn. Place from Sentinel-2 (the one yellow spot in November, its shadow in winter), good to about 4 m; height and spread ESTIMATED */
+export const LONE = [5436, 2404];
 /** settling tanks of the water works: middle and radius */
 export const TANKS = [[5203.8, 2586.7, 17.2], [5238.6, 2603.7, 17.2], [5187.5, 2686.1, 14.8], [5219, 2701.3, 14.8]];
 /** gallery garden: middle, turn, half its length (east and west) and depth */
@@ -33,7 +35,7 @@ export function giantForm(H) {
 }
 const SITES = [
   { k: 'square', x: FOUNTAIN.x, z: FOUNTAIN.z, r: 17, yaw: FOUNTAIN.yaw }, { k: 'horses', x: 5661, z: 2491, r: 9, yaw: 1.24 }, { ...FOUNTAIN, k: 'fountain', r: 12 }, { k: 'letters', x: 5692, z: 2511, r: 7, yaw: .36 },
-  { k: 'pond', ...POND, r: 27 }, { k: 'giant', x: GIANT.x, z: GIANT.z, r: 10, yaw: GIANT.yaw }, { k: 'ginkgo', x: 5500, z: 2675, r: 24, yaw: -.34 }, { k: 'yard', x: 5020, z: 2536, r: 40, yaw: 0 },
+  { k: 'pond', ...POND, r: 27 }, ...[-1, 1].map((e, i) => ({ k: 'walk' + i, x: POND.x + cos(POND.yaw) * 13.4 * e + sin(POND.yaw) * 6.1, z: POND.z - sin(POND.yaw) * 13.4 * e + cos(POND.yaw) * 6.1, yaw: POND.yaw, half: 13.4, r: 18, i })), { k: 'lone', x: LONE[0], z: LONE[1], r: 8, yaw: 0 }, { k: 'giant', x: GIANT.x, z: GIANT.z, r: 10, yaw: GIANT.yaw }, { k: 'ginkgo', x: 5500, z: 2675, r: 24, yaw: -.34 }, { k: 'yard', x: 5020, z: 2536, r: 40, yaw: 0 },
   { ...GALLERY, k: 'gallery', r: 20 }, ...TANKS.map(([x, z, t], i) => ({ k: 'tank' + i, x, z, r: 18, yaw: i < 2 ? .4 : -.2, t })),
   ...POSTS.map(([x, z, yaw], i) => ({ k: 'quiz' + i, x, z, r: -110, yaw, i })),
 ];
@@ -79,9 +81,12 @@ const ring = (S, c, r, n, w, d, col) => { for (let i = 0; i < n; i++) { const P 
 
 // metasequoia: straight trunk, fine twigs in a narrow cone; bare in winter, rust in late autumn, green in summer
 function sequoia(S, x, y, z, h, seed, leaf) {
-  const c = tint([.42, .32, .25], .9 + hash(seed, 1) * .25); S.at(x, y, z, seed); S.bar([0, -.3, 0], [0, .9, 0], .25, .15, 6, c); S.bar([0, .9, 0], [0, h, 0], .15, .015, 5, c);
-  if (leaf) { for (let i = 0; i < 4; i++) { const a = h * (.16 + i * .2), r = (1 - i * .21) * 1.75; S.bar([0, a, 0], [0, min(h + .5, a + h * .34), 0], r, .08, 6, tint(leaf, .84 + i * .07 + hash(seed, i, 4) * .1)); } return; }
-  for (let i = 0; i < 26; i++) { const t = i / 26, a = i * 2.4 + seed, y0 = h * (.12 + t * .84), l = (1.7 * (1 - t) + .3) * (.8 + hash(seed, i, 6) * .4), u = [sin(a), cos(a)], w = .016; const p = [u[0] * l, y0 + l * .8, u[1] * l], q = [-u[1] * w, 0, u[0] * w]; const A = [-q[0], y0 - w * 2, -q[2]], B = [q[0], y0 + w * 2, q[2]], k = tint(c, .8 + t * .2); S.tri(A, B, p, k); S.tri(B, A, p, k); }
+  const c = tint([.35, .29, .24], .9 + hash(seed, 1) * .25); S.at(x, y, z, seed); S.bar([0, -.3, 0], [0, .9, 0], .37, .24, 6, c); S.bar([0, .9, 0], [0, h, 0], .24, .02, 6, c);
+  if (leaf) { // a narrow dark core, and sprays of needles that reach out of it and hang a little
+    for (let i = 0; i < 2; i++) S.bar([0, h * (.2 + i * .36), 0], [0, h * (.66 + i * .34), 0], .8 - i * .25, .06, 5, tint(leaf, .8 + i * .1));
+    for (let i = 0; i < 60; i++) { const t = i / 60, a = i * 2.4 + seed, y0 = h * (.15 + t * .84), l = (2.5 * (1 - t) ** .8 + .35) * (.75 + hash(seed, i, 6) * .45), w = l * .17 + .1, u = [sin(a), cos(a)], d = (hash(seed, i, 8) - .3) * .5, A = [0, y0 + .25, 0], B = [u[0] * l - u[1] * w, y0 + d, u[1] * l + u[0] * w], C = [u[0] * l + u[1] * w, y0 + d - .35, u[1] * l - u[0] * w], k = tint(leaf, .85 + hash(seed, i, 4) * .55), o = [u[0] * .5, .86, u[1] * .5], n = [o, o, o]; S.tri(A, B, C, k, n); S.tri(A, C, B, k, n); }
+    return; }
+  for (let i = 0; i < 28; i++) { const t = i / 28, a = i * 2.4 + seed, y0 = h * (.16 + t * .81), l = (1.9 * (1 - t) + .3) * (.8 + hash(seed, i, 6) * .4), u = [sin(a), cos(a)], w = .016; const p = [u[0] * l, y0 + l * .8, u[1] * l], q = [-u[1] * w, 0, u[0] * w]; const A = [-q[0], y0 - w * 2, -q[2]], B = [q[0], y0 + w * 2, q[2]], k = tint(c, .8 + t * .2); S.tri(A, B, p, k); S.tri(B, A, p, k); }
 }
 const season = env => env.bare ? 'bare' : (m => m === 11 || m === 10 ? 'fall' : 'green')(new Date(Date.now() + 324e5).getUTCMonth() + 1);
 
@@ -117,9 +122,10 @@ const make = {
   * pond(s, env, out) { // a kerb of dark stone round the water, the row of metasequoias behind it, seats in front
     const { far, near } = out, L = POND.a, W = POND.b, seg = (u0, v0, u1, v1) => { const a = world(s, u0, v0), b = world(s, u1, v1), l = hypot(b[0] - a[0], b[1] - a[1]), n = max(1, Math.round(l / 3.3)); for (let i = 0; i < n; i++) { const P = [i / n, (i + 1) / n].map(t => { const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; return [x, env.H(x, z) + .16, z]; }), k = [-(b[1] - a[1]) / l * .2, (b[0] - a[0]) / l * .2], c = tint([.40, .41, .41], .94 + hash(i, u0, v0) * .14); far.at(0, 0, 0); quad(far, [P[0][0] - k[0], P[0][1], P[0][2] - k[1]], [P[1][0] - k[0], P[1][1], P[1][2] - k[1]], [P[1][0] + k[0], P[1][1], P[1][2] + k[1]], [P[0][0] + k[0], P[0][1], P[0][2] + k[1]], [0, 1, 0], c); for (const e of [-1, 1]) quad(far, [P[0][0] + e * k[0], P[0][1] - .5, P[0][2] + e * k[1]], [P[1][0] + e * k[0], P[1][1] - .5, P[1][2] + e * k[1]], [P[1][0] + e * k[0], P[1][1], P[1][2] + e * k[1]], [P[0][0] + e * k[0], P[0][1], P[0][2] + e * k[1]], [e * k[0], 0, e * k[1]], tint(c, .8)); } };
     seg(-L, -W, L, -W); seg(-L, W, L, W); seg(-L, -W, -L, W); seg(L, -W, L, W); yield;
-    const leaf = { bare: null, fall: [.58, .33, .18], green: [.27, .42, .21] }[season(env)]; let n = 0;
-    for (let i = 0; i < 9; i++) for (const v of [-10.4, -15.4]) { const [x, z] = world(s, -L + 3 + i * 5.9 + (v < -12 ? 2.6 : 0), v); if (env.free(x, z, .5)) { sequoia(far, x, env.H(x, z), z, 15.5 + hash(i, v, 2) * 3, i * 3 + n++, leaf); out.solid(x, z, .25, env.H(x, z) + 6); } yield; }
-    for (const u of [-18, -6, 6, 18]) { const [x, z] = world(s, u, W + 2.2), b = low(env, x, z, .8); near.at(x, b, z, s.yaw); for (const d of [-.6, .6]) near.box(d, -.1, 0, .09, .5, .4, DARK); for (const d of [-.16, 0, .16]) near.box(0, .4, d, 1.7, .045, .14, WOOD); for (const d of [-.55, 0, .55]) out.solid(...world({ x, z, yaw: s.yaw }, d, 0), .25, b + .46); }
+    // stepping stones along the south edge; setts behind a low hoop fence along the north edge. Widths and spacing ESTIMATED from photographs
+    const strip = (v0, v1, u0, u1, step, h, col, gap = 0) => { for (let u = u0, i = 0; u < u1 - .1; u += step, i++) lay(far, env, s, [[u + gap, v0], [min(u1, u + step), v0], [min(u1, u + step), v1], [u + gap, v1]], h, tint(col, .9 + hash(i, v0, 5) * .16)); };
+    strip(W + .3, W + 1.15, -L, L, 1.32, .13, [.60, .57, .51], .1); yield; strip(-W - 4.3, -W - .6, -L - 1, L + 1, 2.2, .17, [.50, .49, .47]); yield;
+    const v = -W - .4; for (let i = 0; i < 34; i++) { const u = -L + i * L * 2 / 34, w = L * 2 / 34, P = [0, .28, .72, 1].map(t => { const [x, z] = world(s, u + w * t, v); return [x, env.H(x, z), z]; }), c = [.66, .70, .73]; near.at(0, 0, 0); near.bar([P[0][0], P[0][1] - .1, P[0][2]], [P[0][0], P[0][1] + .46, P[0][2]], .026, .022, 4, c); for (const [p, q, y0, y1] of [[0, 1, .1, .4], [1, 2, .4, .4], [2, 3, .4, .1], [0, 3, .2, .2]]) near.bar([P[p][0], P[p][1] + y0, P[p][2]], [P[q][0], P[q][1] + y1, P[q][2]], .013, .013, 3, c); }
   },
   // a sitting giant of steel hoops: up the stairs behind his back into his chest, down the slide along his leg
   * giant(s, env, out) {
@@ -144,6 +150,15 @@ const make = {
     for (let i = 0; i < 7; i++) { const t = .06 + i / 6 * .38, a = t * 2 * PI, f = q => [cos(a) * (q[2] - .02), q[0], q[1] + sin(a) * (q[3] - .02)]; near.bar(f(TOR[0]), f(TOR[1]), .015, .015, 3, NET); near.bar(f(TOR[1]), f(TOR[2]), .015, .015, 3, NET); } for (const [h, z, rx, rz] of [[1.3, -.03, 1.68, 1.28], [1.6, -.08, 1.6, 1.23], [2.2, -.15, 1.55, 1.18], [2.5, -.18, 1.55, 1.18]]) hoop(near, [0, h, z], rx, rz, 0, .015, 12, NET, t => t > .46);
     yield; const W = [[-5.4, -7.4], [5.4, -7.4], [5.4, 10.4], [-5.4, 10.4]], nx = 4, nz = 6; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const u0 = -5.4 + i * 2.7, v0 = -7.4 + j * 17.8 / nz, u1 = u0 + 2.7, v1 = v0 + 17.8 / nz; lay(far, env, s, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], .04, tint((i + j) % 3 ? [.50, .30, .22] : [.56, .42, .28], .92 + hash(i, j) * .12)); }
     for (const [u, v, r] of [[-1.6, 0, .3], [1.6, 0, .3], [0, -1, .3], [-1.5, 1, .3], [1.6, 1, .3], [-4.1, 2.5, .4], [4.1, 2.5, .4], [-1.05, 2, .6], [-1.05, 3.6, .6], [-1.05, 5.2, .55], [-1.05, 6.8, .55], [1.0, 2.8, .4], [1.0, 4, .4], [1.0, 5.2, .4], [1.0, 6.4, .4], [1.0, 7.6, .4], [0, -5.4, .4], [0, -4.4, .4], [0, -3.4, .4], [0, -2.4, .4]]) out.solid(...world(s, u, v), r, y + 1.2);
+  },
+  * walk(s, env, out) { // the metasequoia walk south of the mirror pond: rows of tall trunks close together, bare earth and seats between them
+    const { far, near } = out, leaf = { bare: null, fall: [.58, .33, .18], green: [.27, .42, .21] }[season(env)], half = s.half; let n = 0;
+    for (let i = 0; i < 6; i++) { const u = -half + i * half / 3; lay(far, env, s, [[u, 3.4 + hash(s.i, i, 1) * .3], [u + half / 3, 3.4 + hash(s.i, i + 1, 1) * .3], [u + half / 3, 6.7 + hash(s.i, i + 1, 2) * .3], [u, 6.7 + hash(s.i, i, 2) * .3]], .05, tint([.55, .44, .33], .95 + hash(i, s.i, 7) * .08)); } yield;
+    for (let i = 0; i < 7; i++) for (const [v, d] of [[0, 0], [2.7, 1.9], [8.2, .7]]) { const u = -half + 1 + i * 3.8 + d, [x, z] = world(s, u + (hash(i, v, s.i) - .5) * .5, v + (hash(i, v, s.i + 9) - .5) * .4), y = env.H(x, z); if (!env.free(x, z, .4)) continue; sequoia(far, x, y, z, 18 + hash(i, v, 2) * 4, i * 3 + v + s.i * 31 + n++, leaf); out.solid(x, z, .36, y + 7); if (i % 2) yield; }
+    for (const u of [-9, 0, 9]) { const [x, z] = world(s, u, 3.1), b = low(env, x, z, .8); near.at(x, b, z, s.yaw); for (const d of [-.6, .6]) near.box(d, -.1, 0, .09, .5, .4, DARK); for (const d of [-.16, 0, .16]) near.box(0, .4, d, 1.7, .045, .14, WOOD); for (const d of [-.55, 0, .55]) out.solid(...world({ x, z, yaw: s.yaw }, d, 0), .25, b + .46); }
+  },
+  * lone(s, env, out) { // the old ginkgo alone on the family lawn, as wide as its crown is high. One of the streamer's trees: seasons, wind and far form, and no draw of its own
+    const y = low(env, s.x, s.z, .5); out.crown('gink', s.x, y - .1, s.z, 14, 1.75, .6); out.solid(s.x, s.z, .45, y + 8);
   },
   * ginkgo(s, env, out) { // saplings of a nursery, never thinned: thin straight stems close together, a way through the middle, leaves all over the ground
     const { far } = out, when = season(env), bare = when === 'bare', m = new Date(Date.now() + 324e5).getUTCMonth() + 1, fallen = m > 10 || m < 3; let n = 0;

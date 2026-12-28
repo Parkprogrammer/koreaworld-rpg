@@ -39,6 +39,8 @@ const edge = (P, x, z) => { let d = Infinity; for (let i = 0, j = P.length - 1; 
 const rings = json('data/seoul-park-boundaries.json').parks.find(p => p.id === 'seoul-forest').rings.map(r => r.map(([la, lo]) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz]));
 // 12 m in from the outline: the verge belongs to the roads round it (Gangbyeonbuk-ro and the river side have their own steps)
 const inPark = (x, z) => rings.some(r => inRing(r, x, z) && edge(r, x, z) > 12);
+// the metasequoia walk south of the pond: its rows are placed one by one (public/nature/seoulsup.js), so nothing is sown among them
+const onWalk = (x, z) => { const c = Math.cos(POND.yaw), s = Math.sin(POND.yaw), u = (x - POND.x) * c - (z - POND.z) * s, v = (x - POND.x) * s + (z - POND.z) * c; return Math.abs(u) < POND.a + 3 && v >= POND.b && v < 20; };
 const onPond = (x, z) => { const c = Math.cos(POND.yaw), s = Math.sin(POND.yaw), u = (x - POND.x) * c - (z - POND.z) * s, v = (x - POND.x) * s + (z - POND.z) * c; return Math.abs(u) < POND.a && Math.abs(v) < POND.b; };
 const at = (rows, x, z) => rows[Math.round((z - SAT.z0) / SAT.cell)]?.charCodeAt(Math.round((x - SAT.x0) / SAT.cell));
 const ndvi = (x, z) => (at(SAT.ndvi, x, z) - 35) / 60, tree = (x, z) => at(SAT.tree, x, z) === 49;
@@ -64,7 +66,7 @@ for (const [x, z] of pts) {
   if (TANKS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 6)) c = 0;
   else if (!inPark(x, z) || KEEP.has(was) || was > 15 && was < 32) continue;
   else if (inRing(SQUARE, x, z) || edge(SQUARE, x, z) < 4 || onPond(x, z)) c = 6;
-  else if (inRing(LAWN, x, z) || REST.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) c = 32;
+  else if (inRing(LAWN, x, z) || onWalk(x, z) || REST.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) c = 32;
   else { const v = ndvi(x, z); if (tree(x, z) && v >= (was === 1 ? OPEN : WOOD)) c = 1; else if (v >= OPEN && tree(x, z)) c = 2; else if (v >= GRASS) c = 32; else if (was) c = v < .3 ? 0 : 32; }
   if (c !== was) { C.set(k, c); const n = was + '>' + c; count[n] = (count[n] || 0) + 1; }
 }

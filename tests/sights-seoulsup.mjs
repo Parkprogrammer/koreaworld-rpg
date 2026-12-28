@@ -33,7 +33,7 @@ assert.equal(S.heading(0, -5), '북쪽'); assert.equal(S.heading(5, 5), '남동�
 
 // what stands still: allowance, and nothing solid where people stand to use a thing, or on the ways of the map
 const env = { H: () => 10, free: () => true, winter: true, bare: true }, L = N.sites(null, 5300, 2500, 1e4), solid = []; assert.deepEqual(L.map(s => s.k), N.sites(null, 5300, 2500, 1e4).map(s => s.k));
-for (const s of L) for (const bare of [true, false]) { const o = { far: sculpt(), near: sculpt(), text() {}, path() {}, solid(x, z, r) { if (bare) solid.push([x, z, r, s.k]); } }; for (const _ of N.build(s, { ...env, bare, winter: bare }, o)); assert.ok(o.far.tris + o.near.tris < 3700, `${s.k}: ${o.far.tris + o.near.tris} triangles`); }
+for (const s of L) for (const bare of [true, false]) { const o = { far: sculpt(), near: sculpt(), text() {}, path() {}, crown() {}, solid(x, z, r) { if (bare) solid.push([x, z, r, s.k]); } }; for (const _ of N.build(s, { ...env, bare, winter: bare }, o)); assert.ok(o.far.tris + o.near.tris < 3700, `${s.k}: ${o.far.tris + o.near.tris} triangles`); }
 const clear = (x, z, d, m) => { for (const [a, b, r, k] of solid) assert.ok(Math.max(Math.abs(a - x), Math.abs(b - z)) > r + d, `${m}: ${k} stands there`); };
 const G = N.GIANT, spot = (u, v) => [G.x + Math.cos(G.yaw) * u + Math.sin(G.yaw) * v, G.z - Math.sin(G.yaw) * u + Math.cos(G.yaw) * v]; clear(...spot(0, -6.9), .1, 'foot of the stairs'); clear(...spot(1, 9.9), .1, 'end of the slide'); clear(4989.2, 2563.8, .2, 'feed machine');
 for (const [x, z, a] of N.POSTS) for (const e of [-1, 1]) clear(x + Math.cos(a) * e * 1.3 + Math.sin(a) * 1.1, z - Math.sin(a) * e * 1.3 + Math.cos(a) * 1.1, .3, 'O and X plate');

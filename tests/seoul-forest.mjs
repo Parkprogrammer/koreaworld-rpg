@@ -80,7 +80,7 @@ assert.ok(guards.every(g => !coll.extra.includes(g)));
   const { execFileSync } = await import('node:child_process');
   const { readFileSync } = await import('node:fs');
   const { decodeTerrainTile } = await import('../src/chunk-format.js');
-  const { FOUNTAIN, POND, TANKS } = await import('../public/nature/seoulsup.js');
+  const { FOUNTAIN, POND, TANKS, LONE, sites } = await import('../public/nature/seoulsup.js');
   for (const s of ['fit-seoul-forest', 'drop-seoul-forest-path']) execFileSync(process.execPath, [`scripts/${s}.mjs`, '--check']);
   const raw = readFileSync('public/chunks/height_5_2.bin'), t = decodeTerrainTile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
   const cover = (x, z) => t.cover[Math.round((z - t.z0) / t.cell) * t.n + Math.round((x - t.x0) / t.cell)];
@@ -88,6 +88,9 @@ assert.ok(guards.every(g => !coll.extra.includes(g)));
   for (let x = 5400; x <= 5470; x += 5) for (let z = 2350; z <= 2415; z += 5) { lawn.push(heightAt(x, z)); assert.equal(cover(x, z), 32, 'family lawn at ' + [x, z]); }
   assert.ok(Math.max(...lawn) - Math.min(...lawn) < 1, 'the family lawn is level');
   for (const { x, z } of [FOUNTAIN, POND]) assert.ok(wide(x, z, 6) < .15, 'level at ' + [x, z]);
+  // the metasequoia walk is on the south side of the pond, and the lone ginkgo stands on the lawn
+  const walk = sites(0, POND.x, POND.z, 1).filter(q => /^walk/.test(q.k)); assert.equal(walk.length, 2); for (const q of walk) { const v = (q.x - POND.x) * Math.sin(POND.yaw) + (q.z - POND.z) * Math.cos(POND.yaw); assert.ok(v > POND.b, 'the walk is south of the pond'); }
+  assert.equal(cover(...LONE), 32, 'the ginkgo stands on the lawn');
   for (const [x, z] of TANKS) assert.notEqual(cover(x, z), 3, 'a settling tank is no lake');
 }
 console.log('[PASS] Seoul Forest bridges, approaches, paths and guards');
