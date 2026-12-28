@@ -132,3 +132,12 @@ test('phone suggestions and direct GPS travel use the same real Yanggu pin witho
   assert.deepEqual(saved[0].slice(0, 5), rows[0]);
   assert.equal(fetch.mock.callCount(), 0);
 });
+
+test('numbered public parking and a separate location hint stay legible in English', async () => {
+  const { parkingTitle } = await import('../public/app-ext/search-civic-query.js');
+  const translate = text => ({ 읍내리: 'Eumnaeri (읍내리)', 충청OA앞: 'In front of Chungcheong OA' })[text] ?? text;
+  assert.equal(parkingTitle('읍내리 제7공영주차장(충청OA앞)', translate),
+    'Eumnaeri Public Parking No. 7 (In front of Chungcheong OA)');
+  assert.equal(parkingTitle('제2공영주차장', translate), 'Public Parking No. 2');
+  assert.equal(parkingTitle('시청공영주차장', translate), '시청 공영주차장');
+});

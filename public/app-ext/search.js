@@ -1,6 +1,6 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 import { airportRows, arrivalRows } from '../airports/search.js';
-import { civicKinds, parkingKind } from './search-civic-query.js';
+import { civicKinds, parkingKind, parkingTitle } from './search-civic-query.js';
 import { categoryMatch, queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
 import { firstPlaces, searchRows } from './search-rows.js';
 export default function make(__lib) {
@@ -253,17 +253,18 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   // Explicitly pinned regional stops live only in this search manager.
   let guide, keptTrip;
   // 17차: 영어 화면의 이름은 사전이나 로마자로, 로마자로만 읽은 이름은 '(한국어)'를 함께 (사용자 규칙). 이미 옮긴 글은 다시 옮기지 않게 translate=no
-  const enN = (s, sub) => {
+  const enN = (s, sub, detail) => {
     const x = I();
     if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s);
     // A distance is a translated message. Place transliteration loses the
     // template slot, and translate=no keeps the DOM observer from fixing it.
     const part = text => /^(?:도보 도착점 약 [0-9]+ m 이동|등록 주차면 [0-9]+면|공영주차장|무료 주차|유료 주차|혼합 요금|지도상 위치)$/.test(text) && x.tr
       ? x.tr(text) : x.name(text, 'place');
-    const label = sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(part).join(', ') : x.name(s, 'place');
+    const label = sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(part).join(', ')
+      : typeof detail === 'string' && detail.startsWith('공영주차장, ') ? parkingTitle(s, x.name) : x.name(s, 'place');
     return `<span translate="no">${esc(label)}</span>`;
   };
-  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0]), s: enN(i[1], 1), t: i[5] || '', d: distanceFrom(i, guide?.pager?.current?.origin ?? pos).toFixed(1) });
+  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0], false, i[1]), s: enN(i[1], 1), t: i[5] || '', d: distanceFrom(i, guide?.pager?.current?.origin ?? pos).toFixed(1) });
   let pendingTrails, disposeTrails;
   const trailText = (ko, en) => doc.documentElement?.lang === 'en' ? en : ko;
   const trailLabel = () => trailText('걷기와 자전거 코스', 'Walking and cycling routes');

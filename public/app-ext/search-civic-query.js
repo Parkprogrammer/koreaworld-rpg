@@ -27,3 +27,16 @@ export function civicKinds(q) {
   if (/^(?:보건(?:소|지소|진료소|기관)|(?:public )?health cent(?:er|re)|public health clinic)$/.test(text)) return ['health_center'];
   return [];
 }
+
+// Keep the GPS label intact for travel and history. In English, separate a
+// numbered lot from the town and translate its location hint independently.
+export function parkingTitle(name, translate) {
+  const part = text => translate(text, 'place').replace(/ \([^()]*[가-힣][^()]*\)$/, '');
+  const hint = /^(.+?)\s*\(([^()]+)\)$/.exec(name);
+  const main = (hint?.[1] || name).trim();
+  const number = /^(.*?)\s*제\s*(\d+)\s*공영주차장$/.exec(main);
+  const title = number
+    ? [number[1] && part(number[1]), 'Public Parking No. ' + number[2]].filter(Boolean).join(' ')
+    : part(main.replace(/(\S)공영주차장$/, '$1 공영주차장'));
+  return hint ? title + ' (' + part(hint[2]) + ')' : title;
+}
