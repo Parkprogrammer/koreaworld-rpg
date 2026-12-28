@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+/**
+ * fit-seoul-forest.mjs: ground of Seoul Forest (서울숲) as it lies, in the terrain tiles (runtime JS 0 B).
+ *
+ *   1. The family lawn (가족마당) is one level lawn. The elevation source had a wall of 5 m along its west side, a slope across it, a pit of 8 m
+ *      beside it and a slanting mirror pond. All of that is relaid as the smooth surface that joins the untouched ground round it (Laplace).
+ *      Heights inside are therefore ESTIMATES; the ground round it is the old source.
+ *   2. The mirror pond (거울연못) and the fountain square lie level in it. The pond is no longer a lake of 10 m squares: public/sights/seoulsup.js
+ *      lays its water, 53 by 8 m, inside the kerb.
+ *   3. What grows: the satellite's vegetation index (data/seoul-forest-canopy.json) tells woods from lawn. Closed woods -> 1, sown densely; open
+ *      trees -> 15, shaded lawn under single broad crowns; lawn -> 32, nothing sown. The lawns had been read as cropland (11) and the
+ *      trees stood evenly over woods and lawns. The woods keep about as many trees as the whole park had: places of single trees are ESTIMATES.
+ *   4. The fountain square is stone (6): no tree and no hedge stands on it.
+ *   5. The four round "ponds" of the Ttukdo Arisu water works are concrete settling tanks (public/nature/seoulsup.js draws them), not a lake.
+ *   Water, school yards, car parks and stone stay, and so does everything outside the park outline (seoul-park-boundaries.json).
+ *
+ * Outlines of lawn, pond, square and tanks: OpenStreetMap through Overture Maps 2026-12-16.0 (ODbL).
+ * Usage: node scripts/fit-seoul-forest.mjs [--check]. A second run changes nothing.
+ * Afterwards: node scripts/build-playgrounds.mjs --dir public/chunks
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { decodeTerrainTile, encodeTerrainTile } from '../src/chunk-format.js';
+
+const PUB = path.resolve(import.meta.dirname, '../public'), CHECK = process.argv.includes('--check');
+const json = p => JSON.parse(fs.readFileSync(path.join(PUB, p), 'utf8'));
+const { origin: O } = json('chunks/manifest.json'), SAT = json('../data/seoul-forest-canopy.json');
+export const POND = { x: 5562.3, z: 2468.1, yaw: -.326, a: 26.4, b: 3.95 }, SQUARE = [[5618.8, 2467.5], [5610.4, 2491.4], [5632.1, 2499], [5640.5, 2475]];
+export const TANKS = [[5203.8, 2586.7, 17.2], [5238.6, 2603.7, 17.2], [5187.5, 2686.1, 14.8], [5219, 2701.3, 14.8]];
+// resting places with benches and racks by the lake: nothing sown there
+const REST = [[5274, 2509, 21], [5305, 2463, 25]];
+// ground that is laid anew: the lawn with its surroundings up to the fountain square, and the yard of the tanks
+const RELAY = [[[5425, 2312], [5452, 2312], [5452, 2262], [5605, 2262], [5605, 2440], [5636, 2440], [5636, 2536], [5575, 2536], [5535, 2495], [5425, 2455]], [[5165, 2555], [5272, 2555], [5272, 2645], [5165, 2645]]];
+const WOOD = .83, OPEN = .66, GRASS = .45, KEEP = new Set([3, 4, 6, 14, 33]);
+const inRing = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
+const edge = (P, x, z) => { let d = Infinity; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[j], u = P[i][0] - a, v = P[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(a + u * t - x, b + v * t - z)); } return d; };
+const rings = json('data/seoul-park-boundaries.json').parks.find(p => p.id === 'seoul-forest').rings.map(r => r.map(([la, lo]) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz]));
+// 12 m in from the outline: the verge belongs to the roads round it (Gangbyeonbuk-ro and the river side have their own steps)
+const inPark = (x, z) => rings.some(r => inRing(r, x, z) && edge(r, x, z) > 12);
+const onPond = (x, z) => { const c = Math.cos(POND.yaw), s = Math.sin(POND.yaw), u = (x - POND.x) * c - (z - POND.z) * s, v = (x - POND.x) * s + (z - POND.z) * c; return Math.abs(u) < POND.a && Math.abs(v) < POND.b; };
+const at = (rows, x, z) => rows[Math.round((z - SAT.z0) / SAT.cell)]?.charCodeAt(Math.round((x - SAT.x0) / SAT.cell));
+const ndvi = (x, z) => (at(SAT.ndvi, x, z) - 35) / 60, tree = (x, z) => at(SAT.tree, x, z) === 49;
+
+const tiles = ['4_1', '4_2', '4_3', '5_1', '5_2', '5_3'].map(k => { const f = path.join(PUB, `chunks/height_${k}.bin`), raw = fs.readFileSync(f), [tx, tz] = k.split('_').map(Number); return { k, tx, tz, f, raw, d: decodeTerrainTile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)) }; });
+// one grid over the park. A point lies in several tiles (halo): they are written alike
+const H = new Map(), C = new Map(), key = (x, z) => x + ',' + z;
+for (const { d } of tiles) for (let q = 0; q < d.n * d.n; q++) { const k = key(d.x0 + q % d.n * d.cell, d.z0 + Math.floor(q / d.n) * d.cell); if (!H.has(k)) { H.set(k, d.heights[q]); C.set(k, d.cover[q]); } }
+const pts = [...H.keys()].map(k => k.split(',').map(Number)).filter(([x, z]) => x >= 4650 && x <= 5840 && z >= 1690 && z <= 3160);
+
+// The pond and the fountain square lie level (their heights are ESTIMATES between the ground on either side); the rest of the ground passes smoothly between them.
+const plate = (x, z) => { const c = Math.cos(POND.yaw), s = Math.sin(POND.yaw), u = (x - POND.x) * c - (z - POND.z) * s, v = (x - POND.x) * s + (z - POND.z) * c; if (Math.abs(u) < POND.a + 9 && Math.abs(v) < POND.b + 11) return 13.2; return inRing(SQUARE, x, z) || edge(SQUARE, x, z) < 10 ? 13.6 : 0; };
+for (const [x, z] of pts) { const y = inRing(RELAY[0], x, z) && plate(x, z); if (y) H.set(key(x, z), y); if (onPond(x, z) || y === 13.2 && C.get(key(x, z)) === 3) C.set(key(x, z), 2); }
+for (const P of RELAY) {
+  const free = pts.filter(([x, z]) => inRing(P, x, z) && !(P === RELAY[0] && plate(x, z))), Q = new Map(free.map(p => [key(...p), 14]));
+  const get = (x, z) => Q.get(key(x, z)) ?? H.get(key(x, z));
+  for (let i = 0; i < 6000; i++) { let most = 0; for (const [x, z] of free) { const k = key(x, z), was = Q.get(k), y = was + 1.8 * ((get(x - 10, z) + get(x + 10, z) + get(x, z - 10) + get(x, z + 10)) / 4 - was); Q.set(k, y); most = Math.max(most, Math.abs(y - was)); } if (most < 1e-5) break; }
+  for (const [k, y] of Q) H.set(k, Math.round(y * 10) / 10);
+}
+const count = {};
+for (const [x, z] of pts) {
+  const k = key(x, z), was = C.get(k); let c = was;
+  if (TANKS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 6)) c = 0;
+  else if (!inPark(x, z) || KEEP.has(was) || was > 15 && was < 32) continue;
+  else if (inRing(SQUARE, x, z) || edge(SQUARE, x, z) < 4 || onPond(x, z)) c = 6;
+  else if (REST.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) c = 32;
+  else { const v = ndvi(x, z); if (v >= WOOD && tree(x, z)) c = 1; else if (v >= OPEN && tree(x, z)) c = 15; else if (v >= GRASS) c = 32; else if (was) c = v < .3 ? 0 : 32; }
+  if (c !== was) { C.set(k, c); const n = was + '>' + c; count[n] = (count[n] || 0) + 1; }
+}
+let dirty = 0;
+for (const { k, tx, tz, f, raw, d } of tiles) {
+  const heights = d.heights.slice(), cover = d.cover.slice(); let n = 0;
+  for (let q = 0; q < d.n * d.n; q++) { const p = key(d.x0 + q % d.n * d.cell, d.z0 + Math.floor(q / d.n) * d.cell); if (Math.abs(heights[q] - H.get(p)) > .04) { heights[q] = H.get(p); n++; } if (cover[q] !== C.get(p)) { cover[q] = C.get(p); n++; } }
+  const next = Buffer.from(encodeTerrainTile({ ...d, tx, tz, heights, cover })); if (!n || next.equals(raw)) continue;
+  dirty++; console.log(`[fit-seoul-forest] height_${k}: ${n} values`); if (!CHECK) fs.writeFileSync(f, next);
+}
+// the few baked props on relaid ground stand on it again (rows [slot, x, y, z, ...]; the sign and the drinking fountain keep their own offset of 0)
+const ground = (x, z) => { const i = Math.floor(x / 10) * 10, j = Math.floor(z / 10) * 10, u = (x - i) / 10, v = (z - j) / 10, h = (a, b) => H.get(key(a, b)); return u + v <= 1 ? h(i, j) + (h(i + 10, j) - h(i, j)) * u + (h(i, j + 10) - h(i, j)) * v : h(i + 10, j + 10) + (h(i, j + 10) - h(i + 10, j + 10)) * (1 - u) + (h(i + 10, j) - h(i + 10, j + 10)) * (1 - v); };
+for (const name of ['bake.json', 'bake_5_2.json']) {
+  const f = path.join(PUB, 'chunks', name), was = fs.readFileSync(f, 'utf8'); let n = 0;
+  const next = was.replace(/\[(\d+),(5[45]\d\d(?:\.\d+)?),(-?[\d.]+),(2[2-5]\d\d(?:\.\d+)?)/g, (m, slot, x, y, z) => { if (!RELAY.some(P => inRing(P, +x, +z))) return m; const to = Math.round(ground(+x, +z) * 10) / 10; if (Math.abs(to - y) < .05) return m; n++; return `[${slot},${x},${to},${z}`; });
+  if (n) { dirty++; console.log(`[fit-seoul-forest] ${name}: ${n} props`); if (!CHECK) fs.writeFileSync(f, next); }
+}
+console.log('[fit-seoul-forest]', dirty ? JSON.stringify(count) : 'nothing to change'); if (CHECK && dirty) process.exit(1);
