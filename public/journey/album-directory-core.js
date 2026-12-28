@@ -67,9 +67,21 @@ function joined(text, term, district, start, end, site) {
 
 function albumTerm(term) {
   const partial = /[ᄀ-ᄒ]/.test(term), latin = /[a-z]/.test(term);
+  // One bounded, literal character class per initial. No user-provided
+  // operators, groups or quantifiers enter the expression.
+  const syllables = partial && term.length <= 100 && /^[가-힣ᄀ-ᄒ]+$/.test(term)
+    ? new RegExp(term.slice(0, 2).replace(/[ᄀ-ᄒ]/g, c => {
+      const start = 0xac00 + (c.charCodeAt(0) - 0x1100) * 588;
+      return '[' + c + String.fromCharCode(start) + '-' + String.fromCharCode(start + 587) + ']';
+    })) : null;
   return (row, en) => {
     const text = row.search;
-    if (text.includes(term)) return true;
+    // Joined names also start with at least two consecutive characters.
+    // Reject rows missing that prefix before checking district boundaries.
+    if (syllables) {
+      if (!syllables.test(text)) return false;
+      if (term.length <= 2) return true;
+    } else if (text.includes(term)) return true;
     if (latin) return albumEnglish(row, en).search.includes(term);
     if (partial) {
       for (let i = 0; i <= text.length - term.length; i++) {
@@ -80,7 +92,7 @@ function albumTerm(term) {
     // Do not join arbitrary fragments across the city/name separator.
     if (term.length < 3) return false;
     const district = row.city === row.province ? 0 : row.province.length;
-    if (!partial && term[0] !== text[0] && term[0] !== text[district]) return false;
+    if (!matchAt(text, 0, term, 0, 1) && !matchAt(text, district, term, 0, 1)) return false;
     const split = text.indexOf('|');
     if (joined(text, term, district, district, split, split + 1) ||
         (district && joined(text, term, district, 0, split, split + 1))) return true;

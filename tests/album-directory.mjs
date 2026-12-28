@@ -51,6 +51,10 @@ assert.deepEqual(stamped.map(lastPhotoDate), ['2026-12-13', '2026-12-12']);
 assert.deepEqual(stamped.map(row => row.metro), [false, true]);
 assert.equal(find({ status: 'yes', radius: 1, province: list[0].province }).length, 1);
 assert.ok(find({ query: '경 주' }).length);
+// Initials mixed with punctuation remain literal input, not a pattern.
+for (const query of ['ㄱ.*ㄷ', 'ㄱ[', 'ㄱ|ㄹ', 'ㄱ'.repeat(101)]) {
+  assert.deepEqual(find({query}), [], query);
+}
 assert.ok(list.every(row => !row.english));
 // A player can paste the district and label together or type initials
 // without translating or storing another copy of the catalogue.
