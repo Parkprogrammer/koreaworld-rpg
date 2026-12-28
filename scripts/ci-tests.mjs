@@ -948,6 +948,7 @@ const owners = [
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
   [/^(?:public\/journey\/museum-directory|scripts\/journey\/museum-bake\.mjs$)/,
     ['museum-directory']],
+  [/^(?:public\/journey\/crops\/|public\/data\/country\/(?:towns|crop-trail)\.json|scripts\/regional-services\/(?:crop-|town-services\.mjs)|data\/places\/(?:crop-|regional-areas|regional-town-parts))/, ['crop-trail', 'crop-trail-ui']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
   [/^public\/(?:journey\/(?:regional\/|islands\/network\.js|rural\/places\.js)|data\/trails\/catalog\.json)/, ['regional-outings']],
