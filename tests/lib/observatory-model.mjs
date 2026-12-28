@@ -1,4 +1,5 @@
 // The model of an observatory as three meshes, straight from its GLB: what the landmark manager puts into the near group.
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -8,7 +9,7 @@ await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 
 export async function readModel(id) {
-  const doc = await io.read(new URL(`../../public/models/heroes/${id}.glb`, import.meta.url).pathname);
+  const doc = await io.read(fileURLToPath(new URL(`../../public/models/heroes/${id}.glb`, import.meta.url)));
   const group = new THREE.Group();
   doc.getRoot().listScenes()[0].traverse(node => {
     for (const p of node.getMesh()?.listPrimitives() || []) {
