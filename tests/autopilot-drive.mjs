@@ -752,6 +752,12 @@ try {
   for (const r of rows) {
     assert.equal(r.errs, 0, `${r.name}: traffic update threw while on autopilot`);
     assert.ok(r.offPct <= 1.5, `${r.name}: ${r.offPct}% of samples with a corner off the carriageway`);
+    // Starting here alone misses the sedan at the bend. The first three
+    // trips leave traffic that used to stall the fourth 2.35 km short.
+    if (r.name === '광화문' && trips[3]?.[0] === r.name) {
+      assert.ok(r.arrived, `Gwanghwamun: stalled ${r.goalM} m short after ${r.sec} s`);
+      assert.equal(r.hits, 0, 'Gwanghwamun turning traffic');
+    }
     // The ten-trip replay reaches Sadang after nine other traffic streams.
     // A stand-off at the 3-to-2 lane transition used to pass the aggregate
     // arrival threshold while still 962 m short of the destination.
