@@ -5,6 +5,7 @@ import * as T from '../src/three-ns.js';
 import {cruisePose,circuitSeconds} from '../public/hanriver/yeouido-cruise.js';
 import {heightAt} from '../scripts/bake-props.mjs';
 import cells from '../public/hanriver/yeouido-grid-data.js';
+import {local as mulbitLocal} from '../public/nature/mulbit.js';
 import {tileHeight,buildGrid} from '../public/hanriver/yeouido-grid.js';
 import {createYeouidoVisit,nearYeouido} from '../public/hanriver/han-water.js';
 import {createYeouido,prepareYeouido} from '../public/hanriver/yeouido.js';
@@ -59,6 +60,23 @@ for(const [i,line] of survey.entries()){
 }
 assert.equal(adjacent,5);
 const fixtures=cells.flatMap(c=>c[4]);
+// Surveyed trunks and poles are separate from the park's generated trees.
+// Keep the stair rails (26) and the trees just beyond the upper landing.
+{
+  let rails=0,trees=0;
+  for(const [i,j,,,marks] of cells)for(const [k,u,v] of marks){
+    const x=i*50+u/100,z=j*50+v/100,[s,w]=mulbitLocal(x,z);
+    if(s < -50||s > -12||Math.abs(w)>24)continue;
+    if(k===26)rails++;
+    if(k===1)trees++;
+    if(![1,2,23,28,29].includes(k))continue;
+    const side=12.25+(-22-s)/4;
+    const tread=s>=-22?w>=-20.5&&w<=19.5:
+      s>=-44&&((w>=12&&w<=20)||(w>=side&&w<=side+5));
+    assert(!tread,'blocked Mulbit step at '+[x,z]);
+  }
+  assert(rails>0&&trees>0);
+}
 assert.equal(fixtures.filter(([k])=>k===17).length,1);
 for(const k of [4,5,6,7,8,9,10,15,16,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34])assert(fixtures.some(([kind])=>kind===k));
 for(const mark of fixtures.filter(([kind])=>kind===26)){
