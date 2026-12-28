@@ -13,6 +13,7 @@ import { venues } from './venues.mjs';
 import { leisure } from './leisure.mjs';
 import { collectLandmarks } from './shop-landmarks.mjs';
 import { fuelSigns } from './fuel-signs.mjs';
+import { grocers } from './grocers.mjs';
 import { mills } from './mills.mjs';
 import { regionalSigns } from './signs.mjs';
 import { community } from './community.mjs';
@@ -20,10 +21,14 @@ import { schools } from './schools.mjs';
 import { transit } from './transit.mjs';
 import { townServices } from './town-services.mjs';
 import { hamlets } from './hamlets.mjs';
+import { attachShoreStarts } from './attach-shore.mjs';
+import { attachGateStarts } from './gate-starts.mjs';
+import { landingRanges } from './landing-ranges.mjs';
 import { attachIslandStarts } from './island-starts.mjs';
 import { venueLeaves } from './venue-partition.mjs';
 import { localLeaves } from './local-partition.mjs';
-import { nameLeaves, spatialLeaves } from './partition.mjs';
+import { initialKey } from '../../public/app-ext/regional/indexing.js';
+import { nameLeaves, spatialLeaves, sortedLeaves } from './partition.mjs';
 
 const check = process.argv.includes('--check');
 const root = new URL('../../public/', import.meta.url);
@@ -64,11 +69,12 @@ const directory = districtDirectory(areas.names);
 const groups = new Map();
 const sources = {};
 const seen = new Set();
-const millCandidates = [], fuelCandidates = [];
-const shops = () => community(collectLandmarks(regionalSigns(), millCandidates, fuelCandidates));
+const millCandidates = [], fuelCandidates = [], groceryCandidates = [];
+const shops = () => community(collectLandmarks(regionalSigns(), millCandidates, fuelCandidates, groceryCandidates));
 for (const provider of [nature, culture, schools, shops, transit, portal, attractions, outdoors, stations,
   () => monuments(areas), townServices, () => hamlets(groups), () => mills(millCandidates, groups),
-  () => fuelSigns(fuelCandidates, groups), () => leisure(groups, areas), () => venues(groups, areas)]) {
+  () => fuelSigns(fuelCandidates, groups), () => leisure(groups, areas), () => venues(groups, areas),
+  () => grocers(groceryCandidates, groups)]) {
   for await (const { name, x, z, kind, source } of provider()) {
     if (!Number.isFinite(x) || !Number.isFinite(z) || !/^[a-z]+$/.test(kind) ||
         !name || name.length > 100 || /[<>\p{Cc}\p{Cf}]/u.test(name)) throw Error('Invalid ' + kind + ': ' + name);
@@ -98,6 +104,8 @@ function index(partition, kind) {
 }
 
 attachIslandStarts(groups.get('island'));
+attachShoreStarts(groups);
+attachGateStarts(groups.get('hamlet'), areas);
 const nearby = {};
 for (const [kind, rows] of groups) {
   const local = ['bus', 'school', 'clinic', 'pharmacy', 'restroom'].includes(kind);
@@ -108,8 +116,16 @@ for (const [kind, rows] of groups) {
 const all = [...groups.values()].flat();
 const ko = index(emit => nameLeaves(all, false, emit));
 const en = index(emit => nameLeaves(all, true, emit));
-const catalog = encode({ version: 1, nearby, ko, en, sources, areas: areas.names, districts: directory.finish(page) });
+const directoryRows = directory.finish(page);
+const catalog = encode({ version: 1, nearby, ko, en, sources, areas: areas.names, districts: directoryRows,
+  landings: landingRanges(groups) });
 if (Buffer.byteLength(catalog) > 65536) throw Error('Regional catalog exceeds 64 KiB: ' + Buffer.byteLength(catalog));
+// No nearby boxes or Latin ranges transfer for consonant searches.
+const initials = index(emit => sortedLeaves(all, initialKey, emit));
+const districts = directoryRows.map(([province]) => [province]);
+const alternate = encode({ version: 1, initials, sources, areas: areas.names, districts });
+if (Buffer.byteLength(alternate) > 32768) throw Error('Initial index exceeds 32 KiB');
+save(new URL('app-ext/regional-initials.json', root), alternate);
 save(manifest, catalog);
 if (check && stale.size) throw Error('Unreferenced regional pages');
 for (const file of stale) unlinkSync(new URL(file, pages));

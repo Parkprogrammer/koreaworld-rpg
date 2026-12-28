@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import * as P from '../public/online/place.js';
 import { GEAR, gearCode, readGear, ease, hold, held } from '../public/online/gear.js';
 import { createGear } from '../public/online/gear-shapes.js';
+import { boomCode, boomFrom, crewAt } from '../public/visit/east/sail/build.js';
 import * as SKI from '../public/visit/east/ski/plan.js';
 
 // ---- the number ----
@@ -34,6 +35,9 @@ assert.ok(P.BODY.length < 256); assert.ok(!P.unpack(P.packBody({ do: P.BODY.at(-
 // every ride of a sight says what the others see
 for (const d of readdirSync('public/visit/east', { withFileTypes: true })) if (d.isDirectory()) for (const m of readFileSync(`public/visit/east/${d.name}/index.js`, 'utf8').matchAll(/startRide\(S, \{([\s\S]{0,120})/g)) assert.ok(/gear|doing: 'rod'/.test(m[1]), `${d.name}: ride without gear`);
 
+for (let a = -84; a <= 84; a++) assert.ok(Math.abs(boomFrom(boomCode(a)) - a) <= 6.01, 'the boom to 6 degrees'); assert.equal(boomFrom(boomCode(0)), 0);
+{ const v = P.unpack(P.packGear({ do: 'hands_lap', gear: { is: 'dinghy', lean: .4, down: boomCode(-48) } })); assert.ok(Math.abs(boomFrom(v.arg.down) + 48) < 1e-9); }
+
 // ---- the shapes ----
 const gear = createGear({ THREE, heightAt: (x, z) => -.3 * z }), wait = () => new Promise(r => setTimeout(r, 0)); let most = 0;
 for (const g of GEAR.slice(1)) {
@@ -48,6 +52,11 @@ for (const g of GEAR.slice(1)) {
     e.act.do = move; e.gearArg = { lean: 0 }; gear.step(e, .05, false); gear.draw(e);
     assert.ok(Math.abs(Math.hypot(bones[12], bones[14]) - (move === 'tread' ? 1.8 : 0)) < 1e-5, move + ': the board stays centred until a fall');
   }
+  // The horse trots at the speed it is seen at and carries the rider; the crew of the dinghy sits across from the boom, on the hull.
+  if (g.is === 'horse') { e.vx = 3 * Math.sin(.4); e.vz = 3 * Math.cos(.4); for (let i = 0; i < 60; i++) { gear.step(e, .05, false); gear.draw(e); }
+    assert.equal(e.gear.gait.gait, 1); assert.ok(Math.abs(e.gearArg.saddle - 1.19) < .05); assert.ok(Math.abs(Math.hypot(bones[12], bones[14]) - .36) < 1e-5); assert.ok(bones[14] > 0, 'its middle is ahead of the rider'); }
+  if (g.is === 'dinghy') for (const side of [-1, 1]) { e.gearArg = { lean: side * .3, down: boomCode(side * 40) }; for (let i = 0; i < 80; i++) { gear.step(e, .05, false); gear.draw(e); }
+    const at = crewAt(e.yaw, side * .3, -side, false, {}); for (const [k, n] of [['x', 12], ['y', 13], ['z', 14]]) assert.ok(Math.abs(bones[n] + at[k]) < 1e-3, 'the crew sits in the hull'); }
   gear.step(e, .05, true); assert.equal(e.gear.R.mesh.visible, false, 'hidden while the sight draws it'); gear.off(e); assert.equal(e.root.children.length, 0); assert.equal(e.gear, null);
 }
 assert.ok(most < 6000, 'triangles ' + most);

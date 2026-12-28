@@ -53,10 +53,17 @@ export function spatialLeaves(rows, emit, radius = 0) {
 }
 
 export function nameLeaves(rows, latin, emit) {
+  return sortedLeaves(rows, name => {
+    const key = compact(latin ? romanizeKo(name) : name);
+    return latin || /[가-힣]/.test(key) ? key : '';
+  }, emit);
+}
+
+export function sortedLeaves(rows, project, emit) {
   const pairs = [];
   for (const row of rows) {
-    const key = compact(latin ? romanizeKo(row[0]) : row[0]);
-    if (!key || (!latin && !/[가-힣]/.test(key))) continue;
+    const key = project(row[0]);
+    if (!key) continue;
     pairs.push({ key, row });
   }
   pairs.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);

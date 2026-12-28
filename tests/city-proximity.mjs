@@ -23,7 +23,15 @@ function linear(x, z) {
     if (p.rM === 2000 && d >= p.rM ** 2) continue;
     if (d < min) { min = d; winner = p; }
   }
-  return winner && min < winner.rM ** 2 ? winner.c : null;
+  if (winner && min < winner.rM ** 2) return winner.c;
+  // Only unassigned positions can use the rural office fallback.
+  const a = CITY_DATA.townships;
+  for (let i = 0; i < a.length; i += 2) {
+    const u = Math.floor(a[i + 1] / 256), v = Math.floor(a[i] / 16);
+    const radius = (a[i] - 16 * v) * 100;
+    if ((v - z) ** 2 + (u - x) ** 2 < radius ** 2) return core.cities[a[i + 1] - 256 * u];
+  }
+  return null;
 }
 
 let checks = 0;
