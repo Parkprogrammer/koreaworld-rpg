@@ -18,6 +18,12 @@ const plan = (files, tests, read = readTest, manifests) => buildPlan(files, test
 
 assert.ok(plan(['public/coast/sihwa.js'], ['coast-live.mjs'], () => '').selected.has('coast-live.mjs'));
 
+for (const path of ['public/journey/metro-data.js', 'public/props-ext/regional-metro.json']) {
+  const name = 'metro-exit-doors.mjs';
+  // Keep the real suite, including the scene cost check for props-ext. Hide direct imports only.
+  assert.ok(plan([path], undefined, () => '').selected.has(name), path);
+}
+
 for (const path of ['src/environment.js', 'src/tree-distance.js', 'src/camera.js', 'src/renderer.js', 'scripts/vite-glsl-minify.mjs', 'src/shaders/fog.frag', 'public/app-ext/street-ao.js', 'public/app-ext/skyline-light.js']) {
   assert.deepEqual(browserChecks([path]), { render: true, flight: false }, path);
 }
