@@ -3,6 +3,7 @@
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { townHalls } from '../scripts/journey/heritage.mjs';
+import { nationalStops } from '../scripts/bus/lib.mjs';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
@@ -50,8 +51,15 @@ for (const c of CITY_DATA.cities) {
           'district register ' + c.id);
         const unit = units.find(u => u.short.slice(0, 2) + ' ' + u.name === c.id);
         assert.ok(unit, 'municipality ' + c.id);
-        const point = townHalls.get(c.id)?.slice(1) ?? [unit.lat, unit.lon];
-        assert.deepEqual([c.lat, c.lon], point, 'arrival point ' + c.id);
+        if (c.regions[0][2] === 2) {
+          assert.ok(ATLAS.places.some(([, id]) => id === c.id), 'named landmark in ' + c.id);
+          const names = [unit.name + '청', c.name + '터미널', c.name + '시외버스터미널'];
+          assert.ok(nationalStops().some(s => names.includes(s.name) &&
+            Math.hypot((s.lat - c.lat) * O.kz, (s.lon - c.lon) * O.kx) < 155), 'named stop in ' + c.id);
+        } else {
+          const point = townHalls.get(c.id)?.slice(1) ?? [unit.lat, unit.lon];
+          assert.deepEqual([c.lat, c.lon], point, 'arrival point ' + c.id);
+        }
       }
       for (const w of wrong) assert.notEqual(w, a);
     } else if (q.kind === 'pop') {

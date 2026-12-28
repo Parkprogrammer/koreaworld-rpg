@@ -3,23 +3,16 @@
 // trip: 역에서 출발하면 직행 또는 환승 한 번. 역 밖에서는 기존 직행 노선 추정만 적용.
 // stamp(x, z): 역 250 m 안에 처음 오면 그 역 도장, 노선 완성, 전체 완성
 import { planRailTrip } from './rail-route.js';
+import { eachRailPoint } from './rail-points.js';
 export const ARRIVE_R = 800, STAMP_R = 250, JUMP_M = 15e3, FROM_MAX = 40e3;
 
 export function createRailCore(data, toXZ, saved) {
   if (!saved.rail || typeof saved.rail !== 'object' || Array.isArray(saved.rail)) saved.rail = {};
   const S = saved.rail;
-  // Sparse triples: station index + latitude and longitude offsets in
-  // microdegrees. No station geometry or extra index in the polling loop.
-  const exits = data.exits;
-  let cursor = 0;
-  const stations = data.stations.map(([name, la, lo], i) => {
-    if (exits?.[cursor] === i) {
-      la += exits[cursor + 1] / 1e6;
-      lo += exits[cursor + 2] / 1e6;
-      cursor += 3;
-    }
+  const stations = new Array(data.stations.length);
+  eachRailPoint(data, (name, la, lo, i) => {
     const [x, z] = toXZ(la, lo);
-    return { i, name, x, z, lines: [] };
+    stations[i] = { i, name, x, z, lines: [] };
   });
   const lines = data.lines.map(([id, name, st, seconds]) => ({ id, name, seconds, st: st.map(i => stations[i]) }));
   for (const l of lines) for (const s of l.st) s.lines.push(l);

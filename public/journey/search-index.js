@@ -6,6 +6,7 @@ import { CITY_DATA } from './city-data.js';
 import { FOOD_DATA } from './food-data.js';
 import { PHOTO_DATA } from './photo-data.js';
 import { RAIL_DATA } from './rail-data.js';
+import { eachRailPoint } from './rail-points.js';
 
 const CAT = { s: 's', r: 's', p: 'p', l: 'l', a: 'l', m: 'l', f: 'l', v: 'p', h: 'p', c: 'p' };
 
@@ -32,15 +33,7 @@ export function journeyRows(toXZ) {
   for (const c of CITY_DATA.cities) for (const [n, k, la, lo] of c.spots) row(n, `${c.id} 🎫 도시 도장`, k, la, lo);
   const lines = RAIL_DATA.stations.map(() => []);
   for (const [, ln, st] of RAIL_DATA.lines) for (const i of st) if (!lines[i].includes(ln)) lines[i].push(ln);
-  // Use the same sparse station entrance offsets as the travel stamp.
-  const exits = RAIL_DATA.exits;
-  let cursor = 0;
-  RAIL_DATA.stations.forEach(([n, la, lo], i) => {
-    if (exits?.[cursor] === i) {
-      la += exits[cursor + 1] / 1e6;
-      lo += exits[cursor + 2] / 1e6;
-      cursor += 3;
-    }
+  eachRailPoint(RAIL_DATA, (n, la, lo, i) => {
     const label = /역$/.test(n) ? n : n + '역';
     const r = rows.get(label), subtitle = `🚄 ${lines[i].join(', ')}`;
     if (!r) return row(label, subtitle, 's', la, lo);

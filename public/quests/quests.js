@@ -603,7 +603,22 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         // 도시 퀴즈 기록(꺼 두었으면 다시 켜기)
         // 정상 전망: 높은 곳에서 직접 둘러보기 도장
         // 시티 투어 버스: 도시를 골라 출발하면 미니맵 고리와 다음 정류장 목적지
-        if (cd.tourCard) { const v = cd.tourCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
+        if (cd.tourCard) {
+          // Keep the journey open for province changes. Replace only this card.
+          function showTours(previous) {
+            const v = cd.tourCard(P.x, P.z);
+            const card = addCard(v.got, v.title, v.desc, v.btns.map(([b, f, browse]) => [b, () => {
+              if (!browse) { toggle(false); f(); return; }
+              f();
+              showTours(card);
+            }]));
+            if (previous) {
+              previous.replaceWith(card);
+              card.scrollIntoView?.({ block: 'nearest' });
+            }
+          }
+          showTours();
+        }
         // 역 수집가: 지방 도시철도 역 출입구에 걸어서 들러 노선 배지
         // 해돋이, 해넘이 도장: 바닷가에서 시간대를 맞추고 해 쪽을 바라보기
         // 숨은 명소 핀: 광역시마다 지나치기 쉬운 것
@@ -654,7 +669,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
           addCard(c.got, c.title, c.desc, actions.map(([b, f]) => [b, () => { toggle(false); f(); }]), `<small>${c.blurb}</small>`);
         }
         // Materialize a single page. Freeze the order while this modal is open.
-        const cities = cd.cards(P.x, P.z);
+        const cities = cd.cards(P.x, P.z, true);
         const appendCities = start => {
           if (tok !== cityTok || tab !== CTAB || !open) return;
           const end = Math.min(cities.length, start + 18);
