@@ -9,7 +9,7 @@ export function* portalShape(S, { mouth: [w, h], mine }) {
   const deep = 5, a = w / 2, rock = mine ? CONCRETE : STONE;
   // the opening: an arch of dark rings that runs into the crag
   const arch = (r, z) => Array.from({ length: 13 }, (_, i) => { const t = PI * i / 12, c = cos(t), v = sin(t); return [r * a * Math.sign(c) * Math.abs(c) ** .7, max(0, h * r * v ** .75), z]; });
-  const A = arch(1, 0), B = arch(.8, -deep), O = arch(1.35, .15);
+  const A = arch(1, 0), B = arch(.8, -deep), O = arch(1.75, .15);
   for (let i = 0; i < 12; i++) {
     S.quad(A[i], A[i + 1], B[i + 1], B[i], DARK);
     S.quad(O[i], O[i + 1], A[i + 1], A[i], rock);
