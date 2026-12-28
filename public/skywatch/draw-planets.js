@@ -1,6 +1,6 @@
 // Planets in the eyepiece: disc with its phase and dark edge, belts of Jupiter and its four moons, Saturn in its ring. ESTIMATED: colours, belts by eye.
 import { RAD } from './almanac.js';
-import { RADII, RINGS, discOf, jupiterMoons, seconds } from './planets.js';
+import { RINGS, discOf, jupiterMoons, seconds } from './planets.js';
 
 const { sin, cos, sqrt, abs, max, hypot } = Math;
 const HUE = { '수성': [.86, .8, .74], '금성': [1, .97, .86], '화성': [1, .6, .36], '목성': [1, .92, .78], '토성': [1, .9, .66] };
@@ -65,5 +65,3 @@ export function* drawPlanet(F, p, toSun, at) {
     }
   }
 }
-/** Kilometres across the equator */
-export const wide = name => RADII[name][0] * 2;

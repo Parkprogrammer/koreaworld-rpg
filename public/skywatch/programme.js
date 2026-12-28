@@ -1,7 +1,7 @@
 // The evening at an observatory: whether the dome is open, and what the telescope is turned to. Domes open once the Sun is 6 degrees down on a clear night and shut in
 //   rain, snow, haze, wind and cloud; public houses keep to their hours, research goes on till dawn. Everything is worked out from the clock of the game, so that
 //   all players find the same telescope at the same thing. ESTIMATED: limits of cloud and wind, twenty minutes for each target, 22 h for groups.
-import { extinct, planetsAt } from '../lib/star-sky.js';
+import { planetsAt } from '../lib/star-sky.js';
 import { lowered, moonAt, place, sunAt } from './almanac.js';
 import { BRIGHT, SHOWPIECES } from './catalog.js';
 import { darkness, stands } from './seeing.js';
@@ -55,5 +55,3 @@ const RANK = ['토성', '목성', '화성', '금성', '수성'];
 
 /** What the staff show at this time of the night when nobody asks for anything else */
 export const turnOf = (list, t) => (list.length ? list[Math.floor(t / TURN) % Math.min(list.length, 5)] : null);
-/** Loss of light in the air at that height, in magnitudes */
-export const dimmed = o => extinct(o.alt);

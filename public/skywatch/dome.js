@@ -42,12 +42,12 @@ export function* buildDome(THREE, T, bones, { r, mm }, skin) {
   const [shell, shutter] = bones;
   const w = slitOf(r, mm);
   const tones = [linear(skin), linear(shade(skin, .95))];
-  const dark = linear(0x4b4644);
+  const dark = linear(0x54403c);
   const panels = i => tones[i >> 1 & 1];
   const inside = () => dark;
   for (const side of [-1, 1]) {
     patch(T, shell, r, side * w, side * r * .9999, 0, PI, 8, 18, panels);
-    T.lit = .1; // red lamps burn inside at night, dim enough for the eyes
+    T.lit = .5; // red lamps burn inside at night, dim enough for the eyes
     patch(T, shell, r - .07, side * w, side * (r - .08), 0, PI, 4, 10, inside, true);
     T.lit = 0;
     yield;

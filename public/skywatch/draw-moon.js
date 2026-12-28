@@ -4,7 +4,7 @@
 import { RAD } from './almanac.js';
 import { cloud, noise, seeded } from './field.js';
 
-const { sin, cos, sqrt, atan2, asin, max, min, abs, exp, hypot } = Math;
+const { sin, cos, sqrt, atan2, asin, max, min, exp, hypot } = Math;
 const KM = 1737.4;
 const EARTHLIGHT = [.0012, .0013, .0018]; // on the dark side
 // latitude, longitude, km across, squeezed from north to south, darkness
