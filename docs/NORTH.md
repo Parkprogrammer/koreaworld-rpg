@@ -921,6 +921,20 @@ Search **Bipa Sightseeing Pier** to arrive north of the causeway. Follow the gre
 
 [사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#bipa-pier)
 
+### 신의주 / Sinuiju
+
+**신의주 무수식료상점**을 검색해 파란 ‘무수’ 글자 아래로 가 보자. 비나 눈이 오지 않는 오전 8시부터 오후 6시 전까지 손수레 곁에 세 사람이 서 있다. 겨울에는 두툼한 옷을 입는다. 상점 문과 수레 사이로 통행할 수 있다. [2008년 거리 사진과 추정 위치](NORTH_PHOTOS.md#sinuiju-musu)
+
+**신의주 위화도 하단동 상가**에서는 강변 난간을 따라 걷다가 양복점 위층을 올려다보자. 따뜻하고 비가 오지 않는 날 오전 8시부터 오후 4시 전까지 주민이 창을 닦는다. 발코니에 널린 빨래는 오후 6시에 걷힌다. [2025년 여름에 강 건너에서 본 상가](NORTH_PHOTOS.md#sinuiju-hadan)
+
+**신의주 위화도 온실농장**에서는 파란 상자 옆의 열린 미닫이문으로 들어갈 수 있다. 가까운 세 칸은 재배대 사이까지 걸어갈 수 있다. 잎이 나 있는 계절에 비가 오지 않으면 오전 8시부터 오후 5시 전까지 파란 모자를 쓴 주민이 상자 앞에서 오이를 살핀다. 밖으로 나와 가로수가 있는 큰길을 건너면 북쪽은 높은 벽이고 남쪽은 지붕이 낮게 휘어진 온실들이 줄지어 있다. [온실의 방향과 작물 사진](NORTH_PHOTOS.md#sinuiju-wihwa)
+
+Search for **Musu Food Store, Sinuiju**. Walk between the carts and the shop door. Three people wait outside from 8 am to 6 pm in dry weather, wearing thicker clothes in winter. The shop location is approximate.
+
+At **Hadan Shops, Wihwa Island**, follow the railing and look up above the tailor. In the warmer months a resident washes a window from 8 am to 4 pm on dry days. The washing on the balcony comes in at 6 pm.
+
+At **Wihwa Greenhouses, Sinuiju**, pass the blue crates and walk through the sliding doors. You can explore three spans on foot. In dry weather outside winter, a worker in a blue cap checks the cucumbers by the crates from 8 am to 5 pm. Cross the main lane outside to find the long solar houses with high north walls and a low curve to the south.
+
 ### 삼지연 청봉거리 / Chongbong Street, Samjiyon
 
 **삼지연 청봉거리**를 검색하면 다리 동쪽 보도에 선다. 동쪽을 보고 왼편을 올려다보면 짙은 창 사이로 층마다 흰 띠가 보이고 그 위를 큰 곡선이 가로지른다. 가까운 10층 집에는 두 줄의 창 위로 작은 아치가 있다. 길 건너 13층 집에는 나란히 선 발코니가 있다.
