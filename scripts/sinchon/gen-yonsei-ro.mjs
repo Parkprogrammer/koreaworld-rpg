@@ -14,6 +14,7 @@ const { sin, cos, PI, min, max, hypot, round, abs, sqrt, atan2 } = Math;
 export const ID = 'sinchon-yonsei-ro', NAME = '신촌 연세로 건물', TITLE = 'Buildings on Yonsei-ro, Sinchon';
 const X = -3660, Z = 940, Y = heightAt(X, Z), CHECK = process.argv.includes('--check');
 const L = createLeveled({ emissive: [1, .82, .55], glass: { rough: .16, metal: .35 }, matte: { rough: .74, metal: .05 } }), { b, d } = L, rnd = mulberry32(3718);
+const PARTS = [[-3560, 814, 32], [-3780, 1070, 16], [-3600, 857, 28], [-3611, 1200, 24]].map(([x, z, r]) => [x - X, z - Z, r]); // church, culture centre, corner building, glass tower: boards of the shops follow the model there
 const coll = [], far = [], finish = [], ground = (x, z) => heightAt(x, z) - Y, at = ([x, z]) => [x - X, z - Z];
 const quad = (e, s0, s1, y0, y1, o, hex, bucket = 0, B = b) => e.quad(B, s0, s1, y0, y1, o, hex, bucket);
 /** Slices of an opening w wide: half width against height above the springing. Pointed like Gothic glass, or round. */
@@ -186,7 +187,7 @@ function PERISCOPE() { return [-3640.5, 1056.5]; }
 // ---- write --------------------------------------------------------------------------------------------------------------------------------------
 const r2 = q => +q.toFixed(2);
 export const definition = () => ({
-  id: ID, name: NAME, gu: '서대문구', inline: true, keepShopFronts: true, lat: +(37.5665 - Z / 110950).toFixed(8), lon: +(126.978 + X / 88237.38064104556).toFixed(8), h: 60, r: 262, near: 900, pre: 250, ev: 400,
+  id: ID, name: NAME, gu: '서대문구', inline: true, keepShopFronts: true, lat: +(37.5665 - Z / 110950).toFixed(8), lon: +(126.978 + X / 88237.38064104556).toFixed(8), h: 60, r: 262, near: 900, parts: PARTS, pre: 250, ev: 400,
   approxDims: true, approxFacade: true, emissiveNight: 1, glb: `models/heroes/${ID}.glb`, ry: 0, far: true, coll: coll.map(({ pts, h }) => ({ pts: pts.map(p => p.map(r2)), h: r2(h) })),
 });
 if (process.argv[1]?.endsWith('gen-yonsei-ro.mjs')) {

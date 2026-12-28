@@ -590,7 +590,8 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       const e = st.relief?.tiles.get(tx + ',' + tz);
       if (e?.signMesh) near.push([tx, tz, e]);
     }
-    const heroes = (scene.getObjectByName('seoul-hero-landmarks')?.children || []).filter(o => o.visible && /^lm-near-/.test(o.name) && !/street$/.test(o.name));
+    // Street furniture, and a set of a few buildings along Yonsei-ro with plain ones between, say nothing about the walls beside them.
+    const heroes = (scene.getObjectByName('seoul-hero-landmarks')?.children || []).filter(o => o.visible && /^lm-near-/.test(o.name) && !/(street|yonsei-ro)$/.test(o.name));
     const { night, rate } = late(), next = [px, pz, stamp(places.near(px, pz)), night > .85 ? rate : 'day', globalThis.__motels?.rects.length || 0, globalThis.__storefronts?.ready ? 1 : 0, ...near.map(n => n[2].signMesh.id + (globalThis.__reliefStats?.of?.(n[0] + ',' + n[1]) ? 'w' : '') + (globalThis.__towerFins?.of?.(n[0] + ',' + n[1]) ? 't' : '') + (shownFront(n[2]) ? 's' : '')), ...heroes.map(o => o.id), storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz).length, ...near.map(n => n[2].group?.userData.shopGeo?.userData.cafe?.size || 0), ...near.map(n => n[2].group?.userData.shopGeo?.userData.garage?.size || 0)].join();
     if (next === key) return;
     job = {}; stats.busy = true; stats.longest = stats.total = 0;
