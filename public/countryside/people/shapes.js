@@ -40,13 +40,14 @@ export function shapes() {
   return made;
 }
 
-/** Lines of the texture: two for the shapes (place and part, then normal and colour), one for the outfits, then the tasks */
+/** Lines of the texture: two for the shapes (place and part, then normal and colour), those of the outfits, which fill a line to its end, then the tasks */
+export const PER_ROW = CORNERS / TONES; // outfits in a line
 const OUTFIT_LINE = 2 * (FAR_PAIRS + FIGURE_NAMES.length);
-export const LINES = { outfits: OUTFIT_LINE, tasks: OUTFIT_LINE + 1, all: OUTFIT_LINE + 1 + Math.ceil(TASK_NAMES.length / PER_LINE) };
+const TASK_LINE = OUTFIT_LINE + Math.ceil(OUTFITS / PER_ROW);
+export const LINES = { outfits: OUTFIT_LINE, tasks: TASK_LINE, all: TASK_LINE + Math.ceil(TASK_NAMES.length / PER_LINE) };
 export const placeOf = task => [task % PER_LINE * LOOP, LINES.tasks + Math.floor(task / PER_LINE)];
 
 export function shapeTexels() {
-  if (OUTFITS * TONES > CORNERS) throw new Error('too many outfits for a line');
   const data = new Float32Array(CORNERS * LINES.all * 4);
   for (const { figure, near, corners } of shapes()) {
     const [pair, from] = shapeAt(figure, near);

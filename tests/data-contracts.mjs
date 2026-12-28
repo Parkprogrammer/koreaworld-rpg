@@ -55,6 +55,7 @@ const buildConsumers = {
   'regional-street-trees/index.json': ['scripts/bake-regional-street-trees.mjs'],
   'road-marks/index.json': ['public/traffic-ext/road-marks/source.js'],
   'regional-footways/index.json': ['public/structs/footways/page.js'],
+  'grounds/index.json': ['public/grounds/store.js'],
   'regional-speed/index.json': ['scripts/bake-regional-speed.mjs'],
   'regional-signals/index.json': ['scripts/build-regional-signals.mjs'],
   'regional-turns/index.json': ['scripts/bake-regional-turns.mjs'],
