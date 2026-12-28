@@ -66,6 +66,11 @@ test('Pyeongchang to Uljin retries without losing Gangneung, then inserts only t
   assert.deepEqual(trip.access.stops[2], stops[1]);
   assert.equal((await run('linkchanges', details)).head, menu.head);
   assert.equal(calls, 6);
+  const selector = await run('linktransfer', { access: { stops } });
+  assert.match(selector.head, /linktransferleg:0/);
+  const viaMenu = await run('linktransferleg', selector);
+  assert.equal(viaMenu.head, menu.head);
+  assert.equal(calls, 8);
   controller.abort();
   await assert.rejects(run('linkvia', menu), { name: 'AbortError' });
 });

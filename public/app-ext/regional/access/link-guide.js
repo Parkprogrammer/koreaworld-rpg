@@ -19,9 +19,10 @@ export async function linkGuide(command, value, state, context) {
     head: '<nav class=kr>' + text + '</nav>', rows: [], access: { base, stops, ...extra }
   });
   const title = i => enN(stops[i][0]) + ' → ' + enN(stops[i + 1][0]);
-  if (command === 'link') {
-    let html = back + '<b>구간별 직행과 환승 버스 찾기</b>';
-    for (let i = 0; i < stops.length - 1; i++) html += button('linkleg:' + i, title(i));
+  const transfer = command === 'linktransfer' || command === 'linktransferleg';
+  if (command === 'link' || command === 'linktransfer') {
+    let html = back + (transfer ? '<b>구간별 환승버스 찾기</b>' : '<b>구간별 직행버스 찾기</b>');
+    for (let i = 0; i < stops.length - 1; i++) html += button(command + 'leg:' + i, title(i));
     return show(html);
   }
 
@@ -31,8 +32,8 @@ export async function linkGuide(command, value, state, context) {
     return enN(label) + (side === undefined ? '' : ' (' + ['N','NE','E','SE','S','SW','W','NW'][side] + ')');
   };
   const route = ({ from, to }) => name(from) + ' → ' + name(to);
-  const legs = button('link', '다른 구간 선택');
-  if (command === 'linkleg') {
+  const legs = button(transfer ? 'linktransfer' : 'link', '다른 구간 선택');
+  if (command === 'linkleg' || transfer) {
     leg = pick(value, stops.length - 1);
     try {
       data = await loadDirectory(context);
@@ -41,7 +42,7 @@ export async function linkGuide(command, value, state, context) {
       changes = transfers(data, graph, stops[leg], stops[leg + 1]);
     } catch {
       signal.throwIfAborted();
-      return show(legs + retry('linkleg:' + leg));
+      return show(legs + retry(command + ':' + leg));
     }
   }
   const list = { data, leg, results, changes };
@@ -57,10 +58,11 @@ export async function linkGuide(command, value, state, context) {
     return show(html, list);
   }
   const previous = button('linklist', '승하차 지점 선택');
-  if (command === 'linkchanges') {
-    let html = previous + back + '<b>' + title(leg) + '</b>' +
+  if (command === 'linkchanges' || transfer) {
+    let html = previous + button('linktransfer', '다른 구간 선택') + back + '<b>' + title(leg) + '</b>' +
       '<b>양쪽 30 km 이내에서 직행이 없는 정류장 쌍을 찾습니다. 양 끝 직선거리 합이 짧은 순서로 최대 8개입니다.</b>' +
       '<b>노선 연결 예시이며 시간표와 실제 환승 가능 여부는 확인되지 않습니다.</b>';
+    if (!changes.length) html += '<b>이 구간에는 한 번 갈아타는 경로가 없습니다.</b>';
     changes.forEach(({ from, via, to, start, end, span }, i) => {
       html += button('linkvia:' + i, '<span>' + name(from) + ' → ' + name(via) + ' → ' + name(to) +
         '<small>접근 ' + units(start) + ' + ' + units(end) + '</small>' +
