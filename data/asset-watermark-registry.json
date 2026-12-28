@@ -17930,17 +17930,17 @@
     {
       "path": "models/heroes/civic-jeju-office.glb",
       "watermarkId": "models/heroes/civic-jeju-office.glb",
-      "sha256": "6dc9818b83a5bf57da5222a5ca4c0894c27d0ead943c9ef2727945fc8b41614e",
-      "bytes": 172688,
+      "sha256": "b581b6ca665f1bb31f86efc4a5b41dcbbc64a472c6e1b713bb4749f33706620b",
+      "bytes": 501792,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 871,
-      "matchedBits": 867,
-      "matchRate": 0.995408,
-      "zScore": 29.2416,
-      "tris": 4870,
+      "geomBits": 1359,
+      "matchedBits": 1331,
+      "matchRate": 0.979397,
+      "zScore": 35.3455,
+      "tris": 9570,
       "quantTransforms": [
         {
           "s": [
