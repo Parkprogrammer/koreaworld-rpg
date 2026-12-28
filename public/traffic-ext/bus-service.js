@@ -527,7 +527,11 @@ export function createBusService({ origin, get }) {
     const h = hour * 60, jump = Number.isNaN(T) || abs(((h - hour0 + DAY * 1.5) % DAY) - DAY / 2) > 5 || h !== hour0 && abs(((h - T + DAY * 1.5) % DAY) - DAY / 2) > 45; // 시각을 멈춰 둔 하늘에서는 버스 시계만 간다
     if (jump) { T = h; ahead = 0; done.clear(); } else { T += dt / 60; if (T >= DAY) { T -= DAY; day++; days = [days[1], days[2], (days[2] + 1) % 7]; } }
     hour0 = h; if (o.days?.some((d, i) => d !== days[i])) days = o.days;
-    if (real !== !!o.real) { real = !real; done.clear(); tickT = 0; ver++; }
+    if (real !== !!o.real) {
+      real = !real;
+      if (!real) CR?.release();
+      done.clear(); tickT = 0; ver++;
+    }
     if ((tickT -= dt) > 0) return; tickT = .5;
     ride = rider && runs.get(rider)?.n === rider.spawnN ? rider : null;
     load(px, pz);
@@ -598,7 +602,7 @@ export function createBusService({ origin, get }) {
     get air() { return air; }, set air(v) { if (air !== v) { air = v; cityReset(); ver++; } },
     tick, plan, planSteps, due, start, headway,
     clear() { cityReset(); clear(); },
-    dispose() { disposeTiles(); cityReset(); clear(); },
+    dispose() { disposeTiles(); CR?.release(); cityReset(); clear(); },
     load(x, z) { cityReset(); load(x, z); },
     /** 서울 둘레 노선을 한 프레임에 1.5 ms씩 놓는다. 다 놓은 프레임에만 노선 목록을 돌려준다 */
     city,
