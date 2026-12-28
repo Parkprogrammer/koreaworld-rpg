@@ -113,8 +113,10 @@ function spellings(areas, romanize) {
 // Derive choices only for a complete service query. One province directory
 // is fetched after selection, never one per homonym or per constituent ward.
 export function serviceAreas(index, query, romanize) {
-  if (!index.districts || !index.areas || !query || query.length > 100 || !/\s/.test(query)) return;
-  const words = query.normalize('NFC').toLowerCase().trim().split(/\s+/);
+  if (!index.districts || !index.areas || !query || query.length > 100) return;
+  const normalized = query.normalize('NFC');
+  if (!/\s|에있는|에서|의/.test(normalized)) return;
+  const words = normalized.toLowerCase().trim().split(/\s+/);
   const separator = words.indexOf('in');
   if (separator > 0 && separator <= 7 && separator < words.length - 1) {
     const kind = category(words.slice(0, separator));
@@ -124,6 +126,18 @@ export function serviceAreas(index, query, romanize) {
     const kind = category(words.slice(i));
     if (!kind || !index.nearby[kind]) continue;
     const choices = resolveArea(index, words.slice(0, i), romanize, kind, spellings(index.areas, romanize));
+    if (choices) return choices;
+  }
+  // Only after ordinary district names have had priority. Require a particle
+  // and a complete category so a shop name such as 고성약국 remains literal.
+  const text = words.join('');
+  if (!/^[가-힣]+$/.test(text)) return;
+  for (const match of text.matchAll(/에있는|에서|의/g)) {
+    if (match.index < 2) continue;
+    const suffix = text.slice(match.index + match[0].length).replace(/찾기$/, '');
+    const kind = categories.get(suffix);
+    if (!kind || !index.nearby[kind]) continue;
+    const choices = resolveArea(index, [text.slice(0, match.index)], undefined, kind);
     if (choices) return choices;
   }
 }
@@ -164,6 +178,22 @@ function possibleStart(area, locality, leading) {
   return area.startsWith('전남광주') && locality.startsWith(leading('광'));
 }
 
+// English place labels put the province last ("Ulleung, Gyeongbuk").
+// Restore the catalog order only inside the administrative part of a
+// query. Preserve the unit so County cannot match a like-named city.
+function englishLocality(words) {
+  const parts = words.join(' ').split(',');
+  if (parts.length > 3) return '';
+  let name = '';
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const part = parts[i].trim();
+    if (!/^[a-z]+(?:[- ][a-z]+)*$/.test(part)) return '';
+    name += part.replace(/ county$/, 'gun').replace(/ city$/, 'si')
+      .replace(/ district$/, 'gu').replace(/[ -]/g, '');
+  }
+  return name;
+}
+
 function resolveArea(index, words, romanize, kind, cache = new Map()) {
   const exact = index.areas.indexOf(words.join(' '));
   if (exact > 0) {
@@ -171,7 +201,11 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
     const province = index.districts.findIndex(([name]) => name === parent);
     if (province >= 0) return [{ province, ids: new Set([exact]), kind, name: index.areas[exact] }];
   }
-  const locality = words.join('').replaceAll('-', '');
+  let locality = words.join('').replaceAll('-', '');
+  if (locality.includes(',') || /^(city|county|district)$/.test(words.at(-1))) {
+    locality = englishLocality(words);
+    if (!locality) return;
+  }
   const latin = /^[a-z]+$/.test(locality);
   if (latin && !romanize) return;
   const leading = latin && typeof romanize.leadingSounds === 'function' && romanize.leadingSounds;
