@@ -139,10 +139,6 @@ for (const file of ['public/nationsim/tiles/nsim_h8.bin', 'public/nationsim/tile
   // Isolate the dynamic rule from the separate literal-path scan.
   assert.ok(plan([file], ['nationsim-tiles.mjs'], () => '').selected.has('nationsim-tiles.mjs'), file);
 }
-// The regional module graph includes lazy transfers under access/ as well as top-level entries.
-for (const file of ['public/app-ext/search.js', 'public/app-ext/regional/access/local-hubs.js']) {
-  assert.ok(plan([file], undefined, () => '').selected.has('app-ext-modules.mjs'), file);
-}
 // A shared world file or a single source document can invalidate the baked result.
 for (const [file, checks] of [
   ['public/data/social/korea-social.json', ['nationsim-tiles']],
@@ -160,6 +156,11 @@ for (const [file, checks] of [
 for (const source of ['data/port-boats.bin', 'traffic-ext/bike-paths.json', 'props/market-arcades.js',
   'journey/night-market.js', 'props/ports.json', 'journey/metro-data.js']) {
   assert.ok(plan(['public/' + source]).selected.has('local-legends.mjs'), source);
+}
+// The regional module graph includes lazy transfers under access/ as well as top-level entries.
+for (const file of ['public/app-ext/search.js', 'public/app-ext/regional/access/local-hubs.js',
+  'public/app-ext/regional/district/guide.js']) {
+  assert.ok(plan([file], undefined, () => '').selected.has('app-ext-modules.mjs'), file);
 }
 const searchBody = plan(['public/app-ext/search.js']);
 assert.equal(searchBody.areas, 'screens');
