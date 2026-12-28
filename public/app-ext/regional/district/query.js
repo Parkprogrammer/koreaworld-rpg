@@ -328,7 +328,8 @@ export function areaPrefix(index, text, romanize, initials = false) {
 const aliases = { 초교: '초등학교', 고교: '고등학교', 터미날: '터미널', apt: '아파트' };
 function spelling(index, options, get) {
   const { query, nameWindow } = options;
-  if (!query || !/초교|고교|터미날|apt/i.test(query) || !/[가-힣]/.test(query) ||
+  // Expanding a compact alias would drop the requested consonant suffix.
+  if (!query || !/초교|고교|터미날|apt/i.test(query) || !/[가-힣]/.test(query) || /[ㄱ-ㅎᄀ-ᄒ]$/.test(query) ||
       nameWindow?.page || (nameWindow?.score !== undefined && !nameWindow.alias)) {
     return lookup(index, options, get);
   }

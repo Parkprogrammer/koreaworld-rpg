@@ -65,10 +65,9 @@ export function districtLeaves(table, pages, bounds) {
 
 // Repeated names can straddle a leaf boundary. Seek by the last key
 // instead of the first one, so both copies remain reachable.
-export function namePlan(ranges, prefix) {
+export function namePlan(ranges, prefix, limit = prefix + '\uffff') {
   if (!prefix) return [];
   const pages = [];
-  const limit = prefix + '\uffff';
   let low = 0, high = ranges.length;
   while (low < high) {
     const mid = (low + high) >> 1;
@@ -120,4 +119,30 @@ export function initialPrefix(text) {
     key += code(i);
   }
   return key;
+}
+
+// In 봉평ㅊㄷ the first consonant selects a contiguous run of syllables.
+// Later consonants are not contiguous in name order, so check those in
+// the selected leaves only. A spaced suffix belongs to initialQuery.
+export function mixedRange(text, prefix) {
+  if (!text || text.length > 100 || !/[ㄱ-ㅎᄀ-ᄒ]$/.test(text)) return;
+  const match = /[가-힣]([ㄱ-ㅎᄀ-ᄒ]+)$/.exec(text.normalize('NFC'));
+  if (!match) return;
+  const suffix = initialPrefix(match[1]);
+  if (!suffix) return;
+  const start = 0xac00 + (suffix.charCodeAt(0) - 97) * 588;
+  return {
+    low: prefix + String.fromCharCode(start),
+    high: prefix + String.fromCharCode(start + 587) + '\uffff',
+    suffix
+  };
+}
+
+export function matchesSuffix(key, offset, suffix) {
+  if (key.length < offset + suffix.length) return false;
+  for (let i = 1; i < suffix.length; i++) {
+    const n = key.charCodeAt(offset + i) - 0xac00;
+    if (Math.floor(n / 588) !== suffix.charCodeAt(i) - 97) return false;
+  }
+  return true;
 }
