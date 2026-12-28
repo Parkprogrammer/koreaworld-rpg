@@ -211,6 +211,32 @@ for(const key of areas.keys()){
   peak=Math.max(peak,scene.children.filter(m=>m.name.startsWith('yeouido-grid-')&&!m.isInstancedMesh).length);
 }
 assert.equal(seenBatches.size,areas.size);
+// The car park west of Mulbit sits at the far edge of its 250 m group.
+// Keep its poses, but do not draw every spoke from the plaza.
+{
+  const p={x:-4404,z:3994};
+  const name='yeouido-grid-cars--19,15-0';
+  for(let i=0;i<24 && !scene.getObjectByName(name)?.visible;i++){
+    park.update(.016,p);
+    await park.pending;
+  }
+  const car=scene.getObjectByName(name);
+  assert(car?.visible);
+  const {drawRange}=car.geometry, poses=car.instanceMatrix.array.slice();
+  const far=drawRange.start;
+  assert(far>0 && drawRange.count<far);
+  const xs=[],zs=[];
+  for(let i=0;i<car.count;i++){xs.push(poses[16*i+12]);zs.push(poses[16*i+14]);}
+  const edge=Math.max(...xs),z=zs[xs.indexOf(edge)];
+  for(const [offset,detail] of [[134,false],[112,true],[134,true],[164,false],[134,false],[0,true]]){
+    park.update(.016,{x:edge+offset,z});
+    assert(car.visible && car.parent);
+    assert.equal(drawRange.start,detail?0:far);
+    assert.equal(drawRange.count,detail?far:car.geometry.index.count-far);
+    assert.deepEqual(car.instanceMatrix.array,poses);
+    await park.pending;
+  }
+}
 // Both tree batches follow the same calendar, including outside the pool
 // area. Changing level of detail must not clone or lose a tree.
 const now=Date.now;

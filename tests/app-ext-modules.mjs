@@ -425,8 +425,11 @@ for (const f of walk('public/app-ext')) {
     // Sounds and effects read the places and speeds of moving things from one module.
     assert.deepEqual(imps, ['./scene-movers.js']);
   } else if (f === 'public/app-ext/han-river.js') {
-    // Han River water and bridges (moved 2026-12-23): the bridge structure parts came along.
-    assert.deepEqual(imps, ['./mapo-bridge.js', './han-parts.js']);
+    // The bridges share a pure helper with the park to draw visible index ranges.
+    assert.deepEqual(imps, ['../lib/view-runs.js', './mapo-bridge.js', './han-parts.js']);
+    const ranges = rd('public/lib/view-runs.js');
+    assert.match(ranges, /export function viewRuns\(/);
+    assert.doesNotMatch(ranges, /\b(?:import|fetch)\s*[( {'"]/);
     const mapo = rd('public/app-ext/mapo-bridge.js');
     assert.match(mapo, /export function buildMapo\(/);
     assert.doesNotMatch(mapo, /\bimport\s*[( {'"]/);

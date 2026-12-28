@@ -698,9 +698,17 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
         detail=g.indexCount;
         tools.car(g,paint,i%2===0,true);
       },rows.length,.36);
-      car.userData.detail=detail;
-      showCar(car,group.distance);
-      rows.forEach((mat,j)=>car.setMatrixAt(j,mat));
+      // Keep the bounds of all parked cars. The view can reorder and
+      // shorten the visible rows without changing this distance test.
+      let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+      rows.forEach((mat,j)=>{
+        const x=mat.elements[12],z=mat.elements[14];
+        x0=Math.min(x0,x);x1=Math.max(x1,x);
+        z0=Math.min(z0,z);z1=Math.max(z1,z);
+        car.setMatrixAt(j,mat);
+      });
+      car.userData.parking={x0,z0,x1,z1,detail};
+      showCar(car);
       car.visible=true;
       if (tools.views && rows.length > 1) {
         const view = instanceView([car], 4); // includes the parking grade
@@ -711,12 +719,13 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
       group.cars.push(car);
     });
   }
-  // A group spans 250 m. Even its closest corner is over 110 m away
-  // before we drop wheel and trim detail. Both views use the same poses.
-  function showCar(car,distance){
-    const geo=car.geometry,start=car.userData.detail;
-    const far=distance>(geo.drawRange.start?290:320);
-    geo.setDrawRange(far?start:0,far?geo.index.count-start:start);
+  // Switch a whole row together, using the closest edge of the parking
+  // area. Allow 8 m of movement between checks and 30 m of overlap.
+  function showCar(car){
+    const geo=car.geometry,{x0,z0,x1,z1,detail}=car.userData.parking;
+    const dx=Math.max(0,x0-lastX,lastX-x1),dz=Math.max(0,z0-lastZ,lastZ-z1);
+    const far=dx*dx+dz*dz>(geo.drawRange.start?122:152)**2;
+    geo.setDrawRange(far?detail:0,far?geo.index.count-detail:detail);
   }
   function drop(group){
     if(group.mesh){
@@ -746,7 +755,7 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
       if(group.mesh && group.distance>720)drop(group);
       if(group.mesh){
         group.mesh.visible=near;
-        for(const car of group.cars){car.visible=near;if(near)showCar(car,group.distance);}
+        for(const car of group.cars){car.visible=near;if(near)showCar(car);}
       }else if(near)queue.push(group);
     }
     queue.sort((a,b)=>a.distance-b.distance);
