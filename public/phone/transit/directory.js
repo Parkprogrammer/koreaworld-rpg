@@ -17,9 +17,9 @@ function markCalls(flags, route, stops, minute) {
       if (i) flags[seq[i]] |= EXIT;
       if (i + 1 < seq.length) flags[seq[i]] |= BOARD;
     }
-    return false;
+    return;
   }
-  if (!route.previousDepartures?.length && !route.nextDepartures?.length) return false;
+  if (!route.previousDepartures?.length && !route.nextDepartures?.length) return;
   // A day off can still have a previous service in flight. A rider
   // cannot exit from it until after a boardable visit in this window.
   const service = serviceFor(route, stops);
@@ -31,23 +31,46 @@ function markCalls(flags, route, stops, minute) {
       boarded = true;
     }
   }
-  return true;
 }
 
-function indexFor(pack, minute) {
-  const cached = directory.get(pack);
-  if (cached && (cached.minute == null || cached.minute === minute)) return cached;
-  let timed = false;
-  const flags = new Uint8Array(pack.stops.length);
-  for (const route of pack.routes || []) {
-    if (markCalls(flags, route, pack.stops, minute)) timed = true;
+// Use the stop's position in this view, not stop.index (a joined pack
+// can carry a different index). A plain name search needs no timetable.
+function indexFor(pack, minute, role) {
+  let index = directory.get(pack);
+  if (!index) {
+    index = { links: new Map() };
+    directory.set(pack, index);
   }
-  // A joined view's indices can be offset or shared. Route sequences above
-  // and array positions here both refer to the view's native platform order.
-  const positions = new Map(pack.stops.map((stop, i) => [stop, i]));
-  const result = { flags, positions, links: new Map(), minute: timed ? minute : null };
-  directory.set(pack, result);
-  return result;
+  if (!role) return index;
+  if (!index.regular) {
+    const flags = new Uint8Array(pack.stops.length);
+    const overnight = [];
+    for (const route of pack.routes || []) {
+      if (route.departures?.length === 0) {
+        if (route.previousDepartures?.length || route.nextDepartures?.length) overnight.push(route);
+        continue;
+      }
+      markCalls(flags, route, pack.stops, minute);
+    }
+    index.regular = index.flags = flags;
+    index.overnight = overnight;
+  }
+  if (!index.overnight.length || index.minute === minute) return index;
+
+  // On a day off an earlier bus may still be in flight. Only those lines
+  // can change flags as the clock advances. Always restart from regular
+  // service so a missed departure cannot survive a later search.
+  const flags = index.regular.slice();
+  for (const route of index.overnight) {
+    markCalls(flags, route, pack.stops, minute);
+  }
+  if (flags.some((value, i) => value !== index.flags[i])) {
+    index.links.delete(BOARD);
+    index.links.delete(EXIT);
+  }
+  index.flags = flags;
+  index.minute = minute;
+  return index;
 }
 
 function category(name) {
@@ -120,12 +143,11 @@ function lineCalls(pack, q, minute) {
 export function findStops(pack, origin, query, names, match, filter, use, minute = 0) {
   const q = normalize(query);
   const role = use === 'board' ? BOARD : use === 'exit' ? EXIT : 0;
-  const index = indexFor(pack, minute);
+  const index = indexFor(pack, minute, role);
   const line = q && lineCalls(pack, q, minute);
   const hubs = filter || (q && !line) ? hubLinks(pack, index, role) : null;
   const matches = s => match(s, q) || match(names(s), q);
-  return closest(pack.stops, origin, stop => {
-    const position = role || line ? index.positions.get(stop) : 0;
+  return closest(pack.stops, origin, (stop, position) => {
     if (role && !(index.flags[position] & role)) return false;
     const links = hubs?.get(stop);
     if (filter && category(stop.name) !== filter && !links?.some(h => h.kind === filter)) return false;
