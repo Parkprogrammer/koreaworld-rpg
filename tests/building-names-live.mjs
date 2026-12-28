@@ -10,7 +10,8 @@ import { TILE } from '../public/props-ext/building-names/codec.js';
 // sign-extras.js brings some fifty other layers with it. Only the tower names are wanted here, so their imports never answer
 const extras = new URL('../public/props-ext/sign-extras.js', import.meta.url);
 const { createTowerNames } = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(extras, 'utf8')
-  .replace(/import\('([^']+)'\)/g, (_, f) => f.includes('building-names') ? `import('${new URL(f, extras)}')` : 'new Promise(() => {})')));
+  .replace(/import\('([^']+)'\)/g, (_, f) => f.includes('building-names') ? `import('${new URL(f, extras)}')` : 'new Promise(() => {})')
+  .replace(/from '(\.[^']+)'/g, (_, f) => `from '${new URL(f, extras)}'`)));
 
 const settle = () => new Promise(r => setTimeout(r, 20));
 const slab = (x, z, h, w = 60, d = 14) => ({ k: 1, pts: [x - w / 2, z - d / 2, x + w / 2, z - d / 2, x + w / 2, z + d / 2, x - w / 2, z + d / 2], x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, top: h });
