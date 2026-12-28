@@ -230,7 +230,7 @@ export async function connect(ctx) {
         action(t('다시 시도','Retry'),openAtlas);
       }
     }
-    async function plan(key,starting) {
+    async function plan(key,starting,routes) {
       reset();
       const signal = loads.begin();
       action(t('‹ 여행 목록','‹ Journeys'),home);
@@ -240,11 +240,11 @@ export async function connect(ctx) {
         if (signal.aborted || !d.open) return;
         store ??= planStore(ctx);
         const ui = {t,en,button,body,action,el,d,note};
-        await showPlan({ui,pass,book,store,sections,home,detail,extend,reset},key,starting,signal);
+        await showPlan({ui,pass,book,store,sections,home,detail,extend,reset,routes},key,starting,signal);
       } catch {
         if (signal.aborted || !d.open) return;
         message.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
-        action(t('다시 시도','Retry'),()=>plan(key,starting));
+        action(t('다시 시도','Retry'),()=>plan(key,starting,routes));
       }
     }
     async function list(key,more=false) {
@@ -290,7 +290,7 @@ export async function connect(ctx) {
         (loading || note('')).textContent = t('여행을 불러오지 못했어요','Could not load journeys');
       }
     }
-    function detail(key,r,data,back) {
+    function detail(key,r,data,back,routes) {
       reset();
       action('‹ '+(key==='outings' ? outingsTitle : sections.get(key)[en?1:0]),back);
       el('strong',en?r.en:r.name,'font-size:17px',body);
@@ -318,7 +318,7 @@ export async function connect(ctx) {
           favorite.setAttribute('aria-pressed',String(saved));
         }
         paint();
-        action(t('연결 코스 추천','Plan onward'),()=>plan(key,r));
+        action(t('연결 코스 추천','Plan onward'),()=>plan(key,r,routes));
       }
       r.stops.forEach((s,i)=>{
         const prefix = cargo ? (i?t('배송','Deliver'):t('수령','Collect')) : (i+1)+'.';

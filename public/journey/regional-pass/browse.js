@@ -89,7 +89,7 @@ export function browse({ui,key,data,pass,book,ctx,detail,showHeader,signal}) {
   const {t,en,body,el,button,d} = ui;
   const delivery = key==='delivery';
   const state = {query:'',filter:'',order:'',page:0};
-  let expanded = false;
+  let expanded;
   let planner;
   let pending = false;
   let lastFocus;
@@ -154,7 +154,7 @@ export function browse({ui,key,data,pass,book,ctx,detail,showHeader,signal}) {
     const name = (pass.done.has(r.id)?'✓  ':'')+(book.favorites.has(r.id)?'★  ':'')+(en?r.en:r.name);
     const b = button(name,()=>{
       lastFocus = r.id;
-      detail(key,r,data,render);
+      detail(key,r,data,render,expanded);
     },results);
     b.dataset.route = r.id;
     const info = [km.toFixed(1)+' km'];
@@ -188,8 +188,9 @@ export function browse({ui,key,data,pass,book,ctx,detail,showHeader,signal}) {
       const extra = await extend(key,signal);
       if (signal.aborted) return;
       if (!extra.length) throw Error('empty pack');
-      compile(data.routes.concat(extra));
-      expanded = true;
+      const routes = data.routes.concat(extra);
+      compile(routes);
+      expanded = routes;
       if (body.contains(more)) {
         more.remove();
         update();
