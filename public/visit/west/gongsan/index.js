@@ -26,7 +26,7 @@ export function create(K) {
     if (part === 'show' && (beat -= dt) <= 0) { beat = 1.25; c.sounds.drum(spots.drum.x, spots.drum.z, .35); }
   }
   const bang = c => c.acts.only(async () => { const q = spots.drum; if (!await c.acts.touch({ x: q.x, y: q.y + 1.05, z: q.z }, { hold: .1 })) return; for (const [i, t] of [0, .45, .9, 1.12, 1.34].entries()) setTimeout(() => c.sounds.drum(q.x, q.z, .5, i > 1 ? 1.12 : 1), t * 1000); await c.acts.wait(1.6); c.acts.done('drums', 30); K.say('둥, 둥, 둥둥둥. 교대를 알리는 북이에요'); });
-  const photo = (c, q) => c.acts.only(async () => { await c.acts.touch({ x: q.x, y: q.y + 1.2, z: q.z }, { name: 'v_sign', stand: { x: q.x + cos(q.yaw) * .8, z: q.z - sin(q.yaw) * .8 }, facing: q.yaw, hold: 1.4 }); globalThis.__koopSfx?.cue?.('shutter', .5); c.acts.done('photos', 40); K.say('찰칵. 수문병과 나란히 섰어요'); });
+  const photo = (c, q) => c.acts.only(async () => { if (!await c.acts.touch({ x: q.x, y: q.y + 1.2, z: q.z }, { name: 'v_sign', stand: { x: q.x + cos(q.yaw) * .8, z: q.z - sin(q.yaw) * .8 }, facing: q.yaw, hold: 1.4 })) return; globalThis.__koopSfx?.cue?.('shutter', .5); c.acts.done('photos', 40); K.say('찰칵. 수문병과 나란히 섰어요'); });
   function when() {
     if (R.ceremonyDay(date(), isRestDay())) { const next = R.STARTS.find(s => K.hour() < s + .42); K.say(wet() ? '비나 눈이 와서 오늘 교대식은 쉬어요' : next ? '오늘 교대식은 {h}시에 시작해요' : '오늘 교대식은 끝났어요', { h: next }); }
     else K.say(date().month > 10 || date().month < 5 ? '교대식은 4월 마지막 토요일에 다시 시작해요' : '교대식은 토요일, 일요일, 공휴일 11시, 13시, 15시에 해요');
