@@ -54,7 +54,7 @@ export function gateDisplays(T,root,stand,pt,field) {
     // Both the seating and its monitors are behind the fuselage.
     stand.cabin.material.visible=!!state.inCabin;
     g.setDrawRange(0,state.inCabin?Infinity:hallIndices);
-    stand.moveCheckpoint(checking);
+    stand.moveCheckpoint(checking,state.arrival,state.reclaim);
     stand.barrier.visible=!open;
     const {t}=stand,step=Math.min(10,Math.floor(checking/scanSeconds*10));
     const english=document.documentElement?.lang==='en';
