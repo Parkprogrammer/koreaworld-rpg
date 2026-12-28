@@ -63,6 +63,11 @@ assert.deepEqual(splitChecks({ selected: pick('regional-beach-nights') }), ['tes
   assert.deepEqual(testsFor('build', checks).sort(), ['bake-temple-bell.mjs', 'temple-bell.mjs']);
   assert.deepEqual(testsFor('tests-1', checks), ['autopilot-drive.mjs']);
 }
+for (const path of ['public/app-ext/kr-dongs.js', 'scripts/lib/power-plants-province.mjs',
+  'public/data/kr-dong-points.json', 'public/data/gov/korea-gov.json']) {
+  const { selected } = plan([path], undefined, () => '');
+  for (const test of ['regional-speed.mjs', 'power-plants.mjs']) assert.ok(selected.has(test), path + ' needs ' + test);
+}
 // Every selected test runs in exactly one job, frame budgets stay on one runner, and only build has a dist.
 const everything = readdirSync('tests').filter(f => f.endsWith('.mjs') && !['asset-audit.mjs', 'perf-budget.mjs'].includes(f));
 for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'), main.selected, new Map(everything.map(n => [n, 1]))]) {
