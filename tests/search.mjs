@@ -385,6 +385,26 @@ const {
     await new Promise(done=>setTimeout(done,0));
     assert.equal(slot.children[0]?.tagName,'DETAILS');
     delete streamer.korea;
+
+    // Search suggestions should carry actual coordinates through the
+    // manager even when the facility type is not a literal name match.
+    const previousFetch = globalThis.fetch;
+    const previousPos = { ...st.pos };
+    try {
+      Object.assign(st.pos, { x: 148542, z: 20732 });
+      globalThis.fetch = async (url, ...args) => {
+        if (!String(url).includes('/data/civic-kr/')) return previousFetch(url, ...args);
+        return new Response(readFileSync(url));
+      };
+      for (const q of ['소방서', 'fire station nearby']) {
+        const hit = (await mgr.suggest(q)).find(r => r[0] === '소방기관');
+        assert.deepEqual(hit?.slice(0, 5), ['소방기관', '지도상 추정 위치', 'p', 149466, 20732]);
+      }
+      assert.ok(!(await names('광화문')).includes('소방기관'));
+    } finally {
+      Object.assign(st.pos, previousPos);
+      globalThis.fetch = previousFetch;
+    }
     inp.value='';
     inp.oninput();
     assert.ok(!ls.innerHTML.includes('data-tour=gallery'));

@@ -1,5 +1,6 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 import { airportRows, arrivalRows } from '../airports/search.js';
+import { civicKinds } from './search-civic-query.js';
 import { queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
 export default function make(__lib) {
 const { getSh, fmt, ldJ, svJ, romanizeKo, matchTok, toChoseong, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide, assetUrl } = __lib;
@@ -157,6 +158,22 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   }
   const northOf = i => (i.north ??= isNorthKorea(...ll(i[3], i[4])));
   let nature = [], pending, timer;
+  // Facility tiles contain approximate points, not storefront names.
+  // Keep these hits out of the persistent name index and limit them
+  // to an explicit request in the current neighbourhood.
+  function civicQuery(q) {
+    const size = manifest.chunkSize || 500;
+    return !manifest.chunks?.[Math.floor(pos.x / size) + ',' + Math.floor(pos.z / size)] && civicKinds(q).length > 0;
+  }
+  async function civicFor(q, signal) {
+    const origin = { x: pos.x, z: pos.z };
+    try {
+      const { civicSearch } = await import('./search-civic.js');
+      if (signal?.aborted) return [];
+      const rows = await civicSearch(q, origin, manifest, signal);
+      return rows.map(row => ({ row, score: 1e6 + dist(row) }));
+    } catch { return []; }
+  }
   function natureFor(q, signal) {
     if (!/^(?:[가-힣0-9(]|[a-zÀ-ž]{4})/i.test(q.normalize('NFC')) || parseExternalMapInput(q)) return [];
     return import('./nature-search.js').then(m =>
@@ -394,15 +411,16 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     }
     map.destinations?.(q);
     nearbyInput(q, id);
+    const civic = civicQuery(q);
     if (q.length >= 2 && !parseExternalMapInput(q)) timer = setTimeout(async () => {
       pending = new AbortController();
-      const hits = await natureFor(q, pending.signal);
+      const hits = await (civic ? civicFor : natureFor)(q, pending.signal);
       if (op && id === rid && hits.length && !guide) {
         nature = hits;
         draw();
       }
     }, 150);
-    !draw(q) && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
+    !draw(q) && !civic && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
       nom = d.filter(x => inKorea(+x.lat, +x.lon)).map(x => [x.display_name.split(',')[0], x.display_name.split(',')[1] || '', 'o', ...xz(+x.lat, +x.lon), 'OSM']),
       op && draw()
     )), 320));
@@ -432,7 +450,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (trail) return go(trail[0], 'offline');
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
     init(); await Promise.all([jp, map.destinations?.(txt), nearReady(txt)]);
-    const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : find(txt, 'a', [])[0] ?? (await natureFor(txt.trim()))[0]?.row;
+    const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : civicQuery(txt) ? find(txt, 'a', await civicFor(txt))[0]
+      : find(txt, 'a', [])[0] ?? (await natureFor(txt.trim()))[0]?.row;
     return i ? go(i, e?.source || 'offline') : (e && onToast(ds.oob), e || { ok: false });
   };
   // 📍 내 위치로 가기: 기기 GPS 한 번 (정밀도 낮게, 10초). 좌표는 이 기기 안에서 순간이동에만 쓰고 보내거나 기록하거나 최근 목록에 남기지 않는다
@@ -513,6 +532,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     init(); await Promise.all([jp, nearReady(q)]);
     const e = parseExternalMapInput(q);
     if (e) return e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon)]] : [];
+    if (civicQuery(q)) return find(q, 'a', await civicFor(q));
     const base = find(q, 'a', []);
     return base.length ? base : (await natureFor(q.trim())).map(hit => hit.row);
   };
