@@ -2,7 +2,9 @@
 // ESTIMATED: that older women do most of the work close to the ground and men most of that with machines, as pictures of the farming year show it.
 import { hash } from '../../nature/kit.js';
 import { outfitOf } from './dress.js';
+import { COLUMNS } from './motion.js';
 import { TASKS, TASK_NAMES } from './poses.js';
+import { SPORT_ROLES } from './sport/roles.js';
 
 /** role: task (poses.js), figure (figures.js), wardrobe (dress.js), size [from, to] of 1.62 m */
 const WOMAN = [.91, .98];
@@ -32,6 +34,7 @@ export const ROLES = {
   angler: ['angle', 'farmer', 'angler', MAN],
   pupil: ['wait', 'child', 'child', [.77, .92]],
   overseer: ['stand', 'farmer', 'farmMan', MAN],
+  ...SPORT_ROLES,
 };
 
 /**
@@ -60,5 +63,6 @@ export function writeLine(table, i, a, shape, ox, oz) {
     a.sx, a.sz, a.way, a.speed,
     a.yaw, a.size, shape[0], a.dress,
     a.task, a.cycle, a.stride, shape[1],
-  ], i * 16);
+  ], i * COLUMNS * 4);
+  if (a.keys) table.set(a.keys, (i * COLUMNS + COLUMNS) * 4 - a.keys.length); // the places of one who plays, sport/play.js
 }

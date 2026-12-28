@@ -3,9 +3,9 @@
 // ESTIMATED: all of it, after how the work is usually done: weeding and picking on a low round seat on wheels, pulling garlic with a straight knee and a
 //   deep bow, setting rice by hand with the bundle in the left hand.
 import { CHANNELS, KEYS } from './body.js';
+import { shaft } from './shaft.js';
 import { reachFor } from './skeleton.js';
-
-const { acos, cos, sin } = Math;
+import { SPORT_TASKS } from './sport/poses.js';
 
 const UPRIGHT = { thigh: 0, knee: 0 };
 const BOWED = { thigh: .32, knee: .34 }; // the hips go back over the heels
@@ -18,13 +18,6 @@ export const SEAT = .19; // top of the low seat
 
 /** Metres from the grip to the end of the long tools */
 export const REACH = { broom: .98, rake: 1.12, trimmer: 1.12 };
-
-/** The left hand on the shaft of a tool whose end is on the ground: `up` metres above the right one */
-function shaft(r, long, pSwing, up, lift = 0) {
-  const pTool = acos((r[1] - lift) / long);
-  const l = [r[0] + .03 - up * sin(pTool) * sin(pSwing), r[1] + up * cos(pTool), r[2] - up * sin(pTool) * cos(pSwing)];
-  return { r, l, pTool, pSwing };
-}
 
 const same = (...keys) => keys;
 const sweeping = (long, swings, from, to) => swings.map((s, i) => {
@@ -115,15 +108,16 @@ export const TASKS = {
     legs: UPRIGHT, cycle: 10, all: { pBend: .06, pHunch: .16 },
     keys: same({ r: [-.05, .88, -.17], l: [.05, .88, -.17], pLook: .4 }, { r: [-.05, .88, -.17], l: [.05, .88, -.17] }, { r: [-.05, .88, -.17], l: [.05, .88, -.17], pLook: -.5, pTwist: -.12 }, { r: [-.05, .88, -.17], l: [.05, .88, -.17], pNod: .15 }),
   },
+  ...SPORT_TASKS,
 };
 export const TASK_NAMES = Object.keys(TASKS);
 
-/** Answers one key pose with all its numbers: { pRoot, ..., off: metres its hands miss their places by } */
-export function* solve({ thigh, knee, ...legs }, all, { l, r, ...own }) {
+/** Answers one key pose with all its numbers: { pRoot, ..., off: metres its hands miss their places by }. last: the pose before it, from which the arms are sought first */
+export function* solve({ thigh, knee, ...legs }, all, { l, r, ...own }, last = null) {
   const p = Object.fromEntries(CHANNELS.map(c => [c, 0]));
   Object.assign(p, { pThighL: thigh, pThighR: thigh, pKneeL: knee, pKneeR: knee }, legs, all, own);
-  const left = yield* reachFor(p, 1, l);
-  const right = yield* reachFor(p, -1, r);
+  const left = l.arm ? { arm: l.arm, off: 0 } : yield* reachFor(p, 1, l, last && [last.pRaiseL, last.pOutL, last.pElbowL]); // an arm may be told by its joints as well
+  const right = yield* reachFor(p, -1, r, last && [last.pRaiseR, last.pOutR, last.pElbowR]);
   [p.pRaiseL, p.pOutL, p.pElbowL] = left.arm;
   [p.pRaiseR, p.pOutR, p.pElbowR] = right.arm;
   return { ...p, off: Math.max(left.off, right.off) };
@@ -136,7 +130,7 @@ export function* solveAll(names = TASK_NAMES) {
     if (solved.has(name)) continue;
     const { legs, all, keys } = TASKS[name];
     const poses = [];
-    for (const k of keys) poses.push(yield* solve(legs, all, k));
+    for (const k of keys) poses.push(yield* solve(legs, all, k, name in SPORT_TASKS ? poses.at(-1) : null));
     solved.set(name, poses);
   }
 }

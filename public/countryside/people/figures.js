@@ -3,12 +3,11 @@
 //   Heads: sun hat with a cloth over the neck and cheeks (the usual one in the fields), cap, short permed hair, the hood and mask of a diver, a child.
 //   Sizes: low round seats on wheels are some 30 cm across; the float of a diver is as thick as that of ../harbour/shore.js. ESTIMATED: all other sizes.
 import { model } from '../animals/loft.js';
-import { ANKLE, ARM, ELBOW, FOOT, FOREARM, GROUND, HEAD, HIP, HIP_X, KNEE, NECK, PELVIS, SHIN, SHOULDER, SHOULDER_X, THIGH, TOOL, TRUNK, follows } from './body.js';
+import { ANKLE, ARM, ELBOW, FOOT, FOREARM, HIP, HIP_X, KNEE, NECK, PELVIS, SHIN, SHOULDER, SHOULDER_X, THIGH, TRUNK, follows } from './body.js';
 import { BOOT, GEAR, HAIR, HAT, IRON, LEAF, LEGS, LOAD, SKIN, SLEEVE, STRAW, TOP } from './dress.js';
+import { G, H, T, face, ring, stick } from './forms.js';
 import { REACH, RUNG, SEAT } from './poses.js';
-
-const UP = -Math.PI / 2; // tubes that run upright: w is half the width, h half the depth, `low` the colour of the back
-const ring = (y, w, h, part, c, more) => ({ y, z: 0, w, h, a: UP, part, c, ...more });
+import { SPORT_FIGURES } from './sport/figures.js';
 
 // ---- body ----
 
@@ -72,15 +71,6 @@ function arms(m, near, { slim }) {
 
 // ---- heads ----
 
-const H = HEAD + .5;
-
-/** back: colour of the back of the head, crown: of its top from afar, k: its size */
-function face(m, near, back, crown = back, k = 1) {
-  const at = (y, w, h, z = 0) => ({ ...ring(NECK + y * k, w * k, h * k, H, SKIN, { low: back }), z });
-  if (near) m.tube(6, [at(.012, .042, .05, .012), at(.075, .068, .083, .01), at(.15, .074, .094), at(.215, .058, .076, -.004)], [true, true]);
-  else m.tube(4, [at(.01, .052, .066), { ...at(.22, .06, .074), c: crown }], [false, true]);
-}
-
 const HEADS = {
   sunhat(m, near) {
     face(m, near, HAT);
@@ -118,11 +108,6 @@ const HEADS = {
 };
 
 // ---- tools, held in the right palm and hanging down from it ----
-
-const T = TOOL + .5;
-const G = GROUND + .5;
-/** A stick of three sides from y to y */
-const stick = (m, y0, y1, r, c = GEAR) => m.tube(3, [ring(y0, r, r, T, c), ring(y1, r, r, T, c)], [false, false]);
 
 const TOOLS = {
   hoe(m) {
@@ -229,18 +214,24 @@ export const FIGURES = {
   diver: { head: 'hood', slim: true, tool: 'float' },
   sorter: { head: 'hood', slim: true, thing: 'basket' },
   child: { head: 'child' },
+  ...SPORT_FIGURES,
 };
 export const FIGURE_NAMES = Object.keys(FIGURES);
 
-/** Corners of a figure: [{ p, n, part, colour }] */
+/** A part of a figure is told by its name in a table above, or by the function that makes it */
+const partOf = (table, v) => (typeof v === 'function' ? v : table[v]);
+
+/** Corners of a figure: [{ p, n, part, colour }]. bare: a thing without a person */
 export function shapeOf(name, near) {
   const f = FIGURES[name];
   const m = model();
-  trunk(m, near, f);
-  legs(m, near, f);
-  arms(m, near, f);
-  HEADS[f.head](m, near);
-  if (f.tool) TOOLS[f.tool](m, near);
-  for (const t of [f.thing || []].flat()) THINGS[t](m, near);
+  if (!f.bare) {
+    trunk(m, near, f);
+    (f.legs || legs)(m, near, f);
+    (f.arms || arms)(m, near, f);
+    partOf(HEADS, f.head)(m, near);
+  }
+  if (f.tool) partOf(TOOLS, f.tool)(m, near);
+  for (const t of [f.thing || []].flat()) partOf(THINGS, t)(m, near);
   return m.done();
 }
