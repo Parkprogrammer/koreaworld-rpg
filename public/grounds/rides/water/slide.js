@@ -10,9 +10,9 @@ export const BORE = .62; // half the width of a channel or tube
 const COLOURS = [[.75, .62, .24], [.27, .5, .62], [.68, .32, .26], [.3, .56, .45], [.72, .72, .68]];
 const POST = 3;          // points of the way from post to post
 
-export function* slide(site, env, out) {
-  const { far, near } = out;
-  const { points: P, look, open } = site;
+/** Frames along the middle of a slide, from its tower down to the pool, counted from the middle of its site at height 0 */
+export function slideFrames(site, env) {
+  const { points: P } = site;
   const [a, b] = [P[0], P.at(-1)].map(p => env.H(p.x, p.z));
   const line = P.map((p, i) => {
     const [q, r] = [P[Math.max(0, i - 1)], P[Math.min(P.length - 1, i + 1)]];
@@ -23,7 +23,13 @@ export function* slide(site, env, out) {
     const n = i ? line.at(-2) : line[1];
     return { ...e, p: e.p.map((v, k) => 2 * v - n.p[k]) };
   });
-  const F = framesOf([more[0], ...line, more[1]]);
+  return framesOf([more[0], ...line, more[1]]);
+}
+
+export function* slide(site, env, out) {
+  const { far, near } = out;
+  const { look, open } = site;
+  const F = slideFrames(site, env);
   for (const S of [far, near]) S.at(site.x, 0, site.z, 0);
   const colour = COLOURS[look % COLOURS.length];
   if (open) {

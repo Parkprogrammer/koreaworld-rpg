@@ -40,19 +40,29 @@ export function sitesOf(play) {
   play.pieces.forEach((p, i) => {
     const { box, towers = [null] } = PIECES[p.name];
     const r = Math.max(...[0, 1].flatMap(a => [2, 3].map(b => Math.hypot(box[a], box[b]))));
-    towers.forEach((layout, k) => add(`${i}.${k}`, { kind: p.name, ...world(p.u, p.v), yaw: play.yaw + p.q * Math.PI / 2, r, layout, seed: play.seed + i }));
+    towers.forEach((layout, k) => add(`${i}.${k}`, { kind: p.name, piece: i, ...world(p.u, p.v), yaw: play.yaw + p.q * Math.PI / 2, r, layout, seed: play.seed + i }));
   });
   return out;
 }
 
+/** Which seats of a pair of swings are drawn with the children on them (countryside/people/crews/visitors/playgrounds.js): 1 the left, 2 the right one.
+ *  mine: the seat that the player is on (public/uses/play/swing.js) */
+const taken = site => (site.play.riding?.[site.piece] || 0) | (site.play.mine?.[site.piece] || 0);
+
 export function sites(_, x, z, r) {
   const out = [];
-  for (const play of store.near(x, z, r)) for (const s of play.sites ||= sitesOf(play)) if (Math.hypot(s.x - x, s.z - z) < r + s.r) out.push(s);
+  for (const play of store.near(x, z, r)) {
+    for (const s of play.sites ||= sitesOf(play)) {
+      if (Math.hypot(s.x - x, s.z - z) >= r + s.r) continue;
+      if (s.kind === 'swings') s.version = taken(s);
+      out.push(s);
+    }
+  }
   return out;
 }
 
 const BUILD = {
-  swings: (W, s) => swings(W, 0, 0, 0, s.colours, s.seed, false),
+  swings: (W, s) => swings(W, 0, 0, 0, s.colours, s.seed, false, taken(s)),
   seesaw: (W, s) => seesaw(W, 0, 0, 0, s.colours, s.seed),
   rider: (W, s) => rider(W, 0, 0, 0, s.colours, hash(s.seed, 2, 13)),
   ladder: (W, s) => monkey(W, 0, 0, 0, s.colours),
@@ -78,7 +88,11 @@ export function* build(site, env, out) {
     return;
   }
   // something of the game stands here that the bake did not know
-  if (!site.layout && !f.free(0, 0, .1)) return;
+  if (!site.layout) {
+    const absent = !f.free(0, 0, .1);
+    site.play.pieces[site.piece].absent = absent;
+    if (absent) return;
+  }
   const W = {
     f: out.far, n: out.near, x: site.x, z: site.z, yaw: site.yaw,
     ground: (x, z) => env.H(x, z) + LIFT,

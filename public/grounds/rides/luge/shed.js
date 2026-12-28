@@ -7,7 +7,7 @@ import { CONCRETE, DARK, PAINT, STEEL, WHITE, YELLOW, pick } from '../paint.js';
 import { slab } from '../park/round.js';
 
 /** A cart: a tray on three wheels with a bar to steer by */
-function cart(far, near, u, v, colour) {
+export function cart(far, near, u, v, colour) {
   far.box(u, .3, v, 1.1, .16, .5, colour, { bottom: true });
   near.box(u - .35, .46, v, .3, .22, .42, tint(colour, .7));
   for (const [a, b] of [[.45, 0], [-.4, .24], [-.4, -.24]]) near.box(u + a, .14, v + b, .26, .26, .1, DARK);

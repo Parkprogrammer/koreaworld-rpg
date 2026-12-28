@@ -6,6 +6,7 @@
 //   machines.js excavator, dump truck, pile driver
 // MEASURED (OpenStreetMap through Overture, ODbL): the outline. ESTIMATED: everything that stands in it, see the bake.
 import { frame } from '../../countryside/hill/frame.js';
+import { versionOf } from '../motion/claims.js';
 import { TALL } from './format.js';
 import { office, wash } from './gateway.js';
 import { barrier, gate, hoarding } from './hoarding.js';
@@ -23,7 +24,11 @@ export const away = () => {
   store.clear();
   return [];
 };
-export const sites = (_, x, z, r) => store.near(x, z, r).filter(s => !TALL.has(s.kind));
+export const sites = (_, x, z, r) => store.near(x, z, r).filter(s => {
+  if (TALL.has(s.kind)) return false;
+  s.version = versionOf(s);
+  return true;
+});
 
 const LINE = { hoarding, barrier };
 const BUILD = { gate, wash, office, rebar, forms, piles, pipes, heap, excavator, dump, heads, pit, raft };

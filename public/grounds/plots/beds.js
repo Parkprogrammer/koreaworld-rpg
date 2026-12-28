@@ -40,13 +40,15 @@ function tunnel(S, nodes, v) {
   }
 }
 
+/** What grows in each bed of a patch on a day */
+export const bedsOf = ({ seed, rows, z }, day) => Array.from({ length: rows }, (_, j) => bedOn(programmeOf(hash(seed, j, 31)), latitude(z), hash(seed, j, 32), day));
+
 export function* beds(site, f, env, { far, near }) {
-  const lat = latitude(site.z);
   const { long, rows, wide, seed } = site;
   const step = Math.max(spacing(f.ground, { long, wide }), long / PARTS + .01);
   const parts = Math.max(1, Math.ceil(long / step));
   const half = long / 2 - .1;
-  const all = Array.from({ length: rows }, (_, j) => bedOn(programmeOf(hash(seed, j, 31)), lat, hash(seed, j, 32), env.day));
+  const all = bedsOf(site, env.day);
   rectangle(far, f, { long, wide }, tint(all[0].soil, .92), Math.max(step, 2.4));
   yield;
   for (const [j, bed] of all.entries()) {

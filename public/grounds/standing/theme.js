@@ -2,6 +2,7 @@
 //   Which and where: public/data/grounds/standing_*.bin, scripts/bake-grounds-standing.mjs. What is MEASURED and what ESTIMATED: format.js.
 //   gates.js gates    posts.js arms, height frames, bollards    huts.js toilets    waste.js sorted waste    views.js viewpoints    fountains.js    taps.js    real.js for the layers that guess
 import { framed } from '../stand.js';
+import { moves, versionOf } from '../motion/claims.js';
 import { NOTE } from './format.js';
 import { basin, pavement, stateOf } from './fountains.js';
 import { bar, chain, leaves, slide } from './gates.js';
@@ -35,17 +36,19 @@ export function sites(store, x, z, r, env) {
   for (const s of all) {
     if (s.kind === 'arm') {
       s.up = !!(s.notes & NOTE.open) || Math.hypot(s.x - x, s.z - z) < COMING;
-      s.version = s.up ? 1 : 0;
+      s.version = moves(s) ? versionOf(s) : s.up ? 1 : 0;
     } else if (s.kind === 'basin' || s.kind === 'pavement') {
       if (state < 0) state = stateOf(env.day, env.hour);
-      s.state = s.version = state;
+      s.state = state;
+      s.version = versionOf(s, state);
     }
   }
   return all;
 }
 
 export function* build(site, env, out) {
-  if (YIELDS.has(site.kind) && !env.free(site.x, site.z, .3)) return;
+  site.absent = YIELDS.has(site.kind) && !env.free(site.x, site.z, .3);
+  if (site.absent) return;
   if (VIEWS.has(site.kind)) yield* view(site, env, out);
   else yield* BUILD[site.kind](site, framed(site, env), out);
 }

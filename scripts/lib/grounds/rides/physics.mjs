@@ -1,7 +1,9 @@
 // What a coaster can do: speed from height and losses, and what its riders feel. Everything here is computed, nothing measured.
 //   The limits are ESTIMATED: they are those of a family coaster and stay well inside what EN 13814 and ASTM F2291 allow for a short time. A train that
 //   comes to rest on a hill, or a speed whose square is below zero, is what the search in profile.mjs has to avoid.
-export const G = 9.81;
+import { BRAKED, G, LIFT, ROLL, after } from '../../../../public/grounds/rides/coaster/physics.js';
+
+export { BRAKED, G, LIFT, after };
 export const LIMITS = {
   up: 4.6,    // g pressed into the seat
   down: -.3,  // g out of it
@@ -10,13 +12,6 @@ export const LIMITS = {
   bank: 72 * Math.PI / 180,
   roll: .15,  // radians of bank for each metre of track
 };
-export const LIFT = { speed: 2.5, slope: Math.tan(34 * Math.PI / 180) };
-export const BRAKED = 5; // m/s on the brakes before the station
-const ROLL = .017;       // rolling resistance as a share of the weight
-const AIR = .00033;      // 1 / m: half the density of air by drag and face of a train, over its mass
-
-/** Speed squared after a way of `long` metres over which the track rises `up` */
-export const after = (v2, up, long) => v2 - 2 * G * up - 2 * (ROLL * G + AIR * Math.max(0, v2)) * long;
 
 /** Bank and what is felt: rise: slope of the track, over: its bend upwards for each metre of way, turn: its bend across in the plan */
 export function felt(v2, rise, over, turn) {

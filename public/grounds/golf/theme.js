@@ -3,16 +3,15 @@
 //   course.js greens, tees, bunkers, water, stakes    range.js nets and bays    surface.js outlines on the ground
 //   The park golf on river meadows is another thing: public/countryside/stream/golf.js.
 import { frame } from '../../countryside/hill/frame.js';
-import { createStore } from '../store.js';
 import { bunker, green, stake, tee, water } from './course.js';
-import { decode } from './format.js';
 import { bays, net } from './range.js';
+import { store as real } from './real.js';
 
 export const id = 'golf';
 export const R = 240;
 export const FINE = 35;
 
-export const load = () => createStore('golf', decode);
+export const load = () => real;
 export const away = store => {
   store.clear();
   return [];

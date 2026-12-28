@@ -2,15 +2,15 @@
 //   MEASURED: which places and where, their outlines (OpenStreetMap through Overture, ODbL), where a quarry is steep and bare (elevation tiles of the game, ESA
 //   WorldCover). ESTIMATED: everything that stands there and how it looks. Which and where: public/data/grounds/pits_*.bin, scripts/bake-grounds-pits.mjs.
 //   rock.js faces    heaps.js stone, rubble, waste    plant.js crusher, screens, belts    machines.js    gate.js weighbridge, hut    landfill.js    wild.js weeds, floors, hoardings
-//   Every thing and every 20 m of rock is a site of its own, so that the nearest ones are drawn first. Nothing moves: the shared mesh has no moving parts.
+//   Every thing and every 20 m of rock is a site of its own, so that the nearest ones are drawn first. What moves: public/grounds/motion.
 import { rawblocks } from '../../countryside/workshops/stone.js';
 import { stand } from '../../countryside/works/ground.js';
 import { frame } from '../../countryside/hill/frame.js';
 import { seasonOf } from '../barriers/earth.js';
 import { FENCES } from '../barriers/fences.js';
 import { solid } from '../barriers/lay.js';
-import { createStore } from '../store.js';
-import { unpack } from './format.js';
+import { give, moves, versionOf } from '../motion/claims.js';
+import { store as real } from './real.js';
 import { cannon, hut, scale } from './gate.js';
 import { heap, rubble, waste } from './heaps.js';
 import { flare, gutter, pond, vent } from './landfill.js';
@@ -27,13 +27,14 @@ const WEEDS = 110; // metres from which weeds are drawn: there are many, and the
 const NET = 4;     // metres of height of the fence against litter
 const SHEETS = 2.4; // and of a hoarding
 
-export const load = () => createStore('pits', unpack);
+export const load = () => real;
 export const away = store => {
   store.clear();
   return [];
 };
 export function sites(store, x, z, r, env) {
   return store.near(x, z, r).filter(s => {
+    if (s.kind === 'loader') s.version = versionOf(s);
     if (s.kind !== 'weeds') return true;
     s.version = s.season = seasonOf(env.day); // built anew when they grow or wither
     return Math.hypot(s.x - x, s.z - z) < WEEDS;
@@ -67,7 +68,8 @@ export function* build(site, env, out) {
     const h = yield* stand(site, env, out);
     if (!h) return;
     h.look = site.look;
-    if (kind === 'blocks') rawblocks(h, { stone: site.look & 1 ? 'pale' : 'grey' });
+    if (moves(site)) yield* give(site, out, { x: site.x, y: 0, z: site.z, yaw: site.yaw });
+    else if (kind === 'blocks') rawblocks(h, { stone: site.look & 1 ? 'pale' : 'grey' });
     else if (PARKED[kind]) yield* onSlope(h, env, ...[site.piece.w * .7, site.piece.d * .6], () => PARKED[kind](h));
     else yield* STOOD[kind](h, env);
   }

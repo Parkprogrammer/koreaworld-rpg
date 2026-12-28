@@ -2,6 +2,7 @@
 // has the rest: only R differs, so that cranes stand over the roofs of a town from a distance while a stack of bars is not built there.
 //   crane.js    tower.js flats    frame.js columns and slabs, steel halls    wrap.js nets, sheets, climbing formwork    machines.js the pile driver
 import { frame as local } from '../../countryside/hill/frame.js';
+import { versionOf } from '../motion/claims.js';
 import { crane } from './crane.js';
 import { TALL } from './format.js';
 import { frame, hall } from './frame.js';
@@ -18,7 +19,11 @@ export const away = () => {
   store.clear();
   return [];
 };
-export const sites = (_, x, z, r) => store.near(x, z, r).filter(s => TALL.has(s.kind));
+export const sites = (_, x, z, r) => store.near(x, z, r).filter(s => {
+  if (!TALL.has(s.kind)) return false;
+  s.version = versionOf(s);
+  return true;
+});
 
 const BUILD = { crane, rig, tower, frame, hall };
 
