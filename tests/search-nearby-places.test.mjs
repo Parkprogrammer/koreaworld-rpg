@@ -55,6 +55,8 @@ function offline(t, mock = {}) {
 
 test('Korean and English nearby requests reach the same named rural places', async t => {
   const calls = offline(t);
+  const world = { ...manifest };
+  let first = true;
   const anchors = {
     library: [131465, -90276, '고성군립간성도서관'],
     museum: [85722, -71267, '양구백자박물관'],
@@ -65,12 +67,14 @@ test('Korean and English nearby requests reach the same named rural places', asy
   };
   for (const [kind, ko, en] of examples) {
     const [x, z, expected] = anchors[kind];
-    const rows = await civicSearch(ko, { x, z }, manifest);
+    const rows = await civicSearch(ko, { x, z }, world);
     assert.equal(rows[0][0], expected);
     const count = calls.length;
     assert.ok(count <= 4 && calls.every(file => !file.path.includes('regional-index')));
-    assert.deepEqual(await civicSearch(en, { x, z }, manifest), rows);
-    assert.equal(calls.length, count * 2);
+    assert.deepEqual(await civicSearch(en, { x, z }, world), rows);
+    assert.equal(calls.length, count * 2 - (first ? 1 : 0));
+    assert.equal(calls.filter(c => c.path === 'nearby-index.json').length, first ? 1 : 0);
+    first = false;
     calls.length = 0;
   }
 });
@@ -124,7 +128,7 @@ test('malformed nearby directories never start unbounded page reads', async t =>
   const region = [0, 0, 10, 10, 'd'.repeat(20)];
   const bad = { ...directory, groups: { museum: [Array(4).fill(region), {}] } };
   const calls = offline(t, { 'nearby-index.json': JSON.stringify(bad) });
-  await assert.rejects(civicSearch('nearest museum', { x: 5, z: 5 }, manifest), /Too many/);
+  await assert.rejects(civicSearch('nearest museum', { x: 5, z: 5 }, { ...manifest }), /Too many/);
   assert.equal(calls.length, 1);
 });
 
@@ -136,7 +140,7 @@ test('a superseded directory read cannot start a page request', async t => {
     ctl.abort();
     return new Response(directoryText);
   });
-  const rows = await civicSearch('근처 도서관', { x: 98000, z: 263380 }, manifest, ctl.signal);
+  const rows = await civicSearch('근처 도서관', { x: 98000, z: 263380 }, { ...manifest }, ctl.signal);
   assert.deepEqual(rows, []);
   assert.equal(calls, 1);
 });
@@ -151,7 +155,7 @@ test('oversized combined page responses fail even with no Content-Length', async
     [ids[0] + '.json']: body,
     [ids[1] + '.json']: body
   });
-  await assert.rejects(civicSearch('nearby museum', { x: 0, z: 0 }, manifest), /Oversize/);
+  await assert.rejects(civicSearch('nearby museum', { x: 0, z: 0 }, { ...manifest }), /Oversize/);
   assert.equal(calls.length, 3);
 });
 

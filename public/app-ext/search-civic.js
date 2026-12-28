@@ -1,7 +1,5 @@
 // Loaded on demand. Reuse the coverage mask, in-flight downloads and
 // nine-tile LRU used by the regional civic simulation.
-import { around } from '../lib/civic-kr.js';
-import { groupOf } from '../lib/civic-kr-core.js';
 import { civicKinds } from './search-civic-query.js';
 
 export { civicKinds };
@@ -26,7 +24,7 @@ export async function civicSearch(q, pos, manifest, signal, assetUrl) {
     const { nearbyPlaces } = await import('./regional/nearby.js');
     if (signal?.aborted) return [];
     try {
-      return await nearbyPlaces(kinds[0], { x, z }, seoul, signal, assetUrl);
+      return await nearbyPlaces(kinds[0], { x, z }, seoul, signal, assetUrl, manifest);
     } catch (error) {
       if (signal?.aborted) return [];
       throw error;
@@ -35,6 +33,10 @@ export async function civicSearch(q, pos, manifest, signal, assetUrl) {
 
   // A 10 km box touches at most four 16 km tiles. Cancelling this search
   // must not abort a shared read needed by other callers.
+  const [{ around }, { groupOf }] = await Promise.all([
+    import('../lib/civic-kr.js'), import('../lib/civic-kr-core.js')
+  ]);
+  if (signal?.aborted) return [];
   const tiles = await around(x, z, radius, groupOf(kinds), signal);
   if (signal?.aborted) return [];
   const rows = [], distances = new Float64Array(limit);

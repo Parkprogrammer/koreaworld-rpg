@@ -51,7 +51,8 @@ try {
         .sort((a, b) => distance(a) - distance(b));
       bytes = 0;
       seen.clear();
-      const rows = await civicSearch(query, { x, z }, manifest);
+      // Each world starts cold, including its page selector.
+      const rows = await civicSearch(query, { x, z }, { chunks, chunkSize });
       searches++;
       assert.equal(rows.length, Math.min(14, expected.length), label);
       assert.ok(bytes <= 65536 && seen.size <= 4, label);

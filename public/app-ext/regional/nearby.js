@@ -26,11 +26,17 @@ function candidates(index, kind, pos) {
   return pages;
 }
 
-export async function nearbyPlaces(kind, pos, seoul, signal, assetUrl) {
+// Keep only the compact page selector for the lifetime of this world.
+// An interrupted first request cannot strand later lookups behind it.
+const directories = new WeakMap();
+
+export async function nearbyPlaces(kind, pos, seoul, signal, assetUrl, manifest) {
   signal ??= new AbortController().signal;
   signal.throwIfAborted();
-  const directory = await loadNearbyIndex(signal);
+  const directory = directories.get(manifest) ?? await loadNearbyIndex(signal);
+  signal.throwIfAborted();
   const pages = candidates(directory, kind, pos);
+  if (manifest && typeof manifest === 'object') directories.set(manifest, directory);
   if (!pages.length) return [];
   const index = { nearby: { [kind]: pages }, sources: directory.sources };
   // The 1536-byte directory and all decoded page bodies together fit in
