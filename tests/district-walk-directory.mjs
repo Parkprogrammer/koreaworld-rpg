@@ -11,6 +11,8 @@ import { districtRows } from '../public/journey/district-tour-data.js';
 import { walkRows } from '../public/journey/district-walk-data.js';
 import { englishSite, nearestProvince, provinces } from '../public/journey/heritage-directory-core.js';
 import { createTourCore, REACH_M } from '../public/journey/tour-core.js';
+import { tourCatalog } from '../public/journey/tour-catalog.js';
+import { resolveDistrict } from '../public/journey/district-tour-core.js';
 import { firstCourses } from '../scripts/journey/district-walk-bake.mjs';
 import { toWorld } from '../scripts/heritage-kr/ground.mjs';
 
@@ -69,6 +71,33 @@ const core = createCityCore(CITY_DATA, toWorld, {}, FOOD_DATA);
 const guess = p => nearestProvince(core.cities, p, core.cityAt);
 const actual = p => nearbyWalkProvince(p) || guess(p);
 globalThis.window = {};
+// A city tour and its district circuit can both unlock the same walk.
+// Test with the real catalogue because the fallback fixtures omit overlaps.
+for (const paused of ['district', 'city', 'both', 'none']) {
+  const id = '경기 고양시';
+  const tour = createTourCore(tourCatalog(cities, toWorld), {});
+  const circuit = resolveDistrict('district:' + id, cities, toWorld);
+  const city = tour.byId(id);
+  const pause = route => {
+    tour.start(route.id, route);
+    tour.step(route.stops[0].x, route.stops[0].z);
+    tour.stop();
+    assert.deepEqual(tour.progress(route.id), [route.stops[0].name]);
+  };
+  if (paused === 'district' || paused === 'both') pause(circuit);
+  if (paused === 'city' || paused === 'both') pause(city);
+  openWalks({ ...options, beginCircuit: r => tour.startIfIdle(r.id, r) }, { tour }, '경기');
+  await tick();
+  const dialog = body.children[0], query = dialog.all('input')[0];
+  query.value = id;
+  query.oninput();
+  dialog.all('button').find(b => b.textContent === '첫 코스 시작').onclick();
+  const expected = paused === 'district' ? circuit : city;
+  assert.equal(tour.active.id, expected.id);
+  assert.equal(tour.next().stop.name, expected.stops[paused === 'none' ? 0 : 1].name);
+  if (paused === 'both') assert.deepEqual(tour.progress(circuit.id), [circuit.stops[0].name]);
+}
+
 let corrected = 0;
 for (const { district, stops } of walks) {
   const province = district.split(' ')[0];

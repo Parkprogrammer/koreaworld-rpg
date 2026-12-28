@@ -46,6 +46,18 @@ export function openWalks(options, cd, selected = '') {
   const list = element('div', dialog);
   let routes = [], hits = [], offset = 0;
 
+  // When both courses can unlock a walk, keep the city default unless
+  // only the district circuit has saved progress matching its current stops.
+  function firstCourse(key) {
+    const city = tour.byId(key);
+    const id = 'district:' + key;
+    if (!city) return resolveDistrict(id, cities, toXZ);
+    const visited = tour.progress(id);
+    if (!visited.length || tour.progress(key).length) return city;
+    const district = resolveDistrict(id, cities, toXZ);
+    return district?.stops.some(s => visited.includes(s.name)) ? district : city;
+  }
+
   function start(route, locked) {
     if (tour.saved.active) {
       status.textContent = tr('진행 중인 투어를 먼저 마치거나 중단하세요.');
@@ -53,8 +65,7 @@ export function openWalks(options, cd, selected = '') {
     }
     const current = state(route.district);
     if (current === 'done' || (current === 'locked') !== locked) { filter(); return; }
-    const target = locked ? tour.byId(route.district) ||
-      resolveDistrict('district:' + route.district, cities, toXZ) : route;
+    const target = locked ? firstCourse(route.district) : route;
     if (!target) return;
     dialog.close();
     beginCircuit(target);
