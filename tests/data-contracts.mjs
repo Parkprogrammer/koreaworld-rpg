@@ -127,8 +127,8 @@ for (const [file, paths] of Object.entries(buildConsumers)) for (const path of p
 const staticConsumers = {
   'cableways/ropeways.json': ['public/cableways/index.js'],
   'cableways/rail-bikes.json': ['public/cableways/rails/index.js'],
-  // 휴대폰 지하철 앱이 나이 요금표(fare.age)를 읽는다. 번들 밖 public/interact/city-interact.js(E 키 도시 상호작용)도 같은 파일을 읽지만 검사 대상 소스 밖
   'regional-docks.json': ['public/phone/phone.js'],
+  // 휴대폰 지하철 앱이 나이 요금표(fare.age)를 읽는다. 번들 밖 public/interact/city-interact.js(E 키 도시 상호작용)도 같은 파일을 읽지만 검사 대상 소스 밖
   'city-interact.json': ['public/phone/phone.js'],
   // 휴대폰 택시 앱의 시계외 할증(lib/taxi-out.js)이 시군구 중심점을 읽는다
   'gov/korea-gov.json': ['public/phone/phone.js'],
