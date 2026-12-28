@@ -177,10 +177,16 @@ export function grade(buf,tx,tz,decode,encode) {
     if(!count)continue;
     for(let col=0,i=row*t.n;col<t.n;col++,i++) {
       const x=t.x0+col*t.cell;
-      let d=95;
+      let d=Infinity;
       // Inside the paved strip, closer segments cannot change height or cover.
       for(let j=0;j<count && d>=8;j++)d=Math.min(d,gap(spans[j],x,z));
-      if(d>=95)continue;
+      if(d>=95) {
+        // The nearest span cannot approach faster than one cell per step.
+        // Leave the boundary sample for the next iteration.
+        const skip=Math.floor((d-95-1e-6)/t.cell);
+        if(skip>0){col+=skip;i+=skip;}
+        continue;
+      }
       const f=clamp((d-22)/73,0,1);
       t.heights[i]=a.y+(t.heights[i]-a.y)*f*f*(3-2*f);
       // Grassed shoulders. Urban paving would seed parking stalls, trees
