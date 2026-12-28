@@ -23,6 +23,7 @@ import { createCallers } from '../life/callers.js';
 import { createWalkerCallers } from './ambient-callers.js';
 import { createReacts } from './street-reacts.js';
 import { createSirens } from './sirens.js';
+import { memorialMinute } from './memorial-minute.js';
 import { createWalkerFights } from './ambient-fight.js';
 import { reachable, noWall } from '../life/blow.js';
 import { createDread } from './dread.js';
@@ -91,7 +92,7 @@ function Citizen() {
   this.wsV = undefined; this.sbH = undefined; this.smH = undefined; this.smP = undefined; this.hH = undefined;
   this._cx = undefined; this._cz = undefined; this._sx = undefined; this._sz = undefined;
   this._pairNow = undefined; this.restYaw = undefined; this.ph = undefined; this.smk = undefined; this._sk = undefined; this._crossWalk = undefined;
-  this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._tbT = undefined; this._wkT = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
+  this._mm = undefined; this._mw = undefined; this._ms = undefined; this._avT = undefined; this._avX = undefined; this._avZ = undefined; this._slw = undefined; this._tbT = undefined; this._wkT = undefined; this._nv = undefined; this._np0 = undefined; this._nr = undefined; this._nt = undefined; this._su = undefined; this._cid = undefined; this.isCrowd = undefined; this.wt = undefined; this.st = undefined; this._st = undefined;
   this.fadeTime = undefined; this.fadeMode = undefined; this.fadePhase = undefined; this.idlePhase = undefined; this.fadeWeight = undefined;
   this._sj = undefined; this._rb = undefined; this.ab = undefined; this._rd = undefined; this._own = undefined; this._pk = undefined; this._sdT = undefined;
   this._paceX = undefined; this._paceZ = undefined; this.restSeed = undefined; this.lastCue = undefined; this.cueEnd = undefined;
@@ -2944,10 +2945,14 @@ export function createNpcManager(
     // [BLDG-B] regional intercity terminals: boarding queues at the bays, people off arriving coaches (createTerminalFlow)
     if (regTerm && (lastRc || regTerm.pool || regTerm.walking)) regTerm.frame(dt, simT, lastRc ? scene.userData.tb : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, ok: swOk, liveCrowd });
     // [BLDG-B] regional bus shelters: people wait under them and board the buses calling there (createShelterWait); the city shelters
-    // (scene.userData.xsP) and the compact ones and sign poles (xsK) from src/props/bus-stops.js
+    // (xsP) and the visible village shelters, small shelters and poles from rural-stops.js.
     if (regShel && (lastRc || regShel.pending || regShel.pool || regShel.walking)) {
-      const ud = scene.userData, v = (ud.xsPV | 0) + ',' + (ud.xsKV | 0);
-      if (v !== shelV) { shelV = v; shelL = [...(ud.xsP || []), ...(ud.xsK || [])]; }
+      const ud = scene.userData, local = ud.waitingStops ?? ud.xsK;
+      if (shelCity !== ud.xsP || shelLocal !== local) {
+        shelCity = ud.xsP;
+        shelLocal = local;
+        shelL = shelCity?.length && local?.length ? shelCity.concat(local) : shelCity?.length ? shelCity : local || [];
+      }
       regShel.frame(dt, simT, h, lastRc ? shelL : [], lastRc ? kerb : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, ok: swOk, we: !!lastRc?.we, liveCrowd });
     }
     const all = active.concat(crowd); stepNeighborGreeting(all, simT, dt);
@@ -2972,7 +2977,7 @@ export function createNpcManager(
       propGh.push(p);
     }
     flow.frame(all, dt, shopper, px-pvX, pz-pvZ, ambGh, propGh);
-    carFrame(dt); casualtyFrame(); hitCd -= dt; reacts.frame(all, simT); callers.frame(all); sirens.frame(simT, dt, px, pz); if (greetBack.busy) greetBack.frame(simT);
+    carFrame(dt); casualtyFrame(); hitCd -= dt; reacts.frame(all, simT); callers.frame(all); sirens.frame(simT, dt, px, pz); const hush = northAt(px, pz) ? null : memorialMinute.since; if (hush != null) amb?.sim.react.minute(memorialMinute.serial, hush); if (greetBack.busy) greetBack.frame(simT);
     steps++; stepped = 0; for (const k of kinds.values()) k.n = 0;
     let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, visitor, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
     const at = social.activeTopic, sn6 = sin(simT * 6), isR = wKey === NK[26];
@@ -3290,6 +3295,7 @@ export function createNpcManager(
       }
       if (notice.on) notice.step(a, dp);
       if (sirens.on) sirens.step(a, canStop(a) && !a.sit && !a.st && !a.cmp && !(a.wt > 99));
+      if (hush != null && !a.cmp) memorialMinute.step(a, hush, canStop(a) && !a.sit && !a.st && !(a.wt > 99));
       if (a.wv > 0) a.wv -= dt;
       const ps = !rw && (glance || linger || a.plazaLook || nc || spc || tk || hl || gr || a.wt > 0 || a.wv > 0 || (g && (g.talkT > 0 || g.grT > 0 || g.wt > 0)));
       let mv = false, lx = 0, lz = 0, lk = 0, keepUp = .35;
@@ -3891,7 +3897,7 @@ export function createNpcManager(
   });
   let rideS = null, rideP = null, shelS = null, shelSV = -1, shelSL = []; /* 서울 버스 타고 내리기, 정류장에서 기다리기 */
   let metS = null, metP = null, mxSN = [], mxST = -1e9; /* 서울 지하철 출입구 흐름 */
-  let regC = null, regP = null, lastRc = null, regCap = null, lastDem = [], lastRej = [0, 0, 0], lastCands = 0, regRide = null, regMet = null, regKtx = null, regTerm = null, regShel = null, shelL = [], shelV = '';
+  let regC = null, regP = null, lastRc = null, regCap = null, lastDem = [], lastRej = [0, 0, 0], lastCands = 0, regRide = null, regMet = null, regKtx = null, regTerm = null, regShel = null, shelL = [], shelCity, shelLocal;
   // a rider may appear or vanish only where the player does not see it: outside the view or 70 m away
   const rF = new THREE.Frustum(), rM = new THREE.Matrix4(), rV = new THREE.Vector3();
   let rFt = -1;
@@ -3924,10 +3930,10 @@ export function createNpcManager(
     return false;
   };
   const inflate = ab => new Response(new Blob([ab]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
-  const regCrowd = () => regC || (regP ||= Promise.all([import('./regional-crowd.js'), import('../journey/market-data.js')])
-    .then(([m, d]) => {
+  const regCrowd = () => regC || (regP ||= Promise.all([import('./regional-crowd.js'), import('../journey/market-data.js'), getJ('data/country/fivedays.json').catch(() => null)])
+    .then(([m, d, five]) => {
       if (disposed) return;
-      regC = m.createRegionalCrowd({ ...d.MARKET_DATA, churches: () => scene.userData.churches }, (la, lo) => [toX(lo), toZ(la)]); /* 교회 자리: props/church-lights.js */ lastKey = '';
+      regC = m.createRegionalCrowd({ ...d.MARKET_DATA, towns: five?.markets, churches: () => scene.userData.churches }, (la, lo) => [toX(lo), toZ(la)]); /* 교회 자리: props/church-lights.js */ lastKey = '';
       // promenade lines for the beach walks; the chunk nets built before they came are built again (chunkNets cleared)
       // [BLDG-B] and the hill park trails (props/hill-walks.json, regional-crowd.js HILL_WALKS)
       // [BLDG-B] and the folk village lanes (props/village-walks.json: plain chains, regional-crowd.js VISIT_SITES floors)
