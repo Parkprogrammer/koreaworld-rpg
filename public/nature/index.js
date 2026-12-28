@@ -169,6 +169,7 @@ export function createNature({ THREE, atlas, line }, scene) {
   // the drying yards: solid fish, leaves and fruit round the player, and the people at work
   const hanging = createNear(() => import('./hanging.js'), m => m.createHanging(env, scene));
   const crew = createNear(() => import('./yard-crew.js'), m => m.createYardCrew(env, scene));
+  let retryCountry;
   let country = false; // villages, farmyards, canals, hills, harbours and roadsides outside Seoul, public/countryside: more modules for the shared mesh
   function nearby(P, light) {
     boats.tick(seaFarms.here, P.x, P.z, light, pool.U.uNatGlow.value);
@@ -230,7 +231,9 @@ export function createNature({ THREE, atlas, line }, scene) {
       country = true;
       import('../countryside/index.js').then(c =>
         c.loadCountry(env, t => { if (!dead) mods.push(t); }, e => stats.failed.push(String(e)), visit.signal, farmland),
-      () => { country = false; });
+      () => { country = false; }).then(retry => { if (!dead) retryCountry = retry; });
+    } else if (retryCountry) {
+      retryCountry(P.x, P.z);
     }
     if (jobs.length) trimJobs(jobs, P.x, P.z);
     wait.begin();
