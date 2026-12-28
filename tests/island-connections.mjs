@@ -208,7 +208,27 @@ search.value = 'nonexistent';
 search.oninput();
 assert.equal(visible().length, 0);
 button('검색 초기화')();
-assert.equal(visible().length, entries.length);
+const pageButton = label => panel.all().find(e => e.tag === 'button' && e.textContent === label);
+const titles = () => visible().map(e => e.all().find(c => c.tag === 'strong').textContent);
+assert.equal(visible().length, 6);
+assert.ok(pageButton('이전').disabled);
+const allNames = titles();
+for (let i = 6; i < entries.length; i += 6) {
+  assert.ok(!pageButton('다음').disabled);
+  pageButton('다음').onclick();
+  assert.ok(visible().length <= 6);
+  allNames.push(...titles());
+}
+assert.ok(pageButton('다음').disabled);
+assert.deepEqual(allNames.sort(), entries.map(e => piers[e.id].name).sort());
+pageButton('이전').onclick();
+assert.ok(!pageButton('다음').disabled);
+search.value = '향화도';
+search.oninput();
+assert.equal(panel.all().find(e => e.tag === 'input'), search);
+assert.deepEqual(titles().sort(), [piers.songi.name, piers.nak.name].sort());
+assert.ok(pageButton('이전').disabled && pageButton('다음').disabled);
+button('검색 초기화')();
 button('다음 미방문 섬으로')();
 assert.equal(selected()[0], 'wando');
 assert.ok(piers[selected()[1]].island);

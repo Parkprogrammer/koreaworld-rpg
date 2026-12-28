@@ -15,13 +15,14 @@ export function controls(root) {
     'overflow-wrap:anywhere;color:var(--ink);background:var(--field);';
   return {
     title: label => node('h3', label, root, 'font-size:14px;margin:16px 0 4px'),
-    group: () => node('section', '', root, 'background:var(--surface);border-radius:12px;margin:7px 0;padding:10px'),
+    group: (parent = root) => node('section', '', parent, 'background:var(--surface);border-radius:12px;margin:7px 0;padding:10px'),
     text: (label, parent = root) => node('strong', label, parent, 'display:block;overflow-wrap:anywhere'),
     note: (label, parent = root) => node('p', label, parent, 'margin:5px 0;color:var(--dim);overflow-wrap:anywhere'),
     button(label, onClick, parent = root, primary = false) {
       const el = node('button', label, parent, field + (primary ? 'background:#99ecd2;color:#0b3135;font-weight:700' : ''));
       el.type = 'button';
       el.onclick = onClick;
+      return el;
     },
     select(options, current, label, change) {
       const el = node('select', '', root, field);
@@ -39,7 +40,10 @@ export function controls(root) {
 
 // Feed the board directly from the existing physical ships when loaded.
 // Their clock is independent of the illustrative fast travel timetable.
-const physical = { jeo: 'jeodong', pohang: 'pohang', mokpo: 'mokpo', jeju: 'jeju' };
+const physical = {
+  incheon: 'incheon', sammok: 'sammok', jangbong: 'jangbong',
+  jeo: 'jeodong', pohang: 'pohang', mokpo: 'mokpo', jeju: 'jeju',
+};
 export function liveBoard(ctx, origin, note, button, active) {
   const api = ctx.game?.harbours;
   if (!physical[origin] || !api?.ports || !api.now || !api.goes) return;
