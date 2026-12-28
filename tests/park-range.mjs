@@ -110,8 +110,20 @@ try {
   assert.equal(entered, 1);
   assert.equal(active[0][1], 2);
   tick(419); assert.ok(active[0][2]());
+  const { beginSite, nextSite, siteJob } = await import('../public/nature/index.js');
+  const suspended = { *build() { yield; assert.fail('resumed a park after leaving'); } };
+  const first = siteJob(suspended, {}, 'banpo:steps', active[0][2]);
+  const second = siteJob(suspended, {}, 'banpo:square', active[0][2]);
+  const hill = siteJob({}, { version: 4 }, 'hill:trail');
+  const jobs = [first, second, hill];
+  beginSite(nextSite(jobs), {});
+  assert.equal(first.gen.next().done, false);
   state.pos.x = 1000;
   assert.equal(active[0][2](), false, 'a queued slice is invalid even before the next scan');
+  assert.equal(nextSite(jobs), hill);
+  assert.equal(hill.version, 4);
+  assert.equal(second.out, null, 'the queued square never allocates its mesh builders');
+  assert.equal(jobs.length, 1);
   tick(1000); tick(2000);
   assert.deepEqual([left, active.length, redraws], [1, 0, 1]);
   for (let n = 0; n < 5; n++) {
