@@ -57,7 +57,7 @@ def main():
     cli.add_argument("--check", action="store_true")
     args = cli.parse_args()
     source = json.loads((DATA / "portal-regions.json").read_bytes())["groups"]["traditional"]
-    result = extract(source, download(TABLE))
+    result = extract(source, download(TABLE, classify_markets=True))
     if len(result["rows"]) < 760:
         raise ValueError("Review coverage")
     print(result["date"], len(result["rows"]))

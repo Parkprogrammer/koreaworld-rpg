@@ -21,6 +21,10 @@ class MarketGoods(unittest.TestCase):
                date="2026-11-09", type="상설장", cycle="매일", goods="농산물+수산물")
     other = dict(row, name="남문시장", lat=36.3, lon=127.2, goods="축산물")
 
+    def test_other_tables_do_not_request_market_fields(self):
+        with self.assertRaisesRegex(ValueError, "traditional market"):
+            source["download"](source["TABLES"]["library"], self.fail, classify_markets=True)
+
     def test_require_both_type_and_cycle(self):
         for change in [dict(type="상설장+5일장"), dict(cycle="1일+6일"), dict(cycle=""),
                        dict(type="5일장", cycle="3일장+8일"), dict(lat=36.2), dict(name="다른시장")]:

@@ -72,7 +72,9 @@ def region(item, codes):
     return ""
 
 
-def download(table, read=get, *, classify_library=False, classify_sports=False):
+def download(table, read=get, *, classify_library=False, classify_sports=False, classify_markets=False):
+    if classify_markets and table != TABLES["traditional"]:
+        raise ValueError("Expected a traditional market")
     if classify_sports and table.pk not in (15012890, 15013117):
         raise ValueError("Expected a public park or open facility")
     if classify_library and table != TABLES["library"]:
@@ -127,7 +129,7 @@ def download(table, read=get, *, classify_library=False, classify_sports=False):
                         str(item.get(codes["휴관일"]) or "").replace(" ", ""),
                     )),
                 )
-            if table.pk == 15012894:
+            if classify_markets:
                 rows[-1].update(
                     type=item[codes["시장유형"]],
                     cycle=item[codes["시장개설주기"]],
