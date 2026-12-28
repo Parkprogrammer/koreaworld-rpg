@@ -25,14 +25,15 @@ export function toRow([name, x, z, kind, id, walk], sources, areas) {
     }
   }
   if (modeled) detail.push('추정 위치');
-  if (kind === 'island') {
-    if (walk === 0) detail.push('게임 수면 위 위치');
-    if (Array.isArray(walk) && walk.length === 2 && walk.every(Number.isSafeInteger)) {
-      const metres = Math.hypot(...walk);
-      if (metres > 0 && metres <= 120) {
-        detail.push('도보 도착점 약 ' + Math.round(metres) + ' m 이동');
-        return [name, detail.join(', '), 'p', x, z, '', { island: walk.slice() }];
-      }
+  const island = kind === 'island';
+  if (island && walk === 0) detail.push('게임 수면 위 위치');
+  const offset = island ? walk : walk?.shore;
+  if (Array.isArray(offset) && offset.length === 2 && offset.every(Number.isSafeInteger)) {
+    const metres = Math.hypot(...offset);
+    if (metres > 0 && metres <= (island ? 120 : 50) &&
+        (island || (kind !== 'bus' && id > 0 && !((x + offset[0]) % 10) && !((z + offset[1]) % 10)))) {
+      detail.push('도보 도착점 약 ' + Math.round(metres) + ' m 이동');
+      return [name, detail.join(', '), 'p', x, z, '', { [island ? 'island' : 'shore']: offset.slice() }];
     }
   }
   return [name, detail.join(', '), 'p', x, z];
