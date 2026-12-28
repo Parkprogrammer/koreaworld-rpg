@@ -1,6 +1,7 @@
 // How a craft place is set out: which pieces each craft needs and how far from the middle they are looked for, in the order in which they take the ground.
 // ESTIMATED: every single spot. It is the nearest free ground on the map round the hall, not a survey.
 import { ROLES } from '../../../public/workshops-kr/places.js';
+import { clear } from '../country/ground.mjs';
 import { createGround } from '../retreats/ground.mjs';
 
 /** craft: [[role, how many], ...] */
@@ -21,6 +22,14 @@ export const SETS = {
 const NEAR = 6;
 const FAR = 110;
 
+const TURNS = [0, .5, -.5, 1, -1, 1.5, -1.5, 2].map(q => q * Math.PI / 2);
+/** Turns a piece until there is room before its front: towards the road if possible, never against the wall of a house a few steps away */
+function face(p) {
+  const room = yaw => [1.5, 3.5, 6].filter(d => clear(p.x + (p.r + d) * Math.sin(yaw), p.z + (p.r + d) * Math.cos(yaw), 1.4)).length;
+  const best = TURNS.map(t => ({ yaw: p.yaw + t, n: room(p.yaw + t) })).reduce((a, b) => (b.n > a.n ? b : a));
+  return { ...p, yaw: best.yaw };
+}
+
 /** p: { x, z, crafts }. keep: circles that are taken already */
 export function layout(p, keep) {
   const g = createGround(p.x, p.z, { keep, roles: ROLES });
@@ -36,5 +45,5 @@ export function layout(p, keep) {
       out.push(...found);
     }
   }
-  return { pieces: out, missing };
+  return { pieces: out.map(face), missing };
 }

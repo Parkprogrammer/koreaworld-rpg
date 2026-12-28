@@ -39,6 +39,9 @@ for (const p of data.places.all) {
   assert(p.crafts.every(c => SETS[c] && TOLD[c]), `${p.name}: ${p.crafts}`);
   for (const [i, a] of p.pieces.entries()) {
     assert(clear(a.x, a.z, a.r - 1), `${p.name}: ${a.role} on a road or in a house`);
+    // two steps before its front there is no wall and no road
+    const ahead = a.r + 1.5;
+    assert(clear(a.x + ahead * Math.sin(a.yaw), a.z + ahead * Math.cos(a.yaw), 1), `${p.name}: ${a.role} faces a wall`);
     for (const b of p.pieces.slice(i + 1)) assert(Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r - 1, `${p.name}: ${a.role} on ${b.role}`);
   }
 }
