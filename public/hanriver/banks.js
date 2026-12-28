@@ -264,6 +264,14 @@ export function createHanBanks({ THREE, scene, assetUrl }) {
   };
 
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  // Each strip owns its attributes and index. Plants and the strip currently
+  // being drawn must survive a build that takes several frames.
+  let staging = null;
+  function retireStrip(g) {
+    globalThis.__koopRest?.discard?.(g);
+    g.dispose();
+  }
+
   function* build(px, pz, H, has) {
     const spans = [], near = [];
     for (let a = floor((px - R) / 200); a <= floor((px + R) / 200); a++) for (let b = floor((pz - R) / 200); b <= floor((pz + R) / 200); b++) for (const s of grid.get(a + ',' + b) || []) if (hypot(runs[s[0]].x[s[1]] - px, runs[s[0]].z[s[1]] - pz) < R) near.push(s);
@@ -310,7 +318,7 @@ export function createHanBanks({ THREE, scene, assetUrl }) {
       }
     }
     yield;
-    const g = new THREE.BufferGeometry();
+    const g = staging = new THREE.BufferGeometry();
     if (idx.length) {
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('bank', new THREE.BufferAttribute(new Float32Array(bank), 4));
@@ -328,7 +336,10 @@ export function createHanBanks({ THREE, scene, assetUrl }) {
       if (!unwatch) unwatch = watchPark(THREE, scene, views);
       mesh.instanceMatrix.needsUpdate = true; mesh.visible = n > 0; stats[type ? 'willows' : 'reeds'] = n;
     }
-    strip.geometry.dispose(); strip.geometry = g; strip.visible = idx.length > 0;
+    const previous = strip.geometry;
+    strip.geometry = g; strip.visible = idx.length > 0;
+    staging = null;
+    retireStrip(previous);
     stats.triangles = idx.length / 3; stats.stations = stations; stats.builds++;
     if (!soil) scene.traverse(o => { if (!soil && o.isMesh && o.material?.userData?.ro === 1 && o.material.customProgramCacheKey?.().includes('seoul-natural-terrain')) soil = o.material; }); retry = missing ? 2 : 0;
   }
@@ -352,7 +363,11 @@ export function createHanBanks({ THREE, scene, assetUrl }) {
       disposed = true; request.abort(); job = runs = grid = soil = null;
       unwatch?.(); unwatch = null; views.length = 0;
       if (G()?.hanBanks === api) delete G().hanBanks;
-      for (const m of [strip, reed, tree]) if (m) {
+      if (staging) { retireStrip(staging); staging = null; }
+      scene.remove(strip);
+      retireStrip(strip.geometry);
+      strip.material.dispose();
+      for (const m of [reed, tree]) if (m) {
         scene.remove(m); m.dispose?.(); m.geometry.dispose(); m.material.dispose();
       }
       reed = tree = null;

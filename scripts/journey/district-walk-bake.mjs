@@ -13,9 +13,11 @@ import { VIEW_TOP } from '../../public/journey/view-top.js';
 import { buildTours, REACH_M } from '../../public/journey/tour-core.js';
 import { createCityCore } from '../../public/journey/city-core.js';
 import { districtRows } from '../../public/journey/district-tour-data.js';
-import { treeProvinces } from '../../public/journey/tree-directory-core.js';
+import { provincePacks, writeWalkPacks } from './walk-packs.mjs';
 import { nearestProvince, provinces } from '../../public/journey/heritage-directory-core.js';
-import { signature } from '../../public/journey/district-walk-sites.js';
+import { signature, SCENE_BASE, scenes } from '../../public/journey/district-walk-sites.js';
+
+export { provincePacks };
 
 export function firstCourses() {
   const tours = buildTours({ cities: CITY_DATA.cities, photo: PHOTO_DATA.cities,
@@ -31,21 +33,13 @@ export function firstCourses() {
   return result;
 }
 
-export function provincePacks(code, photos) {
-  function read(sources) {
-    const url = sources.find(([p]) => p === code)[2];
-    const data = JSON.parse(readFileSync(url));
-    if (data.v !== 1 || data.province !== code) throw Error('Unexpected source ' + url);
-    return data.rows;
-  }
-  return { trees: read(treeProvinces), heritage: read(provinces), photos };
-}
-
 export function references(id, { trees, heritage, photos }) {
   const county = id.split(' ')[1], refs = [];
   trees.forEach(([c], i) => { if (c === county) refs.push(i * 3); });
   heritage.forEach(([, c], i) => { if (c === county) refs.push(i * 3 + 1); });
   photos.forEach(([c], i) => { if (c === id) refs.push(i * 3 + 2); });
+  if (photos.length > SCENE_BASE) throw Error('Album and walk photo indices overlap');
+  scenes.forEach(([city], i) => { if (city === id) refs.push((SCENE_BASE + i) * 3 + 2); });
   return refs;
 }
 
@@ -72,7 +66,14 @@ export function bake() {
     for (const city of CITY_DATA.cities.filter(c => c.id.startsWith(code + ' '))) {
       const { id } = city, refs = references(id, packs);
       if (!first.has(id)) throw Error('Missing initial circuit ' + id);
-      const walk = chooseWalk(city, refs, packs, first.get(id), land, why => count(audit.rejected, why));
+      // Supplemental photo stops are published as part of their district's
+      // circuit. A newly eligible tree must not displace one of a full trio.
+      const fixed = refs.filter(ref => ref % 3 === 2 && Math.floor(ref / 3) >= SCENE_BASE);
+      const choices = fixed.length === 3 ? fixed : refs;
+      const walk = chooseWalk(city, choices, packs, first.get(id), land, why => count(audit.rejected, why));
+      if (fixed.some(ref => !walk?.sites.some(site => site.ref === ref))) {
+        throw Error('Review supplemental photo stops for ' + id);
+      }
       if (!walk) { audit.omitted.push(id); continue; }
       count(audit.provinces, code);
       for (const s of walk.sites) {
@@ -102,6 +103,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.argv.includes('--check')) {
     if (source !== readFileSync(file, 'utf8').replace(/\r\n/g, '\n')) throw Error('Rebake district walks');
   } else writeFileSync(file, source);
+  writeWalkPacks(rows, process.argv.includes('--check'));
   const output = process.argv.indexOf('--audit');
   if (output !== -1) writeFileSync(process.argv[output + 1], JSON.stringify(audit, null, 2));
   const { routes, ...summary } = audit;

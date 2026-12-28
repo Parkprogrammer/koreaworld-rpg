@@ -40,7 +40,8 @@ for (const [wet, sun, low, real] of [[0, 0, false], [1, 1, false], [0, 1, false]
   assert.ok(total < CAP);
   if (low) assert.ok(total / 3 <= 8186, 'preserve the old low-setting budget');
   assert.equal(pool.show(draw), total);
-  assert.deepEqual(pool.drawn, new Set(draw.filter(p => p.g.n).map(p => p.id)));
+  assert.deepEqual(new Set(pool.drawn.keys()), new Set(draw.filter(p => p.g.n).map(p => p.id)));
+  for (const p of draw) if (p.g.n) assert.equal(pool.drawn.get(p.id), p.g);
   assert.equal(scene.children.length, 1);
   assert.ok(pool.show(draw, LOW) <= LOW);
   assert.equal(pool.count, draw.reduce((n, p) => n + (pool.drawn.has(p.id) ? p.g.n : 0), 0));

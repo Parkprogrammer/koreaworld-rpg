@@ -9,6 +9,19 @@ import { createVoices } from './voices.js';
 
 const { hypot } = Math;
 
+// The interaction registry is append-only. Keep a single forwarding
+// provider per registry, detached from the scene between visits.
+const providers = new WeakMap();
+function providerFor(interact) {
+  let provider = providers.get(interact);
+  if (!provider) {
+    provider = { active: null, near(x, z, out) { provider.active?.(x, z, out); } };
+    interact.register(provider);
+    providers.set(interact, provider);
+  }
+  return provider;
+}
+
 /** What the board says to somebody who cannot read the sign: [text, slots] */
 export function told(place) {
   switch (place.kind) {
@@ -30,10 +43,15 @@ export function createLive(env, scene) {
     const K = makeKit({ THREE: env.THREE, scene, place: { id: 'retreats' } });
     live = { K, people: createPeople(K), seats: createSeats(K), voices: createVoices(), air: createRising(env.THREE, scene) };
     const { interact } = K.G();
-    if (interact?.register && joined !== interact) { joined = interact; interact.register({ near }); }
+    if (interact?.register) {
+      joined = providerFor(interact);
+      joined.active = near;
+    }
   }
   function close() {
     if (!live) return;
+    if (joined?.active === near) joined.active = null;
+    joined = null;
     cancelAnimationFrame(raf);
     raf = 0;
     live.seats.stop();
@@ -61,10 +79,10 @@ export function createLive(env, scene) {
   return {
     get state() { return live && { rising: live.air.count, people: live.people.here.size, calls: live.voices.heard.calls }; },
     /** places: those near the player, from ../places.js */
-    tick(places, x, z, own) {
+    tick(places, x, z, own, snapshot) {
       if (!places.length) { close(); return; }
       if (!live) open();
-      const { moment, air } = around(own);
+      const { moment, air } = snapshot ?? around(own);
       pieces = places.flatMap(p => p.pieces).filter(p => p.state !== undefined || p.role === 'vent');
       live.air.show(pieces, x, z, air, own.H, moment.dark ? 1 : 0);
       const fires = pieces.filter(p => p.role === 'pitch' && p.place.fire && p.state.startsWith('fire'));

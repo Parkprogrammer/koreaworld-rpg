@@ -184,7 +184,7 @@ assert.deepEqual(errors, []);
 // Retiring a park is one collision edit, including on a world switch.
 // Leave other owners, roof surfaces and the neighbouring site intact.
 {
-  const { releaseSites } = await import('../public/nature/index.js');
+  const { releaseSites, needsBuild } = await import('../public/nature/index.js');
   const { ChunkCollider } = await import('../src/streamer.js');
   const make = () => {
     const c = new ChunkCollider(), remove = c.removeExtra.bind(c);
@@ -193,7 +193,7 @@ assert.deepEqual(errors, []);
     return c;
   };
   const east = make(), west = make(), built = new Map(), tracks = new Set(), trees = new Set();
-  const markers = new Map();
+  const markers = new Map(), townBenches = new Map(), env = { markers, townBenches };
   const wall = x => ({ x0: x, z0: 1, x1: x + 2, z1: 3, pts: [x, 1, x + 2, 1, x + 2, 3, x, 3], top: 4 });
   const old = Array.from({ length: 70 }, (_, i) => wall(500 + i * 10));
   east.addExtra(old);
@@ -205,6 +205,7 @@ assert.deepEqual(errors, []);
     tracks.add(key);
     trees.add(key);
     if (owner === east) markers.set(key, { x, z: 2 });
+    else townBenches.set(key, { x, z: 2 });
     built.set(key, { owner, coll, ways: [key], reg, trees: [() => assert.ok(trees.delete(key))] });
   }
   const lost = [];
@@ -216,9 +217,11 @@ assert.deepEqual(errors, []);
   put('kept', east, 404);
   assert.ok(east.hits({ x: 6, z: 2 }, .4));
   assert.ok(west.hits({ x: 214, z: 2 }, .4));
-  assert.equal(releaseSites(built, lost, markers), lost.length);
+  assert.equal(townBenches.size, 1);
+  assert.equal(releaseSites(built, lost, env), lost.length);
+  assert.equal(townBenches.size, 0);
   assert.deepEqual([...markers], [['kept', { x: 404, z: 2 }]]);
-  assert.equal(releaseSites(built, lost), 0);
+  assert.equal(releaseSites(built, lost, env), 0);
   assert.deepEqual([east.scans, west.scans], [1, 1]);
   assert.deepEqual([...tracks], ['kept']);
   assert.deepEqual([...trees], ['kept']);
@@ -226,7 +229,20 @@ assert.deepEqual(errors, []);
   assert.ok(!west.hits({ x: 214, z: 2 }, .4));
   assert.ok(east.hits({ x: 405, z: 2 }, .4));
   assert.ok(west.hits({ x: 501, z: 2 }, .4));
-  assert.equal(releaseSites(built, built.keys(), markers), 1);
+  // A yielding rebuild must keep its displayed shape. Even a return
+  // to the original season now needs a fresh set of interactions.
+  const shape = built.get('kept');
+  shape.version = 'summer';
+  shape.pending = true;
+  const jobs = [{ k: 'kept', version: 'winter' }];
+  assert.equal(releaseSites(built, ['kept'], env, true), 1);
+  assert.equal(built.get('kept'), shape);
+  assert.equal(markers.size + trees.size + tracks.size, 0);
+  assert.ok(!east.hits({ x: 405, z: 2 }, .4));
+  assert.ok(needsBuild('kept', { version: 'summer' }, built, jobs, () => true));
+  assert.equal(jobs.length, 0);
+  assert.equal(releaseSites(built, built.keys(), env), 1);
+  assert.deepEqual([east.scans, west.scans], [2, 1]);
   assert.equal(markers.size, 0);
   assert.deepEqual(east.extra, old);
   assert.deepEqual(west.extra, old);

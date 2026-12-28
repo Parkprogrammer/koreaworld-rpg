@@ -18,6 +18,28 @@ const file = new URL('../public/data/country/workshops.json', import.meta.url);
 const data = JSON.parse(fs.readFileSync(file, 'utf8'));
 const yards = createWorks(data.works);
 const { all } = yards;
+assert.deepEqual(all, decodeWorks(data.works), 'packed yards preserve every coordinate, heading, district and gate name');
+
+// Gates in one group can straddle a negative cell boundary. Their signs
+// follow the source order even if the player approaches in reverse.
+{
+  const rows = encodeWorks([{ area: '전남|화순군', places: [
+    { x: -1040, z: 90000, yaw: 1, kind: 'gate', sign: 'west' },
+    { x: -1000, z: 90000, yaw: 0, kind: 'goods' },
+    { x: -960, z: 90000, yaw: 2, kind: 'gate', sign: 'east' },
+  ] }]);
+  const live = createWorks(rows, 1);
+  const read = x => live.near(x, 90000, 1)[0];
+  const east = read(-960);
+  assert.equal(east.sign, 'east');
+  assert.equal(read(-1000).kind, 'goods');
+  assert.equal(read(-1040).sign, 'west');
+  assert.equal(live.retained(), 1);
+  live.clear();
+  assert.equal(live.retained(), 0);
+  assert.notEqual(read(-960), east);
+  assert.equal(read(-960).sign, 'east');
+}
 const day = (month, d) => Math.round((Date.UTC(2026, month - 1, d) - Date.UTC(2026, 0, 1)) / 864e5);
 const at = (d, hour = 10, weekday = 3, holiday = false) => ({ day: d, hour, weekday, holiday });
 const now = at(0);
@@ -26,10 +48,42 @@ const envWith = async over => Object.defineProperties(await testEnv(over), clock
 const env = await envWith({});
 const of = kind => all.filter(p => p.kind === kind);
 
+// A nationwide trip must not retain all of its hourly layouts.
+{
+  const live = await works.load({ json: async () => data });
+  assert.equal(live.retained(), 0);
+  const first = all.find(p => p.kind === 'goods');
+  const read = () => works.sites(live, first.x, first.z, 1, env)[0];
+  const site = read();
+  assert.equal(read(), site);
+  buildSite(works, site, await envWith({ free: (x, z) => x + z > first.x + first.z }));
+  const identity = p => [p.x, p.z, p.kind, p.yaw, p.sign, p.county, p.sido];
+  for (const p of all) {
+    const near = live.near(p.x, p.z, works.R + 40);
+    assert.deepEqual(near.map(identity), yards.near(p.x, p.z, works.R + 40).map(identity));
+    assert(near.length < 128 && live.retained() <= 128);
+  }
+  works.away(live);
+  assert.equal(live.retained(), 0);
+  const back = read();
+  assert.notEqual(site.place, back.place);
+  assert.deepEqual(site.pieces, back.pieces);
+  assert.deepEqual(back.place.grid, site.place.grid, 'restore the exact original survey before drawing again');
+  buildSite(works, back, await envWith({ free: () => assert.fail('unexpected second terrain survey') }));
+}
+
 // ---- the list ----
 
 const sample = [{ area: '충남|보령시', places: [{ x: 5000, z: 90010, yaw: 6.28, kind: 'scale' }, { x: 5100, z: 89900, yaw: 1.5, kind: 'gate', sign: '주포농공단지' }] }];
 const back = decodeWorks(encodeWorks(sample));
+{
+  const encode = patch => encodeWorks([{ area: '전남|해남군', places: [{ kind: 'rice', x: -31, z: 2, yaw: 0, ...patch }] }]);
+  for (const patch of [{ x: 1.25 }, { z: -2147483649 }, { x: 2147483648 }, { kind: 'unknown' }, { yaw: NaN }]) {
+    assert.throws(() => encode(patch), RangeError);
+  }
+  const [edge] = decodeWorks(encode({ x: -2147483648, z: 2147483647, yaw: -Math.PI / 2 }));
+  assert.deepEqual([edge.x, edge.z, edge.yaw], [-2147483648, 2147483647, 3 * Math.PI / 2]);
+}
 assert.deepEqual(back.map(p => [p.x, p.z, p.kind, p.county, p.sign]), [[5000, 90010, 'scale', '보령시', undefined], [5100, 89900, 'gate', '보령시', '주포농공단지']]);
 assert(Math.cos(back[0].yaw - 6.28) > .999 && Math.abs(back[1].yaw - 1.5) < .02, 'a full turn does not spill into the kind');
 

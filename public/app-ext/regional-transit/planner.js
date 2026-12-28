@@ -136,6 +136,39 @@ function improveFeeders(legs, routes, services, index, query) {
   return changes || legs;
 }
 
+// The earliest label at a boarding bay can be a walk from the previous
+// stop, even when both buses serve the very same bay in time. Inspect
+// just the overlap of the selected runs, after feeder times are final.
+// Keep the first departure, last arrival and both service origins intact.
+function avoidCrossings(legs, routes, services) {
+  for (let i = legs.length - 2; i > 0; i--) {
+    if (legs[i].type !== 'walk') continue;
+    const first = legs[i - 1], second = legs[i + 1];
+    const exits = routes[first.route].stops, entries = routes[second.route].stops;
+    const a = services[first.route].elapsed, b = services[second.route].elapsed;
+    const inbound = first.arrive - a[first.end], outbound = second.depart - b[second.start];
+    // Prefer the last usable visit of the onward bus on a loop. Never
+    // substitute a matching sign or the opposite side of the road.
+    const calls = new Map();
+    for (let j = second.start; j >= 0; j--) {
+      if (outbound + b[j] < first.arrive + CHANGE_MINUTES) break;
+      if (!calls.has(entries[j])) calls.set(entries[j], j);
+    }
+    for (let end = first.end; end < exits.length; end++) {
+      const arrive = inbound + a[end];
+      if (arrive + CHANGE_MINUTES > second.depart) break;
+      const stop = exits[end], start = calls.get(stop);
+      if (start == null || stop === first.from || stop === second.to) continue;
+      const depart = outbound + b[start];
+      if (arrive + CHANGE_MINUTES > depart) continue;
+      Object.assign(first, { end, to: stop, arrive });
+      Object.assign(second, { start, from: stop, depart });
+      legs.splice(i, 1);
+      break;
+    }
+  }
+}
+
 function itinerary(label, services, query, routes, index) {
   if (!label) return empty('unreachable');
   if (!Number.isFinite(label.arrive)) return empty('ended');
@@ -162,6 +195,7 @@ function itinerary(label, services, query, routes, index) {
   legs.reverse();
   delayFeeders(legs, services, query);
   const trip = improveFeeders(legs, routes, services, index, query);
+  avoidCrossings(trip, routes, services);
   return { status: 'ok', legs: trip, arrive: label.arrive, estimated: trip.some(leg => leg.estimated) };
 }
 
@@ -240,9 +274,32 @@ function rideRound(pack, services, index, frontier, best, target, change, query,
   return improved;
 }
 
+// In the final interchange only consider lines serving the destination.
+// Keep even the downstream boarding positions of each such line: the
+// first marked position determines route order on equal arrivals, even
+// when a later frontier entry moves the actual boarding upstream.
+// Walk origins remain unrestricted, including terminal-only exits.
+function finalPlatforms(pack, index, target) {
+  const allowed = new Uint8Array(pack.stops.length);
+  const { begin, line } = index;
+  function mark(stops) {
+    for (let i = 0; i < stops.length - 1; i++) allowed[stops[i]] = 1;
+  }
+  // The boarding index deliberately omits the last stop of each line.
+  for (const { stops } of pack.routes) {
+    if (stops[stops.length - 1] === target) mark(stops);
+  }
+  for (let k = begin[target]; k < begin[target + 1]; k++) {
+    if (k > begin[target] && line[k - 1] === line[k]) continue;
+    const stops = pack.routes[line[k]].stops;
+    if (stops[stops.length - 1] !== target) mark(stops);
+  }
+  return allowed;
+}
+
 // Walk at most once per interchange. Never chain proximity links across
 // a district. The journey starts and finishes at the selected platforms.
-function interchange(improved, best, walk, index) {
+function interchange(improved, best, walk, index, allowed) {
   const frontier = new Map();
   const deadline = best.result?.arrive;
   const { begin } = index;
@@ -250,7 +307,7 @@ function interchange(improved, best, walk, index) {
   // the round, even when thousands of platforms are possible exits.
   let from, label;
   function visit(to, meters, minutes) {
-    if (begin[to] === begin[to + 1]) return;
+    if (allowed ? !allowed[to] : begin[to] === begin[to + 1]) return;
     const arrive = label.arrive + minutes;
     if (!improves(best.times, to, arrive)) return;
     const old = frontier.get(to);
@@ -260,7 +317,7 @@ function interchange(improved, best, walk, index) {
   for ([from, label] of improved) {
     if (deadline != null && label.arrive + CHANGE_MINUTES >= deadline) continue;
     const old = frontier.get(from);
-    if (begin[from] !== begin[from + 1] && (!old || label.arrive < old.arrive)) {
+    if ((allowed ? allowed[from] : begin[from] !== begin[from + 1]) && (!old || label.arrive < old.arrive)) {
       frontier.set(from, label);
     }
     walk(from, visit);
@@ -310,7 +367,10 @@ export function createPlanner(pack) {
       const improved = rideRound(pack, services, index, frontier, best, to, change, query, round === maxTransfers);
       if (round === maxTransfers || !improved.size) break;
       walk ??= createWalkIndex(stops);
-      frontier = interchange(improved, best, walk, index);
+      // Small frontiers cost less to inspect directly.
+      const allowed = round + 1 === maxTransfers && improved.size >= 32
+        ? finalPlatforms(pack, index, to) : null;
+      frontier = interchange(improved, best, walk, index, allowed);
     }
     return itinerary(best.result, services, query, routes, index);
   }
