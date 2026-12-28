@@ -57,7 +57,7 @@ function routeCard(item,dialog,options,{pair,routes,reverse},filters,kinds) {
   render(routes);
 }
 
-function renderArea(root,dialog,options,data,pinned,touring,menus) {
+function renderArea(root,dialog,options,data,pinned,touring=false,menus={}) {
   const kinds = touring ? tourCategories : categories;
   const form = element('form',root,null,'md-filters');
   form.onsubmit = e=>e.preventDefault();
