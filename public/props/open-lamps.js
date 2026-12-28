@@ -113,7 +113,7 @@ export function make(L) {
   //   record placeSteps.last = { plaza: n, path: n, lamps: [{ x, z, k }], clumps: [{ x, z, cells }] }
   // ex = [[x, z, r]] (station, lot, rest area circles), parks = small park rings, mk = apt-lots circles [{ x, z, r }]
   // lit(x, z, d): within d m of a line another layer lights (river-parks.js paths, promenades.js river, sea front and beach lines)
-  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null, O = null, garden = null, yardExclusions = [], mapped = null, formerBuildings = [] }) {
+  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null, O = null, garden = null, yardExclusions = [], formerBuildings = [], mapped = null }) {
     const out = [], rec = { plaza: 0, path: 0, vil: 0, park: 0, lamps: [], clumps: [] };
     placeSteps.last = rec;
     if (!cover) return out;
@@ -364,7 +364,7 @@ export function make(L) {
         if (!litF) litP ||= Promise.all([get('./river-parks.json'), get('../traffic-ext/bike-paths.json'), get('./seafronts.json'), get('./promenades.json'), get('./park-walks.json'), get('./garden-walks.json')]).then(a => { gardenF = gardenOf(a.slice(4)); litF = litOf(a); });
         while (!ex || !parks || !litF || rails === undefined) yield 'wait';
         yield* waitForPlaygrounds(ctx); // mapped playgrounds are left out like small parks
-        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks: parks.concat(boxesRound((ctx.tx + 0.5) * 500, (ctx.tz + 0.5) * 500, 450)), mk, lit: litF, rails, O: o.manifest?.origin, garden: gardenF, formerBuildings, yardExclusions: o.streamer?.yardExclusions, mapped: yield* mappedPoints(ctx) });
+        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks: parks.concat(boxesRound((ctx.tx + 0.5) * 500, (ctx.tz + 0.5) * 500, 450)), mk, lit: litF, rails, O: o.manifest?.origin, garden: gardenF, formerBuildings, mapped: yield* mappedPoints(ctx), yardExclusions: o.streamer?.yardExclusions });
       },
       write: (it, i, m) => { m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); m.setColorAt(i, C.setRGB(...it.col)); },
       onRebuild: placed => { lit = placed.filter(it => it.lh); dirty = true; },
