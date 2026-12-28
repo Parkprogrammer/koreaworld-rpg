@@ -50,7 +50,7 @@ for(const [name,x,z] of [
   const matching=additions.filter(row=>row[0]===name && Math.hypot(x-row[2],z-row[3])<150);
   assert.equal(matching.length,1,name);
 }
-for(const [name,x,z] of [['각리공원',25159,126953],['성재공원',20590,125635]]) {
+for(const [name,x,z] of [['대마초등학교',-34982,251170],['각리공원',25159,126953],['성재공원',20590,125635]]) {
   assert.ok(!additions.some(([n,,a,b])=>n===name && a===x && b===z),name);
 }
 

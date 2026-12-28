@@ -15,7 +15,11 @@ export function schoolRows(source, areas) {
     if (name.length > 26 || !/^[가-힣0-9]+(?:초등학교|중학교|고등학교)(?:[가-힣]+분교장?)?$/.test(name) ||
         /폐교|휴교|폐쇄|이전예정/.test(name)) continue;
     const row = [name, 'school', Math.round(x), Math.round(z)];
+    // KOIES 2026-09-20 lists 영광군 대마면 for this point, but the SGIS
+    // polygon places it in 고창군. Reconsider if the source moves or the
+    // boundary is corrected, never shift the marker to a guessed position.
     const district = areas.names[areas.at(row[2], row[3])];
+    if (name === '대마초등학교' && row[2] === -34982 && row[3] === 251170 && district === '전북 고창군') continue;
     if (district?.endsWith('군')) counties.push(row);
     else if (district?.endsWith('시')) cities.push(row);
   }
