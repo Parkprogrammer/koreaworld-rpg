@@ -481,6 +481,14 @@ Outside Seoul no positions of acoustic signals were found, so junctions are pick
 - Dogs of the realistic people (`public/avatar-assets/dogs.bin`): own work, sculpted in code by `scripts/people/dogs.mjs`. Sizes follow common breed measures; the share of each breed on the street is an estimate.
 - Citizen traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0), synthetic personas, no real people.
 
+## Cable cars and rail bikes of the regions (public/cableways)
+
+Twenty cable cars and gondolas and five rail bikes, made in code; the station models named in the data are those of `public/models/heroes/`. No photograph, logo or map tile is stored.
+Stations come from landmark models of this repository and mapped buildings, rail bike courses from the railway tiles of the game (`scripts/bake-rail-bikes.mjs`), both OpenStreetMap contributors and Overture Maps (ODbL).
+Hours, days of rest, fares, lengths, cabins and speeds were read in December 2026 from Korea Tourism Organization data, makers' pages and the press: `src` of each line in `public/data/cableways/ropeways.json` and `rail-bikes.json`.
+Estimates stand in `est` of both files: places and heights of towers, station floors, colours, a few stations without a mapped building, courses inside tunnels.
+지방 케이블카 20곳과 레일바이크 5곳입니다. 시간, 요금, 길이의 근거와 추정인 항목은 두 데이터 파일의 `src`와 `est`에 적었습니다.
+
 ## Sights of Gyeongsang and Gangwon (public/visit/east)
 
 Shapes, dances, drone pictures and sounds are made in code for this project. Hours, prices, sizes and dates with their sources, and everything that is an estimate, stand at the head of each `plan.js`: Sokcho raft ferry, Jeongdongjin hourglass, Homigot, Ganjeolgot letter box, Gwangalli drone show, Hahoe mask play and rope fire, Jinju lantern festival, Hwacheon ice fishing, Taebaeksan snow festival, Woryeonggyo lights and moon boats, Gangneung Danoje. Positions come from the landmark models, land cover (ESA WorldCover, CC BY 4.0) and building outlines (OpenStreetMap contributors and Overture Maps, ODbL) of this repository. The raft is the one of the landmark model `sokcho-abai-gaetbae`, taken out of it at run time. The gaits of the horses at the Gasi-ri pony park (`public/visit/east/horse/gait.js`) are ported from Somewhere, For You by Ibrahim Sultan (https://github.com/xIBBAx/somewhere-for-you, commit e592c98a9d08, MIT, licence text beside the file); the shapes of the horses are this project's own. The lift and drag curves of the sail, centreboard and rudder of the dinghy at Suyeong Bay (`public/visit/east/sail/foil.js`) are ported from By The Lee by Albert Santos (https://github.com/leeboardtools/bythelee, commit c5ce159e2c12, Apache-2.0, licence text beside the file); the boat's balance of forces, its shape and the course are this project's own.
@@ -1288,6 +1296,7 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Subway stations and lines | Wikidata, OpenStreetMap | CC0-1.0, ODbL-1.0 |
 | Litter bins on the streets of Seoul (`seoul-street-bins.json`, [OA-15069](https://data.seoul.go.kr/dataList/OA-15069/F/1/datasetView.do), November 2025, about 20 m along the street estimated) | Seoul Open Data Plaza (OA-15069, OA-15067, OA-16094, OA-16095) | KOGL Type 1 |
 | Street trees, bus lanes, intersections, safety centres, senior halls, living population | Seoul Open Data Plaza (OA-22904, OA-22396, OA-21072, OA-15052, OA-15439) | KOGL Type 1 |
+| People in Hongdae's streets by hour (`public/npc/street-counts.js`, tables rounded; streets nobody counted are estimates) | Seoul Open Data Plaza: pedestrian survey 2009 to 2015 ([OA-21704](https://data.seoul.go.kr/dataList/OA-21704/F/1/datasetView.do), OA-21707), living population (OA-14991), station gates (OA-12914, OA-12921) | KOGL Type 1 |
 | Shop names on signs | Small Enterprise and Market Service commercial district data | KOGL Type 1 |
 | Parking lots outside Seoul (`public/data/parking-std/`, 17,598 lots: place, name, bay count, hours, tariff; data of 2026-11-20 via `iseohyun/transit` commit `7e18f771`; stall positions and fill estimated) | Ministry of the Interior and Safety [national parking lot standard data](https://www.data.go.kr/data/15012896/standard.do) | KOGL Type 1 |
 | Statistics for the population, economy and governance simulations | Statistics Korea KOSIS, MOIS resident registration population | KOGL Type 1 |
