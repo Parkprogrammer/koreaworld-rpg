@@ -1,5 +1,5 @@
 import { continuation } from './continuation.js';
-import { begin, record, step, heading } from './walk.js';
+import { begin, record, step, nextTurn } from './walk.js';
 import { distance } from './line.js';
 import { readJournal, saveLeg } from './journal.js';
 import { approachHints, reached, sameGoal, validGoal } from './day-progress.js';
@@ -19,6 +19,8 @@ export function startTrip(ctx, line, chain = [], goal = null) {
   const state = begin(line, entry);
   if (state.day !== null || reached(goal, line.row, state) ||
       goal && part === goal.first && state.at < goal.firstOffset) return null;
+  // Finish indexing before the first movement sample.
+  line.prepareMatch?.();
   let release = () => {};
   let saved = state.at, off = () => {}, stopped = false, lastTurn = -Infinity, absent = 0;
   const current = () => !stopped && ctx.active() === actor && ctx.current?.() !== false;
@@ -110,7 +112,7 @@ export function startTrip(ctx, line, chain = [], goal = null) {
     else if (next.last && !prev.last) ctx.notify(ctx.t('경로를 따라 기록하고 있어요.'));
     else if (next.last && next.at > prev.at) {
       const message = hint?.(next);
-      const turn = !message && next.at - lastTurn >= 50 && heading(line, next.at).turn;
+      const turn = !message && next.at - lastTurn >= 50 && nextTurn(line, next.at, 35);
       if (message) ctx.notify(ctx.t(message));
       else if (turn && turn.in <= 35) {
         lastTurn = next.at;

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import * as theme from '../public/fivedays/theme.js';
 import { createMarkets } from '../public/fivedays/markets.js';
 
 // Travel between two distant towns while the national pitch file is still in flight.
@@ -66,4 +67,36 @@ for (let i = 1; i <= 3; i++) {
   assert.equal(attempts, i);
   assert.equal(Boolean(retry.list[1].pitches), i === 3);
 }
+
+// An older game can finish unloading after its replacement has loaded.
+const visit = new AbortController();
+const env = { signal: visit.signal, json: async f => f.endsWith('-pitches.json') ? rows : index };
+const first = await theme.load(env);
+const next = await theme.load(env);
+for (const owner of [first, next]) owner.markets.near(north.x, north.z, 120);
+await Promise.resolve();
+let closed = 0;
+first.live = { dispose() { closed++; } };
+theme.away(first);
+theme.away(first);
+assert.equal(closed, 1);
+assert.equal(first.markets.list[0].pitches, null);
+assert(next.markets.list[0].pitches);
+
+const scene = { userData: {} };
+globalThis.__game = { scene, hour: 10 };
+const realNow = Date.now;
+Date.now = () => Date.UTC(2026, 9, 21, 1);
+theme.sites(next, north.x, north.z, 190, env);
+assert(next.markets.list[0].traders.length, 'market open');
+theme.sites(next, south.x, south.z, 190, env);
+await import('../public/fivedays/live.js');
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(next.live, null, 'a late import cannot attach to the town left behind');
+theme.away(next);
+assert.equal(scene.userData.fiveDays.today(north.x, north.z, 1, 100), next.markets.list[0]);
+visit.abort();
+assert.equal(scene.userData.fiveDays, undefined, 'a retired layer releases its journey hooks');
+Date.now = realNow;
+delete globalThis.__game;
 console.log('Five-day markets release idle stalls and ignore late visits');
