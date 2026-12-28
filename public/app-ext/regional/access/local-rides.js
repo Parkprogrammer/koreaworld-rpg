@@ -154,7 +154,10 @@ export function bestRides(routes, a, b, selected) {
       calls.sort(points ? (x, y) => x - y : (x, y) => x.index - y.index);
       break;
     }
-    let first, boarding, startIndex, from, to, hops, access = direct, last = -1;
+    // Only transfers can omit the walk to the middle pin. Keep a fallback
+    // while no ordinary service qualifies, using the same bounded list.
+    const fallback = selected && direct <= 2 * WALK && (!result.length || result[0].access >= direct);
+    let first, boarding, startIndex, from, to, hops, access = fallback ? Infinity : direct, last = -1;
     for (const call of calls) {
       const index = points ? call >>> SHIFT : call.index;
       const point = points ? points[call & MASK] : call.point;
@@ -163,9 +166,14 @@ export function bestRides(routes, a, b, selected) {
       if (first && boarding < turn && index > turn) first = undefined;
       if (first && point.end <= WALK) {
         const distance = first.start + point.end;
-        // The estimate is constant within one service. Only build a ride
-        // after choosing the best walk, then the shortest stop sequence.
-        if (distance < access || (from && distance === access && index - boarding < hops)) {
+        // A fallback must move away from the start and towards the end.
+        // No ordinary service can be displaced, even if it appears last.
+        if ((distance < access || (from && distance === access && index - boarding < hops)) &&
+            (distance < direct || (first.start < point.start && point.end < first.end))) {
+          if (fallback && distance < direct && result.length) {
+            result.length = 0;
+            selected.length = 0;
+          }
           from = first;
           to = point;
           startIndex = boarding;
