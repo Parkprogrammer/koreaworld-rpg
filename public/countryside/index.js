@@ -34,6 +34,7 @@ export const THEMES = [
   () => import('../beaches/theme.js'), // one more draw call near a beach: who moves there (beaches/visit.js)
   () => import('../beaches/shades.js'), // and one more in the open season, for the rows of parasols
   () => import('../fivedays/theme.js'), // five-day markets, one more draw call near a cauldron or pan
+  () => import('../retreats/theme.js'), // recreational forests, camp sites, hot springs: one more draw call where smoke or steam rises
 ];
 
 const KST = 324e5;
