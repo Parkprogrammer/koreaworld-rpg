@@ -164,19 +164,43 @@ export function streetGraph(sets) {
       } else (best.cut ??= []).push([bt, n]);
     }
   }
+  const out = adjacency(X, Z, segs, links, only, surface);
+  return { X, Z, out, segs, lines, project };
+}
+
+function adjacency(X, Z, segs, links, only, surface) {
   const out = Array.from({ length: X.length }, () => []);
   const join = (a, b, s) => {
     if (a === b) return;
     const L = hypot(X[a] - X[b], Z[a] - Z[b]);
     out[a].push(b, L, s.c, s.way >= 0 ? 1 : 0); out[b].push(a, L, s.c, s.way <= 0 ? 1 : 0);
   };
-  for (const s of segs) {
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    // A short dead end B-C can project back to B on its own approach
+    // A-B. Cutting A-B there would replace it with A-C-B and duplicate
+    // B-C. Wait for all joins so neither arm has any other inferred cut.
+    // A positive only[C] identifies its sole unflagged two-way arm.
+    if (s.cut?.length === 1 && s.reach === 25 && s.c >= 3 && (surface[i >> 5] & 1 << i)) {
+      const t = s.cut[0][0], n = s.cut[0][1], own = only[n] > 0 && segs[only[n] - 1];
+      if (own && own.reach === 25 && own.c === s.c && !own.cut) {
+        const shared = n === own.a ? own.b : own.a;
+        if (t === 0 && s.a === shared || t === 1 && s.b === shared) s.cut = null;
+      }
+    }
     let a = s.a;
-    for (const [, n] of (s.cut || []).sort((p, q) => p[0] - q[0])) { join(a, n, s); a = n; }
+    if (s.cut) {
+      if (s.cut.length > 1) s.cut.sort((p, q) => p[0] - q[0]);
+      for (let j = 0; j < s.cut.length; j++) {
+        const n = s.cut[j][1];
+        join(a, n, s);
+        a = n;
+      }
+    }
     join(a, s.b, s);
   }
   for (const [a, b, s] of links) join(a, b, s);
-  return { X, Z, out, segs, lines, project };
+  return out;
 }
 
 // Metres count for less on a large road in a car. On foot a motorway is closed.
