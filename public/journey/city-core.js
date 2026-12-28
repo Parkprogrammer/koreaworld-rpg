@@ -38,13 +38,16 @@ export function createCityCore(data, toXZ, saved, food) {
   let cur = null;
 
   // 0.5초 폴에서 같은 위치를 여러 놀이가 묻는다. 좌표 판정 한 건만 재사용하고 도장과 현재 도시는 매번 확인한다.
-  let lastX, lastZ, lastArea = null, onSpot = false;
+  let lastX, lastZ, lastArea = null, onSpot = false, onTown = false;
+  let townX, townZ;
   const locate = (x, z) => {
     if (x === lastX && z === lastZ) return lastArea;
     lastX = x; lastZ = z;
     const spot = placeAt(x, z);
     onSpot = !!spot;
-    lastArea = spot || regionAt(x, z) || townshipAt(data.townships, cities, x, z);
+    const regular = spot || regionAt(x, z);
+    lastArea = regular || townshipAt(data.townships, cities, x, z);
+    onTown = !regular && !!lastArea;
     return lastArea;
   };
   const cityAt = locate;
@@ -64,6 +67,10 @@ export function createCityCore(data, toXZ, saved, food) {
   function step(x, z, now = Date.now()) {
     const ev = { arrive: null, found: [], complete: null, first: false, foodFound: [], foodComplete: null };
     let c = locate(x, z);
+    // Only a visit can hold its previous township across a few steps of
+    // unassigned ground. Stay within the office bake's 5 m border margin.
+    // Do not move the anchor outside the circle or extend cityAt coverage.
+    if (!c && townX !== undefined && (x - townX) ** 2 + (z - townZ) ** 2 < 4 ** 2) return ev;
     // 명소를 막 벗어났을 때 도심 판정과 번갈아 도착하지 않게 이탈 폭을 둔다.
     // 다른 도시의 명소 안으로 들어갔으면 즉시 그쪽을 발견할 수 있다.
     if (cur && c !== cur && !onSpot) {
@@ -71,6 +78,8 @@ export function createCityCore(data, toXZ, saved, food) {
       if (cur.spots.some(near) || cur.food.some(near)) c = cur;
       else if (!c && !cur.regions.some(g => d2(x, z, g) < (g.rM * LEAVE_K) ** 2)) cur = null;
     }
+    if (onTown && c === lastArea) { townX = x; townZ = z; }
+    else townX = undefined;
     if (c && c !== cur) {
       cur = c; ev.arrive = c;
       if (!S.cities[c.id]) { S.cities[c.id] = now; ev.first = true; }
