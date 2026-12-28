@@ -1,7 +1,7 @@
 // Keep the player's choice of piers across body changes, reloads and
 // overnight transfers. Times are always recalculated from the current clock.
 import { piers } from './piers.js';
-import { leg, next, distance, lastDeparture } from './network.js';
+import { leg, next, meetingDistance, lastDeparture } from './network.js';
 
 export function validPlan(plan) {
   const stops = plan?.stops;
@@ -58,10 +58,12 @@ export function fromHere(id, plan) {
 }
 
 export function nearby(pos) {
-  return Object.entries(piers)
-    .map(([id, p]) => ({ id, metres: distance(pos, p) }))
-    .filter(p => Number.isFinite(p.metres))
-    .sort((a, b) => a.metres - b.metres);
+  const results = [];
+  for (const id of Object.keys(piers)) {
+    const metres = meetingDistance(pos, piers[id]);
+    if (Number.isFinite(metres)) results.push({ id, metres });
+  }
+  return results.sort((a, b) => a.metres - b.metres);
 }
 
 // Quay geometry belongs to the scene loader. Only use a counter if it is

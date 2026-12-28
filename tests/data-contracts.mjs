@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
+import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
 import { tours } from '../public/journey/tour-index.js';
 import { FILES as STOREFRONTS } from '../public/props-ext/storefronts.js';
 import { PLACES } from '../public/industry/places.js';
+import { STATIONS } from '../public/powersites/places.js';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
+import { urls as ruralFiles } from '../public/app-ext/regional/district/rural-index.js';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
+import { areas as connectionAreas } from '../public/journey/connection-index.js';
+import { townshipHubs } from '../public/journey/township-index.js';
+import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
+import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { createArchPool } from '../src/arch-instancing.js';
 import { CHUNK_MAGIC, CHUNK_VERSION, chunkCoords, chunkKey } from '../src/chunk-format.js';
@@ -54,6 +61,7 @@ const buildConsumers = {
   'regional-street-trees/index.json': ['scripts/bake-regional-street-trees.mjs'],
   'road-marks/index.json': ['public/traffic-ext/road-marks/source.js'],
   'regional-footways/index.json': ['public/structs/footways/page.js'],
+  'grounds/index.json': ['public/grounds/store.js'],
   'regional-speed/index.json': ['scripts/bake-regional-speed.mjs'],
   'regional-signals/index.json': ['scripts/build-regional-signals.mjs'],
   'regional-turns/index.json': ['scripts/bake-regional-turns.mjs'],
@@ -128,6 +136,13 @@ const buildConsumers = {
   'cheonggye-track.json': ['public/props-ext/cheonggye-stream.js'], // cycle tracks and railings above the stream
   'riverside-cycle.json': ['public/props-ext/riverside-cycle.js'], // cycle path from Gosanja Bridge to Ttukseom
 };
+for (const url of ruralFiles) {
+  const name = 'rural-rides/'+url.pathname.split('/').at(-1);
+  assert.match(name,/^rural-rides\/[1-9]\d*-\d+\.json$/);
+  assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
+  assert.equal(json(name).v,1);
+  buildConsumers[name] = ['public/app-ext/regional/district/rural-index.js'];
+}
 for (const [file, paths] of Object.entries(buildConsumers)) for (const path of paths) assert.ok(read(path).toString().includes(`${file}'`), `${path} must read data/${file}`);
 const staticConsumers = {
   'cableways/ropeways.json': ['public/cableways/index.js'],
@@ -244,9 +259,10 @@ const staticConsumers = {
   'deck-ends.json': ['public/structs/road-structs.js'],
   'pier-veto.json': ['public/structs/road-structs.js'],
   'skywalks/footbridges.json': ['public/skywalks/index.js'],
+  'caves/caves.json': ['public/caves/index.js'],
 };
 const sources = ['public/journey/market-directory.js',
-  'public/cableways/index.js', 'public/cableways/rails/index.js',
+  'public/cableways/index.js', 'public/cableways/rails/index.js', 'public/caves/index.js',
   ...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/props-ext/stream-trees.js', 'public/props-ext/estate-gates.js', 'public/props-ext/bus-depots.js', 'public/app-ext/korea-stream.js', 'public/structs/deck-survey/page.js', 'public/app-ext/regional-atlas.js', 'public/app-ext/large-map.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/park-planting.js', 'public/props-ext/power-lines.js', 'public/props-ext/timetable/store.js', 'public/props-ext/small-stations/data.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/props-ext/myeongdong-street.js', 'public/quests/quests.js', 'public/racing/cup.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js', 'public/airports/timetable.js', 'public/skywalks/index.js'].map(path => [
   path, read(path).toString().replace(/^\s*\/\/.*$/gm, ''),
 ]);
@@ -292,6 +308,7 @@ const consumers = {
 };
 // public/nature modules read data/nature/<module>.json through env.json (public/nature/index.js): every file has its module
 const industryJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => name.startsWith('industry/'));
+const powerJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => name.startsWith('powersites/'));
 const natureJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => name.startsWith('nature/'));
 // The regional planner loads only packs named in its manifest.
 const busIndex = 'regional-transit/index.json';
@@ -331,6 +348,7 @@ for (let byte = 0; byte < 256; byte++) {
 }
 for (const name of peaks) assert.ok(natureJson.includes(name), `${name} of rock-domes.js exists`);
 assert.deepEqual(industryJson.map(name => name.slice(9, -5)), PLACES.map(([id]) => id).sort(), 'one plan for every complex of industry/places.js');
+assert.deepEqual(powerJson.map(name => name.slice(11, -5)), STATIONS.map(([id]) => id).sort(), 'one plan for every station of powersites/places.js');
 for (const name of natureJson) if (!peaks.includes(name)) assert.ok(readFileSync(`public/${name.replace(/json$/, 'js')}`, 'utf8').includes(name), `${name} is read by its module`);
 // public/sights modules fetch data/sights/<module>.json when the player comes near: every file has its module
 const sightJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => name.startsWith('sights/'));
@@ -341,19 +359,44 @@ const COUNTRY = { 'country/index.json': 'villages.js', 'country/harbours.json': 
 const countryJson = files('public/data/country', /\.json$/).map(path => path.slice('public/data/'.length));
 COUNTRY['country/fair-errands.json'] = '../journey/errand-core.js';
 COUNTRY['country/workshops.json'] = 'workshops/index.js';
+COUNTRY['country/crafts.json'] = '../workshops-kr/theme.js';
 for (const name of countryJson) assert.ok(readFileSync(`public/countryside/${COUNTRY[name]}`, 'utf8').includes(name.slice('country/'.length)), `${name} is read by its module`);
 // public/visit/east/ski reads data/ski/<resort>.json when the player comes near (scripts/ski/resort.py): Yongpyong by itself, the others named in the list of places
 const skiJson = files('public/data/ski', /\.json$/).map(path => path.slice('public/data/'.length)), skiList = readFileSync('public/visit/east/list.js', 'utf8');
 assert.ok(readFileSync('public/visit/east/ski/index.js', 'utf8').includes('data/ski/${id}.json') && skiJson.includes('ski/yongpyong.json'));
 for (const name of skiJson) assert.ok(name === 'ski/yongpyong.json' || skiList.includes(`['${name.slice(4, -5)}',`), `${name} is a place of the list`);
+// Load only registered product pages. A five-day market calendar cannot substitute for a province.
+for (const [province, url] of marketRegions) {
+  const name = 'daily-markets/' + url.pathname.split('/').pop();
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name), 'duplicate market page');
+  checkMarkets(json(name), province);
+  buildConsumers[name] = ['public/journey/daily-markets/catalog.js'];
+}
 const provincialGuides = ['gg','gw','cb','cn','jb','jn','gb','gn','jeju'].flatMap(id =>
-  [`heritage-local/${id}.json`, `tree-local/${id}.json`]);
+  [`heritage-local/${id}.json`, `tree-local/${id}.json`, `walk-local/${id}.json`]);
 const tourGuides = tours.map(([id, , url]) => {
   const name = `connection-tours/${id}.json`;
   assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
   return name;
 });
 assert.equal(new Set(tourGuides).size, tourGuides.length, 'duplicate tour pack');
+const museumReader = read('public/journey/museum-directory-core.js').toString();
+for (const [id, province] of Object.entries({
+  gg:'경기', gw:'강원', cb:'충북', cn:'충남', jb:'전북', jn:'전남', gb:'경북', gn:'경남', jj:'제주',
+})) {
+  const name = 'museum-local/' + id + '.json';
+  assert.ok(museumReader.includes("'../data/" + name + "'"), name);
+  const data = json(name);
+  assert.equal(data.v, 1, name);
+  assert.equal(data.province, province, name);
+  assert.ok(rows(data.rows, row => Array.isArray(row) && row.length === 4 &&
+    text(row[0]) && /[시군]$/.test(row[0]) && text(row[1]) && row[1].length <= 72 &&
+    Number.isFinite(row[2]) && row[2] > 33 && row[2] < 39 &&
+    Number.isFinite(row[3]) && row[3] > 124 && row[3] < 132), name);
+  assert.ok(data.rows.length <= 180, name);
+  provincialGuides.push(name);
+}
 const terminalGuides = [
   'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong',
   'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju',
@@ -363,14 +406,54 @@ const trailPacks = new Set(json('trails/catalog.json').rows.map(row => {
   assert.ok(Number.isSafeInteger(row.pack) && row.pack >= 0);
   return 'trails/pack-' + row.pack + '.json';
 }));
+// Check the generated URL against each hub identity, including its coordinates.
+// The complete inventory check below also rejects abandoned pages.
+const missingGuides = new Set(terminalGuides);
+for (const [area,, guide] of connectionAreas) {
+  const file = `connection-local/${area}.json`;
+  assert.ok(missingGuides.delete(file), 'duplicate or unexpected connection guide ' + file);
+  assert.equal(guide.href, new URL('../public/data/' + file, import.meta.url).href);
+  assert.equal(json(file).area, area, file);
+  const hubs = townshipHubs(area);
+  assert.ok(hubs.length, area);
+  for (const [hub, url] of hubs) {
+    const key = createHash('sha256').update(JSON.stringify(hub)).digest('hex').slice(0, 12);
+    const name = 'township-buses/' + area + '-' + key + '.json';
+    assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+    assert.ok(!Object.hasOwn(buildConsumers, name), name);
+    const pack = json(name);
+    assert.equal(pack.area, area);
+    assert.equal(pack.township, 1);
+    assert.deepEqual(pack.terms, [hub]);
+    buildConsumers[name] = ['public/journey/township-index.js'];
+  }
+}
+assert.deepEqual([...missingGuides], [], 'connection guides missing from the area index');
+for (const [province,, url] of sportsRegions) {
+  const name = 'regional-sports/' + url.pathname.split('/').pop();
+  assert.match(name, /^regional-sports\/[a-z]{2}\.json$/);
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name), name);
+  validateSports(json(name), province);
+  buildConsumers[name] = ['public/journey/trails/sports/catalog.js'];
+}
+// The optional library directory loads one file for the selected district.
+for (const [area,id,url] of libraryDistricts) {
+  assert.ok(Number.isSafeInteger(id) && id>0);
+  const name = 'library-buses/'+id+'.json';
+  assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
+  assert.equal(json(name).area,area);
+  buildConsumers[name] = ['public/journey/library-bus-index.js'];
+}
 for (const id of ['index', ...json('road-signs/index.json').tiles]) buildConsumers[`road-signs/${id}.json`] = ['public/props-ext/road-signs/tiles.js']; // tests/road-signs-bake.mjs
+for (const path of files('public/data/museums', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/museums/index.js']; // tests/museums.mjs
 for (const f of ['index', 'towers', ...json('building-names/index.json').tiles.map(id => 't_' + id)]) buildConsumers[`building-names/${f}.json`] = ['public/props-ext/building-names/' + (f === 'towers' ? 'towers.js' : 'numbers.js')]; // tests/building-names-bake.mjs
 buildConsumers['grounds/grounds.json'] = ['public/grounds/site.js']; // tests/grounds-data.mjs
 for (const id of ['index', ...json('junction-names/index.json').tiles]) buildConsumers[`junction-names/${id}.json`] = ['public/traffic-ext/junction-names/index.js']; // tests/junction-names-bake.mjs
 // public/waterworks/site.js reads data/waterworks/<file>.json for a row of <file> in its list (tests/waterworks-data.mjs checks the figures)
 const waterJson = files('public/data/waterworks', /\.json$/).map(path => path.slice('public/data/'.length)), waterList = readFileSync('public/waterworks/list.js', 'utf8');
 for (const name of waterJson) assert.ok(waterList.includes(`\n  ${name.slice('waterworks/'.length, -5)}: [`), `${name} is a group of the list`);
-const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => !natureJson.includes(name) && !waterJson.includes(name) && !skiJson.includes(name) && !industryJson.includes(name) && !sightJson.includes(name) && !countryJson.includes(name) && !name.startsWith('heritage-kr/') /* listed by its index, tests/heritage-kr.mjs */);
+const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => !natureJson.includes(name) && !waterJson.includes(name) && !skiJson.includes(name) && !industryJson.includes(name) && !powerJson.includes(name) && !sightJson.includes(name) && !countryJson.includes(name) && !name.startsWith('heritage-kr/') /* listed by its index, tests/heritage-kr.mjs */);
 assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json' && !countryJson.includes(name)), ...Object.keys(buildConsumers), ...provincialGuides, 'trails/catalog.json', ...trailPacks, ...terminalGuides, ...tourGuides, ...[...atlasSheets].map(id => 'atlas-poi/' + id + '.json') /* tests/atlas-poi-data.mjs */, ...STOREFRONTS.map(a => `storefronts/${a}.json`) /* tests/storefronts.mjs */, ...REGIONS.map(r => `bases/${r.id}.json`) /* tests/regional-bases.mjs */, ...['seoul', ...REGIONS.map(r => r.id)].map(id => `base-buildings/${id}.json`) /* tests/base-buildings.mjs */, 'bases/heli.json' /* tests/air-ambulance.mjs */, 'civic-kr/index.json', ...Object.keys(json('civic-kr/index.json').tiles).map(k => `civic-kr/t_${k}.json`) /* tests/civic-kr.mjs */, ...['busan', 'daegu', 'daejeon', 'gwangju'].map(c => `metro-times/${c}.json`) /* tests/kr-metro-times.mjs */, ...['index', 'seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju'].map(n => `bus-terminals/${n}.json`) /* tests/bus-terminals.mjs */, ...['index', 'PUS', 'CJJ', 'TAE', 'MWX'].map(n => `airport-bus/${n}.json`) /* tests/airport-bus.mjs */, ...['index', 'seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam'].map(n => `coach-real/${n}.json`) /* tests/tago-coach.mjs */, 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'lane-arrows/index.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a

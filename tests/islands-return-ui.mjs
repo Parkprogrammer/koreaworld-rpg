@@ -1,3 +1,7 @@
+import * as THREE from 'three';
+import { createHarbours } from '../public/harbours/runtime.js';
+import { poseAt, OUT } from '../public/harbours/service.js';
+import { journeySession } from '../public/journey/regional/session.js';
 import assert from 'node:assert/strict';
 import { mount } from '../public/journey/islands/index.js';
 import { piers } from '../public/journey/islands/piers.js';
@@ -220,6 +224,65 @@ for (const [from, via, to] of [['gang', 'jeo', 'pohang'], ['tong', 'somae', 'jeo
   }
 }
 
+// Someone can board the physical Mokpo ferry inside the island log's 180 m circle.
+// Tickets, the ship's passenger detection and phone actions run against the same player.
+{
+  const previous = globalThis.__game;
+  const pos = new THREE.Vector3(), debits = [], messages = [];
+  const origin = { lat: 37.5665, lon: 126.978, kx: 88237.38064104556, kz: 110950 };
+  const game = globalThis.__game = {
+    st: { mode: 'walk', pos, yaw: 0, camYaw: 0 }, manifest: { origin }, clockH: () => 12,
+    ensureQuests: async () => ({
+      stats: () => ({ won: 1000000 }), addWon(n) { debits.push(n); return true; },
+    }),
+    streamer: { hasTerrainAt: () => true },
+  };
+  const session = journeySession({
+    G: game, actor: () => 'passenger', t: s => s, toast: s => messages.push(s),
+    close() {}, record() {}, safeTeleport: async (x, z) => { pos.set(x, 0, z); return true; },
+  });
+  const api = createHarbours({ THREE, scene: new THREE.Scene(),
+    boats: { find: () => 0, steer() {}, clear: () => [], free() {} } });
+  const state = () => book('passenger').current();
+  const open = intent => { dispose?.(); dispose = mount(root, { ...session.context(), intent }); };
+  const check = (point, aboard) => {
+    pos.copy(point);
+    api.update(.016, pos, 12);
+    assert.equal(!!api.ride, aboard);
+    open();
+  };
+  try {
+    pos.set((piers.jeju.lon - origin.lon) * origin.kx, 0, (origin.lat - piers.jeju.lat) * origin.kz);
+    open({ from: 'jeju', to: 'mokpo' });
+    button('배송 맡기')();
+    await button('승선 후 빠른 이동')();
+    const pier = pos.clone();
+    assert.equal(state().trip.to, 'mokpo');
+    const port = api.ports.find(p => p.id === 'mokpo');
+    api.clock.now = () => (port.l.shift + 5 * port.l.P + OUT + 10) * 1000;
+    assert.ok(api.now(port.l).open);
+    await api.buy(port);
+    const { x, z } = poseAt(port.l, port.e, api.now(port.l));
+    const deck = new THREE.Vector3(x, 3, z);
+    for (const action of ['하선하고 방문 기록', '짐 전달하기']) {
+      check(deck, true);
+      assert.equal(api.ride.P, port);
+      const before = state();
+      button(action)();
+      assert.deepEqual(state(), before, action + ' while standing on the ship');
+      assert.equal(messages.at(-1), '탈것에서 내려 선착장까지 걸어오세요.');
+      check(pier, false);
+      button(action)();
+    }
+    assert.ok(state().deliveries['jeju/mokpo']);
+    assert.equal(debits.length, 1);
+    assert.ok(debits[0] < 0);
+  } finally {
+    api.dispose();
+    globalThis.__game = previous;
+  }
+}
+
 // Returning to a mainland transfer without boarding must leave a saved
 // freight route intact, including after a failed jump or a closed screen.
 actor = 'mainland transfer';
@@ -298,6 +361,58 @@ await cross('cheong');
 button('온 길로 돌아가기 → 제주항')();
 assert.deepEqual(book().current().plan.stops, ['cheong', 'wando', 'jeju']);
 
+const selectDestination = id => {
+  const field = root.all().find(el => el.attrs['aria-label'] === '목적지와 환승');
+  assert.ok(field.children.some(c => c.value === id));
+  field.value = id;
+  field.onchange();
+};
+// Use the actual destination picker, then the departures board at a transfer.
+// Repeating the next sailing should preserve the rest of the trip. Explicitly
+// selecting the intermediate port as the destination should still end it there.
+for (const shorten of [false, true]) {
+  actor = 'onward ' + shorten;
+  pos = piers.mokpo;
+  show();
+  selectDestination('cheong');
+  button('이 여정 저장')();
+  if (!shorten) pickDeparture('jeju');
+  await cross('jeju');
+  const stops = ['mokpo', 'jeju', 'wando', 'cheong'];
+  assert.deepEqual(book().current().plan, { stops, index: 1 });
+  if (shorten) selectDestination('wando');
+  pickDeparture('wando');
+  pickDeparture('wando');
+  await cross('wando');
+  if (shorten) {
+    assert.equal(book().current().plan, null);
+    assert.deepEqual(book().current().back.stops, ['wando', 'jeju']);
+  } else {
+    assert.deepEqual(book().current().plan, { stops, index: 2 });
+    await cross('cheong');
+    const home = stops.slice().reverse();
+    assert.deepEqual(book().current().back.stops, home);
+    button('온 길로 돌아가기 → ' + piers.mokpo.name)();
+    pickDeparture('wando');
+    await cross('wando');
+    assert.deepEqual(book().current().plan, { stops: home, index: 1 });
+  }
+}
+
+// At 14:40 the planner proposes Chuja. A direct sailing from the first
+// port must remain a valid alternative before the first boarding.
+actor = 'origin shortcut';
+time = 880;
+pos = piers.wando;
+show();
+selectDestination('jeju');
+button('이 여정 저장')();
+assert.deepEqual(book().current().plan.stops, ['wando', 'chuja', 'jeju']);
+pickDeparture('jeju');
+await cross('jeju');
+assert.deepEqual(book().current().back.stops, ['jeju', 'wando']);
+time = 360;
+
 // A non-stop ticket can also replace a saved route via another island
 // even when the same port is the final destination.
 actor = 'board shortcut';
@@ -348,6 +463,28 @@ for (const [from, to, via, departure] of [
   button('짐 전달하기')();
   assert.deepEqual(Object.keys(book().current().deliveries), [from + '/' + to]);
   assert.equal(book().current().parcel, null);
+}
+
+// Board each new western crossing from the island and the road side.
+// No physical gate has to be loaded for the phone itinerary to work.
+for (const [a, b] of [
+  ['incheon', 'deok'], ['daebu', 'deok'], ['sammok', 'jangbong'],
+  ['gudo', 'gopa'], ['sinjin', 'gaui'], ['daecheon', 'janggo'],
+  ['hyang', 'songi'], ['hyang', 'nak'], ['docho', 'ui'],
+]) {
+  for (const [from, to] of [[a, b], [b, a]]) {
+    actor = 'west-' + from + '-' + to;
+    pos = piers[from];
+    time = 390;
+    show({ from, to });
+    assert.equal(destination(), piers[to].name);
+    await button('승선 후 빠른 이동 → ' + piers[to].name)();
+    assert.deepEqual(book().current().trip, { from, to });
+    show();
+    button('하선하고 방문 기록')();
+    assert.ok(book().current().visits[to]);
+    assert.equal(book().current().trip, null);
+  }
 }
 
 // Resuming a shipment on the first leg must not truncate the rest of
