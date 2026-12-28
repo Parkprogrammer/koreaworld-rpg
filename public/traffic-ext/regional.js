@@ -336,17 +336,24 @@ export const estRouted = (graph, stops) => stops.filter(s => { const e = graph.e
 // two-way street, belongs to the edge going that way). extra(e): metres added to the distance of a road less likely to carry buses,
 // Infinity for one no bus can use. st.free: take the stop on either side of the line (a median stop, or a wide road), but only on a road
 // running within 60 degrees of tx, tz. wide: metres to search, for a terminal set back from the road.
-export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null, wide = 20) {
+export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null, wide = 20, reaches) {
   const x = st.x, z = st.z, gx = Mfloor(x/250), gz = Mfloor(z/250);
   let be, bd = extra ? Infinity : 400, bs;
   for (let u = gx-1; u <= gx+1; u++) for (let v = gz-1; v <= gz+1; v++) {
     const ids = edgeBuckets.get(cellKey(u,v));
     if (!ids) continue;
+    // Each road midpoint lies within 125 m of the bucket centre on both axes.
+    // Reuse the longest reach from the first visit to reject the whole bucket.
+    // Equality must still visit the edges, in their original order.
+    const bound = reaches?.get(ids);
+    if (bound !== undefined && (Mabs(x - (u*250+125)) > bound || Mabs(z - (v*250+125)) > bound)) continue;
+    let longest = 0;
     for (let i=0; i<ids.length; i++) {
       const id = ids[i];
       if (id < e0 || id >= e1) continue;
       const e = edges[id];
       const reach = e.L*.5+wide;
+      if (reaches && bound === undefined && reach > longest) longest = reach;
       if (Mabs(x-e.mx)>reach || Mabs(z-e.mz)>reach || e.L<25 || e.dead) continue;
       const radius = wide>20 ? wide : Mmin(20,e.w*.5+9);
       const P = e.pts;
@@ -367,6 +374,7 @@ export function snapStop(st, edges, edgeBuckets, e0, e1 = Infinity, extra = null
         }
       }
     }
+    if (reaches && bound === undefined) reaches.set(ids, 125 + longest);
   }
   return be && [be,bs];
 }
@@ -553,6 +561,8 @@ export function planRegionalBuses(graph, e0, xs, ride) {
   if (!xs?.length) return out;
   const size = nodes.length - base, dist = new Float64Array(size), prev = new Int32Array(size);
   const seen = new Uint32Array(size), costs = new Float64Array(edges.length-e0+1), ids = new Int32Array(costs.length);
+  // Bound each visited bucket for this plan only. Rebuilds can replace its roads.
+  const reaches = new Map();
   // Before routing, reuse the empty predecessor and heap buffers for
   // incoming roads. Index the regional slice at most once, only if a
   // platform lies near a segment start. Later searches read only entries
@@ -584,7 +594,7 @@ export function planRegionalBuses(graph, e0, xs, ride) {
   // or invent a fare district for synthetic arterial stops.
   const snap = out.fareStops = new WeakMap();
   for (const st of xs) {
-    const match = snapStop(st, edges, edgeBuckets, e0);
+    const match = snapStop(st, edges, edgeBuckets, e0, Infinity, null, 20, reaches);
     if (!match || snap.has(match[0])) continue;
     let [be,bs] = match;
     // A 1.4 m offset in Busan Seomyeon fits the road behind. At 17 m
