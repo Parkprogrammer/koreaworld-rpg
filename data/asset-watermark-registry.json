@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3528,
-  "layer2Assets": 3423,
+  "totalAssets": 3537,
+  "layer2Assets": 3432,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -8996,6 +8996,35 @@
             0.0009765625,
             0.0009765625,
             0.0009765625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/busan-choryang-house.glb",
+      "watermarkId": "models/heroes/busan-choryang-house.glb",
+      "sha256": "6e508f920e970bcd35aa0aeaf0b048085aa6dce664cccdd286f74fc9bc22eee8",
+      "bytes": 373420,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 957,
+      "matchedBits": 950,
+      "matchRate": 0.992685,
+      "zScore": 30.4829,
+      "tris": 9053,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
           ],
           "t": [
             0,
@@ -20653,6 +20682,35 @@
       ]
     },
     {
+      "path": "models/heroes/daejeon-daeheung-house.glb",
+      "watermarkId": "models/heroes/daejeon-daeheung-house.glb",
+      "sha256": "a3d98a143abc808f7c613f9fb84f1e50c837a0a03b3150a1379eb95acbd3e70a",
+      "bytes": 274456,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 874,
+      "matchedBits": 843,
+      "matchRate": 0.964531,
+      "zScore": 27.4663,
+      "tris": 6530,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/daejeon-dongchundang.glb",
       "watermarkId": "models/heroes/daejeon-dongchundang.glb",
       "sha256": "ec61b0868b7b0d222dc3493c97b3d571be095d3e83f6f70624f1a98a29acd2a3",
@@ -29071,6 +29129,35 @@
       "matchRate": 0.993333,
       "zScore": 34.1791,
       "tris": 8950,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gimje-jongsin-house.glb",
+      "watermarkId": "models/heroes/gimje-jongsin-house.glb",
+      "sha256": "c02817668aae8baa0c0c61264809a81c17a49da797dcdcf5923b3f3f7838f0b8",
+      "bytes": 370524,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 955,
+      "matchedBits": 955,
+      "matchRate": 1,
+      "zScore": 30.9031,
+      "tris": 8906,
       "quantTransforms": [
         {
           "s": [
@@ -40859,6 +40946,35 @@
             0.002,
             0.002,
             0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/jangheung-yeyang-house.glb",
+      "watermarkId": "models/heroes/jangheung-yeyang-house.glb",
+      "sha256": "2402770f6336ee93236706b634147ab85067202daeb9025d7d9c5192a4d91245",
+      "bytes": 340896,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 947,
+      "matchedBits": 937,
+      "matchRate": 0.98944,
+      "zScore": 30.1235,
+      "tris": 7990,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
           ],
           "t": [
             0,
@@ -66527,6 +66643,35 @@
       ]
     },
     {
+      "path": "models/heroes/suncheon-okcheon-house.glb",
+      "watermarkId": "models/heroes/suncheon-okcheon-house.glb",
+      "sha256": "5a7e2408c2452058061a19c271a5ba61ca619b6734111f914f4fd1faa945e315",
+      "bytes": 281520,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 745,
+      "matchedBits": 734,
+      "matchRate": 0.985235,
+      "zScore": 26.4887,
+      "tris": 6524,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/suncheon-old-wonchang-station.glb",
       "watermarkId": "models/heroes/suncheon-old-wonchang-station.glb",
       "sha256": "fa327d914ea9ef763769c07d45f06b70b04cc1854ea26a783ef54f0bf0643af4",
@@ -66692,6 +66837,35 @@
             0.002,
             0.002,
             0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/suncheon-watts-memorial.glb",
+      "watermarkId": "models/heroes/suncheon-watts-memorial.glb",
+      "sha256": "f0dbe7d0b24fe6c21cd597c8deac47e7ee46f9dfa8a853a733016fad993ddfb4",
+      "bytes": 380960,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1213,
+      "matchedBits": 1207,
+      "matchRate": 0.995054,
+      "zScore": 34.4836,
+      "tris": 8228,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
           ],
           "t": [
             0,
@@ -70599,6 +70773,35 @@
       ]
     },
     {
+      "path": "models/heroes/uljin-haenggok-church.glb",
+      "watermarkId": "models/heroes/uljin-haenggok-church.glb",
+      "sha256": "bb1ab0718ce1a7ffba522dbaa0ee83fe10f46e19e94fdd5735bb56234ea041cb",
+      "bytes": 210352,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 581,
+      "matchedBits": 581,
+      "matchRate": 1,
+      "zScore": 24.1039,
+      "tris": 4680,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/uljin-jukbyeon-lighthouse.glb",
       "watermarkId": "models/heroes/uljin-jukbyeon-lighthouse.glb",
       "sha256": "c6444910ccc2f4258743c935ab2ced65bb68dc56bb3cd63658e73d5d86d55a69",
@@ -72160,6 +72363,35 @@
       "matchRate": 1,
       "zScore": 46.4866,
       "tris": 17582
+    },
+    {
+      "path": "models/heroes/wonju-daean-chapel.glb",
+      "watermarkId": "models/heroes/wonju-daean-chapel.glb",
+      "sha256": "02b06e5cfce41650c872c227172720420c33f17c5afc5227b569fbfbd1ee88a4",
+      "bytes": 308296,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 727,
+      "matchedBits": 709,
+      "matchRate": 0.975241,
+      "zScore": 25.6278,
+      "tris": 7113,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/wonju-gangwon-gamyeong.glb",
@@ -74783,6 +75015,35 @@
       "matchRate": 1,
       "zScore": 19.4422,
       "tris": 6144
+    },
+    {
+      "path": "models/heroes/yongin-gochogol-chapel.glb",
+      "watermarkId": "models/heroes/yongin-gochogol-chapel.glb",
+      "sha256": "c8f42e21ea0a1863010a4127b85f333a9938d3b1aab019ec4064d1c250806e09",
+      "bytes": 290216,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 902,
+      "matchedBits": 902,
+      "matchRate": 1,
+      "zScore": 30.0333,
+      "tris": 6622,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/yongin-gyeonggi-museum.glb",
