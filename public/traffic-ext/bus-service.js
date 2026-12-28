@@ -67,6 +67,7 @@ export function layRoute(r, snap, leg) {
   const turns = (a, way, b) => [...way, b].some((q, i, W) => { const o = i ? W[i - 1] : a; return q.v === o.u && q.u === o.v; });
   const stray = (last, n) => {
     for (let j = n + 1; j <= n + 2 && j < r.stops.length; j++) {
+      if (!r.coach && r.stops[j].i > r.stops[j - 1].i + 1) break;
       const t = r.stops[j], e = snap(t)?.[0]; if (!e || e === last.e) continue;
       const w = leg(last.e, e, max(700, (t.d - last.d) * 2.2));
       if (w && !turns(last.e, w, e)) return true;
@@ -74,6 +75,10 @@ export function layRoute(r, snap, leg) {
     return false;
   };
   for (const [n, s] of r.stops.entries()) {
+    // Missing source indices mean a municipal tile is absent. Do not route
+    // straight across its stops, even if the last and next bay coincide.
+    // A loaded stop that fails snapping still uses the usual skip tolerance.
+    if (!r.coach && n && s.i > r.stops[n - 1].i + 1) shut();
     const at = snap(s); if (!at) continue;
     const e = at[0], last = p?.calls.at(-1);
     // 굽기에서 쓴 지도 도로와 게임 길이 달라 먼 고리를 돌아 나오는 노선이 있다: 고속버스는 노선 거리 대신 곧은 거리로 본다
@@ -284,8 +289,11 @@ export function createBusService({ origin, get }) {
       const back = r.turn > 0 && p.calls[0].i >= r.turn;
       Object.assign(p, { r, id: r.id, no: r.no, name: back ? `${r.to} ~ ${r.from}` : `${r.from} ~ ${r.to}`, est: 0, real: 1, n: p.calls.length, loop: -1, v: SPEED[r.kind] || 5.5, coach: COACH.has(r.kind), stop: callsByEdge(p.calls) });
       // 다음 정류장 둘레의 길이 아직 안 왔으면 끝이 아니다. 길이 오면 이어서 놓는다
-      const nx = near1(p.calls.at(-1).i + 1) || r.stops.find(s => s.i > p.calls.at(-1).i);
-      p.end = !nx ? 1 : inside(nx, r) && hasRoad(nx) && !r.coach ? 2 : 0; // 고속버스는 여기서 못 이어도 다음 지나는 점들 쪽으로 가다가 다시 노선에 오른다
+      const last = p.calls.at(-1).i, nx = r.stops.find(s => s.i > last);
+      // Never call a gap in a loaded route the final destination. The turn
+      // also proves an onward section exists when no later tile has arrived.
+      const gap = !r.coach && (nx ? nx.i > last + 1 : last < r.turn);
+      p.end = gap ? 2 : !nx ? 1 : inside(nx, r) && hasRoad(nx) && !r.coach ? 2 : 0; // 고속버스는 여기서 못 이어도 다음 지나는 점들 쪽으로 가다가 다시 노선에 오른다
       // 번호가 없는 농어촌 노선(위안리 방면)은 번호 자리를 비우고 가는 곳을 이름으로 보인다
       const numbered = /\d/.test(p.no); p.showNo = numbered ? p.no : ''; p.showName = numbered ? p.name : p.no;
       Object.defineProperty(p, 'headwayMin', { get: passHeadway });
@@ -594,7 +602,12 @@ export function createBusService({ origin, get }) {
       if (k >= 0) { const here = p.arc[k] + a.motion[0], c = p.calls.at(-1); for (const c of p.calls) if (!c.via) add(S.find(s => s.i === c.i) || { name: c.e.sn }, c.a - here); from = [c.d, c.a - here, c.i]; }
       else if (q.to && q.way?.includes(a.edge)) { const w = q.way.slice(q.way.indexOf(a.edge), -1).reduce((m, e) => m + e.L, q.to.at) - a.motion[0]; add(S.find(s => s.i === q.to.i) || {}, w); from = [q.to.d, w, q.to.i]; }
       else from = [q.d, 0, S.findLast(s => s.d <= q.d + 1)?.i ?? -1];
-      for (const s of S) if (s.i > from[2]) add(s, from[1] + s.d - from[0]);
+      let previous = from[2];
+      for (const s of S) if (s.i > from[2]) {
+        if (!q.r.coach && s.i > previous + 1) break;
+        add(s, from[1] + s.d - from[0]);
+        previous = s.i;
+      }
       if (q.r?.calls) for (const t of line(a) || []) if (t.km * 1000 > (out.at(-1)?.d || 0) + 500 && !out.some(o => o.name === t.name)) out.push({ name: t.name, d: t.km * 1000 }); // 타일이 아직 안 온 먼 곳
       seen = { a, n: q.n, e: a.edge, s: a.motion[0], d: q.d, out };
       return out;
