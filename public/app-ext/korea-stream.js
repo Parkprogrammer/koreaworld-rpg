@@ -463,7 +463,11 @@ function greenhouseGround(n, cell, x0, z0, cover, sks) {
     if (b.k !== 7 || b.h > 2) continue; // not the tanks
     for (let j = Mx(0, Mf((b.z0 - 7 - z0) / cell)); j <= Mn(n - 1, Mc((b.z1 + 7 - z0) / cell)); j++) for (let i = Mx(0, Mf((b.x0 - 7 - x0) / cell)); i <= Mn(n - 1, Mc((b.x1 + 7 - x0) / cell)); i++) {
       const q = j * n + i, x = x0 + i * cell, z = z0 + j * cell;
-      if (cover[q] !== 3 && [-7, 0, 7].some(u => [-7, 0, 7].some(v => pip(x + u, z + v, b.pts)))) cover[q] = 11;
+      if (cover[q] === 3 || cover[q] === 11) continue;
+      // Nine possible tree offsets, without per-cell arrays or callbacks.
+      offsets: for (let u = -7; u <= 7; u += 7) for (let v = -7; v <= 7; v += 7) {
+        if (pip(x + u, z + v, b.pts)) { cover[q] = 11; break offsets; }
+      }
     }
   }
 }
@@ -846,7 +850,7 @@ function terrainBounds(x0, z0, x1, z1, cell) {
   return { x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad };
 }
 
-function decodeBuildingSlot(m, tx, tz, kp, bounds) {
+function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false) {
   const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
   if (o1 <= o0 + 2) return null;
   let o = o0; const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, dc = (q, b) => Mr((b - 250 + q / 64) * 10) * .1;
@@ -861,6 +865,7 @@ function decodeBuildingSlot(m, tx, tz, kp, bounds) {
   for (let k = 0; k < nb; k++) {
     const hd = dv.getUint16(o, true), h8 = u8[o + 2], ay = u8[o + 3], nv = hd & 15, kd = hd >>> 4 & 7; o += 4;
     if (bounds) {
+      if (onlyGreenhouses && !(hd & 8192)) { o += nv ? nv * 4 : 6; continue; }
       if (nv) {
         let outside = 15;
         for (let p = o; outside && p < o + 4 * nv; p += 4) {
@@ -1949,9 +1954,9 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     await brk();
     // Building footprints on the far side also protect the river bank.
     if (lcRiv.includes(1)) {
-      const bb = await outerBuildings(true);
+      outer = await outerBuildings(true);
       const dry = q => { cover[q] = 0; inlandW[q] = 0; lcRiv[q] = 0; heights[q] += 1.1; };
-      for (const sk of bb) if (sk) for (const b of sk.blds) {
+      for (const sk of outer) if (sk) for (const b of sk.blds) {
         if (b.x1 + 6 < x0 || b.x0 - 6 > x1 || b.z1 + 6 < z0 || b.z0 - 6 > z1) continue;
         for (let jj = Mx(0, Mf((b.z0 - 6 - z0) / cell)); jj <= Mn(n - 1, Mc((b.z1 + 6 - z0) / cell)); jj++) for (let ii = Mx(0, Mf((b.x0 - 6 - x0) / cell)); ii <= Mn(n - 1, Mc((b.x1 + 6 - x0) / cell)); ii++) { const q = jj * n + ii; if (lcRiv[q]) dry(q); }
       }
@@ -1974,6 +1979,31 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     folkGround(n, cell, x0, z0, cover, folkEx());
     folkYards(n, cell, x0, z0, cover, folkEx());
     yardGround(n, cell, x0, z0, cover, heroEx());
+    // Coastal reclamation already uses all twelve neighbours. Inland, a
+    // greenhouse can cross the same seam even without a river or a DEM bump.
+    // Consult only this tile's resident SKRB, never a pack left by a trip.
+    if (sks.length === 4 && !north?.owns(tx * 2, tz * 2)) {
+      const gx = tx >> 4, gz = tz >> 4, pack = buildingFiles.peek(`${gx}_${gz}`);
+      const rows = pack?.greenhouses;
+      if (rows) {
+        // Four neighbouring columns, excluding the middle two on the
+        // tile's own rows. At the pack edges the mask clips to 32 bits.
+        const col = (tx & 15) * 2, row = (tz & 15) * 2;
+        const mask = col ? 15 << (col - 1) : 7;
+        if (((rows[row - 1] | rows[row + 2]) & mask) ||
+            ((rows[row] | rows[row + 1]) & mask & ~(3 << col))) {
+          const cells = neighbours();
+          for (let i = 0; i < cells.length; i++) {
+            const [x, z] = cells[i];
+            if ((x >> 5) !== gx || (z >> 5) !== gz || !(rows[z & 31] & 1 << (x & 31)) ||
+                north?.owns(x, z)) continue;
+            bounds ??= terrainBounds(x0, z0, x1, z1, cell);
+            const slot = outer?.[i] ?? decodeBuildingSlot(pack, x, z, false, bounds, true);
+            if (slot?.blds.length) sks.push(slot);
+          }
+        }
+      }
+    }
     greenhouseGround(n, cell, x0, z0, cover, sks);
     await brk();
     // Build clipped flat polygonal reflective lake water mesh for this 1km terrain tile (1 Draw Call)
