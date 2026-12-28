@@ -177,3 +177,46 @@ assert.match(direct.html(), /07:36/);
 assert.match(direct.html(), /09:29/);
 assert.doesNotMatch(direct.html(), /다른 교통수단도 확인/);
 console.log('[PASS] Hwanggan to Pyeongtaek, optional rail timetable only on retry');
+
+// A Monday deadline includes Sunday trains. The board remains independent.
+const deadline = phone(station('강릉', true));
+deadline.at('2026-12-27T15:30:00Z', .5);
+deadline.open();
+await deadline.wait(/data-time/);
+deadline.set('maxWalk', 0);
+deadline.tap('역 또는 터미널 찾기');
+await Promise.resolve();
+deadline.pick(station('부산', true));
+files.length = 0;
+deadline.tap('이 시각까지 도착');
+await deadline.wait(/data-journey/);
+assert.match(deadline.html(), /월 00:30까지 도착/);
+assert.match(deadline.html(), /-1 \d\d:\d\d/);
+assert.deepEqual(files, ['rail.bin']);
+deadline.tap('조건 변경');
+await Promise.resolve();
+deadline.tap('plan');
+await deadline.wait(/data-journey/);
+assert.match(deadline.html(), /월 00:30 이후/);
+assert.doesNotMatch(deadline.html(), /까지 도착/);
+console.log('[PASS] arrival deadline to ordinary search on the same phone');
+
+// Keep the deadline when there is no direct journey, including in English.
+const empty = phone(station('안동', true));
+empty.open();
+await empty.wait(/data-time/);
+empty.set('transfers', 0);
+empty.tap('역 또는 터미널 찾기');
+await Promise.resolve();
+empty.pick(station('청송', false));
+empty.tap('이 시각까지 도착');
+await empty.wait(/이전 24시간/);
+assert.doesNotMatch(empty.html(), /다음 날 첫차부터|5 km 이내/);
+globalThis.__i18n = { on: true };
+empty.draw();
+assert.match(empty.html(), /Sun 23:30 arrival deadline/);
+assert.match(empty.html(), /No trip leaving/);
+empty.tap('Edit search');
+assert.match(empty.html(), /Leave at or after/);
+assert.match(empty.html(), /Arrive by/);
+delete globalThis.__i18n;

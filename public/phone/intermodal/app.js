@@ -155,13 +155,15 @@ export function create(ui) {
       show('results');
     },
     otherMode() { if (state.retryMode) actions.run(false, state.retryMode); },
-    run(nextDay = false, retryMode) {
+    arrive() { actions.run(false, undefined, true); },
+    run(nextDay = false, retryMode, arriveBy = false) {
       if (state.to == null) return;
       const { from, to, weekday, minute, transfers, maxWalk } = state;
       const isRail = id => id >= data.modes[1].base;
       const mode = (!transfers || !maxWalk) && isRail(from) === isRail(to)
         ? isRail(from) ? 'rail' : 'coach' : 'any';
       const query = { from, to, weekday, minute, transfers, maxWalk, mode: retryMode || mode };
+      if (arriveBy) query.arriveBy = true;
       if (nextDay) Object.assign(query, { weekday: (weekday + 1) % 7, minute: 0 });
       request(signal => plan(data, query, signal), ({ journeys, options, retryMode: available }) => {
         // A cancelled next-day search must leave the previous alternatives
@@ -170,6 +172,7 @@ export function create(ui) {
           manualTime = true;
           Object.assign(state, { weekday: query.weekday, minute: query.minute });
         }
+        state.arriveBy = arriveBy;
         state.retryMode = available;
         state.options = options;
         state.results = journeys;
