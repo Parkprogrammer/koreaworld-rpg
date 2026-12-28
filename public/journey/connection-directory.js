@@ -73,7 +73,9 @@ function renderArea(root,dialog,options,data,pinned,touring=false,menus={},signK
   if (!terminal.parentNode) form.appendChild(terminal);
   if (pinned) { hub.remove(); terminal.remove(); }
   const category = select(form,[['',tr('모든 목적지')]]);
-  const direction = select(form,[[0,tr('환승 지점에서 출발')],[1,tr('환승 지점으로 복귀')]]);
+  const direction = select(form,data.school
+    ? [[0,tr('학교 방면')],[1,tr('환승지 방면')]]
+    : [[0,tr('환승 지점에서 출발')],[1,tr('환승 지점으로 복귀')]]);
   const day = select(form,[[1,tr('평일')],[2,tr('토요일')],[4,tr('일요일과 공휴일')]]);
   const currentDay = ()=>String(serviceDay(window.__game?.weekday ?? tableWeekday()));
   day.value = currentDay();
@@ -166,6 +168,7 @@ export function openBusDirectory(options,onward) {
   if (!onward) {
     const choices = element('div',dialog,null,'md-bar');
     choices.style.flexWrap = 'wrap';
+    choices.style.alignItems = 'stretch';
     function directory(title,retry,load) {
       const open = button(choices,tr(title),async()=>{
         open.disabled = true;
@@ -181,6 +184,7 @@ export function openBusDirectory(options,onward) {
         }
       });
       open.style.flex = '1 1 8rem';
+      open.style.wordBreak = 'keep-all';
       return open;
     }
     directory('공공도서관 가는 버스','도서관 노선 다시 불러오기',
