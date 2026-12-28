@@ -10,6 +10,15 @@ import { piers } from './piers.js';
 
 const links = [
   // from, to, minutes, interval, vessel (source keys in scripts/audit-island-routes.py)
+  ['incheon', 'deok', 90, 150, 'mixed'],
+  ['daebu', 'deok', 110, 240, 'car'],
+  ['sammok', 'jangbong', 40, 60, 'car'],
+  ['gudo', 'gopa', 35, 180, 'car'],
+  ['sinjin', 'gaui', 30, 180, 'car'],
+  ['daecheon', 'janggo', 70, 180, 'car'],
+  ['hyang', 'songi', 95, 240, 'car'],
+  ['hyang', 'nak', 80, 180, 'car'],
+  ['docho', 'ui', 70, 240, 'car'],
   ['mokpo', 'docho', 130, 180, 'car'],
   ['mokpo', 'hong', 150, 240, 'foot'],
   ['mokpo', 'jeju', 270, 360, 'car'],
@@ -59,10 +68,16 @@ export function distance(p, q) {
   return Math.hypot((p.lat - q.lat) * 110950, (p.lon - q.lon) * 88237.38);
 }
 
+// Do not extend the boarding radius across the gap between the two stops.
+export function meetingDistance(pos, pier) {
+  const road = distance(pos, pier);
+  return pier.hall ? Math.min(road, distance(pos, pier.hall)) : road;
+}
+
 export function nearest(pos) {
   let best = null;
   for (const [id, p] of Object.entries(piers)) {
-    const metres = distance(pos, p);
+    const metres = meetingDistance(pos, p);
     if (metres <= 180 && (!best || metres < best.metres)) best = { id, metres };
   }
   return best;
