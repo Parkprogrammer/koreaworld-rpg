@@ -189,6 +189,48 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   // 17차: 영어 화면의 이름은 사전이나 로마자로, 로마자로만 읽은 이름은 '(한국어)'를 함께 (사용자 규칙). 이미 옮긴 글은 다시 옮기지 않게 translate=no
   const enN = (s, sub) => { const x = I(); if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s); return `<span translate="no">${esc(sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(p => x.name(p, 'place')).join(', ') : x.name(s, 'place'))}</span>`; };
   const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0]), s: enN(i[1], 1), t: i[5] || '', d: dist(i).toFixed(1) });
+  let pendingTrails, disposeTrails;
+  const trailText = (ko, en) => doc.documentElement?.lang === 'en' ? en : ko;
+  const trailLabel = () => trailText('걷기와 자전거 코스', 'Walking and cycling routes');
+  const trailLoading = () => trailText('자료를 불러오는 중...', 'Loading data...');
+  function trailEntry(q) {
+    if (q || pick || (tab !== 'a' && tab !== 'p')) return '';
+    const busy = pendingTrails ? ' disabled aria-busy="true"' : '';
+    return `<button type="button" style="min-height:44px" data-trails="open" aria-haspopup="dialog"${busy}>${pendingTrails ? trailLoading() : trailLabel()}</button>`;
+  }
+  async function openTrails(button) {
+    if (!op || pendingTrails || pick || guide || inp.value.trim() || (tab !== 'a' && tab !== 'p')) return;
+    const request = pendingTrails = {};
+    button.disabled = true;
+    button.setAttribute?.('aria-busy', 'true');
+    button.textContent = trailLoading();
+    // Search can redraw as nearby data arrives. Restore the current button
+    // instead of writing only to the detached one that received the click.
+    const restore = () => {
+      pendingTrails = null;
+      const current = ls.querySelector?.('[data-trails]') || button;
+      current.disabled = false;
+      current.removeAttribute?.('aria-busy');
+      current.textContent = trailLabel();
+      return current;
+    };
+    try {
+      const url = new URL('../trails/atlas.js', import.meta.url);
+      const { mount } = await import(url.href);
+      if (pendingTrails !== request) return;
+      disposeTrails = mount({
+        root: rt, map, st, xz, ll, onToast, go, romanizeKo, toChoseong,
+        close: () => set(0), onDispose: () => { disposeTrails = null; },
+      });
+      restore();
+    } catch {
+      if (pendingTrails !== request) return;
+      const retry = restore();
+      retry.textContent = trailLabel() + ' (' + trailText('다시 시도', 'Retry') + ')';
+      retry.focus?.({ preventScroll: true });
+      onToast?.(trailText('자료를 불러오지 못했어요.', "Couldn't load the data."), true);
+    }
+  }
   function previewRow(row) {
     if (op) globalThis.window?.__game?.screens?.search(row, vw.indexOf(row));
   }
@@ -208,7 +250,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const nav = (a, k, h, cls = '', end = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${enN(j[0])}</button>`).join('')}${end}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
     ls.innerHTML = (q || tab !== 'a' ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '수도권, 전국', ' class=kr', '<button data-region=menu>지역 탐색</button>') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>' + (hereNorth() ? '<button data-tour=gallery>입체 전시</button>' : '')))
       + (e && !e.ok ? `<div><b>${ds.oob}</b></div>`
-        : vw.map(row).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));
+        : trailEntry(q) + (vw.map(row).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : '')));
     previewRow(vw[ai]);
     return e;
   };
@@ -221,6 +263,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const previous = guide?.retryBase ?? guide;
     leaveRegion();
     clearTimeout(nt);
+    pendingTrails = null;
     ++rid;
     ai = 0;
     ls.scrollTop = 0;
@@ -252,6 +295,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!typing) ls.querySelector?.('[data-region^="district:"],[data-region^="access:"],[data-region=menu],[data-region=mountain],[data-region=retry]')?.focus({ preventScroll: true });
   }
   async function tour(action) {
+    pendingTrails = null;
     ai=0;
     ls.scrollTop=0;
     if(action==='close') {
@@ -283,6 +327,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const upd = () => {
     if (regionRequest) return region('names', true);
     guide=null;
+    pendingTrails = null;
     ai = 0; nom = []; clearTimeout(nt);
     const q = inp.value.trim(), id = ++rid;
     map.destinations?.(q);
@@ -305,6 +350,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const set = (on, q, select) => {
     if (!on) { resetNature(); ++rid; clearTimeout(nt); }
     if (on && !op) opener = doc.activeElement;
+    pendingTrails = null;
+    disposeTrails?.();
+    disposeTrails = null;
     if (!on && op) opener?.focus?.({ preventScroll: true });
     pick?.(null);
     pick = select;
@@ -340,6 +388,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     }, e => say(e?.code === 1 ? 2 : e?.code === 3 ? 4 : 3, 1), { enableHighAccuracy: false, timeout: 1e4, maximumAge: 6e4 });
   };
   const selectTab = b => {
+    pendingTrails = null;
     tab = b.dataset.t || 'a';
     tb.className = ''; tb.setAttribute?.('aria-pressed', 'false');
     tb = b; tb.className = 'on'; tb.setAttribute?.('aria-pressed', 'true');
@@ -350,6 +399,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   };
   rt.onclick = e => {
     const b = e.target.closest('button'), d = b?.dataset, q = d?.n ? NORTH_JUMPS[d.n] : d?.k ? KOREA_QUICK_JUMPS[d.k] : d?.q && QUICK_JUMPS[d.q];
+    if (d?.trails) return openTrails(b);
     if (d?.region) return region(d.region === 'retry' ? guide.retry : d.region);
     if (d?.tour) return tour(d.tour);
     if (d?.t) {
