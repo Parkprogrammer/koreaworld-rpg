@@ -5,14 +5,14 @@
 //   write(list), read(token)      16 letters among those of the look, in the turn of the clothes (turn())
 //   createOfficers().step(e, ...) draws those of one other player. .off(e) when they are gone
 // Not sent: what they say, their patrol car, their faces (every device picks its own), a stretcher.
-import { loadPerson, releaseCitizen, keepDoing, officerWear, citizenWear, SWAT_TOP } from '../npc/citizen-double.js';
+import { loadPerson, releaseCitizen, keepDoing, officerWear, riotWear, citizenWear, SWAT_TOP } from '../npc/citizen-double.js';
 import { WEAR } from '../npc/place-police.js';
 
 const { sin, cos, atan2, hypot, min, max, abs, round, exp } = Math;
 export const MOST = 4, REACH = 12.4, STEP = .25, SIDE = 100;
 // Append only, all three: the number is what other players receive. The first of ACTS means that nobody is there; no more than 16
-export const ACTS = ['-', '', 'baton_warn', 'baton_ready', 'baton_swing', 'restrain', 'tend', 'hit', 'aim', 'lead_by_arm', 'knocked_down', 'open_door'];
-export const COPS = ['officer', 'rail', 'swat'], GUARDS = ['', 'marshal', 'airport', 'store', 'hospital'];
+export const ACTS = ['-', '', 'baton_warn', 'baton_ready', 'baton_swing', 'restrain', 'tend', 'hit', 'aim', 'lead_by_arm', 'knocked_down', 'open_door', 'shield_up'];
+export const COPS = ['officer', 'rail', 'swat', 'riot'], GUARDS = ['', 'marshal', 'airport', 'store', 'hospital'];
 export const TOKEN = /^n[0-9a-z]{15}$/;
 const COPN = 4, ONE = BigInt(SIDE * SIDE * 16);
 
@@ -42,6 +42,7 @@ export function gather(add, G = globalThis.__game) {
   const C = G?.traffic?.dispatch?.custody, doing = n => (n?.doing && !n.doing.ending ? n.doing.g.name : '');
   for (const o of C?.pursuit?.officers || []) if (o.n?.d && !o.n.closed && o.n.o.visible) add({ key: o.n, x: o.x, y: o.y, z: o.z, wear: o.swat || o.car?.kind === 'swat' ? 'swat' : 'officer', act: o.down ? 'knocked_down' : doing(o.n) });
   for (const m of C?.job?.crew || []) if (m.ready && !m.gone && m.n?.d && m.o.visible) add({ key: m.n, x: m.x, y: m.y, z: m.z, wear: 'officer', act: m.down ? 'knocked_down' : doing(m.n) });
+  for (const m of C?.pursuit?.riot || []) if (m.ready && !m.gone && m.n?.d && m.o.visible) add({ key: m.n, x: m.x, y: m.y, z: m.z, wear: 'riot', act: m.down ? 'knocked_down' : doing(m.n) });
 }
 
 /** Keeps everybody in the place among the four they had, so that nobody turns into somebody else on the way. at: the player, turned: from the axes of the world to those that are sent */
@@ -57,7 +58,7 @@ export function createWatch(find = gather) {
   };
 }
 
-const DRESS = { ...WEAR, officer: officerWear, swat: (look, id) => citizenWear(id, SWAT_TOP)(look) };
+const DRESS = { ...WEAR, officer: officerWear, riot: riotWear, swat: (look, id) => citizenWear(id, SWAT_TOP)(look) };
 const LOST = 2600, AGAIN = 560, RUN = 5.6;          // ms without news (the clothes in between take 1.2 s), ms between two looks the server takes; m/s
 
 export function createOfficers({ THREE, seen = () => {}, load = loadPerson, drop = releaseCitizen, most = MOST }) {
