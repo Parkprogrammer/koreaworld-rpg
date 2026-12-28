@@ -950,6 +950,8 @@ const owners = [
     ['township-buses']],
   [/^public\/(?:journey\/(?:daily-markets\/|market-directory(?:-core)?\.js|directory-controls\.js|market-directory\.css)|data\/daily-markets\/)/, ['daily-markets', 'daily-markets-ui', 'market-directory', 'market-directory-ui']],
   [/^(?:scripts\/regional-services\/(?:daily-pages\.mjs|daily-markets\.py|portal_source\.py|import-portal\.py|areas\.mjs)|data\/places\/(?:portal-regions\.json|daily-market-goods\.json|regional-areas\.json\.gz)|public\/(?:data\/market-directory\.json|journey\/(?:market-data|rural\/fair-directory)\.js))$/, ['daily-markets', 'daily-markets-ui']],
+  [/^public\/data\/school-buses\/.*\.json$/, ['data-contracts', 'connection-school-stops.test']],
+  [/^scripts\/journey\/(?:school-(?:links|bake)|district-bake)\.mjs$/, ['connection-school-stops.test']],
   [/^public\/journey\/(?:rural\/|islands\/piers\.js)/, ['rural-economy', 'rural-week', 'rural-handset', 'rural-depots', 'rural-packing', 'rural-outlook', 'rural-fair-handoff', 'rural-fair-network', 'rural-fair-board']],
   [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui']],
   [/^(?:public\/(?:journey|data)|scripts)\/trails\//, ['regional-trails', 'trails-days', 'trails-planner']],
