@@ -1900,20 +1900,28 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     const yeongju = tx >= 140 && tx <= 151 && YEONGJU_DEM.find(([, , x, z, r]) =>
       x0 <= x + r && x1 >= x - r && z0 <= z + r && z1 >= z - r);
     const localDem = bend ? 'data/chogang.bin' : yeongju?.[0];
-    const missingDEM = (localDem || missedBefore) && dEnt.some(([, v]) => !v);
+    // The 2 km overview loses both valley floors. Only fill holes in the live DEM, even on fast tiles.
+    // Bounds include the 20 m shared rim of each tile (scripts/bake-east-relief.mjs).
+    const valley = tx >= 143 && tx <= 147 && tz >= 20 && tz <= 24 ? 'data/arihills.bin'
+      : tx >= 120 && tx <= 126 && tz >= 63 && tz <= 68 ? 'data/yangbangsan.bin' : null;
+    const missingDEM = (localDem || valley || missedBefore) && dEnt.some(([, v]) => !v);
     const pats = localDem
       ? (fast || missingDEM ? await demPatches(localDem) : null)
-      : (missedBefore && missingDEM ? await demPatches(DEM_PATCHES_URL) : null);
+      : (missingDEM ? await demPatches(valley || DEM_PATCHES_URL) : null);
+    if (valley && missingDEM && !pats) missing(demPatches, valley);
     if (yeongju && (fast || missingDEM) && !pats) missing(demPatches, localDem);
     const chogang = tx === 80 && bend && (pats || !fast && !missingDEM)
       ? await import('./chogang.js').catch(() => null) : null;
     // Avoid a temporary pair per grid point when offline. The inside
     // of a local patch doesn't need a second, coarse elevation lookup.
-    const patch = (x, z) => pats?.length ? patchHeight(pats, x, z) : null;
+    // Blend the deeper valley floors back into the overview over 1.2 km.
+    const patch = (x, z) => pats?.length ? patchHeight(pats, x, z, valley ? 1200 : undefined) : null;
     const fallback = (x, z, p = patch(x, z)) => {
       if (p?.[1] === 1) return p[0];
       const m = macroHeightAt(x, z);
-      return p ? p[0] * p[1] + m * (1 - p[1]) : m;
+      if (!p) return m;
+      const t = p[1], w = valley ? t * t * (3 - 2 * t) : t;
+      return p[0] * w + m * (1 - w);
     };
     // A coarse DEM can put a harbour on a hillside. Use the precomputed
     // sea connection, independent of which terrain tile loads first.
