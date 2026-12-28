@@ -1,3 +1,4 @@
+import { itinerarySearch } from './itinerary-search.js';
 import {distance,legs} from './planner.js';
 
 const maxTrips = 5;
@@ -106,16 +107,6 @@ function onward(previous,next,gap) {
   };
 }
 
-// Bound candidate storage before sorting. Keep more than one possible last
-// stop, since the nearest route alone can leave the player at a dead end.
-function retain(frontier,candidate) {
-  if (frontier.length===maxWork && compare(candidate,frontier.at(-1))>=0) return;
-  let i=frontier.length;
-  while (i && compare(frontier[i-1],candidate)>0) i--;
-  frontier.splice(i,0,candidate);
-  if (frontier.length>maxWork) frontier.pop();
-}
-
 export function circuit(routes,{
   startId,count=3,maxGap=40,budget=200,
   done=new Set(),favorites=new Set()
@@ -126,9 +117,10 @@ export function circuit(routes,{
   }
   if (routes.length>maxRoutes) throw RangeError('too many routes');
   const nodes = routes.map(route=>node(route,done,favorites));
+  // The bounded search of displaced paths must not depend on pack order.
+  nodes.sort((a,b)=>a.route.id < b.route.id ? -1 : Number(a.route.id !== b.route.id));
   const first = nodes.find(n=>n.route.id===startId);
   if (!first || first.km>budget) return [];
-  let current = [seed(first)];
   const links = new Map();
   function neighbors(from) {
     if (links.has(from)) return links.get(from);
@@ -141,17 +133,11 @@ export function circuit(routes,{
     links.set(from,result);
     return result;
   }
-  for (let depth=1;depth<count;depth++) {
-    const next = [];
-    for (const prefix of current) {
-      for (const {to,gap} of neighbors(prefix.tail)) {
-        if (prefix.total+gap+to.km>budget) continue;
-        if (prefix.path.some(n=>n.route.id===to.route.id)) continue;
-        retain(next,onward(prefix,to,gap));
-      }
-    }
-    if (!next.length) break;
-    current = next;
+  function advance(prefix,{to,gap}) {
+    if (prefix.total+gap+to.km>budget) return null;
+    if (prefix.path.some(n=>n.route.id===to.route.id)) return null;
+    return onward(prefix,to,gap);
   }
-  return current[0].path.map(n=>n.route);
+  const best = itinerarySearch([seed(first)],count,maxWork,compare,p=>neighbors(p.tail),advance);
+  return best.path.map(n=>n.route);
 }
