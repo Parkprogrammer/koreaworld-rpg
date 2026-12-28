@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import * as THREE from 'three';
 import { cgcFloorAt, cgcShape, buildCgcMeshes, setCheonggyeData } from '../src/cheonggyecheon.js';
 import { readStreams, loadStreams } from '../scripts/lib/streams.mjs';
-import { at, CAP, solids, plants, barriers, pathAt, PIECE, RANGE, NEAR } from '../public/props-ext/cheonggye-stream.js';
+import { at, CAP_AT, stems, solids, plants, barriers, pathAt, PIECE, RANGE, NEAR } from '../public/props-ext/cheonggye-stream.js';
 import { fold, reeds } from '../public/props-ext/brook-mesh.js';
 import { streamWalks } from '../public/npc/stream-walks.js';
 
@@ -41,13 +41,13 @@ for (const d of B.street.deck) { const i = Math.round(d[0] / st); for (let k = 2
 let most = 0; for (let s = RANGE; s < N * st - RANGE; s += 25) { let t = 0; for (let k = Math.floor((s - RANGE) / PIECE); k <= Math.floor((s + RANGE) / PIECE); k++) t += solids(C, k, Math.abs((k + .5) * PIECE - s) > NEAR).idx.length / 3; most = Math.max(most, t); }
 assert.ok(most < 13300, most + ' triangles of stone near one viewer'); assert.ok(plants(C, 200).length > 20);
 // what the game draws of it: two meshes, under 20,000 triangles beside it and a third of that from afar
-const tub = fold(THREE, brook, st); tub.set(0, [], -1); const bare = tub.triangles; assert.ok(bare < 8000, bare + ' triangles from afar'); let drawn = 0;
+const tub = fold(THREE, brook, st); tub.set(0, [], -1); const bare = tub.triangles; assert.ok(bare < 8000, bare + ' triangles from afar'); let drawn = 0; const beside = [];
 for (let s = RANGE; s < N * st - RANGE; s += 45) {
   const list = [], P = []; for (let k = Math.floor((s - RANGE) / PIECE); k <= Math.floor((s + RANGE) / PIECE); k++) { const away = Math.abs((k + .5) * PIECE - s); list.push(solids(C, k, away > NEAR)); for (const p of plants(C, k)) if (away < RANGE * .5 || p[8] < .6) P.push([away, p]); }
-  P.sort((p, r) => p[1][8] * (.35 + p[0] / RANGE) - r[1][8] * (.35 + r[0] / RANGE)); tub.set(s, [...list, reeds(P.slice(0, CAP), RANGE)]); drawn = Math.max(drawn, tub.triangles);
+  P.sort((p, r) => p[1][8] * (.35 + p[0] / RANGE) - r[1][8] * (.35 + r[0] / RANGE)); tub.set(s, [...list, reeds(P.slice(0, CAP_AT), RANGE)]); drawn = Math.max(drawn, tub.triangles); beside.push([s, tub.triangles]);
   for (const m of brook.children) { const g = m.geometry, n = g.attributes.position.count; for (let i = 0; i < g.drawRange.count; i++) assert.ok(g.index.array[i] < n); }
 }
-assert.ok(drawn < 20000, drawn + ' triangles beside it');
+assert.ok(drawn < 17000, drawn + ' triangles beside it');
 const walk = []; for (let x = 4; x < 10; x++) for (let z = -7; z < 0; z++) walk.push(...streamWalks(B, x, z)); assert.ok(walk.reduce((t, w) => t + w.pts.length, 0) * st > 3300, 'people stroll along it');
 // the plaza at Seongbuk-gu Office: level stone over the water, a slope behind it that starts at its floor, a stair down to it
 { const [a, b, sg, go, rise, u, v] = B.plaza[0], m = (a + b) / 2, q = sg > 0 ? 0 : 1, P = at(C, m), f = o => { const d = sg * (P.hw[q] - o); return cgcFloorAt(P.x + P.nx * d, P.z + P.nz * d, true); };
@@ -67,7 +67,10 @@ for (let s = 2485; s < B.mouth[1][0]; s += 5) assert.ok(pathAt(C, s, 1) > 2.9 &&
 // trees along the street: outside the channel, never on a stair or a bridge, and handed to the streamer without doubles
 { const { unpack, more } = await import('../public/props-ext/stream-trees.js'), T = unpack(JSON.parse(fs.readFileSync(new URL('../public/data/seongbukcheon-trees.json', import.meta.url)))); assert.ok(T.length > 400 && T.filter(t => t[2] === 4).length > 200, 'cherry trees');
   for (const [x, z] of T) assert.equal(cgcFloorAt(x, z, true), null, `a tree in the stream at ${x}, ${z}`);
-  const args = { cx: T[9][0], cz: T[9][1], R: 200, heightAt: () => 1 }, one = more(T, args, []); assert.ok(one.length > 20); assert.equal(more(T, args, one).length, one.length, 'no tree twice'); assert.equal(more(T, { ...args, cx: -9e3 }, one), one); }
+  const args = { cx: T[9][0], cz: T[9][1], R: 200, heightAt: () => 1 }, one = more(T, args, []); assert.ok(one.length > 20); assert.equal(more(T, args, one).length, one.length, 'no tree twice'); assert.equal(more(T, { ...args, cx: -9e3 }, one), one);
+  // the trees and the stream together stay within 20,000 triangles: a light tree is 9 of them, five boughs near the viewer make it 54
+  let most = 0; for (const [s, stream] of beside) { const { x: cx, z: cz } = at(C, s), l = more(T, { ...args, cx, cz, R: 360 }, []); let n = stems(C, l, s).idx.length / 3; for (const t of l) { const b = t.lite(Math.hypot(t.x - cx, t.z - cz) < 110); n += b.length * 9; for (const q of b) if (q.m) assert.ok(q.m.length === 16 && q.m.every(Number.isFinite) && q.m[5] > 0 && Math.abs(q.m[0] * q.m[4] + q.m[1] * q.m[5] + q.m[2] * q.m[6]) < 1e-6, 'a bough stands straight on its axes'); } most = Math.max(most, stream + n); }
+  assert.ok(most < 20000, `${most} triangles of the stream and its trees at one place`); globalThis.wood = most; }
 // the way from Bomun station to the shops of the new towers: nothing old left on the estate ground, trees and benches off the houses
 { const { decodeChunk } = await import('../src/chunk-format.js'), { TREES, BENCHES, spot } = await import('../public/props-ext/bomun-park.js'), read = f => fs.readFileSync(new URL('../' + f, import.meta.url));
   const [lot] = JSON.parse(read('scripts/lib/seoul-new-estates.json')).lots['7,-5'], pip = (x, z, P) => { let o = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > z) !== (P[j + 1] > z) && x < P[i] + (P[j] - P[i]) * (z - P[i + 1]) / (P[j + 1] - P[i + 1])) o = !o; return o; };
@@ -80,4 +83,4 @@ for (let s = 2485; s < B.mouth[1][0]; s += 5) assert.ok(pathAt(C, s, 1) > 2.9 &&
 { const { seats } = await import('../public/props-ext/stream-cafes.js'), box = (x, z) => ({ h: 9, k: 3, pts: [x, z, x + 14, z, x + 14, z + 9, x, z + 9], x0: x, z0: z, x1: x + 14, z1: z + 9 });
   const coll = w => ({ kindAt: (x, z) => z > -1825 && z < -1825 + w ? 2 : z >= -1825 + w && z < -1810 + w ? 1 : 0, sidewalkAt: () => 5, hits: () => false }), n = (w, x = 3870) => { let c = 0; for (let i = 0; i < 12; i++) { const X = x + i * .5; c += seats([box(X, -1834)], [[X + 7, -1826, 1]], coll(w), () => 5, false).length; } return c; };
   assert.ok(n(4.5) > 6, 'tables on a wide pavement'); assert.equal(n(1.8), 0, 'none on a narrow one'); assert.equal(n(4.5, 9000), 0); }
-console.log(`seongbukcheon: PASS (${((N - 1) * st / 1000).toFixed(2)} km, ${B.street.deck.length / 2} bridges, ${tris} triangles in 2 draws, ${bare} from afar, at most ${drawn} beside it, floor query ${(() => { const t = performance.now(); for (let k = 0; k < 2e5; k++) cgcFloorAt(4400 + k % 7, -900 - k % 90); return ((performance.now() - t) / 200).toFixed(2); })()} us)`);
+console.log(`seongbukcheon: PASS (${((N - 1) * st / 1000).toFixed(2)} km, ${B.street.deck.length / 2} bridges, ${tris} triangles in 2 draws, ${bare} from afar, at most ${drawn} beside it, ${globalThis.wood} with the trees, floor query ${(() => { const t = performance.now(); for (let k = 0; k < 2e5; k++) cgcFloorAt(4400 + k % 7, -900 - k % 90); return ((performance.now() - t) / 200).toFixed(2); })()} us)`);

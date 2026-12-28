@@ -1,7 +1,7 @@
 // Seongbukcheon in two draws: the stones, seats, railings and reeds near the viewer join the mesh of its walls (a second draw is the
 // water). The walls of the whole stream stay in view, in long pieces away from the viewer. cheonggye-stream.js makes the parts.
 const { max, min, abs, floor, cos, sin, hypot, PI } = Math;
-export const FINE = 150, LOOSE = .35, CLOSE = 34; // metres of full detail each way, how far a long piece may leave the true line, reeds with three bent cards
+export const FINE = 80, LOOSE = .35, CLOSE = 34; // metres of full detail each way, how far a long piece may leave the true line, reeds with three bent cards
 
 // Samples a long piece may skip: every corner of every strip between a and b lies within LOOSE of the straight line.
 // Walls and copings end at every bridge, so they keep a list of their own (cut).

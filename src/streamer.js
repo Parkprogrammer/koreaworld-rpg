@@ -2301,7 +2301,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // [BLDG-B] bvReal starts as (and falls back to) an all-estimated Seoul grid, so a failed Seoul street tree grid load never drops the 25 building
   // rule for regional chunks (realTrees used to be null then, and every arterial, rural ones included, got estimated trees; reviewer 1211 nit)
   const BV_EST = { at: () => -1 };
-  let bvX = 1e9, bvZ = 1e9, bvCmt = -1, bvAv = [], bvList = [], bvH = null, bvFn = null, bvMore = null, bvReal = BV_EST;
+  let bvX = 1e9, bvZ = 1e9, bvCmt = -1, bvAv = [], bvList = [], bvH = null, bvFn = null, bvMore = null, bvLite = [], bvReal = BV_EST;
   let bvJob = null, grates;
   // 가로수 배치는 생성기로 프레임마다 3 ms까지만 돌린다 (빠른 비행 중 한 번에 20 ms 걸렸다). 다 끝나면 한꺼번에 바꿔 끼우고, 그 전엔 이전 가로수를 그대로 둔다
   const syncBv = (px, pz) => {
@@ -2419,7 +2419,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     bvList = settleBv(clearOfSignals(list, bvSig), px, pz, 360);
     if (bvList.length || grates) (grates ||= boulevardGrates(root, collider, heightAt, mats.road.emissive))(bvList, px, pz);
     const A = [[], [], [], [], []];
-    for (const t of bvList) A[t.k].push(...bvMatrix(t));
+    const L = {}; // t.lite: rows drawn as mid-distance trees (9 triangles) however near; t.lite(near) gives the smaller ones that fill the crown
+    for (const t of bvList) if (t.lite) for (const q of t.lite(Mh(t.x - px, t.z - pz) < 110)) (L[t.k ? 'farZ' : 'farG'] ||= []).push(...(q.m ? [...q.m.slice(0, 12), markCherry(q.m[12], t.k === 4), ...q.m.slice(13)] : bvMatrix(q))); else A[t.k].push(...bvMatrix(t));
+    bvLite.forEach(detachTrees); bvLite = Object.keys(L).map(sl => { const h = { p: getTPool(sl, mats.farLeaf), a: new Float32Array(L[sl]), b: [0, 0, 0, 1e9], on: false }; attachTrees(h); return h; });
     for (const v of farBv.values()) farShow(v);
     const b = [px, heightAt(px, pz), pz, 390];
     if (!bvH) {

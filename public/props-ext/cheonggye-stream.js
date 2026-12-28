@@ -18,7 +18,7 @@ const { floor, min, max, sin, cos, abs, hypot, PI, round } = Math;
 // The model of Mojeongyo carries the railings of the plaza section up to here (public/data/landmarks-meta.json).
 export const RAIL = 108;
 const INTO = .9;
-export const RANGE = 130, NEAR = 52, MOVE = 18, PIECE = 10, CAP = 520, LAMP = 9, RIFFLE = 46;
+export const RANGE = 130, NEAR = 52, MOVE = 18, PIECE = 10, CAP = 520, CAP_AT = 420, LAMP = 9, RIFFLE = 46;
 export const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663) ^ Math.imul(c | 0, 83492791); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); return ((h ^ h >>> 15) >>> 0) / 4294967296; };
 // Riffles: the same sum in the water shader puts the broken water where the rocks lie.
 export const riffleAt = k => k * RIFFLE + 9 * sin(k * 2.399);
@@ -328,15 +328,15 @@ export function at(C, s) {
   return { s, x: m(0), z: m(1), nx, nz, hw: [m(2), m(3)], bank: C.bank.map(w => w[i] + (w[i + 1] - w[i]) * t), y: m(4) - C.D.depth, top: [1, -1].map(g => C.edgeY(i, g) + (C.edgeY(i + 1, g) - C.edgeY(i, g)) * t) };
 }
 
-// One rounded boulder: rings of six, pushed about by the seed.
+// One rounded boulder: rings of six, pushed about by the seed. Along the tributary, whose budget is smaller, two rings of five.
 function boulder(out, x, y, z, r, h, seed, water) {
-  const o = out.n, R = 6, ring = [[.85, -.3], [1, .22], [.62, .78]], turn = hash(seed, 1) * 6.283, long = 1 + .5 * hash(seed, 2);
+  const o = out.n, R = out.at ? 5 : 6, ring = out.at ? [[1, -.3], [.8, .58]] : [[.85, -.3], [1, .22], [.62, .78]], low = ring.length - 1, turn = hash(seed, 1) * 6.283, long = 1 + .5 * hash(seed, 2);
   for (const [k, [w, v]] of ring.entries()) for (let i = 0; i < R; i++) {
     const a = i / R * 2 * PI + .5 * (k & 1), q = w * r * (.8 + .4 * hash(seed, k, i)), u = cos(a) * q * long, t = sin(a) * q, X = u * cos(turn) - t * sin(turn), Z = u * sin(turn) + t * cos(turn), Y = v * h * (.88 + .24 * hash(seed, k + 9, i));
     out.put(x + X, y + Y, z + Z, X / r, .5 * (v - .1) * 1.6, Z / r, seed % 97 / 97, y + Y - water, 255, 6);
   }
-  for (let k = 0; k < 2; k++) for (let i = 0; i < R; i++) { const a = o + k * R + i, b = o + k * R + (i + 1) % R; out.idx.push(a, a + R, b, b, a + R, b + R); }
-  const t = out.n; out.put(x, y + h, z, 0, 1, 0, seed % 97 / 97, y + h - water, 255, 6); for (let i = 0; i < R; i++) out.idx.push(o + 2 * R + i, t, o + 2 * R + (i + 1) % R);
+  for (let k = 0; k < low; k++) for (let i = 0; i < R; i++) { const a = o + k * R + i, b = o + k * R + (i + 1) % R; out.idx.push(a, a + R, b, b, a + R, b + R); }
+  const t = out.n; out.put(x, y + h, z, 0, 1, 0, seed % 97 / 97, y + h - water, 255, 6); for (let i = 0; i < R; i++) out.idx.push(o + low * R + i, t, o + low * R + (i + 1) % R);
 }
 // A box from its frame: a along the stream, b to the left, y0 to y1. faces: which of [top, +a, -a, +b, -b] are drawn.
 function box(out, P, a0, a1, b0, b1, y0, y1, kind, shade = 1, faces = 31, id = 0, wall = null) {
@@ -468,6 +468,17 @@ export function solids(C, k, far = false) {
   return out;
 }
 
+/** Round stems of the trees beside the stream near s metres (stream-trees.js draws the crowns), up to the fork. Pure. */
+export function stems(C, list, s) {
+  const out = sink(C.at), P = at(C, s);
+  for (const t of list) {
+    if (hypot(t.x - P.x, t.z - P.z) > NEAR) continue; const n = out.n, r = t.h * .024, top = t.h * .4;
+    for (const [y, w] of [[-.3, 1.35], [.35, 1], [top, .62]]) for (let i = 0; i < 6; i++) { const a = i * PI / 3 + t.rot, u = cos(a), v = sin(a); out.put(t.x + u * r * w, t.y + y, t.z + v * r * w, u, 0, v, .3, 0, 84, 8); }
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 6; i++) { const a = n + k * 6 + i, b = n + k * 6 + (i + 1) % 6; out.idx.push(a, a + 6, b, b, a + 6, b + 6); }
+  }
+  return out;
+}
+
 /** The three piers of the old elevated road: footing, shaft and a hammerhead as wide as the road was. They show from far away. Pure. */
 export function piers(C) {
   const out = sink();
@@ -561,7 +572,7 @@ export function createCheonggyeStream({ THREE: T0 }, scene, name = 'cheonggyeche
     if (channel) channel.visible = !sunk; if (main) for (const o of scene.children) if (LANTERNS.test(o.name)) o.layers.mask = sunk ? 0 : 1;
   };
   const nearest = (x, z) => { const S = C.D.s; let b = -1, d = 1e18; for (let i = 0; i < S.length; i += 2) { const e = (S[i][0] - x) ** 2 + (S[i][1] - z) ** 2; if (e < d) { d = e; b = i; } } return [b * C.D.step, Math.sqrt(d)]; };
-  let tub = null, bare = true, dressed = false; // Seongbukcheon: one mesh for walls, stones and reeds (brook-mesh.js)
+  let stood = null, tub = null, bare = true, dressed = false; // Seongbukcheon: one mesh for walls, stones and reeds (brook-mesh.js)
   function make(atlas) {
     if (tub) { U.tCgPlant = { value: atlas }; dressed = true; return; }
     body = new T0.Mesh(new T0.BufferGeometry(), C.mat); body.name = 'cgc-solids-levels'; body.receiveShadow = true; body.visible = false; body.raycast = () => {}; scene.add(body);
@@ -597,8 +608,8 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
     if (tub) {
       const all = []; for (let k = a; k <= b; k++) { const away = abs((k + .5) * PIECE - s); for (const p of plant.get(k)) if (away < RANGE * .5 || p[8] < .6) all.push([away, p]); }
       all.sort((p, r) => p[1][8] * (.35 + p[0] / RANGE) - r[1][8] * (.35 + r[0] / RANGE)); yield;
-      const R = reeds(all.slice(0, CAP), RANGE); yield;
-      tub.set(s, [...list, R]); bare = false; api.stats = { triangles: tub.triangles, plants: min(CAP, all.length), solids: ni / 3 }; return;
+      const R = reeds(all.slice(0, CAP_AT), RANGE); yield;
+      tub.set(s, [...list, stems(C, stood = scene.userData.streamTrees || [], s), R]); bare = false; api.stats = { triangles: tub.triangles, plants: min(CAP_AT, all.length), solids: ni / 3 }; return;
     }
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uv = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let o = 0, q = 0;
     for (const v of list) { pos.set(v.pos, o * 3); uv.set(v.uv, o * 2); col.set(v.col, o * 4); for (let i = 0; i < v.n; i++) for (let c = 0; c < 3; c++) nor[(o + i) * 4 + c] = v.nor[i * 3 + c] * 127; for (let i = 0; i < v.idx.length; i++) idx[q++] = v.idx[i] + o; o += v.n; }
@@ -632,7 +643,7 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
       if (!body && !dressed) return;
       if (main) mural(s);
       if (d > 160 || scene.userData.underRoof) { if (body) body.visible = leaves.visible = false; atS = NaN; strip(); return; }
-      if (!job && !(abs(s - atS) < MOVE)) { atS = s; job = rebuild(s); pump(); }
+      if (!job && (!(abs(s - atS) < MOVE) || tub && stood !== (scene.userData.streamTrees || stood))) { atS = s; job = rebuild(s); pump(); }
     },
     dispose() { dead = true; clearInterval(timer); for (const m of [body, leaves]) if (m) { m.removeFromParent(); m.geometry.dispose(); if (m === leaves) m.material.dispose(); } if (lane) { lane.removeFromParent(); lane.geometry.dispose(); } paint?.dispose(); for (const u of [U.tCg, U.tCgArt]) if (u.value && u.value !== blank) give(u.value); blank?.dispose(); unfence(); },
   };

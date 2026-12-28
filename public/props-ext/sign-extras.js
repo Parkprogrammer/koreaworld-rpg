@@ -276,7 +276,7 @@ export function createTowerNames(deps, scene, heightAt) {
   import('./cheonggye-stream.js').then(m => { if (!dead) { cgs = m.createCheonggyeStream(deps, scene); sbs = m.createCheonggyeStream(deps, scene, 'seongbukcheon'); } }, () => {});
   // cherry trees and ginkgos along Seongbukcheon (stream-trees.js)
   let stw = null;
-  import('./stream-trees.js').then(m => { if (!dead) stw = m.createStreamTrees(); }, () => {});
+  import('./stream-trees.js').then(m => { if (!dead) stw = m.createStreamTrees(scene); }, () => {});
   // tables in front of the cafes along Seongbukcheon (stream-cafes.js)
   let stc = null;
   import('./stream-cafes.js').then(m => { if (!dead) stc = m.createStreamCafes(deps, scene); }, () => {});
