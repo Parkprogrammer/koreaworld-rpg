@@ -14,7 +14,7 @@ Pitches, running tracks, playgrounds, golf courses, walls and fences outside 13 
 
 1. `python3 scripts/fetch-overture-grounds.py` and `python3 scripts/fetch-overture-barrier-areas.py` read the release from its public bucket.
 2. Bake pitches, playgrounds and golf, in any order, then barriers: they stay off pitches and playgrounds that have a fence. / 경기장, 놀이터, 골프장을 먼저, 담장을 마지막에 만듭니다.
-3. `node scripts/paint-golf-ground.mjs` writes fairways and rough into `public/korea/sg_*.bin`. Run it again after `scripts/build-korea-school-grounds.py`, which writes the same files. / 학교 운동장 자료를 다시 만든 뒤에는 이 명령도 다시 실행합니다.
+3. `node scripts/paint-golf-ground.mjs`, then `node scripts/paint-pitch-ground.mjs`, write fairways, rough and the ground under pitches and playgrounds into `public/korea/sg_*.bin`, so that no tree of the woods stands there. Run them again after `scripts/build-korea-school-grounds.py`, which writes the same files. / 학교 운동장 자료를 다시 만든 뒤에는 이 두 명령도 다시 실행합니다.
 
 Every bake has `--check`, which only compares with what is written. / 모든 명령은 `--check`로 저장된 파일과 비교만 할 수 있습니다.
 

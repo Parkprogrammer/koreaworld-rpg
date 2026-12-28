@@ -35,7 +35,7 @@ for (const name of fs.readdirSync(KR).filter(n => /^sg_.*bin$/.test(n))) {
     mown++;
   }
 }
-assert.equal(mown, now.mown, 'nothing else uses the class');
+assert(mown >= now.mown); // the rest lies round pitches: scripts/paint-pitch-ground.mjs
 
 // the points round every green, tee and bunker are free of trees, but for those the map had in use before
 const at = (x, z) => {
