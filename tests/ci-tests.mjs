@@ -30,6 +30,13 @@ const schoolPage = plan(['public/data/school-buses/209.json'], undefined, () => 
 assert.ok(schoolPage.has('data-contracts.mjs'));
 assert.ok(schoolPage.has('connection-school-stops.test.mjs'));
 
+for (const path of ['public/journey/rural/index.js', 'public/journey/rural/villages/view.js',
+  'public/data/village-programs/gw.json', 'data/places/village-programs.json', 'data/places/portal-regions.json',
+  'scripts/regional-services/village-programs.py', 'scripts/regional-services/village-pages.mjs']) {
+  const { selected } = plan([path], undefined, () => '');
+  assert.ok(selected.has('village-programs.mjs') && selected.has('village-guide.mjs'), path);
+}
+
 for (const path of ['data/sea/fishing-shores.json', 'public/countryside/compact.js', 'scripts/import_fishing_shores.py',
   'scripts/lib/country/fishing-shores.mjs', 'tests/fishing-shores.py']) {
   assert.ok(plan([path], undefined, () => '').selected.has('countryside-harbour.mjs'), path);
