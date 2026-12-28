@@ -49,23 +49,39 @@ export function englishSite(value, lang) {
 export function heritageRows(data, province, { x, z }, toXZ, en = s => s) {
   if (data?.v !== 1 || data.province !== province || !Array.isArray(data.rows) ||
       !data.rows.length || data.rows.length > 2000) throw Error('Unexpected heritage schema');
+  // Share each district label and folded search text across its sites.
+  // Registry IDs are already normalized digits.
+  const districts = new Map();
   const rows = data.rows.map(([id, district, name, type, lat, lon, stamp = 0]) => {
     if (typeof id !== 'string' || !/^\d{13}$/.test(id) || !Object.hasOwn(types, type) ||
         !name || !district || ![0, 1].includes(stamp) || !Number.isFinite(lat) || !Number.isFinite(lon) ||
         lat < 33 || lat > 39 || lon < 124 || lon > 132) throw Error('Invalid heritage record');
     const [mx, mz] = toXZ(lat, lon);
-    const enName = en(name), enDistrict = en(district);
+    let area = districts.get(district);
+    if (!area) {
+      const label = en(district);
+      area = { label, search: normalize(district + '|' + label) };
+      districts.set(district, area);
+    }
+    const enName = en(name), enDistrict = area.label;
     return { id, district, name, type, enName, enDistrict, stamp, x: mx, z: mz,
       distance: Math.hypot(mx - x, mz - z),
-      search: normalize([id, name, district, enName, enDistrict].join('|')) };
+      search: normalize(name + '|' + enName), districtSearch: area.search };
   });
   return rows.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
 }
 
 export function findHeritage(rows, { query = '', district, type, stamp } = {}) {
-  const terms = query.trim().split(/\s+/).map(normalize);
-  return rows.filter(row => (!district || row.district === district) && (!type || row.type === type) &&
-    (!stamp || row.stamp) && terms.every(term => row.search.includes(term)));
+  const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean);
+  const numeric = terms.some(term => /^\d+$/.test(term));
+  return rows.filter(row => {
+    if ((district && row.district !== district) || (type && row.type !== type) || (stamp && !row.stamp)) return false;
+    for (const term of terms) {
+      if (numeric && row.id.includes(term)) continue;
+      if (!row.search.includes(term) && !row.districtSearch.includes(term)) return false;
+    }
+    return true;
+  });
 }
 
 // Only the most recent selection may publish results, even when the server ignores abort().

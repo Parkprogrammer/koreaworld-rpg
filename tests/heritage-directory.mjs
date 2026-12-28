@@ -33,7 +33,13 @@ for (const [province, , address] of provinces) {
   const src = readFileSync(address);
   largest = Math.max(largest, gzipSync(src).length);
   const payload = JSON.parse(src);
-  const rows = heritageRows(payload, province, { x, z }, toXZ, s => englishSite(s, win.__i18n));
+  let translations = 0;
+  const rows = heritageRows(payload, province, { x, z }, toXZ, s => {
+    translations++;
+    return englishSite(s, win.__i18n);
+  });
+  const districts = new Set(payload.rows.map(row => row[1]));
+  assert.equal(translations, rows.length + districts.size, province);
   assert.throws(() => heritageRows(payload, 'Other', { x, z }, toXZ));
   for (const [i, site] of rows.entries()) {
     assert.ok(!ids.has(site.id), site.id);
@@ -54,6 +60,18 @@ for (const [province, , address] of provinces) {
   }
   assert.deepEqual(findHeritage(rows, { stamp: true }), rows.filter(r => r.stamp));
   assert.deepEqual(findHeritage(rows, { query: 'no such name 99999999999' }), []);
+  // A single query can match three different fields. Keep ID fragments
+  // searchable without embedding each 13-digit ID in a bilingual string.
+  for (const district of districts) {
+    const site = rows.find(row => row.district === district);
+    const suffix = site.id.slice(-5);
+    const query = [site.enDistrict, site.name.normalize('NFD'), suffix].join(' ');
+    assert.ok(findHeritage(rows, { query }).includes(site), query);
+    const bySuffix = findHeritage(rows, { district, query: suffix });
+    assert.ok(bySuffix.every(r => r.district === district));
+    assert.ok(bySuffix.includes(site));
+  }
+  assert.equal(translations, rows.length + districts.size, 'typing must not trigger translation');
 }
 assert.ok(total >= 2000 && stamp > 150 && largest <= 30000);
 assert.throws(() => heritageRows({ v: 1, province: 'x', rows: [['bad']] }, 'x', { x, z }, toXZ));
