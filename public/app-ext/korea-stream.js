@@ -891,7 +891,15 @@ const nodeRoads = async roads => {
   for (const r of roads) (r.c >= 1 && r.c <= 4 && !(r.flags & RFLAG_BRIDGE) &&
     (r.flags<REGIONAL_ROUTED || r.flags>=128) && r.pts.length >= 4 ? J : keep).push(r);
   if (J.length < 2) return roads;
-  const [A, O] = rx.noderizeWays(J.map(r => [r.c, r.w, ...r.pts]), J);
+  // Give the junction pass its own writable lines. The packed source points
+  // and metadata stay untouched for other consumers of this road tile.
+  const lines = J.map(({ c, w, pts }) => {
+    const line = new Array(pts.length + 2);
+    line[0] = c; line[1] = w;
+    for (let i = 0; i < pts.length; i++) line[i + 2] = pts[i];
+    return line;
+  });
+  const [A, O] = rx.noderizeWays(lines, J, undefined, true);
   // [BLDG-B] drop a vertex within 0.25 m of the previous one: noderizeWays puts a crossing or T junction point on a vertex the line
   // already has (the other line's segment ends there), and the zero-length segments gave the worker degenerate ribbon and junction
   // triangles (patchy junction surface, Seomyeon 35.15767,129.05908, gpu-a 1211-d)

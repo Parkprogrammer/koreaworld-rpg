@@ -17,7 +17,15 @@ const { abs: Mabs, floor: Mfloor, round: Mround, min: Mmin, max: Mmax, hypot: Mh
 const cellKey = (i, j) => i * 100003 + j;
 const eachNear = (m, gx, gz, fn, r = 1) => { for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const a = m.get(cellKey(gx + dx, gz + dz)); if (a) for (const v of a) fn(v); } };
 // [t, x, z, d2, L2] of (x, z) projected on segment a-b
-const segProj = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0, px = ax + dx * t, pz = az + dz * t; return [t, px, pz, (x - px) ** 2 + (z - pz) ** 2, L]; };
+function segProj(x, z, ax, az, bx, bz, out = []) {
+  const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
+  const t = L ? Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0;
+  const px = ax + dx * t, pz = az + dz * t;
+  out[0] = t; out[1] = px; out[2] = pz;
+  out[3] = (x - px) ** 2 + (z - pz) ** 2;
+  out[4] = L;
+  return out;
+}
 
 // A two-way side street must point at a vertex within 2 m. The target
 // must continue across the gap, nearly perpendicular to the approaching car.
@@ -39,6 +47,9 @@ function bendTarget(q, j, x, z, ux, uz, ul, locked) {
 // connected pieces (largest 63 nodes), so cars and buses circled tiny pockets. Drop duplicate ways, put a shared vertex where two ways cross
 // at grade (not with class 0 expressways), and snap a way end that stops within 4 m of another way onto it (T junction).
 export function noderizeWays(R, OW, locked, owned = false) {
+  // Only scalar coordinates escape each segment test. Keep the scratch
+  // local so a ramp lock callback can safely build another street graph.
+  const projection = [0, 0, 0, 0, 0];
   const seen = new Map(), siblings = new Map(), A = [], O = [], rings = [];
   // Two arms around a block can share both endpoints and the vertex count.
   // Compare the interiors only on key collisions, before any T snaps. A shift
@@ -48,7 +59,7 @@ export function noderizeWays(R, OW, locked, owned = false) {
       const x=p[i], z=p[i+1];
       if ((x-q[i])**2+(z-q[i+1])**2<=16) continue;
       let j=2;
-      for (;j<q.length-2;j+=2) if (segProj(x,z,q[j],q[j+1],q[j+2],q[j+3])[3]<=16) break;
+      for (;j<q.length-2;j+=2) if (segProj(x,z,q[j],q[j+1],q[j+2],q[j+3], projection)[3]<=16) break;
       if (j===q.length-2) return true;
     }
     return false;
@@ -93,7 +104,8 @@ export function noderizeWays(R, OW, locked, owned = false) {
   A.forEach((r, a) => { for (let j = 2; j + 3 < r.length; j += 2) for (let gx = Mfloor(Mmin(r[j], r[j + 2]) / 50); gx <= Mfloor(Mmax(r[j], r[j + 2]) / 50); gx++) for (let gz = Mfloor(Mmin(r[j + 1], r[j + 3]) / 50); gz <= Mfloor(Mmax(r[j + 1], r[j + 3]) / 50); gz++) { const k = cellKey(gx, gz); (G.get(k) || G.set(k, []).get(k)).push(a, j); } });
   // T junctions first (moves an end), then crossings
   // The start of a roundabout is no loose end.
-  A.forEach((r, a) => { if (!ringRadius(r, 2)) for (const e of [2, r.length - 2]) {
+  A.forEach((r, a) => { if (!ringRadius(r, 2)) for (let end = 0; end < 2; end++) {
+    const e = end ? r.length - 2 : 2;
     const x = r[e], z = r[e + 1]; let best = null, bd = 16;
     if(locked?.(x,z))continue;
     // The 3 m margins for a normal T do not fit on short ring chords. Project
@@ -104,7 +116,7 @@ export function noderizeWays(R, OW, locked, owned = false) {
         const q = A[b];
         if (Mhypot(x - q[2], z - q[3]) > 2 * q.ring + 1.8) continue;
         for (let j = 2; j + 3 < q.length; j += 2) {
-          const p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3]);
+          const p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3], projection);
           if (p[3] < near) { near = p[3]; best = [b, j, p[0], p[1], p[2]]; }
         }
       }
@@ -127,7 +139,7 @@ export function noderizeWays(R, OW, locked, owned = false) {
     for (let k = 0; own && k < own.length; k += 2) {
       const b = own[k], j = own[k + 1];
       if (b === a) continue;
-      const q = A[b], p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3]), L = Msqrt(p[4]);
+      const q = A[b], p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3], projection), L = Msqrt(p[4]);
       // 고속도로(c 0)는 평면 교차가 없다: 그 중앙선 위에서 비스듬히 끊긴 시내 길(고가, 지하 통로가 그 자리에서 나뉜 것)은 고속도로에 잇지 않는다.
       // 진출입로처럼 45도 안으로 나란히 닿는 끝만 잇는다 (아래 ramp joins과 같은 기준)
       if (!q[0] && r[0] > 0 && Mabs(ux * (q[j + 2] - q[j]) + uz * (q[j + 3] - q[j + 1])) / (ul || 1) / (L || 1) <= 0.7) { xr++; continue; }
@@ -155,7 +167,7 @@ export function noderizeWays(R, OW, locked, owned = false) {
           const b = near[k], j = near[k + 1];
           const q = A[b];
           if (b === a || !q[0]) continue;
-          const p = segProj(x, z, q[j], q[j+1], q[j+2], q[j+3]), L = Msqrt(p[4]);
+          const p = segProj(x, z, q[j], q[j+1], q[j+2], q[j+3], projection), L = Msqrt(p[4]);
           // Only extend a road aimed at the target. Parallel roads and a
           // segment that already crosses the target do not gain a shortcut.
           if (p[3] < bd && p[0]*L > 3 && (1-p[0])*L > 3 &&
@@ -181,7 +193,7 @@ export function noderizeWays(R, OW, locked, owned = false) {
         for (let k = 0; near && k < near.length; k += 2) {
           const b = near[k], j = near[k + 1];
           const q = A[b]; if (q[0] !== 0 || b === a) continue;
-          const p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3]), L = Msqrt(p[4]), dx = q[j + 2] - q[j], dz = q[j + 3] - q[j + 1];
+          const p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3], projection), L = Msqrt(p[4]), dx = q[j + 2] - q[j], dz = q[j + 3] - q[j + 1];
           if (p[3] < Mmin(bd2 ?? 1e9, (q[1] / 2 + 14) ** 2) && p[0] * L > 3 && (1 - p[0]) * L > 3 && Mabs(ux * dx + uz * dz) > 0.7*ul*L) { bd2 = p[3]; best = [b, j, p[0], p[1], p[2]]; }
         }
       }
