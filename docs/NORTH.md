@@ -1007,6 +1007,14 @@ Search **Jungphyong Vegetable Greenhouse Farm** and walk past the green doors to
 
 The [photographs and maps](NORTH_PHOTOS.md#glasshouses) show broad production halls with rows of shallow arches. Each of the 19 large halls at Jungphyong and 18 at Ryonpho has 25 spans in the game. The span count, use of the attached buildings as workrooms, heights and finishes are estimates. Only the exteriors are modelled.
 
+### 사리원 민속거리의 지짐집과 장기판 / Pancakes and janggi on Sariwon Folk Street
+
+**사리원 민속거리 입구**에서 처마 밑에 지짐판을 내놓은 집을 찾는다. 지짐을 뒤집고 나면 일하던 사람이 잠시 손님 쪽을 본다. 그릇을 포개 놓은 파란 선반 위에 빨간 깔때기가 있다. 떡을 놓은 상을 지나면 두 사람이 돌탁자에 앉아 번갈아 차를 옮긴다. 밤에는 빈 자리와 지짐판만 남는다.
+
+From **Sariwon Folk Street Entrance**, look for the griddle under the eaves. The cook glances up at visitors after turning a pancake. Look above the stack of bowls for a red funnel on the blue rack. Walk past the tray of rice cakes to see two players take turns moving their chariots on a stone janggi table. The griddle and the empty seats stay out overnight.
+
+[사진과 추정한 부분 / Photographs and estimates](NORTH_PHOTOS.md#sariwon-food)
+
 ### 사리원 미곡농장 / Migok Farm in Sariwon
 
 **미곡농장**을 찾으면 사리원 평야를 향해 난 흙길이 나온다. 길 양옆의 화분 사이로 들어가면 논둑에 자전거가 서 있다. 서쪽으로 두 갈래 논둑길을 지나면 길 왼쪽으로 좁은 물길이 나란히 달린다. 수문 옆에서 논 쪽으로 건너갈 수 있다.

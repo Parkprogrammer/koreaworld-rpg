@@ -1427,6 +1427,13 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const fields=streetDisplays([chimchon],'north-furrows.js',306);
   const gates=streetDisplays([chimchon],'north-chimchon.js',355);
   const pens=streetDisplays([stockyard],'north-yard.js',186);
+  const folk=districts.get('KP sariwon');
+  // Match the frame of the three shops, off to one side of the entrance.
+  const counters=streetDisplays(folk?.sites.filter(p=>p.key==='folkstreet').map(p=>{
+    const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    return {x:p.x+43.28*c-57.85*s,z:p.z+43.28*s+57.85*c,
+      y:p.y+.879,angle:p.angle+180-.193*180/Math.PI};
+  })||[],'north-sariwon-street.js',162);
   const hotel=districts.get('KP folk');
   const guideBoard=streetDisplays(hotel?.sites.filter(p=>p.key==='folkhotel')||[],'north-hotel-guide.js',108);
   const guide=streetDisplays(museumPlan,'north-koryo-map.js',194);
@@ -1705,6 +1712,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(level)work.push(level);
     const animals=pens.refresh(x,z,collider);
     if(animals)work.push(animals);
+    const row=counters.refresh(x,z,collider);
+    if(row)work.push(row);
     const drawing=guideBoard.refresh(x,z,collider);
     if(drawing)work.push(drawing);
     const plan=guide.refresh(x,z,collider);
@@ -1865,6 +1874,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       fields.release();
       gates.release();
       pens.release();
+      counters.release();
       guideBoard.release();
       guide.release();
       handcarts.release();
@@ -1977,6 +1987,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       orchard.current?.watch(treeSeason);
       applePicker.current?.watch(orchard.current?.ripe?light:0,pos);
       fields.current?.watch(treeSeason);
+      counters.current?.watch(folk?.city&&folk.detail.get((meta.detailPlanes||meta.detail)?.folkstreet)?.data,light,pos);
       guideBoard.current?.watch(hotel?.city&&hotel.detail.get((meta.detailPlanes||meta.detail)?.folkhotel)?.data);
       shelters?.watch(pos,light);
       if(seating && !seating.bound)seating.bind(globalThis.__game?.interact);
