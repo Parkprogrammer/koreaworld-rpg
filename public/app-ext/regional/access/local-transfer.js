@@ -60,28 +60,36 @@ function sameChoice(p, q) {
 // bound the comparison to 49 checks per displayed pair.
 function shortenWalk(pair, incoming, outgoing) {
   const { first, second } = pair;
-  const left = incoming.filter(call => call.ride === first);
-  const right = outgoing.filter(call => call.ride === second);
-  if (!left.length && !right.length) return;
-  left.unshift({ stop: first.to, distance: first.end, hops: first.hops });
-  right.unshift({ stop: second.from, distance: second.start, hops: second.hops });
+  // changeStops groups calls by service. Iterate the two runs directly,
+  // including each original stop once without copying the runs per pair.
+  let left = 0, right = 0;
+  while (left < incoming.length && incoming[left].ride !== first) left++;
+  while (right < outgoing.length && outgoing[right].ride !== second) right++;
   const limit = hops(pair);
   let gap = pair.gap, best = limit, a, b;
-  for (const x of left) for (const y of right) {
-    const count = x.hops + y.hops;
-    if (count > limit) continue;
-    const distance = separation(x.stop, y.stop);
-    if (distance > gap || (distance === gap && (!a || count >= best))) continue;
-    // Coincident map coordinates alone cannot establish a shared stop.
-    if (!distance && x.stop[0] !== y.stop[0]) continue;
-    gap = distance;
-    best = count;
-    a = x;
-    b = y;
+  for (let i = left - 1; i < incoming.length; i++) {
+    const x = i < left ? null : incoming[i];
+    if (x && x.ride !== first) break;
+    const from = x ? x.stop : first.to;
+    for (let j = x ? right - 1 : right; j < outgoing.length; j++) {
+      const y = j < right ? null : outgoing[j];
+      if (y && y.ride !== second) break;
+      const to = y ? y.stop : second.from;
+      const count = (x || first).hops + (y || second).hops;
+      if (count > limit || Math.abs(from[3] - to[3]) > gap || Math.abs(from[4] - to[4]) > gap) continue;
+      const distance = separation(from, to);
+      if (distance > gap || (distance === gap && (!(a || b) || count >= best))) continue;
+      // Coincident map coordinates alone cannot establish a shared stop.
+      if (!distance && from[0] !== to[0]) continue;
+      gap = distance;
+      best = count;
+      a = x;
+      b = y;
+    }
   }
-  if (!a) return;
-  pair.first = { ...first, to: a.stop, end: a.distance, access: first.start + a.distance, hops: a.hops };
-  pair.second = { ...second, from: b.stop, start: b.distance, access: b.distance + second.end, hops: b.hops };
+  if (!a && !b) return;
+  if (a) pair.first = { ...first, to: a.stop, end: a.distance, access: first.start + a.distance, hops: a.hops };
+  if (b) pair.second = { ...second, from: b.stop, start: b.distance, access: b.distance + second.end, hops: b.hops };
   pair.gap = gap;
   return true;
 }

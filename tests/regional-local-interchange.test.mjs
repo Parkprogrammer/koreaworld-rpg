@@ -240,3 +240,30 @@ test('Jeju 131 to 231 reduces the transfer walk near Namwon without zeroing it',
   assert.equal(pair.gap, separation(pair.first.to, pair.second.from));
   assert.ok(pair.gap > 0 && pair.gap < 26);
 });
+
+test('a zero-walk weekday pair does not hide a shared weekend kerb', async t => {
+  const [left, middle, right] = fixture(t);
+  middle.s[2] = stop(11900);
+  middle.r[0][10] = [[1, 0, 1, 0]];
+  // Services 1 and 2 operate on weekends. They both call at 12800,
+  // though their nearest individual stops are 100 metres apart.
+  for (const tile of [left, middle, right]) {
+    for (const row of tile.r) {
+      row[7][2] = 0;
+      row[8][2] = 3;
+    }
+  }
+  left.r.push(route('3', 0, [[0, 0, 0]]));
+  middle.s.push(stop(12000));
+  middle.r.push(route('3', 0, [[1, 0, 3]]), route('4', 0, [[0, 0, 3]]));
+  right.r.push(route('4', 0, [[1, 0, 0]]));
+  const { pairs } = await findTransfer(a, b, c, context());
+  assert.equal(pairs.length, 2);
+  const weekend = pairs.find(p => p.days[1]);
+  assert.deepEqual(weekend.days, [false, true, true]);
+  assert.equal(weekend.gap, 0);
+  assert.deepEqual(weekend.first.to, weekend.second.from);
+  assert.equal(weekend.first.to[3], 12800);
+  assert.equal(weekend.first.hops + weekend.second.hops, 3);
+  assert.equal(pairs.find(p => p.days[0]).first.to[3], 12000);
+});
