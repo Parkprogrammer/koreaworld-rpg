@@ -123,7 +123,10 @@ function unpackProfile(a, bi) {
     d.exits=[[-120,-45],[-120,-45]];
     // Shared survey profile, also sampled by the 1 m approach terrain bake.
     d.sA=-120;
-    d.grade=mapoGrade.filter(([s])=>s>=d.sA);
+    // North landing: the measured stations end at 898 m. Past the ramps beside it the last 88 m come down to the surveyed street (yB) at 9%.
+    const [from]=mapoGrade.filter(([s])=>s>=1360)[0], top=mapoGrade.find(([s])=>s===from)[1];
+    const ease=t=>t<.1?t*t/.19:(t-.05)/.95;
+    d.grade=mapoGrade.filter(([s])=>s>=d.sA).map(([s,y])=>[s,s>from?top+(d.yB-top)*ease((s-from)/(d.sB-from)):y]);
     d.yA=d.grade[0][1];
   }
   if (bi===9) {

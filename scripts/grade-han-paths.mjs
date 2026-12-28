@@ -16,6 +16,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { yeouidoGround } from './lib/yeouido-ground.mjs';
 import { decodeChunk, decodeTerrainTile, quadFlip, RFLAG_BRIDGE } from '../src/chunk-format.js';
 import { hanGround } from './lib/han-ground.mjs';
 import { pathGround } from './lib/han-path-ground.mjs';
@@ -28,7 +29,7 @@ const manifest = J(at('manifest.json')), { terrain, origin: O } = manifest;
 
 if (process.argv.includes('--rebuild')) {
   const GRADE = .04, CLIMB = .08, BANK = .6, STEP = 2, REACH = 25, LOCK = [3, 3, 3, 3, 3, 2], TILT = .12, HALF = 2.4, SMALL = 350;
-  const { ground, wet, tileAt } = hanGround(ROOT);
+  const { ground, wet, tileAt } = hanGround(ROOT, true); // the patches carry their own beds, scripts/lay-han-levee.mjs
   const ring = o => { const P = []; for (let i = 0; i < o.length; i += 2) P.push([(o[i + 1] - O.lon) * O.kx, (O.lat - o[i]) * O.kz]); return P; }, area = P => abs(P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
   const list = J(path.join(PUB, 'data/han-parks.json')).parks, parks = list.flatMap(p => p.o.map(ring)), towns = list.flatMap(p => p.h.map(ring)).filter(P => area(P) > 4e4); // a hole of that size is no part of the park (Yeouido lies inside its ring)
   const boxes = parks.map(P => [min(...P.map(p => p[0])), max(...P.map(p => p[0])), min(...P.map(p => p[1])), max(...P.map(p => p[1]))]);
@@ -123,13 +124,13 @@ if (process.argv.includes('--rebuild')) {
   console.log(`[han-paths] ${N.length} points, ${keep.length} corners set (${cut} on the slopes beside), corners held by streets, buildings or water ${(100 * held / C.reduce((n, L) => n + L.length, 0)).toFixed(1)}%`);
 }
 
-const want = pathGround(), points = new Set(), files = [];
+const yeouido = yeouidoGround(ROOT), want = pathGround(), points = new Set(), files = [];
 for (const key of terrain.tiles) {
   const [tx, tz] = key.split(',').map(Number); if (tx < -18 || tx > 15 || tz < -7 || tz > 10) continue;
   const file = path.join(PUB, terrain.template.replace('{tx}', tx).replace('{tz}', tz)), buf = fs.readFileSync(file), { n, cell, x0, z0 } = decodeTerrainTile(ab(buf)); let any = false;
   for (let q = 0; q < n * n; q++) {
     const k = round(x0 + (q % n) * cell) + ',' + round(z0 + floor(q / n) * cell), h = want.get(k);
-    if (h === undefined || buf[16 + n * n * 2 + q] === WATER || buf.readInt16LE(16 + q * 2) === h) continue;
+    if (h === undefined || yeouido(...k.split(',').map(Number)) || buf[16 + n * n * 2 + q] === WATER || buf.readInt16LE(16 + q * 2) === h) continue;
     buf.writeInt16LE(h, 16 + q * 2); points.add(k); any = true;
   }
   if (any) files.push([file, buf]);

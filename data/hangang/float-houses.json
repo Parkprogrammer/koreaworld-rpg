@@ -1,4 +1,4 @@
-{"note":"Floating buildings on the Han river in Seoul. x, z, [ux, uz] = centre and long axis, a, b = half length and width of the walls, r = side of the river (+1: along [-uz, ux]), style and floors: public/hanriver/float-houses.js. at = point in the outline of the map block it replaces. src = facility number on hangang.seoul.go.kr whose pictures were compared (none: style and floors are a guess). Outlines: Overture Maps / OpenStreetMap contributors, ODbL. Without at: place from the facility list of the city, size and direction ESTIMATED.","houses":[
+{"note":"Floating buildings on the Han river in Seoul. x, z, [ux, uz] = centre and long axis, a, b = half length and width of the walls, r = side of the river (+1: along [-uz, ux]), style and floors: public/hanriver/float-houses.js. at = point in the outline of the map block it replaces. src = facility number on hangang.seoul.go.kr whose pictures were compared (none: style and floors are a guess). Outlines: Overture Maps / OpenStreetMap contributors, ODbL. Without at: place from the facility list of the city, size and direction ESTIMATED. The two lifts at Ttukseom stand 30 m farther out than listed: the 1 m bank survey has land there.","houses":[
 {"x":-12725.7,"z":-814.7,"u":[0.2822,-0.9594],"a":3.5,"b":1.5,"r":1,"style":"shed","floors":1,"at":[-12725.6,-814.7]},
 {"x":-12696.2,"z":-870.7,"u":[0.0898,-0.996],"a":6.2,"b":1.8,"r":1,"style":"shed","floors":1,"at":[-12696.3,-870.7]},
 {"x":-12689.7,"z":-859.1,"u":[0.9897,0.143],"a":4.6,"b":1.5,"r":-1,"style":"shed","floors":1,"at":[-12689.6,-859.4]},
@@ -56,8 +56,8 @@
 {"x":-3920.4,"z":4108.6,"u":[0.7397,0.6729],"a":26,"b":8,"r":-1,"style":"ribbon","floors":3,"src":"10108"},
 {"x":110.8,"z":6672,"u":[0.856,-0.517],"a":15,"b":6,"r":-1,"style":"steel","floors":2,"src":"9828"},
 {"x":7284.1,"z":3902.3,"u":[0.8779,0.4789],"a":14,"b":6,"r":1,"style":"slat","floors":2,"src":"9827"},
-{"x":5737.9,"z":3866.2,"u":[0.9564,0.2919],"a":12,"b":5.5,"r":-1,"style":"lift","floors":2,"src":"9676"},
-{"x":5701.7,"z":3866.4,"u":[0.9859,0.1674],"a":11,"b":5.5,"r":-1,"style":"lift2","floors":2,"src":"10018"},
+{"x":5746.7,"z":3837.5,"u":[0.9564,0.2919],"a":12,"b":5.5,"r":-1,"style":"lift","floors":2,"src":"9676"},
+{"x":5706.7,"z":3836.8,"u":[0.9859,0.1674],"a":11,"b":5.5,"r":-1,"style":"lift2","floors":2,"src":"10018"},
 {"x":7661.3,"z":4112.7,"u":[0.9567,0.291],"a":11,"b":4.5,"r":1,"style":"yacht","floors":2,"src":"9889"},
 {"x":8423.2,"z":4355,"u":[0.9812,0.193],"a":9,"b":3.5,"r":1,"style":"yacht","floors":2,"src":"9689"}
 ]}

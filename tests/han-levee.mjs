@@ -4,6 +4,7 @@
 //   2) 마루선 캐시 data/hangang/han-levee.json: 강변북로,올림픽대로 양방향 80 km 이상 (고가 상판 30 m 안은 둑 없음), 마루 높이는 정상 범위
 //   3) 지형: 마루선 위 땅 = 마루 높이, 마루선 양옆 어딘가(60~90 m)는 3 m 이상 낮다 (둑 비탈이 실제로 있다)
 //   4) 나들목: 이름 붙은 보행 통로가 15곳 이상, 통로 가운데는 땅 밑 (덮인 구간)
+import { yeouidoGround } from '../scripts/lib/yeouido-ground.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,9 +59,9 @@ const ht = (x, z) => {
 };
 // The ground under the roads on the levee lies where scripts/fit-han-levee.mjs put it from the surveyed lane heights (NGII HD road map).
 // Beside the roads the level ground of the cycle paths comes first (scripts/grade-han-paths.mjs).
-let beds = 0, underPaths = 0; const paths = pathGround();
+let beds = 0, underPaths = 0; const paths = pathGround(), yeouido = yeouidoGround(ROOT); // Yeouido has its own survey
 for (const [x0, z, ...h] of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/hangang/han-levee-beds.json'), 'utf8')).rows)
-  h.forEach((v, i) => { const y = ht(x0 + i * 10, z), p = paths.get(x0 + i * 10 + ',' + z); if (Number.isFinite(y)) { beds++; if (p !== undefined && p !== v) underPaths++; assert.ok(Math.abs(y - (p ?? v) / 10) < .06, `surveyed ground ${x0 + i * 10},${z}: ${y} m, not ${(p ?? v) / 10}`); } });
+  h.forEach((v, i) => { const y = ht(x0 + i * 10, z), p = paths.get(x0 + i * 10 + ',' + z); if (Number.isFinite(y) && !yeouido(x0 + i * 10, z)) { beds++; if (p !== undefined && p !== v) underPaths++; assert.ok(Math.abs(y - (p ?? v) / 10) < .06, `surveyed ground ${x0 + i * 10},${z}: ${y} m, not ${(p ?? v) / 10}`); } });
 assert.ok(underPaths < beds * .08, `cycle paths change ${underPaths} of ${beds} points of the surveyed ground`);
 assert.ok(beds > 40000, `surveyed ground ${beds}`);
 // Noryangjin, two ramp feet next to a parallel levee: no step into the lower road.

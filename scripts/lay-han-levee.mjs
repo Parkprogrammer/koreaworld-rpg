@@ -7,6 +7,8 @@
  * Olympic-daero at their surveyed lane heights (NGII HD road map, KOGL Type 1). So the roads came out metres too high, with a pit at every spot
  * height on a carriageway. This step lays them on the plane as it is now, with the weights of regrade-han-roads.mjs: full on the mapped width
  * + 2 m, fading out over 16 m, nothing at the spot heights and in the outer rim. Off the roads the survey stays, and so does Yeouido (YDM1).
+ * Then the paths that add-river-paths.mjs marked or added (class 7, 3.1, 3, 2.7 and 2.1 m wide) get a bed of at most GRADE along and level across,
+ * where the survey has a step or a bank under them: the crossings of those with the terraces are estimates. Heights move by MOST at most.
  * The patches as surveyed come from --from=<commit>, so a second run changes nothing. Run after anything that moves the 10 m plane under those roads.
  * Usage: node scripts/lay-han-levee.mjs [--from=<commit>] [--check]
  */
@@ -20,10 +22,14 @@ import { decodeTerrainTile, decodeChunk, quadH, quadFlip } from '../src/chunk-de
 
 const ROOT = path.resolve(import.meta.dirname, '..'), DIR = path.join(ROOT, 'public/chunks'), CHECK = process.argv.includes('--check'), HEAD = 33091;
 const FROM = process.argv.find(a => a.startsWith('--from='))?.slice(7) || '2372e58151fcc3063a533f7f21548f0073aa1440';
+// Fitted to the ground of the survey: x, z, X, Z, radius. The Yeouiharyu interchange and the entrances of the Caelitus towers
+const KEPT = [[-6090, 3700, -6060, 3860, 130], [149, 5524, 215, 5445, 60]];
+// Foot of the ramps west of Seongsu Bridge: the decks were fitted to the levee
+const ROOM = [[4795, 2734, 4797, 2775, 10]];
 const { floor, max, min, round, hypot } = Math, id = (i, j) => i * 2048 + j, json = n => JSON.parse(fs.readFileSync(path.join(ROOT, `tests/han-bank-${n}.json`)));
 setHanRiverData(HAN_RIVER);
 
-const tiles = [], masks = new Map(), blocks = new Set();
+const ways = [], tiles = [], masks = new Map(), blocks = new Set();
 for (const file of fs.readdirSync(DIR).filter(f => /^height_-?\d+_-?\d+\.bin$/.test(f))) {
   const b = fs.readFileSync(path.join(DIR, file)); if (b.length <= HEAD) continue;
   const old = execFileSync('git', ['-C', ROOT, 'show', `${FROM}:public/chunks/${file}`], { maxBuffer: 1 << 28 }), t = decodeTerrainTile(b, 1), o = decodeTerrainTile(old, 1);
@@ -45,30 +51,81 @@ function paint(x, z, X, Z, r, fade, lock = false) {
 }
 for (const file of fs.readdirSync(DIR).filter(f => /^c_-?\d+_-?\d+\.bin$/.test(f))) {
   const [, i, j] = file.split('.')[0].split('_').map(Number); if (!masks.has(id(i * 10, j * 10)) && !masks.has(id(i * 10 + 9, j * 10 + 9))) continue;
-  for (const { pts: p, w, c, flags } of decodeChunk(fs.readFileSync(path.join(DIR, file)), true).roads) if (c <= 4 && !(flags & 1)) for (let i = 2; i < p.length; i += 2) paint(p[i - 2], p[i - 1], p[i], p[i + 1], w / 2 + 2, 16);
+  const { roads } = decodeChunk(fs.readFileSync(path.join(DIR, file)), true); ways.push([file, roads]);
+  for (const { pts: p, w, c, flags } of roads) if (c <= 4 && !(flags & 1)) for (let i = 2; i < p.length; i += 2) paint(p[i - 2], p[i - 1], p[i], p[i + 1], w / 2 + 2, 16);
 }
 for (const [x, z] of [...json('anchors'), ...json('extension')]) paint(x, z, x, z, 2, 12, true);
 for (const [i, j] of json('rim')) paint(i * 50 + 25, j * 50 + 25, i * 50 + 25, j * 50 + 25, 52, 15, true);
+for (const [x, z, X, Z, r] of ROOM) paint(x, z, X, Z, r, 16);
+for (const [x, z, X, Z, r] of KEPT) paint(x, z, X, Z, r, 60, true);
 const weight = (x, z) => { const i = floor(x / 50), j = floor(z / 50); return (masks.get(id(i, j))?.[(z - j * 50) * 50 + x - i * 50] || 0) / 255; };
 const level = (t, x, z) => { const u = (x - t.x0) / 10, v = (z - t.z0) / 10, a = floor(u), b = floor(v), { heights: h, n } = t, k = b * n + a; return quadH(h[k], h[k + 1], h[k + n], h[k + n + 1], u - a, v - b, quadFlip(h, t.cover, k, n)); };
 
-let points = 0, files = 0, most = 0; const stale = [];
+const fresh = [], ground = new Map(); let points = 0, files = 0, most = 0; const stale = [];
 for (const { file, b, old, t, o } of tiles) {
   const out = Buffer.concat([b.subarray(0, HEAD), old.subarray(HEAD)]), ranges = []; let p = HEAD;
   for (const tag of ['YDM1', 'HBM1']) { if (out.toString('ascii', p, p + 4) !== tag) continue; const n = out.readUInt16LE(p + 4); p += 6; for (let k = 0; k < n; k++) { ranges.push([out.readInt16LE(p), out.readInt16LE(p + 2), p + 4]); p += tag === 'HBM1' ? 5858 : 5206; } }
   if (out.toString('ascii', p, p + 4) === 'HTM1') for (p += 6; p < out.length; p += 4) { const k = out.readUInt16LE(p), x = t.x0 + k % t.n * 10, z = t.z0 + floor(k / t.n) * 10; out.writeInt16LE(round(out.readInt16LE(p + 2) + (t.heights[k] - o.heights[k]) * 100 * weight(x, z)), p + 2); }
-  const now = decodeSurfaceTile(out);
+  const now = decodeSurfaceTile(out); fresh.push({ file, b, out, ranges });
   for (const [i, j, at] of ranges) {
-    const h = Int16Array.from(o.fine.get(id(i, j)).subarray(0, 2601)); if (!blocks.has(id(i, j))) continue;
+    const h = Int16Array.from(o.fine.get(id(i, j)).subarray(0, 2601)); if (!blocks.has(id(i, j))) { ground.set(id(i, j), h); continue; }
     for (let k = 0; k < 2601; k++) {
       const u = k % 51, v = floor(k / 51), x = i * 50 + u, z = j * 50 + v, di = u === 50 ? 1 : u === 0 ? -1 : 0, dj = v === 50 ? 1 : v === 0 ? -1 : 0, a = h[k];
       const edge = (di || dj) && (!blocks.has(id(i + di, j)) || !blocks.has(id(i, j + dj)) || !blocks.has(id(i + di, j + dj))), f = weight(x, z);
       if (edge) h[k] = round(level(now, x, z) * 100); else if (f) h[k] = round(a + (level(t, x, z) - level(o, x, z)) * 100 * f);
       if (a !== h[k]) { points++; most = max(most, Math.abs(a - h[k])); }
-      const d = h[k] - (k ? h[u ? k - 1 : k - 51] : 0); out[at + k] = d & 255; out[at + 2601 + k] = d >> 8;
     }
+    ground.set(id(i, j), h);
   }
+}
+// 2. beds of the added paths
+const GRADE = .07, MOST = 4, WIDE = 1.2, FADE = 5, at = (x, z) => { const h = ground.get(id(floor(x / 50), floor(z / 50))); return h ? h[(z - floor(z / 50) * 50) * 51 + x - floor(x / 50) * 50] / 100 : NaN; };
+const spot = (x, z) => { const a = floor(x), b = floor(z), u = x - a, v = z - b; return (at(a, b) * (1 - u) + at(a + 1, b) * u) * (1 - v) + (at(a, b + 1) * (1 - u) + at(a + 1, b + 1) * u) * v; };
+// Streets keep their bed, and in Yeouido the mapped paths too: only the added ones (3 and 2.7 m) are graded there.
+const kerb = new Map(), park = (x, z) => !blocks.has(id(floor(x / 50), floor(z / 50))), added = (w, p) => Math.abs(w - 3) < .01 || Math.abs(w - 2.7) < .01 || hypot(p[0] + 3231.5, p[1] - 4868.3) < 4; // the last: both ways off the gangway of a floating restaurant
+for (const [, roads] of ways) for (const { pts: p, w, c, flags } of roads) if (c < 8 && !(flags & 1) && !(c === 7 && added(w, p))) for (let i = 2; i < p.length; i += 2) {
+  const dx = p[i] - p[i - 2], dz = p[i + 1] - p[i - 1], L2 = dx * dx + dz * dz || 1, R = w / 2 + 1.5 + 3;
+  if (!ground.has(id(floor(p[i] / 50), floor(p[i + 1] / 50))) && !ground.has(id(floor(p[i - 2] / 50), floor(p[i - 1] / 50)))) continue;
+  for (let x = Math.ceil(min(p[i], p[i - 2]) - R); x <= max(p[i], p[i - 2]) + R; x++) for (let z = Math.ceil(min(p[i + 1], p[i - 1]) - R); z <= max(p[i + 1], p[i - 1]) + R; z++) {
+    if (c > 4 && !park(x, z)) continue;
+    const s = max(0, min(1, ((x - p[i - 2]) * dx + (z - p[i - 1]) * dz) / L2)), f = max(0, min(1, (hypot(x - p[i - 2] - s * dx, z - p[i - 1] - s * dz) - R + 3) / 3)), k = x * 65536 + z; if (f < (kerb.get(k) ?? 1)) kerb.set(k, f);
+  }
+}
+// So do the stretches of the riverbank path that were smoothed by hand in Yeouido (tests/yeouido-grade-samples.json).
+for (const [x, z, u, v, n] of JSON.parse(fs.readFileSync(new URL('../tests/yeouido-grade-samples.json', import.meta.url), 'utf8')).riverbank) for (let i = 0; i < n; i++) for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) {
+  const X = round(x + i * u) + a, Z = round(z + i * v) + b, k = X * 65536 + Z, f = max(0, min(1, (hypot(X - x - i * u, Z - z - i * v) - 2.1) / 3)); if (f < (kerb.get(k) ?? 1)) kerb.set(k, f);
+}
+const held = (x, z) => kerb.get(round(x) * 65536 + round(z)) ?? 1;
+const nodes = new Map(), pairs = [], node = (x, z, w) => { const k = round(x * 2) + ',' + round(z * 2); if (!nodes.has(k)) { const y = spot(x, z); nodes.set(k, { x, z, y, was: y, w, pin: held(x, z) < .5 }); } return nodes.get(k); };
+for (const [file, roads] of ways) for (const { pts: p, w, c, flags } of roads) if (c === 7 && !(flags & 1) && (added(w, p) || !park(p[0], p[1]) && [3.1, 2.1].some(v => Math.abs(w - v) < .01))) for (let i = 2; i < p.length; i += 2) {
+  const dx = p[i] - p[i - 2], dz = p[i + 1] - p[i - 1], L = hypot(dx, dz), n = max(1, Math.ceil(L)); let last = null;
+  for (let s = 0; s <= n; s++) { const q = node(p[i - 2] + dx * s / n, p[i - 1] + dz * s / n, w); if (!Number.isFinite(q.y)) { last = null; continue; } if (last && last !== q) pairs.push([last, q, hypot(q.x - last.x, q.z - last.z) * GRADE]); last = q; }
+}
+for (let n = 0; n < 600; n++) { let left = 0; for (const [a, b, m] of n & 1 ? pairs.toReversed() : pairs) { const d = a.y - b.y, o = Math.abs(d) - m; if (o > .004) { left++; if (a.pin && b.pin) continue; const e = Math.sign(d) * o * (a.pin || b.pin ? 1 : .5); if (!a.pin) a.y -= e; if (!b.pin) b.y += e; } } if (!left) break; }
+const bed = new Map(); // vertex -> [distance beyond the bed, height]
+const cross = q => { let g = 0; for (const [a, b] of [[1, 0], [0, 1]]) g = max(g, Math.abs(spot(q.x + a, q.z + b) - spot(q.x - a, q.z - b)) / 2); return g; };
+const bent = new Set([...nodes.values()].filter(q => !q.pin && Number.isFinite(q.y) && (Math.abs(q.y - q.was) > .03 || cross(q) > GRADE)));
+for (const q of bent) {
+  const y = max(q.was - MOST, min(q.was + MOST, q.y)), r = q.w / 2 + WIDE;
+  for (let x = Math.ceil(q.x - r - FADE); x <= q.x + r + FADE; x++) for (let z = Math.ceil(q.z - r - FADE); z <= q.z + r + FADE; z++) { const d = hypot(x - q.x, z - q.z), k = x * 65536 + z, o = bed.get(k); if (d < r + FADE && (!o || d < o[0])) bed.set(k, [d, y, r]); }
+}
+// spot heights and the outer edge stay as surveyed
+const fixed = [...json('anchors'), ...json('extension')], still = new Map(); for (const [x, z] of fixed) for (let a = floor(x) - 6; a <= x + 6; a++) for (let b = floor(z) - 6; b <= z + 6; b++) { const f = max(0, min(1, (hypot(a - x, b - z) - 1.5) / 4)), k = a * 65536 + b; still.set(k, min(f, still.get(k) ?? 1)); }
+const rim = new Set(json('rim').map(([i, j]) => id(i, j))), inland = (x, z) => { // 0 at the outer edge of the patches and in the rim, 1 from 6 m in
+  if (rim.has(id(floor(x / 50), floor(z / 50)))) return 0; const u = x - floor(x / 50) * 50, v = z - floor(z / 50) * 50; if (min(u, v) > 6 && max(u, v) < 44) return 1;
+  for (let d = 0; d < 7; d++) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = id(floor((x + a * (d + .5)) / 50), floor((z + b * (d + .5)) / 50)); if (!ground.has(k) || rim.has(k)) return max(0, d - 1) / 5; }
+  return 1;
+};
+let paths = 0;
+for (const [k, [d, y, r]] of bed) {
+  const x = round(k / 65536), z = k - x * 65536, f0 = max(0, min(1, 1 - (d - r) / FADE)), f = f0 * f0 * (3 - 2 * f0) * (still.get(k) ?? 1) * inland(x, z) * (kerb.get(k) ?? 1), old = at(x, z); if (!(f > 0) || !Number.isFinite(old)) continue;
+  const v = round((old + (y - old) * f) * 100); if (v === round(old * 100)) continue; paths++;
+  for (const [i, u] of x % 50 ? [[floor(x / 50), x - floor(x / 50) * 50]] : [[x / 50, 0], [x / 50 - 1, 50]]) for (const [j, w] of z % 50 ? [[floor(z / 50), z - floor(z / 50) * 50]] : [[z / 50, 0], [z / 50 - 1, 50]]) { const h = ground.get(id(i, j)); if (h) h[w * 51 + u] = v; }
+}
+for (const { file, b, out, ranges } of fresh) {
+  for (const [i, j, p] of ranges) { const h = ground.get(id(i, j)); for (let k = 0; k < 2601; k++) { const d = h[k] - (k ? h[k % 51 ? k - 1 : k - 51] : 0); out[p + k] = d & 255; out[p + 2601 + k] = d >> 8; } }
   if (!out.equals(b)) { files++; stale.push(file); if (!CHECK) fs.writeFileSync(path.join(DIR, file), out); }
 }
+console.log(`[lay-han-levee] ${paths} points graded under added paths`);
 console.log(`[lay-han-levee] ${points} points of the 1 m patches on the levee roads differ from the survey, by at most ${(most / 100).toFixed(1)} m; ${files} tiles ${CHECK ? 'to write: ' + stale.slice(0, 6) : 'written'}`);
 if (CHECK && files) process.exit(1);

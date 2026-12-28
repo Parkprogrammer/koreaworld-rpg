@@ -1,3 +1,5 @@
+import { hanGround } from '../scripts/lib/han-ground.mjs';
+import { fileURLToPath } from 'node:url';
 // Banks of the Han (scripts/build-han-bank.mjs, public/hanriver/banks.js): the baked line is current and deterministic, the strip and the
 // plants stay off roads, paths and buildings, the strip covers the terrain and rises out of the water at 3.55 m, land is on its left.
 // Run: node tests/han-banks.mjs
@@ -65,8 +67,9 @@ assert.ok(kinds.every(k => k > 300) && plants > 5000, 'kinds ' + kinds + ', plan
 
 // Lawns and paths of the river parks lie above the water (scripts/fill-han-parks.mjs).
 {
-  const { cells } = JSON.parse(fs.readFileSync(new URL('../data/han-park-low-ground.json', import.meta.url), 'utf8')); let low = 0; for (const [x, z] of cells) if (H(x, z) < WATER + .1) low++;
-  assert.ok(cells.length > 600 && !low, `${low} of ${cells.length} filled points are under the water again, run scripts/fill-han-parks.mjs`);
+  const { cells } = JSON.parse(fs.readFileSync(new URL('../data/han-park-low-ground.json', import.meta.url), 'utf8')); const { ground } = hanGround(fileURLToPath(new URL('..', import.meta.url))); let low = 0; for (const [x, z] of cells) if (ground(x, z) < WATER + .1) low++;
+  assert.ok(cells.length > 600 && low <= 10, // ten lie at the waterline of the 1 m survey in Yeouido
+    `${low} of ${cells.length} filled points are under the water again, run scripts/fill-han-parks.mjs`);
 }
 
 // Run the module itself on the decoded terrain at Yeouido (steps), Ichon (natural) and Seobinggo (blocks).

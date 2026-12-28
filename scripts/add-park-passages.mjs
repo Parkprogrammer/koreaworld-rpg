@@ -26,6 +26,8 @@ const b = fs.readFileSync(at(BIN)); let items = [], o = 8;
 for (let k = b.readUInt32LE(4); k--;) { const n = b.readUInt16LE(o + 2); items.push({ raw: b.subarray(o, o + 4 + 10 * n), type: b[o], nm: '' }); o += 4 + 10 * n; }
 for (let k = b.readUInt16LE(o), p = o + 2; k--;) { const l = b[p + 2]; items[b.readUInt16LE(p)].nm = b.toString('utf8', p + 3, p + 3 + l); p += 3 + l; }
 let mine = false, place = items.findIndex(it => it.type === 8 && names.has(it.nm)); // they go back where they stood, other scripts keep theirs at the end
+const stored = new Map(items.filter(it => it.type === 8 && names.has(it.nm)).map(it => [it.nm, it]));
+const coords = ({ raw }) => Array.from({ length: raw.readUInt16LE(2) }, (_, i) => [raw.readInt32LE(4 + i * 10) / 10, raw.readInt32LE(8 + i * 10) / 10, raw.readInt16LE(12 + i * 10) / 10]);
 items = items.filter(it => { mine = it.type === 8 ? names.has(it.nm) : mine && (it.type === 9 || it.type === 5); return !mine; });
 
 const kept = items.length;
@@ -53,12 +55,14 @@ for (const { name, tunnel: [a, e], line, ramps } of passages) {
   const S = []; for (let t = a - EXTRA; t <= e + EXTRA; t++) { const q = point(t), hit = roads.filter(r => segD(...q, r[0], r[1], r[2], r[3]) < r[4] + .5), way = hit.some(r => r[5] <= 4);
     S.push({ t, p: q, g: ground(...q), way, big: t > a - 6 && t < e + 6 && hit.some(r => r[5] <= 1), house: houses.some(P => inside(P, ...q)), close: houses.some(P => { for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if (segD(...q, P[j], P[j + 1], P[i], P[i + 1]) < 4) return true; }), path: hit.some(r => { const w = point(t + 1), u = hypot(r[2] - r[0], r[3] - r[1]) || 1; return r[5] > 4 && r[5] < 8 && abs((r[2] - r[0]) * (w[0] - q[0]) + (r[3] - r[1]) * (w[1] - q[1])) / u < .8; }), wet: wet(...q) }); }
   const m0 = S.findIndex(q => q.big), m1 = S.findLastIndex(q => q.big), free = q => !q.way && !q.house && !q.close && !q.wet; let best = null;
+  // The mouths of the last run are preferred: the paths to them are graded (lay-han-levee.mjs) and would move them a little each time.
+  const Q = stored.has(name) ? coords(stored.get(name)) : [], ends = Q.length ? [Q[0], Q.at(-1)].map(q => S.findIndex(s => hypot(s.p[0] - q[0], s.p[1] - q[1]) < .12)) : [];
   if (m0 >= 0) for (const [k0, k1] of [[.15, .15], [.15, .6], [.6, .15], [.6, .6]]) for (let i = m0 - 4; i >= 0; i--) if (free(S[i])) for (let j = m1 + 4; j < S.length && S[j].t - S[i].t <= LONG; j++) {
     if (!free(S[j])) continue;
     const R = S.slice(i, j + 1), n = j - i, g0 = R[0].g, g1 = R[n].g, low = min(...R.filter(q => q.way || q.house).map(q => q.g)) - 3.45;
     const Y = R.map((_, k) => max(min(g0 + (g1 - g0) * k / n, low), g0 - k * k0, g1 - (n - k) * k1)); let open = 0, cross = 0;
     if (min(...Y) < 3.8 || R.some((q, k) => { if (Y[k] > q.g + .4) return true; if (q.g - Y[k] >= COVER) return false; open++; if (q.path) cross++; return q.way || q.house; })) continue;
-    const cost = n + open + 6 * cross + (k0 > .2 ? 45 : 0) + (k1 > .2 ? 45 : 0); if (!best || cost < best.cost) best = { cost, R, Y, open, k: [k0, k1], n };
+    const cost = n + open + 6 * cross + (k0 > .2 ? 45 : 0) + (k1 > .2 ? 45 : 0) - (i === ends[0] && j === ends[1] ? 60 : 0); if (!best || cost < best.cost) best = { cost, R, Y, open, k: [k0, k1], n };
   }
   if (!best) { console.error(`[park-passages] ${name}: no room`); failed++; continue; }
   const { R, Y, n } = best, P = R.map(q => q.p), hid = R.map((q, i) => q.g - Y[i] >= COVER), i0 = hid.indexOf(true), i1 = hid.lastIndexOf(true); Y[0] = R[0].g; Y[n] = R[n].g;

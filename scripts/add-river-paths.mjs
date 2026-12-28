@@ -15,7 +15,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { decodeChunk, encodeChunk, CHUNK_SIZE, RFLAG_BRIDGE, RFLAG_ONEWAY } from '../src/chunk-format.js';
+import { decodeChunk, encodeChunk, fineHeight, CHUNK_SIZE, RFLAG_BRIDGE, RFLAG_ONEWAY } from '../src/chunk-format.js';
 import { riverGrid } from './lib/river-water.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), at = p => path.join(ROOT, p), json = p => JSON.parse(readFileSync(at(p), 'utf8'));
@@ -84,13 +84,26 @@ const thin = P => { // points within 0.15 m of the chord go
   while (todo.length) { const [a, b] = todo.pop(), [ax, az] = P[a], dx = P[b][0] - ax, dz = P[b][1] - az, L = hypot(dx, dz) || 1; let far = .15, k = -1; for (let i = a + 1; i < b; i++) { const d = abs((P[i][0] - ax) * dz - (P[i][1] - az) * dx) / L; if (d > far) { far = d; k = i; } } if (k > 0) { keep.add(k); todo.push([a, k], [k, b]); } }
   return P.filter((_, i) => keep.has(i));
 };
+// Retaining walls of the 1 m survey patches. Gentler steps are graded under the path (lay-han-levee.mjs).
+// In Yeouido (2,601 numbers a patch) the bed of a street or mapped path beside it stays, so an added path stops
+// short of what is left steeper than a tenth: data/roads/river-path-stops.json, more of them with --stops (then lay-han-levee.mjs, and again until none is new).
+const patched = new Map(water.tiles.filter(t => t.d.fine).map(t => [floor(t.d.x0 / 1000 + .05) + ',' + floor(t.d.z0 / 1000 + .05), t.d]));
+const fine = (x, z) => { const t = patched.get(floor(x / 1000) + ',' + floor(z / 1000)); return t && fineHeight(t, x, z); };
+const STOPS = 'data/roads/river-path-stops.json', stops = json(STOPS), stopped = new Set(stops.points.map(String)), known = stopped.size, NEW = process.argv.includes('--stops');
+const sheer = (x, z) => {
+  if (stopped.has([round(x), round(z)] + '')) return true;
+  const t = patched.get(floor(x / 1000) + ',' + floor(z / 1000)), h = t?.fine.get(floor(x / 50) * 2048 + floor(z / 50)); if (!h) return false;
+  const yeouido = h.length === 2601; if (yeouido && !NEW) return false;
+  for (const [a, b] of [[1, 0], [0, 1], [.7, .7], [.7, -.7]]) if (abs(fine(x + a, z + b) - fine(x - a, z - b)) / 2 > (yeouido ? .084 : 1)) { if (yeouido) stopped.add([round(x), round(z)] + ''); return true; } return false; // NaN at an outer edge: not steep
+};
 const added = [0, 0];
+process.on('exit', () => { if (stopped.size === known || process.argv.includes('--check')) return; stops.points = [...stopped].map(k => k.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]); writeFileSync(at(STOPS), JSON.stringify(stops) + '\n'); console.log(`[river-paths] ${stopped.size - known} new stops in Yeouido, ${stopped.size} in all`); });
 for (const kind of [1, 0]) for (const w of map) {
   if (w.kind !== kind) continue;
   const S = sample(w.p, STEP); if (kind) for (const s of S) { const q = ways.near(s[0], s[1], s[2], s[3]); if (q.d > CLOSE && q.d <= APART && abs(q.tag - PLAIN / 2) < .01) { const k = (APART + .05) / q.d; s[0] = q.px + (s[0] - q.px) * k; s[1] = q.pz + (s[1] - q.pz) * k; } } // beside a walk
   const half = (kind ? NEW_CYCLE : NEW_FOOT) / 2;
   const open = S.map(([x, z], i) => {
-    if (water.cover(x, z) === 3 || walled(x, z, half + .3) || streets.near(x, z, undefined, undefined, (d, t) => d < t + half + .3).d < Infinity) return false;
+    if (water.cover(x, z) === 3 || sheer(x, z) || walled(x, z, half + .3) || streets.near(x, z, undefined, undefined, (d, t) => d < t + half + .3).d < Infinity) return false;
     const n = S[i + 1] || S[i - 1]; return !n || abs(water.height(n[0], n[1]) - water.height(x, z)) <= STEEP * max(1, hypot(n[0] - x, n[1] - z));
   });
   const free = S.map(([x, z], i) => open[i] && (w.link || ways.near(x, z).d > APART)), runs = []; // the way to a passage reaches the path it leads to
