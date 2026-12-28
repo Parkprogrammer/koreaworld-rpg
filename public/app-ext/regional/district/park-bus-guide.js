@@ -7,7 +7,7 @@ const tr = value=>globalThis.__i18n?.tr?.(value) ?? value;
 const escaped = value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const button = (action,title,pressed)=>
   '<button data-region="district:parkbus:'+action+'"'+
-  (pressed===undefined?'':' aria-pressed="'+pressed+'"')+'>'+title+'</button>';
+  (pressed===undefined?'':' aria-pressed="'+pressed+'"')+'>'+(pressed?'✓ ':'')+title+'</button>';
 const nav = html=>'<nav class=kr>'+html+'</nav>';
 const point = ([name,x,z],label)=>[name,label,'p',x,z];
 const empty = ()=>'<p role=status>'+tr('조건에 맞는 버스가 없습니다.')+'</p>';
@@ -43,29 +43,30 @@ function browse(state,name) {
 function details(state,name) {
   const {pack,park,trip,back} = state;
   const site = pack.parks[park];
-  const title = nav('<b>'+name(site[0])+'</b>'+tr(types[site[3]])+' / '+tr('자료 기준일')+' '+site[4]);
+  const title = '<b>'+name(site[0])+' / '+tr(types[site[3]])+
+    '<small>'+tr('자료 기준일')+' '+site[4]+'</small></b>';
   const trips = parkTrips(state,park);
-  if (!trips.length) return {head:title+empty(),rows:[point(site,'공원')]};
+  if (!trips.length) return {head:nav(title)+empty(),rows:[point(site,'공원')]};
   const [h,,l,a,b,next,first,last,,count] = trips[trip];
   const hub = pack.hubs[h], line = pack.lines[l];
   const from = back ? site : hub, to = back ? hub : site;
   const status = nav(
+    title+'<b role=status>'+(trip+1)+' / '+trips.length+'</b>'+
     (trip ? button('earlier',tr('이전 노선')) : '')+
-    '<b role=status>'+(trip+1)+' / '+trips.length+'</b>'+
     (trip+1<trips.length ? button('later',tr('다음 노선')) : '')
   );
   const hubLabel = hub[4] ? '기차역' : '버스터미널';
-  const route = '<p>'+tr('노선 번호')+' '+name(line[0])+' / '+name(from[0])+' → '+name(to[0])+
+  const route = nav('<b>'+tr('노선 번호')+' '+name(line[0])+' / '+name(from[0])+' → '+name(to[0])+
     '<br>'+tr('승차 정류장')+' '+name(pack.stops[a][0])+' → '+tr('하차 정류장')+' '+name(pack.stops[b][0])+
     '<br>'+tr('다음 정류장')+' '+name(pack.stops[next][0])+' / '+tr('정류장 수')+' '+count+
-    (line[2] ? '<br>'+tr('운행 횟수나 시각 추정') : '')+'</p>';
+    (line[2] ? '<br>'+tr('운행 횟수나 시각 추정') : '')+'</b>');
   const rows = [
     point(from,back ? '공원' : hubLabel),
     point(pack.stops[a],'승차 정류장, '+first+' m'),
     point(pack.stops[b],'하차 정류장, '+last+' m'),
     point(to,back ? hubLabel : '공원'),
   ];
-  return {head:title+status+route,rows};
+  return {head:status+route,rows};
 }
 
 export async function parkBusGuide(action,options,fetchPack=read) {
@@ -96,5 +97,7 @@ export async function parkBusGuide(action,options,fetchPack=read) {
   const view = list ? browse(state,name) : details(state,name);
   const note = '<p>'+tr('정류장과 공원 대표 위치 사이의 직선거리입니다. 실제 보행로와 운행 여부는 다를 수 있습니다.')+
     '</p><small>data.go.kr (15012890) / TAGO / © OpenStreetMap contributors (ODbL)</small>';
-  return {head:top+filters(state)+view.head+note,rows:view.rows,parkBus:state};
+  // Keep the boarding instructions above the fold on narrow displays.
+  const content = list ? filters(state)+view.head : view.head+filters(state);
+  return {head:top+content+note,rows:view.rows,parkBus:state};
 }
