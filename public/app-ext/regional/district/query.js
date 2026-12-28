@@ -329,7 +329,7 @@ const aliases = { 초교: '초등학교', 고교: '고등학교', 터미날: '�
 function spelling(index, options, get) {
   const { query, nameWindow } = options;
   // Expanding a compact alias would drop the requested consonant suffix.
-  if (!query || !/초교|고교|터미날|apt/i.test(query) || !/[가-힣]/.test(query) || /[ㄱ-ㅎᄀ-ᄒ]$/.test(query) ||
+  if (!query || !/초교|고교|터미날|apt/i.test(query) || !/[가-힣]/.test(query) || /[ㄱ-ㅎᄀ-ᄒ]\s*$/.test(query) ||
       nameWindow?.page || (nameWindow?.score !== undefined && !nameWindow.alias)) {
     return lookup(index, options, get);
   }

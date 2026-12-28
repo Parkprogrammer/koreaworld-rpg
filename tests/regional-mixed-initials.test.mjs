@@ -31,6 +31,28 @@ test('attached initials narrow rural place names without fetching an initials in
   assert.deepEqual(alias.rows, [], 'alias fallback must not erase the final consonant');
 });
 
+test('trailing whitespace and village numbers preserve attached initials', async () => {
+  for (const query of ['봉평ㅊㄷ  ', '봉평ㅊㄷ'.normalize('NFD') + '\t']) {
+    const match = await nameSearch(index, options(query), page);
+    assert.deepEqual(match.rows.map(row => row[0]), ['봉평초등학교']);
+  }
+  const village = await nameSearch(index, options('봉평1ㄹ '), page);
+  assert.ok(village.rows.length > 0);
+  assert.ok(village.rows.every(row => row[0].startsWith('봉평1리')));
+  const miss = await nameSearch(index, options('봉평1ㅊ'), page);
+  assert.deepEqual(miss.rows, []);
+  const alias = await nameSearch(index, options('봉평초교ㅂ '), page);
+  assert.deepEqual(alias.rows, []);
+});
+
+test('invalid clusters are never silently dropped into a broader search', async () => {
+  for (const query of ['봉평ㄳ', '봉평ㅊㄳ', '봉평ㅊㅏ', '봉평ㄳ1ㅊ', '봉평ㅊ1', '평창군 / 봉평ㄳ']) {
+    const result = await nameSearch(index, options(query), () => assert.fail(query));
+    assert.deepEqual(result.rows, []);
+    assert.equal(result.count, 0);
+  }
+});
+
 test('only leaves intersecting the first and last syllables of each initial are requested', async () => {
   const order = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
   const leaves = Array.from(order, (_, i) => [0, 587].map(edge =>

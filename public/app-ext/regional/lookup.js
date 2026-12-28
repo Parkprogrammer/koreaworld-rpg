@@ -126,6 +126,7 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
   const cursor = kind ? spatialWindow : nameWindow;
   const startPage = cursor?.page || 0;
   const mixed = !kind && !initials && !latin && mixedRange(query, prefix);
+  if (mixed === null) return { rows: [], count: 0, partial: false };
   const plan = kind ? spatialPlan(table, pos, startPage + MAX_PAGES + 1) :
     mixed ? namePlan(table, mixed.low, mixed.high) : namePlan(table, prefix);
   const key = initials ? initialKey : latin && !kind ? name => compact(romanize(name)) : compact;

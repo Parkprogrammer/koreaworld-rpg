@@ -124,12 +124,17 @@ export function initialPrefix(text) {
 // In 봉평ㅊㄷ the first consonant selects a contiguous run of syllables.
 // Later consonants are not contiguous in name order, so check those in
 // the selected leaves only. A spaced suffix belongs to initialQuery.
+// Undefined selects ordinary search. Null rejects malformed mixtures
+// before compact() can turn them into an unrelated, much broader name.
+const jamo = /[ㄱ-ㅣ\u1100-\u11ff]/;
 export function mixedRange(text, prefix) {
-  if (!text || text.length > 100 || !/[ㄱ-ㅎᄀ-ᄒ]$/.test(text)) return;
-  const match = /[가-힣]([ㄱ-ㅎᄀ-ᄒ]+)$/.exec(text.normalize('NFC'));
-  if (!match) return;
+  if (!text || !jamo.test(text)) return;
+  const normalized = text.normalize('NFC').trimEnd();
+  if (!jamo.test(normalized)) return;
+  const match = /[가-힣0-9]([ㄱ-ㅎᄀ-ᄒ]+)$/.exec(normalized);
+  if (!match || normalized.length > 100 || jamo.test(normalized.slice(0, match.index))) return null;
   const suffix = initialPrefix(match[1]);
-  if (!suffix) return;
+  if (!suffix) return null;
   const start = 0xac00 + (suffix.charCodeAt(0) - 97) * 588;
   return {
     low: prefix + String.fromCharCode(start),
