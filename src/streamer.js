@@ -2418,6 +2418,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (h.p) h.p.d = 1;
     }
   };
+  let treeFocus;
   const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .5 : 1, () => globalThis.__game?.mobile?.enabled);
 
   const bare = () => SMALL && lodCfg === UI.lods.low && !/[?&]relief=[1-9]/.test(QS);
@@ -2823,7 +2824,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (trace) performance.mark(trace + '/start');
     const start = trace && performance.now();
     for (const show of batch) show();
-    treeFill(camera, shEn);
+    treeFill(camera, shEn, treeFocus);
     if (trace) {
       const end = performance.now();
       performance.mark(trace + '/end');
@@ -3085,7 +3086,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     syncBv(pos.x, pos.z);
     if (szA.length && Mh(pos.x - szX, pos.z - szZ) > 60) { szX = pos.x; szZ = pos.z; const u = _px.uSZ.value.fill(0); szA.map(z => [Mh(z[0] - szX, z[1] - szZ), z]).sort((a, b) => a[0] - b[0]).slice(0, 12).forEach(([, z], i) => { u.set(z, i * 8); u[i * 8 + 6] = yellowZone(z); }); }
     lotNext(); visual.prepare(.25);
-    if (lCam) lCam.updateMatrixWorld(), treeFill(lCam, shEn);
+    treeFocus = pos;
+    if (lCam) lCam.updateMatrixWorld(), treeFill(lCam, shEn, treeFocus);
     lPX = pos.x; lPZ = pos.z; hasP = true; lSpd = vel ? Mh(vel.x || 0, vel.y || 0, vel.z || 0) : 0; lAlt = pos.y - heightAt(pos.x, pos.z);
     // Over 320 km/h up in the air. Modules that dress the street (public/props-ext) rest until the flight slows down: what they
     // build is centimetres in size and left behind within a second.
