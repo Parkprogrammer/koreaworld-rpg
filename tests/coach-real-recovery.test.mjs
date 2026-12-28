@@ -145,3 +145,29 @@ test('decoder rejects incomplete fares, invalid departure order and stale provin
     assert.throws(() => decodeRoutes(page,index,'gyeongnam'),/Invalid coach/);
   }
 });
+
+test('a destination alone cannot start a timetable lookup, and leaving cancels a pending origin lookup', async () => {
+  const requests = [];
+  let updates = 0;
+  const db = createCoachReal((file, signal) => new Promise(resolve => {
+    requests.push({ file, signal, resolve });
+  }), () => updates++);
+  const destinations = [{ name: '태안', kind: 'intercity', km: 140 }];
+  assert.equal(db.tag(destinations), destinations);
+  assert.equal(db.times({ id: 'coach:' + rid, to: '김해' }), false);
+  assert.equal(requests.length, 0, 'alias-only lists should not request the TAGO index');
+  quote(db);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].file, 'index.json');
+  db.release();
+  assert.ok(requests[0].signal.aborted);
+  requests[0].resolve(read('index.json'));
+  await settle();
+  assert.equal(updates, 0);
+  quote(db);
+  assert.equal(requests[1].file, 'index.json', 'the new visit cannot inherit the cancelled index');
+  db.release();
+  assert.ok(requests[1].signal.aborted);
+  requests[1].resolve(null);
+  await settle();
+});

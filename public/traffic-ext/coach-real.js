@@ -46,6 +46,8 @@ export function createCoachReal(get = read, changed = null, now = () => performa
     }
   }
   function ready(name) {
+    // A destination can have terminal aliases before it has a departure stop.
+    if (!name) return false;
     if (!db) {
       if (!pending.has('') && !failed.has('')) request('');
       return false;
