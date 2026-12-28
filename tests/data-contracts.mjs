@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { urls as ruralFiles } from '../public/app-ext/regional/district/rural-index.js';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
+import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs } from '../public/journey/township-index.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
@@ -258,9 +259,10 @@ const staticConsumers = {
   'deck-ends.json': ['public/structs/road-structs.js'],
   'pier-veto.json': ['public/structs/road-structs.js'],
   'skywalks/footbridges.json': ['public/skywalks/index.js'],
+  'caves/caves.json': ['public/caves/index.js'],
 };
 const sources = ['public/journey/market-directory.js',
-  'public/cableways/index.js', 'public/cableways/rails/index.js',
+  'public/cableways/index.js', 'public/cableways/rails/index.js', 'public/caves/index.js',
   ...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/props-ext/stream-trees.js', 'public/props-ext/estate-gates.js', 'public/props-ext/bus-depots.js', 'public/app-ext/korea-stream.js', 'public/structs/deck-survey/page.js', 'public/app-ext/regional-atlas.js', 'public/app-ext/large-map.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/park-planting.js', 'public/props-ext/power-lines.js', 'public/props-ext/timetable/store.js', 'public/props-ext/small-stations/data.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/props-ext/myeongdong-street.js', 'public/quests/quests.js', 'public/racing/cup.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js', 'public/airports/timetable.js', 'public/skywalks/index.js'].map(path => [
   path, read(path).toString().replace(/^\s*\/\/.*$/gm, ''),
 ]);
@@ -406,11 +408,12 @@ const trailPacks = new Set(json('trails/catalog.json').rows.map(row => {
 }));
 // Check the generated URL against each hub identity, including its coordinates.
 // The complete inventory check below also rejects abandoned pages.
-const townshipAreas = [
-  'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi',
-  'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju',
-];
-for (const area of townshipAreas) {
+const missingGuides = new Set(terminalGuides);
+for (const [area,, guide] of connectionAreas) {
+  const file = `connection-local/${area}.json`;
+  assert.ok(missingGuides.delete(file), 'duplicate or unexpected connection guide ' + file);
+  assert.equal(guide.href, new URL('../public/data/' + file, import.meta.url).href);
+  assert.equal(json(file).area, area, file);
   const hubs = townshipHubs(area);
   assert.ok(hubs.length, area);
   for (const [hub, url] of hubs) {
@@ -425,6 +428,7 @@ for (const area of townshipAreas) {
     buildConsumers[name] = ['public/journey/township-index.js'];
   }
 }
+assert.deepEqual([...missingGuides], [], 'connection guides missing from the area index');
 for (const [province,, url] of sportsRegions) {
   const name = 'regional-sports/' + url.pathname.split('/').pop();
   assert.match(name, /^regional-sports\/[a-z]{2}\.json$/);
