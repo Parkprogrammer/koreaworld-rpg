@@ -64680,40 +64680,28 @@
     {
       "path": "models/heroes/station-branch-pyeongchang.glb",
       "watermarkId": "models/heroes/station-branch-pyeongchang.glb",
-      "sha256": "50bd505744718218bec162c787df19bd2e5b05ce3a662c0ca00baed46885e50b",
-      "bytes": 196136,
+      "sha256": "27569859cdece2d4042ee74ccb5a9ba9f66ed7ce4bbf5b88810c91370c8a898b",
+      "bytes": 410756,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 720,
-      "matchedBits": 713,
-      "matchRate": 0.990278,
-      "zScore": 26.3111,
-      "tris": 5236,
+      "geomBits": 1331,
+      "matchedBits": 1300,
+      "matchRate": 0.976709,
+      "zScore": 34.7834,
+      "tris": 9231,
       "quantTransforms": [
         {
           "s": [
-            0.0012969298384123901,
-            0.0012969298384123901,
-            0.0012969298384123901
+            0.001683767231818896,
+            0.001683767231818896,
+            0.001683767231818896
           ],
           "t": [
-            1.8034992218017578,
-            10.944366693496704,
-            1.7799997329711914
-          ]
-        },
-        {
-          "s": [
-            0.001700186193176711,
-            0.001700186193176711,
-            0.001700186193176711
-          ],
-          "t": [
-            12.910001754760742,
-            8.35479736328125,
-            10.549500465393066
+            13.39200210571289,
+            3.6781959533691406,
+            10.545999526977539
           ]
         }
       ]
@@ -64849,28 +64837,28 @@
     {
       "path": "models/heroes/station-city-jecheon.glb",
       "watermarkId": "models/heroes/station-city-jecheon.glb",
-      "sha256": "587559eaa3069369515192c779469040de154f8b45391c2b745d60eddfdd8967",
-      "bytes": 161776,
+      "sha256": "d766e7ca9de239775bfabd30b2b5d21ce2f084c9d42b0e38400e32c1960b37d3",
+      "bytes": 344056,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 475,
-      "matchedBits": 473,
-      "matchRate": 0.995789,
-      "zScore": 21.611,
-      "tris": 3436,
+      "geomBits": 1314,
+      "matchedBits": 1306,
+      "matchRate": 0.993912,
+      "zScore": 35.8077,
+      "tris": 7557,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001535507212858974,
+            0.001535507212858974,
+            0.001535507212858974
           ],
           "t": [
-            0,
-            0,
-            0
+            -11.06396484375,
+            7.475000381469727,
+            -0.9178848266601562
           ]
         }
       ]
@@ -64994,40 +64982,28 @@
     {
       "path": "models/heroes/station-city-wonju.glb",
       "watermarkId": "models/heroes/station-city-wonju.glb",
-      "sha256": "c3e31ae75fa0e9e80f2e9f653ea19f9280d9b9a7da8cf256a9ea4e0273b48a49",
-      "bytes": 175208,
+      "sha256": "54b5ea14e523c9f70b4bd6c0c3cc3eeecfbfb5c5d466be14137649bf33a25ba8",
+      "bytes": 338368,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 570,
-      "matchedBits": 564,
-      "matchRate": 0.989474,
-      "zScore": 23.372,
-      "tris": 4542,
+      "geomBits": 1012,
+      "matchedBits": 1004,
+      "matchRate": 0.992095,
+      "zScore": 31.309,
+      "tris": 7199,
       "quantTransforms": [
         {
           "s": [
-            0.0015274513759898846,
-            0.0015274513759898846,
-            0.0015274513759898846
+            0.0015263222293246635,
+            0.0015263222293246635,
+            0.0015263222293246635
           ],
           "t": [
-            0.049999237060546875,
-            4.635000228881836,
-            16.350000381469727
-          ]
-        },
-        {
-          "s": [
-            0.0013022248016691777,
-            0.0013022248016691777,
-            0.0013022248016691777
-          ],
-          "t": [
-            7.399999618530273,
-            5.300000190734863,
-            -4.117304801940918
+            0.01300048828125,
+            4.605000019073486,
+            16.520000457763672
           ]
         }
       ]
@@ -65035,28 +65011,28 @@
     {
       "path": "models/heroes/station-ktx-changwon-jungang.glb",
       "watermarkId": "models/heroes/station-ktx-changwon-jungang.glb",
-      "sha256": "4493cec78d7ca57af9a92f223d35e3df7fcdbc59cbb97945582b6a8e2b6d7adc",
-      "bytes": 143364,
+      "sha256": "b770cc453f73c399ef7910aa5164563ab9f4fcb9a1f66c0668333c27f311f1a9",
+      "bytes": 299476,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 452,
-      "matchedBits": 406,
-      "matchRate": 0.89823,
-      "zScore": 16.933,
-      "tris": 3840,
+      "geomBits": 899,
+      "matchedBits": 857,
+      "matchRate": 0.953281,
+      "zScore": 27.1818,
+      "tris": 6574,
       "quantTransforms": [
         {
           "s": [
-            0.001953125,
-            0.001953125,
-            0.001953125
+            0.001189745017853328,
+            0.001189745017853328,
+            0.001189745017853328
           ],
           "t": [
-            0,
-            0,
-            0
+            -7.423828125,
+            3.599609375,
+            -6.130859375
           ]
         }
       ]
