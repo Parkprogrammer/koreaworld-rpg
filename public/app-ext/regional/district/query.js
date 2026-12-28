@@ -94,6 +94,14 @@ export function serviceAreas(index, query, romanize) {
   }
 }
 
+// A collision only offers the existing name search alongside the district.
+// A missing table (cached older catalog) likewise keeps literal names visible.
+export function joinedKey(text) {
+  let value = 0;
+  for (const ch of text.normalize('NFC').trim()) value = (value * 31 + ch.charCodeAt(0)) & 0xffffff;
+  return value.toString(36);
+}
+
 // A joined spelling can also be the actual name of a place (강진군도서관).
 // Only infer a district category after an administrative suffix.
 // Short forms like 군산 and arbitrary name fragments stay name searches.
