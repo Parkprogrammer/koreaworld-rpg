@@ -55,6 +55,7 @@ const buildConsumers = {
   'regional-footways/index.json': ['public/structs/footways/page.js'],
   'regional-speed/index.json': ['scripts/bake-regional-speed.mjs'],
   'regional-signals/index.json': ['scripts/build-regional-signals.mjs'],
+  'enforcement/index.json': ['scripts/bake-enforcement-cameras.mjs'],
   'road-furniture/index.json': ['public/props-ext/road-furniture-tiles.js'],
   'credits.json': ['scripts/credits.mjs'], // written there, read by public/ui/menu.js and public/project/index.html
   'ddareungi-parks.json': ['scripts/bake-bike-parks.mjs'],
@@ -129,6 +130,7 @@ for (const [file, paths] of Object.entries(buildConsumers)) for (const path of p
 const staticConsumers = {
   'cableways/ropeways.json': ['public/cableways/index.js'],
   'cableways/rail-bikes.json': ['public/cableways/rails/index.js'],
+  'regional-docks.json': ['public/phone/phone.js'],
   // 휴대폰 지하철 앱이 나이 요금표(fare.age)를 읽는다. 번들 밖 public/interact/city-interact.js(E 키 도시 상호작용)도 같은 파일을 읽지만 검사 대상 소스 밖
   'city-interact.json': ['public/phone/phone.js'],
   // 휴대폰 택시 앱의 시계외 할증(lib/taxi-out.js)이 시군구 중심점을 읽는다
@@ -352,6 +354,7 @@ const trailPacks = new Set(json('trails/catalog.json').rows.map(row => {
 }));
 for (const id of ['index', ...json('road-signs/index.json').tiles]) buildConsumers[`road-signs/${id}.json`] = ['public/props-ext/road-signs/tiles.js']; // tests/road-signs-bake.mjs
 for (const id of ['index', ...json('guide-boards/index.json').tiles]) buildConsumers[`guide-boards/${id}.json`] = ['public/props-ext/road-signs/index.js']; // tests/guide-boards-bake.mjs
+for (const id of ['index', ...json('junction-names/index.json').tiles]) buildConsumers[`junction-names/${id}.json`] = ['public/traffic-ext/junction-names/index.js']; // tests/junction-names-bake.mjs
 // public/waterworks/site.js reads data/waterworks/<file>.json for a row of <file> in its list (tests/waterworks-data.mjs checks the figures)
 const waterJson = files('public/data/waterworks', /\.json$/).map(path => path.slice('public/data/'.length)), waterList = readFileSync('public/waterworks/list.js', 'utf8');
 for (const name of waterJson) assert.ok(waterList.includes(`\n  ${name.slice('waterworks/'.length, -5)}: [`), `${name} is a group of the list`);

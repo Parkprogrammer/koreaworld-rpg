@@ -48,13 +48,16 @@ export function planStore({saved,save}) {
 }
 
 export function resolvePlan(ids,routes) {
-  const table = new Map(routes.map(r=>[r.id,r]));
   const rows = [];
   let total = 0;
   let transfer = 0;
   let previous = null;
   for (const id of ids) {
-    const route = table.get(id);
+    // Only five IDs can be saved. Avoid a full index on each picker change.
+    let route;
+    for (let i=routes.length-1;i>=0;i--) {
+      if (routes[i].id===id) { route=routes[i]; break; }
+    }
     if (!route) {
       rows.push({id,missing:true});
       previous = null;
@@ -97,7 +100,7 @@ function seed(n) {
 
 function onward(previous,next,gap) {
   return {
-    path:previous.path.concat(next),
+    path:[...previous.path,next],
     key:previous.key+'/'+next.route.id,
     tail:next,
     total:previous.total+gap+next.km,
@@ -126,7 +129,8 @@ export function circuit(routes,{
     if (links.has(from)) return links.get(from);
     const result = [];
     for (const to of nodes) {
-      if (to===from) continue;
+      // One degree of latitude alone exceeds 111 km on this sphere.
+      if (to===from || Math.abs(from.last[2]-to.first[2])*111>maxGap) continue;
       const gap = distance(from.last,to.first);
       if (gap<=maxGap && gap+to.km<=budget) result.push({to,gap});
     }
