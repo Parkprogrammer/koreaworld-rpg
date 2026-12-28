@@ -52,6 +52,24 @@ assert.equal(directory.find({filter:'empty'}).total,stats.areas);
 assert.equal(directory.find({filter:'saved'}).total,0);
 assert.equal(directory.find({filter:'finished'}).total,0);
 assert.equal(directory.find({filter:'started'}).total,0);
+// Pasted addresses use both the former and current province names.
+const official = {
+  강원:['강원도','강원특별자치도'], 경기:['경기도'],
+  충남:['충청남도'], 충북:['충청북도'], 경남:['경상남도'], 경북:['경상북도'],
+  전남:['전라남도'], 전북:['전라북도','전북특별자치도'],
+  제주:['제주도','제주특별자치도'], 대구:['대구광역시'], 울산:['울산광역시']
+};
+for (const area of areas) {
+  const district = area.area.split(' ')[1];
+  for (const name of official[area.province]) {
+    for (const query of [name+district, district+' '+name]) {
+      const result = directory.find({query});
+      assert.equal(result.total,1,query);
+      assert.equal(result.items[0].area,area,query);
+    }
+  }
+}
+assert.equal(directory.find({query:'경상남도 고ㅅ'}).items[0].area.area,'경남 고성군');
 assert.equal(directory.find({query:'고성'}).total,2);
 assert.equal(directory.find({query:'고성 강원'}).items[0].area.area,'강원 고성군');
 assert.equal(directory.find({query:'고ㅅ ㄱ원'}).items[0].area.area,'강원 고성군');

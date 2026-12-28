@@ -104,6 +104,15 @@ function normalize(text) {
   return text.normalize('NFC').toLowerCase().replace(/[ ,'’-]/gu,'');
 }
 
+// Collapse pasted addresses once per query. Keep district names such as
+// 고성군 distinct by retaining the province in the search term.
+function addressToken(word) {
+  return word.replace(/^(강원|전북|제주)특별자치도/,'$1')
+    .replace(/^(강원|경기|제주)도/,'$1')
+    .replace(/^(경상|충청|전라)(남|북)도/,(_,region,side)=>region[0]+side)
+    .replace(/^(대구|울산)광역시/,'$1');
+}
+
 export function makeDirectory(areas,{done,favorites,position,toXZ}) {
   const provinces = new Map();
   const entries = areas.map(area=>{
@@ -127,7 +136,7 @@ export function makeDirectory(areas,{done,favorites,position,toXZ}) {
   };
   function find({query='',filter='',province='',page=0,near=false}={}) {
     const words = query.slice(0,64).split(/\s+/u).map(normalize).filter(Boolean)
-      .map(word=>matcher(word));
+      .map(word=>matcher(addressToken(word)));
     const matches = entries.filter(entry=>
       (!province || entry.area.province===province) &&
       (!Object.hasOwn(filters,filter) || filters[filter](entry.progress)) &&
