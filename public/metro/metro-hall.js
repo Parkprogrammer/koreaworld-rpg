@@ -12,7 +12,7 @@ import { buildTrain } from './metro-train.js';
 import { profiles } from './metro-profiles.js';
 import { createCrowd, footShadows } from './metro-passengers.js';
 import { entranceRoute, vestibule } from './metro-concourse.js';
-import { BOX, PLATFORM_SPAN } from './metro-path.js';
+import { BOX, PLATFORM_SPAN, firstExitNumber } from './metro-path.js';
 import { createTunnels, doorReach, doorway, removeTransfer, transferMesh, wayfinding } from './metro-tunnel.js';
 import { approachSteps, WALL } from './metro-transfer.js';
 import { tagFinish } from './metro-finish.js';
@@ -802,7 +802,7 @@ export function createHall(T, boxes, path, station, line, finishes,exitNumber=1)
       const current=stop.labelName;
       board.paint(line.brand?line.name:current+'역',message);
       if (lastStop!==stop) {
-        const number=stop===station ? exitNumber : stop.exits?.[0]?.[3] || 1;
+        const number=stop===station ? exitNumber : firstExitNumber(stop);
         exitBox.paint(number);
         if(exitPost) {
           exitPost.panel.visible=['ov-073','ov-222'].includes(stop.id);
