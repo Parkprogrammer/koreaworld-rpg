@@ -501,6 +501,8 @@ const owners = [
   // Surveyed signals outside Seoul: the survey reading, the fit to the street graph, cars at the lights.
   [/^(?:public\/(?:data\/road-signs\/.+|props-ext\/(?:road-signs\/.+|route-shields|sign-plates)\.js)|scripts\/(?:bake-road-signs|lib\/road-signs\/.+)\.mjs)$/, ['road-signs-bake', 'road-signs-live']],
   [/^(?:public\/(?:data\/regional-signals\/.+|traffic-ext\/(?:signal-survey\/.+|signal-plan|regional)\.js)|scripts\/(?:build-regional-signals|audit-regional-signals|lib\/regional-signals\/.+)\.mjs|tests\/helpers\/regional-city\.mjs|src\/traffic\/signals\.js)$/, ['regional-signals-bake', 'regional-signals-fit', 'regional-signals-drive']],
+  // Posted speed limits outside Seoul: sampled along these roads, put on the street graph, shown by the sign renderer.
+  [/^(?:public\/(?:data\/regional-speed\/.+|traffic-ext\/(?:speed-survey\/.+|regional)\.js|props-ext\/speed-signs(?:-regional)?\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:bake-regional-speed|parse-osm-maxspeed|lib\/regional-speed\/.+)\.mjs|data\/roads\/(?:osm-maxspeed-kr|regional-speed-coverage)\..+|tests\/helpers\/regional-city\.mjs)$/, ['regional-speed', 'regional-speed-match', 'regional-speed-core', 'regional-speed-drive']],
   // Measured pavements outside Seoul: tied to the bytes of these roads, laid by the worker, read by people and props.
   [/^(?:public\/(?:data\/regional-footways\/.+|structs\/(?:footways\/.+|road-structs|sidewalk-corners|pavement)\.js|korea\/r_-?\d+_-?\d+\.bin)|src\/(?:chunk-worker|track-index)\.js|scripts\/(?:build-regional-footways|lib\/regional-footways\/.+)\.mjs)$/, ['regional-footways', 'footway-layer']],
   // Tunnels outside Seoul: their table is cut from these roads.

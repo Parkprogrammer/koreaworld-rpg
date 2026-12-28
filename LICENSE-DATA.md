@@ -32,6 +32,7 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Ulsanbawi of Seoraksan / 설악산 울산바위 (`public/nature/ulsan-ground.js`, `public/data/nature/ulsan-ground.json`, `ulsanbawi-rock.json`): outline of the rock, paths, viewpoints and heights of the three peaks from OpenStreetMap (ODbL-1.0); foot and crest from the Terrarium elevation tiles the game reads. The walls, the clefts between the domes and the joints are sculpted with Blender and are an estimate
 - Stone columns of Seoseokdae and Ipseokdae on Mudeungsan / 무등산 서석대와 입석대 (`public/nature/mudeung-ground.js`): cliff lines and bare rock from OpenStreetMap (ODbL-1.0), heights compared with the Copernicus DEM GLO-30 named above
 - Summits outside Seoul / 서울 밖 산 정상 (`public/mountains/`, `data/mountains/`): positions of the peak nodes from OpenStreetMap (ODbL-1.0); list, heights and districts from the Korea Forest Service (facts)
+- Posted speed limits outside Seoul / 서울 밖 도로 제한속도 (`public/data/regional-speed/`, `data/roads/osm-maxspeed-kr.bin.gz`), © OpenStreetMap contributors (ODbL-1.0)
 - Map and Vector Footprint Data (`public/chunks/`, `public/data/`, OpenFreeMap MVT):
   (c) OpenStreetMap contributors (ODbL-1.0) and Overture Maps Foundation (ODbL-1.0)
 - Stop signs, height bars, parking entrances and speed humps outside Seoul / 서울 밖 정지 표지, 높이 제한 막대, 주차장 입구, 과속방지턱 (`data/road-furniture/`, `public/data/road-furniture/`): © OpenStreetMap contributors (ODbL-1.0), facing and shapes estimated / 방향과 모양은 추정
