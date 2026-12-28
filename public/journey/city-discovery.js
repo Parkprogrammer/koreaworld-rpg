@@ -4699,6 +4699,14 @@ body.photo-mode #view-hint{display:none}`;
     } catch {
       return { ok: false, msg: '❌ 저장 실패. 남은 공간과 권한을 확인하세요' };
     }
+    // Parcels and pending offers belong to the ledger that issued them.
+    // A legacy code without errands keeps that ledger and its active job.
+    if (mode === 'replace' && next.errands) {
+      errands.cancel();
+      erUnmark();
+      erOffer = erMsg = null;
+      erDraw(0, 0, now);
+    }
     // Invalidate pending catalogue reads only after storage has committed.
     // The old pass also holds cached sets for stamps and bookmarks.
     passController?.abort();

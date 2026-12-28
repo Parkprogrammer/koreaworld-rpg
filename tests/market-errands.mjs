@@ -133,6 +133,60 @@ assert.ok(cdSrc.includes('safe.checkCats(G.st.pos.x, G.st.pos.z); safe.checkErra
 assert.ok(qs.includes('if (cd.errandCard) { const v = cd.errandCard(); addCard(v.got, v.title, v.desc, []); }'));
 for (const s of [rd('public/journey/errand-core.js'), cdSrc, qs]) assert.ok(!/[\u00b7\u2013\u2014]/.test(s));
 
+// A parcel is session-only. Its day belongs to the saved ledger, which
+// changes only after a replacement with actual errand records commits.
+{
+  const { encode } = await import('../public/journey/save-code.js');
+  const replacement = { cities: {}, day: {}, done: 0 };
+  const blank = await encode({ errands: replacement });
+  const legacy = await encode({ cities: {} });
+  T = Date.parse('2027-07-01T11:00:00+09:00');
+  G.st.pos = { x: mx, z: mz };
+  G.map.dest = prevDest;
+  tick(mx, mz);
+  assert.equal(key(), true);
+  const active = cd.errands.job, marker = G.map.dest;
+  assert.ok(active && marker.label === active.to);
+  const store = localStorage.setItem;
+  try {
+    localStorage.setItem = () => { throw Error('full'); };
+    assert.equal((await cd.importCode(blank, 'replace')).ok, false);
+  } finally {
+    localStorage.setItem = store;
+  }
+  assert.equal(cd.errands.job, active);
+  assert.equal(G.map.dest, marker);
+  for (const [code, mode] of [[blank, 'merge'], [legacy, 'replace']]) {
+    assert.ok((await cd.importCode(code, mode)).ok);
+    assert.equal(cd.errands.job, active);
+    assert.equal(G.map.dest, marker);
+    assert.equal(cd.errands.saved.day[active.from], '2027-07-01');
+  }
+
+  const payouts = paid.length;
+  assert.ok((await cd.importCode(blank, 'replace')).ok);
+  assert.equal(cd.errands.job, null);
+  assert.equal(G.map.dest, prevDest);
+  assert.ok(!box.classList.contains('on'));
+  assert.equal(keyL.size, before);
+  const steps = Math.ceil(active.d / 100);
+  for (let i = 1; i <= steps; i++) tick(mx + (active.x - mx) * i / steps, mz + (active.z - mz) * i / steps);
+  assert.equal(paid.length, payouts);
+  assert.deepEqual(cd.errands.saved, replacement);
+
+  // An offer displayed before importing a used market cannot be accepted
+  // in the interval before the next 500 ms poll.
+  tick(mx, mz);
+  assert.ok(box.classList.contains('on'));
+  const used = { ...replacement, day: { [mk[0]]: '2027-07-01' } };
+  assert.ok((await cd.importCode(await encode({ errands: used }), 'replace')).ok);
+  assert.equal(cd.errandNow(), null);
+  assert.ok(!box.classList.contains('on'));
+  tick(mx, mz);
+  assert.ok(!box.classList.contains('on'));
+  assert.deepEqual(cd.errands.saved, used);
+}
+
 // 5. 영어
 const dict = JSON.parse(rd('public/i18n/en.json'));
 const win = { __i18nStrict: false, __i18nDict: Promise.resolve({ ok: true, json: async () => dict }) };

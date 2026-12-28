@@ -65,7 +65,11 @@ export function createErrands(saved, places, rnd = () => Math.random()) {
     }
     return null;
   }
-  const cancel = () => { const j = job; job = null; return j; };
+  function cancel() {
+    const previous = job;
+    job = offerK = offerV = null;
+    return previous;
+  }
   const cities = () => Object.keys(S.cities).filter(k => Number.isInteger(S.cities[k]) && S.cities[k] > 0);
   return { offer, accept, step, cancel, cities, get job() { return job; }, saved: S };
 }
