@@ -66834,17 +66834,17 @@
     {
       "path": "models/heroes/terminal-busan-sasang.glb",
       "watermarkId": "models/heroes/terminal-busan-sasang.glb",
-      "sha256": "f07d837562383517969032c28f7545dcc5c0a9b092a655a81bc845f02b6d10c7",
-      "bytes": 213932,
+      "sha256": "6f49b12b6e30c922d0af6d07158314b645c125dbb410068a9d98b03e88962dc2",
+      "bytes": 313228,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 861,
-      "matchedBits": 829,
-      "matchRate": 0.962834,
-      "zScore": 27.1617,
-      "tris": 5911,
+      "geomBits": 1149,
+      "matchedBits": 1099,
+      "matchRate": 0.956484,
+      "zScore": 30.9468,
+      "tris": 6853,
       "quantTransforms": [
         {
           "s": [
