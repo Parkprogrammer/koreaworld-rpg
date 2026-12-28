@@ -3,10 +3,10 @@
  "license": "ODbL-1.0",
  "osmBase": "2026-12-20T22:30:17Z",
  "osmWays": 64463,
- "samples": 491451,
+ "samples": 491416,
  "tiles": 411,
- "bytes": 1627194,
- "largest": 29346,
+ "bytes": 1627047,
+ "largest": 29285,
  "provinces": {
   "서울": {
    "mainKm": 0,
@@ -42,7 +42,7 @@
    "mainKm": 1510.5,
    "mainPostedKm": 390.9,
    "mainShare": 0.259,
-   "backKm": 4399.9,
+   "backKm": 4399.7,
    "backPostedKm": 63.5,
    "osmKm": 520.3,
    "osmUsedKm": 487.9,
@@ -89,11 +89,11 @@
    "matchRate": 0.851
   },
   "경기": {
-   "mainKm": 8583.4,
-   "mainPostedKm": 3792.4,
+   "mainKm": 8576,
+   "mainPostedKm": 3791,
    "mainShare": 0.442,
-   "backKm": 35459.5,
-   "backPostedKm": 720.1,
+   "backKm": 35453.3,
+   "backPostedKm": 719.9,
    "osmKm": 5813.8,
    "osmUsedKm": 5274.5,
    "matchRate": 0.907
@@ -180,11 +180,11 @@
   }
  },
  "total": {
-  "mainKm": 39044.2,
-  "mainPostedKm": 17284,
+  "mainKm": 39036.8,
+  "mainPostedKm": 17282.6,
   "mainShare": 0.443,
-  "backKm": 251909.9,
-  "backPostedKm": 4901.7,
+  "backKm": 251903.5,
+  "backPostedKm": 4901.6,
   "osmKm": 28594.7,
   "osmUsedKm": 25785.3,
   "matchRate": 0.902

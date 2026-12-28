@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Posted speed limits outside Seoul: public/data/regional-speed/<gx>_<gz>.bin (16 km tiles, traffic-ext/speed-survey/codec.js),
-// index.json (the tiles there are, so the game asks for no missing one) and the report data/roads/regional-speed-coverage.json.
+// 'regional-speed/index.json' (the tiles there are, so the game asks for no missing one) and the report data/roads/regional-speed-coverage.json.
 // In: data/roads/osm-maxspeed-kr.bin.gz (OpenStreetMap maxspeed, ODbL; scripts/fetch-osm-maxspeed.mjs then parse-osm-maxspeed.mjs),
 //     public/korea/r_*.bin (the game's regional roads, read only).
 // Every game road outside Seoul is sampled no more than 50 m apart. A sample takes the limit of the nearest parallel OSM way
@@ -18,11 +18,13 @@ import { validateTile, validateIndex, validateCoverage } from './lib/regional-sp
 const root = new URL('../', import.meta.url), OUT = new URL('public/data/regional-speed/', root), REPORT = new URL('data/roads/regional-speed-coverage.json', root);
 const note = JSON.parse(readFileSync(new URL('data/roads/osm-maxspeed-kr.json', root), 'utf8'));
 const ways = decodeSnapshot(readFileSync(new URL('data/roads/osm-maxspeed-kr.bin.gz', root)));
+const { chunks } = JSON.parse(readFileSync(new URL('public/chunks/manifest.json', root), 'utf8')), inSeoul = (x, z) => !!chunks[Math.floor(x / 500) + ',' + Math.floor(z / 500)];
 const grid = segmentGrid(ways), cover = createCoverage(root), byTile = new Map(), posted = [];
 
 for (const r of regionalRoads(root)) {
   let any = false;
   for (const [x, z, ux, uz, metres] of waySamples(r.pts)) {
+    if (inSeoul(x, z)) continue; // a line can reach a little past its 500 m slot
     const kmh = postedAt(grid, x, z, ux, uz, r.c, r.w);
     cover.road(x, z, r.c, metres, !!kmh);
     if (!kmh) continue;
@@ -33,9 +35,9 @@ for (const r of regionalRoads(root)) {
   if (any) posted.push(r);
 }
 // the OSM side: how much of the tagged length outside Seoul lies on a game road that took a limit
-const under = segmentGrid(posted), { chunks } = JSON.parse(readFileSync(new URL('public/chunks/manifest.json', root), 'utf8'));
+const under = segmentGrid(posted);
 for (const w of ways) for (const [x, z, ux, uz, metres] of waySamples(w.pts)) {
-  if (!chunks[Math.floor(x / 500) + ',' + Math.floor(z / 500)]) cover.osm(x, z, metres, roadUnder(under, posted, x, z, ux, uz, w.kind, w.kmh));
+  if (!inSeoul(x, z)) cover.osm(x, z, metres, roadUnder(under, posted, x, z, ux, uz, w.kind, w.kmh));
 }
 
 const out = new Map();
