@@ -3,6 +3,7 @@
 //  2. 실제 서울 도로망: ★2에서는 오지 않고, ★3에서 서 있으면 버스 한 대가 경찰서에서 와서 선다. 대원이 한 명씩 이어서 내려 플레이어를 둘러싼다
 //  3. 수배가 풀리면 모두 다시 타고 버스는 떠나고, 예비 칸으로 돌아간다. 다 타기 전에는 떠나지 않는다
 //  4. 버스 모델: 흰 번호판, 파란 띠, 노선 표시 없음
+//  5. 함께하기: 다른 기기에도 버스와 대원 모두가 보인다 (public/online/riot-share.js)
 // Run: node tests/riot-bus.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,6 +12,7 @@ import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack, readPack } from '../src/fleet/models.js';
 import { createTrafficManager } from '../src/traffic/index.js';
 import { ringOf, RULE } from '../public/traffic-ext/riot-bus.js';
+import * as S from '../public/online/riot-share.js';
 import { FORMS } from '../public/traffic-ext/bus-forms.js';
 import { GESTURES } from '../public/people/gestures.js';
 import '../public/people/fight-moves.js';
@@ -59,9 +61,24 @@ const N = meta.wanted.riotCrew, out = []; let clock = 0, was = 0;
 assert.ok(await run(60, () => PU().riot.length === N, () => { clock += DT; const n = PU().riot.length; if (n > was) { assert.equal(n, was + 1, '한 번에 한 명'); out.push(clock); was = n; } }), `${PU().riot.length}명`);
 const gaps = out.slice(1).map((v, i) => v - out[i]); console.log(`${N} out in ${(out.at(-1) - out[0]).toFixed(1)} s`); assert.ok(gaps.every(g => g < 1.2), gaps.join()); assert.ok(out.at(-1) - out[0] < N * .9);
 const dist = q => Math.hypot(q.x - st.pos.x, q.z - st.pos.z);
-assert.ok(await run(40, () => PU().riot.every(q => dist(q) < RULE.second + .8)), PU().riot.map(q => dist(q).toFixed(1)).join());
+assert.ok(await run(40, () => PU().riot.every(q => dist(q) < RULE.second + .8)), PU().riot.map(q => dist(q).toFixed(1) + (q.down ? ' down' : q.hold ? ' hold' : q.ready ? '' : ' wait') + ' ' + [q.x - st.pos.x, q.z - st.pos.z, q.v].map(v => v?.toFixed(1)).join('/')).join());
 { const a = PU().riot.map(q => Math.atan2(q.x - st.pos.x, q.z - st.pos.z)).sort((p, q) => p - q), gap = Math.max(...a.map((v, i) => (i + 1 < a.length ? a[i + 1] : a[0] + 2 * Math.PI) - v)); assert.ok(gap < 1.1, '빙 둘러선다 ' + gap); }
 assert.ok(PU().sees); assert.ok(worn.includes('shield_up')); assert.ok(said.some(s => s.includes('기동대원 20명')));
+{ // 5. 함께하기: 알리는 글자 16자, 다른 기기는 예비 버스 한 대와 같은 수의 대원을 그린다
+  let seed = 5; const rnd = n => (seed = seed * 48271 % 2147483647) % n;
+  for (let k = 0; k < 2000; k++) {
+    const at = [rnd(9e6) / 100 - 45000, rnd(9e6) / 100 - 45000], q = { bus: rnd(4) ? [at[0] + rnd(500) - 250, at[1] + rnd(500) - 250, rnd(628) / 100] : null, door: rnd(3), few: !!rnd(2), at: [at[0] + rnd(12) - 6, at[1] + rnd(12) - 6], here: rnd(2 ** 20), down: [rnd(20)] }, t = S.write(q), r = S.read(t, at);
+    assert.match(t, /^[a-z0-9]{16}$/); assert.ok(S.TOKEN.test(t)); assert.equal(!!r.bus, !!q.bus); if (q.bus) { assert.ok(Math.hypot(r.bus[0] - q.bus[0], r.bus[1] - q.bus[1]) < .3); assert.equal(r.door, q.door); assert.ok(Math.abs(Math.sin(r.bus[2] - q.bus[2])) < .04); }
+    assert.ok(Math.hypot(r.at[0] - q.at[0], r.at[1] - q.at[1]) < .5); assert.equal(r.here, q.here); assert.equal(r.few, q.few); assert.deepEqual(r.down, q.down);
+  }
+  const q = R().share(); assert.equal(q.here, 2 ** N - 1); assert.equal(q.door, 1); assert.ok(q.bus);
+  const scene = new THREE.Scene(), share = S.createRiotShare({ THREE, scene }), e = { id: 'dana', tx: st.pos.x, ty: 0, tz: st.pos.z, heardAt: 0 }, crew = () => scene.children.filter(o => o.name === 'mp-riot'), spare = () => T.agents.filter(a => a.kind === 'policecoach' && a.active && a !== b.ag);
+  const show = async (sec, q) => { let i = 0; await run(sec, null, () => { const now = e.heardAt = share.t = (share.t || 0) + DT * 1000; if (q && i++ % 20 === 0) share.hear(e, S.write(q), now); share.frame(DT, now); }); };
+  const far = { ...q, bus: [q.bus[0] - Math.sin(q.bus[2]) * 40, q.bus[1] - Math.cos(q.bus[2]) * 40, q.bus[2]], door: 0, here: 0 };
+  await show(4, far); assert.equal(spare().length, 1, '예비 버스 한 대'); assert.equal(crew().length, 0); await show(8, q); const v = spare()[0].motion;
+  assert.ok(Math.hypot(v[4] - q.bus[0], v[6] - q.bus[1]) < .5, '같은 자리에 선다'); assert.equal(crew().length, N, '대원 모두');
+  assert.ok(crew().every(o => Math.hypot(o.position.x - q.at[0], o.position.z - q.at[1]) < RULE.second + .8), '둘러싼다');
+  await show(8, { ...q, door: 2, here: 0 }); assert.equal(crew().length, 0, '다시 탄다'); await show(9, null); assert.equal(spare().length, 0, '소식이 끊기면 사라진다'); assert.equal(share.all.size, 0); }
 { // 플레이어가 달아나면 따라온다
   await run(6, null, () => { st.pos.x += 3 * DT; }); await run(8); assert.ok(PU().riot.every(q => dist(q) < 8), '따라온다'); }
 // 3

@@ -405,6 +405,15 @@ export function createDispatch(c) {
     const run = make(o, ag, { plan: p }); start(run, p.d);
     return run;
   }
+  /** 다른 플레이어의 차를 대신 보여 줄 예비 차 하나(online/riot-share.js): 교통은 움직이지 않고 부르는 쪽이 move()로 놓는다. 모델을 받는 동안과 남은 차가 없으면 null */
+  function puppet(kind, x, z) {
+    const ag = idle(kind) || reinforce(kind); if (!ag || c.suit && !c.suit(ag, 'police')) return null;
+    // 다른 차와 겹치는 자리에는 나타나지 못하므로 둘레의 빈 자리에서 꺼내 바로 옮긴다
+    const spots = []; for (const e of around(x, z, 1)) if (!e.ys && !e.ring && !e.cf) for (let s = 2; s < e.L - 2; s += 9) { const q = at(e, s), d = hypot(q[0] - x, q[1] - z); if (d < 160) spots.push([e, s, d]); }
+    ag.off = false; if (!spots.sort((a, b) => a[2] - b[2]).slice(0, 40).some(q => c.spawnAgent(ag, P.x, P.z, 1, null, 0, q) !== false && ag.active)) { c.hide(ag); return null; }
+    const spawn = ag.spawnN, m = ag.motion, own = {}; own.drive = (_, q) => { q[1] = own.v || 0; }; ag.yard = own; ag.home = null; ag.sr = true; m[2] = 0; c.suit?.(ag, 'police'); c.barNow(ag);
+    return { ag, alive: () => ag.active && ag.spawnN === spawn && ag.yard === own, move(x, y, z, yaw, v) { own.v = v; m[1] = v; m[4] = x; m[5] = y; m[6] = z; m[7] = Math.sin(yaw); m[8] = Math.cos(yaw); m[9] = yaw; c.draw?.(ag); }, free() { if (ag.yard === own) { ag.yard = null; ag.sr = false; c.hide(ag); } } };
+  }
   /** 부르지 않고 처음부터 거기 서 있는 차(검문소 순찰차, road-crew.js): 길 e의 s, 차로 lane에 경광등만 켜고 세운다. 안 보이고 빈 자리에만 */
   function post({ kind, e, s, lane, onEnd }) {
     const [x, z] = at(e, s);
@@ -814,7 +823,7 @@ export function createDispatch(c) {
   // ---- 맡은 일마다 모듈 하나. frame(dt, now, addOb): 매 프레임, addOb(x, y, z, 반지름, 1, 대상)으로 차들이 피해 갈 자리를 알린다 ----
   const services = [];
   const api = {
-    turns, call, post, adopt, frame, speed, strength: force, stats, runs, homes, by, kerb, nearest, island: (x, z) => !!isle(x, z), startAt, front, setBases, yard: yardStep, draw: c.draw, surf: c.surf,
+    turns, call, post, puppet, adopt, lowSpec: !!c.lowSpec, shove: (p, r) => c.coll?.push?.(p, r, p.y + .5), frame, speed, strength: force, stats, runs, homes, by, kerb, nearest, island: (x, z) => !!isle(x, z), startAt, front, setBases, yard: yardStep, draw: c.draw, surf: c.surf,
     bases: kind => DB?.[kind] || [],
     get why() { return why; }, get doors() { return F; }, signals, get now() { return clock; },
     /** 플레이어 둘레에 이 종류의 차가 지금 비어 있나 */

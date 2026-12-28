@@ -39,8 +39,8 @@ export function createRiotBus(c) {
   const { THREE, scene, dispatch } = c, st = c.st, crew = createCrew(c, { blows: () => 'officer' }), bench = [], door = createGate(THREE), root = new THREE.Group();
   root.name = 'riot-bus-door';
   const G = () => globalThis.__game || {}, W = () => G().traffic?.wanted, sfx = (k, x, z) => globalThis.__koopSfx?.cue?.(k, .5, x, z);
-  let phase = '', run = null, gate = null, open = 0, t = 0, hot = 0, rest = 0, next = 0, sent = 0, far = 0, calm = 0, near = false, told = false, busy = null, cx = NaN, cz = NaN, slots = [];
-  const count = () => max(1, c.lowSpec ? c.spec?.riotCrewLow ?? 8 : c.spec?.riotCrew ?? 20);
+  let phase = '', run = null, gate = null, open = 0, t = 0, hot = 0, rest = 0, next = 0, sent = 0, far = 0, calm = 0, near = false, told = false, busy = null, cx = NaN, cz = NaN, slots = [], total = 20, last = null, lastN = 0;
+  const count = () => max(1, c.lowSpec || G().mobile?.enabled ? c.spec?.riotCrewLow ?? 8 : c.spec?.riotCrew ?? 20);
   const player = () => st?.mode === 'drive' && st.car?.pos || st?.pos;
 
   // ---- 버스 안에서 기다리는 사람들: 몸을 미리 받아 두어 문이 열리면 바로 이어서 내린다 ----
@@ -58,7 +58,7 @@ export function createRiotBus(c) {
     run = r; r.walk = 60; phase = 'come'; t = sent = far = 0; told = false; seat(count());
   }
   function stopped(r) {
-    gate = busGate(r.ag); phase = 'out'; t = next = sent = far = 0; cx = NaN;
+    gate = busGate(r.ag); phase = 'out'; total = bench.length; last = r.ag; lastN = r.ag.spawnN; t = next = sent = far = 0; cx = NaN;
     const [x, z] = r.place(SIDE * 1.3, gate.z); sfx('door_open', x, z);
     if (bench.length) c.toast?.(c.lifeText('riotFoot', { n: bench.length }));
   }
@@ -88,9 +88,11 @@ export function createRiotBus(c) {
       const a2 = from + ((i % 7) - 3) * .22, r2 = 3.2 + floor(i / 7) * .9; return { x: cx + sin(a2) * r2, z: cz + cos(a2) * r2, shield };
     });
   }
-  function round(m, P, lvl) {
+  function round(m, P, lvl, dt) {
     const s = slots[m.slot % slots.length]; if (!s) return;
     const d = hypot(s.x - m.x, s.z - m.z), at = m.go(s.x, s.z, { speed: min(RULE.run, 1.4 + d * 1.6), near: .3, face: [P.x, P.z] }), set = at && d < 1;
+    // 선 차들 사이에 갇혀 길을 못 찾았으면 잠시 뒤 다시 찾는다
+    if (m.at && d > 1.5) { if ((m.wait += dt) > 1.5) { m.wait = 0; m.stop(); } } else m.wait = 0;
     m.arg.k += ((set ? 1 : 0) - m.arg.k) * .12;
     if (s.shield) m.act('shield_up', { side: 'L', arg: m.arg }); else m.act(set && lvl && m.slot % 2 ? 'baton_ready' : null);
   }
@@ -148,7 +150,7 @@ export function createRiotBus(c) {
         next -= dt;
         if (!busy && bench.length && open >= 1 && next <= 0 && (bench[0].d || t > 6)) { getOut(); next = RULE.gap - RULE.step; }
         if (P && !(hypot(P.x - cx, P.z - cz) < .8)) place(P);
-        for (const m of crew.list) { if (m.down || m === busy) continue; round(m, P, lvl); if (hypot(m.x - P.x, m.z - P.z) < 30) near = lvl > 0; }
+        for (const m of crew.list) { if (m.down || m === busy) continue; round(m, P, lvl, dt); if (hypot(m.x - P.x, m.z - P.z) < 30) near = lvl > 0; }
         if (!kept) bar(dt);
       } else { board(dt); if (shut && open <= 0) { sfx('door_close', b[4], b[6]); const r = run; r.release({ siren: false }); } }
     } else if (crew.list.length) { // 버스가 없어졌다: 흩어져 걸어가고, 안 보이면 사라진다
@@ -161,10 +163,17 @@ export function createRiotBus(c) {
       if (!crew.list.length) phase = '';
     } else if (phase === 'off') phase = '';
     for (const m of [...crew.list]) if (m.away) m.remove(); // 병원으로 실려 갔다
+    for (const m of crew.list) if (m.n?.d?.body) m.n.d.body.least = 2; // 스무 명이 한꺼번에 보이므로 세 번째 모습까지만 쓴다(한 명에 9천 삼각형)
     crew.frame(dt, addOb);
   }
+  /** 다른 플레이어에게 알릴 것(online/riot-share.js): 버스, 문, 둘러싼 자리의 가운데, 밖에 있는 대원들의 자리 번호 */
+  function share() {
+    const P = player(), a = run && !run.away ? run.ag : last?.active && last.spawnN === lastN ? last : null, b = a?.motion, L = crew.list.filter(m => !m.gone && m.ready);
+    const bus = b && P && hypot(b[4] - P.x, b[6] - P.z) < 280 ? [b[4], b[6], b[9]] : null; if (!P || !bus && !L.length) return null;
+    return { bus, door: open > .3 ? phase === 'back' ? 2 : 1 : 0, few: total <= 8, at: cx === cx ? [cx, cz] : [P.x, P.z], here: L.reduce((n, m) => n | 1 << m.slot, 0), down: L.filter(m => m.down).slice(0, 2).map(m => m.slot) };
+  }
   return {
-    frame, get people() { return crew.list; }, get phase() { return phase; }, get run() { return run; }, get near() { return near; }, get aboard() { return bench.length; },
+    share, frame, get people() { return crew.list; }, get phase() { return phase; }, get run() { return run; }, get near() { return near; }, get aboard() { return bench.length; },
     dispose() { const r = run; run = null; r?.cancel(); door.shut(); root.removeFromParent(); empty(); crew.dispose(); phase = ''; },
   };
 }
