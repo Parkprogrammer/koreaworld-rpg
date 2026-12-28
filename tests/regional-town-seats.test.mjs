@@ -57,9 +57,17 @@ test('late service, repeated scans, replacement scene and mountain marker lifeti
   v.tick();
   assert.equal(providers.length, 1);
   assert.equal(scan(place).length, 1);
-  assert.deepEqual([...base.markers.values()], [marker]);
+  // A shelter can also publish a rest marker for nearby town boards.
+  // It shares the site lifetime with its bench, never the mountain's.
+  const expected = new Map([['peak', marker]]);
+  if (v.job.out.marker) {
+    assert.equal(v.job.out.marker.kind, 'rest');
+    expected.set(v.job.k, v.job.out.marker);
+  }
+  assert.deepEqual(base.markers, expected);
   v.drop();
   assert.deepEqual(scan(place), []);
+  assert.deepEqual([...base.markers.keys()], ['peak']);
   assert.equal(base.markers.get('peak'), marker);
   unpublishSite(base, 'peak');
   assert.equal(base.markers.size, 0);
