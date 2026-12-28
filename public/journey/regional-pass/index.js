@@ -126,6 +126,8 @@ export async function connect(ctx) {
             if (!signal.aborted && d.open) note(t('여행을 불러오지 못했어요','Could not load journeys'));
           }
         });
+        if (a.category==='relay') action(t('코스 주변 시설','Facilities along route'),
+          ()=>facilities(a.route,a.index,home));
         action(t('여행 그만두기','End journey'),()=>{pass.stop();home();});
       }
       if (!a && ctx.saved.passTrip?.category==='outings') {
@@ -145,6 +147,39 @@ export async function connect(ctx) {
       for (const [key,row] of sections) action(row[en?1:0]+'  ›',()=>list(key));
       action(outingsTitle+'  ›',outings);
       action(t('지역별 도장','Regional stamps'),openAtlas);
+      action(t('마을 우편 배달','Village mail'),openMail);
+    }
+    async function facilities(route,index,back) {
+      reset();
+      const signal = loads.begin();
+      const leave = ()=>{ loads.cancel(); back(); };
+      action(t('‹ 돌아가기','‹ Back'),leave);
+      const line = note(t('불러오는 중','Loading'));
+      try {
+        const mod = await import('./access/sheet.js');
+        if (signal.aborted || !d.open) return;
+        const ui = {t,en,button,body,action,el,d,note};
+        await mod.showAccess({ui,route,index,pass,ctx,reset,signal,leave});
+      } catch {
+        if (signal.aborted || !d.open) return;
+        line.textContent = t('시설 정보를 불러오지 못했어요','Could not load local facilities');
+        action(t('다시 시도','Retry'),()=>facilities(route,index,back));
+      }
+    }
+    async function openMail() {
+      reset();
+      const signal = loads.begin();
+      action(t('‹ 여행 목록','‹ Journeys'),home);
+      const message = note(t('불러오는 중','Loading'));
+      try {
+        const {openDesk} = await import('./relay/sheet.js');
+        if (signal.aborted || !d.open) return;
+        openDesk({facilities,ui:{t,en,button,body,action,el,d,note},ctx,pass,reset,home,loads});
+      } catch {
+        if (signal.aborted || !d.open) return;
+        message.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
+        action(t('다시 시도','Retry'),openMail);
+      }
     }
     async function openAtlas() {
       reset();

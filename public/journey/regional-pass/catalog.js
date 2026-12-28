@@ -24,11 +24,17 @@ export async function extend(key,signal,id) {
 export async function restore(pass,trip,sections,load=extend) {
   if (!trip) return true;
   const {category,id,index} = trip;
-  if (!sections.has(category) || typeof id !== 'string' || !Number.isSafeInteger(index) || index<0) {
+  if ((!sections.has(category) && category!=='relay') || typeof id !== 'string' || !Number.isSafeInteger(index) || index<0) {
     pass.stop();
     return true;
   }
   try {
+    if (category==='relay') {
+      const {savedRoute} = await import('./relay/packs.js');
+      const route = await savedRoute(id);
+      if (!pass.start(category,route,index,true)) pass.stop();
+      return true;
+    }
     const routes = extras.has(category) && id.startsWith(extras.get(category)[0])
       ? await load(category,undefined,id)
       : (await sections.get(category)[2]()).routes;
