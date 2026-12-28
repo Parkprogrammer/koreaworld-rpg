@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export const gangwon = '/journey/regional-pass/access/packs/gw.json';
+export const gangwon = '/journey/regional-pass/access/packs/q42056.json';
 const clinic = 'rel-q42056-c81e9f94611f';
 const rural = 'rel-q42056-cbabcff23a99';
 

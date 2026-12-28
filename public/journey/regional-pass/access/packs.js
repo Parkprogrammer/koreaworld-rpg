@@ -1,14 +1,4 @@
-const sources = {
-  gw: new URL('./packs/gw.json',import.meta.url),
-  gg: new URL('./packs/gg.json',import.meta.url),
-  cb: new URL('./packs/cb.json',import.meta.url),
-  cn: new URL('./packs/cn.json',import.meta.url),
-  jb: new URL('./packs/jb.json',import.meta.url),
-  jn: new URL('./packs/jn.json',import.meta.url),
-  gb: new URL('./packs/gb.json',import.meta.url),
-  gn: new URL('./packs/gn.json',import.meta.url),
-  jj: new URL('./packs/jj.json',import.meta.url),
-};
+const regions = new Set(['gw','gg','cb','cn','jb','jn','gb','gn','jj']);
 export const kinds = ['parking','toilet','library','info'];
 async function read(url,signal) {
   if (url.protocol==='file:' && globalThis.process?.getBuiltinModule) {
@@ -20,13 +10,14 @@ async function read(url,signal) {
   return response.json();
 }
 
-// Keep only the active district. Never cache a parsed province or promise.
+// Fetch just the active delivery district. No index request or retained cache.
 export async function districtRows(region,district,{signal,load=read}={}) {
-  if (!Object.hasOwn(sources,region?.id) || !region.districts.some(d=>d.id===district)) {
+  if (!regions.has(region?.id) || typeof district!=='string' ||
+      !/^(?:q[0-9]+|jj-jeju|jj-seogwipo)$/.test(district) || !region.districts.some(d=>d.id===district)) {
     throw new Error('Unknown district');
   }
   signal?.throwIfAborted();
-  const data = await load(sources[region.id],signal);
+  const data = await load(new URL('./packs/' + district + '.json',import.meta.url),signal);
   signal?.throwIfAborted();
   if (data?.version!==1 || !Array.isArray(data.rows)) {
     globalThis.dispatchEvent?.(new Event('koop:skew'));

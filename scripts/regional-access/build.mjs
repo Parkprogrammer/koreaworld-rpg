@@ -3,7 +3,7 @@
 // within 2 km straight-line distance. A river, island crossing or restricted
 // site may still intervene. No claim of current access, free parking,
 // operating hours, accessible facilities, an entrance or a navigable path.
-// The province pack is a union for delivery stops only. It is not a complete
+// The district pack is a union for delivery stops only. It is not a complete
 // nearby-search service for arbitrary player locations. The report below
 // distinguishes stops served by each category from unique retained places.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ import { collect, normalize, tuple } from './points.mjs';
 
 export const root = resolve(import.meta.dirname, '../..');
 export const output = 'public/journey/regional-pass/access/packs';
-export const maxBytes = 48 * 1024;
+export const maxBytes = 8 * 1024;
 const json = path => JSON.parse(readFileSync(join(root, path), 'utf8'));
 
 export function readStops(region, lookup) {
@@ -34,15 +34,8 @@ export function readStops(region, lookup) {
   }));
 }
 
-// One line per district keeps diffs local and avoids storing a second index.
 export function serialize(points) {
-  const groups = new Map();
-  for (const p of points) {
-    if (!groups.has(p.district)) groups.set(p.district, []);
-    groups.get(p.district).push(JSON.stringify(tuple(p)));
-  }
-  const rows = [...groups.values()].map(group => group.join(',')).join(',\n');
-  return '{"version":1,"rows":[\n' + rows + '\n]}\n';
+  return JSON.stringify({ version: 1, rows: points.map(tuple) }) + '\n';
 }
 
 export function assemble() {
@@ -54,15 +47,22 @@ export function assemble() {
   for (const region of REGIONS) {
     const stops = readStops(region, lookup);
     const { points, served, coverage } = collect(stops, byDistrict);
-    const data = serialize(points);
-    const gzip = gzipSync(data).length;
-    if (gzip > maxBytes) throw Error('Access pack exceeds budget: ' + region.id + ' (' + gzip + ')');
-    const areas = new Set(points.map(p => p.district));
+    const areas = new Map(region.districts.map(d => [d.id, []]));
+    for (const p of points) areas.get(p.district).push(p);
+    let bytes = 0, gzip = 0;
+    for (const [id, local] of areas) {
+      if (packs.has(id) || !local.length) throw Error('Missing or repeated access district: ' + id);
+      const data = serialize(local);
+      const compressed = gzipSync(data).length;
+      if (compressed > maxBytes) throw Error('Access pack exceeds budget: ' + id + ' (' + compressed + ')');
+      packs.set(id, data);
+      bytes += Buffer.byteLength(data);
+      gzip += compressed;
+    }
     reports.push({
       region: region.id, stops: stops.length, served, ...coverage, districts: areas.size,
-      rows: points.length, bytes: Buffer.byteLength(data), gzip,
+      rows: points.length, bytes, gzip,
     });
-    packs.set(region.id, data);
   }
   return { packs, reports, stats, byDistrict, lookup, credits: sources.map(s => s.credit) };
 }

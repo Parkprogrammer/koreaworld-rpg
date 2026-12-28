@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { districtRows } from '../public/journey/regional-pass/access/packs.js';
 import { REGIONS } from '../public/journey/regional-pass/relay/directory.js';
 import { metres } from '../scripts/regional-relay/districts.mjs';
 import { KINDS } from '../scripts/regional-access/sources.mjs';
@@ -12,7 +13,7 @@ import { assemble, output, root, maxBytes, publish, readStops } from '../scripts
 const folder = join(root, output);
 const { packs, byDistrict, lookup, reports, credits } = assemble();
 publish(packs, folder, true);
-assert.deepEqual(readdirSync(folder).filter(x => x.endsWith('.json')).sort(), REGIONS.map(r => r.id + '.json').sort());
+assert.deepEqual(readdirSync(folder).filter(x => x.endsWith('.json')).sort(), REGIONS.flatMap(r => r.districts.map(d => d.id + '.json')).sort());
 assert.deepEqual(credits.map(c => c.kind), ['parking', 'toilet', 'library', 'info']);
 assert.equal(credits[0].count, 17598);
 assert.deepEqual(credits[1].dates, ['2017-01-01', '2020-06-02']);
@@ -29,18 +30,24 @@ function nearest(stop, points, kind) {
 }
 
 for (const region of REGIONS) {
-  const file = readFileSync(join(folder, region.id + '.json'), 'utf8').replaceAll('\r\n', '\n');
-  const compressed = gzipSync(file).length;
-  assert.ok(compressed <= maxBytes && maxBytes <= 48 * 1024);
-  stats.largestGzip = Math.max(stats.largestGzip, compressed);
-  assert.ok(file.trimEnd().split('\n').length <= 400);
-  const pack = JSON.parse(file);
-  assert.deepEqual(Object.keys(pack), ['version', 'rows']);
-  assert.equal(pack.version, 1);
+  const rows = [];
+  for (const { id } of region.districts) {
+    const file = readFileSync(join(folder, id + '.json'), 'utf8').replaceAll('\r\n', '\n');
+    const compressed = gzipSync(file).length;
+    assert.ok(compressed <= maxBytes && maxBytes <= 8192);
+    stats.largestGzip = Math.max(stats.largestGzip, compressed);
+    assert.ok(file.trimEnd().split('\n').length <= 400);
+    const pack = JSON.parse(file);
+    assert.deepEqual(Object.keys(pack), ['version', 'rows']);
+    assert.equal(pack.version, 1);
+    assert.ok(pack.rows.length && pack.rows.every(row => row[0] === id));
+    assert.deepEqual(await districtRows(region, id), pack.rows);
+    rows.push(...pack.rows);
+  }
   const ids = new Set(region.districts.map(d => d.id));
   const coords = new Set();
   const points = [];
-  for (const row of pack.rows) {
+  for (const row of rows) {
     assert.equal(row.length, 5);
     const [district, kind, name, lat, lon] = row;
     assert.ok(ids.has(district));

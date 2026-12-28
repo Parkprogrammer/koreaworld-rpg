@@ -42,24 +42,25 @@ assert.equal(map.dest.label,'Parking');
 assert.equal(pass.active,null);
 assert.equal(createPass({...ctx,map:()=>null}).detour(36,127,'x'),false);
 
-const province = {id:'gw',districts:[{id:'alpha'}]};
-const row = ['alpha','library','Main Library',37,127];
+const province = {id:'gw',districts:[{id:'q42056'}]};
+const row = ['q42056','library','Main Library',37,127];
 const data = {version:1,rows:[
   row,['other','library','Out of district',37,127],
-  ['alpha','toilet','Missing coordinate',null,127],
-  ['alpha','unknown','Not supported',37,127],null
+  ['q42056','toilet','Missing coordinate',null,127],
+  ['q42056','unknown','Not supported',37,127],null
 ]};
 const options = {load: async url=>{
-  assert.ok(url.pathname.endsWith('/access/packs/gw.json'));
+  assert.ok(url.pathname.endsWith('/access/packs/q42056.json'));
   return data;
 }};
-assert.deepEqual(await districtRows(province,'alpha',options),[row]);
-await assert.rejects(districtRows(province,'beta',options),/Unknown district/);
-await assert.rejects(districtRows({...province,id:'constructor'},'alpha',options),/Unknown/);
-await assert.rejects(districtRows(province,'alpha',{load:async()=>({version:2})}),/Unrecognized/);
+assert.deepEqual(await districtRows(province,'q42056',options),[row]);
+await assert.rejects(districtRows(province,'q42057',options),/Unknown district/);
+await assert.rejects(districtRows({...province,id:'constructor'},'q42056',options),/Unknown/);
+await assert.rejects(districtRows(province,'q42056',{load:async()=>({version:2})}),/Unrecognized/);
+await assert.rejects(districtRows({id:'gw',districts:[{id:'../q42056'}]},'../q42056',options),/Unknown/);
 const controller = new AbortController();
-const pending = districtRows(province,'alpha',{...options,signal:controller.signal});
+const pending = districtRows(province,'q42056',{...options,signal:controller.signal});
 controller.abort();
 await assert.rejects(pending,{name:'AbortError'});
-assert.deepEqual(await districtRows(province,'alpha',options),[row]);
+assert.deepEqual(await districtRows(province,'q42056',options),[row]);
 console.log('Detour markers, user overrides, district isolation and cancelled loads passed');
