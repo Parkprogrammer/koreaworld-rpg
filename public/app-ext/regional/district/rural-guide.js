@@ -36,7 +36,7 @@ async function select(s,action,signal,load) {
     const visible = s.picking ? destinations(s) : list ? localities(s) : journeys(s);
     const at = s.at+(list?6:1)*(action==='next'?1:-1);
     if (at<0 || at>=visible.length) invalid();
-    return {...s,at,opposite:undefined};
+    return s.picking ? {...s,at} : {...s,at,opposite:undefined};
   }
   if (s.index!==null) {
     if (s.picking) {

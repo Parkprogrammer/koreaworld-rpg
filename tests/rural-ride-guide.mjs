@@ -129,3 +129,24 @@ test('Choose a destination directly and preserve a selected route on two reversa
   await run('any');
   assert.equal(previous.head,first);
 });
+
+test('Browsing destination pages and cancelling preserves the exact reverse ride',async()=>{
+  const data = sample();
+  data.lines[3][1] = 1;
+  for (let i=2;i<7;i++) {
+    data.targets.push(['Market '+i,i,4,2,area]);
+    data.legs.push([i,1,0,0,1,1,7,1]);
+  }
+  data.names[0][2] = data.legs.length;
+  const signal = new AbortController().signal;
+  let previous;
+  const run = async action=>{
+    previous = await ruralGuide(action,{signal,previous},()=>data);
+  };
+  for (const action of ['open','province9','area34','town0','day1','name0','next','next']) await run(action);
+  const selected = previous.head;
+  assert.equal(previous.rural.at,2);
+  for (const action of ['reverse','choose','next','up','reverse']) await run(action);
+  assert.equal(previous.rural.at,2);
+  assert.equal(previous.head,selected);
+});
