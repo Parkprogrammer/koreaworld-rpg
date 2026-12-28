@@ -1,5 +1,5 @@
 // Run from the checkout root with node scripts/regional-services/bench-civic-infill.mjs
-// Compare the same on-demand loader on both archives. Use real gate order,
+// Compare each archive with its own on-demand loader. Use real gate order,
 // not a network timing model. The browser is mobile Chromium emulation.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -45,7 +45,7 @@ function archive(label, get) {
     tiles: raw.length, mask: mask.length, maskGzip: gzipSync(mask).length,
     largestRaw: Math.max(...raw), largestGzip: Math.max(...compressed),
     allTilesRaw: total(raw), allTilesGzip: total(compressed),
-    maxNineCoordBytes: total(decoded.sort((a, b) => b - a).slice(0, 9))
+    largestNineUncappedBytes: total(decoded.sort((a, b) => b - a).slice(0, 9))
   });
   return out;
 }
@@ -63,11 +63,12 @@ const { max, kinds } = RULES.find(rule => rule.id === 'senior');
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+  const oldLoader = execFileSync('git', ['show', base + ':public/lib/civic-kr.js']);
   await page.route('**/*', route => {
-    const { pathname } = new URL(route.request().url());
+    const { pathname, search } = new URL(route.request().url());
     if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html>' });
     if (!/^\/civic-kr(-core)?\.js$/.test(pathname)) return route.abort();
-    return route.fulfill({ contentType: 'application/javascript', body: readFileSync('public/lib' + pathname) });
+    return route.fulfill({ contentType: 'application/javascript', body: search.endsWith('0') ? oldLoader : readFileSync('public/lib' + pathname) });
   });
   await page.goto('http://localhost/');
   const results = await page.evaluate(async ({ snapshots, gates, max, kinds }) => {
