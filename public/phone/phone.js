@@ -130,7 +130,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (cur === 'msg' || cur === 'regional' || hadCall) render();
     else refresh();
   });
-  const dd = p => H(p.x - P.x, p.z - P.z), dir = p => J.dir[(R(atan2(p.x - P.x, P.z - P.z) / (PI / 4)) + 8) % 8]; // 18차 비평: +12로 방향이 거꾸로였다 (강남역에서 잠실이 '서'). 북이 -z, atan2 0이 북
+  const dd = p => H(p.x - P.x, p.z - P.z), dir = p => J.dir[(R(atan2(p.x - P.x, P.z - p.z) / (PI / 4)) + 8) % 8]; // 18차 비평: +12로 방향이 거꾸로였다 (강남역에서 잠실이 '서'). 북이 -z, atan2 0이 북
   const near = (arr, n, r = Infinity) => arr.map(p => [dd(p), p]).filter(a => a[0] < r).sort((a, b) => a[0] - b[0]).slice(0, n);
   // 19차 비평: 깃든 동안 받은 문자에 실제 시각(12. 19. 19:45)이 찍혀 게임 시계(15:10)와 달랐다. 깃든 동안은 게임 시각 (gh)
   const stampOf = x => x.gh != null ? `${String(Math.floor(x.gh) % 24).padStart(2, '0')}:${String(Math.floor(x.gh % 1 * 60)).padStart(2, '0')}` : new Date(x.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -731,13 +731,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     render();
   };
   const roadView = () => '<canvas class=ph-roads width=720 height=480></canvas>';
-  // 전기차를 몰 때: 배터리와 가까운 충전 자리(지방 충전소, 고속도로 휴게소, 3 km 안 보이는 것만). 누르면 큰 지도에 표시
+  // 아직 지형을 확인할 수 없는 먼 곳은 지도상의 추정 위치로만 안내한다.
+  const pinEstimate = () => window.__i18n?.tr?.('지도상 추정 위치') ?? '지도상 추정 위치';
   const evCard = () => {
     const c = st.car; if (!c?.ev || !EVC) return '';
-    const b = EVC.evNearest(G, P.x, P.z, 3000), pct = Math.round(Math.max(0, c.batt ?? 0) / (c.cap || 80) * 100);
-    return card('🔋 ' + f('evBatt', { p: pct }), b ? row('🔌', b.rest ? T.evRest : T.evSpot, `<span>${dir(b)}${T.dirSfx}</span> ${b.bays >= 3 ? '100 kW' : '50 kW'}`, dist(dd(b)), () => G.map.preview({ label: b.rest ? T.evRest : T.evSpot, x: b.x, z: b.z, detail: T.evBattShort }, close)) : note(T.evNone));
+    const b = EVC.evDirection ? EVC.evDirection(G, P.x, P.z) : EVC.evNearest(G, P.x, P.z, 3000);
+    const pct = Math.round(Math.max(0, c.batt ?? 0) / (c.cap || 80) * 100);
+    const info = b?.estimated ? pinEstimate() : b?.bays >= 3 ? '100 kW' : '50 kW';
+    const label = b?.rest ? T.evRest : T.evSpot;
+    return card('🔋 ' + f('evBatt', { p: pct }), b ? row('🔌', label, `<span>${dir(b)}${T.dirSfx}</span> ${info}`, dist(b.d),
+      () => G.map.preview({ label, x: b.x, z: b.z, detail: b.estimated ? info : T.evBattShort }, close)) : note(T.evNone));
   };
-  // 연료 차를 몰 때: 남은 연료 %와 3 km 안 가장 가까운 주유소(지방 주유소 앞마당 traffic-ext/fuel-stations.js 그려진 것, 고속도로 휴게소 주유소)
+  // 휘발유, 경유, LPG 차량은 같은 게임 주유소를 쓰고 결제할 때 차종별 가격을 적용한다.
   const fuelCard = () => {
     const c = st.car; if (st.mode !== 'drive' || G.fleet?.phoneTaxi || !c || c.ev || !(c.tank > 0) || !Number.isFinite(c.fuel)) return '';
     if (G.fleet?.isBoat) return card('⛽ ' + f('fuelLeft', { p: Math.round(Math.max(0, c.fuel) / c.tank * 100) }), note(T.fuelPort));
@@ -746,12 +751,24 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       return card('⛽ ' + f('fuelLeft', { p: Math.round(Math.max(0, c.fuel) / c.tank * 100) }), a ? row('🛬', esc(a.name), `<span>${dir(t)}${T.dirSfx}</span>`, dist(far(a)), () => G.map.preview({ label: a.name, x: t.x, z: t.z, detail: T.fuelAirport }, close)) + note(T.fuelAir) : note(T.fuelAir));
     }
     let b = null;
-    for (const k of ['fuelStations', 'fuelStationsOsm']) for (const q of G[k]?.drawn?.() || []) { const d = dd(q); if (d < 3000 && (!b || d < b.d)) b = { x: q.x, z: q.z, d }; }
+    for (const sites of [G.fuelStations, G.fuelStationsOsm]) {
+      if (sites?.direction) {
+        const hit = sites.direction(P.x, P.z);
+        if (hit && (!b || hit.d < b.d || (hit.d === b.d && b.estimated && !hit.estimated))) b = hit;
+      } else {
+        for (const q of sites?.drawn?.() || []) {
+          const d = dd(q);
+          if (d < 3000 && (!b || d < b.d)) b = { x: q.x, z: q.z, d };
+        }
+      }
+    }
     // 받아 둔 청크의 간판(streamer signInfo [x, z, y, 이름, ...])에서 이름에 주유소가 든 곳: 서울과 지방 시내 모두
     for (const grp of G.streamer?.root?.children || []) for (const o of grp.children || []) for (const q of o.userData?.signInfo || []) if (/주유소/.test(q[3] || '')) { const d = H(q[0] - P.x, q[1] - P.z); if (d < 3000 && (!b || d < b.d)) b = { x: q[0], z: q[1], d, name: q[3] }; }
     const r = EVC?.restEv?.(G.scene?.userData?.restLots, P.x, P.z, 3000); if (r && (!b || r.d < b.d)) b = { x: r.x, z: r.z, d: r.d, rest: 1 };
     const pct = Math.round(Math.max(0, c.fuel) / c.tank * 100), nm = b?.rest ? T.restFuelPh : b?.name ? esc(b.name) : T.fuelSpot;
-    return card('⛽ ' + f('fuelLeft', { p: pct }), b ? row('⛽', nm, `<span>${dir(b)}${T.dirSfx}</span>`, dist(dd(b)), () => G.map.preview({ label: nm, x: b.x, z: b.z, detail: T.fuelSpot }, close)) : note(T.fuelNone));
+    const info = b?.estimated ? pinEstimate() : '';
+    return card('⛽ ' + f('fuelLeft', { p: pct }), b ? row('⛽', nm, `<span>${dir(b)}${T.dirSfx}</span> ${info}`, dist(b.d),
+      () => G.map.preview({ label: nm, x: b.x, z: b.z, detail: info || T.fuelSpot }, close)) : note(T.fuelNone));
   };
   // 운전 중: 30 km 안 가장 가까운 고속도로 휴게소(전국, lib/ev-charge.js restSites). 누르면 지도에서 보기
   const restCard = () => {
