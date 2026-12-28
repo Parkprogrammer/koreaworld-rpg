@@ -266,6 +266,10 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N), inO = new Uint8Array(N), far = new Uint8Array(N), hid = new Uint8Array(N), red = new Uint8Array(N), hur = new Uint8Array(N), vxS = new Float32Array(N), vzS = new Float32Array(N);
   // the comparator returns small integers only (a double result is boxed on every call)
   const byKey = (p, q) => okey[p] < okey[q] ? -1 : okey[p] > okey[q] ? 1 : p - q, ordOk = i => ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT);
+  // A country road can have tens of walkers in a pool sized for a city.
+  // Stop at the last occupied slot. Keep gaps and IDs so companions, taxi
+  // callbacks and the stable interaction order all see the same people.
+  let slotEnd = 0, tailEnd = 0, firstTailHole = 0;
   let live = 0, cid = 0, cands = [], candW = [], candD = [], capped = false, candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0, shareN = 0;
   // tail bodies: chain, segment, direction, lateral offset, speed, piece (start arc, end arc, start time, end time, start point,
   // velocity), pose, look, leader (-1) or follower of tlead, fade
@@ -368,6 +372,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     place(i, c, t, dir, E);
     fade[i] = fadeIn && !(newView && c.kp) ? 0 : 1; fdir[i] = 1;
     arch[i] = look ? look(i, seed[i], old) : 0;
+    slotEnd = max(slotEnd, i + 1);
     live++; stats.spawned++; react.reset(i);
   }
   // from where they came down: the nearest place on their own line, as far to the side as the pavement goes
@@ -387,6 +392,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     ch[i] = pv[i] = path[i] = nx[i] = plan[i] = null; st[i] = FREE; fade[i] = 0; fdir[i] = 0; hl[i] = dr[i] = hid[i] = 0; react.reset(i);
     if (mate[i] >= 0 && mate[mate[i]] === i) mate[mate[i]] = -1;
     mate[i] = -1; g3[i] = -1; live--;
+    while (slotEnd && !ch[slotEnd - 1]) slotEnd--;
     for (let j = 0; j < N; j++) if (g3[j] === i) g3[j] = -1;
   }
   // a couple in the rain: about half share one umbrella held by the leader (estimated), walking closer
@@ -441,7 +447,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       f[k] = all ? n / all : 0; a += candW[k] * f[k]; b += candW[k] * (1 - f[k]); c._n = 0;
     }
     const q = b > 0 ? min(1, max(AMB.open, (NC - a) / b)) : 1, m = min(1, NC / (a + b * q)); stats.open = round(a * m); candT = 0;
-    for (let i = 0; i < N; i++) if (ch[i] && fdir[i] > 0) ch[i]._n++;
+    for (let i = 0; i < slotEnd; i++) if (ch[i] && fdir[i] > 0) ch[i]._n++;
     for (let k = 0; k < cands.length; k++) {
       const c = cands[k], want = candW[k] * (f[k] + (1 - f[k]) * q) * m; c._over = c._n - want * 1.2 - 2; c._shN = shareN;
       candT += candW[k] = max(0, want - c._n) + want * .15;
@@ -722,7 +728,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     // move centimetres a frame), so it is kept and insertion sorted: about n steps instead of a comparator sort (n log n calls)
     const prev = nOrd, el = ordOk; nOrd = 0; inO.fill(0);
     for (let k = 0; k < prev; k++) { const i = order[k]; if (el(i)) { order[nOrd++] = i; inO[i] = 1; } }
-    for (let i = 0; i < N; i++) if (!inO[i] && el(i)) order[nOrd++] = i;
+    for (let i = 0; i < slotEnd; i++) if (!inO[i] && el(i)) order[nOrd++] = i;
     for (let k = 0; k < nOrd; k++) {
       const i = order[k];
       okey[i] = ch[i]._ai * 1e5 + s[i];
@@ -816,7 +822,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     const sR = E.umb > 0 ? 1 : .55; // umbrellas: canopies about 1 m across
     SH.fill(-1); if (SN.length < N) SN = new Int32Array(N * 2);
     const ex = E.px, ez = E.pz, R2 = 75 * 75; // only where it can be seen up close (bodies passing through each other read at street distance)
-    for (let i = 0; i < N; i++) if (ch[i] && fade[i] > .3 && (x[i] - ex) ** 2 + (z[i] - ez) ** 2 < R2) { const q = shk(floor(x[i]), floor(z[i])); SN[i] = SH[q]; SH[q] = i; }
+    for (let i = 0; i < slotEnd; i++) if (ch[i] && fade[i] > .3 && (x[i] - ex) ** 2 + (z[i] - ez) ** 2 < R2) { const q = shk(floor(x[i]), floor(z[i])); SN[i] = SH[q]; SH[q] = i; }
     for (let k = 0; k < nOrd; k++) {
       const i = order[k]; if ((st[i] !== WALK && st[i] !== WAIT) || fade[i] <= .3 || (i ^ frameN) & 1 || (x[i] - ex) ** 2 + (z[i] - ez) ** 2 >= R2) continue; // half of them a frame
       const gx = floor(x[i]), gz = floor(z[i])
@@ -861,7 +867,13 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
 
   // ---- tail (light outer ring) ----
   function tPick() { let r = rand() * tcandT; for (let k = 0; k < tcands.length; k++) if ((r -= tcandW[k]) <= 0) return tcands[k]; return tcands[tcands.length - 1]; }
-  function tSlot() { for (let b = 0; b < TN; b++) if (!tc[b]) return b; return -1; }
+  // Filling the outer ring used to rescan the whole prefix per arrival.
+  function tSlot() {
+    while (firstTailHole < tailEnd && tc[firstTailHole]) firstTailHole++;
+    if (firstTailHole === TN) return -1;
+    tailEnd = max(tailEnd, firstTailHole + 1);
+    return firstTailHole++;
+  }
   // the next straight piece from where the body is (A = the last end, so a junction never jumps) to at most 12 m on along the
   // segment; followers take the leader's piece at their own lateral offset and the leader's ground heights
   function tPiece(b, E, fresh) {
@@ -893,6 +905,8 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   function tFree(b) {
     if (!tc[b]) return;
     if (tRun[b]) tRest(b); tc[b] = null; tLive--; const f = tfol[b]; tfol[b] = -1;
+    firstTailHole = min(firstTailHole, b);
+    while (tailEnd && !tc[tailEnd - 1]) tailEnd--;
     if (tlead[b] >= 0 && tfol[tlead[b]] === b) tfol[tlead[b]] = -1;
     tlead[b] = -1; if (f >= 0 && tlead[f] === b) { tlead[f] = -1; tFree(f); }
   }
@@ -1023,7 +1037,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     let tHands = 0, over = tOn ? tLive - tTarget - max(4, tTarget * .1) | 0 : tLive;
     // per frame only the piece ends and the fades; the place (tPos) is worked out where needed: by the renderer for the
     // bodies in view, here for the distance checks every 8th frame
-    for (let b = 0; b < TN; b++) {
+    for (let b = 0; b < tailEnd; b++) {
       if (!tc[b]) continue;
       const L = tlead[b];
       if (L >= 0) { if (!tc[L]) { tFree(b); continue; } if (tpid[b] !== tpid[L]) { if (clk < tEnd[b]) tCut(b, E); else tEndAt(b, E); tPiece(b, E, false); } }
@@ -1140,7 +1154,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     ob.length = 0;
     const out2 = (AMB.rOut + 25) ** 2, handoff2 = E.air ? 0 : AMB.cOut ** 2;
     self.fights?.frame(dt); const av = E.avoid, avR = 45, phase3 = frameN % 3;
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; i < slotEnd; i++) {
       if (!ch[i]) continue;
       const dx = x[i] - E.px, dz = z[i] - E.pz, dist2 = dx * dx + dz * dz;
       // Near the car use the same impulse as the individually simulated citizens.
@@ -1331,7 +1345,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   let gNext = 0;
   function groundPass(dt, E) {
     let left = max(32, ceil(live * dt / GROUND_T * 1.25));
-    for (let k = 0, i = gNext; k < N; k++, i = i + 1 === N ? 0 : i + 1) {
+    for (let k = 0, i = gNext < slotEnd ? gNext : 0; k < slotEnd; k++, i = i + 1 === slotEnd ? 0 : i + 1) {
       if (!ch[i] || yT[i] > 0 && !(v[i] > .05 && yT[i] > GROUND_T)) continue;
       if (left-- <= 0) { gNext = i; return; }
       const g = gAt(E, ch[i], x[i], z[i]); if (Number.isFinite(g)) yG[i] = g;
@@ -1344,6 +1358,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
 
   const self = {
     N, frame, stats, ob, falls, react, knock, loosen,
+    get slotEnd() { return slotEnd; }, get tailEnd() { return tailEnd; },
     // ambient-fight.js holds a walker for a while: their age, a step to a place, the ground under them, and back to their own way
     fights: null, ageOf: i => EE?.age?.(i) ?? 35,
     stride(i, X, Z, pace) { const L = hypot(X - x[i], Z - z[i]); x[i] = X; z[i] = Z; v[i] = pace; gait[i] = pace > 2.2 ? GAIT.RUN : 1; ph[i] = EE?.phase ? EE.phase(ph[i], L, arch[i], i) : (ph[i] + L * .7) % 1; },
@@ -1460,12 +1475,13 @@ export function createAmbientCrowd(o) {
   const HOW = { plain: false, waiting: false, held: false, tipsy: false, turn: 0, seen: true, fall: 0, bed: false };
   function drawPeople(dt, E, camera) {
     const { x, y, z, yaw, ph, gait, fade, ch, hd, seed, mate, st, tp } = sim, T = sim.tail, tk = T.clk;
+    const TN = sim.tailEnd; // Limit this draw pass to occupied slots.
     const solid = E.show ?? 1, wet = U ? E.umb || 0 : 0; if (U) U.n = 0;
     if ((wet > 0) !== umbOn) { umbOn = wet > 0; umbT = styClock < 3 ? -1e9 : styClock; if (wet > 0) umbS = wet; }
     const share = umbOn ? wet : umbS, umbAge = styClock - umbT, open = sd => share > 0 && (umbOn ? umbAge >= 2 + ((sd >>> 17) % 64) * .9 : umbAge < 2 + ((sd >>> 17) % 64) * .9) && (sd >>> 5) % 100 < share * 100;
     W.begin(dt, camera, o.height?.() || globalThis.__game?.renderer?.domElement.height || 900);
     HOW.plain = !!E.air; // from the air: nobody gets a full body, and whoever is out of the picture is left out
-    for (let i = 0; i < N; i++) {
+    for (let i = 0, n = sim.slotEnd; i < n; i++) {
       const L = looks[i]; if (!ch[i] || fade[i] <= .02 || !L) continue; const sd = seed[i], m2 = mate[i], pair = m2 >= 0 && mate[m2] === i, fol = pair && m2 < i, held = !!U && fade[i] * solid > .5 && open(sd) && !(fol && sim.shareUmb(m2)), fresh = styT[i] === 0;
       if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; tctx.umbrella = held; tctx.wait = st[i] === 2; styN[i] = pickStyle(pers[i], tctx); }
       if (styN[i] !== sty[i] && (fresh || switchOk(ph[i], gait[i] === 1))) sty[i] = styN[i]; // in the middle of a step, where most walks look alike
@@ -1555,7 +1571,7 @@ export function createAmbientCrowd(o) {
       h.x = x[i]; h.y = y[i]; h.z = z[i];
       if (h.st?.tx) sim.door(i, h.st.x, h.st.z); else if (sim.dr[i]) sim.door(i, null);
     }
-    for (let i = 0; i < sim.N && hp.size < 16; i++) if (ch[i] && hl[i] && st[i] === 4 && !hp.has(i) && sim.fade[i] >= 1) hp.set(i, { x: x[i], y: y[i], z: z[i], isCrowd: true, amb: 1, ab: 0, st: 0, wt: 0 });
+    for (let i = 0, n = sim.slotEnd; i < n && hp.size < 16; i++) if (ch[i] && hl[i] && st[i] === 4 && !hp.has(i) && sim.fade[i] >= 1) hp.set(i, { x: x[i], y: y[i], z: z[i], isCrowd: true, amb: 1, ab: 0, st: 0, wt: 0 });
   }
   return {
     sim, frame, hide, dispose, get people() { return W; },
