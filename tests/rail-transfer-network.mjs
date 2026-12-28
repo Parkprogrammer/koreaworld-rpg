@@ -108,4 +108,33 @@ for (const fast of [false,true]) {
   const [a,b,,d] = tied.stations;
   assert.equal(planTransfer(tied,a,d,fast,tie).legs[0].to,b);
 }
+
+// Reverse discovery order across bit 31 and a new word. Equal-cost
+// transfers must still pick the lower station ID for saved directions.
+const boundary = {
+  stations: Array.from({length:65},(_,i)=>['S'+i,i,i]),
+  lines: [
+    ['late','late',[0,32],[0,60]], ['early','early',[0,31],[0,60]],
+    ['via32','via32',[32,64],[0,90]], ['via31','via31',[31,64],[0,90]],
+    ['beyond','beyond',[64,63],[0,20]],
+  ],
+  access:30, transfer:10,
+};
+const edge = createRailCore(boundary,(a,b)=>[a,b],{});
+const first = edge.stations[0], last = edge.stations[64];
+for (const fast of [false,true]) {
+  const tree = routesFrom(edge,first,fast,boundary);
+  assert.equal(tree(last).legs[0].to.i,31);
+  assert.equal(tree(edge.stations[63]).seconds,220);
+  assert.equal(tree(edge.stations[1]),null);
+  const lines = last.lines;
+  Object.defineProperty(last,'lines',{configurable:true,get() {
+    assert.fail('a settled destination must not expand outbound lines');
+  }});
+  const trip = planTransfer(edge,first,last,fast,boundary);
+  Object.defineProperty(last,'lines',{configurable:true,value:lines});
+  assert.deepEqual(trip.legs.map(l=>l.line.id),['early','via31']);
+  assert.equal(trip.seconds,190);
+  assert.equal(planTransfer(edge,first,{...last},fast,boundary),null);
+}
 console.log('[PASS]',{eligible,distribution,added,cross,regional,faster});
