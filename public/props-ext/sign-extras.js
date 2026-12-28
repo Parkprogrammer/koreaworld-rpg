@@ -306,13 +306,16 @@ export function paleWalls({ buildings }) {
   return (x, z) => !!at.find(a => (a[0] - x) ** 2 + (a[1] - z) ** 2 < a[2] ** 2)?.[3];
 }
 function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
-  let pale = () => false, D = [], mesh = null, key = '', raf = 0;
+  let pale = () => false, D = [], mesh = null, key = '', raf = 0, away = null;
   const uv = [0, 0, 0, 0];
-  fetch(new URL('data/tower-names.json', document.baseURI)).then(r => r.json()).then(a => { D = a; key = ''; }, () => {});
+  fetch(new URL('data/tower-names.json', document.baseURI)).then(r => r.json()).then(a => { D = a.concat(D); key = ''; }, () => {});
   fetch(new URL('data/building-colors.json', document.baseURI)).then(r => r.json()).then(a => { pale = paleWalls(a); key = ''; }, () => {});
   return {
     get busy() { return !!raf; },
     update(px, pz) {
+      // the first step outside the Seoul map brings the tower names of the other provinces (building-names/towers.js)
+      const chunks = globalThis.__game?.manifest?.chunks;
+      if (!away && chunks && !chunks[Math.floor(px / 500) + ',' + Math.floor(pz / 500)]) away = import('./building-names/towers.js').then(m => m.loadTowers()).then(a => { D = D.concat(a); }, () => { setTimeout(() => { away = null; }, 15e3); });
       // the solid check below needs the buildings of the chunks around: build again as chunks arrive
       const k = D.length + ',' + Math.round(px / 250) + ',' + Math.round(pz / 250) + ',' + ((globalThis.__game?.streamer?.committedCount | 0) >> 3);
       if (k == key) return;

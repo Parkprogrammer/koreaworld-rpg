@@ -2868,6 +2868,7 @@
   "Open-Meteo 날씨 예보 (현재값)": "Open-Meteo weather forecast (current values)",
   "Open-Meteo 대기질 (CAMS 모형)": "Open-Meteo air quality (CAMS model)",
   "OpenStreetMap 나들목, 노선 번호, 행선지 (서울 밖)": "OpenStreetMap junctions, route numbers and signed destinations (outside Seoul)",
+  "OpenStreetMap 아파트 동 번호, 건물 이름 (서울 밖, Overture Maps 경유)": "OpenStreetMap apartment block numbers and building names (outside Seoul, through Overture Maps)",
   "OpenStreetMap 버스터미널 (iseohyun/transit, TAGO 터미널 번호)": "OpenStreetMap bus terminals (through iseohyun/transit, with TAGO terminal ids)",
   "Open-Meteo 예보 모형의 현재값 (CC BY 4.0). 격자 평균이며 기상청 관측소 값이 아닙니다.": "Current values from the Open-Meteo forecast model (CC BY 4.0). Grid average, not KMA station values.",
   "Overture Maps transportation (OSM 유래)": "Overture Maps transportation (from OSM)",
