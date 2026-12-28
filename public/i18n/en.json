@@ -28434,5 +28434,13 @@
   "최근 방문": "Recent visits",
   "한 번 더 눌러 전체 삭제": "Tap again to erase all",
   "방문 기록": "Travel log",
-  "다른 교통수단도 확인": "Check other transport"
+  "다른 교통수단도 확인": "Check other transport",
+  "환승 없는 열차 시간표": "Direct train timetables",
+  "시간표를 불러오지 못했습니다.": "Could not load this timetable.",
+  "도착역 선택": "Choose arrival station",
+  "열차 운행일 기준, 2026.09.08~11.13 자료, 실시간 정보 아님": "Service day, Sep 8 to Nov 13, 2026, No live updates",
+  "해당 요일에 환승 없이 가는 열차가 없습니다.": "No direct services on this day.",
+  "환승 없이 가는 역과 열차 편수": "Direct destinations and train counts",
+  "도착역을 일정에 추가": "Add arrival station to itinerary",
+  "출발 → 도착, (+1)은 다음 날": "Departure → arrival, (+1) means next day"
 }
