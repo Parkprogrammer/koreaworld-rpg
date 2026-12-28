@@ -2126,6 +2126,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   let BB = null, DP = null;
   if (typeof document !== 'undefined') {
     const c = { THREE, scene, st, fleet: busFleet, uBusDoor, unseen, inShot, spawnAgent, busLine, nearestBus, frameBusExit, sample: sampleEdgeAt, no: shNo, name: shName, fmt, toast: onToast, text: bT, texts: T,
+      // Local tiles can be ready even without a connected timetabled pass.
+      fareAreaAt: stop => BS?.fareAreaAt?.(stop), regionalStop: edge => krB?.fareStops?.get(edge),
       eachNear: (x, z, fn, r) => eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => fn(edges[id]), r), banned: (a, b) => graph.tb?.has(a.id * 1048576 + b.id),
       now: () => simTime, night: () => uNight.value, routes: () => krR, service: () => BS?.on ? BS : null, rider: () => ridingAgent, trip: () => busTrip, ride: rideBus, drop: () => toggleBusRide(true) };
     trafficExt('bus-boarding.js').then(m => { if (!disposed) BB = m.createBusBoarding(c); }, () => {});
