@@ -1,6 +1,7 @@
 import { clearBuildings, airTree, outsidePavement } from '../airports/clearance.js';
 import { paintHill } from './hill-paint.js';
 import { roofGear } from './roof-gear.js';
+import * as houses from './house-types.js';
 import { joinAnnexes } from './annexes.js';
 import { clearPavilions } from './pavilion-lots.js';
 import { metroBuildings } from './metro-buildings.js';
@@ -431,7 +432,6 @@ export function mk(I, b, h) {
       return setPaint(rp,P,r,hd?.paint);
     } : undefined;
     if (ways && ch.tx===0 && ch.tz===-1) {
-      B.mojeon=true;
       // The bridge brings its own paving up to the south kerb. The street's pavement starts beside it.
       const walk=f.sw;
       f.sw=(q,s,...rest)=>{
@@ -493,7 +493,6 @@ export function mk(I, b, h) {
       decksNear={at,profileFor};
     }
     wallPaint=B.jamsu && trimJamsu(B.p,B.jamsu);
-    if (B.mojeon) trimMojeon(B.p);
     // Verify the last row of the footway before lifting the preceding three pairs.
     const j=B.walkRise,v=B.p;
     if(j && near([(v[j+17]+v[j+20])/2,(v[j+19]+v[j+22])/2],-375.04,3506.58)) {
@@ -630,6 +629,8 @@ export function mk(I, b, h) {
   };
   f.airTree=(x,z)=>airTree(x,z) || !!noTree?.(x,z);
   f.roof=o=>roofGear(I.tables,o);
+  // Seoul and the south. Towns north of the line have their own walls.
+  f.look=houses.look;f.back=houses.back;f.piers2=houses.piers;f.skin=houses.skin;
   f.sill = sill; f.outside = outside; f.sw = strip; f.zx = zebra;
   // A bridge that leads into a tunnel comes down to the ground its mouth stands on. The baked end heights still expect the
   // road to go on over the hill.
@@ -666,6 +667,10 @@ export function mk(I, b, h) {
   ]);
   f.pr=(key,P,wall,road,coll,b)=>{
     if(isTank(b)) return storageTank(b,wall,coll,ht);
+    // Seonyudo's former clear water reservoir is an open colonnade.
+    // The garden supplies the columns, paths and individual collision shapes.
+    if(key==='-14,5' && P.length===8 && b.k===3 && b.h===12 &&
+       near(P,-6798.9,2581.7) && near([P[4],P[5]],-6849.6,2586.4)) return true;
     if(key==='11,-13') {
       const site=aewoljeong(P,wall,road,coll,box);
       if(site)pavilion=site;
@@ -681,7 +686,7 @@ export function mk(I, b, h) {
     const reach = winding < 0 ? -.6 : .6;
     for (let i = 0; i < edges.length; i++) {
       const [ux, uz, length] = edges[i];
-      if (length < 6 || slabWidth > 0 && Math.abs(ux * ax + uz * az) < .5 && length <= slabWidth * 1.25) continue;
+      if (length < 6 || slabWidth > 0 && Math.abs(ux * ax + uz * az) < .5 && length <= slabWidth * 1.25 || houses.back(reach * uz, -reach * ux)) continue;
       const j = (i + 1) % edges.length;
       const x = P[2*i], z = P[2*i+1], X = P[2*j], Z = P[2*j+1];
       const dx = reach * uz, dz = -reach * ux;
@@ -692,7 +697,8 @@ export function mk(I, b, h) {
       });
     }
   };
-  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa,rc,long)=>{
+  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa,rc,long,k)=>{
+    if(norm&&!ov&&!glass&&!giwa)houses.tint(wc,cx,cz,k,h);
     if(rc&&norm&&!ov)paintHill(wc,rc,cx,cz,h,long);
     if(h<18||!norm||ov||giwa)return;
     // Keep actual footprints, rooflines and explicit facade overrides. Reduce
@@ -1282,25 +1288,6 @@ function ichonGrade(P,Y) {
     return;
   }
 }
-// The 3 m southern sidewalk of the westbound road projects 65 to 69 cm
-// over the north stairs in gen_mojeongyo.py. Bring its outer edge back
-// to the wall on both the render mesh and the walking collision surface.
-function trimMojeon(p) {
-  const [ux,uz]=dir([103.2,-310.1],[41.1,-313.7]);
-  for(let i=3;i<p.length;i+=3) {
-    const x=p[i];
-    if(x<62 || x>83 || abs(p[i+1]-40)>1) continue;
-    const z=p[i+2];
-    // Check the 5.90 m kerb, the full-width row and its orientation.
-    if(abs(ux*(z+310.1)-uz*(x-103.2)+8.9)>.01 ||
-       abs(p[i-3]-x+3*uz)>.01 || abs(p[i-1]-z-3*ux)>.01) continue;
-    // The stairs begin 6.5 cm from the wall. Match its bearing and
-    // overlap that seam by 6 to 10 mm even in the open upper landing.
-    const slope=.06043, t=(z+303.954-slope*(x-66))/(z-p[i-1]+slope*(p[i-3]-x));
-    for(let j=i;j<i+3;j++) p[j]+=t*(p[j-3]-p[j]);
-  }
-}
-
 // Three southbound surface ribbons meet beside the Jamsu cut. Pin only
 // the inner edge inside the 3.70 to 4.10 m retaining wall, including one row
 // past each end. Interpolate along the same row to keep the road grade.
