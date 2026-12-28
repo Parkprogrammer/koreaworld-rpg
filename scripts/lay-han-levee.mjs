@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { leveeCrossings } from './lib/levee-crossings.mjs';
 import { HAN_RIVER } from './lib/han-river.mjs';
 import { setHanRiverData } from '../src/hanriver.js';
 import { decodeSurfaceTile } from '../src/streamer.js';
@@ -82,9 +83,30 @@ for (const { file, b, old, t, o } of tiles) {
     ground.set(id(i, j), h);
   }
 }
-// 2. beds of the added paths
 const GRADE = .07, MOST = 4, WIDE = 1.2, FADE = 5, at = (x, z) => { const h = ground.get(id(floor(x / 50), floor(z / 50))); return h ? h[(z - floor(z / 50) * 50) * 51 + x - floor(x / 50) * 50] / 100 : NaN; };
 const spot = (x, z) => { const a = floor(x), b = floor(z), u = x - a, v = z - b; return (at(a, b) * (1 - u) + at(a + 1, b) * u) * (1 - v) + (at(a, b + 1) * (1 - u) + at(a + 1, b + 1) * u) * v; };
+// spot heights and the outer edge stay as surveyed
+const fixed = [...json('anchors'), ...json('extension')], still = new Map(); for (const [x, z] of fixed) for (let a = floor(x) - 6; a <= x + 6; a++) for (let b = floor(z) - 6; b <= z + 6; b++) { const f = max(0, min(1, (hypot(a - x, b - z) - 1.5) / 4)), k = a * 65536 + b; still.set(k, min(f, still.get(k) ?? 1)); }
+const rim = new Set(json('rim').map(([i, j]) => id(i, j))), inland = (x, z) => { // 0 at the outer edge of the patches and in the rim, 1 from 6 m in
+  if (rim.has(id(floor(x / 50), floor(z / 50)))) return 0; const u = x - floor(x / 50) * 50, v = z - floor(z / 50) * 50; if (min(u, v) > 6 && max(u, v) < 44) return 1;
+  for (let d = 0; d < 7; d++) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = id(floor((x + a * (d + .5)) / 50), floor((z + b * (d + .5)) / 50)); if (!ground.has(k) || rim.has(k)) return max(0, d - 1) / 5; }
+  return 1;
+};
+const set = (x, z, v) => { for (const [i, u] of x % 50 ? [[floor(x / 50), x - floor(x / 50) * 50]] : [[x / 50, 0], [x / 50 - 1, 50]]) for (const [j, w] of z % 50 ? [[floor(z / 50), z - floor(z / 50) * 50]] : [[z / 50, 0], [z / 50 - 1, 50]]) { const h = ground.get(id(i, j)); if (h) h[w * 51 + u] = v; } };
+// 1b. two levee roads one above the other, without an underpass in the game: the upper one stays level and the lower one climbs to it (scripts/lib/levee-crossings.mjs)
+{
+  const { lines } = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/hangang/han-levee.json'), 'utf8')), close = new Set(), roads = [], own = [[-7480, -7020, 860, 1420], [1740, 1940, 6100, 6440], [-1140, -850, 5120, 5260], [-10670, -10530, 10, 80], [5450, 5640, 2980, 3180]]; // underpasses that exist: KEPT of fit-han-levee.mjs
+  for (const l of lines) for (let i = 1; i < l.length; i += 3) close.add(`c_${floor(l[i] / 500)}_${floor(l[i + 1] / 500)}.bin`);
+  for (const [file, list] of ways) if (close.has(file)) for (const { pts, w, c, flags } of list) if (c <= 5 && !(flags & 1)) roads.push([w / 2, ...pts]);
+  const { rows, crossings } = leveeCrossings(lines, roads, (x, z) => { const y = spot(x, z); return Number.isFinite(y) ? y : 0; }, (x, z) => !Number.isFinite(spot(x, z)) || own.some(([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d)), want = new Map();
+  for (const { a, b, hw, ya, yb, upper } of rows) { const u = b[0] - a[0], v = b[1] - a[1], L = u * u + v * v || 1, R = hw + 9;
+    for (let x = Math.ceil(min(a[0], b[0]) - R); x <= max(a[0], b[0]) + R; x++) for (let z = Math.ceil(min(a[1], b[1]) - R); z <= max(a[1], b[1]) + R; z++) {
+      const s = max(0, min(1, ((x - a[0]) * u + (z - a[1]) * v) / L)), e = hypot(x - a[0] - u * s, z - a[1] - v * s) - hw - 1; if (e > 8) continue;
+      const k = x * 65536 + z, rank = e > 0 ? e : upper ? -2 : -1, o = want.get(k); if (!o || rank < o[0] || rank === o[0] && e < o[2]) want.set(k, [rank, ya + (yb - ya) * s, e]); } }
+  for (const [k, [rank, y]] of want) { const x = round(k / 65536), z = k - x * 65536, old = at(x, z); if (!Number.isFinite(old)) continue; const g = rank <= 0 ? 1 : 1 - rank / 8, f = g * g * (3 - 2 * g) * (still.get(k) ?? 1) * inland(x, z); if (f) set(x, z, round((old + (y - old) * f) * 100)); }
+  console.log(`[lay-han-levee] ${crossings} points of levee roads under another one, ${want.size} points laid again there`);
+}
+// 2. beds of the added paths
 // Streets keep their bed, and in Yeouido the mapped paths too: only the added ones (3 and 2.7 m) are graded there.
 const kerb = new Map(), park = (x, z) => !blocks.has(id(floor(x / 50), floor(z / 50))), added = (w, p) => Math.abs(w - 3) < .01 || Math.abs(w - 2.7) < .01 || hypot(p[0] + 3231.5, p[1] - 4868.3) < 4; // the last: both ways off the gangway of a floating restaurant
 for (const [, roads] of ways) for (const { pts: p, w, c, flags } of roads) if (c < 8 && !(flags & 1) && !(c === 7 && added(w, p))) for (let i = 2; i < p.length; i += 2) {
@@ -113,13 +135,6 @@ for (const q of bent) {
   const y = max(q.was - MOST, min(q.was + MOST, q.y)), r = q.w / 2 + WIDE;
   for (let x = Math.ceil(q.x - r - FADE); x <= q.x + r + FADE; x++) for (let z = Math.ceil(q.z - r - FADE); z <= q.z + r + FADE; z++) { const d = hypot(x - q.x, z - q.z), k = x * 65536 + z, o = bed.get(k); if (d < r + FADE && (!o || d < o[0])) bed.set(k, [d, y, r]); }
 }
-// spot heights and the outer edge stay as surveyed
-const fixed = [...json('anchors'), ...json('extension')], still = new Map(); for (const [x, z] of fixed) for (let a = floor(x) - 6; a <= x + 6; a++) for (let b = floor(z) - 6; b <= z + 6; b++) { const f = max(0, min(1, (hypot(a - x, b - z) - 1.5) / 4)), k = a * 65536 + b; still.set(k, min(f, still.get(k) ?? 1)); }
-const rim = new Set(json('rim').map(([i, j]) => id(i, j))), inland = (x, z) => { // 0 at the outer edge of the patches and in the rim, 1 from 6 m in
-  if (rim.has(id(floor(x / 50), floor(z / 50)))) return 0; const u = x - floor(x / 50) * 50, v = z - floor(z / 50) * 50; if (min(u, v) > 6 && max(u, v) < 44) return 1;
-  for (let d = 0; d < 7; d++) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = id(floor((x + a * (d + .5)) / 50), floor((z + b * (d + .5)) / 50)); if (!ground.has(k) || rim.has(k)) return max(0, d - 1) / 5; }
-  return 1;
-};
 let paths = 0;
 for (const [k, [d, y, r]] of bed) {
   const x = round(k / 65536), z = k - x * 65536, f0 = max(0, min(1, 1 - (d - r) / FADE)), f = f0 * f0 * (3 - 2 * f0) * (still.get(k) ?? 1) * inland(x, z) * (kerb.get(k) ?? 1), old = at(x, z); if (!(f > 0) || !Number.isFinite(old)) continue;
