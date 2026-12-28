@@ -3,17 +3,21 @@
 // to infer that a bus passes a particular stop.
 import { EST, dayOf, departures } from '../../public/traffic-ext/bus-net.js';
 
-export const radii = { terminal: 280, station: 280, rail: 360, market: 350, heritage: 400, ferry: 500 };
+export const radii = { terminal: 280, station: 280, airport: 500, rail: 360, market: 350, heritage: 400, ferry: 500 };
 const distance = (a,b) => Math.hypot(a.x-b.x, a.z-b.z);
 const cell = 500;
 
-export function pointLookup(points) {
+export function pointLookup(points, distances = radii) {
   const grid = new Map();
   for (const point of points) {
     const key = Math.floor(point.x/cell)*65536 + Math.floor(point.z/cell);
     if (!grid.has(key)) grid.set(key, []);
     grid.get(key).push(point);
   }
+  return stopsNear(grid,distances);
+}
+
+function stopsNear(grid,radii) {
   return stop => {
     const hits = [];
     const x = Math.floor(stop.x/cell), z = Math.floor(stop.z/cell);
@@ -22,6 +26,7 @@ export function pointLookup(points) {
       if (!points) continue;
       for (const point of points) {
         const gap = distance(stop, point);
+        if (point.type==='airport' && (gap>point.reach || !/공항|국제선청사|국내선청사/.test(stop.name))) continue;
         if (gap <= radii[point.type]) hits.push({ stop, point, gap: Math.round(gap) });
       }
     }
@@ -48,7 +53,7 @@ export function* links(route, nearby) {
     const i = stop.i;
     if (i) lengths[i] = lengths[i-1] + distance(stops[i-1], stop);
     for (const hit of nearby(stop)) {
-      const hub = hit.point.type === 'terminal' || hit.point.type === 'station';
+      const hub = hit.point.type === 'terminal' || hit.point.type === 'station' || hit.point.type === 'airport';
       (hub ? terms : sites).push(hit);
     }
   }
