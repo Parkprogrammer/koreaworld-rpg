@@ -54,7 +54,10 @@ const buildConsumers = {
   'road-marks/index.json': ['public/traffic-ext/road-marks/source.js'],
   'regional-footways/index.json': ['public/structs/footways/page.js'],
   'grounds/index.json': ['public/grounds/store.js'],
+  'regional-speed/index.json': ['scripts/bake-regional-speed.mjs'],
   'regional-signals/index.json': ['scripts/build-regional-signals.mjs'],
+  'enforcement/index.json': ['scripts/bake-enforcement-cameras.mjs'],
+  'road-furniture/index.json': ['public/props-ext/road-furniture-tiles.js'],
   'credits.json': ['scripts/credits.mjs'], // written there, read by public/ui/menu.js and public/project/index.html
   'ddareungi-parks.json': ['scripts/bake-bike-parks.mjs'],
   'energy/power-plants.json': ['public/energy/plants.js', 'scripts/bake-power-plants.mjs'], // fetched when the place search first opens
@@ -128,6 +131,7 @@ for (const [file, paths] of Object.entries(buildConsumers)) for (const path of p
 const staticConsumers = {
   'cableways/ropeways.json': ['public/cableways/index.js'],
   'cableways/rail-bikes.json': ['public/cableways/rails/index.js'],
+  'regional-docks.json': ['public/phone/phone.js'],
   // 휴대폰 지하철 앱이 나이 요금표(fare.age)를 읽는다. 번들 밖 public/interact/city-interact.js(E 키 도시 상호작용)도 같은 파일을 읽지만 검사 대상 소스 밖
   'city-interact.json': ['public/phone/phone.js'],
   // 휴대폰 택시 앱의 시계외 할증(lib/taxi-out.js)이 시군구 중심점을 읽는다
@@ -173,6 +177,8 @@ const staticConsumers = {
   'news/korea.json': ['public/news/news.js'],
   'quests-catalog.json': ['public/quests/quests.js'],
   'racing-circuits.json': ['public/racing/racing.js'],
+  'racing-lines.json': ['public/racing/cup.js'],
+  'racing-maps.json': ['public/racing/racing.js'],
   'racing-meta.json': ['public/racing/racing.js'],
   'road-names/index.json': ['src/traffic/index.js'],
   'intersections.json': ['src/traffic/index.js'],
@@ -238,7 +244,7 @@ const staticConsumers = {
 };
 const sources = ['public/journey/market-directory.js',
   'public/cableways/index.js', 'public/cableways/rails/index.js',
-  ...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/props-ext/estate-gates.js', 'public/props-ext/bus-depots.js', 'public/app-ext/korea-stream.js', 'public/structs/deck-survey/page.js', 'public/app-ext/regional-atlas.js', 'public/app-ext/large-map.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/park-planting.js', 'public/props-ext/power-lines.js', 'public/props-ext/timetable/store.js', 'public/props-ext/small-stations/data.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/props-ext/myeongdong-street.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js', 'public/airports/timetable.js', 'public/skywalks/index.js'].map(path => [
+  ...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/props-ext/estate-gates.js', 'public/props-ext/bus-depots.js', 'public/app-ext/korea-stream.js', 'public/structs/deck-survey/page.js', 'public/app-ext/regional-atlas.js', 'public/app-ext/large-map.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/park-planting.js', 'public/props-ext/power-lines.js', 'public/props-ext/timetable/store.js', 'public/props-ext/small-stations/data.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/props-ext/myeongdong-street.js', 'public/quests/quests.js', 'public/racing/cup.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js', 'public/airports/timetable.js', 'public/skywalks/index.js'].map(path => [
   path, read(path).toString().replace(/^\s*\/\/.*$/gm, ''),
 ]);
 const timetableLoader = 'public/phone/intermodal/load.js';
@@ -348,6 +354,7 @@ const trailPacks = new Set(json('trails/catalog.json').rows.map(row => {
   return 'trails/pack-' + row.pack + '.json';
 }));
 for (const id of ['index', ...json('road-signs/index.json').tiles]) buildConsumers[`road-signs/${id}.json`] = ['public/props-ext/road-signs/tiles.js']; // tests/road-signs-bake.mjs
+for (const id of ['index', ...json('junction-names/index.json').tiles]) buildConsumers[`junction-names/${id}.json`] = ['public/traffic-ext/junction-names/index.js']; // tests/junction-names-bake.mjs
 // public/waterworks/site.js reads data/waterworks/<file>.json for a row of <file> in its list (tests/waterworks-data.mjs checks the figures)
 const waterJson = files('public/data/waterworks', /\.json$/).map(path => path.slice('public/data/'.length)), waterList = readFileSync('public/waterworks/list.js', 'utf8');
 for (const name of waterJson) assert.ok(waterList.includes(`\n  ${name.slice('waterworks/'.length, -5)}: [`), `${name} is a group of the list`);
@@ -642,6 +649,9 @@ assert.ok(rows(fleetMeta.para, Number.isFinite));
 const landmarksMeta = json('landmarks-meta.json');
 assert.equal(landmarksMeta.version, 1);
 assert.ok(rows(landmarksMeta.meta, m => object(m) && text(m.id)));
+// Every placed GLB needs its own ground height before a terrain tile arrives.
+// Both the browser and the PC placement list use this table.
+for (const m of landmarksMeta.meta) if (m.glb) assert.ok(Number.isFinite(world.landmarkDemY[m.id]), 'Missing ground height for ' + m.id);
 assert.ok(object(landmarksMeta.ashlar) && ['vCommon', 'vProj', 'fCommon', 'fColor', 'fRough', 'fNorm', 'glowFrag', 'gateTimberFrag'].every(k => text(landmarksMeta.ashlar[k])));
 assert.ok(record(landmarksMeta.matCfg, c => Array.isArray(c) && c.length >= 4) && object(landmarksMeta.specs) &&
   record(landmarksMeta.farShapes, list => rows(list, s => Array.isArray(s) && text(s[0]))) &&
