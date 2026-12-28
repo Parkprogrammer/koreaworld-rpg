@@ -1,10 +1,11 @@
-import { nextRun, previousRun } from './service.js';
+import { nextRun, previousRun, patterns } from './service.js';
 
 export const CHANGE = 8;
 export const walkMinutes = meters => Math.max(1, Math.ceil(meters / 65));
 
-// Index boardings, not every departure. Repeated stops have separate entries.
-export function prepare(directory, tables) {
+// Index boarding calls (alighting calls for arrival deadlines), never individual runs.
+export function prepare(directory, tables, inbound = false) {
+  const shift = inbound ? 3 : 0;
   const n = directory.stops.length;
   const paths = Array.from({ length: n }, () => []);
   for (const [a, b, meters] of directory.walks) {
@@ -13,23 +14,19 @@ export function prepare(directory, tables) {
     paths[b].push([a, meters]);
   }
   const offset = new Uint32Array(n + 1);
-  const rows = tables.flat();
-  for (const row of rows) {
-    for (let i = 0; i + 3 < row.calls.length; i += 3) offset[row.base + row.calls[i] + 1]++;
-  }
+  const { visit, rowAt, rows } = patterns(tables);
+  visit(shift, stop => offset[stop + 1]++);
   for (let i = 1; i <= n; i++) offset[i] += offset[i - 1];
   const cursor = offset.slice(), entries = new Uint32Array(offset[n] * 2);
-  rows.forEach((row, r) => {
-    for (let i = 0; i + 3 < row.calls.length; i += 3) {
-      const j = cursor[row.base + row.calls[i]]++ * 2;
-      entries[j] = r;
-      entries[j + 1] = i;
-    }
+  visit(shift, (stop, id, pos) => {
+    const j = cursor[stop]++ * 2;
+    entries[j] = id;
+    entries[j + 1] = pos;
   });
-  return { n, paths, offset, entries, rows, rail: directory.modes[1].base };
+  return { n, paths, offset, entries, visit, rowAt, rows, rail: directory.modes[1].base };
 }
 
-function ride(row, j, p, start, mode) {
+export function ride(row, j, p, start, mode) {
   const { base, calls, flags } = row;
   return { mode, line: row.line, from: base + calls[j], to: base + calls[p],
     depart: start + calls[j + 2], arrive: start + calls[p + 1],
@@ -41,10 +38,10 @@ function ride(row, j, p, start, mode) {
 // sufficient for finding connections, but can leave a passenger waiting
 // hours at an interchange. Work back over just the selected platforms,
 // preserving the arrival deadline and the certainty of each departure.
-function laterRide({ offset, entries, rows }, weekday, leg, deadline) {
+function laterRide({ offset, entries, rowAt }, weekday, leg, deadline) {
   let best = leg;
   for (let k = offset[leg.from] * 2; k < offset[leg.from + 1] * 2; k += 2) {
-    const row = rows[entries[k]], j = entries[k + 1], { calls, flags } = row;
+    const row = rowAt(entries[k]), j = entries[k + 1], { calls, flags } = row;
     if (!leg.estimated && (flags & 1)) continue;
     if (!leg.departureEstimated && ((flags & 2) || (j > 0 && (flags & 1)))) continue;
     const earliest = best.depart + 1 - calls[j + 2];
@@ -146,7 +143,7 @@ export function searchBatch(graph, query, pairs, budget) {
 }
 
 function scan(graph, { from, to, weekday, minute, mode = 'any', transfers = 2, maxWalk = 750 }, targets, targetCount) {
-  const { n, offset, entries, paths, rows, rail } = graph;
+  const { n, offset, entries, paths, rowAt, rail } = graph;
   for (const [value, max] of [[from, n - 1], [to, n - 1], [weekday, 6], [minute, 1439], [transfers, 3], [maxWalk, 750]]) {
     if (!Number.isInteger(value) || value < 0 || value > max) throw RangeError('Invalid journey');
   }
@@ -170,7 +167,7 @@ function scan(graph, { from, to, weekday, minute, mode = 'any', transfers = 2, m
       const ready = at.time + (round ? CHANGE : 0);
       if (ready >= best[cutoff]) continue;
       for (let k = offset[id] * 2; k < offset[id + 1] * 2; k += 2) {
-        const row = rows[entries[k]], j = entries[k + 1], { calls, base } = row;
+        const row = rowAt(entries[k]), j = entries[k + 1], { calls, base } = row;
         // With no more changes possible only the first downstream visit
         // to the destination matters. Scan before consulting service days
         // so unrelated lines never need a departure lookup or a label.
