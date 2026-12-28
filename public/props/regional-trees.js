@@ -9,7 +9,7 @@
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o). 메시 없음(항목 = 바꾼 나무 수 기록용 빈 목록)
 // 지방 국립대 캠퍼스 길 가로수 줄(public/props/campus-data.js 윤곽, scripts/bake-regional-campuses.mjs): 같은 가로수 풀,재질에 나무를 더함(아래 campusTrees)
 import { CAMPUSES } from './campus-data.js';
-import { createSurvey } from './regional-trees/nearby.js';
+import { createSurvey } from './regional-trees/around.js';
 import { palmy } from '../nature/jeju-places.js'; // 제주 중문, 공항 앞 야자수 길에는 다른 가로수를 세우지 않음
 export function make(L) {
   const { hash } = L;
@@ -182,7 +182,7 @@ export function make(L) {
   const wrap = (orig, ctx) => {
     const w = args => { args = surveyed(args, ctx); return remap(orig(args), args, ctx); };
     w.steps = function* (args) { args = surveyed(args, ctx); const list = orig.steps ? yield* orig.steps(args) : orig(args); return yield* remapSteps(list, args, ctx); };
-    w.wrapped = orig;
+    w.wrapped = orig; w.survey = ctx.survey;
     return w;
   };
   const create = o => {
@@ -202,7 +202,6 @@ export function make(L) {
     return {
       items: [], busy: false, get wrapper() { return w; },
       update(dt, p) { install(); if (p) survey.follow(p.x, p.z, dt, isKr(o.manifest, p.x, p.z)); },
-      get survey() { return survey; },
       dispose() { dead = true; survey.dispose(); if (w && st?.treePlacer === w) st.setTreePlacer(w.wrapped); },
     };
   };
