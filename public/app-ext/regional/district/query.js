@@ -38,38 +38,14 @@ function regionNames(region, city) {
   return [region, ...(provinces[region] ?? [region + '광역시', region + '시'])];
 }
 
-function category(words) {
-  const text = words.join('');
-  if (categories.has(text)) return categories.get(text);
-  if (/^[a-z]+s$/.test(text)) return categories.get(text.replace(/ies$|s$/, ending => ending === 'ies' ? 'y' : ''));
-}
-
-// Each lookup receives a freshly decoded catalog. Keep only the last area
-// names and their spellings, never pages, result rows or a player's query.
-let korean, latin;
-function spellingTable(areas, romanize) {
-  const last = romanize ? latin : korean;
-  if (last && last.romanize === romanize && areas.length === last.names.length &&
-      areas.every((name, i) => name === last.names[i])) return last.entries;
-  const cache = new Map();
-  const spell = name => {
-    if (!romanize) return name;
-    if (!cache.has(name)) cache.set(name, romanize(name).toLowerCase().replaceAll('-', ''));
-    return cache.get(name);
-  };
-  const entries = areas.map(area => {
-    if (!area) return;
-    const [region, city, ward] = area.split(' ');
-    const prefixes = regionNames(region, city || '').map(spell);
-    const cities = city ? variants(city).map(spell) : [];
-    const wards = ward ? variants(ward).map(spell) : [];
-    const names = [...cities, ...wards, ...cities.flatMap(c => wards.map(w => c + w))];
-    return { region, city, ward, prefixes, cities, names };
-  });
-  const table = { names: areas.slice(), entries, romanize };
-  if (romanize) latin = table;
-  else korean = table;
-  return entries;
+function matches(locality, area, spell) {
+  const [region, city, ward] = area.split(' ');
+  if (!city) return regionNames(region, '').some(p => spell(p) === locality);
+  const cities = variants(city).map(spell);
+  const wards = ward ? variants(ward).map(spell) : [];
+  const names = [...cities, ...wards, ...cities.flatMap(c => wards.map(w => c + w))];
+  if (names.includes(locality)) return true;
+  return regionNames(region, city).some(p => locality.startsWith(spell(p)) && names.includes(locality.slice(spell(p).length)));
 }
 
 // Only consume a complete locality followed by a separate category.
@@ -81,6 +57,24 @@ export function districtQuery(index, query, romanize) {
   return { province, ids, kind };
 }
 
+function category(words) {
+  const text = words.join('');
+  if (categories.has(text)) return categories.get(text);
+  if (/^[a-z]+s$/.test(text)) return categories.get(text.replace(/ies$|s$/, ending => ending === 'ies' ? 'y' : ''));
+}
+
+// Catalogs are decoded afresh. Reuse only romanized administrative units
+// for the last district list, never player queries, result IDs or pages.
+let last;
+function spellings(areas, romanize) {
+  if (!romanize) return;
+  if (!last || last.romanize !== romanize || last.names.length !== areas.length ||
+      !areas.every((area, i) => area === last.names[i])) {
+    last = { names: areas.slice(), romanize, cache: new Map() };
+  }
+  return last.cache;
+}
+
 // Derive choices only for a complete service query. One province directory
 // is fetched after selection, never one per homonym or per constituent ward.
 export function serviceAreas(index, query, romanize) {
@@ -89,17 +83,17 @@ export function serviceAreas(index, query, romanize) {
   const separator = words.indexOf('in');
   if (separator > 0 && separator <= 3 && separator < words.length - 1) {
     const kind = category(words.slice(0, separator));
-    if (kind && index.nearby[kind]) return resolveArea(index, words.slice(separator + 1), romanize, kind);
+    if (kind && index.nearby[kind]) return resolveArea(index, words.slice(separator + 1), romanize, kind, spellings(index.areas, romanize));
   }
   for (let i = Math.max(1, words.length - 3); i < words.length; i++) {
     const kind = category(words.slice(i));
     if (!kind || !index.nearby[kind]) continue;
-    const choices = resolveArea(index, words.slice(0, i), romanize, kind);
+    const choices = resolveArea(index, words.slice(0, i), romanize, kind, spellings(index.areas, romanize));
     if (choices) return choices;
   }
 }
 
-function resolveArea(index, words, romanize, kind) {
+function resolveArea(index, words, romanize, kind, cache = new Map()) {
   const exact = index.areas.indexOf(words.join(' '));
   if (exact > 0) {
     const parent = index.areas[exact].split(' ')[0];
@@ -109,7 +103,13 @@ function resolveArea(index, words, romanize, kind) {
   const locality = words.join('').replaceAll('-', '');
   const latin = /^[a-z]+$/.test(locality);
   if (latin && !romanize) return;
-  const entries = spellingTable(index.areas, latin ? romanize : undefined);
+  // Romanize administrative units separately so the last consonant never
+  // shifts across a boundary. Share converted units across prefixes.
+  const spell = name => {
+    if (!latin) return name;
+    if (!cache.has(name)) cache.set(name, romanize(name).toLowerCase().replaceAll('-', ''));
+    return cache.get(name);
+  };
   const choices = new Map();
   const parents = new Map(index.districts.map(([name], n) => [name, n]));
   const add = (name, province, id, wide) => {
@@ -119,20 +119,16 @@ function resolveArea(index, words, romanize, kind) {
   for (let id = 1; id < index.areas.length; id++) {
     const area = index.areas[id];
     if (!area) continue;
-    const { region, city, ward, prefixes, names, cities } = entries[id];
-    const province = parents.get(region);
+    const [region, city, ward] = area.split(' '), province = parents.get(region);
     if (province === undefined) continue;
-    if (city && prefixes.includes(locality)) {
+    if (city && regionNames(region, city).some(alias => spell(alias) === locality)) {
       // The source groups Jeonnam and metropolitan Gwangju in one file.
-      const name = region !== '전남광주' || locality === prefixes[0] ? region :
+      const name = region !== '전남광주' || locality === spell(region) ? region :
         city.endsWith('구') ? '광주광역시' : '전남';
       add(name, province, id, true);
     }
-    const match = city ? names.includes(locality) ||
-      prefixes.some(p => locality.startsWith(p) && names.includes(locality.slice(p.length))) :
-      prefixes.includes(locality);
-    if (!match) continue;
-    const wholeCity = ward && cities.some(c => locality.endsWith(c));
+    if (!matches(locality, area, spell)) continue;
+    const wholeCity = ward && variants(city).some(c => locality.endsWith(spell(c)));
     add(wholeCity ? region + ' ' + city : area, province, id, false);
   }
   if (choices.size) return [...choices.values()];
@@ -173,11 +169,12 @@ export function areaPrefix(index, text, romanize) {
   if (parts.length > 2) return;
   const explicit = parts.length === 2;
   const words = parts[0].trim().split(/\s+/);
+  const cache = spellings(index.areas, romanize);
   const end = explicit ? words.length : Math.min(3, words.length - 1);
   for (let i = end; i >= (explicit ? end : 1); i--) {
     const query = (explicit ? parts[1] : words.slice(i).join(' ')).trim();
     if (!compact(query) || !words[0]) return;
-    const choices = resolveArea(index, words.slice(0, i), romanize);
+    const choices = resolveArea(index, words.slice(0, i), romanize, undefined, cache);
     if (!choices) continue;
     const ids = new Set();
     for (const choice of choices) for (const id of choice.ids) ids.add(id);
