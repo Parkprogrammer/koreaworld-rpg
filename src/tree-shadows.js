@@ -36,7 +36,9 @@ function copyTree(A, o, a, i, w) {
 // off squares of 31 m; a wood is then sorted in quarters of those, or a tree 60 m away would still be whole
 // because its square begins 24 m away.
 function squares(a, rows, pine, size) {
-  const cells = [], n = 500 / size, count = rows ? rows.length : a.length >> 4;
+  // A subdivision receives just one parent square. The low bit of each
+  // axis selects its four children in the same order, also west of zero.
+  const cells = [], n = rows ? 2 : 500 / size, count = rows ? rows.length : a.length >> 4;
   // During a tile swap walk the matrices directly. On subdivision each
   // row goes into exactly one child, so keep its original upload slot.
   for (let j = 0; j < count; j++) {

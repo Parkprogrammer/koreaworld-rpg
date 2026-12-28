@@ -74,6 +74,16 @@ assert.ok(drawn > 900, 'the camera must see the trees: ' + drawn);
   prepareStands(tile);
   assert.equal(rows.filter(r => r.slot !== -1).length, 1);
   assert.equal(tile.lod.cells, cells);
+  // In the last square before the origin both axes wrap. Keep the
+  // order of all four children and of the rows kept in the distance.
+  const west = { lod: { pine: true }, a: tile.a.slice() };
+  for (let i = 0; i < west.a.length; i += 16) {
+    west.a[i + 12] -= 31.25;
+    west.a[i + 14] -= 31.25;
+  }
+  prepareStands(west);
+  const rowOrder = s => s.lod.cells.map(c => c.rows.map(r => r.i));
+  assert.deepEqual(rowOrder(west), rowOrder(tile));
 }
 
 // Preparing twice, or after the packer, keeps the same partition.
