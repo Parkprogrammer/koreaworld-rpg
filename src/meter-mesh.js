@@ -9,6 +9,7 @@ export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=1
   pos.set(base.pos); col.set(base.col);
   if(base.norm) norm.set(base.norm);
   let n=0,p=base.pos.length;
+  const meter = compact && size === 100 ? [] : null;
   const cells = compact ? new Uint8Array(25 * 25) : null;
   for(let j=0;j<size;j++) for(let i=0;i<size;i++){
     const h=fine.get(Math.floor((ox+i*10)/50)*2048+Math.floor((oz+j*10)/50));
@@ -18,7 +19,11 @@ export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=1
       continue;
     }
     if(i%5 || j%5) continue;
-    if (compact) n = patchIndices(idx, n, p / 3, h, cells);
+    if (compact) {
+      const first = n;
+      n = patchIndices(idx, n, p / 3, h, cells);
+      meter?.push({ first, end: n, h });
+    }
     for(let z=0;z<=50;z++) for(let x=0;x<=50;x++){
       const a=p/3,b=a+1,c=a+51,d=c+1,t=z*51+x;
       if(!compact && x<50 && z<50){
@@ -45,7 +50,9 @@ export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=1
   const indices = n === idx.length ? idx : idx.buffer.transfer
     ? new Uint32Array(idx.buffer.transfer(n * idx.BYTES_PER_ELEMENT))
     : idx.slice(0,n);
-  return {...base,pos,norm,col,idx:indices};
+  const mesh = {...base,pos,norm,col,idx:indices};
+  if (meter) mesh.meter = meter;
+  return mesh;
 }
 
 // Low mobile detail only. Keep the metre samples, normals and collision surface.

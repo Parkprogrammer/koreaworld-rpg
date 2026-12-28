@@ -10,6 +10,7 @@ import { spent, whole, onCard } from './spent.js';
 import * as THREE from './three-ns.js';
 import { DataTexture } from 'three';
 import { regroup, split } from './clusters.js';
+import { meterView, farPatch } from './meter-view.js';
 import { packNormals, STEP, RUN, FEW, SPAN } from '../public/lib/tile-ready.js';
 
 const ATTRS = [['position', 'pos', 3], ['surfaceDetail', 'detail', 1], ['normal', 'norm', 3], ['color', 'col', 3], ['uv', 'uv', 2]];
@@ -80,7 +81,7 @@ export const EMPTY_MS = 30e3;
 
 export function createShellPool(root, scene, present, fast, horizon, now = () => performance.now()) {
   const pools = new Map(), I4 = new THREE.Matrix4();
-  let MT, IT, gl, upF = -1, upB = 0, revealed = 0;
+  let MT, IT, gl, upF = -1, upB = 0, revealed = 0, handlesShown = 0;
   const UPB = 6 << 20;
   // Several tiles can return the same size in one draw. Keep exact fits,
   // dropping the oldest first to stay below 2 MiB even after a long flight.
@@ -124,7 +125,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
   // only after the GL writes, so shadows and the main pass see the same city.
   const pending = new Set(), order = [], ready = [];
   function stage(handles, tx, tz, size, ready) {
-    const batch = { x: (tx + .5) * size, z: (tz + .5) * size, half: size / 2, ready, left: 0 };
+    const batch = { x: (tx + .5) * size, z: (tz + .5) * size, half: size / 2, ready, handles: handles.length, left: 0 };
     for (const r of handles) if (!r.p) {
       r.ok = 0;
       if (r.q) { r.batch = batch; batch.left++; }
@@ -145,11 +146,11 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
 
   function upload(renderer, camera) {
     const f = renderer.info?.render?.frame ?? NaN;
-    if (upF !== f) { upF = f; upB = revealed = 0; }
+    if (upF !== f) { upF = f; upB = revealed = handlesShown = 0; }
     // Many tiny tiles fit in 6 MiB after a turn. Each visibility change also
     // retires a scene node, masks the skyline and repacks visible trees.
     // Keep later tiles queued, still cancellable, in camera priority order.
-    const limit = fast?.() ? 3 : Infinity;
+    const rushed = fast?.(), limit = rushed ? 3 : Infinity;
     if (!pending.size || upB === UPB || revealed >= limit) return;
     const W = gl.COPY_WRITE_BUFFER, pos = camera.position;
     for (const r of pending) {
@@ -164,6 +165,10 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     }
     order.sort((a, b) => a.priority - b.priority);
     for (const r of order) {
+      // At speed keep up to three light tiles. A detailed city tile
+      // can bring a whole frame of proxies and tree stands on its own.
+      // Hold only the last upload, with the previous picture still up.
+      if (rushed && revealed && r.batch?.left === 1 && handlesShown + r.batch.handles > 8) break;
       const q = r.q, g = r.page.m.geometry;
       while (q.length && upB < UPB) {
         // A page may have grown since this upload started.
@@ -186,7 +191,9 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
         pending.delete(r); r.q = null;
         if (r.pack) { onCard(r.pack); r.pack = null; }
         const b = r.batch; r.batch = null;
-        if (b) { if (!--b.left) { ready.push(b.ready); revealed++; } }
+        if (b) {
+          if (!--b.left) { ready.push(b.ready); revealed++; handlesShown += b.handles; }
+        }
         else if (r.ok !== 0) r.ok = 1; // colour-only update can finish before a held batch
       }
       if (upB === UPB || revealed >= limit) break;
@@ -261,12 +268,17 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       if (shadow ? !casts(r, P) : !inSphere(P, r.x, r.y, r.z, r.rad)) continue;
       if (write) r.saved = write.frame;
       const hide = horizon && !shadow && cam.userData?.main;
-      const F = r.runs;
-      if (!F || k > MAXD - F.length / 8) { S[k] = r.is * 4; C[k++] = r.ni; }
+      const F = r.runs, bands = r.bands;
+      if (!F || k > MAXD - F.length / 8) { S[k] = r.is * 4; C[k++] = bands ? bands.near : r.ni; }
       else for (let o = 0, U = r.firsts, at = -1e9, end = -1e9; o < F.length; o += 8) if (inBox(P, F, o) && !(hide && horizon.run(F, o))) {
-        // Neighbouring runs go out as one draw.
-        if (U[o + 3] - end > GAP) { at = U[o + 3]; S[k++] = (r.is + at) * 4; }
-        end = U[o + 3] + U[o + 7]; C[k - 1] = end - at;
+        let start = U[o + 3], count = U[o + 7];
+        if (bands && bands.far[o / 4 + 1] && farPatch(bands, F, o, cam)) {
+          start = bands.far[o / 4]; count = bands.far[o / 4 + 1];
+        }
+        // Alternate runs can be out of order. Never bridge a skipped
+        // patch or draw a second copy when switching detail.
+        if (bands ? start !== end : start - end > GAP) { at = start; S[k++] = (r.is + at) * 4; }
+        end = start + count; C[k - 1] = end - at;
       }
       if (k === MAXD) break;
     }
@@ -436,10 +448,16 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     const key = name + recv + attrs.map(a => a[1]);
     let pool = pools.get(key), page, vs, is;
     if (!pool) pools.set(key, pool = { mat, recv, attrs, pages: [] });
-    const nv = pack.pos.length / 3, ni = pack.idx.length;
-    let src = pack.idx, cut = pack.cut || null; // the builder may have cut it already (tile-ready.js)
-    const large = ni > RUN * 6, flat = name === 'terrain' || name === 'plaza';
-    // In a fast flight the ground has to arrive first: such tiles go up whole and are cut later.
+    let src = pack.idx, cut = pack.cut || null, bands; // the builder may have cut it already (tile-ready.js)
+    const flat = name === 'terrain' || name === 'plaza';
+    // The low-detail survey has its own square cuts. Pack them in slices
+    // before reserving space. The source heights stay with the terrain.
+    if (flat && pack.meter?.length && !cut && !shared && !pack.packed && !pack.uv && !pack.detail &&
+        ['pos', 'norm', 'col', 'idx'].every(f => spare?.includes(f) && whole(pack[f]))) {
+      ({ src, cut, bands } = yield* meterView(pack, sliced));
+    }
+    const nv = pack.pos.length / 3, ni = src.length, large = ni > RUN * 6;
+    // Other tiles in a fast flight go up whole and are cut later.
     const wait = large && !cut && sliced && fast?.();
     if (large && !cut && !wait) {
       if (sliced) yield;
@@ -459,7 +477,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     if (vs < 0) return null;
     is = take(page, 'icap', ni, is);
     if (is < 0) { give(page.vf, vs, nv); return null; }
-    const r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], firsts: cut, runs: cut && new Float32Array(cut.buffer) };
+    const r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], bands, firsts: cut, runs: cut && new Float32Array(cut.buffer) };
     page.ranges.add(r);
     let indices = src, done = false;
     const rebase = !!vs || !(src instanceof Uint32Array);

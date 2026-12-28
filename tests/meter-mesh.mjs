@@ -1,6 +1,7 @@
 // Mobile render indices must cover the same ground, including detailed patch seams.
 import assert from 'node:assert/strict';
 import { refineMeter } from '../src/meter-mesh.js';
+import { meterView } from '../src/meter-view.js';
 
 const base = {
   pos: new Float32Array(36*3), col: new Float32Array(36*3), idx: new Uint32Array(5*5*6),
@@ -20,27 +21,31 @@ assert.deepEqual(h,before);
 for (const part of ['pos','norm','col']) assert.deepEqual(compact[part],full[part]);
 assert.ok(compact.idx.length < full.idx.length * .3);
 assert.equal(compact.idx.byteLength,compact.idx.buffer.byteLength);
-const edges = new Set(), used = new Set();
-let area = 0;
-function edge(a,b) {
-  if (edges.delete(b*2601+a)) return;
-  assert.ok(!edges.has(a*2601+b));
-  edges.add(a*2601+b);
+function surface(indices, local) {
+  const edges = new Set(), used = new Set();
+  let area = 0;
+  function edge(a,b) {
+    if (edges.delete(b*2601+a)) return;
+    assert.ok(!edges.has(a*2601+b));
+    edges.add(a*2601+b);
+  }
+  for (let i=0; i<indices.length; i+=3) {
+    const a = local(indices[i]), b = local(indices[i+1]), c = local(indices[i+2]);
+    for (const n of [a,b,c]) { assert.ok(n>=0 && n<2601); used.add(n); }
+    const twice = (b-a - (b%51-a%51))/51 * (c%51-a%51) - (c-a - (c%51-a%51))/51 * (b%51-a%51);
+    assert.ok(twice>0,'upward winding');
+    area += twice;
+    edge(a,b); edge(b,c); edge(c,a);
+  }
+  assert.equal(area,5000);
+  for (let i=0; i<50; i++) {
+    edge(i,i+1); edge(2551+i,2550+i);
+    edge((i+1)*51,i*51); edge(i*51+50,(i+1)*51+50);
+  }
+  assert.equal(edges.size,0,'no holes or T junctions');
+  return used;
 }
-for (let i=0; i<compact.idx.length; i+=3) {
-  const a = compact.idx[i]-36, b = compact.idx[i+1]-36, c = compact.idx[i+2]-36;
-  for (const n of [a,b,c]) { assert.ok(n>=0 && n<2601); used.add(n); }
-  const twice = (b-a - (b%51-a%51))/51 * (c%51-a%51) - (c-a - (c%51-a%51))/51 * (b%51-a%51);
-  assert.ok(twice>0,'upward winding');
-  area += twice;
-  edge(a,b); edge(b,c); edge(c,a);
-}
-assert.equal(area,5000);
-for (let i=0; i<50; i++) {
-  edge(i,i+1); edge(2551+i,2550+i);
-  edge((i+1)*51,i*51); edge(i*51+50,(i+1)*51+50);
-}
-assert.equal(edges.size,0,'no holes or T junctions');
+const used = surface(compact.idx, n => n-36);
 for (const n of [21*51+11,paint]) assert.ok(used.has(n),'preserve ridges and surface marks');
 
 // A split outer leg also creates a sloping edge. Check halfway between
@@ -67,5 +72,59 @@ for (const corner of [0, 2600]) for (const edge of [1,51]) {
   const x = corner%51 + step*(edge === 1 ? .5 : 1);
   const z = Math.floor(corner/51) + step*(edge === 1 ? 1 : .5);
   assert.ok(Math.abs(drawnCm(slope,x,z)+2) <= 2.0001,'2 cm between adjacent samples');
+}
+// The pool stores two index ranges and only one set of vertices. Check
+// the data actually seen by both ranges, including adjacent rough ground.
+{
+  const survey = new Int16Array(2601 + 326), rough = new Int16Array(2601);
+  for (let i = 0; i < 2601; i++) {
+    const x = i % 51, z = Math.floor(i / 51);
+    survey[i] = x + 2*z;
+    if (x >= 9 && x < 23) survey[2601 + (i >> 3)] |= 1 << ((i & 7) * 2);
+    rough[i] = i % 2 ? 100 : 0;
+  }
+  const step = 11*51 + 11, ridge = 37*51 + 29;
+  survey[step] += 6; survey[ridge] += 70;
+  const patch = survey.slice(), ground = {
+    pos: new Float32Array(101*101*3), col: new Float32Array(101*101*3), idx: new Uint16Array(60000),
+  };
+  const pack = refineMeter(ground, new Map([[0, survey], [2048, rough]]), 0, 0, 100, true);
+  const close = pack.meter.map(({first, end}) => pack.idx.slice(first, end));
+  const old = { ...pack }, bytes = old.idx.byteLength + old.pos.length / 3 * 32;
+  for (const key of ['pos','col','norm']) old[key] = old[key].slice();
+  const gen = meterView(pack, true);
+  let result, pauses = 0;
+  while (!(result = gen.next()).done) pauses++;
+  const { src, cut, bands } = result.value;
+  assert.ok(pauses >= 2 && !pack.meter);
+  assert.ok(src.byteLength + pack.pos.length / 3 * 32 <= bytes);
+  assert.equal(pack.idx.length, bands.near);
+  assert.deepEqual(survey, patch);
+  for (let j = 0; j < close.length; j++) {
+    const o = cut.length - (close.length - j)*8;
+    assert.equal(cut[o+7], close[j].length);
+    for (let i = 0; i < close[j].length; i++) {
+      const a = close[j][i]*3, b = src[cut[o+3] + i]*3;
+      for (const key of ['pos','col','norm'])
+        for (let k = 0; k < 3; k++) assert.equal(old[key][a+k], pack[key][b+k]);
+    }
+  }
+  const [start, count, , skipped] = bands.far.slice(-4);
+  assert.equal(start, bands.near);
+  assert.equal(start + count, src.length);
+  assert.ok(count && count < close[0].length);
+  assert.equal(skipped, 0, 'a rough patch needs no second copy');
+  const far = surface(src.subarray(start), i => pack.pos[i*3] + 51*pack.pos[i*3+2]);
+  assert.ok(far.has(step) && far.has(ridge));
+  for (let z = 0; z <= 50; z++) for (const x of [8,9,22,23]) assert.ok(far.has(z*51+x), 'keep the paint boundary');
+  // A 10 cm corrugation needs every near vertex. Even if a distant
+  // version would be much cheaper to draw, it cannot grow this tile.
+  const ripple = Int16Array.from(rough, cm => cm / 10);
+  const tight = refineMeter(ground, new Map([[0, ripple]]), 0, 0, 100, true);
+  const beforeBytes = tight.idx.byteLength + tight.pos.length / 3 * 32;
+  const only = meterView(tight, false).next().value;
+  assert.equal(only.bands.near, 60000 - 150 + 15000);
+  assert.ok(!only.bands.far.some(Boolean));
+  assert.equal(only.src.byteLength + tight.pos.length / 3 * 32, beforeBytes);
 }
 console.log('[PASS] Mobile survey mesh, unchanged samples, paving, winding and all metre seams');
