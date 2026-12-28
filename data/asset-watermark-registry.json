@@ -9531,17 +9531,17 @@
     {
       "path": "models/heroes/busan-mangmi-culture-factory.glb",
       "watermarkId": "models/heroes/busan-mangmi-culture-factory.glb",
-      "sha256": "c143d7e919475417ec8be636661a4e7826fd3e43792a7b74ea2f6135868563c3",
-      "bytes": 160684,
+      "sha256": "6719f8223212e54cea723ee051cc8fb36d7936032664afcf2bf59c195a2847ac",
+      "bytes": 459884,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 773,
-      "matchedBits": 768,
-      "matchRate": 0.993532,
-      "zScore": 27.4432,
-      "tris": 4388,
+      "geomBits": 1834,
+      "matchedBits": 1732,
+      "matchRate": 0.944384,
+      "zScore": 38.0617,
+      "tris": 9984,
       "quantTransforms": [
         {
           "s": [
