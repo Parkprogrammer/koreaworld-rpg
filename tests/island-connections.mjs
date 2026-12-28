@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { PORTS } from '../public/harbours/ports.js';
+import { lines, stateAt } from '../public/harbours/service.js';
+import { liveBoard } from '../public/journey/islands/view.js';
 import { mount } from '../public/journey/islands/index.js';
 import { departureBoard } from '../public/journey/islands/port-board.js';
 import { optionsFor, matches } from '../public/journey/islands/atlas.js';
 import { piers } from '../public/journey/islands/piers.js';
-import { itineraries } from '../public/journey/islands/network.js';
+import { distance, itineraries, nearest } from '../public/journey/islands/network.js';
 import { openBook, readBook, KEY } from '../public/journey/islands/log.js';
 import {
   validPlan, remaining, prepare, dayReturn, nearby, displayTime, counterLocation,
@@ -129,6 +132,7 @@ for (const id of ['jeju', 'seong', 'udo']) {
   assert.equal(book(actor).current().plan.stops.at(-1), 'udo');
   await button(id === 'seong' ? '섬 안 빠른 이동' : '승선 후 빠른 이동')();
   assert.equal(book(actor).current().trip.to, id);
+  if (id === 'seong') assert.deepEqual(pos, { lat: 33.472708, lon: 126.935001 });
   show({ intent: { from: 'pohang', to: 'jeo' } });
   button('하선하고 방문 기록')();
   assert.equal(stamps.at(-1)[2], id);
@@ -202,16 +206,132 @@ const search = panel.all().find(e => e.tag === 'input');
 search.value = '울릉';
 search.oninput();
 const visible = () => panel.all().filter(e => e.tag === 'section' && !e.hidden);
-assert.equal(visible().length, 1);
-assert.ok(visible()[0].all().some(e => e.textContent === piers.jeo.name));
+assert.equal(visible().length, 2);
+for (const id of ['jeo', 'sadong']) {
+  assert.ok(visible().some(card => card.all().some(e => e.textContent === piers[id].name)));
+}
 search.value = 'nonexistent';
 search.oninput();
 assert.equal(visible().length, 0);
 button('검색 초기화')();
-assert.equal(visible().length, entries.length);
+const pageButton = label => panel.all().find(e => e.tag === 'button' && e.textContent === label);
+const titles = () => visible().map(e => e.all().find(c => c.tag === 'strong').textContent);
+assert.equal(visible().length, 6);
+assert.ok(pageButton('이전').disabled);
+const allNames = titles();
+for (let i = 6; i < entries.length; i += 6) {
+  assert.ok(!pageButton('다음').disabled);
+  pageButton('다음').onclick();
+  assert.ok(visible().length <= 6);
+  allNames.push(...titles());
+}
+assert.ok(pageButton('다음').disabled);
+assert.deepEqual(allNames.sort(), entries.map(e => piers[e.id].name).sort());
+pageButton('이전').onclick();
+assert.ok(!pageButton('다음').disabled);
+search.value = '향화도';
+search.oninput();
+assert.equal(panel.all().find(e => e.tag === 'input'), search);
+assert.deepEqual(titles().sort(), [piers.songi.name, piers.nak.name].sort());
+assert.ok(pageButton('이전').disabled && pageButton('다음').disabled);
+button('검색 초기화')();
 button('다음 미방문 섬으로')();
 assert.equal(selected()[0], 'wando');
 assert.ok(piers[selected()[1]].island);
 assert.equal(book('visitor').current().plan, null);
+// The road transfer and the waiting hall are separate stops. A saved
+// trip can resume at either, without making the whole strip boardable.
+for (const point of [{ lat: 33.470367, lon: 126.930074 }, { lat: 33.472708, lon: 126.935001 }]) {
+  assert.deepEqual(nearest(point), { id: 'seong', metres: 0 });
+  assert.deepEqual(nearby(point)[0], { id: 'seong', metres: 0 });
+}
+assert.equal(nearest({ lat: 33.471538, lon: 126.932538 }), null);
+assert.ok(distance(piers.seong, { lat: 33.472708, lon: 126.935001 }) > 480);
+
+// Revisit Seongsan with a parcel for the hall, then walk outside both
+// meeting points before delivery. Guidance must not sail back to Udo or
+// replace the next leg to Jeju with the completed crossing.
+for (const from of ['udo', 'udo2']) {
+  actor = 'recipient-' + from;
+  pos = piers[from];
+  show({ intent: { from, to: 'jeju' } });
+  button('배송 맡기')();
+  await button('승선 후 빠른 이동 → 제주 성산항')();
+  show();
+  button('하선하고 방문 기록')();
+  const state = book(actor).current();
+  assert.deepEqual(state.plan, { stops: [from, 'seong', 'jeju'], index: 1 });
+  assert.equal(state.parcel.crossed, true);
+  pos = { lat: 33.471538, lon: 126.932538 };
+  const target = [];
+  show({ navigate: (...point) => target.push(point) });
+  const guide = button('도착지 길 안내');
+  actor = 'another citizen';
+  guide();
+  actor = 'recipient-' + from;
+  button('위치와 시간 새로고침')();
+  guide();
+  assert.equal(target.length, 0);
+  button('도착지 길 안내')();
+  assert.deepEqual(target, [[33.472708, 126.935001, piers.seong.name]]);
+  assert.deepEqual(book(actor).current(), state);
+  pos = piers.seong.hall;
+  show();
+  button('짐 전달하기')();
+  assert.ok(book(actor).current().deliveries[from + '/seong']);
+  await button('섬 안 빠른 이동 → 제주항')();
+  show();
+  button('하선하고 방문 기록')();
+  assert.deepEqual(book(actor).current().back.stops, ['jeju', 'seong', from]);
+}
+
+// Independent points on the two public approaches to ferry-seongsanpo,
+// not derived from piers. A return should bring the citizen back to the
+// building used on the way out, not to the old roadside meeting point.
+for (const [to, lon, lat] of [
+  ['udo', 126.934893, 33.472737],  // east entrance
+  ['udo2', 126.934178, 33.472731], // dome
+]) {
+  actor = 'seong-' + to;
+  pos = { lat, lon };
+  const start = stamps.length;
+  show({ intent: { from: 'seong', to } });
+  await button('승선 후 빠른 이동 → ' + piers[to].name)();
+  assert.equal(book(actor).current().trip.to, to);
+  show();
+  button('하선하고 방문 기록')();
+  button('온 길로 돌아가기 → 제주 성산항')();
+  await button('승선 후 빠른 이동 → 제주 성산항')();
+  assert.ok(distance(pos, { lat, lon }) < 80, 'return to the terminal forecourt');
+  show();
+  button('하선하고 방문 기록')();
+  assert.equal(book(actor).current().trip, null);
+  assert.deepEqual(stamps.slice(start).map(row => row[2]), ['seong', to]);
+}
 dispose();
+
+// The physical counter can stop service while the phone stays open.
+for (const [origin, route] of [['incheon', 'baengnyeong'], ['sammok', 'jangbong'], ['jangbong', 'jangbong']]) {
+  const l = lines.find(line => line.id === route);
+  const ports = [l.a, l.b].map((id, e) => ({ id, e, l, name: PORTS[id].name, quay: port.quay }));
+  const from = ports.find(p => p.id === origin);
+  let running = true, click;
+  const harbours = { ports, now: line => stateAt(line, line.shift + 10),
+    goes: p => p === from && running };
+  const nav = [], alerts = [];
+  liveBoard({ game: { ...game, harbours }, t: s => s, navigate: (...args) => nav.push(args),
+    notify: message => alerts.push(message) }, origin, () => {}, (_, go) => { click = go; }, () => true);
+  running = false;
+  click();
+  assert.equal(nav.length, 0, origin);
+  assert.deepEqual(alerts, ['운항 중지']);
+  running = true;
+  click();
+  const { lat, lon } = counterLocation(game, from);
+  assert.deepEqual(nav, [[lat, lon, '매표소 길 안내']]);
+  ports.find(p => p !== from).ok = false;
+  click();
+  assert.equal(nav.length, 1, 'the other pier has closed');
+}
+
 console.log('Island transfer, counter navigation and interruption checks passed');

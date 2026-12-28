@@ -23,9 +23,9 @@ import { pickerOf } from '../public/countryside/people/crews/orchards.js';
 import { laneOf } from '../public/countryside/people/crews/villages.js';
 import { gardenWork, yardWork } from '../public/countryside/people/crews/yards.js';
 import { OUTFITS, TONES } from '../public/countryside/people/dress.js';
-import { FIGURE_NAMES, shapeOf } from '../public/countryside/people/figures.js';
+import { FIGURES, FIGURE_NAMES, shapeOf } from '../public/countryside/people/figures.js';
 import { TASKS, TASK_NAMES, posesOf } from '../public/countryside/people/poses.js';
-import { CORNERS, FAR, LINES, placeOf, shapeAt, shapeTexels, shapes } from '../public/countryside/people/shapes.js';
+import { CORNERS, FAR, LINES, PER_ROW, placeOf, shapeAt, shapeTexels, shapes } from '../public/countryside/people/shapes.js';
 import { FINE, MOST, SEEN, choose, fill } from '../public/countryside/people/slots.js';
 import { ROLES, person } from '../public/countryside/people/tasks.js';
 import { FARAWAY, byKey, checkBodies, checkLooks, checkPoses, checkTools, checkWalks, farmsOf, feetOn, landOn, local, middle, pass, posed, visit, world } from './lib/country-people.mjs';
@@ -60,6 +60,38 @@ for (let d = 0; d < 365; d += 9) {
 }
 assert(out(schoolBus, '2027-04-14', 7.8) && !out(schoolBus, '2027-04-17', 7.8) && !out(schoolBus, '2027-08-04', 7.8) && !out(schoolBus, '2027-05-05', 7.8), 'no bus at weekends, in the holidays and on Children\'s Day');
 assert(out(diving, '2027-04-14', 12) > out(diving, '2027-07-14', 12) && out(diving, '2027-07-14', 12) > 0, 'fewer divers while conch is protected');
+for (const year of [2027, 2028]) {
+  for (const [date, share] of [['05-31', .6], ['06-01', .25], ['08-31', .25], ['09-01', .6]]) {
+    const when = year + '-' + date;
+    assert.equal(out(diving, when, 11), share, 'Jeju conch season on ' + when);
+  }
+}
+
+// All fixed-date rules use the same calendar in common and leap years.
+// Keep daylight stable here, and leave the real ordinal for cutting grass.
+const fixedSun = { rise: 6, set: 19 };
+for (const year of [2027, 2028]) {
+  const activity = (rule, date, hour) => rule(at(year + '-' + date, hour), fixedSun);
+  for (const [date, heat] of [['06-30', false], ['07-01', true], ['08-31', true], ['09-01', false]]) {
+    assert.equal(activity(working, date, 14), !heat);
+    assert.equal(activity(strolling, date, 14), !heat);
+    assert.equal(activity(resting, date, 12), heat ? 1 : 0);
+  }
+  for (const [date, winter] of [['02-28', true], ['03-01', false], ['11-20', false], ['11-21', true]]) {
+    assert.equal(activity(working, date, 8), !winter);
+    assert.equal(activity(strolling, date, 10), !winter);
+  }
+  for (const [date, share] of [['04-09', 0], ['04-10', .4], ['05-31', .4], ['06-01', 1],
+    ['09-10', 1], ['09-11', .4], ['10-25', .4], ['10-26', 0]]) {
+    assert.equal(activity(resting, date, 14), share);
+  }
+}
+assert.equal(working(at('2028-02-29', 8), fixedSun), false);
+assert.equal(strolling(at('2028-02-29', 10), fixedSun), false);
+const leapCut = at('2028-09-10', 10);
+assert.equal(leapCut.day, on(9, 10) + 1);
+assert.equal(tending(leapCut, fixedSun, leapCut.day), true);
+assert.equal(tending(leapCut, fixedSun, leapCut.day - 1), false);
 assert(at('2027-09-01', 9).chuseok === 14 && at('2027-10-10', 9).chuseok === 60);
 assert(!out((c, s) => tending(c, s, on(9, 1)), '2027-10-02', 10) && out((c, s) => tending(c, s, on(9, 1)), '2027-09-01', 10) && out((c, s) => tending(c, s, on(9, 1)), '2027-08-29', 10), 'the day of the family, or the Sunday before');
 
@@ -69,25 +101,36 @@ assert(MOST * CORNERS / 3 <= 9000 && CORNERS % (3 * FAR) === 0);
 for (const { figure, near, corners } of shapes()) {
   assert(corners.length % 3 === 0 && corners.length <= CORNERS / (near ? 1 : FAR), `${figure}: ${corners.length / 3} triangles`);
   for (const c of corners) assert([...c.p, ...c.n].every(Number.isFinite) && abs(hypot(...c.n) - 1) < 1e-6 && c.part >= 0 && c.part <= GROUND + .5 && c.colour < TONES, figure);
+  if (FIGURES[figure].bare) continue; // a ball, a cart
   const body = corners.filter(c => c.part < TOOL);
   const [lo, hi] = [min(...body.map(c => c.p[1])), max(...body.map(c => c.p[1]))];
   assert(abs(lo) < .035 && abs(hi - TALL) < .09, `${figure}: from ${lo.toFixed(2)} to ${hi.toFixed(2)} m`);
-  const limbs = body.filter(c => floor(c.part) !== 1 && c.colour !== 10).map(c => c.p[0]);
+  const limbs = body.filter(c => floor(c.part) !== 1 && c.colour !== 10 && c.colour !== 7).map(c => c.p[0]);
   assert(abs(min(...limbs) + max(...limbs)) < 1e-6, `${figure}: lopsided`);
 }
 {
   const { data, width, height } = shapeTexels();
-  assert(width * height * 4 === data.length && data.every(Number.isFinite) && data.byteLength < 9e5, `${data.byteLength} bytes`);
+  assert(width * height * 4 === data.length && data.every(Number.isFinite) && data.byteLength < 2.2e6, `${data.byteLength} bytes`);
   const texel = (x, y) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
   assert(Array.from({ length: CORNERS / FAR }, (_, i) => texel(i, 0)).flat().every(v => v === 0), 'the place that nobody takes is empty');
+  const expected = new Float32Array(width * LINES.outfits * 4);
   for (const { figure, near, corners } of shapes()) {
     const [pair, from] = shapeAt(figure, near);
+    corners.forEach((c, i) => {
+      const offset = (pair * 2 * width + from + i) * 4;
+      expected.set([...c.p, c.part], offset);
+      expected.set([...c.n, c.colour], offset + width * 4);
+    });
     const last = corners.length - 1;
     assert.deepEqual(texel(from + last, pair * 2), [...corners[last].p, corners[last].part].map(Math.fround), `${figure}: lies elsewhere in the texture`);
   }
+  assert(Buffer.from(data.buffer, 0, expected.byteLength).equals(Buffer.from(expected.buffer)), 'all near and far corners and empty slots match');
+  const next = shapeTexels().data;
+  assert.notEqual(next.buffer, data.buffer, 'visits have independent texture storage');
+  assert(Buffer.from(next.buffer).equals(Buffer.from(data.buffer)), 'reentry preserves the entire texture');
   const [x, y] = placeOf(TASK_NAMES.length - 1);
   assert(y === LINES.all - 1 && abs(data[(y * width + x) * 4 + 1] - posesOf(TASK_NAMES.at(-1))[0].pBend) < 1e-6, 'the last task is where the shader looks for it');
-  assert(OUTFITS * TONES <= width);
+  assert(Number.isInteger(PER_ROW) && LINES.tasks - LINES.outfits === Math.ceil(OUTFITS / PER_ROW) && PER_ROW * TONES === width, 'an outfit is broken at the end of a line');
 }
 
 // ---- poses, in the formulas of the shader ----
