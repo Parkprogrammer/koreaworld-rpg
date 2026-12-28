@@ -108,21 +108,21 @@ function reserve(pairs) {
   return { files, partial };
 }
 
-// An occupied cell covers several square kilometres. Once the loaded
-// tiles have yielded no usable calls, a direct ride needs both endpoints
-// in the remaining files of a single operator. Use the whole tile here:
+// An occupied cell covers several square kilometres. A direct ride needs both
+// endpoints within one operator. Combine confirmed calls in loaded
+// files with possible stops in remaining ones. Use the whole tile here:
 // even stops rounded onto an adjacent tile's boundary must remain eligible.
-export function canStillRide(files, first, a, b) {
-  let starts = 0, ends = 0;
+export function canStillRide(files, first, a, b, starts = 0, ends = 0, required = -1) {
   for (let i = first; i < files.length; i++) {
     const { key, region } = files[i];
+    const bit = 1 << REGIONS.indexOf(region);
+    if (!(required & bit)) continue;
     const split = key.indexOf('_');
     const x = Number(key.slice(0, split)) * TILE;
     const z = Number(key.slice(split + 1)) * TILE;
-    const bit = 1 << REGIONS.indexOf(region);
     if (inRange(a, x, z)) starts |= bit;
     if (inRange(b, x, z)) ends |= bit;
-    if (starts & ends) return true;
+    if (starts & ends & required) return true;
   }
   return false;
 }

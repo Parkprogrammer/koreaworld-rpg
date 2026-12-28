@@ -92,7 +92,7 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
   const left = leg(routes, tile.s.length);
   const right = next && leg(next.routes, tile.s.length);
   for (let i = 0; i < tile.s.length; i++) nearby(tile.s[i], a, b, next?.end, source, left, right, i);
-  let remaining = 10000;
+  let remaining = 10000, reached = 0;
   for (const row of tile.r) {
     if (!Array.isArray(row) || row.length !== 11 || !safe(row[0]) || !Array.isArray(row[10])) {
       throw Error('Invalid route record');
@@ -106,6 +106,12 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
         if (!integer(index, tile.s.length - 1)) throw Error('Unknown stop');
         const position = (part[0] + j - 2) << SHIFT;
         if (left.hits[index]) {
+          // A nearby stop with no route entry cannot complete a ride.
+          if (reached !== 3) {
+            const point = left.points[left.hits[index] - 1];
+            if (point.start <= WALK) reached |= 1;
+            if (point.end <= WALK) reached |= 2;
+          }
           route ??= service(left, region, row);
           route.positions.push(position | (left.hits[index] - 1));
         }
@@ -116,6 +122,7 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
       }
     }
   }
+  return reached;
 }
 
 // Different route IDs can produce the same option to the rider. Compare
