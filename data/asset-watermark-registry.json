@@ -15894,23 +15894,23 @@
     {
       "path": "models/heroes/cheongju-airport-terminal.glb",
       "watermarkId": "models/heroes/cheongju-airport-terminal.glb",
-      "sha256": "72b3203fd3e7c514fba3f07b50a51107afb6964d3fe26b10ae62d182bcef4ebb",
-      "bytes": 194636,
+      "sha256": "ecffa72cdf47efcab7dbe0d9127dc1dd869a43ae9408f71eb602980e6720c9c8",
+      "bytes": 474676,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 573,
-      "matchedBits": 547,
-      "matchRate": 0.954625,
-      "zScore": 21.7651,
-      "tris": 4144,
+      "geomBits": 1659,
+      "matchedBits": 1558,
+      "matchRate": 0.93912,
+      "zScore": 35.7714,
+      "tris": 10128,
       "quantTransforms": [
         {
           "s": [
-            0.005,
-            0.005,
-            0.005
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,
@@ -24032,40 +24032,40 @@
     {
       "path": "models/heroes/ferry-gangneung-port.glb",
       "watermarkId": "models/heroes/ferry-gangneung-port.glb",
-      "sha256": "8e47a195417cc3e0470ffd2d1dc5fedb72ad0486a1bb7f5f4f7dbd7e37d75a48",
-      "bytes": 116740,
+      "sha256": "4500d7400e4af750a0edf70b5791c253b83a5835060ab228c599680b73043aa8",
+      "bytes": 400040,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 393,
-      "matchedBits": 386,
-      "matchRate": 0.982188,
-      "zScore": 19.118,
-      "tris": 3254,
+      "geomBits": 953,
+      "matchedBits": 864,
+      "matchRate": 0.906611,
+      "zScore": 25.1047,
+      "tris": 8886,
       "quantTransforms": [
         {
           "s": [
-            0.000717184972685934,
-            0.000717184972685934,
-            0.000717184972685934
+            0.0007721182955636727,
+            0.0007721182955636727,
+            0.0007721182955636727
           ],
           "t": [
-            -5.700000762939453,
-            2.7050000429153442,
-            41.68819999694824
+            -5.699999809265137,
+            2.5349998474121094,
+            31.98625087738037
           ]
         },
         {
           "s": [
-            0.0008230841796122468,
-            0.0008230841796122468,
-            0.0008230841796122468
+            0.0007155064744559629,
+            0.0007155064744559629,
+            0.0007155064744559629
           ],
           "t": [
-            -6.629999160766602,
-            0.715437650680542,
-            40.01420021057129
+            -5.699999809265137,
+            3.0049999058246613,
+            33.58874988555908
           ]
         }
       ]
@@ -24305,17 +24305,17 @@
     {
       "path": "models/heroes/ferry-tongyeong-coastal.glb",
       "watermarkId": "models/heroes/ferry-tongyeong-coastal.glb",
-      "sha256": "45efb35b0e8774e6c98d74968a964558bd5f16fc74e80715c2263d9e423b780f",
-      "bytes": 137372,
+      "sha256": "2e32624fed196f7de1240e107277a08af266a7f11c810b18115ff719d3414923",
+      "bytes": 482688,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 526,
-      "matchedBits": 486,
-      "matchRate": 0.923954,
-      "zScore": 19.4465,
-      "tris": 3820,
+      "geomBits": 1308,
+      "matchedBits": 1245,
+      "matchRate": 0.951835,
+      "zScore": 32.6824,
+      "tris": 9628,
       "quantTransforms": [
         {
           "s": [
