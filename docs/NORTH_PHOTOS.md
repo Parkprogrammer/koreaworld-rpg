@@ -1171,6 +1171,27 @@ The [view down the lane](https://kkfonline.com/wp-content/uploads/2022/10/3598.j
 
 The [view from the east](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg) shows white piers between pierced grey screens. The [view between houses](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg) shows narrow side paths and rows of crops. In the game, pairs of plots share a rear wall and the side gates stand open. Wall heights, gate widths, perforation patterns and seasonal crops are estimates.
 
+<a id="songhak-ri"></a>
+
+### 송학리 농촌마을 / Songhak-ri Farm Village
+
+[송학리](https://www.openstreetmap.org/node/9367313772)와 [송학분기점](https://www.openstreetmap.org/node/11837883556) 사이의 도로 방향과 [건물 윤곽](https://www.openstreetmap.org/way/1274936116)은 © OpenStreetMap contributors, ODbL 자료를 사용했다. [2007년 5월 계곡 사진](https://commons.wikimedia.org/wiki/File:Songhak-ri.jpg)에서 강가 경작지와 산의 관계를 살폈다.
+
+- Sentinel-2 L2A 자연색 영상 [2025년 5월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EN/2025/5/S2C_52TEN_20250511_0_L2A/TCI.tif), [2025년 9월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EN/2025/9/S2C_52TEN_20250918_0_L2A/TCI.tif), [2026년 8월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EN/2026/8/S2B_52TEN_20260809_0_L2A/TCI.tif)과 대조했다. 해상도는 10m다. 네 줄의 주택 구역에 길게 이어지는 붉은색을 참고했다. 게임에서 골라낸 24동, 24동, 23동, 22동은 지도에 그려진 건물 수다. 세대 수는 알 수 없다.
+- [회령시 창효리 사진 모음](https://www.ccietv.com/index.php?a=show&c=index&catid=33&id=17234&m=content), [창효리 국문 보도](https://www.dailynk.com/20221123-2/)와 [창태리 기사에 실린 사진](https://www.rfa.org/korean/in_focus/food_international_org/houseconstruction-04152024090254.html)을 참고했다. 맞배지붕, 흰 처마와 모서리, 환기창, 현관 차양과 굴뚝은 회령 지역 사례를 응용한 창작이다. 지붕 한 채의 모양이나 색, 건축 연도는 위성사진으로 판별하기 어렵다.
+
+The lane and footprints follow OpenStreetMap. The May 2007 photograph records the valley. The 10 m Sentinel images indicate a band of red along four rows of buildings. The 93 outlines count buildings in the game map. Occupancy is unknown. Gables, white trim, vents, door hoods and stacks are interpretations based on other houses in the Hoeryong area, including Changhyo-ri. The photographs and satellite imagery were used for reference only.
+
+Contains modified Copernicus Sentinel data (2025 and 2026).
+
+[창효리의 흰 기둥과 회색 기단](https://www.ccietv.com/uploadfile/2022/1116/20221116052815519.jpg), [맞배지붕 앞의 낮은 담](https://www.ccietv.com/uploadfile/2022/1116/20221116052853224.jpg)을 보고 격자 모양과 색을 정했다. 송학리의 담 위치는 추정했다. 게임 지도에서 도로가 가까운 열 곳은 비워 두고, 나머지 83곳은 현관 앞에 폭 2.34m의 출입구를 뒀다.
+
+The perforated apricot blocks, painted posts and cement footings draw on the two Changhyo-ri photographs above. The 83 yards, three courses of openings and gate widths are artistic choices fitted to the mapped houses and lane clearances.
+
+라진에서 찍은 [caitriana의 텃밭 사진](https://commons.wikimedia.org/wiki/File:Vegetable_garden_(30179692773).jpg)에서 잎이 포개진 모습과 포기 간격, 흙과 잎의 대비를 참고했다. [FAO와 WFP의 2008년 조사](https://www.fao.org/4/ai475e/ai475e00.htm)에는 농촌 가정에서 집과 가까운 텃밭에 배추와 콩을 길렀다는 기록이 나온다. 이랑의 위치와 개수, 포장재, 작물의 계절 표현은 송학리 지형에 맞춰 그렸다.
+
+A [photograph by caitriana in Rajin](https://www.flickr.com/photos/93221896@N00/30179692773) shows overlapping leaves in rows against dark soil. The 2008 FAO/WFP survey records cabbage and beans among the crops in household gardens. The positions and shapes of the beds, the paved paths and the seasonal growth cycle are interpretations for Songhak-ri. No photographic pixels are included in the game.
+
 <a id="jungphyong-village"></a>
 
 ### 중평 농장마을 / Jungphyong Farm Village
