@@ -3227,9 +3227,21 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     setMark(m, nx.spot);
     // City coverage is discontinuous. Allow road detours through unclassified
     // ground, bounded by the distance via the player from origin to target.
-    discoveryLeg = { city: core.current, x, z, budget: nx.d * 1.25 + 1000, tp: G?.st?.tpFrom };
+    const budget = nx.d * 1.25 + 1000;
+    discoveryLeg = { city: core.current, x, z, budget, driveBudget: Math.min(budget + 10000, nx.d * 2 + 5000), tp: G?.st?.tpFrom };
     if (!quiet) toast?.(`🧭 다음 발견 ${nx.spot.name} ${fmtD(nx.d)}, 지도에 표시 (차에서 Z: 자동 주행)`);
     return nx;
+  }
+  // A winding road can go well outside the usual corridor. Extend it only
+  // while the car is guided to this exact pin. Never request a route here.
+  function beyondLeg(leg, x, z) {
+    const via = Math.hypot(x - leg.x, z - leg.z) + Math.hypot(x - markD.x, z - markD.z);
+    if (via <= leg.budget) return false;
+    if (G?.st?.mode !== 'drive' || via > leg.driveBudget) return true;
+    const ap = trafficNow()?.apm?.AP;
+    if (ap?.on) return ap.dest?.[0] !== markD.x || ap.dest?.[1] !== markD.z;
+    const m = map(), goal = m?.phoneGoal;
+    return goal?.x !== markD.x || goal.z !== markD.z || !m.street?.(goal);
   }
 
   const strike = (list, got) => list.map(s => (got[s.id] ? `<s>${KIND_ICON[s.kind] || '📍'} ${s.name}</s>` : `${KIND_ICON[s.kind] || '📍'} ${s.name}`));
@@ -3387,8 +3399,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       const leg = discoveryLeg;
       if (map()?.dest !== markD || (c && c !== leg.city)) unmark();
       else if (!c) {
-        if (G?.st?.tpFrom !== leg.tp || x*x + z*z < SEOUL_R ** 2 ||
-            Math.hypot(x - leg.x, z - leg.z) + Math.hypot(x - markD.x, z - markD.z) > leg.budget) unmark();
+        if (G?.st?.tpFrom !== leg.tp || x * x + z * z < SEOUL_R ** 2 || beyondLeg(leg, x, z)) unmark();
       } else if (ev.found.some(hitMark) || ev.foodFound.some(hitMark)) mark(x, z, true);
       else leg.tp = G?.st?.tpFrom;
     }

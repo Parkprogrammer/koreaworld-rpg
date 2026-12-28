@@ -75,3 +75,54 @@ test('an unrelated city, a distant exit, a teleport in a gap or returning to Seo
     assert.equal(run.G.map.dest, run.prev);
   }
 });
+
+// Mid-drive points sampled every 10 m from street-route-worker (atlas + SKRR,
+// mode drive). The last pair is the widest detour before reaching the spot.
+const drives = [
+  [101129, 278607, '사천우천리도요지', 97978, 275911],
+  [69016, 137452, '옥천 석탄리 고인돌', 74330, 143240],
+  [165719, 210738, '청도범곡리지석묘군', 157400, 222541],
+];
+function drive(row) {
+  const [x, z, name, u, v] = row, trip = start(x, z, name);
+  const { G, pin, cd } = trip;
+  G.st = { mode: 'drive' };
+  const AP = { on: true, dest: [pin.x, pin.z] };
+  G.traffic = () => ({ apm: { AP } });
+  return { ...trip, AP, detour: () => cd.tick(u, v) };
+}
+
+test('mountain and coastal detours keep a matching active route through discovery', () => {
+  for (const row of drives) for (const phone of [false, true]) {
+    const { G, AP, pin, spot, cd, at, detour } = drive(row);
+    if (phone) {
+      AP.on = false;
+      const goal = G.map.phoneGoal = { x: pin.x, z: pin.z };
+      G.map.street = p => p === goal ? { rev: 1 } : null;
+    }
+    detour();
+    assert.equal(cd.current, null);
+    assert.equal(G.map.dest, pin);
+    assert.ok(at(1).found.includes(spot));
+  }
+});
+
+test('a detour exception needs active guidance and cannot bypass other release conditions', () => {
+  for (const change of [
+    ({ AP }) => { AP.on = false; },
+    ({ AP }) => { AP.dest = null; },
+    ({ AP }) => { AP.dest[0] += 10; },
+    ({ G, pin, AP }) => { AP.on = false; G.map.phoneGoal = pin; G.map.street = () => null; },
+    ({ G }) => { G.st.mode = 'walk'; },
+    ({ G }) => { G.st.tpFrom = [0, 0, performance.now(), 'search']; },
+  ]) {
+    const trip = drive(drives[0]);
+    change(trip);
+    trip.detour();
+    assert.equal(trip.G.map.dest, trip.prev);
+  }
+  const { G, cd, prev } = drive(drives[0]);
+  cd.tick(-200000, 200000);
+  assert.equal(cd.current, null);
+  assert.equal(G.map.dest, prev);
+});
