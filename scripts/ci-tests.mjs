@@ -880,6 +880,10 @@ const owners = [
   [/^(?:scripts\/regional-landmarks\/(?:floors\/.+\.mjs|bespoke\/.+\.json)|tests\/landmark-floors\.mjs)$/, ['landmark-floors', 'bespoke-landmarks']],
   [/^scripts\/(?:regional-landmarks\/(?:bespoke\/[^/]+\.json|register-bespoke\.mjs)|lib\/(?:bespoke-sites|lawn-nodes)\.mjs)$/, ['bespoke-terraces']],
   [/^(?:public\/models\/heroes\/[^/]+\.glb|scripts\/regional-landmarks\/reusable\/[^/]+\.json)$/, ['leveled-landmarks']],
+  // Box yaw is absolute. Compare each corner with its GLB before a rotated
+  // terrace reaches a public walk, and try both ends of the suspension bridge.
+  [/^(?:scripts\/regional-landmarks\/gangwon\/.+\.(?:json|mjs)|public\/models\/heroes\/(?:cablecar-chuncheon-samaksan|wonju-sogeumsan-bridge)\.glb)$/, ['gangwon-landmarks']],
+  [/^(?:scripts\/(?:gen-wonju-sogeumsan-bridge\.mjs|regional-landmarks\/gangwon\/wonju\.json)|public\/models\/heroes\/wonju-sogeumsan-bridge\.glb)$/, ['suncheon-wonju-landmarks']],
   [/^contributions\/assets\/[^/]+\.json$/, ['community-oss']],
   [/^scripts\/regional-landmarks\/(?:everland\/|bespoke\/(?:everland|caribbean-bay)-)/, ['everland-attractions','everland-rides','everland-tours','safari-animals']],
   [/^public\/rides\//, ['everland-rides','everland-tours']],
