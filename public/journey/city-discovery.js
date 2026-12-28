@@ -3817,15 +3817,21 @@ body.photo-mode #view-hint{display:none}`;
     m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawTourRoute(st); } catch {} return r; };
   }
   // Load only on explicit request or a saved journey.
-  let regionalPass, opening;
+  let regionalPass, opening, passController;
   const englishPass = () => document.documentElement?.lang === 'en';
   function loadPass() {
-    if (!opening) opening = import('./regional-pass/index.js').then(async module => {
-      const api = await module.connect({ saved:core.saved, save, map, toXZ, toast, position:()=>G?.st?.pos, english:englishPass });
+    if (opening) return opening;
+    passController = new AbortController();
+    const { signal } = passController;
+    opening = import('./regional-pass/index.js').then(async module => {
+      if (signal.aborted) return;
+      const api = await module.connect({ signal, saved:core.saved, save, map, toXZ, toast, position:()=>G?.st?.pos, english:englishPass });
+      if (signal.aborted) return;
       if (tour.saved.active && api.active) api.stop();
       regionalPass = api;
       return api;
     }).catch(() => {
+      if (signal.aborted) return;
       opening = null;
       toast?.(englishPass() ? 'Could not load journeys' : '여행을 불러오지 못했어요');
     });
@@ -4658,10 +4664,14 @@ body.photo-mode #view-hint{display:none}`;
   // mode: 'merge' 합치기(잃는 것 없음) | 'replace' 덮어쓰기. 돌려줌 { ok, msg, sum, dropped }
   // Prepare the exact JSON that will be resumed next session. Do not mutate
   // a running activity, the map or the tour until the single write succeeds.
-  function prepareImport(next, now) {
+  function prepareImport(next, now, mode) {
     const draft = JSON.parse(JSON.stringify(core.saved));
     applyInPlace(draft, next);
+    // Only one guide may own navigation. Keep a local regional journey
+    // when merging a backup following a city tour elsewhere.
+    if (mode === 'merge' && core.saved.passTrip && !tour.active) draft.tour.active = null;
     createTourCore(tour.tours, draft);
+    if (draft.tour.active) delete draft.passTrip;
     const gifts = createSouvenirs(draft);
     for (const id of Object.keys(draft.cities)) gifts.grant(id, now);
     makeShelf(draft).sync(true, now);
@@ -4684,21 +4694,27 @@ body.photo-mode #view-hint{display:none}`;
     const now = Date.now();
     let draft;
     try {
-      draft = prepareImport(next, now);
+      draft = prepareImport(next, now, mode);
       localStorage.setItem(STORE_KEY, JSON.stringify(draft));
     } catch {
       return { ok: false, msg: '❌ 저장 실패. 남은 공간과 권한을 확인하세요' };
     }
+    // Invalidate pending catalogue reads only after storage has committed.
+    // The old pass also holds cached sets for stamps and bookmarks.
+    passController?.abort();
+    passController = opening = regionalPass = null;
     const hadTourDestination = tourD && map()?.dest === tourD;
     // Applying only the imported fields keeps omitted legacy activity maps
     // and their nested references alive. Shelf stamps are local and additive.
     applyInPlace(core.saved, { ...next, tour: draft.tour, souv: draft.souv, week: draft.week });
+    if (!draft.passTrip) delete core.saved.passTrip;
     Object.assign(shelf.saved, draft.shelf);
     tour.restore();
     tourSelection = null;
     weekly.sync(now);
     // Refresh or release a tour hidden under another activity, too.
     tourDest(hadTourDestination || !map()?.dest);
+    if (core.saved.passTrip && !tour.active) loadPass();
     const sum = saveSummary(core.saved);
     // 두 틀을 따로(겹친 틀은 영어 화면에서 로마자로 바뀜)
     const msg = mode === 'replace' ? `📥 여정을 덮어썼어요: 도시 ${sum.cities}곳, 발견 ${sum.spots}곳, 맛 지도 ${sum.food}곳, 철도 역 ${sum.rail}곳` : `📥 여정을 합쳤어요: 도시 ${sum.cities}곳, 발견 ${sum.spots}곳, 맛 지도 ${sum.food}곳, 철도 역 ${sum.rail}곳`;
