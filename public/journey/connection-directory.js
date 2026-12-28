@@ -58,13 +58,13 @@ function routeCard(item,dialog,options,{pair,routes,reverse},filters,kinds) {
   render(routes);
 }
 
-function renderArea(root,dialog,options,data,pinned,touring) {
-  const kinds = touring ? tourCategories : categories;
+function renderArea(root,dialog,options,data,pinned,touring,signKinds) {
+  const kinds = signKinds ?? (touring ? tourCategories : categories);
   const form = element('form',root,null,'md-filters');
   form.onsubmit = e=>e.preventDefault();
   const query = element('input',form,null,'md-search');
   query.type = 'search';
-  const hint = pinned ? '목적지, 정류장 또는 노선 번호' : '역, 터미널, 정류장 또는 목적지';
+  const hint = signKinds ? '읍면 이름, 간판, 정류장 또는 노선 번호' : pinned ? '목적지, 정류장 또는 노선 번호' : '역, 터미널, 정류장 또는 목적지';
   query.placeholder = tr(hint);
   label(query,hint);
   const hub = select(form,[['',tr('모든 환승 유형')],...Object.entries(hubTypes)
@@ -77,7 +77,9 @@ function renderArea(root,dialog,options,data,pinned,touring) {
   const currentDay = ()=>String(serviceDay(window.__game?.weekday ?? tableWeekday()));
   day.value = currentDay();
   const both = checkbox(form,tr('왕복 노선만'));
-  const exact = checkbox(form,tr('정류장 순서 추정 노선 제외'));
+  // All township links already require a verified stop order.
+  const exact = checkbox(form,tr(signKinds ? '운행 횟수와 시각이 확인된 노선만' : '정류장 순서 추정 노선 제외'));
+  if (signKinds) category.style.gridColumn = direction.style.gridColumn = '1 / -1';
   if (touring) exact.checked = exact.defaultChecked = exact.disabled = true;
   button(form,tr('검색 초기화'),()=>{ form.reset(); day.value=currentDay(); reviseHubs(); });
   const nav = element('div',root,null,'md-bar');
@@ -93,7 +95,7 @@ function renderArea(root,dialog,options,data,pinned,touring) {
   let page, matches, filters;
   function refresh() {
     filters = {query:query.value,hub:hub.value,terminal:terminal.value,category:category.value,
-      back:Number(direction.value),day:Number(day.value),both:both.checked,exact:exact.checked};
+      back:Number(direction.value),day:Number(day.value),both:both.checked,exact:signKinds ? true : exact.checked,timed:!!signKinds && exact.checked};
     matches = filterConnections(data.pairs,filters);
     if (pinned) {
       const walk = row=>row.routes[0].first + row.routes[0].last;
@@ -213,7 +215,7 @@ export function openBusDirectory(options,onward) {
     if (township) {
       try {
         const { showTownship } = await import('./township-bus.js');
-        if (!signal.aborted) showTownship({root,dialog,status,signal,area,credit,display,options,routeCard});
+        if (!signal.aborted) showTownship({root,dialog,status,signal,area,credit,display,options,renderArea});
       } catch {
         if (!signal.aborted) unavailable();
       }

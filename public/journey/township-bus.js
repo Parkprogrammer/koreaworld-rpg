@@ -1,6 +1,5 @@
-import { tableWeekday } from '../lib/kr-holidays.js';
-import { connections, filterConnections, hubTypes, serviceDay } from './connection-core.js';
-import { element, button, select, checkbox, tr } from './directory-controls.js';
+import { connections, hubTypes } from './connection-core.js';
+import { element, button, select, tr } from './directory-controls.js';
 import { provinceLoader } from './heritage-directory-core.js';
 import { townshipHubs } from './township-index.js';
 
@@ -16,54 +15,6 @@ export function readTownship(data,area,hub,position,display) {
     throw Error('Unexpected township connections');
   }
   return connections(data,area,position,display,signKinds);
-}
-
-function showTrips(parent,data,context) {
-  const {dialog,options,routeCard} = context;
-  const form = element('form',parent,null,'md-filters');
-  form.onsubmit = e=>e.preventDefault();
-  const query = element('input',form,null,'md-search');
-  query.type = 'search';
-  query.placeholder = tr('읍면 이름, 간판, 정류장 또는 노선 번호');
-  query.setAttribute('aria-label',query.placeholder);
-  const available = new Set(data.pairs.map(p=>p.site.type));
-  const category = select(form,[['',tr('모든 목적지')],...[...available].map(k=>[k,tr(signKinds[k])])]);
-  const direction = select(form,[[0,tr('환승 지점에서 출발')],[1,tr('환승 지점으로 복귀')]]);
-  category.style.gridColumn = direction.style.gridColumn = '1 / -1';
-  const day = select(form,[[1,tr('평일')],[2,tr('토요일')],[4,tr('일요일과 공휴일')]]);
-  const today = ()=>String(serviceDay(window.__game?.weekday ?? tableWeekday()));
-  day.value = today();
-  const both = checkbox(form,tr('왕복 노선만'));
-  const timed = checkbox(form,tr('운행 횟수와 시각이 확인된 노선만'));
-  button(form,tr('검색 초기화'),()=>{ form.reset(); day.value=today(); refresh(); });
-  const nav = element('div',parent,null,'md-bar');
-  const prev = button(nav,tr('이전'),()=>{ page--; draw(); });
-  const count = element('output',nav);
-  count.setAttribute('aria-live','polite');
-  const next = button(nav,tr('다음'),()=>{ page++; draw(); });
-  const list = element('div',parent);
-  let page, matches, filters;
-  function refresh() {
-    filters = {query:query.value,category:category.value,day:Number(day.value),
-      back:Number(direction.value),both:both.checked,timed:timed.checked,exact:true};
-    matches = filterConnections(data.pairs,filters);
-    page = 0;
-    draw();
-  }
-  function draw() {
-    list.replaceChildren();
-    const start = page*4;
-    prev.disabled = page===0;
-    next.disabled = start+4>=matches.length;
-    count.textContent = matches.length ? (start+1)+' - '+Math.min(start+4,matches.length)+' / '+matches.length : '0';
-    if (!matches.length) element('p',list,tr('조건에 맞는 버스가 없습니다.'));
-    for (const row of matches.slice(start,start+4)) {
-      routeCard(element('article',list),dialog,options,row,filters,signKinds);
-    }
-  }
-  query.oninput = refresh;
-  for (const control of [category,direction,day,both,timed]) control.onchange = refresh;
-  refresh();
 }
 
 export function showTownship(context) {
@@ -93,7 +44,7 @@ export function showTownship(context) {
     status.textContent = tr('버스 노선 불러오는 중');
     return load(id,data=>{
       const rows = readTownship(data,area,hubs[id][0],options.position,display);
-      showTrips(list,rows,context);
+      context.renderArea(list,context.dialog,options,rows,true,false,signKinds);
       status.hidden = true;
     },()=>{
       list.replaceChildren();
