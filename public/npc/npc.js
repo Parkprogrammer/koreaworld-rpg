@@ -188,7 +188,10 @@ export function createNpcManager(
       cls(tickerEl, 'show', 0);
     }
   }
+  // Outside Seoul public workers get a real public building as their workplace (npc/civic-work.js, fetched with the first provincial pool)
+  const civicWork = pool => { import('./civic-work.js').then(m => m.upgrade(pool, manifest.origin)).catch(() => {}); };
   const regCit = createRegionalCitizens({ hash: hashString, trait: npkTrait, T: () => T });
+  regCit.onPool = civicWork;
   let dens = null, sim = null, T, ui, rainShock = false, speedMult = 1, simClockH = null, socClk = 0, socAcc = 0, evAcc = 0, modeLbl = '', bubCd = 0, bubU = '', quietMode = true;
 
   let lastLow = false;
@@ -251,6 +254,7 @@ export function createNpcManager(
     const { directory } = await import('./national-citizens.js');
     const n = (await directory()).resolve(u, restOn);
     applyDay(n);
+    if (n) civicWork([n]);
     return n;
   }
   const bump = n => { unread = open ? 0 : min(99, unread + n); const b = D.getElementById(NID[1]); if (b && ui) b.textContent = fmtTpl(ui.rd.hud[+!!unread], [unread]); };
