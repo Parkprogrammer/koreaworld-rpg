@@ -206,6 +206,33 @@ test('starting a different trip or changing citizen during a reach invalidates t
   assert.equal(map.dest, prior);
 });
 
+test('previous action shown before a change of citizen or an interrupted trip', async t => {
+  cardStub(t);
+  for (const change of ['citizen','travel']) {
+    const { enter, press, kit, map, P, hands } = visit('gamcheon');
+    const tour = enter(), s = tour.stops[0];
+    kit.G.npc = { life: { n: { uuid: 'A' } } };
+    Object.assign(P, { x: s.x, z: s.z + .62 });
+    tour.step();
+    const offers = [];
+    tour.near(offers);
+    assert.equal(offers.length, 1);
+    if (change === 'citizen') kit.G.npc.life.n = { uuid: 'B' };
+    else interruptVisitors(kit.G.st);
+    const chosen = map.dest = { x: 123, z: 456 };
+    const pending = offers[0].run();
+    for (let i = 0; i < 240 && kit.G.st.seat; i++) kit.G.st.seat(1/60);
+    await pending;
+    assert.ok(!hands.busy);
+    assert.equal(tour.info().n, 0, change);
+    assert.equal(map.dest, chosen);
+    await press(tour, s);
+    assert.equal(tour.info().n, 1);
+    tour.dispose();
+    assert.equal(map.dest, chosen);
+  }
+});
+
 test('revisits offer directions without repeating a reward or its save', async t => {
   cardStub(t);
   const { enter, press, map, kit } = visit('gamcheon');
@@ -266,6 +293,31 @@ test('do not release a borrowed destination at an unplaced or covered post', asy
     assert.equal(map.dest, before);
     assert.equal(tour.info().n, 1);
     tour.dispose();
+  }
+});
+
+test('a phone destination leaves repeat guidance in the message until a walk is chosen', async t => {
+  cardStub(t);
+  for (const routed of [false, true]) {
+    const { enter, press, map, messages, kit } = visit('gamcheon');
+    const tour = enter(), post = tour.stops[0], done = t.mock.method(kit, 'done');
+    const goal = { x: 123, z: 456, name: '제주 성산항' };
+    // A journey can start directions on the phone without setting the red pin.
+    await press(tour, post, () => { map.phoneGoal = goal; });
+    assert.equal(map.dest, null, 'a new choice made during the reach wins');
+    const dest = map.dest = routed ? goal : null;
+    await press(tour, post);
+    assert.equal(done.mock.callCount(), 1);
+    assert.equal(map.dest, dest);
+    assert.equal(map.phoneGoal, goal);
+    assert.ok(messages.at(-1).includes(post.name));
+    assert.match(messages.at(-1), /하늘마루, 80 m/);
+    assert.doesNotMatch(messages.at(-1), /지도에 표시|XP/);
+    tour.start();
+    assert.equal(map.dest.label, '하늘마루');
+    tour.dispose();
+    assert.equal(map.phoneGoal, goal);
+    assert.equal(map.dest, dest);
   }
 });
 

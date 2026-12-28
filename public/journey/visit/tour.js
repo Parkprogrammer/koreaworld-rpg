@@ -34,8 +34,8 @@ export function createTour(kit, site, id) {
     busy = true;
     let hit = false;
     const current = visitor({ G: () => G }), byHand = !!G.hands?.do;
-    const map = G.map, previous = map?.dest;
-    const unchanged = () => G.map === map && map?.dest === previous;
+    const map = G.map, previous = map?.dest, phone = map?.phoneGoal;
+    const unchanged = () => G.map === map && map?.dest === previous && map?.phoneGoal === phone;
     const stamp = () => {
       // A supplied stand lets hands finish a blocked approach. Keep the
       // normal reach limit (.52 m + .75 m) and reject a different floor.
@@ -51,8 +51,11 @@ export function createTour(kit, site, id) {
       const st = tourState(stops, got());
       card(first && s.id);
       if (!first) {
-        const next = !previous && !st.done && unchanged() && guide();
-        if (next) directions(next);
+        // Phone directions can be active without owning the red map pin.
+        const ready = !st.done && unchanged() && (!previous || previous === phone);
+        const next = ready && (phone ? nextStop(stops, got(), P.x, P.z) : guide());
+        if (next && phone) kit.say(`🔖 ${s.name} (${st.n}/${st.of}), 다음 도장 ${next.stop.name}, ${Math.round(next.d / 10) * 10} m`);
+        else if (next) directions(next);
         else kit.say(`🔖 ${s.name} 도장은 이미 찍었어요 (${st.n}/${st.of})`);
         return;
       }
@@ -88,7 +91,17 @@ export function createTour(kit, site, id) {
   }
   return {
     id: 'tour', icon: '🔖', name: T.name, get hint() { const s = tourState(stops, got()); return `${s.n}/${s.of}`; }, get at() { return nextStop(stops, got(), P.x, P.z)?.stop || at; }, step, stops, press, start() { const n = guide(); card(); if (n) directions(n); else kit.say('🔖 도장을 모두 모았어요'); }, far: true,
-    near(out) { for (const s of stops) { if (s.y == null || Math.abs(P.y - s.y) > 1.2) continue; const d = kit.away(s); if (d < 3) out.push({ kind: 'visit', x: s.x, z: s.z, d, r: 3, low: kit.has(`${id}:${s.id}`) ? 1.2 : 0, icon: '🔖', label: '도장 찍기', run: () => press(s) }); } },
+    near(out) {
+      for (const s of stops) {
+        if (s.y == null || Math.abs(P.y - s.y) > 1.2) continue;
+        const d = kit.away(s);
+        if (!(d < 3)) continue;
+        // The last displayed prompt can outlive a character or a trip.
+        const current = visitor({ G: () => G });
+        out.push({ kind: 'visit', x: s.x, z: s.z, d, r: 3, low: kit.has(`${id}:${s.id}`) ? 1.2 : 0,
+          icon: '🔖', label: '도장 찍기', run: () => current() && press(s) });
+      }
+    },
     info: () => ({ ...tourState(stops, got()), placed: stops.filter(s => s.y != null).map(s => s.id) }), dispose() { closed = true; clear(); },
   };
 }
