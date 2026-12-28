@@ -107,3 +107,81 @@ assert.deepEqual(snapshot, warm.blocks, 'plans match after leaving the protected
 warm.layer.dispose();
 assert.deepEqual(collider.extra, [foreign]);
 console.log({ changedTownSamples: sites.length, stable, replaced });
+
+// Advance the game calendar without unloading the region. The same
+// shader bindings must survive the switch to the live date and back.
+const { setGameDay, gameDay } = await import('../public/lib/game-day.js');
+const { today } = await import('../public/nature/farmland.js');
+setGameDay('2092-01-01', true);
+const changing = await visit(edge, true);
+const field = changing.scene.userData.farms;
+assert.equal(field.day, 0);
+const shader = { uniforms:{}, vertexShader:'', fragmentShader:'' };
+changing.layer.meshes[0].material.onBeforeCompile(shader);
+const u = shader.uniforms, ripeness = u.uFrmRipe.value;
+assert.equal(u.uFrmLeaf.value, 0);
+assert.equal(u.uFrmHung.value, 1);
+const occupied = changing.blocks.get(key);
+changing.tick(x + 30);
+const queued = [...frames.keys()][0];
+assert.ok(queued);
+setGameDay('2092-04-16', true);
+changing.tick();
+assert(!frames.has(queued));
+draw();
+assert.equal(field.day, 106);
+assert.equal(u.uFrmBloom.value, 1);
+assert.equal(u.uFrmHung.value, 0);
+assert.equal(u.uFrmRipe.value, ripeness);
+setGameDay('2092-07-01', true);
+changing.tick();
+draw();
+assert.equal(field.day, 182);
+assert.equal(u.uFrmLeaf.value, 1);
+assert.equal(u.uFrmGreen.value, 1);
+assert.equal(u.uFrmBloom.value, 0);
+assert.equal(changing.blocks.get(key), occupied);
+assert.ok(occupied.replan);
+changing.tick(x + 3 * CELL);
+draw();
+assert.notEqual(changing.blocks.get(key), occupied);
+globalThis.__game.online = { hour: 8 };
+changing.tick();
+draw();
+assert.equal(field.day, today(Date.parse(gameDay())));
+globalThis.__game.online = null;
+changing.tick();
+draw();
+assert.equal(field.day, 182);
+assert.equal(changing.reads(), 1);
+changing.layer.dispose();
+setGameDay(null, true);
+assert.deepEqual(collider.extra, [foreign]);
+
+// Near the player the solid rack stays until they leave. Its load and
+// crew must still follow the season without a movement event.
+const { createHanging } = await import('../public/nature/hanging.js');
+const { createYardCrew } = await import('../public/nature/yard-crew.js');
+const { layBlock } = await import('../public/nature/farmland-plan.js');
+const yardScene = new THREE.Scene(), yardEnv = { THREE, H:() => 0 };
+const pieces = layBlock(2, 3, 'racks', { fish:0 }, .5, 364).map(p => ({ ...p, y:5, rise:p.l*.03 }));
+const row = pieces.find(p => p.h < 4.5 && p.count === 0);
+const yard = yardScene.userData.farms = {
+  day:364, near:new THREE.Vector3(),
+  blocks:new Map([['2,3', { farm:'racks', i:2, j:3, pieces }]]),
+};
+globalThis.__game.hour = 9.5;
+const hanging = createHanging(yardEnv, yardScene), crew = createYardCrew(yardEnv, yardScene);
+function shift(day) {
+  yard.day = day;
+  hanging.tick(row.x, row.z);
+  crew.tick(row.x, row.z);
+  return [hanging.stats.things, crew.stats.people];
+}
+const winter = shift(364), summer = shift(200);
+assert.ok(winter[0] > summer[0] && winter[1] > 0);
+assert.equal(summer[1], 0);
+assert.deepEqual(shift(364), winter);
+hanging.dispose();
+crew.dispose();
+assert.equal(yardScene.children.length, 0);

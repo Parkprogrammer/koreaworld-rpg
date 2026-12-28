@@ -6,6 +6,10 @@ export const version = 2;
 const fold = s => /^[가-힣0-9]+$/.test(s) ? s : s.normalize('NFC').toLowerCase().replace(/[\s'()-]/g,'');
 const integer = (n,min,max)=>Number.isInteger(n) && n>=min && n<=max;
 
+// The decoder and route cards look up type names directly. Keep the district-only
+// label out of Object.entries so regular filters do not scan every pair for it.
+Object.defineProperty(categories,'library',{value:'공공도서관'});
+
 export function nearestArea(areas,{x,z}) {
   let selected = areas[0][0], best = Infinity;
   for (const [id,,,centers] of areas) for (let i=0; i<centers.length; i+=2) {
@@ -16,6 +20,12 @@ export function nearestArea(areas,{x,z}) {
 }
 
 export const serviceDay = day => day===0 ? 4 : day===6 ? 2 : 1;
+
+// Additional destinations are confined to the optional tourism packs.
+export const tourCategories = {
+  village:'농어촌체험휴양마을', forest:'자연휴양림', touristinfo:'관광안내소',
+  attraction:'관광지', museum:'박물관', rail:'철도역',
+};
 
 // Only visible labels need romanization. No per-record getter closures,
 // nationwide caches or search keys for users just browsing a few cards.
@@ -71,8 +81,9 @@ export function connections(data,area,position,translate=identity) {
     p.distance = Math.hypot(position.x-p.x,position.z-p.z);
     return p;
   });
+  const destinations = data.tour===1 ? tourCategories : categories;
   const sites = data.sites.map(row=>{
-    if (!Object.hasOwn(categories,row[3])) throw Error('Unknown bus destination');
+    if (!Object.hasOwn(destinations,row[3])) throw Error('Unknown bus destination');
     const p = point(row,translate);
     p.type = row[3];
     return p;
@@ -80,6 +91,7 @@ export function connections(data,area,position,translate=identity) {
   const stops = data.stops.map(row=>point(row,translate));
   const lines = data.lines.map(([no,days,est])=>{
     if (!no || typeof no!=='string' || !integer(days,1,7) || !integer(est,0,7)) throw Error('Invalid bus line');
+    if (data.tour===1 && (est & 1)) throw Error('Unverified tourism stop sequence');
     const line = new LocalName(no,translate);
     line.no = no;
     line.days = days;
