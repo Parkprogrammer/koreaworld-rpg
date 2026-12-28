@@ -880,6 +880,13 @@ Search **Posang Farm Track, Manpo** and walk between the rows of greens. Follow 
 Search **Manpo Riverside Village** to start on the terrace across from Boldung Island. Look for glazed balconies on the middle block and a tall stair window under the split roof. Follow the steps through the fields to a row of mint roofs by the river road. A paved path links each of the eight gates to the sidewalk. In autumn, look over the patterned walls for corn drying on the sheds.
 
 [강 건너에서 본 주택과 수확철 풍경 / River views and harvest photographs](NORTH_PHOTOS.md#manpo-river-homes)
+### 해주 태봉각 / Taebong Pavilion, Haeju
+
+**해주 태봉각**을 검색하면 부용당에서 이어지는 길에 선다. 돌바닥으로 올라가서 나무 난간 안쪽을 보면 거북이 등에 비석이 서 있다. 비석 양쪽으로 걸어가며 두 겹 처마 밑에 겹쳐진 공포와 비석 위의 두 용을 살펴볼 수 있다.
+
+Search for **Taebong Pavilion, Haeju** on the path from Puyong. Step onto the stone paving and look over the rail to see the turtle carrying the stele. Walk through the side bays to see the brackets under the double eaves and the pair of dragons above the stone.
+
+[치수와 사진 / Dimensions and photographs](NORTH_PHOTOS.md#taebong-pavilion)
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
 

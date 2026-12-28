@@ -1039,6 +1039,18 @@ The Manpo photographs inform the cart, clothing and resting ox. The example from
 The construction view and the photograph across Boldung Island show the three-storey terrace, paired balconies, stepped roofline and lower gables. The painted walls, ladders and corn drying on smaller roofs are regional details from the harvest series. The red writing on the white wall is illegible in the photograph. The game uses the city name. Bright clusters in the 10 m Sentinel-2 imagery suggest an alignment for the upper row. The exact site, dimensions, backs, number and positions of lower houses, field boundaries and stairs are estimates. The game uses original meshes and procedural finishes.
 
 Contains modified Copernicus Sentinel data (2023 to 2026).
+<a id="taebong-pavilion"></a>
+
+### 해주 태봉각 / Taebong Pavilion, Haeju
+
+- [한국민족문화대백과사전 태봉각](https://encykorea.aks.ac.kr/Article/E0070827)에 실린 정면 3칸 9.15m, 옆면 2칸 4.19m, 비 높이 2.96m를 기준으로 만들었다. [정면](https://www.flickr.com/photos/kernbeisser/8534098085/), [옆면](https://www.flickr.com/photos/kernbeisser/8534097749/), [안내판](https://www.flickr.com/photos/kernbeisser/8535205886/)을 보고 기둥과 주춧돌, 겹처마 단청, 붉은 난간과 거북 받침을 그렸다. 현판은 오른쪽부터 泰峯閣으로 썼다. 난간 간격과 색, 돌에 새긴 용과 거북의 세부 모양은 추정했다. 비문과 안내문은 글자의 배치만 표현했다.
+- [태봉각 위치](https://www.openstreetmap.org/node/6813636348)와 [공원 경계](https://www.openstreetmap.org/way/1024098223), [부용당](https://www.openstreetmap.org/way/1024098229)을 기준으로 길을 잡았다. 지도에 그려진 건물은 유지하고 공원과 겹친 추정 주택 여섯 채를 비웠다. 10m 위성 영상에서는 녹지가 이어지는 방향만 확인했다.
+
+The [Academy of Korean Studies](https://encykorea.aks.ac.kr/Article/E0070827) gives three bays across 9.15 m, two bays deep over 4.19 m and a stele height of 2.96 m. The [front](https://www.flickr.com/photos/kernbeisser/8534098085/), [side](https://www.flickr.com/photos/kernbeisser/8534097749/) and [sign](https://www.flickr.com/photos/kernbeisser/8535205886/) show the stone footings, painted brackets, double eaves, railing and turtle base. The plaque reads 泰峯閣 from right to left. Rail spacing, paint and fine carvings are estimates. Marks on the tablet and information board suggest the layout of the text.
+
+The approach follows the [site](https://www.openstreetmap.org/node/6813636348), [park](https://www.openstreetmap.org/way/1024098223) and [Puyong](https://www.openstreetmap.org/way/1024098229). Six inferred houses intersected the park. All mapped buildings remain. The satellite scenes only establish the broad green corridor.
+
+Copernicus Sentinel-2 L2A, 10 m, 2025-09-21 `S2C_51SYC_20250921_0_L2A` and 2026-09-16 `S2C_51SYC_20260916_0_L2A`.
 
 <a id="rajin-shore-homes"></a>
 
