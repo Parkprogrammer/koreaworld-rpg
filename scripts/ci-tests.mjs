@@ -269,6 +269,14 @@ const shared = new Map(Object.entries({
   'public/i18n/keep-ko.json': ['who-deck'], // place names in public/who come from the romaniser (build-who-deck.mjs)
   'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names', 'who-deck'],
   'public/journey/city-discovery.js': ['city-discovery', 'journey-visit', 'city-tour', 'regional-pass'],
+  'public/journey/regional-pass/relay/sheet.js': ['relay-runtime', 'relay-areas', 'relay-transfer'],
+  'public/journey/regional-pass/relay/packs.js': ['relay-runtime', 'relay-data', 'relay-transfer'],
+  'public/journey/regional-pass/relay/directory.js': ['relay-data', 'relay-data-rules', 'relay-runtime'],
+  'public/journey/regional-pass/relay/areas.js': ['relay-areas'],
+  'public/journey/regional-pass/relay/dispatch.js': ['relay-dispatch', 'relay-dispatch-scale'],
+  'public/journey/regional-pass/access/sheet.js': ['access-detour','access-near'],
+  'public/journey/regional-pass/access/near.js': ['access-near','access-data'],
+  'public/journey/regional-pass/access/packs.js': ['access-detour','access-data','access-data-rules'],
   'public/journey/regional-pass/index.js': ['regional-pass', 'city-tour', 'regional-pass-circuit'],
   'public/journey/regional-pass/plan-sheet.js': ['regional-pass-circuit', 'regional-pass-market-itinerary'],
   'public/journey/regional-pass/browse.js': ['regional-pass-planner'],
@@ -339,6 +347,12 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^scripts\/atlas-poi(?:-quality)?\/|^public\/data\/kr-dong-points\.json$/, ['atlas-poi-quality']],
+  [/^public\/data\/atlas-poi\/|^public\/ui\/atlas-sheets\.js$/, ['atlas-poi-data']],
+  [/^scripts\/atlas-poi\//, ['atlas-poi-source', 'atlas-poi-data']],
+  [/^public\/ui\/(?:atlas-local|regional-labels)\.js$/, ['atlas-local', 'atlas-poi-data']],
+  [/^public\/app-ext\/regional-atlas\.js$|^src\/regional-worker\.js$/, ['atlas-runtime', 'atlas-runtime-worker', 'regional-atlas']],
+  [/^scripts\/atlas-audit(?:\/|\.mjs$)/, ['atlas-audit', 'atlas-poi-data']],
   // The coast worker loads the models through assemble.js, beyond the direct imports of coast-live.
   [/^public\/(?:props-ext\/(?:site-kit|busan-places|east-places|east-beaches)|nature\/lake-woods)\.js$/, ['east-beaches']],
   [/^public\/app-ext\/(?:coast-pines|shore-edits|korea-stream)\.js$/, ['coast-pines']],
@@ -483,6 +497,7 @@ const owners = [
   [/^(?:public\/(?:data\/regional-roundabouts\.bin|structs\/roundabouts\/.+\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:build-regional-roundabouts|lib\/roundabouts\/.+)\.mjs)$/, ['regional-roundabouts']],
   [/^(?:public\/(?:data\/safety-zones\/.+|structs\/safety-zones\/.+\.js)|scripts\/(?:build-safety-zones|lib\/(?:safety-zones|roundabouts)\/.+)\.mjs)$/, ['safety-zones']],
   // Surveyed signals outside Seoul: the survey reading, the fit to the street graph, cars at the lights.
+  [/^(?:public\/(?:data\/road-signs\/.+|props-ext\/(?:road-signs\/.+|route-shields|sign-plates)\.js)|scripts\/(?:bake-road-signs|lib\/road-signs\/.+)\.mjs)$/, ['road-signs-bake', 'road-signs-live']],
   [/^(?:public\/(?:data\/regional-signals\/.+|traffic-ext\/(?:signal-survey\/.+|signal-plan|regional)\.js)|scripts\/(?:build-regional-signals|audit-regional-signals|lib\/regional-signals\/.+)\.mjs|tests\/helpers\/regional-city\.mjs|src\/traffic\/signals\.js)$/, ['regional-signals-bake', 'regional-signals-fit', 'regional-signals-drive']],
   // Measured pavements outside Seoul: tied to the bytes of these roads, laid by the worker, read by people and props.
   [/^(?:public\/(?:data\/regional-footways\/.+|structs\/(?:footways\/.+|road-structs|sidewalk-corners|pavement)\.js|korea\/r_-?\d+_-?\d+\.bin)|src\/(?:chunk-worker|track-index)\.js|scripts\/(?:build-regional-footways|lib\/regional-footways\/.+)\.mjs)$/, ['regional-footways', 'footway-layer']],
@@ -573,6 +588,8 @@ const owners = [
   [/^public\/(?:npc\/(?:sirens|dread|greet-back)|life\/greet)\.js$/, ['citizen-answers']],
   // 플레이어의 근무: 직업표와 메뉴, 신고, 체포, 노선, 활주로 접근
   [/^public\/(?:jobs\/.*|quests\/(?:shift|quests)|traffic-ext\/(?:emergency-crew|subdue|dispatch)|life\/carried|airports\/(?:layout|service|sites)|metro\/metro-rail|data\/(?:phone|world-static))\.js(?:on)?$/, ['player-duty']],
+  // 근무마다의 보수: 실제 임금, 걸리는 시간, 경력 순서
+  [/^public\/(?:jobs\/.*|quests\/shift|life\/own-rules|lib\/kr-(?:paycheck|life-economy)|carjack\/carjack)\.js$/, ['job-pay']],
   // 예비군 훈련장: 접수장과 심폐소생술 실습
   [/^public\/visit\/reserve\/(?:index|day|sites)\.js$/, ['reserve-day']],
   [/^public\/(?:visit\/reserve\/(?:regions\/[\w-]+|grounds\/[a-z]+|miles-(?:rules|squad)|sites)\.js|data\/korea-atlas\.json)$/, ['reserve-regions']],
@@ -654,6 +671,10 @@ const owners = [
   [/^(?:public\/(?:places\/(?:express-terminal(?:-\w+)?|sites|shapes)|traffic-ext\/moving-solids)\.js|scripts\/fit-express-terminal\.mjs|data\/express-terminal\/.+|public\/chunks\/(?:c_[45]_13|height_2_[67])\.bin)$/, ['express-terminal']],
   [/^public\/nature\/(?:jeju(?:-[a-z]+)?|canola-field|kit|index)\.js$/, ['jeju-rocks', 'nature-details']],
   [/^public\/(?:app-ext\/crags\.js|data\/nature\/crags-\w+\.json)$/, ['regional-crags', 'app-ext-modules']],
+  [/^(?:public\/nature\/museom-ground\.js|scripts\/lib\/north-gyeongbuk\/museom\.mjs|public\/models\/heroes\/folk-yeongju-museom-village\.glb)$/, ['regional-museom', 'nature-details']],
+  [/^(?:scripts\/lib\/r4-north\/yeongju-link\.mjs|public\/models\/heroes\/yeongju-station-link\.glb)$/, ['regional-yeongju-link', 'yeongju-lift']],
+  [/^public\/places\/(?:yeongju-station|sites|shapes)\.js$/, ['yeongju-lift', 'places']],
+  [/^(?:scripts\/yeongju-tree-clear\.mjs|scripts\/lib\/(?:yeongju-houses\.mjs|yeongju-ground\.json|r4-north\/(?:seonbichon-outer|okgye|buseoksa|sosu-yard|sosu-museum|museom-houses)\.mjs)|public\/nature\/sosu-ground\.js|public\/models\/heroes\/(?:yeongju-(?:seonbichon-outer|seonbichon-okgye|buseoksa-halls|sosuseowon-yard|sosu-museum)|folk-yeongju-museom-houses)\.glb)$/, ['regional-yeongju-houses', 'nature-details']],
   [/^public\/nature\/mudeung-(?:ground|columns)\.js$/, ['regional-mudeung', 'nature-details']],
   [/^public\/(?:(?:app-ext\/hyeongje-ground|nature\/(?:maisan-ground|sanbang-ground|rock-domes|index))\.js|data\/nature\/(?:maisan|sanbangsan)\.json)$/, ['regional-maisan', 'regional-sanbangsan', 'regional-hallasan', 'regional-ulsanbawi', 'regional-hyeongjeseom', 'nature-details']],
   [/^public\/(?:nature\/halla-ground\.js|data\/nature\/(?:halla-ground|hallasan-rock)\.json)$/, ['regional-hallasan', 'nature-details']],
@@ -685,6 +706,7 @@ const owners = [
   [/^(?:public\/nature\/sea-farms(?:-\w+)?\.js|public\/data\/nature\/sea-farms\.json)$/, ['nature-sea-farms', 'data-contracts']],
   [/^(?:public\/nature\/(?:tides|tidal-flats|sea)\.js|public\/data\/nature\/tides\.json|scripts\/fit-tides\.mjs|data\/sea\/tide-tables\.json|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)$/, ['nature-tides', 'nature-tidal-flats', 'sea-map', 'data-contracts']],
   [/^(?:data\/shaders\/streamer-shaders\/terrain\.1\.glsl|src\/chunk-format\.js)$/, ['farmland-soil']],
+  [/^(?:public\/(?:waterworks\/|data\/waterworks\/|industry\/(?:kit|pool)\.js|nature\/(?:kit|tides)\.js|visit\/(?:places|kit)\.js|traffic-ext\/moving-solids\.js)|scripts\/(?:lib\/)?waterworks(?:-list)?\.mjs|tests\/lib\/waterworks-valley\.mjs|public\/data\/energy\/power-plants\.json|public\/data\/landmark-tree-clear\.json)/, ['waterworks-data', 'waterworks-build', 'waterworks-rules', 'waterworks-site']],
   [/^(?:public\/industry\/[\w-]+\.js|public\/data\/industry\/[\w-]+\.json|data\/industry\/sites\.json|scripts\/(?:bake-industry|industry\/[\w-]+)\.mjs|public\/nature\/kit\.js)$/, ['industry-plants']],
   [/^(?:public\/nature\/wind-farms\.js|public\/data\/nature\/wind-farms\.json|scripts\/bake-wind-farms\.mjs|data\/energy\/turbines-\w+\.csv|src\/tree-wind\.js)$/, ['nature-wind-farms']],
   [/^(?:public\/props-ext\/power-(?:lines|tiles|yards)\.js|public\/data\/power(?:-grid\.json|\/[\w-]+\.bin)|scripts\/bake-power-grid\.mjs|data\/energy\/power-metro\.json)$/, ['power-lines', 'data-contracts']],
@@ -722,8 +744,13 @@ const owners = [
   [/^(?:public\/countryside\/paddy\/|public\/nature\/farmland(?:-\w+)?\.js|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)/, ['countryside-paddy']],
   [/^(?:public\/countryside\/(?:animals|yard)\/|public\/data\/country\/ranches\.json|data\/country-animals\/|scripts\/bake-country-ranches\.mjs|public\/nature\/farmland(?:-\w+)?\.js|tests\/lib\/country-animals\.mjs)/, ['countryside-animals']],
   [/^(?:public\/beaches\/|public\/beach\/(?:sites\/|season\.js)|public\/data\/country\/beaches\.json|data\/beaches\/|scripts\/(?:bake-beach-shores\.mjs|lib\/beaches\/))/, ['beach-shores', 'beach-sea', 'beach-pieces', 'beach-life', 'data-contracts']],
+  [/^(?:public\/retreats\/|public\/data\/country\/retreats\.json|data\/retreats\/|scripts\/(?:bake-retreats\.mjs|lib\/retreats\/)|public\/countryside\/stream\/(?:calendar|parts)\.js|public\/industry\/air\.js)/, ['retreats-calendar', 'retreats-places', 'retreats-shapes']],
   [/^(?:public\/countryside\/(?:works|field)\/|public\/countryside\/town\/(?:forms|goods|truck)\.js|public\/props\/block-yards\.js|public\/data\/(?:country\/works\.json|works-veh\/)|scripts\/(?:bake-rural-works\.mjs|rural-works\/|small-stations\/(?:tiles|pick-building)\.mjs|lib\/country\/(?:town-)?ground\.mjs))/, ['countryside-works']],
   [/^(?:public\/countryside\/birds\/|public\/data\/country\/birds\.json|data\/country-birds\/|scripts\/bake-country-birds\.mjs)/, ['countryside-birds']],
+  [/^(?:public\/countryside\/(?:dryfield|paddy)\/|public\/nature\/farmland(?:-\w+)?\.js|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)/, ['countryside-dryfield']],
+  [/^(?:public\/countryside\/(?:workshops|town)\/|public\/data\/country\/workshops\.json|scripts\/(?:bake-country-works\.mjs|lib\/country\/works-))/, ['countryside-workshops', 'data-contracts']],
+  [/^(?:public\/countryside\/(?:people|village|yard|field|paddy|hill|harbour|stream|animals)\/|public\/nature\/farmland-plan\.js|tests\/lib\/country-people\.mjs)/, ['countryside-people']],
+  [/^(?:public\/countryside\/(?:sound|paddy|animals|birds|village|hill|field)\/|public\/sfx\/|public\/heritage-kr\/tiles\.js)/, ['countryside-sound']],
   // Footbridges: the tests read the baked table and the land cover, and build on the kit and the walked strips of the nature system.
   [/^(?:public\/(?:skywalks|data\/skywalks)\/|data\/skywalks\/|scripts\/bake-footbridges\.mjs|public\/nature\/kit\.js$|public\/traffic-ext\/moving-solids\.js$|public\/visit\/(?:rig|kit|east\/(?:when|glow))\.js$)/, ['skywalks', 'skywalks-build']],
   // Heritage sites and old trees outside Seoul, drawn by the nature system.
@@ -855,6 +882,8 @@ const owners = [
   [/^tools\/tago\//, ['regional-tago']],
   [/^scripts\/regional-gtfs\//, ['regional-gtfs']],
   [/^scripts\/lib\/text-files\.mjs$/, ['raw-inputs', 'community-oss']],
+  // The music page and its taps, on the frame that ui.css gives the phone.
+  [/^public\/(?:phone\/(?:phone\.css|music\.js)|music\/player\.js)$/, ['music-focus']],
   [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport', 'search-rank', 'search-regional-near']],
   [/^src\/(?:map-|minimap)/, ['minimap-geometry', 'minimap-landmarks']],
   [/^public\/nav\/street-/, ['street-route', 'regional-roundabouts']],
@@ -914,6 +943,8 @@ const owners = [
   [/^(?:scripts\/(?:(?:regional-new-estates|repair-korea-heights-scope)\.mjs|lib\/(?:regional-estates\.mjs|regional-new-estates\.json))|public\/korea\/m_-1_0\.bin)$/, ['new-estates', 'korea-heights-scope', 'korea-overture-buildings', 'korea-overture-nationwide']],
   [/^(?:scripts\/(?:jongno\/(?:areas|fit-insadong)|lib\/slab-site)\.mjs|data\/(?:shop-street-walls|real-shops|jongno\/insadong)\.json|public\/visit\/insadong-line\.js|public\/chunks\/c_[01]_-2\.bin)$/, ['jongno-insadong']],
   [/^(?:scripts\/(?:jongno\/(?:fit-insadong|gen-insadong)|lib\/(?:slab-site|leveled-kit|district\/site))\.mjs|public\/models\/heroes\/jongno-insadong-fronts\.glb|public\/chunks\/c_[01]_-2\.bin)$/, ['jongno-insadong-fronts']],
+  // Subway pole signs stay out of medians and junction boxes: the rule, the placer that follows it and the rows that are baked.
+  [/^(?:scripts\/(?:trim-median-totems|lib\/(?:totem-fit|street-props-place))\.mjs|public\/chunks\/bake\.json)$/, ['median-totems']],
   [/^(?:scripts\/(?:raise-low-lots\.mjs|lib\/seoul-lot-heights\.json)|public\/chunks\/hlod\.bin)$/, ['lot-heights']],
   [/^(?:scripts\/(?:hlod-(?:prune-stale|add-tall)|fit-gangnam-crossing|setback-road-buildings|lib\/(?:slab-site|skyline-lots))\.mjs|public\/chunks\/hlod\.bin)$/, ['skyline-centres']],
   [/^(?:scripts\/(?:gen-namsan-hotels|lib\/(?:namsan-hotels|hanok-roof|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|scripts\/lib\/shilla-plan\.json|public\/models\/heroes\/(?:shilla-seoul|grand-hyatt-seoul)\.glb|public\/chunks\/(?:c_(?:4_2|3_6)|height_[12]_[13])\.bin)$/, ['namsan-hotels']],
