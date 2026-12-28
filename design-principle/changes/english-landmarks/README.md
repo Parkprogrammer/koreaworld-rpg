@@ -1,8 +1,8 @@
 # 지역 탐색의 영문 시설명 검색 / English regional facility names
 
-Before `81e90e3653a9a69caed1ed487dda2edd6ac22fbc`
+Before `7096fe2687f0fe53932d2001485fa5b6d2731bbb`
 
-After `795e6aa29e6dd62efc8b40ca3ceefc22ab585200`
+After `f190e0ad08f2487974f0502706d96a0500db6add`
 
 데스크톱 1366x768, 터치 360x740에서 같은 위치와 영문 검색어를 사용했습니다. 한국어 지역 탐색 화면에서 빈 목록이 실제 시설명과 시군을 담은 결과로 바뀝니다.
 
