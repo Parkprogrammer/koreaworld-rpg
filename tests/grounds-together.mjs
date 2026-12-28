@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as construction from '../public/grounds/construction/format.js';
+import { decodeDam, footprint } from '../public/grounds/dams/format.js';
 import { TILE, decodeTile, tileName } from '../public/grounds/format.js';
 import { decodeMast } from '../public/grounds/masts/format.js';
 import { decodePitch } from '../public/grounds/pitches/format.js';
@@ -26,6 +27,7 @@ const GROUND = {
   plots: [decodePlot, ringOf],
   construction: [construction.decode, s => (construction.LINES.has(s.kind) ? null : box(s, construction.footprint(s)))],
   pits: [pits.unpack, s => box(s, pits.boxOf(s))],
+  dams: [decodeDam, footprint],
   training: [training.unpack, s => box(s, training.boxOf(s))],
   masts: [decodeMast, s => box(s, [2, 2])],
   shore: [decodeShore, s => s.stations && [...s.stations.flatMap(p => [p[0], p[1]]), ...s.stations.toReversed().flatMap(p => [p[2], p[3]])]],
