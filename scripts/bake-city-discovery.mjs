@@ -7,6 +7,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 import { countyBooks } from './city-discovery/counties.mjs';
 import { addHeritageCities, anchorTravelCentres } from './journey/heritage.mjs';
+import { anchorMissingCentres } from './lib/discovery-centres.mjs';
+import { townshipRows } from './lib/discovery-townships.mjs';
 import { createRailCore } from '../public/journey/rail-core.js';
 import { RAIL_DATA } from '../public/journey/rail-data.js';
 
@@ -107,13 +109,16 @@ for (const city of out) for (const spot of city.spots) {
   [spot[2], spot[3]] = point;
 }
 anchorTravelCentres(out, dM);
+anchorMissingCentres(out, atlas, FULL, dM);
 out.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 const body = `// 자동 생성: node scripts/bake-city-discovery.mjs (손으로 고치지 말 것)
 // 출처: public/data/korea-atlas.json(regions, places), research/nationsim/data/regional_rail.json, rail-data.js(역 위치 OSM 근사, ODbL-1.0, Wikidata CC0)
 // 추가 시군: 국가유산청 국가유산검색 목록, 산림청 보호수, OpenStreetMap contributors (ODbL), Wikidata 시군 기준점(도착 반경은 추정)
+// 도심 보완: 국토교통부, 한국교통안전공단 정류장(15067528, 15106249), 반경 2 km는 추정
+// 읍면 보완: 같은 정류장 자료와 통계청 SGIS 경계(vuski/admdongkor 가공, CC BY 4.0, docs/REGIONAL-AREAS.md), 도착 반경 300~1500 m 추정
 // spots: [이름, 종류(l 명소, p 공원, s 역 명소, a 주거지, r 철도역), 위도, 경도]
-export const CITY_DATA = ${JSON.stringify({ version: 1, maxSpots: MAX_SPOTS, cities: out })};
+export const CITY_DATA = ${JSON.stringify({ version: 1, maxSpots: MAX_SPOTS, cities: out, townships: townshipRows(out) })};
 `;
 if (process.argv.includes('--check')) {
   let cur = ''; try { cur = readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n'); } catch {}
