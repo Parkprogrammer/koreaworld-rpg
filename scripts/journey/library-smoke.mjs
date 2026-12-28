@@ -16,6 +16,8 @@ try {
       if (url.origin!=='https://local.test') return route.abort();
       if (path==='/') return route.fulfill({contentType:'text/html',body:
         '<meta charset="utf-8"><meta name="viewport" content="width=device-width"><body></body>'});
+      if (/^\/lib\/(?:game-day|kr-holidays|sun-times)\.js$/.test(path))
+        return route.fulfill({path:fileURLToPath(new URL('.'+path,root))});
       if (!/^\/(journey|data\/connection-local|data\/library-buses|i18n)\/[a-z0-9/.-]+$/.test(path)) return route.abort();
       if (path.includes('library-bus')) fetched.push(path);
       if (path.startsWith('/data/library-buses/')) {
@@ -29,7 +31,9 @@ try {
     if (locale==='en') await page.evaluate(()=>window.__i18n.enable());
     await page.evaluate(async()=>{
       const {openConnectionDirectory} = await import('/journey/connection-directory.js');
-      window.__game = {weekday:3};
+      Date.now = ()=>Date.parse('2026-12-24T03:00:00Z');
+      const {setGameDay} = await import('/lib/game-day.js');
+      setGameDay('2026-12-25');
       window.picks = [];
       window.peakDialogs = 0;
       new MutationObserver(()=>{
@@ -41,6 +45,8 @@ try {
       await openLinks();
     });
     assert.deepEqual(fetched,[]);
+    const service = page.locator('.md-filters select').last();
+    assert.equal(await service.inputValue(),'4');
     const trigger = page.locator('[data-libraries]');
     assert.equal(await trigger.innerText(),locale==='en'?'Buses to public libraries':'공공도서관 가는 버스');
     await trigger.click();
@@ -49,6 +55,17 @@ try {
     const result = dialog.locator('article').first();
     await result.waitFor();
     assert.equal(await area.inputValue(),'강원 평창군');
+    const day = dialog.locator('.md-filters select').last();
+    const reset = dialog.locator('.md-filters button');
+    assert.equal(await day.inputValue(),'4');
+    await day.selectOption('1');
+    await page.evaluate(async()=>{ (await import('/lib/game-day.js')).setGameDay('2026-12-26'); });
+    assert.equal(await day.inputValue(),'1');
+    await reset.click();
+    assert.equal(await day.inputValue(),'2');
+    await page.evaluate(()=>{ window.__game = {weekday:3}; });
+    await reset.click();
+    assert.equal(await day.inputValue(),'1');
     assert.deepEqual(fetched.filter(p=>p.startsWith('/data/')),['/data/library-buses/209.json']);
     assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
     await dialog.locator('input[type=search]').fill('평창교육도서관');

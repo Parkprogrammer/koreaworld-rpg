@@ -1,3 +1,4 @@
+import { tableWeekday } from '../lib/kr-holidays.js';
 import { areas } from './connection-index.js';
 import { categories, connections, filterConnections, hubTypes, nearestArea, serviceDay, targets, version } from './connection-core.js';
 import { element, button, select, checkbox, openDirectory, navigation, tr } from './directory-controls.js';
@@ -72,11 +73,11 @@ function renderArea(root,dialog,options,data,pinned) {
   const category = select(form,[['',tr('모든 목적지')]]);
   const direction = select(form,[[0,tr('환승 지점에서 출발')],[1,tr('환승 지점으로 복귀')]]);
   const day = select(form,[[1,tr('평일')],[2,tr('토요일')],[4,tr('일요일과 공휴일')]]);
-  const initial = serviceDay(window.__game?.weekday ?? new Date(Date.now()+32400000).getUTCDay());
-  day.value = String(initial);
+  const currentDay = ()=>String(serviceDay(window.__game?.weekday ?? tableWeekday()));
+  day.value = currentDay();
   const both = checkbox(form,tr('왕복 노선만'));
   const exact = checkbox(form,tr('정류장 순서 추정 노선 제외'));
-  button(form,tr('검색 초기화'),()=>{ form.reset(); day.value=String(initial); reviseHubs(); });
+  button(form,tr('검색 초기화'),()=>{ form.reset(); day.value=currentDay(); reviseHubs(); });
   const nav = element('div',root,null,'md-bar');
   if (data.library) {
     category.remove();
