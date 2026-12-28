@@ -4717,23 +4717,23 @@
     {
       "path": "models/heroes/aqua-seocheon-mabik.glb",
       "watermarkId": "models/heroes/aqua-seocheon-mabik.glb",
-      "sha256": "3e150f6644d5f031b211bc3d85d2fd5f828152799ceca4c47d317863330ebdc3",
-      "bytes": 111096,
+      "sha256": "04db38b49648a36f67c12b1cab46387e71768c39f75f69fb04e27921f048f644",
+      "bytes": 355156,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 413,
-      "matchedBits": 405,
-      "matchRate": 0.98063,
-      "zScore": 19.5351,
-      "tris": 2551,
+      "geomBits": 1330,
+      "matchedBits": 1254,
+      "matchRate": 0.942857,
+      "zScore": 32.3013,
+      "tris": 8259,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
@@ -45656,17 +45656,17 @@
     {
       "path": "models/heroes/lib-busan-library.glb",
       "watermarkId": "models/heroes/lib-busan-library.glb",
-      "sha256": "454fa80d4ca43192e847a8260cb40c4fe23cdc931e7ba30e645266337f3c0651",
-      "bytes": 225632,
+      "sha256": "e633ffb649a622b94b2e4c12083bb9f77e60e3afba068327223f255b91f308d4",
+      "bytes": 523944,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 996,
-      "matchedBits": 975,
-      "matchRate": 0.978916,
-      "zScore": 30.2286,
-      "tris": 6350,
+      "geomBits": 1891,
+      "matchedBits": 1829,
+      "matchRate": 0.967213,
+      "zScore": 40.6341,
+      "tris": 12120,
       "quantTransforms": [
         {
           "s": [
@@ -66107,23 +66107,23 @@
     {
       "path": "models/heroes/station-branch-jeongeup.glb",
       "watermarkId": "models/heroes/station-branch-jeongeup.glb",
-      "sha256": "bd162f1824c335faf019c7c638e9c7a04e645e5bbb000857c07efae106cfe1c1",
-      "bytes": 283128,
+      "sha256": "186be8e4f39d66854ec56afc4e555b494ffdde8c681dd111b96335ff5f5e603a",
+      "bytes": 622120,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1007,
-      "matchedBits": 919,
-      "matchRate": 0.912612,
-      "zScore": 26.187,
-      "tris": 7664,
+      "geomBits": 1437,
+      "matchedBits": 1318,
+      "matchRate": 0.917189,
+      "zScore": 31.6294,
+      "tris": 11331,
       "quantTransforms": [
         {
           "s": [
-            0.004,
-            0.004,
-            0.004
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,
