@@ -1,4 +1,4 @@
-import { copyStop } from './plan.js';
+import { copyStop, REGIONS } from './plan.js';
 
 // Hash rounded game metres. A lookup needs one page and no directory.
 // Always verify the original name and both coordinates inside the page.
@@ -15,7 +15,30 @@ export function decodeBoard(rows, anchor) {
   const [name, , , x, z] = copyStop(anchor);
   const hit = rows.find(r => Array.isArray(r) && r[0] === name && r[1] === x && r[2] === z);
   if (!hit) return [];
-  return decodeLinks(hit[3], x, z);
+  const links = decodeLinks(hit[3], x, z);
+  if (hit.length === 4) return links;
+  const extra = hit[4];
+  if (hit.length !== 5 || !Array.isArray(extra) || extra.length !== 2 ||
+      !Number.isInteger(extra[0]) || !REGIONS[extra[0]]) throw Error('Invalid bus extension');
+  const region = REGIONS[extra[0]];
+  // A road arrival without ordinary shelter exits still uses its original
+  // full board, which may include estimated directions and other variants.
+  const source = anchor[6]?.bus;
+  if (source && (!links.length || !source.startsWith(region + '/'))) return links;
+  const road = decodeLinks(extra[1], x, z);
+  if (!road.length || links.length + road.length > 40) throw Error('Invalid exit count');
+  let count = 0;
+  for (const link of links) count += link.lines.length;
+  for (const { row, lines, confirmed } of road) {
+    const u = row[3], v = row[4];
+    if (!(u % 8000) || !(v % 8000) || lines.length !== confirmed ||
+        (count += lines.length) > 512) throw Error('Invalid route call');
+    // Only a documented call with no shelter match can enter this column.
+    const bus = region + '/' + Math.floor(u / 8000) + '_' + Math.floor(v / 8000);
+    row.push('', { bus, roadOnly: true });
+  }
+  links.push(...road);
+  return links;
 }
 
 // Road calls have one additional destination cell. Both board formats

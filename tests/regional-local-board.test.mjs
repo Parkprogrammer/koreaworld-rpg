@@ -129,7 +129,7 @@ test('nationwide road-only boards resolve to actual consecutive stops', t => {
   const known = new Set(), projected = new Map();
   for (let i = 0; i < COUNT; i++) {
     for (const row of file('korea/bus-links/road_' + i)) projected.set(row[4] + key(...row), row);
-    for (const [name, x, z] of file('korea/bus-links/' + i)) known.add(key(name, x, z));
+    for (const [name, x, z, exits] of file('korea/bus-links/' + i)) if (exits.length) known.add(key(name, x, z));
   }
   let boards = 0, directions = 0;
   for (const region of REGIONS) {
