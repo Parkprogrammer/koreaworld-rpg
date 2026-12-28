@@ -6,6 +6,8 @@ import { createHanbok } from '../public/journey/visit/hanbok.js';
 import { SETS } from '../public/journey/visit/core.js';
 import { SITES } from '../public/journey/visit/sites.js';
 import { PLAYER as uniform } from '../public/visit/reserve/uniform.js';
+import { rent as rentInSeoul, giveBack } from '../public/visit/hanbok-core.js';
+import { STORE } from '../public/god/body.js';
 
 globalThis.document = { body: { classList: { contains: () => false } }, getElementById: () => ({}) };
 globalThis.requestAnimationFrame = () => 1;
@@ -16,10 +18,10 @@ const { createPhoto } = await import('../public/journey/visit/photo.js');
 const toXZ = (lat, lon) => [(lon - 126.978) * 88237.38, (37.5665 - lat) * 110950];
 const trip = () => ({ json: '{}', won: 30000 });
 
-async function visit(book, site, { rent, outfit, pose, shot, cancel, hz = 30 } = {}) {
+async function visit(book, site, { rent, outfit, pose, shot, cancel, onPhase, hz = 30 } = {}) {
   const saved = JSON.parse(book.json), rewards = [], said = [], messages = [];
   const st = { mode: 'walk', yaw: 0, pos: { y: 0 }, costume: outfit };
-  let loop, rows;
+  let loop, rows, lastPhase;
   const G = { st, THREE, keys: new Set(), heightAt: () => 0, surfaceAt: () => 0, streamer: { collider: {} },
     interact: { show: (_title, _desc, options) => { rows = options; } },
     ensureQuests: async () => ({ stats: () => ({ won: book.won }), addWon: n => { book.won += n; } }) };
@@ -45,6 +47,8 @@ async function visit(book, site, { rent, outfit, pose, shot, cancel, hz = 30 } =
   await prompts[0].run();
   for (let i = 0; i < 22 * hz && camera.info(); i++) {
     const { phase, t } = camera.info();
+    if (phase !== lastPhase) onPhase?.(phase);
+    lastPhase = phase;
     if (phase === 'pose' && pose) st.costume = pose;
     if (phase === 'shot' && shot) st.costume = shot;
     if (phase === cancel && t > 1) G.keys.add('KeyW');
@@ -91,4 +95,38 @@ for (const cancel of ['call', 'pose', 'shot']) {
 assert.deepEqual((await visit(trip(), town, { rent: SETS[3], shot: uniform, hz: 60 })).rewards, [...first, extra]);
 assert.deepEqual((await visit(trip(), town, { pose: { id: 'hanbok-jade' }, shot: uniform })).rewards, [...first, extra]);
 assert.deepEqual((await visit(trip(), town, { rent: SETS[3], pose: uniform, hz: 20 })).rewards, first);
+// A timed rental follows its wearer from Seoul, including to sights without a rack.
+let body = 'me';
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+  getItem: key => key === STORE ? JSON.stringify({ cur: body, by: {} }) : null,
+} });
+const rental = {};
+globalThis.__god = { s: { visit: { hanbok: rental } } };
+const hire = () => rentInSeoul(rental, { body, set: 'scholar', sex: 'm', hours: 2, h: 11, now: Date.now() });
+const returning = trip();
+assert.deepEqual((await visit(returning, town)).rewards, first);
+hire();
+assert.deepEqual(await visit(returning, town), { rewards: [...again, extra], greeted: true, bonus: true });
+assert.deepEqual((await visit(returning, town, { rent: SETS[0] })).rewards, again);
+const beach = SITES.find(s => s.do.photo && !s.do.hanbok);
+assert.deepEqual(await visit(trip(), beach), { rewards: [...first, extra], greeted: true, bonus: true });
+const plain = { rewards: first, greeted: false, bonus: false };
+assert.deepEqual(await visit(trip(), town, { outfit: uniform }), plain);
+body = 'another';
+assert.deepEqual(await visit(trip(), town), plain);
+hire();
+assert.deepEqual((await visit(trip(), town)).rewards, [...first, extra]);
+rental.set = 'unknown';
+assert.deepEqual(await visit(trip(), town), plain);
+body = 'me';
+hire();
+assert.deepEqual(await visit(trip(), town, { onPhase(phase) {
+  if (phase === 'pose') rental.on = Date.now();
+} }), { rewards: first, greeted: true, bonus: false });
+assert.deepEqual(await visit(trip(), town), plain);
+hire();
+assert.deepEqual(await visit(trip(), town, { onPhase(phase) {
+  if (phase === 'shot') giveBack(rental);
+} }), { rewards: [...first, extra], greeted: true, bonus: true });
+assert.deepEqual(await visit(trip(), town), plain);
 console.log('[PASS] first hanbok photo, revisits, changes of dress and cancellation');
