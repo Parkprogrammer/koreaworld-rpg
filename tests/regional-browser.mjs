@@ -1,3 +1,4 @@
+import { checkCurrentRadius } from './regional/current-radius.mjs';
 import { islandTrip } from './regional/island-trip.mjs';
 import { checkShoreArrival } from './regional/shore-arrival.mjs';
 import { ruralRide, ruralTransfer } from './regional/local-bus.mjs';
@@ -455,6 +456,7 @@ try {
   });
   assert.deepEqual(await last(), [x, z]);
   assert.equal(requests.length, reads);
+  await checkCurrentRadius(page, click, requests);
   assert.deepEqual(errors, []);
   console.log('Regional search, phone layout, preview, cancellation and retry passed');
 } finally {

@@ -19,10 +19,14 @@ export function nextNearby(result, radius) {
   if (result.unread?.lower <= radius) return { page: result.unread.page };
 }
 
-export async function nearby(anchor, kind, { signal, labels, assetUrl }, current = { page: 0 }, outer = RADII.at(-1), scope) {
-  if (!categories.includes(kind) || !Object.hasOwn(labels, kind)) throw Error('Unknown place type');
+export async function nearby(anchor, kind, context, current, outer, scope) {
   const [, , , x, z] = copyStop(anchor);
-  const pos = { x, z };
+  return nearbyAt({ x, z }, kind, context, current, outer, scope);
+}
+
+export async function nearbyAt(pos, kind, { signal, labels, assetUrl }, current = { page: 0 }, outer = RADII.at(-1), scope) {
+  if (!categories.includes(kind) || !Object.hasOwn(labels, kind)) throw Error('Unknown place type');
+  const { x, z } = pos;
   signal.throwIfAborted();
   // Keep only matching boxes and attribution while paging this category.
   if (!scope || scope.x !== x || scope.z !== z || scope.kind !== kind || scope.outer !== outer) {

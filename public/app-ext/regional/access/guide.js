@@ -1,6 +1,8 @@
 import { appendStop, candidates, copyStop, MAX_STOPS, RADII } from './plan.js';
 import { categories, nearby, nextNearby } from './nearby.js';
-import { choices, chooseOrigin, itinerary, types, unavailable } from './view.js';
+import { bearing, choices, chooseOrigin, itinerary, types, unavailable } from './view.js';
+
+let currentGuide;
 
 function showMatches(state, context, radius) {
   const options = candidates(state.stops, state.result.rows, radius, state.landing);
@@ -20,6 +22,11 @@ export async function accessGuide(action, context) {
   signal.throwIfAborted();
   const [prefix, command, value, ...extra] = action.split(':');
   if (prefix !== 'access' || extra.length) throw Error('Invalid access action');
+  if (command.startsWith('current')) {
+    currentGuide ??= (await import('./current.js')).currentGuide;
+    signal.throwIfAborted();
+    return currentGuide(command, value, context);
+  }
   if (command.startsWith('trip')) {
     const { tripGuide } = await import('./editor.js');
     signal.throwIfAborted();
@@ -29,6 +36,10 @@ export async function accessGuide(action, context) {
     if (!previous?.rows?.length || previous.rows.length > 14 || previous.access) throw Error('Expected search results');
     const base = { head: previous.head, rows: previous.rows.map(copyStop) };
     if (previous.pager) base.pager = previous.pager;
+    // Only the results view carries a bearing. Derive it again from game
+    // coordinates since copyStop intentionally strips display-only text.
+    const origin = base.pager?.current?.origin;
+    if (origin) for (const row of base.rows) row[5] = bearing(row[3] - origin.x, row[4] - origin.z).trim();
     return chooseOrigin({ base, stops: [] }, context);
   }
   const state = previous.access;
