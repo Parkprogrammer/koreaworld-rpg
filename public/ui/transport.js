@@ -153,20 +153,36 @@ function courseMap(c) {
   return svg;
 }
 // cup: 상금 레이스의 규칙과 지갑 (racing/cup.js). way: own 내 차로, lent 빌린 차로, time 상대 없이 기록만
-let way='own', mount=null;
-function racePicker(modal,list,circuits,times,pbs,fmtT,start,cup) {
+let way='own', mount=null, gathering=0;
+function racePicker(modal,list,circuits,times,pbs,fmtT,start,cup,meet) {
   const card=modal.querySelector('.rc-card'), opt=card.querySelector('.rc-opt');
   const detail=el('div','tr-course'),foot=el('div','tr-foot'),body=el('div','tr-races');
   let selected;
   const go=button('tr-btn tr-primary','레이싱 시작',()=>start(selected.id,way==='time'?undefined:way==='lent'?'lent':mount)), purse=el('span','tr-purse tr-cash');
+  // 같은 서버 사람들과 함께: 고른 코스와 차급으로 모으거나, 누가 모으는 레이스에 들어간다 (racing/meet.js)
+  const crew=button('tr-btn tr-crew','',()=>meet.host(selected.id,way==='lent'?'lent':cup.entry(mount).key,way==='own'?mount:null));
+  const calls=el('div','tr-calls');
   const mine=cup.cars(); if (!mine.includes(mount)) mount=mine[0]||null;
   if (way==='own'&&!mount) way='lent';
   const row=(k,v,big)=>{const d=el('div',big?'tr-sum':'');d.append(el('span','',k),el('b','',v));return d;};
   card.querySelector('h2').textContent='스트리트 레이싱';
   card.querySelector('#rc-close').textContent='닫기';
   opt.querySelector('span').textContent='추천 시간대 적용';
-  foot.append(opt,purse,go);
-  body.append(list,detail);
+  foot.append(opt,purse,crew,go);
+  const side=el('div','tr-side');
+  side.append(calls,list);
+  body.append(side,detail);
+  function gatherings() {
+    const open=meet.online?meet.open():[];
+    crew.textContent=cup.fill(meet.online?'함께 달릴 사람 모으기':'함께하기 켜기');
+    calls.hidden=!open.length;
+    calls.replaceChildren(...open.map(r=>{
+      const d=el('div','tr-call'),text=el('div'),b=button('tr-btn',cup.fill('함께 나가기'),()=>meet.join(r.id));
+      text.append(el('b','',cup.fill('{a}님이 레이스를 모아요',{a:r.host})),el('small','',[r.name,cup.fill('{a}명',{a:r.n}),cup.fill('{a}초 남음',{a:r.left})].join(', ')));
+      b.disabled=r.full; d.append(text,b); return d;
+    }));
+  }
+  clearInterval(gathering); gathering=setInterval(()=>modal.style.display==='none'||!modal.style.display?clearInterval(gathering):gatherings(),1000); gatherings();
   card.querySelector('.tr-races')?.remove();
   card.querySelector('.tr-foot')?.remove();
   card.append(body,foot);
@@ -188,7 +204,7 @@ function racePicker(modal,list,circuits,times,pbs,fmtT,start,cup) {
     }
     box.replaceChildren(seg,car,...(e?[deal]:[]));
     purse.textContent=fill('지갑 {a}',{a:won(cup.cash())}); if (why) purse.append(el('small','',why));
-    purse.hidden=!e; go.disabled=!!why; go.textContent=e?fill('참가비 {a} 내고 출발',{a:won(e.fee)}):'레이싱 시작';
+    crew.hidden=!e||!!globalThis.__koopDuty?.role; purse.hidden=!e; go.disabled=!!why; go.textContent=e?fill('참가비 {a} 내고 출발',{a:won(e.fee)}):'레이싱 시작';
   }
   for (const c of circuits) {
     const km=(c.lengthM/1000).toFixed(2)+' km', time=(times[c.recTod] || '').replace(/^[^가-힣A-Za-z]+/u,'');

@@ -51,3 +51,17 @@ Before is `6487ae27f`, after is this branch. Software rendering, Teheran-ro at n
 ![제주, 가로 폰, 영어 / Jeju, landscape phone, English](map-jeju-land-en-after.jpg)
 
 지도: OpenStreetMap, Overture Maps (ODbL), ESA WorldCover 2021 (CC BY 4.0). `node scripts/bake-race-maps.mjs`
+
+### 같은 서버 사람들과 함께 / Racing together
+
+같은 서버의 누구나 코스와 차급을 골라 사람을 모은다. 다른 사람에게는 작은 카드가 뜨고, 고르는 화면에서는 목록 위에 보인다. 두 사람의 화면을 이어 찍었다. / Anyone on the server can gather players for a course and class. Others get a small card, and the picker lists it above the courses. Shot with two connected clients.
+
+| 단계 / Step | PC | 폰 / Phone |
+| --- | --- | --- |
+| 부르기와 고르기 / Invitation | ![pick pc](meet-pick-pc-after.jpg) | ![call](meet-call-land-en-after.jpg) |
+| 모으기 / Gathering | ![gather pc](meet-gather-pc-after.jpg) | ![pick land](meet-pick-land-en-after.jpg) |
+| 달리기 / Race | ![race pc](meet-race-pc-after.jpg) | ![race land](meet-race-land-en-after.jpg) |
+
+| 세로 폰 / Portrait | 결과 / Result |
+| --- | --- |
+| ![portrait](meet-pick-phone-en-after.jpg) | ![result](meet-result-land-en-after.jpg) |

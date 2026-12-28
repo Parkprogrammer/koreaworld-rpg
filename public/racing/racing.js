@@ -1,7 +1,7 @@
 import { recorder, loadReplay, saveReplay, poseAt } from './replay.js';
 import { ghostSwitch, review } from './review.js';
 import { racePicker } from '../ui/transport.js';
-import { cup, openCup, sheet, fill } from './cup.js';
+import { cup, openCup, sheet, ranks, fill } from './cup.js';
 import { FLOOR, repair } from './prize-rules.js';
 // 서울 리얼로드 스트리트 레이싱 (Push 13~100% 지연 로드, 레이스 외 0 DC, 0 GPU 누수)
 // 원래 src/racing/index.js
@@ -43,6 +43,7 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
   let ghost, recording, best, stopReview;
   let race = null, leaving = null, broke = null; // 상금 레이스 한 판(cup.js), 끝난 뒤 치우는 중인 판, 고치지 못한 내 차
   const dropRace = now => { if (!race) return; const r = race; race = null; r.end(now); if (!now) leaving = r; };
+  let meet = null; const G = () => globalThis.__game; // 같은 서버 사람들과 모이는 곳(meet.js)
   const pose = {};
   function clearReplay() {
     stopReview?.();
@@ -108,15 +109,24 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
   const banner = (tx, sm = false, sec = 1.2) => { banEl.textContent = tx; banEl.className = sm ? 'sm' : ''; op(banEl, '1'); if (act) act.bt = sec; };
   const getCircuits = async () => circuits || (({ fx: fxMap = {}, circuits = [] } = await fetch(assetUrl('data/racing-circuits.json')).then(r => { if (!r.ok) throw Error(r.status); return r.json(); })), await fetch(assetUrl('data/racing-maps.json')).then(r => r.json()).then(m => circuits.forEach(c => { c.way = m[c.id]; })).catch(() => {}), circuits);
 
+  const findMeet = async () => (meet ||= await G()?.online?._live?.()?.meet?.().catch(() => null) || null);
+
+  const linked = () => (G()?.online?.status?.().state || 'offline') !== 'offline';
   async function toggleModal(force) {
     modalOpen = force != null ? !!force : !modalOpen;
     if (modalOpen) {
-      await getCircuits(); const pbs = ldPB(); listEl.innerHTML = '';
+      await findMeet(); await meet?.load(); await getCircuits(); const pbs = ldPB(); listEl.innerHTML = '';
       if (!modalOpen) return false;
       racePicker(modalEl, listEl, circuits, RM.tods, pbs, fmtT, (id, entry) => {
         toggleModal(false);
         void startRace(id, { entry });
-      }, cup);
+      }, cup, { get online() { if (!meet) void findMeet(); return linked(); }, open: () => meet?.open() || [],
+        async host(id, group, car) {
+          if (!linked()) return void G()?.online?.join?.();
+          for (let i = 0; i < 40 && modalOpen && !(await findMeet())?.online; i++) await new Promise(r => setTimeout(r, 250)); // 막 붙는 중이면 이어질 때까지 기다린다
+          await meet?.load(); if (modalOpen && meet?.host(id, group, car)) void toggleModal(false);
+        },
+        join(id) { if (meet?.join(id)) void toggleModal(false); } });
       D.pointerLockElement && D.exitPointerLock?.();
     }
     vis(modalEl, modalOpen && 'flex'); return modalOpen;
@@ -241,7 +251,7 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
     const circuit = circuits.find(c => c.id === id) || circuits[0]; if (!circuit) return null;
     vis(finEl); vis(modalEl); modalOpen = false;
     const tod = opts.tod ?? (recTod ? circuit.recTod : null); if (tod != null) env?.applyTod?.(tod);
-    const entry = opts.entry ? cup.entry(opts.entry === 'lent' ? circuit.vehicle || RI[13] : opts.entry, opts.entry === 'lent') : null, no = opts.entry ? cup.why(entry, circuit.id) : '';
+    const entry = opts.meet ? opts.entry : opts.entry ? cup.entry(opts.entry === 'lent' ? circuit.vehicle || RI[13] : opts.entry, opts.entry === 'lent') : null, no = opts.entry && !entry.free ? cup.why(entry, circuit.id) : '';
     if (no) { onToast?.(no, true); return null; }
     const fl = await ensureFleet(), veh = entry?.car || circuit.vehicle || RI[13]; if (seq !== raceSeq) return null;
     // 경기 차는 빌린 것: 끝나면 타고 온 차를 연료와 흠집 그대로 돌려준다
@@ -258,7 +268,7 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
     if (!ready) return null;
     let cupRace = null;
     if (entry) {
-      cupRace = await openCup({ THREE, scene, circuit, e: entry, specs: fl.specs, fleet: fl }).catch(e => { console.warn('[race]', e); onToast?.('지도를 불러오지 못했습니다. 연결을 확인하고 다시 시도해 주세요.'); });
+      cupRace = await openCup({ THREE, scene, circuit, e: entry, specs: fl.specs, fleet: fl, meet: opts.meet }).catch(e => { console.warn('[race]', e); onToast?.('지도를 불러오지 못했습니다. 연결을 확인하고 다시 시도해 주세요.'); });
       if (seq !== raceSeq) { cupRace?.end(true); return null; }
       if (!cupRace || !await cupRace.pay()) { cupRace?.end(true); if (cupRace) onToast?.('참가비가 모자라요', true); stopRace(); clearProps(); return null; }
       if (seq !== raceSeq) { cupRace.end(true); return null; }
@@ -279,13 +289,18 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
     vis(drfEl); op(dltEl, '0'); op(fxEl, '0'); vis(fxEl); fxEl.className = ''; vis(hudEl, 'block');
     RC.hids.forEach(i => vis($(i), i === RI[21] ? 'block' : null)); vis($('keys')); op($(RI[20]), '0');
     opts.skipCountdown ? banner(RI[17], 0, 1) : race ? banner(fill('출발 준비'), true, 9) : (banner('3', 0, .95), beep(440, .13));
-    posEl.hidden = !race; if (race) { act.place = 6; posEl.textContent = '6/6'; if (opts.skipCountdown) race.go(); }
+    posEl.hidden = !race; if (race) { act.place = race.total; posEl.textContent = `${race.total}/${race.total}`; if (opts.skipCountdown) race.go(); }
     $(RI[5]).firstElementChild.textContent = fill(race ? '코스로 돌아오기' : '재시작');
     return { id: circuit.id, lengthM: circuit.lengthM, checkpoints: circuit.checkpoints.length };
   }
 
   function finishRace() {
-    if (!act) return; if (race) return void finishCup(1 + race.field.cars.filter(x => x.time != null && x.time <= act.elapsed).length);
+    if (!act) return;
+    if (race?.meet) { // 거의 같은 때 들어온 사람의 기록이 닿기를 잠깐 기다렸다가 등수를 정한다
+      const time = act.elapsed; race.meet.finish(time); act.phase = RI[23]; st.car.raceLock = true; act.settle = () => { act.settle = null; void finishCup(race.place(time)); };
+      banner(fill('결승선 통과'), true, 1.6); return void sched(() => act?.settle?.(), 1700);
+    }
+    if (race) return void finishCup(1 + race.field.cars.filter(x => x.time != null && x.time <= act.elapsed).length);
     act.phase = RI[23]; st.car.raceLock = true; globalThis.__koopOwn?.count('race');
     const c = act.circuit, tot = act.elapsed, pbs = ldPB(), prev = Number.isFinite(pbs[c.id]) && pbs[c.id] > 0 ? pbs[c.id] : null;
     const time = +tot.toFixed(3), isNew = prev == null || time < prev;
@@ -308,25 +323,27 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
 
   /** 상금 레이스의 끝: 돈을 정하고 순위표를 보인다. place 0은 완주하지 못함 */
   async function finishCup(place) {
-    const seq = raceSeq, c = act.circuit, r = race, tot = act.elapsed, a = act, lost = Mx(0, a.hp0 - (st.car.hp ?? 100)); act.phase = RI[23]; st.car.raceLock = true;
+    const seq = raceSeq, c = act.circuit, r = race, tot = act.elapsed, a = act, lost = Mx(0, a.hp0 - (st.car.hp ?? 100)); act.phase = RI[23]; st.car.raceLock = true; if (!place) r.meet?.quit();
     if (place) globalThis.__koopOwn?.count('race');
     if (place && place < 4 && !globalThis.__koopSfx?.cue?.('race_fanfare', .55, undefined, undefined, { own: true })) RM.fanfare.forEach((f, i) => sched(() => beep(f, i === 3 ? .28 : .12), i * 110));
     const o = await r.finish(place, tot, lost).catch(e => { console.warn('[race]', e); return null; });
     if (!o || seq !== raceSeq) return;
+    a.board = r.meet && (() => finEl.querySelector('.rc-order')?.replaceChildren(...ranks(r.rows(place, tot), fmtT)));
     if (o.fixed) st.car.hp = a.hp0; else broke = r.e.car;
     finEl.innerHTML = fmt(RM.finTpl, { nameKo: c.nameKo, nameEn: c.nameEn, rec: '', time: place ? fmtT(tot) : fill('완주 못 함'), delta: '', top: Mr(a.pk), drift: Mr(a.dp), nextKo: '' });
     finEl.querySelector('.rc-hdr h2 span').textContent = place ? fill('{a}등', { a: place }) : fill('차가 멈춰 완주하지 못했어요');
     finEl.querySelector('.rc-stat').after(sheet(o, fmtT));
     raceMenu.open = false; vis(hudEl); vis(finEl, 'flex'); D.pointerLockElement && D.exitPointerLock?.();
-    const re = $(RI[7]), nx = $(RI[8]), why = cup.why(r.e, c.id); re.firstElementChild.textContent = fill('다시 나가기'); re.lastElementChild.remove(); re.hidden = !!why;
-    nx.textContent = fill('다른 코스 고르기'); re.onclick = () => { finishOff(); void startRace(c.id, { entry: r.e.lent ? 'lent' : r.e.car }); };
+    const re = $(RI[7]), nx = $(RI[8]), why = cup.why(r.e, c.id); re.firstElementChild.textContent = fill(r.meet ? '다시 모으기' : '다시 나가기'); re.lastElementChild.remove(); re.hidden = !!why && !r.meet;
+    nx.textContent = fill('다른 코스 고르기'); re.onclick = () => { if (r.meet) { stopRace(); r.meet.again(); return; } finishOff(); void startRace(c.id, { entry: r.e.lent ? 'lent' : r.e.car }); };
     nx.onclick = () => { stopRace(true); finishOff(); void toggleModal(true); }; $(RI[9]).onclick = () => stopRace();
   }
   /** 수리비를 낸 내 차, 타고 온 차를 돌려준다. 돈이 모자라 못 고친 차는 상한 그대로 남는다 */
   function finishOff() { if (!mine) return; if (!broke && mine.veh) mine.fl.recall(mine.veh); mine = broke = null; }
 
   function stopRace(silent = false) {
-    raceMenu.open = false;
+    raceMenu.open = false; act?.settle?.(); // 결승선을 넘고 바로 나가도 상금은 정한다
+    race?.meet?.quit();
     // 달리다 그만두면 참가비는 돌려받지 못하고, 그때까지 상한 것은 물어낸다
     if (race && act?.phase === RI[22]) {
       const r = race, lost = Mx(0, act.hp0 - (st.car.hp ?? 100)), bill = repair(r.e, 100 - lost);
@@ -359,18 +376,23 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
       if (run) c.hp = act.low = Mn(act.low ?? 100, c.hp ?? 100); // 코스로 돌아올 때 상한 것이 낫지 않게
       if (act.phase === RI[23]) act.after = (act.after || 0) + dt;
       const n = race.frame(dt, act.elapsed + (act.after || 0), c.pos, c.speed);
-      if (run && n !== act.place) { act.place = n; posEl.textContent = `${n}/6`; }
+      if (run && n !== act.place) { act.place = n; posEl.textContent = `${n}/${race.total}`; }
+      if (act.board && (act.boardT = (act.boardT || 0) - dt) <= 0) { act.boardT = .5; act.board(); }
       if (run && ((c.hp ?? 100) <= FLOOR || c.wrecked)) return void finishCup(0);
     }
     if (act.phase === RI[14] && act.wait) {
-      if (race.ready(dt, c.pos)) { act.wait = false; race.go(); banner('3', 0, .95); beep(440, .13); }
+      const set = race.ready(dt, c.pos), m = race.meet;
+      if (m) { // 모두 출발선에 설 때까지 기다리고, 약속한 시각에 함께 출발한다
+        if (set) m.ready(); const left = m.left(), [n, all] = m.waiting(), say = left < Infinity ? fill('곧 출발해요') : fill('다른 플레이어를 기다려요 {a}/{b}', { a: n, b: all });
+        if (left <= 3) { act.wait = false; race.go(-left); act.cd = left; if (left > 2) { banner('3', 0, .95); beep(440, .13); act.lcd = 3; } } else if (say !== act.said) banner(act.said = say, true, 99);
+      } else if (set) { act.wait = false; race.go(); banner('3', 0, .95); beep(440, .13); }
     } else if (act.phase === RI[14]) {
       race?.ready(dt, c.pos);
-      const stp = Mc(act.cd -= dt);
+      const stp = Mc(act.cd = race?.meet ? race.meet.left() : act.cd - dt);
       if (stp < act.lcd && stp >= 1) { act.lcd = stp; setPods(stp === 3 ? 2 : stp === 2 ? 4 : 5); banner(String(stp), 0, .9); beep(440, .13); }
       if (act.cd <= 0) { act.phase = RI[22]; act.gf = 2; c.raceLock = false; setPods(5, true); banner(RI[17], 0, 1); beep(880, .24, RI[15], .07); }
     } else if (run) {
-      act.elapsed += dt; if (act.gf > 0 && (act.gf -= dt) <= 0) setPods(0);
+      act.elapsed = race?.meet ? Mx(0, -race.meet.left()) : act.elapsed + dt; if (act.gf > 0 && (act.gf -= dt) <= 0) setPods(0);
       if (kmh > act.pk) act.pk = kmh;
       const dd = Mr(drf * 105); if (dd >= 8 && kmh > 35) act.dp += dd * dt * 4.5;
       const wp = cps[act.cpIdx];

@@ -20,8 +20,12 @@ export function limits(spec) {
 /** 출발 격자의 자리 [줄 위의 m, 옆으로 m]. 0이 맨 앞, 플레이어는 맨 뒤 */
 export const slot = (i, w) => [HEAD - (i >> 1) * GAP, (i % 2 ? 1 : -1) * min(3, w * LANE)];
 
-/** 화면 없이 도는 경주. T: line-math.js readLine, w: 출발 자리의 도로 폭, me: 플레이어 { s, lo, v } */
-export function createField(T, spec, { w = 14, seed = 1, skill = SKILL, finish = T.L - 90 } = {}) {
+/** 상대 차가 n대뿐일 때의 솜씨: 빠른 차부터 느린 차까지 고르게 */
+export const skills = n => Array.from({ length: n }, (_, i) => SKILL[n > 1 ? round(i * (SKILL.length - 1) / (n - 1)) : 1]);
+
+/** 화면 없이 도는 경주. T: line-math.js readLine, w: 출발 자리의 도로 폭, me: 플레이어 { s, lo, v } (여럿이면 배열)
+ *  plan: 여럿이 함께할 때 모두의 화면에서 똑같이 도는 같은 경주. 사람을 피하느라 어긋난 차가 제 자리를 되찾는다 */
+export function createField(T, spec, { w = 14, seed = 1, skill = SKILL, finish = T.L - 90, plan = null } = {}) {
   const q = {}, F = finish - NEAR, A = limits(spec), rnd = i => { const x = sin(seed * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x); };
   // 솜씨는 굽은 데의 빠르기, 제동, 가속에 모두 든다. 자리는 섞는다: 늘 같은 차가 앞에서 출발하지 않는다
   const order = skill.map((_, i) => i).sort((a, b) => rnd(a + 9) - rnd(b + 9));
@@ -35,8 +39,8 @@ export function createField(T, spec, { w = 14, seed = 1, skill = SKILL, finish =
   /** 앞에 있는 차: 옆으로 비켜 지나거나, 자리가 없으면 뒤를 따른다 */
   function ahead(c, me) {
     let lim = Infinity, want = c.s < HEAD + 90 ? c.lo + (c.home - c.lo) * max(0, (c.s - HEAD) / 90) * .3 : c.home;
-    const look = 9 + c.v * .75;
-    for (const o of me ? [...cars, me] : cars) {
+    const look = 9 + c.v * .75, all = me ? cars.concat(me) : cars;
+    for (const o of all) {
       if (o === c || o.gone) continue; const d = o.s - c.s; if (d <= 0 || d > look || o.v > c.v + 1 && d > 9) continue;
       const side = o.lo - c.lo; if (abs(side) > 2.5) continue;
       const go = side > 0 ? -1 : 1, one = o.lo + go * 2.7, two = o.lo - go * 2.7, room = c.room + 1.2;
@@ -45,7 +49,7 @@ export function createField(T, spec, { w = 14, seed = 1, skill = SKILL, finish =
     }
     // 나란히 달리는 차 쪽으로는 붙지 않는다. 길이 곧 좁아져 둘이 설 폭이 없으면 뒤의 차가 물러선다
     const tight = min(c.room, T.R[min(T.n - 1, c.hint + 4)], T.R[min(T.n - 1, c.hint + 8)]) < .3;
-    for (const o of me ? [...cars, me] : cars) if (o !== c && !o.gone && abs(o.s - c.s) < 7) { const side = o.lo - c.lo; if (side > 0 || side === 0 && o.i > c.i) want = min(want, o.lo - 2.5); else want = max(want, o.lo + 2.5); if (tight && abs(side) < 2.6 && (o.s > c.s || o.s === c.s && o.i > c.i)) lim = min(lim, max(3, o.v - 5)); }
+    for (const o of all) if (o !== c && !o.gone && abs(o.s - c.s) < 7) { const side = o.lo - c.lo; if (side > 0 || side === 0 && o.i > c.i) want = min(want, o.lo - 2.5); else want = max(want, o.lo + 2.5); if (tight && abs(side) < 2.6 && (o.s > c.s || o.s === c.s && o.i > c.i)) lim = min(lim, max(3, o.v - 5)); }
     return [lim, want];
   }
   let done = 0;
@@ -55,7 +59,7 @@ export function createField(T, spec, { w = 14, seed = 1, skill = SKILL, finish =
       if (c.held) continue;
       let [lim, want] = ahead(c, me); if (c.block) { lim = min(lim, c.block.v); want = c.block.lo ?? want; }
       const i = c.hint, V = c.V[i] + (c.V[min(T.n - 1, i + 1)] - c.V[i]) * max(0, min(1, (c.s - T.S[i]) / (T.S[min(T.n - 1, i + 1)] - T.S[i] || 1)));
-      let goal = min(V, lim); if (t < c.react) goal = 0;
+      let goal = min(plan ? V * max(.85, min(1.18, 1 + (plan.cars[c.i].s - c.s) / 60)) : V, lim); if (t < c.react) goal = 0; if (c.out) { goal = 0; want = c.room * .9; }
       if (c.time != null) goal = min(goal, sqrt(max(0, 2 * c.stop * (T.L - 6 - c.slot * 11 - c.s)))); // 결승을 지나면 줄지어 선다
       const v = c.v, push = min(A.grip * c.f, A.pull, A.power / max(1, v)) * c.f - A.drag * v * v - .15;
       c.v = max(0, goal > v ? min(goal, v + push * dt) : max(goal, v - max(A.brake, (c.stop || 0) * 1.1) * dt));
