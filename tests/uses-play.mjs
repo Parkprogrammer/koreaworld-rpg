@@ -274,7 +274,7 @@ const throwIt = (game, power, fill = 1.15) => {
     last = d;
   });
   await waysOut(S, 'swing', begin);
-  assert.ok(!still.taken && still.version > 1 && parts() === both, 'and hangs it up again');
+  assert.ok(look() === 0 && parts() === both, 'and hangs it up again');
   assert.ok(K.kept.swing > 45 && K.kept.swing < 70, 'degrees: ' + K.kept.swing);
   S.life.dispose();
 }
