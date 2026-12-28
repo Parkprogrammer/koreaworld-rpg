@@ -50,6 +50,25 @@ class LibraryClassification(unittest.TestCase):
         pins.reverse()
         self.assertNotEqual(classify(json.dumps(archive).encode(), [record])["sha256"], before)
 
+    def test_match_the_portal_importer_at_half_microdegree_boundaries(self):
+        # These values round to opposite sides of a tie when scaled first.
+        for value in ("127.6497515", "127.4996815", "127.1112225"):
+            archive = json.loads(snapshot)
+            pin = archive["groups"]["library"]["rows"][0]
+            pin[2] = round(float(value), 6)
+            exact = dict(record, lon=value)
+            body = json.dumps(archive).encode()
+            self.assertEqual(classify(body, [exact])["rows"], [[0, "경기도", "양평군", "2026-03-14"]])
+            self.assertEqual(classify(body, [exact, record | {"lon": pin[2]}])["rows"], [])
+            pin[2] = round(pin[2] + 0.000001, 6)
+            self.assertEqual(classify(json.dumps(archive).encode(), [exact])["rows"], [])
+
+    def test_use_the_archived_punctuation(self):
+        archive = json.loads(snapshot)
+        archive["groups"]["library"]["rows"][0][0] = "하늘,숲도서관"
+        body = json.dumps(archive).encode()
+        self.assertEqual(len(classify(body, [dict(record, name="하늘\u00b7숲 도서관")])["rows"]), 1)
+
     def test_reject_changed_source(self):
         with self.assertRaises(ValueError):
             classify(snapshot.replace(b"15013109", b"99999999"), [record])

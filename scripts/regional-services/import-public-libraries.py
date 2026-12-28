@@ -6,16 +6,21 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import unicodedata
 
 from portal_source import LICENSE, TABLES, download
 
 ROOT = Path(__file__).resolve().parents[2] / "data/places"
 SOURCE = TABLES["library"]
 MIN_DATE = "2025-01-01"
+PUNCT = str.maketrans({"\u00b7": ",", "\u2014": "-", "\u2013": "-"})
 
 
 def key(name, lat, lon):
-    return "".join(name.split()), round(float(lat) * 1e6), round(float(lon) * 1e6)
+    # Same order as import-portal.py. Scaling before rounding loses
+    # matches when a coordinate is close to half a microdegree.
+    label = unicodedata.normalize("NFC", name).translate(PUNCT)
+    return "".join(label.split()), round(float(lat), 6), round(float(lon), 6)
 
 
 def pin_digest(rows):
