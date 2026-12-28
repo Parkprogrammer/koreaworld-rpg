@@ -1,5 +1,5 @@
 import { regions } from './rural-index.js';
-import { localities,journeys } from './rural-service.js';
+import { destinations,localities,journeys } from './rural-service.js';
 
 const tr = text=>globalThis.__i18n?.tr?.(text) ?? text;
 const escape = s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -37,6 +37,17 @@ function list(s,name) {
     '<p>↔ '+tr('같은 목적지를 오가는 노선이 있습니다. 당일 귀가를 보장하지 않습니다.')+'</p>';
 }
 
+function choose(s,name) {
+  const list = destinations(s);
+  const targets = list.slice(s.at,s.at+6).map(({id,both})=>{
+    const [label,,,kind,area] = s.pack.targets[id];
+    return button('target'+id,name(label)+(both?' ↔':'')+
+      '<small>'+name(area)+' / '+tr(kinds[kind])+'</small>');
+  });
+  return {head:nav(tag(name(s.pack.names[s.index][0]))+button('any',tr('모든 목적지')))+
+    nav(targets.join(''))+pages(s.at,list.length,6)};
+}
+
 function detail(s,name) {
   const {pack} = s, trips = journeys(s);
   const {leg,both,out} = trips[s.at];
@@ -51,11 +62,13 @@ function detail(s,name) {
     (est?'<br>'+tr('시각이나 운행 횟수 추정'):'');
   const stops = nav(tag(escape(no)+'<br>'+notes));
   const direction = both?button('reverse',tr('반대편 운행 보기')):tag(tr('반대편 운행 미확인'));
+  const options = s.target!==undefined || trips.some(t=>t.leg[0]!==h)
+    ? button('choose',tr('목적지 고르기')) : '';
   const targetRow = pin(hub,kinds[hub[3]]+', '+gap+' m');
   const rows = [pin(start,'승차'),pin(end,'하차')];
   if (out) rows.push(targetRow);
   else rows.unshift(targetRow);
-  return {head:heading+stops+nav(direction)+pages(s.at,trips.length,1),rows};
+  return {head:heading+stops+nav(direction+options)+pages(s.at,trips.length,1),rows};
 }
 
 export const provinces = [...new Set(regions.map(([area])=>area.split(' ')[0]))];
@@ -73,7 +86,7 @@ export function render(s,name=escape) {
   };
   const [area,towns] = s.region;
   if (!s.pack) return {head:head(name(area))+nav(towns.map(([t],i)=>button('town'+i,name(t))).join(''))};
-  const body = s.index===null?{head:list(s,name)}:detail(s,name);
+  const body = s.index===null?{head:list(s,name)}:s.picking?choose(s,name):detail(s,name);
   return {
     head:head(name(area)+' / '+name(s.town))+body.head+
       '<p>'+tr('마을 이름은 정류장 표기입니다. 거리는 직선거리이며 실제 보행로와 운행 여부는 다를 수 있습니다.')+

@@ -1,7 +1,7 @@
 import { tableWeekday } from '../../../lib/kr-holidays.js';
 import { read } from '../lookup.js';
 import { regions,urls } from './rural-index.js';
-import { journeys,localities,validate } from './rural-service.js';
+import { destinations,journeys,localities,validate } from './rural-service.js';
 import { provinces,render } from './rural-view.js';
 
 const invalid = ()=>{ throw Error('Invalid rural ride selection'); };
@@ -9,7 +9,8 @@ const invalid = ()=>{ throw Error('Invalid rural ride selection'); };
 async function select(s,action,signal,load) {
   const id = Number(action.match(/\d+$/)?.[0]);
   if (action==='up') {
-    if (s.index!==null) return {...s,index:null,at:s.page};
+    if (s.picking) return {...s,picking:false,at:s.saved};
+    if (s.index!==null) return {...s,index:null,at:s.page,target:undefined,opposite:undefined};
     if (s.pack) return {...s,pack:null,town:null,at:0};
     if (s.region) return {...s,region:null};
     return {...s,province:null};
@@ -31,17 +32,24 @@ async function select(s,action,signal,load) {
     return {...s,town,pack:validate(data,area,town)};
   }
   if (action==='next' || action==='prev') {
-    const list = s.index===null;
+    const list = s.index===null || s.picking;
+    const visible = s.picking ? destinations(s) : list ? localities(s) : journeys(s);
     const at = s.at+(list?6:1)*(action==='next'?1:-1);
-    if (at<0 || at>=(list?localities(s):journeys(s)).length) invalid();
-    return {...s,at};
+    if (at<0 || at>=visible.length) invalid();
+    return {...s,at,opposite:undefined};
   }
   if (s.index!==null) {
+    if (s.picking) {
+      if (action==='any') return {...s,picking:false,at:0,target:undefined,opposite:undefined};
+      if (action!=='target'+id || !destinations(s).slice(s.at,s.at+6).some(v=>v.id===id)) invalid();
+      return {...s,picking:false,at:0,target:id,opposite:undefined};
+    }
+    if (action==='choose') return {...s,picking:true,saved:s.at,at:0};
     if (action!=='reverse') invalid();
     const all = journeys(s), current = all[s.at];
-    const at = all.findIndex(v=>v.leg[0]===current.leg[0] && v.out!==current.out);
+    const at = s.opposite ?? all.findIndex(v=>v.leg[0]===current.leg[0] && v.out!==current.out);
     if (at<0) invalid();
-    return {...s,at};
+    return {...s,at,opposite:s.at};
   }
   if (action==='name'+id && localities(s).slice(s.at,s.at+6).some(v=>v.id===id))
     return {...s,at:0,page:s.at,index:id};

@@ -108,3 +108,24 @@ test('Game midnight, public holiday, Saturday and an explicit service override',
     setGameDay(saved,true);
   }
 });
+
+test('Choose a destination directly and preserve a selected route on two reversals',async()=>{
+  let previous;
+  const signal = new AbortController().signal;
+  const run = async action=>{
+    previous = await ruralGuide(action,{signal,previous},()=>sample());
+    return previous;
+  };
+  for (const a of ['open','province9','area34','town0','day1','name0']) await run(a);
+  const first = previous.head;
+  await run('reverse');
+  assert.equal((await run('reverse')).head,first);
+  assert.match((await run('choose')).head,/함평 터미널/);
+  await assert.rejects(run('target90'));
+  await run('target1');
+  assert.match(previous.head,/함평 터미널 → 모정마을/);
+  await assert.rejects(run('reverse'));
+  await run('choose');
+  await run('any');
+  assert.equal(previous.head,first);
+});

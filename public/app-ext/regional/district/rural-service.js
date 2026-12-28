@@ -67,9 +67,20 @@ export function journeys(state) {
   for (let i=first;i<first+n;i++) {
     const leg = pack.legs[i];
     const [h,out,l] = leg, bits = masks.get(h);
+    if (state.target!==undefined && h!==state.target) continue;
     const [,days,est] = pack.lines[l];
     if (!bits || (pairs && bits!==3) || !(days&day) || (strict && est)) continue;
     list.push({leg,both:bits===3,out});
   }
   return list.sort((a,b)=>Number(b.both)-Number(a.both) || b.out-a.out);
+}
+
+// The busiest village has dozens of trips. Give each reachable destination
+// a single entry, ordered by the first usable service in the normal list.
+export function destinations(state) {
+  const targets = new Map();
+  for (const {leg,both} of journeys({...state,target:undefined})) {
+    if (!targets.has(leg[0])) targets.set(leg[0],{id:leg[0],both});
+  }
+  return [...targets.values()];
 }
