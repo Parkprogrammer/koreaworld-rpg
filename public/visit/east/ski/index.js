@@ -36,7 +36,7 @@ export async function create(K, id = R.HOME) {
   // packed snow round both stations of every lift (the radius is an estimate)
   const pads = lifts.flatMap(l => [l.line.at(0, {}), l.line.at(l.line.length, {})].map((e, i) => [e.x + e.u * (i ? 6 : -6), e.z + e.v * (i ? 6 : -6), 30]));
   const high = (x, z) => G().heightAt(x, z), down = k => k.some(c => G().keys?.has(c)), gauge = l => l.gauge;
-  let y0 = 0, season = false, slopes = null, crowd = null, skiers = null, side = null, was = null, mist = null; const shown = []; let glide = null, lift = null, clockL = 0, release = null, ran = 0, tick = 0, look = 0, near = null, swish = 0, onRun = true, lastRun = null, bones = null, bindings = null;
+  let y0 = 0, season = false, slopes = null, crowd = null, skiers = null, side = null, was = null, mist = null; const shown = [], seats = new Map(); let glide = null, lift = null, clockL = 0, release = null, ran = 0, tick = 0, look = 0, near = null, swish = 0, onRun = true, lastRun = null, bones = null, bindings = null;
   // The lifts run by the time of day that all devices share, so that players of one channel see each other on the same chairs. mates: who of them is on which
   const service = serviceClock(), mates = new Map(), time = () => service.now() / 1e3 % 86400, late = () => R.behind(clockL, time()); clockL = time();
   /** seconds that the lifts go on in dt. In a hurry they run ahead on this device alone; afterwards they fall back into step a little slower or faster */
@@ -89,7 +89,7 @@ export async function create(K, id = R.HOME) {
       const front = doors.map(d => ({ x: d.x + d.nx * 3, z: d.z + d.nz * 3 })), lit = R.clearOf(R.masts(runs, lifts), front); slopes = createSlopes({ THREE: K.THREE, G }, D, pads, lit); yield* slopes.make();
       side = { lit, guns: R.clearOf(R.guns(runs), front), nets: R.clearOf(R.nets(runs), front, 11), classes: R.clearOf(R.classes(runs), front, 14) }; yield; crowd = createCrowd({ runs, lifts }); crowd.full = (l, m) => mates.size > 0 && crew(l, m).length > 0; crowd.given = a => (lift && lift.m === a.m && lift.l === a.at.l && lift.gear.seat === a.seat) || mates.size > 0 && crew(a.at.l, a.m).some(o => o.seat === a.seat); yield; const kind = R.session(S.day, id); clockL = time(); crowd.want(share(S.day, kind, R.hours(id))); if (kind) crowd.fill(performance.now() / 1e3, clockL); was = null;
       mist = createMist({ THREE: K.THREE, show: S.show });
-      skiers = createSkiers({ THREE: K.THREE, S, base: PEOPLE, crowd, at, y0, high, seat: (l, s) => (l.y0 === undefined ? high(l.line.at(s, w).x, w.z) + 7 : ropeY(l, s) - l.rule.hang) });
+      skiers = createSkiers({ THREE: K.THREE, S, base: PEOPLE, crowd, at, y0, high, seat });
     },
     step(S, dt) {
       const p = S.P; slopes?.step(R.lights(S.day, id)); const kind = R.session(S.day, id); release ||= hold(carry); if (S.slow) service.sync(); if (kind || lift || crowd?.riding) clockL += run(dt);
@@ -109,7 +109,7 @@ export async function create(K, id = R.HOME) {
       else { if (desk) offer(r.x, r.z, 2.8, '↩️', '장비 반납하기', back); if (onSnow(p)) offer(p.x, p.z, 1.5, mine === 'ski' ? '🎿' : '🏂', mine === 'ski' ? '스키 신기' : '보드 신기', () => wear(mine)); }
       board1(offer, p);
     },
-    leave() { release?.(); release = null; mates.clear(); slopes?.dispose(); slopes = crowd = skiers = side = mist = null; glide = bindings = lift = near = bones = null; },
+    leave() { release?.(); release = null; mates.clear(); seats.clear(); skiers?.mesh.dispose(); slopes?.dispose(); slopes = crowd = skiers = side = mist = null; glide = bindings = lift = near = bones = null; },
   });
   /** the lower station of a lift within reach */
   function board1(offer, p) { for (const l of lifts) { const a = l.line.at(0, q); if (hypot(a.x - p.x, a.z - p.z) < 14) offer(a.x, a.z, 14, l.kind === 'gondola' ? '🚠' : '🚡', l.kind === 'gondola' ? '{name} 타기' : '{name} 리프트 타기', () => ride(l), { name: l.name || '' }); } }
@@ -228,9 +228,25 @@ export async function create(K, id = R.HOME) {
       const turn = atan2(o.u * sg, o.v * sg) - q2.yaw; q2.yaw += atan2(sin(turn), cos(turn)) * .06; S.R.put(GROOM + i, x - at[0], (y + (a + c) / 2) / 2 - y0, z - at[1], q2.yaw, -Math.atan((a - c) / 6));
     }
   }
+  // Put each passenger on the actual uphill chair this frame. The lower-detail chairs share
+  // the same origin. There is no exposed seat in a closed cabin or beyond the end of the line.
+  function note(l, m, b) {
+    let row = seats.get(l); if (!row) seats.set(l, row = new Map());
+    row.set(m, b * 16);
+  }
+  function seat(a, out) {
+    const l = a.at.l, i = seats.get(l)?.get(a.m);
+    if (i === undefined || crowd.given(a)) return false;
+    const off = R.seatAt(l.rule, a.seat).side;
+    out.x = at[0] + bones[i + 12] - bones[i] * off; out.y = y0 + bones[i + 13];
+    out.z = at[1] + bones[i + 14] - bones[i + 2] * off;
+    out.u = bones[i + 8]; out.v = bones[i + 10]; out.sp = 0;
+    return true;
+  }
   /** each frame: the chairs of the nearest lift, on both ropes; those farther along it and on the other lifts in a simpler shape */
   function chairs() {
     if (!bones) return; const Rg = S.R, l = near, pool = l?.kind === 'gondola' ? [CABIN, CABINS] : [CHAIR, CHAIRS], other = l?.kind === 'gondola' ? [CHAIR, CHAIRS] : [CABIN, CABINS];
+    for (const row of seats.values()) row.clear();
     farChairs(l); Rg.hide(other[0], other[1]); if (!l) return Rg.hide(pool[0], pool[1]);
     const L = l.line.length, gap = l.rule.gap, half = pool[1] / 2, p = S.P, me = lift ? lift.s : l.line.near(p.x, p.z).s, g = gauge(l), run = clockL * l.rule.v;
     for (let side = 0; side < 2; side++) {
@@ -238,6 +254,7 @@ export async function create(K, id = R.HOME) {
       const along = side ? L - me - run : me - run, m0 = round(along / gap - (half - 1) / 2);
       for (let j = 0; j < half; j++) {
         const s0 = (m0 + j) * gap + run, s = side ? L - s0 : s0, b = pool[0] + side * half + j; if (s < 0 || s > L) { Rg.hide(b); continue; }
+        if (crowd && !side && l.kind === 'chair_lift') note(l, m0 + j, b);
         const c = l.line.at(s, q), k = side ? -g : g; Rg.put(b, c.x + c.v * k - at[0], ropeY(l, s) - l.rule.hang - y0, c.z - c.u * k - at[1], l.dir + (side ? PI : 0));
       }
     }
@@ -248,7 +265,9 @@ export async function create(K, id = R.HOME) {
       const l = o.l, L = l.line.length, gap = l.rule.gap, me = l === lift?.l ? lift.s : o.s, g = gauge(l), run = clockL * l.rule.v, own = l === mine ? CHAIRS / 4 : 0, n = Math.ceil(FARN / 2 / shown.length);
       for (let side = 0; side < 2; side++) {
         const along = side ? L - me - run : me - run, m0 = round(along / gap - (CHAIRS / 2 - 1) / 2), mid = m0 + (CHAIRS / 2 - 1) / 2;
-        for (let j = 0; j < n && b < end; j++) { const m = own ? (j & 1 ? m0 - 1 - (j >> 1) : m0 + CHAIRS / 2 + (j >> 1)) : round(mid) + (j & 1 ? -1 - (j >> 1) : j >> 1), s0 = m * gap + run, s = side ? L - s0 : s0; if (s < 0 || s > L) continue; const c = l.line.at(s, q), k = side ? -g : g; Rg.put(b++, c.x + c.v * k - at[0], ropeY(l, s) - l.rule.hang - y0, c.z - c.u * k - at[1], l.dir + (side ? PI : 0)); }
+        for (let j = 0; j < n && b < end; j++) { const m = own ? (j & 1 ? m0 - 1 - (j >> 1) : m0 + CHAIRS / 2 + (j >> 1)) : round(mid) + (j & 1 ? -1 - (j >> 1) : j >> 1), s0 = m * gap + run, s = side ? L - s0 : s0; if (s < 0 || s > L) continue;
+          if (crowd && !side) note(l, m, b);
+          const c = l.line.at(s, q), k = side ? -g : g; Rg.put(b++, c.x + c.v * k - at[0], ropeY(l, s) - l.rule.hang - y0, c.z - c.u * k - at[1], l.dir + (side ? PI : 0)); }
       }
     }
     if (b < end) Rg.hide(b, end - b);

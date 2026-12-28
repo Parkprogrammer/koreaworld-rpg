@@ -73,7 +73,7 @@ export function chair(T, b, hang, hex = 0x23272d) {
   rod([0, 1.02, -.34], [0, hang - .5, -.3], .04); rod([0, hang - .5, -.3], [0, hang - .05, 0], .04); T.box(b, DARK, 0, hang + .02, 0, .14, .2, .5);
 }
 /** the same from afar: 30 triangles and four places */
-export function chairFar(T, b, hang) { T.box(b, 0x23272d, 0, -.04, .02, 2.3, .08, .46).box(b, 0x23272d, 0, .3, -.24, 2.3, .5, .06, { rx: -.16 }).box(b, STEEL, 0, (hang + .7) / 2, -.28, .08, hang - .7, .08); }
+export function chairFar(T, b, hang) { T.box(b, 0x23272d, 0, -.04, .02, 2.3, .08, .46).box(b, 0x23272d, 0, .3, -.24, 2.3, .5, .06, { rx: -.16 }).box(b, STEEL, 0, (hang + .48) / 2, -.28, .08, hang - .48, .08); }
 /** a mast for three floodlights, 9 m; they are a part of their own (lamps) */
 export function mast(T, b) {
   T.skin(b, [[0, 0, 0, .13, .13, 0x767e84], [0, 9, 0, .07, .07, 0x767e84]], 6).box(b, 0x5d6469, 0, .15, 0, .5, .3, .5).box(b, 0x767e84, 0, 8.9, .05, 1.9, .08, .08);

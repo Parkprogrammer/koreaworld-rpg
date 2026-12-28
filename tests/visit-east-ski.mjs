@@ -10,7 +10,7 @@ import * as W from '../public/visit/east/when.js';
 import * as R from '../public/visit/east/ski/plan.js';
 import * as C from '../public/visit/east/ski/crowd.js';
 import { MOST, boxOf, paint } from '../public/visit/east/ski/slopes.js';
-import { BONES, FAR, SLOTS } from '../public/visit/east/ski/skiers.js';
+import { BONES, FAR, SLOTS, createSkiers } from '../public/visit/east/ski/skiers.js';
 import { onSkiRun } from '../public/lib/ski-ground.js';
 import { createBindings } from '../public/visit/east/ski/bindings.js';
 import { stance } from '../public/visit/east/ski/build.js';
@@ -115,6 +115,36 @@ for (const [rig, body] of Object.entries(rigs)) for (const board of [false, true
   assert.ok(!slots[2] && !slots[3], 'no poles before a body is ready'); rider.dispose();
 }
 
+// An overflow figure in the low-detail batch: board, follow the moving seat without lag,
+// yield to a player, then stand on the snow again. The same weight slot is reused each time.
+{
+  const a = { st: 'wait', slot: -1, h: .6, k: C.LOOK[0] }, me = { x: 0, z: 0 };
+  const crowd = { people: [a], at(p, o) { Object.assign(o, { x: 93, z: 2, u: 0, v: 1, sp: 0 }); } };
+  const S = { show() {}, G: () => ({}), R: { hide() {} } };
+  const chair = { x: 91, y: 13, z: 4, u: 0, v: 1 }, weights = { morphTargetInfluences: [0] };
+  let visible = true;
+  const skiers = createSkiers({ THREE, S, base: 0, crowd, at: [0, 0], y0: 0, high: () => 2, seat: (_, o) => visible && Object.assign(o, chair) });
+  const m = skiers.mesh, step = n => skiers.step(1 + n / 60, 1 / 60, me);
+  const check = (sit, xyz) => {
+    assert.equal(m.count, 1); m.getMorphAt(0, weights); assert.equal(weights.morphTargetInfluences[0], +sit);
+    assert.deepEqual([...m.instanceMatrix.array.slice(12, 15)], xyz);
+  };
+  step(0); check(false, [93, 2, 2]);
+  a.st = 'ride'; step(1); check(true, [91, 13, 4]);
+  const p = m.geometry.morphAttributes.position[0], bounds = new THREE.Box3().setFromBufferAttribute(p);
+  assert.ok(bounds.min.y < -.32 && bounds.max.y > .78 && bounds.max.y < 1, 'skis below the seat, head above it');
+  for (const side of [-1, 1]) {
+    const knee = new THREE.Vector3(side * .1, .09, .32);
+    let gap = Infinity;
+    for (let i = 0; i < p.count; i++) gap = Math.min(gap, knee.distanceTo(new THREE.Vector3().fromBufferAttribute(p, i)));
+    assert.ok(gap < .13, 'a bent knee in front of the seat');
+  }
+  chair.y++; chair.z++; step(2); check(true, [91, 14, 5]);
+  visible = false; step(3); assert.equal(m.count, 0, 'no rider without a free chair');
+  a.st = 'wait'; step(4); check(false, [93, 2, 2]);
+  m.dispose(); m.geometry.dispose(); m.material.dispose();
+}
+
 // ---- the module: built in season and out of it, light, and put away
 const real = { fetch: globalThis.fetch, make: document.createElement, base: document.baseURI }, ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : typeof k === 'string' && /^[a-z]/.test(k) ? () => {} : undefined), set: () => true });
 globalThis.fetch = async u => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(new URL('../public/data/ski/' + String(u).split('/').pop(), import.meta.url), 'utf8')) }); document.baseURI = 'http://x/'; document.createElement = t => (t === 'canvas' ? { width: 0, height: 0, getContext: () => ctx } : real.make(t));
@@ -153,7 +183,10 @@ for (const at of [[2026, 12, 27, 13], [2026, 7, 15, 13]]) {
     assert.equal(w.G.st.costume, loan, 'other clothes remain on their owner'); w.G.st.costume = null;
     assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), 'bones'); assert.equal(R.session(day(2026, 12, 27, 3)), ''); w.set(2026, 12, 27, 3).run(1); w.P.lift1(l); assert.equal(w.P.lift, null, 'no lift at night');
   }
+  const farMesh = w.P.skiers?.mesh;
+  if (winter) assert.equal(farMesh.morphTexture.image.height, FAR, 'the full instance pool');
   w.go(w.pos.x + 9000, w.pos.z).run(1); assert.equal(w.shown.size, 0, 'put away'); assert.equal(w.G.streamer.collider.extra.length, 0); assert.equal(w.P.slopes, null); assert.ok(!(globalThis.__koopSea.uSea.value[3] < 0), 'the map of the ground is given back'); w.P.dispose();
+  if (winter) assert.equal(farMesh.morphTexture, null, 'released on departure');
 }
 // every other resort: wakes at its own base, sells and rents, carries up its first lift, sets down on open ground, and is put away
 for (const id of OTHER) {
