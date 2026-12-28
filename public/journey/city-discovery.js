@@ -4106,9 +4106,9 @@ body.photo-mode #view-hint{display:none}`;
   }
   // 수집 지도(J 창 🗺️ 수집 지도 탭): 시도마다 도시 도장, 명소, 사진 명소, 맛보기를 세어 도식 지도에 칠함. sel 은 고른 시도 차례(MAP_DATA.provs), -1 이면 없음
   let mapPathsC = null;
-  function mapView(sel = -1) {
+  function mapView(sel = -1, { stats = true } = {}) {
     const provs = MAP_DATA.provs;
-    const st = mapCollect(provs, { cities: core.cities, saved: core.saved, scenic, albumHas: id => album.has(id), taste: tasting.spots, tasteSaved: tasting.saved });
+    const st = mapCollect(provs, { cities: core.cities, saved: core.saved, scenic, albumHas: id => album.has(id), taste: tasting.spots, tasteSaved: tasting.saved }, stats ? undefined : provs[sel] ?? null);
     mapPathsC ||= mapPaths(MAP_DATA);
     let got = 0, n = 0; for (const p of provs) { got += st[p].got; n += st[p].n; }
     const started = provs.filter(p => st[p].got).length, k = sel >= 0 && sel < provs.length ? sel : -1;
@@ -4126,7 +4126,7 @@ body.photo-mode #view-hint{display:none}`;
     return {
       got: n > 0 && got === n, title: `🗺️ 수집 지도 (${got}/${n})`,
       desc: mapSvg(MAP_DATA, st, k, mapPathsC, `수집 지도: ${started}개 시도에서 모음 (${got}/${n})`) + legend + '<br><span>지도나 아래 단추에서 시도를 고르면 그곳 목록이 보여요</span>',
-      provs: list, detail, stats: st,
+      provs: list, detail, stats: stats ? st : undefined,
     };
   }
   function viewCard(x, z) {

@@ -10,15 +10,29 @@ export const CATS = [
 // 단계: -1 모을 것 없음, 0 아직 없음, 1~3 일부(셋으로 나눔), 4 모두
 export const LEVEL_FILL = { '-1': '#2b323b', 0: '#45515e', 1: '#2f6b5a', 2: '#3f8f73', 3: '#5cb68e', 4: '#a3e6bd' };
 export const SEL_STROKE = '#ffd36b';
-export const provOf = id => String(id || '').split(' ')[0];
+export function provOf(id) {
+  const name = String(id || '');
+  const end = name.indexOf(' ');
+  return end < 0 ? name : name.slice(0, end);
+}
 export const level = (got, n) => (!n ? -1 : !got ? 0 : got >= n ? 4 : Math.min(3, 1 + Math.floor(3 * got / n)));
 
 // cities: city-core cities [{id, name, spots:[{id, name}]}], saved: {cities, spots}, scenic: [{id, city, name}], albumHas(id),
 // taste: [{id, city, name, dish}], tasteSaved: {id: 시각}. 돌려줌: { [시도]: { stamps:[{name, got}], spots, photos, tastes, got, n } }
-export function collect(provs, { cities = [], saved = {}, scenic = [], albumHas = () => false, taste = [], tasteSaved = {} } = {}) {
+export function collect(provs, { cities = [], saved = {}, scenic = [], albumHas = () => false, taste = [], tasteSaved = {} } = {}, detail) {
   const out = {};
-  for (const p of provs) out[p] = { stamps: [], spots: [], photos: [], tastes: [], got: 0, n: 0 };
-  const add = (p, cat, name, got) => { const o = out[p]; if (!o) return; o[cat].push({ name, got: !!got }); o.n++; if (got) o.got++; };
+  // Omit detail for the full public snapshot. The map tab only renders
+  // rows for the selected province (null for the national overview).
+  for (const p of provs) out[p] = detail === undefined || p === detail
+    ? { stamps: [], spots: [], photos: [], tastes: [], got: 0, n: 0 }
+    : { got: 0, n: 0 };
+  function add(p, cat, name, got) {
+    const o = out[p];
+    if (!o) return;
+    o[cat]?.push({ name, got: !!got });
+    o.n++;
+    if (got) o.got++;
+  }
   for (const c of cities) {
     const p = provOf(c.id);
     add(p, 'stamps', c.name, saved.cities?.[c.id]);
