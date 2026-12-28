@@ -363,13 +363,13 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     save();
     return ev;
   }
-  // 지방 버스 타기 칸(bus-ride-core.js): 광역시 시내버스를 타는 동안 다음 정류장 3곳(일반 지명, 남은 거리)과 교통카드 '요금 냄' 도장.
+  // 지방 버스 타기 칸(bus-ride-core.js): 지방 시내버스를 타는 동안 다음 정류장 3곳(일반 지명, 남은 거리)과 교통카드 '요금 냄' 도장.
   // 저절로 뜨는 알림이 아니라 탄 동안의 안내라 알림 '끔'일 때만 숨김. 글이 바뀔 때만 다시 그림
-  const busRide = createBusRide(core.saved);
+  const busRide = createBusRide(core.saved, CITY_NAME);
   const { checkBus, cancelDrop } = ridePanel(G, userToast).attach({
     onPanel:busPanelChanged, hidden:() => toastLevel === 'off',
-    step(rd,x,z,now) {
-      const ev = busRide.step(rd,core.cityAt(x,z)?.id || null,now);
+    step(rd,x,z,now,trip) {
+      const ev = busRide.step(rd,core.cityAt(x,z)?.id || null,now,trip);
       if (ev.boarded) save();
       return ev.ride;
     }
