@@ -194,25 +194,33 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const size = manifest.chunkSize || 500;
     return !manifest.chunks?.[Math.floor(pos.x / size) + ',' + Math.floor(pos.z / size)];
   }
-  const parkingQuery = q => outsideCity() && parkingKind(q);
-  function civicQuery(q) {
-    return outsideCity() && civicKinds(q).length > 0;
+  function facilityType(q) {
+    if (!q || !outsideCity()) return '';
+    if (parkingKind(q)) return 'parking';
+    const kind = civicKinds(q)[0];
+    if (!kind) return '';
+    return kind === 'school' || kind === 'library' || kind.endsWith('학교') ? 'education' : 'civic';
   }
-  async function parkingFor(q, signal) {
+  const direct = type => type === 'parking' || type === 'education';
+  async function facilityRows(type, q, signal) {
     const origin = { x: pos.x, z: pos.z };
     try {
-      const { parkingSearch } = await import('./search-parking.js');
-      return await parkingSearch(q, origin, manifest, signal, assetUrl);
+      const search = type === 'parking' ? (await import('./search-parking.js')).parkingSearch
+        : (await import('./search-civic.js')).civicSearch;
+      if (signal?.aborted) return [];
+      const rows = await search(q, origin, manifest, signal, assetUrl);
+      if (signal?.aborted) return [];
+      if (!direct(type) || (origin.x === pos.x && origin.z === pos.z)) return rows;
+      // A GPS request can finish after a teleport, or while driving.
+      // Discard stale neighbourhoods and re-rank remaining local pins.
+      const range = type === 'parking' ? 3 : 5;
+      if (!outsideCity() || Math.hypot(pos.x - origin.x, pos.z - origin.z) > range * 1000) return [];
+      return rows.filter(r => dist(r) <= range).sort((a, b) => dist(a) - dist(b));
     } catch { return []; }
   }
   async function civicFor(q, signal) {
-    const origin = { x: pos.x, z: pos.z };
-    try {
-      const { civicSearch } = await import('./search-civic.js');
-      if (signal?.aborted) return [];
-      const rows = await civicSearch(q, origin, manifest, signal, assetUrl);
-      return rows.map(row => ({ row, score: 1e6 + dist(row) }));
-    } catch { return []; }
+    const rows = await facilityRows('civic', q, signal);
+    return rows.map(row => ({ row, score: 1e6 + dist(row) }));
   }
   function natureFor(q, signal) {
     if (!/^(?:[가-힣0-9(]|[a-zÀ-ž]{4})/i.test(q.normalize('NFC')) || parseExternalMapInput(q)) return [];
@@ -234,16 +242,12 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     nom = [];
   }
   const find = (q, c = tab, extra = nature) => {
-    if (parkingQuery(q)) return c === 'a' || c === 'p' ? extra.map(hit => hit.row) : [];
+    const type = facilityType(q);
+    if (direct(type) && (c === 'a' || c === 'p')) return extra.map(hit => hit.row);
+    if (type === 'parking') return [];
     q = fold(q);
     const trail = arrivalRows(q, c);
     if (trail) return trail;
-    // A named education shortlist already has precise category and
-    // distance order. Do not mix in universities or homonymous stops.
-    if (q && (c === 'a' || c === 'p') && civicQuery(q)) {
-      const kind = civicKinds(q)[0];
-      if (kind === 'school' || kind === 'library' || kind.endsWith('학교')) return extra.map(hit => hit.row);
-    }
     init();
     const latin = ltn(q), accepts = q && prepareQuery(q, latin);
     const opt = { cat: q && queryCategory(q), northQuery: namesNorth(q) };
@@ -472,23 +476,22 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       near.cancel();
       return draw(q, trail);
     }
-    const parking = parkingQuery(q);
-    if (parking) near.cancel();
+    const type = facilityType(q);
+    if (direct(type)) near.cancel();
     else {
       map.destinations?.(q);
       nearbyInput(q, id);
     }
-    const civic = parking || civicQuery(q);
     if (q.length >= 2 && !parseExternalMapInput(q)) timer = setTimeout(async () => {
       pending = new AbortController();
-      const hits = parking ? (await parkingFor(q, pending.signal)).map(row => ({ row }))
-        : await (civic ? civicFor : natureFor)(q, pending.signal);
+      const hits = direct(type) ? (await facilityRows(type, q, pending.signal)).map(row => ({ row }))
+        : await (type ? civicFor : natureFor)(q, pending.signal);
       if (op && id === rid && hits.length && !guide) {
         nature = hits;
         draw();
       }
     }, 150);
-    !draw(q) && !civic && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
+    !draw(q) && !type && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
       nom = d.filter(x => inKorea(+x.lat, +x.lon)).map(x => [x.display_name.split(',')[0], x.display_name.split(',')[1] || '', 'o', ...xz(+x.lat, +x.lon), 'OSM']),
       op && draw()
     )), 320));
@@ -507,22 +510,24 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     leaveRegion();
     guide=null;
     op = !!on; rt.className = op ? (pick ? 'open picking' : 'open') : ''; if (!op) return;
-    init(); doc.exitPointerLock();
+    if (!direct(facilityType(q))) init();
+    doc.exitPointerLock();
     const [a, o] = ll(pos.x, pos.z), w = wh.textContent;
     ce.innerHTML = `${esc(ct = `${w} (${fx(a, o)})`)}<button data-q=c>링크 복사</button>`;
     [nv.href, kk.href] = map.ext(a, o, w); if (q != null) inp.value = q; upd(); inp.focus();
   };
-  const goParking = async txt => {
-    const [lot] = await parkingFor(txt);
-    return lot ? go(lot, 'offline') : { ok: false };
+  const goFacility = async (type, txt) => {
+    const [place] = await facilityRows(type, txt);
+    return place ? go(place, 'offline') : { ok: false };
   };
   const teleportByInput = async txt => {
     if (!txt?.trim()) return { ok: false };
     const trail = arrivalRows(txt, 'a');
     if (trail) return go(trail[0], 'offline');
-    if (parkingQuery(txt)) return goParking(txt);
+    const type = facilityType(txt);
+    if (direct(type)) return goFacility(type, txt);
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
-    const points = civicQuery(txt) ? civicFor(txt) : null;
+    const points = type ? civicFor(txt) : null;
     init(); await Promise.all([jp, map.destinations?.(txt), nearReady(txt)]);
     const facilities = points && await points;
     const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : facilities ? find(txt, 'a', facilities)[0]
@@ -604,9 +609,10 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!q.trim()) return [];
     const trail = arrivalRows(q, 'a');
     if (trail) return trail;
-    if (parkingQuery(q)) return parkingFor(q);
+    const type = facilityType(q);
+    if (direct(type)) return facilityRows(type, q);
     init();
-    const [facilities] = await Promise.all([civicQuery(q) ? civicFor(q) : null, jp, nearReady(q)]);
+    const [facilities] = await Promise.all([type ? civicFor(q) : null, jp, nearReady(q)]);
     const e = parseExternalMapInput(q);
     if (e) return e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon)]] : [];
     if (facilities) return find(q, 'a', facilities);

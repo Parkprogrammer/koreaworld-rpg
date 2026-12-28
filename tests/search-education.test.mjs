@@ -93,14 +93,21 @@ test('real suggestion and offline GPS select the same campus without a competing
   const requests = [];
   t.mock.method(globalThis, 'fetch', async url => {
     const path = String(url).match(/(?:app-ext\/regional\/education|korea\/regional-pages\/[\da-f]+)\.json/)?.[0];
-    if (!path) return Response.json([]);
+    if (!path) { requests.push(String(url)); return Response.json([]); }
     requests.push(path);
     return Response.json(json(path));
   });
   const [, x, z] = json('data/country/towns.json').towns.find(t => t[0] === '충남|홍성군|은하면');
   const visits = [];
   const pool = [{ n:'시립대학교', c:'u', x,z }, { n:'학교입구', c:'s', x,z }];
-  const manager = createSearchManager({ manifest, st:{pos:{ x,z }}, bridges:[], map:{pool},
+  const current = { x, z };
+  let shops = 0, destinations = 0, world = 0;
+  const streamer = { async enableKorea() {
+    world++;
+    return { async searchShops() { shops++; return []; } };
+  } };
+  const manager = createSearchManager({ manifest, st:{pos:current}, bridges:[], streamer,
+    map:{pool, destinations() { destinations++; }},
     onToast() {}, teleport(...args) { visits.push(args); return true; } });
   const result = await manager.suggest('학교');
   assert.ok(requests.length >= 2 && requests.length <= 5);
@@ -109,8 +116,30 @@ test('real suggestion and offline GPS select the same campus without a competing
   assert.deepEqual((await manager.suggest('nearby school')).map(r => r[0]), result.map(r => r[0]));
   await manager.teleportByInput('학교');
   assert.deepEqual(visits[0].slice(0, 3), [result[0][3], result[0][4], result[0][0]]);
+  const library = await manager.suggest('library near me');
+  assert.equal(library[0][0], '광천공공도서관');
+  assert.deepEqual([shops, destinations, world], [0, 0, 0]);
+  assert.ok(requests.every(p => p.includes('education.json') || p.includes('regional-pages/')));
+
+  // A move during the async lookup must not navigate to the former town.
+  const trip = manager.teleportByInput('도서관');
+  current.x += 20000;
+  assert.equal((await trip).ok, false);
+  assert.equal(visits.length, 1);
+  current.x = x;
+  const stale = manager.suggest('학교');
+  Object.assign(current, { x:0, z:0 });
+  assert.deepEqual(await stale, []);
+  Object.assign(current, { x, z });
   t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }));
   assert.deepEqual(await manager.suggest('학교'), []);
   assert.equal((await manager.teleportByInput('학교')).ok, false);
   assert.equal(visits.length, 1);
+  // A specific name still uses the ordinary place index.
+  assert.equal((await manager.suggest('시립대학교'))[0][0], '시립대학교');
+  assert.ok(world > 0);
+  // Seoul keeps the regular local search even for this exact category.
+  Object.assign(current, { x:0, z:0 });
+  assert.ok(manifest.chunks['0,0']);
+  assert.ok((await manager.suggest('학교')).some(r => r[0] === '시립대학교'));
 });
