@@ -342,7 +342,7 @@ export async function finishSite(b, site) {
   // Low sites are only a few pixels tall from afar: they stop earlier than `near`, so that neighbours do not all draw at once.
   const reach = min(near, max(1000, round((45 * h + 6 * rMax) / 100) * 100));
   const entry = {
-    hero: { id, name, gu, lat: r2(lat), lon: r2(lon), h, exclusionRadius: Math.ceil(rMax), exclusionOutline: pts.slice(1).map(([x, z]) => [r2(x - X, 2), r2(z - Z, 2)]), kr: 1, est: 1 },
+    hero: { id, name, gu, lat: r2(lat), lon: r2(lon), h, exclusionRadius: Math.ceil(rMax), exclusionOutline: pts.slice(1).map(([x, z]) => [r2(x - X, 2), r2(z - Z, 2)]), kr: 1, est: 1, ...(site.excludeYards && { excludeYards: true }) },
     // Connected buildings can use the fitted terrain at their anchors
     // even before the client has received the surrounding ground tiles.
     demY: r2(site.demY ?? dem[0], 2),

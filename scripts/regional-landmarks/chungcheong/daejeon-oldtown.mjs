@@ -204,7 +204,7 @@ sites['terminal-daejeon'] = async () => {
   // The covered bridge over the lane.
   box(b, -12, 21, 9, 9.8, -6.2, 2.4, white); box(b, -12, 21, 14.4, 15.4, -6.2, 2.4, white); box(b, -12, 21, 9.8, 14.4, -5.8, 2, dark, { top: false, bottom: false }); for (const [p, q] of [[[-12, -5.8], [21, -5.8]], [[21, 2], [-12, 2]]]) windows(b, p, q, { y0: 9.8, floors: 1, fh: 4.6, bay: 2.3, style: 'curtain', glass: '#5c8292', frame: white, margin: .1, lit: .8 });
   for (const x of [-9, 17]) box(b, x - .6, x + .6, -8, 9, -3, -1, shade);
-  await finishSite(b, { id: 'terminal-daejeon', name: '대전 복합터미널', en: 'Daejeon Complex Bus Terminal', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
+  await finishSite(b, { id: 'terminal-daejeon', excludeYards: true, name: '대전 복합터미널', en: 'Daejeon Complex Bus Terminal', gu: '대전 동구', enGu: 'Dong-gu, Daejeon',
     lat: 36.3509, lon: 127.4372, ry: .4076, near: 1800, clear: -60,
     footprint: [[-117, -28], [-117, 108], [-88, 108], [-79, 103], [-26, 103], [-26, 112], [-10.8, 112], [-10.8, 3], [19, 3], [19, 28.6], [58, 28.8], [93, 26.8], [93, 8], [58, 7.6], [58.4, -78], [60, -97], [66, -106], [65.6, -113], [60, -121], [50, -124.2], [40, -121], [33, -113], [26, -107], [21.2, -98.8], [19.5, -6.8], [-10.8, -6.8], [-10.8, -27.4], [-21.8, -27], [-22.6, -42], [-27, -49], [-46, -54], [-59, -53.4], [-67, -50], [-70.4, -44], [-70, -28]],
     coll: [[-116, -84.8, -26, 106.5, hW], [-84.8, -20, -26, 94, hW], [-20, -11.4, -26, 80, hW], [-69, -23, -46, -26, 26], [-58, -34, -53, -46, 26], [-26, -12, 84, 111, hG], [20.8, 57, -97.4, 25, hE], [57, 92, 9, 25.6, 17.5], { pts: ellipse(50, -108.4, 15.4, 15, 12), h: hE + 3 }, [-9.6, -8.4, -3, -1, 9], [16.4, 17.6, -3, -1, 9]],

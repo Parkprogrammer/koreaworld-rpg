@@ -150,7 +150,8 @@
    ]
   ],
   "kr": 1,
-  "est": 1
+  "est": 1,
+  "excludeYards": true
  },
  "demY": 70.22,
  "meta": {
