@@ -10,8 +10,18 @@ async function read(url,signal) {
   return response.json();
 }
 
+// Across the supported 33–39° latitude band a 2 km arc is always
+// inside these conservative bounds. Use only as a rejection test;
+// near.js still decides inclusion and order by great-circle distance.
+function inReach(row, stops) {
+  for (const stop of stops) {
+    if (Math.abs(row[3] - stop[2]) <= 0.019 && Math.abs(row[4] - stop[3]) <= 0.024) return true;
+  }
+  return false;
+}
+
 // Fetch just the active delivery district. No index request or retained cache.
-export async function districtRows(region,district,{signal,load=read}={}) {
+export async function districtRows(region,district,{signal,load=read,stops}={}) {
   if (!regions.has(region?.id) || typeof district!=='string' ||
       !/^(?:q[0-9]+|jj-jeju|jj-seogwipo)$/.test(district) || !region.districts.some(d=>d.id===district)) {
     throw new Error('Unknown district');
@@ -23,12 +33,20 @@ export async function districtRows(region,district,{signal,load=read}={}) {
     globalThis.dispatchEvent?.(new Event('koop:skew'));
     throw new Error('Unrecognized facility pack');
   }
-  const rows = [];
-  for (const row of data.rows) {
-    if (!Array.isArray(row) || row[0]!==district) continue;
-    const [,kind,name,lat,lon] = row;
-    if (kinds.includes(kind) && typeof name==='string' && name.trim() &&
-        Number.isFinite(lat) && Number.isFinite(lon) && lat>33 && lat<39 && lon>124 && lon<132) rows.push(row);
+  // Published packs already contain a single district. Reuse the
+  // decoded array unless a stop filter or invalid record requires a subset.
+  let filtered;
+  const rows = data.rows;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (Array.isArray(row) && row[0] === district && kinds.includes(row[1]) &&
+        typeof row[2] === 'string' && row[2].trim() &&
+        Number.isFinite(row[3]) && Number.isFinite(row[4]) &&
+        row[3]>33 && row[3]<39 && row[4]>124 && row[4]<132 && (!stops || inReach(row, stops))) {
+      filtered?.push(row);
+    } else {
+      filtered ??= rows.slice(0,i);
+    }
   }
-  return rows;
+  return filtered ?? rows;
 }

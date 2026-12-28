@@ -1,5 +1,5 @@
 import { districtRows, kinds } from './packs.js';
-import { nearby, nearestForRoute } from './near.js';
+import { nearby, routeFacilities } from './near.js';
 import { REGIONS } from '../relay/directory.js';
 import { direction, displayKm } from '../wayfinding.js';
 
@@ -13,7 +13,7 @@ const dates = {
 export async function showAccess({ui,route,index,pass,ctx,reset,signal,leave}) {
   const {en,t,el,body,action,note,d} = ui;
   const region = REGIONS.find(r=>r.districts.some(area=>area.id===route.district));
-  const rows = await districtRows(region,route.district,{signal});
+  const rows = await districtRows(region,route.district,{signal,stops:route.stops});
   if (signal.aborted || !d.open) return;
   const labels = {
     parking:t('주차장','Parking'),toilet:t('공중화장실','Public toilet'),
@@ -24,6 +24,9 @@ export async function showAccess({ui,route,index,pass,ctx,reset,signal,leave}) {
   const distance = metres=>displayKm(metres/1000).replace(' ','\u00a0');
   const selectStyle = 'display:block;width:100%;min-height:44px;border-radius:10px;'+
     'padding:8px;border:0;color:#f2fcfa;background:#21464b;font:inherit;margin:8px 0';
+  // The selector has a single route and three fixed stops. Only cache
+  // visited positions and discard them with the current facility view.
+  const lists = [];
   let selected = index;
   function choices() {
     reset();
@@ -36,22 +39,54 @@ export async function showAccess({ui,route,index,pass,ctx,reset,signal,leave}) {
       el('option',(i+1)+'. '+name(i),'',select).value = String(i);
     });
     select.value = String(selected);
-    select.onchange = ()=>{ selected=Number(select.value); choices(); };
     note(t('정류장 반경 2km - 같은 시군 - 직선거리','Within 2 km of the stop - same district - straight line'));
-    const results = selected<0 ? kinds.map(kind=>nearestForRoute(rows,route,kind)).filter(Boolean)
+    const nodes = [];
+    select.onchange = ()=>{
+      if (!d.open || signal.aborted || select.parentNode !== body) return;
+      selected = Number(select.value);
+      // Keep focus, the options and the district notice across stop changes.
+      renderResults(nodes);
+    };
+    renderResults(nodes);
+  }
+
+  function renderResults(nodes) {
+    const results = lists[selected+1] ??= selected<0 ? routeFacilities(rows,route)
       : nearby(rows,route.district,route.stops[selected][2],route.stops[selected][3]);
-    if (!results.length) note(t('주변에 등록된 시설이 없어요','No listed facilities nearby'));
+    let pos = 0;
+    function reuse(type, text, make) {
+      let node = nodes[pos];
+      if (node && node.localName !== type) {
+        node.remove();
+        node = null;
+      }
+      if (!node) {
+        node = make(text);
+        if (nodes[pos+1]) body.insertBefore(node,nodes[pos+1]);
+        nodes[pos] = node;
+      } else if (node.textContent !== text) node.textContent = text;
+      pos++;
+      return node;
+    }
+    if (!results.length) reuse('p',t('주변에 등록된 시설이 없어요','No listed facilities nearby'), note);
     for (const kind of kinds) {
-      const entries = results.filter(row=>row.kind===kind);
-      if (!entries.length) continue;
-      title(labels[kind]);
-      for (const row of entries) {
+      let hasTitle = false;
+      for (const row of results) {
+        if (row.kind !== kind) continue;
+        if (!hasTitle) reuse('strong', labels[kind], title);
+        hasTitle = true;
         const at = selected<0 ? row.index : selected;
-        const text = row.name+' - '+distance(row.metres);
-        const button = action(text,()=>details(row,at));
+        const text = row.label ??= row.name+' - '+distance(row.metres);
+        const button = reuse('button',text,label=>{
+          const el = action(label,()=>{ if (el.parentNode===body) details(el.point,el.stop); });
+          return el;
+        });
+        button.point = row;
+        button.stop = at;
         button.setAttribute('data-facility',kind);
       }
     }
+    while (nodes.length > pos) nodes.pop().remove();
   }
 
   function details(row,at) {
