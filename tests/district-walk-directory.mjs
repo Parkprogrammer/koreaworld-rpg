@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { CITY_DATA } from '../public/journey/city-data.js';
 import { FOOD_DATA } from '../public/journey/food-data.js';
 import { createCityCore } from '../public/journey/city-core.js';
+import { CITY_DATA } from '../public/journey/city-data.js';
 import { openDistrictTours } from '../public/journey/district-tour-directory.js';
 import { openWalks } from '../public/journey/district-walk-directory.js';
-import { loadWalks, walkProvince } from '../public/journey/district-walk-core.js';
+import { loadWalks, nearbyWalkProvince } from '../public/journey/district-walk-core.js';
 import { districtRows } from '../public/journey/district-tour-data.js';
 import { walkRows } from '../public/journey/district-walk-data.js';
 import { englishSite, nearestProvince, provinces } from '../public/journey/heritage-directory-core.js';
@@ -67,7 +67,7 @@ const bases = [...first].filter(([id]) => !district.has(id)).map(([id, stops]) =
 const text = element => element.all().map(e => e.textContent).filter(Boolean).join(' ');
 const core = createCityCore(CITY_DATA, toWorld, {}, FOOD_DATA);
 const guess = p => nearestProvince(core.cities, p, core.cityAt);
-const actual = p => walkProvince(core.cities, p, core.cityAt);
+const actual = p => nearbyWalkProvince(p) || guess(p);
 globalThis.window = {};
 let corrected = 0;
 for (const { district, stops } of walks) {
