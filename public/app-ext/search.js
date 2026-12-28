@@ -199,7 +199,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     try {
       const { civicSearch } = await import('./search-civic.js');
       if (signal?.aborted) return [];
-      const rows = await civicSearch(q, origin, manifest, signal);
+      const rows = await civicSearch(q, origin, manifest, signal, assetUrl);
       return rows.map(row => ({ row, score: 1e6 + dist(row) }));
     } catch { return []; }
   }
@@ -226,6 +226,12 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     q = fold(q);
     const trail = arrivalRows(q, c);
     if (trail) return trail;
+    // A named education shortlist already has precise category and
+    // distance order. Do not mix in universities or homonymous stops.
+    if (q && (c === 'a' || c === 'p') && civicQuery(q)) {
+      const kind = civicKinds(q)[0];
+      if (kind === 'school' || kind === 'library' || kind.endsWith('학교')) return extra.map(hit => hit.row);
+    }
     init();
     const latin = ltn(q), accepts = q && prepareQuery(q, latin);
     const opt = { cat: q && queryCategory(q), northQuery: namesNorth(q) };
