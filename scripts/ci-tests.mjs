@@ -513,6 +513,8 @@ const owners = [
   // Real enforcement cameras stand on these roads.
   [/^(?:public\/(?:data\/enforcement\/.+|traffic-ext\/(?:enforcement\/.+|(?:school|speed|red-light|section)-cam)\.js|korea\/r_-?\d+_-?\d+\.bin)|data\/enforcement-cameras\/.+|scripts\/(?:(?:parse|bake)-enforcement-cameras|enforcement\/.+)\.mjs)$/, ['enforcement-cameras-bake', 'enforcement-cameras-snap', 'enforcement-cameras-drive', 'enforcement-cameras-graph']],
   // Posted speed limits outside Seoul: sampled along these roads, put on the street graph, shown by the sign renderer.
+  // Both reports assign provinces via the nearest administrative point.
+  [/^(?:public\/(?:app-ext\/kr-dongs\.js|data\/(?:kr-dong-points|gov\/korea-gov)\.json)|scripts\/lib\/power-plants-province\.mjs)$/, ['regional-speed', 'power-plants']],
   [/^(?:public\/(?:data\/regional-speed\/.+|traffic-ext\/(?:speed-survey\/.+|regional)\.js|props-ext\/speed-signs(?:-regional)?\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:bake-regional-speed|parse-osm-maxspeed|lib\/regional-speed\/.+)\.mjs|data\/roads\/(?:osm-maxspeed-kr|regional-speed-coverage)\..+|tests\/helpers\/regional-city\.mjs)$/, ['regional-speed', 'regional-speed-match', 'regional-speed-core', 'regional-speed-drive']],
   // Measured pavements outside Seoul: tied to the bytes of these roads, laid by the worker, read by people and props.
   [/^(?:public\/(?:data\/regional-footways\/.+|structs\/(?:footways\/.+|road-structs|sidewalk-corners|pavement)\.js|korea\/r_-?\d+_-?\d+\.bin)|src\/(?:chunk-worker|track-index)\.js|scripts\/(?:build-regional-footways|lib\/regional-footways\/.+)\.mjs)$/, ['regional-footways', 'footway-layer']],

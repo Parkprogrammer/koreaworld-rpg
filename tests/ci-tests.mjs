@@ -139,6 +139,11 @@ for (const file of ['public/nationsim/tiles/nsim_h8.bin', 'public/nationsim/tile
   // Isolate the dynamic rule from the separate literal-path scan.
   assert.ok(plan([file], ['nationsim-tiles.mjs'], () => '').selected.has('nationsim-tiles.mjs'), file);
 }
+for (const path of ['public/app-ext/kr-dongs.js', 'scripts/lib/power-plants-province.mjs',
+  'public/data/kr-dong-points.json', 'public/data/gov/korea-gov.json']) {
+  const { selected } = plan([path], undefined, () => '');
+  for (const test of ['regional-speed.mjs', 'power-plants.mjs']) assert.ok(selected.has(test), path + ' needs ' + test);
+}
 // A shared world file or a single source document can invalidate the baked result.
 for (const [file, checks] of [
   ['public/data/social/korea-social.json', ['nationsim-tiles']],
