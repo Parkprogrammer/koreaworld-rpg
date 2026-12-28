@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { load, prepare, sites, R, build } from '../public/countryside/substation/index.js';
-import { world } from '../public/countryside/substation/plan.js';
+import { levelOf, RELIEF, samples, world } from '../public/countryside/substation/plan.js';
 import { sculpt } from '../public/nature/kit.js';
 
 const source = readFileSync(new URL('../public/data/country/substations.json', import.meta.url), 'utf8');
@@ -87,4 +87,50 @@ test('retiring a yard does not detach units from a ground job that has yielded',
   assert.notEqual(s.current, ground.s);
   assert.equal(job.next().done, true);
   assert.ok(out.coll.length > 0);
+});
+
+test('streamed equipment matches the wired layout and probes exactly the surveyed grid', async () => {
+  const all = inventory();
+  for (const slot of await stream()) {
+    sites([slot], slot.x, slot.z, reach, env);
+    const s = all[slot.i];
+    assert.deepEqual(slot.current.lines, s.lines.map(({ side, bay }) => ({ side, bay })));
+    assert.deepEqual(slot.current.units.map(({ lod, k, was, ...q }) => q), s.units.map(({ lod, ...q }) => q));
+
+    const a = s.w / 2 + 1.5, b = s.d / 2 + 1.5;
+    const n = Math.ceil(2 * a / 15), m = Math.ceil(2 * b / 15);
+    const grid = [];
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+      grid.push(world(s, -a + 2 * a * i / n, -b + 2 * b * j / m));
+    }
+    assert.deepEqual(samples(s), grid);
+    const seen = [];
+    assert.deepEqual(levelOf(s, (x, z) => {
+      seen.push([x, z]);
+      return seen.length === 1 ? 0 : RELIEF;
+    }), { y: RELIEF + .15, low: 0 });
+    assert.deepEqual(seen, grid);
+    let calls = 0;
+    assert.equal(levelOf(s, () => ++calls === 1 ? 0 : RELIEF + .01), null);
+    assert.equal(calls, 2);
+  }
+});
+
+test('a visible fence keeps its hysteresis then clears the old key when it leaves the budget', async () => {
+  const slot = (await stream())[0];
+  const s = inventory()[0];
+  const panel = s.units.find(q => q.near && q.a === 0);
+  const scan = d => {
+    const [x, z] = world(s, panel.u, panel.v + panel.r + d);
+    return sites([slot], x, z, reach, env).find(site => site.q.id === panel.id);
+  };
+  assert.equal(scan(28), undefined);
+  const close = scan(1);
+  assert.equal(close.lod, 2);
+  assert.equal(scan(28).k, close.k);
+  assert.equal(scan(31), undefined);
+  assert.equal(close.q.was, close.k);
+  assert.equal(close.q.lod, -1);
+  assert.equal(scan(28), undefined);
+  assert.equal(scan(1).was, undefined);
 });

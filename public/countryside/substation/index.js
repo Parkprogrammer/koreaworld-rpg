@@ -3,7 +3,7 @@
 //   plan.js sizes, records, level   layout.js what stands where   steel.js gantries   apparatus.js switchgear in the open   transformer.js   halls.js   enclosure.js ground, fence, gate
 // Every unit of a yard has its own level by distance: 0 outline, 1 whole shape, 2 details; the mesh of the fence exists only close by.
 // ESTIMATED: see plan.js and layout.js. A yard whose ground falls more than RELIEF gets nothing, and its lines keep their pylons.
-import { EDGE, decode, levelOf, sizeOf, world } from './plan.js';
+import { EDGE, decode, equipment, levelOf, sizeOf, world } from './plan.js';
 import { layout } from './layout.js';
 import { bay, bus, BUS } from './apparatus.js';
 import { mast, portal } from './steel.js';
@@ -81,7 +81,7 @@ function retire(slot) {
 }
 
 function enter(slot) {
-  const s = equip(decode(slot.row, slot.i));
+  const s = equip(equipment(slot.row, slot.i));
   if (slot.history) {
     const { state, looks, level } = slot.history;
     s.looks = looks;
@@ -129,7 +129,16 @@ export function sites(yards, x, z, r, env) {
     }
     const s = slot.units ? slot : (slot.current ??= enter(slot));
     if (!(s.looks = ((s.looks || 0) + 1) % 4) || !s.level) s.level = levelOf(s, env.H); // the ground arrives in steps
-    if (s.level) for (const q of s.units) L.push({ s, q, d: Math.hypot(q.x - x, q.z - z) - q.r });
+    if (s.level) for (const q of s.units) {
+      const d = Math.hypot(q.x - x, q.z - z) - q.r;
+      // Fence panels have no outline. Beyond the hysteresis band they
+      // cannot consume any budget or affect the order of visible units.
+      if (q.near && levelAt(q, d, q.lod) < 0) {
+        if (q.k !== null) { q.was = q.k; q.k = null; q.lod = -1; }
+        continue;
+      }
+      L.push({ s, q, d });
+    }
   }
   for (const { s, q, lod } of choose(L, env.low ? .5 : 1)) {
     const k = lod < 0 ? null : `s${s.i}${q.id},${lod},${Math.round(s.level.y * 5)}`;
