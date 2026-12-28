@@ -33,7 +33,7 @@ function stretch(x0, x1) {
   const [mid, w] = [(x0 + x1) / 2, (x1 - x0) / 2];
   const at = (u, t) => {
     const x = mid + u * w;
-    return [x, LIP + .04 - (LIP - POOL) * t, jiktangLip(x) + .15 + 3.3 * sqrt(t)];
+    return [x, LIP + .06 - (LIP - POOL) * t, jiktangLip(x) + .25 + 3.6 * t ** .22]; // just before the arched slabs of the model
   };
   return { h: LIP - POOL, w, at, cols: 16, mist: .38, foot: [mid, POOL + .17, at(0, 1)[2] + 1.2, w * 1.05, 3.6] };
 }
