@@ -995,6 +995,10 @@ The [street and opening photographs](NORTH_PHOTOS.md#chongbong) informed the ext
 
 Look near the eaves of low houses in the North for small, silver-edged electricity panels. The hot water units sit higher up. Their dark tubes run down from a horizontal tank with red end caps. [Photographs](NORTH_PHOTOS.md#roof-collectors) guide the shapes. The individual roofs are examples, with a preference for sun-facing slopes. The model does not measure ownership or change household electricity use.
 
+낮은 살림집을 옆으로 돌아가면 일부 집 처마 밑에 쌓은 [땔나무](NORTH_PHOTOS.md#firewood)가 보인다. 문이 없는 쪽의 두 말뚝 사이로 잘린 나무의 밝은 단면이 드러난다. 윗줄에는 아랫단과 방향이 다른 긴 장작도 있다.
+
+Walk round the gable ends of low houses. Some have [firewood](NORTH_PHOTOS.md#firewood) under the eaves. The pale ends of the short logs face out between two stakes. Longer pieces lie across the top.
+
 ### 련포 농장마을 / Ryonpho Farm Village
 
 **련포 농장마을**을 검색하면 박공지붕 두 개가 직각으로 만나는 옥색 집 앞에 선다. 양쪽 출입문 사이에 벽돌 무늬가 있고 지붕 위로 작은 굴뚝 두 개가 올라온다. 동쪽으로 두 집을 더 걸으면 붉은 지붕 밑에 벽돌 기둥이 있는 집이 나온다.

@@ -202,6 +202,49 @@ for(const [pts,h,shape,finish,tank] of [
   assert(!tiled.det.detail.includes(7000),'no collectors on tile hips');
 }
 
+// Ends of houses in Haeju, Kaesong, Chongjin and Hoeryong. The last
+// two are far enough north that adjacent Float32 samples can be 6 cm
+// apart. Check placement on a single short wall after packing.
+for(const [pts,h,roof,finish] of [
+  [[-113867.8984375,-51618.8984375,-113858.796875,-51610.30078125,-113861.703125,-51607.30078125,-113870.703125,-51615.8984375],4.5,1,5],
+  [[-37358.19921875,-45799.3984375,-37347.19921875,-45797.6015625,-37346.5,-45801.69921875,-37357.5,-45803.6015625],4,2,8],
+  [[248088.09375,-469974.3125,248097.296875,-469981.90625,248101.09375,-469977.3125,248091.796875,-469969.6875],5.5,1,6],
+  [[244651.90625,-541170.3125,244659.09375,-541164.125,244655.796875,-541160.1875,244648.59375,-541166.5],4,2,8]
+]){
+  const near=await build(true,roof,finish,pts,2,h);
+  const mid=await build(true,roof,finish,pts,2,h,'mid');
+  assert.deepEqual(near.wall,mid.wall);
+  assert(!mid.det&&!mid.coll);
+  assert.equal(near.coll.length,1);
+  assert.deepEqual([...near.coll[0].pts],pts);
+  const {detail,pos,idx}=near.det,ends=[];
+  for(let i=0;i<detail.length;i++){
+    if(detail[i]===7000&&pos[i*3+1]<1.7)ends.push(i);
+  }
+  assert(ends.length>125&&ends.length<360,'stacked wood');
+  const length=Math.hypot(pts[2]-pts[0],pts[3]-pts[1]);
+  const along=ends.map(i=>((pos[3*i]-pts[0])*(pts[2]-pts[0])+
+    (pos[3*i+2]-pts[1])*(pts[3]-pts[1]))/length);
+  assert(along.every(a=>Math.abs(a)<.53)||along.every(a=>Math.abs(a-length)<.53));
+  const tops=ends.map(i=>pos[3*i+1]);
+  assert(Math.min(...tops)<0&&Math.max(...tops)<1.11);
+  const first=ends[0],last=ends.at(-1);
+  assert.equal(last-first+1,ends.length);
+  let faces=0;
+  for(let i=0;i<idx.length;i+=3){
+    const a=idx[i];
+    if(a<first||a>last)continue;
+    const b=idx[i+1],c=idx[i+2];
+    assert(b>=first&&b<=last&&c>=first&&c<=last);
+    const point=k=>new T.Vector3().fromArray(pos,k*3);
+    const v=point(b).sub(point(a)).cross(point(c).sub(point(a)));
+    assert(v.lengthSq()>1e-8);
+    assert(v.dot(new T.Vector3().fromArray(near.det.norm,3*a))>0);
+    faces++;
+  }
+  assert(faces>=80&&faces<=184);
+}
+
 const shed=await build(true,1,6,rectangle,6,6);
 assert.equal(shed.coll[0].proceduralFacade,2);
 // Only the mapped 3.5 m utility arches carry tied plastic film. A
