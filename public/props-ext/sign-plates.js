@@ -24,9 +24,9 @@ export function signPlates({ atlas, line, legendMesh }) {
       for (const [a, b] of [[0, 0], ...out]) put(x + nz * a + nx * f, y + b, z - nx * a + nz * f, col, back ? STREET : REFLEX);
       for (let i = 0; i < k; i++) { const p = o + 1 + i, q = o + 1 + (i + 1) % k; if (back) I.push(o, p, q); else I.push(o, q, p); }
     },
-    text(at, y, f, s, half, h, col) {
+    text(at, y, f, s, half, h, col, e = REFLEX) {
       line(atlas, uv, P, U, I, s, at.x + at.nx * f, at.z + at.nz * f, at.nx, at.nz, half, y, h);
-      while (E.length < P.length / 3) { C.push(...col); E.push(REFLEX); }
+      while (E.length < P.length / 3) { C.push(...col); E.push(e); }
     },
     // 둥근 강관: 땅속 .3 m부터 y1까지, 위는 뚜껑. foot: 밑동 받침
     post(x, z, y0, y1, r, foot) {
