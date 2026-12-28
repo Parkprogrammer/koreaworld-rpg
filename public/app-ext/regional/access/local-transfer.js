@@ -53,6 +53,34 @@ function sameChoice(p, q) {
     p.days.every((day, i) => day === q.days[i]);
 }
 
+// Revisit only displayed services with a walk between kerbs but no outer
+// walks. Preserve the nearest pair unless the same lines share a stop
+// without increasing the number of stops ridden. No new route or day mask
+// is inferred. The original call and at most six alternatives per leg
+// bound the comparison to 49 checks per displayed pair.
+function sharedKerb(pair, incoming, outgoing) {
+  const { first, second } = pair;
+  const left = incoming.filter(call => call.ride === first);
+  const right = outgoing.filter(call => call.ride === second);
+  if (!left.length && !right.length) return;
+  left.unshift({ stop: first.to, distance: first.end, hops: first.hops });
+  right.unshift({ stop: second.from, distance: second.start, hops: second.hops });
+  let best = hops(pair), a, b;
+  for (const x of left) for (const y of right) {
+    const count = x.hops + y.hops;
+    if (count > best || (a && count === best)) continue;
+    if (x.stop[3] !== y.stop[3] || x.stop[4] !== y.stop[4] || x.stop[0] !== y.stop[0]) continue;
+    best = count;
+    a = x;
+    b = y;
+  }
+  if (!a) return;
+  pair.first = { ...first, to: a.stop, end: a.distance, access: a.distance, hops: a.hops };
+  pair.second = { ...second, from: b.stop, start: b.distance, access: b.distance, hops: b.hops };
+  pair.gap = 0;
+  return true;
+}
+
 // The middle pin scopes both searches. A traveller walks between the two
 // stops, not via the pin. Common service days do not imply a timed connection.
 export async function findTransfer(a, b, c, context) {
@@ -88,6 +116,15 @@ export async function findTransfer(a, b, c, context) {
       const b = alternatives(right.rides, outgoing.extras, false);
       partial = combine(a, b, direct, pairs) || incoming.partial || outgoing.partial || partial;
     }
+  } else if (walk(pairs[0]) > 0) {
+    let outgoing, improved = false;
+    for (const pair of pairs) {
+      if (pair.first.start || pair.second.end || !pair.gap) continue;
+      incoming ??= changeStops(first.selected, left.rides, separation(start, via), true);
+      outgoing ??= changeStops(next.selected, right.rides, separation(via, end), false);
+      if (sharedKerb(pair, incoming.extras, outgoing.extras)) improved = true;
+    }
+    if (improved) pairs.sort(compare);
   }
   return { pairs, partial };
 }
