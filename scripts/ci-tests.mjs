@@ -71,7 +71,7 @@ const seconds = {
   'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 190, 'webgpu-cull': 140, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-hooks': 130, 'webgpu-lamps': 64, 'webgpu-pictures': 1, 'webgpu-shader-room': 1, 'webgpu-vertex-forms': 3, 'webgpu-shelf': 1, 'webgpu-webkit': 1, 'webgpu-memory': 55, 'webgpu-pace': 1, 'webgpu-air': 1, 'korea-crowd-time': 11,
   'regional-gwangju-chungjang': 10, 'regional-props-rail': 9, 'seoul-bus-dwell': 9, 'metro-interchange': 9,
   'korea-nightlife': 9, 'seoul-cyclists': 9, 'webgpu-street-glass': 1, 'korea-arterial-rush': 8, 'night-flash': 8, 'regional-ped-streets': 8,
-  'webgpu-weather': 98, 'real-shops': 30, 'station-facades': 26, 'scene-cost': 60, 'memory-growth': 240, 'grounds-barriers-yards': 50, 'grounds-barriers-data': 27, 'grounds-golf': 35, 'grounds-golf-ground': 25, 'grounds-pitches-ground': 27, 'grounds-standing-data': 31, 'grounds-masts': 16, 'grounds-pits-bake': 30, 'grounds-training-bake': 49, 'grounds-plots-bake': 30, 'grounds-plots-data': 12, 'grounds-playgrounds': 17, 'grounds-playgrounds-bake': 36, 'flight-waste': 110,
+  'webgpu-weather': 98, 'real-shops': 30, 'station-facades': 26, 'scene-cost': 60, 'memory-growth': 240, 'grounds-barriers-yards': 50, 'grounds-barriers-data': 27, 'grounds-golf': 35, 'grounds-golf-ground': 25, 'grounds-pitches-ground': 27, 'grounds-construction-bake': 75, 'grounds-construction-data': 16, 'grounds-construction-ground': 20, 'grounds-standing-data': 31, 'grounds-masts': 16, 'grounds-pits-bake': 30, 'grounds-training-bake': 49, 'grounds-plots-bake': 30, 'grounds-plots-data': 12, 'grounds-playgrounds': 17, 'grounds-playgrounds-bake': 36, 'flight-waste': 110,
 };
 // The pipeline test runs once for each backend and part, about 95 s each on a runner. Each run is a unit of its own,
 // named by the file and its options, so that the runs are shared between the runners like any other test.
@@ -756,6 +756,8 @@ const owners = [
   [/^(?:public\/grounds\/masts\/|public\/data\/grounds\/masts_|scripts\/(?:bake-grounds-masts\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|masts\/))|data\/grounds\/masts\.|public\/grounds\/stand\.js)/, ['grounds-masts']],
   [/^(?:public\/grounds\/standing\/|public\/data\/grounds\/standing_|scripts\/(?:bake-grounds-standing\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|standing\/))|data\/grounds\/standing|public\/grounds\/stand\.js)/, ['grounds-standing', 'grounds-standing-data']],
   [/^public\/(?:grounds\/standing\/|props\/(?:apt-grounds|apt-lots|block-yards)\.js)/, ['grounds-standing-guess']],
+  [/^(?:public\/grounds\/construction\/|public\/data\/grounds\/construction_|scripts\/(?:bake-grounds-construction\.mjs|lib\/(?:korea-landcover\.mjs|grounds\/(?:[\w-]+\.mjs|construction\/)))|data\/grounds\/construction)/, ['grounds-construction', 'grounds-construction-data', 'grounds-construction-bake']],
+  [/^(?:public\/korea\/sg_|public\/data\/grounds\/construction_|scripts\/(?:paint-construction-ground\.mjs|lib\/grounds\/ground-paint\.mjs)|data\/grounds\/construction)/, ['grounds-construction-ground']],
   [/^(?:public\/grounds\/barriers\/|public\/data\/grounds\/barriers_|scripts\/(?:bake-grounds-barriers\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|barriers\/))|data\/grounds\/barrier)/, ['grounds-barriers', 'grounds-barriers-data', 'grounds-barriers-yards', 'grounds-barriers-drawn']],
   [/^public\/countryside\/village\//, ['countryside-village']],
   [/^public\/countryside\/yard\//, ['countryside-yard']],

@@ -45,6 +45,8 @@ export const THEMES = [
   () => import('../grounds/plots/theme.js'), // allotments, gardens, flowerbeds, vineyards, nurseries
   () => import('../grounds/pits/theme.js'), // quarries, landfills, brownfields
   () => import('../grounds/training/theme.js'), // courses of driving schools, dog parks
+  () => import('../grounds/construction/skyline.js'), // building sites: cranes and buildings, seen from far
+  () => import('../grounds/construction/theme.js'), // and what lies between them
   () => import('../grounds/masts/theme.js'), // masts, small tanks, water and lookout towers
   () => import('../grounds/standing/theme.js'), // gates, car park arms, public toilets, recycling, viewpoints, fountains
 ];
