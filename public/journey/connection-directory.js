@@ -184,7 +184,7 @@ export function openBusDirectory(options,onward) {
   }
   dialog.style.overflowWrap = 'anywhere';
   const bar = element('div',dialog,null,'md-bar');
-  let province, touring = false, township = false;
+  let province, touring = false, township = false, villages = false;
   if (onward) {
     onward.signal.addEventListener('abort',()=>dialog.close(),{signal:controller.signal});
     element('strong',bar,onward.name);
@@ -205,6 +205,7 @@ export function openBusDirectory(options,onward) {
     toggle.dataset.tour = '';
     const signs = button(bar,tr('읍면 생활권 버스'),()=>{
       township = !township;
+      villages = false;
       signs.textContent = tr(township ? '기본 노선 보기' : '읍면 생활권 버스');
       toggle.hidden = township;
       refresh();
@@ -253,7 +254,14 @@ export function openBusDirectory(options,onward) {
     if (township) {
       try {
         const { showTownship } = await import('./township-bus.js');
-        if (!signal.aborted) showTownship({root,dialog,status,signal,area,credit,display,options,renderArea});
+        if (!signal.aborted) await showTownship({
+          root, dialog, status, signal, area, credit, display, options, renderArea, villages,
+          switchDirectory() {
+            if (signal.aborted || !dialog.open) return;
+            villages = !villages;
+            refresh();
+          },
+        });
       } catch {
         if (!signal.aborted) unavailable();
       }

@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
+import { townshipHubs as villageHubs } from '../public/journey/township-villages.js';
 import { townshipHubs } from '../public/journey/township-index.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
@@ -373,19 +374,23 @@ const townshipAreas = [
   'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi',
   'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju',
 ];
-for (const area of townshipAreas) {
-  const hubs = townshipHubs(area);
+const townshipCatalogs = [
+  ['township-buses', townshipHubs, 'public/journey/township-index.js'],
+  ['village-buses', villageHubs, 'public/journey/township-villages.js'],
+];
+for (const [folder, directory, consumer] of townshipCatalogs) for (const area of townshipAreas) {
+  const hubs = directory(area);
   assert.ok(hubs.length, area);
   for (const [hub, url] of hubs) {
     const key = createHash('sha256').update(JSON.stringify(hub)).digest('hex').slice(0, 12);
-    const name = 'township-buses/' + area + '-' + key + '.json';
+    const name = folder + '/' + area + '-' + key + '.json';
     assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
     assert.ok(!Object.hasOwn(buildConsumers, name), name);
     const pack = json(name);
     assert.equal(pack.area, area);
     assert.equal(pack.township, 1);
     assert.deepEqual(pack.terms, [hub]);
-    buildConsumers[name] = ['public/journey/township-index.js'];
+    buildConsumers[name] = [consumer];
   }
 }
 for (const [province,, url] of sportsRegions) {
