@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { treeSeason, seasonTint } from '../../src/season.js';
 import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
+import { wihwaFarm } from '../../public/app-ext/north-world.js';
 import * as land from '../../public/app-ext/north-land.js';
 import { shallows } from '../../public/dmz/heron.js';
 import { verge } from '../../public/dmz/water-deer.js';
@@ -3975,6 +3976,37 @@ for(const p of heritage) {
       await crossSite(p,nearby,[[-5.74,z,top],[0,z,top],[5.74,z,top]]);
     }
   }
+  if(p.key==='folkstreet'){
+    // The players sit off to one side. Keep both directions past the
+    // serving hatches open, including the two steps between the posts.
+    const [a,b]=world(p,43.28,57.85);
+    const stall={x:a,z:b,y:p.y,key:p.key,angle:p.angle+180-.193*180/Math.PI};
+    const [px,pz]=world(stall,-3.16,5.48);
+    const saved=displayHour;
+    const visit=h=>{
+      displayHour=h;
+      local.update({x:px,z:pz},new Map(),collider);
+    };
+    visit(12);
+    const shop=scene.getObjectByName('KP Sariwon food row');
+    const work=scene.getObjectByName('KP Sariwon visitors');
+    assert.ok(shop?.visible&&work?.visible);
+    assert.ok(Math.abs(shop.position.y-p.y-.879)<.001);
+    assert.ok(Math.hypot(a-shop.position.x,b-shop.position.z)<.004);
+    const street=await streetBuildings(a,b);
+    street.addExtra(boxes);
+    for(const u of [-8.011,0,8.011]){
+      await crossSite(stall,street,[[u,6.88,.69],[u,5.31,.879],[u,4.287,.879]]);
+    }
+    await crossSite(stall,street,[[-11.27,5.177,.879],[9.25,5.177,.879],[9.31,6.324,.879]]);
+    for(const [u,v]of [[10.941,4.827],[-3.925,4.007]]){
+      const [x,z]=world(stall,u,v);
+      assert.ok(street.push({x,z},.35,p.y+1.325));
+    }
+    visit(21);
+    assert.ok(shop.visible&&!work.visible);
+    visit(saved);
+  }
   // All four crossings of the Ochon, including the step down at each bank.
   if(p.key==='folkhotel') {
     for(const path of [
@@ -4188,6 +4220,26 @@ for(const p of heritage) {
     local.update({x,z},new Map(),collider);
     assert.equal(scene.getObjectByName(p.name).material.customProgramCacheKey(),'north-falls');
   }
+}
+// Exercise the same dispatch as the game, including the offline sky override.
+// No worker or collision may pop in on top of a player at the packing table.
+{
+  await local.prime(wihwaFarm.x,wihwaFarm.z,collider);
+  const actor=scene.getObjectByName('KP Wihwa packer');
+  assert.ok(actor);
+  const {x,z}=actor.position,summer=()=>({k:'summer',a:0});
+  const step=dx=>local.update({x:x+dx,z},new Map(),collider,summer);
+  displayHour=12;
+  step(0);
+  assert.equal(actor.visible,false);
+  step(3);
+  assert.equal(actor.visible,true);
+  globalThis.__game.env={pinnedTod:'night'};
+  step(3);
+  assert.equal(actor.visible,false);
+  delete globalThis.__game.env;
+  step(3);
+  assert.equal(actor.visible,true);
 }
 // The towers replace 17 ordinary skyline records. Approaching from across
 // the river must reveal them before the nearer heritage packs load.
