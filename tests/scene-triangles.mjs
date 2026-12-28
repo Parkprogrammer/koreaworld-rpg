@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
-import { phoneLimit, sceneStats, sweep, views } from './helpers/scene-triangles.mjs';
+import { phoneLimit, phoneTarget, sceneStats, sweep, views } from './helpers/scene-triangles.mjs';
 
 const samples = (total, heritage = 0) => Array.from({ length: views }, () => [total, heritage]);
+assert.equal(phoneTarget, 1_000_000);
 assert.equal(phoneLimit, 1_500_000);
+assert.equal(sceneStats(samples(phoneTarget)).aboveTarget, false);
+assert.equal(sceneStats(samples(phoneTarget + 1)).aboveTarget, true);
+assert.equal(sceneStats(samples(phoneTarget + 1)).over, false);
+assert.equal(sceneStats(samples(7_000_000, 6_000_000)).aboveTarget, false);
+assert.equal(sceneStats(samples(phoneLimit)).aboveTarget, true);
 assert.equal(sceneStats(samples(phoneLimit)).over, false);
 assert.equal(sceneStats(samples(phoneLimit + 1)).over, true);
 assert.equal(sceneStats([[7_000_000, 0], ...samples(800_000).slice(1)]).over, false);

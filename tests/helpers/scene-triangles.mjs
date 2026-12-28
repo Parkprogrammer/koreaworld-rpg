@@ -1,4 +1,5 @@
 // Keep each location independent. Sample equal angles so slow directions do not get fewer votes.
+export const phoneTarget = 1_000_000;
 export const phoneLimit = 1_500_000;
 export const views = 12;
 
@@ -12,7 +13,7 @@ export function sceneStats(samples) {
   };
   const total = median(samples.map(([n]) => n));
   const ordinary = median(samples.map(([n, exempt]) => n - exempt));
-  return { total, ordinary, heritage: samples.some(([, n]) => n > 0), over: ordinary > phoneLimit };
+  return { total, ordinary, heritage: samples.some(([, n]) => n > 0), aboveTarget: ordinary > phoneTarget, over: ordinary > phoneLimit };
 }
 
 // Runs in the existing phone page. Count actual submitted primitives including instances,

@@ -12,7 +12,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { survey } from '../public/palaces/survey.js';
 import { launch } from './helpers/webgpu-browser.mjs';
-import { phoneLimit, sceneStats, sweep, views } from './helpers/scene-triangles.mjs';
+import { phoneLimit, phoneTarget, sceneStats, sweep, views } from './helpers/scene-triangles.mjs';
 
 // Only the measured heritage models are exempt, never an entire area or landmark group.
 const names = [
@@ -138,7 +138,11 @@ async function measure(browser, name, view, query, quality) {
     // The measured palace is delivered separately after the terrain has settled.
     if (model) await page.waitForFunction(id => !!window.__game.scene.getObjectByName(id), model, { timeout: 60000 });
     const stats = sceneStats(await page.evaluate(sweep, { count: views, names }));
-    console.log(`[scene-cost] phone ${site}: median ${stats.total} triangles, excluding heritage ${stats.ordinary} (limit ${phoneLimit})`);
+    console.log(`[scene-cost] phone ${site}: median ${stats.total} triangles, excluding heritage ${stats.ordinary} (target ${phoneTarget}, limit ${phoneLimit})`);
+    if (stats.aboveTarget && !stats.over) {
+      const prefix = process.env.GITHUB_ACTIONS ? '::warning::' : 'Warning: ';
+      console.warn(prefix + site + ' median excluding heritage ' + stats.ordinary + ' exceeds design target ' + phoneTarget);
+    }
     if (model && !stats.heritage) throw Error(site + ' did not draw any heritage geometry');
     medians.push({ site, ...stats });
   }
