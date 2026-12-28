@@ -44,9 +44,9 @@ Near **Mansu Bridge over the Pothong River**, look for route 8 between Hwanggumb
 
 In Hamhung, follow the main road from **Hamhung Corner Flats and Household Goods Shop** towards Seongcheon Bridge. Look for the blue and ivory trolleybus with a thin red stripe below the windows. It stops at 14 positions on the Toksong to Huiyang loop. Watch all three doors open and the two roof poles follow the wires. On dry days from 08:00 to 18:00, look under the white parasol at Seomun for a customer choosing flowers. The [photo and map notes](NORTH_PHOTOS.md#hamhung-trolley) explain which details are inferred. The vehicles are scenery and cannot be boarded.
 
-OpenStreetMap에서 지붕이 표시된 승강장 319곳 중 보도와 지형을 확인할 수 있는 207곳에 차양을 세웠다. 무궤도전차 표시는 119곳, 버스 표시는 88곳이며 의자가 기록된 다섯 곳에는 긴 의자도 놓았다. [평양 정면 사진](https://commons.wikimedia.org/?curid=31721003), [모퉁이 사진](https://commons.wikimedia.org/?curid=179205627)과 [거리의 두 칸 차양](https://www.tongilnews.com/news/articleView.html?idxno=124787)을 바탕으로 외형을 추정했다. 풍경화는 직접 그렸다. 정류소와 가까워지면 그림과 모형을 불러온다.
+OpenStreetMap에서 지붕이 표시된 승강장 319곳 중 보도와 지형을 확인할 수 있는 207곳에 차양을 세웠다. 무궤도전차 표시는 119곳, 버스 표시는 88곳이며 의자가 기록된 다섯 곳에는 긴 의자도 놓았다. [평양 정면 사진](https://commons.wikimedia.org/?curid=31721003), [모퉁이 사진](https://commons.wikimedia.org/?curid=179205627)과 [거리의 두 칸 차양](https://www.tongilnews.com/news/articleView.html?idxno=124787)을 바탕으로 외형을 추정했다. 해주에서는 [거리 사진](NORTH_PHOTOS.md#haeju-stops)을 참고해 11곳의 콘크리트 지붕 아래에 의자를 이어 붙였다. 풍경화는 직접 그렸다. 정류소와 가까워지면 그림과 모형을 불러온다.
 
-Of 319 explicitly roofed platforms on OpenStreetMap, 207 had room for shelters on the sampled ground. Of these, 119 carry a trolleybus tag and 88 a bus tag. Five have a mapped bench. The linked images inform the two frame styles. The paintings are original. The layout and materials are estimates and give no indication of current service. Geometry and artwork load only near relevant cells.
+Of 319 explicitly roofed platforms on OpenStreetMap, 207 had room for shelters on the sampled ground. Of these, 119 carry a trolleybus tag and 88 a bus tag. Five have a mapped bench. The linked images informed the two frames with paintings. Eleven shelters in Haeju have a third design with concrete seats based on a [local photograph](NORTH_PHOTOS.md#haeju-stops). The paintings are original. The layout and materials are estimates and give no indication of current service. Geometry and artwork load only near relevant cells.
 
 평양 중앙광장 중심에서 북쪽으로 약 80m 걸어가면 차양 밑에서 신문을 읽거나 차를 기다리는 사람을 볼 수 있다. 옥류관과 보통문 근처에도 정류소가 있다. [거리 사진](NORTH_PHOTOS.md#stop-passengers)의 차림과 줄 서는 방향을 참고했다. 게임 시각 오전 6시부터 오후 8시 30분 전까지 정류소 76m 안에 들어가면 승객 모형을 읽는다. 의자가 표시된 다섯 곳에서만 사람이 앉는다. 승객은 별도 인구 기록이 없는 가상의 성인이다. 인원과 대기 시간은 연출이며 탑승 기능은 없다.
 
@@ -880,13 +880,22 @@ Search **Posang Farm Track, Manpo** and walk between the rows of greens. Follow 
 Search **Manpo Riverside Village** to start on the terrace across from Boldung Island. Look for glazed balconies on the middle block and a tall stair window under the split roof. Follow the steps through the fields to a row of mint roofs by the river road. A paved path links each of the eight gates to the sidewalk. In autumn, look over the patterned walls for corn drying on the sheds.
 
 [강 건너에서 본 주택과 수확철 풍경 / River views and harvest photographs](NORTH_PHOTOS.md#manpo-river-homes)
+
+### 해주려관 / Haeju Hotel
+
+**해주려관**을 검색하면 광장에서 건물을 바라본다. 지붕 글자 뒤로 한 층 높은 부분이 보인다. 유리 계단실에서부터 빗물관과 실외기를 따라 걷다 보면 낮은 차양과 세 현관이 나온다. 경사진 광장 쪽에서는 계단 왼쪽에 드러난 단이 오른쪽보다 많다. 광장에는 붉은 보도블록과 회색 차도가 교차한다. 검고 흰 경계석을 따라가면 자전거와 신문 게시대가 보인다. 저녁이면 광장에 가로등 네 개가 켜진다.
+
+Search for **Haeju Hotel** to start on the square. Look past the letters on the roof for a partial upper storey. Follow the drainpipes and air conditioners from the glazed stairwell to the low canopy above three entrance doors. Count the steps on either side. More are visible on the lower side of the square. Follow the black and white kerb beside the shrubs. There are two readers and a parked bicycle at the newspaper display. Four lamps light up in the evening.
+
+[사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#haeju-hotel)
+
 ### 해주 태봉각 / Taebong Pavilion, Haeju
 
 **해주 태봉각**을 검색하면 부용당에서 이어지는 길에 선다. 돌바닥으로 올라가서 나무 난간 안쪽을 보면 거북이 등에 비석이 서 있다. 비석 양쪽으로 걸어가며 두 겹 처마 밑에 겹쳐진 공포와 비석 위의 두 용을 살펴볼 수 있다. 길가 나무에 비스듬히 세운 책장에는 그림책이 꽂혀 있다. 맞은편 나무 벤치에 펼쳐 둔 책도 찾아보자.
 
 Search for **Taebong Pavilion, Haeju** on the path from Puyong. Step onto the stone paving and look over the rail to see the turtle carrying the stele. Walk through the side bays to see the brackets under the double eaves and the pair of dragons above the stone. A shelf leans against a tree by the path. Look for an open picture book on the bench opposite.
 
-[치수와 사진 / Dimensions and photographs](NORTH_PHOTOS.md#taebong-pavilion) · [책장 사진 / Lending shelf](NORTH_PHOTOS.md#haeju-books)
+[치수와 사진 / Dimensions and photographs](NORTH_PHOTOS.md#taebong-pavilion) · [책장 사진 / Lending shelf](NORTH_PHOTOS.md#haeju-books) · [정류장 / Shelter](NORTH_PHOTOS.md#haeju-stops)
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
 

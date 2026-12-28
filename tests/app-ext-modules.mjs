@@ -189,6 +189,8 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
+  } else if (f === 'public/app-ext/north-haeju-steps.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-haeju-hotel.js', './north-park-kit.js']);
   } else if (f === 'public/app-ext/north-park-kit.js') {
     assert.deepEqual(imps, []);
     assert.equal(typeof (await import('../public/app-ext/north-park-kit.js')).parkMesh, 'function');
@@ -203,17 +205,27 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof kit.workshop, 'function');
     assert.equal(typeof kit.plotHeight, 'function');
     assert.equal(typeof kit.footprint, 'function');
-  } else if (/^public\/app-ext\/north-(bipa-pier|rajin-landing|rajin-yards|hyesan-handcarts)\.js$/.test(f)) {
+  } else if (/^public\/app-ext\/north-(bipa-pier|rajin-landing|hyesan-handcarts)\.js$/.test(f)) {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js']);
     const kit=await import('../public/app-ext/north-moorings.js');
     assert.equal(typeof kit.rod, 'function');
     assert.equal(typeof kit.ring, 'function');
+  } else if (f === 'public/app-ext/north-parked-bike.js') {
+    assert.deepEqual(imps, ['./north-moorings.js']);
+  } else if (f === 'public/app-ext/north-rajin-yards.js' || f === 'public/app-ext/north-haeju-square.js') {
+    const parts=['./north-display-kit.js'];
+    if(f.endsWith('yards.js'))parts.push('./north-moorings.js');
+    parts.push('./north-parked-bike.js');
+    if(f.endsWith('square.js'))parts.push('./north-park-kit.js');
+    assert.deepEqual(imps, parts);
+    assert.equal(typeof (await import('../public/app-ext/north-parked-bike.js')).bicycle, 'function');
   } else if (f === 'public/app-ext/north-seafood.js') {
     // The counter uses the two-person stall format and a rotated footprint.
     assert.deepEqual(imps, ['./north-fair.js', './north-display-kit.js']);
     assert.equal(typeof (await import('../public/app-ext/north-fair.js')).decodeKiosk, 'function');
     assert.equal(typeof (await import('../public/app-ext/north-display-kit.js')).footprint, 'function');
   } else if (f === 'public/app-ext/north-pohang.js' || f === 'public/app-ext/north-jangchon.js' ||
+             f === 'public/app-ext/north-haeju-hotel.js' ||
              f === 'public/app-ext/north-rajin-homes.js' ||
              f === 'public/app-ext/north-ryonpho.js' || f === 'public/app-ext/north-jungphyong.js') {
     assert.deepEqual(imps, ['./north-homes.js']);

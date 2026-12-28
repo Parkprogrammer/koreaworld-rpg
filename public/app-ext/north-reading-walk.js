@@ -7,9 +7,9 @@ import {parkMesh} from './north-park-kit.js';
 const {PI,cos,sin,abs,max,min,floor,round,sqrt,hypot}=Math;
 const warm=0xe9e3cf,steel=0x64716a,iron=0x515147,paper=0xe3d9b8;
 const white=0xffffff,timber=0x786455,dirt=0x544736;
-const height=204;
-const pages=[5,141,94,49],stone=[108,135,107,64],bark=[224,135,65,64];
-const boards=[297,135,64,64],spray=[371,135,112,64];
+const height=188;
+const pages=[5,134,94,49],stone=[108,135,107,48],bark=[224,135,65,48];
+const boards=[297,135,64,48],spray=[371,135,112,48];
 const jacket=i=>[6+(i%8)*43,5+65*floor(i/8),34,56];
 const rib=i=>[350+(i%8)*20,5+65*floor(i/8),12,56];
 const sides=[-1,1],spines=[0x684534,0x3e644d,0x897653,0x408484,0x9c4439,0x354753,0xbca163];
@@ -238,9 +238,9 @@ function foliage(data,at){
   // Offset each spray so the outer leaves cast a broken shadow.
   for(let i=0;i<426;i++){
     const t=i*2.4,r=sqrt((i+.5)/426)*(1+.087*sin(7*t));
-    const px=x+w*.5+r*44*cos(t),py=y+h*.5+r*26*sin(t);
+    const px=x+w*.5+r*44*cos(t),py=y+h*.5+r*18*sin(t);
     const a=t+i*.71,c=cos(a),s=sin(a);
-    const n=2.117+.722*sin(17*i);
+    const n=1.934+.623*sin(17*i);
     for(let u=floor(px-4);u<px+4;u++)for(let v=floor(py-4);v<py+4;v++){
       const m=(u-px)*c+(v-py)*s,l=(v-py)*c-(u-px)*s;
       if(abs(m)+l*l*.763<n){
@@ -261,7 +261,7 @@ function tree(kit,buds,i){
       return [x+c*a+s*v*b/h,y+(w*a-u*b)*s/h,z+c*b-s*a*v/h];
     }
     for(let j=0;j<n;j++){
-      const art=paint?[165+6*j,146,19,96]:null;
+      const art=paint?[bark[0]+2+5*j,bark[1]+1,15,bark[3]-2]:null;
       kit.face(point(p,r,j),point(p,r,j+1),point(q,l,j+1),point(q,l,j),tone,art,.79);
     }
   }

@@ -1039,6 +1039,34 @@ The Manpo photographs inform the cart, clothing and resting ox. The example from
 The construction view and the photograph across Boldung Island show the three-storey terrace, paired balconies, stepped roofline and lower gables. The painted walls, ladders and corn drying on smaller roofs are regional details from the harvest series. The red writing on the white wall is illegible in the photograph. The game uses the city name. Bright clusters in the 10 m Sentinel-2 imagery suggest an alignment for the upper row. The exact site, dimensions, backs, number and positions of lower houses, field boundaries and stairs are estimates. The game uses original meshes and procedural finishes.
 
 Contains modified Copernicus Sentinel data (2023 to 2026).
+<a id="haeju-hotel"></a>
+
+### 해주려관과 광장 / Haeju Hotel and the square
+
+[광장에서 본 사진](https://commons.wikimedia.org/wiki/File:Haeju_Hotel_%285063726586%29.jpg)에서 화단의 검고 흰 턱, 기둥 줄과 낮은 돌기둥, 길쭉한 게시대, 그 앞의 두 사람과 자전거를 확인했다. [비 오는 날 찍은 사진](https://koryogroup.com/travel-guide/haeju-hotel-north-korea-travel-guide)도 참고해 보도블록 모양과 가로등의 비례를 잡았다. 광장 폭과 각 물건의 위치, 조명이 켜지는 시간은 추정했다. 게시물의 그림과 소식란 제목은 게임용으로 직접 만들었다. 두 독자는 배경 인물로만 보이며 인구에는 들어가지 않는다.
+
+[The view from across the square](https://commons.wikimedia.org/wiki/File:Haeju_Hotel_%285063726586%29.jpg) shows alternating kerb stones, shrubs, flagpoles, low bollards, a long case and two people beside a bicycle. [The rainy-day view](https://koryogroup.com/travel-guide/haeju-hotel-north-korea-travel-guide) helped with the shape of the lamps and the paving. Their positions, the width of the square and the lighting hours are estimates. The illustrated news panels and their section headings were drawn for the game. The two readers are scenery and are excluded from population data.
+
+- [광장 건너편에서 본 해주려관](https://commons.wikimedia.org/wiki/File:Haeju_Hotel_%285063726586%29.jpg)과 [고려투어스의 정면 사진과 설명](https://koryogroup.com/travel-guide/haeju-hotel-north-korea-travel-guide)에서 본관 네 층과 그 위로 이어진 유리 계단실, 창 열여덟 줄과 들쭉날쭉한 실외기 위치, 옥상 글자의 비율을 잡았다. [현관 근접 사진](https://res.cloudinary.com/korea-konsult-ab/image/upload/w_250,h_190,c_fill/haeju/IMG_3773.jpg)에서 금색 두 줄 간판과 유리문을 확인했다. 촬영 시기에 따라 다른 부분이 있다. 이 장면은 여러 시기 사진을 참고했다.
+- [지도 건물 윤곽](https://www.openstreetmap.org/way/1024098227)은 길이 약 66m, 폭 약 15m다. 계단실의 높은 부분까지 18m로 추정했다. 실제 높이와 층수 태그를 우선한다. 위층 깊이, 보이지 않는 두 옆면과 뒷면, 실외기 배관, 계단 치수와 창 안쪽 색은 추정이다.
+- 위성 영상에서는 건물 앞과 [도로](https://www.openstreetmap.org/way/104673734) 사이에 빈 터가 이어진다. 정면 사진과 맞춰 건물 앞 약 70m × 60m를 자동 주택 배치에서 뺐다. 광장에 겹친 추정 건물 한 동만 비우고 지도에 있는 건물은 남겼다.
+
+The [view across the square](https://commons.wikimedia.org/wiki/File:Haeju_Hotel_%285063726586%29.jpg) and [Koryo Tours photographs and description](https://koryogroup.com/travel-guide/haeju-hotel-north-korea-travel-guide) show four full storeys, a taller glazed end, eighteen bays, irregularly spaced exterior compressors and lettering on the roof. The two rows of gold letters and three glass entrances follow a [closer view](https://res.cloudinary.com/korea-konsult-ab/image/upload/w_250,h_190,c_fill/haeju/IMG_3773.jpg). The photographs are from different dates.
+
+The [building footprint](https://www.openstreetmap.org/way/1024098227) measures about 66 by 15 m. Height to the upper roof is estimated at 18 m. Mapped heights and floor counts have priority. The depth of the upper level, sides and rear, pipework, steps and curtain colours are estimates. Aerial views and photographs show open ground leading to the [street](https://www.openstreetmap.org/way/104673734). The estimated 70 by 60 m apron excludes a single inferred volume. All mapped building outlines remain.
+
+Copernicus Sentinel-2 L2A, 10 m, 2025-09-21 `S2C_51SYC_20250921_0_L2A` and 2026-09-16 `S2C_51SYC_20260916_0_L2A`.
+
+<a id="haeju-stops"></a>
+
+### 해주 정류장 / Haeju shelters
+
+[해주에서 찍은 정류장 사진](https://www.flickr.com/photos/kernbeisser/8535203196/)을 보면 얇은 지붕을 콘크리트 벽 세 장이 받치고 있다. 벽 사이의 긴 의자 밑에는 짧은 받침이 줄지어 있다. 처마 밑 빗물 자국과 기둥 아랫부분의 색을 따로 그렸다.
+
+[태봉각 근처 승강장](https://www.openstreetmap.org/node/10309851334)을 비롯해 해주에서 지붕이 표시되고 보행 공간이 확인된 11곳에 이 형태를 적용했다. 사진 속 정류장의 정확한 위치는 확인하지 못했다. 벽과 의자의 치수는 추정했다. 지도에서 의자를 확인한 승강장 수나 운행 정보에는 포함하지 않았다.
+
+The [Haeju street photograph](https://www.flickr.com/photos/kernbeisser/8535203196/) shows a thin slab supported by three concrete walls, a continuous seat and short piers. We used this design at eleven existing shelters, including the [platform near the park](https://www.openstreetmap.org/node/10309851334). We could not place the photograph at a specific stop. The walls and seats are estimates. The mapped bench count and service data are unchanged.
+
 <a id="haeju-books"></a>
 
 ### 해주 야외 책장 / Open-air lending shelf, Haeju
@@ -1053,10 +1081,10 @@ The [lending shelf in Haeju](https://www.flickr.com/photos/kernbeisser/853520515
 
 [공원 책장 / Books along the path](#haeju-books)
 
-- [한국민족문화대백과사전 태봉각](https://encykorea.aks.ac.kr/Article/E0070827)에 실린 정면 3칸 9.15m, 옆면 2칸 4.19m, 비 높이 2.96m를 기준으로 만들었다. [정면](https://www.flickr.com/photos/kernbeisser/8534098085/), [옆면](https://www.flickr.com/photos/kernbeisser/8534097749/), [안내판](https://www.flickr.com/photos/kernbeisser/8535205886/)을 보고 기둥과 주춧돌, 겹처마 단청, 붉은 난간과 거북 받침을 그렸다. 현판은 오른쪽부터 泰峯閣으로 썼다. 난간 간격과 색, 돌에 새긴 용과 거북의 세부 모양은 추정했다. 비문과 안내문은 글자의 배치만 표현했다.
+- [한국민족문화대백과사전 태봉각](https://encykorea.aks.ac.kr/Article/E0070827)에 실린 정면 3칸 9.15m, 옆면 2칸 4.19m, 비 높이 2.96m를 기준으로 만들었다. [정면](https://www.flickr.com/photos/kernbeisser/8534098085/), [옆면](https://www.flickr.com/photos/kernbeisser/8534097749/), [안내판](https://www.flickr.com/photos/kernbeisser/8535205886/)을 보고 기둥과 주춧돌, 겹처마 단청, 붉은 난간과 거북 받침을 그렸다. 현판은 오른쪽부터 泰峯閣으로 썼다. 난간 간격과 색, 돌에 새긴 용과 거북의 세부 모양은 추정했다. 안내석에는 사진에서 읽을 수 있는 212호 표기와 건물 이름을 넣었다. 비문과 작은 안내문은 글자의 배치만 표현했다.
 - [태봉각 위치](https://www.openstreetmap.org/node/6813636348)와 [공원 경계](https://www.openstreetmap.org/way/1024098223), [부용당](https://www.openstreetmap.org/way/1024098229)을 기준으로 길을 잡았다. 지도에 그려진 건물은 유지하고 공원과 겹친 추정 주택 여섯 채를 비웠다. 10m 위성 영상에서는 녹지가 이어지는 방향만 확인했다.
 
-The [Academy of Korean Studies](https://encykorea.aks.ac.kr/Article/E0070827) gives three bays across 9.15 m, two bays deep over 4.19 m and a stele height of 2.96 m. The [front](https://www.flickr.com/photos/kernbeisser/8534098085/), [side](https://www.flickr.com/photos/kernbeisser/8534097749/) and [sign](https://www.flickr.com/photos/kernbeisser/8535205886/) show the stone footings, painted brackets, double eaves, railing and turtle base. The plaque reads 泰峯閣 from right to left. Rail spacing, paint and fine carvings are estimates. Marks on the tablet and information board suggest the layout of the text.
+The [Academy of Korean Studies](https://encykorea.aks.ac.kr/Article/E0070827) gives three bays across 9.15 m, two bays deep over 4.19 m and a stele height of 2.96 m. The [front](https://www.flickr.com/photos/kernbeisser/8534098085/), [side](https://www.flickr.com/photos/kernbeisser/8534097749/) and [sign](https://www.flickr.com/photos/kernbeisser/8535205886/) show the stone footings, painted brackets, double eaves, railing and turtle base. The plaque reads 泰峯閣 from right to left. Rail spacing, paint and fine carvings are estimates. The stone marker carries the name and the number 212. Marks on the tablet and information board suggest the layout of the small text.
 
 The approach follows the [site](https://www.openstreetmap.org/node/6813636348), [park](https://www.openstreetmap.org/way/1024098223) and [Puyong](https://www.openstreetmap.org/way/1024098229). Six inferred houses intersected the park. All mapped buildings remain. The satellite scenes only establish the broad green corridor.
 

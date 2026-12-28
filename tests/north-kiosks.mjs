@@ -33,9 +33,11 @@ import { createScenery as fishing } from '../public/app-ext/north-rajin-landing.
 import { createScenery as posang } from '../public/app-ext/north-posang.js';
 import { createScenery as manpo } from '../public/app-ext/north-manpo.js';
 import { createScenery as haean } from '../public/app-ext/north-haean.js';
+import { createScenery as squareAtHotel } from '../public/app-ext/north-haeju-square.js';
+import { createScenery as stepsAtHotel } from '../public/app-ext/north-haeju-steps.js';
 import { createScenery as readingWalk } from '../public/app-ext/north-reading-walk.js';
 import { createScenery as pavilion } from '../public/app-ext/north-taebong.js';
-import { posangField, manpoHomes, taebong, haeanGate, rajinLanding, shoreYards, bipaPier, ryonphoGardens, chongbongWalk, jungphyongGreen, chimchon, stockyard, kitchenGardens, kosan, migok, chongjinBeach, chongjinLake, kioskSites, posterSites, cycleLots, postBoxes, museumPlan } from '../public/app-ext/north-world.js';
+import { posangField, manpoHomes, hotelSteps, taebong, haeanGate, rajinLanding, shoreYards, bipaPier, ryonphoGardens, chongbongWalk, jungphyongGreen, chimchon, stockyard, kitchenGardens, kosan, migok, chongjinBeach, chongjinLake, kioskSites, posterSites, cycleLots, postBoxes, museumPlan } from '../public/app-ext/north-world.js';
 import { createScenery } from '../public/app-ext/north-kiosks.js';
 
 const read=path=>readFileSync(new URL('../public/'+path,import.meta.url));
@@ -66,10 +68,13 @@ function measure(scene,painted=true,park=false){
       assert.equal(material.flatShading,true);
       assert.equal(normal,undefined);
       assert.ok(position.normalized&&position.array instanceof Int16Array);
-      assert.ok(color.array instanceof Uint8Array&&uv.array instanceof Uint16Array);
+      assert.ok(color.array instanceof Uint8Array);
+      if(painted)assert.ok(uv.array instanceof Uint16Array);
+      else assert.equal(uv,undefined);
       assert.ok(mesh.scale.toArray().every(v=>Number.isFinite(v)&&v>=1));
     }
-    for(const a of park?[uv,color]:[normal,uv,color]){
+    const attrs=park?(painted?[uv,color]:[color]):[normal,uv,color];
+    for(const a of attrs){
       assert.equal(a.count,position.count);
       assert.ok(a.normalized);
     }
@@ -121,6 +126,7 @@ try{
     points.push([x+Math.cos(a)*u,z+Math.sin(a)*u]);
   }
   points.push([249320,-467668],[249450,-467440],[249515,-467497]);
+  points.push([-112124,-52713],[-112068,-52696]);
   points.push([-112530,-52789],[-112518,-52849]);
   points.push([293284,-518945],[293288,-518914]);
   points.push([posangField.x,posangField.z]);
@@ -141,6 +147,130 @@ try{
   };
   globalThis.document={createElement(){return {getContext(){return context;}};}};
   const scene=new T.Scene(),base=collider.extra.length;
+  // Combined budget includes the wall (north-homes) and the entire
+  // local batch of concrete shelters (verify-stops).
+  const sharedHaeju=127000+16000;
+  assert.ok(Math.hypot(taebong.x-hotelSteps.x,taebong.z-hotelSteps.z)>2*(180+22));
+  // Read the papers and cross the sloping square to the front steps.
+  {
+    const {x,z,y,angle}=hotelSteps,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const pt=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const opts={T,scene,collider,sites:[hotelSteps],terrain:world.north.terrain};
+    const square=squareAtHotel(opts);
+    assert.equal(square.surface.floor(...pt(0,54)),undefined);
+    await square.ready;
+    assert.equal(scene.children.length,1);
+    const {tris,bytes,getReleased}=measure(scene,true,true);
+    const {material,geometry}=scene.children[0];
+    const pixels=material.emissiveMap.image.data;
+    assert.ok(pixels.includes(255)&&pixels.includes(0));
+    assert.ok(tris<=20000&&bytes+pixels.byteLength<=2000000);
+    let out=0;
+    material.emissiveMap.addEventListener('dispose',()=>out++);
+    assert.equal(collider.extra.length-base,27);
+    square.watch((now,lat,h)=>{
+      assert.equal(lat,38.042);
+      assert.equal(h,hotelSteps.y);
+      return {k:'bare'};
+    },20);
+    assert.ok(geometry.drawRange.count<geometry.index.count&&material.emissiveIntensity>0);
+    square.watch(()=>({k:'summer'}),12);
+    assert.equal(geometry.drawRange.count,geometry.index.count);
+    assert.equal(material.emissiveIntensity,0);
+    for(const [u,v] of [[28.733,11.448],[26.672,12.431],[30.892,12.057],
+      [-17.762,35.63],[-22.07,16.149],[10,9.068],[23.231,10.621]]){
+      const [x,z]=pt(u,v);
+      assert.ok(collider.push({x,z},.38,square.surface.floor(x,z)+.53));
+    }
+    const entry=stepsAtHotel(opts);
+    await entry.ready;
+    assert.equal(scene.children.length,2);
+    const steps=measure(scene.children[1],false,true);
+    assert.ok(bytes+pixels.byteLength+steps.bytes+sharedHaeju<=2000000);
+    let samples=0;
+    function walk(u,v,w,d){
+      const n=Math.ceil(Math.hypot(w-u,d-v)/.144);
+      let last;
+      for(let i=0;i<=n;i++){
+        const [x,z]=pt(u+(w-u)*i/n,v+(d-v)*i/n);
+        const level=surfaceAt(x,z),h=square.surface.floor(x,z);
+        assert.ok(h>level+.012&&h<level+.16);
+        const y=Math.max(h,entry.surface.floor(x,z)??level);
+        if(i)assert.ok(Math.abs(y-last)<.169);
+        assert.ok(!collider.push({x,z},.38,y+.53));
+        assert.notEqual(coverAt(x,z),3);
+        samples++;last=y;
+      }
+    }
+    for(const k of [-1,0,1]){
+      walk(-33,14+k*.819,33,14+k*.819);
+      walk(-34,59+k*.823,34,59+k*.823);
+      walk(0,65,23*k,22.6);
+      const u=-2.143+k*3.907;
+      walk(u,67,u,8.286);
+      assert.ok(square.surface.floor(...pt(u,8.41))<y+.546);
+    }
+    assert.equal(square.surface.floor(...pt(0,68)),undefined);
+    entry.dispose();square.dispose();square.dispose();
+    assert.equal(getReleased(),3);
+    assert.equal(out,1);
+    assert.equal(square.surface.floor(...pt(0,54)),undefined);
+    const late=squareAtHotel(opts);late.dispose();await late.ready;
+    assert.equal(collider.extra.length,base);
+    assert.equal(scene.children.length,0);
+    console.log('[PASS] Haeju square,',samples,'samples,',tris,'triangles,',bytes+pixels.byteLength,'bytes');
+  }
+  // Cross the square and go up the stairs to each of the three doors.
+  {
+    const pin=world.north.places.find(p=>p.name==='해주려관');
+    assert.equal(pin?.en,'Haeju Hotel');
+    const [px,pz,yaw]=world.north.view(pin.name,pin.x,pin.z);
+    assert.ok(Math.cos(Math.atan2(pin.x-px,pz-pin.z)+yaw)>.9999);
+    const {x,z,y,angle}=hotelSteps,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const pt=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const front=[...collider.byChunk.values()].flat().find(p=>Math.hypot((p.x0+p.x1)/2-x,(p.z0+p.z1)/2-z)<.4);
+    assert.equal(front?.win,175);
+    assert.ok(Math.abs(front.top-18-y)<.009);
+    const make=()=>stepsAtHotel({T,scene,collider,sites:[hotelSteps],terrain:world.north.terrain});
+    const entry=make();
+    await entry.ready;
+    const {tris,bytes,getReleased}=measure(scene,false,true);
+    assert.equal(scene.children.length,1);
+    assert.equal(collider.extra.length-base,2);
+    assert.ok(tris<=17000&&bytes<=300000);
+    const near=trees.filter(p=>Math.hypot(x-p[0],z-p[1])<84);
+    let steps=0;
+    function walk(u,v,w,d){
+      const n=Math.ceil(Math.hypot(w-u,d-v)/.158);
+      let last;
+      for(let i=0;i<=n;i++){
+        const [x,z]=pt(u+(w-u)*i/n,v+(d-v)*i/n);
+        const h=entry.surface.floor(x,z)??surfaceAt(x,z);
+        if(i)assert.ok(Math.abs(h-last)<.181);
+        assert.ok(!collider.push({x,z},.38,h+.53));
+        assert.notEqual(coverAt(x,z),3);
+        assert.ok(near.every(([p,q])=>Math.hypot(p-x,q-z)>.86));
+        steps++;last=h;
+      }
+    }
+    for(const k of [-1,0,1]){
+      walk(-32,21+k,32,21+k);
+      walk(-32,41+k,32,41+k);
+      walk(-7.312,8.873+k*.29,3.162,8.873+k*.29);
+      const u=-2.143+k*3.907;
+      for(const d of [-.37,0,.37])walk(u+d,69,u+d,8.243);
+      assert.ok(Math.abs(entry.surface.floor(...pt(u,8.416))-y-.546)<.001);
+    }
+    assert.equal(entry.surface.floor(...pt(0,13)),undefined);
+    entry.dispose();entry.dispose();
+    assert.equal(entry.surface.floor(...pt(0,8.416)),undefined);
+    assert.equal(getReleased(),2);
+    assert.equal(collider.extra.length,base);
+    const late=make();late.dispose();await late.ready;
+    assert.equal(collider.extra.length,base);
+    assert.equal(scene.children.length,0);
+    console.log('[PASS] Haeju steps,',steps,'samples,',tris,'triangles,',bytes,'bytes');
+  }
   // Books and seats stay clear of the walking line through Taebong.
   {
     const make=(terrain=world.north.terrain)=>readingWalk({T,scene,collider,sites:[taebong],terrain});
@@ -174,7 +304,7 @@ try{
     assert.equal(scene.children.length,2);
     const other=measure(scene.children[1],true,true);
     const combined=bytes+other.bytes;
-    assert.ok(combined<=2000000,'Park and reading walk '+combined);
+    assert.ok(combined+sharedHaeju<=2000000,'Park and reading walk '+combined);
     let steps=0;
     function walk(u,v,w,d){
       const n=Math.ceil(Math.hypot(w-u,d-v)/.134);

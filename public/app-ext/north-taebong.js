@@ -10,11 +10,11 @@ const ox=0x913e2a,red=0x793127,plum=0x522c25,deep=0x3f342d;
 const pine=0x53695a,teal=0x49645c,leaf=0x70765a,dye=0x2c4742;
 const lead=0x535353,slate=0x393c3c,clay=0x646362,ash=0x88887f;
 const sides=[-1,1],columns=[-4.575,-1.593,1.593,4.575],bay=2.095;
-const height=190;
+const height=170;
 const tiles=[5,5,170,53],beam=[185,5,190,37],tablet=[385,5,120,53];
-const ends=[185,50,117,29],flower=[312,50,61,53],lotus=[385,66,52,51],mark=[448,65,55,57];
-const paving=[5,66,166,40],granite=[185,87,112,59],letters=[307,111,70,73];
-const board=[387,129,119,55],timber=[5,114,166,30],rafter=[5,152,166,32],scales=[185,154,112,30];
+const ends=[185,50,117,29],flower=[312,50,61,53],lotus=[385,66,52,51],mark=[466,65,39,57],heading=[444,65,15,57];
+const paving=[5,66,166,34],granite=[185,87,112,45],letters=[307,111,70,54];
+const board=[387,129,119,36],timber=[5,108,166,24],rafter=[5,140,166,25],scales=[185,140,112,25];
 
 // All patterns, including the painted beam ends, tile rolls and
 // inscription marks, are drawn on one sheet. Leave a bleed at each edge.
@@ -109,12 +109,17 @@ function sheet(T){
     return wash(ink?[118,113,92]:[69,73,68],g*.377);
   });
   fill(tablet,(u,v,g)=>wash([238,230,209],g*.434-8*v));
+  fill(heading,(u,v,g)=>wash([205,206,194],g*.383));
   fill(mark,(u,v,g)=>wash([199,189,167],g*.741));
   fill(board,(u,v,g)=>{
-    const x=seam(28*u),y=seam(14*v);
-    const a=v>.236&&v<.821&&y<.34&&x<.419&&u>.075&&u<.914-(floor(v*14)%3)*.037;
-    const ink=a&&(x<.243||y<.141);
-    return wash(ink?(v<.354?[149,65,45]:[74,105,125]):[205,206,194],g*.383);
+    // Approximate the line lengths and two ink colours in the photo.
+    const i=floor(v*36),j=floor(u*29);
+    const right=[.88,.897,.328,.883,.618,.857,.826];
+    const row=floor((i-7)/3)-(i>=17?1:0);
+    const word=i>=7&&i<30&&i!==16&&i!==17&&(i-7)%3<2&&
+      u>.09&&u<right[row]&&seam(29*u+.5)<.401&&(i*7+j*13)%21!==0;
+    const seal=i>=30&&i<=32&&u>.552&&u<.918&&seam(21*u+.5)<.398;
+    return wash(word||seal?(i<16?[149,65,45]:[47,91,119]):[205,206,194],g*.383);
   });
   signs(data,at);
   const map=new T.DataTexture(data,512,height);
@@ -140,6 +145,15 @@ function signs(data,at){
       [4.9,4,3.1,5.1],[4.14,4.52,6.68,4.36,5.8,5.22,2.56,6.7],[3.8,4.98,7.8,6.43],
       [3.83,6.8,4,8.5,6.33,8.04,6.19,6.58,3.91,6.79]]
   ];
+  // Conservation marker. The small registration number is vertical.
+  for(const [j,n] of [2,1,2].entries()){
+    const x=mark[0]+7,y=mark[1]+2+4.6*j;
+    stroke(n===1?[[2,3,5,1,5,9]]:[[1,2,4,1,8,1,9,3,1,9,9,9]],x,y,6,3.8,.55,cinnabar);
+  }
+  for(let j=0;j<4;j++){
+    const v=mark[1]+1+j*3.75;
+    stroke([[0,3,8,3,8,6,2,6],[4,1,4,9,9,9]],mark[0]+24,v,7,3.32,.45,cinnabar);
+  }
   const name=[
     [[5,1,1,1,1,8,5,8],[1,4.5,4.7,4.5],[6.6,.2,6.6,9.1],[9,0,9,9.6],[6.7,4.25,9,4.25]],
     [[2,0,2,3.31,8,3.31,8,0],[2,1.55,8,1.55],[5,4,5,5.45],[.45,5.45,9.55,5.45],
@@ -160,8 +174,8 @@ function signs(data,at){
   }
   for(let j=0;j<3;j++){
     stroke(hand[j],469-j*38,11,31,39,1.41,ink);
-    stroke(name[j],462,68+j*16,24,12,.96,cinnabar);
-    stroke(name[j],421+j*18,132,14,13,1,blue);
+    stroke(name[j],mark[0]+9,mark[1]+18+j*13,21,10,.92,cinnabar);
+    stroke(name[j],heading[0]+2,heading[1]+3+j*19,11,13,.95,blue);
   }
 }
 
@@ -176,9 +190,9 @@ function ring(kit,x,z,profiles,n,top,rx=1,rz=1,phase=0){
   for(let i=0;i<n;i++){
     for(let j=0;j<last;j++){
       const [,,col,map]=profiles[j];
-      const art=map===timber?[10+i*14,157,9,33]:
-        map===granite?[193+15*i,111,43,78]:
-        map===scales?[188+i%4*25,210,26,35]:map;
+      const art=map===timber?[timber[0]+5+i*14,timber[1]+2,9,timber[3]-4]:
+        map===granite?[granite[0]+8+15*i,granite[1]+3,43,granite[3]-6]:
+        map===scales?[scales[0]+3+i%4*25,scales[1]+2,26,scales[3]-4]:map;
       kit.face(pt(j,i),pt(j,i+1),pt(j+1,i+1),pt(j+1,i),col,art,.804);
     }
     if(top)kit.face([x,profiles[last][0],z],pt(last,i),pt(last,i+1),null,top);
@@ -222,6 +236,8 @@ function court(kit,block){
   box(3.903,.114,3.398,1.61,.224,.41,base);
   box(3.903,.705,3.398,1.439,.968,.158,ash);
   kit.front(3.903,.704,3.481,1.401,.929,white,board);
+  for(let i=0;i<3;i++)kit.front(3.903+(i-1)*.089,1.064,3.492,.093,.116,white,
+    [heading[0],heading[1]+i*19,15,19]);
   const u=2.589,v=3.728;
   box(u,.438,v,.281,.911,.228,white,granite);
   for(let i=0;i<10;i++){
@@ -509,7 +525,7 @@ export function createScenery({T,scene,sites:[site],collider}){
     bounds.push(footprint({x:x+u*c-v*s,z:z+u*s+v*c,y,angle},w/2,-d/2,d/2,h));
   }
   function* build(){
-    const kit=workshop(T,height,[381,181,0,0]);
+    const kit=workshop(T,height,[381,160,0,0]);
     kit.place(0,0,0,angle);
     court(kit,block);yield;
     frame(kit);yield;

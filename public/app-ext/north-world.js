@@ -36,6 +36,7 @@ const td = new TextDecoder();
 const walls=new URL('north-homes.js',import.meta.url).href;
 const shops=new URL('north-fronts.js',import.meta.url).href;
 const pohangHomes=new URL('./north-pohang.js',import.meta.url).href;
+const haejuHotel=new URL('./north-haeju-hotel.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const ryonphoHomes=new URL('./north-ryonpho.js',import.meta.url).href;
@@ -82,6 +83,10 @@ export const chongbongWalk={x:118470.530,z:-469667.173,angle:9.2,y:1355,lat:41.7
 // through the opening, from the car parks towards the bay.
 export const haeanGate={x:293284,z:-518945.316,angle:-6.649,y:2.532,
   clear:[[0,0,32.4,11.2],[2.1,49.25,30.5,88.51]]};
+// Surveyed outline of Haeju Hotel, w1024098227. Keep the steps on the
+// axis of the packed front edge, to line up with the worker's canopy.
+export const hotelSteps={x:-112124.05078125,z:-52712.599609375,angle:-72.834684182,y:57.112,lat:38.042};
+
 // OSM n6813636348, looking back towards Puyong Pavilion.
 export const taebong={x:-112529.9,z:-52789.42,angle:14.22,y:54.565,lat:38.0423,
   clear:[[0,0,16.84,12.94]]};
@@ -1131,6 +1136,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     jangchon: [38.98696237,125.843229234,311.113,-0.109],
     chongjinLake: [41.781728235,129.803685313,229.481,-.013],
     chongjinBeach: [41.778657303,129.807562452,103.56,-0.112],
+    haejuHotel: [38.041500256, 125.707663832, -71.0584, -0.203],
     taebong: [38.042164328, 125.702649755, 14.22, -0.124],
     haeanGate: [42.244025588, 130.301780519, 174.94, -0.135],
     shoreLane: [42.201138892, 130.313498937, 114.5234, 0.006],
@@ -1181,6 +1187,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '청진해수욕장' ? 'chongjinBeach'
       : name === '만포 포상 농로' ? 'posangLane'
       : name === '만포 강변마을' ? 'manpoVillage'
+      : name === '해주려관' ? 'haejuHotel'
       : name === '해주 태봉각' ? 'taebong'
       : name === '라진 해안공원' ? 'haeanGate'
       : name === '라진 어촌길' ? 'shoreLane'
@@ -1366,7 +1373,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const terrain=terrainReader(terrainField,bank,grade);
   // Reuse the normal 90 m scenery refresh,
   // including after a teleport that overtakes the first module request.
-  function streetDisplays(points,name,range=270) {
+  function streetDisplays(points,name,range=270,margin=78) {
     let view,job,art,displayed=[];
     function release(){
       if(view?.surface)releaseTreads(view);
@@ -1376,7 +1383,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     }
     function refresh(x,z,collider){
       if(!loadHeritage || signal.aborted)return;
-      const next=points.filter(p=>(p.x-x)**2+(p.z-z)**2<(displayed.includes(p)?range+78:range)**2);
+      const next=points.filter(p=>(p.x-x)**2+(p.z-z)**2<(displayed.includes(p)?range+margin:range)**2);
       if(next.length===displayed.length && next.every((p,i)=>p===displayed[i]))return;
       release();
       if(!next.length)return;
@@ -1405,8 +1412,12 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const beach=streetDisplays([chongjinBeach],'north-beach.js',503);
   const track=streetDisplays([chongjinLake],'north-chongjin-track.js',475);
   const lakeGarden=streetDisplays([chongjinLake],'north-chongjin-lake.js',437);
-  const bookWalk=streetDisplays([taebong],'north-reading-walk.js',222);
-  const pavilion=streetDisplays([taebong],'north-taebong.js',353);
+  // The two Haeju walks are 413 m apart. Keep both release circles
+  // disjoint. The hotel volume and its lit windows stay on the tile.
+  const hotelSquare=streetDisplays([hotelSteps],'north-haeju-square.js',180,22);
+  const hotelEntry=streetDisplays([hotelSteps],'north-haeju-steps.js',180,22);
+  const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
+  const pavilion=streetDisplays([taebong],'north-taebong.js',180,22);
   const parkGate=streetDisplays([haeanGate],'north-haean.js',420);
   const shoreFences=streetDisplays([shoreYards],'north-rajin-yards.js',334);
   const inshore=streetDisplays([rajinLanding],'north-rajin-landing.js',265);
@@ -1666,6 +1677,10 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(loop)work.push(loop);
     const lakeside=lakeGarden.refresh(x,z,collider);
     if(lakeside)work.push(lakeside);
+    const courtyard=hotelSquare.refresh(x,z,collider);
+    if(courtyard)work.push(courtyard);
+    const doormat=hotelEntry.refresh(x,z,collider);
+    if(doormat)work.push(doormat);
     const reading=bookWalk.refresh(x,z,collider);
     if(reading)work.push(reading);
     const memorial=pavilion.refresh(x,z,collider);
@@ -1840,6 +1855,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       beach.release();
       track.release();
       lakeGarden.release();
+      hotelSquare.release();
+      hotelEntry.release();
       bookWalk.release();
       pavilion.release();
       parkGate.release();
@@ -1910,6 +1927,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if((tx===236 || tx===237) && tz===-940)return samjiyonHomes;
       if(shopCells.has(tx*65536+tz))return shops;
       if(tx===97 && (tz===-496 || tz===-497))return ryonphoHomes;
+      if(tx===-225 && tz===-106)return haejuHotel;
       if(tx===588 && tz===-1029)return shoreHomes;
       if(tx===465 && (tz===-887 || tz===-888))return jungphyongHomes;
       if(tx===-201 && tz===-316)return jangchonHomes;
@@ -1954,6 +1972,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       lakeGarden.current?.watch(treeSeason);
       shoreFences.current?.watch(pos,treeSeason);
       inshore.current?.watch(pos);
+      hotelSquare.current?.watch(treeSeason,light);
       bookWalk.current?.watch(treeSeason);
       parkGate.current?.watch(treeSeason);
       posang.current?.watch(treeSeason,light,pos);

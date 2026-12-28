@@ -128,6 +128,7 @@ def main():
                  ['라진 해안공원', 'Haean Park, Rajin', 42.243789914, 130.301806734, 'l'],
                  ['만포 포상 농로', 'Posang Farm Track, Manpo', 41.072733138, 126.126214607, 'l'],
                  ['만포 강변마을', 'Manpo Riverside Village', 41.11026011, 126.194708938, 'l'],
+                 ['해주려관', 'Haeju Hotel', 38.041602031, 125.707290939, 'l'],
                  ['해주 태봉각', 'Taebong Pavilion, Haeju', 38.042294682, 125.702691291, 'l'],
                  ['라진 어촌길', 'Rajin Fishing Village Lane', 42.200861441, 130.31426363, 'l'],
                  ['라진 바닷가 부두', 'Rajin Waterfront Landing', 42.199790091, 130.310082746, 'l'],
