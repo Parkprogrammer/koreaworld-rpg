@@ -1,5 +1,11 @@
 # 대전 한밭도서관 / Hanbat Library, Daejeon
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](daejeon-hanbat-library-review.jpg)
+
+왼쪽은 교체 전(`7096fe268`), 오른쪽은 교체 후(`2499b8070`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`7096fe268`, left) and after (`2499b8070`, right) from the same position, orientation and field of view.
+
 ## 위치와 자료 / Site and references
 
 대전 중구 문화동의 본관과 별관 강당을 함께 모델링했다. 본관의 깊은 세로 차양과 가운데 유리창, 별관의 둥근 지붕이 광장 양쪽에서 보인다. 태양광 설비 배치는 공개된 개선 계획과 외관 사진을 참고한 추정이다.
@@ -24,6 +30,12 @@ The two approaches need to read clearly from the far end of the square. Diagonal
 광장과 강당을 한 높이로 맞추면 언덕 아래로 갈수록 포장 아래가 드러난다. 두 건물 앞의 바닥을 따로 기울이고 서쪽 정원 길과 계단 아래에서 보행 높이가 이어지는지 검사했다.
 
 A single level across the square and hall would expose the paving on the downhill side. The two forecourts now have separate grades. Walking tests cross the bottom of the stairs and continue along the western garden path.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](daejeon-hanbat-library.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 
