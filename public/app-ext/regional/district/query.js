@@ -3,11 +3,18 @@ import { loadIndex, loadPage, lookup } from '../lookup.js';
 import { labels } from '../place.js';
 import { batch, checkedDistrict, openDirectory, turn } from './directory.js';
 
+// Reuse the same spellings across all the districts in a province. Only
+// accept the listed contractions, never strip 도 from an arbitrary name.
 const provinces = {
-  경기: ['경기도'], 강원: ['강원도', '강원특별자치도'], 제주: ['제주도', '제주특별자치도'],
-  충남: ['충청남도'], 충북: ['충청북도'], 경남: ['경상남도'], 경북: ['경상북도'],
-  전북: ['전라북도', '전북특별자치도'], 세종시: ['세종', '세종특별자치시']
+  경기: ['경기', '경기도'], 강원: ['강원', '강원도', '강원특별자치도'], 제주: ['제주', '제주도', '제주특별자치도'],
+  충남: ['충남', '충청남도', '충남도'], 충북: ['충북', '충청북도', '충북도'],
+  경남: ['경남', '경상남도', '경남도'], 경북: ['경북', '경상북도', '경북도'],
+  전북: ['전북', '전라북도', '전북특별자치도', '전북도'], 세종시: ['세종시', '세종', '세종특별자치시']
 };
+// Both parts use this name in the administrative boundary snapshot.
+const combined = '전남광주통합특별시';
+const gwangju = ['전남광주', combined, '광주', '광주광역시'];
+const jeonnam = ['전남광주', combined, '전남', '전라남도', '전남도'];
 const categories = new Map(Object.entries(labels).map(([kind, text]) =>
   [text.split(' (')[0].replaceAll(' ', ''), kind]));
 for (const [text, kind] of Object.entries({
@@ -28,16 +35,21 @@ for (const [text, kind] of Object.entries({
   fishingsite: 'fishery', publictoilet: 'restroom', restroom: 'restroom'
 })) categories.set(text, kind);
 
-function variants(name) {
-  return name.length > 2 && /[시군구]$/.test(name) ? [name, name.slice(0, -1)] : [name];
+const shortenable = name => name.length > 2 && /[시군구]$/.test(name);
+const variants = name => shortenable(name) ? [name, name.slice(0, -1)] : [name];
+
+// Every district spelling ends with the city/county or ward, with
+// only its administrative suffix optional. Skip constructing combinations
+// for the other cities in the same province.
+function endsInUnit(locality, unit) {
+  return locality.endsWith(unit) || shortenable(unit) && locality.endsWith(unit.slice(0, -1));
 }
 
 function regionNames(region, city) {
   // The catalog groups Gwangju and Jeonnam together. Keep Gyeonggi's
   // Gwangju city distinct from the metropolitan districts.
-  if (region === '전남광주') return city.endsWith('구')
-    ? [region, '광주', '광주광역시'] : [region, '전남', '전라남도'];
-  return [region, ...(provinces[region] ?? [region + '광역시', region + '시'])];
+  if (region === '전남광주') return city.endsWith('구') ? gwangju : jeonnam;
+  return provinces[region] ?? [region, region + '광역시', region + '시'];
 }
 
 function matches(locality, city, ward, aliases, spell) {
@@ -128,10 +140,11 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
     const aliases = regionNames(region, city || '');
     if (city && aliases.some(alias => spell(alias) === locality)) {
       // The source groups Jeonnam and metropolitan Gwangju in one file.
-      const name = region !== '전남광주' || locality === spell(region) ? region :
+      const name = region !== '전남광주' || locality === spell(region) || locality === spell(combined) ? region :
         city.endsWith('구') ? '광주광역시' : '전남';
       add(name, province, id, true);
     }
+    if (!latin && city && !endsInUnit(locality, city) && !(ward && endsInUnit(locality, ward))) continue;
     if (!matches(locality, city, ward, aliases, spell)) continue;
     const wholeCity = ward && variants(city).some(c => locality.endsWith(spell(c)));
     add(wholeCity ? region + ' ' + city : area, province, id, false);
