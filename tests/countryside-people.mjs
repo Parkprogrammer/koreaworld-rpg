@@ -113,11 +113,21 @@ for (const { figure, near, corners } of shapes()) {
   assert(width * height * 4 === data.length && data.every(Number.isFinite) && data.byteLength < 2.2e6, `${data.byteLength} bytes`);
   const texel = (x, y) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
   assert(Array.from({ length: CORNERS / FAR }, (_, i) => texel(i, 0)).flat().every(v => v === 0), 'the place that nobody takes is empty');
+  const expected = new Float32Array(width * LINES.outfits * 4);
   for (const { figure, near, corners } of shapes()) {
     const [pair, from] = shapeAt(figure, near);
+    corners.forEach((c, i) => {
+      const offset = (pair * 2 * width + from + i) * 4;
+      expected.set([...c.p, c.part], offset);
+      expected.set([...c.n, c.colour], offset + width * 4);
+    });
     const last = corners.length - 1;
     assert.deepEqual(texel(from + last, pair * 2), [...corners[last].p, corners[last].part].map(Math.fround), `${figure}: lies elsewhere in the texture`);
   }
+  assert(Buffer.from(data.buffer, 0, expected.byteLength).equals(Buffer.from(expected.buffer)), 'all near and far corners and empty slots match');
+  const next = shapeTexels().data;
+  assert.notEqual(next.buffer, data.buffer, 'visits have independent texture storage');
+  assert(Buffer.from(next.buffer).equals(Buffer.from(data.buffer)), 'reentry preserves the entire texture');
   const [x, y] = placeOf(TASK_NAMES.length - 1);
   assert(y === LINES.all - 1 && abs(data[(y * width + x) * 4 + 1] - posesOf(TASK_NAMES.at(-1))[0].pBend) < 1e-6, 'the last task is where the shader looks for it');
   assert(Number.isInteger(PER_ROW) && LINES.tasks - LINES.outfits === Math.ceil(OUTFITS / PER_ROW) && PER_ROW * TONES === width, 'an outfit is broken at the end of a line');
