@@ -1,5 +1,4 @@
-// This module is imported only inside the delivery section. It never polls the clock
-// or the player's location. Save IDs are independent of the current market-day order.
+// On-demand market deliveries. Save IDs are independent of market-day order.
 import { marketCalendar } from './market-calendar.js';
 import { asJourney, indexMarkets } from './market-records.js';
 import { selectRows } from './market-rank.js';
@@ -18,11 +17,11 @@ async function readCatalogue(url, signal) {
   return response.json();
 }
 
-function load(loadData, signal) {
+function load(loadData, signal, id) {
   return Promise.resolve().then(() => loadData(source, signal)).then(data => {
     if (signal?.aborted) return null;
     try {
-      return indexMarkets(data);
+      return indexMarkets(data, id);
     } catch (error) {
       globalThis.dispatchEvent?.(new Event('koop:skew'));
       throw error;
@@ -30,8 +29,7 @@ function load(loadData, signal) {
   });
 }
 
-// At most one unsignalled request is shared. A caller with its own abort signal
-// never interrupts another user's in-flight restoration of a saved trip.
+// Only unsignalled requests share a full catalogue.
 export function createMarketLoader(read = readCatalogue) {
   let pending;
   return async function extraRoutes(category, context = {}) {
@@ -42,7 +40,7 @@ export function createMarketLoader(read = readCatalogue) {
     let catalogue;
     try {
       if (signal) {
-        catalogue = await load(read, signal);
+        catalogue = await load(read, signal, id);
       } else {
         pending ??= load(read).finally(() => { pending = undefined; });
         catalogue = await pending;
@@ -52,11 +50,11 @@ export function createMarketLoader(read = readCatalogue) {
       throw error;
     }
     if (!catalogue || signal?.aborted) return [];
-    // Resume by ID without building a calendar. Only a complete pack can retire a route.
+    // Only a complete pack can retire a route.
     if (id != null) {
       const row = catalogue.byId.get(id);
       if (row) return [asJourney(row)];
-      if (catalogue.rows.length < releasedRoutes) throw new Error('Incomplete market catalogue');
+      if (catalogue.byId.size < releasedRoutes) throw new Error('Incomplete market catalogue');
       return [];
     }
     const now = typeof context.now === 'function' ? context.now() : context.now;

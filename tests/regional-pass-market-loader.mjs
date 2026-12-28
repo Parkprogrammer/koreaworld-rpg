@@ -38,6 +38,26 @@ const saved = await load('delivery', { id: sample, now: () => assert.fail('resum
 assert.equal(saved[0].id, sample);
 assert.equal(reads, 2, 'completed responses must not keep a discarded catalogue alive');
 
+// A game restore has its own cancellation signal. Validate the whole pack
+// but only expand the saved route, even for the final district in the file.
+{
+  const signal = new AbortController().signal;
+  const read = createMarketLoader(async () => fixture);
+  const all = await read('delivery', { now: when });
+  for (const route of all) {
+    const result = await read('delivery', { signal, id: route.id });
+    assert.deepEqual(result, [route]);
+    assert.notEqual(result[0].stops[0], route.stops[0]);
+  }
+  const last = 'cargo-extra-' + fixture.routes.at(-1)[0];
+  const single = indexMarkets(fixture, last);
+  assert.equal(single.rows.length, 1);
+  assert.equal(single.rows[0].id, last);
+  assert.equal(single.byId.size, fixture.routes.length);
+  assert.equal(single.byRegion.size, 1);
+  assert.deepEqual(await load('delivery', { signal, id: sample }), saved);
+}
+
 // Exercise the browser reader through boot restoration. Losing the second
 // stop would discard a parcel the player has already picked up.
 {
@@ -46,6 +66,7 @@ assert.equal(reads, 2, 'completed responses must not keep a discarded catalogue 
   const map = { dest: null };
   let writes = 0, requests = 0;
   const ctx = { saved: state, map: () => map, toXZ: (lat, lon) => [lon, lat],
+    signal: new AbortController().signal,
     english: () => false, save: () => writes++ };
   const original = globalThis.fetch, builtin = process.getBuiltinModule;
   try {
@@ -145,5 +166,6 @@ for (const mutate of [
   const data = structuredClone(small);
   mutate(data);
   assert.throws(() => indexMarkets(data), /Unsupported/);
+  assert.throws(() => indexMarkets(data, 'cargo-extra-' + small.routes[1][0]), /Unsupported/);
 }
 console.log('Market pack validation, deduplication, cancellation and retries passed');
