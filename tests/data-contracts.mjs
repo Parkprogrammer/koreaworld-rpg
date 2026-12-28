@@ -6,6 +6,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
+import { regions as sportsRegions } from '../public/journey/trails/sports/catalog.js';
+import { areas as connectionAreas } from '../public/journey/connection-index.js';
+import { townshipHubs } from '../public/journey/township-index.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { createArchPool } from '../src/arch-instancing.js';
@@ -365,6 +368,25 @@ const trailPacks = new Set(json('trails/catalog.json').rows.map(row => {
   assert.ok(Number.isSafeInteger(row.pack) && row.pack >= 0);
   return 'trails/pack-' + row.pack + '.json';
 }));
+// Derive the expected pages from the same directories the player uses.
+function regionalPage(folder, url, consumer) {
+  const name = folder + '/' + url.pathname.split('/').at(-1);
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name), 'duplicate page ' + name);
+  buildConsumers[name] = [consumer];
+  return json(name);
+}
+for (const [province,,url] of sportsRegions) {
+  const page = regionalPage('regional-sports', url, 'public/journey/trails/sports/catalog.js');
+  assert.equal(page.province, province, url.pathname);
+}
+for (const [area] of connectionAreas) {
+  for (const [hub,url] of townshipHubs(area)) {
+    const page = regionalPage('township-buses', url, 'public/journey/township-index.js');
+    assert.equal(page.area, area, url.pathname);
+    assert.deepEqual(page.terms, [hub], url.pathname);
+  }
+}
 // The optional library directory loads one file for the selected district.
 for (const [area,id,url] of libraryDistricts) {
   assert.ok(Number.isSafeInteger(id) && id>0);
