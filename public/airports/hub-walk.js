@@ -127,8 +127,15 @@ export function hubs(field, api) {
     const J = trip(); if (at[2] < 1) { J.stage = 0; if (J.arrived || J.leaving) J.bag = ''; J.arrived = J.leaving = false; }
     if (J.flight && J.flight.at <= now() + 5 && !J.arrived) who.airTrip = newTrip();
   }
+  function closeHall() {
+    api.show(on, false); api.ui.hide();
+    // Each walker points into the connected navigation graph. An old
+    // baggage offer can also capture the entire rendered terminal.
+    walkers = path = near = busy = null;
+    on = st = null;
+  }
   function leave() {
-    if (!on) return; api.show(on, false); api.ui.hide(); if (st) st.hallEye = false; on = st = null; busy = null;
+    if (!on) return; if (st) st.hallEye = false; closeHall();
   }
   const lanes = c => Array.from({ length: c.lanes }, (_, i) => (i - (c.lanes - 1) / 2) * 5.4 + 1.25);
   const hallOf = (e, g) => { for (const c of on.plan.clear) { const [s, t] = c.f.from(e, g); if (abs(s) < c.half + .3 && t > -1.6 && t < DEPTH + 1.6) return { c, s, t }; } };
@@ -233,7 +240,7 @@ export function hubs(field, api) {
     if (api.gate.inside) { // on the bridge or in the cabin
       const H0 = api.gate.stand?.hub; if (H0 && on !== H0) { if (on) api.show(on, false); on = H0; st = who; ticket = who.tpFrom; api.show(on, true); aimKey = ''; walkers = null; } // just landed
       const h = api.gate.walk(p, oldX, oldZ, who, toast, dt); if (who.airRide || who.mode !== 'walk') { // off it goes
-        if (on) { const J = who.airTrip; if (J) { J.flight = null; J.stage = 0; J.leaving = false; } api.show(on, false); api.ui.hide(); on = st = null; busy = null; }
+        if (on) { const J = who.airTrip; if (J) { J.flight = null; J.stage = 0; J.leaving = false; } closeHall(); }
         return h;
       }
       if (api.gate.inside) { if (on) { y = p.y - field.y; [d, k] = local(on.t, p.x, p.z); api.ui.hide(); api.view(on).trail([]); } return h; }
@@ -326,10 +333,10 @@ export function hubs(field, api) {
     }
     return out;
   }
-  let crowd = null, crowdT = 0;
+  let crowdT = 0;
   return {
     list, walk, leave, get on() { return on; }, get trip() { return st?.airTrip; }, get at() { return { d, k, y }; }, get path() { return path; }, get next() { return on && next(); }, get offer() { return near; },
-    visitors(t) { const e = min(.1, max(0, t - crowdT)); crowdT = t; crowd = people(e); return crowd; },
+    visitors(t) { const e = min(.1, max(0, t - crowdT)); crowdT = t; return people(e); },
     /** Who comes in for somebody on the floor or for the player: npc/room-help.js. In the axes of the terminal, metres from its middle. */
     indoor() {
       const H = on, who = st; if (!H) return null; const G = api.view(H).G, t = H.t;

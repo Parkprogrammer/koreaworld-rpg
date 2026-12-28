@@ -187,6 +187,22 @@ function journey(f, t) {
   }
   assert.equal(w.next.key, 'exit');
   assert.ok(gate.visitors.length > 3, name + ' staff and travellers about');
+  // A departing aircraft may fly directly away from the door along the
+  // local k axis. The terminal is still streamed while its hall is idle.
+  const stand = hub.stands.find(s => s.hub === h);
+  const view = stand.view;
+  assert.ok(view.way.cells.length && w.path);
+  const [fx, fz] = point(t, 0, 5000);
+  hub.update({x:fx,z:fz});
+  assert.equal(stand.view, view, 'keep the displayed hall');
+  w.leave();
+  assert.equal(w.path, null);
+  assert.equal(w.offer, null);
+  assert.equal(hub.visitors(), undefined);
+  hub.update({x:x0,z:z0});
+  assert.equal(stand.view, view, 'keep the nearby hall for a return visit');
+  hub.update({x:fx,z:fz});
+  assert.equal(stand.view, null, name + ' release the distant hall');
   model.dispose(); assert.equal(world.children.length + coll.extra.length, 0, name + ' leaves nothing behind');
   function aim(sec) { if (sec * 1000 > ms) ms = sec * 1000; gate.update(p); }
 }
