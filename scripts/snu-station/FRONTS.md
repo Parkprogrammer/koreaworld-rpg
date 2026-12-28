@@ -11,7 +11,7 @@ Every shop on these streets had the same aluminium front. Here a wall of the map
 | West of Gwanak-ro | `gwanak-west.json` | x west of -2255, south of Nambusunhwan-ro: exits 1 to 4, the alleys round Gwanak-gu Office |
 | North | `north.json` | north of Nambusunhwan-ro, x west of -1990: Bongcheon-ro and Haengun-dong |
 | Nakseongdae | `nakseongdae.json` | x east of -1990, both sides of Nambusunhwan-ro, without Sharosu-gil |
-| Euljiro 3-ga to 5-ga | `jongno-euljiro.json` | x 930 to 2060, z -300 to 330, south of the four Jongno areas. Written by `scripts/jongno/old-fronts.mjs`, with files in `data/jongno/fronts/` |
+| Euljiro 3-ga to 5-ga | `jongno-euljiro.json` | x 930 to 2060, z -300 to 330, south of the four Jongno areas. First drafts by `scripts/jongno/old-fronts.mjs`, 448 walls after the street in June 2026: `scripts/euljiro/README.md`. Files in `data/jongno/fronts/` |
 | Hongdae, Red Road | `hongdae-red-road.json` | walls within 27 m of the middle of the street and round its plaza (`LINE` in `red-road.js`) |
 | Hongdae, north | `hongdae-station.json` | within 140 m of the Red Road, north of z 1400: towards Hongik Univ. station |
 | Hongdae, south | `hongdae-club.json` | within 140 m, south of z 1400: the club alleys down to Sangsu |
