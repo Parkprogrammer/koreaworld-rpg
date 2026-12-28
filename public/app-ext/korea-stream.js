@@ -1199,10 +1199,10 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   // A DEM 404 means no elevation there. Locally listed ground files
   // have their own retry clocks. If both fail, respect the DEM delay.
   const demMiss = new Map(), demCanRead = () => !!urls[1] && typeof createImageBitmap !== 'undefined' && !!getCtx();
-  // Share the local hill samples after a second DEM miss. A bad download
+  // Share the local samples for each region across tiles. A bad download
   // can recover on a later retry even when the online DEM is still down.
-  const demPatches = tileFiles(1, async (_, signal) => {
-    const r = await fetch(assetUrl(DEM_PATCHES_URL), { signal });
+  const demPatches = tileFiles(2, async (path, signal) => {
+    const r = await fetch(assetUrl(path), { signal });
     if (!r.ok) throw Error('Missing hill samples');
     const samples = decodeDemPatches(await r.arrayBuffer());
     if (!samples.length) throw Error('Incomplete hill samples');
@@ -1452,8 +1452,15 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     const missedBefore = demMiss.get(key)?.n || 0;
     const miss = demCanRead() && dEnt.some(([k, v]) => !v && !demC.has(`${zm}/${k.replace('_', '/')}`));
     const dMap = new Map(dEnt.filter(([, v]) => v)), heights = new Float32Array(n * n), cover = new Uint8Array(n * n);
-    // No DEM sample on a tile that missed before: a baked hill patch where there is one (feathered into the overview at its edge), else the overview
-    const pats = missedBefore && dEnt.some(([, v]) => !v) ? await demPatches() : null;
+    // The fast 120 m terrain averages the river and the ridge into a
+    // single hillside. The detailed terrain already has the 30 m source.
+    const bend = tx >= 79 && tx <= 81 && (tz === 147 || tz === 148);
+    const missingDEM = (bend || missedBefore) && dEnt.some(([, v]) => !v);
+    const pats = bend
+      ? (fast || missingDEM ? await demPatches('data/chogang.bin') : null)
+      : (missedBefore && missingDEM ? await demPatches(DEM_PATCHES_URL) : null);
+    const chogang = tx === 80 && bend && (pats || !fast && !missingDEM)
+      ? await import('./chogang.js').catch(() => null) : null;
     const fbW = (x, z) => { const m = macroHeightAt(x, z), p = pats?.length ? patchHeight(pats, x, z) : null; return p ? [p[0] * p[1] + m * (1 - p[1]), p[1]] : [m, 0]; };
     // A coarse DEM can put a harbour on a hillside. Use the precomputed
     // sea connection, independent of which terrain tile loads first.
@@ -1464,6 +1471,15 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       if (dh === null && fw[1] < 1) { noDem[q] = 1; anyNoDem = true; }
       if (h <= .12 && mc === 3) cover[q] = 3; else { heights[q] = Mx(0, h); /* no OSM map tiles (offline, blocked): WorldCover water near sea level stands in for the sea */ const l = lcAt(wx, wz); if (l === 13 || l === 14) { lcW[q] = 1; if (!mvts.length && seaFb && (h < 4 || dh === null && l === 14)) { cover[q] = 3; heights[q] = 0; continue; } } cover[q] = l < 13 ? (hasL[q] = 1, l) : mc === 3 ? 2 : mc; }
     } }
+    // Missing samples used fbW above. Also refine a coarse but valid DEM.
+    if (bend && fast && pats?.length && dMap.size) {
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const q = j*n+i;
+        if (noDem[q]) continue;
+        const p = patchHeight(pats, x0+i*cell, z0+j*cell);
+        if (p) heights[q] += p[1] * (p[0] - heights[q]);
+      }
+    }
     if (land) { // level ground where a road goes into a tunnel (public/structs/korea-tunnels.js)
       const B = await tunnels('all'), near = new Set();
       for (let a = -1; a < 3; a++) for (let b = -1; b < 3; b++) for (const t of B?.at(tx * 2 + a, tz * 2 + b) || []) near.add(t);
@@ -1742,6 +1758,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
         const P = ww.pts, hr = Mx(1, Mr(ww.w / 20));
         for (let k = 0; k + 3 < P.length; k += 2) {
           const ax = P[k], az = P[k + 1], bx = P[k + 2], bz = P[k + 3], st = Mx(1, Mc(Mh(bx - ax, bz - az) / 8));
+          if (chogang && chogang.traced(ww, ax, az, bx, bz)) continue;
           for (let s = 0; s <= st; s++) stamp(ax + (bx - ax) * s / st, az + (bz - az) * s / st, hr, 3, 0, 0, inlandW);
         }
       }
@@ -1868,6 +1885,12 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     await brk();
     smoothRiver(n, cover, heights, inlandW, lakeYG, bltM);
     await brk();
+    if (chogang) chogang.channel(scanInside, x0, z0, n, cell, q => {
+      if (cover[q] === 3 || bltM[q]) return;
+      cover[q] = 3;
+      inlandW[q] = 1;
+      heights[q] -= 1.1;
+    });
     // roads from the 12 neighbouring 500 m slots too (a road there can reach this tile's halo), so both tiles of a seam carve the same cells
     let anyRiv = false; for (let q = 0; q < n * n && !anyRiv; q++) anyRiv = cover[q] === 3 && !!inlandW[q] && lakeYG[q] < -1e8;
     if (anyRiv) {
@@ -1877,6 +1900,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       await brk();
     }
     await brk();
+    chogang?.level(x0, z0, n, cell, heights, cover, inlandW, lakeYG);
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
     if (mvts.length && await nearSea(x0, z0, x1, z1, getLc)) await beachGround({ n, cell, x0, z0, heights, cover, inlandW, open: openG, wood: (x, z) => lcRaw(Mf(x / lcCell), Mf(z / lcCell)) === 1, ground: lcAt, scanInside, ringRow, brk, outlines: SHORE_BEACHES,
       mvts: await waitForMap(sig, () => vectorMap.box(x0 - BEACH_M, z0 - BEACH_M, x1 + BEACH_M, z1 + BEACH_M, missing, sig)) });
