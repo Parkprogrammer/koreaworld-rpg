@@ -1,4 +1,4 @@
-# 한강 네 곳의 수변 광장 / Four Han River parks
+# 한강공원과 노들섬 중정 / Han River parks and the Nodeul courtyard
 
 ## 여의도 물빛광장
 
@@ -16,9 +16,21 @@
 
 37.5165198, 126.9733874의 파란 경주로입니다. [서울시 경기장 안내](https://news.seoul.go.kr/env/archives/504273)에 나온 둘레 200m와 폭 7m를 기준으로 곡선의 경사와 안쪽 공간을 만들었습니다. [자료 사진](https://www.inews365.com/data/photos/20191040/art_15703550462586.jpg)과 항공사진에서 확인한 진입부와 긴 축의 방향을 반영했습니다. 안쪽 반지름과 포장 경계는 추정했습니다. 경기장 자리를 차지하던 추정 건물 한 동을 제외했습니다.
 
+## 노들섬 중정
+
+37.518141, 126.958036의 복합문화공간에서 노들스퀘어 계단으로 내려가 보세요. [서울시 준공 사진](https://english.seoul.go.kr/wp-content/uploads/2019/12/nodeulseom-island-1.jpg)을 참고해 목재 데크와 석재 포장, 꺾인 좌판과 화단을 나눴습니다. [공식 1층 안내도](https://cdn.nodeul.org/wp-content/uploads/2026/09/22221049/floor_map_1_260922.png)에서 화장실은 노들갤러리 2관 안에 있습니다. 계단 아래를 막던 독립식 화장실을 빼고 외벽에 출입구를 표시했습니다. 강 쪽의 별도 화장실은 그대로 있습니다. 출입문과 포장 크기, 식물 종류와 높이, 그늘의 폭은 추정값입니다.
+
+계단과 2층 슬래브 아래의 그늘은 바닥 꼭짓점 색에 담았습니다. 포장 줄눈은 카메라를 돌릴 때 화면에서 차지하는 폭으로 밝기를 보정합니다. 시선을 돌려도 줄눈이 갑자기 밝아지거나 어두워지지 않는지, 갤러리 앞을 지나 화단으로 돌아올 때 발이 걸리지 않는지 확인하세요.
+
 ## Where to look
 
 Use the coordinates above to find the terrace and seasonal shade at Yeouido, the star in the dry fountain at Ttukseom, the round stage and curved seating at Banpo and the banked 200 m track at Ichon. The photographs, maps and municipal descriptions above informed the layout. Surface levels, jet spacing, canopy details and the track bend are estimates. The work uses the existing park renderer and interactions. There is no new fountain animation or venue timer.
+
+## Nodeul courtyard
+
+From Nodeul Square, walk down the stairs and follow the wall to the two doors of Gallery 2. The floor plan locates the toilets inside the gallery. The separate riverside facility stays in place. The doors are exterior details. Board widths, paving, plants and shade are estimates from the references above.
+
+The local renderer requests the courtyard material with the site survey within 200 m of the hall. It reuses the hall mesh for the paving, deck and planting bed. The shade under the stairs is part of the floor colours. Projected joint widths use both screen derivatives to avoid a brightness shift during a turn. Beyond 325 m or when you enter the subway, the site releases its mesh, material, tree handles and collisions. See [local features](../LOCAL-FEATURES.md) for the separate riverside loaders.
 
 ## 저사양에서 확인하기 / Checking the low setting
 
@@ -28,6 +40,6 @@ At Ttukseom the fountain jets, star and spirals should share the phone budget wi
 
 ## 재현 / Reproduction
 
-Run `node scripts/fit-ttukseom.mjs --check` and `node scripts/fit-mulbit.mjs --check` to inspect the ground tiles. The focused checks are `node tests/nature-mulbit-waterfront.mjs`, `node tests/sights-ttukseom.mjs`, `node tests/nature-dalbit.mjs` and `node tests/nature-ichon.mjs`. When baking park furniture again, retain the exclusions at the three overlapping plazas.
+Run `node tests/park-range.mjs` to check interrupted arrivals and `node tests/coast-nodeul-hall.mjs` to check the stairs, floor surfaces and cleanup across two visits. Run `node scripts/fit-ttukseom.mjs --check` and `node scripts/fit-mulbit.mjs --check` to inspect the ground tiles. The focused checks are `node tests/nature-mulbit-waterfront.mjs`, `node tests/sights-ttukseom.mjs`, `node tests/nature-dalbit.mjs` and `node tests/nature-ichon.mjs`. When baking park furniture again, retain the exclusions at the three overlapping plazas.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Aerial reference from Esri World Imagery.

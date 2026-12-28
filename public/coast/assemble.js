@@ -82,7 +82,7 @@ export async function assemble(kit, site, heights) {
     if (!Number.isFinite(h)) throw new Error('missing shore height');
     return h;
   }
-  const { mesh, solids, axis, fill, datum, grove } = module.build({ ...context(site), THREE, height });
+  const { mesh, solids, axis, fill, datum, grove, paving } = module.build({ ...context(site), THREE, height });
   const { geometry, material, position } = mesh;
   const { attributes: a, index, boundingSphere } = geometry;
   const data = {
@@ -93,6 +93,7 @@ export async function assemble(kit, site, heights) {
   geometry.dispose();
   material.dispose();
   const buffers = [data.pos.buffer, data.normals.buffer, data.colors.buffer, data.indices.buffer];
+  if (paving) data.paving = paving;
   if (grove) {
     data.grove = grove;
     buffers.push(grove.mats.buffer);

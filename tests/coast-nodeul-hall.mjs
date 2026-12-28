@@ -8,6 +8,7 @@ import { loadLandmarks } from './helpers/landmark-block.mjs';
 import { survey, assemble, retire } from '../public/coast/assemble.js';
 import { model } from '../public/coast/steel.js';
 import { addYard } from '../public/coast/nodeul-yard.js';
+import { courtyard } from '../public/coast/nodeul-floor.js';
 import { install } from '../public/coast/attach.js';
 
 // Keep the facility inside Gallery 2. The other toilet nearer the river survives.
@@ -45,6 +46,7 @@ const grove = addYard(batch,{x,z,u:c,v:-s},entry.y);
 const { mesh:yard, solids } = batch.finish();
 const g = yard.geometry;
 const yardTriangles = g.index.count/3;
+assert.equal(new Set(g.index.array).size,g.attributes.position.count, 'no unused corners on stair sides or leaves');
 const yardBytes = [g.index,...Object.values(g.attributes)].reduce((n,a) => n+a.array.byteLength,0);
 const yardFloors = solids.filter(a => a.walkableRoof).length;
 assert.ok(yardTriangles <= 3500 && yardBytes+grove.mats.byteLength <= 150000);
@@ -80,7 +82,7 @@ for (let visit=0; visit<2; visit++) {
     added++;
     return () => { freed++; };
   }}};
-  const leave = install(THREE,scene,g,site,data);
+  const leave = install(THREE,scene,g,site,data,courtyard);
   assert.equal(added,1); assert.equal(freed,0);
   const { prunedTree } = scene.userData;
   for (let i=12; i<grove.mats.length; i+=16) {
@@ -93,6 +95,47 @@ for (let visit=0; visit<2; visit++) {
   assert.equal(scene.children.length,1);
   mesh.updateMatrixWorld(true);
   const hits = (...p) => ray(...p).intersectObject(mesh);
+  // Test the actual standard material on both visits. A triangle crossing
+  // a range boundary interpolates a material number onto the wrong face.
+  const shader = { ...THREE.ShaderLib.standard, uniforms:{} };
+  mesh.material.onBeforeCompile(shader);
+  const { yardFrame, yardLower, yardTop, yardShrub } = shader.uniforms;
+  assert.ok(shader.vertexShader.includes('gl_VertexID') && shader.fragmentShader.includes('vPaving'));
+  const [ux,uz,h] = yardFrame.value;
+  near(ux,c); near(uz,-s); near(h,6.06);
+  const [a,b,bed,end] = yardLower.value, [top,ceiling,wood,stone] = yardTop.value;
+  const order = [a,b,top,wood,stone,ceiling,bed,yardShrub.value,end];
+  assert.ok(order.every((n,i) => Number.isInteger(n) && n>=(order[i-1]??0) && n<=pos.length/3));
+  const region = new Uint8Array(pos.length/3);
+  region.fill(1,a,b).fill(2,top,ceiling).fill(3,wood,stone)
+    .fill(4,bed,yardShrub.value).fill(5,yardShrub.value,end);
+  for (let j=top;j<ceiling;j++) if (pos[3*j+1]<Math.fround(h)) region[j]=0;
+  for (let j=0;j<indices.length;j+=3) {
+    assert.equal(region[indices[j]],region[indices[j+1]]);
+    assert.equal(region[indices[j]],region[indices[j+2]]);
+  }
+  assert.equal(new Set(region).size,6);
+  const surface = (u,h,v) => region[hits(u,h+.08,v,0,-1,0,.10)[0].face.a];
+  assert.equal(surface(-22.6,.16,41.7),1);
+  assert.equal(surface(-41,6.06,17),2);
+  assert.equal(surface(-19,6.06,14.1),3);
+  assert.equal(surface(-41,.24,17),0);
+  // The overhang shades the same paving at both visits, without a second surface.
+  const lightAt = (u,v) => {
+    const hitsHere = hits(u,.45,v,0,-1,0,.36);
+    assert.equal(hitsHere.length,1);
+    const { face:{a,b,c}, barycoord:w, distance } = hitsHere[0];
+    near(distance,.29);
+    const light = mesh.geometry.attributes.color;
+    return light.getY(a)*w.x + light.getY(b)*w.y + light.getY(c)*w.z;
+  };
+  const open = lightAt(-22.6,27.29);
+  const passage = lightAt(-22.6,41.7);
+  const wall = lightAt(-22.6,44.23);
+  assert.ok(open>passage && passage>wall && wall>0);
+  assert.ok(lightAt(-12.21,38.82)<open*.5);
+  assert.ok(lightAt(-25.24,29.025)<lightAt(-25.24,28.56)*.66);
+  near(lightAt(-31.21,32.12),lightAt(-31.19,32.12));
   // 서가 승강기 상부와 라이브하우스 외벽이 원 건물에서 떨어지지 않는다.
   near(hits(-37,15,8,0,-1,0)[0].distance,2.05);
   near(hits(-43,2,-14.85,1,0,0)[0].distance,4.88);
@@ -165,7 +208,7 @@ for (let visit=0; visit<2; visit++) {
   assert.equal(coll.extra.length,before);
   assert.equal(coll.solids.list.length,0);
   // A cancelled draw must release trees already inserted into the shared pool.
-  assert.throws(()=>install(THREE,{userData:scene.userData,add(){throw Error('cancelled');}},g,site,data),/cancelled/);
+  assert.throws(()=>install(THREE,{userData:scene.userData,add(){throw Error('cancelled');}},g,site,data,courtyard),/cancelled/);
   assert.equal(added,2); assert.equal(freed,2);
   assert.equal(scene.userData.prunedTree,undefined);
   assert.equal(coll.extra.length,before);
