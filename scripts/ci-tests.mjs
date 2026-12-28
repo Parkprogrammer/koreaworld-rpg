@@ -382,6 +382,7 @@ const owners = [
   [/^(?:public\/chunks\/(?:[cs]_|manifest\.json$)|public\/data\/(?:landmarks-meta|world-static)\.json$|src\/station-spans\.js$)/, ['real-shops']],
   [/^(?:public\/chunks\/(?:c_|manifest\.json$)|public\/structs\/annexes\.js$|(?:data|scripts)\/(?:bake-)?(?:annexes|real-shops)\.(?:json|mjs)$)/, ['annexes']],
   [/^(?:data\/real-shops\.json|scripts\/bake-real-shops\.mjs)$/, ['real-shops', 'seoullo-walks', 'sowol', 'seoul-city-tower', 'west-facade-clearance']],
+  [/^(?:(?:data|scripts)\/myeongdong\/|scripts\/jongno\/heights\.mjs$|public\/chunks\/c_[01]_[01]\.bin$|public\/data\/(?:building-colors|storefronts\/myeongdong)\.json$)/, ['myeongdong-walls', 'storefronts']],
   // Walls of real buildings: the registry, the pattern code in the worker data, the shader and the relief share one table.
   [/^(?:data\/real-walls\.json|scripts\/add-real-walls\.mjs|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['real-walls', 'facade-relief']],
   // New apartment estates: their registry, the columns in shader and relief, their roofs, and the towers they stand for.
