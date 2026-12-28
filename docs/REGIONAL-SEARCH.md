@@ -14,6 +14,10 @@ The compiler builds a separate initial directory from the same destinations. The
 
 ### Local sports and community venues
 
+The [national cultural festival register](https://www.data.go.kr/data/15013104/standard.do) also identifies public parks, sports grounds and cultural halls. We use the venue coordinates as reference points only. They do not identify gates or confirm current events. Check the address district against SGIS, inspect nearby names in the atlas and regional search, and exclude private sites, ambiguous names, multi-site listings and points on water before adding a reviewed match. The importer keeps only matches from 2023 to 2026 by normalized name, rounded location and district, then selects the latest listing. No organizer, contact or event description is retained.
+
+Run `python -B scripts/regional-services/import-festival-venues.py --download --check` to verify the [terms](https://www.data.go.kr/data/15013104/fileData.do) and snapshot. To refresh after review, omit `--check`, rebuild the regional pages and run `python -B tests/festival-venues-import.py` and `node --test tests/regional-*.test.mjs`.
+
 Search for a venue such as 남해스포츠파크 or narrow the results with 남해군 체육시설 and 남해군 문화시설. The [public facilities register](https://www.data.go.kr/data/15013117/standard.do) covers spaces managed by local governments and other public bodies. A result marks the parent site and does not establish opening times, admission or reservations. The source includes historical records from 2017 onward.
 
 Refresh with `python scripts/regional-services/import-portal.py --download --venues` before running the usual build. The [license](https://www.data.go.kr/data/15013117/fileData.do) is checked on each download. The extract omits room names, contact details and fees. We retain named venues with a district match and exclude ambiguous labels, duplicate sites and water or missing samples on the [ESA WorldCover game grid](../scripts/lib/korea-landcover.mjs).
@@ -55,6 +59,8 @@ To add a distant stop, search for it in Explore regions, choose Explore nearby, 
 - [Korea Institute of Educational Facility Safety, school locations, 2026-09-20](https://www.data.go.kr/data/15159184/fileData.do). Unrestricted use as listed by the portal. The importer keeps only the name and coordinates of operating schools outside the Seoul education office. Identical names at identical coordinates are merged.
 - [Wikidata structured data](https://www.wikidata.org/wiki/Wikidata:Licensing), CC0. The two snapshots preserve the queries, entity IDs and class IDs. Direct classes and Korean labels only. Conflicting coordinates and a conservative Seoul rectangle are excluded. A mountain or island marker may be a centroid.
 - Small Enterprise and Market Service business directory, September 2026, via existing SKRB signs. Categories inferred from sign text and industry codes can be wrong. Positions are estimated.
+- For guesthouse and auto repair signs, try `민박` and `카센터` after a district name. The SEMAS lodging and service filters accept named signs ending in 민박, 카센터, 카센타 or 자동차공업사. They use the same township, terrain and spacing checks as groceries. Points are approximate signs. They do not establish a current business, an entrance, vacancy, booking or vehicle repair.
+- A full Korean district suffix can touch the category, as in `완도군버스정류장`. A single unambiguous district opens directly. If a real name also matches, the index preserves those results and waits for a district selection before loading its pages.
 - Search for rural grocery signs by name or district, for example `신안군 슈퍼` or `Ongjin grocery`. Only named SEMAS retail signs ending in 슈퍼, 수퍼 or their 마켓 and 마켙 forms qualify. Mixed labels such as cafés and guesthouses are omitted. Both the source point and the rounded pin must be in the same 읍 or 면, with no water or missing ground at the four surrounding terrain vertices. We skip pins within 15 m of another indexed destination and spelling variants of the same name within 80 m. A sign does not confirm an operating store.
 - MOLIT national bus stop positions (2026-11-09), Korea Transportation Safety Authority (2026-07-16) and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via Overture (2026-11-18.0, ODbL 1.0). Confirmed stop sequences from Pyeongchang, Sejong, Miryang and Yangsan fill gaps of at least 60 m in both the original and snapped positions. See scripts/build-korea-bus-stops.mjs. The bus layer retains modeled roadside shelters and merges same-name pairs within 60 m. The derived bus database remains available under ODbL 1.0.
 
@@ -108,6 +114,8 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 초성 검색에는 기존 장소 목록에서 생성한 전용 색인만 사용합니다. 색인과 개별 결과 페이지의 상한은 각각 32 KiB이고 결과는 최대 세 페이지까지 읽습니다.
 
 ### 생활체육시설과 주민문화시설
+
+[전국문화축제표준데이터](https://www.data.go.kr/data/15013104/standard.do)에서 2023~2026년 개최 장소로 등록된 공원, 체육시설, 문화시설도 찾을 수 있습니다. 주소와 행정구역 경계, 주변의 기존 지명, 지형을 대조해 한 곳으로 특정할 수 있는 장소만 추가했습니다. 좌표는 개최지의 참고 위치이며 출입구나 현재 행사 일정을 뜻하지 않습니다. [이용 조건](https://www.data.go.kr/data/15013104/fileData.do)과 원본 일치 여부는 `python -B scripts/regional-services/import-festival-venues.py --download --check`로 확인합니다.
 
 이름으로 찾으려면 남해스포츠파크를, 지역과 종류로 찾으려면 남해군 체육시설 또는 남해군 문화시설을 입력합니다. [전국공공시설개방정보](https://www.data.go.kr/data/15013117/standard.do)의 개방장소명을 사용합니다. 같은 건물의 방마다 표시하지 않고 장소를 하나로 묶습니다. 2017년 이후 자료로 현재 운영 여부, 요금, 예약 가능 여부는 확인할 수 없습니다. 대표 위치가 겹치거나 경계와 지형이 불분명한 곳은 제외합니다.
 

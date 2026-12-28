@@ -32,6 +32,34 @@ close(left.alongM, 60);
 assert.deepEqual(left.next, [65, 0]);
 assert.deepEqual(road, [[0, 0], [100, 0], [100, 80]]);
 
+// A fixed lookahead on a switchback can lie further back than the
+// projection. The pin should stay on the current arm until the bend.
+for (const cycling of [false, true]) {
+  for (const reverse of [false, true]) {
+    const points = [[0, 0], [100, 0], [100, 8], [0, 8]];
+    const tracker = createProgress(points, { reverse, cycling });
+    const z = reverse ? 8 : 0;
+    const approach = tracker.update(90, z, 0);
+    assert.deepEqual(approach.next, [100, z]);
+    close(approach.remainingM, 118);
+    const corner = tracker.update(100, z, 1500);
+    const beyond = tracker.update(100, 8 - z, 3000);
+    assert.equal(corner.next[1], 8 - z);
+    assert.ok(beyond.next[0] < 100);
+    close(beyond.traveledM, 18);
+    assert.ok(!beyond.arrived);
+    const far = tracker.update(75, reverse ? 65 : -65, 4500);
+    assert.ok(far.offRoute);
+    assert.deepEqual(far.next, far.nearest);
+  }
+}
+
+// Half a lookahead before an exact turnaround the old pin was coincident
+// with the walker. The outgoing arm becomes current at the turnaround.
+const turnaround = createProgress([[0, 0], [100, 0], [0, 0]]);
+assert.deepEqual(turnaround.update(72.5, 0, 0).next, [100, 0]);
+assert.deepEqual(turnaround.update(100, 0, 3000).next, [45, 0]);
+
 const line = [[0, 0], [100, 0]];
 const samples = Array.from({ length: 11 }, (_, i) => [10 * i, 0]);
 for (const reverse of [false, true]) {
@@ -127,6 +155,38 @@ assert.throws(() => cycle.update(0, 0, Infinity));
 const duplicate = createProgress([[10, 1], [10, 1], [20, 1], [20, 1]]);
 assert.equal(duplicate.update(12, 1, 0).index, 1);
 close(duplicate.lengthM, 10);
+
+// At 8 m/s, a 250 ms clock misses the exact tip of this out-and-back
+// spur. The outbound and returning segments have identical projections.
+const spur = [[0, 0], [40, 0], [40, 15.25], [40, 0], [80, 0]];
+for (const reverse of [false, true]) {
+  const tracker = createProgress(spur, { cycling: true, reverse });
+  for (let d = 0; d <= 110; d += 2) {
+    const x = d < 40 ? d : Math.max(40, d - 30.5);
+    const z = Math.max(0, 15.25 - Math.abs(d - 55.25));
+    const step = tracker.update(reverse ? 80 - x : x, z, d * 125);
+    close(step.alongM, d);
+    close(step.traveledM, d);
+    if (d === 110) assert.ok(step.arrived);
+  }
+}
+const shortcut = walk(createProgress(spur, { cycling: true }),
+  Array.from({ length: 41 }, (_, i) => [2 * i, 0]), 250);
+assert.ok(shortcut.every(s => !s.arrived));
+const speeding = walk(createProgress(line), [[0, 0], [4, 0], [8, 0]], 250);
+close(speeding.at(-1).traveledM, 0);
+
+// A continuous movement may stay on a long segment even when both its
+// endpoints are far outside the search radius. A jump must search globally.
+const extended = [...Array.from({ length: 48 }, (_, i) => [i, 0]),
+  [2000, 0], ...Array.from({ length: 64 }, (_, i) => [2001 + i, 0])];
+const multi = createProgress(extended);
+multi.update(1000, 1, 0);
+close(multi.update(1002, 1, 250).alongM, 1002);
+const landed = multi.update(2050, 0, 500, true);
+close(landed.alongM, 2050);
+close(landed.traveledM, 2);
+assert.ok(!landed.arrived);
 
 // Exercise the mobile section budget without imposing host-specific timings.
 const long = createProgress(Array.from({ length: 2000 }, (_, i) => [i, 0]));

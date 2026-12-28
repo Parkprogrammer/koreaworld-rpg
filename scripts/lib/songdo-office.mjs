@@ -11,7 +11,10 @@ export async function writeOffice(site){
   const glb='models/heroes/'+id+'.glb',file='public/'+glb;
   const stats=await exportHeritageGlb(b,{prefix:id,outPath:file});
   const io=new NodeIO(),doc=await io.read(file),root=doc.getRoot();
-  const [glass,lights]=[day,night].map(img=>doc.createTexture().setMimeType('image/png').setImage(PNG.sync.write(img,{colorType:2})));
+  // The perforated screens use large runs of the same RGB triplet.
+  // Unfiltered scanlines let deflate retain those runs across rows.
+  const encoding=site.repeatedPixels?{colorType:2,filterType:0,deflateStrategy:0}:{colorType:2};
+  const [glass,lights]=[day,night].map(img=>doc.createTexture().setMimeType('image/png').setImage(PNG.sync.write(img,encoding)));
   for(const mesh of root.listMeshes())for(const prim of mesh.listPrimitives()){
     const mat=prim.getMaterial(),pos=prim.getAttribute('POSITION');
     let coords=[];
@@ -38,7 +41,7 @@ export async function writeOffice(site){
 }
 
 export function registerTower({id,name,title,assetName,x,z,top,plan,coll,far,walls,radius,notes,
-  gu='인천 연수구',dem=3,treeRadius=27,treeOffset=[0,0],ry=0,plat,groundOffset,excludeYards,viewColl}){
+  gu='인천 연수구',dem=3,treeRadius=27,treeOffset=[0,0],ry=0,plat,groundOffset,excludeYards,viewColl,viewWalls}){
   const glb='models/heroes/'+id+'.glb';
   // Keep other sites' numeric literals (including -0 and trailing .0) intact.
   const read=(path,parser=JSON.parse)=>parser(fs.readFileSync('public/'+path+'.json','utf8'));
@@ -53,7 +56,7 @@ export function registerTower({id,name,title,assetName,x,z,top,plan,coll,far,wal
   const names=read('i18n/en');
   const [lat,lon]=ll(x,z);
   put(catalog.meta,{id,r:radius,far:true,near:2450,pre:300,ev:650,approxDims:true,approxFacade:true,
-    emissiveNight:1,glb,ry,coll,groundOffset,viewColl,...(plat?.length?{plat,walkSlope:true}:{}),yOff:0});
+    emissiveNight:1,glb,ry,coll,groundOffset,viewColl,viewWalls,...(plat?.length?{plat,walkSlope:true}:{}),yOff:0});
   catalog.farShapes[id]=far;
   catalog.skyline.walls[id]=walls;
   put(world.heroLandmarks,{id,name,gu,lat,lon,h:top,exclusionRadius:radius,

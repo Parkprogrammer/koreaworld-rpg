@@ -425,6 +425,8 @@
     const t0 = sq(t), e0 = exact.get(t0);
     if (OWN.has(t0)) return cap(roman(t0)); // 지도의 도시 이름 '화성'이 'Mars'이던 것
     if (e0 != null && !HAN.test(e0)) return STN.test(t0) ? e0.replace(/ Stn\.$/, ' Station') : e0;
+    const branch = t0.includes('분교') && /^([가-힣0-9]+(?:초등학교|중학교|고등학교))\s*([가-힣]+?)분교장?$/.exec(t0);
+    if (branch) return placeEn(branch[1], dflt) + ', ' + cap(roman(branch[2])) + ' Branch';
     if (/,.*역$/.test(t0)) { const c = exact.get(t0.slice(0, -1)); if (c && !HAN.test(c)) return c + ' Station'; } // 쉼표가 든 역 이름 (학동,증심사입구역)
     const pm = /^([^\p{L}\p{N}]+)([가-힣].*)$/u.exec(t0), pe0 = pm && exact.get(pm[2]); // 지도 이름표 '★ 이름': 그림 글자를 떼고 사전부터
     if (pe0 != null && pe0 !== false && !HAN.test(pe0)) return pm[1] + pe0;
@@ -595,6 +597,12 @@
     const a = n.previousSibling?.dataset?.e, b = !a && n.nextSibling?.dataset?.e; if (!a && !b) return tr(v);
     const r = tr(a ? `${a} ${v}` : `${v} ${b}`); return (a && r.startsWith(a) ? r.slice(a.length) : b && r.endsWith(b) ? r.slice(0, -b.length) : r).trim().replace(/^/, /^\s*/.exec(v)[0]) + /\s*$/.exec(v)[0];
   }
+  // Retained sources are needed for language switching only while connected.
+  // A large, closed panel can otherwise stay alive until another 801 translations.
+  function releaseDetached() {
+    for (const node of orig.keys()) if (!node.isConnected) orig.delete(node);
+    for (const el of attrOrig.keys()) if (!el.isConnected) attrOrig.delete(el);
+  }
   function doText(n) {
     const v = n.data;
     if (outs.get(n) === v) return;
@@ -602,7 +610,7 @@
     const pd = n.parentElement?.dataset, ko = pd && 'ko' in pd, r = pd && 'ps' in pd ? (ko ? nameKo(shopEn, v) : shopEn(v)) : pd && 'pl' in pd ? (ko ? nameKo(placeEn, v) : placeEn(v)) : pd && 'pn' in pd ? personEn(v) : pd && 'st' in pd ? stnName(v) : drawn(n, v);
     if (r === v) return;
     orig.set(n, v); outs.set(n, r); n.data = r;
-    if (++adds > 800) { adds = 0; for (const k of orig.keys()) if (!k.isConnected) orig.delete(k); for (const k of attrOrig.keys()) if (!k.isConnected) attrOrig.delete(k); }
+    if (++adds > 800) { adds = 0; releaseDetached(); }
   }
   function doAttr(el, a) {
     const v = el.getAttribute(a);
@@ -697,7 +705,7 @@
     return PTYPE.some(([, generic]) => value === generic) ? s : value;
   }
   window.__i18n = {
-    enable, disable, dispose,
+    enable, disable, dispose, releaseDetached,
     tr: s => (on ? tr(s) : s),
     place: (s, dflt) => (on && typeof s === 'string' && HAN.test(s) ? placeEn(s, dflt) : s),
     en: searchName,

@@ -131,7 +131,10 @@ export function activityFields({ maxEntries, validKey, validString, invalid }) {
   const deal = record({ m: name, icon: name, name, price: count, final: count, d: day });
   const biteRun = record({ id: name, day, k: value(v => Number.isInteger(v) && v >= 0 && v <= 4) },
     (a, b) => b.day > a.day || (a.day === b.day && a.id === b.id && b.k > a.k) ? b : a);
-  const mail = record({ week: name, city: name, spot: name, name, msg: name, at: stamp },
+  // Classic postcards omit scene. Replace the complete record on merge so
+  // a newer city stamp never inherits the previous photo's album lookup.
+  const mail = record({ week: name, city: name, spot: name, name, msg: name, at: stamp,
+    scene: optional(value(v => v === true)) },
     (a, b) => b.at > a.at ? b : a);
 
   // Transfer references only. A stop is resolved against the installed
@@ -169,6 +172,7 @@ export function activityFields({ maxEntries, validKey, validString, invalid }) {
       merge: (a, b) => a && b ? mail.merge(a, b) : a || b,
     },
     hag: map(record({ d: day, n: count })),
+    marketPassport: map(value(v => v === 1 || v === 2, Math.max)),
     hagLog: recent(deal, 5, item => JSON.stringify([item.d, item.m]), (a, b) => b.d.localeCompare(a.d), true),
     finds: record({ snacks: map(stamp), nights: map(day) }),
     errands: record({ cities: map(count), day: map(day), done: count, best: optional(count) }),

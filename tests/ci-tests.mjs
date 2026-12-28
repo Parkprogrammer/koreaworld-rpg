@@ -4,8 +4,16 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkoutPaths } from '../tools/review/fresh.mjs';
-import { shards, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, rides, overnight, plan as buildPlan, phaseFor, regressionGroups, flightGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
+import { extraQueue, shards, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, rides, overnight, plan as buildPlan, phaseFor, regressionGroups, flightGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
 import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
+
+const pool = executionPlan(['traffic-drive.mjs', 'unknown.mjs', 'regional-late-taxis.mjs', 'fixture-writer.mjs']);
+assert.deepEqual(extraQueue(pool, 2), [pool, []]);
+assert.deepEqual(extraQueue(pool.slice(0, 2), 4), [pool.slice(0, 2), []]);
+const [regular, spare] = extraQueue(pool, 4);
+assert.deepEqual(regular.map(e => e.name).sort(), ['fixture-writer.mjs', 'unknown.mjs']);
+assert.deepEqual(spare.map(e => e.name).sort(), ['regional-late-taxis.mjs', 'traffic-drive.mjs']);
+assert.equal(new Set([...regular, ...spare]).size, pool.length);
 
 // The suite on disk stays the same across all these change sets. Read it
 // once per test process. Synthetic fixtures still pass their own reader.
@@ -416,6 +424,8 @@ assert.deepEqual([...selected.keys()].sort(), ['asset.mjs', 'direct.mjs', 'dynam
 assert.throws(() => plan(['src/startup.js'], []), /Unknown test/);
 // The scene cost reads the build, so it stays in the build job and calls for no runner of its own.
 assert.ok(plan(['public/app-ext/block-draw.js']).selected.has('scene-cost.mjs'));
+for (const file of ['public/models/khs/geunjeongjeon.glb', 'public/models/props/sign.glb', 'public/palaces/stream.js', 'tests/helpers/scene-triangles.mjs'])
+  assert.ok(plan([file]).selected.has('scene-cost.mjs'), file);
 assert.ok(!plan(['public/i18n/en.json']).selected.has('scene-cost.mjs'));
 assert.ok(testsFor('build', plan(['public/nav/nav.js'])).includes('memory-growth.mjs'));
 assert.ok(!plan(['public/i18n/en.json']).selected.has('memory-growth.mjs'));

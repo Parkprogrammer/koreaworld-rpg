@@ -1,4 +1,4 @@
-import { initialKey, compact, MAX_PAGES, MAX_ROWS, PAGE_BYTES, namePlan, spatialPlan } from './indexing.js';
+import { initialKey, compact, mixedRange, matchesSuffix, MAX_PAGES, MAX_ROWS, PAGE_BYTES, namePlan, spatialPlan } from './indexing.js';
 
 export { read };
 
@@ -10,7 +10,7 @@ function pageUrl(hash, assetUrl) {
   return assetUrl ? assetUrl(file) : new URL('../../' + file, import.meta.url);
 }
 
-async function read(url, signal, limit) {
+async function readBytes(url, signal, limit) {
   const response = await fetch(url, { signal });
   // Content-Length can be absent or describe the compressed transfer.
   // Enforce the ceiling on decoded bytes before appending each chunk.
@@ -48,7 +48,13 @@ async function read(url, signal, limit) {
     reader.releaseLock();
   }
   if (!used) throw Error('Empty regional response');
-  return JSON.parse(new TextDecoder().decode(bytes.byteLength === used ? bytes : bytes.subarray(0, used)));
+  return bytes.byteLength === used ? bytes : bytes.subarray(0, used);
+}
+
+const decode = bytes => JSON.parse(new TextDecoder().decode(bytes));
+
+async function read(url, signal, limit) {
+  return decode(await readBytes(url, signal, limit));
 }
 
 export async function loadIndex(signal, initials = false) {
@@ -60,10 +66,17 @@ export async function loadIndex(signal, initials = false) {
   return index;
 }
 
-export async function loadPage(hash, signal, assetUrl) {
+export async function loadPage(hash, signal, assetUrl, previous, current) {
   if (!/^[a-f0-9]{20}$/.test(hash)) throw Error('Invalid regional page key');
-  const rows = await read(pageUrl(hash, assetUrl), signal, PAGE_BYTES);
+  const url = pageUrl(hash, assetUrl);
+  const key = current && hash + ':' + String(url);
+  const saved = previous?.get(key);
+  const bytes = saved ?? await readBytes(url, signal, PAGE_BYTES);
+  const rows = decode(bytes);
   if (!Array.isArray(rows) || rows.length > MAX_ROWS) throw Error('Invalid regional page');
+  // A single response chunk may be a view into a much larger buffer.
+  // Keep only owned bytes. Never share decoded rows with another screen.
+  if (current && current.size < MAX_PAGES) current.set(key, saved ?? new Uint8Array(bytes));
   return rows;
 }
 
@@ -125,7 +138,10 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
   // search, but their leaf order is by distance from the last stop.
   const cursor = kind ? spatialWindow : nameWindow;
   const startPage = cursor?.page || 0;
-  const plan = kind ? spatialPlan(table, pos, startPage + MAX_PAGES + 1) : namePlan(table, prefix);
+  const mixed = !kind && !initials && !latin && mixedRange(query, prefix);
+  if (mixed === null) return { rows: [], count: 0, partial: false };
+  const plan = kind ? spatialPlan(table, pos, startPage + MAX_PAGES + 1) :
+    mixed ? namePlan(table, mixed.low, mixed.high) : namePlan(table, prefix);
   const key = initials ? initialKey : latin && !kind ? name => compact(romanize(name)) : compact;
   // Remember the first hidden distance so widening a radius can reveal
   // another page without fetching anything or retaining a fifteenth row.
@@ -145,13 +161,18 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
     const rows = await get(table[page].at(-1), signal, assetUrl);
     signal.throwIfAborted();
     count++;
-    const start = kind ? 0 : lowerBound(rows, prefix, key, index.sources);
+    const start = kind ? 0 : lowerBound(rows, mixed ? mixed.low : prefix, key, index.sources);
     let end = rows.length, exactEnd = -1;
     for (let i = start; i < end; i++) {
       const row = rows[i];
       validate(row, index.sources, kind);
       let penalty = 0;
-      if (exactEnd >= 0) penalty = i < exactEnd ? 0 : 1e6;
+      if (mixed) {
+        const nameKey = key(row[0]);
+        if (nameKey > mixed.high) break;
+        if (!matchesSuffix(nameKey, prefix.length, mixed.suffix)) continue;
+        if (nameKey.length !== prefix.length + mixed.suffix.length) penalty = 1e6;
+      } else if (exactEnd >= 0) penalty = i < exactEnd ? 0 : 1e6;
       else if (!kind) {
         const nameKey = key(row[0]);
         if (!nameKey.startsWith(prefix)) break;
@@ -170,24 +191,22 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
       // Either axis alone can rule a point out. Keep hypot for contenders:
       // bookmarks and stable tie order use the original unrounded score.
       const dx = row[1] - pos.x, dz = row[2] - pos.z;
-      if (cursor) {
-        // The mark is the last displayed score and the number already
-        // served at that score. Identical names and coordinates stay distinct.
-        if (cursor.score !== undefined) {
-          const score = Math.hypot(dx, dz) + penalty;
-          if (score < cursor.score) continue;
-          if (score === cursor.score && ties > 0) { ties--; continue; }
-          available++;
-          accept(best, row, score, size);
+      // Once full, even a discarded candidate can prove another page
+      // exists. Consume all ties at the bookmark before taking this shortcut.
+      if (best.length === size && !ties) {
+        const worst = best[size - 1].score;
+        if (Math.abs(dx) + penalty >= worst || Math.abs(dz) + penalty >= worst) {
+          if (cursor) available++;
           continue;
         }
+      }
+      const score = Math.hypot(dx, dz) + penalty;
+      if (cursor) {
+        if (score < cursor.score) continue;
+        if (score === cursor.score && ties > 0) { ties--; continue; }
         available++;
       }
-      if (best.length === size) {
-        const worst = best[size - 1].score;
-        if (Math.abs(dx) >= worst || Math.abs(dz) >= worst) continue;
-      }
-      accept(best, row, Math.hypot(dx, dz) + penalty, size);
+      accept(best, row, score, size);
     }
   }
   const hidden = best.length > limit ? best.pop().score : undefined;

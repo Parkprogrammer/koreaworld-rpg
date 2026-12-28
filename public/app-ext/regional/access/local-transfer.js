@@ -1,6 +1,6 @@
 import { directory, findLocal } from './local-search.js';
 import { read } from '../lookup.js';
-import { collectTile, visitChanges } from './local-rides.js';
+import { visitChanges } from './local-rides.js';
 import { planTiles } from './local-cells.js';
 import { copyStop, separation } from './plan.js';
 
@@ -53,6 +53,47 @@ function sameChoice(p, q) {
     p.days.every((day, i) => day === q.days[i]);
 }
 
+// Revisit displayed services with a walk between kerbs. The boarding and
+// final stops stay fixed. Prefer a shorter walk between the lines
+// without increasing the number of stops ridden. No new route or day mask
+// is inferred. The original call and at most six alternatives per leg
+// bound the comparison to 49 checks per displayed pair.
+function shortenWalk(pair, incoming, outgoing) {
+  const { first, second } = pair;
+  // changeStops groups calls by service. Iterate the two runs directly,
+  // including each original stop once without copying the runs per pair.
+  let left = 0, right = 0;
+  while (left < incoming.length && incoming[left].ride !== first) left++;
+  while (right < outgoing.length && outgoing[right].ride !== second) right++;
+  const limit = hops(pair);
+  let gap = pair.gap, best = limit, a, b;
+  for (let i = left - 1; i < incoming.length; i++) {
+    const x = i < left ? null : incoming[i];
+    if (x && x.ride !== first) break;
+    const from = x ? x.stop : first.to;
+    for (let j = x ? right - 1 : right; j < outgoing.length; j++) {
+      const y = j < right ? null : outgoing[j];
+      if (y && y.ride !== second) break;
+      const to = y ? y.stop : second.from;
+      const count = (x || first).hops + (y || second).hops;
+      if (count > limit || Math.abs(from[3] - to[3]) > gap || Math.abs(from[4] - to[4]) > gap) continue;
+      const distance = separation(from, to);
+      if (distance > gap || (distance === gap && (!(a || b) || count >= best))) continue;
+      // Coincident map coordinates alone cannot establish a shared stop.
+      if (!distance && from[0] !== to[0]) continue;
+      gap = distance;
+      best = count;
+      a = x;
+      b = y;
+    }
+  }
+  if (!a && !b) return;
+  if (a) pair.first = { ...first, to: a.stop, end: a.distance, access: first.start + a.distance, hops: a.hops };
+  if (b) pair.second = { ...second, from: b.stop, start: b.distance, access: b.distance + second.end, hops: b.hops };
+  pair.gap = gap;
+  return true;
+}
+
 // The middle pin scopes both searches. A traveller walks between the two
 // stops, not via the pin. Common service days do not imply a timed connection.
 export async function findTransfer(a, b, c, context) {
@@ -62,15 +103,8 @@ export async function findTransfer(a, b, c, context) {
   const { signal } = context;
   const grid = await read(directory, signal, 24576);
   signal.throwIfAborted();
-  const first = { ...planTiles(grid, start, via), selected: [] };
-  const next = { ...planTiles(grid, via, end), routes: new Map(), selected: [] };
-  // Shared tiles supply both legs without keeping decoded tiles alive.
-  first.consume = (region, key, tile) => {
-    const i = next.files.findIndex(f => f.region === region && f.key === key);
-    if (i < 0) return;
-    collectTile(next.routes, region, tile, via, end, key);
-    next.files.splice(i, 1);
-  };
+  const next = { ...planTiles(grid, via, end), routes: new Map(), selected: [], end };
+  const first = { ...planTiles(grid, start, via), selected: [], next };
   const left = await findLocal(start, via, context, first);
   signal.throwIfAborted();
   if (!left.rides.length) return { pairs, partial: left.partial };
@@ -87,28 +121,45 @@ export async function findTransfer(a, b, c, context) {
   if (!right.rides.length) return { pairs, partial: left.partial || right.partial };
 
   let partial = combine(left.rides, right.rides, direct, pairs) || left.partial || right.partial;
-  if (!pairs.length) {
+  // One successful connection says nothing about the other lines or
+  // their service days. Search the bounded set of alternate bays even
+  // when the nearest calls already supplied a weekday connection.
+  const expand = pairs.length < LIMIT && left.rides.length * right.rides.length > pairs.length;
+  if (expand || pairs.some(pair => pair.gap)) {
     incoming ??= changeStops(first.selected, left.rides, separation(start, via), true);
     const outgoing = changeStops(next.selected, right.rides, separation(via, end), false);
-    if (incoming.extras.length || outgoing.extras.length) {
+    let improved = false;
+    for (const pair of pairs) {
+      if (pair.gap && shortenWalk(pair, incoming.extras, outgoing.extras)) improved = true;
+    }
+    if (improved) pairs.sort(compare);
+    if (expand && (incoming.extras.length || outgoing.extras.length)) {
       const a = alternatives(left.rides, incoming.extras, true);
       const b = alternatives(right.rides, outgoing.extras, false);
-      partial = combine(a, b, direct, pairs) || incoming.partial || outgoing.partial || partial;
+      // Existing choices keep their hop budget. Only fill empty slots
+      // with distinct line and calendar combinations.
+      const extra = [];
+      partial = combine(a, b, direct, extra, pairs) || incoming.partial || outgoing.partial || partial;
+      if (extra.length > LIMIT - pairs.length) partial = true;
+      pairs.push(...extra.slice(0, LIMIT - pairs.length));
+      if (extra.length) pairs.sort(compare);
     }
   }
   return { pairs, partial };
 }
 
-function combine(left, right, direct, pairs) {
+function combine(left, right, direct, pairs, existing) {
   let partial = false;
   for (const first of left) for (const second of right) {
     if (first.no === second.no) continue;
     if (Math.abs(first.to[3] - second.from[3]) > 200 || Math.abs(first.to[4] - second.from[4]) > 200) continue;
     const gap = separation(first.to, second.from);
+    if (existing && !gap && first.to[0] !== second.from[0]) continue;
     if (gap > 200 || first.start + gap + second.end >= direct) continue;
     const days = first.counts.map((count, i) => count > 0 && second.counts[i] > 0);
     if (!days.some(Boolean)) continue;
     const pair = { first, second, gap, days };
+    if (existing?.some(p => sameChoice(p, pair))) continue;
     const index = pairs.findIndex(p => sameChoice(p, pair));
     if (index >= 0) {
       if (compare(pair, pairs[index]) >= 0) continue;

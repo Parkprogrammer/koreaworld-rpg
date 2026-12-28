@@ -157,6 +157,57 @@ try {
   game.st.mode='fly';assert.equal(view().gestures,undefined);game.st.mode='walk';
   so.t=0;assert.equal(step(.05,false).gestures,undefined,'time reversal');
 
+  // A question and its answer after an incident. The live pair and the
+  // line clocks come from street-reacts, even when arriving mid-sentence.
+  {
+    const a=actor(56,0),b=actor(57,1.4),e={x:.6,z:2};
+    a.re={e,ph:'talk',mate:b,at:.3,t:0,line:'first'};
+    b.re={e,ph:'talk',mate:a,at:2.7,t:0,line:'second'};
+    actors(a,b);
+    function exchange(at,n=9) {
+      let frame;
+      for (let i=n-1;i>=0;i--) {
+        for (const p of [a,b]) {
+          const r=p.re;
+          r.t=at-i*.05;
+          if (r.t>r.at) { r.told=1;p.gl=r.line; }
+        }
+        frame=step(.05,false);
+      }
+      return frame;
+    }
+    const first=exchange(.99);
+    assert.ok(byIndex(first,0)?.[6]>0 && byIndex(first,1)?.[5]>0,'speaker and listener');
+    assert.equal(byIndex(first,1)[6],0);assert.deepEqual(hands(first),[0]);
+    assert.ok(first.faces[1][2]>.5 && first.faces.every(f=>f[3]<=0),'a concerned nod');
+    const glance=exchange(1.72);
+    assert.ok(glance.faces[1][1]>.08,'the listener looks towards the incident');
+    const back=exchange(2.65,18);
+    assert.ok(Math.abs(back.faces[1][1])<.05,'the listener turns back before answering');
+    const second=exchange(3.41,15);
+    assert.ok(byIndex(second,1)?.[6]>0 && byIndex(second,0)?.[5]>0);
+    assert.equal(byIndex(second,0)[6],0);assert.deepEqual(hands(second),[1]);
+    actors(b,a);
+    b.carry={};
+    const busy=exchange(3.85);
+    assert.equal(byIndex(busy,0)[2],-1,'the free hand follows the speaker, independent of order');
+    b.sbg=3;
+    const full=exchange(4.22);
+    assert.deepEqual(hands(full),[]);assert.ok(byIndex(full,0)[6]>0,'both hands full');
+    b.gl='another line';
+    assert.ok(!byIndex(step(.05,false),0)?.[6],'a replacement line interrupts the jaw motion');
+    for (const change of [{phone:'in use'},{mate:null},{e:{...e}},{ph:'help'},{ph:'watch'},{ph:'flee'}]) {
+      const re=b.re;b.re={...re,...change};
+      assert.equal(step(.05,false).gestures,undefined,'both speakers leave when interrupted');
+      b.re=re;
+    }
+    actors(a);assert.equal(step(.05,false).gestures,undefined,'no offscreen reply');
+    actors(a,b);b.y=4;
+    assert.equal(step(.05,false).gestures,undefined,'another floor');
+    b.y=0;
+    assert.ok(!exchange(5.56).gestures,'no extra line after the reply');
+  }
+
   const one=actor(44,0),two=actor(45,1);
   one.gu=two.gu='district';actors(one,two);
   assert.equal(stepNeighborGreeting([one,two],1,.05),1);
@@ -403,30 +454,55 @@ try {
   }
   // The walker answering a leaflet offer is not part of the cast.
   // Take the real street director through each of its three answers.
-  for (const [rand,name] of [[.1,'take'],[.5,'wave_small'],[.8,'shake_head']]) {
+  for (const [rand,name,side=0,bag=0,stepUp=0] of [[.1,'take',1],[.1,'take',1,-1],[.1,'take',-1,1],
+      [.1,'take',-1,-1],[.1,'take',1,0,.35],[.5,'wave_small'],[.8,'shake_head']]) {
     const scenes=createStreetScenes({ok:()=>true,rand:()=>rand});
     const seller=actor(72,0),walker=actor(73,1.15),other=actor(74,1.8);
     seller.npc.age=35;walker.npc.age=other.npc.age=22;
     const roster=[walker,seller,other];
     for (const p of roster) Object.assign(p,{z:7,ws:0,_cid:'cr:'+p.hs0,gaitMode:1});
+    walker.z+=side*.42;walker.y+=stepUp;
+    if (bag<0) walker.sbg=1;
+    if (bag>0) walker.carry={};
     actors(...roster);
     scenes.step(so.t,.05,roster,0,0,16);
     const live=scenes.start('flyer');
     assert.deepEqual(live.cast,[seller]);
     other.act={name:'take'};
-    let offer=0,response=0,min=Infinity,max=-Infinity;
+    let offer=0,response=0,min=Infinity,max=-Infinity,culled=false;
     for (let i=0;i<42;i++) {
       scenes.step(so.t,.05,roster,0,0,16);
       const f=step(.05,false),hand=byIndex(f,1),answer=byIndex(f,0);
       if (hand && hand[1]===cues.flyer?.[0]) offer=Math.max(offer,hand[3]*hand[4]);
       assert.equal(byIndex(f,2),undefined,'no response inferred from proximity');
       if (!walker.act) { assert.equal(answer,undefined);continue; }
-      assert.equal(walker.act.name,name);
-      if (answer && answer[1]===cues[name]?.[0]) response=Math.max(response,answer[4]);
+      assert.equal(walker.act.name,bag?'give':name);
+      if (stepUp) {
+        assert.ok(!answer?.[4],'do not reach across a step');
+        continue;
+      }
+      if (bag && bag===side) {
+        assert.ok(!answer?.[4],'keep the occupied hand on the bag');
+        continue;
+      }
+      if (answer && answer[1]===cues[name]?.[0]) {
+        response=Math.max(response,answer[4]);
+        if (name==='take') {
+          assert.equal(answer[2],side,'reach on the side of the offer');
+          assert.equal(answer[7],1,'only the hand holding the paper');
+          assert.equal(hand[1],cues.flyer[0]);
+          if (!culled && response>.4) {
+            actors(walker,other);
+            assert.ok(!byIndex(step(.05,false),0)?.[4],'the next occupant of the slot has no paper');
+            actors(...roster);
+            culled=true;
+          }
+        } else assert.equal(answer.length,7,'decline without reaching');
+      }
       min=Math.min(min,f.faces[0][1]);max=Math.max(max,f.faces[0][1]);
     }
     assert.ok(offer>.8,'offer the flyer');
-    assert.ok(name==='shake_head'?max-min>.23:response>.4,name);
+    if (!stepUp && (!bag || bag!==side)) assert.ok(name==='shake_head'?max-min>.23:response>.4,name);
     assert.ok(!walker.st && walker.gaitMode===1,'the walker stays on their route');
     walker._crossWalk=true;
     assert.equal(byIndex(step(.05,false),0),undefined,'crossing has priority');

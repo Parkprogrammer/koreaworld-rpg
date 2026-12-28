@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, unlinkSync } from 'node:fs';
+import { joinedTable } from './joined-ambiguity.mjs';
 import { districtDirectory } from './districts.mjs';
 import { loadAreas } from './areas.mjs';
 import { portal } from './portal.mjs';
@@ -9,11 +10,13 @@ import { stations } from './stations.mjs';
 import { attractions } from './attractions.mjs';
 import { nature } from './nature.mjs';
 import { culture } from './culture.mjs';
+import { festivalVenues } from './festival-venues.mjs';
 import { venues } from './venues.mjs';
 import { leisure } from './leisure.mjs';
 import { collectLandmarks } from './shop-landmarks.mjs';
 import { fuelSigns } from './fuel-signs.mjs';
 import { grocers } from './grocers.mjs';
+import { collectTravelSigns, travelSigns } from './travel-signs.mjs';
 import { mills } from './mills.mjs';
 import { regionalSigns } from './signs.mjs';
 import { community } from './community.mjs';
@@ -27,7 +30,7 @@ import { landingRanges } from './landing-ranges.mjs';
 import { attachIslandStarts } from './island-starts.mjs';
 import { venueLeaves } from './venue-partition.mjs';
 import { localLeaves } from './local-partition.mjs';
-import { initialKey } from '../../public/app-ext/regional/indexing.js';
+import { initialKey, MAX_ROWS } from '../../public/app-ext/regional/indexing.js';
 import { nameLeaves, spatialLeaves, sortedLeaves } from './partition.mjs';
 
 const check = process.argv.includes('--check');
@@ -70,11 +73,14 @@ const groups = new Map();
 const sources = {};
 const seen = new Set();
 const millCandidates = [], fuelCandidates = [], groceryCandidates = [];
-const shops = () => community(collectLandmarks(regionalSigns(), millCandidates, fuelCandidates, groceryCandidates));
+const travel = { homestay: [], garage: [] };
+const shops = () => community(collectLandmarks(collectTravelSigns(regionalSigns(), travel),
+  millCandidates, fuelCandidates, groceryCandidates));
 for (const provider of [nature, culture, schools, shops, transit, portal, attractions, outdoors, stations,
   () => monuments(areas), townServices, () => hamlets(groups), () => mills(millCandidates, groups),
   () => fuelSigns(fuelCandidates, groups), () => leisure(groups, areas), () => venues(groups, areas),
-  () => grocers(groceryCandidates, groups)]) {
+  () => grocers(groceryCandidates, groups), () => travelSigns(travel, groups),
+  () => festivalVenues(groups, areas)]) {
   for await (const { name, x, z, kind, source } of provider()) {
     if (!Number.isFinite(x) || !Number.isFinite(z) || !/^[a-z]+$/.test(kind) ||
         !name || name.length > 100 || /[<>\p{Cc}\p{Cf}]/u.test(name)) throw Error('Invalid ' + kind + ': ' + name);
@@ -107,9 +113,13 @@ attachIslandStarts(groups.get('island'));
 attachShoreStarts(groups);
 attachGateStarts(groups.get('hamlet'), areas);
 const nearby = {};
+const { towns } = JSON.parse(readFileSync(new URL('data/country/towns.json', root)));
 for (const [kind, rows] of groups) {
   const local = ['bus', 'school', 'clinic', 'pharmacy', 'restroom'].includes(kind);
-  const split = kind === 'sport' || kind === 'civic' ? venueLeaves : spatialLeaves;
+  // Keep broad park catchments intact. Compare the 5 km reach of both
+  // median cuts only when each half can fit within one page's row limit.
+  const split = kind === 'sport' || kind === 'civic' ? (points, emit) => venueLeaves(points, emit, towns)
+    : (points, emit) => spatialLeaves(points, emit, kind === 'park' ? 5000 : 0, 2 * MAX_ROWS);
   nearby[kind] = index(emit => local ? localLeaves(rows, emit, kind) : split(rows, emit), kind);
   console.log(kind, rows.length, sources[kind]);
 }
@@ -117,7 +127,8 @@ const all = [...groups.values()].flat();
 const ko = index(emit => nameLeaves(all, false, emit));
 const en = index(emit => nameLeaves(all, true, emit));
 const directoryRows = directory.finish(page);
-const catalog = encode({ version: 1, nearby, ko, en, sources, areas: areas.names, districts: directoryRows,
+const joined = joinedTable(all, { nearby, areas: areas.names, districts: directoryRows });
+const catalog = encode({ version: 1, nearby, ko, en, joined, sources, areas: areas.names, districts: directoryRows,
   landings: landingRanges(groups) });
 if (Buffer.byteLength(catalog) > 65536) throw Error('Regional catalog exceeds 64 KiB: ' + Buffer.byteLength(catalog));
 // No nearby boxes or Latin ranges transfer for consonant searches.

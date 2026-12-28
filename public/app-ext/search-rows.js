@@ -27,6 +27,12 @@ export function searchRows() {
     existing[2] = 's';
     existing[3] = rail[3];
     existing[4] = rail[4];
+    // Earlier searches may have cached the old subtitle and location while
+    // the second source was loading. Keep the name-only and English caches.
+    delete existing.key;
+    delete existing.cho;
+    delete existing.rma;
+    delete existing.north;
     return true;
   }
   function pushDb(row) {
@@ -43,4 +49,45 @@ export function searchRows() {
     db.push(row);
   }
   return { db, pushDb };
+}
+
+// An empty search or a short initial can match the whole national index.
+// Keep a small stable prefix until distance-based deduplication has run.
+// Do not deduplicate as rows arrive: A can hide B and B can hide C even
+// when A and C are far enough apart to appear together.
+export function firstPlaces(scan, appendUnique) {
+  const limit = 14, capacity = 2 * limit;
+  const rows = [], scores = [], results = [];
+  let overflow = false;
+  scan((row, score) => {
+    let i = rows.length;
+    if (i === capacity) {
+      overflow = true;
+      if (score >= scores[i - 1]) return;
+      i--;
+    }
+    // Equal scores retain source order, including the last retained tie.
+    while (i && score < scores[i - 1]) {
+      scores[i] = scores[i - 1];
+      rows[i] = rows[i - 1];
+      i--;
+    }
+    scores[i] = score;
+    rows[i] = row;
+  });
+  for (const row of rows) {
+    appendUnique(results, row);
+    if (results.length === limit) return results;
+  }
+  if (overflow) {
+    // A cluster of namesakes consumed the prefix. Only this uncommon case
+    // needs the full order. The scan is synchronous and uses the same rows.
+    const all = [];
+    scan((row, score) => all.push({ row, score }));
+    all.sort((a, b) => a.score - b.score);
+    for (let i = capacity; i < all.length && results.length < limit; i++) {
+      appendUnique(results, all[i].row);
+    }
+  }
+  return results;
 }

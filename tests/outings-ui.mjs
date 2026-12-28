@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { requests as createRequests } from '../public/journey/regional-pass/catalog.js';
 import { districtStamps } from '../public/journey/regional-pass/outings-stamps.js';
 import { showOutings } from '../public/journey/regional-pass/outings-ui.js';
-import { provinces } from '../public/journey/regional-pass/outings-data.js';
+import { provinces, unpack } from '../public/journey/regional-pass/outings-data.js';
 
 const routes = Array.from({length:32},(_,i)=>({
   id:'test-'+i, name:'산책 '+i, en:'Goseong County walk '+i,
@@ -50,10 +51,27 @@ assert.match(d.text(),/진행 중 1\/2/);
 assert.match(d.text(),/고성군/);
 assert.equal(d.nodes().filter(n=>n.tag==='small').length,5);
 const input = d.find('search'), theme = d.find('select'), box = d.find('checkbox');
+const first = d.nodes().find(n=>n.textContent==='산책 1');
+assert.ok(first);
+const live = d.nodes().find(n=>n.role==='status');
+let status = live.textContent, updates = 0;
+Object.defineProperty(live,'textContent',{
+  get:()=>status, set:value=>{ updates++; status=value; },
+});
 input.value = '송 림';
 input.oninput();
+assert.ok(d.nodes().includes(first),'identical results keep their buttons');
+assert.equal(updates,0,'identical results should not reannounce the live region');
+d.pass.active.index = 2;
+input.oninput();
+assert.match(d.text(),/진행 중 2\/2/);
+d.pass.done.add('test-1');
+input.oninput();
+assert.match(d.text(),/✓ 산책 1/);
+d.pass.done.delete('test-1');
 theme.value = 'green';
 theme.onchange();
+assert.match(status,/코스 30개/);
 box.checked = true;
 box.onchange();
 assert.equal(d.find('search'),input,'typing preserves focus and composition');
@@ -161,6 +179,51 @@ english.click('Clear filters');
 assert.match(english.text(),/9 routes/);
 console.log('[PASS] District stamps, shared routes, completion, pagination and bilingual filtering');
 
+// Search the actual regional packs through the input and the route buttons.
+// An initial can replace a syllable inside an otherwise literal place name.
+{
+  const initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const initial = c => initials[Math.floor((c.charCodeAt(0)-0xac00)/588)];
+  let count = 0, stops = 0;
+  for (const p of provinces) {
+    const url = new URL('../public/journey/regional-pass/outings/'+p.id+'.json',import.meta.url);
+    const data = unpack(p.id,JSON.parse(readFileSync(url)));
+    const page = dialog(false,async()=>data);
+    await page.click(p.ko);
+    const field = page.find('search');
+    function query(value) {
+      field.value = value;
+      field.oninput();
+      return page.nodes().filter(n=>n.tag==='button').map(n=>n.textContent);
+    }
+    for (const route of data.routes) {
+      for (const [name] of route.stops) {
+        const mixed = name.replace(/[가-힣]/,initial).replace(/\s/g,'');
+        const value = route.towns.at(-1)+' '+mixed;
+        const buttons = query(value);
+        assert.ok(buttons.includes(route.name),route.id+' '+value);
+        stops++;
+      }
+      count++;
+    }
+    if (p.id==='gw') {
+      const market = data.routes.find(r=>r.id==='gw-taebaek-market');
+      assert.equal(field.maxLength,80);
+      assert.ok(query('태백 ㅈㅇ'.padEnd(80)+'ㄱ'.repeat(1000)).includes(market.name));
+      for (const value of ['태백 ㅈㅇ','ㅈㅇ 태백','태ㅂ ㅈ유','태백  황지자유시장','TAE-BAEK Jayu']) {
+        assert.ok(query(value).includes(market.name),value);
+        assert.match(page.text(),/코스 1개/);
+      }
+      page.click(market.name);
+      assert.equal(page.selected.r,market);
+      page.selected.back();
+      assert.equal(page.find('search').value,'TAE-BAEK Jayu');
+    }
+    page.close();
+  }
+  console.log('[PASS] Mixed district and stop searches', {routes:count, stops});
+}
+
 // Counting actual label reads distinguishes deferred indexing from a warm cache.
 {
   let reads = 0;
@@ -171,10 +234,56 @@ console.log('[PASS] District stamps, shared routes, completion, pagination and b
   await page.click(provinces[0].en);
   assert.equal(reads,0);
   const field = page.find('search');
-  for (const value of ['pine','Pine-Forest','솔 숲']) {
+  for (const value of ['pine','Pine-Forest','솔 숲','고성 ㅅㅅ','ㅅ숲 고ㅅ']) {
     field.value = value;
     field.oninput();
     assert.match(page.text(),/1 route/);
   }
   assert.equal(reads,1);
+}
+
+// A slow device can run out of idle time after a single result. The next
+// keystroke must complete only the missing work, even on a filtered page.
+{
+  const jobs = new Map();
+  let handle = 0;
+  globalThis.requestIdleCallback = fn => { jobs.set(handle,fn); return handle++; };
+  globalThis.cancelIdleCallback = id => jobs.delete(id);
+  try {
+    const reads = [];
+    const items = routes.slice(0,4).map((r,i)=>{
+      const stop = ['소나무','Pine'];
+      Object.defineProperty(stop,0,{ get(){ reads.push(i); return '소나무'; } });
+      return {...r,stops:[stop]};
+    });
+    const page = dialog(true,async()=>({routes:items}));
+    await page.click(provinces[0].en);
+    const field = page.find('search');
+    const toggle = page.find('checkbox');
+    toggle.checked = true;
+    toggle.onchange();
+    field.onfocus();
+    field.onfocus();
+    assert.equal(jobs.size,1);
+    field.onblur();
+    assert.equal(jobs.size,0);
+    field.onfocus();
+    const fn = jobs.get(1);
+    jobs.delete(1);
+    let time = 2;
+    fn({ timeRemaining:()=>time-- });
+    assert.deepEqual(reads,[1]);
+    field.onfocus();
+    field.value = '고성 ㅅㄴ';
+    field.oninput();
+    assert.equal(jobs.size,0);
+    assert.deepEqual(reads,[1,2,3]);
+    assert.match(page.text(),/3 routes/);
+    field.onfocus();
+    page.close();
+    assert.equal(jobs.size,0);
+  } finally {
+    delete globalThis.requestIdleCallback;
+    delete globalThis.cancelIdleCallback;
+  }
 }

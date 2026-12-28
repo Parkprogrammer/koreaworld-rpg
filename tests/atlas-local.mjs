@@ -9,6 +9,45 @@ assert.deepEqual(visibleSheets(box),['-2_2']);
 assert.deepEqual(visibleSheets(far),[]);
 assert.equal(visibleSheets({x0:-200000,z0:0,x1:300000,z1:440000}).length,4);
 
+// A finger can move the right edge across a sheet boundary repeatedly
+// while the rest of the screen stays on the same sheet near Taean.
+{
+  const {mock}=await import('node:test');
+  mock.timers.enable({apis:['setTimeout']});
+  const sent=[];
+  const tiles=localDirectory((url,{signal})=>{
+    sent.push({url,signal});
+    return Promise.resolve({ok:false});
+  });
+  const across={...box,x1:-31999};
+  const near={...box,x1:-32001};
+  const panTo=b=>tiles.visit(b,()=>{},()=>{});
+  try {
+    panTo(near);
+    mock.timers.tick(60);
+    panTo(across);
+    mock.timers.tick(60);
+    panTo(near);
+    mock.timers.tick(29);
+    assert.equal(sent.length,0);
+    mock.timers.tick(1);
+    assert.deepEqual(sent.map(j=>j.url),['data/atlas-poi/-2_2.json'],
+      'a continuously visible sheet keeps its original deadline');
+    panTo(across);
+    mock.timers.tick(149);
+    assert.equal(sent.length,1,'the returning neighbour must settle again');
+    mock.timers.tick(1);
+    assert.equal(sent[1].url,'data/atlas-poi/-1_2.json');
+    panTo(near);
+    assert.equal(sent[0].signal.aborted,false);
+    assert.equal(sent[1].signal.aborted,true);
+  } finally {
+    tiles.stop();
+    mock.timers.reset();
+  }
+  assert.ok(sent.every(j=>j.signal.aborted));
+}
+
 const point=['태안동학농민혁명기념관','museum',-60249,89444];
 const jobs=[];
 const request=(url,{signal,priority})=>new Promise(resolve=>jobs.push({url,signal,priority,resolve}));
@@ -39,13 +78,18 @@ jobs[0].resolve(response([point]));
 await wait(0);
 assert.equal(paints,0);
 assert.deepEqual(read(),[]);
-jobs[1].resolve(response([point,['outside','park',-63000,89000]]));
+jobs[1].resolve(response([point,['outside','school',-63000,89000],
+  ['tree','village',-63100,88200],['monument','heritage',-63200,88300]]));
 await wait(0);
 assert.equal(paints,1);
 assert.deepEqual(read(),[point]);
+const held=read()[0];
+assert.equal(held,read()[0],'stable identity for cached translations');
 // Same sheet, different clip. Reusing tile keys must never freeze label visibility.
 const pan={x0:-63100,x1:-62900,z0:88900,z1:89100};
 assert.deepEqual(read(pan).map(row=>row[0]),['outside']);
+assert.deepEqual(held,point,'panning never mutates a previously emitted row');
+assert.deepEqual(read({x0:-63300,x1:-63050,z0:88000,z1:88500}).map(row=>row[1]),['village','heritage']);
 pan.x0=-60500;
 pan.x1=-60000;
 pan.z0=89000;
