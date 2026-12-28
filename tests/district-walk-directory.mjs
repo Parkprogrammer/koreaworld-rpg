@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { FOOD_DATA } from '../public/journey/food-data.js';
 import { createCityCore } from '../public/journey/city-core.js';
 import { CITY_DATA } from '../public/journey/city-data.js';
+import { districtQuery } from '../public/journey/district-tour-core.js';
 import { openDistrictTours } from '../public/journey/district-tour-directory.js';
 import { openWalks } from '../public/journey/district-walk-directory.js';
 import { loadWalks, nearbyWalkProvince } from '../public/journey/district-walk-core.js';
@@ -34,6 +35,24 @@ const walks = [];
 for (const [province] of provinces) {
   const local = rows.filter(([id]) => id.startsWith(province + ' '));
   walks.push(...await loadWalks(local, cities, toWorld));
+}
+const englishName = text => englishSite(text, win.__i18n);
+const initialsOf = text => text.replace(/[가-힣]/g, ch =>
+  'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[ch.normalize('NFD').charCodeAt(0) - 0x1100]);
+const checkStops = (id, city, stops, names, translate) => {
+  for (const name of names) {
+    for (const query of [id + name, initialsOf(id + name), id + initialsOf(name),
+      translate(id) + ' ' + translate(name), id + ' ' + translate(name)]) {
+      assert.ok(districtQuery(query, translate)(id, city, stops), query);
+    }
+  }
+};
+for (const row of districtRows()) {
+  const city = cities.find(c => c.id === row[0]);
+  checkStops(city.id, city.name, row, row.slice(1).map(stop => stop[0]), win.__i18n.en);
+}
+for (const route of walks) {
+  checkStops(route.district, route.city, route.stops, route.stops.map(stop => stop.name), englishName);
 }
 for (const route of walks) {
   for (const stop of route.stops) {
@@ -154,6 +173,9 @@ for (const english of [false, true]) {
   assert.equal(directory.id, 'district-walk-directory');
   assert.ok(requests.length > 0 && requests.length <= 2);
   const query = directory.all('input')[0];
+  query.value = fixture.district + ' ' + fixture.stops[0].name;
+  query.oninput();
+  assert.equal(directory.all('article').length, 1);
   query.value = fixture.district;
   query.oninput();
   assert.equal(directory.all('article').length, 1);

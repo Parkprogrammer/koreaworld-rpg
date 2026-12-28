@@ -1,12 +1,11 @@
 import { button, element, select, tr, openDirectory } from './directory-controls.js';
 import { nearestProvince, provinces, englishSite, types } from './heritage-directory-core.js';
-import { resolveDistrict } from './district-tour-core.js';
+import { districtQuery, resolveDistrict } from './district-tour-core.js';
 import { walkRows } from './district-walk-data.js';
 import { walkLoader, walkState, nextWalkStop, nearbyWalkProvince } from './district-walk-core.js';
 
 const page = 3;
 const km = metres => (metres / 1000).toFixed(1) + ' km';
-const normalize = text => text.normalize('NFC').toLowerCase().replace(/[\s'-]/g, '');
 const labels = {
   locked: '첫 코스 완주 필요', ready: '산책 시작', active: '산책 중', paused: '산책 이어가기', done: '산책 완료',
 };
@@ -115,14 +114,13 @@ export function openWalks(options, cd, selected = '') {
 
   function filter() {
     if (!routes.length) return;
-    const term = normalize(query.value);
-    const matches = value => normalize(value).includes(term) || (/[a-z]/.test(term) && normalize(en(value)).includes(term));
+    const matches = districtQuery(query.value, en);
     hits = routes.filter(route => {
       const s = state(route.district);
       if (stateFilter.value === 'open' ? !['ready', 'paused'].includes(s)
         : stateFilter.value && s !== stateFilter.value) return false;
       if (kind.value === 'short' ? route.len > 3000 : kind.value && !route.stops.some(t => t.kind === kind.value)) return false;
-      return !term || matches(route.district) || route.stops.some(t => matches(t.name));
+      return matches(route.district, route.city, route.stops);
     });
     offset = 0;
     render();
