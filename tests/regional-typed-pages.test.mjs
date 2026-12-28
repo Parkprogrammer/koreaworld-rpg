@@ -54,14 +54,14 @@ for (const query of ['신안군 섬', 'Suwon library', '강원 산', '제주 제
       seen.push(...result.rows.map(row => JSON.stringify(row)));
       assert.ok(seen.length <= all.length);
       assert.ok(result.head.includes('(' + from + '-' + seen.length + '/' + all.length + ')'));
-      assert.equal(result.head.includes('results:prev'), from > 1);
+      assert.equal(result.head.includes('scope:0:prev'), from > 1);
       assert.ok(!result.district, 'typed searches release decoded directory');
-      if (!result.head.includes('results:next')) break;
+      if (!result.head.includes('scope:0:next')) break;
       options.pos.x += 1000;
-      result = await open('results:next');
+      result = await open('scope:0:next');
     }
     assert.deepEqual(seen.sort(), all);
-    await assert.rejects(open('results:next'), /Bad district page/);
+    await assert.rejects(open('scope:0:next'), /Bad district page/);
   });
 }
 
@@ -70,18 +70,18 @@ test('nearby round trip preserves the typed cursor and frozen ranking, new input
   const first = await open('names');
   assert.equal(calls.length, 3);
   assert.equal(first.rows.length, 14);
-  const second = await open('results:next');
+  const second = await open('scope:0:next');
   options.pos = { x: -90000, z: -70000 };
   await open('access:choose');
   const restored = await open('access:back');
   assert.deepEqual(restored.rows, second.rows);
-  const third = await open('results:next');
-  assert.deepEqual((await open('results:prev')).rows, second.rows);
-  assert.deepEqual((await open('results:prev')).rows, first.rows);
-  await open('results:next');
-  assert.deepEqual((await open('results:next')).rows, third.rows);
+  const third = await open('scope:0:next');
+  assert.deepEqual((await open('scope:0:prev')).rows, second.rows);
+  assert.deepEqual((await open('scope:0:prev')).rows, first.rows);
+  await open('scope:0:next');
+  assert.deepEqual((await open('scope:0:next')).rows, third.rows);
   options.query = '영월군 산';
-  await assert.rejects(open('results:prev'), /Stale/);
+  await assert.rejects(open('scope:0:prev'), /Stale/);
   assert.equal(calls.length, 0);
   assert.equal((await open('names')).pager.current.start, 0);
 });
@@ -93,7 +93,7 @@ test('ambiguous district buttons select a fresh cursor, including after a page t
   assert.equal(choices.length, 2);
   assert.match((await open('names')).head, /scope:1/);
   await open('scope:0');
-  const next = await open('results:next');
+  const next = await open('scope:0:next');
   assert.equal(next.pager.action, 'scope:0');
   assert.ok(next.rows.every(row => row[1].includes(choices[0].name)));
   const other = await open('scope:1');

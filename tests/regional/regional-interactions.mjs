@@ -145,14 +145,14 @@ try {
   const results = page.locator('#sw-list [data-i]');
   const firstPage = await results.allTextContents();
   assert.equal(firstPage.length, 14);
-  await page.locator('[data-region="results:next"]').tap();
-  await page.locator('[data-region="results:prev"]').waitFor();
+  await page.locator('[data-region="scope:0:next"]').tap();
+  await page.locator('[data-region="scope:0:prev"]').waitFor();
   assert.notDeepEqual(await results.allTextContents(), firstPage);
   await page.evaluate(async () => {
     await window.bench.click('access:choose');
     await window.bench.click('access:back');
   });
-  const prev = page.locator('[data-region="results:prev"]');
+  const prev = page.locator('[data-region="scope:0:prev"]');
   await prev.tap();
   await page.locator('#sw-list nav').getByText('1-14/').waitFor();
   assert.deepEqual(await results.allTextContents(), firstPage);

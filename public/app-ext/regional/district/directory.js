@@ -1,12 +1,12 @@
-import { loadIndex, loadPage, lookup } from '../lookup.js';
+import { inArea, loadIndex, loadPage, lookup } from '../lookup.js';
 import { districtLeaves, MAX_PAGES, spatialPlan } from '../indexing.js';
 
 // Freeze the ranking origin until a new category is opened. A bookmark
 // stores only numbers, never a reference to a result, page or earlier view.
 export function turn(action, previous, pos) {
   const pager = previous?.pager;
-  if (/^(district|results):(next|prev)$/.test(action)) {
-    const forward = action.endsWith(':next');
+  if (action === 'district:next' || action === 'district:prev') {
+    const forward = action === 'district:next';
     const current = forward ? pager?.next : pager?.history.at(-1);
     if (!current) throw Error('Bad district page');
     const history = forward ? [...pager.history, pager.current] : pager.history.slice(0, -1);
@@ -39,14 +39,12 @@ export async function batch(index, table, total, pager, options, io) {
     const rows = await io.loadPage(hash, signal, assetUrl);
     signal.throwIfAborted();
     if (current.distance === undefined) {
-      // Typed multi-ward searches have already filtered the leaf by ID.
-      if (area === undefined) available += rows.length;
-      else for (const row of rows) if (row[4] === area) available++;
+      for (const row of rows) if (inArea(area, row[4])) available++;
       return rows;
     }
     let max = -1;
     const remainingRows = rows.filter(row => {
-      if (area !== undefined && row[4] !== area) return false;
+      if (!inArea(area, row[4])) return false;
       const score = distance(row);
       if (score > max) max = score;
       if (score < current.distance) return false;
