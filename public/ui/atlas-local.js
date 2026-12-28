@@ -3,7 +3,7 @@ import {sheets} from './atlas-sheets.js';
 const span=32000;
 const index=m=>Math.floor(m/span);
 const id=(x,z)=>x+'_'+z;
-const kinds=new Set(['forest','museum','heritage','tourism','info','camp','fishing','library','park','village']);
+const kinds=new Set(['forest','museum','heritage','tourism','info','camp','fishing','market','library','park','village']);
 
 export function visibleSheets({x0,z0,x1,z1}) {
   const keys=[];
@@ -35,7 +35,7 @@ function valid(rows,key) {
 
 export function localDirectory(request=fetch,delay=150) {
   const cache=new Map();
-  let timer,signature;
+  let timer,active,left,right,top,bottom;
   function retire(keep) {
     for(const [key,entry] of cache) if(!keep.includes(key)) {
       entry.controller.abort();
@@ -44,7 +44,7 @@ export function localDirectory(request=fetch,delay=150) {
   }
   function stop() {
     clearTimeout(timer);
-    signature=undefined;
+    active=undefined;
     retire([]);
   }
   async function load(key,dirty) {
@@ -68,17 +68,22 @@ export function localDirectory(request=fetch,delay=150) {
     }
   }
   function visit(bounds,dirty,emit) {
-    const keys=visibleSheets(bounds);
-    const next=keys.join(',');
-    if(signature!==next) {
-      clearTimeout(timer);
-      retire(keys);
-      signature=next;
-      if(keys.some(k=>!cache.has(k))) timer=setTimeout(()=>{
-        for(const key of keys) if(!cache.has(key)) load(key,dirty);
-      },delay);
+    // A small pan changes the clipping rectangle, not the requested tiles.
+    // Wider views rank by distance to the centre, even within the same grid.
+    const a=index(bounds.x0), b=index(bounds.x1), c=index(bounds.z0), d=index(bounds.z1);
+    if(!active || left!==a || right!==b || top!==c || bottom!==d || (b-a+1)*(d-c+1)>4) {
+      left=a; right=b; top=c; bottom=d;
+      const keys=visibleSheets(bounds);
+      if(!active || keys.length!==active.length || keys.some((k,i)=>k!==active[i])) {
+        clearTimeout(timer);
+        retire(keys);
+        active=keys;
+        if(keys.some(k=>!cache.has(k))) timer=setTimeout(()=>{
+          for(const key of keys) if(!cache.has(key)) load(key,dirty);
+        },delay);
+      }
     }
-    for(const key of keys) {
+    for(const key of active) {
       const entry=cache.get(key);
       if(!entry) continue;
       for(const row of entry.rows) {

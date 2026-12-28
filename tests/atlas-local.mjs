@@ -43,6 +43,14 @@ jobs[1].resolve(response([point,['outside','park',-63000,89000]]));
 await wait(0);
 assert.equal(paints,1);
 assert.deepEqual(read(),[point]);
+// Same sheet, different clip. Reusing tile keys must never freeze label visibility.
+const pan={x0:-63100,x1:-62900,z0:88900,z1:89100};
+assert.deepEqual(read(pan).map(row=>row[0]),['outside']);
+pan.x0=-60500;
+pan.x1=-60000;
+pan.z0=89000;
+pan.z1=89800;
+assert.deepEqual(read(pan),[point]);
 assert.equal(jobs.length,2);
 directory.stop();
 

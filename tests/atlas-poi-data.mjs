@@ -2,12 +2,27 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import vm from 'node:vm';
 import {sheets} from '../public/ui/atlas-sheets.js';
+import {refresh,reconcile} from '../scripts/atlas-poi/markets.mjs';
 import {fields} from '../scripts/atlas-poi/normalize.mjs';
 import {coverage, projectDistricts} from '../scripts/atlas-audit/coverage.mjs';
 import {readDirectory} from '../scripts/atlas-audit/directory.mjs';
 
 const json = file => JSON.parse(readFileSync(file));
 const folder = 'public/data/atlas-poi';
+// Compare all shipped markets to the attributed source and district polygons.
+const marketAudit = refresh(folder, 'public/data/regional-names.json', true);
+assert.ok(marketAudit.added > 0);
+assert.equal(marketAudit.removed, 0);
+const site = ['향교', 'heritage', 100, 200];
+const distant = ['향교', 'heritage', 1500, 2100];
+const adjacent = ['향교 도서관', 'library', 102, 201];
+const market = ['읍내시장','market',520,700];
+const directory = new Map([['0_0',[site,distant,adjacent]]]);
+const labels = [['향 교','l',103,204]];
+const overlay = reconcile(directory,labels,[market, ['다른시장','market',101,201]]);
+assert.deepEqual(overlay.sheets.get('0_0'),[distant,adjacent,market]);
+assert.deepEqual(reconcile(overlay.sheets,labels,[market]).sheets,overlay.sheets);
+assert.deepEqual(reconcile(directory,[],[]).sheets,directory);
 const files = readdirSync(folder).filter(file => file.endsWith('.json')).sort();
 assert.deepEqual(files, [...sheets].map(key => key + '.json').sort(), 'Missing or unreachable atlas shard');
 for (const file of files) {
@@ -18,7 +33,7 @@ const {issues, nearby, baseline, additions, shards} =
   readDirectory('public/data/regional-names.json', folder, 12 * 1024);
 assert.deepEqual(issues, []);
 assert.deepEqual(nearby, []);
-assert.deepEqual(new Set(additions.map(row => row[1])), new Set([...Object.keys(fields), 'heritage']));
+assert.deepEqual(new Set(additions.map(row => row[1])), new Set([...Object.keys(fields), 'heritage', 'market']));
 for (const [name, , x, z] of additions) {
   assert.ok(Number.isInteger(x) && Number.isInteger(z), name);
   assert.doesNotMatch(name, /[\u0000-\u001f\ufffd]/);
