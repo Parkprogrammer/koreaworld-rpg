@@ -15,12 +15,14 @@ Pitches, running tracks, playgrounds, golf courses, walls and fences, building s
 | `yards.json.gz` | 125 | `scripts/bake-grounds-training.mjs` |
 | `masts.json.gz` | 3,933 | `scripts/bake-grounds-masts.mjs` |
 | `standing.json.gz`, `standing-ways.json.gz` | 20,049 | `scripts/bake-grounds-standing.mjs` |
+| `piers.json.gz`, `marinas.json.gz`, `shore.json.gz` (ground and sea round them) | 2,646 + 24 | `scripts/bake-grounds-shore.mjs` |
+| `points.json.gz`, `points-ways.json.gz` (ways beside them) | 37,504 | `scripts/bake-grounds-points.mjs` |
 | `relief.json.gz` | heights under quarries, landfills and driving schools | `scripts/bake-grounds-pits.mjs`, `scripts/bake-grounds-training.mjs` |
 
 ## Rebuild / 다시 만들기
 
-1. `python3 scripts/fetch-overture-grounds.py` and `python3 scripts/fetch-overture-barrier-areas.py` read the release from its public bucket. `scripts/fetch-overture-standing-ways.py` adds the ways beside standing things, `node scripts/fetch-grounds-relief.mjs` the heights, from the public Terrarium tiles that the game uses too.
-2. Bake pitches, playgrounds and golf, in any order, then barriers: they stay off pitches and playgrounds that have a fence. After them building sites, plots, pits, training grounds and masts, and standing things last. / 경기장, 놀이터, 골프장을 먼저, 그다음 담장, 이어서 공사장, 텃밭, 채석장, 교습장, 탑, 마지막에 서 있는 시설을 만듭니다.
+1. `python3 scripts/fetch-overture-grounds.py` and `python3 scripts/fetch-overture-barrier-areas.py` read the release from its public bucket. `scripts/fetch-overture-standing-ways.py` adds the ways beside standing things, `node scripts/fetch-grounds-relief.mjs` the heights, `node scripts/fetch-grounds-shore.mjs` those of the shore, `scripts/fetch-overture-points-ways.py` the ways beside points, from the public Terrarium tiles that the game uses too.
+2. Bake pitches, playgrounds and golf, in any order, then barriers: they stay off pitches and playgrounds that have a fence. After them building sites, plots, pits, training grounds and masts, then standing things, shore, and points last. / 경기장, 놀이터, 골프장을 먼저, 그다음 담장, 이어서 공사장, 텃밭, 채석장, 교습장, 탑, 서 있는 시설, 방파제와 부두, 마지막에 벤치와 안내판을 만듭니다.
 3. `node scripts/paint-golf-ground.mjs`, then `node scripts/paint-pitch-ground.mjs` and `node scripts/paint-construction-ground.mjs`, write fairways, rough, the ground under pitches and playgrounds and the bare earth of building sites into `public/korea/sg_*.bin`, so that no tree of the woods stands there. Run them again after `scripts/build-korea-school-grounds.py`, which writes the same files. / 학교 운동장 자료를 다시 만든 뒤에는 이 세 명령도 다시 실행합니다.
 
 Every bake has `--check`, which only compares with what is written. / 모든 명령은 `--check`로 저장된 파일과 비교만 할 수 있습니다.
