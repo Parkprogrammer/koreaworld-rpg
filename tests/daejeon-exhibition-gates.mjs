@@ -274,7 +274,8 @@ function camera(g,u,v,direction){
   cameras++;
   return length;
 }
-// At full contact the arm is already at the 40 cm camera minimum.
+// At full contact the arm is at the 40 cm camera minimum, or shorter
+// where a close doorway needs it (walk-camera.js since PR 2420).
 // Test this separately from the normal 12 cm framing margin above.
 let contactShots=0,contactGap=Infinity;
 function contact(g,u,v){
@@ -288,7 +289,7 @@ function contact(g,u,v){
     lens.y+=7*Math.sin(pitch);
     createWalkCamera(coll)(lens,aim,1/60);
     const arm=lens.sub(aim), length=arm.length();
-    assert.ok(Math.abs(length-.4)<.001);
+    assert.ok(length>.1&&length<.401,'arm '+[g.name,u,v,pitch,length]);
     for(const hit of rays(g,U,V,aim.y-e.y,arm.normalize())){
       contactGap=Math.min(contactGap,hit-length);
       assert.ok(hit>length+.03,'touch '+[g.name,u,v,pitch,hit]);
