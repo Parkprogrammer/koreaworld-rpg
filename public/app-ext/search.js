@@ -15,7 +15,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const fx = (...v) => v.map(x => x.toFixed(4)) + '', fj = u => fetch(u).then(r => r.json()).catch(() => 0);
   const [rt, inp, ls, ce, nv, kk, t0] = SR.ids.split(',').map(s => doc.getElementById('sw-' + s)), wh = doc.getElementById('where'), ds = rt.dataset;
   let jp = null, ldI = 0, ex = 0, op = false, tab = 'a', tb = t0, ai = 0, vw = [], nt = 0, rid = 0, nom = [], ct = '';
-  const dist = i => Math.hypot(i[3] - pos.x, i[4] - pos.z) / 1e3, esc = s => (s || '').replace(/</g, '&lt;');
+  const distanceFrom = (i, origin) => Math.hypot(i[3] - origin.x, i[4] - origin.z) / 1e3;
+  const dist = i => distanceFrom(i, pos), esc = s => (s || '').replace(/</g, '&lt;');
   const { db, pushDb } = searchRows();
   const add = (n, s, c, a, o) => pushDb([n, s, c, ...xz(a, o)]);
   const stg = v => (v ? svJ(ds.k, v) : ldJ(ds.k, []));
@@ -54,7 +55,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const choose = i => {
     if (pick || !map.preview) return go(i);
     const place={ label: i[0], detail: i[1], x: i[3], z: i[4] };
-    if (i[2] === 'p' && (i[6]?.shore || i[6]?.island)) place.arrival = i[6];
+    if (i[2] === 'p' && (i[6]?.shore || i[6]?.island || i[6]?.gate)) place.arrival = i[6];
     if(guide?.viewNote)place.note=guide.viewNote(i,doc);
     else if(i[2]==='l' && hereNorth()?.sites?.some(p=>p.name===i[0] && Math.hypot(p.x-i[3],p.z-i[4])<2)){
       const slot=place.note=doc.createElement('div');
@@ -75,12 +76,12 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     set(0); const [a, o] = ll(i[3], i[4]);
     // 역 중심 대신 광장에서 정면을 보게 한다. 원래 검색 좌표와 최근 기록, 외부 지도 링크는 보존한다.
     let [, , , x, z] = i;
-    // Island and shoreline pins may carry a verified walking start. Keep the original
+    // Island, shoreline and gate pins may carry a verified walking start. Keep the original
     // map pin, coordinates and selection for navigation and shared links.
-    const key = i[6]?.shore ? 'shore' : 'island';
+    const key = i[6]?.gate ? 'gate' : i[6]?.shore ? 'shore' : 'island';
     const delta = i[2] === 'p' && i[6]?.[key];
     const walk = Array.isArray(delta) && delta.length === 2 && delta.every(Number.isSafeInteger) &&
-      Math.hypot(...delta) <= (key === 'shore' ? 50 : 120) && delta;
+      Math.hypot(...delta) <= (key === 'gate' ? 3 : key === 'shore' ? 50 : 120) && delta;
     if ((!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' && st.mode !== 'fly') {
       // Optional arrival heading from a walking spot. A same-name place in a
       // different neighbourhood, shared URL or flight must keep its own view.
@@ -206,7 +207,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   let guide, keptTrip;
   // 17차: 영어 화면의 이름은 사전이나 로마자로, 로마자로만 읽은 이름은 '(한국어)'를 함께 (사용자 규칙). 이미 옮긴 글은 다시 옮기지 않게 translate=no
   const enN = (s, sub) => { const x = I(); if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s); return `<span translate="no">${esc(sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(p => x.name(p, 'place')).join(', ') : x.name(s, 'place'))}</span>`; };
-  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0]), s: enN(i[1], 1), t: i[5] || '', d: dist(i).toFixed(1) });
+  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0]), s: enN(i[1], 1), t: i[5] || '', d: distanceFrom(i, guide?.pager?.current?.origin ?? pos).toFixed(1) });
   let pendingTrails, disposeTrails;
   const trailText = (ko, en) => doc.documentElement?.lang === 'en' ? en : ko;
   const trailLabel = () => trailText('걷기와 자전거 코스', 'Walking and cycling routes');

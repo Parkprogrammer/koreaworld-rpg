@@ -22,7 +22,10 @@ function destination(action, title, extra) {
 
 // Bearings describe positions on the game plane only. Positive z points south.
 export function direction(anchor, point) {
-  const dx = point[3] - anchor[3], dz = point[4] - anchor[4];
+  return bearing(point[3] - anchor[3], point[4] - anchor[4]);
+}
+
+export function bearing(dx, dz) {
   if (!dx && !dz) return '';
   const sector = Math.round(Math.atan2(dx, -dz) * 4 / Math.PI);
   return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(sector + 8) % 8] + ' ';
@@ -48,6 +51,8 @@ export function itinerary(access, { enN, kept }) {
   if (matches(stops, kept)) html += button('tripclear', '일정 보관 해제');
   else html += button('tripkeep', kept ? '보관 일정 교체' : '이번 플레이에 보관');
   if (stops.length > 1) html += button('local', '시내버스와 농어촌버스 찾기');
+  if (stops.length > 1) html += button('ferry', '구간별 여객선 찾기');
+  else html += button('sail', '주변 여객선으로 다음 장소 찾기');
   if (stops.length > 1) html += button('train', '구간별 직행열차 찾기');
   if (stops.length > 1) html += button('link', '구간별 직행버스 찾기');
   if (stops.length > 1) html += button('tripedit', '일정 편집');
@@ -68,7 +73,7 @@ export function itinerary(access, { enN, kept }) {
 }
 
 export function types(access, { labels, enN }) {
-  const anchor = access.stops.at(-1);
+  const anchor = access.landing || access.stops.at(-1);
   const buttons = categories.map(kind => button('find:' + kind, labels[kind]));
   const head = nav(back() + '<b>기준 장소</b><b>' + enN(anchor[0]) + '</b>' + buttons.join(''));
   return { head, rows: [], access };
@@ -76,11 +81,14 @@ export function types(access, { labels, enN }) {
 
 export function choices(access, { labels, enN }) {
   const { stops, radius, kind, result, options } = access;
-  const anchor = stops.at(-1);
+  const anchor = access.landing || stops.at(-1);
   let html = back() + button('types', '종류 선택');
   html += '<b>' + enN(anchor[0]) + ' / ' + labels[kind] + '</b>';
-  html += RADII.map(r => button('radius:' + r, units(r), r === radius)).join('');
+  if (access.landing) html += '<b>도착 선착장 반경 2 km</b>';
+  else html += RADII.map(r => button('radius:' + r, units(r), r === radius)).join('');
   html += hint;
+  if (access.past?.length) html += button('nearpage:prev', '이전');
+  if (access.next) html += button('nearpage:next', '다음');
   if (result.partial) html += '<b>일부 지역의 결과입니다.</b>';
   if (!options.length) html += '<b>이 범위에서 추가할 장소를 찾지 못했습니다.</b>';
   else html += '<b>일정에 추가할 장소를 고르세요.</b>';

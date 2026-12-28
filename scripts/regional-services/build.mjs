@@ -22,7 +22,10 @@ import { transit } from './transit.mjs';
 import { townServices } from './town-services.mjs';
 import { hamlets } from './hamlets.mjs';
 import { attachShoreStarts } from './attach-shore.mjs';
+import { attachGateStarts } from './gate-starts.mjs';
+import { landingRanges } from './landing-ranges.mjs';
 import { attachIslandStarts } from './island-starts.mjs';
+import { venueLeaves } from './venue-partition.mjs';
 import { localLeaves } from './local-partition.mjs';
 import { initialKey } from '../../public/app-ext/regional/indexing.js';
 import { nameLeaves, spatialLeaves, sortedLeaves } from './partition.mjs';
@@ -102,17 +105,20 @@ function index(partition, kind) {
 
 attachIslandStarts(groups.get('island'));
 attachShoreStarts(groups);
+attachGateStarts(groups.get('hamlet'), areas);
 const nearby = {};
 for (const [kind, rows] of groups) {
   const local = ['bus', 'school', 'clinic', 'pharmacy', 'restroom'].includes(kind);
-  nearby[kind] = index(emit => local ? localLeaves(rows, emit, kind) : spatialLeaves(rows, emit), kind);
+  const split = kind === 'sport' || kind === 'civic' ? venueLeaves : spatialLeaves;
+  nearby[kind] = index(emit => local ? localLeaves(rows, emit, kind) : split(rows, emit), kind);
   console.log(kind, rows.length, sources[kind]);
 }
 const all = [...groups.values()].flat();
 const ko = index(emit => nameLeaves(all, false, emit));
 const en = index(emit => nameLeaves(all, true, emit));
 const directoryRows = directory.finish(page);
-const catalog = encode({ version: 1, nearby, ko, en, sources, areas: areas.names, districts: directoryRows });
+const catalog = encode({ version: 1, nearby, ko, en, sources, areas: areas.names, districts: directoryRows,
+  landings: landingRanges(groups) });
 if (Buffer.byteLength(catalog) > 65536) throw Error('Regional catalog exceeds 64 KiB: ' + Buffer.byteLength(catalog));
 // No nearby boxes or Latin ranges transfer for consonant searches.
 const initials = index(emit => sortedLeaves(all, initialKey, emit));

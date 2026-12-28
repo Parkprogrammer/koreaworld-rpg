@@ -1,12 +1,11 @@
 import { read } from '../lookup.js';
-import { appendStop, copyStop, MAX_STOPS } from './plan.js';
+import { appendStop, MAX_STOPS } from './plan.js';
 import { button, direction, itinerary } from './view.js';
-import { bucket } from './bus-page.js';
+import { bucket, decodeBoard, stop } from './bus-page.js';
+export { decodeBoard };
 
 const SIZE = 6;
 const LINES = 12;
-const stop = '버스 정류장';
-const goodNumber = s => typeof s === 'string' && s.trim() && s.length <= 100 && !/[<>\p{Cc}\p{Cf}]/u.test(s);
 const nav = html => '<nav class=kr>' + html + '</nav>';
 
 function index(value, limit) {
@@ -14,40 +13,19 @@ function index(value, limit) {
   return +value;
 }
 
-export function decodeBoard(rows, anchor) {
-  if (!Array.isArray(rows) || rows.length > 256) throw Error('Invalid stop page');
-  const [name, , , x, z] = copyStop(anchor);
-  const hit = rows.find(r => Array.isArray(r) && r[0] === name && r[1] === x && r[2] === z);
-  if (!hit) return [];
-  if (!Array.isArray(hit[3]) || hit[3].length > 40) throw Error('Invalid stop links');
-  let count = 0;
-  return hit[3].map(link => {
-    if (!Array.isArray(link) || link.length !== 5) throw Error('Invalid next stop');
-    const [label, dx, dz, known, estimated] = link;
-    if (!Number.isInteger(dx) || !Number.isInteger(dz) || (!dx && !dz) ||
-        Math.abs(x + dx) > 450000 || Math.abs(z + dz) > 510000 ||
-        !Array.isArray(known) || !Array.isArray(estimated) ||
-        !known.every(goodNumber) || !estimated.every(goodNumber)) throw Error('Invalid bus link');
-    const lines = known.concat(estimated);
-    count += lines.length;
-    if (!lines.length || count > 512) throw Error('Invalid line count');
-    const row = copyStop([label, stop + ', 추정 위치', 'p', x + dx, z + dz]);
-    return { row, lines, confirmed: known.length };
-  });
-}
-
 async function board(anchor, { signal, assetUrl }) {
   signal.throwIfAborted();
-  const file = 'korea/bus-links/' + bucket(anchor[3], anchor[4]) + '.json';
-  const url = assetUrl ? assetUrl(file) : new URL('../../../' + file, import.meta.url);
-  const rows = await read(url, signal, 32768);
-  signal.throwIfAborted();
-  const links = decodeBoard(rows, anchor);
-  if (links.length || !anchor[6]?.bus) return links;
+  // Only a verified continuation may omit the ordinary shelter read.
+  if (!anchor[6]?.bus || anchor[6].roadOnly !== true) {
+    const file = 'korea/bus-links/' + bucket(anchor[3], anchor[4]) + '.json';
+    const url = assetUrl ? assetUrl(file) : new URL('../../../' + file, import.meta.url);
+    const rows = await read(url, signal, 32768);
+    signal.throwIfAborted();
+    const links = decodeBoard(rows, anchor);
+    if (links.length || !anchor[6]?.bus) return links;
+  }
   const { roadBoard } = await import('./local-board.js');
-  const road = decodeBoard(await roadBoard(anchor, { signal, assetUrl }), anchor);
-  for (const link of road) link.row.push('', { bus: anchor[6].bus });
-  return road;
+  return roadBoard(anchor, { signal, assetUrl });
 }
 
 function pageNav(action, n, size, length) {

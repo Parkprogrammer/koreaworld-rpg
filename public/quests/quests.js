@@ -669,7 +669,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
           addCard(c.got, c.title, c.desc, actions.map(([b, f]) => [b, () => { toggle(false); f(); }]), `<small>${c.blurb}</small>`);
         }
         // Materialize a single page. Freeze the order while this modal is open.
-        const cities = cd.cards(P.x, P.z);
+        const cities = cd.cards(P.x, P.z, true);
         const appendCities = start => {
           if (tok !== cityTok || tab !== CTAB || !open) return;
           const end = Math.min(cities.length, start + 18);

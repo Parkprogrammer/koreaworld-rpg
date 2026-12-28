@@ -3,11 +3,18 @@ import { loadIndex, loadPage, lookup } from '../lookup.js';
 import { labels } from '../place.js';
 import { batch, checkedDistrict, openDirectory, turn } from './directory.js';
 
+// Reuse the same spellings across all the districts in a province. Only
+// accept the listed contractions, never strip 도 from an arbitrary name.
 const provinces = {
-  경기: ['경기도'], 강원: ['강원도', '강원특별자치도'], 제주: ['제주도', '제주특별자치도'],
-  충남: ['충청남도'], 충북: ['충청북도'], 경남: ['경상남도'], 경북: ['경상북도'],
-  전북: ['전라북도', '전북특별자치도'], 세종시: ['세종', '세종특별자치시']
+  경기: ['경기', '경기도'], 강원: ['강원', '강원도', '강원특별자치도'], 제주: ['제주', '제주도', '제주특별자치도'],
+  충남: ['충남', '충청남도', '충남도'], 충북: ['충북', '충청북도', '충북도'],
+  경남: ['경남', '경상남도', '경남도'], 경북: ['경북', '경상북도', '경북도'],
+  전북: ['전북', '전라북도', '전북특별자치도', '전북도'], 세종시: ['세종시', '세종', '세종특별자치시']
 };
+// Both parts use this name in the administrative boundary snapshot.
+const combined = '전남광주통합특별시';
+const gwangju = ['전남광주', combined, '광주', '광주광역시'];
+const jeonnam = ['전남광주', combined, '전남', '전라남도', '전남도'];
 const categories = new Map(Object.entries(labels).map(([kind, text]) =>
   [text.split(' (')[0].replaceAll(' ', ''), kind]));
 for (const [text, kind] of Object.entries({
@@ -17,27 +24,34 @@ for (const [text, kind] of Object.entries({
   grocery: 'grocer', groceryshop: 'grocer', supermarket: 'grocer',
   주유소: 'fuel', 방앗간: 'mill', 안내판: 'board', 농기계임대소: 'machinery',
   gasstation: 'fuel', mill: 'mill', protectedtree: 'tree', villagegate: 'hamlet',
+  noticeboard: 'board', farmmachineryrental: 'machinery', petrolstation: 'fuel',
+  bookstore: 'bookstore', bookshop: 'bookstore', toilets: 'restroom',
   정류장: 'bus', 버스정류소: 'bus', 철도역: 'rail', 화장실: 'restroom',
   책방: 'bookstore', 자연휴양림: 'forest', 체험마을: 'village',
   attraction: 'attraction', library: 'library', farmvillage: 'village', recreationforest: 'forest',
   touristinformation: 'touristinfo', traditionalmarket: 'traditional', mountain: 'mountain',
   island: 'island', waterfall: 'waterfall', lighthouse: 'lighthouse', temple: 'temple',
   museum: 'museum', historicsite: 'heritage', park: 'park', busstop: 'bus', school: 'school',
-  market: 'market', bookstore: 'bookstore', pharmacy: 'pharmacy', clinic: 'clinic',
+  market: 'market', pharmacy: 'pharmacy', clinic: 'clinic',
   trainstation: 'rail', railwaystation: 'rail', nationalheritage: 'monument',
   fishingsite: 'fishery', publictoilet: 'restroom', restroom: 'restroom'
 })) categories.set(text, kind);
 
-function variants(name) {
-  return name.length > 2 && /[시군구]$/.test(name) ? [name, name.slice(0, -1)] : [name];
+const shortenable = name => name.length > 2 && /[시군구]$/.test(name);
+const variants = name => shortenable(name) ? [name, name.slice(0, -1)] : [name];
+
+// Every district spelling ends with the city/county or ward, with
+// only its administrative suffix optional. Skip constructing combinations
+// for the other cities in the same province.
+function endsInUnit(locality, unit) {
+  return locality.endsWith(unit) || shortenable(unit) && locality.endsWith(unit.slice(0, -1));
 }
 
 function regionNames(region, city) {
   // The catalog groups Gwangju and Jeonnam together. Keep Gyeonggi's
   // Gwangju city distinct from the metropolitan districts.
-  if (region === '전남광주') return city.endsWith('구')
-    ? [region, '광주', '광주광역시'] : [region, '전남', '전라남도'];
-  return [region, ...(provinces[region] ?? [region + '광역시', region + '시'])];
+  if (region === '전남광주') return city.endsWith('구') ? gwangju : jeonnam;
+  return provinces[region] ?? [region, region + '광역시', region + '시'];
 }
 
 function matches(locality, city, ward, aliases, spell) {
@@ -66,17 +80,52 @@ export function districtQuery(index, query, romanize) {
   return { province, ids, kind };
 }
 
+function category(words) {
+  const text = words.join('');
+  if (categories.has(text)) return categories.get(text);
+  if (/^[a-z]+s$/.test(text)) return categories.get(text.replace(/ies$|s$/, ending => ending === 'ies' ? 'y' : ''));
+}
+
+// Catalogs are decoded afresh. Reuse only romanized administrative units
+// for the last district list, never player queries, result IDs or pages.
+let last;
+function spellings(areas, romanize) {
+  if (!romanize) return;
+  if (!last || last.romanize !== romanize || last.names.length !== areas.length ||
+      !areas.every((area, i) => area === last.names[i])) {
+    last = { names: areas.slice(), romanize, cache: new Map() };
+  }
+  return last.cache;
+}
+
 // Derive choices only for a complete service query. One province directory
 // is fetched after selection, never one per homonym or per constituent ward.
 export function serviceAreas(index, query, romanize) {
   if (!index.districts || !index.areas || !query || query.length > 100 || !/\s/.test(query)) return;
   const words = query.normalize('NFC').toLowerCase().trim().split(/\s+/);
+  const separator = words.indexOf('in');
+  if (separator > 0 && separator <= 3 && separator < words.length - 1) {
+    const kind = category(words.slice(0, separator));
+    if (kind && index.nearby[kind]) return resolveArea(index, words.slice(separator + 1), romanize, kind, spellings(index.areas, romanize));
+  }
   for (let i = Math.max(1, words.length - 3); i < words.length; i++) {
-    const kind = categories.get(words.slice(i).join(''));
+    const kind = category(words.slice(i));
     if (!kind || !index.nearby[kind]) continue;
-    const choices = resolveArea(index, words.slice(0, i), romanize, kind);
+    const choices = resolveArea(index, words.slice(0, i), romanize, kind, spellings(index.areas, romanize));
     if (choices) return choices;
   }
+}
+
+// A query may begin with the province, city or ward. Only the converter
+// knows which sounds survive its spelling rules. Custom dictionaries
+// without that guarantee must still compare the full name.
+function possibleStart(area, locality, leading) {
+  for (let i = 0; i < area.length;) {
+    if (locality.startsWith(leading(area[i]))) return true;
+    i = area.indexOf(' ', i) + 1;
+    if (!i) break;
+  }
+  return area.startsWith('전남광주') && locality.startsWith(leading('광'));
 }
 
 function resolveArea(index, words, romanize, kind, cache = new Map()) {
@@ -89,8 +138,9 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
   const locality = words.join('').replaceAll('-', '');
   const latin = /^[a-z]+$/.test(locality);
   if (latin && !romanize) return;
+  const leading = latin && typeof romanize.leadingSounds === 'function' && romanize.leadingSounds;
   // Romanize administrative units separately so the last consonant never
-  // shifts across a boundary. Cache only within this one query.
+  // shifts across a boundary. Share converted units across prefixes.
   const spell = name => {
     if (!latin) return name;
     if (!cache.has(name)) cache.set(name, romanize(name).toLowerCase().replaceAll('-', ''));
@@ -105,15 +155,21 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
   for (let id = 1; id < index.areas.length; id++) {
     const area = index.areas[id];
     if (!area) continue;
+    // Every Korean spelling starts with a syllable in the source name,
+    // including the two separate aliases of 전남광주. Reject unrelated
+    // districts before allocating their city, ward and province variants.
+    if (!latin && !area.includes(locality[0])) continue;
+    if (leading && !possibleStart(area, locality, leading)) continue;
     const [region, city, ward] = area.split(' '), province = parents.get(region);
     if (province === undefined) continue;
     const aliases = regionNames(region, city || '');
     if (city && aliases.some(alias => spell(alias) === locality)) {
       // The source groups Jeonnam and metropolitan Gwangju in one file.
-      const name = region !== '전남광주' || locality === spell(region) ? region :
+      const name = region !== '전남광주' || locality === spell(region) || locality === spell(combined) ? region :
         city.endsWith('구') ? '광주광역시' : '전남';
       add(name, province, id, true);
     }
+    if (!latin && city && !endsInUnit(locality, city) && !(ward && endsInUnit(locality, ward))) continue;
     if (!matches(locality, city, ward, aliases, spell)) continue;
     const wholeCity = ward && variants(city).some(c => locality.endsWith(spell(c)));
     add(wholeCity ? region + ' ' + city : area, province, id, false);
@@ -183,7 +239,7 @@ export function areaPrefix(index, text, romanize, initials = false) {
   if (parts.length > 2) return;
   const explicit = parts.length === 2;
   const words = parts[0].trim().split(/\s+/);
-  const cache = new Map();
+  const cache = spellings(index.areas, romanize);
   const end = explicit ? words.length : Math.min(3, words.length - 1);
   for (let i = end; i >= (explicit ? end : 1); i--) {
     const query = (explicit ? parts[1] : words.slice(i).join(' ')).trim();
@@ -240,11 +296,7 @@ export async function nameSearch(index, options, get = loadPage) {
     if (!input.includes('/')) return lookup(index, options, get);
     const target = areaPrefix(index, input, romanize, true);
     if (!target) return { rows: [], count: 0, partial: false };
-    return lookup(index, options, async (...args) => {
-      const rows = await get(...args);
-      signal.throwIfAborted();
-      return rows.filter(row => target.ids.has(row[4]));
-    });
+    return lookup(index, { ...options, area: target.ids }, get);
   }
   if (!query || !/[\s/]/.test(query)) return spelling(index, options, get);
   let count = 0;
@@ -258,12 +310,7 @@ export async function nameSearch(index, options, get = loadPage) {
   const target = areaPrefix(index, query, romanize);
   if (!target) return { rows: [], count, partial: false };
   const nameWindow = { budget: MAX_PAGES - count, ...options.nameWindow };
-  const result = await spelling(index, { ...options, query: target.query, nameWindow },
-    async (...args) => {
-      const rows = await get(...args);
-      signal.throwIfAborted();
-      return rows.filter(row => target.ids.has(row[4]));
-    });
+  const result = await spelling(index, { ...options, query: target.query, nameWindow, area: target.ids }, get);
   if (result.next) result.next.scoped = true;
   return { ...result, count: result.count + count };
 }

@@ -9,7 +9,7 @@ const button = (key, label, active) =>
   '<button data-region="' + key + '" aria-pressed="' + active + '">' + label + '</button>';
 
 function controls(kind, query) {
-  let html = '<nav class=kr><button data-region=close>뒤로</button><button data-region="district:open">시군구별 찾기</button>';
+  let html = '<nav class=kr><button data-region=close>뒤로</button><button data-region="district:open">시군구별 찾기</button><button data-region="access:current">현재 위치에서 반경 검색</button>';
   if (query) html += button('names', '이름 앞부분으로 찾기', !kind);
   html += '<b>게임 위치 주변</b>';
   for (const [key, label] of Object.entries(labels)) html += button(key, label, key === kind);
