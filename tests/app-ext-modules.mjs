@@ -118,6 +118,7 @@ for (const f of ['src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/whee
 // 4. 공개 모듈은 서로만 가져옴
 for (const f of walk('public/app-ext')) {
   const imps = [...rd(f).matchAll(/^import .* from '([^']+)';$/gm)].map(m => m[1]);
+  const staticCount = imps.length;
   // Public JS is loaded as-is. The browser has no import map for npm
   // packages, even inside a function that boots only near a campus.
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
@@ -339,9 +340,16 @@ for (const f of walk('public/app-ext')) {
       'access/view.js': ['./plan.js', './nearby.js'],
       'district/query.js': ['../indexing.js', '../lookup.js', '../place.js', './directory.js'],
       'district/directory.js': ['../lookup.js', '../indexing.js'],
-      'district/guide.js': ['../place.js', './directory.js'],
+      'district/guide.js': ['../place.js', './directory.js', './park-bus-guide.js'],
+      'district/park-bus-guide.js': ['../../../lib/kr-holidays.js', '../lookup.js', './park-bus-index.js', './park-bus-core.js'],
+      'district/park-bus-index.js': [],
+      'district/park-bus-core.js': [],
     };
-    assert.deepEqual(imps, edges[f.slice('public/app-ext/regional/'.length)], f);
+    const file = f.slice('public/app-ext/regional/'.length);
+    assert.deepEqual(imps, edges[file], f);
+    // Opening a district alone must not load the bus calendar or the park pack index.
+    if (file === 'district/guide.js') assert.deepEqual(imps.slice(staticCount), ['./park-bus-guide.js'], f);
+    if (file === 'district/park-bus-guide.js') assert.equal(staticCount, imps.length, f);
     for (const spec of imps) assert.ok(fs.existsSync(new URL(spec, new URL('../' + f, import.meta.url))));
   } else if (f === 'public/app-ext/search-civic.js') {
     // The on-demand adapter shares the existing coverage and tile cache.
