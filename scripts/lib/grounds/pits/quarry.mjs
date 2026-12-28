@@ -7,7 +7,7 @@ import { lcAt } from '../../korea-landcover.mjs';
 import { xz } from '../../korea-cells.mjs';
 import { gridOver } from '../clear.mjs';
 import { area, inside, placer } from '../shapes.mjs';
-import { spots } from './plot.mjs';
+import { maker, spots } from './plot.mjs';
 
 const STEEP = .5;          // metres of rise for each metre from which bare ground is a face
 const BARE = new Set([0, 12]); // land cover without plants: built up and bare
@@ -18,12 +18,7 @@ const { PI } = Math;
 // districts known for granite cut in blocks: [name, longitude, latitude, metres]. From the sources of public/countryside/workshops/stone.js
 const GRANITE = [['익산 황등', 126.95, 36, 9000], ['포천', 127.25, 37.95, 17000], ['거창', 127.93, 35.7, 16000], ['보령 웅천', 126.6, 36.22, 9000]].map(([, lon, lat, r]) => [...xz(lon, lat), r]);
 
-const thing = (kind, x, z, yaw, more) => {
-  const t = { kind, x, z, yaw, ...more };
-  const [w, d] = KINDS[kind].box(t);
-  return { ...t, w, d };
-};
-export { thing };
+export const thing = maker(KINDS);
 
 /** Squares of steep bare ground on the grid of the heights, those that are part of a block of two by two: a single row would stand there like a comb */
 export function facesOf(ring, relief, free) {

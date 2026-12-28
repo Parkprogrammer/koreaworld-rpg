@@ -60,7 +60,7 @@ for (const s of all) {
   for (const i of [-1, 0, 1]) {
     for (const j of [-1, 0, 1]) {
       for (const o of squares.get((k[0] + i) + ',' + (k[1] + j)) || []) {
-        if (TOGETHER.has(o.kind) && TOGETHER.has(s.kind) || o.kind === 'face' && s.kind === 'face') continue;
+        if (TOGETHER.has(o.kind) && TOGETHER.has(s.kind) || o.kind === s.kind && /face|hoarding/.test(s.kind)) continue; // rock joins, a hoarding turns a corner
         assert(!meet({ ...s, w, d }, o, 0), `${what} in ${o.kind}`);
       }
     }

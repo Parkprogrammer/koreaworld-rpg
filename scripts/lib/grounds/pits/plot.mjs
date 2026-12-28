@@ -48,6 +48,13 @@ export function alongRing(ring, step) {
   return out;
 }
 
+/** thing(kind, x, z, yaw, more): a thing of one of the kinds of a format, with the box it covers */
+export const maker = kinds => (kind, x, z, yaw, more) => {
+  const t = { kind, x, z, yaw, ...more };
+  const [w, d] = kinds[kind].box(t);
+  return { ...t, w, d };
+};
+
 const cornersOf = (b, m = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => placer(b)(i * (b.w / 2 + m), j * (b.d / 2 + m)));
 
 /** Two boxes meet, or come nearer than m */
@@ -87,6 +94,8 @@ export function createPlot({ ring, relief = null, taken = () => null }) {
   };
   return {
     ring, relief, boxes, open, fall, clear,
+    /** Nothing of the game exactly here, on the outline too */
+    bare: (x, z) => !taken(x, z) && isFree(x, z, .4, PATHS),
     /** Room for all of them: free, no more than `level` metres of fall under each */
     fits: (list, { level = 1, margin = 0 } = {}) => list.every(b => fall(b) <= level && clear(b, margin)),
     take: (...list) => { boxes.push(...list); },
