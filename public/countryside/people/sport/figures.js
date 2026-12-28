@@ -1,9 +1,9 @@
 // The shapes of those who play, as rows of ../figures.js: shorts and bare or covered knees, short sleeves, hair without a hat, and what they hold.
 //   Sizes: rackets of tennis 68 cm, bats 84 cm, drivers up to 114 cm, a gateball stick 75 cm, a skateboard 80 cm, a Korean bow some 125 cm: usual sizes, ESTIMATED.
 //   The electric cart of Korean courses carries four players and the caddie: 3.6 x 1.3 x 1.9 m, ESTIMATED.
-import { ANKLE, ARM, ELBOW, FOOT, FOREARM, HIP, HIP_X, KNEE, PELVIS, SHIN, SHOULDER, SHOULDER_X, THIGH, TRUNK, follows } from '../body.js';
+import { ANKLE, ARM, ELBOW, FOOT, FOREARM, HIP, HIP_X, KNEE, SHIN, SHOULDER, SHOULDER_X, THIGH, follows } from '../body.js';
 import { BOOT, GEAR, HAIR, HAT, LEGS, LOAD, SKIN, SLEEVE, TOP } from '../dress.js';
-import { B, G, H, T, face, ring, stick } from '../forms.js';
+import { G, H, T, face, ring, stick } from '../forms.js';
 import { LONG } from './poses.js';
 
 // ---- dress ----

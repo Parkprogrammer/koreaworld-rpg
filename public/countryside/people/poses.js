@@ -126,11 +126,12 @@ export function* solve({ thigh, knee, ...legs }, all, { l, r, ...own }, last = n
 const solved = new Map();
 /** Works out the key poses of all tasks in small steps */
 export function* solveAll(names = TASK_NAMES) {
+  let last = null; // of the act before: most arms are not far from it
   for (const name of names) {
     if (solved.has(name)) continue;
     const { legs, all, keys } = TASKS[name];
     const poses = [];
-    for (const k of keys) poses.push(yield* solve(legs, all, k, name in SPORT_TASKS ? poses.at(-1) : null));
+    for (const k of keys) poses.push(last = yield* solve(legs, all, k, name in SPORT_TASKS ? last : null));
     solved.set(name, poses);
   }
 }
