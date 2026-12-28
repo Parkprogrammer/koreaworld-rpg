@@ -25,6 +25,7 @@ import { modelGroups } from './models.mjs';
 import { detailPlanes, Model } from './model-kit.mjs';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
+import { namyang } from '../../public/app-ext/north-world.js';
 import { service, streetcars } from '../../public/app-ext/north-transit.js';
 import { locate, crossing } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
@@ -4780,6 +4781,32 @@ assert.ok(!fleet.children.some(m=>m.visible));
   await local.prime(0,0,collider);
   assert.equal(mesh.parent,null);
   assert.ok(local.deck(px,pz)==null);
+}
+// Turn away while Namyang is still loading. Check two visits to the
+// same threshing yard and leave no farm mesh behind on the southern map.
+{
+  const {x,z}=namyang,name='KP Namyang farm',flock='KP Namyang geese';
+  const saved=displayHour;
+  assert.ok(!scene.getObjectByName(name));
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(name));
+  for(const visit of [1,2]){
+    displayHour=13;
+    await local.prime(x,z,collider);
+    local.update({x,z},new Map(),collider,()=>({k:'autumn'}));
+    const pen=scene.getObjectByName(name),geese=scene.getObjectByName(flock);
+    assert.ok(pen&&geese.visible);
+    assert.equal(pen.geometry.drawRange.count,pen.geometry.index.count);
+    displayHour=21;
+    local.update({x,z},new Map(),collider,()=>({k:'bare'}));
+    assert.ok(!geese.visible&&pen.geometry.drawRange.count<pen.geometry.index.count);
+    await local.prime(0,0,collider);
+    assert.equal(pen.parent,null);
+    assert.equal(geese.parent,null);
+  }
+  displayHour=saved;
 }
 local.dispose();
 await Promise.resolve();
