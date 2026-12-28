@@ -741,7 +741,16 @@ export function createDispatch(c) {
       if (run.tuck && run.state === 'drive') { if (!kerb.step(run, dt)) arrive(run); continue; }
       by.watch(run, dt);
       if (run.lostWay) { end(run, 'stuck'); continue; }
-      if (run.state !== 'drive' || run.job || !run.plan || ag.yard) continue;
+      if (run.state !== 'drive' || run.job || !run.plan) continue;
+      // A U-turn is also part of the ride. Keep the passenger's existing
+      // stuck clock through a blocked sweep, without counting garage stops.
+      if (ag.yard && !(ag.wild && run.carry && ag.yard.by === 'turn')) continue;
+      if (run.carry) {
+        if (hypot(m[4] - run.sx, m[6] - run.sz) < 2) run.sat += dt;
+        else { run.sat = 0; run.sx = m[4]; run.sz = m[6]; }
+      }
+      const calm = KINDS[run.kind]?.calm, ride = ag.wild ? 60 : calm ? 180 : RIDE;
+      if (ag.yard) { if (run.sat > ride) failed(run, 'stuck'); continue; }
       const p = run.plan;
       let d = left(ag, p);
       // 길 그래프가 다시 만들어졌거나 다른 길로 들어섰거나 신고 자리가 옮겨졌다: 지금 있는 데서 다시 찾는다
@@ -759,10 +768,8 @@ export function createDispatch(c) {
       }
       run.lost = 0; run.left = run.stage ? d + beyond(run) : d;
       if (!run.stage && run.lane < 0 && ag.edge === run.plan.e && !ag.hl && d < 90) ag.hl = { a: run, s: run.plan.s, t: 0 };   // 길가 차로로 붙인다
-      if (run.carry) { if (hypot(m[4] - run.sx, m[6] - run.sz) < 2) run.sat += dt; else { run.sat = 0; run.sx = m[4]; run.sz = m[6]; } } // 토막을 다시 고를 때마다 still이 0이 되므로 따로 잰다
       if (abs(d - run.d0) > 2) { run.d0 = d; run.still = 0; } else run.still += dt;
       const near = hypot(m[4] - run.x, m[6] - run.z);
-      const calm = KINDS[run.kind]?.calm, ride = ag.wild ? 60 : calm ? 180 : RIDE; // 총알택시는 1분 갇히면 그만 기다린다
       // 달리고는 있는데 목적지에 가까워지지 않는다: 길 자료가 끊겨 같은 동네를 돌고 있다(서귀포에서 본 일)
       if (run.carry) { if (near < run.best - 100) { run.best = near; run.lag = 0; } else if (near > 260 && (run.lag += dt) > CIRCLE) { failed(run, 'stuck'); continue; } }
       if (run.stage) { if (d < 3 || run.sat > ride) failed(run, 'stuck'); continue; } // 더 갈 길이 없다
