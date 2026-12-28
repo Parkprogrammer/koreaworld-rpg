@@ -334,7 +334,8 @@ export async function connect(ctx) {
       note(en?r.source.split(' / ').at(-1):r.source);
       const same = pass.active?.route.id===r.id;
       action(t('코스 주변 시설','Facilities along route'),
-        ()=>facilities(r,pass.active?.route.id===r.id?pass.active.index:0,()=>detail(key,r,data,back,routes)));
+        // Reopen with the exact directory context, including optional route keys.
+        ()=>facilities(r,pass.active?.route.id===r.id?pass.active.index:0,()=>detail(...arguments)));
       const start = same?t('이어가기','Resume'):ctx.saved.passTrip?t('진행 중인 여행을 바꾸고 출발','Replace current journey'):t('지도에 표시하고 출발','Start on map');
       action(start,()=>{
         if (pass.active?.route.id===r.id) pass.point(true);
