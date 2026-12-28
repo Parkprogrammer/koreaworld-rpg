@@ -21,6 +21,10 @@ const CSS = `#visit-bow{position:fixed;inset:0;pointer-events:none;z-index:5}#vi
 export function createVisit(o) {
   const { G, toXZ } = o, sites = SITES.map(s => { const [x, z] = toXZ(...s.at); return { ...s, x, z }; }); let site = null, kit = null, acts = [], since = 0, seen = false, quiet = false, lx = 0, lz = 0, still = 0;
   if (!document.getElementById('visit-css')) { const c = document.createElement('style'); c.id = 'visit-css'; c.textContent = CSS; document.head.append(c); }
+  // One listener for the visit module. The rental can outlive the rack, but cannot pass to another body.
+  globalThis.addEventListener?.('koop:body', () => {
+    if (localHanbok(G.st.costume)) G.st.costume = null;
+  });
   const offered = () => acts.filter(a => a.available !== false);
   const names = () => offered().map(a => L(a.name));
   function enter(s) {

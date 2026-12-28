@@ -22,7 +22,7 @@ async function visit(book, site, { rent, outfit, pose, shot, cancel, onPhase, hz
   const saved = JSON.parse(book.json), rewards = [], said = [], messages = [];
   const st = { mode: 'walk', yaw: 0, pos: { y: 0 }, costume: outfit };
   let loop, rows, lastPhase;
-  const G = { st, THREE, keys: new Set(), heightAt: () => 0, surfaceAt: () => 0, streamer: { collider: {} },
+  const G = { st, THREE, npc: { life: { n: { uuid: 'a' } } }, keys: new Set(), heightAt: () => 0, surfaceAt: () => 0, streamer: { collider: {} },
     interact: { show: (_title, _desc, options) => { rows = options; } },
     ensureQuests: async () => ({ stats: () => ({ won: book.won }), addWon: n => { book.won += n; } }) };
   const kit = createKit({ G, saved, toXZ, toast: t => messages.push(t), save: () => { book.json = JSON.stringify(saved); },
@@ -44,10 +44,12 @@ async function visit(book, site, { rent, outfit, pose, shot, cancel, onPhase, hz
   const camera = createPhoto(kit, site, site.do.photo), prompts = [];
   camera.step();
   camera.near(prompts);
-  await prompts[0].run();
+  const ask = prompts[0].run();
+  onPhase?.('load', G);
+  await ask;
   for (let i = 0; i < 22 * hz && camera.info(); i++) {
     const { phase, t } = camera.info();
-    if (phase !== lastPhase) onPhase?.(phase);
+    if (phase !== lastPhase) onPhase?.(phase, G);
     lastPhase = phase;
     if (phase === 'pose' && pose) st.costume = pose;
     if (phase === 'shot' && shot) st.costume = shot;
@@ -58,7 +60,7 @@ async function visit(book, site, { rent, outfit, pose, shot, cancel, onPhase, hz
   assert.equal(camera.info(), null);
   assert.ok(!st.seat && !st.airView);
   kit.dispose();
-  return { rewards, greeted: said[0].includes('한복'), bonus: messages.some(t => t.includes('한복 입고 찍은 첫 사진')) };
+  return { rewards, greeted: !!said[0]?.includes('한복'), bonus: messages.some(t => t.includes('한복 입고 찍은 첫 사진')) };
 }
 
 const first = [[25, 500]], again = [[5, 0]], extra = [20, 0];
@@ -90,6 +92,17 @@ for (const cancel of ['call', 'pose', 'shot']) {
   const b = trip();
   assert.deepEqual((await visit(b, town, { rent: SETS[0], cancel })).rewards, []);
   assert.ok(!Object.keys(JSON.parse(b.json).visit.done).some(k => k.startsWith('photo')));
+}
+// The first visit still belongs to the player after a cancellation. A new wallet cannot collect an old shot.
+for (const when of ['load', 'call', 'pose', 'shot']) for (const move of [
+  g => { g.npc.life = null; },
+  g => { g.st.tpFrom = [g.st.pos.x, g.st.pos.z]; g.st.pos.x += 240; },
+]) {
+  const b = trip();
+  const result = await visit(b, town, { rent: SETS[0], onPhase(phase, g) { if (phase === when) move(g); } });
+  assert.deepEqual(result.rewards, [], when);
+  assert.ok(!Object.keys(JSON.parse(b.json).visit.done).some(k => k.startsWith('photo')));
+  assert.deepEqual((await visit(b, town, { rent: SETS[1] })).rewards, [...first, extra]);
 }
 // The shutter decides what was worn, not the greeting or the end of the wait.
 assert.deepEqual((await visit(trip(), town, { rent: SETS[3], shot: uniform, hz: 60 })).rewards, [...first, extra]);

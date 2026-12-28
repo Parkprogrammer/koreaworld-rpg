@@ -34,15 +34,15 @@ export function createHanbok(kit, site, ll) {
   }
   function wear(s) {
     if (!available()) return;
-    st.costume = { id: 'hanbok-' + s.id, from: { x: at.x, z: at.z }, shoes: '#f2efe8', wear: sex => hanbokWear(s, sex) }; kit.cue('home_door', .25); const first = kit.done('hanbok:' + site.id, 25, 0); nice = 7; told.clear();
-    kit.say(`👘 ${s.name[sex()]}로 갈아입었어요${first ? '. +25 XP' : ''}`); setTimeout(() => G.hands?.react?.('look', { seconds: 2 }), 2500);
+    const outfit = st.costume = { id: 'hanbok-' + s.id, from: { x: at.x, z: at.z }, shoes: '#f2efe8', wear: sex => hanbokWear(s, sex) }; kit.cue('home_door', .25); const first = kit.done('hanbok:' + site.id, 25, 0); nice = 7; told.clear();
+    kit.say(`👘 ${s.name[sex()]}로 갈아입었어요${first ? '. +25 XP' : ''}`); setTimeout(() => st.costume === outfit && G.hands?.react?.('look', { seconds: 2 }), 2500);
   }
   function off(far) { if (closed || !localHanbok(st.costume)) return; st.costume = null; kit.say(far ? '👘 멀리 나와서 한복을 반납했어요' : '👘 한복을 반납하고 내 옷으로 갈아입었어요'); }
   function greet() {
     const c = st.costume; if (!localHanbok(c)) return; if (hypot(P.x - c.from.x, P.z - c.from.z) > HANBOK.away) return off(true); if ((nice -= .5) > 0 || !kit.afoot()) return;
     const N = typeof G.npc === 'function' ? G.npc() : G.npc; let b = null, bd = 7; for (const a of [...(N?.active || []), ...(N?.crowd || [])]) { const id = a.npc?.uuid || a.id; if (!Number.isFinite(a.x) || told.has(id) || a.ab) continue; const d = hypot(a.x - P.x, a.z - P.z); if (d < bd) { bd = d; b = a; } }
     if (!b) { nice = 1; return; } told.add(b.npc?.uuid || b.id); nice = 14 + random() * 16; const face = { get x() { return b.x; }, get z() { return b.z; }, get y() { return Number.isFinite(b.y) ? b.y : G.surfaceAt(b.x, b.z, P.y + 2, 2.8); }, height: 1.62 }; kit.speak(face, pick(NICE), 4); let t = 4.5; kit.loop(dt => { kit.bubble(face, dt); return (t -= dt) > 0 || !!face.el; });
-    if (random() < .5) setTimeout(() => G.hands?.react?.('wave', { seconds: 1.6 }), 900); if (told.size === 5 && kit.done('hanbok-star:' + site.id, 20, 1000)) kit.say('👘 다섯 사람이 한복을 알아봤어요! +20 XP, 1,000원');
+    if (random() < .5) setTimeout(() => st.costume === c && G.hands?.react?.('wave', { seconds: 1.6 }), 900); if (told.size === 5 && kit.done('hanbok-star:' + site.id, 20, 1000)) kit.say('👘 다섯 사람이 한복을 알아봤어요! +20 XP, 1,000원');
   }
   return {
     id: 'hanbok', icon: '👘', name: '한복 빌려 입기', get hint() { return kit.has('hanbok-first') ? `${HANBOK.price.toLocaleString()}원 (추정)` : '첫 대여 무료'; }, at, step, wear, off, start: open,
