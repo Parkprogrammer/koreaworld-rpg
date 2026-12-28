@@ -286,10 +286,10 @@ export function survey(lat, lon, ry = 0, r = 150) {
 // Ground at world points as the game shows it. The elevation data is a radar surface: dense blocks and towers read as mounds
 // 15 to 35 m high, which the regional streamer removes in towns (public/app-ext/korea-stream.js, building bumps). town false = raw.
 export function groundAt(pts, town = true) {
-  if (!town) return sampleDemPoints(pts);
+  if (!town) return sampleDemPoints(pts, process.env.TERRARIUM_CACHE);
   const G = 20, M = 11, x = pts.map(p => p[0]), z = pts.map(p => p[1]), i0 = floor(min(...x) / G) - M, j0 = floor(min(...z) / G) - M;
   const n = Math.ceil(max(...x) / G) + M - i0 + 1, m = Math.ceil(max(...z) / G) + M - j0 + 1;
-  const all = sampleDemPoints([...pts, ...Array.from({ length: n * m }, (_, q) => [(i0 + q % n) * G, (j0 + floor(q / n)) * G])]);
+  const all = sampleDemPoints([...pts, ...Array.from({ length: n * m }, (_, q) => [(i0 + q % n) * G, (j0 + floor(q / n)) * G])], process.env.TERRARIUM_CACHE);
   let A = all.slice(pts.length);
   const pass = (f, r) => { A = A.map((_, q) => { const i = q % n, j = floor(q / n), v = []; for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) if (i + a >= 0 && i + a < n && j + b >= 0 && j + b < m) v.push(A[(j + b) * n + i + a]); return f(v); }); };
   pass(v => min(...v), 4); pass(v => max(...v), 4); pass(v => v.reduce((s, h) => s + h, 0) / v.length, 1);
