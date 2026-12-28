@@ -153,22 +153,28 @@ function* swatches(T){
   let state=137;
   const grain=()=>((state=Math.imul(1664525,state)+1013904223)>>>8)/16777216;
   for(let x=0;x<256;x++){
-    const phase=.285*sin(.17*x)+.357*sin(.65*x);
+    const phase=.336*sin(.273*x)+.265*sin(.65*x);
     for(let y=0;y<128;y++){
       const p=4*((127-y)*256+x);
       const t=y/128,g=grain(),j=grain();
       let tint,opacity=255;
       if(x<116){
-        const a=x+1.5*sin(t*5+x*.156)+.679*sin(t*14+x*.028);
-        const ribs=.46*sin(a*.498)+.284*sin(a*.94)+.349*sin(a*2.68);
-        const curl=phase+.359*sin(.37*a+.253*y)+.231*sin(1.25*a-.634*y);
-        const light=ribs+curl;
-        tint=182+53*light+51*g;
-        if(t>.213 && j*.681+light<2.082*t-1.518)opacity=0;
+        // Long curved ribs with interrupted strands. The small fronds
+        // follow each rib, with more sky showing through at the tips.
+        const a=x+2.1*sin(t*5+x*.156)+.843*sin(t*14+x*.028);
+        const ribs=.582*sin(a*.498)+.483*sin(a*1.94)+.379*sin(a*2.68);
+        const leaflet=.414*sin(.826*y-1.327*a)+.386*sin(.57*a+.653*y);
+        const light=ribs+leaflet+phase+.274*cos(.753*a+.16*y);
+        const edge=max(0,(x-90)/23,(22-x)/23,(123-x-y*.906)/22);
+        tint=158+47*light+73*g;
+        if(j*.71+light<1.23*t-.621+edge*.832)opacity=0;
       }else if(x<216){
+        // Small clumps and gaps break up the outline against the sky.
+        const curl=sin(.208*x-.109*y)+cos(.226*y+.236*x);
         const patch=sin(.41*x-.537*y)+sin(.825*x+.337*y)+.7*cos(.24*x+.27*y);
-        tint=184+22*patch+73*g;
-        if(j<.135-.091*patch+.231*t*t)opacity=0;
+        const edge=max(0,(x-194)/19,(147-x)/23,4.2*t-3.2,1-4.4*t,(226-x-y*.73)/22);
+        tint=157+32*patch+14*curl+77*g;
+        if(j+.224*patch+.191*curl<.117+.556*edge+.19*t)opacity=0;
       }else if(y>34){
         tint=168+68*g+24*sin(x*.89+y*.44)+16*sin(x*2.216-y*.164);
       }else continue;
@@ -284,21 +290,21 @@ function sand({kit:{face},ground}){
 // On the taller, open trees the foliage is confined to the forks.
 // Positions, species and the bare winter silhouette are inferred.
 const bark=0x685441,wood=0x8e806c;
-const needle=[0x547032,0x758840,0x4c632d,0x7b9144,0x60783d];
-const leaf=[0x6b833f,0x819447,0x617737,0x53743d,0x7e8f48];
+const needle=[0x617a36,0x859947,0x526d3f,0x869d4e,0x62834b];
+const leaf=[0x769246,0x869949,0x64843d,0x548843,0x97a04d];
 function branch(p,a,d,h){
   return [p[0]+d*cos(a),p[1]+h,p[2]+d*sin(a)];
 }
 
 function spray({face},p,a,f,col){
-  const top=branch(p,a,-.222*f,.348*f);
+  const top=branch(p,a,-.12*f,f*(.176+.114*cos(a*4.72)));
   const end=branch(p,a,.374*f,-1.355*f);
   function strand(i){
     const t=i*tau/4,b=a+t;
-    const e=.43+.068*sin(t*2+a);
-    const high=branch(p,b,f*e,f*(.09*cos(t+a)-.084));
+    const e=.443+.092*sin(t+a)+.073*cos(t*2-a);
+    const high=branch(p,b,f*e,f*(.084*cos(3*t+a)-.033+.086*sin(2*t+a)));
     const low=branch(branch(p,a,.298*f,-.719*f),b,.328*f,f*.246*sin(2*t+a));
-    const tassel=branch(low,b,.118*f,-f*(.591+.535*cos(t+a)**2));
+    const tassel=branch(low,b,.221*f,-f*(.627+.739*cos(t+a)**2));
     return [high,low,tassel];
   }
   let [u,v]=strand(0);
@@ -378,7 +384,7 @@ function tree({kit,ground,block},buds,x,z,h,seed){
 function crown({face},p,a,f,col){
   const up=branch(p,a,.209,.531*f),low=branch(p,a,-.123,-.447*f);
   function end(i){
-    return branch(p,a+tau*i/7,f*(1+.236*sin(i*5.52+a)),f*.154*sin(3.464*i+a));
+    return branch(p,a+tau*i/7,f*(1.116+.33*sin(i*5.52+a)),f*.233*sin(3.464*i+a));
   }
   let u=end(0);
   for(let i=1;i<=7;i++){

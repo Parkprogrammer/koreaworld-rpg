@@ -583,8 +583,12 @@ try{
   {
     const n=world.north,pin=n.places.find(p=>p.name==='함흥 마전해수욕장');
     assert.equal(pin?.en,'Majon Beach, Hamhung');
-    const [px,pz,yaw]=n.view(pin.name,pin.x,pin.z);
+    const [px,pz,yaw,pitch]=n.view(pin.name,pin.x,pin.z);
     assert.ok(Math.cos(Math.atan2(pin.x-px,pz-pin.z)+yaw)>.999);
+    // Frame the top of the tower from the sand on arrival.
+    const top=majon.y+21.17-surfaceAt(px,pz)-.8;
+    const distance=Math.hypot(pin.x-px,pin.z-pz)+7*Math.cos(pitch);
+    assert.ok(pitch>-.3&&Math.atan2(top,distance)+pitch<.46);
     assert.notEqual(coverAt(px,pz),3);
     assert.ok(n.walls(124,-503).endsWith('/north-majon.js'));
     assert.notEqual(n.walls(123,-503),n.walls(124,-503));
