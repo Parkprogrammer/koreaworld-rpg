@@ -11,8 +11,15 @@ export const DECK_Y = 3.55 + .75, WALLS = 260, SIGHT = 420; // SIGHT: as far as 
 /** The closed rooms of a house as entries of the world collider (extra, solid): the city behind them is not drawn, as behind any building.
     The marina is open under its curled roof */
 export function screens([x, z, ux, uz, , , r, style], S) {
-  return style === 'marina' ? [] : S.filter(s => s.top - s.low > 2.8).map(s => { const pts = new Float32Array(s.pts.flatMap(([m, n]) => [x + n * ux * r + m * uz * r, z + n * uz * r - m * ux * r])), X = pts.filter((_, i) => !(i & 1)), Z = pts.filter((_, i) => i & 1);
-    return { solid: true, pts, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), low: DECK_Y + s.low, top: DECK_Y + s.top }; });
+  return style === 'marina' ? [] : S.filter(s => s.top - s.low > 2.8).map(s => wall(s.pts.map(([m, n]) => [x + n * ux * r + m * uz * r, z + n * uz * r - m * ux * r]), DECK_Y + s.low, DECK_Y + s.top));
+}
+/** The same for the building of a river bus pier (./pier-houses.js), p of hanWater.piers */
+export function pierScreen({ x, z, ux, uz, side, top, house: h }) {
+  return [wall([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => { const u = s * h.a * side, v = (h.z + t * h.w) * side; return [x + ux * u - uz * v, z + uz * u + ux * v]; }), top, top + h.top)];
+}
+function wall(P, low, top) {
+  const pts = new Float32Array(P.flat()), X = pts.filter((_, i) => !(i & 1)), Z = pts.filter((_, i) => i & 1);
+  return { solid: true, pts, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), low, top };
 }
 
 /** A row of river-floats.json as { x, z, G: kit in world axes, solids } */
@@ -21,15 +28,17 @@ export function house([x, z, ux, uz, a, b, r, style, floors]) {
   return { x, z, G, solids: s.S.map(({ P, y0, y1 }) => ({ low: y0 - .1, top: y1, pts: P.map(([u, v]) => [-v, u]) })) };
 }
 export function createFloatHouses({ assetUrl, pack }) {
-  let dead = false, L = [], S = [], last = null; const bodies = new Map(), shut = new Map(), extra = () => globalThis.__game?.streamer?.collider?.extra;
+  let dead = false, L = [], S = [], last = null, met = 0; const bodies = new Map(), shut = new Map(), extra = () => globalThis.__game?.streamer?.collider?.extra;
   const open = i => { const E = extra(), L = shut.get(i); if (E) for (const w of L) { const k = E.indexOf(w); if (k >= 0) E.splice(k, 1); } shut.delete(i); };
+  const hide = (i, d, walls) => { if (!shut.has(i) && d < SIGHT && extra()) { const w = walls(); shut.set(i, w); extra().push(...w); } else if (shut.has(i) && d > SIGHT + 60) open(i); };
   fetch(assetUrl('data/nature/river-floats.json')).then(r => r.json()).then(d => {
     if (dead) return; L = d.houses || []; S = L.map(h => { const o = house(h); pack.add({ x: o.x, z: o.z, reach: REACH, G: o.G, cast: h[4] }); return o.solids; });
   }).catch(e => console.warn('[float-houses]', e));
   return {
     update(dt, P) {
-      const reg = P && L.length && solidsOf(); if (!reg || last && hypot(P.x - last.x, P.z - last.z) < 25 && abs(P.y - last.y) < 50) return; last = { x: P.x, y: P.y, z: P.z };
-      L.forEach(([x, z, ux, uz, a, , r], i) => { const d = hypot(x - P.x, z - P.z) - a, b = bodies.get(i); if (!b && d < WALLS) { const o = reg.add(S[i]); reg.move(o, x, DECK_Y, z, ux * r, uz * r); bodies.set(i, o); } else if (b && d > WALLS + 60) { reg.remove(b); bodies.delete(i); } if (!shut.has(i) && d < SIGHT && extra()) { const w = screens(L[i], S[i]); shut.set(i, w); extra().push(...w); } else if (shut.has(i) && d > SIGHT + 60) open(i); });
+      const reg = P && L.length && solidsOf(), piers = globalThis.__game?.hanWater?.piers || []; if (piers.length !== met) { met = piers.length; last = null; } if (!reg || last && hypot(P.x - last.x, P.z - last.z) < 25 && abs(P.y - last.y) < 50) return; last = { x: P.x, y: P.y, z: P.z };
+      L.forEach(([x, z, ux, uz, a, , r], i) => { const d = hypot(x - P.x, z - P.z) - a, b = bodies.get(i); if (!b && d < WALLS) { const o = reg.add(S[i]); reg.move(o, x, DECK_Y, z, ux * r, uz * r); bodies.set(i, o); } else if (b && d > WALLS + 60) { reg.remove(b); bodies.delete(i); } hide(i, d, () => screens(L[i], S[i])); });
+      piers.forEach((p, i) => { if (p.house) hide('pier' + i, hypot(p.x - P.x, p.z - P.z) - p.house.a, () => pierScreen(p)); });
     },
     dispose() { dead = true; for (const i of [...shut.keys()]) open(i); const reg = solidsOf(); for (const b of bodies.values()) reg?.remove(b); bodies.clear(); },
   };

@@ -187,7 +187,7 @@ export function createHanWater({ THREE, scene, assetUrl }) {
     // 배는 모두 메시 하나로 그린다(./fleet-mesh.js). 배마다 거리에 맞는 모양을 고른다: BOAT_MID m 안이면 일반형, BOAT_NEAR m 안이면 둥근 부분의 면만 줄인 같은 배, 더 멀면 난간과 비품을 뺀 배.
     // 화질이 중간 이상이면 BOAT_FINE m 안에서 가장 가까운 한 척은 디테일형(객실이 보이는 배가 있으면 그 배만)(../traffic-ext/boat-details.js, 처음 필요할 때 받는다. 받는 동안은 일반형)
     let details = null, asked = false;
-    const BOAT_NEAR = 280, BOAT_MID = 80, BOAT_FINE = 45, CABIN = 200, HIDE = 5200, boatMat = boatMaterial(THREE), fleetMesh = createFleetMesh({ THREE, scene, name: 'hangang-boats', count: N,
+    const BOAT_NEAR = 240, BOAT_MID = 25, BOAT_FINE = 45, CABIN = 200, HIDE = 5200, boatMat = boatMaterial(THREE), fleetMesh = createFleetMesh({ THREE, scene, name: 'hangang-boats', count: N,
       shape: (i, l) => (i < NB ? 'b' : 'c') + l, make: (i, l) => (l === 2 ? details[i < NB ? 'riverBus' : 'riverCruiser']() : (i < NB ? riverBus : riverCruiser)(l)) });
     const kinds = [{ n: NB, d: 1e9 }, { n: NC, d: 1e9 }], groups = [['hangang-boats', NB], ['hangang-cruiser', NC]].filter(g => g[1]).map(([name, n]) => ({ name, count: 0, instanceMatrix: { array: new Float32Array(16 * n) } })); // where they are, for wakes and sounds (scene-movers.js)
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);

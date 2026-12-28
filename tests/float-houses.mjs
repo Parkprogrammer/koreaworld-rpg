@@ -8,7 +8,9 @@ import * as THREE from 'three';
 import { hanGround } from '../scripts/lib/han-ground.mjs';
 import { createSolids } from '../public/traffic-ext/moving-solids.js';
 import { shape, STYLES } from '../public/hanriver/float-shapes.js';
-import { createFloatHouses, DECK_Y, house, screens } from '../public/hanriver/float-houses.js';
+import { createFloatHouses, DECK_Y, house, pierScreen, screens } from '../public/hanriver/float-houses.js';
+import { addKit, buildHouse, pierHouse } from '../public/hanriver/pier-houses.js';
+import { kit } from '../public/traffic-ext/boat-geometry.js';
 import { createPack, NEAR, REACH } from '../public/hanriver/river-pack.js';
 
 const root = new URL('..', import.meta.url).pathname, run = f => execFileSync('node', [root + f, '--check'], { stdio: 'pipe' }), { hypot, abs, min, max } = Math;
@@ -44,9 +46,12 @@ step({ x: 0, y: 40, z: -9000 }); assert.ok(!pack.mesh.visible, 'nothing is drawn
 // What a house hides (src/horizon.js, through collider.extra) lies behind closed walls: every level line of sight through the outline meets a drawn face
 {
   let walls = 0, rays = 0; const open = [];
-  for (const row of houses) {
-    const { G, solids } = house(row), T = G.i, P = G.p;
-    for (const w of screens(row, solids)) {
+  // the buildings of the river bus piers too, placed as in han-water.js
+  const bus = piers.flatMap(p => { const b = p.hw + 2.5, h = pierHouse(p, b); if (!h) return []; const side = Math.sign((p.c[0] - p.shore[0]) * -p.u[1] + (p.c[1] - p.shore[1]) * p.u[0]) || 1, G = kit(0); addKit(G, p, buildHouse(h), side, DECK_Y); return [[p.c[0], p.c[1], , , , , , p.name, G, pierScreen({ x: p.c[0], z: p.c[1], ux: p.u[0], uz: p.u[1], side, top: DECK_Y, house: h })]]; });
+  assert.ok(bus.length >= 7);
+  for (const row of [...houses, ...bus]) {
+    const { G, solids } = row[8] instanceof Object ? { G: row[8] } : house(row), T = G.i, P = G.p;
+    for (const w of row[9] || screens(row, solids)) {
       walls++; const n = w.pts.length / 2; let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += w.pts[2 * i] / n; cz += w.pts[2 * i + 1] / n; }
       for (let a = 0; a < 16; a++) for (const f of [0, .25, .5, .75, 1]) for (const q of [0, .6, -.6]) {
         const s = Math.sin(a * Math.PI / 8 + .1), c = Math.cos(a * Math.PI / 8 + .1), i = a % n, x = cx + (w.pts[2 * i] - cx) * Math.abs(q), z = cz + (w.pts[2 * i + 1] - cz) * Math.abs(q), y = w.low + .25 + (w.top - w.low - .3) * f; /* the pontoon covers the lowest part */ let hit = false;

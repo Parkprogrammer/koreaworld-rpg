@@ -57,7 +57,7 @@ export function createAboard({ THREE, scene, solids, coarse, material, kind = CR
       small('normal', Int8Array, 127); const tint = g.attributes.color.array, rgb = new Uint8Array(tint.length); for (let i = 0; i < rgb.length; i++) rgb[i] = Math.round(max(0, min(1, tint[i])) * 255); g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
       if (day.length / 2 < 65536) g.setIndex(new THREE.BufferAttribute(new Uint16Array(A.G.i), 1)); await pause(); if (dead) return;
       light = on => { if (on === evening) return; evening = on; g.attributes.surf.array.set(on ? dark : day); g.attributes.surf.needsUpdate = true; if (glass) glass.material.opacity = on ? .07 : .2; };
-      mesh = new THREE.InstancedMesh(g, material, 1); mesh.name = kind.mesh; glass = new THREE.Mesh(w, new THREE.MeshBasicMaterial({ color: 0x35505a, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false })); glass.name = kind.pane; glass.renderOrder = 3;
+      mesh = new THREE.InstancedMesh(g, material, 1); mesh.name = kind.mesh; glass = new THREE.Mesh(w, new THREE.MeshBasicMaterial({ color: 0x35505a, transparent: true, opacity: .2, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false })); glass.name = kind.pane; glass.renderOrder = 3;
       for (const m of [mesh, glass]) { m.frustumCulled = false; m.visible = false; m.matrixAutoUpdate = false; scene.add(m); }
       built = { ...A, all: A.G.i.length, panes: A.glass.length / 3, G: { gate: A.G.gate }, glass: null };
     } catch (e) { console.warn('[' + kind.id + ']', e); } finally { busy = false; }
