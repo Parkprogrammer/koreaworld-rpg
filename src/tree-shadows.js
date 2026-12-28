@@ -126,6 +126,17 @@ function lodStands(h, eye) {
 }
 
 const MAX_RANGES = 128;
+// WebGPU sends each range separately. Join touching writes as trees move
+// into neighbouring slots. After 128 writes before a draw, keep just the
+// span they cover instead of sending the entire visible forest.
+function writeTrees(m, first, end) {
+  const ranges = m.updateRanges, last = ranges[ranges.length - 1];
+  if (!last || first > last.start + last.count || end < last.start)
+    return m.addUpdateRange(first, end - first);
+  end = Math.max(end, last.start + last.count);
+  last.start = Math.min(first, last.start);
+  last.count = end - last.start;
+}
 
 // Keep a dense prefix. Evicting a tree costs at most one move from the end.
 // Do not clear upload ranges between the simulation and the actual draw.
@@ -181,7 +192,8 @@ function packStands(p, frustum, eye, same) {
     next.array.set(m.array);
     p.im.instanceMatrix = m = next;
   }
-  let changed = false;
+  const pending = m.updateRanges.length && p.writes || 0;
+  let writes = pending, lo = count * 16, hi = 0;
   // A patch we reused this frame keeps the result of its last scan. A
   // stand expires when its patch is gone or a later scan skipped it.
   if (removed) for (const c of active) if (c.patch.checked !== frame || c.frame !== c.patch.scan) {
@@ -193,10 +205,9 @@ function packStands(p, frustum, eye, same) {
       if (i === order.length) continue;
       order[i] = last; last.slot = i;
       m.array.copyWithin(i * 16, order.length * 16, order.length * 16 + 16);
-      // Once there are too many ranges the whole prefix goes up below.
-      if (i < count && m.updateRanges.length <= MAX_RANGES) {
-        m.addUpdateRange(i * 16, 16);
-        changed = true;
+      if (i < count) {
+        if (++writes <= MAX_RANGES) writeTrees(m, i * 16, i * 16 + 16);
+        else { lo = Math.min(lo, i * 16); hi = Math.max(hi, i * 16 + 16); }
       }
     }
   }
@@ -209,13 +220,22 @@ function packStands(p, frustum, eye, same) {
     }
   }
   arrivals.length = 0;
-  if (count > start) { m.addUpdateRange(start * 16, (count - start) * 16); changed = true; }
+  if (count > start) {
+    if (++writes <= MAX_RANGES) writeTrees(m, start * 16, count * 16);
+    else { lo = Math.min(lo, start * 16); hi = count * 16; }
+  }
   if (!count) m.clearUpdateRanges();
-  else if (changed) {
-    // Limit pending ranges even if many simulation ticks precede a draw.
-    if (m.updateRanges.length > MAX_RANGES) {
-      m.clearUpdateRanges();
-      m.addUpdateRange(0, count * 16);
+  else if (writes !== pending) {
+    p.writes = writes;
+    if (writes > MAX_RANGES) {
+      const ranges = m.updateRanges;
+      for (const r of ranges) {
+        lo = Math.min(lo, r.start);
+        hi = Math.max(hi, r.start + r.count);
+      }
+      if (ranges.length > 1) ranges.length = 1;
+      ranges[0].start = lo;
+      ranges[0].count = Math.min(hi, count * 16) - lo;
     }
     m.needsUpdate = true;
   }
