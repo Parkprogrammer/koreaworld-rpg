@@ -175,6 +175,8 @@ export function createStreetTraffic({ THREE = null } = {}) {
         // 정지선과 횡단보도를 지나 반대 차로 어귀까지만 나가서 돈다. 예전에는 교차로 한가운데까지 나가 선 뒤에야 돌았다
         const rem = u.e.L - m[0], sr = u.e.sr || 16, near = rem < sr + 10, spot = max(2.5, min(9, sr * 0.5)), left = rem - spot;
         if (near && !u.near && [...uturns.values()].some(o => o.near && o.e !== u.e && o.e.el === u.e.el)) { giveUp(ag); continue; }
+        // 유턴은 1차로에서만 한다. 옆 차로 차까지 나란히 돌면 두 차가 서로의 자리를 기다리며 교차로 안에 섰다(잠실역)
+        if (near && ag.lane > 0) { giveUp(ag); continue; }
         u.near = near; ag.sig = near ? 1 : ag.sig;
         if (left > 14) continue;
         // 맞은편에서 오는 차가 다 돌기 전에 닿을 거리면 기다린다. 제 정지선에 서 있는 차는 오는 차가 아니다. 비었으면 서지 않고 그대로 돈다
