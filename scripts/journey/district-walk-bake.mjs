@@ -13,9 +13,11 @@ import { VIEW_TOP } from '../../public/journey/view-top.js';
 import { buildTours, REACH_M } from '../../public/journey/tour-core.js';
 import { createCityCore } from '../../public/journey/city-core.js';
 import { districtRows } from '../../public/journey/district-tour-data.js';
-import { treeProvinces } from '../../public/journey/tree-directory-core.js';
+import { provincePacks, writeWalkPacks } from './walk-packs.mjs';
 import { nearestProvince, provinces } from '../../public/journey/heritage-directory-core.js';
 import { signature, SCENE_BASE, scenes } from '../../public/journey/district-walk-sites.js';
+
+export { provincePacks };
 
 export function firstCourses() {
   const tours = buildTours({ cities: CITY_DATA.cities, photo: PHOTO_DATA.cities,
@@ -29,16 +31,6 @@ export function firstCourses() {
     }));
   }
   return result;
-}
-
-export function provincePacks(code, photos) {
-  function read(sources) {
-    const url = sources.find(([p]) => p === code)[2];
-    const data = JSON.parse(readFileSync(url));
-    if (data.v !== 1 || data.province !== code) throw Error('Unexpected source ' + url);
-    return data.rows;
-  }
-  return { trees: read(treeProvinces), heritage: read(provinces), photos };
 }
 
 export function references(id, { trees, heritage, photos }) {
@@ -104,6 +96,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.argv.includes('--check')) {
     if (source !== readFileSync(file, 'utf8').replace(/\r\n/g, '\n')) throw Error('Rebake district walks');
   } else writeFileSync(file, source);
+  writeWalkPacks(rows, process.argv.includes('--check'));
   const output = process.argv.indexOf('--audit');
   if (output !== -1) writeFileSync(process.argv[output + 1], JSON.stringify(audit, null, 2));
   const { routes, ...summary } = audit;
