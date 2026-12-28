@@ -242,8 +242,8 @@ try {
     delete game.npc.scenes;
   }
 
-  for (const kind of ['ask','quarrel','friend','seniors','seeoff']) {
-    const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>kind==='friend' ? .55 : .21});
+  for (const quiet of [true,false]) for (const kind of ['ask','quarrel','friend','seniors','seeoff']) {
+    const scenes=createStreetScenes({ok:()=>true,wall:()=>false,quiet:()=>quiet,rand:()=>kind==='friend' ? .55 : .21});
     const roster=[actor(50,-3),actor(51,3)];
     if (kind==='friend') roster[0].carry={w:.1};
     for (const a of roster) {
@@ -263,14 +263,16 @@ try {
     let nod=false,contact=false,raised=false,farewell=false,answered=false,turned=false;
     for (let i=0;i<(kind==='seniors'?850:700) && scenes.live.length;i++) {
       const f=advance();
-      const active=roster.filter(a=>a.gm>so.t && a.st).sort((a,b)=>b.gm-a.gm)[0];
+      if (quiet) assert.ok(!roster.some(a=>a.gm>so.t),'faces do not expose a hidden line');
+      const active=roster.filter(a=>a.st && scenes.speechAge(a)!=null).sort((a,b)=>scenes.speechAge(a)-scenes.speechAge(b))[0];
       if (active && scenes.speechAge(active)>.24 && scenes.speechAge(active)<.72) {
         const i=roster.indexOf(active);
         assert.ok(byIndex(f,i)?.[6]>0,kind+' mouth follows the current line during '+active.act?.name);
         assert.ok(!byIndex(f,1-i)?.[6],kind+' the previous speaker listens');
-        if (!spoken.has(active.gm)) {
+        const started=Math.round((so.t-scenes.speechAge(active))*1000);
+        if (!spoken.has(started)) {
           assert.deepEqual(view(),f,'sampling a line twice does not move the mouth');
-          spoken.add(active.gm);
+          spoken.add(started);
         }
       }
       for (const [,n] of f.gestures??[]) if (n) moves.add(n);

@@ -210,13 +210,14 @@ for (const how of ['throws', 'called off', 'flowers']) {
 }
 // Keep speech tied to its original person and bubble. A takeover in the
 // same simulation tick can give someone else's line the very same expiry.
-for (const change of ['none', 'quiet', 'bubble', 'person', 'time']) {
+for (const quiet of [true, false]) for (const change of ['none', 'bubble', 'person', 'time']) {
   const all = [walker(-3, 7, 1, 26), walker(3, 7, 1, 26)];
-  const scenes = createStreetScenes({ ok: pave, wall: () => false, rand: () => .24, quiet: () => change === 'quiet' });
+  const scenes = createStreetScenes({ ok: pave, wall: () => false, rand: () => .24, quiet: () => quiet });
   scenes.step(0, 0, all, 0, 0, 15);
   const [a] = scenes.start('friend').cast;
+  a.gl = 'old line'; a.gm = -1;
   for (let i = 1; i <= 12; i++) scenes.step(i / 20, .05, all, 0, 0, 15);
-  if (change === 'quiet') { assert.equal(scenes.speechAge(a), undefined); continue; }
+  if (quiet) assert.deepEqual([a.gl, a.gm], ['old line', -1], 'no bubble when quiet');
   assert.ok(scenes.speechAge(a) > .1 && scenes.speechAge(a) < .3);
   if (change === 'bubble') a.gl = 'new line';
   if (change === 'person') a.npc = { ...a.npc };
@@ -224,7 +225,7 @@ for (const change of ['none', 'quiet', 'bubble', 'person', 'time']) {
   const end = a.gm;
   if (change !== 'none') assert.equal(scenes.speechAge(a), undefined);
   scenes.cancel();
-  assert.equal(a.gm, change === 'none' ? 0 : end);
+  assert.equal(a.gm, !quiet && change === 'none' ? 0 : end);
   assert.equal(scenes.speechAge(a), undefined);
 }
 

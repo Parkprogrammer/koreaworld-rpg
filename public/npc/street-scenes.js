@@ -79,15 +79,19 @@ export function createStreetScenes(o) {
   const map = a => { a.act = { name: 'text', hold: true, two: empty(a), arg: { one: !empty(a) } }; };
   const nod = a => { a.nodAt = T; }, laugh = a => { a.lauAt = T; act(a, 'laugh'); };
   const say = (a, line, sec = 2.6) => {
-    if (o.quiet?.() || hypot(a.x - px, a.z - pz) > HEAR) return;
-    a.gm = T + sec; a.gl = line;
-    said.set(a, { npc: a.npc, line, at: T, until: a.gm });
+    if (hypot(a.x - px, a.z - pz) > HEAR) return;
+    // Quiet streets hide bubbles by default. Keep the turn for faces
+    // without publishing its text or reserving the speaker's bubble.
+    const bubble = !o.quiet?.();
+    if (bubble) { a.gm = T + sec; a.gl = line; }
+    else if (a.gm > T) return;
+    said.set(a, { npc: a.npc, at: T, until: T + sec, bubble, gl: a.gl, gm: a.gm });
   };
   // Another event can reuse the same bubble, even with the same expiry.
   // Give readers only elapsed simulation time for our own current line.
   function speechAge(a) {
     const m = said.get(a);
-    if (m && m.npc === a.npc && m.line === a.gl && m.until === a.gm && m.at <= T && T < m.until) return T - m.at;
+    if (m && m.npc === a.npc && m.gl === a.gl && m.gm === a.gm && m.at <= T && T < m.until) return T - m.at;
   }
   const go = (s, a) => { const st = s.held.get(a); s.held.set(a, null); if (st && a.st === st) { a.st = 0; a.wt = 0; } if (a.act?.hold) a.act = null; };
   const there = (s, gap = .08) => { let t = 0; return () => { let far = 0; for (const a of s.cast) if (s.held.get(a)) far = max(far, dist(a, a.st)); if (far < .45) t += D; return far < (t > 1.5 ? .45 : gap); }; };          // held up by somebody just before the spot: near enough after a while
@@ -433,7 +437,12 @@ export function createStreetScenes(o) {
   // ---- the director
   function finish(s, cancelled) {
     const i = live.indexOf(s); if (i < 0) return; live.splice(i, 1); s.undo?.();
-    for (const a of s.cast) { const st = s.held.get(a); if (st && a.st === st) { a.st = 0; a.wt = 0; } if (cancelled || a.act?.hold) a.act = null; if (cancelled && speechAge(a) !== undefined) a.gm = 0; met.set(a, T); }
+    for (const a of s.cast) {
+      const st = s.held.get(a); if (st && a.st === st) { a.st = 0; a.wt = 0; }
+      if (cancelled || a.act?.hold) a.act = null;
+      if (cancelled && said.get(a)?.bubble && speechAge(a) !== undefined) a.gm = 0;
+      said.delete(a); met.set(a, T);
+    }
     stats[cancelled ? 'cancelled' : 'ended']++; if (cancelled) stats.why = cancelled;
   }
   const upset = (s, taken) => {
