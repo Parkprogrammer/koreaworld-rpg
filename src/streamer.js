@@ -700,7 +700,7 @@ export function decodeSurfaceTile(buf) {
   return tile;
 }
 import {refineMeter} from './meter-mesh.js';
-export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached) {
+export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached, compact = false) {
   // Regional meshes read the unmodified DEM. A Han bank correction sets wf
   // and can change both cover and height, so never borrow that surface here.
   const source = tileSources.get(buf);
@@ -767,7 +767,7 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
   }
   const cx = (x0 + x1) * .5, cy = (y0 + y1) * .5, cz = (z0 + z1) * .5; let r2 = 0;
   for (k = 0; k < pos.length; k += 3) r2 = Mx(r2, (pos[k] - cx) ** 2 + (pos[k + 1] - cy) ** 2 + (pos[k + 2] - cz) ** 2);
-  return refineMeter({ tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake }, fine);
+  return refineMeter({ tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake }, fine, bX, bZ, stp, compact);
 }
 
 function recipeTex(k) {
@@ -2948,7 +2948,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const dr = await fetchTRaw(tx, tz, !i); if (!dr) return tClr(k, tk);
     if (!i && !tCur(k, tk)) return;
     stages.dem(k, tk, 'mesh');
-    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k));
+    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k), SMALL && lodCfg === UI.lods.low);
     if (!tSet.has(k)) await krMod?.dressTile?.(b, COVER_COL);
     if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return drop(b), tClr(k, tk);
     const p = { t: 1, k, tx, tz, b, i, tk, ground: pendingGround.get(dr), s: it.s ?? it.d ?? 0, y: upBytes(b) };
