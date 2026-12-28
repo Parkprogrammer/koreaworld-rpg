@@ -809,6 +809,7 @@ const owners = [
   [/^src\/traffic\//, ['traffic-smooth', 'traffic-shapes', 'road-graph-size', 'traffic-glide']],
   [/^(?:src\/traffic\/(?:index|road-graph|lanes)\.js|public\/traffic-ext\/(?:ahead|regional)\.js|public\/data\/turn-links\.json)$/, ['traffic-ahead', 'traffic-cost', 'seoul-extra-cars', 'seoul-near-ring']],
   [/^(?:public\/traffic-ext\/regional|src\/traffic\/index)\.js$/, ['bus-stops', 'namdaemun-links']],
+  [/^public\/traffic-ext\/(?:bus-(?:boarding|terminals(?:-core)?)|coach-picker)\.js$/, ['bus-terminal-lifecycle', 'coach-picker', 'bus-terminals', 'bus-boarding']],
   [/^(?:public\/(?:traffic-ext\/bus-(?:boarding|doors)\.js|npc\/regional-crowd\.js|models\/seoul-bus)|data\/shaders\/traffic-meta\/busLeaf|src\/traffic\/(?:index|bus-call)\.js)/, ['bus-boarding', 'bus-call', 'bus-passenger-trips', 'bus-rider-destinations', 'korea-bus-riders', 'seoul-bus-riders']],
   [/^(?:public\/data\/seoul-signals\.bin|data\/ngii\/seoul-crosswalks-|scripts\/(?:build-osm-signal-gaps|build-seoul-signals|lib\/seoul-signals)\.mjs)/, ['seoul-signal-sources', 'traffic-signals', 'namdaemun-links']],
   [/^(?:scripts\/(?:bake-work-vehicles|lib\/fleet-bake\/)|public\/(?:traffic-ext\/(?:work-models|farm-vehicles|harbour-yards)|models\/work-vehicles))/, ['work-models']],
