@@ -10,7 +10,7 @@ function pageUrl(hash, assetUrl) {
   return assetUrl ? assetUrl(file) : new URL('../../' + file, import.meta.url);
 }
 
-async function read(url, signal, limit) {
+async function readBytes(url, signal, limit) {
   const response = await fetch(url, { signal });
   // Content-Length can be absent or describe the compressed transfer.
   // Enforce the ceiling on decoded bytes before appending each chunk.
@@ -48,7 +48,13 @@ async function read(url, signal, limit) {
     reader.releaseLock();
   }
   if (!used) throw Error('Empty regional response');
-  return JSON.parse(new TextDecoder().decode(bytes.byteLength === used ? bytes : bytes.subarray(0, used)));
+  return bytes.byteLength === used ? bytes : bytes.subarray(0, used);
+}
+
+const decode = bytes => JSON.parse(new TextDecoder().decode(bytes));
+
+async function read(url, signal, limit) {
+  return decode(await readBytes(url, signal, limit));
 }
 
 export async function loadIndex(signal, initials = false) {
@@ -60,10 +66,17 @@ export async function loadIndex(signal, initials = false) {
   return index;
 }
 
-export async function loadPage(hash, signal, assetUrl) {
+export async function loadPage(hash, signal, assetUrl, previous, current) {
   if (!/^[a-f0-9]{20}$/.test(hash)) throw Error('Invalid regional page key');
-  const rows = await read(pageUrl(hash, assetUrl), signal, PAGE_BYTES);
+  const url = pageUrl(hash, assetUrl);
+  const key = current && hash + ':' + String(url);
+  const saved = previous?.get(key);
+  const bytes = saved ?? await readBytes(url, signal, PAGE_BYTES);
+  const rows = decode(bytes);
   if (!Array.isArray(rows) || rows.length > MAX_ROWS) throw Error('Invalid regional page');
+  // A single response chunk may be a view into a much larger buffer.
+  // Keep only owned bytes. Never share decoded rows with another screen.
+  if (current && current.size < MAX_PAGES) current.set(key, saved ?? new Uint8Array(bytes));
   return rows;
 }
 
@@ -124,6 +137,10 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
   // Nearby itinerary pages use the same score/tie bookmark as a name
   // search, but their leaf order is by distance from the last stop.
   const cursor = kind ? spatialWindow : nameWindow;
+  // A leaf intersecting the itinerary circle can stretch far beyond it.
+  // Use the widest selectable radius, so widening the view still works
+  // without a second read. Ordinary and name searches have no such bound.
+  const outer = kind && spatialWindow ? index.outer : undefined;
   const startPage = cursor?.page || 0;
   const mixed = !kind && !initials && !latin && mixedRange(query, prefix);
   if (mixed === null) return { rows: [], count: 0, partial: false };
@@ -178,6 +195,7 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
       // Either axis alone can rule a point out. Keep hypot for contenders:
       // bookmarks and stable tie order use the original unrounded score.
       const dx = row[1] - pos.x, dz = row[2] - pos.z;
+      if (outer !== undefined && (Math.abs(dx) > outer || Math.abs(dz) > outer)) continue;
       // Once full, even a discarded candidate can prove another page
       // exists. Consume all ties at the bookmark before taking this shortcut.
       if (best.length === size && !ties) {
@@ -188,6 +206,7 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
         }
       }
       const score = Math.hypot(dx, dz) + penalty;
+      if (outer !== undefined && score > outer) continue;
       if (cursor) {
         if (score < cursor.score) continue;
         if (score === cursor.score && ties > 0) { ties--; continue; }

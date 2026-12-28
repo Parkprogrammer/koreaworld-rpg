@@ -75,6 +75,25 @@ button('배편으로 돌아가기')();
 assert.ok(has('배편으로 돌아가기') === false);
 unmodified();
 
+// The 17:00 boat leaves 30 minutes on Udo. One minute later the
+// next sailing arrives as the last return boat leaves. The calculator
+// must agree with the departure board even when refreshed in place.
+pos = piers.seong;
+time = 17 * 60;
+show({ from: 'seong', to: 'udo' });
+button('당일치기 계산')();
+assert.ok(has('최대 체류 시간 30 분'));
+assert.ok(has('부족한 시간 30 분'));
+time++;
+button('위치와 시간 새로고침')();
+assert.ok(has('다음 날 이후 도착'));
+assert.ok(has('도착 후 오늘 안에 출발지로 돌아갈 연결편이 없어요.'));
+assert.ok(!has('오늘 복귀할 수 있는 마지막 출발'));
+assert.ok(!has('최대 체류 시간'));
+button('배편으로 돌아가기')();
+assert.ok(has('오늘 안에 돌아오는 배가 없을 수 있어요.'));
+unmodified();
+
 // In the island interior the panel offers walking navigation rather
 // than granting a boarding or a stamp.
 time = 360;
@@ -148,6 +167,204 @@ assert.ok(has('섬 배송을 마치거나'));
 assert.ok(has('완도항 / 마지막 육지 항구'));
 assert.ok(!has('귀항 경로 저장'));
 assert.equal(book().current().parcel.to, 'wando');
+// Compare a direct transfer with a walk around the island and a return
+// to the phone for directions. Preserve the same reverse itinerary.
+async function cross(to) {
+  await button('승선 후 빠른 이동')();
+  show();
+  assert.equal(book().current().trip.to, to);
+  button('하선하고 방문 기록')();
+}
+const away = id => ({ ...piers[id], lat: piers[id].lat + .0021 });
+const write = localStorage.setItem;
+for (const [from, via, to] of [['gang', 'jeo', 'pohang'], ['tong', 'somae', 'jeogu']]) {
+  for (const walk of [false, true]) {
+    actor = from + '/' + walk;
+    pos = piers[from];
+    show({ from, to });
+    button('이 여정 저장')();
+    await cross(via);
+    const saved = book().current();
+    assert.deepEqual(saved.plan, { stops: [from, via, to], index: 1 });
+    if (walk) {
+      pos = away(via);
+      show();
+      const guide = button('출발지 길 안내');
+      const n = nav.length;
+      actor = 'someone else';
+      guide();
+      assert.equal(nav.length, n);
+      assert.equal(book().current().plan, null);
+      actor = from + '/' + walk;
+      time = 1435;
+      show();
+      button('출발지 길 안내')();
+      assert.deepEqual(book().current(), saved);
+      time = 360;
+      show();
+      localStorage.setItem = () => { throw new Error('full'); };
+      try { button('출발지 길 안내')(); }
+      finally { localStorage.setItem = write; }
+      assert.equal(nav.length, n + 2);
+      assert.deepEqual(nav.at(-1).slice(0, 2), [piers[via].lat, piers[via].lon]);
+      assert.deepEqual(book().current(), saved);
+      pos = piers[via];
+      show();
+    }
+    await cross(to);
+    button('온 길로 돌아가기 → ' + piers[from].name)();
+    assert.deepEqual(book().current().plan.stops, [to, via, from]);
+    await cross(via);
+    await cross(from);
+    assert.equal(book().current().home, from);
+  }
+}
+
+// Returning to a mainland transfer without boarding must leave a saved
+// freight route intact, including after a failed jump or a closed screen.
+actor = 'mainland transfer';
+pos = piers.jeju;
+show({ from: 'jeju', to: 'cheong', cargo: true });
+await cross('wando');
+pos = away('wando');
+const connecting = book().current(), originalGo = ctx.go;
+assert.deepEqual(connecting.plan, { stops: ['jeju', 'wando', 'cheong'], index: 1, freight: true });
+let finish, jumps = 0;
+ctx.go = () => new Promise(resolve => { finish = resolve; jumps++; });
+show();
+const jump = button('출발 항구로 빠른 이동');
+const waiting = jump();
+const duplicate = jump();
+assert.equal(jumps, 1);
+await duplicate;
+dispose();
+finish(false);
+await waiting;
+ctx.go = originalGo;
+show();
+assert.deepEqual(book().current(), connecting);
+await button('출발 항구로 빠른 이동')();
+assert.equal(pos.lat, piers.wando.lat);
+assert.deepEqual(book().current(), connecting);
+
+// A different route still requires a successful save. A replaced plan
+// cannot let a stale directions button navigate or overwrite progress.
+pos = away('wando');
+show();
+const oldGuide = button('출발지 길 안내');
+const nextRoute = { stops: ['wando', 'jeju'], index: 0 };
+book().apply({ type: 'plan', plan: nextRoute }, { at: ctx.now().getTime(), position: pos, mode: 'foot' });
+const oldCount = nav.length;
+oldGuide();
+assert.equal(nav.length, oldCount);
+assert.deepEqual(book().current().plan, nextRoute);
+show({ from: 'wando', to: 'cheong' });
+localStorage.setItem = () => { throw new Error('full'); };
+try {
+  button('출발지 길 안내')();
+  assert.equal(nav.length, oldCount);
+  assert.deepEqual(book().current().plan, nextRoute);
+  assert.ok(has('다시 읽기'));
+} finally { localStorage.setItem = write; }
+show({ from: 'wando', to: 'cheong' });
+button('출발지 길 안내')();
+assert.equal(nav.length, oldCount + 1);
+assert.deepEqual(book().current().plan, { stops: ['wando', 'cheong'], index: 0 });
+
+// Re-selecting the same final sailing on the departure board is
+// still a transfer. Preserve the completed calls and the freight flag.
+function pickDeparture(to) {
+  button('항구 출발과 도착 보기')();
+  const row = root.all().find(el => el.tag === 'section' &&
+    el.children.some(c => c.tag === 'strong' && c.textContent === piers[to].name));
+  assert.ok(row, to);
+  row.children.find(c => c.tag === 'button' && c.textContent === '이 구간 선택').onclick();
+}
+actor = 'board transfer';
+pos = piers.jeju;
+show({ from: 'jeju', to: 'cheong', cargo: true });
+await cross('wando');
+const transferred = book().current();
+pos = away('wando');
+show();
+pickDeparture('cheong');
+button('출발지 길 안내')();
+assert.deepEqual(book().current(), transferred);
+pos = piers.wando;
+show();
+pickDeparture('cheong');
+assert.ok(has('산지 화물 운송 중') && !has('배송 맡기'));
+await cross('cheong');
+button('온 길로 돌아가기 → 제주항')();
+assert.deepEqual(book().current().plan.stops, ['cheong', 'wando', 'jeju']);
+
+// A non-stop ticket can also replace a saved route via another island
+// even when the same port is the final destination.
+actor = 'board shortcut';
+pos = piers.cheong;
+book().apply({ type: 'plan', plan: { stops: ['cheong', 'wando', 'chuja', 'jeju'], index: 0 } },
+  { at: ctx.now().getTime(), position: pos, mode: 'foot' });
+show();
+await cross('wando');
+pickDeparture('jeju');
+await cross('jeju');
+assert.deepEqual(book().current().back.stops, ['jeju', 'wando']);
+
+// The fastest itinerary can change after collection, but a receipt is
+// for one crossing. Removing a plan explicitly keeps the active parcel.
+const destination = () => root.all().find(c => c.attrs['aria-label'] === '목적지와 환승')
+  .children.find(c => c.selected).textContent;
+for (const [from, to, via, departure] of [
+  ['wando', 'jeju', 'chuja', 870],
+  ['jeju', 'wando', 'chuja', 885],
+  ['chuja', 'jeju', 'wando', 690],
+]) {
+  actor = from + '-' + to;
+  pos = piers[from];
+  time = departure;
+  show({ from, to });
+  button('배송 맡기')();
+  button('여정 지우기')();
+  const collected = book().current();
+  assert.deepEqual(collected.parcel, { from, to, crossed: false });
+  assert.equal(collected.plan, null);
+  time++;
+  show({ from, to });
+  assert.ok(has('승선 후 빠른 이동 → ' + piers[via].name));
+  assert.equal(destination(), piers[to].name + ' / 환승');
+  button('배송 구간 보기')();
+  assert.ok(has('승선 후 빠른 이동 → ' + piers[to].name), actor);
+  assert.equal(destination(), piers[to].name);
+  assert.deepEqual(book().current(), collected, 'preview does not alter the travel book');
+  ctx.game.weather.mode = 'wind';
+  await button('승선 후 빠른 이동')();
+  assert.deepEqual(book().current(), collected, 'weather rechecked on boarding');
+  ctx.game.weather.mode = 'clear';
+  await button('승선 후 빠른 이동')();
+  assert.deepEqual(book().current().trip, { from, to });
+  show();
+  button('하선하고 방문 기록')();
+  assert.deepEqual(book().current().deliveries, {});
+  button('짐 전달하기')();
+  assert.deepEqual(Object.keys(book().current().deliveries), [from + '/' + to]);
+  assert.equal(book().current().parcel, null);
+}
+
+// Resuming a shipment on the first leg must not truncate the rest of
+// an already saved trip to Seongsan.
+actor = 'onward';
+time = 871;
+pos = piers.wando;
+const onward = { stops: ['wando', 'jeju', 'seong'], index: 0 };
+book().apply({ type: 'collect', to: 'jeju', plan: onward },
+  { at: ctx.now().getTime(), position: pos, mode: 'foot' });
+show();
+button('배송 구간 보기')();
+await button('승선 후 빠른 이동 → 제주항')();
+show();
+button('하선하고 방문 기록')();
+assert.deepEqual(book().current().plan, { ...onward, index: 1 });
+
 dispose();
 assert.deepEqual(root.children, []);
 console.log('Island day trip, changing conditions, guided return and cargo checks passed');
