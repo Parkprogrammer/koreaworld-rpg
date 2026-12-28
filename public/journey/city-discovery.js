@@ -70,7 +70,7 @@ import { STAMP_R as RAIL_STAMP_R } from './rail-core.js';
 import { createWeekly, isoWeek, WEEK_REWARD } from './challenge-core.js';
 import { createFriendMail, MAIL_FRIENDS } from './friend-mail.js';
 import { allow as toastAllow, readLevel as readToastLevel, sceneLevel, writeLevel as writeToastLevel, LEVELS as TOAST_LEVELS } from './toast-level.js';
-import { encode as saveEncode, decode as saveDecode, merge as saveMerge, applyInPlace, summary as saveSummary } from './save-code.js';
+import { encode as saveEncode, decode as saveDecode, merge as saveMerge, applyInPlace, importDraft, summary as saveSummary } from './save-code.js';
 import { compose as radioCompose, createRadioGate, TRAFFIC_R as RADIO_R, DELAY as RADIO_DELAY } from './radio-core.js';
 import { createTrivia, card as triviaCard, TRIVIA_CITIES, SHOW_MS as TRIVIA_MS } from './trivia-core.js';
 import { createMetroCollector, REACH_M as METRO_R } from './metro-core.js';
@@ -4665,8 +4665,7 @@ body.photo-mode #view-hint{display:none}`;
   // Prepare the exact JSON that will be resumed next session. Do not mutate
   // a running activity, the map or the tour until the single write succeeds.
   function prepareImport(next, now, mode) {
-    const draft = JSON.parse(JSON.stringify(core.saved));
-    applyInPlace(draft, next);
+    const draft = importDraft(core.saved, next);
     // Keep local pass navigation while retaining the imported tour's visited
     // stops. Pausing the draft also works offline for named district stops.
     const importedTour = createTourCore(tour.tours, draft);
