@@ -42,4 +42,30 @@ for (let i=0; i<50; i++) {
 }
 assert.equal(edges.size,0,'no holes or T junctions');
 for (const n of [21*51+11,paint]) assert.ok(used.has(n),'preserve ridges and surface marks');
+
+// A split outer leg also creates a sloping edge. Check halfway between
+// metre samples, where the new edge crosses the metre grid.
+function drawnCm(heights, x, z) {
+  const { pos, idx } = tile(heights);
+  for (let j = 0; j < idx.length; j += 3) {
+    const a = 3*idx[j], b = 3*idx[j+1], c = 3*idx[j+2];
+    const dx = x-pos[a], dz = z-pos[a+2];
+    const u = pos[b]-pos[a], v = pos[b+2]-pos[a+2], p = pos[c]-pos[a], q = pos[c+2]-pos[a+2];
+    const area = v*p-u*q, s = (dz*p-dx*q)/area, t = (dx*v-dz*u)/area;
+    if (s >= 0 && t >= 0 && s+t <= 1)
+      return 100*((1-s-t)*pos[a+1]+s*pos[b+1]+t*pos[c+1]);
+  }
+  assert.fail('missing edge');
+}
+// Each omitted sample is within 2 cm of the original plane, but
+// connecting +2 to zero can pass 3 cm above two samples at -2.
+for (const corner of [0, 2600]) for (const edge of [1,51]) {
+  const slope = new Int16Array(2601);
+  const step = corner ? -1 : 1;
+  slope[corner+step*edge] = 2;
+  slope[corner+step*(52-edge)] = slope[corner+step*52] = -2;
+  const x = corner%51 + step*(edge === 1 ? .5 : 1);
+  const z = Math.floor(corner/51) + step*(edge === 1 ? 1 : .5);
+  assert.ok(Math.abs(drawnCm(slope,x,z)+2) <= 2.0001,'2 cm between adjacent samples');
+}
 console.log('[PASS] Mobile survey mesh, unchanged samples, paving, winding and all metre seams');

@@ -58,9 +58,15 @@ function smooth(h, i) {
       if (((h[2601 + (t >> 3)] >> ((t & 7) * 2)) & 3) !== code) return false;
   }
   const a = h[i], b = h[i + 102], c = h[i + 2], d = h[i + 104];
-  return Math.abs(a + b - 2*h[i + 51]) <= 4 && Math.abs(a + c - 2*h[i + 1]) <= 4 &&
-    Math.abs(b + c - 2*h[i + 52]) <= 4 && Math.abs(b + d - 2*h[i + 103]) <= 4 &&
-    Math.abs(c + d - 2*h[i + 53]) <= 4;
+  const ab = a + b - 2*h[i + 51], ac = a + c - 2*h[i + 1];
+  const db = d + b - 2*h[i + 103], dc = d + c - 2*h[i + 53];
+  const middle = Math.abs(b + c - 2*h[i + 52]);
+  // Splitting a leg at its midpoint adds an edge to the opposite corner.
+  // Where it crosses the metre grid, the worst error for either split
+  // is (abs(ab - ac) + middle) / 4 cm. Check both halves before merging.
+  return middle <= 4 && Math.abs(ab) <= 4 && Math.abs(ac) <= 4 &&
+    Math.abs(db) <= 4 && Math.abs(dc) <= 4 &&
+    Math.abs(ab - ac) + middle <= 8 && Math.abs(db - dc) + middle <= 8;
 }
 
 function patchIndices(idx, n, start, h, cells) {
