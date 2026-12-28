@@ -77,6 +77,12 @@ export function createFarmland(env, scene) {
   const wintering = openFields(env.xz); // where cranes and geese feed
   const yards = [...(standing(day) ? placeYards(env.xz) : []), ...placeSheds(env.xz)]; // fish, leaves and fruit dried in the wind
   let asked = false;
+  let retryAt = 0, retryDelay = 1000;
+  let pans = null;
+  function reconnect() {
+    retryAt = 0;
+    retryDelay = 1000;
+  }
   let dead = false;
   let pieces = null;
   let trees = null;
@@ -466,12 +472,22 @@ export function createFarmland(env, scene) {
       if (dead) return;
       if (pz > JEJU || hypot(px, pz) < HOME) return hide();
       if (!data) {
-        if (!asked) {
+        if (!asked && (!retryAt || performance.now() >= retryAt)) {
           asked = true;
+          if (retryAt) globalThis.removeEventListener?.('online', reconnect);
           // without the list of salt pans the fields are drawn all the same
-          const pans = env.json('nature/salt-pans.json').then(d => { salt = saltBlocks(d); }, () => {});
+          pans ??= env.json('nature/salt-pans.json').then(d => {
+            if (!dead) salt = saltBlocks(d);
+          }, () => { pans = null; });
           const farms = env.json('nature/farmland.json');
-          farms.then(async d => { await pans; if (!dead) data = d; }, () => { asked = false; });
+          farms.then(async d => { await pans; if (!dead) data = d; }, () => {
+            if (dead) return;
+            // A rejected fetch can settle before the very next frame.
+            asked = false;
+            retryAt = performance.now() + retryDelay;
+            retryDelay = min(8000, retryDelay * 2);
+            globalThis.addEventListener?.('online', reconnect, { once: true });
+          });
           // Do not block the first frame on the optional index.
           if (env.unzip) {
             Promise.all([farms, env.unzip('nature/farm-districts.bin')])
@@ -501,6 +517,7 @@ export function createFarmland(env, scene) {
     },
     dispose() {
       dead = true;
+      globalThis.removeEventListener?.('online', reconnect);
       hide();
       districtAt = pendingDistrict = data = null;
       if (scene.userData.farms?.blocks === blocks) delete scene.userData.farms;
