@@ -47,12 +47,12 @@ function bitCount(mask) {
 
 // Rank by extra length rather than just distance from the last stop. Prefer
 // a new activity over another of the same kind, within a fixed travel budget.
-function nextStop(origin, route, candidates, radius, excluded, probe = false) {
+function nextStop(origin, route, candidates, radius, excluded, probe = false, removed = null) {
   const selected = route.legs.map(leg => leg.stop);
   const covered = selected.reduce((bits, point) => bits | point.mask, 0);
   let chosen = null, best = Infinity, rejected = false;
   for (const point of candidates) {
-    if (excluded?.has(point.key) || !distinct(selected, point)) continue;
+    if (excluded?.has(point.key) || point.name === removed || !distinct(selected, point)) continue;
     let previous = distance(origin, point), extra = Infinity;
     for (const { stop, metres } of route.legs) {
       const next = distance(point, stop);
@@ -73,7 +73,7 @@ function nextStop(origin, route, candidates, radius, excluded, probe = false) {
   // stops, including the proposed stop, never the entire regional catalogue.
   if (chosen || !rejected || selected.length < 2) return chosen;
   for (const point of candidates) {
-    if (excluded?.has(point.key) || !distinct(selected, point)) continue;
+    if (excluded?.has(point.key) || point.name === removed || !distinct(selected, point)) continue;
     const { total } = orderStops(origin, [...selected, point]);
     if (total > radius * 2) continue;
     if (probe) return point;
@@ -107,11 +107,14 @@ export function swapStop(origin, route, candidates, radius, key, skipped) {
 }
 
 function replacement(origin, route, candidates, radius, key, skipped, probe) {
-  const remaining = route.legs.filter(leg => leg.stop.key !== key).map(leg => leg.stop);
-  if (remaining.length === route.legs.length) return null;
+  const removed = route.legs.find(leg => leg.stop.key === key);
+  if (!removed) return null;
+  const remaining = route.legs.filter(leg => leg !== removed).map(leg => leg.stop);
   const excluded = new Set(skipped);
   excluded.add(key);
-  const point = nextStop(origin, orderStops(origin, remaining), candidates, radius, excluded, probe);
+  // A summit can also have a separate photo marker with the same name.
+  // Replacing one with the other leaves the itinerary visibly unchanged.
+  const point = nextStop(origin, orderStops(origin, remaining), candidates, radius, excluded, probe, removed.stop.name);
   if (probe || !point) return point;
   return orderStops(origin, [...remaining, point]);
 }

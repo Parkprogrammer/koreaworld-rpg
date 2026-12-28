@@ -106,4 +106,13 @@ function* probeChoices() {
   throw Error('Unnecessary scan past the first feasible replacement');
 }
 assert.equal(canSwapStop(start, replacement, probeChoices(), 15000, '양떼목장', []), true);
+
+// Namhae Geumsan has separate discovery and summit coordinates. A different
+// marker for the same site should not be the only reason to offer a swap.
+const peak = { ...coast[0], name:'남해 금산', key:'peak', mask:VIEW };
+const marker = { ...peak, x:peak.x+300, key:'photograph', mask:PHOTO };
+const lonePeak = orderStops(start, [peak]);
+assert.equal(canSwapStop(start, lonePeak, [peak, marker], 15000, peak.key, []), false);
+assert.equal(swapStop(start, lonePeak, [peak, marker], 15000, peak.key, []), null);
+assert.equal(swapStop(start, lonePeak, [marker, coast[1]], 15000, peak.key, []).legs[0].stop, coast[1]);
 console.log('[PASS] local itineraries', { routes, areas: regions.size, threeStops: rich.size, combined, altered });
