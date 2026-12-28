@@ -24,7 +24,7 @@ const PROGRESS = [-.42, -.28, -.05, .16, .32, .42];
 const LINE_OF = [0, 1, 2, 2, 3]; // who has it, by the lines above
 const ballAt = k => (k < HALF ? PROGRESS[k] : -PROGRESS[k - HALF]);
 
-/** roles: { sides: [role, role], keeper }, referee: role or null */
+/** roles: { sides: [role, role], keeper: role or null }, referee: role or null */
 export function soccer({ long, wide, seed, roles, referee = null, name = 'soccerBall' }) {
   const lines = LINES[sideFor(long)];
   const draw = (...n) => hash(seed, ...n);
@@ -79,7 +79,7 @@ export function soccer({ long, wide, seed, roles, referee = null, name = 'soccer
     if (!team[holder[k]].line) return k % HALF ? 'clasp' : 'hurl';
     return k % HALF === HALF - 2 ? 'kick' : 'sidefoot';
   });
-  const after = k => (holder[(k + 1) % BEATS] === holder[k] ? [touch * 0, 0] : body((k + 1) % BEATS));
+  const after = k => (holder[(k + 1) % BEATS] === holder[k] ? [0, 0] : body((k + 1) % BEATS));
   const looks = beats(k => (acts[k] === 'clasp' ? toward(body(k), body((k + BEATS - 1) % BEATS)) : k === throwing ? (touch > 0 ? Math.PI : 0) : toward(body(k), after(k))));
   const at = beats(k => meet(body(k), looks[k], acts[k]));
   const path = beats(k => {

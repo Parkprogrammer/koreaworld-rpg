@@ -8,11 +8,13 @@ import { inOrchards } from './orchards.js';
 import { onQuays } from './quays.js';
 import { inVillages } from './villages.js';
 import { inYards } from './yards.js';
+import { onCourses } from './players/courses.js';
+import { onPitches } from './players/pitches.js';
 
 const JUMP = 150; // metres: the player was carried somewhere else, so what was said before is of no use
 
 export function createCrews(env, spots) {
-  const sources = [inVillages(env), inYards(env), inFields(env), inOrchards(env), onHills(env), onQuays(env, spots), atBanks(env)];
+  const sources = [inVillages(env), inYards(env), inFields(env), inOrchards(env), onHills(env), onQuays(env, spots), atBanks(env), onPitches(env), onCourses(env)];
   const said = sources.map(() => []);
   let turn = 0;
   let last = null;

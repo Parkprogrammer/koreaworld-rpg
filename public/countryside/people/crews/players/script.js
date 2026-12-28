@@ -11,9 +11,9 @@ export const next = k => (k + 1) % BEATS;
 
 /** Where the ball is when an act meets it, from the middle of the body: [to its left, height, ahead]. Compared with the poses by the test */
 export const MEETS = {
-  kick: [-.09, .11, .42], sidefoot: [-.09, .11, .42], lift: [-.09, .42, .6], highKick: [-.09, .8, .8],
-  throwIn: [0, 1.84, .27], gather: [0, .2, .55], clasp: [0, 1.1, .45], hurl: [-.24, 1.8, .26],
-  dribble: [-.26, .86, .42], chestPass: [0, 1.15, .56], jumpShot: [0, 2.08, .32], rebound: [0, 2.0, .26],
+  kick: [-.09, .11, .42], sidefoot: [-.09, .11, .42], lift: [-.09, .34, .53], highKick: [-.09, .8, .92],
+  throwIn: [0, 1.84, .27], gather: [0, .28, .52], clasp: [0, 1.1, .45], hurl: [-.24, 1.8, .26],
+  dribble: [-.26, .86, .42], chestPass: [0, 1.15, .56], jumpShot: [0, 2.0, .3], rebound: [0, 2.0, .26],
   dig: [0, .84, .56], setUp: [0, 1.75, .26], spike: [-.2, 2.14, .26], serveHand: [-.18, 1.88, .26],
   forehand: [-.84, .92, .51], backhand: [.49, .92, .67], overhead: [-.25, 2.18, .28],
   gloveCatch: [.08, 1.2, .5], scoop: [.1, .16, .52], crouch: [.08, .6, .6], pitch: [-.3, 1.68, .36], batting: [.1, .95, .98],
@@ -40,7 +40,7 @@ export const sideOn = direction => direction - Math.PI / 2;
 
 /**
  * Makes the ways of all people possible: from beat to beat nobody goes farther than `most` metres, and nobody stands in another. pinned(i, k): this one is at
- * the ball and stays where he or she is. ways: [person][beat] = [u, v], changed in place
+ * the ball and gives way little. ways: [person][beat] = [u, v], changed in place
  */
 export function relax(ways, most, pinned, apart = 1.1, rounds = 24) {
   for (let n = 0; n < rounds; n++) {
@@ -49,8 +49,8 @@ export function relax(ways, most, pinned, apart = 1.1, rounds = 24) {
         const [a, b] = [way[k], way[next(k)]];
         const d = hypot(b[0] - a[0], b[1] - a[1]);
         if (d <= most) continue;
-        const [fa, fb] = [pinned(i, k) ? 0 : 1, pinned(i, next(k)) ? 0 : 1];
-        const pull = (d - most) / d / max(1, fa + fb);
+        const [fa, fb] = [pinned(i, k) ? .2 : 1, pinned(i, next(k)) ? .2 : 1];
+        const pull = (d - most) / d / (fa + fb);
         for (const j of [0, 1]) {
           const step = (b[j] - a[j]) * pull;
           a[j] += step * fa;
@@ -65,8 +65,8 @@ export function relax(ways, most, pinned, apart = 1.1, rounds = 24) {
           const [du, dv] = [b[0] - a[0], b[1] - a[1]];
           const d = hypot(du, dv);
           if (d >= apart) continue;
-          const [fa, fb] = [pinned(i, k) ? 0 : 1, pinned(j, k) ? 0 : 1];
-          const push = (apart - d) / max(1, fa + fb);
+          const [fa, fb] = [pinned(i, k) ? .2 : 1, pinned(j, k) ? .2 : 1];
+          const push = (apart - d) / (fa + fb);
           const [p, q] = d > .01 ? [du / d, dv / d] : [i % 2, 1 - i % 2];
           a[0] -= p * push * fa;
           a[1] -= q * push * fa;
