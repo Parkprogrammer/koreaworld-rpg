@@ -4,11 +4,13 @@ import { gzipSync } from 'node:zlib';
 import { dayOf, departures } from '../public/traffic-ext/bus-net.js';
 import { districts } from '../public/journey/library-bus-index.js';
 import { libraryRows } from '../public/journey/library-bus-directory.js';
-import { filterConnections, targets } from '../public/journey/connection-core.js';
+import { categories, filterConnections, targets } from '../public/journey/connection-core.js';
 import { inputs, services, sameDistrict } from '../scripts/journey/library-links.mjs';
 import { loadAreas } from '../scripts/regional-services/areas.mjs';
 import { groundAt } from '../scripts/lib/korea-landcover.mjs';
 
+assert.equal(categories.library,'공공도서관');
+assert.ok(!Object.keys(categories).includes('library'));
 assert.ok(sameDistrict('경기 성남시 중원구','경기도','성남시'));
 assert.ok(!sameDistrict('경기 성남시 중원구','경기도','분당구'));
 assert.ok(!sameDistrict('대구 북구','부산광역시','북구'));
