@@ -8,13 +8,14 @@ import {checkGlbStats,inspectGlb} from '../../public/contribute/asset-checks.mjs
 import {QUANT} from '../../src/chunk-decode.js';
 import {ChunkCollider} from '../../src/streamer.js';
 import '../../scripts/lib/world-static.mjs';
+import {createWalkCamera} from '../../public/structs/walk-camera.js';
 import {createWalking} from '../../src/walking.js';
 import {heroLandmarkExclusion,heroLandmarkHitsBuilding,overlapsHeroLandmark} from '../../src/districts.js';
 import {createKoreaTiles} from '../../scripts/lib/korea-tiles.mjs';
 import {localLandmarkFiles} from './landmark-meshes.mjs';
 
 // Exercise the same GLB, tile data, yaw and collision code the game loads.
-export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance=clearance,meshClearance,clearWalk=[],excludeYards=false,check:inspect,entry=[0,0],fallback=dem+14.44}){
+export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance=clearance,meshClearance,clearWalk=[],lookOut=[],excludeYards=false,check:inspect,entry=[0,0],fallback=dem+14.44}){
   const read=file=>JSON.parse(readFileSync('public/'+file+'.json'));
   const world=read('data/world-static'),catalog=read('data/landmarks-meta');
   const {origin}=read('chunks/manifest');
@@ -35,7 +36,13 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
   assert.ok(shapes.some(s=>s[0]==='b'&&Math.abs(s[2]+s[5]-h)<.05));
   const worldPoint=(u,v)=>({x:x+u*Math.cos(ry)+v*Math.sin(ry),z:z+v*Math.cos(ry)-u*Math.sin(ry)});
   K.around(x,z);
-  const exclusion=heroLandmarkExclusion(site,X,Z),roads=K.segsNear(x,z,m.r+Math.max(50,clearance,pathClearance,meshClearance??0));
+  // Handrails can follow a path closer to the kerb than the main
+  // building. Resolve each setback before choosing the search radius.
+  const setbacks=(shapes,gap)=>shapes.map(shape=>typeof gap==='function'?gap(shape.pts):gap);
+  const walls=setbacks(m.coll,clearance),paths=setbacks(m.plat??[],pathClearance);
+  const radius=Math.max(50,...walls,...paths,meshClearance??0);
+  assert.ok(Number.isFinite(radius),'finite road search radius');
+  const exclusion=heroLandmarkExclusion(site,X,Z),roads=K.segsNear(x,z,m.r+radius);
   assert.ok(roads.length);
   if(excludeYards)assert.ok(site.excludeYards&&exclusion.poly,'keep parking and lamps off the model');
   const kept=[],replaced=[],mapped=[];
@@ -59,8 +66,8 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
   // For separated segments the closest pair includes at least one
   // endpoint. Test both directions, plus proper crossings in the interior.
   const side=(a,b,c,d,u,v)=>Math.sign((c-a)*(v-b)-(d-b)*(u-a));
-  function checkSpace(shapes,gap,point){
-    for(const {pts} of shapes){
+  function checkSpace(shapes,gaps,point){
+    for(const [shape,{pts}] of shapes.entries()){
       assert.ok(pts.length>=3);
       const poly=pts.flatMap(([u,v])=>{
         assert.ok(Math.hypot(u,v)<m.r);
@@ -81,7 +88,7 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
       for(const P of kept)assert.ok(!heroLandmarkHitsBuilding({poly},P,P[0],P[1]),'overlap with retained building');
       for(const [a,b,c,d,width] of roads){
         assert.ok(!K.pip(a,b,poly),'road inside footprint');
-        checkEdges(poly,gap,false,a,b,c,d,width);
+        checkEdges(poly,gaps[shape],false,a,b,c,d,width);
       }
     }
   }
@@ -113,8 +120,8 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
   }
   // Collision polygons follow the model yaw. platformAt reads offsets in
   // the world axes, so rotating those vertices here would test a different path.
-  checkSpace(m.coll,clearance,worldPoint);
-  checkSpace(m.plat??[],pathClearance,(dx,dz)=>({x:x+dx,z:z+dz}));
+  checkSpace(m.coll,walls,worldPoint);
+  checkSpace(m.plat??[],paths,(dx,dz)=>({x:x+dx,z:z+dz}));
   if(clearWalk.length){
     const circles=read('data/landmark-tree-clear').circles.filter(a=>a[3]==='지방 랜드마크 '+site.name);
     assert.equal(circles.length,1);
@@ -229,6 +236,31 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
         }
       }
       inspect({...probes,walk});
+      if(probes.roof)lookOut.forEach(lookout);
+    }
+    // Each lookout gives the walking coordinates, ground level and optional view.
+    // These two-draw civic models have no reduced index range. Test the
+    // loaded geometry, including the vertical lift of a shortened camera arm.
+    const cameraRay=new Raycaster();
+    function lookout([u,v,grade,{underHood,yaw=0,pitches=[.12,.28,.38,.45,.55,.8],atDoor}={}]){
+      const p=worldPoint(u,v),y=manager.platformAt(p.x,p.z,e.y+grade,1.2);
+      assert.ok(Math.abs(y-e.y-grade)<.1&&!coll.push(p,.35,y+.5),id+' inaccessible at '+[u,v]);
+      const head=new Vector3(p.x,y+1.6,p.z);
+      function aim(pitch,outward,open){
+        const dz=7*Math.cos(pitch)*(outward?1:-1);
+        const eye=head.clone().add(new Vector3(Math.sin(ry+yaw)*dz,7*Math.sin(pitch),Math.cos(ry+yaw)*dz));
+        createWalkCamera(coll)(eye,head,1/30);
+        const boom=eye.sub(head),length=boom.length();
+        cameraRay.set(head,boom.normalize());
+        const gap=(cameraRay.intersectObject(e.nearGroup,true)[0]?.distance??Infinity)-length;
+        // At a handle the boom must retract inside its usual 40 cm stop.
+        const fits=open?length>6.99:atDoor?length>0&&length<.4:length>.4&&length<6.99;
+        assert.ok(gap>.08&&fits,
+          id+' entry camera '+[u,v,pitch,outward,length,gap]);
+      }
+      for(const pitch of pitches)aim(pitch,false,false);
+      aim(.08,true,true);
+      if(underHood)aim(.8,true,false);
     }
     const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0));
     // Start below a canopy when checking the walking surface under it.
