@@ -150,7 +150,7 @@ export function createNpcManager(
   let ambRefresh = 0, ambMx = null, ambHubMx = false; const ambHub = new Map();
   let citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
   let rosterHour = -1;
-  let lastBody, lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
+  let lastBody, lastStalls, lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
   const homeIn = new Map();
   const atHome = (n, h) => {
     const start = homeIn.get(n.uuid);
@@ -188,7 +188,10 @@ export function createNpcManager(
       cls(tickerEl, 'show', 0);
     }
   }
+  // Outside Seoul public workers get a real public building as their workplace (npc/civic-work.js, fetched with the first provincial pool)
+  const civicWork = pool => { import('./civic-work.js').then(m => m.upgrade(pool, manifest.origin)).catch(() => {}); };
   const regCit = createRegionalCitizens({ hash: hashString, trait: npkTrait, T: () => T });
+  regCit.onPool = civicWork;
   let dens = null, sim = null, T, ui, rainShock = false, speedMult = 1, simClockH = null, socClk = 0, socAcc = 0, evAcc = 0, modeLbl = '', bubCd = 0, bubU = '', quietMode = true;
 
   let lastLow = false;
@@ -251,6 +254,7 @@ export function createNpcManager(
     const { directory } = await import('./national-citizens.js');
     const n = (await directory()).resolve(u, restOn);
     applyDay(n);
+    if (n) civicWork([n]);
     return n;
   }
   const bump = n => { unread = open ? 0 : min(99, unread + n); const b = D.getElementById(NID[1]); if (b && ui) b.textContent = fmtTpl(ui.rd.hud[+!!unread], [unread]); };
@@ -472,7 +476,15 @@ export function createNpcManager(
   }
 
   const minDist = (pts, x, z) => { let b = 1e9; for (const p of pts) b = min(b, d2(p[0], p[1], x, z)); return b; };
-  const swA = (x, z, d = 1) => coll.sidewalkAt?.(x, z, d) ?? -1e9, rfA = (x, z) => { const r = coll.roofAt(x, z, 1 / 0); return r > -1e8 ? coll.roofAt(x, z, 1 / 0, .6, heightAt(x, z) + 3) : r; }, /* people walk below a building over a street */ hRd = (x, z) => coll.hasRoad?.(x, z);
+  const swA = (x, z, d = 1) => coll.sidewalkAt?.(x, z, d) ?? -1e9, rfA = (x, z) => { const r = coll.roofAt(x, z, 1 / 0); return r > -1e8 ? coll.roofAt(x, z, 1 / 0, .6, heightAt(x, z) + 3) : r; }, /* people walk below a building over a street */ hRd = (x, z) => coll.hasRoad?.(x, z) || beachTile(x, z);
+  // A seafront tile can have a mapped walk and buildings but no road
+  // triangles. Use its live collider list as the tile identity in that
+  // case, so the sidewalk queue still invalidates on stream-out.
+  let beachKeys;
+  function beachTile(x, z) {
+    const key = beachKeys?.get(x * 65536 + z);
+    return key ? coll.byChunk?.get(key) : null;
+  }
   // Only tagged streets, during graph assembly. Allow the ordinary curb,
   // or a clear underpass (0.23 m curb + 2.09 m headroom + 1.38 m deck).
   // Check low stairs on chains and joins even before the park loads.
@@ -641,7 +653,7 @@ export function createNpcManager(
                 if (p.length >= 4 && l >= 10) {
                   chs.push({ tx, tz, p, u, l, y0: raw[0][2], y1: raw.at(-1)[2], x: mx, z: mz, c: w.c, w: lw, v: hab[0], zn: hab[1], n0: [], n1: [] });
                   if (deck) chs.at(-1).deck = true;
-                  if (path) chs.at(-1).trail = w;
+                  if (path) chs.at(-1).trail = w; else if (w.c === 6) chs.at(-1).ped = w.w;
                 }
               }
             }
@@ -1351,7 +1363,7 @@ export function createNpcManager(
     };
     // 첫 길망을 기다리는 동안 최초 배치의 7 m 반경을 소진하지 않는다.
     if (hRd(tx0, tz0) && allChains.length) warmed = true;
-    lastPX = px; lastPZ = pz; lastKey = key;
+    lastPX = px; lastPZ = pz; lastKey = key; lastStalls = scene.userData.streetStalls?.ver; // stalls that open later get their sellers at once
 
     // Start the worker alongside geometry. Keep the same local request as
     // each path becomes ready, so new tiles do not restart the census.
@@ -1721,7 +1733,8 @@ export function createNpcManager(
         if (slot < 0) continue;
       } else {
         if (low && cr.length >= 7) break;
-        if (cr.length >= CROWD_MAX + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break;
+        // a stall never stands without its seller, also where a regional market street is over the usual number
+        if (cr.length >= (e.i.startsWith('vd:street') ? max(crMax, CROWD_MAX) : CROWD_MAX) + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break;
         // One id is one person. A second entry with the same id found the first one's citizen below and listed it again
         if (keptCr.has(e.i)) continue;
       }
@@ -2351,7 +2364,7 @@ export function createNpcManager(
         if (disposed || !ambArs || ambP !== loading) return;
         northClothes = clothes; if (hanok) ambHanok = hanok;
         const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), youth = ids.map((id, k) => /youth/.test(id) ? k : -1).filter(k => k >= 0), work = ids.map((id, k) => /worker/.test(id) ? k : -1).filter(k => k >= 0), office = ids.map((id, k) => /office/.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
-        amb = m.createAmbientCrowd({ THREE, scene, away: peopleAway, trouble, load: walkers, max: 600, tail: 800, archs: ambArs, umb: pl?.umbKit?.(),
+        amb = m.createAmbientCrowd({ THREE, scene, away: peopleAway, trouble, load: walkers, max: 900, tail: 800, archs: ambArs, umb: pl?.umbKit?.(),
           dress: (clothes || hanok)?.dressWalker,
           look: (id, sd, hM, garment) => {
             if (streetLook) return streetLook.look(id, sd, garment);
@@ -2416,9 +2429,9 @@ export function createNpcManager(
       ambHubMx = !!ambMx;
       // people per chunk and the chain weight sum per chunk, once per quarter hour or net change
       ambKey = key; ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambCapF.clear(); ambE.netsChanged = true; const isRainW = wKey === NK[26];
-      const share = ambM.AMB.share, cw = ambM.classWeight, zs = new Map();
+      const share = ambM.AMB.share, cw = ambM.chainWeight, zs = new Map();
       for (const n of nets) for (const c of n._pzc ? [...n.chs, ...n._pzc.filter(q => q.yd)] : n.chs) {
-        const k = c.tx + ',' + c.tz, w = c.l * (c.v || .5) * cw(c.c);
+        const k = c.tx + ',' + c.tz, w = c.l * (c.v || .5) * cw(c);
         ambLen.set(k, (ambLen.get(k) || 0) + w);
         const z = zs.get(k) || zs.set(k, { w: 0, s: 0, cm: 0 }).get(k); z.w += w; z.s += w * (share[c.zn] ?? ambM.AMB.shareOther);
         if (c.zn === 'commercial' || c.zn === 'subway') z.cm += w;
@@ -2437,7 +2450,7 @@ export function createNpcManager(
         if (src.length) {
           for (const q of src) {
             const by = [];
-            for (const n of nets) for (const c of n.chs) if ((c.x - q[0]) ** 2 + (c.z - q[1]) ** 2 < q[2] * q[2]) { by.push(c); q[4] += c.l * (c.v || .5) * cw(c.c); }
+            for (const n of nets) for (const c of n.chs) if ((c.x - q[0]) ** 2 + (c.z - q[1]) ** 2 < q[2] * q[2]) { by.push(c); q[4] += c.l * (c.v || .5) * cw(c); }
             if (q[4] > 0) for (const c of by) ambHub.set(c, (ambHub.get(c) || 0) + q[3] / max(q[4], 60));
           }
         }
@@ -2459,9 +2472,12 @@ export function createNpcManager(
           out = max(out, eve * keep); if (eve > 0) ambCapF.set(k, min(1, out / eve));
         }
         ambRho.set(k, out * (z.w ? z.s / z.w : .2) * outF(h) * rain * thin / max(500, W)); // people per unit chain weight
+        if (dens) { let mean = ambMean.get(k); if (mean === undefined) { mean = 0; for (let q = 7; q < 21; q++) mean += dens.outdoorAt(tx, tz, q + .5, false) / 14; ambMean.set(k, mean); }
+          ambShp.set(k, ambM.countShape(out * outF(h) * rain * thin, mean)); }
         ambFlow.set(k, dens?.flowAt(tx, tz, h, wkEnd) || null);
         const g = ageMix(dens?.groupMixAt(tx, tz, h, wkEnd), curSido); if (g) { kidW += g[3]; oldW += g[4]; offW += g[0]; youW += g[1]; fldW += g[2]; nW++; }
       }
+      for (const n of nets) for (const c of n.chs) { const q = c._cn ??= ambM.countedPerM(c, toX, toZ); if (q) c.cnt = q * (ambShp.get(c.tx + ',' + c.tz) || 0); }
       // adults by the hour's group mix: office, young, field workers; the hi-vis worker look only for field workers at work
       // (9 to 17 h on a weekday, a few on the way after), estimated
       { const t = offW + youW + fldW; ambAd = t > 0 ? [offW / t, fldW / t * (!wkEnd && h >= 8.5 && h < 17.5 ? .7 : .12)] : [.45, .05]; }
@@ -2533,7 +2549,7 @@ export function createNpcManager(
   let ambKids = .04, ambM = null, ambWait = 0, ambPzL = null, ambPzMs = 0, cgcD, cgcY = null;
   // ground on a walkway below street level (stream-walks.js): the channel's own walkway height (also under its bridges), else the terrain
   const lowY = (x, z) => { const y = cgcY ? cgcY(x, z) : NaN; return y === y ? y : heightAt(x, z); };
-  const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map();
+  const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map(), ambMean = new Map(), ambShp = new Map(); // weekday mean of people outdoors, and now against it, by tile
   const ambGh = [], ambGhP = [], propGh = [], lampWho = { people: null, crowd: ambGh, onFoot: false }; // lampWho: lamp-shade.js reads the joints of the realistic people
   const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
   // footing for the park and yard footways (ambient-crowd yardChains): ground, not water, no roof, not a traffic lane (footway surfaces
@@ -2544,7 +2560,7 @@ export function createNpcManager(
     nets: [], yd: ambYd, px: 0, pz: 0, oldShare: .17, netsChanged: false, hurry: 1, oth: ambOth, nOth: 0, avoid: null, car: null,
     ok: c => c.kp ? inNorth : !c.bridge && !!hRd(c.tx, c.tz), // the far crowd keeps to the ground
     // people per metre on a chain: the chunk's people per unit weight x the chain's weight per metre (v x class)
-    density: c => { const d = ((ambRho.get(c.tx + ',' + c.tz) || 0) + (ambHub.get(c) || 0)) * (c.v || .5) * ambM.classWeight(c.c); return c.yd && c.zn === 'park' && ambPkM ? max(d, c.pkK ? ambPkM * c.pkK * (globalThis.__game?.news?.crowd?.(c.x, c.z) ?? 1) : ambPkM) : d; }, // pkK: stream walkways (stream-walks.js), with the festival crowd of the day
+    density: c => { const d = ((ambRho.get(c.tx + ',' + c.tz) || 0) + (ambHub.get(c) || 0)) * (c.v || .5) * ambM.chainWeight(c); if (c.cnt > d) return c.cnt; return c.yd && c.zn === 'park' && ambPkM ? max(d, c.pkK ? ambPkM * c.pkK * (globalThis.__game?.news?.crowd?.(c.x, c.z) ?? 1) : ambPkM) : d; }, // pkK: stream walkways (stream-walks.js), with the festival crowd of the day
     flow: c => ambFlow.get(c.tx + ',' + c.tz) || null,
     capF: c => ambCapF.get(c.tx + ',' + c.tz) ?? 1,
     // which side of the chain is the kerb: +1 for the +lat side (-tz, tx), else -1
@@ -2619,7 +2635,8 @@ export function createNpcManager(
   // are drawn under this group while it is visible. It must be detached
   // before the disposable station is traversed.
   let metroGroup;
-  function metroGuests(dt, records, pos) {
+  // hall: the scene other players stand in there (online/univ-online.js). Their bodies are drawn with these people
+  function metroGuests(dt, records, pos, hall = null) {
     if (!ready || disposed || !citizens.length) return;
     if (!metroGroup) {
       metroGroup = new THREE.Group();
@@ -2633,6 +2650,7 @@ export function createNpcManager(
     uT.value = performance.now() / 1e3 % 1e4;
     dressForWeather();
     camera?.updateMatrixWorld();
+    if (nearAv) { nearAv.lobby = metroGroup; nearAv.beside = hall; }
     drawNear(dt, indoor, pos, null, records);
     finishDraw();
     return metroGroup;
@@ -2640,6 +2658,7 @@ export function createNpcManager(
   function endMetro() {
     if (!metroGroup) return;
     room?.end();
+    if (nearAv) nearAv.lobby = nearAv.beside = null;
     nearAv?.hideAll();
     metroGroup.removeFromParent();
     metroGroup = null;
@@ -2777,7 +2796,7 @@ export function createNpcManager(
     dressForWeather();
     const routesChanged = coll.sidewalkAt && sidewalks.tick(tx0, tz0, low);
     sim?.warm(tx0, tz0, isWeekend());
-    if (routesChanged || low !== lastLow || key !== lastKey || marketChanged(px,pz) || lastBody !== ux?.life?.n || d2(px, pz, lastPX, lastPZ) > 55) refreshActive(px, pz, tod, wMode);
+    if (routesChanged || low !== lastLow || key !== lastKey || marketChanged(px,pz) || lastBody !== ux?.life?.n || lastStalls !== scene.userData.streetStalls?.ver || d2(px, pz, lastPX, lastPZ) > 55) refreshActive(px, pz, tod, wMode);
     // Give walkers time to leave the view. Reuse the same crowd without rebuilding it.
     else if (simT >= nextGardenWalk) offerGarden(crowd,px,pz,h,low,wKey,false);
     simT += dt; socClk += sdt; if (bubCd > 0) bubCd = max(0, bubCd - dt);
@@ -3927,7 +3946,14 @@ export function createNpcManager(
         pedL = m.pedLines && manifest?.origin ? [...m.pedLines(cf?.w, manifest.origin), ...m.pedLines(cfm?.w, manifest.origin), ...m.pedLines(cfm?.wMore, manifest.origin), ...gWalks] : null;
         // [BLDG-B] the walkway on top of the city walls (props-ext/wall-walks.json, regional-crowd.js wallLines)
         wallL = m.wallLines ? m.wallLines(wwj) : null;
+        beachKeys = new Map();
+        for (const line of promL) if (line.beach) for (const [x,z] of line.P) {
+          const tx = floor(x / CS), tz = floor(z / CS), id = tx * 65536 + tz;
+          if (!beachKeys.has(id)) beachKeys.set(id, tx + ',' + tz);
+        }
         promM = m; sidewalks.clear(); lastKey = '';
+        // the sand of the other beaches outside Seoul (data/country/beaches.json)
+        import('../beaches/walk-lines.js').then(w => w.load()).then(L => { if (!disposed) { promL.push(...L); sidewalks.clear(); lastKey = ''; } }, () => {});
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; import('../journey/metro-times.js').then(t => { regMet.times = t.entranceFlow; }, () => {}); /* real hours and headways of provincial stations */ regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.(regRide) || null;
       regRide.onBoard = seatBook(m).board; regRide.onAlight = busSeats.alight;

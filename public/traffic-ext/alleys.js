@@ -30,7 +30,7 @@ const cell = (i, j) => i * 100003 + j;
 export function createAlleys(c) {
   const { edges, nodes, edgeBuckets, streamer, mkEdge, sample, laneCount, laneOffset, hash, agents, st } = c;
   let list = [], stems = new Map(), outs = new Map(), mouths = new Map(), buckets = new Map(), byKey = new Map(), ver = 0, nextId = -2e6, nextNode = 1e7;
-  let job = null, bx = NaN, bz = NaN, commits = -1, dirty = false, wait = 0, count = 0, moving = 0, inside = false, px = 0, pz = 0, chaser = null;
+  let job = null, stalls = [], stallsVer = 0, bx = NaN, bz = NaN, commits = -1, dirty = false, wait = 0, count = 0, moving = 0, inside = false, px = 0, pz = 0, chaser = null;
   const me = { slot: -1, len: 4.8, motion: [0, 0, 0] }, nodeId = new Map(), tiles = new Map(), busy = new Map(), soon = new Map(), cross = new Map(), around = [], waits = new WeakMap(), gives = new WeakMap(), still = new WeakMap(), _p = [0, 0, 0, 0], stats = { builds: 0, ms: 0, in: 0, km: 0 };
   const at = (e, s) => { _p[0] = s; sample(e, _p, _p); return _p; };
   const push = (m, k, v) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
@@ -132,12 +132,17 @@ export function createAlleys(c) {
     }
     // 5. 세워 둔 차가 차지한 옆 자리
     const took = new Map(), F = R + 300, T0 = []; for (let X = floor((x0 - F) / TILE); X <= floor((x0 + F) / TILE); X++) for (let Z = floor((z0 - F) / TILE); Z <= floor((z0 + F) / TILE); Z++) { const t = parked(X, Z); if (t) T0.push([X, Z, t]); }
-    let have = 0; for (const t of tiles.values()) if (t) have++;
+    let have = stallsVer * 1000; for (const t of tiles.values()) if (t) have++;
+    // 길가에 선 노점(props-ext/stall-field.js)도 세워 둔 차처럼 옆 자리를 차지한다
+    const take = (x, z, yaw) => {
+      const hx = Math.sin(yaw), hz = Math.cos(yaw); let b = null, bd = Infinity; for (const [e, q] of pieces.get(cell(floor(x / 12), floor(z / 12))) || []) { const P = e.pts, [u, d, l] = seg(x, z, P[q], P[q + 1], P[q + 2], P[q + 3]); if (d < bd && d < e.w / 2 + .6 && abs((P[q + 2] - P[q]) * hx + (P[q + 3] - P[q + 1]) * hz) > .9 * l) { bd = d; b = [e, e.cumLen[q >> 1] + u * l, ((z - P[q + 1]) * (P[q + 2] - P[q]) - (x - P[q]) * (P[q + 3] - P[q + 1])) / l]; } }
+      if (b) push(took, b[0], b);
+    };
+    for (const q of stalls) if (abs(q.x - x0) < F && abs(q.z - z0) < F) take(q.x, q.z, q.yaw);
     for (const [X, Z, t] of T0) {
       for (let i = 0, n = t.getUint32(4, true); i < n; i++) {
         if (!(i & 255)) yield; const o = 8 + i * 6, x = X * TILE + t.getUint16(o, true) * .05, z = Z * TILE + t.getUint16(o + 2, true) * .05; if (abs(x - x0) > F || abs(z - z0) > F) continue;
-        const yaw = t.getUint8(o + 4) / 256 * 6.2832, hx = Math.sin(yaw), hz = Math.cos(yaw); let b = null, bd = Infinity; for (const [e, q] of pieces.get(cell(floor(x / 12), floor(z / 12))) || []) { const P = e.pts, [u, d, l] = seg(x, z, P[q], P[q + 1], P[q + 2], P[q + 3]); if (d < bd && d < e.w / 2 + .6 && abs((P[q + 2] - P[q]) * hx + (P[q + 3] - P[q + 1]) * hz) > .9 * l) { bd = d; b = [e, e.cumLen[q >> 1] + u * l, ((z - P[q + 1]) * (P[q + 2] - P[q]) - (x - P[q]) * (P[q + 3] - P[q + 1])) / l]; } }
-        if (b) push(took, b[0], b);
+        take(x, z, t.getUint8(o + 4) / 256 * 6.2832);
       }
     }
     for (const e of L) if (e.ly.k === 0 && e.ly.tile !== have) { e.ly.tile = have; const own = took.get(e), other = !own && e.ly.rev && took.get(e.ly.rev); room(e, own || (other || []).map(([, s, o]) => [e, e.L - s, -o])); }
@@ -215,9 +220,15 @@ export function createAlleys(c) {
   /** 골목(과 들머리)의 끝에서 다음 길 */
   function next(ag, cur, ok) {
     const { k, of } = cur.ly; if (k === 2) return c.next(ag, of, ok);
+    const assigned = ag.em || ag.home || ag.pursuit;
     let best = null, bs = -Infinity; const calm = !ag.pursuit && !ag.sr && !ag.em;
     for (const b of outOf(cur.v)) {
-      if (!joins(cur, b) || ok && !ok(b)) continue;
+      // Stems duplicate the start of a main road. Normal traffic joins one
+      // from that road in step() only after finding a usable exit. A siren
+      // alone is not a dispatch, and does not open a service lane.
+      if (!joins(cur, b)) continue;
+      if (!assigned && b.ly && (b.ly.svc || b.ly.k === 1 || cur.ly.out && !b.ly.out)) continue;
+      if (ok && !ok(b)) continue;
       let q = dot(cur, b) * .5 + hash(b.id, ag.slot + floor(c.now())) * .9;
       if (b.ly?.rev === cur) q -= 8;
       if (ag.pursuit) { const l = b.pts.length, X = px - b.pts[0], Z = pz - b.pts[1]; q += 2.6 * ((b.pts[l - 2] - b.pts[0]) * X + (b.pts[l - 1] - b.pts[1]) * Z) / (b.L * (hypot(X, Z) || 1)); }
@@ -354,6 +365,7 @@ export function createAlleys(c) {
   }
   function frame(dt, x, z) {
     px = x; pz = z; const t0 = performance.now(), cc = streamer.committedCount;
+    const now = globalThis.__game?.scene?.userData.streetStalls?.inRoad; if (now && now !== stalls) { stalls = now; stallsVer++; dirty = true; }
     if (!job && (wait -= dt) <= 0 && (dirty || cc !== commits || !(hypot(x - bx, z - bz) < MOVE))) { wait = 1; dirty = false; commits = cc; bx = x; bz = z; job = build(x, z); }
     if (job) { do if (job.next().done) job = null; while (job && performance.now() - t0 < 1); stats.ms += performance.now() - t0; }
     // 길이 안 나 돌아서는 차. 꺾던 곡선 위에 서 있었을 수 있어 지금 자세에서 돌아서는 길을 만든다 (예전에는 한순간에 뒤집혔다)
