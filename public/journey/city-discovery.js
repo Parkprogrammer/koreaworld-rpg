@@ -31,7 +31,7 @@ import { createSnow, manParts, heightCm, PARTS_PER_MAN, SNOW_COL, SNOW_XP, R_MIN
 import { createPicnic, siteOf as pcSiteOf, slipsFor, heat as pcHeat, daytime as pcDaytime, N as PC_N, SHOW_R as PC_SHOW_R, PICNIC_XP, SLIP_PARTS, SLIP_COL } from './picnic-core.js';
 import { createBusking, buskerOn, evening as bkEvening, songFor, notesBetween, midiHz, hash as bkHash, SHOW_R as BK_SHOW_R, LISTEN_R as BK_LISTEN_R, LEAVE_R as BK_LEAVE_R, BUSK_XP, BUSK_PARTS, BUSK_COL } from './busk-core.js';
 import { createClamDig } from './clam-dig.js';
-import { createFishing, waterKind, FISH, FISH_KEY, FISH_XP, BITE_S as FISH_BITE_S, WATER_NAME, FLOAT_PARTS, FLOAT_COL } from './fish-core.js';
+import { createBankAccess, bankCell, createFishing, waterKind, FISH, FISH_KEY, FISH_XP, BITE_S as FISH_BITE_S, WATER_NAME, FLOAT_PARTS, FLOAT_COL } from './fish-core.js';
 import { SITES as VISIT_SITES } from './visit/sites.js';
 import { createKite, kiteSites, KITE_R, KITE_PARTS, KITE_COL, HOLD_S as KITE_HOLD_S, DAY_H as KITE_DAY_H, KITE_XP } from './kite-core.js';
 import { createPigeons, PIGEON_XP, FLY_S as PG_FLY_S } from './pigeon-core.js';
@@ -210,12 +210,20 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       + (ev.stamped.length ? `<br>🎫 철도 여행자 도장 ${rail.progress().got}/${rail.progress().n}` : '');
     card.classList.add('on'); clearTimeout(cardT); cardT = setTimeout(() => card.classList.remove('on'), 6500);
   }
+  // A train can wait at a platform for many polls. A visit starts when the
+  // passenger steps off. Both the HUD and the background poll call us.
+  function aboard() {
+    if (!G?.st?.metro?.ride) return false;
+    seenTp = G.st.tpFrom;
+    return true;
+  }
   // 순간이동 직후(5초 안) 출발점이 st.tpFrom 에 있음(main.js teleport). 도장은 걸어서 와도 찍힘
   function checkRail(x, z) {
+    if (aboard()) return;
     const tp = G?.st?.tpFrom, R = REWARD, held = jumpHeld(x, z);
     let t = null;
     // 검색 순간이동은 기차 여행이 아님: 철도 카드, 광역시 순례, 기차 거리에 넣지 않는다
-    if (tp && tp !== seenTp) { seenTp = tp; if (!(tp[2] < performance.now() - 5e3) && jumpAt?.tp !== tp) t = rail.trip(tp[0], tp[1], x, z); }
+    if (tp && tp !== seenTp) { seenTp = tp; if (!(tp[2] < performance.now() - 5e3) && jumpAt?.tp !== tp && !relocation(tp)) t = rail.trip(tp[0], tp[1], x, z); }
     const ev = rail.stamp(x, z);
     if (t) {
       railCard(t, ev); hopTrip(t, tp);
@@ -926,7 +934,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 찌가 움직이면(🐟 입질) 1.3초 안에 Shift+F 로 챔질. 잡은 고기는 놓아 줌, 처음 잡은 고기마다 +XP(J 카드 도감). 찌와 줄은 InstancedMesh 1개
   // (상자 3개, 그리기 1번), 던져 둔 동안만 프레임마다 그림. 물 높이는 찌 자리 땅 + 1.1 m(강,호수 물낯 근사)와 서 있는 둑 높이 가운데 낮은 쪽(추정).
   // Shift+F 는 칸이 떠 있을 때만 '맡은 키'(본 게임 F 는 차 타기라 Shift 없는 F 는 그대로). 알림 '끔'이면 칸도 낚시도 없음
-  const fishing = createFishing(core.saved), fsBox = D.createElement('div');
+  const fishing = createFishing(core.saved), banks = createBankAccess(), fsBox = D.createElement('div');
   fsBox.id = 'journey-fish';
   const fscss = D.createElement('style');
   fscss.textContent = '#journey-fish{position:fixed;left:16px;bottom:430px;z-index:39;max-width:min(250px,72vw);padding:8px 12px;border-radius:10px;background:rgba(14,32,44,.86);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-fish.on{opacity:1;transform:none;pointer-events:auto}#journey-fish button{margin:4px 4px 0 0;padding:3px 10px;border:0;border-radius:8px;background:#1d8a7a;color:#fff;font:inherit;cursor:pointer}#journey-fish .bite{color:#fde68a;font-weight:600}';
@@ -939,15 +947,18 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const fsClaim = e => e?.type !== 'keyup' && keyIs(FISH_KEY, e) && !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '');
   const fsKd = e => { if (!fsClaim(e)) return; e.preventDefault?.(); if (!e.repeat) fishNow(); };
   fsBox.addEventListener?.('click', e => { const b = e?.target?.closest?.('[data-fish]') || (e?.target?.dataset?.fish ? e.target : null); if (b) (b.dataset?.fish === 'reel' ? fishReel() : fishNow()); });
-  // 지금 자리: 지방 도시 물가면 { city, kind }
+  // 지방 도시 밖은 옛 낚시터 표식 근처의 게임 속 물가에서만 허용
   function fsPlace(x, z) {
     const st = G?.st; let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
-    if (!st || (st.mode !== 'walk' && st.mode !== 'run') || rd || !G?.coverAt || toastLevel === 'off') return null;
-    if (!fishing.line && clams.here) return null; // no water in front of the feet
-    const c = core.cityAt(x, z); if (!c) return null;
-    try { if (!nearWater(fsWater, x, z)) return null; } catch { return null; }
+    if (!st || (st.mode !== 'walk' && st.mode !== 'run') || rd || !G?.coverAt || toastLevel === 'off') return banks.leave();
+    if (!fishing.line && clams.here) return banks.leave();
+    const c = core.cityAt(x, z);
+    if (c) banks.leave();
+    else if (!bankCell(x, z)) return banks.leave();
+    try { if (!nearWater(fsWater, x, z)) return banks.leave(); } catch { return banks.leave(); }
+    if (!c && !banks.near(x, z)) return null;
     let kind = 'fresh'; try { kind = waterKind(fsWater, x, z); } catch {}
-    return { city: c.id, name: c.name, kind };
+    return c ? { city: c.id, name: c.name, kind } : { city: '물가', name: '물가', kind };
   }
   // 찌 자리: 가장 가까운 물 방향으로 물가에서 3 m 더
   function fsSpot(x, z) {
@@ -1023,12 +1034,13 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     if (!fishing.cancel()) return;
     fsDrop(); fsMsg = null; fsBoxDraw(now);
   }
+  const inReach = (x, z) => fsAt && Math.hypot(fsAt.x - x, fsAt.z - z) <= 16;
   function checkFish(x, z, now = Date.now()) {
     clams.check(x, z, now, toastLevel === 'off');
     fsHere = fsPlace(x, z);
     if (fishing.line) {
       // 물가를 벗어나거나 탈것에 타면 줄을 거둠(물가를 따라 몇 걸음은 괜찮음)
-      if (!fsHere || !fsAt || Math.hypot(fsAt.x - x, fsAt.z - z) > 16) { fishing.cancel(); fsDrop(); fsMsg = fsHere ? null : '<b>🎣 줄을 거뒀어요</b>'; fsMsgT = now + 3000; }
+      if (!fsHere || !inReach(x, z)) { fishing.cancel(); fsDrop(); fsMsg = fsHere ? null : '<b>🎣 줄을 거뒀어요</b>'; fsMsgT = now + 3000; }
       else { fsEvent(fishing.step(now), now); if (fishing.line) { fsDraw(now); fsLoop(); } }
     }
     fsBoxDraw(now);
@@ -1036,8 +1048,14 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   }
   // 던지거나 챔질
   function fishNow(now = Date.now()) {
-    if (fishing.line) { const ev = fishing.hook(now); fsEvent(ev, now); return ev; }
-    const p = G?.st?.pos; if (!p) return null;
+    const p = G?.st?.pos;
+    if (fishing.line) {
+      // Moving or boarding between polls must not award a catch.
+      fsHere = p && inReach(p.x, p.z) ? fsPlace(p.x, p.z) : null;
+      if (!fsHere) { banks.leave(); fishReel(now); return null; }
+      const ev = fishing.hook(now); fsEvent(ev, now); return ev;
+    }
+    if (!p) return null;
     if (clams.press(now)) return null;
     const here = fsPlace(p.x, p.z); if (!here) return null;
     fsHere = here; fsAt = fsSpot(p.x, p.z); if (!fsAt) return null;
@@ -2743,36 +2761,27 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     };
   }
   // 오일장(market-core.js, 데이터는 뉴스 앱과 같은 korea.json o5): 장날이면 가까이 왔을 때 알림 한 번(하루에 장마다),
-  // 장 서는 시각(mkt.h)에 장 자리 700 m 안이면 가장 가까운 도로 양쪽 가장자리에 노점 10칸(천막, 좌판, 기둥: InstancedMesh 3개, 그리기 3번). 멀어지거나 장이 끝나면 dispose
+  // 장 서는 시각(mkt.h)에 장 자리 700 m 안이면 가장 가까운 도로 양쪽 가장자리에 노점 10칸. 멀어지거나 장이 끝나면 치움
   // 업적(장 구경, 축제 구경) 기록 칸: 저장된 값이 물건이 아니면 새로
   const VISIT_M = 400, savedObj = k => (core.saved[k] && typeof core.saved[k] === 'object' && !Array.isArray(core.saved[k]) ? core.saved[k] : (core.saved[k] = {}));
   const market = createMarketCore(MARKET_DATA, toXZ), mkSeen = new Set();
   let stalls = null;
   const dsTxt = m => m.ds.map(d => d || 10).join(',');
+  // 노점 모양과 자리, 살 것: props-ext/market-day-stalls.js (거리 노점과 같은 틀 하나, 그리기 2번)
+  const standUp = (key, list, road) => {
+    const h = { gone: false, off: null };
+    h.ready = import('../props-ext/market-day-stalls.js').then(m => { if (!h.gone) h.off = m.standUp(G, key, list, road); return h; }).catch(e => { console.warn('[stalls]', e); return h; });
+    return h;
+  };
+  const takeDown = h => { h.gone = true; h.off?.(); h.off = null; };
   function dropStalls() {
     if (!stalls) return;
-    G?.scene?.remove?.(stalls.group);
-    for (const o of stalls.group.children) { o.geometry?.dispose?.(); o.material?.dispose?.(); o.dispose?.(); }
-    stalls = null;
+    takeDown(stalls.up); stalls = null;
   }
   function buildStalls(m, road) {
-    const T = G.THREE, spots = market.layoutFit(road), n = spots.length, grp = new T.Group(), dm = new T.Object3D(), col = new T.Color();
-    grp.name = 'journey-market-stalls';
-    const mk = (geo, color, count) => { const im = new T.InstancedMesh(geo, new T.MeshStandardMaterial({ color, roughness: .85 }), count); im.frustumCulled = false; grp.add(im); return im; };
-    const roof = mk(new T.BoxGeometry(2.8, .12, 2.2), 0xffffff, n), table = mk(new T.BoxGeometry(2.4, .8, 1.2), 0x8a6a48, n), pole = mk(new T.BoxGeometry(.08, 2.3, .08), 0x6b7280, n * 2);
-    const ROOF = [0xd94b3d, 0x2f6fb5, 0x3c9a5f, 0xe39b2d, 0xf2f2ee];
-    spots.forEach(([x, z, yaw], i) => {
-      const y = G.heightAt?.(x, z) ?? 0, c = Math.cos(yaw), sn = Math.sin(yaw);
-      const put = (im, j, ox, oy, oz) => { dm.position.set(x + ox * c + oz * sn, y + oy, z - ox * sn + oz * c); dm.rotation.set(0, yaw, 0); dm.updateMatrix(); im.setMatrixAt(j, dm.matrix); };
-      put(roof, i, 0, 2.35, 0); put(table, i, 0, .4, -.2);
-      put(pole, i * 2, 1.3, 1.15, -1.0); put(pole, i * 2 + 1, -1.3, 1.15, -1.0);
-      roof.setColorAt(i, col.setHex(ROOF[i % ROOF.length]));
-    });
-    for (const im of [roof, table, pole]) im.instanceMatrix.needsUpdate = true;
-    if (roof.instanceColor) roof.instanceColor.needsUpdate = true;
-    G.scene.add(grp);
+    const spots = market.layoutFit(road), n = spots.length;
     // 콘솔 확인용 노점 위치(위도, 경도): (await __game.loadCities()).stalls.at
-    stalls = { m, group: grp, n, road: { x: road.x, z: road.z, w: road.w }, at: spots.map(([x, z]) => [x, z]) };
+    stalls = { m, up: standUp('market-day', spots, road), n, road: { x: road.x, z: road.z, w: road.w }, at: spots.map(([x, z]) => [x, z]) };
   }
   function checkMarket(x, z, now = Date.now()) {
     const m = market.nearToday(x, z, now), K = kstDay(now), H = market.hours;
@@ -2886,13 +2895,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     return f;
   }
   // 축제 노점(festival-core stallSites): 기간 중 축제 자리 DECO_R 안이면 등불 줄과 같은 길(nearestRoad 같은 질의) 양옆 차도 밖(보도, 광장, 물가 땅)에 노점 12칸까지
-  // 따로 그룹 'journey-festival-stalls'(InstancedMesh 4개: 차양, 좌판, 기둥, 등). 낮에도 보이게 차양은 빛 받는 재질, 등만 스스로 빛남. DROP_R 밖이나 기간 끝나면 dispose
+  // DROP_R 밖이나 기간이 끝나면 치움
   let fStalls = null, fStallNone = null;
   function dropFestStalls() {
     if (!fStalls) return;
-    G?.scene?.remove?.(fStalls.group);
-    for (const o of fStalls.group.children) { o.geometry?.dispose?.(); o.material?.dispose?.(); o.dispose?.(); }
-    fStalls = null;
+    takeDown(fStalls.up); fStalls = null;
   }
   // 노점 자리 판정 재료(festival-core stallSites env): 불러온 가까운 청크 도로(roadWaysAround), 충돌체 차도 판(kindAt, 격자가 다 된 뒤),
   // 물(coverAt 3), 건물(지붕 roofAt, 벽 push), 땅 높이. 청크나 격자가 아직이면 null(다음 확인에 다시)
@@ -2910,27 +2917,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       ground: G.heightAt ? gh : null,
     };
   }
-  function buildFestStalls(f, spots) {
-    const T = G.THREE, n = spots.length, grp = new T.Group(), dm = new T.Object3D(), col = new T.Color();
-    grp.name = 'journey-festival-stalls';
-    const mk = (geo, mat, count, name) => { const im = new T.InstancedMesh(geo, mat, count); im.name = name; im.frustumCulled = false; grp.add(im); return im; };
-    const roof = mk(new T.BoxGeometry(2.8, .12, 2.2), new T.MeshStandardMaterial({ color: 0xffffff, roughness: .75 }), n, 'canopy');
-    const table = mk(new T.BoxGeometry(2.4, .8, 1.2), new T.MeshStandardMaterial({ color: 0x7a5a3c, roughness: .85 }), n, 'counter');
-    const pole = mk(new T.BoxGeometry(.08, 2.3, .08), new T.MeshStandardMaterial({ color: 0x4b5563, roughness: .8 }), n * 2, 'pole');
-    const lamp = mk(new T.BoxGeometry(.32, .32, .32), new T.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffc46b, emissiveIntensity: 2, roughness: .4 }), n, 'lamp');
-    const ROOF = [0xd94c3d, 0xf2b630, 0x3f7fd1, 0x46a85b, 0xf5efe6, 0xe67e22];
-    spots.forEach(([x, z, yaw], i) => {
-      const y = G.heightAt?.(x, z) ?? 0, c = Math.cos(yaw), sn = Math.sin(yaw);
-      const put = (im, j, ox, oy, oz) => { dm.position.set(x + ox * c + oz * sn, y + oy, z - ox * sn + oz * c); dm.rotation.set(0, yaw, 0); dm.updateMatrix(); im.setMatrixAt(j, dm.matrix); };
-      put(roof, i, 0, 2.35, 0); put(table, i, 0, .4, -.2); put(lamp, i, 0, 2.05, .3);
-      put(pole, i * 2, 1.3, 1.15, -1.0); put(pole, i * 2 + 1, -1.3, 1.15, -1.0);
-      roof.setColorAt(i, col.setHex(ROOF[i % ROOF.length]));
-    });
-    for (const im of [roof, table, pole, lamp]) im.instanceMatrix.needsUpdate = true;
-    if (roof.instanceColor) roof.instanceColor.needsUpdate = true;
-    G.scene.add(grp);
-    fStalls = { f, group: grp, n, spots };
-  }
+  function buildFestStalls(f, spots, road) { fStalls = { f, up: standUp('festival', spots, road), n: spots.length, spots }; }
   function checkFestStalls(x, z, now = Date.now()) {
     if (fStalls && (!fest.active(fStalls.f, now) || Math.hypot(fStalls.f.x - x, fStalls.f.z - z) > F_DROP_R)) dropFestStalls();
     const f = fest.nearActive(x, z, now, F_DECO_R);
@@ -2940,7 +2927,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       if (env) {
         // 차도 밖 빈자리가 STALL_MIN 보다 적으면 노점 없이(멀어졌다 오면 다시 봄)
         const spots = fest.stallSites(road, env);
-        if (spots.length >= F_STALL_MIN) buildFestStalls(f, spots); else fStallNone = f;
+        if (spots.length >= F_STALL_MIN) buildFestStalls(f, spots, road); else fStallNone = f;
       }
     }
     return fStalls;
@@ -2997,82 +2984,16 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     };
   }
   // 야시장(night-market.js: 부산 부평깡통 매일, 전주 남부시장 금,토, 시각과 위치 추정): 여는 시각에 1.2 km 안이면 알림 한 번(하루에 시장마다),
-  // 700 m 안이면 큰길이 아닌 가장 가까운 골목에 불 켠 노점(천막, 좌판, 기둥, 등: InstancedMesh 4개, 그리기 4번), 1 km 밖이나 닫으면 dispose
+  // 700 m 안이면 큰길이 아닌 가장 가까운 골목에 불 켠 노점, 1 km 밖이나 닫으면 치움
   const night = createNightMarkets(toXZ), nSeen = new Set();
   let nStalls = null;
   function dropNight() {
     if (!nStalls) return;
-    for (const g of [nStalls.group, nStalls.glow]) {
-      if (!g) continue;
-      G?.scene?.remove?.(g);
-      for (const o of g.children) { o.geometry?.dispose?.(); o.material?.map?.dispose?.(); o.material?.dispose?.(); o.dispose?.(); }
-    }
-    nStalls = null;
-  }
-  // 불빛 묶음(따로 그룹 'journey-night-market-glow', 그리기 4번): 차양 아랫면(따뜻한 빛 판), 바닥 빛 웅덩이(가산 혼합 둥근 판),
-  // 차양 앞 처진 전구 줄(점: 화면 픽셀 크기라 멀리서도 보임)과 전선(선). 실제 광원은 안 늘림. 텍스처는 캔버스 없이 DataTexture 로 만듦
-  const NIGHT_BULB = 7;
-  function buildNightGlow(T, spots) {
-    const n = spots.length, glow = new T.Group(), dm = new T.Object3D();
-    glow.name = 'journey-night-market-glow';
-    const R = 32, px = new Uint8Array(R * R * 4);
-    for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) {
-      const d = Math.min(1, Math.hypot(i + .5 - R / 2, j + .5 - R / 2) / (R / 2)), a = Math.round(255 * (1 - d) ** 2), q = (j * R + i) * 4;
-      px[q] = px[q + 1] = px[q + 2] = 255; px[q + 3] = a;
-    }
-    const tex = new T.DataTexture(px, R, R, T.RGBAFormat); tex.needsUpdate = true;
-    const under = new T.InstancedMesh(new T.PlaneGeometry(2.7, 2.1), new T.MeshBasicMaterial({ color: 0xffc77a, side: T.DoubleSide, toneMapped: false }), n);
-    const pool = new T.InstancedMesh(new T.PlaneGeometry(5, 4), new T.MeshBasicMaterial({ map: tex, color: 0xffa648, transparent: true, opacity: .7, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), n);
-    under.name = 'canopy-underside'; pool.name = 'light-pool';
-    const bulbPos = [], bulbCol = [], wire = [], cw = new T.Color(0xfff1c8), ca = new T.Color(0xffb04a);
-    spots.forEach(([x, z, yaw], i) => {
-      const y = G.heightAt?.(x, z) ?? 0, c = Math.cos(yaw), sn = Math.sin(yaw), w = (ox, oy, oz) => [x + ox * c + oz * sn, y + oy, z - ox * sn + oz * c];
-      // 판을 눕히고(X -90°) 노점 방향으로 돌림(Y yaw)
-      dm.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
-      dm.position.set(...w(0, 2.28, 0)); dm.updateMatrix(); under.setMatrixAt(i, dm.matrix);
-      dm.position.set(...w(0, .06, .3)); dm.updateMatrix(); pool.setMatrixAt(i, dm.matrix);
-      // 차양 앞 끝(z +1.15) 아래로 처진 전구 줄
-      let prev = null;
-      for (let k = 0; k < NIGHT_BULB; k++) {
-        const t = k / (NIGHT_BULB - 1), p = w(-1.4 + 2.8 * t, 2.22 - .28 * 4 * t * (1 - t), 1.15);
-        bulbPos.push(...p); const cc = k % 2 ? ca : cw; bulbCol.push(cc.r, cc.g, cc.b);
-        if (prev) wire.push(...prev, ...p);
-        prev = p;
-      }
-    });
-    for (const im of [under, pool]) { im.frustumCulled = false; im.instanceMatrix.needsUpdate = true; glow.add(im); }
-    const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(bulbPos, 3)); bg.setAttribute('color', new T.Float32BufferAttribute(bulbCol, 3));
-    const bulbs = new T.Points(bg, new T.PointsMaterial({ size: 5, sizeAttenuation: false, vertexColors: true, toneMapped: false }));
-    const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wire, 3));
-    const line = new T.LineSegments(wg, new T.LineBasicMaterial({ color: 0x2b2118 }));
-    bulbs.name = 'string-bulbs'; line.name = 'string-wire'; bulbs.frustumCulled = line.frustumCulled = false;
-    glow.add(bulbs, line);
-    return glow;
+    takeDown(nStalls.up); nStalls = null;
   }
   function buildNight(m, road) {
-    const T = G.THREE, spots = market.layoutFit(road), n = spots.length, grp = new T.Group(), dm = new T.Object3D(), col = new T.Color();
-    grp.name = 'journey-night-market';
-    const mk = (geo, mat, count) => { const im = new T.InstancedMesh(geo, mat, count); im.frustumCulled = false; grp.add(im); return im; };
-    // 밤에 읽히게(화면 노출 .56, ACES): 차양은 빛을 받지 않는 재질(속에서 등이 비춘 천처럼 제 색), 빛 나는 것은 toneMapped false
-    const roof = mk(new T.BoxGeometry(2.8, .12, 2.2), new T.MeshBasicMaterial({ color: 0xd9d9d9, toneMapped: false }), n);
-    const table = mk(new T.BoxGeometry(2.4, .8, 1.2), new T.MeshStandardMaterial({ color: 0x6b4f36, roughness: .85 }), n);
-    const pole = mk(new T.BoxGeometry(.08, 2.3, .08), new T.MeshStandardMaterial({ color: 0x4b5563, roughness: .8 }), n * 2);
-    // 천막 아래 노란 등 하나씩(스스로 빛나는 재질, 실제 광원은 안 늘림)
-    const lamp = mk(new T.BoxGeometry(.32, .32, .32), new T.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffc46b, emissiveIntensity: 3, roughness: .4, toneMapped: false }), n);
-    const ROOF = [0xc0392b, 0xe67e22, 0xf1c40f, 0x8e44ad, 0x16a085];
-    spots.forEach(([x, z, yaw], i) => {
-      const y = G.heightAt?.(x, z) ?? 0, c = Math.cos(yaw), sn = Math.sin(yaw);
-      const put = (im, j, ox, oy, oz) => { dm.position.set(x + ox * c + oz * sn, y + oy, z - ox * sn + oz * c); dm.rotation.set(0, yaw, 0); dm.updateMatrix(); im.setMatrixAt(j, dm.matrix); };
-      put(roof, i, 0, 2.35, 0); put(table, i, 0, .4, -.2); put(lamp, i, 0, 2.05, .3);
-      put(pole, i * 2, 1.3, 1.15, -1.0); put(pole, i * 2 + 1, -1.3, 1.15, -1.0);
-      roof.setColorAt(i, col.setHex(ROOF[i % ROOF.length]));
-    });
-    for (const im of [roof, table, pole, lamp]) im.instanceMatrix.needsUpdate = true;
-    if (roof.instanceColor) roof.instanceColor.needsUpdate = true;
-    G.scene.add(grp);
-    const glow = buildNightGlow(T, spots);
-    G.scene.add(glow);
-    nStalls = { m, group: grp, glow, n, road: { x: road.x, z: road.z, w: road.w }, at: spots.map(([x, z]) => [x, z]) };
+    const spots = market.layoutFit(road);
+    nStalls = { m, up: standUp('night-market', spots, road), n: spots.length, road: { x: road.x, z: road.z, w: road.w }, at: spots.map(([x, z]) => [x, z]) };
   }
   function checkNight(x, z, now = Date.now()) {
     const m = night.nearOpen(x, z, now, NM_TOAST_R), K = kstDay(now);
@@ -3288,7 +3209,12 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const safe = Object.fromEntries(Object.entries(pollChecks).map(([k, f]) => [k, guard(k, amb(f))]));
   // 아래 이름들은 감싼 것(safe)으로 가림
   let radioChkRef = null; // 19차: 떠난 도시의 라디오와 퀴즈를 내리는 점검 (아래에서 채움)
-  if (G?.st?.pos) { const iv = setInterval(() => { try { radioChkRef?.(); } catch {} try { flushHeld(G.st.pos.x, G.st.pos.z); } catch {} safe.checkShelf(); safe.checkScene(G.st.pos.x, G.st.pos.z); safe.checkHero(G.st.pos.x, G.st.pos.z); safe.checkReview(); safe.checkBites(G.st.pos.x, G.st.pos.z); safe.checkWx(G.st.pos.x, G.st.pos.z); safe.checkMail(G.st.pos.x, G.st.pos.z); safe.checkTaste(G.st.pos.x, G.st.pos.z); safe.checkHaggle(G.st.pos.x, G.st.pos.z); safe.checkBus(G.st.pos.x, G.st.pos.z); safe.checkLegend(G.st.pos.x, G.st.pos.z); safe.checkFinds(G.st.pos.x, G.st.pos.z); safe.checkWeek(G.st.pos.x, G.st.pos.z); safe.checkFestStalls(G.st.pos.x, G.st.pos.z); safe.checkStars(); safe.checkFestPins(G.st.pos.x, G.st.pos.z); safe.checkSkip(G.st.pos.x, G.st.pos.z); safe.checkCats(G.st.pos.x, G.st.pos.z); safe.checkErrand(G.st.pos.x, G.st.pos.z); safe.checkJegi(G.st.pos.x, G.st.pos.z); safe.checkPigeons(G.st.pos.x, G.st.pos.z); safe.checkKite(G.st.pos.x, G.st.pos.z); safe.checkFish(G.st.pos.x, G.st.pos.z); safe.checkBusk(G.st.pos.x, G.st.pos.z); safe.checkPicnic(G.st.pos.x, G.st.pos.z); safe.checkSnow(G.st.pos.x, G.st.pos.z); safe.checkFire(G.st.pos.x, G.st.pos.z); safe.checkStone(G.st.pos.x, G.st.pos.z); safe.checkPuddle(G.st.pos.x, G.st.pos.z); safe.checkBubble(G.st.pos.x, G.st.pos.z); safe.checkPlane(G.st.pos.x, G.st.pos.z); safe.checkEcho(G.st.pos.x, G.st.pos.z); safe.checkYut(G.st.pos.x, G.st.pos.z); safe.checkBoat(G.st.pos.x, G.st.pos.z); safe.checkTop(G.st.pos.x, G.st.pos.z); safe.checkVisit(G.st.pos.x, G.st.pos.z); safe.checkPinwheel(G.st.pos.x, G.st.pos.z); safe.checkTuho(G.st.pos.x, G.st.pos.z); safe.checkMeteor(G.st.pos.x, G.st.pos.z); safe.checkBell(G.st.pos.x, G.st.pos.z); const p = G.st.pos, { checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkBites, checkTour, checkView, checkFest, checkPass } = safe; checkRadio(p.x, p.z); checkRail(p.x, p.z); checkSun(p.x, p.z); checkPhoto(p.x, p.z); checkPost(p.x, p.z); checkSeason(p.x, p.z); checkMetro(p.x, p.z); checkTrip(p.x, p.z); checkTour(p.x, p.z); checkMarket(p.x, p.z); checkNight(p.x, p.z); checkView(p.x, p.z); checkFest(p.x, p.z); checkPass(p.x, p.z); }, 500); iv.unref?.(); }
+  function leaveDeparture() {
+    // Unload the departure scene without discovering stops through the window.
+    if (nearId) { frame.classList.remove('on'); nearId = null; }
+    dropStalls(); dropDeco(); dropFestStalls(); dropNight(); dropBiteLamps();
+  }
+  if (G?.st?.pos) { const iv = setInterval(() => { try { radioChkRef?.(); } catch {} if (aboard()) return leaveDeparture(); try { flushHeld(G.st.pos.x, G.st.pos.z); } catch {} safe.checkShelf(); safe.checkScene(G.st.pos.x, G.st.pos.z); safe.checkHero(G.st.pos.x, G.st.pos.z); safe.checkReview(); safe.checkBites(G.st.pos.x, G.st.pos.z); safe.checkWx(G.st.pos.x, G.st.pos.z); safe.checkMail(G.st.pos.x, G.st.pos.z); safe.checkTaste(G.st.pos.x, G.st.pos.z); safe.checkHaggle(G.st.pos.x, G.st.pos.z); safe.checkBus(G.st.pos.x, G.st.pos.z); safe.checkLegend(G.st.pos.x, G.st.pos.z); safe.checkFinds(G.st.pos.x, G.st.pos.z); safe.checkWeek(G.st.pos.x, G.st.pos.z); safe.checkFestStalls(G.st.pos.x, G.st.pos.z); safe.checkStars(); safe.checkFestPins(G.st.pos.x, G.st.pos.z); safe.checkSkip(G.st.pos.x, G.st.pos.z); safe.checkCats(G.st.pos.x, G.st.pos.z); safe.checkErrand(G.st.pos.x, G.st.pos.z); safe.checkJegi(G.st.pos.x, G.st.pos.z); safe.checkPigeons(G.st.pos.x, G.st.pos.z); safe.checkKite(G.st.pos.x, G.st.pos.z); safe.checkFish(G.st.pos.x, G.st.pos.z); safe.checkBusk(G.st.pos.x, G.st.pos.z); safe.checkPicnic(G.st.pos.x, G.st.pos.z); safe.checkSnow(G.st.pos.x, G.st.pos.z); safe.checkFire(G.st.pos.x, G.st.pos.z); safe.checkStone(G.st.pos.x, G.st.pos.z); safe.checkPuddle(G.st.pos.x, G.st.pos.z); safe.checkBubble(G.st.pos.x, G.st.pos.z); safe.checkPlane(G.st.pos.x, G.st.pos.z); safe.checkEcho(G.st.pos.x, G.st.pos.z); safe.checkYut(G.st.pos.x, G.st.pos.z); safe.checkBoat(G.st.pos.x, G.st.pos.z); safe.checkTop(G.st.pos.x, G.st.pos.z); safe.checkVisit(G.st.pos.x, G.st.pos.z); safe.checkPinwheel(G.st.pos.x, G.st.pos.z); safe.checkTuho(G.st.pos.x, G.st.pos.z); safe.checkMeteor(G.st.pos.x, G.st.pos.z); safe.checkBell(G.st.pos.x, G.st.pos.z); const p = G.st.pos, { checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkBites, checkTour, checkView, checkFest, checkPass } = safe; checkRadio(p.x, p.z); checkRail(p.x, p.z); checkSun(p.x, p.z); checkPhoto(p.x, p.z); checkPost(p.x, p.z); checkSeason(p.x, p.z); checkMetro(p.x, p.z); checkTrip(p.x, p.z); checkTour(p.x, p.z); checkMarket(p.x, p.z); checkNight(p.x, p.z); checkView(p.x, p.z); checkFest(p.x, p.z); checkPass(p.x, p.z); }, 500); iv.unref?.(); }
   let hideT = 0, lastX = 0, lastZ = 0, markD = null, prevD = null, hintV = null;
   // 지도 목적지(G.map.dest, 미니맵 가장자리 방향 점, 차에서 Z 자동 주행)를 다음 미발견 지점에 빌려 씀. 다른 모듈처럼 앞 목적지를 기억했다 돌려줌
   const map = () => G?.map;
@@ -3446,6 +3372,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     if (list.some(r => r.gift)) save();
   };
   function tick(x, z) {
+    if (aboard()) return;
     lastX = x; lastZ = z;
     flushHeld(x, z);
     checkRail(x, z); checkPhoto(x, z);
