@@ -2397,20 +2397,21 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       }
     return near.length?near:undefined;
   }
+  const streetTreeX = t => t.k === 1 && (t.e || !bvReal.species) ? t.x : markCherry(t.x, t.k === 4);
   const settleBv = (list, px, pz, R) => {
     const mouths=entrancesNear(px,pz,R);
     if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
     // No trunk in front of a crossing: the grid of the street trees knows where a row runs, not where it is broken for the walkers.
     list=list.filter(t=>!collider.inCrossingMouth(t.x,t.z));
     list=list.filter(t=>!onCgcLane(t.x,t.z,.9)); // never in the Cheonggyecheon channel, its walls or the cycle tracks beside it
-    if (rail) list=list.filter(t=>!rail.tree(t.x,t.z,t.y,t.h));
+    if (rail) list = rail.trimStreet(list, streetTreeX);
     // A trunk never stands inside a baked solid prop (a planter, cabinet or bench drawn through it); low ones such as tree grates are fine.
     if (collider.propObstacles) list=list.filter(t=>!collider.nearbyProps({x:t.x,z:t.z}).some(b=>b.top>t.y+.2&&t.x>b.x0-.25&&t.x<b.x1+.25&&t.z>b.z0-.25&&t.z<b.z1+.25));
     return krMod?.north?.filterProps?.(list) || list;
   };
   const bvMatrix = t => {
     const w = t.h * [.92, .84, 1, 1, .85][t.k] * (t.w || 1), c = Mco(t.rot) * w, sn = Ms(t.rot) * w;
-    return [c, 0, -sn, 0, 0, t.h, 0, 0, sn, 0, c, 0, t.k === 1 && (t.e || !bvReal.species) ? t.x : markCherry(t.x, t.k === 4), t.y, t.z, 1];
+    return [c, 0, -sn, 0, 0, t.h, 0, 0, sn, 0, c, 0, streetTreeX(t), t.y, t.z, 1];
   };
   let bvRaw = null, bvSig = [], bvSigKey = '';
   const applyBv = (list, px, pz) => {
@@ -2424,8 +2425,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!bvH) {
       bvH = [['ginkC', mats.tree1, 0], ['ginkT', mats.trunk, 0], ['zelkC', mats.tree1, 1], ['zelkT', mats.trunk, 1], ['pineC', mats.tree0, 2], ['pineT', mats.trunk, 2], ['planC', mats.tree1, 3], ['planT', mats.trunk, 3], ['chryC', mats.tree1, 4], ['chryT', mats.trunk, 4]].map(([sl, m, k]) => ({ sl, m, b, on: true, k }));
     }
+    // The crown and trunk use the same positions, also during rail clearance.
+    for (let k = 0; k < A.length; k++) A[k] = new Float32Array(A[k]);
     for (const h of bvH) {
-      h.a = new Float32Array(A[h.k]); h.b = b;
+      h.a = A[h.k]; h.b = b;
       if (!h.p && h.a.length) { h.p = getTPool(h.sl, h.m); attachTrees(h); }
       if (h.p) h.p.d = 1;
     }
@@ -3282,7 +3285,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return visible ? isTilePresented(tile) : !!tile;
     },
     signState: (tx, tz) => { const e = loaded.get(chunkKey(tx, tz)); return !e || e.lod !== 'near' ? 0 : e.signMesh || e.ps === null ? 2 : 1; }, // 간판: 0 없음(먼 청크), 1 만드는 중, 2 다 만듦 (일과 목표 가게, public/npc/life-goal.js)
-    get rail(){return rail;}, reserveRail(r){rail=r;r.refresh(tPools,loaded);bvCmt=-1;},
+    get rail() { return rail; },
+    reserveRail(r) {
+      rail = r;
+      r.refresh(tPools, loaded, farBv, streetTreeX);
+      bvCmt = -1;
+    },
     prime: shell?.prime,
     advanceUploads: shell?.advance,
     get pendingUploads() { return shell?.pending || 0; },

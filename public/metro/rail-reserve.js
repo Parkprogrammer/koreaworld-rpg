@@ -70,7 +70,19 @@ export function railReserve(surfaceAt) {
     }
     return copy?copy.subarray(0,offset):a;
   }
-  function refresh(pools, tiles) {
+  // Street placement stores stems before the species marker shifts x.
+  // Test the same float coordinates as the live instance matrices.
+  function trimStreet(list, xOf) {
+    let copy;
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      if (tree(Math.fround(xOf(t)), Math.fround(t.z), Math.fround(t.y), Math.fround(t.h))) {
+        copy ??= list.slice(0, i);
+      } else if (copy) copy.push(t);
+    }
+    return copy || list;
+  }
+  function refresh(pools, tiles, streets, xOf) {
     // Crowns, trunks and distant stands can share one array. Compact it
     // once and retire the indices stored on their shared level of detail.
     const checked = new Map();
@@ -86,6 +98,9 @@ export function railReserve(surfaceAt) {
     // Waiting tiles leave the draw pools until the last upload finishes.
     if (tiles) for (const tile of tiles.values()) if (tile.waiting)
       for (const h of tile.group.userData.shell) if (h.p) update(h, h.p);
+    // A signal update or crossing the near ring rebuilds these from the
+    // original list. Remove the same stems there when the railway changes.
+    if (streets) for (const v of streets.values()) v.list = trimStreet(v.list, xOf);
   }
-  return {metro,addMetro,add,blocked,tree,trim,refresh,get version(){return indexed.size;}};
+  return {metro,addMetro,add,blocked,tree,trim,trimStreet,refresh,get version(){return indexed.size;}};
 }

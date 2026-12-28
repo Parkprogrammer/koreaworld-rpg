@@ -246,5 +246,43 @@ for (const pending of [false, true]) {
   assert.deepEqual(source, original, 'the original matrices may still belong to another mesh');
   for (const { im } of pools) im.dispose();
 }
+
+// A signal edit rebuilds distant street trees from their saved positions,
+// including rows that were inside the player's near ring at the last draw.
+{
+  const { railReserve } = await import('../public/metro/rail-reserve.js');
+  const rail = railReserve();
+  const rows = [45, 0, -24, 4, -16].map(z => ({ x: 430, y: 0, z, h: 8 }));
+  const untouched = rows.slice(2, 3);
+  const streets = new Map([[1, { list: rows }], [2, { list: untouched }]]);
+  const xOf = t => t.x;
+  const line = z => ({ points: [400, 460].map(x => ({ x, z, farX: x, farZ: z, y: 1, kind: 1 })) });
+  rail.add(line(0), 'outbound');
+  rail.refresh([], [], streets, xOf);
+  assert.deepEqual(streets.get(1).list, [rows[0], rows[2], rows[4]]);
+  assert.equal(streets.get(2).list, untouched);
+  const kept = streets.get(1).list;
+  rail.refresh([], [], streets, xOf);
+  assert.equal(streets.get(1).list, kept);
+  rail.add(line(-24), 'return');
+  rail.refresh([], [], streets, xOf);
+  assert.deepEqual(streets.get(1).list, [rows[0]]);
+  assert.deepEqual(streets.get(2).list, []);
+  assert.equal(rows.length, 5);
+  assert.deepEqual(rail.trimStreet(rows, xOf), streets.get(1).list);
+
+  // At the edge of the clearance, the species marker can put the
+  // rendered trunk on the other side of the line from the survey point.
+  const { markCherry } = await import('../src/tree-wind.js');
+  const edge = railReserve();
+  edge.add({ points: [-30, 30].map(z => ({ x: 0, z, farX: 0, farZ: z, y: 1, kind: 1 })) }, 'edge');
+  const t = { x: 9.245, y: 0, z: 0, h: 8 };
+  assert.equal(edge.tree(t.x, t.z, t.y, t.h), false);
+  const marked = v => markCherry(v.x, false);
+  const a = new Float32Array(16);
+  new Matrix4().makeScale(8, 8, 8).setPosition(marked(t), 0, 0).toArray(a);
+  assert.equal(edge.trim(a).length, 0);
+  assert.deepEqual(edge.trimStreet([t], marked), []);
+}
 material.dispose();
 console.log('Tree stand replay and proxy transitions passed');
