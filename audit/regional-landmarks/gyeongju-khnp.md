@@ -33,9 +33,13 @@ On approach, the canopy hid the bottom of a large sign. The glazing above the ca
 
 The site replaces 1 generic building. The game’s walking code followed 39 paths in both directions on detailed, fast and offline terrain. Across 144,156 steps the walker stayed grounded and within 2 mm of each line. The largest height change in one step was 4.75 cm.
 
-출입구에서 카메라와 실제 모형 표면의 거리를 57회 검사했다. 막힌 방향에서 가장 가까운 간격은 약 18.0cm였다. 지형 높이를 바꾼 뒤에도 검사했다.
+정문에서 카메라를 비스듬히 들어 올릴 때 문 위 가로보에 너무 가까워졌다. 가로보에 맞춰 경계를 추가하고 같은 거리와 각도 조합 6,144개를 다시 검사했다. 8cm 미만인 경우는 14건에서 0건으로 줄었고 최소 간격은 5.85cm에서 10.48cm로 늘었다.
 
-The camera checks compare the boom with the model triangles, including a repeat after changing ground height. The smallest gap on the 57 obstructed views was about 18.0 cm.
+가로보에 가까워지는 각도를 재현하는 검사를 추가했다. 지형 높이를 바꾼 뒤의 검사까지 포함해 출입구의 고정 시점 58개에서 카메라와 실제 모형 표면의 최소 간격은 약 17.4cm였다.
+
+The camera came too close to the lintel when tilted up at the main doors. Adding the lintel to the camera boundary reduced the number of gaps under 8 cm from 14 to zero over the same 6,144 combinations of distance and angle at the entrances. The minimum gap rose from 5.85 cm to 10.48 cm.
+
+The fixed camera tests now include a view that grazed the lintel. The smallest distance from the camera to the mesh across 58 fixed views was about 17.4 cm, including a repeat after changing ground height.
 
 ## 재생성 / Reproduction
 

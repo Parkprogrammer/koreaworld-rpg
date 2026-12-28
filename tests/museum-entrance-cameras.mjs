@@ -74,7 +74,8 @@ await checkCameras({
     doors: [35.57,40.13,44.69].map(u=>[u,16.31,0,1,.43]), distance:4.05,
     posts: [31.27,48.94].map(u=>[u,22.42,0,1,.43]), open:{roof:[.8]},
     otherEntrances:[{doors:[-.88,0,.88].map(northDoor),distance:3.3}],
-    closeViews: [[northDoor(0),.68,1.5]],
+    // The lintel projects beyond the transoms below the canopy lights.
+    closeViews: [[northDoor(0),.68,1.5],[[35.57,16.31,0,1,.43],.669,2.88]],
   },
   'eumseong-kgs': {
     doors: [-22.4085,-17.8085,-13.2085].map(u=>[u,18.46,0,1,.7]),

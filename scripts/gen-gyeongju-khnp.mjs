@@ -379,6 +379,8 @@ for(let i=0;i<=13;i++){
 }
 // The four jambs carry a single lintel above the transoms.
 box(33.129,47.131,4.42,4.58,15.76,16.152,slate);
+viewColl.push(coll.length);
+coll.push({pts:rect(33.129,47.131,15.76,16.152),low:4.42,h:4.58});
 for(let i=0;i<=3;i++){
   const u=33.29+i*4.56;
   box(u-.113,u+.113,.242,4.42,15.685,16.119,steel);
