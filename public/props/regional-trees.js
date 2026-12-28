@@ -53,7 +53,7 @@ export function make(L) {
     const out = list.map(t => {
       if (!isKr(ctx.manifest, t.x, t.z)) return t;
       st.kr++;
-      if (!t.e) return t; // 실측 수종
+      if (!t.e) return args.realTrees?.open?.(t.x, t.z) ? { ...t, soil: 1 } : t; // 실측 수종. soil: 시가지 밖 흙에 선 나무라 보호판이 없음
       let best = null, bd = Infinity;
       for (const r of art) {
         if (r.c !== t.c) continue;
@@ -176,7 +176,7 @@ export function make(L) {
   const surveyed = (args, { manifest, survey }) => {
     if (!survey || !args.realTrees) return args;
     const base = args.realTrees;
-    return { ...args, realTrees: { at(x, z) { const code = isKr(manifest, x, z) ? survey.at(x, z) : -1; return code < 0 ? base.at(x, z) : code; } } };
+    return { ...args, realTrees: { at(x, z) { const code = isKr(manifest, x, z) ? survey.at(x, z) : -1; return code < 0 ? base.at(x, z) : code; }, open: (x, z) => base.at(x, z) === 0 } };
   };
   // 배치 함수 감싸기(생성기 판 steps도). wrapped = 원래 함수
   const wrap = (orig, ctx) => {
