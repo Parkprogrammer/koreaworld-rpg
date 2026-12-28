@@ -11,10 +11,13 @@ export function decodeTile(j) {
     for (let i = 1; i < n; i++) { p[2 * i] = p[2 * i - 2] + a[2 * i]; p[2 * i + 1] = p[2 * i - 1] + a[2 * i + 1]; D[i] = D[i - 1] + Math.hypot(a[2 * i], a[2 * i + 1]); x0 = Math.min(x0, p[2 * i]); x1 = Math.max(x1, p[2 * i]); z0 = Math.min(z0, p[2 * i + 1]); z1 = Math.max(z1, p[2 * i + 1]); }
     return { p, D, L: D[n - 1], x0, x1, z0, z1 };
   });
-  const passes = j.p.map(a => {
-    const stops = []; for (let i = 4; i < a.length; i += 3) stops.push({ st: a[i], arr: a[i + 1], wait: a[i + 2] });
-    return { way: a[0] >> 1, back: a[0] & 1, train: a[1], t0: a[2], t1: a[3], stops };
-  });
+  // Drop the four route fields after decoding them. Each
+  // call is a triple [station, arrival minute, dwell minutes]. Only the
+  // selected train and displayed departures need expanded stop objects.
+  const empty = [];
+  const passes = j.p.map(a => ({
+    way: a[0] >> 1, back: a[0] & 1, train: a[1], t0: a[2], t1: a[3], calls: a.length === 4 ? empty : a.slice(4)
+  }));
   return { ways, passes, gap: !!j.g };
 }
 /** (x, z)에서 REACH 안에 걸친 타일 이름 */
