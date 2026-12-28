@@ -35,6 +35,109 @@ export function underSapgyoDeck(pts) {
   return true;
 }
 
+// Compare the actual rings. Adjacent homes can share the same rounded
+// centre, and the centre of an L-shaped wing may be in the yard next door.
+// The signed width of the intersection varies linearly between consecutive
+// vertices and edge crossings. Integrating at each strip midpoint therefore
+// works for concave outlines as well as simple rectangular sheds.
+export function footprintOverlap(p,q,lo,hi,limit=Infinity) {
+  const cuts=[lo,hi];
+  function edges(r) {
+    const list=[];
+    for (let i=0,j=r.length-2; i<r.length; j=i,i+=2) {
+      const a=r[j+1], b=r[i+1];
+      if (a>lo && a<hi) cuts.push(a);
+      if (a===b || Math.max(a,b)<=lo || Math.min(a,b)>=hi) continue;
+      list.push([r[j],a,(r[i]-r[j])/(b-a),Math.min(a,b),Math.max(a,b)]);
+    }
+    return list;
+  }
+  const A=edges(p), B=edges(q);
+  for (const a of A) for (const b of B) {
+    const bottom=Math.max(lo,a[3],b[3]), top=Math.min(hi,a[4],b[4]);
+    if (top<=bottom || a[2]===b[2]) continue;
+    const z=bottom+(b[0]-a[0]+(bottom-b[1])*b[2]-(bottom-a[1])*a[2])/(a[2]-b[2]);
+    if (z>bottom && z<top) cuts.push(z);
+  }
+  const asc=(a,b)=>a-b;
+  cuts.sort(asc);
+  const left=[], right=[];
+  function spans(edges,z,out) {
+    out.length=0;
+    for (const e of edges) if (z>=e[3] && z<e[4]) out.push(e[0]+(z-e[1])*e[2]);
+    out.sort(asc);
+  }
+  let area=0;
+  for (let i=1;i<cuts.length;i++) {
+    const h=cuts[i]-cuts[i-1];
+    if (h<=1e-8) continue;
+    const z=cuts[i-1]+h*.5;
+    spans(A,z,left);
+    spans(B,z,right);
+    for (let l=0,r=0;l+1<left.length && r+1<right.length;) {
+      const width=Math.min(left[l+1],right[r+1])-Math.max(left[l],right[r]);
+      if (width>0) area+=width*h;
+      if (area>limit) return area;
+      if (left[l+1]<right[r+1]) l+=2;
+      else r+=2;
+    }
+  }
+  return area;
+}
+
+// A temporary grid per requested chunk, populated only if the vector map
+// offers an infill candidate. Never discard a national record in favour of a
+// vector roof. Index accepted infill too, including repeats in tile buffers.
+function footprintArea(p) {
+  let area=0;
+  for (let i=0,j=p.length-2;i<p.length;j=i,i+=2) area+=p[i]*p[j+1]-p[i+1]*p[j];
+  return Math.abs(area)*.5;
+}
+
+export function parcelIndex(existing,contains) {
+  const bins=new Map(), cell=v=>Math.floor(v/32), key=(x,z)=>x*65536+z;
+  let pass=0;
+  function add(b) {
+    const item={b,seen:0};
+    for (let x=cell(b.x0);x<=cell(b.x1);x++) for (let z=cell(b.z0);z<=cell(b.z1);z++) {
+      const id=key(x,z);
+      if (!bins.has(id)) bins.set(id,[]);
+      bins.get(id).push(item);
+    }
+  }
+  for (const b of existing) add(b);
+  function occupied(candidate) {
+    const {x0,z0,x1,z1,pts,cx,cz}=candidate;
+    // Most duplicates contain the same interior point. Search the centre
+    // bin first so that a neighbouring building cannot trigger a full area
+    // calculation before the actual match. Check both concave rings.
+    const centre=bins.get(key(cell(cx),cell(cz)));
+    if (centre && contains && contains(cx,cz,pts)) for (const {b} of centre)
+      if (cx>b.x0 && cx<b.x1 && cz>b.z0 && cz<b.z1 && contains(cx,cz,b.pts)) return true;
+    pass++;
+    for (let x=cell(x0);x<=cell(x1);x++) for (let z=cell(z0);z<=cell(z1);z++) {
+      const bin=bins.get(key(x,z));
+      if (!bin) continue;
+      for (const item of bin) {
+        if (item.seen===pass) continue;
+        item.seen=pass;
+        const b=item.b;
+        const dx=Math.min(b.x1,x1)-Math.max(b.x0,x0);
+        const lo=Math.max(b.z0,z0), hi=Math.min(b.z1,z1);
+        // Ignore incidental slivers at shared walls from 0.1 m quantisation.
+        if (dx<=.1 || hi-lo<=.1) continue;
+        // Small offsets between the two maps should not erase a separate
+        // neighbour. Require at least 15% of the smaller floor plate.
+        const tolerance=.15*Math.min(candidate.a ?? footprintArea(pts),item.area ??= footprintArea(b.pts));
+        if (dx*(hi-lo)<=tolerance) continue;
+        if (footprintOverlap(pts,b.pts,lo,hi,tolerance)>tolerance) return true;
+      }
+    }
+    return false;
+  }
+  return {add,occupied};
+}
+
 export default function make(__lib) {
 const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, COVER_COL, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_BUSLANE, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, firstFile, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
 const { detectSeoulDistrictStrict, heroLandmarkExclusion, overlapsHeroLandmark } = Dist;
@@ -2094,24 +2197,23 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
           }
       return 0;
     };
-    const bCands = [], seenB = new Set(), markB = (x, z) => seenB.add(`${Mr(x / 5)},${Mr(z / 5)}`);
+    const bCands = [];
+    let parcels;
     await brk();
     for (const b of sk?.blds || []) {
       await brk();
       if (hitsRoad(b, 2, 1)) continue;
-      markB(b.cx, b.cz);
       bCands.push({ h: b.h, k: b.k, hEst: b.hEst, flags: b.flags, outline: b.outline, pts: b.pts, cx: b.cx, cz: b.cz, x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, score: b.h * 4 + Mn(700, b.a) + 25 });
     }
-    for (const b of freshIn(bases, tx, tz)) { bCands.push({ ...b, flags: packRoofFlags(0, 4) }); markB(b.cx, b.cz); }
+    for (const b of freshIn(bases, tx, tz)) { bCands.push({ ...b, flags: packRoofFlags(0, 4) }); }
     const zP = []; for (const m of mvts) for (const z of m.z) if (ovl(z, cx0, cz0, cx1, cz1) && z.zk >= 3) zP.push(z);
     const inH = hanokXZ.some(([hx, hz, r2]) => (cx0 + 250 - hx) ** 2 + (cz0 + 250 - hz) ** 2 <= r2);
     for (const m of mvts) for (const b of m.b) {
       if (b.cx < cx0 || b.cx >= cx1 || b.cz < cz0 || b.cz >= cz1) continue;
       await brk();
-      if (seenB.has(`${Mr(b.cx / 5)},${Mr(b.cz / 5)}`)) continue;
-      if (bCands.some(o => ovl(o, b.x0 - 2, b.z0 - 2, b.x1 + 2, b.z1 + 2) && ((b.cx - o.cx) ** 2 + (b.cz - o.cz) ** 2 < 20 || pip(b.cx, b.cz, o.pts)))) continue;
-      if (hitsRoad(b, 4, 0)) continue;
-      markB(b.cx, b.cz);
+      parcels ??= parcelIndex(bCands,pip);
+      if (parcels.occupied(b) || hitsRoad(b, 4, 0)) continue;
+      parcels.add(b);
       const zk = zP.find(zp => ovl(zp, b.cx, b.cz, b.cx, b.cz) && pip(b.cx, b.cz, zp.pts))?.zk || 0;
       const hs = rnd(Mr(b.cx * 3), Mr(b.cz * 3)), rs = rnd(Mr(b.cz * 5), Mr(b.cx * 2));
       let kind = zk === 4 || zk === 6 || zk === 7 || zk === 3 ? zk : 0, h = b.rh;
