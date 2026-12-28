@@ -58,7 +58,7 @@ export function createFall(K, fall) {
     }
     left = soak(left, rainOf(G().weather?.mode), LOOK);
     flow = flowOf(fall, day, left, ice);
-    water.U.uFalFlow.value = flow;
+    water.U.uFalFlow.value = .5 + .5 * flow; // the still water of the model lies behind, so the threads must show even when little runs
     const lamp = G().streamer?.mats?.road?.emissive;
     if (lamp) water.U.uFalFill.value.copy(lamp).multiplyScalar(.5);
     follow();

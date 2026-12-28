@@ -3,7 +3,7 @@
 // Figures: Jiktang 80 m wide and 3 m high (twig24.com 15 October 2026, the source of the model), Yongso falls about 6 m by world-of-waterfalls.com, about 10 m by
 //   the Korea Tourism Organization. For Yongchu no height is given in two places, so none is told.
 // ESTIMATED: depth of the sheet before the rock, spray, foam, how much of the lip runs dry between rains, thickness of the ice.
-const { min, max, sin, cos, floor, sqrt } = Math;
+const { min, max, cos, floor, sqrt } = Math;
 
 // the smooth noise of the model script, so that the sheet follows the broken lip of the model
 function lattice(i, j) {
@@ -38,6 +38,14 @@ function stretch(x0, x1) {
   return { h: LIP - POOL, w, at, cols: 16, mist: .38, foot: [mid, POOL + .17, at(0, 1)[2] + 1.2, w * 1.05, 3.6] };
 }
 
+// the slide of Yongchu, [height, x] from its foot up, as `run` in the script of its model
+const RUN = [[1.4, 2.6], [2.8, 3], [4.2, 3.5], [5.3, 4.3], [5.95, 5.6]];
+function slide(y) {
+  const i = min(RUN.length - 1, max(1, RUN.findIndex(p => y <= p[0])));
+  const [[a, p], [b, q]] = [RUN[i - 1], RUN[i]];
+  return p + (q - p) * (y - a) / (b - a);
+}
+
 /** parts: as FALLS of public/nature/jeju-falls.js. frost: metres that a pillar of ice stands out. basin: day's share of water between rains */
 export const FALLS = {
   jiktang: {
@@ -56,7 +64,7 @@ export const FALLS = {
     model: 'waterfall-cheongsong-yongchu', at: [36.399724, 129.164412], name: '주왕산 용추폭포', height: 260, basin: .45,
     // it slides out of a notch towards -x, so u runs along z
     parts: [{ h: 4.6, w: .4, cols: 6, mist: .3, foot: [2.2, 1.43, -4.6, 1.5, 1.4],
-      at: (u, t) => { const x = 5.6 - 3 * t ** .8; return [x - .12, 5.95 - 4.55 * t ** 1.35, -4.65 + .06 * sin(t * 3) + u * (.27 + .2 * t)]; } }],
+      at: (u, t) => { const y = 5.95 - 4.55 * t; return [slide(y) - .16, y + .05, -4.66 + u * (.27 + .2 * t)]; } }],
     facts: ['응회암 절벽 사이 좁은 틈으로 물이 미끄러져 내려와요', '주왕산 계곡을 오르면 처음 만나는 폭포예요'],
   },
 };

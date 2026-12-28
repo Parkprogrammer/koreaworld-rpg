@@ -21,7 +21,7 @@ export function shape(f) {
 }
 /** The look of falling water, spray and foam. U: uFalT seconds, uFalFill light of the street lamps, uFalFlow how full it runs (1: as in the pictures) */
 export function fallMaterial(THREE, U) {
-  const m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = 'attribute vec4 aFall;\nvarying vec4 vFal;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFal = aFall;');
