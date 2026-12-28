@@ -67264,17 +67264,17 @@
     {
       "path": "models/heroes/terminal-ulsan.glb",
       "watermarkId": "models/heroes/terminal-ulsan.glb",
-      "sha256": "f08cd255985e2de2f757668f84ce537ecc2b2a62d7d5167b5feefaaeda6bee7a",
-      "bytes": 109592,
+      "sha256": "6d16cff26518919808d1ebb522995914a68bb14d53b356affc609c62b85b3c64",
+      "bytes": 286628,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 400,
-      "matchedBits": 383,
-      "matchRate": 0.9575,
-      "zScore": 18.3,
-      "tris": 2952,
+      "geomBits": 915,
+      "matchedBits": 881,
+      "matchRate": 0.962842,
+      "zScore": 28.001,
+      "tris": 5179,
       "quantTransforms": [
         {
           "s": [
