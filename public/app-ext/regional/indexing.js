@@ -5,9 +5,17 @@ export const MAX_ROWS = 640;
 export const PAGE_BYTES = 32768;
 export const MAX_PAGES = 3;
 
-export function boxDistance(box, { x, z }) {
+export function boxDistance(box, position) {
+  return boundedDistance(box, position, Infinity);
+}
+
+// Both the itinerary radius and the last retained page give an upper
+// bound. Reject distant tiles on one axis, keeping boundary hits exact.
+export function boundedDistance(box, { x, z }, bound) {
   const dx = Math.max(box[0] - x, 0, x - box[2]);
+  if (dx > bound) return Infinity;
   const dz = Math.max(box[1] - z, 0, z - box[3]);
+  if (dz > bound) return Infinity;
   if (dx === 0) return dz;
   if (dz === 0) return dx;
   return Math.hypot(dx, dz);
@@ -21,8 +29,10 @@ export function spatialPlan(boxes, position, keep = boxes.length) {
   if (keep < 1) return [];
   const best = [];
   for (let page = 0; page < boxes.length; page++) {
-    const distance = boxDistance(boxes[page], position);
-    if (best.length === keep && distance >= best[keep - 1].distance) continue;
+    const full = best.length === keep;
+    const bound = full ? best[keep - 1].distance : Infinity;
+    const distance = boundedDistance(boxes[page], position, bound);
+    if (full && distance >= bound) continue;
     let i = Math.min(best.length, keep - 1);
     const item = best.length === keep ? best[i] : {};
     while (i > 0 && distance < best[i - 1].distance) {
@@ -59,10 +69,55 @@ export function namePlan(ranges, prefix) {
   if (!prefix) return [];
   const pages = [];
   const limit = prefix + '\uffff';
-  for (let i = 0; i < ranges.length; i++) {
-    const [first, last] = ranges[i];
-    if (first > limit) break;
-    if (last >= prefix) pages.push({ page: i });
+  let low = 0, high = ranges.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (ranges[mid][1] < prefix) low = mid + 1;
+    else high = mid;
+  }
+  for (let page = low; page < ranges.length && ranges[page][0] <= limit; page++) {
+    pages.push({ page });
   }
   return pages;
+}
+
+// Modern leading jamo and compatibility consonants share 19 positions.
+const order = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const code = i => String.fromCharCode(97 + i);
+
+export function initialKey(name) {
+  let key = '';
+  for (let i = 0; i < name.length; i++) {
+    const n = name.charCodeAt(i) - 0xac00;
+    if (n >= 0 && n < 11172) key += code(Math.floor(n / 588));
+  }
+  return key;
+}
+
+// A final group of consonants after a locality has the same meaning as
+// "county / initials". Leave spaced initials and explicit slashes alone.
+// Resolve the locality through areaPrefix, including its unknown-area guard.
+export function initialQuery(text) {
+  if (!text || text.length > 100 || text.includes('/') || !/[ㄱ-ㅎᄀ-ᄒ]/.test(text)) return text;
+  const normalized = text.normalize('NFC');
+  const suffix = /\s[ㄱ-ㅎᄀ-ᄒ][ㄱ-ㅎᄀ-ᄒ\s]*$/.exec(normalized);
+  if (!suffix) return text;
+  const area = normalized.slice(0, suffix.index);
+  if (!/[가-힣a-z]/i.test(area)) return text;
+  return area + '/' + normalized.slice(suffix.index + 1);
+}
+
+// Reserve pure consonant prefixes, optionally after a district.
+export function initialPrefix(text) {
+  if (!text || text.length > 100 || !/[ㄱ-ㅎᄀ-ᄒ]/.test(text)) return '';
+  const slash = text.indexOf('/');
+  if (slash >= 0 && !text.slice(0, slash).trim()) return '';
+  let key = '';
+  for (const c of text.slice(slash + 1)) {
+    if (/\s/.test(c)) continue;
+    const i = c >= 'ᄀ' && c <= 'ᄒ' ? c.charCodeAt(0) - 0x1100 : order.indexOf(c);
+    if (i < 0) return '';
+    key += code(i);
+  }
+  return key;
 }

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join as join_ } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { overlap, plan, readsBuild } from './ci-tests.mjs';
-import { alignShaderKeys, groupOf, isSharedList, keepParts, mergeShared } from './lib/json-merge.mjs';
+import { alignShaderKeys, groupOf, isSharedList, keepParts, mergeShared, recountRegistry, REGISTRY } from './lib/json-merge.mjs';
 
 export const label = 'ready to merge';
 // Works on branches that are older than the script too.
@@ -107,7 +107,8 @@ function amounts(line) {
 }
 
 // Until the game holds an even 60 fps, a change to what players run says what it adds, and may add only a little.
-const most = { draws: 2, triangles: 20e3, ms: 0.1, MB: 2 };
+// Triangles are reported for review, but tested on the rendered scene in tests/scene-cost.mjs.
+const most = { draws: 2, ms: 0.1, MB: 2 };
 const costLine = body => /^[\s>*_-]*(?:cost|비용)[*_]*[ \t]*:[*_]*[ \t]*(\S.*)$/im.exec((body || '').replace(/<!--.*?-->/gs, ''))?.[1];
 export function tooCostly(body, files) {
   if (!files.some(f => /^(?:src|public|data\/shaders)\//.test(f) && !f.startsWith('public/i18n/'))) return null;
@@ -118,7 +119,7 @@ export function tooCostly(body, files) {
   if (!found.length) return /^(?:none|no |negligible|less|lower|없음|줄어)/i.test(line) ? null : 'Its `Cost:` line has neither `none` nor a number with draws, triangles, ms or MB.';
   // What is saved here, or in a merged PR that the line names, counts against what is added.
   const sum = {};
-  for (const { unit, n } of found) sum[unit] = (sum[unit] || 0) + n;
+  for (const { unit, n } of found) if (unit !== 'triangles') sum[unit] = (sum[unit] || 0) + n;
   const over = Object.entries(sum).filter(([unit, n]) => n > most[unit] + 1e-9);
   return over.length ? `It adds ${over.map(([unit, n]) => +n.toFixed(3) + ' ' + unit).join(', ')}. Until the game runs at an even 60 fps the limit is ${Object.entries(most).map(e => e[1] + ' ' + e[0]).join(', ')}. Save as much here or name a merged PR that did, such as \`Cost: +5 draws, -6 draws (PR 749)\`.` : null;
 }
@@ -173,7 +174,7 @@ function join(base, head, message, waits = false) {
     catch (error) { console.error(`Could not settle ${head} onto ${base}: ${error.message}`); return null; }
     if (!tree) return null;
   }
-  const said = tidy(base, tree);
+  const said = tidy(base, head, tree);
   if (said.clash) console.log(`Two English texts for ${said.clash} with ${head}`);
   if (said.clash && waits) return null;
   return git('commit-tree', said.tree, '-p', base, '-p', head, '-m', message);
@@ -264,18 +265,33 @@ export function sayOnce(text) {
   }
   return { text: lines.join('\n'), clash };
 }
-// The tree of `tree` with every text once. `clash` names a text with two meanings.
-function tidy(base, tree) {
-  if (!git('diff', '--name-only', base, tree, '--', DICTIONARY)) return { tree };
-  const text = execFileSync('git', ['show', `${tree}:${DICTIONARY}`], options), once = sayOnce(text);
-  if (once.text === text) return { tree, clash: once.clash };
-  const dir = mkdtempSync(join_(tmpdir(), 'koop-words-'));
+// Count shared entries even if Git joined the lines cleanly. Read no new
+// registry blob when the result is already the file of one side.
+function tidy(base, head, tree) {
+  const changed = git('diff', '--name-only', '--diff-filter=AM', base, tree, '--', DICTIONARY, REGISTRY).split('\n');
+  const read = file => execFileSync('git', ['show', `${tree}:${file}`], options);
+  const edits = new Map();
+  let clash;
+  if (changed.includes(DICTIONARY)) {
+    const text = read(DICTIONARY), once = sayOnce(text);
+    clash = once.clash;
+    if (once.text !== text) edits.set(DICTIONARY, once.text);
+  }
+  if (changed.includes(REGISTRY) && git('diff', '--name-only', head, tree, '--', REGISTRY) &&
+      git('ls-tree', tree, '--', REGISTRY).startsWith('100644 ')) {
+    const text = read(REGISTRY), counted = recountRegistry(text);
+    if (text !== counted) edits.set(REGISTRY, counted);
+  }
+  if (!edits.size) return { tree, clash };
+  const dir = mkdtempSync(join_(tmpdir(), 'koop-tidy-'));
   try {
     const run = (input, ...args) => execFileSync('git', args, { ...options, input, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, GIT_INDEX_FILE: join_(dir, 'index') } }).trim();
-    const oid = run(once.text, 'hash-object', '-w', '--stdin');
     run('', 'read-tree', tree);
-    run('', 'update-index', '--cacheinfo', `100644,${oid},${DICTIONARY}`);
-    return { tree: run('', 'write-tree', '--missing-ok'), clash: once.clash };
+    for (const [file, data] of edits) {
+      const oid = run(data, 'hash-object', '-w', '--stdin');
+      run('', 'update-index', '--cacheinfo', `100644,${oid},${file}`);
+    }
+    return { tree: run('', 'write-tree', '--missing-ok'), clash };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 

@@ -154,6 +154,7 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   (c) OpenStreetMap contributors (ODbL-1.0). Stop places: Ministry of Land, Infrastructure and Transport file 15067528 (no restriction on use).
   한국어 위키백과를 고쳐 쓴 버스 노선(강원 14개 시군, 고속, 시외, 공항버스)은 CC BY-SA 4.0입니다. 고친 자료도 같은 조건으로 공유합니다.
 - Road names: Ministry of the Interior and Safety road name address map (KOGL Type 1)
+- Road signs outside Seoul / 서울 밖 도로 표지 (`public/data/road-signs/`): junction names, exit numbers, destinations and route numbers (c) OpenStreetMap contributors (ODbL-1.0). Positions are estimates
 - Parking lots outside Seoul (`public/data/parking-std/`): Ministry of the Interior and Safety national parking lot standard data
   (전국주차장정보표준데이터, data.go.kr 15012896, data of 2026-11-20), KOGL Type 1 (공공누리 제1유형), read from the per-province files of
   `iseohyun/transit` at commit `7e18f771` (`scripts/fetch-parking-standard.mjs`). Place, name, bay count, hours and tariff are the
@@ -180,3 +181,4 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Community Contributions (`contributions/**`, `public/zones/**`):
   Contributed under CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, ODbL-1.0, MIT or AGPL-3.0-or-later as declared per entry.
 - Regional nature search / 지역 자연 지명 검색 (`public/data/nature-search/`). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Names, locations and administrative boundaries from the [Geofabrik South Korea extract](https://download.geofabrik.de/asia/south-korea.html), 2026-12-10. Rebuild and limitations / 재생성과 한계 [Nature search](docs/NATURE-SEARCH.md).
+- Regional route and facility data / 지역 여행길과 시설 자료 (`public/data/trails/`), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), derivative database under ODbL 1.0. Estimated terrain from Mapzen Terrain Tiles (USGS, NOAA). [Sources and processing / 출처와 가공](docs/trails.md).
