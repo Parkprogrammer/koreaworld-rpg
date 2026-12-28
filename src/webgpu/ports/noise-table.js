@@ -1,4 +1,4 @@
-// The shaders of the ground and the roads are full of one soft noise, trN(p) and gdN(p): up to some fifty times for a pixel. Each
+// The shaders of the ground, the roads and the walls are full of one soft noise, trN(p) and gdN(p): up to some fifty times for a pixel. Each
 // asks for four random numbers and works all of them out. The numbers repeat every 1024 steps, so here they lie in a picture and
 // the graphics card reads the four with one textureGather. WebGL 2 has no such read and keeps working them out.
 import { sampler, texture, wgslFn } from 'three/tsl';

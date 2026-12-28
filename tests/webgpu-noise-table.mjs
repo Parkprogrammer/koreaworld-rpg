@@ -1,9 +1,11 @@
 // node tests/webgpu-noise-table.mjs
-// The noise of the ground and the roads, read from a table on WebGPU (src/webgpu/ports/noise-table.js), is the noise that the shaders
+// The noise of the ground, the roads and the walls, read from a table on WebGPU (src/webgpu/ports/noise-table.js), is the noise that the shaders
 // of the game work out. If someone changes trN or gdN in one of them, the table has to follow.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { hash, NOISE, ROOM, SIDE } from '../src/webgpu/ports/noise-table.js';
+import { MOST, Program } from '../src/webgpu/ports/facade-glsl.js';
+import { parse as parseWall, preprocess } from '../src/webgpu/ports/facade-glsl-parse.js';
 import { parse, Shader } from '../src/webgpu/ports/glsl-to-tsl.js';
 
 const dir = 'data/shaders/streamer-shaders/', body = (text, name) => {
@@ -45,4 +47,17 @@ for (const [n, table] of [[ROOM - 1, true], [ROOM, false]]) {
 }
 // Three's WebGL 2 backend uses the same materials, and it cannot gather.
 assert.equal(shader(1, false).table, false);
+
+// The walls go through another converter. It counts only the pictures that main() really reads.
+const wall = (n, gather = true) => {
+  const reads = Array.from({ length: n }, (_, i) => `c+=texture2D(t${i},vec2(0.)).r;`).join('');
+  return new Program(parseWall(preprocess(Array.from({ length: n + 1 }, (_, i) => `uniform sampler2D t${i};`).join('\n') + `\nfloat trN(vec2 p){return p.x;}\nfloat read(){float c=0.;${reads}return c;}\nvoid main(){float a=read()+trN(vec2(0.));}`, {}, () => false)), () => null, gather);
+};
+for (const [n, table] of [[MOST, true], [MOST + 1, false]]) {
+  const p = wall(n);
+  assert.equal(p.pictures().size, n);
+  assert.equal(p.table, table);
+  assert.equal(p.inlined('trN'), table);
+}
+assert.equal(wall(1, false).table, false);
 console.log('webgpu noise table: ok');
