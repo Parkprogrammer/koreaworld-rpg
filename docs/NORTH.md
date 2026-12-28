@@ -861,6 +861,14 @@ At **Inpung Health Complex, Kanggye**, step through the break in the white raili
 
 The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors can walk as far as the entrance doors. The backs of the wings, their connections, the heights and the dimensions of the stairs are estimates.
 
+### 만포 강변마을 / Manpo Riverside Village
+
+**만포 강변마을**을 검색하면 벌등도 건너편 언덕 위에 선다. 가운데 집은 발코니를 창으로 막았고 지붕 높이가 두 갈래로 나뉘는 집은 계단실 위까지 창이 이어진다. 그 집 앞에서 밭 사이 계단을 따라 내려가면 강변 도로와 나란히 늘어선 연두색 지붕이 보인다. 마름모 무늬 담장 너머 별채 지붕에는 가을에만 옥수수를 널어 둔다.
+
+Search **Manpo Riverside Village** to start on the terrace across from Boldung Island. Look for glazed balconies on the middle block and a tall stair window under the split roof. Follow the steps through the fields to a row of mint roofs by the river road. In autumn, look over the patterned walls for corn drying on the sheds.
+
+[강 건너에서 본 주택과 수확철 풍경 / River views and harvest photographs](NORTH_PHOTOS.md#manpo-river-homes)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
