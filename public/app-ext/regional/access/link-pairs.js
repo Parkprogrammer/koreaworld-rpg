@@ -34,22 +34,41 @@ export function pairs(data, graph, origin, destination) {
 }
 
 export function rankPairs(places, origin, destination, destinations) {
+  // Coach graph coordinates represent terminals. Actual kerbs can differ
+  // from them, so only apply slot constraints to exact station coordinates.
+  return rankStationPairs(places, origin, destination, destinations, 2);
+}
+
+export function rankStationPairs(places, origin, destination, destinations, slots) {
   const a = copyStop(origin), b = copyStop(destination);
   const result = [];
   places.forEach(([, x, z], from) => {
-    const start = Math.hypot(x - a[3], z - a[4]);
+    const dx = x - a[3], dz = z - a[4];
+    if (Math.abs(dx) > RADIUS || Math.abs(dz) > RADIUS) return;
+    const start = Math.hypot(dx, dz);
     if (start > RADIUS) return;
     destinations(from, to => {
       const [, tx, tz] = places[to];
       const end = Math.hypot(tx - b[3], tz - b[4]);
       if (end > RADIUS) return;
       const total = start + end;
-      if (result.length === LIMIT && total > result[LIMIT - 1].total) return;
+      if (result.length === LIMIT && total > result[LIMIT - 1].total &&
+          (slots !== 1 || (start && end))) return;
       const candidate = { from, to, start, end, total };
       const i = result.findIndex(other => compare(candidate, other) < 0);
       if (i < 0) result.push(candidate);
       else result.splice(i, 0, candidate);
-      if (result.length > LIMIT) result.pop();
+      if (result.length > LIMIT) {
+        // A single free slot requires reusing either endpoint. Drop the
+        // most distant two-pin option first. All remaining timetables stay
+        // in distance order, including when none fit or the trip is full.
+        let drop = LIMIT;
+        if (slots === 1) {
+          while (drop >= 0 && (!result[drop].start || !result[drop].end)) drop--;
+        }
+        if (drop < 0 || drop === LIMIT) result.pop();
+        else result.splice(drop, 1);
+      }
     });
   });
   return result;
