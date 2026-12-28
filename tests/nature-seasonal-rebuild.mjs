@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
+import { naturePool, sculpt } from '../public/nature/kit.js';
 import { needsBuild, siteReadiness } from '../public/nature/index.js';
+
+test('same-size colour changes upload once, including when two sites used the same shape', t => {
+  const pool = naturePool(THREE, new THREE.Scene());
+  t.after(() => pool.dispose());
+  const box = colour => sculpt().box(0, 0, 0, 1, 1, 1, colour).done();
+  const red = box([1, 0, 0]), green = box([0, 1, 0]);
+  const a = { id: 'a', g: red }, b = { id: 'b', g: red };
+  const colour = pool.mesh.geometry.attributes.color;
+  const count = pool.show([a, b]);
+  const first = colour.version;
+  assert.equal(pool.show([a, { id: 'b', g: green }]), count);
+  assert.equal(colour.version, first + 1);
+  assert.deepEqual(colour.array.subarray(red.n * 4, count * 4), green.c);
+  pool.show([{ id: 'b', g: green }, a]);
+  assert.equal(colour.version, first + 1, 'distance order alone is not an update');
+  pool.show([a, b]);
+  assert.equal(colour.version, first + 2);
+  pool.show([]);
+  assert.equal(pool.count, 0);
+  assert.equal(pool.mesh.visible, false);
+});
 
 function fixture() {
   const built = new Map(), jobs = [], wait = siteReadiness();

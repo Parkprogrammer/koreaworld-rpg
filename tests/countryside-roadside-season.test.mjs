@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
 import { needsBuild, siteJob } from '../public/nature/index.js';
+import { appendSite, naturePool, LOW } from '../public/nature/kit.js';
 import * as roadside from '../public/countryside/roadside/index.js';
 import { date } from '../public/countryside/roadside/calendar.js';
 import { active, bedOf } from '../public/countryside/roadside/flowers.js';
@@ -108,6 +110,37 @@ test('retiring an awning cancels a queued build and does not leave solids', () =
   const built = new Map([[key, { version: empty.version }]]);
   assert(!needsBuild(key, empty, built, [], () => true));
   assert(needsBuild(key, v.read(summer), built, [], () => true));
+});
+
+test('an open stall closes and reopens in the rendered mesh without moving the player', t => {
+  const v = visit(0);
+  const pool = naturePool(THREE, new THREE.Scene());
+  t.after(() => pool.dispose());
+  const built = new Map(), key = 'roadside:stand0_0';
+  const vertices = pool.mesh.geometry.attributes.position;
+  function draw(hour) {
+    const site = v.read(summer, hour);
+    assert.equal(roadside.id + ':' + site.k, key);
+    if (needsBuild(key, site, built, [], () => true, { observed: () => true })) {
+      const { shapes: [far, near] } = v.build(site);
+      built.set(key, { version: site.version, far, near, R: roadside.R, F: roadside.FINE });
+    }
+    const parts = [];
+    appendSite(parts, [], key, built.get(key), 1, true);
+    assert.deepEqual(parts.map(p => p.id), [key, key + '+']);
+    const count = pool.show(parts, LOW);
+    assert.equal(pool.count, count, 'draw range matches the selected vertex count');
+    return count;
+  }
+  const day = draw(11);
+  const first = vertices.version;
+  assert.equal(draw(12), day);
+  assert.equal(vertices.version, first);
+  const night = draw(20);
+  assert(night > 0 && night < day);
+  assert.equal(vertices.version, first + 1);
+  assert.equal(draw(8), day);
+  assert.equal(vertices.version, first + 2);
 });
 
 test('snow supplies observe both edges of the winter season on a steep road', () => {
