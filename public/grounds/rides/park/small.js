@@ -79,12 +79,15 @@ export function saucers(size) {
   const n = Math.max(6, Math.round(r * 1.2));
   return Array.from({ length: n }, (_, i) => ({ r: r * .66, angle: .3 + i / n * 2 * Math.PI, i }));
 }
-export function cup(far, near, site, i, x = 0, z = 0) {
+/** Yaw of cup i where its plate has turned by `angle`: it turns SPINS times as fast, every second one against the others */
+export const SPINS = 2;
+export const spun = (i, angle) => -angle + (i % 2 ? -1 : 1) * SPINS * angle;
+export function cup(far, near, site, i) {
   const c = pick(PAINT, site.look + i)[0];
-  lathe(far, [[.72, .45], [1.02, 1.2]], 8, c, { x, z });
-  lathe(far, [[1.02, 1.2], [.95, 1.2], [.68, .5], [0, .5]], 8, tint(c, .75), { x, z });
-  lathe(near, [[1.25, .34], [1.25, .4], [.6, .44]], 10, WHITE, { x, z });
-  lathe(near, [[.3, 1.02], [.3, 1.08], [0, 1.08]], 6, STEEL, { x, z });
+  lathe(far, [[.72, .45], [1.02, 1.2]], 8, c);
+  lathe(far, [[1.02, 1.2], [.95, 1.2], [.68, .5], [0, .5]], 8, tint(c, .75));
+  lathe(near, [[1.25, .34], [1.25, .4], [.6, .44]], 10, WHITE);
+  lathe(near, [[.3, 1.02], [.3, 1.08], [0, 1.08]], 6, STEEL);
 }
 /** The plate they stand on with the pot in its middle */
 export function plate(far, near, site) {
@@ -105,9 +108,12 @@ export function* cups(site, f, out) {
     plate(far, near, site);
     yield;
     for (const { r, angle, i } of saucers(size)) {
-      cup(far, near, site, i, r * Math.cos(angle), r * Math.sin(angle));
+      const [x, z] = f.world(r * Math.cos(angle), r * Math.sin(angle));
+      for (const S of [far, near]) S.at(x, high, z, f.yaw + spun(i, angle));
+      cup(far, near, site, i);
       if (i % 3 === 2) yield;
     }
+    for (const S of [far, near]) S.at(site.x, high, site.z, f.yaw);
   }
   fence(near, size / 2 - .15, 0);
   blockRound(f, out, 0, 0, radiusOf(size), high + .9);

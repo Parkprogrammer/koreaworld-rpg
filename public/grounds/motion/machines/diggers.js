@@ -99,7 +99,7 @@ export function lifted(t) {
 }
 
 export const rig = {
-  reach: 480, fine: 45, cost: { corners: 40, parts: 1, texels: 1100 }, idle: 'work',
+  reach: 480, fine: 45, cost: { corners: 40, parts: 1, texels: 400 }, idle: 'work',
   mode: working,
   plan(site, mode, place) {
     return planOf({

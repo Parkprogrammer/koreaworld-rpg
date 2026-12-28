@@ -9,21 +9,22 @@ import { PAINT, pick } from '../../rides/paint.js';
 import { store } from '../../rides/real.js';
 import { poolState } from '../../rides/season.js';
 import { slideFrames } from '../../rides/water/slide.js';
-import { drive, placesAt, stepsOf } from '../clock.js';
+import { drive, mapped, placesAt, stepsOf } from '../clock.js';
 import { planOf } from '../plan.js';
-import { gone, on, pose } from '../poses.js';
+import { gone, ofFrame, on, pose } from '../poses.js';
 import { rider, taken } from '../riders.js';
-import { even, posesAlong, rowsOf, shifted } from '../way.js';
+import { even, rowsOf, shifted } from '../way.js';
 import { seedOf, whenOpen } from './rides.js';
 
 const { PI, ceil, hypot, max, min, sqrt } = Math;
 const LONGEST = 1100;  // metres of a way that is gone down
 const ends = s => [s.points[1], s.points.at(-2)];
 
-/** Speeds by the bends: across: m/s2 that one feels at most, most and least in m/s */
-function pace(frames, step, { most, least, across }) {
+/** Speeds by the bends: across: m/s2 that one feels at most, most and least in m/s. pulled: m/s with which a chain takes it up where the way rises */
+function pace(frames, step, { most, least, across, pulled = 0 }) {
   return frames.map((_, i) => {
     const [a, b] = [frames[max(0, i - 2)], frames[min(frames.length - 1, i + 2)]];
+    if (pulled && b.p[1] - a.p[1] > .04 * 4 * step) return pulled;
     const turn = hypot(...a.along.map((v, k) => v - b.along[k])) / (4 * step);
     return max(least, min(most, sqrt(across / max(turn, 1e-4))));
   });
@@ -33,13 +34,17 @@ function pace(frames, step, { most, least, across }) {
  * Many that go down one way: their plan. every: seconds from one to the next; the way is drawn from frames that are counted from origin.
  * open(i): whether step i of the way is there to be seen
  */
-export function descent({ origin, frames, step, every, limit, draws, reach, open = () => true }) {
-  const way = even(frames, step);
+export function* descent({ origin, frames, step, every, limit, draws, reach, open = () => true }) {
+  const way = yield* even(frames, step);
+  yield;
   const { times, all } = drive({ step: way.step, limit: pace(way.frames, way.step, limit), gain: 1.4, brake: 1.6 });
   const count = max(1, ceil(all / every));
   const cycle = count * every;
   const n = way.frames.length;
-  const path = posesAlong(way.frames).map((p, i) => (i < 1 || i > n - 2 || !open(i / (n - 1)) ? gone(p) : p));
+  const path = yield* mapped(way.frames, 60, (f, i) => {
+    const p = ofFrame(f);
+    return i < 1 || i > n - 2 || !open(i / (n - 1)) ? gone(p) : p;
+  });
   return planOf({
     ...origin, y: 0, yaw: 0, cycle, reach,
     tracks: [{ path, clock: placesAt({ times }, cycle, stepsOf(cycle, .7)) }],
@@ -111,7 +116,7 @@ function luge(w, env) {
     mode: clock => (whenOpen(null, clock) && clock.hour < 18 ? `open:${there()}` : null),
     /** Only other pieces lie there: carts go on as they are */
     alike: () => true,
-    plan() {
+    * plan() {
       const frames = [];
       const from = [];
       for (const { p, back } of pieces) {
@@ -120,8 +125,9 @@ function luge(w, env) {
           frames.push(f);
           from.push(!!p.laid);
         });
+        yield;
       }
-      return descent({
+      return yield* descent({
         origin: { x, z }, frames, step: 2.8, every: 13, reach: r + 5,
         limit: { most: 5.8, least: 3.4, across: 3 },
         draws: [0, 1, 2, 3].map(k => lugeCart(seed + k)),
@@ -145,7 +151,7 @@ export function lugesNear(sites, env) {
   return [...out.values()];
 }
 
-// ---- alpine coaster: a sledge for one or two on two tubes ----
+// ---- alpine coaster: a sledge for one or two on two tubes. ESTIMATED: which way round it goes ----
 
 function sledge(seed) {
   return (far, near) => {
@@ -176,16 +182,23 @@ export function sledgesNear(sites) {
 function alpine(pieces) {
   const { x, z, r } = along(pieces);
   const seed = seedOf(pieces[0]);
-  const back = pieces[0].points[1].y < pieces.at(-1).points.at(-2).y;
+  // it comes back to where it starts: first straight up on a chain, then the long way down
+  const heights = pieces.map(p => p.points[1].y);
+  const back = heights.indexOf(max(...heights)) > heights.length / 2;
   return {
     key: `alpine ${pieces[0].k} ${pieces.length}`, x, z, r, reach: 220, fine: 28, idle: 'open', cost: { corners: 1500, parts: 12, texels: 1200 },
     seen: drawn => pieces.some(p => drawn.has(`rides-skyline:${p.k}`)),
     mode: clock => whenOpen(null, clock),
-    plan() {
-      const F = pieces.flatMap((p, i) => shifted(framesOfTrack(p), p, { x, z }).slice(i ? 1 : 0));
-      return descent({
-        origin: { x, z }, frames: back ? flipped(F) : F, step: 2.6, every: 16, reach: r + 5,
-        limit: { most: 8, least: 4, across: 7 }, draws: [0, 1, 2].map(k => sledge(seed + k)),
+    * plan() {
+      const F = [];
+      for (const p of pieces) {
+        F.push(...shifted(framesOfTrack(p), p, { x, z }).slice(F.length ? 1 : 0));
+        yield;
+      }
+      yield;
+      return yield* descent({
+        origin: { x, z }, frames: back ? flipped(F) : F, step: 2.6, every: 24, reach: r + 5,
+        limit: { most: 8, least: 4, across: 7, pulled: 2 }, draws: [0, 1, 2].map(k => sledge(seed + k)),
       });
     },
   };
@@ -197,13 +210,13 @@ function alpine(pieces) {
 const LIES = pose([0, -.44, 0]);
 
 export const slide = {
-  reach: 160, fine: 28, idle: 'open', cost: { corners: 200, parts: 3, texels: 120 },
+  reach: 160, fine: 28, idle: 'open', cost: { corners: 130, parts: 2, texels: 110 },
   seen: (site, drawn) => drawn.has(`rides-skyline:${site.k}`),
   mode: (site, clock) => (site.open && poolState(clock.day) === 'open' && whenOpen(null, clock) && clock.hour < 18 ? 'open' : null),
-  plan(site, mode, place, env) {
+  * plan(site, mode, place, env) {
     const seed = seedOf(site);
     const F = slideFrames(site, env);
-    const plan = descent({
+    const plan = yield* descent({
       origin: { x: site.x, z: site.z }, frames: F, step: 1.6, every: 11, reach: site.r + 3,
       limit: { most: 6, least: 3, across: 9 },
       draws: [0, 1, 2].map(k => (far, near) => rider(far, near, 0, 0, 0, seed + k, { back: .38 })),

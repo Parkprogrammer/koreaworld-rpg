@@ -6,15 +6,16 @@ import { BRAKED, LIFT, after } from '../../rides/coaster/physics.js';
 import { CAR, car } from '../../rides/coaster/station.js';
 import { framesOfTrack } from '../../rides/coaster/track.js';
 import { store } from '../../rides/real.js';
-import { drive, placesAt, stepsOf } from '../clock.js';
+import { drive, mapped, placesAt, stepsOf } from '../clock.js';
 import { planOf } from '../plan.js';
+import { ofFrame } from '../poses.js';
 import { rider, taken } from '../riders.js';
-import { even, posesAlong, rowsOf, shifted } from '../way.js';
+import { even, rowsOf, shifted } from '../way.js';
 import { lead, seedOf, whenCalm } from './rides.js';
 
 const { PI, hypot, max, min, round, sqrt } = Math;
 const [CHAIN, BRAKE] = [1, 2]; // what a piece says of its drive
-const STEP = 2.6;       // metres from pose to pose
+const STEP = 1.6;       // metres from pose to pose
 const STANDS = 45;      // seconds in the station
 const TYRES = .7;       // m/s2 out of it
 const STOPS = 5.5;      // m/s2 on the brakes
@@ -23,6 +24,7 @@ const PLATFORM = 13;    // metres from the brakes to the middle of the platform
 const CHILDREN = 4;     // m/s
 const GAIN = 25;        // m/s2: gravity is in the limit already
 const COUNT = { coaster: 6, small: 5 };
+const JOG = .8;         // metres
 const RING = 900;       // metres round a piece in which the others of its track lie
 
 const ends = s => [s.points[1], s.points.at(-2)];
@@ -37,15 +39,38 @@ export function roundOf(site, near = store.near) {
 }
 
 /** Frames of a round, each piece from where the one before it ends */
-export function framesOfRound(pieces, origin) {
+export function* framesOfRound(pieces, origin) {
   const frames = [];
   const drives = [];
   for (const p of pieces) {
     const F = shifted(framesOfTrack(p), p, origin);
     F.slice(frames.length ? 1 : 0).forEach(f => frames.push(f));
     while (drives.length < frames.length - 1) drives.push(p.drive);
+    if (frames.length % 16 < 6) yield;
   }
   return { frames, drives };
+}
+
+/**
+ * Without the jogs of half a metre to the side that the baked tracks have where a loop begins and ends: a train goes through the middle of them. A step shorter than JOG that is
+ * turned by more than 45 degrees from the way before it becomes one point
+ */
+export function smoothed({ frames, drives }) {
+  const out = [frames[0]];
+  const kept = [];
+  for (let i = 1; i < frames.length; i++) {
+    const [a, b, o] = [out.at(-1), frames[i], out.at(-2)];
+    const step = b.p.map((v, k) => v - a.p[k]);
+    const l = hypot(...step);
+    const before = o && a.p.map((v, k) => v - o.p[k]);
+    if (o && l < JOG && i < frames.length - 1 && before.reduce((s, v, k) => s + v * step[k], 0) < .7 * l * hypot(...before)) {
+      out[out.length - 1] = { ...a, p: a.p.map((v, k) => (v + b.p[k]) / 2) };
+      continue;
+    }
+    out.push(b);
+    kept.push(drives[i - 1]);
+  }
+  return { frames: out, drives: kept };
 }
 
 const turned = (list, n) => [...list.slice(n), ...list.slice(0, n)];
@@ -74,24 +99,29 @@ export function limits(y, marks, step) {
   return out;
 }
 
-/** The ride of a train: { frames, long, step, clock (in steps), cycle, v } */
-export function rideOf(pieces, origin, count, platform) {
-  const { frames, drives } = framesOfRound(pieces, origin);
+/** The ride of a train, in steps: { frames, long, step, clock (in steps), cycle, v } */
+export function* rideOf(pieces, origin, count, platform) {
+  const { frames, drives } = smoothed(yield* framesOfRound(pieces, origin));
+  yield;
   const mark = j => drives[min(j, drives.length - 1)];
-  const fine = even(frames, 1, { closed: true, mark });
+  const fine = yield* even(frames, 1, { closed: true, mark });
   const from = platform
     ? fine.frames.reduce((b, f, i) => (hypot(f.p[0] - platform.x + origin.x, f.p[2] - platform.z + origin.z) < hypot(fine.frames[b].p[0] - platform.x + origin.x, fine.frames[b].p[2] - platform.z + origin.z) ? i : b), 0)
     : round(PLATFORM / fine.step);
   const n = fine.frames.length;
+  yield;
   // a long train feels the mean height of its cars
   const half = round(count * CAR / 2);
+  yield;
   const high = i => { let s = 0; for (let k = -half; k <= half; k++) s += fine.frames[(i + k + n) % n].p[1]; return s / (2 * half + 1); };
   const y = turned(fine.frames.map((_, i) => high(i)), from);
   const marks = turned(fine.marks, from);
   const limit = [...limits(y, marks, fine.step), 0];
+  yield;
   const times = drive({ step: fine.step, limit, gain: marks.includes(CHAIN) ? GAIN : TYRES, brake: marks.includes(CHAIN) ? STOPS : 1, wait: () => STANDS / 2 });
   const cycle = times.all;
-  const coarse = even(frames, STEP, { closed: true });
+  yield;
+  const coarse = yield* even(frames, STEP, { closed: true });
   const scale = coarse.frames.length / n;
   const clock = placesAt(times, cycle, stepsOf(cycle, .5)).map(p => (p + from) * scale);
   return { frames: coarse.frames, step: coarse.step, clock, cycle, long: fine.long, v: times.v, times, from };
@@ -130,14 +160,15 @@ function machine(pieces) {
     /** One sees it where a piece of its track is to be seen, and never beside the train that waits */
     seen: drawn => pieces.some(p => drawn.has(`rides-skyline:${p.k}`)) && !(still && drawn.has(`rides:${still.k}`)),
     mode: clock => whenCalm(null, clock),
-    plan() {
+    * plan() {
       const origin = { x: Math.round(x), z: Math.round(z) };
-      const ride = rideOf(pieces, origin, count, still);
+      const ride = yield* rideOf(pieces, origin, count, still);
+      const path = yield* mapped(ride.frames, 60, ofFrame);
       const small = type === 'small';
       const size = small ? .78 : 1;
       return planOf({
         ...origin, y: 0, yaw: 0, cycle: ride.cycle, reach: r + 60,
-        tracks: [{ path: posesAlong(ride.frames), loop: true, clock: ride.clock }],
+        tracks: [{ path, loop: true, clock: ride.clock }],
         parts: Array.from({ length: count }, (_, i) => ({
           ahead: (i - (count - 1) / 2) * CAR / ride.step, shift: lead(first),
           draw(far, near) {

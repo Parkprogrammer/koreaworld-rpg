@@ -73,6 +73,16 @@ export function placesAt({ times }, all, n) {
   return out;
 }
 
+/** A list worked on in steps of `n`: yield* mapped(list, n, f) answers what list.map(f) would */
+export function* mapped(list, n, f) {
+  const out = [];
+  for (const [i, v] of list.entries()) {
+    out.push(f(v, i));
+    if (i % n === n - 1) yield;
+  }
+  return out;
+}
+
 /** How many steps of time a round needs so that none is longer than `most` seconds */
 export const stepsOf = (all, most) => max(2, ceil(all / most));
 

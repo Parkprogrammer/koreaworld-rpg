@@ -93,10 +93,10 @@ export const loader = {
 
 const MUZZLE = [.1, 3.2, .95];
 const JET = { v: 13, up: .72, drops: 18, time: 2.1 };
-const drop = S => S.bar([0, 0, -.45], [0, 0, .35], .05, .09, 4, [.8, .86, .88], 2);
+const drop = S => S.bar([0, 0, -.45], [0, 0, .35], .05, .09, 3, [.8, .86, .88]);
 
 export const cannon = {
-  reach: 150, fine: 40, idle: 'work', cost: { corners: 220, parts: 18, texels: 30 },
+  reach: 150, fine: 40, idle: 'work', cost: { corners: 340, parts: 18, texels: 30 },
   mode: (site, clock) => (quarrying(clock) && clock.day > 70 && clock.day < 330 && !(site.look & 1) ? 'work' : null),
   seen: shown,
   plan(site, mode, place, env) {

@@ -10,7 +10,8 @@ export function createLife(m, place) {
 
 /** The plan of a mode with its shapes, in steps */
 export function* planned(life, mode) {
-  const plan = life.m.plan(mode, life.place);
+  const made = life.m.plan(mode, life.place);
+  const plan = typeof made.next === 'function' ? yield* made : made; // long ones are made in steps too
   yield;
   yield* shape(plan, life.made);
   return plan;

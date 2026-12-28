@@ -169,7 +169,8 @@ export function createMotion(env, scene, { machines = machinesNear, clock = seco
   return {
     stats, lives, tick, leave,
     get mesh() { return mesh.mesh; },
-    get player() { return player; },
+    /** The lives that are in the mesh now */
+    get drawn() { return last.map(l => l.life); },
     dispose() {
       looks?.delete(shown);
       rest.stop();

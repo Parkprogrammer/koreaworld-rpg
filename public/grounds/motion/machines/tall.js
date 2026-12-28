@@ -41,7 +41,7 @@ export function falling(high) {
 }
 
 export const drop = {
-  reach: 480, fine: 28, cost: { corners: 420, parts: 1, texels: 600 }, idle: 'open',
+  reach: 480, fine: 28, cost: { corners: 600, parts: 1, texels: 420 }, idle: 'open',
   mode: whenCalm,
   plan(site, mode, place) {
     const { cycle, way, at } = falling(site.high);
@@ -85,7 +85,7 @@ export function swinging(t) {
 }
 
 export const ship = {
-  reach: 480, fine: 28, cost: { corners: 900, parts: 1, texels: 500 }, idle: 'open',
+  reach: 480, fine: 28, cost: { corners: 1100, parts: 1, texels: 460 }, idle: 'open',
   mode: whenCalm,
   plan(site, mode, place) {
     const seed = seedOf(site);

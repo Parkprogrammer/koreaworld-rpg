@@ -98,7 +98,7 @@ export async function world({ over = {}, slow = false, only = null } = {}) {
   const jobs = [];
   const wait = siteReadiness();
   const motion = createMotion(env, scene, { clock: () => time.now });
-  const w = { env, scene, pool, built, motion, low: false, at: [0, 0], cap: CAP };
+  const w = { env, scene, pool, built, motion, low: false, city: false, at: [0, 0], cap: CAP };
   function work(j) {
     beginSite(j, env);
     for (const _ of j.gen);
@@ -110,13 +110,14 @@ export async function world({ over = {}, slow = false, only = null } = {}) {
     const [x, z] = w.at;
     for (let i = slow ? 1 : jobs.length; i > 0 && jobs.length; i--) work(jobs.shift());
     wait.begin();
-    for (const m of only || MODULES) {
+    for (const m of w.city ? [] : only || MODULES) { // in the city no theme of the countryside is asked
       for (const s of m.sites(m.load ? stores[m.id.split('-')[0]] : null, x, z, m.R + 40, env)) {
         const k = `${m.id}:${s.k}`;
         if (needsBuild(k, s, built, jobs, () => true, wait)) jobs.push(siteJob(m, s, k));
       }
     }
-    motion.tick(x, z, 0);
+    if (w.city) motion.leave();
+    else motion.tick(x, z, 0);
     const away = b => Math.hypot(b.x - x, b.z - z) - b.r;
     for (const [k, b] of built) if (away(b) > b.R + 160) built.delete(k);
     const parts = [];
@@ -127,7 +128,6 @@ export async function world({ over = {}, slow = false, only = null } = {}) {
     return motion.stats;
   };
   w.rest = async n => { for (let i = 0; i < n; i++) { await w.look(); await new Promise(r => setTimeout(r, 30)); } return motion.stats; };
-  w.drawn = () => [...motion.lives.values()].filter(l => l.plan && l.shownNow !== false);
   return w;
 }
 

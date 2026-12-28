@@ -1,6 +1,6 @@
 // Rides that go round: carousel with horses that rise and sink, tea cups that spin on their plate, chairs that fly out as the crown turns faster and rises.
 //   Runs: 150 s of a carousel at 4 turns a minute, 120 s of cups, 130 s of flying chairs at up to 9 turns a minute, and a stop between them to let people in. ESTIMATED.
-import { herd, backAt, canopy, cup, plate, saucers, steed } from '../../rides/park/small.js';
+import { herd, backAt, canopy, cup, plate, saucers, spun, steed } from '../../rides/park/small.js';
 import { chainOf, chair, chairs, crown, crownOf } from '../../rides/park/tall.js';
 import { run, sample, speedOf } from '../clock.js';
 import { aroundY, on, pose, aroundZ } from '../poses.js';
@@ -16,7 +16,7 @@ const ring = (r, angle, y = 0) => pose([r * cos(angle), y, r * sin(angle)], arou
 const HORSES = { cycle: 195, up: 12, down: 14, stand: 45, turns: 9 };
 
 export const carousel = {
-  reach: 190, fine: 24, cost: { corners: 1700, parts: 18, texels: 600 }, idle: 'open',
+  reach: 190, fine: 24, cost: { corners: 1800, parts: 18, texels: 760 }, idle: 'open',
   mode: whenOpen,
   plan(site, mode, place) {
     const n = 60;
@@ -45,10 +45,10 @@ export const carousel = {
   },
 };
 
-const CUPS = { cycle: 165, up: 10, down: 12, stand: 42, turns: 11, spins: 2 };
+const CUPS = { cycle: 165, up: 10, down: 12, stand: 42, turns: 11 };
 
 export const cups = {
-  reach: 190, fine: 24, cost: { corners: 1700, parts: 12, texels: 600 }, idle: 'open',
+  reach: 190, fine: 24, cost: { corners: 1700, parts: 12, texels: 800 }, idle: 'open',
   mode: whenOpen,
   plan(site, mode, place) {
     const n = 72;
@@ -56,14 +56,13 @@ export const cups = {
     const way = run(CUPS);
     const clock = sample(CUPS.cycle, 120, t => way(t) * CUPS.turns * n);
     const all = saucers(site.size);
-    // two ways of spinning, against each other
-    const spinning = e => Array.from({ length: n }, (_, i) => on(ring(all[0].r, i / n * FULL), pose([0, 0, 0], aroundY(e * CUPS.spins * i / n * FULL))));
+    const spinning = k => Array.from({ length: n }, (_, i) => ({ ...ring(all[0].r, i / n * FULL), q: aroundY(spun(k, i / n * FULL)) }));
     return ridePlan(site, place, {
       cycle: CUPS.cycle, reach: site.size,
       tracks: [
         { loop: true, clock, path: Array.from({ length: n }, (_, i) => pose([0, 0, 0], aroundY(-i / n * FULL))) },
+        { loop: true, clock, path: spinning(0) },
         { loop: true, clock, path: spinning(1) },
-        { loop: true, clock, path: spinning(-1) },
       ],
       parts: [
         { draw: (far, near) => plate(far, near, site) },
@@ -88,7 +87,7 @@ export function flung(w, r, l) {
 }
 
 export const swing = {
-  reach: 480, fine: 28, cost: { corners: 1500, parts: 17, texels: 3500 }, idle: 'open',
+  reach: 480, fine: 28, cost: { corners: 1750, parts: 17, texels: 1750 }, idle: 'open',
   mode: whenCalm,
   plan(site, mode, place) {
     const { size } = site;
