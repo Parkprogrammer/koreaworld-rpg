@@ -51,12 +51,14 @@ export function countryEnv(env, get, farm) {
   // Use the same date as the farms and the same clock as livestock and tides.
   // Cache only the current date. A time jump, changing citizen or going online
   // must take effect on the next lookup, even if wall time has not advanced.
-  let key, day, year, dayMs;
+  let key, day, year, dayMs, winter;
   function calendar() {
     const today = gameDay();
     if (today === key) return;
     key = today;
     year = Number(key.slice(0, 4));
+    const month = Number(key.slice(5, 7));
+    winter = month === 12 || month < 3;
     dayMs = Date.parse(key); // 09:00 KST on this date, for weekday and holiday rules
     day = (dayMs - Date.UTC(year, 0, 1)) / DAY;
   }
@@ -65,6 +67,7 @@ export function countryEnv(env, get, farm) {
     county: (x, z) => regions && regionAt(regions, x, z),
     get day() { calendar(); return day; },
     get year() { calendar(); return year; },
+    get winter() { calendar(); return winter; },
     get dayMs() { calendar(); return dayMs; },
     get hour() { return fieldHour(globalThis.__game) ?? ((Date.now() + KST) % DAY) / 36e5; },
   };

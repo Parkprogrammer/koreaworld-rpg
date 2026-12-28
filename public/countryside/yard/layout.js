@@ -40,9 +40,8 @@ const share = region => ({
 export const seedOf = yard => Math.round(yard.x * 4) * 31 + Math.round(yard.z * 4);
 
 /** [{ kind, x, z, yaw, l, d, draw }] of a yard, none overlapping */
-export function layYard(yard, town) {
+export function layYard(yard, town, region = regionOf(town)) {
   const seed = seedOf(yard);
-  const region = regionOf(town);
   const shares = share(region);
   const depth = yard.half - WAY;
   const sides = [-1, 1].map(side => ({ side, left: yard.half * 2, things: [] }));
