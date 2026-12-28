@@ -67334,23 +67334,23 @@
     {
       "path": "models/heroes/terminal-yeosu.glb",
       "watermarkId": "models/heroes/terminal-yeosu.glb",
-      "sha256": "039257ecb8c7370a1a3d17b85e5e22a859f2e971c549fabaaa8109016543cee5",
-      "bytes": 240484,
+      "sha256": "635058a208e752578857154c4c0f9a6daf3b213b67e969ed45104723145ae025",
+      "bytes": 562788,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1013,
-      "matchedBits": 960,
-      "matchRate": 0.94768,
-      "zScore": 28.4972,
-      "tris": 6576,
+      "geomBits": 1128,
+      "matchedBits": 988,
+      "matchRate": 0.875887,
+      "zScore": 25.2488,
+      "tris": 9824,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
