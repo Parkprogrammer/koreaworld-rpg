@@ -782,6 +782,10 @@ const owners = [
   [/^public\/traffic-ext\/(?:nightlife|regional|school-runs)\.js$/, ['traffic-calendar']],
   [/^public\/lib\/(?:canvas-(?:rest|encode)|strip-upload)\.js$/, ['canvas-rest', 'metro-sign-rest', 'strip-upload']],
   [/^public\/lib\/(?:fresh-sheet|strip-upload)\.js$|^public\/app-ext\/subway\.js$/, ['fresh-sheet']],
+  // Front doors set the on-foot journey targets. The travel bake keeps track distances separate.
+  [/^public\/journey\/rail-data\.js$/, ['city-discovery']],
+  [/^public\/metro\/rail-hubs\.js$/, ['rail-travel', 'rail-journey-exits', 'city-discovery', 'rail-atlas']],
+  [/^(?:scripts\/lib\/rail-(?:services(?:-regional)?|stations-regional)\.mjs|research\/nationsim\/data\/regional_rail\.json)$/, ['rail-travel']],
   [/^public\/metro\/metro-(?:hall|path)\.js$/, ['metro-entrance-turns']],
   [/^public\/nav\/nav\.js$/, ['nav', 'nav-routes', 'nav-crosswalk', 'module-versions']],
   [/^public\/metro\/metro-signs\.js$/, ['metro-sign-rest']],
