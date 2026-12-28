@@ -203,6 +203,19 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       return rows.map(row => ({ row, score: 1e6 + dist(row) }));
     } catch { return []; }
   }
+  // A peak on the climbing list can share its name with a mountain
+  // hundreds of kilometres away. Only explicit requests use this list.
+  function localSearch(q) {
+    if (typeof q === 'string' && q.length <= 64 &&
+        /^(?:명산|100대 명산|summit)\s+[가-힣a-z]/i.test(q.trim().normalize('NFC'))) return summitFor;
+    return civicQuery(q) ? civicFor : null;
+  }
+  async function summitFor(q, signal) {
+    try {
+      const { summitResults } = await import('../mountains/search.js');
+      return signal?.aborted ? [] : summitResults(q, romanizeKo, dist);
+    } catch { return []; }
+  }
   function natureFor(q, signal) {
     if (!/^(?:[가-힣0-9(]|[a-zÀ-ž]{4})/i.test(q.normalize('NFC')) || parseExternalMapInput(q)) return [];
     return import('./nature-search.js').then(m =>
@@ -455,16 +468,16 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     }
     map.destinations?.(q);
     nearbyInput(q, id);
-    const civic = civicQuery(q);
+    const local = localSearch(q);
     if (q.length >= 2 && !parseExternalMapInput(q)) timer = setTimeout(async () => {
       pending = new AbortController();
-      const hits = await (civic ? civicFor : natureFor)(q, pending.signal);
+      const hits = await (local || natureFor)(q, pending.signal);
       if (op && id === rid && hits.length && !guide) {
         nature = hits;
         draw();
       }
     }, 150);
-    !draw(q) && !civic && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
+    !draw(q) && !local && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
       nom = d.filter(x => inKorea(+x.lat, +x.lon)).map(x => [x.display_name.split(',')[0], x.display_name.split(',')[1] || '', 'o', ...xz(+x.lat, +x.lon), 'OSM']),
       op && draw()
     )), 320));
@@ -493,7 +506,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const trail = arrivalRows(txt, 'a');
     if (trail) return go(trail[0], 'offline');
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
-    const points = civicQuery(txt) ? civicFor(txt) : null;
+    const points = localSearch(txt)?.(txt);
     init(); await Promise.all([jp, map.destinations?.(txt), nearReady(txt)]);
     const facilities = points && await points;
     const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : facilities ? find(txt, 'a', facilities)[0]
@@ -576,7 +589,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const trail = arrivalRows(q, 'a');
     if (trail) return trail;
     init();
-    const [facilities] = await Promise.all([civicQuery(q) ? civicFor(q) : null, jp, nearReady(q)]);
+    const [facilities] = await Promise.all([localSearch(q)?.(q), jp, nearReady(q)]);
     const e = parseExternalMapInput(q);
     if (e) return e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon)]] : [];
     if (facilities) return find(q, 'a', facilities);
