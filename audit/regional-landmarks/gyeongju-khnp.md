@@ -1,0 +1,44 @@
+# 경주 한국수력원자력 본사 / Korea Hydro and Nuclear Power Headquarters, Gyeongju
+
+## 위치와 자료 / Site and references
+
+경주시 문무대왕면의 본사 정면은 긴 창과 돌출 차양이 번갈아 이어진다. 낮은 동 사이에 경사진 안뜰을 두고, 뒤편 북쪽 동에는 비스듬한 유리문을 냈다. 정원 속 금속 고리 세 개는 이 모형을 위해 새로 디자인했다.
+
+Long windows alternate with projecting shades on the front of the Gyeongju headquarters. A sloping courtyard runs between the lower wings to an angled glass door in the north wing. The three interlocking metal rings are an original design for the garden.
+
+- [정면과 정원 사진 / Main elevation and garden](https://commons.wikimedia.org/wiki/File:Gyeongju_City_Korea_Hydro_%26_Nuclear_Power_Headquarters.jpg)
+- OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). [889568763](https://www.openstreetmap.org/way/889568763).
+
+모형 기준점에서 가장 높은 부분까지 54.68m로 잡았다. 이 높이와 각 층의 치수, 마감재, 조명 및 포장 경사는 추정값이다.
+
+The model rises 54.68 m above its local datum. The height, floor dimensions, finishes, lights and paving grades are estimates.
+
+## 외관과 길 / Exterior and approach
+
+멀리서 표지석의 글자가 바탕에 묻히는 문제를 줄였다. 돌의 모서리를 서로 다른 각도로 깎고 평평한 앞면에 두 줄로 이름을 새겼다. 수관을 옆으로 퍼지게 하고 고리 사이의 빈 곳을 남겨 표지석 뒤로도 정원 윤곽이 보인다.
+
+The first inscription blended into the stone at a distance. The revised stone has uneven shoulders and two lines of lettering on a flat face. Low, spreading pine crowns leave the openings in the sculpture visible from the path.
+
+정문에서 위를 올려다보면 차양보다 낮은 선형 조명이 카메라에 닿았다. 조명 아래까지 차양의 경계를 내리고 북쪽 뒷문의 손잡이까지 별도의 면으로 잡았다. 유리다리 아래 세 통로는 보행과 시야를 위해 열어 두었다.
+
+Tilting up from the main doors put the camera too close to the light strips. The canopy limit now includes their undersides. At the northern return a separate boundary reaches the handles of the oblique door. Three walking lines remain clear under the glazed bridge.
+
+## 보행과 시야 / Walking and sight lines
+
+기존 일반 건물 1동을 교체했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드를 사용해 39개 경로를 왕복했다. 총 144,156스텝에서 발이 뜨거나 진행선에서 2mm 넘게 벗어난 경우는 없었다. 한 걸음의 최대 높이 차는 4.75cm였다.
+
+The site replaces 1 generic building. The game’s walking code followed 39 paths in both directions on detailed, fast and offline terrain. Across 144,156 steps the walker stayed grounded and within 2 mm of each line. The largest height change in one step was 4.75 cm.
+
+출입구에서 카메라와 실제 모형 표면의 거리를 57회 검사했다. 막힌 방향에서 가장 가까운 간격은 약 18.0cm였다. 지형 높이를 바꾼 뒤에도 검사했다.
+
+The camera checks compare the boom with the model triangles, including a repeat after changing ground height. The smallest gap on the 57 obstructed views was about 18.0 cm.
+
+## 재생성 / Reproduction
+
+GLB 1,417,108 bytes, 18,357 triangles, 2 draws.
+
+```sh
+node scripts/gen-gyeongju-khnp.mjs
+node tests/gyeongju-khnp.mjs
+node tests/museum-entrance-cameras.mjs
+```
