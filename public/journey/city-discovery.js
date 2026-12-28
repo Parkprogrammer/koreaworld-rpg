@@ -3486,11 +3486,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
 
 
   // 퀘스트 창 '전국 도시' 탭 카드: 도착한 도시 먼저, 그다음 이름순
-  function cards(x, z) {
+  function cards(x, z, paged = false) {
     const S = core.saved, cur = core.current;
-    return core.cities.slice().sort((a, b) => Number(b === cur) - Number(a === cur)
-      || (!!S.cities[b.id] - !!S.cities[a.id]) || (a.name < b.name ? -1 : 1))
-      .map(c => {
+    const order = core.cities.slice().sort((a, b) => Number(b === cur) - Number(a === cur)
+      || (!!S.cities[b.id] - !!S.cities[a.id]) || (a.name < b.name ? -1 : 1));
+    const card = c => {
       const { got, n } = core.progress(c), been = !!S.cities[c.id], done = got === n;
       const items = c.spots.map(s => `${S.spots[s.id] ? '✅' : '⬜'} ${s.name}`).join(SEP);
       const near = c === cur && core.nextSpot(x, z);
@@ -3500,7 +3500,10 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         // 도시 중심(첫 지역 중심)으로: 발견은 걸어가서 찾게 발견 지점 위로는 보내지 않음
         go: () => teleport?.(c.regions[0].x, c.regions[0].z, `${c.name} 도착`),
       };
-    });
+    };
+    // Keep the visit order fixed for this panel. Only format visible rows,
+    // so a short visit does not retain every city description and action.
+    return paged ? { length: order.length, slice: (start, end) => order.slice(start, end).map(card) } : order.map(card);
   }
 
   // 퀘스트 창 '전국 도시' 탭의 맛 지도 카드(광역시만): 소개 글 + 시장,골목 목록
