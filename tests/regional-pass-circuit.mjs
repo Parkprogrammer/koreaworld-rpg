@@ -126,3 +126,21 @@ assert.deepEqual(store.ids,[b.id]);
 assert.equal(map.dest.label,'manual');
 assert.equal(again.step(0,0),false);
 console.log('Regional plans for',count,'possible starting routes passed');
+
+// All 48 preferred second legs strand the player. A less attractive
+// transfer is the only one with an onward connection.
+const stranded = Array.from({length:48}, (_,i)=>route('stranded-'+i,2,50));
+const detour = [start,...stranded,next,last];
+assert.deepEqual(circuit(detour,{startId:'start',maxGap:2}),[start,next,last]);
+assert.deepEqual(circuit(detour.reverse(),{startId:'start',maxGap:2}),[start,next,last]);
+assert.deepEqual(circuit(detour,{startId:'start',maxGap:0,count:2}),[start,stranded[0]]);
+
+const {itinerarySearch} = await import('../public/journey/regional-pass/itinerary-search.js');
+let attempts = 0;
+const edges = Array.from({length:100},(_,i)=>i);
+const best = itinerarySearch([1],5,2,(a,b)=>a-b,()=>edges,(state,edge)=>{
+  attempts++;
+  return state+edge+1;
+});
+assert.equal(best,5);
+assert.ok(attempts<=1200+(1+2+2+2)*edges.length);

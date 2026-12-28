@@ -101,11 +101,17 @@ export function connections(nodes, maxKm) {
     const end = node.delivery;
     for (const next of nodes) {
       if (next === node || next.island !== node.island) continue;
-      if (Math.abs(next.pickup[2] - end[2]) * 111 > maxKm) continue;
+      // Across the validated latitude band (<38.7 degrees), longitude
+      // spans at least 86 km per degree in distanceKm. Reject only
+      // pairs outside this conservative ellipse before cos and hypot.
+      const y = (next.pickup[2] - end[2]) * 111;
+      if (Math.abs(y) > maxKm) continue;
+      const x = (next.pickup[3] - end[3]) * 86;
+      if (x*x + y*y > maxKm*maxKm) continue;
       const km = distanceKm(end[2], end[3], next.pickup);
       if (km <= maxKm) choices.push({ node: next, km });
     }
-    choices.sort((a, b) => a.km - b.km);
+    // prepareNodes already supplies stable ID order. Rank complete legs, not gaps.
     cache.set(node, choices);
     return choices;
   };
