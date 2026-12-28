@@ -77,30 +77,39 @@ export function openCamps(root, ctx, exit) {
       show(action(t('시도 선택'), home), action(t('다시 시도'), () => choose(i)));
     }
   }
-  function control(key, label, options) {
-    return select(label, options, filter[key], value => {
+  function list() {
+    // Preserve native focus and scroll on filter changes. Only the four
+    // result buttons and pagination need rebuilding.
+    const results = element('div');
+    results.setAttribute('aria-live', 'polite');
+    const options = names => names.map((name, i) => [1 << i, t(name)]);
+    const control = (key, label, entries) => select(label, entries, filter[key], value => {
       filter[key] = value;
       offset = 0;
-      list();
+      draw(results);
     });
-  }
-  function list() {
-    const options = names => names.map((name, i) => [1 << i, t(name)]);
     const controls = element('div', '', 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px');
     controls.append(control('town', t('모든 시군구'), [[-1, t('모든 시군구')], ...page.towns.map((n, i) => [i, place(n)])]),
       control('season', t('계절 선택'), seasons.map((s, i) => [i, t(s)])),
       control('type', t('모든 야영 유형'), [[0, t('모든 야영 유형')], ...options(types)]),
       control('extra', t('모든 부대시설'), [[0, t('모든 부대시설')], ...options(extras)]));
-    const toggle = action((filter.fresh ? '✓ ' : '') + t('새 도장을 받을 수 있는 곳만'), () => {
+    const caption = () => (filter.fresh ? '✓ ' : '') + t('새 도장을 받을 수 있는 곳만');
+    const toggle = action(caption(), () => {
       filter.fresh = !filter.fresh;
       offset = 0;
-      list();
+      toggle.textContent = caption();
+      toggle.setAttribute('aria-pressed', String(filter.fresh));
+      draw(results);
     });
     toggle.setAttribute('aria-pressed', String(filter.fresh));
-    show(action(t('시도 선택') + ' / ' + region(regions.find(r => r[0] === page.region)), home), controls, toggle, notice());
+    show(action(t('시도 선택') + ' / ' + region(regions.find(r => r[0] === page.region)), home), controls, toggle, notice(), results);
+    draw(results);
+  }
+  function draw(results) {
+    results.replaceChildren();
     const hits = matches(page, filter, ctx.position(), book);
     if (!hits.length) {
-      root.append(muted(t('다른 계절이나 조건을 골라 보세요.')), action(t('조건 초기화'), () => {
+      results.append(muted(t('다른 계절이나 조건을 골라 보세요.')), action(t('조건 초기화'), () => {
         const first = page.rows[0][4];
         const season = seasons.findIndex((_, i) => first & (1 << i));
         Object.assign(filter, { season, town: -1, type: 0, extra: 0, fresh: false });
@@ -109,14 +118,14 @@ export function openCamps(root, ctx, exit) {
       }));
       return;
     }
-    root.append(muted((offset + 1) + ' ~ ' + Math.min(offset + limit, hits.length) + ' / ' + hits.length));
+    results.append(muted((offset + 1) + ' ~ ' + Math.min(offset + limit, hits.length) + ' / ' + hits.length));
     for (const { row, range } of hits.slice(offset, offset + limit)) {
       const point = site(page, row, filter.season);
-      root.append(action(place(point.name) + ' / ' + place(point.district) +
+      results.append(action(place(point.name) + ' / ' + place(point.district) +
         (range === null ? '' : ' / ' + metres(range)), () => detail(point)));
     }
-    if (offset) root.append(action(t('이전'), () => { offset -= limit; list(); }));
-    if (offset + limit < hits.length) root.append(action(t('다음'), () => { offset += limit; list(); }));
+    if (offset) results.append(action(t('이전'), () => { offset -= limit; draw(results); }));
+    if (offset + limit < hits.length) results.append(action(t('다음'), () => { offset += limit; draw(results); }));
   }
   function detail(p) {
     show(action(t('목록으로'), page ? list : home), title(heading(p)), notice(),
