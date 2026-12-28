@@ -4,7 +4,7 @@ Before `d05acace97093c202ea669b072b29ca0d5463211`
 
 After `ed8dade809d063f578b1e4575e6e9a4b333ce05c`
 
-한국어 Chrome에서 같은 좌표, 배율과 화면 크기로 지역 지도를 비교했습니다. PC는 1280×720, 모바일은 터치 입력을 켠 390×844입니다. 인제의 석탑과 영동·옹진의 보호수가 새로 보입니다. 봉화에서는 최대로 확대해도 기존 임기역 이름이 소나무보다 먼저 표시됩니다.
+한국어 Chrome에서 같은 좌표, 배율과 화면 크기로 지역 지도를 비교했습니다. PC는 1280×720, 모바일은 터치 입력을 켠 390×844입니다. 인제의 석탑, 영동과 옹진의 보호수가 새로 보입니다. 봉화에서는 최대로 확대해도 기존 임기역 이름이 소나무보다 먼저 표시됩니다.
 
 Chrome used Korean labels, identical map centers and zoom, a 1280×720 desktop and a 390×844 touch viewport. Inje gains a pagoda, and Yeongdong and Ongjin gain protected trees. At maximum zoom in Bonghwa, the existing Imgi Station label takes priority over the nearby pine.
 
@@ -14,7 +14,7 @@ The ui:visual scenario loads each revision’s regional map renderer, terrain, r
 
 ### 인제 한계사지 북 삼층석탑 / Inje pagoda
 
-(120229, -61532) · 0.078 px/m
+(120229, -61532), 0.078 px/m
 
 | 화면 / Screen | Before | After | Diff |
 |---|---|---|---|
@@ -23,7 +23,7 @@ The ui:visual scenario loads each revision’s regional map renderer, terrain, r
 
 ### 영동 용화면 자계리 느티나무 / Yeongdong zelkova
 
-(68615, 167324) · 0.078 px/m
+(68615, 167324), 0.078 px/m
 
 | 화면 / Screen | Before | After | Diff |
 |---|---|---|---|
@@ -32,7 +32,7 @@ The ui:visual scenario loads each revision’s regional map renderer, terrain, r
 
 ### 옹진 자월면 이작리 팽나무 / Ongjin hackberry
 
-(-66697, 42737) · 0.078 px/m
+(-66697, 42737), 0.078 px/m
 
 | 화면 / Screen | Before | After | Diff |
 |---|---|---|---|
@@ -41,7 +41,7 @@ The ui:visual scenario loads each revision’s regional map renderer, terrain, r
 
 ### 봉화 임기역 / Bonghwa rail priority
 
-(178542, 73437) · 0.19 px/m
+(178542, 73437), 0.19 px/m
 
 | 화면 / Screen | Before | After | Diff |
 |---|---|---|---|
