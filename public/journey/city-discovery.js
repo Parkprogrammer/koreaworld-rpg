@@ -40,6 +40,7 @@ import { createYut, NODES, LABEL, YUT_XP, YUT_R } from './yut-core.js';
 import { createBoats, findLaunch, BOAT_COL, BOAT_XP, GOAL_M as BT_GOAL, REST_S as BT_REST_S } from './boat-core.js';
 import { createErrands, PARCELS as ERRAND_PARCELS } from './errand-core.js';
 import { plainView } from '../lib/plain-view.js';
+import { lineIcons } from '../ui/line-icons.js';
 import { placeCat, placeFlock } from './street-animals.js';
 import { createCats, COATS as CAT_COATS, CAT_REWARD } from './cat-core.js';
 import { createSkips, nearWater, SKIP_KEY, REC_XP as SKIP_XP, PERIOD as SKIP_PERIOD } from './skip-core.js';
@@ -117,6 +118,7 @@ export function createCityDiscovery({ toast, toXZ, teleport, G, reward, requeste
   const trafficNow = () => { const t = G?.traffic; return typeof t === "function" ? t() : t; };
   if (G?.cities) return G.cities; // main.js(서울 밖 첫 진입)와 퀘스트 탭이 같은 하나를 씀
   const D = document;
+  const showCard = (box, html) => { box.innerHTML = html; lineIcons(box); }; // 놀이 카드의 그림 글자는 흰 선 그림으로 (ui/line-icons.js)
   // 여정 알림 정도(toast-level.js): 저절로 뜨는 알림만 거름. ambient 는 0.5 s 폴,tick 안이거나 그 안에서 걸어 둔 타이머 안일 때 1 이상.
   // 아래 setTimeout 은 걸 때의 ambient 를 기억해 실행할 때 되살림(이 함수 안 모든 타이머가 이것을 씀)
   // Daytime play (kite, pinwheel, picnic, pigeons, busker) follows the clock and the sky the player sees, not the clock on the wall
@@ -382,7 +384,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       : w != null ? `<div><small>한 번 더 누르면 놓기</small></div><div class="bar"><i></i></div>`
       : `<div><small>${SKIP_KEY.label} 로 돌 던지기</small></div>`;
     const html = head + body + `<button type="button" data-skip="1">🪨 ${w != null ? '놓기' : '던지기'}</button>`;
-    if (html !== skSig) { skSig = html; skBox.innerHTML = html; }
+    if (html !== skSig) { skSig = html; showCard(skBox, html); }
   }
   skBox.addEventListener?.('click', e => { if (e?.target?.closest?.('[data-skip]') || e?.target?.dataset?.skip) skipNow(); });
   function checkSkip(x, z, now = Date.now()) {
@@ -451,7 +453,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     let html = '';
     if (ctMsg && now < ctMsgT) html = ctMsg;
     else if (c && c.petAt == null) html = `<b>🐈 길고양이: ${c.coat.name}</b><div><small>천천히 걸어서 다가가 보세요</small> <small>${fmtD(Math.hypot(c.x - x, c.z - z))}</small></div>`;
-    if (html !== ctSig) { ctSig = html; ctBox.innerHTML = html; }
+    if (html !== ctSig) { ctSig = html; showCard(ctBox, html); }
     ctBox.classList[html ? 'add' : 'remove']('on');
     dodge(ctBox);
   }
@@ -531,7 +533,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     if (erMsg && now < erMsgT) html = erMsg;
     else if (j) html = `<b>📦 배달 중: ${j.parcel.icon} <span>${j.parcel.name}</span></b><div>📍 <span>${j.to}</span> <small>${fmtD(Math.hypot(j.x - x, j.z - z))}</small></div><div><small>남은 시간 ${mmss((j.until - now) / 1000)}</small></div><button type="button" data-errand="1">✋ 그만두기</button>`;
     else if (o) html = `<b>📦 <span>${o.from}</span> 심부름</b><div>${o.parcel.icon} <span>${o.parcel.name}</span> ➡️ <span>${o.to}</span> <small>${fmtD(o.d)}</small></div><div><small>${Math.ceil(o.limit / 60)}분 안에 가져다주면 +${o.xp} XP</small></div><div><small>${ER_KEY.label} 로 맡기</small></div><button type="button" data-errand="1">📦 맡기</button>`;
-    if (html !== erSig) { erSig = html; erBox.innerHTML = html; }
+    if (html !== erSig) { erSig = html; showCard(erBox, html); }
     erBox.classList[html ? 'add' : 'remove']('on');
     const want = !!(j || o);
     // O 는 본 게임 키(커뮤니티 창, streamer-shaders.json ui.kMap): 칸이 떠 있는 동안 Shift+O 를 '맡은 키'로 올려 본 게임 처리기가 건너뛰게 함
@@ -611,7 +613,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       const b = jegi.best(site.city);
       html = `<b>🪶 제기차기</b>` + (b ? ` <small>이곳 최고 ${b}번</small>` : '') + `<div><small class="uc-kb">서서 Shift+Space 로 시작</small><small class="uc-tc">멈춘 뒤 시작을 누르세요</small></div><button type="button" data-jegi="1">🪶 시작</button>`;
     }
-    if (html !== jgSig) { jgSig = html; jgBox.innerHTML = html; }
+    if (html !== jgSig) { jgSig = html; showCard(jgBox, html); }
     jgBox.classList[html ? 'add' : 'remove']('on');
     const want = !!(r || site);
     if (want !== jgOn) {
@@ -680,14 +682,14 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     }
     const left = s => g.pieces[s].filter(p => p.pos === null).length, out = s => g.pieces[s].filter(p => p.pos === 'OUT').length;
     let html = `<b>윷놀이</b><div class="yb">${dots}</div><div class="yt-actions">`
-      + `<div class="yl">🔴 나: 기다림 ${left(0)}, 남 ${out(0)} / 🔵 어르신: 기다림 ${left(1)}, 남 ${out(1)}</div>`
+      + `<div class="yl"><span>🔴 나: 기다림 ${left(0)}, 남 ${out(0)}</span> / <span>🔵 어르신: 기다림 ${left(1)}, 남 ${out(1)}</span></div>`
       + ytLog.slice(-3).map(l => `<div class="yl">${l}</div>`).join('');
     if (g.winner >= 0) html += g.winner === 0 ? '<div><b>🎉 이겼어요!</b></div>' : '<div><b>어르신이 이겼어요</b></div>';
     else if (g.turn === 1) html += '<div><small>어르신 차례</small></div>';
     else if (g.canThrow) html += (g.queue.length ? `<div><small>모은 결과: ${g.queue.map(n => LABEL[n]).join(', ')}</small></div>` : '') + '<button type="button" data-yut="throw">🥢 윷 던지기</button>';
     else html += '<div><small>어느 말을 옮길까요</small></div>' + yut.choices(g).map((c, k) => `<button type="button" data-yut="m${k}">${LABEL[c.n]}: ${g.pieces[0][c.i].pos === null ? '새 말' : '말 ' + (c.i + 1)}${ytWhere(c.to) ? ' (' + ytWhere(c.to) + ')' : ''}</button>`).join('');
     html += g.winner >= 0 ? '<button type="button" data-yut="close">닫기</button>' : '<button type="button" data-yut="quit">그만두기</button>';
-    if (html !== ytPSig) { ytPSig = html; ytPanel.innerHTML = html + '</div>'; }
+    if (html !== ytPSig) { ytPSig = html; showCard(ytPanel, html + '</div>'); }
     ytPanel.classList.add('on');
   }
   function ytBoxDraw(now = Date.now()) {
@@ -695,7 +697,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     if (ytGame) html = '';
     else if (ytMsg && now < ytMsgT) html = ytMsg + (ytOk ? '<button type="button" data-yut="start">🥢 한 판 더</button>' : '');
     else if (ytOk) html = '<b>🥢 윷놀이</b><div><small>동네 어르신이 윷판을 폈어요. 말 둘씩 빠른 판</small></div><button type="button" data-yut="start">🥢 한 판 두기</button>';
-    if (html !== ytSig) { ytSig = html; ytBox.innerHTML = html; }
+    if (html !== ytSig) { ytSig = html; showCard(ytBox, html); }
     ytBox.classList[html ? 'add' : 'remove']('on');
     ytDrawBoard();
   }
@@ -869,7 +871,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + `<button type="button" data-kite="pull">🪢 줄 당기기</button><button type="button" data-kite="land">🪁 내리기</button>`;
     } else if (ktMsg && now < ktMsgT) html = ktMsg;
     else if (ktSite) html = `<b>🪁 연날리기</b><div><small>${KT_KEY.label} 로 연을 띄워 보세요</small></div><button type="button" data-kite="go">🪁 띄우기</button>`;
-    if (html !== ktSig) { ktSig = html; ktBox.innerHTML = html; }
+    if (html !== ktSig) { ktSig = html; showCard(ktBox, html); }
     ktBox.classList[html ? 'add' : 'remove']('on');
     const want = !!(k || ktSite);
     if (want !== ktOn) {
@@ -1011,7 +1013,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     } else if (clams.here || clams.busy) html = clams.html(now);
     else if (fsMsg && now < fsMsgT) html = fsMsg + (fsHere ? `<button type="button" data-fish="cast">🎣 다시 던지기</button>` : '');
     else if (fsHere) html = `<b>🎣 낚시</b> <small>${WATER_NAME[fsHere.kind]}</small><div><small>${FISH_KEY.label} 로 찌 던지기</small></div><button type="button" data-fish="cast">🎣 던지기</button>`;
-    if (html !== fsSig) { fsSig = html; fsBox.innerHTML = html; }
+    if (html !== fsSig) { fsSig = html; showCard(fsBox, html); }
     fsBox.classList[html ? 'add' : 'remove']('on');
     const want = !!(l || fsHere || clams.here);
     if (want !== fsOn) {
@@ -1155,8 +1157,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     }
     // 23차: 초가 바뀔 때마다 카드 전체(박수 단추 포함)를 다시 그리던 것. 초 글자만 바뀌면 그 한 줄만 고친다
     const sig = bkSec ? html.replace(bkSec, '') : html;
-    if (sig !== bkSig) { bkSig = sig; bkBox.innerHTML = html; }
-    else if (bkSec) { const sm = bkBox.querySelector?.('[data-bk-s]'); if (!sm) bkBox.innerHTML = html; else if (sm.textContent !== bkSec) sm.textContent = bkSec; }
+    if (sig !== bkSig) { bkSig = sig; showCard(bkBox, html); }
+    else if (bkSec) { const sm = bkBox.querySelector?.('[data-bk-s]'); if (!sm) showCard(bkBox, html); else if (sm.textContent !== bkSec) sm.textContent = bkSec; }
     bkBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkBusk(x, z, now = Date.now()) {
@@ -1237,7 +1239,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + (pcMsg && now < pcMsgT ? `<div>${pcMsg}</div>` : '')
         + (w ? `<div class="${w}">${PC_HEAT[w]}</div><div><small>돌 밑에 숨은 쪽지를 찾아보세요</small></div>` : `<div><small>오늘 쪽지를 모두 찾았어요</small></div>`);
     }
-    if (html !== pcSig) { pcSig = html; pcBox.innerHTML = html; }
+    if (html !== pcSig) { pcSig = html; showCard(pcBox, html); }
     pcBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkPicnic(x, z, now = Date.now()) {
@@ -1327,7 +1329,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + `<button type="button" data-snow="place"${ok && !far ? '' : ' disabled'}>⛄ ${r.phase === 'body' ? '몸통 놓기' : '머리 얹기'}</button><button type="button" data-snow="stop">그만두기</button>`;
     } else if (snMsg && now < snMsgT) html = snMsg;
     else if (snOk) html = `<b>⛄ 눈사람 만들기</b><div><small>눈이 와요! 눈을 굴려 눈사람을 만들어 보세요</small></div><button type="button" data-snow="start">⛄ 굴리기 시작</button>`;
-    if (html !== snSig) { snSig = html; snBox.innerHTML = html; }
+    if (html !== snSig) { snSig = html; showCard(snBox, html); }
     snBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkSnow(x, z, now = Date.now()) {
@@ -1452,7 +1454,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       const s = fwNextIn(k.h, k.m, k.s);
       if (s != null && s <= 300) html = `<b>🎆 밤바다 작은 불꽃 쇼</b><div><small>${Math.floor(s / 60)}분 ${Math.floor(s % 60)}초 뒤 시작</small></div>`;
     }
-    if (html !== fwSig) { fwSig = html; fwBox.innerHTML = html; }
+    if (html !== fwSig) { fwSig = html; showCard(fwBox, html); }
     fwBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkFire(x, z, now = Date.now()) {
@@ -1564,7 +1566,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + `<button type="button" data-stone="drop">🪨 올리기</button><button type="button" data-stone="finish"${n >= ST_MIN ? '' : ' disabled'}>다 쌓았어요</button><button type="button" data-stone="stop">그만두기</button>`;
     } else if (stMsg && now < stMsgT) html = stMsg;
     else if (stOk) html = `<b>🪨 돌탑 쌓기</b><div><small>납작한 돌을 하나씩 올려 탑을 쌓아 보세요</small></div><button type="button" data-stone="start">🪨 쌓기 시작</button>`;
-    if (html !== stSig) { stSig = html; stBox.innerHTML = html; }
+    if (html !== stSig) { stSig = html; showCard(stBox, html); }
     stBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkStone(x, z, now = Date.now()) {
@@ -1691,7 +1693,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + `<div><small>${!raining ? '비가 그쳤어요: 웅덩이가 마르는 중' : run ? (cb >= 2 ? `첨벙 ${run}번, 연속 ${cb}번` : `첨벙 ${run}번`) : '웅덩이를 밟아 보세요'}</small></div>`
         + (c && !c.t ? `<div><small>이 도시 첨벙 ${c.n}/${PD_GOAL}</small></div>` : '');
     }
-    if (html !== pdSig) { pdSig = html; pdBox.innerHTML = html; }
+    if (html !== pdSig) { pdSig = html; showCard(pdBox, html); }
     pdBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkPuddle(x, z, now = Date.now()) {
@@ -1810,7 +1812,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + (bbOk ? '<button type="button" data-bubble="blow">🫧 더 불기</button>' : '');
     } else if (bbMsg && now < bbMsgT) html = bbMsg + (bbOk ? '<button type="button" data-bubble="blow">🫧 다시 불기</button>' : '');
     else if (bbOk) html = `<b>🫧 비눗방울</b><div><small>바람을 따라 날아가요. ${BB_GOAL} m 넘게 날려 보세요</small></div><button type="button" data-bubble="blow">🫧 불기</button>`;
-    if (html !== bbSig) { bbSig = html; bbBox.innerHTML = html; }
+    if (html !== bbSig) { bbSig = html; showCard(bbBox, html); }
     bbBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkBubble(x, z, now = Date.now()) {
@@ -1908,7 +1910,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     if (f) html = `<b>✈️ 날아가는 중</b><div><small>${Math.round(Math.hypot(f.x - f.x0, f.z - f.z0))} m</small></div>`;
     else if (plMsg && now < plMsgT) html = plMsg + (plOk ? btn : '');
     else if (plOk) html = `<b>✈️ 종이비행기</b><div><small>세게 던지면 멀리 가지만 잘 휘어요. ${PL_GOAL} m 넘게 날려 보세요</small></div>` + btn;
-    if (html !== plSig) { plSig = html; plBox.innerHTML = html; }
+    if (html !== plSig) { plSig = html; showCard(plBox, html); }
     plBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkPlane(x, z, now = Date.now()) {
@@ -2019,7 +2021,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + (tpNote ? `<div><small>${tpNote}</small></div>` : '') + '<button type="button" data-top="whip">🪢 채찍</button>';
     } else if (tpMsg && now < tpMsgT) html = tpMsg + (tpOk ? spin : '');
     else if (tpOk) html = `<b>🌀 팽이치기${tpAt?.surf === 'ice' ? ' (얼음판)' : ''}</b><div><small>느려지면 채찍으로 치세요. 너무 자주 치면 쓰러져요. ${TP_GOAL}초 넘게 돌려 보세요</small></div>` + spin;
-    if (html !== tpSig) { tpSig = html; tpBox.innerHTML = html; }
+    if (html !== tpSig) { tpSig = html; showCard(tpBox, html); }
     tpBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkTop(x, z, now = Date.now()) {
@@ -2139,7 +2141,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + (pwMsg && now < pwMsgT ? `<div>${pwMsg}</div>` : '') + '<button type="button" data-pinwheel="stop">🖐️ 내려놓기</button>';
     } else if (pwMsg && now < pwMsgT) html = pwMsg + (pwSite ? '<button type="button" data-pinwheel="hold">🌬️ 들기</button>' : '');
     else if (pwSite) html = `<b>🌬️ 바람개비</b><div><small>바람을 안고 서거나 걸으면 돌아요. ${PW_GOAL} rpm 을 ${PW_HOLD_S}초 넘게 돌려 보세요</small></div><button type="button" data-pinwheel="hold">🌬️ 들기</button>`;
-    if (html !== pwSig) { pwSig = html; pwBox.innerHTML = html; }
+    if (html !== pwSig) { pwSig = html; showCard(pwBox, html); }
     if (html) {
       const on = PW_SIDE.filter(([id]) => D.getElementById?.('journey-' + id)?.classList?.contains?.('on')).map(r => r[1]);
       const b = [300, 410, 520, 630, 740, 850, 970].find(y => on.every(o => Math.abs(o - y) >= 110)) ?? 300;
@@ -2267,7 +2269,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + (thNote ? `<div><small>${thNote}</small></div>` : '') + '<button type="button" data-tuho="throw">🏹 던지기</button><button type="button" data-tuho="quit">그만하기</button>';
     } else if (thMsg && now < thMsgT) html = thMsg + (thSite ? put : '');
     else if (thSite) html = `<b>🏺 투호</b><div><small>항아리에 화살 ${ARROWS}개를 던져요. 힘 막대가 알맞을 때 던지고, 바람이 불면 바람 부는 쪽 반대로 조금 겨눠요. ${TH_GOAL}점 넘기기</small></div>` + put;
-    if (html !== thSig) { thSig = html; thBox.innerHTML = html; }
+    if (html !== thSig) { thSig = html; showCard(thBox, html); }
     if (html) {
       const on = TH_SIDE.map(([id, y]) => { const e = D.getElementById?.('journey-' + id); return e?.classList?.contains?.('on') ? (parseInt(e.style?.bottom, 10) || y) : null; }).filter(y => y !== null);
       const b = [300, 410, 520, 630, 740, 850, 970].find(y => on.every(o => Math.abs(o - y) >= 110)) ?? 300;
@@ -2402,7 +2404,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + (mtMsg && now < mtMsgT ? `<div>${mtMsg}</div>` : '') + '<button type="button" data-meteor="stop">그만 보기</button>';
     } else if (mtMsg && now < mtMsgT) html = mtMsg;
     else if (mtOk && r) html = `<b>🌠 별똥별 보기</b><div><small>${here}</small>${top ? ` <small>${top.name}</small>` : ''}</div><div><small>도시 불빛에서 멀수록, 달이 없을수록 많아요</small></div><button type="button" data-meteor="watch">🌌 하늘 보기</button>`;
-    if (html !== mtSig) { mtSig = html; mtBox.innerHTML = html; }
+    if (html !== mtSig) { mtSig = html; showCard(mtBox, html); }
     if (html) {
       const on = MT_SIDE.map(([id, y]) => { const el = D.getElementById?.('journey-' + id); return el?.classList?.contains?.('on') ? (parseInt(el.style?.bottom, 10) || y) : null; }).filter(y => y !== null);
       const b = [300, 410, 520, 630, 740, 850, 970].find(y => on.every(o => Math.abs(o - y) >= 110)) ?? 300;
@@ -2476,7 +2478,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + '<button type="button" data-bell="strike">🔔 종 치기</button><button type="button" data-bell="stop">그만</button>';
     } else if (blMsg && now < blMsgT) html = blMsg;
     else if (blT && blSvc) html = `<b>🔔 ${blT.name} ${blSvc.name} 범종</b><div><small>${blSvc.n}번 칩니다. 맥놀이(울림이 커졌다 잦아듦)가 잦아들 때 치면 맑게 울려요</small></div><button type="button" data-bell="strike">🔔 종 치기</button>`;
-    if (html !== blSig) { blSig = html; blBox.innerHTML = html; }
+    if (html !== blSig) { blSig = html; showCard(blBox, html); }
     if (html) {
       const on = [...MT_SIDE, ['meteor', 300]].map(([id, y]) => { const el = D.getElementById?.('journey-' + id); return el?.classList?.contains?.('on') ? (parseInt(el.style?.bottom, 10) || y) : null; }).filter(y => y !== null);
       const b = [300, 410, 520, 630, 740, 850, 970].find(y => on.every(o => Math.abs(o - y) >= 110)) ?? 300;
@@ -2605,7 +2607,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     if (b) html = `<b>⛵ 떠가는 중</b><div><small>${Math.round(b.d)} m</small></div>`;
     else if (btMsg && now < btMsgT) html = btMsg + (btOk ? btn : '');
     else if (btOk) html = `<b>⛵ 종이배</b><div><small>물을 보고 띄우면 물길을 따라 흘러가요. ${BT_GOAL} m 넘게 보내 보세요</small></div>` + btn;
-    if (html !== btSig) { btSig = html; btBox.innerHTML = html; }
+    if (html !== btSig) { btSig = html; showCard(btBox, html); }
     btBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkBoat(x, z, now = Date.now()) {
@@ -2690,7 +2692,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       else html += `<div><small>가장 먼 메아리 ${ecRun.ev.far} m</small></div>` + (ecRun.ev.rec ? '<div><small>이 도시 가장 먼 메아리</small></div>' : '');
       if (all && ecOk) html += '<button type="button" data-echo="shout">🏔️ 다시 외치기</button>';
     } else if (ecOk) html = `<b>🏔️ 메아리</b><div><small>외치기 좋은 데예요. ${EC_GOAL} m 넘게 먼 메아리를 들어 보세요</small></div><button type="button" data-echo="shout">🏔️ 야호 외치기</button>`;
-    if (html !== ecSig) { ecSig = html; ecBox.innerHTML = html; }
+    if (html !== ecSig) { ecSig = html; showCard(ecBox, html); }
     ecBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkEcho(x, z, now = Date.now()) {
