@@ -645,6 +645,9 @@ assert.ok(rows(fleetMeta.para, Number.isFinite));
 const landmarksMeta = json('landmarks-meta.json');
 assert.equal(landmarksMeta.version, 1);
 assert.ok(rows(landmarksMeta.meta, m => object(m) && text(m.id)));
+// Every placed GLB needs its own ground height before a terrain tile arrives.
+// Both the browser and the PC placement list use this table.
+for (const m of landmarksMeta.meta) if (m.glb) assert.ok(Number.isFinite(world.landmarkDemY[m.id]), 'Missing ground height for ' + m.id);
 assert.ok(object(landmarksMeta.ashlar) && ['vCommon', 'vProj', 'fCommon', 'fColor', 'fRough', 'fNorm', 'glowFrag', 'gateTimberFrag'].every(k => text(landmarksMeta.ashlar[k])));
 assert.ok(record(landmarksMeta.matCfg, c => Array.isArray(c) && c.length >= 4) && object(landmarksMeta.specs) &&
   record(landmarksMeta.farShapes, list => rows(list, s => Array.isArray(s) && text(s[0]))) &&
