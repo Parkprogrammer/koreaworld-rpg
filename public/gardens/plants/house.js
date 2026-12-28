@@ -52,10 +52,12 @@ export function* house(piece, env, out, { state }) {
   const [word, ...marks] = state.split(' ');
   const looks = looksOf(word);
   // beds along both long sides, a path between them
-  for (const e of [-1, 1]) h.far.box(0, .06, e * 2.15, 2 * HU - 1, .12, 2.3, dry ? [.74, .66, .5] : [.3, .23, .16]);
+  const earth = dry ? [.74, .66, .5] : [.3, .23, .16];
+  h.far.box(0, .06, -2.15, 2 * HU - 1, .12, 2.3, earth);
+  for (const e of [-1, 1]) h.far.box(e * (DOOR + HU) / 2, .06, 2.15, HU - DOOR - .6, .12, 2.3, earth);
   let i = 0;
   for (const e of [-1, 1]) for (let k = 0; k < 7; k++) {
-    if (e > 0 && Math.abs(k - 3) < 1) continue; // the way in
+    if (e > 0 && Math.abs(k - 3) < 2) continue; // the way in
     const id = plants[i % plants.length];
     const p = PLANTS[id];
     const u = (k - 3) * 1.6;

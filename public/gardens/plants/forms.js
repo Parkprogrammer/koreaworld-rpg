@@ -51,7 +51,7 @@ export function shrub(S, N, x, y, z, plant, look, seed) {
   if (naked && !(look.open && plant.early)) return void stems(S, x, y, z, high, wide, 6, TWIG, seed);
   const leaf = naked ? mix(TWIG, flower, .3 + .2 * look.open) : leafOf(plant, look);
   const body = look.open ? mix(leaf, flower, (naked ? .16 : .06) * look.open) : leaf;
-  S.rock(x, y, z, wide, high * .62, wide, body, { seed, rough: .28, sunk: .18, sides: 6, rows: 2, smooth: true });
+  S.rock(x, y, z, wide, high * .62, wide, body, { seed, rough: .28, sunk: .28, sides: 6, rows: 2, smooth: true });
   if (look.open) dots(N, x, y + high * .3, z, wide * .92, high * .62, 4 + look.open * 4, .038 + .02 * plant.high, flower, seed);
   if (look.fruit) dots(N, x, y + high * .3, z, wide * .92, high * .6, 7, .035, plant.fruit[0], seed);
 }
