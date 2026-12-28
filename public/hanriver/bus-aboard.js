@@ -47,6 +47,10 @@ export function createBoarding({ THREE, scene, solids, piers, S }) {
   const drop = () => { for (const q of [...spots, ...arms, ...links]) solids.remove(q.body); spots = []; arms = []; links = []; cur = -1; };
   const box = (x, y, z, sx, sy, sz, col) => { if (n >= MAX) return; V.set(x, y, z); Z.set(sx, sy, sz); Q.identity(); B.compose(V, Q, Z).premultiply(M); mesh.setMatrixAt(n, B); mesh.setColorAt(n++, C.set(col)); };
   const plank = (x, y, z, fx, fz, a) => { E.set(-a, Math.atan2(fx, fz), 0); M.compose(V.set(x, y, z), Q.setFromEuler(E), Z.set(1, 1, 1)); box(0, -.06, L / 2, W, .1, L, DARK); for (const e of [-1, 1]) { box(e * W / 2, .98, L / 2, .05, .05, L, STEELY); box(e * W / 2, .52, L / 2, .035, .035, L, STEELY); for (const u of [.05, L - .05]) box(e * W / 2, .49, u, .05, .98, .05, STEELY); } for (const u of [.06, L - .06]) box(0, -.005, u, W - .1, .012, .08, YEL); };
+  const bar = (x, y, z, fx, fz, a, go) => { M.makeRotationY(Math.atan2(fx, fz)).setPosition(x, y, z); const c = cos(a * 1.45), s = sin(a * 1.45); for (let k = 0; k < 4; k++) { const r = (k + .5) * .36; box(-.76 + r * c, .98 + r * s, 0, .36 * max(c, .16) + .02, .36 * max(s, .2), .05, k % 2 ? 0xf0f0ee : go ? GREEN : RED); } };
+  // what is to be drawn, 8 numbers each; the mesh is only filled again when one of them has changed
+  const list = new Float64Array(8 * 24); let at = 0, had = 0, moved = false;
+  const show = (kind, x, y, z, fx, fz, a, go) => { if (at >= list.length) return; put(kind); put(x); put(y); put(z); put(fx); put(fz); put(a); put(go); }, put = v => { if (list[at] !== v) { list[at] = v; moved = true; } at++; };
   /** where the door of boat s at its side k stands: x, z and the direction out of it */
   const door = (s, k, o = {}) => { const fx = cos(s.h), fz = sin(s.h); o.fx = fz * k; o.fz = -fx * k; o.x = s.x + BUS_DOOR.z * fx + o.fx * 4.72; o.z = s.z + BUS_DOOR.z * fz + o.fz * 4.72; return o; };
   const D = {}, api = {
@@ -57,20 +61,22 @@ export function createBoarding({ THREE, scene, solids, piers, S }) {
       if (best !== cur) { drop(); cur = best; if (cur >= 0) for (const k of piers[cur].decks) { for (const d of k.doors) { const body = solids.add(flat); body.parts = up; spots.push({ ...d, body, a: 1, flat: false }); } const body = solids.add(stop); arms.push({ ...k.gate, deck: k, body, a: 0 }); } }
       if (on >= 0 && S[on].pier < 0 && was === on) paid = false; was = on; // used: under way
       if (paid && cur < 0 && on < 0) paid = false;
-      mesh.visible = cur >= 0; if (cur < 0) return; n = 0; const p = piers[cur], ps = G()?.st, walk = ps?.mode === 'walk';
+      mesh.visible = cur >= 0; if (cur < 0) return; at = 0; moved = false; const p = piers[cur], ps = G()?.st, walk = ps?.mode === 'walk';
       const X = P.x - p.x, Zz = P.z - p.z, px = (X * p.ux + Zz * p.uz) * p.side, pz = (Zz * p.ux - X * p.uz) * p.side, high = P.y - p.top; // the player along the pier and towards the river
       for (const q of spots) {
         let hit = null; for (const s of S) if (s.pier === cur && !s.slot && s.doors[s.land]) { door(s, s.land, D); if (hypot(D.x - q.x, D.z - q.z) < 2.6) hit = s; }
         const y = p.top + UP; q.a += max(-dt / 1.6, min(dt / 1.6, (hit ? 0 : 1) - q.a)); const down = q.a < .03; if (down !== q.flat) { q.flat = down; q.body.parts = down ? flat : up; if (!down && walk && ps.pos && hypot(P.x - q.x - q.fx * L / 2, P.z - q.z - q.fz * L / 2) < 1.6 && (P.x - q.x) * q.fx + (P.z - q.z) * q.fz > -.1 && on < 0) { ps.pos.x = q.x - q.fx * .8; ps.pos.z = q.z - q.fz * .8; ps.pos.y = y + .05; } }
-        solids.move(q.body, q.x, y, q.z, q.fx, q.fz); plank(q.x, y, q.z, q.fx, q.fz, q.a * 1.35);
+        solids.move(q.body, q.x, y, q.z, q.fx, q.fz); show(0, q.x, y, q.z, q.fx, q.fz, q.a * 1.35, 0);
       }
       // between boats that lie side by side
-      let j = 0; for (const s of S) if (s.pier === cur && s.slot > 0 && s.doors[s.land]) { door(s, s.land, D); const q = links[j] ||= { body: solids.add(flat) }; j++; const y = s.y + 1.66, x = D.x - D.fx * .3, z = D.z - D.fz * .3; q.body.on = true; solids.move(q.body, x, y, z, D.fx, D.fz); plank(x, y, z, D.fx, D.fz, 0); } for (; j < links.length; j++) links[j].body.on = false;
+      let j = 0; for (const s of S) if (s.pier === cur && s.slot > 0 && s.doors[s.land]) { door(s, s.land, D); const q = links[j] ||= { body: solids.add(flat) }; j++; const y = s.y + 1.66, x = D.x - D.fx * .3, z = D.z - D.fz * .3; q.body.on = true; solids.move(q.body, x, y, z, D.fx, D.fz); show(0, x, y, z, D.fx, D.fz, 0, 0); } for (; j < links.length; j++) links[j].body.on = false;
       for (const q of arms) {
         const e = q.deck, inner = high > -.4 && high < 3 && pz > e.z0 - .4 && (px - q.s) * q.d < .3 && px > min(e.x0, e.foot) - .3 && px < max(e.x1, e.foot) + .3, near = hypot(P.x - q.x, P.z - q.z) < 2.6, go = near && (paid || inner);
         q.a += max(-dt / .5, min(dt / .5, (go ? 1 : 0) - q.a)); q.body.on = q.a < .5; solids.move(q.body, q.x, p.top, q.z, q.fx, q.fz); q.body.on = q.a < .5;
-        M.makeRotationY(Math.atan2(q.fx, q.fz)).setPosition(q.x, p.top, q.z); const c = cos(q.a * 1.45), s = sin(q.a * 1.45); for (let k = 0; k < 4; k++) { const r = (k + .5) * .36; box(-.76 + r * c, .98 + r * s, 0, .36 * max(c, .16) + .02, .36 * max(s, .2), .05, k % 2 ? 0xf0f0ee : go ? GREEN : RED); }
+        show(1, q.x, p.top, q.z, q.fx, q.fz, q.a, go ? 1 : 0);
       }
+      if (!moved && at === had) return; had = at; n = 0;
+      for (let k = 0; k < at; k += 8) (list[k] ? bar : plank)(list[k + 1], list[k + 2], list[k + 3], list[k + 4], list[k + 5], list[k + 6], list[k + 7]);
       mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     },
     dispose() { drop(); scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose?.(); },

@@ -190,7 +190,6 @@ export function createHanWater({ THREE, scene, assetUrl }) {
     const BOAT_NEAR = 240, BOAT_MID = 25, BOAT_FINE = 45, CABIN = 200, HIDE = 5200, boatMat = boatMaterial(THREE), fleetMesh = createFleetMesh({ THREE, scene, name: 'hangang-boats', count: N,
       shape: (i, l) => (i < NB ? 'b' : 'c') + l, make: (i, l) => (l === 2 ? details[i < NB ? 'riverBus' : 'riverCruiser']() : (i < NB ? riverBus : riverCruiser)(l)) });
     const kinds = [{ n: NB, d: 1e9 }, { n: NC, d: 1e9 }], groups = [['hangang-boats', NB], ['hangang-cruiser', NC]].filter(g => g[1]).map(([name, n]) => ({ name, count: 0, instanceMatrix: { array: new Float32Array(16 * n) } })); // where they are, for wakes and sounds (scene-movers.js)
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
     // 부딪히고 올라설 수 있는 선체(traffic-ext/moving-solids.js)
     const solids = solidsOf(), bodies = solids ? Array.from({ length: N }, (_, i) => solids.add(SHAPES[i < NB ? 'riverBus' : 'riverCruiser'], i < NB ? 'riverBus' : 'riverCruiser', 'han-' + i)) : [];
     const states = Array.from({ length: N }, (_, i) => ({ kind: i < NB ? 'bus' : 'cruise', x: 0, z: 0, yaw: 0, h: 0, v: 0, pier: -1, left: 0 }));
@@ -223,7 +222,7 @@ export function createHanWater({ THREE, scene, assetUrl }) {
       for (let i = 0; i < N; i++) {
         const s = states[i], bus = i < NB, gone = i === (bus ? ownBus : NB + own) && (bus ? ownBus : own) >= 0 || s.d > HIDE && !(P?.y > 200);
         fleetMesh.set(i, gone ? -1 : i === best ? 2 : s.d < BOAT_MID ? 0 : s.d < BOAT_NEAR ? 3 : 1, s.x, s.y, s.z, s.yaw); if (gone) continue;
-        const g = groups[bus ? 0 : groups.length - 1]; Q.setFromAxisAngle(Y, s.yaw); V.set(s.x, s.y, s.z); M.compose(V, Q, Sc).toArray(g.instanceMatrix.array, 16 * g.count++);
+        const g = groups[bus ? 0 : groups.length - 1]; const m = g.instanceMatrix.array, o = 16 * g.count++; m[o + 12] = s.x; m[o + 13] = s.y; m[o + 14] = s.z;
       }
       fleetMesh.update(litAt(tod));
       boatMat.userData.lit.value = litAt(tod);
