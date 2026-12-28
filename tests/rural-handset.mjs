@@ -110,7 +110,7 @@ try {
   assert.equal(await page.getByRole('button', { name: '납품하고 정산' }).isDisabled(), true);
 
   // Reopening the panel after travel restores the consignment.
-  const market = { lat: 36.4359, lon: 129.0571 };
+  const market = { lat: 36.43515, lon: 129.05212 }; // Cheongsong market in market-directory.json
   await open(market, 'ko');
   await tap('납품하고 정산');
   await page.waitForFunction(() => window.receipt);
