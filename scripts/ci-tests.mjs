@@ -269,6 +269,14 @@ const shared = new Map(Object.entries({
   'public/i18n/keep-ko.json': ['who-deck'], // place names in public/who come from the romaniser (build-who-deck.mjs)
   'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names', 'who-deck'],
   'public/journey/city-discovery.js': ['city-discovery', 'journey-visit', 'city-tour', 'regional-pass'],
+  'public/journey/regional-pass/relay/sheet.js': ['relay-runtime', 'relay-areas', 'relay-transfer'],
+  'public/journey/regional-pass/relay/packs.js': ['relay-runtime', 'relay-data', 'relay-transfer'],
+  'public/journey/regional-pass/relay/directory.js': ['relay-data', 'relay-data-rules', 'relay-runtime'],
+  'public/journey/regional-pass/relay/areas.js': ['relay-areas'],
+  'public/journey/regional-pass/relay/dispatch.js': ['relay-dispatch', 'relay-dispatch-scale'],
+  'public/journey/regional-pass/access/sheet.js': ['access-detour','access-near'],
+  'public/journey/regional-pass/access/near.js': ['access-near','access-data'],
+  'public/journey/regional-pass/access/packs.js': ['access-detour','access-data','access-data-rules'],
   'public/journey/regional-pass/index.js': ['regional-pass', 'city-tour', 'regional-pass-circuit'],
   'public/journey/regional-pass/plan-sheet.js': ['regional-pass-circuit', 'regional-pass-market-itinerary'],
   'public/journey/regional-pass/browse.js': ['regional-pass-planner'],
@@ -339,6 +347,12 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^scripts\/atlas-poi(?:-quality)?\/|^public\/data\/kr-dong-points\.json$/, ['atlas-poi-quality']],
+  [/^public\/data\/atlas-poi\/|^public\/ui\/atlas-sheets\.js$/, ['atlas-poi-data']],
+  [/^scripts\/atlas-poi\//, ['atlas-poi-source', 'atlas-poi-data']],
+  [/^public\/ui\/(?:atlas-local|regional-labels)\.js$/, ['atlas-local', 'atlas-poi-data']],
+  [/^public\/app-ext\/regional-atlas\.js$|^src\/regional-worker\.js$/, ['atlas-runtime', 'atlas-runtime-worker', 'regional-atlas']],
+  [/^scripts\/atlas-audit(?:\/|\.mjs$)/, ['atlas-audit', 'atlas-poi-data']],
   // The coast worker loads the models through assemble.js, beyond the direct imports of coast-live.
   [/^public\/(?:props-ext\/(?:site-kit|busan-places|east-places|east-beaches)|nature\/lake-woods)\.js$/, ['east-beaches']],
   [/^public\/app-ext\/(?:coast-pines|shore-edits|korea-stream)\.js$/, ['coast-pines']],
@@ -483,6 +497,7 @@ const owners = [
   [/^(?:public\/(?:data\/regional-roundabouts\.bin|structs\/roundabouts\/.+\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:build-regional-roundabouts|lib\/roundabouts\/.+)\.mjs)$/, ['regional-roundabouts']],
   [/^(?:public\/(?:data\/safety-zones\/.+|structs\/safety-zones\/.+\.js)|scripts\/(?:build-safety-zones|lib\/(?:safety-zones|roundabouts)\/.+)\.mjs)$/, ['safety-zones']],
   // Surveyed signals outside Seoul: the survey reading, the fit to the street graph, cars at the lights.
+  [/^(?:public\/(?:data\/road-signs\/.+|props-ext\/(?:road-signs\/.+|route-shields|sign-plates)\.js)|scripts\/(?:bake-road-signs|lib\/road-signs\/.+)\.mjs)$/, ['road-signs-bake', 'road-signs-live']],
   [/^(?:public\/(?:data\/regional-signals\/.+|traffic-ext\/(?:signal-survey\/.+|signal-plan|regional)\.js)|scripts\/(?:build-regional-signals|audit-regional-signals|lib\/regional-signals\/.+)\.mjs|tests\/helpers\/regional-city\.mjs|src\/traffic\/signals\.js)$/, ['regional-signals-bake', 'regional-signals-fit', 'regional-signals-drive']],
   // Measured pavements outside Seoul: tied to the bytes of these roads, laid by the worker, read by people and props.
   [/^(?:public\/(?:data\/regional-footways\/.+|structs\/(?:footways\/.+|road-structs|sidewalk-corners|pavement)\.js|korea\/r_-?\d+_-?\d+\.bin)|src\/(?:chunk-worker|track-index)\.js|scripts\/(?:build-regional-footways|lib\/regional-footways\/.+)\.mjs)$/, ['regional-footways', 'footway-layer']],
@@ -573,6 +588,8 @@ const owners = [
   [/^public\/(?:npc\/(?:sirens|dread|greet-back)|life\/greet)\.js$/, ['citizen-answers']],
   // 플레이어의 근무: 직업표와 메뉴, 신고, 체포, 노선, 활주로 접근
   [/^public\/(?:jobs\/.*|quests\/(?:shift|quests)|traffic-ext\/(?:emergency-crew|subdue|dispatch)|life\/carried|airports\/(?:layout|service|sites)|metro\/metro-rail|data\/(?:phone|world-static))\.js(?:on)?$/, ['player-duty']],
+  // 근무마다의 보수: 실제 임금, 걸리는 시간, 경력 순서
+  [/^public\/(?:jobs\/.*|quests\/shift|life\/own-rules|lib\/kr-(?:paycheck|life-economy)|carjack\/carjack)\.js$/, ['job-pay']],
   // 예비군 훈련장: 접수장과 심폐소생술 실습
   [/^public\/visit\/reserve\/(?:index|day|sites)\.js$/, ['reserve-day']],
   [/^public\/(?:visit\/reserve\/(?:regions\/[\w-]+|grounds\/[a-z]+|miles-(?:rules|squad)|sites)\.js|data\/korea-atlas\.json)$/, ['reserve-regions']],
@@ -848,8 +865,13 @@ const owners = [
   [/^(?:src\/(?:ui|npc)\/.*\.css|src\/mobile-touch\.css|public\/(?:npc\/npc-ui|ui\/menu)\.js)/, ['citizen-drawer']],
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
+  [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
+  [/^public\/(?:journey\/(?:regional\/|islands\/network\.js|rural\/places\.js)|data\/trails\/catalog\.json)/, ['regional-outings']],
+  [/^public\/journey\/(?:rural\/|islands\/piers\.js)/, ['rural-economy', 'rural-week', 'rural-handset', 'rural-depots', 'rural-packing', 'rural-outlook', 'rural-fair-handoff', 'rural-fair-network', 'rural-fair-board']],
+  [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui']],
+  [/^(?:public\/(?:journey|data)|scripts)\/trails\//, ['regional-trails', 'trails-days', 'trails-planner']],
   [/^public\/visit\/(?:east\/|rig\.js|places\.js)/, ['visit-east', 'visit-east2', 'visit-guards']],
-  [/^(?:src\/signs\.js|public\/visit\/rig\.js|scripts\/vite-webgpu\.mjs)$/, ['webgpu-vertex-forms']],
+  [/^(?:src\/(?:signs|webgpu\/ports\/glsl-to-tsl)\.js|public\/visit\/rig\.js|scripts\/vite-webgpu\.mjs)$/, ['webgpu-vertex-forms']],
   [/^(?:public\/(?:visit\/east\/|data\/ski\/|people\/gestures\.js)|scripts\/ski\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-ski']],
   [/^public\/(?:interact\/(?:rooms\/ski|room-kit|interiors|shop-(?:crew|floor|people)|till)\.js|visit\/east\/ski\/|people\/(?:goods|street)\.js|data\/(?:ski\/|city-interact\.json))/, ['ski-house']],       // the walk-in ski house of the resorts
   [/^(?:public\/visit\/east\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-para', 'visit-east-dive', 'visit-east-surf', 'visit-east-zip', 'visit-east-horse', 'visit-east-sail']],
