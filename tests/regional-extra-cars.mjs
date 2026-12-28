@@ -61,16 +61,19 @@ async function drive({ x, z, streamer }, share, low = false) {
   const coll = { hasRoad: () => false, roadAt: () => 0, sidewalkAt: () => -Infinity, kindAt: () => 1, push: () => null };
   const T = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, isLowSpec: () => low });
   await T.readySignals; T.onTeleport(st.pos);
-  const still = new Map(); let n = 0, v = 0, stood = 0;
+  const still = new Map(); let n = 0, v = 0, stood = 0, arriving = 0;
   for (let i = 0; i < 150 * 30; i++) {
     if (i % 30 === 0) await new Promise(r => setImmediate(r));
     T.update(1 / 30, st.pos, null, null);
     if (i % 30) continue;
+    // A delayed regional graph can arrive after the teleport has finished.
+    // Count the first ten seconds too, before an excess fleet has time to leave.
+    if (i < 10 * 30) arriving = Math.max(arriving, T.agents.filter(a => a.active).length);
     for (const a of T.agents) { const t = a.active && a.edge && a.motion[1] < .3 && !(a.motion[2] > 0) ? (still.get(a) || 0) + 1 : 0; still.set(a, t); if (i >= 60 * 30 && t > 90) stood++; }
     if (i >= 60 * 30) for (const a of T.agents) if (a.active) { n++; v += a.motion[1]; }
   }
   T.dispose();
-  return { cars: n / 90, kmh: v / n * 3.6, stood: stood / 90 };
+  return { arriving, cars: n / 90, kmh: v / n * 3.6, stood: stood / 90 };
 }
 const busan = await town(35.1578, 129.0597), boseong = await town(34.7714, 127.0800);
 const base = await drive(busan, 0), full = await drive(busan, 1), phone0 = await drive(busan, 0, true), phone = await drive(busan, 1, true), rural0 = await drive(boseong, 0), rural = await drive(boseong, 1);
@@ -78,6 +81,7 @@ const say = r => `${r.cars.toFixed(0)} vehicles at ${r.kmh.toFixed(1)} km/h, ${r
 console.log(`[regional-extra-cars] Seomyeon ${say(base)} -> ${say(full)}; phone ${say(phone0)} -> ${say(phone)}; Boseong ${say(rural0)} -> ${say(rural)}`);
 assert.ok(full.cars > base.cars * 1.9, 'Seomyeon carries far more cars');
 assert.ok(phone.cars > phone0.cars * 1.6, 'on a phone too');
+assert.ok(rural.arriving < rural0.cars * 1.5, `Boseong starts within its local limit, peak ${rural.arriving}`);
 assert.ok(rural.cars < rural0.cars * 1.5, 'Boseong stays a quiet town');
 assert.ok(full.kmh > 15 && phone.kmh > 15, 'and they still flow');
 // A lorry just past a junction waited for the car behind it and closed the road for good (aheadLimit): 0.6 to 2.3 on average.

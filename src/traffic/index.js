@@ -1030,6 +1030,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // way (keeps its place, takes the new signals) and drop its cached next edge, turn and hold line. A car with no match keeps rolling to
     // the end of its dead edge, where chooseNextEdge hops to the nearest new edge, and is replaced once out of view.
     for (const a of agents) {
+      // The first regional roads can arrive after the teleport, with Seoul's slots still enabled.
+      // Let setOff use the local population before the extra cars start, even on a sliced arrival.
+      if (!k0 && a.xtra && a !== ridingAgent) a.off = true;
       if (!a.active || !a.edge?.dead) continue;
       const be = RX.remapRoad(graph, E1, a, BS?.on);
       dropHail(a); a.nf = a.nx = a.n2 = a.n2e = a.rc = null; a.turn = 0;
