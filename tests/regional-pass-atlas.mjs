@@ -54,6 +54,14 @@ assert.equal(directory.find({filter:'finished'}).total,0);
 assert.equal(directory.find({filter:'started'}).total,0);
 assert.equal(directory.find({query:'고성'}).total,2);
 assert.equal(directory.find({query:'고성 강원'}).items[0].area.area,'강원 고성군');
+assert.equal(directory.find({query:'고ㅅ ㄱ원'}).items[0].area.area,'강원 고성군');
+assert.equal(directory.find({query:'고ㅅ 경ㄴ'}).items[0].area.area,'경남 고성군');
+assert.equal(directory.find({query:'고ㅅ.*'}).total,0);
+for (const area of areas) {
+  const query = area.area.replace(/ ([가-힣])/,(_,c)=>
+    ' '+'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[Math.floor((c.charCodeAt(0)-0xac00)/588)]);
+  assert.ok(directory.find({query}).items.some(item=>item.area===area),query);
+}
 assert.equal(directory.find({query:'Goseong Gyeongnam'}).items[0].area.area,'경남 고성군');
 assert.equal(directory.find({query:'강원'.normalize('NFD'),province:'전남'}).total,0);
 assert.equal(directory.find({province:'서울'}).total,0);
@@ -107,6 +115,11 @@ assert.equal(nearby.find({filter:'empty'}).total,areas.length-1);
 assert.equal(nearby.find({filter:'multi'}).total,areas.filter(a=>new Set(a.routes.map(r=>r.category)).size>1).length);
 const starts = nearestStarts(county,position,toWorld);
 assert.equal(starts[0].km,0);
+for (let page=0;page<nearby.find().pages;page++) {
+  for (const entry of nearby.find({page,near:true}).items) {
+    assert.equal(entry.km,nearestStarts(entry.area,position,toWorld)[0].km);
+  }
+}
 for (let i=1;i<starts.length;i++) assert.ok(starts[i-1].km<=starts[i].km);
 assert.equal(nearestStarts(county,null,toWorld)[0].km,null);
 

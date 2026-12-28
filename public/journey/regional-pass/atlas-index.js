@@ -1,4 +1,4 @@
-import {fromPlayer} from './planner.js';
+import {fromPlayer,matcher} from './planner.js';
 
 const prefixes = [
   ['heritage-tourism-','tourism'],
@@ -68,6 +68,18 @@ export function nearestStarts(area,position,toXZ) {
   })).sort((a,b)=>(a.km??Infinity)-(b.km??Infinity));
 }
 
+// The directory displays one distance per area. Only the selected
+// county needs a sorted copy of the individual route references.
+function nearestKm(area,position,toXZ) {
+  let best = null;
+  for (const ref of area.routes) {
+    const km = fromPlayer([null,null,ref.lat,ref.lon],position,toXZ);
+    if (km!==null && (best===null || km<best)) best = km;
+    if (best===0) break;
+  }
+  return best;
+}
+
 export function areaProgress(area,done,favorites) {
   const themes = new Set();
   const visited = new Set();
@@ -96,7 +108,7 @@ export function makeDirectory(areas,{done,favorites,position,toXZ}) {
   const provinces = new Map();
   const entries = areas.map(area=>{
     const progress = areaProgress(area,done,favorites);
-    const km = nearestStarts(area,position,toXZ)[0].km;
+    const km = nearestKm(area,position,toXZ);
     const name = normalize(area.area+'|'+area.en);
     const key = area.province;
     const group = provinces.get(key)??{count:0,started:0,finished:0};
@@ -114,11 +126,12 @@ export function makeDirectory(areas,{done,favorites,position,toXZ}) {
     finished:p=>p.finished
   };
   function find({query='',filter='',province='',page=0,near=false}={}) {
-    const words = query.slice(0,64).split(/\s+/u).map(normalize);
+    const words = query.slice(0,64).split(/\s+/u).map(normalize).filter(Boolean)
+      .map(word=>matcher(word));
     const matches = entries.filter(entry=>
       (!province || entry.area.province===province) &&
       (!Object.hasOwn(filters,filter) || filters[filter](entry.progress)) &&
-      words.every(word=>entry.name.includes(word)));
+      words.every(matches=>matches(entry.name)));
     if (near) matches.sort((a,b)=>(a.km??Infinity)-(b.km??Infinity));
     const pages = Math.ceil(matches.length/6);
     const index = Math.max(0,Math.min(Math.trunc(page)||0,pages-1));
