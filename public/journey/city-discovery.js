@@ -3,6 +3,7 @@
 // main.js updateHud 가 서울 밖일 때 tick(x, z)를 부르고, 퀘스트 창(J) '전국 도시' 탭이 cards()로 목록을 그린다.
 import { CITY_DATA } from './city-data.js';
 import { createCityCore } from './city-core.js';
+import { releasePin, setPin } from './map-pins.js';
 import { FOOD_DATA } from './food-data.js';
 import { createRailLog, unlock as reviewUnlock, buildReview, stampTotal, REVIEW_GOAL } from './review-core.js';
 import { createHeroes, resolveHeroes, HEROES, STEPS, HERO_REWARD, THANKS } from './hero-core.js';
@@ -521,10 +522,10 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const ercss = D.createElement('style');
   ercss.textContent = '#journey-errand{position:fixed;right:16px;bottom:300px;z-index:39;max-width:min(260px,72vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-errand.on{opacity:1;transform:none;pointer-events:auto}#journey-errand button{margin-top:4px;padding:3px 10px;border:0;border-radius:8px;background:#2f6fd1;color:#fff;font:inherit;cursor:pointer}';
   D.head?.appendChild?.(ercss); D.body?.appendChild?.(erBox);
-  let erOffer = null, erKeyOn = false, erSig = '', erMsg = null, erMsgT = 0, erD = null, erPrev = null;
+  let erOffer = null, erKeyOn = false, erSig = '', erMsg = null, erMsgT = 0, errandPin = null;
   const mmss = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, Math.floor(s)) % 60).padStart(2, '0')}`;
-  const erUnmark = () => { const m = G?.map; if (m && erD && m.dest === erD) m.dest = erPrev || null; erD = erPrev = null; };
-  const erMark = j => { const m = G?.map; if (!m) return; if (!erD || m.dest !== erD) erPrev = m.dest || null; m.dest = erD = { x: j.x, z: j.z, label: j.to }; };
+  const erUnmark = () => { releasePin(errandPin); errandPin = null; };
+  const erMark = j => { const m = G?.map; if (!m) return; errandPin = setPin(m, errandPin, { x: j.x, z: j.z, label: j.to }); };
   const erClaim = e => e?.type !== 'keyup' && keyIs(ER_KEY, e) && !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '');
   const erKd = e => {
     if (!keyIs(ER_KEY, e)) return;
@@ -3219,11 +3220,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 지도 목적지(G.map.dest, 미니맵 가장자리 방향 점, 차에서 Z 자동 주행)를 다음 미발견 지점에 빌려 씀. 다른 모듈처럼 앞 목적지를 기억했다 돌려줌
   const map = () => G?.map;
   let mealStop = null;
-  const unmark = () => { const m = map(); if (m && markD && m.dest === markD) m.dest = prevD || null; markD = prevD = mealStop = null; };
+  const unmark = () => { releasePin(prevD); markD = prevD = mealStop = null; };
   function setMark(m, spot, meal = null) {
-    if (!markD || m.dest !== markD) prevD = m.dest || null;
     mealStop = meal;
-    m.dest = markD = { x: spot.x, z: spot.z, label: spot.name };
+    prevD = setPin(m, prevD, { x: spot.x, z: spot.z, label: spot.name });
+    markD = prevD.marker;
   }
   function mark(x = lastX, z = lastZ, quiet = false) {
     const m = map(), nx = core.nextSpot(x, z);
@@ -3674,12 +3675,12 @@ body.photo-mode #view-hint{display:none}`;
   // 미니맵에 고리 선과 번호 점(번들 지도는 그대로: map.drawMini 를 감싸 그린 뒤 같은 캔버스에 덧그림, 불투명 선이라 겹쳐 그려도 같음), 정류장마다 알림
   const tour = createTourCore(buildTours({ cities: CITY_DATA.cities, photo: PHOTO_DATA.cities, food: FOOD_DATA.cities, views: VIEW_DATA.views, tops: VIEW_TOP }, toXZ), core.saved);
   let tourD = null, tourPrevD = null;
-  const tourDest = () => {
-    const m = map(); if (!m) return;
+  const tourDest = (explicit = true) => {
     const nx = tour.next();
-    if (!nx) { if (tourD && m.dest === tourD) m.dest = tourPrevD || null; tourD = tourPrevD = null; return; }
-    if (!tourD || m.dest !== tourD) tourPrevD = m.dest || null;
-    m.dest = tourD = { x: nx.stop.x, z: nx.stop.z, label: nx.stop.name };
+    if (!nx) { releasePin(tourPrevD); tourD = tourPrevD = null; return; }
+    const m = map(); if (!m) return;
+    tourPrevD = setPin(m, tourPrevD, { x: nx.stop.x, z: nx.stop.z, label: nx.stop.name }, explicit);
+    tourD = tourPrevD?.marker;
   };
   function drawTourRoute(st) {
     const t = tour.active, cv = D.getElementById?.('minic'); if (!t || !cv || !st?.pos) return;
@@ -3741,13 +3742,14 @@ body.photo-mode #view-hint{display:none}`;
   function checkTour(x, z, now = Date.now()) {
     if (!tour.active) { regionalPass?.step(x, z); return null; }
     // 다시 불러온 판(저장된 진행 중 투어)도 미니맵 고리와 목적지를 이어 감
-    hookMini(); if (!tourD) tourDest();
+    hookMini(); if (!tourD || tourPrevD.map !== map()) tourDest(false);
     const ev = tour.step(x, z, now), R = REWARD;
     if (!ev) return null;
     if (ev.done) toast?.(`🏆 ${ev.tour.city} 시티 투어 한 바퀴 완주! ${ev.stop.name}까지 ${ev.total}곳 +${R.tour[0]} XP, ${R.tour[1].toLocaleString()}원`);
     else toast?.(`🚌 ${ev.tour.city} 시티 투어 ${ev.n}/${ev.total}: ${ev.stop.name} 도착! 다음 ${ev.next.stop.name} ${fmtD(Math.hypot(ev.next.stop.x - x, ev.next.stop.z - z))}`);
     try { reward?.(ev.done ? R.tour[0] : R.tourStop[0], ev.done ? R.tour[1] : R.tourStop[1]); } catch {}
-    tourDest(); save();
+    tourDest(false);
+    save();
     return ev;
   }
   function tourCard(x, z) {
@@ -4527,7 +4529,8 @@ body.photo-mode #view-hint{display:none}`;
     Object.assign(shelf.saved, draft.shelf);
     tour.restore();
     weekly.sync(now);
-    if (hadTourDestination || !map()?.dest) tourDest();
+    // Refresh or release a tour hidden under another activity, too.
+    tourDest(hadTourDestination || !map()?.dest);
     const sum = saveSummary(core.saved);
     // 두 틀을 따로(겹친 틀은 영어 화면에서 로마자로 바뀜)
     const msg = mode === 'replace' ? `📥 여정을 덮어썼어요: 도시 ${sum.cities}곳, 발견 ${sum.spots}곳, 맛 지도 ${sum.food}곳, 철도 역 ${sum.rail}곳` : `📥 여정을 합쳤어요: 도시 ${sum.cities}곳, 발견 ${sum.spots}곳, 맛 지도 ${sum.food}곳, 철도 역 ${sum.rail}곳`;
