@@ -71559,17 +71559,17 @@
     {
       "path": "models/heroes/ulsan-museum.glb",
       "watermarkId": "models/heroes/ulsan-museum.glb",
-      "sha256": "9b9c9a8d9e69c423732dabc0849b86167c99dcc9a7bb939defe5d085dbe596dc",
-      "bytes": 116760,
+      "sha256": "6fa4dcdd23e3e5bf65ee97d372f41e082d8bf4639926fbe8c8be0c78a80f17d1",
+      "bytes": 447908,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 679,
-      "matchedBits": 636,
-      "matchRate": 0.936672,
-      "zScore": 22.7573,
-      "tris": 3136,
+      "geomBits": 1336,
+      "matchedBits": 1240,
+      "matchRate": 0.928144,
+      "zScore": 31.2984,
+      "tris": 6539,
       "quantTransforms": [
         {
           "s": [
