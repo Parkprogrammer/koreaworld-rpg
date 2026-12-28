@@ -5,6 +5,30 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { makeLinks } from './bake-regional-links.mjs';
 
+import { connections } from '../public/app-ext/regional/access/rail-change.js';
+
+// Compute reachability offline so the phone can skip impossible destinations
+// without downloading each station's inbound timetable.
+function addDirectories(pages, names, outbound) {
+  const arrivals = names.map(([, x, z]) => JSON.parse(pages.get(x + '_' + z + '.json')));
+  for (const [key, raw] of outbound) {
+    const origin = JSON.parse(raw);
+    const rows = [];
+    for (const target of arrivals) {
+      const [, x, z] = target.from;
+      if (origin.from[1] === x && origin.from[2] === z) continue;
+      let days = 0;
+      for (let day = 0; day < 7; day++) {
+        if (connections(origin, target, day).length) days |= 1 << day;
+      }
+      if (days) rows.push(days === 127 ? target.from : [...target.from, days]);
+    }
+    const text = JSON.stringify(rows) + '\n';
+    if (Buffer.byteLength(text) > 12288) throw Error('Transfer directory too large: ' + key);
+    pages.set('to-' + key, text);
+  }
+}
+
 export function inbound(schedule, stations, pins) {
   const trains = schedule.trains.map(([type, no, mask, route, stops]) => {
     const reversed = stops.slice().reverse().map(([id, arr, dep]) => [id, 2879 - dep, 2879 - arr]);
@@ -15,6 +39,7 @@ export function inbound(schedule, stations, pins) {
   const text = JSON.stringify(names) + '\n';
   if (Buffer.byteLength(text) > 12288) throw Error('Station directory exceeds 12 KiB');
   pages.set('stations.json', text);
+  addDirectories(pages, names, makeLinks(schedule, stations, pins));
   return pages;
 }
 
