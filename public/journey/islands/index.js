@@ -384,9 +384,9 @@ export function mount(root, ctx) {
       close: () => { showBoard = false; draw(); },
       choose(id) {
         showBoard = false;
-        // Picking the next sailing during a transfer need not replace the
-        // destination. A changed destination or a direct shortcut still wins.
-        if (!direct && s.plan?.index > 0 && follows(s.plan, origin, id) && dest === s.plan.stops.at(-1)) {
+        // Confirming the next sailing, including the first one home, keeps
+        // the destination. A changed destination or a direct shortcut still wins.
+        if (!direct && follows(s.plan, origin, id) && dest === s.plan.stops.at(-1)) {
           return draw();
         }
         direct = true;

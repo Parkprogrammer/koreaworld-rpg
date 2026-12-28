@@ -357,6 +357,7 @@ for (const shorten of [false, true]) {
   show();
   selectDestination('cheong');
   button('이 여정 저장')();
+  if (!shorten) pickDeparture('jeju');
   await cross('jeju');
   const stops = ['mokpo', 'jeju', 'wando', 'cheong'];
   assert.deepEqual(book().current().plan, { stops, index: 1 });
@@ -370,7 +371,12 @@ for (const shorten of [false, true]) {
   } else {
     assert.deepEqual(book().current().plan, { stops, index: 2 });
     await cross('cheong');
-    assert.deepEqual(book().current().back.stops, stops.slice().reverse());
+    const home = stops.slice().reverse();
+    assert.deepEqual(book().current().back.stops, home);
+    button('온 길로 돌아가기 → ' + piers.mokpo.name)();
+    pickDeparture('wando');
+    await cross('wando');
+    assert.deepEqual(book().current().plan, { stops: home, index: 1 });
   }
 }
 
