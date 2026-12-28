@@ -5565,23 +5565,23 @@
     {
       "path": "models/heroes/arts-daejeon-center.glb",
       "watermarkId": "models/heroes/arts-daejeon-center.glb",
-      "sha256": "0dde16b31ec83aaeadb71154ce343cc81c50a95cf234d9348b76498643de953b",
-      "bytes": 218508,
+      "sha256": "af350c9d8a7a36f814ecc2e20ce6ac42fd17a5a7612520498d4007a6502eca84",
+      "bytes": 538828,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 657,
-      "matchedBits": 613,
-      "matchRate": 0.933029,
-      "zScore": 22.1988,
-      "tris": 4656,
+      "geomBits": 1122,
+      "matchedBits": 981,
+      "matchRate": 0.874332,
+      "zScore": 25.0774,
+      "tris": 9925,
       "quantTransforms": [
         {
           "s": [
-            0.005,
-            0.005,
-            0.005
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,
@@ -5652,23 +5652,23 @@
     {
       "path": "models/heroes/arts-sejong-center.glb",
       "watermarkId": "models/heroes/arts-sejong-center.glb",
-      "sha256": "dc7a9c071576e74b99c0668257a9a90e15516e6be72226ef7d0d222abd2271ab",
-      "bytes": 266340,
+      "sha256": "58aaea39dabb900ebc729a8b840d44c6bdbca454eb55dbece762b7b8bd9aa1f9",
+      "bytes": 583628,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 742,
-      "matchedBits": 729,
-      "matchRate": 0.98248,
-      "zScore": 26.2852,
-      "tris": 6259,
+      "geomBits": 1811,
+      "matchedBits": 1731,
+      "matchRate": 0.955826,
+      "zScore": 38.7961,
+      "tris": 10497,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,

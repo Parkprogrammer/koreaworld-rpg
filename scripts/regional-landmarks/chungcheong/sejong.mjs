@@ -202,52 +202,8 @@ sites['civic-sejong-city-hall'] = async () => {
 // ---------------------------------------------------------------------------------------------------------------------
 // Arts centre: a sheet of ground cut loose, two opposite corners lifted, glass fronts under them.
 sites['arts-sejong-center'] = async () => {
-  const b = createHeritageBuilder({ seed: 25, emissive: [.82, .68, .44], waterOpts: { rough: .1, metal: .35 } });
-  const conc = '#c9c5bb', dark = '#a5a39b', seam = '#aaa69c', C = [[-40.7, -38.8], [50, -38.3], [50.5, 49.6], [-46.4, 6]];
-  // an irregular fan: the ground rises from the west plaza to a long high edge in the east
-  const xz = (u, v) => [0, 1].map(i => lerp(lerp(C[0][i], C[1][i], u), lerp(C[3][i], C[2][i], u), v)), roof = (u, v) => .5 + (23.5 + 1.5 * v) * u ** 1.06 + 2.2 * v * (1 - u), T = 1.7;
-  sheet(b, (u, v) => { const [x, z] = xz(u, v); return [x, roof(u, v), z]; }, 16, 10, u => [conc, '#c0bbb0', '#cdc9c0', '#c4c0b5'][round(u * 16) % 4], { thick: T, underHex: '#b6b0a3' });
-  for (const u of [.1, .29, .47, .64, .82]) { const n = 8; for (let k = 0; k < n; k++) { const p = (t, v) => { const [x, z] = xz(t, v); return [x, roof(t, v) + .08, z]; }, v0 = lerp(.03, .97, k / n), v1 = lerp(.03, .97, (k + 1) / n); b.pushQuad(WALL, p(u - .002, v1), p(u + .002, v1), p(u + .002, v0), p(u - .002, v0), seam); } }
-  { const e = [[.02, .97], [.02, .98]]; for (const v of [.035, .965]) for (let k = 0; k < 12; k++) { const p = (t, w) => { const [x, z] = xz(t, w); return [x, roof(t, w) + .08, z]; }, a = lerp(e[0][0], e[0][1], k / 12), c = lerp(e[0][0], e[0][1], (k + 1) / 12); b.pushQuad(WALL, p(a, v + .003), p(c, v + .003), p(c, v - .003), p(a, v - .003), seam); } }
-  // walls under the slab: set back below the lifted east edge, flush where it is low
-  const W = [[.06, .95], [.93, .95], [.93, .05], [.06, .05]].map(uv => ({ uv, p: xz(...uv) }));
-  prism(b, W.map(r => r.p), -6, .15, dark);
-  W.slice(0, 3).forEach((to, i) => {
-    const from = W[(i + 1) % 4], f = wallFrame(from.p, to.p), at = u => [lerp(from.uv[0], to.uv[0], u / f.L), lerp(from.uv[1], to.uv[1], u / f.L)], topY = u => roof(...at(u)) - T + .3, n = 24;
-    curvedWall(b, from.p, to.p, { top: topY, y0: .1, fh: 4.7, bay: i === 1 ? 2.2 : 3, fin: i === 1 ? .7 : .3, band: .35, glass: i === 1 ? '#5b7884' : '#506a76', frame: '#e0dfd9', lit: .55 });
-    if (i === 0) for (let k = 0; k < n; k++) { const u0 = k * f.L / n, u1 = (k + 1) * f.L / n, w = (at(u0)[0] + at(u1)[0]) / 2, foot = w < .62 ? .1 : 9.6; if (topY(u0) < .3 || topY(u1) < .3) continue; if (w > .62 && w < .9 ? topY(u0) > foot + 1 : true) b.pushQuad(WALL, f.at(u1, foot, .5), f.at(u0, foot, .5), f.at(u0, topY(u0), .5), f.at(u1, topY(u1), .5), k % 2 ? conc : '#cfcdc5'); }
-  });
-  prism(b, [[-40.7, -38.6], [-39.6, -20], [-45, 8], [-49.7, 7], [-49.8, -8.7]], -6, .55, '#bdbbb3', { roofHex: conc }); // the west edge runs level into the plaza
-  // stage house at the south-west, standing over the slab and past its edge, louvred roof
-  const S = [[-13.2, -13.3], [8.4, -5.5], [-6.1, 34.4], [-24.9, 27]], hs = 30.5; prism(b, S, -6, hs, '#bfbab0', { roofHex: '#cfcabd' }); parapet(b, S, hs, .6, '#d5dad6', { t: .5 });
-  // its upper third is wrapped in pale glass panels in five rows, the stone wall below stays plain
-  { const Q = outward(S), g0 = 20.4, rows = 5, dy = (hs + .3 - g0) / rows; Q.forEach((p, i) => { const f = wallFrame(p, Q[(i + 1) % 4]), n = round(f.L / 2.4), w = f.L / n;
-      for (let r = 0; r < rows; r++) { pane(b, f, 0, f.L, g0 + r * dy, g0 + r * dy + dy, .18, ['#c0cdc8', '#c9d4cf', '#bccac6'][r % 3], WALL); pane(b, f, 0, f.L, g0 + r * dy - .06, g0 + r * dy + .06, .24, '#8b9793', WALL); } for (let k = 1; k < n; k++) pane(b, f, k * w - .05, k * w + .05, g0, hs + .3, .23, '#96a29e', WALL); });
-    // orange name panel and a strip of windows at the plaza side
-    const f = wallFrame(S[0], S[3]), L = f.L, d = [(S[3][0] - S[0][0]) / L, (S[3][1] - S[0][1]) / L], F = (u, o) => [S[0][0] + d[0] * u - d[1] * o, S[0][1] + d[1] * u + d[0] * o], q = (u0, u1, y0, y1, o, hex, m = WALL) => { const [a, c] = [F(u0, o), F(u1, o)]; b.pushQuad(m, [a[0], y0, a[1]], [c[0], y0, c[1]], [c[0], y1, c[1]], [a[0], y1, a[1]], hex); };
-    q(L * .71, L - .1, g0 + .1, hs + .2, .3, '#e07a3c'); q(L * .61, L - .4, g0 - 1.7, g0 - .15, .1, '#7f9ba3', LIT); { const [x, z] = F(L * .853, .3); letters(b, '세종예술의전당', { x, z, y: g0 + 1.3, h: 1.35, dir: d, hex: '#2f3563', depth: .1 }); } }
-  {
-    const s = (u, v) => [0, 1].map(i => lerp(lerp(S[0][i], S[1][i], u), lerp(S[3][i], S[2][i], u), v)); for (let k = 0; k < 7; k++) { const v0 = .1 + k * .127, v1 = v0 + .085, q = [s(.12, v0), s(.88, v0), s(.88, v1), s(.12, v1)]; prism(b, q, hs - .2, hs + .7, '#4d5254', { roofHex: '#6d7070' }); for (let i = 0; i < 6; i++) { const u = .14 + i * .124; prism(b, [s(u, v0), s(u + .06, v0), s(u + .06, v1), s(u, v1)], hs + .7, hs + .78, '#a5a69f'); } } }
-  // small hall beside it
-  const low = [[-25.3, -24], [-12.6, -22], [-19.4, 5], [-32.7, -1.8]]; prism(b, low, 0, 11.4, '#b5b0a5', { roofHex: conc });
-  // its louvred front under a thin dark roof slab that reaches out over the slope
-  prism(b, [[-29.5, -29.5], [-12.6, -22.6], [-18.6, 5], [-35.6, .4]], 11.4, 12.4, '#4a4d4f', { bottom: true, roofHex: conc });
-  for (const [p, q] of [[low[0], low[3]], [low[1], low[0]]]) { const f = wallFrame(q, p).at(0, 0, 1)[0] < q[0] ? wallFrame(q, p) : wallFrame(p, q), n = round(f.L / 1.75), w = f.L / n; pane(b, f, .3, f.L - .3, 5.6, 11.2, .06, '#6a6d6c', WALL); for (let k = 0; k <= n; k++) rib(b, f, max(.3, k * w - .09), min(f.L - .3, k * w + .09), 5.6, 11.2, .06, .3, '#a3a49f', { under: false }); for (let y = 6.3; y < 11; y += .95) pane(b, f, .3, f.L - .3, y, y + .18, .16, '#8d8f8c', WALL); }
-  // handrails on the walkable slope
-  { const P = (u, v) => { const [x, z] = xz(u, v); return [x, roof(u, v), z]; }; for (const [a, c] of [[[.03, .1], [.62, .1]], [[.12, .1], [.12, .93]], [[.03, .8], [.2, .8]]]) { const K = 5, at = k => P(lerp(a[0], c[0], k / K), lerp(a[1], c[1], k / K)); tube(b, [at(0), at(K / 2), at(K)].map(([x, y, z]) => [x, y + 1.15, z]), .05, '#6f7476', { sides: 3 }); for (let k = 0; k <= K; k++) { const [x, y, z] = at(k); b.pushQuad(WALL, [x - .05, y, z - .05], [x + .05, y, z + .05], [x + .05, y + 1.15, z + .05], [x - .05, y + 1.15, z - .05], '#6f7476'); } } }
-  // lower yard roof with louvres at the south-west corner
-  const yard = [[-46.2, 6.6], [-49.6, 25], [-24, 26.5], [-22, 14]]; prism(b, yard, -6, 3, '#bdbbb3', { roofHex: '#d3cfc3' }); parapet(b, yard, 3, .5, conc); for (let i = 0; i < 12; i++) { const x = -48 + i * 2; box(b, x, x + 1.1, 21.4, 24.6, 3, 3.5, '#85888a'); }
-  // forecourt in the east: canopies and entrance below the high edge
-  const fx = xz(.93, .5)[0]; box(b, fx - 2, 63, -36, 41, -5, .15, '#c4c0b5');
-  for (const z of [-37, -8]) { box(b, 51.5, 58.6, z - 4.4, z + 4.4, 4.1, 4.7, '#55626a', { bottom: true }); for (const w of [-4, 4]) box(b, 57.8, 58.2, z + w - .2, z + w + .2, -3, 4.1, dark, { top: false }); }
-  { const f = wallFrame([fx + .9, -14], [fx + .9, -2]); for (let i = 0; i < 6; i++) pane(b, f, i * 2 + .1, i * 2 + 1.8, .15, 3, .06, '#7f97a0', LIT); box(b, fx - 1, fx + .9, -14.6, -1.4, .1, 4.3, '#718a95', { bucket: GLASS }); }
-  letters(b, '세종예술의전당', { x: 58.65, y: 4.9, z: -8, h: 1.05, dir: [0, -1], hex: '#3b4146', depth: .2 });
-  // drop-off entrance on the parking side, facing +z
-  { const [ex, ez] = [30, 39.4]; box(b, ex - 8, ex + 8, ez - 4, ez + 2, .1, 4.4, '#718a95', { bucket: GLASS, top: false }); box(b, ex - 9.5, ex + 9.5, ez - 5, ez + 6, 4.4, 5, '#e6e4dd', { bottom: true }); doors(b, ex, ez + 2.05, 8, 2.9); for (const x of [-9, 9]) box(b, ex + x - .2, ex + x + .2, ez + 5.2, ez + 5.6, -4, 4.4, dark, { top: false });
-    letters(b, '세종예술의전당', { x: ex, y: 5.2, z: ez + 5.7, h: 1.35, hex: '#3b4146', depth: .2 }); prism(b, [[ex - 14, ez - 8], [ex + 14, ez - 4], [ex + 14, ez + 7], [ex - 14, ez + 7]], -5, .15, '#b5b1a7'); }
-  await finishSite(b, { id: 'arts-sejong-center', name: '세종예술의전당', en: 'Sejong Arts Center', gu, enGu, lat: 36.486579, lon: 127.267259, ry: .5018,
-    footprint: [[-41.4, -39.8], [51, -42.4], [63, -42.4], [63, 41], [51.6, 50.8], [44.6, 47.4], [15.6, 47.4], [8, 35], [-6, 35.4], [-24, 28.4], [-50.4, 26.2], [-50.6, -9]], coll: [{ pts: [xz(.3, .06), xz(.92, .06), xz(.92, .94), xz(.3, .94)].flat().map(v => +v.toFixed(1)), h: 7 }, { pts: S.flat(), h: 30 }, { pts: yard.flat(), h: 3 }],
-    notes: 'Position, heading and size from the mapped outline at its address (https://www.ktriptips.com/kor/culture/3028068, five floors above ground and one below). The irregular fan of the roof, the stage house with its louvres, the lower hall, joints, canopies and which edges are high were compared with satellite imagery. Documented: the architects describe a piece of the ground cut loose with its ends lifted, which opens the fronts to the city and to the park, in concrete (https://www.archdaily.com/976688/sejong-art-center-designcamp-moonpark-dmp). The plaza front was compared with a public photograph, which confirms the walkable stone slope with glass under its northern edge, the stage house with stone below and pale glass panels above, an orange name panel, and the louvred lower box under a thin dark roof slab. The artwork on the panel is left out. Heights, slab thickness, the parking side with its entrance and sign, the eastern front and exact colours are estimates. Hand-drawn lettering, no imagery or logos.' });
+  const { buildSejongArts } = await import('./arts-sejong.mjs');
+  return buildSejongArts();
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
