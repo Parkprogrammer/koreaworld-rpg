@@ -131,7 +131,8 @@ assert(!nearYeouido(-6600,5900));
 assert(!nearYeouido(-2220,2790));
 assert(!nearYeouido(-1880,4330));
 assert(nearYeouido(-1880,4330,200));
-const scene=new T.Scene(),park=createYeouido(T,scene,getMeter);
+const scene=new T.Scene(),before=scene.onBeforeRender;
+const park=createYeouido(T,scene,getMeter);
 const seenBatches=new Set(),seenCars=new Set();
 let carCount=0,peak=0;
 // The runtime first acquires the survey, then builds the nearest group.
@@ -183,6 +184,60 @@ try{
   await park.pending;
 }finally{Date.now=now;}
 
+// A rotating eye may trim rows, never tint a different tree or remove
+// an offscreen shadow caster. An array camera gets the full set.
+const eyes=new T.PerspectiveCamera(56,1.5,.1,1500);
+const renderer={shadowMap:{enabled:false}},all=()=>({isArrayCamera:true});
+const sample=scene.children.filter(m=>m.name==='yeouido-trunks'||m.name==='yeouido-cherries'||m.name.startsWith('yeouido-grid-trunks'));
+const rows=sample.map(m=>[m.count,m.instanceMatrix.array.slice(),m.instanceColor?.array.slice()]);
+const map=scene.getObjectByName('yeouido-grid--18,15');
+assert(map?.isBatchedMesh);
+let smaller=0,trimmed=0,disposed=0;
+for(const a of [map._matricesTexture,map._indirectTexture])a.addEventListener('dispose',()=>disposed++);
+for(const dz of [1,-1]){
+  eyes.position.set(-4318,11,3957);
+  eyes.lookAt(-4318,11,3957+dz);
+  eyes.updateMatrixWorld();
+  scene.onBeforeRender(renderer,scene,eyes);
+  for(const [i,m] of sample.entries()){
+    const [n,a,c]=rows[i];
+    if(m.count<n)smaller++;
+    let j=0;
+    for(let k=0;k<m.count;k++){
+      const x=m.instanceMatrix.array[16*k+12],z=m.instanceMatrix.array[16*k+14];
+      while(j<n && (x!==a[16*j+12]||z!==a[16*j+14]))j++;
+      assert(j<n);
+      if(c)assert.deepEqual(m.instanceColor.array.subarray(k*3,k*3+3),c.subarray(j*3,j*3+3));
+      j++;
+    }
+  }
+  map.onBeforeRender(renderer,scene,eyes);
+  const index=map.geometry.index, stride=index.array.BYTES_PER_ELEMENT;
+  let end=0,drawn=0;
+  for(let i=0;i<map._multiDrawCount;i++){
+    const start=map._multiDrawStarts[i]/stride,count=map._multiDrawCounts[i];
+    assert(start>=end && !(start%3) && count>0 && !(count%3));
+    end=start+count;
+    assert(end<=index.count);
+    drawn+=count;
+  }
+  if(drawn<index.count)trimmed++;
+}
+assert(smaller&&trimmed);
+sample[0].castShadow=renderer.shadowMap.enabled=true;
+scene.onBeforeRender(renderer,scene,eyes);
+assert.equal(sample[0].count,rows[0][0]);
+scene.onBeforeRender(renderer,scene,all());
+for(const [i,m] of sample.entries()){
+  const [n,a,c]=rows[i];
+  assert.equal(m.count,n);
+  assert.deepEqual(m.instanceMatrix.array.subarray(0,n*16),a.subarray(0,n*16));
+  if(c)assert.deepEqual(m.instanceColor.array,c);
+}
+map.onBeforeShadow(renderer,null,eyes,all());
+assert.equal(map._multiDrawCount,1);
+assert.equal(map._multiDrawCounts[0],map.geometry.index.count);
+
 assert(seenCars.size>0);
 assert.equal(carCount,fixtures.filter(([k])=>k===18).length);
 assert(peak<32,'Retained a distant terrain group');
@@ -194,6 +249,8 @@ park.update(.016,{x:-4318,z:3957});
 const late=park.pending;
 assert(late);
 park.dispose();
+assert.equal(disposed,2);
+assert.equal(scene.onBeforeRender,before);
 await late;
 assert.equal(scene.children.length,0);
 // A region can be gone by the time the survey's group list arrives.

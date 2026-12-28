@@ -1,4 +1,6 @@
 import earcut from '../app-ext/earcut.js';
+import { split } from '../lib/clusters.js';
+import { instanceView } from './park-view.js';
 import { aside } from '../lib/aside.js';
 import { surfaceData, block, tube, shapes, paint, pack, packedMesh } from './yeouido-primitives.js';
 
@@ -431,7 +433,63 @@ export async function gridMesh(cells){
       }
     }
   }
-  return pack(g);
+  const result = pack(g), { p, ix } = result.value;
+  // One conservative box per contiguous run, built in the same worker.
+  const cut = split(p, ix, null, false, 256, 48, 18).next().value.data;
+  result.value.cut = cut;
+  result.move.push(cut.buffer);
+  return result;
+}
+
+// A 250 m group can straddle the eye. Keep its original surface order and
+// draw the visible runs together. Like the tile renderer, every draw uses
+// identity transform 0. No duplicate vertices, material or index buffer.
+function gridView(T, mesh, cut) {
+  if (!cut?.length || globalThis.__game?.renderer?.isWebGPURenderer) return;
+  const size = cut.length / 8, side = Math.ceil(Math.sqrt(size));
+  const unit = new Float32Array(new T.Matrix4().elements);
+  const matrix = new T.DataTexture(unit, 4, 1, T.RGBAFormat, 1015); // FloatType
+  const ids = new T.DataTexture(new Uint32Array(side * side), side, side, 1029, 1014); // R32UI
+  matrix.needsUpdate = ids.needsUpdate = true;
+  const frustum = new T.Frustum(), projection = new T.Matrix4();
+  const box = new Float32Array(cut.buffer, cut.byteOffset, cut.length);
+  const index = mesh.geometry.index, stride = index.array.BYTES_PER_ELEMENT;
+  const starts = new Int32Array(size), counts = new Int32Array(size);
+  function ranges(renderer, cam) {
+    if (cam.isArrayCamera) {
+      starts[0] = 0; counts[0] = index.count; mesh._multiDrawCount = 1;
+      return;
+    }
+    const clip = projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(mesh.matrixWorld);
+    const planes = frustum.setFromProjectionMatrix(clip).planes;
+    // Without multi-draw each run costs a separate driver call. Draw
+    // through short hidden gaps while keeping the endpoints exact.
+    const gap = renderer.extensions?.has('WEBGL_multi_draw') === false ? 4096 : 288;
+    let n = 0, last = 0;
+    outer: for (let i = 0; i < cut.length; i += 8) {
+      for (let j = 0; j < 6; j++) {
+        const p = planes[j], normal = p.normal;
+        const x = box[normal.x < 0 ? i : i + 4], y = box[normal.y < 0 ? i + 1 : i + 5], z = box[normal.z < 0 ? i + 2 : i + 6];
+        if (normal.x * x + normal.y * y + normal.z * z + p.constant < -.05) continue outer;
+      }
+      const start = cut[i + 3], end = start + cut[i + 7];
+      if (n && start - last <= gap) counts[n - 1] += end - last;
+      else { starts[n] = start * stride; counts[n++] = end - start; }
+      last = end;
+    }
+    mesh._multiDrawCount = n;
+  }
+  Object.assign(mesh, {
+    isBatchedMesh: true, _matricesTexture: matrix, _indirectTexture: ids, _colorsTexture: null,
+    _multiDrawStarts: starts, _multiDrawCounts: counts, _multiDrawCount: 0,
+    onBeforeRender: (r, s, cam) => ranges(r, cam),
+    onBeforeShadow: (r, o, cam, light) => ranges(r, light),
+  });
+  mesh.geometry.addEventListener('dispose', function release() {
+    mesh.geometry.removeEventListener('dispose', release);
+    matrix.dispose();
+    ids.dispose();
+  });
 }
 
 // Loading the full survey as a module on the page would retain its
@@ -540,6 +598,7 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
   }
   function attach(group,data){
     const m=packedMesh(T,scene,'grid-'+group.id,data);
+    gridView(T,m,data.cut);
     m.receiveShadow=true;
     m.material.onBeforeCompile=shader=>{
       shader.vertexShader='varying vec2 gridXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -585,6 +644,12 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
       showCar(car,group.distance);
       rows.forEach((mat,j)=>car.setMatrixAt(j,mat));
       car.visible=true;
+      if (tools.views && rows.length > 1) {
+        const view = instanceView([car], 4); // includes the parking grade
+        view.reset(rows.length);
+        tools.views.add(view);
+        car.geometry.addEventListener('dispose', () => tools.views.delete(view));
+      }
       group.cars.push(car);
     });
   }
@@ -673,6 +738,7 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
         m.visible=!!pool.n;m.count=pool.n;
         if(pool.n)m.instanceMatrix.needsUpdate=true;
       }
+      pool.view?.reset(pool.n);
     }
   }
   return {

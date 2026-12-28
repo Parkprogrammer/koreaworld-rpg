@@ -3,6 +3,7 @@ import { surfaceData, shapes, block, tube } from './yeouido-primitives.js';
 import {buildGrid,tileHeight} from './yeouido-grid.js';
 import {createCruise} from './yeouido-cruise.js';
 import {buildSites} from './yeouido-sites.js';
+import { instanceView, watchPark } from './park-view.js';
 import data from './yeouido-data.js';
 
 // Seoul Hangang HQ, https://hangang.seoul.go.kr/www/contents/861.do?mid=854
@@ -264,7 +265,7 @@ function leafSpray(T) {
   return tex;
 }
 
-function grove(T,scene,season,time,instances,distant=false) {
+function grove(T,scene,season,time,views,instances,distant=false) {
   const woodMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   woodMat.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 barkPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbarkPoint=position;');
@@ -360,7 +361,10 @@ function grove(T,scene,season,time,instances,distant=false) {
     const tone=1+.23*Math.sin(91*x+5*y)+.17*Math.sin(74*z-2*y);
     for(let j=0;j<3;j++)color.array[3*v+j]*=tone;
   }
-  return {crown,trunk};
+  const view = instanceView([trunk, crown]);
+  if (places) view.reset(count);
+  views.add(view);
+  return {crown,trunk,view};
 }
 
 
@@ -851,8 +855,8 @@ export function createYeouido(T,scene,getMeter) {
 }
 
 export function* prepareYeouido(T,world,getMeter,background=false) {
-  const owned=new Set();
-  let ready=false,cruise,grid;
+  const owned=new Set(),views=new Set();
+  let ready=false,cruise,grid,unwatch;
   // Only publish the complete park. A cancelled visit must also release
   // a partially built group, including any canvases and instance data.
   const scene={
@@ -860,6 +864,8 @@ export function* prepareYeouido(T,world,getMeter,background=false) {
     remove(mesh){owned.delete(mesh);world.remove(mesh);},
   };
   function dispose(){
+    unwatch?.();
+    views.clear();
     grid?.dispose();
     cruise?.ride.dispose();
     for(const mesh of owned){
@@ -889,9 +895,9 @@ export function* prepareYeouido(T,world,getMeter,background=false) {
     yield;
     const runners=athletes(T,scene,false),riders=athletes(T,scene,true);
     yield;
-    const {crown:trees,trunk}=grove(T,scene,season,time);
+    const {crown:trees,trunk}=grove(T,scene,season,time,views);
     yield;
-    grid=buildGrid(T,scene,{block,batch,tube,shapes,car},(n,far)=>grove(T,scene,season,time,n,far),
+    grid=buildGrid(T,scene,{block,batch,tube,shapes,car,views},(n,far)=>grove(T,scene,season,time,views,n,far),
       [...data.trees,...data.bank,...data.borderTrees,...data.mats],getMeter);
     yield;
     const people=parkPeople(T,scene,time,true),signs=markers(T,scene);
@@ -900,6 +906,7 @@ export function* prepareYeouido(T,world,getMeter,background=false) {
     yield;
     const crowd=parkPeople(T,scene,time,false);
     for(const mesh of owned)world.add(mesh);
+    unwatch=watchPark(T,world,views);
     ready=true;
     return {
       ride:cruise.ride,
