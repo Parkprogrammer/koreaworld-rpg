@@ -1,7 +1,7 @@
 import { compact, districtLeaves, MAX_PAGES, namePlan } from '../indexing.js';
 import { loadIndex, loadPage, lookup } from '../lookup.js';
 import { labels } from '../place.js';
-import { checkedDistrict, openDirectory } from './directory.js';
+import { batch, checkedDistrict, openDirectory, turn } from './directory.js';
 
 const provinces = {
   경기: ['경기도'], 강원: ['강원도', '강원특별자치도'], 제주: ['제주도', '제주특별자치도'],
@@ -118,12 +118,14 @@ export async function districtSearch(index, selection, options, io = { loadIndex
   const directory = await openDirectory(base, args, io);
   const byId = new Map(directory.rows.map(row => [row[0], row]));
   const boxes = new Map();
+  let total = 0;
   for (const id of ids) {
     if (!byId.has(id)) throw Error('Unknown district in province');
     const district = checkedDistrict(index, labels, byId.get(id));
     const category = district[2].find(([key]) => key === kind);
     if (!category) continue;
-    const [, , pages, bounds] = category;
+    const [, count, pages, bounds] = category;
+    total += count;
     const leaves = districtLeaves(index.nearby[kind], pages, bounds);
     leaves.forEach((box, i) => {
       const page = pages[i], prior = boxes.get(page);
@@ -131,9 +133,15 @@ export async function districtSearch(index, selection, options, io = { loadIndex
         Math.max(prior[2], box[2]), Math.max(prior[3], box[3]), box.at(-1)] : box);
     });
   }
-  const nearby = { [kind]: [...boxes.values()] };
-  return io.lookup({ ...index, nearby }, { ...options, query: '', kind },
-    async (...params) => (await io.loadPage(...params)).filter(row => ids.has(row[4])));
+  const pager = options.pager ?? turn('names', null, options.pos);
+  const area = ids.size === 1 ? ids.values().next().value : undefined;
+  const reader = area ? io : {
+    lookup: io.lookup,
+    loadPage: async (...params) => (await io.loadPage(...params)).filter(row => ids.has(row[4]))
+  };
+  const result = await batch(index, [...boxes.values()], total, pager,
+    { ...options, area, query: '', kind }, reader);
+  return { ...result, total };
 }
 
 // A slash makes the geographic filter explicit. Otherwise preserve full

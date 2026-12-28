@@ -1,5 +1,6 @@
 import { loadIndex, lookup } from './lookup.js';
 import { serviceAreas, districtSearch, nameSearch } from './district/query.js';
+import { turn } from './district/directory.js';
 
 import { labels, toRow } from './place.js';
 export { labels, toRow };
@@ -25,6 +26,14 @@ export async function regionalGuide(action, options) {
     return accessGuide(action, { ...options, labels });
   }
   const { query, signal } = options;
+  let pager;
+  if (action.startsWith('results:')) {
+    if (!query || options.previous?.pager?.query !== query || !/^results:(next|prev)$/.test(action)) {
+      throw Error('Stale regional search');
+    }
+    pager = turn(action, options.previous, options.pos);
+    action = pager.action;
+  }
   const kind = Object.hasOwn(labels, action) ? action : null;
   const head = action === 'menu' || (!kind && !query) ? controls(kind, query) :
     '<nav class=kr><button data-region=close>뒤로</button><button data-region=menu>종류 선택</button><b>' +
@@ -44,15 +53,24 @@ export async function regionalGuide(action, options) {
   };
   const choicesNav = choices?.length > 1 ? choices.map((area, i) =>
     button('scope:' + i, title(area), area === selection)).join('') : '';
-  const caption = selection ? title(selection) : choicesNav ? '시군구별 찾기' : '';
-  const heading = caption ? head.replace('이름 앞부분으로 찾기', caption).replace('</nav>', choicesNav + '</nav>') : head;
-  const result = selection ? await districtSearch(index, selection, options) :
+  if (selection) pager ??= turn(action, null, options.pos);
+  const result = selection ? await districtSearch(index, selection, { ...options, pager }) :
     kind || choicesNav ? await lookup(index, { ...options, kind }) : await nameSearch(index, options);
+  let caption = selection ? title(selection) : choicesNav ? '시군구별 찾기' : '';
+  let pages = '';
+  if (selection && (pager.next || pager.current.start)) {
+    pager.query = query;
+    const start = pager.current.start;
+    caption += ' (' + (start + 1) + '-' + (start + result.rows.length) + '/' + result.total + ')';
+    if (start) pages += '<button data-region="results:prev">이전</button>';
+    if (pager.next) pages += '<button data-region="results:next">다음</button>';
+  }
+  const heading = caption ? head.replace('이름 앞부분으로 찾기', caption).replace('</nav>', choicesNav + pages + '</nav>') : head;
   const rows = result.rows.map(row => toRow(row, index.sources, index.areas));
   let note = '';
   if (!rows.length && (selection || !choicesNav)) note = '<p>일치하는 장소가 없습니다. 한글이나 로마자로 이름 앞부분을 입력하세요.</p>';
   if (result.partial) note += '<p>일부 지역의 결과입니다.</p>';
   if (rows.length) note += '<p>지도상의 대표 위치입니다. 간판과 정류장 위치는 추정값입니다.</p>';
   const nav = rows.length ? heading.replace('</nav>', '<button data-region="access:choose">주변 둘러보기</button></nav>') : heading;
-  return { head: nav + note, rows };
+  return pages ? { head: nav + note, rows, pager } : { head: nav + note, rows };
 }

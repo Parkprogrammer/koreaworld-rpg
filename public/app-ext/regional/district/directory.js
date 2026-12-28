@@ -3,10 +3,10 @@ import { districtLeaves, MAX_PAGES, spatialPlan } from '../indexing.js';
 
 // Freeze the ranking origin until a new category is opened. A bookmark
 // stores only numbers, never a reference to a result, page or earlier view.
-function turn(action, previous, pos) {
+export function turn(action, previous, pos) {
   const pager = previous?.pager;
-  if (action === 'district:next' || action === 'district:prev') {
-    const forward = action === 'district:next';
+  if (/^(district|results):(next|prev)$/.test(action)) {
+    const forward = action.endsWith(':next');
     const current = forward ? pager?.next : pager?.history.at(-1);
     if (!current) throw Error('Bad district page');
     const history = forward ? [...pager.history, pager.current] : pager.history.slice(0, -1);
@@ -18,7 +18,7 @@ function turn(action, previous, pos) {
 // Keep the usual nearest-14 ranking and three-leaf read limit. When the
 // entire scanned group is exhausted, continue with untouched leaves. Within
 // a group, ties are in stable leaf and source order, even for identical pins.
-async function batch(index, table, total, pager, options, io) {
+export async function batch(index, table, total, pager, options, io) {
   const { current, pos } = pager;
   const { area, kind } = options;
   const remaining = current.leaf
@@ -39,12 +39,14 @@ async function batch(index, table, total, pager, options, io) {
     const rows = await io.loadPage(hash, signal, assetUrl);
     signal.throwIfAborted();
     if (current.distance === undefined) {
-      for (const row of rows) if (row[4] === area) available++;
+      // Typed multi-ward searches have already filtered the leaf by ID.
+      if (area === undefined) available += rows.length;
+      else for (const row of rows) if (row[4] === area) available++;
       return rows;
     }
     let max = -1;
     const remainingRows = rows.filter(row => {
-      if (row[4] !== area) return false;
+      if (area !== undefined && row[4] !== area) return false;
       const score = distance(row);
       if (score > max) max = score;
       if (score < current.distance) return false;
