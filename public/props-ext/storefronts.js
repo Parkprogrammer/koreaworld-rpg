@@ -16,6 +16,7 @@ export const DISTRICTS = [
   { files: ['hongdae-red-road', 'hongdae-station', 'hongdae-club'], box: [-5300, -4400, 850, 2250], tiles: [-11, -9, 1, 4] },
   { files: ['jongno-nakwon', 'jongno-insadong', 'jongno-donhwamun', 'jongno-avenue', 'jongno-euljiro'], box: [380, 2060, -1250, 330], tiles: [0, 4, -3, 0] },
   { files: ['gangnam-east', 'gangnam-west', 'gangnam-south'], box: [4060, 4800, 6940, 8000], tiles: [8, 9, 13, 16] }, // round Gangnam Station: scripts/gangnam/README.md
+  { files: ['seongsu-station', 'seongsu-yeonmu', 'seongsu-east'], box: [6600, 7285, 2370, 2880], tiles: [13, 14, 4, 5] }, // round Seongsu Station: scripts/seongsu/README.md
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
