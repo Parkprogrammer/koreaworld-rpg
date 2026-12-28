@@ -415,7 +415,10 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./scene-movers.js']);
   } else if (f === 'public/app-ext/han-river.js') {
     // Han River water and bridges (moved 2026-12-23): the bridge structure parts came along.
-    assert.deepEqual(imps, ['./han-parts.js']);
+    assert.deepEqual(imps, ['./mapo-bridge.js', './han-parts.js']);
+    const mapo = rd('public/app-ext/mapo-bridge.js');
+    assert.match(mapo, /export function buildMapo\(/);
+    assert.doesNotMatch(mapo, /\bimport\s*[( {'"]/);
   } else if (f === 'public/app-ext/fleet-damage.js') {
     // When and where a vehicle burns is here, how the smoke and fire look is its sibling.
     assert.deepEqual(imps, ['./damage-fx.js']);
