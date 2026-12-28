@@ -19,21 +19,52 @@ export function stationList(data, { P, nm }) {
   });
 }
 
-export function picker(list, state, ui) {
+// The optional local table is keyed by the coach IDs in the same file.
+// A name alone is ambiguous (무안 also occurs in 밀양). Never strip a
+// facility suffix and search all regions for the remaining place name.
+function terminalAlias(s, query, aliases) {
+  const form = aliases.forms[aliases.codes.charCodeAt(s.id) - 64];
+  if (typeof form !== 'string' || !form) return false;
+  if (form[0] !== '+') return query === form;
+  if (!query.startsWith(s.name)) return false;
+  const tail = query.slice(s.name.length);
+  return tail === form.slice(1) || (tail === '터미널' && form.endsWith(tail));
+}
+
+export function picker(list, state, ui, aliases) {
   const { match, norm, esc } = ui;
   const query = norm(state.text);
   const other = state.pick === 'to' ? state.from : state.to;
-  const matches = list.filter(s => s.id !== other &&
-    match(s.name + (s.icon === '🚆' ? '역' : '') + ' ' + s.label + ' ' + s.kind, query));
-  const rank = s => !query ? 0 : [s.name, s.label].some(v => norm(v) === query) ? 0 : 1;
-  matches.sort((a, b) => rank(a) - rank(b) || a.meters - b.meters);
-  if (!matches.length) return ui.note(tr('이름이나 초성을 다시 확인하세요.', 'Try another station name.'));
-  return matches.slice(0, state.count).map(s =>
+  const check = query.length > 2 && /[가-힣]$/.test(query) &&
+    typeof aliases?.codes === 'string' && Array.isArray(aliases.forms);
+  // Two sorted ranges (exact, partial) share the visible page budget.
+  // Count every hit for More, but never sort a national list for each key.
+  const hits = [];
+  let count = 0, exact = 0;
+  for (const s of list) {
+    if (s.id === other) continue;
+    const alias = check && s.icon === '🚌' && terminalAlias(s, query, aliases);
+    if (query && !alias && !match(s.name + (s.icon === '🚆' ? '역' : '') + ' ' + s.label + ' ' + s.kind, query)) continue;
+    count++;
+    const first = query && (alias || norm(s.name) === query || norm(s.label) === query);
+    let lo = first ? 0 : exact, hi = first ? exact : hits.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (hits[mid].meters <= s.meters) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo >= state.count) continue;
+    hits.splice(lo, 0, s);
+    if (hits.length > state.count) hits.pop();
+    if (first && exact < state.count) exact++;
+  }
+  if (!count) return ui.note(tr('이름이나 초성을 다시 확인하세요.', 'Try another station name.'));
+  return hits.map(s =>
     '<button class=row data-stop="' + s.id + '"><span class=e>' + s.icon +
     '</span><span class=t><b>' + esc(s.label) + '</b><small>' + s.kind +
     '</small></span><span class=r>' + distance(s.meters) + '</span></button>').join('') +
-    (matches.length > state.count ? '<button class="btn k" data-more>' +
-      tr('더 보기', 'More') + ' (' + state.count + '/' + matches.length + ')</button>' : '');
+    (count > state.count ? '<button class="btn k" data-more>' +
+      tr('더 보기', 'More') + ' (' + state.count + '/' + count + ')</button>' : '');
 }
 
 export function form(list, state, ui, actions) {
