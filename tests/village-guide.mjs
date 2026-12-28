@@ -68,6 +68,7 @@ try {
     assert.deepEqual(pages(), [expected, expected]);
     const main = page.locator('main');
     assert(await main.evaluate(el => el.scrollWidth <= el.clientWidth));
+    assert.match(await main.innerText(), en ? /Geojin Fishing Village/ : /거진어촌체험휴양마을/);
     assert.match(await main.innerText(), en ? /Fishing village life, Outdoor sports/ : /어촌 생활, 레포츠 체험/);
     await page.evaluate(() => window.stale());
     assert.equal(await page.evaluate(() => window.pin), undefined);
