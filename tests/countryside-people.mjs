@@ -12,6 +12,7 @@ import * as village from '../public/countryside/village/index.js';
 import { layYard } from '../public/countryside/yard/layout.js';
 import { regionOf } from '../public/countryside/yard/regions.js';
 import { spread } from '../public/countryside/yard/seasons.js';
+import { setGameDay } from '../public/lib/game-day.js';
 import { sunAt } from '../public/countryside/animals/calendar.js';
 import { GROUND, TALL, TOOL } from '../public/countryside/people/body.js';
 import { clockOf, diving, on, resting, schoolBus, strolling, tending, working } from '../public/countryside/people/calendar.js';
@@ -271,6 +272,20 @@ const JEONNAM = [34.65, 127.3];
       await w.run(...middle, 12);
       found = byKey(w, 'orchard:').flatMap(c => c.members);
       feetOn(w, found);
+      if (found.length) {
+        const [crew] = byKey(w, 'orchard:');
+        const { key, x, z } = crew.plan;
+        const address = key.slice('orchard:'.length);
+        const blocks = w.scene.userData.farms.blocks;
+        const previous = blocks.get(address);
+        blocks.set(address, { ...previous, angle: 1.1 });
+        await w.run(x, z, 4);
+        const replacement = w.people.crews.get(key);
+        assert.notEqual(replacement, crew, 'pickers follow the replanted rows');
+        assert.equal(replacement.plan.block, blocks.get(address));
+        assert(replacement.members.length > 0);
+        feetOn(w, replacement.members);
+      }
     }
     assert(found.length && found.some(a => a.role === role) || fruit === 0 && found.some(a => a.role === 'climber'), `no pickers: ${found.map(a => a.role)}`);
     for (const a of found) {
@@ -378,6 +393,19 @@ const JEONNAM = [34.65, 127.3];
   for (let i = 0; i < 20; i++) { pass(16); m.onBeforeRender(); }
   assert.equal(table.version, version, 'a frame writes no person');
   assert(abs(u.uniforms.uPnMan.value.length()) < 30, 'it knows where the player is');
+  // A saved date can jump without the hour, player or camera moving.
+  try {
+    setGameDay('2027-09-15', true);
+    await w.run(v.plan.x, v.plan.z + 25, .5);
+    assert.equal(w.all().length, 0, 'no crew survives the switch to Chuseok');
+    assert.equal(w.mesh(), undefined);
+    await w.run(v.plan.x, v.plan.z + 25, 4);
+    assert.equal(w.all().length, 0, 'previous surveys cannot bring them back');
+  } finally {
+    setGameDay(null, true);
+  }
+  await w.run(v.plan.x, v.plan.z + 25, 6);
+  assert.equal(w.mesh(), m, 'back to the workday, with the same mesh');
   // rain sends them home, but not before the eyes of the player
   const near = w.all().filter(a => hypot(a.x - v.plan.x, a.z - v.plan.z) < 5).length;
   __game.weather.mode = 'rain';
@@ -397,6 +425,21 @@ for (const [when, hour] of [['2027-05-25', 1], ['2027-09-15', 10], ['2027-02-07'
 {
   const farms = farmsOf('film');
   const full = await world('2027-06-05', 9.5, { farms });
+  await full.run(...middle, 12);
+  const [crew] = byKey(full, 'film:');
+  assert(crew);
+  const { x, z, key } = crew.plan;
+  const address = key.slice('film:'.length);
+  const original = farms.blocks.get(address);
+  const shifted = { ...original, pieces: original.pieces.map(p => ({ ...p, x: p.x + 8 })) };
+  farms.blocks.set(address, shifted);
+  await full.run(x, z, 4);
+  const renewed = full.people.crews.get(key);
+  assert.equal(renewed.plan.x, x + 8, 'same key, new film rows');
+  assert(renewed.members.length && renewed.members.every(a => a.x > x + 2));
+  farms.blocks.set(address, original);
+  await full.run(...middle, 8);
+  assert.equal(full.people.crews.get(key).plan.x, x);
   const weak = await world('2027-06-05', 9.5, { farms, over: { low: true } });
   const [a, b] = [{ ...await full.run(...middle, 12) }, { ...await weak.run(...middle, 12) }];
   assert(a.triangles <= 9000 && b.triangles <= 4500 && b.triangles > 0, JSON.stringify([a, b]));

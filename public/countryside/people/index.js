@@ -39,7 +39,7 @@ export function createCountryPeople(env, scene, spots) {
   let start = 0;
   let origin = [0, 0];
   let shown = '';
-  let hourWas = null;
+  let hourWas = null, dateWas;
   let place = [0, 0]; // of the player at the last look
   const rest = between(() => slice(...place));
 
@@ -136,10 +136,11 @@ export function createCountryPeople(env, scene, spots) {
     for (const plan of near(px, pz, SEEN, clock)) {
       wanted.add(plan.key);
       let c = crews.get(plan.key);
-      const fresh = !c; // a crew that is found only now may stand there at once
-      if (!c) crews.set(plan.key, c = { plan, state: '', members: [], work: null });
+      const fresh = !c || c.plan.block !== plan.block; // a crew that is found only now may stand there at once
+      if (fresh && c) shown = '';
+      if (fresh) crews.set(plan.key, c = { plan, state: '', members: [], work: null });
       c.plan = plan;
-      const state = plan.state(clock, sunAt(plan.x, plan.z, clock.day)) ? `${clock.day}` : '';
+      const state = plan.state(clock, sunAt(plan.x, plan.z, clock.day, clock.time)) ? `${clock.day}` : '';
       if (state === c.state) {
         c.work = null;
         continue;
@@ -170,6 +171,13 @@ export function createCountryPeople(env, scene, spots) {
   function tick(px, pz, glow = 0) {
     if (!crews.size && !mesh?.parent) start = performance.now() / 1000; // seconds stay small, for the sake of 32 bit numbers
     const clock = clockOf(globalThis.__game);
+    // A saved day can change at the same hour. Drop pending placements
+    // as well as the previous day's members before polling the next pair.
+    if (dateWas !== clock.key) {
+      crews.clear();
+      shown = '';
+      dateWas = clock.key;
+    }
     const jump = hourWas === null || min(abs(clock.hour - hourWas), 24 - abs(clock.hour - hourWas)) > JUMP;
     hourWas = clock.hour;
     look(px, pz, clock, jump);

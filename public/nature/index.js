@@ -32,6 +32,7 @@ import { createMudLife } from './mud-life.js';
 import { createLakeIce } from './lake-ice.js';
 import { createNear } from './near.js';
 import { yardWithin } from './drying-racks.js';
+import { FALLS } from './falls-list.js';
 import { createDigPits } from './dig-pits.js';import { createWinterBirds } from './winter-birds.js';
 import { createSeaFarms } from './sea-farms.js';
 import { createSquidBoats } from './squid-boats.js';
@@ -126,6 +127,18 @@ export function beginSite(job, env) {
   job.gen = job.m.build(job.s, env, out);
 }
 
+// Only publish interactions when the whole site has finished building.
+// Mountain markers and shelter benches have separate, local readers.
+export function publishSite(env, key, out) {
+  if (out?.marker) (env.markers ||= new Map()).set(key, out.marker);
+  if (out?.bench) (env.townBenches ||= new Map()).set(key, out.bench);
+}
+
+export function unpublishSite(env, key) {
+  env.markers?.delete(key);
+  env.townBenches?.delete(key);
+}
+
 // Use the same retention distance as finished sites. Preserve FIFO order
 // and keep a site until its last edge is outside the band.
 export function trimJobs(jobs, x, z) {
@@ -170,6 +183,9 @@ export function createNature({ THREE, atlas, line }, scene) {
   // the drying yards: solid fish, leaves and fruit round the player, and the people at work
   const hanging = createNear(() => import('./hanging.js'), m => m.createHanging(env, scene));
   const crew = createNear(() => import('./yard-crew.js'), m => m.createYardCrew(env, scene));
+  // waterfalls of the mainland: rock, water, ice, climbers
+  const waterfalls = createNear(() => import('./mainland-falls.js'), m => m.createMainlandFalls(env, scene));
+  const cliffs = FALLS.map(f => env.xz(...f.lip));
   let country = false; // villages, farmyards, canals, hills, harbours and roadsides outside Seoul, public/countryside: more modules for the shared mesh
   function nearby(P, light) {
     boats.tick(seaFarms.here, P.x, P.z, light, pool.U.uNatGlow.value);
@@ -177,6 +193,8 @@ export function createNature({ THREE, atlas, line }, scene) {
     const yard = yardWithin(scene.userData.farms?.blocks, P.x, P.z);
     hanging.tick(yard < 30, P.x, P.z, light);
     crew.tick(yard < 260, P.x, P.z, light);
+    waterfalls.tick(cliffs.some(([x, z]) => Math.hypot(x - P.x, z - P.z) < 1500), P.x, P.z, light);
+    stats.waterfalls = waterfalls.stats;
     stats.workBoats = boats.stats; stats.iceFishing = icemen.stats; stats.hanging = hanging.stats; stats.yardCrew = crew.stats;
   }
   for (const f of LIST) f().then(async m => {
@@ -186,7 +204,7 @@ export function createNature({ THREE, atlas, line }, scene) {
   }).catch(e => { if (!dead) stats.failed.push(String(e)); });
   function drop(k) { release(k); built.delete(k); }
   // solids and trees go before a site is built anew, its shape stays in sight until the new one is there
-  function release(k) { const b = built.get(k), ex = G()?.streamer?.collider?.extra; env.markers?.delete(k); if (ex && b.coll.length) { const s = new Set(b.coll); let n = 0; for (let i = 0; i < ex.length; i++) if (!s.has(ex[i])) ex[n++] = ex[i]; ex.length = n; } for (const o of b.ways) solidsOf()?.remove(o); for (const free of b.trees) free(); b.coll = b.ways = b.trees = []; ver++; }
+  function release(k) { const b = built.get(k), ex = G()?.streamer?.collider?.extra; unpublishSite(env, k); if (ex && b.coll.length) { const s = new Set(b.coll); let n = 0; for (let i = 0; i < ex.length; i++) if (!s.has(ex[i])) ex[n++] = ex[i]; ex.length = n; } for (const o of b.ways) solidsOf()?.remove(o); for (const free of b.trees) free(); b.coll = b.ways = b.trees = []; ver++; }
   // letters become quads of the shared mesh, in the layout of sculpt().done() plus the place in the glyph sheet
   function letters(W, ax, az) {
     const Pp = [], Uu = [], Ii = [], C = [], F = [], uv = [0, 0, 0, 0];
@@ -217,9 +235,7 @@ export function createNature({ THREE, atlas, line }, scene) {
       if (atlas && near.n && o?.nearWords?.length) near.words = letters(o.nearWords, ax, az);
       if (words || near.words) atlas.flush();
       built.set(j.k, { ways, version: j.version, requires: o?.requires, given: o?.given, trees: o?.crowns.length ? plantCrowns(G().streamer, o.crowns) : [], x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, shaded: j.m.SHADED, far: o ? o.far.done(ax, az) : { n: 0 }, near, coll: o ? o.coll : [], words });
-      // Only successfully placed boards and stones can be read. Keep their
-      // exact positions for the same lifetime as the site's collision shapes.
-      if (o?.marker) (env.markers ||= new Map()).set(j.k, o.marker);
+      publishSite(env, j.k, o);
       if (o?.coll.length) G().streamer.collider.extra.push(...o.coll); ver++;
     }
     const ms = performance.now() - t0; if (ms > stats.maxMs) { stats.maxMs = ms; stats.slowest = j.k; } // the longest slice and whose it was
@@ -273,7 +289,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     for (const k of [...built.keys()]) drop(k);
     pool.dispose(); own?.dispose(); peaks.dispose(); silver.dispose(); domes.dispose(); maisan.dispose(); sanbang.dispose(); halla.dispose(); ulsan.dispose();
     falls.dispose(); weir.dispose(); singok.dispose(); hillWoods.dispose(); woods.dispose(); winterBirds.dispose(); sea.dispose(); balloon.dispose(); farms.dispose();
-    lights.dispose(); sun.dispose(); farmland.dispose(); seaFarms.dispose(); squid.dispose(); boats.dispose(); icemen.dispose(); hanging.dispose(); crew.dispose(); plants.dispose(); flatWalk.dispose();
+    lights.dispose(); sun.dispose(); farmland.dispose(); seaFarms.dispose(); squid.dispose(); boats.dispose(); icemen.dispose(); hanging.dispose(); crew.dispose(); waterfalls.dispose(); plants.dispose(); flatWalk.dispose();
     mudLife.dispose(); lakeIce.dispose(); jeju.dispose();
   } };
 }
