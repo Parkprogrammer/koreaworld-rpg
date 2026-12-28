@@ -19,7 +19,7 @@ The restored reach from Hansung University station to the Cheonggyecheon, 3.6 km
 - Trees along the street (`stream-trees.js`): species from the Seoul street tree survey 2026 by 50 m cell, cherry in the upper 1.7 km and ginkgo below. Side and spacing (9 m) are estimates. 가로수 수종은 서울시 가로수 자료를 따르고 자리와 간격은 추정입니다.
 - The round plaza, its paved slope and the roofed rest place at Seongbuk-gu Office follow the [2025 photographs](https://mediahub.seoul.go.kr/archives/2015670); every size is an estimate. The inlaid pictures on the slope and the flower boxes are left out.
 - Cafe street near Bomun station (`cafe-fronts.js` STREAM, `stream-cafes.js`): which brick houses hold a cafe and where tables stand is an estimate from photographs of [2025](https://kr.trip.com/moments/detail/seongbuk-gu-2016472-128987882/) and [2026](https://www.esquirekorea.co.kr/article/1897000). 어느 집이 카페인지와 탁자 자리는 추정입니다.
-- Bomun Central I-Park (보문 센트럴 아이파크): outlines from OpenStreetMap, 27 floors and homes from the third floor up as published. The 84 m height and the split into towers and two-storey shops are estimates.
+- Bomun Central I-Park (보문 센트럴 아이파크): outlines from OpenStreetMap, 27 floors and homes from the third floor up as published. The mapped estate ground is the whole block, so every old house on it is gone. The strip between it and exits 5 and 6 of Bomun station is a park used as a passage, from a resident's account; its trees and benches are placed by estimate (`bomun-park.js`). The 84 m height and the split into towers and two-storey shops are estimates.
 - Not built: the music fountain, the media facade and the tile murals.
 
 ## Rebuilding | 다시 만들기
