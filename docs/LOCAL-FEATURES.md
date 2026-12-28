@@ -55,6 +55,8 @@ Use [Han River sights](../public/sights/index.js) for waterfront activities. Mat
 
 At [Yeouido](../public/hanriver/han-water.js), check the park boundary and the cruise route before importing the park. Keep the ship controls available while the player is on board. Advance construction from the shared update loop. The 2 ms budget is checked between steps. The shared worker keeps the polygon data off the page and builds one 250 m square at a time, closest first. Show groups within 615 m, release their meshes and height references past 720 m, and discard any late result on departure. Test the game’s Three.js exports, winter foliage, the 77 groups and a return visit with `node tests/yeouido-grid.mjs`.
 
+At the Han waterline, [the boat update](../public/hanriver/han-water.js) checks the bank limits in kilometre columns before loading [the bank strip](../public/hanriver/banks.js). Each column leaves 300 m of approach beyond the 760 m strip. On departure keep a further 220 m of slack. Going below ground cancels the visit immediately. Abort the survey request, release the meshes and remove the camera callback. A turn can cull reeds outside the view. Keep all willow casters when shadows are enabled. Run `node tests/han-banks.mjs` to check the entire waterline and a return to Nodeul.
+
 ### Check in the browser
 
 Start far away and inspect network requests and frame work. Approach, board or interact, leave during loading, return and leave again. Include a rapid reversal at the boundary. Verify one instance, one prompt and a safe exit. After repeated trips compare draw calls, live objects and GPU memory at the same camera and settings. Check phone and desktop settings. Record the change in the PR. Use the [performance budget](../CLAUDE.md#4-성능-예산) and the existing checks for the affected feature.
@@ -127,6 +129,8 @@ Run `node tests/ride-regions.mjs` for a late return from the worker, `node tests
 [한강 명소](../public/sights/index.js)에서는 활동 범위에 맞게 경계를 정합니다. 오리배는 선착장 네 곳에서 각각 320m 안으로 오면 준비합니다. 피크닉은 공원 경계, 매점과 배달 구역을 짧은 띠로 나눠 180m 여유를 둡니다. 둘 다 이탈 경계는 40m 더 넓습니다. 원본을 바꾸면 `node scripts/han-picnic-banks.mjs`로 표를 다시 만듭니다. 돗자리를 놓을 수 있는 곳은 기존 공원 경계로 판정합니다. `node tests/sights-range.mjs`로 강변 전체를, `node tests/sights-room-life.mjs`로 실내 두 곳을 검사합니다.
 
 [여의도](../public/hanriver/han-water.js)는 공원과 유람선 항로 가까이에 왔을 때 모듈을 불러옵니다. 승선 중에는 배 조작을 유지합니다. 공통 갱신 루프에서 모형을 단계별로 만들고, 한 단계가 끝날 때마다 2ms가 지났는지 확인합니다. 공용 워커가 원본 도형을 읽고 가까운 곳부터 250m 구역을 하나씩 만듭니다. 615m 안에서 구역을 표시하고 720m를 벗어나면 모형과 높이 자료 참조를 해제합니다. 떠난 뒤 도착한 결과는 버립니다. `node tests/yeouido-grid.mjs`로 게임에 포함된 Three.js 구성, 겨울 나뭇잎, 77개 구역과 재방문을 검사합니다.
+
+한강 호안은 [배 갱신 루프](../public/hanriver/han-water.js)에서 카메라가 강 가까이에 있는지 확인한 뒤 [호안 모듈](../public/hanriver/banks.js)을 불러옵니다. 동서로 1 km씩 나눠 물가의 남북 범위를 기록했습니다. 760 m 안쪽을 그리기 위해 300 m 앞에서 준비하고, 떠날 때는 220 m 여유를 둡니다. 지하철을 타면 바로 정리합니다. 지형 자료 요청을 취소하고 메시와 카메라 콜백을 해제합니다. 화면 밖의 갈대는 생략해도 그림자를 켠 경우 버드나무는 모두 유지합니다. `node tests/han-banks.mjs`로 강변 전체의 범위와 노들섬 재방문을 확인합니다.
 
 ### 브라우저 검증
 

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { createBankVisit, nearWaterline } from '../public/hanriver/han-water.js';
 import { build, encode, obstacles } from '../scripts/build-han-bank.mjs';
 import { decodeBanks, createHanBanks, plantsAt, reedClump, willow, WATER, R } from '../public/hanriver/banks.js';
 import { decodeTerrainTile } from '../src/chunk-format.js';
@@ -87,5 +88,97 @@ for (const [lat, lon] of [[37.5286, 126.9342], [37.518, 126.967], [37.5189, 126.
   const drawn = scene.children.filter(o => o.visible), s = m.stats; assert.ok(drawn.length / 2 <= 3, 'draw calls ' + drawn.length / 2);
   const tris = s.triangles + s.reeds * reedClump().idx.length / 3 + s.willows * willow().idx.length / 3; cost.push(`${drawn.length / 2} calls, ${Math.round(tris / 1000)}k triangles (${s.reeds} reeds, ${s.willows} willows)`);
   assert.ok(tris < 6e5, 'triangles ' + tris); m.dispose(); again.dispose(); assert.equal(scene.children.length, 0, 'disposed');
+}
+
+// Exercise all bank columns, including the outer reaches beyond the parks.
+for (const r of runs) for (let i = 0; i + 1 < r.n; i++) {
+  const x = r.x[i], z = r.z[i];
+  assert.ok(nearWaterline(x - 1060, z) && nearWaterline(x + 1060, z));
+  assert.ok(nearWaterline(x, z - 1060) && nearWaterline(x, z + 1060));
+}
+assert.ok(!nearWaterline(0, 0) && !nearWaterline(4350, 7630) && !nearWaterline(85000, -16500));
+
+{
+  const scene = new THREE.Scene(), point = { x: -1799, z: 5374 };
+  const camera = new THREE.PerspectiveCamera(65, 844 / 390, .1, 1500);
+  camera.position.set(point.x, 11, point.z);
+  const game = globalThis.__game = { heightAt: H, camera, st: {}, streamer: { hasTerrainAt: (x, z) => !!tile(x, z) } };
+  let loads = 0, hooks = 0, pending, signal;
+  const options = { THREE, scene, assetUrl: u => u };
+  const original = scene.onBeforeRender = () => { hooks++; };
+  globalThis.fetch = async (_, opt) => { signal = opt.signal; return new Response(file); };
+  const visit = createBankVisit(options, () => {
+    loads++;
+    return new Promise(resolve => { pending = () => resolve({ createHanBanks }); });
+  });
+  const step = () => visit.update(.016, point);
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  camera.position.set(0, 12, 0); step(); assert.equal(loads, 0);
+  camera.position.set(point.x, 11, point.z); step();
+  assert.equal(loads, 1);
+  const first = pending;
+  visit.below(); step(); assert.equal(loads, 2);
+  first(); await settle(); assert.equal(scene.children.length, 0);
+  const arrive = async () => {
+    pending(); await settle();
+    for (let i = 0; i < 4000 && !game.hanBanks.stats.builds; i++) step();
+    assert.equal(game.hanBanks.stats.builds, 1);
+    assert.ok(!signal.aborted);
+  };
+  await arrive();
+  const reeds = scene.getObjectByName('han-reeds'), trees = scene.getObjectByName('han-willows');
+  const source = m => m.instanceMatrix.array.slice(0, m.count * 16);
+  const all = [source(reeds), source(trees)];
+  for (const m of [reeds, trees]) assert.equal(m.instanceMatrix.usage, THREE.DynamicDrawUsage);
+  assert.ok(all[0].length && all[1].length);
+  const renderer = { shadowMap: { enabled: false } };
+  function draw(cam) {
+    cam.updateMatrixWorld();
+    const was = hooks;
+    scene.onBeforeRender(renderer, scene, cam);
+    assert.equal(hooks, was + 1);
+  }
+  const f = new THREE.Frustum(), sphere = new THREE.Sphere();
+  function check(m, data, limit, radius) {
+    const shown = [];
+    for (let j = 0; j < data.length; j += 16) {
+      sphere.center.fromArray(data, j + 12); sphere.radius = radius;
+      if (sphere.center.distanceTo(camera.position) > limit + radius || !f.intersectsSphere(sphere)) continue;
+      shown.push(...data.subarray(j, j + 16));
+    }
+    assert.deepEqual(source(m), Float32Array.from(shown));
+  }
+  let seen = 0;
+  for (const deg of [0, 180, 15, 330, 210, 45, 90, 270, 0]) {
+    camera.rotation.y = deg * Math.PI / 180; draw(camera);
+    f.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    check(reeds, all[0], 190, 5); check(trees, all[1], 520, 14);
+    const version = reeds.instanceMatrix.version;
+    draw(camera); assert.equal(reeds.instanceMatrix.version, version);
+    renderer.shadowMap.enabled = true; draw(camera); assert.deepEqual(source(trees), all[1]);
+    renderer.shadowMap.enabled = false;
+    seen += reeds.count;
+  }
+  assert.ok(seen > 0 && seen < 4 * all[0].length / 16);
+  draw(new THREE.OrthographicCamera());
+  assert.deepEqual([source(reeds), source(trees)], all);
+  camera.position.y = 1400;
+  draw(camera);
+  assert.equal(reeds.count + trees.count, 0);
+  renderer.isWebGPURenderer = true;
+  draw(camera);
+  assert.deepEqual([source(reeds), source(trees)], all);
+  renderer.isWebGPURenderer = false;
+  camera.position.y = 11;
+  let released = 0;
+  for (const m of [reeds, trees]) m.addEventListener('dispose', () => released++);
+  const gone = () => {
+    assert.equal(game.hanBanks, undefined); assert.equal(scene.children.length, 0);
+    assert.equal(scene.onBeforeRender, original); assert.ok(signal.aborted);
+  };
+  game.st.metro = true; step(); gone(); assert.equal(released, 2);
+  game.st.metro = false; step(); await arrive();
+  camera.position.set(0, 12, 0); step(); gone();
+  visit.dispose(); visit.dispose(); step(); assert.equal(loads, 3);
 }
 console.log(`PASS han-banks: ${n} stations, clearance ${worst.toFixed(2)} m, land side ${(up / n * 100).toFixed(1)}%, ${plants} plants;`, cost.join('; '));

@@ -96,6 +96,61 @@ export function createYeouidoVisit({ THREE, scene, getMeter }, load = () => impo
   };
 }
 
+// North and south limits of han-bank.bin per kilometre of easting, in
+// hundreds of metres. Include the whole strip (760 m) and room to load it.
+// tests/han-banks.mjs checks the approach from each side of every station.
+const waterline = [
+  -22,-3,-50,-17,-50,-29,-54,-32,-46,-22,-34,-15,-31,-10,-22,-3,-14,5,-8,14,
+  1,20,7,28,15,36,24,36,25,41,28,52,35,58,49,64,53,68,56,68,
+  49,66,40,59,27,49,27,38,29,41,33,46,36,53,42,54,41,54,30,53,
+  9,46,-3,30,-9,7,-10,0,-16,-1,-21,-7,-27,-13,-29,-16,-20,-19,
+];
+export function nearWaterline(x, z, pad = 0) {
+  const r = 1060 + pad;
+  const first = max(0, Math.floor((x - r) / 1000) + 19);
+  const last = min(waterline.length / 2 - 1, Math.floor((x + r) / 1000) + 19);
+  for (let i = first * 2; i <= last * 2; i += 2)
+    if (z >= waterline[i] * 100 - r && z <= waterline[i + 1] * 100 + r) return true;
+  return false;
+}
+
+// Share the boat update. A camera jump or subway ride cancels a pending
+// visit before its module or the bank survey can add anything to the scene.
+export function createBankVisit(options, load = () => import('./banks.js')) {
+  let visit, bank, closed = false, retry = 0;
+  function leave() {
+    visit = null;
+    bank?.dispose();
+    bank = null;
+  }
+  function enter() {
+    const token = visit = {};
+    load().then(mod => {
+      if (token === visit) bank = mod.createHanBanks(options);
+    }).catch(error => {
+      if (token !== visit) return;
+      leave(); retry = 8;
+      console.warn('[han-water] banks', error);
+    });
+  }
+  return {
+    update(dt, P) {
+      if (closed) return;
+      const g = globalThis.__game, eye = g?.camera?.position || P;
+      if (g?.st?.metro || !nearWaterline(eye.x, eye.z, visit ? 220 : 0)) {
+        if (visit) leave();
+        return;
+      }
+      if (bank?.failed) { leave(); retry = 8; }
+      if (bank) bank.update(dt, P);
+      else if (retry > 0) retry -= dt;
+      else if (!visit) enter();
+    },
+    below: leave,
+    dispose() { closed = true; leave(); },
+  };
+}
+
 export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
   const plaza = createYeouidoVisit({ THREE, scene, getMeter });
   const api = {
@@ -105,16 +160,15 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
     dispose() { hanDispose(); disposed = true; for (const x of extra) x.dispose(); },
   };
   let disposed = false, hanUpdate = () => {}, hanDispose = () => {};
-  const extra = [plaza];
+  const extra = [plaza, createBankVisit({ THREE, scene, assetUrl })];
   api.below = () => { for (const x of extra) x.below?.(); };
   // 거리에서 먼 한강 물, 다리, 선착장, 배 숨기기(public/hanriver/han-far.js, Draw call 절약)와 지역 항구 어선,여객선(public/hanriver/port-boats.js): 같은 갱신 고리를 쓴다(번들 밖, src/main.js가 R.hw.update를 부른다)
   // 농촌 농기계(public/traffic-ext/farm-vehicles.js), 지방 주유소 앞마당(public/traffic-ext/fuel-stations.js, 간판 묶음 + OSM 묶음)도 같은 고리
   // 부산 신항, 광양항 컨테이너 야드 장비와 더미(public/traffic-ext/harbour-yards.js, V33)도 같은 고리
   // 목포, 여수, 통영 차도선(public/traffic-ext/ferries.js: 시간표대로 섬 선착장을 오가는 작은 카페리와 부두 차 줄)도 같은 고리
   // 초대형 크루즈선(public/traffic-ext/cruise-ship.js: 안까지 걸어 다니는 347 m 배 한 척)도 같은 고리
-  // 한강 호안 블록, 계단, 물억새와 버드나무(public/hanriver/banks.js)도 같은 고리
   // 석촌호수 매직아일랜드의 움직이는 놀이기구(public/rides)도 같은 고리
-  for (const [u, f] of [['./han-far.js', 'createHanFar'], ['./port-boats.js', 'createPortBoats'], ['../traffic-ext/farm-vehicles.js', 'createFarmVehicles'], ['../traffic-ext/fuel-stations.js', 'createFuelStations'], ['../traffic-ext/fuel-stations.js', 'createOsmFuelStations'], ['../traffic-ext/harbour-yards.js', 'createHarbourYards'], ['../traffic-ext/ferries.js', 'createFerries'], ['./banks.js', 'createHanBanks'], ['../traffic-ext/cruise-ship.js', 'createCruiseShip'], ['../rides/index.js', 'createRides']])
+  for (const [u, f] of [['./han-far.js', 'createHanFar'], ['./port-boats.js', 'createPortBoats'], ['../traffic-ext/farm-vehicles.js', 'createFarmVehicles'], ['../traffic-ext/fuel-stations.js', 'createFuelStations'], ['../traffic-ext/fuel-stations.js', 'createOsmFuelStations'], ['../traffic-ext/harbour-yards.js', 'createHarbourYards'], ['../traffic-ext/ferries.js', 'createFerries'], ['../traffic-ext/cruise-ship.js', 'createCruiseShip'], ['../rides/index.js', 'createRides']])
     import(u).then(m => { if (!disposed) extra.push(m[f]({ THREE, scene, assetUrl })); }).catch(e => console.warn('[han-water]', u, e));
   if (globalThis.__game) globalThis.__game.hanWater = api;
   Promise.all([fetch(assetUrl('data/hangang-water.json')), fetch(assetUrl('data/hangang-lanes.json'))].map(q => q.then(r => r.json()))).then(([d, nav]) => { if (!disposed) build(d, nav); }).catch(e => console.warn('[han-water]', e));
