@@ -11,10 +11,13 @@ const node = () => ({
   style: {}, classList: { contains: () => false, add: noop, remove: noop, toggle: noop }, getAnimations: () => [],
   setAttribute: noop, addEventListener: noop, querySelector: node, contains: () => false, appendChild(el) { if (el.onload) queueMicrotask(el.onload); },
 });
-let fade, expire;
+let fade, expire, tripCount = 0;
+const fares = [], clock = [];
 const globals = {
   window: globalThis, addEventListener: events.addEventListener.bind(events), removeEventListener: events.removeEventListener.bind(events),
-  localStorage: { getItem: () => null, setItem: noop },
+  localStorage: { getItem: () => null, setItem(k, v) {
+    if (k === 'seoulworld-rpg.phone.v1') tripCount = JSON.parse(v).cnt?.taxi ?? 0;
+  } },
   // Only the local phone table is needed. Optional, dynamically imported apps are absent.
   document: { baseURI: new URL('./absent/', import.meta.url).href, body: node(), head: node(), createElement: node, getElementById: () => null, querySelector: () => null },
   fetch: async url => ({ json: async () => String(url).endsWith('/data/phone.json') ?
@@ -27,15 +30,17 @@ try {
   const { createPhone } = await import('../../public/phone/phone.js');
   const st = { mode: 'walk', pos: new THREE.Vector3(0, 0, 10) }, moves = [], charges = [];
   let resolve, active = 'a';
-  const wallet = { state: { won: 50000 }, addWon(n) { if (n < 0) charges.push(active); return true; } };
-  const G = { st, manifest: { origin: {} }, env: { tod: 'day' }, renderer: { domElement: node() },
+  const wallet = { state: { won: 50000 }, addWon(n) { if (n < 0) { charges.push(active); fares.push([active, -n]); } return true; } };
+  const G = { st, npc: { advClock(n) { clock.push([active, n]); } }, manifest: { origin: {} }, env: { tod: 'day' }, renderer: { domElement: node() },
     ensureTraffic: () => new Promise(r => { resolve = r; }), ensureQuests: async () => wallet };
-  let land, wait = false, refuse = false;
+  let land, wait = false, refuse = false, settle, building = false;
   const safeTeleport = async (x, z, name, lat, lon, options) => {
     if (refuse) return false;
     if (wait) await new Promise(r => { land = r; });
     if (options?.signal?.aborted) return false;
     moves.push(active);
+    options?.onMove?.(); // first position sync, before onTeleport and the wait for buildings
+    if (building) return new Promise(r => { settle = r; });
   };
   const phone = await createPhone({ G, THREE, toast: noop, safeTeleport });
   const taxi = createService({ THREE, st, dispatch: { call: () => null }, eachNear: noop });
@@ -60,6 +65,7 @@ try {
     for (let i = 0; i < 300 && taxi.busy; i++) taxi.frame(.1);
     assert.equal(typeof fade, 'function');
   };
+  assert.deepEqual([fares, clock, tripCount], [[], [], 0]);
   await noRoad(); change('d'); fade(); await tick();
   assert.deepEqual([charges, moves], [[], []], 'the old ride cannot charge or move d');
   await noRoad(); fade(); await tick();
@@ -83,9 +89,33 @@ try {
   await noRoad(); fade(); await tick();
   assert.ok(!phone.trip);
   assert.deepEqual([charges, moves], [[], []], 'refused travel has no fare');
+  assert.deepEqual([fares.length, clock.length, tripCount], [1, 1, 1], 'no completed trip while waiting for terrain');
   refuse = false;
   await noRoad(); fade(); await tick();
   assert.deepEqual([charges, moves], [['e'], ['e']], 'next ride works');
+  // Finishing the screen is distinct from moving the rider. A late cancellation,
+  // timeout or change of body must neither erase the fare nor pay it twice.
+  building = true;
+  for (const after of ['cancel', 'timeout', 'body', 'complete']) {
+    const rider = active, n = fares.length;
+    settle = null;
+    await noRoad();
+    const { fare, min } = phone.trip;
+    fade(); await tick();
+    assert.equal(typeof settle, 'function');
+    const chargedOnce = () => {
+      assert.deepEqual(fares.slice(n), [[rider, fare]], after);
+      assert.deepEqual(clock.slice(n), [[rider, min]], after);
+      assert.equal(tripCount, n + 1, after);
+    };
+    chargedOnce();
+    if (after === 'body') change('f');
+    if (after === 'timeout') expire();
+    await tick();
+    settle(after !== 'complete' ? false : undefined); await tick();
+    assert.ok(!phone.trip && !taxi.busy, after);
+    chargedOnce();
+  }
   taxi.dispose();
 
   // On an online fallback, not even switching vehicles should happen after a change during loading.

@@ -42,7 +42,7 @@ export function createPhoto(kit, site, ll) {
         if (count) { flashText(['하나', '둘', '셋'][3 - count]); count--; }
         else {
           run.phase = 'shot'; run.t = 0; run.hanbok = inHanbok();
-          kit.cue('shutter', .7); print(owns);
+          kit.cue('shutter', .7); print(run);
         }
       } else if (run.phase === 'shot' && run.t > 1.6) {
         const first = kit.done('photo:' + site.id, 25, 500), key = 'photo-hanbok:' + site.id;
@@ -50,6 +50,7 @@ export function createPhoto(kit, site, ll) {
         const firstHanbok = run.hanbok && !kit.has(key) && kit.done(key, 20, 0);
         kit.say(`📸 ${site.name} 기념사진을 찍었어요${first ? ' +25 XP, 500원' : ''}`);
         if (firstHanbok) setTimeout(() => here() && kit.say('👘 한복 입고 찍은 첫 사진! +20 XP'), 3200);
+        run.print = null; // Let the finished print stay until tapped or timed out.
         A.o.visible = true; stop(); say('잘 나왔어요. 좋은 여행 하세요!');
         setTimeout(() => here() && G.hands?.react?.('bow', { seconds: 1.6 }), 300);
       }
@@ -58,11 +59,11 @@ export function createPhoto(kit, site, ll) {
   function pose() { const r = on; if (st.seat) st.seat.doing = { do: POSES[r.pose % POSES.length][0], side: 'R', still: true, fresh: true }; }
   function next() { if (on?.phase !== 'pose' || !on.owns()) return; on.pose++; on.t = Math.min(on.t, 1.4); pose(); }
   function flashText(s) { let e = D.getElementById('visit-count'); if (!e) { e = D.createElement('div'); e.id = 'visit-count'; D.body.append(e); } e.textContent = L(s); e.getAnimations?.().forEach(a => a.cancel()); e.animate?.([{ opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .3 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(.95)' }], { duration: 780, fill: 'forwards' }); }
-  const print = owns => requestAnimationFrame(() => { if (!owns()) return; try {          // straight after the frame was drawn
+  const print = run => requestAnimationFrame(() => { if (!run.owns()) return; try {          // straight after the frame was drawn
     const src = G.renderer.domElement, c = D.createElement('canvas'), tall = src.height > src.width, h = tall ? src.width * .96 * 4 / 3 : src.height * .86, w = tall ? src.width * .96 : Math.min(src.width * .96, h * 4 / 3), k = 420 / w; c.width = 420; c.height = h * k | 0; c.getContext('2d').drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, c.width, c.height); D.querySelector('.visit-print')?.remove();
-    const e = D.createElement('figure'); e.className = 'visit-print'; e.append(c); const t = D.createElement('figcaption'); t.textContent = site.name; e.append(t); e.onclick = () => e.remove(); D.body.append(e); setTimeout(() => e.remove(), 7000);
+    const e = D.createElement('figure'); e.className = 'visit-print'; e.append(c); const t = D.createElement('figcaption'); t.textContent = site.name; e.append(t); e.onclick = () => e.remove(); D.body.append(e); run.print = e; setTimeout(() => e.remove(), 7000);
   } catch {} });
-  function stop() { const r = on; if (!r) return; on = null; r.free?.(); r.view?.(); if (r.A) { const A = r.A; if (A.o) A.o.visible = true; kit.stopAct(A); setTimeout(() => A.d && kit.send(A), 2600); } }
+  function stop() { const r = on; if (!r) return; on = null; r.print?.remove(); r.free?.(); r.view?.(); if (r.A) { const A = r.A; if (A.o) A.o.visible = true; kit.stopAct(A); setTimeout(() => A.d && kit.send(A), 2600); } }
   return {
     id: 'photo', icon: '📷', name: '기념사진 부탁하기', hint: '무료', at, step, start: begin, next,
     near(out) { if (on) { if (on.phase === 'pose') out.push({ kind: 'visit', x: P.x, z: P.z, d: -1, r: 2, low: -2, icon: '✌️', label: '자세 바꾸기', run: next }); return; } if (at.y == null) return; const d = kit.away(at); if (d < 3.2) out.push({ kind: 'visit', x: at.x, z: at.z, d, r: 3.2, icon: '📷', label: '기념사진 부탁하기', run: begin }); },

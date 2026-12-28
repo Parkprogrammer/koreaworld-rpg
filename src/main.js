@@ -587,6 +587,7 @@ async function teleport(x, z, prepared = false, options) {
   if (Mh(x - P.x, z - P.z) > 1800) { warmFrames.rearm(6); streamer.preempt(x, z); window.__game?.frameGuard?.rest(12); }
   const snapY = () => { settleArrival(coll, P, surfaceAt); if (st.mode === 'fly') P.y += 40; };
   P.set(x, 0, z); snapY(); st.vy = 0; velVec.set(0, 0, 0); syncP();
+  options?.onMove?.(); // The position has changed. Arrival scenery can still be cancelled.
   R.npc?.onTeleport?.(P);
   streamer.update(P, null, true, camera); zones.update(P); traffic.onTeleport(P, 1); quests?.onTeleport?.(P); subway.refreshHeights?.(P);
   snapY(); syncP(); updateHud(1);

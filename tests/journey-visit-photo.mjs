@@ -143,4 +143,35 @@ assert.deepEqual(await visit(trip(), town, { onPhase(phase) {
   if (phase === 'shot') giveBack(rental);
 } }), { rewards: [...first, extra], greeted: true, bonus: true });
 assert.deepEqual(await visit(trip(), town), plain);
+// One frame after the shutter the print exists, but the activity can still be cancelled.
+{
+  let frame, shown, dismiss;
+  globalThis.requestAnimationFrame = f => { frame = f; return 1; };
+  globalThis.setTimeout = (f, ms) => { if (ms === 7000) dismiss = f; else f(); };
+  document.createElement = () => ({
+    getContext: () => ({ drawImage() {} }), append() {},
+    remove() { if (shown === this) shown = null; },
+  });
+  document.querySelector = () => shown;
+  document.body.append = e => { if (e.className === 'visit-print') shown = e; };
+  for (const after of ['walk', 'switch', 'finish']) {
+    const b = trip();
+    const result = await visit(b, town, {
+      cancel: after === 'walk' ? 'shot' : null,
+      onPhase(phase, g) {
+        if (phase !== 'shot') return;
+        g.renderer = { domElement: { width: 390, height: 664 } };
+        frame();
+        assert.ok(shown, after);
+        if (after === 'switch') g.npc.life = null;
+      },
+    });
+    const finished = after === 'finish';
+    assert.deepEqual(result.rewards, finished ? first : [], after);
+    assert.equal(!!shown, finished, after);
+    assert.equal(!!JSON.parse(b.json).visit?.done?.['photo:jeonju'], finished, after);
+    dismiss();
+    assert.ok(!shown);
+  }
+}
 console.log('[PASS] first hanbok photo, revisits, changes of dress and cancellation');

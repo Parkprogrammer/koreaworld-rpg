@@ -396,12 +396,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const fl = mkEl('div', { id: 'ph-fl' }, D.body);
   // The screen is black meanwhile: a file that never answers must not keep it so
   // Cancelling only the wait lets a late terrain tile move the next citizen.
-  const arrive = async tp => {
+  const arrive = async (tp, onMove) => {
     const { p } = tp, move = tp.move = new AbortController();
     const cancelled = new Promise(r => move.signal.addEventListener('abort', () => r(false), { once: true }));
     const timer = setTimeout(() => move.abort(), 20000);
     try {
-      return await Promise.race([safeTeleport(p.x, p.z, p.name, undefined, undefined, { signal: move.signal }), cancelled]);
+      return await Promise.race([safeTeleport(p.x, p.z, p.name, undefined, undefined, { signal: move.signal, onMove }), cancelled]);
     } finally { clearTimeout(timer); tp.move = null; }
   };
   const finishTaxi = async (tp, result, share) => {
@@ -413,15 +413,25 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     try {
       if (hop) await new Promise(r => setTimeout(r, 450));
       if (trip !== tp) return;
-      if ((hop || (result === 'arrived' && left > 150)) && await arrive(tp) === false) return;
+      // The rider can already be at the destination while its buildings are loading.
+      // Ending that wait must neither undo the trip nor bill the next citizen.
+      let paid;
+      const settleFare = () => {
+        if (trip !== tp || paid !== undefined) return;
+        paid = payTaxi(tp, share);
+        cnt('taxi');
+        if (hop && min && G.online?.hour == null) (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(min);
+      };
+      if (hop || (result === 'arrived' && left > 150)) {
+        const ok = await arrive(tp, settleFare);
+        if (ok === false && paid === undefined) return;
+      }
       if (trip !== tp) return;
-      const paid = payTaxi(tp, share);
-      if (hop && min && G.online?.hour == null) (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(min);
+      settleFare();
       if (result !== 'exit' && nav && H(nav.x - p.x, nav.z - p.z) < 60) setNav(null);
       msg('🚕 ' + T.taxi, result === 'exit' ? f('taxiOff', { p: plate, n: p.name, d: dist(left), f: won(paid) }) : f('taxiDone', { p: plate, n: p.name, f: won(paid) }));
       if (result !== 'exit') toast(f('taxiPaid', { n: p.name, f: won(paid) }));
       if (result === 'walk' && left > 40 && !nav) setNav(p); // 내린 길가에서 문 앞까지는 걷는다
-      cnt('taxi');
     } finally {
       if (trip === tp) { if (hop) fl.style.opacity = 0; trip = null; }
     }
