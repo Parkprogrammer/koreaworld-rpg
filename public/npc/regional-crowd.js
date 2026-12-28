@@ -1375,6 +1375,8 @@ export function createShelterWait(riders, opt = {}) {
         const base = s.k === 3 ? [[-1, -.25], [1, -.25], [0, -.25], [2.1, -.25]] : s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, -0.2], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]].concat(opt.seoul ? [[-3.8, -0.6], [3.8, -0.6], [-1.6, -1.1], [1.6, -1.1]] : []); // Seoul: past the ends and toward the kerb when it fills
         const slots = base.map(([u, v]) => { for (const dv of [0, 0.5, -0.5]) { const x = s.x + ux * u + nx * (v + dv), z = s.z + uz * u + nz * (v + dv); if (!ctx.ok || ctx.ok(x, z)) return [x, z]; } return [s.x + ux * u + nx * v, s.z + uz * u + nz * v]; });
         if (previous) {
+          // Recompute targets even when the fit moved only along z.
+          for (const a of previous.line) if (a.st?.qk === previous) a.st.qk = null;
           Object.assign(previous, { roof, x: s.x, z: s.z, ux, uz, nx, nz, slots, yaw: Math.atan2(-nx, -nz) });
           continue;
         }
@@ -1456,7 +1458,7 @@ export function createShelterWait(riders, opt = {}) {
         if (a._rd !== 10) continue;
         const [x0, z0] = q.slots[k++ % q.slots.length], h = Math.imul(a._wh ^ a._wh >>> 16, 0x45d9f3b) >>> 0, j = (h >>> 3) % 100 / 100, du = ((h >>> 10) % 31 - 15) / 100, dn = ((h >>> 15) % 21 - 10) / 100;
         const x = x0 + q.ux * du + q.nx * dn, z = z0 + q.uz * du + q.nz * dn, ok = !ctx.ok || ctx.ok(x, z);
-        if (a.st?.qk !== q || a.st.x !== (ok ? x : x0) || a.st.z !== (ok ? z : z0)) a.st = { x: ok ? x : x0, z: ok ? z : z0, y: a.y, yaw: q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j), s: 1, qk: q };
+        if (a.st?.qk !== q || a.st.x !== (ok ? x : x0)) a.st = { x: ok ? x : x0, z: ok ? z : z0, y: a.y, yaw: q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j), s: 1, qk: q };
         const door = atQ.get(q), y0 = q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j);
         a.st.yaw = door ? Math.atan2(door[0] - a.st.x, door[1] - a.st.z) : y0;
         a.wt = 60;
