@@ -16,9 +16,13 @@ const [LEFT, RIGHT] = [1, 2]; // bits of a point's `sides`
 
 const between = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
 
+/** The frames of its surface */
+export const laid = (site, env) => onGround(site, env, HALF, .1);
+
 export function* chute(site, env, out) {
   const { far, near } = out;
-  const F = onGround(site, env, HALF, .1);
+  const F = laid(site, env);
+  site.laid = F; // carts run on it: public/grounds/motion/machines/downhill.js
   for (const S of [far, near]) S.at(site.x, 0, site.z, 0);
   const grey = tint(CONCRETE, .84 + .06 * (site.look % 4));
   far.mark(1);

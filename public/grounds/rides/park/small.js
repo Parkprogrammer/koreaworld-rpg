@@ -1,6 +1,8 @@
-// Rides for everybody near the ground: carousel, tea cups, bumper cars under a roof, the little train. Everything is still.
+// Rides for everybody near the ground: carousel, tea cups, bumper cars under a roof, the little train.
+//   What turns or drives has functions of its own: in the opening hours it is drawn by public/grounds/motion/machines/{carousel,cups,parktrain}.js.
 //   ESTIMATED: sizes, colours. The carousel has a wooden deck, two rows of plain horses in the usual colours and no figure of any real one.
 import { tint } from '../../../nature/kit.js';
+import { give, moves } from '../../motion/claims.js';
 import { strip } from '../../barriers/lay.js';
 import { lathe } from '../../masts/round.js';
 import { blockRect, blockRound, level } from '../../stand.js';
@@ -10,8 +12,8 @@ import { bulbs, deck, fence, flat, slab, tent } from './round.js';
 
 const COATS = [[.78, .74, .66], [.45, .32, .23], [.62, .6, .57], [.33, .27, .24]];
 
-/** A plain horse on its pole, facing along the ring. (x, z) its place, y the height of its back */
-function horse(far, near, x, y, z, coat, saddle, top) {
+/** A plain horse facing along the ring. (x, z) its place, y the height of its back */
+function horse(far, near, x, y, z, coat, saddle) {
   const yaw = -Math.atan2(z, x);
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
@@ -25,53 +27,96 @@ function horse(far, near, x, y, z, coat, saddle, top) {
     strip(near, [a, y - .36, b], [d, y - .98, e], .13, [c, 0, -s], tint(coat, .9));
   }
   strip(near, put(0, -.1).flatMap((q, k) => (k ? [y + .03, q] : [q])), put(0, .2).flatMap((q, k) => (k ? [y + .03, q] : [q])), .2, [c, 0, -s], saddle);
-  strip(near, [x, .3, z], [x, top, z], .02, [c, 0, -s], YELLOW);
+}
+
+const ROOF = 3.9;
+const radiusOf = size => size / 2 - .8;
+const colours = site => pick(PAINT, site.look);
+/** The horses: { r, angle, i }, and the height of a back at an angle of the ring */
+export const herd = size => [[.82, 11], [.56, 6]].flatMap(([ring, n]) => Array.from({ length: n }, (_, i) => ({ r: radiusOf(size) * ring, angle: ring + i / n * 2 * Math.PI, i })));
+export const WAVES = 5;
+export const backAt = angle => 1.42 + .16 * Math.sin(WAVES * angle);
+export const steed = (far, near, site, i, x = 0, y = 0, z = 0) => horse(far, near, x, y, z, pick(COATS, site.look + i), colours(site)[i % 2]);
+
+/** Drum, roof, lamps and poles of a carousel */
+export function canopy(far, near, site) {
+  const { size, look, state } = site;
+  const r = radiusOf(size);
+  const paint = colours(site);
+  lathe(far, [[r * .32, .38], [r * .32, ROOF]], 8, (_, j) => (j % 2 ? paint[0] : paint[1]));
+  tent(far, r + .2, ROOF, ROOF + 1.7, paint, 16);
+  far.mark(0, state === 'lit' ? .8 : 0);
+  lathe(far, [[r + .24, ROOF - .5], [r + .24, ROOF - .34]], 16, LAMP);
+  far.mark();
+  bulbs(near, flat(r + .28, ROOF - .02, 10), .13, look, state);
+  for (const h of herd(size)) {
+    const [x, z] = [h.r * Math.cos(h.angle), h.r * Math.sin(h.angle)];
+    strip(near, [x, .3, z], [x, ROOF - .1, z], .02, [Math.cos(h.angle), 0, Math.sin(h.angle)], YELLOW);
+  }
 }
 
 export function* carousel(site, f, out) {
-  const { size, look, state } = site;
-  const colours = pick(PAINT, look);
-  const r = size / 2 - .8;
+  const { size } = site;
+  const turns = moves(site);
   const { far, near, drop, high } = level(f, out, size / 2 * .8);
-  deck(far, r, drop, .38, WOOD);
-  const roof = 3.9;
-  lathe(far, [[r * .32, .38], [r * .32, roof]], 8, (_, j) => (j % 2 ? colours[0] : colours[1]));
-  tent(far, r + .2, roof, roof + 1.7, colours, 16);
+  deck(far, radiusOf(size), drop, .38, WOOD);
   yield;
-  far.mark(0, state === 'lit' ? .8 : 0);
-  lathe(far, [[r + .24, roof - .5], [r + .24, roof - .34]], 16, LAMP);
-  far.mark();
-  for (const [ring, n] of [[.82, 11], [.56, 6]]) {
-    for (const [i, [x, , z]] of flat(r * ring, 0, n, ring).entries()) {
-      horse(far, near, x, 1.42 + .16 * Math.sin(i * 2.1), z, pick(COATS, look + i), colours[i % 2], roof - .1);
+  if (turns) yield* give(site, out, { x: site.x, y: high, z: site.z, yaw: site.yaw });
+  else {
+    canopy(far, near, site);
+    for (const { r, angle, i } of herd(size)) {
+      steed(far, near, site, i, r * Math.cos(angle), backAt(angle), r * Math.sin(angle));
       if (i % 4 === 3) yield;
     }
   }
-  bulbs(near, flat(r + .28, roof - .02, 10), .13, look, state);
   fence(near, size / 2 - .15, 0);
-  blockRound(f, out, 0, 0, r, high + 1.2);
+  blockRound(f, out, 0, 0, radiusOf(size), high + 1.2);
+}
+
+/** Where the cups stand on their plate: { r, angle } */
+export function saucers(size) {
+  const r = radiusOf(size);
+  const n = Math.max(6, Math.round(r * 1.2));
+  return Array.from({ length: n }, (_, i) => ({ r: r * .66, angle: .3 + i / n * 2 * Math.PI, i }));
+}
+/** Yaw of cup i where its plate has turned by `angle`: it turns SPINS times as fast, every second one against the others */
+export const SPINS = 2;
+export const spun = (i, angle) => -angle + (i % 2 ? -1 : 1) * SPINS * angle;
+export function cup(far, near, site, i) {
+  const c = pick(PAINT, site.look + i)[0];
+  lathe(far, [[.72, .45], [1.02, 1.2]], 8, c);
+  lathe(far, [[1.02, 1.2], [.95, 1.2], [.68, .5], [0, .5]], 8, tint(c, .75));
+  lathe(near, [[1.25, .34], [1.25, .4], [.6, .44]], 10, WHITE);
+  lathe(near, [[.3, 1.02], [.3, 1.08], [0, 1.08]], 6, STEEL);
+}
+/** The plate they stand on with the pot in its middle */
+export function plate(far, near, site) {
+  const paint = colours(site);
+  const r = radiusOf(site.size);
+  deck(far, r, -.1, .3, tint(paint[1], .8), 12);
+  lathe(far, [[.7, .3], [.45, 1.6], [.75, 2.1], [.3, 2.7], [0, 2.8]], 7, i => paint[i % 2]);
+  bulbs(near, flat(r + .02, .22, 14), .12, site.look, site.state);
 }
 
 export function* cups(site, f, out) {
-  const { size, look, state } = site;
-  const colours = pick(PAINT, look);
-  const r = size / 2 - .8;
+  const { size } = site;
+  const turns = moves(site);
   const { far, near, drop, high } = level(f, out, size / 2 * .8);
-  deck(far, r, drop, .3, tint(colours[1], .8));
-  lathe(far, [[.7, .3], [.45, 1.6], [.75, 2.1], [.3, 2.7], [0, 2.8]], 8, i => colours[i % 2]);
-  yield;
-  const n = Math.max(6, Math.round(r * 1.2));
-  for (const [i, [x, , z]] of flat(r * .66, 0, n, .3).entries()) {
-    const c = pick(PAINT, look + i)[0];
-    lathe(far, [[.72, .45], [1.02, 1.2]], 8, c, { x, z });
-    lathe(far, [[1.02, 1.2], [.95, 1.2], [.68, .5], [0, .5]], 8, tint(c, .75), { x, z });
-    lathe(near, [[1.25, .34], [1.25, .4], [.6, .44]], 10, WHITE, { x, z });
-    lathe(near, [[.3, 1.02], [.3, 1.08], [0, 1.08]], 6, STEEL, { x, z });
-    if (i % 3 === 2) yield;
+  lathe(far, [[radiusOf(size), -drop], [radiusOf(size), .1]], 12, CONCRETE);
+  if (turns) yield* give(site, out, { x: site.x, y: high, z: site.z, yaw: site.yaw });
+  else {
+    plate(far, near, site);
+    yield;
+    for (const { r, angle, i } of saucers(size)) {
+      const [x, z] = f.world(r * Math.cos(angle), r * Math.sin(angle));
+      for (const S of [far, near]) S.at(x, high, z, f.yaw + spun(i, angle));
+      cup(far, near, site, i);
+      if (i % 3 === 2) yield;
+    }
+    for (const S of [far, near]) S.at(site.x, high, site.z, f.yaw);
   }
-  bulbs(near, flat(r + .02, .22, 14), .12, look, state);
   fence(near, size / 2 - .15, 0);
-  blockRound(f, out, 0, 0, r, high + .9);
+  blockRound(f, out, 0, 0, radiusOf(size), high + .9);
 }
 
 /** A hall without walls: floor of steel plate between bumpers, cars, a net of current under the roof */
@@ -110,16 +155,13 @@ export function* bumper(site, f, out) {
   blockRect(f, out, 0, 0, long - 1, wide - 1, high + .7);
 }
 
-/** An oval of narrow rails on the ground with a small engine and open coaches in its station */
-export function* train(site, f, out) {
-  const { long, wide, look } = site;
-  const [body, trim] = pick(PAINT, look);
-  const { far, near } = out;
+/** The oval of the little train: at(share of a round) -> { u, v, a }, a: how far it has turned from +u. The station is on the straight in front */
+export function oval({ long, wide }) {
   const r = wide / 2 - 1;
   const straight = long / 2 - 1 - r;
-  const at = t => { // along the oval, 0 to 1
-    const [arc, all] = [Math.PI * r, 4 * straight + 2 * Math.PI * r];
-    let s = (t % 1) * all;
+  const [arc, all] = [Math.PI * r, 4 * straight + 2 * Math.PI * r];
+  const at = t => {
+    let s = (t - Math.floor(t)) * all;
     if (s < 2 * straight) return { u: -straight + s, v: r, a: 0 };
     s -= 2 * straight;
     if (s < arc) return { u: straight + r * Math.sin(s / r), v: r * Math.cos(s / r), a: s / r };
@@ -128,6 +170,35 @@ export function* train(site, f, out) {
     s -= 2 * straight;
     return { u: -straight - r * Math.sin(s / r), v: -r * Math.cos(s / r), a: Math.PI + s / r };
   };
+  return { at, all, r, straight };
+}
+export const COACHES = 4;       // the engine is the first
+export const APART = 2.2;       // metres from one to the next
+export const RIDES = .15;       // metres over the ground
+/** Share of the oval at which a coach stands in the station */
+export const waits = ({ straight, all }, i) => (straight + 3.4 - i * APART) / all;
+
+/** The engine (i 0) or a coach, with its middle at the origin, looking along +x */
+export function coach(far, near, site, i) {
+  const [body, trim] = pick(PAINT, site.look);
+  const c = i ? pick(PAINT, site.look + i)[0] : body;
+  far.box(0, .1, 0, 1.9, .5, .9, c, { bottom: true });
+  if (i) {
+    for (const s of [-.45, .45]) near.box(s, .6, 0, .1, .4, .85, tint(c, .7));
+    return;
+  }
+  far.bar([0, .85, 0], [.95, .85, 0], .3, .3, 8, trim, 1);
+  far.box(-.55, .6, 0, .7, .9, .85, trim);
+  near.bar([.7, 1.1, 0], [.7, 1.55, 0], .07, .1, 6, DARK, 1);
+}
+
+/** An oval of narrow rails on the ground with a small engine and open coaches in its station */
+export function* train(site, f, out) {
+  const [body] = pick(PAINT, site.look);
+  const { far, near } = out;
+  const drives = moves(site);
+  const way = oval(site);
+  const { at, r } = way;
   const n = 36;
   const P = Array.from({ length: n + 1 }, (_, i) => at(i / n));
   const across = (p, d) => [p.u + d * Math.sin(p.a), p.v + d * Math.cos(p.a)];
@@ -144,19 +215,14 @@ export function* train(site, f, out) {
     near.box(u, f.ground(u, v) + .05, v, .14, .06, .8, WOOD, { yaw: -p.a });
   }
   yield;
-  const all = 4 * straight + 2 * Math.PI * r;
-  for (let i = 0; i < 4; i++) {
-    const p = at((straight + 3.4 - i * 2.2) / all);
-    const y = f.ground(p.u, p.v) + .15;
-    const c = i ? pick(PAINT, look + i)[0] : body;
-    far.box(p.u, y + .1, p.v, 1.9, .5, .9, c, { yaw: -p.a, bottom: true });
-    if (i) for (const s of [-.45, .45]) near.box(p.u + s * Math.cos(p.a), y + .6, p.v - s * Math.sin(p.a), .1, .4, .85, tint(c, .7), { yaw: -p.a });
-    else {
-      far.bar([p.u, y + .85, p.v], [p.u + .95, y + .85, p.v], .3, .3, 8, trim, 1);
-      far.box(p.u - .55, y + .6, p.v, .7, .9, .85, trim);
-      near.bar([p.u + .7, y + 1.1, p.v], [p.u + .7, y + 1.55, p.v], .07, .1, 6, DARK, 1);
-    }
+  if (drives) yield* give(site, out, { x: site.x, y: 0, z: site.z, yaw: site.yaw });
+  else for (let i = 0; i < COACHES; i++) {
+    const p = at(waits(way, i));
+    for (const S of [far, near]) f.put(S, p.u, p.v, -p.a, RIDES);
+    coach(far, near, site, i);
   }
+  f.zero(far);
+  f.zero(near);
   // its little station on the straight in front, and a lawn with a low fence within
   const g = f.ground(0, r + .95);
   far.box(0, g - .3, r - 1.5, 6, .55, 1.5, CONCRETE);

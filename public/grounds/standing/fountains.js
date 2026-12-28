@@ -5,6 +5,7 @@ import earcut from '../../app-ext/earcut.js';
 import { lay, soften } from '../golf/surface.js';
 import { arc } from '../drape.js';
 import { strip } from '../barriers/lay.js';
+import { give, moves } from '../motion/claims.js';
 import { block, level } from '../stand.js';
 import { GRANITE, WATER, pick } from './colours.js';
 
@@ -17,7 +18,7 @@ const RIM = [.45, .32]; // metres high and wide
 export const stateOf = (day, hour) => (day < FROM || day > TO ? 0 : hour >= OPEN && hour < SHUT ? 2 : 1);
 
 /** A jet that rises from [x, y, z] and falls apart at the top; it sways a little with the wind of the shared mesh */
-function jet(S, x, y, z, high, thick) {
+export function jet(S, x, y, z, high, thick) {
   S.mark(0, .04, p => Math.max(0, (p[1] - y) / high) * .25);
   S.bar([x, y, z], [x, y + high, z], thick * .5, thick, 5, JET);
   S.bar([x, y + high, z], [x, y + high * 1.06, z], thick, .01, 5, tint(JET, 1.05));
@@ -26,7 +27,7 @@ function jet(S, x, y, z, high, thick) {
 }
 
 /** Water thrown in a bow from a to b */
-function bow(S, a, b, high) {
+export function bow(S, a, b, high) {
   const n = 5;
   const at = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 4 * high * t * (1 - t), a[2] + (b[2] - a[2]) * t];
   S.mark(0, .04);
@@ -41,6 +42,12 @@ function inner(P, d) {
   const far = Math.min(...P.map(p => Math.hypot(...p)));
   const k = Math.max(.5, 1 - d / Math.max(far, d * 2));
   return P.map(([u, v]) => [u * k, v * k]);
+}
+
+/** All water in the air. It stands still where public/grounds/motion does not draw it */
+export function splash(S, { jets, bows }) {
+  for (const { at: [x, y, z], high, thick } of jets) jet(S, x, y, z, high, thick);
+  for (const { a, b, high } of bows) bow(S, a, b, high);
 }
 
 export function* basin(site, f, out) {
@@ -77,13 +84,16 @@ export function* basin(site, f, out) {
   if (reach < .4) return;
   const ring = reach > 1 ? Math.min(12, Math.max(5, Math.round(reach * 2.2))) : 0;
   far.bar([0, bottom, 0], [0, y + .12, 0], .14, .1, 6, tint(stone, .6), 1);
-  if (site.state === 2) jet(far, 0, y + .1, 0, site.high, .06 + .015 * site.high);
+  const plays = moves(site) && site.state === 2;
+  const water = { jets: [{ at: [0, y + .1, 0], high: site.high, thick: .06 + .015 * site.high, ring: 0 }], bows: [] };
   for (let i = 0; i < ring; i++) {
     const t = i / ring * 2 * Math.PI;
     const [u, v] = [Math.cos(t) * reach * .78, Math.sin(t) * reach * .78];
     near.bar([u, bottom, v], [u, y + .05, v], .035, .03, 5, tint(stone, .5), 1);
-    if (site.state === 2) bow(far, [u, y + .05, v], [u * .22, y, v * .22], Math.min(1.6, site.high * .35));
+    water.bows.push({ a: [u, y + .05, v], b: [u * .22, y, v * .22], high: Math.min(1.6, site.high * .35) });
   }
+  if (plays) yield* give(site, out, { x: site.x, y: ground, z: site.z, yaw: site.yaw, water });
+  else if (site.state === 2) splash(far, water);
 }
 
 /** Jets out of a paved place: nothing but the grates in winter, and one can walk over it */
@@ -96,13 +106,16 @@ export function* pavement(site, f, out) {
   const rings = reach > 3 ? [[0, 1], [.38, 5], [.75, 9]] : [[0, 1], [.65, 6]];
   f.zero(out.far);
   f.zero(out.near);
-  for (const [share, n] of rings) {
+  const water = { jets: [], bows: [] };
+  for (const [ring, [share, n]] of rings.entries()) {
     for (let i = 0; i < n; i++) {
       const [u, v] = [Math.cos(i / n * 2 * Math.PI) * reach * share, Math.sin(i / n * 2 * Math.PI) * reach * share];
       const y = f.ground(u, v) + .05;
       out.near.bar([u, y, v], [u, y + .012, v], .13, .13, 7, tint(stone, .45), 1);
-      if (site.state === 2) jet(out.far, u, y, v, site.high * (share ? .55 : .9), .05);
+      water.jets.push({ at: [u, y, v], high: site.high * (share ? .55 : .9), thick: .05, ring });
     }
     yield;
   }
+  if (moves(site) && site.state === 2) yield* give(site, out, { x: site.x, y: 0, z: site.z, yaw: site.yaw, water });
+  else if (site.state === 2) splash(out.far, water);
 }

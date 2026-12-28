@@ -8,7 +8,8 @@ import { SIGNS } from './format.js';
 const YELLOW = [.86, .68, .12];
 const RED = [.72, .12, .1];
 const BLUE = [.12, .28, .55];
-const LAMPS = [[.9, .12, .1], [.35, .28, .1], [.12, .3, .2], [.1, .3, .2]]; // red is lit: stop, turn left, go. The mesh does not change with time
+const LAMPS = [[.32, .08, .07], [.35, .28, .1], [.12, .3, .2], [.1, .3, .2]]; // dark: red, amber, arrow to the left, green
+const BRIGHT = [[.9, .12, .1], [.95, .66, .12], [.2, .85, .5], [.15, .85, .45]];
 const { PI, cos, sin } = Math;
 
 /** Flat disc or polygon that faces +z */
@@ -17,17 +18,26 @@ function plate(S, x, y, z, r, sides, turn, colour) {
   for (let i = 1; i + 1 < sides; i++) S.tri(at(0), at(i), at(i + 1), colour);
 }
 
-export function* signal(h) {
+const LENS = .15; // radius
+/** One lamp of a signal: red, amber, arrow to the left, green. lit: it shines */
+export function lamp(S, i, lit) {
+  if (lit) S.mark(0, .7);
+  plate(S, -.655 + i * .37, 3.5, lit ? .15 : .14, LENS, 8, PI / 8, lit ? BRIGHT[i] : LAMPS[i]);
+  S.mark();
+}
+
+/** changes: what draws the lit lamps where they change with time, else red is lit */
+export function* signal(h, changes = null) {
   const { far, near, drop } = h;
   const y = 3.3;
   far.bar([.6, -drop, 0], [.6, y + .55, 0], .075, .075, 7, STEEL, 1);
   far.box(-.1, y, .02, 1.5, .4, .2, DARK, { bottom: true });
-  LAMPS.forEach((colour, i) => {
-    far.mark(0, i ? 0 : .7);
-    plate(far, -.655 + i * .37, y + .2, .14, .15, 8, PI / 8, colour);
-    far.mark();
+  LAMPS.forEach((_, i) => {
+    lamp(far, i, false);
     near.bar([-.655 + i * .37, y + .3, .12], [-.655 + i * .37, y + .36, .3], .1, .1, 5, DARK);
   });
+  if (changes) yield* changes();
+  else lamp(far, 0, true);
   near.box(.6, .8, .1, .24, .4, .16, [.7, .71, .68], { bottom: true });
   h.solid(.6, 0, .15, y);
 }

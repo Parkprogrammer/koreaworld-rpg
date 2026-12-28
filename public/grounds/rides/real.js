@@ -1,4 +1,5 @@
 // The tiles of the rides, read once for both site modules (theme.js, skyline.js), and the sites of the things in them
+import { versionOf } from '../motion/claims.js';
 import { createStore } from '../store.js';
 import { TALL, unpack } from './format.js';
 import { stateOf } from './season.js';
@@ -21,7 +22,8 @@ export function listed(x, z, r, env, tall) {
   for (const thing of store.near(x, z, r)) {
     if (TALL.has(thing.kind) !== tall) continue;
     for (const s of thing.sites ||= sitesOf(thing)) {
-      s.version = s.state = stateOf(s, env);
+      s.state = stateOf(s, env);
+      s.version = versionOf(s, s.state);
       out.push(s);
     }
   }

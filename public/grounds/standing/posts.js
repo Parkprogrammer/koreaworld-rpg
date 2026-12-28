@@ -1,14 +1,31 @@
 // Things on posts at a road: the arm of a car park with its box and booth, the frame that keeps high vehicles out, and bollards.
 import { tint } from '../../nature/kit.js';
 import { strip } from '../barriers/lay.js';
+import { give, moves } from '../motion/claims.js';
 import { blockRect, level } from '../stand.js';
 import { CONCRETE, DARK, GLASS, GRANITE, INK, RED, STEEL, WHITE, WOOD, YELLOW, pick } from './colours.js';
 import { NOTE } from './format.js';
 
-const RAISED = 1.4; // radians
+export const RAISED = 1.4; // radians
 const STRIPES = 7;
 
-/** site.up: the arm stands up, always on a road of the game, else while somebody comes near (theme.js) */
+export const hingeOf = ({ high }) => [-.1, high, .2];
+
+/** The arm of a car park, lying or raised, and the leg that it rests on */
+export function beam(far, near, { wide, high }, t = 0) {
+  const long = wide + .15;
+  const [x, y, z] = hingeOf({ high });
+  const point = s => [x - s * Math.cos(t), y + s * Math.sin(t), z];
+  for (let i = 0; i < STRIPES; i++) {
+    const [a, b] = [i, i + 1].map(k => point(long * k / STRIPES));
+    const across = [Math.sin(t), Math.cos(t), 0];
+    strip(far, a, b, .05, across, i % 2 ? WHITE : RED);
+    strip(near, a, b, .03, [0, 0, 1], i % 2 ? WHITE : RED);
+  }
+  if (!t) near.bar([-long, .02, .2], [-long, high - .05, .2], .02, .02, 4, DARK);
+}
+
+/** site.up: the arm stands up, always on a road of the game, else while somebody comes near (theme.js). One that public/grounds/motion opens is left out */
 export function* arm(site, f, out) {
   const { wide, high, look, notes } = site;
   const x = wide / 2 + .35;
@@ -19,16 +36,10 @@ export function* arm(site, f, out) {
   near.box(0, .55, .16, .2, .28, .015, DARK, { bottom: true });
   f.solid(out, x, 0, .22, high + .1);
   yield;
-  const t = site.up ? RAISED : 0;
-  const long = wide + .15;
-  const point = s => [-.1 - s * Math.cos(t), high + s * Math.sin(t), .2];
-  for (let i = 0; i < STRIPES; i++) {
-    const [a, b] = [i, i + 1].map(k => point(long * k / STRIPES));
-    const across = [Math.sin(t), Math.cos(t), 0];
-    strip(far, a, b, .05, across, i % 2 ? WHITE : RED);
-    strip(near, a, b, .03, [0, 0, 1], i % 2 ? WHITE : RED);
-  }
-  if (!site.up) near.bar([-long, .02, .2], [-long, high - .05, .2], .02, .02, 4, DARK); // the leg it rests on
+  if (moves(site)) {
+    const [px, pz] = f.world(x, 0);
+    yield* give(site, out, { x: px, y: ground, z: pz, yaw: site.yaw });
+  } else beam(far, near, site, site.up ? RAISED : 0);
   if (!(notes & NOTE.booth)) return;
   yield;
   const [u, v] = [x + 1.9, -.9];

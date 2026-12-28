@@ -57,6 +57,7 @@ export const THEMES = [
   () => import('../grounds/rides/theme.js'), // rides, pools, luge tracks, sledge slopes
   () => import('../grounds/points/theme.js'), // benches, guideposts, boards, artworks, bins, racks, charging bays
   () => import('../grounds/points/lamps.js'), // lamps of parks, squares, paths and lanes
+  () => import('../grounds/motion/theme.js'), // what moves on the grounds: one more draw call near it
   () => import('../uses/theme.js'), // what one can do at all of these: one more draw call while something is done
 ];
 
