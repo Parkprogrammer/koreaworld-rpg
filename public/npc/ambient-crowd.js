@@ -1,3 +1,4 @@
+import { fullWalkerLimit, outerWalkerLimit } from './ambient-budget.js';
 // Far street crowd: hundreds of cheap pedestrians on the same pavement graph as the near citizens (npc.js chunk nets).
 // The near tier (npc.js active and crowd, about 50 people) keeps the detailed life: names, talk, plans, benches, shops.
 // This tier only walks, so it scales: typed arrays, no per person objects, one sort per frame, no allocation per frame.
@@ -1473,8 +1474,10 @@ export function createAmbientCrowd(o) {
     }
     HOW.waiting = HOW.tipsy = false; HOW.turn = HOW.fall = 0; HOW.bed = false; HOW.knock = HOW.act = null;
     for (let b = 0; b < TN; b++) {
-      const L = tlooks[b]; if (T.tfade[b] <= .02 || !T.tc[b] || !L) continue; const te = min(tk, T.tEnd[b]) - T.tt0[b], X = T.tAx[b] + T.tVx[b] * te, Y = T.tAy[b] + T.tVy[b] * te, Z = T.tAz[b] + T.tVz[b] * te, v = hypot(T.tVx[b], T.tVz[b]), sd = T.tseed[b];
-      sp.center.set(X, Y + .9, Z); HOW.seen = fr.intersectsSphere(sp); if (HOW.plain && !HOW.seen || gone(L, X, Y, Z)) continue; HOW.held = !!U && T.tfade[b] * solid > .5 && open(sd);
+      const L = tlooks[b]; if (T.tfade[b] <= .02 || !T.tc[b] || !L) continue; const te = min(tk, T.tEnd[b]) - T.tt0[b], X = T.tAx[b] + T.tVx[b] * te, Y = T.tAy[b] + T.tVy[b] * te, Z = T.tAz[b] + T.tVz[b] * te;
+      sp.center.set(X, Y + .9, Z); HOW.seen = fr.intersectsSphere(sp); if (HOW.plain && !HOW.seen || gone(L, X, Y, Z)) continue;
+      const v = hypot(T.tVx[b], T.tVz[b]), sd = T.tseed[b];
+      HOW.held = !!U && T.tfade[b] * solid > .5 && open(sd);
       const H = W.add(L, X, Y, Z, T.tyaw[b], v > 0 ? stepOf(T.tph[b], v * te, null, b) : T.tph[b], v > 0 && tk < T.tEnd[b] ? tRunning(b) ? GAIT.RUN : 1 : 0, tsty[b], T.tfade[b] * solid, HOW); if (H && HOW.seen) canopy(H, X, Z, T.tyaw[b], sd, false, -1);
     }
     // people another module moves (the skaters of props-ext/plaza-rink.js): scene.userData.moved() gives [{ arch, seed, x, y, z, yaw, ph, sty }]
@@ -1492,9 +1495,9 @@ export function createAmbientCrowd(o) {
     obFrame++;
     const t0 = performance.now();
     // the tail costs little CPU to walk but its bodies are full meshes to draw: held by the frame interval (a GPU bound machine
-    // draws fewer) and by the far crowd's own time (under about .8 ms with the full walkers)
+    // draws fewer) and by the far crowd's own time (the same CPU budget as the full walkers)
     { const now = performance.now(); if (lastW) { const iv = now - lastW; if (iv < 250) wv = wv * .97 + iv * .03; } lastW = now;
-      const f = globalThis.__koopTail; tcap = f != null ? min(TN, +f) : wv > 24 || ms > .85 ? max(0, tcap - 3) : wv < 19 && ms < .75 ? min(TN, tcap + 1) : tcap; E.tcap = tcap; }
+      const f = globalThis.__koopTail; tcap = f != null ? min(TN, +f) : outerWalkerLimit(tcap, TN, wv, ms); E.tcap = tcap; }
     // low spec on or off: start again with the other number of people
     if (!!E.low !== lowOn) { lowOn = !!E.low; capN = min(N, lowOn ? AMB.lowPeople : N); sim.clear(); }
     if (lowOn) { E.tcap = tcap = min(tcap, AMB.lowTail); E.capN = capN; }
@@ -1519,7 +1522,7 @@ export function createAmbientCrowd(o) {
   function spent(t0, E) {
     const tq = performance.now() - t0; ms = ms * .95 + tq * .05; spentT += tq;
     // hold the far crowd near .5 ms a frame: a slow machine draws fewer of them (never under 300, on a phone 160), a fast one up to the cap
-    capN = ms > .6 ? max(lowOn ? 160 : 300, capN - 1) : ms < .45 ? min(lowOn ? AMB.lowPeople : N, capN + 1) : capN; E.capN = capN;
+    capN = fullWalkerLimit(capN, lowOn ? min(N, AMB.lowPeople) : N, lowOn ? 160 : 300, ms); E.capN = capN;
   }
   function hide() {
     W?.hide();
