@@ -882,6 +882,7 @@ const owners = [
   [/^(\.github\/(?:actions|workflows)\/|scripts\/ci-tests\.mjs)/, ['ci-tests']],
   [/^(?:index\.html|src\/(?:main|startup|seoul-boot)\.js)/, ['startup']],
   [/^(?:src\/(?:ui|npc)\/.*\.css|src\/mobile-touch\.css|public\/(?:npc\/npc-ui|ui\/menu)\.js)/, ['citizen-drawer']],
+  [/^(?:(?:data|public)\/journey\/local-quiz\/|scripts\/local-quiz\/)/, ['local-quiz-places', 'local-quiz-place-review', 'local-quiz-practice', 'local-quiz-replay']],
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
