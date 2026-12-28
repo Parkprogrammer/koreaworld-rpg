@@ -198,4 +198,14 @@ assert.deepEqual(alternatives(crowded, busy, two).map(x => x.to), [14]);
 assert.deepEqual(alternatives(crowded, busy, { ...two, maxWalk: 99 }), []);
 assert.deepEqual(alternatives(crowded, busy, { ...two, transfers: 1 }), []);
 assert.deepEqual(alternatives(crowded, busy, { ...two, mode: 'coach' }), []);
+// Eight closer destinations miss the last change by one minute.
+// The ninth can be reached within the same origin scan.
+const interchange = makeDirectory([[0], [30000], [10000], [20000],
+  ...Array.from({ length: 9 }, (_, i) => [30001 + i])]);
+const lastRuns = prepare(interchange, [[line(0, 2, 0, 1), line(2, 3, 18, 1),
+  ...Array.from({ length: 9 }, (_, i) => line(3, 4 + i, i === 8 ? 36 : 35, 1))]]);
+for (const transfers of [2, 3]) {
+  const options = alternatives(interchange, lastRuns, { ...query, transfers });
+  assert.deepEqual(options.map(x => [x.to, x.journey.arrive]), [[12, 46]]);
+}
 console.log('[PASS] nearby timetable alternatives, Andong-Cheongsong, mode limits and search budget');

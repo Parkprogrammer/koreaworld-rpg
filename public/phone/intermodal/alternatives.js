@@ -1,5 +1,5 @@
 import { nextRun } from './service.js';
-import { search, CHANGE, walkMinutes } from './route.js';
+import { searchBatch, search, CHANGE, walkMinutes } from './route.js';
 
 const radius = 5000;
 const budget = 8;
@@ -207,8 +207,10 @@ export function alternatives(directory, graph, query) {
   const shortlist = pairs.length > budget && query.transfers !== 0
     ? connectedPairs(graph, query, origins, pairs) : pairs;
   const found = [];
-  for (const pair of shortlist.slice(0, budget)) {
-    const [journey] = search(graph, { ...query, from: pair.from, to: pair.to });
+  const grouped = (query.transfers ?? 2) > 1 && shortlist.length > 1
+    ? searchBatch(graph, query, shortlist, budget) : null;
+  for (const pair of grouped ? shortlist : shortlist.slice(0, budget)) {
+    const journey = grouped ? grouped.get(pair) : search(graph, { ...query, from: pair.from, to: pair.to })[0];
     if (journey) {
       const { from, to, fromMeters, toMeters } = pair;
       found.push({ from, to, fromMeters, toMeters, journey });

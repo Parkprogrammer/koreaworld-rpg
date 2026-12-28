@@ -101,7 +101,48 @@ function unpack(at, graph, weekday) {
 }
 
 // One round per vehicle. Allow eight minutes plus walking for changes.
-export function search(graph, { from, to, weekday, minute, mode = 'any', transfers = 2, maxWalk = 750 }) {
+export function search(graph, query) {
+  return scan(graph, query);
+}
+
+// A walk onto a destination cannot then be used as a transfer for
+// that same trip. Keep such destinations on their own search. For the
+// rest, one origin scan can answer several nearby terminal requests.
+export function searchBatch(graph, query, pairs, budget) {
+  const paths = graph.paths;
+  const { mode = 'any', maxWalk = 750 } = query;
+  const batches = new Map(), pending = [];
+  for (const pair of pairs) {
+    const { from, to } = pair;
+    if (mode === 'any' && maxWalk && paths[to].some(([, meters]) => meters <= maxWalk)) {
+      if (pending.length < budget) pending.push([pair]);
+      continue;
+    }
+    let batch = batches.get(from);
+    if (!batch) {
+      if (pending.length >= budget) continue;
+      batches.set(from, batch = []);
+      pending.push(batch);
+    }
+    batch.push(pair);
+  }
+  const trips = new Map();
+  for (const batch of pending) {
+    const { from, to } = batch[0];
+    const request = { ...query, from, to };
+    if (batch.length === 1) {
+      trips.set(batch[0], search(graph, request)[0]);
+    } else {
+      const targets = new Uint8Array(graph.n);
+      for (const pair of batch) targets[pair.to] = 1;
+      const journeys = scan(graph, request, targets, batch.length);
+      for (const pair of batch) trips.set(pair, journeys.get(pair.to));
+    }
+  }
+  return trips;
+}
+
+function scan(graph, { from, to, weekday, minute, mode = 'any', transfers = 2, maxWalk = 750 }, targets, targetCount) {
   const { n, offset, entries, paths, rows, rail } = graph;
   for (const [value, max] of [[from, n - 1], [to, n - 1], [weekday, 6], [minute, 1439], [transfers, 3], [maxWalk, 750]]) {
     if (!Number.isInteger(value) || value < 0 || value > max) throw RangeError('Invalid journey');
@@ -109,7 +150,11 @@ export function search(graph, { from, to, weekday, minute, mode = 'any', transfe
   if (!['any', 'rail', 'coach'].includes(mode)) throw RangeError('Invalid mode');
   if (from === to) return [];
   const limit = minute + 1440;
-  const best = new Float64Array(n).fill(Infinity), results = [];
+  // For multiple targets, use an extra cutoff slot. Until all targets
+  // have been reached, a later arrival can still improve another one.
+  const winners = targets && new Map();
+  const cutoff = targets ? n : to;
+  const best = new Float64Array(targets ? n + 1 : n).fill(Infinity), results = [];
   // A stop reached on foot cannot dominate a vehicle arrival that permits a new walk.
   const board = best.slice();
   let front = new Map([[from, { id: from, time: minute }]]);
@@ -120,7 +165,7 @@ export function search(graph, { from, to, weekday, minute, mode = 'any', transfe
       const kind = id >= rail ? 'rail' : 'coach';
       if (mode !== 'any' && kind !== mode) continue;
       const ready = at.time + (round ? CHANGE : 0);
-      if (ready >= best[to]) continue;
+      if (ready >= best[cutoff]) continue;
       for (let k = offset[id] * 2; k < offset[id + 1] * 2; k += 2) {
         const row = rows[entries[k]], j = entries[k + 1], { calls, base } = row;
         // With no more changes possible only the first downstream visit
@@ -128,23 +173,34 @@ export function search(graph, { from, to, weekday, minute, mode = 'any', transfe
         // so unrelated lines never need a departure lookup or a label.
         let first = j + 3;
         if (round === transfers) {
-          while (first < calls.length && base + calls[first] !== to) first += 3;
+          if (targets) {
+            while (first < calls.length && !targets[base + calls[first]]) first += 3;
+          } else {
+            while (first < calls.length && base + calls[first] !== to) first += 3;
+          }
           if (first === calls.length) continue;
         }
         const start = nextRun(row, weekday, ready - calls[j + 2], limit - calls[first + 1]);
         const depart = start + calls[j + 2];
-        if (depart >= best[to] || depart > limit) continue;
+        if (depart >= best[cutoff] || depart > limit) continue;
         for (let p = first; p < calls.length; p += 3) {
           const dest = base + calls[p], time = start + calls[p + 1];
-          if (time > limit || time >= best[to]) break;
-          if (time >= best[dest]) continue;
+          if (time > limit || time >= best[cutoff]) break;
+          if (time >= best[dest] || (targets && round === transfers && !targets[dest])) continue;
           best[dest] = time;
           const leg = ride(row, j, p, start, kind);
           landed.set(dest, { time, id: dest, parent: at, leg });
         }
       }
     }
-    if (landed.has(to)) results.push(unpack(landed.get(to), graph, weekday));
+    if (targets) {
+      for (const [id, label] of landed) if (targets[id]) winners.set(id, label);
+      if (winners.size === targetCount) {
+        let latest = 0;
+        for (const label of winners.values()) latest = Math.max(latest, label.time);
+        best[cutoff] = latest;
+      }
+    } else if (landed.has(to)) results.push(unpack(landed.get(to), graph, weekday));
     if (round === transfers) break;
     front = new Map();
     for (const [id, at] of landed) {
@@ -154,9 +210,9 @@ export function search(graph, { from, to, weekday, minute, mode = 'any', transfe
     }
     if (!maxWalk || mode !== 'any') continue;
     for (const [id, at] of landed) {
-      if (at.time >= best[to]) continue;
+      if (at.time >= best[cutoff]) continue;
       for (const [dest, meters] of paths[id]) {
-        if (dest === to || meters > maxWalk) continue;
+        if (dest === cutoff || meters > maxWalk) continue;
         const time = at.time + walkMinutes(meters);
         if (time >= board[dest]) continue;
         board[dest] = time;
@@ -164,6 +220,10 @@ export function search(graph, { from, to, weekday, minute, mode = 'any', transfe
         front.set(dest, { id: dest, time, parent: at, leg });
       }
     }
+  }
+  if (targets) {
+    for (const [id, label] of winners) winners.set(id, unpack(label, graph, weekday));
+    return winners;
   }
   return results.reverse();
 }
