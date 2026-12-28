@@ -484,14 +484,15 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     ce.innerHTML = `${esc(ct = `${w} (${fx(a, o)})`)}<button data-q=c>링크 복사</button>`;
     [nv.href, kk.href] = map.ext(a, o, w); if (q != null) inp.value = q; upd(); inp.focus();
   };
+  const goParking = async txt => {
+    const [lot] = await parkingFor(txt);
+    return lot ? go(lot, 'offline') : { ok: false };
+  };
   const teleportByInput = async txt => {
     if (!txt?.trim()) return { ok: false };
     const trail = arrivalRows(txt, 'a');
     if (trail) return go(trail[0], 'offline');
-    if (parkingQuery(txt)) {
-      const [lot] = await parkingFor(txt);
-      return lot ? go(lot, 'offline') : { ok: false };
-    }
+    if (parkingQuery(txt)) return goParking(txt);
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
     const points = civicQuery(txt) ? civicFor(txt) : null;
     init(); await Promise.all([jp, map.destinations?.(txt), nearReady(txt)]);
