@@ -1168,7 +1168,7 @@ The [view from the east](https://kkfonline.com/wp-content/uploads/2022/10/3595.j
 
 The lane and footprints follow OpenStreetMap. The May 2007 photograph records the valley. The 10 m Sentinel images indicate a band of red along four rows of buildings. The 93 outlines count buildings in the game map. Occupancy is unknown. Gables, white trim, vents, door hoods and stacks are interpretations based on other houses in the Hoeryong area, including Changhyo-ri. The photographs and satellite imagery were used for reference only.
 
-Contains modified Copernicus Sentinel data (2025–2026).
+Contains modified Copernicus Sentinel data (2025 and 2026).
 
 [창효리의 흰 기둥과 회색 기단](https://www.ccietv.com/uploadfile/2022/1116/20221116052815519.jpg), [맞배지붕 앞의 낮은 담](https://www.ccietv.com/uploadfile/2022/1116/20221116052853224.jpg)을 보고 격자 모양과 색을 정했다. 송학리의 담 위치는 추정했다. 게임 지도에서 도로가 가까운 열 곳은 비워 두고, 나머지 83곳은 현관 앞에 폭 2.34m의 출입구를 뒀다.
 
