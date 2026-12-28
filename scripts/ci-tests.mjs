@@ -78,7 +78,9 @@ const seconds = {
 const pipelineParts = ['high', 'still', 'top', 'first', 'cold'].flatMap(part => ['webgpu', 'webgl2'].map(mode => `webgpu-pipeline.mjs --${mode} --${part}`));
 const hookParts = ['usual', 'thin'].flatMap(part => ['target', 'gl'].map(mode => `webgpu-hooks.mjs --${mode} --${part}`)); // together they took over nine minutes on a busy runner
 const units = names => [...names].flatMap(n => n === 'webgpu-pipeline.mjs' ? pipelineParts : n === 'webgpu-hooks.mjs' ? hookParts : [n]);
-const cost = name => name.includes(' ') ? 95 : seconds[name.replace(/\.mjs$/, '')] ?? 1;
+// Busy train 52301988805: first frames took 209-247 s, top views 58-84 s.
+const partSeconds = { '--usual': 345, '--thin': 195, '--high': 200, '--still': 115, '--top': 70, '--first': 230, '--cold': 155 };
+const cost = name => name.includes(' ') ? partSeconds[name.split(' ').at(-1)] ?? 95 : seconds[name.replace(/\.mjs$/, '')] ?? 1;
 
 // Share the selected tests between runners. Frame budgets need an idle CPU and
 // stay together on the first one. The two taxi checks share one process.
@@ -502,6 +504,8 @@ const owners = [
   [/^(?:(?:public\/)?data\/road-furniture\/.+|public\/props-ext\/(?:road-furniture.*|stop-signs|height-bars|parking-entrances|sign-plates|speed-humps)\.js|scripts\/(?:bake-road-furniture|road-furniture\/.+)\.mjs|tests\/helpers\/furniture-world\.mjs)$/, ['road-furniture', 'road-furniture-live', 'road-furniture-seoul']],
   // Surveyed signals outside Seoul: the survey reading, the fit to the street graph, cars at the lights.
   [/^(?:public\/(?:data\/road-signs\/.+|props-ext\/(?:road-signs\/.+|route-shields|sign-plates)\.js)|scripts\/(?:bake-road-signs|lib\/road-signs\/.+)\.mjs)$/, ['road-signs-bake', 'road-signs-live']],
+  // Apartment block numbers and tower names outside Seoul stand on the regional building tiles.
+  [/^(?:public\/(?:data\/building-names\/.+|props-ext\/(?:building-names\/.+|sign-extras)\.js|korea\/m_-?\d+_-?\d+\.bin)|src\/(?:apt-numbers|apt-end-walls)\.js|scripts\/(?:bake-regional-names|lib\/building-names\/.+)\.mjs)$/, ['building-names-bake', 'building-names-live']],
   [/^(?:public\/(?:data\/junction-names\/.+|traffic-ext\/junction-names\/.+\.js)|scripts\/(?:bake-junction-names|build-intersections|lib\/(?:junction-names\/.+|junction-roman|bessel-tm|tm5186))\.mjs)$/, ['junction-names-bake', 'junction-names-live']],
   [/^(?:public\/(?:data\/regional-signals\/.+|traffic-ext\/(?:signal-survey\/.+|signal-plan|regional)\.js)|scripts\/(?:build-regional-signals|audit-regional-signals|lib\/regional-signals\/.+)\.mjs|tests\/helpers\/regional-city\.mjs|src\/traffic\/signals\.js)$/, ['regional-signals-bake', 'regional-signals-fit', 'regional-signals-drive']],
   // Turn restrictions outside Seoul: matched to the street graph these roads make, obeyed by its cars and the autopilot.
@@ -686,6 +690,8 @@ const owners = [
   [/^(?:public\/nature\/museom-ground\.js|scripts\/lib\/north-gyeongbuk\/museom\.mjs|public\/models\/heroes\/folk-yeongju-museom-village\.glb)$/, ['regional-museom', 'nature-details']],
   [/^public\/(?:app-ext\/korea-stream\.js|nature\/(?:museom|sosu)-ground\.js|data\/yeongju-[a-z]+\.bin)$/, ['regional-yeongju-ground']],
   [/^public\/app-ext\/korea-stream\.js$/, ['regional-ground-mask', 'regional-ped-ways']],
+  [/^public\/(?:app-ext\/korea-stream|nature\/uiam-lake)\.js$/, ['korea-uiam', 'uiam-bridge-joins']],
+  [/^public\/(?:structs\/road-paint\.js|paint\/4_-3\.bin)$/, ['uiam-bridge-joins']],
   [/^scripts\/bake-dem-patches\.mjs$/, ['regional-yeongju-ground', 'chogang', 'korea-dem-patches']],
   [/^(?:scripts\/lib\/r4-north\/yeongju-link\.mjs|public\/models\/heroes\/yeongju-station-link\.glb)$/, ['regional-yeongju-link', 'yeongju-lift']],
   [/^public\/places\/(?:yeongju-station|sites|shapes)\.js$/, ['yeongju-lift', 'places']],
@@ -752,7 +758,7 @@ const owners = [
   [/^public\/countryside\/hill\//, ['countryside-hill']],
   [/^public\/countryside\/roadside\//, ['countryside-roadside']],
   [/^(?:public\/(?:fivedays\/|data\/country\/fivedays(?:-pitches)?\.json)|data\/fivedays\/|scripts\/(?:bake-fivedays\.mjs|lib\/fivedays\/))/, ['fivedays-places', 'fivedays-plan', 'fivedays-stalls', 'fivedays-stream']],
-  [/^(?:public\/countryside\/harbour\/|public\/data\/country\/harbours\.json|scripts\/bake-country-harbours\.mjs)/, ['countryside-harbour']],
+  [/^(?:public\/countryside\/(?:harbour\/|compact\.js)|public\/data\/country\/harbours\.json|data\/sea\/fishing-shores\.json|scripts\/(?:bake-country-harbours\.mjs|lib\/country\/fishing-shores\.mjs|import_fishing_shores\.py)|tests\/fishing-shores\.py)/, ['countryside-harbour']],
   [/^public\/countryside\/(?:stream|field|hill|roadside|village|harbour)\//, ['countryside-stream']],
   [/^(?:public\/countryside\/(?:town|village)\/|public\/data\/country\/towns\.json|scripts\/(?:bake-country-towns\.mjs|lib\/country\/town-))/, ['countryside-town']],
   [/^(?:public\/countryside\/(?:cemetery\/|hill\/(?:frame|seasons)\.js|compact\.js)|public\/data\/country\/cemeteries\.json|public\/korea\/sg_[\d_-]+\.bin|scripts\/(?:bake-country-cemeteries\.mjs|paint-cemetery-ground\.mjs|lib\/country-stops\/))/, ['countryside-cemetery']],
@@ -893,6 +899,8 @@ const owners = [
   [/^(?:public\/(?:visit\/east\/|data\/ski\/|people\/gestures\.js)|scripts\/ski\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-ski']],
   [/^public\/(?:interact\/(?:rooms\/ski|room-kit|interiors|shop-(?:crew|floor|people)|till)\.js|visit\/east\/ski\/|people\/(?:goods|street)\.js|data\/(?:ski\/|city-interact\.json))/, ['ski-house']],       // the walk-in ski house of the resorts
   [/^(?:public\/visit\/east\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-para', 'visit-east-dive', 'visit-east-surf', 'visit-east-zip', 'visit-east-horse', 'visit-east-sail']],
+  [/^(?:scripts\/bake-east-relief\.mjs|public\/data\/arihills\.bin)$/, ['korea-dem-patches', 'visit-east-zip']],
+  [/^(?:scripts\/bake-east-relief\.mjs|public\/data\/yangbangsan\.bin)$/, ['korea-dem-patches', 'visit-east-para']],
   [/^(?:public\/(?:cableways\/|data\/cableways\/|sites\/namsan-cable-rules\.js|visit\/(?:rig\.js|places\.js|east\/(?:site|ride|sound|when)\.js))|scripts\/bake-rail-bikes\.mjs|tests\/helpers\/east-world\.mjs)/, ['cableways', 'rail-bikes']],
   [/^public\/(?:interact\/(?:bowl-(?:core|game)|city-interact)\.js|data\/city-interact\.json|ui\/things-to-do\.js)$/, ['bowl']],
   [/^(?:public\/(?:ui\/(?:things-to-do|menu)\.js|phone\/phone\.js|data\/phone\.json|quests\/quests\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
