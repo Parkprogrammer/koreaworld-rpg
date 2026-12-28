@@ -138,22 +138,22 @@ function centre(G, base) {
   block(G, x + 1.7, base, -1, 3.4, .06 - base, 2 * z + 4, [.11, .055, .035], DECK);
 }
 /** a walk from the first floor of the tower to the patrol boat */
-function link(put, y, yb) {
-  const G = kit(), [x0, z0] = put(CENTRE, -3.4, -13.4), [x1, z1] = put(BOAT, -2.6, -1.2), L = hypot(x1 - x0, z1 - z0), P = (k, w, h) => [x0 + (x1 - x0) * k + (z1 - z0) / L * w, y + (yb - y) * k + h, z0 + (z1 - z0) * k - (x1 - x0) / L * w];
+function link(put, y, yb, level) {
+  const G = kit(level), [x0, z0] = put(CENTRE, -3.4, -13.4), [x1, z1] = put(BOAT, -2.6, -1.2), L = hypot(x1 - x0, z1 - z0), P = (k, w, h) => [x0 + (x1 - x0) * k + (z1 - z0) / L * w, y + (yb - y) * k + h, z0 + (z1 - z0) * k - (x1 - x0) / L * w];
   poly(G, [P(0, -.7, 0), P(1, -.7, 0), P(1, .7, 0), P(0, .7, 0)], CONC, DECK, [0, 1, 0]); poly(G, [P(0, -.7, -.2), P(1, -.7, -.2), P(1, .7, -.2), P(0, .7, -.2)], DARK, DECK, [0, -1, 0]); for (const w of [-.7, .7]) { tube(G, [P(0, w, -.1), P(1, w, -.1)], .12, LINE); rail(G, [P(0, w, 0), P(1, w, 0)], 1.1, LINE, { step: 1.4 }); } return G;
 }
 
 /** Everything in world metres from `from`. h: { water, boat, centre, shore, low } heights of the water, the ground under the boat and the centre, the bank
- *  at the gangway, and the lowest ground round the centre. Answers { p, n, c, s, i, tris } */
-export function build(from, h) {
+ *  at the gangway, and the lowest ground round the centre. level 1: from afar, without rails and thin bars. Answers { p, n, c, s, i, tris } */
+export function build(from, h, level = 0) {
   const out = kit(), put = ({ at: [x, z], way: [fx, fz] }, a, b) => [x + a * fz + b * fx, z - a * fx + b * fz];
   const add = (G, w, y) => {
     const o = out.p.length / 3, [fx, fz] = w ? w.way : [0, 1], [x0, z0] = w ? w.at : [0, 0]; for (let k = 0; k < G.p.length; k += 3) { const a = G.p[k], b = G.p[k + 2], u = G.n[k], v = G.n[k + 2]; out.p.push(x0 + a * fz + b * fx - from[0], G.p[k + 1] + y, z0 - a * fx + b * fz - from[1]); out.n.push(u * fz + v * fx, G.n[k + 1], -u * fx + v * fz); }
     for (const v of G.c) out.c.push(v); for (const v of G.s) out.s.push(v); for (const v of G.i) out.i.push(v + o);
   };
-  const F = kit(); frigate(F); gangway(F, h.shore - h.water); add(F, FRIGATE, h.water);
-  const B = kit(), yb = h.boat + BOAT_UP; patrol(B, -BOAT_UP - (h.boat - h.boatLow)); add(B, BOAT, yb);
-  const C = kit(); centre(C, h.low - h.centre - .3); add(C, CENTRE, h.centre); add(link(put, h.centre + 5.4, yb + 2.1), null, 0);
+  const F = kit(level); frigate(F); gangway(F, h.shore - h.water); add(F, FRIGATE, h.water);
+  const B = kit(level), yb = h.boat + BOAT_UP; patrol(B, -BOAT_UP - (h.boat - h.boatLow)); add(B, BOAT, yb);
+  const C = kit(level); centre(C, h.low - h.centre - .3); add(C, CENTRE, h.centre); add(link(put, h.centre + 5.4, yb + 2.1, level), null, 0);
   return { ...out, tris: out.i.length / 3 };
 }
 

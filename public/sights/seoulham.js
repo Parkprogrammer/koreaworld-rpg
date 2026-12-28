@@ -16,9 +16,10 @@ export const openAt = (hour, day, month, date) => { const [a, b] = hours(day, mo
 export const fare = age => (!(+age >= 0) || age == null || age >= 19 ? 3000 : age >= 13 ? 2000 : age >= 6 ? 1000 : 0);
 
 const spot = ({ at: [x, z], way: [fx, fz] }, a, b) => [x + a * fz + b * fx, z - a * fx + b * fz];
+const FINE = 260; // metres within which rails and thin bars are drawn
 export function create(ctx) {
   const T = ctx.THREE, H = (x, z) => ctx.G().heightAt(x, z), foot = spot(FRIGATE, QUAY[1] + .8, QUAY[0]), ORG = CENTRE.at, bodies = [];
-  let mesh = null, mat = null, made = '', dead = false, paid = '', gate = null, open = null;
+  let run = null, fine = true, mesh = null, mat = null, made = '', dead = false, paid = '', gate = null, open = null;
   const now = () => { const d = new Date(Date.now() + 324e5); return [ctx.hour, d.getUTCDay(), d.getUTCMonth() + 1, d.getUTCDate()]; }, today = () => new Date(Date.now() + 324e5).toISOString().slice(0, 10);
   const age = () => ctx.G().npc?.life?.n?.age;
   /** heights of the ground they stand on. The first terrain is coarse: the ships are set again when finer ground has come */
@@ -26,10 +27,16 @@ export function create(ctx) {
     const B = [...STANDS, 6, -6].flatMap(z => [-1, 1].map(x => H(...spot(BOAT, x, z)))), C = []; for (const x of [-1, 0, 1]) for (const z of [-1, 0, 1]) C.push(H(...spot(CENTRE, x * HOUSE_AT.x, z * HOUSE_AT.z)));
     return { water: WATER, boat: max(...B), boatLow: min(...B), centre: max(...C.slice(6), ...[-13, -5, 3, 11].map(z => H(...spot(CENTRE, HOUSE_AT.x + 3.4, z)))), low: min(...C, H(...spot(CENTRE, -8, -14))), shore: max(WATER + .3, H(...foot)) };
   }
+  /** the ships without rails and thin bars first, then with all of them: the first run is drawn from afar and into the shadow map */
+  function both(g) {
+    const A = build(ORG, g, 1), B = build(ORG, g), o = A.p.length / 3, G = {}; for (const k of 'pncs') G[k] = A[k].concat(B[k]); G.i = A.i.concat(B.i.map(v => v + o));
+    const geo = boatGeo(T, G); run = { coarse: [0, A.i.length], full: [A.i.length, B.i.length] }; geo.setDrawRange(...run.full); return geo;
+  }
   function clear() { const r = solidsOf(); for (const b of bodies) r?.remove(b); bodies.length = 0; gate = null; if (mesh) { ctx.scene.remove(mesh); mesh.geometry.dispose(); mesh = null; } }
   function place() {
     const g = ground(), key = Object.values(g).map(v => v.toFixed(1)).join(); if (dead || key === made || !Object.values(g).every(Number.isFinite)) return; const reg = solidsOf(); if (!reg) return; clear(); made = key;
-    mat ||= boatMaterial(T); mesh = new T.Mesh(boatGeo(T, build(ORG, g)), mat); mesh.name = 'sight-seoulham'; mesh.position.set(ORG[0], 0, ORG[1]); mesh.castShadow = mesh.receiveShadow = true; mesh.updateMatrixWorld(); ctx.scene.add(mesh);
+    mat ||= boatMaterial(T); mesh = new T.Mesh(both(g), mat); mesh.name = 'sight-seoulham'; mesh.position.set(ORG[0], 0, ORG[1]); mesh.castShadow = mesh.receiveShadow = true; mesh.updateMatrixWorld(); ctx.scene.add(mesh);
+    { const geo = mesh.geometry; mesh.onBeforeShadow = () => geo.setDrawRange(...run.coarse); mesh.onAfterShadow = () => geo.setDrawRange(...(fine ? run.full : run.coarse)); mesh.onAfterShadow(); }
     const put = (parts, w, y, way = w.way, at = w.at) => { const b = reg.add(parts); reg.move(b, at[0], y, at[1], ...way); bodies.push(b); return b; }, S = frigateSolids(g.shore - WATER, false), [fx, fz] = FRIGATE.way;
     put(S.ship, FRIGATE, WATER); put(boatSolids(g.boat + BOAT_UP - g.boatLow), BOAT, g.boat + BOAT_UP); put(centreSolids(g.low - g.centre - 1), CENTRE, g.centre);
     // the gangway runs across the ship: ahead = to port
@@ -47,7 +54,9 @@ export function create(ctx) {
   return {
     animate: true,
     near(x, z, list) { const d = hypot(x - foot[0], z - foot[1]); if (allowed() || !ctx.foot || d > desk.r) return; desk.d = d; const won = fare(age()); desk.label = ctx.tr(open ? '서울함 관람 ({n}원)' : '서울함 관람 안내', { n: won.toLocaleString('en-US') }); desk.name = ctx.tr('서울함공원'); list.push(desk); },
-    tick() { if (mat) mat.userData.lit.value = litAt(ctx.G().env?.tod); },
+    tick() {
+      const P = ctx.G().st?.pos; if (P && mesh) { const d = hypot(P.x - ORG[0], P.z - ORG[1]); fine = d < (fine ? FINE + 20 : FINE); mesh.geometry.setDrawRange(...(fine ? run.full : run.coarse)); }
+      if (mat) mat.userData.lit.value = litAt(ctx.G().env?.tod); },
     poll() { open = openAt(...now()); place(); bar(); },
     dispose() { dead = true; clear(); mat?.dispose(); mat = null; },
   };

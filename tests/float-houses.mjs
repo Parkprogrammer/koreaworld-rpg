@@ -1,5 +1,5 @@
 // The floating buildings of the Han river: the data are current and the map blocks they replace are gone, every building stands in the water on its
-// pontoon and clear of the others, the shapes stay within their size and budget, one mesh is drawn round the player, walls stop people.
+// pontoon and clear of the others, the shapes stay within their size and budget, one mesh with the piers is drawn round the player, walls stop people.
 // Run: node tests/float-houses.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { hanGround } from '../scripts/lib/han-ground.mjs';
 import { createSolids } from '../public/traffic-ext/moving-solids.js';
 import { shape, STYLES } from '../public/hanriver/float-shapes.js';
-import { assemble, createFloatHouses, DECK_Y, REACH } from '../public/hanriver/float-houses.js';
+import { createFloatHouses, DECK_Y, house, screens } from '../public/hanriver/float-houses.js';
+import { createPack, NEAR, REACH } from '../public/hanriver/river-pack.js';
 
 const root = new URL('..', import.meta.url).pathname, run = f => execFileSync('node', [root + f, '--check'], { stdio: 'pipe' }), { hypot, abs, min, max } = Math;
 run('scripts/hide-float-buildings.mjs'); run('scripts/nature/river-floats.mjs');
@@ -29,11 +30,33 @@ houses.forEach((h, i) => {
 });
 assert.ok(tris < 20000, `${tris} triangles`);
 
-// in the game: one mesh, the stretch round the player
+// in the game: one mesh with the piers, filled with what is near the player
 const scene = new THREE.Scene(), solids = createSolids(); globalThis.__game = { streamer: { collider: { solids } } }; globalThis.fetch = async () => ({ json: async () => ({ houses }) });
-const m = createFloatHouses({ THREE, scene, assetUrl: p => p }); await new Promise(r => setTimeout(r, 50)); assert.equal(scene.children.length, 1); const mesh = m.mesh, total = assemble(houses).at.at(-1);
-const wave = houses.find(h => h[7] === 'wave'), P = { x: wave[0], y: 5, z: wave[1] - 100 }; m.update(.1, P, 'day'); assert.ok(mesh.visible); const { start, count } = mesh.geometry.drawRange; assert.ok(count > 0 && count < total && start > 0, 'only a stretch is drawn');
-const near = houses.filter(h => hypot(h[0] - P.x, h[1] - P.z) < REACH), s = mesh.geometry.boundingSphere; for (const h of near) assert.ok(hypot(h[0] - s.center.x, h[1] - s.center.z) + h[4] < s.radius, 'inside the sphere that is tested against the view');
-{ const p = { x: wave[0], y: DECK_Y, z: wave[1] }, x0 = p.x, z0 = p.z; assert.ok(solids.top(p.x, p.z, DECK_Y + 20) > DECK_Y + 10, 'the roof is solid'); const [, , ux, uz, , b] = wave; const q = { x: x0 - uz * (b + .1), y: DECK_Y, z: z0 + ux * (b + .1) }; const w = { x: q.x, z: q.z }; solids.push(q, .3, DECK_Y + .45, DECK_Y, {}); assert.ok(hypot(q.x - w.x, q.z - w.z) > .2, 'the wall pushes back'); }
-m.update(.1, { x: 0, y: 40, z: -9000 }, 'night'); assert.ok(!mesh.visible, 'nothing is drawn far from the river'); assert.equal(solids.top(wave[0], wave[1], DECK_Y + 20) > DECK_Y, false, 'the walls are taken away'); m.dispose(); assert.equal(scene.children.length, 0);
+const pack = createPack({ THREE, scene, material: new THREE.MeshBasicMaterial(), name: 'pack' }), m = createFloatHouses({ assetUrl: p => p, pack }); await new Promise(r => setTimeout(r, 50));
+const wave = houses.find(h => h[7] === 'wave'), P = { x: wave[0], y: 5, z: wave[1] - 60 }, step = P => { pack.update(P); m.update(.1, P); }; step(P); assert.equal(scene.children.length, 1);
+const near = houses.filter(h => hypot(h[0] - P.x, h[1] - P.z) < REACH), count = () => pack.mesh.geometry.index.count / 3, want = near.reduce((s, h) => s + house(h).G.i.length / 3, 0); assert.equal(count(), want); assert.ok(want < tris / 2, 'only a stretch is drawn');
+{ const g = pack.mesh.geometry; pack.mesh.onBeforeShadow(); const n = g.drawRange.count / 3; assert.ok(n > 500 && n < 3000, `${n} triangles in the shadow`); pack.mesh.onAfterShadow(); assert.equal(g.drawRange.count, Infinity); }
+assert.ok(pack.mesh.castShadow && pack.mesh.visible && [...pack.mesh.geometry.attributes.position.array].every(Number.isFinite)); { const n = pack.mesh.geometry.attributes.position.count; assert.ok(pack.mesh.geometry.index.array.every(i => i < n)); }
+// rails and the like come in from near, and a fill keeps them while the player only wavers at the edge
+{ const g = pack.mesh.geometry; pack.add({ x: P.x, z: P.z, reach: NEAR, G: house(wave).G }); step(P); const full = count(); assert.ok(full > want && pack.mesh.geometry !== g); step({ ...P, x: P.x + NEAR * 1.05 }); assert.ok(count() >= full * .9); step({ ...P, x: P.x + NEAR * 1.2 }); assert.ok(count() < full); step(P); }
+{ assert.ok(solids.top(wave[0], wave[1], DECK_Y + 20) > DECK_Y + 10, 'the roof is solid'); const [x, z, ux, uz, , b] = wave, q = { x: x - uz * (b + .1), y: DECK_Y, z: z + ux * (b + .1) }, w = { ...q }; solids.push(q, .3, DECK_Y + .45, DECK_Y, {}); assert.ok(hypot(q.x - w.x, q.z - w.z) > .2, 'the wall pushes back'); }
+step({ x: 0, y: 40, z: -9000 }); assert.ok(!pack.mesh.visible, 'nothing is drawn far from the river'); assert.equal(solids.top(wave[0], wave[1], DECK_Y + 20) > DECK_Y, false, 'the walls are taken away'); m.dispose(); pack.dispose(); assert.equal(scene.children.length, 0);
+// What a house hides (src/horizon.js, through collider.extra) lies behind closed walls: every level line of sight through the outline meets a drawn face
+{
+  let walls = 0, rays = 0; const open = [];
+  for (const row of houses) {
+    const { G, solids } = house(row), T = G.i, P = G.p;
+    for (const w of screens(row, solids)) {
+      walls++; const n = w.pts.length / 2; let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += w.pts[2 * i] / n; cz += w.pts[2 * i + 1] / n; }
+      for (let a = 0; a < 16; a++) for (const f of [0, .25, .5, .75, 1]) for (const q of [0, .6, -.6]) {
+        const s = Math.sin(a * Math.PI / 8 + .1), c = Math.cos(a * Math.PI / 8 + .1), i = a % n, x = cx + (w.pts[2 * i] - cx) * Math.abs(q), z = cz + (w.pts[2 * i + 1] - cz) * Math.abs(q), y = w.low + .25 + (w.top - w.low - .3) * f; /* the pontoon covers the lowest part */ let hit = false;
+        for (let k = 0; k < T.length && !hit; k += 3) { // the line through (x, y, z) along (s, 0, c), all the way
+          const v = [0, 1, 2].map(m => { const o = 3 * T[k + m], dx = P[o] - x, dz = P[o + 2] - z; return [dx * c - dz * s, P[o + 1] - y]; }), e = (A, B) => A[0] * B[1] - A[1] * B[0], g = [e(v[0], v[1]), e(v[1], v[2]), e(v[2], v[0])]; hit = g.every(m => m >= -1e-9) || g.every(m => m <= 1e-9);
+        }
+        rays++; if (!hit) open.push(`${row[7]} at ${row[0]}, ${row[1]}, ${(y - w.low).toFixed(1)} m`);
+      }
+    }
+  }
+  assert.ok(walls > 40, walls + ' closed rooms'); assert.deepEqual([...new Set(open)], [], `${open.length} of ${rays} lines of sight pass through a wall that hides`);
+}
 console.log(`[PASS] ${houses.length} floating buildings, ${Object.keys(STYLES).length} kinds, ${tris} triangles, ${floats.length} pontoons`);

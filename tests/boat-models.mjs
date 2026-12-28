@@ -47,5 +47,5 @@ console.log(`[PASS] boat models, triangles detailed/normal/far: ${out.join(', ')
 // every group of Han boats that han-water.js draws has its wake and sound (scene-movers.js) and is put away with the river (han-far.js)
 {
   const src = f => fs.readFileSync(new URL('../public/' + f, import.meta.url), 'utf8'), names = new Set(src('hanriver/han-water.js').match(/'hangang-(?:boats|cruiser)[\w-]*'/g)), movers = src('app-ext/scene-movers.js'), far = src('hanriver/han-far.js');
-  assert.ok(names.size >= 3); for (const n of names) { assert.ok(movers.includes(n + ':'), n + ' has no wake'); assert.ok(far.includes(n), n + ' stays when the river is put away'); }
+  assert.ok(names.size >= 2); for (const n of names) assert.ok(movers.includes(n + ':'), n + ' has no wake'); assert.ok(far.includes("'hangang-boats'"), 'the mesh of the boats is put away with the river');
 }

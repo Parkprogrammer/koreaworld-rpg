@@ -24,8 +24,9 @@ const pos = new THREE.Vector3(...spot(M.FRIGATE, M.QUAY[1] + .8, M.QUAY[0]).flat
 globalThis.__game = { streamer: { collider: { solids } }, st: { pos, mode: 'walk' } };
 const ctx = { THREE, scene, G: () => ({ heightAt: H, env: { tod: 'day' }, npc: { life: { n: { age: 30 } } } }), foot: true, hour: 12, tr: (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o?.[k]), say: s => said.push(s), cue() {}, keep() {}, xp() {}, save: () => store, async pay(n) { if (won < n) return false; won -= n; paid += n; return true; } };
 const real = Date.now; Date.now = () => Date.parse('2026-12-27T12:00:00+09:00'); // a Sunday
-const s = create(ctx), mesh = scene.children[0], tris = mesh.geometry.index.count / 3, size = new THREE.Box3().setFromObject(mesh);
-assert.equal(scene.children.length, 1, 'one draw'); assert.ok(tris < 18000, `${tris} triangles`); for (const v of mesh.geometry.attributes.position.array) assert.ok(Number.isFinite(v)); assert.ok(size.max.y > M.WATER + 24 && size.max.y < M.WATER + 29);
+const s = create(ctx), mesh = scene.children[0], tris = mesh.geometry.drawRange.count / 3, size = new THREE.Box3().setFromObject(mesh);
+assert.equal(scene.children.length, 1, 'one draw'); { mesh.onBeforeShadow(); const R = mesh.geometry.drawRange, n = R.count / 3; assert.ok(R.start === 0 && n > 3000 && n < 6000, `${n} triangles in the shadow map`); mesh.onAfterShadow(); assert.equal(R.count / 3, tris); } // rails cast no shadow and are not drawn from afar
+  assert.ok(tris < 18000, `${tris} triangles`); for (const v of mesh.geometry.attributes.position.array) assert.ok(Number.isFinite(v)); assert.ok(size.max.y > M.WATER + 24 && size.max.y < M.WATER + 29);
 const hull = [M.deckAt(49), M.deckAt(0), M.deckAt(-50)]; assert.ok(hull[0] > hull[1] && hull[1] > hull[2] && hull[2] > 3);
 // walk in steps of 0.1 m; answers where it ended
 const walk = pts => {

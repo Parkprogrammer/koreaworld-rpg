@@ -3,7 +3,7 @@
 // five; 40 x 10 m; a large glass building with horizontal lines, and a roof open to the public.
 // ESTIMATES: heights, colours, the grid of the glass, the terraces, the core with stairs and lift, and the place on the pontoon. No sign, logo or tenant.
 // Axes: x along the pier, z across it with +z = the river, y metres above the deck.
-import { kit, poly, block, PAINT, DECK, STEEL, LAMP, CABIN } from '../traffic-ext/boat-geometry.js';
+import { kit, poly, block as solid, PAINT, DECK, STEEL, LAMP, CABIN } from '../traffic-ext/boat-geometry.js';
 const { min, max, round } = Math;
 
 const LOW = /마곡|옥수|서울숲/, H1 = 4.2, H2 = 3.7, PLATE = 0.42, OUT = 1.3, CORE = 5.2, HEAD = 2.7;
@@ -23,7 +23,9 @@ export function houseSolids(h) {
 }
 const WHITE = [0.8, 0.81, 0.8], CONC = [0.55, 0.56, 0.56], FRAME = [0.1, 0.11, 0.12], GLASS = [0.06, 0.1, 0.12], WOOD = [0.33, 0.2, 0.11], RAILING = [0.3, 0.36, 0.38], ALU = [0.62, 0.65, 0.66];
 const tint = r => GLASS.map((v, i) => v * (0.7 + 1.3 * r) + [0.02, 0.03, 0.035][i]); // panes differ a little: blinds, light rooms, dark rooms
-export function buildHouse(h) {
+/** near: a second kit for the thin bars (mullions, rail posts, handles), which only show from near */
+export function buildHouse(h, near = null) {
+  const block = (G, ...o) => solid(near && (o[3] < 0.15) + (o[4] < 0.15) + (o[5] < 0.15) > 1 ? near : G, ...o);
   const G = kit(0), { a, w, z, floors, top } = h, z0 = z - w, z1 = z + w, x0 = -a + CORE, n = round((a - x0) / 2.1), step = (a - x0) / n, rand = i => { const v = Math.sin(i * 12.9898 + a * 78.233) * 43758.5453; return v - Math.floor(v); };
   const face = (P, col, m, out) => poly(G, P, col, m, out);
   for (let f = 0; f < floors; f++) {

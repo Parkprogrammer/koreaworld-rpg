@@ -6,17 +6,21 @@
 // 한강공원 야외수영장: public/data/hangang-pools.json (scripts/build-hangang-pools.mjs, OSM 수영장 면, 데크 높이는 둘레 지형), 물면과 테두리. 물 색,테두리 폭은 추정.
 // Draw call: 선착장 1, 한강버스 2(가까운 배, 먼 배), 유람선 1 (인스턴스)과 가까울 때 유리 1, 한강버스 객실 1과 유리 1(60 m 안), 선착장 발판과 차단봉 1(170 m 안), 수영장 물 1, 수영장 테두리 1, 지역 항구 어선 3, 여객선 3(port-boats.js, 디테일형, 일반형, 원거리형, 보일 때만), 농기계 1(traffic-ext/farm-vehicles.js, 농촌에서만), 항만 야드 장비 1과 컨테이너 더미 1(traffic-ext/harbour-yards.js, 야드 2 km 안에서만), 주유소 앞마당 1(traffic-ext/fuel-stations.js, 지방 주유소 근처에서만), OSM 주유소 더,전기차 충전 칸 1(같은 파일 createOsmFuelStations, 근처에서만), 차도선 1과 차 1(traffic-ext/ferries.js, 항로 3.5 km 안에서만), 한강 호안 1과 물억새 1, 버드나무 1(banks.js, 물가 760 m 안에서만, 식물은 자연형 호안에서만)
 import { riverBus, riverCruiser } from '../traffic-ext/boat-models.js';
-import { boatGeo, boatMaterial, fineOn, litAt } from '../traffic-ext/boat-geometry.js';
+import { boatGeo, boatMaterial, fineOn, kit, litAt } from '../traffic-ext/boat-geometry.js';
 import { SHAPES, solidsOf } from '../traffic-ext/moving-solids.js';
 import { wear } from '../traffic-ext/vehicle-wear.js';
 import { addKit, buildHouse, pierHouse } from './pier-houses.js';
+import { createPack, NEAR, REACH } from './river-pack.js';
+import { createFleetMesh } from './fleet-mesh.js';
 import { buildPlatforms, placed, platforms } from './bus-platforms.js';
 import { berth, boatAt, createFleet, KIND, links, routes, STEEP } from './boat-routes.js';
 const { hypot, sin, atan2, min, max } = Math;
 
 export function createHanWater({ THREE, scene, assetUrl }) {
-  const api = { piers: [], boats: [], update(dt, P, tod) { hanUpdate(dt, P, tod); for (const x of extra) x.update(dt, P, tod); }, dispose() { hanDispose(); disposed = true; for (const x of extra) x.dispose(); } };
+  const api = { piers: [], boats: [], update(dt, P, tod) { pack.update(P); pierMat.userData.lit.value = litAt(tod); hanUpdate(dt, P, tod); for (const x of extra) x.update(dt, P, tod); }, dispose() { hanDispose(); disposed = true; pack.dispose(); pierMat.dispose(); for (const x of extra) x.dispose(); } };
   let disposed = false, hanUpdate = () => {}, hanDispose = () => {};
+  // the piers and the floating buildings share one mesh (./river-pack.js)
+  const pierMat = boatMaterial(THREE); pierMat.side = THREE.DoubleSide; const pack = createPack({ THREE, scene, material: pierMat, name: 'hangang-piers', shade: () => fineOn(scene) });
   const extra = [];
   api.below = () => { for (const x of extra) x.below?.(); };
   // 거리에서 먼 한강 물, 다리, 선착장, 배 숨기기(public/hanriver/han-far.js, Draw call 절약)와 지역 항구 어선,여객선(public/hanriver/port-boats.js): 같은 갱신 고리를 쓴다(번들 밖, src/main.js가 R.hw.update를 부른다)
@@ -28,7 +32,7 @@ export function createHanWater({ THREE, scene, assetUrl }) {
   // 물에 뜬 건물(./float-houses.js: 수상 식당, 마리나, 구조대, 유람선 터미널)도 같은 고리
   // 석촌호수 매직아일랜드의 움직이는 놀이기구(public/rides)도 같은 고리
   for (const [u, f] of [['./han-far.js', 'createHanFar'], ['./port-boats.js', 'createPortBoats'], ['../traffic-ext/farm-vehicles.js', 'createFarmVehicles'], ['../traffic-ext/fuel-stations.js', 'createFuelStations'], ['../traffic-ext/fuel-stations.js', 'createOsmFuelStations'], ['../traffic-ext/harbour-yards.js', 'createHarbourYards'], ['../traffic-ext/ferries.js', 'createFerries'], ['./banks.js', 'createHanBanks'], ['./float-houses.js', 'createFloatHouses'], ['../traffic-ext/cruise-ship.js', 'createCruiseShip'], ['../rides/index.js', 'createRides']])
-    import(u).then(m => { if (!disposed) extra.push(m[f]({ THREE, scene, assetUrl })); }).catch(e => console.warn('[han-water]', u, e));
+    import(u).then(m => { if (!disposed) extra.push(m[f]({ THREE, scene, assetUrl, pack })); }).catch(e => console.warn('[han-water]', u, e));
   if (globalThis.__game) globalThis.__game.hanWater = api;
   Promise.all([fetch(assetUrl('data/hangang-water.json')), fetch(assetUrl('data/hangang-lanes.json'))].map(q => q.then(r => r.json()))).then(([d, nav]) => { if (!disposed) build(d, nav); }).catch(e => console.warn('[han-water]', e));
   fetch(assetUrl('data/hangang-pools.json')).then(r => r.json()).then(d => { if (!disposed) buildPools(d.pools); }).catch(e => console.warn('[han-water] pools', e));
@@ -56,10 +60,10 @@ export function createHanWater({ THREE, scene, assetUrl }) {
   };
   function buildPools(pools) {
     if (!pools?.length) return;
-    const W = { p: [], i: [] }, R = mk(), rim = lin(0xd9dcd6), rimSide = lin(0xa9aca6), tile = lin(0x5fb7d4);
+    const W = { p: [], i: [] }, rim = lin(0xd9dcd6), rimSide = lin(0xa9aca6), tile = lin(0x5fb7d4);
     for (const { p, y } of pools) {
       // 물면: 데크보다 0.06 m 위(지형 위에 얹음), 테두리: 바깥으로 0.8 m, 0.2 m 높이
-      const o = W.p.length / 3, P = p.map(([x, z]) => [x, z]);
+      const R = mk(), o = W.p.length / 3, P = p.map(([x, z]) => [x, z]);
       for (const [x, z] of P) W.p.push(x, y + 0.06, z);
       for (const t of earcut(P)) W.i.push(o + t);
       let a2 = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) a2 += P[j][0] * P[i][1] - P[i][0] * P[j][1];
@@ -72,17 +76,17 @@ export function createHanWater({ THREE, scene, assetUrl }) {
         quad(R, [A[0], y0 - 0.6, A[1]], [A[0], y1, A[1]], [B[0], y1, B[1]], [B[0], y0 - 0.6, B[1]], tile);
         quad(R, [A[0] + nx, y1, A[1] + nz], [A[0] + nx, y0 - 0.3, A[1] + nz], [B[0] + nx, y0 - 0.3, B[1] + nz], [B[0] + nx, y1, B[1] + nz], rimSide);
       }
+      pack.add({ x: P[0][0], z: P[0][1], reach: 1500, G: { ...R, s: R.p.flatMap((_, k) => k % 3 ? [] : [.85, 0]) } }); // the rims go with the piers, no draw of their own
     }
     const wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.Float32BufferAttribute(W.p, 3));
     wg.setAttribute('normal', new THREE.Float32BufferAttribute(W.p.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
     wg.setIndex(W.i); wg.computeBoundingSphere();
     const wMat = new THREE.MeshStandardMaterial({ color: 0x2fa6d8, roughness: 0.08, metalness: 0.1, emissive: 0x0a3550, emissiveIntensity: 0.35, side: THREE.DoubleSide });
-    const rMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
-    const wm = new THREE.Mesh(wg, wMat), rm = new THREE.Mesh(geo(R), rMat);
-    wm.name = 'hangang-pools-water'; rm.name = 'hangang-pools-rim';
-    for (const m of [wm, rm]) { scene.add(m); poolParts.push(m); }
-    api.pools = { count: pools.length, water: wm, rim: rm };
+    const wm = new THREE.Mesh(wg, wMat);
+    wm.name = 'hangang-pools-water';
+    scene.add(wm); poolParts.push(wm);
+    api.pools = { count: pools.length, water: wm };
   }
 
   // 정점색 지오메트리 모음
@@ -104,6 +108,7 @@ export function createHanWater({ THREE, scene, assetUrl }) {
   // 두 점 사이 막대 (상자 단면 w x h)
   let axis = [1, 0]; // 곧게 선 막대의 단면 방향 (선착장 축)
   const bar = (G, A, B, w, h, col) => {
+    if (G.near && max(w, h) <= .1) G = G.near; // rails: seen from near only
     const dx = B[0] - A[0], dz = B[2] - A[2], L = hypot(dx, dz);
     if (L < 1e-6) { obox(G, A[0], A[2], axis[0], axis[1], w / 2, h / 2, A[1], B[1], col); return; }
     const ux = dx / L, uz = dz / L;
@@ -114,20 +119,14 @@ export function createHanWater({ THREE, scene, assetUrl }) {
     quad(G, v(A, 1, 1), v(A, 1, -1), v(B, 1, -1), v(B, 1, 1), col);
     quad(G, v(A, -1, -1), v(A, -1, 1), v(B, -1, 1), v(B, -1, -1), col);
   };
-  const geo = G => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(G.n, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(G.c, 3));
-    g.setIndex(G.i); g.computeBoundingSphere(); return g;
-  };
   const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 
   function build(d, nav) {
     const WY = d.waterY || 3.55, top = WY + 0.75;
     const DECK = lin(0xb9b4a8), SIDE = lin(0x2d3b4c), RAIL = lin(0xdfe3e6), PILE = lin(0x3c4148), BAND = lin(0xe0b72a), RUB = lin(0x1d2329), GW = lin(0x8c9298);
-    const G = { ...mk(), s: [] }, R = routes(d, nav), moor = R.cruise && boatAt(R.cruise, 0, {}), door = SHAPES.riverCruiser.doors[0]; // 유람선은 늘 같은 자리, 같은 방향으로 댄다
+    const R = routes(d, nav), moor = R.cruise && boatAt(R.cruise, 0, {}), door = SHAPES.riverCruiser.doors[0]; // 유람선은 늘 같은 자리, 같은 방향으로 댄다
     for (const [no, p] of d.piers.entries()) {
+      const G = { ...mk(), s: [], near: { ...mk(), s: [] } };
       const [cx, cz] = p.c, [ux, uz] = p.u, a = p.hl + 2.5, b = p.hw + 2.5;
       axis = p.u;
       obox(G, cx, cz, ux, uz, a, b, WY - 0.6, top, DECK, SIDE);              // 부잔교
@@ -154,7 +153,7 @@ export function createHanWater({ THREE, scene, assetUrl }) {
       // 유람선 문 앞 [s, t]: 강 쪽 난간을 문보다 0.6 m 넓게 비운다. 발판과 안내판은 다른 모듈이 api.piers[i].gate를 보고 놓는다
       const riverT = p.shore ? -Math.sign(-(p.shore[0] - cx) * uz + (p.shore[1] - cz) * ux || 1) : 1;
       const gate = moor && moor.pier === no ? { s: door.z * Math.sign(Math.cos(moor.h) * ux + Math.sin(moor.h) * uz), t: riverT * b, w: door.w + 0.6 } : null;
-      const decks = p.kind === 'bus' ? platforms(p, no, R.bus, riverT) : null; if (decks) addKit(G, p, buildPlatforms(decks), riverT, top); // 승선대: 한강버스 문 앞
+      const decks = p.kind === 'bus' ? platforms(p, no, R.bus, riverT) : null; if (decks) addKit(G.near, p, buildPlatforms(decks), riverT, top); // 승선대: 한강버스 문 앞
       const gaps = [...(gate ? [gate] : []), ...(decks || []).flatMap(o => o.doors.map(x => ({ s: x * riverT, t: riverT * b, w: 2.1 })))];
       // 난간: 둘레 2 m 간격 기둥 + 손잡이, 연결 다리 자리 3 m와 유람선 문 앞은 비움
       const ring = [[-a, -b], [a, -b], [a, b], [-a, b]];
@@ -171,7 +170,7 @@ export function createHanWater({ THREE, scene, assetUrl }) {
           prev = { B1, cut };
         }
       }
-      const house = pierHouse(p, b); if (house) addKit(G, p, buildHouse(house), riverT, top);
+      const house = pierHouse(p, b); if (house) { const thin = kit(0); addKit(G, p, buildHouse(house, thin), riverT, top); addKit(G.near, p, thin, riverT, top); }
       // 계류 말뚝: 강 쪽 두 귀퉁이와 강 쪽 가운데
       for (const s of p.kind === 'cruise' ? [-a + 1.2, a - 1.2] : [-a + 1.2, 0, a - 1.2]) { // 유람선 자리는 배가 닿는 가운데를 비운다
         const Q = P(s, riverT * (b + 0.9), 0);
@@ -179,26 +178,18 @@ export function createHanWater({ THREE, scene, assetUrl }) {
         bar(G, [Q[0], top + 2.6, Q[2]], [Q[0], top + 3.25, Q[2]], 0.8, 0.8, BAND);
       }
       { const q = berth(p, KIND[p.kind].half).at; api.piers.push({ name: p.name, kind: p.kind, x: cx, z: cz, dock: [q[0], WY, q[1]], yaw: atan2(-uz, ux), top, hl: a, hw: b, side: riverT, house, ux, uz, gaps, decks: decks && placed(decks, p, riverT), platforms: decks, gate: gate && { ...gate, at: P(gate.s, gate.t, top) } }); }
+      for (const [q, reach] of [[G, REACH], [G.near, NEAR]]) { while (q.s.length < q.p.length / 3 * 2) q.s.push(0.85, 0); pack.add({ x: cx, z: cz, reach, G: q }); }
     }
-    while (G.s.length < G.p.length / 3 * 2) G.s.push(0.85, 0);
-    const pierMat = boatMaterial(THREE); pierMat.side = THREE.DoubleSide;
-    const pierMesh = new THREE.Mesh(boatGeo(THREE, G), pierMat); pierMesh.name = 'hangang-piers';
-    scene.add(pierMesh);
-
     // ── 배 (로컬 +x = 앞, y = 0 수면): 모양은 ../traffic-ext/boat-models.js의 한강버스(쌍동선)와 유람선(홀 두 층과 옥상 갑판) ──
     // 뱃길과 시간표는 ./boat-routes.js(부잔교에 나란히 대고, 옆으로 떨어져 나와, 교각 사이로 지난다), 뱃길 자료는 data/hangang-lanes.json
     const NB = R.bus ? R.bus.boats.length : 0, fleet = NB ? createFleet(R.bus) : null, NC = R.cruise ? 2 : 0, N = NB + NC;
     if (!N) return;
-    // 종류마다 인스턴스 하나. 가장 가까운 배가 BOAT_NEAR m 안이면 일반형, 아니면 난간과 비품을 뺀 같은 배로 바꿔 그린다.
-    // 화질이 중간 이상이고 BOAT_FINE m 안이면 디테일형(../traffic-ext/boat-details.js, 처음 필요할 때 받는다. 받는 동안은 일반형)
+    // 배는 모두 메시 하나로 그린다(./fleet-mesh.js). 배마다 거리에 맞는 모양을 고른다: BOAT_MID m 안이면 일반형, BOAT_NEAR m 안이면 둥근 부분의 면만 줄인 같은 배, 더 멀면 난간과 비품을 뺀 배.
+    // 화질이 중간 이상이면 BOAT_FINE m 안에서 가장 가까운 한 척은 디테일형(객실이 보이는 배가 있으면 그 배만)(../traffic-ext/boat-details.js, 처음 필요할 때 받는다. 받는 동안은 일반형)
     let details = null, asked = false;
-    const BOAT_NEAR = 400, BOAT_FINE = 200, HIDE = 5200, boatMat = boatMaterial(THREE), kinds = [[riverBus, NB, 'hangang-boats'], [riverCruiser, NC, 'hangang-cruiser']].map(([make, n, name]) => {
-      const lods = [null, null, null], lod = l => (lods[l] ||= boatGeo(THREE, l === 2 ? details[name === 'hangang-boats' ? 'riverBus' : 'riverCruiser']() : make(l), true)), m = new THREE.InstancedMesh(n ? lod(1) : new THREE.BufferGeometry(), boatMat, max(1, n));
-      m.name = name; m.count = n; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (n) scene.add(m);
-      return { m, n, lod, lods, d: 1e9 };
-    });
-    // 한강버스는 여러 척이라 먼 배는 간단한 모양으로 따로 그린다
-    const farBus = NB ? new THREE.InstancedMesh(kinds[0].lod(1), boatMat, NB) : null; if (farBus) { farBus.name = 'hangang-boats-far'; farBus.count = 0; farBus.visible = false; farBus.frustumCulled = false; farBus.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(farBus); }
+    const BOAT_NEAR = 280, BOAT_MID = 80, BOAT_FINE = 45, CABIN = 200, HIDE = 5200, boatMat = boatMaterial(THREE), fleetMesh = createFleetMesh({ THREE, scene, name: 'hangang-boats', count: N,
+      shape: (i, l) => (i < NB ? 'b' : 'c') + l, make: (i, l) => (l === 2 ? details[i < NB ? 'riverBus' : 'riverCruiser']() : (i < NB ? riverBus : riverCruiser)(l)) });
+    const kinds = [{ n: NB, d: 1e9 }, { n: NC, d: 1e9 }], groups = [['hangang-boats', NB], ['hangang-cruiser', NC]].filter(g => g[1]).map(([name, n]) => ({ name, count: 0, instanceMatrix: { array: new Float32Array(16 * n) } })); // where they are, for wakes and sounds (scene-movers.js)
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
     // 부딪히고 올라설 수 있는 선체(traffic-ext/moving-solids.js)
     const solids = solidsOf(), bodies = solids ? Array.from({ length: N }, (_, i) => solids.add(SHAPES[i < NB ? 'riverBus' : 'riverCruiser'], i < NB ? 'riverBus' : 'riverCruiser', 'han-' + i)) : [];
@@ -222,24 +213,28 @@ export function createHanWater({ THREE, scene, assetUrl }) {
       const hi = kinds.some(k => k.n && k.d < BOAT_FINE) && fineOn(scene);
       if (hi && !asked) { asked = true; import('../traffic-ext/boat-details.js').then(m => { details = m; }).catch(e => console.warn('[han-water]', e)); }
       // 가까운 유람선은 방과 계단이 있는 배로 그린다(./cruiser-aboard.js, 처음 가까이 갈 때 받는다)
-      if (solids && NC && !asked2 && kinds[1].d < BOAT_FINE) { asked2 = true; import('./cruiser-aboard.js').then(m => { if (!disposed) aboard = m.createAboard({ THREE, scene, solids, coarse: SHAPES.riverCruiser, material: boatMat }); }).catch(e => console.warn('[han-water]', e)); }
+      if (solids && NC && !asked2 && kinds[1].d < CABIN) { asked2 = true; import('./cruiser-aboard.js').then(m => { if (!disposed) aboard = m.createAboard({ THREE, scene, solids, coarse: SHAPES.riverCruiser, material: boatMat }); }).catch(e => console.warn('[han-water]', e)); }
       // 한강버스: 가까운 배의 객실과 선착장의 발판, 차단봉(./bus-aboard.js)
-      if (solids && NB && !asked3 && P && (kinds[0].d < BOAT_FINE || api.piers.some(p => p.decks && hypot(p.x - P.x, p.z - P.z) < 220))) { asked3 = true; import('./bus-aboard.js').then(m => { if (disposed) return; doorsOf = m.doorsOf; busOn = m.createAboard({ THREE, scene, solids, coarse: SHAPES.riverBus, material: boatMat, kind: m.kindOf(api.piers) }); api.boarding = boarding = m.createBoarding({ THREE, scene, solids, piers: api.piers, S: busStates }); }).catch(e => console.warn('[han-water]', e)); }
+      if (solids && NB && !asked3 && P && (kinds[0].d < CABIN || api.piers.some(p => p.decks && hypot(p.x - P.x, p.z - P.z) < 220))) { asked3 = true; import('./bus-aboard.js').then(m => { if (disposed) return; doorsOf = m.doorsOf; busOn = m.createAboard({ THREE, scene, solids, coarse: SHAPES.riverBus, material: boatMat, kind: m.kindOf(api.piers) }); api.boarding = boarding = m.createBoarding({ THREE, scene, solids, piers: api.piers, S: busStates }); }).catch(e => console.warn('[han-water]', e)); }
       doorsOf?.(busStates, busOn.on); const ownBus = busOn && (!hi || details) ? busOn.update(buses, P, hi ? open => details.riverBus(open) : undefined) : -1; boarding?.update(dt, P, busOn.on);
       const own = aboard && (!hi || details) ? aboard.update(cruisers, P, hi ? open => details.riverCruiser(open) : undefined) : -1;
-      kinds.forEach((k, q) => { let n = 0, f = 0; for (let j = 0; j < k.n; j++) { const s = states[q ? NB + j : j]; if (j === (q ? own : ownBus) || s.d > HIDE && !(P?.y > 200)) continue; Q.setFromAxisAngle(Y, s.yaw); V.set(s.x, s.y, s.z); M.compose(V, Q, Sc); if (!q && s.d >= BOAT_NEAR) farBus.setMatrixAt(f++, M); else k.m.setMatrixAt(n++, M); } k.m.count = n; if (!q && farBus) { farBus.count = f; farBus.visible = f > 0; farBus.instanceMatrix.needsUpdate = true; k.m.visible = n > 0; } });
-      if (own >= 0) kinds[1].d = states[NB + 1 - own]?.d ?? 1e9;
-      for (const k of kinds) if (k.n) { k.m.geometry = k.lod(hi && details && k.d < BOAT_FINE ? 2 : k.d < BOAT_NEAR ? 0 : 1); k.m.instanceMatrix.needsUpdate = true; }
-      boatMat.userData.lit.value = pierMat.userData.lit.value = litAt(tod);
+      for (const g of groups) g.count = 0;
+      let best = -1; if (hi && details && ownBus < 0 && !(own >= 0)) for (let i = 0; i < N; i++) if (i !== (i < NB ? ownBus : NB + own) && states[i].d < (best < 0 ? BOAT_FINE : states[best].d)) best = i;
+      for (let i = 0; i < N; i++) {
+        const s = states[i], bus = i < NB, gone = i === (bus ? ownBus : NB + own) && (bus ? ownBus : own) >= 0 || s.d > HIDE && !(P?.y > 200);
+        fleetMesh.set(i, gone ? -1 : i === best ? 2 : s.d < BOAT_MID ? 0 : s.d < BOAT_NEAR ? 3 : 1, s.x, s.y, s.z, s.yaw); if (gone) continue;
+        const g = groups[bus ? 0 : groups.length - 1]; Q.setFromAxisAngle(Y, s.yaw); V.set(s.x, s.y, s.z); M.compose(V, Q, Sc).toArray(g.instanceMatrix.array, 16 * g.count++);
+      }
+      fleetMesh.update(litAt(tod));
+      boatMat.userData.lit.value = litAt(tod);
     };
     // time(): 한강버스 시간표의 지금 시각(하루의 초).  state(i): 배 i의 { kind, x, z, yaw, pier: 서 있는 api.piers 번호 또는 -1, left: 떠나기까지 초 }
-    api.boats = { count: N, mesh: kinds[0].m, meshes: [...kinds.filter(k => k.n).map(k => k.m), ...(farBus ? [farBus] : [])], at: i => [states[i].x, states[i].y ?? WY, states[i].z], state: i => states[i], routes: R, time: () => fleet?.time(t0), get aboard() { return aboard; }, get bus() { return busOn; } };
+    api.boats = { count: N, mesh: fleetMesh.mesh, meshes: [fleetMesh.mesh], groups, at: i => [states[i].x, states[i].y ?? WY, states[i].z], state: i => states[i], routes: R, time: () => fleet?.time(t0), get aboard() { return aboard; }, get bus() { return busOn; } };
     hanDispose = () => {
       disposed = true; aboard?.dispose(); busOn?.dispose(); boarding?.dispose(); for (const b of bodies) solids.remove(b);
-      for (const m of [pierMesh, ...kinds.map(k => k.m), ...(farBus ? [farBus] : []), ...poolParts]) { scene.remove(m); m.geometry.dispose(); }
+      fleetMesh.dispose(); for (const m of poolParts) { scene.remove(m); m.geometry.dispose(); }
       poolParts.forEach(m => m.material.dispose());
-      kinds.forEach(k => k.lods.forEach(g => g?.dispose()));
-      [pierMat, boatMat].forEach(m => m.dispose());
+      boatMat.dispose();
     };
   }
   return api;
