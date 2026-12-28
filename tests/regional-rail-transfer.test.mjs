@@ -14,8 +14,8 @@ const file = ([, x, z]) => x + '_' + z;
 test('every inbound call exactly mirrors a forward trip and preserves both timetable clocks', () => {
   assert.ok(read('inbound/stations').length <= 12288);
   assert.equal(names.length, 264);
-  assert.equal(readdirSync(new URL('rail-inbound/', dir)).length, names.length + 1);
-  const groups = stationGroups(names, names[0]);
+  assert.equal(readdirSync(new URL('rail-inbound/', dir)).length, 2 * names.length + 1);
+  const groups = stationGroups(names, names[0], 0);
   assert.deepEqual(groups.flatMap(g => g.stations).sort(), names.slice(1).sort());
   const expected = new Map();
   function count(from, to, mask, type, no, dep, arr, delta) {
@@ -68,8 +68,8 @@ test('change limits, station identity and train identity are checked before rank
   same.trips[0].splice(1, 2, 1, 1);
   assert.deepEqual(connections(out(500), same, 1), []);
   assert.throws(() => connections(out(500), same, 7));
-  assert.throws(() => stationGroups([hub, hub], origin));
-  assert.throws(() => stationGroups([['<script>', 1, 2]], origin));
+  assert.throws(() => stationGroups([hub, hub], origin, 0));
+  assert.throws(() => stationGroups([['<script>', 1, 2]], origin, 0));
 });
 
 test('Saturday to Sunday and the preceding service night retain the correct day mask', () => {
@@ -115,4 +115,39 @@ test('interchanges keep the latest departure then shortest wait at equal arrival
   assert.deepEqual(rows.map(r => [r.via, r.firstNo, r.secondNo, r.wait]),
     [[1, 43, 58, 20], [0, 42, 57, 20]]);
   assert.deepEqual(connections(depart, arrive, 2), []);
+});
+
+test('picker excludes unreachable stations without hiding a valid transfer on any weekday', () => {
+  const incoming = names.map(to => load('inbound/' + file(to)));
+  let offered = 0;
+  for (const from of names) {
+    const key = file(from);
+    const out = load('links/' + key);
+    const bytes = read('inbound/to-' + key);
+    assert.ok(bytes.length <= 12288);
+    const rows = JSON.parse(bytes);
+    for (let day = 0; day < 7; day++) {
+      const groups = stationGroups(rows, from, day);
+      const choices = new Set(groups.flatMap(g => g.stations.map(file)));
+      offered += choices.size;
+      for (const target of incoming) {
+        const dest = file(target.from);
+        if (dest === key) continue;
+        const possible = connections(out, target, day).length > 0;
+        assert.equal(choices.has(dest), possible, key + ' to ' + dest + ' day ' + day);
+      }
+    }
+  }
+  assert.ok(offered > 0 && offered < names.length * (names.length - 1) * 7);
+});
+
+test('directory handles weekday-only service, empty days and malformed masks', () => {
+  const from = names[0], to = names[1];
+  const sunday = [...to, 1];
+  assert.deepEqual(stationGroups([sunday], from, 1), []);
+  assert.deepEqual(stationGroups([sunday], from, 0)[0].stations, [sunday]);
+  for (const mask of [0, 128, -1, null, 0.5, '7']) {
+    assert.throws(() => stationGroups([[...to, mask]], from, 1), /transfer days/);
+  }
+  assert.throws(() => stationGroups([to], from, 7), /weekday/);
 });
