@@ -646,6 +646,8 @@ const owners = [
   [/^public\/(?:npc\/(?:bridge-walks|crosswalk|regional-crowd|npc-sim)|carjack\/street-traffic|lib\/road-structures)\.js$|^public\/data\/road-structures\.bin$/, ['bridge-walks']],          // citizens over footbridges
   [/^(?:public\/traffic-ext\/(?:signal-plan|regional)|src\/traffic\/(?:signals|index|road-graph))\.js$/, ['signal-plan', 'signal-plan-regional', 'signal-countdown', 'traffic-signals']],
   [/^public\/carjack\/street-traffic\.js$/, ['traffic-uturn-standoff', 'turn-round']],
+  [/^(?:public\/traffic-ext\/lane-choice\.js|scripts\/(?:build-turn-links|lib\/open-ends)\.mjs|public\/data\/turn-links\.json|src\/traffic\/index\.js)$/, ['traffic-flow-lanes']],
+  [/^public\/traffic-ext\/lane-choice\.js$/, ['lane-discipline', 'autopilot-drive', 'traffic-cost']],
   [/^public\/traffic-ext\/turn-round\.js$/, ['traffic-uturn-standoff', 'turn-round', 'alleys', 'traffic-box-yield', 'emergency-rush', 'autopilot-drive']],
   [/^public\/traffic-ext\/(alleys|dispatch)\.js$/, ['turn-round']],
   [/^public\/(?:people\/(?:treads|feet)|lib\/road-structures|nature\/hill-walks)\.js$|^public\/data\/road-structures\.bin$/, ['loose-things']],          // where the feet find the steps of stairs
@@ -778,6 +780,7 @@ const owners = [
   [/^(?:scripts\/(?:gen-busan-centum|lib\/(?:retail-shell|highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/busan-centum-(?:department|mall)\.glb)$/, ['busan-centum']],
   [/^(?:scripts\/(?:gen-suwon-hwaseo-mall|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/suwon-hwaseo-mall\.glb)$/, ['suwon-hwaseo-mall']],
   [/^(?:scripts\/(?:gen-ulsan-exordium|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/ulsan-exordium\.glb)$/, ['ulsan-exordium']],
+  [/^(?:scripts\/(?:asset-mark|gen-daegu-gamsam-sky|lib\/(?:highrise-atlas|heritage-park-kit|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/daegu-gamsam-sky\.glb)$/, ['daegu-gamsam-sky']],
   [/^(?:scripts\/(?:gen-cheonan-pentaport|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|public\/models\/heroes\/cheonan-pentaport-10[13]\.glb)$/, ['cheonan-pentaport']],
   [/^(?:scripts\/(?:asset-mark|gen-daegu-gamsam-westend|lib\/(?:highrise-atlas|heritage-park-kit|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/daegu-gamsam-westend\.glb)$/, ['daegu-gamsam-westend']],
   [/^(?:scripts\/(?:gen-yongho-w|lib\/(?:residential-shell|songdo-office))\.mjs|public\/models\/heroes\/yongho-w\.glb)$/, ['yongho-w']],
@@ -788,8 +791,9 @@ const owners = [
   [/^scripts\/(?:regional-landmarks\/(?:bespoke\/[^/]+\.json|register-bespoke\.mjs)|lib\/(?:bespoke-sites|lawn-nodes)\.mjs)$/, ['bespoke-terraces']],
   [/^(?:public\/models\/heroes\/[^/]+\.glb|scripts\/regional-landmarks\/reusable\/[^/]+\.json)$/, ['leveled-landmarks']],
   [/^contributions\/assets\/[^/]+\.json$/, ['community-oss']],
-  [/^scripts\/regional-landmarks\/(?:everland\/|bespoke\/(?:everland|caribbean-bay)-)/, ['everland-attractions','everland-rides']],
-  [/^public\/rides\//, ['everland-rides']],
+  [/^scripts\/regional-landmarks\/(?:everland\/|bespoke\/(?:everland|caribbean-bay)-)/, ['everland-attractions','everland-rides','everland-tours','safari-animals']],
+  [/^public\/rides\//, ['everland-rides','everland-tours']],
+  [/^public\/countryside\/animals\//, ['safari-animals']],
   [/^src\/landmarks\/ground-reference\.js$/, ['pc-source']],
   [/^tools\/pc\/(?:source-trace|storage-index|asset-index|coverage|impact|runtime-index|world\/(?:check|check-art|visit-art|landmark-rows|check-services|check-tour|work-trip|metro-trip))\.mjs$/, ['pc-source']],
   [/^tools\/pc\/(?:develop|sync|mesh-cache|unreal|stage|world\/(?:region-cache|region-reach|compile-region|build-inputs|visits))\.mjs$/, ['pc-reuse']],
@@ -808,6 +812,12 @@ const owners = [
   [/^(?:public\/(?:carjack\/car(?:-climb|-tops|jack)\.js|interact\/vault\.js|people\/contact-moves\.js|people\/player\.js|models\/fleet-pack\.fmb)|scripts\/bake-car-tops\.mjs)$/, ['car-climb', 'carjack', 'vault']],          // standing on cars
   [/^public\/(?:traffic-ext\/(?:street-dents|impacts)|app-ext\/car-dents|carjack\/parts)\.js$|^public\/data\/traffic-parts\.json$/, ['street-dents', 'vehicle-impacts', 'carjack']],
   [/^(?:public\/carjack\/parts\.js|src\/fleet\/models\.js|public\/data\/fleet-meta\.json)$/, ['patrol-lettering']],
+  [/^(?:public\/(?:phone|data)|tools)\/intermodal\//, [
+    'intermodal-access', 'intermodal-alternatives', 'intermodal-app', 'intermodal-board',
+    'intermodal-coach', 'intermodal-journal', 'intermodal-pack', 'intermodal-ports', 'intermodal-rail', 'intermodal-route',
+  ]],
+  [/^public\/traffic-ext\/bus-service\.js$/, ['bus-service-gaps']],
+  [/^public\/(?:traffic-ext\/terminals|npc\/regional-crowd)\.js$/, ['terminal-coach-calls']],
   [/^public\/pad\//, ['gamepad']],
   [/^public\/(?:app-ext\/(?:fleet|car-dents|glass-bits|scooter-scars)|traffic-ext\/street-dents)\.js$/, ['crash-scars', 'car-dents', 'street-dents', 'carjack']],
   [/^public\/(?:app-ext\/(?:fleet|fleet-drive)|traffic-ext\/(?:humps|autopilot)|props-ext\/speed-humps)\.js$/, ['hump-ride', 'speed-humps', 'autopilot-drive']],
@@ -833,6 +843,7 @@ const owners = [
   [/^(?:public\/(?:visit\/east\/|data\/ski\/|people\/gestures\.js)|scripts\/ski\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-ski']],
   [/^public\/(?:interact\/(?:rooms\/ski|room-kit|interiors|shop-(?:crew|floor|people)|till)\.js|visit\/east\/ski\/|people\/(?:goods|street)\.js|data\/(?:ski\/|city-interact\.json))/, ['ski-house']],       // the walk-in ski house of the resorts
   [/^(?:public\/visit\/east\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-para', 'visit-east-dive', 'visit-east-surf', 'visit-east-zip', 'visit-east-horse', 'visit-east-sail']],
+  [/^(?:public\/(?:cableways\/|data\/cableways\/|sites\/namsan-cable-rules\.js|visit\/(?:rig\.js|places\.js|east\/(?:site|ride|sound|when)\.js))|scripts\/bake-rail-bikes\.mjs|tests\/helpers\/east-world\.mjs)/, ['cableways', 'rail-bikes']],
   [/^public\/(?:interact\/(?:bowl-(?:core|game)|city-interact)\.js|data\/city-interact\.json|ui\/things-to-do\.js)$/, ['bowl']],
   [/^(?:public\/(?:ui\/(?:things-to-do|menu)\.js|phone\/phone\.js|data\/phone\.json|quests\/quests\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],
@@ -844,7 +855,7 @@ const owners = [
   [/^tools\/tago\//, ['regional-tago']],
   [/^scripts\/regional-gtfs\//, ['regional-gtfs']],
   [/^scripts\/lib\/text-files\.mjs$/, ['raw-inputs', 'community-oss']],
-  [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport', 'search-rank']],
+  [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport', 'search-rank', 'search-regional-near']],
   [/^src\/(?:map-|minimap)/, ['minimap-geometry', 'minimap-landmarks']],
   [/^public\/nav\/street-/, ['street-route', 'regional-roundabouts']],
   [/^(?:public\/(?:data\/regional-roundabouts\.bin|traffic-ext\/(?:regional|roundabout-drive)\.js)|src\/traffic\/(?:index|road-graph)\.js)$/, ['regional-bus-turns']],
