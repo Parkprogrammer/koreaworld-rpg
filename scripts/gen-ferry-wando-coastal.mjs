@@ -48,8 +48,8 @@ RIM.forEach((k, i) => { const n = RIM[(i + 1) % RIM.length], p = V[k], q = V[n],
   for (let m = 0; m < c; m++) { const u = m * l / c, w = u + l / c; addQuad(b, f(u, Y(u, 3)), f(w, Y(w, 3)), f(w, Y(w, 2)), f(u, Y(u, 2)), jitter(b, court ? pale : metal, .04)); if (m && !court) addQuad(detail, f(u - .03, Y(u, 3), .03), f(u + .03, Y(u, 3), .03), f(u + .03, Y(u, 2), .03), f(u - .03, Y(u, 2), .03), shade(metal, .74)); }
   addQuad(b, f(0, Y(0, 2) - .02, .05), f(l, Y(l, 2) - .02, .05), f(l, Y(l, 2) + .14, .05), f(0, Y(0, 2) + .14, .05), 0x9aa4a6);
   addQuad(b, [IN[k][0], G + p[3] - .1, IN[k][1]], [IN[n][0], G + q[3] - .1, IN[n][1]], f(l, Y(l, 3)), f(0, Y(0, 3)), 0x74797b); });
-// Keep the existing wings and glazing. Blender frames the entrance a–B,
-// the brick wall and sunshades at B–C, and the quay doors on g–H.
+// Keep the existing wings and glazing. Blender frames the entrance a-B,
+// the brick wall and sunshades at B-C, and the quay doors on g-H.
 const kind = { J: 'c', K: 'c', M: 'c', N: 'c', O: 'c', A: 's', a: 'entry', B: 'brick', C: 'b', D: 'b', E: 'h', F: 'h', g: 'h', H: 'h', I: 'h' };
 const sq = (f, u, y, w = 1.3, h = 1.5) => { bar(b, f, u - w / 2 - .08, u + w / 2 + .08, y - .08, y + h + .08, 0, .07, 0xb9bcb8); panel(b, f, u - w / 2, u + w / 2, y, y + h, .08, glass, b.rng() < .3 ? GLOW : 0); };
 RIM.forEach((k, i) => { const n = RIM[(i + 1) % RIM.length], [l, f] = run(IN[k], IN[n]), t = G + Math.max(V[k][3], V[n][3]), z = kind[k], cols = Math.max(1, Math.round(l / 1.7));
