@@ -113,8 +113,10 @@ function spellings(areas, romanize) {
 // Derive choices only for a complete service query. One province directory
 // is fetched after selection, never one per homonym or per constituent ward.
 export function serviceAreas(index, query, romanize) {
-  if (!index.districts || !index.areas || !query || query.length > 100 || !/\s/.test(query)) return;
-  const words = query.normalize('NFC').toLowerCase().trim().split(/\s+/);
+  if (!index.districts || !index.areas || !query || query.length > 100) return;
+  const normalized = query.normalize('NFC');
+  if (!/\s|에있는|에서|의/.test(normalized)) return;
+  const words = normalized.toLowerCase().trim().split(/\s+/);
   const separator = words.indexOf('in');
   if (separator > 0 && separator <= 7 && separator < words.length - 1) {
     const kind = category(words.slice(0, separator));
@@ -124,6 +126,18 @@ export function serviceAreas(index, query, romanize) {
     const kind = category(words.slice(i));
     if (!kind || !index.nearby[kind]) continue;
     const choices = resolveArea(index, words.slice(0, i), romanize, kind, spellings(index.areas, romanize));
+    if (choices) return choices;
+  }
+  // Only after ordinary district names have had priority. Require a particle
+  // and a complete category so a shop name such as 고성약국 remains literal.
+  const text = words.join('');
+  if (!/^[가-힣]+$/.test(text)) return;
+  for (const match of text.matchAll(/에있는|에서|의/g)) {
+    if (match.index < 2) continue;
+    const suffix = text.slice(match.index + match[0].length).replace(/찾기$/, '');
+    const kind = categories.get(suffix);
+    if (!kind || !index.nearby[kind]) continue;
+    const choices = resolveArea(index, [text.slice(0, match.index)], undefined, kind);
     if (choices) return choices;
   }
 }
