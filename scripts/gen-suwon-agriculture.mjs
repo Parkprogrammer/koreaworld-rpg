@@ -21,7 +21,7 @@ const outline=[
   [8.78,47.89],[-84.1,47.89],[-84.1,-24.45]
 ];
 const projected=P=>P.map(p=>toWorld(...p,ry).map(n=>+n.toFixed(4)));
-const plan=projected(outline),coll=[],plat=[],viewColl=[];
+const plan=projected(outline),coll=[],plat=[],viewColl=[],viewWalls=[];
 const facade=civicGlass({seed:1148389683,base:[49,85,96],occupancy:.43,rough:.29,metal:.15});
 const {b,uv,day,night,glass,lit}=facade;
 const porcelain=0xe2e3dc,steel=0xb9c4c3,pewter=0x8d9a9b,ink=0x2c383f;
@@ -447,6 +447,10 @@ for(const s of [-1,1]){
     const l=dir<0?left:mid+3.14,r=dir<0?mid-3.14:right;
     viewColl.push(coll.length);
     block(rect(l,r,v-.127,v+.127),skirt,lintel,slate);
+    // Follow the projecting frame and pulls on both sides of each
+    // glazed panel. Keep the central through route clear.
+    viewWalls.push([l,r,v-.227,v+.227,y,lintel],
+      [mid+3.51*dir-.34,mid+3.51*dir+.34,v-.267,v+.267,y+.87,y+1.712]);
     for(const a of [-.173,.173]){
       glass(strip(l,r,y+.03,lintel,a),4,1,s<0?7:34,9);
     }
@@ -463,6 +467,7 @@ for(const s of [-1,1]){
   }
   viewColl.push(coll.length);
   block(rect(left,right,v-.155,v+.155),lintel,8.38,ink);
+  viewWalls.push([left,right,v-.221,v+.221,lintel,8.41]);
   for(const a of [-.17,.17]){
     glass(strip(left,right,5.195,8.31,a),12,1,s>0?11:23,12);
   }
@@ -942,6 +947,6 @@ const far=[
 ];
 await writeOffice({id:'suwon-agriculture',name:'국립농업박물관',title:'National Agricultural Museum of Korea',
   gu:'수원 권선구',x,z,top,deck,ry,dem:51.84,groundOffset:[...toWorld(18,-42,ry),0],
-  treeOffset:toWorld(5.94,8.43,ry),treeRadius:106.86,plan,excludeYards:true,preserveYardRows:true,coll,plat,viewColl,far,walls:[1,0,0,0,0,1,1,0],radius:121,
+  treeOffset:toWorld(5.94,8.43,ry),treeRadius:106.86,plan,excludeYards:true,preserveYardRows:true,coll,plat,viewColl,viewWalls,far,walls:[1,0,0,0,0,1,1,0],radius:121,
   ...facade,glassShadow:true,shareVertices:true,packColors:true,repeatedPixels:true,
   notes:'Original exhibition galleries, sloped roofs, hall and conservatory by scripts/gen-suwon-agriculture.mjs. Plan from OpenStreetMap contributors (ODbL), way 1148389683. Estimated facade and routes. See audit/regional-landmarks/suwon-agriculture.md.'});

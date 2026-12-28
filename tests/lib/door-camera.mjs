@@ -90,6 +90,9 @@ export async function checkCameras(cases, { readSingleRange } = {}) {
       assert.ok(coll.push(post,.35,post.y+.5),id+' missing post '+[x,z]);
       covered([x,z,u,v,y],.12,2);
     }
+    // A rising boom can reach a projecting jamb or soffit between
+    // the standard pitches. Sample those exact positions as well.
+    for (const [point, pitch, d] of cases[id].closeViews ?? []) covered(point,pitch,d);
     const y = site.y;
     // One update can already seat the next building across the street.
     if (y === ground) ground += 10;

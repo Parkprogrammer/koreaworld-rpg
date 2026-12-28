@@ -594,7 +594,8 @@ const far=[
 ];
 const name='국립일제강제동원역사관';
 // Leave 8 cm below the lights for the camera to rise over the walker.
-const viewWalls=[[4.71,10.14,55.24,57.56,5.74,6.14]];
+// The glass and plinth extend past both sides of the sliding leaves.
+const viewWalls=[[4.71,10.14,55.24,57.56,5.74,6.14],[4.54,18.1,55.12,55.32,3.25,8.49]];
 await writeOffice({id:'busan-mobilization-museum',name,
   title:'National Memorial Museum of Forced Mobilization under Japanese Occupation',
   gu:'부산 남구',x,z,ry,top,deck,dem:70.98,groundOffset:[19,-53,0],

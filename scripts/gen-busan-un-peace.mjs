@@ -1023,6 +1023,8 @@ const name='유엔평화기념관';
 await writeOffice({id:'busan-un-peace',name,title:'United Nations Peace Memorial Hall',
   gu:'부산 남구',x,z,ry,top,deck,dem:65.1,groundOffset:[3,-22,0],
   treeOffset:toWorld(0,10,ry),treeRadius:36,plan,excludeYards:true,preserveYardRows:true,coll,plat,viewColl,far,walls:far.map(()=>0),radius:95,
+  // A close camera rises below the fins and recessed lights at 4.69 m.
+  viewWalls:[[-1.69,15.48,door,24.87,4.59,lower]],
   ...facade,shareVertices:true,repeatedPixels:true,glassShadow:true,
   notes:'Original folded glazing, exhibition wings, observation tower and plaza built by scripts/gen-busan-un-peace.mjs. OpenStreetMap contributors, ODbL, way 1052169463. Estimated height, grade, circulation and facade. See audit/regional-landmarks/busan-un-peace.md.'});
 

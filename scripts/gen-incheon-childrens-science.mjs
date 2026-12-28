@@ -22,7 +22,7 @@ const outline=[
   [-36.74,6.16],[-42.62,6.16],[-42.62,4.84]
 ];
 const toPlan=P=>P.map(p=>toWorld(...p,ry).map(q=>+q.toFixed(4)));
-const plan=toPlan(outline),coll=[],plat=[],viewColl=[];
+const plan=toPlan(outline),coll=[],plat=[],viewColl=[],viewWalls=[];
 const white=0xeceae3,chalk=0xd4d1c7,cement=0xaba69d,stone=0x918e89,steel=0x8fa4b1;
 const bronze=0x75563e,clay=0xb68665,graphite=0x353c43,ink=0x1b232e,grass=0x719059,lawn=0x84a664;
 const {PI,cos,sin,hypot,abs,min,max,round,floor}=Math;
@@ -790,6 +790,10 @@ function eastEntry(){
   }
   viewColl.push(coll.length);
   block(rect(30.664,31.217,-outer,outer),lintel,grade+3.318,white);
+  // The lights span the return. Leave room below them when the camera
+  // lifts above the head, and include the mullions above the transom.
+  viewWalls.push([30.664,31.26,-outer,outer,lintel-.12,grade+3.318],
+    [30.6,30.702,-5.23,5.14,grade,level]);
   // Light the panel behind the dark letters, keeping the daytime yellow.
   lit(gate.panel(2.42,7.86,2.956,3.247,.628),'amber');
   letters(b,'어린이과학관',{x:31.231,y:grade+2.992,z:0,h:.216,
@@ -847,6 +851,6 @@ const far=[
 ];
 await writeOffice({id:'incheon-childrens-science',name:'인천어린이과학관',title:"Incheon Children's Science Museum",
   gu:'인천 계양구',x,z,top:summit,deck:level,dem:16.17,ry,groundOffset:[...toWorld(34,0,ry),0],
-  treeOffset:toWorld(7.86,-.24,ry),treeRadius:72.1,plan,excludeYards:true,preserveYardRows:true,coll,plat,viewColl,far,walls:[0,0,0,2,0],radius:79,
+  treeOffset:toWorld(7.86,-.24,ry),treeRadius:72.1,plan,excludeYards:true,preserveYardRows:true,coll,plat,viewColl,viewWalls,far,walls:[0,0,0,2,0],radius:79,
   ...facade,day:resolveScreen(),glassShadow:true,shareVertices:true,packColors:true,repeatedPixels:true,
   notes:'Original architecture, perforation patterns and illumination by scripts/gen-incheon-childrens-science.mjs. Plan estimated using OpenStreetMap contributors (ODbL), ways 224903243 and 224903246. Details and dimensions estimated. See audit/regional-landmarks/incheon-childrens-science.md.'});
