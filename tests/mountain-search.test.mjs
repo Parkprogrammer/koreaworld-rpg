@@ -83,4 +83,3 @@ test('a late phone load cannot replace a trip, a destination or a changed sessio
     assert.deepEqual(f.goals, []);
   }
 });
-
