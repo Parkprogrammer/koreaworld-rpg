@@ -41,14 +41,14 @@ assert.ok(w.mesh(), 'built'); const tri = [...w.shown].reduce((n, o) => n + (o.g
 assert.equal(w.shown.size, 1, 'one mesh'); assert.ok(tri <= 2500, `${tri} triangles`); assert.ok(mb <= .3, `${mb} MB`); if (process.env.SHOW) console.log(tri, mb.toFixed(3));
 const icons = () => w.offers().map(o => o.icon).join(''); w.go(w.P.spot.board.x + 1, w.P.spot.board.z); assert.ok(icons().includes('🪂') && icons().includes('🎫'), 'the board sells the flight');
 w.go(w.P.spot.go.x, w.P.spot.go.z); assert.ok(!w.offers().some(o => o.label.includes('이륙')), 'no take off without a flight paid'); w.P.takeOff(); assert.equal(w.P.flight, null, 'no flight without paying'); assert.ok(/신청하세요/.test(w.said.at(-1)));
-await w.P.pay(); assert.equal(w.won, 1e6 - R.PRICE); assert.ok(w.offers().some(o => o.label.includes('이륙'))); 
+w.go(w.P.spot.board.x, w.P.spot.board.z); await w.P.pay(); w.go(w.P.spot.go.x, w.P.spot.go.z); assert.equal(w.won, 1e6 - R.PRICE); assert.ok(w.offers().some(o => o.label.includes('이륙')));
 const real = document.createElement, made = []; document.createElement = t => { const e = { style: {}, textContent: '', remove() { e.gone = true; } }; made.push(e); return e; };
 w.P.takeOff(); assert.ok(w.P.flight && w.G.st.seat, 'in the air'); const f = w.P.flight, sit = s => { for (let t = 0; t < s && w.G.st.seat; t += .05) { w.G.st.seat(.05); w.run(.05); } };
 sit(2); assert.ok(!f.landed && f.far > 8 && f.speed > 5, `flying: ${f.far.toFixed(0)} m`); // the ground of this test world is flat, so a flight here is short assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), 'bones'); assert.ok(made[0] && /\d/.test(made[0].textContent), 'the gauge shows numbers'); assert.ok(!w.offers().length, 'no prompts in the air');
 // a jump on the map during the flight: it lets go
 const far = w.pos.x + 800; w.G.st.pos.x = far; w.G.st.seat?.(.05); assert.equal(w.P.flight, null, 'let go'); assert.equal(w.G.st.pos.x, far); assert.equal(w.G.st.seat, null); assert.ok(made[0].gone, 'the gauge is taken away');
 // paid again: down to the ground
-w.go(w.P.spot.go.x, w.P.spot.go.z); await w.P.pay(); w.P.takeOff(); const g = w.P.flight; assert.ok(g); sit(1200); assert.ok(g.landed, `landed after ${g.t.toFixed(0)} s`); assert.equal(w.P.flight, null); assert.equal(w.G.st.seat, null); assert.ok(/날았습니다/.test(w.said.at(-1)), w.said.at(-1));
+w.go(w.P.spot.board.x, w.P.spot.board.z); await w.P.pay(); w.go(w.P.spot.go.x, w.P.spot.go.z); w.P.takeOff(); const g = w.P.flight; assert.ok(g); sit(1200); assert.ok(g.landed, `landed after ${g.t.toFixed(0)} s`); assert.equal(w.P.flight, null); assert.equal(w.G.st.seat, null); assert.ok(/날았습니다/.test(w.said.at(-1)), w.said.at(-1));
 w.set(2026, 12, 27, 20).run(1); w.go(w.P.spot.go.x, w.P.spot.go.z); await w.P.pay(); assert.ok(/지금은 비행하지 않습니다/.test(w.said.at(-1)), 'closed in the evening'); w.P.takeOff(); assert.equal(w.P.flight, null);
 w.go(w.pos.x + 9000, w.pos.z).run(1); assert.equal(w.shown.size, 0, 'put away'); assert.equal(w.G.streamer.collider.extra.length, 0); w.P.dispose(); document.createElement = real;
 console.log('visit-east-para ok:', tri, 'triangles');

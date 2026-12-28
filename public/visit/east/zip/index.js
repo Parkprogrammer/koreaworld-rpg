@@ -50,8 +50,11 @@ export async function create(K) {
       : '🧗 {name}: 지금은 운행하지 않습니다. 9시~18시(겨울 17시), 비나 강풍이 없을 때 탑니다', { name });
   }
   const moved = o => { const p = G().st.pos; return hypot(p.x - o.x, p.z - o.z) > 60; };
-  async function go() {
-    if (ride || !line) return; if (!ok()) return about(); if (!await K.pay(R.PRICE)) return K.say('💸 돈이 모자랍니다');
+  function go() {
+    if (ride || !line) return; if (!ok()) return about();
+    return S.buy(spot.top, 2.6, R.PRICE, () => !ride && line && ok(), launch);
+  }
+  function launch() {
     const st = G().st, r = R.createRide(() => line); let off = false;
     const h = startRide(S, {
       sit: .4, doing: 'parachute', gear: { is: 'pulley' }, free: Infinity,
