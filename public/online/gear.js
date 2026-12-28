@@ -19,6 +19,8 @@ export const GEAR = [null,
   { is: 'pulley', how: LEVEL, poses: [['parachute', .4]] },
   { is: 'moonboat', how: LEVEL, poses: [['hands_lap', .34]] },
   { is: 'swing', how: LEVEL, poses: [['pole', .4]] },
+  { is: 'horse', how: LEVEL, poses: [['horse', 0]] },          // lean: forward with the speed
+  { is: 'dinghy', how: LEVEL, poses: [['hands_lap', .3]] },     // lean: the heel of the hull; down: where the boom is (east/sail/build.js)
 ];
 const { round, min, max } = Math, WHAT = new Map(GEAR.map((g, i) => [g?.is, i])), POSES = 8, LEANS = 32, STATES = 16, MID = 15, MOST = 1.25, AIR = 11, DOWN = 12;
 const step5 = v => min(5, max(0, round((v || 0) * 5)));
