@@ -198,8 +198,23 @@ function shape(){
         const arm=view(u-2.36,z,7*Math.cos(pitch),7*Math.sin(pitch),0);
         assert.ok(arm>.63&&arm<3.4,'glass view '+[u,v,pitch,arm]);
       }
-      // wallLimit clamps the boom to exactly 40 cm at contact.
-      assert.ok(Math.abs(view(u-.601,z,7,0,0)-.4)<1e-7);
+      // The collision face projects 25 cm beyond the glass. At contact
+      // keep a tenth of the remaining gap clear in the rotated site grid.
+      // At these world coordinates Float32 footprints round by up to
+      // 7.8125 mm on each axis. Intersect the uploaded quad independently.
+      const fp=e.footprints[7+gates.findIndex(g=>g.u===u && g.v===v)].pts;
+      const ray=new Ray(pos(u-.601,z),through), edges=[];
+      for(let i=0;i<fp.length;i+=2) {
+        const j=(i+2)%fp.length;
+        const a=new Vector3(fp[i],ray.origin.y,fp[i+1]);
+        const b=new Vector3(fp[j],ray.origin.y,fp[j+1]);
+        if(ray.distanceSqToSegment(a,b,hit)<1e-8)edges.push(ray.origin.distanceTo(hit));
+      }
+      const space=Math.min(...edges);
+      assert.ok(Math.abs(space-.351*Math.hypot(a,b))<.012,'projecting frame '+space);
+      const close=view(u-.601,z,7,0,0);
+      assert.ok(Math.abs(close-space*.9)<1e-6,'door frame '+[u,z,close,space]);
+      assert.ok(Math.abs(view(u-.71,z,7,0,0)-.4)<1e-7,'ordinary camera minimum');
       if(u<0){
         const header=view(u-1.75,z,0,7,0);
         assert.ok(header>2.23&&header<3.25,'header '+header);
