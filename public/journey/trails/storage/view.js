@@ -36,7 +36,7 @@ export function openStorage(root, ctx, back) {
   }
   function paging(panel, offset, length, update) {
     if (length <= 5) return;
-    const bar = element('div', '', 'display:flex;gap:8px;align-items:center');
+    const bar = element('div', '', 'display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;white-space:nowrap');
     const prev = action(t('이전'), () => update(offset - 5));
     const next = action(t('다음'), () => update(offset + 5));
     prev.disabled = offset === 0;
