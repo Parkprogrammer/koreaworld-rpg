@@ -17,8 +17,8 @@ export const WIDE = {
 export const FOR_WALKERS = new Set(['footway', 'path', 'pedestrian', 'steps', 'cycleway']);
 
 /** of(id): { x, z: from the thing to the nearest point of its way, d: metres to it, on, ux, uz: direction of the way, kind, wide, walk } or null */
-export function readWays() {
-  const { classes, rows } = JSON.parse(gunzipSync(readFileSync(new URL('../../../../data/grounds/standing-ways.json.gz', import.meta.url))));
+export function readWays(group = 'standing') {
+  const { classes, rows } = JSON.parse(gunzipSync(readFileSync(new URL(`../../../../data/grounds/${group}-ways.json.gz`, import.meta.url))));
   const by = new Map(rows.map(r => [r[0], r]));
   return id => {
     const row = by.get(id);

@@ -27,6 +27,8 @@ export const BAMBOO_AT = [[658, 248461]], BAMBOO_ON = 1500, BAMBOO_OFF = 2000;
 import { make as makeGardens, NEAR_ON as GD_ON, NEAR_OFF as GD_OFF } from './gardens.js';
 // Mapped playgrounds (OSM, public/grounds/playgrounds) in these parks: their ground, lamps, seats and trees leave them free
 import { playgroundsRound, waitForPlaygrounds } from '../grounds/playgrounds/real.js';
+// ... and so do their lamps and seats where the map has some
+import { mappedPoints } from '../grounds/points/real.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, hash, run } = L;
   const { max: Mmax, min: Mmin, sin: Msin, cos: Mcos, floor: Mfloor, ceil: Mceil, hypot: Mhypot, atan2: Matan2, PI } = Math;
@@ -60,7 +62,7 @@ export function make(L) {
   // [gpu-a shots-1214-f 울산 4] smooth 뒤에도 13시 잔디에 줄 이음선: 1 m 줄 판 윗면이 줄마다 자기 위아래 지반 최고라 비탈에서 줄마다 (기울기 × 1 m) 계단, 그 옆면,그림자가 선
   //   flush(런타임 켬, 기본 끔): 판 윗면 = 네 모서리 지반(양끝 × 줄 위아래 ±0.5 m)에 맞춘 평면(가운데 = 평균 + 0.04 + 비틀림/4, 줄 방향 기울기 p, 가로 기울기 rl)
   //     이웃 줄과 같은 경계선 지반을 쓰므로 계단 없음(곡면 차이만). rl = 로컬 z축(판 길이) 둘레 회전, write가 씀(it.r은 createStreetProps 항목별 반경이라 피함)
-  function* placeSteps({ tx, tz, bAt, rd, H, BY, smooth = false, lamps = false, flush = false }) {
+  function* placeSteps({ tx, tz, bAt, rd, H, BY, smooth = false, lamps = false, flush = false, mapped = null }) {
     const out = [], st = { parks: 0, pavilions: 0, gyms: 0, benches: 0, trees: 0, skipped: 0, ground: 0, cells: 0, ...(lamps ? { lamps: 0 } : {}) };
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
     const real = playgroundsRound((tx + 0.5) * C0, (tz + 0.5) * C0, 450);
@@ -134,7 +136,7 @@ export function make(L) {
           st.gyms++;
         } else if (k === 2) {
           // 로컬 +z = 공원 안쪽(앞), 등판은 뒤(−z)
-          if (![[-0.8, 0], [0.8, 0], [0, -0.3], [0, 0.3]].every(([a, b]) => ok(...at(a, b)))) { st.skipped++; continue; }
+          if (![[-0.8, 0], [0.8, 0], [0, -0.3], [0, 0.3]].every(([a, b]) => ok(...at(a, b))) || mapped?.('seat', px, pz)) { st.skipped++; continue; }
           const g = H(px, pz);
           box(0, g + 0.45, 0, [1.6, 0.06, 0.45], WOOD);
           box(0, g + 0.75, -0.22, [1.6, 0.4, 0.05], WOOD);
@@ -155,7 +157,7 @@ export function make(L) {
         for (let i = 0; i < R.length; i += 2) { x0 = Mmin(x0, R[i]); x1 = Mmax(x1, R[i]); z0 = Mmin(z0, R[i + 1]); z1 = Mmax(z1, R[i + 1]); }
         const cand = [];
         for (let gx = pk.x - Mceil((pk.x - x0) / LAMP_G) * LAMP_G; gx <= x1; gx += LAMP_G) for (let gz = pk.z - Mceil((pk.z - z0) / LAMP_G) * LAMP_G; gz <= z1; gz += LAMP_G) {
-          if (!inR(gx, gz) || !ok(gx, gz) || !ok(gx + 0.6, gz) || P.some(([a, b]) => Mhypot(a - gx, b - gz) < 2.5)) continue;
+          if (!inR(gx, gz) || !ok(gx, gz) || !ok(gx + 0.6, gz) || P.some(([a, b]) => Mhypot(a - gx, b - gz) < 2.5) || mapped?.('lamp', gx, gz)) continue;
           cand.push([Mhypot(gx - pk.x, gz - pk.z), gx, gz]);
         }
         cand.sort((a, b) => a[0] - b[0]);
@@ -196,7 +198,7 @@ export function make(L) {
       const BY = index(d);
       inner = createStreetProps({
         ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 16000, radius: [450, 280], move: 60, target: 'coll', col: true,
-        compute: function* (ctx) { if (!isKr(o, ctx.tx, ctx.tz)) return []; yield* waitForPlaygrounds(ctx); return yield* placeSteps({ ...ctx, BY, smooth: true, lamps: true, flush: true }); },
+        compute: function* (ctx) { if (!isKr(o, ctx.tx, ctx.tz)) return []; yield* waitForPlaygrounds(ctx); return yield* placeSteps({ ...ctx, BY, smooth: true, lamps: true, flush: true, mapped: yield* mappedPoints(ctx) }); },
         // 공원등 머리(lh)는 상자 메시에선 0 크기(자리만), 밤 층이 그림
         write: (it, i, m) => { Q.setFromAxisAngle(UP, it.yaw); if (it.p) Q.multiply(QP.setFromAxisAngle(RX, it.p)); if (it.rl) Q.multiply(QP.setFromAxisAngle(RZ, it.rl)); m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, it.lh ? S.set(1e-4, 1e-4, 1e-4) : S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
         onRebuild: placed => { plant(placed); lit = placed.filter(it => it.lh); dirty = true; },
