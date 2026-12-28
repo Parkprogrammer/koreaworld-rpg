@@ -1,11 +1,22 @@
 // Match the whole query so typing part of a name never starts a tile read.
 const nearby = /^(?:nearest|closest|nearby|near me|near)\s+|\s+(?:near me|nearby|near here|around here)$|^(?:근처|주변|가까운)\s*|\s*(?:근처|주변|가까운\s*곳)$/;
 
-export function civicKinds(q) {
-  if (typeof q !== 'string' || q.length > 64) return [];
+function serviceText(q) {
+  if (typeof q !== 'string' || q.length > 64) return '';
   let text = q.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
   for (let i = 0; i < 2; i++) text = text.replace(nearby, '').trim();
-  text = text.replace(/^(?:a|an|the) /, '');
+  return text.replace(/^(?:a|an|the) /, '');
+}
+
+export function parkingKind(q) {
+  const text = serviceText(q);
+  if (/^(?:무료 ?(?:공영 ?)?주차장|free (?:public )?(?:parking(?: lot)?|car park))$/.test(text)) return 'free';
+  if (/^(?:(?:공영 ?)?주차장|(?:public )?(?:parking(?: lot)?|car park))$/.test(text)) return 'public';
+  return null;
+}
+
+export function civicKinds(q) {
+  const text = serviceText(q);
   if (/^(?:주민 ?센터|행정 ?복지 ?센터|[읍면동] ?사무소|community cent(?:er|re)|township office|village office)$/.test(text)) return ['dong_office'];
   if (/^(?:[시군구]청|시군구청|city hall|county office|district office)$/.test(text)) return ['gu_office'];
   if (/^(?:관공서|행정기관|government office|local government office)$/.test(text)) return ['dong_office', 'gu_office'];

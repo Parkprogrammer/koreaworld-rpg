@@ -1,6 +1,6 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 import { airportRows, arrivalRows } from '../airports/search.js';
-import { civicKinds } from './search-civic-query.js';
+import { civicKinds, parkingKind } from './search-civic-query.js';
 import { categoryMatch, queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
 import { firstPlaces, searchRows } from './search-rows.js';
 export default function make(__lib) {
@@ -168,9 +168,20 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   // Facility tiles contain approximate points, not storefront names.
   // Keep these hits out of the persistent name index and limit them
   // to an explicit request in the current neighbourhood.
-  function civicQuery(q) {
+  function outsideCity() {
     const size = manifest.chunkSize || 500;
-    return !manifest.chunks?.[Math.floor(pos.x / size) + ',' + Math.floor(pos.z / size)] && civicKinds(q).length > 0;
+    return !manifest.chunks?.[Math.floor(pos.x / size) + ',' + Math.floor(pos.z / size)];
+  }
+  const parkingQuery = q => outsideCity() && parkingKind(q);
+  function civicQuery(q) {
+    return outsideCity() && civicKinds(q).length > 0;
+  }
+  async function parkingFor(q, signal) {
+    const origin = { x: pos.x, z: pos.z };
+    try {
+      const { parkingSearch } = await import('./search-parking.js');
+      return await parkingSearch(q, origin, manifest, signal, assetUrl);
+    } catch { return []; }
   }
   async function civicFor(q, signal) {
     const origin = { x: pos.x, z: pos.z };
@@ -201,6 +212,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     nom = [];
   }
   const find = (q, c = tab, extra = nature) => {
+    if (parkingQuery(q)) return c === 'a' || c === 'p' ? extra.map(hit => hit.row) : [];
     q = fold(q);
     const trail = arrivalRows(q, c);
     if (trail) return trail;
@@ -246,7 +258,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s);
     // A distance is a translated message. Place transliteration loses the
     // template slot, and translate=no keeps the DOM observer from fixing it.
-    const part = text => /^도보 도착점 약 [0-9]+ m 이동$/.test(text) && x.tr
+    const part = text => /^(?:도보 도착점 약 [0-9]+ m 이동|등록 주차면 [0-9]+면|공영주차장|무료 주차|유료 주차|혼합 요금|지도상 위치)$/.test(text) && x.tr
       ? x.tr(text) : x.name(text, 'place');
     const label = sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(part).join(', ') : x.name(s, 'place');
     return `<span translate="no">${esc(label)}</span>`;
@@ -431,12 +443,17 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       near.cancel();
       return draw(q, trail);
     }
-    map.destinations?.(q);
-    nearbyInput(q, id);
-    const civic = civicQuery(q);
+    const parking = parkingQuery(q);
+    if (parking) near.cancel();
+    else {
+      map.destinations?.(q);
+      nearbyInput(q, id);
+    }
+    const civic = parking || civicQuery(q);
     if (q.length >= 2 && !parseExternalMapInput(q)) timer = setTimeout(async () => {
       pending = new AbortController();
-      const hits = await (civic ? civicFor : natureFor)(q, pending.signal);
+      const hits = parking ? (await parkingFor(q, pending.signal)).map(row => ({ row }))
+        : await (civic ? civicFor : natureFor)(q, pending.signal);
       if (op && id === rid && hits.length && !guide) {
         nature = hits;
         draw();
@@ -470,6 +487,10 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!txt?.trim()) return { ok: false };
     const trail = arrivalRows(txt, 'a');
     if (trail) return go(trail[0], 'offline');
+    if (parkingQuery(txt)) {
+      const [lot] = await parkingFor(txt);
+      return lot ? go(lot, 'offline') : { ok: false };
+    }
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
     const points = civicQuery(txt) ? civicFor(txt) : null;
     init(); await Promise.all([jp, map.destinations?.(txt), nearReady(txt)]);
@@ -553,6 +574,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!q.trim()) return [];
     const trail = arrivalRows(q, 'a');
     if (trail) return trail;
+    if (parkingQuery(q)) return parkingFor(q);
     init();
     const [facilities] = await Promise.all([civicQuery(q) ? civicFor(q) : null, jp, nearReady(q)]);
     const e = parseExternalMapInput(q);
