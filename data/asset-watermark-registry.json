@@ -67293,40 +67293,28 @@
     {
       "path": "models/heroes/terminal-wonju.glb",
       "watermarkId": "models/heroes/terminal-wonju.glb",
-      "sha256": "788508d1b5f798754219e45566cb4ea50a8cfd9b1b16b7be11a498009b2a946c",
-      "bytes": 372320,
+      "sha256": "a9757e5057143b9bd0d465767fffcb90b6dce79964bc983887429d90fc7e5dcb",
+      "bytes": 521376,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1460,
-      "matchedBits": 1429,
-      "matchRate": 0.978767,
-      "zScore": 36.5873,
-      "tris": 9992,
+      "geomBits": 1588,
+      "matchedBits": 1501,
+      "matchRate": 0.945214,
+      "zScore": 35.4833,
+      "tris": 11044,
       "quantTransforms": [
         {
           "s": [
-            0.0018601031176363665,
-            0.0018601031176363665,
-            0.0018601031176363665
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
-            -4.5,
-            14.920000188052654,
-            -15.749998092651367
-          ]
-        },
-        {
-          "s": [
-            0.002037110449313375,
-            0.002037110449313375,
-            0.002037110449313375
-          ],
-          "t": [
-            -4.5,
-            25.711402893066406,
-            -14.94999885559082
+            0,
+            0,
+            0
           ]
         }
       ]
