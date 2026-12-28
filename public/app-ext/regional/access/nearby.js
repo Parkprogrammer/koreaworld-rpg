@@ -24,6 +24,18 @@ export async function nearby(anchor, kind, context, current, outer, scope) {
   return nearbyAt({ x, z }, kind, context, current, outer, scope);
 }
 
+// Only skip a read for an exact berth and radius. Older catalogs and
+// changed berths still get the ordinary bounded page search. Flags use
+// catalog order, independent of translations and the menu's display order.
+export function emptyLanding(index, kind, x, z, outer) {
+  if (!index.landings || index.landings.radius !== outer) return false;
+  const flags = index.landings.ranges?.[x + ',' + z];
+  if (typeof flags !== 'string' || !/^[01]+$/.test(flags)) return false;
+  const keys = Object.keys(index.nearby);
+  return flags.length === keys.length && index.landings.order === keys.join(' ') &&
+    flags[keys.indexOf(kind)] === '0';
+}
+
 export async function nearbyAt(pos, kind, { signal, labels, assetUrl }, current = { page: 0 }, outer = RADII.at(-1), scope) {
   if (!categories.includes(kind) || !Object.hasOwn(labels, kind)) throw Error('Unknown place type');
   const { x, z } = pos;
@@ -32,6 +44,7 @@ export async function nearbyAt(pos, kind, { signal, labels, assetUrl }, current 
   if (!scope || scope.x !== x || scope.z !== z || scope.kind !== kind || scope.outer !== outer) {
     const index = await loadIndex(signal);
     signal.throwIfAborted();
+    if (emptyLanding(index, kind, x, z, outer)) return { rows: [], partial: false, count: 0 };
     const leaves = index.nearby[kind].filter(box => boxDistance(box, pos) <= outer);
     if (!leaves.length) return { rows: [], partial: false, count: 0 };
     scope = {

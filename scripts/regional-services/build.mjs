@@ -23,6 +23,7 @@ import { townServices } from './town-services.mjs';
 import { hamlets } from './hamlets.mjs';
 import { attachShoreStarts } from './attach-shore.mjs';
 import { attachGateStarts } from './gate-starts.mjs';
+import { landingRanges } from './landing-ranges.mjs';
 import { attachIslandStarts } from './island-starts.mjs';
 import { localLeaves } from './local-partition.mjs';
 import { initialKey } from '../../public/app-ext/regional/indexing.js';
@@ -110,7 +111,8 @@ const all = [...groups.values()].flat();
 const ko = index(emit => nameLeaves(all, false, emit));
 const en = index(emit => nameLeaves(all, true, emit));
 const directoryRows = directory.finish(page);
-const catalog = encode({ version: 1, nearby, ko, en, sources, areas: areas.names, districts: directoryRows });
+const catalog = encode({ version: 1, nearby, ko, en, sources, areas: areas.names, districts: directoryRows,
+  landings: landingRanges(groups) });
 if (Buffer.byteLength(catalog) > 65536) throw Error('Regional catalog exceeds 64 KiB: ' + Buffer.byteLength(catalog));
 // No nearby boxes or Latin ranges transfer for consonant searches.
 const initials = index(emit => sortedLeaves(all, initialKey, emit));
