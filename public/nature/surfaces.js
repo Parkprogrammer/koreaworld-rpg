@@ -1,6 +1,6 @@
 // Surfaces that are drawn by the shader of the shared mesh (kit.js) where triangles would be too coarse or too many: leaves with flowers, wire netting, water.
 // A shape chooses one with sculpt().skin(); the place on it is kept in metres, so a rose stays 8 cm wide on a bush of any size. No texture, no draw call.
-//   leaf   dense foliage on a closed body, with flowers or fruit in it        shell  the same with gaps between the leaves: an uneven outline round such a body
+//   leaf   dense foliage on a closed body, with flowers or fruit in it, frayed at the rim        shell  the same with gaps between the leaves: an uneven outline round such a body
 //   net    chain link of 75 mm; from afar fewer wires, each a pixel wide      water  the colours, ripples and sky of the lakes of the game (streamer.js, lake.1.glsl)
 // ESTIMATED: size and density of leaves, how many flowers are open at a time.
 const { abs, floor, max, min } = Math;
@@ -67,16 +67,24 @@ export const SURFACE_COLOUR = `
     if (min(e.x, e.y) > max(.0025, .55 * suF) / gap) discard;
   } else if (suKind > ${SKIN.leaf - 4}. && suKind < ${SKIN.shell + 4}.) {
     vec2 bin = floor(suM / ${BIN}.), q = suM - bin * ${BIN}.; bool open = suKind > ${SKIN.shell - 6}.;
-    float r = suRadius(mod(bin.y, 4.)), share = floor(bin.y / 4.) * .24, cell = r * 3.;
-    vec2 g = q / cell, h = suH(floor(g) + 71.), f = fract(g) - .5 - (suH(floor(g) + 13.) - .5) * .32; float d = length(f) * 3. * (1. + .12 * cos(atan(f.y, f.x) * 5. + h.y * 6.));
-    float blurred = smoothstep(.5, 1.4, suF / r); vec3 petal = suPetal(bin.x);
+    // from afar a flower stands for a few that touch, so that it stays seen as a dot; at most four times as wide
+    float own = suRadius(mod(bin.y, 4.)), r = own * exp2(clamp(ceil(log2(suF * 1.3 / own)), 0., 2.)), cell = r * 2.7;
+    float crowd = suNoise(q / .34 + bin * 3.).x, share = floor(bin.y / 4.) * .3 * (.45 + 1.1 * crowd);
+    vec2 g = q / cell, h = suH(floor(g) + 71.), f = fract(g) - .5 - (suH(floor(g) + 13.) - .5) * .5; float d = length(f) * 2.7 / (.72 + .28 * h.y), turn = atan(f.y, f.x);
+    d *= 1. + .05 * cos(turn * 5. + h.y * 40.);
+    float blurred = smoothstep(.6, 1.6, suF / r); vec3 petal = suPetal(bin.x) * (.82 + .3 * h.y);
     bool flower = h.x < share && d < 1.;
     float size = .075 * exp2(max(0., ceil(log2(suF * 3. / .075))));
     vec2 one = suLeaf(q / size), two = suLeaf(q / size + vec2(.5, .47)); float on = max(one.x, two.x), tone = one.x > .5 ? one.y : two.y;
-    if (open && !flower && on < .5) discard;
-    vec3 green = diffuseColor.rgb * mix(.5, .8 + .5 * tone, on);
-    green = mix(green, diffuseColor.rgb, smoothstep(.15, .5, suF));
-    diffuseColor.rgb = mix(flower ? petal * (.62 + .5 * smoothstep(.1, .95, d)) : green, mix(green, petal, share * .35), blurred);
+    // the rim of the body, where one looks along it, frays leaf by leaf: the outline is made of leaves and not of the few edges of the shape
+    float face = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+    if (face < (flower ? (open ? .3 : .2) + .3 * h.y : on > .5 ? (open ? .3 : .16) + .42 * tone : .6)) discard;
+    if (open && !flower && (on < .5 || crowd < .3 + .3 * tone)) discard;
+    vec3 green = diffuseColor.rgb * mix(.42, .7 + .85 * tone * tone, on) * (.8 + .4 * crowd);
+    green = mix(green, diffuseColor.rgb, smoothstep(.2, .7, suF));
+    // rings of petals, darker towards the heart; the wide heads are balls of small florets
+    vec3 bloom = petal * (own > .07 ? (1.1 - .4 * d * d) * mix(.62 + .5 * suLeaf(q / .03).x, .9, smoothstep(.004, .015, suF)) : (.5 + .55 * smoothstep(0., .8, d)) * (.9 + .14 * sin(d * 13. + turn + h.x * 9.)));
+    diffuseColor.rgb = mix(flower ? bloom : green, mix(green, petal, share * .4), blurred);
   } else if (suKind > ${SKIN.water - 4}. && suKind < ${SKIN.water + 4}.) {
     // the recipe of the lakes, for water a few metres wide and out of the wind
     vec2 at = vSuAt.xz; float fine = 1. - smoothstep(.05, .5, max(suP.x, suP.y));
