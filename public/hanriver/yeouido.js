@@ -265,7 +265,7 @@ function leafSpray(T) {
   return tex;
 }
 
-function grove(T,scene,season,time,views,instances,distant=false) {
+function grove(T,scene,season,time,leavesMap,instances,distant=false) {
   const woodMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   woodMat.onBeforeCompile=s=>{
     s.vertexShader='varying vec3 barkPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbarkPoint=position;');
@@ -277,7 +277,7 @@ function grove(T,scene,season,time,views,instances,distant=false) {
     `);
   };
   const bark=surface(T,scene,'yeouido-trunks',woodMat);
-  const mat=new T.MeshLambertMaterial({map:leafSpray(T),vertexColors:true,side:T.DoubleSide,alphaTest:.38});
+  const mat=new T.MeshLambertMaterial({map:leavesMap,vertexColors:true,side:T.DoubleSide,alphaTest:.38});
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{parkSeason:season,parkTime:time});
     s.vertexShader='uniform float parkSeason,parkTime;\n'+s.vertexShader.replace('#include <color_vertex>',`
@@ -341,14 +341,16 @@ function grove(T,scene,season,time,views,instances,distant=false) {
       }
     }
   }
-  const places=instances?null:[...data.trees,...data.bank,...data.borderTrees];
-  const count=instances || places.length;
+  const places=instances!=null?null:[...data.trees,...data.bank,...data.borderTrees];
+  const count=instances ?? places.length;
   const crown=leaves.build(count),trunk=bark.build(count);
+  // Each pair is compacted, uploaded and retired together. Keep its two
+  // colour attributes, but share a single transform per tree.
+  crown.instanceMatrix=trunk.instanceMatrix;
   if(places){
     const mat=new T.Matrix4(),scale=new T.Vector3(),tint=new T.Color();
     places.forEach(([x,y,z,k],i)=>{
       mat.makeRotationY(rand()*TAU).scale(scale.set(k*(.8+rand()*.41),k*(.8+rand()*.4),k*(.78+rand()*.45))).setPosition(x,y,z);
-      crown.setMatrixAt(i,mat);
       trunk.setMatrixAt(i,mat);
       crown.setColorAt(i,tint.setRGB(.8+rand()*.4,.88+rand()*.24,.78+rand()*.44));
       trunk.setColorAt(i,tint.setRGB(.85+rand()*.3,.85+rand()*.3,.85+rand()*.3));
@@ -361,10 +363,7 @@ function grove(T,scene,season,time,views,instances,distant=false) {
     const tone=1+.23*Math.sin(91*x+5*y)+.17*Math.sin(74*z-2*y);
     for(let j=0;j<3;j++)color.array[3*v+j]*=tone;
   }
-  const view = instanceView([trunk, crown]);
-  if (places) view.reset(count);
-  views.add(view);
-  return {crown,trunk,view};
+  return {crown,trunk};
 }
 
 
@@ -884,13 +883,15 @@ export function* prepareYeouido(T,world,getMeter,background=false) {
     views.clear();
     grid?.dispose();
     cruise?.ride.dispose();
+    const maps=new Set();
     for(const mesh of owned){
       if(ready)world.remove(mesh);
       mesh.dispose?.();
       mesh.geometry.dispose();
-      mesh.material.map?.dispose();
+      if(mesh.material.map)maps.add(mesh.material.map);
       mesh.material.dispose();
     }
+    for(const map of maps)map.dispose();
     owned.clear();
   }
   try{
@@ -911,9 +912,24 @@ export function* prepareYeouido(T,world,getMeter,background=false) {
     yield;
     const runners=athletes(T,scene,false),riders=athletes(T,scene,true);
     yield;
-    const {crown:trees,trunk}=grove(T,scene,season,time,views);
+    // One leaf texture for the hand placed and grid trees, at both distances.
+    const leavesMap=leafSpray(T), grow=(n,far)=>grove(T,scene,season,time,leavesMap,n,far);
+    const {crown:trees,trunk}=grow();
     yield;
-    grid=buildGrid(T,scene,{block,batch,tube,shapes,car,views},(n,far)=>grove(T,scene,season,time,views,n,far),
+    const far=grow(undefined,true);
+    far.crown.name='yeouido-cherries-far';
+    far.trunk.name='yeouido-trunks-far';
+    const row=instanceView([trunk,trees],null,Infinity,[far.trunk,far.crown]);
+    row.reset(trunk.count);
+    views.add(row);
+    function planted(n,distant) {
+      const pool=grow(n,distant);
+      pool.view=instanceView([pool.trunk,pool.crown]);
+      views.add(pool.view);
+      return pool;
+    }
+    yield;
+    grid=buildGrid(T,scene,{block,batch,tube,shapes,car,views},planted,
       [...data.trees,...data.bank,...data.borderTrees,...data.mats],getMeter);
     yield;
     const people=parkPeople(T,scene,time,true),signs=markers(T,scene);
@@ -953,13 +969,14 @@ export function* prepareYeouido(T,world,getMeter,background=false) {
         const active=!wet && hour>=5 && hour<23 && (near<620 || trees.visible);
         runners.update(dt,P,active);
         riders.update(dt,P,active);
-        if (near>=620 && !mats.visible && !trees.visible && !grid.hasTrees) return;
+        if (near>=620 && !mats.visible && !trees.visible && !grid.hasTrees) return row.sync();
         const date=new Date(Date.now()+324e5);
         mats.visible &&= !wet && hour>=9 && hour<22 && date.getUTCMonth()>=2 && date.getUTCMonth()<11;
         if(mats.visible && Math.hypot(P.x+4000,P.z-4140)<178) for(const mesh of people)mesh.userData.showNear(P.x,P.z);
         const m=date.getUTCMonth()+1, d=date.getUTCDate();
         season.value=m<=2 || m===12 ? 0 : (m===3 && d>=26 || m===4 && d<=14) ? 1 : m>=10 ? 3 : 2;
         trees.visible &&= season.value!==0;
+        row.sync();
         grid.setLeaves(season.value!==0);
         water.value=mulbitOn(date,hour,wet)?1:0;
         jets.visible=near<300 && !!water.value && world.userData?.mulbitWater==null;

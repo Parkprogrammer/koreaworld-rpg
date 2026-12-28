@@ -2,7 +2,7 @@
 // bridge profiles, including the low graphics path and the legacy fallback.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Scene, Vector3, AdditiveBlending, Raycaster, PerspectiveCamera } from 'three';
+import { Scene, Vector3, AdditiveBlending, Raycaster, PerspectiveCamera, OrthographicCamera, Frustum, Matrix4 } from 'three';
 import { tSeoulNight, fountainOn, setHanRiverData, setHanWaterShader } from '../src/hanriver.js';
 import { buildHanRiverSystem } from '../src/han-river-build.js';
 import { decodeTerrainTile } from '../src/chunk-format.js';
@@ -40,6 +40,77 @@ for (const [i,row] of raw.packed.entries()) {
   for (const s of at) assert.ok(real.some(p=>Math.abs(p-s)<=1),'reflection without a pier '+i+' '+s);
   for (const s of real) if (s>row[6] && s<row[7]) assert.ok(at.some(p=>Math.abs(p-s)<=1),'pier without a reflection '+i+' '+s);
 }
+// Test both bridge buffers in the game camera and a light camera. Check
+// the rejected triangles directly, independently of the run boxes. A
+// skipped triangle must be wholly outside at least one clipping plane.
+function bridgeViews(multi) {
+  const renderer = { isWebGLRenderer: true, extensions: { has: k => multi && k === 'WEBGL_multi_draw' } };
+  const scene = new Scene(), river = buildHanRiverSystem(scene, origin, 3.55, renderer);
+  const parts = river.group.children.filter(m => m.receiveShadow && m.geometry.index);
+  assert.equal(parts.length, 2);
+  const cam = new PerspectiveCamera(65, 844/390, .2, 24000);
+  cam.position.set(-4404, 9.5, 3994);
+  const light = new OrthographicCamera(-500,500,500,-500,1,3000);
+  light.position.set(-2240, 550, 5250);
+  light.lookAt(-1840, 1, 5370);
+  const frustum = new Frustum(), vp = new Matrix4(), p = new Vector3();
+  let count = 0, freed = 0;
+  for (const m of parts) {
+    const g = m.geometry, ix = g.index.array, pos = g.attributes.position;
+    assert.equal(!!m.isBatchedMesh, multi);
+    if (multi) for (const a of [m._matricesTexture, m._indirectTexture]) a.addEventListener('dispose', () => freed++);
+    for (let view = 0; view <= 12; view++) {
+      const shadow = view === 12, eye = shadow ? light : cam;
+      if (!shadow) cam.rotation.y = view * Math.PI/6;
+      eye.updateMatrixWorld();
+      if (shadow) m.onBeforeShadow(renderer, null, cam, light);
+      else m.onBeforeRender(renderer, scene, cam);
+      frustum.setFromProjectionMatrix(vp.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(m.matrixWorld));
+      let i = 0;
+      function skip(to) {
+        for (; i < to; i += 3) {
+          const a = ix[i], b = ix[i+1], c = ix[i+2];
+          let outside = false;
+          for (const plane of frustum.planes) {
+            if (plane.distanceToPoint(p.fromBufferAttribute(pos, a)) < 0 &&
+                plane.distanceToPoint(p.fromBufferAttribute(pos, b)) < 0 &&
+                plane.distanceToPoint(p.fromBufferAttribute(pos, c)) < 0) { outside = true; break; }
+          }
+          if (!outside) assert.fail('missing bridge face at '+i+' in view '+view);
+        }
+      }
+      for (let j = 0; j < (multi ? m._multiDrawCount : 1); j++) {
+        const start = multi ? m._multiDrawStarts[j]/ix.BYTES_PER_ELEMENT : g.drawRange.start;
+        const n = multi ? m._multiDrawCounts[j] : g.drawRange.count;
+        assert.ok(start >= i && !(start % 6) && !(n % 6) && start+n <= ix.length);
+        skip(start);
+        i += n;
+        if (!shadow) count += n/3;
+      }
+      skip(ix.length);
+      if (shadow) m.onAfterShadow(renderer, null, cam, light);
+      else m.onAfterRender(renderer, scene, cam);
+      assert.deepEqual(g.drawRange, { start: 0, count: Infinity });
+      if (multi) {
+        assert.equal(m._multiDrawCount, 1);
+        assert.equal(m._multiDrawStarts[0], 0);
+        assert.equal(m._multiDrawCounts[0], ix.length);
+      }
+    }
+  }
+  const external = parts[0].onAfterShadow = () => {};
+  river.dispose();
+  assert.equal(freed, multi ? 4 : 0);
+  assert.equal(parts[0].onAfterShadow, external);
+  for (const m of parts) {
+    assert.equal(m.onBeforeRender, Object.getPrototypeOf(m).onBeforeRender);
+    assert(!m.isBatchedMesh && !m._matricesTexture && !m._indirectTexture && !m._multiDrawCounts && !m._multiDrawStarts);
+  }
+  return count;
+}
+const simple = bridgeViews(false), batched = bridgeViews(true);
+assert.ok(batched > 0 && batched < simple, 'fewer bridge triangles in the park');
+
 const scene=new Scene(), han=buildHanRiverSystem(scene,origin);
 const water=han.group.getObjectByName('han-water');
 const {material,geometry}=water, {uniforms:u}=material;

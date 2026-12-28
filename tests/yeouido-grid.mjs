@@ -6,8 +6,10 @@ import {cruisePose,circuitSeconds} from '../public/hanriver/yeouido-cruise.js';
 import {heightAt} from '../scripts/bake-props.mjs';
 import cells from '../public/hanriver/yeouido-grid-data.js';
 import {local as mulbitLocal} from '../public/nature/mulbit.js';
-import {tileHeight,buildGrid} from '../public/hanriver/yeouido-grid.js';
+import {paint, pack, surfaceData} from '../public/hanriver/yeouido-primitives.js';
+import {pavingSurface,tileHeight,buildGrid} from '../public/hanriver/yeouido-grid.js';
 import {createYeouidoVisit,nearYeouido} from '../public/hanriver/han-water.js';
+import {instanceView} from '../public/hanriver/park-view.js';
 import {createYeouido,prepareYeouido} from '../public/hanriver/yeouido.js';
 
 import {decodeTerrainTile} from '../src/chunk-format.js';
@@ -17,6 +19,44 @@ function getMeter(i,j){
   if(!tiles.has(key))tiles.set(key,decodeTerrainTile(Uint8Array.from(readFileSync(new URL('../public/chunks/height_'+key+'.bin',import.meta.url))).buffer));
   return tiles.get(key).fine.get(i*2048+j);
 }
+// Blocks may only replace a piecewise linear surface within one centimetre.
+// The fine triangles share the coarse diagonal. Check every covered vertex,
+// including edges inherited by smaller neighbours, and the exact tile rim.
+function checkSurface(source) {
+  const { h, cells } = pavingSurface(source);
+  for (let y=0; y<=50; y++) for (let x=0; x<=50; x++) {
+    const i = x + y*51;
+    const border = !x || !y || x===50 || y===50;
+    assert.ok(Math.abs(source[i]-h[i]) <= (border ? 0 : 1));
+    if (x===50 || y===50) continue;
+    const step = cells[x+y*50];
+    if (!step || x%step || y%step) continue;
+    assert.ok((step===2 || step===4 || step===8) && x+step<=50 && y+step<=50);
+    const a = h[i], b = h[i+step], c = h[i+step*51], d = h[i+step*52];
+    for (let v=0; v<=step; v++) for (let u=0; u<=step; u++) {
+      const expected = u+v<=step ? a*(step-u-v)+b*u+c*v : d*(u+v-step)+b*(step-v)+c*(step-u);
+      assert.equal(h[i+u+51*v]*step, expected);
+    }
+  }
+}
+{
+  // Shared floor corners may be reused. A seam in paint or shading must
+  // survive even at identical positions, including the 32 to 16 bit switch.
+  const g = surfaceData(paint, false), top = [[0,0,0],[0,0,1],[1,0,0]];
+  for (let i=0; i<22000; i++) g.face(top,0xffffff);
+  g.face(top,0xff0000);
+  g.face([top[0],top[2],top[1]],0xffffff);
+  const a = pack(g).value, {value:b, move} = pack(g,true);
+  assert.ok(a.ix instanceof Uint32Array && b.ix instanceof Uint16Array);
+  assert.equal(b.p.length, 9*3);
+  assert.equal(a.ix.length, b.ix.length);
+  assert.equal(new Set(move).size, 4);
+  for (const key of ['p','normal','c']) {
+    assert.ok(move.includes(b[key].buffer));
+    for (let j=0; j<a.ix.length; j++) for (let k=0; k<3; k++)
+      assert.equal(a[key][3*a.ix[j]+k], b[key][3*b.ix[j]+k]);
+  }
+}
 const keys=new Set(),areas=new Map(),doors=[],sources=new Set();
 let area=0,maxError=0;
 for(const [x,z,h,polys,marks,rail,sq,axes] of cells){
@@ -25,6 +65,7 @@ for(const [x,z,h,polys,marks,rail,sq,axes] of cells){
     assert(Math.abs(Math.hypot(...normal)-1)<1e-6);
   }
   assert(!keys.has(x+','+z));keys.add(x+','+z);
+  checkSurface(getMeter(x,z));
   assert.equal(getMeter(x,z).length,2601);assert.equal(h.length,36);assert(h.every(Number.isFinite));
   assert(sq>=0&&sq<=2500);area+=sq;
   for(const [kind,id,...rings] of polys){
@@ -133,7 +174,7 @@ assert(!nearYeouido(-1880,4330));
 assert(nearYeouido(-1880,4330,200));
 const scene=new T.Scene(),before=scene.onBeforeRender;
 const park=createYeouido(T,scene,getMeter);
-const seenBatches=new Set(),seenCars=new Set();
+const seenBatches=new Set(),seenCars=new Set(),treesInPark=fixtures.filter(([k])=>k===1).length;
 let carCount=0,peak=0;
 // The runtime first acquires the survey, then builds the nearest group.
 park.update(.016,{x:-4318,z:3957});
@@ -143,6 +184,16 @@ for(const key of areas.keys()){
   park.update(.016,p);
   await park.pending;
   for(const m of scene.children){
+    if(m.name.startsWith('yeouido-grid-trunks')){
+      assert(m.count<=m.instanceMatrix.count && m.instanceMatrix.count<treesInPark/2);
+      const a=m.instanceMatrix.array;
+      for(let q=0;q<m.count;q++){
+        const x=a[q*16+12],z=a[q*16+14],i=Math.floor(x/50),j=Math.floor(z/50);
+        const h=getMeter(i,j);
+        assert(h && a[q*16+13]>=4.4-1e-5);
+        assert(Math.abs(a[q*16+13]-tileHeight(h,x-i*50,z-j*50))<.005);
+      }
+    }
     if(m.name.startsWith('yeouido-grid-')&&!m.isInstancedMesh){
       assert(m.geometry.attributes.position.array.every(Number.isFinite));
       assert(m.geometry.attributes.normal.array.every(Number.isFinite));
@@ -167,6 +218,7 @@ try{
   const p={x:-4318,z:3957};
   const tree=k=>scene.getObjectByName('yeouido-grid-'+k);
   const trunks=[tree('trunks'),tree('trunks-far')],leaves=[tree('foliage'),tree('foliage-far')];
+  assert(trunks.every((m,i)=>m.instanceMatrix===leaves[i].instanceMatrix));
   Date.now=()=>Date.UTC(2026,0,3,3);
   park.update(.016,p);
   assert(trunks.every(m=>m.visible && m.count>0));
@@ -184,19 +236,52 @@ try{
   await park.pending;
 }finally{Date.now=now;}
 
+// Turning away and back within the overlap cannot change the model.
+// When a shadow pass needs all trees, keep the distance choice for later.
+{
+  const batch=()=>({visible:true,count:1,instanceMatrix:new T.InstancedBufferAttribute(new Float32Array(48),16)});
+  const near=batch(),far=batch(),v=instanceView([near],1,Infinity,[far]);
+  v.reset(1);
+  const eye=new T.Matrix4().elements;
+  function at(d,visible,n,f,casters=false){
+    eye[12]=d;
+    const plane={normal:{x:1,y:0,z:0},constant:visible?1:-3};
+    v.draw(Array(6).fill(plane),eye,casters);
+    assert.deepEqual([near.count,far.count,far.visible],[n,f,!!f]);
+    for(const m of [near,far])if(m.count)assert.deepEqual(m.instanceMatrix.updateRanges,[{start:0,count:16}]);
+  }
+  at(150,true,1,0); at(169,true,0,1);
+  at(150,false,0,0); at(150,true,0,1);
+  near.castShadow=true;
+  at(150,false,1,0,true); at(150,true,0,1);
+  at(143,true,1,0); at(150,true,1,0);
+  // A second town update may replace a shorter batch before either upload.
+  v.reset(2);
+  assert.deepEqual(near.instanceMatrix.updateRanges,[{start:0,count:32}]);
+  v.reset(3);
+  assert.deepEqual(near.instanceMatrix.updateRanges,[]);
+}
+
 // A rotating eye may trim rows, never tint a different tree or remove
 // an offscreen shadow caster. An array camera gets the full set.
 const eyes=new T.PerspectiveCamera(56,1.5,.1,1500);
 const renderer={shadowMap:{enabled:false}},all=()=>({isArrayCamera:true});
 const sample=scene.children.filter(m=>m.name==='yeouido-trunks'||m.name==='yeouido-cherries'||m.name.startsWith('yeouido-grid-trunks'));
 const rows=sample.map(m=>[m.count,m.instanceMatrix.array.slice(),m.instanceColor?.array.slice()]);
+const pair=['trunks','cherries'].map(k=>scene.getObjectByName('yeouido-'+k));
+const far=pair.map(m=>scene.getObjectByName(m.name+'-far'));
+const leaf=pair[1].material.map;
+let sprays=0,reduced=0;
+assert(leaf && far[1].material.map===leaf);
+for(const k of ['foliage','foliage-far'])assert.equal(scene.getObjectByName('yeouido-grid-'+k).material.map,leaf);
+leaf.addEventListener('dispose',()=>sprays++);
 const map=scene.getObjectByName('yeouido-grid--18,15');
 assert(map?.isBatchedMesh);
 let smaller=0,trimmed=0,disposed=0;
 for(const a of [map._matricesTexture,map._indirectTexture])a.addEventListener('dispose',()=>disposed++);
-for(const dz of [1,-1]){
+for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
   eyes.position.set(-4318,11,3957);
-  eyes.lookAt(-4318,11,3957+dz);
+  eyes.lookAt(-4318+dx,11,3957+dz);
   eyes.updateMatrixWorld();
   scene.onBeforeRender(renderer,scene,eyes);
   for(const [i,m] of sample.entries()){
@@ -211,6 +296,26 @@ for(const dz of [1,-1]){
       j++;
     }
   }
+  // Each distance uses the same transform and tints as the authored row.
+  const positions=new Set();
+  for(const level of [pair,far]){
+    assert.equal(level[0].instanceMatrix,level[1].instanceMatrix);
+    assert.equal(level[0].count,level[1].count);
+    for(let k=0;k<level[0].count;k++){
+      const matrix=level[0].instanceMatrix.array.subarray(16*k,16*k+16);
+      const id=matrix[12]+','+matrix[14];
+      assert(!positions.has(id));positions.add(id);
+      for(const [i,m] of level.entries()){
+        const [n,a,c]=rows[sample.indexOf(pair[i])];
+        let j=0;
+        while(j<n && (matrix[12]!==a[16*j+12]||matrix[14]!==a[16*j+14]))j++;
+        assert(j<n);
+        assert.deepEqual(m.instanceMatrix.array.subarray(16*k,16*k+16),a.subarray(16*j,16*j+16));
+        assert.deepEqual(m.instanceColor.array.subarray(3*k,3*k+3),c.subarray(3*j,3*j+3));
+      }
+    }
+  }
+  reduced+=far[0].count;
   map.onBeforeRender(renderer,scene,eyes);
   const index=map.geometry.index, stride=index.array.BYTES_PER_ELEMENT;
   let end=0,drawn=0;
@@ -223,10 +328,17 @@ for(const dz of [1,-1]){
   }
   if(drawn<index.count)trimmed++;
 }
-assert(smaller&&trimmed);
-sample[0].castShadow=renderer.shadowMap.enabled=true;
+assert(smaller&&trimmed&&reduced);
+assert(far.every((m,i)=>m.geometry.index.count<pair[i].geometry.index.count));
+try{
+  Date.now=()=>Date.UTC(2026,0,3,3);
+  park.update(.016,{x:-4318,z:3957});
+  assert(!pair[1].visible && !far[1].visible);
+}finally{Date.now=now;}
+pair[0].castShadow=renderer.shadowMap.enabled=true;
 scene.onBeforeRender(renderer,scene,eyes);
-assert.equal(sample[0].count,rows[0][0]);
+assert.equal(pair[0].count,rows[sample.indexOf(pair[0])][0]);
+assert(far.every(m=>!m.visible&&!m.count));
 scene.onBeforeRender(renderer,scene,all());
 for(const [i,m] of sample.entries()){
   const [n,a,c]=rows[i];
@@ -250,6 +362,8 @@ const late=park.pending;
 assert(late);
 park.dispose();
 assert.equal(disposed,2);
+assert.equal(sprays,1);
+assert(!map._matricesTexture && !map._indirectTexture && !map._multiDrawStarts && !map._multiDrawCounts);
 assert.equal(scene.onBeforeRender,before);
 await late;
 assert.equal(scene.children.length,0);

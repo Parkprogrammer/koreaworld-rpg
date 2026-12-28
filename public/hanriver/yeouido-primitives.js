@@ -24,14 +24,15 @@ export function surfaceData(paint, withUV=true) {
       }
     }
   }
-  function face(points, hex, coords) {
+  function face(points, hex, coords, project) {
     const base=positions.length/3, c=paint(hex);
-    points.forEach((p,i)=>{
-      positions.push(...p);
+    for (let i=0; i<points.length; i++) {
+      const p = project ? project(points[i]) : points[i];
+      positions.push(p[0],p[1],p[2]);
       colors.push(c.r,c.g,c.b);
       if (withUV && coords) uv.push(...coords[i]);
       if (i>=2) indices.push(base,base+i,base+i-1);
-    });
+    }
   }
   return {face,rings,positions,colors,indices,uv};
 }
@@ -94,7 +95,44 @@ export function paint(hex){
   return c;
 }
 
-export function pack(g){
+// Different surfaces often share a corner, but the two sides of a step
+// must not share its normal. Merge only exact matches, after shading.
+// Reuse the normal scratch space as the remap plus a bounded lookup.
+function compact(p, normal, c, ix, scratch) {
+  const n = p.length / 3;
+  const rows = new Uint32Array(scratch.buffer, 0, n);
+  const mask = (1 << Math.min(16, 31 - Math.clz32(2 * n))) - 1;
+  const table = new Uint32Array(scratch.buffer, 4 * n, mask + 1);
+  const bits = new Uint32Array(p.buffer);
+  table.fill(0);
+  let count = 0;
+  for (let i = 0, k = 0; i < n; i++, k += 3) {
+    // Metre-aligned coordinates often share the entire low half.
+    const hash = Math.imul(bits[k], 997) ^ Math.imul(bits[k+2], 7937) ^ bits[k+1];
+    const key = (hash ^ hash>>>16) & mask;
+    const j = table[key] - 1, a = j * 3;
+    if (j >= 0 && bits[a] === bits[k] && bits[a+1] === bits[k+1] && bits[a+2] === bits[k+2] &&
+        normal[a] === normal[k] && normal[a+1] === normal[k+1] && normal[a+2] === normal[k+2] &&
+        c[a] === c[k] && c[a+1] === c[k+1] && c[a+2] === c[k+2]) {
+      rows[i] = j;
+      continue;
+    }
+    if (count < i) for (let v = 0; v < 3; v++) {
+      const to = count * 3 + v;
+      bits[to] = bits[k+v];
+      normal[to] = normal[k+v];
+      c[to] = c[k+v];
+    }
+    rows[i] = count;
+    table[key] = ++count;
+  }
+  const idx = count < 65535 && ix.BYTES_PER_ELEMENT === 4 ? new Uint16Array(ix.length) : ix;
+  for (let k = 0; k < ix.length; k++) idx[k] = rows[ix[k]];
+  const trim = a => count === n ? a : a.slice(0, 3 * count);
+  return { p: trim(p), ix: idx, normal: trim(normal), c: trim(c) };
+}
+
+export function pack(g, merge=false){
   const p=new Float32Array(g.positions),c=new Uint8Array(g.colors);
   const ix=p.length/3>=65535 ? new Uint32Array(g.indices) : new Uint16Array(g.indices);
   // Equivalent to indexed BufferGeometry.computeVertexNormals. Keep the
@@ -115,7 +153,8 @@ export function pack(g){
     const scale=len ? 127/len : 0;
     normal[i]=Math.round(a*scale);normal[i+1]=Math.round(b*scale);normal[i+2]=Math.round(d*scale);
   }
-  return give({p,ix,normal,c},[p.buffer,ix.buffer,normal.buffer,c.buffer]);
+  const data = merge && p.length ? compact(p, normal, c, ix, temp) : {p,ix,normal,c};
+  return give(data, [data.p.buffer, data.ix.buffer, data.normal.buffer, data.c.buffer]);
 }
 
 export function packedMesh(T,scene,name,data,roughness=.73) {

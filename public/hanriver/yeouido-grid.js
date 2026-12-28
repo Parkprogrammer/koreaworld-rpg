@@ -1,13 +1,14 @@
+import { viewRuns } from '../lib/view-runs.js';
 import earcut from '../app-ext/earcut.js';
 import { split } from '../lib/clusters.js';
-import { instanceView } from './park-view.js';
+import { MAX_REACH, farModel, instanceView, treeReach } from './park-view.js';
 import { aside } from '../lib/aside.js';
 import { surfaceData, block, tube, shapes, paint, pack, packedMesh } from './yeouido-primitives.js';
 
 // Coordinates inside a 50 m tile are stored in centimetres. Heights are the
 // 51 x 51 (legacy 6 x 6) samples, including the shared edge, used by the terrain streamer.
 export function tileHeight(h,x,z){
-  if(h.length===2601){
+  if(h.length>=2601){
     const i=Math.max(0,Math.min(49,Math.floor(x))),j=Math.max(0,Math.min(49,Math.floor(z)));
     const u=x-i,v=z-j,n=i+j*51;
     return (u+v<=1?h[n]*(1-u-v)+h[n+1]*u+h[n+51]*v:
@@ -40,6 +41,32 @@ function cut(ring,dist){
     p=q;
   }
   return out;
+}
+// Most clips keep all of the polygon or none. Avoid making two lists
+// of points for those cases. Axis 2 is the diagonal of the DEM face.
+const emptyRing = [];
+function clip(ring, axis, edge, side) {
+  const n = ring.length;
+  if (!n) return ring;
+  let p = ring[n-1], inside = 0;
+  let a = side * ((axis === 0 ? p.x : axis === 1 ? p.y : p.x + p.y) - edge);
+  let out;
+  for (let i = 0; i < n; i++) {
+    const q = ring[i], b = side * ((axis === 0 ? q.x : axis === 1 ? q.y : q.x + q.y) - edge);
+    if ((a < 0 && b > 0) || (a > 0 && b < 0)) {
+      const t = a / (a-b);
+      out ??= inside ? ring.slice(0,i) : [];
+      out.push({x:p.x+t*(q.x-p.x), y:p.y+t*(q.y-p.y)});
+    }
+    if (b >= 0) {
+      if (out) out.push(q);
+      else if (inside < i) out = [q];
+      inside++;
+    } else if (inside && !out) out = ring.slice(0,i);
+    p = q;
+    a = b;
+  }
+  return out || (inside ? ring : emptyRing);
 }
 // Intersect each terrain triangle with survey-aligned bands, including the riser.
 // Only the footprint is surveyed. Tread heights and nosings are illustrative.
@@ -77,8 +104,81 @@ function planar(h,x0,z0,x1,z1){
   }
   return true;
 }
-function paving(g,[tx,tz,h,polys,,,,axes]){
+// Simplify one height surface shared by pavement, paint and crossings.
+// Corners and both triangle planes come from this metre grid. A block
+// can change a sampled height by at most a centimetre. Keep every sample
+// on the tile edge. Smaller neighbours inherit the whole shared edge.
+export function pavingSurface(source) {
+  const h = new Float32Array(source), cells = new Uint8Array(50 * 50);
+  for (let step = 8; step > 1; step >>= 1) {
+    for (let z = 0; z <= 50 - step; z += step) {
+      next: for (let x = 0; x <= 50 - step; x += step) {
+        const start = z * 50 + x;
+        if (cells[start]) continue;
+        const i = z * 51 + x, right = i + step, bottom = i + step * 51;
+        const a = h[i], b = h[right], c = h[bottom], d = h[bottom + step];
+        // A large diagonal follows the same diagonals as the unit grid.
+        // The difference is affine on each unit triangle, so it reaches
+        // its maximum at one of these vertices.
+        for (let j = 0; j <= step; j++) for (let k = 0; k <= step; k++) {
+          const v = j + k <= step ? a * (step - k - j) + b * k + c * j :
+            d * (k + j - step) + c * (step - k) + b * (step - j);
+          const edge = x + k === 0 || z + j === 0 || x + k === 50 || z + j === 50;
+          if (Math.abs(v - step * source[i + 51 * j + k]) > (edge ? 0 : step)) continue next;
+        }
+        for (let j = 0; j <= step; j++) {
+          if (j < step) cells.fill(step, start + j * 50, start + j * 50 + step);
+          for (let k = 0; k <= step; k++) {
+            const v = j + k <= step ? a * (step - k - j) + b * k + c * j :
+              d * (k + j - step) + c * (step - k) + b * (step - j);
+            h[i + j * 51 + k] = v / step;
+          }
+        }
+      }
+    }
+  }
+  return { h, cells };
+}
+
+function paving(g,[tx,tz,source,polys,,,,axes]){
+  // The 10 m previews, soft ground, waterline and stairs retain their profiles.
+  const fine = source.length === 2601;
+  let surface;
   for(const [index,[kind,,...loops]] of polys.entries()){
+    const plain = kind !== 17 && kind !== 31 && kind !== 32;
+    const shared = fine && plain && kind >= 3;
+    if (shared) surface ??= pavingSurface(source);
+    const h = shared ? surface.h : source;
+    const underMapo = kind === 31 && tx >= -84 && tx <= -82 && tz >= 79 && tz <= 80;
+    const least = fine ? (underMapo ? 1 : kind < 3 ? 5 : kind === 31 || kind === 32 ? 10 : kind >= 34 ? 1 : 2) : 10;
+    const size = shared ? 8 : least;
+    const place = p => [tx*50+p.x,kind===17?Math.max(4.08,tileHeight(h,p.x,p.y)+.06):tileHeight(h,p.x,p.y)+lift[kind],tz*50+p.y];
+
+    function patch(rect, x, z, step) {
+      if (rect.length < 3 || x >= 50 || z >= 50) return;
+      const flat = shared && x + step <= 50 && z + step <= 50 && surface.cells[x + 50*z] >= step;
+      if (step > least && !flat) {
+        const half = step / 2;
+        for (let k = 0; k < 2; k++) {
+          const part = clip(rect, 0, x+half, k ? 1 : -1);
+          if (part.length < 3) continue;
+          patch(clip(part, 1, z+half, -1), x+k*half, z, half);
+          patch(clip(part, 1, z+half, 1), x+k*half, z+half, half);
+        }
+        return;
+      }
+      const i = x + 51*z;
+      if (plain && (step === 1 || flat) && h[i]+h[i+52*step] === h[i+step]+h[i+51*step]) {
+        if (Math.abs(area(rect)) >= .00001) g.face(rect,colors[kind],null,place);
+        return;
+      }
+      for (const sign of [-1,1]) {
+        const poly = clip(rect, 2, x+z+step, sign);
+        if (poly.length < 3 || Math.abs(area(poly)) < .00001) continue;
+        if (kind === 31 || kind === 32) terraces(g,poly,h,tx,tz,kind,axes?.[index]);
+        else g.face(poly,colors[kind],null,place);
+      }
+    }
     // The game's slim Three namespace omits ShapeUtils. Use the same
     // hole-aware earcut as the regional terrain, directly in this worker.
     const flat=[],holes=[],points=[];
@@ -95,36 +195,22 @@ function paving(g,[tx,tz,h,polys,,,,axes]){
     const indices=earcut(flat,holes);
     for(let i=0;i<indices.length;i+=3){
       const vertices=[points[indices[i]],points[indices[i+1]],points[indices[i+2]]];
-      const xs=vertices.map(p=>p.x),zs=vertices.map(p=>p.y);
-      const left=Math.min(...xs),top=Math.min(...zs),right=Math.max(...xs),bottom=Math.max(...zs);
+      const a=vertices[0],b=vertices[1],c=vertices[2];
+      const left=Math.min(a.x,b.x,c.x),top=Math.min(a.y,b.y,c.y);
+      const right=Math.max(a.x,b.x,c.x),bottom=Math.max(a.y,b.y,c.y);
       // On a plane the sub-triangles interpolate exactly the same heights.
       // Require every centimetre sample to agree, including the shared edge.
-      const plain=kind!==17 && kind!==31 && kind!==32;
       if(plain && planar(h,left,top,right,bottom)){
-        g.face(vertices.map(p=>[tx*50+p.x,tileHeight(h,p.x,p.y)+lift[kind],tz*50+p.y]),colors[kind]);
+        g.face(vertices,colors[kind],null,place);
         continue;
       }
       // Split at both DEM axes and the diagonal. A long thin cycleway can
       // otherwise float across a ramp even when both endpoints are correct.
-      const underMapo=kind===31&&tx>=-84&&tx<=-82&&tz>=79&&tz<=80;
-      const step=h.length===2601?(underMapo?1:kind<3?5:kind===31||kind===32?10:kind>=34?1:2):10;
-      for(let x=Math.floor(left/step)*step;x<right;x+=step){
-        const strip=cut(cut(vertices,p=>p.x-x),p=>x+step-p.x);
+      for(let x=Math.floor(left/size)*size;x<right;x+=size){
+        const strip=clip(clip(vertices,0,x,1),0,x+size,-1);
         if(strip.length<3)continue;
-        for(let z=Math.floor(top/step)*step;z<bottom;z+=step){
-          const rect=cut(cut(strip,p=>p.y-z),p=>z+step-p.y);
-          if(rect.length<3)continue;
-          if(plain && step===1 && h[x+51*z]+h[x+51*z+52]===h[x+51*z+1]+h[x+51*z+51]){
-            if(Math.abs(area(rect))>=.00001)g.face(rect.map(p=>[tx*50+p.x,tileHeight(h,p.x,p.y)+lift[kind],tz*50+p.y]),colors[kind]);
-            continue;
-          }
-          for(const sign of [-1,1]){
-            const poly=cut(rect,p=>sign*(p.x+p.y-x-z-step));
-            if(poly.length<3||Math.abs(area(poly))<.00001)continue;
-            if(kind===31||kind===32){terraces(g,poly,h,tx,tz,kind,axes?.[index]);continue;}
-            g.face(poly.map(p=>[tx*50+p.x,kind===17?Math.max(4.08,tileHeight(h,p.x,p.y)+.06):tileHeight(h,p.x,p.y)+lift[kind],tz*50+p.y]),colors[kind]);
-          }
-        }
+        for(let z=Math.floor(top/size)*size;z<bottom;z+=size)
+          patch(clip(clip(strip,1,z,1),1,z+size,-1),x,z,size);
       }
     }
   }
@@ -433,63 +519,12 @@ export async function gridMesh(cells){
       }
     }
   }
-  const result = pack(g), { p, ix } = result.value;
+  const result = pack(g, true), { p, ix } = result.value;
   // One conservative box per contiguous run, built in the same worker.
   const cut = split(p, ix, null, false, 256, 48, 18).next().value.data;
   result.value.cut = cut;
   result.move.push(cut.buffer);
   return result;
-}
-
-// A 250 m group can straddle the eye. Keep its original surface order and
-// draw the visible runs together. Like the tile renderer, every draw uses
-// identity transform 0. No duplicate vertices, material or index buffer.
-function gridView(T, mesh, cut) {
-  if (!cut?.length || globalThis.__game?.renderer?.isWebGPURenderer) return;
-  const size = cut.length / 8, side = Math.ceil(Math.sqrt(size));
-  const unit = new Float32Array(new T.Matrix4().elements);
-  const matrix = new T.DataTexture(unit, 4, 1, T.RGBAFormat, 1015); // FloatType
-  const ids = new T.DataTexture(new Uint32Array(side * side), side, side, 1029, 1014); // R32UI
-  matrix.needsUpdate = ids.needsUpdate = true;
-  const frustum = new T.Frustum(), projection = new T.Matrix4();
-  const box = new Float32Array(cut.buffer, cut.byteOffset, cut.length);
-  const index = mesh.geometry.index, stride = index.array.BYTES_PER_ELEMENT;
-  const starts = new Int32Array(size), counts = new Int32Array(size);
-  function ranges(renderer, cam) {
-    if (cam.isArrayCamera) {
-      starts[0] = 0; counts[0] = index.count; mesh._multiDrawCount = 1;
-      return;
-    }
-    const clip = projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(mesh.matrixWorld);
-    const planes = frustum.setFromProjectionMatrix(clip).planes;
-    // Without multi-draw each run costs a separate driver call. Draw
-    // through short hidden gaps while keeping the endpoints exact.
-    const gap = renderer.extensions?.has('WEBGL_multi_draw') === false ? 4096 : 288;
-    let n = 0, last = 0;
-    outer: for (let i = 0; i < cut.length; i += 8) {
-      for (let j = 0; j < 6; j++) {
-        const p = planes[j], normal = p.normal;
-        const x = box[normal.x < 0 ? i : i + 4], y = box[normal.y < 0 ? i + 1 : i + 5], z = box[normal.z < 0 ? i + 2 : i + 6];
-        if (normal.x * x + normal.y * y + normal.z * z + p.constant < -.05) continue outer;
-      }
-      const start = cut[i + 3], end = start + cut[i + 7];
-      if (n && start - last <= gap) counts[n - 1] += end - last;
-      else { starts[n] = start * stride; counts[n++] = end - start; }
-      last = end;
-    }
-    mesh._multiDrawCount = n;
-  }
-  Object.assign(mesh, {
-    isBatchedMesh: true, _matricesTexture: matrix, _indirectTexture: ids, _colorsTexture: null,
-    _multiDrawStarts: starts, _multiDrawCounts: counts, _multiDrawCount: 0,
-    onBeforeRender: (r, s, cam) => ranges(r, cam),
-    onBeforeShadow: (r, o, cam, light) => ranges(r, light),
-  });
-  mesh.geometry.addEventListener('dispose', function release() {
-    mesh.geometry.removeEventListener('dispose', release);
-    matrix.dispose();
-    ids.dispose();
-  });
 }
 
 // Loading the full survey as a module on the page would retain its
@@ -529,10 +564,17 @@ export function buildGrid(T,scene,tools,grove,existing,getMeter){
 
 function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
   const groups=new Map(),plants=[];
-  const samples=new Map(cells.map(([x,z,h])=>[x+','+z,h]));
+  const samples=new Map(cells.map(([x,z,h])=>[x*2048+z,h]));
   function groundAt(x,z,fallback){
-    const i=Math.floor(x/50),j=Math.floor(z/50),h=samples.get(i+','+j);
-    return h?tileHeight(h,x-i*50,z-j*50):fallback;
+    const i=Math.floor(x/50),j=Math.floor(z/50),saved=samples.get(i*2048+j);
+    // Tree rows and the other end of a rail may already have a metre
+    // survey even when that group's pavement is still in the queue.
+    const fine=saved?.length===2601 ? saved : getMeter?.(i,j);
+    const h=fine?.length>=2601 ? fine : !getMeter && saved;
+    if(h)return tileHeight(h,x-i*50,z-j*50);
+    // If a surveyed cell has yet to arrive, leave its trees out and retry
+    // any rail pointing into it. Only use an edge beyond the survey.
+    if(!saved)return fallback;
   }
   // Only compare a tree to manual placements within one adjacent bin.
   const occupied=new Map();
@@ -559,11 +601,23 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
     for(const [k,u,v,height] of marks){
       if(k!==1)continue;
       const X=x*50+u/100,Z=z*50+v/100,Y=tileHeight(h,u/100,v/100);
-      if(Y<4.4||overlaps(X,Z))continue;
+      if(overlaps(X,Z))continue;
       plants.push([X,Y,Z,height]);
     }
   }
-  const nearTrees=grove(plants.length,false),farTrees=grove(plants.length,true);
+  // Any circle of radius r fits into one strip of width 2r. Size the
+  // buffers from the busiest strip, before removing any wet sites.
+  const xs=plants.map(p=>p[0]).sort((a,b)=>a-b);
+  function capacity(r){
+    let n=0;
+    for(let i=0,j=0;i<xs.length;i++){
+      while(xs[i]-xs[j]>2*r+.01)j++;
+      n=Math.max(n,i-j+1);
+    }
+    return n;
+  }
+  const limit=380;
+  const nearTrees=grove(capacity(MAX_REACH),false),farTrees=grove(capacity(limit),true);
   const matrix=new T.Matrix4(),scale=new T.Vector3();
   for(const [key,pool] of [['',nearTrees],['-far',farTrees]]){
     pool.crown.name='yeouido-grid-foliage'+key;
@@ -573,13 +627,17 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
   // Get the far end of a rail from the next tile. The polygon rings
   // stay in the worker even when their outline has several holes.
   function prepare([x,z,h,id,marks]){
+    let wait=false;
     const props=marks.map(row=>{
       const [k,u,v,a,length,end]=row;
       if(k!==26 && (k<30 || k>33))return row;
       const X=x*50+u/100+Math.cos(a)*length, Z=z*50+v/100+Math.sin(a)*length;
-      return [k,u,v,a,length,end,groundAt(X,Z,tileHeight(h,u/100,v/100))];
+      let y=groundAt(X,Z,null);
+      if(y===undefined)wait=true;
+      if(y===null)y=tileHeight(h,Math.min(50,Math.max(0,X-x*50)),Math.min(50,Math.max(0,Z-z*50)));
+      return [k,u,v,a,length,end,y];
     });
-    return [x,z,h,id,props];
+    return wait ? null : [x,z,h,id,props];
   }
   function ready(group){
     if(!getMeter)return true;
@@ -592,13 +650,13 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
     for(let i=0;i<heights.length;i++){
       const [x,z]=group.cells[i];
       group.cells[i][2]=heights[i];
-      samples.set(x+','+z,heights[i]);
+      samples.set(x*2048+z,heights[i]);
     }
     return true;
   }
   function attach(group,data){
     const m=packedMesh(T,scene,'grid-'+group.id,data);
-    gridView(T,m,data.cut);
+    if (data.cut?.length && !globalThis.__game?.renderer?.isWebGPURenderer) viewRuns(T,m,data.cut,true);
     m.receiveShadow=true;
     m.material.onBeforeCompile=shader=>{
       shader.vertexShader='varying vec2 gridXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -674,7 +732,7 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
     for(let i=0;i<group.cells.length;i++){
       const [x,z,h]=group.source[i];
       group.cells[i][2]=h;
-      samples.set(x+','+z,h);
+      samples.set(x*2048+z,h);
     }
   }
   let lastX=Infinity,lastZ=Infinity,queue=[],pending,dead=false,elapsed=0,retry=Infinity;
@@ -701,12 +759,14 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
       const group=queue.shift();
       if(group.mesh)continue;
       if(group.next>elapsed){retry=Math.min(retry,group.next);continue;}
-      if(!ready(group)){
+      const cells=ready(group) && group.cells.map(prepare);
+      if(!cells || cells.includes(null)){
+        if(cells)drop(group);
         group.next=elapsed+.25;
         retry=Math.min(retry,group.next);
         continue;
       }
-      pending=aside(import.meta.url,'gridMesh',[group.cells.map(prepare)]).then(data=>{
+      pending=aside(import.meta.url,'gridMesh',[cells]).then(data=>{
         if(dead)return;
         if(group.distance>=615)drop(group);
         else attach(group,data);
@@ -719,24 +779,27 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
       return true;
     }
   }
+  let reach;
   function showPlants(p){
+    reach=treeReach();
     nearTrees.n=farTrees.n=0;
     for(const tree of plants){
-      const [x,y,z,height]=tree;
+      const [x,base,z,height]=tree;
       const d=(x-p.x)**2+(z-p.z)**2;
-      if(d>380**2)continue;
+      if(d>limit**2)continue;
+      const y=groundAt(x,z,base);
+      if(y==null || y<4.4)continue;
       // Retain the current model through a 24 m band on a return visit.
-      tree.far=d>(tree.far?144:168)**2;
+      tree.far=farModel(d,tree.far,reach);
       const pool=tree.far?farTrees:nearTrees;
       const k=Math.min(1.8,.66+height*.072+.13*Math.sin(x*12+z*7));
-      matrix.makeRotationY(x+z).scale(scale.set(k,Math.max(.79,height/6.2),k)).setPosition(x,groundAt(x,z,y),z);
-      pool.crown.setMatrixAt(pool.n,matrix);
+      matrix.makeRotationY(x+z).scale(scale.set(k,Math.max(.79,height/6.2),k)).setPosition(x,y,z);
       pool.trunk.setMatrixAt(pool.n++,matrix);
     }
     for(const pool of [nearTrees,farTrees]){
       for(const m of [pool.crown,pool.trunk]){
         m.visible=!!pool.n;m.count=pool.n;
-        if(pool.n)m.instanceMatrix.needsUpdate=true;
+        if(!pool.view && pool.n)m.instanceMatrix.needsUpdate=true;
       }
       pool.view?.reset(pool.n);
     }
@@ -754,7 +817,7 @@ function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
       const moved=Math.hypot(lastX-p.x,lastZ-p.z)>=8;
       if(moved || elapsed>=retry)queueVisible(p);
       const changed=work();
-      if(moved || changed)showPlants(p);
+      if(moved || changed || reach!==treeReach())showPlants(p);
     },
     dispose(){
       dead=true;

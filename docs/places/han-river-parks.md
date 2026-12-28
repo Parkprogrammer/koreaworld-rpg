@@ -52,6 +52,10 @@ At Ttukseom the fountain jets, star and spirals should share the phone budget wi
 
 On small screens at low detail, turn in place at Nodeul and then zoom in across the river. The nearest edge of a square must be at least 320 m away before the renderer can simplify it. A narrower field of view pushes the transition farther out. Enter the distant setting 32 m beyond the return distance. Turning alone keeps the same detail. Ground queries always use the survey. Compared with the metre mesh, the limit is 2 cm nearby and on tagged paving, and 45 cm for distant unmarked ground. The extra indices never exceed the space freed by sharing vertices in the same tile. Check seam coverage and the two draw ranges with `node tests/meter-mesh.mjs` and `node tests/stream-shell-prepare.mjs`.
 
+물빛광장과 유람선 선착장에서 한 바퀴 돌아보세요. 포장면은 50 m 구역의 가장자리를 유지하고, 안쪽은 원본과의 높이 차이가 1 cm 이하인 곳에서만 합칩니다. 같은 위치라도 선 색이나 면의 방향이 다른 꼭짓점은 남깁니다. 한강 교량의 상판과 철골은 카메라마다 화면에 들어오는 구간을 골라 그립니다. 시선을 돌릴 때 화면 가장자리에 걸친 다리와 수면 반사가 남는지 살펴보세요.
+
+Turn in place at Mulbit Square and at the cruise pier. The paving keeps every 50 m boundary sample. Interior patches can share a plane within 1 cm of the original height. Vertices with different paint or normals stay separate. Watch the ends of the bridge and the reflection at the edge of the screen. Each camera chooses its own visible spans. Run `node tests/han-reflections.mjs` to check the triangles skipped by a player camera and a test light camera.
+
 ## 재현 / Reproduction
 
 물빛광장의 1 m 지형을 다시 맞춘 뒤 `node scripts/bake-yeouido-plaza.mjs --refit`으로 기존 텐트와 주차칸 위치를 유지하며 높이를 다시 계산합니다. `--check`를 함께 쓰면 파일을 바꾸지 않고 검사합니다. `node tests/yeouido-slopes.mjs`로 교차 지점과 진입로를, `node tests/yeouido-plaza.mjs`로 수조와 방문자의 발 위치, 분수의 중복 여부를 확인합니다.

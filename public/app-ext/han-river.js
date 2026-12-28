@@ -1,3 +1,4 @@
+import { viewRuns } from '../lib/view-runs.js';
 import {buildMapo} from './mapo-bridge.js';
 // Han River water and bridges, built once at the start. Moved out of the Vite bundle (2026-12-23, JS total guard):
 // src/main.js loads it by URL while the start screen loads and calls make(dependencies). Node tests and the WebGPU
@@ -794,16 +795,24 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     else if (bi === 6 || bi === 1) truss(U.sa + 26, U.sb - 26, deckY + 0.2, () => deckY + 10, hw - 0.6, bi === 6 ? ST : C, 15, 1);
     else if (bi === 23) for (const sg of S) vp(Dp, sm, sg * (hw + 2.2), deckY - 1.2, deckY, 5, 26, cS, 5.2, 26);
   };
-  // Where each bridge lies in the two shared buffers, with a box around it: the decks and the steel of all bridges are one draw each
-  // (about 65,000 and 72,000 triangles), and each draw now covers only the bridges from the first to the last one in view.
-  const spans = [];
+  // Separate runs can skip the hidden middle of a bridge without another
+  // draw. A device with one range per draw keeps one box per bridge.
+  const multi = !!(renderer?.isWebGLRenderer && renderer.extensions?.has?.('WEBGL_multi_draw'));
+  const decks = [], steel = [], part = new THREE.Box3();
+  function spans(rows, bounds, start, end) {
+    for (let a = start; a < end;) {
+      const b = multi ? Math.min(end, a + 1024) : end;
+      const { min, max } = bounds(a, b, part);
+      // Each quad has four corners and six indices.
+      rows.push(min.x, min.y, min.z, 1.5 * a, max.x, max.y, max.z, 1.5 * (b - a));
+      a = b;
+    }
+  }
   lib.G.HAN_BRIDGE_PROFILES.forEach((b, bi) => {
-    const d0 = Dn(), a0 = An();
+    const d = Dn(), a = An();
     build(b, bi);
-    const d1 = Dn(), a1 = An(), box = new THREE.Box3();
-    if (d1 > d0) Db(d0, d1, box);
-    if (a1 > a0) box.union(Ab(a0, a1, new THREE.Box3()));
-    if (!box.isEmpty()) spans.push({ d0, d1, a0, a1, box });
+    spans(decks, Db, d, Dn());
+    spans(steel, Ab, a, An());
   });
 
   const deckMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.25 }); // 청크 도로 mats.road와 같은 반사(r .94, mt .02, ev .25)
@@ -861,25 +870,11 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
     if (g) nearMesh.geometry = g;
   };
   const steelMesh = addM(Ag(), accentMat, { receiveShadow: true });
-  // Before each draw, with the camera of that pass (view, reflections, shadow): only the run of bridges from the first to the last in its
-  // frustum. Every other pass and every ray afterwards sees the whole buffer again.
-  const view = new THREE.Frustum(), vp = new THREE.Matrix4(), wb = new THREE.Box3();
-  const inView = (cam, m, key) => {
-    vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(m.matrixWorld);
-    view.setFromProjectionMatrix(vp, cam.coordinateSystem);
-    let lo = -1, hi = -1;
-    for (let i = 0; i < spans.length; i++) {
-      const s = spans[i];
-      if (s[key + 1] > s[key + 0] && view.intersectsBox(wb.copy(s.box))) { if (lo < 0) lo = i; hi = i; }
-    }
-    // Quads of 4 corners become 6 indices.
-    if (lo < 0) m.geometry.setDrawRange(0, 0);
-    else m.geometry.setDrawRange(spans[lo][key + 0] * 1.5, (spans[hi][key + 1] - spans[lo][key + 0]) * 1.5);
-  };
-  const whole = (r, s, c, g) => g.setDrawRange(0, Infinity);
-  deckMesh.onBeforeRender = (r, s, cam) => { const e = cam.matrixWorld.elements; nearAt(e[12], e[14]); inView(cam, deckMesh, 'd'); };
-  deckMesh.onAfterRender = whole;
-  if (steelMesh) { steelMesh.onBeforeRender = (r, s, cam) => inView(cam, steelMesh, 'a'); steelMesh.onAfterRender = whole; }
+  viewRuns(THREE, deckMesh, new Float32Array(decks), multi, cam => {
+    const e = cam.matrixWorld.elements;
+    nearAt(e[12], e[14]);
+  });
+  if (steelMesh) viewRuns(THREE, steelMesh, new Float32Array(steel), multi);
   const lightMesh = addM(Gg(), lightMat, { name: 'han-bridge-lights', visible: false, renderOrder: 2 });
   const fountainMesh = addM(fountainGeo, fountainMat, { name: 'banpo-rainbow-fountain', visible: false, renderOrder: 2 });
   scene.add(group); warmHidden(lightMesh); warmHidden(fountainMesh);
