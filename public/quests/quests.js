@@ -2,6 +2,7 @@
 // 원래 src/quests/index.js
 // Vite 번들 밖 모듈(public/phone, public/interact와 같은 방식): 처음 쓸 때 한 번 받는다. 번들 함수와 three.js는 lazy-entry가 globalThis.__koopLib로 넘겨 준다.
 import { levelOf, giftOf } from '../god/levels.js';
+import { lineIcons } from '../ui/line-icons.js';
 import { JOB, KINDS, DUTY, settle, alive, comboPct, rankInfo, rankOf, tripScale, quickTip, limitOf, longer, taxiMeter, windowMs } from './shift.js';
 const { THREE, mergeGeometries, Dist, fmt, colGeo, mkEl, ldJ, svJ, getSh } = globalThis.__koopLib;
 document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('quests.css', import.meta.url).href }));
@@ -127,7 +128,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   // 수집 지도 탭(public/journey/progress-map-core.js): 시도마다 모은 것을 칠한 도식 지도, 시도를 누르면 그곳 목록(모듈이 옛 판이면 탭 내용 없음)
   const MTAB = 'map', mapTab = guideTab && mkEl('button', { type: 'button', textContent: '🗺️ 수집 지도' }, guideTab.parentNode);
   if (mapTab) { mapTab.dataset.qtab = MTAB; tabBtns.push(mapTab); }
-  const names = { jobs: '직업', codex: '구 도감', photos: '사진 미션', timemachine: '한양 타임머신', cities: '도시 도장', guide: '여정 안내', map: '수집 지도' };
+  // 액티비티 탭: 도움말, 스마트폰과 같은 할 수 있는 일 목록(public/ui/things-to-do.js, 처음 열 때 받음). 단추를 누르면 그곳으로 바로 이동
+  const ATAB = 'todo', todoTab = tabBtns[0] && mkEl('button', { type: 'button', textContent: '🏄 액티비티' }, tabBtns[0].parentNode);
+  if (todoTab) { todoTab.dataset.qtab = ATAB; tabBtns.push(todoTab); }
+  const names = { jobs: '직업', codex: '구 도감', photos: '사진 미션', timemachine: '한양 타임머신', cities: '도시 도장', guide: '여정 안내', map: '수집 지도', todo: '액티비티' };
   for (const b of tabBtns) { b.title = b.textContent; b.textContent = names[b.dataset.qtab] || b.textContent; }
   let mapSel = -1, mapFocus = -1;
   let cityP = null, cityTok = 0;
@@ -145,6 +149,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
 
   // 일하는 동안의 한 줄: 팁이 남은 시간과 연속. 순간이동으로 가면 줄어드는 몫은 단추에 적는다
   const span = t => `<span>${t}</span>`;
+  // 단추(hActs)는 글자만 쓰고, 제목과 줄과 남은 시간의 이모지는 선 아이콘으로
+  const drawHud = () => { for (const el of [hTitle, hDist, hBody]) lineIcons(el, D); };
   const tipLeft = m => m.limit ? Mx(0, m.limit - (elap - m.t0)) : 0;
   function shiftLine() {
     const now = Date.now(), gm = giftOf('combo'), n = alive(state.shift, now, gm);
@@ -170,11 +176,12 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     const r = aft?.r, up = !side && r.up && rankInfo(r.done);
     hTitle.textContent = side ? side.title : up ? `⭐ 등급이 올랐어요: ${up.name}` : '일을 마쳤어요';
     hDist.textContent = side ? side.d || '' : `₩${r.won.toLocaleString()}`;
-    if (hActs.hidden) return;
+    if (hActs.hidden) return drawHud();
     hBody.innerHTML = side ? `<div>${escapeLabel(side.t)}</div><div class="qh-shift">${shiftLine()}</div>`
       : `<div class="qh-shift">${receipt(r)}</div><div class="qh-shift">${up ? span(`이제 보수 +${up.pay}%`) + span('더 멀고 비싼 일이 들어와요') : shiftLine()}</div>`;
     const btns = side || !aft.again ? '' : fmt(Q.actBtn, { a: 'more', l: '하나 더' }) + fmt(Q.actBtn, { a: 'close', l: '닫기' });
     if (hActM !== btns) hActs.innerHTML = hActM = btns;
+    drawHud();
   }
   const settled = (m, r, msg, modal) => { globalThis.__koopSfx?.cue?.('reward', .45); reward(r.xp, r.won); if (hActs.hidden || m.back || m.trip) onToast?.(msg); /* 펼친 칸의 영수증과 같은 말은 두 번 하지 않는다 */ actM = null; aft = { kind: m.kind, r, till: elap + 25, again: 1 }; upMark(); upHud(true); if (modal) renderModal(); };
 
@@ -186,9 +193,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     hudEl.style.display = 'block'; if (hudEl.dataset) hudEl.dataset.hotkey = '';
     hTitle.textContent = hActs.hidden ? m.targetName : m.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
     hDist.textContent = m.idle ? m.clock || '' : d < 1e3 ? `${d}m` : `${(d / 1e3).toFixed(1)}km`;
-    if (hActs.hidden) return;
+    if (hActs.hidden) return drawHud();
     hBody.innerHTML = (m.targetName !== m.title ? `<div>${escapeLabel(m.targetName)}</div>` : '') + (m.line ? `<div>${escapeLabel(m.line)}</div>` : '') + (m.idle ? `<div class="qh-shift">${shiftLine()}</div>` : '');
     const btns = m.acts.map(([a, l]) => fmt(Q.actBtn, { a, l })).join(''); if (hActM !== btns) hActs.innerHTML = hActM = btns;
+    drawHud();
   }
 
   function upHud(force = false) {
@@ -213,7 +221,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     if (hActs.hidden) {
       const pk0 = m.phase === QI[18], verb = m.kind === QI[14] ? (pk0 ? '픽업하기' : '배달하기') : m.kind === QI[15] ? (pk0 ? '손님 태우기' : '내려 주기') : '';
       hTitle.innerHTML = (verb ? `<span class="qh-vb">${verb}</span> ` : '') + `<span ${m.kind === QI[14] && pk0 ? 'data-ps' : 'data-pl'} data-ko>${escapeLabel(m.targetName)}</span>`;
-      return;
+      drawHud(); return;
     }
     hTitle.textContent = m.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
     const ab = (a, l) => fmt(Q.actBtn, { a, l: l.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '') }), pk = m.phase === QI[18], fa = m.fare?.toLocaleString();
@@ -227,6 +235,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     btns += ab('cancel', '취소');
     hBody.innerHTML = desc.replace(' ' + dist + ')', ')') + (KINDS.includes(m.kind) ? `<div class="qh-shift">${left ? span(left < 60 ? `⏱ ${left}초 안에 가면 팁` : `⏱ ${Mf(left / 60)}분 ${left % 60}초 안에 가면 팁`) : ''}${shiftLine()}</div>` : '') + (side ? `<div>${escapeLabel(side.t)}</div>` : '');
     if (hActM !== btns) hActs.innerHTML = hActM = btns;
+    drawHud();
     if (key !== !!hudEl.dataset?.hotkey) hudEl.dataset.hotkey = key ? 'Z' : '';
   }
 
@@ -462,14 +471,14 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     c.querySelectorAll('button').forEach((el, i) => { el.onclick = btns[i][1]; });
     // 같은 이름 단추(지도에 표시 등)가 여러 카드에 있으므로 단추마다 카드 제목을 설명으로 이어 줌
     const tb = c.querySelector?.('b'); if (tb) { tb.id = `qcard-t${++qcN}`; c.querySelectorAll('button').forEach(el => el.setAttribute?.('aria-describedby', tb.id)); }
-    return c;
+    lineIcons(c, D); return c;
   }
   function renderModal() {
     const screens = window.__game?.screens;
     screens?.header(modalEl.querySelector('.qpanel'), 2);
     const { roofs, titles, hopBest, tankN } = getRoofProgress();
     statsEl.textContent = fmt(Q.statsTpl, { lv: levelOf(state.xp), xp: state.xp.toLocaleString(), won: state.won.toLocaleString(), v: nK(state.visited), r: nK(roofs), h: hopBest > 1 ? fmt(Q.comboTpl, { h: hopBest }) : '', t: tankN ? fmt(Q.tankTpl, { t: tankN }) : '', p: nK(state.photos), pn: photos.length, g: nK(state.gates) });
-    const cs = window.__game?.cities?.summary(); cityStat.textContent = cs?.cities ? `🧭 도착 도장 ${cs.cities}/${cs.total}, 완성 ${cs.complete}` : '';
+    const cs = window.__game?.cities?.summary(); cityStat.textContent = cs?.cities ? `🧭 도착 도장 ${cs.cities}/${cs.total}, 완성 ${cs.complete}` : ''; lineIcons(cityStat, D);
     for (const b of tabBtns) {
       const active = b.dataset.qtab === tab;
       b.classList.toggle(QI[27], active);
@@ -610,6 +619,12 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
           addCard(c.got, c.title, c.desc, actions.map(([b, f]) => [b, () => { toggle(false); f(); }]), `<small>${c.blurb}</small>`);
         }
         for (const c of cd.cards(P.x, P.z)) addCard(c.got, c.title, c.desc, c.here ? [['🧭 다음 발견 표시', () => { toggle(false); cd.mark(P.x, P.z); }]] : [[QB.go, () => { toggle(false); c.go(); }]]);
+      }).catch(() => {});
+    } else if (tab === ATAB) {
+      const tok = ++cityTok;
+      import(new URL('../ui/things-to-do.js', import.meta.url).href).then(td => {
+        if (tok !== cityTok || tab !== ATAB || !open) return;
+        for (const [, rows] of td.THINGS) for (const [what, where, to] of rows) if (to?.length) addCard(0, what, where, to.map(t => [t[0] || '바로 이동', () => td.goThing(window.__game, what, t, { toast: onToast, leave: () => toggle(false) })]));
       }).catch(() => {});
     } else if (tab === GTAB) {
       const tok = ++cityTok;
