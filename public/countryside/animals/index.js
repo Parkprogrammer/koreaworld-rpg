@@ -14,6 +14,7 @@ import { moment } from '../../nature/tidal-flats.js';
 import { doing, sunAt } from './calendar.js';
 import { goatHerd } from './goats.js';
 import { change, writeLine } from './member.js';
+import { parkHerds } from './dogparks.js';
 import { ranchHerds } from './ranches.js';
 import { COLUMNS, animalMaterial, animalUniforms } from './shader.js';
 import { CORNERS, FAR, prepare, shapeTexels } from './shapes.js';
@@ -139,7 +140,7 @@ export function createCountryAnimals(env, scene) {
   // ---- herds ----
 
   function plansNear(px, pz) {
-    const out = [...ranches, ...safariHerds()];
+    const out = [...ranches, ...safariHerds(), ...parkHerds(px, pz, SEEN)];
     farm = farm?.parent ? farm : scene.getObjectByName('farmland');
     for (const p of shedsOf(farm, px, pz, SEEN + 60)) {
       const key = `${round(p.x)},${round(p.z)}`;
