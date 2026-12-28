@@ -2796,7 +2796,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         // 고속도로에는 유턴이 없다. 불러온 도로망 끝에 닿아 되돌아갈 수밖에 없는 차는 보이지 않는 곳에서 다른 자리의 차로 바꾼다.
         if (e.kr && !e.c && dest.v === e.u && dest.u === e.v && dot < -.9 && !ag.respawn && ag !== ridingAgent) ag.respawn = 1;
         const vb = (5 + 13 * Mmax(0, dot) ** 3) * wv;
-        const vc = dest.v === e.u && dest.u === e.v && dot < -.9 && !e.ring ? 2.5 : dot > .985 ? 99 : dot > .94 ? vb + (dot - .94) / .045 * (30 - vb) : vb;
+        const vc = dot < -.9 && !e.ring ? 2.5 : dot > .985 ? 99 : dot > .94 ? vb + (dot - .94) / .045 * (30 - vb) : vb;
         sp = Mmin(sp, Msqrt(vc * vc + wb * Mmax(0, rem - (vc < 3 ? 8 : 3))));
         // 다음 간선이 짧으면 그 끝의 회전도 지금부터 줄인다: 예전에는 34 m 간선에 들어서는 순간 끝 회전 속도로 급제동했다(신촌).
         const n2 = ag.n2e === dest && ag.n2;
@@ -3224,9 +3224,14 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       // 막다른 길 끝의 유턴(되돌아가는 간선으로 넘어감): 예전에는 길 끝에서 한 프레임에 180도 돌아 반대 차로로 건너뛰었다.
       // 길 끝 앞에서 나란한 두 차로 사이를 U자(3차 곡선)로 돈다. 곡선은 진행 방향으로 0.75h만큼 나갔다 돌아오므로 그만큼 앞에서 시작한다.
       // 차로 간격이 좁아도 회전 반경이 2.7 m는 되게 h를 잡는다(소형차 최소 회전 반경 4.5~5.5 m보다 작다: 한 번에 도는 단순화, 추정).
-      const back = n.v === e.u && n.u === e.v && dot < -.9 && !e.ring && !n.ring && !deck && !ag.pursuit;
+      // The way back need not be this road's own reverse: the two halves of a divided road end at one node and go on to different
+      // ones (29 road ends in Seoul, 연세로 north of the Sinchon rotary among them). With no curve there a car was set 12 m to the
+      // side and turned 161 degrees in one frame. The same U, as wide as the two lane ends lie apart.
+      const back = dot < -.9 && !e.ring && !n.ring && !deck && !ag.pursuit;
       if (back) {
-        const h = Mmax(3.6, (laneOffset(e, ag.lane, ag.wid, e.L) + laneOffset(n, pickLane(ag, n, 1), ag.wid, 0)) * .667);
+        let wide = laneOffset(e, ag.lane, ag.wid, e.L) + laneOffset(n, pickLane(ag, n, 1), ag.wid, 0);
+        if (n.v !== e.u) { laneP(ag, e, e.L, ag.lane); const ex = _lp[6], ez = _lp[7]; laneP(ag, n, 0, pickLane(ag, n, 1)); wide = Mhypot(_lp[6] - ex, _lp[7] - ez); }
+        const h = Mmax(3.6, wide * .667);
         const Ru = Mmin(.75 * h + ag.len * .5, e.L * .45);
         if (e.L - m[0] < Ru) {
           laneP(ag, e, e.L - Ru, ag.lane, lo);
