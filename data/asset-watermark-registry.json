@@ -22713,40 +22713,28 @@
     {
       "path": "models/heroes/eco-taebaek-paleozoic.glb",
       "watermarkId": "models/heroes/eco-taebaek-paleozoic.glb",
-      "sha256": "64ff808092bd596ef6401e9c7446643d3e9212c86dfb8812de1a409643b4013a",
-      "bytes": 182444,
+      "sha256": "0c70dcf94cd64b57edba81ce5ac24d86c2f82fb0374537f0dd8af4932ff39bda",
+      "bytes": 430624,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 838,
-      "matchedBits": 835,
-      "matchRate": 0.99642,
-      "zScore": 28.741,
-      "tris": 4900,
+      "geomBits": 1619,
+      "matchedBits": 1518,
+      "matchRate": 0.937616,
+      "zScore": 35.2165,
+      "tris": 9608,
       "quantTransforms": [
         {
           "s": [
-            0.0017578661574593258,
-            0.0017578661574593258,
-            0.0017578661574593258
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
-            -3.6000003814697266,
-            2.2250003814697266,
-            22.586602210998535
-          ]
-        },
-        {
-          "s": [
-            0.0013858455106482775,
-            0.0013858455106482775,
-            0.0013858455106482775
-          ],
-          "t": [
-            8.069999694824219,
-            7.705000177025795,
-            -0.5016665458679199
+            0,
+            0,
+            0
           ]
         }
       ]
