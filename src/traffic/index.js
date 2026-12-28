@@ -593,6 +593,18 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     for (let gx = Mfloor((x - maxD) / 100); gx <= Mfloor((x + maxD) / 100); gx++) for (let gz = Mfloor((z - maxD) / 100); gz <= Mfloor((z + maxD) / 100); gz++) for (const r of ixGrid.get(gx * 65536 + gz) || []) { const d = Math.hypot(r[2] - x, r[3] - z); if (d < bd) { bd = d; best = r; } }
     return best;
   };
+  // Outside Seoul the names come from traffic-ext/junction-names, loaded when the first light there is drawn
+  let JN = null, jnAsked = false;
+  const regionalIx = (x, z) => {
+    if (manifest.chunks?.[`${Mfloor(x / CHUNK_SIZE)},${Mfloor(z / CHUNK_SIZE)}`]) return null;
+    if (!jnAsked) {
+      jnAsked = true;
+      const get = f => fetch(assetUrl('data/junction-names/' + f)).then(r => { if (!r.ok) throw Error(`${f} ${r.status}`); return r.json(); });
+      const redraw = () => { lastLightCommit = -2; };
+      trafficExt('junction-names/index.js').then(m => { JN = m.createJunctionNames(get, redraw); redraw(); }, () => { jnAsked = false; });
+    }
+    return JN?.at(x, z);
+  };
   const _plM = new THREE.Matrix4(), _plT = new THREE.Matrix4().makeTranslation(1.62, 4.66, 0).multiply(new THREE.Matrix4().makeScale(.8, .72, 1)).multiply(new THREE.Matrix4().makeTranslation(-1.62, -5.26, 0));
   // 실제 도로명판: road-names.bin 을 받으면 칸을 동적으로 배정(같은 도로명,번호는 칸 공유), 없으면 기존 64개 간선도로 표로 대체
   // 2km 타일(public/data/road-names/rn_{tx}_{tz}.bin)을 신호등 반경(650m) 안만 받아 씁니다
@@ -1987,7 +1999,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       const L = headL[h];
       if (L === last) continue;
       last = L;
-      const r = ixAt(L[0], L[1]);
+      const r = ixAt(L[0], L[1]) || regionalIx(L[0], L[1]);
       if (!r) continue;
       const i = activeHeadCount + plateN++, p4 = h * 4;
       rnHead[i] = { ko: r[0], en: r[1], nums: false, key: 'X|' + r[0] };
@@ -4146,7 +4158,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         const L = headL[i], ax = headA[i], p4 = i * 4, ph = signalPhaseState(L, simTime, ax, { veh: 1, ped: 0 }), rs = rnHead[i] ? [rnHead[i].ko, rnHead[i].en] : null;
         heads.push({ x: headPose[p4], y: headPose[p4 + 1], z: headPose[p4 + 2], yaw: headPose[p4 + 3], ax, veh: ph.veh, ped: hasWalk(L) ? ph.ped : SIGNAL_PED.BLINK_OFF, flags: L[6], offset: L[4], cx: L[0], cz: L[1], roadKo: rs?.[0] || '', roadEn: rs?.[1] || '', roadNums: rnHead[i]?.nums || null, plate: !headHide[i] });
       }
-      return { simTime, totalSignals: lights.length, realSignalsLoaded, activeHeads: activeHeadCount, glbSignalReady, heads };
+      return { simTime, totalSignals: lights.length, realSignalsLoaded, activeHeads: activeHeadCount, glbSignalReady, heads, junctions: rnHead.slice(activeHeadCount, activeHeadCount + plateN).map(r => r.ko) };
     },
     get cityBuses() { return busFleet(); }, get coaches() { return coaches; }, get coachLines() { return coachOn ? BS : null; },
     // seq, i, e, s, loop: the regional route order (planRegionalBuses), the bus's place in it, its edge and distance along it, where the route
