@@ -387,6 +387,8 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   function part(i) { const m = mate[i]; if (m >= 0 && mate[m] === i) mate[m] = -1; mate[i] = g3[i] = -1; hl[i] = 0; for (let j = 0; j < N; j++) if (g3[j] === i) g3[j] = -1; if (st[i] === STOP) st[i] = WALK; }
   function free(i) {
     const f = falls.get(i); if (f) { falls.delete(i); f.lost?.(); }
+    // A contact can still be decaying in the player's impulse list.
+    if (px[i]?.npc) px[i] = null;
     self.fights?.gone(i);
     if (!ch[i] && st[i] === FREE) return;
     ch[i] = pv[i] = path[i] = nx[i] = plan[i] = null; st[i] = FREE; fade[i] = 0; fdir[i] = 0; hl[i] = dr[i] = hid[i] = 0; react.reset(i);
@@ -1250,11 +1252,24 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         sg[i] = at(ch[i], s[i], sg[i]);
         const ox = x[i], oz = z[i]; nxW[i] = -P.tz; nzW[i] = P.tx; const wx = P.tx * d[i], wz = P.tz * d[i];
         const interval = moveOnPath(i, dl, 7, ch[i].strideGain, dt, lk);
+        gait[i] = v[i] > (gait[i] > 0 ? .1 : .3) ? runs(i) : 0; // a band between, or a pace near the limit flickers
         // props, the player and the near citizens: the carjack avoid() through a proxy, every third frame near the player
         if (av && dist2 < avR * avR && i % 3 === phase3) {
           const o = px[i] ||= { x: 0, y: 0, z: 0 };
           o.x = x[i]; o.z = z[i]; o.y = y[i];
+          o.walkBy = gait[i] !== GAIT.RUN;
+          if (dist2 < 4) { o.yaw = yaw[i]; (o.npc ||= {}).age = self.ageOf(i); }
           av(o, dl * 3);
+          // Only the real walker gets a recovery clock. A fallen proxy
+          // would otherwise be skipped by avoid forever, even after reuse.
+          if (o.kdT > 0) {
+            px[i] = null;
+            const vx = o.kdVx, vz = o.kdVz;
+            knock(i, { vx, vy: 0, vz });
+            yaw[i] = atan2(vx, vz); self.fights?.gone(i);
+            continue;
+          }
+          if (o.shv?.fresh) { o.shv.fresh = false; o.shv.until = clk + 1.2; }
           if (o.x !== x[i] || o.z !== z[i]) {
             const mx = o.x - x[i], mz = o.z - z[i];
             const dl = -mx * P.tz + mz * P.tx, c2 = ch[i];
@@ -1266,7 +1281,6 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         const mx = x[i] - ox, mz = z[i] - oz, ml = hypot(mx, mz);
         vxS[i] = mx / interval; vzS[i] = mz / interval;
         if (ml > 1e-4) { const own = v[i] < .35 || mx * wx + mz * wz < 0, ty = own ? atan2(wx, wz) : atan2(mx, mz), dy = turnDelta(ty - yaw[i]); yaw[i] += dy * min(1, dl * 6); }
-          gait[i] = v[i] > (gait[i] > 0 ? .1 : .3) ? runs(i) : 0; // a band between, or a pace near the limit flickers
         ph[i] = E.phase ? E.phase(ph[i], ml, arch[i], i) : (ph[i] + ml * .7) % 1;
       } else if (S === WAIT) {
         stats.wait++;
@@ -1358,6 +1372,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
 
   const self = {
     N, frame, stats, ob, falls, react, knock, loosen,
+    bump(i) { const b = px[i]?.shv; return b?.until > clk ? b : null; },
     get slotEnd() { return slotEnd; }, get tailEnd() { return tailEnd; },
     // ambient-fight.js holds a walker for a while: their age, a step to a place, the ground under them, and back to their own way
     fights: null, ageOf: i => EE?.age?.(i) ?? 35,
@@ -1487,6 +1502,7 @@ export function createAmbientCrowd(o) {
       if (styN[i] !== sty[i] && (fresh || switchOk(ph[i], gait[i] === 1))) sty[i] = styN[i]; // in the middle of a step, where most walks look alike
       sp.center.set(x[i], y[i] + .9, z[i]); const f = sim.falls.size && sim.falls.get(i);
       HOW.waiting = st[i] === 2; HOW.held = held && gait[i] > -3; HOW.tipsy = !!tp[i]; HOW.turn = abs(hd[i]) > .01 ? hd[i] : 0; HOW.seen = fr.intersectsSphere(sp); if (sim.hid[i] && !f && !L.body && (x[i] - camX) ** 2 + (z[i] - camZ) ** 2 > AMB.hid ** 2) { L.ready = 1; continue; } HOW.fall = f ? f.k : 0; HOW.bed = !!f?.bed; HOW.knock = sim.fights?.size ? sim.fights.knock(i) : null; HOW.act = sim.fights?.size ? sim.fights.act(i) : null; if (HOW.plain && !HOW.seen) continue;
+      if (!HOW.knock && HOW.seen && !f) HOW.knock = sim.bump(i);
       const H = W.add(L, x[i], y[i], z[i], yaw[i], ph[i], gait[i], sty[i], fade[i] * solid, HOW);
       if (H && HOW.seen && gait[i] === GAIT.FILM) { phoneUp(H, yaw[i], sd); continue; }
       if (H && HOW.seen) { const sh = pair && !fol && sim.shareUmb(i); canopy(H, x[i], z[i], yaw[i], sd, sh, sh ? (sin(yaw[i]) * (z[m2] - z[i]) - cos(yaw[i]) * (x[m2] - x[i]) > 0 ? -1 : 1) : -1); }
