@@ -34,6 +34,7 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Summits outside Seoul / 서울 밖 산 정상 (`public/mountains/`, `data/mountains/`): positions of the peak nodes from OpenStreetMap (ODbL-1.0); list, heights and districts from the Korea Forest Service (facts)
 - Map and Vector Footprint Data (`public/chunks/`, `public/data/`, OpenFreeMap MVT):
   (c) OpenStreetMap contributors (ODbL-1.0) and Overture Maps Foundation (ODbL-1.0)
+- Turn restrictions outside Seoul / 서울 밖 회전 금지 (`public/data/regional-turns/`, `data/roads/osm-turns-kr.json.gz`), © OpenStreetMap contributors (ODbL-1.0)
 - Regional trail atlas / 지역 탐방로 자료 (`public/data/trails/`), © OpenStreetMap contributors (ODbL-1.0), Mapzen Terrain Tiles (USGS, NOAA). [Sources and limits / 출처와 범위](docs/TRAIL-ATLAS.md)
 - Elevation / DEM (`public/chunks/terrain_*.bin`, `public/data/korea-overview.bin`):
   AWS Terrain Tiles (SRTM / ETOPO1 / GMTED2010 public domain sources)
