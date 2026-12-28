@@ -328,8 +328,7 @@ export function areaPrefix(index, text, romanize, initials = false) {
 const aliases = { 초교: '초등학교', 고교: '고등학교', 터미날: '터미널', apt: '아파트' };
 function spelling(index, options, get) {
   const { query, nameWindow } = options;
-  // Expanding a compact alias would drop the requested consonant suffix.
-  if (!query || !/초교|고교|터미날|apt/i.test(query) || !/[가-힣]/.test(query) || /[ㄱ-ㅎᄀ-ᄒ]\s*$/.test(query) ||
+  if (!query || !/초교|고교|터미날|apt/i.test(query) || !/[가-힣]/.test(query) ||
       nameWindow?.page || (nameWindow?.score !== undefined && !nameWindow.alias)) {
     return lookup(index, options, get);
   }
@@ -341,6 +340,8 @@ function spelling(index, options, get) {
 
 async function tryAlias(index, options, get, expanded) {
   let hash, leaf;
+  // Compact aliases omit the consonant suffix, so use only the literal range.
+  if (/[ㄱ-ㅎᄀ-ᄒ]\s*$/.test(options.query)) return lookup(index, options, get);
   if (!options.nameWindow?.alias) {
     const literal = await lookup(index, options, async (id, signal, assetUrl) => {
       hash = id;
