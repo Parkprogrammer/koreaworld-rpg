@@ -26,6 +26,21 @@ function shorthand(token) {
   return new RegExp(pattern);
 }
 
+// "강릉터미널" is not a substring of "강릉시외버스터미널". Require both
+// the exact offered stop name (first field) and a matching terminal title.
+// Never infer one from an administrative district or the coach's kind.
+function terminalTerm(word) {
+  if (word.length < 5 || !word.endsWith('터미널')) return null;
+  const name = word.slice(0, word.endsWith('버스터미널') ? -5 : -3);
+  if (!/^[가-힣]{2,8}$/.test(name) || /(?:터미널|버스|정류소|정류장|공항|휴게소|역)$/.test(name)) return null;
+  const first = name + ' ', title = ' ' + name;
+  return { test(text) {
+    if (!text.startsWith(first)) return false;
+    const i = text.indexOf(title);
+    return i >= 0 && /^ *(?:(?:시외|고속|버스|종합|공용|공영|복합|여객|자동차|환승) *){0,4}터미널(?: |$)/.test(text.slice(i + title.length));
+  } };
+}
+
 // Match the province and county together without storing a second set of
 // search strings on every row. Province abbreviations are the ones shipped
 // by bus-terminals. Keep the literal token as the first choice for names.
@@ -56,10 +71,12 @@ export function coachMatcher(input) {
     const word = terms[0], initials = shorthand(word);
     if (initials) return text => initials.test(text) || text.includes(word);
     const district = districtTerm(word);
+    const terminal = terminalTerm(word);
+    if (terminal) return text => text.includes(word) || terminal.test(text) || !!district && text.includes(district);
     if (district) return text => text.includes(district) || text.includes(word);
     return text => text.includes(word);
   }
-  const tests = terms.map(shorthand), districts = terms.map(districtTerm);
+  const tests = terms.map(term => shorthand(term) || terminalTerm(term)), districts = terms.map(districtTerm);
   return text => {
     for (let i = 0; i < terms.length; i++) {
       if (text.includes(terms[i]) || tests[i]?.test(text)) continue;
