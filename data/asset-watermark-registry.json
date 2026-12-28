@@ -59386,16 +59386,16 @@
     {
       "path": "models/heroes/sejong-government-complex-south.glb",
       "watermarkId": "models/heroes/sejong-government-complex-south.glb",
-      "sha256": "0db0d391014c4ba283169c76c8e34dc6dde9ee94ece8a1dce23a851c111bceb1",
-      "bytes": 247496,
+      "sha256": "74691883047b353d828f9925366e4dcf1b62c845424171be9da013d82df4d6c9",
+      "bytes": 247432,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 732,
-      "matchedBits": 720,
-      "matchRate": 0.983607,
-      "zScore": 26.1684,
+      "geomBits": 741,
+      "matchedBits": 729,
+      "matchRate": 0.983806,
+      "zScore": 26.3397,
       "tris": 5076,
       "quantTransforms": [
         {
