@@ -24305,17 +24305,17 @@
     {
       "path": "models/heroes/ferry-tongyeong-coastal.glb",
       "watermarkId": "models/heroes/ferry-tongyeong-coastal.glb",
-      "sha256": "45efb35b0e8774e6c98d74968a964558bd5f16fc74e80715c2263d9e423b780f",
-      "bytes": 137372,
+      "sha256": "2e32624fed196f7de1240e107277a08af266a7f11c810b18115ff719d3414923",
+      "bytes": 482688,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 526,
-      "matchedBits": 486,
-      "matchRate": 0.923954,
-      "zScore": 19.4465,
-      "tris": 3820,
+      "geomBits": 1308,
+      "matchedBits": 1245,
+      "matchRate": 0.951835,
+      "zScore": 32.6824,
+      "tris": 9628,
       "quantTransforms": [
         {
           "s": [
