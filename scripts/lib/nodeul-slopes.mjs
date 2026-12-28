@@ -20,7 +20,7 @@ export function grade({ points, ids, joins, weights }, chunks) {
   const boundary = [];
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
-    if (p.fixed || p.lawn) continue;
+    if (p.fixed || p.level) continue;
     active.push(i);
     rates[i] = p.base >= 0 ? .45 : 1;
     for (let j = 0; j < 4; j++) {

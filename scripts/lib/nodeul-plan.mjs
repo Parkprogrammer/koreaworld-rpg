@@ -25,8 +25,11 @@ export function targets(points, original) {
   for (const p of points) {
     if (p.fixed) continue;
     const { x, z, h } = p, [u, v] = local(x, z);
+    // The court floor extends under the plaza. Include a cell diagonal
+    // around its outline to keep interpolated terrain below the paving.
+    const court = u >= -37 && u <= -9.3 && v >= 23.8 && v <= 46;
     const west = x > -1990 && x < -1700 && (
-      (u < -29 && v < 89 && x < -1780) || (v < -18 && x < -1725) ||
+      ((u < -29 || court) && v < 89 && x < -1780) || (v < -18 && x < -1725) ||
       (u < -81 && v < 122 && z < 5460) || (u < -135 && v < 132));
     const east = x > -1602 && x < -1464 && v < -24;
     // Do not move the hall's reference height, the bridge landings or the
@@ -38,7 +41,10 @@ export function targets(points, original) {
       p.fixed = true;
       continue;
     }
-    if (east) {
+    if (court) {
+      p.level = true;
+      p.y = 8.7;
+    } else if (east) {
       const d = distance(u, v, north);
       const w = smooth((x + 1602) / 19) * smooth((-x - 1465) / 29) * smooth((29 - d) / 19) * smooth((-v - 24) / 14);
       const bank = 4.115 + Math.min(4.45, Math.max(0, (u - 201) * .063));
@@ -51,7 +57,7 @@ export function targets(points, original) {
       p.y = h + (Math.max(3.63, Math.min(h + .4, y)) - h) * w;
       if (d < -.04 && v < 83 && u > -140 && u < -32) p.y = y;
       if (u > -121 && u < -38 && v >= -8 && v <= 59 && d <= -.1) {
-        p.lawn = true;
+        p.level = true;
         p.y = 8.7;
       }
       p.y = Math.max(3.56, p.y);

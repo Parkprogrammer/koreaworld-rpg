@@ -19,6 +19,13 @@ export function checkNodeul(tile, rawRoads) {
       assert(gap > .007 && gap < .08, 'Lawn clearance ' + [u, v, gap]);
     }
   }
+  // The sunken garden is approached from below the upper walk. Test the
+  // whole floor, including the bend of the wooden bench and the stair foot.
+  const paving = h(0, 0) + .16;
+  for (let u=-35.5; u<=-10.8; u+=.25) for (let v=25.3; v<=44.5; v+=.25) {
+    const gap = paving - h(u, v);
+    assert(gap>.03 && gap<.29, 'Court clearance ' + [u, v, gap]);
+  }
   // The loops around the west terrace, the lower path by the bridge, and
   // the east path next to the stair landings. Test both sides of every turn.
   const areas = [
