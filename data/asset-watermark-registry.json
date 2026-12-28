@@ -66205,17 +66205,17 @@
     {
       "path": "models/heroes/station-city-andong.glb",
       "watermarkId": "models/heroes/station-city-andong.glb",
-      "sha256": "600862bbd46ab5173114fa0e3d73e0bce3924fd8d6616f5a38b1f5f751f18233",
-      "bytes": 156360,
+      "sha256": "4807465bf0d47edf31f5b10b699528da31bfa11ddc6e4dfa61cd0fc18931efbe",
+      "bytes": 395344,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 522,
-      "matchedBits": 484,
-      "matchRate": 0.927203,
-      "zScore": 19.5209,
-      "tris": 4310,
+      "geomBits": 1268,
+      "matchedBits": 1210,
+      "matchRate": 0.954259,
+      "zScore": 32.3514,
+      "tris": 8344,
       "quantTransforms": [
         {
           "s": [
