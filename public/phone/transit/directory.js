@@ -137,7 +137,7 @@ function hubLinks(pack, index, role) {
 // this exception to a single cardinal prefix on a full facility query.
 function differentDirection(name, q) {
   const label = normalize(name);
-  return '동서남북'.includes(label[0]) && label.startsWith(q, 1);
+  return /^[동서남북]/.test(label) && label.startsWith(q, 1);
 }
 
 // Only an existing facility link can supply a shorter search name. Compare
