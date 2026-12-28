@@ -1,21 +1,32 @@
+import { releasePin, setPin } from '../map-pins.js';
+
 export const reach = 120;
 export function createPass({ saved, save, map, toXZ, toast, english }) {
-  const done = new Set(Array.isArray(saved.passStamps)
-    ? saved.passStamps.filter(id => typeof id === 'string').slice(-500) : []);
-  let active = null, marker = null, previous = null;
+  // Large catalogues have independent stamp budgets. Preserve legacy route IDs.
+  const read = ids => Array.isArray(ids)
+    ? ids.filter(id => typeof id === 'string').slice(-500) : [];
+  const done = new Set([...read(saved.passStamps),...read(saved.passOutings)]);
+  function stamp(category,id) {
+    if (done.has(id)) return;
+    const key = category==='outings' ? 'passOutings' : 'passStamps';
+    const ids = read(saved[key]);
+    if (ids.length>=500) done.delete(ids.shift());
+    ids.push(id);
+    saved[key] = ids;
+    done.add(id);
+  }
+  let active = null, savedPin = null;
   const label = stop => stop[english() ? 1 : 0];
   function release() {
-    const m = map();
-    if (marker && m?.dest === marker) m.dest = previous;
-    previous = marker = null;
+    releasePin(savedPin);
+    savedPin = null;
   }
   function point(force = false) {
     if (!active) return;
     const m = map();
-    if (!m || (!force && m.dest !== marker && (marker || m.dest))) return;
-    if (!marker || m.dest !== marker) previous = m.dest || null;
+    if (!m) return;
     const { x, z, stop } = active;
-    marker = m.dest = { x, z, label:label(stop) };
+    savedPin = setPin(m, savedPin, { x, z, label:label(stop) }, force);
   }
   function target(category, route, index) {
     const stop = route.stops[index];
@@ -43,8 +54,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
     const {category,route,index,stop:here} = active;
     const en = english(), cargo = category === 'delivery';
     if (index+1 === route.stops.length) {
-      done.add(route.id);
-      saved.passStamps = [...done];
+      stamp(category,route.id);
       stop();
       const end = cargo ? (en?'Delivered':'배송 완료') : (en?'Completed':'완주');
       toast?.(end + '  ' + (en?route.en:route.name));
