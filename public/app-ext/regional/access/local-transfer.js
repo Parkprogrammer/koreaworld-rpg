@@ -53,8 +53,8 @@ function sameChoice(p, q) {
     p.days.every((day, i) => day === q.days[i]);
 }
 
-// Revisit only displayed services with a walk between kerbs but no outer
-// walks. Preserve the nearest pair unless the same lines share a stop
+// Revisit displayed services with a walk between kerbs. The boarding and
+// final stops stay fixed. Keep the nearest pair unless the lines share a stop
 // without increasing the number of stops ridden. No new route or day mask
 // is inferred. The original call and at most six alternatives per leg
 // bound the comparison to 49 checks per displayed pair.
@@ -75,8 +75,8 @@ function sharedKerb(pair, incoming, outgoing) {
     b = y;
   }
   if (!a) return;
-  pair.first = { ...first, to: a.stop, end: a.distance, access: a.distance, hops: a.hops };
-  pair.second = { ...second, from: b.stop, start: b.distance, access: b.distance, hops: b.hops };
+  pair.first = { ...first, to: a.stop, end: a.distance, access: first.start + a.distance, hops: a.hops };
+  pair.second = { ...second, from: b.stop, start: b.distance, access: b.distance + second.end, hops: b.hops };
   pair.gap = 0;
   return true;
 }
@@ -119,7 +119,7 @@ export async function findTransfer(a, b, c, context) {
   } else if (walk(pairs[0]) > 0) {
     let outgoing, improved = false;
     for (const pair of pairs) {
-      if (pair.first.start || pair.second.end || !pair.gap) continue;
+      if (!pair.gap) continue;
       incoming ??= changeStops(first.selected, left.rides, separation(start, via), true);
       outgoing ??= changeStops(next.selected, right.rides, separation(via, end), false);
       if (sharedKerb(pair, incoming.extras, outgoing.extras)) improved = true;
