@@ -579,6 +579,7 @@ export function planRegionalBuses(graph, e0, xs, ride) {
     return only;
   }
   const S = [];
+  let fareStops;
   for (const st of xs) {
     const match = snapStop(st, edges, edgeBuckets, e0);
     if (!match || snap.has(match[0].id)) continue;
@@ -591,6 +592,8 @@ export function planRegionalBuses(graph, e0, xs, ride) {
       if (p && p.L >= 25 && !snap.has(p.id) && out.every(id => id === be.id || edges[id].v === p.u) && p.dx1*be.dx0 + p.dz1*be.dz0 > .9) { bs = p.L; be = p; }
     }
     snap.set(be.id, 1);
+    const source = st.regionalStop ?? st;
+    if (source.fareArea) (fareStops ??= new WeakMap()).set(be, { x: source.x, z: source.z, fareArea: source.fareArea });
     // stop point: the stop's own place along the edge, kept 18 m from the edge start (the bus fits behind it, slowing in) and 7 m from its
     // end (its front short of the junction ahead). It was clamped to 30 m from either end, so on 50 to 110 m edges the bus stood 19 to 42 m
     // off the shelter (tests/korea-bus-shelters.mjs).
@@ -635,6 +638,7 @@ export function planRegionalBuses(graph, e0, xs, ride) {
     // word 시내 (downtown)
     const A = routeEnd(list, null), B = routeEnd([...list].reverse(), A);
     routes.push({ no, name: `${A} ~ ${B} (추정)`, est, n: list.length, headwayMin: 15, seq, loop: at[j] });
+    if (fareStops) routes[k].fareStops = fareStops;
     for (const st of list) st.on = 1;
     return true;
   };

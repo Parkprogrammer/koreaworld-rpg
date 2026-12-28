@@ -442,7 +442,17 @@ export function createBusBoarding(c) {
     return true;
   }
   // 요금은 문 안 단말기에서 낸다(지하철 개찰구와 같은 지갑). 지갑이 아직 없으면 그냥 탄다
-  const pay = async (bus, active) => { const I = G()?.interact; const to = goal(bus), r = c.service?.()?.of(bus); return I?.busEnter ? I.busEnter(c.no(bus), active, to ? quote(r?.kind, to.km, to.name, r?.from) : null) : true; };
+  const pay = async (bus, active) => {
+    const I = G()?.interact;
+    if (!I?.busEnter) return true;
+    const to = goal(bus), service = c.service?.(), r = service?.of(bus);
+    const coach = to ? quote(r?.kind, to.km, to.name, r?.from) : null;
+    if (!isCoach(bus) && bus.edge?.kr) {
+      const stop = service?.boardingStop?.(bus) ?? c.routes()[bus.krt]?.fareStops?.get(bus.edge);
+      if (stop?.fareArea) return I.busEnter(c.no(bus), active, coach, stop);
+    }
+    return I.busEnter(c.no(bus), active, coach);
+  };
 
   /** 버스 안에서 문으로 나간다. 0 앞문, 1 뒷문. 문이 닫혀 있으면 false */
   function leave(gate = 1) {
@@ -621,6 +631,7 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
 
   return {
     frame, open, leave, press, wait, ring, board, skip, fly, get places() { return priced(); },
+    fareAreaAt: stop => c.service?.()?.fareAreaAt?.(stop),
     /** 같은 채널의 다른 플레이어와 같은 버스를 본다. kit: ./shared-bus.js (online/univ-online.js가 함께하기를 켰을 때만 받는다) */
     share: kit => SB ||= kit.createSharedBus(c), shared: ag => SB?.begin(ag) || null,
     /** 걷지 않고 바로 타기 (점검용) */

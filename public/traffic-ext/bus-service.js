@@ -149,7 +149,7 @@ export function createBusService({ origin, get }) {
   // Batch changes until the planner checks the version. A slow tile on a
   // previous route must not delay usable local routes in the next town.
   let deadline = 0;
-  const { tiles, lists, load: nearby, pendingHere, dispose: disposeTiles } = createBusTiles(get, () => {
+  const { tiles, lists, load: nearby, pendingHere, dispose: disposeTiles, fareAreaAt } = createBusTiles(get, () => {
     // Give neighbouring tiles up to half a service tick to arrive together.
     deadline ||= performance.now() + 250;
   });
@@ -694,6 +694,17 @@ export function createBusService({ origin, get }) {
     at(a, e) {
       const p = passes[a.krt], c = visit(p, e, a.kri ?? 0);
       return c ? { takes: takes(p, c), drops: c.i > 0 } : null;
+    },
+    // Only at card tap. Use the current visit on a loop, not the first
+    // stop with this name or the nearest shelter on the opposite side.
+    fareAreaAt,
+    boardingStop(a) {
+      const p = passes[a.krt];
+      if (!p || p.coach || p.seq[a.kri] !== a.edge) return;
+      const c = visit(p, a.edge, a.kri);
+      if (!takes(p, c) || c.k !== a.kri) return;
+      const fareArea = fareAreaAt(c);
+      if (fareArea) return { x: c.x, z: c.z, fareArea };
     },
     calls: (a, e) => { const p = passes[a.krt]; return !p || p.stop.has(e); },
     /** 정류장 길 e에서 고속버스로 갈 수 있는 곳 [{ name, km, kind, est, stops, across }] 가까운 차례 */

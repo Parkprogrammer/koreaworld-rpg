@@ -51,8 +51,9 @@ function retain(leg, i, stop, start, end) {
   leg.hits[i] = leg.points.push({ start, end, stop });
 }
 
-function nearby(row, a, b, c, source, left, right, i) {
-  if (!Array.isArray(row) || row.length !== 5 || !Number.isSafeInteger(row[0]) ||
+function nearby(row, a, b, c, source, left, right, i, areas) {
+  if (!Array.isArray(row) || !(row.length === 5 || row.length === 6 && Array.isArray(areas) &&
+      integer(row[5], areas.length - 1) && typeof areas[row[5]] === 'string') || !Number.isSafeInteger(row[0]) ||
       !Number.isSafeInteger(row[1]) || Math.abs(row[0]) > 4500000 || Math.abs(row[1]) > 5100000) {
     throw Error('Invalid bus coordinates');
   }
@@ -91,7 +92,7 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
   const source = tileKey && { bus: region + '/' + tileKey };
   const left = leg(routes, tile.s.length);
   const right = next && leg(next.routes, tile.s.length);
-  for (let i = 0; i < tile.s.length; i++) nearby(tile.s[i], a, b, next?.end, source, left, right, i);
+  for (let i = 0; i < tile.s.length; i++) nearby(tile.s[i], a, b, next?.end, source, left, right, i, tile.a);
   let remaining = 10000;
   for (const row of tile.r) {
     if (!Array.isArray(row) || row.length !== 11 || !safe(row[0]) || !Array.isArray(row[10])) {
