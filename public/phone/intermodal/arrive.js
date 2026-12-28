@@ -33,7 +33,7 @@ export function latest(graph, query) {
 // Nearby endpoints share a scan per destination. The single-origin cutoff
 // is unsafe there: a later departure at one station says nothing about another.
 function scan(graph, { from, to, weekday, minute, mode = 'any', transfers = 2, maxWalk = 750 }, origins) {
-  const { n, paths, offset, entries, rows, rail } = graph;
+  const { n, paths, offset, entries, rowAt, rail } = graph;
   for (const [v, max] of [[from, n - 1], [to, n - 1], [weekday, 6], [minute, 1439], [transfers, 3], [maxWalk, 750]]) {
     if (!Number.isInteger(v) || v < 0 || v > max) throw RangeError('Invalid journey');
   }
@@ -54,7 +54,7 @@ function scan(graph, { from, to, weekday, minute, mode = 'any', transfers = 2, m
       const deadline = next.time - (round ? CHANGE : 0);
       if (deadline < floor || (!origins && deadline <= best[from])) continue;
       for (let k = offset[id] * 2; k < offset[id + 1] * 2; k += 2) {
-        const row = rows[entries[k]], j = entries[k + 1], { calls, base } = row;
+        const row = rowAt(entries[k]), j = entries[k + 1], { calls, base } = row;
         let i = j - 3;
         if (!origins && round === transfers) {
           while (i >= 0 && base + calls[i] !== from) i -= 3;
