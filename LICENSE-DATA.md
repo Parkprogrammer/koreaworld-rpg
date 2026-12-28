@@ -40,6 +40,7 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Regional trail atlas / 지역 탐방로 자료 (`public/data/trails/`), © OpenStreetMap contributors (ODbL-1.0), Mapzen Terrain Tiles (USGS, NOAA). [Sources and limits / 출처와 범위](docs/TRAIL-ATLAS.md)
 - Elevation / DEM (`public/chunks/terrain_*.bin`, `public/data/korea-overview.bin`):
   AWS Terrain Tiles (SRTM / ETOPO1 / GMTED2010 public domain sources)
+- Offline elevation estimates in Jeongseon and Danyang / 정선과 단양의 오프라인 고도 추정값 (`public/data/arihills.bin`, `public/data/yangbangsan.bin`). [Sources and terms / 자료 출처와 이용 조건](docs/ASSETS.md). Produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Wind turbines and solar parks (`data/energy/`, `public/data/nature/wind-farms.json`, `public/data/solar/`): Korea Energy Agency (data.go.kr 15085304, no restriction on use)
   and Global Renewables Watch v1.0, Copyright (c) Microsoft Corporation, MIT License
   (https://github.com/microsoft/global-renewables-watch/blob/main/LICENSE; the permission notice printed below for Rocketbox applies in the same words).
@@ -162,6 +163,7 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Junction names outside Seoul / 서울 밖 교차로 이름 (`public/data/junction-names/`): (c) OpenStreetMap contributors (ODbL-1.0), with data.go.kr 15063101 충청남도, 15110217 대전광역시, 15084050 부산광역시 (이용허락범위 제한 없음). The English lines are romanised by the game
 - Road signs outside Seoul / 서울 밖 도로 표지 (`public/data/road-signs/`): junction names, exit numbers, destinations and route numbers (c) OpenStreetMap contributors (ODbL-1.0). Positions are estimates
 - Direction signs before large junctions outside Seoul / 서울 밖 큰 교차로 방향 표지 (`public/data/guide-boards/`): route numbers and signed destinations (c) OpenStreetMap contributors (ODbL-1.0), place points from Wikidata (CC0) and the repository's dong points. Positions and unsigned choices of names are estimates
+- Apartment block numbers and tower names outside Seoul / 서울 밖 아파트 동 번호와 건물 이름 (`public/data/building-names/`): Overture Maps buildings theme, names (c) OpenStreetMap contributors (ODbL-1.0). Size, place and colour of the lettering are estimates
 - Enforcement cameras / 무인교통단속카메라 (`public/data/enforcement/`, `data/enforcement-cameras/`): National Police Agency and local governments, 전국무인교통단속카메라표준데이터 (data.go.kr 15028200, fetched 2026-12-28), no restriction on use (이용허락범위 제한 없음). Places are moved to the nearest road of the game
 - Parking lots outside Seoul (`public/data/parking-std/`): Ministry of the Interior and Safety national parking lot standard data
   (전국주차장정보표준데이터, data.go.kr 15012896, data of 2026-11-20), KOGL Type 1 (공공누리 제1유형), read from the per-province files of
