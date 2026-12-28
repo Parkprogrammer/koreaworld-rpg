@@ -67,7 +67,7 @@ export function createGround(K, row) {
   function* prepare(now) {
     const act = sceneOf(now);
     const T = shapes(THREE);
-    T.lit = .24;
+    T.lit = .4;
     const all = plan.does === 'league' ? 1 : plan.share;
     const seats = [];
     const most = min(row.seats.length / 3, low() ? FEW : Infinity);

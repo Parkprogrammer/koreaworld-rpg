@@ -30,16 +30,25 @@ export function athlete(T, b, i, [shirt, shorts], { head = '', long = false, sle
   }
 }
 
-/** Whoever sits in the stands, seen from the grass or from the next block: coat, legs, head. front: the way they look, as sine and cosine */
+const linear = hex => [hex >> 16, hex >> 8 & 255, hex & 255].map(v => ((v / 255 + .055) / 1.055) ** 2.4);
+/** Whoever sits in the stands, as seen from the grass or from the next block: 8 triangles, coat and head each folded round the front. The open back is turned to the row behind.
+ *  yaw: the way they look */
 export function spectator(T, b, [x, y, z], yaw, i, cold) {
-  const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-  const coat = pick(cold ? COATS : SHIRTS, Math.floor(hash(i, 81) * 64));
   const tall = .92 + .14 * hash(i, 82);
-  const put = (hex, side, h, ahead, w, high, deep) => T.box(b, hex, x + c * side + s * ahead, y + h * tall, z - s * side + c * ahead, w, high * tall, deep, { ry: yaw });
-  put(coat, 0, .72, 0, .42, .52, .24);
-  put(pick(SKIN, i), 0, 1.1, .02, .16, .22, .18);
-  put(pick(HAIR, i), 0, 1.19, -.03, .18, .12, .2);
-  put(pick([0x20222a, 0x2b3a52, 0x4b4a48], i), 0, .47, .24, .34, .15, .46);
+  const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+  const [pos, nor, rgb] = [[], [], []];
+  const fold = (y0, y1, wide, deep, ahead, low, high) => {
+    for (const e of [-1, 1]) {
+      const n = [(e * .7) * c + .7 * s, .1, -(e * .7) * s + .7 * c];
+      const at = (side, front, h) => [x + c * side + s * front, y + h * tall, z - s * side + c * front];
+      const [p, q, r, t] = [at(0, ahead + deep, y0), at(e * wide, ahead - deep, y0), at(e * wide * .9, -deep, y1), at(0, deep, y1)];
+      for (const [corner, hue] of [[p, low], [q, low], [r, high], [p, low], [r, high], [t, high]]) { pos.push(...corner); nor.push(...n); rgb.push(...hue); }
+    }
+  };
+  const coat = linear(pick(cold ? COATS : SHIRTS, Math.floor(hash(i, 81) * 64)));
+  fold(.4, 1, .23, .12, .16, coat, coat);
+  fold(.98, 1.25, .1, .09, 0, linear(pick(SKIN, i)), linear(pick(HAIR, i)));
+  T.raw(b, pos, nor, rgb);
 }
 
 export function ball(T, b, r, hex) {

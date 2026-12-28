@@ -10,7 +10,7 @@ export function createWash(THREE, at, kind) {
     const a = k / SIDES * 2 * Math.PI;
     const r = ring / RINGS;
     const [x, z] = at.flat(u0 + Math.cos(a) * long * r, Math.sin(a) * wide * r);
-    const light = (1 - r ** 4) * .17;
+    const light = (1 - r ** 4) * .3;
     pos.push(x, up, z);
     col.push(light * .8, light, light * .62);
   };
