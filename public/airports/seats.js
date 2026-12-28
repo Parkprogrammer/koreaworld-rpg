@@ -24,15 +24,25 @@ export function seatPlan(st,room,run,time,toast){
   function nearest(x,z){
     return take(seatNear(x,z,60,s=>!occupied.has(s)));
   }
+  // Keep one entry per occupied seat across frames. Only bids from this
+  // snapshot compete, even when a different peer now uses the same seat.
+  function bid(peer,index,stamp){
+    const seat=seats[index-1];
+    if(!seat||!Number.isFinite(stamp))return;
+    const prev=occupied.get(seat);
+    if(!prev)occupied.set(seat,{peer,stamp,seen:true});
+    else if(!prev.seen||earlier(stamp,peer.id,prev.stamp,prev.peer.id)){
+      prev.peer=peer;prev.stamp=stamp;prev.seen=true;
+    }
+  }
+  function finish(entry,seat){
+    if(entry.seen)entry.seen=false;
+    else occupied.delete(seat);
+  }
   function refresh(){
-    occupied.clear();
     const crew=st.airCrew;
-    crew?.passengers?.(room,(e,index,stamp)=>{
-      const seat=seats[index-1];
-      if(!seat||!Number.isFinite(stamp))return;
-      const prev=occupied.get(seat);
-      if(!prev||earlier(stamp,e.id,prev.stamp,prev.peer.id))occupied.set(seat,{peer:e,stamp});
-    });
+    crew?.passengers?.(room,bid);
+    if(occupied.size)occupied.forEach(finish);
     const rival=mine&&occupied.get(mine);
     if(!rival)return;
     if(!earlier(rival.stamp,rival.peer.id,net.z,crew.id)){occupied.delete(mine);return;}

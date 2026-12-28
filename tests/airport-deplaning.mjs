@@ -78,11 +78,27 @@ function arrival(field,t,label,stride){
   location(0,-10);
   gate.update(p);
   assert.ok(!stand.flags.exit && !stand.flags.inCabin);
-  assert.equal(notices.filter(text=>text.includes(field.code+' 여행')).length,1);
+  const trips=()=>notices.filter(text=>text.includes(field.code+' 여행')).length;
+  assert.match(notices.at(-1),/중앙 계단.*정문/);
+  assert.equal(trips(),0);
   walk(0,25,180);
   location(0,15);
   assert.ok(!gate.screened && st.hallEye);
-  walk(0,10,70);
+  assert.equal(trips(),0);
+  if(stride){
+    // A long frame can also leave the managed area entirely.
+    walk(0,10,1);
+  }else{
+    walk(0,4,28);
+    assert.equal(trips(),0);
+    walk(0,1,7);
+    assert.equal(trips(),1);
+    // Stepping back through the sliding doors should not replay the guide.
+    walk(0,-2,14);
+    walk(0,7,49);
+  }
+  assert.equal(trips(),1);
+  assert.equal(notices.filter(text=>text.includes('중앙 계단')).length,1);
   assert.ok(!gate.inside && !st.hallEye);
 }
 
