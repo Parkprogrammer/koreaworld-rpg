@@ -214,6 +214,8 @@ try {
   assert.ok(ordered.every((r,i)=>!i || ordered[i-1].km<=r.km));
   const partial = await checkpointIndex(areas,sections,signal,async()=>{throw Error('offline');});
   assert.deepEqual(partial.missing,categories);
+  assert.ok(partial.rows.every(row=>row.routes===undefined));
+  assert.ok(rows.every(row=>row.routes.includes(row.route)));
   assert.ok(lookup(partial.rows,'정림사지').length);
   const controller = new AbortController();
   await assert.rejects(checkpointIndex(areas,sections,controller.signal,async()=>{

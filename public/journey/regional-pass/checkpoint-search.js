@@ -33,6 +33,9 @@ export async function checkpointIndex(areas,sections,signal,more=extend) {
       rows.push({area,category,route,name,stops,data:group.data,routes:group.routes});
     }
   }
+  // A partial theme can open individual details, but onward planning
+  // must retry the expansion instead of treating base routes as complete.
+  for (const row of rows) if (missing.has(row.category)) row.routes = undefined;
   return {rows,missing};
 }
 
