@@ -2,7 +2,7 @@
 import { NOTE, OPEN } from '../../../../public/grounds/shore/format.js';
 import { STEP, middleOf, thin } from './axis.mjs';
 
-const OVER = .08;    // metres a deck lies over the ground of the game
+const OVER = .14;    // metres a deck lies over the ground of the game
 const RAMP = 1 / 8;  // from the land up to the top of a run
 const FALL = 1 / 4;  // and down from higher land
 const LONG = 56;     // metres of a site at most

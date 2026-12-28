@@ -156,7 +156,27 @@ function parapet(S, site, crown, side) {
 
 const ROUGH = new Set(['groyne', 'detached']); // no cap: the crown is of the same stuff as the slopes
 
-export function* body(site, out) {
+const SEEN = .06;  // metres that the crown keeps under a road or yard of the game
+const DROP = .9;   // metres below the top at which the ground of the game has ended and the crown has to close the gap
+const COLUMNS = 6;
+
+/** The crown where the game has a road or a building on it: under its ground, and level with the edges where that falls away into the water */
+function* under(S, site, crown, env, colour) {
+  const row = s => Array.from({ length: COLUMNS + 1 }, (_, k) => {
+    const p = mix(s.left, s.right, k / COLUMNS);
+    const h = env.H(p[0] + site.x, p[2] + site.z);
+    return [p[0], h > s.y - DROP ? Math.min(s.y, h - SEEN) : s.y, p[2]];
+  });
+  let from = row(crown[0]);
+  for (let i = 1; i < crown.length; i++) {
+    const to = row(crown[i]);
+    for (let k = 0; k < COLUMNS; k++) facing(S, [from[k], to[k], to[k + 1], from[k + 1]], UP, colour);
+    from = to;
+    yield;
+  }
+}
+
+export function* body(site, env, out) {
   const S = out.far.at(site.x, 0, site.z);
   const crown = crownOf(site);
   const cap = capOf(site);
@@ -175,8 +195,8 @@ export function* body(site, out) {
       wall(S, site, s.left, s.right, outOf(crown, end), cap);
     }
   }
-  if (site.notes & NOTE.bare) return;
-  for (let i = 1; i < crown.length; i++) {
+  if (site.notes & NOTE.bare) yield* under(S, site, crown, env, cap);
+  else for (let i = 1; i < crown.length; i++) {
     const [p, q] = [crown[i - 1], crown[i]];
     const colour = rough ? tint(site.kind === 'groyne' ? stoneOf(site) : unitOf(site), .9 + .25 * spot(site, q.left, 6)) : tint(cap, .97 + .05 * spot(site, q.left, 6));
     facing(S, [p.left, q.left, q.right, p.right], UP, colour);

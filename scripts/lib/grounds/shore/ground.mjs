@@ -5,9 +5,15 @@ const BESIDE = 14;  // metres from the edge of the map in which there has to be 
 const LOOK = 2;
 const RIVER = .4;   // metres over the sea from which water is fresh
 const FLARE = .5;   // metres the edge may go out for each metre along the run
-const ACROSS = [.05, .3, .5, .7, .95];
+const ACROSS = [.03, .2, .35, .5, .65, .8, .97];
 
 const across = ([a, b, c, d], t) => [a + (c - a) * t, b + (d - b) * t];
+
+/** Highest ground of the game under a station */
+export function highest(s, terrain) {
+  const all = ACROSS.map(t => terrain.height(...across(s, t))).filter(Number.isFinite);
+  return all.length ? Math.max(...all) : 0;
+}
 
 /** One for each station: { mid, wet (its middle lies in water), sides: metres from each edge to the water or Infinity, high: highest ground under it, water: height of the water } */
 export function survey(run, terrain) {
@@ -25,8 +31,7 @@ export function survey(run, terrain) {
       for (let d = 0; d <= BESIDE; d += LOOK) if (wet(x + n[0] * d * e, z + n[1] * d * e)) return d;
       return Infinity;
     });
-    const under = ACROSS.map(t => terrain.height(...across(s, t))).filter(Number.isFinite);
-    return { mid, n, wide: w, wet: wet(...mid), sides, high: under.length ? Math.max(...under) : 0, water };
+    return { mid, n, wide: w, wet: wet(...mid), sides, high: highest(s, terrain), water };
   });
 }
 
@@ -51,10 +56,9 @@ export function widened(run, facts) {
 }
 
 /** Whether something of the game stands or runs on a station */
-export function burdened(s, fact, busy) {
-  if (fact.wet && fact.high < fact.water + .3) return false; // the game makes land under roads and buildings
-  return ACROSS.some(t => busy(...across(s, t), .4));
-}
+export const burdened = (s, busy) => ACROSS.some(t => busy(...across(s, t), .4));
+/** Whether the station lies in open water from edge to edge, as far as the game has it */
+export const afloat = fact => fact.wet && fact.high < fact.water + .3;
 
 export const free = (terrain, run, end) => {
   const D = headings(run, 2);

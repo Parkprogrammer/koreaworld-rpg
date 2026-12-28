@@ -7,7 +7,7 @@ import { WIDEST, formOf, sidesOf, topOf, wavesOf } from './kinds.mjs';
 import { marksOf, tops } from './levels.mjs';
 import { createOpen } from './open.mjs';
 import { createPlaced } from './placed.mjs';
-import { burdened, free, survey, waterOf, widened } from './ground.mjs';
+import { afloat, burdened, free, highest, survey, waterOf, widened } from './ground.mjs';
 
 const HALF = { pier: 1.25, quay: 3, breakwater: 5.5 }; // metres to either side of a line of the map, which has no width
 const SHORTEST = { pier: 6, quay: 6, breakwater: 12 };
@@ -22,7 +22,7 @@ const ORDER = { breakwater: 0, quay: 1, pier: 2 };
 
 /** The last metres go down into the water, as far as it lies there */
 function slipway(top, facts) {
-  for (let i = top.length - 1, d = 0; i > 0 && d < SLIP.down && facts[i].wet && facts[i].high < facts[i].water + .3; i--, d += STEP) top[i] = Math.min(top[i], facts[i].water + SLIP.low + d * (top[i] - SLIP.low) / SLIP.down);
+  for (let i = top.length - 1, d = 0; i > 0 && d < SLIP.down && afloat(facts[i]); i--, d += STEP) top[i] = Math.min(top[i], facts[i].water + SLIP.low + d * (top[i] - SLIP.low) / SLIP.down);
 }
 
 /** All runs of the map, in the order in which they take their ground */
@@ -96,9 +96,11 @@ export function plan(items, { terrain, others, boats, marinas, count }) {
     const want = water + topOf(form, facing);
     const dry = DRY.has(form);
     const shaped = dry ? run : widened(run, facts);
+    // what the game has on it. On land the run keeps its edges there, in the water the place is taken
+    const load = shaped.map(s => burdened(s, others.busy));
     const ok = run.map((_, i) => {
       const f = facts[i];
-      const why = others.taken(...f.mid) || (f.sides.every(d => d === Infinity) || (dry && !f.wet && !facts[i - 1]?.wet && !facts[i + 1]?.wet) ? 'on land' : f.high > want + HILL ? 'under a hill' : placed.at(...f.mid, null) !== null ? 'double' : null);
+      const why = others.taken(...f.mid) || (f.sides.every(d => d === Infinity) || (dry && !f.wet && !facts[i - 1]?.wet && !facts[i + 1]?.wet) ? 'on land' : f.high > want + HILL ? 'under a hill' : placed.at(...f.mid, null) !== null ? 'double' : load[i] && (dry || afloat(f)) ? 'built over' : null);
       if (why) miss(why);
       return !why;
     });
@@ -113,12 +115,12 @@ export function plan(items, { terrain, others, boats, marinas, count }) {
       // the outline ends at the water, and from there the slope goes up to the crown
       const slope = sides.faces.some(f => SLOPED.has(f)) ? Math.round(SLOPE * (want - water) / STEP) : 0;
       if (to - from > 5 * slope) [from, to] = [from + (ends[0] ? slope : 0), to - (ends[1] ? slope : 0)];
-      const own = facts.slice(from, to + 1);
       const S = shaped.slice(from, to + 1);
-      const land = [from ? facts[from - 1] : facts[0], to < run.length - 1 ? facts[to + 1] : facts.at(-1)].map((f, k) => (ends[k] || form === 'float' ? null : f.wet && f.high < f.water + .3 ? null : f.high));
+      const own = facts.slice(from, to + 1).map((f, i) => (dry ? f : { ...f, high: Math.min(want + HILL, highest(S[i], terrain)) }));
+      const land = [from ? facts[from - 1] : facts[0], to < run.length - 1 ? facts[to + 1] : facts.at(-1)].map((f, k) => (ends[k] || form === 'float' || afloat(f) ? null : f.high));
       const top = tops(own, want, ...land);
       if (form === 'quay' && !river && ends[1] && wide > SLIP.wide && (to - from) * STEP > SLIP.long && look % SLIP.share === 0) slipway(top, own);
-      const bare = dry ? S.map(() => false) : S.map((s, i) => burdened(s, own[i], others.busy));
+      const bare = load.map((v, i) => v || load[i - 1] || load[i + 1] || false).slice(from, to + 1);
       out.push({
         item, form, water, river, look: look + 256 * wavesOf(facing), wide: median(own.map(f => f.wide)), long: (to - from) * STEP, open: reach, port, berths: facing.berths, ends, facts: own, bare, want,
         stations: S.map((s, i) => [...s, top[i]]), ...sides, notes: (item.tags.shape ? 0 : NOTE.width) | (river ? NOTE.river : 0),

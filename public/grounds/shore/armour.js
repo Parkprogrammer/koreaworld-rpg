@@ -8,7 +8,7 @@ import { UP, crownOf, slopesOf, stoneOf, unitOf } from './body.js';
 const MASS = [5, 10, 20, 32];  // tonnes
 const DENSITY = 2.3;           // tonnes in a cubic metre of concrete
 const UNIT = { mass: 3, reach: 1.2, thick: .33, taper: .72 }; // of the block of 3 t: length of a leg from the middle, radius at its foot, share left at its end
-const MOST = { units: 24, stones: 54, beside: 12 }; // on one piece, for the budget of its triangles; beside: stones where there are units too
+const MOST = { units: 23, stones: 52, beside: 12 }; // on one piece, for the budget of its triangles; beside: stones where there are units too
 const STONE = [.45, .85];      // half sizes in metres
 const STONES = .42;            // on a square metre
 

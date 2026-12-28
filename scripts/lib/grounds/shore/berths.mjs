@@ -2,7 +2,7 @@
 import { hash } from '../../../../public/nature/kit.js';
 import { headings, middleOf, widthOf } from './axis.mjs';
 
-const GANGWAY = { most: 16, on: 1.2, wide: 1.4 }; // metres to the land, metres it lies on the pontoon and on the land
+const GANGWAY = { most: 16, on: 1.2, wide: 1.4, steep: 3.5 }; // metres to the land, metres it lies on the pontoon and on the land, width, metres for each metre down
 const BOATS = { kinds: 3, gap: 1.4, off: .35, share: .5, alone: .3 }; // open boat, motor boat, yacht
 const LONG = [[4.6, 6.4], [6.5, 11], [7.5, 11.5]];
 const LEAST = 7; // metres of a pontoon with boats
@@ -31,7 +31,9 @@ export function gangwaysOf(runs, { terrain, placed, others }) {
       }
       // land that is too high or not there leaves the pontoon to boats
       if (!land || land.top - run.water > 5 || others.taken(...at(land.d))) continue;
-      const [a, b] = [at(-GANGWAY.on), at(land.d + GANGWAY.on)];
+      // it lies as far over the pontoon as it takes to come down gently
+      const down = Math.max(GANGWAY.on, Math.min(run.long * .6, GANGWAY.steep * (land.top - run.water - .55) - land.d - GANGWAY.on));
+      const [a, b] = [at(-down), at(land.d + GANGWAY.on)];
       out.push({ kind: 'gangway', x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, yaw: Math.atan2(a[1] - b[1], b[0] - a[0]), long: Math.hypot(b[0] - a[0], b[1] - a[1]), wide: Math.min(GANGWAY.wide, run.wide), top: Math.max(land.top, run.water + .6), water: run.water, look: run.look });
       break; // one is enough
     }

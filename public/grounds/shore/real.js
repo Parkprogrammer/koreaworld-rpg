@@ -13,9 +13,12 @@ export function* waitForShore({ tx, tz }) {
   while (!store.ready((tx + .5) * CHUNK, (tz + .5) * CHUNK)) yield 'wait';
 }
 
+/** What is known already, without asking for more: before the first tile has come there is nothing to give way to */
+const known = (x, z, r) => (store.tiles.size ? store.near(x, z, r) : []);
+
 /** covers(x, z, gap): a mapped pier, breakwater or quay lies there or within gap metres. Reads only what lies within r of a place */
-export function shoreRound(x, z, r, from = store) {
-  const all = from.near(x, z, r).filter(s => LINES.has(s.kind));
+export function shoreRound(x, z, r) {
+  const all = known(x, z, r).filter(s => LINES.has(s.kind));
   return { any: all.length > 0, covers: (px, pz, gap = 0) => all.some(s => Math.hypot(s.x - px, s.z - pz) < s.r + gap && fromAxis(s, px, pz) < gap) };
 }
 

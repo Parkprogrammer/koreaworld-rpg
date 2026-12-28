@@ -10,6 +10,7 @@ import * as pits from '../public/grounds/pits/format.js';
 import { decodePlayground } from '../public/grounds/playgrounds/format.js';
 import { decode as decodePlot } from '../public/grounds/plots/format.js';
 import { ringOf } from '../public/grounds/plots/real.js';
+import { decode as decodeShore } from '../public/grounds/shore/format.js';
 import { decodeThing } from '../public/grounds/standing/format.js';
 import * as training from '../public/grounds/training/format.js';
 
@@ -26,6 +27,7 @@ const GROUND = {
   pits: [pits.unpack, s => box(s, pits.boxOf(s))],
   training: [training.unpack, s => box(s, training.boxOf(s))],
   masts: [decodeMast, s => box(s, [2, 2])],
+  shore: [decodeShore, s => s.stations && [...s.stations.flatMap(p => [p[0], p[1]]), ...s.stations.toReversed().flatMap(p => [p[2], p[3]])]],
   standing: [decodeThing, s => box(s, [s.wide || 2, s.deep || 2])],
 };
 

@@ -25,5 +25,6 @@ export const away = () => {
 export const sites = (_, x, z, r) => store.near(x, z, r).filter(s => !NEAR.has(s.kind) && !(Math.hypot(s.x - x, s.z - z) - s.r > (REACH[s.kind] || Infinity)));
 
 export function* build(site, env, out) {
-  yield* (BUILD[site.kind] || body)(site, out);
+  if (BUILD[site.kind]) yield* BUILD[site.kind](site, out);
+  else yield* body(site, env, out);
 }
