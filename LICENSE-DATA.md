@@ -133,9 +133,13 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   MOLIT V-World, Architecture HUB, SBIZ, Seoul Open Data Plaza (KOGL Type 1 / 공공누리 제1유형)
 - Regional beach exclusions and salt pond overlap / 지방 해변 배치 제한과 염전 경계 (`data/osm-bathing-areas.json`, `data/sea/osm-salt-overlap.json`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Geofabrik South Korea](https://download.geofabrik.de/asia/south-korea.html) 2026-12-10, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Beach source / 해변 출처](docs/BATHING-AREAS.md), [salt pond source / 염전 출처](docs/SALT-PLACEMENT.md).
 - Land cover (`public/korea/lc_*.bin`, Seoul terrain cover): ESA WorldCover 2021 v200
+- Race course maps / 레이스 코스 지도 (`public/racing/maps/`, `public/data/racing-maps.json`): drawn by `scripts/bake-race-maps.mjs` from the game map (OpenStreetMap and Overture Maps, ODbL-1.0) and the land cover above (ESA WorldCover 2021, CC BY 4.0)
   (CC BY 4.0, (c) ESA WorldCover project / Contains modified Copernicus Sentinel data)
 - Places and facilities: Overture Maps Foundation places/base themes (CDLA-Permissive-2.0,
   OpenStreetMap-derived parts ODbL-1.0)
+- Street trees outside Seoul (`public/data/regional-street-trees/`, `data/regional-street-trees/`, `scripts/bake-regional-street-trees.mjs`):
+  Korea Forest Service per-tree survey (산림청_도시숲가로수관리 가로수 현황, data.go.kr 15120900, 2025-08-26) and Daegu street trees (대구광역시_가로수정보, data.go.kr 15109655, 2022-12-09),
+  both marked free of restrictions (이용허락범위 제한 없음). Reduced to the species of each 10 m square.
 - Public service points outside Seoul (`public/data/civic-kr/`, `data/gov/overture-korea-services.json`, `scripts/bake-civic-kr.mjs`):
   Overture Maps Foundation places 2026-11-18.0 (CDLA-Permissive-2.0, OpenStreetMap-derived parts ODbL-1.0). Points only, no names.
   서울 밖 공공시설 점(학교, 행정복지센터, 병원, 도서관, 보건소, 경찰, 소방): Overture Maps places. 이름과 학교급은 없습니다.
