@@ -1,5 +1,6 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 import { airportRows, arrivalRows } from '../airports/search.js';
+import { civicKinds } from './search-civic-query.js';
 import { queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
 import { searchRows } from './search-rows.js';
 export default function make(__lib) {
@@ -150,9 +151,36 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const sub = (i, score) => i.sub && score >= 1e6 && score < 2e6 ? score + 9e5 : score;
   // 30차: 근처 가게, 병원, 공원(번들 밖 search-near.js). 글자를 넣었을 때만 받는다
   const near = createNear({ manifest, pos, assetUrl, fetchJson: fj, streamer });
-  const nearReady = q => q && q.trim() ? near.ensure(q).then(r => (op && draw(), r)) : Promise.resolve([]);
+  const nearReady = q => q && q.trim() ? near.ensure(q) : Promise.resolve([]);
+  function nearbyInput(q, id) {
+    if (!q) return near.cancel();
+    const lookup = near.ensure(q);
+    // The caller paints immediately. A warm lookup may already be in
+    // that paint, including the platforms for an unchanged bus filter.
+    const signs = near.rows, platforms = near.stops;
+    lookup.then(rows => {
+      if (rows === signs && near.stops === platforms) return;
+      if (op && rid === id && !guide && rows === near.rows) draw();
+    });
+  }
   const northOf = i => (i.north ??= isNorthKorea(...ll(i[3], i[4])));
   let nature = [], pending, timer;
+  // Facility tiles contain approximate points, not storefront names.
+  // Keep these hits out of the persistent name index and limit them
+  // to an explicit request in the current neighbourhood.
+  function civicQuery(q) {
+    const size = manifest.chunkSize || 500;
+    return !manifest.chunks?.[Math.floor(pos.x / size) + ',' + Math.floor(pos.z / size)] && civicKinds(q).length > 0;
+  }
+  async function civicFor(q, signal) {
+    const origin = { x: pos.x, z: pos.z };
+    try {
+      const { civicSearch } = await import('./search-civic.js');
+      if (signal?.aborted) return [];
+      const rows = await civicSearch(q, origin, manifest, signal);
+      return rows.map(row => ({ row, score: 1e6 + dist(row) }));
+    } catch { return []; }
+  }
   function natureFor(q, signal) {
     if (!/^(?:[가-힣0-9(]|[a-zÀ-ž]{4})/i.test(q.normalize('NFC')) || parseExternalMapInput(q)) return [];
     return import('./nature-search.js').then(m =>
@@ -165,6 +193,13 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     pending = null;
     nature = [];
   };
+  function cancelSearch() {
+    ++rid;
+    clearTimeout(nt);
+    resetNature();
+    near.cancel();
+    nom = [];
+  }
   const find = (q, c = tab, extra = nature) => {
     q = fold(q);
     const trail = arrivalRows(q, c);
@@ -174,12 +209,13 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const opt = { cat: q && queryCategory(q), northQuery: namesNorth(q) };
     const scan = list => { for (const i of list) {
       if (c !== 'a' && i[2] !== c) continue;
-      // Category queries can also match by type. Otherwise skip distance
-      // calculations for rows already rejected by the text filter.
+      // Only rows eligible for a category match can survive a text miss.
+      // Skip distance calculations for rejected rows, including non-signs.
       const matched = !q || accepts(i);
-      if (!matched && !opt.cat) continue;
+      const canMatchType = opt.cat && (!opt.cat.signOnly || i[2] === 'b');
+      if (!matched && !canMatchType) continue;
       const d = dist(i), base = matched ? sub(i, rankSearchMatch(i, q, d, latin ? enOf(i) : '')) : null;
-      if (base == null && !opt.cat) continue;
+      if (base == null && !canMatchType) continue;
       opt.north = northOf(i);
       const score = q ? nearScore(i, base, d, opt) : base;
       if (score != null) matches.push({ row: i, score });
@@ -302,13 +338,13 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     // timetable immediately, even if the new request fails.
     const previous = typing ? undefined : guide?.retryBase ?? guide;
     leaveRegion();
-    clearTimeout(nt);
+    cancelSearch();
     pendingTrails = null;
-    ++rid;
     ai = 0;
     ls.scrollTop = 0;
     if (action === 'close') {
       guide = null;
+      nearbyInput(inp.value.trim(), rid);
       draw();
       inp.focus();
       return;
@@ -355,11 +391,13 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!typing) ls.querySelector?.('[data-region^="district:"],[data-region^="access:"],[data-region=menu],[data-region=mountain],[data-region=retry]')?.focus({ preventScroll: true });
   }
   async function tour(action) {
+    cancelSearch();
     pendingTrails = null;
     ai=0;
     ls.scrollTop=0;
     if(action==='close') {
       guide=null;
+      nearbyInput(inp.value.trim(), rid);
       draw();
       ls.querySelector?.('[data-tour=open]')?.focus();
       return;
@@ -390,29 +428,33 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     pendingTrails = null;
     ai = 0; nom = []; clearTimeout(nt);
     const q = inp.value.trim(), id = ++rid;
+    resetNature();
     // A complete airport itinerary lives locally. Cancel any pending
     // previous lookup and avoid sending the itinerary to a geocoder.
     const trail = arrivalRows(q, tab);
-    if (trail) return draw(q, trail);
+    if (trail) {
+      near.cancel();
+      return draw(q, trail);
+    }
     map.destinations?.(q);
-    resetNature();
-    nearReady(q);
+    nearbyInput(q, id);
+    const civic = civicQuery(q);
     if (q.length >= 2 && !parseExternalMapInput(q)) timer = setTimeout(async () => {
       pending = new AbortController();
-      const hits = await natureFor(q, pending.signal);
+      const hits = await (civic ? civicFor : natureFor)(q, pending.signal);
       if (op && id === rid && hits.length && !guide) {
         nature = hits;
         draw();
       }
     }, 150);
-    !draw(q) && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
+    !draw(q) && !civic && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
       nom = d.filter(x => inKorea(+x.lat, +x.lon)).map(x => [x.display_name.split(',')[0], x.display_name.split(',')[1] || '', 'o', ...xz(+x.lat, +x.lon), 'OSM']),
       op && draw()
     )), 320));
   };
   let opener;
   const set = (on, q, select) => {
-    if (!on) { resetNature(); ++rid; clearTimeout(nt); }
+    if (!on) cancelSearch();
     if (on && !op) opener = doc.activeElement;
     pendingTrails = null;
     disposeTrails?.();
@@ -434,8 +476,11 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const trail = arrivalRows(txt, 'a');
     if (trail) return go(trail[0], 'offline');
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
+    const points = civicQuery(txt) ? civicFor(txt) : null;
     init(); await Promise.all([jp, map.destinations?.(txt), nearReady(txt)]);
-    const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : find(txt, 'a', [])[0] ?? (await natureFor(txt.trim()))[0]?.row;
+    const facilities = points && await points;
+    const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : facilities ? find(txt, 'a', facilities)[0]
+      : find(txt, 'a', [])[0] ?? (await natureFor(txt.trim()))[0]?.row;
     return i ? go(i, e?.source || 'offline') : (e && onToast(ds.oob), e || { ok: false });
   };
   // 📍 내 위치로 가기: 기기 GPS 한 번 (정밀도 낮게, 10초). 좌표는 이 기기 안에서 순간이동에만 쓰고 보내거나 기록하거나 최근 목록에 남기지 않는다
@@ -513,9 +558,11 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!q.trim()) return [];
     const trail = arrivalRows(q, 'a');
     if (trail) return trail;
-    init(); await Promise.all([jp, nearReady(q)]);
+    init();
+    const [facilities] = await Promise.all([civicQuery(q) ? civicFor(q) : null, jp, nearReady(q)]);
     const e = parseExternalMapInput(q);
     if (e) return e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon)]] : [];
+    if (facilities) return find(q, 'a', facilities);
     const base = find(q, 'a', []);
     return base.length ? base : (await natureFor(q.trim())).map(hit => hit.row);
   };
