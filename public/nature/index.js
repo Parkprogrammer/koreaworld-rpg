@@ -152,7 +152,7 @@ export function trimJobs(jobs, x, z) {
   jobs.length = kept;
 }
 
-export function createNature({ THREE, atlas, line }, scene) {
+export function createNature({ THREE, atlas, line, hanDecks }, scene) {
   const G = () => globalThis.__game, mods = [], built = new Map(), wait = siteReadiness(), jobs = [], pool = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6, where: WORN }), atlas);
   let own = null; // a second mesh of the same kind, made only near sites of a module that exports OWN: large things seen from afar, which the trees round them would push out
   let dead = 0, raf = 0, lx = 1e9, lz = 1e9, ver = 0, seen = -1, glow = null;
@@ -162,7 +162,7 @@ export function createNature({ THREE, atlas, line }, scene) {
   const at = { x: 0, z: 0 };
   const visit = new AbortController();
   const env = {
-    signal: visit.signal,
+    signal: visit.signal, hanDecks,
     THREE, H: (x, z) => G().heightAt(x, z), cover: (x, z) => G().coverAt(x, z),
     xz(lat, lon) { const o = G().manifest.origin; return [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz]; },
     json: (f, signal) => fetch(new URL('data/' + f, document.baseURI), { signal }).then(r => r.json()),

@@ -274,9 +274,9 @@ export function setOvMask(tx, tz, masked) {
   // Regional tiles share this path. A negative end in TypedArray.fill()
   // counts back from the end and would erase most of the Seoul overview.
   if (!(i0 < i1 && j0 < j1)) return;
-  // Back up the tile in one allocation. A terrain swap used to allocate
-  // a typed array per row. Keep the exact indices (including bank flips)
-  // and the same short upload ranges, reusing one evicted tile at most.
+  // One backing store per tile. Copy rows through temporary views so the
+  // first reveal need not loop over every index in JS. Preserve bank flips
+  // and short upload ranges, reusing one evicted tile at most.
   const n = (i1 - i0) * 6, length = (j1 - j0) * n;
   const saved = masked ? (ov.spare?.length === length ? ov.spare : new Uint32Array(length)) : sv.get(k);
   if (masked) { sv.set(k, saved); ov.spare = null; }
@@ -284,7 +284,7 @@ export function setOvMask(tx, tz, masked) {
   for (let j = j0; j < j1; j++) {
     const r = (j * (nx - 1) + i0) * 6, offset = (j - j0) * n;
     if (masked) {
-      for (let i = 0; i < n; i++) saved[offset + i] = idx[r + i];
+      saved.set(idx.subarray(r, r + n), offset);
       idx.fill(0, r, r + n);
     } else for (let i = 0; i < n; i++) idx[r + i] = saved[offset + i];
     iA.addUpdateRange(r, n);
@@ -2509,9 +2509,17 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         yield;
       }
       if (built.trees0Mats || built.trees1Mats) {
-        krMod?.north?.clearTrees?.(built); krMod?.clearTrack?.(built); krMod?.clearPlazas?.(built); dryTrees(built);
-        const b=built.treeBs;
-        settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
+        // The coast can move broadleaves to the pine list. Finish each
+        // clearance pass on both lists before starting the next one.
+        if (krMod?.north?.clearTrees) { krMod.north.clearTrees(built); if (sliced) yield; }
+        if (krMod?.clearTrack) { krMod.clearTrack(built); if (sliced) yield; }
+        if (krMod?.clearPlazas) { krMod.clearPlazas(built); if (sliced) yield; }
+        dryTrees(built);
+        if (sliced) yield;
+        const b = built.treeBs, mouths = b && entrancesNear(b[0], b[2], b[3]);
+        if (sliced && b) yield;
+        settleBankTrees(built, getCachedT, readH, coverAt, mouths);
+        if (sliced) yield;
         if (near) for (const k of ['trees0Mats', 'trees1Mats']) { const fit = fitTreesToWalls(built[k], built.coll); let s; while (!(s = fit.next()).done) if (sliced) yield; built[k] = s.value; }
         const tk = chunkSpecies(built.tx, built.tz, built.trees1Mats, !near).slice(0, 4);
         // A ginkgo must not carry the mark of a cherry: it would blossom in April and turn orange in autumn.
