@@ -93,6 +93,13 @@ assert.ok(total < 1.5e6, total + ' bytes in all');
 for (const r of [...shields, ...boards]) assert.ok(!chunks[Math.floor(r.x / 500) + ',' + Math.floor(r.z / 500)], 'on the Seoul map, which has its own signs');
 for (let i = 0; i < shields.length; i += 97) { const r = shields[i]; assert.ok(snap(near, r.x, r.z, r.ux, r.uz, 3)?.d < .5, 'on a game road ' + JSON.stringify(r)); }
 
+{ // signs within 1 km, the reach of road-signs/index.js
+  const grid = new Map(), all = [...shields, ...boards], cell = v => Math.floor(v / 1000);
+  for (const r of all) { const k = cell(r.x) + ',' + cell(r.z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(r); }
+  const most = Math.max(...all.map(r => { let n = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of grid.get((cell(r.x) + i) + ',' + (cell(r.z) + j)) || []) if (Math.hypot(q.x - r.x, q.z - r.z) < 1000) n++; return n; }));
+  assert.ok(most <= 60, most + ' signs around one place, more than the game draws');
+}
+
 const rows = provinceReport(ROOT, origin, shields, boards);
 for (const [name, r] of Object.entries(rows)) {
   if (name === '서울') continue;
