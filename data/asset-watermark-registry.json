@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3521,
-  "layer2Assets": 3416,
+  "totalAssets": 3528,
+  "layer2Assets": 3423,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -35004,6 +35004,35 @@
       ]
     },
     {
+      "path": "models/heroes/hamyang-hyanggyo.glb",
+      "watermarkId": "models/heroes/hamyang-hyanggyo.glb",
+      "sha256": "360ff467ca35b6ff19d25e0da6cc2734fe8a61620ac671e67554a5b2c99a2c02",
+      "bytes": 393960,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1333,
+      "matchedBits": 1324,
+      "matchRate": 0.993248,
+      "zScore": 36.0173,
+      "tris": 9891,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/hamyang-namgyeseowon.glb",
       "watermarkId": "models/heroes/hamyang-namgyeseowon.glb",
       "sha256": "679475ba65358896cb326d6ab767fd185015dcf0ca546a07bb0044f4f39c3792",
@@ -40782,6 +40811,35 @@
       "tris": 9288
     },
     {
+      "path": "models/heroes/jangheung-hyanggyo.glb",
+      "watermarkId": "models/heroes/jangheung-hyanggyo.glb",
+      "sha256": "b58dc60d8c57a26897b0a1be1351274a90e6acc35e77ad71842e7ba00fcc2a18",
+      "bytes": 396732,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1453,
+      "matchedBits": 1450,
+      "matchRate": 0.997935,
+      "zScore": 37.9608,
+      "tris": 10370,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/jangheung-jeongnamjin-observatory.glb",
       "watermarkId": "models/heroes/jangheung-jeongnamjin-observatory.glb",
       "sha256": "c0cd6ce90b31630183581563c7e837f37081d57b29d9a835b72777de25cd5482",
@@ -40970,6 +41028,35 @@
       "matchRate": 1,
       "zScore": 43.8976,
       "tris": 23071
+    },
+    {
+      "path": "models/heroes/jecheon-hyanggyo.glb",
+      "watermarkId": "models/heroes/jecheon-hyanggyo.glb",
+      "sha256": "f1d83c4fd668ba40b8d24a625b717471e829b91294e74d147d527b9071cb7639",
+      "bytes": 394048,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1515,
+      "matchedBits": 1512,
+      "matchRate": 0.99802,
+      "zScore": 38.7689,
+      "tris": 10136,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/jecheon-stadium.glb",
@@ -42543,6 +42630,35 @@
       "matchRate": 1,
       "zScore": 16.1864,
       "tris": 3728
+    },
+    {
+      "path": "models/heroes/jindo-hyanggyo.glb",
+      "watermarkId": "models/heroes/jindo-hyanggyo.glb",
+      "sha256": "2aa47d3a709dc74f01a936137fdba25fad3c0e1021e348bb49c10c5ac9e48e29",
+      "bytes": 356752,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1277,
+      "matchedBits": 1268,
+      "matchRate": 0.992952,
+      "zScore": 35.2314,
+      "tris": 9245,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/jindo-tower.glb",
@@ -59073,6 +59189,35 @@
       ]
     },
     {
+      "path": "models/heroes/samcheok-hyanggyo.glb",
+      "watermarkId": "models/heroes/samcheok-hyanggyo.glb",
+      "sha256": "3485a7e04b127b9ace6176eaa13a61a176ff3feabaece9a0b5407766d1ef4786",
+      "bytes": 383248,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1373,
+      "matchedBits": 1366,
+      "matchRate": 0.994902,
+      "zScore": 36.6762,
+      "tris": 9824,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/samcheok-jangho-cablecar.glb",
       "watermarkId": "models/heroes/samcheok-jangho-cablecar.glb",
       "sha256": "21912437e3b7d4fbabe89fdd76b0e503fed37c9f0322a52633c2046471ff47f2",
@@ -72406,6 +72551,35 @@
       "tris": 6932
     },
     {
+      "path": "models/heroes/yangyang-hyanggyo.glb",
+      "watermarkId": "models/heroes/yangyang-hyanggyo.glb",
+      "sha256": "f3425991e6a440c2310cf3b703e69c6425aa59a47c03321adc1998b264fce3c5",
+      "bytes": 371928,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1398,
+      "matchedBits": 1387,
+      "matchRate": 0.992132,
+      "zScore": 36.8014,
+      "tris": 9569,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/yangyang-jukdo-observatory.glb",
       "watermarkId": "models/heroes/yangyang-jukdo-observatory.glb",
       "sha256": "e9c87e25292b517ff2b0be62e33d4bf375eeb3f3774aaee206d4ef83a74950b6",
@@ -73639,6 +73813,35 @@
             7.422499895095825,
             2.685000002384186,
             -9.345000267028809
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/yeongwol-hyanggyo.glb",
+      "watermarkId": "models/heroes/yeongwol-hyanggyo.glb",
+      "sha256": "ddf09ad12858902bb5ead6feef5edea45ba1ffa9979093d2cc58a74a28bd5905",
+      "bytes": 378664,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1381,
+      "matchedBits": 1380,
+      "matchRate": 0.999276,
+      "zScore": 37.108,
+      "tris": 9650,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
