@@ -1,4 +1,4 @@
-import { compact, districtLeaves, MAX_PAGES, namePlan } from '../indexing.js';
+import { compact, districtLeaves, initialKey, initialPrefix, MAX_PAGES, namePlan } from '../indexing.js';
 import { loadIndex, loadPage, lookup } from '../lookup.js';
 import { labels } from '../place.js';
 import { batch, checkedDistrict, openDirectory, turn } from './directory.js';
@@ -120,12 +120,12 @@ export function serviceAreas(index, query, romanize) {
   const separator = words.indexOf('in');
   if (separator > 0 && separator <= 7 && separator < words.length - 1) {
     const kind = category(words.slice(0, separator));
-    if (kind && index.nearby[kind]) return resolveArea(index, words.slice(separator + 1), romanize, kind, spellings(index.areas, romanize));
+    if (kind && index.nearby[kind]) return resolveArea(index, words.slice(separator + 1), romanize, kind);
   }
   for (let i = Math.max(1, words.length - 7); i < words.length; i++) {
     const kind = category(words.slice(i));
     if (!kind || !index.nearby[kind]) continue;
-    const choices = resolveArea(index, words.slice(0, i), romanize, kind, spellings(index.areas, romanize));
+    const choices = resolveArea(index, words.slice(0, i), romanize, kind);
     if (choices) return choices;
   }
   // Only after ordinary district names have had priority. Require a particle
@@ -194,7 +194,22 @@ function englishLocality(words) {
   return name;
 }
 
-function resolveArea(index, words, romanize, kind, cache = new Map()) {
+// A final district can be typed with its initials on a phone. Require
+// a whole unit (optionally without 시/군/구), not a prefix of any place.
+// Keep preceding names literal so 강원 ㄱㅅ cannot select 경남 고성.
+function initialUnit(locality) {
+  const parts = /^([가-힣]*)([ㄱ-ㅎᄀ-ᄒ]{2,})$/.exec(locality);
+  if (!parts) return;
+  const key = initialPrefix(parts[2]);
+  if (!key) return;
+  return unit => {
+    if (!unit || unit.length < key.length || unit.length > key.length + 1) return;
+    const code = initialKey(unit);
+    if (code === key || (shortenable(unit) && code.slice(0, -1) === key)) return parts[1] + unit;
+  };
+}
+
+function resolveArea(index, words, romanize, kind, cache) {
   const exact = index.areas.indexOf(words.join(' '));
   if (exact > 0) {
     const parent = index.areas[exact].split(' ')[0];
@@ -208,6 +223,10 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
   }
   const latin = /^[a-z]+$/.test(locality);
   if (latin && !romanize) return;
+  // Korean queries do not need to compare or copy the romanization cache.
+  if (latin) cache ??= spellings(index.areas, romanize);
+  const expand = kind && !latin && /[ㄱ-ㅎᄀ-ᄒ]$/.test(locality) && initialUnit(locality);
+  const literalStart = !latin && (!expand || /^[가-힣]/.test(locality));
   const leading = latin && typeof romanize.leadingSounds === 'function' && romanize.leadingSounds;
   // Romanize administrative units separately so the last consonant never
   // shifts across a boundary. Share converted units across prefixes.
@@ -228,11 +247,20 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
     // Every Korean spelling starts with a syllable in the source name,
     // including the two separate aliases of 전남광주. Reject unrelated
     // districts before allocating their city, ward and province variants.
-    if (!latin && !area.includes(locality[0])) continue;
+    if (literalStart && !area.includes(locality[0])) continue;
     if (leading && !possibleStart(area, locality, leading)) continue;
     const [region, city, ward] = area.split(' '), province = parents.get(region);
     if (province === undefined) continue;
     const aliases = regionNames(region, city || '');
+    if (expand) {
+      const district = expand(ward);
+      if (district && matches(district, city, ward, aliases, spell)) add(area, province, id, false);
+      const town = expand(city || region);
+      if (town && matches(town, city, undefined, aliases, spell)) {
+        add(ward ? region + ' ' + city : area, province, id, false);
+      }
+      continue;
+    }
     if (city && aliases.some(alias => spell(alias) === locality)) {
       // The source groups Jeonnam and metropolitan Gwangju in one file.
       const name = region !== '전남광주' || locality === spell(region) || locality === spell(combined) ? region :
