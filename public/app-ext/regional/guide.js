@@ -1,6 +1,5 @@
 import { loadIndex, lookup } from './lookup.js';
-import { serviceAreas, joinedServices, districtSearch, browseNames } from './district/query.js';
-import { joinedNames } from './district/joined-names.js';
+import { serviceAreas, joinedKey, joinedServices, districtSearch, browseNames } from './district/query.js';
 
 import { initialPrefix, initialQuery } from './indexing.js';
 import { labels, toRow } from './place.js';
@@ -49,7 +48,7 @@ export async function regionalGuide(action, options) {
   const pick = /^scope:(0|[1-9]\d*)(?::(next|prev))?$/.exec(action);
   // A district with no literal name overlap needs neither a nationwide
   // name request nor a second tap. Keep both options for real names.
-  const literal = joined && joinedNames.has(query.normalize('NFC').trim());
+  const literal = joined && (!index.joined || index.joined.includes(',' + joinedKey(query) + ','));
   const selection = pick ? choices?.[+pick[1]] : !literal && choices?.length === 1 && choices[0];
   if (action.startsWith('scope:') && !selection) throw Error('Unknown regional choice');
   const title = ({ name, kind }) => {

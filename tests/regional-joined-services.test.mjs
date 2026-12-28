@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { regionalGuide, labels } from '../public/app-ext/regional/guide.js';
 import { MAX_PAGES } from '../public/app-ext/regional/indexing.js';
 import { joinedServices, serviceAreas } from '../public/app-ext/regional/district/query.js';
-import { joinedModule } from '../scripts/regional-services/joined-ambiguity.mjs';
+import { joinedTable } from '../scripts/regional-services/joined-ambiguity.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL('../public/' + path, import.meta.url)));
 const index = read('app-ext/regional-index.json');
@@ -14,8 +14,7 @@ test('literal exceptions track every published place and prefix', () => {
   function* names() {
     for (const [, , hash] of index.ko) yield* leaf(hash);
   }
-  const file = new URL('../public/app-ext/regional/district/joined-names.js', import.meta.url);
-  assert.equal(readFileSync(file, 'utf8').replaceAll('\r\n', '\n'), joinedModule(names(), index));
+  assert.equal(index.joined, joinedTable(names(), index));
 });
 
 test('all populated district categories are reachable by joined Korean names', () => {
