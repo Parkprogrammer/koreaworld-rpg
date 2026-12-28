@@ -226,7 +226,9 @@ export function mount(root, ctx) {
     const list = itineraries(origin, minute(now));
     const saved = remaining(s.plan, minute(now));
     const picked = direct && remaining({ stops: [origin, dest], index: 0 }, minute(now));
-    const continuing = !picked && saved && origin === saved.from && dest === saved.to;
+    // The board may reselect the final leg, or skip an island with a direct sailing.
+    const continuing = saved && origin === saved.from && dest === saved.to &&
+      (!picked || saved.legs.length === 1);
     const trip = picked || (continuing ? saved : list.find(q => q.to === dest) || list[0]);
     dest = trip.to;
     itinerary = continuing ? s.plan : prepare(trip);

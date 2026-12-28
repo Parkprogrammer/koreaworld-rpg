@@ -252,6 +252,45 @@ button('출발지 길 안내')();
 assert.equal(nav.length, oldCount + 1);
 assert.deepEqual(book().current().plan, { stops: ['wando', 'cheong'], index: 0 });
 
+// Re-selecting the same final sailing on the departure board is
+// still a transfer. Preserve the completed calls and the freight flag.
+function pickDeparture(to) {
+  button('항구 출발과 도착 보기')();
+  const row = root.all().find(el => el.tag === 'section' &&
+    el.children.some(c => c.tag === 'strong' && c.textContent === piers[to].name));
+  assert.ok(row, to);
+  row.children.find(c => c.tag === 'button' && c.textContent === '이 구간 선택').onclick();
+}
+actor = 'board transfer';
+pos = piers.jeju;
+show({ from: 'jeju', to: 'cheong', cargo: true });
+await cross('wando');
+const transferred = book().current();
+pos = away('wando');
+show();
+pickDeparture('cheong');
+button('출발지 길 안내')();
+assert.deepEqual(book().current(), transferred);
+pos = piers.wando;
+show();
+pickDeparture('cheong');
+assert.ok(has('산지 화물 운송 중') && !has('배송 맡기'));
+await cross('cheong');
+button('온 길로 돌아가기 → 제주항')();
+assert.deepEqual(book().current().plan.stops, ['cheong', 'wando', 'jeju']);
+
+// A non-stop ticket can also replace a saved route via another island
+// even when the same port is the final destination.
+actor = 'board shortcut';
+pos = piers.cheong;
+book().apply({ type: 'plan', plan: { stops: ['cheong', 'wando', 'chuja', 'jeju'], index: 0 } },
+  { at: ctx.now().getTime(), position: pos, mode: 'foot' });
+show();
+await cross('wando');
+pickDeparture('jeju');
+await cross('jeju');
+assert.deepEqual(book().current().back.stops, ['jeju', 'wando']);
+
 dispose();
 assert.deepEqual(root.children, []);
 console.log('Island day trip, changing conditions, guided return and cargo checks passed');
