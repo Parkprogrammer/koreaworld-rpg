@@ -63,52 +63,8 @@ sites['lib-national-sejong'] = async () => {
 // ---------------------------------------------------------------------------------------------------------------------
 // Presidential Archives: a latticed glass box holding a closed box, after the royal seal casket, over a planted crescent.
 sites['sejong-presidential-archives'] = async () => {
-  const b = createHeritageBuilder({ seed: 22, emissive: [.78, .66, .44], waterOpts: { rough: .08, metal: .4 } }), ry = -.3804;
-  // Outlines are written in metres east and south of the pin and turned to the axes of the box.
-  const L = P => P.map(([x, z]) => [x * cos(ry) - z * sin(ry), x * sin(ry) + z * cos(ry)]);
-  const stone = '#c4bba9', steel = '#b9c9bd', green = '#8b8460', H = 30, P = 7.4, G = 6;
-  const crescent = outward(L([[-40, -108], [-31, -113], [-20, -111], [-7, -100], [12, -82], [30, -60], [40, -42], [46, -22], [47.5, -6], [45.5, 14], [38, 37], [27, 53], [12, 66], [-6, 74], [-24, 76.5], [-40, 74], [-52, 67], [-38, 31], [-27, 13], [-24.5, -16], [-24, -33], [-25.5, -62], [-31, -88]]));
-  const lobe = outward(L([[-71.1, -2.3], [-40.2, 9.9], [-38, -9.8], [-39.5, -20.8], [-42.8, -32.1], [-46.5, -39.3], [-52.9, -46.4], [-58.4, -49.9], [-65, -51.6], [-69.4, -50.8], [-74.2, -48.9], [-81, -40.6]]));
-  for (const [Q, h] of [[crescent, P], [lobe, G]]) {
-    prism(b, Q, -7, h, stone, { roofHex: green });
-    Q.forEach((p, i) => {
-      const f = wallFrame(p, Q[(i + 1) % Q.length]), n = max(1, round(f.L / 2.2)), w = f.L / n; if (f.L < 3) return;
-      pane(b, f, 0, f.L, .5, h - .9, .03, ['#5f7a80', '#6b868b', '#54707a'][i % 3], b.rng() < .35 ? LIT : GLASS);
-      for (let k = 0; k <= n; k++) pane(b, f, max(0, k * w - .07), min(f.L, k * w + .07), .5, h - .9, .2, '#d9dcd6');
-      rib(b, f, 0, f.L, 3.5, 3.7, .03, .14, '#9aa5a3', { ends: false, under: false });
-    });
-    parapet(b, inset(Q, -.35), h - .1, .7, '#a9b2b0', { t: 1.5, copeHex: '#b9c0bd' });
-  }
-  // paths, beds and the sunken court on the planted roof
-  const strip = (pts, w, hex, y = P + .05) => { const A = L(pts); for (let i = 0; i + 1 < A.length; i++) { const [p, q] = [A[i], A[i + 1]], l = hypot(q[0] - p[0], q[1] - p[1]), n = [-(q[1] - p[1]) / l * w, (q[0] - p[0]) / l * w]; flat(b, outward([[p[0] - n[0], p[1] - n[1]], [p[0] + n[0], p[1] + n[1]], [q[0] + n[0], q[1] + n[1]], [q[0] - n[0], q[1] - n[1]]]), y, hex); } };
-  strip([[2, -78], [14, -60], [26, -38], [33, -10], [31, 18], [20, 40], [0, 58], [-20, 64]], .9, '#b7a98f'); strip([[-10, -84], [-6, -60], [-8, -40]], 1.6, '#c2b08e', P + .08); strip([[24, 18], [30, 26]], 2.5, '#a59a80', P + .1);
-  { const C = outward(L([[-1, -72], [5, -74], [10, -58], [18, -42], [12, -39], [3, -45]])); prism(b, C, P - .1, P + 1.1, '#aeb6b3', { top: false }); flat(b, C, P + 1.1, '#5d7076', { bucket: GLASS }); }
-  for (const [x, z] of [[20, -26], [25, -22], [38, -8], [36, 8], [28, 32], [12, 48], [-12, 60], [-32, 62], [-16, -98], [-22, -80]]) { const [[u, v]] = L([[x, z]]); prism(b, ellipse(u, v, 1.5, 1.5, 7), P, P + 1.8, '#5a6740'); }
-  // solar roof beside the north-east edge of the crescent
-  { const [[u, v]] = L([[3, -106]]); box(b, u - 7, u + 7, v - 6, v + 6, 4.6, 5, '#2c3a4c', { bottom: true }); for (const i of [-1, 1]) for (const j of [-1, 1]) box(b, u + i * 6 - .2, u + i * 6 + .2, v + j * 5 - .2, v + j * 5 + .2, -4, 4.6, '#8f9596', { top: false }); }
-  // the casket: a glass box in a diagonal steel lattice, a dark closed box showing through it
-  const c0 = -18.5, c1 = 19.5, d0 = -18.8, d1 = 18.8, Q = [[c1, d0], [c1, d1], [c0, d1], [c0, d0]], W = 3.2, D = 4.6;
-  box(b, c0 - .3, c1 + .3, d0 - .3, d1 + .3, -7, .4, '#a8a59d');
-  for (let i = 0; i < 4; i++) {
-    const f = wallFrame(Q[i], Q[(i + 1) % 4]), F = f.L, foot = i === 2 ? .4 : i === 1 ? .4 : P, m = 3, t = H - 4, h = H - foot;
-    pane(b, f, 0, m, foot, t, 0, '#8ea8a0', LIT); pane(b, f, F - m, F, foot, t, 0, '#86a098', LIT); pane(b, f, 0, F, t, H, 0, '#a3bab2', GLASS);
-    for (let k = 0; k < 4; k++) pane(b, f, lerp(m, F - m, k / 4), lerp(m, F - m, (k + 1) / 4), foot, t, 0, ['#51625e', '#596a65', '#4c5c59', '#566762'][k], GLASS);
-    const g = h * W / D, n = Math.ceil((F + g) / W);
-    for (const s of [1, -1]) for (let k = 1; k < n; k++) { const a = -g + k * W, ua = max(0, a), uc = min(F, a + g), ya = foot + (ua - a) * D / W, yc = foot + (uc - a) * D / W, e = .15 * hypot(W, D) / D, d = s > 0 ? .24 : .18, at = (u, y) => f.at(max(0, min(F, s > 0 ? u : F - u)), y, d), q = [at(ua - e, ya), at(ua + e, ya), at(uc + e, yc), at(uc - e, yc)]; b.pushQuad(WALL, ...(s > 0 ? q : q.reverse()), steel); }
-    for (const y of [foot + .1, lerp(foot, t, .5), t, H - .1]) pane(b, f, 0, F, y - .12, y + .12, .26, steel, WALL);
-    for (const u of [0, F]) rib(b, f, max(0, u - .3), min(F, u + .3), foot, H, 0, .34, '#c3d1c6', { under: false });
-  }
-  // roof: a latticed glass deck round a slightly lower square
-  { const R = rect(c0, c1, d0, d1), I = inset(R, -8); flat(b, R, H, '#7f9d97', { bucket: GLASS }); parapet(b, R, H - .1, .5, steel, { t: .4 }); for (const S of [I, inset(R, -7.2)]) parapet(b, S, H, .35, '#c3d1c6', { t: .3 });
-    for (let k = -36; k <= 36; k += 4) for (const s of [1, -1]) { const x = u => s * u + .5, p0 = max(-18.6, k - 18.6), p1 = min(18.6, k + 18.6); if (p1 - p0 < 2) continue; const q = [[x(p0) - .12, p0 - k], [x(p0) + .12, p0 - k], [x(p1) + .12, p1 - k], [x(p1) - .12, p1 - k]]; flat(b, outward(q), H + .08 + (s > 0 ? .03 : 0), steel); } }
-  // way in from the plaza in the south-west: steps, dark canopy, doors, name and flags
-  box(b, c0 - 5, c0 - .2, -3, 9, 4.2, 4.6, '#4a4a46', { bottom: true }); for (const z of [-2.6, 8.6]) box(b, c0 - 4.8, c0 - 4.4, z - .2, z + .2, -4, 4.2, '#8f9596', { top: false });
-  box(b, c0 - 7, c0, -5, 11, -5, .3, '#b1ada3'); box(b, c0 - .35, c0 - .05, -1, 7, .4, 3.8, '#7894a0', { bucket: LIT, top: false });
-  letters(b, '대통령기록관', { x: c0 - 5.1, y: 4.75, z: 3, h: 1, hex: '#4b4a45', depth: .22, dir: [0, 1] }); for (let i = 0; i < 3; i++) flagpole(b, c0 - 13, -4 + i * 2.6, 11, ['#f4f4f2', '#e4ebf3', '#f4f4f2'][i]);
-  await finishSite(b, { id: 'sejong-presidential-archives', name: '대통령기록관', en: 'Presidential Archives', gu, enGu, lat: 36.501583, lon: 127.273193, ry, town: false,
-    footprint: outward([...L([[-42, -110], [-31, -115], [-19, -113], [8, -115], [14, -100], [14, -82], [32, -60], [42, -42], [48, -22], [49.5, -6], [47.5, 14], [40, 38], [28, 55], [13, 68], [-6, 76], [-24, 78.5], [-41, 76], [-54, 68], [-46, 32], [-73, -1], [-83, -41], [-70, -53], [-58, -52], [-44, -40], [-27, -60]])]),
-    coll: [{ pts: crescent.flat(), h: P }, { pts: lobe.flat(), h: G }, [c0, c1, d0, d1, H]],
-    notes: 'Moved about 220 m from a neighbouring building to the outline that OpenStreetMap (ODbL) names as the Presidential Archives. The square of the box and the western lobe follow mapped outlines; the long planted crescent, its paths, the court and the solar roof follow satellite imagery. Documented: a cube-like box of stone and glass after a royal seal casket, beside the lake park, four floors above ground and two below, a rooftop garden (https://m.go.seoul.co.kr/news/2015/05/13/20150513012014, https://www.designboom.com/?p=279847). The pale green diagonal steel lattice with a dark closed box behind it was compared with two public photographs. Heights are estimates, the box from its lean in the imagery; the entrance, sign and colours are estimates too. Hand-drawn lettering, no imagery or logos.' });
+  const { buildArchives } = await import('./presidential-archives.mjs');
+  await buildArchives();
 };
 
 // ---------------------------------------------------------------------------------------------------------------------
