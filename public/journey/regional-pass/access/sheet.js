@@ -1,6 +1,5 @@
-import { districtRows, kinds } from './packs.js';
+import { kinds } from './packs.js';
 import { nearby, routeFacilities } from './near.js';
-import { REGIONS } from '../relay/directory.js';
 import { direction, displayKm } from '../wayfinding.js';
 
 const dates = {
@@ -10,10 +9,8 @@ const dates = {
   info:'2021-10-26 ~ 2026-11-26'
 };
 
-export async function showAccess({ui,route,index,pass,ctx,reset,signal,leave}) {
+export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows}) {
   const {en,t,el,body,action,note,d} = ui;
-  const region = REGIONS.find(r=>r.districts.some(area=>area.id===route.district));
-  const rows = await districtRows(region,route.district,{signal,stops:route.stops});
   if (signal.aborted || !d.open) return;
   const labels = {
     parking:t('주차장','Parking'),toilet:t('공중화장실','Public toilet'),

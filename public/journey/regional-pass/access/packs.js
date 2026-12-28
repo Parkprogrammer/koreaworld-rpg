@@ -1,3 +1,5 @@
+import { REGIONS } from '../relay/directory.js';
+
 const regions = new Set(['gw','gg','cb','cn','jb','jn','gb','gn','jj']);
 export const kinds = ['parking','toilet','library','info'];
 async function read(url,signal) {
@@ -18,6 +20,11 @@ function inReach(row, stops) {
     if (Math.abs(row[3] - stop[2]) <= 0.019 && Math.abs(row[4] - stop[3]) <= 0.024) return true;
   }
   return false;
+}
+
+export function routeRows(route,signal) {
+  const region = REGIONS.find(r=>r.districts.some(area=>area.id===route.district));
+  return districtRows(region,route.district,{signal,stops:route.stops});
 }
 
 // Fetch just the active delivery district. No index request or retained cache.
