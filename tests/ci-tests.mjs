@@ -98,9 +98,28 @@ assert.throws(() => testsFor('tests-9', { selected: new Map() }), /Unknown/);
 // Repeating shared checks uses the same folders as CI.
 for (const file of ['ci', 'pages']) assert.ok(readFileSync('.github/workflows/' + file + '.yml', 'utf8').includes(checkoutPaths.map(p => ' '.repeat(12) + p + '\n').join('')));
 for (const file of ['public/nationsim/tiles/nsim_h8.bin', 'public/nationsim/tiles-busan/manifest.json',
+  'research/seoulsim/data/economy-kr.json', 'research/seoulsim/data/korea-targets.json',
   'research/nationsim/roadgraph.py', 'research/nationsim/data/kosis_calib.json']) {
   // Isolate the dynamic rule from the separate literal-path scan.
   assert.ok(plan([file], ['nationsim-tiles.mjs'], () => '').selected.has('nationsim-tiles.mjs'), file);
+}
+// A shared world file or a single source document can invalidate the baked result.
+for (const [file, checks] of [
+  ['public/data/social/korea-social.json', ['nationsim-tiles']],
+  ['public/data/korea-atlas.json', ['bespoke-terraces', 'nationsim-tiles']],
+  ['public/data/world-static.json', ['leveled-landmarks', 'nationsim-tiles']],
+  ['scripts/regional-landmarks/bespoke/sangju-okdong-seowon.json', ['bespoke-terraces']],
+  ['scripts/regional-landmarks/register-bespoke.mjs', ['bespoke-terraces']],
+  ['public/models/heroes/beach-busan-gwangalli.glb', ['leveled-landmarks']],
+  ['contributions/assets/beach-busan-gwangalli.json', ['community-oss']],
+]) {
+  const { selected } = plan([file]);
+  for (const name of checks) assert.ok(selected.has(name + '.mjs'), file + ' needs ' + name);
+}
+// Each source can move a discovery marker without touching the marker file.
+for (const source of ['data/port-boats.bin', 'traffic-ext/bike-paths.json', 'props/market-arcades.js',
+  'journey/night-market.js', 'props/ports.json', 'journey/metro-data.js']) {
+  assert.ok(plan(['public/' + source]).selected.has('local-legends.mjs'), source);
 }
 const searchBody = plan(['public/app-ext/search.js']);
 assert.equal(searchBody.areas, 'screens');
