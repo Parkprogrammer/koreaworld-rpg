@@ -576,12 +576,11 @@ let changingWorld = false, travelId = 0;
 // A phone ride may end while waiting for tiles, even without another teleport.
 const tripEnded = (id, options) => id !== travelId || options?.signal?.aborted;
 async function teleport(x, z, prepared = false, options) {
-  if (prepared !== true) {
-    if (border.busy || changingWorld) return false;
-    travelId++;
-    if (border.needed(x,z) && !await border.travel(x,z)) return false;
+  if (options?.signal?.aborted || prepared !== true && (border.busy || changingWorld)) return false;
+  const id = prepared === true ? travelId : ++travelId;
+  if (prepared !== true && border.needed(x,z)) {
+    if (!await border.travel(x,z) || tripEnded(id, options)) return false;
   }
-  const id = travelId;
   st.metro?.cancel();
   R.hw?.ride?.release(st);
   trip.stop();
@@ -590,12 +589,12 @@ async function teleport(x, z, prepared = false, options) {
   if (st.mode !== 'fly' && !inCore(x, z)) {
     if (prepared !== true && !streamer.groundReady(x, z)) {
       await streamer.ensureArrivalGround(x, z).catch(e => console.warn('[arrival ground]', e));
-      if (id !== travelId) return false;
+      if (tripEnded(id, options)) return false;
     }
-    const floor = scene.userData.prepareCoast?.(x, z, () => id === travelId);
+    const floor = scene.userData.prepareCoast?.(x, z, () => !tripEnded(id, options));
     if (floor) {
       await floor;
-      if (id !== travelId) return false;
+      if (tripEnded(id, options)) return false;
     }
   }
   // A walking surface may stream in after snapY. Keep the exact requested
@@ -617,7 +616,9 @@ async function teleport(x, z, prepared = false, options) {
     if (tripEnded(id, options)) return false;
     P.y = surfaceAt(P.x, P.z) + (st.mode === 'fly' ? 40 : 0); syncP();
   }
-  await ensureLandmarks(); await R.landmarks?.ensureNear?.(P, true);
+  await ensureLandmarks();
+  if (tripEnded(id, options)) return false;
+  await R.landmarks?.ensureNear?.(P, true);
   if (tripEnded(id, options)) return false;
   landmarks.update(P, camera, clock.elapsedTime, true);
   if (prepared && st.mode === 'walk') snapY();
@@ -629,7 +630,7 @@ let arrive;
 const arriving = import(/* @vite-ignore */ new URL('ui/arrive.js', D.baseURI).href).then(m => { arrive = m; }).catch(e => console.warn('[arrive]', e));
 const stage = () => [...streetProps, R.busStops, R.rooftops];
 async function safeTeleport(x, z, label, lat, lon, options) {
-  if (border.busy || changingWorld) return false;
+  if (border.busy || changingWorld || options?.signal?.aborted) return false;
   const go = onP => land(x, z, label, options, onP);
   const covered = arrive && !options?.spawn && ldEl.style.display === 'none' && !D.hidden && !window.__loopHook && !st.metro && !photo
     && !streamer.signState(Math.floor(x / 500), Math.floor(z / 500)) && !border.needed(x, z);
