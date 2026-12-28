@@ -25,6 +25,13 @@ export function toRow([name, x, z, kind, id, walk], sources, areas) {
     }
   }
   if (modeled) detail.push('추정 위치');
+  // Gate pins stay on the monument. Only walking uses the checked front
+  // of the gate, within its three-metre circle, not the shoreline grid.
+  if (kind === 'hamlet' && Number.isSafeInteger(id) && id > 0 &&
+      Number.isInteger(walk) && walk >= 0 && walk < 49 && walk !== 24) {
+    const dx = walk % 7 - 3, dz = Math.floor(walk / 7) - 3;
+    if (dx * dx + dz * dz <= 9) return [name, detail.join(', '), 'p', x, z, '', { gate: [dx, dz] }];
+  }
   const island = kind === 'island';
   if (island && walk === 0) detail.push('게임 수면 위 위치');
   const offset = island ? walk : walk?.shore;
