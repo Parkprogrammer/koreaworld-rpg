@@ -64,6 +64,7 @@ node tools/regional-transit/cities.mjs --check
 node tools/regional-transit/links.mjs --check
 node tools/regional-transit/nearby.mjs --check
 node tests/regional-cities.mjs
+node tests/regional-published-service.mjs
 node tests/regional-jeju-timetable.mjs
 node tests/regional-nearby.mjs
 node tests/regional-calendar.mjs
@@ -126,11 +127,14 @@ or the service date invalidate the checkpoint. See [transfer links](LINKS.md).
 
 ## 지자체 시간표 / Municipal timetables
 
-OSM 28개와 [지자체 134개 권역](cities-list.mjs)의 노선 변형 15,089개 중 12,166개는 정류장 순서가 추정이다.
+OSM 28개와 [지자체 137개 권역](cities-list.mjs)의 노선 변형 15,416개 중 12,313개는 정류장 순서가 추정이다.
 [제주 원본](../../data/bus/routes/jeju/jeju.json)의 노선 번호 247개와 정류장 3,836곳을 모두 포함한다.
 평일 시각 목록이 있는 기존 360개에 농어촌, 마을, 야간, 주말 전용 운행 등을 더해 487개를 제공한다.
 추가한 127개 중 96개는 정류장 순서가 추정이다. 하루 한두 번 운행하는 편은 기점 출발 시각을 그대로 쓴다.
-권역 파일 크기를 유지하기 위해 기존 번호와 정류장을 쓰는 추정 경로 158개는 제외했다.
+기존 노선과 번호와 종류가 같고 정류장 ID가 연속으로 일치하는 구간 운행 147개를
+별도 출발편으로 더했다. 정류장 순서는 추정이며 기점 출발은 평일 192회, 토요일과
+일요일 각 188회다. 전체 634개 중 구간 운행은 원본 노선의 정류장 배열을 공유한다.
+연속 일치하지 않은 11개는 제외했다.
 밀양의 휴일 노선 12개는 해당일에만 제공한다.
 구미 13번 1310 항목은 [운행 자료](https://www.data.go.kr/data/15179964/fileData.do)와
 [경유지 자료](https://www.data.go.kr/data/15049478/fileData.do)가 달라 제외했다.
@@ -152,6 +156,24 @@ OSM 28개와 [지자체 134개 권역](cities-list.mjs)의 노선 변형 15,089�
 시간이 추정된 노선, 문자 접두사와 접미사가 있는 노선은 보충 자료에서 제외했다.
 첫차와 막차 사이 출발 시각은 추정이다.
 
+[남양주](../../data/bus/routes/gyeonggi-north/namyangju.json) 67개,
+[경기 광주](../../data/bus/routes/gyeonggi-south/gwangju.json) 71개,
+[부산](../../data/bus/routes/gyeongnam/busan.json) 42개 노선은 기존 OSM 노선과
+번호가 겹치지 않고 정류장 순서와 기점 첫차와 막차가 있는 자료를 사용한다.
+부산은 2023년 승하차 자료의 정류장 순서와 기장군과 영도구의 운행 시각을 결합한다.
+운행 횟수에 따른 중간 출발 시각과 경유지 도착 시각은 추정이다.
+남양주 6-6번은 모든 요일의 운행 횟수가 0이라 제외한다. 경기 광주 정류장과
+노선은 별도 식별자를 쓰며 광주광역시의 이전 저장 기록은 유지한다.
+
+The Namyangju, Gyeonggi Gwangju and Busan feeds linked above add 67, 71
+and 42 routes respectively. Each has a stop sequence, published first and
+last departures, and a number absent from the corresponding OSM area.
+Busan combines 2023 boarding records with operating hours from Gijang
+and Yeongdo. Intermediate departures interpolated from counts and travel
+times are estimates. Namyangju 6-6 has zero runs on all days and is
+excluded. Province-qualified IDs for Gyeonggi Gwangju leave existing
+Gwangju Metropolitan City bookmarks unchanged.
+
 Sejong and Wonju keep the OSM services. The municipal supplements add 105
 ordered variants after excluding 18 with overlapping numbers. Distinct agency
 IDs never establish a common platform. Ambiguous shelters have no shortcut.
@@ -165,16 +187,21 @@ and July 31, 2026 service table (KOGL Type 1, sources linked above). It omits
 estimated feeds, nonnumeric labels and number families already served by OSM.
 Departures between the published bounds are estimates.
 
-The 134 selected municipal feeds supplement 28 OSM packs. Of 15,089 variants,
-12,166 have estimated stop order. See `sources` and `hubSources` in each pack.
+The 137 selected municipal feeds supplement 28 OSM packs. Of 15,416 variants,
+12,313 have estimated stop order. See `sources` and `hubSources` in each pack.
 Adapted Wikipedia routes in Gangwon retain CC BY-SA 4.0 and OSM-derived stop
 and interchange data retain ODbL 1.0. See `coverage` for exclusions.
 Jeju covers all 247 public numbers and 3,836 stops in the [source feed](../../data/bus/routes/jeju/jeju.json).
 The 360 original weekday lists retain their indices. The 127 additional variants
 include rural, village, night and weekend-only services. Of these, 96 have
 estimated stop order. For single and double runs the published times specify
-every departure at the origin. To stay below the largest existing area size,
-158 inferred variants on existing numbers and platforms remain excluded.
+every departure at the origin. An additional 147 short turns bring the total to 634 variants, with
+192 extra weekday departures and 188 on each weekend day. Their inferred
+platform sequences exactly match consecutive portions of existing routes
+of the same number and kind. Eleven unmatched variants remain excluded.
+Each `shortTurns` row stores its source ID, parent route index, start index,
+call count and independent service calendar. The phone shares only the
+platform array, never the longer journey's timetable or destination.
 Miryang includes
 12 holiday-only variants. Gumi route 1310 is excluded pending reconciliation
 of the two sources above. Interpolated times are estimates. The game considers

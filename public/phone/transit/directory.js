@@ -119,7 +119,7 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
 
 export function listPage(items, start, render, change, button) {
   const size = 12;
-  const page = items.slice(start, start + size).map((item, i) => render(item, start + i)).join('');
+  const page = Array.from(items.slice(start, start + size), (item, i) => render(item, start + i)).join('');
   if (items.length <= size) return page;
   const prev = button('‹', () => change(start - size), 'k', !start);
   const next = button('›', () => change(start + size), 'k', start + size >= items.length);
