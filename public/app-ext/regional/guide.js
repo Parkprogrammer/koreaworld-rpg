@@ -1,5 +1,6 @@
 import { loadIndex, lookup } from './lookup.js';
 import { serviceAreas, joinedServices, districtSearch, browseNames } from './district/query.js';
+import { joinedNames } from './district/joined-names.js';
 
 import { initialPrefix, initialQuery } from './indexing.js';
 import { labels, toRow } from './place.js';
@@ -46,7 +47,10 @@ export async function regionalGuide(action, options) {
   const joined = !saved && canResolve && joinedServices(index, query);
   const choices = saved ? saved.choices : joined || (canResolve && serviceAreas(index, query, options.romanize));
   const pick = /^scope:(0|[1-9]\d*)(?::(next|prev))?$/.exec(action);
-  const selection = pick ? choices?.[+pick[1]] : !joined && choices?.length === 1 && choices[0];
+  // A district with no literal name overlap needs neither a nationwide
+  // name request nor a second tap. Keep both options for real names.
+  const literal = joined && joinedNames.has(query.normalize('NFC').trim());
+  const selection = pick ? choices?.[+pick[1]] : !literal && choices?.length === 1 && choices[0];
   if (action.startsWith('scope:') && !selection) throw Error('Unknown regional choice');
   const title = ({ name, kind }) => {
     if (!/^[가-힣 ]+$/.test(name)) throw Error('Invalid region name');

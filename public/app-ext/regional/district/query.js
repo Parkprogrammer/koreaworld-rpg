@@ -95,7 +95,7 @@ export function serviceAreas(index, query, romanize) {
 }
 
 // A joined spelling can also be the actual name of a place (강진군도서관).
-// Offer an optional district button only after an administrative suffix.
+// Only infer a district category after an administrative suffix.
 // Short forms like 군산 and arbitrary name fragments stay name searches.
 export function joinedServices(index, query) {
   if (!index.districts || !index.areas || !query || query.length > 100) return;

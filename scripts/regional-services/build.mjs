@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, unlinkSync } from 'node:fs';
+import { joinedModule } from './joined-ambiguity.mjs';
 import { districtDirectory } from './districts.mjs';
 import { loadAreas } from './areas.mjs';
 import { portal } from './portal.mjs';
@@ -120,6 +121,8 @@ const all = [...groups.values()].flat();
 const ko = index(emit => nameLeaves(all, false, emit));
 const en = index(emit => nameLeaves(all, true, emit));
 const directoryRows = directory.finish(page);
+save(new URL('app-ext/regional/district/joined-names.js', root),
+  joinedModule(all, { nearby, areas: areas.names, districts: directoryRows }));
 const catalog = encode({ version: 1, nearby, ko, en, sources, areas: areas.names, districts: directoryRows,
   landings: landingRanges(groups) });
 if (Buffer.byteLength(catalog) > 65536) throw Error('Regional catalog exceeds 64 KiB: ' + Buffer.byteLength(catalog));

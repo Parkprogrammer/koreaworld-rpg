@@ -4,10 +4,19 @@ import { readFileSync } from 'node:fs';
 import { regionalGuide, labels } from '../public/app-ext/regional/guide.js';
 import { MAX_PAGES } from '../public/app-ext/regional/indexing.js';
 import { joinedServices, serviceAreas } from '../public/app-ext/regional/district/query.js';
+import { joinedModule } from '../scripts/regional-services/joined-ambiguity.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL('../public/' + path, import.meta.url)));
 const index = read('app-ext/regional-index.json');
 const leaf = hash => read('korea/regional-pages/' + hash + '.json');
+
+test('literal exceptions track every published place and prefix', () => {
+  function* names() {
+    for (const [, , hash] of index.ko) yield* leaf(hash);
+  }
+  const file = new URL('../public/app-ext/regional/district/joined-names.js', import.meta.url);
+  assert.equal(readFileSync(file, 'utf8').replaceAll('\r\n', '\n'), joinedModule(names(), index));
+});
 
 test('all populated district categories are reachable by joined Korean names', () => {
   for (const [, , hash] of index.districts) {
@@ -42,7 +51,7 @@ test('lodging and vehicle repair aliases require a published category', () => {
   }
 });
 
-test('literal names stay visible and district pages load only after a tap', async t => {
+test('literal names stay visible and unambiguous services skip the nationwide lookup', async t => {
   const directories = new Set(index.districts.map(d => d[2]));
   let catalogs = 0, opened = 0, pages = 0;
   t.mock.method(globalThis, 'fetch', async url => {
@@ -67,11 +76,18 @@ test('literal names stay visible and district pages load only after a tap', asyn
   const exact = await search('names');
   assert.equal(exact.rows[0][0], options.query);
   assert.match(exact.head, /data-region="scope:0"/);
-  options.query = '완도군버스정류장';
-  const menu = await search('names');
-  assert.match(menu.head, /data-region="scope:0"/);
+  options.query = '영양군산'.normalize('NFD');
+  const prefix = await search('names');
+  assert.ok(prefix.rows.some(row => row[0].startsWith('영양군산촌')));
+  assert.match(prefix.head, /data-region="scope:0"/);
+  options.query = '고성군약국';
+  const choices = await search('names');
+  assert.match(choices.head, /data-region="scope:1"/);
   assert.equal(opened, 0);
-  const first = await search('scope:0');
+  options.query = '완도군버스정류장';
+  const first = await search('names');
+  assert.equal(opened, 1);
+  const joinedReads = pages;
   assert.equal(first.rows.length, 14);
   assert.ok(first.rows.every(row => row[1].includes('완도군')));
   const reads = catalogs;
@@ -80,4 +96,7 @@ test('literal names stay visible and district pages load only after a tap', asyn
   assert.deepEqual((await search('scope:0:prev')).rows, first.rows);
   assert.equal(catalogs, reads);
   assert.equal(opened, 1);
+  options.query = '완도군 버스정류장';
+  assert.deepEqual((await search('names')).rows, first.rows);
+  assert.equal(pages, joinedReads);
 });
