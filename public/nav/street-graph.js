@@ -115,7 +115,7 @@ export function streetGraph(sets) {
       // Two consecutive approach vertices can snap to different points on one loop.
       // A second edge between them would also let a driver go the wrong way.
       else if (loop[a] && loop[a] === loop[b]) { a = b; continue; }
-      // Two temporary bits per segment. Neither survives graph construction.
+      // One surface bit per segment for routing. Exact tips are temporary.
       if (!(segs.length & 31)) { surface.push(0); exact.push(0); }
       if (eligible) surface[segs.length >> 5] |= 1 << segs.length;
       if (eligible && reach === 25 && (i === 4 || i + 2 === r.length) &&
@@ -176,7 +176,7 @@ export function streetGraph(sets) {
     }
   }
   const out = adjacency(X, Z, segs, links, only, surface);
-  return { X, Z, out, segs, lines, project };
+  return { X, Z, out, segs, lines, project, surface };
 }
 
 function adjacency(X, Z, segs, links, only, surface) {
@@ -254,6 +254,36 @@ function streetEdges(X, Z, segs, links) {
 // Metres count for less on a large road in a car. On foot a motorway is closed.
 const COST = { drive: [.75, .75, .88, 1, 1.25, 1.4], walk: [0, 1, 1, 1, 1, 1, .95, .95] };
 
+// Only after exhausting the reachable graph. The closest node to a disconnected
+// road can be well beyond the pin. End on a reachable two-way surface segment
+// instead, following its actual cuts. Never draw the missing link to the place.
+function approach(G, g, cost, to, B, limit, close) {
+  const { X, Z, lines, segs, surface } = G, [x, z] = to;
+  let best = hypot(X[close] - x, Z[close] - z), result = null;
+  if (!surface || best < 5) return null;
+  // A shorter final gap should not send the player on a long detour.
+  const budget = g[close] + min(350, best) * 1.4;
+  function piece(a, b, rate) {
+    if (a === b || !Number.isFinite(g[a]) || !Number.isFinite(g[b])) return;
+    const dx = X[b] - X[a], dz = Z[b] - Z[a], L = hypot(dx, dz);
+    const t = max(0, min(1, ((x - X[a]) * dx + (z - Z[a]) * dz) / (L * L)));
+    const u = X[a] + dx * t, v = Z[a] + dz * t, d = hypot(u - x, v - z);
+    if (d >= best || d > 350 || hypot(u - B.x, v - B.z) > limit) return;
+    const left = g[a] + rate * t * L, right = g[b] + rate * (1 - t) * L;
+    if (min(left, right) > budget) return;
+    best = d;
+    result = { node: left <= right ? a : b, point: [u, v] };
+  }
+  lines.near(x, z, min(350, best), i => {
+    if (!(surface[i >> 5] & 1 << i)) return;
+    const s = segs[i];
+    let a = s.a;
+    if (s.cut) for (const cut of s.cut) { piece(a, cut[1], cost[s.c]); a = cut[1]; }
+    piece(a, s.b, cost[s.c]);
+  });
+  return result;
+}
+
 /** The way as { pts: [[x, z], ...], len, end } or null. `end` is how far the last street stays from the place. */
 export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } = {}) {
   const { X, Z, out, segs, lines, project } = G, cost = COST[mode] || COST.drive;
@@ -322,8 +352,14 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
   }
   const whole = found >= 0;
   // An island or a gap in the data: lead to the closest street that can be reached, if that is any help.
-  if (!whole && (close < 0 || cd > .4 * hypot(A.x - B.x, A.z - B.z))) return null;
   const pts = whole ? [[B.x, B.z]] : [];
+  if (!whole) {
+    if (close < 0) return null;
+    const limit = .4 * hypot(A.x - B.x, A.z - B.z);
+    const end = approach(G, g, cost, to, B, limit, close);
+    if (end) { close = end.node; pts.push(end.point); }
+    else if (cd > limit) return null;
+  }
   for (let n = whole ? found : close; n >= 0; n = via[n]) pts.push([X[n], Z[n]]);
   pts.push([A.x, A.z]);
   return finish(pts.reverse());
