@@ -199,6 +199,8 @@ function postsOf(g) {
 const STEEL = [.4, .43, .45], METAL = [.5, .53, .54], BACK = [.3, .33, .34], BASE = [.33, .32, .29], WHITE = [.91, .95, .89], FIELD = [.006, .182, .078];
 // .7 = the reflective sheeting finish of the sign material (lettering.1.glsl), the same as the names: it returns light, it is no lamp.
 const REFLEX = .7;
+// Paint, sheet, arrows and letters stand 8 mm apart. m.lift widens that, for signs read from farther off, where 8 mm of depth is lost
+const layer = (m, n) => .11 + n * .008 * (m.lift || 1);
 function mastFrame(m, dests, uv, B) {
   const { P, U, I, C, E } = B, { nx, nz, k } = m, W = BOARD.w * k / 2, H = BOARD.h * k / 2, mid = -(BOARD.gap + W);
   // a = to the driver's right, y = up, d = towards the driver
@@ -228,8 +230,8 @@ function mastFrame(m, dests, uv, B) {
   // The arms pass behind the board.
   for (const y of [BOARD.y - H * .5, BOARD.y + H * .5]) { tube(0, 0, y, mid - W * .8, .085, .06, -.02); box(STEEL, -.2, .2, y - .14, y + .14, .2); }
   box(BACK, mid - W, mid + W, BOARD.y - H, BOARD.y + H, .11);
-  rect(WHITE, REFLEX, mid, BOARD.y, W - .03, H - .03, .118); rect(FIELD, REFLEX, mid, BOARD.y, W - .085, H - .085, .126);
-  const y0 = BOARD.y, D = .134, [ahead, left, right] = dests;
+  rect(WHITE, REFLEX, mid, BOARD.y, W - .03, H - .03, layer(m, 1)); rect(FIELD, REFLEX, mid, BOARD.y, W - .085, H - .085, layer(m, 2));
+  const y0 = BOARD.y, D = layer(m, 3), [ahead, left, right] = dests;
   if (!ahead.length && !left && !right) return;
   const t = .075 * k, bar = y0 - .78 * k, reach = 2.02 * k, tip = .2 * k;
   if (ahead.length) { rect(WHITE, REFLEX, mid, y0 - .5 * k, t, .8 * k, D); at(WHITE, REFLEX, [[mid - tip, y0 + .3 * k, D], [mid + tip, y0 + .3 * k, D], [mid, y0 + .58 * k, D]], [0, 1, 2]); }
@@ -259,9 +261,9 @@ function portalFrame(g, uv, { P, U, I, C, E }) {
   }
 }
 function mastText(atlas, uv, P, U, I, m, [ahead, left, right]) {
-  const { nx, nz, k } = m, mid = -(BOARD.gap + BOARD.w * k / 2), y = m.y + BOARD.y;
+  const { nx, nz, k } = m, mid = -(BOARD.gap + BOARD.w * k / 2), y = m.y + BOARD.y, D = layer(m, 4);
   const put = ([ko, en], a, h, half, up) => {
-    const cx = m.x + nz * (mid + a * k) + nx * .142, cz = m.z - nx * (mid + a * k) + nz * .142;
+    const cx = m.x + nz * (mid + a * k) + nx * D, cz = m.z - nx * (mid + a * k) + nz * D;
     line(atlas, uv, P, U, I, ko, cx, cz, nx, nz, half * k, y + up * k, h * k); line(atlas, uv, P, U, I, en, cx, cz, nx, nz, half * k, y + (up - .27) * k, .2 * k);
   };
   ahead.forEach((d, i) => put(d, ahead.length > 1 ? (i * 2 - 1) * 1.13 : 0, .46, ahead.length > 1 ? 1.02 : 2, .92));
