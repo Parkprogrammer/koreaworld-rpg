@@ -3,7 +3,7 @@ import { feeOf, hoursOf, litAt, stateOf } from './rules.js';
 import { boardLines, closedText } from './text.js';
 import { createDay, sunAt } from '../visit/east/when.js';
 import { pause } from '../visit/pause.js';
-import { visitor } from '../lib/visitor.js';
+import { daySale } from '../visit/day-sale.js';
 import { onLine } from './fit.js';
 
 const { abs, cos, hypot, sin } = Math;
@@ -34,11 +34,13 @@ export function createGuide(K, b, line, boards) {
       }
     } finally { reading = false; }
   }
-  async function buy() {
-    const won = feeOf(b, day), current = visitor(K), date = day.n;
-    if (!await K.pay(won)) return current() && K.say('가진 돈이 모자랍니다');
-    K.kept.ticket = date; K.save();
-    if (current()) K.say('🎫 입장권을 샀습니다. 차단봉이 열렸습니다');
+  function buy([x, z], reach, won) {
+    const date = day.n;
+    return daySale(K, 'ticket', date, won, p => {
+      look();
+      return day.n === date && state === 'open' && feeOf(b, day) === won &&
+        hypot(p.x - x, p.z - z) < reach;
+    }, '🎫 입장권을 샀습니다. 차단봉이 열렸습니다');
   }
   /** From one end to the other: the first time each day it counts */
   function follow(t, on) {
@@ -69,8 +71,9 @@ export function createGuide(K, b, line, boards) {
       const offer = ([px, pz], r, icon, label, run, slots) => { const d = hypot(px - x, pz - z); if (d < r) near.push({ kind: 'visit', x: px, z: pz, d, r, low: -2, icon, label: K.L(label, slots), run }); };
       for (const [t, s, r] of boards) {
         const p = onLine(line, t, s), fee = feeOf(b, day);
+        if (hypot(p[0] - x, p[1] - z) >= r + .5) continue;
         if (state === 'open' && fee && !paid() && b.form) // only the bridges built here have a barrier
-          offer(p, r + .5, '🎫', '출렁다리 입장권 {won}원', buy, { won: fee.toLocaleString() });
+          offer(p, r + .5, '🎫', '출렁다리 입장권 {won}원', buy(p, r + .5, fee), { won: fee.toLocaleString() });
         else if (state !== 'open') offer(p, r + .5, '🚧', '닫힌 까닭 보기', () => K.say(...closedText(state, hoursOf(b, day.m))));
         offer(p, r, '🌉', '출렁다리 안내판 보기', read);
       }
