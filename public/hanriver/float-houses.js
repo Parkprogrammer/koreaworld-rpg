@@ -11,7 +11,7 @@ export const DECK_Y = 3.55 + .75, WALLS = 260, SIGHT = 420; // SIGHT: as far as 
 /** The closed rooms of a house as entries of the world collider (extra, solid): the city behind them is not drawn, as behind any building.
     The marina is open under its curled roof */
 export function screens([x, z, ux, uz, , , r, style], S) {
-  return style === 'marina' ? [] : S.filter(s => s.top - s.low > 2.8).map(s => wall(s.pts.map(([m, n]) => [x + n * ux * r + m * uz * r, z + n * uz * r - m * ux * r]), DECK_Y + s.low, DECK_Y + s.top));
+  return S.filter(s => s.top - s.low > 2.8).map(s => wall(s.pts.map(([m, n]) => [x + n * ux * r + m * uz * r, z + n * uz * r - m * ux * r]), DECK_Y + s.low, DECK_Y + s.top));
 }
 /** The same for the building of a river bus pier (./pier-houses.js), p of hanWater.piers */
 export function pierScreen({ x, z, ux, uz, side, top, house: h }) {

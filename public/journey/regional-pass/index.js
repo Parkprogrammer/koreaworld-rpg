@@ -12,15 +12,49 @@ const sections = new Map([
 export async function connect(ctx) {
   const pass = createPass(ctx);
   const book = bookmarks(ctx);
+  let disposed = false, dialog, pending;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    ctx.signal?.removeEventListener('abort',dispose);
+    pending?.cancel();
+    if (dialog?.open) dialog.close();
+    pass.stop({dispose:true});
+  }
+  if (ctx.signal?.aborted) dispose();
+  else ctx.signal?.addEventListener('abort',dispose,{once:true});
+
+  // Import may reuse the checkpoint object. Capture its values before any await.
+  const trip = ctx.saved.passTrip;
+  const {category,id,index} = trip ?? {};
+  const current = () => !disposed && ctx.saved.passTrip===trip &&
+    trip?.category===category && trip?.id===id && trip?.index===index;
   let store;
-  if (ctx.saved.passPlan) {
+  if (!disposed && ctx.saved.passPlan) {
     const {planStore} = await import('./circuit.js');
     store = planStore(ctx);
   }
-  let ready = await restore(pass,ctx.saved.passTrip,sections);
-  let dialog;
+  let ready = true;
+  if (current()) {
+    if (category==='outings') await restoreOuting(trip,current);
+    else ready = await restore(pass,trip,sections,extend,{signal:ctx.signal,valid:current});
+  }
+
+  async function restoreOuting(trip,valid) {
+    try {
+      const {provinceFor,loadProvince} = await import('./outings-data.js');
+      if (!valid()) return;
+      const region = provinceFor(trip.id);
+      const data = region && await loadProvince(region,ctx.signal);
+      if (!valid() || ctx.saved.passTrip!==trip) return;
+      const route = data?.routes.find(r=>r.id===trip.id);
+      if (!route || !Number.isInteger(trip.index) || !pass.start('outings',route,trip.index,true)) pass.stop();
+    } catch {
+      // A network failure must leave this save recoverable.
+    }
+  }
   function open() {
-    if (dialog?.open) return;
+    if (disposed || dialog?.open) return;
     const en = ctx.english(), t = (ko,english) => en ? english : ko;
     const title = t('지방 여행 수첩','Regional journeys');
     const d = dialog = document.createElement('dialog');
@@ -49,31 +83,54 @@ export async function connect(ctx) {
           (parent===head?'':'margin:7px 0;width:100%'),parent);
         if (kind) templates[kind] = b.cloneNode(false);
       }
-      b.onclick = fn;
+      b.onclick = e => { if (!disposed && d.open) return fn(e); };
       return b;
     };
     button(t('닫기','Close'),()=>d.close(),head);
     const body = el('div','','margin-top:12px');
     const note = text => el('p',text,'color:#b8d8d5;margin:10px 0;word-break:keep-all;overflow-wrap:anywhere',body);
     const action = (text,fn,primary) => button(text,fn,body,primary);
-    const loads = requests();
+    const loads = pending = requests();
+    let revision = 0;
     function reset() {
       if (d.open) d.scrollTop = 0;
       body.replaceChildren();
+      return ++revision;
+    }
+    const outingsTitle = t('시군별 나들이','District outings');
+    async function outings() {
+      loads.cancel();
+      const token = reset();
+      action(t('‹ 여행 목록','‹ Journeys'),home);
+      const loading = note(t('불러오는 중','Loading'));
+      const valid = id => id===revision && d.open;
+      try {
+        const {showOutings} = await import('./outings-ui.js');
+        if (valid(token)) showOutings({en,body,el,action,note,reset,home,pass,detail,valid,loads,scrollTop:()=>{d.scrollTop=0;}});
+      } catch {
+        if (!valid(token)) return;
+        loading.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
+        action(t('다시 시도','Retry'),outings);
+      }
     }
     function home() {
       loads.cancel();
       reset();
-      if (!ready) {
+      if (!ready && current()) {
         note(t('저장한 여행을 불러오지 못했어요','Could not load saved journey'));
         const retry = action(t('다시 시도','Retry'),async()=>{
           retry.disabled = end.disabled = true;
-          ready = await restore(pass,ctx.saved.passTrip,sections);
-          if (d.open) home();
+          const signal = loads.begin();
+          const valid = () => current() && d.open;
+          const resumed = await restore(pass,trip,sections,extend,{signal,valid});
+          if (!signal.aborted && d.open) {
+            ready = resumed;
+            home();
+          }
         });
         const end = action(t('여행 그만두기','End journey'),()=>{
           ready = true;
-          pass.stop();
+            if (current()) pass.stop();
           home();
         });
         return;
@@ -92,14 +149,60 @@ export async function connect(ctx) {
             if (!signal.aborted && d.open) note(t('여행을 불러오지 못했어요','Could not load journeys'));
           }
         });
+        if (a.category==='relay') action(t('코스 주변 시설','Facilities along route'),
+          ()=>facilities(a.route,a.index,home));
         action(t('여행 그만두기','End journey'),()=>{pass.stop();home();});
+      }
+      if (!a && ctx.saved.passTrip?.category==='outings') {
+        note(t('저장된 나들이를 불러오지 못했어요.','Could not load your saved outing.'));
+        action(t('다시 불러오기','Reload saved outing'),async()=>{
+          const token = reset();
+          action(t('‹ 여행 목록','‹ Journeys'),home);
+          note(t('불러오는 중','Loading'));
+          await restoreOuting(ctx.saved.passTrip,()=>token===revision && d.open);
+          if (token===revision && d.open) home();
+        });
       }
       note(t('완주 도장','Completed')+'  '+pass.done.size);
       if (store?.ids.length && sections.has(store.category)) {
         action(t('저장한 일정','Saved plan')+'  '+store.ids.length,()=>plan(store.category));
       }
       for (const [key,row] of sections) action(row[en?1:0]+'  ›',()=>list(key));
+      action(outingsTitle+'  ›',outings);
       action(t('지역별 도장','Regional stamps'),openAtlas);
+      action(t('마을 우편 배달','Village mail'),openMail);
+    }
+    async function facilities(route,index,back) {
+      reset();
+      const signal = loads.begin();
+      const leave = ()=>{ loads.cancel(); back(); };
+      action(t('‹ 돌아가기','‹ Back'),leave);
+      const line = note(t('불러오는 중','Loading'));
+      try {
+        const mod = await import('./access/sheet.js');
+        if (signal.aborted || !d.open) return;
+        const ui = {t,en,button,body,action,el,d,note};
+        await mod.showAccess({ui,route,index,pass,ctx,reset,signal,leave});
+      } catch {
+        if (signal.aborted || !d.open) return;
+        line.textContent = t('시설 정보를 불러오지 못했어요','Could not load local facilities');
+        action(t('다시 시도','Retry'),()=>facilities(route,index,back));
+      }
+    }
+    async function openMail() {
+      reset();
+      const signal = loads.begin();
+      action(t('‹ 여행 목록','‹ Journeys'),home);
+      const message = note(t('불러오는 중','Loading'));
+      try {
+        const {openDesk} = await import('./relay/sheet.js');
+        if (signal.aborted || !d.open) return;
+        openDesk({facilities,ui:{t,en,button,body,action,el,d,note},ctx,pass,reset,home,loads});
+      } catch {
+        if (signal.aborted || !d.open) return;
+        message.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
+        action(t('다시 시도','Retry'),openMail);
+      }
     }
     async function openAtlas() {
       reset();
@@ -179,30 +282,34 @@ export async function connect(ctx) {
     }
     function detail(key,r,data,back) {
       reset();
-      action('‹ '+sections.get(key)[en?1:0],back);
+      action('‹ '+(key==='outings' ? outingsTitle : sections.get(key)[en?1:0]),back);
       el('strong',en?r.en:r.name,'font-size:17px',body);
+      if (key==='outings') note(t('순서대로 각 지점에서 '+reach+'m 안에 들어오세요. 실제 통행 경로와 다를 수 있어요.',
+        'Reach each stop in order within '+reach+' m. Game checkpoints may differ from real routes.'));
       const cargo = key==='delivery';
       if (cargo) note(t('게임 배송은 장날과 관계없이 가능해요. 표시된 장날은 한국 시간 기준입니다.',
         'Game deliveries run every day. Market dates use Korean time.'));
       const lengths = legs(r);
       const area = en?r.areaEn:r.area;
-      const theme = en?r.themeEn:r.theme;
+      const theme = key==='outings' ? null : en?r.themeEn:r.theme;
       if (area || theme) note([area,theme].filter(Boolean).join(' / '));
-      const favorite = action('',()=>{
-        if (!book.toggle(r.id)) {
-          note(t('즐겨찾기는 100개까지 저장할 수 있어요','Save up to 100 favorites'));
-          favorite.disabled = true;
-          return;
+      if (key!=='outings') {
+        const favorite = action('',()=>{
+          if (!book.toggle(r.id)) {
+            note(t('즐겨찾기는 100개까지 저장할 수 있어요','Save up to 100 favorites'));
+            favorite.disabled = true;
+            return;
+          }
+          paint();
+        });
+        function paint() {
+          const saved = book.favorites.has(r.id);
+          favorite.textContent = saved?t('★ 즐겨찾기 해제','★ Remove favorite'):t('☆ 즐겨찾기 추가','☆ Add favorite');
+          favorite.setAttribute('aria-pressed',String(saved));
         }
         paint();
-      });
-      function paint() {
-        const saved = book.favorites.has(r.id);
-        favorite.textContent = saved?t('★ 즐겨찾기 해제','★ Remove favorite'):t('☆ 즐겨찾기 추가','☆ Add favorite');
-        favorite.setAttribute('aria-pressed',String(saved));
+        action(t('연결 코스 추천','Plan onward'),()=>plan(key,r));
       }
-      paint();
-      action(t('연결 코스 추천','Plan onward'),()=>plan(key,r));
       r.stops.forEach((s,i)=>{
         const prefix = cargo ? (i?t('배송','Deliver'):t('수령','Collect')) : (i+1)+'.';
         const row = note(prefix+'  '+s[en?1:0]+(i?'  +'+lengths[i].toFixed(1)+' km':''));
@@ -216,7 +323,7 @@ export async function connect(ctx) {
       note(t('구간 직선거리 합계','Straight-line total')+'  '+lengths.reduce((a,b)=>a+b,0).toFixed(1)+' km');
       note(en?r.source.split(' / ').at(-1):r.source);
       const same = pass.active?.route.id===r.id;
-      const start = same?t('이어가기','Resume'):pass.active?t('진행 중인 여행을 바꾸고 출발','Replace current journey'):t('지도에 표시하고 출발','Start on map');
+      const start = same?t('이어가기','Resume'):ctx.saved.passTrip?t('진행 중인 여행을 바꾸고 출발','Replace current journey'):t('지도에 표시하고 출발','Start on map');
       action(start,()=>{
         if (pass.active?.route.id===r.id) pass.point(true);
         else pass.start(key,r);
@@ -231,7 +338,7 @@ export async function connect(ctx) {
       loads.cancel();
       d.remove();
       // A close event can arrive after open() has installed a new dialog.
-      if (dialog === d) dialog = null;
+      if (dialog === d) dialog = pending = null;
       window.__i18n?.releaseDetached?.();
     },{once:true});
     document.body.append(d);
@@ -244,5 +351,5 @@ export async function connect(ctx) {
     if (!pass.active) store?.finish(current.category,current.route.id);
     return true;
   }
-  return {open,step,stop:pass.stop,get active(){return pass.active;}};
+  return {open,step,dispose,stop:()=>pass.stop(),get active(){return pass.active;}};
 }

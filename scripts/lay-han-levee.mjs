@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+/**
+ * lay-han-levee.mjs: the surveyed roads on the Han levee in the 1 m survey patches (terrain data, runtime JS 0 B).
+ *
+ * The riverbank survey (scripts/han_bank.py, HBM1 patches and HTM1 transition vertices behind the 10 m plane of a height tile) hides the 10 m
+ * ground. Its roads were laid on the 10 m plane of that time by regrade-han-roads.mjs, before fit-han-levee.mjs put Gangbyeonbuk-ro and
+ * Olympic-daero at their surveyed lane heights (NGII HD road map, KOGL Type 1). So the roads came out metres too high, with a pit at every spot
+ * height on a carriageway. This step lays them on the plane as it is now, with the weights of regrade-han-roads.mjs: full on the mapped width
+ * + 2 m, fading out over 16 m, nothing at the spot heights and in the outer rim. Off the roads the survey stays, and so does Yeouido (YDM1).
+ * The patches as surveyed come from --from=<commit>, so a second run changes nothing. Run after anything that moves the 10 m plane under those roads.
+ * Usage: node scripts/lay-han-levee.mjs [--from=<commit>] [--check]
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { HAN_RIVER } from './lib/han-river.mjs';
+import { setHanRiverData } from '../src/hanriver.js';
+import { decodeSurfaceTile } from '../src/streamer.js';
+import { decodeTerrainTile, decodeChunk, quadH, quadFlip } from '../src/chunk-decode.js';
+
+const ROOT = path.resolve(import.meta.dirname, '..'), DIR = path.join(ROOT, 'public/chunks'), CHECK = process.argv.includes('--check'), HEAD = 33091;
+const FROM = process.argv.find(a => a.startsWith('--from='))?.slice(7) || '2372e58151fcc3063a533f7f21548f0073aa1440';
+const { floor, max, min, round, hypot } = Math, id = (i, j) => i * 2048 + j, json = n => JSON.parse(fs.readFileSync(path.join(ROOT, `tests/han-bank-${n}.json`)));
+setHanRiverData(HAN_RIVER);
+
+const tiles = [], masks = new Map(), blocks = new Set();
+for (const file of fs.readdirSync(DIR).filter(f => /^height_-?\d+_-?\d+\.bin$/.test(f))) {
+  const b = fs.readFileSync(path.join(DIR, file)); if (b.length <= HEAD) continue;
+  const old = execFileSync('git', ['-C', ROOT, 'show', `${FROM}:public/chunks/${file}`], { maxBuffer: 1 << 28 }), t = decodeTerrainTile(b, 1), o = decodeTerrainTile(old, 1);
+  tiles.push({ file, b, old, t, o });
+  for (const [k, h] of o.fine) { masks.set(k, new Uint8Array(2500)); if (h.length > 2601) blocks.add(k); }
+  for (let i = t.tx * 20 - 1; i <= t.tx * 20 + 20; i++) for (let j = t.tz * 20 - 1; j <= t.tz * 20 + 20; j++) if (!masks.has(id(i, j))) masks.set(id(i, j), new Uint8Array(2500));
+}
+/** weight 255 within r of the line, fading out over fade; lock: the other way round, 0 within r */
+function paint(x, z, X, Z, r, fade, lock = false) {
+  const dx = X - x, dz = Z - z, s = 1 / (dx * dx + dz * dz || 1), l = floor(min(x, X) - r - fade), u = max(x, X) + r + fade, a = floor(min(z, Z) - r - fade), b = max(z, Z) + r + fade;
+  for (let i = floor(l / 50); i <= floor(u / 50); i++) for (let j = floor(a / 50); j <= floor(b / 50); j++) {
+    const m = masks.get(id(i, j)); if (!m) continue; const right = min(u, i * 50 + 49), bottom = min(b, j * 50 + 49);
+    for (let v = max(a, j * 50); v <= bottom; v++) for (let h = max(l, i * 50); h <= right; h++) {
+      const k = (v - j * 50) * 50 + h - i * 50; if (!lock && m[k] === 255) continue;
+      const t = max(0, min(1, ((h - x) * dx + (v - z) * dz) * s)), f = max(0, min(1, (hypot(h - x - t * dx, v - z - t * dz) - r) / fade)), q = round(255 * f * f * (3 - 2 * f));
+      m[k] = lock ? min(m[k], q) : max(m[k], 255 - q);
+    }
+  }
+}
+for (const file of fs.readdirSync(DIR).filter(f => /^c_-?\d+_-?\d+\.bin$/.test(f))) {
+  const [, i, j] = file.split('.')[0].split('_').map(Number); if (!masks.has(id(i * 10, j * 10)) && !masks.has(id(i * 10 + 9, j * 10 + 9))) continue;
+  for (const { pts: p, w, c, flags } of decodeChunk(fs.readFileSync(path.join(DIR, file)), true).roads) if (c <= 4 && !(flags & 1)) for (let i = 2; i < p.length; i += 2) paint(p[i - 2], p[i - 1], p[i], p[i + 1], w / 2 + 2, 16);
+}
+for (const [x, z] of [...json('anchors'), ...json('extension')]) paint(x, z, x, z, 2, 12, true);
+for (const [i, j] of json('rim')) paint(i * 50 + 25, j * 50 + 25, i * 50 + 25, j * 50 + 25, 52, 15, true);
+const weight = (x, z) => { const i = floor(x / 50), j = floor(z / 50); return (masks.get(id(i, j))?.[(z - j * 50) * 50 + x - i * 50] || 0) / 255; };
+const level = (t, x, z) => { const u = (x - t.x0) / 10, v = (z - t.z0) / 10, a = floor(u), b = floor(v), { heights: h, n } = t, k = b * n + a; return quadH(h[k], h[k + 1], h[k + n], h[k + n + 1], u - a, v - b, quadFlip(h, t.cover, k, n)); };
+
+let points = 0, files = 0, most = 0; const stale = [];
+for (const { file, b, old, t, o } of tiles) {
+  const out = Buffer.concat([b.subarray(0, HEAD), old.subarray(HEAD)]), ranges = []; let p = HEAD;
+  for (const tag of ['YDM1', 'HBM1']) { if (out.toString('ascii', p, p + 4) !== tag) continue; const n = out.readUInt16LE(p + 4); p += 6; for (let k = 0; k < n; k++) { ranges.push([out.readInt16LE(p), out.readInt16LE(p + 2), p + 4]); p += tag === 'HBM1' ? 5858 : 5206; } }
+  if (out.toString('ascii', p, p + 4) === 'HTM1') for (p += 6; p < out.length; p += 4) { const k = out.readUInt16LE(p), x = t.x0 + k % t.n * 10, z = t.z0 + floor(k / t.n) * 10; out.writeInt16LE(round(out.readInt16LE(p + 2) + (t.heights[k] - o.heights[k]) * 100 * weight(x, z)), p + 2); }
+  const now = decodeSurfaceTile(out);
+  for (const [i, j, at] of ranges) {
+    const h = Int16Array.from(o.fine.get(id(i, j)).subarray(0, 2601)); if (!blocks.has(id(i, j))) continue;
+    for (let k = 0; k < 2601; k++) {
+      const u = k % 51, v = floor(k / 51), x = i * 50 + u, z = j * 50 + v, di = u === 50 ? 1 : u === 0 ? -1 : 0, dj = v === 50 ? 1 : v === 0 ? -1 : 0, a = h[k];
+      const edge = (di || dj) && (!blocks.has(id(i + di, j)) || !blocks.has(id(i, j + dj)) || !blocks.has(id(i + di, j + dj))), f = weight(x, z);
+      if (edge) h[k] = round(level(now, x, z) * 100); else if (f) h[k] = round(a + (level(t, x, z) - level(o, x, z)) * 100 * f);
+      if (a !== h[k]) { points++; most = max(most, Math.abs(a - h[k])); }
+      const d = h[k] - (k ? h[u ? k - 1 : k - 51] : 0); out[at + k] = d & 255; out[at + 2601 + k] = d >> 8;
+    }
+  }
+  if (!out.equals(b)) { files++; stale.push(file); if (!CHECK) fs.writeFileSync(path.join(DIR, file), out); }
+}
+console.log(`[lay-han-levee] ${points} points of the 1 m patches on the levee roads differ from the survey, by at most ${(most / 100).toFixed(1)} m; ${files} tiles ${CHECK ? 'to write: ' + stale.slice(0, 6) : 'written'}`);
+if (CHECK && files) process.exit(1);

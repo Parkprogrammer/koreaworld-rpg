@@ -22,6 +22,9 @@ audit/conflicts.json merge=ours
 # Shader sources join into byte-exact files.
 /data/shaders/** text eol=lf
 
+# Countryside generators compare the published JSON byte for byte.
+/public/data/country/*.json text eol=lf
+
 # Regional pages are content addressed and can fill the 32 KiB read limit.
 /public/korea/regional-pages/*.json text eol=lf
 /public/app-ext/regional-index.json text eol=lf
@@ -31,3 +34,7 @@ audit/conflicts.json merge=ours
 /research/seoulsim/data/korea-targets.json text eol=lf
 /public/data/social/korea-social.json text eol=lf
 /research/nationsim/data/kosis_calib.json text eol=lf
+
+# Retreat source headers and the generated map are read byte for byte.
+/data/retreats/*.csv text eol=lf
+/public/data/country/retreats.json text eol=lf

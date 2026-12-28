@@ -16,8 +16,21 @@ import { buildPlatforms, placed, platforms } from './bus-platforms.js';
 import { berth, boatAt, createFleet, KIND, links, routes, STEEP } from './boat-routes.js';
 const { hypot, sin, atan2, min, max } = Math;
 
-export function createHanWater({ THREE, scene, assetUrl }) {
-  const api = { piers: [], boats: [], update(dt, P, tod) { pack.update(P); pierMat.userData.lit.value = litAt(tod); hanUpdate(dt, P, tod); for (const x of extra) x.update(dt, P, tod); }, dispose() { hanDispose(); disposed = true; pack.dispose(); pierMat.dispose(); for (const x of extra) x.dispose(); } };
+export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
+  // Only fetch the plaza and its terrain mesh when approaching Yeouido.
+  let plazaPending = false;
+  function approach(P) {
+    if (plazaPending || disposed || !P || Math.abs(P.x+4450)>2200 || Math.abs(P.z-4450)>1750) return;
+    plazaPending = true;
+    import('./yeouido.js').then(m => {
+      if (!disposed) {
+        const park=m.createYeouido(THREE, scene, getMeter);
+        api.ride=park.ride;
+        extra.push(park);
+      }
+    }).catch(e => console.warn('[han-water] Yeouido', e));
+  }
+  const api = { piers: [], boats: [], update(dt, P, tod) { approach(P); pack.update(P); pierMat.userData.lit.value = litAt(tod); hanUpdate(dt, P, tod); for (const x of extra) x.update(dt, P, tod); }, dispose() { hanDispose(); disposed = true; pack.dispose(); pierMat.dispose(); for (const x of extra) x.dispose(); } };
   let disposed = false, hanUpdate = () => {}, hanDispose = () => {};
   // the piers and the floating buildings share one mesh (./river-pack.js)
   const pierMat = boatMaterial(THREE); pierMat.side = THREE.DoubleSide; const pack = createPack({ THREE, scene, material: pierMat, name: 'hangang-piers', shade: () => fineOn(scene) });
