@@ -15,7 +15,8 @@ const SQUARE = 200;
 
 const pairs = flat => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
 
-function rows(group, decode, dir) {
+/** Everything another group has written, decoded */
+export function rows(group, decode, dir = DIR) {
   const list = JSON.parse(readFileSync(path.join(dir, 'index.json'))).groups[group] || [];
   return pairs(list).flatMap(([gx, gz]) => {
     const file = path.join(dir, tileName(group, gx, gz));
