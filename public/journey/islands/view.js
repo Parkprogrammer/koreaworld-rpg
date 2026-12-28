@@ -61,9 +61,10 @@ export function liveBoard(ctx, origin, note, button, active) {
     const label = t('매표소 길 안내');
     button(label, () => {
       if (!active()) return;
-      const pos = counterLocation(ctx.game, port);
-      if (pos) ctx.navigate(pos.lat, pos.lon, label);
-      else ctx.notify(t('매표소가 보이는 거리에서 다시 시도하세요.'));
+      const pos = ctx.game?.harbours === api && port.ok !== false && other.ok !== false && counterLocation(ctx.game, port);
+      if (!pos) ctx.notify(t('매표소가 보이는 거리에서 다시 시도하세요.'));
+      else if (!api.goes(port)) ctx.notify(t('운항 중지'));
+      else ctx.navigate(pos.lat, pos.lon, label);
     });
   }
 }

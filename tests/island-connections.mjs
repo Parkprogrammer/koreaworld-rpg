@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { PORTS } from '../public/harbours/ports.js';
+import { lines, stateAt } from '../public/harbours/service.js';
+import { liveBoard } from '../public/journey/islands/view.js';
 import { mount } from '../public/journey/islands/index.js';
 import { departureBoard } from '../public/journey/islands/port-board.js';
 import { optionsFor, matches } from '../public/journey/islands/atlas.js';
@@ -234,4 +237,29 @@ assert.equal(selected()[0], 'wando');
 assert.ok(piers[selected()[1]].island);
 assert.equal(book('visitor').current().plan, null);
 dispose();
+
+// The physical counter can stop service while the phone stays open.
+for (const [origin, route] of [['incheon', 'baengnyeong'], ['sammok', 'jangbong'], ['jangbong', 'jangbong']]) {
+  const l = lines.find(line => line.id === route);
+  const ports = [l.a, l.b].map((id, e) => ({ id, e, l, name: PORTS[id].name, quay: port.quay }));
+  const from = ports.find(p => p.id === origin);
+  let running = true, click;
+  const harbours = { ports, now: line => stateAt(line, line.shift + 10),
+    goes: p => p === from && running };
+  const nav = [], alerts = [];
+  liveBoard({ game: { ...game, harbours }, t: s => s, navigate: (...args) => nav.push(args),
+    notify: message => alerts.push(message) }, origin, () => {}, (_, go) => { click = go; }, () => true);
+  running = false;
+  click();
+  assert.equal(nav.length, 0, origin);
+  assert.deepEqual(alerts, ['운항 중지']);
+  running = true;
+  click();
+  const { lat, lon } = counterLocation(game, from);
+  assert.deepEqual(nav, [[lat, lon, '매표소 길 안내']]);
+  ports.find(p => p !== from).ok = false;
+  click();
+  assert.equal(nav.length, 1, 'the other pier has closed');
+}
+
 console.log('Island transfer, counter navigation and interruption checks passed');
