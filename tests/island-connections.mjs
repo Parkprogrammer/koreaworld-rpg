@@ -3,7 +3,7 @@ import { mount } from '../public/journey/islands/index.js';
 import { departureBoard } from '../public/journey/islands/port-board.js';
 import { optionsFor, matches } from '../public/journey/islands/atlas.js';
 import { piers } from '../public/journey/islands/piers.js';
-import { distance, itineraries } from '../public/journey/islands/network.js';
+import { distance, itineraries, nearest } from '../public/journey/islands/network.js';
 import { openBook, readBook, KEY } from '../public/journey/islands/log.js';
 import {
   validPlan, remaining, prepare, dayReturn, nearby, displayTime, counterLocation,
@@ -129,6 +129,7 @@ for (const id of ['jeju', 'seong', 'udo']) {
   assert.equal(book(actor).current().plan.stops.at(-1), 'udo');
   await button(id === 'seong' ? '섬 안 빠른 이동' : '승선 후 빠른 이동')();
   assert.equal(book(actor).current().trip.to, id);
+  if (id === 'seong') assert.deepEqual(pos, { lat: 33.472708, lon: 126.935001 });
   show({ intent: { from: 'pohang', to: 'jeo' } });
   button('하선하고 방문 기록')();
   assert.equal(stamps.at(-1)[2], id);
@@ -213,6 +214,15 @@ button('다음 미방문 섬으로')();
 assert.equal(selected()[0], 'wando');
 assert.ok(piers[selected()[1]].island);
 assert.equal(book('visitor').current().plan, null);
+// The road transfer and the waiting hall are separate stops. A saved
+// trip can resume at either, without making the whole strip boardable.
+for (const point of [{ lat: 33.470367, lon: 126.930074 }, { lat: 33.472708, lon: 126.935001 }]) {
+  assert.deepEqual(nearest(point), { id: 'seong', metres: 0 });
+  assert.deepEqual(nearby(point)[0], { id: 'seong', metres: 0 });
+}
+assert.equal(nearest({ lat: 33.471538, lon: 126.932538 }), null);
+assert.ok(distance(piers.seong, { lat: 33.472708, lon: 126.935001 }) > 480);
+
 // Independent points on the two public approaches to ferry-seongsanpo,
 // not derived from piers. A return should bring the citizen back to the
 // building used on the way out, not to the old roadside meeting point.

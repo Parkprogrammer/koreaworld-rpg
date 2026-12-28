@@ -120,7 +120,7 @@ export function mount(root, ctx) {
       ctx.notify(t(errors.walk));
       return;
     }
-    const p = piers[id];
+    const p = piers[id].hall ?? piers[id];
     if (boarding && !apply({ type: 'board', pier: origin, to: id, plan: itinerary })) return;
     if (!boarding && !emergency && !rememberDeparture()) return;
     const request = revision;
@@ -151,7 +151,7 @@ export function mount(root, ctx) {
   }
 
   function navigate(id, remember = false) {
-    const p = piers[id];
+    const p = piers[id].hall ?? piers[id];
     if (remember && !rememberDeparture()) return;
     if (active() && !busy) ctx.navigate(p.lat, p.lon, name(id));
   }
