@@ -2418,9 +2418,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   const bare = () => SMALL && lodCfg === UI.lods.low && !/[?&]relief=[1-9]/.test(QS);
   function* assemble(built, skipDet, sliced) {
-    const g = new THREE.Group(), near = built.lod === 'near', sh = shEn;
+    const g = new THREE.Group(), near = built.lod === 'near';
     built.parts = near && !ARCH_ON && !bare(); // decided once: the preset may change before the tile is in
-    function* add(k, mat, cs, rs) {
+    // Low turns off the shadow pass on the renderer. Keep the surface
+    // roles on resident meshes and ranges so a later quality change
+    // lights the whole street without having to rebuild its buffers.
+    function* add(k, mat, cs) {
       if (!built[k]) return null;
       if (shell) {
         const ro = k === 'shop' || k === 'road', px = ro ? new THREE.Mesh(makeGeo(built[k]), mat) : new THREE.Object3D();
@@ -2430,15 +2433,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         // A phone on the low preset draws no such parts (partsOff in props-ext/box-set.js), and only the collider reads a road: its colours only through keepCrossings.
         const spare = k === 'road' ? ['col'] : ro || built.parts ? null : TILE;
         if (k === 'road' && crossings) yield* crossings.keepCrossings(built.road);
-        const h = yield* shell.prepare(k === 'det' ? 'wall' : k, mat, !!rs, cs, built[k], px, sliced, spare, !ro && !spare);
+        const h = yield* shell.prepare(k === 'det' ? 'wall' : k, mat, true, cs, built[k], px, sliced, spare, !ro && !spare);
         if (h) { // 그리기는 풀이 맡고 프록시는 CPU 조회용(도로: 위치+인덱스 groundIndex, 상가 띠: 위치,법선,색 facesFromShop,간판)만, 나머지 속성 사본은 버린다
           if (ro) for (const a in px.geometry.attributes) if (a !== 'position' && (k === 'road' || a !== 'normal' && a !== 'color' && a !== 'uv')) px.geometry.deleteAttribute(a);
           return px.layers.mask = 0, (g.userData.shell ||= []).push(h), px;
         }
-        if (ro) { px.visible = true; px.castShadow = !!cs; px.receiveShadow = !!rs; return px; }
+        if (ro) { px.visible = true; px.castShadow = cs; px.receiveShadow = true; return px; }
         g.remove(px);
       }
-      const m = new THREE.Mesh(makeGeo(built[k]), mat); m.castShadow = !!cs; m.receiveShadow = !!rs; g.add(m); return m;
+      const m = new THREE.Mesh(makeGeo(built[k]), mat); m.castShadow = cs; m.receiveShadow = true; g.add(m); return m;
     }
     let complete = false;
     try {
@@ -2447,14 +2450,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         if (sliced && built.facadeGrid) yield;
       }
       // Distant tiles take part too, or the shade of the streets would stop at a tile edge.
-      yield* add('wall', mats.wall, sh, sh);
+      yield* add('wall', mats.wall, true);
       if (sliced && built.wall) yield;
-      if (!skipDet && built.det) { g.userData.det = yield* add('det', mats.wall, sh, sh); if (sliced) yield; }
-      yield* add('glass', mats.glass, sh, sh);
+      if (!skipDet && built.det) { g.userData.det = yield* add('det', mats.wall, true); if (sliced) yield; }
+      yield* add('glass', mats.glass, true);
       if (sliced && built.glass) yield;
-      const sp = yield* add('shop', mats.shop, 0, sh); if (sp) g.userData.shopGeo = sp.geometry;
+      const sp = yield* add('shop', mats.shop, false); if (sp) g.userData.shopGeo = sp.geometry;
       if (sliced && sp) yield;
-      yield* add('road', mats.road, 0, sh);
+      yield* add('road', mats.road, false);
       if (sliced && built.road) yield;
       if (sliced && near && built.roadSegs?.length) {
         built.roadCells=yield* roadCells(built.tx,built.tz,built.roadSegs,true);
@@ -2473,7 +2476,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         // A ginkgo must not carry the mark of a cherry: it would blossom in April and turn orange in autumn.
         if (near && tk === 'gink' && built.trees1Mats) for (let a = built.trees1Mats, i = 12; i < a.length; i += 16) a[i] = markCherry(a[i], false);
         let lodOf;
-        for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
+        for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, true], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, true], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
           if (!near) {
             if (sl.endsWith('T')) continue;
             if (sl === 'pineC') { sl = 'farC'; m = mats.far; }
@@ -2880,7 +2883,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const idleOk = budget <= 0 || (!cmt && !cmtQ.length && performance.now() - t0 < budget * .4);
     if (canD && idleOk) {
       for (const r of loaded.values()) if (r.pd) {
-        const m = new THREE.Mesh(makeGeo(r.pd), mats.wall); m.castShadow = m.receiveShadow = shEn;
+        const m = new THREE.Mesh(makeGeo(r.pd), mats.wall); m.castShadow = m.receiveShadow = true;
         r.group.add(m); r.group.userData.det = m; r.pd = null; pDets = Mx(0, pDets - 1); sa = true; if (budget > 0) break;
       }
     }
