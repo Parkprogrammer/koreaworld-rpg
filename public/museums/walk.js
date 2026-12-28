@@ -6,7 +6,7 @@ const PACE = 1.45, HURRY = 2.7, BODY = .3, CELL = .4;
 const hits = (b, x, z, r) => x > b[0] - r && x < b[2] + r && z > b[1] - r && z < b[3] + r;
 export const free = (P, x, z, r = BODY) => z < -.35 && !P.walls.some(b => hits(b, x, z, r)) && !P.solids.some(b => hits(b, x, z, r));
 
-export const createWalker = () => ({ x: 0, z: -1.1, yaw: PI, back: 0 });
+export const createWalker = () => ({ x: 0, z: -2.4, yaw: PI, back: 0 });
 /** ahead and right -1..1 as the camera at camYaw sees them */
 export function walk(P, c, dt, ahead, right, camYaw, hurry) {
   const size = hypot(ahead, right);
