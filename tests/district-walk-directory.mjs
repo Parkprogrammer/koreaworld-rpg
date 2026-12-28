@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { CITY_DATA } from '../public/journey/city-data.js';
+import { FOOD_DATA } from '../public/journey/food-data.js';
+import { createCityCore } from '../public/journey/city-core.js';
 import { openDistrictTours } from '../public/journey/district-tour-directory.js';
 import { openWalks } from '../public/journey/district-walk-directory.js';
-import { loadWalks } from '../public/journey/district-walk-core.js';
+import { loadWalks, walkProvince } from '../public/journey/district-walk-core.js';
 import { districtRows } from '../public/journey/district-tour-data.js';
 import { walkRows } from '../public/journey/district-walk-data.js';
-import { englishSite, provinces } from '../public/journey/heritage-directory-core.js';
-import { createTourCore } from '../public/journey/tour-core.js';
+import { englishSite, nearestProvince, provinces } from '../public/journey/heritage-directory-core.js';
+import { createTourCore, REACH_M } from '../public/journey/tour-core.js';
 import { firstCourses } from '../scripts/journey/district-walk-bake.mjs';
 import { toWorld } from '../scripts/heritage-kr/ground.mjs';
 
@@ -63,6 +65,46 @@ const district = new Set(districtRows().map(row => row[0]));
 const bases = [...first].filter(([id]) => !district.has(id)).map(([id, stops]) => ({ id, stops }));
 
 const text = element => element.all().map(e => e.textContent).filter(Boolean).join(' ');
+const core = createCityCore(CITY_DATA, toWorld, {}, FOOD_DATA);
+const guess = p => nearestProvince(core.cities, p, core.cityAt);
+const actual = p => walkProvince(core.cities, p, core.cityAt);
+globalThis.window = {};
+let corrected = 0;
+for (const { district, stops } of walks) {
+  const province = district.split(' ')[0];
+  for (const stop of stops) {
+    assert.equal(actual(stop), province, stop.name);
+    for (let i = 0; i < 16; i++) {
+      const angle = i * Math.PI / 8;
+      const point = r => ({ x: stop.x + r * Math.cos(angle), z: stop.z + r * Math.sin(angle) });
+      assert.equal(actual(point(REACH_M - 0.01)), province, stop.name);
+      const outside = point(REACH_M + 0.01);
+      assert.equal(actual(outside), guess(outside), stop.name);
+    }
+    if (guess(stop) === province) continue;
+    corrected++;
+    // Verify the actual selector and pack fetch, including an explicit choice
+    // from the parent district guide that differs from the current province.
+    for (const selected of ['', guess(stop)]) {
+      requests.length = 0;
+      openWalks({ ...options, cities: core.cities, position: stop },
+        { core, tour: createTourCore(bases, {}) }, selected);
+      await tick();
+      const view = body.children[0];
+      const expected = selected || province;
+      const pack = provinces.find(([p]) => p === expected)[2].pathname.split('/').at(-1);
+      assert.equal(view.all('select')[0].value, expected);
+      assert.ok(requests.length && requests.length <= 2);
+      assert.ok(requests.every(path => path.endsWith('/' + pack)));
+      assert.ok(view.all('article').length);
+      if (!selected && stop === stops[0]) assert.ok(text(view.all('article')[0]).includes(district));
+      view.close();
+    }
+  }
+}
+assert.ok(corrected > 0, 'exercise border stops');
+console.log('[PASS] local walk province selection', { corrected });
+
 for (const english of [false, true]) {
   const fixture = walks.find(r => r.stops.length === 3 && district.has(r.district) === english);
   const province = fixture.district.split(' ')[0];

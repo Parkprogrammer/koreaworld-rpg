@@ -1,9 +1,19 @@
-import { walkRows } from './district-walk-data.js';
+import { walkRows, walkProvinceHints } from './district-walk-data.js';
 import { readWalkSite, signature, walkId, visitedCity } from './district-walk-sites.js';
-import { provinces, types } from './heritage-directory-core.js';
+import { nearestProvince, provinces, types } from './heritage-directory-core.js';
 import { treeProvinces } from './tree-directory-core.js';
 import { regionalPhotoRows } from './photo-data.js';
-import { loopLen } from './tour-core.js';
+import { loopLen, REACH_M } from './tour-core.js';
+
+// Use the same arrival boundary as tour.step, without loading adjacent packs.
+export function walkProvince(cities, position, cityAt) {
+  let best = REACH_M, province;
+  for (const [x, z, code] of walkProvinceHints()) {
+    const distance = Math.hypot(position.x - x, position.z - z);
+    if (distance < best) { best = distance; province = code; }
+  }
+  return province || nearestProvince(cities, position, cityAt);
+}
 
 function incompatible() {
   globalThis.dispatchEvent?.(new Event('koop:skew'));

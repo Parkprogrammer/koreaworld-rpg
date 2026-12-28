@@ -1,8 +1,8 @@
 import { button, element, select, tr, openDirectory } from './directory-controls.js';
-import { nearestProvince, provinces, englishSite, types } from './heritage-directory-core.js';
+import { provinces, englishSite, types } from './heritage-directory-core.js';
 import { resolveDistrict } from './district-tour-core.js';
 import { walkRows } from './district-walk-data.js';
-import { walkLoader, walkState, nextWalkStop } from './district-walk-core.js';
+import { walkLoader, walkState, nextWalkStop, walkProvince } from './district-walk-core.js';
 
 const page = 3;
 const km = metres => (metres / 1000).toFixed(1) + ' km';
@@ -29,7 +29,7 @@ export function openWalks(options, cd, selected = '') {
   const filters = element('div', dialog, null, 'md-filters');
   const area = select(filters, provinces.map(([p, name]) => [p, english ? name : p]));
   area.setAttribute('aria-label', tr('시도 선택'));
-  area.value = selected || nearestProvince(cities, position, cd.core?.cityAt);
+  area.value = selected || walkProvince(cities, position, cd.core?.cityAt);
   const stateFilter = select(filters, [['', tr('모든 산책')], ['open', tr('시작 또는 이어가기')],
     ['locked', tr(labels.locked)], ['done', tr(labels.done)]]);
   const kind = select(filters, [['', tr('모든 경유지')], ['tree', tr('보호수')],
