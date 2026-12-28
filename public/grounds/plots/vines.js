@@ -49,29 +49,30 @@ export function* vines(site, f, env, { far, near, solid }) {
   const { long, wide, rows, seed, look } = site;
   const late = Math.max(0, Math.min(9, (330000 - site.z) / 30000));
   const now = vineOn(look, env.day, late);
-  rectangle(far, f, { long, wide }, mix(EARTH, GRASS, .15 + .5 * ramp(env.day, 95, 140) * (1 - ramp(env.day, 300, 335))));
+  const step = rectangle(far, f, { long, wide }, mix(EARTH, GRASS, .15 + .5 * ramp(env.day, 95, 140) * (1 - ramp(env.day, 300, 335))));
   yield;
   const n = Math.max(1, Math.round(long / POSTS));
+  const parts = Math.max(2, Math.min(n, Math.ceil(long / step))); // of roof, wire and leaves
   for (let j = 0; j < rows; j++) {
     const v = (j - (rows - 1) / 2) * PITCH.vines;
-    const P = Array.from({ length: n + 1 }, (_, i) => {
-      const t = (i / n - .5) * (long - .3);
+    const along = count => Array.from({ length: count + 1 }, (_, i) => {
+      const t = (i / count - .5) * (long - .3);
       return { t, y: f.ground(t, v) };
     });
+    const P = along(parts);
     const line = h => P.map(({ t, y }) => [t, y + h, v]);
     f.zero(far);
     f.zero(near);
-    P.forEach(({ t, y }, i) => {
-      if (i && i === n && n > 3) return; // the next piece of the row brings its own first post
+    for (const { t, y } of along(n)) {
       far.bar([t, y - .2, v], [t, y + (SORTS[look].open ? 1.95 : RIDGE - .05), v], .028, .028, 3, STEEL);
       strip(near, [t, y + 1.75, v - .55], [t, y + 1.75, v + .55], .018, [0, 1, 0], STEEL);
       if (!SORTS[look].open) for (const e of [-1, 1]) near.bar([t, y + EAVES, v + e * ROOF], [t, y + RIDGE - .02, v], .012, .012, 3, STEEL);
       const [x, z] = f.world(t, v);
-      solid(x, z, .1, f.ground(t, v) + 2);
-    });
+      solid(x, z, .1, y + 2);
+    }
     const wire = line(WIRE);
     const roof = P.map(({ t, y }) => [[-ROOF, EAVES], [-.55, 2.42], [0, RIDGE], [.55, 2.42], [ROOF, EAVES]].map(([w, h]) => [t, y + h, v + w]));
-    for (let i = 0; i < n; i++) far.bar(wire[i], wire[i + 1], .022, .022, 3, BARK);
+    for (let i = 0; i < parts; i++) far.bar(wire[i], wire[i + 1], .022, .022, 3, BARK);
     if (now.film) {
       sheet(far, roof, (i, k) => tint(CLEAR, .97 + .05 * hash(seed + i, k, 63)));
       under(far, roof, tint(CLEAR, .78));
@@ -82,7 +83,7 @@ export function* vines(site, f, env, { far, near, solid }) {
       const u = ((i + .5) / trunks - .5) * long;
       const y = f.ground(u, v);
       const bend = .08 * (hash(seed + j, i, 64) - .5);
-      far.bar([u, y - .1, v], [u + bend, y + WIRE, v + bend], .045, .03, 4, BARK);
+      far.bar([u, y - .1, v], [u + bend, y + WIRE, v + bend], .045, .03, 3, BARK);
     }
     if (now.leaf > .08) leaves(far, P, v, now, seed + 17 * j);
     yield;

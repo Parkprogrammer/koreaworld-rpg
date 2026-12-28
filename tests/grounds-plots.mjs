@@ -128,6 +128,7 @@ for (const [name, H] of Object.entries(grounds)) {
           if (!z) assert(outward(a.shapes[0]) > .97, `${site.k} on ${day}: ${outward(a.shapes[0]).toFixed(3)} looks outward`); // far from the origin thin posts are lost in 32 bits; leaves near by are lit from above on both sides
           const m = most[site.kind] ||= [0, 0];
           a.tris.forEach((t, i) => { m[i] = Math.max(m[i], t); });
+          if (site.kind === 'flowers' && day > 100 && day < 300 && Math.abs(area(site.P)) > 3) assert(a.tris[1] > 10, `${site.k} has no flowers on ${day}`);
           if (site.kind === 'tree') assert.equal(a.planted.length, 1);
           else assert(a.tris[0] > 0, site.k);
           const solid = ['vines', 'shrubs', 'pergola', 'shed', 'butt', 'board', 'compost'].includes(site.kind);

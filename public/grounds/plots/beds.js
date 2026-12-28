@@ -16,16 +16,18 @@ const FOOT = .55;  // metres, half the width of a bed at its foot
 const TOP = .4;
 export const BED = .2;
 const PARTS = 3;   // of a bed at most, along its length
+const LEAVES = 230; // triangles for the bodies of leaves of a patch
 const NEAR = 860;  // triangles for all plants of a patch
 
-/** Leaves of a row as one body: rows of points across the bed, low at both ends */
-function body(S, nodes, v, half, high, colour, seed) {
-  const more = nodes.flatMap((n, i) => (i ? [{ t: (nodes[i - 1].t + n.t) / 2, y: (nodes[i - 1].y + n.y) / 2 }, n] : [n]));
-  const last = more.length - 1;
-  sheet(S, more.map(({ t, y }, i) => {
-    const h = high * (i && i < last ? .85 + .25 * hash(seed, i, 41) : .35);
-    return [[-half, 0], [-half * .62, h], [half * .62, h * (.88 + .2 * hash(seed, i, 42))], [half, 0]].map(([w, up]) => [t, y + BED + up, v + w]);
-  }), (i, j) => tint(colour, (j === 1 ? 1.06 : .88) * (.95 + .1 * hash(seed, i, 43))));
+/** Leaves of a row as one body with a bush at every second row of its points, low at both ends. at(u): height of the bed there, pieces: along the bed */
+function body(S, at, half, v, wide, high, colour, seed, pieces) {
+  sheet(S, Array.from({ length: pieces + 1 }, (_, i) => {
+    const t = (i / pieces * 2 - 1) * (half - .08);
+    const full = i && i < pieces ? (i % 2 ? 1 : high > .5 ? .68 : .84) : .3;
+    const h = high * full * (.9 + .2 * hash(seed, i, 41));
+    const w = wide * (.55 + .45 * full);
+    return [[-w, 0], [-w * .55, h], [w * .55, h * (.85 + .25 * hash(seed, i, 42))], [w, 0]].map(([a, up]) => [t, at(t) + up, v + a]);
+  }), (i, j) => tint(colour, (j === 1 ? 1.08 : .86) * (.92 + .16 * hash(seed, i, 43))));
 }
 
 /** Fleece over hoops */
@@ -63,12 +65,15 @@ export function* beds(site, f, env, { far, near }) {
       tunnel(far, nodes, v);
       continue;
     }
-    if (bed.cover > .3 && bed.height > .12) body(far, nodes, v, .2 + .32 * bed.cover, bed.height * .86, bed.colour, seed + j);
     const at = u => {
       const k = Math.max(0, Math.min(parts - 1, Math.floor((u / half + 1) / 2 * parts)));
       const [a, b] = [nodes[k], nodes[k + 1]];
       return a.y + (b.y - a.y) * (u - a.t) / (b.t - a.t) + BED;
     };
+    if (bed.cover > .3 && bed.height > .12) {
+      const pieces = Math.max(3, Math.min(Math.round(long / .8), Math.floor(LEAVES / 6 / rows)));
+      body(far, at, half, v, (.2 + .32 * bed.cover) * (bed.height > 1.2 ? .7 : 1), bed.height * .86, bed.colour, seed + j, pieces);
+    }
     f.zero(near);
     const used = stakes(near, bed, half, v, at);
     plantsOf(near, bed, { half, v, at, seed: seed + j, day: env.day, most: NEAR / rows - used });

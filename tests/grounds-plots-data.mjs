@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { decodeTile, tileName, TILE } from '../public/grounds/format.js';
 import { KINDS, PITCH, decode, encode } from '../public/grounds/plots/format.js';
 import { onBuilding, onRail, onRoad } from '../scripts/lib/grounds/clear.mjs';
+import { createDrawn } from '../scripts/lib/grounds/barriers/drawn.mjs';
 import { over } from '../scripts/lib/grounds/plots/room.mjs';
 import { area } from '../scripts/lib/grounds/shapes.mjs';
 
@@ -11,6 +12,7 @@ const DATA = new URL('../public/data/grounds/', import.meta.url);
 const tiles = JSON.parse(readFileSync(new URL('index.json', DATA))).groups.plots;
 const count = Object.fromEntries(KINDS.map(k => [k, 0]));
 const keys = new Set();
+const drawn = createDrawn();
 let places = 0;
 let total = 0;
 for (let i = 0; i < tiles.length; i += 2) {
@@ -26,6 +28,7 @@ for (let i = 0; i < tiles.length; i += 2) {
     const world = ([u, v]) => [s.x + cos * u + sin * v, s.z - sin * u + cos * v];
     const back = encode({ ...s, ring: s.P?.map(world), kerb: s.kerb });
     assert.deepEqual(back, row.slice(2), `${s.k} comes back`);
+    assert(!drawn(s.x, s.z), `${s.k} on a pitch or playground`);
     if (s.P) assert(s.P.length > 2 && s.P.length <= 26 && Math.abs(area(s.P)) > .9, `${s.k}: ${s.P.length} corners, ${area(s.P)} m2`);
     if (PITCH[s.kind]) assert(s.rows > 0 && s.rows < 9 && s.long >= 2.3 && s.long < 14, `${s.k}: ${s.rows} of ${s.long} m`);
     // corners and middles of all; every place would take minutes

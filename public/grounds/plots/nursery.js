@@ -31,6 +31,11 @@ function tree(far, near, sort, y, u, v, q, day, bare) {
     return;
   }
   const colour = tint(sort.bare ? mix(sort.leaf, AUTUMN, Math.max(0, Math.min(1, (day - 285) / 25))) : sort.leaf, .85 + .3 * q);
+  for (let k = 0; k < 5; k++) { // loose shoots, so that the crown has no hard edge near by
+    const [a, t] = [k * 2.4 + q * 6, (k + .5) / 5];
+    const r = sort.wide * (sort.form === 'cone' ? 1 - t : .8 * Math.sin(Math.PI * (.15 + .7 * t)));
+    near.blade(u + r * Math.sin(a), y + stem + (h - stem) * t * .9, v + r * Math.cos(a), .2, .13, a, .1, tint(colour, 1 + .3 * hash(k, Math.floor(q * 99), 84)));
+  }
   if (sort.form === 'cone') far.bar([u, y + stem, v], [u, y + h, v], sort.wide * (.85 + .3 * q), .02, 5, colour);
   else far.rock(u, y + stem, v, sort.wide, (h - stem) / 2, sort.wide, colour, { seed: 1 + Math.floor(q * 90), sides: 5, rows: 1, rough: .15, sunk: 0, smooth: true, top: tint(colour, 1.15) });
 }

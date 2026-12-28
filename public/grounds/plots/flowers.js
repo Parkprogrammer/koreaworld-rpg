@@ -26,7 +26,8 @@ function between(P, v0, v1) {
   return side(side(P, v0, 1), v1, -1);
 }
 
-const size = P => Math.abs(P.reduce((s, p, i) => s + p[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * p[1], 0)) / 2;
+const signed = P => P.reduce((s, p, i) => s + p[0] * P[(i + 1) % P.length][1] - P[(i + 1) % P.length][0] * p[1], 0) / 2;
+const size = P => Math.abs(signed(P));
 
 /** Kerb along the edges whose bit is set */
 function kerbs(S, f, P, edges, colour) {
@@ -37,7 +38,7 @@ function kerbs(S, f, P, edges, colour) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (l < .1) return;
     const n = Math.max(1, Math.ceil(l / 4));
-    const turn = Math.sign(P.reduce((s, p, k) => s + p[0] * P[(k + 1) % P.length][1] - P[(k + 1) % P.length][0] * p[1], 0));
+    const turn = Math.sign(signed(P));
     const out = [(b[1] - a[1]) / l * turn, (a[0] - b[0]) / l * turn];
     sheet(S, Array.from({ length: n + 1 }, (_, k) => {
       const [u, v] = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n];
@@ -49,13 +50,14 @@ function kerbs(S, f, P, edges, colour) {
 
 /** Leaves and flowers of one stripe: a low cushion, single flowers on it near by */
 function cushion(site, f, { far, near }, P, now, petal, part) {
-  const Q = grow(P, -.12);
-  if (size(Q) < .25 || size(Q) > size(P)) return;
+  const inset = -(.08 + .22 * now.high) * Math.sign(signed(P)); // the map draws outlines either way round
+  const Q = grow(P, inset);
+  if (size(Q) < .25 || size(Q) > size(P)) return null;
   const top = LIFT + EARTH + now.high * .8;
-  const colour = mix(now.leaf, petal, now.share * .8);
+  const colour = mix(now.leaf, petal, Math.min(.8, now.share + .1));
   lay(far, f, Q, top, tint(colour, .95 + .1 * hash(site.seed, part, 96)), 24);
   const rim = dense(P, 5);
-  const inner = grow(rim, -.12);
+  const inner = grow(rim, inset);
   f.zero(far);
   sheet(far, [rim.map(([u, v]) => [u, f.ground(u, v) + LIFT + EARTH - .02, v]), inner.map(([u, v]) => [u, f.ground(u, v) + top, v])], tint(now.leaf, .88), { closed: true });
   return Q;
@@ -64,7 +66,7 @@ function cushion(site, f, { far, near }, P, now, petal, part) {
 function* plant(site, f, out, P, now) {
   const vs = P.map(p => p[1]);
   const [v0, v1] = [Math.min(...vs), Math.max(...vs)];
-  const n = Math.max(1, Math.min(6, Math.round((v1 - v0) / STRIPE)));
+  const n = now.petals.length > 1 ? Math.max(1, Math.min(6, Math.round((v1 - v0) / STRIPE))) : 1;
   const first = Math.floor(hash(site.seed, 4, 97) * now.petals.length);
   const whole = size(P);
   for (let i = 0; i < n; i++) {
@@ -83,7 +85,7 @@ function* plant(site, f, out, P, now) {
         const [s, t] = q + r > 1 ? [1 - q, 1 - r] : [q, r];
         const [u, v] = [0, 1].map(e => a[e] + (b[e] - a[e]) * s + (c[e] - a[e]) * t);
         const flower = hash(m, k, 118) < now.share + .1;
-        S.blade(u, f.ground(u, v) + LIFT + EARTH + now.high * .72, v, .06 + now.high * .3, .13, q * 6, .05, flower ? tint(petal, .88 + .25 * r) : tint(now.leaf, 1 + .3 * r));
+        S.blade(u, f.ground(u, v) + LIFT + EARTH + now.high * .78, v, flower ? .08 + .04 * r : .06 + now.high * .3, .15, q * 6, .08, flower ? tint(petal, .88 + .25 * r) : tint(now.leaf, 1 + .3 * r));
       }
     }
     yield;

@@ -19,8 +19,8 @@ const OWN = {
 
 /** [programme, share] */
 export const PROGRAMMES = [
-  ['pepper', 4], ['lettuce+cabbage', 4], ['lettuce+radish', 3], ['potato+cabbage', 3], ['potato+radish', 2], ['sweetPotato', 3],
-  ['garlic+soybean', 2], ['garlic+perilla', 1], ['onion+soybean', 2], ['tomato+cabbage', 2], ['scallion', 1], ['maize+cabbage', 1], ['perilla', 1],
+  ['pepper', 6], ['lettuce+cabbage', 3], ['lettuce+radish', 2], ['potato+cabbage', 2], ['potato+radish', 1], ['potato+perilla', 2], ['sweetPotato', 4],
+  ['garlic+soybean', 2], ['garlic+perilla', 1], ['onion+soybean', 2], ['tomato+cabbage', 3], ['scallion', 2], ['maize+cabbage', 1], ['perilla', 2],
 ];
 const ALL = PROGRAMMES.reduce((s, [, w]) => s + w, 0);
 

@@ -36,7 +36,8 @@ const LEAFY = { every: .35, lines: 1, ...tuft(4) };
 
 /** Plants on a bed from -half to half, further apart where they would take more than most triangles. at(u): height of the top of the bed */
 export function plantsOf(S, bed, { half, v, at, seed, day, most }) {
-  const { every, lines, cost, draw } = SORTS[bed.crop] || LEAFY;
+  const young = bed.crop === 'pepper' && bed.grown < .5; // seedlings are only a few leaves
+  const { every, lines, cost, draw } = (!young && SORTS[bed.crop]) || LEAFY;
   const n = Math.min(Math.floor((2 * half - .3) / every), Math.floor(most / cost / lines));
   for (let l = 0; l < lines; l++) {
     for (let i = 0; i < n; i++) {

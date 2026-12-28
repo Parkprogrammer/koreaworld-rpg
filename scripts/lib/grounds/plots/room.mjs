@@ -1,6 +1,5 @@
 // The room inside a mapped plot: what of the game stands in it, and rectangles in it that are free. u, v: metres in the frame of the plot (hill/frame.js).
 import { around, from2, isClear } from '../playgrounds/place.mjs';
-import { inside } from '../shapes.mjs';
 
 const SQUARE = 16; // metres
 const REACH = 4;   // metres round a building or road in which it is looked at
@@ -24,6 +23,23 @@ function squares({ buildings, lines }) {
   return of;
 }
 const NONE = { buildings: [], lines: [] };
+
+/** inside() of shapes.mjs for one outline that is asked very often: only the sides in the same strip of the land are looked at */
+function insideOf(ring) {
+  const strips = new Map();
+  ring.forEach((a, i) => {
+    const b = ring.at(i - 1);
+    for (let k = Math.floor(Math.min(a[1], b[1]) / STEP); k <= Math.floor(Math.max(a[1], b[1]) / STEP); k++) {
+      if (!strips.has(k)) strips.set(k, []);
+      strips.get(k).push([a, b]);
+    }
+  });
+  return (x, z) => {
+    let c = false;
+    for (const [[ax, az], [bx, bz]] of strips.get(Math.floor(z / STEP)) || []) if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c;
+    return c;
+  };
+}
 
 /** Places over a rectangle { u, v, yaw, long, wide } and on its edges, in the frame it lies in */
 export function* over({ u = 0, v = 0, yaw = 0, long, wide }, step = STEP) {
@@ -54,9 +70,10 @@ export function createRoom(ring, at, avoid = [], drawn = () => null) {
   const world = (u, v) => [at.x + c * u + s * v, at.z - s * u + c * v];
   const local = ([x, z]) => [c * (x - at.x) - s * (z - at.z), s * (x - at.x) + c * (z - at.z)];
   const taken = [];
+  const holds = insideOf(ring);
   const roomAt = (u, v, gap) => {
     const [x, z] = world(u, v);
-    return inside(x, z, ring) && isClear(of.get(Math.floor(x / SQUARE) + ',' + Math.floor(z / SQUARE)) || NONE, x, z, gap, EVERY) && !drawn(x, z);
+    return holds(x, z) && isClear(of.get(Math.floor(x / SQUARE) + ',' + Math.floor(z / SQUARE)) || NONE, x, z, gap, EVERY) && !drawn(x, z);
   };
   const edgeFar = (u, v, gap) => {
     const [x, z] = world(u, v);
@@ -68,7 +85,9 @@ export function createRoom(ring, at, avoid = [], drawn = () => null) {
     free(r, gap = .3, edge = 0, apart = .3) {
       const P = [...over(r)];
       if (!P.every(p => roomAt(...p, gap) && (!edge || edgeFar(...p, edge)))) return false;
-      return taken.every(t => !P.some(p => within(...p, t, apart)) && ![...over(t, 1.2)].some(p => within(...p, r, apart)));
+      const reach = Math.hypot(r.long, r.wide) / 2 + apart;
+      const close = taken.filter(t => (t.u - r.u) ** 2 + (t.v - r.v) ** 2 < (reach + Math.hypot(t.long, t.wide) / 2 + apart) ** 2);
+      return close.every(t => !P.some(p => within(...p, t, apart)) && ![...over(t, 1.2)].some(p => within(...p, r, apart)));
     },
     take(r) {
       taken.push(r);

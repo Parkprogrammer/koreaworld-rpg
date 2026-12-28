@@ -9,7 +9,7 @@ const SPRING = { name: 'pansy', high: .16, leaf: [.3, .42, .2], petals: [[.84, .
 const SUMMER = [
   { name: 'petunia', high: .24, leaf: [.3, .44, .21], petals: [[.76, .32, .5], [.5, .27, .55], [.88, .84, .84]] },
   { name: 'marigold', high: .26, leaf: [.24, .38, .17], petals: [[.84, .49, .13], [.86, .68, .2]] },
-  { name: 'salvia', high: .32, leaf: [.22, .37, .18], petals: [[.7, .15, .13]] },
+  { name: 'salvia', high: .32, leaf: [.22, .37, .18], petals: [[.62, .2, .17]] },
 ];
 const AUTUMN = { name: 'chrysanthemum', high: .34, leaf: [.27, .38, .19], petals: [[.84, .67, .2], [.66, .28, .42], [.86, .82, .74], [.62, .27, .16]] };
 const WINTER = { name: 'cabbage', high: .2, leaf: [.4, .48, .33], petals: [[.62, .4, .56], [.82, .82, .7]] };

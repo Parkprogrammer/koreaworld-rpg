@@ -101,6 +101,7 @@ export function plan() {
   const left = {};
   const plots = Object.fromEntries(ORDER.map(k => [k, 0]));
   const out = [];
+  let things = 0;
   const miss = why => { left[why] = (left[why] || 0) + 1; };
   const sorted = items.map(s => ({ ...s, size: Math.abs(area(s.points)) })).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.size - b.size || (a.id < b.id ? -1 : 1));
   for (const plot of sorted) {
@@ -132,9 +133,13 @@ export function plan() {
     }
     kept.add(plot.points);
     plots[plot.kind]++;
-    out.push(...laid.map(item => ({ ...toWorld(item, room), plot: plot.id })));
+    for (const item of laid.map(q => toWorld(q, room))) {
+      // a large garden can have a landmark, pitch or playground in it
+      if (elsewhere(item.x, item.z) || [[item.x, item.z], ...(item.ring || [])].some(p => drawn(...p))) things++;
+      else out.push(item);
+    }
   }
-  return { items: out, plots, left, mapped: items.length, meta: { source, release } };
+  return { items: out, plots, left, things, mapped: items.length, meta: { source, release } };
 }
 
 export function bake({ check = false } = {}) {
@@ -144,8 +149,8 @@ export function bake({ check = false } = {}) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const check = process.argv.includes('--check');
-  const { items, plots, left, mapped, tiles, bytes, differ } = bake({ check });
-  console.log(`[plots] ${Object.values(plots).reduce((a, b) => a + b)} of ${mapped} plots`, plots, 'left out', left);
+  const { items, plots, left, things, mapped, tiles, bytes, differ } = bake({ check });
+  console.log(`[plots] ${Object.values(plots).reduce((a, b) => a + b)} of ${mapped} plots`, plots, 'left out', left, `and ${things} things in them where the game draws something else`);
   console.log('sites', Object.fromEntries(KINDS.map(k => [k, items.filter(p => p.kind === k).length])), `${tiles} tiles, ${bytes} bytes, ${differ.length} files ${check ? 'differ' : 'written'}`);
   if (check && differ.length) throw Error('run node scripts/bake-grounds-plots.mjs');
 }
