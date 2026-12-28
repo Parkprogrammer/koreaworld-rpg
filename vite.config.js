@@ -117,11 +117,12 @@ export default {
           groups: [
             { name: 'chunk-shared', includeDependenciesRecursively: false, test: /[\\/]src[\\/](chunk-base|earcut|night-windows)\.js$/ },
             { name: 'vendor-three', test: /node_modules[\\/]three[\\/](build|src)/ },
-            // Walking and the streamed palace both need these lightweight handles.
-            // Keep them with the world runtime, leaving the actual hall geometry lazy.
-            // Keep the streamer's static dependencies together. Dynamic imports
-            // still split at their entry points without a second list of filenames.
-            { name: 'streamer', includeDependenciesRecursively: true, test: /[\\/]src[\\/](streamer|hall|landmarks[\\/]palace-live)\.js$/ },
+            { name: 'districts', includeDependenciesRecursively: false, test: /[\\/]src[\\/]districts\.js$/ },
+            // Load the atlas painter and the authored finishes together with the landmark manager.
+            { name: 'glass-paint', includeDependenciesRecursively: false, test: /[\\/]src[\\/](?:landmarks[\\/]glass-paint|surface-highlights)\.js$/ },
+            // The clock, palace collision and hall light are already on the first walk.
+            // Keep them in the initial graph without three additional module requests.
+            { name: 'streamer', includeDependenciesRecursively: true, test: /[\\/]src[\\/](?:streamer|session-time|hall|landmarks[\\/]palace-live)\.js$/ },
           ],
         },
       },
