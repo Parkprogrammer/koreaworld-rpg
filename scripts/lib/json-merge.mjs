@@ -79,9 +79,36 @@ export function mergeJson(base, main, branch, conflicts = [], path = '') {
   return merged;
 }
 
+// The watermark registry is keyed by path. Both sides can add the same number
+// of different paths, or repair the same old count. Count the rows that survived.
+function recountAssets(doc) {
+  if (!isNumber(doc?.totalAssets) || !isList(doc.assets) || !doc.assets.every(a => typeof a.path === 'string')) return;
+  doc.totalAssets = doc.assets.length;
+  if (isNumber(doc.unitArchAssets) && isNumber(doc.layer2Assets)) {
+    doc.unitArchAssets = doc.assets.filter(a => a.mode === 'layer1-unit-arch').length;
+    doc.layer2Assets = doc.totalAssets - doc.unitArchAssets;
+  }
+}
+
+export const REGISTRY = 'data/asset-watermark-registry.json';
+const writer = main => {
+  const indent = /^[{[]\n( *)/.exec(main)?.[1].length ?? 0;
+  return value => JSON.stringify(value, null, indent) + (main.endsWith('\n') ? '\n' : '');
+};
+
+// Git itself can merge two distant insertions cleanly but keep just one increment.
+// Leave malformed input or a different layout untouched for the normal checks.
+export function recountRegistry(source) {
+  let doc;
+  try { doc = parseExact(source); } catch { return source; }
+  const write = writer(source);
+  if (write(doc) !== source) return source;
+  recountAssets(doc);
+  return write(doc);
+}
+
 export function mergeJsonText(base, main, branch) {
-  const conflicts = [], indent = /^[{[]\n( *)/.exec(main)?.[1].length ?? 0;
-  const write = value => JSON.stringify(value, null, indent) + (main.endsWith('\n') ? '\n' : '');
+  const conflicts = [], write = writer(main);
   // With several common ancestors git hands over a base that it merged itself, conflict marks and all.
   // A side that is not JSON is a conflict for a person, like any other, and must not stop the caller.
   let parsed, old, mine;
@@ -89,6 +116,7 @@ export function mergeJsonText(base, main, branch) {
   catch { return { conflicts: ['(one side is not readable as JSON)'] }; }
   if (write(parsed) !== main) return { conflicts: ['(this file has a layout of its own)'] };
   const merged = mergeJson(old, parsed, mine, conflicts), cover = merged.coverage;
+  if (!conflicts.length) recountAssets(merged);
   if (cover?.heightSurveyedShare !== undefined) // the same rounding as scripts/build-twin-validation.mjs
     cover.heightSurveyedShare = Math.round((1 - Number(text(cover.heightEstimated)) / Number(text(cover.buildings))) * 1e4) / 1e4;
   return { conflicts, text: write(merged) };
@@ -285,7 +313,7 @@ export function mergeShared(file, ...sides) {
 
 // Lists that many PRs add to at once. Both the merge train and scripts/merge-main.mjs settle them with mergeShared.
 const LISTS = ['public/data/landmarks-meta.json', 'public/data/world-static.json', 'public/i18n/en.json', 'public/i18n/keep-ko.json', 'scripts/project-atlas/labels.json',
-  'data/asset-watermark-registry.json', 'public/data/landmark-tree-clear.json',
+  REGISTRY, 'public/data/landmark-tree-clear.json',
   REGIONAL_NAMES, SKYLINE, 'public/chunks/manifest.json', 'public/data/arch-map/index.json', 'public/data/twin/validation.json', 'public/data/korea-atlas.json',
   'public/data/worker-tables.json', 'data/real-shops.json', 'audit/inventory.json'];
 export const isSharedList = file => LISTS.includes(file) || file === TABLE || file === PARK_TREES || TERRAIN.test(file) || /^scripts\/regional-landmarks\/reusable\/[\w-]+\.json$/.test(file);
