@@ -1,3 +1,4 @@
+import { validFacts, operator, amenities } from './museum-facilities.js';
 import { directoryTerms, districtMatch } from './heritage-directory-core.js';
 
 // These are words in published names, not a classification supplied by
@@ -38,13 +39,15 @@ const label = s=>typeof s==='string' && s.trim() && s.length<=72 && !/[<>\p{Cc}\
 
 export function museumRows(data,province,position,toXZ,english) {
   if (data?.v!==1 || data.province!==province || !Array.isArray(data.rows) ||
-      !data.rows.length || data.rows.length>180) {
+      !data.rows.length || data.rows.length>180 ||
+      (data.facts!==undefined && (!Array.isArray(data.facts) || data.facts.length!==data.rows.length ||
+        !data.facts.every(validFacts)))) {
     globalThis.dispatchEvent?.(new Event('koop:skew'));
     throw Error('Unknown museum file');
   }
   const districts = new Map();
   const pins = new Set();
-  const rows = data.rows.map(record=>{
+  const rows = data.rows.map((record,i)=>{
     if (!Array.isArray(record) || record.length!==4) throw Error('Unexpected museum row');
     const [district,name,lat,lon] = record;
     if (!label(name) || !label(district) || !/^[가-힣]+[시군]$/.test(district) ||
@@ -61,18 +64,21 @@ export function museumRows(data,province,position,toXZ,english) {
       districts.set(district,area={name:district,en,search:fold(en)});
     }
     const en = english(name);
-    return { name, en, area, x, z, distance:Math.hypot(x-position.x,z-position.z),
+    return { name, en, area, facts:data.facts?.[i], x, z, distance:Math.hypot(x-position.x,z-position.z),
       mask:themeMask(name), search:fold(en), local:/[A-Za-z]/.test(name) ? fold(name) : null };
   });
   return rows.sort((a,b)=>a.distance-b.distance);
 }
 
-export function findMuseums(rows,{query='',district,theme}={}) {
+export function findMuseums(rows,{query='',district,theme,owner='',feature=''}={}) {
+  if (owner!=='' && !/^[0-3]$/.test(owner) || feature!=='' && !/^[0-9]$/.test(feature)) return [];
   const terms = directoryTerms(query,true);
   const bit = theme ? themes.findIndex(t=>t[0]===theme) : -1;
   if (theme && bit<0) return [];
   return rows.filter(row=>{
     if (district && row.area.name!==district || theme && !(row.mask & (1<<bit))) return false;
+    if (owner!=='' && (!row.facts || operator(row.facts)!==Number(owner))) return false;
+    if (feature!=='' && (!row.facts || !(amenities(row.facts) & (1<<Number(feature))))) return false;
     for (const term of terms) {
       if (term.ranges) {
         if (!districtMatch(term,row.area.name,row.area.search,row.local ?? row.name)) return false;
