@@ -330,7 +330,11 @@ export function createHarbours({ THREE, scene, boats }) {
     } });
   };
 
-  const landings = createLandings({ THREE, scene, mat, say, tr }), river = createRiver({ THREE, scene, mat, say, tr, pay });
+  async function riverPay(amount, label) {
+    const g = G(), owner = g?.st, q = await wallet(g);
+    return !disposed && G() === g && g?.st === owner && pay(q, amount, label);
+  }
+  const landings = createLandings({ THREE, scene, mat, say, tr }), river = createRiver({ THREE, scene, mat, say, tr, pay: riverPay });
   const api = {
     ports, landings, river, skew: 0, now, clock, get ticket() { return ticket; }, get ride() { return ride; }, get jump() { return jump; }, goes: P => goes(P.l, now(P.l)), buy,
     update(dt, Pl, tod) {
