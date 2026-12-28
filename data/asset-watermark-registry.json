@@ -20907,17 +20907,17 @@
     {
       "path": "models/heroes/daejeon-expo-tower.glb",
       "watermarkId": "models/heroes/daejeon-expo-tower.glb",
-      "sha256": "fcaa7e4a45f6fad8dbb8723a8c90a2c85742747388ac69fa7e2c88b7dd2285db",
-      "bytes": 177240,
+      "sha256": "34b249ee98da744a8fdb49c639eff32bdc66c7ffde974fcf0f53bfc22cf5975a",
+      "bytes": 272852,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 481,
-      "matchedBits": 477,
-      "matchRate": 0.991684,
-      "zScore": 21.5669,
-      "tris": 3632,
+      "geomBits": 676,
+      "matchedBits": 637,
+      "matchRate": 0.942308,
+      "zScore": 23,
+      "tris": 5760,
       "quantTransforms": [
         {
           "s": [
