@@ -1757,13 +1757,26 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // The fast 120 m terrain averages the river and the ridge into a
     // single hillside. The detailed terrain already has the 30 m source.
     const bend = tx >= 79 && tx <= 81 && (tz === 147 || tz === 148);
-    const missingDEM = (bend || missedBefore) && dEnt.some(([, v]) => !v);
+    // The 2 km overview loses both valley floors. Only fill holes in the live DEM, even on fast tiles.
+    // Bounds include the 20 m shared rim of each tile (scripts/bake-east-relief.mjs).
+    const valley = tx >= 143 && tx <= 147 && tz >= 20 && tz <= 24 ? 'data/arihills.bin'
+      : tx >= 120 && tx <= 126 && tz >= 63 && tz <= 68 ? 'data/yangbangsan.bin' : null;
+    const missingDEM = (bend || valley || missedBefore) && dEnt.some(([, v]) => !v);
     const pats = bend
       ? (fast || missingDEM ? await demPatches('data/chogang.bin') : null)
-      : (missedBefore && missingDEM ? await demPatches(DEM_PATCHES_URL) : null);
+      : (missingDEM ? await demPatches(valley || DEM_PATCHES_URL) : null);
+    if (valley && missingDEM && !pats) missing(demPatches, valley);
     const chogang = tx === 80 && bend && (pats || !fast && !missingDEM)
       ? await import('./chogang.js').catch(() => null) : null;
-    const fbW = (x, z) => { const m = macroHeightAt(x, z), p = pats?.length ? patchHeight(pats, x, z) : null; return p ? [p[0] * p[1] + m * (1 - p[1]), p[1]] : [m, 0]; };
+    const fbW = (x, z) => {
+      // Ease the deeper valley floors back into the overview over 1.2 km.
+      const p = pats?.length ? patchHeight(pats, x, z, valley ? 1200 : undefined) : null;
+      if (p?.[1] === 1) return p;
+      const m = macroHeightAt(x, z);
+      if (!p) return [m, 0];
+      const t = p[1], w = valley ? t * t * (3 - 2 * t) : t;
+      return [p[0] * w + m * (1 - w), w];
+    };
     // A coarse DEM can put a harbour on a hillside. Use the precomputed
     // sea connection, independent of which terrain tile loads first.
     const noDem = new Uint8Array(n * n); let anyNoDem = false;
