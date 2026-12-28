@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { create } from '../public/phone/intermodal/app.js';
-import { directory } from '../public/phone/intermodal/load.js';
+import { calculate, directory } from '../public/phone/intermodal/load.js';
 
 // Drive the retained phone app through its public methods, form bindings and
 // rendered buttons. Use the packed timetable without a browser or network.
@@ -247,3 +247,22 @@ retry.tap('황간역 → 평택역');
 assert.match(retry.html(), /월 07:00까지 도착/);
 assert.match(retry.html(), /-1 \d\d:\d\d/);
 console.log('[PASS] arrival deadline retained on nearby station and optional network retry');
+
+// The opposite endpoint can be within both 5 km circles. The actual
+// reverse trains are valid services but not substitutes for this journey.
+for (const [origin, destination, rail] of [
+  ['지탄', '심천', true], ['민둥산', '별어곡', true], ['건국대', '충주', false],
+]) {
+  const from = station(origin, rail), to = station(destination, rail);
+  const result = await calculate(data, {
+    from, to, weekday: 0, minute: 720, transfers: 0, maxWalk: 750,
+    mode: rail ? 'rail' : 'coach', arriveBy: true,
+  });
+  assert.equal(result.journeys.length, 0);
+  for (const option of result.options) {
+    assert.notEqual(option.from, to, 'cannot start at the requested destination');
+    assert.notEqual(option.to, from, 'cannot arrive at the requested origin');
+  }
+  if (!rail) assert.ok(result.options.some(o => o.from === station('교통대', false) && o.to === to));
+}
+console.log('[PASS] nearby arrival alternatives keep the requested direction');

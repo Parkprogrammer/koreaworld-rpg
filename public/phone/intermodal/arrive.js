@@ -98,19 +98,22 @@ function scan(graph, { from, to, weekday, minute, mode = 'any', transfers = 2, m
 // terminal. Distances to the requested stops are shown separately.
 export function nearbyDeadlines(data, graph, query) {
   if (query.from === query.to) return [];
-  function nearby(id) {
+  function nearby(id, opposite) {
     const [, x, z] = data.stops[id];
     const found = new Map();
     data.stops.forEach(([, sx, sz], i) => {
+      // Overlapping catchments must not turn a trip around by boarding
+      // at the requested destination or alighting back at the origin.
+      if (i === opposite) return;
       if (query.mode && query.mode !== 'any' && query.mode !== (i >= graph.rail ? 'rail' : 'coach')) return;
       const meters = Math.hypot(x - sx, z - sz);
       if (meters <= 5000) found.set(i, Math.round(meters));
     });
     return found;
   }
-  const origins = nearby(query.from), options = [];
+  const origins = nearby(query.from, query.to), options = [];
   if (!origins.size) return options;
-  const targets = [...nearby(query.to)].filter(([id]) => graph.offset[id] < graph.offset[id + 1])
+  const targets = [...nearby(query.to, query.from)].filter(([id]) => graph.offset[id] < graph.offset[id + 1])
     .sort((a, b) => a[1] - b[1] || Number(b[0] === query.to) - Number(a[0] === query.to));
   for (const [to, toMeters] of targets.slice(0, 8)) {
     const seen = new Set();
