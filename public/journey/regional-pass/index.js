@@ -19,7 +19,7 @@ export async function connect(ctx) {
     ctx.signal?.removeEventListener('abort',dispose);
     pending?.cancel();
     if (dialog?.open) dialog.close();
-    pass.dispose();
+    pass.stop({dispose:true});
   }
   if (ctx.signal?.aborted) dispose();
   else ctx.signal?.addEventListener('abort',dispose,{once:true});
@@ -316,5 +316,5 @@ export async function connect(ctx) {
     if (!pass.active) store?.finish(current.category,current.route.id);
     return true;
   }
-  return {open,step,dispose,stop:pass.stop,get active(){return pass.active;}};
+  return {open,step,dispose,stop:()=>pass.stop(),get active(){return pass.active;}};
 }

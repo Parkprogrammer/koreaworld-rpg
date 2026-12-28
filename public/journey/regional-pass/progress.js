@@ -36,15 +36,14 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
   }
   // A save import retires this instance without ending the newly imported trip.
   let disposed = false;
-  function dispose() {
-    disposed = true;
-    release();
-    active = null;
-  }
-  function stop() {
+  function stop({ dispose = false } = {}) {
     if (disposed) return;
     release();
     active = null;
+    if (dispose) {
+      disposed = true;
+      return;
+    }
     delete saved.passTrip;
     save();
   }
@@ -75,5 +74,5 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
     }
     return true;
   }
-  return { start, stop, step, point, done, dispose, get active(){ return active; } };
+  return { start, stop, step, point, done, get active(){ return active; } };
 }

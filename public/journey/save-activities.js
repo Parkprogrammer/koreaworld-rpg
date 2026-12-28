@@ -148,14 +148,14 @@ export function activityFields({ maxEntries, validKey, validString, invalid }) {
     ids: routeIds(5, 1),
   }, local);
   const passTrip = record({
-    category: value(v => sections.has(v) || v === 'outings'),
+    category: value(v => sections.has(v) || v === 'outings' || v === 'relay'),
     id: value(routeId),
     index: count,
   }, (a, b) => a.category === b.category && a.id === b.id && b.index > a.index ? b : a);
 
   return {
     passPlan, passTrip, passFavorites: routeIds(100),
-    passStamps: routeIds(500), passOutings: routeIds(500),
+    passStamps: routeIds(500), passOutings: routeIds(500), passMail: routeIds(1000),
     railKm: record({ km: best, n: count }),
     busFare: map(count), hop,
     review: stamp, stars: stamp,
