@@ -1099,6 +1099,18 @@ The two scenes place the cluster of houses relative to the shore. Individual roo
 
 Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-09-12 `S2A_52TFM_20260912_0_L2A`.
 
+<a id="namyang-farm"></a>
+
+### 온성군 남양농장 / Namyang Farm in Onsong County
+
+조천현의 [두만강변 수확철 사진과 현장 기록](https://www.tongilnews.com/news/articleView.html?idxno=218106)에 볏가리 여덟 개와 그중 한 곳의 삿갓 모양 덮개, 배추밭의 낮은 울타리, 파란 지붕 위 노란 옥수수가 나온다. 거위의 흰 깃과 회색 날개, 사람이 다가가자 잠깐 물러서는 동작도 이 기록을 참고했다. [눈 내린 날 같은 마당](https://www.tongilnews.com/news/articleView.html?idxno=218263)에서 대를 가로로 묶은 울타리, 작은 지붕, 흰 벽을 따라가는 하늘색 띠와 두 굴뚝을 살폈다.
+
+[두만강 남쪽의 건물 윤곽](https://www.openstreetmap.org/#map=18/42.9463/129.8539)과 두 계절에 보이는 지붕의 배열을 대조했다. 10m 해상도의 Sentinel-2 영상은 건물 무리와 밭의 방향만 확인할 수 있다. 농장의 공식 경계와 개별 동의 용도, 문과 창의 위치, 지붕 높이, 거위의 수, 울타리와 작물의 자리는 추정했다. 기상과 계절은 게임 시각과 나무의 계절을 따르므로 실제 탈곡일과 다를 수 있다.
+
+[Autumn photographs and field notes](https://www.tongilnews.com/news/articleView.html?idxno=218106) show eight rice stacks, one woven cap, a low cabbage fence, yellow maize on blue roofs and white and pied geese. The observer describes the birds stepping back when someone approaches. A [winter view of the yard](https://www.tongilnews.com/news/articleView.html?idxno=218263) shows the ties on the brush fence, a roofed pen and two chimneys above the blue trim.
+
+The model follows the [building outlines south of the Tumen](https://www.openstreetmap.org/#map=18/42.9463/129.8539). The 10 m Sentinel-2 scenes locate groups of buildings and fields only. Farm boundaries, building use, windows, doors, roof heights, bird count, fences and planting positions are estimates. Crop and threshing dates follow the game seasons.
+
 <a id="haean-gate"></a>
 
 ### 라진 해안공원 입구 / Haean Park entrance, Rajin
