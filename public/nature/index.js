@@ -112,6 +112,32 @@ export function needsBuild(k, s, built, jobs, ready, wait) {
 }
 
 
+// A dense village can enqueue many yards in the same scan. Only the front
+// job needs the two sculptors and generator, even while it yields over frames.
+export function siteJob(m, s, k) {
+  return { k, s, m, version: s.version, out: null, gen: null };
+}
+
+export function beginSite(job, env) {
+  if (job.out) return;
+  const out = { far: sculpt(), near: sculpt(), coll: [], ways: [], words: [], crowns: [], crown(...a) { out.crowns.push(a); }, path(x, z, y, yaw, P, hw, rail = 0) { const fx = Math.cos(yaw), fz = -Math.sin(yaw); for (const { t, parts } of strip(P, hw, rail)) out.ways.push([parts, x + fx * t, y, z + fz * t, fx, fz]); }, text(...a) { recordText(out, a); }, solid(x, z, r, top) { out.coll.push({ pts: new Float32Array([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]), x0: x - r, z0: z - r, x1: x + r, z1: z + r, top }); } };
+  job.out = out;
+  job.gen = job.m.build(job.s, env, out);
+}
+
+// Use the same retention distance as finished sites. Preserve FIFO order
+// and keep a site until its last edge is outside the band.
+export function trimJobs(jobs, x, z) {
+  let kept = 0;
+  for (const job of jobs) {
+    const dx = job.s.x - x, dz = job.s.z - z;
+    const limit = job.m.R + 160 + (job.s.r || 0);
+    if (dx * dx + dz * dz > limit * limit) continue;
+    jobs[kept++] = job;
+  }
+  jobs.length = kept;
+}
+
 export function createNature({ THREE, atlas, line }, scene) {
   const G = () => globalThis.__game, mods = [], built = new Map(), wait = siteReadiness(), jobs = [], pool = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6 }), atlas);
   let own = null; // a second mesh of the same kind, made only near sites of a module that exports OWN: large things seen from afar, which the trees round them would push out
@@ -157,10 +183,6 @@ export function createNature({ THREE, atlas, line }, scene) {
     if (!dead) mods.push({ m, data });
   }).catch(e => { if (!dead) stats.failed.push(String(e)); });
   function drop(k) { const b = built.get(k), ex = G()?.streamer?.collider?.extra; built.delete(k); env.markers?.delete(k); if (ex && b.coll.length) { const s = new Set(b.coll); let n = 0; for (let i = 0; i < ex.length; i++) if (!s.has(ex[i])) ex[n++] = ex[i]; ex.length = n; } for (const o of b.ways) solidsOf()?.remove(o); for (const free of b.trees) free(); ver++; }
-  function start(m, s, k) {
-    const out = { far: sculpt(), near: sculpt(), coll: [], ways: [], words: [], crowns: [], crown(...a) { out.crowns.push(a); }, path(x, z, y, yaw, P, hw, rail = 0) { const fx = Math.cos(yaw), fz = -Math.sin(yaw); for (const { t, parts } of strip(P, hw, rail)) out.ways.push([parts, x + fx * t, y, z + fz * t, fx, fz]); }, text(...a) { recordText(out, a); }, solid(x, z, r, top) { out.coll.push({ pts: new Float32Array([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]), x0: x - r, z0: z - r, x1: x + r, z1: z + r, top }); } };
-    jobs.push({ k, s, m, out, version: s.version, gen: m.build(s, env, out) });
-  }
   // letters become quads of the shared mesh, in the layout of sculpt().done() plus the place in the glyph sheet
   function letters(W, ax, az) {
     const Pp = [], Uu = [], Ii = [], C = [], F = [], uv = [0, 0, 0, 0];
@@ -174,7 +196,15 @@ export function createNature({ THREE, atlas, line }, scene) {
     // Leave queued sites visible until their own build slice. Release
     // the old solids before the first placement check to avoid self-hits.
     if (built.has(j.k)) drop(j.k);
-    let r; try { do r = j.gen?.next?.() || { done: true }; while (!r.done && performance.now() - t0 < 2); } catch (e) { stats.failed.push(j.k + ' ' + e); j.out = null; r = { done: true }; }
+    let r;
+    try {
+      beginSite(j, env);
+      do r = j.gen?.next?.() || { done: true }; while (!r.done && performance.now() - t0 < 2);
+    } catch (e) {
+      stats.failed.push(j.k + ' ' + e);
+      j.out = null;
+      r = { done: true };
+    }
     if (r.done) {
       jobs.shift(); const o = j.out, ax = Math.round(j.s.x), az = Math.round(j.s.z);
       const reg = o?.ways.length ? solidsOf() : null, ways = reg ? o.ways.map(([parts, ...at]) => { const b = reg.add(parts); reg.move(b, ...at); return b; }) : [];
@@ -201,11 +231,12 @@ export function createNature({ THREE, atlas, line }, scene) {
         c.loadCountry(env, t => { if (!dead) mods.push(t); }, e => stats.failed.push(String(e)), visit.signal),
       () => { country = false; });
     }
+    if (jobs.length) trimJobs(jobs, P.x, P.z);
     wait.begin();
     for (const { m, data } of mods) { const listed = m.follows && new Set(); for (const s of m.sites(data, P.x, P.z, m.R + 40, env)) {
       const k = m.id + ':' + s.k; listed?.add(k);
       if (s.was && built.has(k) && built.has(m.id + ':' + s.was)) drop(m.id + ':' + s.was);
-      if (needsBuild(k, s, built, jobs, ready, wait)) start(m, s, k);
+      if (needsBuild(k, s, built, jobs, ready, wait)) jobs.push(siteJob(m, s, k));
     }
     if (listed) for (const k of left(built, listed, m.id + ':' + m.follows)) drop(k); }
     peaks.tick(P.x, P.z);

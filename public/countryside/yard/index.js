@@ -30,10 +30,10 @@ const SHAPES = {
 
 // Keep the original yard order, but only lay out a yard once its own
 // circle enters view. A village can be hundreds of metres across.
-let plans;
+let plans, calendar;
 
 export function away() {
-  plans = null;
+  plans = calendar = null;
 }
 
 const cargo = (day, draw) => day > 270 && day < 320 && draw < .5 ? 'sacks'
@@ -56,8 +56,7 @@ function versionOf(things, region, time) {
   return state.join('/') || '-';
 }
 
-function plan(y, town, r, time) {
-  const region = regionOf(town);
+function plan(y, town, r, time, region) {
   const things = layYard(y, town, region);
   const seed = seedOf(y);
   const k = `${Math.round(y.x)},${Math.round(y.z)}`;
@@ -75,27 +74,37 @@ export function sites(_, x, z, r, env) {
   let time;
   for (const v of env.villages.near(x, z, r)) {
     plans ||= new WeakMap();
-    let list = plans.get(v);
+    let list = plans.get(v), town, region;
     for (let i = 0; i < v.yards.length; i++) {
       const y = v.yards[i];
       const radius = y.half * 1.42 + .4; // a tree in the corner reaches over the edge
       const reach = r + radius;
-      if (Math.abs(y.x - x) > reach || Math.abs(y.z - z) > reach ||
-          Math.hypot(y.x - x, y.z - z) > reach) continue;
+      const dx = Math.abs(y.x - x), dz = Math.abs(y.z - z);
+      // The inner diamond always fits. Only the corners need a circle test.
+      if (dx > reach || dz > reach || (dx + dz >= reach && Math.hypot(dx, dz) > reach)) continue;
       if (!time) {
         const winter = !!env.winter, bare = !!env.bare;
-        time = { day, winter, bare, stamp: day * 4 + 2 * winter + bare };
+        const stamp = day * 4 + 2 * winter + bare;
+        if (calendar?.stamp !== stamp) calendar = { day, winter, bare, stamp };
+        time = calendar;
       }
       let s = list?.[i];
       if (s === undefined) {
         if (!list) plans.set(v, list = new Array(v.yards.length));
         // Leave the village entrance clear.
-        s = list[i] = Math.hypot(y.x - v.gate.x, y.z - v.gate.z) > y.half + 6
-          ? plan(y, env.villages.town(v), radius, time) : null;
+        if (Math.hypot(y.x - v.gate.x, y.z - v.gate.z) <= y.half + 6) {
+          list[i] = null;
+          continue;
+        }
+        town ??= env.villages.town(v);
+        region ??= regionOf(town);
+        s = list[i] = plan(y, town, radius, time, region);
       }
       if (!s) continue;
       if (s.stamp !== time.stamp) {
-        const version = versionOf(s.yard.things, regionOf(s.yard.town), time);
+        // An older plan may predate the arrival of the village names.
+        if (s.yard.town) region ??= regionOf(s.yard.town);
+        const version = versionOf(s.yard.things, s.yard.town ? region : regionOf(null), time);
         // A generator for the previous version may still be running.
         if (version !== s.yard.version) s.yard = { ...s.yard, time, version };
         s.stamp = time.stamp;

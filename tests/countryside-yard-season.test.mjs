@@ -21,6 +21,32 @@ function view(v, day, hour = 12, flags) {
   return yard.sites(null, v.x, v.z, 2000, env);
 }
 
+test('one village lookup covers the newly visible yards, including corners of the visibility circle', () => {
+  yard.away();
+  let lookups = 0;
+  const v = { gate: { x: -50, z: -50 }, yards: [
+    { x: 70, z: 70, half: 4 }, { x: 0, z: 0, half: 4 }, { x: 80, z: 80, half: 4 },
+  ] };
+  const env = { day: 175, hour: 23, villages: { near: () => [v], town: () => {
+    lookups++;
+    return towns[0];
+  } } };
+  const scan = x => yard.sites(null, x, 0, 100, env);
+  const [inner, centre, outside] = scan(0);
+  assert.equal(inner.k, '70,70');
+  assert.equal(centre.k, '0,0');
+  assert.equal(outside, undefined);
+  assert.equal(lookups, 1);
+  const [again, , entering] = scan(20);
+  assert.equal(again, inner);
+  assert.equal(entering.time, inner.time);
+  assert.equal(lookups, 2);
+  env.day++;
+  scan(20);
+  assert.equal(lookups, 2);
+  assert.equal(inner.time.day, 175);
+});
+
 test('a stationary Goseong yard changes crops without mutating work already in the queue', async () => {
   const v = [...decodeVillages(7, -7, read('v_7_-7.bin'))].find(v =>
     v.yards.some(y => Math.round(y.x) === 125393 && Math.round(y.z) === -107940));
