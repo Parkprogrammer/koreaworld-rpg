@@ -15894,23 +15894,23 @@
     {
       "path": "models/heroes/cheongju-airport-terminal.glb",
       "watermarkId": "models/heroes/cheongju-airport-terminal.glb",
-      "sha256": "72b3203fd3e7c514fba3f07b50a51107afb6964d3fe26b10ae62d182bcef4ebb",
-      "bytes": 194636,
+      "sha256": "ecffa72cdf47efcab7dbe0d9127dc1dd869a43ae9408f71eb602980e6720c9c8",
+      "bytes": 474676,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 573,
-      "matchedBits": 547,
-      "matchRate": 0.954625,
-      "zScore": 21.7651,
-      "tris": 4144,
+      "geomBits": 1659,
+      "matchedBits": 1558,
+      "matchRate": 0.93912,
+      "zScore": 35.7714,
+      "tris": 10128,
       "quantTransforms": [
         {
           "s": [
-            0.005,
-            0.005,
-            0.005
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,
