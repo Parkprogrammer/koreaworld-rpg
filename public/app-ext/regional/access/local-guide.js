@@ -15,7 +15,7 @@ function pick(key, length) {
 
 export async function localGuide(command, value, state, context) {
   if (command === 'localvia' || command === 'localpairs' || command === 'localpair' ||
-      command === 'localchange' || command === 'localroute') {
+      command === 'localauto' || command === 'localchange' || command === 'localroute') {
     const { transferGuide } = await import('./local-change.js');
     context.signal.throwIfAborted();
     return transferGuide(command, value, state, context);
@@ -53,6 +53,7 @@ export async function localGuide(command, value, state, context) {
     let html = back + legs + '<b>' + title(leg) + '</b>' + notice;
     html += '<b>양쪽 1.2 km 안에서 정류장까지의 직선거리 합이 짧은 순서입니다.</b>';
     if (partial) html += '<b>일부 지역이나 노선만 표시했습니다.</b>';
+    html += button('localauto:' + leg, '환승 지점 자동으로 찾기');
     if (!rides.length) html += '<b>조회한 범위에 환승 없이 가는 시내버스나 농어촌버스가 없습니다.</b>';
     rides.forEach((ride, i) => {
       html += button('localride:' + i, '<span>' + enN(ride.no) + (ride.estimate ? ' *' : '') +

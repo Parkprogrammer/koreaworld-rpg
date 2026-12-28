@@ -1,0 +1,98 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { automatic, cell, pageFor, PAGES, LIMIT } from '../public/app-ext/regional/access/local-hubs.js';
+import { localGuide } from '../public/app-ext/regional/access/local-guide.js';
+
+const root = new URL('../public/', import.meta.url);
+const pin = (x, z) => ['Place', '', 'p', x, z];
+const trips = [
+  [88029, 11803, 75731, -1447, '10', '23'],
+  [-4483, -43147, -461, 930, '92-1', 'M7106'],
+  [-34382, -4118, -6864, -1394, '90-1', 'G6004'],
+  [-57091, 92255, -63561, 82426, '92', '323'],
+  [108287, 107076, 79091, 100431, '111', '840'],
+  [91423, 226938, 75371, 189371, '420', '51'],
+  [-32594, 332368, -79755, 273595, '133', '3004'],
+  [-63830, 461732, -22718, 475517, '102', '121']
+];
+
+test('each cell pair belongs to one bounded hint page', () => {
+  const origins = new Set();
+  for (let page = 0; page < PAGES; page++) {
+    const raw = readFileSync(new URL('korea/bus-hubs/' + page + '.json', root));
+    assert.ok(raw.length <= LIMIT);
+    const { v, cells } = JSON.parse(raw);
+    assert.equal(v, 1);
+    for (const [key, groups] of Object.entries(cells)) {
+      assert.equal(pageFor(+key), page);
+      assert.ok(!origins.has(key));
+      origins.add(key);
+      const targets = new Set();
+      for (const [x, z, ...ends] of groups) {
+        assert.ok(Number.isInteger(cell(x, z)));
+        assert.ok(ends.length);
+        for (const id of ends) {
+          assert.ok(Number.isSafeInteger(id) && !targets.has(id));
+          targets.add(id);
+        }
+      }
+    }
+  }
+  assert.ok(origins.size > 1500);
+});
+
+test('two endpoints suffice for local bus changes across all eight operators', async t => {
+  let pages = 0, reads = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    reads++;
+    if (url.pathname.includes('/bus-hubs/')) pages++;
+    return new Response(readFileSync(url));
+  });
+  const context = { signal: new AbortController().signal, enN: s => s, assetUrl: path => new URL(path, root) };
+  for (const [x, z, u, v, first, second] of trips) {
+    const stops = [pin(x, z), pin(u, v)];
+    const original = structuredClone(stops);
+    const direct = await localGuide('localleg', '0', { stops }, context);
+    assert.equal(direct.access.rides.length, 0);
+    assert.match(direct.head, /access:localauto:0/);
+    pages = reads = 0;
+    const list = await localGuide('localauto', '0', direct.access, context);
+    assert.equal(pages, 1);
+    assert.ok(reads <= 10);
+    assert.ok(list.access.pairs.length <= 12);
+    const pair = list.access.pairs[0];
+    assert.deepEqual([pair.first.no, pair.second.no], [first, second]);
+    assert.ok(pair.gap <= 200 && pair.days.some(Boolean));
+    assert.deepEqual(pair.days, pair.first.counts.map((n, i) => n > 0 && pair.second.counts[i] > 0));
+    reads = 0;
+    const detail = await localGuide('localpair', '0', list.access, context);
+    const again = await localGuide('localpairs', '', detail.access, context);
+    assert.deepEqual(again.access.pairs, list.access.pairs);
+    assert.deepEqual(detail.rows[0], pair.first.from);
+    assert.deepEqual(detail.rows.at(-1), pair.second.to);
+    const add = detail.head.includes('access:localroute:0') ? 'localroute' : 'localchange';
+    const updated = await localGuide(add, '0', detail.access, context);
+    assert.deepEqual(updated.access.stops[0], original[0]);
+    assert.deepEqual(updated.access.stops.at(-1), original[1]);
+    assert.ok(updated.access.stops.length > 2 && updated.access.stops.length <= 5);
+    assert.deepEqual(stops, original);
+    assert.equal(reads, 0);
+  }
+});
+
+test('a centre alone never implies service, and failed or cancelled reads are distinct', async t => {
+  const a = pin(-1, -1), b = pin(24000, 24000);
+  const abort = new AbortController(), context = { signal: abort.signal, enN: s => s };
+  let page = { v: 1, cells: {} };
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(page)));
+  assert.deepEqual((await automatic(a, b, context)).pairs, []);
+  page = { v: 1, cells: { [cell(-1, -1)]: [[900000, 0, cell(24000, 24000)]] } };
+  await assert.rejects(automatic(a, b, context), /location/);
+  const error = await localGuide('localauto', '0', { stops: [a, b] }, context);
+  assert.match(error.head, /role=alert/);
+  assert.match(error.head, /access:localauto:0/);
+  await assert.rejects(localGuide('localauto', '1', { stops: [a, b] }, context), /selection/);
+  abort.abort();
+  await assert.rejects(automatic(a, b, context), { name: 'AbortError' });
+});
