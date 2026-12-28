@@ -17674,40 +17674,28 @@
     {
       "path": "models/heroes/civic-chuncheon-district-court.glb",
       "watermarkId": "models/heroes/civic-chuncheon-district-court.glb",
-      "sha256": "2fe92fadf9e14d835a435eaf7f0b5e1043fe35b6acf39b585257d33bf79b1ba1",
-      "bytes": 346012,
+      "sha256": "e1f0fa3033f4047d921d9cecc8ea119a440e7dd63e991a04bc710f950f305da9",
+      "bytes": 521260,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1273,
-      "matchedBits": 1272,
-      "matchRate": 0.999214,
-      "zScore": 35.6231,
-      "tris": 8962,
+      "geomBits": 1524,
+      "matchedBits": 1503,
+      "matchRate": 0.98622,
+      "zScore": 37.9626,
+      "tris": 9540,
       "quantTransforms": [
         {
           "s": [
-            0.0009604175013589529,
-            0.0009604175013589529,
-            0.0009604175013589529
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
-            -0.05000019073486328,
-            4.774999618530273,
-            -3.660000801086426
-          ]
-        },
-        {
-          "s": [
-            0.000939817501641711,
-            0.000939817501641711,
-            0.000939817501641711
-          ],
-          "t": [
-            -0.2350006103515625,
-            5.56374990940094,
-            -11.630000114440918
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -17831,17 +17819,17 @@
     {
       "path": "models/heroes/civic-daegu-exco.glb",
       "watermarkId": "models/heroes/civic-daegu-exco.glb",
-      "sha256": "fd8919639acf88db5c94330a9c68ff2b721d442d74a9e3f7020158f632eb1f69",
-      "bytes": 325796,
+      "sha256": "f9599043b02317e876a650e0c13b62c5a39ee37bf02ac1920e53074bc925cf6c",
+      "bytes": 557856,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1607,
-      "matchedBits": 1442,
-      "matchRate": 0.897324,
-      "zScore": 31.8554,
-      "tris": 9373,
+      "geomBits": 2162,
+      "matchedBits": 1909,
+      "matchRate": 0.882979,
+      "zScore": 35.615,
+      "tris": 12765,
       "quantTransforms": [
         {
           "s": [
@@ -18046,23 +18034,23 @@
     {
       "path": "models/heroes/civic-gwangju-convention.glb",
       "watermarkId": "models/heroes/civic-gwangju-convention.glb",
-      "sha256": "df1452f2393d3fb13f68eb48212e828d6aa845ad5bb6dbfcf2819cdc8f2e0b77",
-      "bytes": 230792,
+      "sha256": "4d5970a5e45c335b91891e291a871544b84b8809a5923c050edd4848178e5b55",
+      "bytes": 452460,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 914,
-      "matchedBits": 893,
-      "matchRate": 0.977024,
-      "zScore": 28.8432,
-      "tris": 6109,
+      "geomBits": 1233,
+      "matchedBits": 1112,
+      "matchRate": 0.901865,
+      "zScore": 28.2223,
+      "tris": 8560,
       "quantTransforms": [
         {
           "s": [
-            0.004,
-            0.004,
-            0.004
+            0.0078125,
+            0.0078125,
+            0.0078125
           ],
           "t": [
             0,
@@ -18307,23 +18295,23 @@
     {
       "path": "models/heroes/civic-jeonbuk-office.glb",
       "watermarkId": "models/heroes/civic-jeonbuk-office.glb",
-      "sha256": "6965d20e5305a394f8212cabe3d6c3a381cbe02f972d2c2ef2b70d84e2c6ecfc",
-      "bytes": 345252,
+      "sha256": "648655753321d343a0046176fe19108c1609f2a949fad1619b6562c063ab77c6",
+      "bytes": 520204,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1568,
-      "matchedBits": 1551,
-      "matchRate": 0.989158,
-      "zScore": 38.7394,
-      "tris": 9216,
+      "geomBits": 1653,
+      "matchedBits": 1613,
+      "matchRate": 0.975802,
+      "zScore": 38.6894,
+      "tris": 10546,
       "quantTransforms": [
         {
           "s": [
-            0.004,
-            0.004,
-            0.004
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,
@@ -24404,23 +24392,23 @@
     {
       "path": "models/heroes/ferry-wando-coastal.glb",
       "watermarkId": "models/heroes/ferry-wando-coastal.glb",
-      "sha256": "18ed5af69ceceaee5f48d47819411e73e3c02afffc44f683981d6a62485377a1",
-      "bytes": 237812,
+      "sha256": "93cb731e245f489da0ed3093df8f0fdd15ece8d367cc61bf0e663c9359c9a1aa",
+      "bytes": 394480,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1027,
-      "matchedBits": 980,
-      "matchRate": 0.954236,
-      "zScore": 29.1136,
-      "tris": 6454,
+      "geomBits": 1282,
+      "matchedBits": 1204,
+      "matchRate": 0.939158,
+      "zScore": 31.4481,
+      "tris": 7838,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
@@ -38040,40 +38028,28 @@
     {
       "path": "models/heroes/hospital-kangwon-univ.glb",
       "watermarkId": "models/heroes/hospital-kangwon-univ.glb",
-      "sha256": "170944709bbb2cb02579690e4f564ce0cb948281642cf17f3cc1031566d6fca5",
-      "bytes": 385884,
+      "sha256": "c0c9d50524e314260eda8e6107b63bc86cd6fb3cbe4544679fa9ddc541109a9c",
+      "bytes": 560976,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1791,
-      "matchedBits": 1784,
-      "matchRate": 0.996092,
-      "zScore": 41.9894,
-      "tris": 9960,
+      "geomBits": 2266,
+      "matchedBits": 2233,
+      "matchRate": 0.985437,
+      "zScore": 46.216,
+      "tris": 11796,
       "quantTransforms": [
         {
           "s": [
-            0.002648209333674466,
-            0.002648209333674466,
-            0.002648209333674466
+            0.0078125,
+            0.0078125,
+            0.0078125
           ],
           "t": [
-            30.715002059936523,
-            14.750000476837158,
-            68.65387439727783
-          ]
-        },
-        {
-          "s": [
-            0.0026337837253931104,
-            0.0026337837253931104,
-            0.0026337837253931104
-          ],
-          "t": [
-            1.9766654968261719,
-            16.82499921321869,
-            68.64119148254395
+            0,
+            0,
+            0
           ]
         }
       ]
