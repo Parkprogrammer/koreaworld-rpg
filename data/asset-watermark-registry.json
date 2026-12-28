@@ -17930,23 +17930,23 @@
     {
       "path": "models/heroes/civic-jeonbuk-office.glb",
       "watermarkId": "models/heroes/civic-jeonbuk-office.glb",
-      "sha256": "6965d20e5305a394f8212cabe3d6c3a381cbe02f972d2c2ef2b70d84e2c6ecfc",
-      "bytes": 345252,
+      "sha256": "648655753321d343a0046176fe19108c1609f2a949fad1619b6562c063ab77c6",
+      "bytes": 520204,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1568,
-      "matchedBits": 1551,
-      "matchRate": 0.989158,
-      "zScore": 38.7394,
-      "tris": 9216,
+      "geomBits": 1653,
+      "matchedBits": 1613,
+      "matchRate": 0.975802,
+      "zScore": 38.6894,
+      "tris": 10546,
       "quantTransforms": [
         {
           "s": [
-            0.004,
-            0.004,
-            0.004
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,
