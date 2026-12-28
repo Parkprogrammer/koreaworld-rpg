@@ -46,3 +46,15 @@ export function marketDate(first, now = gameNow()) {
   }
   return null;
 }
+
+// A suggested leg can start days after the next market. Keep its dates
+// together when the player opens the details from that recommendation.
+export function deliveryDates(route, leg, collected, now = gameNow()) {
+  if (leg) return [leg.pickupDate, leg.deliveryDate];
+  const [from, to] = route.stops;
+  // Saves track the checkpoint, not a historical pickup timestamp.
+  if (collected) return [null, marketDate(to[4], now)];
+  const pickup = marketDate(from[4], now);
+  // An ISO date parses at midnight UTC, on the same Korean calendar day.
+  return [pickup, marketDate(to[4], Date.parse(pickup))];
+}

@@ -290,7 +290,7 @@ export async function connect(ctx) {
         (loading || note('')).textContent = t('여행을 불러오지 못했어요','Could not load journeys');
       }
     }
-    function detail(key,r,data,back,routes) {
+    function detail(key,r,data,back,routes,leg) {
       reset();
       action('‹ '+(key==='outings' ? outingsTitle : sections.get(key)[en?1:0]),back);
       el('strong',en?r.en:r.name,'font-size:17px',body);
@@ -320,19 +320,20 @@ export async function connect(ctx) {
         paint();
         action(t('연결 코스 추천','Plan onward'),()=>plan(key,r,routes));
       }
+      const same = pass.active?.route.id===r.id;
+      const dates = cargo && data.deliveryDates(r,leg,same && pass.active.index>0);
       r.stops.forEach((s,i)=>{
         const prefix = cargo ? (i?t('배송','Deliver'):t('수령','Collect')) : (i+1)+'.';
         const row = note(prefix+'  '+s[en?1:0]+(i?'  +'+lengths[i].toFixed(1)+' km':''));
-        if (pass.active?.route.id===r.id && i<pass.active.index) row.prepend('✓ ');
+        if (same && i<pass.active.index) row.prepend('✓ ');
         if (cargo) {
-          const date = data.marketDate(s[4]);
+          const date = dates[i];
           const time = el('time',date,'display:block;font-variant-numeric:tabular-nums;color:#a2edc8',row);
-          time.dateTime = date;
+          if (date) time.dateTime = date;
         }
       });
       note(t('구간 직선거리 합계','Straight-line total')+'  '+lengths.reduce((a,b)=>a+b,0).toFixed(1)+' km');
       note(en?r.source.split(' / ').at(-1):r.source);
-      const same = pass.active?.route.id===r.id;
       const start = same?t('이어가기','Resume'):ctx.saved.passTrip?t('진행 중인 여행을 바꾸고 출발','Replace current journey'):t('지도에 표시하고 출발','Start on map');
       action(start,()=>{
         if (pass.active?.route.id===r.id) pass.point(true);
