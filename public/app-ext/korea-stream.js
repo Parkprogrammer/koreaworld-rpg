@@ -77,6 +77,65 @@ export function regionalSourceSweep(project, dem, vectors, macros, empty) {
   };
 }
 
+// Clip a road centreline to the interior of a building in world metres.
+// On a measured footprint only the central disk counts, as before. A
+// short crossing between two samples must not depend on where a road
+// was split. A tangent or a shared wall is not an interior crossing.
+export function crossesFootprint(b, ax, az, bx, bz, coreOnly, contains) {
+  const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
+  if (!len2) return false;
+  let lo = 0, hi = 1;
+  if (coreOnly) {
+    const x = b.cx - ax, z = b.cz - az;
+    const center = (x * dx + z * dz) / len2;
+    const left = Math.min(36, b.a * .2) - (x * dz - z * dx) ** 2 / len2;
+    if (left <= 0) return false;
+    const radius = Math.sqrt(left / len2);
+    lo = Math.max(lo, center - radius);
+    hi = Math.min(hi, center + radius);
+    if (hi <= lo) return false;
+  }
+  const p = b.pts;
+  const tolerance = Math.sqrt(len2) * 1e-7;
+  let walls, cuts;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+    const x = p[j] - ax, z = p[j + 1] - az;
+    const u = p[i] - ax, v = p[i + 1] - az;
+    let a = dx * z - dz * x, c = dx * v - dz * u;
+    if (Math.abs(a) <= tolerance) a = 0;
+    if (Math.abs(c) <= tolerance) c = 0;
+    if (a * c > 0) continue;
+    if (a === c) {
+      const t = (x * dx + z * dz) / len2, s = (u * dx + v * dz) / len2;
+      if (t > lo && t < hi) (cuts ??= [lo, hi]).push(t);
+      if (s > lo && s < hi) (cuts ??= [lo, hi]).push(s);
+      (walls ??= []).push(Math.min(t, s), Math.max(t, s));
+    } else {
+      const t = (x * v - z * u) / (c - a);
+      if (t <= lo + 1e-10 || t >= hi - 1e-10) continue;
+      // A crossing strictly inside an edge has interior on one side.
+      // At a vertex both adjoining edges may instead turn away.
+      if (a && c) return true;
+      (cuts ??= [lo, hi]).push(t);
+    }
+  }
+  if (!cuts && !walls) {
+    const t = (lo + hi) / 2;
+    return contains(ax + dx * t, az + dz * t, p);
+  }
+  cuts ??= [lo, hi];
+  cuts.sort((a, b) => a - b);
+  intervals: for (let i = 1; i < cuts.length; i++) {
+    if (cuts[i] - cuts[i - 1] < 1e-10) continue;
+    const t = (cuts[i - 1] + cuts[i]) / 2;
+    if (walls) for (let k = 0; k < walls.length; k += 2) {
+      if (t >= walls[k] && t <= walls[k + 1]) continue intervals;
+    }
+    if (contains(ax + dx * t, az + dz * t, p)) return true;
+  }
+  return false;
+}
+
 // Compare the actual rings. Adjacent homes can share the same rounded
 // centre, and the centre of an L-shaped wing may be in the yard next door.
 // The signed width of the intersection varies linearly between consecutive
@@ -2540,16 +2599,14 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       }
     }
     const hitsRoad = (b, maxCls, coreOnly) => {
-      const r2Max = Mn(36, b.a * .2);
       for (let gx = Mf(b.x0 / 28), x1 = Mf(Mx(b.x0, b.x1) / 28); gx <= x1; gx++)
         for (let gz = Mf(b.z0 / 28), z1 = Mf(Mx(b.z0, b.z1) / 28); gz <= z1; gz++)
           for (const [ax, az, bx, bz, rc] of rGrid.get(rgK(gx, gz)) || []) {
             if (rc > maxCls || Mx(ax, bx) < b.x0 || Mn(ax, bx) > b.x1 || Mx(az, bz) < b.z0 || Mn(az, bz) > b.z1) continue;
-            const st = Mx(1, Mc(Mh(bx - ax, bz - az) / 2));
-            for (let s = 0; s <= st; s++) {
-              const qx = ax + (bx - ax) * s / st, qz = az + (bz - az) * s / st;
-              if (qx >= b.x0 && qx <= b.x1 && qz >= b.z0 && qz <= b.z1 && (!coreOnly || (qx - b.cx) ** 2 + (qz - b.cz) ** 2 <= r2Max) && pip(qx, qz, b.pts)) return 1;
-            }
+            // Each segment is indexed in every cell of its bounds. Test
+            // it only in the first cell shared with this footprint.
+            if (gx !== Mf(Mx(b.x0, Mn(ax, bx)) / 28) || gz !== Mf(Mx(b.z0, Mn(az, bz)) / 28)) continue;
+            if (crossesFootprint(b, ax, az, bx, bz, coreOnly, pip)) return 1;
           }
       return 0;
     };
