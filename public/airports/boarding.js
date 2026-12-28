@@ -141,6 +141,9 @@ export function boarding(field,stands,ready,detach,time=clock) {
     const [d,k]=local(t,oldX,oldZ), [nx,nz]=local(t,p.x,p.z);
     if(Math.abs(d-t.door)>17 || k<elbow-cabinLength || k>26) {clear();return;}
     if(!arrival && run && time.now()>=run.at*1000) {
+      // This frame's requested step has not passed collision yet. Freeze
+      // the last accepted position before deciding who made the flight.
+      p.x=oldX;p.z=oldZ;
       if(cabin(st)) {
         const stand=inside, booking=run;
         const manual=pilot?.ready && pilot.crew===st.airCrew && pilot;
