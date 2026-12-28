@@ -40,16 +40,28 @@ export function underSapgyoDeck(pts) {
 // side, including whole tiles across the boundary. Only a long move can
 // separate the old and new views enough to justify dropping warm sources.
 export function regionalSourceSweep(project, dem, vectors, macros, empty) {
-  let x, z, due = Infinity, follow = false;
+  let x, z, due = Infinity, follow = false, remote;
   return (pos, loaded, now) => {
     if (x === undefined) { x = pos.x; z = pos.z; return; }
     if (Math.abs(pos.x - x) > 48000 || Math.abs(pos.z - z) > 48000) {
       x = pos.x; z = pos.z;
       due = now + 3000;
       follow = true;
+      remote = null;
       return;
     }
     if (now < due) return;
+    // A pinned arrival may outlast both sweeps. Keep one key per distant
+    // cluster, never the chunk or its buffers. Recheck only those keys
+    // until one leaves, then rebuild protection from the current view.
+    if (remote) {
+      if (remote.every(key => loaded.has(key))) {
+        due = now + 3000;
+        return;
+      }
+      remote = null;
+      follow = true;
+    }
     // An old download can finish after a teleport. Sweep once more after
     // the request timeout, without installing a timer or visiting every frame.
     due = follow ? now + 20000 : Infinity;
@@ -57,10 +69,14 @@ export function regionalSourceSweep(project, dem, vectors, macros, empty) {
     const centers = [[pos.x, pos.z]];
     // A remote view can be pinned while its destination loads. Protect
     // every still-loaded cluster, even if it is not the current camera.
-    for (const chunk of loaded.values()) {
+    for (const [key, chunk] of loaded) {
       const cx = chunk.tx * 500 + 250, cz = chunk.tz * 500 + 250;
-      if (!centers.some(([a,b]) => Math.abs(cx - a) < 4000 && Math.abs(cz - b) < 4000)) centers.push([cx, cz]);
+      if (centers.some(([a,b]) => Math.abs(cx - a) < 4000 && Math.abs(cz - b) < 4000)) continue;
+      centers.push([cx, cz]);
+      if (due === Infinity && (Math.abs(cx - pos.x) > 24000 || Math.abs(cz - pos.z) > 24000))
+        (remote ??= []).push(key);
     }
+    if (remote) due = now + 3000;
     const bounds = centers.map(([a,b]) => [
       a - 24000, b - 24000, a + 24000, b + 24000
     ]);
@@ -2793,6 +2809,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
 
   return {
     readyP, enableNorth, disableNorth, scenery, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
+    get hasCoverTile() { return hasCover; },
     macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, searchShops, setTileMasked,
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); hills?.light(hex); north?.relief?.light(hex); },
     buildTerrain, dressTile, lotOf, buildChunk, roofCaps, shopFronts, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
