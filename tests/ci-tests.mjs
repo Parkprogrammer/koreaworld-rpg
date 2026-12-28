@@ -142,6 +142,12 @@ for (const file of ['public/nationsim/tiles/nsim_h8.bin', 'public/nationsim/tile
 // A shared world file or a single source document can invalidate the baked result.
 for (const [file, checks] of [
   ['public/data/social/korea-social.json', ['nationsim-tiles']],
+  ['public/journey/rail-data.js', ['city-discovery', 'rail-atlas']],
+  ['public/metro/rail-hubs.js', ['rail-travel', 'rail-journey-exits', 'city-discovery', 'rail-atlas']],
+  ['scripts/lib/rail-services.mjs', ['rail-travel']],
+  ['scripts/lib/rail-services-regional.mjs', ['rail-travel']],
+  ['scripts/lib/rail-stations-regional.mjs', ['rail-travel']],
+  ['research/nationsim/data/regional_rail.json', ['rail-travel']],
   ['public/data/korea-atlas.json', ['bespoke-terraces', 'nationsim-tiles']],
   ['public/data/world-static.json', ['leveled-landmarks', 'nationsim-tiles']],
   ['scripts/regional-landmarks/bespoke/sangju-okdong-seowon.json', ['bespoke-terraces']],

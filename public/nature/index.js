@@ -186,6 +186,7 @@ export function createNature({ THREE, atlas, line }, scene) {
   const waterfalls = createNear(() => import('./mainland-falls.js'), m => m.createMainlandFalls(env, scene));
   const cliffs = FALLS.map(f => env.xz(...f.lip));
   let country = false; // villages, farmyards, canals, hills, harbours and roadsides outside Seoul, public/countryside: more modules for the shared mesh
+  let retryCountry;
   function nearby(P, light) {
     boats.tick(seaFarms.here, P.x, P.z, light, pool.U.uNatGlow.value);
     icemen.tick(lakeIce.stats.on && lakeIce.stats.most >= 13, P.x, P.z, light);
@@ -246,7 +247,9 @@ export function createNature({ THREE, atlas, line }, scene) {
       country = true;
       import('../countryside/index.js').then(c =>
         c.loadCountry(env, t => { if (!dead) mods.push(t); }, e => stats.failed.push(String(e)), visit.signal, farmland),
-      () => { country = false; });
+      () => { country = false; }).then(retry => { if (!dead) retryCountry = retry; });
+    } else if (retryCountry) {
+      retryCountry(P.x, P.z);
     }
     if (jobs.length) trimJobs(jobs, P.x, P.z);
     wait.begin();
