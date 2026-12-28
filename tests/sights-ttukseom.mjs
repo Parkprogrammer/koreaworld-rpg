@@ -46,9 +46,14 @@ const run = (x, steer, o = {}) => { const r = S.rider(x), ev = []; let v = 0, ai
 }
 { // The music fountain replaces the schematic paving. Its matching central openings and all five steps remain passable.
   const { strip } = await import('../public/nature/index.js'), { createSolids } = await import('../public/traffic-ext/moving-solids.js');
-  const { decodeTerrainTile } = await import('../src/chunk-format.js'), { sampleTri, ChunkCollider } = await import('../src/streamer.js');
-  const tile = decodeTerrainTile(Uint8Array.from(fs.readFileSync(new URL('../public/chunks/height_8_4.bin', import.meta.url))).buffer, true);
-  const H = (x, z) => sampleTri(tile.heights, tile.n, tile.n, tile.x0, tile.z0, tile.cell, x, z, tile.cover);
+  const { decodeSurfaceTile, ChunkCollider } = await import('../src/streamer.js');
+  const { surface } = await import('../scripts/lib/han-meter.mjs');
+  const tile = decodeSurfaceTile(fs.readFileSync(new URL('../public/chunks/height_8_4.bin', import.meta.url)));
+  const H = (x, z) => surface(tile, x, z);
+  assert.ok(tile.fine.size > 0);
+  for (let z = 4067; z <= 4106; z++) for (let x = 8074; x <= 8113; x++) {
+    if (Math.hypot(x - 8093.72, z - 4086.65) <= 19) assert.equal(H(x, z), 12.92, 'flush at ' + x + ',' + z);
+  }
   const D2 = JSON.parse(fs.readFileSync(new URL('../public/data/nature/han-park.json', import.meta.url)));
   const square = D2.plazas.find(p => D2.parks[p[0]][0] === '뚝섬')[4];
   assert.ok(square.some(o => o[0] === 'R' && o[4] > 4200), 'retain the riverside stage');

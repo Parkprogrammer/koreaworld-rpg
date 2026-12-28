@@ -34,9 +34,9 @@ The local renderer requests the courtyard material with the site survey within 2
 
 ## 저사양에서 확인하기 / Checking the low setting
 
-뚝섬에서는 분수와 다섯 구간 계단이 함께 보이는지 살펴보세요. 평탄한 구간에서만 같은 재질의 턱과 흰 선을 이어 그립니다. 저사양은 작은 분사판과 조명 기둥의 단면을 단순하게 하고 계단 줄눈 간격을 넓힙니다. 반포 달빛광장에서는 뒤쪽 경사로를 따라 일곱 번째 단의 끝까지 걸어 보세요. 물빛광장에서는 낮은 단에서 위를 봤을 때 수로 양옆 벽이 땅까지 이어져야 합니다.
+뚝섬에서는 분수와 다섯 구간 계단이 함께 보이는지 살펴보세요. 분수 바닥은 중심에서 읽은 높이 12.92 m에 맞추고 바깥은 기존 1 m 지형으로 완만하게 연결합니다. 수평 반경 19 m와 진입 경사는 추정치입니다. 계단이 꺾이는 곳과 통로를 제외하고 높이 오차가 2.1 cm 이내인 구간에서만 턱과 흰 선을 이어 그립니다. 저사양은 작은 분사판과 조명 기둥의 단면을 단순하게 하고 계단 줄눈은 중앙 통로에 남깁니다. 반포 달빛광장에서는 뒤쪽 경사로를 따라 일곱 번째 단의 끝까지 걸어 보세요. 물빛광장에서는 낮은 단에서 위를 봤을 때 수로 양옆 벽이 땅까지 이어져야 합니다.
 
-At Ttukseom the fountain jets, star and spirals should share the phone budget with all five flights of steps. Only straight runs of the same grade share an edge. On low settings, small lights, nozzle covers and joints use fewer faces. Walk across the seventh tier onto the rear slope at Banpo. Look up from the lower treads at Mulbit to check that neither channel wall leaves a gap above the ground.
+At Ttukseom the fountain jets, star and spirals should share the phone budget with all five flights of steps. The 19 m pad and approach grade are estimates based on the 12.92 m centre height on the 1 m grid. Risers and white edges share a span only within a straight run where interpolation stays within 2.1 cm of the sampled heights. Each bend and the central path keep separate ends. On low settings, small lights, nozzle covers and joints use fewer faces. Walk across the seventh tier onto the rear slope at Banpo. Look up from the lower treads at Mulbit to check that neither channel wall leaves a gap above the ground.
 
 ## 재현 / Reproduction
 

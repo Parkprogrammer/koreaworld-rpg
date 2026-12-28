@@ -429,20 +429,31 @@ function* terrace(s, env, out) {
   for (let i = 0; i < P.length - 1; i++) {
     const [a, b] = P[i], [u, v] = P[i + 1], lane = i === west.length;
     const sections = lane ? 1 : Math.ceil((u - a) / 4.8), h = lane ? .24 : .14, l = lane ? .135 : .085;
+    const px = t => a + (u - a) * t / sections, pz = (t, f) => b + (v - b) * t / sections + f * d;
+    const rows = Array.from({ length: sections + 1 }, (_, t) => [0, .5, 1].map(f => H(px(t), pz(t, f))));
+    // A centimetre change at a survey post should not split a whole riser.
+    // Interpolate the deck and its joints together. Never span a bend or a path.
+    function fits(start, end) {
+      for (let j = start + 1; j < end; j++) for (let k = 0; k < 3; k++) {
+        const h = rows[start][k] + (rows[end][k] - rows[start][k]) * (j - start) / (end - start);
+        if (abs(h - rows[j][k]) > .021) return false;
+      }
+      return true;
+    }
     const p = (t, f, e) => {
-      const m = t / sections, px = a + (u - a) * m, pz = b + (v - b) * m + f * d;
-      return [px, H(px, pz) + e, pz];
+      const j = min(sections - 1, Math.floor(t)), k = f < .5 ? 0 : 1;
+      const level = r => r[k] + (r[k + 1] - r[k]) * (2 * f - k);
+      return [px(t), level(rows[j]) * (j + 1 - t) + level(rows[j + 1]) * (t - j) + e, pz(t, f)];
     };
-    // Join risers and white edges only where both treads and both stripes keep
-    // the same grade. Never span a survey bend, a terrace tip or the footpath.
-    const rows = Array.from({ length: sections + 1 }, (_, t) => [0, .466, .5, .966, 1].map(f => p(t, f, 0)[1]));
     const band = (S, j, t, f, e, g, k, col) => S.quad(p(j, g, k), p(t, g, k), p(t, f, e), p(j, f, e), col);
     for (let start = 0, t = 1; t <= sections; t++) {
-      const rise = rows[t][0] - rows[t - 1][0];
-      if (t < sections && rows[t].every((v, r) => abs(v - rows[t - 1][r] - rise) < 1e-7 && abs(rows[t + 1][r] - v - rise) < 1e-7)) continue;
-      band(F, start, t, 0, .01, 0, h, PAVE);
+      if (t < sections && fits(start, t + 1)) continue;
+      for (let j = start + 1; j < t; j++) for (let k = 0; k < 3; k++) {
+        rows[j][k] = rows[start][k] + (rows[t][k] - rows[start][k]) * (j - start) / (t - start);
+      }
+      band(F, start, t, 0, -.055, 0, h, PAVE);
       band(F, start, t, .5, h, .5, l, STEEL);
-      band(F, start, t, 1, l, 1, .02, STEEL);
+      band(F, start, t, 1, l, 1, -.055, STEEL);
       for (const [f, e] of [[.5, h], [1, l]]) band(N, start, t, f - .034, e + .012, f, e + .012, lane ? ZINC : WHITE);
       // Phones use longer slabs between the same grade changes.
       const span = env.low ? t - start : 1;
@@ -450,7 +461,7 @@ function* terrace(s, env, out) {
         const tone = tint(stone, lane ? .9 : .956 + .08 * hash(i, j, s.i));
         band(F, j, j + span, 0, h, .5, h, tone);
         band(F, j, j + span, .5, l, 1, l, tint(tone, 1.04));
-        for (const [f, e] of [[.5, h], [1, l]]) band(N, j, j + .011, f - .5, e + .006, f, e + .006, PAVE);
+        if (!env.low || lane) for (const [f, e] of [[.5, h], [1, l]]) band(N, j, j + .011, f - .5, e + .006, f, e + .006, PAVE);
       }
       start = t;
     }
@@ -458,7 +469,7 @@ function* terrace(s, env, out) {
     const ends = lane ? [0, 1] : i === 0 ? [0] : i === P.length - 2 ? [sections] : [];
     for (const t of ends) {
       for (const [f, e] of [[0, h], [.5, l]]) {
-        const side = [p(t, f, .01), p(t, f, e), p(t, f + .5, e), p(t, f + .5, .01)];
+        const side = [p(t, f, -.055), p(t, f, e), p(t, f + .5, e), p(t, f + .5, -.055)];
         F.quad(...(t ? side : side.reverse()), PAVE);
       }
     }

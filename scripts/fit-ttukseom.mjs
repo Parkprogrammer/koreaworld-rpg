@@ -10,9 +10,10 @@
 //      eased over 17 m (ESTIMATE, the median of the ground at the foot of the wall).
 //   4. The bank under Cheongdam Bridge beside the J-Bug: land there was read as low as 2.8 m, below the river surface of the game (3.55), so that water
 //      stood round a bridge pier. Land in that box is lifted to BANK, river stays river.
-//   5. Music Fountain and riverside steps (OSM 174866928, 940882258, 1218550062..66, ODbL). The DEM goes down to 4.2 m in
+//   5. Music Fountain and riverside steps (OSM 174866928, 940882258, 1218550062..66, ODbL). The old DEM goes down to 4.2 m in
 //      the fountain and runs uphill towards the river. The plaza level and grade are ESTIMATES between the path to the north
 //      and the lawns downstream of the last step. Keep the approach outside the plaza, water and all tile seams unchanged.
+//      With the 1 m bank, retain the centre height and grade the deck and its approach on that layer alone.
 //   The same input gives the same files; a second run changes nothing.
 // Usage: node scripts/fit-ttukseom.mjs [--check] [--root DIR]   (--root: a copy of the repository tree to write to)
 import fs from 'node:fs';
@@ -20,6 +21,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { decodeTerrainTile, encodeTerrainTile } from '../src/chunk-format.js';
 import { decodeChunk } from '../src/chunk-decode.js';
+import { editBank } from './lib/han-meter.mjs';
 import { hideBuildings } from './lib/hide-buildings.mjs';
 import { isHiddenFootprint } from './lib/carriageway-buildings.mjs';
 
@@ -29,6 +31,41 @@ export const WALL = [[7443.1, 3799.2], [7464.7, 3806.1], [7463.7, 3810.3], [7453
 export const inside = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const seg = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z); };
 export const away = (x, z, P) => inside(x, z, P) ? 0 : Math.min(...P.map((p, i) => seg(x, z, p, P[(i + 1) % P.length])));
+
+// Grade the flush deck from the surveyed centre. Retain every dry / wet bit.
+// The apron eases into the slope over 4 m. The outer 14 cm of adjustment
+// blends into untouched bank posts to avoid a crease in the grass.
+function levelFountain(tile) {
+  const { min, max, round, hypot, abs, sign } = Math;
+  const centre = 1292; // 12.92 m at the jet ring, centimetres
+  let outside = false;
+  const updates = [];
+  for (const [key, patch] of tile.fine) {
+    const i = round(key / 2048), x0 = i * 50, z0 = (key - i * 2048) * 50;
+    for (let k = 0; k < 2601; k++) {
+      const x = x0 + k % 51, z = z0 + Math.floor(k / 51);
+      const r = hypot(x - 8093.72, z - 4086.65);
+      if (r >= 80) continue;
+      const d = max(0, r - 19);
+      const gap = patch[k] - centre;
+      const allowed = 8 * (d < 4 ? d * d / 8 : d - 2);
+      const over = abs(gap) - allowed;
+      const blend = min(14, allowed);
+      if (over <= -blend || !gap) continue;
+      const delta = over >= blend ? over : (over + blend) ** 2 / (4 * blend);
+      const fixed = patch[k] - sign(gap) * round(delta);
+      if (fixed === patch[k]) continue;
+      if (r > 78 || min(fixed, patch[k]) < 400) throw Error('Fountain approach exceeds the terrace');
+      if (over > .5) outside = true;
+      updates.push([patch, k, fixed]);
+    }
+  }
+  // Like the pool apron, blend once from the survey. Once the deck is flat and
+  // the approaches stay within the rise limit, the next run is read-only.
+  if (!outside) return 0;
+  for (const [patch, k, y] of updates) patch[k] = y;
+  return updates.length;
+}
 
 function main() {
   const at = process.argv.indexOf('--root'), ROOT = at > 0 ? path.resolve(process.argv[at + 1]) : path.resolve(import.meta.dirname, '..'), CHECK = process.argv.includes('--check'), DIR = path.join(ROOT, 'public/chunks');
@@ -50,6 +87,13 @@ function main() {
   for (const t of tiles) for (let j = 0; j < t.d.n; j++) for (let i = 0; i < t.d.n; i++) { const x = t.d.x0 + i * t.d.cell, z = t.d.z0 + j * t.d.cell, q = j * t.d.n + i; if (x < PIT[0] || z < PIT[1] || x > PIT[2] || z > PIT[3] || t.d.cover[q] === 3 || t.d.heights[q] >= BANK - .04) continue; t.d.heights[q] = BANK; t.n++; }
   // Interior posts only, no halo copies. Blend into fixed outside posts, not into the result of the previous run.
   for (const t of tiles) if (t.tx === 8 && t.tz === 4) {
+    if (t.d.fine?.size) {
+      if (t.n) throw Error('Rebuild the original pool yard before the Ttukseom riverbank survey');
+      const bank = editBank(fs.readFileSync(t.f));
+      t.n = levelFountain(bank.tile);
+      if (t.n) t.output = bank.encode();
+      continue;
+    }
     const { x0, z0, cell, n, heights, cover } = t.d;
     for (let z = 4050; z <= 4180; z += cell) {
       const q = x => (z - z0) / cell * n + (x - x0) / cell;
@@ -71,7 +115,8 @@ function main() {
   const dirty = tiles.filter(t => t.n);
   console.log(`[fit-ttukseom] tiles ${dirty.length} (${dirty.map(t => t.tx + ',' + t.tz + ': ' + t.n).join(' ')}), boxes to hide ${targets.length}`);
   if (CHECK) process.exit(dirty.length || targets.length ? 1 : 0);
-  for (const t of dirty) fs.writeFileSync(t.f, Buffer.from(encodeTerrainTile({ tx: t.tx, tz: t.tz, cell: t.d.cell, n: t.d.n, halo: t.d.halo, heights: t.d.heights, cover: t.d.cover })));
+  for (const t of dirty) if (!t.output && t.d.fine?.size) throw Error('Rebuild coarse terrain first: ' + t.f);
+  for (const t of dirty) fs.writeFileSync(t.f, t.output || new Uint8Array(encodeTerrainTile(t.d)));
   if (targets.length) hideBuildings({ ROOT, manifest, manTxt, chunks, targets, tag: 'fit-ttukseom' });
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) main();
