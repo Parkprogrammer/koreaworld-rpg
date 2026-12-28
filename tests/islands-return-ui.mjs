@@ -75,6 +75,25 @@ button('배편으로 돌아가기')();
 assert.ok(has('배편으로 돌아가기') === false);
 unmodified();
 
+// The 17:00 boat leaves 30 minutes on Udo. One minute later the
+// next sailing arrives as the last return boat leaves. The calculator
+// must agree with the departure board even when refreshed in place.
+pos = piers.seong;
+time = 17 * 60;
+show({ from: 'seong', to: 'udo' });
+button('당일치기 계산')();
+assert.ok(has('최대 체류 시간 30 분'));
+assert.ok(has('부족한 시간 30 분'));
+time++;
+button('위치와 시간 새로고침')();
+assert.ok(has('다음 날 이후 도착'));
+assert.ok(has('도착 후 오늘 안에 출발지로 돌아갈 연결편이 없어요.'));
+assert.ok(!has('오늘 복귀할 수 있는 마지막 출발'));
+assert.ok(!has('최대 체류 시간'));
+button('배편으로 돌아가기')();
+assert.ok(has('오늘 안에 돌아오는 배가 없을 수 있어요.'));
+unmodified();
+
 // In the island interior the panel offers walking navigation rather
 // than granting a boarding or a stamp.
 time = 360;
