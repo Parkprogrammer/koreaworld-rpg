@@ -1012,7 +1012,7 @@ function terrainBounds(x0, z0, x1, z1, cell) {
   return { x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad };
 }
 
-function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false, signsOnly = false) {
+function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false, signsOnly = false, trade) {
   const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
   if (o1 <= o0 + 2) return null;
   let o = o0; const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, dc = (q, b) => Mr((b - 250 + q / 64) * 10) * .1;
@@ -1067,7 +1067,10 @@ function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false, sign
   const ns = o < o1 ? u8[o++] : 0, signs = [];
   for (let k = 0; k < ns && o + 6 <= o1; k++) {
     const sx = dc(dv.getUint16(o, true), cx0), sz = dc(dv.getUint16(o + 2, true), cz0), ct = u8[o + 4], ln = u8[o + 5]; o += 6;
-    if (o + ln <= o1) signs.push([sx, sz, 0, ct, TD.decode(u8.subarray(o, o += ln))]);
+    if (o + ln > o1) break;
+    if (!trade || ct === trade.shop || ct === trade.alternate)
+      signs.push([sx, sz, 0, ct, TD.decode(u8.subarray(o, o + ln))]);
+    o += ln;
   }
   return { blds, signs };
 }
@@ -1447,7 +1450,25 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
 
   // Same 500 m cell and trade codes as the sign painter. The existing
   // building and overflow caches share requests with streaming and NPCs.
-  async function searchShops(tx, tz) {
+  function searchShops(tx, tz, cachedTrade) {
+    // Extra rural categories can inspect surrounding cells only in packs
+    // already loaded by the game. Do not queue cold buildings or overflow
+    // tiles, or keep a second sign cache. Skip unrelated UTF-8 strings.
+    if (!cachedTrade) return loadShopSigns(tx, tz);
+    if (north?.owns(tx, tz)) return [];
+    const key = (tx >> 5) + '_' + (tz >> 5);
+    const pack = buildingFiles.peek(key);
+    if (!pack) return [];
+    const slot = decodeBuildingSlot(pack, tx, tz, false, undefined, false, true, cachedTrade);
+    if (!slot) return [];
+    const extra = shopFiles.peek(key)?.[((tz & 31) << 5) | (tx & 31)];
+    appendShopSigns(extra, tx, tz, (x, z, code, name) => {
+      if (code === cachedTrade.shop || code === cachedTrade.alternate)
+        slot.signs.push([x, z, 0, code, name]);
+    });
+    return krSigns(slot.signs);
+  }
+  async function loadShopSigns(tx, tz) {
     await readyP;
     if (north?.owns(tx, tz)) return [];
     if (!atlas && !await loadAtlas()) return null;

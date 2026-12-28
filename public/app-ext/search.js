@@ -148,7 +148,13 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const sub = (i, score) => i.sub && score >= 1e6 && score < 2e6 ? score + 9e5 : score;
   // 30차: 근처 가게, 병원, 공원(번들 밖 search-near.js). 글자를 넣었을 때만 받는다
   const near = createNear({ manifest, pos, assetUrl, fetchJson: fj, streamer });
-  const nearReady = q => q && q.trim() ? near.ensure(q).then(r => (op && draw(), r)) : Promise.resolve([]);
+  const nearReady = q => q && q.trim() ? near.ensure(q) : Promise.resolve([]);
+  function nearbyInput(q, id) {
+    if (!q) return near.cancel();
+    near.ensure(q).then(rows => {
+      if (op && rid === id && !guide && rows === near.rows) draw();
+    });
+  }
   const northOf = i => (i.north ??= isNorthKorea(...ll(i[3], i[4])));
   let nature = [], pending, timer;
   function natureFor(q, signal) {
@@ -163,6 +169,13 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     pending = null;
     nature = [];
   };
+  function cancelSearch() {
+    ++rid;
+    clearTimeout(nt);
+    resetNature();
+    near.cancel();
+    nom = [];
+  }
   const find = (q, c = tab, extra = nature) => {
     q = fold(q);
     const trail = arrivalRows(q, c);
@@ -173,7 +186,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const scan = list => { for (const i of list) {
       if (c !== 'a' && i[2] !== c) continue;
       const d = dist(i), base = !q || accepts(i) ? sub(i, rankSearchMatch(i, q, d, latin ? enOf(i) : '')) : null;
-      if (base == null && !opt.cat) continue;
+      if (base == null && (!opt.cat || (opt.cat.signOnly && i[2] !== 'b'))) continue;
       opt.north = northOf(i);
       const score = q ? nearScore(i, base, d, opt) : base;
       if (score != null) matches.push({ row: i, score });
@@ -286,13 +299,13 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     // timetable immediately, even if the new request fails.
     const previous = typing ? undefined : guide?.retryBase ?? guide;
     leaveRegion();
-    clearTimeout(nt);
+    cancelSearch();
     pendingTrails = null;
-    ++rid;
     ai = 0;
     ls.scrollTop = 0;
     if (action === 'close') {
       guide = null;
+      nearbyInput(inp.value.trim(), rid);
       draw();
       inp.focus();
       return;
@@ -334,11 +347,13 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!typing) ls.querySelector?.('[data-region^="district:"],[data-region^="access:"],[data-region=menu],[data-region=mountain],[data-region=retry]')?.focus({ preventScroll: true });
   }
   async function tour(action) {
+    cancelSearch();
     pendingTrails = null;
     ai=0;
     ls.scrollTop=0;
     if(action==='close') {
       guide=null;
+      nearbyInput(inp.value.trim(), rid);
       draw();
       ls.querySelector?.('[data-tour=open]')?.focus();
       return;
@@ -369,13 +384,16 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     pendingTrails = null;
     ai = 0; nom = []; clearTimeout(nt);
     const q = inp.value.trim(), id = ++rid;
+    resetNature();
     // A complete airport itinerary lives locally. Cancel any pending
     // previous lookup and avoid sending the itinerary to a geocoder.
     const trail = arrivalRows(q, tab);
-    if (trail) return draw(q, trail);
+    if (trail) {
+      near.cancel();
+      return draw(q, trail);
+    }
     map.destinations?.(q);
-    resetNature();
-    nearReady(q);
+    nearbyInput(q, id);
     if (q.length >= 2 && !parseExternalMapInput(q)) timer = setTimeout(async () => {
       pending = new AbortController();
       const hits = await natureFor(q, pending.signal);
@@ -391,7 +409,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   };
   let opener;
   const set = (on, q, select) => {
-    if (!on) { resetNature(); ++rid; clearTimeout(nt); }
+    if (!on) cancelSearch();
     if (on && !op) opener = doc.activeElement;
     pendingTrails = null;
     disposeTrails?.();
