@@ -74,4 +74,20 @@ assert.ok(coll.push(point.clone(), .35, point.y));
 assert.ok(!coll.push(point.clone(), .35, rail.low - .6));
 lm.dispose();
 assert.ok(guards.every(g => !coll.extra.includes(g)));
+
+// The ground: level lawn, level pond and square, no cropland and no pond made of settling tanks
+{
+  const { execFileSync } = await import('node:child_process');
+  const { readFileSync } = await import('node:fs');
+  const { decodeTerrainTile } = await import('../src/chunk-format.js');
+  const { FOUNTAIN, POND, TANKS } = await import('../public/nature/seoulsup.js');
+  for (const s of ['fit-seoul-forest', 'drop-seoul-forest-path']) execFileSync(process.execPath, [`scripts/${s}.mjs`, '--check']);
+  const raw = readFileSync('public/chunks/height_5_2.bin'), t = decodeTerrainTile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+  const cover = (x, z) => t.cover[Math.round((z - t.z0) / t.cell) * t.n + Math.round((x - t.x0) / t.cell)];
+  const lawn = [], wide = (x, z, r) => { const L = []; for (let a = -r; a <= r; a += 2) for (let b = -r; b <= r; b += 2) L.push(heightAt(x + a, z + b)); return Math.max(...L) - Math.min(...L); };
+  for (let x = 5400; x <= 5470; x += 5) for (let z = 2350; z <= 2415; z += 5) { lawn.push(heightAt(x, z)); assert.equal(cover(x, z), 32, 'family lawn at ' + [x, z]); }
+  assert.ok(Math.max(...lawn) - Math.min(...lawn) < 1, 'the family lawn is level');
+  for (const { x, z } of [FOUNTAIN, POND]) assert.ok(wide(x, z, 6) < .15, 'level at ' + [x, z]);
+  for (const [x, z] of TANKS) assert.notEqual(cover(x, z), 3, 'a settling tank is no lake');
+}
 console.log('[PASS] Seoul Forest bridges, approaches, paths and guards');

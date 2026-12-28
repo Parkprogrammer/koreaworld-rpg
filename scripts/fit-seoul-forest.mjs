@@ -27,6 +27,8 @@ const json = p => JSON.parse(fs.readFileSync(path.join(PUB, p), 'utf8'));
 const { origin: O } = json('chunks/manifest.json'), SAT = json('../data/seoul-forest-canopy.json');
 export const POND = { x: 5562.3, z: 2468.1, yaw: -.326, a: 26.4, b: 3.95 }, SQUARE = [[5618.8, 2467.5], [5610.4, 2491.4], [5632.1, 2499], [5640.5, 2475]];
 export const TANKS = [[5203.8, 2586.7, 17.2], [5238.6, 2603.7, 17.2], [5187.5, 2686.1, 14.8], [5219, 2701.3, 14.8]];
+// the family lawn: grass all over, also where feet have worn it
+const LAWN = [[5469.7, 2430.5], [5492.2, 2370.1], [5480.3, 2359.6], [5466.3, 2353], [5445.7, 2338.1], [5400.7, 2332.8], [5395.4, 2340.6], [5392.6, 2355.5], [5381.7, 2366.1], [5387.6, 2389.8], [5398.5, 2408.1], [5412.9, 2429.9]];
 // resting places with benches and racks by the lake: nothing sown there
 const REST = [[5274, 2509, 21], [5305, 2463, 25]];
 // ground that is laid anew: the lawn with its surroundings up to the fountain square, and the yard of the tanks
@@ -62,7 +64,7 @@ for (const [x, z] of pts) {
   if (TANKS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 6)) c = 0;
   else if (!inPark(x, z) || KEEP.has(was) || was > 15 && was < 32) continue;
   else if (inRing(SQUARE, x, z) || edge(SQUARE, x, z) < 4 || onPond(x, z)) c = 6;
-  else if (REST.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) c = 32;
+  else if (inRing(LAWN, x, z) || REST.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) c = 32;
   else { const v = ndvi(x, z); if (tree(x, z) && v >= (was === 1 ? OPEN : WOOD)) c = 1; else if (v >= OPEN && tree(x, z)) c = 2; else if (v >= GRASS) c = 32; else if (was) c = v < .3 ? 0 : 32; }
   if (c !== was) { C.set(k, c); const n = was + '>' + c; count[n] = (count[n] || 0) + 1; }
 }
