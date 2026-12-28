@@ -33,14 +33,12 @@ function polyBB(P, ax = 1, az = 0) {
 // Local map generators invoke the worker synchronously after initialization.
 // Browser workers fetch survey geometry only when the first Han tile arrives.
 let survey;
-const loadSurvey=async()=>survey??=await import(/* @vite-ignore */ new URL('./survey-surface.js', import.meta.url));
 // Node map tools need synchronous decoding. Keep the browser module graph
 // free of top-level await and fetch the survey only when the tile needs it.
 if (!import.meta.env?.PROD && globalThis.process?.getBuiltinModule && import.meta.url.startsWith('file:')) {
   survey = process.getBuiltinModule('node:module').createRequire(import.meta.url)('./survey-surface.js');
 }
-const precise=(x,z,local)=>survey?.has(activeTiles,x,z,local);
-const surveyed=(x,z)=>precise(x,z,1);
+const surveyed=(x,z)=>survey?.has(activeTiles,x,z,1);
 function sampleT(t, x, z, cov, cl) {
   let fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, nx = t.n || t.nx, nz = t.n || t.nz;
   if (cov) { fx = round(fx); fz = round(fz); return fx < 0 || fz < 0 || fx >= nx || fz >= nz ? null : t.cover[fz * nx + fx]; }
@@ -1013,7 +1011,7 @@ self.onmessage = async ({ data: m }) => {
     if (m.roofParts || tx === x && tz === z) m.structures = await import(/* @vite-ignore */ new URL('./station-spans.js', import.meta.url));
     const buffers=[m.demBuf, ...(m.extraDemBufs || [])].filter(Boolean);
     const maskHan=I.hanBridges?.some(b=>overlaps(tx*500+250,tz*500+250,370,b.x0,b.z0,b.x1b,b.z1b));
-    if(!survey && (maskHan || buffers.some(b=>b.byteLength>33091)))await loadSurvey();
+    if(!survey && (maskHan || buffers.some(b=>b.byteLength>33091)))survey=await import(/* @vite-ignore */ new URL('./survey-surface.js', import.meta.url));
     activeTiles=buffers.map(b=>survey?survey.tile(b,decodeBaseTile):decodeBaseTile(b,1));
     activeTiles.low = m.low;
     const [res, tr] = buildChunkMesh(m,maskHan);
