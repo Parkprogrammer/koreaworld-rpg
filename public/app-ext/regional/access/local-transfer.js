@@ -1,6 +1,6 @@
 import { directory, findLocal } from './local-search.js';
 import { read } from '../lookup.js';
-import { collectTile, visitChanges } from './local-rides.js';
+import { visitChanges } from './local-rides.js';
 import { planTiles } from './local-cells.js';
 import { copyStop, separation } from './plan.js';
 
@@ -62,15 +62,8 @@ export async function findTransfer(a, b, c, context) {
   const { signal } = context;
   const grid = await read(directory, signal, 24576);
   signal.throwIfAborted();
-  const first = { ...planTiles(grid, start, via), selected: [] };
-  const next = { ...planTiles(grid, via, end), routes: new Map(), selected: [] };
-  // Shared tiles supply both legs without keeping decoded tiles alive.
-  first.consume = (region, key, tile) => {
-    const i = next.files.findIndex(f => f.region === region && f.key === key);
-    if (i < 0) return;
-    collectTile(next.routes, region, tile, via, end, key);
-    next.files.splice(i, 1);
-  };
+  const next = { ...planTiles(grid, via, end), routes: new Map(), selected: [], end };
+  const first = { ...planTiles(grid, start, via), selected: [], next };
   const left = await findLocal(start, via, context, first);
   signal.throwIfAborted();
   if (!left.rides.length) return { pairs, partial: left.partial };
