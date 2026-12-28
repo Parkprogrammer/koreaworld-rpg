@@ -12,6 +12,20 @@ const graph = JSON.parse(read(data.direct));
 const boards = data.pages.flatMap(([, hash]) => JSON.parse(read(hash)));
 const place = ([name, x, z]) => [name, '', 'p', x, z];
 
+test('a late origin tied on walking can win on span at the exact radius', () => {
+  const places = Array.from({ length: 8 }, (_, i) => ['West ' + i, -30000, 0, 1]);
+  places.push(['East', 30000, 0, 1], ['Outside', 30001, 0, 1],
+    ['Change', 50000, 0, 1], ['Arrival', 100000, 0, 0]);
+  const links = Array(10).fill(btoa(String.fromCharCode(11)));
+  links.push(btoa(String.fromCharCode(12)), '');
+  const search = () => transfers({ places, pages: [] }, { v: 1, links, pages: [] },
+    ['Start', '', 'p', 0, 0], place(places[11]));
+  assert.deepEqual(search().map(p => p.from), [8, 0, 1, 2, 3, 4, 5, 6]);
+  // Direct service excludes only that origin, even at a shared interchange.
+  links[0] = btoa(String.fromCharCode(11, 1));
+  assert.deepEqual(search().map(p => p.from), [8, 1, 2, 3, 4, 5, 6, 7]);
+});
+
 test('one-change results match actual directed boards without loops or direct alternatives', t => {
   const edges = boards.map(rows => new Set(rows.flatMap(row => row[4].map(call => call[0]))));
   const distance = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2]);
@@ -143,6 +157,9 @@ test('corrupt link pages cannot alias a different route or loop infinitely', () 
   }
   const a = place(data.places[0]);
   assert.throws(() => pairs(data, { ...graph, pages: [] }, a, a));
+  const pages = graph.pages.slice();
+  pages[0] = [pages[0][0], 'stale'];
+  assert.throws(() => transfers(data, { ...graph, pages }, a, a), /Stale coach links/);
 });
 
 test('inserting a ride keeps endpoints, original order and the stop cap', () => {

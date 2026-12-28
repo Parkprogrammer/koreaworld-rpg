@@ -27,7 +27,13 @@ const compare = (a, b) => a.total - b.total || a.start - b.start || a.from - b.f
 function checkGraph(data, graph) {
   const { places, pages } = data;
   if (graph.v !== 1 || !Array.isArray(graph.links) || graph.links.length !== places.length ||
-      JSON.stringify(graph.pages) !== JSON.stringify(pages)) throw Error('Stale coach links');
+      !Array.isArray(graph.pages) || graph.pages.length !== pages.length) throw Error('Stale coach links');
+  // Compare the directory as stored, without allocating two JSON strings per search.
+  for (let i = 0; i < pages.length; i++) {
+    const page = graph.pages[i], expected = pages[i];
+    if (!Array.isArray(page) || page.length !== 2 || expected.length !== 2 ||
+        page[0] !== expected[0] || page[1] !== expected[1]) throw Error('Stale coach links');
+  }
 }
 
 export function pairs(data, graph, origin, destination) {
@@ -45,40 +51,60 @@ export function transfers(data, graph, origin, destination) {
   checkGraph(data, graph);
   const { places } = data;
   const a = copyStop(origin), b = copyStop(destination);
-  const result = [], onward = new Map();
+  const result = [], starts = [], ends = [], onward = [];
   const chord = (p, q) => Math.hypot(p[1] - q[1], p[2] - q[2]);
-  function nearby(via) {
-    if (onward.has(via)) return onward.get(via);
-    const targets = [];
-    visitLinks(graph.links[via], via, places.length, to => {
-      const p = places[to], end = Math.hypot(p[1] - b[3], p[2] - b[4]);
-      if (end <= RADIUS) targets.push({ to, end, second: chord(places[via], p) });
-    });
-    onward.set(via, targets);
-    return targets;
+  function distance(p, pin) {
+    const dx = p[1] - pin[3], dz = p[2] - pin[4];
+    if (Math.abs(dx) > RADIUS || Math.abs(dz) > RADIUS) return Infinity;
+    return Math.hypot(dx, dz);
   }
+  // Bound endpoint distance work by the terminal count, independent of how
+  // many incoming services share the same stop. No index outlives a search.
+  for (let id = 0; id < places.length; id++) {
+    const p = places[id], end = distance(p, b);
+    if (end <= RADIUS) ends[id] = end;
+    if (!p[3]) continue;
+    const start = distance(p, a);
+    if (start <= RADIUS) starts.push({ from: id, start });
+  }
+  if (!starts.length || !ends.length) return result;
+  // A later departure cannot beat the eighth walk once its first walk alone
+  // is longer. Keep ties because the span and terminal IDs may break them.
+  starts.sort((x, y) => x.start - y.start);
+  const direct = new Uint16Array(places.length), connections = [];
   const rank = (x, y) => x.total - y.total || x.span - y.span || compare(x, y) || x.via - y.via;
-  places.forEach((p, from) => {
-    if (!p[3]) return;
-    const start = Math.hypot(p[1] - a[3], p[2] - a[4]);
-    if (start > RADIUS) return;
-    const direct = new Set();
-    visitLinks(graph.links[from], from, places.length, id => direct.add(id));
-    for (const via of direct) {
-      if (!places[via][3]) continue;
-      const first = chord(p, places[via]);
-      for (const { to, end, second } of nearby(via)) {
-        if (to === from || direct.has(to)) continue;
-        const total = start + end;
+  for (const { from, start } of starts) {
+    if (result.length === LIMIT && start > result[LIMIT - 1].total) break;
+    // The origin ID plus one marks only this departure's direct links.
+    // Reuse the scratch space even when two origins share an interchange.
+    connections.length = 0;
+    visitLinks(graph.links[from], from, places.length, id => {
+      direct[id] = from + 1;
+      if (places[id][3]) connections.push(id);
+    });
+    for (const via of connections) {
+      let targets = onward[via];
+      if (!targets) {
+        targets = onward[via] = [];
+        visitLinks(graph.links[via], via, places.length, to => {
+          if (ends[to] !== undefined) targets.push(to);
+        });
+      }
+      if (!targets.length) continue;
+      for (const to of targets) {
+        if (to === from || direct[to] === from + 1) continue;
+        const end = ends[to], total = start + end;
         if (result.length === LIMIT && total > result[LIMIT - 1].total) continue;
-        const route = { from, via, to, start, end, total, span: first + second };
-        const i = result.findIndex(other => rank(route, other) < 0);
-        if (i < 0) result.push(route);
-        else result.splice(i, 0, route);
-        if (result.length > LIMIT) result.pop();
+        const span = chord(places[from], places[via]) + chord(places[via], places[to]);
+        const route = { from, via, to, start, end, total, span };
+        let i = result.length;
+        while (i && rank(route, result[i - 1]) < 0) i--;
+        if (i === LIMIT) continue;
+        for (let j = Math.min(result.length, LIMIT - 1); j > i; j--) result[j] = result[j - 1];
+        result[i] = route;
       }
     }
-  });
+  }
   return result;
 }
 
