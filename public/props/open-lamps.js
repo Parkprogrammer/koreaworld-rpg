@@ -37,6 +37,7 @@ import { make as makeGrounds } from './apt-grounds.js';
 import { make as makeLots } from './apt-lots.js';
 import { nearLantern } from './block-yards.js';
 import { boxesRound, waitForPlaygrounds } from '../grounds/playgrounds/real.js';
+import { mappedPoints } from '../grounds/points/real.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, run } = L;
   const { max: Mmax, min: Mmin, floor: Mfloor, hypot: Mhypot, atan2: Matan2, abs: Mabs, cos: Mcos, sin: Msin, PI } = Math;
@@ -112,7 +113,7 @@ export function make(L) {
   //   record placeSteps.last = { plaza: n, path: n, lamps: [{ x, z, k }], clumps: [{ x, z, cells }] }
   // ex = [[x, z, r]] (station, lot, rest area circles), parks = small park rings, mk = apt-lots circles [{ x, z, r }]
   // lit(x, z, d): within d m of a line another layer lights (river-parks.js paths, promenades.js river, sea front and beach lines)
-  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null, O = null, garden = null, yardExclusions = [] }) {
+  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null, O = null, garden = null, yardExclusions = [], mapped = null }) {
     const out = [], rec = { plaza: 0, path: 0, vil: 0, park: 0, lamps: [], clumps: [] };
     placeSteps.last = rec;
     if (!cover) return out;
@@ -206,7 +207,7 @@ export function make(L) {
       if (pavementLevel(x,z) != null) return false;
       const hx = x + ax * arm, hz = z + az * arm;
       // [BLDG-B] none by the palace lanterns either (block-yards.js nearLantern)
-      if (!free(x, z, 0.3) || inB(hx, hz) || !clear(x, z) || nearLantern(x, z)) return false;
+      if (!free(x, z, 0.3) || inB(hx, hz) || !clear(x, z) || nearLantern(x, z) || mapped?.('lamp', x, z)) return false; // mapped: a lamp of the map stands near
       if (yardExclusions.some(p => pip(x, z, p) || pip(hx, hz, p))) return false;
       const g = H(x, z), yaw = Matan2(ax, az);
       out.push({ x, y: g + ht / 2, z, yaw, s: [w, ht, w], col: POLE, k });
@@ -361,7 +362,7 @@ export function make(L) {
         if (!litF) litP ||= Promise.all([get('./river-parks.json'), get('../traffic-ext/bike-paths.json'), get('./seafronts.json'), get('./promenades.json'), get('./park-walks.json'), get('./garden-walks.json')]).then(a => { gardenF = gardenOf(a.slice(4)); litF = litOf(a); });
         while (!ex || !parks || !litF || rails === undefined) yield 'wait';
         yield* waitForPlaygrounds(ctx); // mapped playgrounds are left out like small parks
-        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks: parks.concat(boxesRound((ctx.tx + 0.5) * 500, (ctx.tz + 0.5) * 500, 450)), mk, lit: litF, rails, O: o.manifest?.origin, garden: gardenF, yardExclusions: o.streamer?.yardExclusions });
+        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks: parks.concat(boxesRound((ctx.tx + 0.5) * 500, (ctx.tz + 0.5) * 500, 450)), mk, lit: litF, rails, O: o.manifest?.origin, garden: gardenF, yardExclusions: o.streamer?.yardExclusions, mapped: yield* mappedPoints(ctx) });
       },
       write: (it, i, m) => { m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); m.setColorAt(i, C.setRGB(...it.col)); },
       onRebuild: placed => { lit = placed.filter(it => it.lh); dirty = true; },
