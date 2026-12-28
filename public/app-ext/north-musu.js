@@ -595,8 +595,10 @@ function faceAndHair(k,id){
       k.face(fold,chin,edge,null,pleat);
       const y=s<0?1.259:1.244;
       const tip=[s*.067,y,.179],ridge=[s*.046,y+.024,.194];
-      k.face(chin,[s*.004,1.307,.172],ridge,tip,scarf);
-      k.face(ridge,[s*.004,1.307,.172],[s*.023,y-.007,.179],null,pleat);
+      const tie=[s*.004,1.307,.172];
+      k.face(chin,tie,ridge,null,scarf);
+      k.face(chin,ridge,tip,null,scarf);
+      k.face(ridge,tie,[s*.023,y-.007,.179],null,pleat);
     }
     rings(k,[[0,1.297,.158,.008,.009],[.004,1.317,.164,.032,.026,scarf],
       [-.004,1.337,.16,.026,.019,pleat],[0,1.345,.156,.01,.011,scarf]],7);
