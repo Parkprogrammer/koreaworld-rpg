@@ -42,7 +42,7 @@ export function clockOf(game, now = gameNow()) {
   const { key } = kstDate(t);
   if (cached.key !== key) Object.assign(cached, { key, chuseok: toChuseok(t) });
   return {
-    ...koreanTime(t),
+    ...koreanTime(t), key, time: t,
     rest: isRestDay(t),
     festival: lunarPhase(t) === 2,
     school: isSchoolDay(t),
