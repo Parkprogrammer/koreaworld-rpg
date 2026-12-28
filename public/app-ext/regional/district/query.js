@@ -79,6 +79,18 @@ export function serviceAreas(index, query, romanize) {
   }
 }
 
+// A query may begin with the province, city or ward. Only the converter
+// knows which sounds survive its spelling rules. Custom dictionaries
+// without that guarantee must still compare the full name.
+function possibleStart(area, locality, leading) {
+  for (let i = 0; i < area.length;) {
+    if (locality.startsWith(leading(area[i]))) return true;
+    i = area.indexOf(' ', i) + 1;
+    if (!i) break;
+  }
+  return area.startsWith('전남광주') && locality.startsWith(leading('광'));
+}
+
 function resolveArea(index, words, romanize, kind, cache = new Map()) {
   const exact = index.areas.indexOf(words.join(' '));
   if (exact > 0) {
@@ -89,6 +101,7 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
   const locality = words.join('').replaceAll('-', '');
   const latin = /^[a-z]+$/.test(locality);
   if (latin && !romanize) return;
+  const leading = latin && typeof romanize.leadingSounds === 'function' && romanize.leadingSounds;
   // Romanize administrative units separately so the last consonant never
   // shifts across a boundary. Cache only within this one query.
   const spell = name => {
@@ -109,6 +122,7 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
     // including the two separate aliases of 전남광주. Reject unrelated
     // districts before allocating their city, ward and province variants.
     if (!latin && !area.includes(locality[0])) continue;
+    if (leading && !possibleStart(area, locality, leading)) continue;
     const [region, city, ward] = area.split(' '), province = parents.get(region);
     if (province === undefined) continue;
     const aliases = regionNames(region, city || '');
