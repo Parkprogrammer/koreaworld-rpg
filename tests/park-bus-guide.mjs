@@ -1,3 +1,4 @@
+import { savedKey,setGameDay } from '../public/lib/game-day.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -75,5 +76,33 @@ test('Invalid metadata or unsafe labels never render',async()=>{
     const values = structuredClone(sample);
     invalid(values);
     assert.throws(()=>checkPack(values,121,sample.area));
+  }
+});
+
+test('open on the game service day including holidays and keep manual filters',async t=>{
+  const previous = globalThis.__game;
+  const saved = savedKey();
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-24T12:00:00+09:00'));
+  try {
+    globalThis.__game = {};
+    setGameDay(null,true);
+    const open = async()=> (await session().select('open')).parkBus.day;
+    assert.equal(await open(),1);
+    setGameDay('2026-12-25',true);
+    const holiday = session();
+    assert.equal((await holiday.select('open')).parkBus.day,4,'Christmas falls on a Friday');
+    assert.equal((await holiday.select('day1')).parkBus.day,1);
+    assert.equal((await holiday.select('back')).parkBus.day,1);
+    setGameDay('2026-12-26',true);
+    assert.equal(await open(),2);
+    globalThis.__game.weekday = 0;
+    assert.equal(await open(),4);
+    globalThis.__game = {online:{hour:12}};
+    assert.equal(await open(),1);
+  } finally {
+    if (previous === undefined) delete globalThis.__game;
+    else globalThis.__game = previous;
+    t.mock.restoreAll();
+    setGameDay(saved,true);
   }
 });

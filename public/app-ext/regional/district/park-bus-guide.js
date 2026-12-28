@@ -1,3 +1,4 @@
+import { tableWeekday } from '../../../lib/kr-holidays.js';
 import { read } from '../lookup.js';
 import { parkBuses } from './park-bus-index.js';
 import { checkPack, change, PAGE, parkList, parkTrips } from './park-bus-core.js';
@@ -80,7 +81,7 @@ export async function parkBusGuide(action,options,fetchPack=read) {
     const url = parkBuses[id];
     const pack = url ? checkPack(await fetchPack(url,signal,55000),id,area) : null;
     signal.throwIfAborted();
-    const weekday = globalThis.__game?.weekday ?? new Date(Date.now()+32400000).getUTCDay();
+    const weekday = globalThis.__game?.weekday ?? tableWeekday();
     state = {source:previous,pack,area,pos:{x:pos.x,z:pos.z},day:weekday===0?4:weekday===6?2:1,
       back:0,strict:false,page:0,park:null,trip:0};
   } else {
