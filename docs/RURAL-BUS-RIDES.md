@@ -4,7 +4,7 @@
 
 Open Browse by district, then Rural bus routes. On weekdays, filter by traditional market and both directions in Nasan-myeon, Hampyeong County. Select the Mojeong village label. Bus 79 goes to Worya stop near the market. The opposite direction uses bus 57, verified independently. Both use estimated frequencies.
 
-The snapshot covers 1,894 distinct township and stop-label combinations across 261 townships in 43 districts. Of these, 962 are outside Gyeonggi, 500 are in eleven counties and 1,276 have service in both directions for the same destination on weekdays. Of 19,107 directional choices, 5,383 at 618 labels have neither estimated hours nor estimated frequency.
+The snapshot covers 1,894 distinct township and stop-label combinations across 261 townships in 43 districts. Of these, 962 are outside Gyeonggi, 500 are in eleven counties and 1,275 have service in both directions for the same destination on weekdays. Of 19,082 directional choices, 5,406 at 618 labels have neither estimated hours nor estimated frequency.
 
 ## Sources and limits / 자료와 한계
 
