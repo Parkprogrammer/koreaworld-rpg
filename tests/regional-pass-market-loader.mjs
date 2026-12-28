@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createMarketLoader } from '../public/journey/regional-pass/market-extra.js';
 import { indexMarkets } from '../public/journey/regional-pass/market-records.js';
+import { connect } from '../public/journey/regional-pass/index.js';
 
 const path = new URL('../public/data/regional-pass/market-circuits.json', import.meta.url);
 const fixture = JSON.parse(readFileSync(path));
@@ -36,6 +37,59 @@ assert.notEqual(a[0].stops[0][0], b[0].stops[0][0]);
 const saved = await load('delivery', { id: sample });
 assert.equal(saved[0].id, sample);
 assert.equal(reads, 2, 'completed responses must not keep a discarded catalogue alive');
+
+// Exercise the browser reader through boot restoration. Losing the second
+// stop would discard a parcel the player has already picked up.
+{
+  const checkpoint = { category: 'delivery', id: sample, index: 1 };
+  const state = { passTrip: checkpoint };
+  const map = { dest: null };
+  let writes = 0, requests = 0;
+  const ctx = { saved: state, map: () => map, toXZ: (lat, lon) => [lon, lat],
+    english: () => false, save: () => writes++ };
+  const original = globalThis.fetch, builtin = process.getBuiltinModule;
+  try {
+    process.getBuiltinModule = undefined;
+    for (const [status, data] of [
+      [200, { ...fixture, routes: fixture.routes.slice(1) }],
+      [206, fixture],
+      [200, fixture],
+    ]) {
+      globalThis.fetch = async url => {
+        requests++;
+        assert.equal(url.href, path.href);
+        return Response.json(data, { status });
+      };
+      const game = await connect(ctx);
+      assert.equal(writes, 0, 'failed or successful restore must not erase progress');
+      assert.deepEqual(state.passTrip, checkpoint);
+      if (data !== fixture || status === 206) {
+        assert.equal(game.active, null);
+        assert.equal(map.dest, null);
+      } else {
+        assert.equal(game.active.route.id, sample);
+        assert.equal(game.active.index, 1);
+        assert.equal(map.dest.label, fixture.routes[0][6][0]);
+        assert.equal(game.step(map.dest.x, map.dest.z), true);
+        assert.deepEqual(state.passStamps, [sample]);
+        assert.equal(writes, 1);
+      }
+      game.dispose();
+    }
+    assert.equal(requests, 3);
+
+    // A removed ID in a complete catalogue still clears the stale save.
+    state.passTrip = { ...checkpoint, id: 'cargo-extra-retired' };
+    const game = await connect(ctx);
+    assert.equal(game.active, null);
+    assert.equal(state.passTrip, undefined);
+    assert.equal(writes, 2);
+    game.dispose();
+  } finally {
+    process.getBuiltinModule = builtin;
+    globalThis.fetch = original;
+  }
+}
 
 let attempts = 0;
 const retry = createMarketLoader(async () => {

@@ -5,6 +5,8 @@ import { asJourney, indexMarkets } from './market-records.js';
 import { selectRows } from './market-rank.js';
 
 const source = new URL('../../data/regional-pass/market-circuits.json', import.meta.url);
+// The published 2026-11-09 SEMAS pack has no count in its header.
+const releasedRoutes = 125;
 
 async function readCatalogue(url, signal) {
   if (url.protocol === 'file:' && globalThis.process?.getBuiltinModule) {
@@ -12,7 +14,7 @@ async function readCatalogue(url, signal) {
     return JSON.parse(await fs.readFile(url, { encoding: 'utf8', signal }));
   }
   const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error('Market data HTTP ' + response.status);
+  if (!response.ok || response.status === 206) throw new Error('Market data HTTP ' + response.status);
   return response.json();
 }
 
@@ -50,6 +52,11 @@ export function createMarketLoader(read = readCatalogue) {
       throw error;
     }
     if (!catalogue || signal?.aborted) return [];
+    // An empty ID lookup clears the saved trip. A short catalogue cannot
+    // establish that a route was retired, so let restore retry instead.
+    if (id != null && catalogue.rows.length < releasedRoutes && !catalogue.byId.has(id)) {
+      throw new Error('Incomplete market catalogue');
+    }
     const now = typeof context.now === 'function' ? context.now() : context.now;
     const options = { ...context, done: context.done ?? context.saved?.passStamps };
     return selectRows(catalogue, options, marketCalendar(now)).map(asJourney);
