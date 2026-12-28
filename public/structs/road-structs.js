@@ -657,6 +657,10 @@ export function mk(I, b, h) {
   ]);
   f.pr=(key,P,wall,road,coll,b)=>{
     if(isTank(b)) return storageTank(b,wall,coll,ht);
+    // Seonyudo's former clear water reservoir is an open colonnade.
+    // The garden supplies the columns, paths and individual collision shapes.
+    if(key==='-14,5' && P.length===8 && b.k===3 && b.h===12 &&
+       near(P,-6798.9,2581.7) && near([P[4],P[5]],-6849.6,2586.4)) return true;
     if(key==='11,-13') {
       const site=aewoljeong(P,wall,road,coll,box);
       if(site)pavilion=site;
