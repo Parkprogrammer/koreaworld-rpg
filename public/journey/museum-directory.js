@@ -1,7 +1,7 @@
 import { element, button, select, openDirectory, navigation, tr } from './directory-controls.js';
 import { provinces, nearestProvince, provinceLoader, englishSite } from './heritage-directory-core.js';
-import { operators, facilities, amenities, operator, describe } from './museum-facilities.js';
-import { sources, themes, museumRows, findMuseums } from './museum-directory-core.js';
+import { sources, themes, museumRows, findMuseums, operators, facilities, amenities, operator,
+  describe } from './museum-directory-core.js';
 
 const size = 6;
 

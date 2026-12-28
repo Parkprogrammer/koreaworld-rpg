@@ -2,7 +2,7 @@
 // Neither province order nor name alone identifies a museum.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { facilities, operators, day, since, validFacts } from '../../public/journey/museum-facilities.js';
+import { facilities, operators, day, since, validFacts } from '../../public/journey/museum-directory-core.js';
 
 export function packFacts(stamp,kind,keys) {
   const owner = operators.findIndex(([name])=>name===kind);

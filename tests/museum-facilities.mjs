@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { museumDetails, packFacts } from '../scripts/journey/museum-details.mjs';
-import { amenities, describe, facilities, operator, operators } from '../public/journey/museum-facilities.js';
-import { museumRows, findMuseums, sources } from '../public/journey/museum-directory-core.js';
+import { amenities, describe, facilities, operator, operators, museumRows, findMuseums,
+  sources } from '../public/journey/museum-directory-core.js';
 
 const root = fileURLToPath(new URL('../',import.meta.url));
 const read = url=>JSON.parse(readFileSync(url,'utf8'));
