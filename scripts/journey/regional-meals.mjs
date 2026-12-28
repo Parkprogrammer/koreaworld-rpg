@@ -1,3 +1,5 @@
+import { inlandMeals } from './inland-meals.mjs';
+import { yeongnamMeals } from './yeongnam-meals.mjs';
 import { woodlandMeals } from './woodland-meals.mjs';
 import { shoreMeals } from './shore-meals.mjs';
 import { localMeals } from './local-meals.mjs';
@@ -72,6 +74,8 @@ export const meals = [
   ...woodlandMeals,
   ...shoreMeals,
   ...localMeals,
+  ...inlandMeals,
+  ...yeongnamMeals,
 ];
 
 // Reuse the directory's vetted coordinates without shipping a second catalogue

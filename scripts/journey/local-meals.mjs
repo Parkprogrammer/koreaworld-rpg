@@ -35,4 +35,10 @@ export const localMeals = [
   ['충북 청주시', '오창전통시장', '청주삼겹살', '삼겹살구이', 'grilled pork belly', '🥓'],
   // https://fsis.go.kr/front/contents/cmsView.do?cate_id=0205&cnts_id=32455&select_list_no=1
   ['전남 완도군', '완도남양시장', '완도전복', '전복죽', 'abalone porridge', '🥣'],
+  // https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=c5dec3ab-bf9a-4956-8624-602649b71a68
+  ['경기 양평군', '양평물맑은시장', '양평해장국', '해장국', 'Yangpyeong beef soup', '🍲'],
+  // https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=e1df9954-2c12-4e0d-b477-8e6139952061
+  ['경기 평택시', '안중시장', '평택부대찌개', '부대찌개', 'sausage and kimchi stew', '🍲'],
+  // https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=0d2847e4-16fc-45f9-8310-31bfd687ecf2
+  ['경기 포천시', '운천전통시장', '포천이동갈비', '이동갈비', 'Idong grilled ribs', '🥩'],
 ];
