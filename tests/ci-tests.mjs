@@ -50,21 +50,19 @@ assert.equal(plan(['scripts/ci-tests.mjs']).ui, false, 'a new mapping line needs
 assert.ok(['render', 'flight', 'ui'].every(k => plan(['.github/workflows/ci.yml'])[k]));
 const main = plan(['src/main.js']);
 assert.deepEqual(main, buildPlan(['src/main.js']), 'same selection as the default file reader');
-// The number of tests reading main.js grows with the suite. Its browser
-// jobs must be present whether those tests fit in build or need a runner.
-assert.deepEqual(splitChecks(main), ['render', 'flight', 'ui', ...splitChecks({ selected: main.selected })]);
+// The tests that read src/main.js grow as features land. Exercise the
+// 35-second boundary with default one-second checks, independent of that list.
 {
-  // Each unmeasured test costs one second. Exercise both sides of the
-  // 35-second limit independently of which files happen to import main.js.
-  const names = Array.from({ length: 36 }, (_, i) => 'quick-fixture-' + i + '.mjs');
-  for (const count of [35, 36]) {
-    const tests = names.slice(0, count);
-    const checks = { ...main, selected: new Map(tests.map(n => [n, 1])) };
-    const extra = count === 35 ? [] : ['tests-1'];
-    assert.deepEqual(splitChecks(checks), ['render', 'flight', 'ui', ...extra]);
-    assert.deepEqual(testsFor('build', checks), count === 35 ? tests : []);
-    if (extra.length) assert.deepEqual(testsFor('tests-1', checks).sort(), tests.sort());
-  }
+  const jobs = ['render', 'flight', 'ui'];
+  assert.deepEqual(splitChecks(main).filter(job => !job.startsWith('tests-')), jobs);
+  const selected = new Map(Array.from({ length: 35 }, (_, i) => ['quick-fixture-' + i + '.mjs', 1]));
+  const checks = { render: true, flight: true, ui: true, selected };
+  assert.deepEqual(splitChecks(checks), jobs, 'quick tests join the build up to 35 seconds');
+  assert.deepEqual(testsFor('build', checks), [...selected.keys()]);
+  selected.set('one-more.mjs', 1);
+  assert.deepEqual(splitChecks(checks), [...jobs, 'tests-1'], '36 seconds gets a separate runner');
+  assert.deepEqual(testsFor('build', checks), []);
+  assert.deepEqual(testsFor('tests-1', checks).sort(), [...selected.keys()].sort());
 }
 assert.deepEqual(splitChecks(plan(['src/traffic/index.js'])), ['tests-1']);
 const pick = (...names) => new Map(names.map(n => [n + '.mjs', 1]));
@@ -77,6 +75,19 @@ assert.deepEqual(splitChecks({ selected: pick('regional-beach-nights') }), ['tes
   assert.deepEqual(splitChecks(checks), ['tests-1']);
   assert.deepEqual(testsFor('build', checks).sort(), ['bake-temple-bell.mjs', 'temple-bell.mjs']);
   assert.deepEqual(testsFor('tests-1', checks), ['autopilot-drive.mjs']);
+}
+// The actual main.js selection also has build-only tests. They stay
+// on build and do not reduce the allowance for the movable tests.
+{
+  const fixed = pick('public-loading', 'public-module-minification', 'people-fallback');
+  const movable = Array.from({ length: 36 }, (_, i) => 'movable-' + i + '.mjs');
+  const selected = new Map([...fixed, ...movable.slice(0, 35).map(n => [n, 1])]);
+  assert.deepEqual(splitChecks({ selected }), []);
+  assert.deepEqual(testsFor('build', { selected }), [...selected.keys()]);
+  selected.set(movable[35], 1);
+  assert.deepEqual(splitChecks({ selected }), ['tests-1']);
+  assert.deepEqual(testsFor('build', { selected }), [...fixed.keys()]);
+  assert.deepEqual(testsFor('tests-1', { selected }).sort(), movable.sort());
 }
 // Every selected test runs in exactly one job, frame budgets stay on one runner, and only build has a dist.
 const everything = readdirSync('tests').filter(f => f.endsWith('.mjs') && !['asset-audit.mjs', 'perf-budget.mjs'].includes(f));
