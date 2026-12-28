@@ -43,6 +43,7 @@ export const KINDS = {
   coop: { ...KIND, near: coop, far: farCoop },
   ostrich: { ...KIND, ...OSTRICH, near: ostrich, far: farOstrich },
   ...Object.fromEntries(Object.entries({ ...SAFARI_MOVES, ...ZOO_MOVES }).map(([name, more]) => [name, beast(name, more)])),
+  runner: beast('dog', { drop: .23, stride: 1.15, speed: 2.4, cycle: 9, notice: 6, wag: 1, rise: 1, bend: .3 }), // a dog off its leash
 };
 export const KIND_NAMES = Object.keys(KINDS);
 export const kindIndex = name => KIND_NAMES.indexOf(name);
@@ -69,6 +70,8 @@ export const BREEDS = {
   cat: { kind: 'cat', size: [.95, 1.08], reach: .2, roam: 0 },
   ...SAFARI_BREEDS,
   ...ZOO_BREEDS,
+  parkDog: { kind: 'runner', size: [.88, 1.08], reach: .55, roam: 2.4 },
+  lapDog: { kind: 'runner', size: [.5, .6], reach: .3, roam: 1.7 },
 };
 
 /** Shoulder or back height of a breed at size 1, for tests and spacing */

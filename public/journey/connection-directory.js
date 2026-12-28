@@ -1,3 +1,4 @@
+import { tableWeekday } from '../lib/kr-holidays.js';
 import { areas } from './connection-index.js';
 import { categories, tourCategories, connections, filterConnections, hubTypes, nearestArea, serviceDay, targets, version } from './connection-core.js';
 import { element, button, select, checkbox, openDirectory, navigation, tr } from './directory-controls.js';
@@ -73,13 +74,17 @@ function renderArea(root,dialog,options,data,pinned,touring) {
   const category = select(form,[['',tr('모든 목적지')]]);
   const direction = select(form,[[0,tr('환승 지점에서 출발')],[1,tr('환승 지점으로 복귀')]]);
   const day = select(form,[[1,tr('평일')],[2,tr('토요일')],[4,tr('일요일과 공휴일')]]);
-  const initial = serviceDay(window.__game?.weekday ?? new Date(Date.now()+32400000).getUTCDay());
-  day.value = String(initial);
+  const currentDay = ()=>String(serviceDay(window.__game?.weekday ?? tableWeekday()));
+  day.value = currentDay();
   const both = checkbox(form,tr('왕복 노선만'));
   const exact = checkbox(form,tr('정류장 순서 추정 노선 제외'));
   if (touring) exact.checked = exact.defaultChecked = exact.disabled = true;
-  button(form,tr('검색 초기화'),()=>{ form.reset(); day.value=String(initial); reviseHubs(); });
+  button(form,tr('검색 초기화'),()=>{ form.reset(); day.value=currentDay(); reviseHubs(); });
   const nav = element('div',root,null,'md-bar');
+  if (data.library) {
+    category.remove();
+    exact.parentElement.remove();
+  }
   const prev = button(nav,tr('이전'),()=>{ page--; draw(); });
   const count = element('output',nav);
   count.setAttribute('aria-live','polite');
@@ -137,6 +142,25 @@ export function openBusDirectory(options,onward) {
   const view = openDirectory('connection-directory',title,'버스 노선 불러오는 중');
   if (!view) return;
   const {dialog,status,controller} = view;
+  if (!onward) {
+    const open = button(dialog,tr('공공도서관 가는 버스'),async()=>{
+      open.disabled = true;
+      try {
+        const {openLibraries} = await import('./library-bus-directory.js');
+        if (!dialog.open) return;
+        // Let the old view cancel its fetch and release the modal before
+        // mounting a second one, including immediate keyboard navigation.
+        dialog.addEventListener('close',()=>{
+          openLibraries(options,renderArea,openConnectionDirectory,display);
+        },{once:true});
+        dialog.close();
+      } catch {
+        open.disabled = false;
+        open.textContent = tr('도서관 노선 다시 불러오기');
+      }
+    });
+    open.dataset.libraries = '';
+  }
   dialog.style.overflowWrap = 'anywhere';
   const bar = element('div',dialog,null,'md-bar');
   let province, touring = false;
