@@ -423,24 +423,54 @@ export async function nameSearch(index, options, get = loadPage) {
     if (!target) return { rows: [], count: 0, partial: false };
     return lookup(index, { ...options, area: target.ids }, get);
   }
-  if (!query || !/[\s/]/.test(query)) return spelling(index, options, get);
+  if (!query) return spelling(index, options, get);
+  const { nameWindow: cursor } = options;
+  const separated = /[\s/]/.test(query);
+  const exact = separated && index.areas?.find(area => area && query.startsWith(area + ' '));
   let count = 0;
-  const exact = index.areas?.find(area => area && query.startsWith(area + ' '));
-  if (!exact && !query.includes('/') && !options.nameWindow?.scoped) {
+  if (!exact && !query.includes('/') && !cursor?.scoped && !cursor?.joinedName) {
     const full = await spelling(index, options, get);
-    if (full.rows.length || full.partial || options.nameWindow?.page) return full;
+    if (full.rows.length || full.partial || cursor?.page || cursor?.score !== undefined) return full;
     count = full.count;
   }
   signal.throwIfAborted();
-  // A full district label already delimits the name. Preserve its internal
-  // slashes when the user entered the two parts with just a space.
-  const suffix = exact && query.includes('/') && query.slice(exact.length).trim();
-  const target = areaPrefix(index, suffix && !suffix.startsWith('/') ? exact + '/' + suffix : query, romanize);
-  if (!target) return { rows: [], count, partial: false };
-  const nameWindow = { budget: MAX_PAGES - count, ...options.nameWindow };
-  const result = await spelling(index, { ...options, query: target.query, nameWindow, area: target.ids }, get);
-  if (result.next) result.next.scoped = true;
-  return { ...result, count: result.count + count };
+  if (separated && !cursor?.joinedName) {
+    // Preserve slashes inside a published name after a full district label.
+    const suffix = exact && query.includes('/') && query.slice(exact.length).trim();
+    const target = areaPrefix(index, suffix && !suffix.startsWith('/') ? exact + '/' + suffix : query, romanize);
+    if (target) {
+      const scoped = await search(target, 'scoped');
+      if (scoped.rows.length || scoped.partial || cursor?.scoped) return scoped;
+      count = scoped.count;
+    }
+  }
+  const joined = joinedLandmark(index, query);
+  if (joined) return search(joined, 'joinedName');
+  return { rows: [], count, partial: false };
+
+  async function search(target, flag) {
+    const nameWindow = { budget: MAX_PAGES - count, ...cursor };
+    const result = await spelling(index, { ...options, query: target.query, nameWindow, area: target.ids }, get);
+    if (result.next) result.next[flag] = true;
+    return { ...result, count: result.count + count };
+  }
+}
+
+// On a miss, allow 평창군봉평초교. Require a complete administrative
+// ending and at least two more characters. Prefer the longest district
+// (city plus ward). Never reinterpret a slash or a category selection.
+function joinedLandmark(index, text) {
+  if (!index.districts || !index.areas || text.length > 100 || text.includes('/')) return;
+  const name = text.normalize('NFC').trim();
+  for (let i = name.length - 2; i >= 2; i--) {
+    if (!'시군구'.includes(name[i - 1]) || /\s/.test(name[i])) continue;
+    const area = name.slice(0, i);
+    if (!/^[가-힣\s]+$/.test(area)) continue;
+    const suffix = name.slice(i), key = compact(suffix);
+    if (key.length < 2 || categories.has(key)) continue;
+    const target = areaPrefix(index, area + '/' + suffix);
+    if (target) return target;
+  }
 }
 
 // Rank each group relative to the original position. Only bookmarks
