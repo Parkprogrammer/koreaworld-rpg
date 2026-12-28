@@ -156,12 +156,14 @@ export function joinedKey(text) {
 export function joinedServices(index, query) {
   if (!index.districts || !index.areas || !query || query.length > 100) return;
   const text = query.normalize('NFC').trim();
-  if (!/^[가-힣]+$/.test(text)) return;
+  if (!/^[가-힣\s]+$/.test(text)) return;
   for (let i = text.length - 1; i >= 2; i--) {
-    if (!'시군구'.includes(text[i - 1])) continue;
-    const kind = categories.get(text.slice(i));
+    // Only the district/category boundary must be joined. A space
+    // there still belongs to serviceAreas, even for a literal library.
+    if (!'시군구'.includes(text[i - 1]) || /\s/.test(text[i])) continue;
+    const kind = categories.get(text.slice(i).replace(/\s+/g, ''));
     if (!kind || !index.nearby[kind]) continue;
-    const choices = resolveArea(index, [text.slice(0, i)], undefined, kind);
+    const choices = resolveArea(index, text.slice(0, i).split(/\s+/), undefined, kind);
     if (choices) return choices;
   }
 }
@@ -213,7 +215,15 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
   // shifts across a boundary. Share converted units across prefixes.
   const spell = name => {
     if (!latin) return name;
-    if (!cache.has(name)) cache.set(name, romanize(name).toLowerCase().replaceAll('-', ''));
+    if (!cache.has(name)) {
+      // A supplied dictionary can already use English administrative
+      // units, even with spaces removed. Match the query's unit spelling.
+      let key = romanize(name).toLowerCase().replace(/[ -]/g, '');
+      if (name.endsWith('군') && key.endsWith('county')) key = key.slice(0, -6) + 'gun';
+      if (name.endsWith('시') && key.endsWith('city')) key = key.slice(0, -4) + 'si';
+      if (name.endsWith('구') && key.endsWith('district')) key = key.slice(0, -8) + 'gu';
+      cache.set(name, key);
+    }
     return cache.get(name);
   };
   const choices = new Map();
