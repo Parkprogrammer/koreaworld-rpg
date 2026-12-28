@@ -1366,12 +1366,19 @@ export function createShelterWait(riders, opt = {}) {
       const keep = new Set();
       for (const [, s] of (shelters || []).map(s => [Math.hypot(s.x - ctx.px, s.z - ctx.pz), s]).filter(v => v[0] < WAIT_NEAR).sort((a, b) => a[0] - b[0]).slice(0, WAIT_SH)) {
         const k = Math.round(s.x) + ',' + Math.round(s.z); keep.add(k);
-        if (S.has(k)) continue;
+        // A late pavement tile can replace a pole with a shallow shelter
+        // at the same rounded location. Keep the queue and any open door.
+        const previous = S.get(k), roof = opt.seoul ? undefined : (s.k ?? 0);
+        if (previous && previous.roof === roof && previous.x === s.x && previous.z === s.z) continue;
         const tl = Math.hypot(s.tx, s.tz) || 1, ux = s.tx / tl, uz = s.tz / tl, nx = -uz, nz = ux, hk = hash(s.x, s.z);
         // stand spots: along the shelter (or around the pole, 2.3 m back along the road, 0.9 m toward it), on the pavement if one is
-        const base = s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, 0.3], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]].concat(opt.seoul ? [[-3.8, -0.6], [3.8, -0.6], [-1.6, -1.1], [1.6, -1.1]] : []); // Seoul: past the ends and toward the kerb when it fills
+        const base = s.k === 3 ? [[-1, -.25], [1, -.25], [0, -.25], [2.1, -.25]] : s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, -0.2], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]].concat(opt.seoul ? [[-3.8, -0.6], [3.8, -0.6], [-1.6, -1.1], [1.6, -1.1]] : []); // Seoul: past the ends and toward the kerb when it fills
         const slots = base.map(([u, v]) => { for (const dv of [0, 0.5, -0.5]) { const x = s.x + ux * u + nx * (v + dv), z = s.z + uz * u + nz * (v + dv); if (!ctx.ok || ctx.ok(x, z)) return [x, z]; } return [s.x + ux * u + nx * v, s.z + uz * u + nz * v]; });
-        S.set(k, { md: s.md, x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, bs: null, yaw: Math.atan2(-nx, -nz), bk: opt.seoul ? 1 : busRideK((opt.sido || sidoXZ)(s.x, s.z)) });
+        if (previous) {
+          Object.assign(previous, { roof, x: s.x, z: s.z, ux, uz, nx, nz, slots, yaw: Math.atan2(-nx, -nz) });
+          continue;
+        }
+        S.set(k, { roof, md: s.md, x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, bs: null, yaw: Math.atan2(-nx, -nz), bk: opt.seoul ? 1 : busRideK((opt.sido || sidoXZ)(s.x, s.z)) });
       }
       for (const [k, q] of S) if (!keep.has(k) && (ctx.unseen(q.x, q.z) || Math.hypot(q.x - ctx.px, q.z - ctx.pz) > 260)) { for (const a of q.line) release(a); q.line.length = 0; S.delete(k); }
       stats.shelters = keep.size;
@@ -1449,7 +1456,7 @@ export function createShelterWait(riders, opt = {}) {
         if (a._rd !== 10) continue;
         const [x0, z0] = q.slots[k++ % q.slots.length], h = Math.imul(a._wh ^ a._wh >>> 16, 0x45d9f3b) >>> 0, j = (h >>> 3) % 100 / 100, du = ((h >>> 10) % 31 - 15) / 100, dn = ((h >>> 15) % 21 - 10) / 100;
         const x = x0 + q.ux * du + q.nx * dn, z = z0 + q.uz * du + q.nz * dn, ok = !ctx.ok || ctx.ok(x, z);
-        if (a.st?.qk !== q || a.st.x !== (ok ? x : x0)) a.st = { x: ok ? x : x0, z: ok ? z : z0, y: a.y, yaw: q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j), s: 1, qk: q };
+        if (a.st?.qk !== q || a.st.x !== (ok ? x : x0) || a.st.z !== (ok ? z : z0)) a.st = { x: ok ? x : x0, z: ok ? z : z0, y: a.y, yaw: q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j), s: 1, qk: q };
         const door = atQ.get(q), y0 = q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j);
         a.st.yaw = door ? Math.atan2(door[0] - a.st.x, door[1] - a.st.z) : y0;
         a.wt = 60;

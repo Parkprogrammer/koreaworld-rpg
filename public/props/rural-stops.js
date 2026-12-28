@@ -247,7 +247,14 @@ export function make(L) {
         }
         return true;
       }
-      if (append(userData.xs, true) && append(userData.xsK)) append(userData.xsE || null);
+      const room = append(userData.xs, true) && append(userData.xsK);
+      // Publish only the real stops that made the instance budget. The
+      // estimated arterial poles have no scheduled boarding location.
+      userData.waitingStops = stops.map(s => ({
+        x: s.k === 3 ? s.cx : s.x, z: s.k === 3 ? s.cz : s.z,
+        tx: s.tx, tz: s.tz, k: s.k || 1,
+      }));
+      if (room) append(userData.xsE || null);
       items.forEach((it, i) => {
         Q.setFromAxisAngle(UP, it.yaw); if (it.p) Q.multiply(QP.setFromAxisAngle(RX, it.p));
         mesh.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)));
@@ -287,6 +294,7 @@ export function make(L) {
       dispose() {
         if (disposed) return;
         disposed = true;
+        o.scene.userData.waitingStops = [];
         o.scene.remove(mesh);
         mesh.dispose(); mesh.geometry.dispose(); mesh.material.dispose();
         items = []; stops = []; unresolved = pools = null;
