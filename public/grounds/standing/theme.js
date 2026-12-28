@@ -1,13 +1,13 @@
 // Small things of the map that stand in the open outside Seoul. A site module, see public/nature/index.js.
 //   Which and where: public/data/grounds/standing_*.bin, scripts/bake-grounds-standing.mjs. What is MEASURED and what ESTIMATED: format.js.
-//   gates.js gates    posts.js arms, height frames, bollards    huts.js toilets    waste.js sorted waste    views.js viewpoints    fountains.js    taps.js
-import { createStore } from '../store.js';
+//   gates.js gates    posts.js arms, height frames, bollards    huts.js toilets    waste.js sorted waste    views.js viewpoints    fountains.js    taps.js    real.js for the layers that guess
 import { framed } from '../stand.js';
-import { NOTE, decodeThing } from './format.js';
+import { NOTE } from './format.js';
 import { basin, pavement, stateOf } from './fountains.js';
 import { bar, chain, leaves, slide } from './gates.js';
 import { cabin, toilet } from './huts.js';
 import { arm, bollards, limit } from './posts.js';
+import { store as real } from './real.js';
 import { hydrant, spring, tap } from './taps.js';
 import { build as view } from './views.js';
 import { bins, rack, station } from './waste.js';
@@ -17,7 +17,7 @@ export const R = 170;
 export const FINE = 24;
 const COMING = 11; // metres at which the arm of a car park goes up
 
-export const load = async () => createStore('standing', decodeThing);
+export const load = async () => real;
 export const away = store => {
   store.clear();
   return [];
