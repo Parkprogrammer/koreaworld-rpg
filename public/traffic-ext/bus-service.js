@@ -44,6 +44,7 @@ export function layRoute(r, snap, leg) {
   const turns = (a, way, b) => [...way, b].some((q, i, W) => { const o = i ? W[i - 1] : a; return q.v === o.u && q.u === o.v; });
   const stray = (last, n) => {
     for (let j = n + 1; j <= n + 2 && j < r.stops.length; j++) {
+      if (!r.coach && r.stops[j].i > r.stops[j - 1].i + 1) break;
       const t = r.stops[j], e = snap(t)?.[0]; if (!e || e === last.e) continue;
       const w = leg(last.e, e, max(700, (t.d - last.d) * 2.2));
       if (w && !turns(last.e, w, e)) return true;
@@ -51,6 +52,10 @@ export function layRoute(r, snap, leg) {
     return false;
   };
   for (const [n, s] of r.stops.entries()) {
+    // Missing source indices mean a municipal tile is absent. Do not route
+    // straight across its stops, even if the last and next bay coincide.
+    // A loaded stop that fails snapping still uses the usual skip tolerance.
+    if (!r.coach && n && s.i > r.stops[n - 1].i + 1) shut();
     const at = snap(s); if (!at) continue;
     const e = at[0], last = p?.calls.at(-1);
     // 굽기에서 쓴 지도 도로와 게임 길이 달라 먼 고리를 돌아 나오는 노선이 있다: 고속버스는 노선 거리 대신 곧은 거리로 본다
@@ -168,6 +173,8 @@ export function createBusService({ origin, get }) {
   }
   /** 같은 일을 조금씩: 다 되기 전까지는 앞의 노선이 그대로 다닌다. 서울 도심은 한 번에 하면 40 ms가 넘는다 */
   const rideId = () => { const q = ride && runs.get(ride); return q ? q.key.slice(0, q.key.indexOf('|')) : ''; };
+  let CR = null, crAsked = false;
+  const realTimes = () => { if (!crAsked) { crAsked = true; import('./coach-real.js').then(m => { CR = m.createCoachReal(undefined, () => ver++); ver++; }, () => {}); } return CR; };
   // A getter created inside planSteps can keep the whole search alive
   // through one displayed route, including the reverse graph and leg cache.
   function passHeadway() { return headway(this.r); }
@@ -178,7 +185,9 @@ export function createBusService({ origin, get }) {
     const area = { x, z, reach, ride: my }, local = [], coaches = [];
     for (const [key, t] of T) (key.startsWith('coach/') ? coaches : local).push(t);
     const R = joinTiles(local, area); yield;
-    if (ix) for (const [id, r] of joinCoach(ix, coaches, area)) R.set(id, r); yield;
+    const tago = real && ix ? realTimes() : null; tago?.sweep(); // 실제 버스 시간표를 켰을 때만: 고속, 시외버스의 출발 시각을 TAGO 자료로 바꾼다 (coach-real.js)
+    if (ix) for (const [id, r] of joinCoach(ix, coaches, area)) { tago?.times(r); R.set(id, r); } yield;
+    if (air) for (const r of R.values()) air.amend(r, SPEED[r.kind] || 5.5); // 공항에 있을 때만: 공항공사가 실은 시각 (airport-bus.js)
     for (const r of R.values()) {
       const S = r.stops.filter(s => inside(s, r)); if (!S.length) continue;
       if (r.coach && S.every(s => s.via) && r.id !== my) { const k = S.map(s => s.x + ',' + s.z).join(), n = alike.get(k) || 0; alike.set(k, n + 1); if (n >= ALIKE) continue; }
@@ -261,8 +270,11 @@ export function createBusService({ origin, get }) {
       const back = r.turn > 0 && p.calls[0].i >= r.turn;
       Object.assign(p, { r, id: r.id, no: r.no, name: back ? `${r.to} ~ ${r.from}` : `${r.from} ~ ${r.to}`, est: 0, real: 1, n: p.calls.length, loop: -1, v: SPEED[r.kind] || 5.5, coach: COACH.has(r.kind), stop: callsByEdge(p.calls) });
       // 다음 정류장 둘레의 길이 아직 안 왔으면 끝이 아니다. 길이 오면 이어서 놓는다
-      const nx = near1(p.calls.at(-1).i + 1) || r.stops.find(s => s.i > p.calls.at(-1).i);
-      p.end = !nx ? 1 : inside(nx, r) && hasRoad(nx) && !r.coach ? 2 : 0; // 고속버스는 여기서 못 이어도 다음 지나는 점들 쪽으로 가다가 다시 노선에 오른다
+      const last = p.calls.at(-1).i, nx = r.stops.find(s => s.i > last);
+      // Never call a gap in a loaded route the final destination. The turn
+      // also proves an onward section exists when no later tile has arrived.
+      const gap = !r.coach && (nx ? nx.i > last + 1 : last < r.turn);
+      p.end = gap ? 2 : !nx ? 1 : inside(nx, r) && hasRoad(nx) && !r.coach ? 2 : 0; // 고속버스는 여기서 못 이어도 다음 지나는 점들 쪽으로 가다가 다시 노선에 오른다
       // 번호가 없는 농어촌 노선(위안리 방면)은 번호 자리를 비우고 가는 곳을 이름으로 보인다
       const numbered = /\d/.test(p.no); p.showNo = numbered ? p.no : ''; p.showName = numbered ? p.name : p.no;
       Object.defineProperty(p, 'headwayMin', { get: passHeadway });
@@ -445,7 +457,7 @@ export function createBusService({ origin, get }) {
     const h = hour * 60, jump = Number.isNaN(T) || abs(((h - hour0 + DAY * 1.5) % DAY) - DAY / 2) > 5 || h !== hour0 && abs(((h - T + DAY * 1.5) % DAY) - DAY / 2) > 45; // 시각을 멈춰 둔 하늘에서는 버스 시계만 간다
     if (jump) { T = h; ahead = 0; done.clear(); } else { T += dt / 60; if (T >= DAY) { T -= DAY; day++; days = [days[1], days[2], (days[2] + 1) % 7]; } }
     hour0 = h; if (o.days?.some((d, i) => d !== days[i])) days = o.days;
-    if (real !== !!o.real) { real = !real; done.clear(); tickT = 0; }
+    if (real !== !!o.real) { real = !real; done.clear(); tickT = 0; ver++; }
     if ((tickT -= dt) > 0) return; tickT = .5;
     ride = rider && runs.get(rider)?.n === rider.spawnN ? rider : null;
     load(px, pz);
@@ -510,7 +522,10 @@ export function createBusService({ origin, get }) {
     }
     return null;
   }
+  let air = null;
   return {
+    /** 공항 버스 덧자료 { amend(노선, 표정 속도), fare(기점, 행선지) } (airport-bus.js가 공항에 있는 동안 붙였다 뗀다). 바뀌면 노선을 다시 놓는다 */
+    get air() { return air; }, set air(v) { if (air !== v) { air = v; cityReset(); ver++; } },
     tick, plan, planSteps, due, start, headway,
     clear() { cityReset(); clear(); },
     dispose() { disposeTiles(); cityReset(); clear(); },
@@ -537,7 +552,12 @@ export function createBusService({ origin, get }) {
       if (k >= 0) { const here = p.arc[k] + a.motion[0], c = p.calls.at(-1); for (const c of p.calls) if (!c.via) add(S.find(s => s.i === c.i) || { name: c.e.sn }, c.a - here); from = [c.d, c.a - here, c.i]; }
       else if (q.to && q.way?.includes(a.edge)) { const w = q.way.slice(q.way.indexOf(a.edge), -1).reduce((m, e) => m + e.L, q.to.at) - a.motion[0]; add(S.find(s => s.i === q.to.i) || {}, w); from = [q.to.d, w, q.to.i]; }
       else from = [q.d, 0, S.findLast(s => s.d <= q.d + 1)?.i ?? -1];
-      for (const s of S) if (s.i > from[2]) add(s, from[1] + s.d - from[0]);
+      let previous = from[2];
+      for (const s of S) if (s.i > from[2]) {
+        if (!q.r.coach && s.i > previous + 1) break;
+        add(s, from[1] + s.d - from[0]);
+        previous = s.i;
+      }
       if (q.r?.calls) for (const t of line(a) || []) if (t.km * 1000 > (out.at(-1)?.d || 0) + 500 && !out.some(o => o.name === t.name)) out.push({ name: t.name, d: t.km * 1000 }); // 타일이 아직 안 온 먼 곳
       seen = { a, n: q.n, e: a.edge, s: a.motion[0], d: q.d, out };
       return out;
@@ -592,7 +612,7 @@ export function createBusService({ origin, get }) {
         const names = stopsOf(p.r), at = names.indexOf(p.r.stops.find(s => s.i === c.i)?.name), here = ix.s[p.r.calls[max(0, at)]];
         names.forEach((name, i) => {
           if (i <= at) return; const s = ix.s[p.r.calls[i]], km = hypot(s[1] - here[1], s[2] - here[2]) * 1.25 / 1000, was = by.get(name), n = i - at;
-          if (!was || was.across === across && n < was.n) by.set(name, { name, across, km: round(i === names.length - 1 && at < 1 ? p.r.km : km), kind: p.r.kind, est: p.r.est, n, x: s[1], z: s[2], stops: names.slice(at + 1, i) });
+          if (!was || was.across === across && n < was.n) by.set(name, { name, from: here[0], origin: p.r.from, across, km: round(i === names.length - 1 && at < 1 ? p.r.km : km), kind: p.r.kind, est: p.r.est, n, x: s[1], z: s[2], stops: names.slice(at + 1, i) });
         });
       }
       return [...by.values()].sort((a, b) => a.km - b.km);
