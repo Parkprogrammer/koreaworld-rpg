@@ -4,10 +4,9 @@
 //   that the nearest ones are drawn first.
 //   beds.js allotments with programmes.js (what grows when) and plants.js    vines.js    nursery.js    flowers.js with blooms.js    garden.js    gear.js
 import { frame } from '../../countryside/hill/frame.js';
-import { createStore } from '../store.js';
 import { beds } from './beds.js';
 import { flowers, rose } from './flowers.js';
-import { decode } from './format.js';
+import { store } from './real.js';
 import { bench, lawn, path, pergola, shrubs, tree } from './garden.js';
 import { board, butt, compost, shed } from './gear.js';
 import { nursery } from './nursery.js';
@@ -21,7 +20,7 @@ const DAYS = 5; // after so many days what grows is built anew
 const GROWS = new Set(['beds', 'vines', 'nursery', 'flowers', 'rose', 'shrubs', 'lawn']);
 const BUILD = { beds, vines, nursery, flowers, lawn, rose, shrubs, path, bench, pergola, tree, shed, butt, board, compost };
 
-export const load = () => createStore('plots', decode);
+export const load = () => store;
 export const away = store => {
   store.clear();
   return [];
