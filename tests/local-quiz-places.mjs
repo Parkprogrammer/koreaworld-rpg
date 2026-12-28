@@ -101,3 +101,26 @@ assert.equal(match(),undefined);
 db.boundaries = ()=>({region:'gg',name:'영월군'});
 assert.equal(match(),undefined);
 console.log({cities:cities.size,points:points.size,regular,extra});
+
+// KHS stores Jeonnam and Gwangju under one label. Keep the KHS code,
+// registered county and independent SGIS polygon checks mandatory.
+const stone = ['전남 강진군','heritage','강진 금곡사 삼층석탑','Pagoda','','','khs','1123608290000'];
+const audit = ['khs',stone[7],'12','36','0008290000000'];
+const monument = 'monument/강진금곡사삼층석탑';
+const metadata = {province:'전남광주',county:'강진군',kind_code:'12',province_code:'36',number:audit[4]};
+const heritage = {
+  boundaries:()=>({region:'jn',name:'강진군'}),
+  source:new Map([[monument,[{...point,metadata}]]]),
+  labels:new Map([['전남 강진군/'+monument,[point]]]),
+  pins:new Map([['monument/123,234',[monument]]]),
+};
+const matchStone = ()=>resolvePlace(stone,audit,heritage,()=>true);
+assert.deepEqual(matchStone(),[123,234]);
+metadata.province_code = '29';
+assert.equal(matchStone(),undefined);
+metadata.province_code = '36';
+metadata.county = '해남군';
+assert.equal(matchStone(),undefined);
+metadata.county = '강진군';
+heritage.boundaries = ()=>({region:'jn',name:'해남군'});
+assert.equal(matchStone(),undefined);

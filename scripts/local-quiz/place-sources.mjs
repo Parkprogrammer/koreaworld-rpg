@@ -96,7 +96,7 @@ export function resolvePlace(row,audit,db,land) {
     const area = db.boundaries(point);
     if (!area || province.get(area.region)+' '+area.name!==city) return false;
     const h = point.metadata;
-    return !h || (h.province+' '+h.county===city && h.kind_code===audit[2] &&
+    return !h || (districtKey(h.province+' '+h.county)===city && h.county===area.name && h.kind_code===audit[2] &&
       h.province_code===audit[3] && h.number===audit[4]);
   });
   if (matches.length!==1 || !land(x,z)) return;
