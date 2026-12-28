@@ -1250,12 +1250,21 @@ export function flightGroups(entries, workers) {
   return [alone, rest];
 }
 
-export async function run(entries, { retry = false, workers = 1, strict = false, minutes = process.env.KOOP_TEST_SCOPE === 'pr' ? 9 : 20 } = {}) {
-  let next = 0, passed = 0, retried = 0;
+// Only let a spare core take work already allowed on three workers at night.
+// Keep the normal queue ordered and leave timed samples outside this pool.
+export function extraQueue(entries, cores) {
+  if (cores < 4 || entries.length < 3) return [entries, []];
+  const regular = [], extra = [];
+  for (const entry of entries) (nightlyParallel.has(entry.name) ? extra : regular).push(entry);
+  return [regular, extra];
+}
+
+export async function run(entries, { retry = false, workers = 1, spare = false, strict = false, minutes = process.env.KOOP_TEST_SCOPE === 'pr' ? 9 : 20 } = {}) {
+  let passed = 0, retried = 0;
   const failures = [], skips = [];
-  async function worker(batch) {
-    while (next < batch.length) {
-      const { name, args } = batch[next++];
+  async function worker(take) {
+    for (let entry; (entry = take());) {
+      const { name, args } = entry;
       const file = 'tests/' + name;
       console.log('Running ' + [file, ...args].join(' '));
       const started = performance.now(), most = overnight.has(name) ? Math.max(minutes, 30) : minutes;
@@ -1291,9 +1300,13 @@ export async function run(entries, { retry = false, workers = 1, strict = false,
     }
   }
   const [alone, rest] = flightGroups(entries, workers);
-  await worker(alone);
-  next = 0;
-  await Promise.all(Array.from({ length: workers }, () => worker(rest)));
+  let first = 0, next = 0, other = 0;
+  await worker(() => alone[first++]);
+  const [regular, extra] = extraQueue(rest, spare ? availableParallelism() : 0);
+  const takeExtra = () => extra[other++];
+  const pool = Array.from({ length: workers }, () => worker(() => regular[next++] ?? takeExtra()));
+  if (extra.length) pool.push(worker(takeExtra));
+  await Promise.all(pool);
   if (!entries.length) return;
   const summary = 'Node processes: ' + passed + ' succeeded, ' + failures.length + ' failed, ' +
     retried + ' recovered on retry. Skipped checks: ' + skips.length + (skips.length ? ' (' + skips.join(', ') + ')' : '');
@@ -1361,7 +1374,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     if (mode === 'related') {
       const names = phase ? testsFor(phase, checks) : [...selected.keys()];
       await run(executionPlan(names.filter(n => phaseFor(n) === 'isolated')), { retry: true });
-      if (!process.exitCode) await run(executionPlan(names.filter(n => phaseFor(n) !== 'isolated')), { workers: 2 });
+      if (!process.exitCode) await run(executionPlan(names.filter(n => phaseFor(n) !== 'isolated')), {
+        workers: 2, spare: process.env.GITHUB_ACTIONS === 'true' && /^tests-/.test(phase),
+      });
     }
   } else throw new Error('Expected plan, related, only, nightly, full, terrain or blender');
 }

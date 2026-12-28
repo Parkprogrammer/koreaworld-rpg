@@ -445,6 +445,12 @@ assert.doesNotMatch(checks, /secrets\./);
 // A PR and a train must pass the same jobs, or a check could be lost on the way to main.
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
 assert.match(ci, /^run-name: \$\{\{ .+ && 'Quick' \|\| 'Full' \}\}, /m);
+// A label-only run must neither cancel the real run nor publish a skipped verify.
+const trigger = "github.event.action != 'labeled' || github.event.label.name == 'full check' || " +
+  "(github.event.label.name == 'ready to merge' && startsWith(github.head_ref, 'claude/') && !contains(github.event.pull_request.labels.*.name, 'full check'))";
+assert.ok(ci.includes("group: ci-${{ github.ref }}${{ !(" + trigger + ") && github.run_id || '' }}"));
+assert.ok(ci.includes('if: ${{ ' + trigger + ' }}'));
+assert.ok(ci.includes("name: ${{ needs.plan.result == 'skipped' && 'label only' ||"));
 const quickRule = /github\.event_name == 'pull_request' && startsWith\(github\.head_ref, 'claude\/'\)(?: && !contains\(github\.event\.pull_request\.labels\.\*\.name, '[\w ]+'\))+/g;
 assert.equal(new Set(ci.match(quickRule)).size, 1, 'the name and the plan of a run must agree');
 assert.equal(ci.match(quickRule).length, 2);
