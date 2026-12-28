@@ -4,8 +4,8 @@
 //   build(S): generator that yields between small steps and calls S.mesh(...) at the end;  step(S, dt): each frame while it is built
 //   phase(S), optional: when what it returns changes, the mesh is built anew (another feast, another season)
 //   offers(S, offer): prompts for a walker;  leave(S): before the mesh goes
-import { shapes, puppet } from '../rig.js';
 import { visitor } from '../../lib/visitor.js';
+import { shapes, puppet } from '../rig.js';
 import { createDay } from './when.js';
 import { openGround } from './crowd.js';
 
