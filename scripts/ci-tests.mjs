@@ -496,6 +496,8 @@ const owners = [
   // Surveyed roundabouts and safety zones outside Seoul follow them too.
   [/^(?:public\/(?:data\/regional-roundabouts\.bin|structs\/roundabouts\/.+\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:build-regional-roundabouts|lib\/roundabouts\/.+)\.mjs)$/, ['regional-roundabouts']],
   [/^(?:public\/(?:data\/safety-zones\/.+|structs\/safety-zones\/.+\.js)|scripts\/(?:build-safety-zones|lib\/(?:safety-zones|roundabouts)\/.+)\.mjs)$/, ['safety-zones']],
+  // Mapped stop signs, height bars, parking entrances and humps outside Seoul, on the shapes of the Seoul signs.
+  [/^(?:(?:public\/)?data\/road-furniture\/.+|public\/props-ext\/(?:road-furniture.*|stop-signs|height-bars|parking-entrances|sign-plates|speed-humps)\.js|scripts\/(?:bake-road-furniture|road-furniture\/.+)\.mjs|tests\/helpers\/furniture-world\.mjs)$/, ['road-furniture', 'road-furniture-live', 'road-furniture-seoul']],
   // Surveyed signals outside Seoul: the survey reading, the fit to the street graph, cars at the lights.
   [/^(?:public\/(?:data\/road-signs\/.+|props-ext\/(?:road-signs\/.+|route-shields|sign-plates)\.js)|scripts\/(?:bake-road-signs|lib\/road-signs\/.+)\.mjs)$/, ['road-signs-bake', 'road-signs-live']],
   [/^(?:public\/(?:data\/regional-signals\/.+|traffic-ext\/(?:signal-survey\/.+|signal-plan|regional)\.js)|scripts\/(?:build-regional-signals|audit-regional-signals|lib\/regional-signals\/.+)\.mjs|tests\/helpers\/regional-city\.mjs|src\/traffic\/signals\.js)$/, ['regional-signals-bake', 'regional-signals-fit', 'regional-signals-drive']],
