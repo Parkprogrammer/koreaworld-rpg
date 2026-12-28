@@ -796,6 +796,8 @@ const owners = [
   [/^(?:public\/countryside\/(?:harbour\/|compact\.js)|public\/data\/country\/harbours\.json|data\/sea\/fishing-shores\.json|scripts\/(?:bake-country-harbours\.mjs|lib\/country\/fishing-shores\.mjs|import_fishing_shores\.py)|tests\/fishing-shores\.py)/, ['countryside-harbour']],
   [/^public\/countryside\/(?:stream|field|hill|roadside|village|harbour)\//, ['countryside-stream']],
   [/^(?:public\/countryside\/(?:town|village)\/|public\/data\/country\/towns\.json|scripts\/(?:bake-country-towns\.mjs|lib\/country\/town-))/, ['countryside-town', 'town-board']],
+  [/^(?:public\/(?:countryside\/town\/|data\/country\/(?:towns|yard-records)\.json)|scripts\/regional-services\/(?:import-machinery\.py|yard-)|data\/places\/(?:machinery-stock|official-machinery|regional-town-parts|regional-areas)\.)/,
+    ['yard-records', 'yard-guide']],
   [/^(?:public\/countryside\/(?:cemetery\/|hill\/(?:frame|seasons)\.js|compact\.js)|public\/data\/country\/cemeteries\.json|public\/korea\/sg_[\d_-]+\.bin|scripts\/(?:bake-country-cemeteries\.mjs|paint-cemetery-ground\.mjs|lib\/country-stops\/))/, ['countryside-cemetery']],
   [/^(?:public\/countryside\/(?:springs\/|compact\.js|village\/(?:forms|roofs)\.js)|public\/industry\/(?:air|rules)\.js|public\/data\/country\/springs\.json|scripts\/(?:bake-country-springs\.mjs|lib\/country-stops\/))/, ['countryside-springs']],
   [/^(?:scripts\/lib\/country-stops\/|scripts\/build-korea-bus-stops\.mjs)/, ['country-stop-names']],
