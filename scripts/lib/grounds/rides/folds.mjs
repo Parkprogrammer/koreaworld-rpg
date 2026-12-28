@@ -4,7 +4,7 @@ import { even, far } from './way.mjs';
 const ARM = 6;     // metres to both sides of a sharp turn at which its legs are still close together
 const CLOSE = 4.6; // metres between them
 const SHARE = .88; // of the distance between the two turns that the loop is wide: the map draws them a little too far out
-const WIDEST = 16; // metres; a larger one would need a higher lift
+const WIDEST = 15; // metres; a larger one would need a higher lift
 const LONGEST = 34; // metres of track between the two turns of one loop
 
 /** { points without the folds, loops: [{ x, z, wide }] } */

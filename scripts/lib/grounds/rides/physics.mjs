@@ -8,6 +8,7 @@ export const LIMITS = {
   side: 1.35, // g across, with the bank of the track
   slow: 3.2,  // m/s on the top of a hill
   bank: 72 * Math.PI / 180,
+  roll: .15,  // radians of bank for each metre of track
 };
 export const LIFT = { speed: 2.5, slope: Math.tan(34 * Math.PI / 180) };
 export const BRAKED = 5; // m/s on the brakes before the station

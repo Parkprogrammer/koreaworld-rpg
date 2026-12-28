@@ -10,6 +10,8 @@ const BRAKES = 24;   // metres of brakes before it, where a track asks for no mo
 const STOPS = 5.5;   // m/s2 on them
 const ENDS = 5;      // metres over which the lift starts and ends
 const CREST = 9;     // metres over which the train rolls from the chain at its speed
+const ROLL = 8;      // metres before and after a place over which the track turns into its bank
+const ASIDE = 18;    // metres that a loop may stand from its place on the map
 const TRIES = 10;    // places for the lift that are searched
 const [FIRST, THEN] = [2000, 30000]; // steps of the search for each of them, and for the best ones
 const FINAL = 5;     // how many of the best
@@ -63,9 +65,9 @@ export function ride(h, turn, { lift, loops, brakes }) {
   const soft = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     let [sum, all] = [0, 0];
-    for (let d = -5; d <= 5; d++) {
+    for (let d = -ROLL; d <= ROLL; d++) {
       const j = Math.max(0, Math.min(n - 1, i + d));
-      const w = 6 - Math.abs(d);
+      const w = ROLL + 1 - Math.abs(d);
       sum += w * out.bank[j];
       all += w;
     }
@@ -88,6 +90,7 @@ export function faults(h, R, { least, crossings, through, loops, lift, brakes })
       bad(12, R.up[i] - LIMITS.up + .1);
       bad(12, LIMITS.down + .05 - R.up[i]);
       bad(6, Math.abs(R.side[i]) - LIMITS.side + .1);
+      bad(30, Math.abs(R.bank[i] - R.bank[i - 1]) - LIMITS.roll + .01);
     }
   }
   bad(1, 6 - Math.sqrt(Math.max(0, R.v2[brakes]))); // it arrives at the brakes,
@@ -144,6 +147,7 @@ export function broken({ h, ride: R, least, crossings, through, loops, lift, bra
     if (i > lift + CREST && !(R.v2[i] >= LIMITS.slow ** 2)) say('too slow', i, R.v2[i]);
     if (R.up[i] > LIMITS.up || R.up[i] < LIMITS.down) say('weight', i, R.up[i]);
     if (Math.abs(R.side[i]) > LIMITS.side) say('across', i, R.side[i]);
+    if (Math.abs(R.bank[i] - R.bank[i - 1]) > LIMITS.roll) say('roll', i, R.bank[i] - R.bank[i - 1]);
   }
   const speed = Math.sqrt(R.v2[brakes]);
   if (!(speed >= BRAKED && speed <= arrives(n - brakes))) say('speed at the brakes', brakes, speed);
@@ -179,10 +183,18 @@ function problem(way, start, { high, loops, braking, look }) {
   for (let i = n - braking - 4; i < n; i++) least[i] = Math.min(least[i], under[i].ground + 1.1);
   const top = start.lift + start.long;
   const placed = loops.map(l => {
-    let at = 0;
-    W.forEach((p, i) => { if (Math.hypot(p[0] - l.x, p[1] - l.z) < Math.hypot(W[at][0] - l.x, W[at][1] - l.z)) at = i; });
+    let near = 0;
+    W.forEach((p, i) => { if (Math.hypot(p[0] - l.x, p[1] - l.z) < Math.hypot(W[near][0] - l.x, W[near][1] - l.z)) near = i; });
     const shape = loopOf(l.wide);
-    return { at, shape, flat: Math.ceil(shape.on / 2) + 1 };
+    const flat = Math.ceil(shape.on / 2) + 1;
+    // it stands where the track is straight before and after it, within some metres of where the map has it
+    let [at, least] = [near, Infinity];
+    for (let d = -ASIDE; d <= ASIDE; d++) {
+      let bend = .004 * Math.abs(d);
+      for (let i = -flat - 12; i <= flat + 12; i++) bend += Math.max(0, Math.abs(turn[(near + d + i + n) % n]) - .02);
+      if (bend < least) [at, least] = [near + d, bend];
+    }
+    return { at, shape, flat };
   }).sort((a, b) => a.at - b.at);
   return { way: W, n, turn, under, least, level, top, lift: top + 1, start, loops: placed, brakes: n - braking, high };
 }

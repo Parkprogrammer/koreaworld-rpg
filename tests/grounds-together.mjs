@@ -10,6 +10,7 @@ import * as pits from '../public/grounds/pits/format.js';
 import { decodePlayground } from '../public/grounds/playgrounds/format.js';
 import { decode as decodePlot } from '../public/grounds/plots/format.js';
 import { ringOf } from '../public/grounds/plots/real.js';
+import * as rides from '../public/grounds/rides/format.js';
 import { decodeThing } from '../public/grounds/standing/format.js';
 import * as training from '../public/grounds/training/format.js';
 
@@ -25,6 +26,7 @@ const GROUND = {
   construction: [construction.decode, s => (construction.LINES.has(s.kind) ? null : box(s, construction.footprint(s)))],
   pits: [pits.unpack, s => box(s, pits.boxOf(s))],
   training: [training.unpack, s => box(s, training.boxOf(s))],
+  rides: [rides.unpack, s => (s.kind === 'pool' ? s.points.flatMap(p => [p.x, p.z]) : s.points ? null : box(s, rides.boxOf(s)))], // tracks and slides take none
   masts: [decodeMast, s => box(s, [2, 2])],
   standing: [decodeThing, s => box(s, [s.wide || 2, s.deep || 2])],
 };

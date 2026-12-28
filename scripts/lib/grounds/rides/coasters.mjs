@@ -20,7 +20,7 @@ function posed({ id, points, high, braking }) {
   };
 }
 
-export const mapped = () => readTracks().filter(t => t.type === 'coaster').map(posed);
+const mapped = () => readTracks().filter(t => t.type === 'coaster').map(posed);
 
 export const stored = () => JSON.parse(readFileSync(PROFILES));
 

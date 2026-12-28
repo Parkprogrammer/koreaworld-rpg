@@ -33,7 +33,7 @@ export function readTracks() {
     if (parts.some(p => !p)) throw new Error('a piece of a track is not in the map any more: ' + pieces);
     const points = join(parts.map(p => p.points));
     const closed = far(points[0], points.at(-1)) < 8;
-    return { ...built, id: parts[0].id, closed, points: closed ? points.slice(0, -1) : points };
+    return { ...built, id: parts[0].id, closed, points: far(points[0], points.at(-1)) < .5 ? points.slice(0, -1) : points };
   });
 }
 
