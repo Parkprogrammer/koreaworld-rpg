@@ -16,18 +16,28 @@ export const pageFor = id => ((id * 31 + Math.floor(id / 128)) % PAGES + PAGES) 
 
 // A lookup owns its own cache. Keep bounded response bytes, never a
 // collection of decoded route tables or references from a previous trip.
-const exhausted = Symbol('tile limit');
+const exhausted = Symbol('tile limit'), unavailable = Symbol('missing tile');
 function tileReader(signal) {
   const cache = new Map();
-  let remaining = 384 * 1024, requests = 0;
+  let remaining = 384 * 1024, requests = 0, missing;
   const decoder = new TextDecoder();
   return async url => {
     signal.throwIfAborted();
     const key = String(url);
+    if (key === missing) throw unavailable;
     let bytes = cache.get(key);
     if (!bytes) {
       if (++requests > 12) throw exhausted;
-      bytes = await readBytes(url, signal, 163840);
+      try {
+        bytes = await readBytes(url, signal, 163840);
+      } catch (error) {
+        // A failed tile may belong only to this centre. Skip every centre
+        // that needs it. Stop on a second failure instead of probing an outage.
+        signal.throwIfAborted();
+        if (missing !== undefined || error?.name === 'AbortError') throw error;
+        missing = key;
+        throw unavailable;
+      }
       signal.throwIfAborted();
       if (bytes.length <= remaining) {
         cache.set(key, bytes.buffer.byteLength === bytes.length ? bytes : bytes.slice());
@@ -77,15 +87,20 @@ export async function automatic(a, b, context) {
   if (candidates.length === 1) return findTransfer(start, candidates[0], end, context);
   const grid = await read(directory, signal, 24576);
   const search = { ...context, readTile: tileReader(signal) };
+  let incomplete = false;
   for (const centre of candidates) {
     try {
       const result = await findTransfer(start, centre, end, search, grid);
       signal.throwIfAborted();
-      if (result.pairs.length) return result;
+      if (result.pairs.length) return incomplete ? { ...result, partial: true } : result;
     } catch (error) {
+      signal.throwIfAborted();
+      if (error === unavailable) { incomplete = true; continue; }
       if (error !== exhausted) throw error;
       break;
     }
   }
+  // Preserve the retry action when no complete connection was verified.
+  if (incomplete) throw Error('Incomplete regional bus search');
   return { pairs: [], partial: true };
 }

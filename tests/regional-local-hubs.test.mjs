@@ -128,3 +128,53 @@ test('a second transfer area connects Hyeon-ri to Wondong without fetching the s
   cancel = true;
   await assert.rejects(automatic(a, b, context), { name: 'AbortError' });
 });
+
+test('an unavailable transfer area does not hide a verified connection elsewhere', async t => {
+  const a = pin(118182, -43144), b = pin(90264, -38733);
+  const abort = new AbortController(), context = { signal: abort.signal, enN: s => s };
+  let missing = 't_13_-7.json', cancel = false;
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    requests.push(url.href);
+    if (missing && url.pathname.endsWith(missing)) {
+      if (cancel) abort.abort();
+      return new Response(null, { status: 404 });
+    }
+    return new Response(readFileSync(url));
+  });
+  const result = await automatic(a, b, context);
+  assert.equal(result.partial, true);
+  assert.deepEqual([result.pairs[0].first.no, result.pairs[0].second.no], ['57', '22']);
+  assert.ok(requests.length <= 14);
+  assert.equal(requests.length, new Set(requests).size);
+
+  // The origin is needed by all four candidates. Do not retry it per hub.
+  missing = 't_14_-6.json';
+  requests.length = 0;
+  const failed = await localGuide('localauto', '0', { stops: [a, b] }, context);
+  assert.match(failed.head, /access:localauto:0/);
+  assert.equal(requests.length, 3);
+  missing = '';
+  assert.deepEqual((await automatic(a, b, context)).pairs, result.pairs);
+
+  missing = 't_13_-7.json';
+  cancel = true;
+  requests.length = 0;
+  await assert.rejects(automatic(a, b, context), { name: 'AbortError' });
+  assert.ok(requests.at(-1).endsWith(missing));
+});
+
+test('a wider outage stops after two distinct failed route reads', async t => {
+  const a = pin(118182, -43144), b = pin(90264, -38733);
+  const failures = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.pathname.includes('/bus/') && !url.pathname.endsWith('t_14_-6.json')) {
+      failures.push(url.href);
+      throw TypeError('offline');
+    }
+    return new Response(readFileSync(url));
+  });
+  await assert.rejects(automatic(a, b, { signal: new AbortController().signal }), /offline/);
+  assert.equal(failures.length, 2);
+  assert.notEqual(failures[0], failures[1]);
+});
