@@ -2,6 +2,7 @@
 //   삼산동,상남동 세 자리 청크에서 마당이 잡히고 그 자리 둘레(150 m 안)에 칸,나무,가로등이 있음. 모든 칸,나무,의자,가로등이 건물 밖,길 밖(차선 판정 rd 0.3 m),
 //   덮개 0(맨 포장) 위, apt-grounds 소품 3 m 밖, 작은 공원 면 밖(공원 소품과 안 겹침), 역,주차장,휴게소 둘레 밖. 같은 입력이면 같은 결과. 울산 3 외딴 관리실(35.54055,129.33487)엔 차단기와 울타리.
 //   런타임 층: 칸 자리가 scene.userData.aptStalls '#yards'로, 나무가 addTrees로, 밤(uGlow)에 가로등 머리가 켜짐
+import { regionalRoadQueries } from './lib/regional-road-queries.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -177,9 +178,8 @@ for (const [id, x, z, TX, TZ] of SPOTS) {
 {
   const [, x, z] = SPOTS[0];
   const coll = new ChunkCollider(); for (const [k, c] of built) coll.setChunk(k, c.coll);
-  const segs = [...built.values()].flatMap(c => c.roads);
   let trees = 0; const glow = { value: 0 };
-  const streamer = { root: { children: [] }, mats: {}, committedCount: 1, hasTerrainAt: () => true, *roadWaysAround() { yield* segs; }, addTrees: (k, m) => { assert.equal(k, 'zelk'); trees += m.length / 16; return () => { trees -= m.length / 16; }; } };
+  const streamer = { root: { children: [] }, mats: {}, committedCount: 1, hasTerrainAt: () => true, ...regionalRoadQueries(built), addTrees: (k, m) => { assert.equal(k, 'zelk'); trees += m.length / 16; return () => { trees -= m.length / 16; }; } };
   const scene = new THREE.Scene(), pools = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uGlow: glow } }));
   pools.name = 'streetlight-pools'; scene.add(pools);
   // No rail layer here. The fallback uses wall time, so a fast host

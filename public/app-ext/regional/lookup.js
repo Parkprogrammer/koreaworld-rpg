@@ -129,7 +129,7 @@ function accept(best, row, score, size) {
 // Service searches can cover several wards or an entire province.
 export const inArea = (area, id) => area instanceof Set ? area.has(id) : id === area;
 
-export async function lookup(index, { kind, query, pos, romanize, signal, area, assetUrl, initials, nameWindow, spatialWindow }, get = loadPage) {
+export async function lookup(index, { kind, query, pos, romanize, signal, area, assetUrl, initials, nameWindow, spatialWindow, facility }, get = loadPage) {
   const prefix = initials || compact(query);
   const latin = !/[가-힣]/.test(prefix);
   const table = kind ? index.nearby[kind] : initials ? index.initials : latin ? index.en : index.ko;
@@ -137,6 +137,10 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
   // Nearby itinerary pages use the same score/tie bookmark as a name
   // search, but their leaf order is by distance from the last stop.
   const cursor = kind ? spatialWindow : nameWindow;
+  // A leaf intersecting the itinerary circle can stretch far beyond it.
+  // Use the widest selectable radius, so widening the view still works
+  // without a second read. Ordinary and name searches have no such bound.
+  const outer = kind && spatialWindow ? index.outer : undefined;
   const startPage = cursor?.page || 0;
   const mixed = !kind && !initials && !latin && mixedRange(query, prefix);
   if (mixed === null) return { rows: [], count: 0, partial: false };
@@ -187,10 +191,13 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
       }
       // Name pages remain sorted nationwide. End the prefix run before
       // applying the district filter, even if the next district is far away.
+      if (facility && penalty) break;
       if (area && !inArea(area, row[4])) continue;
+      if (facility && (row[3] !== facility.kind || !compact(row[0]).endsWith(facility.suffix))) continue;
       // Either axis alone can rule a point out. Keep hypot for contenders:
       // bookmarks and stable tie order use the original unrounded score.
       const dx = row[1] - pos.x, dz = row[2] - pos.z;
+      if (outer !== undefined && (Math.abs(dx) > outer || Math.abs(dz) > outer)) continue;
       // Once full, even a discarded candidate can prove another page
       // exists. Consume all ties at the bookmark before taking this shortcut.
       if (best.length === size && !ties) {
@@ -201,6 +208,7 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
         }
       }
       const score = Math.hypot(dx, dz) + penalty;
+      if (outer !== undefined && score > outer) continue;
       if (cursor) {
         if (score < cursor.score) continue;
         if (score === cursor.score && ties > 0) { ties--; continue; }

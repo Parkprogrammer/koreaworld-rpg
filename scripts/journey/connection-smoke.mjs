@@ -10,17 +10,23 @@ try {
   for (const locale of ['ko','en']) {
     const page = await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
     const failures = [], fetched = [];
-    let wait, resume, rejectTour = false, tourIndex = 0;
+    let wait, resume, rejectTour = false, skew = false, tourIndex = 0;
     page.on('pageerror',e=>failures.push(e.message));
     await page.route('**/*',async route=>{
       const u = new URL(route.request().url());
       if (u.origin!=='https://local.test') return route.abort();
       if (u.pathname==='/') return route.fulfill({contentType:'text/html',body:
         '<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body></body></html>'});
+      if (/^\/lib\/(?:game-day|kr-holidays|sun-times)\.js$/.test(u.pathname))
+        return route.fulfill({path:fileURLToPath(new URL('.'+u.pathname,root))});
       if (!/^\/(journey|data\/connection-(?:local|tours)|i18n)\//.test(u.pathname)) return route.abort();
       if (u.pathname==='/journey/tour-index.js') tourIndex++;
       if (u.pathname.startsWith('/data/')) {
         fetched.push(u.pathname);
+        if (skew && u.pathname.startsWith('/data/connection-tours/')) {
+          skew = false;
+          return route.fulfill({json:{v:2,tour:99}});
+        }
         if (rejectTour && u.pathname.startsWith('/data/connection-tours/')) {
           rejectTour = false;
           return route.fulfill({status:503});
@@ -36,6 +42,8 @@ try {
       const {openConnectionDirectory} = await import('/journey/connection-directory.js');
       window.__game = {weekday:3};
       window.picks = [];
+      window.skews = 0;
+      window.addEventListener('koop:skew',()=>window.skews++);
       window.openLinks = ()=>openConnectionDirectory({position:{x:-40867,z:451205},
         mark:(...p)=>window.picks.push(['map',...p]),travel:(...p)=>window.picks.push(['trip',...p])});
     });
@@ -112,6 +120,23 @@ try {
     const before = await route.locator('strong').innerText();
     await route.locator('.md-bar button').click();
     assert.equal(await route.locator('strong').innerText(),before.split(' → ').reverse().join(' → '));
+
+    // County destinations use the existing search and direction controls.
+    skew = true;
+    await province.selectOption('gyeonggi');
+    await retry.waitFor();
+    assert.equal(await page.evaluate(()=>window.skews),1);
+    await retry.click();
+    await search.fill('전곡전통시장');
+    await route.waitFor();
+    assert.match(await route.innerText(),locale==='en'?/traditional market/i:/전통시장/);
+    await dialog.locator('form select').nth(3).selectOption('1');
+    await search.fill('전곡근린공원');
+    await route.waitFor();
+    assert.match(await route.innerText(),locale==='en'?/park/i:/공원/);
+    assert.equal(fetched.at(-1),'/data/connection-tours/gyeonggi.json');
+    assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if (locale==='en') assert.doesNotMatch(await dialog.innerText(),/[가-힣]/);
 
     // Missing provinces must not inherit the last province's results.
     const requests = fetched.length;
