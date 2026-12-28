@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How green each 10 m of Seoul Forest (서울숲) is, seen from above. Data step for scripts/fit-seoul-forest.mjs, nothing of it ships.
 
-The park reads very clearly in early summer: closed woods have a vegetation index (NDVI) of .80 and more, the ginkgo grove .74,
+The park reads very clearly in early summer: closed woods have a vegetation index (NDVI) of .83 and more, the ginkgo grove .74,
 the family lawn .49, paving under .40. No survey of single trees of this park is open (the city's list of park trees that can be
 downloaded holds another district), so the index says where the woods are and the game sows the trees in them: their single places
 and kinds stay ESTIMATES.

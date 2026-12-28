@@ -63,6 +63,7 @@ export function sampler(pts) {
 const MIX = [['hedge', .24], ['azalea', .20], ['yew', .10], ['fence', .13], ['silver', .06], ['muhly', .04], ['liriope', .08], ['balls', .05], ['lawn', .10]];
 // what replaces the clipped beds of a city park beside a riverside path
 export const TILE = 250;
+const ECO = 5150; // west of this line, across Gosanja-ro, Seoul Forest is the ecological wood: paths without clipped beds
 export function readTrees(buf) {
   const v = new DataView(buf), out = new Map(); let o = 6;
   for (let t = v.getUint16(4, true); t--;) {
@@ -503,7 +504,7 @@ export function createParkPlanting({ THREE }, scene) {
     };
     // The woods of Seoul Forest are sown from the satellite picture (scripts/fit-seoul-forest.mjs): hedges, lamps and benches here, no groves
     const forest = !!job.parks?.length && job.parks.every(p => p.id === 'seoul-forest');
-    const COVER = job.P || green ? null : forest ? { 1: 1, 15: 1, 32: 1 } : { 1: 1, 2: 1, 5: 1 }, at = { x: 0, z: 0 };
+    const COVER = job.P || green ? null : forest ? { 1: 1, 2: 1, 32: 1 } : { 1: 1, 2: 1, 5: 1 }, at = { x: 0, z: 0 };
     const free = (x, z, r) => {
       if (onPlaza(x, z)) return false; // Hongdae's paved plaza is a park on the map, red-road.js furnishes it
       if (!job.P && (x < x0 || x >= x1 || z < z0 || z >= z1)) return false; // a way crosses tiles: each tile keeps its own part
@@ -515,7 +516,7 @@ export function createParkPlanting({ THREE }, scene) {
     };
     // The Yeouido street model brings tall lamps of its own.
     const own = river && LIT.map(([la, lo, r]) => { const { lat, lon, kx, kz } = g.manifest.origin; return [(lo - lon) * kx, (lat - la) * kz, r]; }), lit = (x, z) => own.some(o => Math.hypot(o[0] - x, o[1] - z) < o[2]);
-    const pl = planter({ free, open: forest ? (x, z) => g.coverAt(x, z) !== 15 : null, H: (x, z) => g.heightAt(x, z), lit, river, yard: !!green, trees: river ? stand?.get(job.k) || [] : null });
+    const pl = planter({ free, open: forest ? (x, z) => x < ECO || g.coverAt(x, z) !== 2 : null, H: (x, z) => g.heightAt(x, z), lit, river, yard: !!green, trees: river ? stand?.get(job.k) || [] : null });
     if (job.P) { for (const [x, z, r] of job.taken) if (r !== 8) pl.take(x, z, r === 3 ? .15 : r * .62); yield* pl.edge(job.P); }
     else if (green) yield* pl.estate(x0, z0, job.yard.yaw, green);
     else {

@@ -7,8 +7,8 @@
  *      Heights inside are therefore ESTIMATES; the ground round it is the old source.
  *   2. The mirror pond (거울연못) and the fountain square lie level in it. The pond is no longer a lake of 10 m squares: public/sights/seoulsup.js
  *      lays its water, 53 by 8 m, inside the kerb.
- *   3. What grows: the satellite's vegetation index (data/seoul-forest-canopy.json) tells woods from lawn. Closed woods -> 1, sown densely; open
- *      trees -> 15, shaded lawn under single broad crowns; lawn -> 32, nothing sown. The lawns had been read as cropland (11) and the
+ *   3. What grows: the satellite's vegetation index (data/seoul-forest-canopy.json) tells woods from lawn. Closed woods -> 1, sown densely (what was wood already stays wood
+ *      where trees are seen); open trees -> 2, lawn on which scripts/nature/park-woods.mjs plants single trees; lawn -> 32, nothing sown. The lawns had been read as cropland (11) and the
  *      trees stood evenly over woods and lawns. The woods keep about as many trees as the whole park had: places of single trees are ESTIMATES.
  *   4. The fountain square is stone (6): no tree and no hedge stands on it.
  *   5. The four round "ponds" of the Ttukdo Arisu water works are concrete settling tanks (public/nature/seoulsup.js draws them), not a lake.
@@ -31,7 +31,7 @@ export const TANKS = [[5203.8, 2586.7, 17.2], [5238.6, 2603.7, 17.2], [5187.5, 2
 const REST = [[5274, 2509, 21], [5305, 2463, 25]];
 // ground that is laid anew: the lawn with its surroundings up to the fountain square, and the yard of the tanks
 const RELAY = [[[5425, 2312], [5452, 2312], [5452, 2262], [5605, 2262], [5605, 2440], [5636, 2440], [5636, 2536], [5575, 2536], [5535, 2495], [5425, 2455]], [[5165, 2555], [5272, 2555], [5272, 2645], [5165, 2645]]];
-const WOOD = .83, OPEN = .66, GRASS = .45, KEEP = new Set([3, 4, 6, 14, 33]);
+const WOOD = .85, OPEN = .66, GRASS = .45, KEEP = new Set([3, 4, 6, 14, 33]);
 const inRing = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const edge = (P, x, z) => { let d = Infinity; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[j], u = P[i][0] - a, v = P[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(a + u * t - x, b + v * t - z)); } return d; };
 const rings = json('data/seoul-park-boundaries.json').parks.find(p => p.id === 'seoul-forest').rings.map(r => r.map(([la, lo]) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz]));
@@ -63,7 +63,7 @@ for (const [x, z] of pts) {
   else if (!inPark(x, z) || KEEP.has(was) || was > 15 && was < 32) continue;
   else if (inRing(SQUARE, x, z) || edge(SQUARE, x, z) < 4 || onPond(x, z)) c = 6;
   else if (REST.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) c = 32;
-  else { const v = ndvi(x, z); if (v >= WOOD && tree(x, z)) c = 1; else if (v >= OPEN && tree(x, z)) c = 15; else if (v >= GRASS) c = 32; else if (was) c = v < .3 ? 0 : 32; }
+  else { const v = ndvi(x, z); if (tree(x, z) && v >= (was === 1 ? OPEN : WOOD)) c = 1; else if (v >= OPEN && tree(x, z)) c = 2; else if (v >= GRASS) c = 32; else if (was) c = v < .3 ? 0 : 32; }
   if (c !== was) { C.set(k, c); const n = was + '>' + c; count[n] = (count[n] || 0) + 1; }
 }
 let dirty = 0;
