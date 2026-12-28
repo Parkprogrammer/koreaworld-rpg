@@ -1,8 +1,8 @@
 // 64 px tile swatches, all generated locally. The light on the treads,
 // stainless rail and door recesses is part of the shared night texture.
-import { PNG } from 'pngjs';
+import { terminalFinish } from './honam-terminal.mjs';
 
-const {abs,exp,floor,min,max,round,sin}=Math;
+const {abs,exp,min,round,sin}=Math;
 const scale=(rgb,a)=>rgb.map(v=>round(v*a));
 const joint=(x,n)=>abs(x*n-round(x*n));
 const spot=(x,y)=>exp(-x*x-y*y);
@@ -75,42 +75,4 @@ function swatch(tile,x,y) {
   }
 }
 
-function finishes(doc) {
-  const labels = ['Glazing and masonry','Shelter lighting','Yeosu surfaces'];
-  const maps = labels.map(()=>new PNG({width:256,height:256}));
-  const f=x=>min(1,max(0,(x%64-2)/59));
-  for (let j=0;j<256;j++) for (let i=0;i<256;i++) {
-    const [color,glow,rough,metal]=swatch(4*(j>>6)+(i>>6),f(i),1-f(j));
-    const offset=4*(j*256+i);
-    for (const [m,rgb] of [color,glow,[255,rough,metal]].entries())
-      maps[m].data.set([...rgb.map(k=>min(255,max(0,k))),255],offset);
-  }
-  return maps.map((m,i)=>doc.createTexture(labels[i]).setImage(PNG.sync.write(m)).setMimeType('image/png'));
-}
-
-// The exporter welds colours. Carry two UV bytes and a grey tint through
-// the weld, then turn them into conventional colour and UV attributes.
-export function yeosuFinish({b,d}) {
-  for (const builder of [b,d]) for (const {color} of builder.buckets)
-    for (let i=0;i<color.length;i+=3)
-      if(round(color[i]*255)>248) throw Error('Yeosu shell colour conflict');
-  return doc=>{
-    const [p]=doc.getRoot().listMeshes()[0].listPrimitives();
-    const rgb=p.getAttribute('COLOR_0').getArray(), uv=new Uint8Array(rgb.length/3*2);
-    for (let i=0,j=0;i<rgb.length;i+=3,j+=2) {
-      if (rgb[i]>248) {
-        uv[j]=rgb[i+1]; uv[j+1]=rgb[i+2];
-        rgb.fill(255-(255-rgb[i])*31,i,i+3);
-      } else {
-        uv[j]=8; uv[j+1]=32;
-      }
-    }
-    p.setAttribute('TEXCOORD_0',doc.createAccessor().setBuffer(p.getAttribute('POSITION').getBuffer())
-      .setType('VEC2').setArray(uv).setNormalized(true));
-    const [color,glow,orm]=finishes(doc);
-    const material=p.getMaterial().setBaseColorTexture(color).setEmissiveTexture(glow).setEmissiveFactor([1,1,1])
-      .setMetallicFactor(1).setRoughnessFactor(1).setMetallicRoughnessTexture(orm).setExtras({receiveShadow:true});
-    for (const info of [material.getBaseColorTextureInfo(),material.getEmissiveTextureInfo(),material.getMetallicRoughnessTextureInfo()])
-      info.setWrapS(33071).setWrapT(33071).setMinFilter(9729).setMagFilter(9729);
-  };
-}
+export const yeosuFinish=model=>terminalFinish(model,'Yeosu',swatch);

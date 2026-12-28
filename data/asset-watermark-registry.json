@@ -67206,23 +67206,23 @@
     {
       "path": "models/heroes/terminal-suncheon.glb",
       "watermarkId": "models/heroes/terminal-suncheon.glb",
-      "sha256": "aed6751cc3f1b860be713bc2e8651209f42f21ce39a9d5976aab6ab2226b3a59",
-      "bytes": 280484,
+      "sha256": "f5b2bf7de2f13267da9a42e746ca6acfb7ccd569428ca3483e69abbd85cb6804",
+      "bytes": 547764,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1137,
-      "matchedBits": 1083,
-      "matchRate": 0.952507,
-      "zScore": 30.5165,
-      "tris": 7636,
+      "geomBits": 1079,
+      "matchedBits": 933,
+      "matchRate": 0.86469,
+      "zScore": 23.9587,
+      "tris": 9022,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
