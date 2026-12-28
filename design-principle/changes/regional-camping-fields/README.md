@@ -22,7 +22,7 @@ The matched control repeats the same sports activity in both builds. The new cam
 
 ## Screen comparison
 
-Before d0f3368baf6dc8a3e6b23a1e6a0865eca91f9c5e, After 6b8d7ce1f901ea704d2e9fdb93db714af1410396
+Before c27944e4f04afc2c27dfa54634384111ba8f6478, After 6b8d7ce1f901ea704d2e9fdb93db714af1410396
 
 The same regional phone panel at latitude 37.5 and longitude 127, with a fresh game in Korean or English. PC 1280 x 720 and mobile 320 x 640. The old build remains at the trail picker for the four new screens. The new build selects Gangwon, opens the nearest spring destination and checks in at the marker.
 
