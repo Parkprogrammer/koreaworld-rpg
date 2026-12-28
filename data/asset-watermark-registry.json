@@ -10126,17 +10126,17 @@
     {
       "path": "models/heroes/busan-station-ktx.glb",
       "watermarkId": "models/heroes/busan-station-ktx.glb",
-      "sha256": "c8e8168f7f09402b42b6affb7ee5de90b36ccf86876099777cf19b30ebfe1db9",
-      "bytes": 34896,
+      "sha256": "c6b6bc1c4779ad958c7684671af98059f6edd1c3b96c315cc143438bea677633",
+      "bytes": 33284,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 341,
-      "matchedBits": 340,
-      "matchRate": 0.997067,
-      "zScore": 18.3579,
-      "tris": 2356,
+      "geomBits": 387,
+      "matchedBits": 385,
+      "matchRate": 0.994832,
+      "zScore": 19.469,
+      "tris": 2498,
       "quantTransforms": [
         {
           "s": [
@@ -10152,13 +10152,13 @@
         },
         {
           "s": [
-            0.002631305807855643,
-            0.002631305807855643,
-            0.002631305807855643
+            0.002658711509461274,
+            0.002658711509461274,
+            0.002658711509461274
           ],
           "t": [
-            0.22999954223632812,
-            16.12504005432129,
+            -0.6680030822753906,
+            14.879040122032166,
             36
           ]
         }
