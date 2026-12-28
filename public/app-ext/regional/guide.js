@@ -68,7 +68,10 @@ export async function regionalGuide(action, options) {
   if (pager) {
     const prev = pager.history.length ? button(scope + ':prev', '이전', false) : '';
     const next = pager.next ? button(scope + ':next', '다음', false) : '';
-    note = '<nav class=kr>' + prev + '<b role=status>' + (pager.history.length + 1) + '쪽</b>' + next + '</nav>';
+    const start = pager.current.start;
+    const range = pager.service && rows.length
+      ? ' (' + (start + 1) + '-' + (start + rows.length) + '/' + pager.service.total + ')' : '';
+    note = '<nav class=kr>' + prev + '<b role=status>' + (pager.history.length + 1) + '쪽' + range + '</b>' + next + '</nav>';
     if (!rows.length) note += '<p>이 페이지에 일치하는 장소가 없습니다.</p>';
   }
   if (!pager && !rows.length && (selection || !choicesNav)) note = '<p>일치하는 장소가 없습니다. 한글, 초성, 로마자로 이름 앞부분을 입력하세요.</p>';
