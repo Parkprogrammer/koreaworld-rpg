@@ -142,7 +142,7 @@ export function createHarbours({ THREE, scene, boats }) {
   // ── tickets ──
   // Each departure keeps at most one unused fare, including later sailings.
   // Keep the single-ticket diagnostic for clients that inspect the last sale.
-  let ticket = null, busy = false;
+  let ticket = null, busy = false, disposed = false;
   const has = P => P.ticket != null;
   function issue(P) {
     ticket = P.ticket = { l: P.l, e: P.e };
@@ -153,9 +153,10 @@ export function createHarbours({ THREE, scene, boats }) {
     if (used && ticket === used) ticket = ports.find(has)?.ticket ?? null;
   }
   const say = (s, o) => G()?.toast?.(tr(s, o)) ?? null;
-  async function pay(n, what = '여객선 승선권', current) {
-    const q = await G()?.ensureQuests?.().catch(() => null);
-    if (current && !current()) return null;
+  const wallet = g => g?.ensureQuests?.().catch(() => null);
+  // Recheck ownership, charge and issue synchronously after the wallet loads.
+  // A counter sale and an onboard purchase can resume in the same turn.
+  function pay(q, n, what = '여객선 승선권') {
     if (!q?.addWon) return true; // no purse yet: free, like the shops
     if ((q.stats?.().won ?? 0) < n || q.addWon(-n) === false) { say('잔액이 모자라요. 요금은 {n}원이에요.', { n: won(n) }); return false; } logSpend('⛴️', what, n); return true;
   }
@@ -171,7 +172,14 @@ export function createHarbours({ THREE, scene, boats }) {
   async function buy(P) {
     const st = now(P.l); if (busy) return; if (!goes(P.l, st)) { say(why()); return; }
     if (has(P)) { say(st.open ? '승선권이 있어요. 문을 지나 승선 다리로 배에 타세요.' : '승선권이 있어요. 배가 들어오면 타는 곳 문이 열려요.'); return; }
-    busy = true; const F = fareOf(P), to = nm(other(P)); try { if (await pay(F.won)) { issue(P); if (F.who) say('{to} 승선권을 샀어요. {who} 요금 {n}원이에요.', { to, who: tr(WHO[F.who]), n: won(F.won) }); else say('{to} 승선권을 샀어요. 타는 곳에서 배에 타세요.', { to }); } } finally { busy = false; }
+    busy = true;
+    const F = fareOf(P), to = nm(other(P)), g = G(), owner = g?.st;
+    try {
+      const q = await wallet(g);
+      if (disposed || G() !== g || g?.st !== owner || has(P) || !pay(q, F.won)) return;
+      issue(P);
+      if (F.who) say('{to} 승선권을 샀어요. {who} 요금 {n}원이에요.', { to, who: tr(WHO[F.who]), n: won(F.won) }); else say('{to} 승선권을 샀어요. 타는 곳에서 배에 타세요.', { to });
+    } finally { busy = false; }
   }
 
   // ── on board ──
@@ -227,6 +235,28 @@ export function createHarbours({ THREE, scene, boats }) {
       shade(1, tr('{to}까지 가는 중', { to: nm(P) }));
     }
   }
+  // Rapid reboarding can replace the passenger many times while the same
+  // purse is loading. Only the latest ride can still owe an onboard fare.
+  let pending = null;
+  async function onboard(g, rider) {
+    const owner = g.st;
+    if (pending && pending.g === g && pending.owner === owner) {
+      pending.rider = rider;
+      return;
+    }
+    const request = pending = { g, owner, rider };
+    const q = await wallet(g);
+    if (pending !== request) return;
+    pending = null;
+    const passenger = request.rider, P = passenger.P;
+    const current = () => ride === passenger && !jump && G() === g && g.st === owner &&
+      passenger.n === passenger.fined && aboard(owner, passenger.pose, P.K);
+    if (!current() || has(P)) return;
+    const n = passenger.fare;
+    if (!pay(q, n)) { if (current()) ashore(P); return; }
+    issue(P);
+    say('배 안에서 {to} 승선권을 샀어요. {n}원', { to: nm(other(P)), n: won(n) });
+  }
   function passenger(dt) {
     const g = G(), S0 = g?.st; if (!S0?.pos) return; if (jump) return carryOver(dt);
     // after a pause (hidden tab, long hitch) the boat has gone on without its passenger: bring them back to their place on it
@@ -271,18 +301,9 @@ export function createHarbours({ THREE, scene, boats }) {
     if (!ride || ride.P !== P) { ride = { P, stage: st.stage, paid: false }; if (st.stage === 'quay' && has(P)) say('{to}행 배에 탔어요. 곧 출항해요.', { to: nm(other(P)) }); }
     const to = nm(other(P));
     if (st.stage === 'quay' && st.left < IN - 1 && !has(P) && ride.fined !== st.n) { // stayed on, or came over the side
-      const passenger = ride, n = fareOf(P).won;
-      passenger.fined = st.n;
-      // The wallet can load after a jump, a disembarkation or a switch
-      // to another player. Check before the debit and again before landing.
-      const current = () => ride === passenger && !jump && G() === g && g.st === S0 &&
-        !has(P) && passenger.n === st.n && aboard(S0, passenger.pose, P.K);
-      pay(n, undefined, current).then(ok => {
-        if (ok == null || !current()) return;
-        if (!ok) return ashore(P);
-        issue(P);
-        say('배 안에서 {to} 승선권을 샀어요. {n}원', { to, n: won(n) });
-      });
+      ride.fined = st.n;
+      ride.fare = fareOf(P).won;
+      onboard(g, ride);
     }
     if (ride.stage !== st.stage) {
       if (st.stage === 'out') say('출항해요. 갑판과 객실을 마음껏 돌아다니세요.'); else if (st.stage === 'quay') say('{to}에 도착했어요. 승선 다리로 내리세요.', { to: nm(P) });
@@ -334,7 +355,7 @@ export function createHarbours({ THREE, scene, boats }) {
       landings.update(dt, Pl); river.update(dt, Pl);
       if (any) clock.sync();
     },
-    dispose() { ride = null; landings.dispose(); river.dispose(); for (const P of ports) { free(P); if (P.steer) steer(P, null); } mat.dispose(); shade(0); },
+    dispose() { disposed = true; pending = null; ride = null; landings.dispose(); river.dispose(); for (const P of ports) { free(P); if (P.steer) steer(P, null); } mat.dispose(); shade(0); },
   };
   if (G()) G().harbours = api;
   return api;
