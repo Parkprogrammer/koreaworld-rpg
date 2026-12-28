@@ -553,8 +553,20 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
 
         const showTour = () => {
           if (cd.tourCard) {
-            const v = cd.tourCard(P.x, P.z);
-            addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }]));
+            // Keep the journey open for province changes. Replace only this card.
+            function showTours(previous) {
+              const v = cd.tourCard(P.x, P.z);
+              const card = addCard(v.got, v.title, v.desc, v.btns.map(([b, f, browse]) => [b, () => {
+                if (!browse) { toggle(false); f(); return; }
+                f();
+                showTours(card);
+              }]));
+              if (previous) {
+                previous.replaceWith(card);
+                card.scrollIntoView?.({ block: 'nearest' });
+              }
+            }
+            showTours();
           }
         };
         const drawGroup = key => {

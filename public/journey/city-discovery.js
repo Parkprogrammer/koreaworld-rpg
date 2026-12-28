@@ -74,7 +74,9 @@ import { encode as saveEncode, decode as saveDecode, merge as saveMerge, applyIn
 import { compose as radioCompose, createRadioGate, TRAFFIC_R as RADIO_R, DELAY as RADIO_DELAY } from './radio-core.js';
 import { createTrivia, card as triviaCard, TRIVIA_CITIES, SHOW_MS as TRIVIA_MS } from './trivia-core.js';
 import { createMetroCollector, REACH_M as METRO_R } from './metro-core.js';
-import { buildTours, createTourCore, REACH_M as TOUR_REACH_M } from './tour-core.js';
+import { tourPicker } from './tour-picker.js';
+import { tourCatalog, nearestUnfinished, label as tourLabel } from './tour-catalog.js';
+import { createTourCore, REACH_M as TOUR_REACH_M } from './tour-core.js';
 import { createTasting, TASTE_R, TASTE_REWARD } from './taste-core.js';
 import { createHaggle, nearStall, HAGGLE_XP } from './haggle-core.js';
 import { scenicSpots, nearestScenic, frame as sceneFrame, clearShot, createAlbum, SCENE_R, SCENE_REWARD } from './scenic-core.js';
@@ -3728,13 +3730,14 @@ body.photo-mode #view-hint{display:none}`;
     return ev;
   }
   // 퀘스트 창 '전국 도시' 탭: 정상 전망 카드, '다음 전망 지점으로'(위치는 추정이라 도착 뒤 걸어서 꼭대기로)
-  // 시티 투어 버스(tour-core.js): 광역시마다 이미 있는 명소,먹거리,전망 3~5곳 고리. J 창 카드에서 고르면 다음 정류장을 지도 목적지로(차에서 Z 자동 주행),
+  // 시티 투어 버스(tour-core.js): 도시마다 3~5곳을 도는 기본 코스와 별도로 불러오는 시군 순환 코스와 산책. J 창 카드에서 고르면 다음 정류장을 지도 목적지로(차에서 Z 자동 주행),
   // 미니맵에 고리 선과 번호 점(번들 지도는 그대로: map.drawMini 를 감싸 그린 뒤 같은 캔버스에 덧그림, 불투명 선이라 겹쳐 그려도 같음), 정류장마다 알림
-  const tour = createTourCore(buildTours({ cities: CITY_DATA.cities, photo: PHOTO_DATA.cities, food: FOOD_DATA.cities, views: VIEW_DATA.views, tops: VIEW_TOP }, toXZ), core.saved,
+  const tour = createTourCore(tourCatalog(CITY_DATA.cities, toXZ), core.saved,
     async id => {
       const mod = await import(new URL('./district-tour-core.js', import.meta.url).href);
       return mod.resolveDistrict(id, core.cities, toXZ);
     });
+  let tourSelection = null;
   let tourD = null, tourPrevD = null;
   const tourDest = (explicit = true) => {
     const nx = tour.next();
@@ -3800,18 +3803,27 @@ body.photo-mode #view-hint{display:none}`;
     if (regionalPass?.active) regionalPass.stop();
     hookMini(); tourDest(); save();
     const nx = tour.next();
-    toast?.(`🚌 ${t.city} 시티 투어 출발: ${t.stops.length}곳 한 바퀴 ${fmtD(t.len)}, 첫 정류장 ${nx.stop.name} (지도에 표시, 차에서 Z: 자동 주행)`);
+    if (tour.got.length) toast?.(`🚌 ${tourLabel(t)} 투어 이어가기 ${tour.got.length}/${t.stops.length}, 다음 ${nx.stop.name}`);
+    else toast?.(`🚌 ${tourLabel(t)} 시티 투어 출발: ${t.stops.length}곳 한 바퀴 ${fmtD(t.len)}, 첫 정류장 ${nx.stop.name} (지도에 표시, 차에서 Z: 자동 주행)`);
     return t;
   }
-  function stopTour() { const t = tour.active; tour.stop(); tourDest(); save(); if (t) toast?.(`🚌 ${t.city} 시티 투어 그만둠`); }
+  function stopTour() {
+    const t = tour.active, n = tour.got.length;
+    tour.stop(); tourDest(); save();
+    if (!t) return;
+    if (n) {
+      tourSelection = null;
+      toast?.(`⏸ ${tourLabel(t)} 투어 저장, ${n}/${t.stops.length}곳 방문`);
+    } else toast?.(`🚌 ${tourLabel(t)} 시티 투어 그만둠`);
+  }
   function checkTour(x, z, now = Date.now()) {
     if (!tour.active) { if (!tour.saved.active) regionalPass?.step(x, z); return null; }
     // 다시 불러온 판(저장된 진행 중 투어)도 미니맵 고리와 목적지를 이어 감
     hookMini(); if (!tourD || tourPrevD.map !== map()) tourDest(false);
     const ev = tour.step(x, z, now), R = REWARD;
     if (!ev) return null;
-    if (ev.done) toast?.(`🏆 ${ev.tour.city} 시티 투어 한 바퀴 완주! ${ev.stop.name}까지 ${ev.total}곳 +${R.tour[0]} XP, ${R.tour[1].toLocaleString()}원`);
-    else toast?.(`🚌 ${ev.tour.city} 시티 투어 ${ev.n}/${ev.total}: ${ev.stop.name} 도착! 다음 ${ev.next.stop.name} ${fmtD(Math.hypot(ev.next.stop.x - x, ev.next.stop.z - z))}`);
+    if (ev.done) toast?.(`🏆 ${tourLabel(ev.tour)} 시티 투어 한 바퀴 완주! ${ev.stop.name}까지 ${ev.total}곳 +${R.tour[0]} XP, ${R.tour[1].toLocaleString()}원`);
+    else toast?.(`🚌 ${tourLabel(ev.tour)} 시티 투어 ${ev.n}/${ev.total}: ${ev.stop.name} 도착! 다음 ${ev.next.stop.name} ${fmtD(Math.hypot(ev.next.stop.x - x, ev.next.stop.z - z))}`);
     try { reward?.(ev.done ? R.tour[0] : R.tourStop[0], ev.done ? R.tour[1] : R.tourStop[1]); } catch {}
     tourDest(false);
     save();
@@ -3833,17 +3845,14 @@ body.photo-mode #view-hint{display:none}`;
     if (t) {
       const got = tour.got, nx = tour.next();
       return {
-        got: false, title: `🚌 ${t.city} 시티 투어 (${got.length}/${t.stops.length})`,
+        got: false, title: `🚌 ${tourLabel(t)} 시티 투어 (${got.length}/${t.stops.length})`,
         desc: t.stops.map((s, i) => `${got.includes(i) ? '✅' : nx?.i === i ? '➡️' : '⬜'} ${i + 1}. ${s.icon} <span>${s.name}</span>`).join(SEP) + `<br>한 바퀴 ${fmtD(t.len)}, 미니맵 보라색 고리를 따라 정류장 ${TOUR_REACH_M} m 안에 들면 도착`,
-        btns: [['🧭 다음 정류장 표시', () => tourDest()], ['🛑 투어 그만두기', () => stopTour()]],
+        btns: [['🧭 다음 정류장 표시', () => tourDest()], [got.length ? '⏸ 저장하고 멈추기' : '🛑 투어 그만두기', () => stopTour()]],
       };
     }
-    const n = tour.tours.filter(item => done[item.id]).length;
-    return {
-      got: n === tour.tours.length && n > 0, title: `🚌 시티 투어 버스 (완주 ${n}/${tour.tours.length})`,
-      desc: tour.tours.map(t => `${done[t.id] ? '✅' : '⬜'} <span>${t.city}</span> ${t.stops.length}곳 ${fmtD(t.len)}`).join(SEP) + '<br>도시를 골라 출발: 명소,먹거리,전망 3~5곳을 한 바퀴, 정류장마다 알림',
-      btns: [regionalButton(), ...tour.tours.map(t => [`🚌 ${t.city}`, () => startTour(t.id)])],
-    };
+    const card = tourPicker(tour.tours, done, x, z, tourSelection, value => { tourSelection = value; }, startTour, fmtD, tour.saved.paused);
+    if (!tourSelection) card.btns.unshift(regionalButton());
+    return card;
   }
   // 엽서(postcard-core.js): 사진 명소(photo.near) 안이나 정상 전망 꼭대기(view.near 이고 isTop)에서 Shift+P 로 지금 화면을 종이 틀에 넣어
   // 장소 이름, 도시, 날짜(KST)를 찍고 JPEG 로 내려받기(toDataURL, 네트워크 없음). 화면 캔버스는 사진 모드,폰 카메라처럼 그리기 직후 바로 읽음.
@@ -4116,7 +4125,13 @@ body.photo-mode #view-hint{display:none}`;
     // 시티 투어: 하고 있으면 다음 정류장을 먼저, 아니면 가장 가까운 안 돈 투어의 출발점
     const nx = tour.next();
     if (nx) out.push({ key: 'tour', icon: '🗺️', label: `시티 투어 다음 정류장 ${nx.stop.name}`, x: nx.stop.x, z: nx.stop.z, prefer: true });
-    else { b = near(tour.tours.filter(t => !tour.saved.done[t.id]), t => t.stops[0]); if (b) out.push({ key: 'tour', icon: '🗺️', label: `${b.it.city} 시티 투어`, ...b.p }); }
+    else {
+      const first = nearestUnfinished(tour.tours, tour.saved.done, x, z, tour.saved.paused);
+      if (first) {
+        const target = first.target(tour.saved.paused?.[first.id]);
+        out.push({ key: 'tour', icon: '🗺️', label: `${tourLabel(first)} 시티 투어`, x:target.x, z:target.z });
+      }
+    }
     return out;
   }
   function achieveCard(x, z, now = Date.now()) {
@@ -4640,6 +4655,7 @@ body.photo-mode #view-hint{display:none}`;
     applyInPlace(core.saved, { ...next, tour: draft.tour, souv: draft.souv, week: draft.week });
     Object.assign(shelf.saved, draft.shelf);
     tour.restore();
+    tourSelection = null;
     weekly.sync(now);
     // Refresh or release a tour hidden under another activity, too.
     tourDest(hadTourDestination || !map()?.dest);
