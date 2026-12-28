@@ -4,7 +4,7 @@
 //    그래서 정류장에서 기다리는 시간이 배차간격과 같다. 실제 시간표는 설정에서 켜고, 기본은 노선마다 1분에 한 대인 촘촘한 배차다(leaves). 다음 버스까지 건너뛰기(skip)는 버스 시계만 앞으로 돌리는 편의 기능이다.
 // Real city buses: routes are laid over the road graph in their real stop order, and every departure of the day has a place on its route at
 // this minute, so buses appear where and when the timetable says. Waiting at a stop takes the real interval; skip() moves the bus clock on.
-import { COACH, createBusTiles, dayOf, departures, joinCoach, joinTiles } from './bus-net.js';
+import { COACH, createBusTiles, dayOf, countOf, minuteAt, joinCoach, joinTiles } from './bus-net.js';
 import { regionsNear } from './bases.js';
 import { busPath, snapStop } from './regional.js';
 import { atCoachPoint, remainingCoachCalls, replaceRideRoute } from './bus-net.js';
@@ -29,21 +29,28 @@ export const SPEED = { city: 5.5, express: 7, metro: 8.5, village: 5, rural: 8, 
 // 자정 앞뒤: 전날 막차가 아직 길에 있을 수 있고, 막차 뒤에는 다음 날 첫차를 기다린다. 사흘치 출발 시각(분)을 빠른 차례로
 const plans = new WeakMap();
 export function trips(r, days) { // days: 어제, 오늘, 내일의 요일. 공휴일은 0이라 이웃 날의 요일로 셈할 수 없다
-  let q = plans.get(r);
-  if (q?.days !== days) plans.set(r, q = { days, A: days.flatMap((wd, i) => departures(dayOf(r, wd)).map(m => m + (i - 1) * DAY)).sort((a, b) => a - b) });
-  return q.A;
+  const q = plans.get(r);
+  if (q?.days === days) return q.A;
+  // Build the cached timeline directly. Most days are already ordered,
+  // but a late service may overlap the next day's first departures.
+  let total = 0;
+  for (const wd of days) total += countOf(dayOf(r, wd));
+  const A = new Array(total);
+  let at = 0, sorted = true;
+  for (let i = 0; i < days.length; i++) {
+    const d = dayOf(r, days[i]), n = countOf(d), shift = (i - 1) * DAY;
+    for (let j = 0; j < n; j++) {
+      const minute = minuteAt(d, j) + shift;
+      if (at && A[at - 1] > minute) sorted = false;
+      A[at++] = minute;
+    }
+  }
+  if (!sorted) A.sort((a, b) => a - b);
+  plans.set(r, { days, A });
+  return A;
 }
 /** 차례로 놓인 A에서 v 이상인 첫 자리 */
 const from = (A, v, b = A.length) => { let a = 0; while (a < b) { const m = a + b >> 1; A[m] < v ? a = m + 1 : b = m; } return a; };
-
-// Mirror bus-net.departures without allocating a departure array for each
-// vehicle's displayed interval. A three-entry day is a frequency range;
-// explicit triples instead carry a fourth, negative sentinel.
-function countOf(d) {
-  if (!d) return 0;
-  if (d.length === 3) return max(0, d[2]);
-  return d.length - (d[d.length - 1] < 0 ? 1 : 0);
-}
 
 function interval(d, n, minute) {
   if (n < 2) return n ? DAY : 0;

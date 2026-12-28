@@ -130,13 +130,24 @@ export function createBusTiles(get, changed) {
 }
 /** 추정 표시: 정류장 순서, 하루 횟수, 첫차와 막차 */
 export const EST = { stops: 1, runs: 2, hours: 4 };
+// Three entries encode an interval. An explicit three-run schedule
+// carries a fourth, negative sentinel which is never a departure.
+export function countOf(d) {
+  if (!d) return 0;
+  if (d.length === 3) return Math.max(0, d[2]);
+  return d.length - (d[d.length - 1] < 0 ? 1 : 0);
+}
+
+export function minuteAt(d, i) {
+  if (d.length !== 3 || !i) return d[i];
+  return d[0] + (d[1] - d[0]) * i / (d[2] - 1);
+}
+
 /** 그날의 출발 시각(분). 횟수만 있으면 첫차와 막차 사이를 고르게 나눈다 */
 export function departures(d) {
-  if (!d) return [];
-  if (d.length !== 3) return d.at(-1) < 0 ? d.slice(0, -1) : d;
-  const [a, b, n] = d;
-  if (!(n > 0)) return [];
-  return n === 1 ? [a] : Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+  const n = countOf(d);
+  if (d && d.length !== 3 && n === d.length) return d;
+  return Array.from({ length: n }, (_, i) => minuteAt(d, i));
 }
 /** 요일(0 일 .. 6 토, 휴일은 0)에 맞는 하루 */
 export const dayOf = (r, wd) => (wd === 0 ? r.sun || r.sat || r.wd : wd === 6 ? r.sat || r.wd : r.wd);
