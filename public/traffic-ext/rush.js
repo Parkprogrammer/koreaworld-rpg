@@ -162,7 +162,9 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
         if (deep) { const c = dot0(o, m) > .8 && front > 0 ? max(0, o.v - 2) : 0; if (c < sp) { sp = c; who = o.kind; ag._wr = o.ref; whoV = o.v; } }
         continue;
       }
-      const other = o.ref?.ru && o.ref.slot != null && !o.ref.yard; if (other && o.v < .5 && v < .5 && ag.order < o.ref.order && near > .02) continue; // 급한 차끼리 서로 기다리지 않는다
+      // 출동 중인 두 차만 순서대로 양보한다. 이미 도착한 차 뒤에는 누구나 멈춘다.
+      if (o.ref?.ru && o.ref.slot != null && !o.ref.yard && o.v < .5 && v < .5 &&
+          ag.order < o.ref.order && near > .02 && o.ref.em?.state !== 'there') continue;
       const dot = o.tx * m[7] + o.tz * m[8], same = dot > .8 && o.v > .3 && (front > ag.len * .5 || !ag.cv);
       const olen = o.len + (same || o.v < 1.5 || dot < -.8 ? 0 : o.v * 1.4); // 가로지르거나 도는 안쪽으로 오는 차: 먼저 지나가려면 앞뒤로 0.7초씩은 남아야 한다
       let hit = Infinity;
