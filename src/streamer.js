@@ -1,5 +1,5 @@
 import { restCanvas } from '../public/lib/canvas-rest.js';
-import { tileFiles, retrySources, waitForMap } from './tile-files.js';
+import { tileFiles, retrySources, waitForMap, trimLandHints } from './tile-files.js';
 import { steadyBuffer } from './steady-fetch.js';
 import { decodeSeoulCrossings } from './crossing-data.js';
 import { setSignFinish, loadSignFaces, setSignGlow } from './sign-glyphs.js';
@@ -3179,6 +3179,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
 
     const ptx = Mf(pos.x / CHUNK_SIZE), ptz = Mf(pos.z / CHUNK_SIZE), sp = Mc(lodCfg.midR / CHUNK_SIZE) + 1;
+    // A jump can own neighbours before their reads are registered.
+    if (!pins.size && krMetas.size) trimLandHints(krMetas, ptx, ptz, sp, loaded, rawC, inFl, liveReads, initialReads, signQ);
     cQ.length = 0;
     for (let dz = -sp; dz <= sp; dz++) for (let dx = -sp; dx <= sp; dx++) {
       const tx = ptx + dx, tz = ptz + dz, gm = getMeta(tx, tz); if (!gm) continue;
