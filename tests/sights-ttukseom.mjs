@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { CAP, LOW, sculpt } from '../public/nature/kit.js';
 import * as N from '../public/nature/ttukseom.js';
 import * as S from '../public/sights/ttukseom.js';
-import { YARD, inside } from '../scripts/fit-ttukseom.mjs';
+import { YARD, inside, DECK } from '../scripts/fit-ttukseom.mjs';
 const D = JSON.parse(fs.readFileSync(new URL('../public/data/nature/ttukseom.json', import.meta.url)));
 { // season, hours, the midday closing
   const t = [[701, 12, 'none'], [1215, 12, 'soon'], [1224, 12, 'soon'], [1231, 8.9, 'early'], [1231, 9, 'open'], [105, 12.5, 'rest'], [105, 13, 'open'], [105, 17, 'late'], [214, 16.9, 'open'], [215, 10, 'over'], [301, 10, 'none']]; for (const [md, h, w] of t) assert.equal(S.sledState(D, md, h), w, `${md} ${h}`);
@@ -43,6 +43,19 @@ const run = (x, steer, o = {}) => { const r = S.rider(x), ev = []; let v = 0, ai
   await c.run(); assert.equal(paid, 1, 'an old booth action at the rack cannot charge'); assert.ok(!save.ticket);
   await at(39, 19.2).find(q => /입장권/.test(q.label)).run(); assert.equal(paid, 2); assert.ok(save.ticket); assert.ok(!at(39, 19.2).some(q => /입장권/.test(q.label)));
   Date.now = () => Date.parse('2026-12-24T03:00:00Z'); c = at(39, 19.2).find(q => /안내/.test(q.label)); const n = paid; await c.run(); assert.equal(paid, n); assert.ok(/월/.test(said.at(-1))); Date.now = () => Date.parse('2027-07-05T03:00:00Z'); assert.equal(at(39, 19.2).length, 0); Date.now = real;
+}
+{ // The old DEM alone looks level. Check the grid and the transitions the player actually stands on.
+  const { setHanRiverData } = await import('../src/hanriver.js');
+  const { decodeSurfaceTile } = await import('../src/streamer.js');
+  const { surface } = await import('../scripts/lib/han-meter.mjs');
+  setHanRiverData(JSON.parse(fs.readFileSync(new URL('../public/data/han-river.json', import.meta.url))));
+  const tile = decodeSurfaceTile(fs.readFileSync(new URL('../public/chunks/height_7_4.bin', import.meta.url)));
+  const H = (x, z) => surface(tile, x, z);
+  assert.ok(tile.fine.size > 0 && N.levelYard(H));
+  // Both ends of the winter hill, the summer pool rims and the apron across the survey edge.
+  for (const [x, z] of [...YARD, ...D.pool, ...D.kids, ...D.baby, ...D.splash]) assert.ok(Math.abs(H(x, z) - DECK) < .011, [x, z]);
+  for (let s = -6; s <= 80; s += 2) for (const v of [-8, 0, 8]) assert.ok(Math.abs(H(...N.HILL.at(s, v)) - DECK) < .011);
+  for (const [x, z] of [[7850, 4100], [7860, 4090], [7878, 4092], [7900, 4132]]) assert.equal(H(x, z), DECK);
 }
 { // The music fountain replaces the schematic paving. Its matching central openings and all five steps remain passable.
   const { strip } = await import('../public/nature/index.js'), { createSolids } = await import('../public/traffic-ext/moving-solids.js');

@@ -21,7 +21,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { decodeTerrainTile, encodeTerrainTile } from '../src/chunk-format.js';
 import { decodeChunk } from '../src/chunk-decode.js';
-import { editBank } from './lib/han-meter.mjs';
+import { setHanRiverData } from '../src/hanriver.js';
+import { coarse, editBank } from './lib/han-meter.mjs';
 import { hideBuildings } from './lib/hide-buildings.mjs';
 import { isHiddenFootprint } from './lib/carriageway-buildings.mjs';
 
@@ -67,6 +68,56 @@ function levelFountain(tile) {
   return updates.length;
 }
 
+// Read the same surface as a walker. Pits from the old empty basins
+// survive in both the metre grid and its adjoining 10 m triangles even
+// where the underlying DEM already carries the level pool apron.
+function gradePool(banks) {
+  const patches = new Set(), edits = [];
+  let fitted = true;
+  const grade = (x, z, h, edge) => {
+    const d = away(x, z, YARD);
+    if (d >= 26 || (d > 0 && h <= 355)) return h;
+    const f = Math.max(0, d - edge) / (26 - edge);
+    const y = Math.round(DECK * 100 + (h - DECK * 100) * f * f * (3 - 2 * f));
+    if (!d && y !== h) fitted = false;
+    return y;
+  };
+  for (const { tile } of banks) {
+    for (const [key, h] of tile.fine) {
+      patches.add(key);
+      const i = Math.round(key / 2048), x0 = i * 50, z0 = (key - i * 2048) * 50;
+      if (x0 < 7700 || x0 > 8020 || z0 < 3920 || z0 > 4210) continue;
+      for (let k = 0; k < 2601; k++) {
+        const y = grade(x0 + k % 51, z0 + Math.floor(k / 51), h[k], FLAT);
+        if (y !== h[k]) edits.push([h, k, y]);
+      }
+    }
+    // The furthest corner of a cell crossing the outline is 10 sqrt(2) m away.
+    for (let i = 0; i < tile.heights.length; i++) {
+      const x = tile.x0 + i % tile.n * tile.cell, z = tile.z0 + Math.floor(i / tile.n) * tile.cell;
+      if (x < 7750 || x > 8020 || z < 3970 || z > 4210) continue;
+      const h = Math.round(tile.heights[i] * 100), y = grade(x, z, h, 14.2);
+      if (y === h) continue;
+      if (tile.cover[i] === 3) throw Error('Ttukseom shoreline at ' + [x, z]);
+      edits.push([tile.heights, i, y / 100]);
+    }
+  }
+  if (fitted) return;
+  for (const [grid, i, y] of edits) grid[i] = y;
+  // Keep exterior edges on the neighbouring triangles after the blend.
+  for (const { tile } of banks) for (const [key, h] of tile.fine) {
+    const i = Math.round(key / 2048), x0 = i * 50, z0 = (key - i * 2048) * 50;
+    if (x0 < 7650 || x0 > 8050 || z0 < 3900 || z0 > 4250) continue;
+    for (const [other, start, step] of [[key - 2048, 0, 51], [key + 2048, 50, 51], [key - 1, 0, 1], [key + 1, 2550, 1]]) {
+      if (patches.has(other)) continue;
+      for (let j = 0; j <= 50; j++) {
+        const k = start + j * step, x = x0 + k % 51, z = z0 + Math.floor(k / 51);
+        if (away(x, z, YARD) <= 37) h[k] = Math.round(coarse(tile, x, z) * 100);
+      }
+    }
+  }
+}
+
 function main() {
   const at = process.argv.indexOf('--root'), ROOT = at > 0 ? path.resolve(process.argv[at + 1]) : path.resolve(import.meta.dirname, '..'), CHECK = process.argv.includes('--check'), DIR = path.join(ROOT, 'public/chunks');
   const buf = p => { const b = fs.readFileSync(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -85,15 +136,26 @@ function main() {
   };
   pad(WALL, APRON, 13, 17);
   for (const t of tiles) for (let j = 0; j < t.d.n; j++) for (let i = 0; i < t.d.n; i++) { const x = t.d.x0 + i * t.d.cell, z = t.d.z0 + j * t.d.cell, q = j * t.d.n + i; if (x < PIT[0] || z < PIT[1] || x > PIT[2] || z > PIT[3] || t.d.cover[q] === 3 || t.d.heights[q] >= BANK - .04) continue; t.d.heights[q] = BANK; t.n++; }
-  // Interior posts only, no halo copies. Blend into fixed outside posts, not into the result of the previous run.
-  for (const t of tiles) if (t.tx === 8 && t.tz === 4) {
-    if (t.d.fine?.size) {
+  const refined = tiles.filter(t => t.d.fine?.size);
+  if (refined.length) {
+    setHanRiverData(JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/han-river.json'))));
+    const banks = refined.map(t => {
       if (t.n) throw Error('Rebuild the original pool yard before the Ttukseom riverbank survey');
-      const bank = editBank(fs.readFileSync(t.f));
-      t.n = levelFountain(bank.tile);
-      if (t.n) t.output = bank.encode();
-      continue;
+      const bytes = fs.readFileSync(t.f);
+      return { t, bytes, ...editBank(bytes) };
+    });
+    gradePool(banks);
+    for (const b of banks) {
+      if (b.t.tx === 8 && b.t.tz === 4) levelFountain(b.tile);
+      const packed = b.encode();
+      if (!b.bytes.equals(packed)) {
+        b.t.n = packed.reduce((n, v, i) => n + +(v !== b.bytes[i]), 0);
+        b.t.output = packed;
+      }
     }
+  }
+  // On a fresh bake the original terrain is still a single grid.
+  for (const t of tiles) if (t.tx === 8 && t.tz === 4 && !t.d.fine?.size) {
     const { x0, z0, cell, n, heights, cover } = t.d;
     for (let z = 4050; z <= 4180; z += cell) {
       const q = x => (z - z0) / cell * n + (x - x0) / cell;

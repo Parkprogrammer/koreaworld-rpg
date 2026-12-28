@@ -15,16 +15,19 @@ export function surface(tile, x, z) {
   return fineHeight(tile, x, z) ?? coarse(tile, x, z);
 }
 
-// Limit this writer to the HBM1 + HTM1 layout present on these islands. Keep the
-// original DEM and any prior transition entries at their original precision.
+// A bank tile here has one survey (YDM1 for Yeouido, HBM1 elsewhere)
+// and HTM1. Never turn a metre-grid edit into a write of just the 10 m DEM.
 export function editBank(bytes) {
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const tile = decodeSurfaceTile(bytes);
   const { n, heights, cover, fine } = tile;
   const base = 16 + n * n * 3;
-  assert.equal(data.getUint32(base), 0x48424d31);
+  const tag = data.getUint32(base);
+  assert(tag === 0x48424d31 || tag === 0x59444d31);
+  const words = tag === 0x48424d31 ? 2927 : 2601;
+  const span = 4 + words * 2;
   const original = decodeSurfaceTile(bytes.subarray(0, base));
-  const edge = base + 6 + data.getUint16(base + 4, true) * 5858;
+  const edge = base + 6 + data.getUint16(base + 4, true) * span;
   assert.equal(data.getUint32(edge), 0x48544d31);
   const before = heights.slice(), rows = new Map(), count = data.getUint16(edge + 4, true);
   assert.equal(bytes.length, edge + 6 + 4 * count);
@@ -33,16 +36,21 @@ export function editBank(bytes) {
   function encode() {
     for (let i = 0; i < before.length; i++) {
       if (Math.abs(heights[i] - before[i]) < .005) continue;
-      assert(cover[i] !== 3 && heights[i] > 3.55 && before[i] > 3.55);
+      // The empty basins of the Ttukseom outdoor pool were read as river.
+      // Restore the dry DEM there only if the override itself made the pit.
+      if (before[i] <= 3.55) {
+        assert(rows.has(i) && original.cover[i] !== 3 && heights[i] === original.heights[i]);
+      }
+      assert(cover[i] !== 3 && heights[i] > 3.55);
       rows.set(i, Math.round(heights[i] * 100));
     }
-    const out = new Uint8Array(base + 6 + fine.size * 5858 + 6 + rows.size * 4);
+    const out = new Uint8Array(base + 6 + fine.size * span + 6 + rows.size * 4);
     const dst = new DataView(out.buffer);
     out.set(bytes.subarray(0, base + 4));
     dst.setUint16(base + 4, fine.size, true);
     let at = base + 6;
     for (const [key, grid] of fine) {
-      assert.equal(grid.length, 2927);
+      assert.equal(grid.length, words);
       const ix = Math.round(key / 2048), iz = key - ix * 2048;
       dst.setInt16(at, ix, true);
       dst.setInt16(at + 2, iz, true);
