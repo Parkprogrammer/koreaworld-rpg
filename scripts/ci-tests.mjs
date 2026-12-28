@@ -867,6 +867,8 @@ const owners = [
     ['bus-daily-calendar', 'bus-daily-services']],
   [/^(?:(?:data\/bus\/routes|public\/bus)\/(?:chungcheong|gyeongbuk|gyeongnam|jeolla)\/|public\/data\/regional-transit\/kr-(?:chungcheong|gyeongbuk|gyeongnam|jeolla)-|scripts\/bake-bus\.mjs$)/,
     ['bus-daily-services']],
+  [/^(?:public\/bus\/jeolla\/|scripts\/bake-bus\.mjs$|data\/bus\/routes\/jeolla\/(?:goheung|yeongam)\.json$|public\/data\/regional-transit\/kr-jeolla-(?:goheung|yeongam)\.json$)/,
+    ['regional-holiday-services']],
   [/^public\/(?:traffic-ext\/terminals|npc\/regional-crowd)\.js$/, ['terminal-coach-calls']],
   [/^public\/pad\//, ['gamepad']],
   [/^public\/(?:app-ext\/(?:fleet|car-dents|glass-bits|scooter-scars)|traffic-ext\/street-dents)\.js$/, ['crash-scars', 'car-dents', 'street-dents', 'carjack']],
