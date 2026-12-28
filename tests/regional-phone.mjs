@@ -137,6 +137,17 @@ async function verify(browser, english) {
   await byLabel('취소').click();
   assert.deepEqual(await stored(), original);
   await byLabel('이동이 짧은 순서 찾기').click();
+  // A second tab starts this exact plan, so the plan key itself has
+  // not changed. Saving the stale preview must not retire its progress.
+  await byLabel('이 순서로 저장').waitFor();
+  const activeKey = storageKey.replace('.plan.', '.active.');
+  const checkpoint = {version:1, index:1, stops:original.map(id=>({id,name:id,suffix:''}))};
+  await page.evaluate(([key,run])=>localStorage.setItem(key,JSON.stringify(run)),[activeKey,checkpoint]);
+  await byLabel('이 순서로 저장').click();
+  assert.deepEqual(await stored(), original);
+  assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),activeKey),checkpoint);
+  await byLabel('진행 종료').click();
+  await byLabel('이동이 짧은 순서 찾기').click();
   await byLabel('이 순서로 저장').click();
   assert.deepEqual(await stored(), [original[0], original[2], original[1], original[3]]);
   for (let i = 0; i < 4; i++) await remove.first().click();

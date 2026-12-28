@@ -4,6 +4,7 @@ import { regions } from '../public/journey/rural/places.js';
 import { piers } from '../public/journey/islands/piers.js';
 import { decode } from '../public/journey/trails/line.js';
 import { buildIndex, offset, planStore } from '../public/journey/regional/plan.js';
+import { progressFor, taskFor } from '../public/journey/regional/progress.js';
 import { shorter } from '../public/journey/regional/shorter.js';
 
 const read = name => JSON.parse(readFileSync('public/data/trails/' + name + '.json'));
@@ -28,6 +29,26 @@ raw = JSON.stringify(ids(route));
 assert.equal(plan.edit('reorder', ids(result.stops)), 'conflict');
 assert.deepEqual(plan.read(), ids(route));
 
+// Starting a trip writes a separate checkpoint; the saved plan IDs do
+// not change until a user actually edits them.
+{
+  const records = new Map(), db = {
+    getItem:k=>records.get(k) ?? null, setItem:(k,v)=>records.set(k,v), removeItem:k=>records.delete(k)
+  };
+  const itinerary = planStore('two',db);
+  itinerary.read();
+  assert.equal(itinerary.edit('append',ids(route)), 'saved');
+  const preview = progressFor('two',db), other = progressFor('two',db);
+  assert.ok(preview.canEdit());
+  assert.ok(other.start(route));
+  assert.equal(other.arrive('rural','wando'),'advanced');
+  assert.equal(preview.canEdit(),false);
+  assert.equal(preview.current.index,1);
+  assert.deepEqual(itinerary.read(),ids(route));
+  assert.ok(preview.stop());
+  assert.ok(preview.canEdit());
+}
+
 // Independent brute-force check of all 720 interior orders for each group.
 function cheapest(from, remaining, to) {
   if (!remaining.length) return offset(from,to).distance;
@@ -47,6 +68,13 @@ const cargo = [rural('wando'), index.get('islands:wando'), index.get('islands:ch
 const trip = [rural('yanggu'), ...cargo, rural('hongcheon'), rural('haenam')];
 const moved = await shorter(trip, rows, signal);
 assert.deepEqual(moved.stops, [trip[0], trip[4], ...cargo, trip.at(-1)]);
+
+// Neither the delivery port pair nor either leg of a crossing can be
+// split or silently assigned to a different farm.
+for (const stop of cargo) {
+  const task = stops=>taskFor({stops,index:stops.indexOf(stop)}).intent;
+  assert.deepEqual(task(moved.stops),task(trip));
+}
 
 // Each surveyed trail has a different exit. Compare the two legal
 // orders independently, measuring from there rather than the trailhead.
@@ -73,6 +101,18 @@ for (const row of rows) {
 const first = rows.find(r => r.parts > 1 && r.part === 1);
 const pair = [1,2].map(part => index.get('trails:' + first.key.slice(0,-1) + part));
 assert.equal(await shorter([route[0], ...pair, route[3]], rows, signal, survey), null);
+// A late failure in another pack cannot produce a partial recommendation.
+const otherStage = rows.find(r=>r.pack!==first.pack && r.key.split('-')[0]!==first.key.split('-')[0]);
+const partial = [route[0],pair[0],route[2],index.get('trails:'+otherStage.key),route[3]];
+const original = ids(partial);
+let requests = 0;
+await assert.rejects(shorter(partial, rows, signal, row=>{
+  if (++requests===2) throw Error('offline');
+  return survey(row);
+}), /offline/);
+assert.equal(requests,2);
+assert.deepEqual(ids(partial),original);
+
 const abort = new AbortController();
 await assert.rejects(shorter([route[0],pair[0],route[2],route[3]], rows, abort.signal, row => {
   abort.abort();

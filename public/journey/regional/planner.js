@@ -81,7 +81,7 @@ export function mount(root, ctx) {
 
   function edit(action, id) {
     if (!live() || ctx.progress.current) return;
-    const response = store.edit(action, id);
+    const response = ctx.progress.canEdit() ? store.edit(action, id) : 'conflict';
     notice.textContent = response === 'saved' ? t('저장 완료') : t(errors[response] || '다시 시도');
     ids = store.read();
     if (!ids) {
