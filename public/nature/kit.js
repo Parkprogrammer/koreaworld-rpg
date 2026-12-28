@@ -6,6 +6,8 @@ const { hypot, sin, cos, PI, max, min, floor } = Math;
 export const hash = (a, b, c = 0) => { let h = Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663) ^ Math.imul(c | 0, 83492791); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); h = Math.imul(h ^ h >>> 12, 0x297a2d39); return ((h ^ h >>> 15) >>> 0) / 4294967296; };
 export const tint = (c, k) => c.map(v => max(0, min(1, v * k)));
 export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+/** Glow of mark() too weak to be seen: the wear of street furniture (rust, chipped paint) leaves these faces alone. WORN: the same for the shader, see app-ext/prop-wear.js */
+export const UNWORN = .012, WORN = '(1. - step(.006, vNat.y) * step(vNat.y, .02))';
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = v => { const l = hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 
