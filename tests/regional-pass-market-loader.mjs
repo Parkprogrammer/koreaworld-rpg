@@ -56,6 +56,12 @@ assert.equal(reads, 2, 'completed responses must not keep a discarded catalogue 
   assert.equal(single.byId.size, fixture.routes.length);
   assert.equal(single.byRegion.size, 1);
   assert.deepEqual(await load('delivery', { signal, id: sample }), saved);
+  // A cached pack from before the two new county starts cannot retire
+  // a parcel picked up in the newer version.
+  const previous = createMarketLoader(async () => ({ ...fixture, routes: fixture.routes.slice(0, 125) }));
+  for (const id of ['cargo-extra-hoein', 'cargo-extra-majeon']) {
+    await assert.rejects(previous('delivery', { signal, id }), /Incomplete market catalogue/);
+  }
 }
 
 // Exercise the browser reader through boot restoration. Losing the second

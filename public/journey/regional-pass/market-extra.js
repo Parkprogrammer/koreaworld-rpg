@@ -1,11 +1,10 @@
-// On-demand market deliveries. Save IDs are independent of market-day order.
 import { marketCalendar } from './market-calendar.js';
 import { asJourney, indexMarkets } from './market-records.js';
 import { selectRows } from './market-rank.js';
 
 const source = new URL('../../data/regional-pass/market-circuits.json', import.meta.url);
-// The published 2026-11-09 SEMAS pack has no count in its header.
-const releasedRoutes = 125;
+// Keep saves when an older pack lacks the route.
+const releasedRoutes = 127;
 
 async function readCatalogue(url, signal) {
   if (url.protocol === 'file:' && globalThis.process?.getBuiltinModule) {
@@ -17,16 +16,15 @@ async function readCatalogue(url, signal) {
   return response.json();
 }
 
-function load(loadData, signal, id) {
-  return Promise.resolve().then(() => loadData(source, signal)).then(data => {
-    if (signal?.aborted) return null;
-    try {
-      return indexMarkets(data, id);
-    } catch (error) {
-      globalThis.dispatchEvent?.(new Event('koop:skew'));
-      throw error;
-    }
-  });
+async function load(read, signal, id) {
+  const data = await read(source, signal);
+  if (signal?.aborted) return null;
+  try {
+    return indexMarkets(data, id);
+  } catch (error) {
+    globalThis.dispatchEvent?.(new Event('koop:skew'));
+    throw error;
+  }
 }
 
 // Only unsignalled requests share a full catalogue.
@@ -50,7 +48,6 @@ export function createMarketLoader(read = readCatalogue) {
       throw error;
     }
     if (!catalogue || signal?.aborted) return [];
-    // Only a complete pack can retire a route.
     if (id != null) {
       const row = catalogue.byId.get(id);
       if (row) return [asJourney(row)];
