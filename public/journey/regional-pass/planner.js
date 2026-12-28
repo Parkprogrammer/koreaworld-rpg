@@ -1,13 +1,4 @@
 const radians = Math.PI / 180;
-const initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
-function normalize(text) {
-  return text.normalize('NFC').toLowerCase().replace(/[\s'’.-]+/gu,'');
-}
-
-function leading(text) {
-  return text.replace(/[가-힣]/gu,c => initials[Math.floor((c.charCodeAt(0)-44032)/588)]);
-}
-
 export function distance(a,b) {
   const dy = (b[2]-a[2])*radians;
   const dx = (b[3]-a[3])*radians;
@@ -20,76 +11,11 @@ export function legs(route) {
   return stops.map((stop,i) => i ? distance(stops[i-1],stop) : 0);
 }
 
-function keywords(route) {
-  const fields = [route.name,route.en,route.area,route.areaEn,route.theme,route.themeEn,route.region];
-  for (const [ko,en] of route.stops) fields.push(ko,en);
-  const key = normalize(fields.filter(Boolean).join('|'));
-  return key+'|'+leading(key);
-}
-
 export function fromPlayer(stop,position,toXZ) {
   if (!Number.isFinite(position?.x) || !Number.isFinite(position?.z)) return null;
   const [x,z] = toXZ(stop[2],stop[3]);
   const km = Math.hypot(position.x-x,position.z-z)/1000;
   return Number.isFinite(km) ? km : null;
-}
-
-function marketDigit(now) {
-  const date = new Date(+now+9*3600000).getUTCDate();
-  return (date-1)%5+1;
-}
-
-export function isMarketDay(digit,now) {
-  return marketDigit(now) === digit;
-}
-
-const pageSize = 6;
-export function createPlanner(routes,{position,toXZ,now,favorites,done}) {
-  const rows = routes.map(route => ({
-    route,
-    km:legs(route).reduce((sum,length)=>sum+length,0),
-    start:fromPlayer(route.stops[0],position,toXZ),
-    key:null
-  }));
-  const near = rows.some(row=>row.start !== null);
-  const orders = {
-    nearest:(a,b)=>(a.start??Infinity)-(b.start??Infinity),
-    shortest:(a,b)=>a.km-b.km
-  };
-  const filters = {
-    todo:r=>!done.has(r.route.id),
-    stamped:r=>done.has(r.route.id),
-    saved:r=>favorites.has(r.route.id),
-    today:(r,day)=>r.route.stops[0][4] === day
-  };
-  // The route metrics belong to this position snapshot. Keep just the
-  // active order, never a filtered list of changing bookmarks or stamps.
-  let ranked, comparator;
-  function select({query='',order,filter,page=0}) {
-    const tokens = query.slice(0,80).trim().split(/\s+/u).map(normalize).filter(Boolean);
-    // A sheet can remain open over Korean midnight. Use a single clock
-    // reading for the filter and badges, including after returning from detail.
-    const day = marketDigit(now === undefined ? Date.now() : now);
-    const accept = Object.hasOwn(filters,filter) ? filters[filter] : null;
-    const compare = Object.hasOwn(orders,order) ? orders[order] : null;
-    if (compare && comparator !== compare) {
-      ranked = rows.slice().sort(compare);
-      comparator = compare;
-    }
-    const source = compare ? ranked : rows;
-    const matches = !accept && !tokens.length ? source : source.filter(row =>
-      (!accept || accept(row,day)) &&
-      tokens.every(token => (row.key ??= keywords(row.route)).includes(token)));
-    const pages = Math.ceil(matches.length/pageSize);
-    const index = Math.max(0,Math.min(pages-1,Math.floor(page)||0));
-    return {
-      pages,index,count:matches.length,
-      items:matches.slice(index*pageSize,(index+1)*pageSize).map(row => ({
-        ...row,today:row.route.stops[0][4] === day
-      }))
-    };
-  }
-  return {near,select};
 }
 
 export function bookmarks({saved,save}) {

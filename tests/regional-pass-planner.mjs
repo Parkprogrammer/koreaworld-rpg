@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {
-  bookmarks, createPlanner, distance, fromPlayer, isMarketDay, legs
+  bookmarks, distance, fromPlayer, legs
 } from '../public/journey/regional-pass/planner.js';
+import { createPlanner, isMarketDay } from '../public/journey/regional-pass/browse.js';
 import { routes as markets,marketDate } from '../public/journey/regional-pass/delivery.js';
 import { routes as trails } from '../public/journey/regional-pass/trails.js';
 import { requests,restore,supportsMore,extend } from '../public/journey/regional-pass/catalog.js';
