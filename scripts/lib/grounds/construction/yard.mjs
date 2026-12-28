@@ -73,11 +73,11 @@ const USUAL = {
 };
 const MACHINES = { excavator: 8, dump: 7 }; // types of the parked vehicles of the game that are the same thing
 
-/** Things about one part of a site. parked: types of the vehicles that the game has there already */
-export function aboutYard(plot, { room, stage, area, seed, parked, ok }) {
+/** Things about one part of a site. parked: types of the vehicles that the game has there already, most: how many at most */
+export function aboutYard(plot, { room, stage, area, seed, parked, most, ok }) {
   const out = [];
   const [s, c] = [Math.sin(plot.yaw), Math.cos(plot.yaw)];
-  const want = Math.max(1, Math.min(USUAL[stage].length, Math.round(Math.sqrt(area) / 22)));
+  const want = Math.max(1, Math.min(most, USUAL[stage].length, Math.round(Math.sqrt(area) / 22)));
   USUAL[stage].slice(0, want).forEach((kind, n) => {
     if (MACHINES[kind] && parked.includes(MACHINES[kind])) return;
     const what = thing(kind, seed, n);

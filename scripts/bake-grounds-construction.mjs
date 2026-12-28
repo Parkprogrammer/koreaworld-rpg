@@ -6,6 +6,7 @@
 //   cranes    yard.mjs material, offices, machines
 // The bare earth of the sites is painted into the ground by scripts/paint-construction-ground.mjs.
 // Baked after pitches, playgrounds and barriers. Usage: node scripts/bake-grounds-construction.mjs [--check]
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { hash } from '../public/nature/kit.js';
 import { packPoints } from '../public/grounds/format.js';
@@ -26,13 +27,16 @@ import { area, centroid, inside, smallestRect } from './lib/grounds/shapes.mjs';
 import { readGrounds } from './lib/grounds/source.mjs';
 import { cellOf } from './lib/korea-cells.mjs';
 
+// ids of the sites that the bake looked at and left out, for the ground: scripts/paint-construction-ground.mjs
+const LEFT = new URL('../data/grounds/construction-left-out.json', import.meta.url);
 const SQUARE = 4000;      // metres
 const LEAST = 120;        // square metres
 const CORNERS = 60;
 const FINISHED = { under: .3, close: .72, near: 14 }; // shares of the site under buildings, and within `near` metres of one
 const PART = 170;         // metres of one part of a large site
 const WHOLE = 45000;      // square metres up to which a site is one part
-const BARE = .45;         // share of the parts of wide building land where only earth is moved
+const BARE = .78;         // share of the parts of wide building land where only earth is moved: a new quarter is built one block after the other
+const FEW = 3;            // things about on such a part
 const BARRIER = .8;       // metres, a barrier of plastic or concrete beside earthworks
 const FLATS = 10;         // blocks in one part at most
 
@@ -69,18 +73,17 @@ function groundOf(part, ring) {
 function useOf(kind, seed) {
   if (kind !== 'town') return kind;
   const draw = hash(seed, 1, 63);
-  return draw < BARE ? 'earth' : draw < .8 ? 'flats' : 'house';
+  return draw < BARE ? 'earth' : draw < .92 ? 'flats' : 'house';
 }
 
 function* things(site, ground) {
   const { ring, size, kind, near, share, seed } = site;
-  const { room, ok, parked } = ground;
+  const { room, ok, parked, blocks } = ground;
   const rect = smallestRect(ring);
   if (kind === 'road') {
     yield* alongStrip(ring, strip(ring, size).wide, { room, seed, parked: [], ok });
     return;
   }
-  const blocks = [];
   let n = 0;
   for (const part of partsOf(rect, size)) {
     const own = seed + 101 * n++;
@@ -90,7 +93,7 @@ function* things(site, ground) {
     const at = kind === 'town' ? Math.min(.97, Math.max(.02, share + .5 * (hash(own, 2, 64) - .5))) : share;
     const here = parked.filter(([x, z]) => Math.hypot(x - part.x, z - part.z) < Math.hypot(part.long, part.wide) / 2).map(p => p[3]);
     if (use !== 'earth') yield* bodiesOn(part, { kind: use, room, near, area: land, share: at, seed: own, most: use === 'flats' ? FLATS : 3, blocks, ok });
-    yield* aboutYard(part, { room, stage: use === 'earth' ? 'earth' : stageOf(at), area: land, seed: own, parked: here, ok });
+    yield* aboutYard(part, { room, stage: use === 'earth' ? 'earth' : stageOf(at), area: land, seed: own, parked: here, most: kind === 'town' && use === 'earth' ? FEW : Infinity, ok });
   }
 }
 
@@ -151,7 +154,7 @@ function smaller(sites, site) {
 export function plan() {
   const { sites, count, meta } = readSites();
   const [around, twins, others] = [createAround(), createTwins(), createOthers()];
-  const [rows, kept] = [[], []];
+  const [rows, kept, left, blocks] = [[], [], [], []]; // blocks: the flats of all sites, for their light
   for (const site of sites) {
     const { ring, size, kind } = site;
     const [x0, x1, z0, z1] = site.box;
@@ -161,6 +164,7 @@ export function plan() {
     const { under, close } = room.covered(FINISHED.near);
     if (kind !== 'road' && (under > FINISHED.under || close > FINISHED.close) || others.course(ring, site.box)) {
       count.finished++;
+      left.push(site.id);
       continue;
     }
     // corners and middle of a thing lie on nothing that another module draws
@@ -171,22 +175,38 @@ export function plan() {
         return !others.why(x + c * u + s * v, z - s * u + c * v);
       });
     };
-    const ground = { room, around, twins, others, lines, parked, ok };
+    const ground = { room, around, twins, others, lines, parked, blocks, ok };
     const own = [...edges(site, ground), ...things(site, ground)];
     if (!own.length) {
       count['nothing free']++;
+      left.push(site.id);
       continue;
     }
     kept.push({ ring, size, kind, stage: stageOf(site.share), said: site.said, dated: site.dated });
     rows.push(...own);
   }
-  return { rows, kept, count, meta };
+  return { rows, kept, left: left.sort(), count, meta };
+}
+
+/** Outlines of the sites that are built, without the work of the bake */
+export function keptRings() {
+  const left = new Set(JSON.parse(readFileSync(LEFT)).sites);
+  return readSites().sites.filter(s => !left.has(s.id)).map(s => s.ring);
+}
+
+/** Writes the list of what is left out. Answers its name if it differs */
+function writeLeft(sites, meta, check) {
+  const text = JSON.stringify({ ...meta, sites }, null, 1) + '\n';
+  if (existsSync(LEFT) && readFileSync(LEFT, 'utf8') === text) return [];
+  if (!check) writeFileSync(LEFT, text);
+  return ['construction-left-out.json'];
 }
 
 export function bake({ check = false } = {}) {
-  const { rows, kept, count, meta } = plan();
+  const { rows, kept, left, count, meta } = plan();
   const items = rows.map(s => ({ x: s.x, z: s.z, row: [...encode(s), ...(LINES.has(s.kind) ? packPoints(s.points, s.x, s.z) : [])] }));
-  return { ...writeGroup('construction', items, meta, { check }), rows, kept, count };
+  const written = writeGroup('construction', items, meta, { check });
+  return { ...written, differ: [...written.differ, ...writeLeft(left, meta, check)], rows, kept, count };
 }
 
 const tally = (list, of) => Object.entries(list.reduce((t, p) => ({ ...t, [of(p)]: (t[of(p)] || 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).map(e => e.join(' ')).join(', ');

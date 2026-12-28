@@ -1,5 +1,5 @@
 // The free ground of one building site, read once into squares: how far each place is from buildings, roads, rails and vehicles of the game and from the outline.
-import { inPoly, segD } from '../../korea-cells.mjs';
+import { inPoly } from '../../korea-cells.mjs';
 
 const BODY = 1;   // metres beside an obstacle that count as part of it
 const AROUND = 30; // metres round the outline that are read too
@@ -8,9 +8,16 @@ const DIAGONAL = Math.SQRT2;
 
 const flat = P => P.flat();
 
+// Rooms are asked for by the thousand and one after the other, so they share their arrays: a new room ends the one before it
+const kept = new Map();
+function squares(name, Type, size) {
+  if (!(kept.get(name)?.length >= size)) kept.set(name, new Type(size));
+  return kept.get(name).subarray(0, size).fill(0);
+}
+
 /** Squares to the nearest square that is set, measured along sides and corners (up to 8 % too far) */
-function distances(set, n, m) {
-  const d = new Float32Array(n * m);
+function distances(name, set, n, m) {
+  const d = squares(name, Float32Array, n * m);
   const D = DIAGONAL;
   for (let q = 0; q < d.length; q++) d[q] = set[q] ? 0 : 1e6;
   for (let j = 0, q = 0; j < m; j++) {
@@ -42,7 +49,7 @@ function distances(set, n, m) {
   return d;
 }
 
-/** buildings: rings [[x, z] ...], lines: { a, b, half }, spots: [x, z, r]. Everything in metres of the world */
+/** buildings: rings [[x, z] ...], lines: { a, b, half }, spots: [x, z, r]. Everything in metres of the world. One room at a time */
 export function createRoom(ring, { buildings, lines, spots = [] }, size) {
   const [xs, zs] = [0, 1].map(k => ring.map(p => p[k]));
   const [, g] = WIDTHS.find(([most]) => size <= most);
@@ -50,7 +57,7 @@ export function createRoom(ring, { buildings, lines, spots = [] }, size) {
   const n = Math.ceil((Math.max(...xs) + AROUND - x0) / g);
   const m = Math.ceil((Math.max(...zs) + AROUND - z0) / g);
   const slack = g * DIAGONAL; // a place and the edge of an obstacle lie anywhere in their squares
-  const [built, blocked, outside, taken] = [0, 1, 2, 3].map(() => new Uint8Array(n * m));
+  const [built, blocked, outside, taken] = ['built', 'blocked', 'outside', 'taken'].map(name => squares(name, Uint8Array, n * m));
 
   const paint = (to, [a, b, c, d], covers) => {
     for (let j = Math.max(0, Math.floor((b - z0) / g)); j <= Math.min(m - 1, Math.floor((d - z0) / g)); j++) {
@@ -63,14 +70,32 @@ export function createRoom(ring, { buildings, lines, spots = [] }, size) {
     const [us, vs] = [0, 1].map(k => P.map(p => p[k]));
     return [Math.min(...us) - e, Math.min(...vs) - e, Math.max(...us) + e, Math.max(...vs) + e];
   };
-  const edge = (P, x, z) => P.some((p, i) => segD(x, z, ...p, ...P[(i + 1) % P.length]) < BODY);
+  /** Squares within r metres of the line from a to b. Written without helpers: it is asked some hundred million times */
+  const stroke = (to, [ax, az], [bx, bz], r) => {
+    const [dx, dz] = [bx - ax, bz - az];
+    const l = dx * dx + dz * dz || 1;
+    const [i0, i1] = [Math.max(0, Math.floor((Math.min(ax, bx) - r - x0) / g)), Math.min(n - 1, Math.floor((Math.max(ax, bx) + r - x0) / g))];
+    const [j0, j1] = [Math.max(0, Math.floor((Math.min(az, bz) - r - z0) / g)), Math.min(m - 1, Math.floor((Math.max(az, bz) + r - z0) / g))];
+    for (let j = j0; j <= j1; j++) {
+      const z = z0 + (j + .5) * g - az;
+      for (let i = i0; i <= i1; i++) {
+        const x = x0 + (i + .5) * g - ax;
+        let t = (x * dx + z * dz) / l;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const u = x - dx * t;
+        const v = z - dz * t;
+        if (u * u + v * v < r * r) to[j * n + i] = 1;
+      }
+    }
+  };
 
   for (const P of buildings) {
     const F = flat(P);
     paint(built, box(P, 0), (x, z) => inPoly(x, z, F));
-    paint(blocked, box(P, BODY), (x, z) => inPoly(x, z, F) || edge(P, x, z));
+    paint(blocked, box(P, 0), (x, z) => inPoly(x, z, F));
+    P.forEach((p, i) => stroke(blocked, p, P[(i + 1) % P.length], BODY));
   }
-  for (const { a, b, half } of lines) paint(blocked, box([a, b], half + BODY), (x, z) => segD(x, z, ...a, ...b) < half + BODY);
+  for (const { a, b, half } of lines) stroke(blocked, a, b, half + BODY);
   for (const [x, z, r] of spots) paint(blocked, [x - r, z - r, x + r, z + r], (u, v) => Math.hypot(u - x, v - z) < r);
   const F = flat(ring);
   outside.fill(1);
@@ -83,21 +108,12 @@ export function createRoom(ring, { buildings, lines, spots = [] }, size) {
     cuts.sort((a, b) => a - b);
     for (let c = 0; c + 1 < cuts.length; c += 2) for (let i = Math.max(0, Math.ceil((cuts[c] - x0) / g - .5)); x0 + (i + .5) * g < cuts[c + 1] && i < n; i++) outside[j * n + i] = 0;
   }
-  const [toBlocked, toEdge, toBuilt] = [blocked, outside, built].map(set => distances(set, n, m));
+  const [toBlocked, toEdge, toBuilt] = [['to blocked', blocked], ['to edge', outside], ['to built', built]].map(([name, set]) => distances(name, set, n, m));
   const read = (d, x, z) => {
-    const [i, j] = [Math.floor((x - x0) / g), Math.floor((z - z0) / g)];
+    const i = Math.floor((x - x0) / g);
+    const j = Math.floor((z - z0) / g);
     return i < 0 || j < 0 || i >= n || j >= m ? 0 : Math.max(0, d[j * n + i] * g * .92 - slack);
   };
-  const corners = ({ x, z, yaw }, u, v) => {
-    const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-    return [x + c * u + s * v, z - s * u + c * v];
-  };
-  function* over(rect, grown = 0) {
-    const [l, w] = [rect.long / 2 + grown, rect.wide / 2 + grown];
-    const step = 1.5 * g;
-    const [a, b] = [l, w].map(h => Math.max(1, Math.ceil(2 * h / step)));
-    for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) yield corners(rect, (i / a * 2 - 1) * l, (j / b * 2 - 1) * w);
-  }
 
   /** Shares of the site under buildings and within `near` metres of one */
   function covered(near) {
@@ -124,9 +140,18 @@ export function createRoom(ring, { buildings, lines, spots = [] }, size) {
     within: (x, z) => read(toEdge, x, z),
     /** A rectangle { x, z, yaw, long, wide } stands free: margin metres to obstacles, edge metres to the outline, and on nothing that was put down before */
     fits(rect, margin, edge) {
-      for (const [x, z] of over(rect)) {
-        if (read(toBlocked, x, z) < margin || read(toEdge, x, z) < edge) return false;
-        if (taken[Math.floor((z - z0) / g) * n + Math.floor((x - x0) / g)]) return false;
+      const { x, z, yaw, long, wide } = rect;
+      const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+      const [a, b] = [long, wide].map(l => Math.max(1, Math.ceil(l / (1.5 * g))));
+      for (let i = 0; i <= a; i++) {
+        const u = (i / a - .5) * long;
+        for (let j = 0; j <= b; j++) {
+          const v = (j / b - .5) * wide;
+          const px = x + c * u + s * v;
+          const pz = z - s * u + c * v;
+          if (read(toBlocked, px, pz) < margin || read(toEdge, px, pz) < edge) return false;
+          if (taken[Math.floor((pz - z0) / g) * n + Math.floor((px - x0) / g)]) return false;
+        }
       }
       return true;
     },

@@ -6,7 +6,7 @@ import { NET as RULE, RAIL } from './rules.js';
 import { NET, STEEL, YELLOW, both, handrail } from './parts.js';
 
 export const SHEETS = [[.33, .44, .49], [.36, .45, .38], [.56, .58, .55], [.42, .49, .53]];
-const FORMS = [[.5, .3, .22], [.36, .42, .46], [.55, .45, .24]];
+const FORMS = [[.47, .34, .28], [.36, .42, .46], [.55, .45, .24]];
 
 /** Corners of a rectangle grown by e metres, counted round */
 const ring = (long, wide, e) => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => [a * (long / 2 + e), b * (wide / 2 + e)]);

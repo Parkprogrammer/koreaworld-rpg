@@ -92,7 +92,7 @@ function craneBy(room, body, made, { kind, area, seed, n, look }) {
 
 /**
  * Buildings over one part of a site. plot: { x, z, yaw, long, wide }, area: square metres of its ground, share: of the time that has passed, most: how many at
- * most, blocks: the flats of the site so far, ok(body): nothing else stands there. Answers rows
+ * most, blocks: the flats of all sites so far, ok(body): nothing else stands there. Answers rows
  */
 export function bodiesOn(plot, { kind, room, near, area, share, seed, most, blocks, ok }) {
   const sizes = { flats: BLOCKS, house: HOUSES, plant: HALLS }[kind];
@@ -116,7 +116,7 @@ export function bodiesOn(plot, { kind, room, near, area, share, seed, most, bloc
       const early = under(stage, kind);
       const made = early ? { ...body, kind: early, look } : finished(kind, body, floors, own, look);
       const tall = kind !== 'plant' && floors >= CRANED && stage !== 'earth' && stage !== 'piles' && own < WAIT;
-      if (tall && (long > 40 || waiting++ % 2 === 0)) out.push(craneBy(room, body, made, { kind, area, seed, n, look }));
+      if (tall && (long > 50 || waiting++ % 2 === 0)) out.push(craneBy(room, body, made, { kind, area, seed, n, look }));
       room.take({ ...body, long: long + (flats ? 12 : 8), wide: wide + 4 }, 0);
       if (stage !== 'earth') out.push(made);
       if (flats) {
