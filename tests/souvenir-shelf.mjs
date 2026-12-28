@@ -82,9 +82,9 @@ const cd = createCityDiscovery({ toast: m => toasts.push(m), toXZ, G, reward: (x
     n: groups.reduce((n, [, points]) => n + points.filter(p => core.cityAt(p.x, p.z) === c).length, 0),
   }));
   assert.deepEqual(sources.totals(saved), expected);
-  assert.equal(lookups, 2 * count);
+  assert.equal(lookups, count);
   assert.ok(sources.totals({}).every(row => !row.n));
-  assert.equal(lookups, 2 * count);
+  assert.equal(lookups, count);
   assert.equal(sources.shelf.size, 6);
 }
 let it = cd.shelf.items();

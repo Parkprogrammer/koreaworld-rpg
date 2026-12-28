@@ -13,40 +13,53 @@ export const SHELF = [
   ['울산', '🌅', '바닷가 해돋이 엽서'],
 ];
 
-// Resolve each shared landmark once, using the same city boundaries as play.
-// The shelf retains only its six lists. A national review instead counts
-// earned stamps directly, without retaining a second nationwide index.
+// Each shared landmark needs just a city ordinal. Only the six shelf
+// cities retain lists of stamp keys. Reviews read live counts after imports.
 export function cityStampSources(core, photo, view, legends, sun, rail) {
-  function visit(add, saved) {
-    for (const city of core.cities) {
-      add(city.id, 'cities', city.id);
-      for (const spot of city.spots) add(city.id, 'spots', spot.id);
-      for (const spot of city.food) add(city.id, 'food', spot.id);
-    }
-    for (const pin of legends.pins) add(pin.city, 'legend', pin.id);
-    function locate(group, points, key = 'id') {
-      for (const point of points) {
-        const id = point[key];
-        if (saved && !saved[group]?.[id]) continue;
-        const city = core.cityAt(point.x, point.z);
-        if (city) add(city.id, group, id);
-      }
-    }
-    locate('photo', photo.spots);
-    locate('view', view.views);
-    locate('sun', sun.spots);
-    locate('rail', rail.stations, 'name');
-  }
   const shelf = new Map(SHELF.map(([id]) => [id, []]));
-  visit((city, group, id) => shelf.get(city)?.push([group, id]));
+  const cities = core.cities;
+  const index = new Map(cities.map((city, i) => [city.id, i]));
+  for (const city of cities) {
+    const keys = shelf.get(city.id);
+    if (!keys) continue;
+    keys.push(['cities', city.id]);
+    for (const spot of city.spots) keys.push(['spots', spot.id]);
+    for (const spot of city.food) keys.push(['food', spot.id]);
+  }
+  function project(group, points, key = 'id') {
+    // Zero marks a point outside the playable cities.
+    const owners = new Uint16Array(points.length);
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      const id = group === 'legend' ? p.city : core.cityAt(p.x, p.z)?.id;
+      if (!index.has(id)) continue;
+      owners[i] = index.get(id) + 1;
+      shelf.get(id)?.push([group, p[key]]);
+    }
+    return { group, points, key, owners };
+  }
+  const layers = [
+    project('photo', photo.spots), project('view', view.views),
+    project('legend', legends.pins), project('sun', sun.spots),
+    project('rail', rail.stations, 'name'),
+  ];
   return {
     shelf,
     totals(saved) {
-      const counts = new Map();
-      visit((city, group, id) => {
-        if (saved[group]?.[id]) counts.set(city, (counts.get(city) || 0) + 1);
-      }, saved);
-      return core.cities.map(c => ({ name: c.name, n: counts.get(c.id) || 0 }));
+      const rows = cities.map(c => {
+        let n = saved.cities?.[c.id] ? 1 : 0;
+        for (const p of c.spots) if (saved.spots?.[p.id]) n++;
+        for (const p of c.food) if (saved.food?.[p.id]) n++;
+        return { name: c.name, n };
+      });
+      for (const { group, points, key, owners } of layers) {
+        const earned = saved[group];
+        if (!earned) continue;
+        for (let i = 0; i < owners.length; i++) {
+          if (owners[i] && earned[points[i][key]]) rows[owners[i] - 1].n++;
+        }
+      }
+      return rows;
     },
   };
 }
