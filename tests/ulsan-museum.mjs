@@ -11,6 +11,17 @@ import { settleArrival, canLeave } from '../src/arrival.js';
 import { terracePads } from '../src/korea-stream.js';
 import { sha256Hex, verifyGlbBuffer, parseGlbBuffer } from '../scripts/lib/glb-watermark.mjs';
 
+import { museumTables } from '../scripts/lib/r7-busan-ulsan/ulsan-threshold.mjs';
+
+// Regenerating the museum cannot turn neighbouring transforms from -0 into 0.
+const generated = museumTables(
+  '{"meta":[{"id":"other","xy":[-0,0]},{"id":"ulsan-museum","ry":0,"r":96}]}',
+  '{"cfg":{"pads":[[12,9,5,[[0,-0]]]]}}'
+);
+assert.deepEqual(JSON.parse(generated[0]).meta[0], {id:'other',xy:[-0,0]});
+assert.deepEqual(JSON.parse(generated[1]).cfg.pads[0], [12,9,5,[[0,-0]]]);
+assert.deepEqual(museumTables(...generated), generated);
+
 const id = 'ulsan-museum';
 const json = path => JSON.parse(readFileSync(path,'utf8'));
 const reg = json('data/asset-watermark-registry.json').assets.find(e=>e.path==='models/heroes/'+id+'.glb');

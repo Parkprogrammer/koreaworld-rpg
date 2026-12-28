@@ -71,9 +71,11 @@ export function installMuseum(site) {
   return {...site,coll,viewColl:coll.map((_,i)=>i),plat,walkSlope:true,groundOffset:[x0,z0,-.1]};
 }
 
-export function registerMuseum() {
-  const meta='public/data/landmarks-meta.json', atlas='public/data/korea-atlas.json';
-  const lm=JSON.parse(readFileSync(meta)), at=JSON.parse(readFileSync(atlas));
+// Keep the original signs of zero in the shared tables. Plain JSON.stringify
+// changes the transforms of unrelated sites when this one is regenerated.
+const packed = table => JSON.stringify(table, (_,v) => Object.is(v,-0) ? JSON.rawJSON('-0') : v);
+export function museumTables(metadata,terrain) {
+  const lm=JSON.parse(metadata), at=JSON.parse(terrain);
   const i=lm.meta.findIndex(e=>e.id===id);
   if(i<0) throw Error('Missing Ulsan Museum');
   lm.meta[i]=installMuseum(lm.meta[i]);
@@ -82,7 +84,14 @@ export function registerMuseum() {
     if(!prev) at.cfg.pads.push(row);
     else if(JSON.stringify(prev)!==JSON.stringify(row)) throw Error('Check overlapping Ulsan Museum terrain');
   }
-  writeFileSync(meta,JSON.stringify(lm));
-  writeFileSync(atlas,JSON.stringify(at));
+  return [packed(lm),packed(at)];
+}
+
+export function registerMuseum() {
+  const meta='public/data/landmarks-meta.json', atlas='public/data/korea-atlas.json';
+  const source=[meta,atlas].map(f=>readFileSync(f,'utf8'));
+  const next=museumTables(...source);
+  if (source[0]!==next[0]) writeFileSync(meta,next[0]);
+  if (source[1]!==next[1]) writeFileSync(atlas,next[1]);
   registerFiles(['public/models/heroes/'+id+'.glb']);
 }
