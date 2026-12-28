@@ -32,7 +32,7 @@ export function directions(points, places, boards) {
     if (!bay || bay.ambiguous || !bay.ends.size) continue;
     // Repeated variants are evidence of a common destination, not frequency.
     const ends = [...bay.ends].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([label]) => label);
-    result.push([name, [x, z, '→ ' + ends.join(' · ')]]);
+    result.push([name, [x, z, '→ ' + ends.join(', ')]]);
   }
   return Object.fromEntries(result);
 }
