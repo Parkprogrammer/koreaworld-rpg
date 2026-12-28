@@ -161,8 +161,15 @@ const {
     // Match the English name and romanized district in either order, even
     // when the nationwide directory arrives after the first query.
     const names = async q => (await mgr.suggest(q)).map(row => row[0]);
+    // Explicit challenge terms work from Seoul without replacing ordinary places.
+    assert.equal((await names('명산 가야산'))[0], '가야산 칠불봉');
+    assert.equal((await names('summit Gayasan'))[0], '가야산 칠불봉');
+    assert(!(await names('summit Hallasan')).includes('가야산 칠불봉'));
+    assert.equal(teleports.length, 0);
     const yeosu = ['순천만 자연생태관', '순천만 국가정원 동문광장', '순천만국가정원 꿈의다리'];
     assert.deepEqual(await names('RSU 여행'), yeosu);
+    assert.deepEqual(await names('여수공항 여행'), yeosu);
+    assert.deepEqual(await names('Yeosu Airport trip'), yeosu);
     assert.deepEqual(await names(' rsu  TRIP '), yeosu);
     assert.equal(teleports.length, 0, 'previewing a regional trail does not move the player');
     assert.deepEqual(await names('Busan Beach'), []);
@@ -587,6 +594,17 @@ const {
     assert.deepEqual(pinHistory[1], ['Map pin', '', 'p', 31, -91, '최근']);
     assert.equal(pinHistory.filter(row => row[0] === 'Map pin').length, 1);
     assert.equal(teleports.length, visits, 'recording a map click must not travel twice');
+    // A broken record must not hide valid destinations or block the next save.
+    store.sw_test_recent = JSON.stringify([null, ['Bad pin', '', 'p', null, 42], pinHistory[1]]);
+    mgr.openModal('');
+    assert.ok(ls.innerHTML.includes('Map pin'));
+    assert.ok(!ls.innerHTML.includes('Bad pin'));
+    mgr.rememberPoint(2, 3, 'Another pin');
+    assert.deepEqual(JSON.parse(store.sw_test_recent).slice(1), [pinHistory[1]]);
+    store.sw_test_recent = '{}';
+    mgr.rememberPoint(4, 5, 'Recovered');
+    assert.deepEqual(JSON.parse(store.sw_test_recent), [['Recovered', '', 'p', 4, 5, '최근']]);
+    store.sw_test_recent = JSON.stringify(pinHistory);
     // The same itinerary must stay local even if typed on a filtered tab.
     mgr.openModal('');
     const station = makeEl('button');
@@ -602,6 +620,8 @@ const {
     for (const label of yeosu) assert.ok(ls.innerHTML.includes(label));
     assert.equal(teleports.length, visits);
     await mgr.teleportByInput('RSU 여행');
+    assert.equal(teleports.at(-1).label, yeosu[0]);
+    await mgr.teleportByInput('여수 공항 여행');
     assert.equal(teleports.at(-1).label, yeosu[0]);
     assert.equal(directoryRequests, 0);
     delete map.destinations;
