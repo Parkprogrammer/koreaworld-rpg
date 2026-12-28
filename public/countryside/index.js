@@ -51,6 +51,10 @@ export const THEMES = [
   () => import('../grounds/standing/theme.js'), // gates, car park arms, public toilets, recycling, viewpoints, fountains
   () => import('../grounds/shore/skyline.js'), // breakwaters, piers and quays with their lights, seen from far
   () => import('../grounds/shore/theme.js'), // and their fittings, gangways and moored boats
+  () => import('../grounds/dams/skyline.js'), // dams, weirs and sluices, seen from far
+  () => import('../grounds/dams/theme.js'), // and their rails, intakes, gauges and boards
+  () => import('../grounds/rides/skyline.js'), // coasters, wheels and slides, seen from far
+  () => import('../grounds/rides/theme.js'), // rides, pools, luge tracks, sledge slopes
   () => import('../grounds/points/theme.js'), // benches, guideposts, boards, artworks, bins, racks, charging bays
   () => import('../grounds/points/lamps.js'), // lamps of parks, squares, paths and lanes
 ];
