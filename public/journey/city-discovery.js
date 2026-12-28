@@ -329,7 +329,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     }
     // The regional HUD tick stops in Seoul. Release the previous city's
     // visit and borrowed pin on return, without granting any new stamps.
-    if (place === 'seoul' && (core.current || mealStop)) {
+    if (place === 'seoul' && (core.current || markD)) {
       core.step(x, z);
       if (!core.current) { unmark(); hintV = null; }
     }
@@ -3213,17 +3213,21 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   let hideT = 0, lastX = 0, lastZ = 0, markD = null, prevD = null, hintV = null;
   // 지도 목적지(G.map.dest, 미니맵 가장자리 방향 점, 차에서 Z 자동 주행)를 다음 미발견 지점에 빌려 씀. 다른 모듈처럼 앞 목적지를 기억했다 돌려줌
   const map = () => G?.map;
-  let mealStop = null;
-  const unmark = () => { const m = map(); if (m && markD && m.dest === markD) m.dest = prevD || null; markD = prevD = mealStop = null; };
+  let mealStop = null, discoveryLeg = null;
+  const unmark = () => { const m = map(); if (m && markD && m.dest === markD) m.dest = prevD || null; markD = prevD = mealStop = discoveryLeg = null; };
   function setMark(m, spot, meal = null) {
     if (!markD || m.dest !== markD) prevD = m.dest || null;
     mealStop = meal;
+    discoveryLeg = null;
     m.dest = markD = { x: spot.x, z: spot.z, label: spot.name };
   }
   function mark(x = lastX, z = lastZ, quiet = false) {
     const m = map(), nx = core.nextSpot(x, z);
     if (!m || !nx) { unmark(); return null; }
     setMark(m, nx.spot);
+    // City coverage is discontinuous. Allow road detours through unclassified
+    // ground, bounded by the distance via the player from origin to target.
+    discoveryLeg = { city: core.current, x, z, budget: nx.d * 1.25 + 1000, tp: G?.st?.tpFrom };
     if (!quiet) toast?.(`🧭 다음 발견 ${nx.spot.name} ${fmtD(nx.d)}, 지도에 표시 (차에서 Z: 자동 주행)`);
     return nx;
   }
@@ -3372,14 +3376,22 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     checkRail(x, z); checkPhoto(x, z);
     const ev = core.step(x, z), c = core.current, R = REWARD;
     const { xp, won, nS, nF, nC, nFC } = discoveryPay(ev);
-    // 표시해 둔 지점을 찾았거나 도시를 떠났으면: 같은 도시에 남은 곳이 있으면 다음으로 옮기고, 없으면 앞 목적지로 돌려놓음
+    // Only advance a pin we still own, including a find on re-entering the same city.
     const hitMark = s => s.x === markD.x && s.z === markD.z;
     if (mealStop) {
       // Discovery can fire 150 m before you can actually stop for food.
       // Some routes cross gaps in city coverage. Keep the pin through them.
       if (map()?.dest !== markD || (c && c.id !== mealStop.city) ||
           (onFootForMeal() && Math.hypot(mealStop.x - x, mealStop.z - z) < TASTE_R)) unmark();
-    } else if (markD && (ev.found.some(hitMark) || ev.foodFound.some(hitMark) || !c || ev.arrive)) { if (c && !ev.arrive && map()?.dest === markD) mark(x, z, true); else unmark(); }
+    } else if (discoveryLeg) {
+      const leg = discoveryLeg;
+      if (map()?.dest !== markD || (c && c !== leg.city)) unmark();
+      else if (!c) {
+        if (G?.st?.tpFrom !== leg.tp || x*x + z*z < SEOUL_R ** 2 ||
+            Math.hypot(x - leg.x, z - leg.z) + Math.hypot(x - markD.x, z - markD.z) > leg.budget) unmark();
+      } else if (ev.found.some(hitMark) || ev.foodFound.some(hitMark)) mark(x, z, true);
+      else leg.tp = G?.st?.tpFrom;
+    }
     // 도착과 같은 순간 찾은 것은 배너에만: 검색 순간이동은 끝에 자기 알림을 띄워 같은 순간의 알림을 덮음
     // 첫 도착 도장이면 그 도시 기념품(souvenir.js)을 상자에 넣고 배너에 한 줄로
     const hold = ev.first && ev.arrive && jumpHeld(x, z), ac = ev.arrive;
@@ -3405,8 +3417,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     // 내린 자리에서 찾은 곳의 XP도 걷거나 머문 뒤에, 받을 때 알림과 함께 (23차: 조용히 오르는 XP 없게)
     if (xp0) { if (jumpHeld(x, z)) holdPay({ xp: xp0, won: won0, msg: `✨ ${(c || ac)?.name || ''} 발견 보상 +${xp0} XP` }); else try { reward?.(xp0, won0); } catch {} }
     if (ev.first || nS || nF) save();
-    const nx = mealStop ? { spot: mealStop, d: Math.hypot(mealStop.x - x, mealStop.z - z) } : core.nextSpot(x, z);
-    hintV = nx && { name: nx.spot.name + ' ✨', d: nx.d };
+    if (markD) hintV = { name: markD.label + ' ✨', d: Math.hypot(markD.x - x, markD.z - z) };
+    else {
+      const nx = core.nextSpot(x, z);
+      hintV = nx && { name: nx.spot.name + ' ✨', d: nx.d };
+    }
     return ev;
   }
 
