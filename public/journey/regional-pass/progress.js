@@ -57,7 +57,9 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
       if (category==='relay') {
         const stamps = Array.isArray(saved.passMail) ? saved.passMail : [];
         if (!stamps.includes(route.id)) saved.passMail = [...stamps,route.id];
-      } else stamp(category,route.id);
+      } else {
+        stamp(category,route.id);
+      }
       stop();
       const end = cargo ? (en?'Delivered':'배송 완료') : (en?'Completed':'완주');
       toast?.(end + '  ' + (en?route.en:route.name));
