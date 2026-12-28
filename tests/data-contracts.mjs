@@ -245,6 +245,19 @@ const natureJson = files('public/data', /\.json$/).map(path => path.slice('publi
 const peaks = [...readFileSync('public/nature/rock-domes.js', 'utf8').matchAll(/file: '([\w-]+)'/g)].map(m => `nature/${m[1]}.json`);
 // Granite crags share crags.js: PLACES names each mountain and reads data/nature/crags-<name>.json.
 peaks.push(...Object.keys((await import('../public/app-ext/crags.js')).PLACES).map(k => `nature/crags-${k}.json`));
+// pageFor produces one byte. Every possible query bucket needs a file,
+// even when a release has no places for a particular prefix.
+const natureReader = 'public/app-ext/nature-search.js';
+assert.ok(read(natureReader).toString().includes("'data/nature-search/' + plan.page + '.json'"));
+const { pageFor: naturePage } = await import('../public/app-ext/nature-query.js');
+for (let byte = 0; byte < 256; byte++) {
+  const page = byte.toString(16).padStart(2, '0');
+  const path = 'nature-search/' + page + '.json';
+  const [districts, groups] = json(path);
+  assert.ok(Array.isArray(districts) && record(groups, text), path);
+  for (const key of Object.keys(groups)) assert.equal(naturePage(key), page, key + ' in ' + path);
+  consumers[path] = [natureReader];
+}
 for (const name of peaks) assert.ok(natureJson.includes(name), `${name} of rock-domes.js exists`);
 assert.deepEqual(industryJson.map(name => name.slice(9, -5)), PLACES.map(([id]) => id).sort(), 'one plan for every complex of industry/places.js');
 for (const name of natureJson) if (!peaks.includes(name)) assert.ok(readFileSync(`public/${name.replace(/json$/, 'js')}`, 'utf8').includes(name), `${name} is read by its module`);

@@ -148,7 +148,20 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const near = createNear({ manifest, pos, assetUrl, fetchJson: fj });
   const nearReady = q => q && q.trim() ? near.ensure().then(r => (op && draw(), r)) : Promise.resolve([]);
   const northOf = i => (i.north ??= isNorthKorea(...ll(i[3], i[4])));
-  const find = (q, c = tab) => {
+  let nature = [], pending, timer;
+  function natureFor(q, signal) {
+    if (!/^(?:[가-힣0-9(]|[a-zÀ-ž]{4})/i.test(q.normalize('NFC')) || parseExternalMapInput(q)) return [];
+    return import('./nature-search.js').then(m =>
+      m.lookupNature(q, { assetUrl, romanizeKo, xz, distance: dist }, signal)
+    ).catch(() => []);
+  }
+  const resetNature = () => {
+    clearTimeout(timer);
+    pending?.abort();
+    pending = null;
+    nature = [];
+  };
+  const find = (q, c = tab, extra = nature) => {
     init();
     q = fold(q);
     const matches = [], latin = ltn(q), accepts = prepareQuery(q, latin);
@@ -163,6 +176,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     } };
     scan(db);
     if (q) scan(near.rows);
+    if (q && (c === 'a' || c === 'p')) matches.push(...extra);
     matches.sort((a, b) => a.score - b.score);
     const results = [];
     for (const { row: i } of matches) {
@@ -272,7 +286,16 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     ai = 0; nom = []; clearTimeout(nt);
     const q = inp.value.trim(), id = ++rid;
     map.destinations?.(q);
+    resetNature();
     nearReady(q);
+    if (q.length >= 2 && !parseExternalMapInput(q)) timer = setTimeout(async () => {
+      pending = new AbortController();
+      const hits = await natureFor(q, pending.signal);
+      if (op && id === rid && hits.length && !guide) {
+        nature = hits;
+        draw();
+      }
+    }, 150);
     !draw(q) && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
       nom = d.filter(x => inKorea(+x.lat, +x.lon)).map(x => [x.display_name.split(',')[0], x.display_name.split(',')[1] || '', 'o', ...xz(+x.lat, +x.lon), 'OSM']),
       op && draw()
@@ -280,6 +303,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   };
   let opener;
   const set = (on, q, select) => {
+    if (!on) { resetNature(); ++rid; clearTimeout(nt); }
     if (on && !op) opener = doc.activeElement;
     if (!on && op) opener?.focus?.({ preventScroll: true });
     pick?.(null);
@@ -297,7 +321,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!txt?.trim()) return { ok: false };
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
     init(); await Promise.all([jp, map.destinations?.(txt), nearReady(txt)]);
-    const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : find(txt, 'a')[0];
+    const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : find(txt, 'a', [])[0] ?? (await natureFor(txt.trim()))[0]?.row;
     return i ? go(i, e?.source || 'offline') : (e && onToast(ds.oob), e || { ok: false });
   };
   // 📍 내 위치로 가기: 기기 GPS 한 번 (정밀도 낮게, 10초). 좌표는 이 기기 안에서 순간이동에만 쓰고 보내거나 기록하거나 최근 목록에 남기지 않는다
@@ -355,7 +379,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!q.trim()) return [];
     init(); await Promise.all([jp, nearReady(q)]);
     const e = parseExternalMapInput(q);
-    return e ? (e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon)]] : []) : find(q, 'a');
+    if (e) return e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon)]] : [];
+    const base = find(q, 'a', []);
+    return base.length ? base : (await natureFor(q.trim())).map(hit => hit.row);
   };
   return { suggest, visit: go, rememberPoint, get open() { return op; }, openModal: (q, select) => {
     if (q != null) selectTab(t0);
