@@ -290,6 +290,15 @@ export function replaceRideRoute(run, route, ix) {
   run.r = route;
 }
 
+// Opposite platforms and service area pairs share a name. In the shipped
+// coach index these are <= 1.11 km apart, distinct towns >= 6.39 km.
+// Compare only after the caller has matched the name.
+export function atCoachPoint(point, x, z) {
+  if (!point) return true;
+  const dx = point.x - x, dz = point.z - z;
+  return dx * dx + dz * dz <= 2000 ** 2;
+}
+
 export function remainingCoachCalls(run, ix) {
   const r = run.r, first = nextCoachCall(run, ix), out = new Array(r.calls.length - first);
   let d = 0, previous;

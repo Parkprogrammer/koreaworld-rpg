@@ -7,7 +7,7 @@
 // 고속버스, 시외버스, 공항버스 정류장에서는 행선지를 골라 둘 수 있다(createPicker). 고르면 그리로 가는 버스만 알리고 태운다. 탄 뒤에는 도착지까지 건너뛸 수 있다(편의 기능).
 import { FLANK, FLOOR, SEE, doorOpen, doorPoint, drawDoors, gateZ, isCoach, onBus, oneDoor, stepUp } from './bus-doors.js';
 import { createPicker } from './coach-picker.js';
-import { coachQuote, shortStop } from './bus-net.js';
+import { atCoachPoint, coachQuote, shortStop } from './bus-net.js';
 
 const { min, max, abs, hypot, atan2, sin, cos, ceil, floor, round, exp } = Math;
 const NEAR = 14;                  // 정류장에 서 있다고 보는 거리(m)
@@ -274,7 +274,10 @@ export function createBusBoarding(c) {
       placesAt = routes; placesN = stop; service = S;
       places = S.places(stop);
       warmPlaces();
-      if (S.wish && places.length && !places.some(p => p.name === S.wish)) S.wish = '';
+      if (S.wish && places.length && !places.some(p => chosen(S, p))) {
+        if (S.target) armed = false;
+        S.wish = '';
+      }
     }
     return places;
   }
@@ -285,10 +288,32 @@ export function createBusBoarding(c) {
     return (terminals ? terminals.tag(list) : list).map(p => ({ ...p, fare: quote(p.kind, p.km).n }));
   };
   /** 고른 곳으로 가는 버스가 길 건너 정류장에만 서나 */
-  const far = name => !!name && !!reach().find(p => p.name === name)?.across;
-  const picker = createPicker({ tr, place, pick(name) { const S = c.service?.(); if (S) { S.wish = name; if (name && !armed && !far(name)) wait(true); if (far(name)) armed = false; if (call && !fits(call.bus)) release(); gap = 0; } view(); } });
+  const chosen = (S, p) => p.name === S.wish && atCoachPoint(S.target, p.x, p.z);
+  const far = name => {
+    if (!name) return false;
+    const S = c.service();
+    return !!reach().find(p => chosen(S, p))?.across;
+  };
+  const picker = createPicker({ tr, place, pick(name, point) {
+    const S = c.service?.();
+    if (S) {
+      if (S.select) S.select(name, point);
+      else S.wish = name;
+      if (far(name)) armed = false;
+      else if (name && !armed) wait(true);
+      if (call && !fits(call.bus)) release();
+      gap = 0;
+    }
+    view();
+  } });
   /** 탄 고속버스의 도착지: 고른 곳이 앞에 있으면 거기, 아니면 종점 */
-  const goal = bus => { const S = c.service?.(), L = isCoach(bus) && S?.line(bus); return L ? L.find(s => s.name === S.wish) || L.at(-1) : null; };
+  const goal = bus => {
+    const S = c.service?.(), L = isCoach(bus) && S?.line(bus);
+    if (!L) return null;
+    const to = L.find(s => s.name === S.wish);
+    if (!to) return L.at(-1);
+    return chosen(S, to) ? to : null;
+  };
   let flying = false;
   async function fly() {
     const bus = c.rider(), to = bus && goal(bus), g = G(); if (!to || flying || !g?.safeTeleport) return false;
@@ -462,7 +487,12 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     jump = D.createElement('button'); jump.type = 'button'; jump.className = 'on'; jump.hidden = true;
     jump.addEventListener('click', e => { e.stopPropagation(); jump.blur(); skip(); });
     dest = D.createElement('button'); dest.type = 'button'; dest.className = 'on'; dest.hidden = true;
-    dest.addEventListener('click', e => { e.stopPropagation(); dest.blur(); if (c.rider()) fly(); else picker.toggle(priced(), c.service?.()?.wish || ''); });
+    dest.addEventListener('click', e => {
+      e.stopPropagation(); dest.blur();
+      if (c.rider()) return fly();
+      const list = priced(), S = c.service?.();
+      picker.toggle(list, S?.wish || '', S?.target);
+    });
     row = D.createElement('div'); row.append(jump, dest, btn); bar.append(text, row); D.body.append(bar);
   }
   const brief = s => place(shortStop(s)); // 단추에는 '시외버스터미널' 같은 뒷말을 뺀다

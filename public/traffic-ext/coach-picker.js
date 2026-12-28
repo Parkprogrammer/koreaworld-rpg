@@ -1,7 +1,7 @@
 // 고속버스, 시외버스, 공항버스 정류장의 행선지 목록 (번들 밖 모듈). bus-boarding.js가 정류장 막대의 '행선지 고르기'에서 연다.
 // 목록: 갈 수 있는 곳, 버스 종류, 거리와 운임(어림). 이름으로 찾을 수 있고(words: 실제 터미널 이름과 시군, bus-terminals-core.js), 다시 누르면 고른 것을 지운다.
 // The list of places a coach goes to from this stop, with a search box.
-import { shortStop } from './bus-net.js';
+import { atCoachPoint, shortStop } from './bus-net.js';
 const KIND = { highway: '고속버스', intercity: '시외버스', airport: '공항버스' };
 const CSS = `#coach-to{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:46;display:flex;flex-direction:column;gap:8px;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100dvh - 48px));box-sizing:border-box;padding:12px;border:1px solid #b2def64d;border-radius:14px;font:600 14px/1.35 system-ui,sans-serif;color:#f5fbff;background:#0b1d30f5;box-shadow:0 8px 28px #0007}
 #coach-to header{display:flex;align-items:center;gap:8px}#coach-to header b{flex:1}#coach-to small{font-weight:500;font-size:12px;opacity:.8}
@@ -112,7 +112,7 @@ export function coachWords(p, label, kind, place) {
 export function createPicker({ tr, place, pick }) {
   let box = null, off = null, update = null;
   function close() { if (!box) return; off?.(); box.remove(); box = off = update = null; }
-  function open(list, now) {
+  function open(list, now, target) {
     const D = document, make = (tag, text) => { const e = D.createElement(tag); if (text != null) e.textContent = text; return e; };
     if (!D.getElementById('coach-to-css')) { const s = make('style', CSS); s.id = 'coach-to-css'; D.head.append(s); }
     box = make('div'); box.id = 'coach-to'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', tr('행선지 고르기'));
@@ -122,11 +122,16 @@ export function createPicker({ tr, place, pick }) {
     const panel = box;
     function choose() {
       if (box !== panel || this.parentElement?.hidden) return;
+      const p = list[rows.findIndex(row => row.li.children[0] === this)];
+      if (!p) return;
       close();
-      pick(this.value === now ? '' : this.value);
+      if (p.name === now && atCoachPoint(target, p.x, p.z)) pick('');
+      else pick(p.name, p);
     }
     const ul = make('ul'), rows = list.map(p => {
-      const li = make('li'), b = make('button'), s = shortStop(p.name), name = place(names.get(s) > 1 ? p.name : s); b.type = 'button'; b.className = p.name === now ? 'on' : ''; b.setAttribute('aria-pressed', p.name === now);
+      const li = make('li'), b = make('button'), s = shortStop(p.name), name = place(names.get(s) > 1 ? p.name : s);
+      const selected = p.name === now && atCoachPoint(target, p.x, p.z);
+      b.type = 'button'; b.className = selected ? 'on' : ''; b.setAttribute('aria-pressed', selected);
       const kind = tr(KIND[p.kind]);
       const more = make('small', `${kind}, ${p.km} km, ${tr('약 {n}원').replace('{n}', p.fare.toLocaleString())}${p.across ? ', ' + tr('길 건너 정류장') : ''}`); const label = make('span', name); label.setAttribute('translate', 'no'); b.append(label, more);
       b.value = p.name;
@@ -168,5 +173,5 @@ export function createPicker({ tr, place, pick }) {
     const out = e => { if (!box?.contains(e.target)) close(); }; addEventListener('keydown', key, true); addEventListener('pointerdown', out, true);
     off = () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', out, true); };
   }
-  return { close, refresh(list) { update?.(list); }, toggle(list, now) { box ? close() : open(list, now); }, get open() { return !!box; } };
+  return { close, refresh(list) { update?.(list); }, toggle(list, now, target) { box ? close() : open(list, now, target); }, get open() { return !!box; } };
 }

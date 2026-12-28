@@ -7,7 +7,7 @@
 import { COACH, createBusTiles, dayOf, departures, joinCoach, joinTiles } from './bus-net.js';
 import { regionsNear } from './bases.js';
 import { busPath, snapStop } from './regional.js';
-import { remainingCoachCalls, replaceRideRoute } from './bus-net.js';
+import { atCoachPoint, remainingCoachCalls, replaceRideRoute } from './bus-net.js';
 
 const { abs, ceil, floor, hypot, max, min, round } = Math;
 const NEAR = 2600, FAR = 9000;   // 이 안에 걸치는 타일을 받는다(m). FAR: 버스에 타 있을 때
@@ -320,11 +320,38 @@ export function createBusService({ origin, get }) {
     return remainingCoachCalls(q, ix);
   }
   // 고른 행선지로 가나: 기다리는 정류장(want)보다 뒤에 그 이름이 있는 노선
-  let wishAt = '', wishOf = null; const bound = new Map();
+  let wishOf = null; const bound = new Map();
+  let target = null;
+  function select(name, place) {
+    wish = name || '';
+    // Do not keep the picker, terminal page, pass or vehicle alive.
+    target = wish && Number.isFinite(place?.x) && Number.isFinite(place?.z) ? { x: place.x, z: place.z } : null;
+    beatOf = wishOf = null;
+    bound.clear();
+    tickT = 0;
+  }
   const goesTo = (id, at = boardingAt) => {
     if (!wish) return false;
-    if (wishAt !== wish || wishOf !== passes) { bound.clear(); wishAt = wish; wishOf = passes; }
-    let L = bound.get(id); if (!L) bound.set(id, L = passes.filter(p => p.coach && p.id === id && p.r.calls).map(p => { const N = stopsOf(p.r); return [p, N.lastIndexOf(wish), N]; }));
+    // One scan per choice, not a scan of all passes per route at the bay.
+    // Keep only matching passes, including separate windows of one route.
+    if (wishOf !== passes) {
+      const ix = lists.get('coach')?.ix;
+      if (!ix) return false;
+      bound.clear();
+      wishOf = passes;
+      for (const p of passes) {
+        if (!p.coach || !p.r.calls) continue;
+        for (let to = p.r.calls.length - 1; to > 0; to--) {
+          const s = ix.s[p.r.calls[to]];
+          if (s[0] !== wish || !atCoachPoint(target, s[1], s[2])) continue;
+          if (!bound.has(p.id)) bound.set(p.id, []);
+          bound.get(p.id).push([p, to, stopsOf(p.r)]);
+          break;
+        }
+      }
+    }
+    const L = bound.get(id);
+    if (!L) return false;
     return L.some(([p, to, N]) => {
       if (!at) return to > 0;
       const c = p.stop.get(at);
@@ -609,14 +636,20 @@ export function createBusService({ origin, get }) {
         const c = p.coach && p.r.calls && p.stop.get(o); if (!takes(p, c)) continue;
         const names = stopsOf(p.r), at = names.indexOf(p.r.stops.find(s => s.i === c.i)?.name), here = ix.s[p.r.calls[max(0, at)]];
         names.forEach((name, i) => {
-          if (i <= at) return; const s = ix.s[p.r.calls[i]], km = hypot(s[1] - here[1], s[2] - here[2]) * 1.25 / 1000, was = by.get(name), n = i - at;
-          if (!was || was.across === across && n < was.n) by.set(name, { name, across, km: round(i === names.length - 1 && at < 1 ? p.r.km : km), kind: p.r.kind, est: p.r.est, n, x: s[1], z: s[2], stops: names.slice(at + 1, i) });
+          if (i <= at) return;
+          const id = p.r.calls[i], s = ix.s[id], n = i - at;
+          let was = by.get(name), key = name;
+          if (was && !atCoachPoint(was, s[1], s[2])) { key = id; was = by.get(id); }
+          if (was && (was.across !== across || n >= was.n)) return;
+          const km = i === names.length - 1 && at < 1 ? p.r.km : hypot(s[1] - here[1], s[2] - here[2]) * 1.25 / 1000;
+          by.set(key, { name, across, km: round(km), kind: p.r.kind, est: p.r.est, n, x: s[1], z: s[2], stops: names.slice(at + 1, i) });
         });
       }
       return [...by.values()].sort((a, b) => a.km - b.km);
     },
     /** 고른 행선지 이름. 그리로 가는 고속버스가 기다리는 정류장에 1분마다 온다 */
-    get wish() { return wish; }, set wish(v) { if (wish !== v) { wish = v || ''; tickT = 0; } },
+    get wish() { return wish; }, set wish(v) { select(v); },
+    get target() { return target; }, select,
     goesTo: p => goesTo(p.id),
     line,
     /** 버스가 맡은 노선 */
