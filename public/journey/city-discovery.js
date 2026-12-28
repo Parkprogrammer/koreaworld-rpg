@@ -68,7 +68,7 @@ import { PASS_CITIES } from './transit-pass.js';
 import { MIN_STOPS as TOUR_MIN, MAX_STOPS as TOUR_MAX } from './tour-core.js';
 import { STAMP_R as RAIL_STAMP_R } from './rail-core.js';
 import { createWeekly, isoWeek, WEEK_REWARD } from './challenge-core.js';
-import { createFriendMail, MAIL_FRIENDS } from './friend-mail.js';
+import { createFriendMail, MAIL_DELAY_S, MAIL_FRIENDS } from './friend-mail.js';
 import { allow as toastAllow, readLevel as readToastLevel, sceneLevel, writeLevel as writeToastLevel, LEVELS as TOAST_LEVELS } from './toast-level.js';
 import { encode as saveEncode, decode as saveDecode, merge as saveMerge, applyInPlace, importDraft, summary as saveSummary } from './save-code.js';
 import { compose as radioCompose, createRadioGate, TRAFFIC_R as RADIO_R, DELAY as RADIO_DELAY } from './radio-core.js';
@@ -606,7 +606,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 제기차기(jegi-core.js): 지방 도시 명소,공원,번화가(city-data l, p, a) 120 m 안을 걸으면 오른쪽 칸(아래에서 380 px)에 한 판 안내.
   // Shift+Space(또는 단추)로 시작, 판 동안 Space 로 차기(제기가 아래 칸에 닿을 때). 두 키 모두 그때만 '맡은 키'(src/key-claims.js)라
   // 본 게임(Space 뛰기)은 건너뜀. 처리기는 버블 단계(맛보기,흥정 capture 키와 겹치지 않음). 새 기록이면 '+XP' 알림, 알림 '끔'이면 칸도 없음. 그리기 0
-  const jegi = createJegi(core.saved), playSites = localPlaySites(), jgBox = D.createElement('div');
+  const jegi = createJegi(core.saved), playSites = localPlaySites(toXZ), jgBox = D.createElement('div');
   jgBox.id = 'journey-jegi';
   const jgcss = D.createElement('style');
   jgcss.textContent = `#journey-jegi{position:fixed;right:16px;bottom:380px;z-index:39;max-width:min(240px,70vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-jegi.on{opacity:1;transform:none;pointer-events:auto}#journey-jegi button{margin-top:4px;padding:3px 10px;border:0;border-radius:8px;background:#2f6fd1;color:#fff;font:inherit;cursor:pointer}#journey-jegi .lane{position:relative;height:90px;width:36px;margin:6px auto;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}#journey-jegi .lane b{position:absolute;left:0;right:0;bottom:0;height:${Math.round(JEGI_WIN * 100)}%;background:rgba(250,204,21,.35)}#journey-jegi .lane i{position:absolute;left:50%;top:0;font-style:normal;transform:translate(-50%,-50%);animation:jgf linear forwards}@keyframes jgf{from{top:0}to{top:100%}}`;
@@ -4700,6 +4700,14 @@ body.photo-mode #view-hint{display:none}`;
     } catch {
       return { ok: false, msg: '❌ 저장 실패. 남은 공간과 권한을 확인하세요' };
     }
+    // Parcels and pending offers belong to the ledger that issued them.
+    // A legacy code without errands keeps that ledger and its active job.
+    if (mode === 'replace' && next.errands) {
+      errands.cancel();
+      erUnmark();
+      erOffer = erMsg = null;
+      erDraw(0, 0, now);
+    }
     // Invalidate pending catalogue reads only after storage has committed.
     // The old pass also holds cached sets for stamps and bookmarks.
     passController?.abort();
@@ -4850,8 +4858,14 @@ body.photo-mode #view-hint{display:none}`;
   // 0.5 s 폴에서 확인(저절로 뜨는 알림이라 알림 설정을 따름: '조용히','끔'이면 숨고 J 카드에만). 명소로 가기는 J 카드 버튼(순간이동)
   const mailedPhoto = s => album.has(sceneId(s));
   function checkMail(x, z, now = Date.now()) {
+    const played = (now - mailT0) / 1e3;
+    if (played < MAIL_DELAY_S) return null;
+    const wk = isoWeek(now);
+    if (mail.last?.week === wk.key) return null;
+    // Only resolve the nearby album site once a postcard is due.
     const here = core.cityAt(x, z)?.id || null;
-    const p = mail.due(isoWeek(now), (now - mailT0) / 1e3, here, core.cities, id => !!core.saved.spots?.[id], now, scenic, mailedPhoto);
+    const p = mail.due(wk, played, here, core.cities, id => !!core.saved.spots?.[id],
+      now, scenic, mailedPhoto, sceneNear(x, z)?.city);
     if (!p) return null;
     toast?.(`💌 ${p.city} 친구의 엽서: ${p.msg} ➡️ ${p.name} (J 창에서 바로 가기)`);
     save();
