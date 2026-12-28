@@ -95,3 +95,45 @@ export function openShops(blds, signs, pip) {
   }
   return [...out];
 }
+
+// scripts/build-regional-shops.mjs writes quarter-metre offsets (0..2000) and six categories.
+// Preserve unfamiliar formats as rows so fractional coordinates stay exact.
+function packRows(rows) {
+  if (!Array.isArray(rows) || !Array.isArray(rows[0])) return rows;
+  const pairs = new Array(rows.length * 2);
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!Array.isArray(row)) return rows;
+    const x = row[0], z = row[1], trade = row[2];
+    if ((x & 2047) !== x || (z & 2047) !== z || (trade & 7) !== trade) return rows;
+    pairs[i * 2] = x | z << 11 | trade << 22;
+    pairs[i * 2 + 1] = row[3];
+  }
+  return pairs;
+}
+
+// Keep the network path free of packing work. Look up the key only when
+// idle so the callback cannot pin an evicted tile or refresh the LRU.
+export function deferShopPacking(files, key) {
+  const pack = () => {
+    const tile = files.peek(key);
+    if (tile) for (const slot of Object.keys(tile)) tile[slot] = packRows(tile[slot]);
+  };
+  if (typeof globalThis.requestIdleCallback === 'function') requestIdleCallback(pack, { timeout: 3000 });
+  else setTimeout(pack, 0);
+}
+
+// The first chunk may still be reading the original rows. Both paths
+// keep source order, the per-cell cap and addSign's duplicate checks.
+export function appendShopSigns(rows, tx, tz, add) {
+  if (!rows?.length) return;
+  const x = tx * 500, z = tz * 500;
+  if (Array.isArray(rows[0])) {
+    for (const row of rows) add(x + row[0] / 4, z + row[1] / 4, row[2], row[3], 176);
+    return;
+  }
+  for (let i = 0; i < rows.length; i += 2) {
+    const p = rows[i];
+    add(x + (p & 2047) / 4, z + (p >> 11 & 2047) / 4, p >> 22, rows[i + 1], 176);
+  }
+}
