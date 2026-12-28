@@ -1,6 +1,7 @@
 // An enclosure: bare ground, the barrier its animals need, a house with a door, a pool, trunks to climb on or a rack of hay, a rail that keeps visitors
 // back, and the board with the name. A ditch cannot be dug into the ground of the game: it is a dark strip between two low walls.
-// ESTIMATED: all forms. Heights are the usual ones: 3.2 m of mesh with the top bent inwards for cats and bears, 1.6 m of rails for deer and cattle.
+// ESTIMATED: all forms. Which zoo uses which barrier is not known. Heights are the usual ones: chain link of 4.2 m for
+// big cats, 3.6 m for bears and 3 m for wolves and foxes, its top bent inwards, 1.6 m of rails for deer and cattle.
 import { hash, tint } from '../../nature/kit.js';
 import { stand } from '../../retreats/stand.js';
 import { DARKWOOD, PAPER, STEEL, STONE } from '../../retreats/wood.js';
@@ -11,7 +12,8 @@ import { ANIMALS } from './species.js';
 
 const [HU, HV] = PEN;
 const SAND = [.6, .53, .41];
-const NET = [.3, .33, .32];
+const NET = [.34, .37, .36];
+const CONCRETE = [.62, .61, .58];
 const RAIL = [.45, .36, .27];
 
 function ground(h) {
@@ -37,22 +39,35 @@ const strand = (S, a, b, y, r, colour) => S.bar([a[0], a[1] + y, a[2]], [b[0], b
 
 const CORNERS = [[-HU, HV], [-HU, -HV], [HU, -HV], [HU, HV]]; // the front is the last side
 
-function* mesh(h) {
+const INWARD = .85; // metres that the top leans in, at 45 degrees
+const KERB = .4;
+
+/** Chain link on steel posts over a kerb of concrete that nobody digs under, its top bent inwards over the animals */
+function* mesh(h, { high }) {
   for (let i = 0; i < 4; i++) {
     const [p, q] = [CORNERS[i], CORNERS[(i + 1) % 4]];
-    side(h, p, q, 3.1, 3.2, .05, STEEL, (a, b) => {
-      strand(h.far, a, b, 3.2, .03, STEEL);
-      strand(h.far, a, b, 1.6, .02, NET);
-      for (const y of [.4, 1, 2.2, 2.8]) strand(h.near, a, b, y, .009, NET);
-      // the bent top
-      const k = .9;
-      h.near.bar([a[0], a[1] + 3.2, a[2]], [a[0] * k, a[1] + 3.6, a[2] * k], .025, .02, 3, STEEL);
+    const long = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const [iu, iv] = [-(q[1] - p[1]) / long * INWARD, (q[0] - p[0]) / long * INWARD];
+    const into = Math.sign(-(p[0] + q[0]) * iu - (p[1] + q[1]) * iv) || 1;
+    side(h, p, q, 3.6, high, .055, STEEL, (a, b) => {
+      const up = (c, y, lean = 0) => [c[0] + iu * into * lean, c[1] + y, c[2] + iv * into * lean];
+      const width = Math.hypot(b[0] - a[0], b[2] - a[2]);
+      const both = (...w) => h.far.quad(...w, NET).quad(w[3], w[2], w[1], w[0], NET);
+      const along = c => ((c[0] - a[0]) * (b[0] - a[0]) + (c[2] - a[2]) * (b[2] - a[2])) / width;
+      h.far.skin('net', { of: c => [along(c), c[1] - a[1] + 1] });
+      both(up(a, KERB), up(b, KERB), up(b, high), up(a, high));
+      both(up(a, high), up(b, high), up(b, high + INWARD, 1), up(a, high + INWARD, 1));
+      h.far.skin();
+      h.far.quad(up(a, -.3), up(b, -.3), up(b, KERB), up(a, KERB), CONCRETE).quad(up(b, -.3), up(a, -.3), up(a, KERB), up(b, KERB), CONCRETE);
+      h.far.bar(up(a, high), up(a, high + INWARD, 1), .035, .03, 3, STEEL);
+      strand(h.far, up(a, 0), up(b, 0), high, .03, STEEL);
+      strand(h.near, up(a, 0, 1), up(b, 0, 1), high + INWARD, .02, STEEL);
     });
     yield;
   }
 }
 
-function* rails(h, sides = 4) {
+function* rails(h, { sides = 4 } = {}) {
   for (let i = 0; i < sides; i++) {
     side(h, CORNERS[i], CORNERS[(i + 1) % 4], 3.1, 1.65, .08, RAIL, (a, b) => {
       for (const y of [.7, 1.5]) strand(h.far, a, b, y, .05, tint(RAIL, 1.12));
@@ -64,7 +79,7 @@ function* rails(h, sides = 4) {
 
 /** Stout posts with cables on three sides, two low walls with the ditch between them in front */
 function* ditch(h) {
-  yield* rails(h, 3);
+  yield* rails(h, { sides: 3 });
   for (const [v, high] of [[HV, .95], [HV - DITCH, .55]]) {
     for (let i = 0; i < 6; i++) {
       const u = -HU + (i + .5) * HU / 3;
@@ -104,7 +119,7 @@ export function* pen(piece, env, out, { state }) {
   const [ice, note] = state.split('|');
   ground(h);
   yield;
-  yield* BARRIER[animal.wall](h);
+  yield* BARRIER[animal.wall](h, animal);
   const breed = animal.herd[0][0];
   house(h, SHELTER, breed === 'giraffe' ? 5.6 : breed === 'elephant' ? 4.2 : 2.9);
   yield;

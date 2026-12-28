@@ -12,13 +12,27 @@ import { ANIMALS } from './species.js';
 const SEEN = 230;
 const HUSH = 30; // metres: nobody goes in or comes out while somebody stands at the rail
 
+const FENCED = 10e3; // ms that an enclosure counts as standing after it was last seen: it is gone for a moment when its pool freezes
+
+/** Whether the enclosure of a piece is built: an animal never comes out before its fence is there. Outside the game nothing is asked */
+export function createFence({ x, z }) {
+  const key = `zoo:at:pen${x},${z}:`;
+  let seen = -Infinity;
+  return (built = globalThis.__game?.scene?.userData?.nature?.built, now = performance.now()) => {
+    if (!built) return true;
+    for (const [k, site] of built) if (k.startsWith(key) && site.far.n) { seen = now; break; }
+    return now - seen < FENCED;
+  };
+}
+
 function plan(piece, env) {
+  const fenced = createFence(piece);
   const { place } = piece;
   const kind = ANIMALS[place.animals[piece.n]];
   return {
     key: `zoo:${piece.x},${piece.z}`, x: piece.x, z: piece.z, r: piece.r, seen: SEEN, hush: HUSH, breed: kind.herd[0][0],
     state(day, hour) {
-      if (globalThis.__koopGardens === false) return '';
+      if (globalThis.__koopGardens === false || !fenced()) return '';
       const t = momentOf(env.dayMs, { hour });
       return isOut(place, t, kind, celsiusNow(globalThis.__game, t.month)) ? 'out' : '';
     },

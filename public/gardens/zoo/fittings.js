@@ -27,17 +27,24 @@ export function house(h, { u, v, w, d }, high) {
   for (let i = 0; i < 3; i++) h.solid(u - w / 3 + i * w / 3, v, d / 2, top + high);
 }
 
+/** A basin with a coping of stones above the ground, the water a hand below its edge */
 export function pool(h, { u, v, r }, ice) {
   const [, top] = under(h, u, v, r * 1.4, r * 1.4);
   const n = 12;
-  const rim = (i, k) => [u + sin(i / n * TURN) * r * k, top + .08, v + cos(i / n * TURN) * r * k];
-  h.far.mark(1);
-  for (let i = 0; i < n; i++) h.far.tri([u, top + .08, v], rim(i, .9), rim(i + 1, .9), ice ? [.74, .8, .83] : [.2, .32, .33]);
-  h.far.mark();
+  const rim = (i, k, y) => { const a = i / n * TURN; const w = r * k * (1 + .12 * sin(a * 2 + h.seed % 6) + .06 * sin(a * 3)); return [u + sin(a) * w * 1.05, y, v + cos(a) * w * .9]; };
+  const [edge, level] = [top + .34, top + .2];
+  h.far.mark(1).skin(ice ? null : 'water');
+  for (let i = 0; i < n; i++) h.far.tri([u, level, v], rim(i, .82, level), rim(i + 1, .82, level), [.74, .8, .83]);
+  h.far.skin().mark();
   for (let i = 0; i < n; i++) {
-    const [x, , z] = rim(i + .5, 1);
-    h.near.rock(x, h.ground(x, z), z, .55, .3 + (top - h.ground(x, z)) * .7, .42, tint(STONE, .85 + .3 * hash(h.seed, i, 97)), { seed: i + h.seed % 97, rough: .3, sunk: .3, sides: 5, rows: 1 });
+    const c = tint(STONE, .85 + .3 * hash(h.seed, i, 97));
+    const foot = k => { const [a, , b] = rim(k, 1, 0); return h.ground(a, b) - .15; };
+    h.far.quad(rim(i, .8, edge), rim(i + 1, .8, edge), rim(i + 1, .8, level - .05), rim(i, .8, level - .05), tint(c, .7)); // inside, wet
+    h.far.quad(rim(i, 1, edge - .05), rim(i + 1, 1, edge - .05), rim(i + 1, .8, edge), rim(i, .8, edge), tint(c, 1.1));
+    h.far.quad(rim(i, 1, foot(i)), rim(i + 1, 1, foot(i + 1)), rim(i + 1, 1, edge - .05), rim(i, 1, edge - .05), c);
+    if (i % 3 === 0) { const [a, , b] = rim(i + .5, 1.08, 0); h.near.rock(a, h.ground(a, b), b, .4, .32, .34, tint(c, .95), { seed: i + h.seed % 97, rough: .3, sunk: .3, sides: 6, rows: 1 }); }
   }
+  h.solid(u, v, r * .8, edge);
 }
 
 export function logs(h, { u, v }) {

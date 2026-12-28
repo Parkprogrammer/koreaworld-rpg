@@ -43,9 +43,9 @@ export function* pond(h, out, plants, looks, { ice }) {
   // the sheet lies a hand under the lowest rim it can have and never below the ground
   const y = .06;
   const rim = i => { const a = i / n * TURN; const k = 1 + .07 * sin(a * 3 + h.seed % 6); return [cos(a) * HU * k, y, sin(a) * HV * k]; };
-  h.far.mark(1);
+  h.far.mark(1).skin(ice ? null : 'water');
   for (let i = 0; i < n; i++) h.far.tri([0, y, 0], rim(i + 1), rim(i), ice ? ICE : WATER);
-  h.far.mark();
+  h.far.skin().mark();
   yield;
   for (let i = 0; i < n; i++) {
     const [u, , v] = rim(i + .5);
@@ -77,7 +77,7 @@ export function* pond(h, out, plants, looks, { ice }) {
 /** Square pond with a round island and a pine, plums beside it, a low wall with a roof of tiles behind */
 export function* court(h, out, [pine, plum, lotus], looks, { ice, winter }) {
   const [a, b, y] = [3, 2.2, .1];
-  h.far.mark(1).quad([-a, y, b], [a, y, b], [a, y, -b], [-a, y, -b], ice ? ICE : WATER).mark();
+  h.far.mark(1).skin(ice ? null : 'water').quad([-a, y, b], [a, y, b], [a, y, -b], [-a, y, -b], ice ? ICE : WATER).skin().mark();
   for (const [u, v, w, d] of [[0, b + .2, 2 * a + .8, .4], [0, -b - .2, 2 * a + .8, .4], [a + .2, 0, .4, 2 * b], [-a - .2, 0, .4, 2 * b]]) {
     const foot = h.ground(u, v) - .2;
     h.far.box(u, foot, v, w, y + .22 - foot, d, STONE);
@@ -129,7 +129,8 @@ export function* parterre(h, out, [, flower], [, look]) {
     yield;
   }
   const g = h.ground(0, 0);
-  h.far.bar([0, g - .2, 0], [0, g + .45, 0], .75, .8, 10, STONE).mark(1).bar([0, g + .4, 0], [0, g + .41, 0], .66, .66, 10, WATER, 1).mark();
+  h.far.bar([0, g - .2, 0], [0, g + .45, 0], .75, .8, 10, STONE);
+  h.far.mark(1).skin('water').bar([0, g + .44, 0], [0, g + .455, 0], .66, .66, 10, WATER, 1).skin().mark();
   h.solid(0, 0, .8, g + .6);
 }
 

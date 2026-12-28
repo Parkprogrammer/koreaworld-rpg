@@ -1,5 +1,5 @@
-// A glasshouse one can look into: a low wall, white ribs from wall to ridge, and the plants inside, green all winter. The panes themselves are not drawn: clean
-// glass shows what is behind it, and the shared mesh has no transparency. The great houses of Sejong, Daejeon, Wando and Jinju are models of their own.
+// A glasshouse one can look into: a low wall, white ribs from wall to ridge, and the plants inside, green all winter. The shared mesh has no transparency, so the
+// panes are a mesh of their own (../live/panes.js). The great houses of Sejong, Daejeon, Wando and Jinju are models of their own.
 // ESTIMATED: size (12 by 7.2 m, 4.6 m to the ridge, as small display houses are built) and form.
 import { hash, tint } from '../../nature/kit.js';
 import { stand } from '../../retreats/stand.js';
@@ -15,6 +15,21 @@ const FRAME = [.9, .92, .9];
 const [SILL, EAVES, RIDGE] = [.75, 2.7, 4.6];
 const DOOR = 1.1; // half width
 const DRAW = { palm: h => (u, v, p, look, seed) => palm(h.far, u, .1, v, p, seed), cactus: h => (u, v, p, look, seed) => cactus(h.far, h.near, u, .1, v, p, seed) };
+
+/** The panes, each four corners in the frame of the piece; the door stands open */
+export function panes() {
+  const out = [];
+  for (const e of [-1, 1]) {
+    const v = e * HV;
+    const wall = (a, b, low) => out.push([[a, low, v], [b, low, v], [b, EAVES, v], [a, EAVES, v]]);
+    if (e < 0) wall(-HU, HU, SILL);
+    else { wall(-HU, -DOOR, SILL); wall(DOOR, HU, SILL); }
+    out.push([[-HU, EAVES, v], [HU, EAVES, v], [HU, RIDGE, 0], [-HU, RIDGE, 0]]);
+    const u = e * HU;
+    out.push([[u, SILL, -HV], [u, SILL, HV], [u, EAVES, HV], [u, EAVES, -HV]], [[u, EAVES, -HV], [u, EAVES, HV], [u, RIDGE, 0], [u, RIDGE, 0]]);
+  }
+  return out;
+}
 
 function* frame(h) {
   const S = h.far;

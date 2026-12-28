@@ -16,8 +16,8 @@ function set(place, names, roleFor, keep) {
   /** A piece as near to (x, z) as it can be. named: the spot is known, so trees have to give way */
   function put(role, x, z, reach, { named = false } = {}) {
     const r = SIZE[role];
-    const good = (a, b) => map.fits(a, b, r) && !field(a, b) && (role !== 'pen' || !fenced || map.inZoo(a, b, r));
-    const [open] = named ? [] : g.spread(role, 1, x, z, 0, reach, (a, b) => good(a, b) && treeless(a, b, r));
+    const good = (a, b) => !field(a, b) && (role !== 'pen' || !fenced || map.inZoo(a, b, r)) && map.fits(a, b, r);
+    const [open] = named ? [] : g.spread(role, 1, x, z, 0, reach, (a, b) => treeless(a, b, r) && good(a, b));
     return open || [...g.spread(role, 1, x, z, 0, reach, good)][0];
   }
   const front = [put('board', place.x, place.z, 160)];
@@ -40,7 +40,8 @@ function set(place, names, roleFor, keep) {
     pieces.push(piece);
     (placed[role] ||= []).push(name);
   }
-  const glades = pieces.filter(p => !treeless(p.x, p.z, p.r)).map(({ x, z, r, role }) => ({ x, z, r: r + 2, role }));
+  // the woods and parks of the live map are not known here, so every bed, house and enclosure gets a clearing, and an enclosure one for its visitors too
+  const glades = pieces.filter(p => p.r > 5).map(({ x, z, r, role }) => ({ x, z, r: r + (role === 'pen' ? 4 : 2), role }));
   return { pieces, placed, missing, known, glades };
 }
 

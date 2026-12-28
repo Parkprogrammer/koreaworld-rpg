@@ -2,7 +2,7 @@
 // Arboretums, garden parks and public zoos outside Seoul -> public/data/country/gardens.json, drawn by public/gardens
 //   Lists with a source for every row: data/gardens/*.csv, see data/gardens/README.md. Ground: buildings, roads and land cover of the game, and what
 //   OpenStreetMap knows of paths, water, zoos and named gardens (data/gardens/osm.json, scripts/fetch-garden-maps.mjs).
-//   Where a piece stands in a wood, its circle is kept free of trees in public/data/landmark-tree-clear.json.
+//   Trees keep out of the circle of every bed, house and enclosure: public/data/landmark-tree-clear.json.
 //   Told on every run: theme gardens and species for which the map has no open ground. They are left out, not squeezed in.
 // Usage: node scripts/bake-gardens.mjs [--check]
 import fs from 'node:fs';
@@ -67,7 +67,7 @@ if (process.argv[1] === import.meta.filename) {
   const { places, missing, known, glades } = bake();
   const text = `{"v":1,"estimated":"every spot that the map does not name","source":"data/gardens/README.md","places":[\n${places.map(p => JSON.stringify(p)).join(',\n')}\n]}\n`;
   for (const p of places) console.log(p.name, p.wide, [...(p.themes || []), ...(p.houses || []), ...(p.animals || [])].length);
-  console.log(`${places.length} places, ${text.length} bytes, ${known.length} at their mapped spot, ${glades.length} in woods${missing.map(m => `\n  no room: ${m}`).join('')}`);
+  console.log(`${places.length} places, ${text.length} bytes, ${known.length} at their mapped spot, ${glades.length} clearings${missing.map(m => `\n  no room: ${m}`).join('')}`);
   const files = [[OUT, text], [path.join(ROOT, CLEARINGS), withGlades(glades)]];
   if (!process.argv.includes('--check')) for (const [f, t] of files) fs.writeFileSync(f, t);
   else if (files.some(([f, t]) => fs.readFileSync(f, 'utf8') !== t)) throw Error('run node scripts/bake-gardens.mjs');

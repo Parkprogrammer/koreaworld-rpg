@@ -20,7 +20,7 @@ const all = data.places.all.flatMap(p => (data.places.near(p.x, p.z, 1), p.piece
 const at = (text, hour) => momentOf(Date.parse(text + 'T09:00+09:00'), { hour });
 
 // far parts are seen from 190 m, near ones from 40 m
-const LIMIT = { bed: [1200, 1560], glass: [1150, 360], pen: [720, 1000], board: [200, 60], booth: [200, 210] };
+const LIMIT = { bed: [1200, 1560], glass: [1150, 360], pen: [920, 400], board: [200, 60], booth: [200, 210] };
 const seen = new Map();
 const worst = {};
 const near0 = piece => ({ ...piece, x: 40, z: 30 }); // near the origin: 32 bit numbers are too coarse for thin things 200 km away
@@ -80,6 +80,35 @@ for (const id of used) assert(PLANTS[id], id);
 assert(Math.hypot(...PEN) < 13 && Math.hypot(...HOUSE) < 8.5);
 for (const a of Object.values(ANIMALS)) for (const o of obstacles(a)) assert(Math.abs(o.u) + o.r <= PEN[0] && Math.abs(o.v) + o.r <= PEN[1] + .4);
 // all enclosures of a zoo fit into their mesh together: it holds 10,000 triangles on every setting, and what is far is chosen before what is fine
-for (const p of data.places.all) assert((p.animals?.length || 0) * worst.pen[0] < 8000, p.name);
+for (const p of data.places.all.filter(q => q.animals)) assert(p.animals.reduce((sum, a) => sum + Math.max(...[...seen].filter(([k]) => k.startsWith(a + ':')).map(([, b]) => b.tris[0])), 0) < 8600, p.name);
 assert(pens.OWN && pens.R > 230, 'a fence is seen as far as its animals');
 console.log(`gardens shapes: ${seen.size} pieces and states, at most`, JSON.stringify(worst), '[OK]');
+
+// surfaces of the shader: what is packed into a corner comes out again, flowers keep their real size, every hunter is behind wire with a top bent inwards
+{
+  const { PETALS, RADII, SKIN, flowerBins, packed, unpacked } = await import('../public/nature/surfaces.js');
+  for (const bin of [0, 7, 15]) for (const m of [-3.9, 0, 2.5]) { const [b, back] = unpacked(packed(m, bin)); assert(b === bin && Math.abs(back - m) < .002, `${bin} ${m}: ${b} ${back}`); }
+  for (const [id, p] of Object.entries(PLANTS)) {
+    assert(!p.tint.length || p.form === 'water' || p.form === 'cactus' || p.size >= .03 && p.size <= .16, `${id}: flowers of ${p.size} m`);
+    for (const colour of p.tint) { const [petal, more] = flowerBins({ colour, radius: p.size / 2, open: 3 }); assert(PETALS[petal] && RADII[more % 4] < .09 && more < 16); }
+  }
+  const marks = g => new Set(Array.from({ length: g.n }, (_, i) => g.k[i * 4 + 2]));
+  const built = (role, name) => [...seen].find(([k]) => k === name || k.startsWith(name + ':'))[1];
+  for (const [name, a] of Object.entries(ANIMALS)) {
+    if (a.wall !== 'mesh' || ![...seen.keys()].some(k => k.startsWith(name + ':'))) continue;
+    const [far] = built('pen', name).shapes;
+    assert(marks(far).has(SKIN.net) && a.high >= 3, name);
+    const top = Math.max(...Array.from({ length: far.n }, (_, i) => (far.k[i * 4 + 2] === SKIN.net ? far.p[i * 3 + 1] - env.H(far.p[i * 3], far.p[i * 3 + 2]) : 0)));
+    assert(top > a.high + .5, `${name}: wire up to ${top}`);
+  }
+  assert(marks(built('bed', '장미원:g3').shapes[1]).has(SKIN.shell), 'a loose shell of leaves close by');
+  const summer = buildSite(garden, { piece: near0(all.find(p => p.role === 'pen' && p.place.animals[p.n] === 'tiger')), state: '|' }, env);
+  assert(marks(summer.shapes[0]).has(SKIN.water), 'the pool is water when it does not freeze');
+
+  const { geometryOf } = await import('../public/gardens/live/panes.js');
+  const piece = near0(all.find(p => p.role === 'glass'));
+  buildSite(garden, { piece, state: garden.stateOf(piece, at('2026-12-28', 12), 0) }, env);
+  const { position, normal } = geometryOf([piece.spot]);
+  assert(position.length === normal.length && position.length / 9 < 30 && position.every(Number.isFinite) && normal.every(Number.isFinite));
+  console.log('gardens surfaces: flowers, wire, water and panes [OK]');
+}

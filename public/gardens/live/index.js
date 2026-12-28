@@ -1,6 +1,7 @@
 // What can be used at a garden or zoo: the board at the entrance, the sign of a bed and the board of an enclosure can be read, which tells in the player's language
-// what they say in Korean. Made by ../theme.js at the first garden, emptied when none is near.
+// what they say in Korean. And the glass of the houses, panes.js. Made by ../theme.js at the first garden, emptied when none is near.
 import { makeKit } from '../../visit/kit.js';
+import { createPanes } from './panes.js';
 import { hoursLine } from '../calendar.js';
 import { BED, PEN } from '../places.js';
 import { PLANTS } from '../plants/species.js';
@@ -40,6 +41,7 @@ export function createLive(env, scene) {
   let K = null;
   let pieces = [];
   let joined = null;
+  const glass = createPanes(env.THREE, scene);
 
   function read(piece) {
     const t = momentOf(env.dayMs, { hour: env.hour });
@@ -61,6 +63,7 @@ export function createLive(env, scene) {
     get pieces() { return pieces; },
     /** places: those near the player, from ../places.js */
     tick(places) {
+      glass.show(places.flatMap(p => p.pieces).filter(p => p.role === 'glass' && p.spot));
       if (!places.length) { K?.clear(); K = null; pieces = []; return; }
       if (!K) {
         K = makeKit({ THREE: env.THREE, scene, place: { id: 'gardens' } });

@@ -26,7 +26,8 @@ them (`public/data/connection-local/chungbuk.json` and the bus stop 강릉솔향
 
 26 theme gardens stand where the map names them (Korea National Arboretum, Jeonju and Halla, as near as paths and buildings allow). The enclosures of Daejeon, Jeonju, Cheongju, Jinyangho and
 the tiger forest are inside the mapped outline of the zoo. All other spots are estimates. The tiles give neither widths of paths nor outlines of car parks: usual widths by class and 42 m
-round the mark of a car park are kept free. Where a piece stands in a wood of the game, the bake writes a clearing for it into `public/data/landmark-tree-clear.json`.
+round the mark of a car park are kept free. The bake writes a clearing for every bed, glasshouse and enclosure into `public/data/landmark-tree-clear.json`, because the woods and
+parks that the live map plants are not known to it.
 
 ## Doubts
 

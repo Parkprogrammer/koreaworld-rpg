@@ -10,7 +10,7 @@ import { PEN } from '../public/gardens/places.js';
 import { load } from '../public/gardens/theme.js';
 import { shiftOf } from '../public/gardens/plants/bloom.js';
 import { boardNote, isOut, resting } from '../public/gardens/zoo/behaviour.js';
-import { createZoos } from '../public/gardens/zoo/herds.js';
+import { createFence, createZoos } from '../public/gardens/zoo/herds.js';
 import { herdSpots, obstacles } from '../public/gardens/zoo/plan.js';
 import { ANIMALS } from '../public/gardens/zoo/species.js';
 import { testEnv } from './lib/countryside.mjs';
@@ -47,6 +47,14 @@ for (const p of plans) {
   for (const _ of p.place('out', a => members.push(a), env));
   assert(members.length && members.every(a => a.place === 'zoo' && Math.hypot(a.x - p.x, a.z - p.z) < p.r), p.key);
   for (const a of members) { const d = doing(a, 11, { rise: 5, set: 20 }); assert(d.lie >= 0 && d.run >= 0 && !(d.lie && d.run)); }
+}
+
+// no animal before its fence, and none lost while the fence is built anew
+{
+  const fenced = createFence({ x: 5, z: -7 });
+  const there = new Map([['garden:at:bed5,-7:g0', { far: { n: 9 } }], ['zoo:at:pen5,-7:i|', { far: { n: 900 } }]]);
+  assert(!fenced(new Map(), 1e5) && !fenced(new Map([['zoo:at:pen5,-7:|', { far: { n: 0 } }]]), 1e5), 'an enclosure that found no level ground has no animals');
+  assert(fenced(there, 2e5) && fenced(new Map(), 2e5 + 3000) && !fenced(new Map(), 2e5 + 30000));
 }
 
 // hours and weather

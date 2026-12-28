@@ -4,17 +4,17 @@
 // Cold: the children's zoo of Seoul keeps elephants in below 5 degrees, zebras and hyenas below 0 (sisul.or.kr, rules for winter visitors). African and South Asian
 // animals follow these two; animals of the north stay out.
 
-/** ko: name on the board, herd: [[breed, how many]], wall: 'mesh' for climbers and hunters, 'ditch' for the heavy ones, 'rails' for grazers,
+/** ko: name on the board, herd: [[breed, how many]], wall: 'mesh' (high: metres) for climbers and hunters, 'ditch' for the heavy ones, 'rails' for grazers,
  *  cold: least degrees outdoors, pool: a basin to bathe in, logs: something to climb */
 export const ANIMALS = {
-  tiger: { ko: '호랑이', herd: [['tiger', 2]], wall: 'mesh', pool: true, logs: true },
-  lion: { ko: '사자', herd: [['lion', 1], ['lioness', 1]], wall: 'mesh', cold: 0, logs: true },
-  leopard: { ko: '표범', herd: [['leopard', 1]], wall: 'mesh', cold: 0, logs: true },
-  wolf: { ko: '늑대', herd: [['wolf', 4]], wall: 'mesh', logs: true },
-  redFox: { ko: '붉은여우', herd: [['redFox', 2]], wall: 'mesh', logs: true },
-  brownBear: { ko: '불곰', herd: [['brownBear', 2]], wall: 'mesh', pool: true, logs: true },
-  ezoBear: { ko: '에조불곰', herd: [['brownBear', 2]], wall: 'mesh', pool: true, logs: true },
-  blackBear: { ko: '반달가슴곰', herd: [['blackBear', 2]], wall: 'mesh', pool: true, logs: true },
+  tiger: { ko: '호랑이', herd: [['tiger', 2]], wall: 'mesh', high: 4.2, pool: true, logs: true },
+  lion: { ko: '사자', herd: [['lion', 1], ['lioness', 1]], wall: 'mesh', high: 4.2, cold: 0, logs: true },
+  leopard: { ko: '표범', herd: [['leopard', 1]], wall: 'mesh', high: 4.2, cold: 0, logs: true },
+  wolf: { ko: '늑대', herd: [['wolf', 4]], wall: 'mesh', high: 3, logs: true },
+  redFox: { ko: '붉은여우', herd: [['redFox', 2]], wall: 'mesh', high: 3, logs: true },
+  brownBear: { ko: '불곰', herd: [['brownBear', 2]], wall: 'mesh', high: 3.6, pool: true, logs: true },
+  ezoBear: { ko: '에조불곰', herd: [['brownBear', 2]], wall: 'mesh', high: 3.6, pool: true, logs: true },
+  blackBear: { ko: '반달가슴곰', herd: [['blackBear', 2]], wall: 'mesh', high: 3.6, pool: true, logs: true },
   elephant: { ko: '코끼리', herd: [['elephant', 2]], wall: 'ditch', cold: 5, pool: true },
   giraffe: { ko: '기린', herd: [['giraffe', 2]], wall: 'ditch', cold: 5 },
   zebra: { ko: '얼룩말', herd: [['zebra', 3]], wall: 'rails', cold: 0 },

@@ -1,5 +1,6 @@
 // The plants of the beds, one function for each form of species.js. S: the far sculpt, N: the one for close by, both in the frame of the bed; look: bloom.js.
-// ESTIMATED: every shape. Leaves are rough round bodies, coloured by the share of flowers that are open; petals, twigs and blades are only drawn close by.
+// ESTIMATED: every shape. Foliage is a rough round body with the leaves and flowers of public/nature/surfaces.js on it, close by with a loose shell of leaves round it,
+// so that its outline is uneven. Flowers have the size of their kind, 4 to 16 cm.
 import { hash, mix, tint } from '../../nature/kit.js';
 
 const { cos, max, min, PI, sin } = Math;
@@ -17,22 +18,19 @@ function leafOf(plant, look) {
   if (look.leaf === 'turned') return plant.turn || DEAD;
   return plant.leaf;
 }
-const petal = (plant, seed) => plant.tint[Math.floor(hash(seed, 3, 61) * plant.tint.length)];
-
-/** Flat blossoms or fruit on a round body, facing outwards */
-function dots(N, x, y, z, rx, ry, n, size, colour, seed) {
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.4 + seed;
-    const up = .25 + .65 * hash(seed, i, 62);
-    const out = Math.sqrt(1 - up * up);
-    const [nx, nz] = [sin(a), cos(a)];
-    const [px, py, pz] = [x + nx * out * rx, y + up * ry, z + nz * out * rx];
-    const [sx, sz] = [nz * size, -nx * size];
-    const lift = [-nx * up * size, out * size, -nz * up * size];
-    const corner = (e, f) => [px + e * sx + f * lift[0], py + f * lift[1], pz + e * sz + f * lift[2]];
-    N.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), tint(colour, .9 + .2 * hash(seed, i, 63)));
-  }
+/** What of a plant shows between its leaves: flowers, or else fruit. A name in `size` of species.js, 8 cm where there is none */
+function between(plant, look, seed) {
+  if (look.open) return { colour: petal(plant, seed), radius: (plant.size || .08) / 2, open: look.open };
+  return look.fruit ? { colour: plant.fruit[0], radius: (plant.size && !plant.tint.length ? plant.size : .036) / 2, open: 1 } : {};
 }
+
+/** A body of leaves with its middle at y + ry * (1 - 2 * sunk) */
+function foliage(S, N, x, y, z, rx, ry, rz, colour, flowers, { seed, sunk, sides = 6, rows = 2, rough = .34 }) {
+  const at = [x, y, z];
+  S.skin('leaf', { at, ...flowers }).rock(x, y, z, rx, ry, rz, colour, { seed, rough, sunk, sides, rows, smooth: true }).skin();
+  N.skin('shell', { at, ...flowers }).rock(x, y + ry * .05, z, rx * 1.2, ry * 1.17, rz * 1.2, tint(colour, 1.12), { seed: seed + 5, rough: rough + .1, sunk, sides, rows, smooth: true }).skin();
+}
+const petal = (plant, seed) => plant.tint[Math.floor(hash(seed, 3, 61) * plant.tint.length)];
 
 /** Bare stems from one foot, spreading */
 function stems(S, x, y, z, high, wide, n, colour, seed, thick = .02) {
@@ -49,11 +47,9 @@ export function shrub(S, N, x, y, z, plant, look, seed) {
   const flower = plant.tint.length ? petal(plant, seed) : null;
   const naked = look.leaf === 'bare';
   if (naked && !(look.open && plant.early)) return void stems(S, x, y, z, high, wide, 6, TWIG, seed);
+  // azaleas and forsythias flower on bare twigs: the body is mostly blossom
   const leaf = naked ? mix(TWIG, flower, .3 + .2 * look.open) : leafOf(plant, look);
-  const body = look.open ? mix(leaf, flower, (naked ? .16 : .06) * look.open) : leaf;
-  S.rock(x, y, z, wide, high * .62, wide, body, { seed, rough: .28, sunk: .28, sides: 6, rows: 2, smooth: true });
-  if (look.open) dots(N, x, y + high * .3, z, wide * .92, high * .62, 4 + look.open * 4, .038 + .02 * plant.high, flower, seed);
-  if (look.fruit) dots(N, x, y + high * .3, z, wide * .92, high * .6, 7, .035, plant.fruit[0], seed);
+  foliage(S, N, x, y, z, wide, high * .62, wide, leaf, between(plant, look, seed), { seed, sunk: .28 });
 }
 
 export function tree(S, N, x, y, z, plant, look, seed, { wrap = false } = {}) {
@@ -74,11 +70,8 @@ export function tree(S, N, x, y, z, plant, look, seed, { wrap = false } = {}) {
       stems(S, px, top - high * .08, pz, high * .28, high * .16, 5, TWIG, seed + i, .012 + .003 * high);
     } else {
       const leaf = naked ? mix(BARK, flower, .45 + .16 * look.open) : leafOf(plant, look);
-      const body = look.open && !naked ? mix(leaf, flower, (plant.ever ? .03 : .08) * look.open) : leaf;
-      S.rock(px, top, pz, size * high * .86, size * high * .72, size * high * .86, tint(body, .94 + .12 * hash(seed, i, 66)), { seed: seed + i, rough: .3, sunk: .5, sides: 6, rows: 2, smooth: true });
+      foliage(S, N, px, top, pz, size * high * .86, size * high * .72, size * high * .86, tint(leaf, .94 + .12 * hash(seed, i, 66)), between(plant, look, seed), { seed: seed + i, sunk: .5, rough: .36 });
     }
-    if (look.open) dots(N, px, top - high * .04, pz, size * high * .84, size * high * .72, 3 + look.open * 3, .08, flower, seed + i);
-    if (look.fruit) dots(N, px, top - high * .04, pz, size * high * .84, size * high * .7, 7, .06, plant.fruit[0], seed + i);
   }
 }
 
@@ -102,17 +95,16 @@ export function herb(S, N, x, y, z, plant, look, seed) {
   S.mark(0, 0, high * 1.3);
   N.mark(0, 0, high * 1.3);
   if (plant.stiff) blades(S, x, y, z, high * .85, wide, seed, leaf, tint(leaf, .85));
-  else S.rock(x, y, z, wide, high * .5, wide, look.open ? mix(leaf, petal(plant, seed), .08 * look.open) : leaf, { seed, rough: .35, sunk: .1, sides: 5, rows: 1, smooth: true });
-  if (look.open) {
-    const F = plant.stiff ? S : N; // a tulip is mostly flower, the others show theirs as a tint from afar
+  else foliage(S, N, x, y, z, wide, high * .5, wide, leaf, between(plant, look, seed), { seed, sunk: .1, sides: 5, rows: 1 });
+  if (look.open && plant.stiff) { // one flower on every stalk, a bud of two sides
     const flower = petal(plant, seed);
-    const size = .05 + .035 * look.open;
-    const head = y + high;
-    // a bud seen from far is one small pyramid on two sides
-    for (const e of plant.stiff ? [0] : [-1, 1]) {
-      const [px, pz] = [x + e * wide * .5, z + e * wide * .35];
-      F.quad([px - size, head, pz], [px, head - size * .5, pz + size], [px + size, head, pz], [px, head + size * .9, pz], flower);
-      F.quad([px + size, head, pz], [px, head - size * .5, pz - size], [px - size, head, pz], [px, head + size * .9, pz], tint(flower, .88));
+    const size = (plant.size || .08) / 2 * (.7 + .1 * look.open);
+    for (let k = 0; k < 3; k++) {
+      const a = seed + k * 2.1;
+      const [px, head, pz] = [x + sin(a) * wide * .7, y + high * (.86 + .08 * k), z + cos(a) * wide * .7];
+      const [F, c, s] = [k ? N : S, cos(a) * size, sin(a) * size];
+      F.quad([px - c, head, pz + s], [px, head - size, pz], [px + c, head, pz - s], [px, head + size, pz], flower);
+      F.quad([px + c, head, pz - s], [px, head - size, pz], [px - c, head, pz + s], [px, head + size, pz], tint(flower, .88));
     }
   }
   S.mark();
@@ -155,7 +147,6 @@ export function cactus(S, N, x, y, z, plant, seed) {
   if (plant.high < 1) {
     const r = plant.high * (.5 + .3 * hash(seed, 1, 60));
     S.rock(x, y, z, r, r, r, plant.leaf, { seed, rough: .06, sunk: .2, sides: 8, rows: 3, smooth: true });
-    dots(N, x, y + r * .5, z, r * 1.01, r * .9, 12, .03, plant.tint[0], seed);
     return;
   }
   const high = plant.high * (.7 + .4 * hash(seed, 1, 60));
