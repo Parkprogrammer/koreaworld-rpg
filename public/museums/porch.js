@@ -3,7 +3,7 @@ import { createOutside } from './outside.js';
 const FRAME = [.24, .25, .27], GLASS = [.36, .47, .52], PALE = [.78, .77, .73], WOOD = [.5, .38, .27], PAPER = [.9, .88, .82];
 
 export function* porch(S) {
-  S.box(0, 0, -.9, 7.2, .12, 3.6, PALE).box(0, 3.2, -.7, 7.4, .28, 3.8, PALE); // its back stands in the wall of the building
+  S.box(0, 0, -.9, 7.2, .12, 3.6, PALE).box(0, 3.2, -.7, 7.4, .28, 3.8, PALE); // a shallow lobby of glass before the wall of the building
   for (const x of [-3.3, 3.3]) S.box(x, .12, .8, .22, 3.08, .22, FRAME);
   yield;
   S.box(0, .12, -1.2, 5.6, 3.08, .06, GLASS);
@@ -17,4 +17,4 @@ export function* porch(S) {
 }
 
 /** gate: { x, z, yaw } two metres before the door */
-export const createPorch = (K, { x, z, yaw }) => createOutside(K, 'museum-porch', { x: x - Math.sin(yaw) * 2, z: z - Math.cos(yaw) * 2, yaw, foot: [x, z] }, porch);
+export const createPorch = (K, { x, z, yaw }) => createOutside(K, 'museum-porch', { x: x - Math.sin(yaw) * .6, z: z - Math.cos(yaw) * .6, yaw, foot: [x, z] }, porch);
