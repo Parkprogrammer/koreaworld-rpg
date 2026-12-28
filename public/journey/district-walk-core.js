@@ -14,8 +14,11 @@ async function readPack(sources, province, fetchData, signal) {
   const [, , url] = sources.find(s => s[0] === province) || [];
   if (!url) return incompatible();
   const response = await fetchData(url, { signal });
+  if (signal?.aborted) return;
   if (!response.ok) throw Error('Walk data ' + response.status);
   const data = await response.json();
+  // A previous province must not trigger a catalogue refresh after a switch.
+  if (signal?.aborted) return;
   if (data?.province !== province || data.v !== 1 || !Array.isArray(data.rows) ||
       !data.rows.length || data.rows.length > 2000) return incompatible();
   return data.rows;
@@ -24,7 +27,7 @@ async function readPack(sources, province, fetchData, signal) {
 // Only unpack the province being viewed. Single-route recovery requests no
 // catalogue if the selected stops do not reference it.
 export async function loadWalks(rows, cities, toXZ, { signal, fetchData = fetch } = {}) {
-  if (!rows.length) return [];
+  if (signal?.aborted || !rows.length) return [];
   const province = rows[0][0].split(' ')[0];
   const needs = source => rows.some(row => row.some((r, i) => i >= 2 && r % 3 === source));
   const [trees, heritage] = await Promise.all([
