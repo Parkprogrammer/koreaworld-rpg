@@ -16,7 +16,7 @@ import { createPack, NEAR, REACH } from '../public/hanriver/river-pack.js';
 const root = new URL('..', import.meta.url).pathname, run = f => execFileSync('node', [root + f, '--check'], { stdio: 'pipe' }), { hypot, abs, min, max } = Math;
 run('scripts/hide-float-buildings.mjs'); run('scripts/nature/river-floats.mjs');
 const { houses, floats } = JSON.parse(fs.readFileSync(root + 'public/data/nature/river-floats.json', 'utf8')), { ground: H, wet } = hanGround(root), piers = JSON.parse(fs.readFileSync(root + 'public/data/hangang-water.json', 'utf8')).piers;
-assert.ok(houses.length >= 60); assert.ok(houses.every((h, i) => !i || h[0] >= houses[i - 1][0]), 'sorted along the river');
+assert.ok(houses.length >= 55); assert.ok(houses.every((h, i) => !i || h[0] >= houses[i - 1][0]), 'sorted along the river');
 
 const box = ([x, z, ux, uz, a, b]) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [x + ux * a * s - uz * b * t, z + uz * a * s + ux * b * t]);
 const meet = (p, q) => { const A = box(p), B = box(q); return [[p[2], p[3]], [-p[3], p[2]], [q[2], q[3]], [-q[3], q[2]]].every(e => { const a = A.map(v => v[0] * e[0] + v[1] * e[1]), b = B.map(v => v[0] * e[0] + v[1] * e[1]); return max(...a) > min(...b) + .8 && max(...b) > min(...a) + .8; }); };

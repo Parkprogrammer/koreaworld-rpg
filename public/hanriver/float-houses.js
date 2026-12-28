@@ -9,7 +9,7 @@ import { solidsOf } from '../traffic-ext/moving-solids.js';
 const { hypot, abs } = Math;
 export const DECK_Y = 3.55 + .75, WALLS = 260, SIGHT = 420; // SIGHT: as far as src/horizon.js looks for walls that hide what lies behind them
 /** The closed rooms of a house as entries of the world collider (extra, solid): the city behind them is not drawn, as behind any building.
-    The marina is open under its curled roof */
+    */
 export function screens([x, z, ux, uz, , , r, style], S) {
   return S.filter(s => s.top - s.low > 2.8).map(s => wall(s.pts.map(([m, n]) => [x + n * ux * r + m * uz * r, z + n * uz * r - m * ux * r]), DECK_Y + s.low, DECK_Y + s.top));
 }
