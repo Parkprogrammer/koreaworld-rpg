@@ -733,11 +733,7 @@ export function make(L) {
           for (let i = 0; i < c.count; i++) { const x = A[i * 16 + 12], z = A[i * 16 + 14]; if (x >= X0 && x < X0 + 580 && z >= Z0 && z < Z0 + 580) trunks.push(x, z); }
         }
         const OG = o.manifest?.origin, terms = OG ? TERMINALS.map(t => [(t.lon - OG.lon) * OG.kx, (OG.lat - t.lat) * OG.kz]) : [];
-<<<<<<< HEAD
-        const out = yield* placeSteps({ ...ctx, taken: yield* TAKEN.round(ctx), plots: yield* plotRings(ctx), cover: o.coverAt, ex: ex.concat(yards()), parks: parks.concat(...[boxesRound, boxesOfStanding].map(f => f((ctx.tx + 0.5) * C0, (ctx.tz + 0.5) * C0, 450))), mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ(), exP, mapped: yield* mappedPoints(ctx) }), ud = scene?.userData;
-=======
-        const out = yield* placeSteps({ ...ctx, taken: yield* TAKEN.round(ctx), plots: yield* plotRings(ctx), cover: o.coverAt, ex: ex(ctx.tx, ctx.tz), parks: parks.concat(...[boxesRound, boxesOfStanding].map(f => f((ctx.tx + 0.5) * C0, (ctx.tz + 0.5) * C0, 450))), mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ(), exP }), ud = scene?.userData;
->>>>>>> claude/next-worksites
+        const out = yield* placeSteps({ ...ctx, taken: yield* TAKEN.round(ctx), plots: yield* plotRings(ctx), cover: o.coverAt, ex: ex(ctx.tx, ctx.tz), parks: parks.concat(...[boxesRound, boxesOfStanding].map(f => f((ctx.tx + 0.5) * C0, (ctx.tz + 0.5) * C0, 450))), mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ(), exP, mapped: yield* mappedPoints(ctx) }), ud = scene?.userData;
         if (ud) {
           const A = ud.aptStalls ||= new Map();
           // [BLDG-A] V70 terminal coach bays as '#bays' (each { x, z, y, yaw, k: 11 }: traffic stands a coach there by the hour)

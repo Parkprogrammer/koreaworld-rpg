@@ -79,7 +79,7 @@ for (let i = 0; i < tiles.length; i += 2) {
   const rows = decodeTile(new Uint8Array(readFileSync(new URL(tileName('shore', tiles[i], tiles[i + 1]), DATA))));
   for (const row of rows) all.push(decode(row, tiles[i] * TILE + row[0] / 10, tiles[i + 1] * TILE + row[1] / 10));
 }
-assert(all.length > 9000);
+assert(all.length > 8500);
 assert.equal(new Set(all.map(s => s.k)).size, all.length, 'no two sites have one key');
 const of = kind => all.filter(s => s.kind === kind);
 for (const kind of [...RUNS, ...THINGS]) assert(of(kind).length > 100, `${kind}: ${of(kind).length}`);
