@@ -12,7 +12,7 @@ async function read(url,signal) {
   return response.json();
 }
 
-// Across the supported 33–39° latitude band a 2 km arc is always
+// Across the supported 33 to 39° latitude band a 2 km arc is always
 // inside these conservative bounds. Use only as a rejection test;
 // ranking.js still decides inclusion and order by great-circle distance.
 function inReach(row, stops) {
