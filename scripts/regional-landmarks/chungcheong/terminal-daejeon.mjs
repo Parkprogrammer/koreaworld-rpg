@@ -112,12 +112,7 @@ export function terminal(b,d){
 // clear radius. Change only this row when baking the terminal in isolation.
 export function register(entry){
   if(entry.meta.id!==id||entry.hero.id!==id||!entry.hero.excludeYards)throw Error('Terminal placement');
-  // Older versions of finishSite keep the floors but omit the NPC flag.
-  if(!entry.meta.walkSlope){
-    const {yOff,...rest}=entry.meta;
-    entry.meta={...rest,walkSlope:true,yOff};
-    writeFileSync(join(root,'scripts/regional-landmarks/bespoke',id+'.json'),JSON.stringify(entry,null,1)+'\n');
-  }
+  if(!entry.meta.walkSlope)throw Error('Keep the concourse walkable for pedestrians');
   const meta=entry.meta;
   const path=join(root,'public/data/landmarks-meta.json'),raw=readFileSync(path,'utf8');
   const matches=JSON.parse(raw).meta.filter(a=>a.id===id);
