@@ -2286,7 +2286,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // [BLDG-B] bvReal starts as (and falls back to) an all-estimated Seoul grid, so a failed Seoul street tree grid load never drops the 25 building
   // rule for regional chunks (realTrees used to be null then, and every arterial, rural ones included, got estimated trees; reviewer 1211 nit)
   const BV_EST = { at: () => -1 };
-  let bvX = 1e9, bvZ = 1e9, bvCmt = -1, bvAv = [], bvList = [], bvH = null, bvFn = null, bvReal = BV_EST;
+  let bvX = 1e9, bvZ = 1e9, bvCmt = -1, bvAv = [], bvList = [], bvH = null, bvFn = null, bvMore = null, bvReal = BV_EST;
   let bvJob = null, grates;
   // 가로수 배치는 생성기로 프레임마다 3 ms까지만 돌린다 (빠른 비행 중 한 번에 20 ms 걸렸다). 다 끝나면 한꺼번에 바꿔 끼우고, 그 전엔 이전 가로수를 그대로 둔다
   const syncBv = (px, pz) => {
@@ -2313,7 +2313,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       realTrees: { at: (x, z) => { const c = chunkCoords(x, z); return cKeys.has(cKey(...c)) ? bvReal.at(x, z) : collider.byChunk?.get(chunkKey(...c))?.length > 25 ? -1 : 0; } },
     } : null;
   };
-  const bvSteps = args => bvFn.steps ? bvFn.steps(args) : (function* () { return bvFn(args); })();
+  // bvMore: rows the rule for main streets does not know (public/props-ext/stream-trees.js)
+  const bvSteps = function* (args) { const l = bvFn.steps ? yield* bvFn.steps(args) : bvFn(args); return bvMore ? bvMore(args, l) : l; };
   const startBv = (px, pz, cmt) => {
     bvX = px; bvZ = pz; bvCmt = cmt;
     const args = bvArgs(px, pz, 360);
@@ -3282,7 +3283,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     },
     setSpikeLabel: l => { spLbl = l || null; }, drainDisposals,
     get windowRates() { return _px.uWindowRates.value.slice(); }, litShops: spill.fronts,
-    setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeSignals: a => { const k = a.map(p => (p.x | 0) + ',' + (p.z | 0)).sort().join(); if (k === bvSigKey) return; bvSigKey = k; bvSig = a; if (bvRaw) applyBv(...bvRaw); }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
+    setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setMoreTrees: fn => { bvMore = fn; bvCmt = -1; farBv.forEach(v => { v.e = 0; }); }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeSignals: a => { const k = a.map(p => (p.x | 0) + ',' + (p.z | 0)).sort().join(); if (k === bvSigKey) return; bvSigKey = k; bvSig = a; if (bvRaw) applyBv(...bvRaw); }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },
     update, ensureInitial, preempt, flushCommits, nearestRoad, roadSegsAround, roadWaysAround, roadsOfChunk, deckHeightAt,
     // A service clock must not depend on which detailed tiles are in
     // one player's cache. Rail profiles use the common overview DEM.

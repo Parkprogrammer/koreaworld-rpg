@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 // Seongbukcheon (성북천) from Hansung University station to the Cheonggyecheon: the data is what the build makes, the bed only falls and
 // meets the bed of the Cheonggyecheon, one can walk the whole way on its floor, the bridges leave headroom, and it stays cheap.
 // Run: node tests/seongbukcheon.mjs
@@ -48,4 +49,16 @@ for (let s = RANGE; s < N * st - RANGE; s += 45) {
 }
 assert.ok(drawn < 20000, drawn + ' triangles beside it');
 const walk = []; for (let x = 4; x < 10; x++) for (let z = -7; z < 0; z++) walk.push(...streamWalks(B, x, z)); assert.ok(walk.reduce((t, w) => t + w.pts.length, 0) * st > 3300, 'people stroll along it');
+// the plaza at Seongbuk-gu Office: level stone over the water, a slope behind it that starts at its floor, a stair down to it
+{ const [a, b, sg, go, rise, u, v] = B.plaza[0], m = (a + b) / 2, q = sg > 0 ? 0 : 1, P = at(C, m), f = o => { const d = sg * (P.hw[q] - o); return cgcFloorAt(P.x + P.nx * d, P.z + P.nz * d, true); };
+  assert.ok(pathAt(C, m, q) > 6 && Math.abs(f(go + .1) - (P.y + .4)) < .02 && Math.abs(f(pathAt(C, m, q) - .2) - f(go + .1)) < .01, 'a level plaza'); assert.ok(f(.1) > f(go + .1) + rise * .9 && f(.1) < P.top[q] + .3, 'the slope stays under the street');
+  const t = C.stairs.find(t => t.sg === sg && t.s >= a && t.e < u + 2); assert.ok(t, 'a stair down to the plaza'); assert.ok(v < b); }
+// trees along the street: outside the channel, never on a stair or a bridge, and handed to the streamer without doubles
+{ const { unpack, more } = await import('../public/props-ext/stream-trees.js'), T = unpack(JSON.parse(fs.readFileSync(new URL('../public/data/seongbukcheon-trees.json', import.meta.url)))); assert.ok(T.length > 400 && T.filter(t => t[2] === 4).length > 200, 'cherry trees');
+  for (const [x, z] of T) assert.equal(cgcFloorAt(x, z, true), null, `a tree in the stream at ${x}, ${z}`);
+  const args = { cx: T[9][0], cz: T[9][1], R: 200, heightAt: () => 1 }, one = more(T, args, []); assert.ok(one.length > 20); assert.equal(more(T, args, one).length, one.length, 'no tree twice'); assert.equal(more(T, { ...args, cx: -9e3 }, one), one); }
+// tables in front of a cafe: beside the wall, a strip to walk on left free, none away from the water
+{ const { seats } = await import('../public/props-ext/stream-cafes.js'), box = (x, z) => ({ h: 9, k: 3, pts: [x, z, x + 14, z, x + 14, z + 9, x, z + 9], x0: x, z0: z, x1: x + 14, z1: z + 9 });
+  const coll = w => ({ kindAt: (x, z) => z > -1825 && z < -1825 + w ? 2 : z >= -1825 + w && z < -1810 + w ? 1 : 0, sidewalkAt: () => 5, hits: () => false }), n = (w, x = 3870) => { let c = 0; for (let i = 0; i < 12; i++) { const X = x + i * .5; c += seats([box(X, -1834)], [[X + 7, -1826, 1]], coll(w), () => 5, false).length; } return c; };
+  assert.ok(n(4.5) > 6, 'tables on a wide pavement'); assert.equal(n(1.8), 0, 'none on a narrow one'); assert.equal(n(4.5, 9000), 0); }
 console.log(`seongbukcheon: PASS (${((N - 1) * st / 1000).toFixed(2)} km, ${B.street.deck.length / 2} bridges, ${tris} triangles in 2 draws, ${bare} from afar, at most ${drawn} beside it, floor query ${(() => { const t = performance.now(); for (let k = 0; k < 2e5; k++) cgcFloorAt(4400 + k % 7, -900 - k % 90); return ((performance.now() - t) / 200).toFixed(2); })()} us)`);

@@ -173,6 +173,10 @@ vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
     float plain=step(REACH0,p.x)*(1.-kerb);c=mix(c,mix(vec3(.185,.125,.1),vec3(.2,.165,.128),step(REACH1,p.x))*(.62+.8*texture2D(tCg,cgW.xz*1.9).r)*(.8+.6*big.x),plain);
     // Seongbukcheon (metres from 22770): green-grey asphalt for walkers and bicycles
     c=mix(c,vec3(.12,.142,.122)*(.72+.56*texture2D(tCg,cgW.xz*2.3).r)*(.85+.4*big.x),step(2e4,p.x));plain=max(plain,step(2e4,p.x));
+    if(p.x>23838.&&p.x<23926.){ // pale slabs of the plaza and in front of the seats, with loose groups of dark ones (metres 1068 to 1156)
+      vec3 v=cgBond(p,.9,.6,0.);float u=texture2D(tCg,cgW.xz*.71+v.z).r,dark=step(.62,v.z)*smoothstep(.44,.5,texture2D(tCg,floor(p/vec2(.9,.6))*.037).r);
+      c=mix(mix(vec3(.3,.292,.275),vec3(.37,.36,.34),v.z),vec3(.15,.147,.142),dark)*(.72+.52*u);c*=1.-.4*mid*(1.-smoothstep(.003,.008+px,min(v.x,v.y)));
+    }
     float tread=exp(-pow((p.y-1.75)*.95,2.));
     c*=.9+.16*tread;
     c=mix(c,vec3(.07,.062,.045),mid*(1.-smoothstep(.004,.011+px,j))*.72*(1.-plain));
@@ -202,6 +206,9 @@ vec3 cgTilt=vec3(0.),cgGlow=vec3(0.);
   else{ // dressed stone: stairs and stepping stones, darker where feet have polished them
     float t=texture2D(tCg,cgW.xz*.8+cgW.y*.7).r;
     c=mix(vec3(.2,.193,.178),vec3(.31,.3,.28),fract(p.x)*.6+.6*(big.x-.3))*(.68+.62*t)*vColor.r*1.275;
+    if(vColor.g<.5){ // the paved slope of the plaza: thin ochre stones of many tints
+      vec3 b=cgBond(p,.46,.16,.35);c=mix(vec3(.27,.2,.115),vec3(.46,.38,.25),b.z)*(.62+.72*t);c=mix(c,vec3(.27,.26,.24)*(.7+.5*t),step(.8,fract(b.z*5.3)));c*=1.-.45*mid*(1.-smoothstep(.004,.012+px,min(b.x,b.y)));
+    }
     cgRough=.8;
   }
   // rain darkens and glazes the stone, snow lies on what faces up
@@ -291,7 +298,7 @@ export function skins(THREE, C, U) {
     swap(s, [['#include <common>', '#include <common>\n' + HEAD + PROC + (brook ? 'uniform sampler2D tCgPlant;\n' : '')], ['#include <color_fragment>', stone], ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=cgRough;'], ['#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=cgMetal;'],
       ['#include <normal_fragment_maps>', brook ? TILT.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(cgK>8.5)normal*=faceDirection;') : TILT], ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=cgGlow;']], 'fragmentShader');
   };
-  mat.customProgramCacheKey = () => brook ? 'cgc-stone-brook-1' : 'cgc-stone-2';
+  mat.customProgramCacheKey = () => brook ? 'cgc-stone-brook-2' : 'cgc-stone-2';
   flow.color.setRGB(1, 1, 1); flow.vertexColors = true; flow.roughness = .07; flow.name = 'stream-water';
   flow.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
@@ -311,7 +318,7 @@ export const pathAt = (C, s, q) => C.walk ? C.walk(s, q) : C.D.walk, walkAt = (C
 export function at(C, s) {
   const S = C.D.s, st = C.D.step, f = min(S.length - 1.001, max(0, s / st)), i = floor(f), t = f - i, A = S[i], B = S[i + 1], a = C.frame(i), b = C.frame(i + 1), m = k => A[k] + (B[k] - A[k]) * t;
   const nx = a[0] + (b[0] - a[0]) * t, nz = a[1] + (b[1] - a[1]) * t;
-  return { x: m(0), z: m(1), nx, nz, hw: [m(2), m(3)], bank: C.bank.map(w => w[i] + (w[i + 1] - w[i]) * t), y: m(4) - C.D.depth, top: [1, -1].map(g => C.edgeY(i, g) + (C.edgeY(i + 1, g) - C.edgeY(i, g)) * t) };
+  return { s, x: m(0), z: m(1), nx, nz, hw: [m(2), m(3)], bank: C.bank.map(w => w[i] + (w[i + 1] - w[i]) * t), y: m(4) - C.D.depth, top: [1, -1].map(g => C.edgeY(i, g) + (C.edgeY(i + 1, g) - C.edgeY(i, g)) * t) };
 }
 
 // One rounded boulder: rings of six, pushed about by the seed.
@@ -340,14 +347,14 @@ function box(out, P, a0, a1, b0, b1, y0, y1, kind, shade = 1, faces = 31, id = 0
   if (faces & 16) quad([[a0, b0, y0], [a1, b0, y0], [a1, b0, y1], [a0, b0, y1]], [0, 0, -1], .85);
 }
 // A straight rail between two points, three-sided.
-function bar(out, p, q, r) {
+function bar(out, p, q, r, kind = 7, red = 255) {
   const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = hypot(...d) || 1, u = d.map(v => v / l), e = abs(u[1]) > .9 ? [1, 0, 0] : [0, 1, 0];
   let s = [u[1] * e[2] - u[2] * e[1], u[2] * e[0] - u[0] * e[2], u[0] * e[1] - u[1] * e[0]]; const L = hypot(...s); s = s.map(v => v / L);
   const t = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]], o = out.n;
-  for (let i = 0; i < 3; i++) { const a = i / 3 * 2 * PI + .5, n = [0, 1, 2].map(k => s[k] * cos(a) + t[k] * sin(a)); for (const c of [p, q]) out.put(c[0] + n[0] * r, c[1] + n[1] * r, c[2] + n[2] * r, ...n, out.at || 0, 0, 255, 7); }
+  for (let i = 0; i < 3; i++) { const a = i / 3 * 2 * PI + .5, n = [0, 1, 2].map(k => s[k] * cos(a) + t[k] * sin(a)); for (const c of [p, q]) out.put(c[0] + n[0] * r, c[1] + n[1] * r, c[2] + n[2] * r, ...n, out.at || 0, 0, red, kind); }
   for (let i = 0; i < 3; i++) { const a = o + i * 2, b = o + (i + 1) % 3 * 2; out.idx.push(a, b, a + 1, b, b + 1, a + 1); }
 }
-const sink = (at = 0) => ({ at, n: 0, pos: [], nor: [], uv: [], col: [], idx: [], put(x, y, z, a, b, c, u, v, r, k) { const l = hypot(a, b, c) || 1; this.pos.push(x, y, z); this.nor.push(a / l, b / l, c / l); this.uv.push(u, v); this.col.push(r, k === 2 ? 0 : 255, 255, k * 20); this.n++; } });
+const sink = (at = 0) => ({ at, n: 0, pos: [], nor: [], uv: [], col: [], idx: [], put(x, y, z, a, b, c, u, v, r, k, g = k === 2 ? 0 : 255) { const l = hypot(a, b, c) || 1; this.pos.push(x, y, z); this.nor.push(a / l, b / l, c / l); this.uv.push(u, v); this.col.push(r, g, 255, k * 20); this.n++; } });
 
 /** The parts of [a, b] on bank q where the coping carries a railing: not where a bridge deck runs through. Pure. */
 export function railed(C, q, a, b) {
@@ -386,6 +393,7 @@ export function trackMesh(C, a, b) {
   return { pos, col, idx };
 }
 
+const ROOF = [[-3.2, 1.35], [-3.2, 3.4], [3.2, 1.35], [3.2, 3.4]], roofs = C => C.D.plaza ? [1111.2, 1118.4, 1125.6] : [];
 /** Everything solid that starts in piece k (PIECE metres of stream); far pieces leave out railings and small stones. Pure. */
 export function solids(C, k, far = false) {
   const out = sink(C.at), s0 = k * PIECE, s1 = s0 + PIECE, end = (C.D.s.length - 2) * C.D.step; if (s1 <= railFrom(C) || s1 > end) return out;
@@ -426,6 +434,20 @@ export function solids(C, k, far = false) {
   }
   // tiers of seats down to the path, in front of Seongbuk-gu Office
   if (!far) for (const [a, b, sg] of C.D.stands || []) if (b > s0 && a < s1) { const u = max(a, s0), v = min(b, s1), P = at(C, (u + v) / 2), q = sg > 0 ? 0 : 1, { n, go, rise } = C.SEAT; for (let i = 0; i < n; i++) { const e = sg * (P.hw[q] - i * go), f = sg * (P.hw[q] - (i + 1) * go); box(out, P, (u - v) / 2, (v - u) / 2, min(e, f), max(e, f), P.y + .38, P.y + .4 + rise * (n - i), 8, 1.15 + .1 * (i & 1), sg > 0 ? 1 | 2 | 4 | 16 : 1 | 2 | 4 | 8, .3 + i * .1); } }
+  // the round plaza: a paved slope against the wall, a concrete edge over the water with a dark railing
+  for (const [a, b, sg, go, , s2, s3] of C.D.plaza || []) for (let u = max(a, s0); u < min(b, s1) - .01; u += 2.5) {
+    const v = min(u + 2.5, b), q = sg > 0 ? 0 : 1, A = at(C, u), B = at(C, v), y = A.y + .4;
+    const pt = (P, o, h) => [P.x + P.nx * sg * (P.hw[q] - o), y + h, P.z + P.nz * sg * (P.hw[q] - o)], turn = sg < 0;
+    const quad = (c, n, uv, r, g) => { const o = out.n; c.forEach((p, i) => out.put(...p, ...n, ...uv[i], r, 8, g)); if (turn) out.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); else out.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); };
+    const h = [u, v].map(s => max(0, C.slope(s, sg, 0))); if (h[0] + h[1] > .01) { const l = [u, v].map((s, i) => hypot(go, h[i])), t = (C.at || 0); quad([pt(A, 0, h[0]), pt(B, 0, h[1]), pt(B, go, .01), pt(A, go, .01)], [-sg * A.nx * h[0], go, -sg * A.nz * h[0]], [[t + u, l[0]], [t + v, l[1]], [t + v, 0], [t + u, 0]], 255, 0); }
+    const w = [pathAt(C, u, q), pathAt(C, v, q)], id = [[.4, 0], [.4, 0], [.4, 0], [.4, 0]], n = [-sg * A.nx, 0, -sg * A.nz];
+    quad([pt(A, w[0], .12), pt(B, w[1], .12), pt(B, w[1], -.8), pt(A, w[0], -.8)], n, id, 225); quad([pt(A, w[0] - .3, .12), pt(B, w[1] - .3, .12), pt(B, w[1], .12), pt(A, w[0], .12)], [0, 1, 0], id, 255); quad([pt(B, w[1] - .3, .12), pt(A, w[0] - .3, .12), pt(A, w[0] - .3, 0), pt(B, w[1] - .3, 0)], n.map(e => -e), id, 200);
+    if (far || w[0] < 2 || w[1] < 2) continue;
+    for (const e of [.35, .68]) bar(out, pt(A, w[0] - .15, e), pt(B, w[1] - .15, e), .018, 8, 45); bar(out, pt(A, w[0] - .15, 1.08), pt(B, w[1] - .15, 1.08), .045, 8, 75);
+    for (const f of [0, .5]) { const c = [0, 1, 2].map(k => pt(A, w[0] - .15, .1)[k] * (1 - f) + pt(B, w[1] - .15, .1)[k] * f); bar(out, c, [c[0], c[1] + .97, c[2]], .026, 8, 45); }
+  }
+  // the roofed rest place on the pavement beside Seongbuk-gu Office: a dark steel roof in steps down the street
+  for (const s of roofs(C)) if (s >= s0 && s < s1) { const P = at(C, s), b = P.hw[0], y = P.top[0]; box(out, P, -3.6, 3.6, b + 1.1, b + 3.7, y + 2.75, y + 2.93, 8, .3, 31, .3); for (const [m, n] of ROOF) box(out, P, m - .07, m + .07, b + n - .07, b + n + .07, y - .3, y + 2.75, 8, .3, 30, .3); box(out, P, -2.6, 2.6, b + 1.5, b + 1.95, y + .4, y + .47, 8, .55, 31, .1); for (const m of [-2.2, 2.2]) box(out, P, m - .05, m + .05, b + 1.55, b + 1.9, y, y + .4, 8, .3, 30, .1); }
   // stairs down along the wall
   for (const t of C.stairs) if (t.s >= s0 && t.s < s1) {
     const sg = t.sg, q = sg > 0 ? 0 : 1, rail = [];
@@ -466,6 +488,8 @@ export function barriers(C, k) {
     // the railing reaches INTO m over the water with its face to the street (in), so a fast car between two frames is still turned back
     for (const [u, v] of (gap ? [[a, gap.s], [gap.s + 1.4, b]] : [[a, b]]).flatMap(([m, n]) => m < n ? railed(C, q, m, n) : [])) if (v - u > .05) { const thin = C.stairs.some(t => t.sg === sg && t.s < v + 1 && t.e > u - 1); quad(u, v, wall(thin ? 0 : -INTO, .45), cop - .9, max(P.top[q], Q.top[q]) + 1.13); if (!thin) out.at(-1).in = 1; }
   }
+  for (const [a, b, sg] of C.D.plaza || []) for (let u = max(a + 4, s0); u < min(b - 4, s1) - .01; u += 2.5) { const q = sg > 0 ? 0 : 1, y = at(C, u).y + .4; quad(u, min(u + 2.5, b - 4), (R, e) => sg * (R.hw[q] - pathAt(C, R.s, q) + (e ? .25 : .05)), y - 1, y + 1.1); }
+  for (const s of roofs(C)) if (s >= s0 && s < s1) for (const [m, n] of ROOF) quad(s + m - .04, s + m + .04, (R, e) => R.hw[0] + n + (e ? .1 : -.1), at(C, s).top[0] - .3, at(C, s).top[0] + 2.7);
   for (const t of C.stairs) if (t.s >= s0 && t.s < s1) {
     const q = t.sg > 0 ? 0 : 1, side = (o0, o1) => (R, e) => t.sg * (R.hw[q] - (e ? o1 : o0));
     quad(t.s, t.s + 1.5, side(0, C.STW), -1e9, t.top - .02); quad(t.s, t.s + 1.5, side(C.STW - .05, C.STW + .03), t.top, t.top + .9); quad(t.s, t.s + .06, side(0, C.STW), t.top, t.top + .9);

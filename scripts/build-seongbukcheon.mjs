@@ -9,13 +9,14 @@
 import fs from 'node:fs';
 import { decodeChunk, decodeTerrainTile, RFLAG_BRIDGE } from '../src/chunk-format.js';
 import { sampleTri } from '../src/streamer.js';
-import { places } from './lib/cheonggye-places.mjs';
+import { parseStreetTrees } from '../src/street-trees.js';
+import { places, RISE } from './lib/cheonggye-places.mjs';
 import { BROOK_BRIDGES } from './lib/cheonggye-decks.mjs';
 import { streetside } from './lib/cheonggye-street.mjs';
 
 const at = f => new URL('../' + f, import.meta.url), json = f => JSON.parse(fs.readFileSync(at(f), 'utf8'));
 const M = json('data/seongbukcheon-line.json'), OUT = at('public/data/seongbukcheon.json'), CHECK = process.argv.includes('--check');
-const STEP = 5, DEPTH = 5, PATH = 3, FOOT = .7, PAVE = 2.2, HOUSE = 1.6, LEAST = 6, { hypot, min, max, abs, floor, round, sin } = Math;
+const STEP = 5, DEPTH = 5, PATH = 3, FOOT = .7, PAVE = 2.2, HOUSE = 1.6, LEAST = 6, { hypot, min, max, abs, floor, round, sin, sqrt } = Math;
 const lerp = (A, s) => { const i = max(1, A.findIndex(a => a[0] >= s)), [a, u] = A[i - 1], [b, v] = A[i]; return u + (v - u) * min(1, max(0, (s - a) / (b - a))); };
 const mean = (a, r) => a.map((_, i) => { const w = a.slice(max(0, i - r), i + r + 1); return w.reduce((s, v) => s + v, 0) / w.length; });
 const least = (a, r) => a.map((_, i) => min(...a.slice(max(0, i - r), i + r + 1)));
@@ -58,19 +59,34 @@ cross.sort((a, b) => a[0] - b[0]); const masks = []; for (const c of cross) { co
 const r1 = v => round(v * 10) / 10, dm = v => round(v * 10), cm = v => round(v * 100);
 // tiers of seats at Seongbuk-gu Office between Haneul Bridge and Barammadang Bridge (mediahub.seoul.go.kr/archives/2015670), the path in front
 const stands = [[1072, 1152, 1]], SEATS = 6 * .8; for (const [a, b] of stands) for (let i = 0; i < N; i++) { const f = min(1, max(0, (i * STEP - a + 8) / 8), max(0, (b + 8 - i * STEP) / 8)); walks[0][i] = min(W[0][i] - 1, walks[0][i] + (PATH + SEATS - walks[0][i]) * f); }
+// the round stone plaza over the water on the other bank, below Donam-dong church, with a paved slope behind it (the same photographs, sizes estimated)
+const plaza = [[1082, 1148, -1, 2.8, 3, 1096, 1143]]; for (const [a, b] of plaza) for (let i = 0; i < N; i++) { const u = (i * STEP - (a + b) / 2) / ((b - a) / 2); if (abs(u) < 1) walks[1][i] = max(walks[1][i], (W[1][i] - .6) * sqrt(1 - u * u)); }
+const paved = i => { const s = i * STEP, [a, b] = stands[0]; return min(1, max(0, (s - a + 12) / 12), max(0, (b + 12 - s) / 12)); }; // no grass here: water from wall to wall
 // the water winds: 3 to 5.5 m of it show between two level strips of grass and reeds, the bank itself is SHORE wide
 const SHORE = 1.6, bank = [[], []], grass = [[], []];
-S.forEach((_, i) => { const s = i * STEP, left = W[0][i] + W[1][i] - walks[0][i] - walks[1][i], bed = max(1.4, min(left * .4, 4.2 + .9 * sin(s / 37) + .5 * sin(s / 13)) - 1.14 * SHORE), rest = max(0, left - bed - 2 * SHORE), lean = .5 + .3 * sin(s / 71) + .12 * sin(s / 29 + 1), w = min(SHORE, (left - bed) / 2); bank[0].push(w); bank[1].push(w); grass[0].push(rest * lean); grass[1].push(rest * (1 - lean)); });
+S.forEach((_, i) => { const s = i * STEP, left = W[0][i] + W[1][i] - walks[0][i] - walks[1][i], bed = max(1.4, min(left * .4, 4.2 + .9 * sin(s / 37) + .5 * sin(s / 13)) - 1.14 * SHORE), rest = max(0, left - bed - 2 * SHORE), lean = .5 + .3 * sin(s / 71) + .12 * sin(s / 29 + 1), w = min(SHORE, (left - bed) / 2), k = 1 - paved(i); bank[0].push(max(.3, w * (.2 + .8 * k))); bank[1].push(max(.3, w * (.2 + .8 * k))); grass[0].push(rest * lean * k); grass[1].push(rest * (1 - lean) * k); });
 const out = { v: 1, source: M.source, flags: 'estimated width, depth and banks', step: STEP, depth: DEPTH, walk: PATH, sill: -1, rail: 0, at: 22770, // 495 riffles of the shader, so they fall where the rocks stand
   s: S.map(([x, z], i) => [r1(x), r1(z), r1(W[0][i]), r1(W[1][i]), r1(top[i]), r1(edge[3][i]), r1(edge[7][i])]),
-  edge: S.map((_, i) => edge.map(a => cm(a[i] - r1(top[i])))), wk: walks.map(a => a.map(dm)), bw: bank.map(a => a.map(dm)), gw: grass.map(a => a.map(dm)), stands, cross: masks.map(c => c.map(r1)) };
+  edge: S.map((_, i) => edge.map(a => cm(a[i] - r1(top[i])))), wk: walks.map(a => a.map(dm)), bw: bank.map(a => a.map(dm)), gw: grass.map(a => a.map(dm)), stands, plaza, cross: masks.map(c => c.map(r1)) };
 // railings: open at every bridge, along both edges of its deck. The top of the wall follows the pavement as it is drawn
 const street = await streetside({ rows: out.s, across: S.map(() => 0), surveyed: { south: [], north: [] }, kerbs: [[], []], depth: DEPTH, bridges: BROOK_BRIDGES, brook: true });
 out.street = street.file; for (const [q, k] of [[0, 0], [1, 4]]) out.edge.forEach((e, i) => { const y = street.pave[q][i]; if (y > -1e8) e[k] = max(e[k], cm(y - r1(top[i]))); });
 Object.assign(out, places({ ...out, cross: [...out.cross, ...street.feet].sort((a, b) => a[0] - b[0]) })); // no stair under a footbridge
+{ const [a, , sg] = plaza[0], i = a / STEP | 0, up = out.s[i][4] + out.edge[i][sg > 0 ? 0 : 4] / 100, n = round((up - out.s[i][4] + DEPTH - .4) / RISE); out.stairs = [...out.stairs.filter(([s, g]) => g !== sg || abs(s - a) > 40), [a, sg, n, cm(up) / 100]].sort((p, q) => p[0] - q[0]); } // down to the plaza
 // its own walls end where they reach that wall: [from, to, side], and the two corners for build-cheonggyecheon.mjs
 out.mouth = [1, -1].map((sg, q) => { const pt = s => { const i = min(N - 2, floor(s / STEP)), t = s / STEP - i, f = k => out.s[i][k] + (out.s[i + 1][k] - out.s[i][k]) * t, [nx, nz] = nrm(i); return [f(0) + nx * sg * f(2 + q), f(1) + nz * sg * f(2 + q)]; }; let s = (N - 30) * STEP; while (s < (N - 1) * STEP && inside(...pt(s)) < 0) s += .25; (out.join ||= []).push(pt(s).map(r1)); return [r1(s), (N - 1) * STEP + 1, sg]; });
+// Trees between the coping and the street on both banks: the species of the Seoul street tree survey 2026 (50 m cells: cherry along the upper
+// 1.7 km, ginkgo below). The survey gives no side and no spacing: 9 m, an estimate. Not at bridges, stairs, or where the pavement is too narrow.
+const grid = parseStreetTrees(Uint8Array.from(fs.readFileSync(at('public/data/seoul-street-trees.bin'))).buffer), trees = [];
+for (const [q, sg] of [[0, 1], [1, -1]]) for (let s = 12 + q * 4.5, k = 0; s < (N - 3) * STEP; s += 9, k++) {
+  const i = floor(s / STEP), t = s / STEP - i, f = j => out.s[i][j] + (out.s[i + 1][j] - out.s[i][j]) * t, [nx, nz] = nrm(i), w = f(2 + q), o = sg * (w + 1.25), x = f(0) + nx * o, z = f(1) + nz * o, kind = grid.at(x, z);
+  if (!kind || min(room[i][q], room[i + 1][q]) + PAVE < w + 1.9 || out.street.open[q].some(([a, b]) => s > a - 5 && s < b + 5) || out.stairs.some(([a, g]) => g === sg && s > a - 2 && s < a + 4) || out.mouth.some(([a, , g]) => g === sg && s > a - 4)) continue;
+  if (sg > 0 && s > 1098 && s < 1132) continue; // the roofed rest place beside the office
+  if (houses.some(h => { for (let k = 0, j = h.length - 2; k < h.length; j = k, k += 2) { const u = h[k] - h[j], v = h[k + 1] - h[j + 1], t = max(0, min(1, ((x - h[j]) * u + (z - h[j + 1]) * v) / (u * u + v * v || 1))); if (hypot(x - h[j] - u * t, z - h[j + 1] - v * t) < 2) return true; } return false; })) continue;
+  trees.push(dm(x), dm(z), kind - 1);
+}
+const wood = JSON.stringify({ v: 1, source: '서울시 가로수 위치정보 2026 (서울 열린데이터광장, KOGL Type 1), species by 50 m cell. Side and spacing estimated', unit: 'x dm, z dm, kind (0 ginkgo, 1 broadleaf, 2 conifer, 3 plane, 4 cherry)', trees }) + '\n', TREES = at('public/data/seongbukcheon-trees.json');
 const txt = JSON.stringify(out), wide = out.s.map(r => r[2] + r[3]).sort((a, b) => a - b), tall = out.edge.flatMap(e => [e[0], e[4]]).map(v => v / 100 + DEPTH - .4).sort((a, b) => a - b), q = (a, f) => a[floor((a.length - 1) * f)].toFixed(1);
-console.log(`[seongbukcheon] ${N} samples (${((N - 1) * STEP / 1000).toFixed(2)} km), width ${q(wide, 0)} / ${q(wide, .5)} / ${q(wide, 1)} m, walls over the walk ${q(tall, 0)} / ${q(tall, .5)} / ${q(tall, 1)} m, ${out.cross.length} bridges, ${out.stairs.length} stairs, ${out.rows.length} rows of stones, ${txt.length} B`);
+console.log(`[seongbukcheon] ${N} samples (${((N - 1) * STEP / 1000).toFixed(2)} km), width ${q(wide, 0)} / ${q(wide, .5)} / ${q(wide, 1)} m, walls over the walk ${q(tall, 0)} / ${q(tall, .5)} / ${q(tall, 1)} m, ${out.cross.length} bridges, ${out.stairs.length} stairs, ${out.rows.length} rows of stones, ${trees.length / 3} trees (${trees.filter((v, i) => i % 3 === 2 && v === 4).length} cherries), ${txt.length} B`);
 if (process.env.LIST) { S.forEach((_, i) => { if (i % 20 === 0) console.log(i * STEP, out.s[i].join(' '), 'room', room[i].map(r1).join('/'), 'path', path[i].map(r1).join('/'), 'wall', (out.edge[i][0] / 100 + 4.6).toFixed(1), (out.edge[i][4] / 100 + 4.6).toFixed(1)); }); console.log(JSON.stringify(out.cross)); const low = masks.map(([a, b]) => { const i = round((a + b) / 2 / STEP); return round((a + b) / 2) + ':' + (min(edge[0][min(N - 1, i)], edge[4][min(N - 1, i)]) - top[min(N - 1, i)] + DEPTH - .4 - .9).toFixed(1); }); console.log('headroom', low.join(' ')); }
-if (CHECK) { if (fs.readFileSync(OUT, 'utf8') !== txt) { console.error('Run node scripts/build-seongbukcheon.mjs'); process.exit(1); } } else fs.writeFileSync(OUT, txt);
+if (CHECK) { if (fs.readFileSync(OUT, 'utf8') !== txt || fs.readFileSync(TREES, 'utf8') !== wood) { console.error('Run node scripts/build-seongbukcheon.mjs'); process.exit(1); } } else { fs.writeFileSync(OUT, txt); fs.writeFileSync(TREES, wood); }
