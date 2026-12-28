@@ -276,7 +276,8 @@ const shared = new Map(Object.entries({
   'public/journey/regional-pass/relay/directory.js': ['relay-data', 'relay-data-rules', 'relay-runtime'],
   'public/journey/regional-pass/relay/areas.js': ['relay-areas'],
   'public/journey/regional-pass/relay/dispatch.js': ['relay-dispatch', 'relay-dispatch-scale'],
-  'public/journey/regional-pass/access/sheet.js': ['access-detour','access-near'],
+  'public/journey/regional-pass/access/sheet.js': ['access-detour','access-near','relay-culture-ui'],
+  'public/journey/regional-pass/access/culture.js': ['relay-culture','relay-culture-ui'],
   'public/journey/regional-pass/access/near.js': ['access-near','access-data'],
   'public/journey/regional-pass/access/packs.js': ['access-detour','access-data','access-data-rules'],
   'public/journey/regional-pass/index.js': ['regional-pass', 'city-tour', 'regional-pass-circuit'],
@@ -810,6 +811,9 @@ const owners = [
   [/^public\/countryside\/(?:between\.js|(?:people|animals)\/index\.js)$/, ['countryside-between', 'countryside-people', 'countryside-animals']],
   [/^(?:public\/countryside\/(?:people|village|yard|field|paddy|hill|harbour|stream|animals)\/|public\/nature\/farmland-plan\.js|tests\/lib\/country-people\.mjs)/, ['countryside-people']],
   [/^(?:public\/countryside\/(?:sound|paddy|animals|birds|village|hill|field)\/|public\/sfx\/|public\/heritage-kr\/tiles\.js)/, ['countryside-sound']],
+  // Falls and lighthouses: water, ice and beams share modules of the nature system, places are checked against the map.
+  [/^public\/(?:waterfalls\/|nature\/(?:jeju-falls|ice-plan)\.js|waterworks\/sound\.js|data\/world-static\.json)/, ['waterfalls']],
+  [/^public\/(?:lighthouses\/|nature\/(?:sea-lights|kit)\.js|visit\/places\.js)/, ['lighthouses', 'nature-sea-lights']],
   // Footbridges: the tests read the baked table and the land cover, and build on the kit and the walked strips of the nature system.
   [/^(?:public\/(?:museums|data\/museums)\/|data\/museums\/|scripts\/bake-museums\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/traffic-ext\/moving-solids\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['museums', 'museums-build']],
   [/^(?:public\/(?:skywalks|data\/skywalks)\/|data\/skywalks\/|scripts\/bake-footbridges\.mjs|public\/nature\/kit\.js$|public\/traffic-ext\/moving-solids\.js$|public\/visit\/(?:rig|kit|east\/(?:when|glow))\.js$)/, ['skywalks', 'skywalks-build']],
@@ -883,6 +887,10 @@ const owners = [
   [/^(?:scripts\/regional-landmarks\/(?:floors\/.+\.mjs|bespoke\/.+\.json)|tests\/landmark-floors\.mjs)$/, ['landmark-floors', 'bespoke-landmarks']],
   [/^scripts\/(?:regional-landmarks\/(?:bespoke\/[^/]+\.json|register-bespoke\.mjs)|lib\/(?:bespoke-sites|lawn-nodes)\.mjs)$/, ['bespoke-terraces']],
   [/^(?:public\/models\/heroes\/[^/]+\.glb|scripts\/regional-landmarks\/reusable\/[^/]+\.json)$/, ['leveled-landmarks']],
+  // Box yaw is absolute. Compare each corner with its GLB before a rotated
+  // terrace reaches a public walk, and try both ends of the suspension bridge.
+  [/^(?:scripts\/regional-landmarks\/gangwon\/.+\.(?:json|mjs)|public\/models\/heroes\/(?:cablecar-chuncheon-samaksan|wonju-sogeumsan-bridge)\.glb)$/, ['gangwon-landmarks']],
+  [/^(?:scripts\/(?:gen-wonju-sogeumsan-bridge\.mjs|regional-landmarks\/gangwon\/wonju\.json)|public\/models\/heroes\/wonju-sogeumsan-bridge\.glb)$/, ['suncheon-wonju-landmarks']],
   [/^contributions\/assets\/[^/]+\.json$/, ['community-oss']],
   [/^scripts\/regional-landmarks\/(?:everland\/|bespoke\/(?:everland|caribbean-bay)-)/, ['everland-attractions','everland-rides','everland-tours','safari-animals']],
   [/^public\/rides\//, ['everland-rides','everland-tours']],
@@ -936,6 +944,8 @@ const owners = [
   [/^(?:index\.html|src\/(?:main|startup|seoul-boot)\.js)/, ['startup']],
   [/^(?:src\/(?:ui|npc)\/.*\.css|src\/mobile-touch\.css|public\/(?:npc\/npc-ui|ui\/menu)\.js)/, ['citizen-drawer']],
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
+  [/^(?:public\/journey\/museum-directory|scripts\/journey\/museum-bake\.mjs$)/,
+    ['museum-directory']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
   [/^public\/(?:journey\/(?:regional\/|islands\/network\.js|rural\/places\.js)|data\/trails\/catalog\.json)/, ['regional-outings']],
@@ -976,6 +986,11 @@ const owners = [
   [/^(?:public\/(?:data\/regional-roundabouts\.bin|traffic-ext\/(?:regional|roundabout-drive)\.js)|src\/traffic\/(?:index|road-graph)\.js)$/, ['regional-bus-turns']],
   [/^tests\/helpers\/regional-junction\.mjs$/, ['regional-roundabouts']],
   [/^scripts\/(?:bake-metro-halls|lib\/metro-halls)\.mjs$/, ['metro-exit-doors']],
+  [/^(?:public\/data\/museum-local\/|data\/places\/portal-leisure\.json$|scripts\/(?:journey\/museum-source|regional-access\/portal-map)\.mjs$)/,
+    ['museum-directory','relay-culture']],
+  [/^(?:data\/places\/portal-regions\.json$|public\/data\/heritage-local\/)/, ['relay-culture']],
+  [/^(?:scripts\/regional-access\/culture-|public\/journey\/regional-pass\/(?:access\/culture|relay\/packs)\/)/,
+    ['relay-culture']],
   // fareHalls reads the regional station order and surveyed exits through its helper.
   [/^public\/(?:journey\/metro-data\.js|props-ext\/regional-metro\.json)$/, ['metro-exit-doors']],
   [/^(?:src\/(?:subway|metro)|public\/(?:app-ext\/subway|metro\/))/, ['metro-view', 'metro-walk', 'metro-stations', 'metro-exit-doors', 'rail-layout', 'soft-shapes', 'metro-escalator', 'metro-interchange', 'transit-transfer', 'online-avatar']],
