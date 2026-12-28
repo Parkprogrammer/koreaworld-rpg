@@ -457,7 +457,11 @@ export function createBusBoarding(c) {
     const I = G()?.interact;
     if (!I?.busEnter) return true;
     const to = goal(bus), service = c.service?.(), r = service?.of(bus);
-    const coach = to ? quote(r?.kind, to.km, to.name, r?.from) : null;
+    // Match the selected boarding quote, not the vehicle's live remaining
+    // distance. Never reuse a price from another bay, service class or town.
+    const ticket = to && service?.wish && chosen(service, to) && bus.edge === placesN &&
+      places.find(p => p.across === 0 && p.kind === r?.kind && chosen(service, p) && atCoachPoint(to, p.x, p.z));
+    const coach = to ? quote(r?.kind, ticket ? ticket.km : to.km, to.name, r?.from) : null;
     if (!isCoach(bus) && bus.edge?.kr) {
       const stop = service?.boardingStop?.(bus);
       if (stop?.fareArea) return I.busEnter(c.no(bus), active, coach, stop);
