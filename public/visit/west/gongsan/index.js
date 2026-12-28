@@ -9,7 +9,10 @@ import { isRestDay } from '../../../lib/kr-holidays.js';
 const GATE = 'gongju-gongsanseong-geumseoru', ROBES = [0xa82a26, 0x27468a], { sin, cos, PI } = Math;
 
 export function create(K) {
-  let gate = null, spots = null, pan = null, told = '', part = null, clock = 0, beat = 0, bags = 0; const G = K.G, month = () => K.kst().getUTCMonth() + 1, winter = month() >= 11 && !R.ceremonyDay(date(), isRestDay()) || month() <= 2;
+  let gate = null, spots = null, pan = null, told = '', part = null, clock = 0, beat = 0, bags = 0;
+  const G = K.G, month = () => K.kst().getUTCMonth() + 1;
+  const cartSeason = () => month() <= 2 || month() >= 11 && !R.ceremonyDay(date(), isRestDay());
+  const winter = cartSeason();
   function date() { const d = K.kst(); return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }; }
   const wet = () => ['rain', 'snow', 'storm'].includes(G().weather?.mode), now = () => (winter || !R.ceremonyDay(date(), isRestDay()) ? { part: null, t: 0 } : R.program(K.hour(), wet()));
 
@@ -72,7 +75,7 @@ export function create(K) {
   }
   function cart(c) { const on = R.cartOpen(month(), K.hour()), want = on ? 3 : 0; if (c.people.list.length === want) return; c.people.clear(); if (!on) return; const q = spots.seller, a = gate.ry; c.people.add({ id: 'gongsan-cart', x: q.x, z: q.z, yaw: a, age: 61, sex: '여자', task: 'prep', taskY: .95, col: 0x7a2f3a }); for (const i of [0, 1]) { const [x, z] = world(gate, 5.4 + i * .9, 21.9 + i * .3); c.people.add({ id: 'gongsan-g' + i, x, z, yaw: a - PI * .6, age: 30 + i * 4, sex: i ? '남자' : '여자' }); } }
 
-  return createPlace(K, 'gongsan', {
+  const visit = createPlace(K, 'gongsan', {
     boards: BOARDS, centre: () => [gate.x, gate.z], ready: () => !!(gate = G().landmarks?.entries?.find(e => e.id === GATE && Number.isFinite(e.y))),
     build(c) { spots = c.spots = build(c, gate, { winter }); c.winter = winter; },
     slow(c) { if (winter) cart(c); else guards(c); if (pan && c.acts.away(spots.pan, 4)) { pan = null; K.say('팬을 두고 가서 밤이 다 타 버렸어요'); } },
@@ -83,4 +86,6 @@ export function create(K) {
       acts.offer(out, x, z, 'drum', spots.drum, '🥁', part === 'show' ? '행진 북은 수문병이 쳐요' : '북 쳐 보기', part === 'show' ? () => {} : bang(c), { r: 1.9 }); if (part === 'photo') { const q = c.people.nearest(x, z, 2.2); if (q) acts.offer(out, x, z, 'photo', q, '📷', '수문병과 사진 찍기', photo(c, q), { r: 2.2 }); }
     },
   });
+  visit.needsRefresh = () => !visit.c.acts.busy && !pan && winter !== cartSeason();
+  return visit;
 }
