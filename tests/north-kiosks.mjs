@@ -321,10 +321,22 @@ try{
     display.watch(dry,12,pos);
     assert.equal(collider.extra.length,rest);
     const geo=field.geometry,autumn=geo.attributes.color.array.slice();
-    display.watch(()=>({k:'bare'}),12,pos);
+    const map=field.material.map,pixels=map.image.data.slice();
+    const gaps=data=>{
+      let n=0;
+      for(let i=3;i<data.length;i+=4)if(!data[i])n++;
+      return n;
+    };
+    const bare=()=>({k:'bare'});
+    display.watch(bare,12,pos);
+    assert.ok(gaps(map.image.data)>gaps(pixels));
+    const version=map.version;
+    display.watch(bare,12,pos);
+    assert.equal(map.version,version);
     assert.ok(!stopped(stack));
     const winter=geo.drawRange.count;
     display.watch(()=>({k:'spring'}),12,pos);
+    assert.deepEqual(map.image.data,pixels);
     assert.ok(geo.drawRange.count>winter&&geo.drawRange.count<geo.index.count);
     display.watch(()=>({k:'summer'}),12,pos);
     assert.ok(!stopped(stack));
