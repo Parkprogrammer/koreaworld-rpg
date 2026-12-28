@@ -707,8 +707,8 @@ export function make(L) {
       // 칸 자리를 scene.userData.aptStalls(키 = 청크 + '#yards')에, 3 km 밖 '#yards' 기록은 지움
       compute: function* (ctx) {
         if (!isKr(o, ctx)) return [];
-        // Water works, concrete plants and mills (public/countryside/works): their yards are no car parks. Asked for with the first tile outside Seoul
-        works ||= import('../countryside/works/yards.js').then(m => m.loadYards()).catch(() => []).then(a => { exP.push(...a); worksIn = true; });
+        // Water works, concrete plants and mills (public/countryside/works) and pens of zoos (public/zoos): no car parks, no park paths. Asked for with the first tile outside Seoul
+        works ||= Promise.all([import('../countryside/works/yards.js').then(m => m.loadYards()).catch(() => []), import('../zoos/yards.js').then(m => m.loadPenYards()).catch(() => [])]).then(a => { exP.push(...a.flat()); worksIn = true; });
         while (!ex || !parks || !worksIn) yield 'wait';
         while (!railQ() && performance.now() - t0r < RAIL_WAIT) yield 'wait';
         // 숲 나무 줄기 자리: streamer 나무 풀 중 줄기 재질(mats.trunk) 인스턴스의 위치(청크 + 40 m)

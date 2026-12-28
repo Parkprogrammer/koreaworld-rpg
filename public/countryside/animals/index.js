@@ -1,6 +1,6 @@
 // Farm and village animals outside Seoul: Hanwoo and dairy cows at the sheds and in small pens, sheep, cattle and horses on the pastures of real ranches, black
 // goats on slopes in the south, and in the farmyards hens, dogs on a chain and cats.
-//   safari/  the animals of Everland: shapes, coats, herds and hours
+//   safari/  the animals of Everland: shapes, coats, herds and hours      zoo/  those of the zoos outside Seoul; their herds: ../../zoos/herds.js
 //   sheds.js, ranches.js, goats.js, yards.js  which herds there are and where they stand      pen.js, ground.js  fences, slopes, free ground
 //   calendar.js  season and hours             member.js  one animal and what it does next      species.js, coats.js  kinds, sizes, colours
 //   loft.js, beasts.js, small.js, shapes.js   the shapes and the texture they are kept in      motion.js, shader.js  walking, grazing, lying on the GPU
@@ -20,6 +20,7 @@ import { safariHerds } from './safari/herds.js';
 import { shedHerd, shedsOf } from './sheds.js';
 import { MOST, choose, fill } from './slots.js';
 import { yardHerds } from './yards.js';
+import { zooHerds } from '../../zoos/herds.js';
 
 const { abs, hypot, max, min, round } = Math;
 export const SEEN = 260;
@@ -36,6 +37,7 @@ export function createCountryAnimals(env, scene) {
   const ofVillage = new WeakMap(); // village -> plans of its herds
   const ofShed = new Map(); // key -> plan
   let ranches = [];
+  let zoos = [];
   let asked = false;
   let drawing = prepare(); // the shapes, until all of them are made; begun as soon as the player leaves Seoul
   let farm = null;
@@ -135,7 +137,7 @@ export function createCountryAnimals(env, scene) {
   // ---- herds ----
 
   function plansNear(px, pz) {
-    const out = [...ranches, ...safariHerds()];
+    const out = [...ranches, ...zoos, ...safariHerds()];
     farm = farm?.parent ? farm : scene.getObjectByName('farmland');
     for (const p of shedsOf(farm, px, pz, SEEN + 60)) {
       const key = `${round(p.x)},${round(p.z)}`;
@@ -221,6 +223,7 @@ export function createCountryAnimals(env, scene) {
     if (!asked) {
       asked = true;
       env.json('country/ranches.json').then(d => { ranches = d.ranches.flatMap(ranchHerds); }, () => {});
+      env.json('country/zoos.json').then(d => { zoos = zooHerds(d); }, () => {});
     }
     if (!herds.size && !mesh?.parent) start = performance.now() / 1000; // seconds stay small, for the sake of 32 bit numbers
     const { day, hour } = koreanTime(moment(globalThis.__game));
