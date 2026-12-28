@@ -75,3 +75,24 @@ markers. Only the name, category and two game coordinates reach the client.
 지도 생성 단계에서 이름과 좌표 단위를 정리하고 근처의 중복 지점을 제거합니다.
 한곳에 몰리지 않도록 2 km 구역별로 뽑아 32 km 지도 한 장에 최대 128곳을 담습니다.
 클라이언트에는 이름, 분류, 게임 좌표 두 값만 전달합니다.
+
+## Traditional market overlay / 전통시장 추가 자료
+
+The [national traditional market register](https://www.data.go.kr/data/15012894/standard.do)
+in `data/places/portal-regions.json` contains 1,190 locations dated 2026-11-09.
+The snapshot records unrestricted reuse. The offline step uses the names
+and coordinates and checks [SGIS districts](REGIONAL-AREAS.md) outside Seoul.
+Each market uses an available slot in an existing sheet. This preserves
+the 128-label limit and keeps nearby existing destinations.
+
+Run `node scripts/atlas-poi/markets.mjs` after rebuilding regional names.
+It removes duplicate local labels within 75 metres of matching base labels
+and fills vacant positions from the market snapshot. Use `--check` to verify
+the result without writing files. A full portal bake restores original
+candidates if a base label has been withdrawn.
+
+[전국전통시장표준데이터](https://www.data.go.kr/data/15012894/standard.do)의
+2026년 11월 9일 자료 1,190곳에서 명칭과 좌표를 사용합니다. 이용허락범위는 제한 없음입니다.
+[SGIS 행정구역](REGIONAL-AREAS.md)으로 서울 외 지역을 판별하고 기존 지도에 남는 칸만 씁니다.
+기본 지명을 갱신하면 `node scripts/atlas-poi/markets.mjs`로 75m 이내 동명 표지를 정리하고
+시장 자료를 다시 반영합니다. 시장의 실제 영업일이나 출입구를 나타내지 않습니다.
