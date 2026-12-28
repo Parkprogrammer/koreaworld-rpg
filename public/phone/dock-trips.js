@@ -13,6 +13,7 @@ export function openTrips(points, { position, goal, signal, mark }) {
   const view = openDirectory('dock-trips', label('자전거 나들이와 버스 정류장', 'Bike trips and bus stops'), '');
   if (!view) return;
   const { dialog, status, controller } = view;
+  dialog.querySelector('.md-header button').style.flexShrink = '0';
   const active = () => dialog.open && !signal.aborted;
   const origin = { x: position.x, z: position.z };
   const destination = Number.isFinite(goal?.x) && Number.isFinite(goal?.z) && { x: goal.x, z: goal.z };
