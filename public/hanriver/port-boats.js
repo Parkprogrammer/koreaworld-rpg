@@ -15,6 +15,7 @@ import { boatGeo, boatMaterial, fineOn, litAt } from '../traffic-ext/boat-geomet
 import { openBoat, glassMaterial } from '../traffic-ext/boat-cabins.js';
 import { SHAPES, solidsOf } from '../traffic-ext/moving-solids.js';
 import { wear } from '../traffic-ext/vehicle-wear.js';
+import { shoreRound } from '../grounds/shore/real.js';
 const { hypot, sin, cos, PI, floor } = Math;
 
 export function createPortBoats({ THREE, scene, assetUrl }) {
@@ -53,10 +54,11 @@ export function createPortBoats({ THREE, scene, assetUrl }) {
   const seaCheck = i => {
     const G = globalThis.__game, S = G?.streamer; if (!S?.hasTerrainAt || !G.coverAt) return 0;
     const [hl, hw] = SIZE[D.kind[i]], fx = sin(D.yaw[i]), fz = cos(D.yaw[i]);
+    const piers = shoreRound(D.x[i], D.z[i], hl); // a mapped pier or breakwater there is real, the place of the boat is estimated
     for (const a of [0, hl, -hl]) for (const s of [0, hw, -hw]) {
       const px = D.x[i] + fx * a + fz * s, pz = D.z[i] + fz * a - fx * s;
       if (!S.hasTerrainAt(px, pz)) return 0;
-      if (G.coverAt(px, pz) !== 3) return -1;
+      if (G.coverAt(px, pz) !== 3 || piers.any && piers.covers(px, pz)) return -1;
     }
     return 1;
   };

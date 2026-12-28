@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { checkServices } from '../tools/regional-transit/station-services.mjs';
 import { connections, nearbyConnections } from '../public/phone/transit/connections.js';
 
 const project = (lat, lon) => [(lon - 126.978) * 88237.38064104556, (37.5665 - lat) * 110950];
@@ -33,5 +34,23 @@ test('a reachable marker can explain the nearer hall without moving it or changi
   assert.equal(lookup({ ...rail, name: '서조치원' }).point.detail, '');
   assert.equal(lookup(rail, { ...rail, detail: '다른 노선' }).point.detail, '');
   assert.equal(nearbyConnections({ x: -300, z: 0 }, [hall, rail])[0].point.detail, '');
+  assert.equal(hall.detail, '');
+});
+
+test('the station service table matches the packed timetable and local halls', () => {
+  checkServices();
+});
+
+test('passenger calls only fill a nearby exact hall with no existing or conflicting lines', () => {
+  const hall = { kind: 'station', name: '춘천', x: 65190, z: -35315, detail: '' };
+  const entry = point => nearbyConnections(point, [point])[0].point;
+  assert.deepEqual(entry(hall), { ...hall, detail: 'ITX-청춘' });
+  assert.equal(entry({ ...hall, x: hall.x + 180 }).detail, 'ITX-청춘');
+  assert.equal(entry({ ...hall, x: hall.x + 181 }).detail, '');
+  assert.equal(entry({ ...hall, name: '남춘천' }).detail, '');
+  assert.equal(entry({ ...hall, kind: 'coach' }).detail, '');
+  const rail = { ...hall, x: hall.x + 195, detail: '경춘선' };
+  assert.equal(nearbyConnections(hall, [hall, rail])[0].point.detail, rail.detail);
+  assert.equal(nearbyConnections(hall, [hall, rail, { ...rail, detail: '다른 선' }])[0].point.detail, '');
   assert.equal(hall.detail, '');
 });
