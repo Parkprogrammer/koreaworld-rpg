@@ -97,6 +97,30 @@ for (const [alias, key] of Object.entries({
   강원도: '강원', 전라북도: '전북', 전라남도: '전남', 제주도: '제주',
 })) provinces.set(alias, provinceKeys[key]);
 
+// Accept a complete district plus a campsite category, never a fragment
+// of an operator name. Preserve the normal province and homonym filters.
+function campTokens(parts, romanizeKo) {
+  if (parts.length === 1 || (parts.length === 2 && provinces.has(parts[0]))) {
+    const joined = /^([가-힣]+[시군구])(캠핑장|야영장)$/.exec(parts.at(-1));
+    if (joined && localities.get(joined[1]) === joined[1]) {
+      parts.splice(-1, 1, joined[1], joined[2]);
+    }
+    return;
+  }
+  // English County denotes 군 specifically. A city with the same stem
+  // cannot stand in for it, and non-camping queries keep their old plan.
+  let i;
+  if (parts.length === 3 && /^county$/i.test(parts[1])) i = 0;
+  else if (parts.length === 4 && /^in$/i.test(parts[1]) && /^county$/i.test(parts[3])) i = 2;
+  else return;
+  const type = parts[i ? 0 : 2];
+  if (!/^[a-z]+$/i.test(type) || category(type) !== 'camp' || !/^[a-z]+$/i.test(parts[i])) return;
+  const district = locality(parts[i], romanizeKo);
+  if (district?.endsWith('군') && districtKey(district, romanizeKo) === parts[i].toLowerCase()) {
+    parts.splice(i + 1, 1);
+  }
+}
+
 export function queryPlan(raw, romanizeKo) {
   // Some source names contain paired Korean labels or a final backslash.
   // Only accept separators inside a Korean label, never URL paths.
@@ -105,6 +129,7 @@ export function queryPlan(raw, romanizeKo) {
     .replace(/([가-힣])\\(?=\s|$)/g, '$1').replace(/[().,]/g, ' ').trim();
   if (text.length > 80 || !/^[가-힣a-zA-ZÀ-ž0-9][가-힣a-zA-ZÀ-ž0-9\s'-]*$/.test(text)) return;
   const parts = text.split(/\s+/);
+  campTokens(parts, romanizeKo);
   let province = '', region = '';
   // A place can itself be a district stem ("안산 옹진군"). Prefer the
   // explicit district over an abbreviated name at the opposite end.

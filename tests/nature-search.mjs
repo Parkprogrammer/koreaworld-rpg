@@ -121,6 +121,18 @@ function camping(q) {
   return selectNature(JSON.parse(readFileSync(new URL(plan.page + '.json', campFolder))), plan, campOptions);
 }
 const gapyeong = camping('가평군 캠핑장');
+for (const q of ['가평군캠핑장', '가평군야영장', '경기도 가평군캠핑장',
+  'Gapyeong County campsites', 'camping in Gapyeong County', 'CAMPGROUNDS IN GAPYEONG COUNTY']) {
+  assert.deepEqual(camping(q), gapyeong, q);
+}
+for (const province of ['강원', '경남']) {
+  assert.deepEqual(camping(province + ' 고성군야영장'), camping(province + ' 고성군 야영장'));
+}
+for (const q of ['가평캠핑장', '가평군캠핑장입구', '힐링가평군야영장', '가평군캠핑', '미등록군캠핑장',
+  'Gapyeong County campsite cafe', 'Gapyeong County beach', 'Jeju County campsites',
+  'Unknown County campsites', 'Campsites near Gapyeong County', 'Gapyeong County']) {
+  assert.notEqual(queryPlan(q, romanizeKo)?.kind, 'camp', q);
+}
 assert.equal(gapyeong.length, 14);
 assert.ok(gapyeong.every((item, i) => item.row[1] === '경기도 가평군, 캠핑장' &&
   (!i || item.score >= gapyeong[i - 1].score)));
