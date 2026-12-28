@@ -53,6 +53,7 @@ const buildConsumers = {
   'road-marks/index.json': ['public/traffic-ext/road-marks/source.js'],
   'regional-footways/index.json': ['public/structs/footways/page.js'],
   'regional-signals/index.json': ['scripts/build-regional-signals.mjs'],
+  'enforcement/index.json': ['scripts/bake-enforcement-cameras.mjs'],
   'credits.json': ['scripts/credits.mjs'], // written there, read by public/ui/menu.js and public/project/index.html
   'ddareungi-parks.json': ['scripts/bake-bike-parks.mjs'],
   'energy/power-plants.json': ['public/energy/plants.js', 'scripts/bake-power-plants.mjs'], // fetched when the place search first opens
