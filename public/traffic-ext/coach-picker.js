@@ -182,9 +182,9 @@ export function createPicker({ tr, place, pick }) {
       if (changed && find.value.trim()) show();
     };
     box.append(head, find, none, ul, note); D.body.append(box);
-    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (box?.contains(e.target)) e.stopPropagation(); };
-    const out = e => { if (!box?.contains(e.target)) close(); }; addEventListener('keydown', key, true); const timer = setTimeout(() => addEventListener('pointerdown', out, true));
-    off = () => { clearTimeout(timer); removeEventListener('keydown', key, true); removeEventListener('pointerdown', out, true); };
+    const key = e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); close(); } else if (box?.contains(e.target)) e.stopPropagation(); };
+    const out = e => { if (!box?.contains(e.target)) close(); }; addEventListener('keydown', key, true); addEventListener('pointerdown', out, true);
+    off = () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', out, true); };
   }
   return { close, refresh(list) { update?.(list); }, toggle(list, now, target) { box ? close() : open(list, now, target); }, get open() { return !!box; } };
 }
