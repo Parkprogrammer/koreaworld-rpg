@@ -17,18 +17,38 @@ export function rack(T, b) {
   for (let i = 0; i < 6; i++) { const x = -1.35 + i * .3, c = COLOURS[i % COLOURS.length]; for (const d of [-.055, .055]) T.box(b, c, x + d, .84, .02, .085, 1.62, .016, { rx: .05 }); }
   for (let i = 0; i < 3; i++) T.box(b, COLOURS[(i + 2) % COLOURS.length], .62 + i * .36, .78, .02, .26, 1.5, .018, { rx: .06 });
 }
+// Sections along a ski or board: distance from centre, rise, half width. A continuous
+// edge from tail to tip avoids a gap or an overlap where the ends turn up.
+function runner(T, b, hex, sections) {
+  const rows = sections.map(([z, y, w]) => [[-w, y + .008, z], [w, y + .008, z], [w, y - .008, z], [-w, y - .008, z]]);
+  function panel(a, d, e, f, normal, colour) {
+    const p = [a, d, e, a, e, f], rgb = [colour >> 16 & 255, colour >> 8 & 255, colour & 255].map(v => (v / 255) ** 2.2);
+    T.raw(b, p.flat(), p.flatMap(() => normal), p.flatMap(() => rgb));
+  }
+  for (let i = 1; i < rows.length; i++) {
+    const p = rows[i - 1], q = rows[i], dz = q[0][2] - p[0][2], a = Math.atan2(q[0][1] - p[0][1], dz), taper = Math.atan2(q[1][0] - p[1][0], dz);
+    panel(p[0], q[0], q[1], p[1], [0, Math.cos(a), -Math.sin(a)], hex);
+    panel(p[3], p[2], q[2], q[3], [0, -Math.cos(a), Math.sin(a)], DARK);
+    panel(p[0], p[3], q[3], q[0], [-Math.cos(taper), 0, -Math.sin(taper)], STEEL);
+    panel(p[1], q[1], q[2], p[2], [Math.cos(taper), 0, -Math.sin(taper)], STEEL);
+  }
+  panel(...rows[0], [0, 0, -1], DARK); panel(...rows.at(-1).reverse(), [0, 0, 1], DARK);
+}
 /** one ski; the boot stands on the origin */
 export function ski(T, b, hex) {
-  T.box(b, hex, 0, .012, -.06, .085, .016, 1.42).box(b, hex, 0, .04, .72, .085, .016, .2, { rx: -.36 }).box(b, DARK, 0, .045, -.02, .07, .05, .3).box(b, STEEL, 0, .05, .2, .06, .05, .07).box(b, STEEL, 0, .055, -.22, .06, .06, .08);
+  runner(T, b, hex, [[-.79, .014, .05], [-.04, .012, .042], [.64, .012, .054], [.78, .044, .055], [.84, .078, .026]]);
+  T.box(b, DARK, 0, .045, 0, .084, .05, .3).box(b, STEEL, 0, .065, .156, .08, .072, .044).box(b, STEEL, 0, .075, -.149, .08, .094, .065);
 }
 /** a pole that hangs from the grip at the origin down along -y */
 export function pole(T, b) {
   T.box(b, DARK, 0, -.02, 0, .028, .14, .028).box(b, STEEL, 0, -.62, 0, .014, 1.1, .014).box(b, DARK, 0, -1.1, 0, .075, .012, .075);
 }
+// Right foot forward, toes slightly apart. The boot solver uses the very same plates.
+export const stance = [{ z: -.26, ry: .1 }, { z: .26, ry: -.26 }];
 /** a snowboard that points along z, both bindings across it */
 export function snowboard(T, b, hex) {
-  T.box(b, hex, 0, .012, 0, .255, .016, 1.22).box(b, hex, 0, .035, .68, .235, .016, .19, { rx: -.3 }).box(b, hex, 0, .035, -.68, .235, .016, .19, { rx: .3 });
-  for (const z of [-.26, .26]) T.box(b, DARK, 0, .035, z, .29, .03, .12, { ry: z > 0 ? .26 : -.1 }).box(b, DARK, -.13, .08, z, .03, .1, .11, { ry: z > 0 ? .26 : -.1 });
+  runner(T, b, hex, [[-.77, .072, .08], [-.71, .033, .135], [-.58, .012, .128], [.58, .012, .128], [.71, .033, .135], [.77, .072, .08]]);
+  for (const { z, ry } of stance) T.box(b, DARK, 0, .035, z, .29, .03, .12, { ry }).box(b, DARK, -.13 * Math.cos(ry), .115, z + .13 * Math.sin(ry), .03, .17, .11, { ry });
 }
 const METRE = 1 / 9.5;          // pylons are drawn 1 m high and scaled to the height of the rope
 /** a pylon of 1 m: the bone is scaled to the height of the rope. A tapered steel tube with a ladder and a padded foot; the arm carries a wheel train on each side, gauge from the middle */

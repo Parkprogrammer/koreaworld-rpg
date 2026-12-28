@@ -1,7 +1,9 @@
 // Skiing at Yongpyong and the other mapped resorts: the mapped runs and lifts, the calendar, how a ski glides, and the module itself in a world without a page.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import * as THREE from 'three';
 import { visit } from './helpers/east-world.mjs';
+import { personDouble, rigs } from './helpers/person-double.mjs';
 import { EAST } from '../public/visit/east/list.js';
 import { PLACES } from '../public/visit/places.js';
 import * as W from '../public/visit/east/when.js';
@@ -10,6 +12,8 @@ import * as C from '../public/visit/east/ski/crowd.js';
 import { MOST, boxOf, paint } from '../public/visit/east/ski/slopes.js';
 import { BONES, FAR, SLOTS } from '../public/visit/east/ski/skiers.js';
 import { onSkiRun } from '../public/lib/ski-ground.js';
+import { createBindings } from '../public/visit/east/ski/bindings.js';
+import { stance } from '../public/visit/east/ski/build.js';
 
 const day = (y, m, d, h = 12) => ({ ...W.dateOf(W.dayNumber(y, m, d)), h }), D = JSON.parse(fs.readFileSync(new URL('../public/data/ski/yongpyong.json', import.meta.url), 'utf8'));
 assert.equal(PLACES.filter(p => p.id === 'ski').length, 1);
@@ -82,6 +86,35 @@ for (const kind of ['ski', 'board']) {
 { const g = go(R.createGlide('ski', 0, 0, 0, plane(15)), 5); assert.equal(g.bump(0, 0), true); assert.ok(g.fell > 0 && g.v === 0 && g.z === 0); }
 
 globalThis.__koopSea = { tSea: { value: null }, uSea: { value: new Float32Array(20) } };
+// ---- bindings through turns, a stop, a jump and a fall, including the first frame after changing clothes
+for (const [rig, body] of Object.entries(rigs)) for (const board of [false, true]) {
+  const scale = rig === 'woman' ? .91 : rig === 'man' ? 1.09 : 1, rider = personDouble({}, { rig, scale }), fit = createBindings(THREE, board), arg = {};
+  const v = (...xyz) => new THREE.Vector3(...xyz), slots = [], gear = {
+    put(i, x, y, z, yaw, rx, rz, s) { slots[i] = new THREE.Matrix4().compose(v(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, yaw, rz, 'YXZ')), v(s, s, s)); },
+    hide(i, n = 1) { slots.fill(null, i, i + n); },
+  };
+  const size = body.marks.size, ankle = body.bodyY - body.bones.Body.p[1] + .067 * size, name = board ? 'snowboard' : 'ski';
+  rider.acts.start(name, { arg });
+  for (const [pitch, lean, tuck, plough, air, down] of [[-.51, 0, 0, 0, 0, 0], [-.22, .83, 1, 0, 0, 0], [-.28, -.8, 1, 0, 0, 0], [-.1, 0, 0, 1, 0, 0], [0, .2, 1, 0, 1, 0], [-.2, -.4, 0, 0, 0, 1]]) {
+    rider.obj.rotation.y += .57; rider.obj.position.add(v(.81, -.19, .33));
+    const { x, y, z } = rider.obj.position;
+    fit.place(Object.assign(arg, { lean, tuck, plough, air, down }), pitch, scale);
+    rider.step(1 / 30); fit.draw(gear, 0, 2, 4, x, y, z, rider.obj.rotation.y);
+    for (const [i, side] of ['L', 'R'].entries()) {
+      const where = rig + ' ' + name + ' ' + side + ' ' + lean, bone = n => rider.joints[n + '.' + side];
+      const sole = bone('Foot').localToWorld(v(0, .055 * size, ankle)), deck = slots[board ? 4 : i];
+      assert.ok(sole.distanceTo(v(0, board ? .05 : .07, board ? stance[i].z : 0).applyMatrix4(deck)) < .002, where + ' boot');
+      const toe = bone('Foot').localToWorld(v(0, 1, 0)).sub(bone('Foot').localToWorld(v()));
+      const dir = board ? Math.PI / 2 + stance[i].ry : 0;
+      assert.ok(toe.angleTo(v(Math.sin(dir), 0, Math.cos(dir)).transformDirection(deck)) < .01, where + ' toe');
+      if (board) assert.ok(!slots[i] && !slots[2 + i], where + ' no poles or skis');
+      else assert.ok(bone('Wrist').localToWorld(v(0, .097 * size, -.03 * size)).distanceTo(v().applyMatrix4(slots[2 + i])) < .002, where + ' grip');
+    }
+  }
+  fit.place(arg, 0); fit.draw(gear, 0, 2, 4, 0, 0, 0, 0);
+  assert.ok(!slots[2] && !slots[3], 'no poles before a body is ready'); rider.dispose();
+}
+
 // ---- the module: built in season and out of it, light, and put away
 const real = { fetch: globalThis.fetch, make: document.createElement, base: document.baseURI }, ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : typeof k === 'string' && /^[a-z]/.test(k) ? () => {} : undefined), set: () => true });
 globalThis.fetch = async u => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(new URL('../public/data/ski/' + String(u).split('/').pop(), import.meta.url), 'utf8')) }); document.baseURI = 'http://x/'; document.createElement = t => (t === 'canvas' ? { width: 0, height: 0, getContext: () => ctx } : real.make(t));
@@ -110,9 +143,14 @@ for (const at of [[2026, 12, 27, 13], [2026, 7, 15, 13]]) {
     const sit = s => { for (let t = 0; t < s; t += .05) { w.G.st.seat?.(.05); w.run(.05); } }; sit(l.length / l.rule.v * .5); assert.ok(Math.abs(w.P.lift.s - l.length / 2) < l.rule.gap + 1, `half way after half the time: ${w.P.lift.s}`);
     sit(l.length / l.rule.v * .5 + 4); await new Promise(r => setTimeout(r, 5)); assert.equal(w.P.lift, null); const top = l.line.at(l.length); assert.ok(Math.hypot(w.pos.x - top.x, w.pos.z - top.z) < 60 && !w.G.streamer.collider.hits(w.pos, .35), 'set down on open ground at the upper station');
     assert.equal(w.P.glide?.kind, 'board', 'the board goes on by itself'); w.G.keys = new Set(['KeyW']); sit(5); assert.ok(w.P.glide.v > 1 && w.P.glide.v <= R.GEAR.board.push + .01, `pushing: ${w.P.glide.v} m/s, falls ${w.P.glide.falls}, far ${w.P.glide.far}`); w.G.keys.clear(); sit(8);
-    const off = w.offers().find(o => o.icon === '🧦'); assert.ok(off, 'the board comes off when it stands'); off.run(); assert.equal(w.P.glide, null); assert.equal(w.G.st.seat, null);
+    const act = w.G.st.seat.doing;
+    assert.equal(typeof act.arg.poseRide, 'function'); assert.deepEqual(structuredClone(act.gear), act.gear, 'gear stays plain');
+    assert.ok(w.G.st.costume.dress({}).gear.over.some(x => x.startsWith('helmet-ski ')));
+    const off = w.offers().find(o => o.icon === '🧦'); assert.ok(off, 'the board comes off when it stands'); off.run(); assert.equal(w.P.glide, null); assert.equal(w.G.st.seat, null); assert.equal(w.G.st.costume, null);
     // a jump on the map while gliding: the ride lets go and does not pull the player back
+    const loan = w.G.st.costume = { id: 'another-outfit' };
     w.P.wear('board'); assert.ok(w.P.glide); const far = [w.pos.x + 500, w.pos.z]; w.G.st.pos.x = far[0]; w.G.st.seat?.(.05); assert.equal(w.P.glide, null, 'let go'); assert.equal(w.G.st.pos.x, far[0]); assert.equal(w.G.st.seat, null); w.go(a.x, a.z);
+    assert.equal(w.G.st.costume, loan, 'other clothes remain on their owner'); w.G.st.costume = null;
     assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), 'bones'); assert.equal(R.session(day(2026, 12, 27, 3)), ''); w.set(2026, 12, 27, 3).run(1); w.P.lift1(l); assert.equal(w.P.lift, null, 'no lift at night');
   }
   w.go(w.pos.x + 9000, w.pos.z).run(1); assert.equal(w.shown.size, 0, 'put away'); assert.equal(w.G.streamer.collider.extra.length, 0); assert.equal(w.P.slopes, null); assert.ok(!(globalThis.__koopSea.uSea.value[3] < 0), 'the map of the ground is given back'); w.P.dispose();
