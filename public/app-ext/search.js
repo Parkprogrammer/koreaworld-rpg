@@ -204,8 +204,13 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const opt = { cat: q && queryCategory(q), northQuery: namesNorth(q) };
     const scan = list => { for (const i of list) {
       if (c !== 'a' && i[2] !== c) continue;
-      const d = dist(i), base = !q || accepts(i) ? sub(i, rankSearchMatch(i, q, d, latin ? enOf(i) : '')) : null;
-      if (base == null && (!opt.cat || (opt.cat.signOnly && i[2] !== 'b'))) continue;
+      // Only rows eligible for a category match can survive a text miss.
+      // Skip distance calculations for rejected rows, including non-signs.
+      const matched = !q || accepts(i);
+      const canMatchType = opt.cat && (!opt.cat.signOnly || i[2] === 'b');
+      if (!matched && !canMatchType) continue;
+      const d = dist(i), base = matched ? sub(i, rankSearchMatch(i, q, d, latin ? enOf(i) : '')) : null;
+      if (base == null && !canMatchType) continue;
       opt.north = northOf(i);
       const score = q ? nearScore(i, base, d, opt) : base;
       if (score != null) matches.push({ row: i, score });
@@ -236,7 +241,16 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   // Explicitly pinned regional stops live only in this search manager.
   let guide, keptTrip;
   // 17차: 영어 화면의 이름은 사전이나 로마자로, 로마자로만 읽은 이름은 '(한국어)'를 함께 (사용자 규칙). 이미 옮긴 글은 다시 옮기지 않게 translate=no
-  const enN = (s, sub) => { const x = I(); if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s); return `<span translate="no">${esc(sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(p => x.name(p, 'place')).join(', ') : x.name(s, 'place'))}</span>`; };
+  const enN = (s, sub) => {
+    const x = I();
+    if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s);
+    // A distance is a translated message. Place transliteration loses the
+    // template slot, and translate=no keeps the DOM observer from fixing it.
+    const part = text => /^도보 도착점 약 [0-9]+ m 이동$/.test(text) && x.tr
+      ? x.tr(text) : x.name(text, 'place');
+    const label = sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(part).join(', ') : x.name(s, 'place');
+    return `<span translate="no">${esc(label)}</span>`;
+  };
   const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0]), s: enN(i[1], 1), t: i[5] || '', d: distanceFrom(i, guide?.pager?.current?.origin ?? pos).toFixed(1) });
   let pendingTrails, disposeTrails;
   const trailText = (ko, en) => doc.documentElement?.lang === 'en' ? en : ko;
