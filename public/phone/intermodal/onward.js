@@ -1,15 +1,61 @@
-import { findLocal } from '../../app-ext/regional/access/local-search.js';
+import { read } from '../../app-ext/regional/lookup.js';
+import { planTiles } from '../../app-ext/regional/access/local-cells.js';
+import { collectTile } from '../../app-ext/regional/access/local-rides.js';
+import { directory, findLocal } from '../../app-ext/regional/access/local-search.js';
 import { tr } from './views.js';
 
-// Local route counts describe a whole day, not the remaining departures
-// from this kerb. Check the day of arrival, including overnight journeys.
-export async function onward(station, goal, weekday, arrival, context) {
-  const point = p => ['📍', '', 'p', p.x, p.z];
+const point = p => ['📍', '', 'p', p.x, p.z];
+
+// Counts cover a whole day, not the remaining departures from this kerb.
+export async function onward(station, goal, weekday, arrival, context, plan) {
   const day = (weekday + Math.floor(arrival / 1440)) % 7;
   const index = day < 5 ? 0 : day - 4;
+  const start = point(station), end = point(goal);
+  if (!plan) {
+    context.signal.throwIfAborted();
+    const grid = await read(directory, context.signal, 24576);
+    plan = planTiles(grid, start, end);
+  }
   // Filter before the local guide selects its twelve shortest approaches.
-  const { rides, partial } = await findLocal(point(station), point(goal), { ...context, serviceDay: index });
+  const { rides, partial } = await findLocal(start, end, context, { ...plan, serviceDay: index });
   return { rides, partial, day };
+}
+
+// Compare the nearest reachable arrivals on demand. Download each tile once,
+// preserving each pair's own operator order and four-file search boundary.
+export async function compareBuses(list, { matches, goal }, weekday, context) {
+  const { signal, assetUrl } = context;
+  signal.throwIfAborted();
+  const grid = await read(directory, signal, 24576);
+  const tiles = new Map(), linked = [];
+  let limited = matches.length > 8;
+  const end = point(goal);
+  for (const match of matches.slice(0, 8)) {
+    signal.throwIfAborted();
+    if (!match.meters) continue;
+    const station = list[match.to], start = point(station);
+    const { files, partial } = planTiles(grid, start, end);
+    const paths = files.map(f => 'bus/' + f.region + '/t_' + f.key + '.json');
+    if (tiles.size + paths.filter(p => !tiles.has(p)).length > 12) {
+      limited = true;
+      continue;
+    }
+    const routes = new Map();
+    for (const [i, path] of paths.entries()) {
+      if (!tiles.has(path)) {
+        const url = assetUrl ? assetUrl(path) : new URL('../../' + path, import.meta.url);
+        const tile = await read(url, signal, 163840);
+        signal.throwIfAborted();
+        tiles.set(path, tile);
+      }
+      collectTile(routes, files[i].region, tiles.get(path), start, end, files[i].key);
+    }
+    const bus = await onward(station, goal, weekday, match.journey.arrive, context, { files: [], routes, partial });
+    limited ||= bus.partial;
+    if (bus.rides.length) linked.push({ ...match, bus });
+  }
+  linked.sort((a, b) => a.bus.rides[0].access - b.bus.rides[0].access || a.journey.arrive - b.journey.arrive);
+  return { linked, limited };
 }
 
 export function localResults(state, ui, actions) {

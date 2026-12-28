@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { destinations } from '../public/phone/intermodal/map-goal.js';
 import { nearGoal } from '../public/phone/intermodal/goal-search.js';
-import { onward } from '../public/phone/intermodal/onward.js';
+import { onward, compareBuses } from '../public/phone/intermodal/onward.js';
 import { directory, calculate } from '../public/phone/intermodal/load.js';
 import { create } from '../public/phone/intermodal/app.js';
 import { REGIONS } from '../public/app-ext/regional/access/local-cells.js';
@@ -42,6 +42,19 @@ assert.equal(weekend.partial, false);
 const reverse = await onward({ x: 6400, z: 4000 }, { x: 1600, z: 4000 }, 4, 1440, context);
 assert.deepEqual(reverse.rides, []);
 tile.r = saved;
+
+const origin = { x: 1600, z: 4000 };
+const pair = { goal: { x: 6400, z: 4000 }, matches: [1440, 1439].map((arrive, to) =>
+  ({ to, journey: { arrive }, meters: 4800 })) };
+const shared = [];
+globalThis.fetch = async url => {
+  shared.push(String(url));
+  return new Response(JSON.stringify(String(url).endsWith('bus-cells.json') ? grid : tile));
+};
+const { linked } = await compareBuses([origin, origin], pair, 4, context);
+assert.deepEqual(linked.map(m => m.bus.rides[0].no), ['line0', 'line1']);
+assert.equal(shared.length, 2);
+await assert.rejects(compareBuses([], pair, 4, { signal: AbortSignal.abort() }), { name: 'AbortError' });
 
 const files = [];
 globalThis.fetch = async (url, { signal }) => {
@@ -85,6 +98,19 @@ await wait(/30 km 이내 도착편/);
 assert.deepEqual(files.sort(), ['coach.bin', 'rail.bin']);
 tap('도착순으로 보기');
 tap('거리순으로 보기');
+tap('지역버스 연결 비교');
+await wait(/지역버스 연결편/);
+assert.match(html, /1-2/);
+files.length = 0;
+tap('간성');
+tap('목적지까지 지역버스');
+await wait(/마차진리/);
+assert.deepEqual(files, []);
+app.back();
+app.back();
+assert.match(html, /지역버스 연결편/);
+app.back();
+assert.match(html, /30 km 이내 도착편/);
 tap('간성');
 assert.match(html, /data-journey/);
 assert.equal(location, undefined);

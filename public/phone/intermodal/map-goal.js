@@ -27,7 +27,7 @@ export function mapCard(ui, actions) {
 }
 
 export function mapResults(list, state, ui, actions) {
-  const { goal, matches, selected, byTime, count } = state.mapSearch;
+  const { goal, matches, selected, byTime, count, comparison } = state.mapSearch;
   const { esc, card, btn, row, m } = ui;
   const heading = esc(goal.name);
   const note = m(tr('하차 후 이동 시간은 제외됩니다. 거리는 직선거리입니다.',
@@ -47,6 +47,24 @@ export function mapResults(list, state, ui, actions) {
     return card(heading, tr('30 km 안에 24시간 이내 도착할 수 있는 다른 역이나 터미널이 없습니다.',
       'No other station or terminal within 30 km is reachable in 24 hours.') + edit);
   }
+  if (comparison) {
+    const { linked, limited } = comparison;
+    const info = tr('가까운 도착지 최대 8곳을 비교했습니다. 거리는 승차 전과 하차 후 직선거리의 합입니다. 환승 시각은 확인되지 않았습니다.',
+      'Up to 8 nearest arrivals. Distances add the straight lines before and after the bus ride. Transfer times are unverified.');
+    const rows = linked.map(match => {
+      const stop = list[match.to], ride = match.bus.rides[0];
+      const estimate = ride.estimate || match.journey.legs.some(l => l.estimated || l.departureEstimated);
+      const label = clock(match.journey.arrive) + ' → 🚌 ' + esc(ui.nm(ride.no)) + (estimate ? tr(' 추정', ' est.') : '');
+      return row(stop.icon, stop.label, '<span style="white-space:normal;overflow-wrap:anywhere">' + label + '</span>',
+        distance(ride.access), () => actions.inspectStop(match));
+    }).join('');
+    return card(heading, m(info) +
+      (limited ? '<p>' + tr('일부 후보나 노선은 제외됐습니다.', 'Some stops or lines were omitted.') + '</p>' : '') +
+      btn(tr('전체 도착편 보기', 'All arrivals'), actions.allStops, 'k')) +
+      card(tr('지역버스 연결편', 'Local bus connections'), rows ||
+        tr('비교한 도착지에서 해당 요일의 직행버스를 찾지 못했습니다.',
+          'No direct bus found for the arrival day at the stops compared.'));
+  }
   const sorted = byTime ? [...matches].sort((a, b) => a.journey.arrive - b.journey.arrive || a.meters - b.meters) : matches;
   const options = sorted.slice(0, count).map(match => {
     const { to, meters, journey } = match, s = list[to];
@@ -57,7 +75,8 @@ export function mapResults(list, state, ui, actions) {
       distance(meters), () => actions.inspectStop(match));
   }).join('');
   return card(heading, m(esc(list[state.from].label) + ', ' + clock(state.minute) + tr(' 이후', ' onwards')) +
-    '<br>' + note + btn(byTime ? tr('거리순으로 보기', 'Sort by distance') : tr('도착순으로 보기', 'Sort by arrival'),
+    '<br>' + note + btn(tr('지역버스 연결 비교', 'Compare local buses'), actions.compareBuses) +
+      btn(byTime ? tr('거리순으로 보기', 'Sort by distance') : tr('도착순으로 보기', 'Sort by arrival'),
       actions.sortStops, 'k') + edit) +
     card(tr('30 km 이내 도착편', 'Arrivals within 30 km') + ' (' + matches.length + ')', options +
       (matches.length > count ? btn(tr('더 보기', 'More'), actions.moreStops, 'k') : ''));

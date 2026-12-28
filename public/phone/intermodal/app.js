@@ -79,7 +79,8 @@ export function create(ui) {
       } else if (state.mapSearch.selected) {
         state.mapSearch.selected = null;
         show('mapResults');
-      } else actions.editGoal();
+      } else if (state.mapSearch.comparison) actions.allStops();
+      else actions.editGoal();
       return true;
     }
     const prev = page;
@@ -107,12 +108,23 @@ export function create(ui) {
         show('mapResults');
       });
     },
+    compareBuses() {
+      const search = state.mapSearch;
+      request(async signal => {
+        const { compareBuses } = await import('./onward.js');
+        return compareBuses(stationList(data, ui), search, state.weekday, { signal, assetUrl: ui.assetUrl });
+      }, result => {
+        search.comparison = result;
+        show('mapResults');
+      });
+    },
+    allStops() { state.mapSearch.comparison = null; show('mapResults'); },
     onward() {
       const { goal, selected } = state.mapSearch;
       const station = stationList(data, ui)[selected.to];
       request(async signal => {
         const { onward, localResults } = await import('./onward.js');
-        const rides = await onward(station, goal, state.weekday, selected.journey.arrive,
+        const rides = selected.bus ?? await onward(station, goal, state.weekday, selected.journey.arrive,
           { signal, assetUrl: ui.assetUrl });
         return { ...rides, render: localResults };
       }, result => {
