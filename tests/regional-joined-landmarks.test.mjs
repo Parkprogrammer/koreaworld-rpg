@@ -79,3 +79,58 @@ test('literal and incomplete runs win, joined homonyms stay scoped across page t
     return [];
   }), { name: 'AbortError' });
 });
+
+// With the province present, the final administrative suffix can be
+// omitted without treating a bare shop name as a district prefix.
+test('province-qualified contractions stay local and share the page budget', async t => {
+  const samples = new Map();
+  for (const kind of ['school', 'hamlet', 'bus']) {
+    for (const box of index.nearby[kind]) for (const [label, , , , id] of page(box.at(-1))) {
+      const area = index.areas[id], unit = area?.split(' ').at(-1);
+      if (!area?.includes(' ') || unit.length < 3 || !/[시군구]$/.test(unit)) continue;
+      if (!samples.has(id) && /^[가-힣]{3,}$/.test(compact(label))) samples.set(id, compact(label));
+    }
+  }
+  assert.ok(samples.size >= 200);
+  for (const [id, name] of samples) {
+    const query = compact(index.areas[id]).slice(0, -1) + name;
+    let reads = 0;
+    const result = await nameSearch(index, options(query), key => { reads++; return page(key); });
+    assert.equal(result.count, reads);
+    assert.ok(reads <= MAX_PAGES, query);
+    assert.ok(result.rows.some(row => row[4] === id && compact(row[0]) === name), query);
+    assert.ok(result.rows.every(row => row[4] === id), query);
+  }
+  t.diagnostic(samples.size + ' contracted districts');
+  for (const [query, expected] of [
+    ['강원 평창봉평초교', '봉평초등학교'],
+    ['전라남도신안임자고교', '임자고등학교'],
+    ['경북울릉독도박물관', '독도박물관'],
+    ['제주특별자치도서귀포천지연폭포'.normalize('NFD'), '천지연폭포']
+  ]) {
+    const result = await nameSearch(index, options(query), page);
+    assert.equal(result.rows[0]?.[0], expected, query);
+    assert.ok(result.count <= MAX_PAGES);
+  }
+  for (const q of ['평창봉평초교', '경남평창봉평초교', '강원평창/독도박물관']) {
+    assert.deepEqual((await nameSearch(index, options(q), page)).rows, [], q);
+  }
+});
+
+test('a school starting with 군 can page after a full district miss', async () => {
+  const id = index.areas.indexOf('전남광주 진도군');
+  const catalog = { ...index, ko: [['군', '군힣', 0], ['내', '내힣', 1], ['전', '전힣', 2]] };
+  const args = options('전남진도군내북');
+  const calls = [];
+  const get = key => {
+    calls.push(key);
+    return key ? [] : Array.from({ length: 25 }, (_, i) => ['군내북초등학교', i, 0, 'school', id]);
+  };
+  const first = await browseNames(catalog, 'names', args, get);
+  assert.deepEqual(calls, [2, 1, 0]);
+  const second = await browseNames(catalog, 'names:next', { ...args, previous: first }, get);
+  assert.deepEqual(calls, [2, 1, 0, 0]);
+  assert.ok(second.rows.length);
+  assert.ok(second.rows.every(r => !first.rows.some(a => a[1] === r[1])));
+  assert.deepEqual((await browseNames(catalog, 'names:prev', { ...args, previous: second }, get)).rows, first.rows);
+});
