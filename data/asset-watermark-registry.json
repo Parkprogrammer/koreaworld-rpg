@@ -17297,40 +17297,28 @@
     {
       "path": "models/heroes/civic-chuncheon-district-court.glb",
       "watermarkId": "models/heroes/civic-chuncheon-district-court.glb",
-      "sha256": "2fe92fadf9e14d835a435eaf7f0b5e1043fe35b6acf39b585257d33bf79b1ba1",
-      "bytes": 346012,
+      "sha256": "e1f0fa3033f4047d921d9cecc8ea119a440e7dd63e991a04bc710f950f305da9",
+      "bytes": 521260,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1273,
-      "matchedBits": 1272,
-      "matchRate": 0.999214,
-      "zScore": 35.6231,
-      "tris": 8962,
+      "geomBits": 1524,
+      "matchedBits": 1503,
+      "matchRate": 0.98622,
+      "zScore": 37.9626,
+      "tris": 9540,
       "quantTransforms": [
         {
           "s": [
-            0.0009604175013589529,
-            0.0009604175013589529,
-            0.0009604175013589529
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
-            -0.05000019073486328,
-            4.774999618530273,
-            -3.660000801086426
-          ]
-        },
-        {
-          "s": [
-            0.000939817501641711,
-            0.000939817501641711,
-            0.000939817501641711
-          ],
-          "t": [
-            -0.2350006103515625,
-            5.56374990940094,
-            -11.630000114440918
+            0,
+            0,
+            0
           ]
         }
       ]
