@@ -14,7 +14,7 @@ const labels = {
 };
 const radius = 5000, limit = 14;
 
-export async function civicSearch(q, pos, manifest, signal) {
+export async function civicSearch(q, pos, manifest, signal, assetUrl) {
   const kinds = civicKinds(q);
   const x = pos?.x, z = pos?.z;
   if (!kinds.length || signal?.aborted || !Number.isFinite(x) || !Number.isFinite(z) ||
@@ -22,6 +22,16 @@ export async function civicSearch(q, pos, manifest, signal) {
   const size = manifest?.chunkSize || 500;
   const seoul = (a, b) => manifest?.chunks?.[Math.floor(a / size) + ',' + Math.floor(b / size)];
   if (seoul(x, z)) return [];
+  if (!Object.hasOwn(labels, kinds[0])) {
+    const { nearbyPlaces } = await import('./regional/nearby.js');
+    if (signal?.aborted) return [];
+    try {
+      return await nearbyPlaces(kinds[0], { x, z }, seoul, signal, assetUrl);
+    } catch (error) {
+      if (signal?.aborted) return [];
+      throw error;
+    }
+  }
 
   // A 10 km box touches at most four 16 km tiles. Cancelling this search
   // must not abort a shared read needed by other callers.
