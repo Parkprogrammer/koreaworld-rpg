@@ -1013,6 +1013,17 @@ The Youth Park spread in the [1985 Chongjin booklet](https://www.retrodprk.com/2
 
 The bends of [OpenStreetMap way 134112903](https://www.openstreetmap.org/way/134112903) locate the [19 September 2023 image in RFA](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html). Narrow lines lead to a pavilion, an eastern island and two islands on the west. Tree shadows obscure parts of the western crossings. Sentinel-2 scenes from the two dates above still show vegetation on all three islands. The long pale strip with a dark edge on the eastern island in the [August 2022 image](https://www.rfa.org/korean/in_focus/horselover-09192023140354.html), and the red edge in 2023, suggest a sheltered seating area. The shape and material of the roof, colours of the columns and red benches are estimates. Tree species, counts, water level and bank grades are estimates confined to the local terrain tile.
 
+<a id="manpo-river-homes"></a>
+
+### 만포 강변마을 / Manpo Riverside Village
+
+- [2024년 가을 공사 중인 주택](https://www.asiapress.org/rimjin-gang/2024/11/photo/manpo-1/)과 [2025년 8월 보도에 실린 벌등도 건너편 완공 사진](https://www.fnnews.com/news/202508100702238852)을 비교했다. 언덕 위의 살구색 삼층집, 양쪽 발코니, 단차가 있는 지붕과 도로 쪽의 연두색 박공지붕을 참고했다. [만포 수확철 사진](https://www.asiapress.org/rimjin-gang/2024/11/photo/manpo-2/)에서 본 마름모 무늬 담과 사다리, 낮은 지붕 위의 옥수수는 이 지역 농가의 예다.
+- [벌등도 일대](https://www.38north.org/2019/05/tclement050319/)에서 센티널 2호의 [2024년 10월 26일](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/BL/2024/10/S2A_52TBL_20241026_0_L2A/TCI.tif)과 [2026년 9월 16일](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/BL/2026/9/S2C_52TBL_20260916_0_L2A/TCI.tif) 등을 비교했다. 한 화소가 10 m인 영상에서 밝은 점들이 나타난 방향과 간격으로 윗줄의 위치를 추정했다. 아래쪽 집 배치와 수, 각 건물의 크기와 뒷면, 밭의 경계와 계단은 추정이다. 게임에는 직접 만든 모형과 절차적으로 그린 무늬만 넣었다.
+
+The construction view and the photograph across Boldung Island show the three-storey terrace, paired balconies, stepped roofline and lower gables. The painted walls, ladders and corn drying on smaller roofs are regional details from the harvest series. Bright clusters in the 10 m Sentinel-2 imagery suggest an alignment for the upper row. The exact site, dimensions, backs, number and positions of lower houses, field boundaries and stairs are estimates. The game uses original meshes and procedural finishes.
+
+Contains modified Copernicus Sentinel data (2023–2026).
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
