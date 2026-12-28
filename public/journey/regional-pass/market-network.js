@@ -106,7 +106,7 @@ export function connections(nodes, maxKm) {
       const km = distanceKm(end[2], end[3], next.pickup);
       if (km <= maxKm) choices.push({ node: next, km });
     }
-    // The itinerary ranks the whole frontier, including transfer cost and ID.
+    choices.sort((a, b) => a.km - b.km);
     cache.set(node, choices);
     return choices;
   };

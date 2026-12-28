@@ -97,23 +97,25 @@ function seed(n) {
   return {path:[n],key:n.route.id,tail:n,total:n.km,transfer:0,seen:n.seen,favorite:n.favorite};
 }
 
-// Allocate a path only after the candidate enters the bounded frontier.
-function retain(frontier,previous,tail,gap,total) {
-  const candidate = {
-    path:null,key:previous.key+'/'+tail.route.id,tail,total,
+function onward(previous,next,gap) {
+  return {
+    path:[...previous.path,next],
+    key:previous.key+'/'+next.route.id,
+    tail:next,
+    total:previous.total+gap+next.km,
     transfer:previous.transfer+gap,
-    seen:previous.seen+tail.seen,
-    favorite:previous.favorite+tail.favorite
+    seen:previous.seen+next.seen,
+    favorite:previous.favorite+next.favorite
   };
-  if (frontier.length===maxWork && compare(candidate,frontier[maxWork-1])>=0) return;
-  let lo=0,hi=frontier.length;
-  while (lo<hi) {
-    const mid=(lo+hi)>>1;
-    if (compare(frontier[mid],candidate)>0) hi=mid;
-    else lo=mid+1;
-  }
-  candidate.path=[...previous.path,tail];
-  frontier.splice(lo,0,candidate);
+}
+
+// Bound candidate storage before sorting. Keep more than one possible last
+// stop, since the nearest route alone can leave the player at a dead end.
+function retain(frontier,candidate) {
+  if (frontier.length===maxWork && compare(candidate,frontier.at(-1))>=0) return;
+  let i=frontier.length;
+  while (i && compare(frontier[i-1],candidate)>0) i--;
+  frontier.splice(i,0,candidate);
   if (frontier.length>maxWork) frontier.pop();
 }
 
@@ -147,10 +149,9 @@ export function circuit(routes,{
     const next = [];
     for (const prefix of current) {
       for (const {to,gap} of neighbors(prefix.tail)) {
-        const total=prefix.total+gap+to.km;
-        if (total>budget) continue;
+        if (prefix.total+gap+to.km>budget) continue;
         if (prefix.path.some(n=>n.route.id===to.route.id)) continue;
-        retain(next,prefix,to,gap,total);
+        retain(next,onward(prefix,to,gap));
       }
     }
     if (!next.length) break;
