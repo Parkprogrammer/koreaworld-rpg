@@ -103,3 +103,44 @@ test('every English menu title works as a prefix or suffix for an island distric
   }
   assert.equal(find('public toilets (2025 records) in Sinan'), undefined);
 });
+
+test('the displayed English district labels round-trip into service and scoped name searches', () => {
+  const english = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url)));
+  let checked = 0;
+  for (const [id, area] of index.areas.entries()) {
+    const label = english[area];
+    if (!label?.includes(',')) continue;
+    for (const text of ['libraries in ' + label, label + ' library']) {
+      const choices = find(text);
+      assert.equal(choices?.length, 1, text);
+      assert.deepEqual([...choices[0].ids], [id], text);
+      assert.equal(choices[0].kind, 'library');
+    }
+    for (const separator of [' / ', ' ']) {
+      const scoped = areaPrefix(index, label + separator + 'central', romanizeKo);
+      assert.deepEqual([...scoped.ids], [id], label);
+      assert.equal(scoped.query, 'central');
+    }
+    checked++;
+  }
+  assert.ok(checked >= 150);
+});
+
+test('English units distinguish homonyms and do not broaden malformed or conflicting areas', () => {
+  for (const [text, area] of [
+    ['Ulleung County', '울릉군'],
+    ['Goseong County,Gangwon', '강원 고성군'],
+    ['Goseong County, Gyeongnam', '경남 고성군'],
+    ['Jeju City, Jeju', '제주 제주시'],
+    ['Haeundae District, Busan', '부산 해운대구'],
+    ['Yeongtong District, Suwon City, Gyeonggi', '경기 수원시 영통구']
+  ]) {
+    const result = find(text + ' pharmacy');
+    assert.ok(result, text);
+    assert.deepEqual(result.map(c => [...c.ids]), find(area + ' 약국').map(c => [...c.ids]), text);
+  }
+  for (const text of ['Ulleung City', 'Suwon County', 'Goseong, Jeju', ', Gangwon', 'Goseong,', 'Goseong,,Gangwon']) {
+    assert.equal(find(text + ' pharmacy'), undefined, text);
+    assert.equal(areaPrefix(index, text + '/central', romanizeKo), undefined, text);
+  }
+});
