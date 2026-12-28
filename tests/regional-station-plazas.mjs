@@ -134,10 +134,14 @@ const added = [];
 const streamer = { root: { children: [] }, mats: { shop: new THREE.MeshBasicMaterial(), road: new THREE.MeshBasicMaterial() }, committedCount: 1, hasTerrainAt: () => true, ...regionalRoadQueries(built), korea: { buildChunk: async () => ({ signs: [] }) }, addTrees: (kind, m) => { added.push(m.length / 16); return () => added.pop(); } };
 const scene = new THREE.Scene(), pm = new THREE.ShaderMaterial({ uniforms: { uGlow: { value: 0 } } }), src = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pm);
 src.name = 'streetlight-pools'; scene.add(src);
+// This fixture has no rail segments. Mark the empty index as loaded so
+// placement does not depend on 6000 updates taking at least RAIL_WAIT ms.
+scene.userData.railNear = { version: 1, segs: () => [] };
 const SPK = (await import('../public/props/small-parks.js')).make(L);
 const layer = SPK.create({ scene, streamer, coll: cc, isLowSpec: () => false, heightAt: Hh, coverAt: cover, manifest: { origin: O, chunks: {} } }, []);
 const [, X, Z] = SPOTS[0], p = { x: X, y: 0, z: Z };
 for (let f = 0; f < 6000 && (f < 10 || layer.busy); f++) { layer.update(1 / 60, p); await new Promise(r => setImmediate(r)); }
+assert.equal(layer.busy, false, 'station plaza placement finished');
 const pz = layer.stationPlazas, m = scene.getObjectByName('station-plazas'), hd = scene.getObjectByName('station-plaza-lamps');
 const nl = pz?.items.filter(it => it.lh).length || 0;
 assert.ok(pz && m && hd && m.count >= 1000 && nl >= 50 && !hd.visible && added.length === 1 && added[0] >= 50, `runtime boxes ${m?.count}, lamps ${nl}, trees ${added}`);
