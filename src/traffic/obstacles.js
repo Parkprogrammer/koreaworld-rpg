@@ -70,7 +70,11 @@ export function createObstacleGrid() {
     for (let i = 0; i < used; i++) {
       const cell = cells[i];
       heads[bucket(cell.x, cell.z)] = undefined;
-      cell.items.length = 0;
+      // Most occupied cells hold just one or two obstacles. Pop them so V8 can reuse
+      // the small backing array on the next tick. Release unusually dense lists.
+      const items = cell.items;
+      if (items.length > 8) items.length = 0;
+      else while (items.length) items.pop();
     }
     used = count = 0;
   }
