@@ -9,15 +9,35 @@ function runs(day) {
   if (!day) return 0;
   if (!Array.isArray(day) || day.length < 3 || day.length > 1440) throw Error('Invalid daily runs');
   if (day.length === 3 && integer(day[2], 3000)) return day[2];
-  return day.filter(minute => integer(minute, 2879)).length;
+  let count = 0;
+  for (const minute of day) if (integer(minute, 2879)) count++;
+  return count;
 }
+
+// One shared list of nearby stops per search. Four tiles of at most
+// 1,500 stops fit in 13 bits. The higher bits are the route position,
+// so numeric order still gives the call order across tile boundaries.
+const SHIFT = 13, MASK = (1 << SHIFT) - 1;
 
 // The route tile's first and last times refer to a terminus. They cannot
 // be used as arrival predictions at these intermediate stops.
-function service(row) {
-  const [, no, , , , turn, estimate, wd, sat, sun] = row;
-  if (!safe(no) || !integer(turn, 1000) || !integer(estimate, 7)) throw Error('Invalid route');
-  return { no, turn, estimate, counts: [runs(wd), runs(sat || wd), runs(sun || sat || wd)], calls: [] };
+class Service {
+  constructor(row, points) {
+    const [, no, , , , turn, estimate, wd, sat, sun] = row;
+    if (!safe(no) || !integer(turn, 1000) || !integer(estimate, 7)) throw Error('Invalid route');
+    this.no = no;
+    this.turn = turn;
+    this.estimate = estimate;
+    const weekday = runs(wd), saturday = sat ? runs(sat) : weekday;
+    this.counts = [weekday, saturday, sun ? runs(sun) : saturday];
+    this.points = points;
+    this.positions = [];
+  }
+
+  // Keep individual calls inspectable without materialising them during a search.
+  get calls() {
+    return this.positions.map(n => ({ index: n >>> SHIFT, point: this.points[n & MASK] }));
+  }
 }
 
 function nearby(row, a, b, source) {
@@ -46,24 +66,35 @@ export function collectTile(routes, region, tile, a, b, tileKey) {
       !Array.isArray(tile.r) || tile.r.length > 640) throw Error('Invalid bus tile');
   // One short locator shared by the road pins. Never keep the tile itself.
   const source = tileKey && { bus: region + '/' + tileKey };
-  const hits = tile.s.map(s => nearby(s, a, b, source));
+  // Every service in this search shares the same table. If no service
+  // matched an earlier tile, none of its stop references are needed.
+  const points = routes.values().next().value?.points ?? [];
+  const hits = tile.s.map(s => {
+    const point = nearby(s, a, b, source);
+    if (!point) return -1;
+    if (points.length > MASK) throw Error('Too many nearby stops');
+    return points.push(point) - 1;
+  });
   let remaining = 10000;
   for (const row of tile.r) {
     if (!Array.isArray(row) || row.length !== 11 || !safe(row[0]) || !Array.isArray(row[10])) {
       throw Error('Invalid route record');
     }
-    const key = region + '/' + row[0];
-    let route = routes.get(key);
+    let route;
     for (const part of row[10]) {
       if (!Array.isArray(part) || part.length < 3 || !integer(part[0], 1000) ||
           part[0] + part.length - 2 > 1000 || (remaining -= part.length - 2) < 0) throw Error('Invalid bus part');
       for (let j = 2; j < part.length; j++) {
         if (!integer(part[j], hits.length - 1)) throw Error('Unknown stop');
         const point = hits[part[j]];
-        if (!point) continue;
-        if (!route) routes.set(key, route = service(row));
-        if (route.no !== row[1] || route.turn !== row[5] || route.estimate !== row[6]) throw Error('Mixed tiles');
-        route.calls.push({ index: part[0] + j - 2, point });
+        if (point === undefined || point < 0) continue;
+        if (!route) {
+          const key = region + '/' + row[0];
+          route = routes.get(key);
+          if (!route) routes.set(key, route = new Service(row, points));
+          if (route.no !== row[1] || route.turn !== row[5] || route.estimate !== row[6]) throw Error('Mixed tiles');
+        }
+        route.positions.push(((part[0] + j - 2) << SHIFT) | point);
       }
     }
   }
@@ -93,30 +124,37 @@ function offer(result, ride) {
 // before boarding at the turn, but allow alighting there from either end.
 export function bestRides(routes, a, b) {
   const direct = separation(a, b), result = [];
-  for (const { no, turn, estimate, counts, calls } of routes.values()) {
+  for (const route of routes.values()) {
+    const { no, turn, estimate, counts, points } = route;
+    const calls = route.positions ?? route.calls;
     if (calls.length < 2 || !counts.some(Boolean)) continue;
     // A single tile often delivers every call in route order. Avoid sorting
     // those short runs while still joining out-of-order fragments.
-    for (let i = 1; i < calls.length; i++) if (calls[i].index < calls[i - 1].index) {
-      calls.sort((x, y) => x.index - y.index);
+    for (let i = 1; i < calls.length; i++) if (points
+      ? calls[i] < calls[i - 1] : calls[i].index < calls[i - 1].index) {
+      calls.sort(points ? (x, y) => x - y : (x, y) => x.index - y.index);
       break;
     }
-    let first, best, last = -1;
+    let first, boarding, best, last = -1;
     for (const call of calls) {
-      const { index, point } = call;
+      const index = points ? call >>> SHIFT : call.index;
+      const point = points ? points[call & MASK] : call.point;
       if (last === index) throw Error('Duplicate route position');
       last = index;
-      if (first && first.index < turn && index > turn) first = undefined;
+      if (first && boarding < turn && index > turn) first = undefined;
       if (first && point.end <= WALK) {
-        const access = first.point.start + point.end;
+        const access = first.start + point.end;
         if (access < direct) {
-          const candidate = { no, estimate, counts, access, hops: index - first.index,
-            from: first.point.stop, to: point.stop, start: first.point.start, end: point.end };
+          const candidate = { no, estimate, counts, access, hops: index - boarding,
+            from: first.stop, to: point.stop, start: first.start, end: point.end };
           if (!best || compare(candidate, best) < 0) best = candidate;
         }
       }
       if (index === turn) first = undefined;
-      if (point.start <= WALK && (!first || point.start <= first.point.start)) first = call;
+      if (point.start <= WALK && (!first || point.start <= first.start)) {
+        first = point;
+        boarding = index;
+      }
     }
     if (best) offer(result, best);
   }
