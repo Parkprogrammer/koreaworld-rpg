@@ -3,8 +3,9 @@ import { nextRun, previousRun } from './service.js';
 export const CHANGE = 8;
 export const walkMinutes = meters => Math.max(1, Math.ceil(meters / 65));
 
-// Index boardings, not every departure. Repeated stops have separate entries.
-export function prepare(directory, tables) {
+// Index boarding calls (alighting calls for arrival deadlines), never individual runs.
+export function prepare(directory, tables, inbound = false) {
+  const shift = inbound ? 3 : 0;
   const n = directory.stops.length;
   const paths = Array.from({ length: n }, () => []);
   for (const [a, b, meters] of directory.walks) {
@@ -15,21 +16,21 @@ export function prepare(directory, tables) {
   const offset = new Uint32Array(n + 1);
   const rows = tables.flat();
   for (const row of rows) {
-    for (let i = 0; i + 3 < row.calls.length; i += 3) offset[row.base + row.calls[i] + 1]++;
+    for (let i = 0; i + 3 < row.calls.length; i += 3) offset[row.base + row.calls[i + shift] + 1]++;
   }
   for (let i = 1; i <= n; i++) offset[i] += offset[i - 1];
   const cursor = offset.slice(), entries = new Uint32Array(offset[n] * 2);
   rows.forEach((row, r) => {
     for (let i = 0; i + 3 < row.calls.length; i += 3) {
-      const j = cursor[row.base + row.calls[i]]++ * 2;
+      const j = cursor[row.base + row.calls[i + shift]]++ * 2;
       entries[j] = r;
-      entries[j + 1] = i;
+      entries[j + 1] = i + shift;
     }
   });
   return { n, paths, offset, entries, rows, rail: directory.modes[1].base };
 }
 
-function ride(row, j, p, start, mode) {
+export function ride(row, j, p, start, mode) {
   const { base, calls, flags } = row;
   return { mode, line: row.line, from: base + calls[j], to: base + calls[p],
     depart: start + calls[j + 2], arrive: start + calls[p + 1],
