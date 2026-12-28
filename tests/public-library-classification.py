@@ -39,6 +39,17 @@ class LibraryClassification(unittest.TestCase):
         row = dict(record, province="세종특별자치시", district="없음")
         self.assertEqual(classify(snapshot, [row])["rows"][0][2], "세종시")
 
+    def test_digest_only_tracks_the_library_pin_sequence(self):
+        archive = json.loads(snapshot)
+        digest = classify(snapshot, [record])["sha256"]
+        archive["groups"]["village"] = {}
+        self.assertEqual(classify(json.dumps(archive).encode(), [record])["sha256"], digest)
+        pins = archive["groups"]["library"]["rows"]
+        pins.append(["숲도서관", 36.0, 127.0])
+        before = classify(json.dumps(archive).encode(), [record])["sha256"]
+        pins.reverse()
+        self.assertNotEqual(classify(json.dumps(archive).encode(), [record])["sha256"], before)
+
     def test_reject_changed_source(self):
         with self.assertRaises(ValueError):
             classify(snapshot.replace(b"15013109", b"99999999"), [record])

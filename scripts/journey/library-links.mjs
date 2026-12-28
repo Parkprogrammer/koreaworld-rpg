@@ -26,12 +26,12 @@ export function sameDistrict(area,province,district) {
 }
 
 function publicSites() {
-  const archive = readFileSync(new URL('../data/places/portal-regions.json',root),'utf8');
-  const source = JSON.parse(archive).groups.library;
+  const source = read('../data/places/portal-regions.json').groups.library;
+  const pins = source.rows.map(([n,lat,lon])=>[n,Math.round(lat*1e6),Math.round(lon*1e6)]);
   const flags = read('../data/places/public-libraries.json');
   if (flags.version!==1 || flags.classification!=='공공도서관' || flags.url!==source.url ||
       flags.license!==source.license || flags.minimumDate!=='2025-01-01' ||
-      createHash('sha256').update(archive.replaceAll('\r\n','\n')).digest('hex')!==flags.sha256) {
+      createHash('sha256').update(JSON.stringify(pins)).digest('hex')!==flags.sha256) {
     throw Error('Refresh public library classification against the current portal snapshot');
   }
   const names = new Map();

@@ -18,6 +18,14 @@ def key(name, lat, lon):
     return "".join(name.split()), round(float(lat) * 1e6), round(float(lon) * 1e6)
 
 
+def pin_digest(rows):
+    # Ignore unrelated groups and formatting. Preserve library order and all
+    # six decimal places from the archive in an identical JS/Python encoding.
+    pins = [[n, round(lat * 1e6), round(lon * 1e6)] for n, lat, lon in rows]
+    payload = json.dumps(pins, ensure_ascii=False, separators=(",", ":")).encode()
+    return hashlib.sha256(payload).hexdigest()
+
+
 def classify(snapshot, records):
     pins = json.loads(snapshot)["groups"]["library"]
     if pins["url"] != SOURCE.url or pins["license"] != LICENSE:
@@ -53,7 +61,7 @@ def classify(snapshot, records):
     return {
         "version": 1, "url": SOURCE.url, "license": LICENSE,
         "classification": "공공도서관", "minimumDate": MIN_DATE,
-        "sha256": hashlib.sha256(snapshot.replace(b"\r\n", b"\n")).hexdigest(),
+        "sha256": pin_digest(pins["rows"]),
         "fields": ["pin", "province", "district", "date"], "rows": rows,
     }
 
