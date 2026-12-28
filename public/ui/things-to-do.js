@@ -4,7 +4,7 @@
 // one place needs no label. Trailheads are the first points of public/data/nature/mountain-courses.json, ski
 // resorts the bases of public/data/ski/, Magic Island its street door (rides/magic-island.js).
 // A new activity adds its row here in the same change, and both texts get their English in public/i18n/en.json.
-// Places are those of the modules that hold the activity (visit/places.js, visit/east/list.js, visit/west/list.js, skywalks/places.js, caves/places.js, rides/index.js, sights/,
+// Places are those of the modules that hold the activity (visit/places.js, visit/east/list.js, visit/west/list.js, skywalks/places.js, museums/places.js, caves/places.js, rides/index.js, sights/,
 // interact/rooms/, jobs/, data/ski/); an activity that is open only in a season or at certain hours says so.
 import { REGIONS } from '../visit/reserve/regions/index.js';
 export const THINGS = [
@@ -37,6 +37,7 @@ export const THINGS = [
     ['시장 먹거리', '광장시장, 통인시장', [['광장시장', 'gwangjang'], ['통인시장', 'seochon']]],
     ['오일장 장보기, 흥정', '전국 읍내와 면 소재지. 날짜 끝자리가 맞는 날 아침부터 오후까지 노점에서 물건을 사고 흥정해요.'],
     ['동굴 탐험', '석회동굴, 용암동굴, 옛 광산. 문 여는 시간에 입장권을 사고 들어가 관람로를 따라 끝까지 걸어요.', [['환선굴', 37.32354, 129.00853], ['대금굴', 37.32353, 129.01813], ['천곡황금박쥐동굴', 37.51751, 129.11047], ['화암동굴', 37.35105, 128.79131], ['고씨굴', 37.12978, 128.53322], ['백룡동굴', 37.27807, 128.57715], ['용연동굴', 37.20877, 128.94184], ['고수동굴', 36.98861, 128.38179], ['온달동굴', 37.06262, 128.48900], ['성류굴', 36.95667, 129.37889], ['만장굴', 33.52836, 126.77168], ['협재굴', 33.39030, 126.23810], ['광명동굴', 37.42654, 126.86530]]],
+    ['국립박물관 관람', '지방 국립박물관 13곳. 문 여는 시간에 무료로 들어가 전시실을 돌며 금관, 향로, 종 같은 유물과 설명을 봐요.', [['국립경주박물관', 35.82903, 129.22793], ['국립부여박물관', 36.27610, 126.91878], ['국립공주박물관', 36.46561, 127.11200], ['국립익산박물관', 36.01156, 127.02829], ['국립전주박물관', 35.80126, 127.08988], ['국립광주박물관', 35.18872, 126.88307], ['국립나주박물관', 34.91459, 126.65873], ['국립대구박물관', 35.84622, 128.63842], ['국립김해박물관', 35.24278, 128.87279], ['국립진주박물관', 35.18901, 128.07718], ['국립청주박물관', 36.64929, 127.51179], ['국립춘천박물관', 37.86395, 127.75366], ['국립제주박물관', 33.51303, 126.54855]]],
     ['골목 구경', '북촌, 인사동, 익선동, 서촌, 남산골 한옥마을', [['북촌', 'bukchon'], ['인사동', 'insadong'], ['익선동', 'ikseon'], ['서촌', 'seochon'], ['남산골 한옥마을', 'namsangol']]],
     ['성곽 돌기, 이엉 잇기, 그네', '고창읍성, 낙안읍성, 남원 광한루원', [['고창읍성', 'gochang'], ['낙안읍성', 'nagan'], ['남원 광한루원', 'gwanghallu']]],
     ['철길마을, 수문병 교대, 역고드름', '군산 경암동, 공주 공산성, 마이산 탑사', [['군산 경암동', 'gyeongam'], ['공주 공산성', 'gongsan'], ['마이산 탑사', 'tapsa']]],
