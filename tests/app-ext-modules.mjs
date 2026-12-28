@@ -308,6 +308,8 @@ for (const f of walk('public/app-ext')) {
     const edges = {
       'guide.js': ['./lookup.js', './district/query.js', './indexing.js', './place.js', './district/guide.js', './access/guide.js'],
       'lookup.js': ['./indexing.js'],
+      'nearby-index.json': [],
+      'nearby.js': ['./indexing.js', './lookup.js', './place.js'],
       'indexing.js': [],
       'place.js': [],
       'access/guide.js': ['./plan.js', './nearby.js', './view.js', './current.js', './editor.js', './local-guide.js', './ferry.js', '../../../harbours/ports.js', './train-guide.js', './link-guide.js', './coach.js', './bus.js', './rail.js'],
@@ -357,7 +359,7 @@ for (const f of walk('public/app-ext')) {
     for (const spec of imps) assert.ok(fs.existsSync(new URL(spec, new URL('../' + f, import.meta.url))));
   } else if (f === 'public/app-ext/search-civic.js') {
     // The on-demand adapter shares the existing coverage and tile cache.
-    assert.deepEqual(imps, ['../lib/civic-kr.js', '../lib/civic-kr-core.js', './search-civic-query.js']);
+    assert.deepEqual(imps, ['./search-civic-query.js', './regional/nearby.js', '../lib/civic-kr.js', '../lib/civic-kr-core.js']);
   } else if (f === 'public/app-ext/search.js') {
     // Search may share the public airfield coordinates and nearby ranker. Load the explorer only on request.
     assert.deepEqual(imps, ['../airports/search.js', './search-civic-query.js', './search-near.js', './search-rows.js', './search-civic.js', './nature-search.js', './regional/guide.js']);
