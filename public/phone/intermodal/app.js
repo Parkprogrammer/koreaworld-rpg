@@ -2,7 +2,7 @@ import { directory, plan } from './load.js';
 import { form, picker, results, stationList, tr } from './views.js';
 import { departureView, otherStops } from './departures.js';
 import { harbourScreen, journalScreen } from './excursions.js';
-import { nearby } from './access.js';
+import { nearby, RADIUS, EXTENDED } from './access.js';
 
 export function gameTime(date, hour) {
   const local = new Date(+new Date(date) + 9 * 3600000);
@@ -248,8 +248,10 @@ export function create(ui) {
         'Historical rail service. Bus durations, reverse and interpolated times are estimates. Service and walking access may vary.') +
       data.modes.map(mode => '<p>' + m(esc(mode.source)) + '</p>').join('') + btn(tr('닫기', 'Close'), back));
     if (page === 'local' || page === 'portStops') {
-      const { partial, stops } = state.signs;
-      return card(esc(state.station.label) + ' / 650 m',
+      const { partial, stops, extended } = state.signs;
+      return card(esc(state.station.label) + ' / ' + (extended ? EXTENDED : RADIUS) + ' m',
+        (extended ? m(tr('주변에 표시된 정류장이 없어 범위를 넓혔습니다. 보행 경로를 확인하세요.',
+          'Wider search because no nearby stops were listed. Check walking access.')) : '') +
         m(tr('직선거리 순 / 표지판에 있는 노선만 표시', 'Straight-line distances / posted routes only')) +
         (partial ? '<p>' + tr('일부 지역 자료 누락', 'Incomplete coverage') + '</p>' : '') +
         (stops.map(s => ui.row('🚏', ui.nm(s.name), esc([s.ref, s.routes].filter(Boolean).join(' / ')),

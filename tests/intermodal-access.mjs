@@ -73,11 +73,43 @@ try {
   use(lookup);
   assert.deepEqual(await nearby(location), paired);
   use(() => ok({ k: [100, 100] }));
-  assert.deepEqual(await nearby(location), { stops: [], partial: false });
+  assert.deepEqual(await nearby(location), { stops: [], partial: false, extended: true });
   assert.deepEqual(requests, [manifest]);
   use(() => ({ ok: false }));
   assert.deepEqual(await nearby(location), { stops: [], partial: true });
   assert.deepEqual(requests, [manifest]);
+
+  // Sparse terminals can use signs from the same tile without another
+  // request. Normal visits never pay for a second ring of cells.
+  const [, x, z] = directory.stops.find(s => s[0] === '운문사');
+  use(path => ok(read(path)));
+  const rural = await nearby({ x, z });
+  assert.equal(rural.extended, true);
+  assert.equal(rural.stops[0].name, '신원리');
+  assert.equal(rural.stops[0].meters, 1186);
+  assert.equal(new Set(requests).size, requests.length);
+
+  const sparse = { x: 1000, z: 3000 };
+  const edge = [-5000, 30000, 1000, 0, 'Edge'];
+  const outer = path => path === manifest ? ok(index) : path === tile('-1_0')
+    ? ok([edge, [-5001, 30000, 1000, 0, 'Beyond']]) : ok([[18000, 30000, 1000, 0, 'First']]);
+  use(outer);
+  const farther = await nearby(sparse);
+  assert.deepEqual(requests, [manifest, tile('0_0'), tile('-1_0')]);
+  assert.deepEqual(farther.stops.map(s => s.meters), [800, 1500]);
+  use(path => path === tile('-1_0') ? { ok: false } : outer(path));
+  const incomplete = await nearby(sparse);
+  assert.equal(incomplete.partial, true);
+  assert.deepEqual(incomplete.stops, farther.stops.slice(0, 1));
+  use(path => path === tile('0_0') ? ok([[16500, 30000, 1000, 0, 'Close']]) : outer(path));
+  assert.equal((await nearby(sparse)).stops.length, 1);
+  assert.deepEqual(requests, [manifest, tile('0_0')]);
+  const abortOuter = new AbortController();
+  use(path => {
+    if (path === tile('-1_0')) abortOuter.abort();
+    return outer(path);
+  });
+  await assert.rejects(nearby(sparse, abortOuter.signal), { name: 'AbortError' });
 
   const controller = new AbortController();
   use((path, signal) => {
