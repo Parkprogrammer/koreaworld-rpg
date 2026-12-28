@@ -148,7 +148,11 @@ export function boarding(field,stands,ready,detach,time=clock) {
     }
     const {t}=inside, hold=globalThis.__game?.npc?.room?.ease(p.x-oldX,p.z-oldZ) ?? 1; // held by somebody: npc/room-help.js
     if(hold<1){p.x=oldX+(p.x-oldX)*hold;p.z=oldZ+(p.z-oldZ)*hold;}
-    const [d,k]=local(t,oldX,oldZ), [nx,nz]=local(t,p.x,p.z);
+    // Project both ends of the step without allocating coordinate pairs
+    // during each frame in the hall, jet bridge and parked cabin.
+    const ox=oldX-t.x,oz=oldZ-t.z,px=p.x-t.x,pz=p.z-t.z;
+    const d=ox*t.u+oz*t.v,k=oz*t.u-ox*t.v;
+    const nx=px*t.u+pz*t.v,nz=pz*t.u-px*t.v;
     if(Math.abs(d-t.door)>17 || k<elbow-cabinLength || k>26) {clear();return;}
     if(!arrival && run && time.now()>=run.at*1000) {
       // This frame's requested step has not passed collision yet. Freeze
@@ -270,7 +274,9 @@ export function boarding(field,stands,ready,detach,time=clock) {
         sign('수하물표 {0} / 부친 가방을 받았습니다.').replace('{0}',tag),true);
     }
     if(z>24.95||z>19.8&&Math.abs(x)>2.65) {clear();st.hallEye=false;return;}
-    [p.x,p.z]=point(t,t.door+x,z);
+    const along=t.door+x;
+    p.x=t.x+along*t.u-z*t.v;
+    p.z=t.z+along*t.v+z*t.u;
     // Back at the wall of a big terminal: hub-walk.js takes the next step.
     if(t.hub && z>-18.4){left={t,arrived:arrival,slot:inside.slot};clear();st.hallEye=true;return field.y+t.deck;}
     if(z>scanLine+.8 && screened){screened=false;checking=0;}
