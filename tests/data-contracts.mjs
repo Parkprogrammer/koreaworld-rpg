@@ -3,6 +3,7 @@ import { FILES as STOREFRONTS } from '../public/props-ext/storefronts.js';
 import { PLACES } from '../public/industry/places.js';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
+import { urls as ruralFiles } from '../public/app-ext/regional/district/rural-index.js';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
@@ -127,6 +128,13 @@ const buildConsumers = {
   'cheonggye-track.json': ['public/props-ext/cheonggye-stream.js'], // cycle tracks and railings above the stream
   'riverside-cycle.json': ['public/props-ext/riverside-cycle.js'], // cycle path from Gosanja Bridge to Ttukseom
 };
+for (const url of ruralFiles) {
+  const name = 'rural-rides/'+url.pathname.split('/').at(-1);
+  assert.match(name,/^rural-rides\/[1-9]\d*-\d+\.json$/);
+  assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
+  assert.equal(json(name).v,1);
+  buildConsumers[name] = ['public/app-ext/regional/district/rural-index.js'];
+}
 for (const [file, paths] of Object.entries(buildConsumers)) for (const path of paths) assert.ok(read(path).toString().includes(`${file}'`), `${path} must read data/${file}`);
 const staticConsumers = {
   'cableways/ropeways.json': ['public/cableways/index.js'],
