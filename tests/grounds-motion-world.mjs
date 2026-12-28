@@ -183,6 +183,43 @@ for (const [group, site, how] of tried) {
   assert(![...w.built.values()].some(b => moves(b.site)) && !w.scene.children.some(o => o.name === 'grounds-motion'));
 }
 
+// ---- the most crowded places of the land ----
+
+{
+  const dense = (list, n) => {
+    const squares = new Map();
+    for (const s of list) { const k = `${floor(s.x / 250)},${floor(s.z / 250)}`; squares.set(k, [...(squares.get(k) || []), s]); }
+    return [...squares.values()].sort((a, b) => b.length - a.length).slice(0, n).map(l => l[0]);
+  };
+  const MOVED = new Set(['crane', 'rig', 'excavator', 'dump', 'wheel', 'drop', 'ship', 'swing', 'carousel', 'cups', 'train', 'track', 'chute', 'belt', 'loader', 'cannon', 'arm', 'basin', 'pavement', 'boat', 'float', 'signal']);
+  const most = { triangles: 0, parts: 0, texels: 0 };
+  setTime('2026-07-15', 14);
+  const all = [building_, rides, training, shore, standing, rowsOf('pits')].flatMap(l => dense(l.filter(s => MOVED.has(s.kind)), 5));
+  for (const s of all) {
+    const w = await world({ only: MODULES, over: { H: () => 30 } });
+    await arrive(s.x, s.z);
+    w.at = [s.x + 6, s.z];
+    for (let i = 0; i < 9; i++) { await w.look(); agree(w, `at ${s.kind} ${s.k}`); }
+    await new Promise(r => setTimeout(r, 120));
+    for (let i = 0; i < 5; i++) { await w.look(); agree(w, `at ${s.kind} ${s.k}`); }
+    for (const k in most) most[k] = max(most[k], w.motion.stats[k]);
+    w.motion.dispose();
+  }
+  count.most = JSON.stringify(most);
+}
+
+// ---- a site that is built anew has its old name and a new shape ----
+
+{
+  const w = await world();
+  const shape_ = n => ({ n: 3, ax: 0, az: 0, p: new Float32Array(9).fill(n), v: new Int8Array(12), c: new Uint8Array(12), k: new Uint8Array(12) });
+  const place = () => w.pool.mesh.geometry.attributes.position.array[1];
+  w.pool.show([{ id: 'a', d: 0, g: shape_(1) }]);
+  w.pool.show([{ id: 'a', d: 0, g: shape_(2) }]);
+  assert.equal(place(), 2, 'the still mesh shows what was built last');
+  w.motion.dispose();
+}
+
 // ---- cost of a frame ----
 
 {

@@ -22,7 +22,13 @@ const SLICE = 1.5;  // ms of work at a time
 const HUSH = 60;    // metres: what cannot come to rest does not come or go before the eyes of a player as near as this
 const JUMP = .5;    // hours: a clock that moves more than this between two looks was set
 
-const seconds = () => Date.now() / 1000;
+// The clock of the computer goes in whole milliseconds, which is seen on a fast train. The finer one is set by it, and set again when it has stood still, as while a laptop sleeps
+let ahead = Date.now() - performance.now();
+const seconds = () => (performance.now() + ahead) / 1000;
+function setClock() {
+  const now = Date.now() - performance.now();
+  if (abs(now - ahead) > 100) ahead = now;
+}
 
 export function createMotion(env, scene, { machines = machinesNear, clock = seconds } = {}) {
   const stats = { near: 0, taken: 0, drawn: 0, triangles: 0, parts: 0, texels: 0, ms: 0 };
@@ -133,6 +139,7 @@ export function createMotion(env, scene, { machines = machinesNear, clock = seco
 
   /** Every 500 ms. glow: 0 by day to 1 at night, for the lamps */
   function tick(x, z, glow = 0) {
+    setClock();
     player = [x, z];
     const before = day;
     day = clockNow(globalThis.__game);
