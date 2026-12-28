@@ -3,15 +3,15 @@ import { cellOf, inPoly, segD } from '../korea-cells.mjs';
 
 const OVERHANG = 160; // metres a road goes on beyond the chunk that lists it
 
-function* cellsRound(x, z, r, roadsOnly = false) {
+function* cellsRound(x, z, r) {
   for (let tx = Math.floor((x - r) / 500); tx <= Math.floor((x + r) / 500); tx++) {
-    for (let tz = Math.floor((z - r) / 500); tz <= Math.floor((z + r) / 500); tz++) yield cellOf(tx, tz, roadsOnly);
+    for (let tz = Math.floor((z - r) / 500); tz <= Math.floor((z + r) / 500); tz++) yield cellOf(tx, tz);
   }
 }
 
 /** Road pieces within r metres: { ax, az, bx, bz, half, c, d } with d the distance to the edge of the road */
-export function* roadsRound(x, z, r, roadsOnly = false) {
-  for (const cell of cellsRound(x, z, r + OVERHANG, roadsOnly)) {
+export function* roadsRound(x, z, r) {
+  for (const cell of cellsRound(x, z, r + OVERHANG)) {
     for (const [half, P, c, bridge] of cell.r) {
       for (let i = 0; i + 3 < P.length; i += 2) {
         const d = segD(x, z, P[i], P[i + 1], P[i + 2], P[i + 3]) - half;

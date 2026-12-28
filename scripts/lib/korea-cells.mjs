@@ -23,9 +23,8 @@ export const seoulChunk = (tx, tz) => fs.existsSync(path.join(CHK, `c_${tx}_${tz
 const cell = new Map(), mac = new Map();
 const macro = (p, gx, gz) => { const k = p + gx + '_' + gz; if (!mac.has(k)) { const f = path.join(KR, `${p}_${gx}_${gz}.bin`); mac.set(k, fs.existsSync(f) ? zlib.inflateRawSync(fs.readFileSync(f)) : null); } return mac.get(k); };
 const slot = (b, tx, tz) => { if (!b) return null; const sl = ((tz & 31) << 5) | (tx & 31), o0 = b.readUInt32LE(4 + sl * 4), o1 = b.readUInt32LE(8 + sl * 4); return o1 > o0 + 2 ? [o0, o1] : null; };
-// A road survey does not need to decompress the nationwide building tiles.
-export const cellOf = (tx, tz, roadsOnly = false) => {
-  const k = (roadsOnly === true ? 'r' : '') + tx + ',' + tz; if (cell.has(k)) return cell.get(k);
+export const cellOf = (tx, tz) => {
+  const k = tx + ',' + tz; if (cell.has(k)) return cell.get(k);
   const c = { b: [], bm: [], r: [], s: [], seoul: false }; cell.set(k, c);
   if (cell.size > 6000) cell.delete(cell.keys().next().value);
   const f = path.join(CHK, `c_${tx}_${tz}.bin`);
@@ -38,7 +37,7 @@ export const cellOf = (tx, tz, roadsOnly = false) => {
     if (fs.existsSync(sf)) for (const [x, z, , , label] of JSON.parse(fs.readFileSync(sf, 'utf8'))) if (label) c.s.push([tx * 500 + x, tz * 500 + z]);
     return c;
   }
-  const m = roadsOnly === true ? null : macro('m', tx >> 5, tz >> 5), ms = slot(m, tx, tz), cx0 = tx * 500, cz0 = tz * 500, dc = (q, b) => b - 250 + q / 64;
+  const m = macro('m', tx >> 5, tz >> 5), ms = slot(m, tx, tz), cx0 = tx * 500, cz0 = tz * 500, dc = (q, b) => b - 250 + q / 64;
   if (ms) {
     let o = ms[0]; const nb = m.readUInt16LE(o); o += 2;
     for (let k = 0; k < nb; k++) {

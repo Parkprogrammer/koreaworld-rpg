@@ -21,13 +21,13 @@ for (const row of source.points) {
   assert.ok(day >= '2025-01-01' && new Date(day).toISOString().startsWith(day));
 }
 
-const line = { ax: -40, az: 0, bx: 40, bz: 0, half: 3, c: 4 };
+const line = { ax: -40, az: 0, bx: 40, bz: 0, half: 3, c: 4, walkable: true };
 const turn = { ...line, ax: 1, az: -50, bx: 1, bz: 40 };
 assert.equal(alignCare(0, 5, [line]).u, 1);
 assert.equal(alignCare(0, -5, [line]).u, -1);
 assert.equal(alignCare(0, 5, [line, turn]), undefined);
 assert.equal(alignCare(0, 50, [line]), undefined);
-for (const patch of [{ bridge: true }, { c: 2 }, { half: 1 }, { ax: 20 }]) {
+for (const patch of [{ bridge: true }, { walkable: false }, { c: 2 }, { half: 1 }, { ax: 20 }]) {
   assert.equal(alignCare(0, 5, [{ ...line, ...patch }]), undefined);
 }
 

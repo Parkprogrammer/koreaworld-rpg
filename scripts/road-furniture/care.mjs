@@ -5,7 +5,7 @@ import { nearDMZ } from '../../src/dmz-range.js';
 import { xz, korea, segD } from '../lib/korea-cells.mjs';
 import { classAt, SEA } from '../lib/beaches/cover.mjs';
 import { boundaryTowns } from '../lib/country/town-boundaries.mjs';
-import { roadsRound } from '../lib/country/ground.mjs';
+import { careRoads } from './care-roads.mjs';
 import { inSeoul } from '../../public/props-ext/road-furniture-core.js';
 
 const dry = (x, z) => {
@@ -19,8 +19,8 @@ const local = (x, z) => !inSeoul(x, z) && !nearDMZ(x, z) && !chunks[Math.floor(x
 // ends nearby can be a driveway even if no intersection node was mapped.
 export function alignCare(x, z, lines) {
   let best;
-  for (const { ax, az, bx, bz, c, bridge, half } of lines) {
-    if (bridge || c < 3 || c > 4 || !(half >= 2 && half <= 7)) continue;
+  for (const { ax, az, bx, bz, c, bridge, half, walkable } of lines) {
+    if (!walkable || bridge || c < 3 || c > 4 || !(half >= 2 && half <= 7)) continue;
     const length = Math.hypot(bx - ax, bz - az);
     if (length < 22) continue;
     let u = (bx - ax) / length, v = (bz - az) / length;
@@ -40,7 +40,7 @@ export function alignCare(x, z, lines) {
 }
 
 export function pedestrianSites(points, existing) {
-  const townAt = boundaryTowns(), occupied = Object.values(existing).flat(), placed = [];
+  const roads = careRoads(), townAt = boundaryTowns(), occupied = Object.values(existing).flat(), placed = [];
   const byDistrict = new Map();
   const close = (a, b, r) => ([x, z]) => Math.abs(x - a) < r && (x - a) ** 2 + (z - b) ** 2 < r * r;
   for (const [lon, lat, district] of points) {
@@ -48,7 +48,7 @@ export function pedestrianSites(points, existing) {
     if (!korea(lon, lat) || !local(x, z)) continue;
     const town = townAt(x, z);
     if (!town || !town.startsWith(district + '|')) continue;
-    const road = alignCare(x, z, [...roadsRound(x, z, 70, true)]);
+    const road = alignCare(x, z, roads(x, z));
     if (!road) continue;
     const { a, b, u, v, half } = road;
     if (!local(a, b) || townAt(a, b) !== town || !dry(a, b) || !dry(a - v * (half + 1), b + u * (half + 1))) continue;
