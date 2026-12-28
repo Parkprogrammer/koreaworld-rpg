@@ -10,19 +10,29 @@ function pinText(row,translate) {
 export function drawRegionalLabels(g, dm, context, X, Z, visible, directory, local, additional) {
     const {w,h,s,scale}=dm, ppm=s/scale;
     const {regions,places,heroes,translate,font,player}=context;
-    const placed=[],taken=[],seen=new Map();
-    if(player) taken.push({x:X(player.x),y:Z(player.z),w:14*scale,h:15*scale});
+    const placed=[],seen=new Map();
+    const px=player && X(player.x), py=player && Z(player.z);
     g.textAlign='center';g.textBaseline='middle';
     function fits(x,y,w0,h0) {
-      return x>w0 && y>h0 && x<w-w0 && y<h-h0 &&
-        !taken.some(p=>Math.abs(x-p.x)<p.w+w0 && Math.abs(y-p.y)<p.h+h0);
+      if(!(x>w0 && y>h0 && x<w-w0 && y<h-h0)) return false;
+      if(player && Math.abs(x-px)<14*scale+w0 && Math.abs(y-py)<15*scale+h0) return false;
+      // Reuse the hit boxes for collision checks. No second list or
+      // callback is needed for each candidate that fails to fit.
+      for(let i=0;i<placed.length;i++) {
+        const p=placed[i];
+        if(Math.abs(x-p.x)<p.w+w0 && Math.abs(y-p.y)<p.h+h0) return false;
+      }
+      return true;
     }
     function label(name,x,z,size,color,dot,weight=700,row) {
       if(!visible(x,z) || !name || name.length>26) return;
-      const tx=X(x),ty=Z(z), key=name.replace(/\s/g,'');
-      if(seen.get(key)?.some(p=>Math.hypot(p.x-tx,p.y-ty)<scale*190)) return;
-      const r=scale*(size>=13?5:3);
+      const tx=X(x),ty=Z(z), r=scale*(size>=13?5:3);
       if(dot && !fits(tx,ty,r+scale,r+scale)) return;
+      const key=name.replace(/\s/g,'');
+      const matches=seen.get(key);
+      if(matches) for(const p of matches) {
+        if(Math.hypot(p.x-tx,p.y-ty)<scale*190) return;
+      }
       const text=row && context.translatePin ? pinText(row,context.translatePin) : translate(name);
       g.font=weight+' '+size*scale+font;
       const w=g.measureText(text).width/2+4*scale,h=(size*.5+3)*scale;
@@ -30,14 +40,14 @@ export function drawRegionalLabels(g, dm, context, X, Z, visible, directory, loc
         const y=ty+offset*(h+(dot?r+2*scale:17*scale));
         if(!fits(tx,y,w,h)) continue;
         const box={x:tx,y,w,h,tx,ty,label:text};
-        if(!seen.has(key)) seen.set(key,[]);
-        seen.get(key).push(box);
-        placed.push(box);taken.push(box);
+        if(matches) matches.push(box);
+        else seen.set(key,[box]);
+        placed.push(box);
         if(dot) {
           g.beginPath();g.arc(tx,ty,r,0,7);g.fillStyle=dot;g.fill();
           g.strokeStyle='white';g.lineWidth=1.7*scale;g.stroke();
           const mark={x:tx,y:ty,w:r+2*scale,h:r+2*scale,label:text,stop:true};
-          placed.push(mark);taken.push(mark);
+          placed.push(mark);
         }
         g.strokeStyle='#fff';g.lineWidth=3.5*scale;g.strokeText(text,tx,y);
         g.fillStyle=color;g.fillText(text,tx,y);
