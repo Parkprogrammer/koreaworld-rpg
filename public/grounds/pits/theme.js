@@ -16,7 +16,6 @@ import { heap, rubble, waste } from './heaps.js';
 import { flare, gutter, pond, vent } from './landfill.js';
 import { compactor, dumper, loader, onSlope } from './machines.js';
 import { belt, crusher, screen } from './plant.js';
-import { store as real } from './real.js';
 import { face } from './rock.js';
 import { hoarding, slab, weeds } from './wild.js';
 
