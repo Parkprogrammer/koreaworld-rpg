@@ -1,4 +1,4 @@
-// The golf courses and ranges round the player, read once for the ground (theme.js) and for those who play there (public/countryside/people/crews/players)
+// The golf courses and driving ranges near a place, read once for what is drawn (theme.js) and for who and what uses them
 import { createStore } from '../store.js';
 import { decode } from './format.js';
 

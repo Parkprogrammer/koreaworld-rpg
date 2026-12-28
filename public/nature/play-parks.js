@@ -97,9 +97,16 @@ function panel(K, w, y, z, col, other, v) {
 }
 // ---- attachments at a deck side: origin under the edge, +z away from the deck, deck at height h
 const chute = (w, h) => [[-w, h], [-w - .035, h], [-w - .035, -.04], [w + .035, -.04], [w + .035, h], [w, h], [w, 0], [-w, 0]];
+/** The bed of a slide from a deck h metres high: points [x, y, z], z away from the deck. waved: with humps */
+export function slidePath(h, waved) {
+  const run = h * 1.5, P = [[0, h, -.05], [0, h - .01, .22]];
+  for (let i = 1; i < 7; i++) { const t = i / 6, e = t < .8 ? t * 1.13 : .904 + (t - .8) * .48; P.push([0, h - (h - .2) * e + (waved ? .07 * sin(t * 3 * PI) * (1 - t) : 0), .22 + run * t]); }
+  P.push([0, .19, .22 + run + .38]);
+  return P;
+}
 const PARTS = {
   slide(K, h, C, v, dbl) {
-    const { f, n } = K, run = h * 1.5, P = [[0, h, -.05], [0, h - .01, .22]], w = dbl ? .5 : .25; for (let i = 1; i < 7; i++) { const t = i / 6, e = t < .8 ? t * 1.13 : .904 + (t - .8) * .48; P.push([0, h - (h - .2) * e + (v > .6 ? .07 * sin(t * 3 * PI) * (1 - t) : 0), .22 + run * t]); } P.push([0, .19, .22 + run + .38]);
+    const { f, n } = K, run = h * 1.5, P = slidePath(h, v > .6), w = dbl ? .5 : .25;
     const bed = tint(C.sl, 1.08), out = tint(C.sl, .86); sweep(f, P, chute(w, .17), [C.sl, out, out, out, C.sl, C.sl, bed, C.sl], { caps: 1 });
     if (dbl) { const Q = P.map(([, y, z]) => [0, y + .08, z]); sweep(f, Q, [[-.03, -.08], [.03, -.08], [.03, .08], [-.03, .08]], out); }
     const m = P[4]; n.bar([0, K.g(0, m[2]) - .05, m[2]], [0, m[1] - .03, m[2]], .03, .03, 5, C.post);

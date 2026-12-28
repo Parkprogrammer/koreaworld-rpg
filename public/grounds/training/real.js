@@ -1,4 +1,4 @@
-// The tiles of the training grounds, read once for the site module (theme.js) and for those who are in the dog parks (countryside/people, countryside/animals)
+// The driving schools and dog parks near a place, read once for what is drawn (theme.js) and for who and what uses them
 import { createStore } from '../store.js';
 import { unpack } from './format.js';
 

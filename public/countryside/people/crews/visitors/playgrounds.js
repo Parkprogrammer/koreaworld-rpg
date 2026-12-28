@@ -36,6 +36,7 @@ function* onPieces(play, f, put, env, day, left, daily) {
   for (const group of inOrder(placesOf(play), play.seed, day)) {
     if (left < group.length) continue;
     for (const { role, u, v, turn, top, need, side, more, onSand, p, i } of group) {
+      if (side && play.mine?.[i] & side) continue; // the player is on it
       const at = f.at(p.u, p.v);
       const g = frame(...at, f.yaw + p.q * PI / 2);
       const place = g.at(u, v);

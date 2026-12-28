@@ -45,8 +45,9 @@ export function sitesOf(play) {
   return out;
 }
 
-/** Which seats of a pair of swings are drawn with the children on them (countryside/people/crews/visitors/playgrounds.js): 1 the left, 2 the right one */
-const taken = site => site.play.riding?.[site.piece] || 0;
+/** Which seats of a pair of swings are drawn with the children on them (countryside/people/crews/visitors/playgrounds.js): 1 the left, 2 the right one.
+ *  mine: the seat that the player is on (public/uses/play/swing.js) */
+const taken = site => (site.play.riding?.[site.piece] || 0) | (site.play.mine?.[site.piece] || 0);
 
 export function sites(_, x, z, r) {
   const out = [];

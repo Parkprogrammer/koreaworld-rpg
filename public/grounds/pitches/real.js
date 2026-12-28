@@ -1,4 +1,4 @@
-// The pitches and tracks round the player, read once for the ground (theme.js) and for those who play there (public/countryside/people/crews/players)
+// The mapped pitches and tracks near a place, read once for what is drawn (theme.js) and for who and what uses them
 import { createStore } from '../store.js';
 import { decodePitch } from './format.js';
 import { partsOf, reachOf } from './parts.js';
