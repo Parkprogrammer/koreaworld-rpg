@@ -1,6 +1,6 @@
 import { tableWeekday } from '../lib/kr-holidays.js';
 import { areas } from './connection-index.js';
-import { categories, tourCategories, connections, filterConnections, hubTypes, nearestArea, serviceDay, targets, version } from './connection-core.js';
+import { categories, tourCategories, tourLabels, connections, filterConnections, hubTypes, nearestArea, serviceDay, targets, acceptsPack } from './connection-core.js';
 import { element, button, select, checkbox, openDirectory, navigation, tr } from './directory-controls.js';
 import { englishSite, provinceLoader } from './heritage-directory-core.js';
 
@@ -58,18 +58,19 @@ function routeCard(item,dialog,options,{pair,routes,reverse},filters,kinds) {
   render(routes);
 }
 
-function renderArea(root,dialog,options,data,pinned,touring) {
-  const kinds = touring ? tourCategories : categories;
+function renderArea(root,dialog,options,data,pinned,touring=false,menus={},signKinds) {
+  const kinds = signKinds ?? (touring ? tourCategories : categories);
   const form = element('form',root,null,'md-filters');
   form.onsubmit = e=>e.preventDefault();
   const query = element('input',form,null,'md-search');
   query.type = 'search';
-  const hint = pinned ? '목적지, 정류장 또는 노선 번호' : '역, 터미널, 정류장 또는 목적지';
+  const hint = signKinds ? '읍면 이름, 간판, 정류장 또는 노선 번호' : pinned ? '목적지, 정류장 또는 노선 번호' : '역, 터미널, 정류장 또는 목적지';
   query.placeholder = tr(hint);
   label(query,hint);
   const hub = select(form,[['',tr('모든 환승 유형')],...Object.entries(hubTypes)
     .filter(([type])=>data.terms.some(t=>t.type===type)).map(([type,name])=>[type,tr(name)])]);
-  const terminal = select(form,[['',tr('모든 환승 지점')]]);
+  const terminal = menus.terminal ??= select(form,[['',tr('모든 환승 지점')]]);
+  if (!terminal.parentNode) form.appendChild(terminal);
   if (pinned) { hub.remove(); terminal.remove(); }
   const category = select(form,[['',tr('모든 목적지')]]);
   const direction = select(form,[[0,tr('환승 지점에서 출발')],[1,tr('환승 지점으로 복귀')]]);
@@ -77,7 +78,9 @@ function renderArea(root,dialog,options,data,pinned,touring) {
   const currentDay = ()=>String(serviceDay(window.__game?.weekday ?? tableWeekday()));
   day.value = currentDay();
   const both = checkbox(form,tr('왕복 노선만'));
-  const exact = checkbox(form,tr('정류장 순서 추정 노선 제외'));
+  // All township links already require a verified stop order.
+  const exact = checkbox(form,tr(signKinds ? '운행 횟수와 시각이 확인된 노선만' : '정류장 순서 추정 노선 제외'));
+  if (signKinds) category.style.gridColumn = direction.style.gridColumn = '1 / -1';
   if (touring) exact.checked = exact.defaultChecked = exact.disabled = true;
   button(form,tr('검색 초기화'),()=>{ form.reset(); day.value=currentDay(); reviseHubs(); });
   const nav = element('div',root,null,'md-bar');
@@ -90,11 +93,20 @@ function renderArea(root,dialog,options,data,pinned,touring) {
   count.setAttribute('aria-live','polite');
   const next = button(nav,tr('다음'),()=>{ page++; draw(); });
   const list = element('div',root);
-  let page, matches, filters;
+  let page, matches, filters, simple, ids;
   function refresh() {
-    filters = {query:query.value,hub:hub.value,terminal:terminal.value,category:category.value,
-      back:Number(direction.value),day:Number(day.value),both:both.checked,exact:exact.checked};
-    matches = filterConnections(data.pairs,filters);
+    // Terminal indices in each pack can differ even for identical menus.
+    const id = ids[terminal.selectedIndex-1];
+    filters = {query:query.value,hub:hub.value,terminal:id==null ? '' : String(id),category:category.value,
+      back:Number(direction.value),day:Number(day.value),both:both.checked,exact:signKinds ? true : exact.checked,timed:!!signKinds && exact.checked};
+    // Without a search or additional filters, count pairs by departure
+    // day only. Group directions and line numbers just for visible cards.
+    simple = !pinned && !filters.query && !filters.hub && !filters.terminal &&
+      !filters.category && !filters.both && (!filters.exact || touring);
+    if (simple) {
+      const runs = leg=>leg.line.days & filters.day;
+      matches = data.pairs.filter(pair=>pair.legs[filters.back].some(runs));
+    } else matches = filterConnections(data.pairs,filters);
     if (pinned) {
       const walk = row=>row.routes[0].first + row.routes[0].last;
       matches.sort((a,b)=>walk(a)-walk(b));
@@ -109,21 +121,30 @@ function renderArea(root,dialog,options,data,pinned,touring) {
     next.disabled = start+PAGE>=matches.length;
     count.textContent = matches.length ? (start+1)+' - '+Math.min(matches.length,start+PAGE)+' / '+matches.length : '0';
     if (!matches.length) element('p',list,tr('조건에 맞는 버스가 없습니다.'));
-    for (const row of matches.slice(start,start+PAGE)) routeCard(element('article',list),dialog,options,row,filters,kinds);
+    const visible = matches.slice(start,start+PAGE);
+    for (const row of simple ? filterConnections(visible,filters) : visible) {
+      routeCard(element('article',list),dialog,options,row,filters,touring ? tourLabels : kinds);
+    }
   }
   function reviseHubs() {
-    terminal.replaceChildren();
-    category.replaceChildren();
-    element('option',terminal,tr('모든 환승 지점')).value = '';
-    element('option',category,tr('모든 목적지')).value = '';
+    const names = [];
+    ids = [];
+    const destinations = [new Option(tr('모든 목적지'),'')];
     for (const t of data.terms) if (!hub.value || hub.value===t.type) {
-      element('option',terminal,t.label+' / '+t.county).value = t.id;
+      names.push(t.label+' / '+t.county);
+      ids.push(t.id);
     }
     for (const [type,name] of Object.entries(kinds)) {
       if (data.pairs.some(p=>(!hub.value || hub.value===p.terminal.type) && p.site.type===type)) {
-        element('option',category,tr(name)).value = type;
+        destinations.push(new Option(tr(name),type));
       }
     }
+    if (menus.names?.length!==names.length || names.some((name,i)=>name!==menus.names[i])) {
+      terminal.replaceChildren(new Option(tr('모든 환승 지점'),''), ...names.map((name,i)=>new Option(name,i)));
+      menus.names = names;
+    }
+    terminal.selectedIndex = 0;
+    category.replaceChildren(...destinations);
     refresh();
   }
   hub.onchange = reviseHubs;
@@ -163,7 +184,7 @@ export function openBusDirectory(options,onward) {
   }
   dialog.style.overflowWrap = 'anywhere';
   const bar = element('div',dialog,null,'md-bar');
-  let province, touring = false;
+  let province, touring = false, township = false;
   if (onward) {
     onward.signal.addEventListener('abort',()=>dialog.close(),{signal:controller.signal});
     element('strong',bar,onward.name);
@@ -177,15 +198,32 @@ export function openBusDirectory(options,onward) {
     element('small',bar,tr('대표 노선')+' / '+tr('가까운 순'));
     const toggle = button(bar,tr('관광지와 마을 보기'),()=>{
       touring = !touring;
+      signs.hidden = touring;
       toggle.textContent = tr(touring ? '기본 노선 보기' : '관광지와 마을 보기');
       refresh();
     });
     toggle.dataset.tour = '';
+    const signs = button(bar,tr('읍면 생활권 버스'),()=>{
+      township = !township;
+      signs.textContent = tr(township ? '기본 노선 보기' : '읍면 생활권 버스');
+      toggle.hidden = township;
+      refresh();
+    });
+    signs.dataset.townships = '';
   }
   element('small',dialog,tr('정류장 연결은 직선거리 기준 추정입니다. 실제 보행로와 운행 여부는 다를 수 있습니다.'));
   const root = element('div',dialog);
   const credit = element('small',dialog);
-  let request;
+  // Regular and tourism packs often have the same terminal labels in
+  // different orders. Reuse only this province's labels and select,
+  // detaching its event handler before releasing the previous rows.
+  let request, labelArea, english;
+  const menus = {};
+  const hubNames = new Map();
+  function hubLabel(name) {
+    if (!hubNames.has(name)) hubNames.set(name,display(name));
+    return hubNames.get(name);
+  }
   controller.signal.addEventListener('abort',()=>request?.abort(),{once:true});
   function unavailable() {
     root.replaceChildren();
@@ -194,14 +232,33 @@ export function openBusDirectory(options,onward) {
   }
   async function refresh() {
     request?.abort();
+    if (menus.terminal) {
+      menus.terminal.onchange = null;
+      menus.terminal.remove();
+    }
     request = new AbortController();
     const {signal} = request;
     const area = onward?.area ?? province.value;
+    if (area!==labelArea || english!==window.__i18n?.on) {
+      labelArea = area;
+      english = window.__i18n?.on;
+      menus.names = menus.terminal = null;
+      hubNames.clear();
+    }
     root.replaceChildren();
     status.hidden = false;
     status.textContent = tr('버스 노선 불러오는 중');
     credit.textContent = touring ? 'data.go.kr / Wikidata / korean-train-stats (CC BY 4.0) / TAGO / © OpenStreetMap contributors (ODbL)'
       : '© OpenStreetMap contributors (ODbL) / TAGO / SEMAS / KHS';
+    if (township) {
+      try {
+        const { showTownship } = await import('./township-bus.js');
+        if (!signal.aborted) showTownship({root,dialog,status,signal,area,credit,display,options,renderArea});
+      } catch {
+        if (!signal.aborted) unavailable();
+      }
+      return;
+    }
     let sources = areas;
     if (touring) {
       try {
@@ -219,17 +276,19 @@ export function openBusDirectory(options,onward) {
     const load = provinceLoader(signal,fetch,sources);
     return load(area,data=>{
       if (!dialog.open) return;
-      if (data?.v!==version || (data.tour===1)!==touring) {
+      if (!acceptsPack(data,touring)) {
         window.dispatchEvent(new Event('koop:skew'));
         throw Error('Wrong connection pack');
       }
-      const rows = onward ? onward.resolve(data,area,display) : connections(data,area,options.position,display);
+      const rows = onward ? onward.resolve(data,area,display) : connections(data,area,options.position,display,english ? hubLabel : display);
       if (!rows) {
         status.textContent = tr('이 역에 맞는 버스 자료가 없습니다.');
         button(root,tr('다시 시도'),refresh);
         return;
       }
-      renderArea(root,dialog,options,rows,!!onward,touring);
+      const fragment = document.createDocumentFragment();
+      renderArea(fragment,dialog,options,rows,!!onward,touring,menus);
+      root.replaceChildren(fragment);
       status.hidden = true;
     },unavailable);
   }

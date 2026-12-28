@@ -125,6 +125,35 @@ assert.deepEqual(alternatives(dense, prepare(dense, [[friday]]), query), []);
 const early = prepare(dense, [Array.from({ length: 25 }, (_, i) => line(i + 2, 1, i === 14 ? 6 : 100))]);
 assert.deepEqual(alternatives(dense, early, query).map(x => x.from), [16, 2, 3]);
 
+// The only useful feeder can be beyond the 16 bits of the multi-change
+// topology scan. Every nearer stop has a service but misses the change.
+for (const reverse of [false, true]) {
+  const hub = dense.stops.length;
+  const town = { ...dense, stops: [...dense.stops, ['hub', 15000, 0]], modes: [{ base: 0 }, { base: hub + 1 }] };
+  const feeders = Array.from({ length: 25 }, (_, i) => reverse
+    ? line(hub, i + 2, i === 20 ? 118 : 117, 1)
+    : line(i + 2, hub, i === 20 ? 100 : 101, 1));
+  const g = prepare(town, [[...feeders, reverse ? line(1, hub, 100, 1) : line(hub, 1, 118, 1)]]);
+  const q = { ...query, from: reverse ? 1 : 0, to: reverse ? 0 : 1, transfers: 1, minute: 90 };
+  const choices = alternatives(town, g, q);
+  assert.equal(choices.length, 1);
+  assert.equal(reverse ? choices[0].to : choices[0].from, 22);
+  assert.equal(choices[0].journey.arrive, 128);
+}
+
+// A tenth platform near Centum restores both directions to Haeinsa.
+// The 4.9 km to Dongnae remains an explicit change of endpoint.
+for (const reverse of [false, true]) {
+  const origin = station('센텀', true), abbey = station('해인사', false);
+  const q = { ...request, from: reverse ? abbey : origin, to: reverse ? origin : abbey, transfers: 1 };
+  assert.deepEqual(search(network, q), []);
+  const [best] = alternatives(directory, network, q);
+  assert.equal(reverse ? best.to : best.from, station('동래', false));
+  assert.equal(reverse ? best.toMeters : best.fromMeters, 4877);
+  assert.equal(best.journey.arrive, reverse ? 700 : 717);
+  assert.deepEqual(best.journey, search(network, { ...q, from: best.from, to: best.to })[0]);
+}
+
 // The rail stations themselves have no direct service in this window.
 // The alternative is a coach between separate nearby endpoints.
 const coastal = { ...query, from: station('센텀', true), to: station('마산', true), weekday: 2, minute: 1050 };
