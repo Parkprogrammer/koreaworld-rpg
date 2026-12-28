@@ -45,6 +45,9 @@ for (const path of ['public/journey/metro-data.js', 'public/props-ext/regional-m
 
 // District files are resolved at runtime. A single data page or a change
 // to the library classification join must still replay the transit proof.
+const readingPage = plan(['public/data/library-local/cb.json'], undefined, () => '').selected;
+assert.ok(readingPage.has('reading-catalog.mjs'));
+assert.ok(readingPage.has('data-contracts.mjs'));
 const libraryPage = 'public/data/library-buses/119.json';
 for (const path of [libraryPage, 'data/places/public-libraries.json',
   'scripts/regional-services/import-public-libraries.py', 'scripts/journey/library-bake.mjs']) {
