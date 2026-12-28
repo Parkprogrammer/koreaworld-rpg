@@ -1157,6 +1157,20 @@ Ray Cunningham's [photograph of a fishing boat off Rason](https://www.flickr.com
 
 Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-09-12 `S2A_52TFM_20260912_0_L2A`.
 
+<a id="majon-guest-house"></a>
+
+### 함흥 마전해수욕장 / Majon Beach, Hamhung
+
+[마전초대소 전경](https://koryogroup.com/travel-guide/majon-beach-resort-hamhung-north-korea-travel-guide)과 [해변에서 올려다본 모습](https://www.flickr.com/photos/21005841%40N04/15741021516/)에서 위층 난간, 탑의 날개 문양, 둥근 식당의 주름진 처마와 계단 양옆의 나무를 살폈다. [2015년 해변 사진](https://commons.wikimedia.org/wiki/File:0178_-_Nordkorea_2015_-_Majon_bei_Hamhung_(22976683711).jpg)에서 파라솔의 뼈대와 파란 기둥, 낮은 축대 위로 처진 가지를 확인했다.
+
+지도에서 바다 쪽으로 긴 벽이 난 [건물](https://www.openstreetmap.org/way/1420038895)과 [앞길](https://www.openstreetmap.org/way/533503831)을 기준으로 잡았다. 위성 영상은 해안선과 건물 방향을 대조하는 데 썼다. 건물의 높이와 뒷면, 날개 문양의 세부 모양, 나무의 종류와 위치, 모래 위의 흔적은 추정이다. 앞길과 모래밭의 게임 지형에 맞춰 계단의 단수와 너비를 정했다.
+
+The [wide view](https://koryogroup.com/travel-guide/majon-beach-resort-hamhung-north-korea-travel-guide) and the [view up the stairs](https://www.flickr.com/photos/21005841%40N04/15741021516/) show the balconies, wing emblem and folded eaves of the round dining room at the Majon Guest House. A [2015 beach photograph](https://commons.wikimedia.org/wiki/File:0178_-_Nordkorea_2015_-_Majon_bei_Hamhung_(22976683711).jpg) shows the bare parasol frame on its blue pole and branches hanging over the low retaining wall.
+
+The position follows OpenStreetMap ways 1420038895 and 533503831. Satellite imagery helped check the orientation against the shore. Heights, rear elevations, fine relief, tree species and positions, shells and footprints are estimates. The number and width of the steps fit the in-game terrain. The geometry and surface patterns are original. No photograph or satellite image ships with the game.
+
+Copernicus Sentinel-2 L2A, tile 52TCK, 14 August 2025. Contains modified Copernicus Sentinel data (2025).
+
 <a id="bipa-pier"></a>
 
 ### 비파 유람선 선착장 / Bipa Sightseeing Pier

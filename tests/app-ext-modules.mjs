@@ -203,7 +203,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/north-park-kit.js')).parkMesh, 'function');
   } else if (f === 'public/app-ext/north-taebong.js' || f === 'public/app-ext/north-reading-walk.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js']);
-  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows|gyenam|yard|kitchen-gardens|kosan|beach|migok|chongjin-lake|jungphyong-green|chongbong|ryonpho-gardens|manpo|haean)\.js$/.test(f)) {
+  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows|gyenam|yard|kitchen-gardens|kosan|beach|migok|chongjin-lake|jungphyong-green|chongbong|ryonpho-gardens|manpo|haean|majon-beach)\.js$/.test(f)) {
     // Share the compact geometry and rotated footprint builders.
     const expected = ['./north-display-kit.js'];
     if (f.endsWith('/north-koryo-map.js')) expected.push('./north-map-letters.js');
@@ -233,6 +233,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/north-display-kit.js')).footprint, 'function');
   } else if (f === 'public/app-ext/north-pohang.js' || f === 'public/app-ext/north-jangchon.js' ||
              f === 'public/app-ext/north-haeju-hotel.js' ||
+             f === 'public/app-ext/north-majon.js' ||
              f === 'public/app-ext/north-songhak.js' || f === 'public/app-ext/north-rajin-homes.js' ||
              f === 'public/app-ext/north-ryonpho.js' || f === 'public/app-ext/north-jungphyong.js') {
     assert.deepEqual(imps, ['./north-homes.js']);

@@ -30,17 +30,19 @@ import { createScenery as avenue } from '../public/app-ext/north-chongbong.js';
 import { createScenery as wallSet, courtyards } from '../public/app-ext/north-songhak-walls.js';
 import { createScenery as gardenWalls, plots as gardens, lanes, rows } from '../public/app-ext/north-ryonpho-gardens.js';
 import { createScenery as stationCarts } from '../public/app-ext/north-hyesan-handcarts.js';
+import { createScenery as majonBeach } from '../public/app-ext/north-majon-beach.js';
 import { createScenery as boatPier } from '../public/app-ext/north-bipa-pier.js';
 import { createScenery as villageYards } from '../public/app-ext/north-rajin-yards.js';
 import { createScenery as fishing } from '../public/app-ext/north-rajin-landing.js';
 import { createScenery as posang } from '../public/app-ext/north-posang.js';
 import { createScenery as manpo } from '../public/app-ext/north-manpo.js';
 import { createScenery as haean } from '../public/app-ext/north-haean.js';
+import { hotelSteps, taebong } from '../public/app-ext/north-world.js';
 import { createScenery as squareAtHotel } from '../public/app-ext/north-haeju-square.js';
 import { createScenery as stepsAtHotel } from '../public/app-ext/north-haeju-steps.js';
 import { createScenery as readingWalk } from '../public/app-ext/north-reading-walk.js';
 import { createScenery as pavilion } from '../public/app-ext/north-taebong.js';
-import { posangField, manpoHomes, hotelSteps, taebong, haeanGate, rajinLanding, shoreYards, bipaPier, ryonphoGardens, chongbongWalk, jungphyongGreen, chimchon, stockyard, kitchenGardens, kosan, migok, washingStones, tiledLane, chongjinBeach, chongjinLake, kioskSites, posterSites, cycleLots, postBoxes, museumPlan, songhak } from '../public/app-ext/north-world.js';
+import { posangField, manpoHomes, haeanGate, rajinLanding, shoreYards, majon, bipaPier, ryonphoGardens, chongbongWalk, jungphyongGreen, chimchon, stockyard, kitchenGardens, kosan, migok, washingStones, tiledLane, chongjinBeach, chongjinLake, kioskSites, posterSites, cycleLots, postBoxes, museumPlan, songhak } from '../public/app-ext/north-world.js';
 import { createScenery } from '../public/app-ext/north-kiosks.js';
 
 const read=path=>readFileSync(new URL('../public/'+path,import.meta.url));
@@ -138,6 +140,7 @@ try{
   points.push([posangField.x,posangField.z]);
   points.push([-69108,-393166],[-69131,-393255]);
   points.push([294032,-514039],[293998,-514072]);
+  points.push([majon.x,majon.z]);
   points.push([301450,-525369],[301534,-525358]);
   points.push([118445,-469603],[118450,-469737],[118556,-469692]);
   points.push([223360,-535100],[223400,-534920],[223297,-534798]);
@@ -858,6 +861,78 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Rajin landing and skiff,',tris,'triangles,',bytes,'bytes');
+  }
+  // Majon. Walk in from the sand, cross the mapped lane and step
+  // onto the entrance apron. Approach the lower terrace under its rim.
+  {
+    const n=world.north,pin=n.places.find(p=>p.name==='함흥 마전해수욕장');
+    assert.equal(pin?.en,'Majon Beach, Hamhung');
+    const [px,pz,yaw,pitch]=n.view(pin.name,pin.x,pin.z);
+    assert.ok(Math.cos(Math.atan2(pin.x-px,pz-pin.z)+yaw)>.999);
+    // Frame the top of the tower from the sand on arrival.
+    const top=majon.y+21.17-surfaceAt(px,pz)-.8;
+    const distance=Math.hypot(pin.x-px,pin.z-pz)+7*Math.cos(pitch);
+    assert.ok(pitch>-.3&&Math.atan2(top,distance)+pitch<.46);
+    assert.notEqual(coverAt(px,pz),3);
+    assert.ok(n.walls(124,-503).endsWith('/north-majon.js'));
+    assert.notEqual(n.walls(123,-503),n.walls(124,-503));
+    const {x,z,angle,y}=majon,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const roof=(u,v)=>collider.roofAt(...at(u,v),Infinity)-y;
+    for(const [u,v,h]of [[0,-1,7.48],[-19,-7,17.24],[-8,-4,21.17],[21,-8,12.54]])
+      assert.ok(Math.abs(roof(u,v)-h)<.01);
+    assert.equal(roof(29,-1),-Infinity);
+    const make=()=>majonBeach({T,scene,collider,sites:[majon],terrain:n.terrain});
+    const display=make();
+    assert.equal(display.surface.floor(...at(-2.7,17)),undefined);
+    await display.ready;
+    assert.equal(scene.children.length,1);
+    const g=scene.children[0].geometry,{tris,bytes,getReleased}=measure(scene);
+    display.watch(()=>({k:'summer'}));
+    const colors=g.attributes.color,range=colors.updateRanges.at(-1);
+    const first=colors.array.slice();
+    assert.ok(range.start>0&&range.start+range.count===first.length);
+    const ram=bytes+range.count*2;
+    assert.ok(tris<=13900&&ram<1310000);
+    display.watch(()=>({k:'autumn',a:.82}));
+    assert.deepEqual(colors.array.subarray(0,range.start),first.subarray(0,range.start));
+    assert.notDeepEqual(colors.array.subarray(range.start),first.subarray(range.start));
+    display.watch(()=>({k:'bare'}));
+    assert.ok(g.drawRange.count>0&&g.drawRange.count<g.index.count);
+    display.watch(()=>({k:'summer'}));
+    assert.equal(g.drawRange.count,g.index.count);
+    assert.deepEqual(colors.array,first);
+    const walk=(from,to,r=.38)=>{
+      const steps=Math.ceil(Math.hypot(from[0]-to[0],from[1]-to[1])/.142);
+      let h,risers=0;
+      for(let j=0;j<=steps;j++){
+        const x=from[0]+(to[0]-from[0])*j/steps,z=from[1]+(to[1]-from[1])*j/steps;
+        const y=Math.max(surfaceAt(x,z),display.surface.floor(x,z)??-Infinity);
+        assert.notEqual(coverAt(x,z),3);
+        assert.ok(!collider.push({x,z},r,y+.5));
+        if(j){
+          assert.ok(Math.abs(y-h)<.226);
+          if(y-h>.15)risers++;
+        }
+        h=y;
+      }
+      return risers;
+    };
+    walk([px,pz],at(-2.708,26));
+    walk(at(-33,6.32),at(33,8.928),1.12);
+    for(const u of [-4.431,-2.708,-1.021])assert.equal(walk(at(u,26),at(u,.731)),16);
+    walk(at(20.71,1.65),at(20.71,-1.17));
+    const [a,b]=at(-14.351,30.962);
+    const post=()=>!!collider.push({x:a,z:b},.26,heightAt(a,b)+.57);
+    assert.ok(post());
+    releaseOwned(display,g);
+    assert.equal(getReleased(),3);
+    assert.ok(!post());
+    assert.equal(display.surface.floor(...at(-2.7,17)),undefined);
+    const late=make();late.dispose();await late.ready;
+    assert.equal(collider.extra.length,base);
+    assert.equal(scene.children.length,0);
+    console.log('[PASS] Majon stairs, road and arcade',tris,'triangles',ram,'bytes');
   }
   // Cross the Bipa jetty, turn at the gangway, go up and back down
   // the companionway. Sample both shoulders as well as the centre.

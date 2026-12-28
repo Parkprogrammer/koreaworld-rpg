@@ -12,6 +12,7 @@ import * as land from '../../public/app-ext/north-land.js';
 import { shallows } from '../../public/dmz/heron.js';
 import { verge } from '../../public/dmz/water-deer.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
+import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { verifyShelters } from './verify-stops.mjs';
 import { paintedCrossings } from '../../public/npc/crosswalk.js';
 import { tactileEnd } from '../../public/props-ext/road-covers.js';
@@ -19,7 +20,7 @@ import { streetSampler } from './street-sampler.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley, verifyTrolleySwitch } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
-import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField, chongjinLake, chongbongWalk, ryonphoGardens, taebong, hotelSteps } from '../../public/app-ext/north-world.js';
+import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField, majon, chongjinLake, chongbongWalk, ryonphoGardens } from '../../public/app-ext/north-world.js';
 import { modelGroups } from './models.mjs';
 import { detailPlanes, Model } from './model-kit.mjs';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
@@ -4735,6 +4736,21 @@ assert.ok(!fleet.children.some(m=>m.visible));
     globalThis.cancelAnimationFrame=oldCancel;
     globalThis.__game.streamer=current;
   }
+}
+// The stair is indexed only while the foreshore model is present.
+{
+  const {x,y,z,angle}=majon,a=angle*Math.PI/180;
+  const u=-2.708,v=17.262;
+  const px=x+u*Math.cos(a)-v*Math.sin(a),pz=z+u*Math.sin(a)+v*Math.cos(a);
+  await local.prime(x,z,collider);
+  const mesh=scene.getObjectByName('KP Majon beach');
+  assert.ok(mesh&&Math.abs(local.deck(px,pz)-(y-.224))<.001);
+  local.update({x,z},new Map(),collider,()=>({k:'bare'}));
+  const g=mesh.geometry;
+  assert.ok(g.drawRange.count>0&&g.drawRange.count<g.index.count);
+  await local.prime(0,0,collider);
+  assert.equal(mesh.parent,null);
+  assert.ok(local.deck(px,pz)==null);
 }
 local.dispose();
 await Promise.resolve();
