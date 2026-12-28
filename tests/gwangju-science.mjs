@@ -2,7 +2,7 @@ import {checkCivic} from './helpers/civic-landmark.mjs';
 
 await checkCivic({
   id:'gwangju-science',x:-11305,z:259246,ry:.956,h:35.13,dem:25.90,
-  entry:[2.41,65.82],fallback:30.878,hidden:[12,12],clearance:83.8,pathClearance:36,
+  entry:[2.41,65.82],fallback:30.878,hidden:[12,12],clearance:83.87,pathClearance:40.44,meshClearance:40.44,
   excludeYards:true,
   clearWalk:[[-4.75,122.7],[2.41,66.3],[60.11,95.29],[-66.84,104.57],[-39.71,129.13],[-85.77,31.27],[-34.18,-57.35],[65.07,3.01]],
   check({wall,roof,walk}){

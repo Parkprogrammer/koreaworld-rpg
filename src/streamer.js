@@ -3281,6 +3281,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     // when the near model streams out, without clearing the whole load radius.
     get treeClear() { return treeClearC; },
     yardExclusions: lmEx.filter((e, i) => e.poly && SEOUL_HERO_LANDMARKS[i].excludeYards).map(e => e.poly),
+    // The same polygons stay in yardExclusions for open-ground lamps.
+    yardClips: lmEx.flatMap(({ poly }, i) => {
+      const { name, yardFootprints } = SEOUL_HERO_LANDMARKS[i];
+      if (!poly || !yardFootprints) return [];
+      const blocks = yardFootprints.map(({ tx, tz, h, pts }) => ({ tx, tz, h, pts: new Float32Array(pts) }));
+      return [{ name, poly, blocks }];
+    }),
     // Instanced archetypes keep their own bounds outside the tile shells.
     facadeTiles: ARCH_ON ? null : loaded, root, mats, hlod, lakeUniforms: lakeMat.uniforms, collider, terrainHeightAt: readH, groundReady: (x, z) => !!getCachedT(x, z),
     shopsAt, // 청크의 실제 가게 목록 [x, z, 방향, 분류, 이름] (자동 생활 가게 고르기)

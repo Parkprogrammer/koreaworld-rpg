@@ -54,6 +54,83 @@ for (const [, , , TX, TZ] of SPOTS) for (let a = Math.floor((TX * 500 - 60) / 10
 globalThis.fetch = f1;
 const cover = (x, z) => { const t = TT.get(Math.floor(x / 1000) + ',' + Math.floor(z / 1000)); return t ? t.cover[Math.round((z - t.z0) / t.cell) * t.n + Math.round((x - t.x0) / t.cell)] : 0; };
 const BY = (await import('../public/props/block-yards.js')).make(L);
+// A mapped landmark replaces part of a large forecourt. An exclusion
+// at the start of a long row used to rotate every stall in the block.
+{
+  const coll = [];
+  for (const x of [200, 280]) for (const z of [182, 302]) {
+    coll.push({ x0: x, x1: x + 18, z0: z, z1: z + 16, top: 16,
+      pts: [x, z, x + 18, z, x + 18, z + 16, x, z + 16] });
+  }
+  const run = (options = {}) => {
+    const items = BY.place({ tx: 0, tz: 0, coll, bAt: () => coll, H: () => 0, rd: () => false,
+      cover: (x, z) => x > 80 && x < 420 && z > 202 && z < 298 ? 0 : 3, ...options });
+    return { stalls: BY.placeSteps.last.stalls, items };
+  };
+  const poly = [129, 213, 169, 213, 169, 266, 129, 266];
+  const before = run();
+  const after = run({ clipYards: [poly] });
+  const inside = it => sp.pip(it.x, it.z, poly);
+  assert.ok(before.stalls.filter(inside).length > 30);
+  assert.ok(!after.stalls.some(inside) && !after.items.some(inside), 'reserve the plot and paths');
+  const corner = ({ x, z, yaw }) => {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    return [-1.25, 1.25].some(u => [-2.5, 2.5].some(v => inside({ x: x + u * c + v * s, z: z - u * s + v * c })));
+  };
+  assert.ok(before.stalls.some(it => !inside(it) && corner(it)), 'a row straddles the boundary');
+  assert.ok(!after.stalls.some(corner), 'a parked car must fit, even at the corners');
+  const { lamps, trees, lines } = BY.placeSteps.last;
+  assert.ok(lamps > 0 && lamps < before.items.filter(it => it.lh).length);
+  assert.equal(after.items.filter(it => it.lh).length, lamps);
+  assert.equal(after.items.filter(it => it.s[0] === .16 && it.s[1] === 6.5).length, lamps);
+  assert.equal(after.items.filter(it => it.tree).length, trees);
+  assert.equal(after.items.filter(it => it.s[0] === 5 && it.s[2] === .1).length, lines);
+  const east = a => a.filter(it => it.x > 200);
+  assert.ok(east(before.stalls).length > 150 && east(before.items).some(it => it.tree));
+  assert.deepEqual(east(after.stalls), east(before.stalls), 'the rest of the row keeps its stalls');
+  assert.deepEqual(east(after.items), east(before.items), 'the rest keeps trees, lamps and painted lines');
+  // Removing the old building also changes the distance field.
+  // The row outside the new plot must retain the very same stalls.
+  const old = { x0: 134, x1: 161, z0: 214, z1: 260, top: 18,
+    pts: [134, 214, 161, 214, 161, 260, 134, 260] };
+  const withBuilding = run({ bAt: () => [...coll, old], clipYards: [poly] });
+  assert.notDeepEqual(withBuilding.stalls, after.stalls, 'the old footprint matters');
+  const saved = run({ formerBuildings: [{ tx: 0, tz: 0, pts: old.pts }], clipYards: [poly] });
+  assert.deepEqual(saved.stalls, withBuilding.stalls, 'retain the original axes without a collider');
+  assert.deepEqual(saved.items, withBuilding.items, 'keep the same lamps, paint and planting');
+  // With only three neighbours the grove and the rows disappear
+  // together. A replacement on the adjacent tile must not be counted.
+  const nearby = coll.slice(1);
+  const fewer = { coll: nearby, bAt: () => nearby, clipYards: [poly] };
+  const former = { tx: 0, tz: 0, pts: coll[0].pts };
+  assert.equal(run(fewer).stalls.length, 0);
+  assert.equal(run({ ...fewer, formerBuildings: [former] }).stalls.length, after.stalls.length, 'count the replaced building in its own tile');
+  assert.deepEqual(run({ ...fewer, formerBuildings: [{ ...former, tx: 1 }] }), run(fewer));
+  // A tall hall can also qualify an otherwise empty block. Its height
+  // is measured from the local ground, even far above sea level.
+  const hall = { x0: 190, x1: 310, z0: 84, z1: 184, top: 121,
+    pts: [190, 84, 310, 84, 310, 184, 190, 184] };
+  const plaza = { coll: [], H: () => 100, bAt: () => [] };
+  const towerLot = run({ ...plaza, coll: [hall], bAt: () => [hall] });
+  assert.ok(towerLot.stalls.length > 150);
+  const mapped = { tx: 0, tz: 0, h: 21, pts: hall.pts };
+  const retained = run({ ...plaza, formerBuildings: [mapped] });
+  assert.equal(retained.stalls.length, towerLot.stalls.length, 'retain the density of the tall hall');
+  assert.deepEqual(retained.stalls, towerLot.stalls);
+  assert.equal(run({ ...plaza, formerBuildings: [{ ...mapped, h: 19 }] }).stalls.length, 0);
+  // A sloping site can leave the same roof below the threshold.
+  const slope = { ...plaza, H: x => x === 190 || x === 310 ? 98 : 100 };
+  assert.equal(run({ ...slope, formerBuildings: [mapped] }).stalls.length, 0, 'measure the old roof above local grade');
+  const O = { lon: 0, lat: 0, kx: 1, kz: 1 };
+  const circles = [[-250, 155, 110, '지방 랜드마크 본관'], [-235, 153, 16, '본관 앞'], [-214, 164, 14, '별관']];
+  assert.deepEqual(BY.siteEx({ circles }, O, ['본관']), [[164, 214, 14]], 'retain the clearance of another site');
+  const unrelated = [[-214, 164, 14, '본관동 앞'], [-200, 160, 12, 0], [-201, 166, 12]];
+  assert.deepEqual(BY.siteEx({ circles: unrelated }, O, ['본관']), BY.siteEx({ circles: unrelated }, O));
+  assert.equal(BY.siteEx({ circles }, O)[0][2], 60, 'ordinary sites keep the cap');
+  const away = poly.map((v, i) => i % 2 ? v : v + 500);
+  assert.deepEqual(run({ clipYards: [away] }), before, 'adjacent tile');
+  assert.deepEqual(run({ exP: [poly], clipYards: [away] }), run({ exP: [poly] }), 'ordinary exclusions');
+}
 const EX = [...BY.exOf(['public/props-ext/ktx-stations.json', 'public/data/lot-gates.json', 'public/props/rest-areas.json'].map(f => JSON.parse(fs.readFileSync(f, 'utf8')))), ...BY.lotCircles({ manifest })];
 
 const lin = c => c.map(v => v ** 2.2), near3 = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
