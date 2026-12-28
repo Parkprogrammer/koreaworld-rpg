@@ -196,9 +196,18 @@ try {
       assert(!live.saved.passTrip);
     }
   }
-  assert.deepEqual([seen.size,links.size,districts.size,visits,coordinates.size],[458,113,153,1487,1408]);
+  assert.deepEqual([seen.size,links.size,districts.size,visits,coordinates.size],[461,113,153,1496,1417]);
   // A cross-district stage alone should never count as a local outing.
   assert.deepEqual(localDistricts, new Set(districts.keys()));
+  const standalone = new Map();
+  for (const rows of packs.values()) {
+    for (const [id,theme,[[town]]] of rows) {
+      if (!town.endsWith('군') || theme === 'link') continue;
+      const key = id.slice(0,2) + ':' + town;
+      standalone.set(key,(standalone.get(key) ?? 0) + 1);
+    }
+  }
+  for (const [key,count] of standalone) assert(count >= 2,key);
   const coverage = provinces.map(p => [...localDistricts].filter(key => key.startsWith(p.ko+' ')).length);
   assert.deepEqual(coverage,[18,11,15,14,22,22,18,2,31]);
   assert.equal(pass.done.size,base.length+seen.size);

@@ -69,5 +69,7 @@
 ["jn-village-hampyeong-local","local",[["함평군","Hampyeong"]],[["함평대덕리고양고분군","Hampyeongdaedeongnigoyanggobungun",35.08298,126.50401],["돌머리(석두)어촌체험휴양마을","Dolmeori (Seokdu) Fishing Village",35.086387,126.440431],["해당화마을","Haedanghwa Village",35.141763,126.395842]],"both"],
 ["jn-village-yeonggwang-local","local",[["영광군","Yeonggwang"]],[["영광생활체육공원","Yeonggwang Community Sports Park",35.270247,126.515014],["초록이마을","Chorogi Village",35.219379,126.442001],["용암농촌체험휴양마을","Yongam Village",35.196582,126.434435]],"portal"],
 ["jn-village-hwasun-local","local",[["화순군","Hwasun"]],[["화순군립 최상준미술관","Hwasun County Choi Sang-jun Art Museum",35.073309,126.987523],["들국화(만수)마을","Deulgukhwa (Mansu) Village",35.098335,127.00368],["안심녹색농촌체험마을","Ansim Green Village",35.106184,127.042056]],"portal"],
-["jn-village-yeongam-local","local",[["영암군","Yeongam"]],[["영암도서관","Yeongam Library",34.799977,126.694204],["망호정마을","Manghojeong Village",34.808889,126.685397],["송내외 농촌체험휴양마을","Songnaeoe Village",34.826714,126.72869]],"portal"]
+["jn-village-yeongam-local","local",[["영암군","Yeongam"]],[["영암도서관","Yeongam Library",34.799977,126.694204],["망호정마을","Manghojeong Village",34.808889,126.685397],["송내외 농촌체험휴양마을","Songnaeoe Village",34.826714,126.72869]],"portal"],
+["jn-wando-market","market",[["완도군","Wando"]],[["완도중앙시장","Wando Central Market",34.314335,126.755155],["가용리 공원","Gayong-ri Park",34.327236,126.741971],["장보고기념관","Jang Bogo Memorial Hall",34.355097,126.730164]],"portal"],
+["jn-sinan-culture","culture",[["신안군","Sinan"]],[["박득순미술관","Park Deuk-sun Art Museum",34.6833,125.423198],["흑산생활체육공원","Heuksan Sports Park",34.681703,125.433012],["철새박물관","Migratory Bird Museum",34.694839,125.430429]],"portal"]
 ]
