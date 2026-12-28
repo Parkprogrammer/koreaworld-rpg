@@ -47,20 +47,37 @@ function bitCount(mask) {
 
 // Rank by extra length rather than just distance from the last stop. Prefer
 // a new activity over another of the same kind, within a fixed travel budget.
-function nextStop(origin, route, candidates, radius, excluded) {
+function nextStop(origin, route, candidates, radius, excluded, probe = false) {
   const selected = route.legs.map(leg => leg.stop);
   const covered = selected.reduce((bits, point) => bits | point.mask, 0);
-  let chosen = null, best = Infinity;
+  let chosen = null, best = Infinity, rejected = false;
   for (const point of candidates) {
     if (excluded?.has(point.key) || !distinct(selected, point)) continue;
-    let last = origin, extra = Infinity;
+    let previous = distance(origin, point), extra = Infinity;
     for (const { stop, metres } of route.legs) {
-      extra = Math.min(extra, distance(last, point) + distance(point, stop) - metres);
-      last = stop;
+      const next = distance(point, stop);
+      extra = Math.min(extra, previous + next - metres);
+      previous = next;
     }
-    extra = Math.min(extra, distance(last, point));
-    if (route.total + extra > radius * 2) continue;
+    extra = Math.min(extra, previous);
+    if (route.total + extra > radius * 2) {
+      rejected = true;
+      continue;
+    }
+    if (probe) return point;
     const score = extra - radius * .35 * bitCount(point.mask & ~covered);
+    if (score < best) { best = score; chosen = point; }
+  }
+  // Inserting into the current order can prove a fit but cannot rule one out.
+  // Only retry when the trip would otherwise end early. Reorder at most five
+  // stops, including the proposed stop, never the entire regional catalogue.
+  if (chosen || !rejected || selected.length < 2) return chosen;
+  for (const point of candidates) {
+    if (excluded?.has(point.key) || !distinct(selected, point)) continue;
+    const { total } = orderStops(origin, [...selected, point]);
+    if (total > radius * 2) continue;
+    if (probe) return point;
+    const score = total - route.total - radius * .35 * bitCount(point.mask & ~covered);
     if (score < best) { best = score; chosen = point; }
   }
   return chosen;
@@ -81,13 +98,21 @@ export function planTrip(origin, candidates, radius, limit) {
 
 // Swapping keeps every other stop and rechecks the whole length, so a change
 // in a sparse coastal area never silently removes part of the player's trip.
+export function canSwapStop(origin, route, candidates, radius, key, skipped) {
+  return !!replacement(origin, route, candidates, radius, key, skipped, true);
+}
+
 export function swapStop(origin, route, candidates, radius, key, skipped) {
+  return replacement(origin, route, candidates, radius, key, skipped, false);
+}
+
+function replacement(origin, route, candidates, radius, key, skipped, probe) {
   const remaining = route.legs.filter(leg => leg.stop.key !== key).map(leg => leg.stop);
   if (remaining.length === route.legs.length) return null;
   const excluded = new Set(skipped);
   excluded.add(key);
-  const point = nextStop(origin, orderStops(origin, remaining), candidates, radius, excluded);
-  if (!point) return null;
+  const point = nextStop(origin, orderStops(origin, remaining), candidates, radius, excluded, probe);
+  if (probe || !point) return point;
   return orderStops(origin, [...remaining, point]);
 }
 
