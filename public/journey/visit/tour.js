@@ -26,12 +26,16 @@ export function createTour(kit, site, id) {
     pin = setPin(m, pin, { x: target.x, z: target.z, label: target.name });
     return n;
   }
-  function directions(n) {
-    kit.say(`🧭 ${n.stop.name} ${Math.round(n.d / 10) * 10} m. 지도에 표시했어요`);
+  function directions(n, say = kit.say) {
+    say(`🧭 ${n.stop.name} ${Math.round(n.d / 10) * 10} m. 지도에 표시했어요`);
   }
-  async function press(s) {
+  // The hand can take over two seconds to reach the post. Only a
+  // visitor using the prompt owns this reply, never a tour tick.
+  const following = () => !!document.querySelector('#npc-life-btn[aria-pressed="true"]');
+  async function press(s, prompted = false) {
     if (busy || closed || !kit.afoot() || s.y == null || kit.away(s) > TOUR.r) return;
     busy = true;
+    const answer = prompted && G.toast && !following();
     let hit = false;
     const current = visitor({ G: () => G }), byHand = !!G.hands?.do;
     const map = G.map, previous = map?.dest, phone = map?.phoneGoal;
@@ -45,6 +49,7 @@ export function createTour(kit, site, id) {
           s.y == null || Math.abs(P.y - s.y) > 1.2 ||
           (byHand && kit.away(s) > 1.27) || G.streamer.collider.hits?.(s, .12)) return;
       hit = true;
+      const say = answer && !following() ? msg => G.toast(msg, true) : kit.say;
       kit.cue('switch', .5);
       const key = `${id}:${s.id}`;
       const first = !kit.has(key) && kit.done(key, TOUR.xp, TOUR.won);
@@ -54,20 +59,20 @@ export function createTour(kit, site, id) {
         // Phone directions can be active without owning the red map pin.
         const ready = !st.done && unchanged() && (!previous || previous === phone);
         const next = ready && (phone ? nextStop(stops, got(), P.x, P.z) : guide());
-        if (next && phone) kit.say(`🔖 ${s.name} (${st.n}/${st.of}), 다음 도장 ${next.stop.name}, ${Math.round(next.d / 10) * 10} m`);
-        else if (next) directions(next);
-        else kit.say(`🔖 ${s.name} 도장은 이미 찍었어요 (${st.n}/${st.of})`);
+        if (next && phone) say(`🔖 ${s.name} (${st.n}/${st.of}), 다음 도장 ${next.stop.name}, ${Math.round(next.d / 10) * 10} m`);
+        else if (next) directions(next, say);
+        else say(`🔖 ${s.name} 도장은 이미 찍었어요 (${st.n}/${st.of})`);
         return;
       }
       if (st.done) clear();
       if (st.done && kit.done(id + ':all', ...TOUR.all)) {
         kit.cue('race_fanfare', .4);
-        kit.say(`🏯 ${T.name} 완주! +${TOUR.all[0]} XP, ${TOUR.all[1].toLocaleString()}원`);
+        say(`🏯 ${T.name} 완주! +${TOUR.all[0]} XP, ${TOUR.all[1].toLocaleString()}원`);
         setTimeout(() => { if (!closed && current()) G.hands?.react?.('cheer', { seconds: 2 }); }, 600);
         return;
       }
       const n = unchanged() && guide();
-      kit.say(n ? `🔖 ${s.name} 도장 (${st.n}/${st.of}) +${TOUR.xp} XP. 다음은 ${n.stop.name}, ${Math.round(n.d / 10) * 10} m` : `🔖 ${s.name} 도장 (${st.n}/${st.of}) +${TOUR.xp} XP`);
+      say(n ? `🔖 ${s.name} 도장 (${st.n}/${st.of}) +${TOUR.xp} XP. 다음은 ${n.stop.name}, ${Math.round(n.d / 10) * 10} m` : `🔖 ${s.name} 도장 (${st.n}/${st.of}) +${TOUR.xp} XP`);
     };
     try {
       // A cancelled reach never touched the post. Only clients without the
@@ -99,7 +104,7 @@ export function createTour(kit, site, id) {
         // The last displayed prompt can outlive a character or a trip.
         const current = visitor({ G: () => G });
         out.push({ kind: 'visit', x: s.x, z: s.z, d, r: 3, low: kit.has(`${id}:${s.id}`) ? 1.2 : 0,
-          icon: '🔖', label: '도장 찍기', run: () => current() && press(s) });
+          icon: '🔖', label: '도장 찍기', run: () => current() && press(s, true) });
       }
     },
     info: () => ({ ...tourState(stops, got()), placed: stops.filter(s => s.y != null).map(s => s.id) }), dispose() { closed = true; clear(); },

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { interruptVisitors } from '../public/lib/visitor.js';
 import { createHands } from '../public/interact/hands.js';
+import { createMessages } from '../public/ui/messages.js';
 import { createTour } from '../public/journey/visit/tour.js';
 import { SITES } from '../public/journey/visit/sites.js';
 import { setPin, releasePin } from '../public/journey/map-pins.js';
@@ -353,4 +354,56 @@ test('a building covering the desk during the last steps defers the stamp until 
   assert.equal(map.dest.label, '동궁과 월지');
   tour.dispose();
   assert.equal(map.dest, phone);
+});
+
+test('a stamp answers a deliberate reach even after the quick input window', async t => {
+  cardStub(t);
+  const { kit, press, enter, map } = visit('silla');
+  const gate = createMessages({ store: { getItem: () => 'min' } });
+  const received = [];
+  // Like the discovery toast, kit.say has no priority of its own.
+  const show = (s, priority) => { if (gate.gate(s, priority)) received.push(s); };
+  kit.say = s => show(s);
+  kit.G.toast = show;
+  const phone = map.dest = map.phoneGoal = { x: 30, z: 50 };
+  const done = t.mock.method(kit, 'done');
+  let frames = 0;
+  let tour = enter();
+  await press(tour, tour.stops[0], () => {
+    for (; frames < 60 && kit.G.st.seat; frames++) kit.G.st.seat(1/60);
+    assert.equal(received.length, 0);
+  }, 2.92);
+  assert.ok(frames > 48);
+  assert.equal(received.length, 1);
+  assert.match(received[0], /동궁과 월지.*600 m/);
+  tour.dispose();
+  tour = enter();
+  await press(tour, tour.stops[0], undefined, 2.92);
+  assert.equal(received.length, 2);
+  assert.match(received[1], /다음 도장 동궁과 월지.*600 m/);
+  assert.equal(done.mock.callCount(), 1);
+  assert.equal(map.dest, phone);
+  tour.dispose();
+});
+
+test('automatic play and stale stamp actions do not force a reply', async t => {
+  cardStub(t);
+  let following = true;
+  document.querySelector = s => s.includes('npc-life-btn') && following ? {} : null;
+  const { kit, press, enter, hands } = visit('gamcheon');
+  kit.G.toast = t.mock.fn();
+  const tour = enter(), stop = tour.stops[0];
+  await press(tour, stop, () => { following = false; });
+  await press(tour, stop, () => { following = true; });
+  following = false;
+  const passive = tour.press(stop);
+  for (let i = 0; i < 240 && kit.G.st.seat; i++) kit.G.st.seat(1/60);
+  await passive;
+  await press(tour, stop, () => hands.stop());
+  await press(tour, stop, () => interruptVisitors(kit.G.st));
+  kit.G.npc = { life: { n: { uuid: 'A' } } };
+  await press(tour, stop, () => { kit.G.npc.life.n = { uuid: 'B' }; });
+  tour.step();
+  assert.equal(kit.G.toast.mock.callCount(), 0);
+  tour.dispose();
 });
