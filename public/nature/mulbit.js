@@ -29,7 +29,7 @@ export function running(m, day, hour) { const h = floor(hour); return filled(m, 
 export const onStage = (m, day, hour) => m >= 4 && m <= 10 && m !== 7 && m !== 8 && (day === 5 || day === 6) && hour >= 19 && hour < 21;
 export const STAGE = { x: -4411.5, z: 3792.4, n: [-.196, .9806], y: 4.3 };
 export const SWING = { x: STAGE.x + STAGE.n[0] * 42 + .9806 * 2, z: STAGE.z + STAGE.n[1] * 42 + .196 * 2, yaw: atan2(-STAGE.n[0], -STAGE.n[1]), r: 1.55, pad: 5.2 }; // looks at the stage
-export const BUSK = { s: 109.5, v: -28.3 }, BOARDS = [[-1.2, 15], [123, -8]]; // where a street musician stands on the deck, facing the basin; the two boards with the hours
+export const BUSK = { s: 109.5, v: -28.3 }, BOARDS = [[-.18, 15], [123, -8]]; // where a street musician stands on the deck, facing the basin; the two boards with the hours
 const CANAL = [[-4186.4, 4011.5], [-4206.4, 3994.5], [-4218.4, 3983.5], [-4230.4, 3974.5], [-4244.4, 3964.5]];
 
 const GREY = [.5, .5, .48], DARK = [.36, .365, .36], WET = [.24, .28, .29], PALE = [.7, .69, .65], CREAM = [.77, .76, .72], JOINT = [.3, .3, .29], WOOD = [.45, .34, .25], GAP = [.2, .16, .13], BRICK = [.36, .2, .16], ZINC = [.6, .6, .57], WHITE = [.84, .86, .85], RIB = [.74, .83, .8], IRON = [.17, .19, .21], OAK = [.66, .33, .16], KEY = [.82, .82, .79], EBONY = [.09, .09, .1], LAMP = [.75, .9, 1];
@@ -70,12 +70,61 @@ export function* build(site, env, out) {
   const right = (S, v, s0, s1, l0, l1, h0, h1, c) => S.quad(p(s0, l0, v), p(s1, l1, v), p(s1, h1, v), p(s0, h0, v), c), left = (S, v, s0, s1, l0, l1, h0, h1, c) => S.quad(p(s1, l1, v), p(s0, l0, v), p(s0, h0, v), p(s1, h1, v), c);
   // Project the tread onto the normal of its skew edge. Rounding down to .464 left slits
   // all the way to bare ground at the water stairs. Carry 3 mm across each seam.
-  const across = (s0, s1, v0, v1, y) => { const [x, z] = at((s0 + s1) / 2, v0), L = (v1 - v0) * hypot(1, SKEW), n = max(1, Math.ceil(L / 6)); out.path(x, z, y, atan2(-(DIR[1] * SKEW + DIR[0]), DIR[0] * SKEW - DIR[1]), Array.from({ length: n + 1 }, (_, i) => [L * i / n, 0]), (s1 - s0) / (2 * hypot(1, SKEW)) + .003); };
-  const along = (s0, s1, v0, v1, y0, y1 = y0) => { const [x, z] = at(s0, (v0 + v1) / 2), L = s1 - s0, n = max(1, Math.ceil(L / 6)); out.path(x, z, 0, YAW, Array.from({ length: n + 1 }, (_, i) => [L * i / n, y0 + (y1 - y0) * i / n]), (v1 - v0) / 2 + .003); };
+  const across = (s0, s1, v0, v1, y, farY = y) => {
+    const [x, z] = at((s0 + s1) / 2, v0), w = hypot(1, SKEW), L = (v1 - v0) * w, n = max(1, Math.ceil(L / 6));
+    const row = Array.from({ length: n + 1 }, (_, i) => [L * i / n, (farY - y) * i / n]);
+    out.path(x, z, y, atan2(-(DIR[1] * SKEW + DIR[0]), DIR[0] * SKEW - DIR[1]), row, (s1 - s0) / (2 * w) + .003, 0, SKEW);
+  };
+  const along = (s0, s1, v0, v1, y0, y1 = y0) => { const [x, z] = at(s0, (v0 + v1) / 2), L = s1 - s0, n = max(1, Math.ceil(L / 6)); out.path(x, z, 0, YAW, Array.from({ length: n + 1 }, (_, i) => [L * i / n, y0 + (y1 - y0) * i / n]), (v1 - v0) / 2 + .003, 0, -SKEW); };
   const stars = (s0, s1, v0, v1, n, y) => { N.mark(0, .75); for (let i = 0; i < n; i++) { const s = s0 + (s1 - s0) * hash(i, s0, 3), v = v0 + (v1 - v0) * hash(i, s0, 4), q = .05 + .04 * hash(i, s0, 5); top(N, s - q, s + q, v - q, v + q, y, y, LAMP); } N.mark(); };
 
   const board = ([s, v]) => { const [x, z] = at(s, v), u = s + SKEW * v, nx = DIR[1], nz = -DIR[0]; F.box(u, RIM, v, 1, 1.5, .1, IRON); N.box(u, RIM + .55, v - .056, .88, .84, .02, [.16, .36, .44]); out.text('물빛광장', x + nx * .075, z + nz * .075, nx, nz, .38, RIM + 1.1, .17, [.95, .97, .95]); out.text('분수 운영 시간', x + nx * .075, z + nz * .075, nx, nz, .36, RIM + .82, .1, [.95, .97, .95]); for (const e of [-.35, 0, .35]) out.solid(x + DIR[0] * e, z + DIR[1] * e, .14, RIM + 1.5); };
-  if (kind === 'steps') { // the wide steps between the levee and the cycle path, and the narrower flight up to the road
+  // At the metre grid the two parallel paths are on the upper bank.
+  // The landing heights are fitted estimates. Each tread follows the
+  // cross slope at the top and joins the same level rim at the bottom.
+  const raised = () => H(...at(-6, 0)) > BASE + 1;
+  if (kind === 'steps' && raised()) {
+    const edge = [-20.5, -11.5, 19.5], cap = [9.36, 9.38, 11.6];
+    const ledge = i => i ? -3.8 + (i - 1) * (3.8 - .36) / 14 : -5.5;
+    for (let i = 0; i < 15; i++) {
+      const s = ledge(i), e = ledge(i + 1);
+      const height = (j, k) => RIM + (cap[j] - RIM) * (15 - k) / 15;
+      for (let j = 0; j < 2; j++) {
+        const a = edge[j], b = edge[j + 1], l = height(j, i), r = height(j + 1, i);
+        F.quad(p(s, r, b), p(e, r, b), p(e, l, a), p(s, l, a), tint(GREY, h(i, j)));
+        F.quad(p(e, height(j + 1, i + 1), b), p(e, height(j, i + 1), a), p(e, l, a), p(e, r, b), DARK);
+        // Keep the long landing as accurate as one short tread when
+        // projecting a cross slope onto the normal of its skew edge.
+        const spans = i ? 1 : 7;
+        for (let k = 0; k < spans; k++) across(s + (e - s) * k / spans, s + (e - s) * (k + 1) / spans, a, b, l, r);
+        if (!(i & 1)) N.quad(p(e - .08, r + .006, b), p(e - .025, r + .006, b), p(e - .025, l + .006, a), p(e - .08, l + .006, a), PALE);
+      }
+      const l = height(0, i), r = height(2, i);
+      left(F, edge[0], s, e, BASE - .2, BASE - .2, l, l, DARK);
+      right(F, edge[2], s, e, BASE - .2, BASE - .2, r, r, DARK);
+      yield;
+    }
+    for (let j = 0; j < 2; j++)
+      F.quad(p(-5.5, BASE, edge[j]), p(-5.5, BASE, edge[j + 1]), p(-5.5, cap[j + 1], edge[j + 1]), p(-5.5, cap[j], edge[j]), DARK);
+    // The upper approach is a 2.6 m path. Keep it open from the
+    // intersection and follow its gradient with two lines of handrail.
+    for (const side of [-1, 1]) {
+      let prev;
+      for (let i = 0; i <= 5; i++) {
+        const s = -18 - i * 4.8, v = 16.1 - .24 * (s + 27.1) + side * 1.56;
+        const y = H(...at(s, v)), foot = p(s, y - .18, v), rail = p(s, y + .98, v);
+        N.bar(foot, rail, .032, .032, 4, ZINC);
+        if (prev) {
+          N.bar(prev.rail, rail, .028, .028, env.low ? 4 : 5, ZINC);
+          F.bar(prev.low, p(s, y + .09, v), .055, .055, 4, DARK);
+        }
+        prev = { rail, low: p(s, y + .09, v) };
+      }
+      yield;
+    }
+    return;
+  }
+  if (kind === 'steps') { // older, level ground between the steps and the basin
     for (let i = 0; i < 8; i++) {
       const s = -12 - i * 1.05, y = BASE + .34 + i * .3, c = tint(GREY, .86 + .07 * (i & 1)); river(F, s, -20.5, 19.5, y - .5, y, tint(DARK, 1.05));
       for (let v = -20.5; v < 19; v += 10) top(F, s - 1.05 - (i === 7 ? 1.6 : 0), s, v, v + 10, y, y, tint(c, h(s, v))); across(s - 1.05 - (i === 7 ? 1.6 : 0), s, -20.5, 19.5, y);
@@ -178,16 +227,14 @@ export function* build(site, env, out) {
       if (b === UP.s1) { yield* shade(out, compact, 84.5, 4, 5); yield* shade(out, compact, 112.2, 2, 4.3); }
       else yield* shade(out, compact, a + 2.3, 7, 5.2);
     }
-    yield; if (!a || b === 122) { const s = a ? 122 : -2.4, e = a ? 124 : 0; top(F, s, e, v0 - 9.5, v1 + 1, RIM, RIM, PALE); river(F, e, a ? v0 - 9.5 : v0, a ? v1 + 1 : v1, (a ? BASE : FL) - .3, RIM, tint(PALE, .7)); land(F, s, a ? v0 : v0 - 9.5, a ? v1 : v1 + 1, (a ? FL : BASE) - .3, RIM, tint(PALE, .7)); across(s, e, v0 - 9.5, v1 + 1, RIM); for (let v = -28; v < 20; v += 3) top(N, s, e, v - .015, v + .015, RIM + .005, RIM + .005, JOINT); board(BOARDS[a ? 1 : 0]); }
+    yield; if (!a || b === 122) { const s = a ? 122 : raised() ? -.36 : -2.4, e = a ? 124 : 0; top(F, s, e, v0 - 9.5, v1 + 1, RIM, RIM, PALE); river(F, e, a ? v0 - 9.5 : v0, a ? v1 + 1 : v1, (a ? BASE : FL) - .3, RIM, tint(PALE, .7)); land(F, s, a ? v0 : v0 - 9.5, a ? v1 : v1 + 1, (a ? FL : BASE) - .3, RIM, tint(PALE, .7)); across(s, e, v0 - 9.5, v1 + 1, RIM); for (let v = -28; v < 20; v += 3) top(N, s, e, v - .015, v + .015, RIM + .005, RIM + .005, JOINT); board(BOARDS[a ? 1 : 0]); }
     return;
   }
 
   // ---- the second basin and the stairs over which the water runs to the river
   const { v0, v1 } = LOW; for (let s = LOW.s0; s < LOW.s1 - .1; s += 5) for (let v = v0; v < v1; v += 5.625) top(F, s, s + 5, v, v + 5.625, FL, FL, tint(wet ? WET : GREY, h(s, v)));
-  // Trim the square-ended strips so they cannot cover the first riser. Cap both oblique ends.
-  const skew = 5.625 * SKEW;
-  for (let v = v0; v < v1; v += 5.625) along(LOW.s0 + skew / 2, LOW.s1 - skew / 2, v, v + 5.625, FL);
-  for (const s of [LOW.s0, LOW.s1 - skew]) across(s, s + skew, v0, v1, FL);
+  // Slanted ends let the entire strip stop at the first riser.
+  for (let v = v0; v < v1; v += 5.625) along(LOW.s0, LOW.s1, v, v + 5.625, FL);
   stars(131, 149, v0 + 1, v1 - 1, 30, FL + .012); yield;
   top(F, 128, 130, v0 - 1, v1 + 1, RIM, RIM, PALE); land(F, 128, v0 - 1, v1 + 1, BASE - .3, RIM, tint(PALE, .7)); river(F, 130, v0, v1, FL - .1, RIM, tint(PALE, .7)); across(128, 130, v0 - 1, v1 + 1, RIM);
   const stone = tint(PALE, .965), first = RIM - FALL.drop;

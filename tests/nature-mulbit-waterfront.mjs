@@ -1,23 +1,25 @@
 // Run: node tests/nature-mulbit-waterfront.mjs
 // The deck, three short flights on the Mapo bank and the 13 river treads use the same pool and moving floor registry as the park.
 import assert from 'node:assert/strict';
+import { heightAt } from '../scripts/bake-props.mjs';
 import * as THREE from '../src/three-ns.js';
 import { createSolids } from '../public/traffic-ext/moving-solids.js';
 import { strip } from '../public/nature/index.js';
 import { sculpt, naturePool, CAP, LOW } from '../public/nature/kit.js';
-import { at, local, load, sites, build, BASE, RIM, FL, BUSK, FALL } from '../public/nature/mulbit.js';
+import { at, local, load, sites, build, level, BASE, RIM, FL, BUSK, FALL } from '../public/nature/mulbit.js';
 
 const data = await load();
 assert.equal(sites(data, 0, 0, 400).length, 0);
+assert.ok(level(heightAt), 'metre grid must actually enable the plaza');
 const scene = new THREE.Scene(), pool = naturePool(THREE, scene);
-for (const [wet, sun, low] of [[0, 0, false], [1, 1, false], [0, 1, false], [0, 0, true], [1, 1, true]]) {
-  const env = { H: () => BASE, low };
+for (const [wet, sun, low, real] of [[0, 0, false], [1, 1, false], [0, 1, false], [0, 0, true], [1, 1, true], [0, 0, false, true], [1, 1, true, true], [1, 1, false, true]]) {
+  const env = { H: real ? heightAt : () => BASE, low };
   const reg = createSolids(), ways = [], solids = [], draw = [];
   const floor = (s, v) => reg.top(...at(s, v), 100);
   const check = (s, v, y) => assert.ok(Math.abs(floor(s, v) - y) < .001, `floor (${s},${v}) wanted ${y}, got ${floor(s, v)}`);
-  const path = (x, z, y, yaw, P, hw, rail) => {
+  const path = (x, z, y, yaw, P, hw, rail, skew) => {
     const dx = Math.cos(yaw), dz = -Math.sin(yaw);
-    for (const { t, parts } of strip(P, hw, rail)) {
+    for (const { t, parts } of strip(P, hw, rail, skew)) {
       const b = reg.add(parts);
       reg.move(b, x + dx * t, y, z + dz * t, dx, dz);
       ways.push(b);
@@ -88,6 +90,40 @@ for (const [wet, sun, low] of [[0, 0, false], [1, 1, false], [0, 1, false], [0, 
       assert.ok(Number.isFinite(floor(s, v)), `seam at ${s},${v}`);
       check(s + .1, v, RIM - (i + 1) * FALL.drop - (v > FALL.v0 && v < FALL.v1 ? .16 : 0));
     }
+  }
+  if (real) {
+    // Follow both sides right down to the first basin and compare the
+    // rendered treads to the moving floor, including their sloped join.
+    const mesh = draw.find(p => p.id === 'stepsfar').g;
+    let treads = 0;
+    for (let i = 0; i < mesh.n; i += 3) {
+      const pts = [i, i + 1, i + 2].map(j => {
+        const [s, v] = local(mesh.ax + mesh.p[j * 3], mesh.az + mesh.p[j * 3 + 2]);
+        return { s, v, y: mesh.p[j * 3 + 1] };
+      });
+      if (pts.some(p => p.s < -5.51)) continue;
+      if (['s', 'v'].some(k => Math.max(...pts.map(p => p[k])) - Math.min(...pts.map(p => p[k])) < .015)) continue;
+      const mean = k => pts.reduce((sum, p) => sum + p[k] / 3, 0);
+      assert.ok(Math.abs(floor(mean('s'), mean('v')) - mean('y')) < .012, 'visible stone and walking height');
+      treads++;
+    }
+    assert.equal(treads, 15 * 4);
+    for (let v = -20.4; v < 19.5; v += .4) {
+      let y = heightAt(...at(-5.5, v));
+      for (let i = 0; i <= 111; i++) {
+        const s = -5.49 + i * .05, h = floor(s, v);
+        assert.ok(Math.abs(y - h) <= .271, 'missed step at ' + [s, v, y, h]);
+        if (s < -.36) assert.ok(h > heightAt(...at(s, v)) + .005, 'buried tread ' + [s, v]);
+        y = h;
+      }
+      for (const s of [-7.1, -14.4]) assert.equal(floor(s, v), -Infinity, 'leave the paths clear');
+    }
+    for (const s of [.1, 40.99, 41.01, 81.99, 82.01, 121.9]) {
+      for (const v of [-20.4, -.1, 19]) check(s, v, FL);
+      for (const v of [-29.9, -20.6]) check(s, v, RIM);
+    }
+    for (let s = -42; s <= -18; s += .2)
+      assert.equal(floor(s, 16.1 - .24 * (s + 27.1)), -Infinity, 'open upper approach');
   }
   for (const b of ways) reg.remove(b);
   assert.equal(floor(25.4, 26.45), -Infinity);
