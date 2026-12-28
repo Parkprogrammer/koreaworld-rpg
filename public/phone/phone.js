@@ -303,6 +303,23 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     dockLoad?.controller.abort();
     dockLoad = dockPins = null;
   }
+  async function bikeTrips() {
+    const task = dockLoad;
+    if (!task?.lookup || task.opening) return;
+    task.opening = true;
+    refresh();
+    try {
+      await task.lookup.openTrips({
+        position: P, goal: nav && navPoint(), signal: task.controller.signal,
+        mark: p => { if (task === dockLoad && cur === 'bike' && open) setNav(p); },
+      });
+    } catch {
+      if (task === dockLoad) toast(T.noData);
+    } finally {
+      task.opening = false;
+      if (task === dockLoad) refresh();
+    }
+  }
   function regionalStations() {
     if (dockLoad) return dockLoad.lookup;
     const controller = new AbortController();
@@ -955,6 +972,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         sv.bike = Date.now(); save(); bikeOn(true); toast(local ? (en ? '🚲 Bike rented' : '🚲 자전거를 빌렸어요') : T.bikeGo); refresh();
       }, 'g') : m(T.rentFar));
       if (local && !ns.length) top += note(en ? 'No registered docks within 2 km.' : '2km 안에 등록된 대여소가 없어요.');
+      if (local) top += btn(dockLoad.opening ? (en ? 'Loading' : '불러오는 중') :
+        (en ? 'Bike trips and bus stops' : '자전거 나들이와 버스 정류장'), bikeTrips, '', dockLoad.opening);
       return roadView() + top + ns.slice(0, 5).map(([d, s]) => row('🚲', s.name, f('bikes', { r: dir(s), n: 3 + hash(s.name + new Date().getHours()) % 12 }), dist(d), () => setNav(s), 'data-pl data-ko')).join('') + note(info);
     }],
     suit: [() => ''], // no page of its own: go() puts the suit on

@@ -11,6 +11,7 @@ import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
 import { townshipHubs } from '../public/journey/township-index.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
+import { pages as dockPages } from '../public/phone/dock-pages.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { createArchPool } from '../src/arch-instancing.js';
@@ -434,6 +435,12 @@ for (const [province,, url] of sportsRegions) {
   buildConsumers[name] = ['public/journey/trails/sports/catalog.js'];
 }
 // The optional library directory loads one file for the selected district.
+for (const [id,url] of dockPages.entries()) {
+  const name = 'dock-trips/'+id+'.json';
+  assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
+  assert.equal(json(name).v,1);
+  buildConsumers[name] = ['public/phone/dock-pages.js'];
+}
 for (const [area,id,url] of libraryDistricts) {
   assert.ok(Number.isSafeInteger(id) && id>0);
   const name = 'library-buses/'+id+'.json';
