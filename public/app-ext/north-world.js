@@ -78,6 +78,11 @@ export const manpoHomes={x:-69107.6,z:-393166.3,angle:150.2,y:196.5,
 
 // Centre of the three rows of low houses east of Jangchonwon.
 export const kitchenGardens={x:-100164,z:-157604};
+// Musu faces a road on the Sinuiju mainland. The riverfront shops and
+// greenhouses occupy different parts of Wihwa Island.
+export const musuStore={x:-228529,z:-280822.545,y:7,angle:-47.42331};
+export const hadanQuay={x:-227047.39,z:-284044.15,y:5.3,angle:105};
+export const wihwaFarm={x:-225751.331,z:-284482.43,y:5,angle:-1.91};
 // Crossroads of the orchard access lanes southeast of the reservoir.
 export const chongbongWalk={x:118470.530,z:-469667.173,angle:9.2,y:1355,lat:41.7996,
   clear:[[0,-9.4,187,5.8],[0,9.4,187,5.8]]};
@@ -1152,6 +1157,9 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     rajinLanding: [42.19929712, 130.310624805, 318.8309, -0.012],
     majon: [39.829297706, 127.681713216, 296.370347, -0.153],
     bipaPier: [42.301702275, 130.394202967, 100.4749, -0.027],
+    musuStore: [40.097586969, 124.388224918, 255.009394, -0.143],
+    hadanQuay: [40.12660157, 124.404510987, 89.346751, -0.251],
+    wihwaFarm: [40.130152295, 124.419823307, 112.065398, 0.033],
     chongbong: [41.799690387, 128.319593499, 99.2, -0.201],
     ryonphoVillage: [39.801930904, 127.530554985, 128.519, -.094],
     songhak: [42.388055734, 129.509577848, 31.4667, 0.046],
@@ -1204,6 +1212,9 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '라진 바닷가 부두' ? 'rajinLanding'
       : name === '함흥 마전해수욕장' ? 'majon'
       : name === '비파 유람선 선착장' ? 'bipaPier'
+      : name === '신의주 무수식료상점' ? 'musuStore'
+      : name === '신의주 위화도 하단동 상가' ? 'hadanQuay'
+      : name === '신의주 위화도 온실농장' ? 'wihwaFarm'
       : name === '삼지연 청봉거리' ? 'chongbong'
       : name === '련포 농장마을' ? 'ryonphoVillage'
       : name === '송학리 농촌마을' ? 'songhak'
@@ -1434,6 +1445,9 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const jetty=streetDisplays([bipaPier],'north-bipa-pier.js',334);
   const lattice=streetDisplays([songhak],'north-songhak-walls.js',454);
   const smallPlots=streetDisplays([ryonphoGardens],'north-ryonpho-gardens.js',254);
+  const porters=streetDisplays([musuStore],'north-musu.js',185);
+  const arcade=streetDisplays([hadanQuay],'north-hadan.js',355);
+  const wihwa=streetDisplays([wihwaFarm],'north-wihwa.js',670);
   const birches=streetDisplays([chongbongWalk],'north-chongbong.js',297);
   const pergola=streetDisplays([jungphyongGreen],'north-jungphyong-green.js',245);
   const harvest=streetDisplays([migok],'north-migok.js',382);
@@ -1442,6 +1456,13 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const fields=streetDisplays([chimchon],'north-furrows.js',306);
   const gates=streetDisplays([chimchon],'north-chimchon.js',355);
   const pens=streetDisplays([stockyard],'north-yard.js',186);
+  const folk=districts.get('KP sariwon');
+  // Match the frame of the three shops, off to one side of the entrance.
+  const counters=streetDisplays(folk?.sites.filter(p=>p.key==='folkstreet').map(p=>{
+    const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    return {x:p.x+43.28*c-57.85*s,z:p.z+43.28*s+57.85*c,
+      y:p.y+.879,angle:p.angle+180-.193*180/Math.PI};
+  })||[],'north-sariwon-street.js',162);
   const hotel=districts.get('KP folk');
   const guideBoard=streetDisplays(hotel?.sites.filter(p=>p.key==='folkhotel')||[],'north-hotel-guide.js',108);
   const guide=streetDisplays(museumPlan,'north-koryo-map.js',194);
@@ -1708,6 +1729,12 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(fences)work.push(fences);
     const lowWalls=smallPlots.refresh(x,z,collider);
     if(lowWalls)work.push(lowWalls);
+    const shopFront=porters.refresh(x,z,collider);
+    if(shopFront)work.push(shopFront);
+    const riverStreet=arcade.refresh(x,z,collider);
+    if(riverStreet)work.push(riverStreet);
+    const glasshouses=wihwa.refresh(x,z,collider);
+    if(glasshouses)work.push(glasshouses);
     const streetLights=birches.refresh(x,z,collider);
     if(streetLights)work.push(streetLights);
     const green=pergola.refresh(x,z,collider);
@@ -1724,6 +1751,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(level)work.push(level);
     const animals=pens.refresh(x,z,collider);
     if(animals)work.push(animals);
+    const row=counters.refresh(x,z,collider);
+    if(row)work.push(row);
     const drawing=guideBoard.refresh(x,z,collider);
     if(drawing)work.push(drawing);
     const plan=guide.refresh(x,z,collider);
@@ -1878,6 +1907,9 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       jetty.release();
       lattice.release();
       smallPlots.release();
+      porters.release();
+      arcade.release();
+      wihwa.release();
       birches.release();
       pergola.release();
       harvest.release();
@@ -1886,6 +1918,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       fields.release();
       gates.release();
       pens.release();
+      counters.release();
       guideBoard.release();
       guide.release();
       handcarts.release();
@@ -1997,11 +2030,15 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       posang.current?.watch(treeSeason,light,pos);
       manpo.current?.watch(treeSeason);
       smallPlots.current?.watch(treeSeason);
+      porters.current?.watch(treeSeason,light,pos);
+      arcade.current?.watch(treeSeason,light,pos);
+      wihwa.current?.watch(treeSeason,light,pos);
       birches.current?.watch(treeSeason,light);
       harvest.current?.watch();
       orchard.current?.watch(treeSeason);
       applePicker.current?.watch(orchard.current?.ripe?light:0,pos);
       fields.current?.watch(treeSeason);
+      counters.current?.watch(folk?.city&&folk.detail.get((meta.detailPlanes||meta.detail)?.folkstreet)?.data,light,pos);
       guideBoard.current?.watch(hotel?.city&&hotel.detail.get((meta.detailPlanes||meta.detail)?.folkhotel)?.data);
       shelters?.watch(pos,light);
       if(seating && !seating.bound)seating.bind(globalThis.__game?.interact);
