@@ -9,11 +9,12 @@ import * as town from '../../public/countryside/town/index.js';
 
 const json = key => JSON.parse(readFileSync('public/data/' + key));
 const env = { day:32, hour:12, weekday:3, json, free:isFree };
+const session = {};
 const places = await town.load(env);
 
 async function check(x, z) {
   const x0 = Math.floor(x/10)*10-40, z0 = Math.floor(z/10)*10-40;
-  const height = await offlineGround(x0, z0, 10, 10);
+  const height = await offlineGround(x0, z0, 10, 10, session);
   env.H = (x,z) => {
     const i = (x-x0)/10, j = (z-z0)/10, a = Math.floor(i), b = Math.floor(j);
     const u = i-a, v = j-b, k = b*10+a;
