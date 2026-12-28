@@ -883,6 +883,8 @@ const owners = [
   [/^(?:index\.html|src\/(?:main|startup|seoul-boot)\.js)/, ['startup']],
   [/^(?:src\/(?:ui|npc)\/.*\.css|src\/mobile-touch\.css|public\/(?:npc\/npc-ui|ui\/menu)\.js)/, ['citizen-drawer']],
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
+  [/^(?:public\/(?:journey\/museum-directory|data\/museum-local\/)|scripts\/journey\/museum-|data\/places\/portal-leisure\.json$)/,
+    ['museum-directory']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
   [/^public\/(?:journey\/(?:regional\/|islands\/network\.js|rural\/places\.js)|data\/trails\/catalog\.json)/, ['regional-outings']],
