@@ -1,3 +1,4 @@
+import { viewRuns } from '../lib/view-runs.js';
 import { instanceView, watchPark } from './park-view.js';
 
 // 한강 호안: 물가를 따라 놓인 경사 블록, 계단, 자연형 둑과 물억새 (Vite 번들 밖 모듈, public/hanriver/han-water.js가 불러 같이 갱신한다)
@@ -282,9 +283,10 @@ export function createHanBanks({ THREE, scene, assetUrl }) {
       if (!has(r.x[i], r.z[i]) || !has(r.x[i + 1], r.z[i + 1]) || !has(r.x[i] + r.nx[i] * 12, r.z[i] + r.nz[i] * 12)) { missing++; continue; }
       const l = spans.at(-1); if (l && l.ri === ri && l.to === i && l.kind === r.kind[i]) l.to = i + 1; else spans.push({ ri, from: i, to: i + 1, kind: r.kind[i] });
     }
+    const cuts = [], box = new THREE.Box3();
     const pos = [], nor = [], uv = [], bank = [], idx = [], plants = [[], []]; let stations = 0;
     for (const { ri, from, to, kind } of spans) {
-      const r = runs[ri], st = []; let prev = null;
+      const r = runs[ri], st = []; let prev = null, first = idx.length, edge = pos.length;
       for (let s = from * 2; s <= to * 2; s++) {
         const i = min(s >> 1, r.n - 2), t = s / 2 - i, L = a => a[i] + (a[i + 1] - a[i]) * t;
         const x = L(r.x), z = L(r.z), l = hypot(L(r.nx), L(r.nz)) || 1, nx = L(r.nx) / l, nz = L(r.nz) / l, memo = new Map();
@@ -309,6 +311,15 @@ export function createHanBanks({ THREE, scene, assetUrl }) {
         }
         const now = [base, pos.length / 3 - base];
         if (prev) for (let k = 0; k < now[1]; k += 2) { const a = prev[0] + k, b = now[0] + k; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+        // Keep a 40 m stretch together. Adjacent stretches share their end
+        // section, including the foot under water and the skirt at the lawn.
+        if (q && (!(q & 15) || q === st.length - 1)) {
+          box.makeEmpty();
+          for (let j = edge; j < pos.length; j += 3) box.expandByPoint(V.fromArray(pos, j));
+          cuts.push(box.min.x, box.min.y, box.min.z, first, box.max.x, box.max.y, box.max.z, idx.length - first);
+          first = idx.length;
+          edge = base * 3;
+        }
         prev = now; stations++;
         if (kind === 2 && !(s & 1) && s < to * 2) for (const [type, d, along, turn, size] of plantsAt(ri, i, room)) {
           const X = x + nx * d - nz * along, Z = z + nz * d + nx * along, D = hypot(X - px, Z - pz); // along the bank: tangent = (-nz, nx)
@@ -340,6 +351,12 @@ export function createHanBanks({ THREE, scene, assetUrl }) {
     strip.geometry = g; strip.visible = idx.length > 0;
     staging = null;
     retireStrip(previous);
+    // Retiring the old geometry restores the hooks on this same mesh.
+    const renderer = G()?.renderer;
+    if (cuts.length && !renderer?.isWebGPURenderer) {
+      const multi = !!(renderer?.isWebGLRenderer && renderer.extensions?.has?.('WEBGL_multi_draw'));
+      viewRuns(THREE, strip, new Float32Array(cuts), multi);
+    }
     stats.triangles = idx.length / 3; stats.stations = stations; stats.builds++;
     if (!soil) scene.traverse(o => { if (!soil && o.isMesh && o.material?.userData?.ro === 1 && o.material.customProgramCacheKey?.().includes('seoul-natural-terrain')) soil = o.material; }); retry = missing ? 2 : 0;
   }
