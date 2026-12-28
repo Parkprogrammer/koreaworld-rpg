@@ -45,7 +45,7 @@ export function runsRound(ring, { size, room, around, twins, why }) {
     const reason = (x, z) => {
       if (size > OPEN && room.free(x, z) > SIGHT) return 'open land';
       if (shut.has(x, z)) return 'shut off already';
-      if (!inside(x, z, whole)) return 'outside';
+      if (!room.within(x, z) && !inside(x, z, whole)) return 'outside';
       return why(x, z);
     };
     const found = runsOf({ points: [...inner, inner[0]] }, around, { why: reason, twins, lost }).map(r => r.points).filter(P => lengthOf(P) > 4);

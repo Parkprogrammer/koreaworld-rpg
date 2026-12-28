@@ -2,10 +2,9 @@
 // and halls of steel: frames, then roof, then walls.
 // ESTIMATED: storeys of 3.9 m, columns about 8 m apart, how far the sheets have come, colours.
 import { hash, mix, tint } from '../../nature/kit.js';
-import { STOREY } from './rules.js';
+import { RAIL, STOREY } from './rules.js';
 import { CONCRETE, FRESH, ORANGE, PLY, RED, RUST, STEEL, YELLOW, both, block, handrail, seat, stand } from './parts.js';
 import { SHEETS, nets, sheets } from './wrap.js';
-import { RAIL } from './rules.js';
 
 const BAY = 8;
 const GLASS = [.27, .34, .38];
