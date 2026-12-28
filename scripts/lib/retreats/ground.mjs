@@ -36,8 +36,8 @@ const nearestOn = ({ ax, az, bx, bz }, x, z) => {
   return [ax + dx * t, az + dz * t];
 };
 
-/** The place (x, z) and what is already taken there */
-export function createGround(x, z, { keep = [] } = {}) {
+/** The place (x, z) and what is already taken there. sizeOf: free radius of a role */
+export function createGround(x, z, { keep = [], sizeOf = radius } = {}) {
   const taken = [...keep];
   const wet = (px, pz, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => WATER.has(lcAt(px + a, pz + b)));
   const open = (px, pz, r) => taken.every(t => Math.hypot(t.x - px, t.z - pz) > t.r + r + .5);
@@ -60,14 +60,14 @@ export function createGround(x, z, { keep = [] } = {}) {
       const [road] = ground.roads(px, pz, r);
       return road ? Math.atan2(road.x - px, road.z - pz) : null;
     },
-    take(role, px, pz, yaw, r = radius(role)) {
+    take(role, px, pz, yaw, r = sizeOf(role)) {
       const piece = { role, x: Math.round(px), z: Math.round(pz), yaw, r };
       taken.push(piece);
       return piece;
     },
     /** Up to `count` spots from (cx, cz) outwards for which want(x, z) holds; each looks at the nearest road */
     *spread(role, count, cx, cz, from, to, want = () => true) {
-      const r = radius(role);
+      const r = sizeOf(role);
       const step = Math.max(2, r * .7);
       let left = count;
       for (let q = from; q <= to && left > 0; q += step) {

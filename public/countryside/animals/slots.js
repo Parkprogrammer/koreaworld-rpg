@@ -1,5 +1,6 @@
 // Shares the instances of the mesh out among the animals in sight. An instance has room for 144 triangles: one near cow, two near hens or four far animals.
 import { FAR, shapes } from './shapes.js';
+import { ZOO_REACH } from '../../gardens/zoo/breeds.js';
 import { SAFARI_REACH } from './safari/places.js';
 import { isThing } from './species.js';
 
@@ -13,6 +14,7 @@ export const REACH = {
   hanwoo: [70, 260], dairy: [70, 260], horse: [70, 260], sheep: [45, 230], goat: [40, 210], dog: [32, 130], hen: [18, 80], rooster: [18, 85], cat: [16, 65],
   pipes: [0, 190], boards: [0, 220], feed: [0, 110], coop: [35, 120],
   ...SAFARI_REACH,
+  ...ZOO_REACH,
 };
 
 /**

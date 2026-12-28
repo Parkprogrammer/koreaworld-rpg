@@ -3,6 +3,7 @@
 // The sources take turns: two are asked in one look, the others answer what they said last.
 import { atBanks } from './banks.js';
 import { inFields } from './fields.js';
+import { inGardens } from '../../../gardens/live/crew.js';
 import { onHills } from './hills.js';
 import { inOrchards } from './orchards.js';
 import { onQuays } from './quays.js';
@@ -12,7 +13,7 @@ import { inYards } from './yards.js';
 const JUMP = 150; // metres: the player was carried somewhere else, so what was said before is of no use
 
 export function createCrews(env, spots) {
-  const sources = [inVillages(env), inYards(env), inFields(env), inOrchards(env), onHills(env), onQuays(env, spots), atBanks(env)];
+  const sources = [inVillages(env), inYards(env), inFields(env), inOrchards(env), onHills(env), onQuays(env, spots), atBanks(env), inGardens(env)];
   const said = sources.map(() => []);
   let turn = 0;
   let last = null;
