@@ -58,7 +58,8 @@ export async function nearby({ x, z }, signal) {
   const index = await read(new URL('../../data/korea-bus-stops.json', import.meta.url), signal);
   check(signal);
   if (!Array.isArray(index?.k)) return { stops: [], partial: true };
-  const keys = new Set(), outer = new Set(), best = [];
+  const keys = new Set(), best = [];
+  let outer;
   let partial = false;
   for (let i = 0; i < index.k.length; i += 2) {
     const gx = index.k[i], gz = index.k[i + 1];
@@ -66,9 +67,13 @@ export async function nearby({ x, z }, signal) {
       partial = true;
       continue;
     }
-    const d2 = gap(x, gx) ** 2 + gap(z, gz) ** 2;
+    const dx = gap(x, gx), dz = gap(z, gz), d2 = dx ** 2 + dz ** 2;
     if (d2 <= (RADIUS + MARGIN) ** 2) keys.add(gx + '_' + gz);
-    else if (d2 <= (EXTENDED + MARGIN) ** 2) outer.add(gx + '_' + gz);
+    else if (d2 <= (EXTENDED + MARGIN) ** 2) {
+      // Lower bound for any sign, even one displaced toward us on both axes.
+      outer ??= new Map();
+      outer.set(gx + '_' + gz, Math.max(0, dx - MARGIN) ** 2 + Math.max(0, dz - MARGIN) ** 2);
+    }
   }
   // At most four 16 km cells can intersect this disk. Process each as it
   // arrives and retain no tile, response or national list between visits.
@@ -83,8 +88,12 @@ export async function nearby({ x, z }, signal) {
   await Promise.all([...keys].map(load));
   check(signal);
   const extended = !best.length || best[0].d2 > RADIUS ** 2;
-  if (extended && outer.size) {
-    await Promise.all([...outer].map(load));
+  if (extended && outer) {
+    // A tie can still displace the last sign through the geographic tie break.
+    if (best.length === LIMIT) {
+      for (const [key, min2] of outer) if (min2 > best[LIMIT - 1].d2) outer.delete(key);
+    }
+    await Promise.all([...outer.keys()].map(load));
     check(signal);
   }
   const visible = extended ? best : best.filter(sign => sign.d2 <= RADIUS ** 2);
