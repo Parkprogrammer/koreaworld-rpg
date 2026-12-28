@@ -67020,23 +67020,23 @@
     {
       "path": "models/heroes/terminal-daejeon.glb",
       "watermarkId": "models/heroes/terminal-daejeon.glb",
-      "sha256": "940fd14060f394e037093a464b31ebc8591804691d674dd353d695e7f8910c7f",
-      "bytes": 367980,
+      "sha256": "8f0f963063d4d957737d0b717c4a862b2b971b7271343e4ea9ca32f2c4a483cb",
+      "bytes": 448092,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1025,
-      "matchedBits": 987,
-      "matchRate": 0.962927,
-      "zScore": 29.6418,
-      "tris": 7724,
+      "geomBits": 1808,
+      "matchedBits": 1800,
+      "matchRate": 0.995575,
+      "zScore": 42.1443,
+      "tris": 9695,
       "quantTransforms": [
         {
           "s": [
-            0.005,
-            0.005,
-            0.005
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,
