@@ -277,7 +277,10 @@ export function createHarbours({ THREE, scene, boats }) {
       const crossed = R.stage === 'out' && pastCut;
       const missed = R.stage === 'in' && later && (q.n > R.n + 1 ||
         q.stage !== 'quay' || q.left <= IN || !goes(R.P.l, q));
-      if ((crossed || missed || hypot(b.x - a.x, b.z - a.z) > 15) && hypot(S0.pos.x - a.x, S0.pos.z - a.z) < R.P.K.hl + 37) {
+      // Proximity also includes swimmers and neighbouring decks. Only recover
+      // a passenger on the last known deck. Someone already on the new deck
+      // is handled by the regular scan below.
+      if ((crossed || missed || hypot(b.x - a.x, b.z - a.z) > 15) && aboard(S0, a, R.P.K)) {
         if (crossed) { cut(R.P, a, later); return; }
         if (missed) { landHere(R.P); return; }
         const s = sin(b.yaw), c = cos(b.yaw); S0.pos.set(b.x + R.at[2] * s + R.at[0] * c, R.at[1], b.z + R.at[2] * c - R.at[0] * s); S0.vy = 0; S0.yaw += b.yaw - a.yaw; S0.camYaw += b.yaw - a.yaw;
@@ -317,13 +320,14 @@ export function createHarbours({ THREE, scene, boats }) {
   let asked = false;
   const near = (x, z, out) => {
     if (!ride || jump) return;
-    const current = ride, P = current.P, st = now(P.l);
+    const current = ride, P = current.P, st = now(P.l), owner = G()?.st;
     if (st.stage === 'quay') return;
     const to = st.stage === 'out' ? other(P) : P;
     out.push({ kind: 'deck', x, z, d: 3, r: 4, low: 1, icon: '⏩', label: tr('{to}에 바로 도착하기', { to: nm(to) }), run: async () => {
       // A prompt can outlive a sailing or be tapped twice during the fade.
       const q = now(P.l);
       if (ride !== current || jump || q.stage !== st.stage || q.n !== st.n) return false;
+      if (!owner?.pos || G()?.st !== owner || !aboard(owner, current.pose, P.K)) return false;
       if (st.stage === 'out') cut(P, poseAt(P.l, P.e, q), true);
       else landHere(P);
       return true;
