@@ -1,3 +1,4 @@
+import { englishSite } from '../../heritage-directory-core.js';
 import { kinds } from './packs.js';
 import { atStop, metres, heading } from './ranking.js';
 import { direction, displayKm } from '../wayfinding.js';
@@ -9,7 +10,7 @@ const dates = {
   info:'2021-10-26 ~ 2026-11-26'
 };
 
-export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows,culture}) {
+export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows,byStop,culture}) {
   const {en,t,el,body,action,note,d} = ui;
   if (signal.aborted || !d.open) return;
   const labels = culture?.labels ?? {
@@ -17,15 +18,16 @@ export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows,cult
     library:t('도서관','Library'),info:t('관광안내소','Tourist information')
   };
   const title = text=>el('strong',text,'display:block;margin:12px 0;overflow-wrap:anywhere',body);
+  const facility = value => en ? englishSite(value, globalThis.__i18n) : value;
   const name = i=>route.stops[i][en?1:0];
   const distance = metres=>displayKm(metres/1000).replace(' ','\u00a0');
   const selectStyle = 'display:block;width:100%;min-height:44px;border-radius:10px;'+
     'padding:8px;border:0;color:#f2fcfa;background:#21464b;font:inherit;margin:8px 0';
-  // The selector has a single route and three fixed stops. Only cache
+  // The selector has a single route with fixed stops. Only cache
   // visited positions and discard them with the current facility view.
   const lists = [];
   function groups(i) {
-    return culture ? culture.groups[i] : (lists[i] ??= atStop(rows,route.stops[i]));
+    return culture ? culture.groups[i] : (lists[i] ??= atStop(byStop?.[i] ?? rows,route.stops[i]));
   }
   function summary() {
     const best = [];
@@ -116,7 +118,7 @@ export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows,cult
       const kind = (culture?.kinds ?? kinds)[k];
       reuse('strong', labels[kind], title);
       for (const item of group) {
-        const text = item.label ??= item.row[2]+' - '+distance(metres(item.score));
+        const text = item.label ??= facility(item.row[2])+' - '+distance(metres(item.score));
         const button = reuse('button',text,action);
         button.point = item;
         button.stop = item.at ?? selected;
@@ -128,11 +130,12 @@ export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows,cult
 
   function details(item,at) {
     const [,kind,nameKO,lat,lon] = item.row;
+    const label = facility(nameKO);
     const stop = route.stops[at];
     const degrees = item.score ? heading(stop[2],stop[3],lat,lon) : 0;
     reset();
     action(culture ? t('‹ 문화 명소','‹ Cultural places') : t('‹ 시설 목록','‹ Facilities'),choices);
-    title(labels[kind]+' - '+nameKO);
+    title(labels[kind]+' - '+label);
     note((at+1)+'. '+name(at));
     const bearing = direction(Math.round(degrees/45)%8,en);
     note(t('정류장에서 ','From stop ')+bearing+'  '+distance(metres(item.score)));
@@ -143,12 +146,12 @@ export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows,cult
       'Return to your route using Show next stop in Journeys.'));
     const mark = action(culture ? t('명소 위치 표시','Mark place') : t('시설 위치 표시','Mark facility'),()=>{
       if (signal.aborted || !d.open || mark.parentNode!==body) return;
-      if (!pass.detour(lat,lon,nameKO)) {
+      if (!pass.detour(lat,lon,label)) {
         note(t('지도를 사용할 수 없어요','Map unavailable'));
         return;
       }
       d.close();
-      ctx.toast?.('→ '+nameKO);
+      ctx.toast?.('→ '+label);
     },true);
   }
   choices();
