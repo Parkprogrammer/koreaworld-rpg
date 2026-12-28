@@ -98,6 +98,7 @@ for (const { kind, name, plan, cost } of all) {
       });
     }
   }
+  if (!plan.once) assert(plan.parts.some(part => Array.from({ length: 48 }, (_, i) => (i + .5) / 48).some(f => gap(where(plan, part, T0 + span * f).p, where(plan, part, T0).p) > 1e-3 || abs(where(plan, part, T0 + span * f).q[3] - where(plan, part, T0).q[3]) > 1e-4 || where(plan, part, T0 + span * f).s !== where(plan, part, T0).s)), `${name}: nothing moves`);
   // it stays within its circle, does not jump, and comes back to rest
   const steps = 240;
   let last = null;

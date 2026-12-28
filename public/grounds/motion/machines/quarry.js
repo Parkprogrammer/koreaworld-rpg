@@ -27,7 +27,7 @@ const lumps = [0, 1, 2].map(k => S => {
 });
 
 export const belt = {
-  reach: 170, fine: 40, idle: 'work', cost: { corners: 240, parts: 24, texels: 12 },
+  reach: 170, fine: 40, idle: 'work', cost: { corners: 240, parts: 24, texels: 60 },
   mode: working, seen: shown,
   plan(site, mode, place, env) {
     const f = frame(site, env);
@@ -37,9 +37,11 @@ export const belt = {
     const long = b - a;
     const n = max(2, round(long / APART));
     const tilt = Math.atan2(yb - ya, site.long);
+    const [first, last] = [a, b].map(u => pose([u, y(u), 0], [0, 0, sin(tilt / 2), cos(tilt / 2)]));
     return planOf({
       x: site.x, y: 0, z: site.z, yaw: site.yaw, cycle: long / SPEED, reach: site.r + 2,
-      tracks: [{ path: [pose([a, y(a), 0], [0, 0, sin(tilt / 2), cos(tilt / 2)]), pose([b, y(b), 0], [0, 0, sin(tilt / 2), cos(tilt / 2)])] }],
+      // it falls out of the chute onto the belt and off its end: nothing is there at rest
+      tracks: [{ path: [gone(first), first, last, gone(last)], clock: [0, ...sample(1, 40, t => 1 + t), 3] }],
       parts: Array.from({ length: n }, (_, i) => ({
         draw: lumps[i % 3], shift: i / n, at: [0, 0, .22 * sin(i * 2.4)], // stones do not lie in a row
       })),

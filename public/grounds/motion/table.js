@@ -4,8 +4,6 @@
 //           texel, keys    3 ahead, 1 loop + 2 once, -, -
 //   clock   for each step the number a, b, c, d of a + b t + c t2 + d t3
 //   path    for each key place and stretch, then the quaternion
-import { EVER } from './plan.js';
-
 const { floor, max, min } = Math;
 export const WIDE = 256;
 export const HIGH = 128;
@@ -15,11 +13,12 @@ export const ROOM = WIDE * HIGH - PARTS * PER_PART; // texels for tracks
 export const LONG = 1000;      // seconds after which the table is written with a new second 0, so that 32 bits are enough
 
 const fract = v => v - floor(v);
-const clip = v => max(-EVER, min(EVER, v));
+const FAR = 1e8; // seconds from the zero of the table: as good as never, and small enough for 32 bits
+const clip = v => max(-FAR, min(FAR, v));
 
 /** What of a part changes with the hour: { begin, until } as seconds of the world */
 export function timesOf(plan, part, zero, begin, until) {
-  if (plan.once) return [plan.cycle, 0, clip(begin - zero), EVER];
+  if (plan.once) return [plan.cycle, 0, clip(begin - zero), FAR];
   return [plan.cycle, fract(fract(zero / plan.cycle) + part.shift), clip(begin - zero), clip(until - zero)];
 }
 

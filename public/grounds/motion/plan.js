@@ -9,7 +9,7 @@ import { slopes } from './clock.js';
 import { aroundY, on, pose } from './poses.js';
 
 const { floor, max, min } = Math;
-export const EVER = 1e8; // seconds: no beginning or no end
+export const EVER = 1e15; // seconds of the world: no beginning or no end. It lies far beyond the present, some 1.8e9
 
 /** The plan with all that is not said */
 export function planOf({ cycle, once = false, tracks, parts, ...more }) {
