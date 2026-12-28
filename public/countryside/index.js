@@ -66,6 +66,7 @@ export function countryEnv(env, get, farm) {
   }
   const more = {
     villages,
+    get countyReady() { return regions != null; },
     county: (x, z) => regions && regionAt(regions, x, z),
     get day() { calendar(); return day; },
     get year() { calendar(); return year; },
