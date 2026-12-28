@@ -758,6 +758,7 @@ const owners = [
   [/^public\/(?:grounds\/standing\/|props\/(?:apt-grounds|apt-lots|block-yards)\.js)/, ['grounds-standing-guess']],
   [/^(?:public\/grounds\/construction\/|public\/data\/grounds\/construction_|scripts\/(?:bake-grounds-construction\.mjs|lib\/(?:korea-landcover\.mjs|grounds\/(?:[\w-]+\.mjs|construction\/)))|data\/grounds\/construction)/, ['grounds-construction', 'grounds-construction-data', 'grounds-construction-bake']],
   [/^(?:public\/korea\/sg_|public\/data\/grounds\/construction_|scripts\/(?:paint-construction-ground\.mjs|lib\/grounds\/ground-paint\.mjs)|data\/grounds\/construction)/, ['grounds-construction-ground']],
+  [/^public\/(?:data\/grounds\/|grounds\/[\w-]+\/(?:format|rows|real|taken|sizes)\.js)/, ['grounds-together']],
   [/^(?:public\/grounds\/barriers\/|public\/data\/grounds\/barriers_|scripts\/(?:bake-grounds-barriers\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|barriers\/))|data\/grounds\/barrier)/, ['grounds-barriers', 'grounds-barriers-data', 'grounds-barriers-yards', 'grounds-barriers-drawn']],
   [/^public\/countryside\/village\//, ['countryside-village']],
   [/^public\/countryside\/yard\//, ['countryside-yard']],
