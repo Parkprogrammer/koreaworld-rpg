@@ -21,7 +21,7 @@ Each evidence row here starts with the itinerary ID. Each subsequent pair identi
 - [공공데이터포털 이용정책 / Portal reuse terms](https://www.data.go.kr/ugs/selectPortalPolicyView.do). 숫자 코드는 표준데이터 번호입니다. Numeric codes identify each data standard. Per-row issuer codes and dates are retained where available.
 - 공공데이터포털 [농어촌체험휴양마을 / Rural tourism villages](https://www.data.go.kr/data/15013113/standard.do) (15013113). 2026-09-08~2026-09-22 기준 자료, 이용허락범위 제한 없음. 마을별 키는 이름:위도:경도입니다.
 
-7개 도 35개 군의 두 번째 단독 코스에 농어촌체험휴양마을 69곳을 넣었습니다. 이웃 시군 코스를 제외하고 단독 코스가 하나뿐인 군은 전국 9개 도에서 38곳에서 3곳으로 줄었습니다. 직선거리가 가까워도 섬 사이를 이동해야 하는 신안군·완도군 후보는 제외했습니다. 체험 프로그램 운영 여부와 실제 이동 경로는 보장하지 않습니다.
+7개 도 35개 군의 두 번째 단독 코스에 농어촌체험휴양마을 69곳을 넣었습니다. 이웃 시군 코스를 제외하고 단독 코스가 하나뿐인 군은 9개 도 전체 기준으로 38곳에서 3곳으로 줄었습니다. 직선거리가 가까워도 섬 사이를 이동해야 하는 신안군과 완도군 후보는 제외했습니다. 체험 프로그램 운영 여부와 실제 이동 경로는 보장하지 않습니다.
 
 Village keys match name:latitude:longitude in `data/places/portal-regions.json` (groups.village). English labels are editorial. For all 35 additional routes, check each stop against the SGIS boundary snapshot in `data/places/regional-areas.json.gz`. Test the 69 new sites against the game's roads and land cover. These are geographic checkpoints, not claims of current opening or admission.
 
