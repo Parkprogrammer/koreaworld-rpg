@@ -99,4 +99,13 @@ for (const fast of [false,true]) {
   assert.equal(planTransfer(disconnected,a,b,fast,other).seconds,190);
   assert.equal(planTransfer(disconnected,{...a},b,fast,other),null);
 }
+// The first line visits C before B. Equal-cost paths still prefer B,
+// the earlier interchange in station order, in both search modes.
+const tie = {stations:[['A',1,1],['B',2,2],['C',3,3],['D',4,4]],
+  lines:[['a','a',[2,0,1],[0,100,200]],['b','b',[2,3,1],[0,100,200]]],access:90,transfer:30};
+const tied = createRailCore(tie,(a,b)=>[a,b],{});
+for (const fast of [false,true]) {
+  const [a,b,,d] = tied.stations;
+  assert.equal(planTransfer(tied,a,d,fast,tie).legs[0].to,b);
+}
 console.log('[PASS]',{eligible,distribution,added,cross,regional,faster});

@@ -19,18 +19,17 @@ export function routesFrom(rail,start,fast=false,times=RAIL_DATA) {
     (r,s,i)=>r<rides[i] || r===rides[i] && s<seconds[i];
   rides[start.i] = 0;
   seconds[start.i] = 0;
-  for (;;) {
-    // At 219 stations a linear scan keeps the working set small. No heap
-    // nodes or arrays of neighbouring stations are created during the walk.
-    let u = -1;
-    for (let i=0;i<n;i++) {
-      if (used[i] || seconds[i]===Infinity) continue;
-      if (u<0 || better(rides[i],seconds[i],u)) u=i;
-    }
-    if (u<0) break;
+  // A ride already reaches every station on its line. A single-line
+  // station can be a destination but cannot improve another ride.
+  // Keep the original station order to break ties consistently.
+  const changes = [];
+  for (let i=0;i<n;i++) if (stations[i].lines.length>1) changes.push(i);
+  let u = start.i;
+  while (u>=0) {
     used[u] = 1;
     const base = seconds[u]+(u===start.i ? times.access : times.transfer);
     for (const l of stations[u].lines) {
+      if (l===line[u]) continue;
       const from = l.st.indexOf(stations[u]);
       for (let j=0;j<l.st.length;j++) {
         const v = l.st[j].i;
@@ -43,6 +42,11 @@ export function routesFrom(rail,start,fast=false,times=RAIL_DATA) {
           line[v] = l;
         }
       }
+    }
+    u = -1;
+    for (const i of changes) {
+      if (used[i] || seconds[i]===Infinity) continue;
+      if (u<0 || better(rides[i],seconds[i],u)) u=i;
     }
   }
   return function to(end) {
