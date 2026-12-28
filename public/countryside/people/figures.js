@@ -232,15 +232,15 @@ export const FIGURES = {
 };
 export const FIGURE_NAMES = Object.keys(FIGURES);
 
-/** Corners of a figure: [{ p, n, part, colour }] */
-export function shapeOf(name, near) {
-  const f = FIGURES[name];
+/** Corners of a figure: [{ p, n, part, colour }]. figure: a name above, or a description like those whose tool may be a function that draws it */
+export function shapeOf(figure, near) {
+  const f = FIGURES[figure] || figure;
   const m = model();
   trunk(m, near, f);
   legs(m, near, f);
   arms(m, near, f);
   HEADS[f.head](m, near);
-  if (f.tool) TOOLS[f.tool](m, near);
+  if (f.tool) (TOOLS[f.tool] || f.tool)(m, near);
   for (const t of [f.thing || []].flat()) THINGS[t](m, near);
   return m.done();
 }

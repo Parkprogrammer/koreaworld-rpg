@@ -11,16 +11,20 @@ const { hypot } = Math;
 
 // The interaction registry is append-only. Keep a single forwarding
 // provider per registry, detached from the scene between visits.
-const providers = new WeakMap();
-function providerFor(interact) {
-  let provider = providers.get(interact);
-  if (!provider) {
-    provider = { active: null, near(x, z, out) { provider.active?.(x, z, out); } };
-    interact.register(provider);
-    providers.set(interact, provider);
-  }
-  return provider;
+// Every module that offers something takes its own: two of them may be near at once.
+export function createProviders() {
+  const providers = new WeakMap();
+  return interact => {
+    let provider = providers.get(interact);
+    if (!provider) {
+      provider = { active: null, near(x, z, out) { provider.active?.(x, z, out); } };
+      interact.register(provider);
+      providers.set(interact, provider);
+    }
+    return provider;
+  };
 }
+const providerFor = createProviders();
 
 /** What the board says to somebody who cannot read the sign: [text, slots] */
 export function told(place) {

@@ -38,6 +38,7 @@ export const THEMES = [
   () => import('./sound/theme.js'), // no draw call: what is to be heard
   () => import('../fivedays/theme.js'), // five-day markets, one more draw call near a cauldron or pan
   () => import('../retreats/theme.js'), // recreational forests, camp sites, hot springs: one more draw call where smoke or steam rises
+  () => import('../workshops-kr/theme.js'), // kilns, paper, indigo, looms, jars and stills: two more draw calls near one, its people and its smoke
 ];
 
 const KST = 324e5;
