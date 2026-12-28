@@ -33,12 +33,13 @@ export function project(page, district, toXZ, english) {
   return validate(page, district).map(([name, town, lat, lon, shared, year, date]) => {
     const [x, z] = toXZ(lat / 1e6, lon / 1e6);
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw Error('Invalid hall projection');
-    const stem = name.replace(/(?:마을)?회관$/, '').trim();
+    const short = name.startsWith(town + ' ') ? name.slice(town.length).trim() : name;
+    const stem = short.replace(/(?:마을)?회관$/, '').trim() || town;
     const title = english(stem) + ' Village Hall';
     if (!townLabels.has(town)) townLabels.set(town, english(town));
     const local = townLabels.get(town);
     const key = [name, town, title, local].map(compact).join('|');
-    return { name, town, title, local, shared, year, date, x, z, key };
+    return { name, short, town, title, local, shared, year, date, x, z, key };
   });
 }
 

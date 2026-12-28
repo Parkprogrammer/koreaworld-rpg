@@ -70,11 +70,11 @@ try {
     await dialog.locator('select').nth(1).selectOption(town);
     await dialog.locator('input').fill(english ? 'Village Hall' : name);
     await nearest.locator('button').first().tap();
-    await dialog.waitFor({ state: 'detached' });
+    await page.locator('#village-halls').waitFor({ state: 'detached' });
     await page.evaluate(() => window.openHalls());
     await district.selectOption(chosen[0]);
     await nearest.locator('.md-actions button').last().tap();
-    await dialog.waitFor({ state: 'detached' });
+    await page.locator('#village-halls').waitFor({ state: 'detached' });
     assert.deepEqual(await page.evaluate(() => window.calls), ['mark', 'travel'].map(f => [f, lon / 1e6, lat / 1e6, name]));
     assert.deepEqual(errors, []);
     await page.close();

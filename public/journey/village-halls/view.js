@@ -4,13 +4,16 @@ import { project, find } from './core.js';
 
 const english = word => window.__i18n?.en?.(word) || word;
 const display = label => window.__i18n?.on ? label.split(' ').map(english).join(' ') : label;
-const title = hall => window.__i18n?.on ? hall.title : hall.name;
+const title = hall => window.__i18n?.on ? hall.title : hall.short;
 
 export function openVillageHalls(options) {
   const help = tr('내려받은 자료에서 확인한 일부 지역만 표시합니다. 건물 출입 안내가 아닙니다.');
   const view = openDirectory('village-halls', '마을회관 찾기', help);
   if (!view) return;
   const { dialog, status, controller } = view;
+  const styles = element('link', dialog);
+  styles.rel = 'stylesheet';
+  styles.href = new URL('./view.css', import.meta.url).href;
   const region = element('div', dialog, null, 'md-filters');
   const picker = select(region, [['', tr('시군구 선택')], ...districts.map(([label, n]) =>
     [label, display(label) + ' (' + n + ')'])]);
@@ -100,7 +103,7 @@ function results(dialog, body, halls, options, active) {
       element('div', note, tr('직선거리 기준') + ' / ' + display(origin.town) + ' ' + title(origin));
       button(note, tr('내 위치 기준'), () => pivot(null));
     } else {
-      element('small', note, tr('내 위치에서 가까운 순입니다. 직선거리로 비교합니다.'));
+      element('small', note, tr('내 위치에서 직선거리순'));
     }
     list.replaceChildren();
     prev.disabled = !start;
@@ -115,12 +118,14 @@ function results(dialog, body, halls, options, active) {
       element('div', card, town + ' / ' + (distance / 1000).toFixed(1) + ' km');
       const type = row.shared ? tr('경로당 겸용') : tr('마을회관');
       const year = row.year ? tr('건립 연도') + ' ' + row.year : tr('건립 연도 미상');
-      element('small', card, type + ' / ' + year + ' / ' + tr('자료 기준일') + ' ' + row.date);
+      element('small', card, type + ' / ' + year);
+      element('small', card, tr('자료 기준일') + ' ' + row.date);
       navigation(dialog, card, row, name + ' ' + town, options);
       if (halls.length > 1) {
         const compare = button(card, tr('이곳에서 거리 비교'), () => {
           if (active() && list.contains(card)) pivot(row);
         });
+        compare.className = 'vh-compare';
         compare.setAttribute('aria-label', compare.textContent + ' ' + name + ' ' + town);
       }
     }
