@@ -118,12 +118,14 @@ function offer(result, ride) {
   }
   for (let j = Math.min(result.length, limit - 1); j > i; j--) result[j] = result[j - 1];
   result[i] = ride;
+  return i;
 }
 
 // Within a single direction the best origin seen so far suffices. Reset
 // before boarding at the turn, but allow alighting there from either end.
-export function bestRides(routes, a, b) {
+export function bestRides(routes, a, b, changes) {
   const direct = separation(a, b), result = [];
+  const retained = changes && [];
   for (const route of routes.values()) {
     const { no, turn, estimate, counts, points } = route;
     const calls = route.positions ?? route.calls;
@@ -135,7 +137,7 @@ export function bestRides(routes, a, b) {
       calls.sort(points ? (x, y) => x - y : (x, y) => x.index - y.index);
       break;
     }
-    let first, boarding, best, last = -1;
+    let first, boarding, best, startIndex, last = -1;
     for (const call of calls) {
       const index = points ? call >>> SHIFT : call.index;
       const point = points ? points[call & MASK] : call.point;
@@ -147,7 +149,10 @@ export function bestRides(routes, a, b) {
         if (access < direct) {
           const candidate = { no, estimate, counts, access, hops: index - boarding,
             from: first.stop, to: point.stop, start: first.start, end: point.end };
-          if (!best || compare(candidate, best) < 0) best = candidate;
+          if (!best || compare(candidate, best) < 0) {
+            best = candidate;
+            startIndex = boarding;
+          }
         }
       }
       if (index === turn) first = undefined;
@@ -156,7 +161,28 @@ export function bestRides(routes, a, b) {
         boarding = index;
       }
     }
-    if (best) offer(result, best);
+    if (!best) continue;
+    const rank = offer(result, best);
+    if (retained && rank < 12) {
+      retained.splice(rank, 0, { route, startIndex });
+      if (retained.length > 12) retained.pop();
+    }
+  }
+  // Only transfer searches inspect additional stops on the shortlisted
+  // services. Don't expose route tables or all nearby points to the guide.
+  if (retained) for (let i = 0; i < retained.length; i++) {
+    const { route, startIndex } = retained[i];
+    const ride = result[i], endIndex = startIndex + ride.hops;
+    for (const n of route.positions) {
+      const index = n >>> SHIFT;
+      const from = changes.incoming ? startIndex : index;
+      const to = changes.incoming ? index : endIndex;
+      if (from >= to || (from < route.turn && to > route.turn)) continue;
+      const point = route.points[n & MASK];
+      const distance = changes.incoming ? point.end : point.start;
+      const access = distance + (changes.incoming ? ride.start : ride.end);
+      if (distance <= WALK && access < direct) changes.add(ride, point.stop, distance, to - from);
+    }
   }
   return result;
 }

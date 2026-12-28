@@ -4,12 +4,51 @@ import { collectTile } from './local-rides.js';
 import { planTiles } from './local-cells.js';
 import { copyStop, separation } from './plan.js';
 
-async function twoLegs(a, b, c, context) {
+// The stop nearest the middle pin may be the wrong one for changing buses.
+// Keep six other distinct stops per shortlisted service, not whole routes.
+function changes(incoming) {
+  const byRide = new Map();
+  return {
+    incoming, byRide, partial: false,
+    add(ride, stop, distance, hops) {
+      const best = incoming ? ride.to : ride.from;
+      if (stop[3] === best[3] && stop[4] === best[4]) return;
+      let list = byRide.get(ride);
+      if (!list) byRide.set(ride, list = []);
+      const old = list.find(c => c.stop[3] === stop[3] && c.stop[4] === stop[4]);
+      if (old) {
+        if (old.hops > hops) { old.stop = stop; old.hops = hops; }
+        return;
+      }
+      let i = list.length;
+      while (i && distance < list[i - 1].distance) i--;
+      list.splice(i, 0, { stop, distance, hops });
+      if (list.length > 6) { list.pop(); this.partial = true; }
+    }
+  };
+}
+
+function alternatives(rides, changes) {
+  const all = rides.slice();
+  for (const ride of rides) {
+    const list = changes.byRide.get(ride);
+    if (!list) continue;
+    for (const { stop, distance, hops } of list) {
+      all.push(changes.incoming
+        ? { ...ride, to: stop, end: distance, access: ride.start + distance, hops }
+        : { ...ride, from: stop, start: distance, access: distance + ride.end, hops });
+    }
+  }
+  return all;
+}
+
+async function twoLegs(a, b, c, context, incoming, outgoing) {
   const { signal } = context;
   const grid = await read(directory, signal, 24576);
   signal.throwIfAborted();
   const first = planTiles(grid, a, b);
-  const next = { ...planTiles(grid, b, c), routes: new Map() };
+  first.changes = incoming;
+  const next = { ...planTiles(grid, b, c), routes: new Map(), changes: outgoing };
   // For common tiles keep only calls near the second leg. No decoded
   // tile survives its iteration and direct searches need no second map.
   first.consume = (region, key, tile) => {
@@ -43,15 +82,29 @@ export async function findTransfer(a, b, c, context) {
   context.signal.throwIfAborted();
   const start = copyStop(a), via = copyStop(b), end = copyStop(c);
   const direct = separation(start, end), pairs = [];
-  const [left, right] = await twoLegs(start, via, end, context);
+  const incoming = changes(true), outgoing = changes(false);
+  const [left, right] = await twoLegs(start, via, end, context, incoming, outgoing);
   context.signal.throwIfAborted();
   if (!left.rides.length) return { pairs, partial: left.partial };
 
   // findLocal caps each leg at twelve rides. Keep only the best twelve
   // combinations even when every pair of routes meets at the same stop.
   let partial = left.partial || right.partial;
-  for (const first of left.rides) for (const second of right.rides) {
+  partial = combine(left.rides, right.rides, direct, pairs) || partial;
+  // Preserve existing successful suggestions. A failed join may still have
+  // matching kerbs elsewhere within the same walk and direction limits.
+  if (!pairs.length && right.rides.length && (incoming.byRide.size || outgoing.byRide.size)) {
+    const a = alternatives(left.rides, incoming), b = alternatives(right.rides, outgoing);
+    partial = combine(a, b, direct, pairs) || incoming.partial || outgoing.partial || partial;
+  }
+  return { pairs, partial };
+}
+
+function combine(left, right, direct, pairs) {
+  let partial = false;
+  for (const first of left) for (const second of right) {
     if (first.no === second.no) continue;
+    if (Math.abs(first.to[3] - second.from[3]) > 200 || Math.abs(first.to[4] - second.from[4]) > 200) continue;
     const gap = separation(first.to, second.from);
     if (gap > 200 || first.start + gap + second.end >= direct) continue;
     const days = first.counts.map((count, i) => count > 0 && second.counts[i] > 0);
@@ -69,5 +122,5 @@ export async function findTransfer(a, b, c, context) {
       partial = true;
     }
   }
-  return { pairs, partial };
+  return partial;
 }

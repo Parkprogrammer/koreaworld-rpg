@@ -93,18 +93,23 @@ function lowerBound(rows, prefix, key, sources) {
   }
   return lo;
 }
-function accept(best, row, score) {
+function accept(best, row, score, size) {
   // Most candidates on a second page lose to the existing shortlist.
   // Skip allocating them, and keep original order for equal distances.
-  if (best.length === limit && score >= best[limit - 1].score) return;
+  if (best.length === size && score >= best[size - 1].score) return;
   let lo = 0, hi = best.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
     if (score < best[mid].score) hi = mid;
     else lo = mid + 1;
   }
-  best.splice(lo, 0, { row, score });
-  if (best.length > limit) best.pop();
+  // Dense stops can replace the tail hundreds of times. Reuse that
+  // slot and shift references without creating a splice result array.
+  const item = best.length === size ? best[size - 1] : {};
+  for (let i = Math.min(size - 1, best.length); i > lo; i--) best[i] = best[i - 1];
+  item.row = row;
+  item.score = score;
+  best[lo] = item;
 }
 
 // Search is explicit. No work while walking, no retained decoded leaves,
@@ -112,22 +117,27 @@ function accept(best, row, score) {
 // Service searches can cover several wards or an entire province.
 export const inArea = (area, id) => area instanceof Set ? area.has(id) : id === area;
 
-export async function lookup(index, { kind, query, pos, romanize, signal, area, assetUrl, initials, nameWindow }, get = loadPage) {
+export async function lookup(index, { kind, query, pos, romanize, signal, area, assetUrl, initials, nameWindow, spatialWindow }, get = loadPage) {
   const prefix = initials || compact(query);
   const latin = !/[가-힣]/.test(prefix);
   const table = kind ? index.nearby[kind] : initials ? index.initials : latin ? index.en : index.ko;
   if (!Array.isArray(table)) throw Error('Unknown regional category');
-  const plan = kind ? spatialPlan(table, pos, MAX_PAGES + 1) : namePlan(table, prefix);
+  // Nearby itinerary pages use the same score/tie bookmark as a name
+  // search, but their leaf order is by distance from the last stop.
+  const cursor = kind ? spatialWindow : nameWindow;
+  const startPage = cursor?.page || 0;
+  const plan = kind ? spatialPlan(table, pos, startPage + MAX_PAGES + 1) : namePlan(table, prefix);
   const key = initials ? initialKey : latin && !kind ? name => compact(romanize(name)) : compact;
+  // Remember the first hidden distance so widening a radius can reveal
+  // another page without fetching anything or retaining a fifteenth row.
+  const size = spatialWindow ? limit + 1 : limit;
   const best = [];
   let count = 0, partial = false;
-  const cursor = !kind && nameWindow;
-  const startPage = cursor?.page || 0;
   const budget = cursor?.budget ?? MAX_PAGES;
   let ties = cursor?.ties || 0, available = 0;
   for (let n = startPage; n < plan.length; n++) {
     const { page, distance: lower } = plan[n];
-    if (kind && best.length === limit && lower >= best.at(-1).score) break;
+    if (kind && best.length >= limit && lower >= best[limit - 1].score) break;
     if (count === budget) {
       partial = true;
       break;
@@ -158,19 +168,26 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
           if (score < cursor.score) continue;
           if (score === cursor.score && ties > 0) { ties--; continue; }
           available++;
-          accept(best, row, score);
+          accept(best, row, score, size);
           continue;
         }
         available++;
       }
-      if (best.length === limit) {
-        const worst = best[limit - 1].score;
+      if (best.length === size) {
+        const worst = best[size - 1].score;
         if (Math.abs(dx) >= worst || Math.abs(dz) >= worst) continue;
       }
-      accept(best, row, Math.hypot(dx, dz) + penalty);
+      accept(best, row, Math.hypot(dx, dz) + penalty, size);
     }
   }
+  const hidden = best.length > limit ? best.pop().score : undefined;
   const result = { rows: best.map(r => r.row), partial, count };
+  if (spatialWindow) result.hidden = hidden;
+  // The normal early distance cut is valid for this screen, not a reason
+  // to lose all the remaining leaves on the next screen.
+  if (spatialWindow && startPage + count < plan.length) {
+    result.unread = { page: startPage + count, lower: plan[startPage + count].distance };
+  }
   if (cursor && available > limit) {
     const score = best.at(-1).score;
     let ties = cursor.score === score ? cursor.ties : 0;
