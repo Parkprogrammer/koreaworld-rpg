@@ -24,13 +24,15 @@ for (const [text, kind] of Object.entries({
   grocery: 'grocer', groceryshop: 'grocer', supermarket: 'grocer',
   주유소: 'fuel', 방앗간: 'mill', 안내판: 'board', 농기계임대소: 'machinery',
   gasstation: 'fuel', mill: 'mill', protectedtree: 'tree', villagegate: 'hamlet',
+  noticeboard: 'board', farmmachineryrental: 'machinery', petrolstation: 'fuel',
+  bookstore: 'bookstore', bookshop: 'bookstore', toilets: 'restroom',
   정류장: 'bus', 버스정류소: 'bus', 철도역: 'rail', 화장실: 'restroom',
   책방: 'bookstore', 자연휴양림: 'forest', 체험마을: 'village',
   attraction: 'attraction', library: 'library', farmvillage: 'village', recreationforest: 'forest',
   touristinformation: 'touristinfo', traditionalmarket: 'traditional', mountain: 'mountain',
   island: 'island', waterfall: 'waterfall', lighthouse: 'lighthouse', temple: 'temple',
   museum: 'museum', historicsite: 'heritage', park: 'park', busstop: 'bus', school: 'school',
-  market: 'market', bookstore: 'bookstore', pharmacy: 'pharmacy', clinic: 'clinic',
+  market: 'market', pharmacy: 'pharmacy', clinic: 'clinic',
   trainstation: 'rail', railwaystation: 'rail', nationalheritage: 'monument',
   fishingsite: 'fishery', publictoilet: 'restroom', restroom: 'restroom'
 })) categories.set(text, kind);
@@ -78,15 +80,38 @@ export function districtQuery(index, query, romanize) {
   return { province, ids, kind };
 }
 
+function category(words) {
+  const text = words.join('');
+  if (categories.has(text)) return categories.get(text);
+  if (/^[a-z]+s$/.test(text)) return categories.get(text.replace(/ies$|s$/, ending => ending === 'ies' ? 'y' : ''));
+}
+
+// Catalogs are decoded afresh. Reuse only romanized administrative units
+// for the last district list, never player queries, result IDs or pages.
+let last;
+function spellings(areas, romanize) {
+  if (!romanize) return;
+  if (!last || last.romanize !== romanize || last.names.length !== areas.length ||
+      !areas.every((area, i) => area === last.names[i])) {
+    last = { names: areas.slice(), romanize, cache: new Map() };
+  }
+  return last.cache;
+}
+
 // Derive choices only for a complete service query. One province directory
 // is fetched after selection, never one per homonym or per constituent ward.
 export function serviceAreas(index, query, romanize) {
   if (!index.districts || !index.areas || !query || query.length > 100 || !/\s/.test(query)) return;
   const words = query.normalize('NFC').toLowerCase().trim().split(/\s+/);
+  const separator = words.indexOf('in');
+  if (separator > 0 && separator <= 3 && separator < words.length - 1) {
+    const kind = category(words.slice(0, separator));
+    if (kind && index.nearby[kind]) return resolveArea(index, words.slice(separator + 1), romanize, kind, spellings(index.areas, romanize));
+  }
   for (let i = Math.max(1, words.length - 3); i < words.length; i++) {
-    const kind = categories.get(words.slice(i).join(''));
+    const kind = category(words.slice(i));
     if (!kind || !index.nearby[kind]) continue;
-    const choices = resolveArea(index, words.slice(0, i), romanize, kind);
+    const choices = resolveArea(index, words.slice(0, i), romanize, kind, spellings(index.areas, romanize));
     if (choices) return choices;
   }
 }
@@ -115,7 +140,7 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
   if (latin && !romanize) return;
   const leading = latin && typeof romanize.leadingSounds === 'function' && romanize.leadingSounds;
   // Romanize administrative units separately so the last consonant never
-  // shifts across a boundary. Cache only within this one query.
+  // shifts across a boundary. Share converted units across prefixes.
   const spell = name => {
     if (!latin) return name;
     if (!cache.has(name)) cache.set(name, romanize(name).toLowerCase().replaceAll('-', ''));
@@ -214,7 +239,7 @@ export function areaPrefix(index, text, romanize, initials = false) {
   if (parts.length > 2) return;
   const explicit = parts.length === 2;
   const words = parts[0].trim().split(/\s+/);
-  const cache = new Map();
+  const cache = spellings(index.areas, romanize);
   const end = explicit ? words.length : Math.min(3, words.length - 1);
   for (let i = end; i >= (explicit ? end : 1); i--) {
     const query = (explicit ? parts[1] : words.slice(i).join(' ')).trim();
