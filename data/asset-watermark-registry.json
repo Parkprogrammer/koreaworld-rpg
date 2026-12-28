@@ -66921,23 +66921,23 @@
     {
       "path": "models/heroes/terminal-cheongju.glb",
       "watermarkId": "models/heroes/terminal-cheongju.glb",
-      "sha256": "d148cd5f3dff27ba23a078686ee5ce8ea32725ac3957873c108bed84aa1eef2e",
-      "bytes": 491068,
+      "sha256": "1c5e9f73c50e25c7edaca97478312327125c35ebc18445c37471d45167f07b92",
+      "bytes": 559692,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1560,
-      "matchedBits": 1449,
-      "matchRate": 0.928846,
-      "zScore": 33.8761,
-      "tris": 10018,
+      "geomBits": 1758,
+      "matchedBits": 1639,
+      "matchRate": 0.932309,
+      "zScore": 36.2522,
+      "tris": 11071,
       "quantTransforms": [
         {
           "s": [
-            0.01,
-            0.01,
-            0.01
+            0.0078125,
+            0.0078125,
+            0.0078125
           ],
           "t": [
             0,
