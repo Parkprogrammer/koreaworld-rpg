@@ -6,19 +6,19 @@
 
 The comparison uses the phone test fixture in Gangjin with Korean labels, an idle player and the same clock. The old app remains at the bike screen for the new station list and Geochang County Office details. PC uses mouse input at 1366 x 768 with a 375 x 700 phone. Touch views use 360 x 680 and 320 x 620. Red marks changed pixels including the modal backdrop.
 
-Before c27944e4f04afc2c27dfa54634384111ba8f6478, After cbf86d2a094e22947396f47bfc69761453c79049.
+Before 208a1f46f0a266a28ae381d854717a0141b8dce8, After cbf86d2a094e22947396f47bfc69761453c79049.
 
 ## Mobile cost
 
-Cost: +0 draws, +0 ms recurring frame work, +1.194 MB post-GC JS heap after 26 directory cycles compared to the unopened directory.
+Cost: +0 draws, +0 ms recurring frame work, +1.233 MB post-GC JS heap after 26 directory cycles compared to the unopened directory.
 
-Desktop Chrome touch emulation, 360 x 680. With only Bike share open, the heap measured 4,125,272 B before and 4,123,224 B after. No trip pages were requested. Selecting a station loads one of 29 pages, at most 15,277 bytes or 3,820 gzip. In 26 open, search, select and close cycles there were 26 page requests. Synchronous search dispatch took 0 or 1 ms on the fixture clock. This excludes painting and network latency. Physical phone performance was not measured.
+Desktop Chrome touch emulation, 360 x 680. With only Bike share open, the heap measured 4,122,708 B before and 4,123,224 B after. No trip pages were requested. Selecting a station loads one of 29 pages, at most 15,277 bytes or 3,820 gzip. In 26 open, search, select and close cycles there were 26 page requests. Synchronous search dispatch took 0 or 1 ms on the fixture clock. This excludes painting and network latency. Physical phone performance was not measured.
 
 | Closed cycle | JS heap bytes | DOM nodes | Event listeners |
 |---|---:|---:|---:|
-| 1 | 4825300 | 1205 | 50 |
-| 13 | 5286628 | 1205 | 50 |
-| 26 | 5316296 | 1205 | 50 |
+| 1 | 4825340 | 1205 | 50 |
+| 13 | 5311648 | 1205 | 50 |
+| 26 | 5355564 | 1205 | 50 |
 
 ## Comparison
 
