@@ -13,7 +13,10 @@ export const PLASTER = [.82, .77, .67];
 export function shed(h, w, d, { high = 2.3, rise = 1, roof = 'tile', floor = .12, walls = [] } = {}) {
   const S = h.far;
   const low = -h.drop - .2;
-  if (floor) S.box(0, low, 0, w + .5, floor - low, d + .5, tint(EARTH, .8), { top: EARTH });
+  if (floor) {
+    S.box(0, low, 0, w + .5, floor - low, d + .5, tint(EARTH, .8), { top: EARTH });
+    h.floor(-w / 2 - .25, w / 2 + .25, d / 2 + .25, floor);
+  }
   const across = w > 4 ? [-1, 0, 1] : [-1, 1];
   for (const a of across) {
     for (const b of [-1, 1]) {

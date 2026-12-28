@@ -162,5 +162,10 @@ export function* build(piece, env, out, { kind, fire }) {
   yield;
   holes(h, kind, fire);
   roof(h, kind);
+  // the steps beside the side holes can be climbed
+  const [x, z0] = h.point(half + .62, long / 2);
+  const climb = Array.from({ length: long + 1 }, (_, t) => [t, h.floor(long / 2 - t)]);
+  out.path(x, z0, h.y, h.yaw + PI / 2, climb, .5);
+  yield;
   for (let z = long / 2 - half; z >= -long / 2; z -= half * 1.6) h.solid(0, z, half * .92, h.floor(z) + 1.7);
 }

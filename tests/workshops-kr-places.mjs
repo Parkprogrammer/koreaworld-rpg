@@ -66,12 +66,22 @@ for (const t of moments) {
     if (built.shapes[0].n) assert(outward(built.shapes[0]) > .97, `${kind}: normals`);
     for (const [str] of built.texts) assert(!/undefined|null|NaN/.test(str), `${kind}: ${str}`);
     if (!piece.spot) continue;
+    // whoever works on a floor or on the steps of a kiln stands where the player can walk as well
+    const walkable = (x, z) => built.ways.map(([wx, wz, y, yaw, P, hw]) => {
+      const along = (x - wx) * Math.cos(yaw) - (z - wz) * Math.sin(yaw);
+      const aside = (x - wx) * Math.sin(yaw) + (z - wz) * Math.cos(yaw);
+      const k = P.findIndex(([at], i) => i && at >= along);
+      if (along < 0 || k < 0 || Math.abs(aside) > hw) return -Infinity;
+      const [[t0, h0], [t1, h1]] = [P[k - 1], P[k]];
+      return y + h0 + (h1 - h0) * (along - t0) / (t1 - t0);
+    }).reduce((a, b) => Math.max(a, b), -Infinity);
     const list = [];
     rising(piece, state, { celsius: 4, humidity: .6, wind: 1 }, env.H, list);
     assert(list.every(e => e.every(Number.isFinite)) && list.length < 60, `${kind}: ${list.length} puffs`);
     assert.equal(list.some(e => e[0] === FIRE), /^(kiln|tunnel) fire|^(steamer steam|still \w|forge \w)/.test(kind), `${kind}: flames`);
     for (const a of gather([piece], t, 40, 30, env.H)) {
       manned.add(a.role);
+      if (a.floor !== undefined) assert(Math.abs(walkable(a.x, a.z) - a.y) < .15, `${kind}: ${a.role} at ${a.y.toFixed(2)}, the floor at ${walkable(a.x, a.z).toFixed(2)}`);
       assert(Math.hypot(a.x - 40, a.z - 30) < p.r + 1.5 && Math.abs(a.y - env.H(a.x, a.z)) < 5, `${kind}: ${a.role} stands elsewhere`);
       // nobody stands inside a wall, a post or a hearth
       for (const [x, z, r] of built.solids) assert(Math.hypot(a.x - x, a.z - z) > r * .55, `${kind}: ${a.role} in something solid`);

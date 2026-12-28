@@ -58,7 +58,7 @@ const CREWS = {
     return [{ role: 'stirrer', u, v: v + .62, yaw: BACK }];
   },
   still: (p, state) => (state ? [{ role: 'tender', u: -.35, v: .85, yaw: BACK, floor: .12 }] : []),
-  brew: (p, state) => (state === 'rice' || state === 'brew' ? [{ role: 'sorter', u: .4, v: 1.62, yaw: BACK, floor: .05 }] : []),
+  brew: (p, state) => (state === 'rice' || state === 'brew' ? [{ role: 'sorter', u: .4, v: 1.5, yaw: BACK, floor: .12 }] : []),
 };
 
 /** People at the pieces that stand. t: moment */
