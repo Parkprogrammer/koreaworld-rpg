@@ -4,6 +4,7 @@
 //   deep bow, setting rice by hand with the bundle in the left hand.
 import { CHANNELS, KEYS } from './body.js';
 import { reachFor } from './skeleton.js';
+import { VISITOR_TASKS } from './visitors/poses.js';
 
 const { acos, cos, sin } = Math;
 
@@ -115,6 +116,7 @@ export const TASKS = {
     legs: UPRIGHT, cycle: 10, all: { pBend: .06, pHunch: .16 },
     keys: same({ r: [-.05, .88, -.17], l: [.05, .88, -.17], pLook: .4 }, { r: [-.05, .88, -.17], l: [.05, .88, -.17] }, { r: [-.05, .88, -.17], l: [.05, .88, -.17], pLook: -.5, pTwist: -.12 }, { r: [-.05, .88, -.17], l: [.05, .88, -.17], pNod: .15 }),
   },
+  ...VISITOR_TASKS,
 };
 export const TASK_NAMES = Object.keys(TASKS);
 

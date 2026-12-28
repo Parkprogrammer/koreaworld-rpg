@@ -39,7 +39,7 @@ uniform vec3 uPnFill; varying vec3 vPnCoat; varying vec3 vPnLit; varying vec3 vP
 float pnH(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
 vec3 pnPaint() {
   vec3 c = vPnCoat;
-  if (vPnLook > .5) {
+  if (vPnLook > .5 && vPnLook < 1.5) {
     vec2 q = vec2(vPnAt.x + vPnAt.z, vPnAt.y) * 24.; vec2 i = floor(q); vec2 at = fract(q) - .3 - .4 * vec2(pnH(i), pnH(i + 7.)); float fine = 1. - smoothstep(.25, .8, fwidth(q.y));
     c = mix(c, mix(vec3(.62, .34, .4), vec3(.6, .52, .3), step(.6, pnH(i + 3.))), (1. - smoothstep(.14, .24, length(at))) * fine * .7);
   }
@@ -66,8 +66,8 @@ export function peopleMaterial(THREE, uniforms) {
       .replace('#include <color_fragment>', 'diffuseColor.rgb = pnPaint();')
       // hat brims, nets and arms from afar are one sheet, lit alike from both sides
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.;\nvec3 normal = normalize(vPnLit);\nvec3 nonPerturbedNormal = normal;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uPnFill;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * (vPnLook > 1.5 ? vec3(1.) : uPnFill);');
   };
-  m.customProgramCacheKey = () => 'country-people-1';
+  m.customProgramCacheKey = () => 'country-people-2';
   return m;
 }

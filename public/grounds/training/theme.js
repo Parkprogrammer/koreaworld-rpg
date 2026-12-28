@@ -11,17 +11,16 @@ import { FENCES } from '../barriers/fences.js';
 import { solid } from '../barriers/lay.js';
 import { onSlope } from '../pits/machines.js';
 import { pergola } from '../playgrounds/shapes.js';
-import { createStore } from '../store.js';
 import { booth, car, sign, signal } from './beside.js';
 import { arm, bar, bay, bend, core, hill, road, yard } from './course.js';
 import { aframe, board, jump, lock, post, seesaw, tunnel, tyre, walk, weave } from './dogs.js';
-import { unpack } from './format.js';
+import { store as real } from './real.js';
 
 export const id = 'training';
 export const R = 180;
 export const FINE = 35;
 
-export const load = () => createStore('training', unpack);
+export const load = () => real;
 export const away = store => {
   store.clear();
   return [];
@@ -48,7 +47,8 @@ export function* build(site, env, out) {
     return;
   }
   if (kind === 'bench' || kind === 'shade') {
-    if (!f.free(0, 0, .5)) return;
+    site.absent = !f.free(0, 0, .5); // nobody sits on what does not stand there
+    if (site.absent) return;
     const K = place({ f: out.far, n: out.near, x: site.x, z: site.z, yaw: site.yaw, ground: env.H, solid: (...a) => out.solid(...a) }, 0, 0, 0);
     const wood = TIMB[site.look % TIMB.length];
     if (kind === 'bench') seat(K, 0, 0, 0, wood);

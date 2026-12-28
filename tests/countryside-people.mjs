@@ -76,7 +76,7 @@ for (const { figure, near, corners } of shapes()) {
 }
 {
   const { data, width, height } = shapeTexels();
-  assert(width * height * 4 === data.length && data.every(Number.isFinite) && data.byteLength < 9e5, `${data.byteLength} bytes`);
+  assert(width * height * 4 === data.length && data.every(Number.isFinite) && data.byteLength < 1.6e6, `${data.byteLength} bytes`);
   const texel = (x, y) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
   assert(Array.from({ length: CORNERS / FAR }, (_, i) => texel(i, 0)).flat().every(v => v === 0), 'the place that nobody takes is empty');
   for (const { figure, near, corners } of shapes()) {

@@ -9,6 +9,7 @@ import { createCountryPeople } from '../../public/countryside/people/index.js';
 import { GIVEN, MOTION } from '../../public/countryside/people/motion.js';
 import { TASK_NAMES, blend, posesOf } from '../../public/countryside/people/poses.js';
 import { handAt, rootOf } from '../../public/countryside/people/skeleton.js';
+import { SWING } from '../../public/countryside/people/visitors/poses.js';
 import { ROLES, person } from '../../public/countryside/people/tasks.js';
 import { CELL, layBlock } from '../../public/nature/farmland-plan.js';
 import { createSpots } from '../../public/countryside/harbour/spots.js';
@@ -37,6 +38,8 @@ let date = 0;
 Object.defineProperty(globalThis.performance, 'now', { value: () => { now += .002; return now; }, configurable: true });
 Date.now = () => date;
 globalThis.document = { baseURI: 'http://localhost/' };
+// no tiles of the mapped grounds here: those have tests of their own (./grounds-people.mjs)
+globalThis.fetch = async () => ({ ok: true, json: async () => ({ groups: {} }) });
 /** Lets time go by */
 export const pass = ms => { now += ms; };
 
@@ -107,7 +110,10 @@ export function farmsOf(farm, fruit = 0, day = 150) {
 // ---- bodies ----
 
 const flat = { x: 0, y: 0, z: 0 };
-const WALKS = { sweeper: [2.4, .14], mower: [2.2, .16], stroller: [8, .42], diver: [3.2, .55] };
+const WALKS = { sweeper: [2.4, .14], mower: [2.2, .16], stroller: [8, .42], diver: [3.2, .55], runner: [2.4, 1.7], mother: [2, .6], bearer: [3, .7] };
+const CHILDREN = new Set(['kid', 'swinger']); // figures
+const OFF_GROUND = { climber: 1, swinger: .75 }; // metres up to which the feet of some are
+const wayOf = role => WALKS[role] || (role === 'swinger' ? [-SWING.out, SWING.pivot / SWING.size] : [0, .4]);
 
 /** The hands get where the work is, and no joint makes a leap */
 export function checkPoses() {
@@ -124,12 +130,12 @@ export function checkPoses() {
 /** Every figure in every task: whole, of the right height, with the feet on the ground */
 export function checkBodies() {
   for (const role in ROLES) {
-    const [way, speed] = WALKS[role] || [0, .4];
+    const [way, speed] = wayOf(role);
     const a = person(role, flat, 0, 7, { way, speed });
     const f = posed(a);
     const fine = shapeOf(a.figure, true);
     const [small, tall] = ROLES[role][3];
-    assert(a.size >= small && a.size <= tall && (role === 'pupil' ? a.size * TALL > 1.2 : a.size * TALL > 1.45 && a.size * TALL < 1.73), `${role}: ${(a.size * TALL).toFixed(2)} m`);
+    assert(a.size >= small && a.size <= tall && (role === 'pupil' ? a.size * TALL > 1.2 : CHILDREN.has(a.figure) ? a.size * TALL > .9 && a.size * TALL < 1.41 : a.size * TALL > 1.45 && a.size * TALL < 1.73), `${role}: ${(a.size * TALL).toFixed(2)} m`);
     const sits = blend(TASK_NAMES[a.task], 0).pRoot > 0;
     let gap = 0;
     for (let t = 0; t < a.cycle; t += a.cycle / 9) {
@@ -139,7 +145,7 @@ export function checkBodies() {
       assert(low > -.09, `${role}: ${low.toFixed(2)} m under the ground at ${t.toFixed(1)} s`);
       const feet = min(...P.filter(q => q.c.part >= FOOT && q.c.part < TOOL).map(q => q.p[1]));
       if (!sits) assert(abs(feet) < 1e-6, `${role}: feet at ${feet.toFixed(3)} m`);
-      else assert(feet > -.03 && feet < (role === 'climber' ? 1 : .06), `${role}: feet at ${feet.toFixed(3)} m`);
+      else assert(feet > -.03 && feet < (OFF_GROUND[role] || .06), `${role}: feet at ${feet.toFixed(3)} m`);
       const head = P.filter(q => floor(q.c.part) === HEAD).map(q => q.p[1]);
       assert(min(...head) > .3, `${role}: head at ${min(...head).toFixed(2)} m`);
       // a triangle whose corners ride on different bones must not be torn long
@@ -201,7 +207,8 @@ export function checkWalks() {
       if (still.length >= 3) held++;
       else slid++; // the weight goes from one foot to the other within this moment
     }
-    assert(abs(far - way) < .02 && held > 20 && slid < .1 * held, `${role}: walks ${far.toFixed(2)} m of ${way}, feet slide in ${slid} of ${held + slid} moments`);
+    const changes = 2.4 * .05 * speed / (a.stride * a.size); // share of the moments in which the weight goes over, more for one who runs
+    assert(abs(far - way) < .02 && held > 20 && slid < max(.1, changes) * held, `${role}: walks ${far.toFixed(2)} m of ${way}, feet slide in ${slid} of ${held + slid} moments`);
   }
 }
 

@@ -144,10 +144,17 @@ export function createCountryPeople(env, scene, spots) {
         continue;
       }
       if (!jump && !fresh && hypot(plan.x - px, plan.z - pz) - plan.r < HUSH) continue;
-      if (!state) Object.assign(c, { members: [], state, work: null });
+      if (!state) {
+        Object.assign(c, { members: [], state, work: null });
+        c.plan.left?.();
+      }
       else if (c.work?.to !== state) c.work = { to: state, steps: settle(c, state, clock) };
     }
-    for (const key of crews.keys()) if (!wanted.has(key)) crews.delete(key);
+    for (const [key, c] of crews) {
+      if (wanted.has(key)) continue;
+      crews.delete(key);
+      c.plan.left?.();
+    }
     place = [px, pz];
     if (slice(px, pz)) rest.go();
   }
@@ -193,6 +200,7 @@ export function createCountryPeople(env, scene, spots) {
     dispose() {
       rest.stop();
       hide();
+      for (const c of crews.values()) c.plan.left?.();
       crews.clear();
       if (!mesh) return;
       mesh.geometry.dispose();

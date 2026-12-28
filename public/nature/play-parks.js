@@ -185,11 +185,12 @@ function* structure(W, x, z, yaw, lay, C, seed) {
   const u = frame(K, L.d[0][0], L.d[0][1] - .6, PI); if (!/stairs|net|wall|arch/.test(used[0][2] || '')) { u.n.bar([-.54, .95, 0], [.54, .95, 0], .02, .02, 4, C.post); for (let i = 0; i < 9; i++) u.n.box((i % 3 - 1) * .3, .3 + floor(i / 3) * .21, 0, .24, .18, .14, [C.a, C.sl, C.b][(i * 2 + floor(i / 3)) % 3], { bottom: true }); u.n.bar([-.54, .24, 0], [.54, .24, 0], .02, .02, 4, C.post); }
 }
 // two seat swing, beam along x, guard rails before and behind
-function swings(W, x, z, yaw, C, seed, rails = true) {
+function swings(W, x, z, yaw, C, seed, rails = true, taken = 0) { // taken: seats that move with a child, 1 the left, 2 the right one
   const K = frame(W, x, z, yaw), { f, n } = K, H = 2.3, c = C.old ? C.post : mix(C.post, STEEL, .3);
   for (const s of [-1, 1]) { for (const q of [-1, 1]) { f.bar([s * 1.62, H, 0], [s * 1.78, K.g(s * 1.78, q * .85) - .08, q * .85], .038, .042, 6, c); K.block(s * 1.76, q * .75, .12, 1.4); } n.bar([s * 1.72, .85, -.5], [s * 1.72, .85, .5], .024, .024, 4, c); }
   f.bar([-1.72, H, 0], [1.72, H, 0], .045, .045, 6, c, 2);
   for (const s of [-1, 1]) {
+    if (taken & (s < 0 ? 1 : 2)) continue;
     const a = (hash(seed, s, 7) - .5) * .16, len = 1.82, y = H - .06 - len * cos(a), zz = len * sin(a), baby = s > 0 && hash(seed, 8) < .4, w = baby ? .17 : .23;
     for (const e of [-1, 1]) { n.bar([s * .82 + e * w, y + (baby ? .28 : .02), zz], [s * .82 + e * w, H - .03, 0], .009, .009, 3, STEEL); n.bar([s * .82 + e * w, H - .09, 0], [s * .82 + e * w, H - .02, 0], .022, .022, 4, GALV); }
     if (baby) { n.box(s * .82, y, zz, .34, .05, .26, RUB, { bottom: true }); for (const e of [-1, 1]) { n.box(s * .82, y + .05, zz + e * .13, .34, .13, .03, RUB); n.box(s * .82 + e * .16, y + .05, zz, .03, .13, .26, RUB); } } else n.box(s * .82, y, zz, .48, .035, .17, RUB, { bottom: true, top: [.17, .17, .18] });
