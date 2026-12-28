@@ -1460,12 +1460,21 @@ export function createShelterWait(riders, opt = {}) {
       const nearby = closest(shelters, ctx.px, ctx.pz);
       for (const s of nearby) {
         const k = Math.round(s.x) + ',' + Math.round(s.z); keep.add(k);
-        if (S.has(k)) continue;
+        // A late pavement tile can replace a pole with a shallow shelter
+        // at the same rounded location. Keep the queue and any open door.
+        const previous = S.get(k), roof = opt.seoul ? undefined : (s.k ?? 0);
+        if (previous && previous.roof === roof && previous.x === s.x && previous.z === s.z) continue;
         const tl = Math.hypot(s.tx, s.tz) || 1, ux = s.tx / tl, uz = s.tz / tl, nx = -uz, nz = ux, hk = hash(s.x, s.z);
         // stand spots: along the shelter (or around the pole, 2.3 m back along the road, 0.9 m toward it), on the pavement if one is
-        const base = s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, 0.3], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]].concat(opt.seoul ? [[-3.8, -0.6], [3.8, -0.6], [-1.6, -1.1], [1.6, -1.1]] : []); // Seoul: past the ends and toward the kerb when it fills
+        const base = s.k === 3 ? [[-1, -.25], [1, -.25], [0, -.25], [2.1, -.25]] : s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, -0.2], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]].concat(opt.seoul ? [[-3.8, -0.6], [3.8, -0.6], [-1.6, -1.1], [1.6, -1.1]] : []); // Seoul: past the ends and toward the kerb when it fills
         const slots = base.map(([u, v]) => { for (const dv of [0, 0.5, -0.5]) { const x = s.x + ux * u + nx * (v + dv), z = s.z + uz * u + nz * (v + dv); if (!ctx.ok || ctx.ok(x, z)) return [x, z]; } return [s.x + ux * u + nx * v, s.z + uz * u + nz * v]; });
-        S.set(k, { md: s.md, x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, bs: null, yaw: Math.atan2(-nx, -nz), bk: opt.seoul ? 1 : busRideK((opt.sido || sidoXZ)(s.x, s.z)) });
+        if (previous) {
+          // Recompute targets even when the fit moved only along z.
+          for (const a of previous.line) if (a.st?.qk === previous) a.st.qk = null;
+          Object.assign(previous, { roof, x: s.x, z: s.z, ux, uz, nx, nz, slots, yaw: Math.atan2(-nx, -nz) });
+          continue;
+        }
+        S.set(k, { roof, md: s.md, x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, bs: null, yaw: Math.atan2(-nx, -nz), bk: opt.seoul ? 1 : busRideK((opt.sido || sidoXZ)(s.x, s.z)) });
       }
       for (const [k, q] of S) if (!keep.has(k) && (ctx.unseen(q.x, q.z) || Math.hypot(q.x - ctx.px, q.z - ctx.pz) > 260)) { for (const a of q.line) release(a); q.line.length = 0; S.delete(k); }
       nearby.length = 0;
