@@ -24240,17 +24240,17 @@
     {
       "path": "models/heroes/ferry-seongsanpo.glb",
       "watermarkId": "models/heroes/ferry-seongsanpo.glb",
-      "sha256": "ef9b76a0be7ea6740710b07ee5f00f4049e3e15760f00c59e0d7283c9d3eff4b",
-      "bytes": 266232,
+      "sha256": "b39d3be5c86f4ed5e5f87ca70a174f32d607cd83158a14fb830e4d1d231607ba",
+      "bytes": 411680,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 936,
-      "matchedBits": 894,
-      "matchRate": 0.955128,
-      "zScore": 27.8485,
-      "tris": 7029,
+      "geomBits": 1256,
+      "matchedBits": 1198,
+      "matchRate": 0.953822,
+      "zScore": 32.167,
+      "tris": 9809,
       "quantTransforms": [
         {
           "s": [
