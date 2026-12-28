@@ -17,7 +17,7 @@ import { createTripLog } from './trip-core.js';
 import { MARKET_DATA } from './market-data.js';
 import { createNightMarkets, TOAST_R as NM_TOAST_R, PROP_R as NM_PROP_R, DROP_R as NM_DROP_R, PICK_R as NM_PICK_R } from './night-market.js';
 import { createSouvenirs } from './souvenir.js';
-import { createShelf, SHELF_GOAL, SHELF_REWARD } from './shelf-core.js';
+import { cityStampSources, createShelf, SHELF_GOAL, SHELF_REWARD } from './shelf-core.js';
 import { createTransitPass, GOAL as PASS_GOAL } from './transit-pass.js';
 import { createBusRide } from './bus-ride-core.js';
 import { ridePanel } from './bus-ride-ui.js';
@@ -4388,15 +4388,8 @@ body.photo-mode #view-hint{display:none}`;
   // map.drawMini 를 감싸 미니맵이 그려질 때마다 같은 투영으로 다시 그림(시티 투어 고리와 따로). 날지 않고 닿으면 발견 +XP. J 창 카드
   const legends = createLegends(core.saved);
   // 광역시 도장 목록(위치는 그대로라 한 번만): 도착, 숨은 명소, 맛 지도, 사진 명소, 정상 전망, 동네 이야기, 해돋이,해넘이, KTX,SRT 역. [저장 묶음, id]
-  const shelfIdx = new Map();
-  const shelfKeys = id => {
-    if (shelfIdx.has(id)) return shelfIdx.get(id);
-    const c = core.cities.find(q => q.id === id), at = p => !!c && core.cityAt(p.x, p.z) === c;
-    const k = c ? [['cities', id], ...c.spots.map(s => ['spots', s.id]), ...c.food.map(s => ['food', s.id]), ...photo.spots.filter(at).map(s => ['photo', s.id]),
-      ...view.views.filter(at).map(v => ['view', v.id]), ...legends.ofCity(id).map(p => ['legend', p.id]), ...sun.spots.filter(at).map(s => ['sun', s.id]), ...rail.stations.filter(at).map(s => ['rail', s.name])] : [];
-    shelfIdx.set(id, k); return k;
-  };
-  const makeShelf = saved => createShelf(saved, id => shelfKeys(id).map(([g, k]) => !!saved[g]?.[k]));
+  const sources = cityStampSources(core, photo, view, legends, sun, rail);
+  const makeShelf = saved => createShelf(saved, id => sources.shelf.get(id).map(([g, k]) => !!saved[g]?.[k]));
   shelf = makeShelf(core.saved);
   shelf.sync(true);
   // 동네 영웅(hero-core.js): 자리는 명소(spot), 동네 이야기(legend), 맛 지도 시장(food) 이름으로 찾음(새 좌표 없음)
@@ -4502,7 +4495,7 @@ body.photo-mode #view-hint{display:none}`;
   function journeyReview(now = Date.now()) {
     return buildReview(core.saved, {
       cityTotal: core.cities.length, tasteTotal: tasting.progress().n, photoTotal: photo.progress().n, fests: fest.fests,
-      perCity: core.cities.map(c => ({ name: c.name, n: shelfKeys(c.id).filter(([g, k]) => !!core.saved[g]?.[k]).length })),
+      perCity: sources.totals(core.saved),
     }, now);
   }
   function reviewCard(now = Date.now()) {
