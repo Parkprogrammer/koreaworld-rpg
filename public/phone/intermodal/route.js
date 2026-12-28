@@ -105,39 +105,42 @@ export function search(graph, query) {
   return scan(graph, query);
 }
 
-// A walk onto a destination cannot then be used as a transfer for
-// that same trip. Keep such destinations on their own search. For the
-// rest, one origin scan can answer several nearby terminal requests.
+// Search nearby destinations together, including platforms with footpaths.
+// In a shared scan a traveller can walk onto one target to reach another.
+// A trip that walks to its OWN target and then loops back is not valid for
+// that target. Recheck only those trips with the normal single-stop rule.
+// Process the pairs in priority order, counting retries in the same budget.
 export function searchBatch(graph, query, pairs, budget) {
-  const paths = graph.paths;
-  const { mode = 'any', maxWalk = 750 } = query;
-  const batches = new Map(), pending = [];
+  const groups = new Map(), trips = new Map();
+  for (const pair of pairs) {
+    if (!groups.has(pair.from)) groups.set(pair.from, new Set());
+    groups.get(pair.from).add(pair.to);
+  }
+  const batches = new Map();
   for (const pair of pairs) {
     const { from, to } = pair;
-    if (mode === 'any' && maxWalk && paths[to].some(([, meters]) => meters <= maxWalk)) {
-      if (pending.length < budget) pending.push([pair]);
-      continue;
-    }
     let batch = batches.get(from);
     if (!batch) {
-      if (pending.length >= budget) continue;
-      batches.set(from, batch = []);
-      pending.push(batch);
-    }
-    batch.push(pair);
-  }
-  const trips = new Map();
-  for (const batch of pending) {
-    const { from, to } = batch[0];
-    const request = { ...query, from, to };
-    if (batch.length === 1) {
-      trips.set(batch[0], search(graph, request)[0]);
-    } else {
+      if (!budget) continue;
+      const ids = groups.get(from);
+      if (ids.size === 1) {
+        trips.set(pair, search(graph, { ...query, from, to })[0]);
+        budget--;
+        continue;
+      }
       const targets = new Uint8Array(graph.n);
-      for (const pair of batch) targets[pair.to] = 1;
-      const journeys = scan(graph, request, targets, batch.length);
-      for (const pair of batch) trips.set(pair, journeys.get(pair.to));
+      for (const id of ids) targets[id] = 1;
+      batch = scan(graph, { ...query, from, to }, targets, ids.size);
+      batches.set(from, batch);
+      budget--;
     }
+    let trip = batch.get(to);
+    if (trip?.legs.some(leg => leg.mode === 'walk' && leg.to === to)) {
+      if (!budget) continue;
+      trip = search(graph, { ...query, from, to })[0];
+      budget--;
+    }
+    trips.set(pair, trip);
   }
   return trips;
 }

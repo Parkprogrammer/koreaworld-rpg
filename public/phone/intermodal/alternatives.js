@@ -64,7 +64,11 @@ function candidates(directory, graph, query, origin) {
   }
   stops.sort((a, b) => a.distance - b.distance ||
     Number(b.id === id) - Number(a.id === id) || a.id - b.id);
-  return query.transfers === 0 ? stops : stops.slice(0, budget + 1);
+  // Multiple destinations share one scan per origin. Keep the origin
+  // mask bounded, but include denser arrival districts such as Centum.
+  if (query.transfers === 0) return stops;
+  const grouped = !origin && (query.transfers ?? 2) > 1;
+  return stops.slice(0, grouped ? 2 * budget : budget + 1);
 }
 
 // A usable journey must include its first and last adjacent segments
