@@ -1,5 +1,6 @@
 import { districtStamps, stampBook } from './outings-stamps.js';
 import { provinces, loadProvince } from './outings-data.js';
+import { matcher } from './planner.js';
 
 const themes = [
   ['', '모든 주제', 'All themes'],
@@ -11,9 +12,22 @@ const themes = [
   ['local', '동네 탐방', 'Local sights'],
 ];
 const pageSize = 5;
+const queryLimit = 80;
 const field = 'box-sizing:border-box;min-width:0;width:100%;min-height:44px;padding:8px 10px;border:1px solid #66928c;border-radius:9px;font:16px system-ui;color:#f2fcfa;background:#173b40';
 const row = 'display:flex;align-items:center;gap:6px;margin-top:6px';
 const normalize = text => text.normalize('NFC').toLowerCase().replace(/[\s-]/g, '');
+
+// Keep the original spacing-insensitive lookup. Separate terms can also
+// match different labels on one route, such as a town and a market.
+function routeMatcher(value) {
+  const query = normalize(value);
+  if (!query) return null;
+  const joined = matcher(query);
+  const words = value.trim().split(/\s+/).map(normalize).filter(Boolean);
+  if (words.length < 2) return joined;
+  const tests = words.map(word => matcher(word));
+  return key => joined(key) || tests.every(test => test(key));
+}
 
 export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid,loads,scrollTop}, load = loadProvince) {
   const text = (ko,english) => en ? english : ko;
@@ -99,6 +113,7 @@ export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid
         'display:block;margin:8px 0;overflow-wrap:anywhere',body);
       const search = el('input','',field,body);
       search.type = 'search';
+      search.maxLength = queryLimit;
       search.onfocus = prepareSearch;
       search.onblur = cancelIndex;
       search.value = state.query;
@@ -144,8 +159,8 @@ export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid
       summary.setAttribute('role','status');
       const rows = el('div','','display:grid;gap:6px;grid-template-columns:minmax(0,1fr)',body);
       function draw() {
-        const query = normalize(state.query);
-        const hits = entries.filter(entry=>eligible(entry.r) && (!query || searchText(entry).includes(query)));
+        const matches = routeMatcher(state.query);
+        const hits = entries.filter(entry=>eligible(entry.r) && (!matches || matches(searchText(entry))));
         const pages = Math.ceil(hits.length/pageSize);
         state.page = Math.max(0,Math.min(state.page,pages-1));
         rows.replaceChildren();
@@ -196,7 +211,7 @@ export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid
       }
       function filter() {
         cancelIndex();
-        state.query = search.value;
+        state.query = search.value.slice(0,queryLimit);
         state.theme = theme.value;
         state.unfinished = box.checked;
         state.page = 0;
