@@ -16,6 +16,7 @@ const body=mesh([
   [2,4,z+1],[2,5,z+1],[2,4,z+2],      // outside the aft jamb
 ], [0,1,2,3,4,5,6,3,4,7,8,9]);
 const gear=mesh([[0,0,0],[1,0,0],[0,1,0]],[0,1,2]);
+const original=structuredClone(body);
 const root=new T.Group();
 const stands=[{t:{x:0,z:0,u:1,v:0,ry:0},d:0}];
 parkedJets(T,{body,parts:[{mesh:gear,at:[0,-1,0]}]},root,stands);
@@ -30,7 +31,7 @@ for(const i of [10,11]){
 }
 assert.ok(position.getY(10)<position.getY(11),'cut preserves winding');
 assert.equal(position.getY(12),-1);
-assert.equal(body.idx.length,12,'the flying aircraft keeps a closed door');
+assert.deepEqual(body,original,'the flying aircraft keeps a closed door');
 plane.dispose();
 g.dispose();
 plane.material.dispose();
