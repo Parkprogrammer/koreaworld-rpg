@@ -7,6 +7,8 @@ import { button, itinerary } from './view.js';
 const SIZE = 12, OPTIONS = 4;
 const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
+export { DAYS, fetchPage, pick, nav, describe };
+
 async function fetchPage(key, limit, { signal, assetUrl }) {
   signal.throwIfAborted();
   const path = 'korea/rail-inbound/' + key + '.json';
