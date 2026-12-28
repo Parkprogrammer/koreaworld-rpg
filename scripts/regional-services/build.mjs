@@ -21,6 +21,7 @@ import { transit } from './transit.mjs';
 import { townServices } from './town-services.mjs';
 import { hamlets } from './hamlets.mjs';
 import { attachIslandStarts } from './island-starts.mjs';
+import { venueLeaves } from './venue-partition.mjs';
 import { localLeaves } from './local-partition.mjs';
 import { nameLeaves, spatialLeaves } from './partition.mjs';
 
@@ -100,7 +101,8 @@ attachIslandStarts(groups.get('island'));
 const nearby = {};
 for (const [kind, rows] of groups) {
   const local = ['bus', 'school', 'clinic', 'pharmacy', 'restroom'].includes(kind);
-  nearby[kind] = index(emit => local ? localLeaves(rows, emit, kind) : spatialLeaves(rows, emit), kind);
+  const split = kind === 'sport' || kind === 'civic' ? venueLeaves : spatialLeaves;
+  nearby[kind] = index(emit => local ? localLeaves(rows, emit, kind) : split(rows, emit), kind);
   console.log(kind, rows.length, sources[kind]);
 }
 const all = [...groups.values()].flat();

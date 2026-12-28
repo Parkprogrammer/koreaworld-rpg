@@ -100,8 +100,15 @@ function accept(best, row, score) {
     if (score < best[mid].score) hi = mid;
     else lo = mid + 1;
   }
-  best.splice(lo, 0, { row, score });
-  if (best.length > limit) best.pop();
+  // Results are capped at fourteen even when a dense page contains
+  // hundreds of nearer candidates. Reuse the outgoing slot instead of
+  // allocating a new result and the array returned by splice each time.
+  const end = Math.min(best.length, limit - 1);
+  const slot = best[end] || {};
+  for (let i = end; i > lo; i--) best[i] = best[i - 1];
+  slot.row = row;
+  slot.score = score;
+  best[lo] = slot;
 }
 
 // Search is explicit. No work while walking, no retained decoded leaves,

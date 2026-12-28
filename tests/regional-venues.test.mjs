@@ -69,3 +69,20 @@ test('district and nearby explorers expose the same verified public venues', () 
   assert.equal(serviceAreas(index, '고성 체육시설', romanizeKo).length, 2);
   assert.equal(serviceAreas(index, 'Jeju sports', romanizeKo)[0].kind, 'sport');
 });
+
+test('named community hubs and playing fields survive without generic or closed locations', () => {
+  for (const name of ['인제그라운드골프장', '귀둔다목적구장', '김수녕양궁장', '강창학종합경기장']) {
+    assert.equal(venueType(name), 'sport', name);
+  }
+  for (const name of ['강진아트홀', '지훈문학관', '전의면 행복누림터', '흥해복합커뮤니티센터']) {
+    assert.equal(venueType(name), 'civic', name);
+  }
+  for (const name of ['월드컵경기장', '인조잔디구장', '복합커뮤니티센터', '산악자전거경기장',
+    '다목적구장', '강진아트홀 주차장', '임시 청주아트홀', '하키경기장']) {
+    assert.equal(venueType(name), undefined, name);
+  }
+  const before = site('진주종합체육관', 200);
+  const alias = site('진주종합경기장', 210);
+  const rows = [...publicVenues([alias, before], new Map(), { at: () => 1 }, dry)];
+  assert.deepEqual(rows.map(row => row.name), [before.name]);
+});
