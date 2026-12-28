@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { encode, decode, merge, applyInPlace } from '../public/journey/save-code.js';
 
 const root = new URL('../', import.meta.url), rd = p => readFileSync(new URL(p, root), 'utf8');
 const { MAIL_CITIES, MAIL_FRIENDS, MAIL_DELAY_S, pickMail, pickPhotoMail, createFriendMail } = await import('../public/journey/friend-mail.js');
@@ -112,6 +113,10 @@ assert.deepEqual(mails(), []); assert.equal(cd.mail.last.week, isoWeek(T).key);
 cd.setToastLevel('all');
 // Regional cards resolve IDs against the album including sites outside the
 // arrival radius. Opening a postcard or jumping never awards a photo stamp.
+const metroCode = await encode({ mail: { week: wk.key, city: exp.city, spot: exp.spot,
+  name: exp.name, msg: exp.msg, at: MON + 90000 } });
+const metro = (await decode(metroCode)).data;
+assert.ok(!Object.hasOwn(metro.mail, 'scene'));
 const scenes = cd.scenic;
 const regional = new Set(scenes.map(s => s.city));
 assert.equal(regional.size, 154);
@@ -162,6 +167,36 @@ capture(false);
 play(95);
 assert.equal(cd.mail.last.spot, sokcho.p.spot);
 assert.equal(cd.mail.last.week, isoWeek(T).key);
+
+// Transfer the real photo postcard and its album entry through SWJ1.
+const received = cd.mail.last;
+for (const compress of [false, true]) {
+  const code = await encode(cd.core.saved, { compress });
+  assert.ok(code.startsWith('SWJ1'));
+  const {data} = await decode(code);
+  assert.deepEqual(data.mail, received);
+  assert.deepEqual(merge(metro, data).mail, received);
+  assert.deepEqual(merge(data, metro).mail, received);
+  assert.deepEqual(merge(data, {mail:null}).mail, received);
+  const later = { ...metro.mail, at: received.at + 1 };
+  const merged = merge(data, { mail: later });
+  assert.deepEqual(merged.mail, later);
+  assert.deepEqual(merged.album, data.album);
+  assert.throws(() => merge(data, {mail:{ ...received, scene: 'true' }}), {code:'schema'});
+  const stored = mem.get('koreaCityStamps');
+  mem.clear();
+  const imported = mk();
+  applyInPlace(imported.core.saved, merge(metro, data));
+  const restored = imported.mailCard(T);
+  assert.ok(restored.got);
+  restored.go();
+  assert.deepEqual(tps.at(-1), [sokcho.p.x, sokcho.p.z, sokcho.p.name]);
+  applyInPlace(imported.core.saved, merged);
+  assert.equal(imported.mail.last.scene, undefined);
+  imported.mailCard(T).go();
+  assert.deepEqual(tps.at(-1), [exp.x, exp.z, exp.name]);
+  mem.set('koreaCityStamps', stored);
+}
 
 // 연결
 assert.ok(rd('public/quests/quests.js').includes("if (cd.mailCard) { const v = cd.mailCard(); addCard(v.got, v.title, v.desc, v.go ? [['✉️ 엽서 명소로'"));
