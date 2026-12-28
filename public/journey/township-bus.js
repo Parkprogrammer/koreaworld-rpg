@@ -29,6 +29,7 @@ function showTrips(parent,data,context) {
   const available = new Set(data.pairs.map(p=>p.site.type));
   const category = select(form,[['',tr('모든 목적지')],...[...available].map(k=>[k,tr(signKinds[k])])]);
   const direction = select(form,[[0,tr('환승 지점에서 출발')],[1,tr('환승 지점으로 복귀')]]);
+  category.style.gridColumn = direction.style.gridColumn = '1 / -1';
   const day = select(form,[[1,tr('평일')],[2,tr('토요일')],[4,tr('일요일과 공휴일')]]);
   const today = ()=>String(serviceDay(window.__game?.weekday ?? tableWeekday()));
   day.value = today();
@@ -79,6 +80,7 @@ export function showTownship(context) {
   const prompt = tr('읍면 버스 환승 지점');
   const choice = select(element('div',root,null,'md-filters'),[['',prompt],...hubs.map(([t],i)=>
     [i,display(t[0])+' / '+display(t[3])+' / '+tr(hubTypes[t[4]?'station':'terminal'])])]);
+  choice.style.gridColumn = '1 / -1';
   choice.options[0].disabled = true;
   choice.dataset.townshipHub = '';
   element('small',root,tr('안내판은 게임 속 위치이며 간판은 상가 자료를 바탕으로 한 추정 위치입니다. 영업 여부와 실제 보행 경로는 확인되지 않았습니다.'));
