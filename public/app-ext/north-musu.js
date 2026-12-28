@@ -576,12 +576,29 @@ function faceAndHair(k,id){
     rings(k,[[0,1.384,.002,.105,.067],[0,1.499,.019,.119,.091,scarf],
       [0,1.552,.043,.119,.124,scarf],[0,1.609,.038,.097,.102,scarf],
       [0,1.633,.033,.042,.062,scarf]],10);
+    // Cloth wraps behind each ear and folds under the jaw. Give the
+    // two ends different lengths so the crease catches the light.
+    const pleat=id===0?0x304a60:0x973545;
     for(const s of sides){
-      const a=[s*.113,1.546,.086],b=[s*.117,1.409,.066];
-      const c=[s*.02,1.319,.169],d=[s*.077,1.401,.122];
-      k.face(a,b,c,null,scarf);k.face(c,d,a,null,scarf);
+      const temple=[s*.106,1.535,.105],ear=[s*.116,1.425,.051];
+      const chin=[s*.014,1.333,.151],edge=[s*.075,1.409,.121];
+      const fold=[s*.082,1.397,.104],back=[s*.061,1.362,.059];
+      const hem=[s*.099,1.42,.012],rim=[s*.11,1.508,.012];
+      k.face(temple,rim,hem,null,scarf);
+      k.face(temple,hem,ear,null,scarf);
+      k.face(hem,back,ear,null,scarf);
+      k.face(temple,ear,fold,null,scarf);
+      k.face(temple,fold,edge,null,pleat);
+      k.face(ear,back,fold,null,scarf);
+      k.face(back,chin,fold,null,scarf);
+      k.face(fold,chin,edge,null,pleat);
+      const y=s<0?1.259:1.244;
+      const tip=[s*.067,y,.179],ridge=[s*.046,y+.024,.194];
+      k.face(chin,[s*.004,1.307,.172],ridge,tip,scarf);
+      k.face(ridge,[s*.004,1.307,.172],[s*.023,y-.007,.179],null,pleat);
     }
-    k.box(0,1.315,.154,.07,.064,.053,scarf);
+    rings(k,[[0,1.297,.158,.008,.009],[.004,1.317,.164,.032,.026,scarf],
+      [-.004,1.337,.16,.026,.019,pleat],[0,1.345,.156,.01,.011,scarf]],7);
   }
 }
 
