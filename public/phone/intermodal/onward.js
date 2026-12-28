@@ -5,10 +5,11 @@ import { tr } from './views.js';
 // from this kerb. Check the day of arrival, including overnight journeys.
 export async function onward(station, goal, weekday, arrival, context) {
   const point = p => ['📍', '', 'p', p.x, p.z];
-  const { rides, partial } = await findLocal(point(station), point(goal), context);
   const day = (weekday + Math.floor(arrival / 1440)) % 7;
   const index = day < 5 ? 0 : day - 4;
-  return { rides: rides.filter(r => r.counts[index] > 0), partial, day };
+  // Filter before the local guide selects its twelve shortest approaches.
+  const { rides, partial } = await findLocal(point(station), point(goal), { ...context, serviceDay: index });
+  return { rides, partial, day };
 }
 
 export function localResults(state, ui, actions) {

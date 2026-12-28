@@ -31,6 +31,18 @@ for (const [day, minute, expected] of [[4, 1439, 0], [4, 1440, 1], [5, 1441, 2],
   assert.deepEqual(rides.map(r => r.no), ['line' + expected]);
 }
 
+// After midnight the first twelve (weekday-only) candidates cannot crowd
+// out weekend routes, even when they share boarding and alighting stops.
+const saved = tile.r;
+tile.r = Array.from({ length: 14 }, (_, i) =>
+  [String(i), 'run' + i, ...saved[i < 12 ? 0 : 1].slice(2)]);
+const weekend = await onward({ x: 1600, z: 4000 }, { x: 6400, z: 4000 }, 4, 1440, context);
+assert.deepEqual(weekend.rides.map(r => r.no), ['run12', 'run13']);
+assert.equal(weekend.partial, false);
+const reverse = await onward({ x: 6400, z: 4000 }, { x: 1600, z: 4000 }, 4, 1440, context);
+assert.deepEqual(reverse.rides, []);
+tile.r = saved;
+
 const files = [];
 globalThis.fetch = async (url, { signal }) => {
   signal?.throwIfAborted();
