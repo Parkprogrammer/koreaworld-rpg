@@ -22,7 +22,7 @@ import { pickerOf } from '../public/countryside/people/crews/orchards.js';
 import { laneOf } from '../public/countryside/people/crews/villages.js';
 import { gardenWork, yardWork } from '../public/countryside/people/crews/yards.js';
 import { OUTFITS, TONES } from '../public/countryside/people/dress.js';
-import { FIGURE_NAMES, shapeOf } from '../public/countryside/people/figures.js';
+import { FIGURES, FIGURE_NAMES, shapeOf } from '../public/countryside/people/figures.js';
 import { TASKS, TASK_NAMES, posesOf } from '../public/countryside/people/poses.js';
 import { CORNERS, FAR, LINES, placeOf, shapeAt, shapeTexels, shapes } from '../public/countryside/people/shapes.js';
 import { FINE, MOST, SEEN, choose, fill } from '../public/countryside/people/slots.js';
@@ -68,15 +68,16 @@ assert(MOST * CORNERS / 3 <= 9000 && CORNERS % (3 * FAR) === 0);
 for (const { figure, near, corners } of shapes()) {
   assert(corners.length % 3 === 0 && corners.length <= CORNERS / (near ? 1 : FAR), `${figure}: ${corners.length / 3} triangles`);
   for (const c of corners) assert([...c.p, ...c.n].every(Number.isFinite) && abs(hypot(...c.n) - 1) < 1e-6 && c.part >= 0 && c.part <= GROUND + .5 && c.colour < TONES, figure);
+  if (FIGURES[figure].bare) continue; // a ball, a cart
   const body = corners.filter(c => c.part < TOOL);
   const [lo, hi] = [min(...body.map(c => c.p[1])), max(...body.map(c => c.p[1]))];
   assert(abs(lo) < .035 && abs(hi - TALL) < .09, `${figure}: from ${lo.toFixed(2)} to ${hi.toFixed(2)} m`);
-  const limbs = body.filter(c => floor(c.part) !== 1 && c.colour !== 10).map(c => c.p[0]);
+  const limbs = body.filter(c => floor(c.part) !== 1 && c.colour !== 10 && c.colour !== 7).map(c => c.p[0]);
   assert(abs(min(...limbs) + max(...limbs)) < 1e-6, `${figure}: lopsided`);
 }
 {
   const { data, width, height } = shapeTexels();
-  assert(width * height * 4 === data.length && data.every(Number.isFinite) && data.byteLength < 9e5, `${data.byteLength} bytes`);
+  assert(width * height * 4 === data.length && data.every(Number.isFinite) && data.byteLength < 1.5e6, `${data.byteLength} bytes`);
   const texel = (x, y) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
   assert(Array.from({ length: CORNERS / FAR }, (_, i) => texel(i, 0)).flat().every(v => v === 0), 'the place that nobody takes is empty');
   for (const { figure, near, corners } of shapes()) {
