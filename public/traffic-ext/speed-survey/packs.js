@@ -43,10 +43,11 @@ export function createLimitPacks(get) {
     },
     // A tile has come in that no graph has been built with.
     late: () => { for (const e of tiles.values()) if (e.settled && e.data && !e.used) return true; return false; },
-    // Posted limits onto the regional edges of a new graph. graph.vlRev tells the sign renderer to look again.
+    // Posted limits onto the regional edges of a new graph. graph.vlRev tells the sign renderer to look again,
+    // vlFrom where those edges begin.
     apply(graph, from, curve) {
       const n = applyLimits(graph.edges, from, tileAt, curve);
-      graph.vlRev = (graph.vlRev | 0) + 1; graph.vlReal = n;
+      graph.vlRev = (graph.vlRev | 0) + 1; graph.vlReal = n; graph.vlFrom = from;
       return n;
     },
     tileAt,

@@ -34,6 +34,7 @@ assert.deepEqual([kmh(bypass), bypass.vo], [80, true], 'Chadong-ro, national roa
 assert.deepEqual([kmh(blossom), blossom.vo], [70, true], 'Beotkkot-ro');
 for (const e of city.edges()) if (e.vl) assert.ok(e.vo === true || e.vo === false && e.c <= 2, 'a limit is posted or a flagged estimate for the road class');
 const placed = signs();
+assert.equal(city.graph.vlFrom, city.seoul.edges, 'the sign scan skips the Seoul streets');
 assert.ok(placed.length > 5, placed.length + ' sign places');
 {
   const ends = new Map(city.edges().filter(e => e.vo).map(e => ['k' + [e.pts[0], e.pts[1], e.mx, e.mz].map(Math.round).join(), kmh(e)]));

@@ -23,11 +23,12 @@ export function signAtStart(e, edges, nodes) {
   return false;
 }
 
-// graph: the street graph ({ edges, nodes }). Returns [[spots, face cell, id, 0], ...] for signs whose first spot is within r of (px, pz).
+// graph: the street graph ({ edges, nodes, vlFrom }). Returns [[spots, face cell, id, 0], ...] for signs whose first spot is within r of (px, pz).
 // signSpots(row, oneWay) and values (the atlas faces) are the renderer's own.
 export function regionalSigns(graph, px, pz, r, values, signSpots) {
   const { edges, nodes } = graph, out = [];
-  for (const e of edges) {
+  for (let i = graph.vlFrom | 0; i < edges.length; i++) { // past the Seoul edges, which come first
+    const e = edges[i];
     if (!e || !e.kr || e.dead || !e.vo || !e.vl || e.ys || !(e.c >= 1) || !(e.L >= MIN_L)) continue;
     if (Math.abs(e.mx - px) > r + e.L || Math.abs(e.mz - pz) > r + e.L) continue;
     const cell = values.indexOf(kmhOf(e));
