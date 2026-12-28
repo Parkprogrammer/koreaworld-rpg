@@ -227,7 +227,13 @@ export async function connect(ctx) {
     const stop = e=>e.stopPropagation();
     for (const event of ['keydown','keyup','pointerdown','pointerup','touchstart','wheel','click'])
       d.addEventListener(event,stop);
-    d.addEventListener('close',()=>{loads.cancel(); d.remove(); if (dialog===d) dialog=null;},{once:true});
+    d.addEventListener('close',()=>{
+      loads.cancel();
+      d.remove();
+      // A close event can arrive after open() has installed a new dialog.
+      if (dialog === d) dialog = null;
+      window.__i18n?.releaseDetached?.();
+    },{once:true});
     document.body.append(d);
     home();
     d.showModal();
