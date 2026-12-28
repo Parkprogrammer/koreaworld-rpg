@@ -192,7 +192,7 @@ export function bestRides(routes, a, b, selected) {
 
 // Only inspect the twelve transfer services chosen by bestRides. Keep the
 // original outer stop fixed, staying on the same side of the turnaround.
-export function visitChanges(selected, ride, direct, incoming, add) {
+export function visitChanges(selected, ride, incoming, add) {
   const { route, startIndex } = selected;
   const endIndex = startIndex + ride.hops;
   const best = incoming ? ride.to : ride.from;
@@ -203,7 +203,11 @@ export function visitChanges(selected, ride, direct, incoming, add) {
     const point = route.points[n & MASK], stop = point.stop;
     if (stop[3] === best[3] && stop[4] === best[4]) continue;
     const distance = incoming ? point.end : point.start;
-    if (distance <= WALK && distance + (incoming ? ride.start : ride.end) < direct) {
+    // The middle pin only defines the search radius. Compare walking to
+    // the actual interchange with taking this leg, using distances already
+    // measured for each call. The passenger never walks back to the pin.
+    const savesWalk = incoming ? ride.start < point.start : ride.end < point.end;
+    if (distance <= WALK && savesWalk) {
       add(stop, distance, to - from);
     }
   }
