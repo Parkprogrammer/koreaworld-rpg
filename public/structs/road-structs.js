@@ -1,6 +1,7 @@
 import { clearBuildings, airTree, outsidePavement } from '../airports/clearance.js';
 import { paintHill } from './hill-paint.js';
 import { roofGear } from './roof-gear.js';
+import * as houses from './house-types.js';
 import { joinAnnexes } from './annexes.js';
 import { clearPavilions } from './pavilion-lots.js';
 import { metroBuildings } from './metro-buildings.js';
@@ -621,6 +622,8 @@ export function mk(I, b, h) {
   };
   f.airTree=(x,z)=>airTree(x,z) || !!noTree?.(x,z);
   f.roof=o=>roofGear(I.tables,o);
+  // Seoul and the south. Towns north of the line have their own walls.
+  f.look=houses.look;f.back=houses.back;f.piers2=houses.piers;f.skin=houses.skin;
   f.sill = sill; f.outside = outside; f.sw = strip; f.zx = zebra;
   // A bridge that leads into a tunnel comes down to the ground its mouth stands on. The baked end heights still expect the
   // road to go on over the hill.
@@ -676,7 +679,7 @@ export function mk(I, b, h) {
     const reach = winding < 0 ? -.6 : .6;
     for (let i = 0; i < edges.length; i++) {
       const [ux, uz, length] = edges[i];
-      if (length < 6 || slabWidth > 0 && Math.abs(ux * ax + uz * az) < .5 && length <= slabWidth * 1.25) continue;
+      if (length < 6 || slabWidth > 0 && Math.abs(ux * ax + uz * az) < .5 && length <= slabWidth * 1.25 || houses.back(reach * uz, -reach * ux)) continue;
       const j = (i + 1) % edges.length;
       const x = P[2*i], z = P[2*i+1], X = P[2*j], Z = P[2*j+1];
       const dx = reach * uz, dz = -reach * ux;
@@ -687,7 +690,8 @@ export function mk(I, b, h) {
       });
     }
   };
-  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa,rc,long)=>{
+  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa,rc,long,k)=>{
+    if(norm&&!ov&&!glass&&!giwa)houses.tint(wc,cx,cz,k,h);
     if(rc&&norm&&!ov)paintHill(wc,rc,cx,cz,h,long);
     if(h<18||!norm||ov||giwa)return;
     // Keep actual footprints, rooflines and explicit facade overrides. Reduce
