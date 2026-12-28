@@ -1,7 +1,8 @@
 // What the player deals with at every bridge, old or new: is it open, what does the board say, the ticket, and the walk from one end to the other.
 import { feeOf, hoursOf, litAt, stateOf } from './rules.js';
 import { boardLines, closedText } from './text.js';
-import { createDay, sunAt } from '../visit/east/when.js';
+import { createVisitDay } from '../visit/visit-day.js';
+import { sunAt } from '../visit/east/when.js';
 import { pause } from '../visit/pause.js';
 import { daySale } from '../visit/day-sale.js';
 import { onLine } from './fit.js';
@@ -11,7 +12,7 @@ const TICK = .5, READ = 2600; // seconds between two looks at the clock; millise
 
 /** boards: [t, side, metres from which each is read] in the frame of the bridge */
 export function createGuide(K, b, line, boards) {
-  const clock = createDay(), half = b.len / 2, near = [];
+  const clock = createVisitDay(), half = b.len / 2, near = [];
   let day = clock.step(K.hour(), Date.now()), state = 'open', left = 0, reading = false, came = 0, wind = 0, sun = null, sunDay = 0;
   const paid = () => hasDay(K.kept, 'ticket', day.n);
   const at = p => { const dx = p.x - line.x, dz = p.z - line.z; return [dx * sin(line.yaw) + dz * cos(line.yaw), dx * cos(line.yaw) - dz * sin(line.yaw)]; };

@@ -5,11 +5,11 @@
 //   phase(S), optional: when what it returns changes, the mesh is built anew (another feast, another season)
 //   offers(S, offer): prompts for a walker;  leave(S): before the mesh goes
 import { shapes, puppet } from '../rig.js';
-import { createDay } from './when.js';
+import { createVisitDay } from '../visit-day.js';
 import { openGround } from './crowd.js';
 
 export function createSite(K, site) {
-  const { THREE, G } = K, [ax, az] = site.at, day = createDay(), night = { value: 0 }, nearby = [], solids = [], people = new Map();
+  const { THREE, G } = K, [ax, az] = site.at, day = createVisitDay(), night = { value: 0 }, nearby = [], solids = [], people = new Map();
   let job = null, T = null, phase = '', tick = 0, lastH = null, lastT = 0, lamp = null, dead = false, faulty = false;
   const S = {
     // slow: true in one frame every half second, for whatever need not be asked each time
