@@ -21,7 +21,7 @@ export function createWash(THREE, at, kind) {
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
   geometry.computeBoundingSphere();
-  const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'ground-floodlight';
   mesh.raycast = () => {};
