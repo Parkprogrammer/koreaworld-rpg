@@ -4,10 +4,9 @@
 //   format.js rows    sizes.js rules of the sports    parts.js sites of a pitch    surface.js, track.js, diamond.js ground    marks/ lines    gear/ what stands there
 import { frame } from '../../countryside/hill/frame.js';
 import { rectangle } from '../drape.js';
-import { createStore } from '../store.js';
 import { courtOf, lineOn } from './colours.js';
 import { buildBackstop, buildFoul, buildInfield, buildOutfield } from './diamond.js';
-import { SURFACES, decodePitch } from './format.js';
+import { SURFACES } from './format.js';
 import { buildGates, buildHoop, buildNet } from './gear/courts.js';
 import { buildFence } from './gear/fence.js';
 import { buildGoal } from './gear/goals.js';
@@ -15,7 +14,7 @@ import { buildMast } from './gear/lamps.js';
 import { buildRamp, buildTarget } from './gear/play.js';
 import { COURT_LINE, COURT_MARKS, isHalf } from './marks/courts.js';
 import { FIELD_LINE, FIELD_MARKS, open } from './marks/fields.js';
-import { partsOf, reachOf } from './parts.js';
+import { itemOf, store as real } from './real.js';
 import { COURT, PAINT, liftOf, paint, spacing, tile } from './surface.js';
 import { buildBend, buildEnd, buildSprint, buildStraight } from './track.js';
 
@@ -23,14 +22,8 @@ export const id = 'pitches';
 export const R = 220;
 export const FINE = 60;
 
-/** A pitch as the store lists it. Its sites are made when the player first comes near */
-export function itemOf(row, x, z) {
-  const pitch = decodePitch(row, x, z);
-  let parts = null;
-  return { x, z, r: reachOf(pitch), pitch, get parts() { return parts ||= partsOf(pitch); } };
-}
-
-export const load = () => createStore(id, itemOf);
+export { itemOf };
+export const load = () => real;
 export const away = store => (store.clear(), []);
 
 export function sites(store, x, z, r) {

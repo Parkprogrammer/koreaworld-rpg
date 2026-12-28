@@ -11,17 +11,16 @@ import { FENCES } from '../barriers/fences.js';
 import { solid } from '../barriers/lay.js';
 import { onSlope } from '../pits/machines.js';
 import { pergola } from '../playgrounds/shapes.js';
-import { createStore } from '../store.js';
 import { booth, car, sign, signal } from './beside.js';
 import { arm, bar, bay, bend, core, hill, road, yard } from './course.js';
 import { aframe, board, jump, lock, post, seesaw, tunnel, tyre, walk, weave } from './dogs.js';
-import { unpack } from './format.js';
+import { store as real } from './real.js';
 
 export const id = 'training';
 export const R = 180;
 export const FINE = 35;
 
-export const load = () => createStore('training', unpack);
+export const load = () => real;
 export const away = store => {
   store.clear();
   return [];

@@ -52,7 +52,7 @@ export function sites(_, x, z, r) {
 }
 
 const BUILD = {
-  swings: (W, s) => swings(W, 0, 0, 0, s.colours, s.seed, false),
+  swings: (W, s) => swings(W, 0, 0, 0, s.colours, s.seed, false, s.taken),
   seesaw: (W, s) => seesaw(W, 0, 0, 0, s.colours, s.seed),
   rider: (W, s) => rider(W, 0, 0, 0, s.colours, hash(s.seed, 2, 13)),
   ladder: (W, s) => monkey(W, 0, 0, 0, s.colours),
