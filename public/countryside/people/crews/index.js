@@ -17,8 +17,8 @@ export function createCrews(env, spots) {
   let turn = 0;
   let last = null;
   return (x, z, r, clock) => {
-    if (!last || Math.hypot(x - last[0], z - last[1]) > JUMP) said.fill([]);
-    last = [x, z];
+    if (!last || clock.key !== last[2] || Math.hypot(x - last[0], z - last[1]) > JUMP) said.fill([]);
+    last = [x, z, clock.key];
     for (let k = 0; k < 2; k++) {
       said[turn] = sources[turn](x, z, r, clock);
       turn = (turn + 1) % sources.length;
