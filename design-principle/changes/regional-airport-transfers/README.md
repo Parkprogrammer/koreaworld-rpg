@@ -5,7 +5,7 @@
 |PC 1366 × 768|[PC before](pc-before.png)|[PC after](pc-after.png)|[17.69%](pc-diff.png)|
 |Mobile 360 × 740|[Mobile before](mobile-before.png)|[Mobile after](mobile-after.png)|[40.31%](mobile-diff.png)|
 
-- Before · origin/main `db67bbe0f91d102e05c3d2b5c8a9a13366b03e08`
+- Before · origin/main `d05acace97093c202ea669b072b29ca0d5463211`
 - After · feat/regional-airport-transfers `9a2261b710c3ba62b16d1cfe9a906df5e84d2c9c`
 
 강원 지역의 같은 위치(x 88161, z 11909)에서 수요일, 한국어, 모든 환승 유형, 모든 목적지, 환승 지점 출발로 설정하고 ‘원주공항’을 검색했습니다. 변경 전에는 결과가 없었고 변경 후에는 9개 목적지 중 첫 4개가 첫 페이지에 나옵니다. 첫 항목은 횡성풍수원천주교회로 가는 60번 버스입니다. 정류장과 환승 지점 사이 거리는 직선거리 추정값입니다.
