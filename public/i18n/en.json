@@ -27961,5 +27961,6 @@
   "정답이에요": "Correct",
   "틀린 문제만 다시 풀 수 있어요.": "Try the questions you missed again.",
   "현재 시군의 문제가 없어요. 다른 지역을 골라 주세요.": "No questions for your district yet. Choose another district.",
-  "현재 위치 {0} 3문제": "Practise in {0} (3 questions)"
+  "현재 위치 {0} 3문제": "Practise in {0} (3 questions)",
+  "OpenStreetMap 도로 시설 (서울 밖)": "OpenStreetMap road furniture outside Seoul"
 }
