@@ -121,6 +121,7 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   ```
 - Korean Public Administrative, Commercial and Building Records (when imported):
   MOLIT V-World, Architecture HUB, SBIZ, Seoul Open Data Plaza (KOGL Type 1 / 공공누리 제1유형)
+- Regional beach exclusions and salt pond overlap / 지방 해변 배치 제한과 염전 경계 (`data/osm-bathing-areas.json`, `data/sea/osm-salt-overlap.json`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Geofabrik South Korea](https://download.geofabrik.de/asia/south-korea.html) 2026-12-10, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [Beach source / 해변 출처](docs/BATHING-AREAS.md), [salt pond source / 염전 출처](docs/SALT-PLACEMENT.md).
 - Land cover (`public/korea/lc_*.bin`, Seoul terrain cover): ESA WorldCover 2021 v200
   (CC BY 4.0, (c) ESA WorldCover project / Contains modified Copernicus Sentinel data)
 - Places and facilities: Overture Maps Foundation places/base themes (CDLA-Permissive-2.0,
