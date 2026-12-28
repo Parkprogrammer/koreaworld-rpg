@@ -19,6 +19,15 @@ const categories = new Map(Object.entries(labels).map(([kind, text]) =>
   [text.split(' (')[0].replaceAll(' ', ''), kind]));
 for (const [text, kind] of Object.entries({
   체육시설: 'sport', 체육관: 'sport', 문화시설: 'civic', 주민시설: 'civic',
+  // Match the visible English menu names in either word order.
+  touristattraction: 'attraction', ruralexperiencevillage: 'village',
+  touristinformationcentre: 'touristinfo', touristinformationcenter: 'touristinfo',
+  localsportsfacility: 'sport', sportsfacility: 'sport', communityandculturalvenue: 'civic',
+  localmarket: 'market', registeredheritage: 'monument', townshipnoticeboard: 'board',
+  farmequipmentrentalyard: 'machinery', villageentrance: 'hamlet',
+  ricecakeshopandricemillsign: 'mill', ricemill: 'mill', gasstationsign: 'fuel',
+  grocerystore: 'grocer', localgrocerysign: 'grocer', guesthouse: 'homestay',
+  guesthousesign: 'homestay', autorepairsign: 'garage', autorepairshop: 'garage',
   sports: 'sport', civic: 'civic', communitycenter: 'civic',
   슈퍼: 'grocer', 수퍼: 'grocer', 슈퍼마켓: 'grocer', 수퍼마켓: 'grocer', 동네슈퍼: 'grocer',
   grocery: 'grocer', groceryshop: 'grocer', supermarket: 'grocer',
@@ -84,7 +93,7 @@ export function districtQuery(index, query, romanize) {
 }
 
 function category(words) {
-  const text = words.join('');
+  const text = words.join('').replace(/\(2017-2020records\)$/, '');
   if (categories.has(text)) return categories.get(text);
   if (/^[a-z]+s$/.test(text)) return categories.get(text.replace(/ies$|s$/, ending => ending === 'ies' ? 'y' : ''));
 }
@@ -107,11 +116,11 @@ export function serviceAreas(index, query, romanize) {
   if (!index.districts || !index.areas || !query || query.length > 100 || !/\s/.test(query)) return;
   const words = query.normalize('NFC').toLowerCase().trim().split(/\s+/);
   const separator = words.indexOf('in');
-  if (separator > 0 && separator <= 3 && separator < words.length - 1) {
+  if (separator > 0 && separator <= 7 && separator < words.length - 1) {
     const kind = category(words.slice(0, separator));
     if (kind && index.nearby[kind]) return resolveArea(index, words.slice(separator + 1), romanize, kind, spellings(index.areas, romanize));
   }
-  for (let i = Math.max(1, words.length - 3); i < words.length; i++) {
+  for (let i = Math.max(1, words.length - 7); i < words.length; i++) {
     const kind = category(words.slice(i));
     if (!kind || !index.nearby[kind]) continue;
     const choices = resolveArea(index, words.slice(0, i), romanize, kind, spellings(index.areas, romanize));
