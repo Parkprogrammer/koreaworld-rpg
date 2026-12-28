@@ -41,6 +41,7 @@ export const THEMES = [
   () => import('../grounds/golf/theme.js'), // golf courses: greens, tees, bunkers, ranges
   () => import('../grounds/pitches/theme.js'), // sports pitches and running tracks
   () => import('../grounds/playgrounds/theme.js'), // playgrounds of estates, parks and villages
+  () => import('../grounds/barriers/theme.js'), // walls, fences, hedges and retaining walls of the map
 ];
 
 const KST = 324e5;
