@@ -530,10 +530,13 @@ const SMOOTH_FLOOD = new Set([2, 8, 12]), SMOOTH_EDGE = 5;
 // scripts/blender/gen_palaces.py minga) paved town ground (0, built-up WorldCover and the 6 m building stamp) and stone plaza (6) read as
 // city paving between thatched houses; they become bare packed earth (12). Fields, gardens, trees and water stay. Estimated, not surveyed.
 // Same cells from world position on both tiles of a seam and on fast tiles (no change when the full tile lands). Returns the cells changed.
-const FOLK_GROUND = /^(palace-kr-hanok-hahoe-\d+|thatched-village)$/;
+const FOLK_GROUND = /^(palace-kr-hanok-hahoe-\d+|thatched-village|earth-yard)$/;
 // Naganeupseong and Seongeup have no hero outline: their thatched-village circles (korea-atlas.json cfg.hanok, fourth value 3) stand in for it.
 // A fifth value 1 keeps the ground and lanes paved: the houses north of the Seongeup wall stand on asphalt lots in the satellite picture.
-const folkCircle = ([x, z, r]) => ({ id: 'thatched-village', x, z, r, poly: Array.from({ length: 48 }, (_, i) => (i & 1 ? z + r * Math.sin((i >> 1) * Math.PI / 12) : x + r * Math.cos((i >> 1) * Math.PI / 12))) });
+// A fifth value 2 gives a temple, seowon or tiled village (fourth value 1 or 2) the same bare earth: their yards are swept sandy soil, not asphalt.
+// Their lanes become plain paved ways as in Hahoe, not dirt trails.
+// A fifth value 3 also takes the grass and field cells: in Seonbichon the land cover map reads the sandy yards between the houses as grass (estimate).
+const folkCircle = ([x, z, r, kind, ground]) => ({ bare: ground === 3, id: kind === 3 ? 'thatched-village' : 'earth-yard', x, z, r, poly: Array.from({ length: 48 }, (_, i) => (i & 1 ? z + r * Math.sin((i >> 1) * Math.PI / 12) : x + r * Math.cos((i >> 1) * Math.PI / 12))) });
 function folkGround(n, cell, x0, z0, cover, exs) {
   let k = 0;
   for (const e of exs || []) {
@@ -541,7 +544,7 @@ function folkGround(n, cell, x0, z0, cover, exs) {
     const i0 = Mx(0, Mf((e.x - e.r - x0) / cell)), i1 = Mn(n - 1, Mc((e.x + e.r - x0) / cell)), j0 = Mx(0, Mf((e.z - e.r - z0) / cell)), j1 = Mn(n - 1, Mc((e.z + e.r - z0) / cell));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const q = j * n + i, c = cover[q];
-      if ((c === 0 || c === 6) && pip(x0 + i * cell, z0 + j * cell, e.poly)) { cover[q] = 12; k++; }
+      if ((c === 0 || c === 6 || e.bare && (c === 2 || c === 11)) && pip(x0 + i * cell, z0 + j * cell, e.poly)) { cover[q] = 12; k++; }
     }
   }
   return k;
@@ -936,7 +939,15 @@ const nodeRoads = async roads => {
   for (const r of roads) (r.c >= 1 && r.c <= 4 && !(r.flags & RFLAG_BRIDGE) &&
     (r.flags<REGIONAL_ROUTED || r.flags>=128) && r.pts.length >= 4 ? J : keep).push(r);
   if (J.length < 2) return roads;
-  const [A, O] = rx.noderizeWays(J.map(r => [r.c, r.w, ...r.pts]), J);
+  // Give the junction pass its own writable lines. The packed source points
+  // and metadata stay untouched for other consumers of this road tile.
+  const lines = J.map(({ c, w, pts }) => {
+    const line = new Array(pts.length + 2);
+    line[0] = c; line[1] = w;
+    for (let i = 0; i < pts.length; i++) line[i + 2] = pts[i];
+    return line;
+  });
+  const [A, O] = rx.noderizeWays(lines, J, undefined, true);
   // [BLDG-B] drop a vertex within 0.25 m of the previous one: noderizeWays puts a crossing or T junction point on a vertex the line
   // already has (the other line's segment ends there), and the zero-length segments gave the worker degenerate ribbon and junction
   // triangles (patchy junction surface, Seomyeon 35.15767,129.05908, gpu-a 1211-d)
@@ -1001,11 +1012,11 @@ function terrainBounds(x0, z0, x1, z1, cell) {
   return { x0: x0 - pad, z0: z0 - pad, x1: x1 + pad, z1: z1 + pad };
 }
 
-function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false) {
+function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false, signsOnly = false) {
   const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
   if (o1 <= o0 + 2) return null;
   let o = o0; const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, dc = (q, b) => Mr((b - 250 + q / 64) * 10) * .1;
-  const nb = dv.getUint16(o, true), blds = bounds ? [] : new Array(nb); o += 2;
+  const nb = dv.getUint16(o, true), blds = signsOnly ? null : bounds ? [] : new Array(nb); o += 2;
   // Reject only footprints entirely beyond the same side of the window.
   // SKRB stores coordinates in 1/64 m relative to the slot minus 250 m.
   let left, right, top, bottom;
@@ -1015,6 +1026,7 @@ function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false) {
   }
   for (let k = 0; k < nb; k++) {
     const hd = dv.getUint16(o, true), h8 = u8[o + 2], ay = u8[o + 3], nv = hd & 15, kd = hd >>> 4 & 7; o += 4;
+    if (signsOnly) { o += nv ? nv * 4 : 6; continue; }
     if (bounds) {
       if (onlyGreenhouses && !(hd & 8192)) { o += nv ? nv * 4 : 6; continue; }
       if (nv) {
@@ -1421,7 +1433,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     for (let a = Mf((x - r) / CHUNK_SIZE); a <= Mf((x + r) / CHUNK_SIZE); a++) for (let b = Mf((z - r) / CHUNK_SIZE); b <= Mf((z + r) / CHUNK_SIZE); b++) for (const t of B.at(a, b)) if (levelled(t)) out.add(t);
     return [...out];
   };
-  const readSlot = async (tx, tz, missing, bounds) => {
+  const readSlot = async (tx, tz, missing, bounds, signsOnly = false) => {
     await readyP;
     const kp = north?.owns(tx, tz), key = `${tx >> 5}_${tz >> 5}`;
     const m = kp ? await north.macro('m', tx, tz) : mSet.has(key) && await buildingFiles(key);
@@ -1430,8 +1442,27 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       return undefined;
     }
     await kBrk();
-    return decodeBuildingSlot(m, tx, tz, kp, bounds);
+    return decodeBuildingSlot(m, tx, tz, kp, bounds, false, signsOnly);
   };
+
+  // Same 500 m cell and trade codes as the sign painter. The existing
+  // building and overflow caches share requests with streaming and NPCs.
+  async function searchShops(tx, tz) {
+    await readyP;
+    if (north?.owns(tx, tz)) return [];
+    if (!atlas && !await loadAtlas()) return null;
+    let missing = false;
+    const slot = await readSlot(tx, tz, () => { missing = true; }, undefined, true);
+    if (missing) return null;
+    if (!slot) return [];
+    // build-regional-shops writes overflow only when the 80 places in
+    // a regular cell filled up. Sparse villages need no extra request.
+    const signs = slot.signs;
+    if (signs.length >= 80) {
+      appendShopSigns(await moreShops(tx, tz), tx, tz, (x, z, trade, name) => signs.push([x, z, 0, trade, name]));
+    }
+    return krSigns(signs);
+  }
 
   const tileLoop = (x0, z0, x1, z1, z, fn) => {
     const [laN, loW] = toLL(x0, z0), [laS, loE] = toLL(x1, z1), out = [];
@@ -2274,6 +2305,8 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     { const campus = await groundOf(tx, tz); if (campus) coverGround(campus, cover); }
     if (tz > 430) { const g = await import('../nature/jeju-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover); } // rocks of Jeju the 30 m elevation model smooths away
     if (tz > 463 && tz < 469) { const g = await import('../nature/halla-ground.js').catch(() => null), d = g?.near(tx, tz) && await g.load(); if (d) g.paint(d, x0, z0, n, cell, heights, cover); } // the summit of Hallasan: crater lake, bare walls, no tall wood above the firs
+    if (tx === 144 || tx === 145) { const g = await import('../nature/museom-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover); } // the sand bed of the Naeseongcheon round Museom village
+    if (tx === 141 && (tz === 70 || tz === 71) || tx === 150 && (tz === 62 || tz === 63)) { const g = await import('../nature/sosu-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights); } // the level court of the Sosu Museum the brook of Seonbichon and a court of Buseoksa, Yeongju
     if (tx === 37 || tx === 38) { const g = await import('../nature/maisan-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover); } // the two rock peaks of Jinan, which it smears
     { const g = await import('./crags.js').catch(() => null), k = g?.place(tx, tz), rock = k && await g.load(k); if (rock) g.paint(rock, x0, z0, n, cell, heights, cover); } // crags of Wolchulsan, Seoraksan and others, seen by satellite
     if (tx > 129 && tx < 133 && tz > -72 && tz < -69) { const g = await import('../nature/ulsan-ground.js').catch(() => null), d = g?.near(tx, tz) && await g.load(); if (d) g.paint(d, x0, z0, n, cell, heights, cover); } // Ulsanbawi, after the crags: its own surface
@@ -2295,7 +2328,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   const basesIn = async (tx, tz) => (await Promise.all(tablesFor(tx * CHUNK_SIZE + 250, tz * CHUNK_SIZE + 250, O).map(baseFiles))).flatMap(m => m?.get(`${tx},${tz}`) || []);
 
   let hEx = null;
-  const folkEx = () => [...heroEx().filter(e => FOLK_GROUND.test(e.id)), ...precinctXZ.filter(c => c[3] === 3 && !c[4]).map(folkCircle)];
+  const folkEx = () => [...heroEx().filter(e => FOLK_GROUND.test(e.id)), ...precinctXZ.filter(c => c[4] > 1 || c[3] === 3 && !c[4]).map(folkCircle)];
   const heroEx = () => hEx ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr).map(l => heroLandmarkExclusion(l, lo => (lo - O.lon) * O.kx, la => (O.lat - la) * O.kz));
   let tall; const towers = () => tall ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr && l.h >= TOWER_H).map(l => ({ hill: ON_HILL.has(l.id), x: (l.lon - O.lon) * O.kx, z: (O.lat - l.lat) * O.kz, r: l.exclusionRadius || 0 }));
   const buildChunk = (tx, tz, sig) => {
@@ -2355,7 +2388,9 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
         roads.push(r);
         for (let i = 0; i + 3 < r.pts.length; i += 2) regRoadSeg(r.pts[i], r.pts[i + 1], r.pts[i + 2], r.pts[i + 3], r.c, r.flags);
       }
+      const logs = tx === 289 && tz === 185 && (await import('../nature/museom-ground.js').catch(() => null))?.onBridge; // the log footbridge of Museom is a model, not a paved way
       for (const r of minorRoadsFill(rSlot, mvts, tx, tz)) {
+        if (logs && logs(r.pts)) continue;
         roads.push(r);
         for (let i = 0; i + 3 < r.pts.length; i += 2) regRoadSeg(r.pts[i], r.pts[i + 1], r.pts[i + 2], r.pts[i + 3], r.c, r.flags);
       }
@@ -2575,7 +2610,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
 
   return {
     readyP, enableNorth, disableNorth, scenery, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
-    macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
+    macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, searchShops, setTileMasked,
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); hills?.light(hex); north?.relief?.light(hex); },
     buildTerrain, dressTile, lotOf, buildChunk, roofCaps, shopFronts, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
