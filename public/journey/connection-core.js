@@ -6,6 +6,9 @@ export const version = 2;
 const fold = s => s.normalize('NFC').toLowerCase().replace(/[\s'()-]/g,'');
 const integer = (n,min,max)=>Number.isInteger(n) && n>=min && n<=max;
 
+// District-only destinations share route cards with interchanges.
+categories.library = '공공도서관';
+
 export function nearestArea(areas,{x,z}) {
   let selected = areas[0][0], best = Infinity;
   for (const [id,,,centers] of areas) for (let i=0; i<centers.length; i+=2) {

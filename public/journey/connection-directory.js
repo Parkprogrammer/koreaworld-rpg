@@ -78,6 +78,10 @@ function renderArea(root,dialog,options,data,pinned) {
   const exact = checkbox(form,tr('정류장 순서 추정 노선 제외'));
   button(form,tr('검색 초기화'),()=>{ form.reset(); day.value=String(initial); reviseHubs(); });
   const nav = element('div',root,null,'md-bar');
+  if (data.library) {
+    category.remove();
+    exact.parentElement.remove();
+  }
   const prev = button(nav,tr('이전'),()=>{ page--; draw(); });
   const count = element('output',nav);
   count.setAttribute('aria-live','polite');
@@ -135,6 +139,21 @@ export function openBusDirectory(options,onward) {
   const view = openDirectory('connection-directory',title,'버스 노선 불러오는 중');
   if (!view) return;
   const {dialog,status,controller} = view;
+  if (!onward) {
+    const open = button(dialog,tr('공공도서관 가는 버스'),async()=>{
+      open.disabled = true;
+      try {
+        const {openLibraries} = await import('./library-bus-directory.js');
+        if (!dialog.open) return;
+        openLibraries(options,renderArea,openConnectionDirectory,display);
+        dialog.close();
+      } catch {
+        open.disabled = false;
+        open.textContent = tr('도서관 노선 다시 불러오기');
+      }
+    });
+    open.dataset.libraries = '';
+  }
   dialog.style.overflowWrap = 'anywhere';
   const bar = element('div',dialog,null,'md-bar');
   let province;
