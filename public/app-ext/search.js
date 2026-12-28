@@ -154,7 +154,12 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const nearReady = q => q && q.trim() ? near.ensure(q) : Promise.resolve([]);
   function nearbyInput(q, id) {
     if (!q) return near.cancel();
-    near.ensure(q).then(rows => {
+    const lookup = near.ensure(q);
+    // The caller paints immediately. A warm lookup may already be in
+    // that paint, including the platforms for an unchanged bus filter.
+    const signs = near.rows, platforms = near.stops;
+    lookup.then(rows => {
+      if (rows === signs && near.stops === platforms) return;
       if (op && rid === id && !guide && rows === near.rows) draw();
     });
   }
@@ -471,8 +476,10 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const trail = arrivalRows(txt, 'a');
     if (trail) return go(trail[0], 'offline');
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
+    const points = civicQuery(txt) ? civicFor(txt) : null;
     init(); await Promise.all([jp, map.destinations?.(txt), nearReady(txt)]);
-    const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : civicQuery(txt) ? find(txt, 'a', await civicFor(txt))[0]
+    const facilities = points && await points;
+    const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : facilities ? find(txt, 'a', facilities)[0]
       : find(txt, 'a', [])[0] ?? (await natureFor(txt.trim()))[0]?.row;
     return i ? go(i, e?.source || 'offline') : (e && onToast(ds.oob), e || { ok: false });
   };
@@ -551,10 +558,11 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (!q.trim()) return [];
     const trail = arrivalRows(q, 'a');
     if (trail) return trail;
-    init(); await Promise.all([jp, nearReady(q)]);
+    init();
+    const [facilities] = await Promise.all([civicQuery(q) ? civicFor(q) : null, jp, nearReady(q)]);
     const e = parseExternalMapInput(q);
     if (e) return e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon)]] : [];
-    if (civicQuery(q)) return find(q, 'a', await civicFor(q));
+    if (facilities) return find(q, 'a', facilities);
     const base = find(q, 'a', []);
     return base.length ? base : (await natureFor(q.trim())).map(hit => hit.row);
   };
