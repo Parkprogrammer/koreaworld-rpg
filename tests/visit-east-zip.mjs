@@ -70,6 +70,19 @@ const real = document.createElement, made = []; document.createElement = () => {
     assert.ok(!w.P.rider && !w.G.st.seat);
     w.set(2026, 10, 10, 13).run(1);
   }
+  const { x, z } = w.P.spot.top;
+  const walked = w.P.go();
+  w.go(x + 2.7, z);
+  await walked;
+  assert.equal(w.won, 1e6, 'walking away before the debit cancels the ticket');
+  assert.ok(!w.P.rider && !w.G.st.seat);
+  w.go(x + 1, z);
+  const switched = w.P.go();
+  w.G.npc = { life: { n: { uuid: 'other' } } };
+  await switched;
+  assert.equal(w.won, 1e6, 'a different visitor cannot pay for the pending ride');
+  assert.ok(!w.P.rider && !w.G.st.seat);
+  w.G.npc = null;
   w.K.pay = charge;
 }
 await Promise.all([w.P.go(), w.P.go()]); assert.equal(w.won, 1e6 - 35000); const r = w.P.rider; assert.ok(r && w.G.st.seat, 'on the line'); assert.ok(!w.offers().length);
