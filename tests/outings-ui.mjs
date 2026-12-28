@@ -52,9 +52,15 @@ assert.equal(d.nodes().filter(n=>n.tag==='small').length,5);
 const input = d.find('search'), theme = d.find('select'), box = d.find('checkbox');
 const first = d.nodes().find(n=>n.textContent==='산책 1');
 assert.ok(first);
+const live = d.nodes().find(n=>n.role==='status');
+let status = live.textContent, updates = 0;
+Object.defineProperty(live,'textContent',{
+  get:()=>status, set:value=>{ updates++; status=value; },
+});
 input.value = '송 림';
 input.oninput();
 assert.ok(d.nodes().includes(first),'identical results keep their buttons');
+assert.equal(updates,0,'identical results should not reannounce the live region');
 d.pass.active.index = 2;
 input.oninput();
 assert.match(d.text(),/진행 중 2\/2/);
@@ -64,6 +70,7 @@ assert.match(d.text(),/✓ 산책 1/);
 d.pass.done.delete('test-1');
 theme.value = 'green';
 theme.onchange();
+assert.match(status,/코스 30개/);
 box.checked = true;
 box.onchange();
 assert.equal(d.find('search'),input,'typing preserves focus and composition');

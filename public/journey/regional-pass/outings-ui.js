@@ -145,7 +145,7 @@ export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid
       // Hangul composition often changes the query without changing the five
       // displayed routes. Keep those buttons mounted as long as their stamps
       // and the enabled navigation choices are still current.
-      let shown;
+      let shown, announcedCount;
       function draw() {
         const query = normalize(state.query);
         const hits = !query && !state.theme && !state.district && !state.unfinished ? entries
@@ -170,9 +170,13 @@ export function showOutings({en,body,el,action,note,reset,home,pass,detail,valid
           });
           return;
         }
-        summary.textContent = text('코스 '+hits.length+'개',hits.length+' '+(hits.length===1?'route':'routes'))+
-          (pages>1?'   '+(state.page+1)+'/'+pages:'');
         const offset = state.page*pageSize;
+        // Replacing an unchanged live-region text node can repeat announcements.
+        if (!shown || announcedCount!==hits.length || shown.offset!==offset) {
+          announcedCount = hits.length;
+          summary.textContent = text('코스 '+hits.length+'개',hits.length+' '+(hits.length===1?'route':'routes'))+
+            (pages>1?'   '+(state.page+1)+'/'+pages:'');
+        }
         const visible = hits.slice(offset,offset+pageSize);
         const activeId = pass.active?.route.id, progress = pass.active?.index;
         const stamps = visible.reduce((mask,r,i)=>pass.done.has(r.id)?mask|(1<<i):mask,0);
