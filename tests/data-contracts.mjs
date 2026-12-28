@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { provinces as villageRegions } from '../public/journey/rural/villages/catalog.js';
+import { validate as checkVillages } from '../public/journey/rural/villages/directory.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
 import { tours } from '../public/journey/tour-index.js';
 import { FILES as STOREFRONTS } from '../public/props-ext/storefronts.js';
@@ -377,6 +379,16 @@ for (const [province, url] of marketRegions) {
 }
 const provincialGuides = ['gg','gw','cb','cn','jb','jn','gb','gn','jeju'].flatMap(id =>
   [`heritage-local/${id}.json`, `tree-local/${id}.json`, `walk-local/${id}.json`]);
+const villagePages = new Set();
+for (const [province, , url] of villageRegions) {
+  const name = 'village-programs/' + url.pathname.split('/').at(-1);
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!villagePages.has(name), 'duplicate village pack ' + name);
+  checkVillages(json(name), province);
+  villagePages.add(name);
+  provincialGuides.push(name);
+}
+assert.equal(villagePages.size, 16, 'village program provinces');
 const tourGuides = tours.map(([id, , url]) => {
   const name = `connection-tours/${id}.json`;
   assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
