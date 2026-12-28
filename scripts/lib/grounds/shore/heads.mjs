@@ -1,4 +1,4 @@
-// Lights at the ends of breakwaters. South Korea belongs to region B of the IALA buoyage (해양수산부, 항로표지의 기능 및 규격에 관한 기준): who comes in from the sea has red
+// Lights at the ends of breakwaters. South Korea belongs to region B of the IALA buoyage (해양수산부, 항로표지 기능 및 규격에 관한 기준): who comes in from the sea has red
 // lights on the right (starboard) and green ones on the left (port). The towers on the right are red, those on the left mostly white, as the list of
 // Korean lights by R. Rowlett has them (ibiblio.org/lighthouse/krbuss.htm). 814 breakwaters of the country have one (doi.org/10.5394/KINPR.2021.45.6.306).
 //   ESTIMATED: which ends carry one, and the way in, read from which side of the breakwater is sheltered and from where the other end of the entrance lies.

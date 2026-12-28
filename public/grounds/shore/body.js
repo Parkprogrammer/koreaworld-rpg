@@ -58,21 +58,24 @@ function outOf(crown, end) {
 
 const down = (p, way, run, y) => [p[0] + way[0] * run, y, p[2] + way[2] * run];
 
-/** The slopes of a run: { a, b (at the crown), c, d (below b and a), face, out, stretch (its number, or -1 round an end) } */
+/** The slopes of a run: { a, b (at the crown), c, d (below b and a), face, out, stretch (its number, or -1 round an end), draws: a random number of either end } */
 export function slopesOf(site, crown = crownOf(site)) {
   const y = site.water - UNDER;
   const out = [];
+  // from the numbers of the row, so that two sites agree at the station they share
+  const draw = i => hash(...site.stations[i].slice(0, 2).map(v => Math.round(v * 10)), 3);
   [['left', 1], ['right', -1]].forEach(([side, e], k) => {
     if (!SLOPED.has(site.faces[k])) return;
     for (let i = 1; i < crown.length; i++) {
       const [p, q] = [crown[i - 1], crown[i]];
       const [np, nq] = [p, q].map(s => [s.n[0] * e, 0, s.n[2] * e]);
-      out.push({ a: p[side], b: q[side], c: down(q[side], nq, q.run, y), d: down(p[side], np, p.run, y), face: site.faces[k], out: np, stretch: i - 1, side: k });
+      out.push({ a: p[side], b: q[side], c: down(q[side], nq, q.run, y), d: down(p[side], np, p.run, y), face: site.faces[k], out: np, stretch: i - 1, side: k, draws: [draw(i - 1), draw(i)] });
     }
   });
   for (const end of [0, 1]) {
     if (!(site.notes & (end ? NOTE.head : NOTE.tail)) || !site.faces.some(f => SLOPED.has(f))) continue;
     const s = end ? crown.at(-1) : crown[0];
+    const draws = Array(2).fill(draw(end ? crown.length - 1 : 0));
     const o = outOf(crown, end);
     const face = site.faces.includes('units') ? 'units' : 'stone';
     const toe = way => {
@@ -84,10 +87,10 @@ export function slopesOf(site, crown = crownOf(site)) {
     for (const [p, n] of corners) {
       const half = toe([n[0] + o[0], 0, n[2] + o[2]]);
       const [c0, c1, c2] = [n, half, o].map(w => down(p, w, s.run, y));
-      out.push({ a: p, b: p, c: c1, d: c0, face, out: half, stretch: -1 }, { a: p, b: p, c: c2, d: c1, face, out: half, stretch: -1 });
+      out.push({ a: p, b: p, c: c1, d: c0, face, out: half, stretch: -1, draws }, { a: p, b: p, c: c2, d: c1, face, out: half, stretch: -1, draws });
     }
     const [[p], [q]] = corners;
-    out.push({ a: p, b: q, c: down(q, o, s.run, y), d: down(p, o, s.run, y), face, out: o, stretch: -1 });
+    out.push({ a: p, b: q, c: down(q, o, s.run, y), d: down(p, o, s.run, y), face, out: o, stretch: -1, draws });
   }
   return out;
 }
@@ -95,17 +98,16 @@ export function slopesOf(site, crown = crownOf(site)) {
 const spot = (site, p, q) => hash(Math.round((p[0] + site.x) * 10), Math.round((p[2] + site.z) * 10), q);
 
 /** A slope as a rough surface of two bands, the lower one wet */
-function slope(S, site, { a, b, c, d, face, out }) {
+function slope(S, site, { a, b, c, d, face, out, draws }) {
   const colour = face === 'units' ? unitOf(site) : stoneOf(site);
   const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2], (c[0] - d[0]) / 2, (c[2] - d[2]) / 2) / COLUMN));
   const lift = face === 'units' ? .5 : .25;
   const look = [out[0], .8, out[2]];
-  // what it is at a place along it, the same for both that share a station
   const column = t => {
     const [top, toe] = [mix(a, b, t), mix(d, c, t)];
     const middle = mix(top, toe, .5);
-    const k = lift * (spot(site, top, 3) - .5);
-    return [top, [middle[0] + out[0] * k, middle[1] + k, middle[2] + out[2] * k], toe];
+    const k = 2 * lift * ((t && t < 1 ? spot(site, top, 3) : draws[t]) - .5);
+    return [top, [middle[0], middle[1] + k, middle[2]], toe];
   };
   let from = column(0);
   for (let i = 1; i <= n; i++) {

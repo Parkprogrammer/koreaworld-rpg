@@ -54,7 +54,7 @@ export function* pontoon(site, out) {
   for (const [s, o, bit] of [[crown[0], crown[1], NOTE.tail], [crown.at(-1), crown.at(-2), NOTE.head]]) if (site.notes & bit) wall(s.left, s.right, [s.left[0] - o.left[0], 0, s.left[2] - o.left[2]]);
 }
 
-export const ABOVE = .55; // metres of a pontoon over the water, as in the bake
+const ABOVE = .55; // metres of a pontoon over the water, as in the bake
 
 /** From the pontoon (at -x of its middle) up to the land */
 export function* gangway(site, out) {

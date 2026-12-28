@@ -68,7 +68,7 @@ export function boatsOf(runs, { terrain, placed, moored }) {
         const off = side * (widthOf(run.stations[i]) / 2 + BOATS.off + wide / 2);
         const [x, z] = [0, 1].map(k => line[i][k] + (next[k] - line[i][k]) * (m - i) + [-uz, ux][k] * off);
         const turn = draw(4) < .5 ? 1 : -1;
-        const hull = [-.5, -.25, 0, .25, .5].flatMap(a => [-.5, .5].map(b => [x + ux * a * (long + 1) - uz * b * wide, z + uz * a * (long + 1) + ux * b * wide]));
+        const hull = [-.5, -.25, 0, .25, .5].flatMap(a => [-.5, 0, .5].map(b => [x + ux * a * (long + 1) - uz * b * wide, z + uz * a * (long + 1) + ux * b * wide]));
         if (hull.some(p => !terrain.wet(...p) || placed.at(...p, null) !== null) || moored(x, z, long / 2 + 6)) continue;
         if (out.some(o => Math.abs(o.x - x) < 14 && Math.hypot(o.x - x, o.z - z) < (o.long + long) / 2 && Math.abs((o.x - x) * -uz + (o.z - z) * ux) < (o.wide + wide) / 2 + .3)) continue;
         out.push({ kind: 'boat', x, z, yaw: Math.atan2(-uz * turn, ux * turn), long, wide, top: run.water, water: run.water, look: kind + 3 * Math.floor(draw(5) * 80) });

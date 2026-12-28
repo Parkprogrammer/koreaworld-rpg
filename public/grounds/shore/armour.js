@@ -8,9 +8,9 @@ import { UP, crownOf, slopesOf, stoneOf, unitOf } from './body.js';
 const MASS = [5, 10, 20, 32];  // tonnes
 const DENSITY = 2.3;           // tonnes in a cubic metre of concrete
 const UNIT = { mass: 3, reach: 1.2, thick: .33, taper: .72 }; // of the block of 3 t: length of a leg from the middle, radius at its foot, share left at its end
-const MOST = { units: 23, stones: 52, beside: 12 }; // on one piece, for the budget of its triangles; beside: stones where there are units too
-const STONE = [.45, .85];      // half sizes in metres
+const MOST = { units: 22, stones: 52, beside: 12 }; // on one piece, for the budget of its triangles; beside: stones where there are units too
 const STONES = .42;            // on a square metre
+const STONE = [.38, .62];      // half sizes as a share of the way from one to the next, so that they lie close
 
 const massOf = site => MASS[site.look >> 8];
 const areaFor = mass => 2 / (1.04 * (mass / DENSITY) ** (-2 / 3)); // square metres for each unit of the upper layer
@@ -18,7 +18,7 @@ const areaFor = mass => 2 / (1.04 * (mass / DENSITY) ** (-2 / 3)); // square met
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-/** Places on patches, one on every `each` square metres, a little out of line: calls put(p, out, n) */
+/** Places on patches, one on every `each` square metres, a little out of line: calls put(p, out, n, step) */
 function scatter(patches, each, most, seed, put) {
   const size = ({ a, b, c, d }) => (gap(a, b) + gap(d, c)) / 2 * gap(mix(a, b, .5), mix(d, c, .5));
   const all = patches.reduce((s, p) => s + size(p), 0);
@@ -33,7 +33,7 @@ function scatter(patches, each, most, seed, put) {
       const columns = Math.round(gap(p, q) / step + hash(j, seed, 7) * .4 - .2);
       for (let i = 0; i < columns && n < most * 1.15; i++, n++) {
         const [u, v] = [hash(n, seed, 1) - .5, hash(n, seed, 2) - .5];
-        put(mix(mix(a, d, Math.min(.98, t + v * .5 / rows)), mix(b, c, Math.min(.98, t + v * .5 / rows)), Math.max(0, Math.min(1, (i + .5 + (j & 1 ? .25 : -.25) + u * .5) / columns))), out, n);
+        put(mix(mix(a, d, Math.min(.98, t + v * .5 / rows)), mix(b, c, Math.min(.98, t + v * .5 / rows)), Math.max(0, Math.min(1, (i + .5 + (j & 1 ? .25 : -.25) + u * .5) / columns))), out, n, step);
       }
     }
   }
@@ -100,10 +100,10 @@ export function* armour(site, env, out) {
   const stones = list.filter(q => q.face === 'stone');
   if (!stones.length) return;
   const colour = stoneOf(site);
-  scatter(stones, 1 / STONES, units.length ? MOST.beside : MOST.stones, seed + 1, (p, up, n) => {
+  scatter(stones, 1 / STONES, units.length ? MOST.beside : MOST.stones, seed + 1, (p, _, n, step) => {
     if (buried(p)) return;
-    const [a, b] = [0, 1].map(k => STONE[0] + (STONE[1] - STONE[0]) * hash(n, seed, 8 + k));
-    near.rock(p[0], p[1], p[2], a, b * .7, b, tint(colour, (p[1] < site.water + .4 ? .62 : .85) + .3 * hash(n, seed, 6)), { seed: n + seed % 997, rough: .3, sunk: .4, sides: 5, rows: 1 });
+    const [a, b] = [0, 1].map(k => step * (STONE[0] + (STONE[1] - STONE[0]) * hash(n, seed, 8 + k)));
+    near.box(p[0], p[1] - b * .5, p[2], 1.7 * a, b * (.8 + .5 * hash(n, seed, 10)), 1.7 * b, tint(colour, (p[1] < site.water + .4 ? .62 : .85) + .3 * hash(n, seed, 6)), { taper: .72, yaw: 3 * hash(n, seed, 11) });
   });
   yield;
 }

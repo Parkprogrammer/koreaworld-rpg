@@ -15,7 +15,7 @@ const add = (p, v, t) => [p[0] + v[0] * t, p[1] + v[1] * t, p[2] + v[2] * t];
 const rise = (p, h) => [p[0], p[1] + h, p[2]];
 
 /** Edges over upright walls: { p, q, out, long, way, from: metres along the run }. The parapet stands on some: { shut } */
-export function edgesOf(site, crown = crownOf(site)) {
+function edgesOf(site, crown = crownOf(site)) {
   const list = [];
   const edge = (p, q, out, from, shut) => {
     const long = Math.hypot(q[0] - p[0], q[2] - p[2]);

@@ -2,7 +2,7 @@
 import { NOTE } from './format.js';
 
 const LONG = 18;      // metres of a piece
-const BOTH = 10;      // of one with armour units on both sides, which needs twice as many
+const BOTH = 10;      // of one that is all covered with armour units or stones
 
 /** Stations no further apart than `most`: { s, mark (of the stretch before it), stretch } */
 function finer(site, most) {
@@ -19,7 +19,7 @@ const lengthTo = (a, b) => Math.hypot(b[0] + b[2] - a[0] - a[2], b[1] + b[3] - a
 
 export function piecesOf(site) {
   if (site.pieces) return site.pieces;
-  const most = site.faces[0] === 'units' && site.faces[1] === 'units' ? BOTH : LONG;
+  const most = site.kind === 'groyne' || (site.faces[0] === 'units' && site.faces[1] === 'units') ? BOTH : LONG;
   const all = finer(site, most);
   const parts = [];
   let at = null;

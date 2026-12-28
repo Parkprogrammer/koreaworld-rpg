@@ -124,7 +124,7 @@ function smooth(line, times) {
   return L;
 }
 
-export function resample(line, step) {
+function resample(line, step) {
   const total = lengthOf(line);
   const n = Math.max(1, Math.round(total / step));
   const out = [line[0]];
