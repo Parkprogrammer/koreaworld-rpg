@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
 import * as P from '../public/online/place.js';
-import { GEAR, ease, hold, held } from '../public/online/gear.js';
+import { GEAR, gearCode, readGear, ease, hold, held } from '../public/online/gear.js';
 import { createGear } from '../public/online/gear-shapes.js';
 import * as SKI from '../public/visit/east/ski/plan.js';
 
@@ -15,6 +15,15 @@ for (const g of GEAR.slice(1)) for (const [what, sit, own] of g.poses) for (cons
   assert.ok(v < 0 && v > -100, 'the server lets it pass'); assert.ok(!got.has(v)); got.add(v); assert.deepEqual([b.gear, b.do, b.sit, b.over, b.lie], [g.is, what, sit, !sit, null]);
   assert.ok(Math.abs(b.arg.lean - lean) < .05); if (g.how === 'seat') assert.equal(b.arg.seat, 3); if (g.how === 'snow') assert.equal(b.arg.tuck, 1); if (own) assert.equal(b.arg.pitch, own.pitch);
 }
+// An older surfer sends these same five numbers. Only waiting on the board folds the legs into a seat.
+for (const [n, move] of [[20819, 'hands_lap'], [21331, 'crawl'], [21843, 'fly'], [22355, 'snowboard'], [22867, 'tread']]) {
+  assert.equal(gearCode({ do: move, gear: { is: 'surfboard', lean: .5, down: .2 } }), n);
+  const a = readGear(n);
+  assert.deepEqual([a.gear, a.do, a.sit], ['surfboard', move, move === 'hands_lap' ? .3 : 0]);
+}
+// An older diver's number still means freefall. Only the aircraft and the canopy keep a seat.
+assert.equal(gearCode({ do: 'fly', gear: { is: 'fall', lean: .5 } }), 37200);
+{ const a = readGear(37200); assert.deepEqual([a.gear, a.do, a.sit], ['fall', 'fly', 0]); }
 const snow = o => P.unpack(P.packGear({ do: 'ski', gear: { is: 'ski', lean: 0, ...o } })).arg;
 assert.equal(snow({ plough: .6 }).plough, .6); assert.equal(snow({ plough: .6 }).tuck, 0); assert.equal(snow({ air: 1, tuck: 1 }).air, 1); assert.equal(snow({ air: 1, down: 1 }).down, 1);
 assert.equal(P.packGear({ do: 'ski' }), 0); assert.equal(P.packGear(null), 0);
@@ -31,6 +40,14 @@ for (const g of GEAR.slice(1)) {
   const e = { root: new THREE.Group(), yaw: .4, vx: 0, vy: 0, vz: 0, av: null, act: { gear: g.is, do: g.poses[0][0] }, gearArg: { lean: 0, tuck: 0, plough: 0, air: 0, down: 0, seat: 2 } };
   if (g.is === 'swing') { gear.step(e, .05, false); assert.ok(!e.gear, 'the swing stands in the sight'); continue; }
   for (let i = 0; i < 400 && !e.gear; i++) { gear.step(e, .05, false); await wait(); } assert.ok(e.gear, g.is); most = Math.max(most, e.gear.R.mesh.geometry.attributes.position.count / 3); assert.equal(e.root.children.length, 1, 'one draw');
+  gear.draw(e);
+  const bones = e.gear.R.mesh.skeleton.boneMatrices;
+  assert.ok(bones.every(Number.isFinite) && bones.some(Boolean), g.is);
+  if (['ski', 'snowboard', 'surfboard', 'fall'].includes(g.is)) assert.equal(typeof e.gearArg.poseRide, 'function', g.is);
+  if (g.is === 'surfboard') for (const [move] of g.poses) {
+    e.act.do = move; e.gearArg = { lean: 0 }; gear.step(e, .05, false); gear.draw(e);
+    assert.ok(Math.abs(Math.hypot(bones[12], bones[14]) - (move === 'tread' ? 1.8 : 0)) < 1e-5, move + ': the board stays centred until a fall');
+  }
   gear.step(e, .05, true); assert.equal(e.gear.R.mesh.visible, false, 'hidden while the sight draws it'); gear.off(e); assert.equal(e.root.children.length, 0); assert.equal(e.gear, null);
 }
 assert.ok(most < 6000, 'triangles ' + most);
