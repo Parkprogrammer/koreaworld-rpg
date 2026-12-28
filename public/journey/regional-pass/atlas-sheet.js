@@ -51,7 +51,7 @@ export async function atlas({ui,ctx,pass,book,sections,detail,reset,home,signal}
     search.value = state.query;
     search.oninput = ()=>update('query',search.value);
 
-    action(t('경유지·여행 이름으로 찾기','Find by checkpoint or journey'),()=>checkpoints(state.query));
+    action(t('경유지나 여행 이름으로 찾기','Find by checkpoint or journey'),()=>checkpoints(state.query));
     const filters = el('div','',row,body);
     const provinces = new Map();
     for (const a of areas) {

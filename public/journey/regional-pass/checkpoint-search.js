@@ -66,7 +66,7 @@ export function showCheckpoints({ui,ctx,pass,book,sections,detail,reset,back,ret
       'Find a checkpoint. Each journey begins at its first stop.'));
     if (catalog.missing.size) {
       const names = [...catalog.missing].map(key=>sections.get(key)[en?1:0]);
-      note(t('일부 여행을 읽지 못했어요 · ','Some journeys unavailable · ')+names.join(', '));
+      note(t('일부 여행을 읽지 못했어요','Some journeys unavailable')+' / '+names.join(', '));
       action(t('다시 시도','Retry'),()=>retry(query));
     }
     const search = el('input','',field,body);
@@ -101,9 +101,9 @@ export function showCheckpoints({ui,ctx,pass,book,sections,detail,reset,back,ret
           (en?route.en:route.name);
         const b = button(label,()=>detail(category,route,data,show,routes),results);
         b.dataset.choice = route.id;
-        const start = (en?area.en:area.area)+(km===null?'':' · '+km.toFixed(1)+' km');
+        const start = (en?area.en:area.area)+(km===null?'':' / '+km.toFixed(1)+' km');
         el('small',t('출발 ','Start ')+start,'display:block;color:#bde4dd',b);
-        el('small',(index+1)+' / '+route.stops.length+' · '+route.stops[index][en?1:0],
+        el('small',(index+1)+' / '+route.stops.length+' / '+route.stops[index][en?1:0],
           'display:block;color:#fff',b);
       }
       if (hits.length<=6) return;

@@ -11,7 +11,7 @@ export async function run({page,url,side,capture}) {
   await page.locator('input[type=search]').fill('정림사지');
   await capture('directory','dialog');
   if (side==='after') {
-    await page.getByText('경유지·여행 이름으로 찾기',{exact:true}).click();
+    await page.getByText('경유지나 여행 이름으로 찾기',{exact:true}).click();
     await page.locator('[data-choice=tourism-buyeo]').waitFor();
   }
   await capture('checkpoint','dialog');
