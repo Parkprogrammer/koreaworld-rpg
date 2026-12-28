@@ -101,7 +101,12 @@ export function boarding(field,stands,ready,detach,time=clock) {
       prompt?.offer(plan.mine?'일어나기':near?.cls.sit,!plan.mine,near,pilot?undefined:z);
     };
     plan.dock({
-      dispose(){prompt?.dispose();},
+      dispose(){
+        // The seat plan travels with the flight. Only its ground controls
+        // capture the departure stand, its prompt and the airport scene.
+        plan.act=plan.offer=undefined;
+        prompt?.dispose();
+      },
       position(seat){
         const [x,z]=point(t,inside.d+seat.x,elbow-seat.z);
         return {x,y:field.y+sill,z,yaw:t.ry};
@@ -229,7 +234,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
       if(x+dx<-1 && dx<0 && x>=jetX+1 && Math.abs(z-elbow)<1.04)
         z+=clamp(elbow-z,dx*.5,-dx*.5);
       // At the forward stop the aisle extends slightly beyond the door.
-      if(arrival && dx>0 && x<jetX+1 && Math.abs(z-elbow)<.5)
+      // Guide both arrivals and passengers turning back before pushback.
+      if(dx>0 && x<jetX+1 && Math.abs(z-elbow)<.5)
         z+=clamp(elbow-z,-dx*.5,dx*.5);
       if(dz<0 && z<=elbow && Math.abs(x-jetX)<.48)
         x+=clamp(jetX-x,dz,-dz);
@@ -239,6 +245,10 @@ export function boarding(field,stands,ready,detach,time=clock) {
       if(allowed(a,z,open))x=a;
       if(!screened&&b<scanLine)continue;
       if(allowed(x,b,open))z=b;
+      // At the foot of the arrival stairs the path narrows twice.
+      // Slide a blocked forward step inward, leaving steering untouched.
+      else if(leavingHall && dz>0 && z>6 && z<8.45 && Math.abs(dx)<1e-7 && Math.abs(x)<2.1)
+        x+=clamp(-x,-dz,dz);
     }
     // The gate releases the stand as soon as the passenger reaches the
     // lounge. Keep directions separate from that boarding state. A long
