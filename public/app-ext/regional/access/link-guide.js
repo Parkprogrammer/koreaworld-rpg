@@ -1,5 +1,5 @@
 import { changeDetails, choices, kinds, loadBoard, loadDirectory, loadLinks, ridePoints } from './coach-data.js';
-import { pairs, transfers, insertRide } from './link-pairs.js';
+import { coachOptions, insertRide } from './link-pairs.js';
 import { button, itinerary } from './view.js';
 import { appendStop, MAX_STOPS, units } from './plan.js';
 
@@ -73,8 +73,7 @@ export async function linkGuide(command, value, state, context) {
     try {
       data = await loadDirectory(context);
       const graph = await loadLinks(data, context);
-      results = pairs(data, graph, stops[leg], stops[leg + 1]);
-      changes = transfers(data, graph, stops[leg], stops[leg + 1]);
+      ({ results, changes } = coachOptions(data, graph, stops[leg], stops[leg + 1]));
     } catch {
       signal.throwIfAborted();
       return show(legs + retry(command + ':' + leg));
