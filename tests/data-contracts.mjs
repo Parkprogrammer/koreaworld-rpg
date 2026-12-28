@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
+import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { createArchPool } from '../src/arch-instancing.js';
 import { CHUNK_MAGIC, CHUNK_VERSION, chunkCoords, chunkKey } from '../src/chunk-format.js';
@@ -363,6 +364,14 @@ const trailPacks = new Set(json('trails/catalog.json').rows.map(row => {
   assert.ok(Number.isSafeInteger(row.pack) && row.pack >= 0);
   return 'trails/pack-' + row.pack + '.json';
 }));
+// The optional library directory loads one file for the selected district.
+for (const [area,id,url] of libraryDistricts) {
+  assert.ok(Number.isSafeInteger(id) && id>0);
+  const name = 'library-buses/'+id+'.json';
+  assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
+  assert.equal(json(name).area,area);
+  buildConsumers[name] = ['public/journey/library-bus-index.js'];
+}
 for (const id of ['index', ...json('road-signs/index.json').tiles]) buildConsumers[`road-signs/${id}.json`] = ['public/props-ext/road-signs/tiles.js']; // tests/road-signs-bake.mjs
 for (const f of ['index', 'towers', ...json('building-names/index.json').tiles.map(id => 't_' + id)]) buildConsumers[`building-names/${f}.json`] = ['public/props-ext/building-names/' + (f === 'towers' ? 'towers.js' : 'numbers.js')]; // tests/building-names-bake.mjs
 buildConsumers['grounds/grounds.json'] = ['public/grounds/site.js']; // tests/grounds-data.mjs
