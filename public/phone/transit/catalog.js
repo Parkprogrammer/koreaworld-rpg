@@ -39,8 +39,9 @@ export function preparePack(pack, id, project) {
 // prefer stronger matches, with distance breaking ties within each rank.
 export function closest(stops, p, rank = () => 1, limit = 8) {
   const found = [];
+  let position = 0;
   for (const stop of stops) {
-    const priority = rank(stop);
+    const priority = rank(stop, position++);
     if (!priority) continue;
     const d = (stop.x - p.x) ** 2 + (stop.z - p.z) ** 2;
     let i = found.length;

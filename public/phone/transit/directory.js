@@ -7,40 +7,57 @@ const directory = new WeakMap();
 const BOARD = 1, EXIT = 2;
 const normalize = s => String(s).toLowerCase().replace(/\s+/g, '');
 
-function indexFor(pack, minute) {
-  const cached = directory.get(pack);
-  if (cached && (cached.minute == null || cached.minute === minute)) return cached;
-  let timed = false;
-  const flags = new Uint8Array(pack.stops.length);
-  for (const route of pack.routes || []) {
-    const seq = route.stops;
-    if (route.departures?.length === 0) {
-      if (!route.previousDepartures?.length && !route.nextDepartures?.length) continue;
-      // A day off can still have a previous service in flight. A rider
-      // cannot exit from it until after a boardable visit in this window.
-      timed = true;
-      const service = serviceFor(route, pack.stops);
-      let boarded = false;
-      for (let i = 0; i < seq.length; i++) {
-        if (boarded) flags[seq[i]] |= EXIT;
-        if (i + 1 < seq.length && Number.isFinite(nextOrigin(service, i, minute))) {
-          flags[seq[i]] |= BOARD;
-          boarded = true;
-        }
+// Use the stop's position in this view, not stop.index (a joined pack
+// can carry a different index). A plain name search needs no timetable.
+function indexFor(pack, minute, role) {
+  let index = directory.get(pack);
+  if (!index) {
+    index = { links: new Map() };
+    directory.set(pack, index);
+  }
+  if (!role) return index;
+  if (!index.regular) {
+    const flags = new Uint8Array(pack.stops.length);
+    const overnight = [];
+    for (const route of pack.routes || []) {
+      if (route.departures?.length === 0) {
+        if (route.previousDepartures?.length || route.nextDepartures?.length) overnight.push(route);
+        continue;
       }
-      continue;
+      const seq = route.stops;
+      for (let i = 0; i < seq.length; i++) {
+        if (i) flags[seq[i]] |= EXIT;
+        if (i + 1 < seq.length) flags[seq[i]] |= BOARD;
+      }
     }
+    index.regular = index.flags = flags;
+    index.overnight = overnight;
+  }
+  if (!index.overnight.length || index.minute === minute) return index;
+
+  // On a day off an earlier bus may still be in flight. Only those lines
+  // can change flags as the clock advances. Always restart from regular
+  // service so a missed departure cannot survive a later search.
+  const flags = index.regular.slice();
+  for (const route of index.overnight) {
+    const service = serviceFor(route, pack.stops);
+    const seq = route.stops;
+    let boarded = false;
     for (let i = 0; i < seq.length; i++) {
-      if (i) flags[seq[i]] |= EXIT;
-      if (i + 1 < seq.length) flags[seq[i]] |= BOARD;
+      if (boarded) flags[seq[i]] |= EXIT;
+      if (i + 1 < seq.length && Number.isFinite(nextOrigin(service, i, minute))) {
+        flags[seq[i]] |= BOARD;
+        boarded = true;
+      }
     }
   }
-  // A joined view's indices can be offset or shared. Route sequences above
-  // and array positions here both refer to the view's native platform order.
-  const positions = new Map(pack.stops.map((stop, i) => [stop, i]));
-  const result = { flags, positions, links: new Map(), minute: timed ? minute : null };
-  directory.set(pack, result);
-  return result;
+  if (flags.some((value, i) => value !== index.flags[i])) {
+    index.links.delete(BOARD);
+    index.links.delete(EXIT);
+  }
+  index.flags = flags;
+  index.minute = minute;
+  return index;
 }
 
 function category(name) {
@@ -98,11 +115,11 @@ function hubLinks(pack, index, role) {
 export function findStops(pack, origin, query, names, match, filter, use, minute = 0) {
   const q = normalize(query);
   const role = use === 'board' ? BOARD : use === 'exit' ? EXIT : 0;
-  const index = indexFor(pack, minute);
+  const index = indexFor(pack, minute, role);
   const hubs = filter || q ? hubLinks(pack, index, role) : null;
   const matches = s => match(s, q) || match(names(s), q);
-  return closest(pack.stops, origin, stop => {
-    if (role && !(index.flags[index.positions.get(stop)] & role)) return false;
+  return closest(pack.stops, origin, (stop, position) => {
+    if (role && !(index.flags[position] & role)) return false;
     const links = hubs?.get(stop);
     if (filter && category(stop.name) !== filter && !links?.some(h => h.kind === filter)) return false;
     if (!q) return 1;
