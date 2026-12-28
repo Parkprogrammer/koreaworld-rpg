@@ -141,7 +141,8 @@ export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows,cult
       'Game map reference only. Opening status and access paths are unverified.'));
     if (pass.active) note(t('여행 수첩에서 원래 목적지를 다시 표시할 수 있습니다.',
       'Return to your route using Show next stop in Journeys.'));
-    action(culture ? t('명소 위치 표시','Mark place') : t('시설 위치 표시','Mark facility'),()=>{
+    const mark = action(culture ? t('명소 위치 표시','Mark place') : t('시설 위치 표시','Mark facility'),()=>{
+      if (signal.aborted || !d.open || mark.parentNode!==body) return;
       if (!pass.detour(lat,lon,nameKO)) {
         note(t('지도를 사용할 수 없어요','Map unavailable'));
         return;

@@ -70,7 +70,11 @@ try {
   panel.tap(/^옥과5일시장/);
   assert.ok(panel.item(/옥과터미널/));
   assert.ok(panel.item(/2026-11-09/));
+  const previousPin = panel.item(/^명소 위치 표시$/);
   panel.tap(/‹ 문화 명소/);
+  previousPin.click({currentTarget:previousPin});
+  assert.equal(panel.d.open,true);
+  assert.deepEqual(panel.marker,[]);
   panel.tap(/^아산조방원미술관/);
   assert.ok(panel.item(/2026-11-25/));
   panel.tap(/명소 위치 표시/);
