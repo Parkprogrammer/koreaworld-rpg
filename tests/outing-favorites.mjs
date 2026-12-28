@@ -85,7 +85,7 @@ const choose = pattern=>{
 const name = /Boseong.*Jangheung/;
 async function open(saved) {
   const n = calls;
-  const game = await connect({saved,save:()=>writes++,english:()=>true,map:()=>null});
+  const game = await connect({saved,save:()=>writes++,english:()=>true,map:()=>null,toXZ:(x,z)=>[x,z]});
   game.open();
   d = document.body.children.at(-1);
   await choose(/^District outings/);
@@ -109,6 +109,7 @@ try {
   const detached = get(name);
   choose(name);
   assert(!get(/Plan onward/));
+  const start = get(/^Start on map$/);
   const favorite = get(/Add favorite/);
   favorite.onclick();
   assert.equal(favorite.attrs['aria-pressed'],'true');
@@ -117,6 +118,9 @@ try {
   choose(/^‹ District outings/);
   favorite.onclick();
   detached.onclick();
+  start.onclick();
+  assert.equal(saved.passTrip,undefined);
+  assert(d.open);
   assert.equal(writes,1);
   assert(get(/^★ Boseong.*Jangheung/));
   assert(nodes().some(n=>n.textContent==='Favorites only 1'));
@@ -177,6 +181,18 @@ try {
     assert.deepEqual(record.passFavorites,snapshot);
     view.dispose();
   }
+  // Other categories write to the same list. A stale detail must not
+  // erase a district favorite added after opening the route.
+  const record = {passFavorites:[legacy]};
+  const view = await connect({saved:record,save:()=>writes++,english:()=>true,map:()=>null});
+  view.open();
+  d = document.body.children.at(-1);
+  await choose(/^Market deliveries/);
+  nodes().find(n=>n.attrs['data-route']).onclick();
+  record.passFavorites.push(link);
+  choose(/Add favorite/);
+  assert.deepEqual(record.passFavorites,[legacy,link]);
+  view.dispose();
   assert.equal(writes,2);
   console.log({outings:keys.size,towns:towns.size,links,writes,calls});
 } finally {

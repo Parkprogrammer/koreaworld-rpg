@@ -307,7 +307,7 @@ export async function connect(ctx) {
       if (favoriteId) {
         const favorite = action('',()=>{
           if (!d.open || token!==revision || favorite.disabled) return;
-          if (key==='outings' && !book.current?.()) {
+          if (!book.current()) {
             warn(t('기존 즐겨찾기를 확인할 수 없어 변경하지 않았어요.',
               'Could not verify your saved favorites. No changes made.'));
           } else if (!book.toggle(favoriteId)) {
@@ -343,6 +343,7 @@ export async function connect(ctx) {
       const same = pass.active?.route.id===r.id;
       const start = same?t('이어가기','Resume'):ctx.saved.passTrip?t('진행 중인 여행을 바꾸고 출발','Replace current journey'):t('지도에 표시하고 출발','Start on map');
       action(start,()=>{
+        if (token!==revision) return;
         if (pass.active?.route.id===r.id) pass.point(true);
         else pass.start(key,r);
         d.close();
