@@ -1,6 +1,7 @@
+import { endpoint } from './local-rides.js';
 import { findTransfer } from './local-transfer.js';
-import { button } from './view.js';
-import { copyStop, units } from './plan.js';
+import { button, itinerary } from './view.js';
+import { appendStop, copyStop, matches, units } from './plan.js';
 
 const back = button('back', '뒤로');
 const legs = button('local', '다른 구간 선택');
@@ -10,6 +11,20 @@ const weekdays = ['평일', '토요일', '일요일'];
 function pick(value, length) {
   if (!/^(0|[1-9]\d*)$/.test(value) || +value >= length) throw Error('Invalid transfer selection');
   return +value;
+}
+
+// Replace only the selected search centre. The itinerary owns copies of
+// the pins, including their bus tile locators. Never drop one side of a
+// transfer walk to make a route fit the five-place limit.
+export function transferStops(stops, via, pins, full) {
+  const a = stops[via], b = stops[via + 2];
+  const middle = pins.slice(1, -1);
+  if (full) {
+    const start = endpoint(pins[0], a), end = endpoint(pins.at(-1), b);
+    if (start[3] !== a[3] || start[4] !== a[4]) middle.unshift(start);
+    if (end[3] !== b[3] || end[4] !== b[4]) middle.push(end);
+  }
+  return [...stops.slice(0, via + 1), ...middle, ...stops.slice(via + 2)].reduce(appendStop, []);
 }
 
 // The middle pin is a search centre, not an implied visit. Show the
@@ -52,9 +67,19 @@ export async function transferGuide(command, value, state, context) {
     });
     return render(html, extra);
   }
-  if (command !== 'localpair') throw Error('Invalid transfer command');
-  const pair = pairs[pick(value, pairs.length)];
+  const apply = command === 'localchange' || command === 'localroute';
+  if (!apply && command !== 'localpair') throw Error('Invalid transfer command');
+  const selected = pick(value, pairs.length);
+  if (apply && state.selected !== selected) throw Error('Select a transfer first');
+  const pair = pairs[selected];
   const { first, second, gap } = pair;
+  const pins = [first.from, first.to];
+  if (gap || first.to[0] !== second.from[0]) pins.push(second.from);
+  pins.push(second.to);
+  if (apply) {
+    const next = transferStops(stops, via, pins, command === 'localroute');
+    return itinerary({ base, stops: next }, context);
+  }
   const section = ride => '<b>' + line(ride) + '</b><b>' + enN(ride.from[0]) + ' → ' +
     enN(ride.to[0]) + '</b><b>이동 정류장 수</b><b>' + ride.hops +
     '</b><b>노선 운행 횟수 (평일 / 토 / 일)</b><b>' + ride.counts.join(' / ') + '</b>';
@@ -63,8 +88,16 @@ export async function transferGuide(command, value, state, context) {
   html += '<b>환승 정류장 사이 직선거리</b><b>' + units(gap) + '</b>' + section(second);
   html += '<b>하차 위치에서 목적지까지 직선거리</b><b>' + units(second.end) + '</b>';
   if (first.estimate || second.estimate) html += '<b>* 정류장 순서 또는 운행 정보에 추정치가 포함됩니다.</b>';
-  const pins = [first.from, first.to];
-  if (gap || first.to[0] !== second.from[0]) pins.push(second.from);
-  pins.push(second.to);
-  return render(html, extra, pins.map(copyStop));
+  const preview = full => {
+    try { return transferStops(stops, via, pins, full); } catch { return null; }
+  };
+  const change = preview(false), route = preview(true);
+  if (change && !matches(stops, change)) {
+    html += button('localchange:' + selected, '가운데 장소를 환승 정류장으로 교체');
+  }
+  if (route && !matches(route, change) && !matches(route, stops)) {
+    html += button('localroute:' + selected, '가운데 장소를 두 버스의 승하차 정류장으로 교체');
+  }
+  if (!change && !route) html += '<b>일정에 같은 장소가 있거나 남은 칸이 부족합니다.</b>';
+  return render(html, { ...extra, selected }, pins.map(copyStop));
 }

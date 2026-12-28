@@ -1,7 +1,8 @@
 import { findLocal } from './local-search.js';
 import { insertRide } from './link-pairs.js';
 import { button, itinerary } from './view.js';
-import { units, separation } from './plan.js';
+import { units } from './plan.js';
+import { endpoint } from './local-rides.js';
 
 const back = button('back', '뒤로');
 const notice = '<b>게임 노선 자료이며 실시간 운행 정보가 아닙니다.</b>';
@@ -13,7 +14,8 @@ function pick(key, length) {
 }
 
 export async function localGuide(command, value, state, context) {
-  if (command === 'localvia' || command === 'localpairs' || command === 'localpair') {
+  if (command === 'localvia' || command === 'localpairs' || command === 'localpair' ||
+      command === 'localchange' || command === 'localroute') {
     const { transferGuide } = await import('./local-change.js');
     context.signal.throwIfAborted();
     return transferGuide(command, value, state, context);
@@ -61,10 +63,6 @@ export async function localGuide(command, value, state, context) {
   if (command === 'localride') selected = pick(value, rides.length);
   else if (command !== 'localadd') throw Error('Invalid local ride');
   const ride = rides[selected];
-  // Search pins and road-snapped boarding points can differ by a few metres.
-  // Preserve an existing bus stop only when the name agrees as well.
-  const endpoint = (stop, pin) => pin[1].split(',')[0] === '버스 정류장' &&
-    pin[0] === stop[0] && separation(pin, stop) <= 15 ? pin : stop;
   const insert = () => insertRide(stops, leg, [
     endpoint(ride.from, stops[leg]), endpoint(ride.to, stops[leg + 1])
   ]);

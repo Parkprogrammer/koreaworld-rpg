@@ -208,3 +208,8 @@ export function visitChanges(selected, ride, direct, incoming, add) {
     }
   }
 }
+
+// Search pins and road-snapped boarding points can differ by a few metres.
+// Preserve an existing bus stop only when the name agrees as well.
+export const endpoint = (stop, pin) => pin[1].split(',')[0] === '버스 정류장' &&
+  pin[0] === stop[0] && separation(pin, stop) <= 15 ? pin : stop;
