@@ -42,6 +42,23 @@ assert(full('2026-10-02T21:00') > .5 && full('2026-10-04T21:00') > .5, 'the nigh
 assert(share(at('2026-10-17T12:00')) <= 1);
 assert.deepEqual(['2026-10-17T23:00', '2026-10-17T06:00', '2026-10-17T20:00', '2026-10-17T08:00', '2026-10-17T13:00'].map(t => doing(at(t))), ['sleep', 'sleep', 'fire', 'morning', 'day']);
 
+// July 20 through August 20 are calendar dates, independent of the weekday
+// and of the day number used for sunlight. Compare ordinary-night demand.
+for (const year of [2027, 2028]) {
+  for (const [date, high] of [['07-19', false], ['07-20', true], ['08-20', true], ['08-21', false]]) {
+    const t = at(year + '-' + date + 'T20:00');
+    assert.equal(share({ ...t, off: false, eve: false }) > .5, high, year + '-' + date);
+  }
+}
+// A pitch occupied in the evening stays that way across Korean midnight.
+// The first morning of the holidays still belongs to the previous night.
+for (const [night, morning, occupied] of [['07-19', '07-20', false], ['07-20', '07-21', true],
+  ['08-20', '08-21', true], ['08-21', '08-22', false]]) {
+  for (const time of [night + 'T23:59', morning + 'T00:00', morning + 'T08:30']) {
+    assert.equal(taken(at('2028-' + time), .5, .5, [7, 8]), occupied, time);
+  }
+}
+
 // foot baths
 const dongnae = { hours: [10, 17], closed: 'mon tue holiday', months: [1, 12] };
 assert.equal(bathOpen(dongnae, at('2026-12-27T12:00')), true);
