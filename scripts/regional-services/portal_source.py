@@ -72,7 +72,9 @@ def region(item, codes):
     return ""
 
 
-def download(table, read=get, *, classify_library=False):
+def download(table, read=get, *, classify_library=False, classify_sports=False):
+    if classify_sports and table.pk not in (15012890, 15013117):
+        raise ValueError("Expected a public park or open facility")
     if classify_library and table != TABLES["library"]:
         raise ValueError("Library classification requires table 15013109")
     terms = read(table.terms)
@@ -106,6 +108,16 @@ def download(table, read=get, *, classify_library=False):
                 "date": item[codes["데이터기준일자"]],
                 "province": region(item, codes),
             })
+            if classify_sports:
+                if table.pk == 15012890:
+                    rows[-1].update(sports=item[codes["공원보유시설(운동시설)"]], free=False)
+                else:
+                    rows[-1].update(
+                        sports=item[codes["개방시설유형구분"]],
+                        free=item[codes["유료사용여부"]] == "N" and
+                        item[codes["사용료"]] in ("", "0") and
+                        item[codes["초과사용료"]] in ("", "0"),
+                    )
             if classify_library:
                 rows[-1].update(
                     kind=item[codes["도서관유형"]],
