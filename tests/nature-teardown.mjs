@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { createNature } from '../public/nature/index.js';
+import { createSilver } from '../public/nature/silver-field.js';
 import { catalogue, tileReader } from '../public/heritage-kr/tiles.js';
 
 test('disposing a nature scene twice does not repeat frame or resource cleanup', async t => {
@@ -91,4 +93,68 @@ test('the shared heritage catalogue survives disposal of the scene that requeste
   complete(index);
   assert.equal(await first, index);
   assert.equal(await second, index);
+});
+
+test('silvergrass survives a quick turn but releases both maps on regional travel', async t => {
+  const field = JSON.parse(readFileSync(new URL('../public/data/nature/silver-field.json', import.meta.url)));
+  const scene = new THREE.Scene(), pending = [];
+  const grass = createSilver({
+    THREE, low: true, H: () => 91,
+    json: (_, signal) => new Promise(resolve => pending.push({ signal, resolve })),
+  }, scene);
+  // Only the painter needs a canvas. Keep the real textures, buffers and scene.
+  const draw = {
+    save() {}, restore() {}, translate() {}, beginPath() {}, moveTo() {},
+    quadraticCurveTo() {}, fill() {}, lineTo() {}, stroke() {},
+    createLinearGradient: () => ({ addColorStop() {} }),
+    getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+  };
+  const prior = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => draw }) };
+  t.after(() => {
+    grass.dispose();
+    if (prior) globalThis.document = prior;
+    else delete globalThis.document;
+  });
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const visit = (x = -8160, z = -150) => grass.tick(x, z, () => true);
+  const leave = () => visit(120000, 90000);
+  leave();
+  assert.equal(pending.length, 0);
+  visit();
+  leave();
+  assert.ok(pending[0].signal.aborted);
+  visit();
+  pending[0].resolve(field);
+  await Promise.resolve();
+  visit();
+  assert.equal(grass.mesh, null, 'late data must not build a new visit');
+  const build = async () => {
+    pending.at(-1).resolve(field);
+    await Promise.resolve();
+    visit();
+    assert.equal(scene.children.length, 2);
+    assert.ok(grass.mesh.count > 0);
+  };
+  await build();
+  const first = grass.mesh;
+  const retained = new Set(scene.children.flatMap(m => [m.geometry, m.material, m.material.map]));
+  retained.add(first);
+  for (const resource of retained) resource.addEventListener('dispose', () => retained.delete(resource));
+  visit(-7520);
+  assert.equal(scene.children.length, 0);
+  visit();
+  assert.equal(grass.mesh, first);
+  assert.equal(pending.length, 2);
+  leave();
+  assert.equal(grass.mesh, null);
+  assert.equal(retained.size, 0);
+  visit();
+  await build();
+  assert.equal(grass.mesh.count, first.count);
+  visit(-7520);
+  now += 31000;
+  visit(-7520);
+  assert.equal(grass.mesh, null);
 });
