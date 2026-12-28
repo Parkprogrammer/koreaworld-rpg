@@ -6,7 +6,6 @@ import { BAY, CORE, HILL, ROAD, SPEED, START } from '../../../../public/grounds/
 
 const { PI } = Math;
 const WIDE = ROAD.half + ROAD.kerb;
-const FREE = 2;       // metres round the hill on its straight at least
 const PIECE = 24;     // metres of the longest piece of road
 const ARM = 4.6;      // metres of road that a crossing and its stop line take
 const PITCH = 11.5;   // metres from parking lane to parking lane

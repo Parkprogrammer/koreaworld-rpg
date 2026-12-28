@@ -1,12 +1,14 @@
 // A mapped place while its bake fills it: what of it is free in the game, where one comes in, and what stands there already.
 //   A box is { x, z, yaw, w, d }: w along u, d along v of the frame of sculpt(), as shapes.mjs placer() turns it.
 import { cellOf } from '../../korea-cells.mjs';
-import { gridOver, isFree } from '../clear.mjs';
+import { gridOver } from '../clear.mjs';
+import { around, isClear } from '../playgrounds/place.mjs';
 import { fromSegment, inside, placer } from '../shapes.mjs';
 
 const LOOK = 3;    // metres between the places looked at in a box
 const GAP = .6;    // metres to buildings and the edges of roads
 const PATHS = 9;   // last class of road that nothing stands on, footpaths too
+const SQUARE = 40; // metres; what stands near is looked up once for each
 const APART = 1;   // metres between two things
 const REACH = 80;  // metres from the outline within which its road is looked for
 
@@ -73,10 +75,18 @@ export function meet(a, b, m = APART) {
 export function createPlot({ ring, relief = null, taken = () => null }) {
   const boxes = [];
   const known = new Map();
+  const near = new Map();
+  /** No building, road, path or rail of the game within gap metres */
+  const isFree = (x, z, gap) => {
+    const [i, j] = [Math.floor(x / SQUARE), Math.floor(z / SQUARE)];
+    const k = i + ',' + j;
+    if (!near.has(k)) near.set(k, around([[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(p => p.map(v => v * SQUARE))));
+    return isClear(near.get(k), x, z, gap, PATHS);
+  };
   /** Inside the outline and nothing of the game there */
   const open = (x, z) => {
     const k = Math.round(x) + ',' + Math.round(z);
-    if (!known.has(k)) known.set(k, inside(x, z, ring) && !taken(x, z) && isFree(x, z, GAP + .7, PATHS)); // .7: the place asked for lies up to that far away
+    if (!known.has(k)) known.set(k, inside(x, z, ring) && !taken(x, z) && isFree(x, z, GAP + .7)); // .7: the place asked for lies up to that far away
     return known.get(k);
   };
   /** Metres between the highest and the lowest ground under a box */
@@ -95,7 +105,7 @@ export function createPlot({ ring, relief = null, taken = () => null }) {
   return {
     ring, relief, boxes, open, fall, clear,
     /** Nothing of the game exactly here, on the outline too */
-    bare: (x, z) => !taken(x, z) && isFree(x, z, .4, PATHS),
+    bare: (x, z) => !taken(x, z) && isFree(x, z, .4),
     /** Room for all of them: free, no more than `level` metres of fall under each */
     fits: (list, { level = 1, margin = 0 } = {}) => list.every(b => fall(b) <= level && clear(b, margin)),
     take: (...list) => { boxes.push(...list); },

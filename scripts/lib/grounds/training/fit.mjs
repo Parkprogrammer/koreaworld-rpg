@@ -3,6 +3,7 @@ import { smallestRect } from '../shapes.mjs';
 import { LEAST, covers } from './course.mjs';
 
 const CELL = 2;             // metres of a square of the look at the ground
+const STRIDE = 3;           // metres from one place tried to the next
 const STEPS = { a: 6, b: 5 };
 const MOST = { a: 140, b: 66 };
 const WAYS = 5;             // directions tried
@@ -34,6 +35,7 @@ function rasterOf(ring, open, yaw) {
   }
   const at = (i, j) => sum[i * (m + 1) + j];
   return {
+    open: at(n, m) * CELL * CELL,
     u0, v0, long: n * CELL, wide: m * CELL,
     world: (u, v) => [c * u + s * v, -s * u + c * v],
     full(a, b, d, e) {
@@ -59,8 +61,9 @@ export function fitCourse({ ring, open, fall }) {
   for (const { a, b } of sizes()) {
     const rects = covers(a, b);
     for (const { yaw, r } of rasters) {
-      for (let u = r.u0 + a / 2 + 4; u <= r.u0 + r.long - a / 2 - 4; u += CELL) {
-        for (let v = r.v0 + b / 2 + 4; v <= r.v0 + r.wide - b / 2 - 4; v += CELL) {
+      if (r.open < 14 * (a + b)) continue; // the loop alone, 7 m wide, takes more
+      for (let u = r.u0 + a / 2 + 4; u <= r.u0 + r.long - a / 2 - 4; u += STRIDE) {
+        for (let v = r.v0 + b / 2 + 4; v <= r.v0 + r.wide - b / 2 - 4; v += STRIDE) {
           if (!rects.every(([p, q, s, e]) => r.full(u + p, u + q, v + s, v + e))) continue;
           const [x, z] = r.world(u, v);
           if (fall({ x, z, yaw, w: a, d: b }) <= FALL * (a + b)) return { a, b, x, z, yaw };
