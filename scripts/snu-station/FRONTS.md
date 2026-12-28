@@ -16,6 +16,7 @@ Every shop on these streets had the same aluminium front. Here a wall of the map
 | Hongdae, north | `hongdae-station.json` | within 140 m of the Red Road, north of z 1400: towards Hongik Univ. station |
 | Hongdae, south | `hongdae-club.json` | within 140 m, south of z 1400: the club alleys down to Sangsu |
 | Gangnam Station | `gangnam-east.json`, `gangnam-west.json`, `gangnam-south.json` | x 4060 to 4800, z 6940 to 8000: borders and sources in `scripts/gangnam/README.md`, files in `data/gangnam/fronts/` |
+| Seomyeon, Busan | `seomyeon-first.json`, `seomyeon-youth.json`, `seomyeon-jeonpo.json`, `seomyeon-north.json` | x 183270 to 184300, z 266900 to 268100: `scripts/seomyeon/README.md`, files in `data/seomyeon/fronts/`. Places outside Seoul: `scripts/regional-streets/README.md` |
 
 `areaOf()` in `fronts.mjs` decides which wall belongs where. World metres, x east, z south. The files are `data/snu-station/fronts/<area>.json` (Hongdae: `data/hongdae/fronts/`), and the game reads the short copies in `public/data/storefronts/`. Two areas share no file. `DISTRICTS` in `storefronts.js` lists the districts: only the files of the one the player is in are loaded, so a further district costs nothing elsewhere. Change `storefront-kit.js` only when a shape is really missing, and then alone: put it in its own commit and say so.
 
