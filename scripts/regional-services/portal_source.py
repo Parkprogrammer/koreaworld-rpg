@@ -127,4 +127,10 @@ def download(table, read=get, *, classify_library=False, classify_sports=False):
                         str(item.get(codes["휴관일"]) or "").replace(" ", ""),
                     )),
                 )
+            if table.pk == 15012894:
+                rows[-1].update(
+                    type=item[codes["시장유형"]],
+                    cycle=item[codes["시장개설주기"]],
+                    goods=item[codes["취급품목"]],
+                )
     return rows

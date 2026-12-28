@@ -20,6 +20,13 @@ export function marketCalendar(now = Date.now()) {
 // Fold full-width keyboard digits too. Keep the original spelling in the index for partial matches.
 const normalize = value => value.normalize('NFKC').toLowerCase().replace(/[\s\-']/g, '');
 const alias = value => normalize(value).replace(/(?:오|5)일(?:시장|장)/g, '5일장');
+export function marketTokens(name, place, enName, enPlace) {
+  const alternate = alias(name);
+  const fields = [name, place, enName, enPlace];
+  if (alternate !== name && alternate !== normalize(name)) fields.push(alternate);
+  return normalize(fields.join('|'));
+}
+
 export function projectMarkets(data, toXZ, x, z, english = s => s) {
   if (!Array.isArray(data?.rows) || !data.rows.length || data.rows.length > 500) throw Error('Market directory schema');
   // Reuse translated place names within one directory without retaining
@@ -35,13 +42,10 @@ export function projectMarkets(data, toXZ, x, z, english = s => s) {
     const [mx, mz] = toXZ(lat, lon);
     const place = locality ? district + ' ' + locality : district;
     const enName = english(name), enPlace = place.split(' ').map(placeLabel).join(' ');
-    const alternate = alias(name);
-    const fields = [name, place, enName, enPlace];
-    if (alternate !== name && alternate !== normalize(name)) fields.push(alternate);
     return {
       name, place, enName, enPlace, province: district.split(' ')[0], digit, flags,
       x: mx, z: mz, distance: Math.hypot(mx - x, mz - z),
-      tokens: normalize(fields.join('|')),
+      tokens: marketTokens(name, place, enName, enPlace),
     };
   });
 }
