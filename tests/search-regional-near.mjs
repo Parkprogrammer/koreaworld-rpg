@@ -109,3 +109,59 @@ console.log('[PASS] regional sign and platform search');
   assert.equal(reads, 9);
   assert.equal(boards, 2);
 }
+
+// A rural search goes beyond the normal nine cells only for missing trades.
+{
+  const pos = { x: -1, z: 5 };
+  const visits = [];
+  let unavailable = true;
+  const region = {
+    searchShops(i, j) {
+      visits.push([i, j]);
+      if (j !== 0) return [];
+      if (i === -1) return [[-3, 2, 0, 0, '카페']];
+      if (i === 1 && unavailable) { unavailable = false; return null; }
+      if (i === 1) return [[501, 5, 0, 2, '동쪽약국']];
+      if (i === -6) return [[-2999, 5, 0, 2, '서쪽약국']];
+      if (i === -7) return [[-3001, 5, 0, 2, '경계약국'], [-3002, 5, 0, 2, '먼약국']];
+      return [];
+    },
+  };
+  const nearby = createNear({ manifest: { origin: {}, chunkSize: 500 }, pos,
+    streamer: { korea: region }, fetchJson: async () => [] });
+  const names = list => list.map(r => r[0]);
+  assert.deepEqual(names(await nearby.ensure('coffee')), ['카페']);
+  assert.deepEqual(names(await nearby.ensure('동쪽약국')), ['카페']);
+  assert.equal(visits.length, 9, 'no expansion on a local hit or a proper name');
+  assert.deepEqual(names(await nearby.ensure('nearest pharmacy')), ['카페', '서쪽약국', '경계약국']);
+  assert.ok(visits.length <= 169);
+  const ready = nearby.ensure('근처 약국');
+  assert.equal(ready, nearby.ensure('pharmacy'));
+  assert.deepEqual(names(await ready), ['카페', '동쪽약국', '서쪽약국', '경계약국']);
+  assert.deepEqual(names(await nearby.ensure('coffee')), ['카페'], 'no leaking remote pins');
+  assert.equal(visits.filter(([i, j]) => i === -1 && j === 0).length, 1);
+}
+
+// A new position or query stops a scan after the current batch.
+{
+  let unlock, count = 0;
+  const busy = new Promise(resolve => { unlock = resolve; });
+  const pos = { x: 100, z: 100 };
+  let started;
+  const firstBatch = new Promise(resolve => { started = resolve; });
+  const nearby = createNear({ manifest: { origin: {} }, pos, fetchJson: () => [],
+    streamer: { korea: { searchShops(i, j) {
+      if (Math.abs(i) <= 1 && Math.abs(j) <= 1) return [];
+      count++;
+      started();
+      return busy;
+    } } } });
+  const old = nearby.ensure('pharmacy');
+  await firstBatch;
+  await nearby.ensure('city hall');
+  unlock([[1100, 200, 0, 2, '약국']]);
+  assert.deepEqual(await old, []);
+  assert.deepEqual(nearby.rows, []);
+  assert.ok(count <= 8);
+}
+console.log('[PASS] rural trade search radius, bounded batches, retry and query changes');

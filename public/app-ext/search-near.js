@@ -193,7 +193,11 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
     if (area?.tx === tx && area.tz === tz) return area;
     const cell = area = { tx, tz };
     let loading;
-    const region = () => streamer?.korea || (loading ||= streamer?.enableKorea?.());
+    const region = async () => {
+      const kr = streamer?.korea || await (loading ||= streamer?.enableKorea?.());
+      cell.korea = kr;
+      return kr;
+    };
     const part = async promise => {
       try { return await promise; }
       catch { cell.retry = true; return []; }
@@ -208,10 +212,55 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
     });
     return cell;
   }
+  // In small towns the nearest pharmacy or grocer may be in the next
+  // village. Only expand a trade query with no match in the local nine
+  // cells. Keep ordinary names, stop codes and Seoul on the usual path.
+  async function beyond(cell, visit, cat, size, local) {
+    if (current !== visit || cell.retry || !cat || !(cat.shop >= 0) ||
+        manifest?.chunks?.[cell.tx + ',' + cell.tz] || !manifest?.origin ||
+        local.some(row => row[2] === 'b' && categoryMatch(cat, row))) return local;
+    const kr = cell.korea;
+    if (!kr?.searchShops || current !== visit) return local;
+    const { x, z } = pos, radius = 3000, max = Math.ceil(radius / size);
+    const cells = [];
+    // Distance to the cell rectangle gives a lower bound for every sign.
+    // Include a metre for the rounding of the packed coordinates.
+    for (let i = cell.tx - max; i <= cell.tx + max; i++) {
+      for (let j = cell.tz - max; j <= cell.tz + max; j++) {
+        if (Math.abs(i - cell.tx) <= 1 && Math.abs(j - cell.tz) <= 1) continue;
+        if (manifest.chunks?.[i + ',' + j]) continue;
+        const dx = Math.max(0, i * size - x, x - (i + 1) * size);
+        const dz = Math.max(0, j * size - z, z - (j + 1) * size);
+        const d = Math.hypot(dx, dz);
+        if (d <= radius + 1) cells.push({ i, j, d });
+      }
+    }
+    cells.sort((a, b) => a.d - b.d);
+    const found = [];
+    for (let offset = 0; offset < cells.length; offset += 8) {
+      if (current !== visit) return local;
+      if (found.length >= 14 && cells[offset].d > found[13].distance + 1) break;
+      const batch = await Promise.all(cells.slice(offset, offset + 8).map(async ({ i, j }) => {
+        try { return await shops(i, j, () => kr); }
+        catch { visit.retry = true; return []; }
+      }));
+      for (const list of batch) for (const row of list) {
+        if (!categoryMatch(cat, row)) continue;
+        const distance = Math.hypot(row[3] - x, row[4] - z);
+        if (distance <= radius) found.push({ row, distance });
+      }
+      found.sort((a, b) => a.distance - b.distance);
+      if (found.length > 14) found.length = 14;
+    }
+    return found.length ? local.concat(found.map(hit => hit.row)) : local;
+  }
+
   function ensure(q = '') {
     const size = manifest?.chunkSize || 500, tx = Math.floor(pos.x / size), tz = Math.floor(pos.z / size);
     const bus = platformQuery(q) !== null;
-    const key = tx + ',' + tz + ',' + bus;
+    const cat = bus ? null : queryCategory(q);
+    const trade = cat?.shop >= 0 ? cat.id : '';
+    const key = trade ? trade + ',' + pos.x + ',' + pos.z : tx + ',' + tz + ',' + bus;
     if (current?.key === key) return current.wait;
     const visit = current = { key };
     const cell = neighbourhood(tx, tz);
@@ -225,7 +274,8 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
       visit.retry = true;
       return [];
     }) : [];
-    visit.wait = Promise.all([cell.wait, board]).then(([local, platforms]) => {
+    const result = trade ? cell.wait.then(local => beyond(cell, visit, cat, size, local)) : cell.wait;
+    visit.wait = Promise.all([result, board]).then(([local, platforms]) => {
       if (visit !== current) return [];
       rows = local;
       stops = platforms;
