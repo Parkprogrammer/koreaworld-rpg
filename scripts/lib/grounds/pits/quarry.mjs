@@ -25,17 +25,20 @@ const thing = (kind, x, z, yaw, more) => {
 };
 export { thing };
 
-/** Squares of steep bare ground on the grid of the heights */
+/** Squares of steep bare ground on the grid of the heights, those that are part of a block of two by two: a single row would stand there like a comb */
 export function facesOf(ring, relief, free) {
   const [xs, zs] = [0, 1].map(k => ring.map(p => p[k] / CELL));
-  const kept = new Map();
+  const steep = new Map();
   for (let i = Math.floor(Math.min(...xs)); i <= Math.max(...xs); i++) {
     for (let j = Math.floor(Math.min(...zs)); j <= Math.max(...zs); j++) {
       const [x, z] = [(i + .5) * CELL, (j + .5) * CELL];
       if (!inside(x, z, ring) || !BARE.has(lcAt(x, z)) || !(Math.hypot(...relief.slope(x, z)) >= STEEP)) continue;
-      if ([...gridOver({ long: CELL, wide: CELL }, 5)].every(([u, v]) => free(x + u, z + v))) kept.set(i + ',' + j, { i, j, x, z });
+      if ([...gridOver({ long: CELL, wide: CELL }, 5)].every(([u, v]) => free(x + u, z + v))) steep.set(i + ',' + j, { i, j, x, z });
     }
   }
+  const has = (i, j) => steep.has(i + ',' + j);
+  const block = ({ i, j }) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].some(([a, b]) => has(i + a, j) && has(i, j + b) && has(i + a, j + b));
+  const kept = new Map([...steep].filter(([, q]) => block(q)));
   return [...kept.values()].map(({ i, j, x, z }) => ({
     ...thing('face', x, z, 0), look: Math.floor(hash(Math.round(ring[0][0]), Math.round(ring[0][1]), 5) * 4), // one rock for the whole quarry
     open: ROUND.reduce((s, [a, b], k) => s + (kept.has((i + a) + ',' + (j + b)) ? 0 : 1 << k), 0),
@@ -45,7 +48,7 @@ export function facesOf(ring, relief, free) {
 /** The plant in its own frame, u the way the stone goes: crusher, screens, belts out to the heaps. sizes: radii of the heaps */
 function plantOf(sizes) {
   const list = [
-    { kind: 'crusher', u: -27, v: 0 },
+    { kind: 'crusher', u: -27.6, v: 0 },
     { kind: 'belt', u: -12.6, v: -2.9, turn: 0, long: 16.5, low: 1.2, high: DECK + .5 },
     { kind: 'screen', u: 0, v: 0 },
   ];
@@ -53,7 +56,7 @@ function plantOf(sizes) {
   [[1, 0], [0, 1], [0, -1]].forEach(([a, b], k) => {
     const size = sizes[k];
     const long = 15 + 2 * k;
-    const from = a ? 3 : 4.6;
+    const from = a ? 4.5 : 5.5; // beside the frame of the screens
     const mid = from + long / 2;
     list.push({ kind: 'belt', u: a * mid, v: b * mid, turn: Math.atan2(-b, a), long, low: 1.4, high: size * HEAP + 1.1 });
     list.push({ kind: 'heap', u: a * (from + long + .4), v: b * (from + long + .4), turn: 0, size, look: k });

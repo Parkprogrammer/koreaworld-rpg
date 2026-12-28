@@ -2,6 +2,7 @@
 // a hoarding where a street passes, on some of them.
 import { hash } from '../../../../public/nature/kit.js';
 import { lcAt } from '../../korea-landcover.mjs';
+import { onBuilding } from '../clear.mjs';
 import { area } from '../shapes.mjs';
 import { edgePieces } from './landfill.mjs';
 import { roadNear, spots } from './plot.mjs';
@@ -13,6 +14,14 @@ const MOST = 170;     // patches of weeds, further apart on a large one
 const APART = 13;     // metres between two of them at least
 const WATER = 13;
 const TREES = 1;
+
+const STANDING = .12; // share of the ground under buildings from which it is no cleared ground any more, or not yet
+
+/** Whether the buildings of the game still, or again, stand all over it */
+export function builtOver(ring) {
+  const all = spots(ring, { x: ring[0][0], z: ring[0][1] }, { step: 6, most: 500 });
+  return all.filter(p => onBuilding(p.x, p.z)).length > all.length * STANDING;
+}
 
 export function brownfield({ plot, gate, seed }) {
   const { ring } = plot;
@@ -34,9 +43,10 @@ export function brownfield({ plot, gate, seed }) {
   const yaw = Math.atan2(longest[0][1] - longest[1][1], longest[1][0] - longest[0][0]);
   add(Math.min(6, Math.floor(size / 2500)), (p, turn, k) => thing('slab', p.x, p.z, turn, { long: 10 + hash(seed, k, 83) * 10, wide: 7 + hash(seed, k, 84) * 6, look: seed % 16 }), { yaw, turns: 2 });
   add(Math.min(8, Math.floor(size / 1800)), (p, _, k) => thing('rubble', p.x, p.z, 0, { size: 2 + hash(seed, k, 85) * 2.4 }), { turns: 1 });
-  for (const p of spots(ring, from, { step: Math.max(APART, Math.sqrt(size / MOST)), most: MOST * 2 })) {
+  const step = Math.max(APART, Math.sqrt(size / MOST));
+  for (const p of spots(ring, from, { step, most: MOST * 2 })) {
     const h = k => hash(Math.round(p.x), Math.round(p.z), k);
-    const t = thing('weeds', p.x + (h(86) - .5) * 6, p.z + (h(87) - .5) * 6, 0, { size: 2.6 + 2.2 * h(88), look: Math.floor(h(89) * 16) });
+    const t = thing('weeds', p.x + (h(86) - .5) * step * .9, p.z + (h(87) - .5) * step * .9, 0, { size: 2.6 + 2.2 * h(88), look: Math.floor(h(89) * 16) });
     if (!dry(t) || !plot.fits([t])) continue;
     plot.take(t);
     out.push(t);

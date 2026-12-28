@@ -120,5 +120,5 @@ export function* belt(site, f, env, out) {
   // walkway on one side
   near.quad(at(a + 1, -.2, 1.2), at(b, -.2, 1.2), at(b, -.2, .6), at(a + 1, -.2, .6), STEEL).quad(at(a + 1, -.24, .6), at(b, -.24, .6), at(b, -.24, 1.2), at(a + 1, -.24, 1.2), tint(STEEL, .6));
   rail(near, [at(a + 1, -.2, 1.2), at(b, -.2, 1.2)], 2.4, RAIL);
-  for (let u = a + .8; u < b; u += 1.2) if ((u - a) * (yb - ya) / (b - a) + ya - f.ground(u, 0) < 1.9) f.solid(out, u, 0, .6, 1.9);
+  for (let u = a + 1.2; u < b; u += 1.2) if ((u - a) * (yb - ya) / (b - a) + ya - f.ground(u, 0) < 1.9) f.solid(out, u, 0, .6, 1.9);
 }

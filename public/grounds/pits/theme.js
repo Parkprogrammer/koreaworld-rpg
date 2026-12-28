@@ -23,6 +23,7 @@ export const id = 'pits';
 export const R = 260;
 export const FINE = 40;
 
+const WEEDS = 110; // metres from which weeds are drawn: there are many, and they are not seen from further away
 const NET = 4;     // metres of height of the fence against litter
 const SHEETS = 2.4; // and of a hoarding
 
@@ -32,9 +33,11 @@ export const away = store => {
   return [];
 };
 export function sites(store, x, z, r, env) {
-  const all = store.near(x, z, r);
-  for (const s of all) if (s.kind === 'weeds') s.version = s.season = seasonOf(env.day); // built anew when they grow or wither
-  return all;
+  return store.near(x, z, r).filter(s => {
+    if (s.kind !== 'weeds') return true;
+    s.version = s.season = seasonOf(env.day); // built anew when they grow or wither
+    return Math.hypot(s.x - x, s.z - z) < WEEDS;
+  });
 }
 
 /** A thing along u as the barriers have theirs: a line of two points */

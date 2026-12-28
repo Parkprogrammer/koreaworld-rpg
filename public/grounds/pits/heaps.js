@@ -24,7 +24,7 @@ function mound(S, f, { r, high, shape, sides, rough, seed }, colour) {
   const tip = [0, f.ground(0, 0) + high, 0];
   rows.push(Array.from({ length: sides }, () => tip));
   f.zero(S);
-  sheet(S, rows, colour);
+  sheet(S, rows, colour, { closed: true });
 }
 
 /** Solid as a cross of squares, lower towards the foot */

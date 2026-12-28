@@ -9,9 +9,9 @@ import { hash } from '../public/nature/kit.js';
 import { NAMES, pack } from '../public/grounds/pits/format.js';
 import { cellOf } from './lib/korea-cells.mjs';
 import { writeGroup } from './lib/grounds/pack.mjs';
-import { brownfield } from './lib/grounds/pits/brownfield.mjs';
+import { brownfield, builtOver } from './lib/grounds/pits/brownfield.mjs';
 import { landfill } from './lib/grounds/pits/landfill.mjs';
-import { createPlot, gateOf } from './lib/grounds/pits/plot.mjs';
+import { createPlot, gateOf, spots } from './lib/grounds/pits/plot.mjs';
 import { quarry } from './lib/grounds/pits/quarry.mjs';
 import { reliefOf } from './lib/grounds/pits/relief.mjs';
 import { createTaken } from './lib/grounds/pits/taken.mjs';
@@ -21,11 +21,17 @@ import { readGrounds } from './lib/grounds/source.mjs';
 const FILL = { quarry, landfill, brownfield };
 const LEAST = { quarry: 1500, landfill: 400, brownfield: 250 }; // square metres. A smaller landfill of the map is a place where refuse is collected
 
-/** Whether most of it lies in another one that comes before it */
-const doubled = (points, larger) => {
-  const [x, z] = centroid(points);
-  return larger.some(P => inside(x, z, P) && points.filter(p => inside(...p, P)).length > points.length / 2);
-};
+/** Whether the boxes round two outlines meet */
+const touch = (P, Q) => [0, 1].every(k => {
+  const [p, q] = [P, Q].map(R => R.map(o => o[k]));
+  return Math.min(...p) < Math.max(...q) && Math.min(...q) < Math.max(...p);
+});
+
+/** Whether half of it or more lies in another one that comes before it */
+function doubled(points, larger) {
+  const all = spots(points, { x: 0, z: 0 }, { step: 4, most: 200 });
+  return all.filter(p => larger.some(P => inside(p.x, p.z, P))).length > all.length / 2;
+}
 
 export function plan() {
   const { items, source, release } = readGrounds('pits');
@@ -35,16 +41,18 @@ export function plan() {
   const things = [];
   const before = [];
   for (const { id, kind, points } of [...items].sort((a, b) => Math.abs(area(b.points)) - Math.abs(area(a.points)) || (a.id < b.id ? -1 : 1))) {
-    const c = count[kind] ||= { mapped: 0, kept: 0, small: 0, double: 0, 'in tiles of Seoul': 0, 'nothing free': 0 };
+    const c = count[kind] ||= { mapped: 0, kept: 0, small: 0, double: 0, 'in tiles of Seoul': 0, 'built over': 0, 'nothing free': 0 };
     c.mapped++;
     const [mx, mz] = centroid(points);
-    const why = Math.abs(area(points)) < LEAST[kind] ? 'small' : doubled(points, before) ? 'double' : cellOf(Math.floor(mx / 500), Math.floor(mz / 500)).seoul ? 'in tiles of Seoul' : null;
+    const over = before.filter(P => touch(P, points)); // where two of them overlap the larger one has the ground
+    const why = Math.abs(area(points)) < LEAST[kind] ? 'small' : over.length && doubled(points, over) ? 'double' : cellOf(Math.floor(mx / 500), Math.floor(mz / 500)).seoul ? 'in tiles of Seoul'
+      : kind === 'brownfield' && builtOver(points) ? 'built over' : null;
     if (why) {
       c[why]++;
       continue;
     }
     before.push(points);
-    const plot = createPlot({ ring: points, relief: reliefOf(id), taken });
+    const plot = createPlot({ ring: points, relief: reliefOf(id), taken: (x, z) => over.some(P => inside(x, z, P)) || taken(x, z) });
     const seed = Math.floor(hash(Math.round(mx), Math.round(mz), 91) * 1e6);
     const made = FILL[kind]({ plot, gate: gateOf(points), seed });
     c[made.length ? 'kept' : 'nothing free']++;
