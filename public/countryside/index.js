@@ -114,14 +114,38 @@ export async function loadCountry(env, add, failed, signal, fields) {
     own.exerciseStations?.leave();
   }
   signal?.addEventListener('abort', leaveVillages, { once: true });
+  async function register(m) {
+    const data = await m.load?.(own);
+    if (signal?.aborted) return;
+    if (m.away) signal?.addEventListener('abort', () => m.away(data), { once: true });
+    function sites(d, x, z, r) {
+      if (signal?.aborted) return [];
+      if (outside(x, z)) {
+        outsideHome = true;
+        const local = m.sites(d, x, z, r, own);
+        if (m.id === 'village') own.exerciseStations?.look(local, x, z);
+        return local;
+      }
+      if (outsideHome) {
+        outsideHome = false;
+        leaveVillages();
+      }
+      return m.away?.(d) || [];
+    }
+    add({ m: { ...m, sites, build: (s, _, out) => m.build(s, own, out) }, data });
+  }
+
+  const missed = [];
+  const initialDelay = 5000;
   let pending;
   for (let i = 0; i < THEMES.length; i++) {
     if (signal?.aborted) return;
+    const importer = THEMES[i];
+    let m;
     try {
-      let m;
       if (i < 3) {
         // Leave the network to the village, yards and fields on arrival.
-        m = await THEMES[i]();
+        m = await importer();
       } else {
         // Import one dependency tree at a time. Overlap the next import
         // with this theme's data, not its burst of JavaScript requests.
@@ -132,27 +156,39 @@ export async function loadCountry(env, add, failed, signal, fields) {
         m = result.module;
       }
       if (signal?.aborted) return;
-      const data = await m.load?.(own);
-      if (signal?.aborted) return;
-      if (m.away) signal?.addEventListener('abort', () => m.away(data), { once: true });
-      function sites(d, x, z, r) {
-        if (signal?.aborted) return [];
-        if (outside(x, z)) {
-          outsideHome = true;
-          const local = m.sites(d, x, z, r, own);
-          if (m.id === 'village') own.exerciseStations?.look(local, x, z);
-          return local;
-        }
-        if (outsideHome) {
-          outsideHome = false;
-          leaveVillages();
-        }
-        return m.away?.(d) || [];
-      }
-      add({ m: { ...m, sites, build: (s, _, out) => m.build(s, own, out) }, data });
+      await register(m);
     } catch (e) {
       if (signal?.aborted) return;
       failed(e);
+      missed.push({ importer, m, delay: initialDelay, after: performance.now() + initialDelay });
+    }
+  }
+
+  // Reuse the existing scene tick. No timers, extra initial downloads or
+  // repeated error reports. One slow district file must not start a burst
+  // of requests or keep an already registered theme from running.
+  if (!missed.length) return;
+  let busy = false;
+  return function retry(x, z, now = performance.now()) {
+    if (busy || !missed.length || signal?.aborted || !outside(x, z)) return;
+    const i = missed.findIndex(item => item.after <= now);
+    if (i < 0) return;
+    const [item] = missed.splice(i, 1);
+    busy = true;
+    return recover(item, now);
+  };
+
+  async function recover(item, now) {
+    try {
+      item.m ??= await item.importer();
+      if (!signal?.aborted) await register(item.m);
+    } catch {
+      if (signal?.aborted) return;
+      item.delay = Math.min(120000, item.delay * 2);
+      item.after = Math.max(performance.now(), now) + item.delay;
+      missed.push(item);
+    } finally {
+      busy = false;
     }
   }
 }

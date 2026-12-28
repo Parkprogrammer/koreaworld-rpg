@@ -24,6 +24,10 @@ function readTest(name) {
 }
 const plan = (files, tests, read = readTest, manifests) => buildPlan(files, tests, read, manifests);
 
+for (const path of ['data/sea/fishing-shores.json', 'public/countryside/compact.js', 'scripts/import_fishing_shores.py',
+  'scripts/lib/country/fishing-shores.mjs', 'tests/fishing-shores.py']) {
+  assert.ok(plan([path], undefined, () => '').selected.has('countryside-harbour.mjs'), path);
+}
 assert.ok(plan(['public/coast/sihwa.js'], ['coast-live.mjs'], () => '').selected.has('coast-live.mjs'));
 
 for (const path of ['public/journey/metro-data.js', 'public/props-ext/regional-metro.json']) {
@@ -50,7 +54,20 @@ assert.equal(plan(['scripts/ci-tests.mjs']).ui, false, 'a new mapping line needs
 assert.ok(['render', 'flight', 'ui'].every(k => plan(['.github/workflows/ci.yml'])[k]));
 const main = plan(['src/main.js']);
 assert.deepEqual(main, buildPlan(['src/main.js']), 'same selection as the default file reader');
-assert.deepEqual(splitChecks(main), ['render', 'flight', 'ui'], 'a few quick tests join the build job');
+// The tests that read src/main.js grow as features land. Exercise the
+// 35-second boundary with default one-second checks, independent of that list.
+{
+  const jobs = ['render', 'flight', 'ui'];
+  assert.deepEqual(splitChecks(main).filter(job => !job.startsWith('tests-')), jobs);
+  const selected = new Map(Array.from({ length: 35 }, (_, i) => ['quick-fixture-' + i + '.mjs', 1]));
+  const checks = { render: true, flight: true, ui: true, selected };
+  assert.deepEqual(splitChecks(checks), jobs, 'quick tests join the build up to 35 seconds');
+  assert.deepEqual(testsFor('build', checks), [...selected.keys()]);
+  selected.set('one-more.mjs', 1);
+  assert.deepEqual(splitChecks(checks), [...jobs, 'tests-1'], '36 seconds gets a separate runner');
+  assert.deepEqual(testsFor('build', checks), []);
+  assert.deepEqual(testsFor('tests-1', checks).sort(), [...selected.keys()].sort());
+}
 assert.deepEqual(splitChecks(plan(['src/traffic/index.js'])), ['tests-1']);
 const pick = (...names) => new Map(names.map(n => [n + '.mjs', 1]));
 assert.deepEqual(splitChecks({ render: true, flight: true, selected: pick('phone') }), ['render', 'flight']);
@@ -125,6 +142,12 @@ for (const file of ['public/nationsim/tiles/nsim_h8.bin', 'public/nationsim/tile
 // A shared world file or a single source document can invalidate the baked result.
 for (const [file, checks] of [
   ['public/data/social/korea-social.json', ['nationsim-tiles']],
+  ['public/journey/rail-data.js', ['city-discovery', 'rail-atlas']],
+  ['public/metro/rail-hubs.js', ['rail-travel', 'rail-journey-exits', 'city-discovery', 'rail-atlas']],
+  ['scripts/lib/rail-services.mjs', ['rail-travel']],
+  ['scripts/lib/rail-services-regional.mjs', ['rail-travel']],
+  ['scripts/lib/rail-stations-regional.mjs', ['rail-travel']],
+  ['research/nationsim/data/regional_rail.json', ['rail-travel']],
   ['public/data/korea-atlas.json', ['bespoke-terraces', 'nationsim-tiles']],
   ['public/data/world-static.json', ['leveled-landmarks', 'nationsim-tiles']],
   ['scripts/regional-landmarks/bespoke/sangju-okdong-seowon.json', ['bespoke-terraces']],
