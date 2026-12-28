@@ -71,7 +71,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
   let screened=false,checking=0,arrival=false;
   let leavingHall=false;
   const current=(t,ms=time.now())=>schedule(field,t,ms);
-  const checkIn=regionalCheckIn();
+  const checkIn=regionalCheckIn(time);
   const seatLabel=(t,st)=>t.hub?st.airTrip?.seat:checkIn.seat;
   function cancelPilot() {
     if(passenger?.flightPlan?.phase==='seat')passenger.flightPlan=null;

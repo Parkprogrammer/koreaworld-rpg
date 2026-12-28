@@ -49,6 +49,54 @@ const field = code => airports.find(a => a.code === code);
 const yeosu = field('RSU'), gimpo = field('GMP'), jeju = field('CJU');
 const tag = 'KO000037';
 
+// A traveller may remain at a kiosk through closure or suspend the tab.
+{
+  const flight = {slot: 10, number: 'KO111', start: 1200, elapsed: closes - 1, dest: jeju};
+  let now = (flight.start + closes) * 1000 - 1000, reads = 0;
+  const current = () => { reads++; return flight; };
+  function issue(id) {
+    const desk = regionalCheckIn({now: () => now}), messages = [];
+    const linger = (x, z) => {
+      for (let i = 0; i < 10; i++) desk.scan(x, z, .1, current, null, text => messages.push(text), id);
+    };
+    linger(-kioskX, kioskZ + .8);
+    linger(7.14, 13.4);
+    const tag = desk.tag;
+    assert.match(tag, /^KO[0-9]{6}$/);
+    const reprint = () => linger(kioskX, kioskZ + .8);
+    reprint();
+    assert.equal(desk.tag, tag);
+    return {desk, tag, messages, reprint};
+  }
+  const a = issue('alice'), b = issue('bob');
+  assert.notEqual(a.tag, b.tag, 'same flight, separate claim tickets');
+  assert.equal(a.tag, issue('alice').tag);
+  reads = 0;
+  now += 999;
+  a.reprint();
+  assert.equal(a.desk.tag, a.tag);
+  now++;
+  a.reprint();
+  now += period * 1000;
+  b.reprint();
+  for (const passenger of [a, b]) {
+    passenger.reprint();
+    assert.equal(passenger.desk.pass, undefined);
+    assert.equal(passenger.messages.filter(text => text.includes('돌려받')).length, 1);
+  }
+  assert.equal(reads, 0, 'no timetable polling or automatic rebooking');
+  flight.slot += 2;
+  flight.start += period * 2;
+  a.desk.scan(0, 17, .1, current, null, () => {});
+  a.reprint();
+  assert.equal(a.desk.pass.slot, flight.slot);
+  assert.equal(a.desk.tag, null);
+  now = (flight.start + closes) * 1000;
+  a.reprint();
+  assert.equal(a.desk.pass, undefined);
+  assert.match(a.messages.at(-1), /다시 수속/);
+}
+
 // A departure can close while the traveller walks back from bag drop.
 // Resolving the printed tag must use the same cutoff as issuing the pass.
 for (const action of ['drop', 'reprint', 'bridge']) {
