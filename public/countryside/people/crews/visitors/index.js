@@ -1,7 +1,7 @@
 // Visitors and workers in the grounds outside Seoul that public/grounds draws from the map. Each kind of place has a crew of its own, which looks at what the module of
 // that place has read from its tiles and puts people at the very things that stand there:
 //   playgrounds.js with play-places.js, play-ways.js    gardens.js    dogparks.js    parks.js, seats.js benches and boards    standing.js, views.js viewpoints, waste, taps
-//   shore.js    building.js, clear.js    pits.js    rides.js, pools.js    place.js what they share
+//   shore.js    building.js, clear.js    pits.js    rides.js, pools.js, rides-clear.js    place.js what they share
 // When they are there: ../../visitors/hours.js. What they do, wear and hold: ../../visitors/{poses,dress,figures,roles}.js.
 import { onSites } from './building.js';
 import { inDogParks } from './dogparks.js';

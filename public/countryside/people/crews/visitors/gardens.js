@@ -34,10 +34,10 @@ export function bedWork(bed, day, draw) {
 function* gardeners(site, put, env, { day }, { seed, daily }) {
   const f = frame(site.x, site.z, site.yaw);
   const jobs = bedsOf(site, day).map((bed, j) => ({ j, role: bedWork(bed, day, daily(20 + j)), draw: daily(40 + j) })).filter(b => b.role).sort((a, b) => a.draw - b.draw);
-  for (const [k, { j, role }] of jobs.slice(0, daily(2) < .3 ? 2 : 1).entries()) {
+  for (const [k, { j, role }] of jobs.slice(0, daily(2) < .3 && site.long > 5 ? 2 : 1).entries()) {
     const side = daily(4 + k) < .5 ? -1 : 1;
     // two of them are at beds of their own, and at different ends
-    const u = (k ? -1 : 1) * daily(6 + k) * (site.long / 2 - .7);
+    const u = (k ? -1 : 1) * (.25 + .75 * daily(6 + k)) * (site.long / 2 - .7);
     const at = f.at(u, (j - (site.rows - 1) / 2) * PITCH.beds + side * BESIDE);
     const a = standing(env, role, at, site.yaw + (side > 0 ? PI : 0), seed + k, { lift: LAID, r: .15, uneven: STEEP });
     if (a) put(a);
@@ -54,10 +54,12 @@ export function vineWork(sort, day) {
 function* vintners(site, put, env, clock, { seed, daily }) {
   const f = frame(site.x, site.z, site.yaw);
   const posts = Math.max(1, Math.round(site.long / 3)); // as vines.js sets them
-  for (let k = 0; k < 1 + floor(daily(2) * 2.4); k++) {
+  const n = Math.min(posts, 1 + floor(daily(2) * 2.4));
+  for (let k = 0; k < n; k++) {
     const row = floor(daily(3 + k) * site.rows);
     const side = daily(6 + k) < .5 ? -1 : 1;
-    const u = ((floor(daily(9 + k) * posts) + .35) / posts - .5) * (site.long - .3);
+    // each in a stretch of the row of their own
+    const u = ((floor(k * posts / n) + floor(daily(9 + k) * floor(posts / n)) + .35) / posts - .5) * (site.long - .3);
     const at = f.at(u, (row - (site.rows - 1) / 2) * PITCH.vines + side * .62);
     const a = standing(env, 'plucker', at, site.yaw + (side > 0 ? PI : 0), seed + 5 * k + row, { lift: LAID, r: .1, uneven: STEEP });
     if (a) put(a);

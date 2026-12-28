@@ -17,6 +17,7 @@ const SHARE = { units: .16, stone: .13, caisson: .13, quay: .07, deck: .1 };
 const STAND = { wall: .52, stone: .6, units: .6, none: .5 }; // metres from the edge
 const RAILED = .5;
 const LEAST = 1.7;  // metres of crown
+const DRY = .4;     // and over the water
 const EACH = 3.2;   // metres from one rod to the next
 const BOLLARD = { every: 8, from: 3 }; // of works.js, .7 m from the edge
 const MENDS = .03;
@@ -37,8 +38,10 @@ export function edgesOf(piece) {
       const wide = Math.min(...[a, b].map(s => hypot(s.left[0] - s.right[0], s.left[2] - s.right[2])));
       const shut = piece.notes & (k ? NOTE.right : NOTE.left); // a parapet
       if (shut || piece.open[i - 1] & (k + 1) || long < 1.5 || wide < LEAST) return;
-      const e = k ? -1 : 1;
-      out.push({ p, q, out: [b.n[0] * e, b.n[2] * e], long, wide, from, inset: piece.kind === 'deck' ? RAILED : STAND[piece.faces[k]] });
+      // square to the edge itself, which need not run along the middle line
+      const n = [(q[2] - p[2]) / long, (p[0] - q[0]) / long];
+      const e = (n[0] * b.n[0] + n[1] * b.n[2] < 0) === !k ? -1 : 1;
+      out.push({ p, q, out: n.map(v => v * e), long, wide, from, inset: piece.kind === 'deck' ? RAILED : STAND[piece.faces[k]] });
     });
     from += step;
   }
@@ -66,7 +69,7 @@ const alongEdge = roles => function* anglers(piece, put, env, { day }, { seed, d
   for (let k = 0; k < n; k++) {
     const t = first + k * EACH;
     const at = on(piece, edge, t, edge.inset);
-    if (t > edge.long - .3 || piece.faces.includes('wall') && !clearOfBollards(t, edge.from) || at.y < piece.water + .4) continue;
+    if (t > edge.long - .3 || piece.faces.includes('wall') && !clearOfBollards(t, edge.from) || at.y < piece.water + DRY) continue;
     const { role, wear } = roles(daily(5 + k), day);
     put(person(role, at, atan2(...edge.out) + .3 * (daily(8 + k) - .5), seed + k, { wear }));
     yield;
@@ -80,7 +83,8 @@ const LOOKING = alongEdge((draw, day) => (draw < .5 ? { role: 'leaningWoman', we
 function* mender(piece, put, env, _, { seed, daily }) {
   const edge = edgesOf(piece).find(e => e.wide > 5 && e.long > 3);
   if (!edge) return;
-  put(person('mender', on(piece, edge, edge.long * (.3 + .4 * daily(2)), 2.2), atan2(...edge.out) + PI + .6 * (daily(3) - .5), seed));
+  const at = on(piece, edge, edge.long * (.3 + .4 * daily(2)), 2.2);
+  if (at.y > piece.water + DRY) put(person('mender', at, atan2(...edge.out) + PI + .6 * (daily(3) - .5), seed));
 }
 
 const plansOf = once(piece => {

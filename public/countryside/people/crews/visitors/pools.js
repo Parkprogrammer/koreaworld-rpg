@@ -9,6 +9,7 @@ import { hot } from '../../calendar.js';
 import { SITS } from '../../visitors/poses.js';
 import { frame } from '../../../field/ground.js';
 import { seated, within } from './place.js';
+import { clearOfRides } from './rides-clear.js';
 
 const { atan2, floor, hypot, min } = Math;
 const WATER = -.1; // metres of its face under the rim
@@ -30,7 +31,7 @@ function* inPool(site, put, env, _, { seed, daily }) {
   const here = [];
   for (let k = 0; k < TRIES && here.length < n; k++) {
     const [u, v] = [hash(seed, k, 251), hash(seed, k, 252)].map(q => (q * 2 - 1) * site.r);
-    if (!within(P, u, v, .8) || here.some(([a, b]) => hypot(a - u, b - v) < 1)) continue;
+    if (!within(P, u, v, .8) || !clearOfRides(site, site.x + u, site.z + v) || here.some(([a, b]) => hypot(a - u, b - v) < 1)) continue;
     here.push([u, v]);
     const role = small || daily(10 + k) < .4 ? 'batherKid' : 'bather';
     put(seated(role, [site.x + u, site.z + v], rim + WATER, DEEP[what], 6.28 * daily(30 + k), seed + k));
@@ -47,6 +48,8 @@ function* inPool(site, put, env, _, { seed, daily }) {
     const inn = [-(b[1] - a[1]) / long * e, (b[0] - a[0]) / long * e];
     const t = .5 + .3 * (daily(50 + k) - .5);
     const at = [0, 1].map(q => a[q] + (b[q] - a[q]) * t - .1 * inn[q]);
+    if (here.some(([u, v]) => hypot(u - at[0], v - at[1]) < .7)) continue;
+    here.push(at);
     put(seated(small || daily(60 + k) < .5 ? 'rimkid' : 'rimsitter', [site.x + at[0], site.z + at[1]], rim, SITS.bench, atan2(...inn), seed + 20 + k));
     yield;
   }

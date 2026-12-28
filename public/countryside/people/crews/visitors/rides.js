@@ -7,26 +7,19 @@ import { frame } from '../../../field/ground.js';
 import { wearOn } from '../../visitors/dress.js';
 import { once, planAt, standing } from './place.js';
 import { POOL_CREWS } from './pools.js';
+import { clearOfRides } from './rides-clear.js';
 
-const { abs, cos, floor, hypot, PI, sin } = Math;
+const { floor, PI } = Math;
 const WHO = { woman: 'woman', man: 'man', drinker: 'man', playkid: 'kid' };
 const LANE = .75;  // metres from one to the next in a queue
 const RIDES = ['wheel', 'ship', 'carousel', 'swing', 'cups', 'bumper', 'train', 'drop'];
-
-/** Free of the rides and pools round it */
-const clear = (own, x, z) => store.near(x, z, 1).every(s => {
-  if (s === own || s.points) return s === own || s.kind !== 'pool' || hypot(s.x - x, s.z - z) > s.r;
-  const [w, d] = boxOf(s);
-  const [c, q, dx, dz] = [cos(s.yaw), sin(s.yaw), x - s.x, z - s.z];
-  return abs(c * dx - q * dz) > w / 2 + .4 || abs(q * dx + c * dz) > d / 2 + .4;
-});
 
 /** rows: [[role, u, v, turn] ...] */
 function* guests(site, put, env, day, seed, rows) {
   const f = frame(site.x, site.z, site.yaw);
   for (const [k, [role, u, v, turn]] of rows.entries()) {
     const at = f.at(u, v);
-    const a = clear(site, ...at) && standing(env, role, at, site.yaw + turn, seed + k, { uneven: .3, wear: wearOn(WHO[role], day) });
+    const a = clearOfRides(site, ...at) && standing(env, role, at, site.yaw + turn, seed + k, { uneven: .3, wear: wearOn(WHO[role], day) });
     if (a) put(a);
     yield;
   }
