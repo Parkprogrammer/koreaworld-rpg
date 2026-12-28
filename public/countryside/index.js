@@ -49,6 +49,10 @@ export const THEMES = [
   () => import('../grounds/construction/theme.js'), // and what lies between them
   () => import('../grounds/masts/theme.js'), // masts, small tanks, water and lookout towers
   () => import('../grounds/standing/theme.js'), // gates, car park arms, public toilets, recycling, viewpoints, fountains
+  () => import('../grounds/shore/skyline.js'), // breakwaters, piers and quays with their lights, seen from far
+  () => import('../grounds/shore/theme.js'), // and their fittings, gangways and moored boats
+  () => import('../grounds/points/theme.js'), // benches, guideposts, boards, artworks, bins, racks, charging bays
+  () => import('../grounds/points/lamps.js'), // lamps of parks, squares, paths and lanes
 ];
 
 const KST = 324e5;

@@ -55,6 +55,7 @@ TAGS = ['sport', 'surface', 'height', 'material', 'fence_type', 'wall', 'wall:ty
         'construction', 'opening_date', 'landuse', 'resource', 'produce', 'crop', 'garden:type', 'garden:style', 'content', 'tower:type', 'tower:construction', 'communication:mobile_phone',
         'operator:type', 'access', 'direction', 'fountain', 'recycling_type', 'maxheight', 'building', 'name', 'attraction', 'roller_coaster', 'man_made', 'floating', 'information', 'board_type', 'artwork_type', 'backrest', 'seats', 'vending',
         'capacity', 'bicycle_parking', 'lamp_mount', 'support', 'waterway', 'historic', 'memorial']
+AREAS = {'piers', 'marinas'}  # groups with lines and outlines side by side: an outline gets the tag shape=area
 LOOSE = .15  # metres a line may move when needless points go
 
 
@@ -138,7 +139,7 @@ def main():
                 for i, (line, closed) in enumerate(parts(shape)):
                     line = packed(line, closed)
                     if line:
-                        rows.append([r['id'] + (f'/{i}' if i else ''), r['class'], few, line])
+                        rows.append([r['id'] + (f'/{i}' if i else ''), r['class'], {**few, 'shape': 'area'} if closed and group in AREAS else few, line])
         rows.sort(key=lambda r: r[0])
         text = json.dumps({'source': 'Overture Maps Foundation, OpenStreetMap contributors, ODbL 1.0', 'release': RELEASE, 'rows': rows}, ensure_ascii=False, separators=(',', ':'))
         (OUT / f'{group}.json.gz').write_bytes(gzip.compress(text.encode(), 9, mtime=0))
