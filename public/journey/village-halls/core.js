@@ -13,7 +13,7 @@ export function validate(page, [district, count]) {
   for (const record of page.rows) {
     if (!Array.isArray(record) || record.length !== 7) throw Error('Unexpected hall columns');
     const [name, town, lat, lon, shared, year, date] = record;
-    if (!safe(name) || !safe(town) || !name.endsWith('회관') ||
+    if (!safe(name) || !safe(town) || !/^[가-힣0-9 ]{2,30}(?:마을회관|리회관|동회관)$/.test(name) ||
         !Number.isInteger(lat) || lat <= 33e6 || lat >= 39e6 ||
         !Number.isInteger(lon) || lon <= 124e6 || lon >= 132e6 ||
         (shared !== 0 && shared !== 1) || !Number.isInteger(year) ||

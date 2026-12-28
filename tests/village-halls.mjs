@@ -47,7 +47,7 @@ assert(find(rows, origin, { age: 'new' }).every(({ row }) => row.year >= 2000));
 assert(find(rows, origin, { use: '0' }).every(({ row }) => !row.shared));
 assert.throws(() => validate({ ...data, version: 2 }, district));
 assert.throws(() => validate({ ...data, label: '다른 군' }, district));
-for (const [i, val] of [[0, '<tag>'], [1, ''], [2, 0], [3, 40e6], [4, 2], [5, 2050], [6, 'unknown']]) {
+for (const [i, val] of [[0, '<tag>'], [0, '기타회관'], [1, ''], [2, 0], [3, 40e6], [4, 2], [5, 2050], [6, 'unknown']]) {
   const row = data.rows[0].slice();
   row[i] = val;
   assert.throws(() => validate({ ...data, rows: [row] }, [label, 1]));
