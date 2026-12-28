@@ -120,7 +120,9 @@ assert.ok(heaviest < 4000, `${heaviest} triangles more at most`);
   assert.ok(S.game.st.seat && hypot(S.game.st.pos.x - from.x, S.game.st.pos.z - from.z) > 1);
   assert.ok(S.offers()[0].label.includes('접안렌즈'));
   S.offers()[0].run();
-  await S.run(4);
+  // The eyepiece draws in 4 ms slices per frame. Simulate four seconds at 60 Hz
+  // so the coarse 10 Hz clock used for dome motion does not starve the renderer.
+  await S.run(4, 1 / 60);
   const { eyepiece } = S.it.state.visit;
   assert.ok(eyepiece.mesh.visible, 'the picture is there');
   const { data, width } = eyepiece.mesh.material.map.image;
