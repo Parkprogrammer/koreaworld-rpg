@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { medic } from '../public/jobs/wear.js';
 import { PLAYER } from '../public/visit/reserve/uniform.js';
 import { rent } from '../public/visit/hanbok-core.js';
-import { BOW, HANBOK } from '../public/journey/visit/core.js';
+import { BOW, HANBOK, SETS } from '../public/journey/visit/core.js';
 import { SITES } from '../public/journey/visit/sites.js';
 
 const paint = { fillRect() {}, strokeRect() {}, fillText() {}, measureText: () => ({ width: 60 }) };
@@ -73,6 +73,35 @@ for (const paid of [false, true]) for (const change of [
   assert.equal(w.st.costume, before);
   assert.deepEqual([w.payments, w.awards, w.done], [[], [], paid ? { 'hanbok-first': 1 } : {}]);
 }
+// Going back to the rack lets this wearer keep the outfit and the people
+// already met, or pay for a different colour. Returning restores all choices.
+for (const sex of ['f', 'm']) for (const suit of SETS) {
+  const w = walk(), kit = w.visit.kit, rack = w.visit.act('hanbok');
+  kit.body = () => ({ userData: { look: { sex } } });
+  kit.loop = kit.speak = () => {};
+  w.rack().run();
+  await w.rows.find(([name]) => name === suit.name[sex])[2]();
+  const current = w.st.costume;
+  for (let id = 0; id < 4; ++id) {
+    w.npc.active = [{ id, x: at[0] + 1, z: at[1] }];
+    for (let i = 0; i < 46; ++i) rack.step();
+  }
+  w.rack().run();
+  assert.deepEqual(w.rows.slice(1).map(r => r[0]), SETS.filter(s => s !== suit).map(s => s.name[sex]));
+  assert.equal(w.st.costume, current);
+  assert.equal(rack.info().met, 4);
+  assert.deepEqual([w.payments, w.awards], [[], [[25, 0]]]);
+  w.npc.active = [{ id: 4, x: at[0] + 1, z: at[1] }];
+  for (let i = 0; i < 46; ++i) rack.step();
+  assert.deepEqual(w.awards, [[25, 0], [20, 1000]]);
+  await w.rows[0][2]();
+  assert.equal(w.st.costume, null);
+  w.rack().run();
+  assert.equal(w.rows.length, SETS.length);
+  await w.rows.find(([name]) => name === suit.name[sex])[2]();
+  assert.deepEqual(w.payments, [-HANBOK.price]);
+  assert.equal(w.st.costume.id, current.id);
+}
 // The timed Seoul hire remains under a local outfit. Inspecting a rack or leaving town cannot spend it.
 const ticket = rent({}, { set: 'rose', sex: 'f', hours: 2, h: 10, now: Date.now(), body: 'me' });
 const before = { ...ticket };
@@ -85,7 +114,7 @@ await w.rows[0][2]();
 assert.equal(w.st.costume.id, 'hanbok-rose');
 w.rack().run();
 const outdatedReturn = w.rows[0][2];
-await w.rows[2][2]();
+await w.rows.find(([name]) => name === SETS[1].name.f)[2]();
 outdatedReturn();
 assert.equal(w.st.costume.id, 'hanbok-jade');
 assert.deepEqual(w.payments, [-HANBOK.price]);

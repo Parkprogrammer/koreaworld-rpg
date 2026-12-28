@@ -35,7 +35,9 @@ export function createHanbok(kit, site, ll) {
     const c = st.costume, here = visitor({ G: () => G });
     const valid = () => here() && available() && st.costume === c && kit.afoot() && kit.away(at) < 9;
     const free = !kit.has('hanbok-first'), cost = free ? 0 : HANBOK.price;
-    const rows = SETS.map(s => [s.name[sex()], free ? '첫 대여 무료' : cost, () => {
+    // Another charge for the same outfit would also erase the passers-by already met.
+    const choices = c ? SETS.filter(s => c.id !== 'hanbok-' + s.id) : SETS;
+    const rows = choices.map(s => [s.name[sex()], free ? '첫 대여 무료' : cost, () => {
       if (!valid() || free && kit.has('hanbok-first')) return;
       const take = () => { kit.done('hanbok-first', 0, 0); wear(s); };
       return cost ? kit.pay(cost, valid, take) : take();
