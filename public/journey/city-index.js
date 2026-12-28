@@ -3,6 +3,26 @@
 // A region outside its own radius can still mask a farther atlas centre.
 // Supplemental town centres only participate inside their smaller circles.
 const TOWN_RADIUS_M = 2000;
+
+// Each pair holds signed [z, x] in metres with the radius (100 m units)
+// in the low four bits of z and the city index in the low byte of x.
+// Sorted by z and bounded by the office's township polygon. No decoded
+// copies or extra sort at startup. Only called after an ordinary miss.
+export function townshipAt(rows, cities, x, z) {
+  if (!rows?.length || !Number.isFinite(x) || !Number.isFinite(z)) return null;
+  let lo = 0, hi = rows.length / 2;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if ((rows[mid * 2] >> 4) < z - 1500) lo = mid + 1;
+    else hi = mid;
+  }
+  for (let i = lo * 2; i < rows.length && (rows[i] >> 4) <= z + 1500; i += 2) {
+    const dz = (rows[i] >> 4) - z, dx = (rows[i + 1] >> 8) - x, radius = (rows[i] & 15) * 100;
+    if (dx * dx + dz * dz < radius * radius) return cities[rows[i + 1] & 255];
+  }
+  return null;
+}
+
 export function latitudeIndex(rows, places, owners = rows) {
   let span = 0;
   for (let i = 0; i < rows.length; i++) {
