@@ -29,7 +29,7 @@ export function openWalks(options, cd, selected = '') {
   const filters = element('div', dialog, null, 'md-filters');
   const area = select(filters, provinces.map(([p, name]) => [p, english ? name : p]));
   area.setAttribute('aria-label', tr('시도 선택'));
-  area.value = selected || nearestProvince(cities, position);
+  area.value = selected || nearestProvince(cities, position, cd.core?.cityAt);
   const stateFilter = select(filters, [['', tr('모든 산책')], ['open', tr('시작 또는 이어가기')],
     ['locked', tr(labels.locked)], ['done', tr(labels.done)]]);
   const kind = select(filters, [['', tr('모든 경유지')], ['tree', tr('보호수')],

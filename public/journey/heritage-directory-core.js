@@ -19,7 +19,23 @@ export const types = {
 
 // Select the nearest represented region even from Seoul or another metropolitan city.
 // Use the game's already-projected region centers, without loading a national index.
-export function nearestProvince(cities, { x, z }) {
+export function nearestProvince(cities, { x, z }, cityAt) {
+  // A township or a local stamp can be much closer than its district centre.
+  // Keep the broad stamp collection radius from pulling the directory across
+  // a border at shared sites like Mangi fortress (Anseong and Eumseong).
+  const city = cityAt?.(x, z);
+  if (city) {
+    const key = city.id.split(' ')[0];
+    if (provinces.some(([id]) => id === key)) {
+      let fringe = false;
+      for (const point of city.spots) {
+        const d = (point.x - x) ** 2 + (point.z - z) ** 2;
+        if (d < 150 ** 2) return key;
+        if (d < point.r ** 2) fringe = true;
+      }
+      if (!fringe) return key;
+    }
+  }
   let selected = provinces[0][0], best = Infinity;
   for (const city of cities || []) {
     const province = city.id.split(' ')[0];
