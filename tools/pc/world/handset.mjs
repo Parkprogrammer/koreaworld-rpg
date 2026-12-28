@@ -1,4 +1,4 @@
-// A handset in a street scene is a prop. Read the shared shape and grip
+// A handset or flyer is a street prop. Read the shared shape and grip
 // definitions, never the player's screen, photographs, contacts or messages.
 import * as THREE from 'three';
 import { createProps,shapeOf } from '../../../public/people/props.js';
@@ -8,13 +8,14 @@ export const holdsPhone=name=>name==='phone' || name==='photo' || name==='selfie
   name==='text' || name==='call';
 
 // One immutable, session-local mesh for all wearers, in UE centimetres.
-export function handsetTable(session) {
-  const {position:p,normal:n,color:c,index:tri}=shapeOf('phone');
+export function handsetTable(session,kind='phone') {
+  if (kind!=='phone' && kind!=='flyer') throw Error('Invalid hand prop');
+  const {position:p,normal:n,color:c,index:tri}=shapeOf(kind);
   const count=p.length/3,end=16+count*28;
   if (!session || count>2048 || count<3 || n.length!==p.length || p.length!==c.length ||
       !tri.length || tri.length>8192 || tri.length%3) throw Error('Invalid handset');
   const bytes=Buffer.alloc(end+tri.length*2);
-  bytes.write('KHP1');
+  bytes.write(kind==='phone'?'KHP1':'KFL1');
   bytes.writeUInt32LE(session,4);
   bytes.writeUInt32LE(count,8);
   bytes.writeUInt32LE(tri.length,12);
@@ -22,7 +23,7 @@ export function handsetTable(session) {
     const v=[-p[j+2]*100,p[j]*100,p[j+1]*100,-n[j+2],n[j],n[j+1]];
     for (let k=0;k<6;k++) bytes.writeFloatLE(v[k],i+k*4);
     for (let k=0;k<3;k++) bytes[i+24+k]=Math.round(Math.min(1,Math.max(0,c[j+k]))*255);
-    bytes[i+27]=96;
+    bytes[i+27]=kind==='phone'?96:Math.round(.85*255); // PAPER in people/props.js
   }
   // Preserve the authored winding through the same conversion as unreal.mjs.
   for (let j=0;j<tri.length;j++) bytes.writeUInt16LE(tri[j],end+2*j);
@@ -59,11 +60,11 @@ export function exchangeTarget(frame,rigs,request,width,giving) {
 
 // Reuse the original wrist and finger measurements. The rig's lifetime
 // bounds the two transient grip objects. They never enter a browser scene.
-export function grip(body,bones,scale) {
+export function grip(body,bones,scale,kind='phone') {
   const model={bones:body.bones,list:bones};
   model.marks=measure(jointsOf(model));
   const props=createProps({THREE});
-  const hold=side=>props.hold(model,'phone',{side});
+  const hold=side=>props.hold(model,kind,{side});
   const right=hold('R'),left=hold('L');
   const p=new THREE.Vector3(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
   const f=new THREE.Vector3(),across=new THREE.Vector3(),target=new THREE.Vector3();

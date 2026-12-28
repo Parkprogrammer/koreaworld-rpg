@@ -83,7 +83,8 @@ try {
   const link=frameWriter(dir,session,()=>Date.now(),true);
   await link.prepare();
   const ack=Buffer.alloc(12);
-  ack.write('KXA1');ack.writeUInt32LE(session,4);ack.writeUInt32LE(25|capabilities.social|capabilities.handsets|capabilities.stance,8);
+  ack.write('KXA1');ack.writeUInt32LE(session,4);
+  ack.writeUInt32LE(25|capabilities.social|capabilities.handsets|capabilities.stance|capabilities.flyers,8);
   save('Features.kxl',ack);
   assert.equal(link.canFit,false);
   assert.ok(!link.write(get(),1).includes('NAR1'));
@@ -154,6 +155,13 @@ try {
     }
     if (name==='pick_up') f.gestures[0].push(0,.006,.4,1);
     const bytes=link.write(f,3,channel.motion);
+    if (name==='flyer') {
+      assert.ok(bytes.includes('GST4') && !bytes.includes('GST2'));
+      assert.equal(bytes.length,acting.length+56);
+      assert.equal(gestureBlock(f),undefined,'a client without the paper mesh keeps the base pose');
+      assert.throws(()=>gestureBlock({...f,gestures:[[0,code,side,1.1,1,0,0]]}),/Invalid gesture/);
+      continue;
+    }
     if (['pick_up','bow','bow_deep','lean_knees'].includes(name)) {
       assert.ok(bytes.includes('GST3'));
       assert.equal(bytes.length,acting.length+26*24+48+(name==='pick_up'?56:0));
@@ -302,6 +310,34 @@ try {
     return link.write({...stationary,gestures:[hand]},3,channel.motion);
   };
   const kneel=bend('pick_up',1,.7);
+  const paper=bend('flyer'),rest=bend('flyer',1,0);
+  const GST4=paper.subarray(paper.indexOf('GST4')+8);
+  assert.equal(GST4.readUInt32LE(12),9);
+  assert.equal(GST4.length,1320+56);
+  save('Flyer.kxl',paper);save('Wait.kxl',rest);
+  // One offer takes .48 seconds. Sample the sheet at about 30 Hz.
+  // The fingertip anchor must follow both arms without a spin or a jump.
+  for (const side of [-1,1]) {
+    let previous=bend('flyer',side,0);
+    for (let i=1;i<=15;i++) {
+      const x=i/15,next=bend('flyer',side,x*x*(3-2*x));
+      for (const offset of [28,56]) {
+        const data=b=>Array.from({length:7},(_,n)=>b.readFloatLE(b.length-offset+4*n));
+        const a=data(previous),b=data(next);
+        const distance=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+        const alignment=Math.abs(a.slice(3).reduce((sum,v,j)=>sum+v*b[j+3],0));
+        assert.ok(distance<3.4 && alignment>Math.cos(4*Math.PI/180),'continuous flyer grip');
+      }
+      previous=next;
+    }
+  }
+  const desk=structuredClone(stationary);
+  desk.actors[1][2]=second.arch+'_16';
+  desk.gait[1]=[1,0,0,0,0];
+  desk.gestures=[[0,cues.flyer[0],1,1,1,0,0],[1,cues.pick_up[0],1,.7,1,0,0,0,.006,.4,1]];
+  const mixed=link.write(desk,3,channel.motion);
+  assert.ok(mixed.includes('GST4'));
+  save('Mixed.kxl',mixed);
   const GST3=kneel.subarray(kneel.indexOf('GST3')+8);
   assert.equal(GST3.length,1320+26*24+48+56);
   assert.equal(GST3.readUInt32LE(12),7);
@@ -416,7 +452,16 @@ try {
     if (offset<1320+26*24) b.writeUInt16LE(0x7fff,offset);else b.writeFloatLE(NaN,offset);
     bad({GAI1,FAC1,NAR1,GST3:b});
   }
-  assert.equal(n,40);
+  bad({GAI1,FAC1,NAR1,GST2:GST4});
+  bad({GAI1,FAC1,NAR1,GST3:GST4});
+  bad({GAI1,FAC1,NAR1,GST4:GST2});
+  bad({GAI1,FAC1,NAR1,GST4:GST4.subarray(0,-1)});
+  bad({GAI1,FAC1,NAR1,GST1,GST4});
+  for (const flag of [8,11,13]) {
+    const b=Buffer.from(GST4);b.writeUInt32LE(flag,12);
+    bad({GAI1,FAC1,NAR1,GST4:b});
+  }
+  assert.equal(n,48);
   assert.throws(()=>nearBlock({...both,near:[both.near[0],both.near[0]]}));
   assert.throws(()=>nearBlock({...both,near:[[0,0,1,99]]}));
   assert.throws(()=>nearBlock({...both,player:{...both.player,inside:true}}));

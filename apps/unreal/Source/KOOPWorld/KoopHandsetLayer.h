@@ -11,7 +11,7 @@
 namespace KoopCrowd
 {
 // A handoff can change the wearer each frame. Keep one component for
-// each visible phone and update only the transform while it is in use.
+// each visible prop and update only the transform while it is in use.
 struct FHandsets
 {
     FProcMeshSection Shape;
@@ -28,15 +28,15 @@ struct FHandsets
         }
     }
     void Clear() { Begin(); End(); Shape=FProcMeshSection{}; }
-    void Attach(const FString& Folder,uint32 Session)
+    void Attach(const FString& Folder,uint32 Session,bool Flyer=false)
     {
         Clear();
-        const FString File=FPaths::Combine(Folder,TEXT("Handset.khp"));
+        const FString File=FPaths::Combine(Folder,Flyer ? TEXT("Flyer.khp") : TEXT("Handset.khp"));
         const int64 Size=IFileManager::Get().FileSize(*File);
         TArray<uint8> Bytes;
         KoopSocial::Handset Source;
         if (Size<16 || Size>KoopSocial::Handset::Budget || !FFileHelper::LoadFileToArray(Bytes,*File) ||
-            !Source.Open(Bytes.GetData(),Bytes.Num(),Session)) return;
+            !Source.Open(Bytes.GetData(),Bytes.Num(),Session,Flyer)) return;
         Shape.bEnableCollision=false;
         Shape.bSectionVisible=true;
         Shape.ProcVertexBuffer.Reserve(int32(Source.Points.size()));

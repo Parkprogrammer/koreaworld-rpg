@@ -106,7 +106,7 @@ struct FWalker
 struct FView
 {
     Collection Data,WithFaces;
-    FHandsets Handsets;
+    FHandsets Handsets,Flyers;
     TMap<uint32,FWalker> People;
     TSet<uint32> Shown;
     KoopFitting::FDisplay Fittings[KoopLayers::CloseupLimit];
@@ -119,6 +119,7 @@ struct FView
         for (auto& Pair:People) Pair.Value.Remove();
         for (auto& Outfit:Fittings) Outfit.Clear();
         Handsets.Clear();
+        Flyers.Clear();
         ActiveSlots=0;
         People.Empty();
         Data=Collection{};
@@ -146,6 +147,7 @@ struct FView
             AddFaces(Data,Table.GetData(),Table.Num(),WithFaces);
         if (!HasFaces) return;
         Handsets.Attach(Folder,Session);
+        Flyers.Attach(Folder,Session,true);
         const FString Motion=FPaths::Combine(Folder,TEXT("Motion.kgm"));
         const int64 MotionBytes=IFileManager::Get().FileSize(*Motion);
         if (MotionBytes>=16 && MotionBytes<=FaceBudget && FFileHelper::LoadFileToArray(Table,*Motion))
@@ -157,7 +159,8 @@ struct FView
     {
         Shown.Reset();
         Handsets.Begin();
-        if (!Ready) { Handsets.End(); return; }
+        Flyers.Begin();
+        if (!Ready) { Handsets.End(); Flyers.End(); return; }
         const auto& Packet=Layers.Base;
         const auto& F=Packet.State;
         const int32 Limit=FMath::Clamp(NearCount.GetValueOnGameThread(),0,512);
@@ -214,7 +217,7 @@ struct FView
                     if (Fittings[Fit->Slot].Apply(Owner,Paths[Fit->Slot],Guest,&Look))
                     {
                         if (Action && Action->Device && Fittings[Fit->Slot].Worn->Hands.Supports(Action))
-                            Handsets.Draw(Owner,Action->Phone(true),
+                            (Action->IsFlyer()?Flyers:Handsets).Draw(Owner,Action->Prop(true),
                                 FTransform(FRotator(0,A.Yaw,0),FVector(A.At.X,A.At.Y,A.At.Z)));
                         Shown.Add(C.Motion.Index);
                         continue;
@@ -226,14 +229,15 @@ struct FView
             {
                 if (Action && Action->Device)
                 {
-                    const auto P=Action->Phone(false).OnCrowd(C.Model->Waist,C.Model->HeadZ,
+                    const auto P=Action->Prop(false).OnCrowd(C.Model->Waist,C.Model->HeadZ,
                         Expression(C.Look,C.Id,Action).Bend,C.Look.Width,A.Scale);
-                    Handsets.Draw(Owner,P,FTransform(FRotator(A.Pitch,A.Yaw,A.Roll),FVector(A.At.X,A.At.Y,A.At.Z)));
+                    (Action->IsFlyer()?Flyers:Handsets).Draw(Owner,P,FTransform(FRotator(A.Pitch,A.Yaw,A.Roll),FVector(A.At.X,A.At.Y,A.At.Z)));
                 }
                 Shown.Add(C.Motion.Index);
             }
         }
         Handsets.End();
+        Flyers.End();
         for (uint32 I=0;I<KoopLayers::CloseupLimit;++I)
             if ((ActiveSlots&~Used)&(1u<<I)) Fittings[I].Clear();
         ActiveSlots=Used;

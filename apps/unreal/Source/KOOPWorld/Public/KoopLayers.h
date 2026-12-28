@@ -19,12 +19,12 @@ using KoopLive::U32;
 // feature does not require a protocol revision or an unrelated asset pack.
 enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u, FaceData=8u, NearbyData=16u,
     TransportData=32u, PaintData=64u, ActivityData=128u, DistrictData=256u, LandmarkData=512u, SceneData=1024u, StreetData=2048u,
-    FlightData=4096u,PoseData=8192u,GestureData=16384u,HandsetData=32768u,StanceData=65536u };
-inline U32 Supported(bool HasRig,bool HasFaces=false,bool HasHandset=false)
+    FlightData=4096u,PoseData=8192u,GestureData=16384u,HandsetData=32768u,StanceData=65536u,FlyerData=131072u };
+inline U32 Supported(bool HasRig,bool HasFaces=false,bool HasHandset=false,bool HasFlyer=false)
 {
     return LightSchedules | WeatherData | TransportData | PaintData | ActivityData | DistrictData | LandmarkData | SceneData | StreetData | FlightData | PoseData |
         (HasRig ? MotionData | (HasFaces ? FaceData | NearbyData | GestureData | StanceData |
-            (HasHandset ? HandsetData : 0u) : 0u) : 0u);
+            (HasHandset ? HandsetData : 0u) | (HasFlyer ? FlyerData : 0u) : 0u) : 0u);
 }
 inline constexpr U32 CloseupLimit=4;
 struct Fitting
@@ -271,9 +271,9 @@ struct Frame
                 PaintBytes=Data+Cursor;
                 PaintLength=Bytes;
             }
-            else if (!std::memcmp(Tag,"GST1",4) || !std::memcmp(Tag,"GST2",4) || !std::memcmp(Tag,"GST3",4))
+            else if (!std::memcmp(Tag,"GST",3) && Tag[3]>='1' && Tag[3]<='4')
             {
-                if (Result.Gestures.Count || !Result.Gestures.Open(Data+Cursor,Bytes,Tag[3]=='2',Tag[3]=='3')) return false;
+                if (Result.Gestures.Count || !Result.Gestures.Open(Data+Cursor,Bytes,Tag[3]=='2',Tag[3]=='3',Tag[3]=='4')) return false;
             }
             else if (!std::memcmp(Tag,"NAR1",4))
             {

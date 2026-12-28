@@ -18,6 +18,7 @@ export const fittedStance=stanceJoints.concat('Toe.L','Toe.R');
 const quantum=4096;
 const motion=new WeakMap();
 const carry={w:1,run:o=>o.fingers(o.side,'phone')};
+const pinch={run:o=>o.fingers(o.side,'pinch')};
 
 function touch(point,side,t,w,scale,fitted) {
   const {x,y,z,palm,height,width,fingers,hand}=point;
@@ -92,7 +93,7 @@ function solver(bank,rig,fitted) {
   const start=new THREE.Vector3();
   const stance=(fitted?fittedStance:stanceJoints).map(name=>body.names.indexOf(name)*12);
   const canBend=stance.every(j=>j>=0);
-  let blend,device;
+  let blend,phone,leaflet;
   return (row,gait,name,side,t,w,contact,prior,phones)=>{
     if (contact?.stance && !canBend) return;
     const [,frac,from,before,fade]=gait;
@@ -109,8 +110,10 @@ function solver(bank,rig,fitted) {
     poser.apply({},[]);
     body.world(0,0,0,0,scale);
     body.write(rest,0);
+    let device;
+    const paper=name==='flyer';
     if (phones) {
-      device??=grip(body,bones,scale);
+      device=paper ? (leaflet??=grip(body,bones,scale,'flyer')) : (phone??=grip(body,bones,scale));
       if (contact?.transfer || contact?.ground) device.startPass(side);
     }
     for (const [bone,q] of spine) q.copy(bone.quaternion);
@@ -126,10 +129,16 @@ function solver(bank,rig,fitted) {
       for (const joint of blend) joint.from.copy(joint.q);
       play();
     }
-    const holding=phones && !contact?.transfer && !contact?.ground && !holdsPhone(name);
+    const holding=phones && !paper && !contact?.transfer && !contact?.ground && !holdsPhone(name);
     const gripSide=holding && name==='thumb_up'?1:side;
     const pose=holding?[{...carry,side:gripSide<0?'L':'R'}]:[];
-    if (contact?.ground) {
+    if (paper) {
+      // street-scenes.js holds the leaflet in a low cup pose. Extend
+      // from it without opening the thumb and index finger in between.
+      pose.push(at('cup',0,opts));
+      if (t) pose.push(at('give',.9,{...opts,w:w*t}));
+      pose.push({...pinch,...opts});
+    } else if (contact?.ground) {
       const {x,y,z,width,height,brace}=contact;
       const d=fitted?scale:scale*width,h=fitted?scale:scale*height;
       // Clear the ground while the wrist rotates into and out of the grip.
@@ -335,7 +344,7 @@ function steadyBack(frame,rigs,request,width,readFit) {
 
 // GST1: records sorted by the base actor index. Each carries just two facial
 // weights, optionally eight crowd matrices and another 46 for a pinned fit.
-export function gestureBlock(frame,bank,rigs,readFit,devices,stance) {
+export function gestureBlock(frame,bank,rigs,readFit,devices,stance,flyers) {
   if (!frame.gestures?.length || frame.player.mode!=='walk' || frame.player.inside || frame.secondary) return;
   if (frame.gestures.length>12) throw Error('Too many gestures');
   const chunks=[];
@@ -343,7 +352,7 @@ export function gestureBlock(frame,bank,rigs,readFit,devices,stance) {
   for (const values of frame.gestures) {
     const [index,code,side,t,w,brow,voice]=values;
     const action=actions[code-1];
-    const ground=action==='pick_up';
+    const ground=action==='pick_up',paper=action==='flyer';
     const bow=action==='bow' || action==='bow_deep';
     const bend=ground || bow || action==='lean_knees';
     const joined=values.length===11 && action==='reach';
@@ -351,7 +360,8 @@ export function gestureBlock(frame,bank,rigs,readFit,devices,stance) {
     const prior=!local && values.length===10 && {name:action==='text'?'selfie':'wave',t:values[8],w:values[9]};
     const held=values.length===9 && values[7]===-1 &&
       (!code || bow?values[8]===side:action==='thumb_up' && side===-1 && values[8]===1);
-    if ((ground ? values.length!==11 || Math.abs(values[7])>.6 || Math.abs(values[8])>.15 ||
+    if ((paper ? values.length!==7 || t>1 :
+        ground ? values.length!==11 || Math.abs(values[7])>.6 || Math.abs(values[8])>.15 ||
           values[9]<.1 || values[9]>.8 || ![0,1].includes(values[10]) :
         local ? values.length!==10 || values.slice(7).some(n=>Math.abs(n)>2) :
         bend ? values.length!==7 && !held :
@@ -373,7 +383,7 @@ export function gestureBlock(frame,bank,rigs,readFit,devices,stance) {
     const pass=paired && (action==='give' || action==='take' && other?.[1]!==code);
     const width=frame.faces[cursor][5];
     let contact;
-    if (bend && !stance && !held || ground && !devices) continue;
+    if (bend && !stance && !held || ground && !devices || paper && !flyers) continue;
     if (ground) contact={ground:true,stance:[],x:values[7],y:values[8],z:values[9],
       brace:values[10],width:actor[8]*width,height:actor[8]};
     else if (bend && stance) contact={stance:[]};
@@ -391,7 +401,7 @@ export function gestureBlock(frame,bank,rigs,readFit,devices,stance) {
     } else if (paired) contact=palms(frame,rigs,values,width,other,readFit);
     const name=bend && !stance?undefined:paired && !contact?'wave_small':action;
     if (!devices && (held || holdsPhone(name))) continue;
-    const phones=ground || held || holdsPhone(name) || contact?.transfer?.show ? [] : undefined;
+    const phones=paper || ground || held || holdsPhone(name) || contact?.transfer?.show ? [] : undefined;
     const fitting=frame.near?.find(r=>r[0]===index);
     // A finder can jog after the owner. Keep only the finger grip in
     // that stride and its crossfade, never a greeting or a paired reach.
@@ -404,13 +414,14 @@ export function gestureBlock(frame,bank,rigs,readFit,devices,stance) {
     const h=Buffer.alloc(24);
     h.writeUInt32LE(index);h.writeUInt32LE(actor[0],4);
     h.writeUInt32LE(fit?fitting[2]:0,8);
-    h.writeUInt32LE(crowd?1+(phones?.length?2:0)+(contact?.stance?4:0):0,12);
+    const propFlag=phones?.length ? (paper?8:2) : 0;
+    h.writeUInt32LE(crowd?1+propFlag+(contact?.stance?4:0):0,12);
     h.writeFloatLE(brow,16);h.writeFloatLE(voice,20);
     chunks.push(h);
     if (crowd) chunks.push(crowd);
     if (fit) chunks.push(fit);
     if (crowd && contact?.stance) { chunks.push(...contact.stance);stance.used=true; }
-    if (phones?.length) { chunks.push(...phones);devices.used=true; }
+    if (phones?.length) { chunks.push(...phones);(paper?flyers:devices).used=true; }
   }
   if (chunks.length) return Buffer.concat(chunks);
 }

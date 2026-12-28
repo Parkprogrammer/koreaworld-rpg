@@ -401,6 +401,58 @@ try {
     if (kind==='phone') assert.ok(owners.length===1 && actions.has(cues.call[0]));
     assert.equal(sample(18).gestures,undefined,'no held object after a street scene');
   }
+  // The walker answering a leaflet offer is not part of the cast.
+  // Take the real street director through each of its three answers.
+  for (const [rand,name] of [[.1,'take'],[.5,'wave_small'],[.8,'shake_head']]) {
+    const scenes=createStreetScenes({ok:()=>true,rand:()=>rand});
+    const seller=actor(72,0),walker=actor(73,1.15),other=actor(74,1.8);
+    seller.npc.age=35;walker.npc.age=other.npc.age=22;
+    const roster=[walker,seller,other];
+    for (const p of roster) Object.assign(p,{z:7,ws:0,_cid:'cr:'+p.hs0,gaitMode:1});
+    actors(...roster);
+    scenes.step(so.t,.05,roster,0,0,16);
+    const live=scenes.start('flyer');
+    assert.deepEqual(live.cast,[seller]);
+    other.act={name:'take'};
+    let offer=0,response=0,min=Infinity,max=-Infinity;
+    for (let i=0;i<42;i++) {
+      scenes.step(so.t,.05,roster,0,0,16);
+      const f=step(.05,false),hand=byIndex(f,1),answer=byIndex(f,0);
+      if (hand && hand[1]===cues.flyer?.[0]) offer=Math.max(offer,hand[3]*hand[4]);
+      assert.equal(byIndex(f,2),undefined,'no response inferred from proximity');
+      if (!walker.act) { assert.equal(answer,undefined);continue; }
+      assert.equal(walker.act.name,name);
+      if (answer && answer[1]===cues[name]?.[0]) response=Math.max(response,answer[4]);
+      min=Math.min(min,f.faces[0][1]);max=Math.max(max,f.faces[0][1]);
+    }
+    assert.ok(offer>.8,'offer the flyer');
+    assert.ok(name==='shake_head'?max-min>.23:response>.4,name);
+    assert.ok(!walker.st && walker.gaitMode===1,'the walker stays on their route');
+    walker._crossWalk=true;
+    assert.equal(byIndex(step(.05,false),0),undefined,'crossing has priority');
+    scenes.cancel();
+    assert.equal(sample(14).gestures,undefined,'release paper and passer');
+  }
+  {
+    const a=actor(75,0);
+    a.npc.age=33;Object.assign(a,{z:7,ws:0,_cid:'cr:'+a.hs0,_tx:22,_tz:7});
+    actors(a);
+    const scenes=createStreetScenes({ok:()=>true,rand:()=>.4});
+    scenes.step(so.t,.05,[a],0,0,16);
+    assert.ok(scenes.start('late'));
+    let watch=0,surprise=0,bend=0;
+    for (let i=0;i<65;i++) {
+      scenes.step(so.t,.05,[a],0,0,16);
+      const f=step(.05,false),hand=byIndex(f,0);
+      if (hand && hand[1]===cues.watch?.[0]) {
+        watch=Math.max(watch,hand[4]);bend=Math.max(bend,f.faces[0][2]);
+      }
+      if (hand && hand[1]===cues.surprise[0]) surprise=Math.max(surprise,hand[4]);
+    }
+    assert.ok(watch>.9 && bend>.7 && surprise>.27 && a._rush,'look at wrist, react, run');
+    assert.equal(view().gestures,undefined,'watch released before running');
+    scenes.cancel();
+  }
   // The street director, including the person who stops to help, belongs
   // to the game. Exercise the same cast and timed actions as a live scene.
   for (const kind of ['elder','child']) {

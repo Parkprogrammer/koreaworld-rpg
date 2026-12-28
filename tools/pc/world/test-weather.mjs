@@ -97,11 +97,13 @@ try {
   // scenery must leave the weather-only negotiation above unchanged.
   const all=Object.values(capabilities).reduce((n,bit)=>n|bit,0);
   const rig=capabilities.gait,faces=capabilities.faces|capabilities.near|capabilities.social|capabilities.stance;
-  const support=Buffer.alloc(8*4);
-  for (let i=0;i<8;i++) {
+  const support=Buffer.alloc(16*4);
+  for (let i=0;i<16;i++) {
     const hasRig=(i&2)!==0,hasFaces=hasRig && (i&1)!==0;
     const hasHandset=hasFaces && (i&4)!==0;
-    const missing=(hasRig?0:rig)|(hasFaces?0:faces)|(hasHandset?0:capabilities.handsets);
+    const hasFlyer=hasFaces && (i&8)!==0;
+    const missing=(hasRig?0:rig)|(hasFaces?0:faces)|(hasHandset?0:capabilities.handsets)|
+      (hasFlyer?0:capabilities.flyers);
     support.writeUInt32LE(all & ~missing,4*i);
   }
   writeFileSync(join(dir,'Support.bin'),support);

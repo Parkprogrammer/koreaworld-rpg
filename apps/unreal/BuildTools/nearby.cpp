@@ -180,10 +180,30 @@ static void CheckHandset(const std::string& Root,const Collection& Table)
     KoopLayers::Frame Frame;
     assert(Frame.Open(Photo.data(),Photo.size()));
     const auto* Actor=Frame.Gestures.Find(0);
-    assert(Actor && Actor->Device && Actor->Phone(false).Valid() && Actor->Phone(true).Valid());
-    const auto Lens=Actor->Phone(true);
+    assert(Actor && Actor->Device && !Actor->IsFlyer() && Actor->Prop(false).Valid() && Actor->Prop(true).Valid());
+    const auto Lens=Actor->Prop(true);
     // Local screen normal is -X in UE. It faces back toward the photographer.
     assert(2*(Lens.Y*Lens.Y+Lens.Z*Lens.Z)-1.f>.8f);
+    assert(!(KoopLayers::Supported(true,true,true)&KoopLayers::FlyerData));
+    assert(KoopLayers::Supported(true,true,false,true)&KoopLayers::FlyerData);
+    const auto Paper=Read(Root+"Flyer.khp");
+    KoopSocial::Handset Sheet;
+    assert(!Sheet.Open(Paper.data(),Paper.size(),Table.Session));
+    assert(!Sheet.Open(Mesh.data(),Mesh.size(),Table.Session,true));
+    assert(Sheet.Open(Paper.data(),Paper.size(),Table.Session,true));
+    const auto Wait=Read(Root+"Wait.kxl"),Offer=Read(Root+"Flyer.kxl"),Mixed=Read(Root+"Mixed.kxl");
+    assert(Frame.Open(Wait.data(),Wait.size()));
+    const auto* Rest=Frame.Gestures.Find(0);
+    assert(Rest && Rest->IsFlyer() && Rest->Prop(true).Valid());
+    const auto Low=Rest->Prop(true).Centre;
+    assert(Frame.Open(Offer.data(),Offer.size()));
+    const auto* High=Frame.Gestures.Find(0);
+    assert(High && High->IsFlyer() && High->Prop(false).Valid());
+    const auto Out=High->Prop(true).Centre;
+    assert(Out.Z>Low.Z+8 && Out.X<Low.X-5);
+    assert(Frame.Open(Mixed.data(),Mixed.size()) && Frame.Gestures.Count==2);
+    assert(Frame.Gestures.List[0].IsFlyer() && !Frame.Gestures.List[1].IsFlyer());
+    assert(Frame.Gestures.List[1].Legs && Frame.Gestures.List[1].Prop(true).Valid());
 
     const auto Distance=[](Position A,Position B)
     {
@@ -202,7 +222,7 @@ static void CheckHandset(const std::string& Root,const Collection& Table)
         U32 Row=0;
         const auto* Rig=Table.Find(A.Model,Row);
         assert(Rig);
-        const auto P=Cue->Phone(false).OnCrowd(Rig->Waist,Rig->HeadZ,Expression(F,A.Id,Cue).Bend,F.Width,A.Scale);
+        const auto P=Cue->Prop(false).OnCrowd(Rig->Waist,Rig->HeadZ,Expression(F,A.Id,Cue).Bend,F.Width,A.Scale);
         const float Sign=Owner?-1.f:1.f;
         const Position Centre{A.At.X+Sign*P.Centre.Y,A.At.Y-Sign*P.Centre.X,A.At.Z+P.Centre.Z};
         if (!Owner) First=Centre;
@@ -268,8 +288,8 @@ static void CheckStance(const std::string& Root,const Collection& Table,const Ko
         const auto Original=P;
         Cue->Apply(P.V);
         const float Width=Frame.AtFace(0).Width*A.Scale;
-        const auto Phone=Cue->Phone(false).OnCrowd(R->Waist,R->HeadZ,0,Frame.AtFace(0).Width,A.Scale);
-        const auto Target=Cue->Phone(true).Centre;
+        const auto Phone=Cue->Prop(false).OnCrowd(R->Waist,R->HeadZ,0,Frame.AtFace(0).Width,A.Scale);
+        const auto Target=Cue->Prop(true).Centre;
         assert(Distance(Phone.Centre,Target)<.01f && std::abs(Target.Z-.6f)<.01f);
         float Gap=1e5f,FittedGap=1e5f,Floor=1e5f,FittedFloor=1e5f,Foot=0;
         const U32 Hand=Which.rfind("Left",0)==0?9:13;
@@ -487,7 +507,7 @@ int main(int Argc,char** Argv)
         std::cout<<"slot "<<Ticket.Slot<<" revision "<<Ticket.Revision<<" body "<<V.Vertices(false)
             <<" head "<<V.Vertices(true)<<" moving "<<Curves.Vertices()<<"\n";
     }
-    for (unsigned I=0;I<40;++I)
+    for (unsigned I=0;I<48;++I)
     {
         auto Bad=Read(Root+"Bad"+std::to_string(I)+".kxl");
         assert(!Packet.Open(Bad.data(),Bad.size()));
@@ -520,5 +540,5 @@ int main(int Argc,char** Argv)
             ++Phases;
         }
     }
-    std::cout<<"[PASS] "<<Phases<<" walk, idle, run and gaze samples. Rejected 40 mismatched closeups and gestures.\n";
+    std::cout<<"[PASS] "<<Phases<<" walk, idle, run and gaze samples. Rejected 48 mismatched closeups and gestures.\n";
 }

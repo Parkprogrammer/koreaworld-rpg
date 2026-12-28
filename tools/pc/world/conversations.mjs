@@ -5,8 +5,11 @@ import { GESTURES } from '../../../public/people/gestures.js';
 export const actions=['talk_hand','talk_both','wave_small','wave','point','give','take',
   'think','laugh','surprise','v_sign','hips','cheer','high_five','reach','beckon',
   'thumb_up','shrug','big_heart','smile_hair','hug','tears',
-  'phone','photo','selfie','text','call','touch','pick_up','bow','bow_deep','lean_knees'];
-export const cues=Object.fromEntries(actions.map((name,i)=>[name,[i+1,GESTURES[name].seconds]]));
+  'phone','photo','selfie','text','call','touch','pick_up','bow','bow_deep','lean_knees',
+  'watch','stretch','flyer'];
+// A flyer stays in the same grip between offers. Its parameter blends
+// the source cup and give gestures instead of restarting an arm clip.
+export const cues=Object.fromEntries(actions.map((name,i)=>[name,[i+1,name==='flyer'?0:GESTURES[name].seconds]]));
 
 // Self-contained for page.addInitScript. Keep clocks outside pooled actors.
 // The game supplies the pairs. There is no neighbour search or new activity.
@@ -30,7 +33,8 @@ export function installConversations({origin,budget,cues}) {
   // Respect the original hand assignments in people/habits.js. A briefcase
   // or cane leaves the left hand free, a cup or shopping bag the right.
   const both=new Set(['talk_both','give','take','think','surprise','hips','cheer',
-    'shrug','big_heart','hug','tears','photo','selfie','text','bow','bow_deep','lean_knees'].map(name=>cues[name][0]));
+    'shrug','big_heart','hug','tears','photo','selfie','text','bow','bow_deep','lean_knees','stretch','flyer'].map(name=>cues[name][0]));
+  const replies=new Set(['take','give','wave_small','shake_head']);
   const available=a=>{
     if (a.hH || a.hih && a.st?.scene!=='window' || a.strl || a.soloCanopy || a.sharedCanopy || a.passGrip ||
         a.liftGrip || a._umb || a.task || a.gaitMode<0 || a.fadeMode<0 || a.wv>0 ||
@@ -52,7 +56,8 @@ export function installConversations({origin,budget,cues}) {
     const so=globalThis.__seoulsim?.so;
     function observe(a,face) {
       const joining=a.hH && (a.hih || a.hihK?.hih) && !a.st;
-      if (!(joining || a.st?.peer || a._cp || a.drunk || a.grT>0 || a.talkT>0 || past.has(a)) ||
+      const replying=!a.st && a.act && !a.act.need && replies.has(a.act.name);
+      if (!(joining || a.st?.peer || a._cp || a.drunk || a.grT>0 || a.talkT>0 || replying || past.has(a)) ||
           !a.npc?.uuid || a.npc.uuid===owner || !(distance(a,viewer)<radius*radius) ||
           !(Math.abs(a.y-viewer.y)<2) || blocked(a,joining)) {
         past.delete(a);
@@ -73,7 +78,7 @@ export function installConversations({origin,budget,cues}) {
         else past.delete(a);
         return;
       }
-      const job=a.st?.scene && a.act;
+      const job=(a.st?.scene || replying) && a.act;
       if (job && typeof job==='object' && !requests.has(job)) requests.set(job,t);
       cast.set(a,{face,t});
     }
@@ -156,7 +161,8 @@ export function installConversations({origin,budget,cues}) {
       // The photographer has left. Keep looking at the phone on the
       // owner's own mark until the other friend walks back into view.
       const reviewing=st?.scene==='photo' && a.act?.name==='text';
-      const scene=row.reader || (reviewing?st:st?.scene && st.peer);
+      const paper=st?.scene==='flyer' && a.act?.need==='flyer';
+      const scene=row.reader || row.offer || (paper || reviewing ? st : st?.scene && st.peer);
       // The departing person has already given up their street marker.
       const goodbye=(st?.scene==='friend' || st?.scene==='seeoff') && a.act?.name==='wave' ||
         st?.scene==='bye' && (a.act?.name==='bow' || a.act?.name==='nod') && !scene?.st;
@@ -173,10 +179,10 @@ export function installConversations({origin,budget,cues}) {
       // catches up. Only a pickup from this scene can start the carry.
       const picking=st?.scene==='dropped' && a.act?.name==='pick_up' && a.act.hold && typeof a.act.at==='function';
       const found=st?.scene==='dropped' && scene?.npc && (picking || last?.found===scene.npc && a.act?.name!=='give');
-      const staged=scene && (scene.npc ? found || farewell || steady || paired(a,scene,6) && scene.st?.scene===st.scene :
+      const staged=scene && (scene.npc ? paper || found || farewell || steady || paired(a,scene,6) && scene.st?.scene===st.scene :
         Number.isFinite(scene.x+scene.z) && distance(a,scene)<36);
       const turn=row.turn;
-      const peer=direct?a.w:greeting?a.grW:staged?scene:turn?.peer;
+      const peer=direct?a.w:greeting?a.grW:staged?scene:row.reply||turn?.peer;
       if (!peer && (!last || !cast.has(last.peer) || st && last.st!==st || a.talkT>0 || a.grT>0)) {
         past.delete(a);
         return;
@@ -228,6 +234,19 @@ export function installConversations({origin,budget,cues}) {
           yaw=(target-face[1])*.48*k;
           brow=.32*k;
           if (friendly) joy=.13*k;
+        } else if (row.reply) {
+          // Keep walking. A passer who is already beyond the offer
+          // neither reaches backwards nor swivels to face the seller.
+          const s=t-requests.get(a.act),name=a.act.name,k=envelope(s,1.27,.34);
+          yaw=(target-face[1])*.56*k;
+          if (name==='shake_head') yaw+=.31*k*Math.sin(9*s);
+          else if (name==='wave_small') move(name,s,.71,1.2);
+          else {
+            const d=Math.sqrt(distance(a,peer));
+            bend=.083*beat(s,.12,.73);
+            const reach=rise((d-.43)/.44)*rise((1.65-d)/.42)*rise((Math.cos(turnTo)-.35)/.42);
+            move(name==='give'?'reach':'take',s,.8*reach,1.15);
+          }
         } else if (staged) {
           const act=a.act,name=act?.name,s=t-requests.get(act);
           const other=peer.act,heard=t-requests.get(other);
@@ -247,7 +266,24 @@ export function installConversations({origin,budget,cues}) {
           // The photographer borrows the phone, then gives it back. Both
           // reaches start on the later request. Neither changes ownership
           // in the simulation, and the third person keeps posing for them.
-          if (found && shoot) {
+          if (paper) {
+            hand=cues.flyer[0];side=1;strength=1;
+            // Only extend towards the person picked by street-scenes.
+            // Relax between offers, without dropping or re-gripping.
+            const reach=row.offer ? envelope(s,1.72,.48)*rise((Math.sqrt(distance(a,peer))-.43)/.48)*
+              rise((Math.cos(turnTo)-.1)/.65) : 0;
+            const before=last.hand===hand ? last.elapsed:0;
+            elapsed=before+clamp(reach-before,-3*dt,3*dt);
+            if (!row.offer) yaw=0;
+            else if (a.gm>t) speak(s,1.7);
+          } else if (st.scene==='late' && name==='watch') {
+            side=free===2?-1:side;
+            move(name,s,1,1.46);
+            yaw=(.1*side-face[1])*strength;
+            bend=.186*strength;
+          } else if (st.scene==='late' && name==='surprise') {
+            move(name,s,.56,.6);
+          } else if (found && shoot) {
             side=last.holding=free<0?-1:1;
             last.found=scene.npc;
             if (picking) {
@@ -483,7 +519,7 @@ export function installConversations({origin,budget,cues}) {
         last.exchange=last.support=null;
       } else if (last.weight>.015 && (last.hand!==hand || last.side!==side)) {
         last.weight-=Math.min(maxStep,last.weight*(1-Math.exp(-dt*18)));
-        last.elapsed=Math.min(6,last.elapsed+dt);
+        last.elapsed=last.hand===cues.flyer[0]?Math.max(0,last.elapsed-3*dt):Math.min(6,last.elapsed+dt);
       } else {
         last.hand=hand;last.side=side;last.elapsed=elapsed;last.exchange=exchange;last.support=support;
         last.weight+=clamp((strength-last.weight)*(1-Math.exp(-dt*18)),-maxStep,maxStep);
@@ -527,6 +563,16 @@ export function installConversations({origin,budget,cues}) {
       // reference to the owner who is showing them the picture.
       for (const a of cast.keys()) {
         const b=a.st?.peer;
+        if (a.st?.scene==='flyer' && a.act?.name==='give' && a.act.need==='flyer' && available(a)===2 &&
+            b?.npc && b.npc.uuid!==owner && seen.has(b) && !b.st && !blocked(b) &&
+            Math.abs(a.y-b.y)<1.05 && distance(a,b)<16) {
+          cast.get(a).offer=b;
+          // No second search for a passer. A previous response or an
+          // unrelated gesture on another pedestrian cannot answer this offer.
+          const row=cast.get(b);
+          if (row && !b.hH && !b.act?.need && replies.has(b.act?.name) &&
+              requests.get(b.act)>=requests.get(a.act)) row.reply=a;
+        }
         if (atWindow(a) && paired(a,b,6)) cast.get(b).guardian=a;
         if (a.st?.scene==='photo' && b?.st?.scene==='photo' && b.act?.name==='text' && paired(a,b,1.6))
           cast.get(b).reader=a;

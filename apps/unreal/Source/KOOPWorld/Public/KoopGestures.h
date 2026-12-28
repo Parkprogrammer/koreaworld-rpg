@@ -32,7 +32,8 @@ struct Gesture
         return FittedLegs ? Read<KoopOutfit::Basis>(FittedLegs+24*FittedStance) : KoopOutfit::Basis{};
     }
     const Byte* Device=nullptr;
-    HandsetPose Phone(bool Fitted) const
+    bool IsFlyer() const { return H.Moving==9u; }
+    HandsetPose Prop(bool Fitted) const
     {
         return Device && (!Fitted || Hands) ?
             Read<HandsetPose>(Device+(Fitted?sizeof(HandsetPose):0)) : HandsetPose{};
@@ -59,20 +60,23 @@ struct Batch
             if (List[I].H.Index==Index) return List+I;
         return nullptr;
     }
-    bool Open(const Byte* Data,std::size_t Size,bool Handsets=false,bool Bending=false)
+    bool Open(const Byte* Data,std::size_t Size,bool Handsets=false,bool Bending=false,bool Flyers=false)
     {
         *this=Batch{};
         if (!Data || !Size || Size>Limit*(sizeof(Header)+24*(Arms+FingersAndArms+Stance+FittedStance)+
             sizeof(KoopOutfit::Basis)+2*sizeof(HandsetPose))) return false;
         Batch Next;
-        bool HasDevice=false,HasStance=false;
+        bool HasDevice=false,HasStance=false,HasFlyer=false;
         while (Size)
         {
             if (Next.Count>=Limit || Size<sizeof(Header)) return false;
             Gesture& G=Next.List[Next.Count];
             const Header H=Read<Header>(Data);
-            if (!H.Id || (H.Moving && (!(H.Moving&1u) || H.Moving>7)) ||
-                ((H.Moving&4u) && !Bending) || ((H.Moving&2u) && !Handsets && !Bending) ||
+            // GST4 can carry earlier records beside the flyer. A flyer
+            // has an arm pose and exactly one prop, never a handset too.
+            const bool Paper=Flyers && H.Moving==9u;
+            if (!H.Id || (H.Moving && !Paper && (!(H.Moving&1u) || H.Moving>7)) ||
+                ((H.Moving&4u) && !Bending && !Flyers) || ((H.Moving&2u) && !Handsets && !Bending && !Flyers) ||
                 (H.Revision && !H.Moving) ||
                 !KoopLive::Level(H.Brow) || !KoopLive::Level(H.Jaw) ||
                 (Next.Count && H.Index<=Next.List[Next.Count-1].H.Index)) return false;
@@ -102,18 +106,19 @@ struct Batch
             }
             Size-=N;
             Data+=N;
-            if (H.Moving&2u)
+            if ((H.Moving&2u) || Paper)
             {
                 const U32 Extra=U32(sizeof(HandsetPose))*(H.Revision?2u:1u);
                 if (Size<Extra) return false;
                 G.Device=Data;
-                if (!G.Phone(false).Valid() || (H.Revision && !G.Phone(true).Valid())) return false;
-                HasDevice=true;
+                if (!G.Prop(false).Valid() || (H.Revision && !G.Prop(true).Valid())) return false;
+                if (Paper) HasFlyer=true;
+                else HasDevice=true;
                 Data+=Extra;
                 Size-=Extra;
             }
         }
-        if (HasStance!=Bending || (!Bending && HasDevice!=Handsets)) return false;
+        if (Flyers ? !HasFlyer : HasStance!=Bending || (!Bending && HasDevice!=Handsets)) return false;
         *this=Next;
         return true;
     }
