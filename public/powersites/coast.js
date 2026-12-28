@@ -5,8 +5,7 @@
 import { C, beam, gallery, lights, sides } from '../industry/kit.js';
 const { round, max } = Math;
 export const DECK = 9;
-const FOAM = [0.86, 0.9, 0.9],
-  WAKE = [0.5, 0.62, 0.63];
+const WAKE = [0.34, 0.45, 0.46];
 export function jetty(S, [l, head, n], lod) {
   const y = 7,
     z1 = l / 2,
@@ -38,25 +37,18 @@ export function jetty(S, [l, head, n], lod) {
   S.box(4.1, y + 0.9, -9, 0.08, 0.08, l - 18, C.yellow, { bottom: true });
   return lights(S, Array.from({ length: 9 }, (_, i) => [3.8, y + 4, -z1 + ((i + 0.5) * l) / 9]), 0.4);
 }
-/** Cooling water leaves between two low walls and fans out over the sea in a tongue of foam */
+/** Cooling water leaves between two low walls. The white water before them hangs on the load (kinds.js) */
 export function outfall(S, [l, w], lod) {
   for (const s of [-1, 1]) {
     S.box((s * (w + 2)) / 2, -5, -l * 0.25, 2, 7.6, l * 0.5, C.conc);
     if (lod) S.box((s * (w + 2)) / 2, 3.5, -l * 0.25, 0.07, 0.07, l * 0.5, C.yellow, { bottom: true });
   }
   S.box(0, -5, -l * 0.5 + 2, w, 9, 3, C.conc);
-  const n = lod ? 7 : 3;
   S.mark(1);
   S.quad([-w / 2, 0.35, -l / 2 + 3], [-w / 2, 0.35, 0], [w / 2, 0.35, 0], [w / 2, 0.35, -l / 2 + 3], WAKE);
-  for (let i = 0; i < n; i++) {
-    const z0 = (i * l) / 2 / n,
-      z1 = ((i + 0.72) * l) / 2 / n,
-      a = w * (0.5 + (0.5 * i) / n),
-      b = w * (0.5 + (0.5 * (i + 0.72)) / n);
-    S.quad([-a, 0.3, z0], [-b, 0.3, z1], [b, 0.3, z1], [a, 0.3, z0], i % 2 ? WAKE : FOAM);
-  }
+  S.mark();
   if (lod > 1) for (let k = 0; k < 3; k++) S.box(((k - 1) * w) / 3.2, 0.3, -l / 2 + 4, 0.5, 2.4, 0.6, C.steel);
-  return S.mark();
+  return S;
 }
 export function tidewall(S, [n, pitch, w, gate], lod) {
   const L = n * pitch,

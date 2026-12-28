@@ -3,17 +3,28 @@
 //   A boiler of 500 MW hangs in a frame of some 75 m, one of 1,000 MW in one of some 95 m. ESTIMATED: every size and colour, and the split into cladding and open frame.
 import { C, beam, drum, frame, lights, sides } from '../industry/kit.js';
 const { round, max } = Math;
-const CLAD = [0.78, 0.8, 0.8],
+const CLAD = [0.68, 0.7, 0.71],
   BAND = [0.3, 0.46, 0.58],
-  LOUVRE = [0.45, 0.48, 0.5];
+  LOUVRE = [0.45, 0.48, 0.5],
+  GLASS = [0.4, 0.46, 0.5];
+/** Upright ribs of the cladding on all four faces of a box w by d, from y0 to y1 */
+function ribs(S, w, d, y0, y1, n) {
+  for (let i = 0; i <= n; i++)
+    for (const s of [-1, 1]) {
+      S.box((i / n - 0.5) * w, y0, (s * d) / 2, 0.45, y1 - y0, 0.4, LOUVRE);
+      if (i && i < n) S.box((s * w) / 2, y0, (i / n - 0.5) * d, 0.4, y1 - y0, 0.45, LOUVRE);
+    }
+}
 /** Rows of small windows on the two long faces (x = +-a), lit at night */
 function panes(S, a, z0, z1, y, n, h = 1.2) {
   S.mark(0, 0.85);
-  for (const s of [-1, 1])
-    for (let i = 0; i < n; i++) {
-      const z = z0 + ((z1 - z0) * (i + 0.5)) / n;
-      S.box(s * (a + 0.08), y, z, 0.12, h, ((z1 - z0) / n) * 0.5, C.lamp, { bottom: true });
-    }
+  const x = a + 0.08,
+    half = ((z1 - z0) / n) * 0.31;
+  for (let i = 0; i < n; i++) {
+    const z = z0 + ((z1 - z0) * (i + 0.5)) / n;
+    S.quad([x, y, z + half], [x, y, z - half], [x, y + h, z - half], [x, y + h, z + half], GLASS);
+    S.quad([-x, y, z - half], [-x, y, z + half], [-x, y + h, z + half], [-x, y + h, z - half], GLASS);
+  }
   return S.mark();
 }
 /** Boiler house. It faces the hall with -z; the open lower frame shows the hopper and the ducts to the filter leave at +z */
@@ -48,6 +59,7 @@ export function boiler(S, [h, w, d], lod) {
   }
   for (let i = 0; i < 4; i++) drum(S, -a * 0.6 + i * a * 0.4, b * 0.55, 0.7, 0.7, h * 0.944, h * 0.944 + 4.5, 8, C.steel); // steam vents
   for (const s of [-1, 1]) S.box(s * a * 0.98, h * 0.945, 0, 0.12, 1.1, d, C.yellow);
+  ribs(S, w, d, open, h * 0.7, 6);
   panes(S, a, -b, b, h * 0.56, 5);
   return lights(S, [[a + 4.2, h * 0.25, -b * 0.5], [a + 4.2, h * 0.5, -b * 0.5], [a + 4.2, h * 0.75, -b * 0.5], [0, open - 0.5, b + 0.5], [0, open - 0.5, -b * 0.4]], 0.6);
 }
@@ -58,6 +70,7 @@ export function cover(S, [h, w, d], lod) {
   S.box(0, h * 0.75, 0, w, h * 0.05, d * 0.63, BAND, { bottom: true });
   S.box(0, h * 0.8, 0, w - 0.3, h * 0.2, d * 0.62, CLAD);
   if (!lod) return S;
+  ribs(S, w - 0.3, d * 0.62, h * 0.3, h * 0.98, lod > 1 ? 7 : 4);
   for (const s of [-1, 1]) for (let k = 0; k < (lod > 1 ? 6 : 3); k++) S.box(s * (w / 2), h * 0.36 + k * h * 0.06, 0, 0.3, 0.7, d * 0.58, LOUVRE, { bottom: true });
   S.box(0, h * 0.3, d * 0.36, w * 0.5, h * 0.3, d * 0.1, BAND);
   if (lod < 2) return S;
@@ -73,8 +86,8 @@ export function hall(S, [l, w, h], lod) {
   S.box(0, h, 0, w * 0.3, h * 0.1, l * 0.94, LOUVRE);
   if (!lod) return S;
   S.box(0, h * 0.78, 0, w, h * 0.08, l, BAND, { bottom: true });
-  const n = max(2, round(l / (lod > 1 ? 14 : 40)));
-  panes(S, a - 0.3, -l / 2 + 2, l / 2 - 2, h * 0.5, n, h * 0.09);
+  const n = max(2, round(l / (lod > 1 ? 9 : 30)));
+  panes(S, a - 0.3, -l / 2 + 2, l / 2 - 2, h * 0.5, n, h * 0.07);
   if (lod < 2) return S;
   for (const s of [-1, 1])
     for (let i = 0; i <= n; i++) S.box(s * (a - 0.1), h * 0.34, -l / 2 + 0.6 + ((l - 1.2) * i) / n, 0.5, h * 0.44, 0.5, LOUVRE);

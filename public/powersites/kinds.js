@@ -28,7 +28,7 @@ const TABLE = {
 /** Load of n units from number i (1 is the first), as a mean; a station without a state yet stands still */
 const mean = (s, i, n = 1) => { let q = 0; for (let k = 0; k < n; k++) q += s.load?.[i - 1 + k] || 0; return q / n; };
 /** The plume of one pipe: bigger with the load, longer in cold and damp air */
-const wet = (out, x, y, z, size, load, s, count, puffs) => { if (load > 0.02) puffs(out, x, y, z, size * (0.7 + 0.5 * load), (0.25 + 0.55 * load) * s.plume, count(5 + 6 * load), 20 + 10 * load); };
+const wet = (out, x, y, z, size, load, s, count, puffs) => { if (load > 0.02) puffs(out, x, y, z, size * (0.9 + 0.8 * load), (0.35 + 0.65 * load) * s.plume, count(6 + 8 * load), 20 + 10 * load); };
 const HANG = {
   flue(out, [h, pipe, n, first, form], s, { d, lamps, puffs, count }) {
     if (h >= 60) lamps(h, mouth(pipe, n), h >= 150);
@@ -64,10 +64,11 @@ const HANG = {
     out.push([RED, 0, 49, l / 2 - 9, 0.9, 1, 0.3, 0]);
     if (d < 4000) lit([[head * 0.45, 10, l / 2 - 11], [-head * 0.45, 10, l / 2 - 11], [3, 10, 0]]);
   },
-  /** Warm water over a freezing sea smokes: the colder the air, the more */
+  /** White water at the mouth, as much as the units send. Over a freezing sea it smokes: the colder the air, the more */
   outfall(out, [l, w, first, units], s, { d, count }) {
     const load = mean(s, first, units),
       cold = min(1, max(0, (4 - s.tempC) / 12));
+    if (load && d < 2500) for (let i = 0, n = count(16); i < n; i++) out.push([STEAM, (((i * 0.61) % 1) - 0.5) * w * (0.7 + i / n), 0.1, (i / n) * l * 0.3, 2 + (2 * i) / n, 0.75 * load * (1 - (0.7 * i) / n), (i * 0.31) % 1, 2.4]);
     if (load && cold && d < 2500) for (let i = 0, n = count(8); i < n; i++) out.push([STEAM, (((i * 0.37) % 1) - 0.5) * w, 0.6, ((i + 0.5) / n) * l * 0.5, 2.6, 0.3 * load * cold, i / n, 9]);
   },
   /** White water where the turbines (rising tide, into the lake) or the sluices (falling tide, out to the sea) let it go */

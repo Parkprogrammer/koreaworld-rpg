@@ -35,7 +35,7 @@ export function pair(S, [h, gap], lod) {
     const x = (s * gap) / 2,
       n = sides(lod, 7, 12, 22);
     drum(S, x, 0, 6.6, 5.2, -3, h, n, C.white, 1);
-    drum(S, x, 0, 5.4, 5.3, h * 0.84, h * 0.9, n, C.red, 0);
+    drum(S, x, 0, 5.6, 5.5, h * 0.84, h * 0.9, n, C.red, 0);
     drum(S, x, 0, 3.4, 3.4, h - 0.2, h + 3, n, C.dark);
   }
   S.box(0, -2, 0, gap - 11, 22, 13, C.sky);

@@ -165,12 +165,13 @@ const chp = loads({ fuel: 'Gas', units: 2, heat: true }, 6, { Gas: 0 }, q(3, -9)
   dry = loads({ fuel: 'Gas', units: 2 }, 6, { Gas: 0 }, q(3, -9));
 assert(chp.some(v => v > 0.9) && dry.every(v => v === 0), 'a heating station runs through a cold night');
 
-// Air: plume follows the load, none over a cold flue; warm water smokes in frost only
+// Air: plume follows the load, none over a cold flue; warm water smokes in frost
 const st = (o = {}) => ({ work: 1, plume: 1, hours: 1, tempC: -8, load: [1, 0], ...o }),
   steam = (k, a, s, d = 500) => airOf(k, a, 5, s, d).filter(e => e[0] === STEAM);
 assert(steam('flue', [150, 6, 2, 1, 0], st()).length > 5 && !steam('flue', [150, 6, 2, 1, 0], st({ load: [0, 0] })).length);
 assert(steam('flue', [150, 6, 2, 1, 0], st({ load: [1, 1] })).length > steam('flue', [150, 6, 2, 1, 0], st({ load: [0.4, 0.4] })).length);
-assert(steam('outfall', [150, 22, 1, 2], st()).length && !steam('outfall', [150, 22, 1, 2], st({ tempC: 15 })).length);
+const mouth = o => steam('outfall', [150, 22, 1, 2], st(o));
+assert(mouth().length > mouth({ tempC: 15 }).length && mouth({ tempC: 15 }).length && !mouth({ load: [0, 0] }).length, 'white water with the load, sea smoke in frost');
 assert(!steam('hrsg', [60, 1], st({ plume: 0.2 })).length || steam('hrsg', [60, 1], st({ plume: 0.2 })).every(e => e[5] === 0));
 assert(steam('tidewall', [10, 19, 61, 0], st({ flood: 0.8 })).every(e => e[3] > 0) && steam('tidewall', [8, 19, 44, 1], st({ ebb: 0.8 })).every(e => e[3] < 0), 'turbines empty into the lake, sluices into the sea');
 assert(!airOf('reactor', [64, 42], 5, st()).length, 'nothing hangs over a nuclear skyline');
