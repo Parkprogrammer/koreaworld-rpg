@@ -15,14 +15,17 @@ Every shop on these streets had the same aluminium front. Here a wall of the map
 | Hongdae, Red Road | `hongdae-red-road.json` | walls within 27 m of the middle of the street and round its plaza (`LINE` in `red-road.js`) |
 | Hongdae, north | `hongdae-station.json` | within 140 m of the Red Road, north of z 1400: towards Hongik Univ. station |
 | Hongdae, south | `hongdae-club.json` | within 140 m, south of z 1400: the club alleys down to Sangsu |
+| Sinchon, Yonsei-ro | `sinchon-yonsei.json` | within 40 m of the middle of Yonsei-ro, north of Sinchon-ro |
+| Sinchon, alleys | `sinchon-myeongmul.json` | the alleys on both sides and Myeongmul-geori, north of Sinchon-ro |
+| Sinchon, south | `sinchon-south.json` | south of Sinchon-ro, round the rotary |
 
-`areaOf()` in `fronts.mjs` decides which wall belongs where. World metres, x east, z south. The files are `data/snu-station/fronts/<area>.json` (Hongdae: `data/hongdae/fronts/`), and the game reads the short copies in `public/data/storefronts/`. Two areas share no file. `DISTRICTS` in `storefronts.js` lists the districts: only the files of the one the player is in are loaded, so a further district costs nothing elsewhere. Change `storefront-kit.js` only when a shape is really missing, and then alone: put it in its own commit and say so.
+`areaOf()` in `fronts.mjs` decides which wall belongs where. World metres, x east, z south. The files are `data/snu-station/fronts/<area>.json` (Hongdae: `data/hongdae/fronts/`, Sinchon: `data/sinchon/fronts/`), and the game reads the short copies in `public/data/storefronts/`. Two areas share no file. `DISTRICTS` in `storefronts.js` lists the districts: only the files of the one the player is in are loaded, so a further district costs nothing elsewhere. Change `storefront-kit.js` only when a shape is really missing, and then alone: put it in its own commit and say so.
 
 ## Work
 
 ```sh
 npx vite --port 5199 --host 127.0.0.1 &
-node scripts/snu-station/walls.mjs walls.json                    # all shop walls with the shops whose sign hangs on each bay (1 minute). Do not commit it. DISTRICT=1 for Hongdae
+node scripts/snu-station/walls.mjs walls.json                    # all shop walls with the shops whose sign hangs on each bay (1 minute). Do not commit it. DISTRICT=1 for Hongdae, 3 for Sinchon
 node scripts/snu-station/fronts.mjs --draft AREA walls.json      # first draft from the names. Walls already in the file are kept
 node scripts/snu-station/fronts.mjs --list AREA walls.json       # wall, bays, shops, and what stands there now
 node scripts/snu-station/fronts.mjs                              # check, write public/data/storefronts/*.json
