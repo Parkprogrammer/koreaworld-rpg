@@ -2421,7 +2421,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); hills?.light(hex); north?.relief?.light(hex); },
     buildTerrain, dressTile, lotOf, buildChunk, roofCaps, shopFronts, recovered, crossings: getCrossings, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
-    roadNamesAt, boresOf, decksOf: deckSurvey.of, clearTrack: trackside.clear, clearPlazas: b => { plazas.clearTrees(b); coastPines(b); }, onPlazas: plazas.at, walksOf: walkSurvey.of, tunnelsNear, get nameRev() { return vectorMap.nameRev; },
+    roadNamesAt, boresOf, decksOf: deckSurvey.of, clearTrack: trackside.clear, groundAt: (x, z) => mouthGround([x, z]), clearPlazas: b => { plazas.clearTrees(b); coastPines(b); }, onPlazas: plazas.at, walksOf: walkSurvey.of, tunnelsNear, get nameRev() { return vectorMap.nameRev; },
     hasLakeEntry: (tx, tz) => lakeC.has(`${tx},${tz}`),
     demMissed: (tx, tz) => demMiss.has(`${tx},${tz}`), demWait,
   };
