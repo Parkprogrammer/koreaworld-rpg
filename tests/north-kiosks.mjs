@@ -9,6 +9,7 @@ import { placeCivic } from '../src/civic-props.js';
 import { streetSampler } from '../scripts/north/street-sampler.mjs';
 import { createScenery as posters } from '../public/app-ext/north-posters.js';
 import { createScenery as parking } from '../public/app-ext/north-cycle-parking.js';
+import { createScenery as foodRow } from '../public/app-ext/north-sariwon-street.js';
 import { createScenery as hotelGuide } from '../public/app-ext/north-hotel-guide.js';
 import { createScenery as guide } from '../public/app-ext/north-koryo-map.js';
 import { createScenery as mail } from '../public/app-ext/north-postboxes.js';
@@ -1135,6 +1136,93 @@ try{
     assert.ok(!collider.push(at(0,.3),.32,y+1));
   }
   assert.ok(most<=2500 && largest<1600000);
+  // A visitor may already be on the porch when the street finishes loading.
+  {
+    const args={T,scene,collider,sites:[{x:0,y:0,z:0,angle:0}]};
+    const view=foodRow(args);
+    await view.ready;
+    const [fixtures,people]=scene.children;
+    const {tris,bytes,getReleased}=measure(scene);
+    assert.ok(tris<18000&&bytes+4096<1900000);
+    const pos={x:-3,z:6},draw=fixtures.geometry.drawRange;
+    view.watch(false,12,pos,0);
+    assert.ok(!fixtures.visible&&!people.visible);
+    view.watch(true,12,{x:10.941,z:4.827},0);
+    assert.ok(!fixtures.visible&&!people.visible);
+    assert.equal(collider.extra.length,base);
+    view.watch(true,12,{x:-3.925,z:4.007},0);
+    assert.ok(fixtures.visible&&!people.visible);
+    assert.equal(collider.extra.length,base+1);
+    view.watch(true,12,pos,0);
+    assert.ok(people.visible);
+    assert.equal(collider.extra.length,base+2);
+    assert.equal(draw.count,fixtures.geometry.index.count);
+    const {position,skinIndex}=people.geometry.attributes;
+    const bones=people.skeleton.bones;
+    const at=name=>bones.find(b=>b.name===name).getWorldPosition(new T.Vector3());
+    const first=at('BlackRook'),second=at('RedRook');
+    const cuffs=[],pt=new T.Vector3();
+    for(let i=0;i<position.count;i++){
+      if(/^(Black|Red)RightElbow$/.test(bones[skinIndex.getX(i)].name))cuffs.push(i);
+    }
+    let high=0,low=1,over=0;
+    for(let t=0;t<10000;t+=200){
+      view.watch(true,12,pos,t);
+      const h=at('CookPancake').y;
+      high=Math.max(high,h);low=Math.min(low,h);
+      for(const i of cuffs){
+        people.applyBoneTransform(i,pt.fromBufferAttribute(position,i));
+        if(Math.abs(pt.x-10.941)<.448&&Math.abs(pt.z-4.827)<.561){
+          assert.ok(pt.y>.673);
+          over++;
+        }
+      }
+    }
+    assert.ok(over>0&&high>1.11&&low>.805&&low<.81);
+    view.watch(true,12,pos,3300);
+    assert.ok(Math.abs(at('BlackRook').z-first.z-.097)<.001);
+    assert.ok(at('RedRook').distanceTo(second)<.001);
+    view.watch(true,12,pos,8300);
+    assert.ok(Math.abs(at('RedRook').z-second.z-.097)<.001);
+    view.watch(true,12,{x:53,z:0});
+    assert.ok(draw.count>0&&draw.count<fixtures.geometry.index.count&&draw.count%3===0);
+    view.watch(true,19,pos);
+    assert.ok(fixtures.visible&&!people.visible);
+    assert.equal(collider.extra.length,base+1);
+    view.watch(true,12,{x:117,z:0});
+    assert.ok(!fixtures.visible&&!people.visible);
+    assert.equal(collider.extra.length,base);
+    view.watch(true,12,pos);
+    view.dispose();view.dispose();
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    assert.equal(getReleased(),4);
+    const media=globalThis.matchMedia,work=globalThis.__koopWork;
+    let pending;
+    try{
+      globalThis.matchMedia=()=>({matches:true});
+      const idle=foodRow(args);
+      await idle.ready;
+      const rig=scene.children[1].skeleton;
+      const point=()=>rig.bones.find(b=>b.name==='BlackRook').getWorldPosition(new T.Vector3());
+      idle.watch(true,12,pos,0);
+      const stay=point();
+      idle.watch(true,12,pos,2400);
+      assert.ok(stay.equals(point()));
+      idle.dispose();
+      globalThis.__koopWork={run(job){pending=job;job.next();}};
+      const late=foodRow(args);
+      late.dispose();
+      assert.ok(pending.next().done);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+    }finally{
+      if(media===undefined)delete globalThis.matchMedia;
+      else globalThis.matchMedia=media;
+      if(work===undefined)delete globalThis.__koopWork;
+      else globalThis.__koopWork=work;
+    }
+  }
   // The drawing is a facing on the existing board and shares
   // its collision box. Test the four corners on the rotated site.
   {
