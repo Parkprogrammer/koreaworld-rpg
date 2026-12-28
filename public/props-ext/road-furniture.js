@@ -2,7 +2,7 @@
 // scripts/bake-road-furniture.mjs). sign-extras.js loads this file the first time the player stands outside the Seoul tables.
 //   The places come from the map, the shapes are the ones of Seoul (stop-signs.js, height-bars.js, parking-entrances.js) and
 //   are estimates like there, as is the side a sign faces.
-//   All three kinds share two meshes here (frames; signs and lettering), so a town pays two draws, not five.
+//   All three kinds share one mesh here, frames, signs and lettering together, so a town pays one draw, not five.
 //   Humps are not drawn here: speed-humps.js asks scene.userData.mappedHumpRows for the mapped ones of a chunk.
 import { signPlates } from './sign-plates.js';
 import { stopShapes } from './stop-signs.js';
@@ -15,11 +15,10 @@ const R = 800, INK = [.05, .05, .06], PALE = [.97, .97, .95], WAY = [.05, .22, .
 const read = f => fetch(new URL('data/' + f, document.baseURI)).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return f.endsWith('.json') ? r.json() : r.arrayBuffer(); });
 
 export function createRoadFurniture(deps, scene, heightAt, get = read) {
-  const { THREE, atlas } = deps;
-  let meshes = [], key = '', version = 1, dead = false, shown = true;
+  const { atlas } = deps;
+  let mesh = null, key = '', version = 1, dead = false, shown = true;
   const tiles = createFurnitureTiles(get, () => { version++; key = ''; });
-  const frameMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .1, side: THREE.DoubleSide });
-  const clear = () => { for (const m of meshes) { m.removeFromParent(); m.geometry.dispose(); } meshes = []; };
+  const clear = () => { mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; };
 
   function build(px, pz) {
     const G = globalThis.__game, near = kind => tiles.rows(kind, px - R, pz - R, px + R, pz + R) || [];
@@ -34,16 +33,8 @@ export function createRoadFurniture(deps, scene, heightAt, get = read) {
     entranceShapes(write(PALE, .25), G, heightAt, doors.flat(), px, pz, F);
     const blue = write(WAY, 0);
     for (const w of F.words) blue.line(null, null, null, null, null, ...w);
-    if (F.SP.length) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(F.SP, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(F.SC, 3));
-      g.setIndex(F.SI); g.computeVertexNormals();
-      meshes.push(Object.assign(new THREE.Mesh(g, frameMaterial), { name: 'road-furniture-frames' }));
-    }
-    const signs = B.mesh('road-furniture-signs');
-    if (signs) meshes.push(signs);
-    for (const m of meshes) { m.visible = shown; scene.add(m); }
+    B.solid(F.SP, F.SC, F.SI);
+    if (mesh = B.mesh('road-furniture')) { mesh.visible = shown; scene.add(mesh); }
   }
 
   const api = {
@@ -57,9 +48,9 @@ export function createRoadFurniture(deps, scene, heightAt, get = read) {
       build(px, pz);
     },
     // for measurements: the same scene with and without the signs
-    show(on) { shown = on; for (const m of meshes) m.visible = on; },
-    get counts() { return { meshes: meshes.length, tiles: tiles.size }; },
-    dispose() { dead = true; clearInterval(tick); clear(); frameMaterial.dispose(); tiles.dispose(); if (scene.userData.roadFurniture === api) { delete scene.userData.roadFurniture; delete scene.userData.mappedHumpRows; } },
+    show(on) { shown = on; if (mesh) mesh.visible = on; },
+    get counts() { return { meshes: mesh ? 1 : 0, tiles: tiles.size }; },
+    dispose() { dead = true; clearInterval(tick); clear(); tiles.dispose(); if (scene.userData.roadFurniture === api) { delete scene.userData.roadFurniture; delete scene.userData.mappedHumpRows; } },
   };
   // mapped humps of a 500 m chunk: rows, null while they are on their way
   scene.userData.mappedHumpRows = Object.assign((tx, tz) => tiles.rows('hump', tx * 500, tz * 500, tx * 500 + 500, tz * 500 + 500), { version: () => version });

@@ -44,6 +44,14 @@ export function signPlates({ atlas, line, legendMesh }) {
         const o = P.length / 3; for (const v of q) put(...v, POST, STREET); I.push(o, o + 1, o + 2, o, o + 2, o + 3);
       }
     },
+    // 다른 곳에서 만든 꼭짓점과 색, 면을 앞뒤 두 겹으로 담는다: 간판 재질은 앞면만 그린다
+    solid(pos, col, idx) {
+      for (const back of [false, true]) {
+        const o = P.length / 3;
+        for (let i = 0; i < pos.length; i += 3) put(pos[i], pos[i + 1], pos[i + 2], [col[i], col[i + 1], col[i + 2]], STREET);
+        for (let i = 0; i < idx.length; i += 3) I.push(o + idx[i], o + idx[i + (back ? 2 : 1)], o + idx[i + (back ? 1 : 2)]);
+      }
+    },
     mesh(name) {
       if (!P.length) return null;
       const m = legendMesh(atlas, P, U, I, name);

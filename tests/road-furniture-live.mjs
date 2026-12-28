@@ -45,7 +45,7 @@ const bytes = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
     const [x, z] = busiest(k, r);
     api.update(x, z); await rest(); api.update(x, z);
     const tris = scene.children.reduce((s, m) => s + m.geometry.index.count / 3, 0);
-    assert.ok(scene.children.length > 0 && scene.children.length <= 2, 'two draws at most');
+    assert.equal(scene.children.length, 1, 'one draw');
     assert.ok(tris > 0 && tris < 2e4, `${k}: ${tris} triangles`);
     for (const m of scene.children) { const n = m.geometry.attributes.position; assert.ok(m.geometry.index.array.every(i => i < n.count) && n.array.every(Number.isFinite)); }
     worst[k] = tris;
@@ -57,7 +57,7 @@ const bytes = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
   assert.ok(scene.userData.mappedHumpRows(Math.floor(hx / 500), Math.floor(hz / 500)).length > 0);
   api.show(false); assert.ok(scene.children.every(m => !m.visible));
   api.dispose(); assert.equal(scene.children.length, 0); assert.equal(scene.userData.mappedHumpRows, undefined);
-  console.log('[PASS] two draws, triangles at the busiest places', JSON.stringify(worst));
+  console.log('[PASS] one draw, triangles at the busiest places', JSON.stringify(worst));
 }
 { // speed-humps.js lays mapped humps where they are and keeps its guesses off that street
   globalThis.fetch = async () => ({ ok: true, json: async () => [[9e5, 9e5, 1, 0, 20, 20]] }); // one school zone, far away
