@@ -1,35 +1,14 @@
 // Validate public museum names and positions against the map and SGIS
 // separately. Keep all computation and municipal polygons off the player.
-import { createHash } from 'node:crypto';
+import { mapKey, registeredPoints } from '../regional-access/portal-map.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { toWorld } from '../heritage-kr/ground.mjs';
 import { groundAt } from '../lib/korea-landcover.mjs';
 import { districts, regions } from '../regional-relay/districts.mjs';
-import { districtKey, loadBoundaries } from '../regional-relay/geography.mjs';
+import { loadBoundaries } from '../regional-relay/geography.mjs';
 import { usableName } from '../regional-access/points.mjs';
 import { landSampler } from './tree-register.mjs';
-
-const key = (name,x,z) => JSON.stringify([name,Math.round(x),Math.round(z)]);
-
-export function mapMuseums(root, catalog) {
-  const result = new Map();
-  for (const box of catalog.nearby.museum) {
-    const hash = box.at(-1);
-    if (!/^[a-f0-9]{20}$/.test(hash)) throw Error('Bad museum page key');
-    const text = readFileSync(resolve(root,'public/korea/regional-pages',hash+'.json'),'utf8')
-      .replaceAll('\r\n','\n');
-    if (createHash('sha256').update(text).digest('hex').slice(0,20)!==hash) {
-      throw Error('Museum page out of date');
-    }
-    for (const [name,x,z,kind,id] of JSON.parse(text)) {
-      if (kind!=='museum') throw Error('Unexpected place in museum index');
-      const city = districtKey(catalog.areas[id] || '');
-      if (city) result.set(key(name,x,z),city);
-    }
-  }
-  return result;
-}
 
 const provinces = new Map(regions.map(r=>[r.id,r.name]));
 
@@ -41,7 +20,7 @@ export function matchMuseum(row,index,lookup,land) {
   if (!center || !provinces.has(center.region)) return;
   const [x,z] = toWorld(lat,lon);
   const city = provinces.get(center.region)+' '+center.name;
-  if (index.get(key(name,x,z))!==city || !land(x,z)) return;
+  if (index.get(mapKey(name,x,z))!==city || !land(x,z)) return;
   return { region:center.region, district:center.name, name, lat, lon, x:Math.round(x), z:Math.round(z) };
 }
 
@@ -62,16 +41,16 @@ export function distinctMuseums(records) {
   return keep.filter(r=>pins.get(r.x+','+r.z)===1);
 }
 
-export function collectMuseums(root) {
+export function collectMuseums(root,{lookup,terrain,catalog}={}) {
   const read = p=>JSON.parse(readFileSync(resolve(root,p),'utf8'));
   const source = read('data/places/portal-leisure.json').groups.museum;
   if (source.url!=='https://www.data.go.kr/data/15017323/standard.do' ||
       source.license!=='이용허락범위 제한 없음' || source.dates.join('/')!=='2019-09-17/2026-11-25') {
     throw Error('Review museum register provenance and dates');
   }
-  const index = mapMuseums(root,read('public/app-ext/regional-index.json'));
-  const lookup = loadBoundaries(root,districts(read('data/gov/korea-sigungu-2025.json').rows));
-  const terrain = landSampler();
+  const index = registeredPoints(root,catalog ?? read('public/app-ext/regional-index.json'),'museum');
+  lookup ??= loadBoundaries(root,districts(read('data/gov/korea-sigungu-2025.json').rows));
+  terrain ??= landSampler();
   const dry = (x,z)=>terrain(x,z) && groundAt(x,z).every(v=>v!==13 && v!==255);
   return distinctMuseums(source.rows.map(row=>matchMuseum(row,index,lookup,dry)));
 }

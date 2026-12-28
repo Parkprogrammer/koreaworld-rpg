@@ -17,7 +17,7 @@ function renderProvince(root,dialog,rows,options,en) {
   const district = select(form,[['',tr('모든 시군')],...choices]);
   const available = rows.reduce((bits,row)=>bits|row.mask,0);
   const types = themes.flatMap((t,i)=>available & (1<<i) ? [[t[0],t[en?2:1]]] : []);
-  const theme = select(form,[['',en?'All name themes':'모든 이름 주제'],...types]);
+  const theme = select(form,[['',en?'All themes':'모든 주제'],...types]);
   button(form,tr('검색 초기화'),()=>{ form.reset(); filter(); });
   const paging = element('div',root,null,'md-bar');
   const prev = button(paging,tr('이전'),()=>{ page--; render(); });

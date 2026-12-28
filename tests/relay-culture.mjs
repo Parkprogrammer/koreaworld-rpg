@@ -11,6 +11,7 @@ import { cultureStops, findCulture } from '../public/journey/regional-pass/acces
 const layers = compileCulture();
 const land = landSampler();
 const counts = { routes:0, served:0, stops:0, matched:0, rural:0, total:0, maxBytes:0, maxGzip:0 };
+const allPlaces = new Set(), allDistricts = new Set(), allCounties = new Set();
 const districts = new Set(), counties = new Set(), categories = new Map();
 const kindOrder = ['museum','traditional','heritage'];
 const local = (lat,lon)=>{
@@ -23,8 +24,23 @@ for (const { region, routes, pack, text, gzip } of layers) {
   assert.ok(Buffer.byteLength(text)<=16384 && gzip<=6144 && pack.rows.length<=200);
   counts.maxBytes = Math.max(counts.maxBytes,Buffer.byteLength(text));
   counts.maxGzip = Math.max(counts.maxGzip,gzip);
+  // A route may narrow the museum list by distance, never reintroduce
+  // ambiguous pins or another province's similarly named gallery.
+  const guide = new URL('../public/data/museum-local/'+region.id+'.json',import.meta.url);
+  const museums = JSON.parse(readFileSync(guide,'utf8')).rows;
+  const registered = new Set(museums.map(r=>JSON.stringify(r)));
+  function countPlace(city,lat,lon) {
+    allPlaces.add(lat+','+lon);
+    allDistricts.add(region.id+city);
+    if (city.endsWith('군')) allCounties.add(region.id+city);
+  }
+  for (const [city,,lat,lon] of museums) countPlace(city,lat,lon);
   const used = new Set();
   const names = new Map(region.districts.map(d=>[d.id,d.name]));
+  for (const [district,kind,name,lat,lon] of pack.rows) {
+    countPlace(names.get(district),lat,lon);
+    if (kind==='museum') assert.ok(registered.has(JSON.stringify([names.get(district),name,lat,lon])),name);
+  }
   for (const route of routes) {
     const groups = cultureStops(pack,region.id,route);
     counts.routes++;
@@ -131,4 +147,5 @@ await assert.rejects(findCulture(route,signal,en,async()=>new Response(' '.repea
 const aborted = new AbortController();
 aborted.abort();
 await assert.rejects(findCulture(route,aborted.signal,en,()=>assert.fail('late request')), {name:'AbortError'});
+console.log('Both views',allPlaces.size,'unique coordinates,',allDistricts.size,'municipalities,',allCounties.size,'counties');
 console.log('Relay culture',counts,districts.size,'districts',counties.size,'counties',Object.fromEntries(categories));
