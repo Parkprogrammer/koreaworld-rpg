@@ -306,8 +306,13 @@ export async function districtSearch(index, selection, options, io = { loadIndex
 export function areaPrefix(index, text, romanize, initials = false) {
   if (!index.districts || !index.areas || !text || text.length > 100) return;
   const parts = text.normalize('NFC').trim().toLowerCase().split('/');
-  if (parts.length > 2) return;
-  const explicit = parts.length === 2;
+  const explicit = parts.length > 1;
+  // Only the first slash separates a district. The rest can be part of
+  // a published stop name, including names with three landmarks.
+  if (parts.length > 2) {
+    if (initials || parts.some(part => !compact(part))) return;
+    parts[1] = parts.slice(1).join('/');
+  }
   const words = parts[0].trim().split(/\s+/);
   const cache = spellings(index.areas, romanize);
   const end = explicit ? words.length : Math.min(3, words.length - 1);
@@ -370,14 +375,17 @@ export async function nameSearch(index, options, get = loadPage) {
   }
   if (!query || !/[\s/]/.test(query)) return spelling(index, options, get);
   let count = 0;
-  const exact = index.areas?.some(area => area && query.startsWith(area + ' '));
+  const exact = index.areas?.find(area => area && query.startsWith(area + ' '));
   if (!exact && !query.includes('/') && !options.nameWindow?.scoped) {
     const full = await spelling(index, options, get);
     if (full.rows.length || full.partial || options.nameWindow?.page) return full;
     count = full.count;
   }
   signal.throwIfAborted();
-  const target = areaPrefix(index, query, romanize);
+  // A full district label already delimits the name. Preserve its internal
+  // slashes when the user entered the two parts with just a space.
+  const suffix = exact && query.includes('/') && query.slice(exact.length).trim();
+  const target = areaPrefix(index, suffix && !suffix.startsWith('/') ? exact + '/' + suffix : query, romanize);
   if (!target) return { rows: [], count, partial: false };
   const nameWindow = { budget: MAX_PAGES - count, ...options.nameWindow };
   const result = await spelling(index, { ...options, query: target.query, nameWindow, area: target.ids }, get);
