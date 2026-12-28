@@ -47,6 +47,8 @@ const lines = () => {
   };
 };
 const map = ['river-paths', 'river-paths-more', 'park-cycleways', 'park-passage-links'].flatMap(f => json(`data/roads/${f}.json`).ways.map(w => [w, f === 'park-passage-links'])).map(([[kind, ...v], link]) => { const p = v.slice(); for (let i = 2; i < p.length; i++) p[i] += p[i - 2]; return { kind, link, p: p.map(q => q / 10) }; });
+// One bend of a footpath in Yeouido lies on the bank of the cycle path beside it. Estimated: 3 m to the level side, so that the path is not cut there.
+for (const { p } of map) for (let i = 0; i < p.length; i += 2) if (hypot(p[i] + 3440, p[i + 1] - 4871.4) < .3) { p[i] = -3436.6; p[i + 1] = 4870; }
 const cycle = lines(), foot = lines(), ways = lines(), streets = lines();
 for (const w of map) (w.kind ? cycle : foot).add(w.p, 0);
 const sample = (p, step) => {
