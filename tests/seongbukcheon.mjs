@@ -52,7 +52,9 @@ const walk = []; for (let x = 4; x < 10; x++) for (let z = -7; z < 0; z++) walk.
 // the plaza at Seongbuk-gu Office: level stone over the water, a slope behind it that starts at its floor, a stair down to it
 { const [a, b, sg, go, rise, u, v] = B.plaza[0], m = (a + b) / 2, q = sg > 0 ? 0 : 1, P = at(C, m), f = o => { const d = sg * (P.hw[q] - o); return cgcFloorAt(P.x + P.nx * d, P.z + P.nz * d, true); };
   assert.ok(pathAt(C, m, q) > 6 && Math.abs(f(go + .1) - (P.y + .4)) < .02 && Math.abs(f(pathAt(C, m, q) - .2) - f(go + .1)) < .01, 'a level plaza'); assert.ok(f(.1) > f(go + .1) + rise * .9 && f(.1) < P.top[q] + .3, 'the slope stays under the street');
-  const t = C.stairs.find(t => t.sg === sg && t.s >= a && t.e < u + 2); assert.ok(t, 'a stair down to the plaza'); assert.ok(v < b); }
+  const t = C.stairs.find(t => t.sg === sg && t.s >= a && t.e < u + 2); assert.ok(t, 'a stair down to the plaza'); assert.ok(v < b);
+  let bad = 0; for (let k = Math.floor(a / PIECE); k <= b / PIECE; k++) { const { pos, nor, idx, col } = solids(C, k); for (let i = 0; i < idx.length; i += 3) { if (col[idx[i] * 4 + 3] !== 160) continue; const [A, D, E] = [0, 1, 2].map(j => idx[i + j] * 3), e = [0, 1, 2].map(j => pos[D + j] - pos[A + j]), f = [0, 1, 2].map(j => pos[E + j] - pos[A + j]), c = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; if (c[0] * nor[A] + c[1] * nor[A + 1] + c[2] * nor[A + 2] < -1e-4) bad++; } }
+  assert.equal(bad, 0, bad + ' stone faces look the wrong way and would stay black in the sun'); }
 // trees along the street: outside the channel, never on a stair or a bridge, and handed to the streamer without doubles
 { const { unpack, more } = await import('../public/props-ext/stream-trees.js'), T = unpack(JSON.parse(fs.readFileSync(new URL('../public/data/seongbukcheon-trees.json', import.meta.url)))); assert.ok(T.length > 400 && T.filter(t => t[2] === 4).length > 200, 'cherry trees');
   for (const [x, z] of T) assert.equal(cgcFloorAt(x, z, true), null, `a tree in the stream at ${x}, ${z}`);

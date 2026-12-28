@@ -437,7 +437,7 @@ export function solids(C, k, far = false) {
   // the round plaza: a paved slope against the wall, a concrete edge over the water with a dark railing
   for (const [a, b, sg, go, , s2, s3] of C.D.plaza || []) for (let u = max(a, s0); u < min(b, s1) - .01; u += 2.5) {
     const v = min(u + 2.5, b), q = sg > 0 ? 0 : 1, A = at(C, u), B = at(C, v), y = A.y + .4;
-    const pt = (P, o, h) => [P.x + P.nx * sg * (P.hw[q] - o), y + h, P.z + P.nz * sg * (P.hw[q] - o)], turn = sg < 0;
+    const pt = (P, o, h) => [P.x + P.nx * sg * (P.hw[q] - o), y + h, P.z + P.nz * sg * (P.hw[q] - o)], turn = sg > 0;
     const quad = (c, n, uv, r, g) => { const o = out.n; c.forEach((p, i) => out.put(...p, ...n, ...uv[i], r, 8, g)); if (turn) out.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); else out.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); };
     const h = [u, v].map(s => max(0, C.slope(s, sg, 0))); if (h[0] + h[1] > .01) { const l = [u, v].map((s, i) => hypot(go, h[i])), t = (C.at || 0); quad([pt(A, 0, h[0]), pt(B, 0, h[1]), pt(B, go, .01), pt(A, go, .01)], [-sg * A.nx * h[0], go, -sg * A.nz * h[0]], [[t + u, l[0]], [t + v, l[1]], [t + v, 0], [t + u, 0]], 255, 0); }
     const w = [pathAt(C, u, q), pathAt(C, v, q)], id = [[.4, 0], [.4, 0], [.4, 0], [.4, 0]], n = [-sg * A.nx, 0, -sg * A.nz];
