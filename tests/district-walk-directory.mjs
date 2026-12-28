@@ -33,9 +33,12 @@ for (const [province] of provinces) {
   walks.push(...await loadWalks(local, cities, toWorld));
 }
 const englishName = text => englishSite(text, win.__i18n);
+const initialsOf = text => text.replace(/[가-힣]/g, ch =>
+  'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[ch.normalize('NFD').charCodeAt(0) - 0x1100]);
 const checkStops = (id, city, stops, names, translate) => {
   for (const name of names) {
-    for (const query of [id + name, translate(id) + ' ' + translate(name), id + ' ' + translate(name)]) {
+    for (const query of [id + name, initialsOf(id + name), id + initialsOf(name),
+      translate(id) + ' ' + translate(name), id + ' ' + translate(name)]) {
       assert.ok(districtQuery(query, translate)(id, city, stops), query);
     }
   }

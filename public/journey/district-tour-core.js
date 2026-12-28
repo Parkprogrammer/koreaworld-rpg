@@ -65,22 +65,44 @@ function routeNames(stops, district, city, en) {
   return saved;
 }
 
+// A typed initial covers exactly one syllable, even in a half-typed
+// place name. Keep ordinary Korean and Latin searches on the string path.
+const initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+function matchesAt(name, term, start, offset, count) {
+  for (let i = 0; i < count; i++) {
+    const letter = term[offset + i];
+    if (letter === name[start + i]) continue;
+    const syllable = name.charCodeAt(start + i) - 0xac00;
+    if (syllable < 0 || syllable >= 11172 || initials[Math.floor(syllable / 588)] !== letter) return false;
+  }
+  return true;
+}
+
 export function districtQuery(query, en) {
   const term = fold(query);
   const translate = /[a-z]/.test(term) && en;
+  const partial = /[ㄱ-ㅎ]/.test(term);
+  function contains(name, offset = 0) {
+    if (!partial) return name.includes(term.slice(offset));
+    const count = term.length - offset;
+    for (let start = 0; start <= name.length - count; start++) {
+      if (matchesAt(name, term, start, offset, count)) return true;
+    }
+    return false;
+  }
+  const whole = name => contains(name);
   return (district, city, stops) => {
     if (!term) return true;
     const { local, english } = routeNames(stops, district, city, translate);
-    const contains = word => word.includes(term);
-    if (local.areas.some(contains) || local.sites.some(contains)) return true;
-    if (translate && (english.areas.some(contains) || english.sites.some(contains))) return true;
+    if (local.areas.some(whole) || local.sites.some(whole)) return true;
+    if (translate && (english.areas.some(whole) || english.sites.some(whole))) return true;
     // Only split after a complete area name. Never combine two unrelated
     // stops, or a district from one route with a stop on a different one.
     const combined = area => {
-      if (!area || !term.startsWith(area)) return false;
-      const site = term.slice(area.length);
-      return local.sites.some(name => name.includes(site)) ||
-        (translate && english.sites.some(name => name.includes(site)));
+      if (!area || area.length >= term.length) return false;
+      if (partial ? !matchesAt(area, term, 0, 0, area.length) : !term.startsWith(area)) return false;
+      const matches = name => contains(name, area.length);
+      return local.sites.some(matches) || (translate && english.sites.some(matches));
     };
     return local.areas.some(combined) || !!translate && english.areas.some(combined);
   };
