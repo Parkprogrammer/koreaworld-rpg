@@ -132,6 +132,7 @@ def main():
                  ['만포 강변마을', 'Manpo Riverside Village', 41.11026011, 126.194708938, 'l'],
                  ['라진 어촌길', 'Rajin Fishing Village Lane', 42.200861441, 130.31426363, 'l'],
                  ['라진 바닷가 부두', 'Rajin Waterfront Landing', 42.199790091, 130.310082746, 'l'],
+                 ['함흥 마전해수욕장', 'Majon Beach, Hamhung', 39.82943368, 127.681368344, 'l'],
                  ['비파 유람선 선착장', 'Bipa Sightseeing Pier', 42.301578082, 130.395047606, 'l'],
                  ['삼지연 청봉거리', 'Chongbong Street, Samjiyon', 41.799578708, 128.320460514, 'l'],
                  ['중평 농장마을', 'Jungphyong Farm Village', 41.564075654, 129.615878443, 'l'],

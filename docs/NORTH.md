@@ -925,6 +925,14 @@ Search **Rajin Waterfront Landing**. Follow the path past two people spreading a
 
 [어선과 부두 사진 / Fishing boat and pier photographs](NORTH_PHOTOS.md#rajin-landing)
 
+### 함흥 마전해수욕장 / Majon Beach, Hamhung
+
+**함흥 마전해수욕장**을 찾으면 모래밭에서 건물의 날개 문양을 올려다본다. 왼편에는 천이 벗겨진 파라솔이, 오른편에는 초록색 주름 지붕을 두른 둥근 식당이 보인다. 모래 위의 발자국을 따라가면 나무 사이로 계단이 나타난다. 돌축대를 지나 열여섯 계단을 오르고 해변을 따라 난 길을 건너면 현관이다. 식당 아래에서는 바깥쪽으로 기운 기둥 사이를 걸을 수 있다.
+
+Search for **Majon Beach, Hamhung**. Stand on the sand with the wing emblem in front of you. The parasol on the left has lost its canopy. The dining room on the right has a folded green roof. Follow the footprints to the stairs between the trees. Climb sixteen steps past the stone bank and cross the shore road to the doors. Walk beneath the circular terrace to see how its columns splay at the ground.
+
+[사진과 추정한 부분 / Photographs and estimates](NORTH_PHOTOS.md#majon-guest-house)
+
 ### 라선 비파 유람선 선착장 / Bipa Sightseeing Pier, Rason
 
 **비파 유람선 선착장**을 검색하면 비파도다리 북쪽에 도착한다. 흰 물범상 옆에서 초록색 판자 길로 들어서자. 오른쪽 파란 난간이 끊긴 자리로 건너가 구명조끼 옆 계단으로 올라가면 바다와 다리가 보인다. 배는 매어 둔 상태로 선실 안에는 들어갈 수 없다.
