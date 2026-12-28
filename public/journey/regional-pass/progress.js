@@ -1,7 +1,7 @@
 import { releasePin, setPin } from '../map-pins.js';
 
 export const reach = 120;
-export function createPass({ saved, save, map, toXZ, toast, english }) {
+export function createPass({ saved, save, map, toXZ, toast, english }, onComplete) {
   // Large catalogues have independent stamp budgets. Preserve legacy route IDs.
   const read = ids => Array.isArray(ids)
     ? ids.filter(id => typeof id === 'string').slice(-500) : [];
@@ -87,6 +87,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
       } else {
         stamp(category,route.id);
       }
+      onComplete?.(category,route.id);
       stop();
       const end = cargo ? (en?'Delivered':'배송 완료') : (en?'Completed':'완주');
       toast?.(end + '  ' + (en?route.en:route.name));

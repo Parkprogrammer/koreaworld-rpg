@@ -10,7 +10,8 @@ const sections = new Map([
 ]);
 
 export async function connect(ctx) {
-  const pass = createPass(ctx);
+  let store;
+  const pass = createPass(ctx,(category,id)=>store?.removeFromPlan(category,id));
   const book = bookmarks(ctx);
   let disposed = false, dialog, pending;
   function dispose() {
@@ -29,7 +30,6 @@ export async function connect(ctx) {
   const {category,id,index} = trip ?? {};
   const current = () => !disposed && ctx.saved.passTrip===trip &&
     trip?.category===category && trip?.id===id && trip?.index===index;
-  let store;
   if (!disposed && ctx.saved.passPlan) {
     const {planStore} = await import('./circuit.js');
     store = planStore(ctx);
@@ -355,11 +355,5 @@ export async function connect(ctx) {
     home();
     d.showModal();
   }
-  function step(x,z) {
-    const current = pass.active;
-    if (!current || !pass.step(x,z)) return false;
-    if (!pass.active) store?.finish(current.category,current.route.id);
-    return true;
-  }
-  return {open,step,dispose,stop:()=>pass.stop(),get active(){return pass.active;}};
+  return {open,step:pass.step,dispose,stop:()=>pass.stop(),get active(){return pass.active;}};
 }
