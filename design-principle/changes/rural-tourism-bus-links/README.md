@@ -1,7 +1,7 @@
 # 관광지와 마을 연계 버스 / Buses to sights and villages
 
-- Before / origin/main `af8d87242dfad3d4bfb6a433d979e01e9d549b39`
-- After / feature `ec21a27471957f2cdb1de1d307cf1b9c61eca267`
+- Before / origin/main `62c029f06b5ea9e318d769aa383e07c07736cef7`
+- After / feature `61b3bff0e50cb779da4c5d1b679a9a3a81d79f5c`
 
 |화면 / View|기기 / Device|변경 전|변경 후|차이 / Diff|
 |---|---|---|---|---|
