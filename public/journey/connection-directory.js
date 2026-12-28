@@ -1,5 +1,5 @@
 import { areas } from './connection-index.js';
-import { categories, tourCategories, connections, filterConnections, hubTypes, nearestArea, serviceDay, targets, version } from './connection-core.js';
+import { categories, tourCategories, tourLabels, connections, filterConnections, hubTypes, nearestArea, serviceDay, targets, acceptsPack } from './connection-core.js';
 import { element, button, select, checkbox, openDirectory, navigation, tr } from './directory-controls.js';
 import { englishSite, provinceLoader } from './heritage-directory-core.js';
 
@@ -57,7 +57,7 @@ function routeCard(item,dialog,options,{pair,routes,reverse},filters,kinds) {
   render(routes);
 }
 
-function renderArea(root,dialog,options,data,pinned,touring) {
+function renderArea(root,dialog,options,data,pinned,touring,menus) {
   const kinds = touring ? tourCategories : categories;
   const form = element('form',root,null,'md-filters');
   form.onsubmit = e=>e.preventDefault();
@@ -68,7 +68,8 @@ function renderArea(root,dialog,options,data,pinned,touring) {
   label(query,hint);
   const hub = select(form,[['',tr('모든 환승 유형')],...Object.entries(hubTypes)
     .filter(([type])=>data.terms.some(t=>t.type===type)).map(([type,name])=>[type,tr(name)])]);
-  const terminal = select(form,[['',tr('모든 환승 지점')]]);
+  const terminal = menus.terminal ??= select(form,[['',tr('모든 환승 지점')]]);
+  if (!terminal.parentNode) form.appendChild(terminal);
   if (pinned) { hub.remove(); terminal.remove(); }
   const category = select(form,[['',tr('모든 목적지')]]);
   const direction = select(form,[[0,tr('환승 지점에서 출발')],[1,tr('환승 지점으로 복귀')]]);
@@ -85,11 +86,20 @@ function renderArea(root,dialog,options,data,pinned,touring) {
   count.setAttribute('aria-live','polite');
   const next = button(nav,tr('다음'),()=>{ page++; draw(); });
   const list = element('div',root);
-  let page, matches, filters;
+  let page, matches, filters, simple, ids;
   function refresh() {
-    filters = {query:query.value,hub:hub.value,terminal:terminal.value,category:category.value,
+    // Terminal indices in each pack can differ even for identical menus.
+    const id = ids[terminal.selectedIndex-1];
+    filters = {query:query.value,hub:hub.value,terminal:id==null ? '' : String(id),category:category.value,
       back:Number(direction.value),day:Number(day.value),both:both.checked,exact:exact.checked};
-    matches = filterConnections(data.pairs,filters);
+    // Without a search or additional filters, count pairs by departure
+    // day only. Group directions and line numbers just for visible cards.
+    simple = !pinned && !filters.query && !filters.hub && !filters.terminal &&
+      !filters.category && !filters.both && (!filters.exact || touring);
+    if (simple) {
+      const runs = leg=>leg.line.days & filters.day;
+      matches = data.pairs.filter(pair=>pair.legs[filters.back].some(runs));
+    } else matches = filterConnections(data.pairs,filters);
     if (pinned) {
       const walk = row=>row.routes[0].first + row.routes[0].last;
       matches.sort((a,b)=>walk(a)-walk(b));
@@ -104,21 +114,30 @@ function renderArea(root,dialog,options,data,pinned,touring) {
     next.disabled = start+PAGE>=matches.length;
     count.textContent = matches.length ? (start+1)+' - '+Math.min(matches.length,start+PAGE)+' / '+matches.length : '0';
     if (!matches.length) element('p',list,tr('조건에 맞는 버스가 없습니다.'));
-    for (const row of matches.slice(start,start+PAGE)) routeCard(element('article',list),dialog,options,row,filters,kinds);
+    const visible = matches.slice(start,start+PAGE);
+    for (const row of simple ? filterConnections(visible,filters) : visible) {
+      routeCard(element('article',list),dialog,options,row,filters,touring ? tourLabels : categories);
+    }
   }
   function reviseHubs() {
-    terminal.replaceChildren();
-    category.replaceChildren();
-    element('option',terminal,tr('모든 환승 지점')).value = '';
-    element('option',category,tr('모든 목적지')).value = '';
+    const names = [];
+    ids = [];
+    const destinations = [new Option(tr('모든 목적지'),'')];
     for (const t of data.terms) if (!hub.value || hub.value===t.type) {
-      element('option',terminal,t.label+' / '+t.county).value = t.id;
+      names.push(t.label+' / '+t.county);
+      ids.push(t.id);
     }
     for (const [type,name] of Object.entries(kinds)) {
       if (data.pairs.some(p=>(!hub.value || hub.value===p.terminal.type) && p.site.type===type)) {
-        element('option',category,tr(name)).value = type;
+        destinations.push(new Option(tr(name),type));
       }
     }
+    if (menus.names?.length!==names.length || names.some((name,i)=>name!==menus.names[i])) {
+      terminal.replaceChildren(new Option(tr('모든 환승 지점'),''), ...names.map((name,i)=>new Option(name,i)));
+      menus.names = names;
+    }
+    terminal.selectedIndex = 0;
+    category.replaceChildren(...destinations);
     refresh();
   }
   hub.onchange = reviseHubs;
@@ -161,7 +180,16 @@ export function openBusDirectory(options,onward) {
   element('small',dialog,tr('정류장 연결은 직선거리 기준 추정입니다. 실제 보행로와 운행 여부는 다를 수 있습니다.'));
   const root = element('div',dialog);
   const credit = element('small',dialog);
-  let request;
+  // Regular and tourism packs often have the same terminal labels in
+  // different orders. Reuse only this province's labels and select,
+  // detaching its event handler before releasing the previous rows.
+  let request, labelArea, english;
+  const menus = {};
+  const hubNames = new Map();
+  function hubLabel(name) {
+    if (!hubNames.has(name)) hubNames.set(name,display(name));
+    return hubNames.get(name);
+  }
   controller.signal.addEventListener('abort',()=>request?.abort(),{once:true});
   function unavailable() {
     root.replaceChildren();
@@ -170,9 +198,19 @@ export function openBusDirectory(options,onward) {
   }
   async function refresh() {
     request?.abort();
+    if (menus.terminal) {
+      menus.terminal.onchange = null;
+      menus.terminal.remove();
+    }
     request = new AbortController();
     const {signal} = request;
     const area = onward?.area ?? province.value;
+    if (area!==labelArea || english!==window.__i18n?.on) {
+      labelArea = area;
+      english = window.__i18n?.on;
+      menus.names = menus.terminal = null;
+      hubNames.clear();
+    }
     root.replaceChildren();
     status.hidden = false;
     status.textContent = tr('버스 노선 불러오는 중');
@@ -195,17 +233,19 @@ export function openBusDirectory(options,onward) {
     const load = provinceLoader(signal,fetch,sources);
     return load(area,data=>{
       if (!dialog.open) return;
-      if (data?.v!==version || (data.tour===1)!==touring) {
+      if (!acceptsPack(data,touring)) {
         window.dispatchEvent(new Event('koop:skew'));
         throw Error('Wrong connection pack');
       }
-      const rows = onward ? onward.resolve(data,area,display) : connections(data,area,options.position,display);
+      const rows = onward ? onward.resolve(data,area,display) : connections(data,area,options.position,display,english ? hubLabel : display);
       if (!rows) {
         status.textContent = tr('이 역에 맞는 버스 자료가 없습니다.');
         button(root,tr('다시 시도'),refresh);
         return;
       }
-      renderArea(root,dialog,options,rows,!!onward,touring);
+      const fragment = document.createDocumentFragment();
+      renderArea(fragment,dialog,options,rows,!!onward,touring,menus);
+      root.replaceChildren(fragment);
       status.hidden = true;
     },unavailable);
   }
