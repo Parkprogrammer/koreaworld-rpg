@@ -45661,23 +45661,23 @@
     {
       "path": "models/heroes/lib-cheongju-municipal.glb",
       "watermarkId": "models/heroes/lib-cheongju-municipal.glb",
-      "sha256": "b22b33d88711e1fedae7e40f445949223d0c899b6758efeafe017cc30c25581d",
-      "bytes": 155132,
+      "sha256": "5509fd57a937d905dfa2d38f3bd9ff08a7320eae3f5273a1cb8776d24eaf65bf",
+      "bytes": 393304,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 436,
-      "matchedBits": 414,
-      "matchRate": 0.949541,
-      "zScore": 18.7734,
-      "tris": 3309,
+      "geomBits": 1145,
+      "matchedBits": 1066,
+      "matchRate": 0.931004,
+      "zScore": 29.1685,
+      "tris": 8529,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
