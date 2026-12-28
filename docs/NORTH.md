@@ -782,11 +782,11 @@ The building module loads with the first KP building job. Ridge and eave heights
 
 ### 외곽선이 없는 마을 / Settlements without outlines
 
-공개 외곽선은 북한 시가지의 절반 가까이를 비워 둔다. WorldCover에서 건물로 덮인 땅 1,383 km² 가운데 43%는 가장 가까운 건물이 60 m 넘게 떨어져 있었다. 이런 곳에 추정한 집 709,487채를 넣었다. 지도가 다 채워진 마을에서 Sentinel-2의 10 m 화소와 지붕 면적의 관계를 배워 빈 마을의 지붕 면적을 구하고, 가까운 길과 비탈 방향에 맞춰 집을 줄지어 놓는다. 크기, 높이, 지붕은 비슷하게 생긴 이웃 마을에서 뽑는다. 도로, 철로, 유적, 지도에 있는 건물, 숲과 물, 가파른 비탈은 피한다.
+공개 외곽선은 북한 시가지의 절반 가까이를 비워 둔다. WorldCover에서 건물로 덮인 땅 1,383 km² 가운데 43%는 가장 가까운 건물이 60 m 넘게 떨어져 있었다. 이런 곳에는 68만 채가량의 집을 추정해 넣었다. 정확한 수는 `node tests/north-settlements.mjs`로 확인할 수 있다. 지도가 다 채워진 마을에서 Sentinel-2의 10 m 화소와 지붕 면적의 관계를 배워 빈 마을의 지붕 면적을 구하고, 가까운 길과 비탈 방향에 맞춰 집을 줄지어 놓는다. 크기, 높이, 지붕은 비슷하게 생긴 이웃 마을에서 뽑는다. 도로, 철로, 유적, 지도에 있는 건물, 숲과 물, 가파른 비탈은 피한다.
 
 추정한 집은 위치부터 추정이다. 어느 한 채도 실제 집의 기록이 아니다. 건물 레코드의 네 번째 바이트가 1이면 이 방식으로 넣은 집이다. 높이는 15.5 m를 넘지 않으며 학교, 상점, 아파트는 만들지 않는다. 폭이 9.5 m 이하인 집은 경사 지붕을 얹은 단층집으로 가정했다. 지도가 다 채워진 구역 85곳을 가리고 시험하면 1 ha당 건물은 실제 15.0채, 추정 11.2채이고 지붕 면적 비율은 실제 .263, 추정 .134다. 지붕 면적은 실제의 절반쯤이라 마을이 실제보다 성기다. 1 ha 단위 상관계수는 .56로 마을에서 높고 큰 도시에서 낮다. 맑은 사진이 없는 1.7%는 비어 있다.
 
-Open outlines leave almost half of the built-up land empty. Of 1,383 km² that WorldCover classes as built, 43% lay more than 60 m from any building. 709,487 estimated houses now stand there. A model learns how 10 m Sentinel-2 pixels relate to roof area in fully mapped settlements and predicts it for the empty ones. Houses are set in rows along the nearest streets and slopes. Sizes, heights and roofs are drawn from mapped places that look alike. Roads, railways, heritage sites, mapped buildings, woods, water and steep slopes stay clear.
+Open outlines leave almost half of the built-up land empty. Of 1,383 km² that WorldCover classes as built, 43% lay more than 60 m from any building. The map fills those gaps with about 680,000 estimated houses. Run `node tests/north-settlements.mjs` for the current count. A model learns how 10 m Sentinel-2 pixels relate to roof area in fully mapped settlements and predicts it for the empty ones. Houses are set in rows along the nearest streets and slopes. Sizes, heights and roofs are drawn from mapped places that look alike. Roads, railways, heritage sites, mapped buildings, woods, water and steep slopes stay clear.
 
 Even the positions are estimates. No single house is a record of a real one. A 1 in the fourth byte of a building record marks them. None is taller than 15.5 m, and schools, shops and apartment blocks are not inferred. Houses up to 9.5 m deep are assumed to have one floor and a pitched roof. With 85 fully mapped cells hidden, mapped land holds 15.0 buildings per hectare against 11.2 estimated, with roof cover of .263 against .134. With about half the real roof area, settlements look sparser than they are. The correlation by hectare is .56, higher in villages and lower in large cities. The 1.7% of built land without a clear image stays empty.
 
@@ -854,6 +854,14 @@ node "$tools/verify.mjs"
 `infill.py`는 배포된 지도 위에 추정한 집을 더하는 마지막 단계다. 앞서 넣은 추정분은 먼저 걷어 내므로 여러 번 실행해도 된다. `atlas.py`를 다시 실행하면 추정한 집이 빠지므로 반드시 뒤이어 실행한다. 작업 폴더의 `tiles/`에는 추정한 집이 없어 `--compare-tiles`는 그 전에만 맞는다. `infill.py --check`는 지도가 있는 구역을 가리고 오차를 잰다.
 
 `infill.py` comes last and adds the estimated houses to the published pages. It strips its own earlier output first, so it can be repeated. Running `atlas.py` drops the houses, so run it again afterwards. The cached `tiles/` lack them, so `--compare-tiles` only matches before this step. `infill.py --check` hides mapped cells and measures the error.
+
+`streets.py`의 첫 철도 좌표는 세계 좌표를 10 cm 단위로 기록한 값이다. 다음 점부터는 직전 점과의 차이만 기록한다. 새로 집을 추정할 때는 철로 양옆 8 m를 비운다. 이미 배포한 지도는 `python scripts/north/rail_clearance.py`로 검사한다. 지상 일반철도에서 선로 중심부터 자갈층 가장자리까지 2.3 m, 거기서 집까지 0.5 m를 확보한다. 외곽선이 있는 건물은 유지한다. 고가 선로와 노면전차는 이 검사에서 제외한다.
+
+기존 추정 주택을 정리하려면 `--out` 뒤에 새 폴더 이름을 지정한다. 새 폴더의 `atlas.bin`과 `p_*.bin`을 한 묶음으로 교체하고 이전 목록에서만 참조한 페이지를 걷어 낸다. 북한의 다른 자산은 그대로 둔다. 이때 철도와 건물이 서로 다른 페이지에 있을 수 있으므로 전체 목록을 쓴다.
+
+In `streets.py` the first rail coordinate is absolute in decimetres. Only later points are relative. New placements allow 8 m on either side. Run `python scripts/north/rail_clearance.py` to check existing pages. The ballast extends 2.3 m either side of a ground railway. The check leaves another 0.5 m to the nearest estimated wall. It preserves mapped outlines and skips elevated tracks and trams.
+
+To clear existing estimates, pass a new directory name after `--out`. Replace `atlas.bin` and its `p_*.bin` pages together and retire pages referenced only by the old index. Keep the other northern assets. The scan uses the complete atlas because tracks and houses can be on different pages.
 
 `atlas.py`와 `models.mjs`는 게임이 직접 읽는 `public/north/`에 결과를 넣는다. 원본과 중간 산출물은 작업 폴더에 남긴다. `coverage.json`은 재생성할 때 수량과 오차를 확인하는 파일이다. 배포에는 지도 목록, 목록에 연결된 타일, 지형, 외곽선, 스카이라인과 모델, 전차 노선과 차량 묶음이 함께 필요하다. `--central`은 기존 캐시 일부를 갱신할 때만 쓴다.
 
@@ -928,6 +936,14 @@ The path towards the sea forks around a rock garden. Both branches pass three di
 Search **Rajin Waterfront Landing**. Follow the path past two people spreading a pale fishing net. Look to the right of the baskets for an open boat with a green net over its hatch. You can walk to the end of the pier. The skiff stays offshore. The system setting for reduced motion stops the roll of the boat.
 
 [어선과 부두 사진 / Fishing boat and pier photographs](NORTH_PHOTOS.md#rajin-landing)
+
+### 함흥 마전해수욕장 / Majon Beach, Hamhung
+
+**함흥 마전해수욕장**을 찾으면 모래밭에서 건물의 날개 문양을 올려다본다. 왼편에는 천이 벗겨진 파라솔이, 오른편에는 초록색 주름 지붕을 두른 둥근 식당이 보인다. 모래 위의 발자국을 따라가면 나무 사이로 계단이 나타난다. 돌축대를 지나 열여섯 계단을 오르고 해변을 따라 난 길을 건너면 현관이다. 식당 아래에서는 바깥쪽으로 기운 기둥 사이를 걸을 수 있다.
+
+Search for **Majon Beach, Hamhung**. Stand on the sand with the wing emblem in front of you. The parasol on the left has lost its canopy. The dining room on the right has a folded green roof. Follow the footprints to the stairs between the trees. Climb sixteen steps past the stone bank and cross the shore road to the doors. Walk beneath the circular terrace to see how its columns splay at the ground.
+
+[사진과 추정한 부분 / Photographs and estimates](NORTH_PHOTOS.md#majon-guest-house)
 
 ### 라선 비파 유람선 선착장 / Bipa Sightseeing Pier, Rason
 
