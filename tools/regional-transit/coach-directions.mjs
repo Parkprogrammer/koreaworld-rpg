@@ -3,6 +3,7 @@
 // No service times or estimates are promoted to scheduled departures.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { stem } from '../../scripts/bus-terminals/upstream.mjs';
 import { coachPoints } from './coach-hubs.mjs';
 
 const load = key => JSON.parse(readFileSync(new URL('../../public/korea/coach-links/' + key + '.json', import.meta.url)));
@@ -36,9 +37,32 @@ export function directions(points, places, boards) {
   return Object.fromEntries(result);
 }
 
+// Municipal maps can use a different public name from the coach register.
+// Column 9 holds documented aliases. Column 6 also includes unrelated
+// boarding points within 300 metres, so it is never used to identify a bay.
+export function terminalAliases(verified, terminals) {
+  const result = { ...verified };
+  for (const [name, rows] of Map.groupBy(terminals, row => row[0])) {
+    if (rows.length !== 1 || Object.hasOwn(verified, name)) continue;
+    const [, x, z, , , , , , , aliases = []] = rows[0];
+    const key = stem(name);
+    if (key.length < 2) continue;
+    const labels = aliases.filter(label => Object.hasOwn(verified, label) && stem(label) === key);
+    if (labels.length !== 1) continue;
+    const bay = verified[labels[0]];
+    if (Math.hypot(x - bay[0], z - bay[1]) <= 90) result[name] = bay;
+  }
+  return result;
+}
+
+const terminals = key => JSON.parse(readFileSync(new URL('../../public/data/bus-terminals/' + key + '.json', import.meta.url)));
+
 export function checkDirections(write = false) {
   const { places, pages } = load('index');
-  const all = directions(coachPoints(), places, pages.flatMap(([, page]) => load(page)));
+  const verified = directions(coachPoints(), places, pages.flatMap(([, page]) => load(page)));
+  const index = terminals('index');
+  if (!index.license.includes('ODbL')) throw Error('Review municipal terminal credits');
+  const all = terminalAliases(verified, index.p.flatMap(([province]) => terminals(province).t));
   // Ship only the kerbs referenced by current municipal packs. Keep the
   // duplicate-name check above independent of which packs are installed.
   const pack = id => JSON.parse(readFileSync(new URL('../../public/data/regional-transit/' + id + '.json', import.meta.url)));

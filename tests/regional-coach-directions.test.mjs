@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkDirections, directions } from '../tools/regional-transit/coach-directions.mjs';
+import { checkDirections, directions, terminalAliases } from '../tools/regional-transit/coach-directions.mjs';
 import { connections, nearbyConnections } from '../public/phone/transit/connections.js';
 
 test('coach directions require a single boarding bay and a confirmed onward run', () => {
@@ -28,4 +28,20 @@ test('Yeongdeok has direct destinations only at its own kerb and keeps its walk 
   assert.equal(hall(0, 'port').detail, '');
   assert.deepEqual(nearbyConnections({ x: 211445, z: 127836 }, [point]), [{ point, meters: 180 }]);
   assert.deepEqual(nearbyConnections({ x: 211446, z: 127836 }, [point]), []);
+});
+
+test('municipal terminal aliases require unambiguous names, towns and nearby boarding points', () => {
+  const bay = [0, 0, '→ 서울남부'];
+  const original = '주문진고속버스종합터미널', name = '주문진 버스 터미널';
+  const verified = { [original]: bay, '주문진공용터미널': [2, 3, '→ 강릉'] };
+  const row = (x, labels, title = name) => [title, x, 0, 0, 0, 0, [original], 0, [], labels];
+  const match = (...rows) => terminalAliases(verified, rows);
+  const exact = row(90, [original]);
+  assert.deepEqual(match(exact)[name], bay);
+  assert.deepEqual(match(row(91, [original])), verified);
+  assert.deepEqual(match(row(0, [])), verified);
+  assert.deepEqual(match(row(0, [original], '강릉터미널')), verified);
+  assert.deepEqual(match(row(0, [original, '주문진공용터미널'])), verified);
+  assert.deepEqual(match(exact, row(10, [original])), verified);
+  assert.deepEqual(match(row(0, [original], '주문진공용터미널')), verified);
 });
