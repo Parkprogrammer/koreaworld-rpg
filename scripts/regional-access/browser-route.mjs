@@ -10,7 +10,11 @@ export async function preview(ui,id=clinic) {
   await btn(tr('마을 우편 배달','Village mail')).tap();
   await search.fill(tr('강릉시','Gangneung'));
   await btn(tr(/^강원 - 강릉시/,/^Gangwon - Gangneung-si/)).tap();
-  await dialog.locator('[data-mail="'+id+'"]').tap();
+  await dialog.locator('[data-mail]').first().waitFor();
+  const route = dialog.locator('[data-mail="' + id + '"]');
+  const next = btn(tr('다음 ›','Next ›'));
+  if (!(await route.count())) await next.tap();
+  await route.tap();
   await access.waitFor();
 }
 
