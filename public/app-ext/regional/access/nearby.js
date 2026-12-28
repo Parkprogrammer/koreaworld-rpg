@@ -1,5 +1,5 @@
 import { loadIndex, lookup } from '../lookup.js';
-import { boxDistance } from '../indexing.js';
+import { boundedDistance } from '../indexing.js';
 import { toRow } from '../place.js';
 import { copyStop, RADII } from './plan.js';
 
@@ -45,7 +45,7 @@ export async function nearbyAt(pos, kind, { signal, labels, assetUrl }, current 
     const index = await loadIndex(signal);
     signal.throwIfAborted();
     if (emptyLanding(index, kind, x, z, outer)) return { rows: [], partial: false, count: 0 };
-    const leaves = index.nearby[kind].filter(box => boxDistance(box, pos) <= outer);
+    const leaves = index.nearby[kind].filter(box => boundedDistance(box, pos, outer) <= outer);
     if (!leaves.length) return { rows: [], partial: false, count: 0 };
     scope = {
       x, z, outer, kind, areas: index.areas,
