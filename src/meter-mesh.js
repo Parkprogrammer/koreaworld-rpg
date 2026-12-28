@@ -40,7 +40,12 @@ export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=1
   }
   if((!compact && n!==idx.length) || n>idx.length || p!==length) throw Error("Misaligned terrain patch");
   if(base.bs) base.bs[3]+=15;
-  return {...base,pos,norm,col,idx:compact ? idx.slice(0,n) : idx};
+  // The upload queue recycles whole buffers only. Shrink our owned allocation
+  // instead of leaving a full-resolution copy behind on every tile in flight.
+  const indices = n === idx.length ? idx : idx.buffer.transfer
+    ? new Uint32Array(idx.buffer.transfer(n * idx.BYTES_PER_ELEMENT))
+    : idx.slice(0,n);
+  return {...base,pos,norm,col,idx:indices};
 }
 
 // Low mobile detail only. Keep the metre samples, normals and collision surface.

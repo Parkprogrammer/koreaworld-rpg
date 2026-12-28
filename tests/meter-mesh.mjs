@@ -19,6 +19,7 @@ assert.equal(full.idx.length, 15000);
 assert.deepEqual(h,before);
 for (const part of ['pos','norm','col']) assert.deepEqual(compact[part],full[part]);
 assert.ok(compact.idx.length < full.idx.length * .3);
+assert.equal(compact.idx.byteLength,compact.idx.buffer.byteLength);
 const edges = new Set(), used = new Set();
 let area = 0;
 function edge(a,b) {
