@@ -59,7 +59,11 @@ export function navigation(dialog, item, row, name, { mark, travel }) {
   const actions = element('div', item, null, 'md-actions');
   for (const [label, go] of [[tr('지도에 표시'), mark], [tr('바로 이동'), travel]]) {
     if (!go) continue;
-    button(actions, label, () => { dialog.close(); go(row.x, row.z, row.name); })
-      .setAttribute('aria-label', label + ' ' + name);
+    button(actions, label, () => {
+      // A direction, line or hub change can retire the button before a queued click.
+      if (!dialog.open || !dialog.contains(actions)) return;
+      dialog.close();
+      go(row.x, row.z, row.name);
+    }).setAttribute('aria-label', label + ' ' + name);
   }
 }
