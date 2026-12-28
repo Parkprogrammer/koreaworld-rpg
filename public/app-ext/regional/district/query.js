@@ -22,6 +22,9 @@ for (const [text, kind] of Object.entries({
   sports: 'sport', civic: 'civic', communitycenter: 'civic',
   슈퍼: 'grocer', 수퍼: 'grocer', 슈퍼마켓: 'grocer', 수퍼마켓: 'grocer', 동네슈퍼: 'grocer',
   grocery: 'grocer', groceryshop: 'grocer', supermarket: 'grocer',
+  민박: 'homestay', 민박집: 'homestay', 농어촌민박: 'homestay', homestay: 'homestay',
+  자동차정비소: 'garage', 정비소: 'garage', 카센터: 'garage', 카센타: 'garage',
+  garage: 'garage', autorepair: 'garage', carrepair: 'garage',
   주유소: 'fuel', 방앗간: 'mill', 안내판: 'board', 농기계임대소: 'machinery',
   gasstation: 'fuel', mill: 'mill', protectedtree: 'tree', villagegate: 'hamlet',
   정류장: 'bus', 버스정류소: 'bus', 철도역: 'rail', 화장실: 'restroom',
@@ -87,6 +90,22 @@ export function serviceAreas(index, query, romanize) {
     const kind = categories.get(words.slice(i).join(''));
     if (!kind || !index.nearby[kind]) continue;
     const choices = resolveArea(index, words.slice(0, i), romanize, kind);
+    if (choices) return choices;
+  }
+}
+
+// A joined spelling can also be the actual name of a place (강진군도서관).
+// Offer an optional district button only after an administrative suffix.
+// Short forms like 군산 and arbitrary name fragments stay name searches.
+export function joinedServices(index, query) {
+  if (!index.districts || !index.areas || !query || query.length > 100) return;
+  const text = query.normalize('NFC').trim();
+  if (!/^[가-힣]+$/.test(text)) return;
+  for (let i = text.length - 1; i >= 2; i--) {
+    if (!'시군구'.includes(text[i - 1])) continue;
+    const kind = categories.get(text.slice(i));
+    if (!kind || !index.nearby[kind]) continue;
+    const choices = resolveArea(index, [text.slice(0, i)], undefined, kind);
     if (choices) return choices;
   }
 }

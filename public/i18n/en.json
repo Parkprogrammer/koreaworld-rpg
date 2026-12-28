@@ -191,6 +191,8 @@
   "다음 정류장을 일정에 추가": "Add next stop to itinerary",
   "게임 노선 자료이며 실시간 운행 정보가 아닙니다.": "Game routes only. No live updates.",
   "* 정류장 순서가 추정된 노선입니다.": "* Estimated stop order.",
+  "민박 간판": "Guesthouse sign",
+  "자동차 정비 간판": "Auto repair sign",
   "동네 슈퍼 간판": "Local grocery signs",
   "현재 위치에서 반경 검색": "Search by radius from here",
   "검색을 시작한 게임 위치에서 직선거리로 찾습니다.": "Distances are measured in a straight line from where you started this search in the game.",

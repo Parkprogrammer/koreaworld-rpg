@@ -14,6 +14,7 @@ import { leisure } from './leisure.mjs';
 import { collectLandmarks } from './shop-landmarks.mjs';
 import { fuelSigns } from './fuel-signs.mjs';
 import { grocers } from './grocers.mjs';
+import { collectTravelSigns, travelSigns } from './travel-signs.mjs';
 import { mills } from './mills.mjs';
 import { regionalSigns } from './signs.mjs';
 import { community } from './community.mjs';
@@ -70,11 +71,13 @@ const groups = new Map();
 const sources = {};
 const seen = new Set();
 const millCandidates = [], fuelCandidates = [], groceryCandidates = [];
-const shops = () => community(collectLandmarks(regionalSigns(), millCandidates, fuelCandidates, groceryCandidates));
+const travel = { homestay: [], garage: [] };
+const shops = () => community(collectLandmarks(collectTravelSigns(regionalSigns(), travel),
+  millCandidates, fuelCandidates, groceryCandidates));
 for (const provider of [nature, culture, schools, shops, transit, portal, attractions, outdoors, stations,
   () => monuments(areas), townServices, () => hamlets(groups), () => mills(millCandidates, groups),
   () => fuelSigns(fuelCandidates, groups), () => leisure(groups, areas), () => venues(groups, areas),
-  () => grocers(groceryCandidates, groups)]) {
+  () => grocers(groceryCandidates, groups), () => travelSigns(travel, groups)]) {
   for await (const { name, x, z, kind, source } of provider()) {
     if (!Number.isFinite(x) || !Number.isFinite(z) || !/^[a-z]+$/.test(kind) ||
         !name || name.length > 100 || /[<>\p{Cc}\p{Cf}]/u.test(name)) throw Error('Invalid ' + kind + ': ' + name);
