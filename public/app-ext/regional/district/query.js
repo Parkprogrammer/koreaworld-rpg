@@ -213,7 +213,15 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
   // shifts across a boundary. Share converted units across prefixes.
   const spell = name => {
     if (!latin) return name;
-    if (!cache.has(name)) cache.set(name, romanize(name).toLowerCase().replaceAll('-', ''));
+    if (!cache.has(name)) {
+      // A supplied dictionary can already use English administrative
+      // units, even with spaces removed. Match the query's unit spelling.
+      let key = romanize(name).toLowerCase().replace(/[ -]/g, '');
+      if (name.endsWith('군') && key.endsWith('county')) key = key.slice(0, -6) + 'gun';
+      if (name.endsWith('시') && key.endsWith('city')) key = key.slice(0, -4) + 'si';
+      if (name.endsWith('구') && key.endsWith('district')) key = key.slice(0, -8) + 'gu';
+      cache.set(name, key);
+    }
     return cache.get(name);
   };
   const choices = new Map();
