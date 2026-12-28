@@ -38,24 +38,29 @@ export function openYard({ place, active, signal, map }) {
   function render(rows) {
     const row = rows.find(([x, z]) => x === place.x && z === place.z);
     const stock = row?.[4];
-    status.textContent = row ? areaName(row[2]) + ' / ' + tr('자료 기준일') + ' ' + row[3]
+    status.textContent = row ? areaName(row[2])
       : tr('이곳과 연결할 수 있는 보유 기록이 없습니다.');
+    if (row) element('small', status, tr('농기계 자료 기준일') + ' ' + row[3]);
     const bar = element('div', body, null, 'md-bar');
     const panel = element('section', body);
-    if (stock) action(bar, tr('보유 대수'), inventory);
-    action(bar, tr('다른 임대소'), () => nearby(0));
-    if (stock) action(bar, tr('농작업 퀴즈'), quiz);
+    const counts = stock && action(bar, tr('보유 대수'), inventory);
+    const others = action(bar, tr('다른 임대소'), () => nearby(0));
+    const game = stock && action(bar, tr('농작업 퀴즈'), quiz);
     element('small', body, tr('전국농기계임대정보표준데이터'));
     element('small', body, tr('게임 속 위치와 장비는 추정입니다. 현재 대여 가능 여부는 알 수 없습니다.'));
     if (stock) inventory();
     else nearby(0);
 
-    function reset() {
+    function reset(selected) {
+      for (const tab of bar.children) {
+        tab.setAttribute('aria-pressed', String(tab === selected));
+        tab.style.backgroundColor = tab === selected ? '#11635f' : '';
+      }
       panel.replaceChildren();
       dialog.scrollTop = 0;
     }
     function inventory() {
-      reset();
+      reset(counts);
       for (const [i, value] of stock.entries()) {
         const line = element('div', panel, null, 'md-bar');
         action(line, tr(names[i]), () => nearby(i));
@@ -67,9 +72,9 @@ export function openYard({ place, active, signal, map }) {
       }
     }
     function nearby(category) {
-      reset();
+      reset(others);
       const field = select(panel, names.map((name, i) => [String(i), tr(name)]));
-      field.className = 'md-search';
+      field.className = 'md-search md-switch';
       field.setAttribute('aria-label', tr('농기계 분류'));
       field.value = String(category);
       const list = element('div', panel);
@@ -98,7 +103,7 @@ export function openYard({ place, active, signal, map }) {
       let score = 0;
       ask(0);
       function ask(i) {
-        reset();
+        reset(game);
         const { question, choices, answer } = questions[i];
         element('small', panel, (i + 1) + ' / ' + questions.length);
         element('p', panel, tr(question));
@@ -106,10 +111,10 @@ export function openYard({ place, active, signal, map }) {
         for (const choice of choices) action(buttons, tr(names[choice]), () => {
           buttons.remove();
           if (choice === answer) score++;
-          const note = element('output', panel);
+          const note = element('output', element('p', panel));
           note.setAttribute('aria-live', 'polite');
-          note.textContent = tr(choice === answer ? '정답이에요' : '정답 확인') + ' / ' +
-            tr(names[answer]) + ' / ' + tr('보유 대수') + ' ' + stock[answer];
+          element('strong', note, choice === answer ? tr('정답이에요') : tr('정답 확인'));
+          element('small', note, tr(names[answer]) + ' / ' + tr('보유 대수') + ' ' + stock[answer]);
           if (i + 1 < questions.length) action(panel, tr('다음 문제'), () => ask(i + 1));
           else {
             element('p', panel, tr('맞힌 문제') + ' ' + score + ' / ' + questions.length);

@@ -34,6 +34,9 @@ for (const group of towns) {
         locate(a.x, a.z) !== name || locate(p.x, p.z) !== name) continue;
     if (used.has(a)) throw Error('Two yards refer to one office');
     used.add(a);
+    // The terrain hides Okcheon yard's sign. Recheck with tests/lib/yard-terrain.mjs
+    // if the layout or height samples change. Do not recommend an invisible sign.
+    if (p.x === -30606 && p.z === 328082 && name === '전남|해남군|옥천면') continue;
     rows.push([p.x, p.z, name, a.stamp, a.counts]);
   }
 }

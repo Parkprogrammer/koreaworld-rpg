@@ -12,9 +12,10 @@ import { interruptVisitors } from '../public/lib/visitor.js';
 execFileSync(process.execPath, ['scripts/regional-services/yard-pages.mjs', '--check']);
 const raw = readFileSync('public/data/country/yard-records.json');
 const records = validate(JSON.parse(raw));
-assert.equal(records.length, 211);
+assert.equal(records.length, 210);
+assert(!records.some(([x,z]) => x === -30606 && z === 328082));
 assert(gzipSync(raw).length < 10000);
-assert.equal(records.filter(row => row[2].split('|')[1].endsWith('군')).length, 136);
+assert.equal(records.filter(row => row[2].split('|')[1].endsWith('군')).length, 135);
 assert.equal(records.filter(row => row[4].some(v => typeof v === 'string')).length, 9);
 assert.equal(listed('0+0'), false);
 assert.equal(listed('0+2'), true);
@@ -95,4 +96,4 @@ for (let i=0; i<16; i++) {
 }
 assert.equal(providers.length, 1);
 delete globalThis.__game;
-console.log('Verified 211 matches, 8 categories, quiz answers, closest pins and sign lifecycle');
+console.log('Verified 210 matches, 8 categories, quiz answers, closest pins and sign lifecycle');

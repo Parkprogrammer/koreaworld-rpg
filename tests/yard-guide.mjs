@@ -56,6 +56,8 @@ try {
     await dialog.waitFor({ state:'hidden' });
     await open.tap();
     await click('다시 시도','Retry');
+    const status = await page.locator('#yard-guide [role=status]').innerText();
+    assert(status.includes(english ? 'Reported' : '농기계 자료 기준일'));
     await click('농작업 퀴즈','Farm quiz');
     const answers = page.locator('section .md-filters button');
     await answers.nth(1).tap();
