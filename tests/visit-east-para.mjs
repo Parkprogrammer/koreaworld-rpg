@@ -1,6 +1,9 @@
 // Paragliding from Yangbangsan in Danyang: when it flies, how a wing glides, turns, climbs on a slope and lands, and the module itself in a world without a page.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { decodeTerrainOverview } from '../src/chunk-format.js';
+import { decodeDemPatches, patchHeight } from '../src/dem-patches.js';
+import { sampleTri } from '../src/streamer.js';
 import { visit } from './helpers/east-world.mjs';
 import { EAST } from '../public/visit/east/list.js';
 import { PLACES } from '../public/visit/places.js';
@@ -60,3 +63,39 @@ console.log('visit-east-para ok:', tri, 'triangles');
   assert.ok(v.offers().some(o => o.icon === '🎫' && o.label.includes('80,000'))); v.offers().find(o => o.icon === '🪂').run?.(); await v.P.pay(); assert.equal(v.won, 1e6 - 80000);
   v.set(2026, 12, 27, 18).run(1); v.P.takeOff(); assert.equal(v.P.flight, null, 'closed after 17:30 in winter'); assert.ok(/10:00~17:30/.test(v.said.at(-1)), v.said.at(-1)); v.go(x + 9000, z).run(1); v.P.dispose(); }
 console.log('visit-east-para second launch ok');
+
+// A fresh offline visit can see the national overview before the local elevation tile arrives.
+// Exercise the actual board, launch and neutral controls on both surfaces.
+const data = name => Uint8Array.from(fs.readFileSync(new URL(`../public/data/${name}.bin`, import.meta.url))).buffer;
+const grid = decodeTerrainOverview(data('korea-overview')), hills = decodeDemPatches(data('yangbangsan'));
+const broad = (x, z) => sampleTri(grid.heights, grid.nx, grid.nz, grid.x0, grid.z0, grid.cell, x, z);
+const local = (x, z) => patchHeight(hills, x, z)[0]; // first minute stays inside the full-weight part of the crop
+for (const [id, start, next] of [['para', broad], ['para', local], ['para', broad, local], ['para', local, broad], ['para-okmasan', broad]]) {
+  const [, la, lo, , open] = EAST.find(e => e[0] === id), site = await visit(id, open, la, lo, {});
+  site.K.ground = site.G.heightAt = start;
+  const [x, z] = site.K.xz(la, lo); site.go(x, z).set(2026, 10, 10, 13).run(4);
+  const terrain = next || start;
+  if (next) {
+    const first = { ...site.P.spot.board };
+    site.pos.set(first.x, next(first.x, first.z), first.z);
+    site.K.ground = site.G.heightAt = next; site.run(3);
+    const { board, sock } = site.P.spot, mesh = site.mesh();
+    if (next === local) assert.deepEqual([board.x, board.z], [first.x, first.z], 'a usable launch stays in reach');
+    for (const [i, p] of [board, sock].entries()) {
+      const y = mesh.position.y + mesh.skeleton.boneMatrices[i * 16 + 13];
+      assert.ok(Math.abs(y - terrain(p.x, p.z)) < .01, 'the board and windsock settle onto the new terrain');
+    }
+  }
+  const { board, go } = site.P.spot, offset = Math.hypot(go.x - x, go.z - z);
+  if (id === 'para-okmasan') assert.ok(Math.abs(offset - 220) < .01, 'Okmasan keeps its earlier launch');
+  site.pos.set(board.x, terrain(board.x, board.z), board.z); await site.P.pay();
+  site.pos.set(go.x, terrain(go.x, go.z), go.z); site.P.takeOff();
+  const f = site.P.flight; assert.ok(f);
+  if (id === 'para') {
+    const drop = terrain(go.x, go.z) - terrain(go.x + Math.sin(f.yaw) * 40, go.z + Math.cos(f.yaw) * 40);
+    assert.ok(drop > 40 * R.WING.sinkTrim / (R.WING.trim - R.WIND), `Yangbangsan ${terrain.name}: ${drop} m drop`);
+  }
+  for (let i = 0; i < 1200 && site.G.st.seat; i++) { site.G.st.seat(.05); site.run(.05); }
+  assert.ok(!f.landed && f.agl > 10 && f.far > 380, `${id} ${terrain.name}: ${f.t}s, ${f.agl}m above ground`);
+  site.P.dispose(); assert.equal(site.G.st.seat, null);
+}
