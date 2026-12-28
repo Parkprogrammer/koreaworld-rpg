@@ -41,6 +41,12 @@ function files(dir, extensions) {
 // is world.js: its monolithic source is generated into data/, outside public/.
 // 빌드 단계 소비자: 이 데이터는 런타임이 받지 않고 빌드 스크립트가 읽어 chunks/bake.json 행으로 구움(따릉이 대여소,공원,한강공원)
 const buildConsumers = {
+  'regional-pass/atlas.json': ['public/journey/regional-pass/atlas-index.js'],
+  'regional-pass/port-yeosu.json': ['public/journey/regional-pass/port-extra.js'],
+  'regional-pass/transit-bus.json': ['public/journey/regional-pass/transit-extra.js'],
+  'regional-pass/market-circuits.json': ['public/journey/regional-pass/market-extra.js'],
+  'regional-pass/heritage-tourism.json': ['public/journey/regional-pass/heritage-extra.js'],
+  'regional-pass/heritage-trails.json': ['public/journey/regional-pass/heritage-extra.js'],
   // Survey layers outside Seoul (data/ngii/README.md). Each index is found from the module that reads the packs.
   'safety-zones/index.json': ['public/structs/safety-zones/page.js'],
   'road-marks/index.json': ['public/traffic-ext/road-marks/source.js'],
