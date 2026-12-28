@@ -140,15 +140,60 @@ export function departures(d) {
 }
 /** 요일(0 일 .. 6 토, 휴일은 0)에 맞는 하루 */
 export const dayOf = (r, wd) => (wd === 0 ? r.sun || r.sat || r.wd : wd === 6 ? r.sat || r.wd : r.wd);
+// The same stop table serves many routes. Test the packed coordinates
+// before decoding, using exactly the planner's strict bounds in metres.
+function inReach(points, start, stops, { x, z, reach }) {
+  for (let i = start; i < points.length; i++) {
+    const s = stops[points[i]];
+    if (Math.abs(s[0] / 10 - x) < reach && Math.abs(s[1] / 10 - z) < reach) return true;
+  }
+  return false;
+}
+
+// Select ids first, then join all their fragments in original tile order.
+// Distant fragments still determine stop neighbours, termini and ride progress.
+// The rider always needs their full route, even between widely spaced stops.
+function localIds(tiles, area) {
+  const ids = new Set();
+  if (area.ride) ids.add(area.ride);
+  if (area.reach > 0) for (const t of tiles) for (const row of t.r) {
+    if (ids.has(row[0])) continue;
+    for (const part of row[10]) if (inReach(part, 2, t.s, area)) {
+      ids.add(row[0]);
+      break;
+    }
+  }
+  return ids;
+}
+
+function coachIds(tiles, area) {
+  const ids = new Set();
+  if (area.ride?.startsWith('coach:')) ids.add(Number(area.ride.slice(6)));
+  if (area.reach > 0) for (const t of tiles) for (const [points, on] of t.w) {
+    if (!inReach(points, 0, t.s, area)) continue;
+    for (let k = 0; k < on.length; k += 3) ids.add(on[k]);
+  }
+  return ids;
+}
+
 /** 타일들 → Map(노선 id → { id, no, kind, from, to, turn, est, wd, sat, sun, stops: [{ i, d, x, z, tx, tz, name }] 차례대로 }) */
-export function joinTiles(tiles) {
+export function joinTiles(tiles, area) {
+  const ids = area && localIds(tiles, area);
   const R = new Map();
-  for (const t of tiles) for (const [id, no, kind, from, to, turn, est, wd, sat, sun, parts] of t.r) {
+  for (const t of tiles) for (const row of t.r) {
+    if (ids && !ids.has(row[0])) continue;
+    const [id, no, kind, from, to, turn, est, wd, sat, sun, parts] = row;
     let r = R.get(id);
     if (!r) R.set(id, r = { id, no, kind: KINDS[kind], from, to, turn, est, wd, sat, sun, stops: [] });
-    for (const [i0, d0, ...S] of parts) {
+    for (const part of parts) {
+      const [i0, d0] = part;
       let d = d0 * 10, p = null;
-      S.forEach((k, j) => { const s = t.s[k], q = { i: i0 + j, d, x: s[0] / 10, z: s[1] / 10, tx: s[2] / 1000, tz: s[3] / 1000, name: s[4] }; if (p) q.d = d += Math.hypot(q.x - p.x, q.z - p.z) * 1.25; r.stops.push(p = q); });
+      for (let j = 2; j < part.length; j++) {
+        const s = t.s[part[j]];
+        const q = { i: i0 + (j - 2), d, x: s[0] / 10, z: s[1] / 10, tx: s[2] / 1000, tz: s[3] / 1000, name: s[4] };
+        if (p) q.d = d += Math.hypot(q.x - p.x, q.z - p.z) * 1.25;
+        r.stops.push(p = q);
+      }
     }
   }
   for (const r of R.values()) r.stops.sort((a, b) => a.i - b.i);
@@ -166,9 +211,11 @@ export const COACH = new Set(['highway', 'intercity', 'airport']);
 /** 행선지 이름에서 터미널이라는 말을 뗀다: 강릉고속버스터미널 → 강릉 */
 export const shortStop = s => s.replace(/(?:고속|시외|종합|공용|공영|여객|합동|버스|자동차)+(?:터미널|정류장|정류소)$/, '').trim() || s;
 /** 타일들 → joinTiles와 같은 Map. 지나는 점은 via: 1 */
-export function joinCoach(ix, tiles) {
+export function joinCoach(ix, tiles, area) {
+  const ids = area && coachIds(tiles, area);
   const R = new Map();
   for (const t of tiles) for (const [P, on] of t.w) for (let k = 0; k < on.length; k += 3) {
+    if (ids && !ids.has(on[k])) continue;
     const [no, kind, S, est, wd, km] = ix.r[on[k] >> 1], back = on[k] & 1, id = 'coach:' + on[k];
     let r = R.get(id);
     if (!r) { const L = back ? [...S].reverse() : S, to = ix.s[L.at(-1)][0]; R.set(id, r = { id, no: no || shortStop(to) + ' 방면', kind: KINDS[kind], from: ix.s[L[0]][0], to, turn: 0, est, wd, sat: 0, sun: 0, km, calls: L, coach: 1, stops: [] }); }

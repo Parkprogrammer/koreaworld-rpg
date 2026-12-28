@@ -311,6 +311,14 @@ A [close view](https://commons.wikimedia.org/?curid=21028286) shows black panels
 
 The [garden photograph](https://commons.wikimedia.org/?curid=141045054) shows small white globes. There are 36 mapped positions by the beds and pools in the [north](https://commons.wikimedia.org/?curid=141036151) and [south](https://commons.wikimedia.org/?curid=141036149). OpenStreetMap nodes 11310710124 to 11310710127 mark the four [quay lamps](https://www.openstreetmap.org/node/11310710127). The branches and globe counts are estimated from the river view.
 
+<a id="kaesong-hotel-plan"></a>
+
+### 개성민속려관 입구 / The entrance to the Kaesong Folk Hotel
+
+[려관](https://www.openstreetmap.org/node/2249846066)과 [다리](https://www.openstreetmap.org/way/1110058840) 위치는 OpenStreetMap에서 확인했다. [입구 안내도](https://www.north-korea-travel.com/kaesong-folk-hotel.html)의 세로 글씨, ‘알아보기’의 항목과 물가에 세워 둔 검은 차를 살렸다. [돌길](https://commons.wikimedia.org/wiki/File:Kaesong_Folk_Hotel_%286075554572%29.jpg), [한옥 처마](https://commons.wikimedia.org/wiki/File:1557_-_Nordkorea_2015_-_K%C3%A4song_-_Traditionshotel_%2822361554733%29.jpg), [다리 난간](https://commons.wikimedia.org/wiki/File:1580_-_Nordkorea_2015_-_K%C3%A4song_-_Traditionshotel_%2822794224550%29.jpg) 사진을 보고 오천을 따라 펼쳐지는 풍경을 새로 그렸다. 안내도는 옛 사진 속 풍경이다. 그림 속 호동의 모양과 간격, 안내판의 기와와 목재 이음새는 추정했다.
+
+OpenStreetMap locates the [inn](https://www.openstreetmap.org/node/2249846066) and [a bridge](https://www.openstreetmap.org/way/1110058840). The [illustrated guide](https://www.north-korea-travel.com/kaesong-folk-hotel.html) shows vertical lettering, a key and a black car by the water. Photographs of the [paved walk](https://commons.wikimedia.org/wiki/File:Kaesong_Folk_Hotel_%286075554572%29.jpg), [tiled roofs](https://commons.wikimedia.org/wiki/File:1557_-_Nordkorea_2015_-_K%C3%A4song_-_Traditionshotel_%2822361554733%29.jpg) and [bridge railing](https://commons.wikimedia.org/wiki/File:1580_-_Nordkorea_2015_-_K%C3%A4song_-_Traditionshotel_%2822794224550%29.jpg) informed a new drawing of the Ochon. The illustration depicts the inn in older photographs. Building shapes and spacing in the picture, tiles on the sign and timber joints are approximate.
+
 <a id="koryo-map"></a>
 ### 고려박물관 입구 안내도 / Koryo Museum entrance map
 
