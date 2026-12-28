@@ -1,21 +1,21 @@
+import { releasePin, setPin } from '../map-pins.js';
+
 export const reach = 120;
 export function createPass({ saved, save, map, toXZ, toast, english }) {
   const done = new Set(Array.isArray(saved.passStamps)
     ? saved.passStamps.filter(id => typeof id === 'string').slice(-500) : []);
-  let active = null, marker = null, previous = null;
+  let active = null, savedPin = null;
   const label = stop => stop[english() ? 1 : 0];
   function release() {
-    const m = map();
-    if (marker && m?.dest === marker) m.dest = previous;
-    previous = marker = null;
+    releasePin(savedPin);
+    savedPin = null;
   }
   function point(force = false) {
     if (!active) return;
     const m = map();
-    if (!m || (!force && m.dest !== marker && (marker || m.dest))) return;
-    if (!marker || m.dest !== marker) previous = m.dest || null;
+    if (!m) return;
     const { x, z, stop } = active;
-    marker = m.dest = { x, z, label:label(stop) };
+    savedPin = setPin(m, savedPin, { x, z, label:label(stop) }, force);
   }
   function target(category, route, index) {
     const stop = route.stops[index];
@@ -69,10 +69,8 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
     if (!m || !Number.isFinite(lat) || !Number.isFinite(lon)) return false;
     const [x,z] = toXZ(lat,lon);
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
-    if (active) {
-      if (!marker || m.dest!==marker) previous = m.dest || null;
-      marker = m.dest = {x,z,label};
-    } else m.dest = {x,z,label};
+    if (active) savedPin = setPin(m, savedPin, {x,z,label});
+    else m.dest = {x,z,label};
     return true;
   }
   return { start, stop, step, point, detour, done, get active(){ return active; } };

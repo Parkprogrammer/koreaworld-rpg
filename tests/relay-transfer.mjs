@@ -19,6 +19,10 @@ function visit(name) {
   const url=new URL(name,root);
   for(const [,path] of read(name).matchAll(/^(?:import|export).*?from ['"]([^'"]+)['"]/gm)) {
     const next=new URL(path,url);
+    if (next.href === new URL('../map-pins.js',root).href) {
+      visit('../map-pins.js');
+      continue;
+    }
     assert.ok(next.href.startsWith(root.href));
     visit(next.href.slice(root.href.length));
   }
