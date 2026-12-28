@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { decode, distance } from '../public/journey/trails/line.js';
-import { begin, step, heading, record } from '../public/journey/trails/walk.js';
+import { begin, step, heading, nextTurn, record } from '../public/journey/trails/walk.js';
 import { readJournal, saveLeg, finished } from '../public/journey/trails/journal.js';
 import { activeTrip, startTrip } from '../public/journey/trails/session.js';
 import { mount } from '../public/journey/trails/index.js';
@@ -29,6 +29,11 @@ for (const row of rows) {
   if (row.part > 1) {
     const previous = rows.find(r => r.key === row.key.replace(/-\d+$/, '-' + (row.part - 1)));
     assert.ok(distance(load(previous).points.at(-1), row) < 1.5);
+  }
+  // Every stage, including the last metres and fractional positions.
+  for (let at = 0; at < length; at += 97.25) {
+    const preview = heading(line, at).turn;
+    assert.deepEqual(nextTurn(line, at, 35), preview && preview.in <= 35 ? preview : null);
   }
   if (!full && groups.has(row.group)) continue;
   groups.add(row.group);
