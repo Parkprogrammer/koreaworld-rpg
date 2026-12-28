@@ -118,6 +118,7 @@ for (const f of ['src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/whee
 // 4. 공개 모듈은 서로만 가져옴
 for (const f of walk('public/app-ext')) {
   const imps = [...rd(f).matchAll(/^import .* from '([^']+)';$/gm)].map(m => m[1]);
+  const staticCount = imps.length;
   // Public JS is loaded as-is. The browser has no import map for npm
   // packages, even inside a function that boots only near a campus.
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
@@ -340,9 +341,19 @@ for (const f of walk('public/app-ext')) {
       'access/view.js': ['./plan.js', './nearby.js'],
       'district/query.js': ['../indexing.js', '../lookup.js', '../place.js', './directory.js'],
       'district/directory.js': ['../lookup.js', '../indexing.js'],
-      'district/guide.js': ['../place.js', './directory.js'],
+      'district/guide.js': ['../place.js', './directory.js', './rural-guide.js'],
+      'district/rural-guide.js': ['../../../lib/kr-holidays.js', '../lookup.js', './rural-index.js', './rural-service.js', './rural-view.js'],
+      'district/rural-index.js': [],
+      'district/rural-service.js': [],
+      'district/rural-view.js': ['./rural-index.js', './rural-service.js'],
     };
-    assert.deepEqual(imps, edges[f.slice('public/app-ext/regional/'.length)], f);
+    const module = f.slice('public/app-ext/regional/'.length);
+    assert.deepEqual(imps, edges[module], f);
+    // Keep the timetable and its data index out of ordinary district searches.
+    if (module === 'district/guide.js' || module.startsWith('district/rural-')) {
+      const lazy = imps.slice(staticCount);
+      assert.deepEqual(lazy, module === 'district/guide.js' ? ['./rural-guide.js'] : [], f);
+    }
     for (const spec of imps) assert.ok(fs.existsSync(new URL(spec, new URL('../' + f, import.meta.url))));
   } else if (f === 'public/app-ext/search-civic.js') {
     // The on-demand adapter shares the existing coverage and tile cache.
