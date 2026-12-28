@@ -33,6 +33,7 @@ import { createScenery as fishing } from '../public/app-ext/north-rajin-landing.
 import { createScenery as posang } from '../public/app-ext/north-posang.js';
 import { createScenery as manpo } from '../public/app-ext/north-manpo.js';
 import { createScenery as haean } from '../public/app-ext/north-haean.js';
+import { createScenery as readingWalk } from '../public/app-ext/north-reading-walk.js';
 import { createScenery as pavilion } from '../public/app-ext/north-taebong.js';
 import { posangField, manpoHomes, taebong, haeanGate, rajinLanding, shoreYards, bipaPier, ryonphoGardens, chongbongWalk, jungphyongGreen, chimchon, stockyard, kitchenGardens, kosan, migok, chongjinBeach, chongjinLake, kioskSites, posterSites, cycleLots, postBoxes, museumPlan } from '../public/app-ext/north-world.js';
 import { createScenery } from '../public/app-ext/north-kiosks.js';
@@ -40,9 +41,9 @@ import { createScenery } from '../public/app-ext/north-kiosks.js';
 const read=path=>readFileSync(new URL('../public/'+path,import.meta.url));
 const manifest=JSON.parse(read('chunks/manifest.json'));
 const savedFetch=globalThis.fetch,savedDoc=globalThis.document;
-function measure(scene,painted=true){
+function measure(scene,painted=true,park=false){
   let tris=0,bytes=0,released=0;
-  const material=scene.children[0].material;
+  const material=scene.isMesh?scene.material:scene.children[0].material;
   if(painted){
     const {width,height}=material.map.image;
     bytes+=Math.ceil(width*height*4*4/3);
@@ -61,7 +62,14 @@ function measure(scene,painted=true){
     tris+=geo.index.count/3*(mesh.isInstancedMesh?mesh.count:1);
     for(const buf of [geo.index,...Object.values(geo.attributes)])bytes+=buf.array.byteLength;
     const {position,normal,uv,color}=geo.attributes;
-    for(const a of [normal,uv,color]){
+    if(park){
+      assert.equal(material.flatShading,true);
+      assert.equal(normal,undefined);
+      assert.ok(position.normalized&&position.array instanceof Int16Array);
+      assert.ok(color.array instanceof Uint8Array&&uv.array instanceof Uint16Array);
+      assert.ok(mesh.scale.toArray().every(v=>Number.isFinite(v)&&v>=1));
+    }
+    for(const a of park?[uv,color]:[normal,uv,color]){
       assert.equal(a.count,position.count);
       assert.ok(a.normalized);
     }
@@ -72,7 +80,8 @@ function measure(scene,painted=true){
       a.fromBufferAttribute(position,j);
       b.fromBufferAttribute(position,geo.index.getX(i+1)).sub(a);
       d.fromBufferAttribute(position,geo.index.getX(i+2)).sub(a);
-      assert.ok(b.cross(d).normalize().dot(a.fromBufferAttribute(normal,j))>.98);
+      if(park)assert.ok(b.cross(d).lengthSq()>0);
+      else assert.ok(b.cross(d).normalize().dot(a.fromBufferAttribute(normal,j))>.98);
     }
   });
   return {tris,bytes,getReleased:()=>released};
@@ -132,6 +141,77 @@ try{
   };
   globalThis.document={createElement(){return {getContext(){return context;}};}};
   const scene=new T.Scene(),base=collider.extra.length;
+  // Books and seats stay clear of the walking line through Taebong.
+  {
+    const make=(terrain=world.north.terrain)=>readingWalk({T,scene,collider,sites:[taebong],terrain});
+    const display=make();
+    await display.ready;
+    const {tris,bytes,getReleased}=measure(scene,true,true);
+    assert.equal(scene.children.length,1);
+    assert.equal(collider.extra.length-base,13);
+    assert.ok(tris<=20000&&bytes<=2000000);
+    const item=scene.children[0],g=item.geometry;
+    assert.ok(item.material.alphaTest>0);
+    const rgb=g.attributes.color.array,first=rgb.slice();
+    display.watch((now,lat,y)=>{
+      assert.equal(lat,38.0423);
+      assert.equal(y,taebong.y);
+      return {k:'autumn'};
+    });
+    assert.notDeepEqual(rgb,first);
+    display.watch(()=>({k:'bare'}));
+    const cut=g.drawRange.count;
+    assert.ok(cut>0&&cut<g.index.count);
+    assert.deepEqual(rgb.subarray(0,3*g.index.array[cut]),first.subarray(0,3*g.index.array[cut]));
+    display.watch(()=>({k:'summer'}));
+    assert.deepEqual(rgb,first);
+    assert.equal(g.drawRange.count,g.index.count);
+    const {x,z,angle}=taebong,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const pt=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const near=trees.filter(([u,v])=>Math.hypot(u-x,v-z)<56);
+    const hall=pavilion({T,scene,collider,sites:[taebong]});
+    await hall.ready;
+    assert.equal(scene.children.length,2);
+    const other=measure(scene.children[1],true,true);
+    const combined=bytes+other.bytes;
+    assert.ok(combined<=2000000,'Park and reading walk '+combined);
+    let steps=0;
+    function walk(u,v,w,d){
+      const n=Math.ceil(Math.hypot(w-u,d-v)/.134);
+      let last;
+      for(let j=0;j<=n;j++){
+        const [x,z]=pt(u+(w-u)*j/n,v+(d-v)*j/n);
+        const y=hall.surface.floor(x,z)??surfaceAt(x,z);
+        if(j>0)assert.ok(Math.abs(y-last)<.157);
+        assert.ok(!collider.push({x,z},.38,y+.57));
+        assert.notEqual(coverAt(x,z),3);
+        assert.ok(near.every(([p,q])=>Math.hypot(p-x,q-z)>.86));
+        last=y;steps++;
+      }
+    }
+    for(const k of [-1,1]){
+      for(const i of [-1.13,-.36,0,.36,1.13])walk(i,k*32,i,k*3.165);
+      walk(k*3.1,-11.7,k*3.1,2.665);
+    }
+    for(const i of [-.47,0,.47]){
+      walk(.15,9.183+i,2.589,9.183+i);
+      walk(-2.193,12.872+i,2.34,12.872+i);
+    }
+    for(const [u,v]of [[3.61,9.183],[-3.08,12.872],[4.191,9.171],[-4.56,8.49]]){
+      const [x,z]=pt(u,v);
+      assert.ok(collider.push({x,z},.38,surfaceAt(x,z)+.55));
+    }
+    hall.dispose();
+    assert.equal(other.getReleased(),3);
+    display.dispose();display.dispose();
+    assert.equal(getReleased(),3);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    const late=make();late.dispose();await late.ready;
+    assert.equal(collider.extra.length,base);
+    assert.equal(scene.children.length,0);
+    console.log('[PASS] Haeju book rack,',steps,'steps,',tris,'triangles,',bytes,'bytes');
+  }
   // The park outline w1024098223 crossed six inferred houses. Walk
   // from the path towards Puyong to the stele and along both side bays.
   {
@@ -145,7 +225,7 @@ try{
     const {x,z,y,angle}=taebong,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     const pt=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
     const near=trees.filter(([u,v])=>Math.hypot(u-x,v-z)<64);
-    const {tris,bytes,getReleased}=measure(scene);
+    const {tris,bytes,getReleased}=measure(scene,true,true);
     assert.equal(scene.children.length,1);
     assert.equal(collider.extra.length-base,13);
     assert.ok(tris<=20000&&bytes<=2000000);

@@ -2,6 +2,7 @@
 // 2.96 metre stele come from the Academy of Korean Studies. The fine
 // carving, eaves, ink and weathering are estimates from two views.
 import { footprint, workshop } from './north-display-kit.js';
+import {parkMesh} from './north-park-kit.js';
 
 const {PI,abs,round,min,max,sin,cos,hypot,floor}=Math;
 const white=0xffffff,milk=0xe7e6db,cream=0xd8c8a8,base=0x9c9787;
@@ -9,16 +10,17 @@ const ox=0x913e2a,red=0x793127,plum=0x522c25,deep=0x3f342d;
 const pine=0x53695a,teal=0x49645c,leaf=0x70765a,dye=0x2c4742;
 const lead=0x535353,slate=0x393c3c,clay=0x646362,ash=0x88887f;
 const sides=[-1,1],columns=[-4.575,-1.593,1.593,4.575],bay=2.095;
-const tiles=[5,5,170,74],beam=[185,5,190,50],tablet=[385,5,120,53];
-const ends=[185,64,117,34],flower=[312,64,61,62],lotus=[385,66,52,51],mark=[448,65,55,57];
-const paving=[5,86,166,58],granite=[185,105,112,92],letters=[307,135,70,115];
-const board=[387,131,119,118],timber=[5,153,166,42],rafter=[5,204,166,45],scales=[185,207,112,42];
+const height=190;
+const tiles=[5,5,170,53],beam=[185,5,190,37],tablet=[385,5,120,53];
+const ends=[185,50,117,29],flower=[312,50,61,53],lotus=[385,66,52,51],mark=[448,65,55,57];
+const paving=[5,66,166,40],granite=[185,87,112,59],letters=[307,111,70,73];
+const board=[387,129,119,55],timber=[5,114,166,30],rafter=[5,152,166,32],scales=[185,154,112,30];
 
 // All patterns, including the painted beam ends, tile rolls and
 // inscription marks, are drawn on one sheet. Leave a bleed at each edge.
 function sheet(T){
-  const data=new Uint8Array(512*256*4).fill(255);
-  const at=(x,y)=>(255-y)*2048+x*4;
+  const data=new Uint8Array(512*height*4).fill(255);
+  const at=(x,y)=>(height-1-y)*2048+x*4;
   const seam=t=>abs(t-round(t));
   function fill([x,y,w,h],sample){
     for(let i=-3;i<w+3;i++)for(let j=-3;j<h+3;j++){
@@ -115,7 +117,7 @@ function sheet(T){
     return wash(ink?(v<.354?[149,65,45]:[74,105,125]):[205,206,194],g*.383);
   });
   signs(data,at);
-  const map=new T.DataTexture(data,512,256);
+  const map=new T.DataTexture(data,512,height);
   map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;
   map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;
   map.magFilter=T.LinearFilter;
@@ -159,7 +161,7 @@ function signs(data,at){
   for(let j=0;j<3;j++){
     stroke(hand[j],469-j*38,11,31,39,1.41,ink);
     stroke(name[j],462,68+j*16,24,12,.96,cinnabar);
-    stroke(name[j],421+j*18,141,14,13,1,blue);
+    stroke(name[j],421+j*18,132,14,13,1,blue);
   }
 }
 
@@ -507,14 +509,15 @@ export function createScenery({T,scene,sites:[site],collider}){
     bounds.push(footprint({x:x+u*c-v*s,z:z+u*s+v*c,y,angle},w/2,-d/2,d/2,h));
   }
   function* build(){
-    const kit=workshop(T,256,[381,241,0,0]);
+    const kit=workshop(T,height,[381,181,0,0]);
     kit.place(0,0,0,angle);
     court(kit,block);yield;
     frame(kit);yield;
     monument(kit,block);yield;
     yield* roof(kit);
-    const mat=new T.MeshLambertMaterial({vertexColors:true,map:sheet(T),side:T.DoubleSide,alphaTest:.394});
-    mesh=new T.Mesh(kit.finish(),mat);
+    const model=yield* parkMesh(T,kit.finish());
+    mesh=model.mesh;
+    mesh.material.map=sheet(T);mesh.material.alphaTest=.394;
     mesh.name='KP Taebong Pavilion';
     mesh.position.set(x,y,z);
     mesh.castShadow=true;mesh.receiveShadow=true;mesh.updateMatrix();mesh.matrixAutoUpdate=false;

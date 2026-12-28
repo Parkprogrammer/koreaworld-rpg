@@ -189,7 +189,12 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
-  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows|gyenam|yard|kitchen-gardens|kosan|beach|migok|chongjin-lake|jungphyong-green|chongbong|ryonpho-gardens|manpo|haean|taebong)\.js$/.test(f)) {
+  } else if (f === 'public/app-ext/north-park-kit.js') {
+    assert.deepEqual(imps, []);
+    assert.equal(typeof (await import('../public/app-ext/north-park-kit.js')).parkMesh, 'function');
+  } else if (f === 'public/app-ext/north-taebong.js' || f === 'public/app-ext/north-reading-walk.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js']);
+  } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows|gyenam|yard|kitchen-gardens|kosan|beach|migok|chongjin-lake|jungphyong-green|chongbong|ryonpho-gardens|manpo|haean)\.js$/.test(f)) {
     // Share the compact geometry and rotated footprint builders.
     const expected = ['./north-display-kit.js'];
     if (f.endsWith('/north-koryo-map.js')) expected.push('./north-map-letters.js');
