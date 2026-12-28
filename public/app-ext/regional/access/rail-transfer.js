@@ -53,7 +53,7 @@ function nav(action, page, count, size) {
 function describe(item, via, enN) {
   const leg = (type, no, start, end) => '<small><span>' + types[type] + '</span> ' + no +
     ' ' + clock(start) + ' → ' + clock(end) + '</small>';
-  return '<span>' + enN(via[0]) + '<small>총 ' + (item.arrive - item.leave) + '분 · 환승 대기 ' + item.wait + '분</small>' +
+  return '<span>' + enN(via[0]) + '<small>총 ' + (item.arrive - item.leave) + '분, 환승 대기 ' + item.wait + '분</small>' +
     leg(item.firstType, item.firstNo, item.leave, item.at) +
     leg(item.secondType, item.secondNo, item.change, item.arrive) + '</span>';
 }

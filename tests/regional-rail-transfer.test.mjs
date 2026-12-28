@@ -135,7 +135,7 @@ test('ranking reuses the inbound fetch and adds the displayed interchange to the
   const start = await changeGuide('railxdest', '0', state, context);
   assert.match(start.head, /railxorder:0" aria-pressed="true"/);
   const fast = await changeGuide('railxorder', '1', start.access, context);
-  assert.match(fast.head, /남역<small>총 35분 · 환승 대기 10분/);
+  assert.match(fast.head, /남역<small>총 35분, 환승 대기 10분/);
   const late = await changeGuide('railxorder', '2', fast.access, context);
   assert.equal(late.access.choices[2][0].via, 2);
   const trip = await changeGuide('railxadd', '0', late.access, context);
