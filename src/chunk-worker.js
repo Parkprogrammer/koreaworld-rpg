@@ -333,6 +333,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
       hipRise = min(gable ? 2 : 2.4, min(EL[0][2], EL[1][2]) * (gable ? .15 : .3));
     if (k == 2 && h < 15 && !hipRise && !roofIsGiwa && (r * 9 % 1 < .28 || roofIdx < 3)) rc = lin(TB[3][roofIdx % 2 + 1]);
     SM?.pf(wc,cx,cz,glass,r,h,norm,ov,roofIsGiwa,rc,a1-a0,k);
+    const skin = norm && !ov && !glass && !roofIsGiwa && SM?.skin?.(wc, cx, cz, k, h);
     const piloti = dfN && k == 2 && r2 < .5 && h9;
     if (skip?.[bIdx >> 3] >> (bIdx & 7) & 1) {
       if (norm && !(b.mid || ov || glass || gw || hipRise || balc || piloti || isNear && open)) { coll.push(mkC(P, x0, z0, x1, z1, top, { k, gw })); aroof.push(bIdx, max(1, rc.reduce((a, v) => a * 64 + round(min(1, v) ** (1 / 2.2) * 63), 0))); continue; }
@@ -419,7 +420,8 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
         }
       }
       const sideWall = pw || slabW > 0 && abs(dx * ax + dz * az) / L < .5 && L <= slabW * 1.25, nw = palaceGate || sideWall;
-      const c0 = mul(wc, shade * (sideWall ? .94 : 1));
+      const wf = skin ? skin[[3, 7, 12].some(d => onRoad(...ep(.5, d), 1)) ? 0 : 1] : wc;
+      const c0 = mul(wf, shade * (sideWall ? .94 : 1));
       const uLo = nw ? sideWall && tower ? .08 + rows / 1e3 : sideWall && c0[0] - c0[2] > (c0[0] + c0[1] + c0[2]) / 8 ? -.06 : .06 : u0, uHi = nw ? sideWall && tower ? uLo + 4e-5 : .06 : u1;
       const gi = W == wallB ? ht(xi, zi) : 0, gj = W == wallB ? ht(xj, zj) : 0, gL = min(gi, gj) || gc;
       // A tall storefront can swallow an entire registered upper row.
@@ -475,7 +477,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
         }
       }
       if (detailFacade) {
-        const cc = mul(dm & 1 ? ac0 : glass ? TB[11] : wc, shade);
+        const cc = mul(dm & 1 ? ac0 : glass ? TB[11] : wf, shade);
         eq(wallB, facadeTop, top, cc);
         if (dm) {
           const ac = mul(ac0, shade), ew = (a, b, o, y0, y1) => edgeQuad(wallB, a, b, o, y0, y1, ac);

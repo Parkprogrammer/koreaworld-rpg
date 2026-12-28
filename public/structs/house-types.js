@@ -68,3 +68,21 @@ export function piers(quad, B, L, u0, u1, y0, y1, c) {
     quad(B, t - w, t + w, .3, y0, y1, c, 2, .06, .06, (u % 6 ? 0 : 1) + .2);
   }
 }
+
+// Villas and houses (use 2, 6 to 20 m): the street side is faced with stone or a better brick, the other sides stay brick or render.
+// The hues pick the finish: stone and render are rows of FINISH in facade-relief.js and finishOf in the wall shader.
+const toned = (h, m) => [m * (1 + 1.5 * h), m, m * (1 - 1.5 * h)];
+export const STONE = [toned(.055, .62), toned(.055, .5), toned(.081, .62)], RENDER = [toned(.0692, .64), toned(.0722, .62), toned(.0692, .52)];
+export const BRICK = [[.39, .135, .08], [.28, .08, .052], [.42, .215, .12], [.55, .43, .31]];
+// Small shop buildings (use 3, below 24 m) keep their tile, metal or stone on the street. The other walls are render or brick.
+// Walls of one building as [street side, other sides], or nothing when all sides are alike.
+export function skin(wc, x, z, k, h) {
+  if (!(k === 2 && h >= 6 && h < 20 || k === 3 && h >= 6 && h < 24)) return;
+  const X = floor(x * 4), Z = floor(z * 4), p = hash(X, Z, 5), q = hash(X, Z, 6), t = hash(X, Z, 7), of = (list, v) => list[floor(v * list.length)], brick = hue(wc) >= .125;
+  if (p < .28) return;
+  if (k === 3) return [wc, p < .78 ? of(RENDER, t) : of(BRICK, q)];
+  if (p < .6) return [of(STONE, q), brick ? wc : of(t < .5 ? BRICK : RENDER, t * 2 % 1)];
+  if (p < .82) return [brick ? wc : of(BRICK, q), of(RENDER, t)];
+  if (p < .9 && brick) return;
+  return [of(RENDER, q), of(RENDER, q)];
+}

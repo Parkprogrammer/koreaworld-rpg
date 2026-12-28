@@ -154,7 +154,7 @@ finishes.forEach(([colour, from], i) => {
 // The same for the stone, tile and metal finishes of the other shop buildings.
 const other = fs.readFileSync('data/shaders/streamer-shaders/wall.0.1.glsl', 'utf8').match(/vec4 finishOf[\s\S]*?\n}/)[0];
 const tones = [...other.matchAll(/vec4\(([\d.,]+)\)(?:,S\((-?[\d.]+),(-?[\d.]+),h\))?/g)].map(m => [m[1].split(',').slice(0, 3).map(Number), m[2] ? (+m[2] + +m[3]) / 2 : -.055]);
-assert.equal(tones.length, 10);
+assert.equal(tones.length, 12);
 tones.forEach(([colour, from], i) => {
   const h = (from + (tones[i + 1]?.[1] ?? .125)) / 2, k = 11 / 6;
   finish(k * (1 / 3 + h / 2), k / 3, k * (1 / 3 - h / 2)).forEach((v, j) => assert.ok(Math.abs(v - colour[j]) < 1e-3, 'tone ' + i));

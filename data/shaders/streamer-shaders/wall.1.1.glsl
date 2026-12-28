@@ -644,6 +644,11 @@ else if(abs(part-.2)<.01)c=aptInk(aS,vMapUv.y>1.&&aS-aS/3*3==0?2:0);
 diffuseColor.rgb=c*light*(.97+.05*pxH(floor(vec2(wU,vR01W.y)*2.)));
 painted=1.;
 }
+// Rendered side walls of villas (RENDER in house-types.js) are smooth plaster, not cast concrete.
+else{
+float rH=(vColor.r-vColor.b)/max(vColor.r+vColor.g+vColor.b,1e-4);
+if(rH>.0676&&rH<.0737&&vR01D<5000.)painted=1.;
+}
 /* /painted ends */
 vec3 fc=vColor.rgb;
 float bay=1.-step(.004,abs(fc.r-.2)+abs(fc.b-.22)),band=1.-step(.004,abs(fc.r-.5)+abs(fc.g-.5)+abs(fc.b-.48)),post=1.-step(.004,abs(fc.r-.03)+abs(fc.b-.03));

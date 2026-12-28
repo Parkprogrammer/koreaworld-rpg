@@ -106,7 +106,7 @@ export function cladding(r, g, b) {
 // The other shop buildings: granite slabs, small tile and sheet metal, again picked by the hue of the base colour (estimated
 // colours and shares). Same table as finishOf in the wall shader.
 const FINISH = [[-1, .43, .45, .47], [-.04, .15, .152, .155], [-.015, .46, .455, .445], [.003, .6, .6, .575],
-  [.048, .52, .505, .475], [.062, .58, .555, .495], [.074, .52, .475, .43], [.088, .5, .48, .45],
+  [.048, .52, .505, .475], [.062, .58, .555, .495], [.0676, .60, .57, .505], [.0707, .50, .505, .495], [.074, .52, .475, .43], [.088, .5, .48, .45],
   [.1, .26, .165, .125], [.112, .47, .405, .32]];
 export function finish(r, g, b) {
   const s = r + g + b, h = (r - b) / Math.max(s, 1e-4), k = cl(.45 + .3 * s, .6, 1.1);

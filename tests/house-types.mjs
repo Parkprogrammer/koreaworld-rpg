@@ -55,4 +55,22 @@ assert.equal(T.look({ k: 3, h: 90, flags: 0 }, 5, 5), undefined);
 for (let i = 0; i < 60; i++) { const row = T.look({ k: 1, h: 90, flags: 0 }, i * 320, 7); assert.ok(row[12] >= 1 && row[12] < 3.12 && Math.round(row[12] % 1 * 100) > 8); }
 // Balconies look south or east, never north. z runs south.
 assert.ok(T.back(0, -1) && T.back(-1, 0) && !T.back(0, 1) && !T.back(1, 0));
+// Villas: the hue picks stone, render or brick, the same in the shader and in the reveals.
+import { finish } from '../public/props-ext/facade-relief.js';
+const hue = c => (c[0] - c[2]) / (c[0] + c[1] + c[2]);
+for (const c of [...T.STONE, ...T.RENDER]) assert.equal(wallClass(...c, 0, .5, 0, 0, 20)[0], 1);
+for (const c of T.BRICK) assert.equal(wallClass(...c, 0, .5, 0, 0, 20)[0], 4);
+for (const c of T.RENDER) assert.ok(hue(c) > .0682 && hue(c) < .0734 && Math.abs(hue(c) - .0707) > .0008, 'clear of the soft steps between finishes');
+const rows = read('data/shaders/streamer-shaders/wall.0.1.glsl').match(/vec4 finishOf[\s\S]*?\n}/)[0];
+const table = [...rows.matchAll(/vec4\(([\d.,]+)\)(?:,S\((-?[\d.]+),(-?[\d.]+),h\))?/g)].map(m => [m[1].split(',').map(Number), m[2] ? (+m[2] + +m[3]) / 2 : -1]);
+for (const c of [...T.STONE, ...T.RENDER]) {
+  const row = table.findLast(r => hue(c) >= r[1])[0], k = Math.min(1.1, Math.max(.6, .45 + .3 * (c[0] + c[1] + c[2])));
+  finish(...c).forEach((v, i) => assert.ok(Math.abs(v - row[i] * k) < 1e-6)); assert.equal(row[3], T.RENDER.includes(c) ? 2 : .5);
+}
+const kinds = new Set();
+for (let i = 0; i < 300; i++) { const w = T.skin([.39, .13, .08], i * 13.7, i * 5.1, 2, 10); kinds.add(!w ? 'one' : w[0] === w[1] ? 'render' : T.STONE.includes(w[0]) ? 'stone' : 'brick'); }
+assert.equal(kinds.size, 4);
+assert.equal(T.skin([.4, .1, .1], 1, 1, 3, 30), undefined);
+for (let i = 0; i < 40; i++) { const c = [.4, .42, .5], w = T.skin(c, i * 9.7, 3, 3, 12); assert.ok(!w || w[0] === c && w[1] !== c, 'a shop keeps its street side'); }
+assert.equal(T.skin([.4, .1, .1], 1, 1, 2, 4), undefined);
 console.log(`${T.SCHEMES} paint schemes agree in the worker, the wall shader and the window reveals`);

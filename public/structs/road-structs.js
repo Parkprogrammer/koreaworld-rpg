@@ -623,7 +623,7 @@ export function mk(I, b, h) {
   f.airTree=(x,z)=>airTree(x,z) || !!noTree?.(x,z);
   f.roof=o=>roofGear(I.tables,o);
   // Seoul and the south. Towns north of the line have their own walls.
-  f.look=houses.look;f.back=houses.back;f.piers2=houses.piers;
+  f.look=houses.look;f.back=houses.back;f.piers2=houses.piers;f.skin=houses.skin;
   f.sill = sill; f.outside = outside; f.sw = strip; f.zx = zebra;
   // A bridge that leads into a tunnel comes down to the ground its mouth stands on. The baked end heights still expect the
   // road to go on over the hill.

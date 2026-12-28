@@ -12,7 +12,7 @@ export const readFacade=a=>a>=1?null:{kind:Math.floor(a*32)>>2,skin:Math.floor(a
 
 // Skins of the tables in facade-relief.js, by the same steps. Compare claddingOf and finishOf in the wall shader.
 const CLAD=[[-9,TILE],[.16,STONE],[.34,METAL],[.5,STONE],[.66,METAL],[.8,TILE],[.92,METAL]];
-const FINISH=[[-9,METAL],[-.04,STONE],[-.015,STONE],[.003,TILE],[.048,STONE],[.062,TILE],[.074,STONE],[.1,TILE]];
+const FINISH=[[-9,METAL],[-.04,STONE],[-.015,STONE],[.003,TILE],[.048,STONE],[.062,TILE],[.0676,PLAIN],[.0707,PLAIN],[.074,STONE],[.1,TILE]];
 const pick=(table,v)=>table.findLast(row=>v>=row[0])[1];
 
 // brickTone of the wall shader: fired clay is brown-red, not signal red.
