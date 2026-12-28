@@ -43,6 +43,10 @@ export const THEMES = [
   () => import('../grounds/playgrounds/theme.js'), // playgrounds of estates, parks and villages
   () => import('../grounds/barriers/theme.js'), // walls, fences, hedges and retaining walls of the map
   () => import('../grounds/plots/theme.js'), // allotments, gardens, flowerbeds, vineyards, nurseries
+  () => import('../grounds/pits/theme.js'), // quarries, landfills, brownfields
+  () => import('../grounds/training/theme.js'), // courses of driving schools, dog parks
+  () => import('../grounds/masts/theme.js'), // masts, small tanks, water and lookout towers
+  () => import('../grounds/standing/theme.js'), // gates, car park arms, public toilets, recycling, viewpoints, fountains
 ];
 
 const KST = 324e5;
