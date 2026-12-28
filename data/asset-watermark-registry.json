@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3511,
-  "layer2Assets": 3406,
+  "totalAssets": 3521,
+  "layer2Assets": 3416,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -15834,6 +15834,35 @@
       ]
     },
     {
+      "path": "models/heroes/cheongju-daeseong-high-school.glb",
+      "watermarkId": "models/heroes/cheongju-daeseong-high-school.glb",
+      "sha256": "952fa4cface20de2084ed7f62632b8693225e8ccc31443338db0085f594a2685",
+      "bytes": 393600,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1112,
+      "matchedBits": 1099,
+      "matchRate": 0.988309,
+      "zScore": 32.567,
+      "tris": 8423,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/cheongju-east-valve-house.glb",
       "watermarkId": "models/heroes/cheongju-east-valve-house.glb",
       "sha256": "43ede8e091b3618984efcf5de5a3ab7e917aed301e404bff9d04e59b7f5edfbf",
@@ -19835,6 +19864,35 @@
       "tris": 26122
     },
     {
+      "path": "models/heroes/daegu-dongsan-hospital-old-hall.glb",
+      "watermarkId": "models/heroes/daegu-dongsan-hospital-old-hall.glb",
+      "sha256": "80a02774fda5f33ea65509e236420a8c36feb8a69b91f29b7bfa466b50720fc6",
+      "bytes": 351248,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1107,
+      "matchedBits": 1086,
+      "matchRate": 0.98103,
+      "zScore": 32.0093,
+      "tris": 6996,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005,
+            0.005,
+            0.005
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/daegu-goseong-football.glb",
       "watermarkId": "models/heroes/daegu-goseong-football.glb",
       "sha256": "79f1c15dc50ed6d38597c1ad42734cfbf0a647d333722e73da3b0c9b413ebb84",
@@ -20498,6 +20556,35 @@
             0.0058823529411764705,
             0.0058823529411764705,
             0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/daejeon-cnu-old-liberal-arts.glb",
+      "watermarkId": "models/heroes/daejeon-cnu-old-liberal-arts.glb",
+      "sha256": "a2f357dd5902ffc73ddcdca404ecfcdd7fe832d97f492dbfa5fbecdfbe839be9",
+      "bytes": 209404,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 539,
+      "matchedBits": 535,
+      "matchRate": 0.992579,
+      "zScore": 22.8718,
+      "tris": 4082,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
           ],
           "t": [
             0,
@@ -32586,6 +32673,35 @@
       ]
     },
     {
+      "path": "models/heroes/gwangju-chosun-medical-hall.glb",
+      "watermarkId": "models/heroes/gwangju-chosun-medical-hall.glb",
+      "sha256": "df57f4206b3fde8e15a3e3781e37b664c381cb40729e131bc95d8dc0cfe495dd",
+      "bytes": 398280,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1060,
+      "matchedBits": 1041,
+      "matchRate": 0.982075,
+      "zScore": 31.3905,
+      "tris": 7915,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/gwangju-chosun-university-hall.glb",
       "watermarkId": "models/heroes/gwangju-chosun-university-hall.glb",
       "sha256": "dabc42777696c94df3d0ff5bab087c43e8e9c4b72d1574720caf5947f5683158",
@@ -32628,6 +32744,35 @@
       "matchRate": 0.967066,
       "zScore": 29.5694,
       "tris": 6485,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gwangju-education-museum.glb",
+      "watermarkId": "models/heroes/gwangju-education-museum.glb",
+      "sha256": "7b10d6f8e3e3884a8db08fec789289275952a2a3c72c8d6e0a43e70225bef915",
+      "bytes": 358964,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 801,
+      "matchedBits": 798,
+      "matchRate": 0.996255,
+      "zScore": 28.0899,
+      "tris": 7326,
       "quantTransforms": [
         {
           "s": [
@@ -32978,6 +33123,64 @@
       "matchRate": 0.995054,
       "zScore": 31.4817,
       "tris": 8102,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gwangju-suchang-elementary-school.glb",
+      "watermarkId": "models/heroes/gwangju-suchang-elementary-school.glb",
+      "sha256": "b9624e7393053c8af3bd1bb1da7d405f19c2dc01f27a863d548cf3213f30737b",
+      "bytes": 361096,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 981,
+      "matchedBits": 966,
+      "matchRate": 0.984709,
+      "zScore": 30.3631,
+      "tris": 7639,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gwangju-winsborough-hall.glb",
+      "watermarkId": "models/heroes/gwangju-winsborough-hall.glb",
+      "sha256": "89ef25d3f6f011f42434ac421579439c831812a97d616f115f3ca42d8d4dcd78",
+      "bytes": 289452,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 767,
+      "matchedBits": 767,
+      "matchRate": 1,
+      "zScore": 27.6948,
+      "tris": 6358,
       "quantTransforms": [
         {
           "s": [
@@ -66634,6 +66837,64 @@
       ]
     },
     {
+      "path": "models/heroes/suwon-old-city-hall.glb",
+      "watermarkId": "models/heroes/suwon-old-city-hall.glb",
+      "sha256": "118b483baed68f291bec3a1254a2ddfb716d62c61daa98bf5ec58be6b24466ad",
+      "bytes": 399524,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1545,
+      "matchedBits": 1545,
+      "matchRate": 1,
+      "zScore": 39.3065,
+      "tris": 8254,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/suwon-old-provincial-office.glb",
+      "watermarkId": "models/heroes/suwon-old-provincial-office.glb",
+      "sha256": "80cbd93878eed90e4c4d25709e39fbff880f9aea20a7a8322a7fc184475a978b",
+      "bytes": 299076,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1086,
+      "matchedBits": 1067,
+      "matchRate": 0.982505,
+      "zScore": 31.8014,
+      "tris": 6934,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/suwon-seobuk-gongsimdon.glb",
       "watermarkId": "models/heroes/suwon-seobuk-gongsimdon.glb",
       "sha256": "0d14dc1c254830bc11894321490069e2a620177df734930a5acbd9c9adbdf1c5",
@@ -71872,6 +72133,35 @@
             0.001,
             0.001,
             0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/wonju-yukminkwan-changyukgwan.glb",
+      "watermarkId": "models/heroes/wonju-yukminkwan-changyukgwan.glb",
+      "sha256": "aa1b5ecd3c56feba0f8f39459d229658ebc785a67f10909e40292eef924cdc4d",
+      "bytes": 384504,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1359,
+      "matchedBits": 1338,
+      "matchRate": 0.984547,
+      "zScore": 35.7253,
+      "tris": 7864,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002,
+            0.002,
+            0.002
           ],
           "t": [
             0,
