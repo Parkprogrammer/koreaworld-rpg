@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3555,
-  "layer2Assets": 3450,
+  "totalAssets": 3556,
+  "layer2Assets": 3451,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -28894,6 +28894,21 @@
           ]
         }
       ]
+    },
+    {
+      "path": "models/heroes/gimcheon-ex.glb",
+      "watermarkId": "models/heroes/gimcheon-ex.glb",
+      "sha256": "436501a3d1eca06e57cf0704211a224ddfe3a2d1ec504fd11ad5d18c5bac3385",
+      "bytes": 1471840,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.001,
+      "geomMask": 7,
+      "geomBits": 2711,
+      "matchedBits": 2711,
+      "matchRate": 1,
+      "zScore": 52.0673,
+      "tris": 19955
     },
     {
       "path": "models/heroes/gimcheon-high-school-main-hall.glb",
