@@ -18,9 +18,11 @@ const metres = (a, b) => Math.hypot((a.lon - b.lon) * O.kx, (a.lat - b.lat) * O.
 const entries = readdirSync(dir).filter(f => f.endsWith('.json')).sort().flatMap(f => json(dir + f).landmarks);
 assert.equal(new Set(entries.map(e => e.hero.id)).size, entries.length, 'duplicate site');
 
+let checked = 0;
 for (const { hero, demY, meta, treeClear, i18n } of entries) {
   const { id } = hero;
   if (only.length ? !only.includes(id) : false) continue;
+  checked++;
   assert.equal(meta.id, id);
   assert.equal(meta.glb, `models/heroes/${id}.glb`, `${id}: needs its own model`);
   assert.ok(hero.kr === 1 && hero.est === 1 && meta.approxDims, `${id}: mark estimates`);
@@ -42,11 +44,18 @@ for (const { hero, demY, meta, treeClear, i18n } of entries) {
   assert.ok(stats.min[1] * scale + (meta.yOff ?? 0) < -.4, `${id}: bury the base`);
   assert.ok(Array.isArray(meta.coll) && meta.coll.length, `${id}: collision`);
   for (const box of meta.coll) if (Array.isArray(box)) {
-    assert.ok(box[0] < box[1] && box[2] < box[3] && box[4] > stats.min[1] * scale + (meta.yOff ?? 0), `${id}: collision box ${box}`); // steps down a slope end below the anchor
-    // A sixth number is the box's own turn in place of the landmark's (src/landmarks/index.js). Bring its corners into the model's axes.
-    const a = (box[5] ?? meta.ry ?? 0) - (meta.ry ?? 0), c = Math.cos(a), n = Math.sin(a);
-    for (const u of [box[0], box[1]]) for (const v of [box[2], box[3]]) { const x = u * c + v * n, z = v * c - u * n;
-      assert.ok(x > stats.min[0] - 1 && x < stats.max[0] + 1 && z > stats.min[2] - 1 && z < stats.max[2] + 1, `${id}: collision box ${box}`); }
+    // buildLandmarkFootprints uses the box's absolute yaw, or the
+    // building yaw when omitted. Bring all four corners into model space.
+    const [x0, x1, z0, z1, top, yaw] = box;
+    const angle = (yaw ?? meta.ry) - meta.ry, c = Math.cos(angle), s = Math.sin(angle);
+    const reason = id + ': collision box ' + box;
+    // Steps down a slope can end below the anchor.
+    assert.ok(x0 < x1 && z0 < z1 && top > stats.min[1] * scale + (meta.yOff ?? 0), reason);
+    for (const x of [x0, x1]) for (const z of [z0, z1]) {
+      const u = c * x + s * z, v = c * z - s * x;
+      assert.ok(u > stats.min[0] * scale - 1 && u < stats.max[0] * scale + 1 &&
+        v > stats.min[2] * scale - 1 && v < stats.max[2] * scale + 1, reason);
+    }
   }
   // Sites still on a shared archetype keep 250 m to their neighbours.
   for (const other of world.heroLandmarks) if (other.id !== id && live.get(other.id)?.glb?.includes('/shared-kr-'))
@@ -59,4 +68,5 @@ for (const { hero, demY, meta, treeClear, i18n } of entries) {
   assert.equal(world.landmarkDemY[id], demY);
   assert.ok(treeClear.length === 4 && existsSync('public/' + meta.glb));
 }
-console.log('[PASS] Gangwon landmarks:', entries.length, 'sites with their own model');
+if (only.length) assert.equal(checked, new Set(only).size, 'unknown Gangwon landmark');
+console.log('[PASS] Gangwon landmarks:', checked, 'sites with their own model');
