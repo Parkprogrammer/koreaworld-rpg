@@ -1,5 +1,6 @@
 // 서울시 버스 노선,배차 기반 AI 시내버스 + 도로 그래프 기반 AI 차량 및 신호등 연동
 import { Mmin, Mmax, Mabs, Mfloor, Mround, Mceil, Msin, Mcos, Matan2, Msqrt, PI } from './math.js';
+import { alleyTurnEntry } from './alley-entry.js';
 import { uploadPrefix } from '../instance-prefix.js';
 import { CELL_SIZE as OB, createObstacleGrid } from './obstacles.js';
 import { parkingPlane } from './parking-plane.js';
@@ -132,6 +133,18 @@ export function waitRing(ag, o, now) {
     if ((q = q._who === 0 ? q._wr : q._who < 0 && q.gw) === ag) return true;
   }
   return false;
+}
+// On a short bend the projected bumpers can block one another even though
+// the bodies are clear. The player must be stopped for this particular car.
+// Allow 0.25 m/s after 4 s, retaining 45 cm between the circles enclosing
+// both bodies at any heading (estimates). Other stops still take precedence.
+const TURN_CRAWL = .25;
+export function turnCrawlSpeed(ag, ap, speed, vehicle, dx, dz, dot) {
+  if (!(dot < -.5) || !ag.cv?.[7] || !ap?.on || ap.rv || ap.kt || !(Mabs(speed) < .1) ||
+      ap.lsR !== ag || !(ap.lsT > 4) || ap.why?.[3]?.ref !== ag ||
+      !(vehicle?.length > 0 && vehicle.width > 0 && ag.len > 0 && ag.wid > 0)) return 0;
+  const room = Mhypot(dx, dz) - (Mhypot(ag.len, ag.wid) + Mhypot(vehicle.length, vehicle.width)) * .5;
+  return Mmin(TURN_CRAWL, Mmax(0, room - .45));
 }
 // 겹친 두 차 중 ag가 상대를 무시하고 가도 되는가. 상대가 ag 뒤 간선에 있으면 간다. 같은 간선이면 칸,순번으로 한 대만.
 // 상대가 ag 다음 간선에 있으면 선다. 둘 다 같은 노드에서 갈라지면 더 나간 차, 같은 노드로 모이면 끝에 가까운 차가 간다(둘 다 서는 교착 방지).
@@ -456,7 +469,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       //   properties starts in dictionary mode.
       ag.rankFare = false;
       ag.hl = ag.run = ag.sch = ag.ns = ag.pT = ag.ru = ag.rh = ag.rhT = ag.rhX = ag.rhG = ag.gvW = ag.gvT = ag.mw = ag.part = ag.leader = ag._whoV = ag._u = ag.spawnN = ag.sr = ag.wild = ag.respawn = ag.bx = ag.bt = ag.jrG = ag._le = ag._hE = ag.nf = ag.nx = ag.n2 = ag.n2e = ag.n3 = ag.n3e = ag._who = ag._fd = ag._wr = ag.bxE = ag.releasePair = ag.sdR = ag.goR = ag.goQ = ag.gw = ag.gwE =
-        ag._pE = ag._pH = ag._pN = ag._pC = ag.rc = ag.rc0 = ag.doorAt = ag.waitUntil = ag.servedStop = ag.showNo = ag.showName = ag.spT = ag.pk = ag.kb = ag.kri = ag.kro = ag.krt = ag.rkE = ag.rkS = ag.rent = ag.pN =
+        ag.fe = ag._pE = ag._pH = ag._pN = ag._pC = ag.rc = ag.rc0 = ag.doorAt = ag.waitUntil = ag.servedStop = ag.showNo = ag.showName = ag.spT = ag.pk = ag.kb = ag.kri = ag.kro = ag.krt = ag.rkE = ag.rkS = ag.rent = ag.pN =
         ag.icHx = ag.icHz = ag.icN = ag.icS = ag._whoH = ag._srN = ag._srT = ag._rs = ag._gd = ag._gn = ag._ckT = ag._ckZ = ag._rwL = ag._rwP = ag._rwS = ag._rwT = ag._rwZ = ag._ms0 = ag._b = ag._ut = ag._rtX =
         ag._rtZ = ag._c0 = ag._c0d = ag._dw = ag._bs = ag._ls = ag.reck = ag.skid = ag.condition = ag.draped = ag.fr = ag.pull = ag.box = ag.bump = ag.homeEdge = ag.byHome = ag._ps = ag.hz = ag.yard = ag.held = ag.home = ag.veil = undefined;
       if (i < 0) { for (const k in ag) if (typeof ag[k] === 'number' && !WHOLE.has(k)) ag[k] = .5; continue; }
@@ -832,6 +845,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   let RU = null, MW = null; // 급한 차의 운전: 출동, 이송, 연행, 견인 (ag.ru)
   trafficExt('rush.js').then(m => { RU = m.createRush({ sample: sampleEdgeAt, laneMin, laneRight, obAt, OB, st, agents }); }, () => {});
   trafficExt('make-way.js').then(m => { MW = m.createMakeWay({ laneMin, laneRight, obs: apX.obs, light: i => lights[i] }); }, () => {}); // 사이렌에 길 터 주기 (ag.mw)
+  let LC = null; // 직진 차가 줄이 짧은 차로를 고른다
+  trafficExt('lane-choice.js').then(m => { LC = m.createLaneChoice({ agents, laneCount, laneOffset }); }, () => {});
   const drP = trafficExt('driving.js').then(m => { DR = m.createDriving(agents); }, () => {});
   const rxM = trafficExt('regional.js').then(m => m.fuseBusStops ? m : trafficExt('regional.js?q=1'));
   const readySignals = Promise.all([Promise.all([fetch(assetUrl('data/seoul-signals.bin'))
@@ -2196,6 +2211,11 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         }
         // A bend or an unfinished lane change can hide a lead car outside
         // the forward cone. Keep the queue ordered along the shared lane.
+        // 앞에서 내 차로로 들어오기 시작한 차도 앞차다. 옆에 있다고 지나치면 그 차 옆구리로 들어간다.
+        if (!jamK && !o.kind && o.ref.shiftE === ag.edge && o.ref.edge === ag.edge && o.ref.lane === ag.lane) {
+          const space = o.ref.motion[0] - m[0] - (ag.len + o.ref.len) * .5 - 1.6;
+          if (space > -1.6 && space < sp) { const cap = Mmax(0, space, Mmin(sp, o.ref.motion[1] + space * .5)); if (cap < sp) { sp = cap; who = 0; whoV = 9; ag._wr = o.ref; } }
+        }
         if (jamK && !o.kind && !ag.cv?.[7] && (ag.edge.ju && ag.edge.el < 0 && ag.nx === o.ref.edge && !ag.turn && ag.lane === o.ref.lane ||
             ag.edge === o.ref.edge && (ag.lane === o.ref.lane ? o.ref.motion[0] > m[0] :
               ag.edge.jc && ag.nx && ag.nx === o.ref.nx &&
@@ -2233,8 +2253,14 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
           if (g < n && g > -n - 2 - Mmax(0, q[1] - m[1]) * 2) { const cap = Mmax(3, q[1] - 5); if (cap < sp) { sp = cap; who = 0; whoV = q[1]; ag._wr = o.ref; } }
         }
         // 플레이어 차는 원(반지름 2.2)이 아니라 차체 직사각형을 이 차 진행 방향에 비춰 본 반폭,반길이로 잰다(옆에 나란히 선 내 차를 앞길 막는 차로 보고 서로 기다렸다).
-        let pR = o.r, pL = o.r;
-        if (o.kind === 3) { const pf = -Msin(st.car.yaw), pz = -Mcos(st.car.yaw), cs = Mabs(pf * tx + pz * tz), sn = Mabs(pf * tz - pz * tx); pR = sn * PCB.len * 0.5 + cs * PCB.wid * 0.5; pL = cs * PCB.len * 0.5 + sn * PCB.wid * 0.5; }
+        let pR = o.r, pL = o.r, pDot = 0;
+        if (o.kind === 3) {
+          const pf = -Msin(st.car.yaw), pz = -Mcos(st.car.yaw);
+          pDot = pf * tx + pz * tz;
+          const cs = Mabs(pDot), sn = Mabs(pf * tz - pz * tx);
+          pR = sn * PCB.len * .5 + cs * PCB.wid * .5;
+          pL = cs * PCB.len * .5 + sn * PCB.wid * .5;
+        }
         // 차도 위 보행자는 횡단 중 한 걸음 더 움직일 수 있어 차체 옆 1.5m를 비운다(추정).
         const lim = ag.wid * 0.5 + (o.kind === 0 ? o.ref.wid * 0.5 + 0.35 : o.kind === 3 ? pR + 0.35 : o.kind === 1 ? (ag.isBus && o.ref?.activity === 'commute_transit' && Mabs(ag.edge?.stopS - m[0]) < 25 ? .45 : 1.5) : o.r + 0.55); // 정류장에 줄 선 사람 옆으로는 바짝 댄다
         // 나란히 도는 두 차로가 좁아지면 옆으로 다가오는 앞쪽 차에게 미리(1초 앞을 보고, 추정) 조금 늦춰 자리를 내준다.
@@ -2377,10 +2403,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
           // 가속이 실제만큼 느려지자 보행자가 다가오는 횡단보도로 출발했다가 그 위에 멈춰 섰다(서울대입구 우회전 차).
         } else if (along > look + o.r) continue;
         else if (o.kind === 3) {
-          const dot = -Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz;
-          if (aheadOfPlayer(x, z, tx, tz) || dot < -.5 && lat > ag.wid * .5 + pR - .4) continue;
+          if (aheadOfPlayer(x, z, tx, tz) || pDot < -.5 && lat > ag.wid * .5 + pR - .4) continue;
           if ((lat > lim || ag.blockT > 5 && lat > ag.wid * .5 + 1.3) &&
-              (dot < .92 || !playerInMerge(ag, o, along, lim))) continue;
+              (pDot < .92 || !playerInMerge(ag, o, along, lim))) continue;
         } else if (lat > lim || o.kind === 1 && ag.em && ag.blockT > 6 && lat > ag.wid * .5 + .6 && !(Mhypot(o.vx, o.vz) > .2)) continue; // 손님을 태운 택시: 차로 옆에서 차가 지나가기를 기다리는 사람과 서로 100초를 기다렸다(강남). 0.6 m를 두고 천천히 지나간다(추정)
         // (마주 오는 플레이어 차가 옆 차로로 비켜 있으면 막힌 것으로 보지 않는다: 서서 기다리다 그쪽으로 비켜 가며 들이받았다.)
         // (플레이어 차 때문에 5초 넘게 섰는데 그 차가 내 앞길 정면이 아니라 옆으로 비켜 있으면 붙어서 지나간다. 서로 기다리는 고리를 푼다.)
@@ -2389,6 +2414,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         // 젖은 길은 앞차와 거리를 1.5배, 눈 20 mm나 얼음, 짙은 안개(wetSpeed 50/100)면 3배 둔다 (빗길 50% 더, 눈길과 빙판 3배 안전거리 권고, hdK, 추정)
         const gk = o.kind === 0 ? (hw && RX?.HW_GAP_K || 1.15) * dG * (ag.edge?.bridge ? hbK : ag.edge?.tun ? 1 : hdK) : 0.9;
         let lim2 = gap <= 0 ? 0 : Mmin(sp, gap * gk);
+        if (o.kind === 3 && lim2 < TURN_CRAWL && sp > lim2 && APM?.on)
+          lim2 = Mmax(lim2, Mmin(sp, turnCrawlSpeed(ag, APM.AP, st.car.speed, FleetSpecs[st.car.id], dx, dz, pDot)));
         // 느린 앞차는 일찍 알아채고 편한 감속(3 m/s², 추정)으로 그 속도까지 줄인다. 예전에는 간격만 보아(0.87초) 앞차 20 m 뒤에서야
         // 시속 48 km에서 8 m/s²로 급제동했다(traffic-natural brake, 잠실 앞 버스).
         // 앞차가 달리고 있으면 간격이 조금 짧아도 한 번에 서지 않고 앞차 속도에서 모자란 간격만큼(1.5초에 메움) 덜 낸다(추정).
@@ -2407,7 +2434,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         if (lim2 < sp) {
           sp = lim2; who = o.kind; ag._wr = o.ref;
           whoV = o.kind === 0 ? (o.ref.motion[2] > 0 ? 0 : 9) : o.kind === 1 ? (o.ref.kdT > 0 ? 0 : 9) : o.kind === 3 ? Mabs(st?.car?.speed || 0) : 0;
-          if (o.kind === 3) ag._whoH = -Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz < -0.5; // 플레이어 차와 마주 봄
+          if (o.kind === 3) ag._whoH = pDot < -.5; // 플레이어 차와 마주 봄
         }
       }
     }
@@ -2750,7 +2777,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         if (cc && cc[0] < 30) sp = Mmin(sp, Msqrt((cc[0] * wv) ** 2 + wb * Mmax(0, rem - cc[1])));
       }
       // 다음 길 입구에 다른 차 꽁무니가 걸려 있으면(합류 지점) 들어가지 않고 이 길 끝에서 기다린다(차가 겹쳐 쌓이지 않음).
-      const gate = dest && entries.get(dest.id * 8 + (separateEntries(dest) ? pickLane(ag, dest, 1) : 0));
+      const gate = dest && (rem < 40 || 3 * (rem - hl - .5) < sp * sp) && entryAhead(ag, e, dest, hl + 1); // 멀면 아직 아무 영향이 없다
       // At a merge without lights the car at the entrance may itself stand for our nose, which already crosses its path. Then we go first.
       // Inside a junction with lights the same knot (it waits for us, straight or through others, and we for it) never opened: at Gangnam
       //   Station one turning pair closed all four roads for good. After KNOT s we go, and keep going until this road's end.
@@ -2782,7 +2809,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       const follow = ag.nx && (ag.turn === 1 && wideLeft(e, ag.nx) || ag.turn === 2 && ag.nx.ow && rightBend(e, ag.nx));
       // 줄에 서 있거나 천천히 가던 차는 차로를 옮기지 못한다: 급한 차가 지나갈 쪽에서 양옆으로 벌어지고, 맨 앞차는 정지선을 조금 넘어 자리를 낸다
       if (w) { ag.part = w.side; over = w.over; if (w.cap < sp) sp = w.cap; }
-      let want = ag.em?.on === e && ag.em.lane >= 0 ? ag.em.lane : ag.shut === e ? ag.otL : w && (ag.part || w.want !== ag.lane) ? w.want : ag.hl?.a ? n - 1 : follow ? ag.lane : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : !ag.lane && e.kr && !e.c && n > 1 ? 1 : ag.lane; /* 고속도로 1차로는 앞지른 뒤 비움 */
+      let idle = false; // 꼭 옮길 까닭은 없고 줄이 짧아서 옮긴다: 틈이 넉넉할 때만
+      let want = ag.em?.on === e && ag.em.lane >= 0 ? ag.em.lane : ag.shut === e ? ag.otL : w && (ag.part || w.want !== ag.lane) ? w.want : ag.hl?.a ? n - 1 : follow ? ag.lane : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : !ag.lane && e.kr && !e.c && n > 1 ? 1 : LC && n > 1 && e.c && !e.kr && !forked(e.u) && !forked(e.v) && !(ag.nx && forked(ag.nx.v)) && !ag.sr && rem > 12 && ag.lane % 1 === 0 ? (idle = true, LC.want(ag, e, n, rem, simTime)) : ag.lane; /* 고속도로 1차로는 앞지른 뒤 비움 */
       if (e.rw) want = RW.want(ag, e, m[0], want);
       // 신호 교차로 정지선 앞 30 m는 진로변경 제한선(실선) 구간이라 옮기지 않는다(짧은 간선에서 회전 차로로 가야 하는 차만 12 m까지).
       // 깜빡이는 옮기기 전 30 m(시행령 별표 2) 또는 1.5~3초, 교차로 60 m 안은 1.2초.
@@ -2794,7 +2822,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         if ((ag.sigT += dt) > (rem < 60 || w || ag.hl?.a ? 1.2 : Mmin(3, Mmax(1.5, 30 / Mmax(v, 1)))) &&
             (!jamK || m[1] > .5 || w || ag.otE === e || ag.hl?.a || e.rw) &&
             !ag.cv && (!ag.shiftE && !e.afterFit && !e.ring && !jamK || Mabs(laneOffset(e, ag.lane, ag.wid, m[0]) - ag.lo) < 1.2) &&
-            laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) {
+            (!idle || LC.room(ag, e, want)) && laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) {
           ag.lane += want > ag.lane ? 1 : -1;
           ag.shiftE = e;
           ag.sigT = 0;
@@ -2820,6 +2848,10 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         // 정지선을 통과한 뒤 같은 교차로 안의 짧은 연결로에 중복된 신호로 다시 세우지 않는다.
         // 다음 교차로, 또는 아직 정지선을 지나지 않은 차량은 계속 검사한다.
         if (pass && e.sep && x.sep && x.el === e.el && ag.bx === e.el && x.L <= Mmax(26, lights[x.el][7] + 10)) continue;
+        // 왕복 차도가 갈라진 큰 사거리는 상자 안에서 연결로를 두셋 지난다. 좌회전 차가 두 번째 연결로에서 교차 방향 적색을 다시 만나
+        // 상자 한가운데 섰고, 그 차가 다음 초록까지 네 방향을 모두 막았다(잠실, 강남).
+        // 상자 밖에서 시작하는 연결로는 새 진입로다: 제 정지선을 지킨다(왕십리 급각 갈림길).
+        if (ag.bx === x.el && ag.bxE && ag.bxE !== x && x.L <= Mmax(26, lights[x.el][7] + 10) && Mhypot(x.pts[0] - lights[x.el][0], x.pts[1] - lights[x.el][1]) < Mmax(26, lights[x.el][7])) continue;
         // 앞 간선에서 이 신호의 정지선을 이미 넘었으면 교차로 안 간선에서 같은 신호로 다시 서지 않는다(부산 서면: 경찰차가 상자 한가운데 24초 섬).
         if (!pass && ag.bx === x.el && ag.bxE && ag.bxE !== e && ag.bxE.v === e.u) continue;
         // 다른 신호의 정지선을 넘어 그 교차로 상자 안에 있으면, 상자 안에 그려진 다음 신호의 정지선에서 서지 않고 빠져나간다.
@@ -3076,7 +3108,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     }
     // 합류 직전까지 차로를 옮기고 있다면 횡속도를 제한하고 현재 위치에서 회전을 시작한다.
     const merging = ag.turn === 2 && ag.nx?.sep && rightBend(e, ag.nx);
-    const lo0 = ag.lo;
+    const lo0 = ag.lo, sameEdge = ag._le === e;
     // Do not snap across most of a lane while pulling out or returning.
     if (ag.ru || ag.swT > 0 || ag.otE === e && ag.lane === ag.otL) ag.shiftE = e;
     else if (ag.shiftE && (!dt || ag.shiftE !== e || Mabs(lt - ag.lo) <= 1.2)) ag.shiftE = null;
@@ -3166,12 +3198,15 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         }
       }
       else if (R > 2 && (join || dot < 0.97) && (dot > -0.5 || tight || n.ring) && e.L - m[0] < R) {
-        laneP(ag, e, e.L - R, ag.lane, deck || ag.ru || e.ring || ag.shiftE || ag.pk === e || merging || e.fitted || e.afterFit || e.taperEnd || e.forkEnd || Mabs(lo - lt) > .1 ? lo : undefined); /* 옆으로 옮기던 중이면 지금 자리에서 시작(곡선 첫 프레임에 옆으로 건너뛰지 않게) */
+        // A late reroute shortens only the approach. Preserve the exit lane,
+        // handle bounds and normal braking distance learned by following cars.
+        const entry = sameEdge && e.ly && !deck ? alleyTurnEntry(_lp, m, e.L - m[0], R, dt) : R;
+        if (entry === R) laneP(ag, e, e.L - R, ag.lane, deck || ag.ru || e.ring || ag.shiftE || ag.pk === e || merging || e.fitted || e.afterFit || e.taperEnd || e.forkEnd || Mabs(lo - lt) > .1 ? lo : undefined); /* 옆으로 옮기던 중이면 지금 자리에서 시작(곡선 첫 프레임에 옆으로 건너뛰지 않게) */
         // A bend within R metres puts the endpoint on a different
         // tangent from the graph node. Use the sampled lane tangent.
         // The same where this road itself bends in its last R metres (sharp corners of a regional lane): the car is not yet on the
         // road's last piece, and a curve that started along that piece turned the body 50 degrees in the frame it began.
-        const sb = bend || e.fitted || e.kr === 1 && _lp[2] * e.dx1 + _lp[3] * e.dz1 < .995, ax = _lp[6], az = _lp[7], tx = sb ? _lp[2] : e.dx1, tz = sb ? _lp[3] : e.dz1;
+        const sb = entry < R || bend || e.fitted || e.kr === 1 && _lp[2] * e.dx1 + _lp[3] * e.dz1 < .995, ax = _lp[6], az = _lp[7], tx = sb ? _lp[2] : e.dx1, tz = sb ? _lp[3] : e.dz1;
         if (near && (deck || n.afterFit)) curbOf(n);
         // A short restored link limits the run-in. Where the kerb lane
         // ends, give the bus a body length on the far side for the tail
@@ -3185,7 +3220,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         const u = Mabs(det) > 0.05 ? ((qx - ax) * dz - (qz - az) * dx) / det : -1, ok = !join && u > 0 && u < 3 * R &&
           (qx - ax - tx * u) * dx + (qz - az - tz * u) * dz > 0 &&
           (!corner || (tx*(qz-az)-tz*(qx-ax))/det>0);
-        ag.cv = [ax, az, ok ? ax + tx * u : (ax + qx) / 2, ok ? az + tz * u : (az + qz) / 2, qx, qz, R, 0];
+        ag.cv = [ax, az, ok ? ax + tx * u : (ax + qx) / 2, ok ? az + tz * u : (az + qz) / 2, qx, qz, entry, 0];
         // 두 접선이 만나지 않으면(차로 어긋남을 잇는 곳, 짧은 연결로) 예전에는 두 점을 직선으로 이어 곡선 양 끝에서 차체가 20도까지
         // 한 번에 꺾였다(traffic-natural latAcc, 강남역). 고가 램프와 같이 두 접선을 다 지키는 3차 곡선으로 잇는다(속도 보정 없이).
         if (!ok && !deck) {
@@ -3205,7 +3240,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         }
         // 곡선의 가장 굽은 곳에서 횡가속 3.5 m/s²를 넘지 않는 속도(추정, 도심 교차로 회전에서 운전자가 받아들이는 횡가속 3~4 m/s², 아무리 급해도 시속 14 km까지는 낸다)를 재어 간선에 남긴다.
         // 다음 차부터는 곡선 앞에서 미리 줄인다(위 rem < 60). 예전에는 각도만 보아 반경 10 m 남짓한 연결로를 시속 50 km로 돌았다.
-        if (exit > R) ag.cv[13] = exit; // otherwise both sides use cv[6]
+        if (exit > entry) ag.cv[13] = exit; // otherwise both sides use cv[6]
         if (!deck) recordTurn(ag, e, n, R);
       }
     }
@@ -3241,6 +3276,19 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
           const vx = gx + df * dx, vz = gz + df * dz, len = Mhypot(vx, vz) || 1;
           tx = vx / len; tz = vz / len;
         }
+      }
+    }
+    // On tight alley bends a change in the sampled road normal can
+    // move an offset lane sideways faster than the car can steer. Allow
+    // the longitudinal step plus the existing 3 m/s lane correction.
+    // Spawn and teleport poses use dt = 0 and must land immediately.
+    if (sameEdge && e.ly && !cv && dt > 0) {
+      const dx = x - m[4], dz = z - m[6], d2 = dx * dx + dz * dz;
+      const reach = (m[1] + 3) * dt;
+      if (d2 > reach * reach && d2 < 16) {
+        const scale = reach / Msqrt(d2);
+        x = m[4] + dx * scale;
+        z = m[6] + dz * scale;
       }
     }
     m[4] = x; m[6] = z;
@@ -3426,7 +3474,26 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   // [BLDG-A] V53 vanEve: evening home-delivery weight near Busan and Daegu homes (traffic-ext/freight.js homeAt), 0 elsewhere
   let tpQ = null, respawnBudget = 0, rushH = NaN, cyc = null, cycS = null, cycSP = null, tpFresh = 0, vanEve = 0, vanWas = 0;
   const separateEntries = e => e.ys && e.ow || e.kr && !e.ow && e.w >= 10;
-  const entryKey = (e, lane) => e.id * 8 + (separateEntries(e) ? lane : 0);
+  // 차로가 여럿인 서울 길. 같은 길에서 나란히 들어오는 차는 제 차로 앞차만 본다. 다른 길에서 돌아 들어온 차의 꽁무니는 어느 차로든 막힌 것으로 본다.
+  // 예전에는 네 차로 길도 입구에 한 대만 걸리면 모든 차로가 기다려, 초록불에 한 줄로만 들어갔다(강남역).
+  // 급각 갈림길은 뺀다: 맞은편 정지선에 선 차의 앞을 스치므로 한 대씩 나간다(왕십리).
+  const forks = new Map(), forked = u => { let f = forks.get(u); if (f == null) forks.set(u, f = !!nodes[u]?.[3].some(id => edges[id].forkStart || edges[id].forkOuter)); return f; };
+  // 나란히 들어가는 길의 차로 수(아니면 0). 차마다 매 프레임 묻기 때문에 1초쯤 기억한다(정밀도로지도가 붙으면 차로 수가 바뀐다)
+  let abN = new Int8Array(4096), abT = new Float64Array(4096), minRear = new Float32Array(4096).fill(1e9); // minRear: 그 길에서 입구에 가장 가까운 꽁무니
+  const abreast = e => {
+    const i = e.id; if (i < 0 || e.kr || e.ys) return 0;
+    if (i >= abT.length) { const N = new Int8Array(i * 2), T = new Float64Array(i * 2); N.set(abN); T.set(abT); abN = N; abT = T; const R = new Float32Array(i * 2).fill(1e9); R.set(minRear); minRear = R; }
+    if (abT[i] > simTime && abT[i] < simTime + 2) return abN[i];
+    abT[i] = simTime + 1; const n = laneCount(e); return abN[i] = n > 1 && !forked(e.u) ? n : 0;
+  };
+  const entryKey = (e, lane) => e.id * 8 + (separateEntries(e) || abreast(e) ? lane : 0);
+  const entryAhead = (ag, e, dest, reach) => {
+    if (minRear[dest.id] >= reach) return; // 입구가 비었다(대부분)
+    const lanes = separateEntries(dest), n = lanes ? 0 : abreast(dest), own = entries.get(dest.id * 8 + (lanes || n ? pickLane(ag, dest, 1) : 0));
+    let best = own;
+    for (let l = 0; l < n; l++) { const q = entries.get(dest.id * 8 + l); if (q && q !== own && q.ref.fe !== e && !(best?.rear <= q.rear)) best = q; }
+    return best;
+  };
   const sirs = [], entries = new Map(), entryPool = [], circulating = new Set();
   function updTimed(dt, playerPos, playerCarPos, npc) {
     const t0 = performance.now(), r = update(dt, playerPos, playerCarPos, npc);
@@ -3603,7 +3670,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (ag.hl?.a) ag.hl.s -= e.L;
     if (ag.isBus) ag.servedStop = false;
     ag.rampExit = e.ys && next;
-    m[0] = Mmax(0, m[0] - e.L); ag.edge = next; const pl = ag.lane; ag.lane = pickLane(ag, next, 1, e); if (next.rw) RW.spawn(ag, next, m[0], pl); ag.pt = ag.turn; ag.rtW = ag.turn = 0; ag.rtH = null;
+    m[0] = Mmax(0, m[0] - e.L); ag.edge = next; ag.fe = e; const pl = ag.lane; ag.lane = pickLane(ag, next, 1, e); if (next.rw) RW.spawn(ag, next, m[0], pl); ag.pt = ag.turn; ag.rtW = ag.turn = 0; ag.rtH = null;
     const c = ag.cv;
     if (c) {
       // A single steering curve can span a short intermediate arc. Fold it
@@ -3662,7 +3729,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       ag.jrT = simTime + RX.JAM_RECYCLE * 0.5; if (jamP && canRetire(ag,px,pz) || hashSeed(ag.slot, Mfloor(simTime)) < jamL * 0.5) ag.respawn = ag.jrF = 1;
     }
     // 3은 운전 가능한 차로 즉시 교체된 원본 인스턴스다.
-    const retire = !ag.way && (ag.respawn || ag.blockRecycle); // way: 정류장에서 기다리는 플레이어에게 가는 버스
+    // A routine off-camera request must not mask an existing deadlock.
+    const retire = !ag.way && (ag.blockRecycle > 1 ? ag.blockRecycle : ag.respawn || ag.blockRecycle); // way: 정류장에서 기다리는 플레이어에게 가는 버스
     // 심야 운행이 끝난 차가 다른 차량에 막혀 신호 한 주기 넘게 멈췄으면
     // 150 m 안쪽에서도 회수한다. 30 m 이내와 화면 안(inShot)은 보호한다.
     const nightOff = ag.off && ag.edge?.kr && dn < .3 &&
@@ -3773,6 +3841,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     lvl = wanted.level;
     const drive = st?.mode === 'drive' && playerCarPos && !st.car?.raceLock, car = drive ? st.car : null;
     if (!hold) refreshParked(px, pz);
+    for (const q of entries.values()) minRear[q.id] = 1e9;
     sirs.length = 0; entries.clear(); circulating.clear();
     MW?.mine(st, sirs, dt);
     for (let i = 0; i < agents.length; i++) {
@@ -3783,17 +3852,22 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       if (ag.edge.ring) markCirculating(ag, circulating);
       if (ag.edge.kr) rush.note(ag, simTime, jamP);
       // Snapshot the nearest rear bumper and its speed before any vehicle advances.
-      const key = entryKey(ag.edge, ag.lane), m = ag.motion, rear = m[0] - ag.len * .5;
-      let entry = entries.get(key);
-      if (!entry) {
-        entry = entryPool[entries.size] ??= { rear: 0, speed: 0, ref: null };
-        entries.set(key, entry);
-        entry.rear = Infinity;
-      }
-      if (rear < entry.rear) {
-        entry.rear = rear;
-        entry.ref = ag;
-        entry.speed = m[2] > 0 ? 0 : m[1];
+      const m = ag.motion, rear = m[0] - ag.len * .5;
+      if (rear < 60) { // 입구에서 더 먼 차는 들어오는 차를 막지 않는다
+        const key = entryKey(ag.edge, ag.lane);
+        let entry = entries.get(key);
+        if (!entry) {
+          entry = entryPool[entries.size] ??= { rear: 0, speed: 0, ref: null, id: 0 };
+          entries.set(key, entry);
+          entry.rear = Infinity;
+          entry.id = ag.edge.id;
+        }
+        if (rear < minRear[entry.id]) minRear[entry.id] = rear;
+        if (rear < entry.rear) {
+          entry.rear = rear;
+          entry.ref = ag;
+          entry.speed = m[2] > 0 ? 0 : m[1];
+        }
       }
       addOb(m[4], m[5], m[6], 0, 0, ag);
     }

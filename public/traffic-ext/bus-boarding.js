@@ -196,6 +196,7 @@ export function createBusBoarding(c) {
   const coming = d => { const m = mins(d), h = floor(m / 60); return tr(T[h ? 'nextH' : 'next'][d.pass.showNo && !d.pass.coach ? 1 : 0]).replace('{no}', label(d.pass.no)).replace('{h}', h).replace('{m}', h ? m % 60 : m); };
   /** 다음 버스가 1분 남을 때까지 버스 시계를 앞으로 돌린다 */
   function skip() {
+    if (disposed || !stop || c.rider()) return false;
     const d = soon[0], S = c.service?.(); if (!S || !d || d.bus || d.min < 2) return false;
     S.skip(d.min - 1.5); c.toast?.(tr(T.skipped[d.pass.showNo && !d.pass.coach ? 1 : 0]).replace('{no}', label(d.pass.no))); soon = S.due(stop, fleet()); view();
     return true;
@@ -203,7 +204,7 @@ export function createBusBoarding(c) {
   const eta = () => call && !call.came ? call.d / PACE : 0;
 
   // ---- 고속버스: 행선지와 건너뛰기 ----
-  let places = [], placesAt, placesN, service, terminals, opening, disposed = false;
+  let places = [], placesAt, placesN, service, terminals, opening, CR, disposed = false;
   // The optional module and its data are visit-scoped. Keep the original
   // destinations available while alias search is loading or offline.
   function clearPlaces() {
@@ -211,6 +212,8 @@ export function createBusBoarding(c) {
     clearTimeout(opening?.timer);
     opening = null;
     terminals?.release();
+    CR?.release();
+    CR = null;
     terminals = placesAt = placesN = service = null;
     places = [];
     picker.close();
@@ -227,7 +230,7 @@ export function createBusBoarding(c) {
         terminals = module.createTerminalPlaces(undefined, () => {
           if (picker.open && !disposed && !step && !c.rider()) picker.refresh(priced());
         });
-        terminals.tag(places);
+        terminals.prefetch(places);
       }, () => {
         if (opening !== visit) return;
         visit.timer = setTimeout(attempt, delay);
@@ -235,6 +238,18 @@ export function createBusBoarding(c) {
       });
     }
     attempt();
+    // Load timetable data independently of aliases. Ignore late imports
+    // and callbacks once the player has moved or routes were replaced.
+    const destinations = places;
+    import('./coach-real.js').then(module => {
+      if (places !== destinations || disposed) return;
+      const real = CR = module.createCoachReal(undefined, () => {
+        if (CR !== real || disposed) return;
+        real.tag(places, service.minute);
+        if (picker.open && !step && !c.rider()) picker.refresh(priced());
+      });
+      real.tag(places, service.minute);
+    }, () => {});
   }
   function reach() {
     const S = c.service?.();
@@ -250,10 +265,14 @@ export function createBusBoarding(c) {
     return places;
   }
   /** 깃든 시민의 나이와 버스 시계로 셈한 고속버스 요금. 목록에 보이는 값과 단말기에서 내는 값이 같다 */
-  const quote = (kind, km) => coachQuote(kind, km, { age: G()?.npc?.life?.n?.age, min: c.service?.()?.minute });
+  // 자료에 있는 터미널 쌍은 다음 출발의 실제 등급 요금을 낸다(나이 할인은 게임 규칙). to: 행선지 이름
+  // origin: 노선의 기점 이름. 공항에서 떠나는 노선이면 공항공사가 실은 요금을 쓴다(service.air, airport-bus.js)
+  const quote = (kind, km, to, origin) => { const o = { age: G()?.npc?.life?.n?.age, min: c.service?.()?.minute, base: c.service?.()?.air?.fare(origin, to) }; return to && CR?.quote(places[0]?.from, to, kind, o) || coachQuote(kind, km, o); };
   const priced = () => {
     const list = reach();
-    return (terminals ? terminals.tag(list) : list).map(p => ({ ...p, fare: quote(p.kind, p.km).n }));
+    const named = terminals ? terminals.tag(list) : list;
+    const timed = CR ? CR.tag(named, service.minute) : named;
+    return timed.map(p => ({ ...p, fare: quote(p.kind, p.km, p.name, p.origin).n }));
   };
   /** 고른 곳으로 가는 버스가 길 건너 정류장에만 서나 */
   const far = name => !!name && !!reach().find(p => p.name === name)?.across;
@@ -370,7 +389,7 @@ export function createBusBoarding(c) {
     return true;
   }
   // 요금은 문 안 단말기에서 낸다(지하철 개찰구와 같은 지갑). 지갑이 아직 없으면 그냥 탄다
-  const pay = async (bus, active) => { const I = G()?.interact; const to = goal(bus), kind = c.service?.()?.of(bus)?.kind; return I?.busEnter ? I.busEnter(c.no(bus), active, to ? quote(kind, to.km) : null) : true; };
+  const pay = async (bus, active) => { const I = G()?.interact; const to = goal(bus), r = c.service?.()?.of(bus); return I?.busEnter ? I.busEnter(c.no(bus), active, to ? quote(r?.kind, to.km, to.name, r?.from) : null) : true; };
 
   /** 버스 안에서 문으로 나간다. 0 앞문, 1 뒷문. 문이 닫혀 있으면 false */
   function leave(gate = 1) {
@@ -486,6 +505,7 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     if (step && st.seat !== control) step = null;
     if (bus) {
       armed = false; stop = null; clearPlaces();
+      if (soon.length) soon = [];
       if (call) release();
       if (t.bell) {
         if (t.stops > t.bell.stops) t.bell = null;
@@ -511,7 +531,14 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
         scan = .4;
         const e = st.mode === 'walk' && !busy() && !st.bike ? findStop() : null;
         if (!e && stop && !stop.dead && (stop.stopS > 0 || (gone += .4) < 5) && (step || armed)) { /* 정류장 자료를 다시 만드는 동안에는 기다린다 */ }
-        else if (e !== stop) { clearPlaces(); if (!e || !stop) stay = 0; stop = e; gone = 0; }
+        else if (e !== stop) {
+          // Never let the previous stop's departure survive a short
+          // walk away and back, even when the graph reuses the edge.
+          if (soon.length) soon = [];
+          clearPlaces();
+          if (!e || !stop) stay = 0;
+          stop = e; gone = 0;
+        }
         if (placesN && !c.service?.()?.coach) clearPlaces();
         if (stop) fit(stop);
         if (call && (call.e !== stop && hypot(at(call.e, call.e.stopS)[0] - P.x, at(call.e, call.e.stopS)[1] - P.z) > 60)) { release(); }
@@ -541,6 +568,13 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     /** 걷지 않고 바로 타기 (점검용) */
     seat(ag) { end(); clearPlaces(); return c.ride(ag); },
     get stepping() { return step?.bus || null; }, get stop() { return stop; }, get call() { return call; }, get armed() { return armed; }, get served() { return served; },
-    dispose() { disposed = true; clearPlaces(); bar?.remove(); picker.close(); },
+    dispose() {
+      disposed = true;
+      soon = [];
+      stop = null;
+      clearPlaces();
+      bar?.remove();
+      picker.close();
+    },
   };
 }
