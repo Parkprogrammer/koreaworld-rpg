@@ -223,6 +223,43 @@ for (const point of [{ lat: 33.470367, lon: 126.930074 }, { lat: 33.472708, lon:
 assert.equal(nearest({ lat: 33.471538, lon: 126.932538 }), null);
 assert.ok(distance(piers.seong, { lat: 33.472708, lon: 126.935001 }) > 480);
 
+// Revisit Seongsan with a parcel for the hall, then walk outside both
+// meeting points before delivery. Guidance must not sail back to Udo or
+// replace the next leg to Jeju with the completed crossing.
+for (const from of ['udo', 'udo2']) {
+  actor = 'recipient-' + from;
+  pos = piers[from];
+  show({ intent: { from, to: 'jeju' } });
+  button('배송 맡기')();
+  await button('승선 후 빠른 이동 → 제주 성산항')();
+  show();
+  button('하선하고 방문 기록')();
+  const state = book(actor).current();
+  assert.deepEqual(state.plan, { stops: [from, 'seong', 'jeju'], index: 1 });
+  assert.equal(state.parcel.crossed, true);
+  pos = { lat: 33.471538, lon: 126.932538 };
+  const target = [];
+  show({ navigate: (...point) => target.push(point) });
+  const guide = button('도착지 길 안내');
+  actor = 'another citizen';
+  guide();
+  actor = 'recipient-' + from;
+  button('위치와 시간 새로고침')();
+  guide();
+  assert.equal(target.length, 0);
+  button('도착지 길 안내')();
+  assert.deepEqual(target, [[33.472708, 126.935001, piers.seong.name]]);
+  assert.deepEqual(book(actor).current(), state);
+  pos = piers.seong.hall;
+  show();
+  button('짐 전달하기')();
+  assert.ok(book(actor).current().deliveries[from + '/seong']);
+  await button('섬 안 빠른 이동 → 제주항')();
+  show();
+  button('하선하고 방문 기록')();
+  assert.deepEqual(book(actor).current().back.stops, ['jeju', 'seong', from]);
+}
+
 // Independent points on the two public approaches to ferry-seongsanpo,
 // not derived from piers. A return should bring the citizen back to the
 // building used on the way out, not to the old roadside meeting point.
