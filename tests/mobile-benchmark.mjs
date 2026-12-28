@@ -10,6 +10,13 @@ assert.equal(connectedDevice('port: 12345', [serial], [serial]), undefined);
 assert.equal(connectedDevice('localhost:12345', [], ['emulator-5554', 'usb', serial]), serial);
 assert.throws(() => connectedDevice('12345 23456', [], [serial, '127.0.0.1:23456']));
 
+await assert.rejects(withReservation({
+  remote: async cmd => {
+    assert.equal(cmd, 'list');
+    throw Object.assign(Error('unavailable'), { code: 1, stdout: 'Permission denied' });
+  }
+}), /unavailable/);
+
 for (const fail of ['', 'connect', 'use', 'interrupt', 'cancel', 'retry']) {
   const controller = new AbortController();
   const commands = [];
@@ -18,6 +25,7 @@ for (const fail of ['', 'connect', 'use', 'interrupt', 'cancel', 'retry']) {
     commands.push(cmd);
     if (cmd === 'list') {
       if (fail === 'cancel') controller.abort();
+      if (!fail) throw Object.assign(Error('no reservations'), { code: 1, stdout: 'No reservations found.\n' });
       return 'existing';
     }
     if (cmd === 'create') {

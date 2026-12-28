@@ -200,4 +200,4 @@ Remote reservations use Google device minutes. Check quota before starting.`);
     console.log('Results:', out);
   }
 }
-main().catch(e => { console.error(e.stack); process.exitCode = 1; });
+main().catch(e => { if (e.stdout) console.error(e.stdout.trim().slice(0, 900)); console.error(e.stack); process.exitCode = 1; });

@@ -17,7 +17,14 @@ export function connectedDevice(output, before, after) {
 }
 
 export async function withReservation({ remote, devices, model, use, signal, log = console.log }) {
-  const list = async () => (await remote('list', '--short')).trim().split(/\s+/);
+  async function list() {
+    try { return (await remote('list', '--short')).trim().split(/\s+/); }
+    catch (error) {
+      // Android CLI reports an empty list on stdout and exits with status 1.
+      if (error.code === 1 && error.stdout?.trim() === 'No reservations found.') return [];
+      throw error;
+    }
+  }
   const before = await list();
   signal?.throwIfAborted();
   const output = await remote('create', model, '--connect=false');
