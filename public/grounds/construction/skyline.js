@@ -10,7 +10,7 @@ import { store } from './real.js';
 import { tower } from './tower.js';
 
 export const id = 'construction-skyline';
-export const R = 620;
+export const R = 480;
 export const FINE = 45;
 
 export const load = () => store;

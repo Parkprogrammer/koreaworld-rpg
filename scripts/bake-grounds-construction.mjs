@@ -38,7 +38,7 @@ const WHOLE = 45000;      // square metres up to which a site is one part
 const BARE = .78;         // share of the parts of wide building land where only earth is moved: a new quarter is built one block after the other
 const FEW = 3;            // things about on such a part
 const BARRIER = .8;       // metres, a barrier of plastic or concrete beside earthworks
-const FLATS = 10;         // blocks in one part at most
+const FLATS = 6;          // blocks in one part at most
 
 const dm = v => Math.round(v * 10) / 10;
 const middle = P => [0, 1].map(k => dm((Math.min(...P.map(p => p[k])) + Math.max(...P.map(p => p[k]))) / 2));

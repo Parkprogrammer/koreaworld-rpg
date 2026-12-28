@@ -7,7 +7,7 @@ import { DARK, ORANGE, STEEL, WHITE, YELLOW, beam, block, both, seat, stand } fr
 
 const DEEP = .15;
 const POSTS = 2;
-const RIBS = 60; // folds of the sheet drawn on a piece, on each side
+const RIBS = 34; // folds of the sheet drawn on a piece, on each side
 const SHEETS = [[.71, .72, .69], [.66, .69, .68], [.72, .71, .66], [.62, .67, .69]];
 const STRIPES = [[.28, .42, .47], [.33, .45, .37], [.35, .4, .48], null]; // of the band along the top
 const OPEN = [8, 18]; // hours

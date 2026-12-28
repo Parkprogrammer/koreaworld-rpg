@@ -8,7 +8,7 @@ import { cellOf } from '../../korea-cells.mjs';
 import { area, fromSegment, inside, lengthOf } from '../shapes.mjs';
 
 const INSETS = [.7, 3.5, 7]; // metres inside the outline that are tried in turn
-const BESIDE = 5;            // metres, and up to twice as many, from a run that stands already, where no second one is set
+const BESIDE = 8;            // metres, and up to twice as many, from a run that stands already, where no second one is set
 const LONGEST = 30;          // metres of a piece
 const OPEN = 1e5;            // square metres from which only the sides at roads and houses are shut off
 const SIGHT = 25;            // metres to these

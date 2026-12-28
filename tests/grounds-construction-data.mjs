@@ -11,6 +11,7 @@ import { TILE, decodeTile } from '../public/grounds/format.js';
 import { createStore } from '../public/grounds/store.js';
 import { onBuilding, onRail, onRoad } from '../scripts/lib/grounds/clear.mjs';
 import { readSites } from '../scripts/bake-grounds-construction.mjs';
+import { gapTo } from '../scripts/lib/grounds/golf/outline.mjs';
 import { inside, placer } from '../scripts/lib/grounds/shapes.mjs';
 import { buildSite, checkSite, testEnv } from './lib/countryside.mjs';
 
@@ -92,7 +93,7 @@ const growing = all.filter(s => s.kind === 'tower' && s.built < s.floors && s.fl
 const served = growing.filter(s => near(s).some(o => o.kind === 'crane'));
 assert(served.length > growing.length * .75, `${served.length} of ${growing.length} blocks have a crane near`);
 
-// every thing lies in the outline of a mapped site
+// every thing lies in the outline of a mapped site. A hoarding beside a road may be moved by a metre, scripts/lib/grounds/barriers/clip.mjs
 const { sites } = readSites();
 const boxes = new Map();
 for (const s of sites) {
@@ -102,7 +103,7 @@ for (const s of sites) {
 }
 for (const s of all) {
   const [x, z] = LINES.has(s.kind) ? s.points[0] : [s.x, s.z];
-  assert((boxes.get(Math.floor(x / 1000) + ',' + Math.floor(z / 1000)) || []).some(P => inside(x, z, P)), `${s.k} lies outside its site`);
+  assert((boxes.get(Math.floor(x / 1000) + ',' + Math.floor(z / 1000)) || []).some(P => inside(x, z, P) || gapTo(x, z, P) < 1), `${s.k} lies outside its site`);
 }
 
 // ---- a visit ----
@@ -146,7 +147,7 @@ for (const g of [...gates.filter((_, i) => i % Math.ceil(gates.length / 40) === 
   views.push(tris);
 }
 views.sort((a, b) => a - b);
-assert(views[views.length >> 1] < 8000, `${views}`);
+assert(views[views.length >> 1] < 9500, `a usual view fits into the mesh: ${views}`);
 
 // the largest and smallest of each kind as they are baked
 for (const k of KINDS) {

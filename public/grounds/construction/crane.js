@@ -8,7 +8,7 @@ import { CONCRETE, DARK, RED, STEEL, WHITE, YELLOW, beam, blade, block, both, se
 
 const PAINTS = [YELLOW, YELLOW, [.76, .74, .68], [.68, .25, .17]];
 const HALF = 1;       // metres from the middle of the mast to its corners
-const PANELS = 11;    // of lattice on a mast, however high
+const PANELS = 8;    // of lattice on a mast, however high
 const COUNTER = 14;
 const RAISED = 1.05;  // radians from level: a luffing jib that is parked
 const GLASS = [.2, .26, .3];
@@ -49,7 +49,7 @@ const lamp = (S, p) => S.mark(0, 1).box(p[0], p[1], p[2], .36, .36, .36, [.85, .
 function level({ far, near }, y, site, paint) {
   const { reach } = site;
   const peak = y + 7;
-  boom(far, (t, a, up) => [a, y + 1.2 + up, 1 + t], reach - 1, 1.5, 9, paint);
+  boom(far, (t, a, up) => [a, y + 1.2 + up, 1 + t], reach - 1, 1.5, 7, paint);
   far.box(0, y + 1.1, -COUNTER / 2 - .5, 1.5, .3, COUNTER - 1, tint(paint, .9), { bottom: true });
   far.box(0, y - .6, -COUNTER + 1, 1.3, 2.7, 2.6, CONCRETE, { bottom: true });
   far.box(0, y + 1.4, -COUNTER + 4.4, 1.1, 1, 1.6, STEEL);
@@ -70,7 +70,7 @@ function luffing({ far, near }, y, site, paint) {
   const long = site.reach;
   const back = 6.5;
   const tip = [0, y + 1.6 + long * s, 1 + long * c];
-  boom(far, (t, a, up) => [a, y + 1.6 + t * s + up * c, 1 + t * c - up * s], long, 1.5, 9, paint);
+  boom(far, (t, a, up) => [a, y + 1.6 + t * s + up * c, 1 + t * c - up * s], long, 1.5, 7, paint);
   far.box(0, y + .9, -back / 2, 2.2, .5, back, tint(paint, .9), { bottom: true });
   far.box(0, y - .4, -back + .6, 2, 2.6, 1.7, CONCRETE, { bottom: true });
   far.box(0, y + 1.4, -back + 2.7, 1.8, 1.3, 1.8, STEEL);

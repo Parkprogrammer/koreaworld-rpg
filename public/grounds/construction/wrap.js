@@ -11,10 +11,10 @@ const FORMS = [[.47, .34, .28], [.36, .42, .46], [.55, .45, .24]];
 /** Corners of a rectangle grown by e metres, counted round */
 const ring = (long, wide, e) => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => [a * (long / 2 + e), b * (wide / 2 + e)]);
 
-/** Nets on brackets along the long sides, or all round, up to a height */
+/** Nets on brackets along the long sides, or all round, up to a height. On a high building only the lowest four are drawn */
 export function nets(S, long, wide, high, round = false) {
   const [inner, outer] = [ring(long, wide, .1), ring(long, wide, RULE.out)];
-  for (let y = Math.min(RULE.every, high) - 2.5; y < high - 3; y += RULE.every) {
+  for (let y = Math.min(RULE.every, high) - 2.5; y < Math.min(high - 3, 4 * RULE.every); y += RULE.every) {
     for (let i = 0; i < 4; i += round ? 1 : 2) {
       const j = (i + 1) % 4;
       const at = (P, k, up) => [P[k][0], y + up, P[k][1]];

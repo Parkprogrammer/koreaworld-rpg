@@ -16,7 +16,7 @@ import { heads, pit, raft } from './surface.js';
 
 export const id = 'construction';
 export const R = 210;
-export const FINE = 32;
+export const FINE = 28;
 
 export const load = () => store;
 export const away = () => {

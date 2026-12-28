@@ -6,6 +6,7 @@ import { STOREY } from './rules.js';
 import { CONCRETE, DARK, FRESH, ORANGE, RUST, STEEL, both, block, seat, stand } from './parts.js';
 import { climbing, nets } from './wrap.js';
 
+const LOW = 9;        // storeys whose balconies are seen from below
 const HOME = 9;       // metres of a dwelling along the block
 const DEEP = 1.3;     // metres of a balcony
 const BEHIND = 9;     // storeys that the windows are behind the frame
@@ -47,7 +48,7 @@ export function* tower(site, f, env, out) {
     const [y, col] = [i * h, wall(i)];
     // the balcony with its parapet, seen from the front and from below; at the back the wall under the windows
     far.quad([-long / 2, y - .15, wide / 2], [long / 2, y - .15, wide / 2], [long / 2, y + (i < glazed ? 1 : .12), wide / 2], [-long / 2, y + (i < glazed ? 1 : .12), wide / 2], col);
-    if (i) far.quad([-long / 2, y - .15, face], [long / 2, y - .15, face], [long / 2, y - .15, wide / 2], [-long / 2, y - .15, wide / 2], tint(col, .8));
+    if (i && i < LOW) far.quad([-long / 2, y - .15, face], [long / 2, y - .15, face], [long / 2, y - .15, wide / 2], [-long / 2, y - .15, wide / 2], tint(col, .8));
     far.quad([long / 2, y - .2, -wide / 2 - .04], [-long / 2, y - .2, -wide / 2 - .04], [-long / 2, y + 1.1, -wide / 2 - .04], [long / 2, y + 1.1, -wide / 2 - .04], col);
     if (i % 8 === 7) yield;
   }
