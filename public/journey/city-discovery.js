@@ -236,8 +236,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       if (a && b) {
         const via = t.via && rail.stations.find(s => s.name === t.via);
         const km = (u, v) => Math.hypot(u.x - v.x, u.z - v.z) / 1e3;
-        railLog.add(via ? km(a, via) + km(via, b) : km(a, b));
-        save();
+        recordRailRide(via ? km(a, via) + km(via, b) : km(a, b));
       }
     }
     const pay = (xp, won, msg) => { if (held) holdPay({ xp, won, msg }); else { if (msg) toast?.(msg); try { reward?.(xp, won); } catch {} } };
@@ -325,6 +324,10 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const relocation = tp => tp[3] === 'spawn' || searchJump(tp);
   // 여행 돌아보기(review-core.js)용 기차 거리: 기차 여행 한 번마다 출발역과 도착역 사이 직선 거리
   const railLog = createRailLog(core.saved);
+  function recordRailRide(km) {
+    railLog.add(km);
+    save();
+  }
   // A slow first download should not erase the trip that requested it.
   let tpSeen = G?.st?.tpFrom;
   if (tpSeen && tpSeen[2] >= requestedAt - 5e3 && !relocation(tpSeen)) {
@@ -4781,6 +4784,7 @@ body.photo-mode #view-hint{display:none}`;
     };
   }
   Object.assign(api, { mail, checkMail, mailCard });
+  api.recordRailRide = recordRailRide;
   if (G) G.cities = api;
   return api;
 }
