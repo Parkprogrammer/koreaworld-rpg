@@ -22,7 +22,10 @@ function destination(action, title, extra) {
 
 // Bearings describe positions on the game plane only. Positive z points south.
 export function direction(anchor, point) {
-  const dx = point[3] - anchor[3], dz = point[4] - anchor[4];
+  return bearing(point[3] - anchor[3], point[4] - anchor[4]);
+}
+
+export function bearing(dx, dz) {
   if (!dx && !dz) return '';
   const sector = Math.round(Math.atan2(dx, -dz) * 4 / Math.PI);
   return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(sector + 8) % 8] + ' ';
