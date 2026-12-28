@@ -25,6 +25,13 @@ export function civicKinds(q) {
   if (/^(?:경찰|경찰관서|police)$/.test(text)) return ['police', 'police_hq'];
   if (/^(?:소방(?:서|기관)?|119 ?(?:안전센터|지역대)|fire station|fire department)$/.test(text)) return ['fire'];
   if (/^(?:보건(?:소|지소|진료소|기관)|(?:public )?health cent(?:er|re)|public health clinic)$/.test(text)) return ['health_center'];
+  // Only explicit categories. Keep place names and campus searches on
+  // their existing paths, including e.g. 학교면 and 대학교.
+  if (/^(?:학교|schools?)$/.test(text)) return ['school'];
+  if (/^(?:초등학교|초교|(?:elementary|primary) schools?)$/.test(text)) return ['초등학교'];
+  if (/^(?:중학교|middle schools?)$/.test(text)) return ['중학교'];
+  if (/^(?:고등학교|고교|high schools?)$/.test(text)) return ['고등학교'];
+  if (/^(?:도서관|library|libraries)$/.test(text)) return ['library'];
   return [];
 }
 
