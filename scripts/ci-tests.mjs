@@ -963,6 +963,7 @@ const owners = [
   [/^scripts\/regional-services\/(?:village-pages\.mjs|areas\.mjs|(?:village-programs|import-portal|portal_source)\.py)$/, ['village-programs', 'village-guide']],
   [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui', 'southern-ferries', 'regional-island-hubs']],
   [/^(?:public\/(?:journey|data)|scripts)\/trails\//, ['regional-trails', 'trails-days', 'trails-planner']],
+  [/^(?:public\/(?:journey\/trails\/(?:cycle-roads\/|index\.js)|data\/cycle-roads\/)|scripts\/cycle-roads\/|data\/amenities\/cycle-endpoints\.json)/, ['cycle-roads', 'cycle-visits', 'cycle-handset']],
   [/^public\/(?:journey\/trails\/(?:sports\/|index\.js|line\.js)|data\/regional-sports\/)/, ['sports-loop', 'sports-handset']],
   [/^scripts\/regional-services\/(?:portal_source\.py|sports\.py|sports-pages\.mjs|areas\.mjs|import-portal\.py)$/, ['sports-loop', 'sports-handset']],
   [/^data\/places\/(?:portal-(?:venues|leisure)\.json|regional-sports\.json|regional-areas\.json\.gz)$/, ['sports-loop', 'sports-handset']],

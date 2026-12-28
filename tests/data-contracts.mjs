@@ -11,6 +11,8 @@ import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs } from '../public/journey/township-index.js';
+import { areas as cycleAreas } from '../public/journey/trails/cycle-roads/areas.js';
+import { decode as decodeCycleRoads } from '../public/journey/trails/cycle-roads/catalog.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
@@ -429,6 +431,13 @@ for (const [area,, guide] of connectionAreas) {
   }
 }
 assert.deepEqual([...missingGuides], [], 'connection guides missing from the area index');
+for (const [index, area] of cycleAreas.entries()) {
+  const name = 'cycle-roads/' + index + '.json';
+  assert.equal(area[4].href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name), name);
+  decodeCycleRoads(json(name), area);
+  buildConsumers[name] = ['public/journey/trails/cycle-roads/areas.js'];
+}
 for (const [province,, url] of sportsRegions) {
   const name = 'regional-sports/' + url.pathname.split('/').pop();
   assert.match(name, /^regional-sports\/[a-z]{2}\.json$/);
