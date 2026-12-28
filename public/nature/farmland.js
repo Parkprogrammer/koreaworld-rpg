@@ -124,10 +124,15 @@ export function createFarmland(env, scene) {
   }
   const requestSalt = optional(async () => {
     const result = await env.json('nature/salt-pans.json', env.signal);
-    if (!dead) pendingSalt = saltBlocks(result);
+    if (dead) return;
+    const at = result?.at;
+    if (!Array.isArray(at) || !at.length || at.length % 2 || !at.every(Number.isSafeInteger)) {
+      throw Error('Invalid salt-pan coordinates');
+    }
+    pendingSalt = saltBlocks(result);
   });
   const requestDistrict = env.unzip && optional(async farms => {
-    const bytes = await env.unzip('nature/farm-districts.bin');
+    const bytes = await env.unzip('nature/farm-districts.bin', env.signal);
     const registry = await farms;
     if (!dead) pendingDistrict = readFarmDistricts(bytes, registry, CELL);
   });
@@ -560,7 +565,8 @@ export function createFarmland(env, scene) {
         if (!asked && (!retryAt || performance.now() >= retryAt)) {
           asked = true;
           if (retryAt) globalThis.removeEventListener?.('online', reconnect);
-          requestSalt(true);
+          // Only first entry and a real online event bypass the optional backoff.
+          requestSalt(!retryAt);
           const farms = registry();
           farms.then(d => { if (!dead) data = d; }, () => {
             if (dead) return;
@@ -570,7 +576,7 @@ export function createFarmland(env, scene) {
             retryDelay = min(8000, retryDelay * 2);
             globalThis.addEventListener?.('online', reconnect, { once: true });
           });
-          requestDistrict?.(true, farms);
+          requestDistrict?.(!retryAt, farms);
         }
         return;
       }
