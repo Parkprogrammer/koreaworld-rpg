@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3480,
-  "layer2Assets": 3375,
+  "totalAssets": 3482,
+  "layer2Assets": 3377,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -64924,17 +64924,17 @@
     {
       "path": "models/heroes/station-city-jinju.glb",
       "watermarkId": "models/heroes/station-city-jinju.glb",
-      "sha256": "a5698ff5e70ea709a17509f9991766cb936716322391ba14b29066cddafb17e3",
-      "bytes": 456580,
+      "sha256": "389b207f2ba3b202dd27c133b1ea5e48bd9c2d8ae41d3a8883a0a77a77efad9f",
+      "bytes": 453208,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1750,
-      "matchedBits": 1518,
-      "matchRate": 0.867429,
-      "zScore": 30.7413,
-      "tris": 14136,
+      "geomBits": 1498,
+      "matchedBits": 1347,
+      "matchRate": 0.899199,
+      "zScore": 30.9012,
+      "tris": 11980,
       "quantTransforms": [
         {
           "s": [
