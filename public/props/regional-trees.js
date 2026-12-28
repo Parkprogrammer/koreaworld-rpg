@@ -10,19 +10,12 @@
 // 지방 국립대 캠퍼스 길 가로수 줄(public/props/campus-data.js 윤곽, scripts/bake-regional-campuses.mjs): 같은 가로수 풀,재질에 나무를 더함(아래 campusTrees)
 import { CAMPUSES } from './campus-data.js';
 import { createSurvey } from './regional-trees/around.js';
+import { mixOf } from './regional-trees/mix.js';
 import { palmy } from '../nature/jeju-places.js'; // 제주 중문, 공항 앞 야자수 길에는 다른 가로수를 세우지 않음
 export function make(L) {
   const { hash } = L;
   const { hypot: Mhypot, floor: Mfloor, max: Mmax } = Math;
-  // 시도 비율 [은행, 활엽, 침엽], 추정(일반 지식: 대구 이팝,느티, 광주,전주 은행, 대전,청주 양버즘, 진해,경주 벚, 제주 상록 활엽, 강원 해안 해송)
-  const SIDO = {
-    경기: [0.45, 0.55, 0], 인천: [0.4, 0.55, 0.05], 강원: [0.3, 0.5, 0.2], 대전: [0.35, 0.65, 0], 세종: [0.3, 0.7, 0], 충남: [0.4, 0.6, 0], 충북: [0.4, 0.6, 0],
-    광주: [0.55, 0.45, 0], 전북: [0.45, 0.55, 0], 전남: [0.35, 0.55, 0.1], 대구: [0.45, 0.55, 0], 경북: [0.4, 0.6, 0], 울산: [0.45, 0.5, 0.05], 부산: [0.3, 0.6, 0.1],
-    경남: [0.3, 0.65, 0.05], 제주: [0.05, 0.75, 0.2],
-  };
-  // 시군구 덮어쓰기(추정): 담양 메타세쿼이아 길, 전주 은행, 경주 벚, 창원(진해) 벚
-  const SGG = { 담양군: [0.1, 0.3, 0.6], 전주시: [0.65, 0.35, 0], 경주시: [0.2, 0.8, 0], 창원시: [0.2, 0.75, 0.05] };
-  const DEF = [0.42, 0.58, 0];
+  // 시도 비율 [은행, 활엽, 침엽]: 실측 자료가 있는 시도는 센 값, 나머지는 추정 (regional-trees/mix.js)
   const COAST_P = 0.55;
   const ring8 = (R, out = []) => { for (const r of R) for (let i = 0; i < 8; i++) out.push([Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r]); return out; };
   const MAC = ring8([1250, 2500], [[0, 0]]), FINE = ring8([300, 600], [[0, 0]]);
@@ -31,7 +24,7 @@ export function make(L) {
   const coastal = (macroCoverAt, coverAt, x, z) => !!macroCoverAt && !!coverAt && MAC.some(([a, b]) => macroCoverAt(x + a, z + b) === 3) && FINE.some(([a, b]) => coverAt(x + a, z + b) === 3);
   // 비율 [g, b, p] → 바닷가 덮어쓰기
   const ratios = (reg, coast) => {
-    let r = (reg && (SGG[reg.sigungu] || SIDO[reg.sido])) || DEF;
+    let r = mixOf(reg);
     if (coast && r[2] < COAST_P) { const k = (1 - COAST_P) / Mmax(1e-9, r[0] + r[1]); r = [r[0] * k, r[1] * k, COAST_P]; }
     return r;
   };
@@ -205,5 +198,5 @@ export function make(L) {
       dispose() { dead = true; survey.dispose(); if (w && st?.treePlacer === w) st.setTreePlacer(w.wrapped); },
     };
   };
-  return { SIDO, SGG, ratios, regionOf, coastal, speciesOf, remap, remapSteps, campusTrees, CAMPUS_MAX, wrap, create };
+  return { ratios, regionOf, coastal, speciesOf, remap, remapSteps, campusTrees, CAMPUS_MAX, wrap, create };
 }
