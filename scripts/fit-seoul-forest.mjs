@@ -59,12 +59,19 @@ const pts = [...H.keys()].map(k => k.split(',').map(Number)).filter(([x, z]) => 
 // The pond and the fountain square lie level (their heights are ESTIMATES between the ground on either side); the rest of the ground passes smoothly between them.
 const plate = (x, z) => { const p = onPitch(x, z, 10); if (p?.[0]) return p[0]; const c = Math.cos(POND.yaw), s = Math.sin(POND.yaw), u = (x - POND.x) * c - (z - POND.z) * s, v = (x - POND.x) * s + (z - POND.z) * c; if (Math.abs(u) < POND.a + 9 && Math.abs(v) < POND.b + 11) return 13.2; return inRing(SQUARE, x, z) || edge(SQUARE, x, z) < 10 ? 13.6 : 0; };
 for (const [x, z] of pts) { const y = RELAY.some(P => inRing(P, x, z)) && plate(x, z); if (y) H.set(key(x, z), y); if (onPond(x, z) || y === 13.2 && C.get(key(x, z)) === 3) C.set(key(x, z), 2); }
+// the hollow of the open air stage: the stage and its court are the lowest place, the seats before it climb westward and the ground behind and beside it is higher too
+// (guide map of the park: 분지 형태; photographs mediahub.seoul.go.kr 2007590). Its depth and the pitch of the bank are ESTIMATES
+const BOWL = { x: 5565.8, z: 2532.5, yaw: -.333, y: 12.6 };
+const bowl = (x, z) => { const c = Math.cos(BOWL.yaw), s = Math.sin(BOWL.yaw), u = (x - BOWL.x) * c - (z - BOWL.z) * s, v = (x - BOWL.x) * s + (z - BOWL.z) * c, a = Math.max(0, -12 - u, u - 13), b = Math.max(0, Math.abs(v) - 14); return BOWL.y + .14 * Math.hypot(a, b); };
+const sink = () => { for (const [x, z] of pts) if (Math.hypot(x - BOWL.x, z - BOWL.z) < 45) { const k = key(x, z), y = Math.round(bowl(x, z) * 10) / 10; if (H.get(k) > y) H.set(k, y); } };
+sink();
 { // all grounds at once: two of them touch
   const free = pts.filter(([x, z]) => RELAY.some(P => inRing(P, x, z)) && !plate(x, z)), Q = new Map(free.map(p => [key(...p), 14]));
   const get = (x, z) => Q.get(key(x, z)) ?? H.get(key(x, z));
   for (let i = 0; i < 6000; i++) { let most = 0; for (const [x, z] of free) { const k = key(x, z), was = Q.get(k), y = was + 1.8 * ((get(x - 10, z) + get(x + 10, z) + get(x, z - 10) + get(x, z + 10)) / 4 - was); Q.set(k, y); most = Math.max(most, Math.abs(y - was)); } if (most < 1e-5) break; }
   for (const [k, y] of Q) H.set(k, Math.round(y * 10) / 10);
 }
+sink();
 const count = {};
 for (const [x, z] of pts) {
   const k = key(x, z), was = C.get(k); let c = was;
@@ -86,7 +93,7 @@ for (const { k, tx, tz, f, raw, d } of tiles) {
 const ground = (x, z) => { const i = Math.floor(x / 10) * 10, j = Math.floor(z / 10) * 10, u = (x - i) / 10, v = (z - j) / 10, h = (a, b) => H.get(key(a, b)); return u + v <= 1 ? h(i, j) + (h(i + 10, j) - h(i, j)) * u + (h(i, j + 10) - h(i, j)) * v : h(i + 10, j + 10) + (h(i, j + 10) - h(i + 10, j + 10)) * (1 - u) + (h(i + 10, j) - h(i + 10, j + 10)) * (1 - v); };
 for (const name of ['bake.json', 'bake_5_2.json']) {
   const f = path.join(PUB, 'chunks', name), was = fs.readFileSync(f, 'utf8'); let n = 0;
-  const next = was.replace(/\[(\d+),(5[45]\d\d(?:\.\d+)?),(-?[\d.]+),(2[1-5]\d\d(?:\.\d+)?)/g, (m, slot, x, y, z) => { if (!RELAY.some(P => inRing(P, +x, +z))) return m; const to = Math.round(ground(+x, +z) * 10) / 10; if (Math.abs(to - y) < .05) return m; n++; return `[${slot},${x},${to},${z}`; });
+  const next = was.replace(/\[(\d+),(5[45]\d\d(?:\.\d+)?),(-?[\d.]+),(2[1-5]\d\d(?:\.\d+)?)/g, (m, slot, x, y, z) => { if (!RELAY.some(P => inRing(P, +x, +z)) && Math.hypot(x - BOWL.x, z - BOWL.z) > 45) return m; const to = Math.round(ground(+x, +z) * 10) / 10; if (Math.abs(to - y) < .05) return m; n++; return `[${slot},${x},${to},${z}`; });
   if (n) { dirty++; console.log(`[fit-seoul-forest] ${name}: ${n} props`); if (!CHECK) fs.writeFileSync(f, next); }
 }
 console.log('[fit-seoul-forest]', dirty ? JSON.stringify(count) : 'nothing to change'); if (CHECK && dirty) process.exit(1);

@@ -145,7 +145,7 @@ const make = {
     const block = (u, v, r = .5) => solid(...world(s, u, v), r, y + 3); for (let v = -4.6; v <= 4.7; v += .9) block(6.2, v); for (const e of [-1, 1]) { for (let u = .9; u < 7.4; u += .7) block(u, e * 9.2, .35); for (const v of [7.2, 7.8, 8.4, 9]) block(.8, e * v, .35); for (const u of [1.5, 2.7]) block(u, e * 6.4, .7); }
   },
   * seats(s, env, { far, solid }) { // rows on the slope before the court, broken and shifted against each other
-    for (let r = 0; r < 5; r++) { for (let i = 0; i < 11; i++) { if (hash(r, i, 21) < .2) continue; const v = (i - 5) * 2.55 + (r & 1 ? 1.1 : 0) + hash(r, i, 22) * .5, u = -11.4 - r * 2.3 - hash(r, i, 23) * .7, [x, z] = world(s, u, v); if (abs(v + 10.3 - (u + 9) * .97) < 3.6 || abs(v - 10.3 + (u + 9) * .64) < 3.2 || !env.free(x, z, .9)) continue; // the two paths of the map
+    for (let r = 0; r < 6; r++) { for (let i = 0; i < 11; i++) { if (hash(r, i, 21) < .2) continue; const v = (i - 5) * 2.55 + (r & 1 ? 1.1 : 0) + hash(r, i, 22) * .5, u = -11.6 - r * 2.5 - hash(r, i, 23) * .7, [x, z] = world(s, u, v); if (abs(v + 10.3 - (u + 9) * .97) < 3.6 || abs(v - 10.3 + (u + 9) * .64) < 3.2 || !env.free(x, z, .9)) continue; // the two paths of the map
       const y = env.H(x, z), w = hash(r, i, 24) < .35; far.at(x, y, z, s.yaw); far.box(0, -.3, 0, .55, .72, 2.1, [.66, .65, .62]); if (w) far.box(0, .42, 0, .57, .05, 2.12, [.40, .30, .24]); for (const k of [-.6, .6]) solid(...world(s, u, v + k), .35, y + .45); } yield; }
   },
   * shade(s, env, out) { // the walk from the entrance to the family lawn: trodden earth on both sides of the path (photographs mediahub.seoul.go.kr 2016123), under old zelkovas

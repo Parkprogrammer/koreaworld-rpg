@@ -100,6 +100,16 @@ assert.ok(guards.every(g => !coll.extra.includes(g)));
     assert.ok(Math.max(...H) - Math.min(...H) < slope, k + ' is level, not ' + (Math.max(...H) - Math.min(...H)).toFixed(2));
     for (const [x, z] of sown) { const p = x - q.x, r = z - q.z; assert.ok(Math.abs(p * c + r * t) > a || Math.abs(r * c - p * t) > b, 'a tree on ' + k + ' at ' + [x, z]); }
   }
+  // from far away plain faces stand in for them: each in the place of the full one, and never both within FROM
+  const F = await import('../public/nature/seoulsup-far.js'), { appendSite } = await import('../public/nature/kit.js'), N2 = await import('../public/nature/seoulsup.js'), plain = F.sites(null, 5460, 2400, 900);
+  for (const [k, full] of [['gateball', 'gateball'], ['turf', 'turf'], ['basket', 'basket'], ['skate', 'skate'], ['square', 'square'], ['walk', 'horses'], ['shade', 'shade'], ['stage', 'stage']]) { const p = plain.find(q => q.k === k), q = one(full); assert.ok(p && Math.hypot(p.x - q.x, p.z - q.z) < .1, 'plain ' + k); }
+  assert.equal(plain.filter(q => /^tank/.test(q.k)).length, TANKS.length);
+  assert.ok(F.FROM < N2.R, 'no gap between the full and the plain ones');
+  const shown = d => { const big = []; appendSite([], big, 'a', { R: F.R, F: F.FINE, from: F.FROM, own: true, far: { n: 3 }, near: { n: 0 } }, d, false); return big.length; }; assert.deepEqual([0, F.FROM - 1, F.FROM + 1, F.R - 1, F.R + 1].map(shown), [0, 0, 1, 1, 0]);
+  // the open air stage lies in a hollow: level in front, the seats climb away from it, the path behind it is higher as well
+  const sg = one('stage'), SH = (u, v) => heightAt(sg.x + Math.cos(sg.yaw) * u + Math.sin(sg.yaw) * v, sg.z - Math.sin(sg.yaw) * u + Math.cos(sg.yaw) * v), floor = SH(0, 0);
+  assert.ok(wide(sg.x, sg.z, 4) < .3, 'the court of the stage is level'); assert.ok(SH(-27, 0) - floor > 1.5 && SH(-18, 0) > floor + .4 && SH(-27, 0) > SH(-18, 0) + .5, 'the seats climb: ' + [0, -12, -18, -27].map(u => SH(u, 0).toFixed(1)));
+  assert.ok(SH(20, 0) > floor + .4, 'higher ground behind the stage');
   assert.ok(one('stage') && one('seats') && one('horses') && one('herd'), 'stage, seats and racehorses');
   assert.ok(sown.every(([x, z]) => Math.hypot(x - 5565.8, z - 2532.5) > 9), 'no tree on the stage');
   for (const [x, z] of TANKS) assert.notEqual(cover(x, z), 3, 'a settling tank is no lake');

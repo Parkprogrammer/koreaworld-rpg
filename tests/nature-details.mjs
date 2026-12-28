@@ -29,6 +29,9 @@ const { origin: O } = JSON.parse(fs.readFileSync(new URL('../public/chunks/manif
 {
   const scene = new THREE.Scene(), pool = naturePool(NS, scene), g = sculpt().box(0, 0, 0, 1, 1, 1, [1, 0, 0]).done();
   assert.equal(pool.show([{ id: 'a', g }, { id: 'b', g }]), g.n * 2); assert.equal(scene.children.length, 1); assert.ok(pool.show([]) === 0 && !pool.mesh.visible); assert.ok(g.n * 2 < CAP);
+  // a pool that starts small makes room when more is shown, and keeps what it holds
+  const tight = naturePool(NS, new THREE.Scene(), undefined, null, 'tight', g.n), room = () => tight.mesh.geometry.attributes.position.count; assert.equal(room(), g.n); tight.show([{ id: 'a', g }]); assert.equal(room(), g.n);
+  assert.equal(tight.show([{ id: 'a', g }, { id: 'b', g }]), g.n * 2); assert.equal(room(), 3000); const Q = tight.mesh.geometry.attributes; for (const k in Q) assert.equal(Q[k].count, 3000, k); assert.deepEqual([...Q.position.array.slice(g.n * 3, g.n * 6)], [...Q.position.array.slice(0, g.n * 3)]); assert.ok(Q.color.array[g.n * 4]);
 }
 { // the silvergrass of Haneul Park: its size, and the straw stands all winter, is cut in spring and flowers in autumn
   const { cells, silverSeason } = await import('../public/nature/silver-field.js'), n = cells(J('nature/silver-field.json')).length * 4, S = silverSeason;
