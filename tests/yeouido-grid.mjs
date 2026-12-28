@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 // Match the exports actually passed to createHanWater by src/lazy-entry.js.
 import * as T from '../src/three-ns.js';
+import {cruisePose,circuitSeconds} from '../public/hanriver/yeouido-cruise.js';
 import {heightAt} from '../scripts/bake-props.mjs';
 import cells from '../public/hanriver/yeouido-grid-data.js';
-import {tileHeight} from '../public/hanriver/yeouido-grid.js';
-import {createYeouido} from '../public/hanriver/yeouido.js';
+import {tileHeight,buildGrid} from '../public/hanriver/yeouido-grid.js';
+import {createYeouidoVisit,nearYeouido} from '../public/hanriver/han-water.js';
+import {createYeouido,prepareYeouido} from '../public/hanriver/yeouido.js';
 
 import {decodeTerrainTile} from '../src/chunk-format.js';
 const tiles=new Map();
@@ -91,19 +93,179 @@ assert(cells.some(([x,z,,,m])=>x===-76&&z===89&&m.some(([k])=>k===34)));
 
 assert(doors.some(([k,x,z])=>k===13&&Math.hypot(x+3979.64,z-4408.68)<.1));
 assert(sources.has(617983159)&&sources.has(473697340));
-const scene=new T.Scene(),park=createYeouido(T,scene,getMeter);
-for(const [x,z] of areas.values())park.update(.016,{x,z});
-const terrain=scene.children.filter(m=>m.name.startsWith('yeouido-grid-')&&!m.isInstancedMesh);
-assert.equal(terrain.length,areas.size);
-const parked=scene.children.filter(m=>m.name.startsWith('yeouido-grid-cars-'));
-assert(parked.length>0);
-assert.equal(parked.reduce((total,m)=>total+m.count,0),fixtures.filter(([k])=>k===18).length);
-assert(parked.every(m=>m.instanceMatrix.array.every(Number.isFinite)));
-for(const m of terrain){
-  assert(m.geometry.attributes.position.array.every(Number.isFinite));
-  assert(m.geometry.attributes.normal.array.every(Number.isFinite));
+// The shared worker completes asynchronously. Cross each centre once,
+// checking every fixture even though distant batches have now been released.
+function checkRange(x,z,r){
+  for(let i=0;i<64;i++){
+    const a=i*Math.PI/32;
+    assert(nearYeouido(x+r*Math.sin(a),z+r*Math.cos(a)),[x,z,r,i].join(','));
+  }
 }
+for(const key of areas.keys()){
+  const [x,z]=key.split(',').map(Number);
+  checkRange(x*250+125,z*250+125,615);
+}
+for(let i=0;i<256;i++){
+  const {x,z}=cruisePose(circuitSeconds*i/256);
+  checkRange(x,z,1170);
+}
+assert(!nearYeouido(-6600,5900));
+assert(!nearYeouido(-2220,2790));
+assert(!nearYeouido(-1880,4330));
+assert(nearYeouido(-1880,4330,200));
+const scene=new T.Scene(),park=createYeouido(T,scene,getMeter);
+const seenBatches=new Set(),seenCars=new Set();
+let carCount=0,peak=0;
+// The runtime first acquires the survey, then builds the nearest group.
+park.update(.016,{x:-4318,z:3957});
+await park.pending;
+for(const key of areas.keys()){
+  const [i,j]=key.split(',').map(Number),p={x:i*250+125,z:j*250+125};
+  park.update(.016,p);
+  await park.pending;
+  for(const m of scene.children){
+    if(m.name.startsWith('yeouido-grid-')&&!m.isInstancedMesh){
+      assert(m.geometry.attributes.position.array.every(Number.isFinite));
+      assert(m.geometry.attributes.normal.array.every(Number.isFinite));
+      assert(m.geometry.attributes.normal.normalized && m.geometry.attributes.color.normalized);
+      seenBatches.add(m.name);
+    }
+    if(m.name.startsWith('yeouido-grid-cars-')){
+      assert(m.instanceMatrix.array.every(Number.isFinite));
+      const {start,count}=m.geometry.drawRange;
+      assert(count>0 && count%3===0 && start+count<=m.geometry.index.count);
+      if(!seenCars.has(m.name)){seenCars.add(m.name);carCount+=m.count;}
+    }
+  }
+  assert(scene.getObjectByName('yeouido-grid-'+key)?.visible,key);
+  peak=Math.max(peak,scene.children.filter(m=>m.name.startsWith('yeouido-grid-')&&!m.isInstancedMesh).length);
+}
+assert.equal(seenBatches.size,areas.size);
+// Both tree batches follow the same calendar, including outside the pool
+// area. Changing level of detail must not clone or lose a tree.
+const now=Date.now;
+try{
+  const p={x:-4318,z:3957};
+  const tree=k=>scene.getObjectByName('yeouido-grid-'+k);
+  const trunks=[tree('trunks'),tree('trunks-far')],leaves=[tree('foliage'),tree('foliage-far')];
+  Date.now=()=>Date.UTC(2026,0,3,3);
+  park.update(.016,p);
+  assert(trunks.every(m=>m.visible && m.count>0));
+  assert(leaves.every(m=>!m.visible));
+  const poses=new Set();
+  for(const m of trunks){
+    const a=m.instanceMatrix.array;
+    for(let i=0;i<m.count;i++)poses.add(a[i*16+12]+','+a[i*16+14]);
+  }
+  assert.equal(poses.size,trunks[0].count+trunks[1].count);
+  assert(trunks[1].geometry.index.count<trunks[0].geometry.index.count);
+  Date.now=()=>Date.UTC(2026,6,4,3);
+  park.update(.016,p);
+  assert(leaves.every((m,i)=>m.visible && m.count===trunks[i].count));
+  await park.pending;
+}finally{Date.now=now;}
+
+assert(seenCars.size>0);
+assert.equal(carCount,fixtures.filter(([k])=>k===18).length);
+assert(peak<32,'Retained a distant terrain group');
+const attached=scene.children.filter(m=>m.name.startsWith('yeouido-grid-')&&!m.isInstancedMesh);
 park.update(.016,{x:0,z:0});
-assert([...terrain,...parked].every(m=>!m.visible));
-park.dispose();assert.equal(scene.children.length,0);
+assert(attached.length && attached.every(m=>!m.visible&&!m.parent));
+assert(!scene.children.some(m=>m.name.startsWith('yeouido-grid-cars-')));
+park.update(.016,{x:-4318,z:3957});
+const late=park.pending;
+assert(late);
+park.dispose();
+await late;
+assert.equal(scene.children.length,0);
+// A region can be gone by the time the survey's group list arrives.
+{
+  let started=0;
+  const stale=buildGrid(T,scene,{},()=>{started++;},[],getMeter);
+  stale.update({x:-4318,z:3957},.016);
+  const reply=stale.pending;
+  assert(reply);
+  stale.dispose();
+  await reply;
+  assert.equal(started,0);
+  assert.equal(scene.children.length,0);
+}
+// Discard late imports, keep the ship controls live for a passenger,
+// and release the entire visit when the player teleports away.
+{
+  const loads=[],scene=new T.Scene(),near={x:-4318,z:3957},away={x:0,z:0};
+  const region=createYeouidoVisit({THREE:T,scene,getMeter},()=>new Promise(resolve=>loads.push(resolve)));
+  region.update(.016,away);
+  assert.equal(loads.length,0);
+  region.update(.016,near);
+  region.update(.016,near);
+  region.update(.016,{x:-1880,z:4330});
+  assert.equal(loads.length,1);
+  region.update(.016,away);
+  region.update(.016,near);
+  assert.equal(loads.length,2);
+  loads[0]({prepareYeouido});
+  await Promise.resolve();
+  assert.equal(scene.children.length,0);
+  let dropped=0,steps=0;
+  const ride={area:'deck'};
+  loads[1]({*prepareYeouido(){return {ride,update(){steps++;},dispose(){dropped++;}};}});
+  await Promise.resolve();
+  region.update(.016,near);
+  assert.equal(region.ride,ride);
+  region.update(.016,away);
+  assert.equal(steps,2);
+  ride.area='';
+  region.update(.016,away);
+  assert(!region.ride);
+  assert.equal(dropped,1);
+  region.update(.016,near);
+  region.dispose();
+  loads[2]({prepareYeouido});
+  await Promise.resolve();
+  assert.equal(scene.children.length,0);
+  assert.equal(dropped,1);
+}
+// Leave while one worker job is in flight and enter again. The older reply
+// must neither release the waiting gate nor supply buffers to a new visit.
+{
+  const jobs=[],near={x:-3520,z:4500},away={x:10,z:10};
+  let cancelled=0;
+  function* prepareYeouido(){
+    try{
+      const name=yield new Promise(resolve=>jobs.push(resolve));
+      return {ride:{name},update(){},dispose(){}};
+    }finally{cancelled++;}
+  }
+  const region=createYeouidoVisit({THREE:T,scene},async()=>({prepareYeouido}));
+  async function start(){
+    region.update(.016,near);
+    await Promise.resolve();
+    region.update(.016,near);
+  }
+  await start();
+  region.update(.016,away);
+  assert.equal(cancelled,1);
+  await start();
+  assert.equal(jobs.length,2);
+  jobs[0]('obsolete');
+  await Promise.resolve();
+  region.update(.016,near);
+  assert(!region.ride);
+  jobs[1]('return');
+  await Promise.resolve();
+  region.update(.016,near);
+  assert.equal(region.ride.name,'return');
+  region.dispose();
+  assert.equal(cancelled,2);
+}
+// Cancel both before and after the cruise is assembled. Nothing becomes
+// visible until the last step, and the generator owns partial geometry.
+for(const n of [1,15]){
+  const world=new T.Scene(),stages=prepareYeouido(T,world,getMeter);
+  for(let i=0;i<n;i++)assert(!stages.next().done);
+  assert.equal(world.children.length,0);
+  assert(stages.return().done);
+  assert.equal(world.children.length,0);
+}
 console.log({tiles:cells.length,parkTiles:cells.filter(c=>c[6]>0).length,area,maxError,groups:areas.size});

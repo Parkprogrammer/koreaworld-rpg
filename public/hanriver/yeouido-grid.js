@@ -1,5 +1,6 @@
 import earcut from '../app-ext/earcut.js';
-import cells from './yeouido-grid-data.js';
+import { aside } from '../lib/aside.js';
+import { surfaceData, block, tube, shapes, paint, pack, packedMesh } from './yeouido-primitives.js';
 
 // Coordinates inside a 50 m tile are stored in centimetres. Heights are the
 // 51 x 51 (legacy 6 x 6) samples, including the shared edge, used by the terrain streamer.
@@ -27,7 +28,9 @@ function cut(ring,dist){
   let p=ring.at(-1);
   for(const q of ring){
     const a=dist(p),b=dist(q);
-    if((a<0)!==(b<0)){
+    // A point exactly on the edge is pushed below. Emitting it twice
+    // would create degenerate triangles along every grid line.
+    if((a<0&&b>0) || (a>0&&b<0)){
       const t=a/(a-b);
       out.push({x:p.x+t*(q.x-p.x),y:p.y+t*(q.y-p.y)});
     }
@@ -62,10 +65,20 @@ function terraces(g,poly,h,tx,tz,kind,axis){
     }
   }
 }
+function planar(h,x0,z0,x1,z1){
+  if(h.length!==2601)return false;
+  const i=Math.floor(x0),j=Math.floor(z0),right=Math.ceil(x1),bottom=Math.ceil(z1);
+  const a=i+51*j,y=h[a],dx=h[a+1]-y,dz=h[a+51]-y;
+  for(let z=j;z<=bottom;z++){
+    let height=y+(z-j)*dz;
+    for(let x=i;x<=right;x++,height+=dx)if(h[x+z*51]!==height)return false;
+  }
+  return true;
+}
 function paving(g,[tx,tz,h,polys,,,,axes]){
   for(const [index,[kind,,...loops]] of polys.entries()){
     // The game's slim Three namespace omits ShapeUtils. Use the same
-    // hole-aware earcut as the regional terrain, including islands.
+    // hole-aware earcut as the regional terrain, directly in this worker.
     const flat=[],holes=[],points=[];
     for(const coords of loops){
       if(points.length)holes.push(points.length);
@@ -81,15 +94,28 @@ function paving(g,[tx,tz,h,polys,,,,axes]){
     for(let i=0;i<indices.length;i+=3){
       const vertices=[points[indices[i]],points[indices[i+1]],points[indices[i+2]]];
       const xs=vertices.map(p=>p.x),zs=vertices.map(p=>p.y);
-      const right=Math.max(...xs),bottom=Math.max(...zs);
+      const left=Math.min(...xs),top=Math.min(...zs),right=Math.max(...xs),bottom=Math.max(...zs);
+      // On a plane the sub-triangles interpolate exactly the same heights.
+      // Require every centimetre sample to agree, including the shared edge.
+      const plain=kind!==17 && kind!==31 && kind!==32;
+      if(plain && planar(h,left,top,right,bottom)){
+        g.face(vertices.map(p=>[tx*50+p.x,tileHeight(h,p.x,p.y)+lift[kind],tz*50+p.y]),colors[kind]);
+        continue;
+      }
       // Split at both DEM axes and the diagonal. A long thin cycleway can
       // otherwise float across a ramp even when both endpoints are correct.
       const underMapo=kind===31&&tx>=-84&&tx<=-82&&tz>=79&&tz<=80;
       const step=h.length===2601?(underMapo?1:kind<3?5:kind===31||kind===32?10:kind>=34?1:2):10;
-      for(let x=Math.floor(Math.min(...xs)/step)*step;x<right;x+=step){
+      for(let x=Math.floor(left/step)*step;x<right;x+=step){
         const strip=cut(cut(vertices,p=>p.x-x),p=>x+step-p.x);
-        for(let z=Math.floor(Math.min(...zs)/step)*step;z<bottom;z+=step){
+        if(strip.length<3)continue;
+        for(let z=Math.floor(top/step)*step;z<bottom;z+=step){
           const rect=cut(cut(strip,p=>p.y-z),p=>z+step-p.y);
+          if(rect.length<3)continue;
+          if(plain && step===1 && h[x+51*z]+h[x+51*z+52]===h[x+51*z+1]+h[x+51*z+51]){
+            if(Math.abs(area(rect))>=.00001)g.face(rect.map(p=>[tx*50+p.x,tileHeight(h,p.x,p.y)+lift[kind],tz*50+p.y]),colors[kind]);
+            continue;
+          }
           for(const sign of [-1,1]){
             const poly=cut(rect,p=>sign*(p.x+p.y-x-z-step));
             if(poly.length<3||Math.abs(area(poly))<.00001)continue;
@@ -323,107 +349,197 @@ function streetscape(g,{block,tube,shapes},k,x,y,z,a){
     }
   }
 }
+
+// Called by the shared worker. Its inputs hold no references to the
+// renderer and never transfer a live height grid away from the streamer.
+export async function gridMesh(cells){
+  const {default:source}=await import('./yeouido-grid-data.js');
+  const g=surfaceData(paint,false),tools={block,tube,shapes};
+  for(const [x,z,h,id,marks] of cells){
+    const [tx,tz,,polys,,rail,sq,axes]=source[id];
+    if(x!==tx||z!==tz)throw new Error('Yeouido grid changed');
+    paving(g,[x,z,h,polys,,rail,sq,axes]);
+    const point=(u,v)=>[x*50+u/100,tileHeight(h,u/100,v/100),z*50+v/100];
+    for(const [k,u,v,a,length,end,finish] of marks){
+      if(k===29){
+        const [X,Y,Z]=point(u,v),t=a?7.55:4.35;
+        const stem=(b,d,r,w,c)=>tools.tube(g,[X,Y+b,Z],[X,Y+d,Z],r,w,c,[0,0],6);
+        stem(.015,.43,.185,.142,0x555957);
+        stem(.43,t,.097,.062,0x414c50);
+        stem(t-.14,t,.105,.19,0x334348);
+        stem(t,t+.235,.18,.268,0xfff2cd);
+        stem(t+.235,t+.39,.333,.064,0x3c4a50);
+      }
+      if(k>=30&&k<=33){
+        const [X,Y,Z]=point(u,v),c=Math.cos(a),s=Math.sin(a);
+        const B=X+c*length,D=Z+s*length,H=finish;
+        const at=(t,h,d)=>[X+c*t-s*d,Y+(H-Y)*t/length+h,Z+s*t+c*d];
+        const strip=(u,v,r,w,col)=>g.face([at(0,u,r),at(length,u,r),at(length,v,w),at(0,v,w)],col);
+        if(k===30){
+          strip(-.035,.147,-.074,-.074,0x989892);
+          strip(.147,.147,-.074,.074,0xd0cdc3);
+          strip(.147,-.035,.074,.074,0x8c8985);
+        }else if(k===33){
+          const d=end?.33:.27;
+          for(const side of [-d,d])strip(-.38,.19,side,side,end?0x928c7d:0x9c9a93);
+          strip(.19,.19,-d,d,0xcac4b8);
+          strip(.14,.19,d,d,0x767670);
+        }else{
+          const metal=k===31?0x8a9190:0x364d4d;
+          tools.block(g,0,k===31?.39:.55,0,.094,k===31?.81:1.12,.091,metal,at);
+          if(k===31){
+            strip(.46,.56,-.058,-.104,0xabb0ac);
+            strip(.56,.67,-.104,-.059,0x858d8d);
+            strip(.67,.78,-.059,-.11,0xbac0bc);
+            strip(.78,.78,-.11,.033,0xcdd2cc);
+          }else{
+            for(const y of [.32,.68,1.06]){
+              strip(y-.028,y+.028,0,0,metal);
+              strip(y+.028,y+.028,-.028,.028,0x657777);
+            }
+          }
+        }
+      }
+      if(k===26){
+        const [X,Y,Z]=point(u,v),B=X+length*Math.cos(a),D=Z+length*Math.sin(a),H=finish;
+        tools.tube(g,[X,Y+.04,Z],[X,Y+1.04,Z],.041,.035,0x53595b);
+        if(end)tools.tube(g,[B,H+.04,D],[B,H+1.04,D],.041,.035,0x53595b);
+        for(const dy of [.65,1.04])tools.tube(g,[X,Y+dy,Z],[B,H+dy,D],.034,.034,0xb8bec0);
+      }
+      if(k>=11&&k<=14)portal(g,tools,...point(u,v),a,k-10);
+      if((k>=4&&k<=10)||(k>=15&&k<=17)||(k>=19&&k<=25)||k===27||k===28||k===34)streetscape(g,tools,k,...point(u,v),a);
+      if(k===3){
+        const [X,Y,Z]=point(u,v);
+        for(const [a,b,c] of [[.09,.49,0xe66125],[.49,.565,0xfff6dc],[.565,.64,0xe66125],[.64,.715,0xfff6dc],[.715,.795,0xe66125]])
+          tools.tube(g,[X,Y+a,Z],[X,Y+b,Z],.049,.049,c);
+      }
+      if(k===2){
+        const [X,Y,Z]=point(u,v);
+        const at=(r,b)=>[X-Math.sin(a)*r,Y+b,Z+Math.cos(a)*r];
+        tools.tube(g,at(0,0),at(0,7.35),.118,.067,0x556068);
+        tools.tube(g,at(0,7.3),at(1.56,7.88),.065,.039,0x556068);
+        tools.block(g,...at(1.61,7.84),.51,.13,.51,0x525961);
+        tools.block(g,...at(1.61,7.76),.45,.044,.45,0xffefbd);
+      }
+    }
+    for(const [u,v,r,w] of rail){
+      const a=point(u,v),b=point(r,w);
+      tools.block(g,a[0],a[1]+.55,a[2],.095,1.09,.095,0x394747);
+      for(const y of [.31,.54,.77,1.04]){
+        const radius=y===1.04?.038:.018;
+        tools.tube(g,[a[0],a[1]+y,a[2]],[b[0],b[1]+y,b[2]],radius,radius,0xa7b0ac);
+      }
+    }
+  }
+  return pack(g);
+}
+
+// Loading the full survey as a module on the page would retain its
+// geometry after departure. The shared worker retires when idle.
+// Send only the grid references, fallback heights and fixtures.
+export async function surveyCells(){
+  const {default:cells}=await import('./yeouido-grid-data.js');
+  return cells.map(([x,z,h,,marks],i)=>[x,z,h,i,marks]);
+}
+
 export function buildGrid(T,scene,tools,grove,existing,getMeter){
-  const meshes=[],groups=new Map(),plants=[];
+  let grid, loading, closed=false, retry=0;
+  return {
+    get hasTrees(){return grid?.hasTrees;},
+    setLeaves(enabled){grid?.setLeaves(enabled);},
+    get pending(){return loading||grid?.pending;},
+    update(p,dt){
+      if(closed)return;
+      if(grid)return grid.update(p,dt);
+      if(loading)return;
+      if(retry>0){retry-=dt;return;}
+      loading=aside(import.meta.url,'surveyCells').then(cells=>{
+        if(!closed)grid=makeGrid(T,scene,tools,grove,existing,getMeter,cells);
+      }).catch(e=>{
+        if(closed)return;
+        retry=5;
+        console.warn('[Yeouido] survey',e);
+      }).finally(()=>{loading=null;});
+    },
+    dispose(){
+      closed=true;
+      grid?.dispose();
+      grid=null;
+    }
+  };
+}
+
+function makeGrid(T,scene,tools,grove,existing,getMeter,cells){
+  const groups=new Map(),plants=[];
   const samples=new Map(cells.map(([x,z,h])=>[x+','+z,h]));
   function groundAt(x,z,fallback){
     const i=Math.floor(x/50),j=Math.floor(z/50),h=samples.get(i+','+j);
     return h?tileHeight(h,x-i*50,z-j*50):fallback;
   }
+  // Only compare a tree to manual placements within one adjacent bin.
+  const occupied=new Map();
+  const bin=(i,j)=>i*2048+j;
+  for(const [x,,z] of existing){
+    const key=bin(Math.floor(x/10),Math.floor(z/10));
+    if(!occupied.has(key))occupied.set(key,[]);
+    occupied.get(key).push([x,z]);
+  }
+  function overlaps(x,z){
+    for(let i=Math.floor((x-4.8)/10);i<=Math.floor((x+4.8)/10);i++){
+      for(let j=Math.floor((z-4.8)/10);j<=Math.floor((z+4.8)/10);j++){
+        if(occupied.get(bin(i,j))?.some(([a,b])=>(x-a)**2+(z-b)**2<4.8**2))return true;
+      }
+    }
+    return false;
+  }
   for(const cell of cells){
     const [x,z,h,,marks]=cell;
     const i=Math.floor(x/5),j=Math.floor(z/5),id=i+','+j;
-    if(!groups.has(id))groups.set(id,{id,x:i*250+125,z:j*250+125,cells:[]});
+    if(!groups.has(id))groups.set(id,{id,x:i*250+125,z:j*250+125,cells:[],source:[]});
+    groups.get(id).source.push(cell);
     groups.get(id).cells.push(cell.slice());
     for(const [k,u,v,height] of marks){
       if(k!==1)continue;
       const X=x*50+u/100,Z=z*50+v/100,Y=tileHeight(h,u/100,v/100);
-      if(Y<4.4||existing.some(([a,,b])=>Math.hypot(a-X,b-Z)<4.8))continue;
+      if(Y<4.4||overlaps(X,Z))continue;
       plants.push([X,Y,Z,height]);
     }
   }
-  const {crown,trunk}=grove(plants.length),matrix=new T.Matrix4(),scale=new T.Vector3();
-  crown.name='yeouido-grid-foliage';trunk.name='yeouido-grid-trunks';
-  meshes.push(crown,trunk);
-  for(const m of meshes)m.frustumCulled=false;
-  function build(group){
-    const m=tools.batch(T,scene,'grid-'+group.id,g=>{
-      for(const cell of group.cells){
-        paving(g,cell);
-        const [x,z,h,,marks,rail]=cell;
-        const point=(u,v)=>[x*50+u/100,tileHeight(h,u/100,v/100),z*50+v/100];
-        for(const [k,u,v,a,length,end] of marks){
-          if(k===29){
-            const [X,Y,Z]=point(u,v),t=a?7.55:4.35;
-            const stem=(b,d,r,w,c)=>tools.tube(g,[X,Y+b,Z],[X,Y+d,Z],r,w,c,[0,0],6);
-            stem(.015,.43,.185,.142,0x555957);
-            stem(.43,t,.097,.062,0x414c50);
-            stem(t-.14,t,.105,.19,0x334348);
-            stem(t,t+.235,.18,.268,0xfff2cd);
-            stem(t+.235,t+.39,.333,.064,0x3c4a50);
-          }
-          if(k>=30&&k<=33){
-            const [X,Y,Z]=point(u,v),c=Math.cos(a),s=Math.sin(a);
-            const B=X+c*length,D=Z+s*length,H=groundAt(B,D,Y);
-            const at=(t,h,d)=>[X+c*t-s*d,Y+(H-Y)*t/length+h,Z+s*t+c*d];
-            const strip=(u,v,r,w,col)=>g.face([at(0,u,r),at(length,u,r),at(length,v,w),at(0,v,w)],col);
-            if(k===30){
-              strip(-.035,.147,-.074,-.074,0x989892);
-              strip(.147,.147,-.074,.074,0xd0cdc3);
-              strip(.147,-.035,.074,.074,0x8c8985);
-            }else if(k===33){
-              const d=end?.33:.27;
-              for(const side of [-d,d])strip(-.38,.19,side,side,end?0x928c7d:0x9c9a93);
-              strip(.19,.19,-d,d,0xcac4b8);
-              strip(.14,.19,d,d,0x767670);
-            }else{
-              const metal=k===31?0x8a9190:0x364d4d;
-              tools.block(g,0,k===31?.39:.55,0,.094,k===31?.81:1.12,.091,metal,at);
-              if(k===31){
-                strip(.46,.56,-.058,-.104,0xabb0ac);
-                strip(.56,.67,-.104,-.059,0x858d8d);
-                strip(.67,.78,-.059,-.11,0xbac0bc);
-                strip(.78,.78,-.11,.033,0xcdd2cc);
-              }else{
-                for(const y of [.32,.68,1.06]){
-                  strip(y-.028,y+.028,0,0,metal);
-                  strip(y+.028,y+.028,-.028,.028,0x657777);
-                }
-              }
-            }
-          }
-          if(k===26){
-            const [X,Y,Z]=point(u,v),B=X+length*Math.cos(a),D=Z+length*Math.sin(a),H=groundAt(B,D,Y);
-            tools.tube(g,[X,Y+.04,Z],[X,Y+1.04,Z],.041,.035,0x53595b);
-            if(end)tools.tube(g,[B,H+.04,D],[B,H+1.04,D],.041,.035,0x53595b);
-            for(const dy of [.65,1.04])tools.tube(g,[X,Y+dy,Z],[B,H+dy,D],.034,.034,0xb8bec0);
-          }
-          if(k>=11&&k<=14)portal(g,tools,...point(u,v),a,k-10);
-          if((k>=4&&k<=10)||(k>=15&&k<=17)||(k>=19&&k<=25)||k===27||k===28||k===34)streetscape(g,tools,k,...point(u,v),a);
-          if(k===3){
-            const [X,Y,Z]=point(u,v);
-            for(const [a,b,c] of [[.09,.49,0xe66125],[.49,.565,0xfff6dc],[.565,.64,0xe66125],[.64,.715,0xfff6dc],[.715,.795,0xe66125]])
-              tools.tube(g,[X,Y+a,Z],[X,Y+b,Z],.049,.049,c);
-          }
-          if(k===2){
-            const [X,Y,Z]=point(u,v);
-            const at=(r,b)=>[X-Math.sin(a)*r,Y+b,Z+Math.cos(a)*r];
-            tools.tube(g,at(0,0),at(0,7.35),.118,.067,0x556068);
-            tools.tube(g,at(0,7.3),at(1.56,7.88),.065,.039,0x556068);
-            tools.block(g,...at(1.61,7.84),.51,.13,.51,0x525961);
-            tools.block(g,...at(1.61,7.76),.45,.044,.45,0xffefbd);
-          }
-        }
-        for(const [u,v,r,w] of rail){
-          const a=point(u,v),b=point(r,w);
-          tools.block(g,a[0],a[1]+.55,a[2],.095,1.09,.095,0x394747);
-          for(const y of [.31,.54,.77,1.04]){
-            const radius=y===1.04?.038:.018;
-            tools.tube(g,[a[0],a[1]+y,a[2]],[b[0],b[1]+y,b[2]],radius,radius,0xa7b0ac);
-          }
-        }
-      }
+  const nearTrees=grove(plants.length,false),farTrees=grove(plants.length,true);
+  const matrix=new T.Matrix4(),scale=new T.Vector3();
+  for(const [key,pool] of [['',nearTrees],['-far',farTrees]]){
+    pool.crown.name='yeouido-grid-foliage'+key;
+    pool.trunk.name='yeouido-grid-trunks'+key;
+    for(const m of [pool.crown,pool.trunk]){m.frustumCulled=false;m.count=0;}
+  }
+  // Get the far end of a rail from the next tile. The polygon rings
+  // stay in the worker even when their outline has several holes.
+  function prepare([x,z,h,id,marks]){
+    const props=marks.map(row=>{
+      const [k,u,v,a,length,end]=row;
+      if(k!==26 && (k<30 || k>33))return row;
+      const X=x*50+u/100+Math.cos(a)*length, Z=z*50+v/100+Math.sin(a)*length;
+      return [k,u,v,a,length,end,groundAt(X,Z,tileHeight(h,u/100,v/100))];
     });
+    return [x,z,h,id,props];
+  }
+  function ready(group){
+    if(!getMeter)return true;
+    const heights=[];
+    for(const [x,z] of group.cells){
+      const h=getMeter(x,z);
+      if(h?.length!==2601)return false;
+      heights.push(h);
+    }
+    for(let i=0;i<heights.length;i++){
+      const [x,z]=group.cells[i];
+      group.cells[i][2]=heights[i];
+      samples.set(x+','+z,heights[i]);
+    }
+    return true;
+  }
+  function attach(group,data){
+    const m=packedMesh(T,scene,'grid-'+group.id,data);
     m.receiveShadow=true;
     m.material.onBeforeCompile=shader=>{
       shader.vertexShader='varying vec2 gridXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -444,7 +560,7 @@ export function buildGrid(T,scene,tools,grove,existing,getMeter){
         }
       `);
     };
-    meshes.push(m);group.mesh=m;
+    group.mesh=m;group.cars=[];
     const cars=[[],[],[],[]];
     for(const [x,z,h,,marks] of group.cells){
       for(const [k,u,v,a] of marks){
@@ -456,42 +572,134 @@ export function buildGrid(T,scene,tools,grove,existing,getMeter){
         cars[(u+3*v)%4].push(new T.Matrix4().set(c,0,s,X,grade(c,-s),1,grade(s,c),tileHeight(h,u/100,v/100)+.06,-s,0,c,Z,0,0,0,1));
       }
     }
-    group.cars=[];
     cars.forEach((rows,i)=>{
       if(!rows.length)return;
-      const car=tools.batch(T,scene,'grid-cars-'+group.id+'-'+i,g=>tools.car(g,[0xeeeae3,0x303741,0xb4babe,0xf5f7f7][i],i%2===0),rows.length,.36);
+      const paint=[0xeeeae3,0x303741,0xb4babe,0xf5f7f7][i];
+      let detail;
+      const car=tools.batch(T,scene,'grid-cars-'+group.id+'-'+i,g=>{
+        tools.car(g,paint,i%2===0);
+        detail=g.indexCount;
+        tools.car(g,paint,i%2===0,true);
+      },rows.length,.36);
+      car.userData.detail=detail;
+      showCar(car,group.distance);
       rows.forEach((mat,j)=>car.setMatrixAt(j,mat));
-      meshes.push(car);group.cars.push(car);
+      car.visible=true;
+      group.cars.push(car);
     });
   }
-  let lastX=Infinity,lastZ=Infinity;
-  return {meshes,crown,update(p){
-    if(Math.hypot(lastX-p.x,lastZ-p.z)<8)return;
-    lastX=p.x;lastZ=p.z;
-    for(const group of groups.values()){
-      const near=Math.hypot(group.x-p.x,group.z-p.z)<615;
-      if(near&&!group.mesh){
-        if(getMeter){
-          for(const cell of group.cells){
-            const [i,j]=cell,h=getMeter(i,j);
-            if(h){cell[2]=h;samples.set(i+','+j,h);}
-          }
-          if(group.cells.some(c=>c[2].length!==2601)){lastX=Infinity;continue;}
-        }
-        build(group);
+  // A group spans 250 m. Even its closest corner is over 110 m away
+  // before we drop wheel and trim detail. Both views use the same poses.
+  function showCar(car,distance){
+    const geo=car.geometry,start=car.userData.detail;
+    const far=distance>(geo.drawRange.start?290:320);
+    geo.setDrawRange(far?start:0,far?geo.index.count-start:start);
+  }
+  function drop(group){
+    if(group.mesh){
+      for(const m of [group.mesh,...group.cars]){
+        m.visible=false;
+        scene.remove(m);
+        m.dispose?.();
+        m.geometry.dispose();
+        m.material.dispose();
       }
-      if(group.mesh)group.mesh.visible=near;
-      if(group.cars)for(const car of group.cars)car.visible=near;
+      group.mesh=group.cars=null;
     }
-    let n=0;
-    for(const [x,y,z,height] of plants){
-      if(Math.hypot(x-p.x,z-p.z)>380)continue;
+    for(let i=0;i<group.cells.length;i++){
+      const [x,z,h]=group.source[i];
+      group.cells[i][2]=h;
+      samples.set(x+','+z,h);
+    }
+  }
+  let lastX=Infinity,lastZ=Infinity,queue=[],pending,dead=false,elapsed=0,retry=Infinity;
+  function queueVisible(p){
+    lastX=p.x;lastZ=p.z;
+    queue=[];
+    retry=Infinity;
+    for(const group of groups.values()){
+      group.distance=Math.hypot(group.x-p.x,group.z-p.z);
+      const near=group.distance<615;
+      if(group.mesh && group.distance>720)drop(group);
+      if(group.mesh){
+        group.mesh.visible=near;
+        for(const car of group.cars){car.visible=near;if(near)showCar(car,group.distance);}
+      }else if(near)queue.push(group);
+    }
+    queue.sort((a,b)=>a.distance-b.distance);
+  }
+  // One job in flight, nearest first. Limit requests for tiles the
+  // streamer has not delivered yet, especially during a stationary view.
+  function work(){
+    if(pending)return;
+    while(queue.length){
+      const group=queue.shift();
+      if(group.mesh)continue;
+      if(group.next>elapsed){retry=Math.min(retry,group.next);continue;}
+      if(!ready(group)){
+        group.next=elapsed+.25;
+        retry=Math.min(retry,group.next);
+        continue;
+      }
+      pending=aside(import.meta.url,'gridMesh',[group.cells.map(prepare)]).then(data=>{
+        if(dead)return;
+        if(group.distance>=615)drop(group);
+        else attach(group,data);
+      }).catch(error=>{
+        if(dead)return;
+        drop(group);
+        console.warn('[Yeouido]',group.id,error);
+        group.next=elapsed+5;retry=Math.min(retry,group.next);
+      }).finally(()=>{pending=null;});
+      return true;
+    }
+  }
+  function showPlants(p){
+    nearTrees.n=farTrees.n=0;
+    for(const tree of plants){
+      const [x,y,z,height]=tree;
+      const d=(x-p.x)**2+(z-p.z)**2;
+      if(d>380**2)continue;
+      // Retain the current model through a 24 m band on a return visit.
+      tree.far=d>(tree.far?144:168)**2;
+      const pool=tree.far?farTrees:nearTrees;
       const k=Math.min(1.8,.66+height*.072+.13*Math.sin(x*12+z*7));
       matrix.makeRotationY(x+z).scale(scale.set(k,Math.max(.79,height/6.2),k)).setPosition(x,groundAt(x,z,y),z);
-      crown.setMatrixAt(n,matrix);trunk.setMatrixAt(n++,matrix);
+      pool.crown.setMatrixAt(pool.n,matrix);
+      pool.trunk.setMatrixAt(pool.n++,matrix);
     }
-    for(const m of [crown,trunk]){
-      m.visible=!!n;m.count=n;m.instanceMatrix.needsUpdate=true;
+    for(const pool of [nearTrees,farTrees]){
+      for(const m of [pool.crown,pool.trunk]){
+        m.visible=!!pool.n;m.count=pool.n;
+        if(pool.n)m.instanceMatrix.needsUpdate=true;
+      }
     }
-  }};
+  }
+  return {
+    get hasTrees(){return !!(nearTrees.n||farTrees.n);},
+    setLeaves(enabled){
+      nearTrees.crown.visible=enabled && !!nearTrees.n;
+      farTrees.crown.visible=enabled && !!farTrees.n;
+    },
+    get pending(){return pending;},
+    update(p,dt){
+      if(dead)return;
+      elapsed+=dt;
+      const moved=Math.hypot(lastX-p.x,lastZ-p.z)>=8;
+      if(moved || elapsed>=retry)queueVisible(p);
+      const changed=work();
+      if(moved || changed)showPlants(p);
+    },
+    dispose(){
+      dead=true;
+      for(const group of groups.values()){
+        if(group.mesh)drop(group);
+        // A posted job already owns its structured clone. Its callback
+        // can finish after disposal, without retaining the height cache.
+        group.cells.length=group.source.length=0;
+      }
+      queue.length=0;
+      groups.clear();samples.clear();plants.length=0;
+    }
+  };
 }

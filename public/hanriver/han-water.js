@@ -12,23 +12,100 @@ import { wear } from '../traffic-ext/vehicle-wear.js';
 import { berth, boatAt, KIND, routes } from './boat-routes.js';
 const { hypot, sin, atan2, min, max } = Math;
 
-export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
-  // Only fetch the plaza and its terrain mesh when approaching Yeouido.
-  let plazaPending = false;
-  function approach(P) {
-    if (plazaPending || disposed || !P || Math.abs(P.x+4450)>2200 || Math.abs(P.z-4450)>1750) return;
-    plazaPending = true;
-    import('./yeouido.js').then(m => {
-      if (!disposed) {
-        const park=m.createYeouido(THREE, scene, getMeter);
-        api.ride=park.ride;
-        extra.push(park);
-      }
-    }).catch(e => console.warn('[han-water] Yeouido', e));
+// The diagonal band covers the 77 groups and their 615 m sightline.
+// The ship is visible from 1,170 m and stays within 284 m of its centre.
+// Leave 200 m beyond either boundary to avoid churn at a river crossing.
+export function nearYeouido(x, z, pad = 0) {
+  if (Math.abs(z - 4500) > 1850 + pad || x < -6850 - pad || x > -1960 + pad) return false;
+  if (x <= -2150 + pad && Math.abs(x - z + 9250) <= 2540 + 1.42 * pad) return true;
+  return (x + 3460) ** 2 + (z - 4330) ** 2 <= (1500 + pad) ** 2;
+}
+
+export function createYeouidoVisit({ THREE, scene, getMeter }, load = () => import('./yeouido.js')) {
+  let visit, park, stages, result, waiting = false, closed = false, retry = 0;
+  function leave() {
+    visit = result = null;
+    waiting = false;
+    retry = 0;
+    stages?.return();
+    stages = null;
+    park?.dispose();
+    park = null;
   }
-  const api = { piers: [], boats: [], update(dt, P, tod) { approach(P); hanUpdate(dt, P, tod); for (const x of extra) x.update(dt, P, tod); }, dispose() { hanDispose(); disposed = true; for (const x of extra) x.dispose(); } };
+  function fail(error) {
+    leave();
+    retry = 5;
+    console.warn('[han-water] Yeouido', error);
+  }
+  async function attach() {
+    const token = visit = {};
+    try {
+      const mod = await load();
+      if (visit === token) stages = mod.prepareYeouido(THREE, scene, getMeter, true);
+    } catch (e) {
+      if (visit === token) fail(e);
+    }
+  }
+  async function receive(promise, token) {
+    waiting = true;
+    try {
+      const data = await promise;
+      if (visit === token) {
+        result = data;
+        waiting = false;
+      }
+    } catch (e) {
+      if (visit === token) fail(e);
+    }
+  }
+  function build() {
+    try {
+      const start = performance.now();
+      do {
+        const step = stages.next(result);
+        result = null;
+        if (step.done) {
+          stages = null;
+          park = step.value;
+          return;
+        }
+        if (step.value) {
+          receive(step.value, visit);
+          return;
+        }
+      } while (performance.now() - start < 2);
+    } catch (e) { fail(e); }
+  }
+  return {
+    get ride() { return park?.ride; },
+    update(dt, P) {
+      if (!P || closed) return;
+      const pad = visit ? 200 : 0;
+      if (!nearYeouido(P.x, P.z, pad)) {
+        if (!park?.ride.area) {
+          if (visit || retry) leave();
+          return;
+        }
+      }
+      if (stages && !waiting) build();
+      if (park) park.update(dt, P);
+      else if (retry > 0) retry -= dt;
+      else if (!visit) attach();
+    },
+    dispose() { closed = true; leave(); },
+  };
+}
+
+export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
+  const plaza = createYeouidoVisit({ THREE, scene, getMeter });
+  const api = {
+    piers: [], boats: [],
+    get ride() { return plaza.ride; },
+    update(dt, P, tod) { hanUpdate(dt, P, tod); for (const x of extra) x.update(dt, P, tod); },
+    dispose() { hanDispose(); disposed = true; for (const x of extra) x.dispose(); },
+  };
   let disposed = false, hanUpdate = () => {}, hanDispose = () => {};
-  const extra = [];
+  const extra = [plaza];
   api.below = () => { for (const x of extra) x.below?.(); };
   // 거리에서 먼 한강 물, 다리, 선착장, 배 숨기기(public/hanriver/han-far.js, Draw call 절약)와 지역 항구 어선,여객선(public/hanriver/port-boats.js): 같은 갱신 고리를 쓴다(번들 밖, src/main.js가 R.hw.update를 부른다)
   // 농촌 농기계(public/traffic-ext/farm-vehicles.js), 지방 주유소 앞마당(public/traffic-ext/fuel-stations.js, 간판 묶음 + OSM 묶음)도 같은 고리
