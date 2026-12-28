@@ -456,8 +456,8 @@ const owners = [
   [/^public\/campus\/yard|gen-kaist-yard|kaist-yard|^src\/walking\.js$|campus-draw/, ['kaist-yard']],
   [/^(?:public\/(?:app-ext\/(?:campus-ground|korea-stream)\.js|data\/campus-ground-)|src\/landmarks\/groves\.js|tools\/pc\/(?:tile|world\/terrain)\.mjs)/, ['pc-campus']],
   [/^(?:public\/(?:app-ext\/(?:car|block)-draw|traffic-ext\/(?:sign-wheel|car-cabin))\.js|src\/fleet\/exterior\.js)$/, ['car-draw']],
-  // Whatever can put more draws, triangles or graphics memory into the street at Gangnam.
-  [/^(?:src\/(?!webgpu\/|.*(?:audio|sound|i18n))|public\/(?:app-ext|props|props-ext|npc|people|lib)\/(?!north-|pyongyang)|data\/shaders\/|scripts\/vite-three-lean\.mjs$)/, ['scene-cost']],
+  // Game code and models that change what gets drawn in the sampled scenes.
+  [/^(?:src\/(?!webgpu\/|.*(?:audio|sound|i18n))|public\/(?:app-ext|props|props-ext|npc|people|lib)\/(?!north-|pyongyang)|public\/(?:landmarks|palaces|models)\/|public\/data\/(?:landmarks-meta|world-static)\.json$|tests\/helpers\/scene-triangles\.mjs$|data\/shaders\/|scripts\/vite-three-lean\.mjs$)/, ['scene-cost']],
   // Whatever may keep numbers, shapes or canvases after the player has left a place.
   [/^(?:src\/(?!webgpu\/|.*(?:audio|sound|i18n))|public\/(?:app-ext|props|props-ext|traffic-ext|npc|people|lib|nav|metro)\/(?!north-|pyongyang).*\.js$|scripts\/vite-three-lean\.mjs$)/, ['memory-growth']],
   // Whatever may leave buffers for the browser's clean up while tiles stream past in a flight, the north included.
