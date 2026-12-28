@@ -439,7 +439,7 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['../lib/aside.js']);
   } else if (f === 'public/app-ext/road-models.js') {
     // Road and pavement props: the modelling kit, the switch between their three versions and their weathering.
-    assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js', './prop-wear.js', '../props-ext/lane-lamps.js']);
+    assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js', './prop-wear.js', '../props-ext/lane-lamps.js', '../props-ext/site-lamps.js']);
   } else if (f === 'public/app-ext/prop-levels.js') {
     // The planes of the view, shared with the street boxes.
     assert.deepEqual(imps, ['../props-ext/view-cull.js']);
