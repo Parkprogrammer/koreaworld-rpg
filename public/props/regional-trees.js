@@ -1,4 +1,4 @@
-// 지방 간선 가로수 수종을 지역마다 다르게(추정, estimated: 전국 가로수 수종 자료가 저장소에 없음). 기존 가로수 체계(streamer 가로수 풀 gink/zelk/pine, 같은 재질,DC +0) 그대로
+// 지방 간선 가로수: 실측이 있는 길(public/props/regional-trees/, 산림청과 대구시의 그루별 자료)은 그 수종과 빈 곳을 따르고, 없는 길은 수종을 지역마다 다르게(추정, estimated). 기존 가로수 체계(streamer 가로수 풀 gink/zelk/pine, 같은 재질,DC +0) 그대로
 // 지금: 서울 청크는 서울시 가로수 격자(은행 0, 활엽 1, 침엽 2), 지방 시가지 청크(건물 25동 넘음)는 추정(-1) → 길 첫 점 해시로 은행 42% / 느티 58%, 전국 같음, 바닷가 소나무 없음
 // 바꿈: streamer 가로수 배치 함수(sidewalk-props-placement placeBoulevardTrees, bus-stops가 setTreePlacer로 넣음)를 감싸 결과 중 지방 청크(manifest에 없는 청크) 나무의
 //   수종(k: 0 은행, 1 활엽(느티,벚,이팝,양버즘 자리), 2 침엽(해송,메타세쿼이아 자리))과 높이만 바꿈. 자리,수,간격,피하기 규칙은 그대로
@@ -9,6 +9,7 @@
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o). 메시 없음(항목 = 바꾼 나무 수 기록용 빈 목록)
 // 지방 국립대 캠퍼스 길 가로수 줄(public/props/campus-data.js 윤곽, scripts/bake-regional-campuses.mjs): 같은 가로수 풀,재질에 나무를 더함(아래 campusTrees)
 import { CAMPUSES } from './campus-data.js';
+import { createSurvey } from './regional-trees/nearby.js';
 import { palmy } from '../nature/jeju-places.js'; // 제주 중문, 공항 앞 야자수 길에는 다른 가로수를 세우지 않음
 export function make(L) {
   const { hash } = L;
@@ -52,6 +53,7 @@ export function make(L) {
     const out = list.map(t => {
       if (!isKr(ctx.manifest, t.x, t.z)) return t;
       st.kr++;
+      if (!t.e) return t; // 실측 수종
       let best = null, bd = Infinity;
       for (const r of art) {
         if (r.c !== t.c) continue;
@@ -170,17 +172,25 @@ export function make(L) {
     if (out.length > CAMPUS_MAX) { const d = t => (t.x - (args.cx ?? 0)) ** 2 + (t.z - (args.cz ?? 0)) ** 2; out.sort((a, b) => d(a) - d(b) || a.x - b.x || a.z - b.z); out.length = CAMPUS_MAX; }
     return out;
   }
+  // 실측이 있는 지방 자리는 그 값(수종 1 ~ 5, 빈 곳 0), 없으면 원래 규칙(시가지 추정 -1, 들판 0). 서울 청크는 서울시 격자 그대로
+  const surveyed = (args, { manifest, survey }) => {
+    if (!survey || !args.realTrees) return args;
+    const base = args.realTrees;
+    return { ...args, realTrees: { at(x, z) { const code = isKr(manifest, x, z) ? survey.at(x, z) : -1; return code < 0 ? base.at(x, z) : code; } } };
+  };
   // 배치 함수 감싸기(생성기 판 steps도). wrapped = 원래 함수
   const wrap = (orig, ctx) => {
-    const w = args => remap(orig(args), args, ctx);
-    w.steps = function* (args) { const list = orig.steps ? yield* orig.steps(args) : orig(args); return yield* remapSteps(list, args, ctx); };
+    const w = args => { args = surveyed(args, ctx); return remap(orig(args), args, ctx); };
+    w.steps = function* (args) { args = surveyed(args, ctx); const list = orig.steps ? yield* orig.steps(args) : orig(args); return yield* remapSteps(list, args, ctx); };
     w.wrapped = orig;
     return w;
   };
   const create = o => {
     const st = o.streamer;
     let w = null, dead = false;
-    const ctx = { manifest: o.manifest, get regions() { return st?.korea?.regions || []; }, macroCoverAt: (x, z) => st?.korea?.macroCoverAt?.(x, z) };
+    // 새 타일이 오면 배치 함수를 다시 넣어 둘레를 다시 심게 한다
+    const survey = createSurvey({ changed: () => { if (!dead && w && st.treePlacer === w) st.setTreePlacer(w); } });
+    const ctx = { manifest: o.manifest, survey, get regions() { return st?.korea?.regions || []; }, macroCoverAt: (x, z) => st?.korea?.macroCoverAt?.(x, z) };
     // bus-stops가 나중에 다시 넣어도 다음 update에서 다시 감쌈
     const install = () => {
       const cur = st?.treePlacer;
@@ -191,8 +201,9 @@ export function make(L) {
     install();
     return {
       items: [], busy: false, get wrapper() { return w; },
-      update() { install(); },
-      dispose() { dead = true; if (w && st?.treePlacer === w) st.setTreePlacer(w.wrapped); },
+      update(dt, p) { install(); if (p) survey.follow(p.x, p.z, dt, isKr(o.manifest, p.x, p.z)); },
+      get survey() { return survey; },
+      dispose() { dead = true; survey.dispose(); if (w && st?.treePlacer === w) st.setTreePlacer(w.wrapped); },
     };
   };
   return { SIDO, SGG, ratios, regionOf, coastal, speciesOf, remap, remapSteps, campusTrees, CAMPUS_MAX, wrap, create };
