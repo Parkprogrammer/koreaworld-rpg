@@ -235,14 +235,15 @@ export async function createCityInteract(g) {
   const krTimes = station => { if (station?.regional) krMetroP ||= import('../journey/metro-times.js').then(m => { krMetro = m; }, () => {}); return station?.regional ? krMetro : null; };
   const krGate = (station, h, late) => krTimes(station)?.gateAt(station, h, late) || null;
   const metroRun = (from, to) => krTimes(from)?.rideMinutes(from, to) ?? null;
-  function metroQuote(station) {
+  function metroQuote(station, towards) {
     // The lowest rail fare is paid here, the rest at the exit (railExit). No K-Pass
     // credit or urban transfer discount on an intercity ticket.
     if (station.intercity) return {s:station.name,sf:railGate(rider().age)};
     const s = station.labelName ?? station.name, h = hourNow(), [h0, h1x] = regionSido(st.pos) && J.subwayHKr ? J.subwayHKr.h : dayType() === 'wd' ? J.subwayH : J.subwayHWe || J.subwayH, nye = !Number.isInteger(globalThis.__game?.weekday) && J.subwayNye && new Date(Date.now() + 3 * 36e5).toISOString().slice(5, 10) === '12-31', h1 = Math.max(h1x, nye ? J.subwayNye.h1 : 0, !regionSido(st.pos) && lunarLate() ? J.subwayLunar?.h1 || 0 : 0), hm = v => String(v % 24 | 0).padStart(2, '0') + ':' + String(Math.round(v % 1 * 60)).padStart(2, '0');
     // 서울 도시철도는 대략 05:30 첫차, 평일 01:00 막차(2022-06 연장 운행), 토, 일, 공휴일은 자정 막차 (노선,역마다 다름). 그 사이에는 개찰구가 닫혀 탈 수 없다
     // 지방 도시철도(부산, 대구, 대전, 광주)는 그 역의 실제 첫차와 막차(journey/metro-times.js, 도시철도 표준데이터). 표가 오기 전이나 없는 역은 위 어림
-    const kr = krGate(station, h, nye ? J.subwayNye.h1 : 0);
+    const face = towards?.regional && krTimes(station)?.platformAt(station, towards, h, nye ? J.subwayNye.h1 : 0);
+    const kr = face || krGate(station, h, nye ? J.subwayNye.h1 : 0);
     if (kr ? kr.shut : h >= h1 - 24 && h < h0) return { closed: fmt(T.subwayOff, { a: hm(kr ? kr.first / 60 : h0), b: hm(kr ? kr.last / 60 : h1) }) };
     // 조조할인: 오전 6시 30분 전 승차는 기본운임 20 % 할인 (지하철 1,550원 -> 1,240원, 2025-06-28). 첫 승차 여부는 따지지 않는 단순화
     // 지방 도시철도는 그 시도 요금 (조조할인은 수도권 제도라 뺌), 구간 요금이 있는 곳(J.fare.distRegion)은 내릴 때 2구간 차액
@@ -359,7 +360,11 @@ export async function createCityInteract(g) {
         // Ground signs can sit directly below a roof stop. Meal searches use the walker's location.
         const dy = s[2] - st.pos.y;
         if (d > R || dy > 7 || (stroll ? s[7] !== 1 : dy < -7)) continue;
-        let [kind, re, icon, verb] = shopRe.find(([, re]) => !re || re.test(s[3]));
+        // Keep first-match priority without unpacking every candidate
+        // on each nearby sign scan. The last menu is the catch-all.
+        let choice = 0;
+        while (shopRe[choice][1] && !shopRe[choice][1].test(s[3])) choice++;
+        let [kind, re, icon, verb] = shopRe[choice];
         if (s[4] === 0 && J.notFood?.includes(kind)) [kind, re, icon, verb] = shopRe.at(-1); // 음식점 간판(cat 0)인데 이름만 갤러리 같은 곳은 식당
         if (!re) { const bc = catRe.find(([w, c]) => c === s[4] && w.test(s[3])); if (bc) [kind, re, icon, verb] = shopRe.find(r => r[0] === bc[2]); } // 생활 서비스 'OO스튜디오'는 사진관, 교육 분류의 이름 모를 간판은 대개 학원
         if (drive && !J.drive.includes(kind)) continue;
@@ -779,12 +784,12 @@ export async function createCityInteract(g) {
     if (t) { // over the counter: the rest goes on without the panel
       if (t.busy) return true; if (t.pending) { g.toast(globalThis.__i18n?.tr?.(T.waitMeal) ?? T.waitMeal); return true; }
       const paid = (extra, valid, record = ticket) => pay(n + (extra || 0), fmt(T.paid, { i: icon, name, n: (n + (extra || 0)).toLocaleString() }), valid, [kind, [name], label], record), goods = J.shelf[r.room.kind] || r.room.kind === 'bakery';
-      if (r.room.kind === 'cafe') {
+      if (r.room.kind === 'cafe' || r.room.kind === 'ski') {
         // 계산대에서는 아직 자리가 없다. 실제 결제한 그 잔이 탁자에 놓여야 기존 자리 장부에 남는다.
         const owner = g.npc?.()?.life, id = owner?.n?.uuid, world = window.__game?.manifest?.worldId;
         const same = () => owner === g.npc?.()?.life && id === owner?.n?.uuid && world === window.__game?.manifest?.worldId;
         let charged = false;
-        t.cafe({ name, price: n, dessert: /케이크|빙수/.test(name),
+        t.cafe({ name, price: n, dessert: /케이크|빙수/.test(name), good: r.room.kind === 'ski' && !/핫초코|커피/.test(name) ? { id: 'meal-tray', colour: null } : null,
           confirm: () => paid(0, () => inside === r && same(), () => { charged = true; }),
           taken() { if (!same()) { charged = false; return; } drank(name); effect(fx || 'eat', icon, name); },
           seated() {
@@ -1446,7 +1451,7 @@ export async function createCityInteract(g) {
     if (at && t.order?.ready) { at.low = -2; at.icon = '☕'; at.label = T.pickup; at.run = () => t.pickup(); }
     else if (at && t.pending) out.splice(out.indexOf(at), 1);
     else if (at && basket.length) { at.icon = '🧾'; at.label = fmt(globalThis.__i18n?.tr?.(T.payGoods) ?? T.payGoods, { n: basket.length, w: basketSum().toLocaleString() }); at.run = payBasket; }
-    else if (at) at.label = /^(cafe|bakery)$/.test(kind) ? T.orderShort : /^(kara|pc)$/.test(kind) ? at.label : T.askShort;
+    else if (at) at.label = /^(cafe|bakery|ski)$/.test(kind) ? T.orderShort : /^(kara|pc)$/.test(kind) ? at.label : T.askShort;
     if (way && basket.length) { t.unpaid(); way.label = T.exitLeave; } else if (!basket.length) t.again();
   }
   const basketSum = () => basket.reduce((a, b) => a + b[1], 0);
@@ -1589,7 +1594,7 @@ export async function createCityInteract(g) {
     const gone = () => entering !== mine || mine.cancel || st.mode !== 'walk' || st.home?.active || g.traffic?.()?.riding ||
       hypot(st.pos.x - mine.x, st.pos.z - mine.z) > 7; // entering !== mine: called off on the waiting screen
     if (gone()) return;
-    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, hour: hourNow(), weather: g.weather?.(), low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
+    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind] || J.menu[c.sk], c.sk, { shop: c, hour: hourNow(), weather: g.weather?.(), low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
     // The room stands inside the building, clear of the pavement, so that nobody outside walks round an unseen customer.
     const ox = at.x - at.nx * 7.4, oz = at.z - at.nz * 7.4;
     let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
@@ -1604,6 +1609,7 @@ export async function createCityInteract(g) {
       if (!spm || !N?.ready || !N.pool || people) return;
       people = spm.shopPeople({ occupied: seatAt, G: window.__game || g, N, room, O: room.group.position, shop: c, admission, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(at.x, at.z, 1)) });
     }
+    room.assist = (x, z) => inside?.people?.crew?.assist(x, z);
     attachPeople(g.npc?.());
     if (spm && !people) Promise.resolve(loading).then(async n => {
       await n?.readyPromise;
@@ -1687,6 +1693,7 @@ export async function createCityInteract(g) {
         if (L(...room.door) < 1.4) out.push({ kind: 'exit', d: L(...room.door), r: 1.4, icon: '🚪', label: owe ? fmt(T.exitPay, { w: won(owe) }) : T.exit });
         // 15차 비평: 목표 가게 안에서는 '말 걸기'만 떠서 칸을 끝낼 수 없었다. 이 가게가 지금 일과의 목표면 계산대 주문이 E를 먼저 받는다 (low -1)
         if (room.counter.length && L(...room.counter) < 1.8) out.push({ kind: 'shop', sk: c.sk, name: c.name, cat: c.cat, x: c.x, z: c.z, word: c.word, inRoom: 1, d: L(...room.counter), r: 1.8, low: goalHere() ? -1 : 0, icon: kind === 'kara' ? '🎤' : c.icon, label: T[kind === 'kara' ? 'singHere' : kind === 'pc' ? 'pcHere' : 'order'] });
+        c.desks?.(room, lx, lz, out, till); // the counters of whoever opened the room: a ski house sells passes and hires out gear
         for (const [sx, sz, k2, icon, si] of room.spots || []) if (L(sx, sz) < 1.2) out.push({ kind: 'spot', sk: k2, si, d: L(sx, sz), r: 1.2, icon, label: T['sp_' + k2] });
         for (const [sx, sz, yaw, seatHeight] of room.seats) if (L(sx, sz) < 1.1 && !people?.taken(sx, sz) && !seatedAt(sx, sz)) out.push({ kind: 'seat', x: ox + sx, z: oz + sz, y, seatHeight, yaw, d: L(sx, sz), r: 1.1, icon: '🪑', label: tableMate(sx, sz) || people?.seatLabel?.(sx, sz) || T.sitIn });
       },
