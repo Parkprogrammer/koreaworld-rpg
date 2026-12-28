@@ -9,6 +9,55 @@ const CSS = `#coach-to{position:fixed;left:50%;top:50%;transform:translate(-50%,
 #coach-to ul{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:4px}#coach-to li button{display:flex;align-items:center;gap:8px;width:100%;text-align:left}#coach-to li span{flex:1;overflow-wrap:anywhere}
 #coach-to button{min-height:42px;padding:4px 12px;border:0;color:#fff;background:#24384f;border-radius:9px;font:inherit;cursor:pointer}#coach-to button.on{background:#1b715d}#coach-to button:active{filter:brightness(1.25)}`;
 
+// Compile once per edit, not per destination. Consecutive Korean
+// initials occupy fixed blocks of 21 vowels by 28 final consonants.
+// Only a known sequence of initials becomes a pattern. Everything
+// else, including punctuation in a terminal name, stays literal.
+const INITIALS = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+function shorthand(token) {
+  if (token.length < 2 || token.length > 32) return null;
+  let pattern = '';
+  for (const ch of token) {
+    const i = INITIALS.indexOf(ch);
+    if (i < 0) return null;
+    const lo = 0xac00 + i * 588;
+    pattern += '[' + String.fromCharCode(lo) + '-' + String.fromCharCode(lo + 587) + ']';
+  }
+  return new RegExp(pattern);
+}
+
+// Search only this stop's offered destinations. A passenger can type
+// the county before the terminal even when its alias lists them in
+// reverse order. Each word must be present on the same destination.
+export function coachMatcher(input) {
+  const terms = input.normalize('NFC').trim().toLowerCase().split(/\s+/);
+  const tests = terms.map(shorthand);
+  return text => {
+    for (let i = 0; i < terms.length; i++) {
+      if (!text.includes(terms[i]) && !tests[i]?.test(text)) return false;
+    }
+    return true;
+  };
+}
+
+function coachBase(p, label, kind) {
+  let text = p.name;
+  if (label !== p.name) text += ' ' + label;
+  text += ' ' + KIND[p.kind];
+  if (kind !== KIND[p.kind]) text += ' ' + kind;
+  return text.toLowerCase();
+}
+
+function withAliases(base, words, place) {
+  if (!words) return base;
+  const translated = place(words);
+  return base + ' ' + (translated === words ? words : words + ' ' + translated).toLowerCase();
+}
+
+export function coachWords(p, label, kind, place) {
+  return withAliases(coachBase(p, label, kind), p.words, place);
+}
+
 /** tr: 번역, place: 이름을 화면 말로, pick(이름 또는 ''): 골랐을 때 */
 export function createPicker({ tr, place, pick }) {
   let box = null, off = null, update = null;
@@ -20,25 +69,35 @@ export function createPicker({ tr, place, pick }) {
     const head = make('header'), x = make('button', '✕'); x.type = 'button'; x.setAttribute('aria-label', tr('닫기')); x.onclick = close; head.append(make('b', tr('어디로 갈까요?')), x);
     const find = make('input'); find.type = 'search'; find.placeholder = tr('행선지 이름으로 찾기'); find.setAttribute('aria-label', find.placeholder);
     const names = new Map(); for (const p of list) { const s = shortStop(p.name); names.set(s, (names.get(s) || 0) + 1); } // 한 도시에 터미널이 둘이면 이름을 줄이지 않는다
-    const searchable = (base, words) => words ? base + ' ' + (words + ' ' + place(words)).toLowerCase() : base;
+    const panel = box;
+    function choose() {
+      if (box !== panel || this.parentElement?.hidden) return;
+      close();
+      pick(this.value === now ? '' : this.value);
+    }
     const ul = make('ul'), rows = list.map(p => {
       const li = make('li'), b = make('button'), s = shortStop(p.name), name = place(names.get(s) > 1 ? p.name : s); b.type = 'button'; b.className = p.name === now ? 'on' : ''; b.setAttribute('aria-pressed', p.name === now);
-      const more = make('small', `${tr(KIND[p.kind])}, ${p.km} km, ${tr('약 {n}원').replace('{n}', p.fare.toLocaleString())}${p.across ? ', ' + tr('길 건너 정류장') : ''}`); const label = make('span', name); label.setAttribute('translate', 'no'); b.append(label, more);
-      b.onclick = () => { close(); pick(p.name === now ? '' : p.name); }; li.append(b);
-      const base = (p.name + ' ' + name).toLowerCase();
-      return { li, base, words: p.words, text: searchable(base, p.words) };
+      const kind = tr(KIND[p.kind]);
+      const more = make('small', `${kind}, ${p.km} km, ${tr('약 {n}원').replace('{n}', p.fare.toLocaleString())}${p.across ? ', ' + tr('길 건너 정류장') : ''}`); const label = make('span', name); label.setAttribute('translate', 'no'); b.append(label, more);
+      b.value = p.name;
+      b.onclick = choose;
+      li.append(b);
+      const base = coachBase(p, name, kind);
+      return { li, base, words: p.words, text: withAliases(base, p.words, place) };
     });
-    const show = () => { const q = find.value.trim().toLowerCase(); let n = 0;
-      for (const { li, text } of rows) {
-        const hide = !text.includes(q);
-        if (li.hidden !== hide) li.hidden = hide;
-        if (!hide) n++;
+    const show = () => {
+      const matches = coachMatcher(find.value);
+      let found = false;
+      for (const row of rows) {
+        const visible = matches(row.text);
+        if (row.li.hidden === visible) row.li.hidden = !visible;
+        if (visible) found = true;
       }
-      none.hidden = !!n;
+      none.hidden = found;
     };
     const none = make('small', tr('그 이름으로 가는 버스가 없어요')); none.hidden = true; find.oninput = show; ul.append(...rows.map(r => r.li));
-    // Terminal aliases can arrive after the player starts typing. Keep the
-    // input, selected button, keyboard focus and quoted fares intact.
+    // A late province page can add or remove aliases. Only update the
+    // matching itinerary, keeping the input, focus and quoted prices.
     update = next => {
       if (next.length !== list.length || next.some((p, i) => {
         const old = list[i];
@@ -49,15 +108,15 @@ export function createPicker({ tr, place, pick }) {
         const row = rows[i], words = next[i].words;
         if (row.words === words) continue;
         row.words = words;
-        row.text = searchable(row.base, words);
+        row.text = withAliases(row.base, words, place);
         changed = true;
       }
       if (changed && find.value.trim()) show();
     };
     box.append(head, find, none, ul, make('small', tr('거리와 운임은 어림값이에요'))); D.body.append(box);
-    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (box?.contains(e.target)) e.stopPropagation(); };
-    const out = e => { if (!box?.contains(e.target)) close(); }; addEventListener('keydown', key, true); const timer = setTimeout(() => addEventListener('pointerdown', out, true));
-    off = () => { clearTimeout(timer); removeEventListener('keydown', key, true); removeEventListener('pointerdown', out, true); };
+    const key = e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); close(); } else if (box?.contains(e.target)) e.stopPropagation(); };
+    const out = e => { if (!box?.contains(e.target)) close(); }; addEventListener('keydown', key, true); addEventListener('pointerdown', out, true);
+    off = () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', out, true); };
   }
   return { close, refresh(list) { update?.(list); }, toggle(list, now) { box ? close() : open(list, now); }, get open() { return !!box; } };
 }
