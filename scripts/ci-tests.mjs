@@ -18,7 +18,7 @@ const docs = /^(?:docs\/|design-principle\/changes\/|\.github\/(?:ISSUE_TEMPLATE
 // Seoul and cannot validate a regional bus stop or distant map data.
 // A changed workflow runs every job once. ci-tests.mjs has its own test.
 const engine = /^(?:\.github\/(?:actions\/verify\/|workflows\/ci\.yml)|src\/(?:main|startup|seoul-boot|lazy-entry|world|three-ns)\.js|tests\/perf-budget\.mjs|package(?:-lock)?\.json|vite\.config\.[^/]+)$/;
-const rendering = /^src\/(?:render|camera|shad|environment|pbr-|sky-|night-window|surface-highlights|tree-wind|tree-distance|tree-species|tree-shadows|weather|arch-instancing|glb-|gltf-|fleet\/models)/;
+const rendering = /^src\/(?:render|camera|shad|environment|pbr-|sky-|night-window|surface-highlights|street-surfaces|tree-wind|tree-distance|tree-species|tree-shadows|weather|arch-instancing|glb-|gltf-|fleet\/models)/;
 const streaming = /^(?:src\/(?:streamer|streaming|zero-hitch|gpu-upload|chunk-|worker-|korea-stream|tile-presentation|shell-pool|horizon|clusters|tree-species|tree-shadows|facade-grid|autofly|dem-patches)|public\/(?:chunks\/|lib\/(?:clusters|facade-grid|tile-ready)|data\/worker-tables|app-ext\/korea-stream\.js)|scripts\/(?:pack-chunks|build-chunks))/;
 
 export function browserChecks(files) {
@@ -221,7 +221,7 @@ const shared = new Map(Object.entries({
   'src/chunk-worker.js': ['worker-geometry-check', 'phone-memory', 'worker-tree-clearance', 'worker-commercial-trim', 'hd-paint', 'seoul-station',
     // Shop fronts and signs beside modelled buildings.
     'real-shops', 'sowol', 'seoul-city-tower', 'seoul-station-plaza', 'station-facades', 'west-facade-clearance'],
-  'src/worker-tables.js': ['worker-geometry-check', 'worker-tree-clearance', 'worker-commercial-trim'],
+  'src/worker-tables.js': ['worker-geometry-check', 'worker-tree-clearance', 'worker-commercial-trim', 'pc-region-sources'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
   'src/chunk-decode.js': ['data-contracts', 'worker-geometry-check'],
   'src/traffic/index.js': ['parked-cars-lowspec', 'traffic-drive', 'traffic-signals', 'night-flash', 'traffic-snu', 'traffic-fork-clearance', 'traffic-box-yield'],
@@ -409,7 +409,7 @@ const owners = [
   [/^public\/npc\/(?:ambient-crowd|ambient-events|street-events)\.js$/, ['ambient-events']],
   [/^public\/npc\/ambient-events\.js$/, ['ambient-crowd']],
   [/^public\/people\/walkers\.js$/, ['rain-umbrella-walks']],
-  [/^public\/(?:app-ext\/block-draw|lib\/(?:tex-pack|picture-release))\.js$|^src\/surface-highlights\.js$/, ['block-draw', 'block-draw-work']],
+  [/^public\/(?:app-ext\/block-draw|lib\/(?:tex-pack|picture-release))\.js$|^src\/(?:surface-highlights|street-surfaces)\.js$/, ['block-draw', 'block-draw-work']],
   [/^(?:public\/app-ext\/campus-draw\.js|src\/horizon\.js|scripts\/gen-kaist-campus\.mjs|public\/data\/(?:landmarks-meta|world-static|korea-atlas)\.json)$|kaist-campus/, ['kaist-campus']],
   [/^(?:public\/app-ext\/campus-draw\.js|src\/landmarks\/night\.js|scripts\/gen-(?:kaist-campus|daejeon-districts)\.mjs|public\/data\/(?:landmarks-meta|world-static)\.json)$|daejeon-district/, ['daejeon-districts']],
   [/campus-ground|^src\/(?:lot-grid|landmarks\/groves)\.js$|^public\/app-ext\/lot-lay\.js$|^public\/data\/korea-atlas\.json$/, ['campus-ground', 'lot-grid']],
@@ -665,6 +665,7 @@ const owners = [
   [/^(?:public\/nature\/solar-parks\.js|public\/data\/solar\/[\w-]+\.bin|public\/data\/nature\/solar-parks\.json|public\/korea\/sg_[\d_-]+\.bin|scripts\/(?:bake-solar-parks|paint-solar-ground)\.mjs|data\/energy\/solar-parks\.json)$/, ['nature-solar-parks', 'data-contracts']],
   [/^(?:public\/props\/(?:tanks|industry|block-yards|metal-roofs)\.js|public\/structs\/storage-tank\.js|public\/korea\/m_[\d_-]+\.bin|scripts\/mark-korea-tanks\.py)$/, ['korea-tanks']],
   [/^(?:public\/props\/(?:greenhouses|metal-roofs)\.js|public\/korea\/m_[\d_-]+\.bin|scripts\/(?:mark-korea-greenhouses|estimate-korea-heights)\.py|data\/places\/korea-large-blocks\.json)$/, ['korea-greenhouses', 'regional-metal-roofs', 'korea-heights-scope', 'korea-overture-buildings', 'korea-overture-nationwide']],
+  [/^(?:public\/nature\/(?:farm-districts|farmland(?:-plan)?)\.js|public\/data\/nature\/(?:farmland\.json|farm-districts\.bin)|scripts\/(?:bake-farm-(?:regions|districts)|regional-services\/areas)\.mjs|data\/(?:gov\/korea-sigungu-2025\.json|places\/regional-areas\.json\.gz))$/, ['farm-districts', 'farm-district-loading']],
   [/^(?:public\/nature\/farmland(?:-\w+)?\.js|public\/nature\/salt-pans\.js|public\/data\/nature\/(?:farmland|salt-pans)\.json|scripts\/bake-(?:farm-regions|salt-pans)\.mjs|data\/sea\/salterns\.json|data\/farm\/.+|data\/gov\/korea-sigungu-2025\.json)$/, ['nature-farmland', 'nature-salt-pans', 'data-contracts']],
   [/^public\/(?:nature|sights)\/jamsu\.js$/, ['nature-jamsu', 'seoul-cyclists']],
   [/^public\/(?:(?:sights|nature)\/sixtythree(?:-\w+)?\.js|data\/(?:sights|nature)\/sixtythree\.json)$/, ['sights-sixtythree']],
@@ -685,8 +686,11 @@ const owners = [
   [/^(?:scripts\/lib\/country-stops\/|scripts\/build-korea-bus-stops\.mjs)/, ['country-stop-names']],
   [/^(?:public\/countryside\/paddy\/|public\/nature\/farmland(?:-\w+)?\.js|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)/, ['countryside-paddy']],
   [/^(?:public\/countryside\/(?:animals|yard)\/|public\/data\/country\/ranches\.json|data\/country-animals\/|scripts\/bake-country-ranches\.mjs|public\/nature\/farmland(?:-\w+)?\.js|tests\/lib\/country-animals\.mjs)/, ['countryside-animals']],
+  [/^(?:public\/beaches\/|public\/beach\/(?:sites\/|season\.js)|public\/data\/country\/beaches\.json|data\/beaches\/|scripts\/(?:bake-beach-shores\.mjs|lib\/beaches\/))/, ['beach-shores', 'beach-sea', 'beach-pieces', 'beach-life', 'data-contracts']],
   [/^(?:public\/countryside\/(?:works|field)\/|public\/countryside\/town\/(?:forms|goods|truck)\.js|public\/props\/block-yards\.js|public\/data\/(?:country\/works\.json|works-veh\/)|scripts\/(?:bake-rural-works\.mjs|rural-works\/|small-stations\/(?:tiles|pick-building)\.mjs|lib\/country\/(?:town-)?ground\.mjs))/, ['countryside-works']],
   [/^(?:public\/countryside\/birds\/|public\/data\/country\/birds\.json|data\/country-birds\/|scripts\/bake-country-birds\.mjs)/, ['countryside-birds']],
+  // Footbridges: the tests read the baked table and the land cover, and build on the kit and the walked strips of the nature system.
+  [/^(?:public\/(?:skywalks|data\/skywalks)\/|data\/skywalks\/|scripts\/bake-footbridges\.mjs|public\/nature\/kit\.js$|public\/traffic-ext\/moving-solids\.js$|public\/visit\/(?:rig|kit|east\/(?:when|glow))\.js$)/, ['skywalks', 'skywalks-build']],
   // Heritage sites and old trees outside Seoul, drawn by the nature system.
   [/^(?:public\/(?:heritage-kr|data\/heritage-kr)\/|scripts\/heritage-kr\/|data\/heritage\/|public\/nature\/(?:index|kit)\.js$)/, ['heritage-kr', 'heritage-kr-temple', 'heritage-kr-figures', 'heritage-kr-timber', 'heritage-kr-earth', 'heritage-kr-trees', 'data-contracts']],
   [/^public\/(?:nature|data\/nature)\//, ['nature-details']],
@@ -793,7 +797,7 @@ const owners = [
   [/^public\/(?:interact\/(?:rooms\/ski|room-kit|interiors|shop-(?:crew|floor|people)|till)\.js|visit\/east\/ski\/|people\/(?:goods|street)\.js|data\/(?:ski\/|city-interact\.json))/, ['ski-house']],       // the walk-in ski house of the resorts
   [/^(?:public\/visit\/east\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-para', 'visit-east-dive', 'visit-east-surf', 'visit-east-zip']],
   [/^public\/(?:interact\/(?:bowl-(?:core|game)|city-interact)\.js|data\/city-interact\.json|ui\/things-to-do\.js)$/, ['bowl']],
-  [/^(?:public\/(?:ui\/(?:things-to-do|menu)\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
+  [/^(?:public\/(?:ui\/(?:things-to-do|menu)\.js|phone\/phone\.js|data\/phone\.json|quests\/quests\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],
   [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport', 'search-rank']],
   [/^src\/(?:map-|minimap)/, ['minimap-geometry', 'minimap-landmarks']],
@@ -807,6 +811,7 @@ const owners = [
   [/^src\/traffic\//, ['traffic-smooth', 'traffic-shapes', 'road-graph-size', 'traffic-glide']],
   [/^(?:src\/traffic\/(?:index|road-graph|lanes)\.js|public\/traffic-ext\/(?:ahead|regional)\.js|public\/data\/turn-links\.json)$/, ['traffic-ahead', 'traffic-cost', 'seoul-extra-cars', 'seoul-near-ring']],
   [/^(?:public\/traffic-ext\/regional|src\/traffic\/index)\.js$/, ['bus-stops', 'namdaemun-links']],
+  [/^public\/traffic-ext\/(?:bus-(?:boarding|terminals(?:-core)?)|coach-picker)\.js$/, ['bus-terminal-lifecycle', 'coach-picker', 'bus-terminals', 'bus-boarding']],
   [/^(?:public\/(?:traffic-ext\/bus-(?:boarding|doors)\.js|npc\/regional-crowd\.js|models\/seoul-bus)|data\/shaders\/traffic-meta\/busLeaf|src\/traffic\/(?:index|bus-call)\.js)/, ['bus-boarding', 'bus-call', 'bus-passenger-trips', 'bus-rider-destinations', 'korea-bus-riders', 'seoul-bus-riders']],
   [/^(?:public\/data\/seoul-signals\.bin|data\/ngii\/seoul-crosswalks-|scripts\/(?:build-osm-signal-gaps|build-seoul-signals|lib\/seoul-signals)\.mjs)/, ['seoul-signal-sources', 'traffic-signals', 'namdaemun-links']],
   [/^(?:scripts\/(?:bake-work-vehicles|lib\/fleet-bake\/)|public\/(?:traffic-ext\/(?:work-models|farm-vehicles|harbour-yards)|models\/work-vehicles))/, ['work-models']],
