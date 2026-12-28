@@ -85,7 +85,7 @@ const people = createCountryPeople(env, globalThis.__game.scene);
 const crew = inVillages(env)(site.x, site.z, 50).find(c => c.key === 'rest:' + site.k + ':0');
 assert(crew);
 const members = [];
-people.crews.set(crew.key, { members, work: {} });
+people.crews.set(crew.key, { plan: crew, members, work: {} });
 assert.equal(prompt(), undefined, 'villagers are taking their places');
 for (const _ of crew.place(p => members.push(p), env, { day: env.day, hour: env.hour })) {}
 assert(members.length > 0);
