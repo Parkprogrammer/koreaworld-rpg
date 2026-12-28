@@ -61,8 +61,14 @@ try {
     await dialog.locator('form input[type=checkbox]').first().check();
     const name = first.locator('strong');
     const prior = await name.innerText();
+    // Reversing a route replaces both its boarding target and its actions.
+    const priorActions = await first.locator('.md-actions').elementHandle();
     await first.locator('.md-bar button').click();
     assert.equal(await name.innerText(),prior.split(' → ').reverse().join(' → '));
+    await priorActions.evaluate(node=>node.querySelectorAll('button').forEach(b=>b.click()));
+    assert.deepEqual(await page.evaluate(()=>picks),[]);
+    assert.ok(await dialog.isVisible());
+    await priorActions.dispose();
     await dialog.locator('form input[type=checkbox]').last().check();
     assert.equal(await cards.count(),0);
     await page.evaluate(async()=>{ (await import('/lib/game-day.js')).setGameDay('2026-05-09'); });
@@ -77,9 +83,14 @@ try {
     assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     assert.equal(fetched.length,2);
     wait = new Promise(resolve=>{resume=resolve;});
+    const previousHub = await hub.elementHandle();
     await hub.selectOption('1');
     await dialog.locator('.md-bar > select').first().selectOption('jeju');
     await dialog.locator('[data-township-hub]').waitFor();
+    const summary = await dialog.innerText();
+    await previousHub.evaluate(node=>node.onchange());
+    assert.equal(await dialog.innerText(),summary);
+    await previousHub.dispose();
     resume();
     wait = null;
     assert.equal(await cards.count(),0);
@@ -92,6 +103,13 @@ try {
     assert.equal(fetched.length,3);
     await dialog.locator('.md-header button').click();
     await dialog.waitFor({state:'detached'});
+    // A currently displayed action still targets the selected boarding stop.
+    await page.evaluate(()=>window.openLinks());
+    await toggle.click();
+    await hub.selectOption('0');
+    await first.locator('.md-actions button').last().click();
+    await dialog.waitFor({state:'detached'});
+    assert.deepEqual(await page.evaluate(()=>picks),[['trip',-40118,277887,'함평터미널']]);
     assert.deepEqual(failures,[]);
     console.log(locale,'Township hub selection, retries, holiday calendar, return, filters and close passed');
     await page.close();

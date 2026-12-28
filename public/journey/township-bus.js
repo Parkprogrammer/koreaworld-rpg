@@ -38,6 +38,7 @@ export function showTownship(context) {
   const list = element('div',root);
   const load = provinceLoader(signal,fetch,hubs.map(([,url],i)=>[String(i),null,url]));
   choice.onchange = ()=>{
+    if (signal.aborted || !context.dialog.open) return;
     const id = choice.value;
     list.replaceChildren();
     status.hidden = false;
