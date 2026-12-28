@@ -23117,6 +23117,35 @@
       ]
     },
     {
+      "path": "models/heroes/everland-safaris.glb",
+      "watermarkId": "models/heroes/everland-safaris.glb",
+      "sha256": "88cda454aeef83e0b887550a4d6099da092ec29a7625d1321f1c172c2766385d",
+      "bytes": 405760,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 748,
+      "matchedBits": 666,
+      "matchRate": 0.890374,
+      "zScore": 21.3532,
+      "tris": 8732,
+      "quantTransforms": [
+        {
+          "s": [
+            0.01,
+            0.01,
+            0.01
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/everland-skyway-top.glb",
       "watermarkId": "models/heroes/everland-skyway-top.glb",
       "sha256": "4f2bd22836f7086122eaca73a2aeefc7d478fe9acd6fd7792064c81d6d27d9fc",

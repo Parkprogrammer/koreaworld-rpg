@@ -28442,5 +28442,10 @@
   "해당 요일에 환승 없이 가는 열차가 없습니다.": "No direct services on this day.",
   "환승 없이 가는 역과 열차 편수": "Direct destinations and train counts",
   "도착역을 일정에 추가": "Add arrival station to itinerary",
-  "출발 → 도착, (+1)은 다음 날": "Departure → arrival, (+1) means next day"
+  "출발 → 도착, (+1)은 다음 날": "Departure → arrival, (+1) means next day",
+  "에버랜드 사파리월드와 로스트밸리": "Everland Safari World and Lost Valley",
+  "사파리월드": "Safari World",
+  "로스트밸리": "Lost Valley",
+  "스카이크루즈": "Sky Cruise",
+  "휴먼스카이": "Human Sky"
 }
