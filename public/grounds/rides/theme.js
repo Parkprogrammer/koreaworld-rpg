@@ -2,7 +2,7 @@
 // coasters, wheels, slides, is another one with a longer reach: skyline.js.
 //   Which and where: public/data/grounds/rides_*.bin, scripts/bake-grounds-rides.mjs. When they are open: season.js.
 //   MEASURED (OpenStreetMap through Overture, ODbL): the outlines of the places, the lines of luge tracks and coasters, many pools. ESTIMATED: what stands in a park and
-//   where, all heights, sizes, colours. No ride, sign or colour is that of a real park. Nothing moves: the shared mesh has no moving parts.
+//   where, all heights, sizes, colours. No ride, sign or colour is that of a real park. What moves: public/grounds/motion.
 //   park/ rides    coaster/ station and train    luge/ tracks and sheds, sliding centre    water/ pools and what is beside them    snow/ slopes
 import { framed } from '../stand.js';
 import { cars, station } from './coaster/station.js';
