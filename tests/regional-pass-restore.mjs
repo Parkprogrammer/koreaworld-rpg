@@ -126,7 +126,7 @@ async function retry(ref) {
   assert.equal(writes.length,1);
 }
 
-async function incompleteTransport(category,id) {
+async function incompletePack(category,id) {
   const index = expected.get(id).stops.length-1;
   const record = {category,id,index};
   const {ctx,saved,writes,map} = game(record);
@@ -146,8 +146,12 @@ async function incompleteTransport(category,id) {
 try {
   globalThis.fetch = local;
   const [area,slug] = responses.get(packs.get('bus')).lines[0];
-  await incompleteTransport('bus','transit-extra-'+area+'-'+slug);
-  await incompleteTransport('ferry','port-extra-'+responses.get(packs.get('ferry')).rows[0][0]);
+  await incompletePack('bus','transit-extra-'+area+'-'+slug);
+  await incompletePack('ferry','port-extra-'+responses.get(packs.get('ferry')).rows[0][0]);
+  for (const category of ['tourism','trails']) {
+    const [slug] = responses.get(packs.get(category)).rows[0];
+    await incompletePack(category,'heritage-'+category+'-'+slug);
+  }
   const tested = new Set();
   let count = 0;
   for (const area of atlas) {
