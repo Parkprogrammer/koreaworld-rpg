@@ -2184,6 +2184,9 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       for (const w of ws) { lakeLvl.set(w, ly); if (w.id) lruS(lakeYC, w.id, ly, 512); }
     }
 
+    const uiam = !mvts.length && tx >= 59 && tx <= 66 && tz >= -40 && tz <= -29
+      ? await import('../nature/uiam-lake.js').catch(() => null) : null;
+    if (uiam) waterMaps = uiam.uiam(tx, tz, lakeLvl);
     const sgq = new Uint8Array(n * n), sgG = new Uint8Array(n * n); let sgOn = false;
     for (const t of sgT || []) if (t) {
       if (copySchoolGround(t.raster, (x0 - t.gx * LM) / cell, (z0 - t.gz * LM) / cell, sgq, n)) sgOn = true;
@@ -2384,9 +2387,14 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     if (lcRiv.includes(1)) {
       outer = await outerBuildings(true);
       const dry = q => { cover[q] = 0; inlandW[q] = 0; lcRiv[q] = 0; heights[q] += 1.1; };
+      // Match the local six metre setback across Uiam's eastern inlet.
+      // Rounding an outer building box outwards can dry a shared sample
+      // up to a grid cell beyond the setback used by the owning tile.
+      const inlet = uiam && tz === -34 && (tx === 64 || tx === 65);
+      const first = inlet ? Mc : Mf, last = inlet ? Mf : Mc;
       for (const sk of outer) if (sk) for (const b of sk.blds) {
         if (b.x1 + 6 < x0 || b.x0 - 6 > x1 || b.z1 + 6 < z0 || b.z0 - 6 > z1) continue;
-        for (let jj = Mx(0, Mf((b.z0 - 6 - z0) / cell)); jj <= Mn(n - 1, Mc((b.z1 + 6 - z0) / cell)); jj++) for (let ii = Mx(0, Mf((b.x0 - 6 - x0) / cell)); ii <= Mn(n - 1, Mc((b.x1 + 6 - x0) / cell)); ii++) { const q = jj * n + ii; if (lcRiv[q]) dry(q); }
+        for (let jj = Mx(0, first((b.z0 - 6 - z0) / cell)); jj <= Mn(n - 1, last((b.z1 + 6 - z0) / cell)); jj++) for (let ii = Mx(0, first((b.x0 - 6 - x0) / cell)); ii <= Mn(n - 1, last((b.x1 + 6 - x0) / cell)); ii++) { const q = jj * n + ii; if (lcRiv[q]) dry(q); }
       }
     }
     await brk();
@@ -2407,6 +2415,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       await brk();
     }
     await brk();
+    if (uiam && (fast || anyNoDem)) uiam.banks(n, cell, x0, z0, heights, noDem, fast, hPre, inlandW, lakeYG);
     chogang?.level(x0, z0, n, cell, heights, cover, inlandW, lakeYG);
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
     if (mvts.length && await nearSea(x0, z0, x1, z1, getLc)) await beachGround({ n, cell, x0, z0, heights, cover, inlandW, open: openG, wood: (x, z) => lcRaw(Mf(x / lcCell), Mf(z / lcCell)) === 1, ground: lcAt, scanInside, ringRow, brk, outlines: SHORE_BEACHES,
@@ -2531,7 +2540,12 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   let hEx = null;
   const folkEx = () => [...heroEx().filter(e => FOLK_GROUND.test(e.id)), ...precinctXZ.filter(c => c[4] > 1 || c[3] === 3 && !c[4]).map(folkCircle)];
   const heroEx = () => hEx ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr).map(l => heroLandmarkExclusion(l, lo => (lo - O.lon) * O.kx, la => (O.lat - la) * O.kz));
-  let tall; const towers = () => tall ||= Dist.SEOUL_HERO_LANDMARKS.filter(l => l.kr && l.h >= TOWER_H).map(l => ({ hill: ON_HILL.has(l.id), x: (l.lon - O.lon) * O.kx, z: (O.lat - l.lat) * O.kz, r: l.exclusionRadius || 0 }));
+  // A long campus boundary may encompass a ridge and several roads.
+  // Keep the usual land-cover correction there without treating the
+  // entire site and its surroundings as a single tower.
+  let tall; const towers = () => tall ||= Dist.SEOUL_HERO_LANDMARKS
+    .filter(l => l.kr && l.h >= TOWER_H && !l.preserveRelief)
+    .map(l => ({ hill: ON_HILL.has(l.id), x: (l.lon - O.lon) * O.kx, z: (O.lat - l.lat) * O.kz, r: l.exclusionRadius || 0 }));
   const buildChunk = (tx, tz, sig) => {
     const key = `${tx},${tz}`, gap = chC.get(key)?.missing;
     // Share the provisional result with neighbours and signs. The file
