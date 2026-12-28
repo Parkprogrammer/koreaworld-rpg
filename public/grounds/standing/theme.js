@@ -45,7 +45,8 @@ export function sites(store, x, z, r, env) {
 }
 
 export function* build(site, env, out) {
-  if (YIELDS.has(site.kind) && !env.free(site.x, site.z, .3)) return;
+  site.absent = YIELDS.has(site.kind) && !env.free(site.x, site.z, .3);
+  if (site.absent) return;
   if (VIEWS.has(site.kind)) yield* view(site, env, out);
   else yield* BUILD[site.kind](site, framed(site, env), out);
 }

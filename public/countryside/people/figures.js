@@ -8,6 +8,7 @@ import { BOOT, GEAR, HAIR, HAT, IRON, LEAF, LEGS, LOAD, SKIN, SLEEVE, STRAW, TOP
 import { G, H, T, face, ring, stick } from './forms.js';
 import { REACH, RUNG, SEAT } from './poses.js';
 import { SPORT_FIGURES } from './sport/figures.js';
+import { VISITOR_FIGURES, VISITOR_HEADS, VISITOR_THINGS, VISITOR_TOOLS } from './visitors/figures.js';
 
 // ---- body ----
 
@@ -43,14 +44,15 @@ function legs(m, near, { loose }) {
   }
 }
 
-function arms(m, near, { slim }) {
+function arms(m, near, { slim, vest }) {
+  const upper = vest ? SLEEVE : TOP;
   for (const [i, s] of [[0, 1], [1, -1]]) {
     const x = s * SHOULDER_X;
     const thick = slim ? .9 : 1;
     const at = (y, w, h, part, c) => ring(y, w * thick, h * thick, part, c, { x });
     const rings = [
-      at(SHOULDER + .035, .04, .05, follows(ARM + i, .5), TOP),
-      at(SHOULDER - .06, .05, .058, ARM + i + .5, TOP),
+      at(SHOULDER + .035, .04, .05, follows(ARM + i, .5), upper),
+      at(SHOULDER - .06, .05, .058, ARM + i + .5, upper),
       at(ELBOW, .041, .046, follows(FOREARM + i, .5), SLEEVE),
       at(.81, .031, .034, FOREARM + i + .5, SLEEVE),
       at(.7, .024, .04, FOREARM + i + .5, SKIN),
@@ -105,6 +107,7 @@ const HEADS = {
     if (near) m.tube(6, [{ ...ring(1.53, .09, .1, H, HAIR), z: -.016 }, { ...ring(1.63, .072, .09, H, HAIR), z: -.01 }], [false, true]);
     m.box([-.12, 1, -.26], [.12, 1.3, -.09], LOAD, TRUNK + .5); // school bag
   },
+  ...VISITOR_HEADS,
 };
 
 // ---- tools, held in the right palm and hanging down from it ----
@@ -167,6 +170,7 @@ const TOOLS = {
     m.flat([[-.22, .5, .18], [.24, .5, .18], [.3, .44, .5], [-.26, .44, .5]], G, GEAR, [0, 1, .3]);
     m.flat([[-.26, .44, .5], [.3, .44, .5], [.42, .02, .78], [-.4, .02, .74]], G, GEAR, [0, .7, .7]);
   },
+  ...VISITOR_TOOLS,
 };
 
 // ---- things on the ground that belong to one person ----
@@ -191,9 +195,10 @@ const THINGS = {
     for (let k = near ? 1 : 3; k <= 3; k++) m.box([-.24, k * RUNG / 3 - .03, -.12 - (3 - k) * .09], [.24, k * RUNG / 3, .14 - (3 - k) * .09], GEAR, G);
     m.flat([[-.02, 1.6, .24], [.02, 1.6, .24], [.02, 0, 1.05], [-.02, 0, 1.05]], G, GEAR, [1, .2, .4]);
   },
+  ...VISITOR_THINGS,
 };
 
-/** head, loose trousers, slim suit, tool in the hands, thing on the ground */
+/** head, loose trousers, slim suit, vest over other sleeves, tool in the hands, thing on the ground */
 export const FIGURES = {
   weeder: { head: 'sunhat', loose: true, tool: 'hoe', thing: 'seat' },
   picker: { head: 'sunhat', loose: true, thing: ['seat', 'basket'] },
@@ -215,6 +220,7 @@ export const FIGURES = {
   sorter: { head: 'hood', slim: true, thing: 'basket' },
   child: { head: 'child' },
   ...SPORT_FIGURES,
+  ...VISITOR_FIGURES,
 };
 export const FIGURE_NAMES = Object.keys(FIGURES);
 

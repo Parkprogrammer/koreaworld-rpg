@@ -11,7 +11,7 @@ import { POOLS } from '../format.js';
 import { DARK, STEEL, WHITE } from '../paint.js';
 
 const RIM = 1.1;     // metres of paving round the water
-const OVER = .16;    // metres of the paving over the highest ground
+export const OVER = .16;    // metres of the paving over the highest ground
 const WATER = [[.25, .52, .58], [.22, .47, .57], [.27, .53, .56], [.36, .6, .62]]; // pool, wave pool, river, paddling pool
 const PAVED = [[.7, .67, .6], [.66, .66, .63], [.72, .64, .55]];
 const BOTTOM = [.55, .68, .72];

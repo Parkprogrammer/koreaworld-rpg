@@ -6,6 +6,9 @@ import { CHANNELS, KEYS } from './body.js';
 import { shaft } from './shaft.js';
 import { reachFor } from './skeleton.js';
 import { SPORT_TASKS } from './sport/poses.js';
+import { VISITOR_TASKS } from './visitors/poses.js';
+
+const { acos, cos, sin } = Math;
 
 const UPRIGHT = { thigh: 0, knee: 0 };
 const BOWED = { thigh: .32, knee: .34 }; // the hips go back over the heels
@@ -109,6 +112,7 @@ export const TASKS = {
     keys: same({ r: [-.05, .88, -.17], l: [.05, .88, -.17], pLook: .4 }, { r: [-.05, .88, -.17], l: [.05, .88, -.17] }, { r: [-.05, .88, -.17], l: [.05, .88, -.17], pLook: -.5, pTwist: -.12 }, { r: [-.05, .88, -.17], l: [.05, .88, -.17], pNod: .15 }),
   },
   ...SPORT_TASKS,
+  ...VISITOR_TASKS,
 };
 export const TASK_NAMES = Object.keys(TASKS);
 

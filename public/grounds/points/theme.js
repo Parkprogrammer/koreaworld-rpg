@@ -36,6 +36,7 @@ export function sites(store, x, z, r, env) {
 }
 
 export function* build(site, env, out) {
-  if (site.kind !== 'strip' && !env.free(site.x, site.z, .2)) return; // something stands there that only the running game knows
+  site.absent = site.kind !== 'strip' && !env.free(site.x, site.z, .2); // something stands there that only the running game knows
+  if (site.absent) return;
   yield* BUILD[site.kind](site, framed(site, env), out);
 }

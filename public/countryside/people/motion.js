@@ -2,6 +2,7 @@
 // into JavaScript. The numbers of the pose (body.js, CHANNELS) are blended from the four key poses of a task before.
 //   Bones: a corner is turned about the joints from its own up to the hips, then the whole body is let down until the lower foot stands on the ground.
 //   Walks: there and back along a straight line. The foot that carries stands still on the ground: it goes back under the body as fast as the body goes ahead.
+//   Swings: a stride below 0 (radians to either side) turns person, seat and chains about the beam, whose height is in aSpeed, in time with the key poses.
 //   Heads look about, and to a person who comes near.
 //   Those who play, run laps and the balls: sport/play.js.
 import { ANKLE, BACK, ELBOW, HAND, HIP, HIP_X, KNEE, NECK, SHOULDER, SHOULDER_X } from './body.js';
@@ -91,6 +92,7 @@ void pnPose(float code, float now, float manX, float manZ) {
     pnPx = ox; pnPy = oy; pnPz = oz; pnNx = nx; pnNy = ny; pnNz = nz; pnNod(0., -pTool); pnYaw(0., pSwing); pnPx += hx; pnPy += hy; pnPz += hz;
   }
   if (part < 13.5) { pnPy += root - ${f(HIP)}; }
+  if (aStride < 0.) { pnNod(aSpeed, -aStride * sin(6.2831853 * (now / aCycle + aSeed))); }
   float c = cos(pnW); float s = sin(pnW); float x = pnPx * aSize; float z = pnPz * aSize; float n = pnNx;
   pnX += c * x + s * z; pnZ += c * z - s * x;
   pnPx = aX + pnX; pnPz = aZ + pnZ; pnPy = aY + pnPy * aSize + (aWay < 0. ? pnRise : aSlopeX * pnX + aSlopeZ * pnZ); pnNx = c * n + s * pnNz; pnNz = c * pnNz - s * n;

@@ -17,8 +17,10 @@ import { store as courses } from '../public/grounds/golf/real.js';
 import { store as pitches } from '../public/grounds/pitches/real.js';
 import { LANE } from '../public/grounds/pitches/sizes.js';
 import { hash } from '../public/nature/kit.js';
-import { FARAWAY, landOn, pass, posed, world } from './lib/country-people.mjs';
+import { FARAWAY, groundsFromFiles, landOn, pass, posed, world } from './lib/country-people.mjs';
 import { allGolf, allPitches, spread, tracker } from './lib/country-players.mjs';
+
+groundsFromFiles();
 
 const { abs, floor, hypot, max, min } = Math;
 const at = (when, hour, mode = 'clear') => clockOf({ hour, weather: { mode } }, Date.parse(when + 'T12:00:00+09:00'));

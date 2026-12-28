@@ -11,6 +11,7 @@ import { GIVEN, MOTION } from '../../public/countryside/people/motion.js';
 import { TASK_NAMES, blend, posesOf } from '../../public/countryside/people/poses.js';
 import { BEATS, LAP, LAP_HEIGHTS, PLAY } from '../../public/countryside/people/sport/play.js';
 import { handAt, rootOf } from '../../public/countryside/people/skeleton.js';
+import { SWING } from '../../public/countryside/people/visitors/poses.js';
 import { ROLES, person } from '../../public/countryside/people/tasks.js';
 import { CELL, layBlock } from '../../public/nature/farmland-plan.js';
 import { createSpots } from '../../public/countryside/harbour/spots.js';
@@ -54,15 +55,19 @@ let date = 0;
 Object.defineProperty(globalThis.performance, 'now', { value: () => { now += .002; return now; }, configurable: true });
 Date.now = () => date;
 globalThis.document = { baseURI: 'http://localhost/' };
-/** Tiles of the grounds come from the files */
-globalThis.fetch = async url => {
-  try {
-    const bytes = await readFile(new URL('../../public' + new URL(url).pathname, import.meta.url));
-    return { ok: true, json: async () => JSON.parse(bytes), arrayBuffer: async () => new Uint8Array(bytes).buffer };
-  } catch {
-    return { ok: false, status: 404 };
-  }
-};
+// no tiles of the mapped grounds here: those have tests of their own (./grounds-people.mjs)
+globalThis.fetch = async () => ({ ok: true, json: async () => ({ groups: {} }) });
+/** From here on the tiles of the grounds come from the files */
+export function groundsFromFiles() {
+  globalThis.fetch = async url => {
+    try {
+      const bytes = await readFile(new URL('../../public' + new URL(url).pathname, import.meta.url));
+      return { ok: true, json: async () => JSON.parse(bytes), arrayBuffer: async () => new Uint8Array(bytes).buffer };
+    } catch {
+      return { ok: false, status: 404 };
+    }
+  };
+}
 /** Lets time go by */
 export const pass = ms => { now += ms; };
 
@@ -133,8 +138,11 @@ export function farmsOf(farm, fruit = 0, day = 150) {
 // ---- bodies ----
 
 const flat = { x: 0, y: 0, z: 0 };
-const WALKS = { sweeper: [2.4, .14], mower: [2.2, .16], stroller: [8, .42], diver: [3.2, .55] };
-const small = role => /pupil|kid/i.test(role) || role === 'turner'; // children
+const WALKS = { sweeper: [2.4, .14], mower: [2.2, .16], stroller: [8, .42], diver: [3.2, .55], runner: [2.4, 1.7], mother: [2, .6], bearer: [3, .7] };
+const CHILDREN = new Set(['kid', 'swinger']); // figures
+const OFF_GROUND = { climber: 1, swinger: .75 }; // metres up to which the feet of some are
+const wayOf = role => WALKS[role] || (role === 'swinger' ? [0, SWING.pivot / SWING.size] : [0, .4]);
+const young = (role, figure) => /pupil|kid/i.test(role) || role === 'turner' || CHILDREN.has(figure);
 
 /** The hands get where the work is, and no joint makes a leap */
 export function checkPoses() {
@@ -151,12 +159,13 @@ export function checkPoses() {
 /** Every figure in every task: whole, of the right height, with the feet on the ground */
 export function checkBodies() {
   for (const role in ROLES) {
-    const [way, speed] = WALKS[role] || [0, .4];
+    const [way, speed] = wayOf(role);
     const a = person(role, flat, 0, 7, { way, speed });
     const f = posed(a);
     const fine = shapeOf(a.figure, true);
     const [least, most] = ROLES[role][3];
-    assert(a.size >= least && a.size <= most && (small(role) ? a.size * TALL > 1.2 : a.size * TALL > 1.45 && a.size * TALL < 1.73), `${role}: ${(a.size * TALL).toFixed(2)} m`);
+    const tall = a.size * TALL;
+    assert(a.size >= least && a.size <= most && (role === 'pupil' ? tall > 1.2 : young(role, a.figure) ? tall > .9 && tall < 1.62 : tall > 1.45 && tall < 1.73), `${role}: ${tall.toFixed(2)} m`);
     const sits = blend(TASK_NAMES[a.task], 0).pRoot > 0;
     let gap = 0;
     for (let t = 0; t < a.cycle; t += a.cycle / 9) {
@@ -166,7 +175,7 @@ export function checkBodies() {
       assert(low > -.09, `${role}: ${low.toFixed(2)} m under the ground at ${t.toFixed(1)} s`);
       const feet = min(...P.filter(q => q.c.part >= FOOT && q.c.part < TOOL).map(q => q.p[1]));
       if (!sits) assert(abs(feet) < 1e-6, `${role}: feet at ${feet.toFixed(3)} m`);
-      else assert(feet > -.03 && feet < (role === 'climber' ? 1 : .06), `${role}: feet at ${feet.toFixed(3)} m`);
+      else assert(feet > -.03 && feet < (OFF_GROUND[role] || .06), `${role}: feet at ${feet.toFixed(3)} m`);
       const head = P.filter(q => floor(q.c.part) === HEAD).map(q => q.p[1]);
       assert(min(...head) > .3, `${role}: head at ${min(...head).toFixed(2)} m`);
       // a triangle whose corners ride on different bones must not be torn long
@@ -185,7 +194,8 @@ export function checkBodies() {
 export function checkTools() {
   // the hands of the script are those of the shader
   for (const name of TASK_NAMES) {
-    const a = { ...person('overseer', flat, 0, 3), task: TASK_NAMES.indexOf(name), seed: 0, size: 1, cycle: 4 };
+    const role = Object.keys(ROLES).find(r => ROLES[r][0] === name) || 'overseer';
+    const a = { ...person(role, flat, 0, 3), task: TASK_NAMES.indexOf(name), seed: 0, size: 1, cycle: 4, stride: 1 };
     const palm = side => posed(a)({ p: [side * .175, .75, 0], n: [0, 1, 0], part: (side > 0 ? 5 : 6) + .5 }, 1, ...FARAWAY).p;
     const p = posesOf(name)[1];
     for (const [side, arm] of [[1, [p.pRaiseL, p.pOutL, p.pElbowL]], [-1, [p.pRaiseR, p.pOutR, p.pElbowR]]]) {
@@ -227,7 +237,8 @@ export function checkWalks() {
       if (still.length >= 3) held++;
       else slid++; // the weight goes from one foot to the other within this moment
     }
-    assert(abs(far - way) < .02 && held > 20 && slid < .1 * held, `${role}: walks ${far.toFixed(2)} m of ${way}, feet slide in ${slid} of ${held + slid} moments`);
+    const changes = 2.4 * .05 * speed / (a.stride * a.size); // share of the moments in which the weight goes over, more for one who runs
+    assert(abs(far - way) < .02 && held > 20 && slid < max(.1, changes) * held, `${role}: walks ${far.toFixed(2)} m of ${way}, feet slide in ${slid} of ${held + slid} moments`);
   }
 }
 

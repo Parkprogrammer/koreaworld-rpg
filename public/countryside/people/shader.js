@@ -3,7 +3,7 @@
 import { CHANNELS } from './body.js';
 import { TONES } from './dress.js';
 import { COLUMNS, GIVEN, MOTION } from './motion.js';
-import { CORNERS, LINES, LOOP, PER_LINE, POSE } from './shapes.js';
+import { CORNERS, LINES, LOOP, PER_LINE, PER_ROW, POSE } from './shapes.js';
 import { BEATS, LAP_HEIGHTS } from './sport/play.js';
 
 export { COLUMNS };
@@ -42,7 +42,7 @@ void person() {
   vec4 p = SHAPES(corner, shape * 2), n = SHAPES(corner, shape * 2 + 1);
   pnPx = p.x; pnPy = p.y; pnPz = p.z; pnNx = n.x; pnNy = n.y; pnNz = n.z;
   pnPose(p.w, uPnNow, uPnMan.x, uPnMan.y);
-  vec4 colour = SHAPES(int(aDress + .5) * ${TONES} + int(n.w + .5), ${LINES.outfits});
+  int dress = int(aDress + .5); vec4 colour = SHAPES(dress % ${PER_ROW} * ${TONES} + int(n.w + .5), ${LINES.outfits} + dress / ${PER_ROW});
   vPnCoat = colour.rgb * (.92 + .16 * fract(aSeed * 17.)); vPnAt = p.xyz; vPnLook = colour.w;
 }
 `;
@@ -52,7 +52,7 @@ uniform vec3 uPnFill; varying vec3 vPnCoat; varying vec3 vPnLit; varying vec3 vP
 float pnH(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
 vec3 pnPaint() {
   vec3 c = vPnCoat;
-  if (vPnLook > .5) {
+  if (vPnLook > .5 && vPnLook < 1.5) {
     vec2 q = vec2(vPnAt.x + vPnAt.z, vPnAt.y) * 24.; vec2 i = floor(q); vec2 at = fract(q) - .3 - .4 * vec2(pnH(i), pnH(i + 7.)); float fine = 1. - smoothstep(.25, .8, fwidth(q.y));
     c = mix(c, mix(vec3(.62, .34, .4), vec3(.6, .52, .3), step(.6, pnH(i + 3.))), (1. - smoothstep(.14, .24, length(at))) * fine * .7);
   }
@@ -79,7 +79,7 @@ export function peopleMaterial(THREE, uniforms) {
       .replace('#include <color_fragment>', 'diffuseColor.rgb = pnPaint();')
       // hat brims, nets and arms from afar are one sheet, lit alike from both sides
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.;\nvec3 normal = normalize(vPnLit);\nvec3 nonPerturbedNormal = normal;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uPnFill;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * (vPnLook > 1.5 ? vec3(1.) : uPnFill);');
   };
   m.customProgramCacheKey = () => 'country-people-2';
   return m;

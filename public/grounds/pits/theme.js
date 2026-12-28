@@ -9,8 +9,7 @@ import { frame } from '../../countryside/hill/frame.js';
 import { seasonOf } from '../barriers/earth.js';
 import { FENCES } from '../barriers/fences.js';
 import { solid } from '../barriers/lay.js';
-import { createStore } from '../store.js';
-import { unpack } from './format.js';
+import { store as real } from './real.js';
 import { cannon, hut, scale } from './gate.js';
 import { heap, rubble, waste } from './heaps.js';
 import { flare, gutter, pond, vent } from './landfill.js';
@@ -27,7 +26,7 @@ const WEEDS = 110; // metres from which weeds are drawn: there are many, and the
 const NET = 4;     // metres of height of the fence against litter
 const SHEETS = 2.4; // and of a hoarding
 
-export const load = () => createStore('pits', unpack);
+export const load = () => real;
 export const away = store => {
   store.clear();
   return [];
