@@ -1,6 +1,6 @@
 # Open grounds outside Seoul / 서울 밖 야외 시설
 
-Pitches, running tracks, playgrounds, golf courses, walls and fences outside 13 km round Seoul City Hall and south of the border, from [Overture Maps](https://overturemaps.org) release 2026-12-16.0 (OpenStreetMap contributors, ODbL 1.0).
+Pitches, running tracks, playgrounds, golf courses, walls and fences, building sites, allotments and nurseries, quarries and landfills, masts, driving schools, dog parks and small standing things outside 13 km round Seoul City Hall and south of the border, from [Overture Maps](https://overturemaps.org) release 2026-12-16.0 (OpenStreetMap contributors, ODbL 1.0).
 서울시청 13 km 밖, 휴전선 남쪽의 경기장, 달리기 트랙, 놀이터, 골프장, 담장과 울타리입니다. 출처는 Overture Maps 2026-12-16.0 (OpenStreetMap 기여자, ODbL 1.0)입니다.
 
 | File | Rows | Read by |

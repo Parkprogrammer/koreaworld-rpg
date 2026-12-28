@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Open grounds outside Seoul from Overture Maps (OpenStreetMap contributors, ODbL 1.0): sports pitches, running tracks, playgrounds, golf courses, walls and fences.
+"""Open grounds outside Seoul from Overture Maps (OpenStreetMap contributors, ODbL 1.0): sports pitches, running tracks, playgrounds, golf courses,
+walls and fences, building sites, allotments and nurseries, quarries and landfills, masts, driving schools, dog parks and small things that stand in the open.
 
 Writes data/grounds/<group>.json.gz, one row for each feature, sorted by id:
   [id, class, tags, line]   tags: the few source tags below that are set, line: [x, z, x, z ...] in whole decimetres of the game grid,
-  as differences after the first point. Areas are closed rings without the last point. Holes and the smaller parts of a multipolygon are left out.
+  as differences after the first point. A place mapped as a point has that point only. Areas are closed rings without the last point. Holes and the smaller parts of a multipolygon are left out.
 Indoor, underground and rooftop places are left out, as is everything in the area of Seoul and north of the border.
 
-Run: python3 scripts/fetch-overture-grounds.py [release]     needs pyarrow and shapely; reads the public bucket without a key
+Run: python3 scripts/fetch-overture-grounds.py [release [group ...]]     needs pyarrow and shapely; reads the public bucket without a key
 """
 import collections
 import gzip
@@ -32,9 +33,17 @@ GROUPS = {
     'tracks': ('land_use', ['track', 'stadium']),
     'playgrounds': ('land_use', ['playground']),
     'golf': ('land_use', ['tee', 'green', 'fairway', 'bunker', 'rough', 'water_hazard', 'driving_range']),
+    'construction': ('land_use', ['construction']),
+    'plots': ('land_use', ['allotments', 'garden', 'plant_nursery', 'vineyard', 'flowerbed']),
+    'pits': ('land_use', ['quarry', 'landfill', 'brownfield']),
+    'yards': ('land_use', ['driving_school', 'dog_park']),
+    'masts': ('infrastructure', ['communication_tower', 'mobile_phone_tower', 'communication_pole', 'observation', 'silo', 'water_tower', 'gasometer', 'storage_tank']),
+    'standing': ('infrastructure', ['toilets', 'viewpoint', 'gate', 'lift_gate', 'swing_gate', 'cattle_grid', 'drinking_water', 'fountain', 'fire_hydrant', 'recycling', 'waste_disposal', 'height_restrictor', 'bollard']),
     'barriers': ('infrastructure', ['wall', 'fence', 'hedge', 'retaining_wall', 'guard_rail', 'city_wall']),
 }
-TAGS = ['sport', 'surface', 'height', 'material', 'fence_type', 'wall', 'wall:type', 'lit', 'hoops', 'covered', 'fenced', 'par', 'ref', 'golf', 'barrier']
+TAGS = ['sport', 'surface', 'height', 'material', 'fence_type', 'wall', 'wall:type', 'lit', 'hoops', 'covered', 'fenced', 'par', 'ref', 'golf', 'barrier',
+        'construction', 'opening_date', 'landuse', 'resource', 'produce', 'crop', 'garden:type', 'garden:style', 'content', 'tower:type', 'tower:construction', 'communication:mobile_phone',
+        'operator:type', 'access', 'direction', 'fountain', 'recycling_type', 'maxheight', 'building', 'name']
 LOOSE = .15  # metres a line may move when needless points go
 
 
@@ -58,6 +67,8 @@ def hidden(tags):
 
 
 def parts(shape):
+    if shape.geom_type == 'Point':
+        return [(shape, None)]
     if shape.geom_type == 'Polygon':
         return [(shape.exterior, True)]
     if shape.geom_type == 'MultiPolygon':
@@ -70,6 +81,8 @@ def parts(shape):
 
 
 def packed(line, closed):
+    if closed is None:
+        return [round(v * 10) for v in grid(line.x, line.y)]
     line = shapely.LineString([grid(*p[:2]) for p in line.coords]).simplify(LOOSE)
     points = [(round(x * 10), round(z * 10)) for x, z in line.coords]
     if closed:
@@ -87,6 +100,8 @@ def main():
     s3 = pafs.S3FileSystem(anonymous=True, region='us-west-2')
     OUT.mkdir(parents=True, exist_ok=True)
     for group, (kind, classes) in GROUPS.items():
+        if len(sys.argv) > 2 and group not in sys.argv[2:]:
+            continue
         data = ds.dataset(f'overturemaps-us-west-2/release/{RELEASE}/theme=base/type={kind}/', filesystem=s3, format='parquet')
         box = ((ds.field('bbox', 'xmin') < EAST) & (ds.field('bbox', 'xmax') > WEST) & (ds.field('bbox', 'ymin') < NORTH) & (ds.field('bbox', 'ymax') > SOUTH))
         table = data.to_table(filter=box & ds.field('class').isin(classes), columns=['id', 'class', 'surface', 'source_tags', 'geometry'])
