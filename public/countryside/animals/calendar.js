@@ -50,11 +50,11 @@ export const feeding = hour => (hour > 6.3 && hour < 8.6) || (hour > 16.3 && hou
 
 /**
  * What an animal does: { lie, down, run }. lie and down 0 to 1, run: whether it walks about. draw: a fixed number of the animal
- * place: 'pasture', 'pen', 'rail' (behind the rails of a shed), 'yard' (hens), 'chain' (a dog), 'step' (a cat)
+ * place: 'pasture', 'pen', 'rail' (behind the rails of a shed), 'yard' (hens), 'chain' (a dog), 'step' (a cat), 'safari' and 'zoo'
  */
 export function doing({ breed, place, draw }, hour, sun) {
   const night = hour < sun.rise - .4 || hour > sun.set + .8;
-  if (place === 'safari') return safariDoing(breed, draw, hour);
+  if (place === 'safari' || place === 'zoo') return safariDoing(breed, draw, hour);
   if (place === 'step') return { lie: 0, down: 0, run: 0 };
   if (place === 'yard') return { lie: 0, down: 1, run: 1 };
   if (place === 'rail') return { lie: 0, down: feeding(hour) || draw < .3 ? 1 : 0, run: 0 };
