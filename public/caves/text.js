@@ -1,6 +1,6 @@
 // What the ticket gate, the guide and the signs of a cave say. Every text is a key of public/i18n/en.json.
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
-const ROCK = { lime: '석회동굴', lava: '용암동굴', mine: '광산' };
+const ROCK = { lime: '석회동굴', lava: '용암동굴', mine: '옛 광산' };
 export const clock = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
 const metres = n => n.toLocaleString('en-US');
 
