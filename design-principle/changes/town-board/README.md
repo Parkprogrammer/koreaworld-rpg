@@ -1,6 +1,6 @@
 # 가음면 마을 안내판 / Gaeum-myeon town board
 
-Before d05acace97093c202ea669b072b29ca0d5463211 · After 91d5092fd81aa8319306f81f079cc2fd3e2993d5
+Before d05acace97093c202ea669b072b29ca0d5463211, After 91d5092fd81aa8319306f81f079cc2fd3e2993d5
 
 기존 지도 안내판 옆에서 실제 배치된 마을 풍경과 쉼터, 제철 농산물의 방향과 직선거리를 확인할 수 있습니다. 각 종류에서 가장 가까운 곳만 표시하며 이동 경로는 계산하지 않습니다.
 
