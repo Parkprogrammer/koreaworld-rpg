@@ -23911,23 +23911,23 @@
     {
       "path": "models/heroes/ferry-wando-coastal.glb",
       "watermarkId": "models/heroes/ferry-wando-coastal.glb",
-      "sha256": "18ed5af69ceceaee5f48d47819411e73e3c02afffc44f683981d6a62485377a1",
-      "bytes": 237812,
+      "sha256": "93cb731e245f489da0ed3093df8f0fdd15ece8d367cc61bf0e663c9359c9a1aa",
+      "bytes": 394480,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1027,
-      "matchedBits": 980,
-      "matchRate": 0.954236,
-      "zScore": 29.1136,
-      "tris": 6454,
+      "geomBits": 1282,
+      "matchedBits": 1204,
+      "matchRate": 0.939158,
+      "zScore": 31.4481,
+      "tris": 7838,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
