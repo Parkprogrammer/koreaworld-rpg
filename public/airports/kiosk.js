@@ -36,13 +36,15 @@ export function checkInKiosk(side,{b,pt,trim,light,label}) {
   label('셀프 수속   Check-in',[at(-.72,-.12,2.23),at(.72,-.12,2.23),at(.72,-.12,2.59),at(-.72,-.12,2.59)],true);
 }
 
-export function bagDropKiosk(side,{b,pt,light,label}) {
+export function bagDropKiosk(side,{b,pt,trim,light,label}) {
   const x=side*bagDropX;
   b(x,11.35,.79,.68,.12,.18,0x526273);
   b(x,11.35,.64,.53,.26,1.47,white);
   b(x,11.64,.6,.08,1.12,.59,navy);
   b(x,11.72,.6,.32,.98,.07,metal);
-  b(x,11.624,.33,.06,.81,.065,navy);
+  // Recessed ticket slot on the front of the cabinet.
+  const slot=(u,y)=>pt(x+u,11.62,y);
+  trim.quad(slot(-.165,.81),slot(.165,.81),slot(.165,.875),slot(-.165,.875),navy);
   // Flush screen and suitcase glyph. Only the entrance-facing surfaces
   // are visible, leaving room for a sign in the existing mesh budget.
   const face=(u,y,w,h,z,c)=>{
