@@ -50,6 +50,51 @@ export function nearestProvince(cities, { x, z }, cityAt) {
 
 const normalize = value => value.normalize('NFC').toLowerCase().replace(/[\s'()-]/g, '');
 
+// The two province directories share this module already. Compile only the
+// current words, without adding another per-site index or holding past queries.
+export function directoryTerms(query) {
+  return query.trim().split(/\s+/).map(normalize).filter(Boolean).map(text => ({
+    text, latin: /[a-z]/.test(text), initial: /[ㄱ-ㅎ]/.test(text),
+    qualified: /^[가-힣]{1,6}[시군]./.test(text), numeric: /^\d+$/.test(text),
+  }));
+}
+
+const consonants = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+function matchesAt(value, start, text, offset, length) {
+  for (let i = 0; i < length; i++) {
+    const code = value.charCodeAt(start + i) - 0xac00;
+    const letter = text[offset + i];
+    if (value[start + i] !== letter &&
+        !(code >= 0 && code < 11172 && consonants[Math.floor(code / 588)] === letter)) return false;
+  }
+  return true;
+}
+
+function initialsIn(value, text, offset = 0) {
+  const size = text.length - offset;
+  for (let i = 0; i <= value.length - size; i++) {
+    if (matchesAt(value, i, text, offset, size)) return true;
+  }
+  return false;
+}
+
+// An explicit district must come from this same record. The remainder may
+// describe only a species or part of a site name, skipping a village label.
+export function districtMatch(term, district, englishDistrict, name) {
+  const { text, initial, qualified, latin } = term;
+  if (initial) {
+    if (initialsIn(name, text) || initialsIn(district, text)) return true;
+    return text.length > district.length && matchesAt(district, 0, text, 0, district.length) &&
+      initialsIn(name, text, district.length);
+  }
+  if (qualified && text.startsWith(district)) return name.includes(text.slice(district.length));
+  if (latin && englishDistrict) {
+    return text.length > englishDistrict.length && text.startsWith(englishDistrict) &&
+      name.includes(text.slice(englishDistrict.length));
+  }
+  return false;
+}
+
 // Whole-name lookup can decline long names and ordinal numbers. Keep those searchable
 // by romanizing the individual Hangul runs with the existing place-name dictionaries.
 export function englishSite(value, lang) {
@@ -76,25 +121,31 @@ export function heritageRows(data, province, { x, z }, toXZ, en = s => s) {
     let area = districts.get(district);
     if (!area) {
       const label = en(district);
-      area = { label, search: normalize(district + '|' + label) };
+      area = { label, search: normalize(label) };
       districts.set(district, area);
     }
     const enName = en(name), enDistrict = area.label;
+    const search = normalize(name);
     return { id, district, name, type, enName, enDistrict, stamp, x: mx, z: mz,
       distance: Math.hypot(mx - x, mz - z),
-      search: normalize(name + '|' + enName), districtSearch: area.search };
+      // Keep Latin text separate so it can stay single-byte. Korean
+      // initial searches only need the local title.
+      search, enSearch: enName === name ? search : normalize(enName), districtSearch: area.search };
   });
   return rows.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
 }
 
 export function findHeritage(rows, { query = '', district, type, stamp } = {}) {
-  const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean);
-  const numeric = terms.some(term => /^\d+$/.test(term));
+  const terms = directoryTerms(query);
   return rows.filter(row => {
     if ((district && row.district !== district) || (type && row.type !== type) || (stamp && !row.stamp)) return false;
     for (const term of terms) {
-      if (numeric && row.id.includes(term)) continue;
-      if (!row.search.includes(term) && !row.districtSearch.includes(term)) return false;
+      if (term.numeric && row.id.includes(term.text)) continue;
+      const name = term.latin ? row.enSearch : row.search;
+      const area = term.latin ? row.districtSearch : row.district;
+      if (name.includes(term.text) || area.includes(term.text)) continue;
+      if (term.numeric && row.enSearch.includes(term.text)) continue;
+      if (!districtMatch(term, row.district, row.districtSearch, name)) return false;
     }
     return true;
   });

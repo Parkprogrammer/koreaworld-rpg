@@ -1,3 +1,5 @@
+import { directoryTerms, districtMatch } from './heritage-directory-core.js';
+
 export const treeProvinces = [
   ['경기', 'Gyeonggi', new URL('../data/tree-local/gg.json', import.meta.url)],
   ['강원', 'Gangwon', new URL('../data/tree-local/gw.json', import.meta.url)],
@@ -10,7 +12,7 @@ export const treeProvinces = [
   ['제주', 'Jeju', new URL('../data/tree-local/jeju.json', import.meta.url)],
 ];
 
-const normalize = value => value.normalize('NFC').toLowerCase().replace(/[\s'-]/g, '');
+const normalize = value => value.normalize('NFC').toLowerCase().replace(/[\s'()-]/g, '');
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export function treeRows(data, key, position, toXZ) {
@@ -47,14 +49,28 @@ export function treeSearch(rows, english) {
   };
   const name = row => [row.district, row.locality, row.species].map(label).join(' ');
   function find({ district, species, query = '', order, nearby } = {}) {
-    const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean);
-    const latin = terms.some(t => /[a-z]/.test(t));
+    const terms = directoryTerms(query);
+    const areas = terms.some(term => term.latin) ? new Map() : null;
     const hits = rows.filter(row => {
       if ((district && row.district !== district) || (species && row.species !== species) ||
           (nearby && !row.near.length)) return false;
       if (!terms.length) return true;
-      const text = normalize(row.name + ' ' + row.use + (latin ? '|' + name(row) + ' ' + label(row.use) : ''));
-      return terms.every(term => text.includes(term));
+      // The local register is already NFC. Fold only the spaces, and
+      // translate each district once per Latin query.
+      const text = row.name.replaceAll(' ', '') + row.use;
+      let translated = '', area = '';
+      if (areas) {
+        if (!areas.has(row.district)) areas.set(row.district, normalize(label(row.district)));
+        area = areas.get(row.district);
+        translated = area + normalize(label(row.locality) + label(row.species) + label(row.use));
+      }
+      for (const term of terms) {
+        if (text.includes(term.text) || translated.includes(term.text)) continue;
+        if (!term.qualified && !term.initial && !term.latin) return false;
+        const tail = term.latin ? translated.slice(area.length) : text.slice(row.district.length);
+        if (!districtMatch(term, row.district, area, tail)) return false;
+      }
+      return true;
     });
     if (['age', 'height', 'girth'].includes(order)) hits.sort((a, b) => b[order] - a[order]);
     return hits;
