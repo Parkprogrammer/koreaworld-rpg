@@ -12,7 +12,10 @@ globalThis.document = { body: { classList: { contains: () => false } },
   getElementById: () => ({}), createElement: () => ({ getContext: () => paint }) };
 globalThis.setTimeout = f => f();
 globalThis.cancelAnimationFrame = () => {};
-const { createVisit } = await import('../public/journey/visit/index.js');
+// The visit modules sample the greeting and wave in the same import.
+const random = Math.random;
+Math.random = () => .25;
+const { createVisit } = await import('../public/journey/visit/index.js').finally(() => { Math.random = random; });
 const toXZ = (lat, lon) => [(lon - 126.978) * 88237.38, (37.5665 - lat) * 110950];
 const town = SITES.find(s => s.id === 'jeonju'), at = toXZ(...town.do.hanbok);
 const uniform = { id: 'duty-amb', dress: medic };
@@ -151,4 +154,44 @@ assert.deepEqual(wearer.payments, [-HANBOK.price]);
 wearer.st.costume = uniform;
 changes.dispatchEvent(new Event('koop:body'));
 assert.equal(wearer.st.costume, uniform);
+// The passer-by sees the same outfit as the photographer. A wave belongs to this wearer and hire.
+{
+  const s = walk(), kit = s.visit.kit, rack = s.visit.act('hanbok'), pending = [], waves = [];
+  kit.loop = () => {};
+  kit.speak = () => {};
+  kit.G.hands = { react(a) { if (a === 'wave') waves.push(a); } };
+  const wait = globalThis.setTimeout;
+  globalThis.setTimeout = (f, ms) => ms === 900 ? pending.push(f) : wait(f, ms);
+  const meet = id => {
+    s.npc.active = [{ id, x: at[0] + 1, z: at[1] }];
+    for (let i = 0; i < 64; ++i) rack.step();
+  };
+  const hire = () => rent(ticket, { set: 'rose', sex: 'f', hours: 2, h: 10, now: Date.now(), body: 'me' });
+  try {
+    for (const suit of [uniform, PLAYER, { id: 'miles-0' }]) { s.st.costume = suit; meet(0); }
+    s.st.costume = null;
+    ticket.body = 'other'; meet(0);
+    ticket.body = 'me'; ticket.on = Date.now(); meet(0);
+    assert.equal(rack.info().met, 0);
+    hire();
+    meet(1); meet(1);
+    assert.equal(rack.info().met, 1);
+    pending.shift()();
+    meet(2); s.st.costume = uniform; pending.shift()(); s.st.costume = null;
+    meet(3); s.npc.life.n.uuid = 'b'; pending.shift()(); s.npc.life.n.uuid = 'a';
+    meet(4); ticket.on = Date.now(); pending.shift()();
+    hire(); meet(5); hire(); pending.shift()();
+    assert.deepEqual(waves, ['wave']);
+    assert.deepEqual(s.awards, []);
+    for (let i = 1; i <= 5; i++) meet(i);
+    assert.ok(s.done['hanbok-star:jeonju']);
+    s.rack().run(); await s.rows[0][2]();
+    for (let i = 1; i <= 5; i++) meet(i);
+    assert.deepEqual(s.awards, [[20, 1000], [25, 0]]);
+    assert.deepEqual(s.payments, []);
+    const last = pending.at(-1);
+    rack.off(); last();
+    assert.deepEqual(waves, ['wave']);
+  } finally { globalThis.setTimeout = wait; }
+}
 console.log('[PASS] regional hanbok protects uniforms, visitors and paid rentals');

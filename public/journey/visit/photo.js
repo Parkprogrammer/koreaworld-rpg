@@ -1,20 +1,13 @@
 // A passer-by takes the picture. They walk up, the view goes to their eyes, the player poses in front of the sight, and the print
 // is shown for a moment. Nothing is stored or sent.
 import { L, byHand } from './kit.js';
-import { SETS } from './core.js';
+import { visibleHanbok } from './hanbok.js';
 import { visitor } from '../../lib/visitor.js';
-import { current } from '../../god/body.js';
-import { worn } from '../../visit/hanbok-core.js';
 const { sin, cos, PI, atan2 } = Math, POSES = [['v_sign', '브이'], ['big_heart', '하트'], ['cheer', '만세'], ['wave', '손 흔들기']], D = document;
 
 export function createPhoto(kit, site, ll) {
   const { G, P, st } = kit, at = { x: 0, z: 0 }, b = ll[2] * PI / 180, f = [sin(b), -cos(b)]; [at.x, at.z] = kit.toXZ(ll[0], ll[1]); let on = null;
-  function inHanbok() {
-    // As in people/player.js, a costume covers even a paid Seoul rental.
-    if (st.costume) return SETS.some(set => st.costume.id === 'hanbok-' + set.id);
-    const rental = globalThis.__god?.s?.visit?.hanbok;
-    return !!(rental?.on && worn(rental, current()));
-  }
+  const inHanbok = () => !!visibleHanbok(st);
   function step() { if (at.y == null) { const q = kit.place(at.x, at.z, .8); if (q) { Object.assign(at, q); const yaw = atan2(-f[0], -f[1]), s = { x: q.x - cos(b) * 1.9 - f[0] * 1.9, z: q.z - sin(b) * 1.9 - f[1] * 1.9 }, dx = q.x - s.x, dz = q.z - s.z; s.y = G.surfaceAt(s.x, s.z, q.y + 2, 2.8); s.mark = [dx * cos(yaw) - dz * sin(yaw), q.y - s.y, dx * sin(yaw) + dz * cos(yaw)]; at.prop = kit.props.add({ id: 'photo-' + site.id, kind: 'photo', redo() { if (on) return false; kit.props.remove(this); at.y = null; }, ...s, yaw, text: ['사진 명소', site.name], back: '#23465f', ink: '#f7f3e8' }); } } }
   async function begin() {
     if (on) return;
