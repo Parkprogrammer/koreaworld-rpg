@@ -6,7 +6,6 @@ import { pointIndex } from '../compact.js';
 const STEPS = 256;
 const TURN = Math.PI * 2;
 const AREA = 2000; // metres: side of the squares the towns are kept in
-const WIDE = 600;  // metres from the middle of a town to its last place
 
 /** What a place is for, and the free ground round its middle in metres. The order is part of the file format */
 export const ROLES = [
@@ -64,31 +63,47 @@ function packedReader(rows, size) {
     offset += row[3].length;
   }
   centres[rows.length * 3] = offset;
-  return i => {
+  const get = i => {
     const at = i * 3;
     return decode([names[i], centres[at + 1], centres[at + 2], steps], centres[at], centres[at + 3]);
   };
+  return { get, x: i => centres[i * 3 + 1], z: i => centres[i * 3 + 2] };
 }
 
-// Keep the offline identity-preserving reader separate from the live closure.
-function indexRows(rows, limit, size) {
-  const reader = Number.isFinite(limit) ? packedReader(rows, size) : i => decode(rows[i]);
-  return pointIndex(rows.length, AREA, i => rows[i][1], i => rows[i][2], reader, limit);
+function directReader(rows) {
+  return { get: i => decode(rows[i]), x: i => rows[i][1], z: i => rows[i][2] };
 }
 
 /** Leave the terrain survey compact until the player approaches a town. */
 export function createPlaces(rows, limit = Infinity) {
-  const size = rows.reduce((n, row) => n + row[3].length, 0);
-  const index = indexRows(rows, limit, size);
+  // Bound each group by the furthest packed offset on either axis,
+  // including the role radius. Keep the grid in town-centre order.
+  const spans = new Float64Array(rows.length);
+  let widest = 0, count = 0;
+  for (let n = 0; n < rows.length; n++) {
+    const numbers = rows[n][3];
+    let span = 0;
+    for (let i = 0; i < numbers.length; i += 3) {
+      const role = ROLES[Math.floor(numbers[i + 2] / STEPS)];
+      span = Math.max(span, Math.max(Math.abs(numbers[i]), Math.abs(numbers[i + 1])) + role.r);
+    }
+    spans[n] = span;
+    widest = Math.max(widest, span);
+    count += numbers.length / 3;
+  }
+  const reader = Number.isFinite(limit) ? packedReader(rows, count * 3) : directReader(rows);
+  const index = pointIndex(rows.length, AREA, reader.x, reader.z, reader.get, limit);
   return {
-    count: size / 3,
+    count,
     clear: index.clear, retained: index.retained,
     near(x, z, r) {
       const out = [];
-      const far = r + WIDE;
+      const far = r + widest;
       for (let i = Math.floor((x - far) / AREA); i <= Math.floor((x + far) / AREA); i++) {
         for (let j = Math.floor((z - far) / AREA); j <= Math.floor((z + far) / AREA); j++) {
           for (let n = index.first(i, j); n >= 0; n = index.next(n)) {
+            const bound = r + spans[n];
+            if (Math.abs(reader.x(n) - x) > bound || Math.abs(reader.z(n) - z) > bound) continue;
             const places = index.get(n);
             for (const p of places) {
               const dx = p.x - x, dz = p.z - z, reach = r + p.r;
