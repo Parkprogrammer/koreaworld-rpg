@@ -389,6 +389,8 @@ function spelling(index, options, get) {
 
 async function tryAlias(index, options, get, expanded) {
   let hash, leaf;
+  // Compact aliases omit the consonant suffix, so use only the literal range.
+  if (/[ㄱ-ㅎᄀ-ᄒ]\s*$/.test(options.query)) return lookup(index, options, get);
   if (!options.nameWindow?.alias) {
     const literal = await lookup(index, options, async (id, signal, assetUrl) => {
       hash = id;
