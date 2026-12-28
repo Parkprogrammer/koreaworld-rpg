@@ -6,7 +6,7 @@ import { approachHints, reached, sameGoal, validGoal } from './day-progress.js';
 
 import { activeTrip, register } from './active.js';
 export { activeTrip };
-export function startTrip(ctx, line, chain = [], goal = null) {
+export function startTrip(ctx, line, chain = [], goal = null, replacement = null) {
   if (ctx.current?.() === false) return null;
   const actor = ctx.active(), { key, name, run, part } = line.row;
   if (goal && !validGoal(goal, line.row, chain)) return null;
@@ -18,6 +18,10 @@ export function startTrip(ctx, line, chain = [], goal = null) {
   const book = readJournal(actor);
   if (!book) return null;
   const entry = book.legs[key];
+  // A different survey may have been completed in another tab since the
+  // preview opened. Only replace the exact record behind its warning.
+  if (entry && entry.revision !== line.row.revision &&
+      (!replacement || JSON.stringify(entry) !== JSON.stringify(replacement))) return null;
   const state = begin(line, entry);
   if (state.day !== null || reached(goal, line.row, state) ||
       goal && part === goal.first && state.at < goal.firstOffset) return null;
@@ -36,8 +40,8 @@ export function startTrip(ctx, line, chain = [], goal = null) {
   function checkpoint() {
     return current() && (trip.state.at <= saved || persist());
   }
-  function persist() {
-    if (saveLeg(actor, key, record(line, trip.state), entry?.revision)) {
+  function persist(previousRevision) {
+    if (saveLeg(actor, key, record(line, trip.state), previousRevision)) {
       saved = trip.state.at;
       return true;
     }
@@ -131,7 +135,8 @@ export function startTrip(ctx, line, chain = [], goal = null) {
     }
     if (prev.at !== next.at || prev.reason !== next.reason || found || !next.last) trip.render?.();
   }
-  if (!current() || !persist()) return null;
+  // Consent to replace a survey applies to this write only.
+  if (!current() || !persist(entry?.revision)) return null;
   previous?.stop(false);
   release = register(ctx.game, trip);
   off = ctx.track(update, stop);
