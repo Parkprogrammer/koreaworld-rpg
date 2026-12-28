@@ -164,6 +164,22 @@ function possibleStart(area, locality, leading) {
   return area.startsWith('전남광주') && locality.startsWith(leading('광'));
 }
 
+// English place labels put the province last ("Ulleung, Gyeongbuk").
+// Restore the catalog order only inside the administrative part of a
+// query. Preserve the unit so County cannot match a like-named city.
+function englishLocality(words) {
+  const parts = words.join(' ').split(',');
+  if (parts.length > 3) return '';
+  let name = '';
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const part = parts[i].trim();
+    if (!/^[a-z]+(?:[- ][a-z]+)*$/.test(part)) return '';
+    name += part.replace(/ county$/, 'gun').replace(/ city$/, 'si')
+      .replace(/ district$/, 'gu').replace(/[ -]/g, '');
+  }
+  return name;
+}
+
 function resolveArea(index, words, romanize, kind, cache = new Map()) {
   const exact = index.areas.indexOf(words.join(' '));
   if (exact > 0) {
@@ -171,7 +187,11 @@ function resolveArea(index, words, romanize, kind, cache = new Map()) {
     const province = index.districts.findIndex(([name]) => name === parent);
     if (province >= 0) return [{ province, ids: new Set([exact]), kind, name: index.areas[exact] }];
   }
-  const locality = words.join('').replaceAll('-', '');
+  let locality = words.join('').replaceAll('-', '');
+  if (locality.includes(',') || /^(city|county|district)$/.test(words.at(-1))) {
+    locality = englishLocality(words);
+    if (!locality) return;
+  }
   const latin = /^[a-z]+$/.test(locality);
   if (latin && !romanize) return;
   const leading = latin && typeof romanize.leadingSounds === 'function' && romanize.leadingSounds;
