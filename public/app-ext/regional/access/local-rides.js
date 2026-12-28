@@ -155,7 +155,10 @@ export function bestRides(routes, a, b, selected, fits) {
       calls.sort(points ? (x, y) => x - y : (x, y) => x.index - y.index);
       break;
     }
-    let first, boarding, startIndex, from, to, hops, access = direct, last = -1;
+    // Only transfers can omit the walk to the middle pin. Keep a fallback
+    // while no ordinary service qualifies, using the same bounded list.
+    const fallback = selected && direct <= 2 * WALK && (!result.length || result[0].access >= direct);
+    let first, boarding, startIndex, from, to, hops, access = fallback ? Infinity : direct, last = -1;
     for (const call of calls) {
       const index = points ? call >>> SHIFT : call.index;
       const point = points ? points[call & MASK] : call.point;
@@ -164,9 +167,14 @@ export function bestRides(routes, a, b, selected, fits) {
       if (first && boarding < turn && index > turn) first = undefined;
       if (first && point.end <= WALK) {
         const distance = first.start + point.end;
-        // The estimate is constant within one service. Only build a ride
-        // after choosing the best walk, then the shortest stop sequence.
-        if (distance < access || (from && distance === access && index - boarding < hops)) {
+        // A fallback must move away from the start and towards the end.
+        // No ordinary service can be displaced, even if it appears last.
+        if ((distance < access || (from && distance === access && index - boarding < hops)) &&
+            (distance < direct || (first.start < point.start && point.end < first.end))) {
+          if (fallback && distance < direct && result.length) {
+            result.length = 0;
+            selected.length = 0;
+          }
           from = first;
           to = point;
           startIndex = boarding;
@@ -204,7 +212,7 @@ export function bestRides(routes, a, b, selected, fits) {
 
 // Only inspect the twelve transfer services chosen by bestRides. Keep the
 // original outer stop fixed, staying on the same side of the turnaround.
-export function visitChanges(selected, ride, direct, incoming, add) {
+export function visitChanges(selected, ride, incoming, add) {
   const { route, startIndex } = selected;
   const endIndex = startIndex + ride.hops;
   const best = incoming ? ride.to : ride.from;
@@ -215,7 +223,11 @@ export function visitChanges(selected, ride, direct, incoming, add) {
     const point = route.points[n & MASK], stop = point.stop;
     if (stop[3] === best[3] && stop[4] === best[4]) continue;
     const distance = incoming ? point.end : point.start;
-    if (distance <= WALK && distance + (incoming ? ride.start : ride.end) < direct) {
+    // The middle pin only defines the search radius. Compare walking to
+    // the actual interchange with taking this leg, using distances already
+    // measured for each call. The passenger never walks back to the pin.
+    const savesWalk = incoming ? ride.start < point.start : ride.end < point.end;
+    if (distance <= WALK && savesWalk) {
       add(stop, distance, to - from);
     }
   }
