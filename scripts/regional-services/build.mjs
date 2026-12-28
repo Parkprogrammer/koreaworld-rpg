@@ -25,6 +25,7 @@ import { attachShoreStarts } from './attach-shore.mjs';
 import { attachGateStarts } from './gate-starts.mjs';
 import { landingRanges } from './landing-ranges.mjs';
 import { attachIslandStarts } from './island-starts.mjs';
+import { venueLeaves } from './venue-partition.mjs';
 import { localLeaves } from './local-partition.mjs';
 import { initialKey } from '../../public/app-ext/regional/indexing.js';
 import { nameLeaves, spatialLeaves, sortedLeaves } from './partition.mjs';
@@ -108,7 +109,8 @@ attachGateStarts(groups.get('hamlet'), areas);
 const nearby = {};
 for (const [kind, rows] of groups) {
   const local = ['bus', 'school', 'clinic', 'pharmacy', 'restroom'].includes(kind);
-  nearby[kind] = index(emit => local ? localLeaves(rows, emit, kind) : spatialLeaves(rows, emit), kind);
+  const split = kind === 'sport' || kind === 'civic' ? venueLeaves : spatialLeaves;
+  nearby[kind] = index(emit => local ? localLeaves(rows, emit, kind) : split(rows, emit), kind);
   console.log(kind, rows.length, sources[kind]);
 }
 const all = [...groups.values()].flat();

@@ -122,7 +122,7 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 위치 자료를 갱신할 때는 다음 순서로 확인합니다.
 
 1. `node scripts/regional-services/shore-starts.mjs`로 현재 공간 색인의 후보를 검사합니다. 원본 핀이 바뀌어 색인 생성이 막히면 `data/places/shore-starts.json`을 임시로 빈 배열로 두고 `node scripts/regional-services/build.mjs`로 새 핀을 먼저 반영합니다.
-2. 게임에서 수면인 원본 핀과 같은 시군구의 50m 이내 격자를 검사합니다. 다른 강둑과 구별하기 어렵거나 다리·건물과 겹치는 후보는 제외합니다. 실제 보행 경로 탐색으로 12m 이상 걸어 나갈 수 있는 경우만 사용합니다.
+2. 게임에서 수면인 원본 핀과 같은 시군구의 50m 이내 격자를 검사합니다. 다른 강둑과 구별하기 어렵거나 다리,건물과 겹치는 후보는 제외합니다. 실제 보행 경로 탐색으로 12m 이상 걸어 나갈 수 있는 경우만 사용합니다.
 3. `node scripts/regional-services/build.mjs`로 한글, 로마자, 초성, 주변 장소 색인을 함께 빌드합니다. 여섯 번째 값의 `shore`는 원래 핀에서의 x, z 차이입니다. 별도 도착점 파일을 휴대폰에서 내려받지 않습니다.
 4. `node scripts/regional-services/shore-starts.mjs --check`와 `node scripts/regional-services/build.mjs --check`로 재현성을 확인합니다.
 
