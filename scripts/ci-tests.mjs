@@ -347,6 +347,12 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^scripts\/atlas-poi(?:-quality)?\/|^public\/data\/kr-dong-points\.json$/, ['atlas-poi-quality']],
+  [/^public\/data\/atlas-poi\/|^public\/ui\/atlas-sheets\.js$/, ['atlas-poi-data']],
+  [/^scripts\/atlas-poi\//, ['atlas-poi-source', 'atlas-poi-data']],
+  [/^public\/ui\/(?:atlas-local|regional-labels)\.js$/, ['atlas-local', 'atlas-poi-data']],
+  [/^public\/app-ext\/regional-atlas\.js$|^src\/regional-worker\.js$/, ['atlas-runtime', 'atlas-runtime-worker', 'regional-atlas']],
+  [/^scripts\/atlas-audit(?:\/|\.mjs$)/, ['atlas-audit', 'atlas-poi-data']],
   // The coast worker loads the models through assemble.js, beyond the direct imports of coast-live.
   [/^public\/(?:props-ext\/(?:site-kit|busan-places|east-places|east-beaches)|nature\/lake-woods)\.js$/, ['east-beaches']],
   [/^public\/app-ext\/(?:coast-pines|shore-edits|korea-stream)\.js$/, ['coast-pines']],
