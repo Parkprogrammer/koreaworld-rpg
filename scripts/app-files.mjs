@@ -74,10 +74,13 @@ export function sorter(dist) {
   };
   return file => {
     if (buses.has(file)) return buses.get(file);
-    if (file.startsWith('korea/regional-pages/') || file.startsWith('korea/bus-links/') ||
-        file.startsWith('korea/rail-links/') || file.startsWith('korea/rail-inbound/') ||
-        file === 'app-ext/regional-index.json' || file === 'app-ext/regional-initials.json' ||
+    if (file.startsWith('korea/regional-pages/') || file === 'app-ext/regional-index.json' ||
         file.startsWith('app-ext/regional/')) return 'regional';
+    // Static trip directories belong with search, even when the playable
+    // vehicles for the same area are installed as a separate bus pack.
+    if (file === 'app-ext/regional-initials.json' || file.startsWith('korea/bus-links/') ||
+        file.startsWith('korea/coach-links/') || file.startsWith('korea/rail-links/') ||
+        file.startsWith('korea/rail-inbound/')) return 'regional';
     if (file.startsWith('models/khs/')) return 'palaces';
     if (file.startsWith('north/')) return 'north';
     if (file.startsWith('models/heroes/')) return hero(path.posix.basename(file).replace(/\.\w+$/, ''));

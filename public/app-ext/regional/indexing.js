@@ -84,6 +84,19 @@ export function initialKey(name) {
   return key;
 }
 
+// A final group of consonants after a locality has the same meaning as
+// "county / initials". Leave spaced initials and explicit slashes alone.
+// Resolve the locality through areaPrefix, including its unknown-area guard.
+export function initialQuery(text) {
+  if (!text || text.length > 100 || text.includes('/') || !/[ㄱ-ㅎᄀ-ᄒ]/.test(text)) return text;
+  const normalized = text.normalize('NFC');
+  const suffix = /\s[ㄱ-ㅎᄀ-ᄒ][ㄱ-ㅎᄀ-ᄒ\s]*$/.exec(normalized);
+  if (!suffix) return text;
+  const area = normalized.slice(0, suffix.index);
+  if (!/[가-힣a-z]/i.test(area)) return text;
+  return area + '/' + normalized.slice(suffix.index + 1);
+}
+
 // Reserve pure consonant prefixes, optionally after a district.
 export function initialPrefix(text) {
   if (!text || text.length > 100 || !/[ㄱ-ㅎᄀ-ᄒ]/.test(text)) return '';

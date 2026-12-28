@@ -91,7 +91,17 @@ assert.ok(skyline(real, one, two).data.equals(both), 'the real file, one colour 
 // Terrain: cells of both sides are kept, one cell changed in two ways is a conflict. The real files.
 for (const [file, head] of [['public/chunks/height_4_3.bin', 16], ['public/chunks/terrain_overview.bin', 20]]) {
   assert.ok(isSharedList(file));
-  const real = readFileSync(new URL('../' + file, import.meta.url)), cells = (real.length - head) / 3;
+  const real = readFileSync(new URL('../' + file, import.meta.url));
+  const cells = head === 16 ? real.readUInt16LE(12) ** 2 : real.readUInt16LE(16) * real.readUInt16LE(18);
+  const end = head + 3 * cells;
+  assert.ok(end <= real.length);
+  if (end < real.length) {
+    const altered = Buffer.from(real);
+    altered[end + 6] ^= 1;
+    assert.ok(mergeShared(file, real, real, altered).conflicts.length, 'never silently combine different surveys');
+    const broken = real.subarray(0, -1);
+    assert.ok(mergeShared(file, broken, broken, broken).conflicts.length, 'identical truncated detail is invalid');
+  }
   const change = (...places) => { const b = Buffer.from(real); for (const [at, by = 1] of places) b[at] ^= by; return b; };
   const height = i => head + 2 * i, cover = i => head + 2 * cells + i;
   const land = (main, branch) => mergeShared(file, real, change(...main), change(...branch));

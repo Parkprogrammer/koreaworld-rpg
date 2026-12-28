@@ -184,7 +184,7 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-pedestrian.js') {
     assert.deepEqual(imps, ['./north-moorings.js', './north-arm-poses.js']);
-  } else if (f === 'public/app-ext/north-apple-picker.js') {
+  } else if (f === 'public/app-ext/north-apple-picker.js' || f === 'public/app-ext/north-posang.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
@@ -301,9 +301,27 @@ for (const f of walk('public/app-ext')) {
       'lookup.js': ['./indexing.js'],
       'indexing.js': [],
       'place.js': [],
-      'access/guide.js': ['./plan.js', './nearby.js', './view.js', './bus.js', './rail.js'],
-      'access/bus.js': ['../lookup.js', './plan.js', './view.js', './bus-page.js'],
-      'access/bus-page.js': [],
+      'access/guide.js': ['./plan.js', './nearby.js', './view.js', './current.js', './editor.js', './local-guide.js', './ferry.js', '../../../harbours/ports.js', './train-guide.js', './link-guide.js', './coach.js', './bus.js', './rail.js'],
+      'access/local-guide.js': ['./local-search.js', './link-pairs.js', './view.js', './plan.js', './local-change.js'],
+      'access/local-change.js': ['./local-transfer.js', './view.js', './plan.js'],
+      'access/local-transfer.js': ['./local-search.js', '../lookup.js', './local-rides.js', './local-cells.js', './plan.js'],
+      'access/local-search.js': ['../lookup.js', './local-cells.js', './local-rides.js', './plan.js'],
+      'access/local-rides.js': ['./local-cells.js', './plan.js'],
+      'access/local-cells.js': [],
+      'bus-cells.json': [],
+      'access/ferry.js': ['./view.js', './plan.js'],
+      'access/train-guide.js': ['./rail-pairs.js', './rail-data.js', './link-pairs.js', './view.js', './plan.js'],
+      'access/rail-pairs.js': ['../lookup.js', './rail-data.js', './link-pairs.js'],
+      'access/link-guide.js': ['./coach-data.js', './link-pairs.js', './view.js', './plan.js'],
+      'access/link-pairs.js': ['./plan.js'],
+      'access/current.js': ['./nearby.js', './plan.js', './view.js'],
+      'access/editor.js': ['./plan.js', './trip.js', './view.js'],
+      'access/trip.js': ['./plan.js'],
+      'access/coach.js': ['./coach-data.js', './view.js', './plan.js'],
+      'access/coach-data.js': ['../lookup.js', './plan.js'],
+      'access/bus.js': ['../lookup.js', './plan.js', './view.js', './bus-page.js', './local-board.js'],
+      'access/local-board.js': ['../lookup.js', './local-cells.js', './bus-page.js'],
+      'access/bus-page.js': ['./plan.js'],
       'access/rail.js': ['./rail-data.js', './plan.js', './view.js', './rail-transfer.js'],
       'access/rail-transfer.js': ['../lookup.js', './rail-data.js', './rail-change.js', './plan.js', './view.js'],
       'access/rail-change.js': [],
@@ -397,7 +415,10 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./scene-movers.js']);
   } else if (f === 'public/app-ext/han-river.js') {
     // Han River water and bridges (moved 2026-12-23): the bridge structure parts came along.
-    assert.deepEqual(imps, ['./han-parts.js']);
+    assert.deepEqual(imps, ['./mapo-bridge.js', './han-parts.js']);
+    const mapo = rd('public/app-ext/mapo-bridge.js');
+    assert.match(mapo, /export function buildMapo\(/);
+    assert.doesNotMatch(mapo, /\bimport\s*[( {'"]/);
   } else if (f === 'public/app-ext/fleet-damage.js') {
     // When and where a vehicle burns is here, how the smoke and fire look is its sibling.
     assert.deepEqual(imps, ['./damage-fx.js']);
