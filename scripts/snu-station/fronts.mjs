@@ -1,4 +1,4 @@
-// Shop fronts of the streets round Seoul Nat'l Univ. station, of Hongdae, Jongno, Gangnam and Myeongdong: data/<place>/fronts/<area>.json -> public/data/storefronts/<area>.json
+// Shop fronts of the streets round Seoul Nat'l Univ. station, of Hongdae, Jongno, Gangnam, Myeongdong and Sinchon: data/<place>/fronts/<area>.json -> public/data/storefronts/<area>.json
 //   node scripts/snu-station/fronts.mjs                         checks every area and writes the small files the game reads
 //   node scripts/snu-station/fronts.mjs --draft AREA WALLS.json  first draft of an area from the names of its shops (WALLS.json: walls.mjs).
 //                                                                Walls that are in the file already are kept.
@@ -11,7 +11,7 @@ import { LINE } from '../../public/props-ext/sharosu-gil.js';
 import { areaOf as jongnoArea } from '../jongno/areas.mjs';
 import { areaOf as gangnamArea } from '../gangnam/areas.mjs';
 import { LINE as RED_ROAD } from '../../public/props-ext/red-road.js';
-const root = new URL('../../', import.meta.url), PLACES = ['hongdae', 'jongno', 'gangnam', 'myeongdong'], placeOf = a => PLACES.find(p => a.startsWith(p)) || 'snu-station';
+const root = new URL('../../', import.meta.url), PLACES = ['hongdae', 'jongno', 'gangnam', 'myeongdong', 'sinchon'], placeOf = a => PLACES.find(p => a.startsWith(p)) || 'snu-station';
 export const src = a => new URL(`data/${placeOf(a)}/fronts/${a}.json`, root);
 const dst = a => new URL(`public/data/storefronts/${a}.json`, root);
 
@@ -22,6 +22,7 @@ export function areaOf(x, z) {
   if (d < 0) return null;
   if (d === 3) return 'gangnam-' + gangnamArea(x, z); // round Gangnam Station: scripts/gangnam/README.md
   if (DISTRICTS[d].files[0] === 'myeongdong') return 'myeongdong'; // one area, inside the corner of the Jongno box that has no fronts
+  if (d === 5) return z > 1240 + (x < -3625 ? .42 : -.3) * (x + 3625) ? 'sinchon-south' : Math.abs(x + 3627) < 40 ? 'sinchon-yonsei' : 'sinchon-myeongmul'; // Sinchon: south of Sinchon-ro, both sides of Yonsei-ro, the alleys
   if (d === 2) { const a = jongnoArea(x, z); return a ? 'jongno-' + a : x >= 930 && z >= -300 ? 'jongno-euljiro' : null; } // round Nakwon Arcade: scripts/jongno/README.md. Euljiro 3-ga to 5-ga lies south of it
   if (d === 1) { // Hongdae: the Red Road with its plaza, then the alleys within 140 m, north and south of the middle of the street
     const r = toLine(RED_ROAD, x, z);
@@ -68,7 +69,7 @@ const HONGDAE = {
   tint: { shop: ['#f3f2ee', '#e6e4df', '#1f2022', '#f0dfe0', '#d8e2e6', '#efe6cf'], painted: ['#e7a6b4', '#4f9fb5', '#d9b765', '#8f84b0', '#c9826f', '#6fa58a', '#f0ede6'], dark: ['#1c1d20', '#2a2c2f', '#33262a', '#20292e'], clean: ['#c9c7c1', '#e2e0da', '#8f9293'] },
 };
 export function draft(w) {
-  const area = areaOf(...w.at) || '', young = ['hongdae', 'gangnam', 'myeongdong'].includes(placeOf(area)), // the same clothes and cosmetics shops
+  const area = areaOf(...w.at) || '', young = ['hongdae', 'gangnam', 'myeongdong', 'sinchon'].includes(placeOf(area)), // the same clothes and cosmetics shops
     tint = k => young && HONGDAE.tint[k] || TINT[k];
   const base = Math.abs(Math.round(w.at[0] * 7 + w.at[1] * 13)) % 9973, h = (i, k) => rnd(base * .37 + i * 5.1, k), pick = (l, v) => l[Math.floor(v * l.length)], tall = w.top > 32;
   let last = null;

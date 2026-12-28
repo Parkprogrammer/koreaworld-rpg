@@ -18,6 +18,7 @@ export const DISTRICTS = [
   { files: ['gangnam-east', 'gangnam-west', 'gangnam-south'], box: [4060, 4800, 6940, 8000], tiles: [8, 9, 13, 16] }, // round Gangnam Station: scripts/gangnam/README.md
   // Myeongdong lies inside the south west corner of the Jongno box, which has no fronts there: the last district that fits counts, up to pad metres outside its box.
   { files: ['myeongdong'], box: [345, 735, 180, 690], pad: 95, tiles: [0, 1, 0, 1] },
+  { files: ['sinchon-yonsei', 'sinchon-myeongmul', 'sinchon-south'], box: [-3990, -3040, 720, 1480], tiles: [-8, -7, 1, 2] },
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;

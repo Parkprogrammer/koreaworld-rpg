@@ -968,6 +968,7 @@ const owners = [
   [/^(?:scripts\/(?:(?:regional-new-estates|repair-korea-heights-scope)\.mjs|lib\/(?:regional-estates\.mjs|regional-new-estates\.json))|public\/korea\/m_-1_0\.bin)$/, ['new-estates', 'korea-heights-scope', 'korea-overture-buildings', 'korea-overture-nationwide']],
   [/^(?:scripts\/(?:jongno\/(?:areas|fit-insadong)|lib\/slab-site)\.mjs|data\/(?:shop-street-walls|real-shops|jongno\/insadong)\.json|public\/visit\/insadong-line\.js|public\/chunks\/c_[01]_-2\.bin)$/, ['jongno-insadong']],
   [/^(?:scripts\/(?:jongno\/(?:fit-insadong|gen-insadong)|lib\/(?:slab-site|leveled-kit|district\/site))\.mjs|public\/models\/heroes\/jongno-insadong-fronts\.glb|public\/chunks\/c_[01]_-2\.bin)$/, ['jongno-insadong-fronts']],
+  [/^(?:scripts\/(?:sinchon\/(?:build|gen-yonsei-ro)|snu-station\/(?:build|fronts)|lib\/(?:slab-site|leveled-kit|district\/site))\.mjs|data\/sinchon\/[a-z-]+\.json|public\/models\/heroes\/sinchon-yonsei-ro\.glb|public\/data\/building-colors\.json|public\/chunks\/c_-8_[12]\.bin)$/, ['sinchon']],
   // Subway pole signs stay out of medians and junction boxes: the rule, the placer that follows it and the rows that are baked.
   [/^(?:scripts\/(?:trim-median-totems|lib\/(?:totem-fit|street-props-place))\.mjs|public\/chunks\/bake\.json)$/, ['median-totems']],
   [/^(?:scripts\/(?:raise-low-lots\.mjs|lib\/seoul-lot-heights\.json)|public\/chunks\/hlod\.bin)$/, ['lot-heights']],
