@@ -3,6 +3,7 @@
 // from here, so the provinces cost the one draw the Seoul route signs use. Tiles come and go with the player (tiles.js).
 import { createSignTiles } from './tiles.js';
 import { board } from './boards.js';
+import { kerbFoot } from '../sign-plates.js';
 
 const R = 1000, CAP = 160;
 
@@ -21,7 +22,8 @@ export function createRegionalSigns() {
       // an interchange in a city can hold a few dozen signs: the nearest CAP are drawn
       if (near.length > CAP) near.sort((a, b) => a[0] - b[0]).length = CAP;
       const ground = (x, z) => G?.surfaceAt?.(x, z) ?? heightAt(x, z);
-      for (const [, row, isBoard] of near) if (isBoard) board(B, row, ground, heightAt); else shield(B, G, heightAt, row);
+      const edge = (x, z, rx, rz, hw) => { const [ex, ez] = kerbFoot(G, heightAt, x, z, rx, rz, hw * .5, hw + 6, 0); return Math.hypot(ex - x, ez - z); };
+      for (const [, row, isBoard] of near) if (isBoard) board(B, row, edge, ground, heightAt); else shield(B, G, heightAt, row);
       return near.length;
     },
     dispose() { stop.abort(); tiles.dispose(); },

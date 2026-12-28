@@ -31,7 +31,7 @@ const settle = () => new Promise(r => setTimeout(r, 30));
 // what a board reads
 assert.deepEqual(boardLines({ name: '진주IC', ref: '23', dest: ['진주', '사천'], km: 0 }).map(l => l[0]), ['진주  사천', '진주IC', '23번 출구']);
 assert.deepEqual(boardLines({ name: '진주IC', ref: '23', dest: [], km: 1 }).map(l => l[0]), ['진주IC', '1 km']);
-assert.ok(boardHeight(boardLines({ name: '', ref: '', dest: ['가', '나', '다'], km: 0 })) < 3 && beside(6) - HALF > 6, 'beside the road, not over it');
+assert.ok(boardHeight(boardLines({ name: '', ref: '', dest: ['가', '나', '다'], km: 0 })) < 3 && beside(6) - HALF >= 7, 'beside the road, not over it');
 
 // the drawing, with the real files
 const root = new URL('../public/', import.meta.url), asked = [];
