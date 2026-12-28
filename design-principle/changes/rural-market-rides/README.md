@@ -1,7 +1,7 @@
 # 읍면 버스 찾기 / Rural bus routes
 
-- Before / origin/main `2810da9e3fd842d9ad8984cc33e8ddf4ed417edb`
-- After / feature `02260ed08c0afaea00489c372444ae7e2301cea5`
+- Before / origin/main `e82c6982329a8ecae3d7cebd5bdf7e5bc4d81dda`
+- After / feature `22ccfade563baf66eaf94b9471cb0db41808dc67`
 
 |화면 / View|기기 / Device|변경 전|변경 후|차이 / Diff|
 |---|---|---|---|---|
