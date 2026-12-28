@@ -224,3 +224,17 @@ body.explore.mb-touch #quest-hud .qh-top[aria-expanded=false] > span+span { font
 .q-exam .qbtn-row { display:flex; gap:8px; flex-wrap:wrap; }
 #quest-modal .q-exam .qbtn-row button { text-align:center; }
 #quest-modal .q-exam .qbtn-row button:first-child:not(:only-child), #quest-modal .q-picks:has(:disabled) ~ .qbtn-row button { background:#fff; color:#09121d; }
+
+#quest-modal #q-city-section {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #61748b;
+  background: #1d3347;
+  color: #f1f6f9;
+  color-scheme: dark;
+  font: inherit;
+}
+#quest-modal #q-city-section:focus-visible { outline: 2px solid #ffd875; outline-offset: -2px; }

@@ -2,10 +2,38 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { serviceAreas, areaPrefix } from '../public/app-ext/regional/district/query.js';
+import { labels } from '../public/app-ext/regional/place.js';
 import { romanizeKo } from '../src/road-name-roman.js';
 
 const index = JSON.parse(readFileSync(new URL('../public/app-ext/regional-index.json', import.meta.url)));
 const find = text => serviceAreas(index, text, romanizeKo);
+
+test('Korean particles allow joined words without taking ordinary shop names', () => {
+  for (const [phrase, plain] of [
+    ['고성에 있는 버스 정류장', '고성 버스 정류장'],
+    ['강원도고성군에서약국찾기', '강원도 고성군 약국'],
+    ['광주의 도서관', '광주 도서관'],
+    ['의정부시의서점', '의정부시 서점'],
+    ['수원시에 있는 공중 화장실', '수원시 공중화장실'],
+    ['전남에서 농기계 임대소 찾기', '전남 농기계 임대소']
+  ]) {
+    assert.ok(find(plain), plain);
+    assert.deepEqual(find(phrase.normalize('NFD')), find(plain), phrase);
+  }
+  for (const name of ['고성약국', '강릉에 있는 약국거리', '서울의도서관', '강릉/의약국', '의정부서점', '강릉에서']) {
+    assert.equal(find(name), undefined, name);
+  }
+});
+
+test('a joined province, city and ward still select only the requested district', () => {
+  for (const [id, area] of index.areas.entries()) {
+    if (!id) continue;
+    const choices = find(area.replaceAll(' ', '') + '에있는도서관');
+    assert.equal(choices?.length, 1, area);
+    assert.deepEqual([...choices[0].ids], [id], area);
+    assert.equal(choices[0].kind, 'library');
+  }
+});
 
 test('English service-first searches preserve district choices and city wards', () => {
   for (const [english, korean] of [
@@ -58,4 +86,20 @@ test('all districts remain addressable after switching language and province ord
       other.districts[option.province][0] === area.split(' ')[0]), area);
     assert.deepEqual([...find(area + ' 약국')[0].ids], [id], area);
   }
+});
+
+test('every English menu title works as a prefix or suffix for an island district', () => {
+  const english = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url)));
+  for (const [kind, label] of Object.entries(labels)) {
+    const title = english[label];
+    const expected = find('신안군 ' + label.split(' (')[0]);
+    assert.equal(expected?.[0].kind, kind, label);
+    assert.deepEqual(find(title + ' in Sinan'), expected, title);
+    assert.deepEqual(find('Sinan ' + title), expected, title);
+  }
+  for (const [alias, kind] of [['guesthouses', 'homestay'], ['auto repair shops', 'garage'],
+    ['grocery stores', 'grocer'], ['sports facilities', 'sport']]) {
+    assert.equal(find(alias + ' in Sinan')?.[0].kind, kind);
+  }
+  assert.equal(find('public toilets (2025 records) in Sinan'), undefined);
 });
