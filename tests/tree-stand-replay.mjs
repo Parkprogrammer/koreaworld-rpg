@@ -285,4 +285,49 @@ for (const pending of [false, true]) {
   assert.deepEqual(edge.trimStreet([t], marked), []);
 }
 material.dispose();
+
+// Leaving a boulevard at speed must also retire the rows outside the
+// player's local ring, even if there is no time to start another planting job.
+{
+  const { THREE, S, manifest, overviewBuf, createZeroHitch, fakeRender } = await import('../scripts/stream-test-world.mjs');
+  const { railReserve } = await import('../public/metro/rail-reserve.js');
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 2000);
+  const key = '-3,7', chunks = { ...manifest.chunks };
+  // Use one of the nine initial neighbours, preserving Seoul's outer boundary.
+  for (const [k, { tx, tz }] of Object.entries(chunks))
+    if (k !== key && Math.abs(tx + 2) <= 1 && Math.abs(tz - 7) <= 1) delete chunks[k];
+  const stream = S.createChunkStreamer(scene, { ...manifest, chunks }, overviewBuf, null, createZeroHitch({ scene, camera }));
+  stream.setQuality('low');
+  const pos = new THREE.Vector3(-707, 50, 3656), speed = new THREE.Vector3();
+  const rail = railReserve(), { refresh } = rail;
+  let streets, tiles;
+  rail.refresh = (p, t, b, x) => { streets = b; tiles = t; refresh(p, t, b, x); };
+  stream.reserveRail(rail);
+  stream.setTreePlacer(({ cx, cz }) => cx === -1250 && cz === 3750 ? [{ x: cx, y: 10, z: cz, h: 8, k: 0, rot: 0 }] : []);
+  const clock = performance.now;
+  // Hold periodic streaming until the forced flight step below.
+  performance.now = () => 1;
+  try {
+    await stream.ensureInitial(pos.x, pos.z);
+    assert.ok(tiles.get(key).waiting);
+    for (let i = 0; i < 6; i++) stream.update(pos, speed, false, camera);
+    assert.equal(streets.size, 0, 'no trees before the road is visible');
+    for (let i = 0; i < 12; i++) {
+      fakeRender(scene, stream.root, camera);
+      stream.update(pos, speed, false, camera);
+    }
+    assert.equal(streets.size, 1);
+    assert.ok(streets.get(key)?.e === tiles.get(key));
+    const [h] = streets.get(key).hs;
+    assert.ok(h.p.hs.has(h));
+    speed.x = 240;
+    pos.y = 250;
+    stream.update(pos, speed, false, camera);
+    pos.x += 7500;
+    stream.update(pos, speed, true, camera);
+    assert.equal(tiles.size, 0);
+    assert.equal(streets.size, 0, 'evicted rows must not wait for the flight to stop');
+    assert.equal(h.p.hs.size, 0, 'no detached tree can remain in the far pool');
+  } finally { performance.now = clock; }
+}
 console.log('Tree stand replay and proxy transitions passed');

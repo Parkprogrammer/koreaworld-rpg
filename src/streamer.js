@@ -2344,6 +2344,17 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const farBv = new Map();
   let farJob = null, farAt = 0, farCmt = -1;
   const farDrop = v => { v.hs.forEach(detachTrees); v.hs = []; };
+  // The scene can change while the far placement pass sleeps for an entire
+  // flight. Retire with the visible tile, after its replacement uploads.
+  const farSwap = (e, on) => {
+    const k = e.key, v = farBv.get(k);
+    if (farJob?.k === k) farJob = null;
+    if (on && e.lod === 'near') {
+      // Keep the rows until their replacements arrive, never the old mesh.
+      if (v) v.e = null;
+      farAt = 0;
+    } else if (v) { farDrop(v); farBv.delete(k); }
+  };
   const farShow = v => {
     farDrop(v);
     const A = {};
@@ -2367,10 +2378,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     if (farCmt === bvCmt && t0 < farAt || lSpd > 28) return;
     farAt = t0 + 4000; farCmt = bvCmt;
-    for (const [k, v] of farBv) if (loaded.get(k)?.lod !== 'near') { farDrop(v); farBv.delete(k); }
     let best = null, bd = 1e9;
     for (const [k, e] of loaded) {
-      if (e.lod !== 'near' || !e.rs?.length || farBv.get(k)?.e === e) continue;
+      if (e.lod !== 'near' || e.waiting || !e.rs?.length || farBv.get(k)?.e === e) continue;
       const d = Mh(cMid(e.tx) - px, cMid(e.tz) - pz);
       if (d < bd) { bd = d; best = [k, e]; }
     }
@@ -2714,8 +2724,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const skipC = (cur, inf, lod, cx, cz) => (cur && !staleChunk(cur) && (cur.lod === lod || (cur.lod === 'near' && lod === 'mid' && isPin(cx, cz, lodCfg.evictR)))) || (inf && (inf.lod === lod || inf.imm || (inf.lod === 'near' && lod === 'mid')));
   const disp1 = d => { d.isObject3D && !d.isInstancedMesh ? disposeObject3D(d) : d.dispose(); P[7]++; };
   const defDisp = (t, imm) => { if (!t) return; if (imm) (typeof t.dispose === 'function' && !t.isObject3D ? t.dispose() : disposeObject3D(t)); else t.isObject3D ? collectDisp(t, pDisp) : pDisp.push(t); };
-  const visual = createTilePresentation(scene, shell, shellFree, defDisp, ({ group, tx, tz }, on) => {
-    if (group) hlod?.setChunkMasked(tx, tz, on);
+  const visual = createTilePresentation(scene, shell, shellFree, defDisp, (e, on) => {
+    const { group, tx, tz } = e;
+    if (group) { farSwap(e, on); hlod?.setChunkMasked(tx, tz, on); }
     else { setOvMask(tx, tz, on); krMod?.setTileMasked(tx, tz, on); }
   });
   const drainDisposals = () => { while (pDisp.length) disp1(pDisp.pop()); };
