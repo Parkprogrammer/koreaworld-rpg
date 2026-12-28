@@ -92,10 +92,13 @@ const fromStop=([x,z])=>planPoint(x/10-e.x,z/10-e.z);
 const coach=read('public/bus/coach/t_26_28.json').s.map(fromStop)
   .filter(([u,v])=>Math.abs(u+38)<2&&v>20&&v<43).sort((a,b)=>a[1]-b[1]);
 assert.equal(coach.length,2,'two coach stops facing Dalsam-ro');
-const urban=read('public/bus/gyeongnam/t_26_28.json').s
-  .filter(r=>r[4]==='고속버스터미널앞').map(fromStop)
-  .filter(([u,v])=>Math.abs(u-41)<2&&Math.abs(v+34)<2);
-assert.equal(urban.length,1,'city stop to the north-east');
+// The refitted tile moved the boarding point 4.1 m west.
+// Check the side and direction before walking to the entrance.
+const stops=read('public/bus/gyeongnam/t_26_28.json').s.filter(r=>r[4]==='고속버스터미널앞');
+assert.equal(stops.length,1,'city stop to the north-east');
+const urban=stops.map(fromStop), [[u,v]]=urban;
+assert.ok(Math.hypot(u-36.90,v+34.40)<.25,'boarding point '+[u,v]);
+assert.ok(planPoint(stops[0][2],stops[0][3])[1]>990,'bus along the east side');
 const floor=(x,z,y,step)=>Math.max(heightAt(x,z),lm.platformAt(x,z,y,step));
 const pos=(u,v)=>{
   const [i,j]=turnPoint(u,v),x=e.x+i,z=e.z+j;
