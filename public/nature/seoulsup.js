@@ -10,10 +10,11 @@
 //   ESTIMATES: number, pose and size of the horses, the whole build of the giant (no free picture found), sizes, tree spacing, the exact place of the
 //   ginkgo grove, letters and racks, height and division of the garden walls and tanks, and the quiz posts (the park really has a free quiz walk on paper, 10 to 17 h; posts with O and X are play).
 import { sculpt, hash, tint, mix } from './kit.js';
+import { build as courts } from './han-park.js'; // its courts for tennis, basketball and small turf pitches
 
 export const id = 'seoulsup', R = 210, FINE = 60;
 const { hypot, sin, cos, PI, max, min, atan2, abs } = Math;
-const BRONZE = [.40, .35, .27], STONE = [.58, .56, .53], GRANITE = [.50, .50, .50], DARK = [.33, .33, .34], WOOD = [.55, .45, .34], STEEL = [.60, .62, .63], WHITE = [.86, .86, .84], SAND = [.63, .57, .48], HAY = [.60, .56, .38], LOG = [.55, .47, .37];
+const BRONZE = [.31, .28, .23], STONE = [.58, .56, .53], GRANITE = [.50, .50, .50], DARK = [.33, .33, .34], WOOD = [.55, .45, .34], STEEL = [.60, .62, .63], WHITE = [.86, .86, .84], SAND = [.63, .57, .48], HAY = [.60, .56, .38], LOG = [.55, .47, .37];
 /** quiz posts of the walk, in order: [x, z, yaw of the board (0 looks south)] */
 export const POSTS = [[5657.5, 2512, .33], [5600, 2466, .33], [5462, 2553, .5], [5031, 2569, .45], [5510, 2668, .4]];
 /** the floor fountain: middle, turn, half its side */
@@ -33,8 +34,13 @@ export function giantForm(H) {
   const G = GIANT, at = v => H(G.x + sin(G.yaw) * v, G.z + cos(G.yaw) * v), y = H(G.x, G.z), a = max(-1.2, min(1.2, at(-6.4) - y)), b = max(-1.6, min(1, at(8.8) - y));
   return { y, stairs: [[-6.4, a], [-1.3, G.deck]], slide: [[.9, 3.3], [2.2, 2.92 + b * .04], [4.2, 1.75 + b * .4], [6.2, .85 + b * .85], [7.8, .42 + b], [8.8, .34 + b]] };
 }
+/** sports grounds between the family lawn and the station side, OSM outlines: [name, kind of han-park.js, middle, length, width, courts along and across, look] */
+const COURTS = [['tennisA', 11, 5465.2, 2204.1, 49.2, 30.4, 3, 160], ['tennisB', 11, 5504.3, 2216.8, 32.6, 30.4, 2, 160], ['turf', 13, 5533.1, 2239.1, 53.8, 31, 1, 1, 0, 0, -.32], ['basket', 12, 5561.6, 2281.3, 33.6, 25.2, 1, 1, 1, 0, -.32]]
+  .map(([k, kind, x, z, L, W, a, b, c = 1, look = 0, yaw = 1.259]) => ({ k, kind, x, z, L, W, a, b, c, look, yaw, p: 0, seed: 7, r: hypot(L, W) / 2 }));
+/** the bed of the racehorses beside the entrance walk: middle and turn; +u runs to the entrance */
+export const HORSES = { x: 5659, z: 2491.7, yaw: -.326 };
 const SITES = [
-  { k: 'square', x: FOUNTAIN.x, z: FOUNTAIN.z, r: 17, yaw: FOUNTAIN.yaw }, { k: 'horses', x: 5661, z: 2491, r: 9, yaw: 1.24 }, { ...FOUNTAIN, k: 'fountain', r: 12 }, { k: 'letters', x: 5692, z: 2511, r: 7, yaw: .36 },
+  { k: 'square', x: FOUNTAIN.x, z: FOUNTAIN.z, r: 17, yaw: FOUNTAIN.yaw }, { ...HORSES, k: 'horses', r: 16 }, { ...HORSES, k: 'herd', r: 16 }, { ...HORSES, k: 'paving', r: 24 }, ...COURTS, { k: 'gateball', x: 5460.9, z: 2236.6, yaw: -.32, r: 32 }, { k: 'skate', x: 5677.2, z: 2383.9, yaw: -.324, r: 36 }, { k: 'stage', x: 5565.8, z: 2532.5, yaw: -.333, r: 16 }, { k: 'seats', x: 5565.8, z: 2532.5, yaw: -.333, r: 28 }, { k: 'shade', x: 5560, z: 2429, yaw: -.35, r: 65 }, { ...FOUNTAIN, k: 'fountain', r: 12 }, { k: 'letters', x: 5692, z: 2511, r: 7, yaw: .36 },
   { k: 'pond', ...POND, r: 27 }, ...[-1, 1].map((e, i) => ({ k: 'walk' + i, x: POND.x + cos(POND.yaw) * 13.4 * e + sin(POND.yaw) * 6.1, z: POND.z - sin(POND.yaw) * 13.4 * e + cos(POND.yaw) * 6.1, yaw: POND.yaw, half: 13.4, r: 18, i })), { k: 'lone', x: LONE[0], z: LONE[1], r: 8, yaw: 0 }, { k: 'giant', x: GIANT.x, z: GIANT.z, r: 10, yaw: GIANT.yaw }, { k: 'ginkgo', x: 5500, z: 2675, r: 24, yaw: -.34 }, { k: 'yard', x: 5020, z: 2536, r: 40, yaw: 0 },
   { ...GALLERY, k: 'gallery', r: 20 }, ...TANKS.map(([x, z, t], i) => ({ k: 'tank' + i, x, z, r: 18, yaw: i < 2 ? .4 : -.2, t })),
   ...POSTS.map(([x, z, yaw], i) => ({ k: 'quiz' + i, x, z, r: -110, yaw, i })),
@@ -90,14 +96,62 @@ function sequoia(S, x, y, z, h, seed, leaf) {
 }
 const season = env => env.bare ? 'bare' : (m => m === 11 || m === 10 ? 'fall' : 'green')(new Date(Date.now() + 324e5).getUTCMonth() + 1);
 
+// racehorses at a gallop on their bed: [along, across, moment of the stride]
+function* herd(s, env, { far, solid }, L) { for (const [u, v, g] of L) { const [x, z] = world(s, u, v), y = env.H(x, z); racer(far, x, y + .06, z, s.yaw + PI / 2 + v * .02, g, .02); far.at(x, y, z, s.yaw + PI / 2); far.bar([0, -.1, g ? -.1 : .1], [0, .8, g ? -.1 : .1], .05, .05, 5, tint(BRONZE, .8)); for (const e of [-.7, .7]) solid(...world(s, u + e, v), .6, y + 2.3); yield; } }
+
 const make = {
-  * horses(s, env, out) {
-    const { far, near } = out, y = high(env, s.x, s.z, 5), L = Array.from({ length: 20 }, (_, i) => { const t = i / 20 * 2 * PI, u = cos(t), v = sin(t); return [Math.sign(u) * abs(u) ** .7 * 2.9, Math.sign(v) * abs(v) ** .7 * 6.6]; });
-    far.at(s.x, y, s.z, s.yaw); far.slab(L, -1.5, .34, GRANITE, { top: [.52, .50, .46] }); near.at(s.x, y, s.z, s.yaw); for (let i = 0; i < 20; i++) { const a = L[i], b = L[(i + 1) % 20]; near.bar([a[0], .33, a[1]], [b[0], .33, b[1]], .09, .09, 4, tint(GRANITE, 1.2)); }
-    // posts hold up horses that are off the ground
-    const T = [[-.95, 3.2, 1], [.95, 1.2, 0], [-.85, -1.2, 0], [1.0, -3.3, 1]]; for (const [u, v, g] of T) { const [x, z] = world(s, u, v); racer(far, x, y + .34, z, s.yaw + u * .05, g, .02); far.at(x, y + .3, z, s.yaw); far.bar([0, 0, g ? -.1 : .1], [0, 1.0, g ? -.1 : .1], .07, .07, 6, tint(BRONZE, .8)); yield; }
-    for (const v of [-5, -2.5, 0, 2.5, 5]) { const [x, z] = world(s, 0, v); out.solid(x, z, 2.1, y + 2.4); }
-    const P = world(s, 3.6, 0), n = [cos(s.yaw), -sin(s.yaw)], py = env.H(...P); near.at(P[0], py, P[1], s.yaw + PI / 2); near.box(0, -.2, 0, 1.3, 1.02, .16, DARK); out.text('뚝섬경마장 1954~1989', P[0] + n[0] * .085, P[1] + n[1] * .085, ...n, .56, py + .5, .12, [.85, .84, .80]); out.solid(...P, .4, py + .9);
+  * horses(s, env, out) { yield* herd(s, env, out, [[9.6, -1.1, 1], [7, 1.7, 0], [3.4, .2, 1]]); // a pack on a planted bed, two in front, the others behind them side by side (guide map of the park, parks.seoul.go.kr, 2026; mediahub.seoul.go.kr 2010950)
+    const P = world(s, 11.8, -2.6), n = [cos(s.yaw), -sin(s.yaw)], py = env.H(...P); out.near.at(P[0], py, P[1], s.yaw + PI / 2); out.near.box(0, -.2, 0, 1.3, 1.02, .16, DARK); out.text('뚝섬경마장 1954~1989', P[0] + n[0] * .085, P[1] + n[1] * .085, ...n, .56, py + .5, .12, [.85, .84, .80]); out.solid(...P, .4, py + .9);
+  },
+  * herd(s, env, out) { yield* herd(s, env, out, [[1.6, -2.7, 0], [-.8, 2.5, 1], [-4.4, -1.3, 0], [-7.4, 1.1, 1]]); },
+  * paving(s, env, { far }) { // round the bed a band of small setts, granite slabs on the south side, bare earth under the trees on the north side. Widths ESTIMATED
+    const rows = (u0, u1, v0, v1, du, dv, h, col, k) => { const L = []; for (let u = u0, i = 0; u < u1 - .1; u += du, i++) for (let v = v0, j = 0; v < v1 - .1; v += dv, j++) L.push([[[u, v], [min(u1, u + du), v], [min(u1, u + du), min(v1, v + dv)], [u, min(v1, v + dv)]], h, tint(col, 1 - k / 2 + hash(i, j, v0) * k)]); return L; };
+    const L = [...rows(-19, 14, 4.6, 6.2, 3.3, 1.6, .07, [.47, .45, .42], .1), ...rows(-19, 14, -6.2, -4.6, 3.3, 1.6, .07, [.47, .45, .42], .1), ...rows(-20.6, -19, -6.2, 6.2, 1.6, 3.1, .07, [.47, .45, .42], .1), ...rows(-20.6, 28, 6.2, 12.2, 2.7, 1.5, .06, [.63, .61, .58], .13), ...rows(-20.6, 28, -12, -6.2, 4.05, 2.9, .04, [.55, .45, .34], .08), ...rows(14, 28, -6.2, 6.2, 3.5, 3.1, .06, [.60, .58, .55], .12)];
+    let n = 0; for (const q of L) { lay(far, env, s, ...q); if (++n % 12 === 0) yield; }
+  },
+  * gateball(s, env, { far, near, solid }) { // two sand courts of 20 by 25 m with inner lines, three gates and the goal pole each (rules of play; that there are two is ESTIMATED)
+    for (const e of [-1, 1]) { const o = e * 14.6, S = [.70, .61, .47]; for (let i = 0; i < 5; i++) { for (let j = 0; j < 4; j++) lay(far, env, s, [[o - 13.5 + i * 5.4, -11 + j * 5.5], [o - 8.1 + i * 5.4, -11 + j * 5.5], [o - 8.1 + i * 5.4, -5.5 + j * 5.5], [o - 13.5 + i * 5.4, -5.5 + j * 5.5]], .05, tint(S, .97 + hash(i, j, e + 3) * .06)); yield; }
+      const bar = (u0, v0, u1, v1, w) => { const n = Math.ceil(hypot(u1 - u0, v1 - v0) / 5), d = hypot(u1 - u0, v1 - v0), a = -(v1 - v0) / d * w, b = (u1 - u0) / d * w; for (let i = 0; i < n; i++) { const p = [u0 + (u1 - u0) * i / n, v0 + (v1 - v0) * i / n], q = [u0 + (u1 - u0) * (i + 1) / n, v0 + (v1 - v0) * (i + 1) / n]; lay(near, env, s, [[p[0] - a, p[1] - b], [q[0] - a, q[1] - b], [q[0] + a, q[1] + b], [p[0] + a, p[1] + b]], .075, WHITE); } };
+      for (const [a, b] of [[12.5, 10], [11.5, 9]]) { bar(o - a, -b, o + a, -b, .03); bar(o + a, -b, o + a, b, .03); bar(o + a, b, o - a, b, .03); bar(o - a, b, o - a, -b, .03); } yield;
+      const pole = (u, v, h, col, r) => { const [x, z] = world(s, u, v), y = env.H(x, z); near.at(x, y, z); near.bar([0, 0, 0], [0, h, 0], r, r, 5, col); return [x, y, z]; }; const g = pole(o, 0, .25, [.8, .2, .15], .025); solid(g[0], g[2], .1, g[1] + .2);
+      for (const [u, v] of [[7.5, 7], [6, -7], [-9.5, 0]]) { const a = pole(o + u, v - .11, .24, STEEL, .012), b = pole(o + u, v + .11, .24, STEEL, .012); near.at(0, 0, 0); near.bar([a[0], a[1] + .235, a[2]], [b[0], b[1] + .235, b[2]], .012, .012, 4, STEEL); } yield; }
+  },
+  * skate(s, env, out) { // a level green floor with the two white lines of an oval track; wooden ramps on the western half, a row of trees between the halves
+    // (photograph from the air in the guide map of the park, 2026). Places read from that picture, heights of the ramps ESTIMATED
+    const { far, near, solid } = out, a = 31.1, b = 18.9, G = [.30, .47, .40], T = [.52, .36, .27], E = [.72, .71, .69];
+    for (let i = 0; i < 14; i++) { for (let j = 0; j < 8; j++) lay(far, env, s, [[-a + i * a / 7, -b + j * b / 4], [-a + (i + 1) * a / 7, -b + j * b / 4], [-a + (i + 1) * a / 7, -b + (j + 1) * b / 4], [-a + i * a / 7, -b + (j + 1) * b / 4]], .1, tint(G, .97 + hash(i, j, 6) * .06)); yield; } skirt(far, env, s, a, b, .1);
+    for (const [k, r] of [[13.5, 15], [13.5, 12.2]]) { const n = 32, q = (i, w) => { const t = i / n * 2 * PI, c = cos(t), e = c > 0 ? 1 : -1; return [2 + e * k + c * (r + w), sin(t) * (r + w) * .98 - .8]; }; for (let i = 0; i < n; i++) lay(near, env, s, [q(i, -.05), q(i + 1, -.05), q(i + 1, .05), q(i, .05)], .125, WHITE); yield; }
+    // ramps: [middle, half size, height, side of the high edge]; the box in the middle slopes to both sides
+    for (const [u, v, w, d, h, e] of [[2.7, 0, 1.9, 6.4, 1.3, 1], [-20.4, 0, 2.6, 6.2, 1.3, -1], [-15.9, 4.7, 1.9, 1.5, 1.3, -1], [-8.8, -.7, 1.9, 1.7, .6, 0]]) {
+      const [x, z] = world(s, u, v), y = env.H(x, z) + .1, K = e ? [[-w * e, 0], [0, h * .42], [w * .5 * e, h], [w * e, h], [w * e, 0]] : [[-w, 0], [-w * .4, h], [w * .4, h], [w, 0]]; far.at(x, y, z, s.yaw);
+      for (let i = 0; i + 1 < K.length; i++) { const A = K[i], B = K[i + 1], wall = A[0] === B[0]; quad(far, [...A, -d], [...B, -d], [...B, d], [...A, d], wall ? [e, 0, 0] : [0, 1, 0], wall ? tint(E, .8) : i === 2 && e ? E : tint(T, .94 + i * .05)); }
+      for (const k of [-1, 1]) for (let i = 1; i + 1 < K.length; i++) { const p = [...K[0], k * d], q = [...K[i], k * d], t = [...K[i + 1], k * d]; far.tri(p, q, t, tint(E, .75)).tri(p, t, q, tint(E, .75)); }
+      for (let p = -d + .8; p < d; p += 1.6) solid(...world({ x, z, yaw: s.yaw }, e * w * .5, p), 1, y + h); yield;
+    }
+    const at = (u, v) => { const [x, z] = world(s, u, v), y = env.H(x, z) + .1; near.at(x, y, z, s.yaw); }; at(-9, -5.2); near.bar([-1.4, .4, 0], [1.4, .4, 0], .03, .03, 6, STEEL); for (const u of [-1.2, 1.2]) near.bar([u, 0, 0], [u, .4, 0], .03, .03, 5, STEEL); at(-9, -7.9); near.box(0, 0, 0, 2.5, .4, 1, T); 
+    for (const v of [6.6, .2, -7]) { const [x, z] = world(s, 9, v), y = env.H(x, z) + .1; out.crown('zelk', x, y - .1, z, 6.5, 1, v); solid(x, z, .25, y + 5); }
+  },
+  * stage(s, env, out) { // open air stage 야외무대 with the pavilion 숨쉬는 그물 (architect 조남호, 2023): boxes woven of light timber round the old stage, deep beams
+    // over them; a paved court before it and low concrete seats, some with a wooden top, on the grass (photographs mediahub.seoul.go.kr 2007590, 2007901 and the guide map).
+    // The path round stage and court is the map's. It looks west (+u is its back). Heights, the width of 19 m (the old stage in the middle, 11 by 5 m, is the map's; the rest from the pictures) and every seat ESTIMATED
+    const { far, near, solid } = out, T = [.74, .65, .51], D = [.60, .52, .40], y = max(...[[0, 0], [7.4, 0], [0, 9], [0, -9], [7.4, 9], [7.4, -9]].map(p => env.H(...world(s, ...p)))) + .1, top = 3.5;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) lay(far, env, s, [[-8.6 + i * 1.5, -7.6 + j * 1.9], [-7.1 + i * 1.5, -7.6 + j * 1.9], [-7.1 + i * 1.5, -5.7 + j * 1.9], [-8.6 + i * 1.5, -5.7 + j * 1.9]], .1, tint([.64, .63, .61], .95 + hash(i, j, 12) * .08)); yield;
+    far.at(s.x, y, s.z, s.yaw); far.box(3.9, -1.2, 0, 7.2, 1.5, 19.2, T, { top: tint(T, 1.03) }); far.box(4, top, 0, 6.8, .16, 14.2, D, { bottom: true });
+    far.box(6.2, .3, 0, .2, 2.1, 9.6, T); for (const e of [-1, 1]) { far.box(2, .3, e * 6.4, 2.8, 3.2, 1.2, T); for (const u of [.9, 1.8, 2.7]) near.box(u, .3, e * 5.79, .03, 3.2, .03, D); } for (let k = 1; k < 5; k++) near.box(6.09, .3 + k * .42, 0, .02, .025, 9.6, D); yield;
+    // lattice from a to b, h0 to h1: uprights deep like the boxes, thin shelves between them
+    const net = (a, b, h0, h1) => { const l = hypot(b[0] - a[0], b[1] - a[1]), du = (b[0] - a[0]) / l, dv = (b[1] - a[1]) / l, n = Math.round(l / .36), m = Math.round((h1 - h0) / .36), across = abs(dv) > .5; for (let i = 0; i <= n; i++) far.box(a[0] + du * l * i / n, h0, a[1] + dv * l * i / n, across ? .22 : .06, h1 - h0, across ? .06 : .22, T); for (let i = 0; i <= m; i++) far.box((a[0] + b[0]) / 2, h0 + (h1 - h0) * i / m - .03, (a[1] + b[1]) / 2, across ? .2 : l, .06, across ? l : .2, D, { bottom: true }); };
+    for (const e of [-1, 1]) { net([.8, e * 7.1], [.8, e * 9.4], .3, top); yield; net([1.1, e * 9.4], [7.2, e * 9.4], .3, top); yield; } net([6.2, -4.7], [6.2, 4.7], 2.75, top); yield;
+    for (let i = 0; i < 24; i++) { far.box(3.7, top + .16, -10.2 + i * 20.4 / 23, 8.4, .42, .13, i & 1 ? T : tint(T, .96), { bottom: true }); if (i % 10 === 9) yield; }
+    const block = (u, v, r = .5) => solid(...world(s, u, v), r, y + 3); for (let v = -4.6; v <= 4.7; v += .9) block(6.2, v); for (const e of [-1, 1]) { for (let u = .9; u < 7.4; u += .9) block(u, e * 9.4); for (const v of [7.2, 8.1, 9]) block(.8, e * v); for (const u of [1.5, 2.7]) block(u, e * 6.4, .7); }
+  },
+  * seats(s, env, { far, solid }) { // rows on the slope before the court, broken and shifted against each other
+    for (let r = 0; r < 5; r++) { for (let i = 0; i < 11; i++) { if (hash(r, i, 21) < .2) continue; const v = (i - 5) * 2.55 + (r & 1 ? 1.1 : 0) + hash(r, i, 22) * .5, u = -11.4 - r * 2.3 - hash(r, i, 23) * .7, [x, z] = world(s, u, v); if (abs(v) > 7.5 + (-11 - u) * .5 && abs(v) < 10.2 + (-11 - u) * .5 || !env.free(x, z, .9)) continue;
+      const y = env.H(x, z), w = hash(r, i, 24) < .35; far.at(x, y, z, s.yaw); far.box(0, -.3, 0, .55, .72, 2.1, [.66, .65, .62]); if (w) far.box(0, .42, 0, .57, .05, 2.12, [.40, .30, .24]); for (const k of [-.6, .6]) solid(...world(s, u, v + k), .35, y + .45); } yield; }
+  },
+  * shade(s, env, out) { // the walk from the entrance to the family lawn: trodden earth on both sides of the path (photographs mediahub.seoul.go.kr 2016123), under old zelkovas
+    // that stand among the streamer's trees. Widths and single places ESTIMATED
+    for (const e of [-1, 1]) { const w = i => e * (7.4 + hash(i, e + 2) * 3); for (let i = 0; i < 18; i++) { const u = -68 + i * 7.5; for (const [a, b, c, d] of [[1.2, 4.4, 1.2, 4.4], [4.4, 0, 4.4, 0]]) lay(out.far, env, s, [[u, e * a], [u + 7.5, e * c], [u + 7.5, d ? e * d : w(i + 1)], [u, b ? e * b : w(i)]], .045, tint([.55, .44, .33], .94 + hash(i, a, e + 5) * .1)); if (i % 4 === 3) yield; } }
+    for (let i = 0; i < 12; i++) { const u = -62 + i * 11 + hash(i, 3) * 4, v = (i & 1 ? 5.4 : -5.4) + (hash(i, 4) - .5) * 1.4, [x, z] = world(s, u, v); if (env.free(x, z, .7)) { const y = env.H(x, z); out.crown('zelk', x, y - .1, z, 9.5 + hash(i, 5) * 2.5, 1.1, i * 1.7); out.solid(x, z, .3, y + 6); } yield; }
   },
   * square(s, env, { far }) { // paving of the entrance square, laid on the ground in large light and dark fields
     const w = 25.3 / 12, d = 2.3; for (let i = 0; i < 12; i++) { for (let j = 0; j < 10; j++) { const u = (i - 6) * w, v = (j - 5) * d; lay(far, env, s, [[u, v], [u + w, v], [u + w, v + d], [u, v + d]], .12, tint(mix([.60, .57, .52], [.52, .51, .49], i % 4 === 1 || j % 4 === 1 ? .9 : 0), .97 + hash(i, j, 8) * .05)); } yield; }
@@ -208,4 +262,7 @@ export const RACKS = [[5024, 2546, .4], [5007, 2539, -.5], [5048, 2538, 1]], BOA
 // a piece of ground cut off at the fence (Sutherland and Hodgman; the yard is taken as convex)
 const HULL = [[4968, 2516], [5007, 2505], [5030, 2507.8], [5047, 2513.5], [5058, 2521.5], [5070, 2534], [5066, 2560], [5044, 2571], [5012, 2586], [4995, 2568]];
 function clip(P) { for (let i = 0; i < HULL.length && P.length; i++) { const a = HULL[i], b = HULL[(i + 1) % HULL.length], f = p => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]), O = []; P.forEach((p, j) => { const q = P[(j + 1) % P.length], u = f(p), v = f(q); if (u >= 0) O.push(p); if (u * v < 0) { const t = u / (u - v); O.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }); P = O; } return P; }
-export function* build(s, env, out) { yield* make[s.k.replace(/\d+$/, '')](s, env, out); }
+// the basketball court is red inside a green border (guide map 2026); the shared courts have no such pair, so the two colours of look 0 are exchanged on the way
+const RED = [.62, .26, .25], GREEN = [.16, .40, .33], dye = c => Array.isArray(c) && c.length === 3 ? abs(c[1] / c[0] - .43 / .16) < .01 ? tint(RED, c[0] / .16) : abs(c[2] / c[0] - 3.1) < .01 ? tint(GREEN, c[0] / .2) : c : c;
+const dyed = S => { const P = new Proxy(S, { get: (o, k) => typeof o[k] !== 'function' ? o[k] : (...a) => { const v = o[k](...a.map(dye)); return v === o ? P : v; } }); return P; };
+export function* build(s, env, out) { if (s.kind) return yield* courts(s, env, s.k === 'basket' ? { ...out, far: dyed(out.far) } : out); yield* make[s.k.replace(/\d+$/, '')](s, env, out); }

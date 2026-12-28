@@ -91,6 +91,17 @@ assert.ok(guards.every(g => !coll.extra.includes(g)));
   // the metasequoia walk is on the south side of the pond, and the lone ginkgo stands on the lawn
   const walk = sites(0, POND.x, POND.z, 1).filter(q => /^walk/.test(q.k)); assert.equal(walk.length, 2); for (const q of walk) { const v = (q.x - POND.x) * Math.sin(POND.yaw) + (q.z - POND.z) * Math.cos(POND.yaw); assert.ok(v > POND.b, 'the walk is south of the pond'); }
   assert.equal(cover(...LONE), 32, 'the ginkgo stands on the lawn');
+  // sports grounds, skate floor and open air stage: present, level, outside the paths, and no sown tree on them
+  const all = sites(0, 5560, 2400, 400), one = k => all.find(q => q.k === k), { spot, N, TILE } = await import('../public/nature/park-woods.js'), { inflateSync } = await import('node:zlib');
+  const pw = inflateSync(readFileSync('public/data/nature/park-woods.bin')), sown = []; for (let o = 6; o < pw.length; o += 4 + N * N / 8) { const i = pw.readInt16LE(o), j = pw.readInt16LE(o + 2); if (i < 20 || i > 23 || j < 8 || j > 10) continue; for (let k = 0; k < N * N; k++) if (pw[o + 4 + (k >> 3)] >> (k & 7) & 1) sown.push(spot(i, j, k)); }
+  assert.ok(sown.length > 100, 'the park has its trees');
+  for (const [k, a, b, slope] of [['tennisA', 24, 15, 1], ['tennisB', 16, 15, 1], ['turf', 15, 26, 1], ['basket', 12, 16, .5], ['gateball', 28, 11, 1.2], ['skate', 31, 18.9, .6]]) {
+    const q = one(k); assert.ok(q, k); const c = Math.cos(.322), t = Math.sin(.322), H = []; for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) H.push(heightAt(q.x + c * u * a - t * v * b, q.z + t * u * a + c * v * b));
+    assert.ok(Math.max(...H) - Math.min(...H) < slope, k + ' is level, not ' + (Math.max(...H) - Math.min(...H)).toFixed(2));
+    for (const [x, z] of sown) { const p = x - q.x, r = z - q.z; assert.ok(Math.abs(p * c + r * t) > a || Math.abs(r * c - p * t) > b, 'a tree on ' + k + ' at ' + [x, z]); }
+  }
+  assert.ok(one('stage') && one('seats') && one('horses') && one('herd'), 'stage, seats and racehorses');
+  assert.ok(sown.every(([x, z]) => Math.hypot(x - 5565.8, z - 2532.5) > 9), 'no tree on the stage');
   for (const [x, z] of TANKS) assert.notEqual(cover(x, z), 3, 'a settling tank is no lake');
 }
 console.log('[PASS] Seoul Forest bridges, approaches, paths and guards');

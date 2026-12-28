@@ -21,6 +21,9 @@ const ROOT = path.resolve(import.meta.dirname, '../..'), CH = path.join(ROOT, 'p
 const buf = p => { const b = fs.readFileSync(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, json = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const { floor, hypot, round } = Math, O = json('public/chunks/manifest.json').origin, LAWN = { 2: 1, 5: 1, 32: 1 }, FEW = 6; // fewer trees than this in a tile are left out
 
+// sports grounds and stage of Seoul Forest (OpenStreetMap outlines, public/nature/seoulsup.js): middle, half length and width, turn. No tree on them
+const LAID = [[5480.2, 2208.9, 41, 15.5, -.32], [5460.9, 2236.6, 31.5, 13.5, -.32], [5533.1, 2239.1, 15.5, 27, -.32], [5572.4, 2246, 14.7, 9.5, -.33], [5561.6, 2281.3, 12.7, 17, -.32], [5677.2, 2383.9, 31.5, 19.3, -.324], [5558, 2529.8, 18.5, 14, -.333]];
+const laid = (x, z) => LAID.some(([a, b, l, w, t]) => { const p = x - a, q = z - b, c = Math.cos(t), s = Math.sin(t); return Math.abs(p * c - q * s) < l + 1.5 && Math.abs(p * s + q * c) < w + 1.5; });
 export function build() {
   const t = fs.readFileSync(path.join(ROOT, 'data/seoul-tree-cells.bin')), wx = t.readInt32LE(4), wz = t.readInt32LE(8), nx = t.readUInt16LE(12), nz = t.readUInt16LE(14), bits = zlib.inflateSync(t.subarray(16));
   const wood = (x, z) => { const k = floor((z - wz) / 20) * nx + floor((x - wx) / 20); return bits[k >> 3] >> (k & 7) & 1; };
@@ -44,7 +47,7 @@ export function build() {
     }
     const foot = wayIndex(ways.filter(w => w.c === 6 || w.c === 7)), street = wayIndex(ways.filter(w => w.c !== 6 && w.c !== 7)); let n = 0;
     for (const [k, x, z] of spots) {
-      if (foot(x, z) < 1.2 || street(x, z) < 3 || near.some(c => hypot(c[0] - x, c[1] - z) < c[2])) continue;
+      if (laid(x, z) || foot(x, z) < 1.2 || street(x, z) < 3 || near.some(c => hypot(c[0] - x, c[1] - z) < c[2])) continue;
       if (![[3, 0], [-3, 0], [0, 3], [0, -3]].every(([a, b]) => { const c = coverAt(x + a, z + b); return LAWN[c] || c === 1; })) continue;
       if (blds.some(([P, a0, a1, b0, b1]) => x > a0 - 4 && x < a1 + 4 && z > b0 - 4 && z < b1 + 4 && (pip(x, z, P) || edgeD(x, z, P) < 4))) continue;
       m[k >> 3] |= 1 << (k & 7); n++;

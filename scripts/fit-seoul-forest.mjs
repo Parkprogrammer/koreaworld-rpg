@@ -31,8 +31,13 @@ export const TANKS = [[5203.8, 2586.7, 17.2], [5238.6, 2603.7, 17.2], [5187.5, 2
 const LAWN = [[5469.7, 2430.5], [5492.2, 2370.1], [5480.3, 2359.6], [5466.3, 2353], [5445.7, 2338.1], [5400.7, 2332.8], [5395.4, 2340.6], [5392.6, 2355.5], [5381.7, 2366.1], [5387.6, 2389.8], [5398.5, 2408.1], [5412.9, 2429.9]];
 // resting places with benches and racks by the lake: nothing sown there
 const REST = [[5274, 2509, 21], [5305, 2463, 25]];
+// sports grounds by the way to the station, OSM outlines (ways 871884985 to 871884991): [level, outline]. The levels are ESTIMATES close to the old ground; 0: ground stays as it is
+const PITCH = [[12.6, [[5445.9, 2181.9], [5436.5, 2210.8], [5514.5, 2236], [5523.9, 2207]]], [12.4, [[5435.4, 2214.2], [5427, 2238.8], [5486.4, 2258.9], [5494.8, 2234.2]]], [11.4, [[5526.8, 2208.7], [5509.9, 2259.8], [5539.4, 2269.5], [5556.3, 2218.4]]],
+  [10.8, [[5589.3, 2241.9], [5561.6, 2232.2], [5555.4, 2250], [5583.1, 2259.7]]], [11, [[5555, 2261.4], [5544.3, 2293.3], [5568.2, 2301.2], [5578.9, 2269.3]]], [16.2, [[5653.8, 2356.1], [5641.7, 2391.9], [5700.7, 2411.6], [5712.7, 2375.8]]], [0, [[5440.1, 2179.5], [5419.4, 2173], [5403.7, 2222.5], [5424.3, 2229.1]]]];
+// the ground it stands on, or the nearest one within so many metres
+const onPitch = (x, z, more) => PITCH.map(p => [inRing(p[1], x, z) ? 0 : edge(p[1], x, z), p]).filter(q => q[0] < more).sort((a, b) => a[0] - b[0])[0]?.[1];
 // ground that is laid anew: the lawn with its surroundings up to the fountain square, and the yard of the tanks
-const RELAY = [[[5425, 2312], [5452, 2312], [5452, 2262], [5605, 2262], [5605, 2440], [5636, 2440], [5636, 2536], [5575, 2536], [5535, 2495], [5425, 2455]], [[5165, 2555], [5272, 2555], [5272, 2645], [5165, 2645]]];
+const RELAY = [[[5425, 2312], [5452, 2312], [5452, 2262], [5605, 2262], [5605, 2440], [5636, 2440], [5636, 2536], [5575, 2536], [5535, 2495], [5425, 2455]], [[5165, 2555], [5272, 2555], [5272, 2645], [5165, 2645]], [[5446, 2178], [5528, 2203], [5602, 2228], [5584, 2312], [5500, 2292], [5418, 2264], [5432, 2212]], [[5622, 2400], [5640, 2336], [5732, 2366], [5716, 2434], [5660, 2424]]];
 const WOOD = .85, OPEN = .66, GRASS = .45, KEEP = new Set([3, 4, 6, 14, 33]);
 const inRing = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const edge = (P, x, z) => { let d = Infinity; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[j], u = P[i][0] - a, v = P[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(a + u * t - x, b + v * t - z)); } return d; };
@@ -52,10 +57,10 @@ for (const { d } of tiles) for (let q = 0; q < d.n * d.n; q++) { const k = key(d
 const pts = [...H.keys()].map(k => k.split(',').map(Number)).filter(([x, z]) => x >= 4650 && x <= 5840 && z >= 1690 && z <= 3160);
 
 // The pond and the fountain square lie level (their heights are ESTIMATES between the ground on either side); the rest of the ground passes smoothly between them.
-const plate = (x, z) => { const c = Math.cos(POND.yaw), s = Math.sin(POND.yaw), u = (x - POND.x) * c - (z - POND.z) * s, v = (x - POND.x) * s + (z - POND.z) * c; if (Math.abs(u) < POND.a + 9 && Math.abs(v) < POND.b + 11) return 13.2; return inRing(SQUARE, x, z) || edge(SQUARE, x, z) < 10 ? 13.6 : 0; };
-for (const [x, z] of pts) { const y = inRing(RELAY[0], x, z) && plate(x, z); if (y) H.set(key(x, z), y); if (onPond(x, z) || y === 13.2 && C.get(key(x, z)) === 3) C.set(key(x, z), 2); }
-for (const P of RELAY) {
-  const free = pts.filter(([x, z]) => inRing(P, x, z) && !(P === RELAY[0] && plate(x, z))), Q = new Map(free.map(p => [key(...p), 14]));
+const plate = (x, z) => { const p = onPitch(x, z, 10); if (p?.[0]) return p[0]; const c = Math.cos(POND.yaw), s = Math.sin(POND.yaw), u = (x - POND.x) * c - (z - POND.z) * s, v = (x - POND.x) * s + (z - POND.z) * c; if (Math.abs(u) < POND.a + 9 && Math.abs(v) < POND.b + 11) return 13.2; return inRing(SQUARE, x, z) || edge(SQUARE, x, z) < 10 ? 13.6 : 0; };
+for (const [x, z] of pts) { const y = RELAY.some(P => inRing(P, x, z)) && plate(x, z); if (y) H.set(key(x, z), y); if (onPond(x, z) || y === 13.2 && C.get(key(x, z)) === 3) C.set(key(x, z), 2); }
+{ // all grounds at once: two of them touch
+  const free = pts.filter(([x, z]) => RELAY.some(P => inRing(P, x, z)) && !plate(x, z)), Q = new Map(free.map(p => [key(...p), 14]));
   const get = (x, z) => Q.get(key(x, z)) ?? H.get(key(x, z));
   for (let i = 0; i < 6000; i++) { let most = 0; for (const [x, z] of free) { const k = key(x, z), was = Q.get(k), y = was + 1.8 * ((get(x - 10, z) + get(x + 10, z) + get(x, z - 10) + get(x, z + 10)) / 4 - was); Q.set(k, y); most = Math.max(most, Math.abs(y - was)); } if (most < 1e-5) break; }
   for (const [k, y] of Q) H.set(k, Math.round(y * 10) / 10);
@@ -66,7 +71,7 @@ for (const [x, z] of pts) {
   if (TANKS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 6)) c = 0;
   else if (!inPark(x, z) || KEEP.has(was) || was > 15 && was < 32) continue;
   else if (inRing(SQUARE, x, z) || edge(SQUARE, x, z) < 4 || onPond(x, z)) c = 6;
-  else if (inRing(LAWN, x, z) || onWalk(x, z) || REST.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) c = 32;
+  else if (inRing(LAWN, x, z) || onPitch(x, z, 8) || onWalk(x, z) || REST.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) c = 32;
   else { const v = ndvi(x, z); if (tree(x, z) && v >= (was === 1 ? OPEN : WOOD)) c = 1; else if (v >= OPEN && tree(x, z)) c = 2; else if (v >= GRASS) c = 32; else if (was) c = v < .3 ? 0 : 32; }
   if (c !== was) { C.set(k, c); const n = was + '>' + c; count[n] = (count[n] || 0) + 1; }
 }
@@ -81,7 +86,7 @@ for (const { k, tx, tz, f, raw, d } of tiles) {
 const ground = (x, z) => { const i = Math.floor(x / 10) * 10, j = Math.floor(z / 10) * 10, u = (x - i) / 10, v = (z - j) / 10, h = (a, b) => H.get(key(a, b)); return u + v <= 1 ? h(i, j) + (h(i + 10, j) - h(i, j)) * u + (h(i, j + 10) - h(i, j)) * v : h(i + 10, j + 10) + (h(i, j + 10) - h(i + 10, j + 10)) * (1 - u) + (h(i + 10, j) - h(i + 10, j + 10)) * (1 - v); };
 for (const name of ['bake.json', 'bake_5_2.json']) {
   const f = path.join(PUB, 'chunks', name), was = fs.readFileSync(f, 'utf8'); let n = 0;
-  const next = was.replace(/\[(\d+),(5[45]\d\d(?:\.\d+)?),(-?[\d.]+),(2[2-5]\d\d(?:\.\d+)?)/g, (m, slot, x, y, z) => { if (!RELAY.some(P => inRing(P, +x, +z))) return m; const to = Math.round(ground(+x, +z) * 10) / 10; if (Math.abs(to - y) < .05) return m; n++; return `[${slot},${x},${to},${z}`; });
+  const next = was.replace(/\[(\d+),(5[45]\d\d(?:\.\d+)?),(-?[\d.]+),(2[1-5]\d\d(?:\.\d+)?)/g, (m, slot, x, y, z) => { if (!RELAY.some(P => inRing(P, +x, +z))) return m; const to = Math.round(ground(+x, +z) * 10) / 10; if (Math.abs(to - y) < .05) return m; n++; return `[${slot},${x},${to},${z}`; });
   if (n) { dirty++; console.log(`[fit-seoul-forest] ${name}: ${n} props`); if (!CHECK) fs.writeFileSync(f, next); }
 }
 console.log('[fit-seoul-forest]', dirty ? JSON.stringify(count) : 'nothing to change'); if (CHECK && dirty) process.exit(1);
