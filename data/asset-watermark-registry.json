@@ -70208,17 +70208,17 @@
     {
       "path": "models/heroes/tongyeong-concert-hall.glb",
       "watermarkId": "models/heroes/tongyeong-concert-hall.glb",
-      "sha256": "46ee111ef0ecc410ad87bad92d30567633376eb9ed068f8d3f15877274b49a99",
-      "bytes": 143144,
+      "sha256": "72ab3bf71eff7374fe1dc5b76036ca5ec8a24319e3b737264fa3c6add88fed7c",
+      "bytes": 434764,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 736,
-      "matchedBits": 662,
-      "matchRate": 0.899457,
-      "zScore": 21.674,
-      "tris": 3837,
+      "geomBits": 1713,
+      "matchedBits": 1526,
+      "matchRate": 0.890835,
+      "zScore": 32.3521,
+      "tris": 9627,
       "quantTransforms": [
         {
           "s": [
