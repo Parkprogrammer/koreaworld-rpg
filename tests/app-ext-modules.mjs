@@ -118,6 +118,7 @@ for (const f of ['src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/whee
 // 4. 공개 모듈은 서로만 가져옴
 for (const f of walk('public/app-ext')) {
   const imps = [...rd(f).matchAll(/^import .* from '([^']+)';$/gm)].map(m => m[1]);
+  const staticCount = imps.length;
   // Public JS is loaded as-is. The browser has no import map for npm
   // packages, even inside a function that boots only near a campus.
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
@@ -180,6 +181,9 @@ for (const f of walk('public/app-ext')) {
     // Shore levels and sand must both follow the same course.
     assert.deepEqual(imps, ['./north-display-kit.js', './north-chongjin-lakebed.js']);
     assert.equal(typeof (await import('../public/app-ext/north-chongjin-lakebed.js')).circuit, 'function');
+  } else if (f === 'public/app-ext/north-songhak-walls.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-songhak.js']);
+    assert.equal(typeof (await import('../public/app-ext/north-songhak.js')).trim, 'function');
   } else if (f === 'public/app-ext/north-kimchaek-kit.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/north-kimchaek-lane.js' || f === 'public/app-ext/north-kimchaek-river.js') {
@@ -213,7 +217,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/north-fair.js')).decodeKiosk, 'function');
     assert.equal(typeof (await import('../public/app-ext/north-display-kit.js')).footprint, 'function');
   } else if (f === 'public/app-ext/north-pohang.js' || f === 'public/app-ext/north-jangchon.js' ||
-             f === 'public/app-ext/north-rajin-homes.js' ||
+             f === 'public/app-ext/north-songhak.js' || f === 'public/app-ext/north-rajin-homes.js' ||
              f === 'public/app-ext/north-ryonpho.js' || f === 'public/app-ext/north-jungphyong.js') {
     assert.deepEqual(imps, ['./north-homes.js']);
     assert.equal(typeof (await import('../' + f)).default, 'function');
@@ -336,9 +340,19 @@ for (const f of walk('public/app-ext')) {
       'access/view.js': ['./plan.js', './nearby.js'],
       'district/query.js': ['../indexing.js', '../lookup.js', '../place.js', './directory.js'],
       'district/directory.js': ['../lookup.js', '../indexing.js'],
-      'district/guide.js': ['../place.js', './directory.js'],
+      'district/guide.js': ['../place.js', './directory.js', './rural-guide.js'],
+      'district/rural-guide.js': ['../../../lib/kr-holidays.js', '../lookup.js', './rural-index.js', './rural-service.js', './rural-view.js'],
+      'district/rural-index.js': [],
+      'district/rural-service.js': [],
+      'district/rural-view.js': ['./rural-index.js', './rural-service.js'],
     };
-    assert.deepEqual(imps, edges[f.slice('public/app-ext/regional/'.length)], f);
+    const module = f.slice('public/app-ext/regional/'.length);
+    assert.deepEqual(imps, edges[module], f);
+    // Keep the timetable and its data index out of ordinary district searches.
+    if (module === 'district/guide.js' || module.startsWith('district/rural-')) {
+      const lazy = imps.slice(staticCount);
+      assert.deepEqual(lazy, module === 'district/guide.js' ? ['./rural-guide.js'] : [], f);
+    }
     for (const spec of imps) assert.ok(fs.existsSync(new URL(spec, new URL('../' + f, import.meta.url))));
   } else if (f === 'public/app-ext/search-civic.js') {
     // The on-demand adapter shares the existing coverage and tile cache.
@@ -392,7 +406,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof lanes.uncoveredWays, 'function');
     // Lakes with islands: the only user of the polygon cutter, which stays out of the bundle with it.
     // the painted village, the mapped ground of a campus, the beaches and the ground of Jeju: they import nothing but the kit of public/nature
-    assert.deepEqual(imps, ['./catalogue-layers.js', './earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', './shore-edits.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', './plaza-ground.js', '../structs/trackside/page.js', '../structs/roundabouts/index.js', '../structs/footways/page.js', './region-shops.js', '../structs/korea-tunnels.js', './chogang.js', '../nature/deokjin-pond.js', '../nature/jeju-ground.js', '../nature/halla-ground.js', '../nature/museom-ground.js', '../nature/sosu-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/ulsan-ground.js', '../mountains/ground.js', '../nature/mudeung-ground.js', '../coast/deungdaeseom.js', '../nature/museom-ground.js']);
+    assert.deepEqual(imps, ['./catalogue-layers.js', './earcut.js', '../structs/hill-paint.js', './campus-ground.js', './beach-ground.js', './shore-edits.js', '../traffic-ext/base-rows.js', '../structs/deck-survey/page.js', './plaza-ground.js', '../structs/trackside/page.js', '../structs/roundabouts/index.js', '../structs/footways/page.js', './region-shops.js', '../structs/korea-tunnels.js', './chogang.js', '../nature/deokjin-pond.js', '../nature/uiam-lake.js', '../nature/jeju-ground.js', '../nature/halla-ground.js', '../nature/museom-ground.js', '../nature/sosu-ground.js', '../nature/maisan-ground.js', './crags.js', '../nature/ulsan-ground.js', '../mountains/ground.js', '../nature/mudeung-ground.js', '../coast/deungdaeseom.js', '../nature/museom-ground.js']);
     assert.equal(typeof (await import('../public/app-ext/earcut.js')).default, 'function');
   } else if (f === 'public/app-ext/crags.js' || f === 'public/app-ext/hyeongje-ground.js') {
     // Rock of the mountains: the one noise all of public/nature shares.
