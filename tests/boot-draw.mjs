@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { firstFrames } from '../src/startup.js';
+import { frameLimit } from '../public/lib/frame-pacer.js';
 
 // Run the actual loop against a GPU that finishes a picture only when
 // told. The scene managers count updates. None is a substitute for a draw.
@@ -18,7 +19,7 @@ function city() {
   const canvas = { width: 640, height: 360 }, idle = () => {};
   const ctx = {
     renderer: { domElement: canvas }, D: {}, G: {}, st: {}, window: {}, ldEl: { style: {} }, streamer: {},
-    worldFrames: 0, unseen: true, contextLost: false, pacer: null, toastCur: false, lastF: 0,
+    worldFrames: 0, unseen: true, contextLost: false, pacer: null, toastCur: false, frameDue: frameLimit(),
     frames: 0, fpsT: 0, exploration: null, Mn: Math.min, Mx: Math.max, performance: { now: () => now },
     clock: { getDelta: () => .016 }, requestAnimationFrame(cb) { next = cb; },
     lead: { later: () => false, reset: idle, beforeDraw: idle, submitted() { data.lead++; } },
