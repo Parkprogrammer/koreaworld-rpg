@@ -1,7 +1,7 @@
 # 공공도서관 가는 버스 / Buses to public libraries
 
-- Before / origin/main `58a993119eada5c8fc8b26e36b967d87446103c0`
-- After / feature `f465669b66c27bf1bc4b7b71dc8d5c255e914f81`
+- Before / origin/main `46b01df6b9dd5a84e31248d95b79a7702ac82cb2`
+- After / feature `bff2943e9239f2db98b194f81e6122366908c4dd`
 
 |화면 / View|기기 / Device|변경 전|변경 후|차이 / Diff|
 |---|---|---|---|---|
