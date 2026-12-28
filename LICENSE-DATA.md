@@ -168,6 +168,9 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Road signs outside Seoul / 서울 밖 도로 표지 (`public/data/road-signs/`): junction names, exit numbers, destinations and route numbers (c) OpenStreetMap contributors (ODbL-1.0). Positions are estimates
 - Apartment block numbers and tower names outside Seoul / 서울 밖 아파트 동 번호와 건물 이름 (`public/data/building-names/`): Overture Maps buildings theme, names (c) OpenStreetMap contributors (ODbL-1.0). Size, place and colour of the lettering are estimates
 - Enforcement cameras / 무인교통단속카메라 (`public/data/enforcement/`, `data/enforcement-cameras/`): National Police Agency and local governments, 전국무인교통단속카메라표준데이터 (data.go.kr 15028200, fetched 2026-12-28), no restriction on use (이용허락범위 제한 없음). Places are moved to the nearest road of the game
+- 지방 전기차 충전 칸 / Estimated EV bays outside Seoul (`public/data/fuel-osm.bin`, `data/places/ev-standard.json`):
+  한국환경공단 Korea Environment Corporation, [전국전기차충전소표준데이터](https://www.data.go.kr/data/15013115/standard.do),
+  2015 to 2020 reference dates, 공공누리 제1유형 (KOGL Type 1). [Filtered points and estimated layouts](docs/REGIONAL-EV-BAYS.md).
 - Parking lots outside Seoul (`public/data/parking-std/`): Ministry of the Interior and Safety national parking lot standard data
   (전국주차장정보표준데이터, data.go.kr 15012896, data of 2026-11-20), KOGL Type 1 (공공누리 제1유형), read from the per-province files of
   `iseohyun/transit` at commit `7e18f771` (`scripts/fetch-parking-standard.mjs`). Place, name, bay count, hours and tariff are the
