@@ -1026,7 +1026,7 @@ The bends of [OpenStreetMap way 134112903](https://www.openstreetmap.org/way/134
 
 The construction view and the photograph across Boldung Island show the three-storey terrace, paired balconies, stepped roofline and lower gables. The painted walls, ladders and corn drying on smaller roofs are regional details from the harvest series. Bright clusters in the 10 m Sentinel-2 imagery suggest an alignment for the upper row. The exact site, dimensions, backs, number and positions of lower houses, field boundaries and stairs are estimates. The game uses original meshes and procedural finishes.
 
-Contains modified Copernicus Sentinel data (2023–2026).
+Contains modified Copernicus Sentinel data (2023 to 2026).
 
 <a id="rajin-shore-homes"></a>
 
