@@ -8,12 +8,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { NO_BOARDING, PASS, placeStop } from './lib/bus-place.mjs';
 import { xz } from './lib/korea-cells.mjs';
-import { clean, minutes } from './bus/lib.mjs';
+import { clean } from './bus/lib.mjs';
+import { packedDays } from './bus/packed-days.mjs';
 import { EST, KINDS, TILE } from '../public/traffic-ext/bus-net.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), SRC = path.join(ROOT, 'data/bus/routes'), OUT = path.join(ROOT, 'public/bus');
 const args = process.argv.slice(2), CHECK = args.includes('--check'), ids = args.filter(a => !a.startsWith('--'));
-const day = d => !d ? 0 : typeof d[2] === 'number' ? [minutes(d[0]), minutes(d[1]), d[2]] : d.length > 3 ? d.map(minutes) : d.length === 3 ? [...d.map(minutes), -1] : [minutes(d[0]), minutes(d.at(-1)), d.length];
 // PASS: 거리만 재고 정류장으로는 싣지 않는다
 let bad = 0;
 export function bakeRegion(region) {
@@ -44,7 +44,8 @@ export function bakeRegion(region) {
       });
       const end = (name, s) => PASS.test(name) || name === '기점' ? s.name : clean(name), from = end(r.from, r.from === '기점' ? kept[1] : kept[0]), to = end(r.to, kept.at(-1));
       const est = (r.est || []).reduce((a, k) => a | EST[k], 0);
-      for (const [t, p] of parts) t.r.push([slug + ':' + r.id, clean(r.no), KINDS.indexOf(r.kind), from, to, turn, est, day(r.wd), day(r.sat), day(r.sun), p]);
+      const [wd, sat, sun] = packedDays(r, region);
+      for (const [t, p] of parts) t.r.push([slug + ':' + r.id, clean(r.no), KINDS.indexOf(r.kind), from, to, turn, est, wd, sat, sun, p]);
     }
   }
   return new Map([...[...T].map(([k, t]) => [`t_${k}.json`, JSON.stringify(tagStopAreas(region, { s: t.s, r: t.r }))]), ['index.json', JSON.stringify([...T.keys()].sort())]]);
