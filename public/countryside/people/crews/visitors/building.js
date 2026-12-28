@@ -90,10 +90,10 @@ const CREWS = {
     yield* on(site, put, env, [['welder', u + (u > 0 ? -.3 : .3), side * (site.wide / 2 - .72), side > 0 ? 0 : PI]], .12, seed);
   },
   * excavator(site, put, env, { seed, daily }) {
-    // out of the reach of its arm, in sight of the cab on the left
-    if (daily(2) < .6) yield* first(site, put, env, 'guide', [[-5, 5, 2.4], [5, 5, -2.4], [-6, 0, PI / 2]], seed);
+    // beyond the reach of its bucket, some 6.6 m round the middle of the tracks, whichever way it swings
+    if (daily(2) < .6) yield* first(site, put, env, 'guide', [[-5.4, 5.2, 2.4], [5.4, 5.2, -2.4], [-5.6, -6.8, .8]], seed);
   },
-  * dump(site, put, env, { seed }) { yield* first(site, put, env, 'guide', [[-2.6, -5.4, .3], [2.6, -5.4, -.3], [-2.9, 4.6, 2.6]], seed); },
+  * dump(site, put, env, { seed }) { yield* first(site, put, env, 'guide', [[-3.4, -5.2, .3], [3.4, -5.2, -.3], [-2.9, 4.6, 2.6]], seed); },
   * pit(site, put, env, { seed, daily }) {
     const [a, b] = [site.long / 2 + 2, site.wide / 2 + 2];
     yield* first(site, put, env, 'surveyor', [[-a * .5, b, PI / 2], [a * .5, -b, -PI / 2], [a, 0, 0]], seed, .8);

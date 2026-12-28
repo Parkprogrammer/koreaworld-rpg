@@ -23,7 +23,7 @@ const legs = (a, b) => ({ pThighL: a, pKneeL: a + .05, pThighR: b, pKneeR: b + .
 export const VISITOR_TASKS = {
   // ---- play ----
   swing: {
-    legs: { pRoot: SWING.seat / SWING.size + UNDER, ...UPRIGHT }, cycle: SWING.cycle, all: {},
+    legs: { pRoot: SWING.seat / SWING.size + UNDER, ...UPRIGHT }, cycle: SWING.cycle, stride: -SWING.out, all: {},
     keys: [onSwing(.05, 1.4, 1.55), onSwing(.14, 1.4, 1.8), onSwing(-.08, 1.5, 1.1), onSwing(-.24, 1.6, .6)],
   },
   push: { legs: UPRIGHT, cycle: SWING.cycle, all: { pNod: .2 }, keys: [both(.16, .88, .3), both(.15, .86, .3, { pBend: .1 }), both(.14, .86, .46, { pBend: .2 }), both(.17, .84, .26)] },

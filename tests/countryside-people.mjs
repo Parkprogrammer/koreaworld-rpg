@@ -24,7 +24,7 @@ import { gardenWork, yardWork } from '../public/countryside/people/crews/yards.j
 import { OUTFITS, TONES } from '../public/countryside/people/dress.js';
 import { FIGURE_NAMES, shapeOf } from '../public/countryside/people/figures.js';
 import { TASKS, TASK_NAMES, posesOf } from '../public/countryside/people/poses.js';
-import { CORNERS, FAR, LINES, placeOf, shapeAt, shapeTexels, shapes } from '../public/countryside/people/shapes.js';
+import { CORNERS, FAR, LINES, PER_ROW, placeOf, shapeAt, shapeTexels, shapes } from '../public/countryside/people/shapes.js';
 import { FINE, MOST, SEEN, choose, fill } from '../public/countryside/people/slots.js';
 import { ROLES, person } from '../public/countryside/people/tasks.js';
 import { FARAWAY, byKey, checkBodies, checkLooks, checkPoses, checkTools, checkWalks, farmsOf, feetOn, landOn, local, middle, pass, posed, visit, world } from './lib/country-people.mjs';
@@ -86,7 +86,7 @@ for (const { figure, near, corners } of shapes()) {
   }
   const [x, y] = placeOf(TASK_NAMES.length - 1);
   assert(y === LINES.all - 1 && abs(data[(y * width + x) * 4 + 1] - posesOf(TASK_NAMES.at(-1))[0].pBend) < 1e-6, 'the last task is where the shader looks for it');
-  assert(OUTFITS * TONES <= width);
+  assert(Number.isInteger(PER_ROW) && LINES.tasks - LINES.outfits === Math.ceil(OUTFITS / PER_ROW) && PER_ROW * TONES === width, 'an outfit is broken at the end of a line');
 }
 
 // ---- poses, in the formulas of the shader ----

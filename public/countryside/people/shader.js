@@ -3,7 +3,7 @@
 import { CHANNELS } from './body.js';
 import { TONES } from './dress.js';
 import { GIVEN, MOTION } from './motion.js';
-import { CORNERS, LINES, LOOP, PER_LINE, POSE } from './shapes.js';
+import { CORNERS, LINES, LOOP, PER_LINE, PER_ROW, POSE } from './shapes.js';
 
 export const COLUMNS = GIVEN.length / 4; // texels of a person
 
@@ -29,7 +29,7 @@ void person() {
   vec4 p = SHAPES(corner, shape * 2), n = SHAPES(corner, shape * 2 + 1);
   pnPx = p.x; pnPy = p.y; pnPz = p.z; pnNx = n.x; pnNy = n.y; pnNz = n.z;
   pnPose(p.w, uPnNow, uPnMan.x, uPnMan.y);
-  vec4 colour = SHAPES(int(aDress + .5) * ${TONES} + int(n.w + .5), ${LINES.outfits});
+  int dress = int(aDress + .5); vec4 colour = SHAPES(dress % ${PER_ROW} * ${TONES} + int(n.w + .5), ${LINES.outfits} + dress / ${PER_ROW});
   vPnCoat = colour.rgb * (.92 + .16 * fract(aSeed * 17.)); vPnAt = p.xyz; vPnLook = colour.w;
 }
 `;

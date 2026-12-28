@@ -188,7 +188,7 @@ for (const [hour, kinds] of [[14.5, ['leaningMan', 'leaningWoman', 'reader', 'sn
   }
   const stats = await w.run(play.x, play.z, 12);
   assert(stats.drawn > 0 && stats.triangles <= 8736 && Object.keys(play.riding).length > 0, JSON.stringify(stats));
-  assert(w.all().some(a => a.role === 'swinger' && a.way < 0));
+  assert(w.all().some(a => a.role === 'swinger' && a.stride < 0));
   globalThis.__game.hour = 23;
   await w.run(play.x, play.z, 6);
   assert(!play.riding && !w.all().some(a => a.role === 'swinger'), 'the seats hang still again at night');

@@ -113,7 +113,7 @@ const flat = { x: 0, y: 0, z: 0 };
 const WALKS = { sweeper: [2.4, .14], mower: [2.2, .16], stroller: [8, .42], diver: [3.2, .55], runner: [2.4, 1.7], mother: [2, .6], bearer: [3, .7] };
 const CHILDREN = new Set(['kid', 'swinger']); // figures
 const OFF_GROUND = { climber: 1, swinger: .75 }; // metres up to which the feet of some are
-const wayOf = role => WALKS[role] || (role === 'swinger' ? [-SWING.out, SWING.pivot / SWING.size] : [0, .4]);
+const wayOf = role => WALKS[role] || (role === 'swinger' ? [0, SWING.pivot / SWING.size] : [0, .4]);
 
 /** The hands get where the work is, and no joint makes a leap */
 export function checkPoses() {
@@ -165,7 +165,7 @@ export function checkTools() {
   // the hands of the script are those of the shader
   for (const name of TASK_NAMES) {
     const role = Object.keys(ROLES).find(r => ROLES[r][0] === name);
-    const a = { ...person(role, flat, 0, 3), seed: 0, size: 1, cycle: 4 };
+    const a = { ...person(role, flat, 0, 3), seed: 0, size: 1, cycle: 4, stride: 1 };
     const palm = side => posed(a)({ p: [side * .175, .75, 0], n: [0, 1, 0], part: (side > 0 ? 5 : 6) + .5 }, 1, ...FARAWAY).p;
     const p = posesOf(name)[1];
     for (const [side, arm] of [[1, [p.pRaiseL, p.pOutL, p.pElbowL]], [-1, [p.pRaiseR, p.pOutR, p.pElbowR]]]) {

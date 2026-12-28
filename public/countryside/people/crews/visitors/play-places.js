@@ -35,7 +35,7 @@ const PLACES = {
   tower: () => structure('tower'),
   castle: () => structure('castle'),
   fort: () => structure('fort'),
-  swings: seed => seatsOf(seed).map(s => ({ role: 'swinger', u: s * .82, v: 0, turn: 0, top: 0, need: 0, side: s < 0 ? 1 : 2, more: { way: -SWING.out, speed: SWING.pivot / SWING.size } })),
+  swings: seed => seatsOf(seed).map(s => ({ role: 'swinger', u: s * .82, v: 0, turn: 0, top: 0, need: 0, side: s < 0 ? 1 : 2, more: { speed: SWING.pivot / SWING.size } })),
   seesaw,
   rider: () => [{ role: 'toddler', u: -.08, v: 0, turn: PI / 2, top: .64, need: SITS.ride }],
   dome: () => [{ role: 'topkid', u: 0, v: 0, turn: 0, top: 1.55, need: SITS.bench }],

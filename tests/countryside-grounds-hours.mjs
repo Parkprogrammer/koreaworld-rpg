@@ -2,7 +2,6 @@
 // sites from seven to five without Sundays. And what they wear and hold, by the shapes the crews take their heights from.
 import assert from 'node:assert/strict';
 import { on } from '../public/countryside/people/days.js';
-import { OUTFITS, TONES } from '../public/countryside/people/dress.js';
 import { shapeOf } from '../public/countryside/people/figures.js';
 import { bedWork, vineWork } from '../public/countryside/people/crews/visitors/gardens.js';
 import { placesOn } from '../public/countryside/people/crews/visitors/play-places.js';
@@ -73,7 +72,6 @@ assert(rule((c, s) => building(c, s, { steel: true }), WED, 10, windy) === '' &&
 
 // ---- dress ----
 assert(wearOn('kid', on(7, 1)) === 'kidSummer' && wearOn('man', on(1, 5)) === 'manWinter' && wearOn('woman', on(10, 1)) === 'woman');
-assert(OUTFITS * TONES < 1008 * .7, `${OUTFITS} outfits: others need room in that line too`);
 {
   const wardrobe = visitorWardrobe((hair, top, sleeve, legs, boot, hat, more) => ({ hair, top, sleeve, legs, boot, hat, ...more }));
   const skin = c => c[0] > c[1] + .12 && c[1] > c[2] + .06 && c[0] > .6;
@@ -96,7 +94,7 @@ for (const [role, need] of [['seatedMan', SITS.bench], ['slider', SITS.crouch], 
 }
 {
   // a child on a swing: seat and chains go with it about the beam, as far to both sides, and the chains keep their length
-  const a = person('swinger', { x: 0, y: 0, z: 0 }, 0, 9, { way: -SWING.out, speed: SWING.pivot / SWING.size });
+  const a = person('swinger', { x: 0, y: 0, z: 0 }, 0, 9, { speed: SWING.pivot / SWING.size });
   assert.equal(a.size, SWING.size);
   const f = posed(a);
   const chain = shapeOf('swinger', true).filter(c => floor(c.part) === 14 && c.colour === 9);

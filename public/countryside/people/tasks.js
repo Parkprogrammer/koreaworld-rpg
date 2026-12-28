@@ -38,7 +38,7 @@ export const ROLES = {
 
 /**
  * at: { x, y, z } and, for one who walks, { sx, sz } of the slope. seed: a whole number that stays the same for this person
- * way: half the length of the walk in metres, speed: metres a second. A way below 0 is a swing: -way radians to either side, speed the height of its pivot
+ * way: half the length of the walk in metres, speed: metres a second.
  * wear: another wardrobe than that of the role, for the season
  */
 export function person(role, at, yaw, seed, { way = 0, speed = .4, wear } = {}) {
