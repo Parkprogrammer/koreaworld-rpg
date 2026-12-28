@@ -65,5 +65,8 @@ export async function loadProvince(region,signal) {
   const url = new URL('./outings/'+region+'.json',import.meta.url);
   const res = await fetch(url,{signal});
   if (!res.ok) throw Error('Province unavailable');
-  return unpack(region,await res.json());
+  signal?.throwIfAborted();
+  const rows = await res.json();
+  signal?.throwIfAborted();
+  return unpack(region,rows);
 }

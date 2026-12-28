@@ -106,7 +106,7 @@ export async function connect(ctx) {
       const valid = id => id===revision && d.open;
       try {
         const {showOutings} = await import('./outings-ui.js');
-        if (valid(token)) showOutings({en,body,el,action,note,reset,home,pass,detail,valid});
+        if (valid(token)) showOutings({en,body,el,action,note,reset,home,pass,detail,valid,loads,scrollTop:()=>{d.scrollTop=0;}});
       } catch {
         if (!valid(token)) return;
         loading.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
