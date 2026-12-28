@@ -80,6 +80,19 @@ assert.deepEqual(splitChecks({ selected: pick('regional-beach-nights') }), ['tes
   assert.deepEqual(testsFor('build', checks).sort(), ['bake-temple-bell.mjs', 'temple-bell.mjs']);
   assert.deepEqual(testsFor('tests-1', checks), ['autopilot-drive.mjs']);
 }
+// The actual main.js selection also has build-only tests. They stay
+// on build and do not reduce the allowance for the movable tests.
+{
+  const fixed = pick('public-loading', 'public-module-minification', 'people-fallback');
+  const movable = Array.from({ length: 36 }, (_, i) => 'movable-' + i + '.mjs');
+  const selected = new Map([...fixed, ...movable.slice(0, 35).map(n => [n, 1])]);
+  assert.deepEqual(splitChecks({ selected }), []);
+  assert.deepEqual(testsFor('build', { selected }), [...selected.keys()]);
+  selected.set(movable[35], 1);
+  assert.deepEqual(splitChecks({ selected }), ['tests-1']);
+  assert.deepEqual(testsFor('build', { selected }), [...fixed.keys()]);
+  assert.deepEqual(testsFor('tests-1', { selected }).sort(), movable.sort());
+}
 // Every selected test runs in exactly one job, frame budgets stay on one runner, and only build has a dist.
 const everything = readdirSync('tests').filter(f => f.endsWith('.mjs') && !['asset-audit.mjs', 'perf-budget.mjs'].includes(f));
 for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'), main.selected, new Map(everything.map(n => [n, 1]))]) {
@@ -138,6 +151,11 @@ for (const file of ['public/nationsim/tiles/nsim_h8.bin', 'public/nationsim/tile
   'research/nationsim/roadgraph.py', 'research/nationsim/data/kosis_calib.json']) {
   // Isolate the dynamic rule from the separate literal-path scan.
   assert.ok(plan([file], ['nationsim-tiles.mjs'], () => '').selected.has('nationsim-tiles.mjs'), file);
+}
+for (const path of ['public/app-ext/kr-dongs.js', 'scripts/lib/power-plants-province.mjs',
+  'public/data/kr-dong-points.json', 'public/data/gov/korea-gov.json']) {
+  const { selected } = plan([path], undefined, () => '');
+  for (const test of ['regional-speed.mjs', 'power-plants.mjs']) assert.ok(selected.has(test), path + ' needs ' + test);
 }
 // A shared world file or a single source document can invalidate the baked result.
 for (const [file, checks] of [
@@ -220,6 +238,14 @@ assert.equal(plan(['tests/phone.mjs', 'src/main.js']).testsOnly, false);
 assert.equal(plan(['tests/perf-budget.mjs']).testsOnly, false);
 
 const names = files => [...plan(files).selected.keys()];
+for (const file of ['data/bus/official/routes.tsv.gz', 'scripts/bus/official.mjs', 'scripts/bus/daily-calendar.mjs']) {
+  const selected = names([file]);
+  assert.ok(selected.includes('bus-daily-calendar.mjs') && selected.includes('bus-daily-services.mjs'), file);
+}
+for (const file of ['data/bus/routes/jeolla/haenam.json', 'public/bus/chungcheong/t_6_7.json',
+  'public/data/regional-transit/kr-gyeongbuk-uiseong.json']) {
+  assert.ok(names([file]).includes('bus-daily-services.mjs'), file);
+}
 assert.ok(names(['src/chunk-worker.js']).includes('seoul-station.mjs'));
 assert.ok(names(['src/streamer.js']).includes('tree-distance.mjs'));
 for (const file of ['tree-distance', 'worker-tree-clearance', 'pc-compat', 'pc-world']) {
