@@ -78,7 +78,7 @@ const bytes = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 }
 { // Seoul does not load any of it
   const text = fs.readFileSync(new URL('../public/props-ext/sign-extras.js', import.meta.url), 'utf8');
-  assert.match(text, /if \(rfAsked \|\| inSeoul\(x, z\)\) return;/); assert.match(text, /rf\?\.dispose\(\)/);
+  assert.match(text, /rfAsked \|\| !P \|\| inSeoul\(P\.x, P\.z\)\) return;/); assert.match(text, /rf\?\.dispose\(\)/);
   assert.equal(text.match(/road-furniture\.js'\)/g).length, 1, 'one lazy import');
   assert.ok(!fs.readFileSync(new URL('../public/app-ext/street-files.js', import.meta.url), 'utf8').includes('road-furniture'), 'not among the first files');
   assert.ok(REACH >= 800, 'the reach of the farthest sign');
