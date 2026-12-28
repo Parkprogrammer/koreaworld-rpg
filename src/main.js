@@ -10,9 +10,11 @@ import {
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
 import { work as frameWork } from './frame-work.js';
 import { part, piece, fault, faults, throwFaults, steadyBody } from './steady.js';
-import { faceArrival, afterStartPaint, firstFrames, gpuLead, hideStandIn, startWhenReady } from './startup.js';
+import { chunkCoords, chunkKey } from './chunk-format.js';
+import { firstStreet, faceArrival, afterStartPaint, firstFrames, gpuLead, hideStandIn, startWhenReady } from './startup.js';
 import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
+import { createBuildingLookup, nearestStation } from './hud-proximity.js';
 import { regionTravel } from './region-travel.js';
 import { makeSuit, setThrust, lendJetLight, capsuleGeo } from './suit.js';
 import { HAN_BRIDGES } from './hanriver.js';
@@ -38,7 +40,8 @@ import './ui/exploration.css';
 import './ui/panels.css';
 import './ui/map.css';
 
-headStart();
+const filesModule = modelModule('app-ext/first-files.js')().catch(() => {});
+headStart(filesModule);
 const D = document, $ = id => D.getElementById(id), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const bar = $('bar').firstElementChild, ldEl = $('loading'), ldPct = $('ld-pct');
 // 로딩 화면: 막대 너비, 퍼센트 글자, 지도 해안선이 그려진 정도(--ld-p)를 함께 올린다.
@@ -104,7 +107,7 @@ sun.shadow.bias = -.00016; sun.shadow.normalBias = .105; scene.add(hemi, sun, su
 const bootT0 = performance.now();
 const step = async (m, v) => { $('lmsg').textContent = m; setP(v); await nextFrame(); };
 const R = {}, boot = {};
-let manifest, streamer, coll, map, zones, env, hanRiver, UI, spawn;
+let manifest, streamer, coll, map, zones, env, hanRiver, UI, spawn, firstPin;
 // 첫 반사광도 실제 시작 위치에서 계산한다. 이후 이동과 같은 벡터를 참조한다.
 const P = V3(), toLL = (x, z) => [manifest.origin.lat - z / manifest.origin.kz, manifest.origin.lon + x / manifest.origin.kx];
 
@@ -119,7 +122,10 @@ try {
     const setback = bs?.cont ? 0 : 3.2;
     return bs ? { x: (bs.lon - bO.lon) * bO.kx - Ms(bY) * setback - 18, z: (bO.lat - bs.lat) * bO.kz - Mc(bY) * setback - 6 } : manifest.places.find(p => p.name === UI.st[7]) || { x: 0, z: 0 };
   };
-  void Promise.resolve(window.__bootSpawnP).catch(() => null).then(bs => { const s = spawnAt(bs); firstFiles(manifest, { x: s.x + 18, z: s.z + 6 }); });
+  firstPin = firstStreet(manifest.origin, window.__spawnPick, window.__koopResume?.go,
+    (x, z) => manifest.chunks[chunkKey(...chunkCoords(x, z))]);
+  if (firstPin) firstFiles(manifest, firstPin);
+  else void Promise.resolve(window.__bootSpawnP).catch(() => null).then(bs => { const s = spawnAt(bs); firstFiles(manifest, { x: s.x + 18, z: s.z + 6 }); });
   // The shader pack contains the whole chunk, independent of Vite whitespace.
   if (UI.fogFragment) THREE.ShaderChunk.fog_fragment = UI.fogFragment;
   await step(UI.st[6], .35);
@@ -150,9 +156,10 @@ try {
   const bs = window.__bootSpawn = await window.__bootSpawnP?.catch(() => null);
   spawn = spawnAt(bs);
   await step(UI.st[2], .72);
-  P.set(spawn.x + 18, 0, spawn.z + 6);
+  if (firstPin && !firstPin.defer) P.set(firstPin.x, 0, firstPin.z);
+  else P.set(spawn.x + 18, 0, spawn.z + 6);
   // The sky bakes its reflection while the first tiles arrive, ahead of their shaders in the queue of the graphics card.
-  const tiles = streamer.ensureInitial(P.x, P.z, f => setP(.72 + f * .16));
+  const tiles = !firstPin?.defer && streamer.ensureInitial(P.x, P.z, f => setP(.72 + f * .16));
   env = createEnvironment({
     renderer, scene, camera, sky, sun, sunDir, hemi, streamer, overviewMaterial: terrainOverview?.mat,
     landmarks: { setTod: p => R.landmarks?.setTod?.(p), setCutaway: on => R.landmarks?.setCutaway?.(on) }, onToast: toast, here: () => toLL(P.x, P.z),
@@ -268,6 +275,7 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
   mergeSubwayStations, getRoofProgress, updateCamera, updateHud, fleet, traffic, avatar, weather, subway,
   quests, zones, landmarks, () => univOnline, ensureFleet, a => { streetProps = a; }, () => streetProps,
   assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, p => { photo = p; }, border,
+  () => !contextLost && !photo && !changingWorld, (dt, fdt) => piece('world', stepWorld, dt, fdt, 0),
 ])));
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => {
   const load = () => getLazy().then(L => L[k]());
@@ -405,8 +413,14 @@ const closeModals = all => {
   if (all) { R.racing?.handleKey('Escape'); fleet.garageOpen && fleet.toggleGarage(false); avatar.wardrobeOpen && avatar.toggleWardrobe(false); }
   else if (R.racing?.modalOpen) R.racing.toggleModal(false);
 };
+function cruiseAction() {
+  if (st.mode !== 'walk' || st.bike || traffic.riding || st.seat || anyOpen() || D.body.classList.contains('ui-modal')) return false;
+  const used=R.hw?.ride?.use(st, ensureQuests, toast);
+  if (used && trip.goal) trip.stop();
+  return used;
+}
 const kH = [
-  () => (R.npc?.open ? R.npc.closeDrawer() : R.interact?.use() || ensureNpc().then(n => n?.interactNearest())),
+  () => (R.npc?.open ? R.npc.closeDrawer() : cruiseAction() || R.interact?.use() || ensureNpc().then(n => n?.interactNearest())),
   () => { if (!coll.airport?.inside && R.cj?.nearCar && R.cj.f()) return; if (!exploration?.useNearby()) toggleCar(); } /* 차 빼앗기 안내가 떠 있으면 그것이 먼저 */, () => traffic.toggleBusRide(),
   e => st.mode === 'fly' && !e?.shiftKey && !fleet.garageOpen && R.cj ? R.cj.setFp(!R.cj.fp) : fleet.toggleGarage() /* 날 때 C 는 하강이라 시점은 V 차고는 Shift+V */,
   () => ensureRacing().then(r => r.toggleModal()), () => subway.toggleModal(), () => quests.toggle(),
@@ -531,6 +545,7 @@ function syncDock() {
 function setMode(m, launching = false) {
   if (m === st.mode) return;
   settling = standUp = false;
+  R.hw?.ride?.release(st);
   st.modeAt = performance.now(); // 성격 질문 카드(public/god/me.js)가 모드를 바꾼 뒤 20초 쉬고, 떠 있던 카드는 닫는다
   if (autoFly.on) stopAF();
   if (m !== 'walk') { fleet.stowParachute(true); traffic.toggleBusRide(true); }
@@ -574,9 +589,21 @@ async function teleport(x, z, prepared = false, options) {
   }
   const id = travelId;
   st.metro?.cancel();
+  R.hw?.ride?.release(st);
   trip.stop();
   if (autoFly.on) stopAF();
   st.flyVel.set(0, 0, 0);
+  if (st.mode !== 'fly' && !inCore(x, z)) {
+    if (prepared !== true && !streamer.groundReady(x, z)) {
+      await streamer.ensureArrivalGround(x, z).catch(e => console.warn('[arrival ground]', e));
+      if (id !== travelId) return false;
+    }
+    const floor = scene.userData.prepareCoast?.(x, z, () => id === travelId);
+    if (floor) {
+      await floor;
+      if (id !== travelId) return false;
+    }
+  }
   // A walking surface may stream in after snapY. Keep the exact requested
   // point on this trip so a late deck can tell an arrival from a swimmer.
   st.tpFrom = [P.x, P.z, performance.now(), options?.search ? 'search' : options?.spawn ? 'spawn' : 'travel', x, z];
@@ -850,6 +877,7 @@ function updateCamera(dt) {
   st.airView?.apply(camera,tgt,dt);
   const feel = st.mode === 'fly' && !suitCine.on && flightFx?.feel;
   if (feel) feel.view(camera, tgt, st, dt, coll);
+  if (R.hw?.ride?.area) R.hw.ride.view(st,camera,tgt);
   camera.lookAt(tgt);
   if (feel) feel.lean(camera, st, dt);
   if (drv) fleet.view.apply(camera);
@@ -870,7 +898,7 @@ const mergeSubwayStations = list => {
     stSeen.add(n); stations.push(p); map.addStation(p); labels.addPlace(p);
   }
 };
-const namedB = manifest.namedBuildings || [];
+const buildingNameAt = createBuildingLookup(manifest.namedBuildings || []);
 
 // Replacing text children on every frame invalidates ancestor :has() selectors.
 // Keep the existing text node. The translator observes characterData as well.
@@ -889,8 +917,7 @@ function updateHud(dt) {
   // 버스 승하차와 차고에서 항공기로 교체할 때는 모드가 바뀌지 않는다.
   syncDock();
   const { x, z } = P, [lat, lon] = toLL(x, z), gu = detectSeoulDistrictStrict(lat, lon)?.name || null;
-  let ns = null, nd = Infinity;
-  for (const p of stations) { const d = Mh(p.x - x, p.z - z); if (d < nd) { nd = d; ns = p; } }
+  let { station: ns, distance: nd } = nearestStation(stations, x, z);
   if (gu) {
     let best = null, bd = Infinity, bG = null, bdG = Infinity;
     for (const p of dong) { const d = Mh(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } if (p.gu === gu && d < bdG) { bdG = d; bG = p; } }
@@ -908,7 +935,7 @@ function updateHud(dt) {
     if (krR?.nearPlace && krR.nearDistM < nd) { ns = { name: krR.nearPlace.name.split(',')[0].trim().replace(/역$/, ''), regional: krR.nearPlace.kind !== 's' }; nd = krR.nearDistM; }
     const ch = R.city?.hint(); if (ch && ch.d < nd) { ns = { name: ch.name, regional: 1 }; nd = ch.d; } // 지방 도시 미발견 지점(public/journey)
   }
-  const nearName = namedB.find(b => Ma(b[0] - x) < 28 && Ma(b[1] - z) < 28)?.[3] || '', i18 = window.__i18n, bn = nearName && (i18?.on ? i18.en(nearName) : nearName); // 건물 이름: 택시 목록과 같은 규칙 (읽기 어려운 이름은 한국어 그대로)
+  const nearName = buildingNameAt(x, z), i18 = window.__i18n, bn = nearName && (i18?.on ? i18.en(nearName) : nearName); // 건물 이름: 택시 목록과 같은 규칙 (읽기 어려운 이름은 한국어 그대로)
   let shel = '';
   if (st.mode === 'walk' && st.onGround && P.y < heightAt(x, z) + .5 && coll.push(shelV.copy(P), 1.2, P.y + .5)?.b?.pil) {
     const wm = weather.mode; shel = wm === 'rain' ? T[22] : wm === 'snow' ? T[23] : env.tod === 'night' ? '' : T[24];
@@ -945,14 +972,15 @@ await streamer.ensurePbrTextures();
 const cA = zones.sharedAssets?.(), M = streamer.mats;
 zeroHitch.prewarmShaders([M.wall, M.glass, M.shop, M.road, M.tree0, M.tree1, M.trunk, streamer.hlod?.mat, cA?.bldgMat],
   [...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap]);
-streamer.update(P, null, true, camera); zones.update(P); updateHud(1);
+if (!firstPin?.defer) { streamer.update(P, null, true, camera); zones.update(P); }
+updateHud(1);
 
 setP(1);
 $(HP[18]).textContent = fmt(UI.st[5], { b: manifest.stats.buildings.toLocaleString(), c: manifest.stats.chunkCount, k: Mr((manifest.stats?.initialBootBytes || manifest.stats?.initial3x3Bytes || 0) / 1024), m: Mr(performance.now() - bootT0) });
 const stBtn = $(HP[17]); stBtn.style.display = 'block'; ldEl?.classList.add('ld-ready');
 streamer.sharpenGround(renderer);
 // 첫 1분의 파일을 눈에 띄는 순서로 받는다 (번들 밖). later: 앞 파일이 다 오거나 max ms가 지나면 시작한다
-const minuteFiles = modelModule('app-ext/first-files.js')().then(m => (void m.start(), m)).catch(() => {});
+const minuteFiles = filesModule.then(m => { void m?.start(); return m; });
 const later = (step, max, f) => () => minuteFiles.then(m => m?.when(step, max)).then(f);
 $('ld-scene').textContent = '준비 완료';
 // The shaders of the last visit are built from here on, not only after the press (public/lib/shader-shelf.js). ?shelf=0 turns it off.
@@ -964,7 +992,7 @@ let pressStart, playBegins;
 // Until the press: what the chosen citizen's first picture waits for. Data savers keep the old order.
 setTimeout(() => {
   const bs = window.__bootSpawn;
-  if (!bs?.u || stBtn.disabled || navigator.connection?.saveData) return;
+  if (window.__spawnPick || !bs?.u || stBtn.disabled || navigator.connection?.saveData) return;
   frameWork.cover(8); // the cards on the start screen keep scrolling
   import(/* @vite-ignore */ new URL('npc/npc-spawn.js', D.baseURI).href)
     .then(m => m.ahead(window.__game, bs, { avatar: ensureAvatar, places: [ensureZones, ensureLandmarks] }, () => stBtn.disabled)).catch(() => {});
@@ -990,12 +1018,22 @@ function enterCity(pk, bs, named, loading) {
     if (pk && Number.isFinite(pk.lat) && Number.isFinite(pk.lon)) {
       const [x, z] = toXZ(pk.lat, pk.lon);
       const moved = safeTeleport(x, z, pk.label, pk.lat, pk.lon, { spawn:true });
-      await Promise.all([moved, named?.ready]);
+      const [ok] = await Promise.all([moved, named?.ready]);
+      if (ok === false && firstPin?.defer) await streamer.ensureInitial(P.x, P.z);
       const view = streamer.korea?.north?.view(pk.label, x, z);
       if (view && Mh(view[0]-x,view[1]-z)<2) {
         st.camYaw = view[2]; st.yaw = st.camYaw + PI; st.camPitch = view[3];
       }
-    } else if (bs) {
+    } else {
+      // The player may have cleared the map pin while the start screen
+      // was up. Restore the ordinary starting street before binding a
+      // citizen, including when the identity lookup comes up empty.
+      if (firstPin) {
+        const x = spawn.x + 18, z = spawn.z + 6;
+        await streamer.ensureInitial(x, z);
+        await teleport(x, z, true, { spawn:true });
+      }
+      if (!bs) return;
       // run() requests the same manager and can prepare controls while its models load.
       const m = await import(/* @vite-ignore */ new URL('npc/npc-spawn.js', D.baseURI).href);
       await m.run(window.__game, bs, toast, ready);
@@ -1028,7 +1066,7 @@ function enterCity(pk, bs, named, loading) {
       meter.to(.5, .97);
       unseen = true;
       const crowd = () => (R.npc?.nearAv?.levels?.pending ?? (R.npc?.nearAv ? 9 : 0)) < 5; // bodies and clothes of the people in sight. Walkers keep one or two on their way
-      await arrive.settle(G, { props: stage, ms: 60000, stall: 15000, rest: 600, on: f => meter.to(.5 + f * .47),
+      await arrive.settle(G, { props: stage, ms: 60000, stall: 15000, rest: 600, repaint: requestPicture, on: f => meter.to(.5 + f * .47),
         need: [() => laid, () => avatar.standing, () => R.traffic, () => R.npc || qP.get('npc') === '0', crowd] });
       unseen = false;
       meter.full();
@@ -1128,7 +1166,20 @@ function stepWorld(dt, fdt, live) {
     return;
   }
   trip.step(dt);
+  // Sync the vessel before walking, avatar transforms and the first-person camera.
+  R.hw?.update(dt,P,env.tod);
+  const ride=R.hw?.ride;
+  if (ride) {
+    if (ride.area && (st.mode!=='walk'||traffic.riding||st.bike)) ride.release(st);
+    ride.hud(st.mode==='walk' && !traffic.riding && !st.bike && !anyOpen() ? ride.status(P) : '', cruiseAction);
+  }
   if (traffic.wanted?.held && st.mode === 'walk' && !st.seat && st.onGround) velVec.set(0, 0, 0);
+  else if (ride?.area) {
+    const [fwd,side,run]=axes(keys);
+    ride.walk(st,dt,fwd,side,run,velVec);
+    person.position.copy(P);
+    person.rotation.set(0,st.yaw,0);
+  }
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) piece('walk', updateWalk, dt, palaceGuide?.forward(dt)); else if (st.mode === 'fly') piece('fly', updateFly, dt);
   part('fleet', fleet, dt, keys, velVec); part('racing', R.racing, dt, env.tod); part('traffic', traffic, dt, P, C.pos, R.npc); if (st.seat?.late) piece('seat', st.seat.late, dt);
   if (border.needed(P.x,P.z,true)) {
@@ -1154,7 +1205,7 @@ function stepWorld(dt, fdt, live) {
   piece('camera', updateCamera, dt); st.window?.(1); flightFx?.shakeCam(camera); part('streamer', streamer, P, st.seat?.vel || velVec, false, camera); part('zones', zones, P); part('landmarks', landmarks, P, camera, clock.elapsedTime);
   if (live) part('river', hanRiver, clock.elapsedTime, su.sunPosition.value, env.tod, isLow(), weather, env.sunShade);
   part('streetlights', R.streetlights, dt, P, env.tod); part('busStops', R.busStops, dt, P, env.tod); part('rooftops', R.rooftops, dt, P, env.tod);
-  part('mountainDecks', R.mountainDecks, dt, P, env.tod); part('tunnels', R.tunnels, dt, P, env.tod); part('highways', R.hw, dt, P, env.tod);
+  part('mountainDecks', R.mountainDecks, dt, P, env.tod); part('tunnels', R.tunnels, dt, P, env.tod);
   part('subway', subway, dt, P, env.tod); part('weather', weather, dt, P, env.tod); part('interact', R.interact, dt, P, env.tod); part('carjack', R.cj, dt, P, env.tod); st.window?.();
   env.setOvercast(Mx(weather.wet || 0, (weather.snow || 0) * .95, weather.cloudO || 0), false, weather.dust || 0, weather.dustY, weather.air);
   { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; flashI = hemi.intensity = flashB * (1 + 3 * f); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)
@@ -1178,6 +1229,7 @@ const frameDue = frameLimit();
 let worldFrames = 0, contextLost = false, unseen = false; // unseen: the loading screen hides the city, so the time goes into building it
 function resumeFrames(n) {
   clock._t = performance.now();
+  clock.between = 0;
   frameDue(0, 0);
   frames = fpsT = 0;
   warmFrames.rearm(n);
@@ -1196,7 +1248,9 @@ let plain = false;
 let streetAO, createAO, loadingAO;
 function drawScene() {
   if (st.metro) return st.metro.draw();
-  zeroHitch.renderFrame();
+  const hidePassenger = R.hw?.ride?.area && person.visible && !photo;
+  if (hidePassenger) person.visible = false;
+  try { zeroHitch.renderFrame(); } finally { if (hidePassenger) person.visible = true; }
 }
 // Window reflections are captured around the character on foot or in the suit, so turning the orbit camera does not move their centre. Vehicles and fixed photo views keep the camera.
 const lightAnchor = v => { if (photo || st.mode === 'drive') return false; v.copy(st.pos).y += 1.6; return true; };
@@ -1229,36 +1283,45 @@ function drawWorld() {
 let pacer = null;
 if (qP.get('pace') === '1') import(/* @vite-ignore */ new URL('lib/frame-pacer.js', D.baseURI).href).then(m => { pacer = G.pacer = m.framePacer({ phone: isCL }); }, () => {});
 let hidAt = 0, hidN = 0, hidMs = 0; // the last picture behind the loading screen: when, which frame, what it cost
-let drawnW = 0, drawnH = 0; // a new canvas size empties it: the next frame must draw, or a blank one flashes by
+let drawnW = 0, drawnH = 0, draws = 0; // a new canvas size empties it: the next frame must draw, or a blank one flashes by
+let requested = false;
+function requestPicture() { requested = true; }
 function resumeLoop() { loop(performance.now()); }
 function loop(now) {
   const { width, height } = renderer.domElement, blank = width !== drawnW || height !== drawnH;
-  const paced = !blank && !D.hidden && !contextLost && (!st.fpsCap || st.fpsCap >= 60) && !pacer && !window.__loopHook && worldFrames >= 12;
+  const paced = !blank && !D.hidden && !contextLost && (!st.fpsCap || st.fpsCap >= 60) && !pacer && !window.__loopHook && draws >= 12;
   if (paced && lead.later(resumeLoop)) return;
   requestAnimationFrame(loop);
   if (!paced) lead.reset(contextLost);
   if (D.hidden || contextLost) return;
-  if (!warmFrames.ready() && !(blank && drawnW)) return;
+  // Under the loading screen the managers can keep working while the
+  // last picture is with the GPU. Never stack another picture on it.
+  const ready = warmFrames.ready() || blank && drawnW > 0;
+  if (!ready && !unseen) return;
   if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now) && !blank) return; }
   else if (!frameDue(now, blank ? 0 : st.fpsCap)) return;
   const t0 = performance.now();
-  const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
+  const raw = clock.getDelta(), slice = clock.frame?.(raw) ?? raw;
+  const dt = Mn(slice, .05), fdt = Mn(slice, 1), frameTime = Mn(clock.span ?? raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
-  lead.beforeDraw();
-  zeroHitch.beginFrame();
+  if (ready) { lead.beforeDraw(); zeroHitch.beginFrame(); }
   piece('world', stepWorld, dt, fdt, 1); keepBody(); piece('hud', updateHud, dt); piece('minimap', stepMini);
   // Behind the loading screen a picture only shows what is still missing. It gets a quarter of the time on a slow graphics card, but one a second while tiles wait to go up with it.
-  if (worldFrames === hidN + 1) hidMs = t0 - hidAt;
-  const show = !unseen || ldEl.style.display === 'none' || worldFrames > hidN + 2 && t0 - hidAt > Mn(hidMs * 4, streamer.pendingUploads ? 1200 : 4000);
-  if (show) hidAt = t0, hidN = worldFrames;
+  if (ready && !hidMs) hidMs = t0 - hidAt;
+  const show = ready && (blank || requested || !unseen || ldEl.style.display === 'none' || worldFrames > hidN + 2 && t0 - hidAt > Mn(Mx(750, hidMs * 4), streamer.pendingUploads ? 1200 : 4000));
+  if (show) hidAt = t0, hidN = worldFrames, hidMs = 0, requested = false;
   if (show) try { drawWorld(); } catch (e) { fault('picture', e); plainPicture(); }
   if (G.phonePreview) piece('phone', G.phonePreview, renderer.domElement);
   if (exploration) piece('exploration', stepExploration, dt);
-  if (paced) lead.submitted();
-  worldFrames++; drawnW = width; drawnH = height; warmFrames.submitted(); env.recordFrame(fdt);
+  // Only pictures consume the startup fences or fill the GPU queue.
+  if (show) {
+    if (paced) lead.submitted();
+    warmFrames.submitted(); drawnW = width; drawnH = height; draws++;
+  }
+  worldFrames++; env.recordFrame(frameTime);
   const work = performance.now() - t0; pacer?.judge(work); G.workMs = (G.workMs || work) * .9 + work * .1; G.workLast = work; // main-thread ms per frame (public/lib/frame-guard.js)
-  frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
+  frames++; if ((fpsT += frameTime) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
   frameWork.pump(work);
 }
 

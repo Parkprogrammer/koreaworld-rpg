@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { encode, decode, validate, merge, applyInPlace, MAX_ENTRIES, MAX_STR } from '../public/journey/save-code.js';
+import { encode, decode, validate, merge, applyInPlace, importDraft, MAX_ENTRIES, MAX_STR } from '../public/journey/save-code.js';
+import { CITY_DATA } from '../public/journey/city-data.js';
+import { RAIL_DATA } from '../public/journey/rail-data.js';
 import { createSkips } from '../public/journey/skip-core.js';
 import { createFishing } from '../public/journey/fish-core.js';
 import { createClams } from '../public/journey/clam-core.js';
@@ -21,6 +23,42 @@ for (const compress of [false, true]) {
 assert.deepEqual(merge(source, source), source, 'imports do not add the same progress twice');
 assert.deepEqual(merge({}, source), source);
 assert.deepEqual(merge(source, {}), source);
+
+// A traveller switches devices after visiting many districts. Preparing
+// the atomic storage write should not serialize superseded live maps.
+{
+  const stamps = ids => Object.fromEntries(ids.map((id, i) => [id, now + i]));
+  const local = {
+    ...journeyActivities(now),
+    cities: stamps(CITY_DATA.cities.map(c => c.id)),
+    spots: stamps(CITY_DATA.cities.flatMap(c => c.spots.map(([name]) => c.id + '/' + name))),
+    rail: stamps(RAIL_DATA.stations.map(([name]) => name)),
+    shelf: { local: { at: now } },
+    future: { local: [1, 2] },
+  };
+  const original = structuredClone(local);
+  const incoming = (await decode(await encode({
+    cities: { 부산: now - 1 }, spots: {}, rail: { 진영: now - 1 },
+  }))).data;
+  for (const snapshot of [incoming, merge(local, incoming)]) {
+    const expected = applyInPlace(structuredClone(original), structuredClone(snapshot));
+    let copies = 0;
+    for (const key of ['cities', 'spots', 'rail']) {
+      Object.defineProperty(local[key], 'toJSON', {
+        configurable: true,
+        value() { copies++; return this; },
+      });
+    }
+    const draft = importDraft(local, snapshot);
+    assert.equal(copies, 0);
+    assert.deepEqual(draft, expected);
+    draft.cities.부산 = 0;
+    draft.shelf.local.at = 0;
+    draft.future.local.push(3);
+    draft.skips.throws++;
+    assert.deepEqual(local, original, 'a failed commit must leave the current game untouched');
+  }
+}
 
 // Playing a round after a restore needs the very same objects captured by
 // the cores at construction. The next export must include the new results.
@@ -151,3 +189,112 @@ for (const sample of invalid) {
   assert.throws(() => merge(source, sample), { code: 'schema' });
 }
 console.log('[PASS] SWJ1 activity records, playing after import, overlapping histories, bounded objects and invalid fields');
+
+// Exercise the exact checkpoint, plan, bookmark and stamp shapes written by the regional pass.
+{
+  const { readFileSync } = await import('node:fs');
+  const { routes: ferries } = await import('../public/journey/regional-pass/ferry.js');
+  const { unpack } = await import('../public/journey/regional-pass/outings-data.js');
+  const { createPass } = await import('../public/journey/regional-pass/progress.js');
+  const { bookmarks } = await import('../public/journey/regional-pass/planner.js');
+  const { planStore } = await import('../public/journey/regional-pass/circuit.js');
+  const pack = new URL('../public/journey/regional-pass/outings/gw.json', import.meta.url);
+  const { routes: outings } = unpack('gw', JSON.parse(readFileSync(pack, 'utf8')));
+  const [a, b, c] = ferries, [walk] = outings;
+  const context = saved => ({
+    saved, save() {}, map: () => null, english: () => false,
+    toXZ: (lat, lon) => [(lon - 126.978) * 88237.38, (37.5665 - lat) * 110950],
+  });
+  const saved = {}, ctx = context(saved), pass = createPass(ctx);
+  const visit = (game, stop) => assert.equal(game.step(...ctx.toXZ(stop[2], stop[3])), true);
+  for (const [category, route] of [['ferry', a], ['outings', walk]]) {
+    assert(pass.start(category, route));
+    for (const stop of route.stops) visit(pass, stop);
+  }
+  const book = bookmarks(ctx);
+  assert(book.toggle(walk.id));
+  assert(book.toggle(b.id));
+  planStore(ctx).replace('ferry', [c.id, b.id]);
+  assert(pass.start('ferry', c));
+  visit(pass, c.stops[0]);
+  const trip = { category: 'ferry', id: c.id, index: 1 };
+  assert.deepEqual(saved, {
+    passStamps: [a.id], passOutings: [walk.id], passFavorites: [walk.id, b.id],
+    passPlan: { category: 'ferry', ids: [c.id, b.id] }, passTrip: trip,
+  });
+  for (const compress of [true, false]) {
+    const code = await encode(saved, { compress });
+    assert.match(code, /^SWJ1[jz]\./);
+    const { data, dropped } = await decode(code);
+    assert.deepEqual(dropped, []);
+    assert.deepEqual(data, saved);
+    const restored = {};
+    applyInPlace(restored, merge({}, data));
+    const live = context(restored), resumed = createPass(live), plan = planStore(live);
+    assert.deepEqual([...bookmarks(live).favorites], [walk.id, b.id]);
+    assert.deepEqual([...resumed.done], [a.id, walk.id]);
+    assert.deepEqual(plan.ids, [c.id, b.id]);
+    assert(resumed.start(restored.passTrip.category, c, restored.passTrip.index, true));
+    for (const stop of c.stops.slice(1)) visit(resumed, stop);
+    plan.finish('ferry', c.id);
+    assert.deepEqual(restored.passStamps, [a.id, c.id]);
+    assert.deepEqual(restored.passOutings, [walk.id]);
+    assert.deepEqual(plan.ids, [b.id]);
+    assert(!Object.hasOwn(restored, 'passTrip'));
+  }
+  const later = { ...trip, index: 2 };
+  for (const [local, incoming] of [[trip, later], [later, trip]]) {
+    assert.deepEqual(merge({ passTrip: local }, { passTrip: incoming }).passTrip, later);
+  }
+  for (const other of [{ ...later, id: b.id }, { ...later, category: 'bus' }]) {
+    assert.deepEqual(merge(saved, { passTrip: other }).passTrip, trip);
+  }
+  const remote = { passPlan: { category: 'ferry', ids: [b.id, a.id] } };
+  assert.deepEqual(merge(saved, remote).passPlan, saved.passPlan);
+  assert.deepEqual(merge(remote, saved).passPlan, remote.passPlan);
+  assert.deepEqual(merge(saved, saved), saved);
+
+  const limits = { passStamps: 500, passOutings: 500, passMail: 1000, passFavorites: 100 };
+  const full = {}, incoming = {}, expected = {};
+  const bad = [];
+  for (const [key, limit] of Object.entries(limits)) {
+    const ids = Array.from({ length: limit + 1 }, (_, i) => 'gw-route-' + i);
+    full[key] = ids.slice(0, limit - 1);
+    incoming[key] = [ids[1], ids[0], ids[limit], ids[limit - 1]];
+    expected[key] = [...full[key], ids[limit]];
+    for (const value of [ids, [ids[0], ids[0]], [''], [12], ['a'.repeat(97)], ['../route'], null]) {
+      bad.push({ [key]: value });
+    }
+  }
+  assert.deepEqual(merge(full, incoming), expected);
+  assert.deepEqual(merge(expected, incoming), expected);
+  assert.deepEqual((await decode(await encode(expected))).data, expected);
+  const { routes: buses } = await import('../public/journey/regional-pass/bus.js');
+  const five = buses.slice(0, 5).map(route => route.id);
+  for (const ids of [[buses[0].id], five]) {
+    const input = { passPlan: { category: 'bus', ids } };
+    assert.deepEqual(validate(input).data, input);
+  }
+  const outingTrip = { passTrip: { category: 'outings', id: walk.id, index: 0 } };
+  assert.deepEqual((await decode(await encode(outingTrip))).data, outingTrip);
+  bad.push({ passPlan: { category: 'outings', ids: [walk.id] } });
+  for (const index of [-1, 1.5, '1', Number.MAX_SAFE_INTEGER + 1]) {
+    bad.push({ passTrip: { ...trip, index } });
+  }
+  for (const ids of [[], [...five, buses[5].id], [a.id, a.id], [null], ['a/b'], 'route']) {
+    bad.push({ passPlan: { category: 'ferry', ids } });
+  }
+  bad.push(
+    { passTrip: { ...trip, id: '<bad>' } },
+    { passTrip: { ...trip, category: 'unknown' } },
+    { passTrip: { ...trip, x: 1 } },
+    { passPlan: { category: 'unknown', ids: [a.id] } },
+    { passPlan: { ...saved.passPlan, stops: a.stops } },
+  );
+  for (const sample of bad) {
+    assert.throws(() => validate(sample), { code: 'schema' }, JSON.stringify(sample));
+    await assert.rejects(encode(sample), { code: 'schema' });
+    assert.throws(() => merge(saved, sample), { code: 'schema' });
+  }
+  console.log('[PASS] SWJ1 regional pass, independent stamp limits, plan order and restored ferry checkpoint');
+}

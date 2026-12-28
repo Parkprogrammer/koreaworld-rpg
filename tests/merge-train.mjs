@@ -1,6 +1,7 @@
 // Merge train: who may board, how a failing group is narrowed down, and that joined commits keep every PR.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import childProcess, { execFileSync } from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -297,6 +298,29 @@ try {
   assert.equal(git('rev-parse', t.tip + '~2'), base, 'main only moves forward');
   assert.deepEqual([within(p1.head.sha, t.tip), within(p3.head.sha, t.tip)], [true, false], 'a landed PR does not ride again');
   assert.match(git('log', '-1', '--format=%s', t.tip), /^Merge pull request #2 from o\/b2$/);
+  // A PR that git cannot join in the partial clone (two merge bases) stays behind alone. Any other failure still stops the train.
+  // A shell script named git on PATH does not intercept git.exe on Windows.
+  // Fail only the specified merge-tree call. All other git commands run normally.
+  const execute = childProcess.execFileSync;
+  function withFailure(stderr) {
+    try {
+      childProcess.execFileSync = (command, args, options) => {
+        if (command === 'git' && args.includes('merge-tree') && args.at(-1) === p1.head.sha) {
+          throw Object.assign(new Error(stderr), { status: 128, stderr });
+        }
+        return execute(command, args, options);
+      };
+      syncBuiltinESMExports();
+      return assemble(base, [p1, p2]);
+    } finally {
+      childProcess.execFileSync = execute;
+      syncBuiltinESMExports();
+    }
+  }
+  const rest = withFailure('fatal: remote error: upload-pack: not our ref 88f729cc');
+  assert.deepEqual([rest.aboard, rest.alone].map(l => l.map(p => p.number)), [[2], [1]]);
+  assert.throws(() => withFailure('fatal: unable to access GitHub'), /unable to access/);
+  assert.equal(execFileSync, execute);
 
   // A younger PR waits for an older one that it would send back, but not when it is urgent, joins beside it, or the older one stands still.
   assert.deepEqual([clashes(base, p1, p3), clashes(base, p1, p2), clashes(base, p4, p1), clashes(base, p1, p3)], [true, false, false, true]);
@@ -342,6 +366,25 @@ try {
   const keyed = assemble(glsl, [s1, s2, s3, s4, s5, s6]);
   assert.deepEqual([keyed.aboard, keyed.later, keyed.alone].map(l => l.map(p => p.number)), [[20, 21, 24], [22, 23, 25], []]);
   assert.equal(git('show', keyed.tip + ':s.js'), shader('top one', 9, 'foot two').trim(), 'both changes, the name of the first aboard');
+  // Two distant insertions both increment the header by one. Git accepts that line once.
+  const registry = 'data/asset-watermark-registry.json';
+  const models = names => ({ [registry]: JSON.stringify({
+    totalAssets: names.length, layer2Assets: names.length, unitArchAssets: 0,
+    assets: [...names].map(path => ({ path, mode: 'layer1+layer2' })),
+  }, null, 2) + '\n' });
+  git('checkout', '-q', '--detach', old); mkdirSync('data', { recursive: true });
+  const origin = commit(models('bdfhjlnp'));
+  const left = commit(models('bdefhjlnp'));
+  git('checkout', '-q', '--detach', origin);
+  const right = commit(models('bdfhjlnop'));
+  const raw = git('merge-tree', '--write-tree', left, right);
+  assert.equal(JSON.parse(git('show', raw + ':' + registry)).totalAssets, 9);
+  const both = assemble(left, [{ number: 32, head: { sha: right, label: 'o:models' }, title: 'new' }]);
+  const want = models('bdefhjlnop')[registry].trim();
+  assert.equal(git('show', both.tip + ':' + registry), want);
+  execFileSync(process.execPath, [join(start, 'scripts/merge-main.mjs'), left]);
+  assert.equal(git('show', 'HEAD:' + registry), want);
+
   // The same new text from two PRs, on two lines git joins without a conflict, stays once. With another English text the second PR waits.
   assert.deepEqual(sayOnce('{\n "a": "1",\n "b": "2",\n "a": "1"\n}\n'), { text: '{\n "a": "1",\n "b": "2"\n}\n', clash: undefined });
   assert.equal(sayOnce('{\n "a": "1",\n "a": "2"\n}\n').clash, 'a');
@@ -394,7 +437,9 @@ assert.match(tooCostly(null, page), /no `Cost:` line/);
 for (const ok of ['Cost: none', 'Text\r\n\r\n**Cost:** none, shader constants only\r\n', '- Cost: +1 draw, +5k triangles, +0.05 ms, +1 MB', 'Cost: -3 draws, -0.4 ms', 'Cost: +5 draws, -6 draws (PR 749)', '비용: 없음']) assert.equal(tooCostly(ok, page), null, ok);
 assert.match(tooCostly('Cost: +12 draws, +0.1 ms', page), /adds 12 draws\./);
 assert.match(tooCostly('Cost: +9 draws, -4 draws', page), /adds 5 draws\./);
-assert.match(tooCostly('Cost: +1.2M triangles', page), /1200000 triangles/);
+assert.equal(tooCostly('Cost: +1.2M triangles', page), null);
+assert.match(tooCostly('Cost: +2M triangles, +3 draws', page), /adds 3 draws/);
+assert.match(tooCostly('Cost: -2M triangles, +0.2 ms, +3 MB', page), /adds 0.2 ms, 3 MB/);
 assert.match(tooCostly(readFileSync('.github/PULL_REQUEST_TEMPLATE.md', 'utf8'), page), /no `Cost:` line/, 'an unfilled template states nothing');
 assert.match(tooCostly('Cost: not measured', page), /neither/);
 // PR 915 cited the spread across quality tiers in PR 785 after stating its actual credit.
@@ -408,10 +453,10 @@ for (const line of [
   'Cost: -32 draws (PR 785, 16 to 64 MB)', 'Cost: 16 to 64 MB (PR 785)'
 ]) assert.match(tooCostly(line, page), /adds 64 MB/, line);
 assert.match(tooCostly('Cost: 8-16 draws', page), /adds 16 draws/);
-assert.match(tooCostly('Cost: 19-21k triangles', page), /adds 21000 triangles/);
+assert.equal(tooCostly('Cost: 19-21k triangles', page), null);
 assert.equal(tooCostly('Cost: 0.05-0.1 ms, 1-2 draws, 1-2 MB', page), null);
 for (const bound of ['20-21K', '20k-21k', '19.5k to 21k', '21,000-12,000']) {
-  assert.match(tooCostly('Cost: ' + bound + ' triangles', page), /adds 21000 triangles/, bound);
+  assert.match(tooCostly('Cost: ' + bound + ' triangles, +3 MB', page), /adds 3 MB/, bound);
 }
 assert.match(tooCostly('Cost: .05-.15 ms', page), /adds 0\.15 ms/);
 assert.match(tooCostly('Cost: -' + '9'.repeat(350) + ' MB', page), /finite/);
@@ -445,6 +490,12 @@ assert.doesNotMatch(checks, /secrets\./);
 // A PR and a train must pass the same jobs, or a check could be lost on the way to main.
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
 assert.match(ci, /^run-name: \$\{\{ .+ && 'Quick' \|\| 'Full' \}\}, /m);
+// A label-only run must neither cancel the real run nor publish a skipped verify.
+const trigger = "github.event.action != 'labeled' || github.event.label.name == 'full check' || " +
+  "(github.event.label.name == 'ready to merge' && startsWith(github.head_ref, 'claude/') && !contains(github.event.pull_request.labels.*.name, 'full check'))";
+assert.ok(ci.includes("group: ci-${{ github.ref }}${{ !(" + trigger + ") && github.run_id || '' }}"));
+assert.ok(ci.includes('if: ${{ ' + trigger + ' }}'));
+assert.ok(ci.includes("name: ${{ needs.plan.result == 'skipped' && 'label only' ||"));
 const quickRule = /github\.event_name == 'pull_request' && startsWith\(github\.head_ref, 'claude\/'\)(?: && !contains\(github\.event\.pull_request\.labels\.\*\.name, '[\w ]+'\))+/g;
 assert.equal(new Set(ci.match(quickRule)).size, 1, 'the name and the plan of a run must agree');
 assert.equal(ci.match(quickRule).length, 2);

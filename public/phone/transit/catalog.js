@@ -1,15 +1,16 @@
 import { validShelter } from '../../app-ext/regional-transit/planner-walk.js';
+import { expandShortTurns } from './short-turns.js';
 import { LOCAL_RADIUS } from './nearby.js';
 
 // The nationwide manifest is small. Keep only one selected service area in memory.
 export function catalog(regions, origin, position) {
   const lat = origin.lat - position.z / origin.kz;
   const lon = origin.lon + position.x / origin.kx;
-  return regions.map(region => {
+  return regions.map((region, slot) => {
     const [w, s, e, n] = region.bbox;
     const dx = Math.max(0, w - lon, lon - e) * origin.kx;
     const dz = Math.max(0, s - lat, lat - n) * origin.kz;
-    return { ...region, distance: Math.hypot(dx, dz) };
+    return { ...region, slot, distance: Math.hypot(dx, dz) };
   }).sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name, 'ko'));
 }
 
@@ -29,6 +30,10 @@ export function preparePack(pack, id, project) {
   for (const r of pack.routes) {
     if (r.stops.length < 2 || r.stops.some(i => !Number.isInteger(i) || !stops[i])) throw Error('Invalid sequence');
   }
+  if (pack.shortTurns) {
+    const { shortTurns, ...area } = pack;
+    return { ...area, stops, routes: expandShortTurns(pack) };
+  }
   const county = id.startsWith('osm-') && countyAreas.has(pack.name);
   const routes = county ? pack.routes.map(r => r.kind === 'bus' && r.departures == null
     ? { ...r, kind: 'rural', kindEstimated: true } : r) : pack.routes;
@@ -39,8 +44,9 @@ export function preparePack(pack, id, project) {
 // prefer stronger matches, with distance breaking ties within each rank.
 export function closest(stops, p, rank = () => 1, limit = 8) {
   const found = [];
+  let position = 0;
   for (const stop of stops) {
-    const priority = rank(stop);
+    const priority = rank(stop, position++);
     if (!priority) continue;
     const d = (stop.x - p.x) ** 2 + (stop.z - p.z) ** 2;
     let i = found.length;
@@ -61,13 +67,19 @@ export function closest(stops, p, rank = () => 1, limit = 8) {
 export async function localBoards(p, load, radius = LOCAL_RADIUS) {
   const { k } = await load('data/korea-bus-stops.json');
   const jobs = [];
+  const gap = (v, tile) => Math.max(0, tile * 16000 - v, v - (tile + 1) * 16000);
+  const reach = radius + 64;
   for (let i = 0; i < k.length; i += 2) {
     const x = k[i], z = k[i + 1];
-    const gap = (v, tile) => Math.max(0, tile * 16000 - v, v - (tile + 1) * 16000);
-    if (Math.hypot(gap(p.x, x), gap(p.z, z)) > radius + 64) continue;
+    const dx = gap(p.x, x);
+    if (dx > reach) continue;
+    const dz = gap(p.z, z);
+    if (dz > reach || Math.hypot(dx, dz) > reach) continue;
     jobs.push(load('korea/bs_' + x + '_' + z + '.json'));
   }
-  const boards = [];
+  // The phone shows eight signs. Retain the original rows until we know
+  // which ones are visible, preserving source order at equal distance.
+  const limit = 8, boards = [], scores = [];
   // An offline region may stop at a tile edge. A missing neighboring
   // download must not hide usable platforms in the installed tile.
   for (const result of await Promise.allSettled(jobs)) {
@@ -75,12 +87,26 @@ export async function localBoards(p, load, radius = LOCAL_RADIUS) {
     for (const row of result.value) {
       if (!Array.isArray(row) || typeof row[4] !== 'string' ||
           !Number.isFinite(row[0]) || !Number.isFinite(row[1])) continue;
-      const [a, b, , , name, ref, routes] = row;
-      const x = a / 10, z = b / 10;
-      if (Math.hypot(x - p.x, z - p.z) <= radius) boards.push({ x, z, name, ref, routes });
+      const dx = row[0] / 10 - p.x;
+      if (Math.abs(dx) > radius) continue;
+      const dz = row[1] / 10 - p.z;
+      if (Math.abs(dz) > radius) continue;
+      const d = dx * dx + dz * dz;
+      if (boards.length === limit && d >= scores[limit - 1]) continue;
+      if (!(Math.hypot(dx, dz) <= radius)) continue;
+      let i = Math.min(boards.length, limit - 1);
+      while (i > 0 && d < scores[i - 1]) {
+        boards[i] = boards[i - 1];
+        scores[i] = scores[i - 1];
+        i--;
+      }
+      boards[i] = row;
+      scores[i] = d;
     }
   }
-  return closest(boards, p);
+  return boards.map(([a, b, , , name, ref, routes], i) => [
+    { x: a / 10, z: b / 10, name, ref, routes }, Math.sqrt(scores[i])
+  ]);
 }
 
 export function hubType(name) {

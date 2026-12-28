@@ -1,6 +1,7 @@
 // 신호 계획: 실제 신호 위치 자료(서울)에도, 자리까지 추정인 서울 밖 신호에도 주기, 현시, 연동 값이 없어 길 모양에서 추정한다(estimate).
 //  1) 배분: 네 방향 모두 큰길이면 반반. 삼거리의 갈라져 나온 길과, 큰길이 골목이나 횡단보도만 만나는 곳은 건너는 데 필요한 시간만 쓰고
 //     나머지는 큰길 직진에 준다. 삼거리의 갈라져 나온 길은 마주 오는 차가 없어 직진과 좌회전을 나누지 않는다.
+//     왼쪽으로 나갈 길이 없는 축은 좌회전 화살표 없이 직진 녹색이 그만큼 길다.
 //  2) 연동: 앞 신호를 녹색에 떠난 차가 다음 신호도 녹색에 지나도록 시작 시각(L[4])을 큰길을 따라 맞춘다.
 //  3) 서울 밖은 플레이어가 움직이면 길 그래프를 다시 만든다. 한 번 정한 신호는 자리로 기억해 그대로 두고 새로 생긴 신호만 거기에 맞춘다(createRegionPlan).
 //  4) 서울 밖 실측 신호(signal-survey)는 자리와 좌회전 화살표 유무만 측량값이고 주기, 배분, 연동은 똑같이 추정이다.
@@ -12,6 +13,7 @@ export const CROSS_S = 14.5, STEM_S = 16;
 export const WAVE_V = 12, WAVE_MAX = 900;
 // 서울 밖(m, 추정): NARROW보다 좁으면 한 방향 한 차로. PERMISSIVE보다 좁으면(한 방향 두 차로까지) 따로 둔 좌회전 신호 없이 직진 녹색에 맞은편을 보고 돈다(비보호)
 const PERMISSIVE = 16, NARROW = 12;
+const BOX_LINK = 45; // 교차로 안 연결로로 볼 길이(m, 추정)
 const STEP = 1.5, SWEEPS = 2; // 두 바퀴면 더 나아지지 않는다
 const mod = (a, n) => ((a % n) + n) % n;
 
@@ -32,7 +34,7 @@ function overlap(a, b, d) {
 export function* planSignals({ edges, nodes, lights }, inBox, first = 0, kept = null) {
   const ours = L => L.real || L.est;
   // 신호마다 들어오는 길을 축별로 모은다: through 곧게 나갈 길이 있음, stem 막다른 쪽(삼거리에서 갈라져 나온 길)
-  const arms = new Map(), at = lid => { let a = arms.get(lid); if (!a) arms.set(lid, a = [0, 0, 0, 0, 0, 0, 0]); return a; };
+  const arms = new Map(), at = lid => { let a = arms.get(lid); if (!a) arms.set(lid, a = [0, 0, 0, 0, 0, 0, 0, 0]); return a; };
   const straight = e => {
     let best = null, bd = .7;
     for (const id of nodes[e.v]?.[3] || []) { const c = edges[id], d = e.dx1 * c.dx0 + e.dz1 * c.dz0; if (!c.dead && c.v !== e.u && d > bd) { bd = d; best = c; } }
@@ -53,6 +55,22 @@ export function* planSignals({ edges, nodes, lights }, inBox, first = 0, kept = 
     }
     return false;
   };
+  // 왼쪽으로 나갈 길이 있나. 넓은 교차로는 안쪽의 짧은 연결로를 몇 개 지나서 돈다
+  const left = (e, c) => e.dx1 * c.dz0 - e.dz1 * c.dx0 < -.5 || e.dx1 * c.dz1 - e.dz1 * c.dx1 < -.5;
+  const lefts = e => {
+    let q = [e];
+    for (let k = 0; k < 4 && q.length; k++) {
+      const next = [];
+      for (const f of q) for (const id of nodes[f.v]?.[3] || []) {
+        const c = edges[id];
+        if (c.dead || c.v === f.u) continue;
+        if (left(e, c)) return true;
+        if (c.L < BOX_LINK) next.push(c);
+      }
+      q = next;
+    }
+    return false;
+  };
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = first; i < edges.length; i++) {
     if (!(i & 2047)) yield;
@@ -62,6 +80,7 @@ export function* planSignals({ edges, nodes, lights }, inBox, first = 0, kept = 
       const a = at(e.el), L = lights[e.el];
       a[e.ea * 2 + (exits(e) ? 0 : 1)]++;
       a[4 + e.ea] = Math.max(a[4 + e.ea], e.w);
+      if (!(a[7] >> e.ea & 1) && lefts(e)) a[7] |= 1 << e.ea;
       // Two staggered side streets can both end here without a straight
       // exit. They are not a single T stem. Track both approach signs
       // per axis, so parallel inbound lanes still count as one side.
@@ -95,6 +114,9 @@ export function* planSignals({ edges, nodes, lights }, inBox, first = 0, kept = 
     // 실측 신호는 좌회전 화살표 등이 있는 축을 안다(L.sk: 측량한 축, L.sna: 그 가운데 화살표가 없는 축). 게임 길이 한 방향 한 차로면 좌회전을 기다릴 자리가 없어 비보호로 둔다
     const open = ax => L.sk >> ax & 1 ? NARROW : PERMISSIVE;
     L.s1 = HALF; L.na = L.est ? (a[4] < open(0)) + (a[5] < open(1)) * 2 | L.sna : 0;
+    // 왼쪽으로 나갈 길이 없는 축(길 중간 횡단보도, 갈라진 차도의 한쪽)에는 좌회전 신호를 켜지 않는다. 예전에는 아무도 돌지 않는 화살표가
+    // 큰길 직진 녹색을 주기마다 6.5초씩 줄였다
+    L.na |= 3 & ~a[7];
     if (main < 0) continue;
     const stem = a[(1 - main) * 2 + 1] && !a[(1 - main) * 2], side = stem || a[(1 - main) * 2] ? STEM_S : CROSS_S;
     // 건너는 축에도 화살표 등이 있으면 직진과 좌회전을 나눌 시간이 있어야 해서 반반으로 둔다
@@ -137,22 +159,29 @@ export function* planSignals({ edges, nodes, lights }, inBox, first = 0, kept = 
   for (const [l, ks] of of) span.set(l, ks.reduce((s, k) => s + links[k][5], 0));
   const order = [...of.keys()].sort((a, b) => span.get(b) - span.get(a) || a - b), set = new Set();
   const G = new Map(order.map(l => [l, [throughGreen(lights[l], 0), throughGreen(lights[l], 1)]]));
-  const gain = (l, off, all) => {
-    let v = 0;
-    for (const k of of.get(l)) {
-      const edge = links[k], a = edge[0], b = edge[2], o = a === l ? b : a;
-      if (!all && !set.has(o)) continue;
-      const left = G.get(a)[edge[1]], right = G.get(b)[edge[3]];
-      const oa = a === l ? off : lights[a][4], ob = b === l ? off : lights[b][4];
-      v += edge[5] * overlap(left[1], right[1], right[0] - ob - (left[0] - oa) - edge[4]) / Math.min(left[1], right[1]);
-    }
-    return v;
-  };
+  // The first candidate keeps the current offset and wins a near tie.
+  // Read each link once per light. Accumulate every candidate in the same
+  // link order and preserve the original subtraction order at both ends.
+  const offsets = [0];
+  for (let off = 0; off < CYCLE; off += STEP) offsets.push(off);
+  const scores = new Float64Array(offsets.length);
   const pick = (l, all) => {
     if (fixed.has(l)) return;
     const L = lights[l];
-    let best = L[4] % CYCLE, bv = gain(l, best, all) + 1e-6;
-    for (let o = 0; o < CYCLE; o += STEP) { const v = gain(l, o, all); if (v > bv) { bv = v; best = o; } }
+    offsets[0] = L[4] % CYCLE;
+    scores.fill(0);
+    for (const k of of.get(l)) {
+      const [a, ax, b, bx, t, w] = links[k], from = a === l;
+      if (!all && !set.has(from ? b : a)) continue;
+      const [s0, g0] = G.get(a)[ax], [s1, g1] = G.get(b)[bx], green = Math.min(g0, g1);
+      const other = from ? s1 - lights[b][4] : s0 - lights[a][4];
+      for (let i = 0; i < offsets.length; i++) {
+        const delta = from ? other - (s0 - offsets[i]) : s1 - offsets[i] - other;
+        scores[i] += w * overlap(g0, g1, delta - t) / green;
+      }
+    }
+    let best = offsets[0], bv = scores[0] + 1e-6;
+    for (let i = 1; i < offsets.length; i++) if (scores[i] > bv) { bv = scores[i]; best = offsets[i]; }
     L[4] = best;
   };
   // 첫 바퀴는 이미 정한 이웃에서 번져 나간다
