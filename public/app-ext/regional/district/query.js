@@ -209,7 +209,7 @@ function initialUnit(locality) {
   };
 }
 
-function resolveArea(index, words, romanize, kind, cache) {
+function resolveArea(index, words, romanize, kind, cache, allowInitials = !!kind) {
   const exact = index.areas.indexOf(words.join(' '));
   if (exact > 0) {
     const parent = index.areas[exact].split(' ')[0];
@@ -217,6 +217,7 @@ function resolveArea(index, words, romanize, kind, cache) {
     if (province >= 0) return [{ province, ids: new Set([exact]), kind, name: index.areas[exact] }];
   }
   let locality = words.join('').replaceAll('-', '');
+  const literalLabel = locality;
   if (locality.includes(',') || /^(city|county|district)$/.test(words.at(-1))) {
     locality = englishLocality(words);
     if (!locality) return;
@@ -225,7 +226,7 @@ function resolveArea(index, words, romanize, kind, cache) {
   if (latin && !romanize) return;
   // Korean queries do not need to compare or copy the romanization cache.
   if (latin) cache ??= spellings(index.areas, romanize);
-  const expand = kind && !latin && /[ㄱ-ㅎᄀ-ᄒ]$/.test(locality) && initialUnit(locality);
+  const expand = allowInitials && !latin && /[ㄱ-ㅎᄀ-ᄒ]$/.test(locality) && initialUnit(locality);
   const literalStart = !latin && (!expand || /^[가-힣]/.test(locality));
   const leading = latin && typeof romanize.leadingSounds === 'function' && romanize.leadingSounds;
   // Romanize administrative units separately so the last consonant never
@@ -268,7 +269,11 @@ function resolveArea(index, words, romanize, kind, cache) {
       add(name, province, id, true);
     }
     if (!latin && city && !endsInUnit(locality, city) && !(ward && endsInUnit(locality, ward))) continue;
-    if (!matches(locality, city, ward, aliases, spell)) continue;
+    // A supplied dictionary may spell 봉화군 as Pine County, not Bonghwa-gun.
+    // Keep a comma-separated label in the catalog order established above.
+    if (!matches(locality, city, ward, aliases, spell) &&
+        !(latin && !leading && literalLabel !== locality && !literalLabel.includes(',') &&
+          matches(literalLabel, city, ward, aliases, spell))) continue;
     const wholeCity = ward && variants(city).some(c => locality.endsWith(spell(c)));
     add(wholeCity ? region + ' ' + city : area, province, id, false);
   }
@@ -337,12 +342,12 @@ export function areaPrefix(index, text, romanize, initials = false) {
   if (parts.length > 2) return;
   const explicit = parts.length === 2;
   const words = parts[0].trim().split(/\s+/);
-  const cache = spellings(index.areas, romanize);
+  const cache = /[a-z]/.test(parts[0]) ? spellings(index.areas, romanize) : undefined;
   const end = explicit ? words.length : Math.min(3, words.length - 1);
   for (let i = end; i >= (explicit ? end : 1); i--) {
     const query = (explicit ? parts[1] : words.slice(i).join(' ')).trim();
     if (!(initials || compact(query)) || !words[0]) return;
-    const choices = resolveArea(index, words.slice(0, i), romanize, undefined, cache);
+    const choices = resolveArea(index, words.slice(0, i), romanize, undefined, cache, explicit);
     if (!choices) continue;
     const ids = new Set();
     for (const choice of choices) for (const id of choice.ids) ids.add(id);
