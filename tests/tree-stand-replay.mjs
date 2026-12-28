@@ -357,6 +357,34 @@ material.dispose();
     assert.deepEqual(stream.boulevardTrees, [near]);
     const [h] = street.hs;
     assert.ok(h.p.hs.has(h));
+
+    // Seongbukcheon's light trees use a far pool even in the local ring.
+    // Moving closer keeps one stem and adds the five boughs only once.
+    const { more } = await import('../public/props-ext/stream-trees.js');
+    const spots = [[near.x, near.z, 0]];
+    stream.setTreePlacer(() => []);
+    stream.setMoreTrees((args, list) => more(spots, args, list));
+    const lite = () => [...h.p.hs].filter(v => v.a[14] === near.z);
+    step();
+    assert.equal(stream.boulevardTrees.length, 1);
+    assert.equal(lite().length, 1);
+    assert.equal(lite()[0].a.length, 16);
+    pos.x = -960;
+    step();
+    assert.equal(lite().length, 1);
+    assert.equal(lite()[0].a.length, 16 * 6);
+    stream.setTreeSignals([{ x: 0, z: 3 }]);
+    assert.equal(lite().length, 1);
+    assert.equal(lite()[0].a.length, 16 * 6);
+    stream.setMoreTrees(null);
+    step();
+    assert.equal(lite().length, 0);
+    assert.equal(stream.boulevardTrees.length, 0);
+    pos.x = -707;
+    step();
+    assert.equal(street.hs.length, 1);
+    assert.ok(h.p.hs.has(street.hs[0]), 'the distant row is live before flight');
+
     speed.x = 240;
     pos.y = 250;
     stream.update(pos, speed, false, camera);
