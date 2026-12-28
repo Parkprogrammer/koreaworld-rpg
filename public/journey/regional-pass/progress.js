@@ -34,14 +34,21 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
     active = { category, route, index, stop, x, z };
     saved.passTrip = { category, id:route.id, index };
   }
-  function stop() {
+  // A save import retires this instance without ending the newly imported trip.
+  let disposed = false;
+  function stop({ dispose = false } = {}) {
+    if (disposed) return;
     release();
     active = null;
+    if (dispose) {
+      disposed = true;
+      return;
+    }
     delete saved.passTrip;
     save();
   }
   function start(category, route, index = 0, restoring = false) {
-    if (!Number.isInteger(index) || !route?.stops[index]) return false;
+    if (disposed || !Number.isInteger(index) || !route?.stops[index]) return false;
     target(category,route,index);
     point(!restoring);
     if (!restoring) save();
@@ -58,7 +65,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
         const stamps = Array.isArray(saved.passMail) ? saved.passMail : [];
         if (!stamps.includes(route.id)) saved.passMail = [...stamps,route.id];
       } else {
-        stamp(category, route.id);
+        stamp(category,route.id);
       }
       stop();
       const end = cargo ? (en?'Delivered':'배송 완료') : (en?'Completed':'완주');
@@ -72,5 +79,16 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
     }
     return true;
   }
-  return { start, stop, step, point, done, get active(){ return active; } };
+  // A detour never advances the itinerary or writes a checkpoint. Reuse
+  // marker ownership so stopping a run restores the original destination.
+  function detour(lat,lon,label) {
+    const m = map();
+    if (!m || !Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+    const [x,z] = toXZ(lat,lon);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    if (active) savedPin = setPin(m, savedPin, {x,z,label});
+    else m.dest = {x,z,label};
+    return true;
+  }
+  return { start, stop, step, point, detour, done, get active(){ return active; } };
 }
