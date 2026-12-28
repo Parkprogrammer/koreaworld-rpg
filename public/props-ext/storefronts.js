@@ -15,6 +15,8 @@ export const DISTRICTS = [
   { files: ['sharosu', 'station-back', 'gwanak-west', 'north', 'nakseongdae'], box: [-2760, -1480, 9120, 9960], tiles: [-6, -3, 18, 19] },
   { files: ['hongdae-red-road', 'hongdae-station', 'hongdae-club'], box: [-5300, -4400, 850, 2250], tiles: [-11, -9, 1, 4] },
   { files: ['jongno-nakwon', 'jongno-insadong', 'jongno-donhwamun', 'jongno-avenue', 'jongno-euljiro'], box: [380, 2060, -1250, 330], tiles: [0, 4, -3, 0] },
+  // Myeongdong lies inside the south west corner of the Jongno box, which has no fronts there: the last district that fits counts, up to pad metres outside its box.
+  { files: ['myeongdong'], box: [345, 735, 180, 690], pad: 95, tiles: [0, 1, 0, 1] },
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
@@ -196,7 +198,7 @@ export function createStorefronts({ THREE }, scene) {
   function tick(budget = 1.2) {
     const g = G(), p = g?.camera?.position;
     if (dead || !p || !g.streamer?.relief?.tiles) return;
-    const at = DISTRICTS.find(({ box: b }) => p.x > b[0] - 120 && p.x < b[1] + 120 && p.z > b[2] - 120 && p.z < b[3] + 120);
+    const at = DISTRICTS.findLast(({ box: b, pad = 120 }) => p.x > b[0] - pad && p.x < b[1] + pad && p.z > b[2] - pad && p.z < b[3] + pad);
     if (!at || Q.get('relief') === '0') { if (here) leave(); return; }
     if (at !== here) { if (here) leave(); here = at; }
     if (!find) {
