@@ -76,7 +76,8 @@ export const edges = id => graph.get(id) || [];
 export const leg = (from, to) => edges(from).find(e => e.to === to);
 
 export function distance(p, q) {
-  if (!p || !q || ![p.lat, p.lon, q.lat, q.lon].every(Number.isFinite)) return Infinity;
+  if (!Number.isFinite(p?.lat) || !Number.isFinite(p?.lon) ||
+      !Number.isFinite(q?.lat) || !Number.isFinite(q?.lon)) return Infinity;
   return Math.hypot((p.lat - q.lat) * 110950, (p.lon - q.lon) * 88237.38);
 }
 
@@ -88,8 +89,8 @@ export function meetingDistance(pos, pier) {
 
 export function nearest(pos) {
   let best = null;
-  for (const [id, p] of Object.entries(piers)) {
-    const metres = meetingDistance(pos, p);
+  for (const id of graph.keys()) {
+    const metres = meetingDistance(pos, piers[id]);
     if (metres <= 180 && (!best || metres < best.metres)) best = { id, metres };
   }
   return best;
