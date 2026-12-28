@@ -566,6 +566,8 @@ const border = regionTravel(streamer, () => {
 }, toast);
 // Terrain for an earlier choice can arrive after the player picked another place.
 let changingWorld = false, travelId = 0;
+// A phone ride may end while waiting for tiles, even without another teleport.
+const tripEnded = (id, options) => id !== travelId || options?.signal?.aborted;
 async function teleport(x, z, prepared = false, options) {
   if (prepared !== true) {
     if (border.busy || changingWorld) return false;
@@ -589,14 +591,14 @@ async function teleport(x, z, prepared = false, options) {
   streamer.update(P, null, true, camera); zones.update(P); traffic.onTeleport(P, 1); quests?.onTeleport?.(P); subway.refreshHeights?.(P);
   snapY(); syncP(); updateHud(1);
   await ensureZones();
-  if (id !== travelId) return false;
+  if (tripEnded(id, options)) return false;
   if (zones?.ensureAt && zones?.activeAt?.(x, z)) {
     await zones.ensureAt(x, z);
-    if (id !== travelId) return false;
+    if (tripEnded(id, options)) return false;
     P.y = surfaceAt(P.x, P.z) + (st.mode === 'fly' ? 40 : 0); syncP();
   }
   await ensureLandmarks(); await R.landmarks?.ensureNear?.(P, true);
-  if (id !== travelId) return false;
+  if (tripEnded(id, options)) return false;
   landmarks.update(P, camera, clock.elapsedTime, true);
   if (prepared && st.mode === 'walk') snapY();
   updateHud(1); map.drawMini(st, camera, true);
@@ -611,11 +613,11 @@ async function safeTeleport(x, z, label, lat, lon, options) {
   const go = onP => land(x, z, label, options, onP);
   const covered = arrive && !options?.spawn && ldEl.style.display === 'none' && !D.hidden && !window.__loopHook && !st.metro && !photo
     && !streamer.signState(Math.floor(x / 500), Math.floor(z / 500)) && !border.needed(x, z);
-  if (await (covered ? arrive.travel(G, label, go, { props: stage, off() { if (!border.busy) { travelId++; changingWorld = false; } } }) : go()) === false) return false;
+  if (await (covered ? arrive.travel(G, label, go, { props: stage, signal: options?.signal, off() { if (!border.busy) { travelId++; changingWorld = false; } } }) : go()) === false || options?.signal?.aborted) return false;
   toast(HP[3] + (label?.replace(/,(?=\S)/g, ', ') || $(HP[12])?.textContent || T[27])); // 📍로 시작해 줄 맨 앞에 선다. 좌표 숫자는 알림에 쓰지 않는다. 두 곳을 묶은 이름('A,B')은 쉼표 뒤를 띄운다 (23차)
 }
 async function land(x, z, label, options, onP) {
-  if (border.busy || changingWorld) return false;
+  if (border.busy || changingWorld || options?.signal?.aborted) return false;
   const id = ++travelId;
   tmp.set(x, 0, z); clampW(tmp);
   streetProps.preload?.(tmp); // Fetch regional layers alongside destination terrain.
@@ -626,6 +628,7 @@ async function land(x, z, label, options, onP) {
   changingWorld = transition || !!streamer.korea?.north;
   try {
     if (transition && !await border.travel(tx,tz,options?.spawn)) return false;
+    if (tripEnded(id, options)) return false;
     if (options?.approach && st.mode !== 'fly') {
       const view = streamer.korea?.north?.view(label,tx,tz);
       if (view) {
@@ -637,9 +640,9 @@ async function land(x, z, label, options, onP) {
     // still have moved the landing point to a different street.
     if (!inCore(tx, tz) && !(transition && streamer.korea?.north && tx === x && tz === z))
       await streamer.ensureInitial(tx, tz, onP);
-    if (id !== travelId) return false;
+    if (tripEnded(id, options)) return false;
     await teleport(tx, tz, true, options);
-    if (id !== travelId) return false;
+    if (tripEnded(id, options)) return false;
   } finally {
     if (id === travelId) changingWorld = false;
   }
@@ -648,7 +651,7 @@ async function land(x, z, label, options, onP) {
     let [g, roof] = arrivalLevels(coll, P, surfaceAt);
     if (roof > g + .5 && !streamer.nearestRoad(P.x, P.z, 55)) {
       await streamer.ensureInitial(P.x, P.z);
-      if (id !== travelId) return false;
+      if (tripEnded(id, options)) return false;
       [g, roof] = arrivalLevels(coll, P, surfaceAt);
     }
     if (roof > g + .5) { const r = streamer.nearestRoad(P.x, P.z, 55); if (r) P.set(r.x, surfaceAt(r.x, r.z), r.z); else P.y = roof; }

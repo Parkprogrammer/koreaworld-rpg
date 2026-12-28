@@ -103,6 +103,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     // The travel journal belongs to the player, but a ride in progress
     // cannot move the newly selected citizen or retain the old traffic graph.
     dropTransit();
+    // A request can still be waiting for traffic, with no dispatch job to cancel yet.
+    const old = trip; trip = null;
+    old?.move?.abort(); old?.job?.cancel(); old?.live?.(true);
+    if (old?.fading) fl.style.opacity = 0;
     // 다음 확인 전에 몸을 다시 바꿔도 정산이 끝난 시각 이후의 자정만 센다.
     const { id, at } = event.detail || {};
     lastPay = id && id !== 'me' ? { u: id, day: payDate(at) } : null;
@@ -391,15 +395,27 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   const fl = mkEl('div', { id: 'ph-fl' }, D.body);
   // The screen is black meanwhile: a file that never answers must not keep it so
-  const arrive = p => Promise.race([safeTeleport(p.x, p.z, p.name), new Promise(r => setTimeout(r, 20000))]);
+  // Cancelling only the wait lets a late terrain tile move the next citizen.
+  const arrive = async tp => {
+    const { p } = tp, move = tp.move = new AbortController();
+    const cancelled = new Promise(r => move.signal.addEventListener('abort', () => r(false), { once: true }));
+    const timer = setTimeout(() => move.abort(), 20000);
+    try {
+      return await Promise.race([safeTeleport(p.x, p.z, p.name, undefined, undefined, { signal: move.signal }), cancelled]);
+    } finally { clearTimeout(timer); tp.move = null; }
+  };
   const finishTaxi = async (tp, result, share) => {
-    const { p, plate, min } = tp, left = dd(p), paid = payTaxi(tp, share);
+    if (trip !== tp) return;
+    const { p, plate, min } = tp, left = dd(p);
     tp.live = tp.job = null;
     const hop = result === 'hop';
-    if (hop) { fl.style.background = '#000'; fl.style.opacity = 1; close(); }
+    if (hop) { tp.fading = true; fl.style.background = '#000'; fl.style.opacity = 1; close(); }
     try {
       if (hop) await new Promise(r => setTimeout(r, 450));
-      if (hop || (result === 'arrived' && left > 150)) await arrive(p);
+      if (trip !== tp) return;
+      if ((hop || (result === 'arrived' && left > 150)) && await arrive(tp) === false) return;
+      if (trip !== tp) return;
+      const paid = payTaxi(tp, share);
       if (hop && min && G.online?.hour == null) (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(min);
       if (result !== 'exit' && nav && H(nav.x - p.x, nav.z - p.z) < 60) setNav(null);
       msg('🚕 ' + T.taxi, result === 'exit' ? f('taxiOff', { p: plate, n: p.name, d: dist(left), f: won(paid) }) : f('taxiDone', { p: plate, n: p.name, f: won(paid) }));
@@ -407,12 +423,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (result === 'walk' && left > 40 && !nav) setNav(p); // 내린 길가에서 문 앞까지는 걷는다
       cnt('taxi');
     } finally {
-      if (hop) fl.style.opacity = 0;
-      if (trip === tp) trip = null;
+      if (trip === tp) { if (hop) fl.style.opacity = 0; trip = null; }
     }
   };
   const ride = async tp => {
-    const T0 = await G.ensureTraffic?.().catch(() => null); let left = 100; while (T0 && !T0.dispatch?.taxi && left--) await new Promise(r => setTimeout(r, 100)); // 출동 모듈을 받는 동안
+    const T0 = await G.ensureTraffic?.().catch(() => null); let left = 100; while (trip === tp && T0 && !T0.dispatch?.taxi && left--) await new Promise(r => setTimeout(r, 100)); // 출동 모듈을 받는 동안
     if (trip !== tp) return;
     tp.job = T0?.dispatch?.taxi?.call({ to: p2(tp.p), plate: tp.plate, onEnd: (why, share) => {
       if (trip !== tp) return;
@@ -427,7 +442,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     tp.job = null; close();
     if (G.online?.hour != null) {
       const taxi = await import(/* @vite-ignore */ U('phone/taxi.js')).catch(() => null);
-      tp.live = await taxi?.boardPhoneTaxi(G, tp.p, toggleCar);
+      if (trip !== tp) return;
+      tp.live = await taxi?.boardPhoneTaxi(G, tp.p, toggleCar, () => trip === tp);
+      if (trip !== tp) { tp.live?.(true); return; }
     }
     if (!tp.live) await finishTaxi(tp, 'hop');
   };
