@@ -26,7 +26,23 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     stg([[...i.slice(0, 5), '최근', ...(arrival ? [arrival] : [])], ...previous].slice(0, 6));
   }
   const rememberPoint = (x, z, label) => remember([label || fx(...ll(x, z)), '', 'p', x, z]);
-  const syncPool = () => { map.syncCommunity?.(); for (const p of map.pool) pushDb(Object.assign([p.n, p.s, p.c, p.x, p.z], { en: ltn(p.en?.normalize('NFD') || '') || undefined })); };
+  // map.js appends places. An atlas extension can notify us both through
+  // onExtend and through the resolved enableKorea call.
+  let indexedPool, indexedCount = 0;
+  function syncPool() {
+    map.syncCommunity?.();
+    const pool = map.pool;
+    if (pool !== indexedPool || pool.length < indexedCount) {
+      indexedPool = pool;
+      indexedCount = 0;
+    }
+    for (; indexedCount < pool.length; indexedCount++) {
+      const p = pool[indexedCount];
+      const row = [p.n, p.s, p.c, p.x, p.z];
+      row.en = ltn(p.en?.normalize('NFD') || '') || undefined;
+      pushDb(row);
+    }
+  }
 
   const init = () => {
     if (ex++) return; syncPool();
