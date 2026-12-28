@@ -119,7 +119,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   // 자료마다 띄어쓰기만 다른 가까운 장소는 먼저 나온 결과를 남긴다.
   function appendUnique(results, place) {
     const name = nameKey(place);
-    if (!results.some(r => nameKey(r) === name && Math.hypot(place[3] - r[3], place[4] - r[4]) < 400))
+    // Opposite platforms may share a name. Keep both directions selectable.
+    if (!results.some(r => nameKey(r) === name &&
+        Math.hypot(place[3] - r[3], place[4] - r[4]) < (place.stop || r.stop ? 5 : 400)))
       results.push(place);
   }
   // Search rows are append-only. Cache text on the row, never distance or a
@@ -145,8 +147,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   // Parts of a place (an airport's runways and terminals) rank after every other prefix match.
   const sub = (i, score) => i.sub && score >= 1e6 && score < 2e6 ? score + 9e5 : score;
   // 30차: 근처 가게, 병원, 공원(번들 밖 search-near.js). 글자를 넣었을 때만 받는다
-  const near = createNear({ manifest, pos, assetUrl, fetchJson: fj });
-  const nearReady = q => q && q.trim() ? near.ensure().then(r => (op && draw(), r)) : Promise.resolve([]);
+  const near = createNear({ manifest, pos, assetUrl, fetchJson: fj, streamer });
+  const nearReady = q => q && q.trim() ? near.ensure(q).then(r => (op && draw(), r)) : Promise.resolve([]);
   const northOf = i => (i.north ??= isNorthKorea(...ll(i[3], i[4])));
   let nature = [], pending, timer;
   function natureFor(q, signal) {
@@ -178,6 +180,18 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     } };
     scan(db);
     if (q) scan(near.rows);
+    const stop = near.platformQuery(q);
+    if (stop !== null && (c === 'a' || c === 's')) {
+      const en = ltn(stop), test = stop && prepareQuery(stop, en);
+      for (const i of near.stops) {
+        const d = dist(i);
+        if (d > 1.5 || (test && !test(i))) continue;
+        // Match complete public codes and routes ahead of embedded digits.
+        const code = stop && i[1].split(', ').slice(1).some(value => value.toLowerCase() === stop.toLowerCase());
+        const score = test && !code ? rankSearchMatch(i, stop, d, en ? enOf(i) : '') : d;
+        matches.push({ row: i, score });
+      }
+    }
     if (q && (c === 'a' || c === 'p')) matches.push(...extra);
     matches.sort((a, b) => a.score - b.score);
     const results = [];
