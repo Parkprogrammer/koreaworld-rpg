@@ -1,6 +1,6 @@
 import { read } from '../lookup.js';
 import { departures, timetable, trainStop } from './rail-data.js';
-import { rankPairs } from './link-pairs.js';
+import { rankStationPairs } from './link-pairs.js';
 import { MAX_STOPS } from './plan.js';
 
 function checkDay(day) {
@@ -61,7 +61,7 @@ export function visitDay(row, day, visit) {
 }
 
 const stationPin = row => typeof row?.[1] === 'string' && (row[1] === '기차역' || row[1].startsWith('기차역,'));
-const REACH = 30000; // metres per endpoint, as in rankPairs and the train guide
+const REACH = 30000; // metres per endpoint, as in rankStationPairs and the train guide
 
 // insertRide reuses an endpoint at the right end of a ride. Elsewhere
 // inserting the same station would repeat an itinerary stop. Check before
@@ -80,7 +80,7 @@ export function trainsBetween(data, day, a, b, stops = [a, b]) {
   checkDay(day);
   const { places, rows } = data;
   const check = stops.some(stationPin);
-  return rankPairs(places, a, b, (id, visit) => {
+  return rankStationPairs(places, a, b, (id, visit) => {
     if (check && repeats(places[id], a, stops)) return;
     visitDay(rows[id], day, to => {
       // Reject distant calls before comparing itinerary pins. Leave the

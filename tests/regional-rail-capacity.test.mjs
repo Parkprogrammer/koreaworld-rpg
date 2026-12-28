@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { trainGuide } from '../public/app-ext/regional/access/train-guide.js';
 import { trainStop } from '../public/app-ext/regional/access/rail-data.js';
-import { rankPairs } from '../public/app-ext/regional/access/link-pairs.js';
+import { rankPairs, rankStationPairs } from '../public/app-ext/regional/access/link-pairs.js';
 
 const { places } = JSON.parse(readFileSync('public/korea/rail-links/direct.json'));
 const station = name => trainStop(places.find(p => p[0] === name));
@@ -59,8 +59,8 @@ test('both endpoint directions work and the 30 km cutoff is inclusive', () => {
     if (i === 8) visit(10);
     if (i === 11) { visit(12); visit(13); }
   };
-  assert.deepEqual(rankPairs(stops, from, to, near, 1), rankPairs(stops, from, to, near));
-  const choices = rankPairs(stops, from, to, all, 1);
+  assert.deepEqual(rankStationPairs(stops, from, to, near, 1), rankPairs(stops, from, to, near));
+  const choices = rankStationPairs(stops, from, to, all, 1);
   assert.deepEqual(choices.map(p => p.to), [9, 9, 9, 9, 9, 9, 10, 12]);
   assert.deepEqual(choices.map(p => p.total), [2, 3, 4, 5, 6, 7, 9, 30000]);
 });

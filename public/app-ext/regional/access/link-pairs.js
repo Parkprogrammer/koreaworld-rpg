@@ -33,7 +33,13 @@ export function pairs(data, graph, origin, destination) {
   });
 }
 
-export function rankPairs(places, origin, destination, destinations, slots = 2) {
+export function rankPairs(places, origin, destination, destinations) {
+  // Coach graph coordinates represent terminals. Actual kerbs can differ
+  // from them, so only apply slot constraints to exact station coordinates.
+  return rankStationPairs(places, origin, destination, destinations, 2);
+}
+
+export function rankStationPairs(places, origin, destination, destinations, slots) {
   const a = copyStop(origin), b = copyStop(destination);
   const result = [];
   places.forEach(([, x, z], from) => {
