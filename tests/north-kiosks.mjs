@@ -34,7 +34,7 @@ import { createScenery } from '../public/app-ext/north-kiosks.js';
 const read=path=>readFileSync(new URL('../public/'+path,import.meta.url));
 const manifest=JSON.parse(read('chunks/manifest.json'));
 const savedFetch=globalThis.fetch,savedDoc=globalThis.document;
-function measure(scene,painted=true){
+function measure(scene,painted=true,activeOnly=false){
   let tris=0,bytes=0,released=0;
   const material=scene.children[0].material;
   if(painted){
@@ -61,7 +61,9 @@ function measure(scene,painted=true){
     }
     assert.ok(position.array.every(Number.isFinite));
     const a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3();
-    for(let i=0;i<geo.index.count;i+=3){
+    const end=activeOnly?geo.drawRange.count:geo.index.count;
+    if(activeOnly)assert.ok(end>0&&end<=geo.index.count&&end%3===0);
+    for(let i=0;i<end;i+=3){
       const j=geo.index.getX(i);
       a.fromBufferAttribute(position,j);
       b.fromBufferAttribute(position,geo.index.getX(i+1)).sub(a);
@@ -384,9 +386,37 @@ try{
     const make=()=>wallSet({T,scene,terrain:world.north.terrain,sites:[songhak],collider});
     const display=make();
     await display.ready;
-    const {tris,bytes,getReleased}=measure(scene);
-    assert.deepEqual(scene.children.map(m=>m.count),[332,664]);
-    assert.ok(tris<=20000&&bytes<8e5);
+    assert.equal(scene.children.length,1);
+    const {tris,bytes,getReleased}=measure(scene,true,true);
+    // Allow for the three medium-distance shells even if all of them
+    // are present. The generic house details disappear at that distance.
+    assert.ok(tris+8044<=20000&&bytes+845760<=2e6);
+    const mesh=scene.children[0],g=mesh.geometry;
+    assert.equal(mesh.name,'KP Songhak courtyards');
+    assert.equal(mesh.material.alphaTest,.42);
+    const summer=()=>({k:'summer'}),winter=()=>({k:'bare'});
+    const far={x:songhak.x+236,z:songhak.z};
+    await display.watch(far,winter);
+    const outline=g.drawRange.count;
+    assert.ok(outline>0);
+    for(const i of [0,21,45,66,82]){
+      const p=lots[i];
+      await display.watch(p,summer);
+      const crop=g.drawRange.count,n=g.index.version;
+      assert.ok(crop>outline&&crop<=g.index.count);
+      await display.watch(p,summer);
+      assert.equal(g.index.version,n);
+      await display.watch(p,winter);
+      assert.ok(g.drawRange.count>outline&&g.drawRange.count<crop);
+      await display.watch(p,summer);
+      assert.equal(g.drawRange.count,crop);
+      const a=g.attributes.position;
+      const active=new T.Vector3();
+      for(let j=0;j<crop;j++){
+        active.fromBufferAttribute(a,g.index.getX(j));
+        assert.ok(g.boundingSphere.containsPoint(active));
+      }
+    }
     assert.equal(collider.extra.length,base+332);
     const hit=([x,z],r=.43)=>collider.push({x,z},r,surfaceAt(x,z)+.45);
     for(const {at,gate,half,depth} of lots){
@@ -405,7 +435,7 @@ try{
       }
     }
     display.dispose();display.dispose();
-    assert.equal(getReleased(),6);
+    assert.equal(getReleased(),3);
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     const late=make();late.dispose();await late.ready;

@@ -45,18 +45,38 @@ function draw(...args){
     const mix=t=>j*((1-i)*p[t]+i*p[t+2])+(1-j)*((1-i)*p[t+6]+i*p[t+4]);
     return [fround(mix(0)),fround(y),fround(mix(1))];
   };
-  const Q=(B,pts,l,m,n,c,mat=plain)=>quad(B,pts.map(t=>at(...t)),l*a-n*s,m,n*a+l*s,c,mat);
+  const Q=(B,pts,l,m,n,c,mat=plain)=>B&&quad(B,pts.map(t=>at(...t)),l*a-n*s,m,n*a+l*s,c,mat);
   const V=(B,t,l,m,n,c,mat=plain,i,j)=>B.v(...at(...t),l*a-n*s,m,n*a+l*s,c,mat,i,j);
   const floor=(u,v)=>{const [x,,z]=at(u,0,v);return height(x,z);};
   const foot=max(top-h,floor(-1.62,run),floor(1.62,run),floor(0,run+.62))+.308;
-  const g={W,D,Q,V,half,run,rise,top,eave,foot,base,seed,wall:paint[(seed>>>4)%6],cover:tile[seed%8],windows:0};
+  const g={W,D:!W,Q,V,half,run,rise,top,eave,foot,base,seed,wall:paint[(seed>>>4)%6],cover:tile[seed%8],windows:0};
   shell(g);joinery(g);entrance(g);chimney(g);
-  if(D){
+  if(D&&coll){
     const ridge=[x-half*a,z-half*s,x+half*a,z+half*s,rise,run,0,false];
     coll.push({pts:p,top,k,x0:min(p[0],p[6]),x1:max(p[2],p[4]),z0:p[7],z1:p[3],
       ridge,gw:false,win:g.windows,proceduralFacade:2});
   }
   return true;
+}
+
+// The worker retains the full roof, opening and occupancy channels.
+// Close fittings live in the same moving detail slots as the front
+// gardens. Use the worker's decimetre ground and its vertex transform.
+export function trim({pts:p,flags},ground,emit){
+  let x=0,z=0,lo=Infinity,hi=-Infinity,sum=0;
+  for(let i=0;i<8;i+=2){
+    const h=ground(p[i],p[i+1]);
+    x+=p[i];z+=p[i+1];sum+=h;
+    lo=min(lo,h);hi=max(hi,h);
+    // Include the seven edge samples used for the lowest foundation.
+    const j=(i+2)%8;
+    for(let k=1;k<8;k++){
+      lo=min(lo,ground(p[i]+(p[j]-p[i])*k/8,p[i+1]+(p[j+1]-p[i+1])*k/8));
+    }
+  }
+  const b={pts:p,flags,k:2,h:6.5,hEst:1};
+  const top=max(min(sum*.25,ground(x*.25,z*.25))+b.h,hi+2.6);
+  return draw(b,null,true,null,lo-1.2,top,ground,null,emit);
 }
 
 function shell(g){
@@ -96,8 +116,8 @@ function plane(g,d,end=false){
     const sash=(seed>>>6)%9===0?oak:linen;
     const pane=(u,v,c)=>V(W,p(u,v,.073),a,0,b,c);
     rect(W,l-.122,r+.122,y-.126,t+.114,.04,chalk);
-    W.q(pane(l,y,inside),pane(r,y,inside),pane(r,t,light),pane(l,t,light));
-    W.q(id(l,y,.193,.211),id(r,y,.807,.211),id(r,t,.807,.814),id(l,t,.193,.814));
+    if(W)W.q(pane(l,y,inside),pane(r,y,inside),pane(r,t,light),pane(l,t,light));
+    if(W)W.q(id(l,y,.193,.211),id(r,y,.807,.211),id(r,t,.807,.814),id(l,t,.193,.814));
     if(!D||!bar)return;
     const c=seed&1||w<2?x:x+.241;
     rect(D,c-.062,c+.062,y,t,.173,sash);

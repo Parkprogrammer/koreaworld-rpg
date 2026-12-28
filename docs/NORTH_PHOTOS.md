@@ -1114,6 +1114,10 @@ Contains modified Copernicus Sentinel data (2025–2026).
 
 The perforated apricot blocks, painted posts and cement footings draw on the two Changhyo-ri photographs above. The 83 yards, three courses of openings and gate widths are artistic choices fitted to the mapped houses and lane clearances.
 
+라진에서 찍은 [caitriana의 텃밭 사진](https://commons.wikimedia.org/wiki/File:Vegetable_garden_(30179692773).jpg)에서 잎이 포개진 모습과 포기 간격, 흙과 잎의 대비를 참고했다. [FAO와 WFP의 2008년 조사](https://www.fao.org/4/ai475e/ai475e00.htm)에는 농촌 가정에서 집과 가까운 텃밭에 배추와 콩을 길렀다는 기록이 나온다. 이랑의 위치와 개수, 포장재, 작물의 계절 표현은 송학리 지형에 맞춰 그렸다.
+
+A [photograph by caitriana in Rajin](https://www.flickr.com/photos/93221896@N00/30179692773) shows overlapping leaves in rows against dark soil. The 2008 FAO/WFP survey records cabbage and beans among the crops in household gardens. The positions and shapes of the beds, the paved paths and the seasonal growth cycle are interpretations for Songhak-ri. No photographic pixels are included in the game.
+
 <a id="jungphyong-village"></a>
 
 ### 중평 농장마을 / Jungphyong Farm Village

@@ -86,7 +86,11 @@ try {
     assert.ok(Math.abs(Math.atan2(place.x-x,z-place.z)+yaw)<.001);
     const generic=new URL('../public/app-ext/north-homes.js',import.meta.url).href;
     assert.equal(world.north.walls(447,-1070),generic);
-    let cost=0,bytes=0;
+    const {homesteads}=await import('../public/app-ext/north-songhak-walls.js');
+    const lots=homesteads();
+    const shapes=new Set(lots.map(p=>p.pts.join()));
+    assert.equal(shapes.size,93);
+    let cost=0,bytes=0,midCost=0,midBytes=0;
     for(const [tx,tz,count]of [[446,-1071,30],[446,-1070,57],[447,-1071,6]]){
       const walls=world.north.walls(tx,tz);
       assert.ok(walls.endsWith('/north-songhak.js'));
@@ -109,6 +113,7 @@ try {
         const next=near.coll[i];
         if(next.ridge?.[4]>2.38&&next.win===9){
           changed++;
+          assert.ok(shapes.delete(next.pts.join()));
           assert.deepEqual(next.pts,b.pts);
           for(const k of ['x0','x1','z0','z1','top'])assert.equal(next[k],b[k]);
           assert.ok(next.ridge[5]>4.8&&next.ridge[5]<5.1&&!next.ridge[6]);
@@ -118,12 +123,25 @@ try {
       assert.equal(changed,count);
       for(const f of ['wall','det']){
         const size=o=>Object.values(o).reduce((n,a)=>n+(a?.byteLength||0),0);
-        cost+=(near[f].idx.length-old[f].idx.length)/3;
-        bytes+=size(near[f])-size(old[f]);
-        assert.ok(near[f].pos.every(Number.isFinite));
+        if(f==='wall'){
+          midCost+=(mid.wall.idx.length-old.wall.idx.length)/3;
+          midBytes+=size(mid.wall)-size(old.wall);
+        }
+        if(!near[f]){
+          // No other buildings in this group need a detail mesh.
+          assert.equal(f,'det');
+          assert.equal(near.coll.length,count);
+          cost-=old[f].idx.length/3;bytes-=size(old[f]);
+        }else{
+          cost+=(near[f].idx.length-old[f].idx.length)/3;
+          bytes+=size(near[f])-size(old[f]);
+          assert.ok(near[f].pos.every(Number.isFinite));
+        }
       }
     }
-    assert.ok(cost<=20000&&bytes<=2e6);
+    assert.equal(shapes.size,0);
+    assert.ok(midCost<=8044&&midBytes<=845760);
+    assert.ok(cost<=midCost&&bytes<=midBytes);
     console.log('Songhak-ri, 93 houses, delta',cost,'triangles',bytes,'bytes');
   }
 } finally {

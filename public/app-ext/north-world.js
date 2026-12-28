@@ -1905,6 +1905,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       lakeGarden.current?.watch(treeSeason);
       inshore.current?.watch(pos);
       parkGate.current?.watch(treeSeason);
+      lattice.current?.watch(pos,treeSeason);
       smallPlots.current?.watch(treeSeason);
       birches.current?.watch(treeSeason,light);
       harvest.current?.watch();

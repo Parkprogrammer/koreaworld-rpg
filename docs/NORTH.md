@@ -931,6 +931,10 @@ Choose **Songhak-ri Farm Village** to arrive on the main lane southwest of centr
 
 Look through the three courses of pierced brickwork into a yard. The two taller white posts frame the way to the front step. Ten houses close to a cross street have open frontages.
 
+마당마다 디딤길 양쪽에 흙을 돋웠다. 여름과 가을에는 잎채소가 자라고, 겨울과 봄에는 빈 이랑이 보인다. 담 너머로 가까이 가면 창틀의 살과 물끊기, 흰 처마 안쪽과 현관 계단도 살펴볼 수 있다.
+
+Raised beds flank the paving slabs. Look for leafy vegetables in summer and autumn and bare ridges in winter and spring. Up close, look under the white eaves and along the projecting sills and the front step.
+
 ### 중평 농장마을 / Jungphyong Farm Village
 
 **중평 농장마을**을 검색하면 녹색 지붕이 두 채 이어지는 골목에 선다. 현관 위의 세 환기구와 양쪽에 한 층씩 포개진 발코니를 올려다볼 수 있다. 골목 안쪽에는 붉은 지붕 네 채가 있다. 서쪽 원형 건물은 하얀 아치가 끊어지는 자리에서 푸른 지붕의 이음새가 보인다.
