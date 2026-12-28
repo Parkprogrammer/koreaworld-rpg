@@ -1,13 +1,13 @@
 # 관광지와 마을 연계 버스 / Buses to sights and villages
 
-- Before / origin/main `d05acace97093c202ea669b072b29ca0d5463211`
-- After / feature `31cd0332138a721e3824f7c6e14a4f63a130ae84`
+- Before / origin/main `af8d87242dfad3d4bfb6a433d979e01e9d549b39`
+- After / feature `ec21a27471957f2cdb1de1d307cf1b9c61eca267`
 
 |화면 / View|기기 / Device|변경 전|변경 후|차이 / Diff|
 |---|---|---|---|---|
-|기본 목록 / Regular|PC 1366 × 768|[Before](regular/pc-before.png)|[After](regular/pc-after.png)|[0.55%](regular/pc-diff.png)|
+|기본 목록 / Regular|PC 1366 × 768|[Before](regular/pc-before.png)|[After](regular/pc-after.png)|[0.61%](regular/pc-diff.png)|
 |봉황마을 / Village|PC 1366 × 768|[Before](pc-before.png)|[After](pc-after.png)|[17.95%](pc-diff.png)|
-|기본 목록 / Regular|Mobile 360 × 740|[Before](regular/mobile-before.png)|[After](regular/mobile-after.png)|[27.45%](regular/mobile-diff.png)|
+|기본 목록 / Regular|Mobile 360 × 740|[Before](regular/mobile-before.png)|[After](regular/mobile-after.png)|[27.58%](regular/mobile-diff.png)|
 |봉황마을 / Village|Mobile 360 × 740|[Before](mobile-before.png)|[After](mobile-after.png)|[31.24%](mobile-diff.png)|
 
 강원 대화터미널(x 130144, z 7344)에서 수요일, 모든 환승 유형, 모든 목적지, 환승 지점 출발 조건으로 비교했습니다. 기본 목록에 ‘관광지와 마을 보기’ 버튼이 추가됩니다. 같은 ‘봉황마을’ 검색어에 대해 기존 목록은 0건이고 새 목록은 개수2리에서 내리는 1개 경로를 표시합니다. 두 번째 화면에서만 변경 후 새 버튼을 눌렀습니다.
