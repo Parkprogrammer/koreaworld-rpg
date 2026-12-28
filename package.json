@@ -105,6 +105,7 @@
     "fetch-shops": "node scripts/fetch-shops.mjs",
     "fetch-seoul-open": "node scripts/fetch-seoul-open.mjs",
     "check-apis": "node scripts/check-apis.mjs",
+    "bench:mobile": "node scripts/mobile-benchmark.mjs",
     "bench:render": "node scripts/render-benchmark.mjs",
     "perf:quick": "npm run build && node tests/perf-budget.mjs --static-only && node tests/indoor-furnishings.mjs --packed",
     "perf:ab": "node scripts/perf-ab.mjs",

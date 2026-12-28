@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { trackStorage } from './lib/gl-storage.mjs';
 import { summarize, gpuTimer } from './lib/render-samples.mjs';
-import { makePanel, measure, openScene } from './lib/render-probe.mjs';
+import { locations, makePanel, measure, openScene } from './lib/render-probe.mjs';
 
 const { values: args } = parseArgs({ options: {
   out: { type: 'string' }, suite: { type: 'string', default: 'all' }, rounds: { type: 'string', default: '2' },
@@ -23,15 +23,6 @@ if (!existsSync('dist/index.html')) throw Error('Run npm run build first');
 if (existsSync(join(out, 'runs.json'))) throw Error('Choose an empty output directory');
 mkdirSync(out, { recursive: true });
 const size = [1920, 1080];
-const locations = {
-  gangnam: [37.4985, 127.0274, 0, 1.7, 0, 60, 0],
-  myeongdong: [37.5635, 126.985, 350, 1.8, 0, 65, 20],
-  station: [37.55476, 126.97225, 270, 5, 6, 65, 0],
-  yeouido: [37.5259, 126.9252, 50, 4, 8, 65, 15],
-  hangang: [37.5286, 126.9342, 24, 10, -9, 68, 0],
-  gwanak: [37.449, 126.964, 330, 18, -12, 68, 0],
-  highway: [36.795912, 127.167827, 157, 40, -18, 65, 0]
-};
 // The original 0.5M to 8M sweep and a stress range for fast GPUs. Values are subdivisions per tile.
 const grid = [
   [50, 50], [100, 50], [100, 100], [150, 100], [200, 100], [250, 100], [250, 120], [250, 160],

@@ -1,5 +1,15 @@
+export const locations = {
+  gangnam: [37.4985, 127.0274, 0, 1.7, 0, 60, 0],
+  myeongdong: [37.5635, 126.985, 350, 1.8, 0, 65, 20],
+  station: [37.55476, 126.97225, 270, 5, 6, 65, 0],
+  yeouido: [37.5259, 126.9252, 50, 4, 8, 65, 15],
+  hangang: [37.5286, 126.9342, 24, 10, -9, 68, 0],
+  gwanak: [37.449, 126.964, 330, 18, -12, 68, 0],
+  highway: [36.795912, 127.167827, 157, 40, -18, 65, 0]
+};
+
 // Runs inside a disposable Chrome tab, never imported by the client.
-export async function openScene({ location, quality, size }) {
+export async function openScene({ location, quality, size, cap = 0, emulator = false }) {
   if (window.__loopHook && window.__loopHook !== window.benchPause) throw Error('Another scene owns the frame loop');
   delete window.__loopHook;
   const g = window.__game, r = g.renderer;
@@ -10,9 +20,11 @@ export async function openScene({ location, quality, size }) {
   g.env.pinTod('noon');
   g.weather.setWeather('clear', true, true);
   g.clockH = () => 12;
-  g.st.fpsCap = 0;
-  r.setPixelRatio(1);
-  r.setSize(...size, false);
+  g.st.fpsCap = cap;
+  if (size) {
+    r.setPixelRatio(1);
+    r.setSize(...size, false);
+  }
   const shot = await g.shot(...location);
   g.env.syncTime('noon');
   if (!shot || shot.insideBuilding) throw Error('Camera blocked: ' + JSON.stringify(shot));
@@ -20,8 +32,8 @@ export async function openScene({ location, quality, size }) {
   await new Promise(resolve => setTimeout(resolve, 2000));
   const gl = r.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
-  if (!gpu || /swiftshader|llvmpipe|software rasterizer/i.test(gpu)) throw Error('Hardware GPU required: ' + gpu);
-  return { shot, gpu, quality: g.env.quality, timer: !!gl.getExtension('EXT_disjoint_timer_query_webgl2') };
+  if (!emulator && (!gpu || /swiftshader|llvmpipe|software rasterizer/i.test(gpu))) throw Error('Hardware GPU required: ' + gpu);
+  return { shot, gpu, size: [r.domElement.width, r.domElement.height], quality: g.env.quality, timer: !!gl.getExtension('EXT_disjoint_timer_query_webgl2') };
 }
 
 // One indexed draw, 100 adjacent tiles. Increasing subdivisions changes vertex work,
@@ -165,7 +177,7 @@ export async function measure({ spec, seconds, warm, size, quality, picture }) {
     if (segments && !city && frames.some(f => f.tris !== segments[0] * segments[1] * 200 || f.calls !== 1))
       throw Error('Unexpected grid geometry or draw count');
     if (spec.flat?.some(key => !used.has(key))) throw Error('Material not in view: ' + spec.name);
-    if (frames.length < 10 || (timer.supported && !frames.some(f => f.gpu > 0)))
+    if (frames.length < 10 || (!spec.mobile && timer.supported && !frames.some(f => f.gpu > 0)))
       throw Error('Insufficient frames or no valid timer samples: ' + spec.name);
     const [buffers, textures] = window.__glBytes();
     return { preview, frames, width: w, height: h, buffers, textures, timer: timer.supported };
