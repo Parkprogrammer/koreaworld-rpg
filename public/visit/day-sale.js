@@ -5,7 +5,7 @@ import { visitor } from '../lib/visitor.js';
 
 const pending = new WeakSet();
 
-export function daySale(K, key, date, price, available, message) {
+export function daySale(K, key, date, price, available, message, remember) {
   const current = visitor(K);
   return async () => {
     if (!current()) return;
@@ -22,7 +22,8 @@ export function daySale(K, key, date, price, available, message) {
         if (valid()) K.say('가진 돈이 모자랍니다');
         return;
       }
-      receipt[key] = date;
+      if (remember) remember(receipt, key, date);
+      else receipt[key] = date;
       K.save();
       if (current()) K.say(message);
     } finally {
