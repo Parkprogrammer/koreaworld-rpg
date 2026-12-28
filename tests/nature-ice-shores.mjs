@@ -198,4 +198,36 @@ await flush();
 assert.ok(lakes.at(...other) > 0, 'an old job cannot overwrite the resumed map');
 assert.equal(lakes.at(...point), 0);
 lakes.dispose();
+
+// A direct trip between two reservoirs does not go through the sea or
+// resort handoff. Finish the abandoned sampler after its replacement.
+const trip = createLakeIce({ THREE, H: () => 100 }, sea);
+let samples = 0, started = 0, resume;
+__game.coverAt = (x, z) => { samples++; return cover(x, z); };
+__koopWork.run = steps => {
+  if (++started !== 1) return runAll(steps);
+  assert.equal(steps.next().done, false);
+  return new Promise(resolve => { resume = () => resolve(runAll(steps)); });
+};
+trip.tick(...point);
+const firstSlice = samples;
+assert.ok(firstSlice > 0 && firstSlice < SIZE * SIZE);
+clock += 500;
+trip.tick(...other);
+await flush();
+assert.equal(started, 2, 'the destination need not wait for a paused source job');
+resume();
+await flush();
+assert.equal(samples, firstSlice + SIZE * SIZE, 'the source performs no further terrain reads');
+assert.equal(trip.at(...point), 0);
+assert.ok(trip.at(...other) > 0);
+const sampler = slot.tSea.value;
+clock += 500;
+trip.tick(...point);
+await flush();
+assert.equal(started, 3, 'bypass the previous lake’s cooldown');
+assert.equal(slot.tSea.value, sampler);
+assert.ok(trip.at(...point) > 0);
+assert.equal(trip.at(...other), 0);
+trip.dispose();
 console.log('[OK] ice distance, pixels and texture reuse', { spots: SPOTS.length, wet: total });

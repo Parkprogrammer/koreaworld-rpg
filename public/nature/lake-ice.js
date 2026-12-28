@@ -9,6 +9,8 @@ const { hypot, round, floor, max } = Math;
 const WATER = 3;
 const AGAIN = 420; // metres until the map is drawn again
 const FRESH = 20000; // ms before sampling the banks again
+const REACH = (SIZE / 2 - 1) * CELL;
+const outside = (area, x, z) => area && max(Math.abs(x - area.x), Math.abs(z - area.z)) >= REACH;
 const REMIND = 12e4; // ms between two warnings
 
 /** What to say to a walker: 'broke' when it gives way, 'thin' where it barely carries, or '' */
@@ -27,9 +29,8 @@ export function createLakeIce({ THREE, H }, sea) {
   const told = {};
   let map = null;
   let tex = null;
-  let busy = false;
+  let pending = null;
   let paused = false;
-  let visit = 0;
   let dead = false;
   let next = 0;
   let last = 0;
@@ -62,9 +63,11 @@ export function createLakeIce({ THREE, H }, sea) {
     const u = U.uSea.value;
     if (U.tSea.value !== tex) U.tSea.value = tex;
     u.set([map.box[0], map.box[1], map.box[2] / SIZE, -1]);
+    stats.wet = map.wet;
+    stats.most = map.most;
     stats.on = true;
   }
-  function off() {
+  function unbind() {
     stats.on = false;
     if (!tex) return;
     if (U.tSea.value === tex) {
@@ -72,10 +75,19 @@ export function createLakeIce({ THREE, H }, sea) {
       U.tSea.value = placeholder;
     }
     U.slopes?.replaceHeld?.(tex, placeholder);
-    tex.dispose();
+  }
+  function off() {
+    unbind();
+    tex?.dispose();
     tex = null;
   }
-  async function make(x, z, started) {
+  function cancel() {
+    pending?.steps?.return();
+    pending = null;
+    next = 0;
+  }
+  async function make(job) {
+    const { x, z } = job;
     const g = game();
     const o = g.manifest.origin;
     const line = profile(o.lat - z / o.kz, o.lon + x / o.kx, max(0, H(x, z) || 0), day);
@@ -87,9 +99,9 @@ export function createLakeIce({ THREE, H }, sea) {
       return;
     }
     const st = g.streamer;
-    const steps = iceMap(x, z, (a, b) => (st.hasTerrainAt(a, b) ? g.coverAt(a, b) : -1), line, undefined, true);
+    const steps = job.steps = iceMap(x, z, (a, b) => (st.hasTerrainAt(a, b) ? g.coverAt(a, b) : -1), line, undefined, true);
     const r = await (globalThis.__koopWork ? globalThis.__koopWork.run(steps) : (() => { let s; do s = steps.next(); while (!s.done); return s.value; })());
-    if (dead || started !== visit || sea.stats.on || U.slopes) return;
+    if (job !== pending || sea.stats.on || U.slopes) return;
     const visible = r.wet && r.most >= .5;
     map = visible ? { ...r, ...place } : { ...place, wet: 0, most: 0 };
     map.made = performance.now();
@@ -123,7 +135,7 @@ export function createLakeIce({ THREE, H }, sea) {
       // Let the sea or ski slopes use the sampler. Release the GPU texture
       // now, keeping just the fresh thickness bytes for a quick return.
       if (sea.stats.on || U.slopes) {
-        if (!paused) visit++;
+        if (pending) cancel();
         paused = true;
         if (map && now - map.made >= FRESH) map = null;
         stats.cm = stats.wet = stats.most = 0;
@@ -134,23 +146,37 @@ export function createLakeIce({ THREE, H }, sea) {
         paused = false;
         next = 0;
         if (!fresh) map = null;
-        else { stats.wet = map.wet; stats.most = map.most; }
       }
-      if (map?.wet && map.most >= .5) show();
+      // After a warp the old sampler cannot cover this lake. Stop its
+      // queued rows and let the destination reuse the texture immediately.
+      if (outside(pending, x, z)) cancel();
+      const distant = outside(map, x, z);
+      if (distant) {
+        unbind();
+        stats.wet = stats.most = 0;
+        next = 0;
+      } else if (map?.wet && map.most >= .5) show();
       else off();
       warn(x, z);
-      if (busy || now < next || !game().streamer?.hasTerrainAt?.(x, z)) return;
-      if (globalThis.__koopRush) return;
-      if (fresh) return;
-      busy = true;
-      const started = visit;
-      make(x, z, started).catch(e => console.warn('[ice]', e)).finally(() => {
-        busy = false;
-        next = started === visit ? performance.now() + 2500 : 0;
+      if (pending || now < next || fresh) return;
+      if (globalThis.__koopRush || !game().streamer?.hasTerrainAt?.(x, z)) {
+        if (distant) { map = null; off(); }
+        return;
+      }
+      const job = pending = { x, z };
+      make(job).catch(e => {
+        if (pending !== job) return;
+        if (distant) { map = null; off(); }
+        console.warn('[ice]', e);
+      }).finally(() => {
+        if (pending !== job) return;
+        pending = null;
+        next = performance.now() + 2500;
       });
     },
     dispose() {
       dead = true;
+      cancel();
       off();
       map = null;
       if (game()?.iceAt === at) game().iceAt = null;
