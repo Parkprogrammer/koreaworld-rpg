@@ -48,7 +48,8 @@ export const FALLS = {
   yongso: {
     model: 'waterfall-yangyang-osaek-jujeongol', at: [38.0844313, 128.4302428], name: '용소폭포', height: 420, basin: .5,
     parts: [{ h: 6, w: .75, cols: 8, mist: .4, foot: [-.75, .2, 3, 1.9, 1.9],
-      at: (u, t) => [-1.45 + .35 * t ** .75 + u * (.5 + .5 * t), 5.95 - 5.9 * t, -.45 + 2.9 * sqrt(t) + .42 * cos(u * 1.5) + .06] }],
+      // the jet of the model, a little nearer to the eye
+      at: (u, t) => { const q = t ** .571; return [-1.495 + .35 * q ** .75 + u * (.5 + .5 * q), 6.1 - 6.05 * t, -.36 + 2.9 * sqrt(q) + .42 * cos(u * 1.5)]; } }],
     facts: ['설악산 남쪽 주전골의 붉은 화강암을 타고 물이 둥근 소로 떨어져요', '비가 온 뒤에는 물이 불고, 겨울에는 얼음 기둥이 돼요'],
   },
   yongchu: {
