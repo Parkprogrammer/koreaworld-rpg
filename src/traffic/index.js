@@ -2414,7 +2414,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
               o.ref.shiftE === oe && o.ref.turn && oe?.el >= 0 && !(o.ref.swT > 0) && om[1] < 3 &&
               om[0] < o.ref.len * .5 + ag.len + 1.6 && along > (ag.len + o.ref.len) * .5 &&
               (oe !== me ? pickLane(ag, oe, 1) : ag.lane) === o.ref.lane;
-            if (!into && !queued && (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
+            // A bus on its way to the kerb of its stop: whoever is on that kerb line ahead of it, on this road or the next, is the
+            // vehicle ahead. The test below compares lane centres, and a kerb lies up to 4.85 m beside one (서울대입구, eastbound): the
+            // bus behind saw the bus at the stop only from 12 m, stood within one frame from 9 m/s and sank up to 2 m into it.
+            const ke = oe === me ? om[0] > m[0] && me : oe === ag.nx && ag.nf === me && oe, kS = ag.isBus && ke && dot >= .92 ? busStop(ag, ke) : 0;
+            const kerb = kS > 0 && om[0] > kS - 40 && om[0] < kS + 8 && Mabs(kerbSide(ke, om[0], ag.len) - ag.wid * .5 - .3 - o.ref.lo) <= lim;
+            if (!into && !queued && !kerb && (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
                 ag.lane === o.ref.lane && (ag.pk === ag.edge) === (o.ref.pk === ag.edge) && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
                 Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) > lim)) continue;
           }
@@ -2723,9 +2728,14 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     const sS = ag.isBus ? busStop(ag, e) : ag.hw && !ag.ic ? e.ts : 0;
     const bayCap = ag.kind === 'coach' && !ag.ic && TB && sS > 0 && m[3] <= 0 && m[0] <= sS && m[0] > sS - 40
       ? TB.approach(ag, e) : Infinity;
+    // The approach to a stop: 1.5 m/s2 (estimate, what a city bus brakes at in service) from as far as its speed needs, 40 m from
+    // 40 km/h. It used to start 18 m out at 0.6 /s of the distance, about 6 m/s2 at first (median of the hardest 0.3 s before a call).
+    // A stop on the next road is braked for from this one: 1,531 of the 4,174 stops lie within 42 m of where their road begins.
+    let halt = Infinity; // the speed towards its stop, which passing someone at the kerb (4 m/s below) must not raise
+    const sN = !(sS > 0 && !ag.servedStop && m[0] <= sS) && ag.isBus && ag.nf === e && ag.nx ? busStop(ag, ag.nx) : 0;
+    if (sN > 0 && m[3] <= 0 && bayCap === Infinity) sp = Mmin(sp, halt = Msqrt(.04 + 3 * (e.L - m[0] + sN - 1.8)));
     // One stop per directed edge. A bus can be boxed in at the kerb
     // longer than the cooldown, even after closing its doors.
-    let halt = Infinity; // the speed towards its stop, which passing someone at the kerb (4 m/s below) must not raise
     if (sS > 0 && m[3] <= 0 && bayCap === Infinity && !ag.servedStop) {
       const s = sS - m[0];
       // A bus was held at 9 km/h until 1.8 m short of its stop and then stood within one frame. It now rolls out over the last two
@@ -2741,8 +2751,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
           busTrip.stops++;
           onToast?.(fmt(bT('stop', ag), { stop: e.sn, no: shNo(ag) }));
         }
-      } else if (s >= 1.8 && s < 18) sp = Mmin(sp, Mmax(2.5, s * 0.6));
-      if (s >= 1.8 && s < 3.85) sp = Mmin(sp, halt = Msqrt(.04 + 3 * (s - 1.8)));
+      } else if (s >= 1.8) {
+        // A stop that falls due (the 28 s since the last call run out) when the bus can no longer stand even at 3 m/s2 is passed, as it
+        // was a moment earlier. It stood on the brake for it: 9 m/s to 0 within a bus length. Not the bus the player rides or has called.
+        if (m[1] * m[1] > 1.04 + 6 * (s - 1.8) && ag !== ridingAgent && !ag.way) ag.servedStop = true;
+        else sp = Mmin(sp, halt = Msqrt(.04 + 3 * (s - 1.8)));
+      }
     }
     // 교차로 회전: 다음 간선을 미리 골라 꺾이는 각도만큼 진입 전에 줄인다(직진 18, 직각 5m/s).
     const rem = e.L - m[0], hl = ag.len * 0.5, v = m[1];
