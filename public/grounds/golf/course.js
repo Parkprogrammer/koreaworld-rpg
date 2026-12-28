@@ -3,12 +3,14 @@
 // Rules of Golf (R&A, USGA): a hole is 108 mm wide; the Committee Procedures advise flagsticks of 7 feet (2.13 m) at least.
 // ESTIMATED: where the hole is cut, height of tees and lips, distance and colours of tee markers, the stakes at 100 and 150 m and their colours, water that lies level with its banks.
 import { mix, tint } from '../../nature/kit.js';
-import { turf } from '../../countryside/hill/seasons.js';
+import { straw, turf } from '../../countryside/hill/seasons.js';
 import { LIFT, arc } from '../drape.js';
 import { EDGE } from './format.js';
-import { band, dense, grow, lay } from './surface.js';
+import { band, dense, grow, lay, soften } from './surface.js';
 
-const BENT = [.34, .54, .25];       // bent grass of the greens, green all year
+const BENT = [.37, .49, .26];       // bent grass of the greens: it keeps its green in winter, duller than in summer
+const DORMANT = [.46, .5, .33];
+const COLLAR = .9;                  // metres of longer grass round a green
 const SAND = [.86, .81, .68];
 const WATER = [.16, .26, .27];
 const EARTH = [.45, .4, .28];
@@ -28,8 +30,11 @@ const LEVEL = .5;          // metres the ground under still water may differ
 const over = (f, lift) => (u, v) => f.ground(u, v) + lift;
 
 export function* green(site, f, env, { far, near }) {
-  lay(far, f, site.P, LIFT, BENT, 180);
+  const edge = soften(site.P);
+  const grass = mix(BENT, DORMANT, straw(env.day));
+  lay(far, f, edge, LIFT, grass, 180);
   yield;
+  band(far, f, dense(edge, 12), [[COLLAR, over(f, -.02)], [0, over(f, LIFT)]], mix(grass, turf(env.day), .55));
   const [u, v] = site.pin;
   f.put(near, u, v, 0, LIFT).mark(1).slab(arc(0, 0, HOLE, 0, undefined, 8), 0, .012, [.05, .05, .05]).mark();
   f.put(far, u, v, 0, LIFT).bar([0, -.1, 0], [0, STICK, 0], .02, .016, 4, WHITE, 1);
@@ -62,10 +67,11 @@ export function* tee(site, f, env, out) {
 }
 
 export function* bunker(site, f, env, { far }) {
-  const edge = dense(site.P, 10);
+  const outline = soften(site.P);
+  const edge = dense(outline, 10);
   band(far, f, edge, [[EDGE.bunker, over(f, -.03)], [.15, over(f, LIP)], [-.25, over(f, .04)]], tint(turf(env.day), .97));
   yield;
-  lay(far, f, grow(site.P, -.15), LIFT, SAND, 50);
+  lay(far, f, grow(outline, -.15), LIFT, SAND, 50);
 }
 
 /** Only where the game has no water of its own and the ground is level: the map tiles bring most ponds */

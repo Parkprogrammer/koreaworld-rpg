@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as golf from '../public/grounds/golf/theme.js';
 import { HOLE, STICK } from '../public/grounds/golf/course.js';
 import { KINDS, decode } from '../public/grounds/golf/format.js';
-import { cut, dense, grow, lay } from '../public/grounds/golf/surface.js';
+import { cut, dense, grow, lay, soften } from '../public/grounds/golf/surface.js';
 import { TILE, decodeTile } from '../public/grounds/format.js';
 import { createStore } from '../public/grounds/store.js';
 import { frame } from '../public/countryside/hill/frame.js';
@@ -52,6 +52,9 @@ assert.equal(markersAt(box(-4, -4, 4, 4), [0, 0], Math.PI / 2), 2.5);
 assert.equal(markersAt(box(-4, -.5, 4, .5), [0, 0], Math.PI / 2), 0, 'no markers on a strip');
 
 // ---- surfaces ----
+const soft = soften(box(0, 0, 20, 10));
+assert(soft.length >= 20 && soft.every(([u, v]) => u >= 0 && u <= 20 && v >= 0 && v <= 10), 'rounded within its outline');
+assert(Math.min(...soft.map(p => Math.hypot(...p))) > 2, 'no corner is left');
 
 const kidney = Array.from({ length: 18 }, (_, i) => {
   const [t, r] = [i * Math.PI / 9, 14 + 5 * Math.sin(i * Math.PI / 4.5) + (i === 5 ? -7 : 0)];
@@ -96,7 +99,7 @@ for (const s of all) {
     assert(s.P.length > 2 && s.P.length <= corners && area(s.P) > least / 2 - 1, `${s.k}: outline`);
     for (const [u, v] of s.P) assert(!onBuilding(s.x + u, s.z + v, .4) && !onRoad(s.x + u, s.z + v, .4), `${s.k}: on a building or road`);
   }
-  if (s.kind === 'green') assert(inside(...s.pin, s.P), `${s.k}: the pin stands on the green`);
+  if (s.kind === 'green') assert(inside(...s.pin, soften(s.P)), `${s.k}: the pin stands on the green`);
   if (s.half) for (const q of [-1, 1]) assert(inside(q * s.half * Math.cos(s.dir), -q * s.half * Math.sin(s.dir), s.P), `${s.k}: markers on the tee`);
   if (s.kind === 'stake') assert([100, 150].includes(s.metres) && isFree(s.x, s.z, .4), s.k);
   if (s.kind === 'net') for (let t = -1; t <= 1; t += .1) assert(isFree(s.x + s.end[0] * t, s.z + s.end[1] * t, .3), `${s.k}: a net over a road or building`);
@@ -146,7 +149,8 @@ checkSite(golf, pond, await testEnv({ H: grounds.level, cover: () => 3 }), { far
 
 // tees are straw in winter, greens stay green
 const colour = async (kind, day) => checkSite(golf, all.find(s => s.kind === kind), await testEnv({ H: grounds.level, day }), {}).shapes[0].c.slice(0, 3);
-assert.deepEqual(await colour('green', 15), await colour('green', 190));
+const [winter, summer] = [await colour('green', 15), await colour('green', 190)];
+assert([winter, summer].every(c => c[1] > c[0] && c[1] > 2 * c[2]) && winter[0] > summer[0], 'bent grass stays green, duller in winter');
 assert((await colour('tee', 15))[0] > (await colour('tee', 190))[0] * 1.5);
 
 // ---- a visit ----

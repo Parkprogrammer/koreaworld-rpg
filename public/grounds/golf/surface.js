@@ -83,6 +83,18 @@ export function grow(P, d) {
   });
 }
 
+/** The outline with its corners rounded: the map draws greens and bunkers with few points, on the ground none has a corner. It stays within the outline */
+export function soften(P, points = 20) {
+  let out = P;
+  while (out.length < points) {
+    out = out.flatMap((a, i) => {
+      const b = out[(i + 1) % out.length];
+      return [[a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]];
+    });
+  }
+  return out;
+}
+
 /** Points on an outline at most step metres apart */
 export const dense = (P, step) => P.flatMap((a, i) => {
   const b = P[(i + 1) % P.length];

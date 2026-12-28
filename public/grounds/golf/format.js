@@ -9,7 +9,7 @@ export const KINDS = ['green', 'tee', 'bunker', 'water', 'stake', 'net', 'bays']
 export const STEPS = 512;
 const TURN = 2 * Math.PI / STEPS;
 /** Metres a shape reaches out of its outline */
-export const EDGE = { green: 0, tee: .6, bunker: .9, water: 1.2 };
+export const EDGE = { green: .9, tee: .6, bunker: .9, water: 1.2 };
 export const BAYS_DEEP = 6;
 
 export const toSteps = yaw => ((Math.round(yaw / TURN) % STEPS) + STEPS) % STEPS;
