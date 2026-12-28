@@ -280,7 +280,7 @@ for (const f of walk('public/app-ext')) {
   } else if (f.startsWith('public/app-ext/regional/')) {
     // The explorer is a closed lazy graph. No bundle imports or scene dependencies.
     const edges = {
-      'guide.js': ['./lookup.js', './place.js', './district/guide.js', './access/guide.js'],
+      'guide.js': ['./lookup.js', './district/query.js', './place.js', './district/guide.js', './access/guide.js'],
       'lookup.js': ['./indexing.js'],
       'indexing.js': [],
       'place.js': [],
@@ -288,6 +288,7 @@ for (const f of walk('public/app-ext')) {
       'access/nearby.js': ['../lookup.js', '../indexing.js', '../place.js', './plan.js'],
       'access/plan.js': [],
       'access/view.js': ['./plan.js', './nearby.js'],
+      'district/query.js': ['../indexing.js', '../lookup.js', '../place.js', './directory.js'],
       'district/directory.js': ['../lookup.js', '../indexing.js'],
       'district/guide.js': ['../place.js', './directory.js'],
     };
