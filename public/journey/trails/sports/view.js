@@ -11,7 +11,13 @@ export function openSports(root, ctx, exit) {
   const game = round(ctx);
   const filter = { town: -1, sport: 0, free: false };
   const tags = bits => sports.filter((_, i) => bits & (1 << i)).map(s => t(s)).join(', ');
-  const name = text => globalThis.__i18n?.on ? globalThis.__i18n.place?.(text) ?? t(text) : text;
+  function name(text) {
+    if (!globalThis.__i18n?.on) return text;
+    // The place translator recognizes whole words. Some registers join
+    // the locality and court type, so separate the known suffix for display.
+    const words = text.replace(/([가-힣0-9])(풋살구장|풋살장|테니스장|배드민턴장|축구장|야구장|농구장|배구장|족구장|탁구장|파크골프장|게이트볼장)$/, '$1 $2');
+    return globalThis.__i18n.place?.(words) ?? t(words);
+  }
   const regionLabel = ([ko, en]) => globalThis.__i18n?.on ? en : ko;
   let closed = false, request, page, offset = 0;
   const active = () => !closed && ctx.current() && ctx.active() === game.owner;
@@ -82,7 +88,8 @@ export function openSports(root, ctx, exit) {
     const all = nearby(page, filter, ctx.position());
     const free = action(t('무료로 등록된 종목만'), () => update('free')(!filter.free), filter.free);
     free.setAttribute('aria-pressed', String(filter.free));
-    replace(action(t('시도 선택'), home), title(t('가까운 순') + ' / ' + all.length),
+    const region = regionLabel(regions.find(([key]) => key === page.province));
+    replace(action(t('시도 선택'), home), title(region + ' / ' + t('가까운 순') + ' / ' + all.length),
       select(t('시군구'), [[-1, t('모든 시군구')], ...towns], filter.town, update('town')),
       select(t('종목'), [[0, t('모든 종목')], ...sports.map((s, i) => [1 << i, t(s)])], filter.sport, update('sport')),
       free);
