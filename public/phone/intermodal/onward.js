@@ -20,7 +20,7 @@ export function localResults(state, ui, actions) {
     'Direct lines on the arrival day and straight-line distances. Connection times and walking routes are unverified.');
   const link = (pin, label, meters) => row('🚏', nm(pin[0]), label, Math.round(meters) + ' m',
     () => actions.navigate({ name: pin[0], x: pin[3], z: pin[4] }));
-  return card(esc(state.mapSearch.goal.name) + ' · ' + days[day], m(note) +
+  return card(esc(state.mapSearch.goal.name) + ', ' + days[day], m(note) +
     (partial ? '<p>' + tr('일부 지역이나 노선만 표시했습니다.', 'Coverage is limited.') + '</p>' : '') +
     (!rides.length ? '<p>' + tr('조회한 범위에서 해당 요일의 직행버스를 찾지 못했습니다.',
       'No direct bus found for this day in the searched area.') + '</p>' : '') +
