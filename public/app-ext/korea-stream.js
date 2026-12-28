@@ -1679,19 +1679,17 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // min and max cost the same for any window (van Herk / Gil-Werman). Only on built ground (BUMP_COV: town, plazas, bare, parking, school
     // grounds), never forest, parks, town trees, campus greens, wetland or fields (wooded hills, park knolls, tumuli), and at most BUMP_MAX m.
     // Here only the cut (bumpD) is taken; it is applied after the OSM land use and water passes, so an OSM park or wood (Daegu Dalseong) keeps its hill
-    // The overview and offline patches have no radar bumps. Only allocate
-    // the correction grids when there are actual elevation samples.
-    let bumpD, bumpT, byTower, doubt = false, cut = false, openG = null;
+    // Allocate each correction or landmark grid only on its first use.
+    // The opened ground itself is still needed for beaches on unbuilt tiles.
+    let bumpD, bumpT, byTower, openG = null;
     if (dMap.size) {
-      bumpD = new Float32Array(n * n);
-      bumpT = new Float32Array(n * n);
-      byTower = new Uint8Array(n * n);
-      const onHill = new Uint8Array(n * n);
+      let onHill;
       // A tower also lifts the lawn or park beside it in the radar surface (Daejeon City Hall: 85 m against 58 m around, half of it on park cells).
       // Cells within TOWER_R of a landmark of TOWER_H m or more count as built. The flat overview and relief tests still keep real hills.
       for (const l of towers()) {
         const R = l.r + TOWER_R; if (l.x + R < x0 || l.x - R > x0 + (n - 1) * cell || l.z + R < z0 || l.z - R > z0 + (n - 1) * cell) continue;
-        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if ((x0 + i * cell - l.x) ** 2 + (z0 + j * cell - l.z) ** 2 < R * R) (l.hill ? onHill : byTower)[j * n + i] = 1;
+        const mask = l.hill ? (onHill ??= new Uint8Array(n * n)) : (byTower ??= new Uint8Array(n * n));
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if ((x0 + i * cell - l.x) ** 2 + (z0 + j * cell - l.z) ** 2 < R * R) mask[j * n + i] = 1;
       }
       const G = 20, R = BUMP_R, S = BUMP_S, M = 2 * R + S + BUMP_H + 1, N = Mc((n - 1) * cell / G) + 1 + 2 * M, NN = N * N;
       const E = new Float32Array(NN), T = new Float32Array(NN), Hi = new Float32Array(NN), Lo = new Float32Array(NN), g = new Float32Array(N), h = new Float32Array(N);
@@ -1720,15 +1718,15 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       openG = (i, j) => at(E, i, j);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const q = j * n + i;
-        if (noDem[q] || cover[q] === 3 || !BUMP_COV.has(cover[q]) && !byTower[q]) continue;
+        if (noDem[q] || cover[q] === 3 || !BUMP_COV.has(cover[q]) && !byTower?.[q]) continue;
         const o = at(E, i, j); if (!(o < heights[q])) continue;
         const u = (x0 + i * cell) / 100, v = (z0 + j * cell) / 100, a = Mf(u), b = Mf(v), fu = u - a, fv = v - b;
         const level = (flat(a, b) * (1 - fu) + flat(a + 1, b) * fu) * (1 - fv) + (flat(a, b + 1) * (1 - fu) + flat(a + 1, b + 1) * fu) * fv;
         // beside a tower the overview carries part of the mound itself, so a doubtful overview (30 to 45 m) counts as flat there
-        const w = at(Hi, i, j) * (byTower[q] ? Mn(1, level * 8) : level);
+        const w = at(Hi, i, j) * (byTower?.[q] ? Mn(1, level * 8) : level);
         const d = heights[q] - Mx(0, heights[q] - BUMP_MAX, o), t = at(Hi, i, j) * d;
-        if (w > 0) { bumpD[q] = w * d; cut = true; }
-        if (t > bumpD[q] + .5 && !onHill[q]) { bumpT[q] = t; doubt = true; }
+        if (w > 0) (bumpD ??= new Float32Array(n * n))[q] = w * d;
+        if (t > (bumpD?.[q] ?? 0) + .5 && !onHill?.[q]) (bumpT ??= new Float32Array(n * n))[q] = t;
       }
     }
     await brk();
@@ -1961,7 +1959,8 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // Beside a mountain the overview is never flat, and a whole city centre kept its bumps (Seomyeon in Busan: 42 m at a tower block on ground
     // of 18 m, so the junction climbed 9 m in 50 m). There the buildings are the witness: a bump goes as far as their mass explains it. A hill
     // with a park or low houses on it has little of that and stays.
-    if (doubt && land) {
+    if (bumpT && land) {
+      bumpD ??= new Float32Array(n * n);
       const near = sks.slice(0, 4).filter(Boolean).flatMap(s => s.blds);
       for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (a < 0 || a > 1 || b < 0 || b > 1) near.push(...(await readSlot(tx * 2 + a, tz * 2 + b, missing))?.blds || []);
       const m = massCut(near, n, cell, x0, z0);
@@ -1970,9 +1969,10 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       for (let q = 0; q < n * n; q++) bumpD[q] += bumpT[q];
       await brk();
     }
-    if (cut || (doubt && land)) {
-      const ex = new Float32Array(n * n), t = new Float32Array(n * n);
-      for (let q = 0; q < n * n; q++) ex[q] = inlandW[q] || cover[q] === 3 || !BUMP_COV.has(cover[q]) && !byTower[q] ? 1 : 0;
+    if (bumpD) {
+      // The horizontal pass overwrites every cell before the vertical read.
+      const ex = new Float32Array(n * n), t = bumpT ?? new Float32Array(n * n);
+      for (let q = 0; q < n * n; q++) ex[q] = inlandW[q] || cover[q] === 3 || !BUMP_COV.has(cover[q]) && !byTower?.[q] ? 1 : 0;
       for (let k = 0; k < 2; k++) { const A = k ? t : ex, B = k ? ex : t; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = 0, c = 0; const at = k ? j : i, r = Mn(3, at, n - 1 - at); /* narrower at the rim, so both tiles of an edge see the same cells */ for (let d = -r; d <= r; d++) { const a = at + d; v += A[k ? a * n + i : j * n + a]; c++; } B[j * n + i] = v / c; } }
       for (let q = 0; q < n * n; q++) if (bumpD[q] && !inlandW[q] && cover[q] !== 3) heights[q] -= bumpD[q] * (1 - ex[q]); }
     await brk();

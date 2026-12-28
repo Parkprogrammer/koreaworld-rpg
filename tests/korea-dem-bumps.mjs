@@ -142,11 +142,34 @@ const relief = (t, x, z, r) => { let lo = 1e9, hi = -1e9; for (let dz = -r; dz <
   }
   const a = Math.floor(x / 1000), b = Math.floor(z / 1000);
   const read = () => kr.buildTerrain(a, b);
-  const buf = await read(), t = decodeTerrainTile(buf);
-  for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
-    assert.equal(hAt(t, x + (i ? 150 : -150), z + (j ? 150 : -150)), 512 + 10 * i + 20 * j);
+  // A corrupt image must neither inherit the last good column nor
+  // evict the three good neighbours when the failed image is retried.
+  const fetchTile = globalThis.fetch, loaded = [];
+  let broken = true;
+  globalThis.fetch = async (url, options) => {
+    const key = String(url).match(/14\/1404[23]\/634[12]\.png$/)?.[0];
+    if (key) loaded.push(key);
+    if (broken && key === '14/14043/6341.png') return new Response('broken');
+    return fetchTile(url, options);
+  };
+  try {
+    const partial = decodeTerrainTile(await read());
+    assert.equal(kr.demWait(a, b), true);
+    assert.equal(hAt(partial, x - 150, z - 150), 512);
+    assert.equal(hAt(partial, x + 150, z + 150), 542);
+    assert.ok(Math.abs(hAt(partial, x + 150, z - 150) - 512) > 1);
+    broken = false;
+    loaded.length = 0;
+    const buf = await read(), t = decodeTerrainTile(buf);
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      assert.equal(hAt(t, x + (i ? 150 : -150), z + (j ? 150 : -150)), 512 + 10 * i + 20 * j);
+    }
+    assert.equal(kr.demWait(a, b), false);
+    assert.deepEqual(await read(), buf, 'same Pyeongchang relief after a warm rebuild');
+    assert.deepEqual(loaded, ['14/14043/6341.png']);
+  } finally {
+    globalThis.fetch = fetchTile;
   }
-  assert.deepEqual(await read(), buf, 'same Pyeongchang relief after a warm rebuild');
 }
 
 // 5. wiring: the DEM box is widened by BUMP_M, the cut is applied after the OSM land use and water passes, at most BUMP_MAX
