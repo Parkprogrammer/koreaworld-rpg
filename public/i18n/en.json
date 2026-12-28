@@ -28401,6 +28401,7 @@
   "셀프 수속": "Self check-in",
   "창가석 수속 / 잠시 멈춰 주세요.": "Pause here to check in for a window seat.",
   "통로석 수속 / 잠시 멈춰 주세요.": "Pause here to check in for an aisle seat.",
+  "{0}행 {1} / 01번 탑승구 / {2}석 / 수하물표 {3}": "{1} to {0}, Gate 01, Seat {2}. Bag tag {3}.",
   "{0}행 {1} / 01번 탑승구 / {2}석 / 짐은 양쪽 끝에서 부치세요.": "{1} to {0}, Gate 01, Seat {2}. Bag drop at either end.",
   "먼저 입구의 셀프 수속 기기에서 탑승권을 받으세요.": "Collect your boarding pass at the entrance kiosk first.",
   "수하물표 {0}": "Bag tag {0}",
