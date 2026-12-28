@@ -11,7 +11,16 @@ export function mount(root, ui, ctx, back) {
   const { t, game } = ctx;
   const owner = ctx.active(), source = reader();
   const lang = globalThis.__i18n;
-  const place = text => lang?.name?.(text, 'place') || text;
+  function place(text) {
+    if (!lang?.on || !lang.place) return text;
+    // Translate each name once. The phone would romanize a parenthetical
+    // Korean name a second time. Separate the long standard village suffix.
+    const m = /^(.+?)(어촌|농촌)?체험휴양마을$/.exec(text);
+    if (!m) return lang.place(text);
+    const suffix = m[2]?.startsWith('어촌') ? ' Fishing Village'
+      : m[2] ? ' Farm Village' : ' Experience Village';
+    return lang.place(m[1]) + suffix;
+  }
   const regions = provinces.map(([ko, en], i) => [i, lang?.on ? en : ko]);
   let live = true, data, generation = 0, town = -1, category = -1;
   const current = () => live && ctx.current?.() !== false && ctx.active() === owner;
@@ -21,8 +30,10 @@ export function mount(root, ui, ctx, back) {
 
   root.replaceChildren();
   root.scrollTop = 0;
-  button(row(root), t('출하 화면'), () => { if (live) back(); });
-  const top = box(root, t('체험마을 찾기'));
+  const top = add(root, 'section');
+  const title = row(top);
+  line(title, t('체험마을 찾기'), true);
+  button(title, t('출하 화면'), () => { if (live) back(); });
   line(top, t('공공데이터포털, 2026년 9월 기준입니다. 체험 내용과 운영 여부는 달라질 수 있어요.'));
   line(top, t('게임 지도에 마을 대표 지점을 표시합니다. 실제 입구와 다를 수 있어요.'));
   select(top, '시도 선택', [[-1, t('지역을 선택하세요')], ...regions], resume, id => choose(Number(id)));
@@ -108,6 +119,7 @@ export function mount(root, ui, ctx, back) {
           previousNotice = message;
           message.textContent = arrived(ctx, item) ? t('체험마을 근처에 도착했어요.')
             : t('걸어서 대표 지점 가까이 가세요.') + ' ' + t('판정 거리') + ' ' + reach + ' m';
+          message.scrollIntoView?.({ block: 'nearest' });
         });
       }
     }
