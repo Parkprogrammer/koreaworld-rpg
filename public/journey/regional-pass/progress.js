@@ -34,14 +34,22 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
     active = { category, route, index, stop, x, z };
     saved.passTrip = { category, id:route.id, index };
   }
+  // A save import retires this instance without ending the newly imported trip.
+  let disposed = false;
+  function dispose() {
+    disposed = true;
+    release();
+    active = null;
+  }
   function stop() {
+    if (disposed) return;
     release();
     active = null;
     delete saved.passTrip;
     save();
   }
   function start(category, route, index = 0, restoring = false) {
-    if (!Number.isInteger(index) || !route?.stops[index]) return false;
+    if (disposed || !Number.isInteger(index) || !route?.stops[index]) return false;
     target(category,route,index);
     point(!restoring);
     if (!restoring) save();
@@ -67,5 +75,5 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
     }
     return true;
   }
-  return { start, stop, step, point, done, get active(){ return active; } };
+  return { start, stop, step, point, done, dispose, get active(){ return active; } };
 }

@@ -12,21 +12,40 @@ const sections = new Map([
 export async function connect(ctx) {
   const pass = createPass(ctx);
   const book = bookmarks(ctx);
+  let disposed = false, dialog, pending;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    ctx.signal?.removeEventListener('abort',dispose);
+    pending?.cancel();
+    if (dialog?.open) dialog.close();
+    pass.dispose();
+  }
+  if (ctx.signal?.aborted) dispose();
+  else ctx.signal?.addEventListener('abort',dispose,{once:true});
+
+  // Import may reuse the checkpoint object. Capture its values before any await.
+  const trip = ctx.saved.passTrip;
+  const {category,id,index} = trip ?? {};
+  const current = () => !disposed && ctx.saved.passTrip===trip &&
+    trip?.category===category && trip?.id===id && trip?.index===index;
   let store;
-  if (ctx.saved.passPlan) {
+  if (!disposed && ctx.saved.passPlan) {
     const {planStore} = await import('./circuit.js');
     store = planStore(ctx);
   }
-  const trip = ctx.saved.passTrip;
   let ready = true;
-  if (trip?.category==='outings') await restoreOuting(trip,()=>true);
-  else ready = await restore(pass,trip,sections);
+  if (current()) {
+    if (category==='outings') await restoreOuting(trip,current);
+    else ready = await restore(pass,trip,sections,extend,{signal:ctx.signal,valid:current});
+  }
 
   async function restoreOuting(trip,valid) {
     try {
       const {provinceFor,loadProvince} = await import('./outings-data.js');
+      if (!valid()) return;
       const region = provinceFor(trip.id);
-      const data = region && await loadProvince(region);
+      const data = region && await loadProvince(region,ctx.signal);
       if (!valid() || ctx.saved.passTrip!==trip) return;
       const route = data?.routes.find(r=>r.id===trip.id);
       if (!route || !Number.isInteger(trip.index) || !pass.start('outings',route,trip.index,true)) pass.stop();
@@ -34,9 +53,8 @@ export async function connect(ctx) {
       // A network failure must leave this save recoverable.
     }
   }
-  let dialog;
   function open() {
-    if (dialog?.open) return;
+    if (disposed || dialog?.open) return;
     const en = ctx.english(), t = (ko,english) => en ? english : ko;
     const title = t('지방 여행 수첩','Regional journeys');
     const d = dialog = document.createElement('dialog');
@@ -65,14 +83,14 @@ export async function connect(ctx) {
           (parent===head?'':'margin:7px 0;width:100%'),parent);
         if (kind) templates[kind] = b.cloneNode(false);
       }
-      b.onclick = fn;
+      b.onclick = e => { if (!disposed && d.open) return fn(e); };
       return b;
     };
     button(t('닫기','Close'),()=>d.close(),head);
     const body = el('div','','margin-top:12px');
     const note = text => el('p',text,'color:#b8d8d5;margin:10px 0;word-break:keep-all;overflow-wrap:anywhere',body);
     const action = (text,fn,primary) => button(text,fn,body,primary);
-    const loads = requests();
+    const loads = pending = requests();
     let revision = 0;
     function reset() {
       if (d.open) d.scrollTop = 0;
@@ -102,8 +120,13 @@ export async function connect(ctx) {
         note(t('저장한 여행을 불러오지 못했어요','Could not load saved journey'));
         const retry = action(t('다시 시도','Retry'),async()=>{
           retry.disabled = end.disabled = true;
-          ready = await restore(pass,ctx.saved.passTrip,sections);
-          if (d.open) home();
+          const signal = loads.begin();
+          const valid = () => current() && d.open;
+          const resumed = await restore(pass,trip,sections,extend,{signal,valid});
+          if (!signal.aborted && d.open) {
+            ready = resumed;
+            home();
+          }
         });
         const end = action(t('여행 그만두기','End journey'),()=>{
           ready = true;
@@ -280,7 +303,7 @@ export async function connect(ctx) {
       loads.cancel();
       d.remove();
       // A close event can arrive after open() has installed a new dialog.
-      if (dialog === d) dialog = null;
+      if (dialog === d) dialog = pending = null;
       window.__i18n?.releaseDetached?.();
     },{once:true});
     document.body.append(d);
@@ -293,5 +316,5 @@ export async function connect(ctx) {
     if (!pass.active) store?.finish(current.category,current.route.id);
     return true;
   }
-  return {open,step,stop:pass.stop,get active(){return pass.active;}};
+  return {open,step,dispose,stop:pass.stop,get active(){return pass.active;}};
 }
