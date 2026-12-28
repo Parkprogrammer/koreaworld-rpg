@@ -587,7 +587,7 @@
   // 놀이 카드는 그림 글자를 선 그림(data-e, ui/line-icons.js)으로 떼어 놓는다. 사전의 키에는 그림 글자가 있으므로 붙여서 찾고 다시 뗀다
   function drawn(n, v) {
     const a = n.previousSibling?.dataset?.e, b = !a && n.nextSibling?.dataset?.e; if (!a && !b) return tr(v);
-    const r = tr(a ? `${a} ${v}` : `${v} ${b}`); return (a && r.startsWith(a) ? r.slice(a.length) : b && r.endsWith(b) ? r.slice(0, -b.length) : r).trim();
+    const r = tr(a ? `${a} ${v}` : `${v} ${b}`); return (a && r.startsWith(a) ? r.slice(a.length) : b && r.endsWith(b) ? r.slice(0, -b.length) : r).trim().replace(/^/, /^\s*/.exec(v)[0]) + /\s*$/.exec(v)[0];
   }
   function doText(n) {
     const v = n.data;
