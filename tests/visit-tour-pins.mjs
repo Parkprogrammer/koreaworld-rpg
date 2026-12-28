@@ -171,8 +171,12 @@ test('hands that time out behind a wall cannot collect from a distance or on ano
   await press(tour, s, undefined, 2.92);
   assert.ok(Math.abs(kit.away(s) - 1.91) < .001);
   barrier = false;
-  kit.P.y = 4;
-  await press(tour, s);
+  // The prompt disappears on the upper level. A press already under
+  // way when the floor changes must still be rejected at touch time.
+  await press(tour, s, () => { kit.P.y = 4; });
+  const offers = [];
+  tour.near(offers);
+  assert.equal(offers.length, 0);
   assert.equal(done.mock.callCount(), 0);
   assert.equal(cue.mock.callCount(), 0);
   assert.equal(map.dest, null);
@@ -262,4 +266,38 @@ test('do not release a borrowed destination at an unplaced or covered post', asy
     assert.equal(tour.info().n, 1);
     tour.dispose();
   }
+});
+
+test('a building covering the desk during the last steps defers the stamp until the new location', async t => {
+  cardStub(t);
+  const { enter, kit, map, press, P, messages } = visit('silla');
+  const phone = map.dest = map.phoneGoal = { x: 80, z: 10 };
+  const done = t.mock.method(kit, 'done');
+  let desk;
+  kit.props = { add(q) { desk = q; }, remove() {} };
+  const tour = enter(), stop = tour.stops[0];
+  Object.assign(P, { x: stop.x, z: stop.z + 2.86 });
+  tour.step();
+  const old = stop.x;
+  const choices = [];
+  tour.near(choices);
+  const reach = choices[0].run();
+  for (let i = 0; i < 25; ++i) kit.G.st.seat(1/60);
+  const blocked = (q, r) => q.x === old && q.z === stop.z && r === .12;
+  kit.G.streamer.collider.hits = blocked;
+  assert.equal(desk.redo(), false, 'the hand still owns this desk');
+  for (let i = 0; i < 240 && kit.G.st.seat; ++i) kit.G.st.seat(1/60);
+  await reach;
+  assert.equal(done.mock.callCount(), 0);
+  assert.equal(messages.length, 0);
+  assert.equal(map.dest, phone);
+  desk.redo();
+  kit.place = (x, z) => ({ x: x + 19, y: 0, z });
+  tour.step();
+  assert.equal(stop.x, old + 19);
+  await press(tour, stop);
+  assert.equal(done.mock.callCount(), 1);
+  assert.equal(map.dest.label, '동궁과 월지');
+  tour.dispose();
+  assert.equal(map.dest, phone);
 });
