@@ -17,6 +17,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { decodeChunk, encodeChunk, fineHeight, CHUNK_SIZE, RFLAG_BRIDGE, RFLAG_ONEWAY } from '../src/chunk-format.js';
 import { riverGrid } from './lib/river-water.mjs';
+import { inCgcBand } from '../src/cheonggyecheon.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), at = p => path.join(ROOT, p), json = p => JSON.parse(readFileSync(at(p), 'utf8'));
 const PATH = 7, PLAIN = 2.6, CYCLE = 3.1, ONE_WAY = 2.1, NEW_CYCLE = 3, NEW_FOOT = 2.7, STEP = 2, APART = 2.9, CLOSE = 1.7, SHORT = 16, STEEP = .45, { hypot, floor, ceil, max, min, abs, round } = Math;
@@ -105,6 +106,7 @@ for (const kind of [1, 0]) for (const w of map) {
   const S = sample(w.p, STEP); if (kind) for (const s of S) { const q = ways.near(s[0], s[1], s[2], s[3]); if (q.d > CLOSE && q.d <= APART && abs(q.tag - PLAIN / 2) < .01) { const k = (APART + .05) / q.d; s[0] = q.px + (s[0] - q.px) * k; s[1] = q.pz + (s[1] - q.pz) * k; } } // beside a walk
   const half = (kind ? NEW_CYCLE : NEW_FOOT) / 2;
   const open = S.map(([x, z], i) => {
+    if (inCgcBand(x, z, half)) return false; // the two walled streams draw their own paths on their floors
     if (water.cover(x, z) === 3 || sheer(x, z) || walled(x, z, half + .3) || streets.near(x, z, undefined, undefined, (d, t) => d < t + half + .3).d < Infinity) return false;
     const n = S[i + 1] || S[i - 1]; return !n || abs(water.height(n[0], n[1]) - water.height(x, z)) <= STEEP * max(1, hypot(n[0] - x, n[1] - z));
   });
