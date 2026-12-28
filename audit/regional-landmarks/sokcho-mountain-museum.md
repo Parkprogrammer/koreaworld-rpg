@@ -1,5 +1,11 @@
 # 속초 국립산악박물관 / National Mountain Museum, Sokcho
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](sokcho-mountain-museum-review.jpg)
+
+왼쪽은 교체 전(`7096fe268`), 오른쪽은 교체 후(`2499b8070`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`7096fe268`, left) and after (`2499b8070`, right) from the same position, orientation and field of view.
+
 ## 위치와 자료 / Site and references
 
 주출입구와 수공간, 전시동은 서로 다른 각도로 놓였다. 어두운 금속 외벽을 비스듬히 나누고 황금색 별동은 입구 쪽으로 접었다. 전시동 안쪽의 암벽 형태와 전망 공간은 운영 기관의 층별 안내를 바탕으로 단순화했다.
@@ -24,6 +30,12 @@ Aligning the stair and garden along a single axis would leave a mismatch at the 
 정면의 높은 부분은 창 아래로 발코니를 깊게 넣었다. 반대쪽은 수면 옆 돌 턱과 난간, 바깥 계단의 디딤판을 분리했다. 전망대에서는 발이 닿는 높이와 카메라가 마주치는 지붕을 각각 검사한다.
 
 A recessed balcony sits below the glazing on the high front. By the water the stone edge, railing and treads are separate. The roof tests distinguish the walking surface of the overlook from the structure above it.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](sokcho-mountain-museum.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 
