@@ -20,6 +20,7 @@ export function notice(cm, before, told, now) {
 export function createLakeIce({ THREE, H }, sea) {
   const game = () => globalThis.__game;
   const U = globalThis.__koopSea;
+  const placeholder = U?.tSea?.value;
   const day = winterDay(today());
   const stats = { on: false, cm: 0, wet: 0, most: 0 };
   const told = {};
@@ -39,9 +40,8 @@ export function createLakeIce({ THREE, H }, sea) {
     const [i, j] = [floor(u), floor(v)];
     const [a, b] = [u - i, v - j];
     const d = map.data;
-    const q = (j * SIZE + i) * 4;
-    const r = SIZE * 4;
-    return ((d[q] * (1 - a) + d[q + 4] * a) * (1 - b) + (d[q + r] * (1 - a) + d[q + r + 4] * a) * b) / 255 * MOST_CM;
+    const q = j * SIZE + i;
+    return ((d[q] * (1 - a) + d[q + 1] * a) * (1 - b) + (d[q + SIZE] * (1 - a) + d[q + SIZE + 1] * a) * b) / 255 * MOST_CM;
   }
   const carries = (x, z) => at(x, z) >= HOLDS;
 
@@ -52,9 +52,15 @@ export function createLakeIce({ THREE, H }, sea) {
     stats.on = true;
   }
   function off() {
-    if (!stats.on) return;
     stats.on = false;
-    if (U.uSea.value[3] < 0) U.uSea.value[3] = 0;
+    if (!tex) return;
+    if (U.tSea.value === tex) {
+      U.uSea.value[3] = 0;
+      U.tSea.value = placeholder;
+    }
+    U.slopes?.replaceHeld?.(tex, placeholder);
+    tex.dispose();
+    tex = null;
   }
   async function make(x, z) {
     const g = game();
@@ -64,23 +70,25 @@ export function createLakeIce({ THREE, H }, sea) {
     if (line[0] < .5) {
       map = { ...place, wet: 0, most: 0 };
       stats.wet = stats.most = 0;
+      off();
       return;
     }
     const st = g.streamer;
-    const steps = iceMap(x, z, (a, b) => (st.hasTerrainAt(a, b) ? g.coverAt(a, b) : -1), line);
+    const steps = iceMap(x, z, (a, b) => (st.hasTerrainAt(a, b) ? g.coverAt(a, b) : -1), line, undefined, true);
     const r = await (globalThis.__koopWork ? globalThis.__koopWork.run(steps) : (() => { let s; do s = steps.next(); while (!s.done); return s.value; })());
-    if (dead) return;
-    map = r.wet ? { ...r, ...place } : { ...place, wet: 0, most: 0 };
+    if (dead || sea.stats.on || U.slopes) return;
+    const visible = r.wet && r.most >= .5;
+    map = visible ? { ...r, ...place } : { ...place, wet: 0, most: 0 };
     stats.wet = r.wet;
     stats.most = r.most;
-    if (!r.wet) return;
+    if (!visible) return off();
     if (!tex) {
-      tex = new THREE.DataTexture(r.data, SIZE, SIZE);
+      tex = new THREE.DataTexture(r.data, SIZE, SIZE, THREE.RedFormat);
       tex.magFilter = tex.minFilter = THREE.LinearFilter;
       tex.generateMipmaps = false;
     } else {
       // A finished map is immutable. Share its pixels with collision reads
-      // instead of keeping a second RGBA buffer after every move.
+      // instead of keeping a second buffer after every move.
       tex.image.data = r.data;
     }
     tex.needsUpdate = true;
@@ -108,9 +116,12 @@ export function createLakeIce({ THREE, H }, sea) {
       const now = performance.now();
       if (dead || !U || day > 150) return;
       // the sea comes first where there is one
-      if (sea.stats.on) return void (stats.on = false);
-      // and at a ski resort the map holds the prepared snow (visit/east/ski/slopes.js)
-      if (U.slopes) return void (stats.on = false);
+      // At a ski resort the same slot holds prepared snow.
+      if (sea.stats.on || U.slopes) {
+        map = null;
+        stats.cm = stats.wet = stats.most = 0;
+        return off();
+      }
       if (map?.wet && map.most >= .5) show();
       else off();
       warn(x, z);
@@ -127,7 +138,7 @@ export function createLakeIce({ THREE, H }, sea) {
     dispose() {
       dead = true;
       off();
-      tex?.dispose();
+      map = null;
       if (game()?.iceAt === at) game().iceAt = null;
     },
   };

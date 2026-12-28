@@ -47,6 +47,12 @@ for (const { name, at } of SPOTS) {
     if (k === wet.length) slices++;
   } while (!turn.done);
   const map = turn.value;
+  const live = runAll(iceMap(x, z, cover, line, undefined, true));
+  assert.deepEqual(live.box, map.box);
+  assert.equal(live.wet, map.wet);
+  assert.equal(live.most, map.most);
+  assert.equal(live.data.byteLength, SIZE * SIZE);
+  for (let q = 0; q < wet.length; q++) assert.equal(live.data[q], map.data[q * 4], name);
   assert.ok(map.wet > 0 && slices > 4, name + ': work must yield after terrain sampling');
   assert.equal(map.wet, wet.reduce((n, cell) => n + cell, 0));
   total += map.wet;
@@ -64,7 +70,7 @@ for (const { name, at } of SPOTS) {
 }
 
 // Move the texture across two reservoirs. No second copy of the latest
-// RGBA map may be pinned by the texture after the first refresh.
+// thickness map may be pinned by the texture after the first refresh.
 const origin = { lat: 37.5665, lon: 126.978, kx: 88237.38064104556, kz: 110950 };
 globalThis.__game = { coverAt: cover, manifest: { origin }, streamer: { hasTerrainAt: () => true }, st: {} };
 globalThis.__koopSea = { uSea: { value: new Float32Array(4) }, tSea: { value: null } };
@@ -72,7 +78,8 @@ let latest, clock = 0;
 globalThis.__koopWork = { run: steps => (latest = runAll(steps)) };
 globalThis.performance = { now: () => clock };
 Date.now = () => Date.UTC(2026, 0, 20);
-const ice = createLakeIce({ THREE, H: () => 100 }, { stats: {} });
+const sea = { stats: {} };
+const ice = createLakeIce({ THREE, H: () => 100 }, sea);
 let texture;
 for (const spot of [SPOTS[0], SPOTS[2]]) {
   const point = toXZ(...spot.at);
@@ -84,13 +91,43 @@ for (const spot of [SPOTS[0], SPOTS[2]]) {
   texture ||= __koopSea.tSea.value;
   assert.equal(texture, __koopSea.tSea.value);
   assert.equal(texture.image.data, latest.data);
+  assert.equal(texture.format, THREE.RedFormat);
+  assert.equal(texture.image.data.byteLength, SIZE * SIZE);
+  // A half-cell diagonal samples four pixels, including across a row boundary.
+  const q = (SIZE / 2) * (SIZE + 1);
+  const cm = [q, q + 1, q + SIZE, q + SIZE + 1].reduce((s, i) => s + latest.data[i], 0) / 4 / 255 * MOST_CM;
+  __game.coverAt = () => 3;
+  assert.equal(ice.at(latest.box[0] + (SIZE / 2 + .5) * CELL, latest.box[1] + (SIZE / 2 + .5) * CELL), cm);
+  __game.coverAt = cover;
 }
+let releases = 0;
+texture.addEventListener('dispose', () => releases++);
 clock += 3000;
 __game.coverAt = () => 0;
 ice.tick(10000, 0);
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(ice.stats.wet, 0);
+assert.equal(latest.data, undefined, 'no dry texture allocation');
+assert.equal(releases, 1);
+assert.equal(__koopSea.tSea.value, null);
 __game.coverAt = () => 3;
 assert.equal(ice.at(10000, 0), 0, 'no stale ice before the next tick');
+__game.coverAt = cover;
+const point = toXZ(...SPOTS[0].at);
+clock += 3000;
+ice.tick(...point);
+await new Promise(resolve => setImmediate(resolve));
+ice.tick(...point);
+assert.ok(ice.stats.on);
+__koopSea.tSea.value.addEventListener('dispose', () => releases++);
+const coastal = {};
+__koopSea.tSea.value = coastal;
+__koopSea.uSea.value[3] = 1;
+sea.stats.on = true;
+ice.tick(...point);
+assert.equal(releases, 2);
 ice.dispose();
+assert.equal(releases, 2);
+assert.equal(__koopSea.tSea.value, coastal);
+assert.equal(__koopSea.uSea.value[3], 1);
 console.log('[OK] ice distance, pixels and texture reuse', { spots: SPOTS.length, wet: total });
