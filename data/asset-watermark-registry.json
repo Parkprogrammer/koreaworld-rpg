@@ -19568,40 +19568,28 @@
     {
       "path": "models/heroes/culture-gangneung-arts.glb",
       "watermarkId": "models/heroes/culture-gangneung-arts.glb",
-      "sha256": "2242cb7e01dc3929c0c2522d472df859836fb365914894c501a25f9ee2bcc13f",
-      "bytes": 345812,
+      "sha256": "e13b11503e53dc300a05ddb4d2a51958d14fdd76839b4279a7c9583b1b78fa92",
+      "bytes": 653568,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1281,
-      "matchedBits": 1274,
-      "matchRate": 0.994536,
-      "zScore": 35.3999,
-      "tris": 9012,
+      "geomBits": 1971,
+      "matchedBits": 1873,
+      "matchRate": 0.950279,
+      "zScore": 39.9811,
+      "tris": 14123,
       "quantTransforms": [
         {
           "s": [
-            0.001279742832633797,
-            0.001279742832633797,
-            0.001279742832633797
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
-            -13.333333015441895,
-            10,
-            12.349999904632568
-          ]
-        },
-        {
-          "s": [
-            0.0014893032682496068,
-            0.0014893032682496068,
-            0.0014893032682496068
-          ],
-          "t": [
-            -19.199999809265137,
-            12.700000762939453,
-            -1.0249996185302734
+            0,
+            0,
+            0
           ]
         }
       ]
