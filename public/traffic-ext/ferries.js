@@ -171,7 +171,7 @@ export function createFerries({ THREE, scene, assetUrl }) {
   for (const [m, name] of [[RM, 'regional-ferry-ramps'], [WM, 'regional-ferry-wires']]) { m.name = name; m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); }
   const cars = createFerryCars({ THREE, scene });
   // slipways: 6 ends x SLIP_SEG pieces of a top and two sides, degenerate (all at 0) until laid
-  const SV = 6 * SLIP_SEG * 18, sg = new THREE.BufferGeometry(), sPos = new Float32Array(SV * 3), sCol = new Float32Array(SV * 3), sNor = new Float32Array(SV * 3);
+  const slipVertices = SLIP_SEG * 18, SV = 6 * slipVertices, sg = new THREE.BufferGeometry(), sPos = new Float32Array(SV * 3), sCol = new Float32Array(SV * 3), sNor = new Float32Array(SV * 3);
   for (let k = 0; k < SV; k++) sCol.set([0.3, 0.3, 0.285], k * 3);
   sg.setAttribute('position', new THREE.BufferAttribute(sPos, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sCol, 3)); sg.setAttribute('normal', new THREE.BufferAttribute(sNor, 3));
   const SM = new THREE.Mesh(sg, mat); SM.name = 'regional-ferry-slipways'; SM.frustumCulled = false; SM.visible = false; scene.add(SM);
@@ -259,12 +259,22 @@ export function createFerries({ THREE, scene, assetUrl }) {
     if (service) { service.sync(); clock = service.now() / 1000; } else clock += dt; cars.begin();
     const h = hour(), ok = inService(h) && !gale() && !fogHold(), solids = solidsOf(), st0 = G()?.st, veh = vehicle();
     for (const b of bodies.values()) b.seen = false;
+    let firstSlip = 6, lastSlip = -1;
     let nf = 0, nr = 0, nw = 0, dNear = 1e9, deckCar = false; const queued = [], aboard = [];
     for (const r of R) {
       // near enough to see: any route point within SHOW_R
       let near = false; for (let k = 0; k < r.path.length && !near; k += 8) near = hypot(r.path[k] - P.x, r.path[k + 1] - P.z) < SHOW_R;
       if (!near) { r.run = false; r.now = null; queued.push(0); aboard.push(0); continue; }
-      for (const e of ['a', 'b']) { const j = r.i * 2 + (e === 'b'); if (j < 6 && !laid.has(j) && lay(r, e, j)) { laid.add(j); SM.visible = true; } }
+      // Keep terrain and solids cached, but submit only the nearby route's span.
+      for (const e of ['a', 'b']) {
+        const j = r.i * 2 + (e === 'b');
+        if (j >= 6) continue;
+        if (!laid.has(j)) {
+          if (!lay(r, e, j)) continue;
+          laid.add(j);
+        }
+        firstSlip = min(firstSlip, j); lastSlip = max(lastSlip, j);
+      }
       // a damaged ferry falls behind its timetable, a sinking one stays where it was hit (vehicle-wear.js)
       const id = 'car-ferry-' + r.i, pace = wear().pace(id); if (r.sank && pace) r.lag = 0; r.lag = (r.lag || 0) + dt * (1 - pace); r.sank = !pace;
       // Having waited, it makes up for the time little by little: back on the timetable that everybody shares
@@ -410,6 +420,8 @@ export function createFerries({ THREE, scene, assetUrl }) {
       if (b.on && veh && !veh.driving && onDeck(b, veh.p)) ashore(r, 'a', veh, 'back');
       b.on = b.cars.on = false;
     }
+    SM.visible = lastSlip >= 0;
+    if (SM.visible) sg.setDrawRange(firstSlip * slipVertices, (lastSlip - firstSlip + 1) * slipVertices);
     if (st0) st0.deckCar = deckCar;
     if (nf) {
       const hi = dNear < FERRY_FINE && fineOn(scene), l = hi && details ? 2 : dNear < FERRY_NEAR ? 0 : 1, lr = l === 1 ? 1 : 0;
