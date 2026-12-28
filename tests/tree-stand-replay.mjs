@@ -367,4 +367,75 @@ material.dispose();
     assert.equal(h.p.hs.size, 0, 'no detached tree can remain in the far pool');
   } finally { performance.now = clock; }
 }
+
+// The last preparation step can finish just after its deadline. Between
+// that step and commit, neither a simulation tick nor a late rail survey
+// should mistake the waiting trees for a displayed patch.
+for (const uploaded of [false, true]) {
+  const { THREE, S, manifest, overviewBuf, createZeroHitch, fakeRender, tick } = await import('../scripts/stream-test-world.mjs');
+  const { railReserve } = await import('../public/metro/rail-reserve.js');
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, .1, 2300);
+  const key = '-3,7', chunks = { ...manifest.chunks };
+  for (const [k, { tx, tz }] of Object.entries(chunks))
+    if (k !== key && Math.abs(tx + 3) <= 9 && Math.abs(tz - 7) <= 9) delete chunks[k];
+  const stream = S.createChunkStreamer(scene, { ...manifest, chunks }, overviewBuf, null, createZeroHitch({ scene, camera }));
+  stream.setQuality('low');
+  const pos = new THREE.Vector3(-1250, 40, 3750);
+  camera.position.set(pos.x, 460, pos.z + .02);
+  camera.lookAt(pos);
+  camera.updateMatrixWorld(true);
+  const rail = railReserve(), { refresh, trim } = rail;
+  const patches = [], clock = performance.now;
+  let tiles, pools, time = 3000;
+  rail.refresh = (...args) => { [pools, tiles] = args; refresh(...args); };
+  rail.trim = a => {
+    if (a.length) { time += 20; patches.push(a); }
+    return trim(a);
+  };
+  stream.reserveRail(rail);
+  const stems = a => {
+    const rows = [];
+    for (let i = 0; i < a.length; i += 16) rows.push([a[i + 12], a[i + 14]]);
+    return rows;
+  };
+  const drawn = () => [...pools.values()].flatMap(({ im }) =>
+    im.visible && !im.treeSlot.endsWith('T') ? stems(im.instanceMatrix.array.subarray(0, im.count * 16)) : []).sort();
+  const frame = () => fakeRender(scene, stream.root, camera);
+  try {
+    performance.now = () => time;
+    stream.update(pos, null, true, camera);
+    for (let i = 0; i < 1300 && !patches.length; i++) {
+      await tick();
+      stream.flushCommits(1.8);
+    }
+    assert.ok(patches.length && !tiles.has(key), 'last slice is waiting for the next commit');
+    assert.ok([...pools.values()].every(p => !p.hs.size), 'unfinished tile joined a visible batch');
+    if (uploaded) {
+      const [x, y, z] = patches[0].subarray(12, 15);
+      rail.add({ points: [z - 10, z + 10].map(z => ({ x, z, farX: x, farZ: z, y, kind: 1 })) }, 'late');
+      stream.reserveRail(rail);
+      assert.ok(trim(patches[0]).length < patches[0].length);
+      for (let i = 0; i < 12; i++) frame();
+    }
+    const expected = patches.flatMap(a => stems(trim(a))).sort();
+    assert.ok(expected.length);
+    stream.update(pos, null, false, camera);
+    frame();
+    const tile = tiles.get(key);
+    assert.equal(!tile.waiting, uploaded);
+    if (!uploaded) assert.deepEqual(drawn(), [], 'trees appeared before their street');
+    for (let i = 0; i < 12 && tile.waiting; i++) frame();
+    assert.ok(!tile.waiting);
+    assert.deepEqual(drawn(), expected, 'draw each remaining tree once on the first visible frame');
+
+    // A park planting uses the same assembler but has no tile reveal.
+    const matrix = new Matrix4().makeScale(8, 8, 8).setPosition(pos.x, 15, pos.z);
+    const free = stream.addTrees('zelk', new Float32Array(matrix.elements), [pos.x, 19, pos.z, 12]);
+    frame();
+    assert.deepEqual(drawn(), [...expected, [pos.x, pos.z]].sort());
+    free();
+    frame();
+    assert.deepEqual(drawn(), expected, 'a detached grove left a tree in the next frame');
+  } finally { performance.now = clock; }
+}
 console.log('Tree stand replay and proxy transitions passed');

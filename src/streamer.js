@@ -2188,8 +2188,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   _px.uShopEdge = { value: spill.value };
   scene.onBeforeRender = function (renderer, target, camera, ...args) {
     const result = before?.call(this, renderer, target, camera, ...args);
-    if (camera?.matrixWorld?.elements)
+    if (camera?.matrixWorld?.elements) {
+      // A tile with no uploads left can change after the simulation packed
+      // the trees. Staged uploads already repacked them in presentTiles.
+      if (treeDirty) packTrees(camera);
       spill.update(camera, _px.uNight.value, _px.uWindowRates.value[3], shEn ? SHOP_EDGES : 4);
+    }
     return result;
   };
   const ROAD_PACK = [...TILE, 'packed'];
@@ -2442,8 +2446,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (h.p) h.p.d = 1;
     }
   };
-  let treeFocus;
+  let treeFocus, treeDirty = false;
   const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .5 : 1, () => globalThis.__game?.mobile?.enabled);
+  function packTrees(camera) {
+    treeFill(camera, shEn, treeFocus);
+    treeDirty = false;
+  }
 
   const bare = () => SMALL && lodCfg === UI.lods.low && !/[?&]relief=[1-9]/.test(QS);
   function* assemble(built, skipDet, sliced) {
@@ -2518,7 +2526,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
             const crown = near && sl.endsWith('C'), pine = sl === 'pineC', lod = near && (crown ? lodOf = { pine, reach: built.treeReach } : lodOf);
             const put = (sl, m) => {
               const p = getTPool(sl, m), h = { p, a: arr, b: built.treeBs || [0, 0, 0, 1e9], on: false, lod };
-              attachTrees(h); (g.userData.shell ||= []).push(h);
+              // Even the last slice can miss this frame. The owner attaches
+              // these handles when it publishes the group.
+              (g.userData.shell ||= []).push(h);
             };
             put(sl, m);
             // The same trees away from the camera (tree-shadows.js)
@@ -2723,7 +2733,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const defDisp = (t, imm) => { if (!t) return; if (imm) (typeof t.dispose === 'function' && !t.isObject3D ? t.dispose() : disposeObject3D(t)); else t.isObject3D ? collectDisp(t, pDisp) : pDisp.push(t); };
   const visual = createTilePresentation(scene, shell, shellFree, defDisp, (e, on) => {
     const { group, tx, tz } = e;
-    if (group) { farSwap(e, on); hlod?.setChunkMasked(tx, tz, on); }
+    if (group) { treeDirty = true; farSwap(e, on); hlod?.setChunkMasked(tx, tz, on); }
     else { setOvMask(tx, tz, on); krMod?.setTileMasked(tx, tz, on); }
   });
   const drainDisposals = () => { while (pDisp.length) disp1(pDisp.pop()); };
@@ -2871,7 +2881,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (trace) performance.mark(trace + '/start');
     const start = trace && performance.now();
     for (const show of batch) show();
-    treeFill(camera, shEn, treeFocus);
+    packTrees(camera);
     if (trace) {
       const end = performance.now();
       performance.mark(trace + '/end');
@@ -3139,7 +3149,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (szA.length && Mh(pos.x - szX, pos.z - szZ) > 60) { szX = pos.x; szZ = pos.z; const u = _px.uSZ.value.fill(0); szA.map(z => [Mh(z[0] - szX, z[1] - szZ), z]).sort((a, b) => a[0] - b[0]).slice(0, 12).forEach(([, z], i) => { u.set(z, i * 8); u[i * 8 + 6] = yellowZone(z); }); }
     lotNext(); visual.prepare(.25);
     treeFocus = pos;
-    if (lCam) lCam.updateMatrixWorld(), treeFill(lCam, shEn, treeFocus);
+    if (lCam) lCam.updateMatrixWorld(), packTrees(lCam);
     lPX = pos.x; lPZ = pos.z; hasP = true; lSpd = vel ? Mh(vel.x || 0, vel.y || 0, vel.z || 0) : 0; lAlt = pos.y - heightAt(pos.x, pos.z);
     // Over 320 km/h up in the air. Modules that dress the street (public/props-ext) rest until the flight slows down: what they
     // build is centimetres in size and left behind within a second.
@@ -3325,7 +3335,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     get rail() { return rail; },
     reserveRail(r) {
       rail = r;
-      r.refresh(tPools, loaded, farBv, streetTreeX);
+      r.refresh(tPools, loaded, farBv, streetTreeX, cmtQ);
+      treeDirty = true;
       bvCmt = -1;
     },
     prime: shell?.prime,
@@ -3351,8 +3362,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       root.add(g);
       // Pooled crowns and trunks are not children of g. Share its visibility
       // bit with both ranges without releasing their instance matrices.
-      for (const h of g.userData.shell || []) h.vis = g;
-      const free = () => { shellFree(g); root.remove(g); g.traverse(o => o.isInstancedMesh && o.dispose()); };
+      for (const h of g.userData.shell || []) { h.vis = g; attachTrees(h); }
+      treeDirty = true;
+      const free = () => { shellFree(g); treeDirty = true; root.remove(g); g.traverse(o => o.isInstancedMesh && o.dispose()); };
       free.group = g;
       return free;
     },

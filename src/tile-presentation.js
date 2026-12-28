@@ -63,17 +63,20 @@ export function createTilePresentation(scene, pool, free, dispose, mask) {
 
     const reveal = () => {
       if (e.back) { remove(e.back); e.back = null; }
-      if (e.waiting) {
+      const waiting = e.waiting;
+      if (waiting) {
         unstage(e);
         e.waiting = false;
         node.visible = true;
         if (e.lakeMesh) e.lakeMesh.visible = true;
+      }
+      if (ranges) {
         for (const h of ranges) {
           if (h.p) attachTrees(h); // treeFill publishes it when in view
-          else h.ok = 1;
+          else if (waiting) h.ok = 1;
         }
+        pool?.shown?.(ranges, node.userData.det);
       }
-      if (ranges) pool?.shown?.(ranges, node.userData.det);
       mask(e, true);
     };
     if (!ranges?.some(h => h.q)) return reveal();

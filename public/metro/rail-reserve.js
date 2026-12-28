@@ -82,7 +82,7 @@ export function railReserve(surfaceAt) {
     }
     return copy || list;
   }
-  function refresh(pools, tiles, streets, xOf) {
+  function refresh(pools, tiles, streets, xOf, jobs) {
     // Crowns, trunks and distant stands can share one array. Compact it
     // once and retire the indices stored on their shared level of detail.
     const checked = new Map();
@@ -95,9 +95,13 @@ export function railReserve(surfaceAt) {
       pool.d = 1;
     }
     for (const pool of pools.values()) for (const h of pool.hs) update(h, pool);
-    // Waiting tiles leave the draw pools until the last upload finishes.
-    if (tiles) for (const tile of tiles.values()) if (tile.waiting)
-      for (const h of tile.group.userData.shell) if (h.p) update(h, h.p);
+    // Trees can wait for a commit as well as for their final upload.
+    // Neither kind belongs to a draw pool when a new track arrives.
+    function waiting(group) {
+      for (const h of group.userData.shell || []) if (h.p) update(h, h.p);
+    }
+    if (tiles) for (const tile of tiles.values()) if (tile.waiting) waiting(tile.group);
+    if (jobs) for (const job of jobs) if (!job.t && job.ready) waiting(job.ready.value);
     // A signal update or crossing the near ring rebuilds these from the
     // original list. Remove the same stems there when the railway changes.
     if (streets) for (const v of streets.values()) v.list = trimStreet(v.list, xOf);
