@@ -745,7 +745,7 @@ const owners = [
   [/^(?:public\/(?:fivedays\/|data\/country\/fivedays(?:-pitches)?\.json)|data\/fivedays\/|scripts\/(?:bake-fivedays\.mjs|lib\/fivedays\/))/, ['fivedays-places', 'fivedays-plan', 'fivedays-stalls', 'fivedays-stream']],
   [/^(?:public\/countryside\/harbour\/|public\/data\/country\/harbours\.json|scripts\/bake-country-harbours\.mjs)/, ['countryside-harbour']],
   [/^public\/countryside\/(?:stream|field|hill|roadside|village|harbour)\//, ['countryside-stream']],
-  [/^(?:public\/countryside\/(?:town|village)\/|public\/data\/country\/towns\.json|scripts\/(?:bake-country-towns\.mjs|lib\/country\/town-))/, ['countryside-town']],
+  [/^(?:public\/countryside\/(?:town|village)\/|public\/data\/country\/towns\.json|scripts\/(?:bake-country-towns\.mjs|lib\/country\/town-))/, ['countryside-town', 'town-board']],
   [/^(?:public\/countryside\/(?:cemetery\/|hill\/(?:frame|seasons)\.js|compact\.js)|public\/data\/country\/cemeteries\.json|public\/korea\/sg_[\d_-]+\.bin|scripts\/(?:bake-country-cemeteries\.mjs|paint-cemetery-ground\.mjs|lib\/country-stops\/))/, ['countryside-cemetery']],
   [/^(?:public\/countryside\/(?:springs\/|compact\.js|village\/(?:forms|roofs)\.js)|public\/industry\/(?:air|rules)\.js|public\/data\/country\/springs\.json|scripts\/(?:bake-country-springs\.mjs|lib\/country-stops\/))/, ['countryside-springs']],
   [/^(?:scripts\/lib\/country-stops\/|scripts\/build-korea-bus-stops\.mjs)/, ['country-stop-names']],

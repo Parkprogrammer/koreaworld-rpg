@@ -71,3 +71,34 @@ export function createPlaces(rows, limit = Infinity) {
     },
   };
 }
+
+const events = {
+  flowers:['꽃탑', 'Flower tower'], lights:['광장 조명', 'Square lights'],
+  rice:['쌀 매입장', 'Rice collection'], cabbage:['김장 배추', 'Kimchi cabbage'],
+  onion:['양파 수확물', 'Onion harvest'], garlic:['마늘 수확물', 'Garlic harvest'],
+  fertiliser:['비료와 퇴비', 'Fertiliser and compost'], seedlings:['모종 판매대', 'Seedling stall'],
+  rest:['마을 쉼터', 'Rest bench'],
+};
+const compass = [
+  ['북','북동','동','남동','남','남서','서','북서'],
+  ['N','NE','E','SE','S','SW','W','NW'],
+];
+
+// Called only on an explicit tap. Use the current local site list, not a
+// second lookup of the country data. Each activity gets at most one line.
+export function boardLines(board, marker, nearby, markers, lang) {
+  const best = new Map();
+  for (const site of nearby) {
+    const p = site.place, town = board.place;
+    if (p.town !== town.town || p.county !== town.county || p.sido !== town.sido) continue;
+    const at = markers.get('town:' + site.k);
+    if (!at || !events[at.kind]) continue;
+    const dx = at.x-marker.x, dz = at.z-marker.z, d = Math.hypot(dx, dz);
+    if (d < 12 || d > 150 || (best.get(p.role)?.d ?? Infinity) <= d) continue;
+    const dir = compass[lang][(Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8];
+    best.set(p.role, { d, text:events[at.kind][lang] + '  ' + dir + ' ' + Math.round(d) + ' m' });
+  }
+  if (!best.size) return [lang ? 'No nearby activities to show right now.' : '지금은 주변에 표시할 활동이 없어요.'];
+  return [lang ? 'Straight-line distances from this board' : '안내판에서 잰 직선거리',
+    ...[...best.values()].sort((a,b) => a.d - b.d).map(row => row.text)];
+}
