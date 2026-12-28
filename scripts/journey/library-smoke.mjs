@@ -31,6 +31,10 @@ try {
       const {openConnectionDirectory} = await import('/journey/connection-directory.js');
       window.__game = {weekday:3};
       window.picks = [];
+      window.peakDialogs = 0;
+      new MutationObserver(()=>{
+        window.peakDialogs = Math.max(window.peakDialogs,document.querySelectorAll('dialog').length);
+      }).observe(document.body,{childList:true});
       window.openLinks = ()=>openConnectionDirectory({
         position:{x:124983,z:21844},mark:(...p)=>window.picks.push(p),
       });
@@ -74,6 +78,7 @@ try {
     await result.locator('.md-actions button').first().click();
     await dialog.waitFor({state:'detached'});
     assert.equal(await page.evaluate(()=>window.picks.length),1);
+    assert.equal(await page.evaluate(()=>window.peakDialogs),1);
     assert.deepEqual(failures,[]);
     console.log('[PASS]',locale,'library district requests',fetched.filter(p=>p.startsWith('/data/')).length);
     await page.close();

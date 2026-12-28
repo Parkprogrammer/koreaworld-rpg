@@ -145,7 +145,11 @@ export function openBusDirectory(options,onward) {
       try {
         const {openLibraries} = await import('./library-bus-directory.js');
         if (!dialog.open) return;
-        openLibraries(options,renderArea,openConnectionDirectory,display);
+        // Let the old view cancel its fetch and release the modal before
+        // mounting a second one, including immediate keyboard navigation.
+        dialog.addEventListener('close',()=>{
+          openLibraries(options,renderArea,openConnectionDirectory,display);
+        },{once:true});
         dialog.close();
       } catch {
         open.disabled = false;

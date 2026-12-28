@@ -23,8 +23,8 @@ export function openLibraries(options,render,back,display) {
   district.setAttribute('aria-label',tr('도서관 소재지'));
   district.value = nearestArea(districts,options.position);
   button(bar,tr('환승 지점 목록으로'),()=>{
+    dialog.addEventListener('close',()=>back(options),{once:true});
     dialog.close();
-    back(options);
   });
   element('small',dialog,tr('정류장까지는 직선거리입니다. 실제 운행과 도서관 개방 여부를 확인하세요.'));
   const root = element('div',dialog);
