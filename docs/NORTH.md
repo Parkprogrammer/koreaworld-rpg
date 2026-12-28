@@ -867,9 +867,9 @@ The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors
 
 ### 만포 포상 농로 / Posang Farm Track, Manpo
 
-**만포 포상 농로**를 검색하면 달구지가 보이는 길에 선다. 채소 이랑 사이로 들어가면 누운 황소의 코뚜레에서 마부의 손을 지나 짐칸에 묶인 고삐가 보인다. 맑은 낮에 사람들이 포대를 든 채 잠시 쉬고, 밤이 되거나 비나 눈이 오면 달구지만 남는다. 겨울에는 밭에 그루터기와 마른 잎이 남는다.
+**만포 포상 농로**를 검색하면 달구지가 보이는 길에 선다. 채소 이랑 사이로 들어가면 누운 황소의 코뚜레에서 마부의 손을 지나 짐칸에 묶인 고삐가 보인다. 맑은 낮에 사람들이 포대를 든 채 잠시 쉬고, 밤이 되거나 비나 눈이 오면 달구지만 남는다. 농로를 따라가다 보면 굽은 길에 맞춰 이랑의 방향이 달라진다. 가을에는 베어 낸 옥수숫대를 묶어 밭에 세워 두고 겨울에는 그루터기와 마른 잎이 남는다.
 
-Search **Posang Farm Track, Manpo** and walk between the rows of greens. Follow the lead from the resting ox through the driver's hands to the side rail. The workers and ox are there in dry daylight. The cart stays when it rains, snows or gets dark. Look for the cut stalks and fallen leaves in winter.
+Search **Posang Farm Track, Manpo** and walk between the rows of greens. Follow the lead from the resting ox through the driver's hands to the side rail. The workers and ox are there in dry daylight. The cart stays when it rains, snows or gets dark. The rows turn with the bend in the track. Bundles of maize stalks stand in the fields in autumn. Look for the cut stalks and fallen leaves in winter.
 
 [만포의 농로와 수확철 / Farm road and harvest sources](NORTH_PHOTOS.md#manpo-posang)
 

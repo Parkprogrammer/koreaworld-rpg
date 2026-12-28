@@ -265,8 +265,34 @@ try{
     const stopped=({x,z})=>!!collider.push({x,z},.38,surfaceAt(x,z)+.41);
     const pos={x:px,z:pz},driver=at(-1.11,-.82),ox=at(-2.27,.69);
     assert.ok(Number.isFinite(collider.roadAt(px,pz,heightAt(px,pz)+1,heightAt(px,pz))));
-    const dry=()=>({k:'autumn'});
+    // Check each furrow triangle against the terrain and road surfaces.
+    const {index,attributes:{position,uv}}=field.geometry;
+    const point=i=>new T.Vector3().fromBufferAttribute(position,index.getX(i));
+    const soil=i=>{
+      const u=uv.getX(i)*512,v=(1-uv.getY(i))*128;
+      return u>135.9&&u<302.1&&v>98.9&&v<124.1;
+    };
+    let area=0;
+    for(let i=0;i<index.count;i+=3){
+      if(!soil(index.getX(i)))continue;
+      const p=point(i),q=point(i+1),r=point(i+2);
+      const d=(q.z-p.z)*(r.x-p.x)-(r.z-p.z)*(q.x-p.x);
+      assert.ok(d>0);
+      area+=d*.5;
+      p.add(q).add(r).multiplyScalar(1/3);
+      const {x,z}=at(p.x,p.z),h=heightAt(x,z);
+      assert.equal(coverAt(x,z),11);
+      assert.ok(Math.abs(p.y+posangField.y-h-.027)<.002);
+      assert.ok(!Number.isFinite(collider.roadAt(x,z,h+.7,h)));
+    }
+    assert.ok(area>6900&&area<7000);
+    // A returning walker should be able to step clear before the autumn stacks appear.
+    const dry=()=>({k:'autumn'}),stack=at(-9.63,.819);
+    display.watch(dry,12,stack,0);
+    assert.ok(!stopped(stack));
+    const summerCount=field.geometry.drawRange.count;
     display.watch(dry,12,pos,0);
+    assert.ok(stopped(stack)&&field.geometry.drawRange.count>summerCount);
     assert.ok(crew.visible&&stopped(driver)&&stopped(ox)&&stopped(at(.02,-.064)));
     const rest=collider.extra.length;
     const skeleton=crew.skeleton;
@@ -287,6 +313,7 @@ try{
     // The path to the tailboard passes through an opening in the greens.
     for(let j=0;j<56;j++)assert.ok(!stopped(at(-.821,7.927-j*.118)));
     display.watch(dry,22,pos);
+    assert.ok(stopped(stack));
     assert.ok(!crew.visible&&!stopped(driver)&&!stopped(ox));
     assert.ok(stopped(at(.02,-.064))&&stopped(at(1.54,-1.625)));
     display.watch(dry,12,driver);
@@ -295,10 +322,13 @@ try{
     assert.equal(collider.extra.length,rest);
     const geo=field.geometry,autumn=geo.attributes.color.array.slice();
     display.watch(()=>({k:'bare'}),12,pos);
+    assert.ok(!stopped(stack));
     const winter=geo.drawRange.count;
     display.watch(()=>({k:'spring'}),12,pos);
     assert.ok(geo.drawRange.count>winter&&geo.drawRange.count<geo.index.count);
     display.watch(()=>({k:'summer'}),12,pos);
+    assert.ok(!stopped(stack));
+    assert.equal(geo.drawRange.count,summerCount);
     assert.notDeepEqual(geo.attributes.color.array,autumn);
     display.watch(dry,12,pos);
     assert.deepEqual(geo.attributes.color.array,autumn);
