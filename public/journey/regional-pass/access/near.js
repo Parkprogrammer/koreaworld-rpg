@@ -1,9 +1,4 @@
-// Great-circle estimates from a player or checkpoint, never walking routes.
-// Keep the same mean Earth radius as the regional delivery trip log.
-const EARTH = 6371008.8;
-const RAD = Math.PI / 180;
-const RADIUS = 2000;
-const KINDS = ['parking', 'toilet', 'library', 'info'];
+import {EARTH,RAD,RADIUS,KINDS,cosLat,haversine,threshold,heading,metres} from './ranking.js';
 const PER_KIND = 3;
 const NAME = /\S/;
 
@@ -16,44 +11,10 @@ function validDistrict(id) {
   return typeof id === 'string' && id.trim().length > 0;
 }
 
-function longitudeDelta(a, b) {
-  const d = b - a;
-  return (d > 180 ? d - 360 : d < -180 ? d + 360 : d) * RAD;
-}
-
-function cosLat(lat) {
-  return Math.abs(lat) === 90 ? 0 : Math.cos(lat * RAD);
-}
-
-// This value increases monotonically out to the antipode. Inverse trig
-// and the initial heading are needed only for rows that survive selection.
-function haversine(lat, lon, cos, otherLat, otherLon) {
-  const y = Math.sin((otherLat - lat) * RAD / 2);
-  const x = Math.sin(longitudeDelta(lon, otherLon) / 2);
-  return Math.min(1, y * y + cos * cosLat(otherLat) * x * x);
-}
-
-function threshold(metres) {
-  if (metres >= Math.PI * EARTH) return 1;
-  // A coordinate computed on the inclusive boundary may lose a few
-  // nanometres when two large longitudes are subtracted.
-  const half = Math.sin((metres ? metres + 1e-8 : 0) / (2 * EARTH));
-  return half * half;
-}
-
-function result(row, score, fromLat, fromLon) {
-  const [, kind, name, lat, lon] = row;
-  const metres = 2 * EARTH * Math.asin(Math.sqrt(score));
-  let bearing = 0;
-  if (score > 0 && score < 1) {
-    const dl = longitudeDelta(fromLon, lon), c = cosLat(lat);
-    const east = Math.sin(dl) * c;
-    const north = Math.sin((lat - fromLat) * RAD) +
-      2 * Math.sin(fromLat * RAD) * c * Math.sin(dl / 2) ** 2;
-    const degrees = Math.atan2(east, north) / RAD;
-    bearing = (degrees + 360) % 360;
-  }
-  return { kind, name, lat, lon, metres, bearing };
+function result(row,score,lat0,lon0) {
+  const [,kind,name,lat,lon] = row;
+  const bearing = score>0 && score<1 ? heading(lat0,lon0,lat,lon) : 0;
+  return {kind,name,lat,lon,metres:metres(score),bearing};
 }
 
 function eligible(row, district, kind, lat, span) {

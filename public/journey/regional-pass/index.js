@@ -183,7 +183,8 @@ export async function connect(ctx) {
         // and its distance helpers. Both belong to this cancellable visit.
         const [mod,rows] = await Promise.all([
           import('./access/sheet.js'),
-          import('./access/packs.js').then(m=>m.routeRows(route,signal))
+          import('./access/packs.js').then(m=>m.routeRows(route,signal)),
+            import('./access/ranking.js')
         ]);
         if (signal.aborted || !d.open) return;
         const ui = {t,en,button,body,action,el,d,note};

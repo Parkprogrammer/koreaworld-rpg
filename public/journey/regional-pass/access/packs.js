@@ -1,6 +1,6 @@
 import { REGIONS } from '../relay/directory.js';
 
-const regions = new Set(['gw','gg','cb','cn','jb','jn','gb','gn','jj']);
+const regions = ['gw','gg','cb','cn','jb','jn','gb','gn','jj'];
 export const kinds = ['parking','toilet','library','info'];
 async function read(url,signal) {
   if (url.protocol==='file:' && globalThis.process?.getBuiltinModule) {
@@ -14,7 +14,7 @@ async function read(url,signal) {
 
 // Across the supported 33–39° latitude band a 2 km arc is always
 // inside these conservative bounds. Use only as a rejection test;
-// near.js still decides inclusion and order by great-circle distance.
+// ranking.js still decides inclusion and order by great-circle distance.
 function inReach(row, stops) {
   for (const stop of stops) {
     if (Math.abs(row[3] - stop[2]) <= 0.019 && Math.abs(row[4] - stop[3]) <= 0.024) return true;
@@ -29,7 +29,7 @@ export function routeRows(route,signal) {
 
 // Fetch just the active delivery district. No index request or retained cache.
 export async function districtRows(region,district,{signal,load=read,stops}={}) {
-  if (!regions.has(region?.id) || typeof district!=='string' ||
+  if (!regions.includes(region?.id) || typeof district!=='string' ||
       !/^(?:q[0-9]+|jj-jeju|jj-seogwipo)$/.test(district) || !region.districts.some(d=>d.id===district)) {
     throw new Error('Unknown district');
   }

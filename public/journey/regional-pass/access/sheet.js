@@ -1,5 +1,5 @@
 import { kinds } from './packs.js';
-import { nearby, routeFacilities } from './near.js';
+import { atStop, metres, heading } from './ranking.js';
 import { direction, displayKm } from '../wayfinding.js';
 
 const dates = {
@@ -24,6 +24,19 @@ export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows}) {
   // The selector has a single route and three fixed stops. Only cache
   // visited positions and discard them with the current facility view.
   const lists = [];
+  function groups(i) {
+    return lists[i] ??= atStop(rows,route.stops[i]);
+  }
+  function summary() {
+    const best = [];
+    route.stops.forEach((_,i)=>groups(i).forEach(([item],k)=>{
+      if (!best[k] || item.score<best[k][0].score) best[k]=[{...item,at:i}];
+    }));
+    return best;
+  }
+  function openPoint({currentTarget:b}) {
+    if (!signal.aborted && b.parentNode===body) details(b.point,b.stop);
+  }
   let selected = index;
   function choices() {
     reset();
@@ -48,8 +61,7 @@ export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows}) {
   }
 
   function renderResults(nodes) {
-    const results = lists[selected+1] ??= selected<0 ? routeFacilities(rows,route)
-      : nearby(rows,route.district,route.stops[selected][2],route.stops[selected][3]);
+    const results = selected<0 ? (lists[route.stops.length] ??= summary()) : groups(selected);
     let pos = 0;
     function reuse(type, text, make) {
       let node = nodes[pos];
@@ -58,7 +70,7 @@ export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows}) {
         node = null;
       }
       if (!node) {
-        node = make(text);
+        node = make(text,openPoint);
         if (nodes[pos+1]) body.insertBefore(node,nodes[pos+1]);
         nodes[pos] = node;
       } else if (node.textContent !== text) node.textContent = text;
@@ -66,45 +78,42 @@ export function showAccess({ui,route,index,pass,ctx,reset,signal,leave,rows}) {
       return node;
     }
     if (!results.length) reuse('p',t('주변에 등록된 시설이 없어요','No listed facilities nearby'), note);
-    for (const kind of kinds) {
-      let hasTitle = false;
-      for (const row of results) {
-        if (row.kind !== kind) continue;
-        if (!hasTitle) reuse('strong', labels[kind], title);
-        hasTitle = true;
-        const at = selected<0 ? row.index : selected;
-        const text = row.label ??= row.name+' - '+distance(row.metres);
-        const button = reuse('button',text,label=>{
-          const el = action(label,()=>{ if (el.parentNode===body) details(el.point,el.stop); });
-          return el;
-        });
-        button.point = row;
-        button.stop = at;
+    results.forEach((group,k)=>{
+      const kind = kinds[k];
+      reuse('strong', labels[kind], title);
+      for (const item of group) {
+        const text = item.label ??= item.row[2]+' - '+distance(metres(item.score));
+        const button = reuse('button',text,action);
+        button.point = item;
+        button.stop = item.at ?? selected;
         button.setAttribute('data-facility',kind);
       }
-    }
+    });
     while (nodes.length > pos) nodes.pop().remove();
   }
 
-  function details(row,at) {
+  function details(item,at) {
+    const [,kind,nameKO,lat,lon] = item.row;
+    const stop = route.stops[at];
+    const degrees = item.score ? heading(stop[2],stop[3],lat,lon) : 0;
     reset();
     action(t('‹ 시설 목록','‹ Facilities'),choices);
-    title(labels[row.kind]+' - '+row.name);
+    title(labels[kind]+' - '+nameKO);
     note((at+1)+'. '+name(at));
-    const bearing = direction(Math.round(row.bearing/45)%8,en);
-    note(t('정류장에서 ','From stop ')+bearing+'  '+distance(row.metres));
-    note(t('공공데이터 기준일 ','Public data dates ')+dates[row.kind]);
+    const bearing = direction(Math.round(degrees/45)%8,en);
+    note(t('정류장에서 ','From stop ')+bearing+'  '+distance(metres(item.score)));
+    note(t('공공데이터 기준일 ','Public data dates ')+dates[kind]);
     note(t('게임 지도용 참고 위치입니다. 운영 여부나 실제 출입 경로는 확인되지 않았습니다.',
       'Game map reference only. Opening status and access paths are unverified.'));
     if (pass.active) note(t('여행 수첩에서 원래 목적지를 다시 표시할 수 있습니다.',
       'Return to your route using Show next stop in Journeys.'));
     action(t('시설 위치 표시','Mark facility'),()=>{
-      if (!pass.detour(row.lat,row.lon,row.name)) {
+      if (!pass.detour(lat,lon,nameKO)) {
         note(t('지도를 사용할 수 없어요','Map unavailable'));
         return;
       }
       d.close();
-      ctx.toast?.('→ '+row.name);
+      ctx.toast?.('→ '+nameKO);
     },true);
   }
   choices();
