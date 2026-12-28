@@ -45,8 +45,10 @@ export function mount(root, ctx) {
   const active = () => !disposed && ctx.current?.() !== false && ctx.active() === actor;
   const name = id => t(piers[id].name);
   const route = ({ from, to }) => name(from) + ' → ' + name(to);
+  // Walking on a passenger deck still looks like walking to the phone.
+  const onShip = () => ctx.game?.harbours?.ride || ctx.game?.harbours?.jump;
   const env = () => ({
-    mode: ctx.mode(), weather: ctx.game?.weather, at: ctx.now().getTime(), position: ctx.position(),
+    mode: onShip() ? 'other' : ctx.mode(), weather: ctx.game?.weather, at: ctx.now().getTime(), position: ctx.position(),
   });
   const lost = () => {
     root.replaceChildren();
@@ -116,7 +118,7 @@ export function mount(root, ctx) {
   async function travel(id, boarding = false, emergency = false) {
     if (!active() || busy) return;
     const swimming = emergency && ctx.game?.st?.swimP?.on;
-    if (ctx.game?.harbours?.ride || ctx.game?.harbours?.jump || (!swimming && ctx.mode() !== 'foot')) {
+    if (onShip() || (!swimming && ctx.mode() !== 'foot')) {
       ctx.notify(t(errors.walk));
       return;
     }
