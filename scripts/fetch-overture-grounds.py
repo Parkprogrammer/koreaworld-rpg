@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Open grounds outside Seoul from Overture Maps (OpenStreetMap contributors, ODbL 1.0): sports pitches, running tracks, playgrounds, golf courses,
-walls and fences, building sites, allotments and nurseries, quarries and landfills, masts, driving schools, dog parks and small things that stand in the open.
+walls and fences, building sites, allotments and nurseries, quarries and landfills, masts, driving schools, dog parks and small things that stand in the open,
+dams, piers and breakwaters, theme parks with their tracks, benches, boards, lamps and artworks.
 
 Writes data/grounds/<group>.json.gz, one row for each feature, sorted by id:
   [id, class, tags, line]   tags: the few source tags below that are set, line: [x, z, x, z ...] in whole decimetres of the game grid,
@@ -28,6 +29,8 @@ HOME = 13000  # metres round Seoul City Hall, as in public/countryside/index.js
 WEST, SOUTH, EAST, NORTH = 124.5, 33.0, 131.0, 38.65
 # the border as in scripts/lib/korea-cells.mjs
 BORDER = [(124, 37.62), (126.1, 37.72), (126.68, 37.95), (127.0, 38.0), (127.2, 38.28), (127.6, 38.32), (128.1, 38.33), (128.32, 38.62), (132, 38.62)]
+# rows of these groups need one of the tags as well
+ONLY = {'courses': ['attraction', 'roller_coaster'], 'coasters': ['attraction', 'roller_coaster']}
 GROUPS = {
     'pitches': ('land_use', ['pitch']),
     'tracks': ('land_use', ['track', 'stadium']),
@@ -39,11 +42,20 @@ GROUPS = {
     'yards': ('land_use', ['driving_school', 'dog_park']),
     'masts': ('infrastructure', ['communication_tower', 'mobile_phone_tower', 'communication_pole', 'observation', 'silo', 'water_tower', 'gasometer', 'storage_tank']),
     'standing': ('infrastructure', ['toilets', 'viewpoint', 'gate', 'lift_gate', 'swing_gate', 'cattle_grid', 'drinking_water', 'fountain', 'fire_hydrant', 'recycling', 'waste_disposal', 'height_restrictor', 'bollard']),
+    'dams': ('infrastructure', ['dam']),
+    'piers': ('infrastructure', ['pier', 'breakwater', 'quay', 'groyne']),
+    'marinas': ('land_use', ['marina']),
+    'parks': ('land_use', ['theme_park', 'water_park', 'sled', 'sleigh']),
+    'courses': ('land_use', ['track']),
+    'coasters': ('infrastructure', ['roller_coaster', 'bridge']),
+    'points': ('infrastructure', ['bench', 'information', 'artwork', 'street_lamp', 'waste_basket', 'post_box', 'vending_machine', 'picnic_table', 'atm', 'bicycle_parking', 'charging_station']),
     'barriers': ('infrastructure', ['wall', 'fence', 'hedge', 'retaining_wall', 'guard_rail', 'city_wall']),
 }
 TAGS = ['sport', 'surface', 'height', 'material', 'fence_type', 'wall', 'wall:type', 'lit', 'hoops', 'covered', 'fenced', 'par', 'ref', 'golf', 'barrier',
         'construction', 'opening_date', 'landuse', 'resource', 'produce', 'crop', 'garden:type', 'garden:style', 'content', 'tower:type', 'tower:construction', 'communication:mobile_phone',
-        'operator:type', 'access', 'direction', 'fountain', 'recycling_type', 'maxheight', 'building', 'name']
+        'operator:type', 'access', 'direction', 'fountain', 'recycling_type', 'maxheight', 'building', 'name', 'attraction', 'roller_coaster', 'man_made', 'floating', 'information', 'board_type', 'artwork_type', 'backrest', 'seats', 'vending',
+        'capacity', 'bicycle_parking', 'lamp_mount', 'support', 'waterway', 'historic', 'memorial']
+AREAS = {'piers', 'marinas'}  # groups with lines and outlines side by side: an outline gets the tag shape=area
 LOOSE = .15  # metres a line may move when needless points go
 
 
@@ -111,6 +123,8 @@ def main():
             tags = dict(r['source_tags'] or [])
             if r['surface'] and 'surface' not in tags:
                 tags['surface'] = r['surface']
+            if group in ONLY and not any(tags.get(k) for k in ONLY[group]):
+                continue
             shape = shapely.wkb.loads(r['geometry'])
             middle = shape.representative_point()
             x, z = grid(middle.x, middle.y)
@@ -125,7 +139,7 @@ def main():
                 for i, (line, closed) in enumerate(parts(shape)):
                     line = packed(line, closed)
                     if line:
-                        rows.append([r['id'] + (f'/{i}' if i else ''), r['class'], few, line])
+                        rows.append([r['id'] + (f'/{i}' if i else ''), r['class'], {**few, 'shape': 'area'} if closed and group in AREAS else few, line])
         rows.sort(key=lambda r: r[0])
         text = json.dumps({'source': 'Overture Maps Foundation, OpenStreetMap contributors, ODbL 1.0', 'release': RELEASE, 'rows': rows}, ensure_ascii=False, separators=(',', ':'))
         (OUT / f'{group}.json.gz').write_bytes(gzip.compress(text.encode(), 9, mtime=0))

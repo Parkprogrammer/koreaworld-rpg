@@ -178,6 +178,8 @@ const variantOf = p => {
 
 export function bake() {
   const [pitches, tracks] = [readGrounds('pitches'), readGrounds('tracks')];
+  const luges = new Set(readGrounds('courses').items.map(s => s.id)); // mapped as leisure=track too: ../rides
+  tracks.items = tracks.items.filter(s => !luges.has(s.id));
   const places = readPlaces();
   const left = {};
   const drop = (p, why) => { left[why] = (left[why] || 0) + 1; };

@@ -24,6 +24,7 @@ import { yardCircles } from './yard-circles.js';
 import { make as makeSchools } from './school-yards.js';
 import { TAKEN } from '../grounds/pitches/taken.js';
 import { plotRings } from '../grounds/plots/real.js';
+import { mappedPoints } from '../grounds/points/real.js';
 import { TERMINALS } from '../traffic-ext/terminals.js';
 // 역 광장 줄(ex 반경, station-plazas.js는 import 없음)
 import { STATIONS } from './station-plazas.js';
@@ -124,7 +125,7 @@ export function make(L) {
   // bare = 7. 맨 포장 판(덮개 0) 광장 처리(런타임 층은 켬, 기본 끔: 예전 호출은 예전 그대로). 아래 7 설명
   // clipYards: selected landmark polygons in the same coordinates as
   // exP. Compute the parking and paving on their original axes first.
-  function* placeSteps({ tx, tz, coll: own = [], bAt, rd, H, cover, ex = [], roads = [], parks = [], mk = [], trunks = [], lots = false, plazas = false, parkLights = false, terms = [], bare = false, rails = null, exP = [], taken = [], plots = [], clipYards = [], formerBuildings = [] }) {
+  function* placeSteps({ tx, tz, coll: own = [], bAt, rd, H, cover, ex = [], roads = [], parks = [], mk = [], trunks = [], lots = false, plazas = false, parkLights = false, terms = [], bare = false, rails = null, exP = [], taken = [], plots = [], clipYards = [], formerBuildings = [], mapped = null }) {
     const out = [], benchQ = [], pend = [], rec = { yards: [], stalls: [], lines: 0, trees: 0, benches: 0, benchOff: 0, bays: [], lamps: 0, huts: [], greens: [], paths: 0, pathM: 0, gBenches: 0, gLamps: 0, gTrees: 0, fence: 0, plazas: [], forecourts: [], pTrees: 0, pLamps: 0, pBenches: 0, curbs: 0, patches: 0, bare: [], paves: 0, rej: { small: 0, few: 0, gSize: 0, gEx: 0, gFew: 0 } };
     const tanks = new Set(), inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts) && (o.vat && tanks.add(o), true));
     const x0 = tx * C0 - PAD, z0 = tz * C0 - PAD, n = (C0 + 2 * PAD) / G, N = n * n;
@@ -396,7 +397,7 @@ export function make(L) {
       const lampEven = lampAt.filter(q => (q[2] & 1) === 0), lampUse = lampEven.length ? lampEven : lampAt.filter(q => q[2] === lampAt[0]?.[2]);
       for (const [u, v] of lampUse) {
         const [x, z] = W(u, v), g = H(x, z);
-        if (nearLantern(x, z)) continue;
+        if (nearLantern(x, z) || mapped?.('lamp', x, z)) continue; // mapped: the map has a lamp or seat there (grounds/points)
         box(u, v, g + 3.25, [0.16, 6.5, 0.16], POLE);
         box(u + 0.6, v, g + 6.45, [0.08, 0.08, 1.2], POLE);
         const [hx, hz] = W(u + 1.15, v);
@@ -528,7 +529,7 @@ export function make(L) {
             let side = 1;
             for (let t = a + 7; t <= b - 4; t += 14, side = -side) {
               const [x, z] = P(t, side * 1.9);
-              if (!inG(x, z) || trunkNear(x, z, 1.2) || inB(x, z)) continue;
+              if (!inG(x, z) || trunkNear(x, z, 1.2) || inB(x, z) || mapped?.('seat', x, z)) continue;
               const g = H(x, z);
               const bb = (du, dv, y, sz, col) => { const [qx, qz] = P(t + du, side * (1.9 + dv)); out.push({ x: qx, y: g + y, z: qz, yaw: pyaw, s: sz, col }); };
               bb(0, 0, 0.45, [0.4, 0.06, 1.6], WOOD);
@@ -540,7 +541,7 @@ export function make(L) {
             side = -1;
             for (let t = a + 11; t <= b - 3; t += parkLights ? LSP : 22, side = -side) {
               const [x, z] = P(t, side * 1.6);
-              if (!inG(x, z) || trunkNear(x, z, 1.2) || inB(x, z) || nearLantern(x, z)) continue;
+              if (!inG(x, z) || trunkNear(x, z, 1.2) || inB(x, z) || nearLantern(x, z) || mapped?.('lamp', x, z)) continue;
               const g = H(x, z);
               out.push({ x, y: g + 3, z, yaw: pyaw, s: [0.12, 6, 0.12], col: POLE });
               out.push({ x, y: g + 6.08, z, yaw: pyaw, s: [0.42, 0.16, 0.28], col: HEAD, lh: 1 });
@@ -589,7 +590,7 @@ export function make(L) {
             group(out.length - 3, 'pTrees');
             rec.pTrees++;
             const [bx, bz] = W(u, v - 1.6), g = H(bx, bz);
-            if (!inB(bx, bz)) {
+            if (!inB(bx, bz) && !mapped?.('seat', bx, bz)) {
               const bb = (dv, y, sz, col, du = 0) => { const [qx, qz] = W(u + du, v - 1.6 - dv); out.push({ x: qx, y: g + y, z: qz, yaw: Matan2(vx, vz), s: sz, col }); };
               bb(0, 0.45, [1.6, 0.06, 0.4], WOOD);
               bb(0.2, 0.7, [1.6, 0.4, 0.05], WOOD);
@@ -597,7 +598,7 @@ export function make(L) {
               group(out.length - 4, 'pBenches');
               rec.pBenches++;
             }
-          } else if (iu % 2 === 0 && !nearLantern(x, z)) {
+          } else if (iu % 2 === 0 && !nearLantern(x, z) && !mapped?.('lamp', x, z)) {
             const g = H(x, z);
             out.push({ x, y: g + 3, z, yaw, s: [0.12, 6, 0.12], col: POLE });
             out.push({ x, y: g + 6.08, z, yaw, s: [0.42, 0.16, 0.28], col: HEAD, lh: 1 });
@@ -863,7 +864,7 @@ export function make(L) {
           for (let i = 0; i < c.count; i++) { const x = A[i * 16 + 12], z = A[i * 16 + 14]; if (x >= X0 && x < X0 + 580 && z >= Z0 && z < Z0 + 580) trunks.push(x, z); }
         }
         const OG = o.manifest?.origin, terms = OG ? TERMINALS.map(t => [(t.lon - OG.lon) * OG.kx, (OG.lat - t.lat) * OG.kz]) : [];
-        const out = yield* placeSteps({ ...ctx, taken: yield* TAKEN.round(ctx), plots: yield* plotRings(ctx), cover: o.coverAt, ex: ex(ctx.tx, ctx.tz), parks: parks.concat(...[boxesRound, boxesOfStanding].map(f => f((ctx.tx + 0.5) * C0, (ctx.tz + 0.5) * C0, 450))), mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ(), exP, clipYards, formerBuildings }), ud = scene?.userData;
+        const out = yield* placeSteps({ ...ctx, taken: yield* TAKEN.round(ctx), plots: yield* plotRings(ctx), cover: o.coverAt, ex: ex(ctx.tx, ctx.tz), parks: parks.concat(...[boxesRound, boxesOfStanding].map(f => f((ctx.tx + 0.5) * C0, (ctx.tz + 0.5) * C0, 450))), mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ(), exP, clipYards, formerBuildings, mapped: yield* mappedPoints(ctx) }), ud = scene?.userData;
         if (ud) {
           const A = ud.aptStalls ||= new Map();
           // [BLDG-A] V70 terminal coach bays as '#bays' (each { x, z, y, yaw, k: 11 }: traffic stands a coach there by the hour)
