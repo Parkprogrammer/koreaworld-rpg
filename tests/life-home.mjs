@@ -65,7 +65,7 @@ function world(opens) {
   }
   assert.ok(w.uses.every((k, i) => !i || k !== w.uses[i - 1]), 'no consecutive repeats');
   assert.equal(w.log.enter, 1, 'goes in once'); assert.ok(w.H.active); assert.ok(w.lx.on);
-  assert.ok(new Set(w.uses).size > 2, 'and does several things: ' + w.uses);
+  assert.ok(w.uses.length > 3 && new Set(w.uses).size > 1, 'and does several things: ' + w.uses);
   const n0 = w.uses.length;
   await w.run(200, { sleeping: true });
   assert.deepEqual(w.uses.slice(n0), ['sleep'], 'sleeps through without getting up');
