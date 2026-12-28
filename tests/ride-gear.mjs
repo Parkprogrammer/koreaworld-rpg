@@ -21,6 +21,9 @@ for (const [n, move] of [[20819, 'hands_lap'], [21331, 'crawl'], [21843, 'fly'],
   const a = readGear(n);
   assert.deepEqual([a.gear, a.do, a.sit], ['surfboard', move, move === 'hands_lap' ? .3 : 0]);
 }
+// An older diver's number still means freefall. Only the aircraft and the canopy keep a seat.
+assert.equal(gearCode({ do: 'fly', gear: { is: 'fall', lean: .5 } }), 37200);
+{ const a = readGear(37200); assert.deepEqual([a.gear, a.do, a.sit], ['fall', 'fly', 0]); }
 const snow = o => P.unpack(P.packGear({ do: 'ski', gear: { is: 'ski', lean: 0, ...o } })).arg;
 assert.equal(snow({ plough: .6 }).plough, .6); assert.equal(snow({ plough: .6 }).tuck, 0); assert.equal(snow({ air: 1, tuck: 1 }).air, 1); assert.equal(snow({ air: 1, down: 1 }).down, 1);
 assert.equal(P.packGear({ do: 'ski' }), 0); assert.equal(P.packGear(null), 0);
@@ -40,7 +43,7 @@ for (const g of GEAR.slice(1)) {
   gear.draw(e);
   const bones = e.gear.R.mesh.skeleton.boneMatrices;
   assert.ok(bones.every(Number.isFinite) && bones.some(Boolean), g.is);
-  if (['ski', 'snowboard', 'surfboard'].includes(g.is)) assert.equal(typeof e.gearArg.poseRide, 'function', g.is);
+  if (['ski', 'snowboard', 'surfboard', 'fall'].includes(g.is)) assert.equal(typeof e.gearArg.poseRide, 'function', g.is);
   if (g.is === 'surfboard') for (const [move] of g.poses) {
     e.act.do = move; e.gearArg = { lean: 0 }; gear.step(e, .05, false); gear.draw(e);
     assert.ok(Math.abs(Math.hypot(bones[12], bones[14]) - (move === 'tread' ? 1.8 : 0)) < 1e-5, move + ': the board stays centred until a fall');

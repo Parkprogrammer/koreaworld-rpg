@@ -40,7 +40,7 @@ export function createGear({ THREE, seen = () => {}, heightAt }) {
   const shapesOf = new Map();
   function shape(is) {
     let s = shapesOf.get(is); if (s) return s; s = { geo: null }; shapesOf.set(is, s); const T = shapes(THREE);
-    const pose = is === 'ski' || is === 'snowboard' ? import('../visit/east/ski/bindings.js') : is === 'surfboard' ? import('../visit/east/surf/pose.js') : null;
+    const pose = is === 'ski' || is === 'snowboard' ? import('../visit/east/ski/bindings.js') : is === 'surfboard' ? import('../visit/east/surf/pose.js') : is === 'fall' ? import('../visit/east/dive/pose.js') : null;
     Promise.all([KINDS[is].make(T), pose]).then(([, poses]) => { s.poses = poses; s.geo = T.finish(false); }).catch(e => { console.warn('[gear]', is, e); }); return s;
   }
   function off(e) { const g = e.gear; if (!g) return; e.gear = null; g.R.mesh.removeFromParent(); g.R.free(); g.R.mat.dispose(); }
@@ -63,6 +63,9 @@ export function createGear({ THREE, seen = () => {}, heightAt }) {
         const p = e.root.position, dx = sin(e.yaw) * 1.6, dz = cos(e.yaw) * 1.6, s = atan((heightAt(p.x + dx, p.z + dz) - heightAt(p.x - dx, p.z - dz)) / 3.2);
         g.slope = Number.isFinite(g.slope) ? g.slope + (s - g.slope) * Math.min(1, dt * 12) : s;
         g.link.place(a, g.slope, e.av?.obj?.scale?.y);
+      } else if (is === 'fall') {
+        a.scale = e.av?.obj?.scale?.y || 1;
+        a.poseRide ??= g.poses.fitFall(arg => e.gearArg === arg);
       } else if (is === 'surfboard') {
         // The message has no wave angles. Estimate bank from lean, keeping the deck level fore and aft.
         const d = e.act.do;
