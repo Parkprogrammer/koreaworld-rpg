@@ -819,7 +819,7 @@ const owners = [
   [/^(?:src\/signs\.js|public\/visit\/rig\.js|scripts\/vite-webgpu\.mjs)$/, ['webgpu-vertex-forms']],
   [/^(?:public\/(?:visit\/east\/|data\/ski\/|people\/gestures\.js)|scripts\/ski\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-ski']],
   [/^public\/(?:interact\/(?:rooms\/ski|room-kit|interiors|shop-(?:crew|floor|people)|till)\.js|visit\/east\/ski\/|people\/(?:goods|street)\.js|data\/(?:ski\/|city-interact\.json))/, ['ski-house']],       // the walk-in ski house of the resorts
-  [/^(?:public\/visit\/east\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-para', 'visit-east-dive', 'visit-east-surf', 'visit-east-zip', 'visit-east-horse']],
+  [/^(?:public\/visit\/east\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-para', 'visit-east-dive', 'visit-east-surf', 'visit-east-zip', 'visit-east-horse', 'visit-east-sail']],
   [/^public\/(?:interact\/(?:bowl-(?:core|game)|city-interact)\.js|data\/city-interact\.json|ui\/things-to-do\.js)$/, ['bowl']],
   [/^(?:public\/(?:ui\/(?:things-to-do|menu)\.js|phone\/phone\.js|data\/phone\.json|quests\/quests\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],
