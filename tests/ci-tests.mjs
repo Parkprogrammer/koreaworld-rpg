@@ -80,6 +80,19 @@ assert.deepEqual(splitChecks({ selected: pick('regional-beach-nights') }), ['tes
   assert.deepEqual(testsFor('build', checks).sort(), ['bake-temple-bell.mjs', 'temple-bell.mjs']);
   assert.deepEqual(testsFor('tests-1', checks), ['autopilot-drive.mjs']);
 }
+// The actual main.js selection also has build-only tests. They stay
+// on build and do not reduce the allowance for the movable tests.
+{
+  const fixed = pick('public-loading', 'public-module-minification', 'people-fallback');
+  const movable = Array.from({ length: 36 }, (_, i) => 'movable-' + i + '.mjs');
+  const selected = new Map([...fixed, ...movable.slice(0, 35).map(n => [n, 1])]);
+  assert.deepEqual(splitChecks({ selected }), []);
+  assert.deepEqual(testsFor('build', { selected }), [...selected.keys()]);
+  selected.set(movable[35], 1);
+  assert.deepEqual(splitChecks({ selected }), ['tests-1']);
+  assert.deepEqual(testsFor('build', { selected }), [...fixed.keys()]);
+  assert.deepEqual(testsFor('tests-1', { selected }).sort(), movable.sort());
+}
 // Every selected test runs in exactly one job, frame budgets stay on one runner, and only build has a dist.
 const everything = readdirSync('tests').filter(f => f.endsWith('.mjs') && !['asset-audit.mjs', 'perf-budget.mjs'].includes(f));
 for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'), main.selected, new Map(everything.map(n => [n, 1]))]) {
