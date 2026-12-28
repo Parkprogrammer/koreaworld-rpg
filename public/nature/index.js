@@ -32,6 +32,7 @@ import { createMudLife } from './mud-life.js';
 import { createLakeIce } from './lake-ice.js';
 import { createNear } from './near.js';
 import { yardWithin } from './drying-racks.js';
+import { FALLS } from './falls-list.js';
 import { createDigPits } from './dig-pits.js';import { createWinterBirds } from './winter-birds.js';
 import { createSeaFarms } from './sea-farms.js';
 import { createSquidBoats } from './squid-boats.js';
@@ -169,6 +170,9 @@ export function createNature({ THREE, atlas, line }, scene) {
   // the drying yards: solid fish, leaves and fruit round the player, and the people at work
   const hanging = createNear(() => import('./hanging.js'), m => m.createHanging(env, scene));
   const crew = createNear(() => import('./yard-crew.js'), m => m.createYardCrew(env, scene));
+  // waterfalls of the mainland: rock, water, ice, climbers
+  const waterfalls = createNear(() => import('./mainland-falls.js'), m => m.createMainlandFalls(env, scene));
+  const cliffs = FALLS.map(f => env.xz(...f.lip));
   let country = false; // villages, farmyards, canals, hills, harbours and roadsides outside Seoul, public/countryside: more modules for the shared mesh
   function nearby(P, light) {
     boats.tick(seaFarms.here, P.x, P.z, light, pool.U.uNatGlow.value);
@@ -176,6 +180,8 @@ export function createNature({ THREE, atlas, line }, scene) {
     const yard = yardWithin(scene.userData.farms?.blocks, P.x, P.z);
     hanging.tick(yard < 30, P.x, P.z, light);
     crew.tick(yard < 260, P.x, P.z, light);
+    waterfalls.tick(cliffs.some(([x, z]) => Math.hypot(x - P.x, z - P.z) < 1500), P.x, P.z, light);
+    stats.waterfalls = waterfalls.stats;
     stats.workBoats = boats.stats; stats.iceFishing = icemen.stats; stats.hanging = hanging.stats; stats.yardCrew = crew.stats;
   }
   for (const f of LIST) f().then(async m => {
@@ -269,7 +275,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     for (const k of [...built.keys()]) drop(k);
     pool.dispose(); own?.dispose(); peaks.dispose(); silver.dispose(); domes.dispose(); maisan.dispose(); sanbang.dispose(); halla.dispose(); ulsan.dispose();
     falls.dispose(); weir.dispose(); singok.dispose(); hillWoods.dispose(); woods.dispose(); winterBirds.dispose(); sea.dispose(); balloon.dispose(); farms.dispose();
-    lights.dispose(); sun.dispose(); farmland.dispose(); seaFarms.dispose(); squid.dispose(); boats.dispose(); icemen.dispose(); hanging.dispose(); crew.dispose(); plants.dispose(); flatWalk.dispose();
+    lights.dispose(); sun.dispose(); farmland.dispose(); seaFarms.dispose(); squid.dispose(); boats.dispose(); icemen.dispose(); hanging.dispose(); crew.dispose(); waterfalls.dispose(); plants.dispose(); flatWalk.dispose();
     mudLife.dispose(); lakeIce.dispose(); jeju?.dispose?.();
   } };
 }
