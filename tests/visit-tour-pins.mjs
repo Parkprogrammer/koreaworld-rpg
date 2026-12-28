@@ -20,7 +20,8 @@ function visit(id) {
   const map = { dest: null }, G = { st, map, streamer: { collider: {} } };
   G.hands = createHands({ st, keys: new Set(), velVec: { set() {} }, G: () => G });
   const stamps = new Set(), messages = [], kit = {
-    G, P, toXZ: (a,b) => [(b - 126.978) * 88237.38, (37.5665 - a) * 110950],
+    G, P, afoot: () => st.mode === 'walk' && !st.bike && !st.home,
+    toXZ: (a,b) => [(b - 126.978) * 88237.38, (37.5665 - a) * 110950],
     has: key => stamps.has(key), done(key) { const first = !stamps.has(key); stamps.add(key); return first; },
     away: p => Math.hypot(P.x - p.x, P.z - p.z), place: (x,z) => ({ x, y: 0, z }),
     props: { add() {} }, say(s) { messages.push(s); }, cue() {},

@@ -5,7 +5,7 @@ import { releasePin, setPin } from '../map-pins.js';
 import { visitor } from '../../lib/visitor.js';
 
 export function createTour(kit, site, id) {
-  const { G, P } = kit, T = TOURS[id], stops = T.stops.map(([k, name, lat, lon]) => { const [x, z] = kit.toXZ(lat, lon); return { id: k, name, x, z, y: null }; }), got = () => Object.fromEntries(stops.map(s => [s.id, kit.has(`${id}:${s.id}`)])), at = stops[0];
+  const { G, P } = kit, T = site.route || TOURS[id], stops = T.stops.map(([k, name, lat, lon]) => { const [x, z] = kit.toXZ(lat, lon); return { id: k, name, x, z, y: null }; }), got = () => Object.fromEntries(stops.map(s => [s.id, kit.has(`${id}:${s.id}`)])), at = stops[0];
   let pin = null, target = null, busy = false, closed = false;
   function clear() { releasePin(pin); pin = target = null; }
   function step() {
@@ -30,8 +30,9 @@ export function createTour(kit, site, id) {
     kit.say(`🧭 ${n.stop.name} ${Math.round(n.d / 10) * 10} m. 지도에 표시했어요`);
   }
   async function press(s) {
-    if (busy || closed) return;
+    if (busy || closed || !kit.afoot() || s.y == null || kit.away(s) > TOUR.r) return;
     busy = true;
+    let hit = false;
     const current = visitor({ G: () => G }), byHand = !!G.hands?.do;
     const map = G.map, previous = map?.dest;
     const unchanged = () => G.map === map && map?.dest === previous;
@@ -40,8 +41,10 @@ export function createTour(kit, site, id) {
       // normal reach limit (.52 m + .75 m) and reject a different floor.
       // A desk can be covered while walking up to it. Props defer moving
       // it until this action ends, so recheck the same footprint at touch.
-      if (closed || !current() || s.y == null || Math.abs(P.y - s.y) > 1.2 ||
+      if (hit || closed || !current() || !kit.afoot() || kit.away(s) > TOUR.r ||
+          s.y == null || Math.abs(P.y - s.y) > 1.2 ||
           (byHand && kit.away(s) > 1.27) || G.streamer.collider.hits?.(s, .12)) return;
+      hit = true;
       kit.cue('switch', .5);
       const key = `${id}:${s.id}`;
       const first = !kit.has(key) && kit.done(key, TOUR.xp, TOUR.won);
@@ -72,7 +75,10 @@ export function createTour(kit, site, id) {
         stand: { x: s.x + dx * .62, z: s.z + dz * .62 }, facing: s.yaw + Math.PI,
         palm: [0, -1, 0], fingers: [-.2, 0, 1], hand: 'cup', push: 0, hold: .5, touch: stamp,
       });
+    } catch (error) {
+      console.warn('[visit] stamp', error);
     } finally {
+      hit = true;
       busy = false;
     }
   }
