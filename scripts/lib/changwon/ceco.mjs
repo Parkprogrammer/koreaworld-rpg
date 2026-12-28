@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 import { addBox, slab, edge, GLASS, GLOW, createLeveled, exportLeveled } from '../leveled-kit.mjs';
 import { panels, fin, parapet, rect } from './modern.mjs';
 import { turn, wind } from './giwa.mjs';
-import { id, top, degrees, entrances, approaches, corner, siteMeta } from './ceco-site.mjs';
+import { id, top, degrees, entrances, approaches, corner, siteMeta, forecourtClear } from './ceco-site.mjs';
 import { palette, finish } from './ceco-light.mjs';
 import { plaza } from './ceco-plaza.mjs';
 
@@ -66,10 +66,22 @@ function register(){
     const result=text.slice(0,start)+JSON.stringify(next)+text.slice(start+old.length);
     if(result!==text)writeFileSync(file,result);
   };
+  const {origin}=JSON.parse(readFileSync(join(root,'public/chunks/manifest.json'),'utf8'));
+  let clear;
   edit('world-static',({heroLandmarks})=>{
     const row=heroLandmarks.find(h=>h.id===id);
-    return [row,{...row,h:top}];
+    if(!row?.exclusionPoly?.length)throw Error('missing CECO yard outline');
+    clear=forecourtClear(row,origin);
+    return [row,{...row,h:top,excludeYards:true}];
   });
+  const file=join(root,'public/data/landmark-tree-clear.json'), text=readFileSync(file,'utf8');
+  const trees=JSON.parse(text), labels=new Set(clear.map(c=>c[3]));
+  trees.circles=trees.circles.filter(c=>!labels.has(c[3]));
+  const last=trees.circles.findLastIndex(c=>c[3]==='지방 랜드마크 창원컨벤션센터');
+  if(last<0)throw Error('missing CECO tree clearings');
+  trees.circles.splice(last+1,0,...clear);
+  const updated=JSON.stringify(trees,null,2)+'\n';
+  if(updated!==text)writeFileSync(file,updated);
   edit('landmarks-meta',({meta})=>[meta.find(h=>h.id===id),siteMeta()]);
   edit('korea-atlas',({cfg:{pads}})=>{
     const at=pads.findIndex(p=>p[0]===plaza[0]&&p[1]===plaza[1]&&p[2]===plaza[2]);

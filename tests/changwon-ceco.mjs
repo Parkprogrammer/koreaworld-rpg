@@ -9,8 +9,10 @@ import {KHRMeshQuantization} from '@gltf-transform/extensions';
 import {PNG} from 'pngjs';
 import '../scripts/lib/world-static.mjs';
 import {verifyGlbBuffer} from '../scripts/lib/glb-watermark.mjs';
-import {id,entrances,angle,turnPoint,planPoint,top,heightOn,siteMeta} from '../scripts/lib/changwon/ceco-site.mjs';
+import {id,entrances,angle,turnPoint,planPoint,top,heightOn,siteMeta,forecourtClear} from '../scripts/lib/changwon/ceco-site.mjs';
 import {plaza} from '../scripts/lib/changwon/ceco-plaza.mjs';
+import {heroLandmarkExclusion} from '../src/districts.js';
+import {make as makeYards} from '../public/props/block-yards.js';
 import {ChunkCollider,sampleTri} from '../src/streamer.js';
 import {inPoly,segD} from '../scripts/lib/korea-cells.mjs';
 import {createWalking} from '../src/walking.js';
@@ -23,6 +25,16 @@ const row=world.heroLandmarks.filter(h=>h.id===id);
 assert.equal(row.length,1);
 const [{lat,lon,h}]=row;
 assert.deepEqual([lat,lon,h],[35.238423,128.656913,top]);
+// Check the polygons and capped radii consumed by block-yards. Include
+// the parking slot centred on the approach and the tree behind it.
+assert.equal(row[0].excludeYards,true);
+const {origin}=read('public/chunks/manifest.json'), {circles}=read('public/data/landmark-tree-clear.json');
+const clear=forecourtClear(row[0],origin);
+assert.deepEqual(circles.filter(c=>clear.some(a=>a[3]===c[3])),clear);
+assert.deepEqual(circles.filter(c=>c[3]==='지방 랜드마크 창원컨벤션센터').map(c=>c[2]),[87,87]);
+const yards=makeYards({}).siteEx({circles:clear},origin);
+const {poly}=heroLandmarkExclusion(row[0],x=>(x-lon)*origin.kx,z=>(lat-z)*origin.kz);
+for(const g of entrances)for(const d of g.doors)assert.ok(inPoly(...turnPoint(d,g.z-1.5),poly));
 catalog.meta=catalog.meta.filter(e=>e.id===id);
 assert.deepEqual(catalog.meta,[siteMeta()]);
 const [site]=catalog.meta;
@@ -64,6 +76,10 @@ let ground=()=>0, original, quality=.6, ready=false;
 const heightAt=(x,z)=>ground(x,z), coll=new ChunkCollider();
 const lm=createLandmarkManager({scene:new Scene(),coll,heightAt,hasTerrainAt:()=>ready,nearScale:()=>quality});
 const e=lm.get(id);
+for(const [u,v] of [[-106.47,-65.72],[-40,-85.56],[-40.28,-90.55],[56,-77],[5.25,-64.09]]){
+  const [x,z]=turnPoint(u,v);
+  assert.ok(yards.some(([a,b,r])=>Math.hypot(a-e.x-x,b-e.z-z)<r-4),'blocked approach '+[u,v]);
+}
 const floor=(x,z,y,step)=>Math.max(heightAt(x,z),lm.platformAt(x,z,y,step));
 const pos=(u,v)=>{
   const [i,j]=turnPoint(u,v),x=e.x+i,z=e.z+j;
@@ -133,6 +149,10 @@ function surface(i){
           const [a,b]=line[j-1],[c,d]=line[j],r=(w||0)/2;
           if(segD(e.x,e.z,a,b,c,d)<196+r)boundaries.push([a,b,c,d,r]);
         }
+      }
+      for(const [x,z,radius] of yards){
+        assert.ok(!data.houses.some(o=>inPoly(x,z,o.pts.flat())));
+        for(const [a,b,c,d,r] of boundaries)assert.ok(segD(x,z,a,b,c,d)>radius+r+(r?1:6));
       }
       for(const [offset] of cells){
         const [u,v]=anchor(q+offset);

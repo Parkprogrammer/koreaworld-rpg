@@ -20,6 +20,18 @@ export const entrances = [
   {name:'east', x:56,z:-58, h:1.4, flat:6.8, depth:23.4, grade:.119, width:7.6, wing:13.4,
     doors:[56], pitch:2.32, posts:[46,64,77], column:-60, radius:.38, soffit:7.6},
 ];
+// Yard placement caps the two original 87 m circles at 60 m. Protect
+// the three approaches and the short crosswalk between main and east.
+// The clearances are estimates for walking routes in the game.
+export function forecourtClear({lat,lon},origin){
+  const rows=[[-114,-72,30,'서문 광장'],[-42,-70,31,'정문 광장'],
+    [54,-72,26,'동문 광장'],[7,-65,14,'동문 연결 보행로']];
+  return rows.map(([u,v,r,name])=>{
+    const [x,z]=turnPoint(u,v);
+    return [+(lat-z/origin.kz).toFixed(7),+(lon+x/origin.kx).toFixed(7),r,'창원컨벤션센터 '+name];
+  });
+}
+
 export const corner = [[70,-42],[84,-43],[90.7,-41.7],[97,-39],[102,-36.5],[106,-33],[108.5,-29.4],[110,-25],[111.4,40.2],[96,40.2],[96,-10],[70,-10]];
 export const gateHalf = gate => 1.5*gate.pitch;
 export const heightOn = ({width,wing,grade,flat,h,depth},u,v) =>
