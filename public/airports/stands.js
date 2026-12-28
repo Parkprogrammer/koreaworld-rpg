@@ -5,7 +5,7 @@ import { wear } from '../traffic-ext/vehicle-wear.js';
 
 // Stationary aircraft share one draw and the existing low-detail flight
 // model. Keep the wheels extended, including when seen from the tower.
-export function parkedJets(T,craft,root,stands) {
+function prepare(craft) {
   const positions=[],normals=[],colors=[],indices=[];
   function part(mesh,offset=[0,0,0]) {
     if(!mesh)return;
@@ -71,11 +71,22 @@ export function parkedJets(T,craft,root,stands) {
   }
   part(craft.glass);
   for(const p of craft.parts)part(p.mesh,p.at);
+  const Index=positions.length/3>=65536?Uint32Array:Uint16Array;
+  return {
+    pos:new Float32Array(positions),norm:new Float32Array(normals),
+    col:new Float32Array(colors),idx:new Index(indices)
+  };
+}
+
+// Share only the read-only vertex data across visits. Each airport owns
+// its GPU resources, instance transforms and paint condition.
+export function parkedJets(T,craft,root,stands) {
+  const mesh=craft.body?prepare(craft):craft;
   const g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
-  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  g.setIndex(indices);
+  g.setAttribute('position',new T.BufferAttribute(mesh.pos,3));
+  g.setAttribute('normal',new T.BufferAttribute(mesh.norm,3));
+  g.setAttribute('color',new T.BufferAttribute(mesh.col,3));
+  g.setIndex(new T.BufferAttribute(mesh.idx,1));
   g.computeBoundingBox();
   const jets=new T.InstancedMesh(g,new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.4,side:T.DoubleSide}),stands.length);
   jets.name='parked-airliners';
@@ -138,5 +149,5 @@ export function parkedJets(T,craft,root,stands) {
 
 let pack;
 export function loadParkedJets() {
-  return pack ||= loadCraft('airliner').catch(e=>{pack=null;throw e;});
+  return pack ||= loadCraft('airliner').then(prepare).catch(e=>{pack=null;throw e;});
 }
