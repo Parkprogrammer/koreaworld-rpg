@@ -173,6 +173,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/temporal-light.js') {
     // Fast flight blurs the finished picture the same way with and without the history.
     assert.deepEqual(imps, ['./rush-blur.js']);
+  } else if (f === 'public/app-ext/north-hotel-guide.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-map-letters.js']);
+    assert.equal(typeof (await import('../public/app-ext/north-map-letters.js')).caption, 'function');
   } else if (f === 'public/app-ext/north-chongjin-track.js') {
     // Shore levels and sand must both follow the same course.
     assert.deepEqual(imps, ['./north-display-kit.js', './north-chongjin-lakebed.js']);
@@ -182,7 +185,9 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./scene-movers.js']);
   } else if (/^public\/app-ext\/north-(kiosks|posters|cycle-parking|postboxes|koryo-map|chimchon|furrows|gyenam|yard|kitchen-gardens|kosan|beach|migok|chongjin-lake|jungphyong-green|chongbong|ryonpho-gardens|haean)\.js$/.test(f)) {
     // Share the compact geometry and rotated footprint builders.
-    assert.deepEqual(imps, ['./north-display-kit.js']);
+    const expected = ['./north-display-kit.js'];
+    if (f.endsWith('/north-koryo-map.js')) expected.push('./north-map-letters.js');
+    assert.deepEqual(imps, expected);
     const kit = await import('../public/app-ext/north-display-kit.js');
     assert.equal(typeof kit.workshop, 'function');
     assert.equal(typeof kit.plotHeight, 'function');

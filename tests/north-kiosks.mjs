@@ -9,6 +9,7 @@ import { placeCivic } from '../src/civic-props.js';
 import { streetSampler } from '../scripts/north/street-sampler.mjs';
 import { createScenery as posters } from '../public/app-ext/north-posters.js';
 import { createScenery as parking } from '../public/app-ext/north-cycle-parking.js';
+import { createScenery as hotelGuide } from '../public/app-ext/north-hotel-guide.js';
 import { createScenery as guide } from '../public/app-ext/north-koryo-map.js';
 import { createScenery as mail } from '../public/app-ext/north-postboxes.js';
 import { createScenery as furrows } from '../public/app-ext/north-furrows.js';
@@ -784,6 +785,48 @@ try{
     assert.ok(!collider.push(at(0,.3),.32,y+1));
   }
   assert.ok(most<=2500 && largest<1600000);
+  // The drawing is a facing on the existing board and shares
+  // its collision box. Test the four corners on the rotated site.
+  {
+    const hotel=world.north.sites.find(p=>p.key==='folkhotel');
+    assert.equal(hotel.pack,'folk');
+    const {x,z,angle,y}=hotel;
+    const t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const u=x-13.43*c-6.18*s,v=z-13.43*s+6.18*c;
+    const a=t-88.03*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);
+    const args={T,scene,collider,sites:[hotel]};
+    const guide=hotelGuide(args);await guide.ready;
+    const {tris,bytes,getReleased}=measure(scene);
+    assert.ok(tris<13000&&bytes<1990000);
+    const m=scene.getObjectByName('KP Kaesong hotel guide');
+    assert.ok(m&&!m.visible);
+    guide.watch(true);assert.ok(m.visible);
+    assert.equal(base,collider.extra.length);
+    m.updateMatrixWorld();
+    const dir=new T.Vector3(sn,0,-cs);
+    for(const i of [-1.181,0,1.181])for(const j of [-.593,0,.593]){
+      const from=new T.Vector3(u+i*cs-sn,y+1.06+j,v+i*sn+cs);
+      const hit=new T.Raycaster(from,dir).intersectObject(m)[0];
+      assert.ok(Math.abs(.489-hit.distance)<.001);
+      assert.ok(Math.abs(hit.uv.x*704-(352+684*i/2.399))<.02);
+      assert.ok(Math.abs(hit.uv.y*384-(198+352*j/1.236))<.02);
+    }
+    guide.watch(false);assert.ok(!m.visible);
+    releaseOwned(guide,m.geometry);
+    assert.equal(scene.children.length,0);
+    assert.equal(getReleased(),3);
+    const orig=globalThis.__koopWork;
+    try{
+      let task;
+      globalThis.__koopWork={run(job){task=job;job.next();}};
+      const late=hotelGuide(args);late.dispose();
+      assert.ok(task.next().done);
+      assert.equal(scene.children.length,0);
+    }finally{
+      globalThis.__koopWork=orig;
+    }
+    console.log('[PASS] Kaesong hotel guide,',tris,'triangles,',bytes,'bytes, facing and release');
+  }
   assert.equal(museumPlan.length,1);
   for(const p of museumPlan){
     const {x,z,y,angle}=p,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
