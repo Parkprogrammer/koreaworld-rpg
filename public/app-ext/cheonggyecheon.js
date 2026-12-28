@@ -45,11 +45,11 @@ export default function build(THREE, C, parent, waterMat, night, time) {
   strips.push(i => [[wl(i), base(i) + BED, wl(i), COL.bed], [-wr(i), base(i) + BED, -wr(i), COL.bed]]); // 물 바닥
   // 수면: 색에 물 깊이와 양쪽 벽까지의 거리를 담는다(깊이 + 0.4 m, 폭 / 25)
   const at = (i, off, d) => [off, base(i) + .12, off, [d + .4, S[i][2] / 25, S[i][3] / 25, 0]];
+  wet.push(i => [at(i, wl(i), .12 - KERB), at(i, wl(i) - bk[0][i], .32)], i => [at(i, wl(i) - bk[0][i], .32), at(i, bk[1][i] - wr(i), .32)], i => [at(i, bk[1][i] - wr(i), .32), at(i, -wr(i), .12 - KERB)]);
   if (!D.at && C.gaps.length) { // there the bed and the water go on to the line of the wall
     const [[a, b, sg]] = C.gaps, shut = i => i < Math.floor(a / st) || i >= Math.ceil(b / st), edge = i => sg > 0 ? [S[i][2], wl(i) - bk[0][i]] : [bk[1][i] - wr(i), -S[i][3]];
-    const bed = i => edge(i).map(o => [o, base(i) + BED, o, COL.bed]), top = i => edge(i).map(o => at(i, o, .32)); bed.open = top.open = shut; strips.push(bed); wet.push(top);
+    const bed = i => edge(i).map(o => [o, base(i) + BED, o, COL.bed]), top = i => edge(i).map(o => at(i, o, .32)); bed.open = top.open = shut; strips.push(bed); wet[sg > 0 ? 0 : 2].open = i => !shut(i); wet.push(top);
   }
-  wet.push(i => [at(i, wl(i), .12 - KERB), at(i, wl(i) - bk[0][i], .32)], i => [at(i, wl(i) - bk[0][i], .32), at(i, bk[1][i] - wr(i), .32)], i => [at(i, bk[1][i] - wr(i), .32), at(i, -wr(i), .12 - KERB)]);
   const cut = (a, b) => keep.filter(i => i >= a && i <= b), sill = Mx(0, Mn(N - 1, SILL / st));
   for (let s0 = 0; s0 < N - 1; s0 += SEG) part(cut(s0, Mn(N - 1, s0 + SEG)), strips, mat, 'cgc-stone', 0);
   if (sill) part(cut(0, sill), wet, waterMat, 'cgc-water', 1);

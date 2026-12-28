@@ -244,10 +244,13 @@ const WATER = `#include <color_fragment>
   vec3 T=normalize((qx*sy.y-qy*sx.y)*sign(dt)+vec3(1e-6,0.,0.));T=normalize(vec3(T.x,0.,T.z));vec3 B=vec3(T.z,0.,-T.x);
   float k0=floor(p.x/${RIFFLE.toFixed(1)}+.5),rush=0.;
   for(int i=-1;i<2;i++){float k=k0+float(i),r=p.x-k*${RIFFLE.toFixed(1)}-9.*sin(k*2.399)+.5*sin(p.y*1.3+k);rush=max(rush,smoothstep(-.5,.1,r)*exp(-max(r,0.)*.3));}
+  // the broad reaches lie still and murky green-brown, the sky and the banks in them, the pebbles only at the edge: Seongbukcheon from metre 2850,
+  // the Cheonggyecheon from a little above their meeting (photographs; how murky is an estimate)
+  float still=(p.x>2e4?smoothstep(25600.,25720.,p.x):smoothstep(4250.,4400.,p.x))*smoothstep(.04,.24,d);
   float edge=smoothstep(.13,.02,d);
   float pace=.45+.9*rush;
   vec3 a=cgN(vec2(p.x*.7-t*pace*.7,p.y*1.5)),b=cgN(vec2(p.x*1.9-t*pace*1.6+a.x*1.4,p.y*3.4+a.x)),c=cgN(vec2(p.x*4.6-t*pace*3.4,p.y*7.7+b.x*1.6+t*.3));
-  vec2 g=(vec2(.7,1.5)*a.yz*.022+vec2(1.9,3.4)*b.yz*.0105*mid+vec2(4.6,7.7)*c.yz*.0048*near)*(1.+2.1*rush);
+  vec2 g=(vec2(.7,1.5)*a.yz*.022+vec2(1.9,3.4)*b.yz*.0105*mid+vec2(4.6,7.7)*c.yz*.0048*near)*(1.+2.1*rush)*(1.-.5*still);
   cgUp=normalize(vec3(0.,1.,0.)-T*g.x-B*g.y);
   vec3 V=normalize(cameraPosition-cgW);float nv=max(dot(cgUp,V),0.);
   // what lies under the water, seen through the bent surface
@@ -259,9 +262,9 @@ const WATER = `#include <color_fragment>
   bed=mix(bed,vec3(.07,.07,.036)*(.5+peb),algae*.28);
   float ca=cgN(under*4.1+a.yz*.3+vec2(t*.5,-t*.34)).x+cgN(under*6.3-vec2(t*.4,t*.2)).x;
   bed*=1.+near*.42*smoothstep(.8,1.,1.-abs(ca-1.));
-  float path=d*(1.+1./max(-vr.y,.35));
+  float path=(d+1.15*still)*(1.+1./max(-vr.y,.35));
   vec3 thru=exp(-path*vec3(.78,.56,.66));
-  diffuseColor.rgb=bed*thru+vec3(.027,.031,.027)*(1.-thru);
+  diffuseColor.rgb=bed*thru+mix(vec3(.027,.031,.027),vec3(.036,.046,.034),still)*(1.-thru);
   // broken water below each line of rocks, a thin fringe at the stones on the edge
   float f1=cgN(vec2(p.x*1.6-t*2.3,p.y*5.5)).x,f2=cgN(vec2(p.x*5.-t*4.6,p.y*13.+f1*3.)).x;
   float foam=smoothstep(.62,.95,f1*.62+f2*.5*mid+.2*(1.-mid)+rush*.42-.08)*rush+.25*edge*smoothstep(.55,.8,f2)*near;
@@ -312,7 +315,7 @@ export function skins(THREE, C, U) {
       ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=totalCg;'],
       ['#include <aomap_fragment>', '#include <aomap_fragment>\n{vec3 day=reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.004));reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,cgWall*day*cgFres,cgHit);reflectedLight.directSpecular*=1.-.8*cgHit;}']], 'fragmentShader');
   };
-  flow.customProgramCacheKey = () => 'cgc-flow-1';
+  flow.customProgramCacheKey = () => 'cgc-flow-2';
   mat.needsUpdate = flow.needsUpdate = true;
 }
 
