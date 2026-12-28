@@ -169,12 +169,6 @@ export function streetGraph(sets) {
 }
 
 function adjacency(X, Z, segs, links, only, surface) {
-  const out = Array.from({ length: X.length }, () => []);
-  const join = (a, b, s) => {
-    if (a === b) return;
-    const L = hypot(X[a] - X[b], Z[a] - Z[b]);
-    out[a].push(b, L, s.c, s.way >= 0 ? 1 : 0); out[b].push(a, L, s.c, s.way <= 0 ? 1 : 0);
-  };
   for (let i = 0; i < segs.length; i++) {
     const s = segs[i];
     // A short dead end B-C can project back to B on its own approach
@@ -188,19 +182,62 @@ function adjacency(X, Z, segs, links, only, surface) {
         if (t === 0 && s.a === shared || t === 1 && s.b === shared) s.cut = null;
       }
     }
+    if (s.cut?.length > 1) s.cut.sort((p, q) => p[0] - q[0]);
+  }
+  return streetEdges(X, Z, segs, links);
+}
+
+// Several regional packs share a worker with the national atlas.
+// Compressed sparse rows preserve insertion order for equal-cost paths.
+const DRIVE = 128;
+const CLASS = DRIVE - 1;
+
+function pieces(segs, links, visit) {
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
     let a = s.a;
     if (s.cut) {
-      if (s.cut.length > 1) s.cut.sort((p, q) => p[0] - q[0]);
       for (let j = 0; j < s.cut.length; j++) {
-        const n = s.cut[j][1];
-        join(a, n, s);
-        a = n;
+        const b = s.cut[j][1];
+        if (a !== b) visit(a, b, s);
+        a = b;
       }
     }
-    join(a, s.b, s);
+    if (a !== s.b) visit(a, s.b, s);
   }
-  for (const [a, b, s] of links) join(a, b, s);
-  return out;
+  for (const [a, b, s] of links) if (a !== b) visit(a, b, s);
+}
+
+function streetEdges(X, Z, segs, links) {
+  const offsets = new Uint32Array(X.length + 1);
+  pieces(segs, links, (a, b) => {
+    offsets[a + 1]++;
+    offsets[b + 1]++;
+  });
+
+  // offsets[n + 1] serves as the write cursor for node n and becomes
+  // its exclusive end. This avoids a second node-sized scratch array.
+  let size = 0;
+  for (let i = 1; i < offsets.length; i++) {
+    const count = offsets[i];
+    offsets[i] = size;
+    size += count;
+  }
+  const targets = new Uint32Array(size);
+  const lengths = new Float64Array(size);
+  const flags = new Uint8Array(size);
+  pieces(segs, links, (a, b, s) => {
+    const i = offsets[a + 1]++, j = offsets[b + 1]++;
+    targets[i] = b;
+    targets[j] = a;
+    // Retain double precision even on long intercity routes.
+    lengths[i] = lengths[j] = Math.hypot(X[a] - X[b], Z[a] - Z[b]);
+    // Unknown road classes must never wrap around to a routable class.
+    const c = Number.isInteger(s.c) && s.c >= 0 && s.c < CLASS ? s.c : CLASS;
+    flags[i] = c | (s.way >= 0 ? DRIVE : 0);
+    flags[j] = c | (s.way <= 0 ? DRIVE : 0);
+  });
+  return { offsets, targets, lengths, flags };
 }
 
 // Metres count for less on a large road in a car. On foot a motorway is closed.
@@ -265,11 +302,10 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
     const left = h(n) / .75;
     if (left < cd) { cd = left; close = n; }
     if (last.has(n) && g[n] + last.get(n) < total) { total = g[n] + last.get(n); found = n; }
-    const o = out[n];
-    for (let i = 0; i < o.length; i += 4) {
-      const k = cost[o[i + 2]];
-      if (!k || !walk && !o[i + 3]) continue;
-      const v = o[i], c = g[n] + o[i + 1] * k + (walk ? 0 : 1);
+    for (let i = out.offsets[n]; i < out.offsets[n + 1]; i++) {
+      const flags = out.flags[i], k = cost[flags & CLASS];
+      if (!k || !walk && !(flags & DRIVE)) continue;
+      const v = out.targets[i], c = g[n] + out.lengths[i] * k + (walk ? 0 : 1);
       if (c < g[v]) { g[v] = c; via[v] = n; push(c + h(v), v); }
     }
   }
