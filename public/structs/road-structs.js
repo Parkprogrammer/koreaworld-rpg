@@ -1,6 +1,7 @@
 import { clearBuildings, airTree, outsidePavement } from '../airports/clearance.js';
 import { paintHill } from './hill-paint.js';
 import { roofGear } from './roof-gear.js';
+import * as houses from './house-types.js';
 import { joinAnnexes } from './annexes.js';
 import { clearPavilions } from './pavilion-lots.js';
 import { metroBuildings } from './metro-buildings.js';
@@ -25,9 +26,12 @@ import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import {fitRaised} from '../traffic-ext/crossing-paint.js';
 import {separateZebras} from './zebra-apart.js';
 import * as hdPaint from '../traffic-ext/hd-paint.js';
+import {kerbLines} from '../traffic-ext/road-marks/kerb-lines.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
 import { borePair } from './tunnel-pairs.js';
 import { deckLeveller } from './deck-survey/worker.js';
+import { layZones, insideZone, builtOver, LIFT } from './safety-zones/mesh.js';
+import { walkLayer } from './footways/worker.js';
 import { isBored, boreFloor, floorAt, arcs, along as alongBore, overBore } from './korea-tunnels.js';
 export { finish } from '../lib/tile-ready.js'; // for the builder that loads this file
 import * as corners from './sidewalk-corners.js';
@@ -192,11 +196,14 @@ export function mk(I, b, h) {
   self.postMessage({ type: 'ready' });
   const ranges=[];
   let pavilion;
-  let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank;
+  let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank, zones;
   const f = (ch, B, ways, hd, neighbours, dist, nearby, handed) => {
     ranges.length=0;
     deckWays=decksNear=null;
     homes=ways ? homeGrid(ch.buildings) : null;
+    // Surveyed safety zones: the pavement leaves them room (f.z), the paint follows once the ground roads are there.
+    zones=ways && hd?.zones?.filter(z=>!builtOver(z,ch.buildings));
+    f.z=zones?.length ? (x,z)=>insideZone(zones,x,z,.3) : ()=>false;
     deckStart=undefined;
     bank=null;
     f.bank=(ch.tx===-4 || ch.tx===-5) && ch.tz===11 && han[11]?.junctionEnd ?
@@ -232,6 +239,44 @@ export function mk(I, b, h) {
     const cycleWidth = P => cycle.size && cycle.get(P.find(p => cycle.has(p)));
     const walks = (P, dy, u) => u ? u === 2 ? [] : [Object.assign(P, { p: ROYAL })] : besideRoad(P, nearby, dist, dy, forks?.marks?.station?.corridor, estate.has(P[0]));
     f.fw = ways && nearby ? (P, dy, u) => !u && cycleWidth(P) ? [Object.assign(P, { p: [ASPHALT, .25 + cycleWidth(P) / 50] })] : walks(P, dy, u) : undefined;
+    // OSM 226702950. The old Sorae bridge carries the path above
+    // the sea. Keep its route and both dry approaches in roadSegs.
+    if (f.fw && ch.tx===-43 && ch.tz===37) {
+      const path=(r,x,z,u,v) => {
+        if (r.c!==7 || r.w!==2.6 || r.pts.length!==2) return false;
+        const [a,b]=r.pts[0][1]<r.pts[1][1] ? r.pts : [r.pts[1],r.pts[0]];
+        return abs(a[0]-x)<.05 && abs(a[1]-z)<.05 && abs(b[0]-u)<.05 && abs(b[1]-v)<.05;
+      };
+      const span=ways.find(r=>r.f===1 && path(r,-21113.8,18801,-21063.2,18933.9));
+      if (span) {
+        span.u=2;
+        // Two almost coincident paths from Sorae. The shorter one
+        // reaches 3.5 m inside the deck. Keep it even when coarse
+        // terrain makes it look like an unmarked walk across a plaza.
+        const foot=(...ends)=>ways.find(r=>!r.f && path(r,...ends));
+        const north=foot(-21154.2,18701.3,-21113.8,18801);
+        const shore=north && foot(-21154.3,18701.2,-21121.9,18781.2);
+        if (shore) north.u=2;
+        const ramp=foot(-21063.2,18933.9,-21032.4,18998.7);
+        const fw=f.fw, wet=p=>ht(p[0],p[1],1)%6===3;
+        const follows=(P,r)=>r && P[0]===r.pts[0] &&
+          abs(P.at(-1)[0]-r.pts[1][0])<.01 && abs(P.at(-1)[1]-r.pts[1][1])<.01;
+        f.fw=(P,dy,u)=>{
+          if (u) return fw(P,dy,u);
+          if (follows(P,shore)) return [P];
+          if (!follows(P,ramp)) return fw(P,dy,u);
+          // At Wolgot the ramp lands at z=18991. Keep the last 6 m
+          // under the approach and all of the path beyond it.
+          const forward=P[0][1]<P.at(-1)[1];
+          if (wet(forward ? P.at(-1) : P[0])) return fw(P,dy,u);
+          let a=0,b=P.length;
+          const under=p=>p[1]<18984 || wet(p);
+          if (forward) { while (a<b && under(P[a])) a++; }
+          else { while (b>a && under(P[b-1])) b--; }
+          return b-a<2 ? [] : [P.slice(a,b)];
+        };
+      }
+    }
     if(ch.tx===11 && ch.tz===-13)f.fw=wolyeongji(ch,ways,B,pavilion,box,f.fw);
     pavilion=null;
     if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);
@@ -402,6 +447,16 @@ export function mk(I, b, h) {
     // Terrain is at hand 500 m beyond every side of the chunk (streamer.js chunkTerrainOffsets).
     const cx=ch.tx*500+250, cz=ch.tz*500+250;
     level=handed?.decks ? deckLeveller(handed.decks,(x,z)=>ht(x,z),(x,z)=>max(abs(x-cx),abs(z-cz))<740) : null;
+    footways=ways && handed?.walks ? walkLayer(handed.walks,(x,z,c)=>ht(x,z,c)) : null;
+    f.band=footways?.band || (()=>{});
+    if(footways) {
+      const lay=f.sw;
+      f.sw=(q,s,w,...rest)=>{
+        const out=lay(q,s,w,...rest,footways.end);
+        footways.strip(B.p.length/3,out,s,w);
+        return out;
+      };
+    }
     const rg = handed?.bores ? regionalBores(ch, handed.bores) : null;
     build(rg ? items.concat(rg) : items,ch,[B,ways],rg);
     bored = [];
@@ -420,6 +475,7 @@ export function mk(I, b, h) {
   // The worker emits elevated ribbons only after the barrier pass.
   let deckStart;
   f.barriers = (B,...args) => {
+    footways?.place(B.p);
     const [ways,,ramps,profileFor,grid25]=args;
     deckWays=ways;
     decksNear=null;
@@ -453,6 +509,7 @@ export function mk(I, b, h) {
     if(forks?.marks?.station?.islands)refuges(forks.marks.station.islands);
     if(forks?.marks?.station?.verge?.[4])corners.joinFootway();
     if(platforms)busPlatforms(platforms);
+    if(zones)zones=layZones(B,zones,ht,TB[5][0]+LIFT,ranges);
     for(const strip of forks?.marks?.station?.aprons||[]) {
       const start=B.p.length/3;
       junctionSurface(B,strip,ranges);
@@ -488,6 +545,8 @@ export function mk(I, b, h) {
       paint=forks=null;
       return;
     }
+    const tracks=footways?.dress(road);
+    if(tracks)road.tracks=tracks; // the page keeps people and street furniture off them (StreamCollider.onTrack)
     const keys = ['pos','norm','col','uv','detail','idx'];
     const old = keys.map(k => road[k].buffer);
     if(forks?.marks?.station?.verge)fitFootway(road);
@@ -537,11 +596,14 @@ export function mk(I, b, h) {
       u[i]+=(u[i]-u[i-2])*t/(1-t);
     }
     if(bank) {bank(road);bank=null;}
+    if(hd?.kerbs)kerbLines(road,hd.kerbs,min(deckStart??end,end));
     surface?.refresh();
     // Pads are the last ground ranges, emitted after the decks. Skip
     // both index walks when this chunk has no fallback crossings.
     if(ranges.at(-3)>=deckStart)separateZebras(road,deckStart,end,cutEnd);
     if(ranges.at(-3)>=deckStart)hdPaint.clearPadFaces(road,deckStart,end,cutEnd);
+    // A road may lie a little over its grade in a dip. The zones clear it, the border line above the strokes.
+    if(zones===true)for(const [k,gap] of [[8,.012],[3,.02]])hdPaint.clearPadFaces(road,deckStart,end,cutEnd,i=>road.detail[i]===k,gap);
     if(umyeonNorth) openUmyeon(road,deckStart,end);
     paint=forks=null;
     for (let i=0; i<keys.length; i++) {
@@ -560,6 +622,8 @@ export function mk(I, b, h) {
   };
   f.airTree=(x,z)=>airTree(x,z) || !!noTree?.(x,z);
   f.roof=o=>roofGear(I.tables,o);
+  // Seoul and the south. Towns north of the line have their own walls.
+  f.look=houses.look;f.back=houses.back;f.piers2=houses.piers;f.skin=houses.skin;
   f.sill = sill; f.outside = outside; f.sw = strip; f.zx = zebra;
   // A bridge that leads into a tunnel comes down to the ground its mouth stands on. The baked end heights still expect the
   // road to go on over the hill.
@@ -577,6 +641,7 @@ export function mk(I, b, h) {
     localOverpass(P,Y,r,crossing);
     if (r.f & 128) {
       if (seongsuRamp(P,r)) r.g=SEONGSU_RED;
+      else if (hannamRamp(P,r)) r.g=HANNAM_GREEN;
       if (r.c===0 && P[0][0]<-1990 && P[0][0]>-2582) noryangWest(P,Y);
       if (before && before.some((h,i)=>h!==Y[i])) I.deckPins.add(deckKey(P,r));
       if (r.pts?.joins) joinHeights(P,Y,r.w,r.pts.joins,(x,z)=>ht(x,z)+.2,(x,z)=>ht(x,z,1)===3);
@@ -595,6 +660,10 @@ export function mk(I, b, h) {
   ]);
   f.pr=(key,P,wall,road,coll,b)=>{
     if(isTank(b)) return storageTank(b,wall,coll,ht);
+    // Seonyudo's former clear water reservoir is an open colonnade.
+    // The garden supplies the columns, paths and individual collision shapes.
+    if(key==='-14,5' && P.length===8 && b.k===3 && b.h===12 &&
+       near(P,-6798.9,2581.7) && near([P[4],P[5]],-6849.6,2586.4)) return true;
     if(key==='11,-13') {
       const site=aewoljeong(P,wall,road,coll,box);
       if(site)pavilion=site;
@@ -610,7 +679,7 @@ export function mk(I, b, h) {
     const reach = winding < 0 ? -.6 : .6;
     for (let i = 0; i < edges.length; i++) {
       const [ux, uz, length] = edges[i];
-      if (length < 6 || slabWidth > 0 && Math.abs(ux * ax + uz * az) < .5 && length <= slabWidth * 1.25) continue;
+      if (length < 6 || slabWidth > 0 && Math.abs(ux * ax + uz * az) < .5 && length <= slabWidth * 1.25 || houses.back(reach * uz, -reach * ux)) continue;
       const j = (i + 1) % edges.length;
       const x = P[2*i], z = P[2*i+1], X = P[2*j], Z = P[2*j+1];
       const dx = reach * uz, dz = -reach * ux;
@@ -621,7 +690,8 @@ export function mk(I, b, h) {
       });
     }
   };
-  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa,rc,long)=>{
+  f.pf=(wc,cx,cz,glass,r,h,norm,ov,giwa,rc,long,k)=>{
+    if(norm&&!ov&&!glass&&!giwa)houses.tint(wc,cx,cz,k,h);
     if(rc&&norm&&!ov)paintHill(wc,rc,cx,cz,h,long);
     if(h<18||!norm||ov||giwa)return;
     // Keep actual footprints, rooflines and explicit facade overrides. Reduce
@@ -1097,8 +1167,15 @@ function banpoGrade(P, Y, b) {
 // commons.wikimedia.org/wiki/File:Seongsu_Bridge1.jpg to Seongsu_Bridge5.jpg (Glabb, CC BY-SA 4.0, used for
 // measuring only). Approximate linear RGB.
 const SEONGSU_RED=[136,28,28].map(v=>(v/255)**2.2);
+// Hannam Bridge: light green girders on the slips and approaches (photograph named in public/app-ext/han-parts.js).
+const HANNAM_GREEN=[117,150,67].map(v=>(v/255)**2.2);
+const steelRamp=r=>r.c===1 && r.w>10 || r.c===0 && r.w<8;
+function hannamRamp(P,r) {
+  const inside=([x,z])=>x>2790 && x<3520 && z>3960 && z<4670;
+  return steelRamp(r) && (inside(P[0]) || inside(P.at(-1)));
+}
 function seongsuRamp(P,r) {
-  if (!(r.c===1 && r.w>10 || r.c===0 && r.w<8)) return false;
+  if (!steelRamp(r)) return false;
   const inside=([x,z])=>x>4770 && x<5440 && z>2700 && z<3830;
   return inside(P[0]) || inside(P.at(-1));
 }
@@ -1411,7 +1488,7 @@ const ichonPortal = p => near(p,-959.7,5187) || near(p,-1037.4,5153.7);
 
 // Road pieces of this chunk inside a tunnel outside Seoul (korea-tunnels.js cutBores), taken out of the ground roads by
 // f.curve. The bores themselves come with the chunk: they are cut and levelled on the page, where the DEM is.
-let bored = [], mouths = [], noTree = null, level = null;
+let bored = [], mouths = [], noTree = null, level = null, footways = null;
 function regionalBores(ch, bores) {
   const cx = ch.tx * 500 + 250, cz = ch.tz * 500 + 250;
   // Past this the terrain tile of a mouth may not be with the worker. The floor there no longer depends on it.

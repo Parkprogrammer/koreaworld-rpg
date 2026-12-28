@@ -22,6 +22,8 @@ import { make as makeSchools } from './school-yards.js';
 import { TERMINALS } from '../traffic-ext/terminals.js';
 // 역 광장 줄(ex 반경, station-plazas.js는 import 없음)
 import { STATIONS } from './station-plazas.js';
+// 조선소, 정유, 석유화학, 제철 단지(public/industry): 작업 마당이라 주차 칸을 추정하지 않음(EX_POLYS)
+import { AREAS } from '../industry/places.js';
 // 능역 둘레(bldg-a V82 royal-tombs-data.js, OSM ODbL): 마당,칸을 놓지 않음(EX_POLYS)
 import { ROYAL_TOMBS } from './royal-tombs-data.js';
 // 이름난 광장(public/props/plaza-sites-data.js, OSM ODbL): 그 층이 포장,받침,의자,가로등을 그림(EX_POLYS)
@@ -63,7 +65,7 @@ export function make(L) {
   //   김해 수로왕릉 = OSM relation 5699905(leisure=park, 바깥 way 383085510 + 383085511, ODbL) 고리 = royal-tombs-data.js ROYAL_TOMBS 줄 [2](평면 x, z)
   const EXP_D = 3;
   // [BLDG-A] V92 + 제주항 화물차 대기 줄 땅,연안여객터미널 앞마당 윤곽(jeju-harbour-data.js ex, scripts/bake-jeju-harbour.mjs) + 제주 모래 해변(beach-keep.js)
-  const EX_POLYS = [...ROYAL_TOMBS.map(t => t[2]), ...PLAZA_SITES.map(s => s[3]), ...SEONGNAM.zone, ...JEJU_MARKET_ZONE, ...TERMINAL_BAYS.flatMap(t => [t[1], t[2]]), ...JEJU_HARBOUR.ex, ...LANDMARK_LOTS, ...LANDMARK_LAWNS, ...PANGYO_WALKS, ...BEACH_SAND].filter(r => r?.length >= 6);
+  const EX_POLYS = [...ROYAL_TOMBS.map(t => t[2]), ...PLAZA_SITES.map(s => s[3]), ...SEONGNAM.zone, ...JEJU_MARKET_ZONE, ...TERMINAL_BAYS.flatMap(t => [t[1], t[2]]), ...JEJU_HARBOUR.ex, ...LANDMARK_LOTS, ...LANDMARK_LAWNS, ...PANGYO_WALKS, ...BEACH_SAND, ...Object.values(AREAS).flat()].filter(r => r?.length >= 6);
   const TERM_R = 200, C0 = 500, G = 2, PAD = 40, CORE = 9, WIDE = 3, MINC = 60, TALL = 20, TR = 200, TA = 4000, TA1 = 10000, LOTMAX = 20000, FCD = 5, FCMIN = 30, FCMAX = 2000, FCMIN2 = 40, BARED = 2, BAREMIN = 50, BPAVE = 150, PAVEMAX = 500, BSTEP = 4, BUSE = 3, BCORE = 3.5, BIGG = 1500, PAR = 28, LSP = 16;
   // 반환 [{ x, y(가운데), z, yaw, s, col, p?, tree?: [종류 0 느티, 높이, 돌림], lh?(밤 머리) }]
   //   기록 placeSteps.last = { yards: [{ x, z, cells }], stalls: [{ x, z, y, yaw }], lines, trees, benches, lamps, huts: [{ x, z }], benchOff(칸에 들어 뺀 줄 끝 의자) }
@@ -654,13 +656,14 @@ export function make(L) {
   const create = o => {
     const { scene } = o, H = o.heightAt, st = o.streamer, mk = AL.circlesOf(o);
     const exP = EX_POLYS.concat(st?.yardExclusions || []);
+    let works = null, worksIn = false;
     // 절, 서원, 고택 경내(korea-atlas.json cfg.hanok 원 중 넷째 값이 있는 것): 마당은 흙과 박석이므로 주차 칸을 두지 않음
     const yards = () => { const C = st?.korea?.atlas?.cfg?.hanok, O = o.manifest?.origin; return C && O ? C.filter(c => c[3]).map(([la, lo, r]) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz, r]) : []; };
     let ex = o.blockYardsEx || null, parks = o.blockYardsParks || null;
     if (!parks) import('./small-parks-data.js').then(m => { parks = parksOf(m.SMALL_PARKS); }).catch(() => { parks = []; });
     if (!ex) {
       const get = u => fetch(new URL(u, import.meta.url)).then(r => (r.ok ? r.json() : null)).catch(() => null);
-      Promise.all([get('../props-ext/ktx-stations.json'), get('../data/lot-gates.json'), get('./rest-areas.json'), get('../props-ext/station-halls.json'), get('../data/landmark-tree-clear.json')]).then(a => { ex = [...exOf(a), ...plazaEx(o.manifest?.origin), ...siteEx(a[4], o.manifest?.origin)]; });
+      Promise.all([get('../props-ext/ktx-stations.json'), get('../data/lot-gates.json'), get('./rest-areas.json'), get('../props-ext/station-halls.json'), get('../data/landmark-tree-clear.json'), import('../traffic-ext/toll-gates/load.js').then(m => m.tollCircles()).catch(() => [])]).then(a => { ex = [...exOf(a), ...plazaEx(o.manifest?.origin), ...siteEx(a[4], o.manifest?.origin), ...a[5]]; });
     }
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QP = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     // 땅 위 선로 질의(railways.js scene.userData.railNear: segs(x0, z0, x1, z1), version 0 = 아직 안 채움). 처음 RAIL_WAIT ms까지만 채워지길 기다림
@@ -698,11 +701,13 @@ export function make(L) {
       dirty = false;
     };
     const inner = createStreetProps({
-      ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: MAX, radius: [420, 260], move: 60, target: 'coll', col: true,
+      ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), compact: true, maxCount: MAX, radius: [420, 260], move: 60, target: 'coll', col: true,
       // 칸 자리를 scene.userData.aptStalls(키 = 청크 + '#yards')에, 3 km 밖 '#yards' 기록은 지움
       compute: function* (ctx) {
         if (!isKr(o, ctx)) return [];
-        while (!ex || !parks) yield 'wait';
+        // Water works, concrete plants and mills (public/countryside/works): their yards are no car parks. Asked for with the first tile outside Seoul
+        works ||= import('../countryside/works/yards.js').then(m => m.loadYards()).catch(() => []).then(a => { exP.push(...a); worksIn = true; });
+        while (!ex || !parks || !worksIn) yield 'wait';
         while (!railQ() && performance.now() - t0r < RAIL_WAIT) yield 'wait';
         // 숲 나무 줄기 자리: streamer 나무 풀 중 줄기 재질(mats.trunk) 인스턴스의 위치(청크 + 40 m)
         const trunks = [], tm = st?.mats?.trunk, X0 = ctx.tx * 500 - 40, Z0 = ctx.tz * 500 - 40;

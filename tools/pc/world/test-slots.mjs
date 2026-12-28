@@ -6,12 +6,12 @@ import { join } from 'node:path';
 import { QUEST, PHONE, ACTIVE } from '../life-state.mjs';
 import { openSlot,openTransfer } from './slots.mjs';
 import { openPlaySlot } from './exchange.mjs';
-import { JOURNEY,PENDING } from './progress.mjs';
+import { JOURNEY,PENDING,slotKeys } from './progress.mjs';
 import { policyAt } from '../../../public/economy/econ-core.js';
 import { recall } from '../../../public/economy/job-shift.js';
 import { normPolicy } from '../../../public/gov/gov-model.js';
 import { normNation } from '../../../public/gov/gov-nation.js';
-import { ECONOMY,GOVERNMENT,POWERS,WORKDAY,TRAINING,CHECKUP,PARTTIME,VEHICLE,NEEDS,MIND,RX,SCALING,CHUNA,MAIL } from './player-records.mjs';
+import { ECONOMY,GOVERNMENT,POWERS,WORKDAY,TRAINING,CHECKUP,PARTTIME,VEHICLE,NEEDS,MIND,RX,SCALING,CHUNA,VACCINES,MAIL,LIBRARY } from './player-records.mjs';
 import { calcTransitFare } from '../../../public/lib/kr-life-economy.js';
 import { SPEND } from '../../../public/lib/spend-log.js';
 import { roofKeys } from './player-records.mjs';
@@ -24,6 +24,44 @@ const wallet=won=>({[QUEST]:JSON.stringify({won,xp:22}),[PHONE]:'{"ct":[],"wall"
 const balance=slot=>JSON.parse(slot.rows[QUEST]).won;
 
 try {
+  // 놀이공원 입장 날짜는 플레이어에게 속하며 저장소에는 JSON 따옴표가 없다.
+  {
+    const keys=['rides','everland','seoulland','gyeongju'].map(p=>'seoulworld-rpg:'+p+'-pass');
+    const from=await profile('park'),to=await profile('park','b'),handoff=file('park');
+    const day='2024-02-29';
+    assert.ok(keys.every(k=>slotKeys.includes(k)));
+    await from.save({[QUEST]:'{"won":20000}',...Object.fromEntries(keys.map(k=>[k,day]))});
+    from.exportTo(handoff);
+    const ticket=await openTransfer(handoff);
+    await to.importFrom(handoff);
+    const reopened=await profile('park','b');
+    for (const k of keys) {
+      assert.equal(ticket.player.records[k],day);
+      assert.ok(!Object.hasOwn(ticket.life.rows,k));
+      assert.equal(reopened.rows[k],day);
+    }
+    assert.equal(await reopened.save(reopened.rows),false);
+    for (const bad of ['2025-02-29','2026-02-30',JSON.stringify(day)])
+      await assert.rejects(()=>reopened.save({...reopened.rows,[keys[0]]:bad}),/Unexpected local gameplay record/);
+    assert.equal(reopened.stamp,ticket.stamp);
+  }
+
+  // A new character has an empty jumps map. Completed jobs also carry
+  // the real-time streak used by public/quests/shift.js.
+  {
+    const slot=await profile('work');
+    const save=q=>slot.save({[QUEST]:JSON.stringify({won:1250,...q})});
+    await save({jumps:{}});
+    const work={jobsDone:{taxi:4},jumps:{taxi:1},shift:{n:3,at:1798300000000}};
+    await save(work);
+    const reopened=await profile('work'), stamp=reopened.stamp;
+    assert.deepEqual(JSON.parse(reopened.rows[QUEST]),{won:1250,...work});
+    for (const bad of [{jumps:{taxi:-1}},{jumps:['fare']},{shift:{n:0,at:1}},
+      {shift:{n:1,at:'1'}},{shift:{...work.shift,private:true}},{unknown:true}])
+      await assert.rejects(()=>save(bad),/Unexpected quest state/);
+    assert.equal((await profile('work')).stamp,stamp);
+  }
+
   // A real v1 export made before the monthly ledger belonged to each body.
   const legacy=file('before-monthly');
   const stamp='6d8dcb362210f213b0d5ec7c588dd422cb4b957ac0be9915adb8b9aec4ca8a80';
@@ -64,7 +102,9 @@ try {
     [RX]:'{"customer":"2026-12-16"}',
     [SCALING]:'{"customer":2026}',
     [CHUNA]:'{"customer":[2026,7]}',
+    [VACCINES]:'{"customer":{"flu":[1,"2026-10-20","2026-10-20"]}}',
     [MAIL]:'{"customer":[["reg","2026-12-31",0]]}',
+    [LIBRARY]:'{"customer":{"loans":[["마포중앙도서관",2,"2027-01-09",0,1]],"stop":""}}',
     [GOVERNMENT]:JSON.stringify({...voted,chip:'private'}),
     [ECONOMY]:JSON.stringify({...plan,toast:'private'}),
     [POWERS]:'{"a":{"possess":1},"gift":1,"b":"private"}',
@@ -95,7 +135,7 @@ try {
   assert.equal(recall(economy.work.rep.shop,20804),'again');
   for (const week of [0,2,3,4,52])
     assert.deepEqual(policyAt({},economy.tl,week),policyAt({},plan.tl,week));
-  for(const k of [TRAINING,PARTTIME,WORKDAY,CHECKUP,VEHICLE,NEEDS,MIND,RX,SCALING,CHUNA,MAIL])
+  for(const k of [TRAINING,PARTTIME,WORKDAY,CHECKUP,VEHICLE,NEEDS,MIND,RX,SCALING,CHUNA,VACCINES,MAIL,LIBRARY])
     assert.deepEqual(JSON.parse(restored[k]),JSON.parse(earnedRows[k]));
   const fare=prevTap=>calcTransitFare({...params,mode:'bus',prevTap,nowMs:when+60000});
   assert.deepEqual(fare(JSON.parse(restored[PHONE]).lastTap),fare(tap));
@@ -106,7 +146,7 @@ try {
     [VEHICLE,{rescues:-1}],[VEHICLE,{stunt:'one'}],[MIND,{customer:when}],[RX,{customer:when}],
     [NEEDS,{customer:{t:when,n:{soc:100.01}}}],
     [roofKeys[0],{'강북구':-1}],[roofKeys[2],['not a coordinate']],[roofKeys[5],Array(501).fill('1,1')],
-    [PHONE,{ach:[1]}],[POWERS,{a:{possess:'wrong'}}],[CHECKUP,{customer:-8}],[SCALING,{customer:'2026'}],[CHUNA,{customer:7}],[MAIL,{customer:[['reg',when,0]]}],
+    [PHONE,{ach:[1]}],[POWERS,{a:{possess:'wrong'}}],[CHECKUP,{customer:-8}],[SCALING,{customer:'2026'}],[CHUNA,{customer:7}],[VACCINES,{customer:{flu:[1,when]}}],[MAIL,{customer:[['reg',when,0]]}],[LIBRARY,{customer:{loans:[['x',1,when,0,0]],stop:''}}],
     [ECONOMY,{tl:[{week:1,patch:{foreign:true}}]}],[GOVERNMENT,{policy:{share:{safety:[]}}}],
     [WORKDAY,{day:9,ids:['me',44]}],[TRAINING,2], [PARTTIME,-1]])
     await assert.rejects(otherClient.save({...restored,[k]:JSON.stringify(v)}),/gameplay record/);

@@ -10,7 +10,7 @@ import { NDEFAULT as nation } from '../../../public/gov/gov-nation.js';
 export const GOVERNMENT='seoulworld-rpg.gov.v1',ECONOMY='seoulworld-rpg.econ.v1';
 export const POWERS='seoulworld-rpg.god.v1';
 export const CHECKUP='seoulworld-rpg.checkup.v1', WORKDAY='seoulworld-rpg.workday.v1';
-export const RX='seoulworld-rpg.rx.v1', SCALING='seoulworld-rpg.scaling.v1', CHUNA='seoulworld-rpg.chuna.v1', MAIL='seoulworld-rpg.mail.v1';
+export const RX='seoulworld-rpg.rx.v1', SCALING='seoulworld-rpg.scaling.v1', CHUNA='seoulworld-rpg.chuna.v1', VACCINES='seoulworld-rpg.vaccines.v1', MAIL='seoulworld-rpg.mail.v1', LIBRARY='seoulworld-rpg.library.v1';
 export const TRAINING='seoulworld-rpg.safety-edu.v1', PARTTIME='seoulworld-rpg.parttime.v1';
 export const VEHICLE='seoulworld-rpg.carjack.v1', NEEDS='seoulworld-rpg.needs.v1', MIND='seoulworld-rpg.mind.v1';
 // src/walking.js uses the first six slots from the boot manifest. Read
@@ -55,7 +55,16 @@ const parts={
     ckN:r=>all(r,year),bike:count,lastTap:tap},
   [POWERS]:{gift:flag,a:r=>all(r,count)}
 };
+// 놀이공원은 한국 날짜를 JSON 따옴표 없이 저장한다. 만료 판정은 게임이 맡는다.
+const passDay=s=>day(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;
+const parkPasses={
+  'seoulworld-rpg:rides-pass':passDay,
+  'seoulworld-rpg:everland-pass':passDay,
+  'seoulworld-rpg:seoulland-pass':passDay,
+  'seoulworld-rpg:gyeongju-pass':passDay
+};
 const whole={
+  ...parkPasses,
   [ROOFS]:o=>all(o,count),
   [BEST]:count,
   [TANKS]:a=>locations(a) && a.length<=500,
@@ -69,7 +78,9 @@ const whole={
   [CHECKUP]:o=>all(o,year),
   [SCALING]:o=>all(o,year),
   [CHUNA]:o=>all(o,v=>list(v,count)&&v.length===2&&year(v[0])),
+  [VACCINES]:o=>all(o,v=>all(v,r=>list(r,()=>true)&&r.length===3&&count(r[0])&&day(r[1])&&day(r[2]))),
   [MAIL]:o=>all(o,a=>list(a,r=>list(r,()=>true)&&r.length===3&&key(r[0])&&day(r[1])&&flag(r[2]))),
+  [LIBRARY]:o=>all(o,v=>fields(v,{loans:a=>list(a,r=>list(r,()=>true)&&r.length===5&&key(r[0])&&count(r[1])&&day(r[2])&&flag(r[3])&&count(r[4])&&r[4]<3),stop:s=>s===''||day(s)})&&Array.isArray(v.loans)),
   [RX]:o=>all(o,day),
   [WORKDAY]:o=>fields(o,{day:count,ids:v=>list(v,key)})&&count(o.day)&&Array.isArray(o.ids),
   [TRAINING]:v=>v===1,
@@ -89,7 +100,7 @@ export function takeRecords(rows) {
   const values={};
   for(const k of [PHONE,...playerKeys]) {
     if (rows[k]===undefined) continue;
-    const raw=parseGameRecord(rows[k]);
+    const raw=Object.hasOwn(parkPasses,k) ? rows[k] : parseGameRecord(rows[k]);
     if (parts[k]) {
       if (!table(raw)) throw Error('Invalid player record');
       const keep=Object.fromEntries(Object.keys(parts[k]).filter(f=>Object.hasOwn(raw,f)).map(f=>[f,raw[f]]));
@@ -105,5 +116,5 @@ export function takeRecords(rows) {
 export function restoreRecords(rows,values) {
   checkRecords(values);
   for (const [k,v] of Object.entries(values))
-    rows[k]=JSON.stringify(k===PHONE ? {...v,...parseGameRecord(rows[k]??'{}')} : v);
+    rows[k]=Object.hasOwn(parkPasses,k) ? v : JSON.stringify(k===PHONE ? {...v,...parseGameRecord(rows[k]??'{}')} : v);
 }

@@ -55,6 +55,11 @@ for (let q = 0; q < N * N * 4; q += 997) assert.equal(plain.data[q], strait.data
 const day = Date.parse('2026-12-25T09:30:00+09:00');
 assert.equal(moment({ hour: 11.65 }, day), Date.parse('2026-12-25T11:39:00+09:00'), 'the clock of the game');
 assert.equal(moment(null, day), day);
+assert.equal(moment({ clockH: () => 0 }, day), Date.parse('2026-12-25T00:00:00+09:00'));
+assert.equal(moment({ clockH: () => 19.5 }, day), Date.parse('2026-12-25T19:30:00+09:00'));
+assert.equal(moment({ clockH: () => NaN }, day), day);
+assert.equal(moment({ clockH: 6 }, day), Date.parse('2026-12-25T06:00:00+09:00'));
+assert.equal(moment({ hour: 0, clockH: () => 17 }, day), Date.parse('2026-12-25T00:00:00+09:00'));
 const origin = { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 };
 const xz = (lat, lon) => [(lon - origin.lon) * origin.kx, (origin.lat - lat) * origin.kz];
 const flats = createTidalFlats({ json: async f => JSON.parse(readFileSync('public/data/' + f, 'utf8')) });
@@ -69,7 +74,7 @@ assert.equal(flats.now({ hour: 9 })[3], 0, 'off on the east coast');
 // ---- the shader ----
 
 const ground = [0, 1].map(i => readFileSync(`data/shaders/streamer-shaders/terrain.${i}.glsl`, 'utf8')).join('');
-assert(ground.includes('uniform vec4 uSea[5]') && readFileSync('src/streamer.js', 'utf8').includes('new Float32Array(20)'));
+assert(ground.includes('uniform vec4 uSea[6]') && readFileSync('src/streamer.js', 'utf8').includes('new Float32Array(24)'));
 assert(ground.indexOf('float bare=0.') < ground.indexOf('bed=mix(bed,max(-overM,0.),flatK)'));
 assert(/if\(uSea\[4\]\.w>\.5&&wM>\.001\)/.test(ground), 'no cost away from the coast');
 console.log('[OK] tidal flats');

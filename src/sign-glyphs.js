@@ -78,9 +78,10 @@ function makeAtlas() {
       c.clearRect(0, 0, sw, GLYPH_CELL);
       for (let k = 0; k < n; k++) {
         // 글꼴은 save 밖에서 정해야 restore 뒤에도 남는다
-        const ink = use(todo[k][0]);
+        const part = todo[k][2], ink = part === undefined ? use(todo[k][0]) : todo[k][0]; // part: cell of a line drawn over four of them
+        if (part !== undefined) { set = -1; g.font = `700 ${todo[k][3]}px ${FONT_FAM}`; }
         c.save(); c.beginPath(); c.rect(k * GLYPH_CELL, 0, GLYPH_CELL, GLYPH_CELL); c.clip();
-        c.fillText(ink, k * GLYPH_CELL + GLYPH_CELL / 2, GLYPH_CELL / 2 + 2);
+        c.fillText(ink, (part === undefined ? k + .5 : k + 2 - part) * GLYPH_CELL, GLYPH_CELL / 2 + 2);
         c.restore();
       }
       const img = c.getImageData(0, 0, sw, GLYPH_CELL).data;
@@ -124,6 +125,28 @@ function makeAtlas() {
       dirty = true;
       return s;
     },
+    // A short line of plain letters over four cells of one row: one quad instead of one a letter. Returns [slot, width / height] or null.
+    word(text) {
+      const key = 'w:' + text;
+      let e = map.get(key);
+      if (e) return e;
+      const c = ensureCanvas();
+      while (next % COLS > COLS - 4) next++;
+      if (next + 4 > rows * COLS) { if (rows >= MAX_ROWS) return null; grow(); while (next % COLS > COLS - 4) next++; }
+      set = -1; if (c) c.font = `700 ${INK - 4}px ${FONT_FAM}`;
+      const w = c && c.measureText?.(text)?.width || text.length * 24, size = Math.min(INK - 4, (INK - 4) * 244 / w), slot = next;
+      for (let k = 0; k < 4; k++, next++) if (c) pend.push([text, next, k, size]);
+      map.set(key, e = [slot, w * size / (INK - 4), size]);
+      dirty = true;
+      return e;
+    },
+    wordUv(e, out) {
+      this.uv(e[0], out);
+      const mid = out[0] + 2 * GLYPH_CELL / W, half = Math.min(127, e[1] / 2 + 3) / W;
+      out[0] = mid - half; out[2] = mid + half;
+      return out;
+    },
+    has: ch => map.has(ch),
     adv: s => adv[s] ?? .9,
     // 칸의 UV 사각형 [u0, v0, u1, v1] (v는 아래->위)
     // v 는 최대 높이(64줄) 기준이라 아틀라스가 커져도 이미 구운 간판 UV가 그대로 맞습니다(셰이더가 uSgVScale로 보정)
@@ -201,18 +224,20 @@ export function disposeSignAtlas() {
 
 let finish;
 export const setSignFinish = data => { finish = data; };
-const SG_VERT = ['#include <common>\nattribute float aSgEm;\nvarying float vSgEm,vSgPh;varying vec2 vSgAt;\nuniform float uSgVScale;', '#include <begin_vertex>\nvSgAt=vec2(dot(position.xz,vec2(normal.z,-normal.x)),position.y);vSgEm=aSgEm;vSgPh=fract(sin(dot(floor(position.xz*.25),vec2(12.9898,78.233)))*43758.5453);', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.y*=uSgVScale;\n#endif'];
-const SG_FRAG = '#include <common>\nvarying float vSgEm,vSgPh;varying vec2 vSgAt;\nuniform float uSgT;';
+const SG_VERT = ['#include <common>\nattribute float aSgEm,aSgAge;\nvarying float vSgEm,vSgPh,vSgAge;varying vec2 vSgAt;\nuniform float uSgVScale;', '#include <begin_vertex>\nvSgAt=vec2(dot(position.xz,vec2(normal.z,-normal.x)),position.y);vSgEm=aSgEm;vSgAge=max(aSgAge,0.);vSgPh=fract(sin(dot(floor(position.xz*.25),vec2(12.9898,78.233)))*43758.5453);', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.y*=uSgVScale;\n#endif'];
+const SG_FRAG = '#include <common>\nvarying float vSgEm,vSgPh,vSgAge;varying vec2 vSgAt;\nuniform float uSgT;';
 
 let sharedMat = null;
 // 서울 전체 간판 공용 재질 (setSignGlow 로 emissiveIntensity만 바꿉니다)
+let glow; // the last value set, also when no sign was there yet
+export const setSignGlow = v => { glow = v; if (sharedMat) sharedMat.emissiveIntensity = v; };
 export function getSignMaterial(em = .08) {
   if (sharedMat) return sharedMat;
   const mat = new THREE.MeshStandardMaterial({
     map: getSignAtlas().texture,
     vertexColors: true,
     emissive: new THREE.Color(0xffffff),
-    emissiveIntensity: em,
+    emissiveIntensity: glow ?? em,
     roughness: .5,
     metalness: .15,
     alphaTest: .42,
@@ -231,7 +256,7 @@ export function getSignMaterial(em = .08) {
       .replace('#include <alphatest_fragment>', '#ifdef ALPHA_TO_COVERAGE\ndiffuseColor.a=smoothstep(.085,.865,diffuseColor.a);if(diffuseColor.a==0.)discard;\n#else\n#include <alphatest_fragment>\n#endif')
       .replace('#include <emissivemap_fragment>', finish?.[2] || 'totalEmissiveRadiance=vColor.rgb*vSgEm*emissive.r;');
   };
-  mat.customProgramCacheKey = () => 'sgGlyph5';
+  mat.customProgramCacheKey = () => 'sgGlyph6';
   // A road legend can be the only sign in view. Flush on this material
   // so these signs never depend on a shop mesh being on screen.
   mat.onBeforeRender = tickSignTime;

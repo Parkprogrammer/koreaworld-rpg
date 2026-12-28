@@ -2,7 +2,7 @@ import { restCanvas } from '../public/lib/canvas-rest.js';
 import { tileFiles, retrySources, waitForMap } from './tile-files.js';
 import { steadyBuffer } from './steady-fetch.js';
 import { decodeSeoulCrossings } from './crossing-data.js';
-import { setSignFinish, loadSignFaces } from './sign-glyphs.js';
+import { setSignFinish, loadSignFaces, setSignGlow } from './sign-glyphs.js';
 import { installPbrTextures, startScans } from './pbr-textures.js';
 import { WINDOW_LIGHT_RATES, restRates, windowRatesForHour, occK } from './night-windows.js';
 import { createShopSpill, SHOP_EDGES } from './shop-spill.js';
@@ -22,7 +22,7 @@ const sunSetAt = (la, lo) => {
 };
 import * as THREE from './three-ns.js';
 import { facadeGrid } from './facade-grid.js';
-import { TILE, drop, wasRead } from './spent.js';
+import { TILE, drop, spent, wasRead } from './spent.js';
 // The walkers' own file, not a second copy of it in the bundle: a road waits for it before it is built (runCJ).
 let crossings = null;
 const loadCrossings = () => crossings || import(/* @vite-ignore */ new URL('npc/crosswalk.js', globalThis.process?.versions?.node ? import.meta.url.replace(/\/src\/.*$/, '/public/') : document.baseURI).href).then(m => { crossings = m; }).catch(() => {});
@@ -31,7 +31,8 @@ import { roomLayer, useRooms } from './window-interior.js';
 import { lotGrid, lots } from './lot-grid.js';
 import { wallMap, layWalls } from './wall-map.js';
 import { work } from './frame-work.js';
-import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates, eveningFill } from './surface-highlights.js';
+import { onTrack } from './track-index.js';
+import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePass, windowRates, eveningFill } from './street-surfaces.js';
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,
@@ -51,7 +52,7 @@ import { createHorizon } from './horizon.js';
 import { skylineBox, skylineView } from './skyline-view.js';
 import { loadWorkerData, shopRows } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
-import { carWet } from './fleet/exterior.js';
+import { carWet } from './fleet/finish-values.js';
 
 import { chunkSpecies } from './tree-species.js';
 import { crownMap, midTreeGeometry, sprayVertices, LEAF_F, PINE_F, TWIG_F } from './tree-distance.js';
@@ -147,11 +148,12 @@ export function chunkTask(manifest, region, tx, tz, job, source=job.buffer) {
   job.type = 'build';
   job.roofParts = manifest.roofParts?.[job.key];
   job.caps = region?.roofCaps?.get(source);
+  job.shops = region?.shopFronts?.get(source); // public/app-ext/region-shops.js
   job.walls = region?.north?.walls(tx,tz);
   // One field for the structures handed over with a chunk: a rail truss in the north, else the tunnels under this
   // chunk (public/structs/korea-tunnels.js). The two never share one.
-  const bores = region?.boresOf?.(tx,tz), decks = region?.decksOf?.(tx,tz); // public/structs/deck-survey
-  job.crossing = region?.north?.crossing?.(tx,tz) ?? (bores?.length || decks ? {bores, decks} : undefined);
+  const bores = region?.boresOf?.(tx,tz), decks = region?.decksOf?.(tx,tz), walks = region?.walksOf?.(tx,tz); // public/structs/deck-survey, footways
+  job.crossing = region?.north?.crossing?.(tx,tz) ?? (bores?.length || decks || walks ? {bores, decks, walks} : undefined);
   return job;
 }
 
@@ -695,11 +697,13 @@ export function decodeSurfaceTile(buf) {
   return tile;
 }
 export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached) {
-  const source = isSeoul && tileSources.get(buf);
-  const reuse = source && source.spine === HAN_RIVER_SPINE && source === tileSources.get(cached);
+  // Regional meshes read the unmodified DEM. A Han bank correction sets wf
+  // and can change both cover and height, so never borrow that surface here.
+  const source = tileSources.get(buf);
+  const reuse = source && source.spine === HAN_RIVER_SPINE && source === tileSources.get(cached) && (isSeoul || !cached.wf);
   const { tx, tz, cell, n, halo, heights, cover: CV, wf } = reuse ? cached : isSeoul ? dryHanBank(decodeTerrainTile(buf, 1)) : decodeTerrainTile(buf, 1);
   // Lake beds and shores are adjusted for rendering only. Keep collision heights intact.
-  const H = reuse ? heights.slice() : heights;
+  const H = reuse && isSeoul ? heights.slice() : heights;
   const stp = Mr(TERRAIN_TILE_SIZE / cell), bX = tx * TERRAIN_TILE_SIZE, bZ = tz * TERRAIN_TILE_SIZE, v3 = (stp + 1) ** 2 * 3;
   const lyg = isSeoul ? new Float32Array(n * n).fill(-1e9) : null;
   const lk = isSeoul ? extractSeoulLakes(H, CV, n, halo, stp, cell, bX, bZ, edgeY, lyg) : null;
@@ -748,6 +752,7 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
       }
       col[k] = r / c; col[k + 1] = g / c; col[k + 2] = b / c;
     }
+    spent(c0);
   }
   const idx = new Uint16Array(stp * stp * 6); fillGridIdx(idx, stp, stp, (i, j) => quadFlip(H, CV, (j + halo) * n + i + halo, n));
   const cb = isSeoul && cgcBBox();
@@ -895,8 +900,10 @@ for (const key of ['tScanTint', 'tScanRelief', 'uScans'])
   facade[key] = { get value() { return cityLight[key] ?? street[key].value; } };
 windowRates.value = WINDOW_LIGHT_RATES.noon;
 // The map of the open sea, filled by public/nature/sea.js near a coast. Off (uSea[3] is 0) the water is drawn as before.
-const sea = globalThis.__koopSea ||= { tSea: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uSea: { value: new Float32Array(20) } };
-const _px = { ...street, ...sea, tLots: { value: lotGrid }, tWall: { value: wallMap }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
+const sea = globalThis.__koopSea ||= { tSea: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uSea: { value: new Float32Array(24) } };
+// The year of the rice paddies outside Seoul, filled by public/countryside/paddy. All zero: farmland is drawn as before.
+const paddy = globalThis.__koopPaddy ||= { uPad: { value: new Float32Array(8) }, uPadMap: { value: new Uint32Array(72) }, uPadLook: { value: new Uint32Array(56) } };
+const _px = { ...street, ...sea, ...paddy, tLots: { value: lotGrid }, tWall: { value: wallMap }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
 const cl01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -1009,18 +1016,45 @@ const bcKeep = (G, list, from = 0) => {
   for (let i = from; i < list.length; i++) { G.s[i] = list[i]; bcAt(list[i], G.c, i * 4); }
   G.s.length = list.length;
 };
+// Compact a private copy or a cell in order. Owners can still hold the previous extra list.
+const bcDrop = (a, gone) => {
+  let n = 0;
+  for (let i = 0; i < a.length; i++) if (i in a && !gone.has(a[i])) {
+    if (n !== i) a[n] = a[i];
+    n++;
+  }
+  a.length = n;
+  return a;
+};
 const bcSync = (G, list) => {
-  const { s, c, m } = G, n = s.length, gone = [];
+  const { s, c, m } = G, n = s.length, gone = [], limit = Mx(600, n >> 5);
   let j = 0;
   for (let i = 0; i < n; i++) {
-    if (s[i] !== list[j]) { if (gone.push(i) > 600) return false; continue; }
+    if (s[i] !== list[j]) { if (gone.push(i) > limit) return false; continue; }
     bcAt(s[i], _c4, 0); const o = i * 4;
     if (_c4[0] !== c[o] || _c4[1] !== c[o + 1] || _c4[2] !== c[o + 2] || _c4[3] !== c[o + 3]) return false;
     j++;
   }
+  // An entire elevated line can lose over 750 boxes at once, a small fraction of a city grid.
+  // Sweep each affected bucket once. A direct splice may retain one occurrence
+  // of a repeated box, in which case an identity set cannot select the right one.
+  const bulk = gone.length > 600 ? new Set(gone.map(i => s[i])) : null, seen = bulk && new Set();
+  if (bulk) for (let q = 0; q < j; q++) if (bulk.has(list[q])) return false;
   for (const i of gone) for (let x = c[i * 4]; x <= c[i * 4 + 1]; x++) for (let z = c[i * 4 + 2]; z <= c[i * 4 + 3]; z++) {
-    const a = m.get(bcK(x, z)), k = a ? a.indexOf(s[i]) : -1;
-    if (k >= 0) a.splice(k, 1);
+    const key = bcK(x, z), a = m.get(key);
+    if (!a) continue;
+    if (bulk) {
+      if (seen.has(a)) continue;
+      if (bcDrop(a, bulk).length) seen.add(a); else m.delete(key);
+    } else {
+      const k = a.indexOf(s[i]);
+      // A later duplicate may have disappeared while the earlier occurrence stayed.
+      if (k >= 0 && a.indexOf(s[i], k + 1) >= 0 && list.includes(s[i])) return false;
+      if (k >= 0) {
+        a.splice(k, 1);
+        if (!a.length) m.delete(key);
+      }
+    }
   }
   for (let q = j; q < list.length; q++) bcPut(m, list[q]);
   bcKeep(G, list, gone[0] ?? n);
@@ -1111,6 +1145,11 @@ export function* roadCells(tx,tz,roads,sliced) {
   return cells;
 }
 
+// Lists lent to ChunkCollider._rb while it builds the road grid of a tile, and taken back: a few stay for the next tile.
+const rbFree = [];
+const rbLend = n => { for (let i = rbFree.length - 1; i >= 0; i--) if (rbFree[i].length >= n) return rbFree.splice(i, 1)[0]; return new Uint32Array(Mx(1024, n)); };
+const rbGrow = (T, used) => { const N = new Uint32Array(T.length * 2); N.set(T.subarray(0, used)); T.buffer.transfer?.(0); return N; };
+const rbBack = T => { if (!T.length) return; if (rbFree.length < 4) rbFree.push(T); else { let k = 0; for (let i = 1; i < 4; i++) if (rbFree[i].length < rbFree[k].length) k = i; if (rbFree[k].length < T.length) { rbFree[k].buffer.transfer?.(0); rbFree[k] = T; } else T.buffer.transfer?.(0); } };
 export class ChunkCollider {
   constructor() {
     this.quads = quadsOf; this.byChunk = new Map(); this._n = new Map();
@@ -1142,8 +1181,11 @@ export class ChunkCollider {
   }
   setRoad(key, pk, roads, prepared) {
     this._lastRoad.ck = NaN;
-    const nk = this._nk(key); this._g.delete(nk); this._pg.delete(nk);
+    const nk = this._nk(key), was = this._p.get(nk), half = this._pg.get(nk), grid = this._g.get(nk); this._g.delete(nk); this._pg.delete(nk);
+    if (half) rbBack(half.t);
+    if (grid) spent(grid.S); // the cells of the old grid are dropped with it, and the list above forgets them: their corners go back now
     if (pk?.idx?.length) { this._p.set(nk, pk); this._wq.push(nk); } else this._p.delete(nk);
+    this._was = was === pk ? null : was; // the pack this tile had: the streamer empties it once the old picture of the tile is gone
     // 일부 진입로는 원본 청크에서 수백 m 튀어나온다. 먼 차로의 20 m 칸만
     // 도로를 소유한 청크에 연결한다. 교체나 퇴출 때 같은 칸에서 이전 참조를 뺀다.
     const old = this._cells.get(nk);
@@ -1173,6 +1215,12 @@ export class ChunkCollider {
     for (let i = 0; i < 9; i++) { const w = this._p.get(cKey(tx + i % 3 - 1, tz + Mf(i / 3) - 1))?.words; if (w) out.push(w); }
     return out;
   }
+  // A cycle track drawn in the pavement here, by up to 1 m of pad. The road it belongs to may start in a neighbouring chunk.
+  onTrack(x, z, pad) {
+    const tx = Mf(x / CHUNK_SIZE), tz = Mf(z / CHUNK_SIZE);
+    for (let i = 0; i < 9; i++) { const rows = this._p.get(cKey(tx + i % 3 - 1, tz + Mf(i / 3) - 1))?.tracks; if (rows && onTrack(rows, x, z, pad)) return true; }
+    return false;
+  }
   // 도로 충돌 격자는 처음 물을 때 청크 하나를 통째로 만들어 수십 ms 걸렸다. 붙은 청크부터 프레임마다 조금씩(warm) 미리 만들고,
   // 다 안 된 청크를 물으면 이어서 끝까지 만든다(결과 같음)
   warm(ms, x, z) {
@@ -1197,11 +1245,14 @@ export class ChunkCollider {
   _rg(nk) { const g = this._g.get(nk); return g !== undefined ? g : this._p.has(nk) ? (this._rb(nk, Infinity), this._g.get(nk)) : null; }
   _rb(nk, end) {
     const pk = this._p.get(nk); let st = this._pg.get(nk);
-    if (!st) this._pg.set(nk, st = { g: new Map(), i: 0 });
+    // The corners of a cell's surface triangles were pushed onto a list per cell, which grew by copying: 0.6 MB of short-lived lists a
+    // tile, 160 MB behind 40 s of flight. They are noted in one borrowed list (cell number, three corners) and laid out once at the end.
+    if (!st) this._pg.set(nk, st = { g: new Map(), i: 0, t: rbLend(pk.idx.length * 2), n: 0, c: 0 });
     const g = st.g, P = pk.pos, N = pk.norm, I = pk.idx, D = pk.detail;
+    let T = st.t, tn = st.n;
     const h2 = (u, v) => (P[u] - P[v]) ** 2 + (P[u + 2] - P[v + 2]) ** 2, vE = (u, v) => h2(u, v) < .04 && Ma(P[u + 1] - P[v + 1]) > .44;
     for (let i = st.i; i < I.length; i += 3) {
-      if (!(i % 192) && i > st.i && performance.now() > end) { st.i = i; return false; }
+      if (!(i % 192) && i > st.i && performance.now() > end) { st.i = i; st.n = tn; st.t = T; return false; }
       const i0 = I[i], a = i0 * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, det = D ? D[i0] : 0;
       if (det >= 3 && det <= 5) continue; // paint only, keep the underlying road height
       const ny = (N[a + 1] + N[b + 1] + N[c + 1]) / 3, y0 = Mn(P[a + 1], P[b + 1], P[c + 1]), y1 = Mx(P[a + 1], P[b + 1], P[c + 1]);
@@ -1209,22 +1260,37 @@ export class ChunkCollider {
       const surf = ny > .45 && (det >= 0 || Mn(d0, d1, d2) > .15 && y1 < heightAt((P[a] + P[b] + P[c]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3) + .95);
       const wall = !surf && det < 0 && Ma(ny) <= .45 && (vE(a, b) || vE(b, c) || vE(c, a));
       if (!surf && !wall) continue;
-      let nh, e;
-      if (wall) { nh = Mh(N[a], N[a + 2]); if (nh < .5) continue; e = d0 >= d1 && d0 >= d2 ? [a, b] : d1 >= d2 ? [b, c] : [c, a]; }
+      let nh, e0 = 0, e1 = 0;
+      if (wall) { nh = Mh(N[a], N[a + 2]); if (nh < .5) continue; if (d0 >= d1 && d0 >= d2) { e0 = a; e1 = b; } else if (d1 >= d2) { e0 = b; e1 = c; } else { e0 = c; e1 = a; } }
       const pad = wall ? 2.8 : .05;
       for (let ix = Mf((Mn(P[a], P[b], P[c]) - pad) / RCELL), x1 = Mf((Mx(P[a], P[b], P[c]) + pad) / RCELL); ix <= x1; ix++)
         for (let iz = Mf((Mn(P[a + 2], P[b + 2], P[c + 2]) - pad) / RCELL), z1 = Mf((Mx(P[a + 2], P[b + 2], P[c + 2]) + pad) / RCELL); iz <= z1; iz++) {
-          const ck = rcKey(ix, iz), cl = g.get(ck) || g.set(ck, { p: P, d: D, uv: pk.uv, s: [], w: [] }).get(ck);
-          if (surf) cl.s.push(a, b, c); else cl.w.push(P[e[0]], P[e[0] + 2], P[e[1]], P[e[1] + 2], y0, y1, N[a] / nh, N[a + 2] / nh);
+          const ck = rcKey(ix, iz), cl = g.get(ck) || g.set(ck, { p: P, d: D, uv: pk.uv, s: st.c++, w: [] }).get(ck); // s: the cell's number until the end
+          if (surf) { if (tn + 4 > T.length) T = rbGrow(T, tn); T[tn] = cl.s; T[tn + 1] = a; T[tn + 2] = b; T[tn + 3] = c; tn += 4; }
+          else cl.w.push(P[e0], P[e0 + 2], P[e1], P[e1 + 2], y0, y1, N[a] / nh, N[a + 2] / nh);
         }
     }
-    // The finished cells of a chunk share one packed list of corners. As plain arrays they took two to four times the room.
-    let n = 0; for (const cl of g.values()) n += cl.s.length;
-    const S = new Uint32Array(n); n = 0;
-    for (const cl of g.values()) { S.set(cl.s, n); cl.s = S.subarray(n, n += cl.s.length); cl.w = cl.w.slice(); }
-    this._pg.delete(nk); this._g.set(nk, g); return true;
+    // The finished cells of a chunk share one packed list of corners, in the order the triangles came.
+    const at = rbLend(st.c + 1).fill(0, 0, st.c + 1);
+    for (let k = 0; k < tn; k += 4) at[T[k] + 1] += 3;
+    for (let k = 0; k < st.c; k++) at[k + 1] += at[k];
+    const S = new Uint32Array(at[st.c]);
+    let o = 0; for (const cl of g.values()) { cl.s = S.subarray(at[o], at[o + 1]); cl.w = cl.w.slice(); o++; }
+    for (let k = 0; k < tn; k += 4) { const q = at[T[k]]; S[q] = T[k + 1]; S[q + 1] = T[k + 2]; S[q + 2] = T[k + 3]; at[T[k]] = q + 3; }
+    rbBack(T); rbBack(at);
+    g.S = S; this._pg.delete(nk); this._g.set(nk, g); return true;
   }
   hasRoad(tx, tz) { return this._p.get(cKey(tx, tz)) || null; }
+  // The paint may belong to the tile across the kerb. Use the same
+  // retained crossing list as pedestrians, without building road cells.
+  inCrossingMouth(x, z, contains = crossings?.inMouth) {
+    if (!contains) return false;
+    const x1 = Mf((x + 25) / CHUNK_SIZE), z1 = Mf((z + 25) / CHUNK_SIZE);
+    for (let i = Mf((x - 25) / CHUNK_SIZE); i <= x1; i++)
+      for (let j = Mf((z - 25) / CHUNK_SIZE); j <= z1; j++)
+        if (contains(this.hasRoad(i, j)?.bars, x, z)) return true;
+    return false;
+  }
   // 반경 r 안의 도로 충돌 격자가 다 만들어졌는지. 아니면 그 청크를 warm 줄 맨 앞으로 당긴다(물으면 한 번에 만들어 수십 ms 걸리므로 급하지 않은 쪽은 기다린다)
   roadReady(x, z, r = ROAD_REACH) {
     let ok = true;
@@ -1451,8 +1517,14 @@ export class ChunkCollider {
   removeExtra(list) {
     const gone = new Set(list);
     const old = this.extra, grid = this._bg.get(old);
-    this.extra = old.filter(b => !gone.has(b));
-    if (grid) this._bg.set(this.extra, grid);
+    this.extra = bcDrop(old.slice(), gone);
+    // Short lists bypass the grid and would otherwise retain all of its previous boxes.
+    if (grid && this.extra.length >= 48) {
+      // Transfer ownership. An async replacement can restore the old length and both end references.
+      this._bg.delete(old);
+      if (this.extra.length !== old.length) grid.f = null;
+      this._bg.set(this.extra, grid);
+    }
     if (gone.has(this.lastRoof)) this.lastRoof = null;
   }
   // 건물 목록(청크별, extra)이 크면 32m 칸 격자(상자 + 8m)로 나눠 p가 든 칸의 건물만 본다(목록 순서 유지, 길이나 처음,끝 항목이 바뀌면 다시 만든다, 반경 3m 넘으면 전체)
@@ -1605,11 +1677,14 @@ export class ChunkCollider {
   nearbyProps(p) { return this._bc(this.propObstacles || NOB,p,1); }
   // 땅 높이 막힘 검사(소품 자리 고르기): push(p, r)가 무언가를 밀었을지만 답한다. 첫 겹침에서 바로 끝내고 p를 옮기지 않는다
   // (push는 첫 바퀴에서 겹침이 없으면 끝나고, 있으면 그 자리에서 hit이 정해지므로 답이 같다. 버스 정류장,가로등 배치 시간의 대부분이었다)
-  hits(p, r, props = this.propObstacles) {
+  // A staged replacement can still have its previous solids in extra.
+  // Ignore only those exact objects, never buildings or street fixtures.
+  hits(p, r, props = this.propObstacles, ignoreExtra = null) {
     const lists = this._buildingLists(Mf(p.x / CHUNK_SIZE), Mf(p.z / CHUNK_SIZE)), k0 = props ? 2 : 1;
     let hit = false;
     out: for (let li = 0; li < lists.length + k0; li++) for (const b0 of this._bc(this._contactList(li, props, lists), p, r)) {
       if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || !li && b0.low != null || b0.ledge || b0.bx !== undefined && (li >= k0 || (b0.rt ?? b0.top - 3) > -Infinity)) continue;
+      if (!li && ignoreExtra?.has(b0)) continue;
       for (const b of quadsOf(b0)) {
         const P = b.pts, n = P.length / 2;
         if (pointInPoly(p.x, p.z, P)) { hit = true; break out; }
@@ -2091,7 +2166,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const { signFaces: faces, treeClear, community, commSigns } = data;
     signFaces = faces;
     communityData = community; if (commSigns) commSignsMap = commSigns;
-    treeClearC = (treeClear || []).map(([x, z, r2]) => [x, z, Msq(r2)]); bvCmt = -1;
+    treeClearC = (treeClear || []).map(([x, z, r2, run]) => [x, z, Msq(r2), run]); bvCmt = -1;
     init = chunkInit(manifest,document.baseURI,overviewBuf ? OV : null,hanB,data);
     init.ready = shell?.ready; // builders finish tiles for the shared buffers (public/lib/tile-ready.js)
     workers.forEach(sl => sl.w.postMessage(init));
@@ -2133,7 +2208,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       spill.update(camera, _px.uNight.value, _px.uWindowRates.value[3], shEn ? SHOP_EDGES : 4);
     return result;
   };
-  const shellFree = g => { for (const h of g.userData.shell || []) h.p ? detachTrees(h) : shell.free(h); };
+  const ROAD_PACK = [...TILE, 'packed'];
+  const shellFree = g => {
+    for (const h of g.userData.shell || []) h.p ? detachTrees(h) : shell.free(h);
+    const was = g.userData.roadWas; // after this call the tile's shapes are disposed: then nothing reads the road arrays it replaced
+    if (was) { g.userData.roadWas = null; queueMicrotask(() => drop(was, ROAD_PACK)); }
+  };
   const ARCH_ON = /[?&]arch=1/.test(QS), archC = new Map();
   // streamer.korea = krPublic(krMod) (서울 밖 '서울' 상호 없는 buildChunk, BLDG-D 92), krMod가 바뀌면 다시 만듦
   let krPub = null, krPubOf = null;
@@ -2240,7 +2320,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     return roads.length ? {
       roads, blds, cx: px, cz: pz, R, heightAt, coverAt,
-      inTrafficLane: (x, z, y, median) => collider.inTrafficLane(x, z, y, median),
+      inTrafficLane: (x, z, y, median) => collider.inTrafficLane(x, z, y, median) || !!krMod?.onPlazas?.(x, z),
       treeClear: treeClearC, landmarks: lmEx, inLandmark: inHeroLandmarkExclusion,
       zones: zPolys, pointInPoly, avoid: bvAv,
       // 서울시 가로수 격자는 서울 청크에서만. 전국 청크는 자료가 없어 건물 25동 넘는(시가지) 청크의 간선 양쪽에 추정 배치(-1), 들판 국도는 비움
@@ -2320,11 +2400,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const mouths=entrancesNear(px,pz,R);
     if(mouths) list=list.filter(t=>!blocksEntrance(t.x,t.z,mouths));
     // No trunk in front of a crossing: the grid of the street trees knows where a row runs, not where it is broken for the walkers.
-    list=list.filter(t=>{
-      const [x0,z0]=chunkCoords(t.x-25,t.z-25), [x1,z1]=chunkCoords(t.x+25,t.z+25);
-      for(let tx=x0;tx<=x1;tx++) for(let tz=z0;tz<=z1;tz++) if(crossings?.inMouth(collider.hasRoad(tx,tz)?.bars,t.x,t.z)) return false;
-      return true;
-    });
+    list=list.filter(t=>!collider.inCrossingMouth(t.x,t.z));
     list=list.filter(t=>!inCgcBand(t.x,t.z,.9)); // never in the Cheonggyecheon channel or its walls
     if (rail) list=list.filter(t=>!rail.tree(t.x,t.z,t.y,t.h));
     // A trunk never stands inside a baked solid prop (a planter, cabinet or bench drawn through it); low ones such as tree grates are fine.
@@ -2353,6 +2429,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (h.p) h.p.d = 1;
     }
   };
+  let treeFocus;
   const treeFill = treePacker(tPools, () => lodCfg === UI.lods.low ? .5 : 1, () => globalThis.__game?.mobile?.enabled);
 
   const bare = () => SMALL && lodCfg === UI.lods.low && !/[?&]relief=[1-9]/.test(QS);
@@ -2404,7 +2481,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         yield;
       }
       if (built.trees0Mats || built.trees1Mats) {
-        krMod?.north?.clearTrees?.(built); krMod?.clearTrack?.(built); dryTrees(built);
+        krMod?.north?.clearTrees?.(built); krMod?.clearTrack?.(built); krMod?.clearPlazas?.(built); dryTrees(built);
         const b=built.treeBs;
         settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
         if (near) for (const k of ['trees0Mats', 'trees1Mats']) { const fit = fitTreesToWalls(built[k], built.coll); let s; while (!(s = fit.next()).done) if (sliced) yield; built[k] = s.value; }
@@ -2443,15 +2520,29 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
   }
 
+  function forgetGrid(k, file) {
+    const d = tDataC.get(k);
+    if (!d) return;
+    // A quick return can reuse this grid until the browser collects it.
+    if (file && typeof WeakRef === 'function') {
+      const source = tileSources.get(file);
+      if (source && source === tileSources.get(d)) source.grid = new WeakRef(d);
+    }
+    tDataC.delete(k);
+    if (tDataN.get(d._nk) === d) tDataN.delete(d._nk);
+    if (lTile === d) { lTx = lTz = 1e9; lTile = null; }
+  }
   function cacheTD(k, buf, force = false) {
     let d = !force && lruG(tDataC, k);
     if (d) { if (d._nk !== undefined) tDataN.set(d._nk, d); return d; }
-    d = decodeSurfaceTile(buf); const nk = d._nk = tKey(d.tx, d.tz);
+    const source = !force && tileSources.get(buf);
+    d = (source && source.spine === HAN_RIVER_SPINE && source.grid?.deref()) || decodeSurfaceTile(buf);
+    const nk = d._nk = tKey(d.tx, d.tz);
     tDataC.set(k, d); tDataN.set(nk, d);
     if (lTx === d.tx && lTz === d.tz) lTile = d;
-    if (tDataC.size > MAX_TD) for (const [ck, v] of tDataC) {
+    if (tDataC.size > MAX_TD) for (const ck of tDataC.keys()) {
       if (tDataC.size <= MAX_TD) break;
-      if (!tLoaded.has(ck)) { tDataC.delete(ck); if (v?._nk !== undefined) tDataN.delete(v._nk); if (v === lTile) { lTx = lTz = 1e9; lTile = null; } }
+      if (!tLoaded.has(ck)) forgetGrid(ck);
     }
     return d;
   }
@@ -2665,7 +2756,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const dropCommit = it => {
     if (it.ready) { const v = it.ready.value; if (it.t) v && shell.free(v); else { shellFree(v); defDisp(v, false); } it.ready = null; }
     else it.prep?.return();
-    if (!it.t) dropBuilt(it.b);
+    if (it.t) drop(it.b); else dropBuilt(it.b);
   };
 
   function cmtChunk(e, deadline = Infinity) {
@@ -2702,7 +2793,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const pack of [b.wall, b.det, b.glass, b.shop]) if (pack) facades.push(pack.box);
     loaded.set(k, { walls: parts && b.wall ? [b.wall, b.det] : null, towers: parts && b.glass || null, waitSources: e.waitSources, ground: e.ground, facades, facadeGrid:b.facadeGrid, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
     visual.replace(loaded.get(k), prev, CHUNK_SIZE);
-    collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs, b.roadCells); if (lod === 'near') { lotQ.delete(k); lotQ.set(k, [m.tx, m.tz, b.coll || [], b.roadSegs || []]); if (i) lotFlush(); }
+    collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs, b.roadCells);
+    // A tile that only changes its level of detail is not evicted, so its old road arrays waited for the collector: 70 MB behind a flight
+    // (2026-12-26). The old picture may stay on screen until the new one is ready (tile-presentation.js), so they go when it is taken away.
+    { const was = collider._was, cur = loaded.get(k); collider._was = null; if (was) { if (prev && cur.back === prev) (prev.group || prev.mesh).userData.roadWas = was; else drop(was, ROAD_PACK); } }
+    if (lod === 'near') { lotQ.delete(k); lotQ.set(k, [m.tx, m.tz, b.coll || [], b.roadSegs || []]); if (i) lotFlush(); }
     if (lod === 'near' || prev?.lod === 'near') layWalls(m.tx, m.tz, lod === 'near' && (b.coll || []));
     if (ARCH_ON) archSet(k, b.arch);
     if (!i && lod === 'near' && ps !== null) { if (fast) P[3]++; else if (ps && (!hasP || distL(cx, cz) <= 640)) enqSign(k, m.tx, m.tz, ps); }
@@ -2754,7 +2849,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (trace) performance.mark(trace + '/start');
     const start = trace && performance.now();
     for (const show of batch) show();
-    treeFill(camera, shEn);
+    treeFill(camera, shEn, treeFocus);
     if (trace) {
       const end = performance.now();
       performance.mark(trace + '/end');
@@ -2829,7 +2924,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (cmt > 1 && fB > MAX_UP) P[8]++;
       cMsRing[P[9]++ & 1023] = el; P[5]++;
     }
-    if (cmt || sa) { if (zeroHitch && lCam) zeroHitch.cullChunkDetails(loaded, lCam, 520, fast); if (cmt) pumpQ(); }
+    if (cmt || sa) { if (zeroHitch && lCam) zeroHitch.cullChunkDetails(loaded, lCam, 520, fast, lPX, lPZ); if (cmt) pumpQ(); }
     return cmt;
   }
 
@@ -2849,10 +2944,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     stages.dem(k, tk, 'mesh');
     const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k));
     if (!tSet.has(k)) await krMod?.dressTile?.(b, COVER_COL);
-    if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return tClr(k, tk);
+    if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return drop(b), tClr(k, tk);
     const p = { t: 1, k, tx, tz, b, i, tk, ground: pendingGround.get(dr), s: it.s ?? it.d ?? 0, y: upBytes(b) };
     stages.dem(k, tk, 'commit');
-    i ? cmtTerr(p) : cmtQ.push(p);
+    if (!i) cmtQ.push(p); else if (!cmtTerr(p)) drop(b);
   });
   const runCJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, cClr, async function build(retry = i) {
     const { k, m, lod } = it, at = s => stage(k, tk, s);
@@ -2969,6 +3064,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     cancelSign(e.key); if (e.pd) { if (!e.walls) drop(e.pd); e.pd = null; pDets = Mx(0, pDets - 1); }
     visual.evict(e); loaded.delete(e.key); if (e.lod === 'near') layWalls(e.tx, e.tz);
     collider.setChunk(e.key, null); collider.setRoad(e.key, null); if (ARCH_ON) archSet(e.key, null); inFl.delete(e.key);
+    // The road arrays stayed in memory for the collider and the walkers. With the tile gone nobody reads them, and left to the browser's
+    // next big clean up they pile up behind a flight: 47 MB in 40 s at 1,000 km/h on a phone's settings.
+    drop(collider._was, ROAD_PACK); collider._was = null;
   }
 
   // Border tiles can be cached before the player crosses. Invalidate both
@@ -2991,10 +3089,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const m of [tRawC, tFetch, tInFl, tFast]) {
       for (const k of m.keys()) if (matches(k, true)) m.delete(k);
     }
-    for (const [k, v] of tDataC) if (matches(k, true)) {
-      tDataC.delete(k); tDataN.delete(v._nk);
-      if (v === lTile) { lTx = lTz = 1e9; lTile = null; }
-    }
+    for (const k of tDataC.keys()) if (matches(k, true)) forgetGrid(k);
   }
 
   let winT = 0, lFrT = 0;
@@ -3003,14 +3098,18 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (archM) try { if (archD) { archD = false; archM.flush(archC); } archM.sync(); } catch (e) { archM = null; console.warn(e); }
     let fwd = fwdCam; if (fwdCam?.isCamera) lCam = fwdCam;
     fields?.update(pos);
-    collider.warm(2, pos.x, pos.z);
+    // From the air nothing treads the roads. A fast flight built the collision grid of every tile it passed, 160 MB of short-lived
+    // lists in 40 s on a phone's settings. Whoever asks for a road still gets its grid at once (roadAt), and the queue goes on, the
+    // nearest tile first, as soon as the flight slows or comes down.
+    if (!(vel && vel.x * vel.x + vel.z * vel.z > 3600 && pos.y - heightAt(pos.x, pos.z) > 40)) collider.warm(2, pos.x, pos.z);
     // 창 불 점등률: 게임 시계(__game.clockH)가 있으면 시각 곡선(windowRatesForHour: 업무 층은 21시 넘어 꺼지고 주거는 23시부터 잠듦)을 2초마다,
     //   없으면 하늘 시간대 프리셋(setTod) 그대로
     if (--winT <= 0) { winT = 120; windSync(globalThis.__game?.weather); snowLineSync(); { const la = SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, gy = heightAt(pos?.x || 0, pos?.z || 0), ts = treeSeason(Date.now(), la, gy); SWAY_U.uBloom.value = cherryBloom(Date.now(), la, gy, SEOUL_ORIGIN.lon + (pos?.x || 0) / SEOUL_ORIGIN.kx); SWAY_U.uAut.value = ts.k === 'autumn' ? ts.a : 0; sgSync(ts); const tt = seasonTint(ts); mats.tree1.color.setRGB(tt[0], tt[1], tt[2]); } const h = globalThis.__game?.clockH?.(); if (h >= 0) { const su = sunSetAt(SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, SEOUL_ORIGIN.lon + (pos?.x || 0) / SEOUL_ORIGIN.kx); _px.uWindowRates.value = windowRatesForHour(h, restDayNow(), su?.set, su?.rise, occK(globalThis.__game?.streamer?.korea?.detectRegion?.(SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, SEOUL_ORIGIN.lon + (pos?.x || 0) / SEOUL_ORIGIN.kx)?.sido)); } }
     syncBv(pos.x, pos.z);
     if (szA.length && Mh(pos.x - szX, pos.z - szZ) > 60) { szX = pos.x; szZ = pos.z; const u = _px.uSZ.value.fill(0); szA.map(z => [Mh(z[0] - szX, z[1] - szZ), z]).sort((a, b) => a[0] - b[0]).slice(0, 12).forEach(([, z], i) => { u.set(z, i * 8); u[i * 8 + 6] = yellowZone(z); }); }
     lotNext(); visual.prepare(.25);
-    if (lCam) lCam.updateMatrixWorld(), treeFill(lCam, shEn);
+    treeFocus = pos;
+    if (lCam) lCam.updateMatrixWorld(), treeFill(lCam, shEn, treeFocus);
     lPX = pos.x; lPZ = pos.z; hasP = true; lSpd = vel ? Mh(vel.x || 0, vel.y || 0, vel.z || 0) : 0; lAlt = pos.y - heightAt(pos.x, pos.z);
     // Over 320 km/h up in the air. Modules that dress the street (public/props-ext) rest until the flight slows down: what they
     // build is centimetres in size and left behind within a second.
@@ -3040,7 +3139,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     krMod?.scenery(pos, loaded, collider, treeSeason, seasonTint, THREE, lodCfg === UI.lods.low);
     lUpT = now; const wu = ++upSer;
     if (fwdCam?.isCamera) { fwdCam.getWorldDirection(_cDir); fwd = _cDir; }
-    if (zeroHitch && lCam) { zeroHitch.updateFrustum(lCam); zeroHitch.cullChunkDetails(loaded, lCam, 520, isFast()); }
+    if (zeroHitch && lCam) { zeroHitch.updateFrustum(lCam); zeroHitch.cullChunkDetails(loaded, lCam, 520, isFast(), lPX, lPZ); }
     if (lSpd <= 28 && lAlt <= 160) for (const e of loaded.values()) {
       if (e.waitSources && now >= e.waitSources.next && !inFl.has(e.key)) void retrySources(e, loaded, now);
       if (e.lod !== 'near' || e.signMesh || e.ps === null || signQ.has(e.key) || distL(cMid(e.tx), cMid(e.tz)) > 620) continue;
@@ -3073,6 +3172,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     tQ.sort((a, b) => a.s - b.s);
     for (const e of tLoaded.values()) if (e.wu !== wu && farUnp(tMid(e.tx), tMid(e.tz), tEv)) {
       visual.evict(e); tLoaded.delete(e.key); tInFl.delete(e.key); stages.drop(e.key);
+      // After a long jump the original Seoul file alone is enough for a return.
+      // Keep nearby heights, pinned arrivals and regional DEM retries intact.
+      if (tSet.has(e.key) && tRawC.has(e.key) && farUnp(tMid(e.tx), tMid(e.tz), tEv + TERRAIN_TILE_SIZE)) forgetGrid(e.key, tRawC.get(e.key));
     }
 
     const ptx = Mf(pos.x / CHUNK_SIZE), ptz = Mf(pos.z / CHUNK_SIZE), sp = Mc(lodCfg.midR / CHUNK_SIZE) + 1;
@@ -3220,12 +3322,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     setWallCutaway, metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     schoolZones: a => { szA = a; szX = 1e9; }, // zones near the player once outside Seoul (public/lib/school-zones.js)
     lampBody,
-    setQuality: lv => { rushT = 0; lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; setSignFaces(shEn); for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
+    setQuality: lv => { rushT = 0; lodCfg = leanCfg() || UI.lods[lv] || UI.lods.high; shEn = lv !== 'low' || !!globalThis.__koopRenderer; setSignFaces(!globalThis.__koopLean); for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     // The wide ground and how its tiles are named (src/webgpu/cull/overview.js).
     get overview() { return _ovRef && { ground: _ovRef, tile: TERRAIN_TILE_SIZE, key: tKey }; },
     // A wider circle than that of the quality, or none again (src/webgpu/far-city.js).
     get circle() { return lodCfg; }, setReach: f => { const base = lodCfg.base || lodCfg; lodCfg = f ? { ...base, ...f, base } : base; },
-    setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
+    setSignGlow: v => { setSignGlow(sgI = v); },
     // The wind that bends the trees, for cloth outside the bundle (uWind, uSwayT: tree-wind.js).
     sway: SWAY_U,
     // 유리, 창, 상가 유리, 호수, 젖은 노면이 비추는 하늘색(uSkyTint)을 흐린 정도(0~1)에 맞춘다.

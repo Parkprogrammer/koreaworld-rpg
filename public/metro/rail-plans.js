@@ -9,11 +9,15 @@ export const terminals={
   천안아산:plan(37,8,'arcade','cobalt',[0,-11,11],48,22,7,'gallery',1,2),
   오송:plan(42,9,'bow','silver',[0,-9,9],54,23,6,'grid',-1,3),
   대전:plan(38,10,'slab','cobalt',[0,-8,8],52,26,10,'pillars',1,4),
-  김천구미:plan(34,7,'shell','ivory',[0,9],38,20,8,'coffer',1,2),
+  // The narrow lobby is centred between the two automatic doors.
+  김천구미:{...plan(34,7,'shell','ivory',[0,9],38,20,8,'coffer',1,2),
+    vestibule:15.3,vestibuleOffset:4.5,vestibuleDepth:2.36},
   동대구:plan(50,9,'sweep','sea',[0,-15,-7.5,7.5,15],64,28,9,'coffer',-1,4),
   경주:plan(44,8,'fan','pine',[0,-10,10],54,22,10,'grid',1,3),
   울산:plan(38,9,'portico','silver',[0,-9,9],46,24,9,'slats',-1,3),
-  부산:plan(48,11,'crescent','sea',[0,-14,-7,7,14],64,28,13,'truss',1,4),
+  // Keep the five bays below the existing Busan Station glass hall. The
+  // old 48 m frontage reached across the southern flight of plaza steps.
+  부산:{...plan(48,11,'crescent','sea',[0,-14,-7,7,14],64,28,13,'truss',1,4),vestibule:33.6},
   용산:plan(40,12,'drum','sea',[0,-9,9],60,27,12,'gallery',-1,3),
   공주:plan(36,7,'bow','ivory',[0,10],42,17,6,'grid',1,2),
   익산:plan(31,10,'box','cobalt',[0,-8,8],42,23,9,'pillars',-1,3),

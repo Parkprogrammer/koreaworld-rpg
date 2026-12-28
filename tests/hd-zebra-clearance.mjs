@@ -445,7 +445,7 @@ const json=name=>JSON.parse(fs.readFileSync(url(name),'utf8'));
 const ab=name=>new Uint8Array(fs.readFileSync(url(name))).buffer;
 const shaders=json('data/streamer-shaders.json'), frag=shaders.road[1][1];
 assert.ok(shaders.misc.gl[4].includes('vec4 vRdDash') && shaders.road[0][1].includes('vec4 vRdDash'));
-assert.ok(shaders.misc.gl[5].includes('mod(floor(color.b/256.),256.)-128.,floor(color.b/65536.)-64.'));
+assert.ok(shaders.misc.gl[5].includes('mod(floor(rdBlue/256.),256.)-128.,floor(rdBlue/65536.)-64.'));
 assert.ok(frag.includes('min(vRdDash.z,vRdDash.w)') && frag.includes('min(vRdDash.z,vRdDash.w));yF*=laneKeep;dashF*=laneKeep;'));
 assert.ok(frag.includes('dashF*=laneKeep') && frag.includes('blueLine*=laneKeep') && !frag.includes('edgeF*=laneKeep'));
 
@@ -692,7 +692,7 @@ async function near(tx,tz,override,buffer,xw) {
   const chunk=(i,j)=>ab('chunks/'+manifest.chunks[i+','+j].file);
   const nbBufs=[],hd=override??await hdChunk({tx,tz});
   for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) if (i||j) nbBufs.push(chunk(tx+i,tz+j));
-  self.onmessage({data:{type:'build',lod:'near',buffer:buffer??chunk(tx,tz),nbBufs,hd,xw,
+  await self.onmessage({data:{type:'build',lod:'near',buffer:buffer??chunk(tx,tz),nbBufs,hd,xw,
     demBuf:ab('chunks/height_'+(tx>>1)+'_'+(tz>>1)+'.bin')}});
   assert.equal(msg.type,'built',msg.message);
   return msg.road;

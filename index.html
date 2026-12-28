@@ -45,7 +45,7 @@
       const note = (why, r) => { try {
         const a = read(localStorage, 'koop.ends') || [];
         a.push({ at: new Date().toISOString().slice(0, 19), why, sec: Math.round((r.t - r.t0) / 1e3), play: !!r.play, tex: r.tex, geo: r.geo, heap: r.heap, build: r.build,
-          ch: r.ch, scr: r.scr, lean: r.lean, mode: r.mode, n: r.n });
+          ch: r.ch, scr: r.scr, lean: r.lean, mode: r.mode, n: r.n, kp: r.kp, v: r.v, prog: r.prog });
         localStorage.setItem('koop.ends', JSON.stringify(a.slice(-20)));
       } catch {} };
       // 휴대폰 브라우저가 노는 중에 페이지를 닫았으면 메모리가 모자랐다고 보고, 다음 판은 한 단계 가볍게 연다: 도시를 올려 두는
@@ -56,21 +56,25 @@
       const lighter = from => { if (phone) { keep(Math.min(2, from + 1)); W.__koopLeaner = 1; } };
       W.__koopLean = lean; W.__koopFull = () => keep(0); // 화질을 직접 고르면 원래 범위로
       if (lean && !(t0 < was.until)) keep(lean - 1);
-      const old = read(S, K), run = { t0, t: t0, build: '', crashes: [] };
+      // 아이폰의 Chrome 같은 앱은 닫힌 페이지를 새 창으로 다시 열어 sessionStorage가 비어 있을 수 있다. 휴대폰에서는 기기에도 한 벌 남겨,
+      // 보고 있던 중에(hid 아님) 5분 안에 끝난 기록이면 같은 것으로 본다. 뒤에 가려진 다른 탭의 기록은 hid라 건드리지 않는다.
+      const K2 = 'koop.run.last', far = phone ? read(localStorage, K2) : null;
+      const old = read(S, K) || (far && !far.end && !far.hid && t0 - far.t < 3e5 ? far : null), run = { t0, t: t0, build: '', crashes: [] };
       if (old && !old.end) {
         const why = old.hid ? 'background' : 'closed-by-browser';
         note(why, old);
         run.crashes = (old.crashes || []).filter(t => t0 - t < 6e5);
         if (!old.hid) { run.crashes.push(t0); if (old.t - old.t0 > 5e3) lighter(old.lean | 0); }
         // 10분 안에 세 번째면 저절로 시작하지 않고 그 자리만 골라 둔다. 켜자마자 다시 닫히는 고리를 끊는다.
+        // 10분 안에 두 번째부터는 날던 속도로 잇지 않고 그 자리에 서서 시작한다: 빠르게 날며 불러오던 것이 다시 닫는 일을 줄인다 (2026-12-26 평양, 24초마다 닫힘).
         if (old.play && old.lat && t0 - old.t < (old.hid ? 36e5 : 3e5) && !S.getItem('koop.resume'))
-          S.setItem('koop.resume', JSON.stringify({ lat: old.lat, lon: old.lon, t: t0, go: run.crashes.length < 3 }));
+          S.setItem('koop.resume', JSON.stringify({ lat: old.lat, lon: old.lon, t: t0, go: run.crashes.length < 3, fly: run.crashes.length < 2 ? old.fly : undefined }));
       }
       // 최저 화질 (public/lib/lite.js): 도시를 올려 두는 범위도 가장 작은 단계로 연다. 모듈이 읽기 전에 정해 둔다. ?lite=1로 시험.
       const Q = new URLSearchParams(location.search), ask = Q.get('lean'), lite = Q.get('lite') || +(read(localStorage, 'seoulworld.ui.v1')?.q === 'lite');
       if (+lite) { D.documentElement.classList.add('lite'); W.__koopLite = 1; W.__koopLean = lean = 2; }
       if (ask) W.__koopLean = lean = Math.min(2, ask | 0);
-      const save = () => { try { S.setItem(K, JSON.stringify(run)); } catch {} };
+      const save = () => { try { const j = JSON.stringify(run); S.setItem(K, j); if (phone) localStorage.setItem(K2, j); } catch {} };
       const at = W.__koopRun = () => {
         const g = W.__game, P = g?.st?.pos, O = g?.manifest?.origin, I = g?.renderer?.info;
         run.t = Date.now(); run.hid = D.hidden;
@@ -80,6 +84,12 @@
         if (I) { run.tex = I.memory.textures; run.geo = I.memory.geometries; }
         run.lean = W.__koopLean; run.ch = g?.streamer?.committedCount; run.scr = innerWidth + 'x' + innerHeight + '@' + (g?.renderer?.getPixelRatio?.() || devicePixelRatio);
         if (run.play) run.mode = g.st.mode;
+        // 어떻게 닫혔는지 가리는 값: 북쪽 지도인지, 빠르기(m/s), 올라간 셰이더 수. 자리는 동네 이름(n)뿐이고 좌표는 남기지 않는다
+        if (run.play) run.kp = g.streamer?.korea?.north ? 1 : undefined;
+        if (run.play) { const F = g.st.flyVel; run.v = run.mode === 'fly' && F ? Math.round(Math.hypot(F.x, F.y, F.z)) : undefined; run.prog = I?.programs?.length; }
+        // 날던 중이면 높이, 보던 방향, 속도도 남긴다. 페이지가 닫혀도 날던 그대로 잇는다 (아래 koop.resume)
+        const V = g?.st?.flyVel, r1 = v => Math.round(v * 10) / 10;
+        run.fly = run.play && run.mode === 'fly' && V && isFinite(P.y + V.x + V.y + V.z) ? [r1(P.y), g.st.yaw, g.st.camYaw, g.st.camPitch, r1(V.x), r1(V.y), r1(V.z)] : undefined;
         if (run.play) run.n = read(localStorage, 'seoulworld.lastpos.v1')?.n;
         run.heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : undefined;
         save(); return run;
@@ -124,7 +134,7 @@
           clearInterval(w);
           offer(() => {
             const r = at(); note('graphics-gone', r);
-            if (r.play && r.lat) S.setItem('koop.resume', JSON.stringify({ lat: r.lat, lon: r.lon, t: Date.now(), go: 1 }));
+            if (r.play && r.lat) S.setItem('koop.resume', JSON.stringify({ lat: r.lat, lon: r.lon, t: Date.now(), go: 1, fly: r.fly }));
             location.reload();
           });
         }, 1e3);
@@ -580,20 +590,12 @@
       </div>
       <div class="map-view"><canvas id="bigc" aria-label="지도에서 위치 선택"></canvas></div>
       <div class="map-action">
-        <p class="map-tip">가고 싶은 곳을 누르면 목적지가 정해져요</p>
-        <section id="map-place" aria-labelledby="mp-name" hidden>
-          <div class="mp-top">
-            <div><strong id="mp-name"></strong><small id="mp-way" role="status"></small></div>
-            <button type="button" id="mp-save"></button>
-            <button type="button" id="mp-clear">지우기</button>
-          </div>
-          <button type="button" id="mp-set">목적지로 정하기</button>
-          <div class="mp-go">
-            <button type="button" id="mp-self"><span>직접 가기</span><small></small></button>
-            <button type="button" id="mp-taxi"><span>택시 부르기</span><small></small></button>
-            <button type="button" id="mp-auto"><span>자동 이동</span><small></small></button>
-          </div>
-        </section>
+        <p class="map-tip">가고 싶은 곳을 누르세요</p>
+        <div id="map-place" role="group" aria-label="고른 장소" hidden>
+          <button type="button" id="mp-set"><span>목적지 찍기</span><small></small></button>
+          <button type="button" id="mp-taxi"><span>택시 부르기</span><small></small></button>
+          <button type="button" id="mp-warp"><span>바로 이동</span></button>
+        </div>
         <div class="hint"><span id="map-purpose"></span>지도에서 목적지를 선택하거나 검색하세요.</div>
       </div>
     </div>
@@ -605,7 +607,7 @@
       <button type="button" id="up-route">길 안내</button>
       <button type="button" id="up-auto" hidden>자동 비행</button>
       <button type="button" id="up-taxi">택시 부르기</button>
-      <button type="button" id="up-go" hidden>바로 이동</button>
+      <button type="button" id="up-go">바로 이동</button>
       <button type="button" id="up-save">저장</button>
     </div>
     <div id="up-status" role="status"></div>
@@ -726,6 +728,10 @@
       <div class="ui-favs" id="ui-favs"></div>
       </div>
       <div class="ui-sections">
+      <details class="ui-group" hidden>
+        <summary><b>서울살이</b><small>다음 목표, 나가는 돈</small></summary>
+        <div id="own-box"></div>
+      </details>
       <details class="ui-group">
         <summary><b>나의 하루</b><small><span>목적지, 퀘스트, 권능</span> <strong id="ui-power-count"></strong></small></summary>
         <div id="ui-goal-shelf"></div>
@@ -740,11 +746,13 @@
         <summary><b>이동과 여행</b><small>차, 지하철, 비행, 시점</small></summary>
         <div class="ui-grid">
           <button type="button" class="ui-tile" data-a="vehicle"><span>🚗</span><b>차 타기</b></button>
-          <button type="button" class="ui-tile" data-k="KeyV" data-garage><span>🚙</span><b>차고, 항공기</b><kbd>V</kbd></button>
+          <button type="button" class="ui-tile" data-k="KeyV" data-garage><span>🚙</span><b>내 차, 자동차 매장</b><kbd>V</kbd></button>
           <button type="button" class="ui-tile" data-k="KeyU"><span>🚇</span><b>지하철 노선도</b><kbd>U</kbd></button>
           <button type="button" class="ui-tile" data-c="race-btn"><span>🏁</span><b>레이싱</b><kbd>Y</kbd></button>
+          <button type="button" class="ui-tile" data-k="KeyG"><span>🦾</span><b>스카이 슈트</b><kbd>G</kbd></button>
           <button type="button" class="ui-tile" data-k="KeyZ"><span>🎯</span><b>자동 비행</b><kbd>Z</kbd></button>
           <button type="button" class="ui-tile" data-k="KeyC" data-view><span>👁</span><b>시점 전환</b><kbd>C</kbd></button>
+          <button type="button" class="ui-tile" data-a="freeGarage"><span></span><b>자유 차고, 항공기 (놀이)</b></button>
         </div>
       </details>
       <details class="ui-group">
@@ -806,7 +814,7 @@
             <button type="button" data-sky="">자동</button><button type="button" data-sky="morning">아침</button><button type="button" data-sky="noon">낮</button><button type="button" data-sky="sunset">노을</button><button type="button" data-sky="night">밤</button>
           </div>
         </div>
-        <div class="ui-row"><div><b id="pref-3">배터리 절약</b><small>초당 30프레임으로 제한해 발열과 배터리 소모를 줄입니다</small></div><button type="button" class="ui-tog" aria-labelledby="pref-3" data-g="bat"><i></i></button></div>
+        <div class="ui-row"><div><b id="pref-3">프레임 제한</b><small>30 FPS로 설정하면 발열과 배터리 소모를 줄일 수 있습니다</small></div><div class="ui-seg" role="group" aria-labelledby="pref-3" data-s="fps"><button type="button" data-v="30">30 FPS</button><button type="button" data-v="60">60 FPS</button></div></div>
         <div class="ui-row"><div><b id="pref-fx">효과음</b><small>발소리, 빗소리, 차 엔진과 충돌 소리</small></div><button type="button" class="ui-tog" aria-labelledby="pref-fx" data-g="fx"><i></i></button></div>
         <div class="ui-row"><div><b id="pref-11">도시 거리 소리</b><small>광역시에서 시장 웅성임/갈매기/버스 소리를 작게 (녹음 없는 합성음)</small></div><button type="button" class="ui-tog" aria-labelledby="pref-11" data-g="snd"><i></i></button></div>
       </section>
@@ -837,7 +845,7 @@
         <input id="ui-help-find" class="ui-in" type="search" placeholder="기능이나 단축키 검색" aria-label="기능이나 단축키 검색" autocomplete="off">
         <button id="ui-help-switch" type="button" class="ui-b uc-tc" aria-pressed="false">키보드</button>
       </div>
-      <p class="ui-note uc-kb">드래그로 둘러보고 휠로 거리를 조절하세요. 우클릭하면 마우스가 잠기고 Esc로 풀립니다. 미니맵이나 M으로 지도를 열고 원하는 곳을 누르면 목적지가 정해집니다.</p>
+      <p class="ui-note uc-kb">드래그로 둘러보고 휠로 거리를 조절하세요. 우클릭하면 마우스가 잠기고 Esc로 풀립니다. 미니맵이나 M으로 지도를 열고 원하는 곳을 누른 뒤 목적지를 찍거나 택시를 부릅니다.</p>
       <p class="ui-note uc-tc">터치 조작을 보거나 키보드를 눌러 단축키를 확인하세요.</p>
       <div class="ui-help" id="ui-help"></div>
       <p id="ui-help-empty" role="status" hidden>일치하는 도움말이 없어요. 다른 단어를 입력하세요.</p>
@@ -863,7 +871,7 @@
     <ol id="uc-steps" aria-live="polite" aria-atomic="true">
       <li><b>첫걸음</b><p class="uc-kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 걸어 보세요.</p><p class="uc-tc">왼쪽 스틱을 밀어 걸어 보세요.</p></li>
       <li hidden><b>둘러보기</b><p class="uc-kb">화면을 드래그하세요. 우클릭으로 마우스를 잠그고 Esc로 풀 수 있어요.</p><p class="uc-tc">화면 오른쪽을 끌어 둘러보세요.</p></li>
-      <li hidden><b>다음 목적지 찾기</b><p>미니맵을 열고 갈 곳을 누르면 길이 나와요.</p></li>
+      <li hidden><b>다음 목적지 찾기</b><p>미니맵을 열고 갈 곳을 누른 뒤 목적지를 찍거나 택시를 불러요.</p></li>
     </ol>
     <div class="uc-dots" aria-hidden="true"><i></i><i></i><i></i></div>
   </div>
@@ -1129,6 +1137,19 @@
       window.__koopResume = rs; // 시작 전에 다른 렌더러로 넘어가면 다시 남긴다 (src/webgpu/guard.js)
       if (inKR(qlat, qlon)) { manual = true; setPick(qlat, qlon, qp.get('label') || '', false); }
       else if (rs && inKR(rs.lat, rs.lon)) { manual = true; setPick(rs.lat, rs.lon, '아까 있던 곳', false); }
+      // 날던 중에 닫혔으면 슈트를 입은 채 그 높이, 방향, 속도로 잇는다
+      if (rs && rs.go && Array.isArray(rs.fly) && rs.fly.length === 7 && rs.fly.every(Number.isFinite)) {
+        const f = rs.fly, w = setInterval(() => {
+          const g = window.__game;
+          if (!(g?.worldFrames > 2) || document.getElementById('loading')?.style.display !== 'none') return;
+          clearInterval(w);
+          try {
+            if (g.st.mode !== 'walk') return;
+            g.setMode('fly'); g.st.pos.y = Math.max(g.st.pos.y, f[0]);
+            g.st.yaw = f[1]; g.st.camYaw = f[2]; g.st.camPitch = f[3]; g.st.flyVel.set(f[4], f[5], f[6]);
+          } catch (e) { console.warn('[resume] flight', e); }
+        }, 250);
+      }
       if (rs && rs.go) new MutationObserver((_, o) => { if (stBtn.style.display === 'block') { o.disconnect(); setTimeout(() => stBtn.click(), 50); } }).observe(stBtn, { attributes: true, attributeFilter: ['style'] });
       if (!manual) navigator.permissions?.query?.({ name: 'geolocation' }).then(p => { if (p.state === 'granted' && !manual) askGps(true); }).catch(() => {});
       if (window.__bootSpawnP && !manual && !bs) locEl.innerHTML = defLbl();
@@ -1140,19 +1161,19 @@
       const T = touch ? [
         '왼쪽 아래 아무 곳이나 눌러 끌면 그 자리에 이동 스틱이 생깁니다.',
         '오른쪽 화면을 끌어 시점을 돌리고, 두 손가락으로 벌려 카메라 거리를 바꿉니다.',
-        '미니맵을 열고 갈 곳을 누르면 길이 나와요.',
+        '미니맵을 열고 갈 곳을 누른 뒤 목적지를 찍거나 택시를 불러요.',
         '☰ 메뉴에서 마음에 드는 곳을 저장해 두면 다음에 한 번에 돌아올 수 있습니다.',
-        '휴대폰이 뜨거우면 ☰ 메뉴, 설정에서 배터리 절약을 켜 보세요.',
+        '휴대폰이 뜨거우면 ☰ 메뉴, 설정에서 프레임 제한을 30 FPS로 설정해 보세요.',
         '🎯 자동 비행은 하늘로, 자동 운전은 도로를 따라 목적지까지 이동합니다.',
       ] : [
-        '<kbd>/</kbd> 키로 장소 이름이나 초성(ㄱㅎㅁ)을 검색하고 길 안내나 택시를 선택하세요.',
-        '미니맵을 열고 갈 곳을 누르면 길이 나와요.',
+        '<kbd>/</kbd> 키로 장소 이름이나 초성(ㄱㅎㅁ)을 검색하고 길 안내, 택시나 바로 이동을 선택하세요.',
+        '미니맵을 열고 갈 곳을 누른 뒤 목적지를 찍거나 택시를 불러요.',
         '<kbd>F</kbd>로 차를 불러 타고, <kbd>G</kbd>로 하늘을 날 수 있습니다.',
         '<kbd>E</kbd>로 가게, 벤치, 정류장 같은 도시와 상호작용합니다.',
         '화면을 드래그하세요. 우클릭으로 마우스를 잠그고 Esc로 풀 수 있어요.',
         '<kbd>T</kbd>로 시간대를 바꿔 서울의 야경을 볼 수 있습니다.',
         '<kbd>F1</kbd>을 누르면 모든 단축키를 한눈에 볼 수 있습니다.',
-        '느리면 메뉴, 설정에서 화질을 낮추거나 배터리 절약을 켜 보세요.',
+        '느리면 메뉴, 설정에서 화질을 낮추거나 프레임 제한을 30 FPS로 설정해 보세요.',
       ];
       const scene = document.getElementById('ld-scene'), scenes = [
         '한강 라면에 넣을 계란을 놓고 회의 중…',
@@ -1328,11 +1349,11 @@
       window.__heart = () => { hit('heart'); if (window.__game && window.__game.st) gm('heart.js').then(m => m.toggle()).catch(() => {}); };
       addEventListener('keydown', e => { if (e.shiftKey && e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) window.__heart(); });
       addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return; const id = (e.shiftKey ? SH : KM)[e.code]; if (id) hit(id); }, true);
-      const CK = [['[data-sim="twin"]', 'twin'], ['[data-sim="whatif"]', 'whatif'], ['[data-sim="gov"],#mb-gov', 'gov'], ['[data-sim="social"],#mb-social', 'social'], ['#oss-btn', 'fix'], ['#mb-btn-fly', 'sky'], ['[data-a="door"]', 'door']];
+      const CK = [['[data-sim="twin"]', 'twin'], ['[data-sim="whatif"]', 'whatif'], ['[data-sim="gov"],#mb-gov', 'gov'], ['[data-sim="social"],#mb-social', 'social'], ['#oss-btn', 'fix'], ['#mb-powers [data-power=suit]', 'sky'], ['[data-a="door"]', 'door']];
       // 목격담(public/god/sighting.js): 처음 하늘 걸음을 쓸 때 불러온다 (날고 있을 때만 둘레 시민이 올려다본 것을 센다)
       let sgL = 0; const sg = () => { if (!sgL) { sgL = 1; gm('sighting.js').then(m => m.start()).catch(() => { sgL = 0; }); } };
       addEventListener('keydown', e => { if (e.code === 'KeyG' && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) sg(); });
-      addEventListener('click', e => { if (e.target?.closest?.('#mb-btn-fly')) sg(); }, true);
+      addEventListener('click', e => { if (e.target?.closest?.('#mb-btn-fly,#mb-powers [data-power=suit]')) sg(); }, true);
       const ck = e => { const t = e.target; if (t && t.closest) for (const [q, id] of CK) if (t.closest(q)) return hit(id); };
       addEventListener('pointerdown', ck, true); addEventListener('click', ck, true);
       (function w(n) { const r = document.getElementById('ui-menu'); if (r) new MutationObserver(() => { if (r.classList.contains('open')) load().then(g => g.menu()).catch(() => {}); }).observe(r, { attributes: true, attributeFilter: ['class'] }); else if (n < 50) setTimeout(() => w(n + 1), 500); })(0);
@@ -1422,7 +1443,7 @@
         // 지금 자리는 주소(?lat)가 아니라 sessionStorage에 한 번만 남긴다. 주소에 남기면 그 뒤 새로고침마다 빙의 고르기와 랜덤 시민 시작이 꺼졌다.
         // 다시 불러온 페이지는 로딩이 끝나면 저절로 시작해 그 자리로 가고, 깃든 시민은 npc-ui가 저장값으로 되살린다
         const O = g && g.manifest && g.manifest.origin, on = document.getElementById('loading')?.style.display === 'none';
-        try { if (on && P && O && isFinite(P.x)) sessionStorage.setItem('koop.resume', JSON.stringify({ lat: +(O.lat - P.z / O.kz).toFixed(5), lon: +(O.lon + P.x / O.kx).toFixed(5), t: Date.now(), go: 1 })); } catch {}
+        try { if (on && P && O && isFinite(P.x)) sessionStorage.setItem('koop.resume', JSON.stringify({ lat: +(O.lat - P.z / O.kz).toFixed(5), lon: +(O.lon + P.x / O.kx).toFixed(5), t: Date.now(), go: 1, fly: window.__koopRun?.().fly })); } catch {}
         // reload는 캐시에 남은 옛 index.html 대신 서버에 새로 묻는다. 사람이 누른 것이라 안전장치(__koopGo)를 연다
         window.__koopGo?.(); location.reload();
       };

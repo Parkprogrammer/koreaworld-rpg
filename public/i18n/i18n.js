@@ -160,6 +160,11 @@
     // so splitting at "!" or ", " (where a short pattern such as "🏆 {0}!" would romanize the rest as a name) is not tried
     if (!exact.has(t)) { const hc = (t.match(/[가-힣]/g) || []).length, w = hc && (lookOne(t, Math.ceil(hc * 0.6)) ?? look(t, Math.ceil(hc * 0.8))); if (w && !HAN.test(w)) return (em && lastP && !lastP.re.source.startsWith('^' + esc(em[1].trim())) && emx()) || w; }
     // 같은 그림 글자로 시작하는 키는 이름 자리가 길어도(한글 비율 기준에 못 미쳐도) 그림 글자 떼기보다 먼저 ('🌇 해넘이 도장: 강화 마니산 ..')
+    // 그림 글자로 시작하는 키가 첫 문장이고 뒤에 다른 문장이 이어지면 거기서 나눈다. 그림 글자부터 떼면 첫 문장의 키를 못 찾는다 ('🌊 파도를 12번 이어서 넘었어요! ..')
+    if (em && JOIN.test(t)) {
+      const [first, ...rest] = t.split(SENT), a = rest.length ? look(first, 3) : null;
+      if (a && !HAN.test(a) && (exact.has(first) || lastP?.re.source.startsWith('^' + esc(em[1].trim())))) { const b = find(rest.join(' ')); if (b && !HAN.test(b)) return a + ' ' + b; }
+    }
     if (em) { const w2 = lookOne(t, 3); if (w2 && !HAN.test(w2) && lastP?.re.source.startsWith('^' + esc(em[1].trim()))) return w2; const x = emx(); if (x) return x; }
     // 키 자체가 쉼표를 품고 줄 전체에 맞으면(한글 6자 이상) 문장, 쉼표로 나누기보다 먼저 ('{0} {1} 시간, {2}(으)로 가 볼까요?'가 '동네' 뒤에서 잘려 'It's Jung Walk', 10차 비평)
     if (!exact.has(t) && t.includes(', ')) { const w0 = lookOne(t); if (w0 && !HAN.test(w0) && lastP && lastP.h >= 6 && /, /.test(lastP.re.source)) return w0; }
@@ -579,11 +584,16 @@
   }
   const blocked = el => !el || SKIP[el.nodeName] || el.isContentEditable || !!(el.closest && el.closest('[translate="no"]'));
 
+  // 놀이 카드는 그림 글자를 선 그림(data-e, ui/line-icons.js)으로 떼어 놓는다. 사전의 키에는 그림 글자가 있으므로 붙여서 찾고 다시 뗀다
+  function drawn(n, v) {
+    const a = n.previousSibling?.dataset?.e, b = !a && n.nextSibling?.dataset?.e; if (!a && !b) return tr(v);
+    const r = tr(a ? `${a} ${v}` : `${v} ${b}`); return (a && r.startsWith(a) ? r.slice(a.length) : b && r.endsWith(b) ? r.slice(0, -b.length) : r).trim().replace(/^/, /^\s*/.exec(v)[0]) + /\s*$/.exec(v)[0];
+  }
   function doText(n) {
     const v = n.data;
     if (outs.get(n) === v) return;
     if (!HAN.test(v) || blocked(n.parentElement)) { orig.delete(n); return; }
-    const pd = n.parentElement?.dataset, ko = pd && 'ko' in pd, r = pd && 'ps' in pd ? (ko ? nameKo(shopEn, v) : shopEn(v)) : pd && 'pl' in pd ? (ko ? nameKo(placeEn, v) : placeEn(v)) : pd && 'pn' in pd ? personEn(v) : pd && 'st' in pd ? stnName(v) : tr(v);
+    const pd = n.parentElement?.dataset, ko = pd && 'ko' in pd, r = pd && 'ps' in pd ? (ko ? nameKo(shopEn, v) : shopEn(v)) : pd && 'pl' in pd ? (ko ? nameKo(placeEn, v) : placeEn(v)) : pd && 'pn' in pd ? personEn(v) : pd && 'st' in pd ? stnName(v) : drawn(n, v);
     if (r === v) return;
     orig.set(n, v); outs.set(n, r); n.data = r;
     if (++adds > 800) { adds = 0; for (const k of orig.keys()) if (!k.isConnected) orig.delete(k); for (const k of attrOrig.keys()) if (!k.isConnected) attrOrig.delete(k); }

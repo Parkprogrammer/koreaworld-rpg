@@ -49,6 +49,30 @@ node scripts/bake-regional-trains.mjs
 node tests/regional-timetable-data.mjs
 ```
 
+# 지방 도시철도 운행 시각 / Provincial urban rail times
+
+`public/data/metro-times/<도시>.json`은 부산(1~4호선, 부산김해경전철, 동해선), 대구(1~3호선), 대전 1호선, 광주 1호선의 역별 첫차와 막차, 하루 운행 횟수, 역간 소요시간입니다. `public/journey/metro-times.js`가 그 도시의 역에 처음 설 때 한 도시 파일만 받아 개찰 시간, 열차를 탄 시간, 출입구를 드나드는 사람의 시간과 간격에 씁니다. 검사는 `node tests/kr-metro-times.mjs`입니다.
+
+`public/data/metro-times/<city>.json` holds, for the lines of Busan, Daegu, Daejeon and Gwangju, the first and last train of each station each way, trains a day and the running time of each link. `public/journey/metro-times.js` fetches one city when the player first stands at one of its stations, and the gate hours, the minutes a ride takes and the people at the entrances follow it. `node tests/kr-metro-times.mjs` checks it.
+
+| 자료 / Data | 기준일 / Release | 조건 / Terms |
+|---|---|---|
+| 국토교통부, 국가철도공단 도시철도 표준데이터(운행정보), [iseohyun/transit](https://github.com/iseohyun/transit) `countries/kr/subway/schedules.json` 가공본 (commit 7e18f77) | 2026-06-30 | 공공누리 제1유형 / KOGL Type 1 |
+
+알아 둘 점 / Limits:
+
+- 시간대별 배차 간격은 원자료에 없습니다. 간격은 첫차에서 막차까지를 운행 횟수로 나눈 하루 평균이라 출퇴근 시간에는 실제가 더 촘촘합니다. / The source has no headway by time of day. The headway is the mean over the service day, so the real peak is denser.
+- 승강장 안 열차는 서울과 같이 짧게 줄인 간격으로 옵니다(놀이를 위한 허용). / Trains at the walkable platforms keep the shortened game interval, as in Seoul.
+- 종점 도착 줄과 광주 차량기지행은 뺐습니다. 대구 3호선에서 이웃이 아닌 두 역을 잇는 구간 하나도 뺐습니다. / Arrival rows at a terminus, trains bound for the two Gwangju depots and one Daegu line 3 link between stations that are not neighbours are left out.
+- 한 방향 시간이 없는 구간(주로 종점으로 들어가는 마지막 구간)은 반대 방향 시간을 씁니다. / Where a link has no time one way (mostly the last link into a terminus) the other way's time is used.
+- 대전 1호선과 동해선은 토요일 표가 따로 없어 휴일 표를 씁니다. 자정 뒤 열차는 전날 표로 봅니다(04시에 바뀜). / Daejeon line 1 and the Donghae line have no Saturday table and use the holiday one. Trains after midnight belong to the day before.
+
+```sh
+node scripts/fetch-kr-metro-times.mjs
+node scripts/bake-kr-metro-times.mjs --check
+node tests/kr-metro-times.mjs
+```
+
 # 국내선 항공 시각표 / Domestic flights
 
 `domestic-flights.json`은 국내선 574편의 편명, 출발 공항, 도착 공항, 출발과 도착 시각(KST 분), 다니는 날입니다. `scripts/bake-airport-schedules.mjs`가 `public/data/airports/domestic-flights.json`을 만들고 `public/airports/timetable.js`가 읽습니다. 설명은 [docs/airports.md](../../docs/airports.md)에 있습니다.
@@ -60,7 +84,14 @@ node tests/regional-timetable-data.mjs
 | [국토교통부 TAGO 국내항공운항정보](https://www.data.go.kr/data/15098526/openapi.do), [iseohyun/transit](https://github.com/iseohyun/transit) `countries/kr/air/schedules.json` 수집본 (commit 7e18f77) | 2026-12-22 (2026-12-23, 2026-12-26 운항편) | 공공누리 제1유형 / KOGL Type 1 |
 
 - 다니는 날 1은 표본 평일, 2는 표본 토요일, 3은 둘 다입니다. 한 주 전체로 넓힌 것은 추정입니다. / Days: 1 the sampled weekday, 2 the sampled Saturday, 3 both. The rest of the week is estimated.
-- 국제선(인천국제공항공사, 한국공항공사 자료)은 넣지 않았습니다. / International rows of the same upstream file are not used.
+
+`international-flights.json`은 인천과 김포에서 떠나는 국제선 669편의 편명 숫자, 목적지, 출발 시각(KST 분), 다니는 요일입니다. 같은 스크립트가 `public/data/airports/international-flights.json`을 만듭니다. / `international-flights.json` holds the flight digits, destination, departure (minutes KST) and running weekdays of 669 international departures from Incheon and Gimpo. The same scripts build the public file.
+
+| 자료 / Data | 기준일 / Release | 조건 / Terms |
+|---|---|---|
+| 인천국제공항공사, 한국공항공사 정기 운항편, 위와 같은 `iseohyun/transit` 파일의 `iiac-schedule`, `kac-schedule` 행 (commit 7e18f77) | 2026-12-22 | 공공누리 제1유형 / KOGL Type 1 |
+
+- 인천 제1, 제2터미널은 항공사로 나눈 추정이고, 항공사 이름은 남기지 않습니다. 도시 이름은 `scripts/airport-schedules/cities.mjs`에 있습니다. / The Incheon terminal is estimated from the airline, whose name is not kept. City names are in `scripts/airport-schedules/cities.mjs`.
 
 ```sh
 node scripts/fetch-airport-schedules.mjs

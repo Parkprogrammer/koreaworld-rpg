@@ -3,7 +3,7 @@
 // critic(): 실내에서 바깥 버튼이 보이거나, 바깥 키로 실내를 벗어나거나, 실내 버튼끼리 겹치면 문제로 적는다 (빈 배열이어야 함).
 import { indoorDock } from './indoor-dock.js';
 import '../ui/indoor-map.js';
-export const OUT_IDS = ['fleet-btn', 'race-btn', 'ui-tips', 'ui-coach', 'keys', 'bigmap', 'mb-btn-car', 'mb-btn-fly', 'mb-btn-subway', 'mb-btn-auto', 'mb-btn-veh-cycle', 'mb-btn-descend', 'mb-btn-jump', 'mb-btn-boost'];
+export const OUT_IDS = ['fleet-btn', 'race-btn', 'ui-tips', 'ui-coach', 'keys', 'bigmap', 'mb-btn-car', 'mb-btn-fly', 'mb-btn-power', 'mb-btn-subway', 'mb-btn-auto', 'mb-btn-veh-cycle', 'mb-btn-descend', 'mb-btn-jump', 'mb-btn-boost'];
 export const OUT_KEYS = ['KeyF', 'KeyB', 'KeyV', 'KeyY', 'KeyU', 'KeyL', 'KeyG', 'KeyM', 'KeyX', 'KeyP', 'KeyZ', 'Space'];
 const vis = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.hidden;
 // The minimap stays in every room and shows its floor plan (public/ui/indoor-map.js).
@@ -23,21 +23,26 @@ body:is(.ui-modal,.map-open):is(.hm-in,.ci-inside) .in-ui,body:has(#npc-drawer.o
     D.head.appendChild(css);
   }
   const bar = D.createElement('div'); bar.id = id; bar.className = 'in-ui'; D.body.appendChild(bar);
-  const dock = indoorDock(bar);
+  const life = new AbortController(), { signal } = life;
+  const dock = indoorDock(bar, signal);
   let btns = [];
-  bar.addEventListener('click', e => { const b = e.target.closest('button[data-u]'); if (b) { e.stopPropagation(); btns[+b.dataset.u]?.[2](); } });
+  bar.addEventListener('click', e => { const b = e.target.closest('button[data-u]'); if (b) { e.stopPropagation(); btns[+b.dataset.u]?.[2](); } }, { signal });
   addEventListener('keydown', e => {
     if (!active() || (id !== 'hm-ui' && isBusy()) || !OUT_KEYS.includes(e.code) || e.code === 'Space' || D.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement.tagName)) return;
     e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && !isBusy() && noOut) toast?.(noOut);
-  }, true);
+  }, { capture: true, signal });
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   return {
     el: bar,
+    dispose() {
+      if (signal.aborted) return;
+      life.abort(); btns = []; bar.remove();
+    },
     // label: 어디인지, list: [[클래스, 글자, 할 일]] (첫 버튼을 '밖으로 나가기'로)
-    draw(label, list) { btns = list; bar.innerHTML = `<b>${Array.isArray(label) ? esc(label[0]) + ' <span data-ps>' + esc(label[1]) + '</span>' : esc(label || '')}</b>` /* [그림, 가게 이름]: 영어 화면에서 가게 이름을 읽는다 (15차 비평) */ + list.map(([c, t], i) => `<button class="${c}" data-u=${i}>${esc(t)}</button>`).join(''); dock(); },
+    draw(label, list) { if (signal.aborted) return; btns = list; bar.innerHTML = `<b>${Array.isArray(label) ? esc(label[0]) + ' <span data-ps>' + esc(label[1]) + '</span>' : esc(label || '')}</b>` /* [그림, 가게 이름]: 영어 화면에서 가게 이름을 읽는다 (15차 비평) */ + list.map(([c, t], i) => `<button class="${c}" data-u=${i}>${esc(t)}</button>`).join(''); dock(); },
     critic(extra = []) {
       const bad = [];
-      if (!active()) return ['not inside'];
+      if (signal.aborted || !active()) return ['not inside'];
       if (!D.body.classList.contains(cls)) bad.push('body has no ' + cls);
       for (const i of OUT_IDS) if (vis(D.getElementById(i))) bad.push('visible ' + i);
       if (D.getElementById('mini') && !vis(D.getElementById('mini'))) bad.push('indoor minimap hidden');

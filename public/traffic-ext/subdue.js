@@ -6,6 +6,7 @@
 //   const S = createSubdue({ T, lifeText, onToast, coll });
 //   S.step(dt, { hold, helpers, lvl, tased, able, px, py, pz })   once a frame, after the officers have moved
 //     hold      the officer who has a hand on the player, or null.   helpers: other officers within arm's reach
+//     guard     that is no officer but a guard of the place: they hold on without cuffs until the police are there
 //     tased     the player lies there after a taser hit.   able: the player stands on their own feet and can struggle
 //   S.phase     '' | 'grip' (choose) | 'pull' (struggling) | 'calm' (gives in, cuffed standing) | 'down' (on the ground, cuffed behind)
 //   S.secured   the arrest clock of street-life.js (3 s) may run.   S.free: nobody can take hold yet, the officers were just shoved off
@@ -24,6 +25,7 @@ background:var(--task-bg,rgb(10 17 28 / 94%));border:1px solid var(--line-hi,rgb
 #subdue i{display:block;height:8px;margin-top:10px;border-radius:4px;background:#ffffff26;overflow:hidden}#subdue i b{display:block;height:100%;width:100%;transform-origin:0 50%;background:#ffc861}
 #subdue div{display:flex;gap:8px;margin-top:10px}#subdue button{flex:1;min-height:48px;padding:0 10px;border:0;border-radius:10px;background:#ffffff1f;color:inherit;font:inherit;font-size:14px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #subdue button:hover{background:#ffffff33}#subdue button.on,#subdue button:active{background:#ffffff59}#subdue kbd{margin-right:7px;padding:1px 6px;border-radius:5px;background:#ffffff26;font:inherit;font-size:12px}body.mb-touch #subdue kbd{display:none}
+body:not(.mb-touch):has(:is(#metro-walk,#bus-walk):not([hidden])) #subdue{bottom:100px}
 body.mb-touch #subdue{bottom:calc(22vh + var(--mb-b,0px))}body.mb-touch:not(.mb-land) #subdue{left:16px;right:76px;width:auto;transform:none}body.mb-land #subdue{bottom:calc(20px + var(--mb-b,0px))}
 body.mb-touch:not(.mb-land) #subdue.up{top:calc(138px + env(safe-area-inset-top,0px));bottom:auto;right:16px}
 body.mb-land #subdue.up{top:calc(52px + env(safe-area-inset-top,0px));bottom:auto;width:min(440px,calc(100vw - 330px));padding:7px 12px 9px}body.mb-land #subdue.up :is(strong,p){display:inline;font-size:12.5px}body.mb-land #subdue.up p{margin-left:8px}body.mb-land #subdue.up i{height:5px;margin-top:6px}
@@ -97,16 +99,16 @@ export function createSubdue({ T, lifeText = k => k, onToast, coll }) {
     if (phase === 'pull') {
       pull -= force(o.lvl, o.helpers, broke) * dt;
       if (o.tased) fall(o, 1);
-      else if (pull >= 1) { broke++; freeT = T() + FEEL.dazed; reset(); onToast?.(lifeText('brokeFree')); return 'free'; }
+      else if (pull >= 1) { broke++; freeT = T() + FEEL.dazed; reset(); onToast?.(o.guard ? '💨 보안요원을 뿌리쳤습니다' : lifeText('brokeFree')); return 'free'; }
       else if (pull <= 0) { fall(o); ev = 'fall'; }
     }
-    if (phase === 'grip') panel({ title: '경찰관이 붙잡았습니다', line: '가만히 있으면 순순히 체포됩니다', k: 1 - t / FEEL.choose, onKey: key });
-    else if (phase === 'pull') { panel({ title: '몸싸움 중', line: o.helpers ? '경찰관이 더 붙었습니다. 빠르게 눌러 뿌리치세요' : '빠르게 눌러 뿌리치세요', k: pull, onKey: key }); pose({ do: 'struggle', still: true, arg: { k: min(1, .35 + pull) } }); }
-    else if (phase === 'calm') { panel({ title: '순순히 체포에 응했습니다', line: '경찰관이 수갑을 채웁니다' }); drop(); }
+    if (phase === 'grip') panel({ title: o.guard ? '보안요원이 붙잡았습니다' : '경찰관이 붙잡았습니다', line: o.guard ? '가만히 있으면 경찰이 올 때까지 기다립니다' : '가만히 있으면 순순히 체포됩니다', k: 1 - t / FEEL.choose, onKey: key });
+    else if (phase === 'pull') { panel({ title: '몸싸움 중', line: o.helpers ? o.guard ? '보안요원이 더 붙었습니다. 빠르게 눌러 뿌리치세요' : '경찰관이 더 붙었습니다. 빠르게 눌러 뿌리치세요' : '빠르게 눌러 뿌리치세요', k: pull, onKey: key }); pose({ do: 'struggle', still: true, arg: { k: min(1, .35 + pull) } }); }
+    else if (phase === 'calm') { panel(o.guard ? { title: '붙잡혀 있습니다', line: '경찰이 오고 있습니다' } : { title: '순순히 체포에 응했습니다', line: '경찰관이 수갑을 채웁니다' }); drop(); }
     else if (phase === 'down') {
-      const k0 = k, c0 = c; k = min(1, k + dt / FEEL.fall); if (k >= 1 && t > .9) c = min(1, c + dt / 1.1);
+      const k0 = k, c0 = c; k = min(1, k + dt / FEEL.fall); if (k >= 1 && t > .9 && !o.guard) c = min(1, c + dt / 1.1);
       if (k0 < 1 && k >= 1) globalThis.__koopSfx?.cue?.('hit_person', .3, o.px, o.pz, { late: true }); if (!c0 && c > 0) globalThis.__koopSfx?.cue?.('cuffs', .6, o.px, o.pz, { late: true, delay: .3 });
-      panel({ title: '바닥에 제압되었습니다', line: '경찰관이 뒤로 수갑을 채웁니다' });
+      panel({ title: '바닥에 제압되었습니다', line: o.guard ? '경찰이 올 때까지 누르고 있습니다' : '경찰관이 뒤로 수갑을 채웁니다' });
       if (st) st.yaw = yaw0 + turn * min(1, t / .6);
       pose({ do: 'pinned', still: true, lie: true, arg: { k, c } });
     }

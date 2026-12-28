@@ -87,17 +87,42 @@ export function viaductEdges(s, id = -1, sections, routed) {
 export const forkLane = e => e.taperEnd || e.forkEnd || e.forkStart;
 // 횡가속도 2 m/s²를 가정한 추정 속도, 최대 30 km/h.
 export const ringSpeed = e => Mmin(8.33, Msqrt(2 * e.ring));
+// A side street can almost double back without leading to the previous
+// node. For a near reversal confirm the turn on both polylines: a short
+// kink at a snapped endpoint alone must not force a lane change.
+function backTurn(e, n) {
+  if (!e.kr || !n.kr || e.v !== n.u || !(e.c > 0 && n.c > 0 && e.L >= 10 && n.L >= 10) || n.ring) return 0;
+  const a = e.pts, b = n.pts, last = a.length - 2;
+  let i = last - 2, j = 2;
+  while (i > 0 && e.L - e.cumLen[i >> 1] < 10) i -= 2;
+  while (j < b.length - 2 && n.cumLen[j >> 1] < 10) j += 2;
+  const x = a[last] - a[i], z = a[last + 1] - a[i + 1];
+  const u = b[j] - b[0], v = b[j + 1] - b[1];
+  const dot = x * u + z * v, cross = x * v - z * u;
+  // More than 143 degrees (cos < -.8). An almost exact reversal is
+  // treated like the ordinary return edge, never as a right on red.
+  if (dot >= 0 || Mabs(cross) > -.75 * dot) return 0;
+  return cross > -.1 * dot ? 2 : 1;
+}
+
 export function turnOf(e, n) {
-  if (n && e.laneRoutes?.some(([next]) => next === n)) return 0;
-  if (n && (e.krExit===n || e.krMerge===n)) return 2;
-  if (e.slipRight != null && n?.id === e.slipRight) return 2;
-  if (e.ring && n) return n.ring ? 0 : 2;
-  if (n && n === e.krMain) return 0;
+  if (!n) return 0;
+  const routes = e.laneRoutes;
+  if (routes) for (let i = 0; i < routes.length; i++) if (routes[i][0] === n) return 0;
+  if (e.krExit === n || e.krMerge === n) return 2;
+  if (e.slipRight != null && n.id === e.slipRight) return 2;
+  if (e.ring) return n.ring ? 0 : 2;
+  if (n === e.krMain) return 0;
   // An acute fork can run almost back along the approach without
   // sharing its start node. Never interpret its small sine as straight.
-  if (e.ow && n && !e.ys && !n.ys && (n.ow || n.sep) && e.dx1 * n.dx0 + e.dz1 * n.dz0 < -.9) return 1;
-  const r = n ? n.dx0 * -e.dz1 + n.dz0 * e.dx1 : 0;
-  return r > 0.4 ? 2 : r < -0.4 || (e.u >= 0 && n?.v === e.u) ? 1 : 0;
+  if (e.ow && (n.ow || n.sep) && !e.ys && !n.ys && e.dx1 * n.dx0 + e.dz1 * n.dz0 < -.9) return 1;
+  // A surveyed left turn connector (data/turn-links.json: one lane, one way, inside the junction) can leave almost straight on and bend later.
+  // Judged by its first metres alone, cars turned left out of every lane, against oncoming traffic and without the arrow (Gangnam Station).
+  if ((n.ow || n.sep) && n.w <= 3.5 && n.L < 80 && !n.ys && !e.ys && !e.kr && n.dx1 * -e.dz1 + n.dz1 * e.dx1 < -.7) return 1;
+  const r = n.dx0 * -e.dz1 + n.dz0 * e.dx1;
+  if (r > .4) return 2;
+  if (r < -.4 || e.u >= 0 && n.v === e.u) return 1;
+  return e.dx1 * n.dx0 + e.dz1 * n.dz0 < -.9 ? backTurn(e, n) : 0;
 }
 
 // 회전 중인 차의 앞 범퍼가 2초 안에 지날 진입점. 짧은 호 다음도 보되 진출할 차는 거기서 끊는다.
@@ -156,6 +181,8 @@ export function* roadGraphSteps(mapRoads, places, zones, mapOW, mapW, opt) {
     let row = r;
     if (mapW?.[i]) { row = r.slice(); row[1] = mapW[i]; }
     roads.push(row); rOW.push(mapOW?.[i]); rI.push(i);
+    // An ordinary vertex beside a ring is not a junction. Only its arm tips join.
+    if (r.ringStops) continue;
     const seen = new Set();
     for (let i = 2; i + 1 < r.length; i += 2) {
       if(r.level && i>2 && i+2<r.length)continue;
@@ -273,6 +300,9 @@ export function* roadGraphSteps(mapRoads, places, zones, mapOW, mapW, opt) {
   };
   // 회전부는 7 m보다 짧은 호가 있어 일반 노드 병합 전에 등록한다.
   for (const [p, radius] of ringOf) nodeAt(p[2], p[3], p[0], radius);
+  // A regional roundabout is one closed line (r.ring, traffic-ext/regional.js). Its entries come first, for the same reason.
+  const joins = (r, i) => r.ringStops ? r.ringStops.has(i) : !r.level && (cellTouch.get(k4(r[i], r[i + 1])) || 0) >= 2;
+  for (const r of roads) if (r.ring) for (let i = 2; i < r.length; i += 2) if (joins(r, i)) nodeAt(r[i], r[i + 1], r[0], r.ring);
   const addLink = (P, i, ow = true) => {
     const c = P[0], ring = ringOf.get(P);
     pushPair(nodeAt(P[2], P[3], c, ring), nodeAt(P.at(-2), P.at(-1), c, ring),
@@ -282,17 +312,17 @@ export function* roadGraphSteps(mapRoads, places, zones, mapOW, mapW, opt) {
     if (!(ri & 255)) yield;
     const P = roads[ri], i = rI[ri];
     if (ringOf.has(P) || i === -2) { addLink(P, i); continue; }
-    let run = [P[2], P[3]], u = nodeAt(P[2], P[3], P[0],0,P.routed);
+    let run = [P[2], P[3]], u = nodeAt(P[2], P[3], P[0],P.ring,P.routed);
     for (let i = 4; i + 1 < P.length; i += 2) {
       const x = P[i], z = P[i + 1];
       run.push(x, z);
-      if (i + 2 >= P.length || !P.level && (cellTouch.get(k4(x, z)) || 0) >= 2) {
-        const v = nodeAt(x, z, P[0],0,P.routed);
+      if (i + 2 >= P.length || joins(P, i)) {
+        const v = nodeAt(x, z, P[0],P.ring,P.routed);
         // At Seoul Arts Center the 5.4 m connector (12014) folds into the
         // next northbound node. Include the last bend on both incoming paths.
         if (x === 3088 && z === 9469 && (rI[ri] === 12017 || rI[ri] === 12020) &&
             nodes[v][0] === 3086 && nodes[v][1] === 9464) run.push(3086,9464);
-        pushPair(u, v, P[0], P[1], run, oneWay[ri], rI[ri]);
+        pushPair(u, v, P[0], P[1], run, oneWay[ri], rI[ri], P.ring);
         u = v; run = [x, z];
       }
     }
@@ -545,6 +575,14 @@ export function sampleEdgeAt(e, motion, out) {
   const s0 = C[idx], seg = Mmax(0.01, C[idx + 1] - s0), t = (clamped - s0) / seg;
   const ax = P[idx * 2], az = P[idx * 2 + 1], bx = P[idx * 2 + 2], bz = P[idx * 2 + 3];
   out[0] = ax + (bx - ax) * t; out[1] = az + (bz - az) * t; out[2] = (bx - ax) / seg; out[3] = (bz - az) / seg;
+  // Cutting a circulating lane at an approach leaves short chords. Its
+  // tangent must keep turning even near the middle of a short chord.
+  if (e.ring && e.circle && !e.ys) {
+    const x = out[0] - e.circle.x, z = out[1] - e.circle.z, r = 1 / Msqrt(x*x + z*z);
+    out[2] = z * r;
+    out[3] = -x * r;
+    return;
+  }
   const sb = C.length > 2 && sharpBends(e) === 1, h = sb ? Mmin(ROUND, clamped, e.L - clamped) : 0;
   if (h > .25) {
     // the mean of the line from h behind to h ahead, and the direction between those two ends

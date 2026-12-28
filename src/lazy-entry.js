@@ -17,7 +17,7 @@ import { createStreetlights } from './props/streetlights.js';
 import { createBusStops } from './props/bus-stops.js';
 import * as THREE from './three-ns.js';
 import './community.css';
-import { tracePass } from './surface-highlights.js';
+import { tracePass } from './street-surfaces.js';
 import { fmt, segProj, getSh, mkEl, ldJ, svJ, makeGeo, colGeo, assetUrl, n3, lruG, heightAt as sHeightAt, sampleTri, bounds, nightUniform, axes } from './streamer.js';
 import { disposeObject3D, warmObj } from './zero-hitch.js';
 import earcut from './earcut.js';
@@ -144,10 +144,11 @@ export function createLazy(A) {
       R.subway = createSubwaySystem({ scene,
         walk: { tracePass, quality: () => isLow() ? 'low' : env.quality, st, keys, velVec, camera, renderer, getPerson, surfaceAt,
           citizens: () => R.npc, interact: () => R.interact, riding: () => traffic.riding || R.cj?.busy || R.npc?.open },
-        isDriving: () => st.mode === 'drive', origin: O, heightAt, sampleTerrainPair, mapRoads: manifest.mapRoads, mapW: manifest.mapW, streamer, onJourney: (from, to, brand, rideSeconds) => {
+        isDriving: () => st.mode === 'drive', origin: O, heightAt, sampleTerrainPair, mapRoads: manifest.mapRoads, mapW: manifest.mapW, streamer, onJourney: (from, to, brand, rideSeconds, timetabled) => {
           const km = Mh(to.x - from.x, to.z - from.z) / 1e3;
-          // Intercity running times include intermediate stops. Urban rail uses its distance estimate.
-          const minutes = brand ? rideSeconds / 60 : km * 1.2 / 32 * 60;
+          // Intercity running times include intermediate stops. Urban rail uses its timetable where there is one
+          // (provincial lines, journey/metro-times.js), otherwise its distance estimate.
+          const minutes = brand ? rideSeconds / 60 : timetabled ?? km * 1.2 / 32 * 60;
           if (km > .3) R.npc?.advClock?.(Math.round(5 + minutes));
         }, onToast: toast, stationsRaw });
       map.drawExits = R.subway.drawExits;

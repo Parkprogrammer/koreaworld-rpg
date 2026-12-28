@@ -21,7 +21,13 @@ export const OPEN_LAWN = new Set(['서울광장', '서울시립 남서울미술�
 // In order: pond of Changgyeonggung, forecourt of Changdeokgung, Unhyeongung, Munmyo, the altar Hwangudan, the shrine of Dongmyo, the plaza of Sungnyemun (sand and lawn: public/sites/namdaemun-alleys-plaza.js),
 // the level plaza before the Shinsegae main store (public/sites/shinsegae-square.js).
 const HERITAGE = [[1474, -1712], [1220, -1282], [804, -1079], [1505, -2100], [140, 166], [3555, -722], [-253, 763.5], [246.5, 566.5]];
-export const isSmallPark = p => !OPEN_LAWN.has(p.nm) && !HERITAGE.some(([x, z]) => Math.hypot((p.x0 + p.x1) / 2 - x, (p.z0 + p.z1) / 2 - z) < 5);
+// A plain loop: this runs for every park of the city whenever the list near the player is laid out again, and must leave nothing behind for the collector.
+export const isSmallPark = p => {
+  if (OPEN_LAWN.has(p.nm)) return false;
+  const cx = (p.x0 + p.x1) / 2, cz = (p.z0 + p.z1) / 2;
+  for (let i = 0; i < HERITAGE.length; i++) if (Math.hypot(cx - HERITAGE[i][0], cz - HERITAGE[i][1]) < 5) return false;
+  return true;
+};
 const R = 380, MAXB = 9000;
 export const area = P => { let a = 0; for (let i = 0, n = P.length / 2, j = n - 1; i < n; j = i++) a += P[j * 2] * P[i * 2 + 1] - P[i * 2] * P[j * 2 + 1]; return Math.abs(a) / 2; };
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
@@ -143,7 +149,8 @@ export function createSmallParksSeoul({ THREE }, scene) {
     }
     // trees: edge row, then a sparse inner grid
     const bv = (st.boulevardTrees || []).filter(t => t.x > pk.x0 - 4 && t.x < pk.x1 + 4 && t.z > pk.z0 - 4 && t.z < pk.z1 + 4);
-    const treeOk = (x, z) => ok(x, z, 1.2) && ![[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5], [1.8, 1.8], [-1.8, 1.8], [1.8, -1.8], [-1.8, -1.8]].some(([a, b]) => inB(x + a, z + b) || coll.kindAt(x + a * .6, z + b * .6) === 1) && !bv.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < 9);
+    const bare = (st.treeClear || []).filter(([x, z, r]) => x > pk.x0 - r && x < pk.x1 + r && z > pk.z0 - r && z < pk.z1 + r); // open ground before monuments (landmark-tree-clear.json)
+    const treeOk = (x, z) => ok(x, z, 1.2) && !bare.some(([a, b, r]) => (a - x) ** 2 + (b - z) ** 2 < r * r) && ![[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5], [1.8, 1.8], [-1.8, 1.8], [1.8, -1.8], [-1.8, -1.8]].some(([a, b]) => inB(x + a, z + b) || coll.kindAt(x + a * .6, z + b * .6) === 1) && !bv.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < 9);
     const tree = (x, z) => { const r = hash(Math.round(x * 7), Math.round(z * 7)), pine = r < .3; trees.push([x, H(x, z), z, pine ? 1 : 0, pine ? 6 + r * 6 : 6.5 + (r - .3) * 4, r * 20]); taken.push([x, z, 3]); stats.trees++; };
     for (const [x, z] of edgeWalk(P, 7, 1.8)) { yield; if (treeOk(x, z)) tree(x, z); }
     for (let x = Math.ceil(pk.x0 / 9) * 9; x <= pk.x1; x += 9) for (let z = Math.ceil(pk.z0 / 9) * 9; z <= pk.z1; z += 9) { yield; if (hash(x, z) < .35 && edgeD(x, z, P) > 5 && treeOk(x, z)) tree(x, z); }

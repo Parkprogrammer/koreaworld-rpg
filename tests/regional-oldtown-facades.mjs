@@ -14,7 +14,6 @@ import { WORKER_TABLES } from '../src/worker-tables.js';
 import { ChunkCollider } from '../src/streamer.js';
 import { ROOF_PALETTE, CHUNK_SIZE } from '../src/chunk-format.js';
 import { createKoreaStreamer } from '../src/korea-stream.js';
-import { decodeTerrainTile } from '../src/chunk-decode.js';
 const manifest = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8'));
 const O = manifest.origin, toXZ = (lat, lon) => [(lon - O.lon) * O.kx, -(lat - O.lat) * O.kz];
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
@@ -45,17 +44,8 @@ const sp = await import('../src/street-props.js');
 const L = { THREE, createStreetProps: sp.createStreetProps, pip: sp.pip, run: sp.run, mergeParts: sp.mergeParts, warm: sp.warm, isBldg: sp.isBldg, ring: sp.ring, hash: sp.hash };
 const cc = new ChunkCollider(); for (const [k, c] of built) cc.setChunk(k, c.coll);
 
-
-
-
-// 지형 덮개(런타임 buildTerrain, 오프라인 자료): 1 km 타일을 미리 지어 동기 조회
-const ROOT = process.cwd(), f2 = globalThis.fetch, [, X, Z, TX, TZ] = SPOTS[0];
-globalThis.fetch = async url => { const s = String(url); if (!/^https?:/.test(s)) { const fp = path.join(ROOT, 'public', s.replace(/^\.?\//, '')); if (fs.existsSync(fp)) { const b = fs.readFileSync(fp); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; } } return { ok: false, status: 404 }; };
-const krT = createKoreaStreamer({ scene: null, manifest, assetUrl: p => p, seoulOv: null, seoulTilesByNum: new Map() }); await krT.readyP;
-const TT = new Map();
-for (let a = Math.floor((TX * 500 - 560) / 1000); a <= Math.floor((TX * 500 + 1060) / 1000); a++) for (let b = Math.floor((TZ * 500 - 560) / 1000); b <= Math.floor((TZ * 500 + 1060) / 1000); b++) TT.set(a + ',' + b, decodeTerrainTile(await krT.buildTerrain(a, b, undefined, false)));
-globalThis.fetch = f2;
-const H = (x, z) => { const t = TT.get(Math.floor(x / 1000) + ',' + Math.floor(z / 1000)); const fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, g = (a, b) => t.heights[b * t.n + a]; return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; };
+// 하네스 충돌체 top은 평지 0 기준(가짜 평지 격자 워커)이라 껍질 지반도 0 (tests/regional-oldtown-gunsan.mjs와 같음). 실제 지형을 섞으면 건물이 땅에 묻힌 높이로 재어진다
+const H = () => 0, [, X, Z] = SPOTS[0];
 const OT = await import('../public/props/old-town.js'), M = OT.make(L), zones = M.zonesOf(O);
 // 1
 assert.deepEqual(OT.OLD_TOWNS.map(t => t.id), ['mokpo']);
@@ -98,15 +88,35 @@ const cc2 = new ChunkCollider(); for (const [k, c] of built) cc2.setChunk(k, c.c
 const segs = [...built.values()].flatMap(c => c.roads);
 const streamer = { root: { children: [] }, mats: { shop: new THREE.MeshBasicMaterial(), road: new THREE.MeshBasicMaterial() }, committedCount: 1, hasTerrainAt: () => true, *roadWaysAround() { yield* segs; }, korea: { buildChunk: async () => ({ signs: [] }) } };
 const scene = new THREE.Scene();
-const layer = { oldTown: M.create({ scene, streamer, coll: cc2, isLowSpec: () => false, heightAt: H, manifest: { origin: O, chunks: {} } }) };
-layer.update = (t, q) => layer.oldTown.update(t, q); layer.dispose = () => layer.oldTown.dispose(); Object.defineProperty(layer, 'busy', { get: () => layer.oldTown.busy });
-assert.ok(/makeOldTown\(L\)\.create\(o\)/.test(fs.readFileSync('public/props/hanok-lanes.js', 'utf8')) && /old\.update\(t, p\)/.test(fs.readFileSync('public/props/hanok-lanes.js', 'utf8')), 'hanok-lanes creates and updates the old-town layer');
+const host = (await import('../public/props/hanok-lanes.js')).make(L);
+const layer = host.create({ scene, streamer, coll: cc2, isLowSpec: () => false, heightAt: H, manifest: { origin: O, chunks: {} } });
+const away = { x: 138959, z: -7885 };
+layer.update(1 / 60, away);
+assert.ok(!layer.oldTown && !layer.mesh, 'no facade or lane buffers in Pyeongchang');
+layer.update(1 / 60, { x: X + 1400, z: Z });
+const warm = layer.oldTown.mesh;
+assert.ok(!warm.frustumCulled && !layer.mesh, 'only the nearby layer warms before entering draw range');
+layer.update(1 / 60, { x: X + 2200, z: Z });
+assert.equal(layer.oldTown.mesh, warm, 'a short turn keeps the warm mesh');
 const p = { x: X, y: 0, z: Z };
 for (let f = 0; f < 6000 && (f < 10 || layer.busy); f++) { layer.update(1 / 60, p); await new Promise(r => setImmediate(r)); }
 const om = scene.getObjectByName('old-town');
 assert.ok(om && om === layer.oldTown.mesh && om.count >= panels * 0.5 && om.count === layer.oldTown.items.length, `runtime old-town boxes ${om?.count}`);
 const rt = om.count;
+let disposed = 0;
+for (const mesh of [om, layer.oldTown.lights]) mesh.addEventListener('dispose', () => disposed++);
+layer.update(1 / 60, away);
+assert.equal(disposed, 2);
+assert.ok(!layer.oldTown && !scene.getObjectByName('old-town-lights'));
+for (let f = 0; f < 6000 && (f < 10 || layer.busy); f++) { layer.update(1 / 60, p); await new Promise(r => setImmediate(r)); }
+assert.notEqual(layer.oldTown.mesh, om);
+assert.equal(layer.oldTown.mesh.count, rt, 'same facade coverage after returning');
+const gunsan = zones.find(z => z.id === 'gunsan');
+layer.update(1 / 60, away);
+layer.update(1 / 60, { x: gunsan.x0, z: gunsan.z0 });
+assert.ok(layer.oldTown && !layer.mesh, 'Gunsan also activates facades independently');
 layer.dispose();
+layer.update(1 / 60, p);
 assert.equal(scene.children.length, 0, 'dispose');
 console.log('[PASS] regional-oldtown-facades', JSON.stringify({ ...tot, panels, frames, runtime: rt }));
 process.exit(0);

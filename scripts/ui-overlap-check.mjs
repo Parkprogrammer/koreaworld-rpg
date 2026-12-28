@@ -844,7 +844,10 @@ async function checkModes(p, sample, setTag, res, log) {
   if (!await p.locator('#spd-w').isVisible()) throw Error('no place line while driving');
   await p.locator('#mb-btn-car').tap(); await until('walk');
   await p.waitForTimeout(5000); await scan('after-exit');
-  await p.locator('#mb-btn-fly').tap(); await until('fly');
+  // 권능 단추는 걷는 화면에 늘 있다 (tests/god-powers-kept.mjs). 누르면 변신과 순간이동이 펼쳐진다.
+  if (!await p.locator('#mb-btn-power').isVisible()) throw Error('the Powers button is missing from the walking screen');
+  await p.locator('#mb-btn-power').tap(); await p.waitForTimeout(300); await scan('powers');
+  await p.locator('#mb-powers [data-power=suit]').tap(); await until('fly');
   await p.waitForTimeout(5000); await scan('fly');
   // 비행 중 검색으로 다른 도시에 내린 뒤 0 ~ 10초 (도착 배너, 도착 알림)
   await p.evaluate(() => window.__game.searchTeleport('Busan Station'));
@@ -978,20 +981,19 @@ async function checkMapTravel(p, touch) {
     }
   });
   if (!pt) throw Error('No reachable destination on the map');
-  // One press sets the destination: the map stays open, nobody is moved, and the ways to get there are offered.
+  // A press offers the two choices. Setting the destination leaves the map open and moves nobody.
   const press = () => touch ? p.touchscreen.tap(pt.x, pt.y) : p.mouse.click(pt.x, pt.y);
   await press();
-  await p.locator('#map-place #mp-taxi').waitFor({ state: 'visible' });
+  for (const id of ['mp-taxi', 'mp-set']) await p.locator('#map-place #' + id).waitFor({ state: 'visible' });
+  await activate('#mp-set');
   await p.waitForFunction(() => window.__game.map.phoneGoal, null, { timeout: 60000 });
   const stayed = await p.evaluate(({x, z}) => {
     const { st, map } = window.__game;
-    return map.bigOpen && Math.hypot(st.pos.x - x, st.pos.z - z) < 1 && !/순간이동|Teleport/i.test(document.getElementById('bigmap').innerText);
+    return map.bigOpen && Math.hypot(st.pos.x - x, st.pos.z - z) < 1;
   }, from);
-  if (!stayed) throw Error('Choosing a destination moved the player or offered a jump');
-  await activate('#mp-clear');
+  if (!stayed) throw Error('Choosing a destination moved the player');
+  await activate('#mp-set');
   await p.waitForFunction(() => !window.__game.map.phoneGoal && document.getElementById('map-place').hidden);
-  // The jump is for development only (src/main.js map.onPick).
-  await p.evaluate(() => { window.__koopTeleport = true; });
   // Hold only the first destination's terrain. A real click on a second
   // location must not wait for it or jump back when its tiles finally arrive.
   const previous = quality && await p.evaluateHandle(() => {
@@ -1008,6 +1010,7 @@ async function checkMapTravel(p, touch) {
     }
   });
   await press();
+  await activate('#mp-warp');
   await p.waitForFunction(({x, z}) => {
     const {st, map} = window.__game;
     return !map.bigOpen && !document.pointerLockElement && !document.getElementById('ui-place').open &&
@@ -1021,7 +1024,6 @@ async function checkMapTravel(p, touch) {
     await previous.dispose();
     if (!kept) throw Error('Late terrain replaced the last map choice');
   }
-  await p.evaluate(() => { delete window.__koopTeleport; });
 }
 
 // 28차 비평: 큰 창 여섯(My life, Friends, Quests, Search, 메뉴, 큰 지도)을 차례로 열고, 서울 밖처럼 긴 지금 장소 글을 넣어 머리 줄을 잰다 (__uo.heads)
@@ -1224,7 +1226,7 @@ async function touchCovers(p, res, log) {
   if (await until('drive')) { await p.waitForTimeout(2500); await push('job-xp+car'); await p.evaluate(() => document.getElementById('mb-btn-car')?.click()); await until('walk'); await p.waitForTimeout(2500); }
   else log('touch: car did not start, job-xp+car skipped');
   await expand(); await p.waitForTimeout(600);
-  await p.evaluate(() => document.getElementById('mb-btn-fly')?.click());
+  await p.evaluate(() => document.querySelector('#mb-powers [data-power=suit]')?.click());
   if (await until('fly')) {
     await p.waitForTimeout(600); await push('job-xp+fly');
     // 비행 시작 알림이 사라졌으면 같은 길이로 다시 띄워 잰다
@@ -1526,7 +1528,7 @@ async function runVp(pw, vp, lang) {
     await p.waitForTimeout(4000); await sample(inJeju ? 'jeju' : 'jeju-not-reached');
     // 5차: 비행 (변신 장면은 건너뛴다)
     await setTag('fly');
-    if (touch) await p.evaluate(() => document.getElementById('mb-btn-fly')?.click()); else await p.keyboard.press('KeyG');
+    await p.keyboard.press('KeyG');
     await p.waitForTimeout(600); if (touch) await p.evaluate(() => dispatchEvent(new PointerEvent('pointerdown'))); else await p.keyboard.press('KeyX');
     await p.waitForFunction(() => window.__game?.st?.mode === 'fly', null, { timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(2500); await sample('fly');

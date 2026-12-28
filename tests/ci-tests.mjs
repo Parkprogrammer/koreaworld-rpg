@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkoutPaths } from '../tools/review/fresh.mjs';
-import { shards, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, rides, overnight, plan as buildPlan, phaseFor, regressionGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
+import { shards, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, rides, overnight, plan as buildPlan, phaseFor, regressionGroups, flightGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
 import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
 
 // The suite on disk stays the same across all these change sets. Read it
@@ -15,6 +15,14 @@ function readTest(name) {
   return suiteText.get(name);
 }
 const plan = (files, tests, read = readTest, manifests) => buildPlan(files, tests, read, manifests);
+
+assert.ok(plan(['public/coast/sihwa.js'], ['coast-live.mjs'], () => '').selected.has('coast-live.mjs'));
+
+for (const path of ['public/journey/metro-data.js', 'public/props-ext/regional-metro.json']) {
+  const name = 'metro-exit-doors.mjs';
+  // Keep the real suite, including the scene cost check for props-ext. Hide direct imports only.
+  assert.ok(plan([path], undefined, () => '').selected.has(name), path);
+}
 
 for (const path of ['src/environment.js', 'src/tree-distance.js', 'src/camera.js', 'src/renderer.js', 'scripts/vite-glsl-minify.mjs', 'src/shaders/fog.frag', 'public/app-ext/street-ao.js', 'public/app-ext/skyline-light.js']) {
   assert.deepEqual(browserChecks([path]), { render: true, flight: false }, path);
@@ -40,6 +48,13 @@ const pick = (...names) => new Map(names.map(n => [n + '.mjs', 1]));
 assert.deepEqual(splitChecks({ render: true, flight: true, selected: pick('phone') }), ['render', 'flight']);
 assert.deepEqual(splitChecks({ selected: pick('phone', 'autopilot-drive') }), ['tests-1']);
 assert.deepEqual(splitChecks({ selected: pick('regional-beach-nights') }), ['tests-1'], 'a frame budget never shares a runner with the build');
+// A heavy test splits the train into independent checkouts. Both temple tests need the generated table.
+{
+  const checks = { selected: pick('temple-bell', 'autopilot-drive', 'bake-temple-bell') };
+  assert.deepEqual(splitChecks(checks), ['tests-1']);
+  assert.deepEqual(testsFor('build', checks).sort(), ['bake-temple-bell.mjs', 'temple-bell.mjs']);
+  assert.deepEqual(testsFor('tests-1', checks), ['autopilot-drive.mjs']);
+}
 // Every selected test runs in exactly one job, frame budgets stay on one runner, and only build has a dist.
 const everything = readdirSync('tests').filter(f => f.endsWith('.mjs') && !['asset-audit.mjs', 'perf-budget.mjs'].includes(f));
 for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'), main.selected, new Map(everything.map(n => [n, 1]))]) {
@@ -57,7 +72,25 @@ for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'
   assert.deepEqual(runs.flat().sort(), ['webgl2', 'webgpu'].flatMap(m => ['cold', 'first', 'high', 'still', 'top'].map(p => `--${m} --${p}`)));
 }
 const groups = shards(everything);
-assert.equal(groups.length, 3);
+assert.equal(groups.length, 8);
+// Above the ordinary three-runner plan, the matrix still dispatches
+// every invocation exactly once, including split graphics cases.
+{
+  const selected = new Map(everything.map(name => [name, 1]));
+  const jobs = splitChecks({ selected });
+  assert.deepEqual(jobs, groups.map((_, i) => 'tests-' + (i + 1)));
+  for (const [i, job] of jobs.entries()) {
+    assert.ok(groups[i].length);
+    assert.deepEqual(testsFor(job, { selected }), groups[i]);
+  }
+  for (const job of ['tests-0', 'tests-01', 'tests-9', 'tests-10', 'tests-2-extra']) {
+    assert.throws(() => testsFor(job, { selected }), /Unknown/);
+  }
+  const cases = groups.flat();
+  assert.equal(cases.filter(n => n.startsWith('webgpu-pipeline.mjs ')).length, 10);
+  assert.equal(cases.filter(n => n.startsWith('webgpu-hooks.mjs ')).length, 4);
+  assert.deepEqual(shards(everything), groups, 'the planner and every job need identical assignments');
+}
 assert.ok(groups.slice(1).flat().every(n => phaseFor(n) !== 'isolated'));
 assert.ok(groups.some(g => ['regional-taxi-stands.mjs', 'regional-ktx-taxi-queue.mjs'].every(n => g.includes(n))));
 for (const name of ['public-loading.mjs', 'public-module-minification.mjs', 'people-fallback.mjs']) assert.ok(!groups.flat().includes(name), name);
@@ -65,9 +98,28 @@ assert.throws(() => testsFor('tests-9', { selected: new Map() }), /Unknown/);
 // Repeating shared checks uses the same folders as CI.
 for (const file of ['ci', 'pages']) assert.ok(readFileSync('.github/workflows/' + file + '.yml', 'utf8').includes(checkoutPaths.map(p => ' '.repeat(12) + p + '\n').join('')));
 for (const file of ['public/nationsim/tiles/nsim_h8.bin', 'public/nationsim/tiles-busan/manifest.json',
+  'research/seoulsim/data/economy-kr.json', 'research/seoulsim/data/korea-targets.json',
   'research/nationsim/roadgraph.py', 'research/nationsim/data/kosis_calib.json']) {
   // Isolate the dynamic rule from the separate literal-path scan.
   assert.ok(plan([file], ['nationsim-tiles.mjs'], () => '').selected.has('nationsim-tiles.mjs'), file);
+}
+// A shared world file or a single source document can invalidate the baked result.
+for (const [file, checks] of [
+  ['public/data/social/korea-social.json', ['nationsim-tiles']],
+  ['public/data/korea-atlas.json', ['bespoke-terraces', 'nationsim-tiles']],
+  ['public/data/world-static.json', ['leveled-landmarks', 'nationsim-tiles']],
+  ['scripts/regional-landmarks/bespoke/sangju-okdong-seowon.json', ['bespoke-terraces']],
+  ['scripts/regional-landmarks/register-bespoke.mjs', ['bespoke-terraces']],
+  ['public/models/heroes/beach-busan-gwangalli.glb', ['leveled-landmarks']],
+  ['contributions/assets/beach-busan-gwangalli.json', ['community-oss']],
+]) {
+  const { selected } = plan([file]);
+  for (const name of checks) assert.ok(selected.has(name + '.mjs'), file + ' needs ' + name);
+}
+// Each source can move a discovery marker without touching the marker file.
+for (const source of ['data/port-boats.bin', 'traffic-ext/bike-paths.json', 'props/market-arcades.js',
+  'journey/night-market.js', 'props/ports.json', 'journey/metro-data.js']) {
+  assert.ok(plan(['public/' + source]).selected.has('local-legends.mjs'), source);
 }
 const searchBody = plan(['public/app-ext/search.js']);
 assert.equal(searchBody.areas, 'screens');
@@ -80,6 +132,16 @@ assert.deepEqual(spread([0, 1, 2, 3, 4], 3), sampled ? [0, 2, 4] : [0, 1, 2, 3, 
 const probes = executionPlan(['autopilot-drive.mjs', 'regional-beach-nights.mjs', 'new-test.mjs']);
 assert.deepEqual(regressionGroups(probes, true), [probes.slice(0, 1), probes.slice(1)]);
 assert.deepEqual(regressionGroups(probes, false), [[], probes]);
+// An ordinary build overlaps other tests, even on a runner with two cores.
+// The flight keeps its exact place in a serial run and its own slot otherwise.
+{
+  const cost = { name: 'scene-cost.mjs', args: [] }, flight = { name: 'flight-waste.mjs', args: [] };
+  const memory = { name: 'memory-growth.mjs', args: [] }, mixed = [cost, flight, memory];
+  assert.deepEqual(flightGroups(mixed, 1), [[], [cost, flight, memory]]);
+  assert.deepEqual(flightGroups(mixed, 2), [[flight], [cost, memory]]);
+  assert.deepEqual(flightGroups([flight], 2), [[flight], []]);
+  assert.deepEqual(flightGroups([cost, memory], 2), [[], [cost, memory]]);
+}
 // No omissions, duplicates or new concurrent tests across the two nightly runners.
 const entries = executionPlan(readdirSync('tests').filter(f => f.endsWith('.mjs') &&
   !['asset-audit.mjs', 'perf-budget.mjs'].includes(f)), true);
@@ -141,6 +203,21 @@ for (const file of ['public/chunks/manifest.json', 'public/chunks/c_-19_8.bin', 
   assert.ok(names([file]).includes('tower-driveways.mjs'), file);
 }
 assert.ok(names(['public/data/parking/p_-1_-1.bin']).includes('parking-crossings.mjs'));
+// The forecourts are fixed in world coordinates. The roads and buildings
+// around them can move even when neither fuel pack changes.
+const forecourts = ['fuel-stations', 'regional-osm-fuel-ev', 'regional-fuel-rail'];
+for (const [file, expected] of [
+  ['public/korea/r_-2_3.bin', forecourts],
+  ['public/korea/m_17_-2.bin', forecourts],
+  ['public/korea/rw_0_19.json', ['regional-fuel-rail']],
+  ['scripts/bake-fuel-stations.mjs', forecourts],
+  ['scripts/bake-regional-osm-fuel.mjs', ['regional-osm-fuel-ev', 'regional-fuel-rail']],
+  ['public/korea/bs_-2_3.json', []],
+  ['public/korea/xw_0_2.bin', []],
+]) {
+  const selected = plan([file]).selected;
+  assert.deepEqual(forecourts.filter(t => selected.has(t + '.mjs')), expected, file);
+}
 const derived = ['han-reflections', 'project-atlas', 'promote-local-assets', 'regional-night-lights', 'regress-playgrounds', 'twin'];
 for (const [file, expected] of [
   ['public/chunks/manifest.json', ['han-reflections', 'regress-playgrounds', 'twin']],
@@ -167,7 +244,7 @@ for (const file of ['scripts/build-bank-heights.mjs', 'scripts/lib/bank-heights-
   assert.ok(selected.includes('bank-heights.mjs'), file);
 }
 assert(!names(['public/chunks/height_notes.txt']).includes('bank-heights.mjs'));
-for (const file of ['scripts/vite-glsl-minify.mjs', 'src/surface-highlights.js']) {
+for (const file of ['scripts/vite-glsl-minify.mjs', 'src/surface-highlights.js', 'src/street-surfaces.js']) {
   assert.ok(names([file]).includes('vite-glsl-minify.mjs'), file);
 }
 for (const file of ['scripts/lib/fleet-bake/models.js', 'scripts/bake-fleet-models.mjs', 'public/models/fleet-pack.fmb', 'src/fleet/models.js']) {
@@ -305,10 +382,10 @@ assert(plan(['public/north/dmz-pines.bin']).selected.has('north-map.mjs'));
 for(const path of ['public/dmz/heron.js','public/dmz/border.js'])assert(plan([path]).selected.has('dmz-heron.mjs'));
 const northRuns = (...files) => executionPlan(names(files)).map(entry => entry.name);
 assert.deepEqual(northRuns('public/npc/north-wardrobe.js', 'tests/north-wardrobe.mjs'), ['north-wardrobe.mjs']);
-assert.deepEqual(northRuns('public/north/fair-stall.bin', 'scripts/north/fair-stall.mjs', 'public/app-ext/north-fair.js'), ['north-fair.mjs', 'app-ext-modules.mjs']);
+assert.deepEqual(northRuns('public/north/fair-stall.bin', 'scripts/north/fair-stall.mjs', 'public/app-ext/north-fair.js'), ['north-fair.mjs', 'app-ext-modules.mjs', 'flight-waste.mjs']);
 assert.deepEqual(northRuns('public/north/cycles.bin', 'tests/north-cycles.mjs'), ['north-cycles.mjs']);
 assert.deepEqual(northRuns('tests/dmz-goral.mjs'), ['dmz-goral.mjs']);
-assert.deepEqual(northRuns('public/app-ext/north-study.js').sort(), ['app-ext-modules.mjs', 'north-studies.mjs']);
+assert.deepEqual(northRuns('public/app-ext/north-study.js').sort(), ['app-ext-modules.mjs', 'flight-waste.mjs', 'north-studies.mjs']);
 // A module nobody has listed yet still runs the test that lists every import (0.2 s).
 assert.ok(names(['public/app-ext/brand-new.js']).includes('app-ext-modules.mjs'));
 const atlas = northRuns('public/north/atlas.bin', 'tests/north-wardrobe.mjs');
@@ -331,10 +408,11 @@ const sources = {
   'unrelated.mjs': "import '../src/other.js'",
   'scene-cost.mjs': '', // any game source can change what the street costs to draw
   'memory-growth.mjs': '', // and what stays in memory after a trip
+  'flight-waste.mjs': '', // and what a flight leaves for the browser's clean up
 };
 const selected = plan(['src/old.js', 'src/new.js', 'public/data/place.json', 'tests/asset.mjs'],
   Object.keys(sources), name => sources[name]).selected;
-assert.deepEqual([...selected.keys()].sort(), ['asset.mjs', 'direct.mjs', 'dynamic.mjs', 'memory-growth.mjs', 'scene-cost.mjs']);
+assert.deepEqual([...selected.keys()].sort(), ['asset.mjs', 'direct.mjs', 'dynamic.mjs', 'flight-waste.mjs', 'memory-growth.mjs', 'scene-cost.mjs']);
 assert.throws(() => plan(['src/startup.js'], []), /Unknown test/);
 // The scene cost reads the build, so it stays in the build job and calls for no runner of its own.
 assert.ok(plan(['public/app-ext/block-draw.js']).selected.has('scene-cost.mjs'));
@@ -345,8 +423,8 @@ assert.ok(testsFor('build', plan(['public/app-ext/block-draw.js'])).includes('sc
 // Nothing lands without the slow checks: the train's combined check runs them, and what the train does not carry keeps them.
 for (const [files, left] of [[['public/nav/nav.js'], ['memory-growth.mjs']], [['public/nav/nav.js', '.github/workflows/ci.yml'], []],
   [['public/nav/nav.js', 'tests/memory-growth.mjs'], []], [['public/i18n/en.json'], ['ui']],
-  [['src/main.js'], ['memory-growth.mjs', 'render', 'flight', 'ui']], [['src/main.js', 'tests/perf-budget.mjs'], ['memory-growth.mjs', 'ui']],
-  [['src/streamer.js'], ['memory-growth.mjs', 'flight']], [['public/phone/phone.js', 'scripts/ui-overlap-check.mjs'], []]])
+  [['src/main.js'], ['memory-growth.mjs', 'flight-waste.mjs', 'render', 'flight', 'ui']], [['src/main.js', 'tests/perf-budget.mjs'], ['memory-growth.mjs', 'flight-waste.mjs', 'ui']],
+  [['src/streamer.js'], ['memory-growth.mjs', 'flight-waste.mjs', 'flight']], [['public/app-ext/pyongyang.js'], ['flight-waste.mjs']], [['public/phone/phone.js', 'scripts/ui-overlap-check.mjs'], []]])
   assert.deepEqual(leftToTrain(files, plan(files)), left, files.join());
 const labels = (...names) => ({ pull_request: { labels: names.map(name => ({ name })) } });
 assert.ok(rides(labels()) && rides(labels('ready to merge')));
@@ -359,7 +437,8 @@ assert.ok(!rides({ inputs: null, ref: 'refs/heads/merge-train/1' }) && !rides({}
   try {
     git('read-tree', 'HEAD');
     git('update-index', '--cacheinfo', '100644,' + git('rev-parse', 'HEAD:package.json') + ',src/main.js');
-    const base = git('-c', 'user.name=test', '-c', 'user.email=test@localhost', 'commit-tree', git('write-tree'), '-m', 'test');
+    // All entries are from HEAD. Comparing paths needs only their IDs, even in a partial clone.
+    const base = git('-c', 'user.name=test', '-c', 'user.email=test@localhost', 'commit-tree', git('write-tree', '--missing-ok'), '-m', 'test');
     const jobs = event => {
       writeFileSync(at('event'), JSON.stringify(event)); writeFileSync(at('out'), '');
       execFileSync('node', ['scripts/ci-tests.mjs', 'plan', base], { env, stdio: ['ignore', 'ignore', 'inherit'] });

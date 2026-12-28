@@ -778,7 +778,7 @@ export function createDispatch(c) {
   // ---- 맡은 일마다 모듈 하나. frame(dt, now, addOb): 매 프레임, addOb(x, y, z, 반지름, 1, 대상)으로 차들이 피해 갈 자리를 알린다 ----
   const services = [];
   const api = {
-    turns, call, post, adopt, frame, speed, strength: force, stats, runs, homes, by, kerb, nearest, island: (x, z) => !!isle(x, z), startAt, front, setBases, yard: yardStep,
+    turns, call, post, adopt, frame, speed, strength: force, stats, runs, homes, by, kerb, nearest, island: (x, z) => !!isle(x, z), startAt, front, setBases, yard: yardStep, draw: c.draw, surf: c.surf,
     bases: kind => DB?.[kind] || [],
     get why() { return why; }, get doors() { return F; }, signals, get now() { return clock; },
     /** 플레이어 둘레에 이 종류의 차가 지금 비어 있나 */
@@ -802,5 +802,6 @@ export function createDispatch(c) {
   join(import('./custody.js'));   // 체포된 플레이어를 경찰서로 (api.custody)
   join(import('./stranded.js'));  // 긴급차를 빼앗긴 대원들
   join(import('./called-taxi.js')); // 부른 택시 (api.taxi)
+  join(import('./incidents.js')); // 저절로 일어나는 사건: 접촉사고, 싸움, 날치기, 갑자기 쓰러지는 사람
   return api;
 }

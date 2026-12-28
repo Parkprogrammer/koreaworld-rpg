@@ -30,7 +30,7 @@ export function pointNumber(lat, lon) {
 
 // ---- one way as a line you can ask for places on the drawn surface ---------------------------------------------------------------------------
 const lengthOf = p => { let L = 0; for (let i = 1; i < p.length; i++) L += hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return L; };
-function lineOf(pts, H) {
+export function lineOf(pts, H) {
   const S = [0], P = [pts[0]];
   for (let i = 1; i < pts.length; i++) { const [ax, az] = pts[i - 1], [bx, bz] = pts[i], l = hypot(bx - ax, bz - az), m = max(1, ceil(l / 3)); if (l > .01) for (let k = 1; k <= m; k++) { P.push([ax + (bx - ax) * k / m, az + (bz - az) * k / m]); S.push(S.at(-1) + l / m); } }
   const E = [], edge = i => E[i] ||= (() => { const a = P[max(0, i - 1)], b = P[min(P.length - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * HALF, nz = (b[0] - a[0]) / l * HALF; return [H(P[i][0] + nx, P[i][1] + nz) + LIFT, H(P[i][0] - nx, P[i][1] - nz) + LIFT]; })();
@@ -125,7 +125,8 @@ export function* build(site, env, out) {
   // y part and side part of a triangle's normal, to pick its turning direction
   const nrm = (a, b, c) => { const u = [0, 1, 2].map(i => b[i] - a[i]), v = [0, 1, 2].map(i => c[i] - a[i]); return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; }, turn = (a, b, c) => nrm(a, b, c)[1], turn3 = (a, b, c, x, z) => { const n = nrm(a, b, c); return n[0] * x + n[2] * z > 0; }, sideOf = (a, b, c, t) => { const n = nrm(a, b, c); return n[2] * t[3] - n[0] * t[4]; };
   if (site.t === 'j') return yield* signpost();
-  const way = site.ways[site.wi], L = lineOf(way.pts, H), P = (s, d, h = 0) => up(rel(L.at(max(0, min(L.len, s)), d)), h);
+  // Regional ridge paths supply their own unpaved ground profile.
+  const way = site.ways[site.wi], L = (way.ridgeLine || lineOf)(way.pts, H), P = (s, d, h = 0) => up(rel(L.at(max(0, min(L.len, s)), d)), h);
   const rnd = (i, k) => hash(site.seed + i, k, 11);
   if (site.t === 'h') return yield* dustGun();
   // other ways that were there first keep the ground where two cross

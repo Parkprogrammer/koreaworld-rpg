@@ -6,7 +6,9 @@ import { sculpt } from '../public/nature/kit.js';
 import { strip } from '../public/nature/index.js';
 import { createSolids } from '../public/traffic-ext/moving-solids.js';
 import * as N from '../public/nature/seonyudo.js';
-import { openAt, fresh, turned, crossed, clock, STORY } from '../public/sights/seonyudo.js';
+import * as THREE from 'three';
+import { createHands } from '../public/interact/hands.js';
+import { create, openAt, fresh, turned, crossed, clock, STORY } from '../public/sights/seonyudo.js';
 import { decodeTerrainTile } from '../src/chunk-format.js';
 
 { // hours, walk, crossing
@@ -33,3 +35,140 @@ const B = (s, x = 0, y = N.DECK) => { const [X, Z] = N.bp(s, x); return [X, y, Z
 for (const s of [20, 70, 120, 180, 230]) for (const e of [-1, 1]) { const [x, , z] = B(s, e * 2.1), y = N.deckY(s), p = { x, y, z }; reg.push(p, .35, y + .5, y + .5, {}); assert.ok(Math.abs(N.alongBridge(p.x, p.z)[1]) < 2.05, `rail at ${s}`); }
 for (const s of [40, 70, 100]) assert.ok(reg.ceil(...B(s).filter((_, i) => i !== 1), 3.2, 30) > 13, 'boats pass under the arch');
 for (const [x, z] of N.WHEELS) assert.ok(cover(x, z) !== 3); console.log(`[PASS] seonyudo: ${L.length} sites, at most ${most}, ${sum} in all; bridge ${big} triangles; both banks, stairs and ramp walk through`);
+{ // The old hand and completion notice must not affect another visit, even at the same wheel.
+  const timers = new Map(), schedule = globalThis.setTimeout, clear = globalThis.clearTimeout;
+  let seq = 0; globalThis.setTimeout = fn => (timers.set(++seq, fn), seq); globalThis.clearTimeout = id => timers.delete(id);
+  try {
+    const P = new THREE.Vector3(), scene = new THREE.Scene(), calls = [], messages = [], xp = [], cues = [], saved = {};
+    const st = { pos: P, mode: 'walk', seat: null, onGround: true };
+    const g = { heightAt: H, hands: { do: (_, p, o) => new Promise(done => calls.push({ touch: o.touch, done })) } };
+    const v = create({ THREE, scene, st, P, sculpt, G: () => g, hour: 12, foot: true, tr: s => s, save: () => saved, keep() {},
+      say: s => messages.push(s), xp: n => xp.push(n), cue: n => cues.push(n) });
+    const at = i => { const q = N.wheelSpot(N.WHEELS[i]); P.set(q.x, H(q.x, q.z), q.z); v.tick(.05, P); };
+    const begin = i => { at(i); const job = v.turn(i); return { job, ...calls.shift() }; };
+    const complete = async i => { const b = begin(i); b.touch(); b.done(true); await b.job; };
+    const a = begin(0); a.touch();
+    const buf = v.mesh.geometry.attributes.position, start = buf.updateRanges[0].start;
+    assert(buf.array.subarray(start).some(x => x !== 0)); v.leave();
+    P.set(0, 0, 0); v.tick(.05, P); assert(buf.array.subarray(start).every(x => !x), 'no previous wheel when re-entering from the bridge');
+    const b = begin(0), before = cues.length; a.touch(); a.done(true); await a.job;
+    assert.equal(cues.length, before); assert.equal(messages.length, 0); assert.deepEqual(v.walk.done, []);
+    b.touch(); b.done(true); await b.job; assert.equal(messages.length, 1);
+    for (let i = 1; i < N.WHEELS.length; i++) await complete(i);
+    assert(v.walk.end); assert.deepEqual(xp, [80]); assert.equal(timers.size, 1);
+    const old = [...timers.values()][0]; v.leave(); assert.equal(timers.size, 0);
+    await complete(1); const count = messages.length; old();
+    assert.deepEqual(v.walk.done, [1]); assert.equal(messages.length, count);
+    g.hands = createHands({ st, keys: new Set(), velVec: new THREE.Vector3() });
+    at(2); const touch = v.turn(2); assert(g.hands.busy); v.leave(); await touch;
+    assert(!g.hands.busy && !st.seat); assert.equal(scene.children.length, 0); v.dispose();
+  } finally { globalThis.setTimeout = schedule; globalThis.clearTimeout = clear; }
+}
+console.log('[PASS] seonyudo interrupted hand and delayed completion');
+
+{ // Walk the two levels and their approaches on the real height tiles in both directions.
+  const frame = (x, z, a, b) => (u, v) => {
+    const r = Math.hypot(a, b), X = x + (u * a - v * b) / r, Z = z + (u * b + v * a) / r;
+    return [X, H(X, Z), Z];
+  };
+  const time = frame(-6958.4, 2484.3, .8413, .5406), lily = frame(-6877.4, 2518.8, .8432, .5376);
+  const pure = frame(-6725.5, 2637.6, .5437, -.8393), theatre = frame(-6992.4, 2500.6, 23.9, 1.9);
+  const court = frame(-6823.975, 2584.425, .8413, .5406);
+  const deck = ([x, , z]) => reg.top(x, z, 20);
+  const across = (name, ...pts) => { walk(pts, name); walk(pts.reverse(), name); };
+  across('Time Garden stairs and upper deck', time(-6, 15.7), time(86.1, 15.7));
+  assert.equal(deck(time(42.9, 15.7)), 11.6); // previously fell through a 20 cm joint
+  across('under the upper deck', time(4.7, 10.5), time(4.7, 15.7), time(75, 15.7), time(75, 20));
+  for (let u = 4; u < 77; u++) {
+    const [x, y, z] = time(u, 15.7), clearance = reg.ceil(x, z, y + .5, 20) - y;
+    assert.ok(clearance > 2.6 && clearance < 3.5);
+  }
+  across('garden lane', time(1.5, 8.55), time(83.5, 8.55));
+  across('filter walk', lily(-3.4, 28.2), lily(47.4, 28.2));
+  across('filter crosswalk', lily(22.3, 14.6), lily(22.3, 42.5));
+  across('open junction', lily(22.3, 14.6), lily(22.3, 28.2), lily(46.9, 28.2));
+  across('water walk', lily(0, 14.8), lily(44, 14.8));
+  across('purification walk', pure(-4.1, 9.7), pure(45.7, 9.7));
+  assert.ok(deck(lily(22.3, 28.2)) > 8.5 && deck(pure(36, 9.7)) > deck(pure(1, 9.7)) + .5);
+  across('footbridge in the tank', theatre(0, -21.9), theatre(0, 21.9));
+  assert.equal(deck(theatre(0, 0)), 11.1);
+  across('theatre west entrance', theatre(-1.25, 0), theatre(-1.25, -6.8), theatre(-11.5, -8.3));
+  across('theatre east entrance', theatre(11.6, 8.3), theatre(7.6, 6.9), theatre(4, 1.6), theatre(-1.15, 1.6));
+  assert.ok(walk([theatre(-1.25, 0), theatre(-9.6, 0)], 'audience stairs') > 9.5);
+  for (const [F, u, v, width] of [[time, 25, 15.7, 2.66], [lily, 9, 28.2, .68], [pure, 14, 9.7, .66]]) {
+    const y = deck(F(u, v));
+    for (const e of [-1, 1]) {
+      const [x, , z] = F(u, v + e * (width - .045)), p = { x, z };
+      assert.ok(reg.push(p, .35, y + .5, y + .5, {}), 'both rails hold');
+    }
+  }
+  const bigParks = await import('../public/nature/big-parks.js');
+  const data = await bigParks.load({ json: async f => JSON.parse(fs.readFileSync(new URL('../public/data/' + f, import.meta.url))) });
+  const site = data.find(s => s.kind === 'columns');
+  assert.ok(Math.hypot(site.x + 6823.975, site.z - 2584.425) < .2, 'clear-water tank at the Story Hall');
+  const run = (m, s, bare, solids = [], low = false) => {
+    const out = { far: sculpt(), near: sculpt(), text() {}, path() {}, solid(x, z, r, top) { solids.push([x, z, r, top, s.kind]); } };
+    for (const _ of m.build(s, { ...env, bare, winter: bare, low }, out));
+    const parts = [out.far.done(), out.near.done()];
+    for (const g of parts) assert.ok(g.p.every(Number.isFinite));
+    for (const g of parts) {
+      if (s.kind !== 'columns' || bare) { assert.equal(g.u, undefined); continue; }
+      assert.equal(g.u.length, g.n * 2);
+      for (let j = 0; j < g.n; j += 3) {
+        const u = [0, 1, 2].map(l => g.u[(j + l) * 2]);
+        assert.ok(Math.max(...u) - Math.min(...u) < 21500, 'one continuous projection per face');
+        assert.equal(g.k[j * 4 + 2], 64);
+        assert.ok(g.u[j * 2 + 1] < 62000);
+      }
+    }
+    return (parts[0].n + parts[1].n) / 3;
+  };
+  assert.ok(run(bigParks, site, true) < 6000 && run(bigParks, site, false, coll) < 6000);
+  const courtSite = L.find(s => s.t === 'court');
+  assert.ok(run(bigParks, site, false, [], true) + run(N, courtSite, false) < 5000, 'low pool holds the whole court');
+  assert.equal(coll.filter(c => c[4] === 'columns').length, 24);
+  across('ivy court', court(-20, -7.15), court(15, -7.15), court(15, 17));
+  across('between ivy columns', court(-13.25, -7.15), court(-13.25, 17));
+  assert.ok(walk([court(-20, -11.65), court(18.6, -11.65)], 'ramp beside court') > 10.8);
+  for (const [x, z, yaw] of N.WHEELS) {
+    const at = d => { const a = x + Math.sin(yaw) * d, b = z + Math.cos(yaw) * d; return [a, H(a, b), b]; };
+    walk([at(1.5), at(.8)], 'reach the wheel');
+  }
+  for (const s of L.filter(s => ['lily', 'planks', 'time', 'pure', 'court', 'drum', 'wheel'].includes(s.t))) {
+    assert.ok(s.r + .55 * N.FINE > 18, 'even on low, details can appear');
+    const t = run(N, s, false);
+    assert.ok(t > 0 && t < 2900, s.k + ' summer triangles ' + t);
+  }
+  console.log('[PASS] Seonyudo gardens, tank rows, court ramp, wheel approaches and paths on both levels');
+}
+
+// The retired clear water reservoir is open to the sky. Its rows of
+// planted columns replace exactly one generic building in either LOD.
+{
+  const { mk } = await import('../public/structs/road-structs.js');
+  const { WORKER_TABLES } = await import('../src/worker-tables.js');
+  const { decodeChunk } = await import('../src/chunk-decode.js');
+  const { readWoods } = await import('../public/nature/park-woods.js');
+  const bytes = file => new Uint8Array(fs.readFileSync(new URL('../public/' + file, import.meta.url))).buffer;
+  const { buildings } = decodeChunk(bytes('chunks/c_-14_5.bin'));
+  const save = globalThis.self;
+  try {
+    globalThis.self = { postMessage() {} };
+    const road = mk({ tables: WORKER_TABLES, structs: bytes('data/road-structures.bin') });
+    for (const coll of [[], false]) {
+      const skipped = buildings.filter(b => road.pr('-14,5', b.pts, null, null, coll, b));
+      assert.equal(skipped.length, 1);
+      const [b] = skipped;
+      assert.ok(Math.abs(b.pts[0] + 6798.9) < .02 && Math.abs(b.pts[1] - 2581.7) < .02);
+      assert.ok(!road.pr('-13,5', b.pts, null, null, coll, b));
+    }
+  } finally {
+    if (save === undefined) delete globalThis.self;
+    else globalThis.self = save;
+  }
+  const { inflateSync } = await import('node:zlib');
+  const woods = readWoods(new Uint8Array(inflateSync(bytes('data/nature/park-woods.bin'))).buffer);
+  for (const [i, j, k] of [[-28, 10, 39], [-28, 10, 72], [-27, 10, 486]]) {
+    assert.equal(woods.get(i + ',' + j)[k >> 3] & 1 << (k & 7), 0, 'tree inside a water garden path');
+  }
+}

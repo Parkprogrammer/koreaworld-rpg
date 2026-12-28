@@ -919,7 +919,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       if (Mabs(cx - 4311.84) < 1 && Mabs(cz - 7570.58) < 1 ||
           Mabs(cx - 4393.5) < 1 && Mabs(cz - 7516.8) < 1) continue;
       // 에그옐로우 전용 옥상 프레임과 간판을 가리는 임의 광고판을 만들지 않는다.
-      if (seen.has(bk) || blk(cx, cz) || Mabs(cx + 2282) < 1 && Mabs(cz - 9493) < 1) continue;
+      if (seen.has(bk) || blk(cx, cz) || Mabs(cx + 2282) < 1 && Mabs(cz - 9493) < 1 ||
+          Mabs(cx - 653.47) < 1 && Mabs(cz + 453.7) < 1) continue; // Seoul YMCA has its own letters (props-ext/jongno-street.js)
       seen.add(bk);
 
       const gy = heightAt(cx, cz);
@@ -1127,10 +1128,12 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
 
   return {
     readyPromise,
+    below(P) { if (!disposed) scene.userData?.nearby?.below(P); },
     get busy() { return !!catalogRequest + loading.size + pending.size + (ready && lastC < 0 && !isLowSpec?.()) + !!gen + !!twN.busy; }, // 타일과 배치, 표지판 작업까지 대기
     update(dt, p, tod) {
       if (disposed || !p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return;
       const sdt = Number.isFinite(dt) && dt > 0 ? Mmin(dt, .25) : 0;
+      scene.userData?.nearby?.step(sdt, p);
       stallLights(sdt, p);
       updateTiles(p);
       if (!ready) {

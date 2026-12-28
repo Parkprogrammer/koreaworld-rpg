@@ -55,11 +55,22 @@ export const destinations=(tt,code)=>
 // some, tomorrow's first flights after the last one tonight. Terminals of
 // one field take alternate flights.
 export function hourBlock(tt,code,sec) {
-  const hour=Math.floor((sec+KST)/HOUR)*HOUR-KST;
-  const [first]=nextDepartures(tt,code,hour,1);
-  if(!first)return [];
-  const start=Math.floor((first.at+KST)/HOUR)*HOUR-KST;
-  return nextDepartures(tt,code,start,60).filter(f=>f.at<start+HOUR);
+  // The daily lists are sorted. Read one hour directly rather than
+  // constructing 60 departures (up to eight days at small fields).
+  const first=Math.floor((sec+KST)/DAY);
+  const from=Math.floor((sec+KST-first*DAY)/HOUR)*60;
+  const out=[];
+  for(let day=first;day<first+8;day++) {
+    let until;
+    for(const f of dayList(tt,code,day)) {
+      if(day===first && f.min<from)continue;
+      until??=Math.floor(f.min/60)*60+60;
+      if(f.min>=until)break;
+      out.push({...f,at:day*DAY+f.min*60-KST});
+    }
+    if(out.length)break;
+  }
+  return out;
 }
 
 export function gateFlight(tt,code,start,period,terminal=0,terminals=1) {
@@ -67,6 +78,31 @@ export function gateFlight(tt,code,start,period,terminal=0,terminals=1) {
   if(!block.length)return null;
   const cycle=Math.floor(((start+KST)%HOUR+HOUR)%HOUR/period);
   return block[(cycle*terminals+terminal)%block.length];
+}
+
+// Departures abroad (data/airports/international-flights.json): the same shape, but `days` names real weekdays, 1 for Monday to 64 for Sunday.
+export function decodeAbroad(table) {
+  const codes=Object.keys(table.cities), place=codes.map(c=>({code:c,name:table.cities[c][0],en:table.cities[c][1],abroad:true})), by=new Map();
+  for(const [key,a] of Object.entries(table.dep)) {
+    const lists=Array.from({length:7},()=>[]);
+    for(let i=0;i<a.length;i+=4)for(let d=0;d<7;d++)
+      if(a[i+3]>>d&1)lists[d].push({min:a[i],dest:place[a[i+1]],no:a[i+2]});
+    by.set(key,lists);
+  }
+  return by;
+}
+// The flights a big terminal boards in one clock hour: those of that hour, and the ones after it when there are fewer than twelve.
+export function hourAbroad(by,key,sec,least=12) {
+  const lists=by.get(key), out=[], hour=Math.floor((sec+KST)/HOUR), first=Math.floor(hour/24);
+  if(!lists)return out;
+  for(let day=first;day<first+8 && out.length<least;day++) {
+    const from=day===first?hour%24*60:0;
+    for(const f of lists[((day+3)%7+7)%7]) {
+      if(f.min<from || out.length>=least && (day>first || f.min>=from+60))continue;
+      out.push(f);
+    }
+  }
+  return out;
 }
 
 export const clockText=min=>

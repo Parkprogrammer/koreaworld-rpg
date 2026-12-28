@@ -39,10 +39,13 @@ The files are in `data/palaces/bukchon/`. They hold estimates, made from outline
 | `floor` | metres | Raises the floor, for a stone platform |
 | `storeys` | `2` | A second storey over the first, for houses the map gives 7.8 m or more |
 | `hw`, `pitch`, `eave` | metres, factor, metres | Wall height, roof slope, eaves beyond the outline |
+| `full` | `true` | Real depth near the camera for a public building: posts, beams, door frames, lattice, round rafters, cover tiles, gable timbers. About 4,000 triangles for each 10 x 6 m wing, so keep it to a few buildings and check the 20,000 limit of a PR |
+| `lanes` | `map` | Gives way to the lanes of the map in an area file that has `lanes` of its own (`ikseon.json`) |
 | `kind` | `hall` | A government hall from `shapes-west.mjs` instead of a home, with `size` `big` (7 x 5 bays) or `small` (5 x 3). `front` picks the long side with the doors. Other options do not apply |
 
 `walls`: `[{ "line": [[lat, lon], ...], "h": 1.9, "base": "sago", "top": "plaster" }]`, tiled walls that climb with the ground.
 `unseen`: `{ "under": 6, "fine": 15 }`, metres from the nearest lane beyond which the undersides of eaves, and all fine parts, are left out to save memory.
+`relief`: `true` gives every house of the area light real depth near the camera: posts, rails, door and window frames, the stone foot and every second rafter, only within `unseen.under` of a lane. In narrow alleys set `reach` too (24 m in `ikseon.json`: up to 18,600 more triangles in view, 1.5 MB more file) and count the 20,000 limit of a PR. A house can set `relief` itself (`false` keeps it flat); `full` houses keep their own depth.
 `openBack`: metres from the edge of the nearest lane beyond which yards have no wall. Saves a quarter of the walls in a new village.
 `gates`: `[{ "at": [lat, lon], "heading": 180, "kind": "pyeong", "w": 1.8 }]`. `heading` is the way the gate looks, 180 is south.
 

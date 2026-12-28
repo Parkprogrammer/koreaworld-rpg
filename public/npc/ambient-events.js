@@ -4,7 +4,8 @@
 // the answer is kept in typed arrays. While nothing has happened one flag is read per frame.
 // No THREE and no DOM (tests/ambient-events.mjs). All distances, shares and times are estimates.
 import { street, respond, away } from './street-events.js';
-import { answer, meant } from './greet-back.js';
+import { answer, meant, LINES } from './greet-back.js';
+import { pauseAt, stands, SECONDS, LATE } from './memorial-minute.js';
 const { abs, min, max, hypot, atan2, sin, cos } = Math;
 
 export const ACT = { NONE: 0, FLEE: 1, DUCK: 2, WATCH: 3, FILM: 4, CALL: 5, GLANCE: 6, WAVE: 7 };
@@ -13,20 +14,22 @@ const { NONE, FLEE, DUCK, WATCH, FILM, CALL, GLANCE, WAVE } = ACT, CODE = { flee
 export const GAIT = { RUN: 2, WAVE: -3, FILM: -4, CALL: -5, DUCK: -6, LIE: -7 };
 export const MOST = 25;      // onlookers of the far crowd at once
 const STALE = 5;             // seconds after which somebody who comes along is no longer startled by it
+const ASKED = 0xffffffff;     // heard the siren, not standing yet
 const SPREAD = .018;           // seconds per metre on top of respond(): further off people also need to see others run
 const STAY = 10;             // seconds a closed circle keeps its full size
 
 export function createCrowdEvents(S) {
   const { N, ch, s, sg, d, st, lat, latT, x, y, z, yaw, v, tm, hold, tried, gait, ph, seed, mate, g3, nx, hl, dr, rr, fdir, hd, planD, rest, at, P, latMax, latOf, clampLat, STATES: { WALK, WAIT, CROSS, STOP }, rand, stats } = S;
-  const act = new Uint8Array(N), go = new Uint8Array(N), eid = new Uint32Array(N), seen2 = new Uint8Array(N), heard = new Uint32Array(N), ev = new Array(N).fill(null);
+  const act = new Uint8Array(N), go = new Uint8Array(N), eid = new Uint32Array(N), seen2 = new Uint8Array(N), heard = new Uint32Array(N), paused = new Uint32Array(N), hushed = new Uint32Array(N), ev = new Array(N).fill(null);
   const F = () => new Float32Array(N), wait = F(), dur = F(), ring = F(), pace = F(), cool = F(), tA = F();
   const zones = [], born = new Map(), A = { x: 0, z: 0 };
+  const met = new Map(); // seed -> how often the player has greeted them, and when
   let greets = 0, ages = null, on = false, busy = 0, lookers = 0, lastId = 0, clk = 0, n = 0, list = [];
 
   const looks = a => a >= WATCH && a <= CALL;
   const leadOf = i => { const m = mate[i]; return m >= 0 && m < i && mate[m] === i ? m : g3[i] >= 0 && ch[g3[i]] ? g3[i] : i; };
   function set(i, a) { if (looks(act[i])) lookers--; if (looks(a)) lookers++; if (!act[i] && a) busy++; else if (act[i] && !a) busy--; act[i] = a; go[i] = 0; }
-  function reset(i) { if (act[i]) set(i, NONE); eid[i] = seen2[i] = heard[i] = 0; ev[i] = null; cool[i] = 0; }
+  function reset(i) { if (act[i]) set(i, NONE); eid[i] = seen2[i] = heard[i] = paused[i] = hushed[i] = 0; ev[i] = null; cool[i] = 0; }
   const reach = e => e.K.r * (.5 + .5 * e.power), age = e => clk - (born.get(e.id)?.t ?? clk), alive = e => list.includes(e);
 
   // the circle people keep out of: a blast for a good while, a fire while it burns
@@ -69,14 +72,15 @@ export function createCrowdEvents(S) {
     }
     if (q > reach(e) || abs(e.y - y[i]) > 12 || dr[i] || fdir[i] < 0) return;
     const L = leadOf(i); if (L !== i && ch[L] === ch[i]) return copy(i, L, e, E);
-    eid[i] = e.id; ev[i] = e; seen2[i] = 0;
+    if (api.join?.(i, e, q)) { eid[i] = e.id; return; } // steps in between two who fight (ambient-fight.js)
+    eid[i] = e.id; if (!phones(i)) ev[i] = e; seen2[i] = 0;
     // whoever walks with a child acts as the grown-up
     const paired = mate[i] >= 0, own = E.age?.(i) ?? 35, r = respond(e, seed[i], q, paired ? max(own, 25) : own, null); if (!r) return;
     let a = CODE[r.act]; const late = age(e) > STALE && e.kind !== 'danger';
     if (late && (a === FLEE || a === DUCK)) return; // the closed circle turns them back
     if (old === FLEE || old === DUCK) { if (a !== FLEE && a !== DUCK) return; }
     if (looks(a) && (lookers >= MOST || q > r.ring * 2.2 + 15)) a = GLANCE;
-    if (looks(a) && looks(old)) return;
+    if ((looks(a) || a === GLANCE) && looks(old)) return;
     start(i, e, a, r.delay + (a === FLEE ? q * SPREAD : 0), a === GLANCE ? max(1.6, r.dur) : r.dur, r.ring, a === FLEE || a === DUCK ? min(r.speed, slowest(own)) : r.speed);
   }
   const slowest = age => age < 13 ? 3 : age >= 70 ? 1.9 : 4.2;
@@ -190,9 +194,12 @@ export function createCrowdEvents(S) {
     const near = [], e = { id: 0, kind: 'hello', x: w.x, y: w.y, z: w.z, vx: 0, vz: 0, K: { life: 60 } }; if (most < 1) return 0;
     for (let i = 0; i < N; i++) { if (!ch[i] || act[i] || dr[i] || fdir[i] < 0) continue; const q = meant(w, x[i], y[i], z[i], yaw[i]); if (q < 90) near.push([q, i]); }
     near.sort((a, b) => a[0] - b[0]); near.length = min(near.length, most);
-    for (const [q, i] of near) {
-      const r = answer(w.what, seed[i], ++greets, { age: ages?.(i) ?? 35 }), hand = r.act === 'wave' || r.act === 'bow' && w.what !== 'bow', able = st[i] === WALK || st[i] === STOP && !hl[i];
-      if (r.act !== 'pass') start(i, e, hand && able ? WAVE : GLANCE, .3 + .5 * rand(), 2.2, 99, 0);
+    for (const [, i] of near) {
+      if (api.frighten?.(i)) continue; // the player has hurt them (dread.js)
+      const m = met.get(seed[i]), times = m && clk - m.at < 60 ? m.n + 1 : 0; if (met.size > 60) met.delete(met.keys().next().value); met.set(seed[i], { n: times, at: clk });
+      const r = answer(w.what, seed[i], ++greets, { age: ages?.(i) ?? 35, times }), L = LINES[r.line], d = hypot(x[i] - w.x, z[i] - w.z), hand = r.act === 'wave' || r.act === 'bow' && w.what !== 'bow', able = st[i] === WALK || st[i] === STOP && !hl[i];
+      if (r.act === 'pass') continue; const after = .3 + .5 * rand(); start(i, e, hand && able ? WAVE : GLANCE, after, 2.2, 99, 0);
+      if (L && d < 8) api.say?.(i, L[(seed[i] >>> 5) % L.length], 3, after);
     }
     return near.length;
   }
@@ -201,9 +208,27 @@ export function createCrowdEvents(S) {
     const e = s.ev ||= { id: 0, kind: 'siren', get x() { return s.x; }, get z() { return s.z; }, y: 0, vx: 0, vz: 0, K: { life: 60 } };
     for (let i = 0; i < N; i++) if (ch[i] && heard[i] !== s.n && (x[i] - s.x) ** 2 + (z[i] - s.z) ** 2 < 900) { heard[i] = s.n; if (!act[i] && rand() < .65) start(i, e, GLANCE, .2 * rand(), 1.6 + 2.2 * rand(), 0, 0); }
   }
+  // the minute of silence on Memorial Day (memorial-minute.js): number k, t seconds old. Those who walk together stop together, nobody on a crossing.
+  // Whoever comes along once it is under way walks on: others keep taking the place of those who leave, and in the end everybody would stand
+  function minute(k, t) {
+    for (let i = 0; i < N; i++) {
+      if (!ch[i]) continue;
+      if (t >= SECONDS) { if (hushed[i] === k && st[i] === STOP && !dr[i]) tm[i] = min(tm[i], stands(seed[leadOf(i)], t)); continue; }
+      if (paused[i] === k) continue;
+      if (paused[i] !== ASKED) { paused[i] = t > LATE ? k : ASKED; if (t > LATE) continue; }
+      if (st[i] !== WALK || act[i] || dr[i] || fdir[i] < 0) continue;
+      const L = leadOf(i), p = pauseAt(seed[L]); if (p == null) { paused[i] = k; continue; }
+      if (t < p || L !== i && ch[L] && paused[L] !== k) continue;
+      paused[i] = hushed[i] = k; st[i] = STOP; tm[i] = stands(seed[L], t); gait[i] = 0; v[i] = 0; latT[i] = lat[i]; hold[i] = tried[i] = 0;
+    }
+  }
   // the player has hit them (ambient-fight.js): they run from e, whatever they were doing
   function scare(i, e, len, sp) { eid[i] = max(eid[i], e.id); start(i, e, FLEE, 0, len, e.K.run + 26, sp); }
+  // they ring 119 or 112 about something at p (ambient-callers.js): they stand and stay on the telephone until hangUp()
+  function phone(i, p) { const e = { id: 0, kind: 'call', x: p.x, y: p.y ?? 0, z: p.z, vx: 0, vz: 0, K: { life: 60 } }; start(i, e, CALL, .3, 60, 999, 0); return e; }
+  const phones = i => act[i] === CALL && ev[i]?.kind === 'call', hangUp = i => { if (st[i] === STOP) tm[i] = min(tm[i], 1.5 + rand()); else set(i, NONE); };
   // from the outer ring, running already
   function adopt(i, e, len, sp) { eid[i] = e.id; start(i, e, FLEE, 0, len, e.K.run + 16, sp); go[i] = 1; tA[i] = .5; }
-  return { act, ev, frame, tick, reset, turned, gazes, want, flees, way, corner, closed, into, adopt, scare, greet, siren, age, get on() { return on; }, get busy() { return busy; }, get lookers() { return lookers; }, get list() { return list; } };
+  const api = { join: null, say: null, frighten: null, phone, phones, hangUp, follows: i => leadOf(i) !== i, act, ev, frame, tick, reset, turned, gazes, want, flees, way, corner, closed, into, adopt, scare, greet, siren, minute, age, get on() { return on; }, get busy() { return busy; }, get lookers() { return lookers; }, get list() { return list; } };
+  return api;
 }

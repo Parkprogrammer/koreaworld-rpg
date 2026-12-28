@@ -1,6 +1,8 @@
 import {seatPlan} from './seats.js';
 import {serviceClock} from '../metro/metro-clock.js';
 import {airports,point,local} from './layout.js';
+import {hubOf,flight as hubFlight,atGate,upcoming,freeGate} from './hub-flights.js';
+import {taxiVia} from './hubs.js';
 
 // The 120 s gate cycle is a game compression. Once runtime.js has fetched the
 // real domestic timetable, each cycle boards a real flight (timetable.js).
@@ -16,7 +18,18 @@ export const clock=serviceClock();
 export const period=120, opens=6, closes=62, departure=102;
 let real;
 export const followTimetable=pick=>{real=pick;};
+export const timetable=()=>real;
+// A gate of a big terminal has its own flights. Asked for the whole terminal, answer with
+// the next flight that stays in the country: the pilot job flies those.
+function hubSchedule(field,t,ms) {
+  if(t.hub)return atGate(hubOf(field,t.hub),t,ms/1000,real);
+  const h=hubOf(field,t);
+  return h && (upcoming(h,ms/1000,real,60,190).find(r=>!r.dest.abroad)||upcoming(h,ms/1000,real,1)[0]);
+}
+const place=(field,t)=>field.terminals.indexOf(t.hub||t);
 export function schedule(field,t,ms) {
+  const big=hubSchedule(field,t,ms);
+  if(big)return big;
   const i=airports.indexOf(field), terminal=field.terminals.indexOf(t);
   const offset=(i*13+terminal*60)%period;
   const slot=Math.floor((ms/1000-offset)/period);
@@ -34,6 +47,7 @@ export function schedule(field,t,ms) {
 // Row i of the departure board under the gate's own flight: the real
 // departures that follow it, or the next game cycles of the fallback.
 export function boardRow(field,t,run,i) {
+  if(run.hub){const h=hubOf(field,t.hub||t);return hubFlight(h,run.slot+i,run.at,real);}
   const next=run.real && real(field.code,run.slot,run.start,period,field.terminals.indexOf(t),field.terminals.length)?.after[i-1];
   return next ? {time:next.time,number:'KO'+next.no,dest:airports.find(a=>a.code===next.to)}
     : schedule(field,t,(run.start+i*period)*1000);
@@ -51,13 +65,17 @@ function taxiway(t) {
   const push=point(t,t.door-10,-128),ramp=point(t,0,-t.ramp);
   const attach=point(link,clamp(local(link,...ramp)[0]/link.length)*link.length);
   const pts=[push];
+  if(t.hub) {
+    const {plan}=hubOf(null,t.hub), start=local(t.hub,...point(link,0));
+    for(const p of taxiVia(plan,local(t.hub,...push),p=>length(p,start)))pts.push(point(t.hub,...p));
+  }
   const via=local(t,...attach)[0];
   // Skip the apron centre only if it lies behind the aircraft on the
   // same connector, or within a few metres of the pushback line.
   const along=local(t,...attach)[1]+t.ramp;
   const hairpin=(t.door-10)*via>0 && Math.abs(via)>Math.abs(along);
-  if(!t.remote && (t.shell || Math.abs(t.door-10)>20 && !hairpin))pts.push(ramp);
-  for(const p of [attach,point(link,0),point(r,90),point(r,155)])
+  if(!t.hub && !t.remote && (t.shell || Math.abs(t.door-10)>20 && !hairpin))pts.push(ramp);
+  for(const p of [...(t.hub?[]:[attach]),point(link,0),point(r,90),point(r,155)])
     if(length(pts.at(-1),p)>1)pts.push(p);
 
   // Accelerate at a constant rate on straights, braking before a bend
@@ -128,20 +146,72 @@ function ground(field,t) {
   return {pose,end,taxi};
 }
 
-export function itinerary(field,t,dest) {
-  const target=dest.terminals[dest.code==='PUS'?1:0];
+// Ground rotation ends at 80 + 4 * 13 metres per game second. Match
+// that horizontal speed at both ends of an ordinary cruise.
+const cruiseEntrySpeed = 132;
+function bend(ax, az, dx, dz) {
+  const against = -(ax * dx + az * dz);
+  if (against <= .6) return 0;
+  // Make room on the side the runway already points toward. f^3(1-f)^18
+  // peaks at 1/7 with at most 2.4 km of lateral room per turn,
+  // leaving both position and tangent at the runway intact.
+  return Math.sign(ax * dz - az * dx || 1) * (against - .6) / .4 * 2400 / ((1 / 7) ** 3 * (6 / 7) ** 18);
+}
+
+function cruisePath(a, b, span, seconds, loop) {
+  const dx = b.x - a.x, dz = b.z - a.z, ex = span ? dx / span : 0, ez = span ? dz / span : 0;
+  const ax = Math.sin(a.yaw), az = Math.cos(a.yaw), bx = Math.sin(b.yaw), bz = Math.cos(b.yaw);
+  const lead = Math.min(12000, span * .19);
+  const start = loop ? 0 : bend(ax, az, ex, ez), end = loop ? 0 : bend(bx, bz, -ex, -ez);
+  const ux = loop ? ax * 42000 + az * 26000 : ax * lead;
+  const uz = loop ? az * 42000 - ax * 26000 : az * lead;
+  const vx = loop ? ax * 42000 - az * 26000 : bx * lead;
+  const vz = loop ? az * 42000 + ax * 26000 : bz * lead;
+  const rate = loop || !lead ? 0 : Math.min(1, cruiseEntrySpeed * seconds / (3 * lead));
+  // Evaluate the cubic and its tangent together. No point arrays or
+  // second curve evaluation for the camera heading on each frame.
+  return function pose(f) {
+    const r = 1 - f, g = f * (rate + f * (1 - rate) * (3 - 2 * f)), h = 1 - g;
+    const w = g * g * (3 - 2 * g), u = 3 * g * h * h, v = 3 * g * g * h;
+    let x = a.x + dx * w + ux * u + vx * v, z = a.z + dz * w + uz * u + vz * v;
+    const dw = 2 * g * h, du = h * (1 - 3 * g), dv = g * (2 - 3 * g);
+    let tx = dx * dw + ux * du + vx * dv, tz = dz * dw + uz * du + vz * dv;
+    if (start || end) {
+      const l = start * f * f * r ** 17, m = end * r * r * f ** 17;
+      const offset = (l - m) * f * r;
+      const turn = (l * (1 - 7 * f) + m * (1 - 7 * r)) / (rate + 6 * (1 - rate) * f * r);
+      x += ez * offset;
+      z -= ex * offset;
+      tx += ez * turn;
+      tz -= ex * turn;
+    }
+    const t = Math.min(f * 4, r * 4, 1), climb = ease(t);
+    // Continue the vertical rate of the climb (3 * 13) and its reverse
+    // at approach. Both corrections go flat at cruise altitude.
+    const rise = loop ? 0 : 39 * seconds / 4 * t * (1 - t) * (1 - t);
+    return { x, z, y: (a.y + (b.y - a.y) * ease(f)) * (1 - climb) + 3100 * climb + rise,
+      yaw: Math.atan2(tx, tz), pitch: (f < .5 ? .19 : -.06) * (1 - climb), stage: 'cruise', gear: false };
+  };
+}
+
+// The assisted pilot approach and passenger arrival use the same domestic runway.
+export const domesticTerminal=field=>field.terminals[field.code==='PUS'||field.code==='ICN'?1:0];
+
+export function itinerary(field,t,dest,run) {
+  // The map ends at the sea around Korea. A flight abroad goes out over it and comes back to its own gate.
+  const loop=!!dest.abroad;
+  if(loop)dest=field;
+  let target=loop?t:domesticTerminal(dest);
+  const big=!loop&&hubOf(dest,target);
+  if(big) {
+    const land=(run?.at||0)+60;
+    target=freeGate(big,(run?.slot||0)*7,land,land+420);
+  }
   const out=ground(field,t),back=ground(dest,target);
   const a=out.pose(out.end),b=back.pose(back.end);
   const span=Math.hypot(b.x-a.x,b.z-a.z);
-  const cruise=24+span/4200, duration=out.end+cruise+back.end;
-  const lead=Math.min(12000,span*.19);
-  const p=[a.x,a.z],q=[b.x,b.z];
-  const u=[a.x+Math.sin(a.yaw)*lead,a.z+Math.cos(a.yaw)*lead];
-  const v=[b.x+Math.sin(b.yaw)*lead,b.z+Math.cos(b.yaw)*lead];
-  function curve(f) {
-    const m=mix(u,v,f);
-    return mix(mix(mix(p,u,f),m,f),mix(m,mix(v,q,f),f),f);
-  }
+  const cruise=loop?80:24+span/4200, duration=out.end+cruise+back.end;
+  const curve=cruisePath(a,b,span,cruise,loop);
   function pose(sec) {
     if(sec<=out.end)return out.pose(sec);
     if(sec>=duration-back.end) {
@@ -156,19 +226,15 @@ export function itinerary(field,t,dest) {
       s.stage=({climb:'approach',roll:'land',taxi:'arrive',push:'dock',release:'dock'})[s.stage];
       return s;
     }
-    const f=(sec-out.end)/cruise, g=ease(f);
-    const [x,z]=curve(g), [X,Z]=curve(Math.min(1,g+.0001));
-    const h=ease(clamp(Math.min(f,1-f)*4));
-    return {x,z,y:(a.y*(1-g)+b.y*g)*(1-h)+3100*h,
-      yaw:Math.atan2(X-x,Z-z),pitch:(f<.5 ? .19 : -.06)*(1-h),stage:'cruise',gear:false};
+    return curve((sec-out.end)/cruise);
   }
   return {duration,pose,target,taxi:out.taxi};
 }
 
 // Non-overlapping room claims for the two possible terminals at each field.
 // The server releases the claim on departure, cancellation or disconnect.
-export const terminalSlot=(field,t)=>'car-'+(airports.indexOf(field)*2+field.terminals.indexOf(t));
-export const flightRoom=(field,t,run)=>'jet'+field.code.toLowerCase()+field.terminals.indexOf(t)+run.slot.toString(36);
+export const terminalSlot=(field,t)=>'car-'+(airports.indexOf(field)*2+place(field,t));
+export const flightRoom=(field,t,run)=>'jet'+field.code.toLowerCase()+place(field,t)+run.slot.toString(36);
 
 // A passenger borrows only an aircraft mesh, never the player's saved vehicle.
 // This object outlives the origin's streamed geometry.
@@ -179,7 +245,7 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking) {
   const room=flightRoom(field,t,run);
   const seats=booking??seatPlan(st,room,run,time,toast), net=seats.net;
   seats.depart(spot||{x:.4,z:17});
-  const route=itinerary(field,t,run.dest),ticket=st.tpFrom;
+  const route=itinerary(field,t,run.dest,run),ticket=st.tpFrom;
   let elapsed=0, aircraft,pose=route.pose(0),stage,angle=pose.yaw+.87;
   let captain, lost=0, exit=false;
   const end=()=>{
@@ -268,8 +334,8 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking) {
         // Keep rendering at the gate while a slow destination downloads.
         this.wait=(this.wait||0)+dt;
         if(this.wait>12) {
-          const [ex,ez]=route.target.entry;
-          end();st.pos.set(ex,run.dest.y,ez);velocity.set(0,0,0);
+          const [ex,ez]=(route.target.hub||route.target).entry;
+          end();st.pos.set(ex,(run.dest.abroad?field:run.dest).y,ez);velocity.set(0,0,0);
           toast(run.dest.code);
         }
       }

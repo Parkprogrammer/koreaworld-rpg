@@ -11,6 +11,7 @@
 // a long one with free ground before it, on the side of the nearest road. So does the main street side of a building whose other walls open onto alleys only. That these buildings have a shop on that wall is an estimate.
 // A wall that looks onto trees or grass is never named: nobody could walk up to a shop there.
 // A chunk with shops but no such building keeps an empty row, so that nothing is guessed there. Rerun after a chunk rebuild: tests/real-shops.mjs checks it.
+// Walls listed in data/shop-street-walls.json open whatever the tests say: somebody saw the shops there on a photograph.
 // Usage: node scripts/bake-real-shops.mjs [--check], then node scripts/gen-worker-tables.mjs
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -79,6 +80,9 @@ for (const model of meta) {
   if (!model.glb || !places.has(model.id)) continue;
   const { lon, lat } = places.get(model.id);
   const x = (lon - origin.lon) * origin.kx, z = (origin.lat - lat) * origin.kz;
+  // An inline exterior that retains the shop fronts owns no surrounding
+  // lots. Its streaming radius can reach across the street.
+  if (model.inline && model.keepShopFronts === true) continue;
   if (lobbies.covers(model, x, z)) continue;
   const r = Math.min(model.r || 20, 60);
   landmarks.add([x, z, x, z], r, [x, z, r]);
@@ -136,6 +140,7 @@ const alleyWalls = p => {
   return out;
 };
 
+const PHOTO = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/shop-street-walls.json'), 'utf8')).walls;
 const table = {};
 let yards = 0, corners = 0;
 const found = {}, total = {};
@@ -176,7 +181,8 @@ for (const [key, c] of Object.entries(chunks)) {
   let last = -1;
   const built = (x, z) => lots.at(x, z).some(pts => inside(x, z, pts));
   buildings.forEach((b, i) => {
-    const { k } = b;
+    const { k } = b, photo = PHOTO[`${key}/${i}`];
+    if (photo) { row.push(i - last, ...photo.map(w => ~w)); last = i; return; }
     if (!KINDS[k]) return;
     total[k] = (total[k] || 0) + 1;
     const alley = [2, 3, 6].includes(k) ? alleyWalls(b.pts) : [];

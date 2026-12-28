@@ -22,7 +22,7 @@ export function disposeObject3D(root) {
 // 다시 읽거나 needsUpdate 하지 않는 메시에만 쓴다(경계 구는 미리 계산되어 있어야 함).
 // The old arrays are emptied at once (spent.js), so nobody else may hold them.
 // Only for shapes that are made again after a lost graphics context (chunk signs). Others: public/lib/geometry-rest.js.
-export const dropCpu = (g, ix) => { if (!g?.attributes) return g; for (const a of [...Object.values(g.attributes), ...(ix && g.index ? [g.index] : [])]) a.onUpload(function () { const old = this.array; this.array = new old.constructor(0); spent(old); }); return g; };
+export const dropCpu = (g, ix) => { if (!g?.attributes) return g; for (const a of [...Object.values(g.attributes), ...(ix && g.index ? [g.index] : [])]) (a.data || a).onUpload(function () { const old = this.array; this.array = new old.constructor(0); spent(old); }); return g; };
 
 // 늦게 불러오는 GLB는 화면에 넣기 전에 병렬 컴파일(KHR_parallel_shader_compile)로 셰이더를 미리 만들어 첫 프레임 끊김을 없앤다
 // 그림자가 아직 꺼져 있고 곧 켜질 수 있으면(폰) 켬,끔 두 변형을 모두 만든다. Shadows that are already on go off only with a switch to Low,
@@ -30,6 +30,10 @@ export const dropCpu = (g, ix) => { if (!g?.attributes) return g; for (const a o
 export let warmObj = () => Promise.resolve();
 // 밤에만 보이는 메시(빛 웅덩이 등)도 낮에 미리 컴파일한다. 컴파일은 걸기만 하고 기다리지 않는다.
 const _wq = [];
+// How long a thing stays out of the picture while its shader is still being built. Asking an unfinished program for its uniforms
+// stops the whole page until it is done: 13 s on the first visit to a street (Windows, ANGLE on D3D11, where one facade shader
+// alone took 75 s). The end is only for a driver that never reports a shader as finished.
+const BUILDING = 120000;
 // 생성 직후(부팅 중)에는 렌더러 설정이 아직 달라 다른 셰이더 키로 컴파일되므로, 게임 프레임이 90번 돈 뒤 모아서 예열한다.
 let _wf = 0;
 // The wait starts with the first object of a batch: restarting it on every call let a caller that adds often (car wheels) hold the whole queue back for good.
@@ -106,7 +110,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
     gates.add(open); gated.add(o);
     const poll = () => {
       if (!live) return;
-      if (performance.now() - t0 > 4000) return open();
+      if (performance.now() - t0 > BUILDING) return open();
       for (const m of ms) {
         const p = props.get(m).currentProgram;
         if (p && !checked.has(p) && !p.isReady()) { tid = setTimeout(poll, 10); return; }
@@ -128,12 +132,9 @@ export function createZeroHitch({ renderer, scene, camera }) {
   // 본 화면(main.js 루프)에서 컴파일이 덜 끝난 셰이더를 쓰는 물체는 그 프레임만 건너뛴다. three는 첫 사용 때 링크가 끝날 때까지
   // 메인 스레드를 세우는데, 처음 온 사람은 첫 입장에서 이 대기가 합쳐 8초쯤이었다(M5 맥에서 잼).
   // 한 번만 그려 남기는 그림(아바타 사진, 하늘 반사, 임무 사진)은 frameOn이 꺼져 있어 예전처럼 끝까지 기다린다.
-  // 4초가 지나도 안 끝난 셰이더와 예상 밖 오류는 원래 방식으로 돌아간다. ?hz=0 이면 쓰지 않는다.
+  // 2분(BUILDING)이 지나도 안 끝난 셰이더와 예상 밖 오류는 원래 방식으로 돌아간다. ?hz=0 이면 쓰지 않는다.
   const gl = renderer?.getContext?.(), SKIP = { skip: 1 }, rbd0 = renderer?.renderBufferDirect;
   let skipOk = asyncOk && !!rbd0 && !(typeof location !== 'undefined' && /[?&]hz=0/.test(location.search)), frameOn = false, catching = false, patient = false, skips = 0, lastSkips = 0, frameN = 0, hooked = null;
-  // 마지막으로 어떤 셰이더든 끝난 때부터 잰다: 처음 온 기기는 백 개가 넘는 셰이더를 차례로 만드느라 4초를 넘기는데, 그때 한꺼번에 기다리면
-  // 한 프레임이 몇 초씩 멈췄다. 하나씩 끝나고 있는 동안은 계속 기다리고(최대 30초), 4초 동안 아무것도 안 끝나면 원래 방식으로 돌아간다.
-  let readyAt = 0;
   // 준비가 끝난 셰이더도 처음 쓸 때 유니폼 목록을 GPU 프로세스에 물어보느라 메인 스레드가 선다. 새 거리에서 수십 개가 한 프레임에 몰리지 않게
   // 한 프레임에 FIRST ms까지만 처음 쓰고 나머지는 다음 프레임에 그린다. 로딩 화면 뒤에서는 제한하지 않는다.
   // 유니폼을 묻는 호출은 GPU 프로세스에 밀린 일이 끝날 때까지 돌아오지 않는다(M5 맥에서 호출 하나가 80 ~ 190 ms). 그래서 앞서 낸 화면이 다
@@ -163,10 +164,11 @@ export function createZeroHitch({ renderer, scene, camera }) {
   const hold = p => {
     const gu = p?.getUniforms, t0 = performance.now(), born = frameN;
     if (!gu) return;
-    // Querying a just-linked program can drain an entire frame of traffic and shadows.
     // Only defer first appearances inside the existing skip guard. Keep seen objects,
     // loading screens, one-off renders and renderers without fences on their normal path.
-    const freshDraw = catching && !covered && born > 0 && gl?.fenceSync && p.program && p.isReady && (capturing || behind);
+    // A clear fence only covers the previous submission. A program linked by
+    // this draw can still stall uniform discovery until the current work ends.
+    const freshDraw = catching && !covered && born > 0 && gl?.fenceSync && p.program && p.isReady;
     if (skipOk && !catching && p.program && p.isReady && born > 0 && !covered) pending.add(p);
     p.getUniforms = () => {
       if (skipOk && catching) { // 바로 아래 rbd가 받을 때만 던진다
@@ -177,8 +179,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
           needed.add(p); throw SKIP;
         }
         const t = performance.now(), ok = !p.isReady || p.isReady();
-        if (ok) readyAt = t;
-        if (!ok && (patient || t - Math.max(t0, readyAt) < 4000 && t - t0 < 30000) || ok && !covered && (firstMs >= FIRST || firstN >= FEW || behind)) {
+        if (!ok && (patient || t - t0 < BUILDING) || ok && !covered && (firstMs >= FIRST || firstN >= FEW || behind)) {
           if (p.program) needed.add(p);
           throw SKIP;
         }
@@ -438,15 +439,28 @@ export function createZeroHitch({ renderer, scene, camera }) {
     return labels.update(cam, cap, fly);
   }
 
-  function cullChunkDetails(loadedMap, cam = camera, maxD = 520, fast = false) {
+  function cullChunkDetails(loadedMap, cam = camera, maxD = 520, fast = false, px, pz) {
     if (!loadedMap || !cam) return;
     const md = Number.isFinite(maxD) && maxD > 0 ? maxD : 520;
     const { x: cx, z: cz } = cam.position, m2 = md * md, hs = CHUNK_SIZE * .5;
+    // The camera orbits the player. Crossing the 180 m edge with the
+    // camera alone must not switch a whole tile of casters on or off.
+    px ??= cx; pz ??= cz;
     for (const e of loadedMap.values()) {
-      const dx = e.tx * CHUNK_SIZE + hs - cx, dz = e.tz * CHUNK_SIZE + hs - cz;
-      if (e.signMesh) e.signMesh.visible = dx * dx + dz * dz <= m2;
+      const x = e.tx * CHUNK_SIZE + hs, z = e.tz * CHUNK_SIZE + hs;
+      if (e.signMesh) {
+        const dx = x - cx, dz = z - cz;
+        e.signMesh.visible = dx * dx + dz * dz <= m2;
+      }
       const det = e.group?.userData.det;
-      if (det) det.visible = !fast && Math.hypot(Math.max(0, Math.abs(dx) - hs), Math.max(0, Math.abs(dz) - hs)) <= 180;
+      if (det) {
+        const dx = Math.max(0, Math.abs(x - px) - hs), dz = Math.max(0, Math.abs(z - pz) - hs);
+        const shown = !fast && dx * dx + dz * dz <= 180 * 180;
+        if (shown !== det.visible) {
+          det.visible = shown;
+          det.userData?.shellShade?.();
+        }
+      }
     }
   }
 

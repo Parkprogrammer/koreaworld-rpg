@@ -1,4 +1,4 @@
-// 야시장: 부산 부평깡통(매일), 전주 남부시장(금,토), KST 요일과 추정 시각, 큰길이 아닌 골목에 불 켠 노점(InstancedMesh 4개),
+// 야시장: 부산 부평깡통(매일), 전주 남부시장(금,토), KST 요일과 추정 시각, 큰길이 아닌 골목에 불 켠 노점(거리 노점과 같은 틀),
 // 실제 청크(오프라인 빌드)로 고른 길과 노점 좌표, 알림 한 번, dispose, 실제 window.__game 모양(게터)과 0.5 s 폴, 영어 화면
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ const nm = createNightMarkets(toXZ), mc = createMarketCore(MARKET_DATA, toXZ);
 const at = (y, mo, d, h) => Date.UTC(y, mo - 1, d, 0) + (h - 9) * 36e5;
 
 // 1. 데이터와 요일 규칙
-assert.equal(NIGHT_MARKETS.length, 2);
+assert.equal(NIGHT_MARKETS.length, 3);
 for (const m of nm.markets) assert.ok(CITY_DATA.cities.some(c => c.id === m.city), m.city);
 const bp = nm.markets.find(m => m.id === 'busan-bupyeong'), jn = nm.markets.find(m => m.id === 'jeonju-nambu');
 assert.equal(bp.dows, null, 'Busan: every day'); assert.deepEqual(jn.dows, [5, 6], 'Jeonju: Friday and Saturday');
@@ -31,6 +31,12 @@ assert.ok(nm.open(jn, Date.UTC(2026, 11, 11, 8, 30)), 'KST: 17:30 Friday is 08:3
 assert.equal(nm.when(bp), '매일 19:30~23:30'); assert.equal(nm.when(jn), '금,토요일 17:00~23:00');
 assert.equal(nm.nearOpen(jn.x + TOAST_R - 10, jn.z, at(2026, 12, 11, 18)), jn);
 assert.equal(nm.nearOpen(jn.x + TOAST_R + 10, jn.z, at(2026, 12, 11, 18)), null);
+
+// 대구 서문: 금, 토는 23:30까지, 일요일은 22:30까지, 1월부터 3월 하순까지 쉼 (2026-03-27 금)
+const sm = nm.markets.find(m => m.id === 'daegu-seomun');
+assert.ok(nm.open(sm, at(2026, 3, 27, 19)) && !nm.open(sm, at(2026, 3, 22, 20)), 'opens on 27 March');
+assert.ok(nm.open(sm, at(2026, 12, 12, 23.4)) && nm.open(sm, at(2026, 12, 13, 22.4)) && !nm.open(sm, at(2026, 12, 13, 22.6)), 'an hour less on Sunday');
+assert.ok(!nm.open(sm, at(2027, 1, 2, 20)) && !nm.open(sm, at(2026, 12, 10, 20)), 'closed in January and on Thursdays'); assert.equal(nm.when(sm), '금,토,일요일 19:00~23:30, 일 22:30까지');
 
 // 2. 길 고르기: 큰길(c 2) 말고 골목, 짧은 마디 제외, 가운데 당김
 const art = { c: 2, w: 17, ax: -50, az: 3, bx: 50, bz: 3 }, alley = { c: 4, w: 3.4, ax: 0, az: 40, bx: 30, bz: 40 };
@@ -60,7 +66,7 @@ try {
     real[m.id] = segs;
   }
 } finally { globalThis.fetch = origFetch; }
-const expect = { 'busan-bupyeong': [3, 35.101396, 129.026185], 'jeonju-nambu': [4, 35.811881, 127.146501] };
+const expect = { 'busan-bupyeong': [3, 35.101396, 129.026185], 'jeonju-nambu': [4, 35.811881, 127.146501], 'daegu-seomun': [3, 35.869246, 128.581264] };
 for (const m of nm.markets) {
   const p = nm.pickRoad(real[m.id], m.x, m.z), [la, lo] = toLL(p.x, p.z), [c, ela, elo] = expect[m.id];
   assert.equal(p.c, c, m.id); assert.ok(p.d < 80, m.id + ' near the spot');
@@ -81,6 +87,7 @@ const G = { st: { mode: 'walk', onGround: true, camYaw: 0, pos: { x: 0, z: 0 } }
   streamer: { roadSegsAround: () => segsNow, nearestRoad: () => null } };
 Object.defineProperty(G, 'traffic', { get: () => ({ riding: null }) });
 Object.defineProperty(G, 'weather', { get: () => ({}) });
+const { FOODS } = await import('../public/props-ext/stall-models.js');
 const { createCityDiscovery } = await import('../public/journey/city-discovery.js');
 const cd = createCityDiscovery({ toast: m => toasts.push(m), toXZ, G });
 const fri = at(2026, 12, 11, 19), thu = at(2026, 12, 10, 19);
@@ -90,13 +97,11 @@ assert.deepEqual(toasts.filter(t => t.startsWith('🏮')), ['🏮 남부시장 �
 assert.equal(cd.nightStalls, null, 'no stalls beyond 700 m');
 cd.checkNight(jn.x + PROP_R - 50, jn.z, fri); cd.checkNight(jn.x, jn.z, fri);
 assert.equal(toasts.filter(t => t.startsWith('🏮')).length, 1, 'toast once a night');
-const g = scene.getObjectByName('journey-night-market');
-assert.ok(g && cd.nightStalls.m.id === jn.id);
-assert.deepEqual(g.children.map(o => o.count), [5, 5, 10, 5], '4 instanced meshes on a lane: roofs, tables, poles, lamps');
-assert.ok(g.children[3].material.emissiveIntensity > 1, 'lit lamps');
+assert.ok(cd.nightStalls.m.id === jn.id); await cd.nightStalls.up.ready;
+const rows = () => scene.userData.streetStalls?.field.rows ?? [];
+assert.equal(rows().length, 7, 'one close row on a lane'); assert.ok(rows().every(q => q.road && FOODS.includes(q.o.sell)), 'food stalls, known to the cars that pass');
 const [cla, clo] = toLL(...cd.nightStalls.at[2]); assert.ok(Math.abs(cla - 35.811881) < 2e-5 && Math.abs(clo - 127.146501) < 2e-5);
-let disposed = 0; g.children.forEach(o => o.geometry.addEventListener('dispose', () => disposed++));
-cd.checkNight(jn.x, jn.z, at(2026, 12, 11, 23.2)); assert.equal(cd.nightStalls, null, 'closed at 23:00'); assert.equal(disposed, 4);
+cd.checkNight(jn.x, jn.z, at(2026, 12, 11, 23.2)); assert.equal(cd.nightStalls, null, 'closed at 23:00'); assert.equal(rows().length, 0, 'taken away');
 cd.checkNight(jn.x, jn.z, fri); assert.ok(cd.nightStalls); cd.checkNight(jn.x + DROP_R + 50, jn.z, fri); assert.equal(cd.nightStalls, null, 'dropped beyond 1 km');
 // 큰길뿐이면 노점 없이 알림만
 segsNow = [art].map(s => ({ ...s, ax: bp.x - 50, az: bp.z + 3, bx: bp.x + 50, bz: bp.z + 3 }));

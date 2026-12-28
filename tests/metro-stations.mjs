@@ -990,9 +990,13 @@ try {
   assert.equal(gate.gateLane,-1);
   for(let j=0;j<6;j++) gate.step(.05,[0,1,true]);
   assert.ok(Math.abs(gate.x+pitch)<.24);
-  const leaves=gate.view.root.children.filter(o=>o.name.startsWith('metro-reader-'));
-  assert.equal(leaves.length,5);
-  leaves.forEach((o,i)=>assert.equal(o.children[0].scale.x<.05,i===1));
+  // Two flaps to a lane, all in one instanced mesh.
+  const leaves=gate.view.root.getObjectByName('metro-reader-flaps'), leaf=new THREE.Matrix4();
+  assert.equal(leaves.count,10);
+  for(let i=0;i<10;i++) {
+    leaves.getMatrixAt(i,leaf);
+    assert.equal(new THREE.Vector3().setFromMatrixColumn(leaf,0).length()<.05,i>>1===1);
+  }
   forward(10);
   assert.equal(entries,n+1);
   assert.ok(gate.canLift);
@@ -1286,21 +1290,24 @@ try {
   // Walk a side bay in each orientation, including a descending SRT hall.
   for(const s of system.rail.stations.filter(s=>['부산','광명','수서','경주'].includes(s.name))) {
     const {exitX:x,exitZ:z,exitYaw:a,hub:{plan}}=s;
-    const offset=plan.doors.at(-1),sin=Math.sin(a),cos=Math.cos(a);
-    st.pos.set(x-2.48*sin+offset*cos,0,z-2.48*cos-offset*sin);
-    velVec.set(2*sin,0,2*cos);
-    system.refreshHeights(st.pos);
-    system.update(.05,st.pos);
-    const t=st.metro;
-    assert.equal(t?.path.mouth.x,offset,s.name);
-    forward(Math.ceil((t.path.hall+.12-t.z)*4));
-    assert.ok(t.z>=t.path.hall && Math.abs(t.x-offset)<.55,s.name);
-    assert.ok(Math.abs(st.pos.y-t.path.mouth.lip.y-s.hub.rise)<.01,s.name);
-    st.camYaw=t.yaw;
-    forward(180);
-    assert.ok(!st.metro,s.name);
-    assert.ok(Math.abs((st.pos.x-x)*cos-(st.pos.z-z)*sin-offset)<.55,s.name);
-    assert.equal(entries,beforeDoors);
+    const sin=Math.sin(a),cos=Math.cos(a);
+    // Check the far side next to Busan's southern stair as well.
+    for(const offset of s.name==='부산'?plan.doors:plan.doors.slice(-1)) {
+      st.pos.set(x-2.48*sin+offset*cos,0,z-2.48*cos-offset*sin);
+      velVec.set(2*sin,0,2*cos);
+      system.refreshHeights(st.pos);
+      system.update(.05,st.pos);
+      const t=st.metro;
+      assert.equal(t?.path.mouth.x,offset,s.name);
+      forward(Math.ceil((t.path.hall+.12-t.z)*4));
+      assert.ok(t.z>=t.path.hall && Math.abs(t.x-offset)<.55,s.name);
+      assert.ok(Math.abs(st.pos.y-t.path.mouth.lip.y-s.hub.rise)<.01,s.name);
+      st.camYaw=t.yaw;
+      forward(180);
+      assert.ok(!st.metro,s.name);
+      assert.ok(Math.abs((st.pos.x-x)*cos-(st.pos.z-z)*sin-offset)<.55,s.name);
+      assert.equal(entries,beforeDoors);
+    }
   }
   console.log('[PASS] raised, level and underground mainline side doors');
   let intercityTrips=0;
@@ -1320,14 +1327,27 @@ try {
     const {exitX:x,exitZ:z,exitYaw:a}=s;
     st.pos.set(x-2.48*Math.sin(a),0,z-2.48*Math.cos(a));
     velVec.set(2*Math.sin(a),0,2*Math.cos(a));
+    const previousBoxes=realBoxes;
+    if(s.name==='부산') realBoxes=true;
     system.refreshHeights(st.pos);
     system.update(.05,st.pos);
+    realBoxes=previousBoxes;
     assert.equal(st.metro?.station.id,s.id,s.name);
     const t=st.metro;
     const doors=scene.getObjectByName('rail-entrance').getObjectsByProperty('name','rail-sliding-door');
     const inside=t.view.root.getObjectsByProperty('name','rail-sliding-door');
     assert.equal(doors.length,t.room.mouths.length*2,s.name);
     assert.equal(inside.length,doors.length,s.name);
+    if(s.name==='부산') {
+      const hall=scene.getObjectByName('rail-entrance').getObjectByName('rail-hall-'+s.id);
+      assert.equal(doors.length,10);
+      assert.equal(hall.getObjectsByProperty('name','metro-sign-rail-entry').length,5);
+      assert.equal(hall.getObjectByName('metro-sign-rail-name'),undefined,'name already on the glass hall');
+      assert.ok(t.view.root.getObjectByName('metro-sign-rail-name'),'keep the view back out of the hall');
+      const span=new THREE.Box3().setFromObject(hall.clone());
+      assert.ok(span.min.x> -17.25 && span.max.x<17.25,'both plaza stairs clear of wing walls');
+      assert.ok(span.max.y<4.5,'no extra upper floor below the landmark');
+    }
     if(s.hub.plan) {
       assert.deepEqual(t.room.mouths.map(m=>m.x),s.hub.plan.doors,s.name);
       assert.ok(t.view.root.getObjectByName('rail-hall-'+s.id),s.name);

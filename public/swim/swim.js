@@ -126,8 +126,8 @@ export function createSwim({ G, toast, THREE }) {
     // 그린 바닥의 깊이(uv = [깊이, 1], 소하천은 [0, 0])도 본다. lake: 땅 높이를 바닥으로 쓸 수 없는 물
     if (hit) { const lake = hit.uv?.y > .5 && hit.uv.x >= .6; return { S, deep: lake || S - g >= .6, f: null, han: false, lake }; }
     // the Cheonggyecheon is 40 cm deep at most: people wade there
-    // on a flat at low water one walks (public/nature/flat-walk.js)
-    if (coverAt(x, z) === 3 && !G.shoal?.(x, z) && (G.wadeAt?.(x, z, true) ?? null) === null) return { S: g, deep: true, f: null, han: false };
+    // on a flat at low water one walks (public/nature/flat-walk.js), and on ice that carries (public/nature/lake-ice.js)
+    if (coverAt(x, z) === 3 && !G.shoal?.(x, z) && !(G.iceAt?.(x, z) >= 10) && (G.wadeAt?.(x, z, true) ?? null) === null) return { S: g, deep: true, f: null, han: false };
     return null;
   }
   // 물가의 벽인가. 물 칸은 벽이 아니다: 땅 높이가 남은 호수, 지형 타일 사이에서 강 수면이 어긋난 곳(korea-stream.js carveStreams)도 헤엄쳐 지난다
@@ -210,7 +210,7 @@ export function createSwim({ G, toast, THREE }) {
       if (!told) { told = true; toast?.('수영: 이동하면 평영, 달리기는 자유형. 물가로 가면 올라옵니다'); }
       if (!w.han && !seaTold) { const O = G.origin || G.manifest?.origin, la = O ? O.lat - P.z / O.kz : 37.5665, lo = O ? O.lon + P.x / O.kx : 126.978; /* 바다 안전 알림(세션에 한 번) */
         if (classifyWaterBody({ lat: la, lon: lo }) !== 'river') { const W = G.weather ?? globalThis.__game?.weather, k9 = new Date(Date.now() + 9 * 36e5), gh = globalThis.__game?.clockH?.(), hh = gh >= 0 ? gh : k9.getUTCHours() + k9.getUTCMinutes() / 60;
-          if (W?.liveData?.live && W.liveData.waveM > 3 || W?.climOn && W.liveData?.windSpeedMs >= 14) { seaTold = true; /* 실황 파고 3 m(풍랑주의보) 또는 평년 날씨의 태풍 바람(강풍주의보 육상 14 m/s, 파고 값 없음) */ toast?.('파도가 높아 바다 입수가 통제되는 날이에요. 물가로 나오세요'); } else if (!beachGuard(k9.getUTCMonth() + 1, hh)) { seaTold = true; toast?.('지금은 해수욕장 안전요원이 없는 때예요(보통 7~8월 9~18시). 조심하세요'); } } }
+          if (W?.liveData?.live && W.liveData.waveM > 3 || W?.climOn && W.liveData?.windSpeedMs >= 14) { seaTold = true; /* 실황 파고 3 m(풍랑주의보) 또는 평년 날씨의 태풍 바람(강풍주의보 육상 14 m/s, 파고 값 없음) */ toast?.('파도가 높아 바다 입수가 통제되는 날이에요. 물가로 나오세요'); } else if (!(G.scene?.userData?.beach?.guarded() ?? /* 그 해수욕장의 실제 개장 기간과 시간(public/beaches), 없으면 어림 */ beachGuard(k9.getUTCMonth() + 1, hh))) { seaTold = true; toast?.('지금은 해수욕장 안전요원이 없는 때예요(보통 7~8월 9~18시). 조심하세요'); } } }
     }
     // 물이 끝났다(물살에 밀려 얕은 곳, 섬): 그 자리에서 일어선다
     if (!w) {
