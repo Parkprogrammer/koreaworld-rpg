@@ -3,11 +3,15 @@
 // A segment on a grid line belongs to the cell on its positive side.
 export function tileWays(maps, tx, tz, size) {
   const x0 = tx * size, z0 = tz * size, x1 = x0 + size, z1 = z0 + size;
-  const seen = new Set(), ways = [];
+  // A clipped endpoint ranges from 0 to 5000 decimetres on each axis,
+  // inclusive. Two endpoints fit exactly in 52 bits. Keep the flag and
+  // class outside the number, and round in world space before rebasing.
+  const packed = size === 500 && Number.isSafeInteger(x0*10) && Number.isSafeInteger(z0*10);
+  const groups = new Map(), ways = [];
   for (const map of maps) for (const road of map.r) {
     if (road.x1 < x0 || road.x0 >= x1 || road.z1 < z0 || road.z0 >= z1) continue;
     const { pts: p, c, w, fl } = road;
-    let run;
+    let run, seen;
     for (let i = 2; i < p.length; i += 2) {
       const a = p[i-2], b = p[i-1], x = p[i], z = p[i+1];
       if (a === x && b === z) continue;
@@ -30,10 +34,24 @@ export function tileWays(maps, tx, tz, size) {
       const ax = start ? a+start*dx : a, az = start ? b+start*dz : b;
       const bx = end < 1 ? a+end*dx : x, bz = end < 1 ? b+end*dz : z;
       // Endpoints, not the midpoint: two crossing streets often share that point.
-      const u = Math.round(ax*10)+','+Math.round(az*10);
-      const v = Math.round(bx*10)+','+Math.round(bz*10);
-      if (u === v) continue;
-      const key = c+':'+fl+':'+(u < v ? u+';'+v : v+';'+u);
+      let key;
+      if (packed) {
+        const u = (Math.round(ax*10)-x0*10)*8192 + (Math.round(az*10)-z0*10);
+        const v = (Math.round(bx*10)-x0*10)*8192 + (Math.round(bz*10)-z0*10);
+        if (u === v) continue;
+        key = Math.min(u,v)*67108864 + Math.max(u,v);
+      } else {
+        const u = Math.round(ax*10)+','+Math.round(az*10);
+        const v = Math.round(bx*10)+','+Math.round(bz*10);
+        if (u === v) continue;
+        key = u < v ? u+';'+v : v+';'+u;
+      }
+      if (!seen) {
+        const group = Number.isInteger(c) && c >= 0 && c < 256 &&
+          Number.isInteger(fl) && fl >= 0 && fl < 256 ? c*256+fl : c+':'+fl;
+        seen = groups.get(group);
+        if (!seen) groups.set(group, seen = new Set());
+      }
       if (seen.has(key)) { run = null; continue; }
       seen.add(key);
       if (!run || start || run.pts.at(-2) !== ax || run.pts.at(-1) !== az) {
@@ -55,7 +73,7 @@ export function uncoveredWays(way, near, out) {
   const { pts:p, c, w, flags } = way;
   const margin = w/2 + (c > 5 ? 4.5 : c < 4 ? 6 : 1.5);
   const limit = c < 4 ? 30 : 6;
-  let run, last, length = 0;
+  let run, lastX, lastZ, covered = false, length = 0;
   function append(x,z) {
     if (!run) run = [];
     else length += Math.hypot(x-run.at(-2),z-run.at(-1));
@@ -78,13 +96,13 @@ export function uncoveredWays(way, near, out) {
       const x = k === n ? p[i] : ax+dx*k/n, z = k === n ? p[i+1] : az+dz*k/n;
       if (near(x,z,margin,dx,dz)) {
         if (run) { append(x,z); finish(); }
-        last = [x,z];
+        lastX = x; lastZ = z; covered = true;
       } else {
         if (!run) {
-          if (last) append(...last);
-          if (!last || k === n) append(x,z);
+          if (covered) append(lastX,lastZ);
+          if (!covered || k === n) append(x,z);
         } else if (k === n) append(x,z);
-        last = null;
+        covered = false;
       }
     }
   }
