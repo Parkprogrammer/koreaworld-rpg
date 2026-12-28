@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { encodeTile } from '../public/grounds/format.js';
 import { packThing } from '../public/grounds/standing/format.js';
-import { boxesOfStanding, standingRound, store, waitForStanding } from '../public/grounds/standing/real.js';
+import { boxesOfStanding, standingRound, waitForStanding } from '../public/grounds/standing/real.js';
 import { make } from '../public/props/apt-grounds.js';
 import * as THREE from 'three';
 import * as sp from '../src/street-props.js';
