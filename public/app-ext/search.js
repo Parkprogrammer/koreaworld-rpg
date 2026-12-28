@@ -195,16 +195,23 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     return !manifest.chunks?.[Math.floor(pos.x / size) + ',' + Math.floor(pos.z / size)];
   }
   function facilityType(q) {
+    // Listed summits are explicit destinations even for a player in Seoul.
+    if (typeof q === 'string' && q.length <= 64 &&
+        /^(?:명산|100대 명산|summit)\s+[가-힣a-z]/i.test(q.trim().normalize('NFC'))) return 'summit';
     if (!q || !outsideCity()) return '';
     if (parkingKind(q)) return 'parking';
     const kind = civicKinds(q)[0];
     if (!kind) return '';
     return kind === 'school' || kind === 'library' || kind.endsWith('학교') ? 'education' : 'civic';
   }
-  const direct = type => type === 'parking' || type === 'education';
+  const direct = type => type === 'summit' || type === 'parking' || type === 'education';
   async function facilityRows(type, q, signal) {
     const origin = { x: pos.x, z: pos.z };
     try {
+      if (type === 'summit') {
+        const { summitResults } = await import('../mountains/search.js');
+        return signal?.aborted ? [] : summitResults(q, romanizeKo, dist).map(hit => hit.row);
+      }
       const search = type === 'parking' ? (await import('./search-parking.js')).parkingSearch
         : (await import('./search-civic.js')).civicSearch;
       if (signal?.aborted) return [];
@@ -244,7 +251,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const find = (q, c = tab, extra = nature) => {
     const type = facilityType(q);
     if (direct(type) && (c === 'a' || c === 'p')) return extra.map(hit => hit.row);
-    if (type === 'parking') return [];
+    if (type === 'parking' || type === 'summit') return [];
     q = fold(q);
     const trail = arrivalRows(q, c);
     if (trail) return trail;

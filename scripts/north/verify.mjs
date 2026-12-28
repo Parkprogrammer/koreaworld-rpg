@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { treeSeason, seasonTint } from '../../src/season.js';
 import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
+import { wihwaFarm } from '../../public/app-ext/north-world.js';
 import * as land from '../../public/app-ext/north-land.js';
 import { shallows } from '../../public/dmz/heron.js';
 import { verge } from '../../public/dmz/water-deer.js';
@@ -4219,6 +4220,26 @@ for(const p of heritage) {
     local.update({x,z},new Map(),collider);
     assert.equal(scene.getObjectByName(p.name).material.customProgramCacheKey(),'north-falls');
   }
+}
+// Exercise the same dispatch as the game, including the offline sky override.
+// No worker or collision may pop in on top of a player at the packing table.
+{
+  await local.prime(wihwaFarm.x,wihwaFarm.z,collider);
+  const actor=scene.getObjectByName('KP Wihwa packer');
+  assert.ok(actor);
+  const {x,z}=actor.position,summer=()=>({k:'summer',a:0});
+  const step=dx=>local.update({x:x+dx,z},new Map(),collider,summer);
+  displayHour=12;
+  step(0);
+  assert.equal(actor.visible,false);
+  step(3);
+  assert.equal(actor.visible,true);
+  globalThis.__game.env={pinnedTod:'night'};
+  step(3);
+  assert.equal(actor.visible,false);
+  delete globalThis.__game.env;
+  step(3);
+  assert.equal(actor.visible,true);
 }
 // The towers replace 17 ordinary skyline records. Approaching from across
 // the river must reveal them before the nearer heritage packs load.
