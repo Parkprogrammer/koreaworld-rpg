@@ -42,7 +42,8 @@ try {
     options?.onMove?.(); // first position sync, before onTeleport and the wait for buildings
     if (building) return new Promise(r => { settle = r; });
   };
-  const phone = await createPhone({ G, THREE, toast: noop, safeTeleport });
+  const cancelled = [], cancelText = JSON.parse(readFileSync(new URL('../../public/data/phone.json', import.meta.url), 'utf8')).t.taxiCancelled;
+  const phone = await createPhone({ G, THREE, toast: text => { if (text === cancelText) cancelled.push(active); }, safeTeleport });
   const taxi = createService({ THREE, st, dispatch: { call: () => null }, eachNear: noop });
   const call = async () => {
     const to = { x: 0, z: 2010, name: 'park' };
@@ -81,7 +82,9 @@ try {
   assert.ok(phone.trip, 'current ride still active');
   assert.deepEqual([charges, moves], [[], []], 'a late tile cannot take e to the previous stop');
   fade(); await tick();
+  assert.deepEqual(cancelled, [], 'changing riders never notifies the new citizen');
   expire(); await tick(); // no terrain within the timeout
+  assert.deepEqual(cancelled, ['e'], 'explain the cancelled ride to the waiting rider');
   assert.ok(!phone.trip);
   land(); await tick();
   assert.deepEqual([charges, moves], [[], []], 'timed out ride stays cancelled');
@@ -90,6 +93,7 @@ try {
   assert.ok(!phone.trip);
   assert.deepEqual([charges, moves], [[], []], 'refused travel has no fare');
   assert.deepEqual([fares.length, clock.length, tripCount], [1, 1, 1], 'no completed trip while waiting for terrain');
+  assert.deepEqual(cancelled, ['e', 'e'], 'refused travel also explains the cancellation once');
   refuse = false;
   await noRoad(); fade(); await tick();
   assert.deepEqual([charges, moves], [['e'], ['e']], 'next ride works');
@@ -116,6 +120,7 @@ try {
     assert.ok(!phone.trip && !taxi.busy, after);
     chargedOnce();
   }
+  assert.deepEqual(cancelled, ['e', 'e'], 'a trip already made is not a cancellation');
   taxi.dispose();
 
   // On an online fallback, not even switching vehicles should happen after a change during loading.

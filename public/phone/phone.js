@@ -452,7 +452,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       };
       if (hop || (result === 'arrived' && left > 150)) {
         const ok = await arrive(tp, settleFare);
-        if (ok === false && paid === undefined) return;
+        if (ok === false && paid === undefined) {
+          if (trip === tp) toast(T.taxiCancelled);
+          return;
+        }
       }
       if (trip !== tp) return;
       settleFare();
