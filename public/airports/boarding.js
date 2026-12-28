@@ -101,7 +101,12 @@ export function boarding(field,stands,ready,detach,time=clock) {
       prompt?.offer(plan.mine?'일어나기':near?.cls.sit,!plan.mine,near,pilot?undefined:z);
     };
     plan.dock({
-      dispose(){prompt?.dispose();},
+      dispose(){
+        // The seat plan travels with the flight. Only its ground controls
+        // capture the departure stand, its prompt and the airport scene.
+        plan.act=plan.offer=undefined;
+        prompt?.dispose();
+      },
       position(seat){
         const [x,z]=point(t,inside.d+seat.x,elbow-seat.z);
         return {x,y:field.y+sill,z,yaw:t.ry};
