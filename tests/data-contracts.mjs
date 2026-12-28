@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { urls as ruralFiles } from '../public/app-ext/regional/district/rural-index.js';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
+import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs } from '../public/journey/township-index.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
@@ -407,11 +408,12 @@ const trailPacks = new Set(json('trails/catalog.json').rows.map(row => {
 }));
 // Check the generated URL against each hub identity, including its coordinates.
 // The complete inventory check below also rejects abandoned pages.
-const townshipAreas = [
-  'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi',
-  'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju',
-];
-for (const area of townshipAreas) {
+const missingGuides = new Set(terminalGuides);
+for (const [area,, guide] of connectionAreas) {
+  const file = `connection-local/${area}.json`;
+  assert.ok(missingGuides.delete(file), 'duplicate or unexpected connection guide ' + file);
+  assert.equal(guide.href, new URL('../public/data/' + file, import.meta.url).href);
+  assert.equal(json(file).area, area, file);
   const hubs = townshipHubs(area);
   assert.ok(hubs.length, area);
   for (const [hub, url] of hubs) {
@@ -426,6 +428,7 @@ for (const area of townshipAreas) {
     buildConsumers[name] = ['public/journey/township-index.js'];
   }
 }
+assert.deepEqual([...missingGuides], [], 'connection guides missing from the area index');
 for (const [province,, url] of sportsRegions) {
   const name = 'regional-sports/' + url.pathname.split('/').pop();
   assert.match(name, /^regional-sports\/[a-z]{2}\.json$/);
