@@ -3,7 +3,7 @@ import { hold, itineraries, minute, nearest } from './network.js';
 import { islandAtlas } from './atlas.js';
 import { activity, cargo, completed, openBook, rescue } from './log.js';
 import { controls, liveBoard } from './view.js';
-import { prepare, remaining, nearby, displayTime, dayReturn, fromHere } from './connections.js';
+import { prepare, remaining, nearby, displayTime, dayReturn, fromHere, follows } from './connections.js';
 import { returnView } from './return-view.js';
 import { boardView } from './port-board.js';
 
@@ -380,7 +380,18 @@ export function mount(root, ctx) {
     if (showBoard && !s.trip) return boardView({
       origin, ctx, name, controls: ui, errors, refresh: draw,
       close: () => { showBoard = false; draw(); },
-      choose(id) { direct = true; showBoard = freight = false; dest = id; draw(); },
+      choose(id) {
+        showBoard = false;
+        // Picking the next sailing during a transfer need not replace the
+        // destination. A changed destination or a direct shortcut still wins.
+        if (!direct && s.plan?.index > 0 && follows(s.plan, origin, id) && dest === s.plan.stops.at(-1)) {
+          return draw();
+        }
+        direct = true;
+        freight = false;
+        dest = id;
+        draw();
+      },
     });
     button(t(atlas ? '배편으로 돌아가기' : '섬 도감'), () => { atlas = !atlas; draw(); });
     if (atlas) return catalogue(s);

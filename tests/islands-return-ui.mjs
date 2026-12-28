@@ -291,6 +291,51 @@ pickDeparture('jeju');
 await cross('jeju');
 assert.deepEqual(book().current().back.stops, ['jeju', 'wando']);
 
+const selectDestination = id => {
+  const field = root.all().find(el => el.attrs['aria-label'] === '목적지와 환승');
+  assert.ok(field.children.some(c => c.value === id));
+  field.value = id;
+  field.onchange();
+};
+// Use the actual destination picker, then the departures board at a transfer.
+// Repeating the next sailing should preserve the rest of the trip. Explicitly
+// selecting the intermediate port as the destination should still end it there.
+for (const shorten of [false, true]) {
+  actor = 'onward ' + shorten;
+  pos = piers.mokpo;
+  show();
+  selectDestination('cheong');
+  button('이 여정 저장')();
+  await cross('jeju');
+  const stops = ['mokpo', 'jeju', 'wando', 'cheong'];
+  assert.deepEqual(book().current().plan, { stops, index: 1 });
+  if (shorten) selectDestination('wando');
+  pickDeparture('wando');
+  pickDeparture('wando');
+  await cross('wando');
+  if (shorten) {
+    assert.equal(book().current().plan, null);
+    assert.deepEqual(book().current().back.stops, ['wando', 'jeju']);
+  } else {
+    assert.deepEqual(book().current().plan, { stops, index: 2 });
+    await cross('cheong');
+    assert.deepEqual(book().current().back.stops, stops.slice().reverse());
+  }
+}
+
+// At 14:40 the planner proposes Chuja. A direct sailing from the first
+// port must remain a valid alternative before the first boarding.
+actor = 'origin shortcut';
+time = 880;
+pos = piers.wando;
+show();
+selectDestination('jeju');
+button('이 여정 저장')();
+assert.deepEqual(book().current().plan.stops, ['wando', 'chuja', 'jeju']);
+pickDeparture('jeju');
+await cross('jeju');
+assert.deepEqual(book().current().back.stops, ['jeju', 'wando']);
+
 dispose();
 assert.deepEqual(root.children, []);
 console.log('Island day trip, changing conditions, guided return and cargo checks passed');
