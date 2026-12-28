@@ -179,6 +179,16 @@ export function parcelIndex(existing,contains) {
   return {add,occupied};
 }
 
+// One file per group of landmarks. The baker and the terrain streamer
+// share the centres and radii so neighbouring tiles include the same rim.
+// Path, name, centre x and z, radius in metres.
+export const YEONGJU_DEM = [
+  ['data/yeongju-buseoksa.bin', '부석사', 150800, 63020, 540],
+  ['data/yeongju-sosu.bin', '소수서원 선비촌', 141480, 71030, 600],
+  ['data/yeongju-station.bin', '영주역', 145420, 83810, 540],
+  ['data/yeongju-museom.bin', '무섬마을', 144990, 92600, 540],
+];
+
 export default function make(__lib) {
 const { MOUNTAIN_DROP, MOUNTAIN_LOWER, DataTexture, CHUNK_SIZE, TERRAIN_TILE_SIZE, chunkOrigin, chunkCoord, rnd, COVER_COL, encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview, RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_BUSLANE, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex, regionPack, crossedRoof, tileFiles, waitForMap, firstFile, crossingIndex, crossingSlot, nearDMZ, pip, segProj, sampleTri, heightAt, coverAt, getCachedT, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS, Dist, decodeDemPatches, patchHeight } = __lib;
 const { detectSeoulDistrictStrict, heroLandmarkExclusion, overlapsHeroLandmark } = Dist;
@@ -1757,10 +1767,14 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // The fast 120 m terrain averages the river and the ridge into a
     // single hillside. The detailed terrain already has the 30 m source.
     const bend = tx >= 79 && tx <= 81 && (tz === 147 || tz === 148);
-    const missingDEM = (bend || missedBefore) && dEnt.some(([, v]) => !v);
-    const pats = bend
-      ? (fast || missingDEM ? await demPatches('data/chogang.bin') : null)
+    const yeongju = tx >= 140 && tx <= 151 && YEONGJU_DEM.find(([, , x, z, r]) =>
+      x0 <= x + r && x1 >= x - r && z0 <= z + r && z1 >= z - r)?.[0];
+    const localDem = bend ? 'data/chogang.bin' : yeongju;
+    const missingDEM = (localDem || missedBefore) && dEnt.some(([, v]) => !v);
+    const pats = localDem
+      ? (fast || missingDEM ? await demPatches(localDem) : null)
       : (missedBefore && missingDEM ? await demPatches(DEM_PATCHES_URL) : null);
+    if (yeongju && (fast || missingDEM) && !pats) missing(demPatches, localDem);
     const chogang = tx === 80 && bend && (pats || !fast && !missingDEM)
       ? await import('./chogang.js').catch(() => null) : null;
     const fbW = (x, z) => { const m = macroHeightAt(x, z), p = pats?.length ? patchHeight(pats, x, z) : null; return p ? [p[0] * p[1] + m * (1 - p[1]), p[1]] : [m, 0]; };
@@ -1774,7 +1788,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       if (h <= .12 && mc === 3) cover[q] = 3; else { heights[q] = Mx(0, h); /* no OSM map tiles (offline, blocked): WorldCover water near sea level stands in for the sea */ const l = lcAt(wx, wz); if (l === 13 || l === 14) { lcW[q] = 1; if (!mvts.length && seaFb && (h < 4 || dh === null && l === 14)) { cover[q] = 3; heights[q] = 0; continue; } } cover[q] = l < 13 ? (hasL[q] = 1, l) : mc === 3 ? 2 : mc; }
     } }
     // Missing samples used fbW above. Also refine a coarse but valid DEM.
-    if (bend && fast && pats?.length && dMap.size) {
+    if (localDem && fast && pats?.length && dMap.size) {
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const q = j*n+i;
         if (noDem[q]) continue;
@@ -1799,7 +1813,8 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // Allocate each correction or landmark grid only on its first use.
     // The opened ground itself is still needed for beaches on unbuilt tiles.
     let bumpD, bumpT, byTower, openG = null;
-    if (dMap.size) {
+    const localHills = yeongju && pats?.length;
+    if (dMap.size || localHills) {
       let onHill;
       // A tower also lifts the lawn or park beside it in the radar surface (Daejeon City Hall: 85 m against 58 m around, half of it on park cells).
       // Cells within TOWER_R of a landmark of TOWER_H m or more count as built. The flat overview and relief tests still keep real hills.
@@ -1810,7 +1825,15 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       }
       const G = 20, R = BUMP_R, S = BUMP_S, M = 2 * R + S + BUMP_H + 1, N = Mc((n - 1) * cell / G) + 1 + 2 * M, NN = N * N;
       const E = new Float32Array(NN), T = new Float32Array(NN), Hi = new Float32Array(NN), Lo = new Float32Array(NN), g = new Float32Array(N), h = new Float32Array(N);
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) E[j * N + i] = elevation(x0 + (i - M) * G, z0 + (j - M) * G) ?? Infinity;
+      // The station's roofs raise the raw radar samples. Give the opening
+      // filter the same detailed heights when working from the local file.
+      const ground = localHills ? (x, z) => {
+        const h = elevation(x, z);
+        if (!fast && h !== null) return h;
+        const p = patchHeight(pats, x, z);
+        return !p ? h : h === null ? p[0] : h + p[1] * (p[0] - h);
+      } : elevation;
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) E[j * N + i] = ground(x0 + (i - M) * G, z0 + (j - M) * G) ?? Infinity;
       // running min or max over [k - r, k + r] along rows (dx) or columns, from block prefix g and suffix h; a missing sample is +inf, never lowering
       const run = (A, B, mx, dx, r) => { const w = 2 * r + 1, f = mx ? Mx : Mn;
         for (let l = 0; l < N; l++) { const o = dx ? l * N : l, st = dx ? 1 : N;
@@ -2174,7 +2197,23 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       rSlots.push(...await Promise.all(neighbours().map(([a,b])=>readRoadSlot(a,b,missing))));
     }
     if (lcRiv.includes(1) || land && heights.some((h,i)=>h<4.5 && !inlandW[i] && !seaDem[i])) await includeEdges();
-    fitRoadGround(n,cell,x0,z0,rSlots,cover,heights,sgG,inlandW,lcRiv,seaDem,shoreB);
+    // A road in the adjoining 500 m slot can meet a satellite green on
+    // the shared edge. Check just those strips in this tile's own pack.
+    // The two halo cells on each side give a five-sample overlap.
+    let maskRoads = rSlots;
+    if (!roadsIncluded && sgOn && sgG.includes(1) && !north?.owns(tx * 2, tz * 2)) {
+      const width = CHUNK_SIZE / cell, span = width + 2 * halo + 1;
+      const near = neighbours().filter(([x, z]) => {
+        if ((x >> 5) !== (tx >> 4) || (z >> 5) !== (tz >> 4) || north?.owns(x, z)) return false;
+        const a = (x - tx * 2) * width, b = (z - tz * 2) * width;
+        for (let j = Mx(0, b); j < Mn(n, b + span); j++)
+          for (let i = Mx(0, a); i < Mn(n, a + span); i++)
+            if (sgG[j * n + i]) return true;
+        return false;
+      });
+      if (near.length) maskRoads = rSlots.concat(await Promise.all(near.map(([a, b]) => readRoadSlot(a, b, missing))));
+    }
+    fitRoadGround(n,cell,x0,z0,maskRoads,cover,heights,sgG,inlandW,lcRiv,seaDem,shoreB);
     await brk();
     // [BLDG-B] stall lines off roads (clearLaneStalls above): official and OSM roads of class 1..6, not bridges
     if (cover.some(c=>c>=16 && c<=31)) {
@@ -2305,7 +2344,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     { const campus = await groundOf(tx, tz); if (campus) coverGround(campus, cover); }
     if (tz > 430) { const g = await import('../nature/jeju-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover); } // rocks of Jeju the 30 m elevation model smooths away
     if (tz > 463 && tz < 469) { const g = await import('../nature/halla-ground.js').catch(() => null), d = g?.near(tx, tz) && await g.load(); if (d) g.paint(d, x0, z0, n, cell, heights, cover); } // the summit of Hallasan: crater lake, bare walls, no tall wood above the firs
-    if (tx === 144 || tx === 145) { const g = await import('../nature/museom-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover); } // the sand bed of the Naeseongcheon round Museom village
+    if (tx === 144 || tx === 145) { const g = await import('../nature/museom-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover, fast ? lcW : lcRiv, hPre); } // the sand bed of the Naeseongcheon round Museom village
     if (tx === 141 && (tz === 70 || tz === 71) || tx === 150 && (tz === 62 || tz === 63)) { const g = await import('../nature/sosu-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights); } // the level court of the Sosu Museum the brook of Seonbichon and a court of Buseoksa, Yeongju
     if (tx === 37 || tx === 38) { const g = await import('../nature/maisan-ground.js').catch(() => null); if (g?.near(tx, tz)) g.paint(x0, z0, n, cell, heights, cover); } // the two rock peaks of Jinan, which it smears
     { const g = await import('./crags.js').catch(() => null), k = g?.place(tx, tz), rock = k && await g.load(k); if (rock) g.paint(rock, x0, z0, n, cell, heights, cover); } // crags of Wolchulsan, Seoraksan and others, seen by satellite
