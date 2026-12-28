@@ -28,7 +28,7 @@ const file = JSON.parse(read('public/data/country/crafts.json'));
 const baked = bake();
 assert.deepEqual(file.places, JSON.parse(JSON.stringify(baked.places)), 'run node scripts/bake-workshops-kr.mjs');
 assert.deepEqual(baked.refused, [], 'the map has room for every place');
-const rows = readCsv(new URL('../data/workshops/places.csv', import.meta.url).pathname);
+const rows = readCsv(new URL('../data/workshops/places.csv', import.meta.url));
 assert.equal(new Set(rows.map(r => r.name)).size, rows.length);
 for (const r of rows) assert(r.source && +r.lat > 33 && +r.lat < 38.62 && +r.lon > 125.8 && +r.lon < 129.6, r.name);
 
