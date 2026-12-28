@@ -1,5 +1,5 @@
 import { distanceKm, routeKm, validPosition } from './dispatch/distance.js';
-import { rankId, shortlist } from './dispatch/selection.js';
+import { pickupArea, rankId, shortlist } from './dispatch/selection.js';
 export { tripStats } from './dispatch/distance.js';
 
 // The caller supplies a Korean calendar date. No local clock, location
@@ -43,4 +43,42 @@ export function serviceRecord(routes, done) {
     if (route.district) served.add(route.district);
   }
   return { completed, total: ids.size, km, districts: served.size };
+}
+
+// A province pack has already passed loadRegion's unique ID and coordinate
+// checks. The paged directory needs every row, unlike a six-item shortlist.
+// Sort once per mode change and keep only the ordered routes between pages.
+export function orderPack(routes, {done, origin, day, mode}) {
+  const near = mode === 'near' && validPosition(origin?.[0], origin?.[1]);
+  const daily = mode === 'daily' || (mode === 'near' && !near && !!day);
+  const seed = daily ? rankId(day) : 0;
+  const rows = routes.map(route => {
+    const first = route.stops[0];
+    const rank = near ? distanceKm(origin[0], origin[1], first[2], first[3])
+      : daily ? rankId(route.id, seed) : routeKm(route);
+    return {route, rank, replay:done.has(route.id)};
+  });
+  rows.sort((a,b) => a.replay - b.replay || a.rank - b.rank ||
+    (a.route.id < b.route.id ? -1 : Number(a.route.id !== b.route.id)));
+  if (!daily) return rows.map(row => row.route);
+
+  // Give each pickup area one slot before repeating it. Finish the
+  // unfinished group (including repeats) before showing replays.
+  const result = [], seen = new Set(), repeats = [];
+  let replay = false;
+  for (const row of rows) {
+    if (row.replay !== replay) {
+      result.push(...repeats);
+      repeats.length = 0;
+      seen.clear();
+      replay = row.replay;
+    }
+    const area = pickupArea(row.route.stops[0]);
+    if (seen.has(area)) repeats.push(row.route);
+    else {
+      seen.add(area);
+      result.push(row.route);
+    }
+  }
+  return result.concat(repeats);
 }

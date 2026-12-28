@@ -53,12 +53,12 @@ function candidates(pool) {
   return options.sort((a, b) => a.score - b.score);
 }
 
-export function select(area, pool, occupied) {
+export function select(area, pool, occupied, maximum) {
   const circuits = [];
   const already = new Set();
   const titles = new Set();
   const origins = [];
-  const limit = area.region === 'jj' ? 10 : area.name.endsWith('군') ? 6 : area.region === 'gg' ? 2 : 4;
+  const limit = maximum ?? (area.region === 'jj' ? 10 : area.name.endsWith('군') ? 6 : area.region === 'gg' ? 2 : 4);
   // Keep a representative for each directional pair. Opposite stops can
   // otherwise crowd out less common schools and clinics in the shortlist.
   const compact = [];

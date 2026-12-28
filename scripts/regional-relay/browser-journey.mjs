@@ -104,12 +104,25 @@ export async function replay(ui,{id,stops}) {
   await search.fill(query);
   await gangneung.tap();
   await rows.first().waitFor();
-  assert.equal((await ids()).at(-1),id);
+  async function allPages() {
+    const all = await ids();
+    const next = btn(tr('다음 ›','Next ›'));
+    while (await next.count()) {
+      await next.tap();
+      const pageIds = await ids();
+      assert.ok(pageIds.length && pageIds.every(key=>!all.includes(key)));
+      all.push(...pageIds);
+    }
+    return all;
+  }
+  const available = await allPages();
+  assert.equal(available.at(-1),id);
   const completed = dialog.locator('[data-mail="'+id+'"]');
   assert.match(await completed.innerText(),/^✓/);
   await toggle.tap();
-  assert.ok(!(await ids()).includes(id));
+  assert.deepEqual(await allPages(),available.slice(0,-1));
   await dialog.locator('button[aria-pressed=true]').tap();
+  assert.deepEqual(await allPages(),available);
   await completed.tap();
   await start.tap();
   await ui.closed();
