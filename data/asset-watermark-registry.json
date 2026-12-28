@@ -2785,17 +2785,17 @@
     {
       "path": "models/heroes/airport-daegu-terminal.glb",
       "watermarkId": "models/heroes/airport-daegu-terminal.glb",
-      "sha256": "76537da9b8063df6b5dd7b048b704501902783e566747755d34b0524753b867a",
-      "bytes": 111944,
+      "sha256": "7e4c6ea6f5d242406ccd4482c42732171455f5c8a6b8791066cd73050a608f9b",
+      "bytes": 409088,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 453,
-      "matchedBits": 443,
-      "matchRate": 0.977925,
-      "zScore": 20.3441,
-      "tris": 3412,
+      "geomBits": 1265,
+      "matchedBits": 1145,
+      "matchRate": 0.905138,
+      "zScore": 28.819,
+      "tris": 9208,
       "quantTransforms": [
         {
           "s": [
