@@ -71,13 +71,13 @@ def label(item):
     if not (PUBLIC_OPERATOR.search(operator) or
             operator == item.get("INSTT_NM") and operator.endswith(("시", "군", "구"))):
         return None
-    if item.get("BCYCL_LEND_SE") not in ("유인대여소", "무인대여소", "무인·유인대여소"):
+    if item.get("BCYCL_LEND_SE") not in ("유인대여소", "무인대여소", "무인\u00b7유인대여소"):
         return None
     raw = item.get("BCYCL_LEND_NM")
     if not isinstance(raw, str) or len(raw) > 100:
         return None
     name = LOT_SUFFIX.sub("", " ".join(unicodedata.normalize("NFC", raw).split()))
-    if (not re.fullmatch(r"[가-힣0-9a-zA-Z ()·._-]{2,42}", name)
+    if (not re.fullmatch("[가-힣0-9a-zA-Z ()\u00b7._-]{2,42}", name)
             or not re.search("[가-힣]", name) or ADDRESS.search(name)
             or len(re.findall("[0-9]", name)) >= 7
             or re.search(r"전화|연락처|문의|바이크|대여점|자전거점|https?|www[.]", name, re.I)
