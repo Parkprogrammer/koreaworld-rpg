@@ -1,16 +1,16 @@
 import { createHash } from 'node:crypto';
+import { identityPoint } from './identity.mjs';
 import { metres } from './districts.mjs';
 import { englishLabel, title } from './labels.mjs';
 
 const priority = ['post', 'county', 'city', 'town', 'pier', 'cooperative', 'clinic',
   'library', 'welfare', 'market', 'hall', 'safety', 'depot'];
 const pointOrder = (a, b) => a.lat - b.lat || a.lon - b.lon || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-const key = stop => [stop.name, stop.lat, stop.lon];
 
 // Identity depends on the itinerary, never its array position, nearby route
 // count, or the current English spelling. A changed itinerary gets a new ID.
 export function routeId(area, stops) {
-  const fingerprint = createHash('sha256').update(JSON.stringify(stops.map(key))).digest('hex');
+  const fingerprint = createHash('sha256').update(JSON.stringify(stops.map(stop => identityPoint(area.id,stop)))).digest('hex');
   return 'rel-' + area.id + '-' + fingerprint.slice(0, 12);
 }
 
@@ -53,12 +53,12 @@ function candidates(pool) {
   return options.sort((a, b) => a.score - b.score);
 }
 
-export function select(area, pool, occupied) {
+export function select(area, pool, occupied, maximum) {
   const circuits = [];
   const already = new Set();
   const titles = new Set();
   const origins = [];
-  const limit = area.region === 'jj' ? 10 : area.name.endsWith('군') ? 6 : area.region === 'gg' ? 2 : 4;
+  const limit = maximum ?? (area.region === 'jj' ? 10 : area.name.endsWith('군') ? 6 : area.region === 'gg' ? 2 : 4);
   // Keep a representative for each directional pair. Opposite stops can
   // otherwise crowd out less common schools and clinics in the shortlist.
   const compact = [];

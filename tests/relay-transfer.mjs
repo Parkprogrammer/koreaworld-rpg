@@ -12,6 +12,9 @@ assert.ok(Math.max(...sizes)<12000);
 assert.ok(bytes('relay/directory.js')<6400);
 assert.deepEqual(readdirSync(new URL('relay/packs/',root)).sort(),
   REGIONS.map(r=>r.id+'.json').sort());
+// Count the shared journey marker manager in full, even on a cold open.
+const pins = '../map-pins.js';
+const pinsURL = new URL(pins, root);
 const files = new Set();
 function visit(name) {
   if (files.has(name)) return;
@@ -19,11 +22,11 @@ function visit(name) {
   const url=new URL(name,root);
   for(const [,path] of read(name).matchAll(/^(?:import|export).*?from ['"]([^'"]+)['"]/gm)) {
     const next=new URL(path,url);
-    if (next.href === new URL('../map-pins.js',root).href) {
-      visit('../map-pins.js');
+    if (next.href === pinsURL.href && name === 'progress.js') {
+      visit(pins);
       continue;
     }
-    assert.ok(next.href.startsWith(root.href));
+    assert.ok(next.href.startsWith(root.href), next.href);
     visit(next.href.slice(root.href.length));
   }
 }
@@ -33,6 +36,7 @@ function graph(entry) {
   return [...files].reduce((sum,f)=>sum+bytes(f),0);
 }
 const home=graph('index.js');
+assert.ok(files.has(pins));
 assert.ok([...files].every(f=>!f.startsWith('relay/')));
 assert.ok(home<10000);
 const restore=graph('relay/packs.js');

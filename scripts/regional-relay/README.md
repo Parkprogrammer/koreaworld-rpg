@@ -40,3 +40,13 @@ The builder writes the directory and nine province packs. Use `--check` for a re
 - Spacing is checked on both the game plane and a spherical Earth. Leg and journey limits use straight-line distances. Coastlines and islands can require a bridge or ferry. These are destinations, not road directions.
 - 저장 ID는 기준점 ID와 정류장 이름-좌표-순서에서 정합니다. 번역이나 목록 순서 변경은 ID에 영향을 주지 않습니다.
 - Saved identifiers include the district key and a digest of the ordered Korean labels and coordinates. Reordering a list or fixing an English label preserves the ID. Changing an itinerary gives it a new ID.
+
+## 외곽 배송과 저장 기록 / Outlying deliveries and saves
+
+기존 배달 코스를 먼저 배치하고, 이미 선택된 지점에서 2.6km 이상 떨어진 후보로 추가 코스를 만듭니다. 코스가 적은 시군부터 한 번에 한 코스씩 최대 네 차례 보강합니다. 기존 코스가 90개 이상인 도는 추가하지 않습니다.
+
+도로 보정 전 개발판 c07540f2436의 정류장 원본 좌표는 같은 정류장으로 이어지는 저장 기록을 유지하는 데만 씁니다. `stop-origins.json`은 위 정류장 자료에서 추출한 ODbL 자료입니다. 행정구역과 이름이 같고 원본에서 60m 이내인 경우에만 ID 계산에 사용합니다. 게임 내 좌표는 최신 타일을 따릅니다.
+
+After the initial allocation, each round prioritizes districts with fewer routes. Extra stops must be at least 2.6 km from previously allocated stops. Expansion ends after four rounds or at 90 routes in a province. Existing larger packs remain intact.
+
+The offline ID builder uses ODbL stop coordinates from c07540f2436 for small road corrections. Only matching district IDs and Korean names within 60 metres of the recorded position qualify. These original positions never enter the client.

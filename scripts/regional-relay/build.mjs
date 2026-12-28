@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { regions } from './districts.mjs';
 import { loadSources } from './stops.mjs';
+import { extendCoverage } from './outskirts.mjs';
 import { select } from './circuits.mjs';
 
 const project = resolve(import.meta.dirname, '../..');
@@ -28,6 +29,7 @@ export function assemble(root) {
     directory.push({ ...region, districts, count: routes.length });
     packs.set(region.id, routes);
   }
+  extendCoverage(groups, directory, packs, occupied);
   return { directory, packs };
 }
 

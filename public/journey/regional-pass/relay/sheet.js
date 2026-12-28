@@ -1,7 +1,7 @@
 import { REGIONS } from './directory.js';
 import { districtMatches, nearby, originFor, koreaDay } from './areas.js';
 import { loadRegion } from './packs.js';
-import { recommend, serviceRecord, tripStats } from './dispatch.js';
+import { orderPack, serviceRecord, tripStats } from './dispatch.js';
 
 const heading = 'display:block;font-size:18px;line-height:1.4;overflow-wrap:anywhere';
 const subtitle = 'font-size:13px;line-height:1.55;color:#b8d8d5;overflow-wrap:anywhere';
@@ -91,7 +91,7 @@ export function openDesk({facilities,ui,ctx,pass,reset,home,loads}) {
     function order() {
       page = 0;
       const list = remainingOnly ? routes.filter(r=>!done.has(r.id)) : routes;
-      ranked = recommend(list,{origin,day,mode,done,limit:list.length});
+      ranked = orderPack(list,{origin,day,mode,done});
     }
     function show() {
       reset();
