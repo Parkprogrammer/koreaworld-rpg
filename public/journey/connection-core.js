@@ -11,6 +11,10 @@ export const acceptsPack = (data,touring) => data?.v===version &&
 const fold = s => /^[가-힣0-9]+$/.test(s) ? s : s.normalize('NFC').toLowerCase().replace(/[\s'()-]/g,'');
 const integer = (n,min,max)=>Number.isInteger(n) && n>=min && n<=max;
 
+// The decoder and route cards look up type names directly. Keep the district-only
+// label out of Object.entries so regular filters do not scan every pair for it.
+Object.defineProperty(categories,'library',{value:'공공도서관'});
+
 export function nearestArea(areas,{x,z}) {
   let selected = areas[0][0], best = Infinity;
   for (const [id,,,centers] of areas) for (let i=0; i<centers.length; i+=2) {
