@@ -121,6 +121,11 @@ function journey(f, t) {
     if (target === h) {
       assert.deepEqual(entry.trip.flight, J().flight);
       assert.equal(entry.trip.tag, J().tag);
+      const later = hubs(other, { gate: {}, show() {}, time: { now: () => J().flight.at * 1000 } });
+      visitor.pos.set(x, other.y, z);
+      later.walk(visitor.pos, x, z, visitor, toast, .1);
+      assert.equal(later.trip.flight, null);
+      assert.ok(!later.trip.tag && !later.trip.bag && !later.trip.seat, name + ' no expired tag on return');
     } else {
       assert.equal(entry.trip.flight, null, name + ' ticket at ' + target.key);
       assert.ok(!entry.trip.tag && !entry.trip.bag && !entry.trip.seat);
@@ -148,6 +153,21 @@ function journey(f, t) {
   gate.clear();
   // Too late: sent back to the hall, then out for another flight.
   p.set(x0, f.y, z0); for (let i = 0; i < 120 && !w.on; i++) toward(...P.door.to(0, 1), 2); assert.ok(w.on);
+  // A flight can close while a checked bag is moving along the counter belt.
+  assert.ok(follow(() => w.offer?.text === '셀프 체크인 하기'));
+  w.offer.run(); tick();
+  assert.ok(follow(() => w.offer?.text === '수하물 부치기'));
+  const beforeDrop = passes, beforeMessages = said.length;
+  aim(J().flight.at - 11.5);
+  w.offer.run();
+  assert.ok(J().tag);
+  for (let i = 0; i < 40; i++) tick();
+  assert.equal(J().flight, null);
+  assert.equal(passes, beforeDrop, name + ' no pass for an expired flight');
+  assert.ok(!J().bag && !J().tag && !J().seat);
+  assert.ok(said.slice(beforeMessages).some(s => s.includes('비행기를 놓쳤습니다')));
+  assert.ok(!said.slice(beforeMessages).some(s => s.includes('수하물을 부쳤습니다')));
+  assert.ok(follow(() => w.offer?.text === '셀프 체크인 하기'), name + ' can rebook');
   const next = upcoming(h, clock.now() / 1000, realFlight, 1, 60)[0]; Object.assign(J(), { flight: { ...next, name: '', en: '' }, bag: P.passports ? 'hand' : 'sent', tag: P.passports ? null : 'KO123456', stage: 3 }); const N = P.gates.find(q => q.no === next.gate);
   w.place(...N.f.to(0, -6), UPPER); aim(next.at - 60); assert.ok(follow(() => gate.booking, 300)); aim(next.at + .5); tick(); tick(); assert.ok(!gate.booking && w.on && J().leaving && !J().flight, name + ' missed'); assert.ok(heard('비행기를 놓쳤습니다'));
   if (!P.passports) {
