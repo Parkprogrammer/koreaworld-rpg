@@ -15070,17 +15070,17 @@
     {
       "path": "models/heroes/changwon-ceco.glb",
       "watermarkId": "models/heroes/changwon-ceco.glb",
-      "sha256": "36b8321af2cd2dda07a988e7d689d0988750067fdd9e469eae15faecf922cef2",
-      "bytes": 229420,
+      "sha256": "a2330b7b70e90c4c01ec1f40f15ad7f2e152d3a609927f02e7b268a88bccb4f7",
+      "bytes": 494712,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1107,
-      "matchedBits": 901,
-      "matchRate": 0.813911,
-      "zScore": 20.8887,
-      "tris": 6325,
+      "geomBits": 1950,
+      "matchedBits": 1604,
+      "matchRate": 0.822564,
+      "zScore": 28.4881,
+      "tris": 10407,
       "quantTransforms": [
         {
           "s": [

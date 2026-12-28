@@ -1,3 +1,5 @@
+// node tests/bexco-gallery.mjs [detailed-terrain.json]
+// The fallback terrain comes from the shipped tiles in both modes.
 // Exhibition Center 1, west side. The approach follows a curve across two
 // terrain tiles. Probe the shipped split mesh and the actual walking camera.
 import assert from 'node:assert/strict';
@@ -8,11 +10,16 @@ import { approach } from './lib/landmark-walk.mjs';
 import { checkCameras } from './lib/door-camera.mjs';
 import { offlineGround } from './lib/offline-ground.mjs';
 import { terracePads } from '../src/korea-stream.js';
+import { sha256Hex, verifyGlbBuffer } from '../scripts/lib/glb-watermark.mjs';
 import { bexcoPads } from '../scripts/lib/haeundae/bexco-ground.mjs';
 
 const id = 'civic-busan-bexco', floor = 3/64;
 const glb = readFileSync('public/models/heroes/'+id+'.glb');
 const model = JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+const stamp = JSON.parse(readFileSync('data/asset-watermark-registry.json')).assets.find(x=>x.path==='models/heroes/'+id+'.glb');
+assert.equal(stamp.bytes, glb.length);
+assert.equal(stamp.sha256, sha256Hex(glb));
+assert.ok(verifyGlbBuffer(glb, {blind:true}).passed);
 assert.equal(model.meshes.length,1);
 assert.equal(model.meshes[0].primitives.length,1);
 assert.equal(model.materials.length,1);

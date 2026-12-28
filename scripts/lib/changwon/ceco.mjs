@@ -16,6 +16,7 @@ import { turn, wind } from './giwa.mjs';
 import { id, top, degrees, entrances, approaches, corner, siteMeta, forecourtClear } from './ceco-site.mjs';
 import { palette, finish } from './ceco-light.mjs';
 import { plaza } from './ceco-plaza.mjs';
+import { registerFiles } from '../../watermark-assets.mjs';
 
 const root = resolve(import.meta.dirname, '../../..');
 const WALL = 0xc7c8c5, GREY = 0x9aa0a3, WHITE = 0xd3d3ce, FRAME = 0xc3c8ca, ROOF = 0xbdb8ab, BASE = 0x7f8383, LOW = -7;
@@ -98,5 +99,6 @@ export async function writeCeco(){
   wind(L);
   const result=await exportLeveled(L,id,{root:join(root,'public'),finish});
   register();
+  registerFiles(['public/models/heroes/' + id + '.glb'], {rootDir:root});
   return result;
 }

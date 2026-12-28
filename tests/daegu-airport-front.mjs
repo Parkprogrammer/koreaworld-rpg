@@ -8,7 +8,7 @@ import {KHRMeshQuantization} from '@gltf-transform/extensions';
 import {Ray,Triangle,Vector2,Vector3} from 'three';
 import {PNG} from 'pngjs';
 import {airports,local,pavementLevel,point} from '../public/airports/layout.js';
-import {verifyGlbBuffer} from '../scripts/lib/glb-watermark.mjs';
+import {sha256Hex,verifyGlbBuffer} from '../scripts/lib/glb-watermark.mjs';
 
 const json=path=>JSON.parse(readFileSync(path,'utf8'));
 const airport=airports.find(a=>a.code==='TAE'), [terminal]=airport.terminals;
@@ -38,6 +38,7 @@ const {standardCount,detailWithin}=node.getExtras();
 assert.ok(detailWithin>190&&standardCount%3===0&&standardCount<I.length);
 assert.ok(standardCount/3<4300&&I.length/3<10500&&raw.length<500000);
 assert.equal(reg.bytes,raw.length);
+assert.equal(reg.sha256,sha256Hex(raw));
 assert.equal(reg.tris,I.length/3);
 assert.ok(verifyGlbBuffer(raw,{blind:true}).passed);
 const light=PNG.sync.read(Buffer.from(material.getEmissiveTexture().getImage()));
