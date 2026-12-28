@@ -54,7 +54,7 @@ export function itinerary(access, { enN, kept }) {
   if (stops.length > 1) html += button('ferry', '구간별 여객선 찾기');
   else html += button('sail', '주변 여객선으로 다음 장소 찾기');
   if (stops.length > 1) html += button('train', '구간별 직행열차 찾기');
-  if (stops.length > 1) html += button('link', '구간별 직행버스 찾기');
+  if (stops.length > 1) html += button('link', '구간별 직행과 환승 버스 찾기');
   if (stops.length > 1) html += button('tripedit', '일정 편집');
   if (stops.length > 1) html += button('undo', '마지막 장소 빼기');
   if (stops.at(-1)[1].split(',')[0] === '버스 정류장') html += button('bus', '다음 정류장과 버스 노선');
