@@ -3,6 +3,7 @@ import { here as inside, watch, lend, FAR, pack, unpack, packBody, packGear, STI
 import { ease, held } from './gear.js';
 import { nearest, beside, HIGH } from './ride-along.js';
 import { createOfficers, createWatch, TOKEN as LOOK_N, turn as crewTurn } from './officers.js';
+const LOOK_R = /^r[0-9a-z]{15}$/;                                                    // a police riot bus is after them: riot-share.js
 import {aircrew,flightPose,attitude} from './aircrew.js';
 // 함께하기(멀티플레이) 본체. Vite 번들 밖 모듈이라 온라인 버튼을 처음 누를 때 한 번 받습니다(400KB JS 가드에 안 셈).
 // 움직임은 gwanak-rpg net.js(MIT, 같은 저자) 방식을 옮겼습니다: 받은 자리 사이 속도를 추정해 다음 소식까지 앞을 내다보고(데드 레코닝, 최대 0.22초),
@@ -11,7 +12,7 @@ import {aircrew,flightPose,attitude} from './aircrew.js';
 // 자르기 때문에, 서울/전국 좌표는 10km 칸 번호와 800m 높이 칸을 꾸미기 토큰(look: c{cx+100}x{cz+100}y{yb})으로 함께 보내고 받는 쪽이 다시 더합니다.
 // 걷기, 운전(차종), 비행 수트 상태도 look 토큰(m{w|d|a|f}{차종})으로 나눕니다. 채팅은 같은 서버의 전체 채팅(?chat=1)을 학교 id와 방으로 걸러 씁니다.
 import { createCrew } from './crew.js';
-import { EXTRA, turnOf, withExtra, packExtra } from './look-extra.js';
+import { EXTRA, RACE as LOOK_Q, turnOf, withExtra, packExtra } from './look-extra.js';
 
 // What the realistic people do for each of the eight emotes (public/people/gestures.js), in the order of EMOTES
 export const EMOTE_GESTURES = ['wave', 'thumb_up', 'laugh', 'big_heart', 'cheer', 'surprise', 'bow', 'dance'];
@@ -171,7 +172,7 @@ export function createOnline(g) {
     if (!e.car || e.mode !== 'd' || e.carId !== 'fishingboat') { S.remove(e.deck); e.deck = null; return; }
     S.move(e.deck ||= S.add(decks.SHAPES.fishingBoat), x, y, z, Math.sin(e.yaw), Math.cos(e.yaw));
   }
-  function dropPeer(e) { officers.off(e); pedals?.off(e); gears?.off(e); if (e.deck) decks.solidsOf()?.remove(e.deck); e.avTok = ''; e.av?.dispose(); e.av = null; e.root.removeFromParent(); dropSprite(e.label); dropSprite(e.bub); dispose(e.person); dispose(e.suit); peers.delete(e.id); }   // 차 모형은 차고 캐시와 지오메트리를 같이 써서 버리지 않는다
+  function dropPeer(e) { officers.off(e); riots?.off(e); pedals?.off(e); gears?.off(e); if (e.deck) decks.solidsOf()?.remove(e.deck); e.avTok = ''; e.av?.dispose(); e.av = null; e.root.removeFromParent(); dropSprite(e.label); dropSprite(e.bub); dispose(e.person); dispose(e.suit); peers.delete(e.id); }   // 차 모형은 차고 캐시와 지오메트리를 같이 써서 버리지 않는다
   function setLabel(e) {
     const key = e.name + '|' + e.mode;
     if (key === e.labelKey) return;
@@ -254,8 +255,10 @@ export function createOnline(g) {
       alive.add(o.id);
       const e = peers.get(o.id) || makePeer(o); e.heardAt = now;
       let cx = 0, cz = 0, yb = 0, mode = 'w', car = '';
-      let vt = '', xt = '', nt = ''; for (const t of o.look || []) { let m; if ((m = LOOK_C.exec(t))) { cx = +m[1] - 100; cz = +m[2] - 100; yb = +m[3]; } else if ((m = LOOK_M.exec(t))) { mode = m[1]; car = m[2]; } else if (LOOK_V.test(t)) vt = t; else if (EXTRA.test(t)) xt = t; else if (LOOK_N.test(t)) nt = t; }
+      let vt = '', xt = '', nt = '', qt = '', rt = ''; for (const t of o.look || []) { let m; if ((m = LOOK_C.exec(t))) { cx = +m[1] - 100; cz = +m[2] - 100; yb = +m[3]; } else if ((m = LOOK_M.exec(t))) { mode = m[1]; car = m[2]; } else if (LOOK_V.test(t)) vt = t; else if (EXTRA.test(t)) xt = t; else if (LOOK_N.test(t)) nt = t; else if (LOOK_R.test(t)) rt = t; else if (LOOK_Q.test(t)) qt = t; }
+      if (qt) vt = e.avTok; e.race = qt;                                       // in a race together: racing/meet.js
       if (nt) { vt = e.avTok; e.crewTok = nt; e.crewAt = now; }             // officers stand round them: officers.js
+      if (rt) { vt = e.avTok; e.riotTok = rt; e.riotNew = true; }
       if (xt) { vt = e.avTok; if (xt !== e.avExtra) { e.avExtra = xt; e.avDelay = e.avRetryAt = 0; } }          // the two halves of a look take turns
       // Walking pose suffixes identify a shared station, carriage or scheduled flight.
       // 'mwdown': 쓰러져 구급대원을 기다린다 (life/casualties.js). 장소가 아니므로 같은 거리에 그대로 보인다
@@ -342,6 +345,19 @@ export function createOnline(g) {
   const myExtra = av => { const now = performance.now(); if (now - extraT > 2000) { extraT = now; const p = av.profile, k = JSON.stringify(p); if (k !== extraOf) { extraOf = k; extraIs = packExtra(p); } } return extraIs; };
   // Officers and guards round me, in the axes my own place is sent in
   const around = createWatch(); let guards = '', guardsT = 0;
+  // The riot bus sent for me and its officers. The module comes with the first bus, mine or another player's
+  let riotKit = null, riots = null, riotP = null, riotTok = '', riotT = 0;
+  const riotLoad = () => riotP ||= import('./riot-share.js').then(m => { riotKit = m; riots = m.createRiotShare({ THREE, scene, seen }); }, () => { riotP = null; });
+  function myRiot(now) {
+    if (now - riotT < 250) return riotTok; riotT = now; riotTok = '';
+    const B = (st.mode === 'walk' || st.mode === 'drive') && !inside() && !ride && !flight() && !taken() ? globalThis.__game?.traffic?.dispatch?.custody?.pursuit?.riotBus : null, q = B?.share?.(); if (!q) return '';
+    if (riotKit) riotTok = riotKit.write(q); else riotLoad();
+    return riotTok;
+  }
+  function riotFrame(dt, now) {
+    for (const e of peers.values()) if (e.riotNew) { if (!riots) { riotLoad(); break; } e.riotNew = false; if (e.has && !e.room) riots.hear(e, e.riotTok, now); }
+    riots?.frame(dt, now);
+  }
   function myGuards(p, now) {
     if (now - guardsT > 200) { guardsT = now; guards = ride || flight() || st.airCabin || taken() || st.mode !== 'walk' ? '' : around(st.pos, aboard ? -aboard.pose.yaw : (p.yaw ?? st.yaw) - st.yaw); }
     return guards;
@@ -352,9 +368,9 @@ export function createOnline(g) {
     if (Math.abs(p.z - cz * CELL) > KEEP) cz = Math.round(p.z / CELL);
     const ry = p.y - yb * YB; if (ry > 950 || ry < -150) yb = clamp(Math.floor((p.y + 100) / YB), 0, 40);
     const m = aboard ? 'b' : taken() ? 't' : ride ? 'p' : st.mode === 'drive' ? (isAircraft?.() ? 'a' : 'd') : st.mode === 'fly' ? 'f' : 'w';
-    const now = performance.now(), crowd = myGuards(p, now), slot = crowd ? crewTurn(now) : '';
+    const now = performance.now(), dash = meetKit?.token || '', crowd = dash ? '' : myGuards(p, now), riot = dash ? '' : myRiot(now), slot = crowd || riot ? crewTurn(now) : '';
     const av = globalThis.__game?.avatar, vt = av?.status === 'ready' && (av.onlineToken?.() || av.tok?.()) || '', more = av?.realistic && vt[0] === 'v' && (slot ? slot === 'x' : turnOf(now)) ? myExtra(av) : '';   // 세 번째 토큰: 내 꾸민 외형
-    return ['c' + (cx + 100) + 'x' + (cz + 100) + 'y' + yb, 'm' + m + (aboard ? aboard.token : m === 't' ? plainId(taken().id) : m === 'd' || m === 'a' ? plainId(st.airPilot?.net.room || st.car?.id) : ride ? tagOf(ride.id) : p.room || (m === 'w' && globalThis.__koopCasualties?.of('player') ? 'down' : m === 'w' && (globalThis.__koopMiles?.token || globalThis.__koopDuty?.token) || '')), ...(slot === 'n' ? [crowd] : more ? [more] : vt ? [vt] : [])];
+    return ['c' + (cx + 100) + 'x' + (cz + 100) + 'y' + yb, 'm' + m + (aboard ? aboard.token : m === 't' ? plainId(taken().id) : m === 'd' || m === 'a' ? plainId(st.airPilot?.net.room || st.car?.id) : ride ? tagOf(ride.id) : p.room || (m === 'w' && globalThis.__koopCasualties?.of('player') ? 'down' : m === 'w' && (globalThis.__koopMiles?.token || globalThis.__koopDuty?.token) || '')), ...(dash ? [dash] : slot === 'n' ? [riot && (!crowd || riotKit.turn(now)) ? riot : crowd] : more ? [more] : vt ? [vt] : [])];
   }
   function publish(dt, force) {
     if (state !== 'online') return;
@@ -629,19 +645,24 @@ export function createOnline(g) {
     if ((e.act.gear === 'ski' || e.act.gear === 'snowboard') && !e.act.arg.air) { const h = globalThis.__game.heightAt?.(p.x, p.z); if (Math.abs(h - p.y) < 4) p.y = h; }
     return false;
   }
+  // 함께하는 레이스 (racing/meet.js): 누가 레이스를 모으거나 내가 모으려고 할 때 한 번 받는다
+  let meetKit = null, meetP = null, meetT = 0;
+  const meet = () => meetP ||= import('../racing/meet.js').then(m => meetKit = m.createMeet({ me: () => tagOf(myId), online: () => state === 'online', toast, hide: () => { panel.hidden = true; },
+    peers: () => [...peers.values()].filter(e => e.race && e.has).map(e => ({ tag: tagOf(e.id), name: e.name, token: e.race, root: e.root, v: Math.hypot(e.vx, e.vz) })) })).catch(e => { meetP = null; throw e; });
   function update(dt) {
     if (st.airPilot && (st.mode !== 'drive' || st.airPilot.ticket !== st.tpFrom || st.car.id !== 'airliner')) st.airPilot = null;
     if (state === 'online' && (poseT += dt) >= .1) { publish(poseT); poseT = 0; }
     const here=st.metro?.net || st.pos, room = inside();
     if (myBub) { myBub.position.set(here.x, here.y + (st.mode === 'drive' ? 2.9 : 2.5), here.z); if ((myBubT -= dt) <= 0) { dropSprite(myBub); myBub = null; } }
     if (race) raceTick();
+    if ((meetT -= dt) <= 0) { meetT = .2; if (meetKit) meetKit.tick(); else for (const e of peers.values()) if (e.race) { meet().catch(() => {}); break; } }
     if (peers.size) offers();
     if (!panel.hidden && (panelT += dt) > 1) { panelT = 0; renderPanel(); }   // before the return below, or the last friend to leave stays in the list
     // The room talks ten times a second while a friend is in it. Silence means a dead line that has not closed yet (a phone that changed networks)
     if (socket && (state === 'connecting' || peers.size) && performance.now() - heard > 12000) { const s = socket; s?.close(); s?.onclose?.({}); }
     if ((flight() && peers.size) || manifest) showPassengers(flight());
     if (!peers.size) { crew.step(dt); drive(dt); return; }
-    const now = performance.now();
+    const now = performance.now(); riotFrame(dt, now);
     camera?.getWorldPosition?.(camP);
     const seats=cabin();
     let passengers=0;
@@ -865,7 +886,7 @@ export function createOnline(g) {
   }
   updateBtn();
   return {
-    join, leave, button, inviteUrl, say, openChat, emote, rideWith: id => rideWith(peers.get(id)), stopRide, startRace,
+    join, leave, button, inviteUrl, say, openChat, emote, rideWith: id => rideWith(peers.get(id)), stopRide, startRace, meet,
     update,
     peers: () => [...peers.values()].map(e => ({ id: e.id, room: e.room, act: e.act, at: e.root.position.toArray(), name: e.name, mode: e.mode, aboard: !!flight() && (e.flight || e.room) === flight().net.room, car: !!e.car, carId: e.carId, shown: e.root.visible, seat:e.seated, x: e.x, y: e.y, z: e.z, tx: e.tx, tz: e.tz, vx: e.vx, vz: e.vz, av: !!e.av, avTok: e.avTok })),
     // 27차 비평: 연결 중(conn)에 벌써 시계가 실제 시각으로 바뀌어 깃든 시민의 하루가 건너뛰어졌다. 실제로 방에 들어간 뒤부터 나갈 때까지만 (다시 붙는 중은 포함)

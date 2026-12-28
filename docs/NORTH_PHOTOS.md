@@ -480,6 +480,13 @@ The [cab door](https://commons.wikimedia.org/?curid=31723115) has three leaves a
 
 Pyongyang lines 1, 2 and 3 use 79 stop positions across both directions. Three platform entries on line 3 refer to two distinct mapped points, both to the right of the track. Opening on the right at the other stops is an assumption. In Chongjin and Wonsan the doors stay closed. Estimated dimensions include a 13.9 m short car, two articulated designs of about 26 and 30.3 m, bogie centres and a contact wire 5.39 m above the rail. Door mechanisms, their motion, vestibules and the service pattern are estimates. Numbers are illustrative. The green livery in Chongjin and fleet mix in Wonsan remain unverified.
 
+<a id="concrete-balconies"></a>
+### 아파트 발코니 / Apartment balconies
+
+- [함흥 역전거리](https://www.flickr.com/photos/kernbeisser/2483178436/)와 [청진](https://www.flickr.com/photos/zaruka/9257306155/)의 처마, 세로 칸막이와 콘크리트 난간 아래쪽을 참고했다. The top canopy, vertical screens and concrete edges follow views of Yokjon Street in Hamhung and a block in Chongjin.
+- [남포](https://www.flickr.com/photos/zaruka/3964562070/)에서 양쪽으로 갈라진 발코니를, [개성](https://www.flickr.com/photos/mytripsmypics/6285826826/)에서 난간 아래쪽의 얼룩과 창 앞 그늘을 살폈다. Nampo shows two short balcony stacks. Kaesong shows stains below the parapets and shade over the windows.
+- [평양](https://www.flickr.com/photos/mytripsmypics/7273022620/)의 화분과 [위화도](https://www.asiapress.org/korean/2025/10/photo/after_one_year-2/)의 빨래도 참고했다. Plants in Pyongyang and laundry on Wihwa Island informed the small household details. The map has no record of the contents of individual balconies.
+
 <a id="chongsan"></a>
 ### 청산리혁명사적관 / Chongsan-ri Revolutionary Museum
 
@@ -967,6 +974,18 @@ The visible bands in Sentinel-2 L2A scenes from 12 August 2025, 14 May and 11 an
 
 [Page 29 of the pictorial](https://www.kancc.org/data/file/pdf_ebook/1238483169_u6DfnM4C_aa700117c1d5fe2f22140e5139f955fd626dca5c.pdf#page=29) shows buttons and pockets on a pink work jacket, a pale hat with a broad pink brim and a basket on a shoulder strap. Compare the [white supports between the trees](https://www.bannedthought.net/Korea-DPRK/PictorialKorea/2014/PK2014-11-OCR.pdf#page=4), [fruit being loaded](https://www.kancc.org/bbs/board.php?bo_table=news&page=605&wr_id=37716) and [lanes between the plots](https://bannedthought.net/Korea-DPRK/PictorialKorea/2016/PK2016-11-OCR.pdf#page=3). The worker is fictional. The pose, location and hours are artistic choices. The figure is excluded from population counts.
 
+<a id="kimchaek-walks"></a>
+
+### 김책역 북쪽 빨래터와 김책시장 북쪽 기와골목 / Two walks in Kimchaek
+
+- [2014년 김책의 하천과 낮은 다리](https://www.flickr.com/photos/21005841%40N04/15916208388/)를 보고 자갈밭을 가르는 좁은 물길과 물가의 대야, 빨래하는 두 무리, 다리 난간의 간격과 교각 모양을 잡았다. [동해안 길을 따라 찍은 AP 사진](https://www.theguardian.com/world/gallery/2014/oct/24/sp-north-korea-pictures-road-trip)에서 돌이 드러난 하상과 둑 위의 흰 담도 살폈다.
+- [김책의 흰 담 앞을 지나는 사람들](https://www.flickr.com/photos/32681890%40N06/23938671732/)을 보고 녹색 담장 기와와 회색 테두리, 하얀 용마루와 짚, 배추밭을 만들었다. 장화 색과 밀짚모자, 낫과 붉은 기, 자전거 앞바구니도 이 사진에서 따왔다. 자전거를 손으로 끌 때의 자세는 [개성 인근 사진](https://www.flickr.com/photos/mytripsmypics/39182628314)도 참고했다.
+- [다리](https://www.openstreetmap.org/way/226988712)와 [시장](https://www.openstreetmap.org/way/1112243788) 북쪽의 [길](https://www.openstreetmap.org/way/226988295)을 센티널 2호의 [2025년 9월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EL/2025/9/S2A_52TEL_20250927_0_L2A/TCI.tif), [2026년 6월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EL/2026/6/S2C_52TEL_20260602_0_L2A/TCI.tif), [2026년 9월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EL/2026/9/S2A_52TEL_20260912_0_L2A/TCI.tif) 영상과 대조했다. 10 m 해상도에서는 물길과 시가지의 큰 방향만 참고했다. 사진을 찍은 정확한 위치, 집의 뒷면과 치수는 알 수 없어 추정했다. 두 이름은 게임에서 찾기 쉽게 붙였다.
+
+The Kimchaek photographs informed the two groups by the stream, low bridge, framed plaster wall, tiled roofs, clothing and hand tools. The AP series and the rural bicycle photograph helped with the riverbed and stance. The mapped bridge and lane and 10 m imagery informed the general layout. The search names, placement, unseen sides, dimensions, characters, motions and seasonal changes are interpretations for the game. All meshes and textures were made for these scenes.
+
+© OpenStreetMap contributors. Contains modified Copernicus Sentinel data (2025, 2026).
+
 <a id="chongjin-walk"></a>
 
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
@@ -1023,8 +1042,9 @@ The bends of [OpenStreetMap way 134112903](https://www.openstreetmap.org/way/134
 
 - [만포 수확철 사진 열 장](https://www.asiapress.org/korean/2024/11/photo/superlens-5/) 가운데 [밭에서 쉬는 소와 달구지](https://www.asiapress.org/korean/wp-content/uploads/2024/11/asia20241120_2_3.jpg)를 바탕으로 옆판 세 장과 바퀴살, 접은 다리, 빈 포대의 늘어진 입구와 푸른 꽃무늬 머릿수건을 만들었다. 보이지 않는 쪽은 [금야의 달구지](https://www.flickr.com/photos/zaruka/4963614693/)와 [누운 소의 다리](https://commons.wikimedia.org/wiki/File:Recumbent_Cow_-_geograph.org.uk_-_434813.jpg)를 참고했다. 틀의 치수와 인물, 동작은 게임용으로 구성했다.
 - [만포시의 옥수수와 채소 재배](https://encykorea.aks.ac.kr/Article/E0017752)와 [다른 농장의 수확철 풍경](https://www.asiapress.org/korean/2023/10/nk-economys/poor-harvest4/)도 참고했다. [포상이라는 옛 지명](https://cybernk.net/infoText/InfoAdminstDetail.aspx?direct=1&sc=A34005002&tid=AD0400044242)과 [지도에 남은 마을](https://www.openstreetmap.org/node/9515546528) 근처에서 [농로](https://www.openstreetmap.org/way/668123611)와 [2026년 9월 16일 센티널 2호 영상](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/BL/2026/9/S2C_52TBL_20260916_0_L2A/TCI.tif)을 대조했다. 농로 옆에 고른 밭은 촬영 지점이 확인되지 않아 추정 배치했다.
+- [2023년 9월 평안북도 삭주의 수확 현장](https://www.asiapress.org/korean/2023/10/nk-economys/poor-harvest1/)에서 [베어 낸 옥수숫대를 묶어 밭에 세워 둔 모습](https://www.asiapress.org/korean/wp-content/uploads/2023/10/0004-2023-10-11-14.34.35_81180c5b-1024x768-1.jpg)을 참고했다. 삭주 사진은 줄기를 모아 묶는 방법과 밑동이 벌어지는 모양을 살피는 데만 썼다. 포상의 필지 경계와 이랑의 너비, 더미 위치는 추정했다.
 
-The Manpo photographs inform the cart, clothing and resting ox. The example from Kumya and the anatomy reference help with the hidden side. The dimensions, figures, gestures and seasonal staging are original. Posang is a local and historical place name. The farm track is mapped, but the exact field in the photograph is unknown. We used OpenStreetMap and 10 m satellite imagery to choose a plausible spot nearby.
+The Manpo photographs inform the cart, clothing and resting ox. The example from Kumya and the anatomy reference help with the hidden side. The dimensions, figures, gestures and seasonal staging are original. Posang is a local and historical place name. The farm track is mapped, but the exact field in the photograph is unknown. We used OpenStreetMap and 10 m satellite imagery to choose a plausible spot nearby. The gathered tops and splayed ends of cut stalks follow a September 2023 photograph from Sakju in North Pyongan. The parcel boundaries, row spacing and placement of the bundles at Posang are estimates.
 
 © OpenStreetMap contributors. Contains modified Copernicus Sentinel data (2026).
 
@@ -1143,6 +1163,27 @@ The [view down the lane](https://kkfonline.com/wp-content/uploads/2022/10/3598.j
 [동쪽에서 본 담](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg)에 흰 기둥과 구멍이 뚫린 회색 판이 번갈아 보인다. [집 사이를 내려다본 사진](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg)에는 집 옆의 좁은 길과 줄지은 이랑이 나온다. 게임에서는 스무 집터의 뒷담을 두 집씩 공유하고 옆길로 난 대문을 열어 두었다. 담과 문의 치수, 구멍 무늬와 작물의 종류, 계절별 생장은 추정했다.
 
 The [view from the east](https://kkfonline.com/wp-content/uploads/2022/10/3595.jpg) shows white piers between pierced grey screens. The [view between houses](https://kkfonline.com/wp-content/uploads/2022/10/3598.jpg) shows narrow side paths and rows of crops. In the game, pairs of plots share a rear wall and the side gates stand open. Wall heights, gate widths, perforation patterns and seasonal crops are estimates.
+
+<a id="songhak-ri"></a>
+
+### 송학리 농촌마을 / Songhak-ri Farm Village
+
+[송학리](https://www.openstreetmap.org/node/9367313772)와 [송학분기점](https://www.openstreetmap.org/node/11837883556) 사이의 도로 방향과 [건물 윤곽](https://www.openstreetmap.org/way/1274936116)은 © OpenStreetMap contributors, ODbL 자료를 사용했다. [2007년 5월 계곡 사진](https://commons.wikimedia.org/wiki/File:Songhak-ri.jpg)에서 강가 경작지와 산의 관계를 살폈다.
+
+- Sentinel-2 L2A 자연색 영상 [2025년 5월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EN/2025/5/S2C_52TEN_20250511_0_L2A/TCI.tif), [2025년 9월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EN/2025/9/S2C_52TEN_20250918_0_L2A/TCI.tif), [2026년 8월](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EN/2026/8/S2B_52TEN_20260809_0_L2A/TCI.tif)과 대조했다. 해상도는 10m다. 네 줄의 주택 구역에 길게 이어지는 붉은색을 참고했다. 게임에서 골라낸 24동, 24동, 23동, 22동은 지도에 그려진 건물 수다. 세대 수는 알 수 없다.
+- [회령시 창효리 사진 모음](https://www.ccietv.com/index.php?a=show&c=index&catid=33&id=17234&m=content), [창효리 국문 보도](https://www.dailynk.com/20221123-2/)와 [창태리 기사에 실린 사진](https://www.rfa.org/korean/in_focus/food_international_org/houseconstruction-04152024090254.html)을 참고했다. 맞배지붕, 흰 처마와 모서리, 환기창, 현관 차양과 굴뚝은 회령 지역 사례를 응용한 창작이다. 지붕 한 채의 모양이나 색, 건축 연도는 위성사진으로 판별하기 어렵다.
+
+The lane and footprints follow OpenStreetMap. The May 2007 photograph records the valley. The 10 m Sentinel images indicate a band of red along four rows of buildings. The 93 outlines count buildings in the game map. Occupancy is unknown. Gables, white trim, vents, door hoods and stacks are interpretations based on other houses in the Hoeryong area, including Changhyo-ri. The photographs and satellite imagery were used for reference only.
+
+Contains modified Copernicus Sentinel data (2025 and 2026).
+
+[창효리의 흰 기둥과 회색 기단](https://www.ccietv.com/uploadfile/2022/1116/20221116052815519.jpg), [맞배지붕 앞의 낮은 담](https://www.ccietv.com/uploadfile/2022/1116/20221116052853224.jpg)을 보고 격자 모양과 색을 정했다. 송학리의 담 위치는 추정했다. 게임 지도에서 도로가 가까운 열 곳은 비워 두고, 나머지 83곳은 현관 앞에 폭 2.34m의 출입구를 뒀다.
+
+The perforated apricot blocks, painted posts and cement footings draw on the two Changhyo-ri photographs above. The 83 yards, three courses of openings and gate widths are artistic choices fitted to the mapped houses and lane clearances.
+
+라진에서 찍은 [caitriana의 텃밭 사진](https://commons.wikimedia.org/wiki/File:Vegetable_garden_(30179692773).jpg)에서 잎이 포개진 모습과 포기 간격, 흙과 잎의 대비를 참고했다. [FAO와 WFP의 2008년 조사](https://www.fao.org/4/ai475e/ai475e00.htm)에는 농촌 가정에서 집과 가까운 텃밭에 배추와 콩을 길렀다는 기록이 나온다. 이랑의 위치와 개수, 포장재, 작물의 계절 표현은 송학리 지형에 맞춰 그렸다.
+
+A [photograph by caitriana in Rajin](https://www.flickr.com/photos/93221896@N00/30179692773) shows overlapping leaves in rows against dark soil. The 2008 FAO/WFP survey records cabbage and beans among the crops in household gardens. The positions and shapes of the beds, the paved paths and the seasonal growth cycle are interpretations for Songhak-ri. No photographic pixels are included in the game.
 
 <a id="jungphyong-village"></a>
 

@@ -47,13 +47,20 @@ for (const g of GEAR.slice(1)) {
   gear.draw(e);
   const bones = e.gear.R.mesh.skeleton.boneMatrices;
   assert.ok(bones.every(Number.isFinite) && bones.some(Boolean), g.is);
-  if (['ski', 'snowboard', 'surfboard', 'fall'].includes(g.is)) assert.equal(typeof e.gearArg.poseRide, 'function', g.is);
+  if (g.is === 'moonboat') assert.ok(Math.abs(Math.hypot(bones[12], bones[14]) - .25) < 1e-5 && Math.abs(bones[13] + .12) < 1e-5, 'the floor is at the feet of the passenger');
+  if (['ski', 'snowboard', 'surfboard', 'fall', 'moonboat'].includes(g.is)) assert.equal(typeof e.gearArg.poseRide, 'function', g.is);
   if (g.is === 'surfboard') for (const [move] of g.poses) {
     e.act.do = move; e.gearArg = { lean: 0 }; gear.step(e, .05, false); gear.draw(e);
     assert.ok(Math.abs(Math.hypot(bones[12], bones[14]) - (move === 'tread' ? 1.8 : 0)) < 1e-5, move + ': the board stays centred until a fall');
   }
   // The horse trots at the speed it is seen at and carries the rider; the crew of the dinghy sits across from the boom, on the hull.
-  if (g.is === 'horse') { e.vx = 3 * Math.sin(.4); e.vz = 3 * Math.cos(.4); for (let i = 0; i < 60; i++) { gear.step(e, .05, false); gear.draw(e); }
+  if (g.is === 'horse') { e.av = { obj: { scale: { y: .924 } } }; e.vx = 3 * Math.sin(.4); e.vz = 3 * Math.cos(.4); for (let i = 0; i < 60; i++) { gear.step(e, .05, false); gear.draw(e); }
+    assert.equal(typeof e.gearArg.poseRide, 'function');
+    const frame = new THREE.Matrix4().fromArray(bones);
+    for (const [part, x, y, z] of [['seat', 0, 1.19, -.04], ['L', .30, .64, 0], ['R', -.30, .64, 0]]) {
+      const target = new THREE.Vector3(...e.gearArg.tack[part]).multiplyScalar(.924).applyAxisAngle(new THREE.Vector3(0, 1, 0), e.yaw);
+      assert.ok(target.distanceTo(new THREE.Vector3(x, y, z).applyMatrix4(frame)) < 1e-5, 'nearby rider fits the moving horse on a slope');
+    }
     assert.equal(e.gear.gait.gait, 1); assert.ok(Math.abs(e.gearArg.saddle - 1.19) < .05); assert.ok(Math.abs(Math.hypot(bones[12], bones[14]) - .36) < 1e-5); assert.ok(bones[14] > 0, 'its middle is ahead of the rider'); }
   if (g.is === 'dinghy') for (const side of [-1, 1]) { e.gearArg = { lean: side * .3, down: boomCode(side * 40) }; for (let i = 0; i < 80; i++) { gear.step(e, .05, false); gear.draw(e); }
     const at = crewAt(e.yaw, side * .3, -side, false, {}); for (const [k, n] of [['x', 12], ['y', 13], ['z', 14]]) assert.ok(Math.abs(bones[n] + at[k]) < 1e-3, 'the crew sits in the hull'); }

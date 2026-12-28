@@ -77,7 +77,7 @@ function frame(kit,[x,y,z],angle=0,pitch=0,roll=0){
   return {point:kit.point?p=>kit.point(point(p)):point,face,box};
 }
 
-const leaf=[310,4,100,120],straw=[418,4,88,120],soil=[136,58,166,66];
+const leaf=[310,4,100,120],straw=[418,4,88,120],soil=[136,56,166,36],furrows=[136,99,166,25];
 const calico=[4,58,123,66];
 const wood=[4,4,224,45],weave=[236,4,66,46];
 function* materials(T){
@@ -129,8 +129,11 @@ function* materials(T){
   });
   yield;
   paint(straw,(u,v,g)=>{
-    const a=abs(u-.5),p=sin(83*u+sin(5*v)),b=cos(14*v+u*5);
-    const n=202+g*.87+p*17+b*14+min(16,(.4-a)*61);
+    const a=abs(u-.5),b=cos(13*v+u*5);
+    const x=10*u+.417*sin(u*13+v*1.47)+.177*cos(7*v+u*31),q=x-floor(x);
+    const ridge=sin((3.3+cos(.4*v))*q)*28+16*cos(31*u+4*b);
+    const shade=q<.153?33:0;
+    const n=192+g*.74+ridge+b*13+min(11,(.4-a)*69)-shade;
     return [n+7,n,n-11];
   });
   paint(soil,(u,v,g)=>{
@@ -140,11 +143,39 @@ function* materials(T){
     return [s+4,s,s-7];
   });
   yield;
+  function rows(bare){
+    paint(furrows,(u,v,g)=>{
+      const side=min(1,121*min(u,1-u),44*min(v,1-v));
+      const bend=.131*sin(4*v+7*u)+.078*sin(15*v+cos(8*u))+.043*cos(33*u+9*v);
+      const p=tau*(u*19+bend);
+      const mark=21*cos(p)+7*sin(2*p)-10*cos(p*.5);
+      const drift=12*sin(18*u+11*v)+8*cos(51*u-12*v);
+      const t=204+g*1.22+drift+side*mark+(1-side)*22;
+      const end=min(166*min(u,1-u),31*min(v,1-v));
+      const fringe=.492+.364*sin(91*u+8*cos(23*v))+.227*sin(164*u-59*v);
+      if(!bare)return [t+3,t,t-6,end<fringe?0:255];
+      // In winter the ground shows through the ends of the rows,
+      // windswept crests and occasional pockets in the furrows.
+      const bank=2.8+1.43*sin(17*u+8*v)+.95*cos(24*v)+.67*sin(39*u-9*v);
+      const pool=drift+mark*.517+g*.61+25*cos(13*u+6*v)+15*sin(17*v-9*u);
+      const patch=pool+max(0,bank+fringe-end)*34;
+      const t0=t+min(53,patch*.71);
+      return [t0+4,t0+2,t0-2,patch>37?0:255];
+    });
+  }
+  rows(false);
+  yield;
   const map=new T.DataTexture(pixels,width,scale);
   map.colorSpace=T.SRGBColorSpace;
   map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
   map.generateMipmaps=map.needsUpdate=true;
-  return map;
+  let winter=false;
+  function season(bare){
+    if(bare===winter)return;
+    winter=bare;rows(bare);
+    map.needsUpdate=true;
+  }
+  return {map,season};
 }
 
 // Folded forelegs and a pelvis resting to one side. Deepen the
@@ -679,6 +710,169 @@ function worker(kit,ground,id,group){
   if(id===2)openBag(k);
   return hands[id].map(k.point);
 }
+// Irregular pieces of the field west of the lane. The near edge follows
+// the bend in w668123611. The opening in the middle is the turning ground.
+// The four outside edges are inferred from the seasonal change in cover.
+const plots=[
+  [-40.1,-25.7,-20.5,-25.4,-18.9,5.26,-39.7,4.68,0],
+  [-20.18,-25.4,-6.49,-25.2,-5.94,4.91,-18.4,5.27,1],
+  [-5.91,-25.19,17.82,-24.43,18.31,-6.47,-5.82,-6.47,2],
+  [6.14,-6.24,18.41,-6.11,18.7,5.31,6.08,5.02,3],
+  [19.43,-24.38,37.06,-24.81,37.48,3.34,20.19,5.14,0],
+  [37.5,-24.83,52.88,-26.13,52.92,1.91,38.05,3.27,4],
+  [53.46,-26.22,75.23,-28.72,75.96,-.62,53.67,1.77,1],
+  [-48.51,-56.86,-19.89,-56.66,-20.63,-26.44,-46.37,-26.75,1],
+  [-19.51,-56.64,5.67,-56.11,5.81,-25.72,-20.23,-26.43,3],
+  [6.15,-56.08,26.62,-56.32,27.67,-25.36,6.61,-25.69,0],
+  [27.33,-56.35,49.72,-59.87,52.65,-26.81,28.16,-25.39,2],
+  [50.26,-59.91,75.71,-63.37,75.71,-29.44,53.28,-26.91,0],
+];
+
+// Project the furrows onto each triangle of the relief, including the
+// diagonal. Interpolate the print coordinates as well as the outline so
+// even the long runs stay continuous over changes in the slope.
+function grade(kit,paint,poly,level,tint){
+  for(let axis=0;axis<3;axis++){
+    const key=p=>axis===2?p[0]+p[1]:p[axis];
+    let lo=Infinity,hi=-Infinity;
+    for(const p of poly){
+      const t=key(p);
+      lo=min(lo,t);hi=max(hi,t);
+    }
+    const line=10*(floor((lo+.0001)/10)+1);
+    if(hi<line+.0001)continue;
+    const left=[],right=[];
+    let a=poly[poly.length-1],da=key(a)-line;
+    for(const b of poly){
+      const db=key(b)-line;
+      if(da*db<0){
+        const t=da/(da-db),q=a.map((x,i)=>x+(b[i]-x)*t);
+        left.push(q);right.push(q);
+      }
+      if(db<=0)left.push(b);
+      if(db>=0)right.push(b);
+      a=b;da=db;
+    }
+    grade(kit,paint,left,level,tint);
+    grade(kit,paint,right,level,tint);
+    return;
+  }
+  const point=([,,u,v,s,t])=>{
+    paint.push(s,t);
+    return [u,level(u,v)+.027,v];
+  };
+  const area=(a,b,c)=>(b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1]);
+  const a=poly[0];
+  for(let i=2;i<poly.length;i++){
+    const b=poly[i-1],c=poly[i],d=poly[i+1];
+    if(area(a,b,c)<.00001)continue;
+    const pair=d&&area(a,c,d)>.00001;
+    kit.face(point(a),point(b),point(c),pair?point(d):null,tint);
+    if(pair)i++;
+  }
+}
+
+const harvestColors=[0xb9a064,0x8a9642,0xc7a874,0x9a743d,0x768332];
+function* plain(kit,level,toXZ){
+  const slices=[],start=kit.count,paint=[];
+  for(const [i,row] of plots.entries()){
+    const [a,b,c,d,e,f,g,h,k]=row;
+    const shift=.053*(1+sin(5.16*i)),pitch=.825+.058*(i%4);
+    const at=(u,v,s,t)=>{
+      const r=s*pitch+(1-pitch)*(i%2?1-t:t);
+      // Reverse alternate prints so the winter patches and the ends
+      // of the furrows do not repeat across neighbouring plots.
+      return [...toXZ(u,v),u,v,i%3===1?1-r:r,(i%2?1-t:t)*(1-shift)];
+    };
+    const poly=[at(g,h,0,1),at(e,f,1,1),at(c,d,1,0),at(a,b,0,0)];
+    const first=kit.count;
+    grade(kit,paint,poly,level,harvestColors[k]);
+    slices.push(first,kit.count,k);
+    yield;
+  }
+  return {start,paint,slices};
+}
+
+// The top part of the soil print carries fine grit at foot level. The
+// lower strip spans a parcel, with an unploughed margin on each side.
+function colourGround(T,g,{start,paint,slices},season){
+  const {uv,color}=g.attributes;
+  const [x,y,w,h]=furrows;
+  for(let i=0;i<paint.length;i+=2){
+    uv.setXY(start+i/2,(x+paint[i]*w)/512,1-(y+paint[i+1]*h)/scale);
+  }
+  const shades={
+    bare:[0xbcb4a6,0xc2b5aa,0xcac2b9,0xafa79a,0xc9beb2],
+    spring:[0xb8a66d,0xb79463,0xb4a473,0xab8151,0xc4a979],
+    summer:[0x88a44f,0x84993d,0xb3af59,0x6b9032,0x99a53b]
+  };
+  const swatch=new T.Color();
+  return k=>{
+    season(k==='bare');
+    const palette=shades[k]||harvestColors;
+    for(let j=0;j<slices.length;j+=3){
+      swatch.setHex(palette[slices[j+2]]);
+      const end=slices[j+1];
+      for(let n=slices[j];n<end;n++)color.setXYZ(n,swatch.r,swatch.g,swatch.b);
+    }
+    color.needsUpdate=true;
+  };
+}
+
+// After the harvest the cut stalks stand in small tied shocks. Wind
+// opens the foot and the cut ends fan out above the dark binding.
+const shocks=[
+  [-9.63,.819,1.046],[-9.81,-1.27,1.211],[-9.65,-3.56,.959],
+  [9.839,-2.52,1.11],[13.16,-2.614,.937],
+  [-4.37,-14.83,1.221],[.34,-14.91,.992],[4.52,-14.65,1.146],
+  [9.76,-14.72,1.19],[14.3,-14.95,1.136],
+  [30.35,-35.81,1.391],[35.02,-36.08,1.285],[39.8,-36.23,1.354]
+];
+function* sheaves({face},ground){
+  // Triangulate the bent blades. Reverse the second half of the print
+  // so its fibres continue across the diagonal with their own normal.
+  const [u,v,w,h]=straw,other=[u+w,v+h,-w,-h];
+  function fold(a,b,c,d,col){
+    face(a,b,c,null,col,straw);
+    face(c,d,a,null,col,other);
+  }
+  const stalks=[0xc1985e,0xad8152,0xd4ac71,0xc49f63,0xd7b886,0xc29965,0xa07b51];
+  for(const [j,[x,z,k]] of shocks.entries()){
+    const n=j<5?7:6;
+    const y=ground(x,z),lean=.165*sin(6.83*j+1);
+    const point=(i,r,h,sway=0)=>{
+      const u=tau*i/n+j*.613,b=r*k*(1+.154*cos(3*u+j)+.114*sin(5*u+j));
+      const p=x+b*cos(u+sway)+lean*h,q=z+b*sin(u+sway)+.07*h;
+      return [p,h?y+h*k:ground(p,q)+.009,q];
+    };
+    const foot=i=>point(i,.607+.061*cos(j+5*i*tau/n),0);
+    const waist=i=>point(i,.358,.472+.076*sin(i*tau/n+j));
+    const tie=i=>point(i,.151,.696+.011*sin(j+i*tau/n));
+    const knot=i=>point(i,.139,.742+.011*sin(j+i*tau/n));
+    const crown=i=>point(i,.167+.089*sin(j+i*tau/n),
+      1.008+.127*cos(j+2*i*tau/n)+.046*sin(i*tau/n),-.197);
+    for(let i=0;i<n;i++){
+      const col=stalks[(i+2*j)%7];
+      const a=i+1;
+      fold(foot(a),foot(i),waist(i),waist(a),col);
+      face(waist(a),waist(i),tie(i),tie(a),col,straw);
+      // The rope is part of the silhouette, including the distant rows.
+      face(tie(a),tie(i),knot(i),knot(a),0x735330,weave,.58);
+      fold(knot(a),knot(i),crown(i),crown(a),col);
+      face(crown(a),crown(i),point(i,0,.891),null,0x86633e,straw);
+      const blade=point(i+.27,.353+.091*sin(i+j),1.012+.118*cos(i*3.77+j));
+      face(knot(i),point(i+.34,.149,.746),blade,null,0xe3bd89,straw);
+      // Long dry leaves come loose in the wind. Use both sides of the
+      // crease, and let a few stalks stick up above the binding.
+      const d=.114*cos(i*3.5+j*.82),h=.326+.141*sin(j+4.97*i);
+      const l=point(i-.22,.321,.554),r=point(i+.11,.343,.581);
+      const s=point(i-.36,.534,h+d),t=point(i-.183,.557,h);
+      fold(l,r,t,s,0xebc77f);
+      face(s,t,point(i-.577,.686,.094+h*.273,-.136),null,0xcd9d6d,straw);
+    }
+    yield;
+  }
+}
 
 // Little patches of chaff on the turning headland, all lifted from
 // the relief under their corners. No crop or soil extends to the road.
@@ -738,6 +932,9 @@ function* litter(kit,h,rand){
     const start=p(.031,0,.022);
     const a0=p(length*.572,.013,.031+.055*rand());
     const a1=p(length*.437,-.016,a0[1]-h(a0[0],a0[2])+.004);
+    // Keep the original seed for the crops. Leave every fourth chip
+    // out, and skip the chaff already hidden by the wagon.
+    if(j%4===3||abs(x)<.877&&abs(z-.192)<1.469)continue;
     const tint=debris[j%5];
     face(start,a0,a1,null,tint);
     face(a1,a0,p(length,0,.024),null,tint);
@@ -829,7 +1026,9 @@ function* crops(kit,h){
     yield;
   }
   for(let i=0;i<7;i++)maize(kit,h,rand,-4.911+rand()*.547,-2.48+.666*i,true);
-  return {start,stalk};
+  const cut=kit.count;
+  yield* sheaves(kit,h);
+  return {start,stalk,cut};
 }
 
 // The driver's grip, the brass ring and both ends of the tether
@@ -860,20 +1059,25 @@ function movement({joints,root},x,z){
   };
 }
 
-function foliage(g,{start,stalk}){
+function foliage(g,{start,stalk,cut},tint,stacks){
   const data=g.attributes.color;
-  const colors=data.array.slice(stalk*3);
+  const colors=data.array.slice(stalk*3,cut*3);
   const winter=g.index.array.indexOf(start),spring=g.index.array.indexOf(stalk);
-  let state,last,stamp;
-  return (read,now=Date.now())=>{
+  const summer=g.index.array.indexOf(cut);
+  g.setDrawRange(0,summer);
+  let state,last,stamp,wanted;
+  return (read,pos,now=Date.now())=>{
     if(!read)return;
     const day=floor((now+32400000)/86400000);
-    if(last===read&&day===stamp)return;
-    last=read;stamp=day;
-    const k=read(now,41.07,186).k;
-    if(state===k)return;
+    if(last!==read||day!==stamp){
+      last=read;stamp=day;
+      wanted=read(now,41.07,186).k;
+    }
+    const k=wanted;
+    if(state===k||!stacks(k==='autumn',pos))return;
     state=k;
-    g.setDrawRange(0,k==='bare'?winter:k==='spring'?spring:g.index.count);
+    tint(k);
+    g.setDrawRange(0,k==='bare'?winter:k==='spring'?spring:k==='autumn'?g.index.count:summer);
     if(k==='bare'||k==='spring')return;
     const rgb=k==='summer'?[.398,1.072,.367]:[1,1,1];
     for(let i=0;i<colors.length;i++)data.array[3*stalk+i]=min(65535,round(colors[i]*rgb[i%3]));
@@ -893,8 +1097,18 @@ export function createScenery({T,scene,terrain,collider,sites:[origin]}){
   const c=cos(angle*degree),s=sin(angle*degree);
   const tx=floor(x/1000),tz=floor(z/1000);
   const toXZ=(u,v)=>[x+c*u-s*v,z+c*v+s*u];
-  const bounds=[],people=[];
-  let season,show=false,mesh,crew,move,job,gone=false;
+  const bounds=[],people=[],hay=[];
+  let season,laid=false,show=false,mesh,crew,move,job,gone=false;
+  const occupied=(boxes,pos)=>pos&&boxes.some(b=>pos.x>b.x0-.48&&pos.x<b.x1+.48&&
+    pos.z>b.z0-.48&&pos.z<b.z1+.48);
+  function stacks(needed,pos){
+    if(needed===laid)return true;
+    if(needed&&occupied(hay,pos))return false;
+    if(needed)collider?.addExtra(hay);
+    else collider?.removeExtra(hay);
+    laid=needed;
+    return true;
+  }
   function* build(ground){
     const lane=workshop(T,scale,blank);
     const cart=cartFrame(lane,ground);
@@ -903,6 +1117,7 @@ export function createScenery({T,scene,terrain,collider,sites:[origin]}){
     wagon(lane,cart);
     cargo(bed);
     yield;
+    const beds=yield* plain(lane,ground,toXZ);
     const ranges=yield* crops(lane,ground);
     const kit=workshop(T,scale,blank);
     const joints=[];
@@ -928,7 +1143,8 @@ export function createScenery({T,scene,terrain,collider,sites:[origin]}){
     shape(people,ox.point([.015,0,0]),rest[2],1.002,.483,1.016);
     shape(people,ox.point([-1.293,0,-.235]),rest[2]+26,.44,.298,1.289);
     for(const [x,z,t] of party)shape(people,[x,0,z],t,.255,.204,1.674);
-    const map=yield* materials(T);
+    for(const [u,v,k]of shocks)shape(hay,[u,0,v],0,.396*k,.396*k,1.18*k);
+    const {map,season:paint}=yield* materials(T);
     const rig=skinned(T,kit,joints,map,'KP Posang workers',new T.Vector3(-.17,.82,.157),3.821);
     crew=rig.mesh;
     crew.visible=false;
@@ -937,7 +1153,7 @@ export function createScenery({T,scene,terrain,collider,sites:[origin]}){
     move=movement(rig,x,z);
     mesh=new T.Mesh(lane.finish(),mat);
     mesh.name='KP Posang harvest';
-    season=foliage(mesh.geometry,ranges);
+    season=foliage(mesh.geometry,ranges,colourGround(T,mesh.geometry,beds,paint),stacks);
     for(const item of [mesh,crew]){
       item.position.set(x,y,z);item.rotation.y=-angle*degree;
       item.castShadow=item.receiveShadow=true;
@@ -955,13 +1171,12 @@ export function createScenery({T,scene,terrain,collider,sites:[origin]}){
   });
   function watch(read,hour,pos,now=performance.now()){
     if(!mesh)return;
-    season(read);
+    season(read,pos);
     const light=hour??globalThis.__game?.clockH?.()??12;
     const weather=globalThis.__game?.weather?.mode;
     const work=light>=7&&light<18.5&&weather!=='rain'&&weather!=='snow'&&weather!=='storm';
     if(work!==show){
-      if(work&&pos&&people.some(b=>pos.x>b.x0-.48&&pos.x<b.x1+.48&&
-        pos.z>b.z0-.48&&pos.z<b.z1+.48))return;
+      if(work&&occupied(people,pos))return;
       if(work)collider?.addExtra(people);
       else collider?.removeExtra(people);
       crew.visible=show=work;
@@ -974,6 +1189,7 @@ export function createScenery({T,scene,terrain,collider,sites:[origin]}){
     if(mesh){
       collider?.removeExtra(bounds);
       if(show)collider?.removeExtra(people);
+      if(laid)collider?.removeExtra(hay);
       crew.skeleton.dispose();
       for(const item of [mesh,crew]){
         scene.remove(item);

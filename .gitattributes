@@ -16,6 +16,9 @@ audit/conflicts.json merge=ours
 # Regional bakes compare generated data byte-for-byte, also on Windows.
 /public/data/civic-kr/*.json text eol=lf
 /public/data/civic-kr/coverage.bin binary
+/public/data/regional-street-trees/*.bin binary
+/public/data/regional-street-trees/index.json text eol=lf
+/data/regional-street-trees/*.bin binary
 /public/data/regional-trains.json text eol=lf
 /public/korea/tt_*.json text eol=lf
 
@@ -38,3 +41,8 @@ audit/conflicts.json merge=ours
 # Retreat source headers and the generated map are read byte for byte.
 /data/retreats/*.csv text eol=lf
 /public/data/country/retreats.json text eol=lf
+
+# Tiles of the open grounds: some hold no zero byte and would pass for text.
+/public/data/grounds/*.bin binary
+/public/data/grounds/index.json text eol=lf
+/data/grounds/barrier-areas.json text eol=lf

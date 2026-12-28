@@ -1,8 +1,8 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 import { airportRows, arrivalRows } from '../airports/search.js';
 import { civicKinds } from './search-civic-query.js';
-import { queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
-import { searchRows } from './search-rows.js';
+import { categoryMatch, queryCategory, namesNorth, isNorthKorea, nearScore, createNear } from './search-near.js';
+import { firstPlaces, searchRows } from './search-rows.js';
 export default function make(__lib) {
 const { getSh, fmt, ldJ, svJ, romanizeKo, matchTok, toChoseong, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide, assetUrl } = __lib;
 const _SR = getSh().ui.srch;
@@ -20,13 +20,35 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const dist = i => distanceFrom(i, pos), esc = s => (s || '').replace(/</g, '&lt;');
   const { db, pushDb } = searchRows();
   const add = (n, s, c, a, o) => pushDb([n, s, c, ...xz(a, o)]);
-  const stg = v => (v ? svJ(ds.k, v) : ldJ(ds.k, []));
+  function recentPlaces() {
+    const rows = ldJ(ds.k, []);
+    if (!Array.isArray(rows)) return [];
+    return rows.filter(r => Array.isArray(r) && typeof r[0] === 'string' && r[0] &&
+      (r[1] == null || typeof r[1] === 'string') && typeof r[2] === 'string' &&
+      Number.isFinite(r[3]) && Number.isFinite(r[4])).slice(0, 6);
+  }
   function remember(i, arrival) {
-    const previous = stg().filter(r => r[0] !== i[0] || Math.hypot(r[3] - i[3], r[4] - i[4]) >= 5);
-    stg([[...i.slice(0, 5), '최근', ...(arrival ? [arrival] : [])], ...previous].slice(0, 6));
+    const previous = recentPlaces().filter(r => r[0] !== i[0] || Math.hypot(r[3] - i[3], r[4] - i[4]) >= 5);
+    svJ(ds.k, [[...i.slice(0, 5), '최근', ...(arrival ? [arrival] : [])], ...previous].slice(0, 6));
   }
   const rememberPoint = (x, z, label) => remember([label || fx(...ll(x, z)), '', 'p', x, z]);
-  const syncPool = () => { map.syncCommunity?.(); for (const p of map.pool) pushDb(Object.assign([p.n, p.s, p.c, p.x, p.z], { en: ltn(p.en?.normalize('NFD') || '') || undefined })); };
+  // map.js appends places. An atlas extension can notify us both through
+  // onExtend and through the resolved enableKorea call.
+  let indexedPool, indexedCount = 0;
+  function syncPool() {
+    map.syncCommunity?.();
+    const pool = map.pool;
+    if (pool !== indexedPool || pool.length < indexedCount) {
+      indexedPool = pool;
+      indexedCount = 0;
+    }
+    for (; indexedCount < pool.length; indexedCount++) {
+      const p = pool[indexedCount];
+      const row = [p.n, p.s, p.c, p.x, p.z];
+      row.en = ltn(p.en?.normalize('NFD') || '') || undefined;
+      pushDb(row);
+    }
+  }
 
   const init = () => {
     if (ex++) return; syncPool();
@@ -205,43 +227,38 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     const trail = arrivalRows(q, c);
     if (trail) return trail;
     init();
-    const matches = [], latin = ltn(q), accepts = prepareQuery(q, latin);
+    const latin = ltn(q), accepts = q && prepareQuery(q, latin);
     const opt = { cat: q && queryCategory(q), northQuery: namesNorth(q) };
-    const scan = list => { for (const i of list) {
+    const scan = (list, add) => { for (const i of list) {
       if (c !== 'a' && i[2] !== c) continue;
       // Only rows eligible for a category match can survive a text miss.
       // Skip distance calculations for rejected rows, including non-signs.
       const matched = !q || accepts(i);
-      const canMatchType = opt.cat && (!opt.cat.signOnly || i[2] === 'b');
-      if (!matched && !canMatchType) continue;
+      if (!matched && (!opt.cat || !categoryMatch(opt.cat, i))) continue;
       const d = dist(i), base = matched ? sub(i, rankSearchMatch(i, q, d, latin ? enOf(i) : '')) : null;
-      if (base == null && !canMatchType) continue;
-      opt.north = northOf(i);
+      if (base == null && !opt.cat) continue;
+      // Empty searches have no country penalty. Don't decorate the entire
+      // nationwide index when the player merely opens the panel.
+      if (q) opt.north = northOf(i);
       const score = q ? nearScore(i, base, d, opt) : base;
-      if (score != null) matches.push({ row: i, score });
+      if (score != null) add(i, score);
     } };
-    scan(db);
-    if (q) scan(near.rows);
     const stop = near.platformQuery(q);
-    if (stop !== null && (c === 'a' || c === 's')) {
-      const en = ltn(stop), test = stop && prepareQuery(stop, en);
-      for (const i of near.stops) {
+    const platforms = stop !== null && (c === 'a' || c === 's');
+    const en = platforms && ltn(stop), test = platforms && stop && prepareQuery(stop, en);
+    return firstPlaces(add => {
+      scan(db, add);
+      if (q) scan(near.rows, add);
+      if (platforms) for (const i of near.stops) {
         const d = dist(i);
         if (d > 1.5 || (test && !test(i))) continue;
         // Match complete public codes and routes ahead of embedded digits.
         const code = stop && i[1].split(', ').slice(1).some(value => value.toLowerCase() === stop.toLowerCase());
         const score = test && !code ? rankSearchMatch(i, stop, d, en ? enOf(i) : '') : d;
-        matches.push({ row: i, score });
+        add(i, score);
       }
-    }
-    if (q && (c === 'a' || c === 'p')) matches.push(...extra);
-    matches.sort((a, b) => a.score - b.score);
-    const results = [];
-    for (const { row: i } of matches) {
-      appendUnique(results, i);
-      if (results.length === 14) break;
-    }
-    return results;
+      if (q && (c === 'a' || c === 'p')) for (const hit of extra) add(hit.row, hit.score);
+    }, appendUnique);
   };
   // Explicitly pinned regional stops live only in this search manager.
   let guide, keptTrip;
@@ -310,7 +327,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       return;
     }
     const e = parseExternalMapInput(q);
-    const recent = !q && tab === 'a' ? stg() : [];
+    const recent = !q && tab === 'a' ? recentPlaces() : [];
     vw = e ? (e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon), e.source]] : [])
       : localRows ?? [...recent, ...find(q, tab).filter(i => !recent.some(r => r[0] === i[0] && Math.hypot(r[3] - i[3], r[4] - i[4]) < 5))];
     if (!e && q[1]) for (const place of nom) appendUnique(vw, place);

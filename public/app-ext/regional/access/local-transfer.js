@@ -5,12 +5,12 @@ import { planTiles } from './local-cells.js';
 import { copyStop, separation } from './plan.js';
 
 // One flat list with at most six additional stops per selected service.
-function changeStops(selected, rides, direct, incoming) {
+function changeStops(selected, rides, incoming) {
   const extras = [];
   let partial = false;
   for (let i = 0; i < selected.length; i++) {
     const ride = rides[i], begin = extras.length, limit = begin + 6;
-    visitChanges(selected[i], ride, direct, incoming, (stop, distance, hops) => {
+    visitChanges(selected[i], ride, incoming, (stop, distance, hops) => {
       let at = begin;
       while (at < extras.length && extras[at].distance <= distance) {
         const other = extras[at];
@@ -54,30 +54,43 @@ function sameChoice(p, q) {
 }
 
 // Revisit displayed services with a walk between kerbs. The boarding and
-// final stops stay fixed. Keep the nearest pair unless the lines share a stop
+// final stops stay fixed. Prefer a shorter walk between the lines
 // without increasing the number of stops ridden. No new route or day mask
 // is inferred. The original call and at most six alternatives per leg
 // bound the comparison to 49 checks per displayed pair.
-function sharedKerb(pair, incoming, outgoing) {
+function shortenWalk(pair, incoming, outgoing) {
   const { first, second } = pair;
-  const left = incoming.filter(call => call.ride === first);
-  const right = outgoing.filter(call => call.ride === second);
-  if (!left.length && !right.length) return;
-  left.unshift({ stop: first.to, distance: first.end, hops: first.hops });
-  right.unshift({ stop: second.from, distance: second.start, hops: second.hops });
-  let best = hops(pair), a, b;
-  for (const x of left) for (const y of right) {
-    const count = x.hops + y.hops;
-    if (count > best || (a && count === best)) continue;
-    if (x.stop[3] !== y.stop[3] || x.stop[4] !== y.stop[4] || x.stop[0] !== y.stop[0]) continue;
-    best = count;
-    a = x;
-    b = y;
+  // changeStops groups calls by service. Iterate the two runs directly,
+  // including each original stop once without copying the runs per pair.
+  let left = 0, right = 0;
+  while (left < incoming.length && incoming[left].ride !== first) left++;
+  while (right < outgoing.length && outgoing[right].ride !== second) right++;
+  const limit = hops(pair);
+  let gap = pair.gap, best = limit, a, b;
+  for (let i = left - 1; i < incoming.length; i++) {
+    const x = i < left ? null : incoming[i];
+    if (x && x.ride !== first) break;
+    const from = x ? x.stop : first.to;
+    for (let j = x ? right - 1 : right; j < outgoing.length; j++) {
+      const y = j < right ? null : outgoing[j];
+      if (y && y.ride !== second) break;
+      const to = y ? y.stop : second.from;
+      const count = (x || first).hops + (y || second).hops;
+      if (count > limit || Math.abs(from[3] - to[3]) > gap || Math.abs(from[4] - to[4]) > gap) continue;
+      const distance = separation(from, to);
+      if (distance > gap || (distance === gap && (!(a || b) || count >= best))) continue;
+      // Coincident map coordinates alone cannot establish a shared stop.
+      if (!distance && from[0] !== to[0]) continue;
+      gap = distance;
+      best = count;
+      a = x;
+      b = y;
+    }
   }
-  if (!a) return;
-  pair.first = { ...first, to: a.stop, end: a.distance, access: first.start + a.distance, hops: a.hops };
-  pair.second = { ...second, from: b.stop, start: b.distance, access: b.distance + second.end, hops: b.hops };
-  pair.gap = 0;
+  if (!a && !b) return;
+  if (a) pair.first = { ...first, to: a.stop, end: a.distance, access: first.start + a.distance, hops: a.hops };
+  if (b) pair.second = { ...second, from: b.stop, start: b.distance, access: b.distance + second.end, hops: b.hops };
+  pair.gap = gap;
   return true;
 }
 
@@ -100,7 +113,7 @@ export async function findTransfer(a, b, c, context) {
   // If every tile was shared, try the nearest stops before any expansion.
   let incoming;
   if (next.files.length) {
-    incoming = changeStops(first.selected, left.rides, separation(start, via), true);
+    incoming = changeStops(first.selected, left.rides, true);
     first.selected.length = 0;
   }
   const right = await findLocal(via, end, context, next);
@@ -108,37 +121,45 @@ export async function findTransfer(a, b, c, context) {
   if (!right.rides.length) return { pairs, partial: left.partial || right.partial };
 
   let partial = combine(left.rides, right.rides, direct, pairs) || left.partial || right.partial;
-  if (!pairs.length) {
-    incoming ??= changeStops(first.selected, left.rides, separation(start, via), true);
-    const outgoing = changeStops(next.selected, right.rides, separation(via, end), false);
-    if (incoming.extras.length || outgoing.extras.length) {
-      const a = alternatives(left.rides, incoming.extras, true);
-      const b = alternatives(right.rides, outgoing.extras, false);
-      partial = combine(a, b, direct, pairs) || incoming.partial || outgoing.partial || partial;
-    }
-  } else if (walk(pairs[0]) > 0) {
-    let outgoing, improved = false;
+  // One successful connection says nothing about the other lines or
+  // their service days. Search the bounded set of alternate bays even
+  // when the nearest calls already supplied a weekday connection.
+  const expand = pairs.length < LIMIT && left.rides.length * right.rides.length > pairs.length;
+  if (expand || pairs.some(pair => pair.gap)) {
+    incoming ??= changeStops(first.selected, left.rides, true);
+    const outgoing = changeStops(next.selected, right.rides, false);
+    let improved = false;
     for (const pair of pairs) {
-      if (!pair.gap) continue;
-      incoming ??= changeStops(first.selected, left.rides, separation(start, via), true);
-      outgoing ??= changeStops(next.selected, right.rides, separation(via, end), false);
-      if (sharedKerb(pair, incoming.extras, outgoing.extras)) improved = true;
+      if (pair.gap && shortenWalk(pair, incoming.extras, outgoing.extras)) improved = true;
     }
     if (improved) pairs.sort(compare);
+    if (expand && (incoming.extras.length || outgoing.extras.length)) {
+      const a = alternatives(left.rides, incoming.extras, true);
+      const b = alternatives(right.rides, outgoing.extras, false);
+      // Existing choices keep their hop budget. Only fill empty slots
+      // with distinct line and calendar combinations.
+      const extra = [];
+      partial = combine(a, b, direct, extra, pairs) || incoming.partial || outgoing.partial || partial;
+      if (extra.length > LIMIT - pairs.length) partial = true;
+      pairs.push(...extra.slice(0, LIMIT - pairs.length));
+      if (extra.length) pairs.sort(compare);
+    }
   }
   return { pairs, partial };
 }
 
-function combine(left, right, direct, pairs) {
+function combine(left, right, direct, pairs, existing) {
   let partial = false;
   for (const first of left) for (const second of right) {
     if (first.no === second.no) continue;
     if (Math.abs(first.to[3] - second.from[3]) > 200 || Math.abs(first.to[4] - second.from[4]) > 200) continue;
     const gap = separation(first.to, second.from);
+    if (existing && !gap && first.to[0] !== second.from[0]) continue;
     if (gap > 200 || first.start + gap + second.end >= direct) continue;
     const days = first.counts.map((count, i) => count > 0 && second.counts[i] > 0);
     if (!days.some(Boolean)) continue;
     const pair = { first, second, gap, days };
+    if (existing?.some(p => sameChoice(p, pair))) continue;
     const index = pairs.findIndex(p => sameChoice(p, pair));
     if (index >= 0) {
       if (compare(pair, pairs[index]) >= 0) continue;

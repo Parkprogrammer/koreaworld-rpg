@@ -505,6 +505,18 @@ Search for Chongjin Theatre to start on the forecourt near the shore. Walk betwe
 
 The [mapped outline](https://www.openstreetmap.org/way/1150527799), [front elevation](https://m.news.nate.com/view/20211002n02393) and [overhead view](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html) guide the shape and roof placement. The tile loses one ordinary building and twenty estimated infills across the forecourt. The 24.92 m height, step dimensions, second drum, stage doors and planting layout are estimates. Door hardware, glazing bars, cladding joints and rails load on approach.
 
+### 김책역 북쪽 빨래터와 김책시장 북쪽 기와골목 / Two walks in Kimchaek
+
+**김책역 북쪽 빨래터**에서 물길을 따라 다리 쪽으로 걸어가 보자. 빨랫돌에 앉은 두 사람은 서로 다른 박자로 빨래를 문지른다. 조금 더 가면 두 사람이 천의 양쪽 끝을 잡고 있다. 겨울에는 물가에 얇게 얼음이 언다.
+
+**김책시장 북쪽 기와골목**에서는 길 건너 흰 담을 따라가다 열린 문으로 들어갈 수 있다. 두 집의 돌계단 높이가 다르고 기와 위에는 마른 짚이 걸려 있다. 붉은 기를 든 사람 뒤로 자전거를 끌고 가는 사람이 지나간다. 두 곳 모두 겨울을 제외하고 비나 눈이 오지 않는 오전 7시부터 오후 6시 전에 주민을 볼 수 있다.
+
+Search **Riverside Washing Stones, Kimchaek** and follow the shallow stream towards the bridge. Two people scrub cloth at different rhythms. A little further on, another pair hold out a sheet. In winter the shallow edges ice over.
+
+At **Tiled Lane, Kimchaek**, cross to the white wall and walk in through the open gate. Look for straw on the tiles, two sets of stone steps and a green bicycle behind the red pennant. The people at both stops appear in dry weather from 7 am until 6 pm, outside winter.
+
+[김책의 빨래터와 기와골목 사진 / Photographs and placement](NORTH_PHOTOS.md#kimchaek-walks)
+
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
 
 **청진청년공원 남쪽 정원길**을 찾으면 화단 사이로 두 갈래 길이 뻗어 있다. 바다로 가는 길에 오목한 모서리가 있는 흰 마당과 두 고리가 이어지는 화단을 지난다. 끝에서 원형 화단을 돌아 반대편 길로 갈 수 있다. 계절에 따라 잔디와 꽃이 달라지고 어두워지면 벤치 옆 두 갈래 등이 켜진다.
@@ -760,6 +772,10 @@ The arched greenhouses around [Jangchon](https://www.openstreetmap.org/way/10120
 
 The lifted corners on some rectangular hipped roofs and the timber below them follow [a lane in Kaesong](https://commons.wikimedia.org/?curid=39855393). Door frames and thresholds draw on [Chongsan-ri](https://commons.wikimedia.org/?curid=31722924) and [Chonsam-ri](https://commons.wikimedia.org/?curid=47775676). Short balconies and long galleries reflect apartment blocks in [Kaesong](https://commons.wikimedia.org/?curid=24690272) and [Wonsan](https://commons.wikimedia.org/?curid=31724825). Individual windows and stairwells are estimates. Roof collision follows the primary slopes and omits the slight curl of the eaves.
 
+함흥과 청진의 거리에서 보이는 아파트처럼 일부 건물은 발코니가 길게 이어지고, 남포처럼 양쪽 끝에 짧게 붙은 곳도 있다. 층마다 돌출된 바닥 밑으로 그늘이 진다. 꼭대기에는 비를 가리는 차양이 있고, 집 사이 칸막이는 창과 창 사이에 선다. [거리 사진](NORTH_PHOTOS.md#concrete-balconies)을 참고해 낡은 난간 끝과 화분, 천을 표현했다. 개별 동의 구조와 살림살이는 추정했다.
+
+Look up from the street in Hamhung, Chongjin or Nampo. Some apartment blocks have long balconies, others two short stacks. Look for the canopy above the top storey, the shadow under each slab and the partitions between windows. The worn parapets, planter boxes and folded cloth draw on [street photographs](NORTH_PHOTOS.md#concrete-balconies). The arrangement on each block and the household details are inferred.
+
 북한 건물을 그리는 모듈은 해당 구역의 건물을 처음 그릴 때 불러온다. 한 지붕의 용마루와 처마 높이는 근경과 중경에서 같다. 마당이 파인 집은 실제 외곽선을 따라 지붕을 나눈다. 경사진 지붕은 충돌면도 경사를 적용한다. 지표 고도는 기본 40 m 격자에 맞췄고 주요 지역에는 더 조밀한 격자를 쓴다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 추정이다.
 
 The building module loads with the first KP building job. Ridge and eave heights match across near and middle distance. Roof planes follow re-entrant corners around courtyards. The collision surface follows the roof slope. Elevation uses a 40 m base grid and a finer grid in selected areas. Railings, eaves, stone steps, bridge members and lighting are estimates.
@@ -867,9 +883,9 @@ The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors
 
 ### 만포 포상 농로 / Posang Farm Track, Manpo
 
-**만포 포상 농로**를 검색하면 달구지가 보이는 길에 선다. 채소 이랑 사이로 들어가면 누운 황소의 코뚜레에서 마부의 손을 지나 짐칸에 묶인 고삐가 보인다. 맑은 낮에 사람들이 포대를 든 채 잠시 쉬고, 밤이 되거나 비나 눈이 오면 달구지만 남는다. 겨울에는 밭에 그루터기와 마른 잎이 남는다.
+**만포 포상 농로**를 검색하면 달구지가 보이는 길에 선다. 채소 이랑 사이로 들어가면 누운 황소의 코뚜레에서 마부의 손을 지나 짐칸에 묶인 고삐가 보인다. 맑은 낮에 사람들이 포대를 든 채 잠시 쉬고, 밤이 되거나 비나 눈이 오면 달구지만 남는다. 농로를 따라가다 보면 굽은 길에 맞춰 이랑의 방향이 달라진다. 가을에는 베어 낸 옥수숫대를 묶어 밭에 세워 두고 겨울에는 그루터기와 마른 잎이 남는다.
 
-Search **Posang Farm Track, Manpo** and walk between the rows of greens. Follow the lead from the resting ox through the driver's hands to the side rail. The workers and ox are there in dry daylight. The cart stays when it rains, snows or gets dark. Look for the cut stalks and fallen leaves in winter.
+Search **Posang Farm Track, Manpo** and walk between the rows of greens. Follow the lead from the resting ox through the driver's hands to the side rail. The workers and ox are there in dry daylight. The cart stays when it rains, snows or gets dark. The rows turn with the bend in the track. Bundles of maize stalks stand in the fields in autumn. Look for the cut stalks and fallen leaves in winter.
 
 [만포의 농로와 수확철 / Farm road and harvest sources](NORTH_PHOTOS.md#manpo-posang)
 
@@ -952,6 +968,20 @@ The two rows at the north end follow the [photographs of the farm](NORTH_PHOTOS.
 옥색 집 옆 골목으로 들어가 첫 사거리에서 푸른 지붕 두 채를 찾아보자. 양쪽 경사지붕 사이에 흰 난간이 있는 낮은 옥상이 드러난다.
 
 At the first crossing behind the mint house, look for two blue roofs. Both have a low terrace with a white parapet between the slopes.
+
+### 송학리 농촌마을 / Songhak-ri Farm Village
+
+지도에서 **송학리 농촌마을**을 고르면 회령시 남서쪽 마을의 큰길에 도착한다. 붉은 맞배지붕이 네 줄로 이어진다. 담황색 벽에 흰 모서리와 환기창이 있고, 집 뒤쪽에서는 굴뚝마다 높이와 빛깔이 다르다. [지도, 위성사진과 집의 외관 자료](NORTH_PHOTOS.md#songhak-ri)를 참고했다.
+
+Choose **Songhak-ri Farm Village** to arrive on the main lane southwest of central Hoeryong. Four rows of red gables line the terrace. Look for white corner boards and attic vents against pale yellow walls. From behind the houses, the chimneys differ in height and finish.
+
+대문 앞에서 살구색 담을 따라가면 세 줄로 뚫린 구멍 사이로 마당이 보인다. 문간의 흰 기둥은 양옆 기둥보다 조금 높다. 큰길이 현관에 바짝 붙는 열 곳에는 담을 세우지 않았다.
+
+Look through the three courses of pierced brickwork into a yard. The two taller white posts frame the way to the front step. Ten houses close to a cross street have open frontages.
+
+마당마다 디딤길 양쪽에 흙을 돋웠다. 여름과 가을에는 잎채소가 자라고, 겨울과 봄에는 빈 이랑이 보인다. 담 너머로 가까이 가면 창틀의 살과 물끊기, 흰 처마 안쪽과 현관 계단도 살펴볼 수 있다.
+
+Raised beds flank the paving slabs. Look for leafy vegetables in summer and autumn and bare ridges in winter and spring. Up close, look under the white eaves and along the projecting sills and the front step.
 
 ### 중평 농장마을 / Jungphyong Farm Village
 

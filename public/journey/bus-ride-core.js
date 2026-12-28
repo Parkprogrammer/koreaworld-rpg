@@ -1,4 +1,4 @@
-// 지방 버스 타기 칸 (DOM 없음, node 테스트 가능): 광역시에서 시내버스를 타면(B 키, traffic.riding) 노선 차례(planRegionalBuses seq)를 따라
+// 지방 버스 타기 칸 (DOM 없음, node 테스트 가능): 지방 도시에서 시내버스를 타면(B 키, traffic.riding) 노선 차례(planRegionalBuses seq)를 따라
 // 다음 정류장 NEXT_N 곳과 남은 거리, 그리고 교통카드를 찍은 작은 '요금 냄' 도장. 정류장 이름은 정류장 자료(public/korea/bs_*.json, 노선 계획이
 // 가장자리에 붙인 e.sn)를 placeName 으로 줄인 일반 지명(앞,건너편 같은 위치 말과 상호 같은 말은 뺌), 못 줄이면 그 이름이 가리키는 종류(STOP_KIND),
 // 그래도 없으면 '정류장'(실제 정류장 이름 약 9만 개 가운데 약 35%: 신촌,새터 같은 맨 마을 이름은 두 글자 상호와 가르기 어려워 그대로 둠).
@@ -21,6 +21,21 @@ export const STOP_KIND = [
   [/아트|회관|센터|기술원|공사|공단|쉼터/, '공공시설'],
 ];
 export const stopName = raw => placeName(raw) || STOP_KIND.find(([re]) => re.test(String(raw || '')))?.[1] || '정류장';
+// The ordinary announcement has already checked for distinct regional
+// platforms. For assisted exits, also require two mapped calls on separate
+// roads, in the same source order and at the announced distances. A name
+// alone cannot identify a kerb or make an unmapped stop selectable.
+function announcedPair(r, out, edge, index, distance) {
+  const prev = out.at(-1), name = edge.sn;
+  if (!prev || prev.name !== name || !r.ahead || !r.calls?.get || r.coach || edge.dead || prev.edge.dead) return false;
+  const before = r.ahead[out.length - 1], now = r.ahead[out.length];
+  if (before?.name !== name || before.d !== prev.d || now?.name !== name ||
+      now.d !== distance || distance <= prev.d) return false;
+  const a = r.calls.get(prev.edge), b = r.calls.get(edge);
+  return !!a && !!b && !a.via && !b.via && a.k < b.k && b.k === index &&
+    Number.isInteger(a.i) && b.i === a.i + 1;
+}
+
 // r: traffic.riding 의 { seq, calls, i, e, s, loop }: 노선 가장자리 차례, 지금 가장자리의 차례 번호, 지금 가장자리, 가장자리 위 거리(m), 끝 다음 이어질 차례(-1: 끝이 종점).
 // calls: 실제 노선이면 이 노선이 서는 길들. 다른 노선만 서는 정류장은 그냥 지나간다.
 // ahead: 실제 노선이면 bus-service.js가 센 앞 정류장들(길이 아직 안 온 먼 곳까지)
@@ -40,9 +55,10 @@ export function nextStops(r, n = NEXT_N, withRoute = false) {
     if (e && e.stopS >= 0 && e.sn && (!r.calls || r.calls.has(e)) && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) {
       seen.add(e);
       const name = r.calls ? e.sn : stopName(e.sn); // 실제 노선은 공식 정류장 이름 그대로
-      if (!names.has(name)) {
+      const d = Math.max(0, Math.round(acc + e.stopS));
+      if (!names.has(name) || (withRoute && announcedPair(r, out, e, i, d))) {
         names.add(name);
-        const stop = { name, d: Math.max(0, Math.round(acc + e.stopS)) };
+        const stop = { name, d };
         // Generic labels recur. The precise kerb, not its label or row,
         // identifies a stop even if streaming rebuilds the route array.
         if (withRoute) Object.assign(stop, { edge:e, at:e.stopS, raw:e.sn });
@@ -116,18 +132,32 @@ export function dropState(stop, r, trip, ahead) {
   return next.d <= 60 ? 'near' : 'waiting';
 }
 
-// 탈 때마다 한 번 교통카드 도장: saved.busFare = { 도시: 찍은 횟수 }. riding 이 없다가 생기거나 노선이 바뀌면 새로 탄 것
-export function createBusRide(saved) {
+// 탈 때마다 한 번 교통카드 도장: saved.busFare = { 도시: 찍은 횟수 }. 승차할 때 만든 busTrip을 기준으로 환승과 행정 경계 통과를 구분
+export function createBusRide(saved, cityNames = {}) {
   if (!saved.busFare || typeof saved.busFare !== 'object' || Array.isArray(saved.busFare)) saved.busFare = {};
   const S = saved.busFare;
-  let ride = null;
+  let ride = null, boardedTrip = null;
   // 돌려줌: { boarded, ride } boarded 는 이번에 새로 탐(도장)
-  function step(riding, cityId, now = Date.now()) {
-    if (!riding || riding.coach /* 시내버스 요금과 도장이 아니다 */ || !BUS_CITIES.includes(cityId)) { ride = null; return { boarded: false, ride: null }; }
+  function step(riding, cityId, now = Date.now(), trip = null) {
+    // The traffic snapshot is new on every poll. Only busTrip persists
+    // through boundary crossings, route rebuilds and gaps in city coverage.
+    const sameTrip = trip && trip === boardedTrip;
+    const provincial = cityId && Object.hasOwn(cityNames, cityId) && (riding?.e?.kr || riding?.seq);
+    if (!riding || riding.coach || (!sameTrip && !provincial && !BUS_CITIES.includes(cityId))) {
+      ride = boardedTrip = null;
+      return { boarded: false, ride: null };
+    }
     const no = riding.showNo ?? riding.lineNo ?? '';
-    if (ride && ride.city === cityId && ride.no === no) return { boarded: false, ride };
+    const name = riding.showName ?? riding.lineName ?? '';
+    if (sameTrip || (!trip && !boardedTrip && ride?.city === cityId && ride?.no === no)) {
+      // Refresh corrected route text without tapping again. A new object
+      // only on changes lets the card retain focus on moving approaches.
+      if (ride.no !== no || ride.name !== name) ride = { ...ride, no, name };
+      return { boarded: false, ride };
+    }
+    boardedTrip = trip;
     S[cityId] = (Number.isInteger(S[cityId]) && S[cityId] > 0 ? S[cityId] : 0) + 1;
-    ride = { city: cityId, no, name: riding.showName ?? riding.lineName ?? '', t: now, fare: BUS_FARE };
+    ride = { city: cityId, no, name, t: now, fare: BUS_FARE };
     return { boarded: true, ride };
   }
   const taps = city => (Number.isInteger(S[city]) ? S[city] : 0);

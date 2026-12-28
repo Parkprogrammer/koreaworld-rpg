@@ -67,18 +67,20 @@ const seconds = {
   'regional-expressway-ramps': 15, 'regional-daejeon-eunhaeng': 15, 'road-continuity': 14, 'traffic-snu': 13,
   'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'police-chase': 40, 'traffic-stop': 10, 'station-strength': 20, 'mass-dispatch': 45, 'emergency-rush': 20, 'bullet-taxi': 60, 'emergency-bypass': 26, 'emergency-kerb': 34, 'make-way': 24, 'korea-night-services': 12,
   'korea-rush-queue-depth': 12, 'regional-signals-drive': 105, 'traffic-fork-clearance': 12, 'sidewalk-props': 12, 'regional-beach-nights': 12,
-  'webgpu-people': 14, 'alleys': 40, 'webgpu-palace': 300,
+  'webgpu-people': 14, 'alleys': 40, 'alley-giveway': 40, 'webgpu-palace': 300,
   'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 190, 'webgpu-cull': 140, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-hooks': 130, 'webgpu-lamps': 64, 'webgpu-pictures': 1, 'webgpu-shader-room': 1, 'webgpu-vertex-forms': 3, 'webgpu-shelf': 1, 'webgpu-webkit': 1, 'webgpu-memory': 55, 'webgpu-pace': 1, 'webgpu-air': 1, 'korea-crowd-time': 11,
   'regional-gwangju-chungjang': 10, 'regional-props-rail': 9, 'seoul-bus-dwell': 9, 'metro-interchange': 9,
   'korea-nightlife': 9, 'seoul-cyclists': 9, 'webgpu-street-glass': 1, 'korea-arterial-rush': 8, 'night-flash': 8, 'regional-ped-streets': 8,
-  'webgpu-weather': 98, 'real-shops': 30, 'station-facades': 26, 'scene-cost': 60, 'memory-growth': 240, 'flight-waste': 110,
+  'webgpu-weather': 98, 'real-shops': 30, 'station-facades': 26, 'scene-cost': 60, 'memory-growth': 240, 'grounds-barriers-yards': 50, 'grounds-barriers-data': 27, 'grounds-golf': 35, 'grounds-golf-ground': 25, 'grounds-pitches-ground': 27, 'grounds-motion-world': 32, 'countryside-grounds-people': 25, 'grounds-dams-data': 24, 'grounds-rides-data': 10, 'grounds-shore-bake': 26, 'grounds-points-data': 26, 'grounds-construction-bake': 75, 'grounds-construction-data': 16, 'grounds-construction-ground': 20, 'grounds-standing-data': 31, 'grounds-masts': 16, 'grounds-pits-bake': 30, 'grounds-training-bake': 49, 'grounds-plots-bake': 30, 'grounds-plots-data': 12, 'grounds-playgrounds': 17, 'grounds-playgrounds-bake': 36, 'flight-waste': 110,
 };
 // The pipeline test runs once for each backend and part, about 95 s each on a runner. Each run is a unit of its own,
 // named by the file and its options, so that the runs are shared between the runners like any other test.
 const pipelineParts = ['high', 'still', 'top', 'first', 'cold'].flatMap(part => ['webgpu', 'webgl2'].map(mode => `webgpu-pipeline.mjs --${mode} --${part}`));
 const hookParts = ['usual', 'thin'].flatMap(part => ['target', 'gl'].map(mode => `webgpu-hooks.mjs --${mode} --${part}`)); // together they took over nine minutes on a busy runner
 const units = names => [...names].flatMap(n => n === 'webgpu-pipeline.mjs' ? pipelineParts : n === 'webgpu-hooks.mjs' ? hookParts : [n]);
-const cost = name => name.includes(' ') ? 95 : seconds[name.replace(/\.mjs$/, '')] ?? 1;
+// Busy train 52301988805: first frames took 209-247 s, top views 58-84 s.
+const partSeconds = { '--usual': 345, '--thin': 195, '--high': 200, '--still': 115, '--top': 70, '--first': 230, '--cold': 155 };
+const cost = name => name.includes(' ') ? partSeconds[name.split(' ').at(-1)] ?? 95 : seconds[name.replace(/\.mjs$/, '')] ?? 1;
 
 // Share the selected tests between runners. Frame budgets need an idle CPU and
 // stay together on the first one. The two taxi checks share one process.
@@ -235,7 +237,7 @@ const shared = new Map(Object.entries({
   'src/worker-tables.js': ['worker-geometry-check', 'worker-tree-clearance', 'worker-commercial-trim', 'pc-region-sources'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
   'src/chunk-decode.js': ['data-contracts', 'worker-geometry-check'],
-  'src/traffic/index.js': ['parked-cars-lowspec', 'traffic-drive', 'traffic-signals', 'night-flash', 'traffic-snu', 'traffic-fork-clearance', 'traffic-box-yield'],
+  'src/traffic/index.js': ['parked-cars-lowspec', 'traffic-drive', 'traffic-signals', 'night-flash', 'traffic-snu', 'traffic-fork-clearance', 'traffic-box-yield', 'uturn-divided-road-end'],
   'src/fleet/models.js': ['fleet-lamps', 'car-exterior', 'fleet-wheels', 'fleet-light', 'traffic-vehicle-lod'],
   'src/props/streetlights.js': ['traffic-signals', 'korea-c3-lamps'],
   'src/korea-stream.js': ['korea-stream', 'terrain-mesh-reuse', 'fast-terrain-sea', 'korea-crossings'],
@@ -493,12 +495,27 @@ const owners = [
   // Railway tunnels outside Seoul join the ends of these tracks. Trees keep off both.
   [/^(?:public\/(?:data\/rail-tunnels\.bin|structs\/(?:rail-bores\/.+|tunnels)\.js|props-ext\/(?:railways|trains)\.js|korea\/rw_-?\d+_-?\d+\.json)|scripts\/(?:build-rail-tunnels|lib\/(?:bore-axis|rail-tunnels\/.+))\.mjs|data\/ngii\/tunnels-n3a-a0110020\.geojson\.gz|data\/transit\/korea-rail-tracks\.json)$/, ['rail-tunnels', 'rail-bores', 'rail-bore-long', 'rail-bore-trains', 'trackside']],
   [/^public\/structs\/trackside\/.+\.js$/, ['trackside']],
+  // Banks under these tracks stay down where a road meets them.
+  [/^(?:public\/(?:data\/rail-crossings\.bin|structs\/(?:rail-bank|rail-bores)\/.+\.js|props-ext\/railways\.js)|scripts\/(?:build-rail-crossings|lib\/rail-bank\/.+)\.mjs)$/, ['rail-bank', 'regional-trains', 'regional-track-bed']],
   // Surveyed roundabouts and safety zones outside Seoul follow them too.
   [/^(?:public\/(?:data\/regional-roundabouts\.bin|structs\/roundabouts\/.+\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:build-regional-roundabouts|lib\/roundabouts\/.+)\.mjs)$/, ['regional-roundabouts']],
   [/^(?:public\/(?:data\/safety-zones\/.+|structs\/safety-zones\/.+\.js)|scripts\/(?:build-safety-zones|lib\/(?:safety-zones|roundabouts)\/.+)\.mjs)$/, ['safety-zones']],
+  // Mapped stop signs, height bars, parking entrances and humps outside Seoul, on the shapes of the Seoul signs.
+  [/^(?:(?:public\/)?data\/road-furniture\/.+|public\/props-ext\/(?:road-furniture.*|stop-signs|height-bars|parking-entrances|sign-plates|speed-humps)\.js|scripts\/(?:bake-road-furniture|road-furniture\/.+)\.mjs|tests\/helpers\/furniture-world\.mjs)$/, ['road-furniture', 'road-furniture-live', 'road-furniture-seoul']],
   // Surveyed signals outside Seoul: the survey reading, the fit to the street graph, cars at the lights.
   [/^(?:public\/(?:data\/road-signs\/.+|props-ext\/(?:road-signs\/.+|route-shields|sign-plates)\.js)|scripts\/(?:bake-road-signs|lib\/road-signs\/.+)\.mjs)$/, ['road-signs-bake', 'road-signs-live']],
+  // Apartment block numbers and tower names outside Seoul stand on the regional building tiles.
+  [/^(?:public\/(?:data\/building-names\/.+|props-ext\/(?:building-names\/.+|sign-extras)\.js|korea\/m_-?\d+_-?\d+\.bin)|src\/(?:apt-numbers|apt-end-walls)\.js|scripts\/(?:bake-regional-names|lib\/building-names\/.+)\.mjs)$/, ['building-names-bake', 'building-names-live']],
+  [/^(?:public\/(?:data\/junction-names\/.+|traffic-ext\/junction-names\/.+\.js)|scripts\/(?:bake-junction-names|build-intersections|lib\/(?:junction-names\/.+|junction-roman|bessel-tm|tm5186))\.mjs)$/, ['junction-names-bake', 'junction-names-live']],
   [/^(?:public\/(?:data\/regional-signals\/.+|traffic-ext\/(?:signal-survey\/.+|signal-plan|regional)\.js)|scripts\/(?:build-regional-signals|audit-regional-signals|lib\/regional-signals\/.+)\.mjs|tests\/helpers\/regional-city\.mjs|src\/traffic\/signals\.js)$/, ['regional-signals-bake', 'regional-signals-fit', 'regional-signals-drive']],
+  // Turn restrictions outside Seoul: matched to the street graph these roads make, obeyed by its cars and the autopilot.
+  [/^(?:public\/(?:data\/regional-turns\/.+|traffic-ext\/(?:turn-rules\/.+|regional|autopilot)\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:bake-regional-turns|parse-osm-turns|lib\/(?:regional-turns\/.+|paint-regions))\.mjs|data\/roads\/(?:osm-turns-kr|regional-turns-coverage)\..+|tests\/helpers\/regional-city\.mjs|src\/traffic\/road-graph\.js)$/, ['regional-turns', 'regional-turns-core', 'regional-turns-drive']],
+  // Real enforcement cameras stand on these roads.
+  [/^(?:public\/(?:data\/enforcement\/.+|traffic-ext\/(?:enforcement\/.+|(?:school|speed|red-light|section)-cam)\.js|korea\/r_-?\d+_-?\d+\.bin)|data\/enforcement-cameras\/.+|scripts\/(?:(?:parse|bake)-enforcement-cameras|enforcement\/.+)\.mjs)$/, ['enforcement-cameras-bake', 'enforcement-cameras-snap', 'enforcement-cameras-drive', 'enforcement-cameras-graph']],
+  // Posted speed limits outside Seoul: sampled along these roads, put on the street graph, shown by the sign renderer.
+  // Both reports assign provinces via the nearest administrative point.
+  [/^(?:public\/(?:app-ext\/kr-dongs\.js|data\/(?:kr-dong-points|gov\/korea-gov)\.json)|scripts\/lib\/power-plants-province\.mjs)$/, ['regional-speed', 'power-plants']],
+  [/^(?:public\/(?:data\/regional-speed\/.+|traffic-ext\/(?:speed-survey\/.+|regional)\.js|props-ext\/speed-signs(?:-regional)?\.js|korea\/r_-?\d+_-?\d+\.bin)|scripts\/(?:bake-regional-speed|parse-osm-maxspeed|lib\/regional-speed\/.+)\.mjs|data\/roads\/(?:osm-maxspeed-kr|regional-speed-coverage)\..+|tests\/helpers\/regional-city\.mjs)$/, ['regional-speed', 'regional-speed-match', 'regional-speed-core', 'regional-speed-drive']],
   // Measured pavements outside Seoul: tied to the bytes of these roads, laid by the worker, read by people and props.
   [/^(?:public\/(?:data\/regional-footways\/.+|structs\/(?:footways\/.+|road-structs|sidewalk-corners|pavement)\.js|korea\/r_-?\d+_-?\d+\.bin)|src\/(?:chunk-worker|track-index)\.js|scripts\/(?:build-regional-footways|lib\/regional-footways\/.+)\.mjs)$/, ['regional-footways', 'footway-layer']],
   // Tunnels outside Seoul: their table is cut from these roads.
@@ -661,17 +678,23 @@ const owners = [
   [/^public\/npc\/speech-bubble\.js$/, ['after-crash']],
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
   [/^public\/(?:npc\/(?:bridge-walks|crosswalk|regional-crowd|npc-sim)|carjack\/street-traffic|lib\/road-structures)\.js$|^public\/data\/road-structures\.bin$/, ['bridge-walks']],          // citizens over footbridges
-  [/^(?:public\/traffic-ext\/(?:signal-plan|regional)|src\/traffic\/(?:signals|index|road-graph))\.js$/, ['signal-plan', 'signal-plan-regional', 'signal-countdown', 'traffic-signals']],
+  [/^(?:public\/traffic-ext\/(?:signal-plan|signal-split|regional)|src\/traffic\/(?:signals|index|road-graph))\.js$/, ['signal-plan', 'signal-split', 'signal-plan-regional', 'signal-countdown', 'traffic-signals']],
   [/^public\/carjack\/street-traffic\.js$/, ['traffic-uturn-standoff', 'turn-round']],
   [/^(?:public\/traffic-ext\/lane-choice\.js|scripts\/(?:build-turn-links|lib\/open-ends)\.mjs|public\/data\/turn-links\.json|src\/traffic\/index\.js)$/, ['traffic-flow-lanes']],
   [/^public\/traffic-ext\/lane-choice\.js$/, ['lane-discipline', 'autopilot-drive', 'traffic-cost']],
   [/^public\/traffic-ext\/turn-round\.js$/, ['traffic-uturn-standoff', 'turn-round', 'alleys', 'traffic-box-yield', 'emergency-rush', 'autopilot-drive']],
   [/^public\/traffic-ext\/(alleys|dispatch)\.js$/, ['turn-round']],
+  [/^(?:public\/traffic-ext\/(?:alleys|turn-round)|src\/traffic\/index)\.js$|^tests\/helpers\/real-traffic\.mjs$/, ['alley-giveway']],
   [/^public\/(?:people\/(?:treads|feet)|lib\/road-structures|nature\/hill-walks)\.js$|^public\/data\/road-structures\.bin$/, ['loose-things']],          // where the feet find the steps of stairs
   [/^(?:public\/(?:places\/(?:express-terminal(?:-\w+)?|sites|shapes)|traffic-ext\/moving-solids)\.js|scripts\/fit-express-terminal\.mjs|data\/express-terminal\/.+|public\/chunks\/(?:c_[45]_13|height_2_[67])\.bin)$/, ['express-terminal']],
   [/^public\/nature\/(?:jeju(?:-[a-z]+)?|canola-field|kit|index)\.js$/, ['jeju-rocks', 'nature-details']],
   [/^public\/(?:app-ext\/crags\.js|data\/nature\/crags-\w+\.json)$/, ['regional-crags', 'app-ext-modules']],
   [/^(?:public\/nature\/museom-ground\.js|scripts\/lib\/north-gyeongbuk\/museom\.mjs|public\/models\/heroes\/folk-yeongju-museom-village\.glb)$/, ['regional-museom', 'nature-details']],
+  [/^public\/(?:app-ext\/korea-stream\.js|nature\/(?:museom|sosu)-ground\.js|data\/yeongju-[a-z]+\.bin)$/, ['regional-yeongju-ground']],
+  [/^public\/app-ext\/korea-stream\.js$/, ['regional-ground-mask', 'regional-ped-ways']],
+  [/^public\/(?:app-ext\/korea-stream|nature\/uiam-lake)\.js$/, ['korea-uiam', 'uiam-bridge-joins']],
+  [/^public\/(?:structs\/road-paint\.js|paint\/4_-3\.bin)$/, ['uiam-bridge-joins']],
+  [/^scripts\/bake-dem-patches\.mjs$/, ['regional-yeongju-ground', 'chogang', 'korea-dem-patches']],
   [/^(?:scripts\/lib\/r4-north\/yeongju-link\.mjs|public\/models\/heroes\/yeongju-station-link\.glb)$/, ['regional-yeongju-link', 'yeongju-lift']],
   [/^public\/places\/(?:yeongju-station|sites|shapes)\.js$/, ['yeongju-lift', 'places']],
   [/^(?:scripts\/yeongju-tree-clear\.mjs|scripts\/lib\/(?:yeongju-houses\.mjs|yeongju-ground\.json|r4-north\/(?:seonbichon-outer|okgye|buseoksa|sosu-yard|sosu-museum|museom-houses)\.mjs)|public\/nature\/sosu-ground\.js|public\/models\/heroes\/(?:yeongju-(?:seonbichon-outer|seonbichon-okgye|buseoksa-halls|sosuseowon-yard|sosu-museum)|folk-yeongju-museom-houses)\.glb)$/, ['regional-yeongju-houses', 'nature-details']],
@@ -702,10 +725,12 @@ const owners = [
   [/^public\/nature\/(?:mud-life(?:-\w+)?|flat-ground)\.js$/, ['nature-mud-life']],
   [/^(?:public\/nature\/(?:flat-(?:ground|walk)|mud-prints|sea|tidal-flats)\.js|public\/swim\/swim\.js|src\/walking\.js|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)$/, ['nature-flat-walk', 'nature-mud-prints']],
   [/^public\/nature\/(?:squid-(?:fleet|boats)|tidal-flats)\.js$/, ['nature-squid-boats']],
+  [/^(?:public\/nature\/(?:falls-\w+|mainland-falls)\.js|scripts\/nature\/find-fall-lips\.mjs|public\/data\/landmark-tree-clear\.json)$/, ['nature-mainland-falls']],
   [/^public\/nature\/(?:drying-\w+|farmland(?:-\w+)?|hanging(?:-\w+)?|yard-crew(?:-\w+)?)\.js$/, ['nature-drying-racks', 'nature-drying-sheds', 'nature-hanging', 'nature-yard-crew']],
   [/^(?:public\/nature\/sea-farms(?:-\w+)?\.js|public\/data\/nature\/sea-farms\.json)$/, ['nature-sea-farms', 'data-contracts']],
   [/^(?:public\/nature\/(?:tides|tidal-flats|sea)\.js|public\/data\/nature\/tides\.json|scripts\/fit-tides\.mjs|data\/sea\/tide-tables\.json|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)$/, ['nature-tides', 'nature-tidal-flats', 'sea-map', 'data-contracts']],
   [/^(?:data\/shaders\/streamer-shaders\/terrain\.1\.glsl|src\/chunk-format\.js)$/, ['farmland-soil']],
+  [/^(?:public\/(?:grounds\/|data\/grounds\/|waterworks\/sound\.js|visit\/(?:kit|places|rig)\.js|data\/landmarks-meta\.json)|data\/grounds\.json|scripts\/(?:bake-grounds\.mjs|grounds\/)|public\/models\/heroes\/[\w-]*(?:stadium|baseball|ballpark|football|velodrome|suwon-sports-complex)[\w-]*\.glb)/, ['grounds-data', 'grounds-rules', 'grounds-site']],
   [/^(?:public\/(?:waterworks\/|data\/waterworks\/|industry\/(?:kit|pool)\.js|nature\/(?:kit|tides)\.js|visit\/(?:places|kit)\.js|traffic-ext\/moving-solids\.js)|scripts\/(?:lib\/)?waterworks(?:-list)?\.mjs|tests\/lib\/waterworks-valley\.mjs|public\/data\/energy\/power-plants\.json|public\/data\/landmark-tree-clear\.json)/, ['waterworks-data', 'waterworks-build', 'waterworks-rules', 'waterworks-site']],
   [/^(?:public\/industry\/[\w-]+\.js|public\/data\/industry\/[\w-]+\.json|data\/industry\/sites\.json|scripts\/(?:bake-industry|industry\/[\w-]+)\.mjs|public\/nature\/kit\.js)$/, ['industry-plants']],
   [/^(?:public\/nature\/wind-farms\.js|public\/data\/nature\/wind-farms\.json|scripts\/bake-wind-farms\.mjs|data\/energy\/turbines-\w+\.csv|src\/tree-wind\.js)$/, ['nature-wind-farms']],
@@ -729,15 +754,46 @@ const owners = [
   [/^(?:public\/sights\/index\.js|public\/props-ext\/sign-extras\.js)$/, ['sights-banpo', 'sights-hyundai-seoul', 'sights-insecthouse', 'sights-mulbit', 'sights-pedalo', 'sights-picnic', 'sights-seonyudo', 'sights-seouldal', 'sights-seoulsup', 'sights-sixtythree', 'sights-ttukseom']],
   [/^public\/nature\/(?:kit|index)\.js$/, ['nature-far-south', 'countryside-village']],
   [/^(?:public\/countryside\/[\w-]+\.js|public\/data\/country\/(?:v_[\d_-]+\.bin|index\.json)|scripts\/(?:bake-villages\.mjs|lib\/country\/)|tests\/lib\/countryside\.mjs)/, ['countryside-villages', 'countryside-village', 'countryside-yard']],
+  // Open grounds outside Seoul: pitches, playgrounds, golf courses, walls and fences.
+  [/^(?:public\/grounds\/[\w-]+\.js|public\/data\/grounds\/index\.json|data\/grounds\/.+|scripts\/(?:fetch-overture-grounds\.py|lib\/grounds\/[\w-]+\.mjs)|public\/countryside\/hill\/frame\.js)$/, ['grounds-shared']],
+  [/^(?:public\/grounds\/golf\/|public\/data\/grounds\/golf_|scripts\/(?:bake-grounds-golf\.mjs|lib\/grounds\/)|data\/grounds\/golf\.|public\/app-ext\/earcut\.js|public\/countryside\/hill\/(?:frame|seasons)\.js)/, ['grounds-golf']],
+  [/^(?:public\/korea\/sg_|scripts\/(?:paint-golf-ground\.mjs|lib\/grounds\/(?:golf\/|ground-paint|clear))|data\/grounds\/golf\.)/, ['grounds-golf-ground']],
+  [/^(?:public\/korea\/(?:sg|lc)_|public\/data\/grounds\/(?:pitches|playgrounds)_|scripts\/(?:paint-pitch-ground\.mjs|lib\/(?:korea-landcover|grounds\/ground-paint|grounds\/clear)\.mjs))/, ['grounds-pitches-ground']],
+  [/^(?:public\/grounds\/pitches\/|public\/data\/grounds\/pitches_|scripts\/(?:bake-grounds-pitches\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|pitches\/))|data\/grounds\/(?:pitches|tracks)\.)/, ['grounds-pitches', 'grounds-pitches-data', 'grounds-pitches-bake', 'grounds-pitches-yards', 'grounds-barriers-drawn']],
+  [/^public\/(?:props\/(?:school|block)-yards|traffic-ext\/school-runs)\.js$/, ['grounds-pitches-yards']],
+  [/^(?:public\/grounds\/playgrounds\/|public\/data\/grounds\/playgrounds_|scripts\/(?:bake-grounds-playgrounds\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|playgrounds\/))|data\/grounds\/playgrounds\.|public\/nature\/play-parks\.js)/, ['grounds-playgrounds', 'grounds-playgrounds-bake', 'grounds-barriers-drawn']],
+  [/^public\/(?:grounds\/playgrounds\/|props\/(?:apt-grounds|apt-lots|small-parks|block-yards|open-lamps)\.js)/, ['grounds-playgrounds-guess']],
+  [/^(?:public\/grounds\/(?:plots|golf|playgrounds)\/|public\/data\/grounds\/(?:plots|pitches|playgrounds)_|scripts\/(?:bake-grounds-(?:plots|playgrounds)\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|plots\/|barriers\/))|data\/grounds\/plots\.|public\/countryside\/(?:dryfield\/|field\/|hill\/|yard\/garden\.js)|public\/nature\/play-parks\.js)/, ['grounds-plots', 'grounds-plots-data', 'grounds-plots-bake']],
+  [/^public\/(?:grounds\/plots\/|props\/block-yards\.js)/, ['grounds-plots-guess']],
+  [/^(?:public\/grounds\/pits\/|public\/data\/grounds\/pits_|scripts\/(?:bake-grounds-pits\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|pits\/))|data\/grounds\/(?:pits|relief)\.)/, ['grounds-pits', 'grounds-pits-bake']],
+  [/^(?:public\/grounds\/training\/|public\/data\/grounds\/training_|scripts\/(?:bake-grounds-training\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|training\/))|data\/grounds\/(?:yards|relief)\.)/, ['grounds-training', 'grounds-training-bake']],
+  [/^(?:public\/grounds\/masts\/|public\/data\/grounds\/masts_|scripts\/(?:bake-grounds-masts\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|masts\/))|data\/grounds\/masts\.|public\/grounds\/stand\.js)/, ['grounds-masts']],
+  [/^(?:public\/grounds\/standing\/|public\/data\/grounds\/standing_|scripts\/(?:bake-grounds-standing\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|standing\/))|data\/grounds\/standing|public\/grounds\/stand\.js)/, ['grounds-standing', 'grounds-standing-data']],
+  [/^public\/(?:grounds\/standing\/|props\/(?:apt-grounds|apt-lots|block-yards)\.js)/, ['grounds-standing-guess']],
+  [/^(?:public\/grounds\/construction\/|public\/data\/grounds\/construction_|scripts\/(?:bake-grounds-construction\.mjs|lib\/(?:korea-landcover\.mjs|grounds\/(?:[\w-]+\.mjs|construction\/)))|data\/grounds\/construction)/, ['grounds-construction', 'grounds-construction-data', 'grounds-construction-bake']],
+  [/^(?:public\/korea\/sg_|public\/data\/grounds\/construction_|scripts\/(?:paint-construction-ground\.mjs|lib\/grounds\/ground-paint\.mjs)|data\/grounds\/construction)/, ['grounds-construction-ground']],
+  [/^public\/(?:data\/grounds\/|grounds\/[\w-]+\/(?:format|rows|real|taken|sizes)\.js)/, ['grounds-together']],
+  [/^(?:public\/grounds\/(?:shore\/|stand\.js)|public\/data\/grounds\/(?:shore|masts|standing|construction|pitches|playgrounds)_|scripts\/(?:bake-grounds-shore\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|shore\/))|data\/grounds\/(?:shore|piers|marinas)\.|public\/(?:countryside\/harbour\/index|props\/sea-walls|hanriver\/port-boats)\.js)/, ['grounds-shore', 'grounds-shore-bake']],
+  [/^(?:public\/grounds\/points\/|public\/data\/grounds\/points_|scripts\/(?:bake-grounds-points\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|points\/))|data\/grounds\/points)/, ['grounds-points', 'grounds-points-data', 'grounds-points-guess']],
+  [/^public\/props\/(?:open-lamps|small-parks|promenades|river-parks|downtown-lamps|block-yards)\.js/, ['grounds-points-guess']],
+  [/^(?:public\/grounds\/dams\/|public\/data\/grounds\/dams_|scripts\/(?:bake-grounds-dams\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|dams\/))|data\/grounds\/dam|tests\/lib\/dam-valley\.mjs)/, ['grounds-dams', 'grounds-dams-data']],
+  [/^(?:public\/grounds\/rides\/|public\/data\/grounds\/rides_|scripts\/(?:bake-grounds-rides\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|rides\/))|data\/grounds\/(?:parks|courses|coasters|ride))/, ['grounds-rides', 'grounds-rides-coasters', 'grounds-rides-data', 'grounds-rides-bake']],
+  [/^(?:public\/korea\/sg_|public\/data\/grounds\/rides_|scripts\/(?:paint-rides-ground\.mjs|lib\/grounds\/ground-paint\.mjs))/, ['grounds-rides-ground']],
+  [/^public\/countryside\/people\//, ['countryside-people', 'countryside-players', 'countryside-players-games', 'countryside-grounds-hours', 'countryside-grounds-people', 'countryside-grounds-work']],
+  [/^public\/(?:grounds\/(?:pitches|golf)\/|data\/grounds\/(?:pitches|golf)_)/, ['countryside-players', 'countryside-players-games', 'uses-play']],
+  [/^public\/(?:grounds\/(?:playgrounds|plots|training|points|standing|shore|construction|pits|rides)\/|data\/grounds\/)/, ['countryside-grounds-people', 'countryside-grounds-work']],
+  [/^public\/(?:uses\/|grounds\/(?:rides|training|playgrounds|points|standing)\/|nature\/play-parks\.js)/, ['uses-rules', 'uses-play', 'uses-rides', 'uses-school', 'uses-moves']],
+  [/^public\/(?:grounds\/(?:motion|construction|rides|training|pits|standing|shore)\/|nature\/(?:kit|index)\.js|data\/grounds\/)/, ['grounds-motion', 'grounds-motion-ways', 'grounds-motion-world']],
+  [/^(?:public\/grounds\/barriers\/|public\/data\/grounds\/barriers_|scripts\/(?:bake-grounds-barriers\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|barriers\/))|data\/grounds\/barrier)/, ['grounds-barriers', 'grounds-barriers-data', 'grounds-barriers-yards', 'grounds-barriers-drawn']],
   [/^public\/countryside\/village\//, ['countryside-village']],
   [/^public\/countryside\/yard\//, ['countryside-yard']],
   [/^public\/countryside\/field\//, ['countryside-field']],
   [/^public\/countryside\/hill\//, ['countryside-hill']],
   [/^public\/countryside\/roadside\//, ['countryside-roadside']],
   [/^(?:public\/(?:fivedays\/|data\/country\/fivedays(?:-pitches)?\.json)|data\/fivedays\/|scripts\/(?:bake-fivedays\.mjs|lib\/fivedays\/))/, ['fivedays-places', 'fivedays-plan', 'fivedays-stalls', 'fivedays-stream']],
-  [/^(?:public\/countryside\/harbour\/|public\/data\/country\/harbours\.json|scripts\/bake-country-harbours\.mjs)/, ['countryside-harbour']],
+  [/^(?:public\/countryside\/(?:harbour\/|compact\.js)|public\/data\/country\/harbours\.json|data\/sea\/fishing-shores\.json|scripts\/(?:bake-country-harbours\.mjs|lib\/country\/fishing-shores\.mjs|import_fishing_shores\.py)|tests\/fishing-shores\.py)/, ['countryside-harbour']],
   [/^public\/countryside\/(?:stream|field|hill|roadside|village|harbour)\//, ['countryside-stream']],
-  [/^(?:public\/countryside\/(?:town|village)\/|public\/data\/country\/towns\.json|scripts\/(?:bake-country-towns\.mjs|lib\/country\/town-))/, ['countryside-town']],
+  [/^(?:public\/countryside\/(?:town|village)\/|public\/data\/country\/towns\.json|scripts\/(?:bake-country-towns\.mjs|lib\/country\/town-))/, ['countryside-town', 'town-board']],
   [/^(?:public\/countryside\/(?:cemetery\/|hill\/(?:frame|seasons)\.js|compact\.js)|public\/data\/country\/cemeteries\.json|public\/korea\/sg_[\d_-]+\.bin|scripts\/(?:bake-country-cemeteries\.mjs|paint-cemetery-ground\.mjs|lib\/country-stops\/))/, ['countryside-cemetery']],
   [/^(?:public\/countryside\/(?:springs\/|compact\.js|village\/(?:forms|roofs)\.js)|public\/industry\/(?:air|rules)\.js|public\/data\/country\/springs\.json|scripts\/(?:bake-country-springs\.mjs|lib\/country-stops\/))/, ['countryside-springs']],
   [/^(?:scripts\/lib\/country-stops\/|scripts\/build-korea-bus-stops\.mjs)/, ['country-stop-names']],
@@ -749,11 +805,14 @@ const owners = [
   [/^(?:public\/countryside\/birds\/|public\/data\/country\/birds\.json|data\/country-birds\/|scripts\/bake-country-birds\.mjs)/, ['countryside-birds']],
   [/^(?:public\/countryside\/(?:dryfield|paddy)\/|public\/nature\/farmland(?:-\w+)?\.js|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)/, ['countryside-dryfield']],
   [/^(?:public\/countryside\/(?:workshops|town)\/|public\/data\/country\/workshops\.json|scripts\/(?:bake-country-works\.mjs|lib\/country\/works-))/, ['countryside-workshops', 'data-contracts']],
+  [/^public\/countryside\/(?:between\.js|(?:people|animals)\/index\.js)$/, ['countryside-between', 'countryside-people', 'countryside-animals']],
   [/^(?:public\/countryside\/(?:people|village|yard|field|paddy|hill|harbour|stream|animals)\/|public\/nature\/farmland-plan\.js|tests\/lib\/country-people\.mjs)/, ['countryside-people']],
   [/^(?:public\/countryside\/(?:sound|paddy|animals|birds|village|hill|field)\/|public\/sfx\/|public\/heritage-kr\/tiles\.js)/, ['countryside-sound']],
   // Footbridges: the tests read the baked table and the land cover, and build on the kit and the walked strips of the nature system.
   [/^(?:public\/(?:skywalks|data\/skywalks)\/|data\/skywalks\/|scripts\/bake-footbridges\.mjs|public\/nature\/kit\.js$|public\/traffic-ext\/moving-solids\.js$|public\/visit\/(?:rig|kit|east\/(?:when|glow))\.js$)/, ['skywalks', 'skywalks-build']],
   // Heritage sites and old trees outside Seoul, drawn by the nature system.
+  [/^(?:data\/heritage\/(?:protected-trees|tree-coordinate-repairs)\.csv|scripts\/journey\/tree-(?:directory|register)\.mjs|public\/data\/(?:tree-local\/|heritage-kr\/t_))/,
+    ['tree-coordinate-repairs', 'tree-directory', 'district-walk-data']],
   [/^(?:public\/(?:heritage-kr|data\/heritage-kr)\/|scripts\/heritage-kr\/|data\/heritage\/|public\/nature\/(?:index|kit)\.js$)/, ['heritage-kr', 'heritage-kr-temple', 'heritage-kr-figures', 'heritage-kr-timber', 'heritage-kr-earth', 'heritage-kr-trees', 'data-contracts']],
   [/^public\/(?:nature|data\/nature)\//, ['nature-details']],
   [/^public\/app-ext\/han-river\.js$/, ['banpo-fountain-season', 'sights-banpo']],
@@ -765,6 +824,10 @@ const owners = [
   [/^public\/traffic-ext\/(?:nightlife|regional|school-runs)\.js$/, ['traffic-calendar']],
   [/^public\/lib\/(?:canvas-(?:rest|encode)|strip-upload)\.js$/, ['canvas-rest', 'metro-sign-rest', 'strip-upload']],
   [/^public\/lib\/(?:fresh-sheet|strip-upload)\.js$|^public\/app-ext\/subway\.js$/, ['fresh-sheet']],
+  // Front doors set the on-foot journey targets. The travel bake keeps track distances separate.
+  [/^public\/journey\/rail-data\.js$/, ['city-discovery']],
+  [/^public\/metro\/rail-hubs\.js$/, ['rail-travel', 'rail-journey-exits', 'city-discovery', 'rail-atlas']],
+  [/^(?:scripts\/lib\/rail-(?:services(?:-regional)?|stations-regional)\.mjs|research\/nationsim\/data\/regional_rail\.json)$/, ['rail-travel']],
   [/^public\/metro\/metro-(?:hall|path)\.js$/, ['metro-entrance-turns']],
   [/^public\/nav\/nav\.js$/, ['nav', 'nav-routes', 'nav-crosswalk', 'module-versions']],
   [/^public\/metro\/metro-signs\.js$/, ['metro-sign-rest']],
@@ -845,6 +908,10 @@ const owners = [
     'intermodal-coach', 'intermodal-journal', 'intermodal-pack', 'intermodal-ports', 'intermodal-rail', 'intermodal-route',
   ]],
   [/^public\/traffic-ext\/bus-service\.js$/, ['bus-service-gaps']],
+  [/^(?:scripts\/bus\/(?:daily-[\w-]+|apply-daily|refresh-daily|lib|official|find)\.mjs$|data\/bus\/official\/(?:stops|routes)\.tsv\.gz$)/,
+    ['bus-daily-calendar', 'bus-daily-services']],
+  [/^(?:(?:data\/bus\/routes|public\/bus)\/(?:chungcheong|gyeongbuk|gyeongnam|jeolla)\/|public\/data\/regional-transit\/kr-(?:chungcheong|gyeongbuk|gyeongnam|jeolla)-|scripts\/bake-bus\.mjs$)/,
+    ['bus-daily-services']],
   [/^public\/(?:traffic-ext\/terminals|npc\/regional-crowd)\.js$/, ['terminal-coach-calls']],
   [/^public\/pad\//, ['gamepad']],
   [/^public\/(?:app-ext\/(?:fleet|car-dents|glass-bits|scooter-scars)|traffic-ext\/street-dents)\.js$/, ['crash-scars', 'car-dents', 'street-dents', 'carjack']],
@@ -852,7 +919,7 @@ const owners = [
   [/^public\/app-ext\/(?:fleet|fleet-drive|fleet-light|fleet-wheels|kerb-ride)\.js$/, ['kerb-ride', 'hump-ride', 'drive-feel']],
   [/^public\/sfx\/(?:engine-voice|street-core)\.js$/, ['street-sound', 'engine-voice']],
   [/^(?:public\/sfx\/(?:engines\/|engine-voice\.js|sfx\.js|sfx-core\.js)|public\/app-ext\/fleet-drive\.js|scripts\/sfx\/build_engine_sounds\.py)/, ['engine-voice', 'sfx']],
-  [/^public\/racing\//, ['kr-racing-walking-realism', 'racing-replay']],
+  [/^public\/racing\//, ['kr-racing-walking-realism', 'racing-replay', 'race-rivals', 'race-meet']],
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
   // 화면 메시지 거르기와 접히는 카드
   [/^public\/(?:ui\/messages|life\/carried|journey\/toast-level)\.js$/, ['screen-messages']],
@@ -876,6 +943,8 @@ const owners = [
   [/^(?:public\/(?:visit\/east\/|data\/ski\/|people\/gestures\.js)|scripts\/ski\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-ski']],
   [/^public\/(?:interact\/(?:rooms\/ski|room-kit|interiors|shop-(?:crew|floor|people)|till)\.js|visit\/east\/ski\/|people\/(?:goods|street)\.js|data\/(?:ski\/|city-interact\.json))/, ['ski-house']],       // the walk-in ski house of the resorts
   [/^(?:public\/visit\/east\/|tests\/helpers\/east-world\.mjs)/, ['visit-east-para', 'visit-east-dive', 'visit-east-surf', 'visit-east-zip', 'visit-east-horse', 'visit-east-sail']],
+  [/^(?:scripts\/bake-east-relief\.mjs|public\/data\/arihills\.bin)$/, ['korea-dem-patches', 'visit-east-zip']],
+  [/^(?:scripts\/bake-east-relief\.mjs|public\/data\/yangbangsan\.bin)$/, ['korea-dem-patches', 'visit-east-para']],
   [/^(?:public\/(?:cableways\/|data\/cableways\/|sites\/namsan-cable-rules\.js|visit\/(?:rig\.js|places\.js|east\/(?:site|ride|sound|when)\.js))|scripts\/bake-rail-bikes\.mjs|tests\/helpers\/east-world\.mjs)/, ['cableways', 'rail-bikes']],
   [/^public\/(?:interact\/(?:bowl-(?:core|game)|city-interact)\.js|data\/city-interact\.json|ui\/things-to-do\.js)$/, ['bowl']],
   [/^(?:public\/(?:ui\/(?:things-to-do|menu)\.js|phone\/phone\.js|data\/phone\.json|quests\/quests\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
@@ -902,10 +971,11 @@ const owners = [
   [/^(?:src\/avatar\/|public\/avatar\/)/, ['avatar-motion', 'avatar-profile']],
   [/^(?:public\/traffic-ext\/autopilot|src\/traffic\/index)/, ['autopilot-drive']],
   [/^src\/traffic\//, ['traffic-smooth', 'traffic-shapes', 'road-graph-size', 'traffic-glide']],
-  [/^(?:src\/traffic\/(?:index|road-graph|lanes)\.js|public\/traffic-ext\/(?:ahead|regional)\.js|public\/data\/turn-links\.json)$/, ['traffic-ahead', 'traffic-cost', 'seoul-extra-cars', 'seoul-near-ring']],
+  [/^(?:src\/traffic\/(?:index|road-graph|lanes)\.js|public\/traffic-ext\/(?:ahead|regional)\.js|public\/data\/turn-links\.json)$/, ['traffic-ahead', 'traffic-cost', 'seoul-extra-cars', 'seoul-near-ring', 'regional-extra-cars']],
   [/^(?:public\/traffic-ext\/regional|src\/traffic\/index)\.js$/, ['bus-stops', 'namdaemun-links']],
+  [/^public\/traffic-ext\/bus-boarding\.js$/, ['bus-call-turns']],
   [/^public\/traffic-ext\/(?:bus-(?:boarding|terminals(?:-core)?)|coach-picker)\.js$/, ['bus-terminal-lifecycle', 'coach-picker', 'bus-terminals', 'bus-boarding']],
-  [/^(?:public\/(?:traffic-ext\/bus-(?:boarding|doors)\.js|npc\/regional-crowd\.js|models\/seoul-bus)|data\/shaders\/traffic-meta\/busLeaf|src\/traffic\/(?:index|bus-call)\.js)/, ['bus-boarding', 'bus-call', 'bus-passenger-trips', 'bus-rider-destinations', 'korea-bus-riders', 'seoul-bus-riders']],
+  [/^(?:public\/(?:traffic-ext\/bus-(?:boarding|doors)\.js|npc\/regional-crowd\.js|models\/seoul-bus)|data\/shaders\/traffic-meta\/busLeaf|src\/traffic\/(?:index|bus-call)\.js)/, ['bus-boarding', 'bus-call', 'bus-passenger-trips', 'bus-rider-destinations', 'korea-bus-riders', 'seoul-bus-riders', 'bus-rolls-to-stop', 'bus-behind-bus', 'coach-loop-approach', 'bus-requested-approach']],
   [/^(?:public\/data\/seoul-signals\.bin|data\/ngii\/seoul-crosswalks-|scripts\/(?:build-osm-signal-gaps|build-seoul-signals|lib\/seoul-signals)\.mjs)/, ['seoul-signal-sources', 'traffic-signals', 'namdaemun-links']],
   [/^(?:scripts\/(?:bake-work-vehicles|lib\/fleet-bake\/)|public\/(?:traffic-ext\/(?:work-models|farm-vehicles|harbour-yards)|models\/work-vehicles))/, ['work-models']],
   [/^(?:scripts\/bake-farm-vehicles|public\/(?:traffic-ext\/farm-vehicles|data\/farm\/))/, ['farm-vehicles']],
@@ -1274,12 +1344,21 @@ export function flightGroups(entries, workers) {
   return [alone, rest];
 }
 
-export async function run(entries, { retry = false, workers = 1, strict = false, minutes = process.env.KOOP_TEST_SCOPE === 'pr' ? 9 : 20 } = {}) {
-  let next = 0, passed = 0, retried = 0;
+// Only let a spare core take work already allowed on three workers at night.
+// Keep the normal queue ordered and leave timed samples outside this pool.
+export function extraQueue(entries, cores) {
+  if (cores < 4 || entries.length < 3) return [entries, []];
+  const regular = [], extra = [];
+  for (const entry of entries) (nightlyParallel.has(entry.name) ? extra : regular).push(entry);
+  return [regular, extra];
+}
+
+export async function run(entries, { retry = false, workers = 1, spare = false, strict = false, minutes = process.env.KOOP_TEST_SCOPE === 'pr' ? 9 : 20 } = {}) {
+  let passed = 0, retried = 0;
   const failures = [], skips = [];
-  async function worker(batch) {
-    while (next < batch.length) {
-      const { name, args } = batch[next++];
+  async function worker(take) {
+    for (let entry; (entry = take());) {
+      const { name, args } = entry;
       const file = 'tests/' + name;
       console.log('Running ' + [file, ...args].join(' '));
       const started = performance.now(), most = overnight.has(name) ? Math.max(minutes, 30) : minutes;
@@ -1315,9 +1394,13 @@ export async function run(entries, { retry = false, workers = 1, strict = false,
     }
   }
   const [alone, rest] = flightGroups(entries, workers);
-  await worker(alone);
-  next = 0;
-  await Promise.all(Array.from({ length: workers }, () => worker(rest)));
+  let first = 0, next = 0, other = 0;
+  await worker(() => alone[first++]);
+  const [regular, extra] = extraQueue(rest, spare ? availableParallelism() : 0);
+  const takeExtra = () => extra[other++];
+  const pool = Array.from({ length: workers }, () => worker(() => regular[next++] ?? takeExtra()));
+  if (extra.length) pool.push(worker(takeExtra));
+  await Promise.all(pool);
   if (!entries.length) return;
   const summary = 'Node processes: ' + passed + ' succeeded, ' + failures.length + ' failed, ' +
     retried + ' recovered on retry. Skipped checks: ' + skips.length + (skips.length ? ' (' + skips.join(', ') + ')' : '');
@@ -1385,7 +1468,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     if (mode === 'related') {
       const names = phase ? testsFor(phase, checks) : [...selected.keys()];
       await run(executionPlan(names.filter(n => phaseFor(n) === 'isolated')), { retry: true });
-      if (!process.exitCode) await run(executionPlan(names.filter(n => phaseFor(n) !== 'isolated')), { workers: 2 });
+      if (!process.exitCode) await run(executionPlan(names.filter(n => phaseFor(n) !== 'isolated')), {
+        workers: 2, spare: process.env.GITHUB_ACTIONS === 'true' && /^tests-/.test(phase),
+      });
     }
   } else throw new Error('Expected plan, related, only, nightly, full, terrain or blender');
 }
