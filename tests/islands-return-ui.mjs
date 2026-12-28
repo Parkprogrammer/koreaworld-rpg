@@ -148,6 +148,61 @@ assert.ok(has('섬 배송을 마치거나'));
 assert.ok(has('완도항 / 마지막 육지 항구'));
 assert.ok(!has('귀항 경로 저장'));
 assert.equal(book().current().parcel.to, 'wando');
+
+// The fastest itinerary can change after collection, but a receipt is
+// for one crossing. Removing a plan explicitly keeps the active parcel.
+const destination = () => root.all().find(c => c.attrs['aria-label'] === '목적지와 환승')
+  .children.find(c => c.selected).textContent;
+for (const [from, to, via, departure] of [
+  ['wando', 'jeju', 'chuja', 870],
+  ['jeju', 'wando', 'chuja', 885],
+  ['chuja', 'jeju', 'wando', 690],
+]) {
+  actor = from + '-' + to;
+  pos = piers[from];
+  time = departure;
+  show({ from, to });
+  button('배송 맡기')();
+  button('여정 지우기')();
+  const collected = book().current();
+  assert.deepEqual(collected.parcel, { from, to, crossed: false });
+  assert.equal(collected.plan, null);
+  time++;
+  show({ from, to });
+  assert.ok(has('승선 후 빠른 이동 → ' + piers[via].name));
+  assert.equal(destination(), piers[to].name + ' / 환승');
+  button('배송 구간 보기')();
+  assert.ok(has('승선 후 빠른 이동 → ' + piers[to].name), actor);
+  assert.equal(destination(), piers[to].name);
+  assert.deepEqual(book().current(), collected, 'preview does not alter the travel book');
+  ctx.game.weather.mode = 'wind';
+  await button('승선 후 빠른 이동')();
+  assert.deepEqual(book().current(), collected, 'weather rechecked on boarding');
+  ctx.game.weather.mode = 'clear';
+  await button('승선 후 빠른 이동')();
+  assert.deepEqual(book().current().trip, { from, to });
+  show();
+  button('하선하고 방문 기록')();
+  assert.deepEqual(book().current().deliveries, {});
+  button('짐 전달하기')();
+  assert.deepEqual(Object.keys(book().current().deliveries), [from + '/' + to]);
+  assert.equal(book().current().parcel, null);
+}
+
+// Resuming a shipment on the first leg must not truncate the rest of
+// an already saved trip to Seongsan.
+actor = 'onward';
+time = 871;
+pos = piers.wando;
+const onward = { stops: ['wando', 'jeju', 'seong'], index: 0 };
+book().apply({ type: 'collect', to: 'jeju', plan: onward },
+  { at: ctx.now().getTime(), position: pos, mode: 'foot' });
+show();
+button('배송 구간 보기')();
+await button('승선 후 빠른 이동 → 제주항')();
+show();
+button('하선하고 방문 기록')();
+assert.deepEqual(book().current().plan, { ...onward, index: 1 });
 dispose();
 assert.deepEqual(root.children, []);
 console.log('Island day trip, changing conditions, guided return and cargo checks passed');
