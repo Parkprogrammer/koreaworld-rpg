@@ -58,6 +58,30 @@ const done = new Set([tea.id]);
 const now = Date.parse('2026-12-01T15:00Z');
 const routes = [...markets,...trails];
 const context = {position:{x,z},toXZ,now,done,favorites:book.favorites};
+// Return from a detail view on the next market day without reopening the sheet.
+{
+  const clock = Date.now;
+  let instant = Date.parse('2026-12-01T14:59:59.999Z');
+  const live = createPlanner(markets,{...context,now:undefined});
+  const ordered = {order:'nearest'};
+  try {
+    Date.now = () => instant;
+    const before = live.select(ordered);
+    assert.equal(before.items[0].route.id,tea.id);
+    assert.equal(before.items[0].today,false);
+    instant++;
+    assert.equal(live.select(ordered).items[0].today,true);
+    assert.equal(before.items[0].today,false);
+    assert.equal(live.select({...ordered,filter:'today'}).items[0].route.id,tea.id);
+    assert.equal(live.select({...ordered,filter:'todo'}).items.some(r=>r.route===tea),false);
+    done.delete(tea.id);
+    assert.equal(live.select({...ordered,filter:'todo'}).items[0].route.id,tea.id);
+  } finally {
+    done.add(tea.id);
+    Date.now = clock;
+  }
+}
+
 const planner = createPlanner(routes,context);
 assert.equal(planner.near,true);
 assert.equal(createPlanner(routes,{...context,position:null}).near,false);
