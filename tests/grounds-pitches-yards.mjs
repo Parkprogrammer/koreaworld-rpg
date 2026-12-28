@@ -1,4 +1,5 @@
 // The guessed school yards and car parks outside Seoul (public/props/school-yards.js, block-yards.js) leave the real pitches free
+import { yardsFromMesh } from '../public/traffic-ext/school-runs.js';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 
@@ -34,6 +35,13 @@ const kept = ask([real]);
 assert.equal(kept.yards.length, 0, 'none on or beside a real one');
 assert(kept.items.length > 20 && kept.clocks === 1, 'the school keeps its front and clock');
 assert(!kept.items.some(it => within(it, real)), 'nothing is guessed on the real pitch');
+// parents still drive to a school whose yard is a mapped one
+const named = kept.items.filter(it => it.t === 2).map(it => it.yard);
+assert.equal(named.length, 1);
+assert(Math.hypot(named[0].x - yard.cx, named[0].z - yard.cz - 4) < .1 && Math.hypot(named[0].ux, named[0].uz) > .999);
+assert.deepEqual([named[0].Lx, named[0].D].map(Math.round).sort(), [50, 90]);
+const mesh = { isInstancedMesh: true, count: 0, instanceMatrix: { array: [] }, userData: { realYards: named } };
+assert.deepEqual(yardsFromMesh(mesh), named);
 const court = ring(yard.cx, yard.cz, 28, 15);
 const moved = ask([court]);
 for (const y of moved.yards) assert(Math.abs(y.cz - yard.cz) > (y.D + 15) / 2, 'a yard beside a single court keeps clear of it');
