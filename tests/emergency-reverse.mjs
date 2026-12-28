@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { CELL_SIZE, createObstacleGrid } from '../src/traffic/obstacles.js';
 import { createRush } from '../public/traffic-ext/rush.js';
-import { createBypass } from '../public/traffic-ext/bypass.js';
+import { laneMin, laneRight, laneOffset } from '../src/traffic/lanes.js';
+import { createBypass, gap } from '../public/traffic-ext/bypass.js';
 import { touch } from '../public/traffic-ext/street-contact.js';
 
 function scenario(hz, scene, give = false) {
@@ -95,3 +96,53 @@ for (const hz of [20, 30, 60]) {
   }
 }
 console.log('[PASS] Backing and yielding around walkers at 20, 30 and 60 Hz');
+
+// A stopped cab on a bidirectional street meets an oncoming car.
+// A second car is broadside across its tail. Its centre misses the old
+// width-only check even though its nose reaches halfway across the lane.
+function crossTraffic(hz, lateral, angle, y, player = false) {
+  const dt = 1 / hz, road = { L: 200, w: 12, c: 3, dx0: 1, dz0: 0, dx1: 1, dz1: 0 };
+  const car = (s,z,tx,tz,slot,h=0) => ({ slot, active: true, len: 5.035, wid: 1.88,
+    edge: road, lo: z, lv: 0, motion: [s,0,0,0,s,h,z,tx,tz,Math.atan2(tx,tz)] });
+  const taxi = { ...car(50,0,1,0,1), ru: true, sr: true, wild: true, len: 4.91, wid: 1.86, em: { left: 220 } };
+  const front = car(55.12,0,-1,0,2), rear = car(46,lateral,Math.cos(angle),Math.sin(angle),3,y);
+  if (Math.abs(Math.cos(angle)) > .1) rear.motion[0] = rear.motion[4] = 45.25;
+  const agents = [taxi,front], grid = createObstacleGrid(), st = { mode: player ? 'drive' : 'walk' };
+  if (player) {
+    rear.len=4.8; rear.wid=2;
+    st.car={ yaw: Math.atan2(-rear.motion[7],-rear.motion[8]), pos: { x:rear.motion[4], z:lateral, y }, speed:0 };
+  } else agents.push(rear);
+  const rush = createRush({
+    sample(_, s, out) { out[0]=s[0]; out[1]=0; out[2]=1; out[3]=0; },
+    laneMin, laneRight, obAt:grid.at, OB:CELL_SIZE, agents, st,
+  });
+  const m=taxi.motion, q=rear.motion;
+  const free=()=>gap(m[4],m[6],1,0,taxi.len,taxi.wid,q[4],q[6],q[7],q[8],rear.len,rear.wid);
+  const start=free();
+  let closest=start;
+  for(let n=0;n<3*hz;n++){
+    grid.clear();
+    for(const a of agents)grid.add(a.motion[4],a.motion[5],a.motion[6],0,0,a);
+    if(player)grid.add(q[4],y,q[6],0,3,null);
+    rush.steer(taxi,road,dt,laneOffset(road,0,taxi.wid,m[0]),false);
+    if(rush.ahead(taxi,rush.top(taxi,road))>.1)break;
+    m[0]-=rush.back(taxi,road,dt);
+    m[4]=m[0];
+    closest=Math.min(closest,free());
+  }
+  return { start, closest, moved:50-m[0] };
+}
+for(const hz of [20,30,60])for(const player of [false,true]){
+  const side=-Math.PI/2;
+  const cross=crossTraffic(hz,2.25,side,0,player);
+  const separated=crossTraffic(hz,2.25,side,5,player);
+  const clear=crossTraffic(hz,4.7,side,0,player);
+  const angle=crossTraffic(hz,2.25,-Math.PI*.42,0,player);
+  const mirror=crossTraffic(hz,-2.25,Math.PI*.42,0,player);
+  for(const q of [angle,mirror]) {
+    assert.ok(q.start>.5 && q.moved>.25 && q.closest>=.12, JSON.stringify({hz,player,q}));
+    assert.ok(q.moved<clear.moved,'oblique rear corner');
+  }
+  assert.ok(cross.start>.5&&cross.moved>.25&&cross.closest>=.12,'crossing bumper');
+  assert.ok(clear.moved>1&&Math.abs(separated.moved-clear.moved)<.001,'separate deck');
+}
