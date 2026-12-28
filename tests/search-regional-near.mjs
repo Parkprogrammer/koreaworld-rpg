@@ -40,7 +40,9 @@ for (const [city, a, o] of [
   const coffee = local.filter(r => categoryMatch(queryCategory('카페'), r));
   assert.ok(coffee.length, city);
   assert.deepEqual(local.filter(r => categoryMatch(queryCategory('coffee'), r)), coffee);
+  const cached = near.rows;
   await near.ensure('bus stop');
+  assert.strictEqual(near.rows, cached, 'typing a stop query reuses the shop neighbourhood');
   const stops = near.stops.filter(r => Math.hypot(r[3] - pos.x, r[4] - pos.z) <= 1500);
   assert.ok(stops.length, city);
   assert.ok(stops.every(r => categoryMatch(queryCategory('근처 버스 정류장'), r)));
@@ -75,3 +77,35 @@ assert.equal(search.platformQuery('bus stop 09239'), '09239');
 assert.equal(search.platformQuery('윗반송역 정류장'), '윗반송역');
 assert.equal(search.platformQuery('train station'), null);
 console.log('[PASS] regional sign and platform search');
+
+// An in-flight sign read survives switching query types in the same cell.
+// Losing a platform request must not cause nine more sign decodes.
+{
+  let resolve, reads = 0, boards = 0;
+  const pending = new Promise(done => { resolve = done; });
+  const near = createNear({
+    pos: { x: 10, z: 20 },
+    fetchJson(path) {
+      if (path.includes('bus-stops')) return { k: [0, 0] };
+      if (path.includes('bs_')) return ++boards === 1 ? null : [[100, 200, 0, 1, '읍내', '01234', '7']];
+      return [];
+    },
+    streamer: { korea: { searchShops(x, z) {
+      reads++;
+      return x || z ? [] : pending;
+    } } }
+  });
+  const typing = near.ensure('bus');
+  const bus = near.ensure('bus stop');
+  resolve([[5, 6, 0, 1, '읍내상회']]);
+  assert.deepEqual(await typing, [], 'superseded query cannot publish');
+  const result = await bus;
+  assert.equal(result[0][0], '읍내상회');
+  assert.equal(near.stops.length, 0);
+  assert.strictEqual(await near.ensure('버스 정류장'), result);
+  assert.equal(near.stops[0][0], '읍내');
+  assert.strictEqual(await near.ensure('마트'), result);
+  assert.equal(near.stops.length, 0);
+  assert.equal(reads, 9);
+  assert.equal(boards, 2);
+}

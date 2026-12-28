@@ -149,7 +149,7 @@ async function platforms(get, tx, tz, size) {
 
 export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, streamer }) {
   const files = new Map();
-  let current, rows = [], stops = [];
+  let current, area, rows = [], stops = [];
   // Keep only a neighbourhood, even after many cross-country jumps.
   // Failed downloads can be retried on the next query.
   function get(path) {
@@ -187,35 +187,51 @@ export function createNear({ manifest, pos, assetUrl = p => p, fetchJson, stream
     return list.filter(r => r?.[4] && !NO_NAME.test(r[4]) && Number.isFinite(r[0]) && Number.isFinite(r[1]))
       .map(r => Object.assign([String(r[4]), '', 'b', r[0], r[1]], { k: r[3] }));
   }
+  // Typing "bus" and then "bus stop" changes the platform filter, not
+  // the nine sign cells. Share the pending decode as well as the final rows.
+  function neighbourhood(tx, tz) {
+    if (area?.tx === tx && area.tz === tz) return area;
+    const cell = area = { tx, tz };
+    let loading;
+    const region = () => streamer?.korea || (loading ||= streamer?.enableKorea?.());
+    const part = async promise => {
+      try { return await promise; }
+      catch { cell.retry = true; return []; }
+    };
+    const local = [part(labelRows())];
+    for (let i = tx - 1; i <= tx + 1; i++) for (let j = tz - 1; j <= tz + 1; j++)
+      local.push(part(shops(i, j, region)));
+    cell.wait = Promise.all(local).then(parts => {
+      if (!labels) cell.retry = true;
+      if (cell.retry && area === cell) area = null;
+      return parts.flat();
+    });
+    return cell;
+  }
   function ensure(q = '') {
     const size = manifest?.chunkSize || 500, tx = Math.floor(pos.x / size), tz = Math.floor(pos.z / size);
     const bus = platformQuery(q) !== null;
     const key = tx + ',' + tz + ',' + bus;
     if (current?.key === key) return current.wait;
     const visit = current = { key };
+    const cell = neighbourhood(tx, tz);
     rows = []; stops = [];
-    let loading;
-    const region = () => streamer?.korea || (loading ||= streamer?.enableKorea?.());
-    const part = async promise => {
-      try { return await promise; }
-      catch { visit.retry = true; return []; }
-    };
     const read = async path => {
       const data = await get(path);
       if (!data) visit.retry = true;
       return data;
     };
-    const local = [part(labelRows())];
-    for (let i = tx - 1; i <= tx + 1; i++) for (let j = tz - 1; j <= tz + 1; j++)
-      local.push(part(shops(i, j, region)));
-    visit.wait = Promise.all([Promise.all(local), bus ? part(platforms(read, tx, tz, size)) : []])
-      .then(([parts, platforms]) => {
-        if (visit !== current) return [];
-        rows = parts.flat();
-        stops = platforms;
-        if (visit.retry || !labels) current = null;
-        return rows;
-      });
+    const board = bus ? platforms(read, tx, tz, size).catch(() => {
+      visit.retry = true;
+      return [];
+    }) : [];
+    visit.wait = Promise.all([cell.wait, board]).then(([local, platforms]) => {
+      if (visit !== current) return [];
+      rows = local;
+      stops = platforms;
+      if (visit.retry || cell.retry) current = null;
+      return rows;
+    });
     return visit.wait;
   }
   return { ensure, get rows() { return rows; }, get stops() { return stops; }, platformQuery };
