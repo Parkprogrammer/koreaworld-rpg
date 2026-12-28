@@ -6,7 +6,7 @@ const NETWORK = { 'KR:expressway': 'e', 'KR:national': 'n', 'KR:local': 'p' };
 const RANK = { e: 0, n: 1, p: 2 };
 const number = ref => /^\d{1,4}$/.test(ref || '') ? String(+ref) : '';
 // Makers of vehicles stay off the signs (repository rule on real brands), as do entries that are not a place name.
-const BARRED = /현대|기아|쌍용|르노|대우|모터스|자동차\s*공장/;
+const BARRED = /(현대|기아|쌍용|대우|르노)\s*(자동차|모터스|차|중공업)|자동차\s*공장/;
 const MAX_NAME = 9;
 
 // "진주;사천 " to ['진주', '사천']: Korean place names only, three at most

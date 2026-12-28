@@ -1,7 +1,8 @@
 // Green boards: the exit board of a named junction, its advance board 1 km earlier, and direction boards where a ramp or a
 // carriageway carries signed destinations but no junction name. Names, exit numbers and destinations are OpenStreetMap tags.
 // The distances (60 m before the nose, 1 km advance) follow the usual order of Korean expressway signs and are estimates.
-import { snap, along, lengthOf, spacing } from './match.mjs';
+import { snap, along, distance, lengthOf, spacing } from './match.mjs';
+import { beside, HALF } from '../../../public/props-ext/road-signs/boards.js';
 
 export const BACK = 60, ADVANCE = 1000;
 const heading = (P, i, sgn) => { const a = P[i], b = P[i + sgn], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
@@ -47,8 +48,16 @@ export function placeBoards({ junctions, roads }, near, keep) {
   for (const r of roads) if (r.link) { const a = links.get(r.keys[0]); if (a) a.push(r); else links.set(r.keys[0], [r]); }
   const { ends, inner } = nodeIndex(roads, new Set([...named, ...links.keys()]));
   const out = [], apart = spacing(2000);
-  const put = (at, max, row, gap) => {
-    const m = at && snap(near, at[0], at[1], at[2], at[3], max), id = [row.name, row.ref, row.dest, row.km].join('|');
+  // the strip the board stands on, beside its own road, must not lie on another road
+  const clear = m => {
+    const off = beside(m.hw), segs = near(m.x, m.z, 30);
+    return [-HALF, 0, HALF].every(k => { const x = m.x - m.uz * (off + k), z = m.z + m.ux * (off + k); return ![...segs].some(s => distance(s, x, z) < s[4]); });
+  };
+  // place(d): the point d metres further back, or null. The nearest clear spot of six, 15 m apart, is taken
+  const put = (place, max, row, gap) => {
+    let m = null;
+    for (let d = 0; d <= 75 && !m; d += 15) { const at = place(d), hit = at && snap(near, at[0], at[1], at[2], at[3], max); if (hit && clear(hit)) m = hit; }
+    const id = [row.name, row.ref, row.dest, row.km].join('|');
     if (!m || !keep(m.x, m.z) || !apart.far(m.x, m.z, m.ux, m.uz, id, gap)) return;
     apart.add(m.x, m.z, m.ux, m.uz, id);
     out.push({ x: m.x, z: m.z, ux: m.ux, uz: m.uz, hw: m.hw, ...row });
@@ -75,15 +84,15 @@ export function placeBoards({ junctions, roads }, near, keep) {
     const ramps = links.get(j.key), dest = [...new Set((ramps || []).flatMap(r => r.dest))].slice(0, 3).join(';');
     approach(j.key, ramps, (back, here, kind) => {
       const max = kind === 'motorway' ? 2 : 3;
-      put(back(BACK) || here, max, { name: j.name, ref: j.ref, dest, km: 0 }, 150);
-      if (kind === 'motorway' || kind === 'trunk') put(back(ADVANCE), max, { name: j.name, ref: j.ref, dest, km: 1 }, 150);
+      put(d => back(BACK + d) || (d ? null : here), max, { name: j.name, ref: j.ref, dest, km: 0 }, 150);
+      if (kind === 'motorway' || kind === 'trunk') put(d => back(ADVANCE + d), max, { name: j.name, ref: j.ref, dest, km: 1 }, 150);
     });
   }
   for (const r of roads) {
     if (!r.dest.length) continue;
     const row = { name: '', ref: '', dest: r.dest.join(';'), km: 0 };
-    if (!r.link) put(along(r.xz, Math.min(30, lengthOf(r.xz) / 2)), 3, row, 2000);
-    else if (!named.has(r.keys[0])) approach(r.keys[0], [r], (back, here) => put(back(BACK) || here, 3, row, 2000));
+    if (!r.link) put(d => d < lengthOf(r.xz) / 2 ? along(r.xz, Math.min(30, lengthOf(r.xz) / 2) + d) : null, 3, row, 2000);
+    else if (!named.has(r.keys[0])) approach(r.keys[0], [r], (back, here) => put(d => back(BACK + d) || (d ? null : here), 3, row, 2000));
   }
   return out;
 }

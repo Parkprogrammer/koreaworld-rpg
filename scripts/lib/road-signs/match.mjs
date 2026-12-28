@@ -22,6 +22,12 @@ export function snap(near, x, z, ux, uz, maxClass) {
   return best;
 }
 
+// distance from (x, z) to the centre line of a segment
+export function distance(s, x, z) {
+  const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(s[0] + dx * t - x, s[1] + dz * t - z);
+}
+
 // Point and heading at distance s along a line [[x, z], ...]
 export function along(P, s) {
   let i = 1;

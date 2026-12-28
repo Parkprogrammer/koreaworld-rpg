@@ -21,7 +21,7 @@ export function createRegionalSigns() {
       // an interchange in a city can hold a few dozen signs: the nearest CAP are drawn
       if (near.length > CAP) near.sort((a, b) => a[0] - b[0]).length = CAP;
       const ground = (x, z) => G?.surfaceAt?.(x, z) ?? heightAt(x, z);
-      for (const [, row, isBoard] of near) if (isBoard) board(B, row, ground); else shield(B, G, heightAt, row);
+      for (const [, row, isBoard] of near) if (isBoard) board(B, row, ground, heightAt); else shield(B, G, heightAt, row);
       return near.length;
     },
     dispose() { stop.abort(); tiles.dispose(); },
