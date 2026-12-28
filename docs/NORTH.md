@@ -140,6 +140,12 @@ Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pock
 
 Opposite the market in Rajin (42.25124, 130.31523), look for the 자전거보관소 sign. Walk between the rows of 24 parked bicycles and look through the circular opening beside the booth. Two open racks near the shoe factory (42.26850, 130.28858) hold another six. The parked bikes are scenery. [Photo references and estimates](NORTH_PHOTOS.md#rajin-bikes)
 
+### 평성 장수산려관 / Jangsusan Hotel in Pyongsong
+
+지도에서 **평성 장수산려관**을 찾아 승용차 옆으로 걸어가면 향나무 두 그루 사이로 계단이 보인다. 위층은 창과 출입문이 짝을 이룬다. 실외기는 난간 안에 있다. 유리문 앞에서 돌아보면 넓은 마당이 물길 쪽으로 기울어 있다. [정면과 앞마당 사진](NORTH_PHOTOS.md#jangsusan)에서 보이는 부분을 기준으로 삼았다. 사진마다 달라지는 차와 화단은 한 시점의 모습으로 꾸몄다.
+
+Find **Jangsusan Hotel, Pyongsong** on the map. Walk past the pale blue car and up the steps between the two junipers. Look above the canopy for pairs of balcony doors and windows, with air conditioners behind the rails. Turn back from the glazed doors to see the fall of the forecourt towards the channel. [Photographs of the entrance](NORTH_PHOTOS.md#jangsusan) show changes to the planting and the vehicles over time.
+
 ### 개성민속려관 입구 / The entrance to the Kaesong Folk Hotel
 
 **개성민속려관** 정문 곁 기와를 얹은 안내판에 오천이 그려져 있다. 그림의 아래쪽에서 물길을 거슬러 올라가면 둥근 전망대와 가운데가 볼록한 다리, 개울 양쪽의 한옥이 보인다. 왼쪽 아래 ‘알아보기’에는 호동 번호와 식당, 책방 표시가 있다.

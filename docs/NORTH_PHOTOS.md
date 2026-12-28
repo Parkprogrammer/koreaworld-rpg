@@ -311,6 +311,14 @@ A [close view](https://commons.wikimedia.org/?curid=21028286) shows black panels
 
 The [garden photograph](https://commons.wikimedia.org/?curid=141045054) shows small white globes. There are 36 mapped positions by the beds and pools in the [north](https://commons.wikimedia.org/?curid=141036151) and [south](https://commons.wikimedia.org/?curid=141036149). OpenStreetMap nodes 11310710124 to 11310710127 mark the four [quay lamps](https://www.openstreetmap.org/node/11310710127). The branches and globe counts are estimated from the river view.
 
+<a id="jangsusan"></a>
+### 평성 장수산려관 / Jangsusan Hotel in Pyongsong
+
+- [고려여행사 정면 사진](https://koryogroup.com/travel-guide/jangsusan-hotel-north-korea-travel-guide)에서 붉은 벽 사이의 흰 세로띠와 원형 장식, 네 기둥 밑동, 석축 모서리와 굽은 향나무를 확인했다. 승용차의 옅은 푸른 차체와 네 개의 둥근 전조등, 금속 격자도 이 사진을 따랐다. The close view shows pairs of narrow light bands and circular reliefs on the stair tower. The entrance piers, the stone returns at the steps, the forked junipers and the light blue saloon with its four round lamps follow this view.
+- [2014년 사진 모음](https://www.flickr.com/photos/zaruka/albums/72157647823573245/)의 [현관과 화단](https://www.flickr.com/photos/zaruka/15292429696/)을 [KTG의 전경](https://www.north-korea-travel.com/jangsusan-hotel.html)과 [우리투어 자료](https://www.uritours.com/sights/jangsusan-hotel/)에 대조했다. 난간이 이어지는 세 층, 문과 창의 짝, 현관 양쪽의 낮은 꽃밭과 차양 깊이를 살폈다. The wider views show three continuous balcony rails, the spacing of the doors and windows, the canopy depth and the lower flower beds on both sides.
+- [OpenStreetMap 건물 외곽선](https://www.openstreetmap.org/way/108919317)과 2025년 9월 21일과 26일, 2026년 5월 14일의 [Sentinel-2](https://browser.dataspace.copernicus.eu/?zoom=16&lat=39.2474&lng=125.8593) 영상을 비교해 물길과 큰길에 대한 방향을 잡았다. 위성의 한 화소가 약 10m라서 계단이나 차를 판독할 수 없다. The survey outline locates the building. Copernicus Sentinel-2 tile 51SYD gives the direction relative to the street and channel at ten metres per pixel. The steps and car are below that resolution.
+- 층고, 뒤뜰과 옆 날개, 계단 수와 경사, 포장 줄눈, 나무와 승용차의 위치는 추정했다. 차양 위의 문구 자리에 려관 이름을 넣었다. 번호판의 작은 획은 임의로 그렸다. Heights, rear and side elevations, step count, grade, paving joints and exact parking and planting positions are estimates. The canopy bears the hotel name in place of the photographed inscription. The small strokes on the plates are invented.
+
 <a id="kaesong-hotel-plan"></a>
 
 ### 개성민속려관 입구 / The entrance to the Kaesong Folk Hotel

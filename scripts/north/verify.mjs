@@ -22,6 +22,7 @@ import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField, majon, chongjinLake, chongbongWalk, ryonphoGardens } from '../../public/app-ext/north-world.js';
 import { modelGroups } from './models.mjs';
 import { detailPlanes, Model } from './model-kit.mjs';
+import { jangsusan } from '../../public/app-ext/north-world.js';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
 import { service, streetcars } from '../../public/app-ext/north-transit.js';
@@ -4366,6 +4367,34 @@ assert.equal(requests.filter(p=>p==='north/stops.bin').length,1);
 local.update({x:0,z:0},new Map(),collider);
 assert.equal(boxes.length,0);
 assert.equal(scene.children.length,0);
+// The hotel has one sheltered stair, one car and two beds. Begin a
+// load, turn back toward Seoul and return twice to the same landing.
+{
+  const {x,y,z,angle}=jangsusan,t=angle*Math.PI/180;
+  const v=7.22,a=x-v*Math.sin(t),b=z+v*Math.cos(t);
+  const name='KP Jangsusan entrance';
+  assert.equal(local.railPlatform(a,b),undefined);
+  assert.ok(!scene.getObjectByName(name));
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(name));
+  assert.equal(local.railPlatform(a,b),undefined);
+  for(const visit of [1,2]){
+    await local.prime(a,b,collider);
+    const court=scene.getObjectByName(name);
+    assert.ok(court);
+    assert.equal(local.railPlatform(a,b),y);
+    local.update({x:a,z:b},new Map(),collider,()=>({k:'summer'}));
+    const {geometry:g}=court;
+    assert.equal(g.drawRange.count,g.index.count);
+    local.update({x:a,z:b},new Map(),collider,()=>({k:'bare'}));
+    assert.ok(g.drawRange.count<g.index.count);
+    await local.prime(0,0,collider);
+    assert.equal(court.parent,null);
+    assert.equal(local.railPlatform(a,b),undefined);
+  }
+}
 const lines=JSON.parse(inflate('transit'));
 assert.deepEqual(lines.map(l=>l.line),[1,2,3,0,0]);
 assert.equal(lines.reduce((a,b)=>a+b.stops.length,0),102);
