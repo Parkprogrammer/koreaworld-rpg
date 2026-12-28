@@ -17,7 +17,7 @@ export async function create(K) {
   const { G } = K, A = K.xz(...R.SITE.top), B = K.xz(...R.SITE.low), name = R.SITE.name, high = (x, z) => G().heightAt(x, z), yaw = atan2(B[0] - A[0], B[1] - A[1]), span = hypot(B[0] - A[0], B[1] - A[1]);
   // the rider's line is the left one of the two, seen down the cable
   const side = [cos(yaw) * GAP / 2, -sin(yaw) * GAP / 2], spot = {};
-  let y0 = 0, line = null, paying = false, ride = null, gauge = null, tick = 0, shown = 0;
+  let y0 = 0, line = null, ride = null, gauge = null, tick = 0, shown = 0;
   const S = createSite(K, {
     at: A, r: 90, seen: 2600,
     *build(S, T) {
@@ -65,17 +65,17 @@ export async function create(K) {
       : '🧗 {name}: 지금은 운행하지 않습니다. 9시~18시(겨울 17시), 비나 강풍이 없을 때 탑니다', { name });
   }
   const moved = o => { const p = G().st.pos; return hypot(p.x - o.x, p.z - o.z) > 40; };
-  async function go() {
-    if (ride || paying || !S.on || !K.onFoot()) return;
-    const current = visitor(K), available = () => current() && S.on && !ride && K.onFoot();
+  function go() {
+    if (ride || S.busy || !S.on || !K.onFoot()) return;
     refit(); if (!ok()) return about();
-    paying = true;
-    let paid;
-    try {
-      paid = await K.pay(R.PRICE, () => { if (!available()) return false; refit(); return ok(); });
-    } finally { paying = false; }
-    if (!available()) return;
-    if (!paid) return ok() ? K.say('💸 돈이 모자랍니다') : about();
+    const current = visitor(K);
+    return S.buy(spot.top, 2.6, R.PRICE, () => {
+      if (ride) return false;
+      refit();
+      return ok();
+    }, () => { if (current() && S.on && !ride && K.onFoot()) launch(current); });
+  }
+  function launch(current) {
     const st = G().st, r = R.createRide(() => line); let off = false;
     const h = startRide(S, {
       sit: .4, doing: 'parachute', gear: { is: 'pulley' }, free: Infinity,
