@@ -1,38 +1,47 @@
-// How a garden or a zoo is set out on the map of the game. ESTIMATED: every single spot. A piece takes the open ground nearest to the middle of the place:
-// built-up ground, grass and bare soil, and the glades that public/data/landmark-tree-clear.json keeps free of trees. Fields are left to the farms.
-import fs from 'node:fs';
+// How a garden or a zoo is set out on the map of the game. A theme garden that OpenStreetMap names stands there; enclosures stand inside the mapped outline of the
+// zoo. ESTIMATED: every other spot. It is the free ground nearest to the middle, off paths, water, car parks and fields, first where no trees have to go.
 import { ROLES } from '../../../public/gardens/places.js';
 import { HOUSES } from '../../../public/gardens/plants/themes.js';
-import { lcAt } from '../korea-landcover.mjs';
-import { toWorld } from '../../heritage-kr/ground.mjs';
 import { createGround } from '../retreats/ground.mjs';
+import { field, mapOf, treeless } from './ground.mjs';
 
-const OPEN = new Set([0, 2, 12]);
-const GLADES = JSON.parse(fs.readFileSync(new URL('../../../public/data/landmark-tree-clear.json', import.meta.url), 'utf8')).circles
-  .map(([lat, lon, r]) => { const [x, z] = toWorld(lat, lon); return { x, z, r }; });
-const REACH = 330;
+const REACH = 380;
+const BESIDE = 45; // metres from a mapped name
 const SIZE = Object.fromEntries(ROLES.map(r => [r.id, r.r]));
-const RIM = [[0, 0], [.6, 0], [-.6, 0], [0, .6], [0, -.6]];
-
-/** Whether no tree of the game stands within r metres of (x, z) */
-export const treeless = (x, z, r) => GLADES.some(g => Math.hypot(g.x - x, g.z - z) + r <= g.r + 1) || RIM.every(([u, v]) => OPEN.has(lcAt(x + u * r, z + v * r)));
-const clearing = r => (x, z) => treeless(x, z, r);
 
 function set(place, names, roleFor, keep) {
+  const map = mapOf(place.name);
   const g = createGround(place.x, place.z, { keep, sizeOf: role => SIZE[role] });
-  const front = [...g.spread('board', 1, place.x, place.z, 0, 160, clearing(2))];
-  if (place.fee) front.push(...g.spread('booth', 1, front[0]?.x ?? place.x, front[0]?.z ?? place.z, 3, 60, clearing(2)));
+  const fenced = roleFor(names[0]) === 'pen' && map.hasZoo;
+  /** A piece as near to (x, z) as it can be. named: the spot is known, so trees have to give way */
+  function put(role, x, z, reach, { named = false } = {}) {
+    const r = SIZE[role];
+    const good = (a, b) => map.fits(a, b, r) && !field(a, b) && (role !== 'pen' || !fenced || map.inZoo(a, b, r));
+    const [open] = named ? [] : g.spread(role, 1, x, z, 0, reach, (a, b) => good(a, b) && treeless(a, b, r));
+    return open || [...g.spread(role, 1, x, z, 0, reach, good)][0];
+  }
+  const front = [put('board', place.x, place.z, 160)];
+  if (place.fee && front[0]) front.push(put('booth', front[0].x, front[0].z, 60));
   const placed = {};
   const missing = [];
-  const pieces = [...front];
+  const known = [];
+  const pieces = front.filter(Boolean);
+  // the named ones first, so that nobody else takes their ground
+  const spot = new Map();
+  for (const name of names) {
+    const at = map.named(name);
+    const piece = at && put(roleFor(name), ...at, BESIDE, { named: true });
+    if (piece) { spot.set(name, piece); known.push(name); }
+  }
   for (const name of names) {
     const role = roleFor(name);
-    const [piece] = g.spread(role, 1, place.x, place.z, 0, REACH, clearing(SIZE[role]));
+    const piece = spot.get(name) || put(role, place.x, place.z, REACH);
     if (!piece) { missing.push(name); continue; }
     pieces.push(piece);
     (placed[role] ||= []).push(name);
   }
-  return { pieces, placed, missing };
+  const glades = pieces.filter(p => !treeless(p.x, p.z, p.r)).map(({ x, z, r, role }) => ({ x, z, r: r + 2, role }));
+  return { pieces, placed, missing, known, glades };
 }
 
 export const garden = (p, themes, keep) => set(p, themes, name => (HOUSES[name] ? 'glass' : 'bed'), keep);

@@ -4,7 +4,7 @@
 // (zoo/herds.js), the gardeners that of the people at work (live/crew.js), both only near such a place.
 //   Where: places.js, public/data/country/gardens.json (scripts/bake-gardens.mjs, data/gardens/).  When: calendar.js, plants/bloom.js, zoo/behaviour.js.
 //   What: plants/species.js, plants/themes.js, zoo/species.js.  Form: plants/{forms,bed,features,house}.js, zoo/{pen,fittings}.js, board.js.
-// ESTIMATED: every single spot and form; the lists, hours and species have sources, see data/gardens/README.md.
+// ESTIMATED: forms, and every spot that the map does not name; the lists, hours and species have sources, see data/gardens/README.md.
 import { booth } from '../retreats/forest/gate.js';
 import { momentOf } from '../retreats/calendar.js';
 import { board } from './board.js';

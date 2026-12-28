@@ -1,9 +1,11 @@
-// The baked gardens and zoos against their lists and the map: every piece on free, dry, treeless ground, none on another, the file up to date, opening hours right.
+// The baked gardens and zoos against their lists and the map: every piece on free, dry ground off the paths and car parks, none on another, no tree of the game in a
+// bed, named gardens where the map names them, enclosures inside the zoos, the files up to date, opening hours right.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { bake, rows } from '../scripts/bake-gardens.mjs';
+import { bake, rows, withGlades } from '../scripts/bake-gardens.mjs';
 import { clear } from '../scripts/lib/country/ground.mjs';
-import { treeless } from '../scripts/lib/gardens/layout.mjs';
+import { CLEARINGS, mapOf, treeless } from '../scripts/lib/gardens/ground.mjs';
+import { toWorld } from '../scripts/heritage-kr/ground.mjs';
 import { lcAt } from '../scripts/lib/korea-landcover.mjs';
 import { momentOf } from '../public/retreats/calendar.js';
 import { WORDS, clock, hoursLine, isOpen, shut } from '../public/gardens/calendar.js';
@@ -15,6 +17,8 @@ const text = fs.readFileSync(new URL('../public/data/country/gardens.json', impo
 const file = JSON.parse(text);
 const fresh = bake();
 assert.deepEqual(file.places, JSON.parse(JSON.stringify(fresh.places)), 'run node scripts/bake-gardens.mjs');
+const clearings = fs.readFileSync(new URL('../' + CLEARINGS, import.meta.url), 'utf8');
+assert(clearings === withGlades(fresh.glades), 'run node scripts/bake-gardens.mjs');
 assert.deepEqual(fresh.missing, [], 'every published garden and species of the lists found a place');
 assert(text.length < 16000, 'the list stays small: it is read by everybody who leaves Seoul');
 
@@ -28,17 +32,29 @@ for (const [name, key, known] of [['gardens.csv', 'themes', n => THEMES[n] || HO
   }
 }
 
+const glades = JSON.parse(clearings).circles.map(([lat, lon, r]) => [...toWorld(lat, lon), r]);
+assert(fresh.known.length >= 24, `${fresh.known.length} gardens at the spot where the map names them`);
+
 const places = createPlaces(file);
 const everything = places.all.flatMap(p => (places.near(p.x, p.z, 1), p.pieces));
 for (const [i, a] of everything.entries()) {
   const who = `${a.place.name}: ${a.role} ${a.n}`;
-  assert(Math.hypot(a.x - a.place.x, a.z - a.place.z) + a.r <= a.place.wide + 1 && a.place.wide < 350, who);
+  assert(Math.hypot(a.x - a.place.x, a.z - a.place.z) + a.r <= a.place.wide + 1 && a.place.wide < 400, who);
+  const map = mapOf(a.place.name);
+  assert(map.fits(a.x, a.z, a.r - 1), `${who} on a path, in water or on a car park`);
+  if (a.role === 'pen' && map.hasZoo) assert(map.inZoo(a.x, a.z, a.r - 1), `${who} outside the zoo`);
   assert(clear(a.x, a.z, a.r - 1), `${who} on a road or in a house`);
   assert(![3, 10, 13].includes(lcAt(a.x, a.z)), `${who} in water`);
-  assert(treeless(a.x, a.z, a.r - 1), `${who} among the trees of the game`);
+  assert(treeless(a.x, a.z, a.r - 1) || glades.some(([x, z, r]) => Math.hypot(x - a.x, z - a.z) + a.r <= r + 1), `${who} among the trees of the game`);
   for (const b of everything.slice(i + 1)) assert(Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r - 1, `${who} on ${b.place.name} ${b.role} ${b.n}`);
 }
 assert.equal(ROLES.length, 5);
+
+// roses of Jeonju: within a bed's width or two of their name on the map
+const jeonju = places.all.find(p => p.name === '전주수목원');
+const roses = jeonju.pieces.find(p => p.role === 'bed' && jeonju.themes[p.n] === '장미원');
+const [rx, rz] = mapOf('전주수목원').named('장미원');
+assert(Math.hypot(roses.x - rx, roses.z - rz) < 46);
 
 // opening
 const of = name => places.all.find(p => p.name === name);

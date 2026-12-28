@@ -3,7 +3,7 @@
 Lists behind `public/gardens/`. `node scripts/bake-gardens.mjs` finds free ground for every theme garden, glasshouse and enclosure on the map of the game and writes
 `public/data/country/gardens.json`. All rows were read on 28 December 2026.
 
-`gardens.csv`: 17 places. `themes`: names of theme gardens as the place publishes them, a choice of up to twelve. `zoos.csv`: 7 places. `animals`: species of
+`gardens.csv`: 17 places. `themes`: names of theme gardens as the place or the map has them, a choice of up to thirteen. `zoos.csv`: 7 places. `animals`: species of
 `public/gardens/zoo/species.js`, each named by a source. `hours` and `winterhours` in hours, `winter` the months of the winter hours, `closed` the words of
 `public/gardens/calendar.js`, `fee` in won for an adult. What no source says stays empty: the board in the game then does not say it either.
 
@@ -20,9 +20,13 @@ Lists behind `public/gardens/`. `node scripts/bake-gardens.mjs` finds free groun
 
 ## Positions
 
-Landmarks that the game already has at the place, and for five places names on its map: the bus stop of Solhyang (Gangneung), the local lists of Midongsan
-(`public/data/connection-local/chungbuk.json`) and Daea (`public/data/atlas-poi/0_5.json`). Three are known only by a bus stop of their name beside a wood; their middle was
-moved into it: Mulhyanggi 500 m southwest of the stop at Osandae station, Hwamogwon in Chuncheon 360 m southeast, Hwanghaksan 250 m west to the buildings there.
+`osm.json` (`node scripts/fetch-garden-maps.mjs`, release in the file): what OpenStreetMap (ODbL), through the vector tiles of OpenFreeMap that the game itself draws,
+knows within 460 m of each place. Places are at their name or outline there. Midongsan and Solhyang have no name in the tiles: they are where the local lists of the game have
+them (`public/data/connection-local/chungbuk.json` and the bus stop 강릉솔향수목원).
+
+26 theme gardens stand where the map names them (Korea National Arboretum, Jeonju and Halla, as near as paths and buildings allow). The enclosures of Daejeon, Jeonju, Cheongju, Jinyangho and
+the tiger forest are inside the mapped outline of the zoo. All other spots are estimates. The tiles give neither widths of paths nor outlines of car parks: usual widths by class and 42 m
+round the mark of a car park are kept free. Where a piece stands in a wood of the game, the bake writes a clearing for it into `public/data/landmark-tree-clear.json`.
 
 ## Doubts
 
@@ -38,5 +42,5 @@ Taehwagang National Garden in Ulsan (its beds and bamboo are drawn by `public/pr
 
 ## Estimated
 
-Every single spot. One bed of 13 by 9 m stands for a whole theme garden. The kinds of plant follow from the name of the garden unless `themes.js` names a source. Sizes,
+Every spot that the map does not name. One bed of 13 by 9 m stands for a whole theme garden. The kinds of plant follow from the name of the garden unless `themes.js` names a source. Sizes,
 numbers of plants, animals and gardeners, plans of the enclosures, and the flowering days except those tested in `tests/gardens-bloom.mjs`.

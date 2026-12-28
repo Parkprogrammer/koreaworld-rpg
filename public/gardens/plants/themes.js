@@ -16,13 +16,14 @@ const BROAD = t('trees', 'zelkova', 'oak', 'maple');
 const ROCKS = t('rocks', 'sedum', 'pinks', 'adonis');
 const HERBAL = t('rows', 'peony', 'balloonflower', 'angelica');
 const WILD = t('rows', 'daylily', 'iris', 'bleeding', 'hosta');
+const RARE = t('rows', 'adonis', 'iris', 'pinks');
 const AZALEAS = t('group', 'royalAzalea');
 const HERBS = t('group', 'rosemary', 'lavender');
 const FLOWERING = t('trees', 'magnolia', 'cherry', 'crape');
 const BAMBOO = t('grove', 'bamboo');
 
 export const THEMES = {
-  '수생식물원': WATER, '큰 연못': WATER, '거울연못': WATER, '습지원': MARSH, '습지식물원': MARSH, '습지생태원': MARSH, '고산습원': MARSH, '개울길정원': MARSH,
+  '수생식물원': WATER, '큰 연못': WATER, '거울연못': WATER, '습지원': MARSH, '습지식물원': MARSH, '습지생태원': MARSH, '생태습지원': MARSH, '고산습원': MARSH, '개울길정원': MARSH,
   '장미원': ROSES,
   '무궁화원': MUGUNGHWA, '무궁화공원': MUGUNGHWA, '무궁화': MUGUNGHWA,
   '단풍나무원': MAPLES, '단풍정원': MAPLES, '단풍식물원': MAPLES, '단풍나무': MAPLES,
@@ -33,8 +34,8 @@ export const THEMES = {
   '자작나무원': t('trees', 'birch'),
   '천연기념수원': t('trees', 'redpine', 'ginkgo'),
   '암석원': ROCKS, '석정원': ROCKS,
-  '약용식물원': HERBAL, '약초원': HERBAL,
-  '야생화원': WILD, '야생초화원': WILD, '야생화언덕': WILD, '들풀원': WILD, '초본원': WILD, '희귀특산식물원': t('rows', 'adonis', 'iris', 'pinks'), '사계원': t('rows', 'tulip', 'peony', 'hosta', 'chrysanthemum'),
+  '약용식물원': HERBAL, '식약용식물원': HERBAL, '약초원': HERBAL,
+  '야생화원': WILD, '야생초화원': WILD, '야생화언덕': WILD, '들풀원': WILD, '초본원': WILD, '희귀특산식물원': RARE, '희귀특산식물보존원': RARE, '사계원': t('rows', 'tulip', 'peony', 'hosta', 'chrysanthemum'),
   '작약원': t('rows', 'peony'), '백합원': t('rows', 'lily'), '붓꽃원': t('rows', 'iris', 'flag'), '창포원': t('rows', 'flag'), '원추리원': t('rows', 'daylily'),
   '비비추원': t('rows', 'hosta'), '상사화원': t('rows', 'lycoris'), '금낭화 자생군락지': t('rows', 'bleeding'), '염료식물원': t('rows', 'indigo', 'chrysanthemum'),
   '민속식물원': t('rows', 'indigo', 'balloonflower', 'chrysanthemum'), '폴리네이터가든': t('rows', 'pinks', 'lavender', 'daylily'), '하늘정원': t('rows', 'silvergrass', 'pinks', 'chrysanthemum'),
@@ -46,7 +47,7 @@ export const THEMES = {
   '동백원': t('trees', 'camellia'), '동백나무': t('trees', 'camellia'), '호랑가시나무': t('trees', 'holly'), '녹나무과원': t('trees', 'camphor', 'machilus'),
   '감탕나무과원': t('trees', 'ilex', 'holly'), '상록수원': t('trees', 'yew', 'redpine', 'redOak'), '생울타리원': t('hedges', 'spindle', 'box'),
   '죽림원': BAMBOO, '대나무숲': BAMBOO,
-  '분재원': t('benches', 'redpine'), '항아리정원': t('jars', 'chrysanthemum', 'lilyturf'), '이끼원': t('rocks', 'moss', 'fern'),
+  '분재원': t('benches', 'redpine'), '항아리정원': t('jars', 'chrysanthemum', 'lilyturf'), '이끼원': t('rocks', 'moss', 'fern'), '양치식물원': t('rocks', 'fern', 'moss'),
   '만경원': t('pergola', 'wisteria'), '만목원': t('pergola', 'wisteria'),
   '토피어리원': t('topiary', 'yew', 'box'), '한국전통정원': t('court', 'redpine', 'plum', 'lotus'), '한국정원': t('court', 'redpine', 'plum', 'lotus'),
   '네덜란드정원': t('rows', 'tulip'), '프랑스정원': t('parterre', 'box', 'tulip'), '이탈리아정원': t('parterre', 'box', 'rose'), '스페인정원': t('parterre', 'box', 'lavender'),

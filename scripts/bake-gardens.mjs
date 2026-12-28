@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Arboretums, garden parks and public zoos outside Seoul -> public/data/country/gardens.json, drawn by public/gardens
-//   Lists with a source for every row: data/gardens/*.csv, see data/gardens/README.md. Ground: buildings, roads, water and land cover of the game.
+//   Lists with a source for every row: data/gardens/*.csv, see data/gardens/README.md. Ground: buildings, roads and land cover of the game, and what
+//   OpenStreetMap knows of paths, water, zoos and named gardens (data/gardens/osm.json, scripts/fetch-garden-maps.mjs).
+//   Where a piece stands in a wood, its circle is kept free of trees in public/data/landmark-tree-clear.json.
 //   Told on every run: theme gardens and species for which the map has no open ground. They are left out, not squeezed in.
 // Usage: node scripts/bake-gardens.mjs [--check]
 import fs from 'node:fs';
 import path from 'node:path';
 import { encode } from '../public/gardens/places.js';
 import { readCsv } from './heritage-kr/csv.mjs';
-import { toWorld } from './heritage-kr/ground.mjs';
+import { ORIGIN, toWorld } from './heritage-kr/ground.mjs';
+import { CLEARINGS, OURS } from './lib/gardens/ground.mjs';
 import { garden, zoo } from './lib/gardens/layout.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -30,7 +33,11 @@ export function bake() {
   const places = [];
   const missing = [];
   const taken = [];
-  const add = (p, { pieces, placed, missing: none }) => {
+  const glades = [];
+  const known = [];
+  const add = (p, { pieces, placed, missing: none, known: named, glades: cut }) => {
+    known.push(...named.map(name => `${p.name} ${name}`));
+    for (const { x, z, r, role } of cut) glades.push([+(ORIGIN.lat - z / ORIGIN.kz).toFixed(6), +(ORIGIN.lon + x / ORIGIN.kx).toFixed(6), r, `${role === 'pen' ? '방사장' : '주제원'} ${p.name}`]);
     for (const name of none) missing.push(`${p.name}: ${name}`);
     const wide = Math.ceil(Math.max(0, ...pieces.map(q => Math.hypot(q.x - p.x, q.z - p.z) + q.r)));
     taken.push(...pieces);
@@ -46,14 +53,22 @@ export function bake() {
     const p = base('zoo', r);
     add(p, zoo(p, r.animals.split(' '), [...kept(p), ...taken]));
   }
-  return { places, missing };
+  return { places, missing, known, glades };
+}
+
+/** The file of clearings with ours in it: they stand together before the last entry, so that two branches seldom touch the same lines */
+export function withGlades(glades) {
+  const file = JSON.parse(fs.readFileSync(path.join(ROOT, CLEARINGS), 'utf8'));
+  const rest = file.circles.filter(c => !OURS.test(c[3]));
+  return `${JSON.stringify({ ...file, circles: [...rest.slice(0, -1), ...glades, rest.at(-1)] }, null, 2)}\n`;
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const { places, missing } = bake();
-  const text = `{"v":1,"estimated":"every single spot","source":"data/gardens/README.md","places":[\n${places.map(p => JSON.stringify(p)).join(',\n')}\n]}\n`;
+  const { places, missing, known, glades } = bake();
+  const text = `{"v":1,"estimated":"every spot that the map does not name","source":"data/gardens/README.md","places":[\n${places.map(p => JSON.stringify(p)).join(',\n')}\n]}\n`;
   for (const p of places) console.log(p.name, p.wide, [...(p.themes || []), ...(p.houses || []), ...(p.animals || [])].length);
-  console.log(`${places.length} places, ${text.length} bytes, no room for:\n  ${missing.join('\n  ')}`);
-  if (!process.argv.includes('--check')) fs.writeFileSync(OUT, text);
-  else if (fs.readFileSync(OUT, 'utf8') !== text) throw Error('run node scripts/bake-gardens.mjs');
+  console.log(`${places.length} places, ${text.length} bytes, ${known.length} at their mapped spot, ${glades.length} in woods${missing.map(m => `\n  no room: ${m}`).join('')}`);
+  const files = [[OUT, text], [path.join(ROOT, CLEARINGS), withGlades(glades)]];
+  if (!process.argv.includes('--check')) for (const [f, t] of files) fs.writeFileSync(f, t);
+  else if (files.some(([f, t]) => fs.readFileSync(f, 'utf8') !== t)) throw Error('run node scripts/bake-gardens.mjs');
 }
