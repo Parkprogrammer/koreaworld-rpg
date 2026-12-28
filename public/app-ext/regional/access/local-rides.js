@@ -89,6 +89,8 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
       !Array.isArray(tile.r) || tile.r.length > 640) throw Error('Invalid bus tile');
   // One short locator shared by the road pins. Never keep the tile itself.
   const source = tileKey && { bus: region + '/' + tileKey };
+  // Only route calls on the first leg count toward the returned mask (start 1, end 2).
+  let reached = 0;
   const left = leg(routes, tile.s.length);
   const right = next && leg(next.routes, tile.s.length);
   for (let i = 0; i < tile.s.length; i++) nearby(tile.s[i], a, b, next?.end, source, left, right, i);
@@ -106,6 +108,12 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
         if (!integer(index, tile.s.length - 1)) throw Error('Unknown stop');
         const position = (part[0] + j - 2) << SHIFT;
         if (left.hits[index]) {
+          // A nearby stop with no route entry cannot complete a ride.
+          if (reached !== 3) {
+            const point = left.points[left.hits[index] - 1];
+            if (point.start <= WALK) reached |= 1;
+            if (point.end <= WALK) reached |= 2;
+          }
           route ??= service(left, region, row);
           route.positions.push(position | (left.hits[index] - 1));
         }
@@ -116,6 +124,7 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
       }
     }
   }
+  return reached;
 }
 
 // Different route IDs can produce the same option to the rider. Compare
@@ -141,8 +150,9 @@ function offer(result, ride) {
 
 // Within a single direction the best origin seen so far suffices. Reset
 // before boarding at the turn, but allow alighting there from either end.
-export function bestRides(routes, a, b, selected) {
+export function bestRides(routes, a, b, selected, fits) {
   const direct = separation(a, b), result = [];
+  let usable;
   for (const route of routes.values()) {
     const { no, turn, estimate, counts, points } = route;
     const calls = route.positions ?? route.calls;
@@ -154,7 +164,10 @@ export function bestRides(routes, a, b, selected) {
       calls.sort(points ? (x, y) => x - y : (x, y) => x.index - y.index);
       break;
     }
-    let first, boarding, startIndex, from, to, hops, access = direct, last = -1;
+    // Only transfers can omit the walk to the middle pin. Keep a fallback
+    // while no ordinary service qualifies, using the same bounded list.
+    const fallback = selected && direct <= 2 * WALK && (!result.length || result[0].access >= direct);
+    let first, boarding, startIndex, from, to, hops, access = fallback ? Infinity : direct, last = -1;
     for (const call of calls) {
       const index = points ? call >>> SHIFT : call.index;
       const point = points ? points[call & MASK] : call.point;
@@ -163,9 +176,14 @@ export function bestRides(routes, a, b, selected) {
       if (first && boarding < turn && index > turn) first = undefined;
       if (first && point.end <= WALK) {
         const distance = first.start + point.end;
-        // The estimate is constant within one service. Only build a ride
-        // after choosing the best walk, then the shortest stop sequence.
-        if (distance < access || (from && distance === access && index - boarding < hops)) {
+        // A fallback must move away from the start and towards the end.
+        // No ordinary service can be displaced, even if it appears last.
+        if ((distance < access || (from && distance === access && index - boarding < hops)) &&
+            (distance < direct || (first.start < point.start && point.end < first.end))) {
+          if (fallback && distance < direct && result.length) {
+            result.length = 0;
+            selected.length = 0;
+          }
           from = first;
           to = point;
           startIndex = boarding;
@@ -180,11 +198,22 @@ export function bestRides(routes, a, b, selected) {
       }
     }
     if (!from) continue;
-    const rank = offer(result, { no, estimate, counts, access, hops,
-      from: from.stop, to: to.stop, start: from.start, end: to.end });
+    const ride = { no, estimate, counts, access, hops,
+      from: from.stop, to: to.stop, start: from.start, end: to.end };
+    const rank = offer(result, ride);
+    if (!selected && fits && (!usable || compare(ride, usable) < 0) && fits(ride)) usable = ride;
     if (selected && rank < 12) {
       for (let i = Math.min(11, selected.length); i > rank; i--) selected[i] = selected[i - 1];
       selected[rank] = { route, startIndex };
+    }
+  }
+  // Keep the nearest twelve unless every one exceeds the itinerary budget.
+  // Transfer searches keep their parallel route indices and original order.
+  if (usable && result.length > 12) {
+    const index = result.indexOf(usable);
+    if (index < 0 || index >= 12) {
+      result[12] = result[11];
+      result[11] = usable;
     }
   }
   return result;
@@ -192,7 +221,7 @@ export function bestRides(routes, a, b, selected) {
 
 // Only inspect the twelve transfer services chosen by bestRides. Keep the
 // original outer stop fixed, staying on the same side of the turnaround.
-export function visitChanges(selected, ride, direct, incoming, add) {
+export function visitChanges(selected, ride, incoming, add) {
   const { route, startIndex } = selected;
   const endIndex = startIndex + ride.hops;
   const best = incoming ? ride.to : ride.from;
@@ -203,7 +232,11 @@ export function visitChanges(selected, ride, direct, incoming, add) {
     const point = route.points[n & MASK], stop = point.stop;
     if (stop[3] === best[3] && stop[4] === best[4]) continue;
     const distance = incoming ? point.end : point.start;
-    if (distance <= WALK && distance + (incoming ? ride.start : ride.end) < direct) {
+    // The middle pin only defines the search radius. Compare walking to
+    // the actual interchange with taking this leg, using distances already
+    // measured for each call. The passenger never walks back to the pin.
+    const savesWalk = incoming ? ride.start < point.start : ride.end < point.end;
+    if (distance <= WALK && savesWalk) {
       add(stop, distance, to - from);
     }
   }
@@ -211,5 +244,6 @@ export function visitChanges(selected, ride, direct, incoming, add) {
 
 // Search pins and road-snapped boarding points can differ by a few metres.
 // Preserve an existing bus stop only when the name agrees as well.
+export const SNAP = 15;
 export const endpoint = (stop, pin) => pin[1].split(',')[0] === '버스 정류장' &&
-  pin[0] === stop[0] && separation(pin, stop) <= 15 ? pin : stop;
+  pin[0] === stop[0] && separation(pin, stop) <= SNAP ? pin : stop;

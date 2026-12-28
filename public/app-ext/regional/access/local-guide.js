@@ -1,8 +1,8 @@
 import { findLocal } from './local-search.js';
 import { insertRide } from './link-pairs.js';
 import { button, itinerary } from './view.js';
-import { units } from './plan.js';
-import { endpoint } from './local-rides.js';
+import { MAX_STOPS, units } from './plan.js';
+import { SNAP, endpoint } from './local-rides.js';
 
 const back = button('back', '뒤로');
 const notice = '<b>게임 노선 자료이며 실시간 운행 정보가 아닙니다.</b>';
@@ -11,6 +11,27 @@ const distance = ride => units(ride.start) + ' + ' + units(ride.end);
 function pick(key, length) {
   if (!/^(0|[1-9]\d*)$/.test(key) || +key >= length) throw Error('Unknown local bus selection');
   return +key;
+}
+
+function insert(stops, leg, ride) {
+  return insertRide(stops, leg, [
+    endpoint(ride.from, stops[leg]), endpoint(ride.to, stops[leg + 1])
+  ]);
+}
+
+function lastSlot(stops, leg) {
+  if (stops.length !== MAX_STOPS - 1) return;
+  const start = stops[leg], end = stops[leg + 1];
+  return ride => {
+    if (ride.start > SNAP && ride.end > SNAP) return false;
+    // Identical coordinates are already skipped by insertRide. For
+    // offset pins, check the boarding label before building an itinerary.
+    if (ride.start && ride.end && endpoint(ride.from, start) !== start &&
+        endpoint(ride.to, end) !== end) return false;
+    // Use the exact insertion rules, including repeated stops on other legs.
+    try { insert(stops, leg, ride); return true; }
+    catch { return false; }
+  };
 }
 
 export async function localGuide(command, value, state, context) {
@@ -42,7 +63,7 @@ export async function localGuide(command, value, state, context) {
   if (command === 'localleg') {
     leg = pick(value, stops.length - 1);
     try {
-      ({ rides, partial } = await findLocal(stops[leg], stops[leg + 1], context));
+      ({ rides, partial } = await findLocal(stops[leg], stops[leg + 1], context, undefined, lastSlot(stops, leg)));
     } catch {
       signal.throwIfAborted();
       return show(legs + '<b role=alert>노선을 불러오지 못했습니다.</b>' + button('localleg:' + leg, '다시 시도'));
@@ -64,10 +85,7 @@ export async function localGuide(command, value, state, context) {
   if (command === 'localride') selected = pick(value, rides.length);
   else if (command !== 'localadd') throw Error('Invalid local ride');
   const ride = rides[selected];
-  const insert = () => insertRide(stops, leg, [
-    endpoint(ride.from, stops[leg]), endpoint(ride.to, stops[leg + 1])
-  ]);
-  if (command === 'localadd') return itinerary({ base, stops: insert() }, context);
+  if (command === 'localadd') return itinerary({ base, stops: insert(stops, leg, ride) }, context);
 
   let html = button('locallist', '노선 선택') + back + '<b>' + enN(ride.no) + '</b><b>' + label(ride) + '</b>';
   html += '<b>승차 위치까지 직선거리</b><b>' + units(ride.start) + '</b>';
@@ -77,7 +95,7 @@ export async function localGuide(command, value, state, context) {
   if (ride.estimate) html += '<b>* 정류장 순서 또는 운행 정보에 추정치가 포함됩니다.</b>';
   html += notice;
   try {
-    const next = insert();
+    const next = insert(stops, leg, ride);
     if (next.length > stops.length) html += button('localadd', '이 구간에 승하차 위치 넣기');
     else html += '<b>이미 승하차 위치가 포함된 구간입니다.</b>';
   } catch {
