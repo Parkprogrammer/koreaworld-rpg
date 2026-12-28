@@ -80,6 +80,36 @@ test('late service, repeated scans, replacement scene and mountain marker lifeti
   assert.deepEqual(scan(rests.at(-1)), []);
 });
 
+test('a seat belongs to one finished shelter and one visitor', t => {
+  const { game, interact, scan } = world(t);
+  game.interact = interact;
+  const place = rests[0], base = {};
+  const first = visit(base, place);
+  first.finish();
+  const [old] = scan(place);
+  assert(old.seatReady(false));
+  assert(old.seatReady(true));
+  first.drop();
+  assert(!old.seatReady(true), 'a removed bench cannot hold a seated visitor');
+
+  const rebuilt = visit(base, place);
+  rebuilt.finish();
+  assert.equal(rebuilt.job.k, first.job.k);
+  assert(!old.seatReady(false), 'a prompt must not follow a replacement at the same coordinates');
+  const [beforeTrip] = scan(place);
+  game.st.tpFrom = {};
+  assert(!beforeTrip.seatReady(false));
+  const [beforeScene] = scan(place);
+  assert(beforeScene.seatReady(true));
+
+  const replacement = visit({}, place);
+  replacement.finish();
+  assert(!beforeScene.seatReady(true), 'the interaction service now belongs to the next scene');
+  rebuilt.drop();
+  assert(scan(place)[0].seatReady(false), 'late cleanup of the old world must not clear the current seat');
+  replacement.drop();
+});
+
 test('blocked, steep or unfinished shelters never offer a seat', t => {
   const { game, providers, interact } = world(t);
   game.interact = interact;
