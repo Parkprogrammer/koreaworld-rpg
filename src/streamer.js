@@ -2489,14 +2489,18 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         const tk = chunkSpecies(built.tx, built.tz, built.trees1Mats, !near).slice(0, 4);
         // A ginkgo must not carry the mark of a cherry: it would blossom in April and turn orange in autumn.
         if (near && tk === 'gink' && built.trees1Mats) for (let a = built.trees1Mats, i = 12; i < a.length; i += 16) a[i] = markCherry(a[i], false);
+        // Trim once per species. The near crown, trunk and distant mesh
+        // must use the same row numbers when a railway arrives later.
+        let pines = built.trees0Mats, leaves = built.trees1Mats;
+        if (rail && pines) pines = rail.trim(pines);
+        if (rail && leaves) leaves = rail.trim(leaves);
         let lodOf;
-        for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
+        for (let [sl, m, arr, rs] of [['pineC', mats.tree0, pines, sh], ['pineT', mats.trunk, pines, false], [tk + 'C', mats.tree1, leaves, sh], [tk + 'T', mats.trunk, leaves, false]]) {
           if (!near) {
             if (sl.endsWith('T')) continue;
             if (sl === 'pineC') { sl = 'farC'; m = mats.far; }
             else { sl = tk === 'gink' ? 'farG' : 'farZ'; m = mats.farLeaf; }
           }
-          if (rail && arr) arr=rail.trim(arr);
           if (!arr?.length) continue;
           if (shell) {
             const crown = near && sl.endsWith('C'), pine = sl === 'pineC', lod = near && (crown ? lodOf = { pine, reach: built.treeReach } : lodOf);
@@ -3278,7 +3282,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return visible ? isTilePresented(tile) : !!tile;
     },
     signState: (tx, tz) => { const e = loaded.get(chunkKey(tx, tz)); return !e || e.lod !== 'near' ? 0 : e.signMesh || e.ps === null ? 2 : 1; }, // 간판: 0 없음(먼 청크), 1 만드는 중, 2 다 만듦 (일과 목표 가게, public/npc/life-goal.js)
-    get rail(){return rail;}, reserveRail(r){rail=r;r.refresh(tPools);bvCmt=-1;},
+    get rail(){return rail;}, reserveRail(r){rail=r;r.refresh(tPools,loaded);bvCmt=-1;},
     prime: shell?.prime,
     advanceUploads: shell?.advance,
     get pendingUploads() { return shell?.pending || 0; },

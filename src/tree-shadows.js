@@ -79,7 +79,23 @@ function stands(a, pine, size = 125) {
 // while its buffers upload; the packers build whatever is still missing.
 function groupsOf(h) {
   const s = h.lod || h;
-  return s.cells ||= h.lod ? stands(h.a, s.pine, FINE) : stands(h.a, h.p.im.treeSlot === 'farC');
+  if (s.cells) return s.cells;
+  // A new railway can remove rows while the camera is stationary.
+  if (h.lod) s.at = null;
+  const cells = s.cells = h.lod ? stands(h.a, s.pine, FINE) : stands(h.a, h.p.im.treeSlot === 'farC');
+  // When turning away from a forest, one test can reject the whole
+  // patch. Use the final crown bounds, including wall and bank edits.
+  if (cells.length >= 6) {
+    const b = s.standBounds = cells[0].bounds.slice();
+    for (let i = 1; i < cells.length; i++) {
+      const a = cells[i].bounds;
+      for (let j = 0; j < 3; j++) {
+        b[j] = Math.min(b[j], a[j]);
+        b[j + 3] = Math.max(b[j + 3], a[j + 3]);
+      }
+    }
+  } else s.standBounds = null;
+  return cells;
 }
 export function prepareStands(h) {
   if (h.lod || h.p.im.treeSlot?.startsWith('far')) groupsOf(h);
@@ -107,40 +123,53 @@ function lodStands(h, eye) {
   return cells;
 }
 
+const MAX_RANGES = 128;
+
 // Keep a dense prefix. Evicting a tree costs at most one move from the end.
 // Do not clear upload ranges between the simulation and the actual draw.
 function packStands(p, frustum, eye, same) {
   const active = p.active ||= new Set(), order = p.order ||= [];
   const frame = p.frame = (p.frame || 0) + 1;
-  let count = 0, arrived = false;
+  const arrivals = p.arrivals ||= [];
+  let count = 0, added = 0;
   for (const h of p.hs) {
     if (h.vis) p.scan = true;
     if (h.vis?.visible === false) { h.on = false; continue; }
     // A reveal can add stands between the tick and the draw. Revisit the
     // proxy above, but reuse unchanged patches from the immediately preceding
     // pass. A hidden patch doesn't advance and must be tested on its return.
-    const again = same && h.checked === frame - 1 && (!h.lod || h.lod.at === eye);
-    h.checked = frame;
+    // Keep just the scan and matrices until the next pack. Retiring
+    // stands must not keep the visibility proxy or its scene alive.
+    const view = h.standView ||= { checked: -1, scan: -1, drawn: 0, source: h.a };
+    const again = same && view.checked === frame - 1 && (!h.lod || h.lod.at === eye);
+    view.checked = frame;
     if (again) {
-      if (h.on) for (const c of groupsOf(h)) if (c.frame === frame - 1) {
-        c.frame = frame;
-        count += c.rows.length;
-      }
+      count += view.drawn;
       continue;
     }
-    h.on = false;
-    for (const c of lodStands(h, eye)) {
+    view.scan = frame;
+    view.source = h.a;
+    const before = count;
+    const cells = lodStands(h, eye), bounds = (h.lod || h).standBounds;
+    if (!bounds || inBox(frustum, bounds, 0, 3, 0)) for (const c of cells) {
       if (c.full || c.off || !inBox(frustum, c.bounds, 0, 3, 0)) continue;
-      h.on = true;
       c.frame = frame;
-      if (!c.source) { c.source = h.a; active.add(c); arrived = true; }
+      if (!c.patch) {
+        active.add(c);
+        arrivals.push(c);
+        added += c.rows.length;
+      }
+      if (c.patch !== view) c.patch = view;
       count += c.rows.length;
     }
+    view.drawn = count - before;
+    h.on = count > before;
   }
   p.d = 0;
   p.im.count = count;
   p.im.visible = count > 0;
-  if (!arrived && order.length === count) return;
+  const removed = order.length > count - added;
+  if (!added && !removed) return;
   let m = p.im.instanceMatrix;
   if (count > m.count) {
     // A dense hillside can have more than one third of the original
@@ -151,31 +180,38 @@ function packStands(p, frustum, eye, same) {
     p.im.instanceMatrix = m = next;
   }
   let changed = false;
-  for (const c of active) if (c.frame !== frame) {
+  // A patch we reused this frame keeps the result of its last scan. A
+  // stand expires when its patch is gone or a later scan skipped it.
+  if (removed) for (const c of active) if (c.patch.checked !== frame || c.frame !== c.patch.scan) {
     active.delete(c);
-    c.source = null;
+    c.patch = null;
     for (const row of c.rows) {
       const last = order.pop(), i = row.slot;
       row.slot = -1;
       if (i === order.length) continue;
       order[i] = last; last.slot = i;
       m.array.copyWithin(i * 16, order.length * 16, order.length * 16 + 16);
-      if (i < count) { m.addUpdateRange(i * 16, 16); changed = true; }
+      // Once there are too many ranges the whole prefix goes up below.
+      if (i < count && m.updateRanges.length <= MAX_RANGES) {
+        m.addUpdateRange(i * 16, 16);
+        changed = true;
+      }
     }
   }
   const start = order.length;
-  if (arrived) for (const c of active) if (c.rows[0].slot === -1) {
+  for (const c of arrivals) {
     for (const row of c.rows) {
       row.slot = order.length;
       order.push(row);
-      copyTree(m.array, row.slot * 16, c.source, row.i, c.dense ? WIDE : 1);
+      copyTree(m.array, row.slot * 16, c.patch.source, row.i, c.dense ? WIDE : 1);
     }
   }
-  if (count > start) m.addUpdateRange(start * 16, (count - start) * 16);
+  arrivals.length = 0;
+  if (count > start) { m.addUpdateRange(start * 16, (count - start) * 16); changed = true; }
   if (!count) m.clearUpdateRanges();
-  else if (changed || count > start) {
+  else if (changed) {
     // Limit pending ranges even if many simulation ticks precede a draw.
-    if (m.updateRanges.length > 128) {
+    if (m.updateRanges.length > MAX_RANGES) {
       m.clearUpdateRanges();
       m.addUpdateRange(0, count * 16);
     }

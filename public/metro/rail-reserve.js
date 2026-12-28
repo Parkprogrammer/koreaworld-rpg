@@ -65,19 +65,27 @@ export function railReserve(surfaceAt) {
         copy??=a.slice();
         continue;
       }
-      if(copy) copy.set(a.subarray(i,i+16),offset);
+      if(copy) copy.copyWithin(offset,i,i+16);
       offset+=16;
     }
     return copy?copy.subarray(0,offset):a;
   }
-  function refresh(pools) {
-    for(const pool of pools.values()) for(const h of pool.hs) {
-      const a=trim(h.a);
-      if(a===h.a) continue;
-      h.a=a;
-      h.cells=null;
-      pool.d=1;
+  function refresh(pools, tiles) {
+    // Crowns, trunks and distant stands can share one array. Compact it
+    // once and retire the indices stored on their shared level of detail.
+    const checked = new Map();
+    function update(h, pool) {
+      let a = checked.get(h.a);
+      if (!a) { a = trim(h.a); checked.set(h.a, a); }
+      if (a === h.a) return;
+      h.a = a;
+      (h.lod || h).cells = null;
+      pool.d = 1;
     }
+    for (const pool of pools.values()) for (const h of pool.hs) update(h, pool);
+    // Waiting tiles leave the draw pools until the last upload finishes.
+    if (tiles) for (const tile of tiles.values()) if (tile.waiting)
+      for (const h of tile.group.userData.shell) if (h.p) update(h, h.p);
   }
   return {metro,addMetro,add,blocked,tree,trim,refresh,get version(){return indexed.size;}};
 }

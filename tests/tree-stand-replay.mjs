@@ -59,6 +59,13 @@ assert.equal(test.far.im.count,1);
 pass(f=>{ f.group.visible=true; });
 assert.ok(checks>0,'revealed proxy needs a fresh test');
 pass(f=>{ detachTrees(f.tile); attachTrees(f.tile); });
+assert.equal(checks,0,'swapping a tile must not retest the neighbouring forest');
+const n = test.far.im.count;
+pass(f=>detachTrees(f.tile));
+assert.equal(checks,0,'eviction must not invalidate the remaining forest');
+assert.equal(test.far.im.count,n-1);
+pass(f=>attachTrees(f.tile));
+assert.equal(test.far.im.count,n);
 pass(f=>{ f.group.visible=false; });
 pass(f=>{ for (const p of f.pools) for (const h of p.hs) h.vis=null; });
 assert.ok(checks>0,'cleared proxy restores previously hidden stands');
@@ -73,7 +80,40 @@ pass(f=>{ for (const p of f.pools) for (const h of p.hs) detachTrees(h); });
 for (const f of [test,fresh]) for (const p of f.pools) {
   assert.equal(p.im.count,0);
   assert.equal(p.im.instanceMatrix.updateRanges.length,0);
+  if (p === f.far) {
+    assert.equal(p.active.size,0);
+    assert.equal(p.order.length,0);
+    assert.equal(p.arrivals.length,0);
+  }
   p.im.dispose();
+}
+
+// The camera can still see the edge of a crown when all the trunks are
+// outside the picture. Only skip the patch after its last crown is gone.
+{
+  const cam = new OrthographicCamera(-50, 38, 80, -80, .1, 800);
+  const im = treeInstances(undefined, material, 8);
+  im.treeSlot = 'farC';
+  const p = { im, hs: new Set() }, pack = treePacker([p]), a = new Float32Array(8 * 16);
+  for (let i = 0; i < 8; i++)
+    new Matrix4().makeScale(10, 10, 10).setPosition(41 + i % 4 * 125, 0, i < 4 ? -150 : -275).toArray(a, i * 16);
+  const h = { p, a, on: false };
+  prepareStands(h);
+  attachTrees(h);
+  let tests = 0;
+  for (const c of h.cells) {
+    const bounds = c.bounds;
+    Object.defineProperty(c, 'bounds', { get() { tests++; return bounds; } });
+  }
+  for (const x of [0, -2, 0]) {
+    cam.position.x = x;
+    cam.updateMatrixWorld();
+    tests = 0;
+    pack(cam, false);
+    assert.equal(im.count, x === 0 ? 2 : 0);
+    if (x === -2) assert.equal(tests, 0);
+  }
+  im.dispose();
 }
 
 // Rooftop and street views. Turning must not drop shadows on the pavement
@@ -139,6 +179,72 @@ for (const f of [test,fresh]) for (const p of f.pools) {
   for (let i = 14; i < 48; i += 16) assert.ok(tiny.instanceMatrix.array[i] < 0);
   tiny.dispose();
   im.dispose();
+}
+
+// A rail deck can arrive after a shared tree patch has already been
+// partitioned. Keep every trunk, crown and distant stand on the same rows,
+// even if the eye stays still. Also cover an upload waiting to be shown.
+for (const pending of [false, true]) {
+  const { railReserve } = await import('../public/metro/rail-reserve.js');
+  const rail = railReserve(), lod = { pine: true };
+  const eye = { x: 0, y: 0, z: 0 };
+  const cam = new OrthographicCamera(-260, 260, 100, -100, .1, 1200);
+  cam.position.set(0, 8, 48);
+  cam.updateMatrixWorld();
+  const source = new Float32Array(5 * 16);
+  [26, 0, -32, -235, -282].forEach((z, i) =>
+    new Matrix4().makeScale(8, 8, 8).setPosition(0, 0, z).toArray(source, 16 * i));
+  const original = source.slice();
+  const pools = ['pineC', 'pineT', 'farC'].map(slot => {
+    const im = treeInstances(undefined, material, 16);
+    im.treeSlot = slot;
+    return { im, hs: new Set() };
+  });
+  const handles = pools.map(p => ({ p, a: source, lod, b: [0, 0, -130, 200], on: false }));
+  const tile = { waiting: pending, group: { userData: { shell: [{ q: [] }, ...handles] } } };
+  const pack = treePacker(pools);
+  function check(close, far) {
+    pack(cam, true, eye);
+    for (const { im, near } of pools) {
+      const a = im.instanceMatrix.array.subarray(0, im.count * 16);
+      assert.ok(a.every(Number.isFinite), im.treeSlot);
+      const roots = Array.from({ length: im.count }, (_, i) => a[16 * i + 14]);
+      assert.deepEqual(roots.sort((a, b) => a - b), im.treeSlot === 'farC' ? far : close);
+      if (im.treeSlot !== 'farC') assert.equal(near, close.length);
+    }
+  }
+  function track(z) {
+    const points = [-70, 70].map(x => ({ x, z: z - 2, farX: x, farZ: z + 2, y: 2, kind: 1 }));
+    rail.add({ points }, z);
+    rail.refresh(pools, [tile]);
+  }
+  handles.forEach(prepareStands);
+  if (!pending) {
+    handles.forEach(attachTrees);
+    check([-32, 0, 26], [-282, -235]);
+  }
+  track(0);
+  if (pending) {
+    tile.waiting = false;
+    handles.forEach(attachTrees);
+  }
+  check([-32, 26], [-282, -235]);
+  assert.ok(handles.every(h => h.a === handles[0].a));
+  const trimmed = handles[0].a;
+  rail.refresh(pools, [tile]);
+  assert.ok(handles.every(h => h.a === trimmed), 'a station update with no change reuses the rows');
+  track(-235);
+  check([-32, 26], [-282]);
+  cam.rotation.y = .004;
+  cam.updateMatrixWorld();
+  track(-282);
+  check([-32, 26], []);
+  track(26);
+  check([-32], []);
+  track(-32);
+  check([], []);
+  assert.deepEqual(source, original, 'the original matrices may still belong to another mesh');
+  for (const { im } of pools) im.dispose();
 }
 material.dispose();
 console.log('Tree stand replay and proxy transitions passed');

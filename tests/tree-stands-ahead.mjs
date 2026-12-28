@@ -104,6 +104,25 @@ for (const h of lazy.hs) assert.ok(h.lod ? h.lod.cells : h.cells, 'the packer st
   assert.equal(done(b), 2);
   assert.equal(done(a), 0, 'a shown tile is left to the packer');
   view.prepare(1e9, () => 0); // nothing left
+
+  // A cancelled upload never gets its reveal callback. Its remaining
+  // stands must not take time away from a tile that is still coming in.
+  const live = tile(2), gone = tile(3), old = tile(2), next = tile(1);
+  view.replace(live, null, 500);
+  view.replace(gone, null, 500);
+  view.prepare(1, () => t += 2);
+  assert.equal(done(gone), 1);
+  view.replace(old, null, 500);
+  view.evict(gone);
+  view.replace(next, old, 500);
+  view.prepare(1, () => t += 2);
+  assert.equal(done(next), 1);
+  view.prepare(1, () => t += 2);
+  assert.equal(done(live), 1, 'cancelled trees should not spend a slice');
+  view.prepare(1e9, () => 0);
+  assert.equal(done(live), 2);
+  assert.equal(done(gone), 1, 'eviction after a partial slice');
+  assert.equal(done(old), 0, 'replaced before its first slice');
 }
 // Tree shapes are measured when they are made. The street obstacles (public/carjack/carjack.js classify) tell a trunk by the box of
 // its shape and measure it themselves only when there is none or the vertices changed, which, once the vertices have gone to the card,
