@@ -21214,23 +21214,23 @@
     {
       "path": "models/heroes/daejeon-old-chungnam-office.glb",
       "watermarkId": "models/heroes/daejeon-old-chungnam-office.glb",
-      "sha256": "1e74c4c54ed24b1faed4ffc8a4105a49affabd512325dec27590aa5402606884",
-      "bytes": 342488,
+      "sha256": "f4589733efaaf7fd425e01128aa061ff668bd983a27d329c87425a441521761a",
+      "bytes": 584796,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1057,
-      "matchedBits": 975,
-      "matchRate": 0.922422,
-      "zScore": 27.4672,
-      "tris": 7414,
+      "geomBits": 1878,
+      "matchedBits": 1752,
+      "matchRate": 0.932907,
+      "zScore": 37.5209,
+      "tris": 12980,
       "quantTransforms": [
         {
           "s": [
-            0.002,
-            0.002,
-            0.002
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
