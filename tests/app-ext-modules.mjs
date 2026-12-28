@@ -193,6 +193,10 @@ for (const f of walk('public/app-ext')) {
     // Shore levels and sand must both follow the same course.
     assert.deepEqual(imps, ['./north-display-kit.js', './north-chongjin-lakebed.js']);
     assert.equal(typeof (await import('../public/app-ext/north-chongjin-lakebed.js')).circuit, 'function');
+  } else if (f === 'public/app-ext/north-namyang.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-namyang-geese.js']);
+  } else if (f === 'public/app-ext/north-namyang-geese.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-pedestrian.js', './north-moorings.js']);
   } else if (f === 'public/app-ext/north-songhak-walls.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-songhak.js']);
     assert.equal(typeof (await import('../public/app-ext/north-songhak.js')).trim, 'function');
@@ -206,6 +210,9 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-moorings.js', './north-arm-poses.js']);
   } else if (f === 'public/app-ext/north-apple-picker.js' || f === 'public/app-ext/north-posang.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
+  } else if (f === 'public/app-ext/north-musu.js' || f === 'public/app-ext/north-hadan.js' ||
+             f === 'public/app-ext/north-wihwa.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js', './north-sinuiju-kit.js']);
   } else if (f === 'public/app-ext/vehicle-fx.js') {
     // Effects and sounds read the positions of moving things from one public sibling.
     assert.deepEqual(imps, ['./scene-movers.js']);
@@ -230,6 +237,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/north-display-kit.js')).footprint, 'function');
   } else if (f === 'public/app-ext/north-pohang.js' || f === 'public/app-ext/north-jangchon.js' ||
              f === 'public/app-ext/north-majon.js' ||
+             f === 'public/app-ext/north-namyang-roofs.js' ||
              f === 'public/app-ext/north-songhak.js' || f === 'public/app-ext/north-rajin-homes.js' ||
              f === 'public/app-ext/north-ryonpho.js' || f === 'public/app-ext/north-jungphyong.js') {
     assert.deepEqual(imps, ['./north-homes.js']);
@@ -332,6 +340,8 @@ for (const f of walk('public/app-ext')) {
       'access/local-rides.js': ['./local-cells.js', './plan.js'],
       'access/local-cells.js': ['./plan.js'],
       'bus-cells.json': [],
+      'education.json': [],
+      'education.js': ['./lookup.js', './indexing.js', './place.js'],
       'access/ferry.js': ['./view.js', './plan.js'],
       'access/train-guide.js': ['./rail-pairs.js', './rail-data.js', './link-pairs.js', './view.js', './plan.js', './train-change.js'],
       'access/train-change.js': ['./rail-transfer.js', './rail-data.js', './rail-change.js', './plan.js', './view.js'],
@@ -375,10 +385,12 @@ for (const f of walk('public/app-ext')) {
     for (const spec of imps) assert.ok(fs.existsSync(new URL(spec, new URL('../' + f, import.meta.url))));
   } else if (f === 'public/app-ext/search-civic.js') {
     // The on-demand adapter shares the existing coverage and tile cache.
-    assert.deepEqual(imps, ['./search-civic-query.js', './regional/nearby.js', '../lib/civic-kr.js', '../lib/civic-kr-core.js']);
+    assert.deepEqual(imps, ['./search-civic-query.js', './regional/education.js', './regional/nearby.js', '../lib/civic-kr.js', '../lib/civic-kr-core.js']);
+  } else if (f === 'public/app-ext/search-parking.js') {
+    assert.deepEqual(imps, ['../traffic-ext/parking-lots-tile.js', './regional/lookup.js', './search-civic-query.js']);
   } else if (f === 'public/app-ext/search.js') {
     // Search may share the public airfield coordinates and nearby ranker. Load the explorer only on request.
-    assert.deepEqual(imps, ['../airports/search.js', './search-civic-query.js', './search-near.js', './search-rows.js', './search-civic.js', './nature-search.js', './regional/guide.js']);
+    assert.deepEqual(imps, ['../airports/search.js', './search-civic-query.js', './search-near.js', './search-rows.js', '../mountains/search.js', './search-parking.js', './search-civic.js', './nature-search.js', './regional/guide.js']);
     const {airportRows}=await import('../public/airports/search.js');
     assert.equal(airportRows().filter(row=>row[0].includes('여객청사')).length,18);
   } else if (f === 'public/app-ext/north-masikryong.js') {

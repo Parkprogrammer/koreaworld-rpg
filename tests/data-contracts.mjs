@@ -10,6 +10,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { urls as ruralFiles } from '../public/app-ext/regional/district/rural-index.js';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
+import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs } from '../public/journey/township-index.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
@@ -259,9 +260,10 @@ const staticConsumers = {
   'deck-ends.json': ['public/structs/road-structs.js'],
   'pier-veto.json': ['public/structs/road-structs.js'],
   'skywalks/footbridges.json': ['public/skywalks/index.js'],
+  'caves/caves.json': ['public/caves/index.js'],
 };
 const sources = ['public/journey/market-directory.js',
-  'public/cableways/index.js', 'public/cableways/rails/index.js',
+  'public/cableways/index.js', 'public/cableways/rails/index.js', 'public/caves/index.js',
   ...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/props-ext/stream-trees.js', 'public/props-ext/estate-gates.js', 'public/props-ext/bus-depots.js', 'public/app-ext/korea-stream.js', 'public/structs/deck-survey/page.js', 'public/app-ext/regional-atlas.js', 'public/app-ext/large-map.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/park-planting.js', 'public/props-ext/power-lines.js', 'public/props-ext/timetable/store.js', 'public/props-ext/small-stations/data.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/props-ext/myeongdong-street.js', 'public/quests/quests.js', 'public/racing/cup.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js', 'public/airports/timetable.js', 'public/skywalks/index.js'].map(path => [
   path, read(path).toString().replace(/^\s*\/\/.*$/gm, ''),
 ]);
@@ -354,7 +356,7 @@ const sightJson = files('public/data', /\.json$/).map(path => path.slice('public
 for (const name of sightJson) assert.ok(readFileSync(`public/${name.replace(/json$/, 'js')}`, 'utf8').includes(name), `${name} is read by its module`);
 // public/countryside reads data/country: the index of the village tiles in villages.js, the list of a theme in its own index.js
 const COUNTRY = { 'country/index.json': 'villages.js', 'country/harbours.json': 'harbour/index.js', 'country/birds.json': 'birds/index.js', 'country/towns.json': 'town/index.js', 'country/ranches.json': 'animals/index.js',
-  'country/cemeteries.json': 'cemetery/index.js', 'country/springs.json': 'springs/index.js', 'country/works.json': 'works/index.js', 'country/substations.json': 'substation/index.js', 'country/fivedays.json': '../fivedays/theme.js', 'country/fivedays-pitches.json': '../fivedays/theme.js', 'country/retreats.json': '../retreats/theme.js', 'country/beaches.json': '../beaches/places.js' };
+  'country/cemeteries.json': 'cemetery/index.js', 'country/springs.json': 'springs/index.js', 'country/gardens.json': '../gardens/theme.js', 'country/works.json': 'works/index.js', 'country/substations.json': 'substation/index.js', 'country/fivedays.json': '../fivedays/theme.js', 'country/fivedays-pitches.json': '../fivedays/theme.js', 'country/retreats.json': '../retreats/theme.js', 'country/beaches.json': '../beaches/places.js' };
 for (const [id,url] of Object.entries(parkBuses)) {
   assert.match(id,/^[1-9]\d*$/);
   const name = 'park-buses/'+id+'.json';
@@ -387,6 +389,22 @@ const tourGuides = tours.map(([id, , url]) => {
   return name;
 });
 assert.equal(new Set(tourGuides).size, tourGuides.length, 'duplicate tour pack');
+const museumReader = read('public/journey/museum-directory-core.js').toString();
+for (const [id, province] of Object.entries({
+  gg:'경기', gw:'강원', cb:'충북', cn:'충남', jb:'전북', jn:'전남', gb:'경북', gn:'경남', jj:'제주',
+})) {
+  const name = 'museum-local/' + id + '.json';
+  assert.ok(museumReader.includes("'../data/" + name + "'"), name);
+  const data = json(name);
+  assert.equal(data.v, 1, name);
+  assert.equal(data.province, province, name);
+  assert.ok(rows(data.rows, row => Array.isArray(row) && row.length === 4 &&
+    text(row[0]) && /[시군]$/.test(row[0]) && text(row[1]) && row[1].length <= 72 &&
+    Number.isFinite(row[2]) && row[2] > 33 && row[2] < 39 &&
+    Number.isFinite(row[3]) && row[3] > 124 && row[3] < 132), name);
+  assert.ok(data.rows.length <= 180, name);
+  provincialGuides.push(name);
+}
 const terminalGuides = [
   'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong',
   'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju',
@@ -398,11 +416,12 @@ const trailPacks = new Set(json('trails/catalog.json').rows.map(row => {
 }));
 // Check the generated URL against each hub identity, including its coordinates.
 // The complete inventory check below also rejects abandoned pages.
-const townshipAreas = [
-  'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi',
-  'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju',
-];
-for (const area of townshipAreas) {
+const missingGuides = new Set(terminalGuides);
+for (const [area,, guide] of connectionAreas) {
+  const file = `connection-local/${area}.json`;
+  assert.ok(missingGuides.delete(file), 'duplicate or unexpected connection guide ' + file);
+  assert.equal(guide.href, new URL('../public/data/' + file, import.meta.url).href);
+  assert.equal(json(file).area, area, file);
   const hubs = townshipHubs(area);
   assert.ok(hubs.length, area);
   for (const [hub, url] of hubs) {
@@ -417,6 +436,7 @@ for (const area of townshipAreas) {
     buildConsumers[name] = ['public/journey/township-index.js'];
   }
 }
+assert.deepEqual([...missingGuides], [], 'connection guides missing from the area index');
 for (const [province,, url] of sportsRegions) {
   const name = 'regional-sports/' + url.pathname.split('/').pop();
   assert.match(name, /^regional-sports\/[a-z]{2}\.json$/);

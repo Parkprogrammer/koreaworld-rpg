@@ -1091,6 +1091,18 @@ The two scenes place the cluster of houses relative to the shore. Individual roo
 
 Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-09-12 `S2A_52TFM_20260912_0_L2A`.
 
+<a id="namyang-farm"></a>
+
+### 온성군 남양농장 / Namyang Farm in Onsong County
+
+조천현의 [두만강변 수확철 사진과 현장 기록](https://www.tongilnews.com/news/articleView.html?idxno=218106)에 볏가리 여덟 개와 그중 한 곳의 삿갓 모양 덮개, 배추밭의 낮은 울타리, 파란 지붕 위 노란 옥수수가 나온다. 거위의 흰 깃과 회색 날개, 사람이 다가가자 잠깐 물러서는 동작도 이 기록을 참고했다. [눈 내린 날 같은 마당](https://www.tongilnews.com/news/articleView.html?idxno=218263)에서 대를 가로로 묶은 울타리, 작은 지붕, 흰 벽을 따라가는 하늘색 띠와 두 굴뚝을 살폈다.
+
+[두만강 남쪽의 건물 윤곽](https://www.openstreetmap.org/#map=18/42.9463/129.8539)과 두 계절에 보이는 지붕의 배열을 대조했다. 10m 해상도의 Sentinel-2 영상은 건물 무리와 밭의 방향만 확인할 수 있다. 농장의 공식 경계와 개별 동의 용도, 문과 창의 위치, 지붕 높이, 거위의 수, 울타리와 작물의 자리는 추정했다. 기상과 계절은 게임 시각과 나무의 계절을 따르므로 실제 탈곡일과 다를 수 있다.
+
+[Autumn photographs and field notes](https://www.tongilnews.com/news/articleView.html?idxno=218106) show eight rice stacks, one woven cap, a low cabbage fence, yellow maize on blue roofs and white and pied geese. The observer describes the birds stepping back when someone approaches. A [winter view of the yard](https://www.tongilnews.com/news/articleView.html?idxno=218263) shows the ties on the brush fence, a roofed pen and two chimneys above the blue trim.
+
+The model follows the [building outlines south of the Tumen](https://www.openstreetmap.org/#map=18/42.9463/129.8539). The 10 m Sentinel-2 scenes locate groups of buildings and fields only. Farm boundaries, building use, windows, doors, roof heights, bird count, fences and planting positions are estimates. Crop and threshing dates follow the game seasons.
+
 <a id="haean-gate"></a>
 
 ### 라진 해안공원 입구 / Haean Park entrance, Rajin
@@ -1153,6 +1165,36 @@ The stones at the marker, bracing, hull height and gangway placement are estimat
 - [삼지연시 화보의 맞은편 풍경](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=8)에는 잎이 돋은 가로수가 길을 따라 솟아 있다. [봇나무 식재 사진](https://sisaweekly.com/news/articleView.html?idxno=32083)은 이 도시의 다른 거리다. 나무 종류와 높이, 보호틀마다 세 그루씩 심은 배열, 조명 시간과 색, 다리 동쪽 [도로](https://www.openstreetmap.org/way/232417100)에 놓인 개별 가로등과 나무 위치는 추정이다.
 
 The [winter photographs](https://www.kancc.org/bbs/board.php?bo_table=news&page=352&wr_id=43069) show the green paint, white swan necks, two scrolls, bowl lights and square timber guards. The [opposite view with leaves](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=8) shows slender crowns. The photographs of birch planting are of another street in Samjiyon. Species, heights, three stems per guard, spacing on this stretch and lighting hours are estimates.
+
+<a id="sinuiju-musu"></a>
+
+### 신의주 무수식료상점 / Musu Food Store, Sinuiju
+
+- [2008년 2월 23일 무수식료상점](https://www.flickr.com/photos/kernbeisser/2412113082/)에서 파란 ‘무수’ 아래로 둥근 간판 네 개가 이어지는 모습, 벽 타일과 창틀, 돌출간판을 받치는 쇠막대를 참고했다. [남민상점](https://www.flickr.com/photos/kernbeisser/3310838374/)은 다른 상점이다. 유리 너머가 어둡게 보이는 정도를 비교했다.
+- 사진에 정확한 주소가 없다. 같은 날 찍은 [무궤도전차 차고](https://www.flickr.com/photos/kernbeisser/2412575482/)와 [거리](https://www.flickr.com/photos/kernbeisser/2412569280/), 지도상의 [도로](https://www.openstreetmap.org/way/203429747)와 [다리](https://www.openstreetmap.org/way/203429726)를 참고해 기존 건물 중 길을 따라 약 42 m 폭의 벽이 있는 곳을 골랐다. 이 건물에 상점이 있었다는 확인은 없다.
+- [손수레를 끄는 짐꾼](https://www.asiapress.org/rimjin-gang/2014/07/news/handcart-porter-business/)은 수레의 바퀴와 손잡이, 짐을 싣는 방법을 참고한 별도 자료다. 세 사람이 이곳에 모이는 시간과 복장은 게임용 설정이다.
+
+The [Musu street photograph](https://www.flickr.com/photos/kernbeisser/2412113082/) by Kernbeisser informed the blue name, four round enamel panels, tile facing and braces. The sequence around the trolleybus depot offers only a clue to the district. We selected a matching frontage from © OpenStreetMap contributors and kept its existing road, wall and collision. The address and the people waiting here are reconstructions.
+
+<a id="sinuiju-hadan"></a>
+
+### 신의주 위화도 하단동 상가 / Hadan Shops, Wihwa Island
+
+- [2025년 7월 말 강 건너에서 찍은 전경](https://cdn.tongilnews.com/news/photo/202508/214134_110198_344.jpg)과 [유리창을 닦는 주민과 양복점 간판](https://cdn.tongilnews.com/news/photo/202508/214134_110199_415.jpg)을 함께 봤다. [사진 설명](https://blog.jinbo.net/pulip41/23323)과 [수해 뒤 달라진 강변](https://www.asiapress.org/korean/2025/10/recommended/after_one_year/)도 참고했다.
+- [밤에 강 건너에서 본 위화도 주택](https://www.asiapress.org/korean/2025/10/photo/after_one_year-2/2/)에서는 흰빛과 노란빛이 계단실 아래와 처마에 비치고, 이웃한 집마다 창의 밝기가 다르다. 이 사진을 참고해 하단동 건물에 빛을 입혔다. 사진에 나온 동과 게임 속 건물이 같은지는 확인되지 않았다. 밝기와 점등 시간은 연출이다.
+- [하단1양복점](https://www.openstreetmap.org/node/14124572552)과 [신문도서열람실](https://www.openstreetmap.org/node/14124572551) 위치 부근에 긴 상가와 계단실이 돌출된 살림집을 배치했다. 맞은편에서 보이지 않는 뒷벽과 현관, 보도, 강 쪽 난간과 빨래는 추정했다.
+
+The [riverbank view](https://cdn.tongilnews.com/news/photo/202508/214134_110198_344.jpg) and [closer photograph](https://cdn.tongilnews.com/news/photo/202508/214134_110199_415.jpg) show the two-storey frontage, stair projections and a resident cleaning a window. We used the two shop points from © OpenStreetMap contributors. Rear entrances, steps and the river walk are inferred. The character is an original model. We used [night photographs of Wihwa](https://www.asiapress.org/korean/2025/10/photo/after_one_year-2/2/) for the warm and cool uplighting. The exact blocks and times are uncertain.
+
+<a id="sinuiju-wihwa"></a>
+
+### 신의주 위화도 온실농장 / Wihwa Greenhouses, Sinuiju
+
+- [강 쪽에서 본 온실 지붕](https://www.asiapress.org/apn/2026/11/north-korea/greenhouse/2/), [단지의 배치](https://www.asiapress.org/apn/wp-content/uploads/2026/11/5b3950d6df4a8471861bbfa94b866037-900x493.jpg)와 세 시기의 위성영상을 대조했다. 동서로 긴 개별 온실이 늘어선 곳과 지붕이 이어진 곳 사이로 길이 지난다. 이 중 길이 교차하는 약 600 × 630 m만 만들었다.
+- [작물 사이 통로](https://www.nicedprk.com/uploads/image/20260601/1780315032.jpg), [잎채소](https://www.nicedprk.com/uploads/image/20260601/1780318695.jpg)와 [기둥 옆의 번호판](https://www.nicedprk.com/uploads/image/20260601/1780310563.jpg)은 [공개된 내부 사진](https://www.nicedprk.com/show.php?cid=13&id=999)이다. [오이를 담은 파란 상자](https://www.asiapress.org/apn/wp-content/uploads/2026/11/5015e694b35861ac66584ced3bdd30fa.jpg)와 푸른 작업복의 밝은 어깨 부분, 모자챙도 참고했다. 상자를 문밖에 쌓고 한 사람이 오이를 돌려 보는 모습은 게임에 맞게 구성했다. 사진 속 재배대가 어느 동에 있는지는 확인되지 않았다.
+- 10 m 해상도 영상에서 식별하기 어려운 개별 동의 치수와 수, 관리동 문, 수확물의 위치, 묘목과 지주대는 추정했다. 실내는 길 가까운 세 칸만 열었다.
+
+We compared [the two roof types](https://www.asiapress.org/apn/2026/11/north-korea/greenhouse/) and the junction with modified Copernicus Sentinel-2 scenes `S2C_51TXE_20250921_0_L2A`, `S2B_51TXE_20260504_0_L2A` and `S2B_51TXE_20260904_0_L2A`. We modelled one part of the complex. The canopy profiles, count of sheds, accessible spans and placement of beds, markers and boxes are estimates. The photo of the cucumber harvest informed the blue coat, cap and vents in the crates. We moved the sorting area outside the doors and made an original figure. No source photographs or satellite pixels are shipped with these scenes.
 
 <a id="chongbong"></a>
 
