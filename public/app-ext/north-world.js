@@ -39,6 +39,7 @@ const pohangHomes=new URL('./north-pohang.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const ryonphoHomes=new URL('./north-ryonpho.js',import.meta.url).href;
+const songhakHomes=new URL('./north-songhak.js',import.meta.url).href;
 const jungphyongHomes=new URL('./north-jungphyong.js',import.meta.url).href;
 const jangchonHomes=new URL('./north-jangchon.js',import.meta.url).href;
 // OSM shop=kiosk points facing the nearest walk or street. East and south
@@ -99,6 +100,7 @@ export const rajinLanding={x:294031.835,z:-514038.695,angle:-135.510341,clear:[[
 export const bipaPier={x:301450.48,z:-525369.02,angle:7.361792,clear:[[-6.1,0,18.1,10.6]]};
 export const ryonphoGardens={x:48804,z:-248020.42,angle:-.67,lat:39.8,y:3,clear:
   [-73.37,-36.4,.47,37.94,75.16].flatMap(u=>[[u,25.24,26.8,39.76],[u,69.93,26.8,41.66]])};
+export const songhak={x:223430.22,z:-534972.56,angle:29.69,lat:42.388,y:301};
 export const jungphyongGreen={x:232700,z:-443489};
 export const kosan={x:42184.368,z:-144346.483,angle:9.925};
 // Western farm entrance on lane 178262155 outside Sariwon.
@@ -1149,6 +1151,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     wihwaFarm: [40.130152295, 124.419823307, 112.065398, 0.033],
     chongbong: [41.799690387, 128.319593499, 99.2, -0.201],
     ryonphoVillage: [39.801930904, 127.530554985, 128.519, -.094],
+    songhak: [42.388055734, 129.509577848, 31.4667, 0.046],
     jungphyongVillage: [41.564182311, 129.615972765, 215.12, 0.123],
     jungphyong: [41.553774708, 129.633210193, 163.232, 0.016],
     ryonpho: [39.793062768, 127.524497378, 346.864, 0.016],
@@ -1201,6 +1204,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '신의주 위화도 온실농장' ? 'wihwaFarm'
       : name === '삼지연 청봉거리' ? 'chongbong'
       : name === '련포 농장마을' ? 'ryonphoVillage'
+      : name === '송학리 농촌마을' ? 'songhak'
       : name === '중평 농장마을' ? 'jungphyongVillage'
       : name === '중평남새온실농장' ? 'jungphyong'
       : name === '련포온실농장' ? 'ryonpho'
@@ -1424,6 +1428,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const shoreFences=streetDisplays([shoreYards],'north-rajin-yards.js',334);
   const inshore=streetDisplays([rajinLanding],'north-rajin-landing.js',265);
   const jetty=streetDisplays([bipaPier],'north-bipa-pier.js',334);
+  const lattice=streetDisplays([songhak],'north-songhak-walls.js',454);
   const smallPlots=streetDisplays([ryonphoGardens],'north-ryonpho-gardens.js',254);
   const porters=streetDisplays([musuStore],'north-musu.js',185);
   const arcade=streetDisplays([hadanQuay],'north-hadan.js',355);
@@ -1694,6 +1699,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(nets)work.push(nets);
     const launch=jetty.refresh(x,z,collider);
     if(launch)work.push(launch);
+    const fences=lattice.refresh(x,z,collider);
+    if(fences)work.push(fences);
     const lowWalls=smallPlots.refresh(x,z,collider);
     if(lowWalls)work.push(lowWalls);
     const shopFront=porters.refresh(x,z,collider);
@@ -1868,6 +1875,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       shoreFences.release();
       inshore.release();
       jetty.release();
+      lattice.release();
       smallPlots.release();
       porters.release();
       arcade.release();
@@ -1936,6 +1944,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(shopCells.has(tx*65536+tz))return shops;
       if(tx===97 && (tz===-496 || tz===-497))return ryonphoHomes;
       if(tx===588 && tz===-1029)return shoreHomes;
+      if((tx===446 && (tz===-1071 || tz===-1070)) || (tx===447 && tz===-1071))return songhakHomes;
       if(tx===465 && (tz===-887 || tz===-888))return jungphyongHomes;
       if(tx===-201 && tz===-316)return jangchonHomes;
       if((tx===497 && (tz===-937 || tz===-936)) || (tx===498 && tz===-936))return pohangHomes;
@@ -1982,6 +1991,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       shoreFences.current?.watch(pos,treeSeason);
       inshore.current?.watch(pos);
       parkGate.current?.watch(treeSeason);
+      lattice.current?.watch(pos,treeSeason);
       posang.current?.watch(treeSeason,light,pos);
       manpo.current?.watch(treeSeason);
       smallPlots.current?.watch(treeSeason);

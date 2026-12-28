@@ -14,7 +14,7 @@ The compiler builds a separate initial directory from the same destinations. The
 
 ### Local sports and community venues
 
-The [national cultural festival register](https://www.data.go.kr/data/15013104/standard.do) also identifies public parks, sports grounds and cultural halls. We use the venue coordinates as reference points only. They do not identify gates or confirm current events. Check the address district against SGIS, inspect nearby names in the atlas and regional search, and exclude private sites, ambiguous names, multi-site listings and points on water before adding a reviewed match. The importer keeps only matches from 2023–2026 by normalized name, rounded location and district, then selects the latest listing. No organizer, contact or event description is retained.
+The [national cultural festival register](https://www.data.go.kr/data/15013104/standard.do) also identifies public parks, sports grounds and cultural halls. We use the venue coordinates as reference points only. They do not identify gates or confirm current events. Check the address district against SGIS, inspect nearby names in the atlas and regional search, and exclude private sites, ambiguous names, multi-site listings and points on water before adding a reviewed match. The importer keeps only matches from 2023 to 2026 by normalized name, rounded location and district, then selects the latest listing. No organizer, contact or event description is retained.
 
 Run `python -B scripts/regional-services/import-festival-venues.py --download --check` to verify the [terms](https://www.data.go.kr/data/15013104/fileData.do) and snapshot. To refresh after review, omit `--check`, rebuild the regional pages and run `python -B tests/festival-venues-import.py` and `node --test tests/regional-*.test.mjs`.
 
@@ -47,6 +47,7 @@ To add a distant stop, search for it in Explore regions, choose Explore nearby, 
 - Village entrances are game estimates. The [village model](../public/data/country/index.json) groups houses from V-World (KOGL Type 1) and Overture Maps with OpenStreetMap (ODbL). The [national bus stop files](../data/bus/README.md) supply a locality label within 100 m of the modeled entrance. The stop, housing cluster and entrance must agree on the [SGIS township](REGIONAL-AREAS.md). The search skips ambiguous matches, nearby visitor village markers and stops sharing the same spot. A label identifies the nearby locality, without establishing a legal village boundary, a village office or visitor access to private property.
 
 - Township notice boards and farm equipment rental yards use the placement of game objects in [towns.json](../public/data/country/towns.json). These modeled sites draw on Overture Maps places, bus stop names and the game terrain. [SGIS](REGIONAL-AREAS.md) must place the group centre and the individual object in the same township or neighbourhood. Labels describe their location and role in the game. They do not verify a real rental service or government office.
+- Additional equipment yards use the [national machinery rental register](https://www.data.go.kr/data/15017325/standard.do) ([unrestricted reuse](https://www.data.go.kr/data/15017325/fileData.do)). The offline extract retains the district, reference date and coordinates only. A record must report equipment and be at most 365 days old on the snapshot date. Keep existing yards first. Find clear road-facing ground less than 100 m from the point, in the same verified township and at least 1 km from another yard. Skip points that would hide an existing lodging or repair sign in search. The machines shown follow the game's seasonal calendar. They do not represent actual stock, access or reservations.
 
 - The [Korea Forest Service register](../data/heritage/README.md) supplies species and village addresses for protected trees. Some records share a map point even across different villages. For example, the register gives the same coordinates for trees in Muhak-ri, Insa-ri and Gukhwa-ri in Ganghwa County. Search labels these positions as estimates. Named natural monuments from the Korea Heritage Service keep their registered titles and separate heritage category.
 
@@ -115,7 +116,7 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 
 ### 생활체육시설과 주민문화시설
 
-[전국문화축제표준데이터](https://www.data.go.kr/data/15013104/standard.do)에서 2023~2026년 개최 장소로 등록된 공원과 체육·문화시설도 찾을 수 있습니다. 주소와 행정구역 경계, 주변의 기존 지명, 지형을 대조해 한 곳으로 특정할 수 있는 장소만 추가했습니다. 좌표는 개최지의 참고 위치이며 출입구나 현재 행사 일정을 뜻하지 않습니다. [이용 조건](https://www.data.go.kr/data/15013104/fileData.do)과 원본 일치 여부는 `python -B scripts/regional-services/import-festival-venues.py --download --check`로 확인합니다.
+[전국문화축제표준데이터](https://www.data.go.kr/data/15013104/standard.do)에서 2023~2026년 개최 장소로 등록된 공원, 체육시설, 문화시설도 찾을 수 있습니다. 주소와 행정구역 경계, 주변의 기존 지명, 지형을 대조해 한 곳으로 특정할 수 있는 장소만 추가했습니다. 좌표는 개최지의 참고 위치이며 출입구나 현재 행사 일정을 뜻하지 않습니다. [이용 조건](https://www.data.go.kr/data/15013104/fileData.do)과 원본 일치 여부는 `python -B scripts/regional-services/import-festival-venues.py --download --check`로 확인합니다.
 
 이름으로 찾으려면 남해스포츠파크를, 지역과 종류로 찾으려면 남해군 체육시설 또는 남해군 문화시설을 입력합니다. [전국공공시설개방정보](https://www.data.go.kr/data/15013117/standard.do)의 개방장소명을 사용합니다. 같은 건물의 방마다 표시하지 않고 장소를 하나로 묶습니다. 2017년 이후 자료로 현재 운영 여부, 요금, 예약 가능 여부는 확인할 수 없습니다. 대표 위치가 겹치거나 경계와 지형이 불분명한 곳은 제외합니다.
 
@@ -155,6 +156,7 @@ The browser test uses Chromium with a phone viewport and a stub map. It does not
 - 마을 어귀는 브이월드(공공누리 제1유형), Overture Maps와 OpenStreetMap(ODbL)의 건물로 추정한 [게임 속 마을](../public/data/country/index.json)의 길가 지점입니다. 100 m 이내 [국가 버스 정류장 자료](../data/bus/README.md)의 마을 이름이나 행정리 표기를 사용합니다. 정류장과 주택 무리의 중심, 어귀가 [SGIS 경계](REGIONAL-AREAS.md)에서 같은 읍면에 속해야 합니다. 이름이 모호하거나 기존 체험마을, 정류장 표시와 겹치는 경우는 제외합니다. 해당 이름은 주변 지명을 나타내며 법정리 경계, 마을회관 위치, 사유지 출입 가능 여부는 확인하지 않습니다.
 
 - 읍면 안내판과 농기계 임대소는 Overture Maps 장소 자료, 버스 정류장 이름과 게임 지형으로 배치한 [게임 속 시설](../public/data/country/towns.json)입니다. [SGIS 행정경계](REGIONAL-AREAS.md)에서 시설 무리의 중심과 개별 시설이 같은 읍면동에 속하는 경우에만 표시합니다. 검색 이름은 게임 속 위치와 역할을 설명합니다. 실제 임대 가능 여부나 관공서 위치는 확인되지 않았습니다.
+- 추가 임대소는 [전국농기계임대정보표준데이터](https://www.data.go.kr/data/15017325/standard.do)의 [이용허락범위 제한 없음](https://www.data.go.kr/data/15017325/fileData.do)을 확인하고 시군, 자료 기준일, 좌표만 추출합니다. 자료 수집일 기준 365일 이내에 장비 보유 내역을 등록한 지점만 사용합니다. 기존 시설을 유지하고 원래 좌표에서 100m 미만인 같은 읍면의 빈 도로변에 추가합니다. 다른 임대소와는 1km 이상 거리를 둡니다. 기존 민박 또는 정비소 검색 결과를 가리는 지점은 제외합니다. 화면의 농기계는 게임 속 농사철에 맞춰 표시합니다. 실제 보유량이나 대여 가능 여부와는 다를 수 있습니다.
 
 - [산림청 보호수 자료](../data/heritage/README.md)의 수종과 마을 주소를 사용합니다. 서로 다른 마을의 기록에 같은 좌표가 쓰인 경우가 있습니다. 강화군 교동면 무학리, 인사리와 강화읍 국화리의 일부 나무가 한 지점에 기록된 사례가 있어 보호수 검색 결과에는 추정 위치라고 표시합니다. 국가유산청에 등록된 천연기념물은 등록 명칭과 국가유산 분류를 유지합니다.
 

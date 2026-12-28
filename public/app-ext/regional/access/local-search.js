@@ -4,7 +4,7 @@ import { bestRides, collectTile } from './local-rides.js';
 import { copyStop } from './plan.js';
 
 export const directory = new URL('../bus-cells.json', import.meta.url);
-export async function findLocal(start, end, { assetUrl, signal }, plan) {
+export async function findLocal(start, end, { assetUrl, signal }, plan, fits) {
   signal.throwIfAborted();
   const a = copyStop(start), b = copyStop(end);
   if (!plan) {
@@ -28,6 +28,6 @@ export async function findLocal(start, end, { assetUrl, signal }, plan) {
     collectTile(routes, region, tile, a, b, key, shared < 0 ? undefined : next);
     if (shared >= 0) next.files.splice(shared, 1);
   }
-  const choices = bestRides(routes, a, b, plan.selected);
+  const choices = bestRides(routes, a, b, plan.selected, fits);
   return { rides: choices.slice(0, 12), partial: partial || choices.length > 12 };
 }
