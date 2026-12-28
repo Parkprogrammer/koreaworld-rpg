@@ -251,12 +251,13 @@ pool.free(terrStep.value);
   let now = 0;
   const shell = mobile.createShellPool(root, world, null, null, null, () => now);
   const spare = ['pos', 'norm', 'col', 'idx'], square = new Int16Array(2601);
-  const reserve = count => {
+  const reserve = (count, tint = .5) => {
     const fine = new Map();
     for (let i = 0; i < count; i++) fine.set((i % 20) * 2048 + Math.floor(i / 20), square);
     const tile = refineMeter({
       pos: new Float32Array(30603), col: new Float32Array(30603), idx: new Uint16Array(60000), bs: [500, 0, 500, 720],
     }, fine, 0, 0, 100, true);
+    tile.col.set([0, tint, 1]);
     const job = shell.prepare('terrain', material, true, false, tile, new Object3D(), false, spare);
     const r = job.next();
     assert.ok(r.done && r.value.bands);
@@ -264,18 +265,42 @@ pool.free(terrStep.value);
   };
   const gl = {
     ARRAY_BUFFER: 34962, ELEMENT_ARRAY_BUFFER: 34963, COPY_WRITE_BUFFER: 36663,
-    FLOAT: 5126, UNSIGNED_INT: 5125, canvas: new EventTarget(), isContextLost: () => false,
+    FLOAT: 5126, UNSIGNED_INT: 5125, SHORT: 5122, UNSIGNED_BYTE: 5121, canvas: new EventTarget(), isContextLost: () => false,
     getParameter: k => slots.get(k - 2), bindBuffer: (target, b) => slots.set(target, b),
-    createBuffer() { const b = {}; live.add(b); return b; },
-    deleteBuffer(b) { assert.ok(live.delete(b)); }, bufferData() {}, bufferSubData() {},
+    createBuffer() { const b = { written: 0 }; live.add(b); return b; },
+    deleteBuffer(b) { assert.ok(live.delete(b)); }, bufferData() {},
+    bufferSubData(target, off, data) {
+      const b = slots.get(target);
+      assert.equal(off, b.written);
+      assert.equal(off % data.BYTES_PER_ELEMENT, 0);
+      assert.ok(data.byteLength > 0);
+      b.written += data.byteLength;
+    },
   };
-  const a = reserve(120);
+  // The RGB stream ends between two 32-bit words. The index upload
+  // crosses the frame cap and must resume at the next complete word.
+  const a = reserve(240);
+  const color = a.page.m.geometry.attributes.color;
+  assert.equal(color.itemSize, 3);
+  assert.ok(color.normalized && color.array instanceof Uint8Array);
+  const data = a.q.find(job => job[0] === 'color')[2];
+  assert.deepEqual([...data.subarray(0, 3)], [0, 128, 255]);
+  assert.equal(data.length, a.nv * 3);
+  const size = a.nv * 23 + a.ni * 4;
+  assert.ok(size > 6 << 20 && size <= 12 << 20 && data.length % 4);
   await shell.prime({ getContext: () => gl }, camera, cb => cb());
   assert.equal(live.size, 4);
+  assert.equal(color.type, gl.UNSIGNED_BYTE);
+  assert.equal(color.elementSize, 1);
+  assert.equal(color.buffer.written, a.nv * 3);
+  assert.equal(a.page.m.geometry.index.buffer.written, a.ni * 4);
+  assert.equal(a.page.stride, 23);
+  assert.ok(a.ok);
+  if (ArrayBuffer.prototype.transfer) assert.equal(data.byteLength, 0);
   let disposed = 0;
   a.page.m.geometry.addEventListener('dispose', () => disposed++);
   shell.free(a);
-  const b = reserve(120);
+  const b = reserve(240);
   assert.equal(b.page, a.page, 'reuse in the same batch');
   await Promise.resolve();
   assert.equal(disposed, 0, 'the next upload has a reservation');
@@ -289,16 +314,34 @@ pool.free(terrStep.value);
   assert.deepEqual(root.children, [c.page.m]);
   const d = reserve(1);
   assert.equal(c.page, d.page);
+  const original = d.q.find(job => job[0] === 'color')[2];
+  const repaint = new Float32Array(d.nv * 3).fill(.25);
+  shell.recolor(d, repaint);
+  const updated = d.q.filter(job => job[0] === 'color');
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0][1], c.nv * 3);
+  assert.equal(updated[0][2][0], 64);
+  if (ArrayBuffer.prototype.transfer) assert.equal(original.byteLength, 0);
   shell.free(c);
   await Promise.resolve();
   assert.equal(root.children.length, 1, 'the shared page stays until its last tile leaves');
   shell.free(d);
+  if (ArrayBuffer.prototype.transfer) assert.equal(updated[0][2].byteLength, 0);
+  assert.equal(repaint.length, d.nv * 3);
   await Promise.resolve();
   assert.equal(root.children.length, 1, 'a small empty buffer stays available for local reuse');
   now += mobile.EMPTY_MS;
   shell.sweep();
   assert.equal(root.children.length, 0);
   assert.equal(shell.pending, 0);
+  const hdr = reserve(1, 1.5);
+  assert.ok(hdr.page !== c.page);
+  assert.ok(hdr.page.m.geometry.attributes.color.array instanceof Float32Array);
+  assert.equal(hdr.q.find(job => job[0] === 'color')[2][1], 1.5);
+  shell.free(hdr);
+  now += mobile.EMPTY_MS;
+  shell.sweep();
+  assert.equal(root.children.length, 0);
   console.log('[PASS] Survey buffers clear between phone frames after their last reservation');
 }
 
@@ -322,6 +365,19 @@ pool.free(terrStep.value);
   assert.equal(h.vs, 0);
   assert.equal(h.is, 0);
   assert.equal(h.vis, flag);
+  const second = { ...pack(6144), norm: ready.norm, packed: new Uint32Array(6), cut: ready.cut };
+  let firstRead = false;
+  second.idx = new Proxy(second.idx, { get(src, k) {
+    if (k === '0') firstRead = true;
+    return src[k];
+  } });
+  const job = sky.prepare('wall', material, true, true, second, new Object3D(), true);
+  assert.equal(job.next().done, false);
+  assert.equal(job.next().done, false);
+  assert.equal(firstRead, false, 'a deadline check before the first rebase');
+  job.return();
+  assert.equal(page.ranges.size, 1);
+  assert.ok(second.packed && second.idx[0] === 0);
   sky.free(h);
 }
 // A tile that comes in a fast flight goes up whole, in slices of 3072 indices only. It is cut once the flight is over.

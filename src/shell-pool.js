@@ -30,8 +30,30 @@ export const inSphere = (P, x, y, z, r) => {
   for (const p of P) if (p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant < -r) return false;
   return true;
 };
-// Normals go to the card in 8 bytes instead of 12, 16 bits an axis. Uploads count in 32-bit words, so the numbers travel as such.
-const WORDS = { normal: 2 };
+// Survey colours are linear RGB. Use three normalised bytes and keep the
+// same shader, including its alpha, on the small-screen terrain pages.
+function colorsToBytes(out, a, start, end) {
+  for (let i = start; i < end; i++) {
+    const x = a[i];
+    if (!(x >= 0 && x <= 1)) return false;
+    out[i] = x * 255 + .5;
+  }
+  return true;
+}
+function* surveyColors(a, sliced) {
+  const data = new Uint8Array(a.length), step = sliced ? STEP * 3 : Math.max(1, a.length);
+  let done = false;
+  try {
+    for (let i = 0; i < a.length; i += step) {
+      if (!colorsToBytes(data, a, i, Math.min(a.length, i + step))) return null;
+      if (i + step < a.length) yield;
+    }
+    done = true;
+    return data;
+  } finally {
+    if (!done) spent(data);
+  }
+}
 // Every run is a call for the driver: draw through a hidden gap shorter than this many indices.
 const GAP = 384;
 // Shell runs store the two corners four numbers apart, tree stands three.
@@ -137,10 +159,16 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
   // while uploading, replace the whole job, including any already sent prefix.
   function recolor(r, colors) {
     if (!r.page.ranges.has(r) || colors.length !== r.nv * 3) return;
-    const job = ['color', r.vs * 12, colors];
+    const bytes = r.page.m.geometry.attributes.color.words * 4;
+    const data = bytes === 3 ? surveyColors(colors, false).next().value : colors;
+    if (!data) return;
+    const job = ['color', r.vs * bytes, data, false, data !== colors];
     const q = r.q ||= [], i = q.findIndex(j => j[0] === 'color');
     if (i < 0) q.unshift(job); // keep the recyclable index job last
-    else q[i] = job;
+    else {
+      if (q[i][4] && q[i][2].buffer !== data.buffer) spent(q[i][2]);
+      q[i] = job;
+    }
     pending.add(r);
   }
 
@@ -177,9 +205,13 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
         const left = UPB - upB;
         if (data.byteLength > left) {
           if (r.ok && data.byteLength <= UPB) break; // defer a complete visible colour change
-          // All streams, including widened indices, are 32-bit.
-          gl.bufferSubData(W, off, data.subarray(0, left / 4));
-          job[1] += left; job[2] = data.subarray(left / 4);
+          // A preceding RGB upload can leave fewer than four bytes.
+          // Finish each word before advancing the destination offset.
+          const count = Math.floor(left / data.BYTES_PER_ELEMENT);
+          if (count) {
+            gl.bufferSubData(W, off, data.subarray(0, count));
+            job[1] += count * data.BYTES_PER_ELEMENT; job[2] = data.subarray(count);
+          }
           upB = UPB;
           break;
         }
@@ -288,8 +320,9 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     m._multiDrawCount = k;
   };
   const own = (at, buffer, idx) => Object.assign(at, {
-    isGLBufferAttribute: true, buffer, type: idx ? gl.UNSIGNED_INT : at.normalized ? gl.SHORT : gl.FLOAT,
-    elementSize: at.normalized ? 2 : 4,
+    isGLBufferAttribute: true, buffer,
+    type: idx ? gl.UNSIGNED_INT : at.array instanceof Uint8Array ? gl.UNSIGNED_BYTE : at.normalized ? gl.SHORT : gl.FLOAT,
+    elementSize: at.array.BYTES_PER_ELEMENT,
   });
   // Keep the enlarged buffer. A new attribute identity tells Three to
   // rebind every cached VAO, even on pages first drawn after startup.
@@ -354,12 +387,15 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     const g = new THREE.BufferGeometry(), buf = new Map();
     let page;
     const mk = (A, sz, kind, el) => { // 작은 배열로 생성 → three가 버퍼를 만들고 바인딩한 직후 전체 용량으로 재할당
-      const words = A === Int16Array ? sz / 2 : sz, at = new THREE.BufferAttribute(new A(sz), sz, A === Int16Array), T = el ? 34963 : 34962; // ELEMENT_ARRAY_BUFFER : ARRAY_BUFFER
+      const words = A.BYTES_PER_ELEMENT * sz / 4, at = new THREE.BufferAttribute(new A(sz), sz, A.BYTES_PER_ELEMENT < 4), T = el ? 34963 : 34962; // ELEMENT_ARRAY_BUFFER : ARRAY_BUFFER
       at.onUploadCallback = function () { buf.set(this, gl.getParameter(T + 2)); gl.bufferData(T, page[kind] * words * 4, 35044); }; // *_BINDING, STATIC_DRAW
       at.words = words;
       return at;
     };
-    for (const [name, , sz] of pool.attrs) g.setAttribute(name, WORDS[name] ? mk(Int16Array, 4, 'vcap') : mk(Float32Array, sz, 'vcap'));
+    for (const [name, , sz] of pool.attrs) {
+      const byteColor = name === 'color' && pool.rgb;
+      g.setAttribute(name, name === 'normal' ? mk(Int16Array, 4, 'vcap') : mk(byteColor ? Uint8Array : Float32Array, sz, 'vcap'));
+    }
     g.setIndex(mk(Uint32Array, 1, 'icap', 1));
     const m = new THREE.Mesh(g, pool.mat);
     const stride = Object.values(g.attributes).reduce((n, a) => n + a.words * 4, 0);
@@ -459,9 +495,6 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
   function* prepare(name, mat, recv, cast, pack, vis, sliced, spare = null, shared = false) {
     const attrs = ATTRS.filter(a => pack[a[1]]), b = pack.bs;
     if (!b || attrs.some(a => !(pack[a[1]] instanceof Float32Array))) return null; // 예상 밖 형식 → 기존 개별 메시
-    const key = name + recv + attrs.map(a => a[1]);
-    let pool = pools.get(key), page, vs, is;
-    if (!pool) pools.set(key, pool = { mat, recv, attrs, pages: [] });
     let src = pack.idx, cut = pack.cut || null, bands; // the builder may have cut it already (tile-ready.js)
     const flat = name === 'terrain' || name === 'plaza';
     // The low-detail survey has its own square cuts. Pack them in slices
@@ -470,6 +503,10 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
         ['pos', 'norm', 'col', 'idx'].every(f => spare?.includes(f) && whole(pack[f]))) {
       ({ src, cut, bands } = yield* meterView(pack, sliced));
     }
+    const rgb = bands && (yield* surveyColors(pack.col, sliced));
+    const key = name + recv + attrs.map(a => a[1]) + (rgb ? ':rgb' : '');
+    let pool = pools.get(key), page, vs, is;
+    if (!pool) pools.set(key, pool = { mat, recv, attrs, rgb: !!rgb, pages: [] });
     const nv = pack.pos.length / 3, ni = src.length, large = ni > RUN * 6;
     // Other tiles in a fast flight go up whole and are cut later.
     const wait = large && !cut && sliced && fast?.();
@@ -479,7 +516,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     }
     for (const p of pool.pages) {
       // A small tile must not pin an entire empty survey page. Allow
-      // up to 1 MiB of slack in each stream (32 bytes per vertex).
+      // up to 1 MiB of slack in each stream.
       if (flat && !p.ranges.size && largePage(p) &&
           ((p.vcap - nv) * p.stride > 1048576 || p.icap - ni > 262144)) continue;
       if ((vs = room(p, 'vcap', nv)) < 0) continue;
@@ -492,20 +529,22 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       vs = is = 0;
     }
     vs = take(page, 'vcap', nv, vs);
-    if (vs < 0) return null;
+    if (vs < 0) { if (rgb) spent(rgb); return null; }
     is = take(page, 'icap', ni, is);
-    if (is < 0) { give(page.vf, vs, nv); return null; }
+    if (is < 0) { give(page.vf, vs, nv); if (rgb) spent(rgb); return null; }
     const r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], bands, firsts: cut, runs: cut && new Float32Array(cut.buffer) };
     page.ranges.add(r);
     let indices = src, done = false;
     const rebase = !!vs || !(src instanceof Uint32Array);
     try {
-      // A pre-cut tile can allocate a new page and a large index buffer
-      // back to back. Let the caller check its deadline between them.
-      if (sliced && large && pack.packed && fast?.()) yield;
+      // In flight, check the deadline between page reservation, index
+      // allocation and the first loop. A new buffer can take a slice.
+      const urgent = sliced && pack.packed && ni > STEP && fast?.();
+      if (urgent) yield;
       if (rebase) {
         const size = 4 * (ni <= 262144 ? 2 ** Math.ceil(Math.log2(Math.max(1, ni))) : ni);
         indices = new Uint32Array(indexBuffer(size), 0, ni);
+        if (urgent) yield;
         const step = sliced ? STEP * 3 : Math.max(1, ni);
         for (let j = 0; j < ni; j += step) {
           rebaseIndices(indices, src, vs, j, Math.min(ni, j + step));
@@ -515,7 +554,11 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       const norm = pack.norm && (pack.packed || (yield* packNormals(pack.norm, sliced)));
       pack.packed = null;
       const mine = f => !!spare?.includes(f) && whole(pack[f]) && !(wait && f === 'pos');
-      r.q = attrs.map(([an, f, sz]) => [an, vs * (WORDS[an] || sz) * 4, WORDS[an] ? norm : pack[f], false, !!WORDS[an] || mine(f)]);
+      r.q = attrs.map(([an, f]) => {
+        const data = f === 'norm' ? norm : f === 'col' && rgb ? rgb : pack[f];
+        return [an, vs * page.m.geometry.attributes[an].words * 4, data, false, data !== pack[f] || mine(f)];
+      });
+      if (rgb) spent(pack.col);
       if (wait) uncut.set(r, { pos: pack.pos, idx: src, flat, ours: ['pos', 'idx'].filter(f => spare?.includes(f) && whole(pack[f])).map(f => pack[f]) });
       const ours = !wait && (src !== pack.idx || mine('idx')); // the indices, sorted anew or as they came
       r.q.push([null, is * 4, indices, rebase, !rebase && ours]);
@@ -527,6 +570,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       return r;
     } finally {
       if (!done) {
+        if (rgb) spent(rgb);
         if (indices !== src) recycle(indices);
         free(r);
       }
