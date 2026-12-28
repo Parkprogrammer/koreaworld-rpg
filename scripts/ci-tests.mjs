@@ -71,7 +71,7 @@ const seconds = {
   'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 190, 'webgpu-cull': 140, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-hooks': 130, 'webgpu-lamps': 64, 'webgpu-pictures': 1, 'webgpu-shader-room': 1, 'webgpu-vertex-forms': 3, 'webgpu-shelf': 1, 'webgpu-webkit': 1, 'webgpu-memory': 55, 'webgpu-pace': 1, 'webgpu-air': 1, 'korea-crowd-time': 11,
   'regional-gwangju-chungjang': 10, 'regional-props-rail': 9, 'seoul-bus-dwell': 9, 'metro-interchange': 9,
   'korea-nightlife': 9, 'seoul-cyclists': 9, 'webgpu-street-glass': 1, 'korea-arterial-rush': 8, 'night-flash': 8, 'regional-ped-streets': 8,
-  'webgpu-weather': 98, 'real-shops': 30, 'station-facades': 26, 'scene-cost': 60, 'memory-growth': 240, 'flight-waste': 110,
+  'webgpu-weather': 98, 'real-shops': 30, 'station-facades': 26, 'scene-cost': 60, 'memory-growth': 240, 'grounds-barriers-yards': 50, 'grounds-barriers-data': 27, 'grounds-golf': 35, 'grounds-golf-ground': 25, 'grounds-playgrounds': 17, 'grounds-playgrounds-bake': 36, 'flight-waste': 110,
 };
 // The pipeline test runs once for each backend and part, about 95 s each on a runner. Each run is a unit of its own,
 // named by the file and its options, so that the runs are shared between the runners like any other test.
@@ -731,6 +731,13 @@ const owners = [
   [/^(?:public\/countryside\/[\w-]+\.js|public\/data\/country\/(?:v_[\d_-]+\.bin|index\.json)|scripts\/(?:bake-villages\.mjs|lib\/country\/)|tests\/lib\/countryside\.mjs)/, ['countryside-villages', 'countryside-village', 'countryside-yard']],
   // Open grounds outside Seoul: pitches, playgrounds, golf courses, walls and fences.
   [/^(?:public\/grounds\/[\w-]+\.js|public\/data\/grounds\/index\.json|data\/grounds\/.+|scripts\/(?:fetch-overture-grounds\.py|lib\/grounds\/[\w-]+\.mjs)|public\/countryside\/hill\/frame\.js)$/, ['grounds-shared']],
+  [/^(?:public\/grounds\/golf\/|public\/data\/grounds\/golf_|scripts\/(?:bake-grounds-golf\.mjs|lib\/grounds\/)|data\/grounds\/golf\.|public\/app-ext\/earcut\.js|public\/countryside\/hill\/(?:frame|seasons)\.js)/, ['grounds-golf']],
+  [/^(?:public\/korea\/sg_|scripts\/(?:paint-golf-ground\.mjs|lib\/grounds\/golf\/)|data\/grounds\/golf\.)/, ['grounds-golf-ground']],
+  [/^(?:public\/grounds\/pitches\/|public\/data\/grounds\/pitches_|scripts\/(?:bake-grounds-pitches\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|pitches\/))|data\/grounds\/(?:pitches|tracks)\.)/, ['grounds-pitches', 'grounds-pitches-data', 'grounds-pitches-bake', 'grounds-pitches-yards', 'grounds-barriers-drawn']],
+  [/^public\/(?:props\/(?:school|block)-yards|traffic-ext\/school-runs)\.js$/, ['grounds-pitches-yards']],
+  [/^(?:public\/grounds\/playgrounds\/|public\/data\/grounds\/playgrounds_|scripts\/(?:bake-grounds-playgrounds\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|playgrounds\/))|data\/grounds\/playgrounds\.|public\/nature\/play-parks\.js)/, ['grounds-playgrounds', 'grounds-playgrounds-bake', 'grounds-barriers-drawn']],
+  [/^public\/(?:grounds\/playgrounds\/|props\/(?:apt-grounds|apt-lots|small-parks|block-yards|open-lamps)\.js)/, ['grounds-playgrounds-guess']],
+  [/^(?:public\/grounds\/barriers\/|public\/data\/grounds\/barriers_|scripts\/(?:bake-grounds-barriers\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|barriers\/))|data\/grounds\/barrier)/, ['grounds-barriers', 'grounds-barriers-data', 'grounds-barriers-yards', 'grounds-barriers-drawn']],
   [/^public\/countryside\/village\//, ['countryside-village']],
   [/^public\/countryside\/yard\//, ['countryside-yard']],
   [/^public\/countryside\/field\//, ['countryside-field']],

@@ -1353,3 +1353,12 @@ Positions are footprints and roads of the map (OpenStreetMap contributors, Overt
 - 배의 전체 크기는 여의도에서 다니는 999톤 유람선의 보도 자료 값(66 x 13.8 m)입니다. 방, 계단, 의자의 자리와 승객 수는 추정입니다. 배치는 `public/traffic-ext/river-cruiser-plan.js` 한 곳에 있습니다.
 - 뱃길(`public/data/hangang-lanes.json`)은 강과 다리 교각 자료에서 `node scripts/build-hangang-lanes.mjs`로 만듭니다. 다리나 강, 선착장 자료가 바뀌면 `--check`로 확인하고 다시 만듭니다. 시간표는 추정입니다.
 - The overall size is the published one of the 999 t boat of Yeouido (66 x 13.8 m). Rooms, stairs, seats and passenger numbers are estimates, laid out in `public/traffic-ext/river-cruiser-plan.js`. The lanes are computed from the river and bridge pier data with `node scripts/build-hangang-lanes.mjs` (`--check` to verify). The timetable is an estimate.
+
+### 서울 밖 경기장, 놀이터, 골프장, 담장 / Pitches, playgrounds, golf courses and walls outside Seoul
+
+- 위치와 윤곽은 Overture Maps 2026-12-16.0 (OpenStreetMap 기여자, ODbL 1.0)입니다. 원본은 `data/grounds`, 게임 파일은 `public/data/grounds`, 만드는 순서와 추정 항목은 [설명](../data/grounds/README.md)에 있습니다.
+- 모양은 `public/grounds`의 코드로 만들며 이미지나 모델 파일을 쓰지 않습니다. 경기장 규격은 각 경기 규칙의 값이고, 색, 울타리, 기구 배치는 추정입니다.
+- 골프장 페어웨이와 러프는 지면 파일 `public/korea/sg_*.bin`에 들어 있습니다(분류 36과 3).
+- Places and outlines come from Overture Maps 2026-12-16.0 (OpenStreetMap contributors, ODbL 1.0). Sources are in `data/grounds`, game files in `public/data/grounds`. [The notes](../data/grounds/README.md) give the order of the bakes and what is estimated.
+- Shapes are made in code in `public/grounds`, without images or model files. Court sizes follow the rules of each sport. Colours, fences and the layout of equipment are estimates.
+- Fairways and rough of golf courses are part of the ground files `public/korea/sg_*.bin` (classes 36 and 3).
