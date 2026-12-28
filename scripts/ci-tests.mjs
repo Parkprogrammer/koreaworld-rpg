@@ -970,6 +970,7 @@ const owners = [
   [/^(?:src\/avatar\/|public\/avatar\/)/, ['avatar-motion', 'avatar-profile']],
   [/^(?:public\/traffic-ext\/autopilot|src\/traffic\/index)/, ['autopilot-drive']],
   [/^src\/traffic\//, ['traffic-smooth', 'traffic-shapes', 'road-graph-size', 'traffic-glide']],
+  [/^(?:src\/traffic\/(?:index|road-graph)\.js|public\/traffic-ext\/regional\.js)$/, ['regional-rush-recovery', 'road-sharp-bends']],
   [/^(?:src\/traffic\/(?:index|road-graph|lanes)\.js|public\/traffic-ext\/(?:ahead|regional)\.js|public\/data\/turn-links\.json)$/, ['traffic-ahead', 'traffic-cost', 'seoul-extra-cars', 'seoul-near-ring', 'regional-extra-cars']],
   [/^(?:public\/traffic-ext\/regional|src\/traffic\/index)\.js$/, ['bus-stops', 'namdaemun-links']],
   [/^public\/traffic-ext\/bus-boarding\.js$/, ['bus-call-turns']],
