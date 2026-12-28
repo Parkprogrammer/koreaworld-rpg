@@ -229,7 +229,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     if (!country && Math.hypot(P.x, P.z) > 13000) {
       country = true;
       import('../countryside/index.js').then(c =>
-        c.loadCountry(env, t => { if (!dead) mods.push(t); }, e => stats.failed.push(String(e)), visit.signal),
+        c.loadCountry(env, t => { if (!dead) mods.push(t); }, e => stats.failed.push(String(e)), visit.signal, farmland),
       () => { country = false; });
     }
     if (jobs.length) trimJobs(jobs, P.x, P.z);
