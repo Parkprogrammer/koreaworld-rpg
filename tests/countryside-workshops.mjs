@@ -18,6 +18,28 @@ const file = new URL('../public/data/country/workshops.json', import.meta.url);
 const data = JSON.parse(fs.readFileSync(file, 'utf8'));
 const yards = createWorks(data.works);
 const { all } = yards;
+assert.deepEqual(all, decodeWorks(data.works), 'packed yards preserve every coordinate, heading, district and gate name');
+
+// Gates in one group can straddle a negative cell boundary. Their signs
+// follow the source order even if the player approaches in reverse.
+{
+  const rows = encodeWorks([{ area: '전남|화순군', places: [
+    { x: -1040, z: 90000, yaw: 1, kind: 'gate', sign: 'west' },
+    { x: -1000, z: 90000, yaw: 0, kind: 'goods' },
+    { x: -960, z: 90000, yaw: 2, kind: 'gate', sign: 'east' },
+  ] }]);
+  const live = createWorks(rows, 1);
+  const read = x => live.near(x, 90000, 1)[0];
+  const east = read(-960);
+  assert.equal(east.sign, 'east');
+  assert.equal(read(-1000).kind, 'goods');
+  assert.equal(read(-1040).sign, 'west');
+  assert.equal(live.retained(), 1);
+  live.clear();
+  assert.equal(live.retained(), 0);
+  assert.notEqual(read(-960), east);
+  assert.equal(read(-960).sign, 'east');
+}
 const day = (month, d) => Math.round((Date.UTC(2026, month - 1, d) - Date.UTC(2026, 0, 1)) / 864e5);
 const at = (d, hour = 10, weekday = 3, holiday = false) => ({ day: d, hour, weekday, holiday });
 const now = at(0);
