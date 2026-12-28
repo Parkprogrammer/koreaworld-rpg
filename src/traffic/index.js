@@ -2177,7 +2177,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     return _lp[2] * m[7] + _lp[3] * m[8] > .92 &&
       Mabs((o.z - _lp[7]) * _lp[2] - (o.x - _lp[6]) * _lp[3]) < lim;
   }
-  // 골목: 마주 선 차를 뚫고 가지 않는다. 30초(추정) 뒤에도 안 풀리면 그 차 옆만 천천히 스쳐 간다. 후진해 비켜 주는 것을 대신한 단순화
+  // 골목: 마주 선 차를 뚫고 가지 않는다. 보통은 한 대가 물러나 비켜 준다(alleys.js giveWay). 물러날 데도 없으면 30초(추정) 뒤 그 차 옆만 천천히 스쳐 가는 단순화
   const tightAlley = (a, b) => !!a.edge.ly && a.sq !== b && !(a.blockT > 30 && (a.sq = b));
   const noseToNose = (a, b, along, lat) => {
     const m = a.motion, q = b.motion, dot = q[7] * m[7] + q[8] * m[8], cr = m[7] * q[8] - m[8] * q[7];
@@ -2343,6 +2343,17 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
             o.ref.edge !== ag.edge && o.ref.edge.v === ag.edge.v && o.ref.edge.L - om[0] < ag.edge.L - m[0]);
           const ramp = ag.edge.ys || o.ref.edge?.ys;
           // An oblique lane crossing at the same level is not oncoming traffic.
+          // 골목에서 비켜 줄 만한 데 선 차: 지금은 정면이어도 그 옆에 닿을 때는 내 자리가 오른쪽으로 벌어진다. 천천히 다가가며 비켜 간다
+          // 거꾸로 지금은 비켜 있어도 그 옆에서 길이 좁아져 닿을 차 앞에서는 미리 선다
+          if (dot < -.5 && ag.edge.ly?.rev && ag.edge.ly.rev === o.ref.edge && along - (ag.len + o.ref.len) * .5 > .5) {
+            const need = (ag.wid + o.ref.wid) * .5, body = (ag.len + o.ref.len) * .5, room = ownOff(ag, ag.edge, ag.edge.L - om[0]) + o.ref.lo;
+            if (room > need + .1) {
+              if (lat < need + .05) sp = Mmin(sp, 1.8, along - (ag.len + o.ref.len) * .5 - .4);
+              continue;
+            }
+            const cap = Msqrt(4 * Mmax(0, along - body - .8));
+            if (room < need - .1 && lat >= need - .05 && cap < sp) { sp = cap; who = 0; whoV = 0; ag._wr = o.ref; continue; }
+          }
           if (dot < -0.5 && !leaving && !crossing && !(ramp && Mabs(cr)>.5 && Mabs(o.y-y)<1.8) && lat > (ag.wid + o.ref.wid) * 0.5 - (tightAlley(ag, o.ref) ? -.05 : .4)) continue;
           // 교차,합류하는 차: 교차로에 먼저 들어간 차가 우선(들어간 순서는 하나로 정해져 서로 기다리는 고리가 생기지 않는다).
           // 둘 다 밖이면 만나는 점에 먼저 닿는 차, 같으면 번호 작은 차. 우선이면 무시, 아니면 그 점 앞에서 선다.
@@ -2668,7 +2679,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     for (let d = 0; d <= 40; d += OB) for (const o of obAt(Mfloor((x + tx * d) / OB), Mfloor((z + tz * d) / OB)) || []) {
       if (o.kind === 3 ? -Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz > -0.5 : o.kind !== 0 || o.ref === ag || o.ref.motion[7] * tx + o.ref.motion[8] * tz > -0.5) continue;
       const dx = o.x - x, dz = o.z - z, a = dx * tx + dz * tz, l = dz * tx - dx * tz;
-      if (a > 0 && a < 45 && l < -1 && l > -6) return false;
+      if (a > (ag.edge.ly && !o.kind ? (ag.len + o.ref.len) * -.5 : 0) && a < 45 && l < -1 && l > -6) return false; // 골목에서는 바로 옆에 선 맞은편 차도 본다
     }
     return true;
   }
@@ -3215,7 +3226,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         // A late reroute shortens only the approach. Preserve the exit lane,
         // handle bounds and normal braking distance learned by following cars.
         const entry = sameEdge && e.ly && !deck ? alleyTurnEntry(_lp, m, e.L - m[0], R, dt) : R;
-        if (entry === R) laneP(ag, e, e.L - R, ag.lane, deck || ag.ru || e.ring || ag.shiftE || ag.pk === e || merging || e.fitted || e.afterFit || e.taperEnd || e.forkEnd || Mabs(lo - lt) > .1 ? lo : undefined); /* 옆으로 옮기던 중이면 지금 자리에서 시작(곡선 첫 프레임에 옆으로 건너뛰지 않게) */
+        if (entry === R) laneP(ag, e, e.L - R, ag.lane, deck || e.ly || ag.ru || e.ring || ag.shiftE || ag.pk === e || merging || e.fitted || e.afterFit || e.taperEnd || e.forkEnd || Mabs(lo - lt) > .1 ? lo : undefined); /* 옆으로 옮기던 중이면 지금 자리에서 시작(곡선 첫 프레임에 옆으로 건너뛰지 않게) */
         // A bend within R metres puts the endpoint on a different
         // tangent from the graph node. Use the sampled lane tangent.
         // The same where this road itself bends in its last R metres (sharp corners of a regional lane): the car is not yet on the
