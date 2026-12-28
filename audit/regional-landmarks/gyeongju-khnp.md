@@ -1,5 +1,11 @@
 # 경주 한국수력원자력 본사 / Korea Hydro and Nuclear Power Headquarters, Gyeongju
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](gyeongju-khnp-review.jpg)
+
+왼쪽은 교체 전(`7096fe268`), 오른쪽은 교체 후(`2499b8070`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`7096fe268`, left) and after (`2499b8070`, right) from the same position, orientation and field of view.
+
 ## 위치와 자료 / Site and references
 
 경주시 문무대왕면의 본사 정면은 긴 창과 돌출 차양이 번갈아 이어진다. 낮은 동 사이에 경사진 안뜰을 두고, 뒤편 북쪽 동에는 비스듬한 유리문을 냈다. 정원 속 금속 고리 세 개는 이 모형을 위해 새로 디자인했다.
@@ -26,6 +32,12 @@ Tilting up from the main doors put the camera too close to the light strips. The
 정문으로 걷는 화면에서 큰 이름판 아래쪽이 차양에 가렸다. 사진처럼 차양 위의 유리면을 드러내고 건물 상단과 정원 표지석에 이름을 남겼다. 동쪽 낮은 동의 금속판은 사선 유리창과 작은 개구부의 가장자리에서 끊어 이음새가 창을 가로지르지 않게 했다.
 
 On approach, the canopy hid the bottom of a large sign. The glazing above the canopy is now exposed as in the reference view. The name remains on the top of the building and on the garden marker. The metal panels on the east wing stop at the sloping glass and the edges of each small window.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](gyeongju-khnp.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 
