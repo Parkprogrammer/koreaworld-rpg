@@ -34,7 +34,7 @@ assert.deepEqual(a, b);
 assert.notEqual(a[0].stops[0], b[0].stops[0]);
 a[0].stops[0][0] = 'changed';
 assert.notEqual(a[0].stops[0][0], b[0].stops[0][0]);
-const saved = await load('delivery', { id: sample });
+const saved = await load('delivery', { id: sample, now: () => assert.fail('resume consulted market calendar') });
 assert.equal(saved[0].id, sample);
 assert.equal(reads, 2, 'completed responses must not keep a discarded catalogue alive');
 

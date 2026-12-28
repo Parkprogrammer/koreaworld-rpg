@@ -52,10 +52,12 @@ export function createMarketLoader(read = readCatalogue) {
       throw error;
     }
     if (!catalogue || signal?.aborted) return [];
-    // An empty ID lookup clears the saved trip. A short catalogue cannot
-    // establish that a route was retired, so let restore retry instead.
-    if (id != null && catalogue.rows.length < releasedRoutes && !catalogue.byId.has(id)) {
-      throw new Error('Incomplete market catalogue');
+    // Resume by ID without building a calendar. Only a complete pack can retire a route.
+    if (id != null) {
+      const row = catalogue.byId.get(id);
+      if (row) return [asJourney(row)];
+      if (catalogue.rows.length < releasedRoutes) throw new Error('Incomplete market catalogue');
+      return [];
     }
     const now = typeof context.now === 'function' ? context.now() : context.now;
     const options = { ...context, done: context.done ?? context.saved?.passStamps };

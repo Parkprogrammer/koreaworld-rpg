@@ -1,28 +1,9 @@
-import { fromPlayer, legs } from './planner.js';
+import { fromPlayer, legs, matcher } from './planner.js';
 import { extend,supportsMore } from './catalog.js';
 
 // Keep filtering, sorting and Korean initial search on the route list only.
-const initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 function normalize(text) {
   return text.normalize('NFC').toLowerCase().replace(/[\s'’.-]+/gu,'');
-}
-
-// Compile once per input, not once per route. Only Korean initials
-// expand to fixed-width alternatives. Other input stays literal.
-function matcher(token) {
-  if (![...token].some(c => initials.includes(c))) return key => key.includes(token);
-  let pattern = '';
-  for (const c of token) {
-    const index = initials.indexOf(c);
-    if (index < 0) {
-      pattern += '^$.*+?()[]{}|\\'.includes(c) ? '\\'+c : c;
-      continue;
-    }
-    const start = 0xac00 + index * 588;
-    pattern += '['+c+String.fromCharCode(start)+'-'+String.fromCharCode(start+587)+']';
-  }
-  const expression = new RegExp(pattern,'u');
-  return key => expression.test(key);
 }
 
 function keywords(route) {
@@ -77,7 +58,7 @@ export function createPlanner(routes,{position,toXZ,now,favorites,done}) {
     // Reuse just the last text search for paging. Filters always run
     // against current stamps, bookmarks and the current market day.
     if (input !== lastQuery) {
-      tokens = input.split(/\s+/u).map(normalize).filter(Boolean).map(matcher);
+      tokens = input.split(/\s+/u).map(normalize).filter(Boolean).map(token => matcher(token));
       lastQuery = input;
       hits = null;
     }
