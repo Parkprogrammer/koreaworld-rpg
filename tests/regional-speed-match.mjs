@@ -3,7 +3,7 @@
 // Run: node tests/regional-speed-match.mjs
 import assert from 'node:assert/strict';
 import { parseLimit, parseWay, LIMITS } from '../scripts/lib/regional-speed/parse.mjs';
-import { segmentGrid, postedAt, waySamples, reach, fits, kindOf, STEP } from '../scripts/lib/regional-speed/match.mjs';
+import { segmentGrid, postedAt, roadUnder, waySamples, reach, within, kindOf, STEP } from '../scripts/lib/regional-speed/match.mjs';
 import { encodeSnapshot, decodeSnapshot } from '../scripts/lib/regional-speed/snapshot.mjs';
 import { BOXES, boxFile } from '../scripts/lib/regional-speed/boxes.mjs';
 
@@ -18,7 +18,7 @@ for (const tags of [{ highway: 'service', maxspeed: '30' }, { highway: 'footway'
   assert.equal(parseWay({ type: 'way', id: 1, geometry, tags }, xz), null, JSON.stringify(tags));
 assert.equal(parseWay({ type: 'node', id: 1, tags: { highway: 'primary', maxspeed: '50' } }, xz), null);
 assert.equal(parseWay({ type: 'way', id: 1, geometry: [{ lat: 0, lon: 0 }], tags: { highway: 'primary', maxspeed: '50' } }, xz), null, 'one point is no road');
-assert.deepEqual(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'residential'].map(kindOf), [0, 0, 1, 1, 2, 2]);
+assert.deepEqual(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'residential'].map(kindOf), [0, 3, 1, 1, 2, 2]);
 console.log('[PASS] 1. maxspeed values and ways read');
 
 // 2. the geometric rule
@@ -44,8 +44,16 @@ assert.equal(at(100, 8, 1, 0, 0, 20), 100, 'the expressway takes the motorway li
 assert.equal(at(100, 300, 1, 0, 1, 20), 80, 'a national road reads the trunk road');
 assert.equal(at(100, 300, 1, 0, 0, 20), 80, 'so does a game expressway (motor roads are tagged trunk)');
 assert.equal(at(100, 302, 1, 0, 4, 5), 0, 'a back street beside the bypass does not take 80');
-assert.ok(fits(3, 2, 60) && !fits(3, 2, 70) && !fits(4, 1, 50) && !fits(0, 2, 50) && !fits(2, 0, 100));
-let hitWay = -1; postedAt(grid, 100, 3, 1, 0, 2, 12, w => { hitWay = w; }); assert.equal(hitWay, 0, 'the matched way is reported');
+assert.equal(at(100, 302, 1, 0, 3, 7), 0, 'nor a narrow class 3 road');
+assert.equal(at(100, 304, 1, 0, 3, 12), 80, 'a wide class 3 road that lies on the trunk road is that road');
+assert.equal(at(100, 307, 1, 0, 3, 12), 0, 'but not one 7 m beside it');
+const ramp = segmentGrid([{ kmh: 40, kind: 3, pts: [0, 0, 200, 0] }]);
+assert.equal(postedAt(ramp, 100, 2, 1, 0, 1, 6), 40, 'a narrow class 1 road on a ramp is the ramp');
+assert.equal(postedAt(ramp, 100, 5, 1, 0, 1, 6), 0, 'a road 5 m beside the ramp is not');
+assert.equal(postedAt(ramp, 100, 2, 1, 0, 1, 20), 0, 'nor is a wide arterial');
+assert.deepEqual([within(3, 6, 2, 60), within(3, 6, 2, 70), within(4, 12, 1, 50), within(0, 20, 2, 50), within(2, 20, 0, 100)], [9, 0, 0, 0, 0]);
+const roads = [{ c: 2, w: 12, pts: [0, 0, 400, 0] }], under = segmentGrid(roads);
+assert.equal(roadUnder(under, roads, 100, 10, 1, 0, 2, 50), true); assert.equal(roadUnder(under, roads, 100, 10, 1, 0, 0, 100), false); assert.equal(roadUnder(under, roads, 100, 12, 1, 0, 2, 50), false);
 console.log('[PASS] 2. nearest parallel way of a fitting kind within reach');
 
 // 3. samples along a game road: no more than 50 m apart, half a spacing in from the ends, each standing for its share of the length

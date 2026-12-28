@@ -21,7 +21,7 @@ export function createCoverage(root) {
   return {
     sidoAt,
     road(x, z, c, metres, posted) { const r = rows[sidoAt(x, z)], k = c <= 2 ? 'main' : 'back'; r[k + 'M'] += metres; if (posted) r[k + 'PostedM'] += metres; },
-    osm(x, z, metres, used) { const r = rows[sidoAt(x, z)]; r.osmM += metres; r.osmUsedM += used; },
+    osm(x, z, metres, used) { const r = rows[sidoAt(x, z)]; r.osmM += metres; if (used) r.osmUsedM += metres; },
     // km and shares per province, and for the country outside Seoul
     report() {
       const row = r => ({
