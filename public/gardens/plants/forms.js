@@ -50,9 +50,9 @@ export function shrub(S, N, x, y, z, plant, look, seed) {
   const naked = look.leaf === 'bare';
   if (naked && !(look.open && plant.early)) return void stems(S, x, y, z, high, wide, 6, TWIG, seed);
   const leaf = naked ? mix(TWIG, flower, .3 + .2 * look.open) : leafOf(plant, look);
-  const body = look.open ? mix(leaf, flower, .16 * look.open) : leaf;
+  const body = look.open ? mix(leaf, flower, (naked ? .16 : .06) * look.open) : leaf;
   S.rock(x, y, z, wide, high * .62, wide, body, { seed, rough: .28, sunk: .18, sides: 6, rows: 2, smooth: true });
-  if (look.open) dots(N, x, y + high * .3, z, wide * .92, high * .62, 3 + look.open * 3, .055 + .03 * plant.high, flower, seed);
+  if (look.open) dots(N, x, y + high * .3, z, wide * .92, high * .62, 4 + look.open * 4, .038 + .02 * plant.high, flower, seed);
   if (look.fruit) dots(N, x, y + high * .3, z, wide * .92, high * .6, 7, .035, plant.fruit[0], seed);
 }
 
@@ -74,10 +74,10 @@ export function tree(S, N, x, y, z, plant, look, seed, { wrap = false } = {}) {
       stems(S, px, top - high * .08, pz, high * .28, high * .16, 5, TWIG, seed + i, .012 + .003 * high);
     } else {
       const leaf = naked ? mix(BARK, flower, .45 + .16 * look.open) : leafOf(plant, look);
-      const body = look.open && !naked ? mix(leaf, flower, (plant.ever ? .04 : .14) * look.open) : leaf;
+      const body = look.open && !naked ? mix(leaf, flower, (plant.ever ? .03 : .08) * look.open) : leaf;
       S.rock(px, top, pz, size * high * .86, size * high * .72, size * high * .86, tint(body, .94 + .12 * hash(seed, i, 66)), { seed: seed + i, rough: .3, sunk: .5, sides: 6, rows: 2, smooth: true });
     }
-    if (look.open) dots(N, px, top - high * .04, pz, size * high * .84, size * high * .72, 2 + look.open * 2, .1, flower, seed + i);
+    if (look.open) dots(N, px, top - high * .04, pz, size * high * .84, size * high * .72, 3 + look.open * 3, .08, flower, seed + i);
     if (look.fruit) dots(N, px, top - high * .04, pz, size * high * .84, size * high * .7, 7, .06, plant.fruit[0], seed + i);
   }
 }
@@ -98,11 +98,11 @@ export function herb(S, N, x, y, z, plant, look, seed) {
   }
   const high = plant.high * (look.leaf === 'new' ? .5 : .88 + .24 * hash(seed, 1, 60));
   const leaf = leafOf(plant, look);
-  const wide = plant.stiff ? .12 : .1 + plant.high * .2;
+  const wide = plant.stiff ? .15 : .17 + plant.high * .24;
   S.mark(0, 0, high * 1.3);
   N.mark(0, 0, high * 1.3);
   if (plant.stiff) blades(S, x, y, z, high * .85, wide, seed, leaf, tint(leaf, .85));
-  else S.rock(x, y, z, wide, high * .45, wide, look.open ? mix(leaf, petal(plant, seed), .14 * look.open) : leaf, { seed, rough: .35, sunk: .1, sides: 5, rows: 1, smooth: true });
+  else S.rock(x, y, z, wide, high * .5, wide, look.open ? mix(leaf, petal(plant, seed), .08 * look.open) : leaf, { seed, rough: .35, sunk: .1, sides: 5, rows: 1, smooth: true });
   if (look.open) {
     const F = plant.stiff ? S : N; // a tulip is mostly flower, the others show theirs as a tint from afar
     const flower = petal(plant, seed);

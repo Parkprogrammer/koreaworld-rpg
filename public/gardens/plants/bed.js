@@ -123,11 +123,12 @@ function* arch(h, out, [id], [look], { winter }) {
   };
   for (const v of [-2, 0, 2]) hoop(v, h.far);
   yield;
-  for (const e of [-1, 1]) for (let i = 0; i < 4; i++) {
-    const v = -2 + i * 1.33;
-    if (look.leaf !== 'bare') for (const up of [.7, 1.7]) shrub(h.far, h.near, e * 1.32, h.ground(e * 1.3, v) + up, v, { ...p, high: 1 }, look, seedOf(h, i * 2 + e + (up > 1 ? 40 : 0)));
-    h.solid(e * 1.35, v, .3, h.ground(e * 1.3, v) + 2);
+  for (let i = 0; i < 12 && look.leaf !== 'bare'; i++) { // the climbers follow the hoops
+    const a = (.06 + .88 * (i % 6) / 5) * PI;
+    const v = (i < 6 ? -1 : 1) * (.7 + .3 * (i % 2));
+    shrub(h.far, h.near, cos(a) * 1.32, h.ground(0, v) + .95 + sin(a) * 1.35, v, { ...p, high: .75 }, look, seedOf(h, i));
   }
+  for (const e of [-1, 1]) for (const v of [-1.4, 0, 1.4]) h.solid(e * 1.35, v, .5, h.ground(e * 1.3, v) + 2);
   yield;
   let i = 0;
   for (const { u, v } of spots(1.5, h.seed)) {

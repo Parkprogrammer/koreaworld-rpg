@@ -38,6 +38,7 @@ export const THEMES = [
   () => import('./sound/theme.js'), // no draw call: what is to be heard
   () => import('../fivedays/theme.js'), // five-day markets, one more draw call near a cauldron or pan
   () => import('../gardens/theme.js'), // arboretums, garden parks and public zoos: no draw call, the zoo animals join the mesh of ./animals
+  () => import('../gardens/zoo/theme.js'), // one more draw call near a zoo: its enclosures
   () => import('../retreats/theme.js'), // recreational forests, camp sites, hot springs: one more draw call where smoke or steam rises
 ];
 

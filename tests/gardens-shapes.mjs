@@ -5,18 +5,22 @@ import { momentOf } from '../public/retreats/calendar.js';
 import { PEN, HOUSE } from '../public/gardens/places.js';
 import { PLANTS } from '../public/gardens/plants/species.js';
 import { HOUSES, THEMES } from '../public/gardens/plants/themes.js';
-import * as garden from '../public/gardens/theme.js';
+import * as beds from '../public/gardens/theme.js';
+import * as pens from '../public/gardens/zoo/theme.js';
 import { ANIMALS } from '../public/gardens/zoo/species.js';
 import { FALL, level, obstacles } from '../public/gardens/zoo/plan.js';
 import { buildSite, checkSite, outward, testEnv } from './lib/countryside.mjs';
 
 const env = await testEnv({ day: 200, hour: 11 });
-const data = await garden.load(env);
+/** Both modules as one: the enclosures have their own */
+const moduleOf = piece => (piece.role === 'pen' ? pens : beds);
+const garden = { id: 'garden', build: (site, ...a) => moduleOf(site.piece).build(site, ...a), stateOf: (piece, ...a) => moduleOf(piece).stateOf(piece, ...a) };
+const data = await beds.load(env);
 const all = data.places.all.flatMap(p => (data.places.near(p.x, p.z, 1), p.pieces));
 const at = (text, hour) => momentOf(Date.parse(text + 'T09:00+09:00'), { hour });
 
 // far parts are seen from 190 m, near ones from 40 m
-const LIMIT = { bed: [1200, 1500], glass: [1150, 300], pen: [1050, 900], board: [200, 60], booth: [200, 210] };
+const LIMIT = { bed: [1200, 1560], glass: [1150, 360], pen: [720, 1000], board: [200, 60], booth: [200, 210] };
 const seen = new Map();
 const worst = {};
 const near0 = piece => ({ ...piece, x: 40, z: 30 }); // near the origin: 32 bit numbers are too coarse for thin things 200 km away
@@ -75,4 +79,7 @@ for (const id of Object.keys(PLANTS)) assert(used.has(id), `${id} grows nowhere`
 for (const id of used) assert(PLANTS[id], id);
 assert(Math.hypot(...PEN) < 13 && Math.hypot(...HOUSE) < 8.5);
 for (const a of Object.values(ANIMALS)) for (const o of obstacles(a)) assert(Math.abs(o.u) + o.r <= PEN[0] && Math.abs(o.v) + o.r <= PEN[1] + .4);
+// all enclosures of a zoo fit into their mesh together: it holds 10,000 triangles on every setting, and what is far is chosen before what is fine
+for (const p of data.places.all) assert((p.animals?.length || 0) * worst.pen[0] < 8000, p.name);
+assert(pens.OWN && pens.R > 230, 'a fence is seen as far as its animals');
 console.log(`gardens shapes: ${seen.size} pieces and states, at most`, JSON.stringify(worst), '[OK]');

@@ -36,13 +36,13 @@ export function pool(h, { u, v, r }, ice) {
   h.far.mark();
   for (let i = 0; i < n; i++) {
     const [x, , z] = rim(i + .5, 1);
-    h.far.rock(x, h.ground(x, z), z, .55, .3 + (top - h.ground(x, z)) * .7, .42, tint(STONE, .85 + .3 * hash(h.seed, i, 97)), { seed: i + h.seed % 97, rough: .3, sunk: .3, sides: 5, rows: 1 });
+    h.near.rock(x, h.ground(x, z), z, .55, .3 + (top - h.ground(x, z)) * .7, .42, tint(STONE, .85 + .3 * hash(h.seed, i, 97)), { seed: i + h.seed % 97, rough: .3, sunk: .3, sides: 5, rows: 1 });
   }
 }
 
 export function logs(h, { u, v }) {
   const g = (a, b) => h.ground(u + a, v + b);
-  h.far.bar([u - 1.5, g(-1.5, .9) + .22, v + .9], [u + 1.3, g(1.3, 1.1) + .3, v + 1.1], .24, .2, 7, BARK, 2);
+  h.far.bar([u - 1.5, g(-1.5, .9) + .22, v + .9], [u + 1.3, g(1.3, 1.1) + .3, v + 1.1], .24, .2, 6, BARK, 2);
   h.far.bar([u - 1.3, g(-1.3, -1) + .1, v - 1], [u + .5, g(.5, 0) + 1.25, v], .16, .13, 6, tint(BARK, 1.1), 2);
   const top = max(g(-.4, -.9), g(1.4, .3), g(1.4, -.9)) + 1.1;
   h.far.box(u + .5, top, v - .3, 2, .12, 1.4, PLANK, { bottom: true });

@@ -23,12 +23,12 @@ function ground(h) {
 }
 
 /** Posts of a side from (u0, v0) to (u1, v1), then field(a, b) for the space between two of them, each a foot [u, y, v] */
-function side(h, [u0, v0], [u1, v1], step, high, thick, colour, field) {
+function side(h, [u0, v0], [u1, v1], step, high, thick, colour, field, S = h.far) {
   const n = Math.round(Math.hypot(u1 - u0, v1 - v0) / step);
   const foot = i => { const [u, v] = [u0 + (u1 - u0) * i / n, v0 + (v1 - v0) * i / n]; return [u, h.ground(u, v), v]; };
   for (let i = 0; i < n; i++) {
     const [a, b] = [foot(i), foot(i + 1)];
-    h.far.bar([a[0], a[1] - .3, a[2]], [a[0], a[1] + high, a[2]], thick, thick, 4, colour);
+    S.bar([a[0], a[1] - .3, a[2]], [a[0], a[1] + high, a[2]], thick, thick, 4, colour);
     field(a, b);
   }
   h.wall(u0, v0, u1, v1, .3, high);
@@ -40,7 +40,7 @@ const CORNERS = [[-HU, HV], [-HU, -HV], [HU, -HV], [HU, HV]]; // the front is th
 function* mesh(h) {
   for (let i = 0; i < 4; i++) {
     const [p, q] = [CORNERS[i], CORNERS[(i + 1) % 4]];
-    side(h, p, q, 2.35, 3.2, .05, STEEL, (a, b) => {
+    side(h, p, q, 3.1, 3.2, .05, STEEL, (a, b) => {
       strand(h.far, a, b, 3.2, .03, STEEL);
       strand(h.far, a, b, 1.6, .02, NET);
       for (const y of [.4, 1, 2.2, 2.8]) strand(h.near, a, b, y, .009, NET);
@@ -54,7 +54,7 @@ function* mesh(h) {
 
 function* rails(h, sides = 4) {
   for (let i = 0; i < sides; i++) {
-    side(h, CORNERS[i], CORNERS[(i + 1) % 4], 2.35, 1.65, .08, RAIL, (a, b) => {
+    side(h, CORNERS[i], CORNERS[(i + 1) % 4], 3.1, 1.65, .08, RAIL, (a, b) => {
       for (const y of [.7, 1.5]) strand(h.far, a, b, y, .05, tint(RAIL, 1.12));
       strand(h.near, a, b, 1.1, .045, tint(RAIL, 1.05));
     });
@@ -86,7 +86,7 @@ const BARRIER = { mesh, rails, ditch };
 
 function* visitors(h, ko, note) {
   const v = HV + 1.4;
-  side(h, [-HU + 1, v], [HU - 1, v], 2.9, 1, .03, STEEL, (a, b) => strand(h.far, a, b, 1, .028, STEEL));
+  side(h, [-HU + 1, v], [HU - 1, v], 2.9, 1, .03, STEEL, (a, b) => strand(h.near, a, b, 1, .028, STEEL), h.near);
   yield;
   const u = 0;
   const g = h.ground(u, v);
