@@ -55,6 +55,7 @@ export const DISTRICTS = [
   { files: ['seunghak-campus', 'seunghak-crossing'], box: [174936, 175715, 272046, 273244], tiles: [349, 351, 544, 546] }, // Seunghak campus and Hadan junction, Busan
   { files: ['myeongji-estuary'], box: [172042, 172540, 272055, 272440], tiles: [344, 345, 544, 544] }, // Myeongji estuary seafood market, Busan
   { files: ['ocean-avenue'], box: [169708, 170074, 275325, 276058], tiles: [339, 340, 550, 552] }, // Myeongji Ocean City retail avenue, Busan
+  { files: ['daehang-mullet'], box: [162835, 163927, 282938, 284382], tiles: [325, 327, 565, 568] }, // Gadeok Daehang and Saebaji harbours, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
