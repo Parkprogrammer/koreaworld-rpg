@@ -89,8 +89,8 @@ sink();
     else if (inRing(P, x, z)) { const y = plate(x, z); if (y) Y.set(k, y); else free.push([k, `${x - 1},${z}`, `${x + 1},${z}`, `${x},${z - 1}`, `${x},${z + 1}`]); } }
   for (const [k] of free) Y.set(k, 16.8); // the same start every time, so that the result does not depend on the run before
   for (let i = 0; i < 6000; i++) { let most = 0; for (const [k, a, b, c, d] of free) { const was = Y.get(k), y = was + 1.9 * ((Y.get(a) + Y.get(b) + Y.get(c) + Y.get(d)) / 4 - was); Y.set(k, y); most = Math.max(most, Math.abs(y - was)); } if (most < 1e-6) break; }
-  let n = 0; for (const [k, y] of Y) if (Math.abs(y - before.get(k)) > .011) n++; else Y.set(k, before.get(k));
-  for (const [k, o] of FINE.edge) { const [x, z] = num(k), y = inRing(P, x, z) ? Math.round(H.get(k) * 100) : EDGE.get(k) * 100; if (Math.abs(y - EDGE.get(k) * 100) > 1.1) { FINE.b.writeInt16LE(Math.round(y), o); n++; } }
+  let n = 0; for (const [k, y] of Y) if (Math.round(y * 100) !== Math.round(before.get(k) * 100)) n++; else Y.set(k, before.get(k));
+  for (const [k, o] of FINE.edge) { const [x, z] = num(k), y = Math.round((inRing(P, x, z) ? H : EDGE).get(k) * 100); if (y !== Math.round(EDGE.get(k) * 100)) { FINE.b.writeInt16LE(y, o); n++; } }
   if (n) { FT.detailBytes = FINE.write(); FT.surveyed = n; }
 }
 const count = {};

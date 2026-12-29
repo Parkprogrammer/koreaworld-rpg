@@ -6,6 +6,8 @@
 //   Outside after photographs: guide map of the park (parks.seoul.go.kr, 2026), mediahub.seoul.go.kr/archives/2013179 (house from the west, butterfly garden from the front)
 //   and /2013178. Both show their gables to the brick walk on their north side: the house one wide gable of glass, a panel of dark wood in its middle and a porch of
 //   concrete slabs leaning forward; the garden two gables on the rough beams of the old water plant, a pink frame and a butterfly on legs before it, IN on the left, OUT on the right.
+//   East of the garden: open beams of the same old plant over a water garden behind a picket fence (photograph /2013178), then toilets and a kiosk (guide map; outline of the
+//   open map; no picture found, so one low storey, walls, doors and signs are an ESTIMATE).
 //   ESTIMATE: every height (measured in the pictures against the width of the map outline), the long sides and the backs, hedge and benches, the beds in the garden and the
 //   straw over them from November to April. The level ground is scripts/fit-seoul-forest.mjs.
 import { UNWORN, hash, tint, mix } from './kit.js';
@@ -25,8 +27,10 @@ export const world = (s, u, v) => [s.x + cos(YAW) * u + sin(YAW) * v, s.z - sin(
 export const butterflies = month => month >= 5 && month <= 10;
 /** the four beds: middle x, z and half sizes; the paths between them form a cross with a round place in the middle */
 export const BEDS = [[-6.7, -6.7], [6.7, -6.7], [-6.7, 6.7], [6.7, 6.7]].map(([x, z]) => [x, z, 4.6, 4.6]);
+/** toilets and kiosk: middle, and the boxes of the outline in its own metres, [u0, u1, v0, v1]: a back and three arms to the north */
+export const REST = { x: 5468.6, z: 2791.8, L: [[1.1, 5.6, -13.3, 13.3], [-5.4, 1.1, 8.8, 13.3], [-5.4, 1.1, -1.9, 2.6], [-5.4, 1.1, -13.3, -8]] };
 const month = () => new Date(Date.now() + 324e5).getUTCMonth() + 1;
-const SITES = [{ k: 'house', x: HOUSE.x, z: HOUSE.z, r: 27 }, { k: 'garden', x: GARDEN.x, z: GARDEN.z, r: 18 }, { k: 'walk', x: 5426.8, z: 2757.2, r: 32 }];
+const SITES = [{ k: 'house', x: HOUSE.x, z: HOUSE.z, r: 27 }, { k: 'garden', x: GARDEN.x, z: GARDEN.z, r: 18 }, { k: 'walk', x: 5426.8, z: 2757.2, r: 32 }, { k: 'frame', x: 5447.6, z: 2790.3, r: 16 }, { k: 'rest', x: REST.x, z: REST.z, r: 16 }];
 export const sites = (d, x, z, R) => SITES.filter(s => (x - s.x) ** 2 + (z - s.z) ** 2 < (R + s.r) ** 2);
 
 const CON = [.66, .64, .59], BASE = [.55, .53, .50], STEEL = [.36, .39, .38], FRAME = [.60, .60, .59], CLAD = [.40, .27, .20], PINK = [.80, .58, .66], BRICK = [.66, .50, .42], GRANITE = [.66, .65, .62], WHITE = [.86, .87, .85], WOOD = [.55, .43, .31], LEAF = [.27, .40, .20], STRAW = [.70, .60, .38], SOIL = [.36, .29, .22];
@@ -95,12 +99,29 @@ const make = {
     for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) floor(U0 + (U1 - U0) * i / m, U0 + (U1 - U0) * (i + 1) / m, V0 + (V1 - V0) * j / n, V0 + (V1 - V0) * (j + 1) / n, .2, tint(BRICK, .95 + hash(i, j, 5) * .09)); yield;
     for (const v of [0, -27.5]) for (let i = 0; i < 6; i++) { const a = U0 + i * 2.05, b = a + 2; floor(a, b, v - .85, v + .85, .25, tint(GRANITE, .96 + hash(i, v, 2) * .08)); for (const e of [-1, 1]) floor(a, b + .05, v + e * 1.1 - .25, v + e * 1.1 + .25, .25, tint(BRICK, .82)); } far.mark();
   },
+  * frame(s, env, { far, near, solid }) { // four bays of old beams on posts, creepers on them, a pond under them
+    const G = (u, v) => env.H(...world(s, u, v)), y = max(G(-9, 0), G(9, 0), G(-9, 3), G(9, 3)), B = SHELL.beam, h = 1, V = [-4.6, .6], old = i => tint(CON, .72 + .3 * hash(i, 4, 11)); for (const S of [far, near]) S.at(s.x, y, s.z, YAW);
+    let q = 0; for (const u of [-12.6, -4.2, 4.2, 12.6]) { for (const v of V) { const f = G(u, v) - y; far.box(u, f - .4, v, .55, B - f + .4, .55, old(q++)); solid(...world(s, u, v), .3, y + B); } far.box(u, B, .4, .45, h, 10, old(q++), { bottom: true }); } yield;
+    for (const v of V) for (let i = 0; i < 6; i++) far.box(-12.6 + (i + .5) * 4.2, B + .1, v, 4.2, h - .1, .42, old(q++), { bottom: true });
+    const VINE = env.bare ? [.45, .33, .22] : LEAF; for (let i = 0; i < 60; i++) { const v = V[i & 1] + (i & 2 ? .24 : -.24), u = -12.4 + hash(i, 1, 3) * 24.8, l = .3 + hash(i, 2, 3) ** 2 * 1.5, w = .15 + hash(i, 3, 3) * .3; (i % 3 ? near : far).blade(u, B + h, v, -l, w * 2, 0, (i & 2 ? .06 : -.06), tint(VINE, .7 + hash(i, 5, 3) * .6)); } yield;
+    const a = 9, b = 3, m = .1; far.box(0, -1.6, m, 2 * a + .5, 1.72, 2 * b + .5, CON); quad(far, [-a, .13, m - b], [a, .13, m - b], [a, .13, m + b], [-a, .13, m + b], [0, 1, 0], env.bare ? [.46, .50, .50] : [.17, .24, .22]); // thin ice in the cold months
+    for (let i = 0; i < 26; i++) { const u = (hash(i, 1, 8) * 2 - 1) * (a - .4), v = m + (hash(i, 2, 8) * 2 - 1) * (b - .3); for (let k = 0; k < 3; k++) near.blade(u + k * .1, .13, v, .6 + hash(i, k, 8) * .6, .06, i + k * 2, .15, env.bare ? STRAW : LEAF); }
+    const F = [.33, .22, .17], post = (u, v) => { near.box(u, .1, v, .09, .95, .02, F); }; for (const e of [-1, 1]) { for (const k of [.35, .8]) { far.box(0, k, m + e * (b + .15), 2 * a + .4, .07, .04, F); far.box(e * (a + .15), k, m, .04, .07, 2 * b + .3, F); } for (let u = -a; u <= a; u += .36) post(u, m + e * (b + .18)); for (let v = -b; v <= b; v += .36) near.box(e * (a + .18), .1, m + v, .02, .95, .09, F); for (let u = -a + .8; u < a; u += 1.5) solid(...world(s, u, m + e * (b - .6)), .8, y + 1); }
+    for (let u = -a + 1; u < a; u += 2) solid(...world(s, u, m), 1.2, y + 1);
+  },
+  * rest(s, env, out) { // toilets and kiosk, one low storey
+    const { far, near, solid } = out, y = max(...REST.L.map(([a, b, c, d]) => env.H(...world(s, a, (c + d) / 2)))) + .12, H = 3.4, WALL = [.52, .47, .42], DARK = [.28, .27, .26]; for (const S of [far, near]) S.at(s.x, y, s.z, YAW);
+    for (const [a, b, c, d] of REST.L) { const u = (a + b) / 2, v = (c + d) / 2; far.box(u, -2.4, v, b - a, H + 2.4, d - c, WALL); far.box(u, H, v, b - a + .5, .34, d - c + .5, DARK, { bottom: true, top: [.50, .50, .49] }); for (let p = a + .8; p < b; p += 1.4) for (let q = c + .8; q < d; q += 1.4) solid(...world(s, min(p, b - .8), min(q, d - .8)), .8, y + H); } yield;
+    const w = onWall('u', 1.1, -1), f = onWall('u', -5.4, -1), n = [-cos(YAW), sin(YAW)], text = (t, d, v, k, hw, size, c) => { const [x, z] = world(s, d, v); out.text(t, x, z, ...n, hw, y + k, size, c); };
+    for (const [c, d] of [[2.6, 8.8], [-8, -1.9]]) { const m = (c + d) / 2; far.mark(0, .35); for (const e of [-1, 1]) rect(far, w, m + e * 1.5 - .6, m + e * 1.5 + .6, .05, 2.4, .04, [.55, .60, .58]); far.mark(); for (const e of [-1, 1]) for (const k of [-.63, .63]) rect(near, w, m + e * 1.5 + k - .05, m + e * 1.5 + k + .05, .05, 2.5, .06, DARK); rect(far, w, c, d, -2, .05, .5, BASE); quad(far, [1.1, .05, c], [1.1, .05, d], [-5.4, .05, d], [-5.4, .05, c], [0, 1, 0], BASE); quad(far, [-5.4, -2, c], [-5.4, -2, d], [-5.4, .05, d], [-5.4, .05, c], [-1, 0, 0], tint(BASE, .8)); for (let i = 1; i < 6; i++) far.box(-5.4 - i * .32 + .1, -i * .2 - .5, m, .5, .53, 2.6, tint(BASE, 1.1 - i * .03)); }
+    far.mark(0, .45); rect(far, f, 9.4, 12.7, 1, 2.6, .03, [.60, .64, .60]); far.mark(); far.box(-5.75, .85, 11.05, .6, .1, 3.5, WOOD); text('매점', -5.46, 11.05, 2.75, .7, .42, WHITE); text('화장실', 1.03, 5.7, 2.65, .8, .4, WHITE); text('화장실', 1.03, -4.95, 2.65, .8, .4, WHITE);
+  },
   * garden(s, env, out) { // two glass gables on the old beams, four beds inside
     const { far, near } = out, h = GARDEN.h, on = butterflies(month()), G = (u, v) => env.H(...world(s, u, v)), y = G(0, 0); for (const S of [far, near]) S.at(s.x, y, s.z, YAW); const g = (u, v) => G(u, v) - y, { beam: B, sill: Q, low: E, high: T } = SHELL;
     const floor = (S, u0, v0, u1, v1, d, c) => quad(S, [u0, g(u0, v0) + d, v0], [u1, g(u1, v0) + d, v0], [u1, g(u1, v1) + d, v1], [u0, g(u0, v1) + d, v1], [0, 1, 0], c);
     for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const a = -h + i * h / 3, b = -h + j * h / 3; floor(far, a, b, a + h / 3, b + h / 3, .12, tint([.60, .55, .46], .95 + hash(i, j, 4) * .09)); } yield;
     let base = -9; for (const v of [-h, 0, h]) base = max(base, g(-h, v)); const roof = v => base + E + (T - E) * (1 - abs(abs(v) - h / 2) / (h / 2)), flat = k => () => base + k, up = a => a.map(k => base + k);
-    const old = (S, w, a, b, h0, h1, d, q) => { const n = Math.ceil((b - a) / 1.9); for (let i = 0; i < n; i++) { const t0 = a + (b - a) * i / n, t1 = a + (b - a) * (i + 1) / n; rect(S, w, t0, t1, base + h0, base + h1, d, tint(CON, .82 + .3 * hash(i, q, 7))); const t = t0 + (t1 - t0) * hash(i, q, 9), l = .3 + .5 * hash(i, q, 4), k = base + h0 + (h1 - h0) * (.2 + .5 * hash(q, i, 8)); poly(near, w, [[t - l, k], [t + l * .7, k + .1], [t + l * .4, k + .45], [t - l * .5, k + .55]], d + .01, tint(CON, .66 + .2 * hash(i, 3, q))); } };
+    const old = (S, w, a, b, h0, h1, d, q) => { quad(S, w.p(a, base + h0, d), w.p(b, base + h0, d), w.p(b, base + h0, -.2), w.p(a, base + h0, -.2), [0, -1, 0], tint(CON, .7)); const n = Math.ceil((b - a) / 1.9); for (let i = 0; i < n; i++) { const t0 = a + (b - a) * i / n, t1 = a + (b - a) * (i + 1) / n; rect(S, w, t0, t1, base + h0, base + h1, d, tint(CON, .82 + .3 * hash(i, q, 7))); const t = t0 + (t1 - t0) * hash(i, q, 9), l = .3 + .5 * hash(i, q, 4), k = base + h0 + (h1 - h0) * (.2 + .5 * hash(q, i, 8)); poly(near, w, [[t - l, k], [t + l * .7, k + .1], [t + l * .4, k + .45], [t - l * .5, k + .55]], d + .01, tint(CON, .66 + .2 * hash(i, 3, q))); } };
     for (const e of [-1, 1]) { // front and back
       const w = onWall('u', e * h, e), front = e < 0, R = up([Q, 7.5, T]), L = up([0, 3.2, B]); old(far, w, -h, h, B, Q, .12, e + 3); far.mark(0, UNWORN);
       yield* glass(far, w, -h, h, 16, R, roof, (k, i) => tint(MILK, .92 + .14 * hash(i, k, e + 5))); yield* glass(far, w, -h, h, 14, L, flat(B), (k, i) => front && on && !k && i === 2 ? null : tint(mix(k ? WARMPANE : MILK, [.60, .57, .46], .4), .84 + .2 * hash(i, k, e + 9)), -.1); far.mark();
