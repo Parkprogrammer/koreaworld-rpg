@@ -1,3 +1,4 @@
+import { holidayServices } from '../tools/regional-transit/holiday-services.mjs';
 // Check every shipped copy, including routes split across several tiles.
 // This reads the city archives directly, without baking road positions.
 import assert from 'node:assert/strict';
@@ -65,7 +66,11 @@ test('all regional departures match source weekdays, Saturdays and Sundays', () 
     const dir = 'data/bus/routes/' + region + '/', out = 'public/bus/' + region + '/';
     const originals = new Map();
     for (const file of readdirSync(dir).filter(f => f.endsWith('.json'))) {
-      for (const r of read(dir + file).routes) originals.set(file.slice(0, -5) + ':' + r.id, r);
+      const dataset = read(dir + file), slug = file.slice(0, -5);
+      const holidays = holidayServices(region, slug, dataset);
+      for (const r of dataset.routes) {
+        originals.set(slug + ':' + r.id, { ...r, sun: r.sun ?? holidays.get(r.id) });
+      }
     }
     for (const key of read(out + 'index.json')) {
       for (const row of read(out + 't_' + key + '.json').r) {
