@@ -37,6 +37,11 @@ for (const path of ['data/sea/fishing-shores.json', 'public/countryside/compact.
 }
 assert.ok(plan(['public/coast/sihwa.js'], ['coast-live.mjs'], () => '').selected.has('coast-live.mjs'));
 
+// The page URLs live in generated catalogs. A data-only change has no direct importer.
+for (const path of ['public/data/township-buses/busan-0123456789ab.json', 'public/data/regional-sports/gw.json', 'public/data/daily-markets/gw.json']) {
+  assert.ok(plan([path], undefined, () => '').selected.has('data-contracts.mjs'), path);
+}
+
 for (const path of ['public/journey/metro-data.js', 'public/props-ext/regional-metro.json']) {
   const name = 'metro-exit-doors.mjs';
   // Keep the real suite, including the scene cost check for props-ext. Hide direct imports only.
