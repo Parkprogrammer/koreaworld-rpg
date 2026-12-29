@@ -44,7 +44,9 @@ async function check(en) {
   const label = k=>en?labels[k]:k;
   const body = page.locator('#q-body');
   const section = body.locator('#q-city-section');
-  const button = text=>body.getByRole('button',{name:label(text),exact:true}).first();
+  // The translation key includes the glyph. The production card renders
+  // that glyph as a decorative line icon outside the accessible name.
+  const button = text=>body.getByRole('button',{name:label(text).replace(/^(?:🧭|🛑) /u,''),exact:true}).first();
   const rail = page.locator('#rail-transfer-directory');
   const counts = ()=>page.evaluate(()=>({...window.calls}));
   const mount = ()=>page.evaluate(()=>window.mount());
