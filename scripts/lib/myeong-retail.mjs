@@ -86,7 +86,12 @@ export function retailMesh(id,x0,z0,windows={}){
   function face(points,material){
     emit(Array.isArray(material)?glass:stone,points,material);
   }
-  function emit(b,points,material){
+  function smoothFace(points,material,normals){
+    assert.ok(Array.isArray(material)&&normals.length===points.length&&normals.every(n=>
+      n.length===3&&Math.abs(Math.hypot(...n)-1)<1e-5),'unit vertex normals');
+    emit(glass,points,material,normals);
+  }
+  function emit(b,points,material,normals){
     const textured=b===glass;
     const [a,p,q]=points.map(v=>new Vector3(...v));
     const normal=p.sub(a).cross(q.sub(a)).normalize();
@@ -96,10 +101,11 @@ export function retailMesh(id,x0,z0,windows={}){
     const ids=points.map(([x,y,z],i)=>{
       const xyz=[x-x0,y,z-z0].map(v=>Math.round(v*scale));
       const uv=textured?material[i]:null;
-      // Organic forms can reuse a continuous vertex normal and tint. Flat
-      // frames and all textured panels keep their original vertex layout.
+      // Organic forms may have smooth vertex normals. Textures still
+      // use their existing day and night UVs in the same material.
       const sample=typeof material==='function'?material(x,y,z,normal):null;
-      const color=sample?.color??material,dir=sample?encode(sample.normal):flat;
+      const color=sample?.color??material;
+      const dir=normals?normals[i].map(v=>Math.round(127*v)):sample?encode(sample.normal):flat;
       const key=xyz.join()+'|'+dir.join()+'|'+(uv?uv.join():color);
       if(b.vertices.has(key))return b.vertices.get(key);
       const index=b.pos.length/3;
@@ -192,5 +198,5 @@ export function retailMesh(id,x0,z0,windows={}){
     }
     return watermarkGlbBuffer(await io.writeBinary(doc),'models/heroes/'+id+'.glb');
   }
-  return {face,pane,strip,roof,block,detail,finish};
+  return {face,smoothFace,pane,strip,roof,block,detail,finish};
 }
