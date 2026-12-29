@@ -12,7 +12,8 @@ import * as huinnyeoul from '../huinnyeoul/areas.mjs';
 import * as songjeong from '../songjeong/areas.mjs';
 import * as gijang from '../gijang/areas.mjs';
 import * as dalmaji from '../dalmaji/areas.mjs';
-export const PLACES = { seomyeon, dongseongno, biff, gunam, gwangan, choryang, jangjeon, myeongnyun, gamcheon, huinnyeoul, songjeong, gijang, dalmaji };
+import * as oncheon from '../oncheon/areas.mjs';
+export const PLACES = { seomyeon, dongseongno, biff, gunam, gwangan, choryang, jangjeon, myeongnyun, gamcheon, huinnyeoul, songjeong, gijang, dalmaji, oncheon };
 /** The place a point belongs to and its area there, or null */
 export function placeOf(x, z) {
   for (const [name, p] of Object.entries(PLACES)) { const area = p.areaOf(x, z); if (area) return { name, area }; }
