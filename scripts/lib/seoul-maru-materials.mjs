@@ -67,7 +67,9 @@ export function maruAtlas() {
   const samples=new Map();
   const paint=c=>{
     if(typeof c!=='string')return c;
-    if(!samples.has(c))samples.set(c,uv(c));
+    // A constant swatch needs one sample, even at sharp corners. Keep full
+    // coordinates on every patterned tile, including the day/night windows.
+    if(!samples.has(c))samples.set(c,Object.hasOwn(plain,c)?uv(c,.5,.5,.5,.5):uv(c));
     return samples.get(c);
   };
   return {paint,png:sheet.png};

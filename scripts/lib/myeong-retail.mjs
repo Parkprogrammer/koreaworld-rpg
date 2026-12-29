@@ -158,7 +158,7 @@ export function retailMesh(id,x0,z0,windows={}){
     }
     face([[x0,Y,z0],[x0,Y,z1],[x1,Y,z1],[x1,Y,z0]],top);
   }
-  async function finish(image){
+  async function finish(image,prepare){
     const texture=doc.createTexture(id+' interior').setMimeType('image/png').setImage(image);
     glass.mat.setBaseColorTexture(texture).setEmissiveTexture(texture).setEmissiveFactor([1,1,1]);
     glass.mat.getEmissiveTextureInfo().setTexCoord(1);
@@ -196,6 +196,9 @@ export function retailMesh(id,x0,z0,windows={}){
       await MeshoptEncoder.ready;
       io.registerExtensions([EXTMeshoptCompression]).registerDependencies({'meshopt.encoder':MeshoptEncoder});
     }
+    // Finish any site-specific packing before serialising and watermarking
+    // so that geometry is quantised and signed only once.
+    if(prepare)await prepare(doc,io);
     return watermarkGlbBuffer(await io.writeBinary(doc),'models/heroes/'+id+'.glb');
   }
   return {face,smoothFace,pane,strip,roof,block,detail,finish};

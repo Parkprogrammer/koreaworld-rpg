@@ -62245,23 +62245,23 @@
     {
       "path": "models/heroes/seoul-maru.glb",
       "watermarkId": "models/heroes/seoul-maru.glb",
-      "sha256": "c70b80df8d89cb92cd8331e4b87de9395b8b665124f58556d6c6bb56fe2c323a",
-      "bytes": 203332,
+      "sha256": "615a1f08fff3952601271284184a52385ebdb6f8227ecc98d501f86afdefbdfe",
+      "bytes": 238560,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 924,
-      "matchedBits": 770,
-      "matchRate": 0.833333,
-      "zScore": 20.2649,
+      "geomBits": 935,
+      "matchedBits": 817,
+      "matchRate": 0.873797,
+      "zScore": 22.8597,
       "tris": 7683,
       "quantTransforms": [
         {
           "s": [
-            0.0025,
-            0.0025,
-            0.0025
+            0.0008,
+            0.0008,
+            0.0008
           ],
           "t": [
             0,

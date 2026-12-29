@@ -15,6 +15,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ShapeUtils, Vector2, Vector3 } from 'three';
+import { VertexLayout } from '@gltf-transform/core';
+import { KHRTextureTransform, EXTTextureWebP } from '@gltf-transform/extensions';
+import { weldPrimitive } from '@gltf-transform/functions';
+import sharp from 'sharp';
 import { decodeChunk } from '../src/chunk-format.js';
 import { heightAt } from './bake-props.mjs';
 import { retailMesh } from './lib/myeong-retail.mjs';
@@ -70,7 +74,12 @@ export function maruSite() {
 
 function draw(site) {
   const {x,z,dem}=site;
-  const mesh=retailMesh(id,x,z,{single:true,panelOpacity:.21,panelRoughness:.22,panelMetallic:.09,roughness:.75,metallic:.025,receiveShadow:true});
+  // Submillimetre spacing keeps the small rail facets true after quantisation.
+  const mesh=retailMesh(id,x,z,{
+    unitsPerMetre:1250,meshopt:false,single:true,
+    panelOpacity:.21,panelRoughness:.22,panelMetallic:.09,
+    roughness:.75,metallic:.025,receiveShadow:true,
+  });
   const {paint,png}=maruAtlas(), coll=[],plat=[],viewColl=[],viewWalls=[];
   const local=([a,b])=>[fixed(a-x),fixed(b-z)];
   const face=(vertices,c)=>{
@@ -440,10 +449,36 @@ function approach(B,site) {
   for(const z of [a+.105,b-.105])hand([start+run*.42,high+riser,z],[end-run*.58,deck,z],4);
 }
 
+// Every opaque face is planar. Let glTF derive its flat normal from the
+// final triangles, so adjoining faces can share positions at hard edges.
+// Keep the clear railings' authored normals and vertex colours.
+async function compactMaru(doc,io) {
+  io.registerExtensions([KHRTextureTransform,EXTTextureWebP])
+    .setVertexLayout(VertexLayout.SEPARATE);
+  const [opaque]=doc.getRoot().listMeshes()[0].listPrimitives();
+  const mat=opaque.getMaterial(), day=opaque.getAttribute('TEXCOORD_0').getArray();
+  const night=opaque.getAttribute('TEXCOORD_1');
+  // The paired tiles differ by precisely this offset after UNORM16 rounding.
+  assert.ok(night.getArray().every((v,i)=>v-day[i]===(i%2?0:32767)));
+  const tx=doc.createExtension(KHRTextureTransform).setRequired(true);
+  mat.getEmissiveTextureInfo().setTexCoord(0)
+    .setExtension('KHR_texture_transform',tx.createTransform().setOffset([32767/65535,0]));
+  night.dispose();
+  const normal=opaque.getAttribute('NORMAL'), vectors=normal.getArray(), idx=opaque.getIndices().getArray();
+  assert.ok(idx.every((v,i)=>[0,1,2].every(k=>vectors[v*3+k]===vectors[idx[i-i%3]*3+k])),
+    'keep authored normals on smooth faces');
+  normal.dispose();
+  weldPrimitive(opaque);
+
+  const atlas=mat.getBaseColorTexture();
+  doc.createExtension(EXTTextureWebP).setRequired(true);
+  atlas.setImage(await sharp(atlas.getImage()).webp({lossless:true}).toBuffer()).setMimeType('image/webp');
+}
+
 export async function buildMaru(site) {
   const B=draw(site);
   hall(B,site); terrace(B,site); approach(B,site);
-  const asset=await B.finish(await B.png({palette:false}));
+  const asset=await B.finish(await B.png({palette:false}),compactMaru);
   const def={id,name,r:34,h:fixed(deck+3.41-site.dem),near:440,pre:105,ev:260,emissiveNight:.72,
     keepShopFronts:true,walkableRoof:true,walkSlope:true,coll:B.coll,plat:B.plat,viewColl:B.viewColl,viewWalls:B.viewWalls};
   return {asset,def};
