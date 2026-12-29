@@ -26,25 +26,39 @@ export function findPorts(page, text, { pos, romanize }) {
     const initial = initialPrefix(word);
     return { initial, raw: compact(word), english: /[a-z]/i.test(word) };
   });
+  // District labels repeat across ports. Cache keys only for this query.
+  const districts = terms.some(t => !t.initial && !t.english) ? [] : null;
+  const latin = terms.some(t => t.english) ? [] : null;
   const matches = [];
-  for (const row of page.rows) {
+  rows: for (const row of page.rows) {
     validate(row, page.areas);
     const [name, x, z, area] = row;
-    if (terms.length) {
-      const district = page.areas[area];
-      if (!terms.every(({ initial, raw, english }) => {
-        if (initial) return initialKey(name).startsWith(initial);
-        if (!raw) return false;
-        if (english) return romanize && (compact(romanize(name)).startsWith(raw) ||
-          compact(romanize(district)).includes(raw));
-        return compact(name).startsWith(raw) || compact(district).includes(raw) ||
-          (name.includes(' ') && name.split(' ').some(part => compact(part).startsWith(raw)));
-      })) continue;
-    }
     const distance = (x - pos.x) ** 2 + (z - pos.z) ** 2;
+    // Equal distances retain input order. Still validate every record.
+    if (matches.length === limit && distance >= matches[limit - 1].distance) continue;
+    let key, initials, en;
+    for (const { initial, raw, english } of terms) {
+      if (initial) {
+        initials ??= initialKey(name);
+        if (!initials.startsWith(initial)) continue rows;
+      } else if (!raw) {
+        continue rows;
+      } else if (english) {
+        if (!romanize) continue rows;
+        latin[area] ??= compact(romanize(page.areas[area]));
+        if (latin[area].includes(raw)) continue;
+        en ??= compact(romanize(name));
+        if (!en.startsWith(raw)) continue rows;
+      } else {
+        districts[area] ??= compact(page.areas[area]);
+        if (districts[area].includes(raw)) continue;
+        key ??= compact(name);
+        if (!key.startsWith(raw) &&
+            !(name.includes(' ') && name.split(' ').some(part => compact(part).startsWith(raw)))) continue rows;
+      }
+    }
     let i = matches.length;
     while (i && matches[i - 1].distance > distance) i--;
-    if (i >= limit) continue;
     if (matches.length === limit) matches.pop();
     matches.splice(i, 0, { distance, row });
   }
