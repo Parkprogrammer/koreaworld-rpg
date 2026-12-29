@@ -10,6 +10,29 @@ The catalog does not describe live occupancy, opening hours or eligibility to bo
 Select a result to mark the registered location or visit it in the game.
 The existing transit directory separately lists routes that meet its stop and service requirements.
 
+## 도서관에서 연계 버스 찾기 / Connecting buses
+
+장서와 열람석 화면에서 연계 버스가 있는 도서관을 선택하면 기존 검색어, 시군구,
+열람석과 장서 조건을 유지하면서 연계 노선이 있는 도서관만 남는다.
+도서관 카드에서 공공도서관 가는 버스를 누르면 해당 분관으로 가는 노선과
+복귀 노선을 확인할 수 있다. 노선 창을 닫으면 같은 검색 결과로 돌아온다.
+
+The optional filter joins both datasets by the original library name, district
+and exact game coordinates. Sejong uses one label for province and district.
+It does not assign a route from a nearby branch. A missing link means that
+the two snapshots could not establish service. It says nothing about actual
+transit availability. The regional bus files retain their original TAGO and
+OpenStreetMap attribution. Walking distances are straight lines.
+
+After refreshing either catalog, run the following from the repository root.
+
+```sh
+node scripts/journey/reading-buses.mjs
+node scripts/journey/reading-buses.mjs --check
+node --test tests/reading-buses.mjs
+node scripts/journey/reading-bus-smoke.mjs
+```
+
 ## Source and validation
 
 [전국도서관표준데이터](https://www.data.go.kr/data/15013109/standard.do) supplies the registered
