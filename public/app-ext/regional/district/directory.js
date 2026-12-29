@@ -81,6 +81,13 @@ export async function batch(index, table, total, pager, options, io) {
   return result;
 }
 
+// The picker follows spatial pages only. A full catalog also holds two
+// nationwide name tables, literal matches and landing aliases. Let them
+// go before loading the first province, without pruning the shared input.
+function pickerIndex({ version, areas, districts, nearby, sources }) {
+  return { version, areas, districts, nearby, sources };
+}
+
 // A result page can point back to the district through the action itself.
 // Retain the index and at most one province only while browsing this mode.
 export async function openDirectory(action, options, io = { loadIndex, loadPage, lookup }) {
@@ -91,7 +98,7 @@ export async function openDirectory(action, options, io = { loadIndex, loadPage,
   if (!/^district:(open|\d+(?::\d+(?::[a-z]+)?)?)$/.test(action)) throw Error('Bad district action');
   const [, target, area, kind] = action.split(':');
   const cached = previous?.district;
-  const index = cached?.index ?? await io.loadIndex(signal);
+  const index = cached?.index ?? pickerIndex(await io.loadIndex(signal));
   signal.throwIfAborted();
   const provinces = index.districts;
   if (!Array.isArray(provinces) || !Array.isArray(index.areas)) throw Error('Missing district index');
