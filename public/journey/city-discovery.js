@@ -3974,7 +3974,7 @@ body.photo-mode #view-hint{display:none}`;
     const s = photo.near(x, z); if (s) return { id: 'p:' + s.id, place: s.name, kind: '📸' };
     const v = view.near(x, z);
     try { if (v && view.isTop(x, z, G?.heightAt)) return { id: 'v:' + v.id, place: v.name, kind: '🏔️' }; } catch {}
-    const sc = sceneNear(x, z); if (sc) return { id: sceneId(sc), place: sc.name, kind: '🖼️' };
+    const sc = sceneNear(x, z); if (sc) return { id: sceneId(sc), place: sc.name, city: sc.cityName, kind: '🖼️' };
     return null;
   }
   function checkPost(x, z) {
@@ -4003,7 +4003,7 @@ body.photo-mode #view-hint{display:none}`;
     const L = postLayout(c.width, c.height), cv = D.createElement('canvas'); cv.width = L.W; cv.height = L.H;
     const g = cv.getContext?.('2d'); if (!g) return null;
     const tr = s => { try { return globalThis.__i18n?.tr?.(s) ?? s; } catch { return s; } };
-    drawPostcard(g, c, c.width, c.height, { place: pl.place, city: core.cityAt(x, z)?.name || '', kind: pl.kind, now, tr });
+    drawPostcard(g, c, c.width, c.height, { place: pl.place, city: pl.city || core.cityAt(x, z)?.name || '', kind: pl.kind, now, tr });
     let url = ''; try { url = cv.toDataURL('image/jpeg', .92); } catch {}
     if (!url) { toast?.('📮 엽서를 만들지 못했어요'); return null; }
     const name = `postcard-${safeName(pl.place)}-${kstStamp(now).file}.jpg`, a = D.createElement('a');
