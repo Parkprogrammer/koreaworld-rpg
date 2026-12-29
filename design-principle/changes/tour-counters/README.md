@@ -1,7 +1,7 @@
 # 관광안내소 도로명과 부가서비스 / Visitor information centres
 
-Before `1bbe5514d59230629bf37e670b033f1f2c6c10dd`
-After `5b9448104c7253763daba696fa8c0968b3f4783f`
+Before `73911ff9cb4114d0019c85d59162831286623ec1`
+After `cd9b65cd8d5dde3f96c0b0188445820031654d5f`
 
 PC 1280 x 720 (mouse), mobile 360 x 680 (touch), Chrome.
 동일한 지역 안내 화면을 한국어와 영어로 비교했습니다. 기존 525개 핀과 처음 표시하는 다섯 항목은 유지합니다. 도로명과 부가서비스는 요청 시 불러옵니다.
@@ -14,11 +14,17 @@ The same first five cards appear on opening. Street addresses and services load 
 실제 패널 모듈과 CSS를 로컬에서 비교했습니다. 전체 3D 장면, 실기기 키보드, 실제 통신 시간과 현장 대여 가능 여부는 확인하지 않았습니다.
 Local panel fixture using the game modules and CSS. Excludes the 3D scene, physical keyboards, network latency and real-time service availability.
 
-| State | PC | Mobile |
-|---|---|---|
-| open-ko | [before](pc-before.png) / [after](pc-after.png) | [before](mobile-before.png) / [after](mobile-after.png) |
-| open-en | [before](open-en/pc-before.png) / [after](open-en/pc-after.png) | [before](open-en/mobile-before.png) / [after](open-en/mobile-after.png) |
-| road-ko | [before](road-ko/pc-before.png) / [after](road-ko/pc-after.png) | [before](road-ko/mobile-before.png) / [after](road-ko/mobile-after.png) |
-| road-en | [before](road-en/pc-before.png) / [after](road-en/pc-after.png) | [before](road-en/mobile-before.png) / [after](road-en/mobile-after.png) |
-| registration-ko | [before](registration-ko/pc-before.png) / [after](registration-ko/pc-after.png) | [before](registration-ko/mobile-before.png) / [after](registration-ko/mobile-after.png) |
-| registration-en | [before](registration-en/pc-before.png) / [after](registration-en/pc-after.png) | [before](registration-en/mobile-before.png) / [after](registration-en/mobile-after.png) |
+| View | Before | After | Diff |
+|---|---|---|---|
+| open-ko pc | [before](pc-before.png) | [after](pc-after.png) | [diff](pc-diff.png) |
+| open-ko mobile | [before](mobile-before.png) | [after](mobile-after.png) | [diff](mobile-diff.png) |
+| open-en pc | [before](open-en/pc-before.png) | [after](open-en/pc-after.png) | [diff](open-en/pc-diff.png) |
+| open-en mobile | [before](open-en/mobile-before.png) | [after](open-en/mobile-after.png) | [diff](open-en/mobile-diff.png) |
+| road-ko pc | [before](road-ko/pc-before.png) | [after](road-ko/pc-after.png) | [diff](road-ko/pc-diff.png) |
+| road-ko mobile | [before](road-ko/mobile-before.png) | [after](road-ko/mobile-after.png) | [diff](road-ko/mobile-diff.png) |
+| road-en pc | [before](road-en/pc-before.png) | [after](road-en/pc-after.png) | [diff](road-en/pc-diff.png) |
+| road-en mobile | [before](road-en/mobile-before.png) | [after](road-en/mobile-after.png) | [diff](road-en/mobile-diff.png) |
+| registration-ko pc | [before](registration-ko/pc-before.png) | [after](registration-ko/pc-after.png) | [diff](registration-ko/pc-diff.png) |
+| registration-ko mobile | [before](registration-ko/mobile-before.png) | [after](registration-ko/mobile-after.png) | [diff](registration-ko/mobile-diff.png) |
+| registration-en pc | [before](registration-en/pc-before.png) | [after](registration-en/pc-after.png) | [diff](registration-en/pc-diff.png) |
+| registration-en mobile | [before](registration-en/mobile-before.png) | [after](registration-en/mobile-after.png) | [diff](registration-en/mobile-diff.png) |
