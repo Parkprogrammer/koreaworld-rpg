@@ -1059,7 +1059,11 @@ export function create(capBuf, o = {}) {
         // The step to one side can cross the edge of the view or the kerb.
         if (!far({ x, z, y: a.y }) || o.ok && !o.ok(x, z)) continue;
         Object.assign(b, { pts: a.pts, ch: a.ch, pCh: a.pCh, vi: a.vi, d: a.d, ln: a.ln, sw: a.sw, zone: a.zone, x, z, y: null, _tv: -1, spd: a.spd, activity: a.activity, wt: 0 });
-        startWalk(a, b); so.n[k]++;
+        startWalk(a, b);
+        // Measure from the new positions. The placement itself earns no
+        // distance, but the steps before the next half-second check count.
+        walkStep(a._wt,sd*sd);
+        so.n[k]++;
         so.log.push([new Date().toISOString(), (o.hr?.() ?? 12).toFixed(2), a.npc.uuid, a.npc.displayName, b.npc.uuid, b.npc.displayName, k + '_walk', a.npc.districtShort || '', Math.round(a.x), Math.round(a.z)]);
         break;
       }

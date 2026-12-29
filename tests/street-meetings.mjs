@@ -570,6 +570,35 @@ for (const mode of ['complete','interrupted','expired','other']) {
     assert.ok(walkers.every(a=>!a._cp),'let go at the next part of the outing');
     local.dispose();
 
+    // Seongsu: the pair walks 5.50 and 5.41 m before turning. Waiting for
+    // the first poll to start measuring leaves only 4.95 m on this leg.
+    rawSave = null;
+    const outing = load();
+    outing.so.J = J;
+    for (const [i,mode] of ['together','phone','slow','jump','turn','level'].entries()) {
+      const both = neighbours(801+2*i,15,true), [a,b] = both;
+      a.pts[0] = 0; a.pts[2] = 20.771;
+      a._sj = b._sj = 0; a.yaw = Math.PI/2;
+      b.x = -25; b.wsPh = mode === 'phone';
+      outing.tick(both,.5);
+      assert.equal(a._cp,b);
+      const w = a._wt;
+      assert.ok(!w.walked,'placement does not count');
+      for (let j=1;j<=10;j++) {
+        b.wsPh = false;
+        a.x = 15+.55*j;
+        b.x = 15+(mode==='slow' ? .47 : .55)*j-.09;
+        if (mode==='jump' && j===4) b.x += 1.1;
+        if (mode==='turn' && j===10) { a.vi=b.vi=0; a.d=b.d=-1; }
+        b.y = mode==='level' && j===10 ? 3 : 0;
+        outing.tick(both,.5);
+        assert.equal(!!w.walked,mode==='together' && j===10,mode+' at step '+j);
+      }
+    }
+    outing.dispose();
+    assert.deepEqual(JSON.parse(rawSave).rows.map(([u,v,e])=>[u,v,e.map(x=>x[2])]),
+      [['census:801','census:802',['walk']]]);
+
     // Two Seongsu neighbours reappear in different crowd slots on Sunday.
     // Replay the slot seeds with the shipped chances, greetings and replies.
     function weekend(sunday,interrupt) {

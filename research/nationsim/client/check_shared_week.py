@@ -69,6 +69,15 @@ def launch(env, *, economy):
                 raise RuntimeError(f"unexpected launcher exit {child.returncode}")
 
 
+def mutual_ties(root):
+    """Count actual reciprocal relationships after clean shutdown, without logging people or positions."""
+    data = (root / "minds-cold.jsonl").read_text(encoding="utf-8")
+    assert all(f'"{field}"' not in data for field in ("stopX", "stopZ", "stopStart", "stopEnd", "seenAt"))
+    people = dict(json.loads(row) for row in data.splitlines() if row)
+    return {(a, b) for a, person in people.items() for b, value in person.get("ties", {}).items()
+            if a < b and value > 0 and people.get(b, {}).get("ties", {}).get(a, 0) > 0}
+
+
 def exercise(root):
     env = {**os.environ, **ports(), "NSIM_STATE_DIR": str(root), "NSIM_PROFILE": "rtx5080-dev",
            "NSIM_HOST": "127.0.0.1", "PYTHON_BIN": sys.executable, "NSIM_TOKEN": "",
@@ -113,6 +122,11 @@ def exercise(root):
             assert minds["minds_idle_samples"] > 0
             print("Unsubscribed samples", minds["minds_idle_samples"],
                   "candidate pairs", minds["minds_idle_candidate_pairs"], flush=True)
+            community = read(env["MINDS_PORT"], "/healthz")["encountersByLayer"]["community"]
+            print("Modelled community encounters", community, flush=True)
+    first = mutual_ties(root)
+    print("Distinct reciprocal ties after week one", len(first), flush=True)
+    retained = set(first)
     with closing(sqlite3.connect(root / "community.sqlite3")) as db:
         played, = db.execute("SELECT played FROM world").fetchone()
         assert db.execute("SELECT COUNT(*) FROM receipts").fetchone()[0] == 24
@@ -143,6 +157,8 @@ def exercise(root):
                     if time.monotonic() >= end:
                         raise RuntimeError("population clock did not reach the cutoff")
                     time.sleep(.5)
+        retained.intersection_update(mutual_ties(root))
+        print("Reciprocal ties retained", len(retained), "of", len(first), "after restart", restart, flush=True)
     with closing(sqlite3.connect(root / "community.sqlite3")) as db:
         row = db.execute("SELECT jobs FROM outlook WHERE day = 9").fetchone()
         assert row and json.loads(row[0]) == jobs and len(jobs) == 17
