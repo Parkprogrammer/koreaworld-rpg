@@ -103,7 +103,7 @@ export const EMPTY_MS = 30e3;
 
 export function createShellPool(root, scene, present, fast, horizon, now = () => performance.now()) {
   const pools = new Map(), I4 = new THREE.Matrix4();
-  let MT, IT, gl, upF = -1, upB = 0, revealed = 0, handlesShown = 0;
+  let MT, IT, gl, upF = -1, upB = 0, revealCost = 0;
   const UPB = 6 << 20;
   // Several tiles can return the same size in one draw. Keep exact fits,
   // dropping the oldest first to stay below 2 MiB even after a long flight.
@@ -147,9 +147,12 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
   // only after the GL writes, so shadows and the main pass see the same city.
   const pending = new Set(), order = [], ready = [];
   function stage(handles, tx, tz, size, ready, retiring = 0) {
-    // Flying away from a dense tile can retire many more ranges and
-    // tree patches than its replacement brings. Limit both directions.
-    const batch = { x: (tx + .5) * size, z: (tz + .5) * size, half: size / 2, ready, handles: Math.max(handles.length, retiring), left: 0 };
+    // A frame can show three small tiles or one large street. A three-part
+    // street can still share with one light tile. Count the previous street
+    // too, since its proxies and trees leave in the same draw.
+    const parts = Math.max(handles.length, retiring);
+    const cost = parts <= 2 ? 1 : parts === 3 ? 2 : 3;
+    const batch = { x: (tx + .5) * size, z: (tz + .5) * size, half: size / 2, ready, cost, left: 0 };
     for (const r of handles) if (!r.p) {
       r.ok = 0;
       if (r.q) { r.batch = batch; batch.left++; }
@@ -176,12 +179,12 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
 
   function upload(renderer, camera) {
     const f = renderer.info?.render?.frame ?? NaN;
-    if (upF !== f) { upF = f; upB = revealed = handlesShown = 0; }
+    if (upF !== f) { upF = f; upB = revealCost = 0; }
     // Many tiny tiles fit in 6 MiB after a turn. Each visibility change also
     // retires a scene node, masks the skyline and repacks visible trees.
     // Keep later tiles queued, still cancellable, in camera priority order.
-    const rushed = fast?.(), limit = rushed ? 3 : Infinity;
-    if (!pending.size || upB === UPB || revealed >= limit) return;
+    const limit = fast?.() ? 3 : Infinity;
+    if (!pending.size || upB === UPB || revealCost >= limit) return;
     const W = gl.COPY_WRITE_BUFFER, pos = camera.position;
     for (const r of pending) {
       if (r.page.buf.size !== r.page.n) continue; // three creates each page on first draw
@@ -195,10 +198,8 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     }
     order.sort((a, b) => a.priority - b.priority);
     for (const r of order) {
-      // At speed keep up to three light tiles. A detailed city tile
-      // can bring a whole frame of proxies and tree stands on its own.
       // Hold only the last upload, with the previous picture still up.
-      if (rushed && revealed && r.batch?.left === 1 && handlesShown + r.batch.handles > 8) break;
+      if (r.batch?.left === 1 && revealCost + r.batch.cost > limit) break;
       const q = r.q, g = r.page.m.geometry;
       while (q.length && upB < UPB) {
         // A page may have grown since this upload started.
@@ -226,11 +227,11 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
         if (r.pack) { onCard(r.pack); r.pack = null; }
         const b = r.batch; r.batch = null;
         if (b) {
-          if (!--b.left) { ready.push(b.ready); revealed++; handlesShown += b.handles; }
+          if (!--b.left) { ready.push(b.ready); revealCost += b.cost; }
         }
         else if (r.ok !== 0) r.ok = 1; // colour-only update can finish before a held batch
       }
-      if (upB === UPB || revealed >= limit) break;
+      if (upB === UPB || revealCost >= limit) break;
     }
     if (order.length) { gl.bindBuffer(W, null); order.length = 0; }
     if (ready.length) {

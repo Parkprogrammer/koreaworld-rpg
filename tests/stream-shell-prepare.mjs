@@ -729,6 +729,31 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   visual.evict(next);
   assert.equal(pool.pending, 0);
   assert.ok(disposed.has(next.lakeMesh.geometry) && disposed.has(tile.lakeMesh.geometry));
+  // A replacement with just one wall still retires the previous street.
+  // Leave a frame for it, even between a cheap lake and two ordinary tiles.
+  const row = (tx, n, prior) => stage(tx, [add('wall', 3, 3), ...Array.from({ length: n - 1 }, tree)], prior);
+  const busy = row(1, 4);
+  draw();
+  assert.ok(busy.group.visible);
+  fast = true;
+  const lake = tx => stage(tx, [add('terrain', 3, 3)], null, true);
+  const mixed = [lake(0), row(1, 1, busy), row(2, 3), row(3, 2), row(4, 2), row(5, 4), lake(6)];
+  for (const count of [1, 2, 4, 5, 6, 7]) {
+    draw();
+    assert.equal(pool.pending, mixed.length - count, 'spread street changes across flight frames');
+    --r.info.render.frame;
+    draw();
+    assert.equal(disposed.has(busy.group), count >= 2);
+    for (const [i, e] of mixed.entries()) {
+      const node = e.group || e.mesh;
+      assert.equal(node.visible, i < count);
+      assert.equal(masks.has(i), i < count || i === 1);
+      if (e.lakeMesh) assert.equal(e.lakeMesh.visible, i < count);
+      for (const h of node.userData.shell) if (h.p) assert.equal(h.p.hs.has(h), i < count);
+    }
+  }
+  fast = false;
+  for (const e of mixed) visual.evict(e);
   assert.equal(map.children.length + scene.children.length + masks.size, 0);
   assert.ok(draw().every(n => n === 0));
   assert.equal(bytes, 0);
