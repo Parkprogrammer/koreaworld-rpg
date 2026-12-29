@@ -27,15 +27,22 @@ function departures(route) {
   if (route.departures == null) return estimateService(route.kind);
   // Empty means the source explicitly has no runs for this service day.
   // A broken schedule must never turn into a frequent estimated route.
-  if (!Array.isArray(route.departures) || !route.departures.every(validMinute)) {
+  if (!Array.isArray(route.departures)) {
     throw new RangeError('Invalid regional service departures');
   }
   // Published schedules are usually strictly increasing. Only pay for
   // sorting and de-duplication if the source actually needs repair.
   const times = route.departures;
-  for (let i = 1; i < times.length; i++) {
-    if (times[i] <= times[i - 1]) return Uint16Array.from(new Set(times)).sort();
+  let sorted = true;
+  for (let i = 0; i < times.length; i++) {
+    if (!validMinute(times[i])) throw new RangeError('Invalid regional service departures');
+    if (i && times[i] <= times[i - 1]) sorted = false;
   }
+  if (!sorted) return Uint16Array.from(new Set(times)).sort();
+  // One or two runs are common on rural lines. A private array literal
+  // costs less than a typed view and buffer for such short timetables.
+  if (times.length === 1) return [times[0]];
+  if (times.length === 2) return [times[0], times[1]];
   return Uint16Array.from(times);
 }
 
@@ -153,14 +160,25 @@ export function latestOrigin(service, index, deadline, query) {
 }
 
 export function boardEntry(route, index, service, minute) {
-  const { elapsed, travelEstimated } = service;
-  const origin = nextOrigin(service, index, minute);
+  const { elapsed, travelEstimated, times, previous, next } = service;
+  const offset = elapsed[index];
+  const ready = minute - offset;
+  // If yesterday's last trip has already passed and tomorrow isn't
+  // available, both the next and last departures are in today's list.
+  const lastTime = times[times.length - 1];
+  let origin, last;
+  if (!next && previous === times && ready >= 0 && lastTime < DAY) {
+    origin = firstAtLeast(times, ready);
+    last = lastTime + offset;
+  } else {
+    origin = nextOrigin(service, index, minute);
+    last = latestOrigin(service, index, minute + DAY - 1, minute) + offset;
+  }
   const ended = !Number.isFinite(origin);
-  const last = latestOrigin(service, index, minute + DAY - 1, minute) + elapsed[index];
   return {
     route, index, ended, travelEstimated,
     estimated: originEstimated(service, origin) || (index > 0 && travelEstimated),
-    depart: ended ? null : origin + elapsed[index],
+    depart: ended ? null : origin + offset,
     last: last >= 0 ? last : null
   };
 }
