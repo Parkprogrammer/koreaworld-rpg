@@ -1572,6 +1572,78 @@ try {
     assert.deepEqual(cropped, [], 'regional income and station prompt at ' + width);
   }
   console.log('[PASS] English income, satisfaction, approval and platform action fit narrow phones');
+
+  // A var() inside an unsupported anchor() is parsed, then invalid at computed-value time.
+  // Emulate engines without anchor positioning on current Chromium by using an unknown function.
+  const routeCSS = readFileSync('src/ui/exploration.css', 'utf8');
+  for (const fallback of [true, false]) {
+    await page.goto('about:blank');
+    await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1">
+      <div id="explore-plan"><div id="hud" class="glass">
+        <div id="where" class="where">Banpo-dong, Seocho-gu, Seoul</div>
+        <div id="hud-me" class="sub"><div class="hm-a" data-route>
+          <span class="hm-e">🚆</span><span class="hm-t">Commuting</span>
+          <span class="hm-d">4.9km</span><span class="hm-r">↘<span class="hm-rl"> SE</span></span>
+        </div></div>
+      </div><button id="npc-life-btn" style="position:fixed;pointer-events:auto;font:700 11px system-ui">Follow</button></div>
+      <div id="hud-time"><button id="ui-clock">14:04</button><button class="nw-pill" id="nw-pill">📰<b>9</b></button></div>
+      <div id="god-wish" class="min" style="position:fixed"><button class="chip">Wishes</button><button class="duo">📷</button></div>
+      <div id="mb-top" style="pointer-events:auto">${'<button type="button" class="explore-tool"></button>'.repeat(7)}</div>
+      <div id="mb-root" data-mode="walk" class="active"><div id="mb-ctx">
+        <button id="mb-btn-view" class="mb-ext mb-cap" style="display:block;user-select:none"></button>
+      </div></div>
+      <div id="explore-use"><button id="use-action"><i></i><span>우리 집 들어가기</span></button></div>`);
+    for (const path of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'public/ui/controls.css', 'public/news/news.css']) {
+      await page.addStyleTag({ path });
+    }
+    await page.addStyleTag({ content: fallback ? routeCSS.replaceAll('anchor(', 'unsupported-anchor(') : routeCSS });
+    for (const [width, height, inset = 0] of [[873, 393, 46], [568, 320], [402, 874], [390, 844], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      const metrics = await page.evaluate(inset => {
+        const $ = s => document.querySelector(s), box = s => $(s).getBoundingClientRect();
+        const hit = s => {
+          const r = box(s);
+          return $(s).contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        };
+        const gap = (a, b) => {
+          const x = box(a), y = box(b);
+          return Math.max(x.left - y.right, y.left - x.right, x.top - y.bottom, y.top - x.bottom);
+        };
+        const land = innerWidth > innerHeight, body = document.body;
+        body.className = 'explore mb-touch ' + (land ? 'mb-land' : 'mb-port');
+        body.style.setProperty('--mb-l', inset + 'px');
+        body.style.setProperty('--mb-r', inset + 'px');
+        body.style.setProperty('--mb-b', innerWidth === 402 ? '34px' : '0px');
+        const actions = land
+          ? [hit('.chip'), hit('.duo'), hit('#mb-top button'), gap('.chip', '#hud-time') >= 4, gap('.duo', '#mb-top') >= 4]
+          : [hit('#use-action i'), hit('#mb-btn-view'), gap('#use-action', '#mb-btn-view') >= 6];
+        const trips = [];
+        for (const next of [false, true]) {
+          $('.time')?.remove();
+          if (next) $('.hm-t').insertAdjacentHTML('beforebegin', '<span class="hm-r time">08:30</span>');
+          const follow = $('#npc-life-btn');
+          follow.textContent = next ? '따라가기 중지' : 'Follow';
+          follow.setAttribute('aria-pressed', String(next));
+          body.classList.toggle('ui-z', next);
+          body.style.setProperty('--uiz', next ? '1.3' : '1');
+          body.style.setProperty('--follow-y', 'calc(var(--hud-top) + ' + box('#hud').height + 'px)');
+          const btn = box('#npc-life-btn'), km = box('.hm-d');
+          // Older Chromium returns unscaled coordinates inside a zoomed element.
+          const scale = box('#explore-plan').height / box('#hud').height;
+          trips.push([hit('#npc-life-btn'), btn.left - km.right * scale, innerWidth - inset - btn.right,
+            Math.min(btn.bottom, km.bottom * scale) - Math.max(btn.top, km.top * scale), btn.height]);
+        }
+        $('.time')?.remove();
+        return { actions, trips };
+      }, inset);
+      const detail = JSON.stringify({ width, fallback, metrics });
+      assert.ok(metrics.actions.every(Boolean), detail);
+      for (const [tap, distance, right, row, height] of metrics.trips) {
+        assert.ok(tap && distance >= 4 && right >= 0 && row > 4 && height < 55, detail);
+      }
+    }
+  }
+  console.log('[PASS] Phone route, wishes, home and view stay readable and tappable with or without anchors');
 } finally {
   await browser.close();
 }
