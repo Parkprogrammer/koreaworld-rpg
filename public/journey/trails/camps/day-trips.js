@@ -1,3 +1,4 @@
+import { checkAbort } from '../fetch.js';
 import { distance } from '../line.js';
 import { provinces, programs } from '../../rural/villages/catalog.js';
 import { position, reader } from '../../rural/villages/directory.js';
@@ -34,12 +35,12 @@ export function nearby(origin, page) {
 export async function compare(origin, signal, fetchPage) {
   const index = provinces.findIndex(([name]) => name === province(origin));
   if (index < 0) return [];
-  signal.throwIfAborted();
+  checkAbort(signal);
   const source = reader(fetchPage);
   signal.addEventListener('abort', source.cancel, { once: true });
   try {
     const page = await source.read(index);
-    signal.throwIfAborted();
+    checkAbort(signal);
     return nearby(origin, page);
   } finally {
     signal.removeEventListener('abort', source.cancel);

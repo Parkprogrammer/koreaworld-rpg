@@ -59,3 +59,21 @@ test('Leaving the trip panel cancels downloads and ignores stale JSON', async ()
     },
   })), { name: 'AbortError' });
 });
+
+test('Older WebViews can compare camps and cancel before or during a village request', async () => {
+  const origin = { region: '강원', district: '홍천군', lat: 37.7, lon: 127.9 };
+  const file = provinces.find(([name]) => name === origin.region)[2];
+  const data = JSON.parse(readFileSync(file));
+  const signal = new EventTarget();
+  signal.aborted = false;
+  const result = await compare(origin, signal, async () => ({ ok: true, json: () => data }));
+  assert.deepEqual(result, nearby(origin, data));
+
+  await assert.rejects(compare(origin, signal, async (_, request) => {
+    signal.aborted = true;
+    signal.dispatchEvent(new Event('abort'));
+    assert.ok(request.signal.aborted);
+    return { ok: true, json: () => assert.fail('Cancelled body was read') };
+  }), { name: 'AbortError' });
+  await assert.rejects(compare(origin, signal, () => assert.fail('Request after abort')), { name: 'AbortError' });
+});
