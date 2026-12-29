@@ -965,6 +965,7 @@ const owners = [
   [/^(?:public\/journey\/crops\/|public\/data\/country\/(?:towns|crop-trail)\.json|scripts\/regional-services\/(?:crop-|town-services\.mjs)|data\/places\/(?:crop-|regional-areas|regional-town-parts))/, ['crop-trail', 'crop-trail-ui']],
   [/^(?:public\/journey\/museum-|scripts\/journey\/museum-|data\/places\/museum-facilities\.json$|scripts\/regional-services\/(?:import-museum-facilities|portal_source)\.py$)/,
     ['museum-directory','museum-facilities']],
+  [/^(?:public\/journey\/(?:school-years[./-]|city-data\.js$)|scripts\/regional-services\/(?:school_album|school_source|portal_source)\.py$)/, ['school-years']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
   [/^public\/journey\/regional-pass\/(?:outings(?:-|\/)|(?:index|planner)\.js$)/, ['outing-favorites', 'outings-ui', 'district-outings', 'regional-pass-planner']],
