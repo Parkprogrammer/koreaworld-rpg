@@ -20,13 +20,13 @@ import { districts as hallDistricts } from '../public/journey/village-halls/cata
 import { validate as checkHalls } from '../public/journey/village-halls/core.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
-import { townshipHubs as villageHubs } from '../public/journey/township-villages.js';
-import { townshipHubs } from '../public/journey/township-index.js';
+import { townshipHubs,villageHubs } from '../public/journey/township-index.js';
 import { pages as storagePages } from '../public/journey/trails/storage/pages.js';
 import { readAreas as storageAreas, readSites as storageSites } from '../public/journey/trails/storage/catalog.js';
 import { areas as cycleAreas } from '../public/journey/trails/cycle-roads/areas.js';
 import { decode as decodeCycleRoads } from '../public/journey/trails/cycle-roads/catalog.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
+import { packs as trailTransitPacks, servedKeys } from '../public/journey/trail-transit/packs.js';
 import { pages as dockPages } from '../public/phone/dock-pages.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
 import { districts as schoolDistricts } from '../public/journey/school-bus-index.js';
@@ -73,6 +73,7 @@ const buildConsumers = {
   'regional-pass/transit-bus.json': ['public/journey/regional-pass/transit-extra.js'],
   'regional-pass/market-circuits.json': ['public/journey/regional-pass/market-extra.js'],
   'regional-pass/heritage-tourism.json': ['public/journey/regional-pass/heritage-extra.js'],
+  'cycle-atlas/sites.json': ['public/journey/cycle-atlas/view.js'],
   'regional-pass/heritage-trails.json': ['public/journey/regional-pass/heritage-extra.js'],
   // Survey layers outside Seoul (data/ngii/README.md). Each index is found from the module that reads the packs.
   'safety-zones/index.json': ['public/structs/safety-zones/page.js'],
@@ -373,7 +374,7 @@ const sightJson = files('public/data', /\.json$/).map(path => path.slice('public
 for (const name of sightJson) assert.ok(readFileSync(`public/${name.replace(/json$/, 'js')}`, 'utf8').includes(name), `${name} is read by its module`);
 // public/countryside reads data/country: the index of the village tiles in villages.js, the list of a theme in its own index.js
 const COUNTRY = { 'country/index.json': 'villages.js', 'country/harbours.json': 'harbour/index.js', 'country/birds.json': 'birds/index.js', 'country/towns.json': 'town/index.js', 'country/ranches.json': 'animals/index.js',
-  'country/cemeteries.json': 'cemetery/index.js', 'country/springs.json': 'springs/index.js', 'country/gardens.json': '../gardens/theme.js', 'country/works.json': 'works/index.js', 'country/substations.json': 'substation/index.js', 'country/fivedays.json': '../fivedays/theme.js', 'country/fivedays-pitches.json': '../fivedays/theme.js', 'country/retreats.json': '../retreats/theme.js', 'country/beaches.json': '../beaches/places.js' };
+  'country/cemeteries.json': 'cemetery/index.js', 'country/springs.json': 'springs/index.js', 'country/gardens.json': '../gardens/theme.js', 'country/works.json': 'works/index.js', 'country/irrigation.json': 'irrigation/index.js', 'country/ponds.json': 'ponds/index.js', 'country/houses.json': 'houses/index.js', 'country/substations.json': 'substation/index.js', 'country/fivedays.json': '../fivedays/theme.js', 'country/fivedays-pitches.json': '../fivedays/theme.js', 'country/retreats.json': '../retreats/theme.js', 'country/beaches.json': '../beaches/places.js' };
 for (const [id,url] of Object.entries(parkBuses)) {
   assert.match(id,/^[1-9]\d*$/);
   const name = 'park-buses/'+id+'.json';
@@ -401,6 +402,18 @@ for (const [region, , url] of campRegions) {
   buildConsumers[name] = ['public/journey/trails/camps/catalog.js'];
 }
 // Load only registered product pages. A five-day market calendar cannot substitute for a province.
+const trailStages = new Set(servedKeys);
+for (const [index, url] of Object.entries(trailTransitPacks)) {
+  const name = 'trail-transit/' + index + '.json';
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  const pack = json(name);
+  assert.equal(pack.version, 1);
+  for (const key of Object.keys(pack.stages)) {
+    assert.ok(trailStages.delete(key), 'duplicate or unexpected bus stage ' + key);
+  }
+  buildConsumers[name] = ['public/journey/trail-transit/packs.js'];
+}
+assert.equal(trailStages.size, 0, 'missing trail bus stages');
 for (const [province, url] of marketRegions) {
   const name = 'daily-markets/' + url.pathname.split('/').pop();
   assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
@@ -491,7 +504,7 @@ for (const [area,, guide] of connectionAreas) {
   assert.equal(json(file).area, area, file);
   for (const [folder, directory, consumer] of [
     ['township-buses', townshipHubs, 'public/journey/township-index.js'],
-    ['village-buses', villageHubs, 'public/journey/township-villages.js'],
+    ['village-buses', villageHubs, 'public/journey/township-index.js'],
   ]) {
     const hubs = directory(area);
     assert.ok(hubs.length, area);

@@ -1031,6 +1031,16 @@ Search for **Majon Beach, Hamhung**. Stand on the sand with the wing emblem in f
 
 [사진과 추정한 부분 / Photographs and estimates](NORTH_PHOTOS.md#majon-guest-house)
 
+### 신포시 바다가양식사업소 / Sinpho City Offshore Farm
+
+**신포시 바다가양식사업소**를 찾으면 풍어동 앞바다의 안쪽 방파제에 선다. 낮은 턱 너머로 흰 작업선과 붉은 뱃전이 줄지어 보인다. 배가 매인 줄을 따라가 보면 옆구리에 단 타이어와 고물에 드러난 기관이 보인다. 맑은 낮에는 두 사람이 부두 작업대에서 채롱을 살핀다. 포장된 마당을 건너 긴 방파제로 나오면 다른 쪽 끝까지 걸을 수 있다.
+
+[현장 사진과 위성영상](NORTH_PHOTOS.md#sinpho)으로 확인한 곳은 방파제의 방향과 건물 정면이다. 건물 높이와 배 간격, 마당과 창고 뒤편, 작업 시간과 자세는 추정했다. 게임에서는 배에 타거나 양식장 안에 들어갈 수 없다.
+
+Choose **Sinpho City Offshore Farm** to stand above the inner basin. Look over the low kerb for the orange gunwales and the tyres hung from the workboats. In dry weather between 8 am and 5 pm, two workers examine a lantern net. Walk towards the round glass stair, past the drying racks, then follow the longer arm out to the concrete blocks on the seaward side.
+
+The two arms follow the [photographs and satellite views](NORTH_PHOTOS.md#sinpho). Heights, boat spacing, working hours, the yard and rear walls are estimates. The boats and buildings are exterior models.
+
 ### 라선 비파 유람선 선착장 / Bipa Sightseeing Pier, Rason
 
 **비파 유람선 선착장**을 검색하면 비파도다리 북쪽에 도착한다. 흰 물범상 옆에서 초록색 판자 길로 들어서자. 오른쪽 파란 난간이 끊긴 자리로 건너가 구명조끼 옆 계단으로 올라가면 바다와 다리가 보인다. 배는 매어 둔 상태로 선실 안에는 들어갈 수 없다.
