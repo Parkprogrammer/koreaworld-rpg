@@ -383,7 +383,7 @@ for (const f of walk('public/app-ext')) {
       'access/guide.js': ['./plan.js', './nearby.js', './view.js', './current.js', './editor.js', './local-guide.js', './ferry.js', '../../../harbours/ports.js', './train-guide.js', './link-guide.js', './coach.js', './bus.js', './rail.js'],
       'access/local-guide.js': ['./local-search.js', './link-pairs.js', './view.js', './plan.js', './local-rides.js', './local-change.js'],
       'access/local-change.js': ['./local-rides.js', './local-transfer.js', './view.js', './plan.js', './local-hubs.js'],
-      'access/local-hubs.js': ['../lookup.js', './plan.js', './local-search.js', './local-transfer.js'],
+      'access/local-hubs.js': ['../lookup.js', './plan.js', './local-search.js', './local-cells.js', './local-transfer.js'],
       'access/local-transfer.js': ['./local-search.js', '../lookup.js', './local-rides.js', './local-cells.js', './plan.js'],
       'access/local-search.js': ['../lookup.js', './local-cells.js', './local-rides.js', './plan.js'],
       'access/local-rides.js': ['./local-cells.js', './plan.js'],
