@@ -39,7 +39,8 @@ import * as gupo from '../gupo/areas.mjs';
 import * as hwamyeong from '../hwamyeong/areas.mjs';
 import * as sanseong from '../sanseong/areas.mjs';
 import * as beomeosa from '../beomeosa/areas.mjs';
-export const PLACES = { seomyeon, dongseongno, biff, gunam, gwangan, choryang, jangjeon, myeongnyun, gamcheon, huinnyeoul, songjeong, gijang, dalmaji, oncheon, songdo, dadaepo, sajik, beomil, daeyeon, yeonhwa, ilgwang, chilam, imrang, yonggung, paldo, igidae, yongho, munhyeon, taejong, gudeok, seunghak, myeongji, ocean, daehang, cheonseong, sasang, gupo, hwamyeong, sanseong, beomeosa };
+import * as bufs from '../bufs/areas.mjs';
+export const PLACES = { seomyeon, dongseongno, biff, gunam, gwangan, choryang, jangjeon, myeongnyun, gamcheon, huinnyeoul, songjeong, gijang, dalmaji, oncheon, songdo, dadaepo, sajik, beomil, daeyeon, yeonhwa, ilgwang, chilam, imrang, yonggung, paldo, igidae, yongho, munhyeon, taejong, gudeok, seunghak, myeongji, ocean, daehang, cheonseong, sasang, gupo, hwamyeong, sanseong, beomeosa, bufs };
 /** The place a point belongs to and its area there, or null */
 export function placeOf(x, z) {
   for (const [name, p] of Object.entries(PLACES)) { const area = p.areaOf(x, z); if (area) return { name, area }; }

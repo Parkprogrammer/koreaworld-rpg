@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -168,6 +168,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'onggi') onggiWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'noodles') noodlesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'photobooth') photoboothWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'copier') copierWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -1065,5 +1066,33 @@ function photoboothWindow(W, l, r, sill, trim, near, open, seed) {
   for (let i = 0; i < 4; i++) {
     const h = 1.207 + i * .171;
     W.box(a + .061, end - .061, h, h + .15, .15, .16, i % 2 ? shell : tint, S.print, 'btlr');
+  }
+}
+
+// Campus copy shop. The feeder, output recess and paper drawers face the window.
+function copierWindow(W, l, r, sill, trim, near, open, seed) {
+  const span = r - l - .16;
+  if (!open || span < .5) return;
+  const x = l + .08, w = Math.min(span, .81), y = sill + .035;
+  const warm = rgb('#dedad0'), dark = rgb('#30383a'), paper = rgb('#faf5e8');
+  W.box(x, x + w, y, y + .72, .02, .15, warm, S.paint, 'b');
+  W.box(x, x + w, y + .72, y + .99, .02, .06, dark, S.paint, 'bt');
+  W.box(x, x + w * .23, y + .72, y + .99, .06, .15, warm, S.paint, 'bt');
+  W.box(x, x + w, y + .99, y + 1.13, .02, .17, warm, S.paint, 'b');
+  W.box(x + .04, x + w * .76, y + 1.13, y + 1.24, .02, .12, dark, S.paint, 'b');
+  if (!near) return;
+  for (let i = 1; i < 4; i++) {
+    const h = y + i * .18;
+    W.box(x + .02, x + w - .02, h, h + .009, .15, .155, trim, S.paint, 'btlr');
+    W.box(x + .34 * w, x + .66 * w, h - .049, h - .021, .15, .159, dark, S.paint, 'b');
+  }
+  W.box(x + w * .3, x + w - .05, y + .72, y + .755, .06, .143, paper, S.print, 'b');
+  W.box(x + w * .59, x + w - .02, y + 1, y + 1.115, .17, .19, dark, S.paint, 'b');
+  W.box(x + w * .63, x + w - .08, y + 1.02, y + 1.094, .19, .197, rgb('#69a5aa'), S.glass, 'btlr');
+  if (span - w < .36) return;
+  const u = x + w + .045;
+  for (let i = 0; i < 5 + seed % 4; i++) {
+    const h = y + .07 * i;
+    W.box(u, u + .3, h, h + .068, .02, .125, i % 2 ? paper : trim, S.print, 'b');
   }
 }
