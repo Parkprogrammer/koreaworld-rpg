@@ -11,7 +11,8 @@ import { EST, joinTiles } from '../../public/traffic-ext/bus-net.js';
 
 const root = new URL('../../public/',import.meta.url);
 const read = name => JSON.parse(readFileSync(new URL(name,root)));
-const kinds = ['village','forest','touristinfo','attraction','museum','rail'];
+export const countyKinds = new Set(['market','traditional','park']);
+const kinds = ['village','forest','touristinfo','attraction','museum','rail',...countyKinds];
 const dry = ({x,z}) => groundAt(x,z).every(c=>c!==13 && c!==255);
 const near = (p,q,r) => Math.abs(p.x-q.x)<r && Math.hypot(p.x-q.x,p.z-q.z)<r;
 const key = name => name.replace(/\s/g,'');
@@ -41,6 +42,7 @@ export function destinations(geo) {
       for (const [name,x,z,kind,district] of read('korea/regional-pages/'+page+'.json')) {
         const area = geo.names[geo.at(x,z)];
         if (type!==kind || !area || area.startsWith('서울') || area!==index.areas[district]) continue;
+        if (countyKinds.has(type) && !area.endsWith('군')) continue;
         const point = {type,area,name,x,z,id:hubs.length+candidates.length};
         const label = key(name);
         if (existing.some(p=>near(p,point,p.name===label?500:50)) ||
@@ -89,8 +91,17 @@ export function tourLinks(regions) {
   // neighbour cannot hide a destination with a usable service.
   const served = new Set(visits.map(v=>v.site)), kept = [];
   for (const p of candidates) {
-    if (served.has(p) && !kept.some(q=>near(p,q,75))) kept.push(p);
+    if (!served.has(p)) continue;
+    const county = countyKinds.has(p.type);
+    const label = key(p.name);
+    if (!kept.some(q=>near(p,q,county && key(q.name)===label ? 500 : 75))) kept.push(p);
   }
   const allowed = new Set(kept);
-  return visits.filter(v=>allowed.has(v.site));
+  // Preserve all existing hub, stop, line and destination indices. A
+  // county entry may be encountered earlier on a shared bus route.
+  const base = [], extra = [];
+  for (const v of visits) if (allowed.has(v.site)) {
+    (countyKinds.has(v.site.type) ? extra : base).push(v);
+  }
+  return base.concat(extra);
 }

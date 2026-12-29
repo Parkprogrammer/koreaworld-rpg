@@ -80,34 +80,47 @@ export function seaward(x, z, sea, want = RANGE, roll = () => .5) {
   return search(x, z, sea, want, offsets, 32) || search(x, z, sea, want, offsets, 128);
 }
 
+function straight(x, z, sea, offsets, a, dx, dz, far) {
+  const step = min(1, (far - 60) / RANGE), buoys = [];
+  let prev = { x, z };
+  for (let i = 0; i < RULE.buoys; i++) {
+    const r = (RULE.first + RULE.gap * i) * step;
+    for (const s of [offsets[i] * step, 0, -offsets[i] * step]) {
+      const q = { x: x + dx * r + dz * s, z: z + dz * r - dx * s, up: false };
+      if (!clearWater(q, sea) || !passage(prev, q, sea)) continue;
+      buoys.push(q);
+      prev = q;
+      break;
+    }
+    if (buoys.length <= i) break;
+  }
+  if (buoys.length === RULE.buoys) return { a, far, buoys };
+}
+
 function search(x, z, sea, want, offsets, directions) {
-  const rays = [];
+  const rays = [], full = Math.floor((want + 260) / 8) * 8;
   for (let i = 0; i < directions; i++) {
     if (directions > 32 && i % 4 === 0) continue;
     const a = i / directions * 2 * PI, dx = sin(a), dz = cos(a);
+    // 96m 앞이 막힌 방향은 첫 부표를 놓을 수 없다. 가까운 물 칸을 훑기 전에 거른다.
+    if (full < 96 || !sea(x + dx * 96, z + dz * 96)) continue;
     let far = 0;
-    for (let r = 8; r <= want + 260; r += 8) {
-      if (!sea(x + dx * r, z + dz * r)) break;
+    for (let r = 8; r <= full; r += 8) {
+      if (r !== 96 && !sea(x + dx * r, z + dz * r)) break;
       far = r;
+    }
+    // 끝까지 트인 방향은 이후 후보보다 짧을 수 없고 동률이면 먼저 찾은 방향이 우선이다.
+    if (far === full && far >= 260) {
+      const route = straight(x, z, sea, offsets, a, dx, dz, far);
+      if (route) return route;
     }
     if (far >= 96) rays.push({ a, dx, dz, far });
   }
   for (const { a, dx, dz, far } of rays.sort((u, v) => v.far - u.far)) {
     if (far < 260) break;
-    const step = min(1, (far - 60) / RANGE), buoys = [];
-    let prev = { x, z };
-    for (let i = 0; i < RULE.buoys; i++) {
-      const r = (RULE.first + RULE.gap * i) * step;
-      for (const s of [offsets[i] * step, 0, -offsets[i] * step]) {
-        const q = { x: x + dx * r + dz * s, z: z + dz * r - dx * s, up: false };
-        if (!clearWater(q, sea) || !passage(prev, q, sea)) continue;
-        buoys.push(q);
-        prev = q;
-        break;
-      }
-      if (buoys.length <= i) break;
-    }
-    if (buoys.length === RULE.buoys) return { a, far, buoys };
+    if (far === full) continue;
+    const route = straight(x, z, sea, offsets, a, dx, dz, far);
+    if (route) return route;
   }
   return aroundPier(x, z, sea, rays);
 }
