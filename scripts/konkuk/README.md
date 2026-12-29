@@ -28,7 +28,7 @@ Not done: the pink block paving, the one way lane and the red gate of Dongil-ro 
 node scripts/konkuk/heights.mjs                                                    # heights.json -> the city tiles. --check only looks
 node scripts/konkuk/build.mjs                                                      # walls -> building-colors.json
 npx vite --port 5199 --host 127.0.0.1 &
-DISTRICT=N node scripts/snu-station/walls.mjs walls.json                           # N: place of konkuk in DISTRICTS (storefronts.js). Do not commit it
+DISTRICT=6 node scripts/snu-station/walls.mjs walls.json                           # place of konkuk in DISTRICTS (storefronts.js). Do not commit it
 node scripts/snu-station/fronts.mjs                                                # fronts -> public/data/storefronts/
 VIEWS=scripts/konkuk/views.json node scripts/snu-station/look.mjs OUT              # pictures, HOUR=21 for night
 node tests/konkuk-streets.mjs && node tests/storefronts.mjs
