@@ -54,6 +54,7 @@ export const DISTRICTS = [
   { files: ['gudeok-stadium'], box: [179597, 180138, 271667, 272210], tiles: [359, 360, 543, 544] }, // Gudeok Stadium and Dongdaesin streets, Busan
   { files: ['seunghak-campus', 'seunghak-crossing'], box: [174936, 175715, 272046, 273244], tiles: [349, 351, 544, 546] }, // Seunghak campus and Hadan junction, Busan
   { files: ['myeongji-estuary'], box: [172042, 172540, 272055, 272440], tiles: [344, 345, 544, 544] }, // Myeongji estuary seafood market, Busan
+  { files: ['ocean-avenue'], box: [169708, 170074, 275325, 276058], tiles: [339, 340, 550, 552] }, // Myeongji Ocean City retail avenue, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
