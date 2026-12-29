@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'banchan', 'produce', 'stationery'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,9 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'produce') produceWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'stationery') stationeryWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'banchan') banchanWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +404,88 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// Danggam Market. Window displays do not change the doorway.
+function produceWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .48) return;
+  const n = Math.min(4, Math.max(1, Math.floor(span / .52)));
+  const bins = ['#51804b', '#a8422c', '#32636b'].map(rgb);
+  const crop = ['#e3922b', '#c55039', '#c8cc72', '#78924a', '#e8d9b5'].map(rgb);
+  W.box(a, b, sill, sill + .08, .02, .22, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + i * span / n + .018, end = a + (i + 1) * span / n - .018;
+    const y = sill + .36, c = bins[(seed + i) % 3], fruit = crop[(seed + 2 * i) % 5];
+    W.box(x, end, y - .28, y, .02, .208, c, S.paint, 'b');
+    if (!near) {
+      W.box(x + .01, end - .01, y, y + .11, .04, .18, fruit, S.paint, 'b');
+      continue;
+    }
+    W.box(x, end, y - .035, y, .208, .225, c, S.paint, 'lr');
+    for (let j = 0; j < 5; j++) {
+      const u = x + (end - x) * (j + .5) / 5;
+      W.box(u - .022, u + .022, y - .21, y - .08, .21, .215, trim, S.paint, 'btlr');
+    }
+    for (let j = 0; j < 5; j++) {
+      const u = x + (end - x) * (j < 3 ? (j + .5) / 3 : (j - 2) / 3);
+      const v = y + (j < 3 ? .048 : .139), d = j < 3 ? .14 : .095;
+      W.cyl(u, d, v - .052, v, .038, .067, 6, fruit, S.paint, false);
+      W.cyl(u, d, v, v + .055, .067, .032, 6, fruit, S.paint);
+    }
+  }
+}
+
+function stationeryWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .07, b = r - .07, span = b - a;
+  if (!open || span < .45) return;
+  const n = Math.min(5, Math.floor(span / .32)), y = sill + .07;
+  const colours = ['#b95344', '#e8b852', '#45756b', '#557390', '#e9deae'].map(rgb);
+  const paper = rgb('#ebe1c8');
+  for (const h of [y, y + .55]) W.box(a, b, h - .045, h, .025, .225, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + (i + .5) * span / n, paint = colours[(seed + i) % 5];
+    // Upright sketch pads on the top shelf.
+    W.box(x - .12, x + .12, y + .55, y + .886, .036, .119, paint, S.print, 'b');
+    W.box(x - .075, x + .075, y + .727, y + .831, .119, .125, paper, S.paint, 'btlr');
+    W.cyl(x, .12, y, y + .17, .066, .084, near ? 8 : 4, paint, S.paint);
+    if (!near) continue;
+    for (let j = -2; j <= 2; j++) {
+      const u = x + .027 * j, h = y + .272 + .102 * rnd(seed + i, j + 3);
+      W.box(u - .011, u + .011, y + .17, h, .108, .133, colours[j + 2], S.paint, 'bt');
+      W.cyl(u, .12, h, h + .038, .013, .002, 4, paper, S.wood, false);
+    }
+    for (let j = -3; j <= 3; j++) {
+      const u = x + j * .031;
+      W.box(u - .005, u + .005, y + .865, y + .902, .093, .133, trim, S.steel, 'blr');
+    }
+  }
+}
+
+function banchanWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .405) return;
+  const n = Math.min(5, Math.floor(span / .375)), y = sill + .058;
+  const steel = rgb('#bcbfbb'), shadow = rgb('#666963');
+  const sides = ['#bc4a2d', '#5c8043', '#d3a548', '#764737', '#d6c5a2'].map(rgb);
+  W.box(a, b, y - .058, y, .023, .32, trim, S.steel, 'lr');
+  for (const edge of [a, b - .025]) W.box(edge, edge + .025, y, y + .596, .04, .108, steel, S.steel, 'bt');
+  W.box(a, b, y + .596, y + .653, .04, .305, shadow, S.steel, 'lr');
+  for (let j = 0; j < 2; j++) {
+    const h = y + .192 * j, d = j ? .164 : .307;
+    const pitch = (span - .058) / n;
+    W.box(a + .029, b - .029, j ? y + .102 : h, h + .102, .037, d, steel, S.steel, 'b');
+    for (let i = 0; i < n; i++) {
+      const x = a + .029 + (i + .5) * pitch;
+      const c = sides[(i + j * 2 + seed) % sides.length];
+      W.box(x - .146, x + .146, h + .102, h + .144, d - .12, d - .014, c, S.paint, 'b');
+      if (!near) continue;
+      for (let k = -2; k <= 2; k++) {
+        const u = x + k * .054, t = .015 + .038 * rnd(seed + j, i * 5 + k);
+        W.box(u - .022, u + .022, h + .144, h + .144 + t, d - .109, d - .026, mul(c, k % 2 ? .76 : 1.14), S.paint, 'b');
+      }
+      W.box(x - .056, x + .056, h + .023, h + .079, d, d + .006, rgb('#f3e5c0'), S.print, 'btlr');
+    }
   }
 }
