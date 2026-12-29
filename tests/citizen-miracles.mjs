@@ -75,3 +75,72 @@ const old = hydrateLifeState(make(),{ n:{soc:1} },keys);
 assert.equal(letter(data,person,old,day).entry.need,'soc');
 assert.throws(() => letter({},person,old,day));
 console.log('[PASS] Citizen wishes, '+count+' answers, old saves, replay, failed save and day rollover');
+
+// Optional manual stress run. Supply the same checkout root URL used by the visual comparison.
+// Collect after closing. Browser code caches can grow, so gate on retained UI and listeners,
+// and show post-GC heap size as a measurement rather than a fixed limit across Chromium builds.
+if (process.argv.includes('--browser')) {
+  const url = process.argv[process.argv.indexOf('--browser')+1];
+  if (!url?.startsWith('http')) throw Error('Use --browser <checkout root URL>');
+  const { chromium } = await import('playwright');
+  const { setup } = await import('../design-principle/citizen-miracles.mjs');
+  const browser = await chromium.launch({ executablePath:process.env.CHROME_PATH || undefined });
+  try {
+    for (const lang of ['ko','en']) {
+      const page = await browser.newPage({ viewport:{width:390,height:844}, hasTouch:true, isMobile:true, reducedMotion:'reduce' });
+      const requests = [], errors = [];
+      page.on('pageerror', e => errors.push(e.message));
+      page.on('request', r => {
+        const path = new URL(r.url()).pathname;
+        if (/\/god\/(?:miracle(?:-view)?\.js|prayer\.js|prayers\.json)$/.test(path)) requests.push(path);
+      });
+      await setup(page,url,true);
+      if (lang === 'en') {
+        await page.addScriptTag({url:'i18n/i18n.js'});
+        await page.evaluate(() => window.__i18n.enable());
+      }
+      await page.evaluate(() => window.__game.ui.close());
+      // Install Playwright's selector helpers before measuring the first page.
+      await page.locator('#mb-btn-power').waitFor();
+      const cdp = await page.context().newCDPSession(page);
+      async function sample(round) {
+        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        await cdp.send('HeapProfiler.collectGarbage');
+        const { nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters');
+        const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+        console.log(lang, { round, nodes, jsEventListeners, usedSize });
+        return { nodes, jsEventListeners };
+      }
+      await sample(0);
+      assert.deepEqual(requests,[]);
+      let warm;
+      for (let i = 1; i <= 120; ++i) {
+        await page.evaluate(() => window.__god.miracle(document.getElementById('mb-btn-power')));
+        await page.locator('#god-miracle fieldset').waitFor({ timeout:10000 });
+        await page.evaluate(async i => {
+          const dialog = document.getElementById('god-miracle'), state = window.__game.life.state;
+          const before = state.miracle, ok = dialog.querySelector('button.primary');
+          const confirm = i % 2 === 0;
+          if (i > 2 && !dialog.querySelector('.yesterday')) throw Error('Missing follow-up');
+          dialog.querySelectorAll('input')[Math.floor(i / 2) % 2].click();
+          if (confirm) {
+            ok.click();
+            ok.click();
+            if (before === state.miracle || !dialog.classList.contains('answered')) throw Error('Grant failed');
+          }
+          dialog.querySelector('header button').click();
+          if (!confirm && before !== state.miracle) throw Error('Cancelling spent the wish');
+          if (dialog.isConnected) throw Error('Dialog still mounted');
+          if (confirm) (await import('./lib/game-day.js')).nextGameDay();
+        },i);
+        if (i === 20) warm = await sample(i);
+      }
+      const end = await sample(120);
+      assert.ok(end.nodes <= warm.nodes && end.jsEventListeners <= warm.jsEventListeners);
+      assert.equal(requests.filter(p => p.endsWith('.js')).length,3);
+      assert.deepEqual(errors,[]);
+      await page.close();
+    }
+    console.log('[PASS] On-demand loading, 120 open/close cycles per language and no accumulation of UI or handlers');
+  } finally { await browser.close(); }
+}
