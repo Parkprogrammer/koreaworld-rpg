@@ -62,7 +62,7 @@ const seconds = {
   'korea-bus-shelters': 25, 'regional-bus-stop-fit': 24, 'korea-rush-hours': 23, 'regional-taehwa-garden': 23,
   'traffic-long-jump': 22, 'korea-regional-ped-crossings': 22, 'regional-beach-walkers': 21, 'city-discovery': 21,
   'lane-discipline': 21, 'regress-playgrounds': 20, 'regional-jeju': 19, 'regional-weekday-evening': 19,
-  'korea-bus-day': 19, 'traffic-smooth': 18, 'bus-stops': 18, 'regional-emergency-livery': 17,
+  'korea-bus-day': 19, 'traffic-smooth': 18, 'bus-stops': 18, 'regional-emergency-livery': 17, 'webgpu-tree-shadow': 1,
   'hd-zebra-clearance': 16, 'korea-rush-congestion': 16, 'traffic-natural': 16, 'korea-roadworks': 15,
   'regional-expressway-ramps': 15, 'regional-daejeon-eunhaeng': 15, 'road-continuity': 14, 'traffic-snu': 13, 'webgpu-cloud-shade': 1,
   'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'police-chase': 40, 'traffic-stop': 10, 'station-strength': 20, 'mass-dispatch': 45, 'emergency-rush': 20, 'bullet-taxi': 60, 'emergency-bypass': 26, 'emergency-kerb': 34, 'make-way': 24, 'korea-night-services': 12,
@@ -436,6 +436,7 @@ const owners = [
   [/^(?:src\/webgpu\/|tests\/webgpu\/|scripts\/(?:vite-webgpu|webgpu-page)\.mjs$|vite\.webgpu\.config\.js$)/, ['webgpu-parity', 'webgpu-cull', 'webgpu-pipeline', 'webgpu-guard', 'webgpu-street-glass', 'webgpu-hooks', 'webgpu-pictures', 'webgpu-shader-room', 'webgpu-shelf', 'webgpu-webkit', 'webgpu-memory', 'webgpu-pace', 'webgpu-air', 'webgpu-far-city']],
   [/^(?:src\/(?:sign-glyphs|window-interior)|public\/(?:people\/dogs|props-ext\/(?:facade-relief|office-rooms)|lib\/(?:fresh-sheet|strip-upload)))\.js$/, ['webgpu-hooks']],
   [/^public\/(?:lib\/come-back|app-ext\/speed-card)\.js$/, ['webgpu-guard']],
+  [/^(?:src\/webgpu\/(?:ports|renderer)|public\/props-ext\/street-trees)\.js$/, ['webgpu-tree-shadow']],
   // Nothing may load the page again in play. The list of places is checked on every PR (test:oss), the browser part here.
   [/^(?:index\.html|src\/webgpu\/guard\.js|public\/(?:lib\/(?:lite|graphics-choice)|app-ext\/speed-card)\.js)$/, ['no-reload']],
   [/^(?:src\/webgpu\/(?:effects\/weather|light\/motion|pipeline|renderer|three)\.js|public\/app-ext\/precip\.js|tests\/webgpu\/pipeline\.html)$/, ['webgpu-weather']],
