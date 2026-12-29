@@ -1041,6 +1041,16 @@ Search for **Pujon Highlands Cabbage Fields (approximate location)**. Follow the
 
 In dry summer and autumn weather from 07:00 to 17:30, a worker turns a cabbage in both hands beside a loaded cart. Look for the ox lowering its head and flicking its ears. Only the furrows remain in winter. See the [map and photographs](NORTH_PHOTOS.md#pujon-cabbage). The photographs do not establish which field this was.
 
+### 평양 혁신역 출근길 / Morning at Hyoksin Station, Pyongyang
+
+**평양 혁신역 출근길**을 검색하면 역 앞 보도에서 커다란 시계와 세 개의 역명판이 보인다. 앞으로 걸어가면 두 줄 사이로 현관까지 갈 수 있다. 시곗바늘은 게임 시각에 맞춰 움직인다.
+
+겨울을 제외하고 비나 눈이 오지 않는 아침 6시 45분부터 8시 45분까지 열두 명이 작은 붉은 기를 흔든다. 여름에는 반소매와 흰 구두를 착용한다. [사진과 지도](NORTH_PHOTOS.md#hyoksin-morning)를 바탕으로 게임에 맞춰 시간과 동작을 정했다. 지하 승강장으로 내려갈 수는 없다.
+
+Search for **Morning at Hyoksin Station, Pyongyang**. Look up from the pavement to see the three name panels and a clock that keeps game time. Walk between the two rows and into the vestibule.
+
+On dry mornings outside winter, twelve people wave small red flags from 06:45 to 08:45. Look for short sleeves and white shoes in summer. The gestures and hours are an interpretation of the [street photographs](NORTH_PHOTOS.md#hyoksin-morning). The walk ends at the inner doors.
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
