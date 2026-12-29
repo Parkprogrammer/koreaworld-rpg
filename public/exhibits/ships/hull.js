@@ -5,7 +5,7 @@ const GAP = .9; // half an opening in the rail
 
 /** lines: { deck, wide, water, keel }: tables of [share of the length from the stern, metres]: height of the deck edge, half breadth of the deck, of the water line, depth of the keel.
  *  paint: { hull, boot, below, deck }. -> { z(t), t(z), deck(z), wide(z) } */
-export function hull(S, length, lines, paint, { steps = 26, deck = true } = {}) {
+export function hull(S, length, lines, paint, { steps = 26 } = {}) {
   const z = t => (t - .5) * length, t = v => v / length + .5, ts = Array.from({ length: steps + 1 }, (_, i) => { const u = i / steps; return u < .7 ? u : 1 - (1 - u) ** 1.35 * .3 ** -.35; }); // closer towards the bow
   const rows = ts.map(u => {
     const top = along(lines.deck, u), wide = along(lines.wide, u), water = along(lines.water, u), keel = along(lines.keel, u), at = (x, y) => [x, y, z(u)];
@@ -19,19 +19,19 @@ export function hull(S, length, lines, paint, { steps = 26, deck = true } = {}) 
     const [[x0, y0, w], [x1, y1]] = [aft[j - 1], aft[j]], c = col(0, j - 1);
     S.quad([-x0, y0, w], [-x1, y1, w], [x1, y1, w], [x0, y0, w], c);
   }
-  if (deck) for (let i = 0; i < steps; i++) {
+  for (let i = 0; i < steps; i++) {
     const [[a, ay, az]] = [rows[i].at(-1)], [b, by, bz] = rows[i + 1].at(-1);
     S.quad([-a, ay, az], [a, ay, az], [b, by, bz], [-b, by, bz], paint.deck);
   }
-  return { z, t, deck: v => along(lines.deck, t(v)), wide: v => along(lines.wide, t(v)), edge: ts.map((u, i) => rows[i].at(-1)) };
+  return { z, t, deck: v => along(lines.deck, t(v)), wide: v => along(lines.wide, t(v)) };
 }
 
 /** Outline of the deck between z0 and z1 as convex prisms for a walker: { low, top, pts } at the height of the deck, sloping with it */
-export function deckSolids(length, lines, z0, z1, step = 12, low = -9) {
+export function deckSolids(length, lines, z0, z1, step = 12) {
   const out = [], n = Math.max(1, Math.round((z1 - z0) / step)), at = (table, z) => along(table, z / length + .5);
   for (let i = 0; i < n; i++) {
     const a = z0 + (z1 - z0) * i / n, b = z0 + (z1 - z0) * (i + 1) / n, [wa, wb, ya, yb] = [at(lines.wide, a), at(lines.wide, b), at(lines.deck, a), at(lines.deck, b)];
-    out.push({ low, top: Math.max(ya, yb), rise: [a, ya, b, yb], pts: [[-wa, a], [wa, a], [wb, b], [-wb, b]] });
+    out.push({ low: -9, top: Math.max(ya, yb), rise: [a, ya, b, yb], pts: [[-wa, a], [wa, a], [wb, b], [-wb, b]] });
   }
   return out;
 }

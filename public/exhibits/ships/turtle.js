@@ -9,7 +9,7 @@ const PLANK = [.43, .29, .18], DARK = [.27, .18, .12], BEAM = [.33, .22, .14], I
 const FLOOR = 1.55; // the fighting deck over the water
 
 /** Tables of the wooden hull: flat bottomed, blunt, rising to both ends */
-const LINES = (hull, beam) => ({ deck: [[0, 2.5], [.15, 1.7], [.5, FLOOR], [.85, 1.8], [1, 2.6]], wide: [[0, beam * .24], [.15, beam * .33], [.5, beam * .37], [.85, beam * .33], [1, beam * .22]], hull });
+const LINES = beam => ({ deck: [[0, 2.5], [.15, 1.7], [.5, FLOOR], [.85, 1.8], [1, 2.6]], wide: [[0, beam * .24], [.15, beam * .33], [.5, beam * .37], [.85, beam * .33], [1, beam * .22]] });
 
 function planks(S, hull, L) {
   const n = 14, rows = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, z = (t - .5) * hull, w = along(L.wide, t), y = along(L.deck, t), k = -.95 + 2.2 * abs(t - .5) ** 2.6 * 4; return [[0, k, z], [w * .66, k, z], [w * .86, k + (y - k) * .35, z], [w * .95, k + (y - k) * .68, z], [w, y, z]]; });
@@ -62,7 +62,7 @@ export function solids({ hull, beam, roof, gates }) {
 
 /** high: from the water line to the ridge */
 export function* turtleShip(S, { length, hull, beam, high, gates }) {
-  const half = beam / 2, L = LINES(hull, beam), z0 = -hull * .44, z1 = hull * .44, wall = FLOOR + 1.95, top = high - .95;
+  const half = beam / 2, L = LINES(beam), z0 = -hull * .44, z1 = hull * .44, wall = FLOOR + 1.95, top = high - .95;
   planks(S, hull, L);
   yield;
   for (const s of [-1, 1]) {
@@ -90,7 +90,7 @@ export function* turtleShip(S, { length, hull, beam, high, gates }) {
 
 /** Panokseon: the same hull with an open upper deck behind a breastwork, a command post and two masts */
 export function* panokseon(S, { hull, beam, gates }) {
-  const half = beam / 2, L = LINES(hull, beam), z0 = -hull * .44, z1 = hull * .44;
+  const half = beam / 2, L = LINES(beam), z0 = -hull * .44, z1 = hull * .44;
   planks(S, hull, L);
   yield;
   S.box(0, FLOOR - .3, 0, beam, .3, hull * .88, PLANK, { bottom: true });
