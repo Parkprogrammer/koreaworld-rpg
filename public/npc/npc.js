@@ -1753,7 +1753,16 @@ export function createNpcManager(
       if (e.stall) {
         ag.stall = e.stall; ag.stallDone = false; ag.restYaw = e.y;
         if (e.stall !== e.i) {
-          if (ag.snackAt == null || simT > ag.snackAt + 20) ag.snackAt = simT + (e.snackDelay ?? 2 + eh % 4);
+          if (ag.snackAt == null || simT > ag.snackAt + 20) {
+            const wait = e.snackDelay ?? 2 + eh % 4;
+            ag.snackAt = simT + wait;
+            // Leave time to order and serve before a new idle gesture.
+            // Never extend one already playing, or delay the player's turn.
+            for (const person of [ag,liveCr.get(e.stall)]) {
+              if (person && (!person.gesture || person.gesture === 'none'))
+                person.restIn = max(person.restIn || 0, wait + .8);
+            }
+          }
         } else if (ag.arch !== 'kr-senior-m') {
           // 근무하는 상인의 가방만 원경과 근경에서 함께 내린다. 지팡이와 손님 짐은 그대로 둔다.
           ag.lk[0] = -Math.abs(ag.lk[0]);
@@ -3549,7 +3558,9 @@ export function createNpcManager(
       a.sbg = !a.stall && !a.strl && !a.trl && !a.st?.loud ? a.buy?.code || shopBag(a.hs0, a.activity, marketNearby, h, isR) || (a.nocup === n ? 0 : takeoutCup(a.hs0, a.activity, h, isR, n?.age, SLEEVE.value >= 1)) : 0; // 장 본 봉지, 테이크아웃 컵 (walk-style.js, 추정)
       // 한잔한 사람 (추정): 금토 밤 번화가에서 먼 군중과 같은 몫(ambE.tipsy, 22시 넘어 늘어 새벽 1시 무렵 가장 많음). 20~65세, 사람마다 고정
       a.tps = !!a.drunk || !a.stall && !a.sit && !a.strl && (n?.age ?? 30) >= 20 && (n?.age ?? 30) <= 65 && (Math.imul(a.hs0, 0x27d4eb2d) >>> 0) % 1000 < (ambE.tipsy || 0) * 1000;
-      a.wsN = a.sit || a.re?.hot ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' && !!a.carry || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
+      // A person working or ordering at a counter is already stationary.
+      // Don't give them a walking phone pose in the far or near crowd.
+      a.wsN = a.sit || a.stall || a.re?.hot ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' && !!a.carry || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
         { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip), wait: !!(a.xg && a.wt > 0) });
     }
 
@@ -4015,6 +4026,9 @@ export function createNpcManager(
     onTeleport, metroGuests, endMetro,
     get busSeat() { return busSeats?.view(); },
     // The posture and mood of this frame, social cues and weather included, for the PC version. Nothing for somebody who did not move in it.
+    // The same clock as timed actions. The shader clock wraps and the
+    // neighbourhood clock starts when the population finishes loading.
+    get simTime() { return simT; },
     visualPose(a) {
       if (a._idx !== steps) return;
       return [a.stance, a.mien, uT.value, +masked(a.lk) | +longSleeve(a.lk)<<1 | (PAD.value>.02?4:PAD.value>0?8:0)];
