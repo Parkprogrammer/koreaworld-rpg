@@ -1,0 +1,285 @@
+// Local metres. Approximate shore from aerial imagery and the islet
+// outline (OpenStreetMap way 25979109). The pale band in the aerial
+// image is ambiguous. Use the tree line around the eastern bay.
+// All proposed grades are estimates. For sources,
+// the original bank grids and a repeatable bake see docs/places/seorae.md.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { decodeChunk, fineHeight, RFLAG_BRIDGE } from '../../src/chunk-format.js';
+import { BRIDGES, WY } from '../../public/nature/banpo.js';
+
+const edge = [
+  [756,6608],[773,6597],[785,6602],[796,6607],[823,6613],[846,6619],[859,6621],
+  [869,6620],[879,6615],[886,6608],[889,6597],[891,6582],[894,6574],[900,6570],
+  [910,6569],[925,6573],[944,6587],[957,6594],[985,6599],[999,6599],[1009,6596],
+  [1020,6587],[1031,6578],[1044,6561],[1055,6537],[1062,6523],[1071,6514],
+  [1082,6509],[1101,6507],[1115,6505],[1128,6501],[1139,6495],[1152,6482],
+  [1162,6469],[1172,6458],[1186,6446],[1196,6441],[1211,6436],[1222,6432],
+  [1235,6425],[1251,6409],[1266,6394],[1289,6372],[1312,6350],[1318,6342],[1320,6320],
+  [1341,6325],[1333,6350],[1303,6380],[1283,6402],[1267,6425],[1249,6443],
+  [1231,6468],[1209,6502],[1195,6531],[1175,6551],[1144,6564],[1105,6582],
+  [1073,6599],[1040,6616],[1014,6620.5],[994,6627],[955,6636],[920,6640],
+  [878,6644],[838,6640],[803,6637],[775,6630],[753,6623]
+];
+const { min, max } = Math;
+
+// Positive inside. The longest blend reaches less than 12 metres.
+function distances(vertices) {
+  const lines = vertices.map(([x, z], i) => {
+    const [u, v] = vertices[(i + 1) % vertices.length];
+    const dx = u - x, dz = v - z;
+    return { x, z, dx, dz, v, lo: min(x, u), hi: max(x, u), y0: min(z, v), y1: max(z, v), den: dx * dx + dz * dz };
+  });
+  return (x, z) => {
+    let inside = false, best = 144;
+    for (const line of lines) {
+      if (line.y1 < z - 12 || line.y0 > z + 12) continue;
+      const u = x - line.x, v = z - line.z;
+      if ((line.z > z) !== (line.v > z) && u < v * line.dx / line.dz) inside = !inside;
+      if (line.hi < x - 12 || line.lo > x + 12) continue;
+      const t = max(0, min(1, (u * line.dx + v * line.dz) / line.den));
+      best = min(best, (u - t * line.dx) ** 2 + (v - t * line.dz) ** 2);
+    }
+    return (inside ? 1 : -1) * Math.sqrt(best);
+  };
+}
+const inlet = distances(edge);
+
+const fade = d => {
+  const t = max(0, min(1, d));
+  return 1 - t * t * (3 - 2 * t);
+};
+
+// The 10 m water mask used by the step generator still runs across
+// the narrow channel. Do not bridge it with a strip of concrete.
+export function inSeoraeChannel(x, z) {
+  return x > 745 && x < 1350 && z > 6308 && z < 6655 && inlet(x, z) >= -2.5;
+}
+
+function readPaths() {
+  const cache = new Map();
+  function path(tile, a, b, c, d, type = 7, bridge = false) {
+    if (!cache.has(tile)) {
+      const data = readFileSync(new URL('../../public/chunks/c_' + tile + '.bin', import.meta.url));
+      cache.set(tile, decodeChunk(Uint8Array.from(data).buffer).roads);
+    }
+    const matches = cache.get(tile).filter(({ c: kind, flags, pts: p }) =>
+      type === kind && flags === (bridge ? RFLAG_BRIDGE : 0) &&
+      Math.hypot(p[0] - a, p[1] - b) < 1 && Math.hypot(p.at(-2) - c, p.at(-1) - d) < 1);
+    assert.equal(matches.length, 1, 'Check the path from ' + [a, b] + ' to ' + [c, d]);
+    return matches[0];
+  }
+  // Each turn on the island follows the interior of the existing loop.
+  // Find paths by their ends so an unrelated new road cannot move it.
+  const loop = [];
+  for (const { pts } of [
+    path('1_13', 1001, 6591, 793, 6565), path('1_13', 793, 6565, 804, 6559),
+    path('1_13', 804, 6559, 963, 6496), path('1_12', 963, 6496, 978, 6490),
+    path('2_12', 978, 6490, 1097, 6503), path('2_13', 1097, 6503, 1001, 6591),
+  ]) {
+    for (let i = 0; i < pts.length - 2; i += 2) loop.push([pts[i], pts[i + 1]]);
+  }
+  // Heights in path vertex order. Keep the junctions on the tile line
+  // at one height, even where two different road chunks own the ends.
+  const paths = [
+    profile(path('1_13', 489, 6769, 999, 6646), 800, 6696,
+      [9.25, 9.30, 11.8, 13.12, 14.72, 13.61, 12.04, 11.57, crossing, 10.33]),
+    profile(path('2_13', 999, 6646, 1199, 6561), 999, 6646,
+      [10.33, 9.65, 8.7, join, 8.98, 8.83, 6.95, 6.99, 7.3, 7.43]),
+    profile(path('1_13', 692, 6664, 1001, 6653, 5), 811, 6669,
+      [6.98, 8.44, 9.85, 10.57, 10.78, 11.54, 11.21, 10.98, crossing, 10.75]),
+    profile(path('2_13', 1001, 6653, 1310, 6502, 5), 1001, 6653,
+      [10.75, 10.32, 9.38, 8.89, 8.6, 7.65, 8.18]),
+    profile(path('2_13', 1002, 6593, 1024, 6642, 7, true), 1016, 6628, [ramp[2], join]),
+  ];
+  return { island: distances(loop), paths };
+}
+
+// The paths cross west of the middle bridge, then part and follow
+// different levels of the embankment. The ramp only joins the lower one.
+const ramp = [1016.2, 6628.3, 6.52], join = 8.03, crossing = 10.88;
+const verge = x => min(6659.25 - .259 * (x - 1000), 6660.32 - .228 * (x - 1000));
+function profile({ pts: p, w }, fromX, fromZ, heights) {
+  const start = p.findIndex((x, i) => i % 2 === 0 && Math.hypot(x - fromX, p[i + 1] - fromZ) < 1);
+  assert(start >= 0 && start + heights.length * 2 <= p.length, 'Recheck the path at ' + [fromX, fromZ]);
+  const parts = [];
+  for (let i = 1; i < heights.length; i++) {
+    const j = start + i * 2;
+    const x = p[j - 2], z = p[j - 1], dx = p[j] - x, dz = p[j + 1] - z;
+    const den = dx * dx + dz * dz;
+    // Keep 2.75 m level where the bridge turns into the path.
+    const landing = k => Math.hypot(p[k] - 1023.9, p[k + 1] - 6642.2) < .15 ? 2.75 / Math.sqrt(den) : 0;
+    const a = landing(j - 2), span = 1 - a - landing(j);
+    assert(den > 0 && span > 0);
+    parts.push({ x, z, dx, dz, den, a, span, y: heights[i - 1], dy: heights[i] - heights[i - 1] });
+  }
+  return { parts, w };
+}
+
+function approach(paths, x, z, y) {
+  if (x < 799 || x > 1198 || z < 6554 || z > 6704) return y;
+  // Keep the height samples used by Olympic-daero, including both
+  // triangles around the nearest edge of the carriageway.
+  const border = verge(x) - z;
+  if (border <= 0) return y;
+  let sum = 0, weights = 0, nearest = Infinity;
+  for (const line of paths) {
+    let best = 100, h = 0;
+    for (const p of line.parts) {
+      const u = x - p.x, v = z - p.z;
+      const t = max(0, min(1, (u * p.dx + v * p.dz) / p.den));
+      const dist = (u - p.dx * t) ** 2 + (v - p.dz * t) ** 2;
+      if (dist < best) { best = dist; h = p.y + p.dy * max(0, min(1, (t - p.a) / p.span)); }
+    }
+    const d = Math.sqrt(best) - line.w / 2 - 1;
+    if (d >= 7) continue;
+    const weight = fade(d / 7) / (.23 + max(0, d)) ** 2.5;
+    sum += weight * h;
+    weights += weight;
+    nearest = min(nearest, d);
+  }
+  if (!weights) return y;
+  const end = fade((831 - x) / 32) * fade((x - 1177) / 21);
+  const scale = (border + .34) / (border + .34 + max(0, nearest));
+  return y + end * min(scale, fade(nearest / 7)) * (sum / weights - y);
+}
+
+// A path vertex is usually between grid points. Bound both the rise
+// along the path and the crossfall at the heights the renderer will
+// actually interpolate, including the turn and the crossing of the paths.
+function finishPaths(banks, paths) {
+  const points = new Map(), rules = [];
+  function node(x, z) {
+    const key = x * 10000 + z;
+    if (points.has(key)) return points.get(key);
+    const h = fineHeight(banks[Math.floor(x / 1000)].tile, x, z);
+    assert(Number.isFinite(h));
+    const free = x > 820 && x < 1187 && z < verge(x) && !(x > 1010 && x < 1021 && z < 6629);
+    const point = { x, z, h, free };
+    points.set(key, point);
+    return point;
+  }
+  // Each row holds a weighted difference of up to three samples. At the
+  // common corner of four patches the same node belongs to all of them.
+  function rule(limit, ...samples) {
+    const weights = new Map();
+    for (const [x, z, s] of samples) {
+      const a = Math.floor(x), b = Math.floor(z), u = x - a, v = z - b;
+      function add(i, j, w) {
+        if (!w) return;
+        const p = node(i, j);
+        weights.set(p, (weights.get(p) || 0) + w * s);
+      }
+      if (u + v <= 1) {
+        add(a, b, 1 - u - v); add(a + 1, b, u); add(a, b + 1, v);
+      } else {
+        add(a + 1, b + 1, u + v - 1); add(a + 1, b, 1 - v); add(a, b + 1, 1 - u);
+      }
+    }
+    let den = 0;
+    for (const [p, w] of weights) if (p.free) den += w * w;
+    if (den > .12) rules.push({ den, limit, weights: [...weights] });
+  }
+
+  for (const { parts, w } of paths) {
+    for (const { x: ox, z: oz, dx, dz } of parts) {
+      const l = Math.hypot(dx, dz), u = dx / l, v = dz / l;
+      for (let s = 0; s < l; s += .25) {
+        const x = ox + s * u, z = oz + s * v;
+        if (x < 822 || x > 1184) continue;
+        const at = (d, a, k) => [x + u * d - v * w * a, z + v * d + u * w * a, k];
+        rule(.022 * w, at(0, .5, 1), at(0, -.5, -1));
+        for (let m = -4; m <= 4; m++) {
+          const side = m / 8;
+          rule(.107, at(.5, side, 1), at(-.5, side, -1));
+          if (Math.abs(m) < 4) rule(.009, at(0, side, 1), at(0, .5, -.5 - side), at(0, -.5, -.5 + side));
+        }
+      }
+    }
+  }
+  // Project back onto the grade, crossfall and crown limits. Only the
+  // bake does this work. Both the worker and the player read the result.
+  for (let pass = 0; pass < 56; pass++) for (const { weights, limit, den } of rules) {
+    let value = 0;
+    for (const [p, w] of weights) value += p.h * w;
+    if (Math.abs(value) <= limit) continue;
+    const step = .86 * (value - Math.sign(value) * limit) / den;
+    for (const [p, w] of weights) if (p.free) p.h -= step * w;
+  }
+  // Smooth the uncovered ground between the two paths and the highway.
+  // Leave every grid point touched by their pavement in place.
+  const held = new Set(points.keys()), slope = [];
+  for (let x = 860; x <= 1085; x++) for (let z = Math.floor(verge(x)) - 11; z < verge(x); z++) {
+    if (held.has(x * 10000 + z)) continue;
+    const p = node(x, z);
+    if (p.free) slope.push([p, node(x, z - 1), node(x, z + 1), node(x - 1, z), node(x + 1, z)]);
+  }
+  for (let n = 0; n < 12; n++) for (const [p, a, b, c, d] of slope) p.h = (a.h + b.h) * .43 + (c.h + d.h) * .07;
+  for (const { tile } of banks) for (const [key, data] of tile.fine) {
+    const a = Math.floor(key / 2048) * 50, b = key % 2048 * 50;
+    if (a < 800 || a > 1150 || b < 6550 || b > 6700) continue;
+    for (let i = 0; i < 51 * 51; i++) {
+      const point = points.get((a + i % 51) * 10000 + b + Math.floor(i / 51));
+      if (point?.free) data[i] = Math.round(point.h * 100);
+    }
+  }
+}
+
+export function gradeSeorae(banks) {
+  const { island, paths } = readPaths();
+  const original = banks.map(({ tile }) => ({
+    ...tile, fine: new Map([...tile.fine].map(([key, data]) => [key, data.slice()])),
+  }));
+  const before = (x, z) => fineHeight(original[Math.floor(x / 1000)], x, z);
+  const patches = new Set(banks.flatMap(({ tile }) => [...tile.fine.keys()]));
+  const ends = [];
+  for (const [a, b, c, d] of BRIDGES) {
+    const length = Math.hypot(c - a, d - b);
+    for (const [x, z, sign] of [[a, b, 1], [c, d, -1]]) {
+      const u = sign * (c - a) / length, v = sign * (d - b) / length;
+      const centre = x === ramp[0] && z === ramp[1];
+      const level = centre ? ramp[2] : max(WY + 1.09, before(x, z));
+      const slope = centre ? .098 : max(-.025, min(.087, (before(x - 8 * u, z - 8 * v) - level) / 7.6));
+      ends.push({ x, z, u, v, level, slope });
+    }
+  }
+
+  function bed(x, z, y) {
+    if (x < 740 || x > 1355 || z < 6307 || z > 6662) return approach(paths, x, z, y);
+    const d = inlet(x, z);
+    // Keep the existing submerged shelf. A 1 in 10 grade from the
+    // waterline reaches the bed in five metres without cutting the
+    // surveyed shallows at the mouth of the eastern bay.
+    const lowered = max(WY - .5, WY - d * (d > 0 ? .10 : .265));
+    let h = y + fade((-d - 2) / 5) * min(0, lowered - y);
+    if (h < 4.52) h += .982 * fade((-island(x, z) - 1.96) / 5.49) * (4.52 - h);
+    h = approach(paths, x, z, h);
+    for (const end of ends) {
+      const dx = x - end.x, dz = z - end.z;
+      if (Math.abs(dx) > 12 || Math.abs(dz) > 12) continue;
+      const along = dx * end.u + dz * end.v, across = dz * end.u - dx * end.v;
+      const w = fade((Math.abs(across) - 2.15) / 4.6) * fade(max((along - .6) / 4.3, (-along - 2.1) / 6));
+      h += w * (end.level + end.slope * max(0, -along - .4) - h);
+    }
+    return h;
+  }
+
+  for (const { tile } of banks) for (const [key, grid] of tile.fine) {
+    const i = Math.floor(key / 2048), j = key % 2048;
+    if (i < 14 || i > 27 || j < 126 || j > 134) continue;
+    // HBM1 stores another 326 words after its 51 by 51 height field.
+    for (let k = 0; k < 51 * 51; k++) {
+      const a = k % 51, b = Math.floor(k / 51);
+      const y = grid[k] * .01, g = bed(i * 50 + a, j * 50 + b, y);
+      if (Math.abs(g - y) < .005) continue;
+      // All exposed edges still meet their original 10 m triangles.
+      let side = min(patches.has(key + 1) ? 9 : 50 - b, patches.has(key - 1) ? 9 : b,
+        patches.has(key + 2048) ? 9 : 50 - a, patches.has(key - 2048) ? 9 : a);
+      for (const u of [-1, 1]) for (const v of [-1, 1]) {
+        if (!patches.has(key + 2048 * u + v)) side = min(side, Math.hypot(u > 0 ? 50 - a : a, v > 0 ? 50 - b : b));
+      }
+      grid[k] = Math.round((y + (g - y) * (1 - fade(side / 8))) * 100);
+    }
+  }
+  finishPaths(banks, paths);
+}

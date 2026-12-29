@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { personDouble, rigs } from './helpers/person-double.mjs';
-import { sculpt } from '../public/nature/kit.js';
+import { setHanRiverData } from '../src/hanriver.js';
+import { decodeChunk, fineHeight } from '../src/chunk-format.js';
+import { decodeSurfaceTile } from '../src/streamer.js';
+import { SKIN } from '../public/nature/surfaces.js';
+import { appendSite, sculpt, selectParts } from '../public/nature/kit.js';
 import { strip } from '../public/nature/index.js';
 import * as N from '../public/nature/banpo.js';
 import * as S from '../public/sights/banpo.js';
@@ -14,7 +18,7 @@ const { hypot, sin, cos, atan2, PI } = Math, at = (mo, d) => Date.UTC(2026, mo -
   const ways = [[[1549, 6147.3], [1557.6, 6164.3], [1552.5, 6177.6], [1557, 6189.6], [1571, 6230.1]], [[1663.9, 6119.9], [1679.9, 6102.6], [1685.4, 6089.8], [1687.4, 6074.1], [1687.3, 6060], [1693.6, 6035.4]], [[1455.4, 6207.5], [1468, 6221.4]], [[1488.6, 6201.3], [1478, 6189.6]]], solid = []; let all = 0;
   const env = { H: (x, z) => 5 + .004 * (x - 1600), cover: () => 1, free: () => true, road: () => null, winter: true };
   for (const s of L) {
-    const wet = s.kind === 'bridge', out = { far: sculpt(), near: sculpt(), coll: [], ways: [], text() {}, solid(x, z, r, top) { out.coll.push({ pts: [x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r], top }); }, path(...a) { out.ways.push(a); } }; for (const _ of N.build(s, wet ? { ...env, H: (x, z) => 5 - 3 * Math.max(0, 1 - hypot(x - s.x, z - s.z) / 14) } : env, out));
+    const wet = s.kind === 'bridge', out = { far: sculpt(), near: sculpt(), coll: [], ways: [], crown() {}, text() {}, solid(x, z, r, top) { out.coll.push({ pts: [x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r], top }); }, path(...a) { out.ways.push(a); } }; for (const _ of N.build(s, wet ? { ...env, H: (x, z) => 5 - 3 * Math.max(0, 1 - hypot(x - s.x, z - s.z) / 14) } : env, out));
     const t = out.far.tris + out.near.tris; all += t; assert.ok(t > 90 && t < 2500, `${s.k}: ${t} triangles`); for (const o of [out.far.done(), out.near.done()]) assert.ok(o.p.every(Number.isFinite)); for (const c of out.coll) solid.push([s.k, c]); for (const w of out.ways) assert.ok(strip(w[4], w[5], w[6]).length);
     if (wet) assert.equal(out.ways.length, 1, 'one way over the channel');
   }
@@ -22,6 +26,122 @@ const { hypot, sin, cos, atan2, PI } = Math, at = (mo, d) => Date.UTC(2026, mo -
   const inside = (P, x, z) => { let c = false; for (let i = 0, n = P.length / 2, j = n - 1; i < n; j = i++) if ((P[i * 2 + 1] > z) !== (P[j * 2 + 1] > z) && x < (P[j * 2] - P[i * 2]) * (z - P[i * 2 + 1]) / (P[j * 2 + 1] - P[i * 2 + 1]) + P[i * 2]) c = !c; return c; };
   for (const w of ways) for (let i = 1; i < w.length; i++) { const [a, b] = [w[i - 1], w[i]], l = hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d <= l; d += .5) for (const e of [-1, 0, 1]) { const x = a[0] + (b[0] - a[0]) * d / l - (b[1] - a[1]) / l * e, z = a[1] + (b[1] - a[1]) * d / l + (b[0] - a[0]) / l * e; for (const [k, c] of solid) assert.ok(!inside(c.pts, x, z), `${k}: solid on the path at ${x.toFixed(1)}, ${z.toFixed(1)}`); } }
   console.log(`[PASS] ${L.length} sites, ${all} triangles in all, paths clear`);
+}
+// The synthetic ditch above could not catch the missing east bridge,
+// grass across the channel or the high step onto the island in the west.
+{
+  const load = f => readFileSync(new URL('../public/' + f, import.meta.url));
+  setHanRiverData(JSON.parse(load('data/han-river.json')));
+  const tiles = [0, 1].map(x => decodeSurfaceTile(load('chunks/height_' + x + '_6.bin')));
+  const H = (x, z) => fineHeight(tiles[Math.floor(x / 1000)], x, z);
+  const cover = (x, z) => {
+    const t = tiles[Math.floor(x / 1000)];
+    return t.cover[Math.round((z - t.z0) / t.cell) * t.n + Math.round((x - t.x0) / t.cell)];
+  };
+  const bridges = (await N.load()).filter(s => s.kind === 'bridge');
+  assert.equal(bridges.length, 3);
+  for (const site of bridges) {
+    const [a, b, c, d, name] = site.b, spans = [], trees = [];
+    const posts = [], signs = [];
+    const out = { far: sculpt(), near: sculpt(), text(...p) { signs.push(p); }, solid(...p) { posts.push(p); }, path(...p) { spans.push(p); } };
+    out.crown = (...args) => trees.push(args);
+    for (const _ of N.build(site, { H, cover, free: () => true }, out)) {}
+    assert.equal(spans.length, 1, name + ' not built on the shipped terrain');
+    // A seasonal rail may go away and come back while someone stands
+    // on the bridge. It must neither replace that walkway nor float
+    // on its own when the shared mesh is full.
+    const first = N.sites([site], site.x, site.z, N.R);
+    assert.deepEqual(first.map(s => s.kind), ['bridge', 'trim']);
+    assert.deepEqual(N.sites([site], site.x + site.r + 120, site.z, N.R), [site]);
+    assert.equal(first[0].version, undefined);
+    for (const open of [false, true]) {
+      const siteTrim = { ...first[1], version: open };
+      const layer = { far: sculpt(), near: sculpt() };
+      for (const _ of N.build(siteTrim, { H, cover }, layer)) {}
+      const mesh = layer.near.done();
+      assert.equal(layer.far.tris, 0);
+      assert.equal(layer.requires, N.id + ':' + site.k);
+      assert(mesh.n > 0 && mesh.p.every(Number.isFinite));
+      assert.equal(mesh.k.some((k, j) => j % 4 === 2 && k === SKIN.leaf), open);
+      assert(out.far.tris + out.near.tris + mesh.n / 3 < 2500);
+      const parts = [], accepted = [];
+      const detail = { R: N.R, F: N.FINE, near: mesh, far: { n: 0 }, requires: layer.requires };
+      appendSite(parts, [], siteTrim.k, detail, N.FINE + 1, false);
+      assert.equal(parts.length, 0);
+      appendSite(parts, [], siteTrim.k, detail, 0, false);
+      assert.equal(selectParts(parts, mesh.n, accepted), 0);
+      const base = { id: layer.requires, g: { n: out.far.tris * 3 } };
+      assert.equal(selectParts([base, ...parts], 7500, accepted), mesh.n + base.g.n);
+      assert.equal(accepted.length, 2);
+    }
+    const [, , , , profile, width] = spans[0];
+    const length = hypot(c - a, d - b), u = (c - a) / length, v = (d - b) / length;
+    assert(Math.abs(profile.at(-1)[0] - length) < .01);
+    for (const [x, z, r] of posts) assert(Math.abs((x - a) * v - (z - b) * u) - r * (Math.abs(u) + Math.abs(v)) > width, name + ' narrow entrance');
+    const plates = signs.filter(([label]) => label === '차량진입금지');
+    assert.equal(plates.length, name === '서래3교' ? 1 : 0);
+    if (plates.length) {
+      const [, x, z, nx, nz] = plates[0];
+      assert(nx * u + nz * v > .99 && (x - c) * u + (z - d) * v > 0, 'sign must face the park');
+      // The path runs island to park. Turn around to enter the bridge.
+      assert((x - c) * v - (z - d) * u > width, 'sign must be on the right when approaching from the park');
+    }
+    assert(trees.length >= 4 && trees.length <= 5, 'a small group by ' + name);
+    for (const [pool, x, y, z, h] of trees) {
+      assert.equal(pool, 'zelk');
+      assert.equal(y, H(x, z));
+      assert(y > N.WY + .8 && cover(x, z) !== 3);
+      const t = Math.max(0, Math.min(length, (x - a) * u + (z - b) * v));
+      assert(hypot(x - a - u * t, z - b - v * t) > width + h * .5, 'tree on deck');
+    }
+    for (let i = 1; i < profile.length; i++) {
+      const [x, y] = profile[i - 1], [end, h] = profile[i];
+      assert(Math.abs(h - y) <= .1 * (end - x), name + ' steep deck');
+      for (let j = 0; j <= 12; j++) for (const side of [-width, 0, width]) {
+        const s = x + j / 12 * (end - x);
+        const ground = H(a + u * s - v * side, b + v * s + u * side);
+        const step = y + j / 12 * (h - y) - ground;
+        assert(step >= 0, name + ' deck clips the bank');
+        if (s < .01 || s > length - .01) assert(step < .09, name + ' step at the landing');
+        if (s > length * .4 && s < length * .6) assert(ground < N.WY - .25, name + ' blocked channel');
+      }
+    }
+  }
+  // Along the connection between the second bridge and the parallel paths.
+  const [a, b, c, d] = [1016.2, 6628.3, 1023.9, 6642.2], len = hypot(c - a, d - b);
+  const u = (c - a) / len, v = (d - b) / len;
+  for (const side of [-1, 0, 1]) {
+    const sample = s => H(a + s * u - side * v, b + s * v + side * u);
+    for (let i = 0; i + 1 <= len; i += .25) assert(Math.abs(sample(i + 1) - sample(i)) < .16);
+  }
+  // The two paths cross at the west bend and are only metres apart
+  // east of it. Check the full width, on both sides of the tile boundary.
+  let count = 0;
+  for (const tile of ['1_13', '2_13']) {
+    const bytes = load('chunks/c_' + tile + '.bin');
+    const { roads } = decodeChunk(Uint8Array.from(bytes).buffer);
+    for (const { c, w, flags, pts: p } of roads) {
+      if (flags || (c !== 5 && c !== 7)) continue;
+      const touches = (x, z) => p.some((v, i) => i % 2 === 0 && hypot(v - x, p[i + 1] - z) < .25);
+      if (!touches(995.2, 6650.5) && !touches(1023.9, 6642.2) && !touches(1018.7, 6650.1)) continue;
+      count++;
+      for (let i = 2; i < p.length; i += 2) {
+        const dx = p[i] - p[i - 2], dz = p[i + 1] - p[i - 1], length = hypot(dx, dz);
+        const u = dx / length, v = dz / length;
+        for (let s = 0; s < length; s += .25) {
+          const x = p[i - 2] + s * u, z = p[i - 1] + s * v;
+          if (x < 834 || x > 1172) continue;
+          const at = (d, side) => H(x + u * d - v * side, z + v * d + u * side);
+          assert(Math.abs(at(0, -w / 2) - at(0, w / 2)) < .05 * w, 'tilted path at ' + [x, z]);
+          for (const side of [-w / 2, 0, w / 2]) {
+            assert(Math.abs(at(.5, side) - at(-.5, side)) < .16, 'step at ' + [x, z]);
+          }
+        }
+      }
+    }
+  }
+  assert.equal(count, 4);
+  console.log('[PASS] Seorae, three walkable decks and six landings');
 }
 { // beds by month
   assert.ok(N.bloom(5).col[0] > .8 && N.bloom(5).col[2] < .3, 'rape in May'); assert.ok(N.bloom(9).col[2] > .7, 'buckwheat in September'); assert.ok(N.bloom(12).h < .2, 'straw in December');

@@ -5,8 +5,10 @@ import { readFileSync } from 'node:fs';
 import { Scene, Vector3, AdditiveBlending, Raycaster, PerspectiveCamera, OrthographicCamera, Frustum, Matrix4 } from 'three';
 import { tSeoulNight, fountainOn, setHanRiverData, setHanWaterShader } from '../src/hanriver.js';
 import { buildHanRiverSystem } from '../src/han-river-build.js';
-import { decodeTerrainTile } from '../src/chunk-format.js';
-import { sampleTri } from '../src/streamer.js';
+import { createSwim } from '../public/swim/swim.js';
+import { BRIDGES } from '../public/nature/banpo.js';
+import { decodeTerrainTile, fineHeight } from '../src/chunk-format.js';
+import { sampleTri, decodeSurfaceTile } from '../src/streamer.js';
 import { HAN_BRIDGE_PROFILES, deckYAt, offsetAt } from '../src/han-geo.js';
 import { pierStations, mapoPiers } from '../public/app-ext/han-parts.js';
 import { mapoEdge } from '../src/mapo-section.js';
@@ -385,6 +387,46 @@ for (const [x,z] of [[45,89],[20,101],[5,109],[-16,118],[30,64],[15,60]]) {
 }
 assert.equal((shader.f.match(/shine\+=walkway\(/g)||[]).length,5);
 assert.equal((shader.f.match(/sevit\(shine,nearest,/g)||[]).length,3);
+// The Seorae channel extends beyond the river ribbon. Test both the
+// rendered surface and the water a swimmer finds under each footbridge.
+{
+  const tiles = [0, 1].map(i => decodeSurfaceTile(readFileSync(
+    new URL('../public/chunks/height_' + i + '_6.bin', import.meta.url))));
+  const tile = x => tiles[Math.floor(x / 1000)];
+  const heightAt = (x, z) => fineHeight(tile(x), x, z);
+  const coverAt = (x, z) => {
+    const t = tile(x);
+    return t.cover[Math.round((z - t.z0) / t.cell) * t.n + Math.round((x - t.x0) / t.cell)];
+  };
+  const G = { hanRiver: han, heightAt, coverAt, st: { pos: new Vector3(), mode: 'walk' } };
+  const swim = createSwim({ G, THREE: { Raycaster, Vector3 }, toast() {} });
+  const at = (x, z) => {
+    probe.ray.origin.set(x, 50, z);
+    const hits = probe.intersectObject(water);
+    assert.equal(hits.length, 1, 'gap or double water at ' + [x, z]);
+    assert.ok(Math.abs(hits[0].point.y - han.waterY) < .001);
+    assert.ok(hits[0].uv.x > -.066, 'water fades before the bank at ' + [x, z]);
+    assert.ok(heightAt(x, z) < han.waterY - .1, 'dry channel at ' + [x, z]);
+    assert.equal(swim.waterAt(x, z)?.han, true);
+  };
+  for (const [a, b, c, d] of BRIDGES) {
+    const x = (a + c) / 2, z = (b + d) / 2;
+    at(x, z);
+    assert.equal(swim.query(x, z)?.S, han.waterY);
+    assert.equal(swim.query(a, b), null);
+    assert.equal(swim.query(c, d), null);
+  }
+  for (const [x, z] of [[844, 6629], [885, 6621], [962, 6615], [1068, 6580],
+    [1158, 6543], [1210, 6490], [1304, 6370]]) at(x, z);
+  // The coarse water mask reaches up onto the grass. Do not fall
+  // through to the generic swim rule on either dry bank.
+  for (const [x, z] of [[839, 6619], [1160, 6561], [1219, 6429]]) {
+    assert(heightAt(x, z) > han.waterY);
+    assert(!swim.waterAt(x, z)?.deep, 'dry bank at ' + [x, z]);
+    assert.equal(swim.query(x, z), null);
+  }
+  swim.dispose();
+}
 const {axis,uv,position}=light.geometry.attributes;
 const triangles=light.geometry.index.count/3;
 assert.ok(triangles<10000 && triangles===position.count/2);
