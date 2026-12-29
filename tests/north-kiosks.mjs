@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 import * as T from '../src/three-ns.js';
+import { BackSide } from 'three';
 import { createKoreaStreamer } from '../src/korea-stream.js';
 import { placeCivic } from '../src/civic-props.js';
 import { streetSampler } from '../scripts/north/street-sampler.mjs';
@@ -1383,6 +1384,7 @@ try{
       const hand=scene.getObjectByName('KP Hwado raker');
       const floor=pans.surface.floor,fixed=collider.extra.length;
       assert.ok(field&&hand&&!hand.visible&&fixed>base);
+      assert.equal(field.material.shadowSide,BackSide, "Hwado salt pans cast shadows from the back face");
       const main=measure(field,true,false,true),worker=measure(hand,false);
       const tris=main.tris+worker.tris,bytes=main.bytes+worker.bytes;
       assert.ok(tris<=20000&&bytes<=2000000);
