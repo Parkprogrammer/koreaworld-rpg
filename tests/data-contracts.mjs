@@ -13,6 +13,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { urls as ruralFiles } from '../public/app-ext/regional/district/rural-index.js';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
+import { districts as hallDistricts } from '../public/journey/village-halls/catalog.js';
+import { validate as checkHalls } from '../public/journey/village-halls/core.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs as villageHubs } from '../public/journey/township-villages.js';
@@ -407,6 +409,14 @@ const tourGuides = tours.map(([id, , url]) => {
   return name;
 });
 assert.equal(new Set(tourGuides).size, tourGuides.length, 'duplicate tour pack');
+for (const district of hallDistricts) {
+  const key = createHash('sha256').update(district[0]).digest('hex').slice(0, 12);
+  const name = 'village-halls/' + key + '.json';
+  assert.equal(district[2].href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name));
+  checkHalls(json(name), district);
+  buildConsumers[name] = ['public/journey/village-halls/catalog.js'];
+}
 const libraryFiles = new Set();
 for (const [region,,url] of libraryAreas) {
   const name = 'library-local/'+url.pathname.split('/').at(-1);

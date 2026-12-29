@@ -960,6 +960,7 @@ const owners = [
     ['connection-libraries']],
   [/^(?:(?:data|public)\/journey\/local-quiz\/|scripts\/local-quiz\/)/, ['local-quiz-places', 'local-quiz-place-review', 'local-quiz-practice', 'local-quiz-replay']],
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
+  [/^(?:public\/(?:data|journey)\/village-halls\/|scripts\/regional-services\/village-hall(?:-pages\.mjs|s\.py)|data\/places\/(?:village-halls\.json|regional-town-parts\.json\.gz))/, ['village-halls', 'village-halls-ui']],
   [/^(?:public\/journey\/museum-|scripts\/journey\/museum-|data\/places\/museum-facilities\.json$|scripts\/regional-services\/(?:import-museum-facilities|portal_source)\.py$)/,
     ['museum-directory','museum-facilities']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
