@@ -21,6 +21,11 @@ class Table:
     title: str
     name: str
     minimum: int
+    village_programs: bool = False
+
+    def __post_init__(self):
+        if self.village_programs and self.pk != 15013113:
+            raise ValueError("Only the village table provides program categories")
 
     @property
     def url(self):
@@ -72,7 +77,16 @@ def region(item, codes):
     return ""
 
 
-def download(table, read=get):
+def download(table, read=get, *, classify_library=False, classify_sports=False, classify_markets=False,
+             classify_museums=False):
+    if classify_museums and table.pk != 15017323:
+        raise ValueError("Expected a museum or gallery")
+    if classify_markets and table != TABLES["traditional"]:
+        raise ValueError("Expected a traditional market")
+    if classify_sports and table.pk not in (15012890, 15013117):
+        raise ValueError("Expected a public park or open facility")
+    if classify_library and table != TABLES["library"]:
+        raise ValueError("Library classification requires table 15013109")
     terms = read(table.terms)
     if not re.search(r"이용허락범위\s*제한 없음", terms):
         raise ValueError(f"Recheck terms at {table.terms}")
@@ -98,10 +112,43 @@ def download(table, read=get):
             raise ValueError(f"Incomplete portal page for {table.pk}")
         for item in items:
             rows.append({
+                **({"programs": item[codes["체험프로그램구분"]]} if table.village_programs else {}),
                 "name": item[codes[table.name]],
                 "lat": item.get(codes["위도"]),
                 "lon": item.get(codes["경도"]),
                 "date": item[codes["데이터기준일자"]],
                 "province": region(item, codes),
             })
+            if classify_museums:
+                rows[-1].update(
+                    operator=item[codes["박물관미술관구분"]],
+                    facilities=item.get(codes["편의시설정보"]),
+                )
+            if classify_sports:
+                if table.pk == 15012890:
+                    rows[-1].update(sports=item[codes["공원보유시설(운동시설)"]], free=False)
+                else:
+                    rows[-1].update(
+                        sports=item[codes["개방시설유형구분"]],
+                        free=item[codes["유료사용여부"]] == "N" and
+                        item[codes["사용료"]] in ("", "0") and
+                        item[codes["초과사용료"]] in ("", "0"),
+                    )
+            if classify_library:
+                rows[-1].update(
+                    kind=item[codes["도서관유형"]],
+                    seats=item.get(codes["열람좌석수"]),
+                    books=item.get(codes["자료수(도서)"]),
+                    district=item[codes["시군구명"]],
+                    unavailable=bool(re.search(
+                        r"폐관|임시휴관|폐업|운영중단|리모델링|장기휴관",
+                        str(item.get(codes["휴관일"]) or "").replace(" ", ""),
+                    )),
+                )
+            if classify_markets:
+                rows[-1].update(
+                    type=item[codes["시장유형"]],
+                    cycle=item[codes["시장개설주기"]],
+                    goods=item[codes["취급품목"]],
+                )
     return rows

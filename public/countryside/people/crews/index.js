@@ -3,6 +3,7 @@
 // The sources take turns: two are asked in one look, the others answer what they said last.
 import { atBanks } from './banks.js';
 import { inFields } from './fields.js';
+import { inGardens } from '../../../gardens/live/crew.js';
 import { onHills } from './hills.js';
 import { inOrchards } from './orchards.js';
 import { onQuays } from './quays.js';
@@ -16,14 +17,14 @@ const JUMP = 150; // metres: the player was carried somewhere else, so what was 
 
 export function createCrews(env, spots) {
   const sources = [
-    inVillages(env), inYards(env), inFields(env), inOrchards(env), onHills(env), onQuays(env, spots), atBanks(env), onPitches(env), onCourses(env), onGrounds(env, spots),
+    inVillages(env), inYards(env), inFields(env), inOrchards(env), onHills(env), onQuays(env, spots), atBanks(env), inGardens(env), onPitches(env), onCourses(env), onGrounds(env, spots),
   ];
   const said = sources.map(() => []);
   let turn = 0;
   let last = null;
   return (x, z, r, clock) => {
-    if (!last || Math.hypot(x - last[0], z - last[1]) > JUMP) said.fill([]);
-    last = [x, z];
+    if (!last || clock.key !== last[2] || Math.hypot(x - last[0], z - last[1]) > JUMP) said.fill([]);
+    last = [x, z, clock.key];
     for (let k = 0; k < 2; k++) {
       said[turn] = sources[turn](x, z, r, clock);
       turn = (turn + 1) % sources.length;

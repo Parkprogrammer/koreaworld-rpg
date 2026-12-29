@@ -2,7 +2,7 @@
 // bridge profiles, including the low graphics path and the legacy fallback.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Scene, Vector3, AdditiveBlending, Raycaster, PerspectiveCamera } from 'three';
+import { Scene, Vector3, AdditiveBlending, Raycaster, PerspectiveCamera, Frustum, Matrix4 } from 'three';
 import { tSeoulNight, fountainOn, setHanRiverData, setHanWaterShader } from '../src/hanriver.js';
 import { buildHanRiverSystem } from '../src/han-river-build.js';
 import { decodeTerrainTile } from '../src/chunk-format.js';
@@ -40,7 +40,7 @@ for (const [i,row] of raw.packed.entries()) {
   for (const s of at) assert.ok(real.some(p=>Math.abs(p-s)<=1),'reflection without a pier '+i+' '+s);
   for (const s of real) if (s>row[6] && s<row[7]) assert.ok(at.some(p=>Math.abs(p-s)<=1),'pier without a reflection '+i+' '+s);
 }
-const scene=new Scene(), han=buildHanRiverSystem(scene,origin);
+const scene=new Scene(), eye=new Vector3(), han=buildHanRiverSystem(scene,origin,undefined,undefined,eye);
 const water=han.group.getObjectByName('han-water');
 const {material,geometry}=water, {uniforms:u}=material;
 assert.equal(material.fog,true);
@@ -70,11 +70,28 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
   cam.position.y=6; draw(); draw();
   assert.equal(log.length,2); assert.equal(log[0],log[1]);
   assert.deepEqual(info.toArray(),[1,0,0,3.55]);
-  target={}; draw(); assert.equal(info.x,0); assert.equal(log.length,2);
-  s.userData.mirror={ready:true,camera:cam,target,texture:{},depth:{},linear:true,vp:cam.projectionMatrix}; draw();
-  assert.deepEqual(info.toArray(),[1,1,1,3.55]); assert.equal(log.length,2);
-  s.userData.mirror.ready=false; draw(); assert.equal(info.x,0);
-  s.userData.mirror.ready=true; cam.position.y=600; draw(); assert.equal(info.x,0);
+  const {uMirror,uMirrorDepth}=m.material.uniforms;
+  function unbound() {
+    draw();
+    assert.equal(info.x,0);
+    assert.equal(uMirror.value,null);
+    assert.equal(uMirrorDepth.value,null);
+  }
+  target={samples:4,texture:{},depthTexture:{}}; unbound(); assert.equal(log.length,2);
+  const mirror=s.userData.mirror={ready:true,camera:cam,target,texture:target.texture,depth:target.depthTexture,linear:true,vp:cam.projectionMatrix};
+  function reflected() {
+    draw();
+    assert.deepEqual(info.toArray(),[1,1,1,3.55]);
+    assert.equal(uMirror.value,target.texture);
+    assert.equal(uMirrorDepth.value,target.depthTexture);
+    assert.equal(log.length,2);
+  }
+  reflected();
+  target.samples=0; unbound(); // stale ready flag on a reused target
+  target.samples=4; reflected();
+  mirror.ready=false; unbound();
+  mirror.ready=true; reflected();
+  cam.position.y=600; unbound();
   // The release build must not strip the copy: phones would get a black river.
   assert.ok(!/RENDERER_DROP = .*copyFramebufferToTexture/.test(readFileSync(new URL('../scripts/vite-three-lean.mjs',import.meta.url),'utf8')));
 }
@@ -122,7 +139,15 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
   // No flat soffit: from below, the slab, a girder and a cross beam sit at different heights.
   const near=han.group.getObjectByName('han-bridge-near');
   assert.equal(near.visible,false);
-  han.nearAt(cx,cz);
+  // Even the first render list needs the details. Moving a second
+  // camera during a pass must not dispose the main camera's geometry.
+  eye.set(cx,20,cz);
+  han.update(1,null,'noon');
+  const collected=near.geometry, other=new PerspectiveCamera();
+  other.position.set(-3661,20,9000);other.updateMatrixWorld();
+  concrete.onBeforeRender(null,scene,other,concrete.geometry,concrete.material);
+  concrete.onAfterRender(null,scene,other,concrete.geometry,concrete.material);
+  assert.equal(near.geometry,collected);
   assert.ok(near.visible && near.material===concrete.material);
   const tris=near.geometry.index.count/3;
   assert.ok(tris>5000 && tris<40000,'near parts '+tris);
@@ -165,13 +190,50 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
     for(let j=0;j<a.count;j++)if(Math.hypot(a.getX(j)-x,a.getZ(j)-z)<35)posts++;
     assert.ok(posts>100,'Mapo near railing posts at '+s);
   }
+  const steel=han.group.children.find(m=>m.material.customProgramCacheKey()==='painted-steel');
+  for(const mesh of [concrete,steel,near,light]) {
+    const {color,position}=mesh.geometry.attributes;
+    assert.ok(color.normalized && color.array instanceof Uint8Array);
+    assert.equal(color.count,position.count);
+  }
   // Away from the river the extra batch is not drawn. The triangle total stays bounded.
-  han.nearAt(-3661,9000);
+  eye.set(-3661,20,9000);
+  han.update(2,null,'noon');
   assert.equal(near.visible,false);
+  assert.equal(near.geometry.index,null,'release the railing batch after leaving');
   let total=0;
   han.group.children.forEach(m=>total+=(m.geometry.index?.count||0)/3);
   assert.ok(total+40000<355000,'bridge triangles '+total);
   console.log('Hannam near parts',tris,'all bridges',total,'soffit levels',heights.size);
+  // Looking to either side of Mapo from Yeouido used to submit its entire
+  // deck (over 130k triangles) even though the bridge was outside the view.
+  const camera=new PerspectiveCamera(65,844/390,.3,24e3), point=new Vector3();
+  camera.position.set(-4659,18.19,4504.57);
+  for(const angle of [30,240,0]) {
+    camera.rotation.set(8*Math.PI/180,angle*Math.PI/180,0,'YXZ');
+    camera.updateMatrixWorld();
+    const view=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for(const mesh of [concrete,steel]) {
+      const g=mesh.geometry, attr=g.attributes.position;
+      mesh.onBeforeRender(null,scene,camera,g,mesh.material);
+      const {start,count}=g.drawRange;
+      if(mesh===concrete && angle) assert.ok(count>0 && count/3<65e3,'culled Mapo at '+angle);
+      // A skipped quad must lie entirely beyond one plane. This also
+      // checks the first and last indices when the view turns back.
+      for(let i=0;i<g.index.count;i+=6) if(i<start || i>=start+count) {
+        const j=i/6*4;
+        let outside=false;
+        for(const plane of view.planes) {
+          let k=0;
+          while(k<4 && plane.distanceToPoint(point.fromBufferAttribute(attr,j+k))<0) k++;
+          if(k===4) { outside=true; break; }
+        }
+        if(!outside) assert.fail('missing bridge quad '+j+' at '+angle);
+      }
+      mesh.onAfterRender(null,scene,camera,g,mesh.material);
+      assert.deepEqual(g.drawRange,{start:0,count:Infinity},'a ray after drawing must see the full bridge');
+    }
+  }
 }
 assert.ok(light.material.forceSinglePass && !light.material.depthWrite);
 assert.equal(light.material.blending,AdditiveBlending);
