@@ -125,3 +125,60 @@ test('prefix offsets include the last boarding across byte and word boundaries',
     assert.equal(planner.plan(3, 4, 610, { maxTransfers: 0 }).arrive, 619);
   }
 });
+
+test('one and two daily departures retain minute limits and a private sorted schedule', () => {
+  for (const [input, expected] of [
+    [[0], [0]], [[2879], [2879]], [[0, 2879], [0, 2879]],
+    [[1441, 1439], [1439, 1441]], [[540, 540], [540]]
+  ]) {
+    const service = serviceFor(route([0, 1], input, [0, 5]), stops);
+    input.fill(600);
+    assert.deepEqual([...service.times], expected);
+    assert.equal(service.previous, service.times);
+  }
+  for (const input of [[-1], [0, 2880], [1.5, 2], Array(1), [10, 0, 3000]]) {
+    assert.throws(() => serviceFor(route([0, 1], input, [0, 5]), stops), RangeError);
+  }
+});
+
+test('busy platforms recalculate times, preserve loop positions and isolate returned rows', () => {
+  const routes = Array.from({ length: 25 }, (_, i) => ({
+    ...route([0, 1, 0, 2, 3], [480 + i, 1080 - i], [0, 3, 7, 9, 14]),
+    departuresEstimated: i % 2 === 0, publishedOrigins: [480],
+    previousDepartures: i % 3 ? [1441] : [1439], nextDepartures: [i]
+  }));
+  const planner = createPlanner({ stops, routes });
+  for (const stop of [0, 1, 0, 2, 0]) {
+    for (const time of [0, 479, 480, 480.1, 482, 482, 1060, 1259, 1260, 1439, 1440, 480]) {
+      // The filtered path reads every call in the original route order.
+      const expected = planner.board(stop, time, () => true);
+      const rows = planner.board(stop, time);
+      assert.deepEqual(rows, expected);
+      rows.reverse();
+      rows[0].depart = -1;
+      rows.length = 1;
+      assert.deepEqual(planner.board(stop, time), expected);
+      const calls = [];
+      const only = planner.board(stop, time, (r, i) => {
+        calls.push([routes.indexOf(r), i]);
+        return r === routes[3];
+      });
+      assert.deepEqual(only, expected.filter(row => row.route === 3));
+      assert.deepEqual(calls, routes.flatMap((_, i) =>
+        stop === 0 ? [[i, 0], [i, 2]] : [[i, stop === 1 ? 1 : 3]]));
+    }
+  }
+});
+
+test('the last call remains visible for ended, overnight and explicitly closed services', () => {
+  const planner = createPlanner({ stops, routes: [
+    route([0, 1], [0, 1439], [0, 1]),
+    route([0, 1], [20], [0, 1]),
+    route([0, 1], [], [0, 1]),
+    route([0, 1], [1441], [0, 1])
+  ] });
+  const view = t => planner.board(0, t).map(r => [r.route, r.depart, r.last]);
+  assert.deepEqual(view(0), [[0, 0, 1439], [3, 1, 1], [1, 20, 20], [2, null, null]]);
+  assert.deepEqual(view(21), [[0, 1439, 1439], [3, 1441, 1441], [1, null, 20], [2, null, null]]);
+  assert.deepEqual(view(1440), [[3, 1441, 1441], [0, null, 1439], [1, null, 20], [2, null, null]]);
+});

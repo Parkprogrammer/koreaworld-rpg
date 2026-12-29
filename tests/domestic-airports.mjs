@@ -357,6 +357,8 @@ function checkGate(a,model,s) {
   }
   for(const stage of ['release','push','taxi','roll','climb','cruise','approach','land','dock'])assert.ok(stages.has(stage),stage);
   assert.ok(!st.airRide && target.boarding.inside);
+  assert.equal(coll.extra.filter(box=>box===target.boarding.stand.hull).length,1,
+    'normal docking restores the parked aircraft collision shape once');
   assert.ok(Math.abs(p.y-dest.y-sill)<.01);
   assert.equal(st.mode,'walk');
   const door=trip.route.target;
@@ -386,8 +388,14 @@ function checkGate(a,model,s) {
     // This independent walk-up arrival has no seat. A previous hub flight
     // may still have its ticket while waiting for the baggage carousel.
     st.airTrip=null;
+    // A late destination download can put reserve and arrive in one
+    // frame, before update has removed the parked aircraft.
+    atTime(4*period+10);
+    assert.equal(coll.extra.filter(box=>box===s.hull).length,1);
     assert.ok(gate.reserve(t,0));
     gate.arrive(t,st,noop);
+    assert.equal(coll.extra.filter(box=>box===s.hull).length,1,
+      'late docking keeps a single collision shape');
     const messages=[], notify=text=>messages.push(text);
     move(t.door-at()[0],0,notify);
     move(0,-17-at()[1],notify);

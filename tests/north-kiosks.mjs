@@ -31,6 +31,10 @@ import { jadeRow } from '../public/app-ext/north-world.js';
 import { createScenery as rajinShops } from '../public/app-ext/north-rajin-front.js';
 import { foodStreet } from '../public/app-ext/north-world.js';
 import { createScenery as noodleHouse } from '../public/app-ext/north-hoeryong-row.js';
+import { pasture } from '../public/app-ext/north-world.js';
+import { createScenery as sheepFarm } from '../public/app-ext/north-sepho-pasture.js';
+import { pukan } from '../public/app-ext/north-world.js';
+import { createScenery as tileLane } from '../public/app-ext/north-pukan-lane.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -197,6 +201,8 @@ try{
   points.push([paddyLane.x,paddyLane.z]);
   points.push([jadeRow.x,jadeRow.z]);
   points.push([foodStreet.x,foodStreet.z],[foodStreet.x-89,foodStreet.z+165]);
+  points.push([pasture.x,pasture.z],[pasture.x-92,pasture.z-159]);
+  points.push([pukan.x,pukan.z],[pukan.x+34,pukan.z-12]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -234,7 +240,7 @@ try{
   points.push([chimchon.x,chimchon.z+120]);
   const {collider,surfaceAt,heightAt,coverAt,trees,roadsOfChunk}=await streetSampler(world,manifest,points);
   const context={
-    beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){},fillRect(){},
+    beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){},fillRect(){},clearRect(){},
     fillText(){},strokeText(){},
     closePath(){},scale(){},ellipse(){},rect(){},clip(){},
     save(){},restore(){},translate(){},createLinearGradient(){return {addColorStop(){}};},
@@ -4361,6 +4367,173 @@ try{
       assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
       assert.equal(foot(X,Z),undefined);
       console.log('[PASS] Hoeryong, pavers, noodle stall, visitors and release',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
+  // Sepho. Step between the fences, approach both folds and the
+  // feed aisle, then leave a walking flock and its grass behind.
+  {
+    const {x,z,angle}=pasture,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const n=world.north,place=n.places.find(p=>p.name==='세포등판 목장 (위치 추정)');
+    assert.equal(place?.en,'Sepho Tableland Farm (approximate location)');
+    const [px,pz,yaw]=n.view(place.name,place.x,place.z);
+    const [X,Z]=at(1.22,-12.5),[tx,tz]=at(0,.717);
+    assert.ok(Math.hypot(X-px,Z-pz)<.01&&Math.cos(Math.atan2(tx-px,pz-tz)+yaw)>.999);
+    const old=globalThis.__game,media=globalThis.matchMedia,pref={matches:false},weather={mode:'clear'};
+    globalThis.__game={clockH:()=>11,weather};
+    globalThis.matchMedia=()=>pref;
+    try{
+      const row=sheepFarm({T,scene,collider,sites:[pasture],terrain:n.terrain});
+      await row.ready;
+      const still=scene.getObjectByName('KP Sepho pasture'),team=scene.getObjectByName('KP Sepho sheep');
+      assert.ok(still&&team&&!team.visible);
+      const bed=measure(still,true,false,true),move=measure(team,false,false,true);
+      const tris=bed.tris+move.tris,bytes=bed.bytes+move.bytes;
+      assert.ok(tris<=43000&&bytes<1730000);
+      const g=still.geometry,foot=row.surface.floor;
+      const bars=collider.extra.length,open=(u,v)=>{
+        const [x,z]=at(u,v);
+        return !collider.push({x,z},.376,(foot(x,z)??surfaceAt(x,z))+.472);
+      };
+      const update=(ms,k='summer',hour=11,pos=pasture)=>{
+        row.watch(()=>({k}),hour,pos);row.frame(ms,pos,hour);
+      };
+      const [hx,hz]=at(-4.572,-5.171);
+      update(0,'summer',11,{x:hx,z:hz});
+      assert.ok(!team.visible&&open(-4.572,-5.171));
+      update(399);
+      assert.ok(team.visible&&!open(-4.572,-5.171));
+      assert.ok(!open(1.984,-5.5)&&!open(7.168,3.75));
+      assert.equal(foot(...at(0,4.99)),pasture.y+.052);
+      for(const u of [-1.271,0,1.271])for(let i=-142;i<=528;i++)assert.ok(open(u,i*.1));
+      for(const v of [4.58,5.23])for(let i=-110;i<=110;i++)assert.ok(open(i*.1,v));
+      for(const v of [38.98,65.77])for(let i=-330;i<=456;i++)assert.ok(open(i*.1,v));
+      assert.ok(open(1.22,-12.5)&&!open(-26.75,23.901));
+      assert.ok(!open(-7.742,29.332)&&!open(11.103,-2.93));
+      const poses=Object.fromEntries(team.skeleton.bones.map(b=>[b.name,b]));
+      const point=(id,h=0)=>new T.Vector3(0,h,0).applyMatrix4(poses[id].matrixWorld);
+      const group=point('10/body'),toe=point('1/hoof2',-.066);
+      const tips=point('14/comb');
+      const green=g.attributes.color.array.slice(),pos=g.attributes.position.array;
+      const blades=pos.slice();
+      update(2730);
+      assert.ok(group.distanceTo(point('10/body'))>.13);
+      assert.ok(toe.distanceTo(point('1/hoof2',-.066))<.14);
+      assert.ok(tips.distanceTo(point('14/comb'))>.186);
+      assert.ok(point('14/grip1').distanceTo(point('14/shaft',1.166))<.0001);
+      assert.notDeepEqual(blades,pos);
+      pref.matches=true;
+      update(3100);
+      const held=point('10/body'),calm=pos.slice();
+      update(4740);
+      assert.deepEqual(held,point('10/body'));assert.deepEqual(calm,pos);
+      pref.matches=false;
+      update(4930,'spring');
+      assert.notDeepEqual(g.attributes.color.array,green);
+      update(5230,'bare');
+      assert.ok(!team.visible&&g.drawRange.count<g.index.count&&open(-4.572,-5.171));
+      assert.equal(collider.extra.length,bars);
+      update(6120,'autumn');
+      assert.ok(team.visible&&g.drawRange.count===g.index.count);
+      weather.mode='rain';update(6500);
+      assert.ok(!team.visible);assert.deepEqual(g.attributes.color.array,green);
+      weather.mode='clear';update(7310,'summer',11,{x:x+192,z});
+      assert.ok(!team.visible&&g.drawRange.count<g.index.count);
+      update(8000,'summer',19);assert.ok(!team.visible);
+      update(8490);assert.ok(team.visible);
+      row.dispose();row.dispose();
+      assert.equal(bed.getReleased(),3);assert.equal(move.getReleased(),2);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(X,Z),undefined);
+      console.log('[PASS] Sepho barn, feed aisle, flock, weather and release',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
+  // Kaesong. The open gate faces a cobbled T junction. Check both
+  // approaches and the interior paving, changes of time and departure.
+  {
+    const {x,z,angle}=pukan,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const n=world.north,place=n.places.find(p=>p.name==='개성 북안동 기와골목');
+    assert.equal(place?.en,'Buk-an-dong Tiled Alley, Kaesong');
+    const [px,pz,yaw]=n.view(place.name,place.x,place.z);
+    const [X,Z]=at(.36,8.373),[tx,tz]=at(-.148,-3.016);
+    assert.ok(Math.hypot(X-px,Z-pz)<.01&&Math.cos(Math.atan2(tx-px,pz-tz)+yaw)>.999);
+    const old=globalThis.__game,media=globalThis.matchMedia,pref={matches:false},weather={mode:'clear'};
+    globalThis.__game={clockH:()=>11,weather};
+    globalThis.matchMedia=()=>pref;
+    try{
+      const row=tileLane({T,scene,collider,sites:[pukan],terrain:n.terrain});
+      await row.ready;
+      const still=scene.getObjectByName('KP Pukan lane'),team=scene.getObjectByName('KP Pukan neighbours');
+      assert.ok(still&&team&&!team.visible);
+      const bed=measure(still,true,false,true),move=measure(team,false,false,true);
+      const light=still.material.emissiveMap;
+      const tris=bed.tris+move.tris,bytes=bed.bytes+move.bytes+light.image.data.byteLength;
+      assert.ok(tris<=39000&&bytes<1830000);
+      assert.match(n.walls(-76,-91),/north-pukan-courts\.js$/);
+      const g=still.geometry,foot=row.surface.floor;
+      const count=collider.extra.length,open=(u,v)=>{
+        const [x,z]=at(u,v);
+        return !collider.push({x,z},.376,Math.max(foot(x,z)??-Infinity,surfaceAt(x,z))+.472);
+      };
+      const step=(ms,k='summer',hour=11,pos=pukan)=>{
+        row.watch(()=>({k}),hour,pos);row.frame(ms,pos,hour);
+      };
+      step(30);
+      assert.ok(team.visible&&collider.extra.length===count+1);
+      for(let j=0;j<=152;j++){
+        const t=j/152;
+        assert.ok(open(.36-.89*t,8.373-10.178*t));
+        assert.ok(open(-.53+.89*t,-1.805-7.1*t));
+      }
+      for(let i=-315;i<=290;i++)assert.ok(open(i/10,Math.max(0,-.01336*i)));
+      assert.ok(!open(-2.87,-2.27)&&!open(2.89,-2.22));
+      assert.ok(open(.36,8.373)&&!open(1.29,-6.49));
+      const bones=Object.fromEntries(team.skeleton.bones.map(b=>[b.name,b]));
+      const centre=id=>new T.Vector3().applyMatrix4(bones[id].matrixWorld);
+      const green=g.attributes.color.array.slice(),was=centre('0/body'),tip=centre('2/can');
+      step(245);
+      assert.ok(was.distanceTo(centre('0/body'))>.12);
+      step(2415);
+      assert.ok(tip.distanceTo(centre('2/can'))>.045);
+      const boy=centre('0/body'),[bx,bz]=at(boy.x,boy.z),pos={x:bx,z:bz};
+      step(2660,'spring',11,pos);
+      assert.equal(collider.extra.length,count+3);
+      assert.notDeepEqual(g.attributes.color.array,green);
+      step(3130,'autumn',11,pos);
+      assert.ok(Math.abs(centre('0/body').x-boy.x)<.001);
+      step(3640,'bare',11,pos);
+      assert.ok(team.visible&&team.geometry.drawRange.start>0&&g.drawRange.count<g.index.count);
+      assert.equal(collider.extra.length,count+2);
+      pref.matches=true;
+      step(4130);
+      const stillPose=centre('1/leg1'),stillCan=centre('2/can');
+      step(6220);
+      assert.deepEqual(centre('1/leg1'),stillPose);assert.deepEqual(centre('2/can'),stillCan);
+      pref.matches=false;
+      assert.deepEqual(g.attributes.color.array,green);
+      weather.mode='rain';step(6430);
+      assert.ok(!team.visible&&collider.extra.length===count);
+      weather.mode='clear';step(7530,'summer',11,{x:x+172,z});
+      assert.ok(!team.visible);
+      step(8010,'summer',21);
+      assert.ok(!team.visible&&still.material.emissiveIntensity>0);
+      step(8720);
+      assert.ok(team.visible&&still.material.emissiveIntensity===0);
+      let freed=false;
+      light.addEventListener('dispose',()=>{freed=true;});
+      row.dispose();row.dispose();
+      assert.ok(freed);
+      assert.equal(bed.getReleased(),3);assert.equal(move.getReleased(),2);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(X,Z),undefined);
+      console.log('[PASS] Pukan gate, school walk, watering can, seasons and release',tris,'triangles',bytes,'bytes');
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;

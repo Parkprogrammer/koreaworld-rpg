@@ -251,12 +251,13 @@ function improves(times, stop, arrive) {
   return !times[stop] || arrive + 1 < times[stop];
 }
 
-function markRoutes(frontier, index) {
+function markRoutes(frontier, index, allowed) {
   const marked = new Map();
   const { begin, line, position } = index;
   for (const stop of frontier.keys()) {
     for (let k = begin[stop]; k < begin[stop + 1]; k++) {
       const r = line[k];
+      if (allowed && !allowed[begin.length - 1 + r]) continue;
       if (position[k] < (marked.get(r) ?? Infinity)) marked.set(r, position[k]);
     }
   }
@@ -266,10 +267,10 @@ function markRoutes(frontier, index) {
 // Earliest arrival by number of rides. A route variant shares one offset
 // vector across departures, so a later run cannot overtake an earlier one.
 // Retain a single active run as we sweep each marked route in stop order.
-function rideRound(pack, services, index, frontier, best, target, change, query, finalRide) {
+function rideRound(pack, services, index, frontier, best, target, change, query, finalRide, allowed) {
   const improved = finalRide ? null : new Map();
   let deadline = best.result?.arrive;
-  for (const [route, first] of markRoutes(frontier, index)) {
+  for (const [route, first] of markRoutes(frontier, index, allowed)) {
     const sequence = pack.routes[route].stops;
     // With no transfers left, only the destination can improve the trip.
     // A loop may visit it before boarding and again on the return leg.
@@ -325,19 +326,24 @@ function rideRound(pack, services, index, frontier, best, target, change, query,
 // when a later frontier entry moves the actual boarding upstream.
 // Walk origins remain unrestricted, including terminal-only exits.
 function finalPlatforms(pack, index, target) {
-  const allowed = new Uint8Array(pack.stops.length);
+  // Keep serving lines behind the platform flags in the same temporary
+  // buffer. At a shared bay most lines need not enter the last round's Map.
+  const offset = pack.stops.length;
+  const allowed = new Uint8Array(offset + pack.routes.length);
   const { begin, line } = index;
-  function mark(stops) {
+  function mark(stops, route) {
+    allowed[offset + route] = 1;
     for (let i = 0; i < stops.length - 1; i++) allowed[stops[i]] = 1;
   }
   // The boarding index deliberately omits the last stop of each line.
-  for (const { stops } of pack.routes) {
-    if (stops[stops.length - 1] === target) mark(stops);
+  for (let route = 0; route < pack.routes.length; route++) {
+    const stops = pack.routes[route].stops;
+    if (stops[stops.length - 1] === target) mark(stops, route);
   }
   for (let k = begin[target]; k < begin[target + 1]; k++) {
     if (k > begin[target] && line[k - 1] === line[k]) continue;
     const stops = pack.routes[line[k]].stops;
-    if (stops[stops.length - 1] !== target) mark(stops);
+    if (stops[stops.length - 1] !== target) mark(stops, line[k]);
   }
   return allowed;
 }
@@ -370,6 +376,11 @@ function interchange(improved, best, walk, index, allowed) {
   return frontier;
 }
 
+function compareEntries(a, b) {
+  return (a.depart ?? Infinity) - (b.depart ?? Infinity)
+    || Number(a.estimated) - Number(b.estimated) || a.route - b.route || a.index - b.index;
+}
+
 export function createPlanner(pack) {
   const { stops, routes } = pack;
   const count = stops.length;
@@ -377,18 +388,40 @@ export function createPlanner(pack) {
   const services = routes.map(route => serviceFor(route, stops));
   let walk;
 
+  // Repeated checks at the same terminal usually have the same order.
+  // Keep at most two lists of visit numbers, never rows or departure
+  // times. Filters still see the original sequence, including loops.
+  let recent, other;
   function board(stop, minute, accept) {
     if (!validStop(stop, count) || !validTime(minute)) return [];
+    const start = index.begin[stop], size = index.begin[stop + 1] - start;
+    const time = Math.ceil(minute);
+    // Two 128-call boards at eight bytes per call need at most 2 KiB.
+    const busy = !accept && size >= 16 && size <= 128;
+    const candidate = recent?.stop === stop ? recent : other;
+    const order = busy && candidate?.stop === stop ? candidate : null;
     const rows = [];
-    for (let k = index.begin[stop]; k < index.begin[stop + 1]; k++) {
-      const route = index.line[k];
-      // Check only this platform's indexed calls before computing times
-      // and sorting. A busy county terminal can have hundreds of calls.
-      if (accept && !accept(routes[route], index.position[k])) continue;
-      rows.push(boardEntry(route, index.position[k], services[route], Math.ceil(minute)));
+    let sorted = !!order;
+    for (let i = 0; i < size; i++) {
+      const route = order ? order.calls[2 * i] : index.line[start + i];
+      const position = order ? order.calls[2 * i + 1] : index.position[start + i];
+      if (accept && !accept(routes[route], position)) continue;
+      const row = boardEntry(route, position, services[route], time);
+      if (sorted && i && compareEntries(rows[i - 1], row) > 0) sorted = false;
+      rows.push(row);
     }
-    return rows.sort((a, b) => (a.depart ?? Infinity) - (b.depart ?? Infinity)
-      || Number(a.estimated) - Number(b.estimated) || a.route - b.route || a.index - b.index);
+    if (sorted) return rows;
+    rows.sort(compareEntries);
+    if (busy) {
+      const calls = order?.calls || new Uint32Array(size * 2);
+      for (let i = 0; i < size; i++) {
+        calls[2 * i] = rows[i].route;
+        calls[2 * i + 1] = rows[i].index;
+      }
+      if (recent?.stop !== stop) other = recent;
+      recent = { stop, calls };
+    }
+    return rows;
   }
 
   function plan(from, to, minute, { maxTransfers = 2, transferArrival } = {}) {
@@ -410,13 +443,14 @@ export function createPlanner(pack) {
       walk ??= createWalkIndex(stops);
       frontier = interchange(frontier, best, walk, index);
     }
+    let allowed;
     for (let round = 0; frontier.size && round <= maxTransfers; round++) {
       const change = round || continuing ? CHANGE_MINUTES : 0;
-      const improved = rideRound(pack, services, index, frontier, best, to, change, query, round === maxTransfers);
+      const improved = rideRound(pack, services, index, frontier, best, to, change, query, round === maxTransfers, allowed);
       if (round === maxTransfers || !improved.size) break;
       walk ??= createWalkIndex(stops);
       // Small frontiers cost less to inspect directly.
-      const allowed = round + 1 === maxTransfers && improved.size >= 32
+      allowed = round + 1 === maxTransfers && improved.size >= 32
         ? finalPlatforms(pack, index, to) : null;
       frontier = interchange(improved, best, walk, index, allowed);
     }

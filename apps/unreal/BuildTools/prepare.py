@@ -540,9 +540,9 @@ def check_reader(meshes):
     with tempfile.TemporaryDirectory() as work:
         exe = Path(work) / ("check.exe" if SYSTEM == "Windows" else "check")
         root = meshes[0].parents[1]
-        for name in ("overlay", "skips", "check"):
+        for name in ("pace", "overlay", "skips", "check"):
             build(PROJECT / "BuildTools" / (name + ".cpp"), exe)
-            if name == "overlay":
+            if name in ("pace", "overlay"):
                 subprocess.run([str(exe)], check=True)
             if name == "skips":
                 if shutil.which("node") and has_rule(root, "stone.mjs"):
