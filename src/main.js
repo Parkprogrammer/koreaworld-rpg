@@ -28,6 +28,7 @@ import { createZeroHitch, warmHidden } from './zero-hitch.js';
 import { getJ, loadSeoulBootData } from './seoul-boot.js';
 import { cgcFloorAt, cgcUnder } from './cheonggyecheon.js';
 import { createWalking } from './walking.js';
+import { nightRoads } from './night-flight.js';
 import { landmarkModule, modelModule, modelTask } from './model-module.js';
 import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createSuitUp } from './suit-up.js';
@@ -799,7 +800,11 @@ const upSun = (x, y, z) => {
   placeSun(sun, sunDir, x, y, z, g, alt, S, st.mode === 'fly');
   farShadow?.update(x, g, z, alt, sunDir);
 };
-let flightGlow, loadingGlow, cityBlocks, loadingBlocks;
+const updateNightRoads = nightRoads(scene, async cancelled => {
+  const { flightLights } = await modelModule('app-ext/flight-lights.js')();
+  if (!cancelled()) return flightLights(manifest.mapRoads, heightAt, coverAt, nightUniform, { value: 0 }, { THREE, bridgeSurfaceAt, cancelled });
+});
+let cityBlocks, loadingBlocks;
 // Depth is finest just behind the near plane. At 30 cm two surfaces 2 km away have to lie a metre apart to keep their order, so bridges,
 // lane paint and tower walls flickered in flight. In open air the plane moves out to 2.4 m, in steps so that it rarely changes.
 // Below 30 m trees, poles and wires are close. 2.5: the corners of a wide picture reach that much further than its middle.
@@ -817,26 +822,14 @@ const upFog = h => {
   if (camera.near !== near) { camera.near = near; upCam(); }
   const alt = Mx(0, h); scene.fog.near = (env?.fogNear ?? 260) + alt * 2.5; scene.fog.far = (env?.fogFar ?? 5800) + alt * 6; env?.setAltitude(alt);
   const light = nightUniform.value;
-  if (alt > 75 && light > .44 && manifest?.mapRoads && !loadingGlow) {
-    loadingGlow = modelModule('app-ext/flight-lights.js')().then(async ({ flightLights }) => {
-      flightGlow = await flightLights(manifest.mapRoads, heightAt, coverAt, nightUniform, { value: 0 }, { THREE, bridgeSurfaceAt });
-      scene.add(flightGlow);
-    }).catch(e => console.warn('Seoul road lights', e));
-  }
-  const overSeoul = Ma(camera.position.x) < 24000 && Ma(camera.position.z) < 24000;
+  const distance = Mx(Ma(camera.position.x), Ma(camera.position.z)), overSeoul = distance < 24000;
+  if (manifest?.mapRoads) updateNightRoads(distance, alt, light);
   if (!loadingBlocks && overSeoul && light > .44 && alt > 60 && streamer?.hlod) {
     loadingBlocks = Promise.all([modelModule('app-ext/night-buildings.js')(), getJ(assetUrl('data/seoul-night-buildings.bin'), 'arrayBuffer')])
       .then(([m, buf]) => { cityBlocks = m.nightBuildings(scene, streamer.hlod, buf, heightAt, { THREE, planes, inSphere, ROOF_PALETTE, CHUNK_SIZE }); })
       .catch(e => console.warn('Seoul night buildings', e));
   }
   cityBlocks?.update(camera.position, overSeoul && light > .44 && alt > 80);
-  if (flightGlow) {
-    flightGlow.visible = light > .44 && alt > 100 && Ma(camera.position.x) < 30000 && Ma(camera.position.z) < 30000;
-    const u = flightGlow.material.uniforms;
-    u.time.value = performance.now() * .001;
-    u.altitude.value = alt;
-    u.horizon.value = scene.fog.far;
-  }
   const tf = Mx(24e3, alt * 10); if (Ma(camera.far - tf) > 25) { camera.far = tf; upCam(); }
 };
 let vistaT = 0, camSY = NaN;
