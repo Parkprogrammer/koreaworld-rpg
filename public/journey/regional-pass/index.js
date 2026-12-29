@@ -76,7 +76,7 @@ export async function connect(ctx) {
       } else {
         b = el('button',text,'display:block;box-sizing:border-box;min-height:44px;padding:10px 13px;border:0;border-radius:10px;text-align:left;white-space:normal;cursor:pointer;font:inherit;'+
           (primary?'background:#a2edc8;color:#102d32;':'background:#21464b;color:#fff;')+
-          (parent===head?'':'margin:7px 0;width:100%'),parent);
+          (parent===head?'':'margin:7px 0;width:100%;overflow-wrap:anywhere'),parent);
         if (kind) templates[kind] = b.cloneNode(false);
       }
       b.onclick = e => { if (!disposed && d.open) return fn(e); };
