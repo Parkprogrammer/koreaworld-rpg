@@ -24,6 +24,7 @@ export function mount(root, ctx) {
     release = null;
   }
   const sports = event => directory(event, sports, () => import('./sports/view.js').then(m => m.openSports));
+  const storage = event => directory(event, storage, () => import('./storage/view.js').then(m => m.openStorage));
   const camps = event => directory(event, camps, () => import('./camps/view.js').then(m => m.openCamps));
   async function directory(event, retry, load) {
     if (disposed || !root.contains(event.currentTarget)) return;
@@ -153,7 +154,7 @@ export function mount(root, ctx) {
     toggle.setAttribute('aria-pressed', String(planning));
     const actions = element('div', '', 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px');
     actions.append(toggle, button(t('운동장 세 곳 돌기'), sports));
-    root.append(actions, button(t('사계절 캠핑 도장'), camps));
+    root.append(actions, button(t('사계절 캠핑 도장'), camps), button(t('자전거 보관소 찾기'), storage));
     if (planning) root.append(muted(t('시작할 구간을 고르면 걸을 시간과 오르막에 맞춰 일정을 나눠요.')));
     root.append(search, controls, counter, cards, credits(t));
     function draw() {

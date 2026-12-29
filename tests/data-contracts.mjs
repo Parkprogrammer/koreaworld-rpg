@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { source as deskRegister, validate as validateDesks } from '../public/journey/regional-pass/desks/register.js';
 import { regions as campRegions, validate as checkCamps } from '../public/journey/trails/camps/catalog.js';
 import { provinces as villageRegions } from '../public/journey/rural/villages/catalog.js';
 import { validate as checkVillages } from '../public/journey/rural/villages/directory.js';
+import { districtRows as heritageRows } from '../public/journey/local-heritage/catalog.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
 import { tours } from '../public/journey/tour-index.js';
 import { libraryAreas } from '../public/journey/reading-areas.js';
@@ -20,6 +22,8 @@ import { REGIONS } from '../public/traffic-ext/bases.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs as villageHubs } from '../public/journey/township-villages.js';
 import { townshipHubs } from '../public/journey/township-index.js';
+import { pages as storagePages } from '../public/journey/trails/storage/pages.js';
+import { readAreas as storageAreas, readSites as storageSites } from '../public/journey/trails/storage/catalog.js';
 import { areas as cycleAreas } from '../public/journey/trails/cycle-roads/areas.js';
 import { decode as decodeCycleRoads } from '../public/journey/trails/cycle-roads/catalog.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
@@ -63,6 +67,7 @@ function files(dir, extensions) {
 // is world.js: its monolithic source is generated into data/, outside public/.
 // 빌드 단계 소비자: 이 데이터는 런타임이 받지 않고 빌드 스크립트가 읽어 chunks/bake.json 행으로 구움(따릉이 대여소,공원,한강공원)
 const buildConsumers = {
+  'local-heritage/index.json': ['public/journey/local-heritage/load.js'],
   'regional-pass/atlas.json': ['public/journey/regional-pass/atlas-index.js'],
   'regional-pass/port-yeosu.json': ['public/journey/regional-pass/port-extra.js'],
   'regional-pass/transit-bus.json': ['public/journey/regional-pass/transit-extra.js'],
@@ -377,6 +382,7 @@ for (const [id,url] of Object.entries(parkBuses)) {
   buildConsumers[name] = ['public/app-ext/regional/district/park-bus-index.js'];
 }
 const countryJson = files('public/data/country', /\.json$/).map(path => path.slice('public/data/'.length));
+COUNTRY['country/fishing-survey.json'] = 'harbour/survey.js';
 COUNTRY['country/fair-errands.json'] = '../journey/errand-core.js';
 COUNTRY['country/crop-trail.json'] = '../journey/crops/view.js';
 COUNTRY['country/workshops.json'] = 'workshops/index.js';
@@ -401,6 +407,17 @@ for (const [province, url] of marketRegions) {
   assert.ok(!Object.hasOwn(buildConsumers, name), 'duplicate market page');
   checkMarkets(json(name), province);
   buildConsumers[name] = ['public/journey/daily-markets/catalog.js'];
+}
+// One heritage page can serve multiple districts. Resolve each district
+// through the same catalog entry that drives the lazy mobile loader.
+const heritageIndex = json('local-heritage/index.json');
+assert.equal(heritageIndex.v, 1);
+assert.ok(heritageIndex.index.length);
+for (const entry of heritageIndex.index) {
+  assert.match(entry[1], /^[a-f0-9]{16}$/);
+  const name = 'local-heritage/' + entry[1] + '.json';
+  heritageRows(json(name), entry);
+  buildConsumers[name] = ['public/journey/local-heritage/load.js'];
 }
 const provincialGuides = ['gg','gw','cb','cn','jb','jn','gb','gn','jeju'].flatMap(id =>
   [`heritage-local/${id}.json`, `tree-local/${id}.json`, `walk-local/${id}.json`]);
@@ -507,6 +524,19 @@ for (const [province,, url] of sportsRegions) {
   validateSports(json(name), province);
   buildConsumers[name] = ['public/journey/trails/sports/catalog.js'];
 }
+// Bike storage shares a small page among neighbouring districts.
+const storageIndex = 'cycle-storage/index.json';
+const inventory = storageAreas(json(storageIndex), storagePages.length);
+buildConsumers[storageIndex] = ['public/journey/trails/storage/load.js'];
+for (const [id, url] of storagePages.entries()) {
+  const name = 'cycle-storage/' + id + '.json';
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  const pack = json(name);
+  const selected = inventory.filter(area => area.page === id);
+  assert.ok(selected.length && selected.length === pack.districts.length);
+  for (const area of selected) storageSites(pack, area);
+  buildConsumers[name] = ['public/journey/trails/storage/pages.js'];
+}
 // The optional library directory loads one file for the selected district.
 for (const [id,url] of dockPages.entries()) {
   const name = 'dock-trips/'+id+'.json';
@@ -534,6 +564,9 @@ buildConsumers['skywatch/sites.json'] = ['public/skywatch/site.js']; // tests/sk
 for (const path of files('public/data/museums', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/museums/index.js']; // tests/museums.mjs
 for (const f of ['index', 'towers', ...json('building-names/index.json').tiles.map(id => 't_' + id)]) buildConsumers[`building-names/${f}.json`] = ['public/props-ext/building-names/' + (f === 'towers' ? 'towers.js' : 'numbers.js')]; // tests/building-names-bake.mjs
 for (const path of files('public/data/raceways', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/raceways/read.js']; // tests/raceways-data.mjs
+assert.equal(deskRegister.href, new URL('../public/data/regional-desks.json', import.meta.url).href);
+validateDesks(json('regional-desks.json'));
+buildConsumers['regional-desks.json'] = ['public/journey/regional-pass/desks/register.js'];
 buildConsumers['grounds/grounds.json'] = ['public/grounds/site.js']; // tests/grounds-data.mjs
 for (const id of ['index', ...json('junction-names/index.json').tiles]) buildConsumers[`junction-names/${id}.json`] = ['public/traffic-ext/junction-names/index.js']; // tests/junction-names-bake.mjs
 // public/waterworks/site.js reads data/waterworks/<file>.json for a row of <file> in its list (tests/waterworks-data.mjs checks the figures)
