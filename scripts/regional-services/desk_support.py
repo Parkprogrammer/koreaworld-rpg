@@ -127,23 +127,35 @@ def road(town, address):
 
 def select(register, records):
     groups = defaultdict(list)
+    point_dates = Counter()
     for record in records:
-        groups[source_key(record)].append(record)
+        key = source_key(record)
+        if key is not None:
+            groups[key].append(record)
+            point_dates[key[1:]] += 1
     selected = []
     buildings = Counter()
     for row, town in zip(register["rows"], register["towns"], strict=True):
         area, name, lat, lon, day = row[:5]
         district = register["districts"][area]
         candidates = groups[compact(name), lat, lon, day]
-        if len(candidates) != 1 or not match(town, district, candidates[0]):
+        # Directional labels can collapse to one map pin in the upstream import.
+        if len(candidates) != 1 or point_dates[lat, lon, day] != 1:
             continue
         raw = candidates[0]
-        address = road(town, raw["소재지도로명주소"])
-        buildings[district, address] += 1
-        selected.append((row, district, address, raw))
-    for row, district, address, raw in selected:
-        if row[4] < "2025-01-01" or (address and buildings[district, address] != 1):
+        # Count shared buildings even for addresses outside our display grammar,
+        # for example 문화의거리 28. Never publish this unfiltered comparison key.
+        parts = raw["소재지도로명주소"].split(maxsplit=1)
+        building = compact(re.sub(r"\([^()]*\)", "", parts[1])) if len(parts) == 2 else ""
+        if building:
+            buildings[district, building] += 1
+        selected.append((row, district, town, building, raw))
+    for row, district, town, building, raw in selected:
+        if row[4] < "2025-01-01" or not match(town, district, raw):
             continue
+        if building and buildings[district, building] != 1:
+            continue
+        address = road(town, raw["소재지도로명주소"])
         mask = support(raw["부가서비스정보"])
         if mask or address:
             yield [*row[1:5], address, mask]

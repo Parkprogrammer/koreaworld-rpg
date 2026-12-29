@@ -75,9 +75,20 @@ class DeskSupport(unittest.TestCase):
         self.assertFalse(list(select(register, [raw, raw])))
         for change in [dict(위도="36.123457"), dict(시군구명="예산군"), dict(데이터기준일자="2026-06-13")]:
             self.assertFalse(list(select(register, [dict(raw, **change)])))
-        register["rows"].append([0, "다른 안내소", *row[2:]])
+        # East and west counters share coordinates and a survey day.
+        west = dict(raw, 관광안내소명="군안내소(서편)")
+        self.assertFalse(list(select(register, [raw, west])))
+        prior = dict(west, 데이터기준일자="2025-05-15")
+        self.assertEqual(len(list(select(register, [raw, prior]))), 1)
+        register["rows"].append([0, "다른 안내소", row[2] + 400, *row[3:]])
         register["towns"] *= 2
-        self.assertFalse(list(select(register, [raw, dict(raw, 관광안내소명="다른 안내소")])))
+        other = dict(raw, 관광안내소명="다른 안내소", 위도="36.123856")
+        self.assertFalse(list(select(register, [raw, other])))
+        # Do not transfer equipment between distinct pins in one building.
+        first = dict(raw, 소재지도로명주소="충남 홍성군 서부면 문화의거리 28")
+        second = dict(other, 소재지도로명주소="충청남도 홍성군 서부면 문화의거리28 (안내소)")
+        self.assertEqual(len(list(select(register, [first]))), 1)
+        self.assertFalse(list(select(register, [first, second])))
 
 
 if __name__ == "__main__":
