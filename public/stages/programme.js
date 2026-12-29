@@ -81,10 +81,5 @@ export const STAGES = [
 ];
 export const stageOf = id => STAGES.find(s => s.id === id);
 
-/** What is on at a stage now. A row that rain stops is null; inside: the real hall plays on while the yard stays empty */
-export function onNow(stage, day, wet, program) {
-  const found = program(stage.rows, day);
-  return { row: wet ? null : found, inside: wet && !!found && stage.rain === 'hall' };
-}
 /** Are the dates taken over from another year? */
 export const carried = (stage, year) => stage.year > 0 && year > stage.year;

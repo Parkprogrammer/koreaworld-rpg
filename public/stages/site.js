@@ -1,9 +1,11 @@
 // One yard while the player is near (public/visit/index.js: create(K) -> { near, step, dispose }). Until half an hour before a performance there is only the
 //   yard with its board; then the troupe of that day and those who come to watch. Two draw calls: one mesh of parts, one of streamers and ropes.
 import { createCrowd, settle } from '../visit/east/crowd.js';
+import { VISITOR } from '../visit/east/people.js';
 import { createSite } from '../visit/east/site.js';
 import { heard, sound } from '../visit/east/sound.js';
 import { clock, createShow, nextOf, program } from '../visit/east/when.js';
+import { shapes } from '../visit/rig.js';
 import { castOf, lengthOf, sceneAt } from './acts/index.js';
 import { ROPE } from './acts/feats.js';
 import { ROLE, band } from './acts/players.js';
@@ -13,7 +15,8 @@ import { FIGURE, FOREARM, HEAD, createPose, posePerformer } from './figure.js';
 import { JANGDAN, createDrums } from './jangdan.js';
 import { carried, stageOf } from './programme.js';
 import { createRibbons } from './ribbon.js';
-import { BENCH_R, BOARD, RADIUS, STILL, benches, buildYard } from './yard.js';
+import { createWelder } from './weld.js';
+import { BENCH_R, BOARD, RADIUS, STILL, benches, yardParts } from './yard.js';
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'], PLAYS = new Set(['soe', 'jing', 'janggu', 'buk', 'sogo', 'drummer']);
 const EARLY = .5;          // hours before the start when people begin to come
@@ -63,29 +66,33 @@ export function createStage(K, stage) {
 
   const S = createSite(K, {
     at: stage.at, r: 40, seen: 170, phase: () => rowFor(S)?.id || 'quiet',
-    *build(S, T) {
-      const { THREE } = K, row = rowFor(S), w = 2 * HALF + 1;
+    *build(S) {
+      const { THREE } = K, W = createWelder(THREE, shapes), row = rowFor(S), w = 2 * HALF + 1;
       choose(S);
       y0 = S.ground(ax, az); point = new THREE.Vector3();
       for (let i = 0; i < field.length; i++) field[i] = S.ground(ax + (i % w - HALF) * GRID, az + (floor(i / w) - HALF) * GRID) - y0;
       yield;
       acts = row?.acts || null;
       const roped = stage.id === 'anseong' || !!acts?.includes('eoreum'), dark = (row?.from ?? 0) >= 18;
-      yield* buildYard(THREE, T, level, roped);
+      for (const part of yardParts(THREE, level, roped)) { W.add(part); yield; }
       first = STILL + 1; C.ids = acts ? castOf(acts) : []; C.cast = {}; home.length = 0;
-      T.lit = dark ? .3 : 0;
-      for (const [i, id] of C.ids.entries()) { C.cast[id] = createPose(); dress(T, first + i * FIGURE, ROLE[id]); if (ROLE[id] === 'child') C.cast[id].size = .74; yield; }
-      T.lit = 0;
+      for (const [i, id] of C.ids.entries()) { C.cast[id] = createPose(); W.add(T => { T.lit = dark ? .3 : 0; dress(T, first + i * FIGURE, ROLE[id]); }); if (ROLE[id] === 'child') C.cast[id].size = .74; yield; }
       hoops = first + C.ids.length * FIGURE;
-      if (acts?.includes('beona')) for (let i = 0; i < 2; i++) { hoopStick(T, hoops + i); hoop(T, hoops + 2 + i); }
+      if (acts?.includes('beona')) W.add(T => { for (let i = 0; i < 2; i++) { hoopStick(T, hoops + i); hoop(T, hoops + 2 + i); } });
       crowdAt = hoops + 4;
       const low = G().mobile?.lowSpecActive || G().env?.quality === 'low';
       const seats = acts ? settle(audience(low ? FEW : C.ids.length > 15 ? BESIDE_MANY : AUDIENCE).map(p => ({ ...p, x: ax + sin(p.a) * p.r, z: az + cos(p.a) * p.r, yaw: p.a + PI + p.turn })), S.free, S.ground, y0, 3) : [];
       yield;
-      S.crowd = createCrowd(T, crowdAt, seats, [ax, y0, az], { winter: S.day.m > 10 || S.day.m < 4, seed: stage.id.length * 7, lit: dark ? .2 : 0, bench: .45 });
+      // a few people at a time, else they are the longest frame of all
+      const groups = [];
+      for (let i = 0; i < seats.length; i += 3) {
+        groups.push(W.add(T => createCrowd(T, crowdAt + i * VISITOR, seats.slice(i, i + 3), [ax, y0, az], { winter: S.day.m > 10 || S.day.m < 4, seed: stage.id.length * 7 + i, lit: dark ? .2 : 0, bench: .45 })));
+        yield;
+      }
+      S.crowd = { F: groups.flatMap(g => g.F), bones: seats.length * VISITOR, step: (R, dt, here, mood) => groups.forEach((g, i) => g.step(R, dt, max(0, min(1, (here - i * 3) / g.F.length)), mood)) };
       for (const f of S.crowd.F) home.push({ x: f.x, y: f.y, z: f.z, yaw: f.yaw, in: 0 });
       yield;
-      S.mesh(crowdAt + S.crowd.bones, ax, y0, az, { reach: 16, map: boardPicture(THREE, stage, carried(stage, S.day.y)) });
+      S.mesh(crowdAt + S.crowd.bones, ax, y0, az, { reach: 16, shapes: W, map: boardPicture(THREE, stage, carried(stage, S.day.y)) });
       S.R.put(STILL, 0, 0, 0);
       const bands = C.ids.filter(id => ROLE[id] === 'sogo').length;
       if (bands || roped) { ribbons = createRibbons(THREE, bands, !!acts?.includes('yeoldubal'), roped); ribbons.mesh.position.set(ax, y0, az); S.show(ribbons.mesh); if (roped) rope(); ribbons.flush(); }
@@ -172,7 +179,7 @@ export function createStage(K, stage) {
     const q = scene, at = show.row ? q.t : 99, busy = show.row && (q.name === 'together' || at < 2.2 && q.i > 0);
     feel.clap = busy ? 1 : 0; feel.film = show.row ? .22 : .06;
     feel.cheer = laugh > 0 ? min(1, laugh / 2) : moving ? 1e-6 : 0;
-    S.crowd.step(S.R, dt, here / n, feel);
+    S.crowd.step(S.R, dt, here, feel);
   }
 
   function shout() {
