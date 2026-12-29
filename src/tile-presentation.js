@@ -79,18 +79,22 @@ export function createTilePresentation(scene, pool, free, dispose, mask) {
       }
       mask(e, true);
     };
-    if (!ranges?.some(h => h.q)) return reveal();
+    // A patch can be shown without an upload. Its replacement still
+    // retires those rows. Only the far pool has one entry per tree in both LODs.
+    let pending = false, trees = 0;
+    if (ranges) for (const h of ranges) {
+      if (h.q) pending = true;
+      if (h.p?.im?.treeSlot?.startsWith('far')) trees += h.a.length / 16;
+    }
+    e.treeCount = trees;
+    if (!pending) return reveal();
     e.waiting = true;
     node.visible = false;
     if (e.lakeMesh) e.lakeMesh.visible = false;
-    let trees = 0;
     for (const h of ranges) if (h.p) {
-      // Only the distant pool has one entry per tree in both tile LODs.
-      if (h.p.im?.treeSlot?.startsWith('far')) trees += h.a.length / 16;
       detachTrees(h);
       if (!e.treeAt && !(h.lod || h).cells) { e.treeAt = ranges.length; staged.push(e); }
     }
-    e.treeCount = trees;
     pool.stage(ranges, e.tx, e.tz, size, reveal, trees + (e.back?.treeCount || 0));
   }
 

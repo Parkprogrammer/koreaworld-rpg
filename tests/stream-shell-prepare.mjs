@@ -512,6 +512,21 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.ok(!edge.waiting);
   for (const e of [light, row, bare, edge]) visual.evict(e);
   assert.equal(pool.pending, 0);
+  // A tree-only tile never waits for page uploads. It still costs a full
+  // reveal when a new generation retires all of its trees.
+  const forest = stage(1, wood(256));
+  assert.ok(forest.group.visible && !forest.waiting);
+  const clearing = stage(1, [add('wall', 3, 3)], forest);
+  const nextEdge = stage(2, [add('wall', 3, 3)]);
+  draw();
+  assert.ok(!clearing.waiting && disposed.has(forest.group));
+  assert.ok(nextEdge.waiting, 'retiring an immediately visible forest consumes the fast reveal budget');
+  draw();
+  assert.ok(!nextEdge.waiting);
+  visual.evict(clearing);
+  visual.evict(nextEdge);
+  assert.equal(pool.pending, 0);
+
   fast = false;
 
   // Terrain and its lake transition together. Eviction must free both the
