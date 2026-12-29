@@ -31,8 +31,7 @@ export function bookmarks({saved,save}) {
     save();
     return true;
   }
-  // A newly added consumer must not rewrite an unavailable, truncated or
-  // externally changed list. Existing readers can still show valid entries.
+  // Never overwrite a partial or stale list.
   function current() {
     const list = saved.passFavorites;
     if (list===undefined) return !favorites.size;
