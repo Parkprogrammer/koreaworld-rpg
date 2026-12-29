@@ -1,5 +1,4 @@
-import { transferPins, insertTransfer } from './coach-data.js';
-import { changeDetails, choices, kinds, loadBoard, loadDirectory, loadLinks, ridePoints } from './coach-data.js';
+import { transferPins, insertTransfer, changeDetails, choices, kinds, loadBoard, loadDirectory, loadLinks, ridePoints } from './coach-data.js';
 import { coachOptions, insertRide } from './link-pairs.js';
 import { button, itinerary } from './view.js';
 import { MAX_STOPS, units } from './plan.js';
