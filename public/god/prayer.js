@@ -46,10 +46,22 @@ function preferred(n, need, hasFamily) {
 }
 
 function valid(entry) {
-  return entry?.wish && Object.hasOwn(needs, entry.need) && entry.answers?.length === 2 &&
-    entry.answers.every(a => a.power && a.reply && a.tomorrow && a.memory && a.mood &&
+  return entry?.wish && Object.hasOwn(needs, entry.need) && Array.isArray(entry.answers) && entry.answers.length === 2 &&
+    entry.answers.every(a => a?.power && a.reply && a.tomorrow && a.memory && a.mood &&
       Object.hasOwn(activities, a.activity) &&
       Object.hasOwn(skills, a.skill) && a.extra !== entry.need && Object.hasOwn(needs, a.extra));
+}
+
+// Reopening the diary can reuse a complete catalog. Never keep a partial
+// deploy around for a retry. Each need can exclude yesterday's story even
+// when the person lives alone and has no friends in this neighbourhood.
+export function reusableCatalog(data) {
+  const counts = {};
+  for (const [id, entry] of Object.entries(data ?? {})) {
+    if (!valid(entry)) return false;
+    if (id !== 'family' && id !== 'friend') counts[entry.need] = (counts[entry.need] || 0) + 1;
+  }
+  return Object.keys(needs).every(k => counts[k] >= 2);
 }
 
 function isDay(date) {

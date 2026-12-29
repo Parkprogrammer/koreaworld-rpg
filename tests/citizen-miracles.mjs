@@ -2,10 +2,14 @@
 // exercised by the matching desktop/touch scenario in design-principle/citizen-miracles.mjs.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { letter, grant, needs, skills, followUp, activities, reflection } from '../public/god/prayer.js';
+import { letter, grant, needs, skills, followUp, activities, reflection, reusableCatalog } from '../public/god/prayer.js';
 import { hydrateLifeState, rememberActivity } from '../public/life/life.js';
 
 const data = JSON.parse(readFileSync('public/data/god/prayers.json'));
+assert.equal(reusableCatalog(data), true);
+assert.equal(reusableCatalog({}), false);
+assert.equal(reusableCatalog({ ...data, rice:{ ...data.rice, answers:[null,null] } }), false);
+assert.equal(reusableCatalog(Object.fromEntries(Object.entries(data).filter(([id]) => id !== 'post'))), false);
 const life = JSON.parse(readFileSync('public/data/life.json'));
 const en = JSON.parse(readFileSync('public/i18n/en.json'));
 const day = '2026-12-31', tomorrow = '2027-01-01';
@@ -191,6 +195,17 @@ if (process.argv.includes('--browser')) {
       const end = await sample(120);
       assert.ok(end.nodes <= warm.nodes && end.jsEventListeners <= warm.jsEventListeners);
       assert.equal(requests.filter(p => p.endsWith('.js')).length,4);
+      // Keep a live reference like the reply does. The diary can borrow that
+      // exact object. Once closed, a cancelled reader must not receive it.
+      assert.equal(await page.evaluate(async () => {
+        const { letters } = await import('./god/after-wish.js');
+        const reader = new AbortController();
+        const a = await letters(reader.signal), b = await letters(reader.signal);
+        reader.abort();
+        try { await letters(reader.signal); }
+        catch (err) { return err.name === 'AbortError' && a === b; }
+        return false;
+      }), true);
       // Adding a fifth power must leave the other four tappable on short and narrow screens.
       const power = page.locator('#mb-btn-power');
       for (const [width,height] of [views.compact, [320,480], views.landscape, views.fold]) {

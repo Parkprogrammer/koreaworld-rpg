@@ -1,6 +1,6 @@
 // Loaded by the letter or a diary with an answer. No background listener, navigation or timer.
 import { gameDay, dayLabel } from '../lib/game-day.js';
-import { activities, followUp, reflection } from './prayer.js';
+import { activities, followUp, reflection, reusableCatalog } from './prayer.js';
 
 const L = s => globalThis.__i18n?.tr?.(s) ?? s;
 const places = {
@@ -9,11 +9,20 @@ const places = {
   fit:'헬스장 길 안내', song:'노래방 길 안내',
 };
 
+// The reply and diary often open back to back. Borrow the same decoded
+// text while it still exists. Closing both leaves no strong reference.
+let recent;
 export async function letters(signal) {
+  if (signal.aborted) throw signal.reason;
+  const hit = recent?.deref();
+  if (hit) return hit;
   const response = await fetch(new URL('data/god/prayers.json', document.baseURI), { signal });
   if (!response.ok) throw Error('Prayer data unavailable');
-  try { return await response.json(); }
-  catch (err) {
+  try {
+    const data = await response.json();
+    if (!signal.aborted && typeof WeakRef === 'function' && reusableCatalog(data)) recent = new WeakRef(data);
+    return data;
+  } catch (err) {
     if (!signal.aborted) dispatchEvent(new Event('koop:skew'));
     throw err;
   }
