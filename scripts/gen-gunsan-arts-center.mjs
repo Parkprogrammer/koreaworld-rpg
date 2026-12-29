@@ -37,7 +37,10 @@ function block(P,y,h,c,r=c){
 }
 const plan=project([[-58.62,70.13],[-58.62,42.61],[-45.61,30.12],[-44.77,-43.52],
   [-15.38,-51.29],[7.47,-52.46],[32.519,-41.44],[44.932,-21.653],
-  [58.45,-12.914],[70.838,-17.514],[94.69,7.973],[68.65,33.728],[68.65,56.611],[54.22,70.13]]);
+  [58.45,-12.914],[70.838,-17.514],[94.69,7.973],[68.65,33.728],[68.65,56.611],[54.22,70.13],
+  // Keep parking paint out of the planting along the foot of the
+  // apron. A wider apron would also clear the bushes themselves.
+  [18.86,70.13],[17.25,71.43],[16.43,71.43],[15.23,70.13]]);
 
 // A joint plaza fronts both halls. The cross passage slopes down
 // behind the foyers, underneath the bridge. Use the same world planes

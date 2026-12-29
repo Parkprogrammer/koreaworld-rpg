@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {TILE,decodeTile,tileName,tileOf} from '../public/grounds/format.js';
 import {decode} from '../public/grounds/plots/format.js';
+import {xz} from '../scripts/lib/korea-cells.mjs';
+import {inside} from '../scripts/lib/grounds/shapes.mjs';
 import {createElsewhere} from '../scripts/lib/grounds/barriers/elsewhere.mjs';
 import {checkCivic} from './helpers/civic-landmark.mjs';
 
@@ -25,6 +27,16 @@ function present(kind,x,z){
 assert.ok(present('bench',-23993.7,178144.6),'outer seat is still drawn');
 assert.ok(present('pergola',-23900.5,178200.5),'pergola is still drawn');
 assert.ok(!present('bench',-23949.8,178172.1),'no seat on the plaza');
+
+// Removing the lawn under the apron uncovered a parking space at
+// (-23988.19, 178154.52). The eastern stripe crossed the surviving
+// bushes. Check the 3 m probe of the 2 m yard cell at its near end.
+assert.ok(present('shrubs',-23986.6,178152.5),'shrubs beside the apron');
+assert.ok(present('shrubs',-23988.8,178150.6),'next row of shrubs');
+const {heroLandmarks}=JSON.parse(readFileSync('public/data/world-static.json'));
+const site=heroLandmarks.find(s=>s.id==='gunsan-arts-center');
+const boundary=site.exclusionPoly.map(([lat,lon])=>xz(lon,lat));
+assert.ok(inside(-23987+3,178153,boundary),'parking stripe across the shrub bed');
 for(const p of garden){
   if(Math.hypot(p.x+23928,p.z-178106)<104)
     assert.notEqual(reserved(p.x,p.z),'landmark','plot on a modelled surface at '+p.k);
