@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier', 'bowls', 'florist'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier', 'bowls', 'florist', 'taps'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -171,6 +171,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'copier') copierWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'bowls') bowlsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'florist') floristWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'taps') tapsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -1148,6 +1149,34 @@ function floristWindow(W, l, r, sill, trim, near, open, seed) {
         W.quad([point(m, h), point(m + .038 * side + .017, h + .035), point(m + .072 * side, h + .113),
           point(m + .038 * side - .017, h + .035)], [0, 0, 1], leaf, S.leaf, uv, true);
       }
+    }
+  }
+}
+
+// Yeonsan pub. A brass draught tower, tap handles and a slotted drain.
+function tapsWindow(W, l, r, sill, trim, near, open, seed) {
+  const span = r - l - .14;
+  if (!open || span < .45) return;
+  const n = Math.min(5, Math.floor(span / .195)), y = sill + .065;
+  const x = (l + r) / 2, w = .085 * n, h = y + .43;
+  const brass = rgb('#c69f59'), steel = rgb('#95968d'), dark = rgb('#272327');
+  W.box(l + .05, r - .05, y - .06, y, .015, .26, trim, S.wood, 'lr');
+  for (const dir of [-1, 1]) {
+    const u = x + dir * (w - .045);
+    W.cyl(u, .085, y, h, .041, .041, near ? 10 : 5, brass, S.steel, false);
+  }
+  W.box(x - w, x + w, h - .046, h + .046, .03, .134, brass, S.steel);
+  W.box(x - w, x + w, y, y + .015, .143, .24, steel, S.steel, 'b');
+  for (let i = 0; i < n; i++) {
+    const u = x - w + .085 + i * .17, enamel = (seed + i) % 3 ? dark : rgb('#9a3e29');
+    W.cyl(u, .165, h, h + .194, .016, .034, near ? 8 : 4, enamel, S.paint);
+    W.box(u - .025, u + .025, h - .029, h + .022, .133, .204, steel, S.steel);
+    if (!near) continue;
+    W.cyl(u, .182, h - .102, h - .029, .012, .018, 6, brass, S.steel, false);
+    W.cyl(u, .165, h + .056, h + .076, .024, .025, 8, brass, S.steel, false);
+    for (let j = -1; j <= 1; j++) {
+      const a = u + .04 * j;
+      W.box(a - .009, a + .009, y + .015, y + .018, .155, .228, dark, S.steel, 'blr');
     }
   }
 }

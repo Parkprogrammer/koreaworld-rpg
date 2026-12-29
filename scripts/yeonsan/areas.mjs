@@ -1,6 +1,8 @@
-// Yeonsan Junction, Busan. World metres, x east and z south.
-export const BOX = [185466, 185849, 264033, 264354];
-export const AREAS = ['junction'];
+// Yeonsan Junction and food alleys, Busan. World metres, x east and z south.
+export const BOX = [185466, 185986, 263813, 264354];
+export const AREAS = ['junction', 'obang'];
 export function areaOf(x, z) {
-  return x >= BOX[0] && x <= BOX[1] && z >= BOX[2] && z <= BOX[3] ? 'junction' : null;
+  if (x >= 185466 && x <= 185849 && z >= 264033 && z <= 264354) return 'junction';
+  if (x >= 185596 && x <= 185986 && z >= 263813 && z <= 264029) return 'obang';
+  return null;
 }
