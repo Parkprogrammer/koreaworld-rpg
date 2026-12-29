@@ -370,6 +370,11 @@ function interchange(improved, best, walk, index, allowed) {
   return frontier;
 }
 
+function compareEntries(a, b) {
+  return (a.depart ?? Infinity) - (b.depart ?? Infinity)
+    || Number(a.estimated) - Number(b.estimated) || a.route - b.route || a.index - b.index;
+}
+
 export function createPlanner(pack) {
   const { stops, routes } = pack;
   const count = stops.length;
@@ -377,18 +382,40 @@ export function createPlanner(pack) {
   const services = routes.map(route => serviceFor(route, stops));
   let walk;
 
+  // Repeated checks at the same terminal usually have the same order.
+  // Keep at most two lists of visit numbers, never rows or departure
+  // times. Filters still see the original sequence, including loops.
+  let recent, other;
   function board(stop, minute, accept) {
     if (!validStop(stop, count) || !validTime(minute)) return [];
+    const start = index.begin[stop], size = index.begin[stop + 1] - start;
+    const time = Math.ceil(minute);
+    // Two 128-call boards at eight bytes per call need at most 2 KiB.
+    const busy = !accept && size >= 16 && size <= 128;
+    const candidate = recent?.stop === stop ? recent : other;
+    const order = busy && candidate?.stop === stop ? candidate : null;
     const rows = [];
-    for (let k = index.begin[stop]; k < index.begin[stop + 1]; k++) {
-      const route = index.line[k];
-      // Check only this platform's indexed calls before computing times
-      // and sorting. A busy county terminal can have hundreds of calls.
-      if (accept && !accept(routes[route], index.position[k])) continue;
-      rows.push(boardEntry(route, index.position[k], services[route], Math.ceil(minute)));
+    let sorted = !!order;
+    for (let i = 0; i < size; i++) {
+      const route = order ? order.calls[2 * i] : index.line[start + i];
+      const position = order ? order.calls[2 * i + 1] : index.position[start + i];
+      if (accept && !accept(routes[route], position)) continue;
+      const row = boardEntry(route, position, services[route], time);
+      if (sorted && i && compareEntries(rows[i - 1], row) > 0) sorted = false;
+      rows.push(row);
     }
-    return rows.sort((a, b) => (a.depart ?? Infinity) - (b.depart ?? Infinity)
-      || Number(a.estimated) - Number(b.estimated) || a.route - b.route || a.index - b.index);
+    if (sorted) return rows;
+    rows.sort(compareEntries);
+    if (busy) {
+      const calls = order?.calls || new Uint32Array(size * 2);
+      for (let i = 0; i < size; i++) {
+        calls[2 * i] = rows[i].route;
+        calls[2 * i + 1] = rows[i].index;
+      }
+      if (recent?.stop !== stop) other = recent;
+      recent = { stop, calls };
+    }
+    return rows;
   }
 
   function plan(from, to, minute, { maxTransfers = 2, transferArrival } = {}) {

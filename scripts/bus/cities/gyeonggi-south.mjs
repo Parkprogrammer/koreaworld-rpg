@@ -5,6 +5,7 @@
 // Southern Gyeonggi: official stop order joined with each city's own first bus, last bus and interval. Everything else is marked as an estimate.
 import { gyeonggiRoutes, hhmm, key, minutes, nationalStops, parseCsv, readRaw, writeCity, RAW } from '../lib.mjs';
 import { fill, graphOf } from '../path.mjs';
+import { siheungServices } from './siheung-service.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -190,6 +191,7 @@ for (const [town, slug] of Object.entries(SLUG)) {
   for (const s of SRC) if (L.some(r => r.src === s.n)) sources.push(s);
   if (L.some(r => !r.src && YEOJU.has(r.id))) sources.push(F(15118663, '경기도 여주시_버스정보DB', '첫차, 막차', '2023-08-17'));
   if (town === '안양시') sources.push(F(15175174, '경기도 안양시_대중교통 노선별 정류소 현황', '경기도 자료에 없는 노선의 정류장 순서', '2026-08-31'));
+  if (slug === 'siheung') siheungServices(L, readRaw('3074141'), daily, NONE);
   writeCity('gyeonggi-south', slug, { city: '경기 ' + town, sources: sources.map(({ n, ...s }) => s), routes: L.map(({ town: _, runs, src, est, sat, sun, ...r }) => ({ ...r, ...(sat && { sat }), ...(sun && { sun }), ...(est.size && { est: [...est] }) })) });
 }
 console.table(tally);
