@@ -64,7 +64,7 @@ const seconds = {
   'lane-discipline': 21, 'regress-playgrounds': 20, 'regional-jeju': 19, 'regional-weekday-evening': 19,
   'korea-bus-day': 19, 'traffic-smooth': 18, 'bus-stops': 18, 'regional-emergency-livery': 17,
   'hd-zebra-clearance': 16, 'korea-rush-congestion': 16, 'traffic-natural': 16, 'korea-roadworks': 15,
-  'regional-expressway-ramps': 15, 'regional-daejeon-eunhaeng': 15, 'road-continuity': 14, 'traffic-snu': 13,
+  'regional-expressway-ramps': 15, 'regional-daejeon-eunhaeng': 15, 'road-continuity': 14, 'traffic-snu': 13, 'webgpu-cloud-shade': 1,
   'seoul-school-runs': 13, 'regional-open-lamps': 13, 'wanted-pursuit': 13, 'police-chase': 40, 'traffic-stop': 10, 'station-strength': 20, 'mass-dispatch': 45, 'emergency-rush': 20, 'bullet-taxi': 60, 'emergency-bypass': 26, 'emergency-kerb': 34, 'make-way': 24, 'korea-night-services': 12,
   'korea-rush-queue-depth': 12, 'regional-signals-drive': 105, 'traffic-fork-clearance': 12, 'sidewalk-props': 12, 'regional-beach-nights': 12, 'webgpu-depth-picture': 1,
   'webgpu-people': 14, 'alleys': 40, 'alley-giveway': 40, 'webgpu-palace': 300,
@@ -440,6 +440,7 @@ const owners = [
   [/^(?:index\.html|src\/webgpu\/guard\.js|public\/(?:lib\/(?:lite|graphics-choice)|app-ext\/speed-card)\.js)$/, ['no-reload']],
   [/^(?:src\/webgpu\/(?:effects\/weather|light\/motion|pipeline|renderer|three)\.js|public\/app-ext\/precip\.js|tests\/webgpu\/pipeline\.html)$/, ['webgpu-weather']],
   [/^(?:src\/webgpu\/(?:light\/|pipeline\.js|renderer\.js|three\.js)|tests\/webgpu\/lamps\.html$|scripts\/vite-webgpu\.mjs$)/, ['webgpu-lamps']],
+  [/^(?:src\/webgpu\/(?:light\/(?:cloud-shade|city-lights)|pipeline)|public\/app-ext\/(?:cloud-shade|far-shadow))\.js$/, ['webgpu-cloud-shade', 'cloud-shade']],
   // The hills of Seoul are raised once. A lot that is lowered or moved on their slopes must leave the step done.
   [/^(?:scripts\/restore-hills\.mjs|data\/hills\/[\w-]+\.json|public\/chunks\/(?:(?:height|c)_-?\d+_-?\d+|terrain_overview)\.bin)$/, ['restore-hills']],
   // Any terrain tile can lift a stream bank above a road. The table is made again before the tests (lib/bank-heights-fresh.mjs).
