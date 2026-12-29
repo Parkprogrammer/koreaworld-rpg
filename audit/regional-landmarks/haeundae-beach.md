@@ -50,6 +50,10 @@ The original game is on the left and the replacement on the right. The summer ca
 
 [Design revisions](haeundae-beach-review.jpg) compare the first pass on the left with the revision on the right. The first three rows isolate the models. Windows and an entrance canopy break up the rear of the Westin. The Pale de CZ storefronts read as individual doors under the truss. The Paradise balcony edges remain visible around the lit rooms. The last row shows the game after moving the infinity pool towards the parapet and filling in the court with the lazy river, crossings, slides and planting.
 
+[모델별 낮과 밤](haeundae-beach-viewer.jpg)은 에셋 기여 페이지에서 미터 단위로 열어 촬영했다. 각 쌍의 왼쪽이 낮, 오른쪽이 밤이다. 첫째 줄은 엘시티 랜드마크타워와 A동, 둘째 줄은 B동과 상가, 셋째 줄은 웨스틴과 그랜드 조선, 넷째 줄은 파라다이스와 팔레드시즈다.
+
+[Individual day and night views](haeundae-beach-viewer.jpg) use the contribution page with units set to metres. Read each pair from day to night. The rows show the Landmark Tower and A, B and the mall, Westin and Grand Josun, then Paradise and Pale de CZ.
+
 ## 비용과 재현 / Cost and reproduction
 
 가까이서 본 엘시티 네 모델의 삼각형 수는 23,811개에서 24,007개로, 그리기 호출은 6회에서 4회로 바뀌었다. 새 숙박 시설을 포함한 여덟 모델은 근접 52,138개, 일반 거리 28,132개이며 한 건물에 한 번 그린다. 나무 22그루는 거리의 나무와 함께 그리며 호텔이 해제될 때 반환한다. 고도 자료만 있는 경우와 지도까지 받은 경우 모두 입구와 통로를 양방향으로 확인한다.
