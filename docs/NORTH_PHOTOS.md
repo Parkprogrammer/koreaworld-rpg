@@ -1088,6 +1088,18 @@ The bends of [OpenStreetMap way 134112903](https://www.openstreetmap.org/way/134
 - [OpenStreetMap 도로 202866013](https://www.openstreetmap.org/way/202866013)와 [Copernicus Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) 52TDM의 2025년 5월 16일, 9월 18일, 2026년 5월 1일 영상을 대조했다. 길 남쪽 넓은 경작지의 한쪽에 장면을 배치했다. 좌표는 농장 입구나 사진 촬영 지점을 뜻하지 않는다. Sentinel-2 imagery on 16 May and 18 September 2025 and 1 May 2026 shows field boundaries beside the road. The pin marks a playable corner of those fields.
 - 영상 한 칸은 10 m다. 특정 해의 작물과 농기계 종류, 기계 밑면, 꽃과 이랑 수, 일하는 시간과 옷차림은 추정했다. 게임에는 직접 그린 잎, 꽃, 베와 흙 표면만 들어간다. The 10 m imagery does not identify a crop or resolve individual machines. Crop choice, machinery underneath, numbers of rows and blossoms, clothes and hours are interpretations. The game draws the textures locally. It carries no photograph or satellite image.
 
+<a id="sindo"></a>
+
+### 신도군 비단섬 갈대밭 / Pidan Island reed beds in Sindo County
+
+[신도군 농장 사진](https://kancc.org/bbs/board.php?bo_table=special&wr_id=1684)에서 키 큰 갈대와 길가의 콘크리트 난간, 농기계 창고의 철문, 녹색 트랙터의 가느다란 앞바퀴와 둥근 전조등을 참고했다. [11월 초 갈대 운반 사진과 보도](https://www.rfa.org/korean/in_focus/food_international_org/nkfactory-11082023092039.html)는 수확철을 정하는 데 썼다. 함경남도 [다른 양수장 사진](https://go-api.ifrc.org/publicfile/download?name=MAAKP00208pu2n.pdf&path=%2Fdocs%2Fappeals%2Fannual08%2F#page=12)에서 하단의 콘크리트와 가느다란 붉은 띠를 참고했다.
+
+[다리](https://www.openstreetmap.org/way/1292285199)와 [굽은 물길](https://www.openstreetmap.org/way/1053030190), [양수장](https://www.openstreetmap.org/way/1292285221) 윤곽은 OpenStreetMap에 따른다. 코페르니쿠스 Sentinel-2 L2A 51TWE의 2025년 9월 29일과 10월 16일, 2026년 9월 14일과 11월 10일 영상을 비교했다. 10 m 영상에서 물길과 지붕 부근의 색을 확인했지만 사진 속 다리와 농기계 창고의 위치를 특정하지 못했다. 수문과 수위, 양수장 외벽, 갈대밭과 울타리, 갈단, 손수레와 트랙터의 세부와 배치는 추정이다.
+
+[Photos from Sindo County](https://kancc.org/bbs/board.php?bo_table=special&wr_id=1684) show tall reeds, a concrete parapet, metal shed doors and the narrow front tyres and round headlights of a green tractor. An [early November report on reed shipments](https://www.rfa.org/korean/in_focus/food_international_org/nkfactory-11082023092039.html) informed the harvest season. The concrete base and narrow red stripe take cues from [a pump house in South Hamgyong](https://go-api.ifrc.org/publicfile/download?name=MAAKP00208pu2n.pdf&path=%2Fdocs%2Fappeals%2Fannual08%2F#page=12).
+
+OpenStreetMap records the [bridge](https://www.openstreetmap.org/way/1292285199), [bend in the watercourse](https://www.openstreetmap.org/way/1053030190) and [pumping station](https://www.openstreetmap.org/way/1292285221). We compared Copernicus Sentinel-2 L2A tile 51TWE on 29 September and 16 October 2025, 14 September and 10 November 2026. At ten metres per pixel the channel and a blue patch by the roof are visible. The bridge and shed in the photos could not be identified individually. The sluice, water level, pump house facade, extent of the reeds, screen, sheaves, handcart and parked tractor are reconstructions.
+
 <a id="manpo-posang"></a>
 
 ### 만포 포상 농로 / Posang Farm Track, Manpo
