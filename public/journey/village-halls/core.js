@@ -1,3 +1,5 @@
+import { extractInitials } from '../directory-initials.js';
+
 // Each selection is one district. Do not fetch or keep a national coordinate list.
 const safe = value => typeof value === 'string' && value.length <= 50 &&
   /[가-힣]/.test(value) && !/[<>\p{Cc}\p{Cf}|]/u.test(value);
@@ -61,11 +63,13 @@ export function project(page, district, toXZ, english) {
 
 export function find(rows, origin, { query = '', town = '', use = '', age = '', links }) {
   const terms = query.split(/\s+/).map(compact).filter(Boolean);
+  const initials = extractInitials(terms);
   const list = [];
   for (const row of rows) {
     if (row === origin || links && !links.has(row) || town && town !== row.town || use && Number(use) !== row.shared) continue;
     if (age === 'old' && (!row.year || row.year >= 2000)) continue;
     if (age === 'new' && row.year < 2000) continue;
+    if (initials && !initials(row.korean)) continue;
     if (terms.some(term => !row.korean.includes(term) && !row.key.includes(term))) continue;
     list.push({ row, distance: Math.hypot(origin.x - row.x, origin.z - row.z) });
   }

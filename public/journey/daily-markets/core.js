@@ -1,3 +1,4 @@
+import { extractInitials } from '../directory-initials.js';
 import { checkPage } from './catalog.js';
 import { marketTokens } from '../market-directory-core.js';
 
@@ -21,6 +22,7 @@ export function project(data, province, { toXZ, position }, english) {
 
 export function matches(rows, { town = '', mask = 0, query = '' }) {
   const terms = query.toLowerCase().normalize('NFKC').split(/\s+/).map(s => s.replace(/[-']/g, '')).filter(Boolean);
+  const initials = extractInitials(terms);
   return rows.filter(r => (!town || town === r.town) && (r.goods & mask) === mask &&
-    terms.every(term => r.tokens.includes(term)));
+    (!initials || initials(r.tokens)) && terms.every(term => r.tokens.includes(term)));
 }

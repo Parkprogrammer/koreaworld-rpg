@@ -1006,6 +1006,8 @@ const owners = [
     ['connection-libraries']],
   [/^(?:(?:data|public)\/journey\/local-quiz\/|scripts\/local-quiz\/)/, ['local-quiz-places', 'local-quiz-place-review', 'local-quiz-practice', 'local-quiz-replay']],
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
+  [/^public\/(?:journey\/(?:directory-initials\.js|market-directory-core\.js|(?:daily-markets|village-halls)\/(?:core|catalog)\.js)|data\/(?:(?:daily-markets|village-halls)\/|market-directory\.json))/, ['village-hall-market-search']],
+  [/^public\/journey\/directory-initials\.js$/, ['village-halls', 'daily-markets', 'market-directory']],
   [/^(?:public\/(?:data\/hall-stops|journey\/village-halls)\/|scripts\/regional-services\/hall-(?:platforms|stop-pages)\.mjs|data\/bus\/official\/stops\.tsv\.gz)/, ['hall-stops', 'village-halls-ui']],
   [/^(?:public\/(?:data|journey)\/community-decades\/|public\/journey\/village-halls\/view\.js|scripts\/regional-services\/(?:community-decades|village-halls|portal_source)\.py|public\/data\/country\/towns\.json)/, ['community-decades', 'community-decades-ui']],
   [/^(?:public\/(?:data|journey)\/village-halls\/|scripts\/regional-services\/village-hall(?:-pages\.mjs|s\.py)|data\/places\/(?:village-halls\.json|regional-town-parts\.json\.gz))/, ['village-halls', 'village-halls-ui']],
