@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -156,6 +156,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'floats') floatsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'dryfish') dryfishWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'produce') produceWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'espresso') espressoWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -736,4 +737,28 @@ function produceWindow(W, l, r, sill, trim, near, open, seed) {
       W.cyl(u, d, v, v + .055, .067, .032, 6, fruit, S.paint);
     }
   }
+}
+
+// Small coffee counter with a raised machine, two group heads and a cup rail.
+function espressoWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .075, b = r - .075, span = b - a;
+  if (!open || span < .48) return;
+  const x = (a + b) / 2, half = Math.min(.43, span * .46), y = sill + .14;
+  const steel = rgb('#a4aaa5'), dark = rgb('#373636'), white = rgb('#f3ebd6');
+  const enamel = rgb(seed % 2 ? '#943c2a' : '#426358');
+  W.box(a, b, y - .08, y, .016, .2, trim, S.wood, 'lr');
+  W.box(x - half, x + half, y, y + .045, .026, .19, steel, S.steel, 'b');
+  W.box(x - half, x + half, y + .045, y + .29, .025, .06, dark, S.steel, 'bt');
+  W.box(x - half, x + half, y + .29, y + .49, .024, .17, enamel, S.paint, 'lr');
+  W.box(x - half, x + half, y + .49, y + .52, .024, .18, steel, S.steel, 'b');
+  if (!near) return;
+  for (const sign of [-1, 1]) {
+    const m = x + sign * half * .52;
+    W.cyl(m, .112, y + .223, y + .29, .046, .06, 8, steel, S.steel);
+    W.box(m - .017, m + .017, y + .234, y + .265, .15, .24, dark, S.paint);
+    W.cyl(m, .12, y + .045, y + .138, .035, .05, 8, white, S.paint);
+    W.box(m - .06, m + .06, y + .388, y + .415, .17, .18, steel, S.steel, 'btlr');
+  }
+  const cups = Math.min(6, Math.floor(half * 2 / .118));
+  for (let i = 0; i < cups; i++) W.cyl(x + (i - (cups - 1) / 2) * .114, .103, y + .52, y + .607, .046, .034, 7, white, S.paint);
 }

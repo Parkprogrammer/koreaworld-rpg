@@ -1,6 +1,8 @@
-// Suyeong Paldo Market, Busan. World metres, x east and z south.
-export const BOX = [188466, 188808, 265745, 266148];
-export const AREAS = ['bazaar'];
+// Suyeong Paldo Market and Mangmi, Busan. World metres, x east and z south.
+export const BOX = [187923, 188808, 265300, 266148];
+export const AREAS = ['bazaar', 'books'];
 export function areaOf(x, z) {
-  return x >= BOX[0] && x <= BOX[1] && z >= BOX[2] && z <= BOX[3] ? 'bazaar' : null;
+  if (x >= 188466 && x <= 188808 && z >= 265745 && z <= 266148) return 'bazaar';
+  if (x >= 187923 && x <= 188301 && z >= 265300 && z <= 265712) return 'books';
+  return null;
 }
