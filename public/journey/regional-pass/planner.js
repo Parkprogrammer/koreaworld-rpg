@@ -47,7 +47,6 @@ export function bookmarks({saved,save}) {
 }
 
 const initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
-// Only initials expand to Hangul ranges. Escape all other regex syntax.
 export function matcher(token, prefix = false) {
   if (!/[ㄱ-ㅎ]/u.test(token)) return key => prefix ? key.startsWith(token) : key.includes(token);
   let pattern = prefix ? '^' : '';
