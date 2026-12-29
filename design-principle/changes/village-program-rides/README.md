@@ -1,8 +1,8 @@
 ## 화면 비교 / Visual comparison
 
-Before `f5c0c9d6e954aa9b481a758a5ae552f1f10a01a2`
+Before `8795bd9a5940ea797024268c99cdc82e12b538ed`
 
-After `03f768e48ae1116fab7e3d18010b95e9e3b01b96`
+After `d6b9dcd83d975d937f9c82f36963d3021bf8acfd`
 
 체험마을 찾기에서 강원을 선택하고 정류장과 버스 노선을 누릅니다. 노선만 보기에서 승하차 안내를 확인한 후 정류장도 포함을 눌러 태극마을의 정류장 위치를 표시합니다.
 
