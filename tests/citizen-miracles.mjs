@@ -160,9 +160,24 @@ if (process.argv.includes('--browser')) {
         }), 'Confirm is clipped at '+width+'x'+height);
         await dialog.locator('footer button').first().tap();
       }
+      // A phone may dispatch its compatibility click much later than pointerup.
+      // The same tap must not toggle twice, nor swallow the next keyboard press.
+      await page.clock.install();
+      const point = { pointerType:'touch', pointerId:2 };
+      await power.dispatchEvent('pointerdown', point);
+      await power.dispatchEvent('pointerup', point);
+      await page.clock.fastForward(900);
+      await power.dispatchEvent('click', { ...point, detail:1 });
+      assert.equal(await power.getAttribute('aria-expanded'), 'true', 'a delayed click closed Powers');
+      await power.tap();
+      assert.equal(await power.getAttribute('aria-expanded'), 'false');
+      await power.press('Enter');
+      assert.equal(await power.getAttribute('aria-expanded'), 'true', 'Enter after a touch was ignored');
+      await power.press('Space');
+      assert.equal(await power.getAttribute('aria-expanded'), 'false');
       assert.deepEqual(errors,[]);
       await page.close();
     }
-    console.log('[PASS] On-demand loading, 120 open/close cycles per language, no retained UI or handlers, five reachable touch powers');
+    console.log('[PASS] On-demand loading, 120 open/close cycles per language, no retained UI or handlers, five reachable powers, delayed taps and keyboard input');
   } finally { await browser.close(); }
 }
