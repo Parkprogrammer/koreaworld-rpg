@@ -48,10 +48,39 @@ function depart(field,t,lane,stride){
   gate.clear();
 }
 
+// The timber panels start at |x|=2.435 on the lower landing. Walk
+// sideways at their centre and verify the player can still climb.
+function lowerLanding(field,t,side){
+  const stand={t,d:t.door+jetX,extend:noop,status:noop};
+  const gate=boarding(field,[stand],()=>true,noop,{now:()=>1800000000000});
+  const [x,z]=point(t,t.door,24),pos={x,z,y:field.y};
+  const st={mode:'walk',pos,onGround:true};
+  function step(dx,dz){
+    const ox=pos.x,oz=pos.z;
+    pos.x+=t.u*dx-t.v*dz;
+    pos.z+=t.v*dx+t.u*dz;
+    pos.y=gate.walk(pos,ox,oz,st,noop,1/30);
+    gate.update(pos);
+    const [d,k]=local(t,pos.x,pos.z);
+    return [d-t.door,k];
+  }
+  step(0,-11);
+  for(let i=0;i<45;i++)step(0,0);
+  assert.ok(gate.screened);
+  const [,k]=local(t,pos.x,pos.z);
+  step(0,6.04-k);
+  const [u,v]=step(side*3.31,0);
+  assert.ok(Math.abs(v-6.04)<1e-6);
+  assert.ok(side*u>1.8 && side*u<2.1,'clear of the handrail and wall');
+  assert.ok(step(0,-13)[1]<-6.3,'continue up the stairs');
+  gate.clear();
+}
+
 let halls=0;
 for(const field of airports)for(const t of field.terminals){
   if(hubOf(field,t))continue;
   halls++;
+  for(const side of [-1,1])lowerLanding(field,t,side);
   for(const lane of [1.06,-1.11,1.15,-1.15])for(const stride of [.05,.12,.24])
     depart(field,t,lane,stride);
 }

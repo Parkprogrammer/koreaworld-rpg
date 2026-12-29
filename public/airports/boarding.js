@@ -28,7 +28,8 @@ function allowed(x,z,open) {
   if(z>=8.45 && z<13.28)return w<scannerHalf;
   if(z>=16.8)return w<hallHalf-2.88;
   if(z>=13.28)return w<2 || (w>2.7 && w<4.48) || (w>5.18 && w<hallHalf-2.88);
-  if(z>6)return w<1.38 || (z<6.48 && w<5.35);
+  // The lower landing stops at the stair rails, before the timber panels.
+  if(z>6)return w<1.38 || (z<6.48 && w<2.1);
   // Follow either side of the stairwell back from the top landing.
   // The upper floor and the stairs overlap in Z but not in X.
   if(z>-6.3)return w<2.1 || (z<1.95 && w>2.9 && w<9.65);
@@ -216,14 +217,17 @@ export function boarding(field,stands,ready,detach,time=clock) {
       }
     } else if(!screened)checking=0;
     else checking=Math.min(beltSeconds,checking+dt);
-    // The straight length of the bridge is a single unobstructed rectangle.
-    // Keep the bend, direction cue and both ends on the collision path.
-    // Here the requested world position can be used without round-tripping it.
-    if(open&&screened&&!pilot&&!st.airCabin&&(arrival||run)&&
-       k< -19&&nz< -19&&k>elbow+4&&nz>elbow+4&&
+    // The centre lane from security to the gate and the straight bridge
+    // are convex. Keep both ends of each step in the same clear stretch
+    // so a long frame cannot skip a barrier, a cue or a cabin transition.
+    if(screened&&!pilot&&!st.airCabin&&
        Math.abs(d-t.door)<1.049999&&Math.abs(nx-t.door)<1.049999){
-      st.vy=0;
-      return field.y+floorAt(nz,nx-t.door,t.hub);
+      const centre=!run&&!arrival&&!t.hub&&!leavingHall&&!claimTag&&
+        k<=scanLine&&nz<=scanLine&&k> -13.6&&nz> -13.6;
+      if(centre || open&&(arrival||run)&&k< -19&&nz< -19&&k>elbow+4&&nz>elbow+4){
+        st.vy=0;
+        return field.y+floorAt(nz,nx-t.door,t.hub);
+      }
     }
     // Substeps prevent sprinting through a railing or the bend at low fps.
     // Stationary and normal walking frames need only one collision step.
