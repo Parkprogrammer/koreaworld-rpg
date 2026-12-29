@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { setGameDay } from '../public/lib/game-day.js';
 import { landAt } from '../scripts/bake-salt-pans.mjs';
 import { share, stopsOf } from '../scripts/bake-country-ranches.mjs';
 import { layYard } from '../public/countryside/yard/layout.js';
@@ -372,6 +373,53 @@ for (const r of ranches) {
   assert.equal(flock.state, 'out');
   s.run(r.x + 170, r.z, 5);
   assert.equal(flock.state, 'home', 'they go in once nobody is near');
+}
+{
+  const r = ranch('대관령양떼목장');
+  const requests = [];
+  // only the ranches are counted: the zoos ask for a list of their own once
+  const json = (file, signal) => file === 'country/ranches.json' ? new Promise((resolve, reject) => requests.push({ signal, resolve, reject })) : Promise.resolve({ places: [] });
+  const w = await world('2027-01-10', 12, { over: { json } });
+  const visit = seconds => w.run(r.x, r.z, seconds);
+  const herd = () => [...w.animals.herds.values()].find(h => h.plan.key.startsWith('ranch:대관령'));
+  requests[0].reject(Error('offline'));
+  await Promise.resolve();
+  visit(4);
+  assert.equal(requests.length, 1);
+  visit(1);
+  requests[1].resolve({ ranches: [{ ...r, home: [null, 5] }] });
+  await Promise.resolve();
+  visit(10);
+  assert.equal(requests.length, 3);
+  visit(30);
+  assert(requests[2].signal.aborted);
+  visit(20);
+  requests[3].resolve({ ranches });
+  await Promise.resolve();
+  requests[2].resolve({ ranches: [ranch('제주마방목지')] });
+  await Promise.resolve();
+  visit(20);
+  assert.equal(herd().state, 'home');
+  assert.equal(herd().solids.length, 4);
+  // Standing right at the fence at noon. Changing only the saved day
+  // must let the sheep out, then put them back when returning online.
+  const fence = herd().solids[0];
+  setGameDay('2027-06-20', true);
+  w.run(fence.x0, fence.z0, 12);
+  assert.equal(herd().state, 'out');
+  assert(!w.extra.includes(fence));
+  __game.online = { hour: 12 };
+  visit(12);
+  assert.equal(herd().state, 'home');
+  assert.equal(requests.length, 4);
+  setGameDay(null, true);
+  const other = await world('2027-01-10', 12, { over: { json } });
+  other.extra.push({ wall: true });
+  w.animals.dispose();
+  assert.equal(w.extra.length, 0);
+  assert.deepEqual(other.extra, [{ wall: true }]);
+  other.animals.dispose();
+  assert(requests.at(-1).signal.aborted);
 }
 {
   // cattle at a shed, and the shed gone

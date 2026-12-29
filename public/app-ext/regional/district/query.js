@@ -1,6 +1,6 @@
 import { compact, districtLeaves, initialKey, initialPrefix, MAX_PAGES, namePlan } from '../indexing.js';
 import { loadIndex, loadPage, lookup } from '../lookup.js';
-import { englishLandmark, labels } from '../place.js';
+import { englishFacility, englishLandmark, labels } from '../place.js';
 import { batch, checkedDistrict, openDirectory, turn } from './directory.js';
 
 // Reuse the same spellings across all the districts in a province. Only
@@ -383,6 +383,8 @@ function spelling(index, options, get) {
   if (/^[a-z0-9]/i.test(query) && query.includes(' ')) {
     const landmark = englishLandmark(query, options.romanize);
     if (landmark) return tryAlias(index, options, get, compact(landmark), index.en);
+    const facility = englishFacility(query, options.romanize);
+    if (facility) return tryAlias(index, options, get, compact(facility.name), index.en, facility);
   }
   if (!/초교|고교|터미날|apt/i.test(query) || !/[가-힣]/.test(query)) return lookup(index, options, get);
   const key = compact(query);
@@ -391,7 +393,7 @@ function spelling(index, options, get) {
   return expanded === key ? lookup(index, options, get) : tryAlias(index, options, get, expanded);
 }
 
-async function tryAlias(index, options, get, expanded, ranges = index.ko) {
+async function tryAlias(index, options, get, expanded, ranges = index.ko, facility) {
   let hash, leaf;
   // Compact aliases omit the consonant suffix, so use only the literal range.
   if (/[ㄱ-ㅎᄀ-ᄒ]\s*$/.test(options.query)) return lookup(index, options, get);
@@ -406,7 +408,7 @@ async function tryAlias(index, options, get, expanded, ranges = index.ko) {
     const pages = namePlan(ranges, expanded);
     if (pages.length !== 1 || ranges[pages[0].page].at(-1) !== hash) return literal;
   }
-  const result = await lookup(index, { ...options, query: expanded }, leaf ? () => leaf : get);
+  const result = await lookup(index, { ...options, query: expanded, facility }, leaf ? () => leaf : get);
   if (result.next) result.next.alias = true;
   return result;
 }
@@ -423,24 +425,90 @@ export async function nameSearch(index, options, get = loadPage) {
     if (!target) return { rows: [], count: 0, partial: false };
     return lookup(index, { ...options, area: target.ids }, get);
   }
-  if (!query || !/[\s/]/.test(query)) return spelling(index, options, get);
+  if (!query) return spelling(index, options, get);
+  const { nameWindow: cursor } = options;
+  const separated = /[\s/]/.test(query);
+  const exact = separated && index.areas?.find(area => area && query.startsWith(area + ' '));
   let count = 0;
-  const exact = index.areas?.find(area => area && query.startsWith(area + ' '));
-  if (!exact && !query.includes('/') && !options.nameWindow?.scoped) {
+  if (!exact && !query.includes('/') && !cursor?.scoped && !cursor?.joinedName) {
     const full = await spelling(index, options, get);
-    if (full.rows.length || full.partial || options.nameWindow?.page) return full;
+    if (full.rows.length || full.partial || cursor?.page || cursor?.score !== undefined) return full;
     count = full.count;
   }
   signal.throwIfAborted();
-  // A full district label already delimits the name. Preserve its internal
-  // slashes when the user entered the two parts with just a space.
-  const suffix = exact && query.includes('/') && query.slice(exact.length).trim();
-  const target = areaPrefix(index, suffix && !suffix.startsWith('/') ? exact + '/' + suffix : query, romanize);
-  if (!target) return { rows: [], count, partial: false };
-  const nameWindow = { budget: MAX_PAGES - count, ...options.nameWindow };
-  const result = await spelling(index, { ...options, query: target.query, nameWindow, area: target.ids }, get);
-  if (result.next) result.next.scoped = true;
-  return { ...result, count: result.count + count };
+  if (separated && !cursor?.joinedName) {
+    // Preserve slashes inside a published name after a full district label.
+    const suffix = exact && query.includes('/') && query.slice(exact.length).trim();
+    const target = areaPrefix(index, suffix && !suffix.startsWith('/') ? exact + '/' + suffix : query, romanize);
+    if (target) {
+      const scoped = await search(target, 'scoped');
+      if (scoped.rows.length || scoped.partial || cursor?.scoped) return scoped;
+      count = scoped.count;
+    }
+  }
+  for (const joined of joinedLandmarks(index, query)) {
+    if (cursor?.joinedName === 'short' && !joined.short) continue;
+    const result = await search(joined, 'joinedName');
+    if (joined.short || result.rows.length || result.partial || cursor?.joinedName || result.count >= MAX_PAGES) return result;
+    // In 진도군내북초등학교, 군 can start the school name. Only
+    // reconsider that boundary after the full district returned nothing.
+    count = result.count;
+  }
+  return { rows: [], count, partial: false };
+
+  async function search(target, flag) {
+    const nameWindow = { budget: MAX_PAGES - count, ...cursor };
+    const result = await spelling(index, { ...options, query: target.query, nameWindow, area: target.ids }, get);
+    if (result.next) result.next[flag] = target.short ? 'short' : true;
+    return { ...result, count: result.count + count };
+  }
+}
+
+// A short district alone could be part of a shop name. Require the
+// province and the full parent city for a ward. Return the original
+// offset so spacing in the remainder is preserved for spelling().
+function contractedBoundary(index, name) {
+  const text = name.replace(/\s/g, '');
+  if (text.length < 6 || !/^[가-힣]{4}/.test(text)) return -1;
+  let longest = 0;
+  for (const area of index.areas) {
+    if (!area || !area.includes(text[0])) continue;
+    const [region, city, ward] = area.split(' ');
+    if (!city || !shortenable(ward || city)) continue;
+    const unit = (city + (ward || '')).slice(0, -1);
+    for (const alias of regionNames(region, city)) {
+      const size = alias.length + unit.length;
+      if (size > longest && size + 2 <= text.length && text.startsWith(alias) &&
+          text.startsWith(unit, alias.length)) longest = size;
+    }
+  }
+  if (!longest) return -1;
+  for (let i = 0; i < name.length; i++) {
+    if (!/\s/.test(name[i]) && --longest === 0) return i + 1;
+  }
+  return -1;
+}
+
+// On a miss, allow 평창군봉평초교 or 강원평창봉평초교.
+// Require at least two more characters. Prefer the longest district
+// (city plus ward). Never reinterpret a slash or a category selection.
+function* joinedLandmarks(index, text) {
+  if (!index.districts || !index.areas || text.length > 100 || text.includes('/')) return;
+  const name = text.normalize('NFC').trim();
+  const boundary = contractedBoundary(index, name);
+  let triedFull = false;
+  for (let i = name.length - 2; i >= 2; i--) {
+    if ((i !== boundary && (triedFull || !'시군구'.includes(name[i - 1]))) || /\s/.test(name[i])) continue;
+    const area = name.slice(0, i);
+    if (!/^[가-힣\s]+$/.test(area)) continue;
+    const suffix = name.slice(i), key = compact(suffix);
+    if (key.length < 2 || categories.has(key)) continue;
+    const target = areaPrefix(index, area + '/' + suffix);
+    if (!target) continue;
+    yield { ...target, short: i === boundary };
+    if (i <= boundary || boundary < 0) return;
+    triedFull = true;
+  }
 }
 
 // Rank each group relative to the original position. Only bookmarks
