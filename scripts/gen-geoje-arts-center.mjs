@@ -550,7 +550,10 @@ function hillside(){
     if(u>=70){
       if(u<=90&&v<=50&&v>=0)toe.push([k-ref,-2]);
     }else{
-      const slope=18.9-(u-40)*.483-.14*max(0,v-8);
+      // Step the hill down beneath the western lip of the roof garden.
+      // Keep the outer grade below the stairs and by the harbour.
+      const crown=u<=50&&v<=20?15.6:18.9-.14*max(0,v-8);
+      const slope=crown-(u-40)*.483;
       terrace.push([k-ref,round(10*max(.31,slope))]);
     }
   }

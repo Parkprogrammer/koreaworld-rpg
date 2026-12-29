@@ -26,6 +26,16 @@ const street=points(154,90,20),terrace=points(154,80,20);
 assert.equal(street.get(base(154,80,20)),-2);
 for(const k of terrace.keys())assert.ok(!street.has(k));
 
+// At its western corner the garden starts 5.32 m into a ten metre
+// terrain cell. Check the slope under the slab, including the offset
+// of the terrace datum from the harbour entrance.
+const datum=street.get(base(154,80,20));
+for(let v=-30;v<=20;v+=10){
+  const height=u=>(datum+terrace.get(base(154,u,v)))/10;
+  const corner=height(40)*.468+height(50)*.532;
+  assert.ok(Math.max(corner,height(50))<garden-.82,'hillside cuts the garden at '+v);
+}
+
 function stair(x,v,y,count,run,rest){
   const line=[[x,v,y]];
   for(let i=0;i<count;i++){

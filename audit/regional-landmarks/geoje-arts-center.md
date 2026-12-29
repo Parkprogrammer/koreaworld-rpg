@@ -25,6 +25,10 @@ The two fan roofs differ in span and rise. The open parking bays frame the stair
 
 A terrain tile boundary runs through the halls. Both tiles use the same point on the south slope to align the entrance floors. The walls beside the stairs descend with the hillside so the camera can see past them from the lower landing. The stone plinth wraps both ends of the first landing and stops at the foot of the ramp.
 
+가로등 자리를 확인하면서 옥상 정원 서쪽으로 비탈이 솟은 것을 발견했다. 항구 쪽 진입로와 두 지형 타일의 경계는 그대로 두고 정원 아래 높이값 열두 개를 낮췄다. 세 가지 지형에서 정원과 가장자리의 같은 103,142개 지점을 다시 검사했다. 땅이 바닥을 넘는 지점은 5,657곳에서 0곳으로 줄었고, 가장 높은 땅도 정원 바닥보다 89cm 이상 낮았다. 이 수치는 게임 안에서 확인한 값이다.
+
+While placing lamps we found the hillside coming through the west side of the roof garden. We lowered twelve terrain vertices under the garden, leaving the harbour approach and the tile boundary alone. We checked the same 103,142 points across the garden and its rim in all three terrain modes. The number of points with soil above the walking surface fell from 5,657 to zero. In the game the ground now stays at least 89 cm below the finished surface.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 3동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 47개 경로를 각각 왕복했다. 총 286,074스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 한 걸음의 최대 높이 차는 11.35cm였다.
