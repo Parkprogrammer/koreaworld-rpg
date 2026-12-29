@@ -1,6 +1,6 @@
 import { initialKey, compact, mixedRange, matchesSuffix, MAX_PAGES, MAX_ROWS, PAGE_BYTES, namePlan, spatialPlan } from './indexing.js';
 
-export { read };
+export { read, readBytes };
 
 const catalogUrl = new URL('../regional-index.json', import.meta.url);
 const initialUrl = new URL('../regional-initials.json', import.meta.url);
@@ -57,6 +57,10 @@ async function read(url, signal, limit) {
   return decode(await readBytes(url, signal, limit));
 }
 
+export function loadNearbyIndex(signal) {
+  return read(new URL('./nearby-index.json', import.meta.url), signal, 1536);
+}
+
 export async function loadIndex(signal, initials = false) {
   const index = initials ? await read(initialUrl, signal, PAGE_BYTES) : await read(catalogUrl, signal, 65536);
   if (index.version !== 1) {
@@ -66,12 +70,17 @@ export async function loadIndex(signal, initials = false) {
   return index;
 }
 
-export async function loadPage(hash, signal, assetUrl, previous, current) {
+export async function loadPage(hash, signal, assetUrl, previous, current, budget) {
   if (!/^[a-f0-9]{20}$/.test(hash)) throw Error('Invalid regional page key');
   const url = pageUrl(hash, assetUrl);
   const key = current && hash + ':' + String(url);
   const saved = previous?.get(key);
-  const bytes = saved ?? await readBytes(url, signal, PAGE_BYTES);
+  const limit = budget ? Math.min(PAGE_BYTES, budget.remaining) : PAGE_BYTES;
+  const bytes = saved ?? await readBytes(url, signal, limit);
+  if (budget) {
+    if (bytes.byteLength > limit) throw Error('Regional byte budget exceeded');
+    budget.remaining -= bytes.byteLength;
+  }
   const rows = decode(bytes);
   if (!Array.isArray(rows) || rows.length > MAX_ROWS) throw Error('Invalid regional page');
   // A single response chunk may be a view into a much larger buffer.
