@@ -4,7 +4,7 @@
 // one place needs no label. Trailheads are the first points of public/data/nature/mountain-courses.json, ski
 // resorts the bases of public/data/ski/, Magic Island its street door (rides/magic-island.js).
 // A new activity adds its row here in the same change, and both texts get their English in public/i18n/en.json.
-// Places are those of the modules that hold the activity (visit/places.js, visit/east/list.js, visit/west/list.js, skywalks/places.js, museums/places.js, caves/places.js, rides/index.js, sights/,
+// Places are those of the modules that hold the activity (visit/places.js, visit/east/list.js, visit/west/list.js, skywalks/places.js, museums/places.js, caves/places.js, stages/list.js, rides/index.js, sights/,
 // interact/rooms/, jobs/, data/ski/); an activity that is open only in a season or at certain hours says so.
 import { REGIONS } from '../visit/reserve/regions/index.js';
 export const THINGS = [
@@ -43,6 +43,7 @@ export const THINGS = [
     ['철길마을, 수문병 교대, 역고드름', '군산 경암동, 공주 공산성, 마이산 탑사', [['군산 경암동', 'gyeongam'], ['공주 공산성', 'gongsan'], ['마이산 탑사', 'tapsa']]],
     ['갯배, 모래시계, 해맞이, 큰 우체통', '속초, 정동진, 포항 호미곶, 울산 간절곶', [['속초', 'gaetbae'], ['정동진', 'hourglass'], ['포항 호미곶', 'homigot'], ['울산 간절곶', 'ganjeolgot']]],
     ['족욕, 야영데크, 모닥불', '유성, 수안보, 동래 등 온천의 무료 족욕장(여는 시간), 전국 자연휴양림의 빈 야영데크, 캠핑장의 저녁 모닥불', [['유성온천', 36.35507, 127.34533], ['수안보온천', 36.84525, 127.9893], ['동래온천', 35.21998, 129.0816], ['망상 캠핑장', 37.59842, 129.0808]]],
+    ['남사당놀이, 농악, 탈춤 상설공연', '안성, 용인 한국민속촌, 평택, 양주, 인천 수봉산, 밀양 영남루, 강릉 오죽헌, 임실 필봉마을, 부여. 공연 날짜와 시간에 마당에서 줄타기, 상모돌리기, 탈춤을 보고 장단에 맞춰 추임새를 넣어요. 민속촌은 매일, 다른 곳은 안내판의 날짜에 열려요.', [['안성', 'stage-anseong'], ['용인 한국민속촌', 'stage-yongin'], ['평택', 'stage-pyeongtaek'], ['양주', 'stage-yangju'], ['인천 수봉산', 'stage-incheon'], ['밀양 영남루', 'stage-miryang'], ['강릉 오죽헌', 'stage-gangneung'], ['임실 필봉마을', 'stage-imsil'], ['부여', 'stage-buyeo']]],
     ['탈놀이, 유등, 단오제, 드론 쇼', '안동 하회마을과 월영교, 진주 남강, 강릉, 부산 광안리(토요일)', [['안동 하회마을', 'hahoe'], ['안동 월영교', 'moonbridge'], ['진주 남강', 'jinju'], ['강릉', 'danoje'], ['부산 광안리', 'drones']]],
     ['케이블카, 해상 케이블카', '통영, 여수, 목포, 사천, 부산 송도, 춘천, 제천, 밀양, 해남, 대둔산, 설악산, 내장산, 팔공산, 정선, 거제, 제부도, 삼척, 임진각, 원주, 명량. 승강장 앞에서 표를 사요. 바람이 세면 멈춰요.', [['통영', 34.8257, 128.42629], ['여수', 34.731, 127.7415], ['목포', 34.79982, 126.37005], ['사천', 34.93425, 128.0532], ['부산 송도', 35.07703, 129.02366], ['춘천', 37.86484, 127.69136], ['제천', 37.00174, 128.16663], ['밀양', 35.58313, 128.98696], ['해남', 34.49714, 126.62534], ['대둔산', 36.11704, 127.32978], ['설악산', 38.17351, 128.48914], ['팔공산', 35.99125, 128.69487], ['제부도', 37.18437, 126.6501], ['삼척', 37.2894, 129.30854], ['내장산', 35.48714, 126.90855], ['정선', 37.474, 128.61019], ['거제', 34.78465, 128.63297], ['임진각', 37.8919, 126.74027], ['원주', 37.36266, 127.83506], ['명량', 34.57321, 126.30895]]],
     ['레일바이크', '정선, 삼척, 춘천 김유정역, 양평, 전주 아중역. 옛 철길을 페달로 달려요.', [['정선', 37.51700, 128.72715], ['삼척', 37.32361, 129.26607], ['춘천 김유정역', 37.81670, 127.71336], ['양평', 37.47956, 127.58596], ['전주 아중역', 35.82923, 127.17654]]],
