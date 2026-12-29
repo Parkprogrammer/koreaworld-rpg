@@ -1287,6 +1287,21 @@ The September 2025 album above shows the steps, white columns, red and grey roof
 
 Copernicus Sentinel-2 L2A, 10 m, tile `52TCK`, 2025-08-14, 2025-11-12, 2026-04-21, 2026-05-31 and 2026-10-08. The images help distinguish the basin and breakwaters. Individual doors and furnishings are too small to resolve.
 
+<a id="pujon-cabbage"></a>
+### 부전고원 배추밭길 (위치 추정) / Pujon Highlands Cabbage Fields (approximate location)
+
+[부전군](https://encykorea.aks.ac.kr/Article/E0024537)의 [이팔리](https://www.openstreetmap.org/node/11779282657)에서 [주거지](https://www.openstreetmap.org/way/671446817)와 [남쪽 도로](https://www.openstreetmap.org/way/416078039) 사이의 경사를 따라 밭길을 냈다. OpenStreetMap의 건물 14채([812680663](https://www.openstreetmap.org/way/812680663)부터 [812680676](https://www.openstreetmap.org/way/812680676)까지)의 배열을 따랐다. 건물 높이와 용도는 추정했다.
+
+- [함흥에서 부전군을 지나는 길에 찍은 사진](https://theramblingwombat.com/2020/09/09/driving-from-hamhung-to-pujon-county-north-korea-part-b/)에서 흰 울타리 위로 키가 솟은 옥수수와 목재 박공벽, 다락창, 긴 지붕과 밭 가장자리의 붉은 천을 참고했다.
+- [배추의 바깥 잎과 머릿수건](https://www.rfa.org/english/news/korea/napeunnapa-11062018110243.html), [소달구지와 짐](https://www.rfa.org/korean/in_focus/food_international_org/nkmakekimchi-11092017084946.html)은 다른 지역에서 찍은 사진을 참고했다. 두 표어판의 문구, 열린 대문, 수확 동작과 시간은 게임을 위해 구성했다.
+- [Copernicus Sentinel-2 L2A](https://browser.dataspace.copernicus.eu/?lat=40.52414&lng=127.67510&zoom=16)의 52TCK 타일에서 2025년 7월 10일과 10월 3일, 2026년 5월 31일과 10월 8일의 밭 경계와 색을 비교했다. 10m 해상도로는 작물의 종류나 개별 집의 세부를 구별할 수 없다.
+
+The road south of Ipal-ri and the two rows of buildings come from the OpenStreetMap ways above. The track climbs the existing slope. Building heights and the assignment of twelve homes and two sheds are estimates.
+
+- The roadside series from Pujon County shows maize above white fences, dark timber gables, attic windows, long roofs and red fabric along the plots. It does not identify this particular field.
+- Photos from elsewhere in the country informed the loose outer leaves, headscarf and loaded ox cart. The two Korean signs, open gate, harvest gestures and work hours are interpretations.
+- Copernicus Sentinel-2 L2A tile 52TCK shows field boundaries and seasonal colour on 10 July and 3 October 2025 and 31 May and 8 October 2026. Its 10 m pixels do not identify the crop or resolve wall details. The game ships original geometry and procedural textures.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
