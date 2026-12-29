@@ -995,6 +995,8 @@ const owners = [
   [/^public\/journey\/(?:culture-calendar(?:-core)?\.js|culture-calendar\.css|culture-months\.json|city-data\.js)$/, ['culture-calendar']],
   [/^data\/places\/(?:culture-dates\.json|regional-areas\.json\.gz)$/, ['culture-calendar']],
   [/^scripts\/(?:journey\/culture-months\.mjs|regional-services\/(?:areas\.mjs|(?:culture-dates|import-festival-venues|portal_source)\.py))$/, ['culture-calendar']],
+  // The regional transfer report enumerates top-level files instead of importing them.
+  [/^public\/(?:journey\/(?:regional-pass\/[^/]+|map-pins)\.js|data\/regional-pass\/[^/]+\.json)$/, ['regional-pass-payload']],
   [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui', 'southern-ferries', 'regional-island-hubs']],
   [/^(?:public\/(?:journey|data)|scripts)\/trails\//, ['regional-trails', 'trails-days', 'trails-planner']],
   [/^public\/(?:journey\/trails\/(?:storage\/|index\.js)|data\/cycle-storage\/)/, ['cycle-storage', 'sports-handset']],
