@@ -1551,22 +1551,26 @@ export async function createCityInteract(g) {
   let indP = null, retry = '';
   const indoor = () => (indP ||= import(new URL('interact/indoor-ui.js', D.baseURI).href + retry).then(m => m.indoorUi({ D, cls: 'ci-inside', id: 'ci-ui', active: () => !!inside, isBusy: () => open, toast: m2 => g.toast(m2), noOut: T.noOut })));
   // 가게 안: 실내 방을 문 앞에 만들고 카메라를 실내 레이어만 보게 합니다
-  let inside = null, roomMod = null, peopleMod = null;
+  let inside = null, roomMod = null, peopleMod = null, peopleIn = false;
   // A missing optional module should only affect this visit. Browsers
   // remember a failed import by URL even after the connection recovers.
   const loadPeople = () => peopleMod ||= import(new URL('interact/shop-people.js', D.baseURI).href + retry).catch(() => {
     retry = '?retry=' + Date.now();
     peopleMod = null;
     return null;
-  });
+  }).then(m => { peopleIn = !!m; return m; });
   // 들어가는 0.5초 동안 한 번 더 누르면 가게가 두 번 만들어져, 나간 뒤에도 카메라가 실내 층만 보고(검은 화면) 그리기가 실내에 묶이던 문제가 있었다.
   // 그래서 들어가는 중에는 다시 들어가지 않고, 바깥 카메라 층과 원래 그리기 함수는 실내가 아닐 때 한 번만 기억한다.
   let entering = null, baseMask = null, baseRender = null, leaving = false;
   const door = createDoorway({ D, g, st, leaf: createShopDoor({ THREE: g.THREE }) });
   const idle = f => (globalThis.requestIdleCallback || (f => setTimeout(f, 200)))(f, { timeout: 2500 });
-  // Fetch what every room needs as soon as a shop door is close, and warm up the furniture of the one in front of the player,
+  // What the room of shop c is made from. real: its people come from the street's people (shop-people.js).
+  const lowRooms = () => /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+  const roomWish = (c, real) => { const kind = J.rooms[c.sk]; return { shop: c, kind, menu: J.menu[kind] || J.menu[c.sk], hour: hourNow(), low: lowRooms(), real, board: kind === 'rest' ? menuAt(c).items : undefined }; };
+  const roomsOf = mod => rooms?.mod === mod ? rooms : rooms = Object.assign(mod.createRoomsAhead({ make: w => mod.buildInterior(g.THREE, w.kind, w.shop.name, w.menu, w.shop.sk, { ...w, weather: g.weather?.(), later: true }) }), { mod });
+  // Fetch what every room needs as soon as a shop door is close. The room of the shop the player stands at is then made ahead,
   // so that the door opens without a wait. A failed fetch is tried again at the door.
-  let warmed = 0; const warmKinds = new Set();
+  let warmed = 0, rooms = null; const warmKinds = new Set(), readyKinds = new Set();
   function warmUp() {
     if (warmed === 1 || inside || entering || !g.THREE) return;
     const c = cur?.kind === 'shop' && J.rooms[cur.sk] ? cur : null;
@@ -1580,12 +1584,16 @@ export async function createCityInteract(g) {
         retry = '?retry=' + Date.now(); roomMod = indP = null;
       }).finally(() => { warmed = 2; }));
     } else if (c && !warmKinds.has(J.rooms[c.sk])) {
-      const kind = J.rooms[c.sk]; warmKinds.add(kind); warmed = 1;
-      idle(async () => {
-        try { const mod = await roomMod; await mod?.ready?.(kind); if (!inside && !entering) mod?.buildInterior(g.THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, hour: hourNow(), real: true }).dispose(); } catch {}
-        warmed = 2;
-      });
+      const kind = J.rooms[c.sk]; warmKinds.add(kind);
+      Promise.resolve(roomMod).then(async mod => { if (!mod) return; await mod.ready?.(kind); roomsOf(mod); readyKinds.add(kind); }).catch(() => {});
     }
+  }
+  function roomAhead(dt) {
+    if (!rooms || inside || entering) return;
+    const c = st.mode === 'walk' && cur?.kind === 'shop' && !cur.inRoom && readyKinds.has(J.rooms[cur.sk]) ? cur : null, none = /[?&]npc=0(?:&|$)/.test(location.search);
+    // The first citizens may still be on their way: whether the room has people is known only then.
+    try { rooms.step(dt || 1 / 60, c, st.pos, c => (none || peopleIn) && isOpen(c.sk, c) ? roomWish(c, !none) : null); }
+    catch (e) { console.warn('[shop] room ahead', e); rooms = null; }
   }
   async function enter(c) {
     if (inside || entering) return;
@@ -1602,7 +1610,7 @@ export async function createCityInteract(g) {
       if (baseMask != null) { g.camera.layers.mask = baseMask; baseMask = baseRender = null; }
       // Browsers cache failed module imports under the same URL.
       retry = '?retry=' + Date.now();
-      roomMod = peopleMod = null; // also one that never answered
+      roomMod = peopleMod = rooms = null; // also one that never answered
       indP?.catch(() => { indP = null; });
       g.toast(T.shopRetry);
       console.warn('[shop]', error);
@@ -1615,7 +1623,7 @@ export async function createCityInteract(g) {
     const admission = walk && host.takeCompanion?.(c,true) ? {walk, at:Date.now()} : null;
     // 입장 중 시민 모델이 불러와지는 경우에도 문을 통과한 뒤 같은 명단과 외모를 쓴다.
     const loading = g.npc?.() || (!/[?&]npc=0(?:&|$)/.test(location.search) && window.__game?.ensureNpc?.().catch(() => null));
-    const real = !!loading, lowDev = /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+    const real = !!loading, lowDev = lowRooms();
     // Up to the door while everything loads. The hand stays on the door until the room is ready.
     const at = door.front(doorOf(c, st.pos), c), outside = { camYaw: st.camYaw, camPitch: st.camPitch, camDist: st.camDist, yaw: st.yaw };
     st.seat = control; prompt.style.display = 'none'; lastPh = null;
@@ -1626,7 +1634,8 @@ export async function createCityInteract(g) {
     const gone = () => entering !== mine || mine.cancel || st.mode !== 'walk' || st.home?.active || g.traffic?.()?.riding ||
       hypot(st.pos.x - mine.x, st.pos.z - mine.z) > 7; // entering !== mine: called off on the waiting screen
     if (gone()) return;
-    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind] || J.menu[c.sk], c.sk, { shop: c, hour: hourNow(), weather: g.weather?.(), low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
+    const THREE = g.THREE, kind = J.rooms[c.sk], room = await roomsOf(mod).take(roomWish(c, real && !!spm), gone);
+    if (!room) return;
     // The room stands inside the building, clear of the pavement, so that nobody outside walks round an unseen customer.
     const ox = at.x - at.nx * 7.4, oz = at.z - at.nz * 7.4;
     let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
@@ -1915,9 +1924,10 @@ export async function createCityInteract(g) {
     update(dt) {
       sites?.step(dt); window.__game?.places?.step?.(dt);
       if (!inside) door.tick(dt); hands.step(dt); contact.step(dt); vault.step(); loose.step(dt, !!inside || !!st.home?.active || !!st.stay); knock.step(dt, !!inside || !!st.home?.active || !!st.stay || !!st.metro); keeper?.step(dt, !!inside || !!st.home?.active || !!st.stay || !!st.metro); talking();
-      if (st.metro || st.stay) { cur = waitBus = null; prompt.style.display = 'none'; lastPh = null; return; }
+      if (st.metro || st.stay) { cur = waitBus = null; prompt.style.display = 'none'; lastPh = null; rooms?.drop(); return; }
       if (inside && st.mode !== 'walk') exit();
       if (!inside) outOfShop(dt);
+      roomAhead(dt);
       inside?.outlook?.toRoom(); if (!door.afterCamera() && inside) { door.view(inside.room, dt, control.focusY); salon?.view(g.camera, dt || 1 / 60, g.getPerson()); }
       // 안전장치: 실내가 아닌데 그리기가 실내에 묶여 있거나 카메라가 실내 층만 보면 바깥으로 되돌린다
       if (!inside && !entering) { const GR = window.__game?.renderer; if (GR?.render?.__ci && baseRender) GR.render = baseRender; if (baseMask != null) { g.camera.layers.mask = baseMask; baseMask = baseRender = null; } }
