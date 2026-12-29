@@ -361,8 +361,8 @@ export async function createCityInteract(g) {
     if (stalls) streetPropsNear(counters, () => stalls, x, z, out, h, st.pos.y);
   };
   // 실제 상호 간판(signs.js userData.signInfo = [[x, z, yBottom, name, cat], ...])
-  const shopNear = (x, z, out, drive, stroll) => {
-    const R = stroll ? 22 : drive ? 14 : 5, R1 = R + 1;
+  const shopNear = (x, z, out, drive, stroll, find) => {
+    const R = find ? 800 : stroll ? 22 : drive ? 14 : 5, R1 = R + 1;
     for (const grp of g.streamer.root?.children || []) for (const o of grp.children) if (o.userData.signInfo) shopsOn(o.userData.signInfo, false);
     // 자료에 상호가 없어 업종만 적은 간판(props-ext/shop-words.js: 국밥, 커피 ...)도 같은 가게로 연다
     if (!stroll) shopsOn(globalThis.__floorSigns?.shops || [], true);
@@ -373,7 +373,7 @@ export async function createCityInteract(g) {
         const d = hypot(dx, dz);
         // Ground signs can sit directly below a roof stop. Meal searches use the walker's location.
         const dy = s[2] - st.pos.y;
-        if (d > R || dy > 7 || (stroll ? s[7] !== 1 : dy < -7)) continue;
+        if (d > R || (!find && (dy > 7 || (stroll ? s[7] !== 1 : dy < -7)))) continue;
         // Keep first-match priority without unpacking every candidate
         // on each nearby sign scan. The last menu is the catch-all.
         let choice = 0;
@@ -383,6 +383,12 @@ export async function createCityInteract(g) {
         if (!re) { const bc = catRe.find(([w, c]) => c === s[4] && w.test(s[3])); if (bc) [kind, re, icon, verb] = shopRe.find(r => r[0] === bc[2]); } // 생활 서비스 'OO스튜디오'는 사진관, 교육 분류의 이름 모를 간판은 대개 학원
         if (drive && !J.drive.includes(kind)) continue;
         const k = re || s[4] === 0 ? kind : 'info';
+        if (find) {
+          if (k !== find || out[0]?.d <= d || Math.abs(s[2] - g.heightAt(s[0],s[1])) > 7) continue;
+          const place = {name:s[3],x:s[0],z:s[1],d};
+          if (isOpen(k, place)) out[0] = place;
+          continue;
+        }
         if (word && k === 'info') continue;
         if (stroll) {
           const room = J.rooms[k];
@@ -999,6 +1005,7 @@ export async function createCityInteract(g) {
     panel.classList.add('ci-song-list');
   }
   function singGame(S = pick(J.songs)) {
+    const singer = g.npc?.()?.life;
     const BEAT = S.beat, notes = []; let tt = 2;
     S.notes.forEach(([m, b], i) => { notes.push({ t: tt, m, f: 440 * 2 ** ((m - 69) / 12), s: S.lyr.split(' ')[i] || '', hit: 0 }); tt += b * BEAT; });
     const END = tt + 1.2, wrap = el('div', 'ci-game ci-kara', null, D.body), cv = el('canvas', null, null, wrap), hud = el('div', 'ci-game-hud', '', wrap);
@@ -1032,7 +1039,11 @@ export async function createCityInteract(g) {
       if (sc >= 90) song(); else sfx('pay');
       timer = setTimeout(() => { clear(); g.toast(fmt(T.song, { s: sc })); if (karaLeft) songMenu(); }, 3000); }
     const loop = () => {
-      const now = (performance.now() - t0) / 1000; if (now >= END) return end();
+      const now = (performance.now() - t0) / 1000;
+      if (now >= END) {
+        if (pts && singer && singer === g.npc?.()?.life) globalThis.__game?.life?.sang?.();
+        return end();
+      }
       if (resized || !observer) {
         const w = cv.clientWidth, h = cv.clientHeight;
         if (w > 0 && h > 0) {
@@ -1900,6 +1911,13 @@ export async function createCityInteract(g) {
   return {
     metroQuote, metroRun, metroEnter, metroExit, railTell, busQuote, busEnter, metroHour:hourNow,
     register: p => providers.push(p), show,
+    // Only on request, using the same sign classification and admission rules as the door.
+    findOpenShop(kind) {
+      if (shopLimit(kind)) return;
+      const out = [];
+      shopNear(st.pos.x, st.pos.z, out, false, false, kind);
+      return out[0];
+    },
     mealStops(x,z) {
       const out = [];
       shopNear(x,z,out,false,true);

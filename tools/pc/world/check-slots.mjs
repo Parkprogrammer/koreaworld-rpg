@@ -86,11 +86,14 @@ async function closeTab(page) {
 // without triggering a second need change, reward or diary entry on the other client.
 async function checkMiracle(page,first) {
   await page.waitForFunction(()=>window.__game.life?.state?.n);
-  await page.evaluate(async()=>{
+  await page.evaluate(async first=>{
     const ui=await window.__game.ensureUi();
+    // Use the test resident's leisure wish. Finish it once through the same
+    // callbacks as a book or a complete song, without touching the wallet.
+    if (first) Object.assign(window.__game.life.state.n,{hun:75,ene:75,fun:1,soc:75,hyg:75});
     ui.open('quick');
     document.querySelector('#ui-god').closest('details').open=true;
-  });
+  },first);
   const dialog=page.locator('#god-miracle');
   await page.locator('[data-gp=miracle]').click();
   if (first) {
@@ -100,12 +103,23 @@ async function checkMiracle(page,first) {
   await page.locator('#god-miracle.answered').waitFor();
   assert.equal(await dialog.locator('input').count(),0);
   const reply=await dialog.locator('blockquote').innerText();
-  const state=await page.evaluate(()=>window.__game.life.state);
-  assert.equal(state.log.filter(([,line])=>line===reply).length,1);
-  if (first) miracle={receipt:state.miracle,reply};
-  else assert.deepEqual({receipt:state.miracle,reply},miracle);
+  if (!first) await dialog.locator('.yesterday').waitFor();
   await dialog.locator('header button').click();
   await page.evaluate(()=>window.__game.ui.close());
+  const state=await page.evaluate(first=>{
+    const {life}=window.__game;
+    if (first) {
+      if (life.state.miracle[3]==='song') life.sang();
+      else dispatchEvent(new CustomEvent('koop:act',{detail:{fx:'read'}}));
+    }
+    return life.state;
+  },first);
+  assert.equal(state.log.filter(([,line])=>line===reply).length,1);
+  assert.deepEqual(state.afterWish.slice(0,4),state.miracle);
+  assert.equal(state.afterWish[7],1);
+  const result={receipt:state.miracle,reply,memory:state.afterWish};
+  if (first) miracle=result;
+  else assert.deepEqual(result,miracle);
 }
 
 async function visit(slot,byTab) {
@@ -258,6 +272,7 @@ async function visit(slot,byTab) {
     assert.deepEqual(JSON.parse(rows[ECONOMY]).tl,order);
     assert.equal(JSON.parse(rows[POWERS]).gift,1);
     assert.deepEqual(JSON.parse(rows['seoulworld-rpg.life.v1']).miracle,miracle.receipt);
+    assert.deepEqual(JSON.parse(rows['seoulworld-rpg.life.v1']).afterWish,miracle.memory);
     assert.equal(JSON.parse(rows[PHONE]).gift,1);
     assert.deepEqual(JSON.parse(rows[SPEND.key])[0],payment.receipt);
     assert.deepEqual(JSON.parse(rows[SPEND.monthKey]),payment.month);

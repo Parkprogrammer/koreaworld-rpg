@@ -79,6 +79,11 @@ export const style = `
 #god-miracle article p { color:var(--soft); margin:0 0 12px }
 #god-miracle .yesterday { border-left:2px solid var(--gold); font-size:var(--detail-type,12px); padding-left:10px }
 #god-miracle .yesterday strong { color:var(--gold); margin-right:6px }
+#god-miracle .yesterday small { display:inline; white-space:pre; color:var(--soft) }
+#god-miracle .yesterday small::after { content:''; display:block }
+#god-miracle button.follow { background:var(--gold); color:#13213a; border-color:transparent; width:100%; margin-bottom:12px }
+#god-miracle .yesterday button.follow { color:var(--gold); border:1px solid #ffdc8e57; margin:8px 0 0; background:#ffdc8e0d }
+#god-miracle.answered footer button { flex:1 }
 #god-miracle small { display:block; font-size:var(--detail-type,12px); color:var(--soft); font-weight:500 }
 #god-miracle fieldset { display:grid; gap:8px; margin:0; padding:0; border:none; min-width:0 }
 #god-miracle legend { padding:0; margin-bottom:9px; font-size:var(--detail-type,12px); color:var(--soft) }

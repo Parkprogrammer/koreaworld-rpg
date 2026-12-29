@@ -58,6 +58,33 @@ export async function setup(page, url, touch) {
   }
 }
 
+// The furniture menu registers itself with ui.addBusy. ui-modal must hide
+// the rest of the HUD, but not the choices inside that very same menu.
+export async function kitchen(page) {
+  await page.route('**/ui/indoor-map.js', r => r.fulfill({ contentType:'text/javascript', body:'' }));
+  await page.evaluate(async () => {
+    window.__game.ui.close();
+    window.__game.life.close();
+    const { indoorUi } = await import('./interact/indoor-ui.js');
+    const src = await (await fetch('./home/home.js')).text();
+    const LU = await (await fetch('./data/life-ui.json')).json();
+    const D = document;
+    const css = D.createElement('style');
+    const start = src.indexOf('#hm-fade{position:fixed');
+    css.textContent = src.slice(start, src.indexOf(String.fromCharCode(96),start));
+    D.head.appendChild(css);
+    D.body.classList.add('hm-in','ui-modal');
+    const ind = indoorUi({ D, cls:'hm-in', id:'hm-ui', active:() => true });
+    ind.draw('우리 집', [['x',LU.home.t.ui.out,() => {}]]);
+    const menu = D.createElement('div');
+    menu.id = 'hm-menu';
+    const open = src.slice(src.indexOf('function openMenu(sp'), src.indexOf('function closeMenu()'));
+    const pick = new Function('D','menu','ind','T','LU', 'let menuActs; ' + open + ';return openMenu;');
+    pick(D,menu,ind,LU.home.t,LU)({acts:['cook']});
+    await D.fonts.ready;
+  });
+}
+
 export async function run({ page, url, device, side, capture }) {
   const touch = views[device][2], before = side === 'before';
   await setup(page, url, touch);
@@ -103,4 +130,59 @@ export async function run({ page, url, device, side, capture }) {
     await page.locator(dialog + ' .yesterday').waitFor();
   }
   await compare('tomorrow');
+  if (!before) await press(dialog + ' header button');
+  // The same old letter and kitchen action on both revisions. The in-game
+  // clock and weather are explicit so a retake shows the same evening.
+  await page.evaluate(async before => {
+    const g = window.__game;
+    g.ui.close();
+    const time = await import('./lib/game-day.js');
+    if (before) {
+      g.life.state.miracle = [time.gameDay(), 'snack', 0, 'cook'];
+      time.nextGameDay();
+    }
+    g.clockH = () => 19.5;
+    g.weather = {mode:'rain'};
+    await g.life.open('diary');
+  }, before);
+  if (!before) await page.locator('#life-win .lf-next').waitFor();
+  if (device === 'pc' || device === 'mobile') await capture('plan','#life-win');
+  await page.evaluate(async () => {
+    const g = window.__game;
+    g.life.close();
+    const items = await (await fetch('./data/life-ui.json')).json();
+    g.life.apply(items.uses.cook, '🍳 요리하기', 'cook');
+    await g.life.open('diary');
+  });
+  if (!before) await page.locator('#life-win .lf-keepsake').waitFor();
+  await capture('diary','#life-win');
+  if (device === 'pc' || device === 'mobile' || device === 'landscape') {
+    await page.evaluate(() => window.__game.life.close());
+    if (!before) {
+      if (!touch) await page.evaluate(() => window.__game.ui.open());
+      await open();
+      await page.locator(dialog + ' .yesterday').waitFor();
+    }
+    await compare('remember');
+    if (!before) await press(dialog + ' header button');
+  }
+  if (device === 'pc' || device === 'mobile') {
+    await page.evaluate(async () => {
+      const g = window.__game;
+      g.ui.close();
+      const { nextGameDay } = await import('./lib/game-day.js');
+      const { uses } = await (await fetch('./data/life-ui.json')).json();
+      g.weather.mode = 'clear';
+      g.clockH = () => 8.25;
+      for (let i = 0; i < 2; ++i) {
+        nextGameDay();
+        g.life.apply(uses.cook, '🍳 요리하기', 'cook');
+      }
+      await g.life.open('diary');
+    });
+    if (!before) await page.locator('#life-win .lf-keepsake.day').waitFor();
+    await capture('routine','#life-win');
+  }
+  await kitchen(page);
+  await capture('kitchen','#hm-ui.choosing', { allowMissing:before });
 }

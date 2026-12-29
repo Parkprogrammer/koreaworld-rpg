@@ -1,7 +1,7 @@
-// 소원 들어주기. Only the two Powers menus import this module. The dialog owns the letter,
-// presentation and input while open. The only long-lived state is one receipt in this body's life save.
+// 소원 들어주기. The dialog owns the letter, presentation and input while open.
 import { gameDay, dayLabel } from '../lib/game-day.js';
-import { letter, grant, needs, skills } from './prayer.js';
+import { letter, grant, needs, skills, followUp, reflection } from './prayer.js';
+import { letters, invitation, when, caption } from './after-wish.js';
 import { sky, style } from './miracle-view.js';
 
 const L = s => globalThis.__i18n?.tr?.(s) ?? s;
@@ -16,6 +16,7 @@ export function open(game, opener) {
   if (document.getElementById('god-miracle')) return;
   const body = game.npc?.life, n = body?.n, today = gameDay();
   const controller = new AbortController(), { signal } = controller;
+  let catalog;
   const d = node('dialog'), article = node('article');
   d.id = 'god-miracle';
   d.setAttribute('aria-labelledby', 'miracle-title');
@@ -98,18 +99,32 @@ export function open(game, opener) {
         result({ reply, changes, saved:game.life.save() });
       }, true));
     }
+    const { pending, memory, done } = followUp(catalog, game.life.state, today);
+    if (done) {
+      const note = node('p', '', 'yesterday');
+      note.append(node('strong', caption(memory)), node('small', when(memory)), L(reflection(memory)));
+      content.push(note);
+    } else if (pending) {
+      content.push(node('p', L(pending.tomorrow)), invitation(game, pending, leave));
+    }
     content.push(node('small', L('이 사람의 다음 소원은 내일 들을 수 있어요.')));
-    draw(content, button('일기 보기', () => next(() => game.life.open('diary'))), button('다른 시민 보기', find, true));
+    draw(content, button('일기 보기', () => next(() => game.life.open('diary'))), button('다른 시민 보기', find, !pending));
   }
+
+  function leave() { close(); game.ui?.close?.(); }
 
   function offer(ask) {
     if (ask.reply) return result(ask);
+    if (ask.newer) return draw([node('p', L('더 새 버전에서 받은 답장이 있어요. 게임을 업데이트하면 읽을 수 있어요.'))], button('닫기', close, true));
     if (ask.later) return draw([node('p', L('{d}에 이미 기적을 선물했어요. 그날이 지난 뒤 다시 와 주세요.').replace('{d}', dayLabel(ask.later)))], button('닫기', close, true));
     const { entry, yesterday } = ask;
     const content = [];
-    if (yesterday) {
+    const { memory, pending } = followUp(catalog, game.life.state, today);
+    if (yesterday || pending || memory) {
       const note = node('p', '', 'yesterday');
-      note.append(node('strong', L('어제의 기적')), L(yesterday));
+      note.append(node('strong', yesterday ? L('어제의 기적') : pending ? L('지난 소원') : caption(memory)),
+        L(yesterday || pending?.tomorrow || reflection(memory)));
+      if (pending) note.append(invitation(game, pending, leave));
       content.push(note);
     }
     const group = node('fieldset');
@@ -153,13 +168,11 @@ export function open(game, opener) {
     article.replaceChildren(waiting);
     try {
       if (!game.life?.state?.n) throw Error('Life not ready');
-      const response = await fetch(new URL('data/god/prayers.json', document.baseURI), { signal });
-      if (!response.ok) throw Error('Prayer data unavailable');
+      catalog = await letters(signal);
       let ask;
       try {
-        const data = await response.json();
         if (!active()) return close();
-        ask = letter(data, n, game.life.state, today);
+        ask = letter(catalog, n, game.life.state, today, game.life.hasFamily);
       } catch (err) {
         // A tab left open during a deploy can receive an incompatible catalog.
         if (!signal.aborted) dispatchEvent(new Event('koop:skew'));

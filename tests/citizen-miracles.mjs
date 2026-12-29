@@ -2,8 +2,8 @@
 // exercised by the matching desktop/touch scenario in design-principle/citizen-miracles.mjs.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { letter, grant, needs, skills } from '../public/god/prayer.js';
-import { hydrateLifeState } from '../public/life/life.js';
+import { letter, grant, needs, skills, followUp, activities, reflection } from '../public/god/prayer.js';
+import { hydrateLifeState, rememberActivity } from '../public/life/life.js';
 
 const data = JSON.parse(readFileSync('public/data/god/prayers.json'));
 const life = JSON.parse(readFileSync('public/data/life.json'));
@@ -32,12 +32,15 @@ for (const k of keys) {
 assert.deepEqual(seen,new Set(Object.keys(data)),'each story can be heard');
 const wants = (info, key='soc') => letter(data,{ ...person,...info },make(key),day).id;
 assert.equal(wants({ family_type:'부부 가구' }),'family');
+assert.notEqual(letter(data,{...person,family_type:'부부 가구'},make('soc'),day,() => false).id,'family');
 assert.equal(wants({ rel:[['friend','f']] }),'friend');
 assert.ok(!['family','friend'].includes(wants({})));
 assert.equal(wants({ hobbies_and_interests:'독서' },'fun'),'library');
 assert.equal(wants({ hobbies_and_interests:'노래' },'fun'),'duet');
 
 let count = 0;
+let bytes = 0;
+const activitiesSeen = new Set();
 for (const [id,entry] of Object.entries(data)) {
   const [a,b] = entry.answers;
   assert.ok(en[entry.wish]);
@@ -46,14 +49,18 @@ for (const [id,entry] of Object.entries(data)) {
   assert.notEqual(a.reply,b.reply);
   assert.notEqual(a.tomorrow,b.tomorrow);
   for (const [i,answer] of entry.answers.entries()) {
-    for (const line of [answer.power,answer.reply,answer.tomorrow]) assert.ok(en[line],line);
+    const entries = [1,2,3].map(count => reflection({answer,count}));
+    assert.equal(new Set(entries).size,3);
+    for (const line of entries) assert.ok(en[line],line);
+    for (const line of [answer.power,answer.reply,answer.tomorrow,answer.memory,activities[answer.activity]]) assert.ok(en[line],line);
+    activitiesSeen.add(answer.activity);
     assert.ok(life.moodlets[answer.mood]?.[2] > 0);
     assert.ok(life.skills.some(([k,,name]) => k === answer.skill && skills[k] === name));
     const state = make(entry.need);
     const offer = { day,id,entry };
     const calls = [], subject = { state, apply(effect, text) {
       calls.push([effect,text]);
-      assert.deepEqual(state.miracle,[day,id,i],'save includes the receipt');
+      assert.deepEqual(state.miracle,[day,id,i,answer.activity],'save includes the receipt');
       state.n[entry.need] = 100;
       return false; // storage failure: retry must only save, never reapply
     } };
@@ -68,9 +75,55 @@ for (const [id,entry] of Object.entries(data)) {
     assert.equal(letter(data,person,reloaded,tomorrow).yesterday,answer.tomorrow);
     assert.equal(letter(data,person,reloaded,'2027-01-02').yesterday,'');
     assert.equal(letter(data,person,reloaded,'2026-12-30').later,day);
+    const action = answer.activity, play = (day,key=action) => rememberActivity(reloaded,key,day,'21:08','rain');
+    assert.equal(followUp(data,reloaded,tomorrow).pending,answer);
+    assert.equal(play(day,'possess'),undefined);
+    assert.equal(play('2026-12-30'),undefined);
+    assert.equal(play(day),1);
+    assert.equal(play(day),undefined);
+    assert.equal(letter(data,person,reloaded,tomorrow).yesterday,answer.memory);
+    assert.deepEqual(followUp(data,reloaded,tomorrow),{done:true,pending:undefined,
+      memory:{answer,date:day,time:'21:08',sky:'rain',count:1}});
+    assert.equal(play(tomorrow),2);
+    assert.equal(play(day),undefined);
+    assert.equal(followUp(data,reloaded,day).memory,undefined,'hide later memories online');
+    assert.equal(play('2027-01-03'),3);
+    assert.equal(play('2027-01-04'),3);
+    const {miracle,afterWish} = reloaded;
+    bytes = Math.max(bytes,Buffer.byteLength(JSON.stringify({miracle,afterWish})));
+    const next = action === 'cook' ? 'linen' : 'rice';
+    reloaded.miracle = ['2027-01-05',next,0,data[next].answers[0].activity];
+    assert.equal(play('2027-01-05'),3,'the old routine remains familiar until the new one happens');
+    assert.equal(followUp(data,reloaded,'2027-01-05').pending,data[next].answers[0]);
+    assert.equal(play('2027-01-05',reloaded.miracle[3]),1);
+    assert.equal(followUp(data,reloaded,'2027-01-05').memory.answer,data[next].answers[0]);
     ++count;
   }
 }
+assert.deepEqual(activitiesSeen,new Set(Object.keys(activities)));
+assert.ok(bytes <= 145);
+const former = { ...make(), miracle:[day,'rice',0] };
+const extended = { ...make(), miracle:[day,'rice',0,'cook','new'] };
+assert.deepEqual(letter(data,person,extended,tomorrow),{newer:true});
+assert.equal(grant({state:extended},{id:'rice',entry:data.rice,day:tomorrow},1,tomorrow),undefined);
+assert.equal(extended.miracle[4],'new');
+const morning = { ...make(), miracle:[day,'rice',0,'cook'] };
+assert.equal(rememberActivity(morning,'cook',tomorrow,'08:00',''),1);
+morning.miracle = [tomorrow,'snack',0,'cook'];
+assert.equal(followUp(data,morning,tomorrow).pending,data.snack.answers[0]);
+assert.equal(rememberActivity(morning,'cook',tomorrow,'19:25','snow'),0);
+assert.equal(followUp(data,morning,tomorrow).done,true);
+assert.deepEqual(morning.afterWish,[...morning.miracle,tomorrow,'19:25','snow',1]);
+assert.equal(rememberActivity(morning,'cook',tomorrow,'19:45','rain'),undefined);
+assert.equal(letter(data,person,former,day).reply,data.rice.answers[0]);
+assert.equal(rememberActivity(former,'cook',day,'10:00'),undefined,'old receipt is inert');
+for (const afterWish of [true,{},'old',[day,'rice',0,'cook',day,'10:00','',1,'future']]) {
+  const state = { ...make(), miracle:[day,'rice',0,'cook'], afterWish };
+  assert.equal(followUp(data,state,day).memory,undefined);
+  assert.equal(rememberActivity(state,'cook',day,'10:00'),undefined);
+  assert.equal(state.afterWish,afterWish);
+}
+console.log('[PASS] '+activitiesSeen.size+' activities, one memory, at most '+bytes+' bytes per saved citizen');
 const old = hydrateLifeState(make(),{ n:{soc:1} },keys);
 assert.equal(letter(data,person,old,day).entry.need,'soc');
 assert.throws(() => letter({},person,old,day));
@@ -83,7 +136,7 @@ if (process.argv.includes('--browser')) {
   const url = process.argv[process.argv.indexOf('--browser')+1];
   if (!url?.startsWith('http')) throw Error('Use --browser <checkout root URL>');
   const { chromium } = await import('playwright');
-  const { setup, views } = await import('../design-principle/citizen-miracles.mjs');
+  const { setup, views, kitchen } = await import('../design-principle/citizen-miracles.mjs');
   const browser = await chromium.launch({ executablePath:process.env.CHROME_PATH || undefined });
   try {
     for (const lang of ['ko','en']) {
@@ -92,7 +145,7 @@ if (process.argv.includes('--browser')) {
       page.on('pageerror', e => errors.push(e.message));
       page.on('request', r => {
         const path = new URL(r.url()).pathname;
-        if (/\/god\/(?:miracle(?:-view)?\.js|prayer\.js|prayers\.json)$/.test(path)) requests.push(path);
+        if (/\/god\/(?:miracle(?:-view)?\.js|prayer\.js|after-wish\.js|prayers\.json)$/.test(path)) requests.push(path);
       });
       await setup(page,url,true);
       if (lang === 'en') {
@@ -137,7 +190,7 @@ if (process.argv.includes('--browser')) {
       }
       const end = await sample(120);
       assert.ok(end.nodes <= warm.nodes && end.jsEventListeners <= warm.jsEventListeners);
-      assert.equal(requests.filter(p => p.endsWith('.js')).length,3);
+      assert.equal(requests.filter(p => p.endsWith('.js')).length,4);
       // Adding a fifth power must leave the other four tappable on short and narrow screens.
       const power = page.locator('#mb-btn-power');
       for (const [width,height] of [views.compact, [320,480], views.landscape, views.fold]) {
@@ -175,9 +228,218 @@ if (process.argv.includes('--browser')) {
       assert.equal(await power.getAttribute('aria-expanded'), 'true', 'Enter after a touch was ignored');
       await power.press('Space');
       assert.equal(await power.getAttribute('aria-expanded'), 'false');
+      await page.setViewportSize({width:390,height:844});
+      // Real life listeners, fixture citizens. Exercise a clock change, automatic
+      // activities, a different body and restoration through the usual owner.
+      await page.evaluate(async () => {
+        const {switchTo} = await import('./god/body.js');
+        const {gameDay,nextGameDay} = await import('./lib/game-day.js');
+        const g = window.__game, life = g.life, s = life.state;
+        const move = uuid => {
+          const n = {uuid,displayName:'김지윤',age:31};
+          g.npc.life = {n}; switchTo(uuid,n);
+        };
+        move('testA');
+        g.clockH = () => 21.25;
+        g.weather = {mode:'snow'};
+        s.miracle = [gameDay(),'post',0,'talk'];
+        for (const d of [{u:'testB'},{spoken:true,u:'testA'},{spoken:true,u:'testB',slot:1}]) life.act('talk',d);
+        if (s.afterWish) throw Error('Automatic greeting or self-talk counted');
+        life.act('talk',{spoken:true,u:'testB'});
+        if (s.afterWish?.[3] !== 'talk') throw Error('Conversation did not count');
+        nextGameDay();
+        s.miracle = [gameDay(),'library',0,'read'];
+        life.act('read',{slot:1}); life.act('read',{routine:true}); life.act('read',{work:true});
+        if (s.afterWish?.[3] !== 'talk') throw Error('An automatic action replaced the memory');
+        life.act('read');
+        const first = JSON.stringify(s.afterWish);
+        life.act('read');
+        if (JSON.stringify(s.afterWish) !== first) throw Error('Two readings on one day');
+        move('testB');
+        if (s.miracle || s.afterWish) throw Error('Memory crossed bodies');
+        move('testA');
+        if (JSON.stringify(s.afterWish) !== first) throw Error('Did not find the first person again');
+        nextGameDay(); life.act('read');
+        if (s.afterWish?.[7] !== 2 || !s.ml.cozy) throw Error('Second day was not recognized');
+        await life.open('diary');
+      });
+      const diary = page.locator('#life-win .lf-keepsake');
+      await diary.waitFor();
+      const text = await diary.innerText();
+      assert.ok(text.includes('21:15') && text.includes(lang === 'ko' ? '눈' : 'Snow'),text);
+      if (lang === 'en') assert.doesNotMatch(text,/[가-힣]/);
+      const later = reflection({answer:data.library.answers[0],count:2});
+      assert.ok(text.includes(lang === 'ko' ? later : en[later]));
+      assert.equal(await diary.locator('svg').count(),1);
+      await page.evaluate(async () => {
+        const g = window.__game;
+        g.life.close();
+        if (document.querySelector('.lf-wish')) throw Error('Diary retained a closed invitation');
+        const {nextGameDay} = await import('./lib/game-day.js');
+        nextGameDay();
+        g.clockH = () => 10;
+        g.weather.mode = 'clear';
+        g.life.act('read');
+        await g.life.open('diary');
+      });
+      await page.locator('#life-win .lf-keepsake.day').waitFor();
+      const third = reflection({answer:data.library.answers[0],count:3});
+      assert.ok((await diary.innerText()).includes(lang === 'ko' ? third : en[third]));
+      // The translation layer keeps sources for switching languages. Only a
+      // connected view can still need them. Exercise the illustrated page too.
+      let firstDiary;
+      for (let i = 1; i <= 55; ++i) {
+        await page.evaluate(() => window.__game.life.open('diary'));
+        await diary.waitFor();
+        await page.evaluate(() => window.__game.life.close());
+        if (i === 5) firstDiary = await sample('diary 5');
+      }
+      const lastDiary = await sample('diary 55');
+      assert.ok(lastDiary.nodes <= firstDiary.nodes && lastDiary.jsEventListeners <= firstDiary.jsEventListeners,
+        'Retained diary elements or handlers in ' + lang);
+      // Resuming from the diary must not pay, speak, open a stale destination
+      // or replace an active route. Actual play is what earns a memory.
+      await page.evaluate(async () => {
+        const g = window.__game, {gameDay} = await import('./lib/game-day.js');
+        g.life.close();
+        g.life.state.miracle = [gameDay(),'post',0,'talk'];
+        g.npc.life.n.rel = [['testA','f'],['testB','f']];
+        g.npc.who = id => id === 'testB';
+        g.openNpc = id => { g.met = id; return true; };
+        await g.life.open('diary');
+      });
+      await page.locator('.lf-next button.follow').waitFor();
+      await page.evaluate(async () => {
+        const stale = document.querySelector('.lf-next button.follow');
+        (await import('./lib/game-day.js')).nextGameDay();
+        if (stale.isConnected) throw Error('Invitation stayed on the old date');
+        stale.click();
+        if (window.__game.met) throw Error('A closed invitation started a conversation');
+      });
+      await page.locator('.lf-next button.follow').tap();
+      assert.deepEqual(await page.evaluate(() => {
+        const g = window.__game;
+        return [g.met, g.life.isOpen, g.life.state.afterWish[3], g.life.state.afterWish[7]];
+      }),['testB',false,'read',3]);
+      await page.evaluate(async () => {
+        const { gameDay } = await import('./lib/game-day.js');
+        const g = window.__game;
+        g.life.state.miracle = [gameDay(),'shoes',1,'fit'];
+        g.ensureInteract = async () => ({findOpenShop:kind => ({kind,x:1,z:5,name:'Gym'})});
+        g.phone = async () => ({nav:g.inUse,setNav:d => { g.dest = d; }});
+        g.inUse = true;
+        await g.life.open('diary');
+      });
+      await page.locator('.lf-next button.follow').tap();
+      await page.evaluate(async () => {
+        const g = window.__game;
+        if (g.dest || g.life.isOpen) throw Error('Interrupted a route');
+        g.inUse = false;
+        await g.life.open('diary');
+      });
+      await page.locator('.lf-next button.follow').tap();
+      assert.deepEqual(await page.evaluate(() => {
+        const g = window.__game;
+        return [g.dest.kind,g.life.state.afterWish[3]];
+      }),['gym','read']);
+      await page.evaluate(async () => {
+        const g = window.__game;
+        g.dest = null;
+        g.ensureInteract = () => new Promise(resolve => { g.finishShop = resolve; });
+        await g.life.open('diary');
+      });
+      await page.locator('.lf-next button.follow').tap();
+      await page.evaluate(() => {
+        const g = window.__game;
+        g.npc.life = {n:{uuid:'other'}};
+        g.finishShop({findOpenShop:() => ({kind:'gym'})});
+      });
+      assert.equal(await page.evaluate(() => window.__game.dest),null,'late route crossed citizens');
+      await page.evaluate(() => window.__game.life.close());
+      await kitchen(page);
+      for (const [width,height] of [views.mobile,views.compact,views.fold,views.landscape]) {
+        await page.setViewportSize({width,height});
+        await page.waitForFunction(() => [...document.querySelectorAll('#hm-menu.on button')].every(b => {
+          const r = b.getBoundingClientRect();
+          return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth &&
+            b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }),null,{timeout:4000});
+      }
+      assert.match(await page.locator('#hm-menu').innerText(),/3,000/);
+      await page.evaluate(() => window.__game.ui.open());
+      assert.equal(await page.locator('#hm-menu').isVisible(),false,'indoor menu must yield to other panels');
       assert.deepEqual(errors,[]);
       await page.close();
     }
-    console.log('[PASS] On-demand loading, 120 open/close cycles per language, no retained UI or handlers, five reachable powers, delayed taps and keyboard input');
+    console.log('[PASS] On-demand loading, 120 letter and 55 diary cycles per language, no growth in UI or handlers, five reachable powers, delayed taps and keyboard input');
+  } finally { await browser.close(); }
+}
+
+// Optional production playback, separate from the fast rule test and isolated
+// screen fixture. Use the citizen picker, actual home, kitchen, wallet and diary.
+// node tests/citizen-miracles.mjs --play http://127.0.0.1:4173/
+if (process.argv.includes('--play')) {
+  const { chromium } = await import('playwright');
+  const root = new URL(process.argv[process.argv.indexOf('--play') + 1]);
+  assert.equal(root.hostname,'127.0.0.1','the game enables its test citizen picker on loopback');
+  root.search = '?spawn=life&touch=1&lite=1&server=off&lang=ko';
+  const browser = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH,
+    args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+  try {
+    const p = await browser.newPage({viewport:{width:430,height:932},hasTouch:true,isMobile:true,
+      locale:'ko-KR',timezoneId:'Asia/Seoul',reducedMotion:'reduce'});
+    const errors = [];
+    p.on('pageerror',err => errors.push(err.message));
+    p.on('console',m => { if (m.text().startsWith('[npc-ui] off')) errors.push(m.text()); });
+    p.setDefaultTimeout(240000);
+    // Check the touch target against other overlays, including the menu's own modal class.
+    const point = async selector => {
+      const handle = await p.waitForFunction(selector => {
+        const b = document.querySelector(selector);
+        if (!b || b.disabled) return false;
+        const r = b.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2;
+        return b.contains(document.elementFromPoint(x,y)) && [x,y];
+      },selector,{polling:360});
+      try { return await handle.jsonValue(); } finally { await handle.dispose(); }
+    };
+    const tap = async selector => p.touchscreen.tap(...await point(selector));
+    const notes = async () => {
+      await p.keyboard.press('Shift+KeyJ');
+      await tap('#life-win.on nav button:nth-child(5)');
+    };
+    const wallet = () => p.evaluate(() => window.__game.quests.state.won);
+    await p.goto(root.href,{waitUntil:'domcontentloaded'});
+    await tap('#start');
+    await tap('#koop-me.on button.y');
+    await tap('#ui-coach.open #uc-skip');
+    await p.waitForFunction(() => document.querySelector('#god-wish.min .chip') && !!window.__game.life?.state?.n);
+    await p.evaluate(() => {
+      const {life} = window.__game;
+      // Fixture only. Both food stories lead to cooking with the first answer.
+      Object.assign(life.state.n,{hun:1,ene:75,fun:75,soc:75,hyg:75});
+      life.save();
+    });
+    await tap('#mb-btn-power');
+    await tap('#mb-powers [data-power=miracle]');
+    await tap('#god-miracle label');
+    await tap('#god-miracle button.primary');
+    await tap('#god-miracle.answered .follow');
+    await point('#hm-menu.on [data-i]');
+    const before = await wallet();
+    await tap('#hm-menu.on [data-cancel]');
+    await p.waitForFunction(() => !document.querySelector('#hm-menu.on'));
+    assert.equal(await wallet(),before);
+    assert.equal(await p.evaluate(() => !!(window.__game.life.state.afterWish || window.__game.home.room.meal)),false);
+    await notes();
+    await tap('#life-win .lf-next button.follow');
+    await tap('#hm-menu.on [data-i]');
+    await p.waitForFunction(() => window.__game.life.state.afterWish?.[3] === 'cook' && window.__game.home.room?.meal);
+    const {cookCost} = JSON.parse(readFileSync('public/data/life-ui.json'));
+    assert.equal(before - await wallet(),cookCost);
+    await notes();
+    await p.locator('#life-win .lf-keepsake').waitFor();
+    assert.equal(await p.locator('#life-win .lf-next').count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('[PASS] Selected a citizen, cancelled cooking, resumed from the diary, paid once and saw the meal and memory');
   } finally { await browser.close(); }
 }

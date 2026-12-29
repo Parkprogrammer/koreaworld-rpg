@@ -27,7 +27,7 @@
 | 권능 | 하는 일 | 게임 기능 |
 |---|---|---|
 | 👤 깃들기 | 시민 한 사람에게 깃들어 그 하루를 산다 | 무작위 시민 시작, 시민으로 살아보기 |
-| 소원 들어주기 | 깃든 사람이 바라는 일을 기적으로 이룬다 | 나의 권능 또는 터치 권능에서 소원 들어주기 |
+| 소원 들어주기 | 한 사람의 소원을 이뤄 주고 그 뒤의 일상을 함께 산다 | 나의 권능 또는 터치 권능에서 소원 들어주기 |
 | 🚪 무작위 여행 | 지도 위 낯선 곳으로 훌쩍 떠난다 | 메뉴의 무작위 여행 |
 | 🦾 하늘 걸음 | 스카이 슈트를 입고 하늘을 난다 | 슈트 변신 비행 (G), 자동 비행 (Z) |
 | 🌦️ 하늘 바꾸기 | 낮과 밤, 비와 눈을 부른다 | 시간대 (T), 날씨 (N) |
@@ -59,7 +59,7 @@
 ## 만든 방식 (성능)
 
 - `index.html`에서 처음 사용한 권능을 기록합니다. 권능 메뉴와 알림은 `public/god/god.js`에 있습니다.
-- 소원 들어주기를 누르면 `public/god/miracle.js`를 불러옵니다. 깃든 사람이 있으면 `public/data/god/prayers.json`을 읽습니다. 닫거나 몸이 바뀌면 요청을 취소하고 창, 스타일, 입력 처리를 거둡니다. 새 프레임 처리나 타이머는 없습니다. 브라우저는 한 번 받은 모듈을 캐시할 수 있습니다.
+- 소원 들어주기를 누르면 `public/god/miracle.js`를 불러옵니다. 깃든 사람이 있으면 `public/data/god/prayers.json`을 읽습니다. 답장이 있는 사람의 일기를 열 때도 같은 자료를 읽습니다. 닫거나 몸이 바뀌면 요청을 취소하고 창, 스타일, 입력 처리를 거둡니다. 새 프레임 처리나 타이머는 없습니다. 브라우저는 한 번 받은 모듈을 캐시할 수 있습니다.
 - 시작 카드(무작위 시민 빙의)에 처음 한 번만 짧은 프롤로그가 붙습니다.
 - 신의 것(권능, 레벨, 성향, 인연)과 몸의 것(욕구, 지갑, 연락처, 집, 관계)은 나뉩니다. 깃들면 그 시민의 관계와 집과 지갑을 이어받습니다. 자세한 표는 [GOD-BODY.md](GOD-BODY.md).
 - 강림 연출: 깃드는 순간 하늘에서 빛기둥과 빛 덩어리가 내려와 그 사람에게 스며들고, 빛의 띠가 퍼지며, 카메라가 하늘에서 어깨 뒤로 내려옵니다. 소리는 Web Audio로 그 자리에서 만듭니다. 약 3초, 아무 키로 건너뜁니다 (`public/god/descend.js`).
@@ -67,6 +67,8 @@
 - 실제 상황에서 읽는 성격 (`public/god/moments.js`): 버스에서 옆에 선 어르신(`public/street/seat.js`), 길에서 만난 사람, 내가 차를 빼앗거나 친 사람이 따질 때(`public/street/encounters.js`) 고른 말과 행동이 성격 추정에 남습니다. 끄려면 리포트나 Esc 메뉴 나의 권능의 체크를 풉니다. 꺼도 사건은 일어나고 기록만 멈춥니다.
 - 나의 성격 리포트와 분신 (`public/god/me.js`, 근거와 검증은 docs/research/PLAYER-B5.md): Mini-IPIP 문항(폰 앱이나 리포트에서 원할 때), 실제 상황에서 고른 답과 깃든 하루 장면 선택(상황판단 문항), 플레이 기록을 베이즈 갱신으로 합쳐 성격 5요인을 백분위와 80% 구간으로 보이고, 시민 마음 모형으로 삶의 만족, 외로움, 스트레스 등을 예측합니다. 모형 추정이며 심리 검사가 아닙니다. 나를 NPC로 복사하기는 지금 자리에 그 성격대로 걷고 쉬고 말을 거는 분신 NPC를 남깁니다 (600m 안에서만 장면에 있음, 기록은 브라우저에만).
 - **소원 들어주기**. 시민의 생활 상태를 바탕으로 지은 12편의 이야기입니다. 가장 모자란 욕구를 먼저 보고 함께 사는 식구, 친구 유무, 취미를 참고합니다. 한 사람에게 게임 날짜로 하루 한 번, 두 기적 중 하나를 골라 확정합니다. 비용은 없습니다. 선택에 따라 가장 부족했던 욕구를 채우고 다른 욕구 하나를 회복하며 기분 효과와 생활 능력 경험치를 얻습니다. 답장은 이 몸의 일기에도 남습니다. 다음 날 같은 사람에게 깃들어 소원을 열면 어제 내린 기적의 뒷이야기를 읽습니다. 기적 속 시간과 만남은 지어낸 장면입니다. 실제 게임 시계와 연락처, 지갑은 그대로이며 직접 해내는 오늘의 소원과 작은 소원은 따로 진행합니다.
+- **그 뒤의 일상**은 답장과 나의 생활의 일기에서 시작합니다. 학교 앞 분식집을 그리워한 사람과 집에서 직접 요리해 보세요. 재료비는 요리를 선택하고 마쳐야 나갑니다. 가족과 밥을 먹으려면 집에 있는 식구가 식탁에 앉은 뒤 함께 먹습니다. 사진을 찍거나 먼저 말을 걸어도 됩니다. 노래방과 헬스장은 주변에 불러온 간판 중에서 지금 이용할 수 있는 곳을 찾습니다. 닫거나 취소해도 그 사람의 다음 기적을 고르기 전까지 일기에서 이어 갈 수 있습니다.
+- **다시 하는 일**은 게임 날짜가 다른 날에 한 번씩 셉니다. 처음에는 기적을 떠올리고, 두 번째 날부터 익숙한 기분이 듭니다. 사흘이 되면 일정 따라가기 중 집에서 쉴 때 비슷한 시각에 책을 읽는 등 그 사람만의 버릇이 보일 수 있습니다. 식사 준비는 식사 시간에만 합니다. 이는 현재 깃든 사람의 행동을 연출하는 추정이며 없는 동안의 생활을 계산하지 않습니다. 자동 행동은 결제하거나 사진을 찍거나 다른 사람에게 연락하지 않으며, 기억이나 보상을 늘리지 않습니다.
 - 오늘의 소원: 깃든 사람마다 마음 상태에 맞는 소원 하나(친구 만나러 가기, 쉬는 곳에 머무르기, 약국이나 찜질방 같은 가게 들르기, 알바로 벌기). 선택지를 고르는 것으로는 이루어지지 않고, 플레이어가 세상에서 직접 해 줘야 합니다. 이루면 외로운 사람의 외로움이 풀리고(모형), 흔적과 경험치가 남고, 메뉴의 권능 칸에 소원을 들어준 사람 수가 쌓입니다. 사람마다 하루 한 번. 안부, 인사, 고민, 기분 나누기 소원을 들어주면 1분쯤 뒤 그 친구나 이웃에게서 답장 문자가 온다 (wishes.json rp, 폰 메시지 맨 위에 30분 동안). 본 일기는 권능 메뉴의 📔 일기장에 쌓인다 (s.dl, 20장, 최근 6장을 보여 줌). 그날 기분(나의 생활)이 좋은데 마음(psyche)이 무거우면 둘 다 그대로 적는다. 글은 `public/data/god/wishes.json`, 코드는 `public/god/wish.js`.
 - 알아서 하기: 소원 알림의 버튼을 누르면 소원 장소(친구, 쉬는 곳, 맞는 가게, 가까운 시민, 일터)까지 실제 길을 따라 인도 쪽으로 걸어갑니다. 700 m보다 멀면 가까운 찻길로 걸어가 차를 불러 자동 주행으로 가고, 차가 못 가면 버스나 지하철을 탄 것으로 칩니다. 시민도 지금 일과의 장소가 가까우면 갈림길마다 그쪽 길을 고릅니다. 도착하면 가게 메뉴를 열거나 시민에게 말을 걸고, 머무르거나 알바 앱을 엽니다. 고르는 것(메뉴, 대화)은 플레이어 몫이고, 직접 움직이면 바로 멈춥니다.
 - 작은 소원: 큰 소원 말고도 지금 몸 상태(배고픔, 피곤, 심심함, 외로움, 씻기, 지갑, 밤늦은 시각, 끼니때)에서 작은 바람이 두세 개 저절로 생깁니다. 안 해도 아무 일 없고, 해 주면 경험치가 조금 붙습니다. 소원 상자는 기본으로 한 줄 칩으로 접혀 있고 눌러야 펼쳐집니다.
@@ -97,7 +99,11 @@ You are an all-powerful god in a Korea built from public maps, buildings, roads 
 
 Choose **Grant a wish** in My powers or the touch Powers menu. Each citizen can receive one miracle per game day, at no cost. The game chooses a story for the lowest need, taking household, friends and hobbies into account. Choose one of two miracles and confirm. Each restores the main need, helps another, adds a mood effect and gives skill experience. Read the reply in the citizen’s diary and return the next day to hear what happened next. The scenes are fictional. The game clock, contacts, wallet and the ordinary wishes that require action in the world are unchanged.
 
-The dialog loads the twelve stories only when you ask to hear a citizen’s wish. It uses the current body, adds no timers or per-frame work and drops the pending request, UI and handlers on close or body switch. Browser module caching still applies. The existing life save holds one latest answer per remembered body.
+Follow the invitation in the reply or open the diary in My Life. Cook with someone who misses the snack shop outside school. Cooking costs money when you choose and finish it. To share a meal, wait for a family member at home to sit down, then eat together. Other invitations lead to a conversation, a photo or a nearby gym or karaoke room. Directions use loaded signs and current opening and admission rules. Cancel and return through the diary any time before choosing the next miracle for that citizen.
+
+A real activity leaves a recollection with the game date, time and any rain or snow. The second day brings a familiar feeling. After three distinct days, following this person's schedule may show a new habit, like picking up a book at a similar hour at home. Meal preparation stays in meal slots. These are estimated gestures for the current resident. They spend no money, take no photos, make no contact and grant no progress. There is no simulation of these habits while away.
+
+The twelve stories load on opening a citizen's wish or a diary with a receipt. The UI releases its request and handlers when closed or replaced. Browser module caching still applies. The existing life save holds one latest answer and one recent recollection per remembered body. There is no additional timer or frame loop.
 
 Up to six times a day something happens on the street that you settle with your own body (`public/street`): a dropped wallet, a visitor asking the way, rolling tangerines, a photo request, a lost child, a bag thief. Walking past ends it without a penalty, and people you helped recognise the same body later. How often these happen is a guess made for play. When today's errand of a continuing story leads to a place, that person really stands there: you walk together, rest, run, carry boxes, look for a page the wind took, pass a ball, clear up cans, give a lift by car or go along to a friend they fell out with. All 54 steps of the 18 three-day stories now have the person there and something to do (`public/street/deeds-town.js`): take an ID photo, fetch something from a real shop, practise an interview or an exam, keep a beat, greet passers-by or hand out flyers, choose an outfit, catch papers in the wind, meet a mother with a suitcase, run a race. Each story has one choice that stays in its ending (`pick` in `stories.json`): the cat's name, the outfit, what to learn, the answers you practised. The ending names it, and if most practised answers were off, three days of help still stop one step short of the best ending. If you are living as that person, or the place is more than 3 km away, the older way of doing it alone still counts. The stray cat is really there: it comes to you if you are slow and bolts if you run. There are 18 stories, and ones you have not seen come first. On the last day they come up to you and tell the news. These meetings do not count towards the six.
 
