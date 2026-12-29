@@ -351,7 +351,7 @@ for (const f of walk('public/app-ext')) {
       'place.js': [],
       'access/guide.js': ['./plan.js', './nearby.js', './view.js', './current.js', './editor.js', './local-guide.js', './ferry.js', '../../../harbours/ports.js', './train-guide.js', './link-guide.js', './coach.js', './bus.js', './rail.js'],
       'access/local-guide.js': ['./local-search.js', './link-pairs.js', './view.js', './plan.js', './local-change.js'],
-      'access/local-change.js': ['./local-transfer.js', './view.js', './plan.js'],
+      'access/local-change.js': ['./local-transfer.js', './view.js', './plan.js', ...(rd('public/app-ext/regional/access/local-change.js').includes("./local-rides.js") ? ['./local-rides.js', './local-hubs.js'] : [])],
       'access/local-transfer.js': ['./local-search.js', '../lookup.js', './local-rides.js', './local-cells.js', './plan.js'],
       'access/local-search.js': ['../lookup.js', './local-cells.js', './local-rides.js', './plan.js'],
       'access/local-rides.js': ['./local-cells.js', './plan.js'],
@@ -382,18 +382,22 @@ for (const f of walk('public/app-ext')) {
       'access/view.js': ['./plan.js', './nearby.js'],
       'district/query.js': ['../indexing.js', '../lookup.js', '../place.js', './directory.js'],
       'district/directory.js': ['../lookup.js', '../indexing.js'],
-      'district/guide.js': ['../place.js', './directory.js', './rural-guide.js'],
+      'district/guide.js': ['../place.js', './directory.js', './park-bus-guide.js', './rural-guide.js'],
       'district/rural-guide.js': ['../../../lib/kr-holidays.js', '../lookup.js', './rural-index.js', './rural-service.js', './rural-view.js'],
       'district/rural-index.js': [],
       'district/rural-service.js': [],
       'district/rural-view.js': ['./rural-index.js', './rural-service.js'],
+      'district/park-bus-guide.js': ['../../../lib/kr-holidays.js', '../lookup.js', './park-bus-index.js', './park-bus-core.js'],
+      'district/park-bus-index.js': [],
+      'district/park-bus-core.js': [],
     };
-    const module = f.slice('public/app-ext/regional/'.length);
-    assert.deepEqual(imps, edges[module], f);
-    // Keep the timetable and its data index out of ordinary district searches.
-    if (module === 'district/guide.js' || module.startsWith('district/rural-')) {
-      const lazy = imps.slice(staticCount);
-      assert.deepEqual(lazy, module === 'district/guide.js' ? ['./rural-guide.js'] : [], f);
+    const file = f.slice('public/app-ext/regional/'.length);
+    assert.deepEqual(imps, edges[file], f);
+    // Neither directory should fetch its schedule until its own control is used.
+    if (file === 'district/guide.js') {
+      assert.deepEqual(imps.slice(staticCount), ['./park-bus-guide.js', './rural-guide.js'], f);
+    } else if (file.startsWith('district/rural-') || file.startsWith('district/park-bus-')) {
+      assert.equal(staticCount, imps.length, f);
     }
     for (const spec of imps) assert.ok(fs.existsSync(new URL(spec, new URL('../' + f, import.meta.url))));
   } else if (f === 'public/app-ext/search-civic.js') {

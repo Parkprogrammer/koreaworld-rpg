@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { provinces as villageRegions } from '../public/journey/rural/villages/catalog.js';
+import { validate as checkVillages } from '../public/journey/rural/villages/directory.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
 import { tours } from '../public/journey/tour-index.js';
 import { FILES as STOREFRONTS } from '../public/props-ext/storefronts.js';
 import { PLACES } from '../public/industry/places.js';
+import { parkBuses } from '../public/app-ext/regional/district/park-bus-index.js';
 import { STATIONS } from '../public/powersites/places.js';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -356,6 +359,13 @@ for (const name of sightJson) assert.ok(readFileSync(`public/${name.replace(/jso
 // public/countryside reads data/country: the index of the village tiles in villages.js, the list of a theme in its own index.js
 const COUNTRY = { 'country/index.json': 'villages.js', 'country/harbours.json': 'harbour/index.js', 'country/birds.json': 'birds/index.js', 'country/towns.json': 'town/index.js', 'country/ranches.json': 'animals/index.js',
   'country/cemeteries.json': 'cemetery/index.js', 'country/springs.json': 'springs/index.js', 'country/gardens.json': '../gardens/theme.js', 'country/works.json': 'works/index.js', 'country/substations.json': 'substation/index.js', 'country/fivedays.json': '../fivedays/theme.js', 'country/fivedays-pitches.json': '../fivedays/theme.js', 'country/retreats.json': '../retreats/theme.js', 'country/beaches.json': '../beaches/places.js' };
+for (const [id,url] of Object.entries(parkBuses)) {
+  assert.match(id,/^[1-9]\d*$/);
+  const name = 'park-buses/'+id+'.json';
+  assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
+  assert.equal(json(name).district,Number(id));
+  buildConsumers[name] = ['public/app-ext/regional/district/park-bus-index.js'];
+}
 const countryJson = files('public/data/country', /\.json$/).map(path => path.slice('public/data/'.length));
 COUNTRY['country/fair-errands.json'] = '../journey/errand-core.js';
 COUNTRY['country/workshops.json'] = 'workshops/index.js';
@@ -375,6 +385,16 @@ for (const [province, url] of marketRegions) {
 }
 const provincialGuides = ['gg','gw','cb','cn','jb','jn','gb','gn','jeju'].flatMap(id =>
   [`heritage-local/${id}.json`, `tree-local/${id}.json`, `walk-local/${id}.json`]);
+const villagePages = new Set();
+for (const [province, , url] of villageRegions) {
+  const name = 'village-programs/' + url.pathname.split('/').at(-1);
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!villagePages.has(name), 'duplicate village pack ' + name);
+  checkVillages(json(name), province);
+  villagePages.add(name);
+  provincialGuides.push(name);
+}
+assert.equal(villagePages.size, 16, 'village program provinces');
 const tourGuides = tours.map(([id, , url]) => {
   const name = `connection-tours/${id}.json`;
   assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
@@ -395,18 +415,6 @@ for (const [id, province] of Object.entries({
     Number.isFinite(row[2]) && row[2] > 33 && row[2] < 39 &&
     Number.isFinite(row[3]) && row[3] > 124 && row[3] < 132), name);
   assert.ok(data.rows.length <= 180, name);
-  provincialGuides.push(name);
-}
-// Rural experience villages: one page per province, tests/village-programs.mjs compares them with the source
-const { provinces: villagePages, programs: villagePrograms } = await import('../public/journey/rural/villages/catalog.js');
-for (const [province,, url] of villagePages) {
-  const name = 'village-programs/' + new URL(url).pathname.split('/').pop();
-  assert.equal(new URL(url).href, new URL('../public/data/' + name, import.meta.url).href);
-  const data = json(name);
-  assert.ok(data.version === 1 && data.province === province && rows(data.towns, text) && data.rows.length <= 256, name);
-  assert.ok(rows(data.rows, row => Array.isArray(row) && row.length === 5 && text(row[0]) && row.slice(1).every(Number.isSafeInteger) &&
-    row[1] >= 0 && row[1] < data.towns.length && row[2] > 33e6 && row[2] < 39e6 && row[3] > 124e6 && row[3] < 132e6 &&
-    row[4] > 0 && row[4] < 2 ** villagePrograms.length), name);
   provincialGuides.push(name);
 }
 const terminalGuides = [
