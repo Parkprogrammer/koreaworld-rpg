@@ -14,6 +14,7 @@ import { koreaStops } from './lib/country-stops/stops.mjs';
 import { createTaken } from './lib/country-stops/taken.mjs';
 import { parkedTilesIndex, writeParkedTiles } from './lib/parked-tiles.mjs';
 import { outlines } from '../public/countryside/works/yards.js';
+import { decodeWorks } from '../public/countryside/workshops/places.js';
 import { plot } from './bus-termini/choose.mjs';
 import { depotSign, places, villageOf } from './bus-termini/names.mjs';
 
@@ -36,9 +37,10 @@ export function knownBuses() {
   }));
 }
 
-/** Middles and half diagonals of the yards of public/countryside/works */
-const works = () => outlines(JSON.parse(fs.readFileSync(path.join(DATA, 'country/works.json'), 'utf8')).works)
-  .map(P => [(P[0] + P[4]) / 2, (P[1] + P[5]) / 2, Math.hypot(P[0] - P[4], P[1] - P[5]) / 2 + 1]);
+/** Circles round the yards of public/countryside/works and workshops: [x, z, r] */
+const works = () => [...outlines(JSON.parse(fs.readFileSync(path.join(DATA, 'country/works.json'), 'utf8')).works)
+  .map(P => [(P[0] + P[4]) / 2, (P[1] + P[5]) / 2, Math.hypot(P[0] - P[4], P[1] - P[5]) / 2 + 1]),
+  ...decodeWorks(JSON.parse(fs.readFileSync(path.join(DATA, 'country/workshops.json'), 'utf8')).works).map(p => [p.x, p.z, p.r + 1])];
 
 /** { list, missed }: the places, and the names without one */
 export function bake(stops = koreaStops()) {

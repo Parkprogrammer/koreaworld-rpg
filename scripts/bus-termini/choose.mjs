@@ -36,6 +36,13 @@ function open(px, pz, nx, nz, from, to) {
   return true;
 }
 
+/** Whether a rectangle reaches into water on the map the game paints water from, which is coarser than the one survey() reads */
+function wet(x, z, yaw, w, d) {
+  const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+  for (let u = -w / 2; u <= w / 2; u += 2) for (let v = -d / 2; v <= d / 2; v += 2) if (isWet(x + c * u + s * v, z - s * u + c * v)) return true;
+  return false;
+}
+
 /** { x, z, yaw, w, d, way: metres from the front to the edge of the street, paved } or null */
 export function plot(kind, stops, taken) {
   const cx = stops.reduce((s, p) => s + p.x, 0) / stops.length;
@@ -57,7 +64,7 @@ export function plot(kind, stops, taken) {
         if (far > reach || best && cost >= best.cost - 1e-6) return;
         const yaw = Math.atan2(-k.nx, -k.nz);
         const hard = yard(land, x, z, yaw, w, d);
-        if (hard < HARD[kind] || !open(k.px, k.pz, k.nx, k.nz, k.half + 1, k.half + way)) return;
+        if (hard < HARD[kind] || !open(k.px, k.pz, k.nx, k.nz, k.half + 1, k.half + way) || wet(x, z, yaw, w, d)) return;
         best = { x, z, yaw, w, d, way, cost, paved: hard > .85 && houses >= HAMLET };
       });
     }

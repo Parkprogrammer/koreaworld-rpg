@@ -1,10 +1,7 @@
 // When buses stand at the ends of the village lines and in the depots that have no timetable in the game. ESTIMATED: the shares; no source says how many wait when.
-const DIRS = new Set(['turn-veh', 'depot-veh-3']);
 const [FIRST, LAST] = [5.5, 22];
 const HALT = { day: .35, night: .3 };   // a bus between two runs, or one that sleeps where its first run begins
 const DEPOT = { day: .25, night: .9 };
-
-export const own = dir => DIRS.has(dir);
 
 /** Whether the bus of a spot is there. draw(a, b): a number from 0 to 1 that is the same for the same two whole numbers */
 export function stands(dir, x, z, hour, draw) {
