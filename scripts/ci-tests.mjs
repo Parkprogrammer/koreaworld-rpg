@@ -963,6 +963,7 @@ const owners = [
     'intermodal-coach', 'intermodal-journal', 'intermodal-pack', 'intermodal-ports', 'intermodal-rail', 'intermodal-route',
   ]],
   [/^public\/traffic-ext\/bus-service\.js$/, ['bus-service-gaps', 'bus-night-hours']],
+  [/^(?:scripts\/(?:bake-coach\.mjs|bus\/coach\/|coach-guide\/)|public\/(?:bus\/coach\/|korea\/coach-links\/))/, ['coach-kerbs', 'coach-routes', 'regional-coach-directions.test']],
   [/^public\/bus\/(?!coach\/)/, ['bus-night-hours']],
   [/^(?:scripts\/bus\/(?:daily-[\w-]+|apply-daily|refresh-daily|lib|official|find)\.mjs$|data\/bus\/official\/(?:stops|routes)\.tsv\.gz$)/,
     ['bus-daily-calendar', 'bus-daily-services']],

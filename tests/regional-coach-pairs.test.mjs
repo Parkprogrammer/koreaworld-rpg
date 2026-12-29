@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { coachOptions, visitLinks, pairs, insertRide, transfers } from '../public/app-ext/regional/access/link-pairs.js';
+import { noDirectReturn, coachOptions, visitLinks, pairs, insertRide, transfers } from '../public/app-ext/regional/access/link-pairs.js';
 import { linkGuide } from '../public/app-ext/regional/access/link-guide.js';
 import { changeDetails, checkRoutes, directory } from '../public/app-ext/regional/access/coach-data.js';
 
@@ -205,6 +205,7 @@ test('selecting a leg loads two bounded files, details one, backtracking none', 
   assert.equal(list.access.graph, undefined);
   const details = await run('linkpair', list.access);
   assert.match(details.head, /평창 → 강릉/);
+  assert.doesNotMatch(details.head, /반대로 잇는 직행버스/);
   assert.equal((await run('linklist', details.access)).head, list.head);
   assert.equal(calls.length, 3);
   controller.abort();
@@ -263,4 +264,42 @@ test('Goyang to Julpo keeps both Jeongeup kerbs or just the alighting point when
   assert.doesNotMatch(repeated.head, /access:link(bays|ride|viaadd)"/);
   controller.abort();
   await assert.rejects(linkGuide('linkbays', '', detail.access, context), { name: 'AbortError' });
+});
+
+test('return guidance follows the reverse stop IDs on every actual coach board', () => {
+  const destinations = boards.map(rows => new Set(rows.flatMap(row => row[4].map(([id]) => id))));
+  let missing = 0;
+  for (const [from, ends] of destinations.entries()) for (const to of ends) {
+    const pair = { from, to, returnRow: graph.links[to] };
+    const absent = !destinations[to].has(from);
+    assert.equal(noDirectReturn(data.places, pair), absent, from + ' -> ' + to);
+    if (absent) missing++;
+  }
+  assert.ok(missing > 0);
+});
+
+test('a different stop of the same name does not prove a return, nor does invalid data prove its absence', () => {
+  const places = [['A', 1, 2, 1], ['B', 3, 4, 1], ['A', 5, 6, 1]];
+  const missing = returnRow => noDirectReturn(places, { from: 0, to: 1, returnRow });
+  assert.ok(missing(btoa(String.fromCharCode(3))));
+  assert.equal(missing(btoa(String.fromCharCode(1))), false);
+  for (const invalid of [undefined, '', '?', btoa(String.fromCharCode(2)), btoa(String.fromCharCode(250))]) {
+    assert.equal(missing(invalid), false);
+  }
+});
+
+test('Hamyang to Baengmudong shows a game-only return warning with no additional download', async t => {
+  const context = { signal: new AbortController().signal, enN: s => s };
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    calls.push(url.pathname);
+    return new Response(readFileSync(url));
+  });
+  const stops = ['함양', '백무동'].map(label => place(data.places.find(p => p[0] === label)));
+  const list = await linkGuide('linkleg', '0', { stops }, context);
+  const details = await linkGuide('linkpair', '0', list.access, context);
+  assert.match(details.head, /함양 → 백무동/);
+  assert.match(details.head, /게임에서 이 두 정류장을 반대로 잇는 직행버스는 없습니다/);
+  assert.equal((await linkGuide('linklist', '', details.access, context)).head, list.head);
+  assert.equal(calls.length, 3);
 });

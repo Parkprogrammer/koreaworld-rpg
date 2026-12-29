@@ -30086,6 +30086,7 @@
   "구간별 직행버스 찾기": "Find direct coaches for a leg",
   "다른 구간 선택": "Choose another leg",
   "양쪽 30 km 이내 정류장까지의 직선거리 합이 짧은 순서로 최대 8개를 표시합니다.": "Up to 8 stop pairs within 30 km of each end, ranked by the sum of the two straight-line distances.",
+  "게임에서 이 두 정류장을 반대로 잇는 직행버스는 없습니다. 돌아갈 때는 다른 정류장이나 환승 경로를 찾아보세요.": "The game has no direct coach back between these two stops. For your return, check other stops or a transfer.",
   "이 구간의 직행버스를 찾지 못했습니다.": "No direct coach found for this leg.",
   "승하차 지점 선택": "Choose boarding and arrival stops",
   "이 구간에 승하차 위치 넣기": "Insert both stops into this leg",
