@@ -50,7 +50,38 @@ await checkCivic({
   id:site,x:154000,z:299490,ry:0,h:46.12,dem:8.3,
   excludeYards:true,entry:[90,20],fallback:3.5,hidden:[15,15,15],
   clearance:4.3,pathClearance:4.3,meshClearance:4.3,
-  check({wall,walk,roof,floor,sight}){
+  check({wall,walk,roof,floor,sight,nightAt}){
+    // Check the stone beneath each canopy and the ends of both
+    // guide strips. Neither trim may introduce a change in level.
+    for(const [x,z] of [[29.72,9.14],[16.38,-16.66]]){
+      for(const [u,v] of [[1.14,.43],[6.71,-3.93],[6.71,3.93]]){
+        roof?.(x+u,z+v,quay+.024,.005,quay+1.22);
+        floor?.(x+u,z+v,quay,quay);
+      }
+    }
+    // Sample the first raised stroke of each Korean name through
+    // the shade. The backing stays dark between the strokes.
+    if(nightAt){
+      for(const [front,z,y,rise,offset] of [[33.532,9.14,quay,2.846,.371],
+        [19.79,-16.66,quay,2.827,.327],[76.911,17.05,entry,2.796,.259]]){
+        const v=z+offset;
+        const rgb=nightAt(front+1.6,v,y+rise,front+.046,v,.007);
+        assert.deepEqual([...rgb],[204,232,253]);
+        assert.ok(!sight(front+1.6,z+.61,y+2.73,front+.024,z+.61,.007).emissiveMap);
+      }
+    }
+    // One row skirts the upper balustrade, the other stands on the
+    // annex garden. A lamp placed on bare terrain can vanish in a slab.
+    for(const [x,z,h] of [[-1.57,-63.06,quay],[13.85,-51.51,quay],[41.22,-5.09,quay],
+      [48.8,22.2,quay],[47.9,4.9,garden],[49,16.1,garden],[50.8,42.3,garden]]){
+      wall(x,z,h+1.24,true);
+      roof?.(x,z,h+4.46,.012,h+5.31);
+      if(nightAt)for(const side of [-1,1]){
+        const face=.118*Math.cos(Math.PI/6);
+        const rgb=nightAt(x+side*.52,z,h+4.17,x+side*face,z,.006);
+        assert.deepEqual([...rgb],[255,212,134]);
+      }
+    }
     for(const offset of [-1.81,0,1.81]){
       const x=86.17+offset,k=45.11+offset;
       walk([[94.91,17.05+offset,-.64078],[89.59,17.05+offset,entry],[74.71,17.05+offset,entry]]);

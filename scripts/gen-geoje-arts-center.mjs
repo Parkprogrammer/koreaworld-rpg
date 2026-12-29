@@ -3,7 +3,7 @@
 // The two halls open east above the annex garden. The shell profiles,
 // levels, steps and glazing divisions are estimates from exterior views.
 import {addBox,addStrut} from './lib/heritage-park-kit.mjs';
-import {outward,inset,rect,prism,flat,parapet,farBox,letters} from './lib/modern-kit.mjs';
+import {outward,inset,rect,prism,flat,parapet,farBox} from './lib/modern-kit.mjs';
 import {civicGlass} from './lib/civic-glass.mjs';
 import {civicGrade} from './lib/civic-grade.mjs';
 import {writeLandmarkPads} from './lib/landmark-pads.mjs';
@@ -231,9 +231,36 @@ hall(wide,top,[[-26.83,32.04],[-21.19,5.9],[-16.06,-.19],[3.24,-3.49]],10.3);
 hall(narrow,smallTop,[[-15.65,-15.3],[-15.31,-31.32],[-4.21,-35.58]],8.53);
 
 
+// The upper doors open onto pale stone. Stagger the joints by half
+// a leaf and lead the two dark borders out past the canopy. The
+// recessed lenses share the trim height and the glazing draw.
+function approach(u,v){
+  const y=quay+.024;
+  const stones=[0xb3b3a9,0xb7b8ad,0xbfbeb5,0xc0c0b8,0xb8b8b3];
+  const tile=(x,r,a,d)=>[[x,y,d],[r,y,d],[r,y,a],[x,y,a]];
+  for(let i=0;i<10;i++){
+    const x=u+.178+i*.783,r=x+.764;
+    const half=i%2;
+    for(let j=0;j<6+half;j++){
+      const left=-3.78+1.26*j-half*.63;
+      const a=v+max(-3.78,left)+.009,d=v+min(3.78,left+1.26)-.009;
+      quad(...tile(x,r,a,d),stones[(i*i+3*j+half)%stones.length]);
+    }
+    for(const s of [-1,1]){
+      const k=v+s*3.93,a=k-.131,d=k+.131;
+      if(i%3===1){
+        quad(...tile(x,x+.269,a,d),basalt);
+        lit(tile(x+.269,r-.269,a,d),'amber');
+        quad(...tile(r-.269,r,a,d),basalt);
+      }else quad(...tile(x,r,a,d),slate);
+    }
+  }
+}
+
 // Lobby doors face the harbour. Both halls and the separate annex have
 // a transom, a line of brass pulls and downlights on the soffit.
 function foyer(u,v,y,slot,reach){
+  if(y===quay)approach(u,v);
   const a=v-4.62,d=v+4.62,sill=y+.016,shade=y+2.626;
   glass(east(u+.031,a,d,sill,y+3.49),8,1,42,21+slot);
   const start=v-2.52;
@@ -253,8 +280,10 @@ function foyer(u,v,y,slot,reach){
     quad(...east(u+reach+.012,left,right,shade+.036,shade+.113),slate);
     lit(east(u+reach+.013,left+.18,right-.18,shade+.135,shade+.164),'warm');
   }
-  letters(b,['대극장','소극장','별관'][slot],{x:u+reach+.001,y:shade+.023,z:v,dir:[0,-1],
-    h:.188,weight:.102,track:.283,depth:.018,hex:ink});
+  const face=u+reach;
+  box(face-.037,face+.024,shade-.061,shade+.297,v-1.009,v+1.009,ink,0,{bottom:true});
+  skin.channelLetters(['대극장','소극장','별관'][slot],{x:face+.025,y:shade-.008,z:v,dir:[0,-1],
+    h:.251,weight:.102,track:.283,depth:.021,hex:alloy},'white');
   // Dark kick plates, transom lights and two narrow joints in the
   // jamb make the leaf size legible at standing eye height.
   for(let i=0;i<4;i++){
@@ -524,6 +553,44 @@ for(const [u,a,d] of [[52.33,18.26,63.13],[72.46,23.12,79.42]]){
     }
   }
 }
+
+// The street layer samples the earth, several floors below this walk.
+// Follow the lamp row from the mapped hillside path onto the rail line
+// and keep the four posts by the low wing on its roof. The 4 m post,
+// flared lantern and cap follow the park lamps in grounds/points/posts.
+function lantern(u,v,y){
+  const ring=(h,r)=>Array.from({length:6},(_,i)=>{
+    const a=(i+.5)*PI/3;
+    return [u+r*cos(a),y+h,v+r*sin(a)];
+  });
+  let low=ring(-.031,.15);
+  function band(h,r,c){
+    const high=ring(h,r);
+    for(let i=0;i<6;i++){
+      const j=(i+1)%6,face=[low[j],low[i],high[i],high[j]];
+      if(c==='warm')lit(face,c);
+      else quad(...face,c);
+    }
+    low=high;
+  }
+  band(.067,.139,basalt);
+  band(.116,.086,slate);
+  band(.493,.071,ink);
+  band(.539,.068,copper);
+  band(.583,.047,slate);
+  band(3.91,.039,ink);
+  band(3.978,.101,slate);
+  band(4,.101,copper);
+  band(4.34,.135,'warm');
+  band(4.342,.192,basalt);
+  band(4.379,.192,copper);
+  for(let i=0;i<6;i++)b.pushTri(0,low[(i+1)%6],low[i],[u,y+4.46,v],slate);
+  barrier(rect(u-.11,u+.11,v-.11,v+.11),y+4.46,y);
+}
+for(const [u,v] of [[-1.57,-63.06],[2.3,-60.17],[10.39,-54.14],[13.85,-51.51],
+  [18.21,-46.28],[22,-41.73],[25.92,-37.02],[38.37,-15.71],[41.22,-5.09],[48.8,22.2]])
+  lantern(u,v,quay);
+for(const [u,v] of [[47.9,4.9],[48.5,9.5],[49,16.1],[50.8,42.3]])lantern(u,v,garden);
 
 // The tile boundary runs through both auditoriums. Reference the same
 // untouched vertex on the south flank in each tile, including its apron

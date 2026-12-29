@@ -25,6 +25,14 @@ The two fan roofs differ in span and rise. The open parking bays frame the stair
 
 A terrain tile boundary runs through the halls. Both tiles use the same point on the south slope to align the entrance floors. The walls beside the stairs descend with the hillside so the camera can see past them from the lower landing. The stone plinth wraps both ends of the first landing and stops at the foot of the ramp.
 
+주변에 남아 있던 가로등 중 14개의 배치는 [Overture Maps Foundation과 OpenStreetMap 기여자의 점 자료](../../data/grounds/points.json.gz)를 바탕으로 잡았다. 2026-12-16.0 배포본이며 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)을 따른다. 위쪽 열 개는 비탈에 묻히지 않도록 난간 안쪽으로 옮겼다. 기존 게임 좌표와의 수평 거리는 최대 약 8.2m다. 별관 쪽 네 개는 수평 위치를 유지하고 옥상 정원 높이에 세웠다. 지주 높이와 등 모양은 추정했다.
+
+Fourteen existing lamp positions follow [point data from Overture Maps Foundation and OpenStreetMap contributors](../../data/grounds/points.json.gz), release 2026-12-16.0 under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). We moved the upper ten inside the railing so they stand on the walk above the slope. The largest horizontal shift from their earlier game positions was about 8.2 m. The four above the low wing retain their horizontal position at roof garden level. Post heights and lamp shapes are estimates.
+
+밤에 처마 조명 옆에서 잘 보이지 않던 대극장, 소극장, 별관 글자를 키우고 어두운 판 위에 밝힌 글자를 달았다. 두 공연장 앞에는 출입문 폭에 맞춰 돌을 깔고 양쪽 가장자리에 낮은 등을 넣었다.
+
+At night the bright soffits made it hard to read the three entrance signs. The larger Korean letters now light up against dark panels. At both auditoriums the paving joints follow the door widths, with recessed markers along the edges.
+
 가로등 자리를 확인하면서 옥상 정원 서쪽으로 비탈이 솟은 것을 발견했다. 항구 쪽 진입로와 두 지형 타일의 경계는 그대로 두고 정원 아래 높이값 열두 개를 낮췄다. 세 가지 지형에서 정원과 가장자리의 같은 103,142개 지점을 다시 검사했다. 땅이 바닥을 넘는 지점은 5,657곳에서 0곳으로 줄었고, 가장 높은 땅도 정원 바닥보다 89cm 이상 낮았다. 이 수치는 게임 안에서 확인한 값이다.
 
 While placing lamps we found the hillside coming through the west side of the roof garden. We lowered twelve terrain vertices under the garden, leaving the harbour approach and the tile boundary alone. We checked the same 103,142 points across the garden and its rim in all three terrain modes. The number of points with soil above the walking surface fell from 5,657 to zero. In the game the ground now stays at least 89 cm below the finished surface.
@@ -41,7 +49,7 @@ We measured the gap between the camera and the model on 99 views at the entrance
 
 ## 재생성 / Reproduction
 
-GLB 1,114,540 bytes, 17,409 triangles, 2 draws.
+GLB 1,268,440 bytes, 19,765 triangles, 2 draws.
 
 ```sh
 node scripts/gen-geoje-arts-center.mjs
