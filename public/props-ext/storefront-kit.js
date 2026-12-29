@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'bed', 'chest', 'sofa'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,9 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'sofa') sofaWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'bed') bedWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'chest') chestWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +404,76 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// Jwacheon furniture street west. Window displays do not change the doorway.
+function sofaWindow(W, l, r, sill, trim, near, open, seed) {
+  const span = r - l - .16;
+  if (!open || span < .62) return;
+  const n = Math.min(3, Math.max(1, Math.floor((span - .19) / .58)));
+  const w = Math.min(span, n * .74 + .2), x = (l + r - w) / 2, y = sill + .05;
+  const cloth = rgb(['#b6936e', '#67847c', '#a3a09a'][seed % 3]), dark = mul(cloth, .67);
+  W.box(x, x + w, y - .05, y, .02, .37, trim, S.wood, 'lr');
+  W.box(x, x + w, y + .1, y + .31, .02, .316, dark, S.cloth, 't');
+  W.box(x, x + w, y + .29, y + .78, .02, .097, dark, S.cloth, 'b');
+  for (const u of [x, x + w - .099]) {
+    W.box(u + .017, u + .082, y, y + .1, .209, .274, trim, S.wood, 'bt');
+    W.box(u, u + .099, y + .31, y + .595, .023, .32, cloth, S.cloth, 'b');
+  }
+  if (!near) {
+    W.box(x + .1, x + w - .1, y + .31, y + .432, .097, .347, cloth, S.cloth, 'b');
+    return;
+  }
+  const pitch = (w - .2) / n;
+  for (let i = 0; i < n; i++) {
+    const a = x + .106 + pitch * i, b = a + pitch - .012;
+    W.box(a, b, y + .31, y + .432, .097, .347, cloth, S.cloth, 'b');
+    W.box(a, b, y + .432, y + .853, .075, .175, cloth, S.cloth, 'b');
+    W.box(a, b, y + .399, y + .407, .347, .354, dark, S.cloth, 'btlr');
+    for (const f of [.3, .7]) {
+      const u = a + f * (b - a);
+      W.box(u - .018, u + .018, y + .667, y + .703, .175, .184, dark, S.cloth);
+    }
+  }
+}
+
+function bedWindow(W, l, r, sill, trim, near, open, seed) {
+  const span = r - l - .17;
+  if (!open || span < .67) return;
+  const w = Math.min(span, 1.94), a = (l + r - w) / 2, b = a + w, y = sill + .035;
+  const quilt = rgb(seed % 2 ? '#b5a590' : '#91aaa3'), linen = rgb('#eee8da');
+  W.box(a, b, y, y + 1.05, .024, .093, trim, S.wood);
+  W.box(a + .018, b - .018, y + .078, y + .302, .093, .336, trim, S.wood);
+  W.box(a + .026, b - .026, y + .302, y + .512, .093, .328, linen, S.cloth, 'b');
+  W.box(a + .015, b - .015, y + .375, y + .553, .209, .349, quilt, S.cloth, 'b');
+  if (!near) return;
+  W.box(a + .046, b - .046, y + .635, y + .987, .093, .113, mul(trim, 1.34), S.wood, 'b');
+  W.box(a + .014, b - .014, y + .5, y + .528, .348, .355, linen, S.cloth, 'btlr');
+  const n = w < 1.16 ? 1 : 2;
+  for (let i = 0; i < n; i++) {
+    const x = a + w * (i + .5) / n, d = Math.min(.307, w / n * .425);
+    W.box(x - d, x + d, y + .512, y + .713, .117, .205, linen, S.cloth, 'b');
+    W.box(x - d + .024, x - d + .042, y + .56, y + .708, .205, .213, quilt, S.cloth, 'btlr');
+  }
+}
+
+function chestWindow(W, l, r, sill, trim, near, open, seed) {
+  if (!open || r - l < .68) return;
+  const w = Math.min(1.91, r - l - .16), a = (l + r - w) / 2, b = a + w, y = sill + .035;
+  const finish = rgb(seed % 2 ? '#784938' : '#604338'), brass = rgb('#bf9a59');
+  for (const u of [a + .06, b - .06]) W.box(u - .035, u + .035, y, y + .122, .175, .245, trim, S.wood, 'bt');
+  W.box(a, b, y + .122, y + .894, .024, .26, trim, S.wood);
+  W.box(a - .021, b + .021, y + .894, y + .949, .016, .317, finish, S.wood, 'b');
+  const n = w > 1.34 ? 2 : 1;
+  for (let i = 0; i < n; i++) {
+    const u = a + w * i / n, v = u + w / n;
+    for (let j = 0; j < 3; j++) {
+      const h = y + .139 + .25 * j, x = (u + v) / 2;
+      W.box(u + .012, v - .012, h, h + .231, .26, .285, finish, S.wood);
+      if (!near) continue;
+      W.box(x - .079, x + .079, h + .092, h + .145, .285, .308, brass, S.steel);
+      W.box(x - .054, x + .054, h + .102, h + .116, .308, .318, trim, S.steel, 'btlr');
+    }
   }
 }
