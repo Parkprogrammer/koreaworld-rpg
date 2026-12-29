@@ -249,6 +249,10 @@ export function boarding(field,stands,ready,detach,time=clock) {
       if(allowed(a,z,open))x=a;
       if(!screened&&b<scanLine)continue;
       if(allowed(x,b,open))z=b;
+      // Passing an exit row toward the nose, slide off the corner of
+      // the narrower seat row only when a straight step was blocked.
+      else if(dz>0 && z<elbow-.5 && Math.abs(dx)<1e-7 && Math.abs(x-jetX)<.47)
+        x+=clamp(jetX-x,-dz,dz);
       // At the foot of the arrival stairs the path narrows twice.
       // Slide a blocked forward step inward, leaving steering untouched.
       else if(leavingHall && dz>0 && z>6 && z<8.45 && Math.abs(dx)<1e-7 && Math.abs(x)<2.1)
