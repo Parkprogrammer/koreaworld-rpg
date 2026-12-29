@@ -393,7 +393,7 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
       if(remaining<45 && coll.airport?.reserve(route.target,remaining)) {
         if(remaining===0) {
           end(true);velocity.set(0,0,0);
-          coll.airport.arrive(route.target,st,toast);
+          coll.airport.arrive(route.target,st,toast,run.slot);
         }
       } else if(remaining===0) {
         // Keep rendering at the gate while a slow destination downloads.

@@ -253,7 +253,15 @@ export function hubs(field, api) {
       const back = api.gate.left; if (!back) return h;
       api.gate.left = null; const H = list.find(l => l.t === back.t.hub), [e, g] = local(H.t, p.x, p.z);
       if (!on) enter(H, who, [e, g, UPPER]); else { [d, k, y] = [e, g, UPPER]; who.hallEye = true; }
-      const J = trip(); if (back.arrived) { J.arrived = true; J.stage = 3; J.flight = null; aimKey = ''; const S = api.view(on).S; if (J.bag === 'sent') { const b = api.view(on).loops; S.bag = { on: 'loop', f: b[(back.slot || 0) % b.length], t: 0 }; } }
+      const J = trip();
+      if (back.arrived) {
+        J.arrived = true; J.stage = 3; J.flight = null; aimKey = '';
+        if (J.bag === 'sent') {
+          const { S, loops } = api.view(on);
+          const i = (back.slot ?? 0) % loops.length;
+          S.bag = { on: 'loop', f: loops.at(i), t: 0 };
+        }
+      }
       if (back.missed) { J.flight = null; J.stage = 3; J.leaving = true; aimKey = ''; say(toast, '비행기를 놓쳤습니다. 나가서 다음 편으로 다시 체크인하세요. 부친 짐은 돌려받습니다.', 'must'); if (J.bag === 'sent') { const b = api.view(on).loops; api.view(on).S.bag = { on: 'loop', f: b[0], t: 0 }; } }
       return field.y + y;
     }
