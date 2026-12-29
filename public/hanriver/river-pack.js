@@ -7,9 +7,12 @@ export const REACH = 2600, NEAR = 250, SHADE = 50, CAST = 150; // casts a shadow
 
 export function createPack({ THREE, scene, material, name, shade = () => true }) {
   const L = []; let mesh = null, key = '', last = null, casts = [], shown = true;
-  /** o: { x, z, reach, G: arrays p, n, c, s, i in world axes, cast: its half length if it casts a shadow } */
-  const add = o => { const { p, n, c, s, i } = o.G; L.push({ x: o.x, z: o.z, reach: o.reach, cast: o.cast || 0, on: false, dark: false, a: [new Float32Array(p), bytes(n, Int8Array, 127), bytes(c, Uint8Array, 255), new Float32Array(s)], i: new Uint32Array(i) }); last = null; };
+  const load = ({ p, n, c, s, i }) => [[new Float32Array(p), bytes(n, Int8Array, 127), bytes(c, Uint8Array, 255), new Float32Array(s)], new Uint32Array(i)];
+  /** o: { x, z, reach, G: arrays p, n, c, s, i in world axes, or make: a function that gives them, cast: its half length if it casts a shadow }
+      What comes from a function is made when it comes into reach and let go when it leaves: most of the river is far away. */
+  const add = o => { const [a, i] = o.make ? [] : load(o.G); L.push({ x: o.x, z: o.z, reach: o.reach, cast: o.cast || 0, on: false, dark: false, make: o.make, a, i }); last = null; };
   function fill() {
+    for (const o of L) if (o.make) { if (!o.on) o.a = o.i = undefined; else if (!o.a) [o.a, o.i] = load(o.make()); }
     const S = [...L.filter(o => o.on && o.dark), ...L.filter(o => o.on && !o.dark)], nv = S.reduce((k, o) => k + o.a[0].length / 3, 0), ni = S.reduce((k, o) => k + o.i.length, 0), W = [3, 4, 4, 2], A = [Float32Array, Int8Array, Uint8Array, Float32Array].map((T, k) => new T(nv * W[k])), I = new Uint32Array(ni); let v = 0, w = 0;
     for (const o of S) { o.a.forEach((a, k) => A[k].set(a, v * W[k])); for (let k = 0; k < o.i.length; k++) I[w + k] = o.i[k] + v; v += o.a[0].length / 3; w += o.i.length; }
     const g = new THREE.BufferGeometry(); ['position', 'normal', 'color', 'surf'].forEach((k, j) => g.setAttribute(k, new THREE.BufferAttribute(A[j], W[j], j === 1 || j === 2))); g.setIndex(new THREE.BufferAttribute(I, 1));

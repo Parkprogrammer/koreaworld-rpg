@@ -32,7 +32,7 @@ export function createFloatHouses({ assetUrl, pack }) {
   const open = i => { const E = extra(), L = shut.get(i); if (E) for (const w of L) { const k = E.indexOf(w); if (k >= 0) E.splice(k, 1); } shut.delete(i); };
   const hide = (i, d, walls) => { if (!shut.has(i) && d < SIGHT && extra()) { const w = walls(); shut.set(i, w); extra().push(...w); } else if (shut.has(i) && d > SIGHT + 60) open(i); };
   fetch(assetUrl('data/nature/river-floats.json')).then(r => r.json()).then(d => {
-    if (dead) return; L = d.houses || []; S = L.map(h => { const o = house(h); pack.add({ x: o.x, z: o.z, reach: REACH, G: o.G, cast: h[4] }); return o.solids; });
+    if (dead) return; L = d.houses || []; S = L.map(h => { const o = house(h); pack.add({ x: o.x, z: o.z, reach: REACH, make: () => house(h).G, cast: h[4] }); return o.solids; });
   }).catch(e => console.warn('[float-houses]', e));
   return {
     update(dt, P) {

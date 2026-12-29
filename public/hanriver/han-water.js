@@ -176,7 +176,7 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
     const WY = d.waterY || 3.55, top = WY + 0.75;
     const DECK = lin(0xb9b4a8), SIDE = lin(0x2d3b4c), RAIL = lin(0xdfe3e6), PILE = lin(0x3c4148), BAND = lin(0xe0b72a), RUB = lin(0x1d2329), GW = lin(0x8c9298);
     const R = routes(d, nav), moor = R.cruise && boatAt(R.cruise, 0, {}), door = SHAPES.riverCruiser.doors[0]; // 유람선은 늘 같은 자리, 같은 방향으로 댄다
-    for (const [no, p] of d.piers.entries()) {
+    const pierShape = (no, p, first) => { // first: also enter it in api.piers
       const G = { ...mk(), s: [], near: { ...mk(), s: [] } };
       const [cx, cz] = p.c, [ux, uz] = p.u, a = p.hl + 2.5, b = p.hw + 2.5;
       axis = p.u;
@@ -228,9 +228,11 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
         bar(G, [Q[0], WY - 1.5, Q[2]], [Q[0], top + 3.2, Q[2]], 0.75, 0.75, PILE);
         bar(G, [Q[0], top + 2.6, Q[2]], [Q[0], top + 3.25, Q[2]], 0.8, 0.8, BAND);
       }
-      { const q = berth(p, KIND[p.kind].half).at; api.piers.push({ name: p.name, kind: p.kind, x: cx, z: cz, dock: [q[0], WY, q[1]], yaw: atan2(-uz, ux), top, hl: a, hw: b, side: riverT, house, ux, uz, gaps, decks: decks && placed(decks, p, riverT), platforms: decks, gate: gate && { ...gate, at: P(gate.s, gate.t, top) } }); }
-      for (const [q, reach] of [[G, REACH], [G.near, NEAR]]) { while (q.s.length < q.p.length / 3 * 2) q.s.push(0.85, 0); pack.add({ x: cx, z: cz, reach, G: q }); }
-    }
+      if (first) { const q = berth(p, KIND[p.kind].half).at; api.piers.push({ name: p.name, kind: p.kind, x: cx, z: cz, dock: [q[0], WY, q[1]], yaw: atan2(-uz, ux), top, hl: a, hw: b, side: riverT, house, ux, uz, gaps, decks: decks && placed(decks, p, riverT), platforms: decks, gate: gate && { ...gate, at: P(gate.s, gate.t, top) } }); }
+      for (const q of [G, G.near]) while (q.s.length < q.p.length / 3 * 2) q.s.push(0.85, 0);
+      return G;
+    };
+    for (const [no, p] of d.piers.entries()) { pierShape(no, p, true); for (const [reach, near] of [[REACH], [NEAR, true]]) pack.add({ x: p.c[0], z: p.c[1], reach, make: () => { const G = pierShape(no, p); return near ? G.near : G; } }); }
     // ── 배 (로컬 +x = 앞, y = 0 수면): 모양은 ../traffic-ext/boat-models.js의 한강버스(쌍동선)와 유람선(홀 두 층과 옥상 갑판) ──
     // 뱃길과 시간표는 ./boat-routes.js(부잔교에 나란히 대고, 옆으로 떨어져 나와, 교각 사이로 지난다), 뱃길 자료는 data/hangang-lanes.json
     const NB = R.bus ? R.bus.boats.length : 0, fleet = NB ? createFleet(R.bus) : null, NC = R.cruise ? 2 : 0, N = NB + NC;

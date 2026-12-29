@@ -25,8 +25,11 @@ import { decodeSurfaceTile } from '../src/streamer.js';
 import { decodeTerrainTile, decodeChunk, quadH, quadFlip } from '../src/chunk-decode.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), DIR = path.join(ROOT, 'public/chunks'), CHECK = process.argv.includes('--check'), HEAD = 33091;
+// The park survey of Yeouido grew at its western bend later: that tile as surveyed is in main of this commit.
+const LATER = { 'height_-7_3.bin': '81ef10b61ca1266168624898953dee86fd6afede' };
 const FROM = process.argv.find(a => a.startsWith('--from='))?.slice(7) || '2372e58151fcc3063a533f7f21548f0073aa1440';
 // Fitted to the ground of the survey: x, z, X, Z, radius, fade. The Yeouiharyu interchange and the entrances of the Caelitus towers
+const MOUTH = [-12316, -1222]; // the walls at the mouth of Magok underpass are fitted to the bank of the survey (tests/road-structures.mjs)
 const KEPT = [[-6090, 3700, -6060, 3860, 130, 60], [149, 5524, 215, 5445, 45, 20]];
 // Foot of the ramps west of Seongsu Bridge: the decks were fitted to the levee
 const ROOM = [[4795, 2734, 4797, 2775, 10]];
@@ -36,7 +39,7 @@ setHanRiverData(HAN_RIVER);
 const ways = [], tiles = [], masks = new Map(), blocks = new Set();
 for (const file of fs.readdirSync(DIR).filter(f => /^height_-?\d+_-?\d+\.bin$/.test(f))) {
   const b = fs.readFileSync(path.join(DIR, file)); if (b.length <= HEAD) continue;
-  const old = execFileSync('git', ['-C', ROOT, 'show', `${FROM}:public/chunks/${file}`], { maxBuffer: 1 << 28 }), t = decodeTerrainTile(b, 1), o = decodeTerrainTile(old, 1);
+  const old = execFileSync('git', ['-C', ROOT, 'show', `${LATER[file] || FROM}:public/chunks/${file}`], { maxBuffer: 1 << 28 }), t = decodeTerrainTile(b, 1), o = decodeTerrainTile(old, 1);
   tiles.push({ file, b, old, t, o });
   for (const [k, h] of o.fine) { masks.set(k, new Uint8Array(2500)); if (h.length > 2601) blocks.add(k); }
   for (let i = t.tx * 20 - 1; i <= t.tx * 20 + 20; i++) for (let j = t.tz * 20 - 1; j <= t.tz * 20 + 20; j++) if (!masks.has(id(i, j))) masks.set(id(i, j), new Uint8Array(2500));
@@ -63,6 +66,8 @@ for (const [x, z] of spots) paint(x, z, x, z, 2, 12, true);
 for (const [i, j] of json('rim')) paint(i * 50 + 25, j * 50 + 25, i * 50 + 25, j * 50 + 25, 52, 15, true);
 for (const [x, z, X, Z, r] of ROOM) paint(x, z, X, Z, r, 16);
 for (const [x, z, X, Z, r, fade] of KEPT) paint(x, z, X, Z, r, fade, true);
+/** 0 where the ground is fitted to something (KEPT), 1 away from it */
+const loose = (x, z) => KEPT.reduce((m, [a, b, c, d, r, fade]) => { const u = c - a, v = d - b, s = max(0, min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); return min(m, max(0, (hypot(x - a - u * s, z - b - v * s) - r) / fade)); }, 1);
 const weight = (x, z) => { const i = floor(x / 50), j = floor(z / 50); return (masks.get(id(i, j))?.[(z - j * 50) * 50 + x - i * 50] || 0) / 255; };
 const level = (t, x, z) => { const u = (x - t.x0) / 10, v = (z - t.z0) / 10, a = floor(u), b = floor(v), { heights: h, n } = t, k = b * n + a; return quadH(h[k], h[k + 1], h[k + n], h[k + n + 1], u - a, v - b, quadFlip(h, t.cover, k, n)); };
 
@@ -74,14 +79,14 @@ for (const { file, b, old, t, o } of tiles) {
   const out = Buffer.concat([b.subarray(0, HEAD), old.subarray(HEAD)]), ranges = []; let p = HEAD;
   for (let k = 0; k < t.n * t.n; k++) { const x = t.x0 + k % t.n * 10, z = t.z0 + floor(k / t.n) * 10; for (const q of piers) if (basin(q, x, z) < 2.41 && t.heights[k] > 3.4) out.writeInt16LE(24, 16 + k * 2); } // step 3 on the 10 m ground, only right under the pontoon
   for (const tag of ['YDM1', 'HBM1']) { if (out.toString('ascii', p, p + 4) !== tag) continue; const n = out.readUInt16LE(p + 4); p += 6; for (let k = 0; k < n; k++) { ranges.push([out.readInt16LE(p), out.readInt16LE(p + 2), p + 4]); p += tag === 'HBM1' ? 5858 : 5206; } }
-  if (out.toString('ascii', p, p + 4) === 'HTM1') for (p += 6; p < out.length; p += 4) { const k = out.readUInt16LE(p), x = t.x0 + k % t.n * 10, z = t.z0 + floor(k / t.n) * 10; out.writeInt16LE(round(out.readInt16LE(p + 2) + (t.heights[k] - o.heights[k]) * 100 * weight(x, z)), p + 2); if (out.readInt16LE(p + 2) > 340 && piers.some(q => basin(q, x, z) < 2.41)) out.writeInt16LE(240, p + 2); }
+  if (out.toString('ascii', p, p + 4) === 'HTM1') for (p += 6; p < out.length; p += 4) { const k = out.readUInt16LE(p), x = t.x0 + k % t.n * 10, z = t.z0 + floor(k / t.n) * 10; const was = out.readInt16LE(p + 2), d = LATER[file] && x > -6320 && z > 3370 ? 0 : (t.heights[k] - o.heights[k]) * 100 * max(weight(x, z), hypot(x - MOUTH[0], z - MOUTH[1]) < 30 ? 0 : loose(x, z)), y = t.heights[k] * 100; out.writeInt16LE(round(d < 0 ? max(was + d, min(was, y)) : min(was + d, max(was, y))), p + 2); if (out.readInt16LE(p + 2) > 340 && piers.some(q => basin(q, x, z) < 2.41)) out.writeInt16LE(240, p + 2); }
   const now = decodeSurfaceTile(out); fresh.push({ file, b, out, ranges, now });
   for (const [i, j, at] of ranges) {
     const h = Int16Array.from(o.fine.get(id(i, j)).subarray(0, 2601)); if (!blocks.has(id(i, j))) { ground.set(id(i, j), h); continue; }
     for (let k = 0; k < 2601; k++) {
       const u = k % 51, v = floor(k / 51), x = i * 50 + u, z = j * 50 + v, di = u === 50 ? 1 : u === 0 ? -1 : 0, dj = v === 50 ? 1 : v === 0 ? -1 : 0, a = h[k];
       const edge = (di || dj) && (!blocks.has(id(i + di, j)) || !blocks.has(id(i, j + dj)) || !blocks.has(id(i + di, j + dj))), f = weight(x, z);
-      if (edge) { outer.add(x * 65536 + z); h[k] = round(level(now, x, z) * 100); rimmed.push([x, z, Math.abs(h[k] - a) > 15 ? (h[k] - a) / 100 : 0, x - di, z - dj, (a - o.fine.get(id(i, j))[k - di - dj * 51]) / 100]); } else if (f) h[k] = round(a + (level(t, x, z) - level(o, x, z)) * 100 * f);
+      if (edge) { outer.add(x * 65536 + z); h[k] = round(level(now, x, z) * 100); rimmed.push([x, z, Math.abs(h[k] - a) > 15 ? (h[k] - a) / 100 : 0, x - di, z - dj, (a - o.fine.get(id(i, j))[k - di - dj * 51]) / 100, h[k]]); } else if (f) h[k] = round(a + (level(t, x, z) - level(o, x, z)) * 100 * f);
       if (a !== h[k]) { points++; most = max(most, Math.abs(a - h[k])); }
     }
     ground.set(id(i, j), h);
@@ -112,9 +117,10 @@ const set = (x, z, v) => { for (const [i, u] of x % 50 ? [[floor(x / 50), x - fl
     const i = floor((k + 1024) / 2048), j = k - i * 2048, L = []; for (let a = floor(i * 50 / JOIN) - 1; a <= floor((i * 50 + 50) / JOIN) + 1; a++) for (let b = floor(j * 50 / JOIN) - 1; b <= floor((j * 50 + 50) / JOIN) + 1; b++) L.push(...cells.get(id(a, b)) || []);
     if (!L.some(e => e[2])) continue; // points of the edge that stayed count too: the bank beside them stays
     for (let q = 0; q < 2601; q++) {
-      const x = i * 50 + q % 51, z = j * 50 + floor(q / 51); let near = JOIN * JOIN, sum = 0, all = 0; // the nearest part of the edge counts most
-      for (const [X, Z, e] of L) { const d = (X - x) ** 2 + (Z - z) ** 2; if (d < near) near = d; if (d < JOIN * JOIN) { const w = 1 / (d + .01) ** 2; sum += w * e; all += w; } }
-      if (!all || outer.has(x * 65536 + z)) continue; const s = 1 - Math.sqrt(near) / JOIN, f = s * s * (3 - 2 * s) * (1 - weight(x, z)) * (still.get(x * 65536 + z) ?? 1), d = round(sum / all * f * 100); if (d) move.set(x * 65536 + z, d < 0 && dry(x, z) ? max(h[q] + d, min(h[q], SHORE)) : h[q] + d);
+      const x = i * 50 + q % 51, z = j * 50 + floor(q / 51); let near = JOIN * JOIN, sum = 0, rise = 0, all = 0; // the nearest part of the edge counts most
+      for (const [X, Z, e, , , , y] of L) { const d = (X - x) ** 2 + (Z - z) ** 2; if (d < near) near = d; if (d < JOIN * JOIN) { const w = 1 / (d + .01) ** 2; sum += w * e; rise += w * y; all += w; } }
+      if (!all || outer.has(x * 65536 + z)) continue; const s = 1 - Math.sqrt(near) / JOIN, f = s * s * (3 - 2 * s) * (1 - weight(x, z)) * loose(x, z) * (still.get(x * 65536 + z) ?? 1), d = round(sum / all * f * 100); if (!d) continue; const y = rise / all; // not below or above both the edge and the survey: no pit and no hump between them
+      move.set(x * 65536 + z, round(d < 0 ? max(h[q] + d, min(h[q], y), dry(x, z) ? min(h[q], SHORE) : -1e4) : min(h[q] + d, max(h[q], y))));
     }
   }
   for (const [k, d] of move) { const x = round(k / 65536), z = k - x * 65536; set(x, z, d); }

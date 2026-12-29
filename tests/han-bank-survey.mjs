@@ -129,7 +129,7 @@ for(const [x,z,h,maxGap] of [[-8424,1950,45,20],[-8396,1950,45,12],[11900,724,90
   assert(Math.abs(level(t,x,z)-h)<maxGap);
 }
 assert.equal(han.packed.length,27);
-assert.equal(old,1241);
+assert.equal(old,1242); // 1,209 park cells and 33 interpolated approach cells.
 // These are calibration residuals, not unseen elevation error.
 // Re-run scripts/han_bank.py with --holdout for the 69 excluded points.
 const anchors=JSON.parse(fs.readFileSync(new URL('./han-bank-anchors.json',import.meta.url)));
@@ -154,7 +154,14 @@ assert.equal(count,11139);
 assert.equal(tiles,105);
 assert.throws(()=>decodeTerrainTile(largest.subarray(0,-1)));
 const mesh=await buildTerrainTileMesh(largest,true,true);
-assert.equal(mesh.idx.length,60000+14850*decodeTerrainTile(largest).fine.size);
+// The largest survey has 126 additional vertical faces. The full
+// ground triangulation keeps the original vertex and index ranges.
+const size=decodeTerrainTile(largest).fine.size;
+const first=60000+14850*size,top=101*101+2601*size;
+assert.equal(mesh.idx.length,first+3*126);
+assert.equal(mesh.pos.length,3*(top+144));
+assert(mesh.idx.subarray(0,first).every(i=>i<top));
+assert(mesh.idx.subarray(first).every(i=>i>=top && mesh.norm[3*i+1]===0));
 for(const a of [mesh.pos,mesh.norm,mesh.col])assert(a.every(Number.isFinite));
 console.log({count,tiles,joins,old,max});
 
