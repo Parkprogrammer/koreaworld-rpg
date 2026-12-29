@@ -29,7 +29,7 @@ export const DISTRICTS = [
   { files: ['gwangan-shore', 'gwangan-port'], box: [188350, 190285, 267280, 268410], tiles: [376, 380, 534, 536] }, // Gwangalli beach and Millak waterfront, Busan
   { files: ['choryang-shanghai'], box: [181560, 181908, 271830, 272250], tiles: [363, 363, 543, 544] }, // Choryang Chinatown and Shanghai Street, Busan
   { files: ['jangjeon-campus'], box: [185858, 186454, 258905, 259393], tiles: [371, 372, 517, 518] }, // Pusan National University shopping streets, Jangjeon, Busan
-  { files: ['myeongnyun-dining'], box: [185285, 185795, 261687, 262035], tiles: [370, 371, 523, 524] }, // Myeongnyun dining streets east of Dongnae Station, Busan
+  { files: ['myeongnyun-dining', 'myeongnyun-market'], box: [185285, 186121, 261687, 262315], tiles: [370, 372, 523, 524] }, // Dongnae dining streets and market, Busan
   { files: ['gamcheon-ridge'], box: [179068, 179397, 273715, 274009], tiles: [358, 358, 547, 548] }, // Gamcheon Culture Village, Busan
   { files: ['huinnyeoul-coast'], box: [182115, 182695, 275742, 276395], tiles: [364, 365, 551, 552] }, // Huinnyeoul coastal lane, Yeongdo, Busan
   { files: ['songjeong-surf'], box: [195570, 196688, 264480, 265613], tiles: [391, 393, 528, 531] }, // Songjeong surf shops and beachfront, Busan
