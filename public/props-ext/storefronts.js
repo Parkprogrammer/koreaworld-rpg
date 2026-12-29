@@ -50,6 +50,7 @@ export const DISTRICTS = [
   { files: ['igidae-trail'], box: [188300, 189293, 270742, 271194], tiles: [376, 378, 541, 542] }, // Yongho-dong approach to Igidae, Busan
   { files: ['yongho-alley'], box: [188174, 188469, 271600, 271990], tiles: [376, 376, 543, 543] }, // Yongho alley market, Busan
   { files: ['munhyeon-grills'], box: [184385, 184617, 269531, 269841], tiles: [368, 369, 539, 539] }, // Munhyeon gopchang alley, Busan
+  { files: ['taejong-park'], box: [185072, 185784, 277380, 278156], tiles: [370, 371, 554, 556] }, // Taejongdae entrance and Gamji beach, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;

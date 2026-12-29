@@ -7515,6 +7515,27 @@
     {"n":"문현동 곱창골목 벽돌 상가","lat":35.135455,"lon":129.0691658,"r":2,"wall":"#9c6646","style":"brick","detail":[],"windows":"punched","estimated":["wall","style","windows"],"area":"munhyeon/grills"},
     {"n":"문현동 곱창골목 밝은 복합판 상가","lat":35.1350104,"lon":129.0676931,"r":2,"wall":"#ddd4bf","style":"panel","detail":[],"windows":"bays","estimated":["wall","style","windows"],"area":"munhyeon/grills"},
     {"n":"문현동 곱창골목 석재 상가","lat":35.1346415,"lon":129.0693313,"r":2,"wall":"#c4bba9","style":"stone","detail":[],"windows":"punched","estimated":["wall","style","windows"],"area":"munhyeon/grills"},
-    {"n":"문현동 곱창골목 벽돌 상가","lat":35.1344919,"lon":129.0683272,"r":2,"wall":"#965f43","style":"brick","detail":[],"windows":"punched","estimated":["wall","style","windows"],"area":"munhyeon/grills"}
+    {"n":"문현동 곱창골목 벽돌 상가","lat":35.1344919,"lon":129.0683272,"r":2,"wall":"#965f43","style":"brick","detail":[],"windows":"punched","estimated":["wall","style","windows"],"area":"munhyeon/grills"},
+    {"n":"태종대 입구와 감지해변 밝은 복합판 상가","lat":35.066372,"lon":129.0806179,"r":2,"wall":"#e0d6bd","roof":"#636456","style":"panel","detail":[],"windows":"bays","estimated":["wall","style","windows","roof"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 띠창 상가","lat":35.0659606,"lon":129.080843,"r":2,"wall":"#c8c7c1","style":"panel","detail":[],"windows":"ribbon","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 석재 상가","lat":35.0659401,"lon":129.0814821,"r":2,"wall":"#ccc2ab","accent":"#596758","style":"stone","detail":["band"],"windows":"punched","estimated":["wall","style","windows","detail","accent"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 밝은 복합판 상가","lat":35.0654401,"lon":129.0814283,"r":2,"wall":"#cac4ae","style":"panel","detail":[],"windows":"bays","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 밝은 복합판 상가","lat":35.0649513,"lon":129.0812092,"r":2,"wall":"#ddd6be","style":"panel","detail":[],"windows":"bays","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 금속판 상가","lat":35.0649063,"lon":129.0813627,"r":2,"wall":"#b7bfb4","roof":"#4f6461","accent":"#496760","style":"panel","detail":["band"],"windows":"panel","estimated":["wall","style","windows","roof","detail","accent"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 석재 상가","lat":35.0646568,"lon":129.0803244,"r":2,"wall":"#c3b9a2","style":"stone","detail":[],"windows":"punched","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 금속판 상가","lat":35.0643973,"lon":129.081375,"r":2,"wall":"#bfbcb2","style":"panel","detail":[],"windows":"panel","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 세로 석재 상가","lat":35.0641287,"lon":129.0811007,"r":2,"wall":"#cebfa5","style":"stone","detail":[],"windows":"piers","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 벽돌 상가","lat":35.0634358,"lon":129.0798351,"r":2,"wall":"#9c593f","style":"brick","detail":[],"windows":"punched","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 밝은 복합판 상가","lat":35.0630543,"lon":129.0809795,"r":2,"wall":"#c7c6b9","roof":"#87513d","accent":"#3c6273","style":"panel","detail":["band"],"windows":"bays","estimated":["wall","style","windows","roof","detail","accent"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 벽돌 상가","lat":35.0629579,"lon":129.0814441,"r":2,"wall":"#9c6244","style":"brick","detail":[],"windows":"punched","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 금속판 상가","lat":35.0628822,"lon":129.0804865,"r":2,"wall":"#b7bbaf","style":"panel","detail":[],"windows":"panel","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 띠창 상가","lat":35.0625406,"lon":129.0813886,"r":2,"wall":"#c9c5b6","style":"panel","detail":[],"bayWidth":3.4,"windows":"ribbon","estimated":["wall","style","windows","bayWidth"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 밝은 복합판 상가","lat":35.062134,"lon":129.0808382,"r":2,"wall":"#ddd3bb","roof":"#5c676d","style":"panel","detail":[],"bayWidth":3.25,"windows":"bays","estimated":["wall","style","windows","bayWidth","roof"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 금속판 상가","lat":35.0618051,"lon":129.076402,"r":2,"wall":"#b9c6c0","roof":"#435c66","accent":"#3a5862","style":"panel","detail":["band"],"windows":"panel","estimated":["wall","style","windows","roof","detail","accent"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 밝은 복합판 상가","lat":35.0610489,"lon":129.0776985,"r":2,"wall":"#cabda4","roof":"#74563f","style":"panel","detail":[],"windows":"bays","estimated":["wall","style","windows","roof"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 석재 상가","lat":35.0651064,"lon":129.0796809,"r":2,"wall":"#ccc5b3","style":"stone","detail":[],"windows":"punched","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 밝은 복합판 상가","lat":35.0649639,"lon":129.0795277,"r":2,"wall":"#ccc4ba","style":"panel","detail":[],"windows":"bays","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 벽돌 상가","lat":35.0639078,"lon":129.0807755,"r":2,"wall":"#965e44","style":"brick","detail":[],"windows":"punched","estimated":["wall","style","windows"],"area":"taejong/park"},
+    {"n":"태종대 입구와 감지해변 금속판 상가","lat":35.0608677,"lon":129.078527,"r":2,"wall":"#b6b6aa","roof":"#5c6c66","style":"panel","detail":[],"windows":"panel","estimated":["wall","style","windows","roof"],"area":"taejong/park"}
   ]
 }

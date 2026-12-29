@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -164,6 +164,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'propeller') propellerWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'roaster') roasterWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'eomuk') eomukWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'scuba') scubaWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -959,5 +960,27 @@ function eomukWindow(W, l, r, sill, trim, near, open, seed) {
         W.box(x + dx - .067, x + dx + .067, v, v + .071, .055, .184, j % 2 ? stick : rgb('#d6a45d'), S.paint, 'b');
       }
     }
+  }
+}
+
+// Dive shop. Short cylinder boots, shoulder bands and valves above a low rack.
+function scubaWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .48) return;
+  const n = Math.min(5, Math.floor(span / .34)), y = sill + .12;
+  const black = rgb('#23282d'), steel = rgb('#b2b7b5'), yellow = rgb('#edc039');
+  W.box(a, b, y - .07, y, .02, .26, trim, S.steel, 'lr');
+  W.box(a, b, y + .38, y + .46, .02, .04, trim, S.steel, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = (a + b) / 2 + (i - (n - 1) / 2) * .32;
+    const c = (i + seed) % 3 ? steel : yellow, h = y + .72 + (i % 2) * .11;
+    W.cyl(x, .146, y, y + .11, .126, .126, 8, black, S.paint, false);
+    W.cyl(x, .146, y + .11, h, .116, .116, 8, c, S.steel, false);
+    W.cyl(x, .146, h, h + .087, .116, .043, 8, c, S.steel);
+    W.cyl(x, .146, h + .087, h + .177, .032, .032, 6, steel, S.steel);
+    if (!near) continue;
+    W.cyl(x, .146, h - .095, h - .043, .119, .119, 8, black, S.paint, false);
+    W.box(x - .081, x + .025, h + .117, h + .16, .123, .17, steel, S.steel);
+    W.box(x - .098, x - .067, h + .107, h + .169, .11, .178, black, S.paint);
   }
 }
