@@ -75,7 +75,7 @@ import { compose as radioCompose, createRadioGate, TRAFFIC_R as RADIO_R, DELAY a
 import { createTrivia, card as triviaCard, TRIVIA_CITIES, SHOW_MS as TRIVIA_MS } from './trivia-core.js';
 import { createMetroCollector, REACH_M as METRO_R } from './metro-core.js';
 import { tourPicker } from './tour-picker.js';
-import { tourCatalog, nearestUnfinished, label as tourLabel } from './tour-catalog.js';
+import { tourCatalog, tourMeals, nearestUnfinished, label as tourLabel } from './tour-catalog.js';
 import { createTourCore, REACH_M as TOUR_REACH_M } from './tour-core.js';
 import { createTasting, TASTE_R, TASTE_REWARD } from './taste-core.js';
 import { createHaggle, nearStall, HAGGLE_XP } from './haggle-core.js';
@@ -4024,7 +4024,7 @@ body.photo-mode #view-hint{display:none}`;
   };
   // 맛보기(taste-core.js): 맛 지도 장소 TASTE_R 안에서 걸을 때(운전 중 아님) Shift+T 로 그 고장 요리 한 그릇. 처음 한 번 XP, 도시 요리 모두면 보너스.
   // 키는 여정 안내 GUIDE_KEYS.taste. 가까이 있을 때만 잡는 키라 평소 T(시간대 바꾸기)는 그대로
-  const tasting = createTasting(core.saved, FOOD_DATA, toXZ, regionalMeals()), tasteSeen = new Set();
+  const tasting = createTasting(core.saved, FOOD_DATA, toXZ, tourMeals(regionalMeals())), tasteSeen = new Set();
   const touchMeal = () => D.body?.classList?.contains?.('mb-touch');
   let tasteAt = null, tasteOn = false;
   function onFootForMeal() {
@@ -4097,7 +4097,7 @@ body.photo-mode #view-hint{display:none}`;
     if (!e.repeat) tasteNow();
   };
   function tasteCard(x, z) {
-    const { got, n } = tasting.progress(), lg = tasting.log(), nx = tasting.next(x, z);
+    const { entries: lg, next: nx } = tasting.journal(x, z), got = lg.length, n = tasting.spots.length;
     const here = tasting.near(x, z), btns = [];
     const regional = here?.regional;
     // A township may be far outside its city's arrival circle. Always expose

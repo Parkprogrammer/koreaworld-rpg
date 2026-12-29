@@ -217,6 +217,18 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-taechong-paint.js', './north-taechong-house.js', './north-taechong-yard.js', './north-taechong-lights.js']);
   } else if (f === 'public/app-ext/north-taechong-lights.js') {
     assert.deepEqual(imps, ['./north-taechong-paint.js']);
+  } else if (f === 'public/app-ext/north-huichon-form.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-huichon.js') {
+    assert.deepEqual(imps, ['./north-homes.js', './north-huichon-form.js']);
+  } else if (f === 'public/app-ext/north-huichon-street.js') {
+    assert.deepEqual(imps, ['./north-huichon-form.js', './north-display-kit.js', './north-huichon-trim.js', './north-huichon-court.js', './north-huichon-paint.js']);
+  } else if (f === 'public/app-ext/north-huichon-trim.js') {
+    assert.deepEqual(imps, ['./north-huichon-form.js', './north-huichon-paint.js']);
+  } else if (f === 'public/app-ext/north-huichon-paint.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-huichon-court.js') {
+    assert.deepEqual(imps, ['./north-huichon-form.js', './north-huichon-paint.js']);
   } else if (f === 'public/app-ext/north-namyang.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-namyang-geese.js']);
   } else if (f === 'public/app-ext/north-namyang-geese.js') {
