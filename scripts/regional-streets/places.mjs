@@ -23,7 +23,8 @@ import * as ilgwang from '../ilgwang/areas.mjs';
 import * as chilam from '../chilam/areas.mjs';
 import * as imrang from '../imrang/areas.mjs';
 import * as yonggung from '../yonggung/areas.mjs';
-export const PLACES = { seomyeon, dongseongno, biff, gunam, gwangan, choryang, jangjeon, myeongnyun, gamcheon, huinnyeoul, songjeong, gijang, dalmaji, oncheon, songdo, dadaepo, sajik, beomil, daeyeon, yeonhwa, ilgwang, chilam, imrang, yonggung };
+import * as paldo from '../paldo/areas.mjs';
+export const PLACES = { seomyeon, dongseongno, biff, gunam, gwangan, choryang, jangjeon, myeongnyun, gamcheon, huinnyeoul, songjeong, gijang, dalmaji, oncheon, songdo, dadaepo, sajik, beomil, daeyeon, yeonhwa, ilgwang, chilam, imrang, yonggung, paldo };
 /** The place a point belongs to and its area there, or null */
 export function placeOf(x, z) {
   for (const [name, p] of Object.entries(PLACES)) { const area = p.areaOf(x, z); if (area) return { name, area }; }

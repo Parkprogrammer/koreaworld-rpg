@@ -46,6 +46,7 @@ export const DISTRICTS = [
   { files: ['chilam-conger'], box: [201077, 201455, 251220, 251981], tiles: [402, 402, 502, 503] }, // Chilam conger eel port, Busan
   { files: ['imrang-beach'], box: [201230, 202450, 248900, 249775], tiles: [402, 404, 497, 499] }, // Imrang beach, Busan
   { files: ['yonggung-approach'], box: [197824, 197996, 263610, 263774], tiles: [395, 395, 527, 527] }, // Haedong Yonggungsa approach shops, Busan
+  { files: ['paldo-bazaar'], box: [188466, 188808, 265745, 266148], tiles: [376, 377, 531, 532] }, // Suyeong Paldo Market, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
