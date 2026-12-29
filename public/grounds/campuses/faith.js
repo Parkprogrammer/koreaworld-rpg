@@ -86,11 +86,12 @@ export function* strings(site, f, out) {
   const lit = site.version === 2;
   const { long, wide, seed } = site;
   const at = level(f, out, long / 2, wide / 2);
-  const { far, near, drop } = at;
+  const { far, near } = at;
   const high = 3.1;
-  const rows = Math.max(3, Math.round(wide / 2.2));
+  const rows = Math.max(3, Math.round(wide / 2.8));
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
-    far.bar([x * (long / 2 - .1), -drop, z * (wide / 2 - .1)], [x * (long / 2 - .1), high + .3, z * (wide / 2 - .1)], .045, .04, 4, STEEL);
+    const foot = f.ground(x * (long / 2 - .1), z * (wide / 2 - .1)) - at.high - .2;
+    far.bar([x * (long / 2 - .1), foot, z * (wide / 2 - .1)], [x * (long / 2 - .1), high + .3, z * (wide / 2 - .1)], .045, .04, 4, STEEL);
     f.solid(out, x * (long / 2 - .1), z * (wide / 2 - .1), .08, high);
   }
   for (const x of [-1, 1]) near.bar([x * (long / 2 - .1), high + .2, -wide / 2 + .1], [x * (long / 2 - .1), high + .2, wide / 2 - .1], .015, .015, 3, DARK);

@@ -18,6 +18,7 @@ Pitches, running tracks, playgrounds, golf courses, walls and fences, building s
 | `piers.json.gz`, `marinas.json.gz`, `shore.json.gz` (ground and sea round them) | 2,646 + 24 | `scripts/bake-grounds-shore.mjs` |
 | `parks.json.gz`, `courses.json.gz`, `coasters.json.gz`, `ride-pools.json.gz`, `rides-places.json` (what each park is), `ride-profiles.json` (heights of the coasters), `rides-relief.json.gz` | 219 + 48 + 32 | `scripts/bake-grounds-rides.mjs`, `scripts/paint-rides-ground.mjs` |
 | `points.json.gz`, `points-ways.json.gz` (ways beside them) | 37,504 | `scripts/bake-grounds-points.mjs` |
+| `campuses.json.gz` | 13,092 | `scripts/bake-grounds-campuses.mjs` |
 | `dams.json.gz`, `dam-waters.json.gz`, `dam-relief.json.gz` | 678 dams, the waters beside 634 of them, heights round 633 | `scripts/bake-grounds-dams.mjs` |
 | `relief.json.gz` | heights under quarries, landfills and driving schools | `scripts/bake-grounds-pits.mjs`, `scripts/bake-grounds-training.mjs` |
 
@@ -25,7 +26,7 @@ Pitches, running tracks, playgrounds, golf courses, walls and fences, building s
 
 1. `python3 scripts/fetch-overture-grounds.py` and `python3 scripts/fetch-overture-barrier-areas.py` read the release from its public bucket. `scripts/fetch-overture-standing-ways.py` adds the ways beside standing things, `node scripts/fetch-grounds-relief.mjs` the heights, `node scripts/fetch-grounds-shore.mjs` those of the shore, `scripts/fetch-overture-points-ways.py` the ways beside points, from the public Terrarium tiles that the game uses too.
    For the dams `python3 scripts/fetch-dam-waters.py` adds lakes, shores and names, then `node scripts/fetch-dam-relief.mjs` the heights.
-2. Bake pitches, playgrounds and golf, in any order, then barriers: they stay off pitches and playgrounds that have a fence. After them building sites, plots, pits, training grounds and masts, then standing things, shore, dams, rides, and points last. / 경기장, 놀이터, 골프장을 먼저, 그다음 담장, 이어서 공사장, 텃밭, 채석장, 교습장, 탑, 서 있는 시설, 방파제와 부두, 댐, 놀이공원, 마지막에 벤치와 안내판을 만듭니다.
+2. Bake pitches, playgrounds and golf, in any order, then barriers: they stay off pitches and playgrounds that have a fence. After them building sites, plots, pits, training grounds and masts, then standing things, shore, dams, rides, points, and campuses last. / 경기장, 놀이터, 골프장을 먼저, 그다음 담장, 이어서 공사장, 텃밭, 채석장, 교습장, 탑, 서 있는 시설, 방파제와 부두, 댐, 놀이공원, 벤치와 안내판, 마지막에 학교, 병원, 종교 시설의 터를 만듭니다.
 3. `node scripts/paint-golf-ground.mjs`, then `node scripts/paint-pitch-ground.mjs` `node scripts/paint-construction-ground.mjs` and `node scripts/paint-rides-ground.mjs`, write fairways, rough, the ground under pitches and playgrounds and the bare earth of building sites into `public/korea/sg_*.bin`, so that no tree of the woods stands there. Run them again after `scripts/build-korea-school-grounds.py`, which writes the same files. / 학교 운동장 자료를 다시 만든 뒤에는 이 네 명령도 다시 실행합니다.
 
 Every bake has `--check`, which only compares with what is written. / 모든 명령은 `--check`로 저장된 파일과 비교만 할 수 있습니다.

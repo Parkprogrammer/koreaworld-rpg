@@ -89,21 +89,22 @@ export function* leaves(site, f, out) {
 /** The main gate of a university: two broad towers and low walls that lead in. No leaf, no name */
 export function* portal(site, f, out) {
   const { wide, look } = site;
-  const at = levelAt(f, out, wide / 2 + 2, .8);
-  const { far, near, drop } = at;
   const stone = pick([GRANITE, tint(GRANITE, .8), [.6, .42, .33], [.74, .73, .69]], look);
   const high = 4.2 + (look & 3) * .5;
+  const slim = look & 4;
   for (const e of [-1, 1]) {
+    const v = e * (wide / 2 + 2.9);
+    const wing = levelAt(f, out, 1.4, .25, v);
+    wing.far.box(0, -wing.drop, 0, 2.8, wing.drop + 1.1, .5, tint(stone, .92), { top: tint(stone, 1.1) });
+    blockRect(f, out, v, 0, 2.8, .5, wing.high + 1.1);
     const u = e * (wide / 2 + .8);
-    far.box(u, -drop, 0, 1.4, drop + high, 1.1, stone, { taper: look & 4 ? .82 : 1, top: tint(stone, 1.1) });
-    if (!(look & 4)) far.box(u, high, 0, 1.7, .25, 1.4, tint(stone, 1.12), { bottom: true });
-    blockRect(f, out, u, 0, 1.4, 1.1, at.high + high);
-    const [v, long] = [e * (wide / 2 + 2.9), 2.8];
-    far.box(v, -drop - .3, 0, long, drop + 1.4, .5, tint(stone, .92), { top: tint(stone, 1.1) });
-    blockRect(f, out, v, 0, long, .5, at.high + 1.1);
+    const { far, near, drop, high: foot } = levelAt(f, out, .7, .55, u);
+    far.box(0, -drop, 0, 1.4, drop + high, 1.1, stone, { taper: slim ? .82 : 1, top: tint(stone, 1.1) });
+    if (!slim) far.box(0, high, 0, 1.7, .25, 1.4, tint(stone, 1.12), { bottom: true });
+    blockRect(f, out, u, 0, 1.4, 1.1, foot + high);
     yield;
-    near.box(u, 0, 0, 1.6, .3, 1.3, tint(stone, .75));
-    for (let y = .9; y < high - .4; y += .75) near.box(u, y, 0, 1.415, .02, 1.115, tint(stone, .65), { bottom: true });
-    near.box(u, high * .42, .56, .8, .6, .04, tint(DARK, 1.3), { bottom: true }); // a blank plate
+    near.box(0, 0, 0, 1.6, .3, 1.3, tint(stone, .75));
+    if (!slim) for (let y = .9; y < high - .4; y += .75) near.box(0, y, 0, 1.415, .02, 1.115, tint(stone, .65), { bottom: true });
+    near.box(0, high * .42, .56, .8, .6, .04, tint(DARK, 1.3), { bottom: true }); // a blank plate
   }
 }

@@ -1,6 +1,7 @@
 // The groups of open grounds are baked one after the other: hardly a thing of one stands in a thing or on a surface of another.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as campuses from '../public/grounds/campuses/format.js';
 import * as construction from '../public/grounds/construction/format.js';
 import { decodeDam, footprint } from '../public/grounds/dams/format.js';
 import { TILE, decodeTile, tileName } from '../public/grounds/format.js';
@@ -35,6 +36,7 @@ const GROUND = {
   shore: [decodeShore, s => s.stations && [...s.stations.flatMap(p => [p[0], p[1]]), ...s.stations.toReversed().flatMap(p => [p[2], p[3]])]],
   standing: [decodeThing, s => box(s, [s.wide || 2, s.deep || 2])],
   points: [points.decodeThing, s => box(s, [s.wide, s.deep])],
+  campuses: [campuses.unpack, s => (campuses.FLAT.has(s.kind) || s.kind === 'row' ? null : box(s, campuses.boxOf(s)))], // one walks on paving and under trees
 };
 
 const all = [];
