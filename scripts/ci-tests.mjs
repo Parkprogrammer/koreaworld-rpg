@@ -819,6 +819,8 @@ const owners = [
   // Falls and lighthouses: water, ice and beams share modules of the nature system, places are checked against the map.
   [/^public\/(?:waterfalls\/|nature\/(?:jeju-falls|ice-plan)\.js|waterworks\/sound\.js|data\/world-static\.json)/, ['waterfalls']],
   [/^public\/(?:lighthouses\/|nature\/(?:sea-lights|kit)\.js|visit\/places\.js)/, ['lighthouses', 'nature-sea-lights']],
+  // Ships, aircraft and engines to walk round: shapes on the nature kit, decks on the solids of boats, places checked against the map.
+  [/^public\/(?:exhibits\/|nature\/kit\.js|traffic-ext\/moving-solids\.js|museums\/(?:rules|text)\.js|skywalks\/walkers\.js)/, ['exhibits']],
   // Footbridges: the tests read the baked table and the land cover, and build on the kit and the walked strips of the nature system.
   [/^(?:public\/(?:museums|data\/museums)\/|data\/museums\/|scripts\/bake-museums\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/traffic-ext\/moving-solids\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['museums', 'museums-build']],
   [/^(?:public\/(?:caves|data\/caves)\/|data\/caves\/|scripts\/bake-caves\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/waterworks\/sound\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['caves', 'caves-build']],
