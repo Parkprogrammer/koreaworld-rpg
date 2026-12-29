@@ -25,7 +25,9 @@ const tile=(a,d,v,w,y)=>[[a,y,w],[d,y,w],[d,y,v],[a,y,v]];
 const quad=(P,c)=>b.pushQuad(0,...P,c);
 const rand=mulberry32(468784017);
 const plan=project([[-88,-2],[-63,-46],[-39,-47],[-11,-42],[-7,-43],
-  [59,-43],[60.81,-42.58],[63.15,-32.39],[77.58,-32.39],[79.31,-24.91],[79.29,36.8],[73.4,46],[45,58],[13,57],
+  [59,-43],[60.81,-42.58],[63.15,-32.39],[77.58,-32.39],[79.31,-24.91],[79.29,36.8],[73.4,46],[45,58],
+  // The drive clips the last parking stripe before the south corner.
+  [21.65,57.28],[16.05,58.86],[13,57],
   [-5,54],[-13,47],[-46,46],[-56,36],[-65,21]]);
 function solid(P,h,low){
   viewColl.push(coll.length);
@@ -65,13 +67,13 @@ function frame(X,Z,turn){
     const cols=max(1,min(14,round(w/1.56))),rows=max(1,min(24,round(h/.91)));
     paint(P,276,275+16*cols,84,83+10*rows);
   }
-  function ashlar(a,d,v,w,y,h,roof=stone){
+  function ashlar(a,d,v,w,y,h,roof=stone,{front=panel,right=panel,left=panel}={}){
     const A=[a,y,v],B=[d,y,v],C=[d,y,w],D=[a,y,w];
     const E=[a,h,v],F=[d,h,v],G=[d,h,w],H=[a,h,w];
-    panel([D,C,G,H].map(xyz),d-a,h-y);
-    panel([C,B,F,G].map(xyz),w-v,h-y);
+    front([D,C,G,H].map(xyz),d-a,h-y);
+    right([C,B,F,G].map(xyz),w-v,h-y);
     panel([B,A,E,F].map(xyz),d-a,h-y);
-    panel([A,D,H,E].map(xyz),w-v,h-y);
+    left([A,D,H,E].map(xyz),w-v,h-y);
     quad([H,G,F,E].map(xyz),roof);
     if(y>skirt)quad([A,B,C,D].map(xyz),warm);
     barrier(a,d,v,w,h,y>skirt?y:undefined);
@@ -405,7 +407,19 @@ paving(western,a,north,south);
 paving(a,d,north,v);
 paving(a,d,w+run,south);
 paving(d,eastern,north,south);
-grade(a,d,v,w,stage,warm);
+// A pale, fine-jointed apron separates the boards from the bank
+// of steps. Keep one level walking plane below the whole court.
+plane(rect(a,d,v,w),stage);
+for(let j=383;j<=457;j++)for(let i=441;i<=508;i++){
+  const joint=i%12===0||j%10===0;
+  const k=round(2*sin(j*.97+i*.76)+2*cos(i*.37))-(joint?11:0);
+  setPixel(i,j,[215+k,218+k,220+k],[6,7,10]);
+}
+for(let i=0;i<3;i++){
+  const u=a+(d-a)*i/3,p=a+(d-a)*(i+1)/3;
+  paint(tile(u,p,v,-4.41,stage),444,504,385,455);
+  paint(tile(u,p,-4.41,w,stage),444,504,385,445);
+}
 const corner=3.22;
 for(let u of [a,d-corner])paving(u,u+corner,w,w+run);
 for(let u of [a+corner-.167,d-corner-.129]){
@@ -429,12 +443,46 @@ function seats(u,p){
   plane(rect(u,p,w,w+run),stage-w*2.72/run,0,2.72/run);
 }
 seats(sideL,sideR);
-function edge(u,p,y,h,c){
-  gallery.ashlar(u,p,y,h,stage-.184,entry+.159,c);
+// Eoul Madang has narrow glazed tiles in horizontal bands. The
+// four shades illuminate the lettering wall, leaving the side
+// walls in shade. Both patterns fit between the facade textures.
+const stageLights=[15.31,17.76,23.06,25.51];
+const edgeL=a-.362,edgeR=d+.344;
+const bottom=stage-.184,crown=entry+.159;
+function ceramic(x,z){
+  const joint=x%3===0||z%4===0;
+  const band=z>=9&&z<13||z>=22&&z<26;
+  const level=(band?181:221)-(joint?14:0)+round(2*sin(x*1.79+z*.37));
+  return [level+1,level+1,level];
 }
-edge(a-.352,a+.041,v+.021,w-.061,stone);
-edge(d-.035,d+.363,v+.021,w-.044,stone);
-edge(a-.362,d+.344,v-.36,v+.021,pearl);
+for(let j=467;j<=510;j++)for(let i=310;i<=509;i++){
+  const u=edgeL+(edgeR-edgeL)*(i-313)/193;
+  const y=crown-(crown-bottom)*(j-469)/39;
+  let l=0;
+  const fall=.146-y;
+  if(fall>0)for(const x of stageLights){
+    const spread=.41+fall*.68;
+    l+=max(0,1-((x-u)/spread)**2)**2*min(1,fall/.23)*max(0,1-fall/2.87);
+  }
+  const rgb=ceramic(i,j-469);
+  const level=round(22*l*rgb[0]/222);
+  setPixel(i,j,rgb,[7+6*level,9+4*level,11+2*level]);
+}
+// Turn the side pattern a quarter turn in the narrow vertical slot.
+for(let j=84;j<=315;j++)for(let i=237;i<=267;i++)
+  setPixel(i,j,ceramic(j,round((i-240)*39/24)),[6,8,11]);
+const sideTile=([A,B,C,D])=>paint([D,A,B,C],240,264,94,297);
+function edge(u,p,y,h,c,faces){
+  gallery.ashlar(u,p,y,h,bottom,crown,c,faces);
+}
+edge(a-.352,a+.041,v+.021,w-.061,stone,{right:sideTile});
+edge(d-.035,d+.363,v+.021,w-.044,stone,{left:sideTile});
+edge(edgeL,edgeR,v-.36,v+.021,pearl,{front:P=>paint(P,313,506,469,508)});
+for(const u of stageLights){
+  box(u-.058,u+.058,.136,.215,v+.007,v+.226,iron);
+  box(u-.192,u+.192,.102,.244,v+.187,v+.429,steel);
+  lit(tile(u-.159,u+.159,v+.21,v+.401,.098).reverse(),'warm');
+}
 edge(a-.347,a+corner+.104,w-.061,w+.293,white);
 edge(d-corner-.111,d+.366,w-.044,w+.326,white);
 
@@ -506,8 +554,10 @@ for(let j=0;j<12;j++){
   const [A,B,C,D]=tile(u,u+1.747,v+.174,-4.41,stage+.017);
   paint([B,C,D,A],337,504,328,375);
 }
-for(let u of [10.796,17.863,23.277,30.344])
-  quad(tile(u-.049,u+.049,-6.78,-4.53,stage+.033),0xf1cf7b);
+for(const [u,len] of [[10.796,2.25],[14.22,3.62],[17.863,2.86],[23.277,2.86],[26.92,3.62],[30.344,2.25]]){
+  quad(tile(u-.049,u+.049,-4.53-len,-4.53,stage+.033),0xf1cf7b);
+  if(len>2.5)quad(tile(u-.049,u+.049,-5.956-len,-5.21-len,stage+.033),0xe5bc5f);
+}
 for(let z of [-4.341,-4.172])
   quad(tile(a+.26,d-.26,z,z+.077,stage+.016),0x6f503e);
 for(let k of [a+.12,d-.12]){

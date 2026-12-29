@@ -59,6 +59,12 @@ await checkCivic({
   id:'hanam-arts-center',x:20220,z:2450,ry:-.659,h:32.24,dem:27,
   hidden:[4,12,12],excludeYards:true,fallback:31.5,
   clearance:3.2,meshClearance:3.2,
+  // End the last painted stripe at the angled drive. Preserve its
+  // neighbours and the last complete bay by the north promenade.
+  parkingCells:{
+    clip:[[20197,2509]],
+    keep:[[20203,2517],[20209,2519],[20211,2519],[20267,2429]],
+  },
   check({wall,walk,roof,sight,floor,nightAt}){
     // Check the seat top below the porch, both rows of the east
     // promenade and the smaller seats along the auditorium walk.
@@ -178,6 +184,16 @@ await checkCivic({
       walk(path([20.21+k*3.75,-24.881],[20.21+k*5.13,-21.71]));
     }
     roof?.(20.21,-22.61,9.937,.011);
+    // The wash under each hood falls on the white tile band.
+    // Check from inside the lower court so the parapet cannot
+    // hide a missing lamp or a misplaced texture sample.
+    for(const u of [15.31,17.76,23.06,25.51]){
+      roof?.(u,-12.91,.244,.006,.38);
+      if(nightAt){
+        const [r,g,b]=nightAt(u,-12.37,-.684,u,-13.149,.006);
+        assert.ok(r>68&&r>g&&g>b,'warm wash over the outdoor stage');
+      }
+    }
     // The two gallery roofs carry the inner row of colonnade posts.
     // Cross the shaft above each roof, below the walk's upper beam.
     for(const [v,h] of [[-17.476,10.053],[-10.064,5.363]]){
