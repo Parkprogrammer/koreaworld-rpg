@@ -179,7 +179,7 @@ export async function connect(ctx) {
         const [mod,rows] = await Promise.all([
           import('./access/sheet.js'),
           import('./access/packs.js').then(m=>m.journeyRows(route,signal)),
-            import('./access/ranking.js')
+          import('./relay/directory.js')
         ]);
         if (signal.aborted || !d.open) return;
         const ui = {t,en,button,body,action,el,d,note};
