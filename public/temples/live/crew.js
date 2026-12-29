@@ -5,7 +5,7 @@ import { AWAIT, SET } from './clock.js';
 import { createWalker, routeOf } from './walker.js';
 
 const GAP = 1.35; // metres between two in the file
-const [FILE, FILE_LOW] = [8, 5];
+const [FILE, FILE_LOW] = [7, 5];
 export const SWEEP = 3; // of the stretches of the yard
 const TUBS = [-.65, .65, -1.9, 1.9]; // metres along the row, pieces/season.js
 const KITCHEN = TUBS.length;

@@ -46,7 +46,7 @@ function arm(T, b, e, i, cloth, robe, sides) {
 
 /** dress: 'robe' | 'work'. tool: '' | 'moktak' | 'broom' | 'shovel'. low: fewer sides for a weak phone */
 export function monk(T, b, i, { dress, tool = '', winter = false, sect = 'jogye', low = false }) {
-  const sides = low ? 9 : 13;
+  const sides = low ? 8 : 11;
   const robe = dress === 'robe';
   const cloth = robe ? ROBE : WORK[i % WORK.length];
   const neck = [[0, 1.33, -.004, .15, .092, cloth], [0, 1.375, -.01, .1, .075, cloth], [0, 1.415, -.012, .058, .062, cloth], [0, 1.42, -.012, .045, .048, 0xc9cac7]];
