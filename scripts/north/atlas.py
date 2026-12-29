@@ -146,6 +146,7 @@ def main():
                  ['신의주 위화도 온실농장', 'Wihwa Greenhouses, Sinuiju', 40.130100417, 124.419984233, 'l'],
                  ['삼지연 청봉거리', 'Chongbong Street, Samjiyon', 41.799578708, 128.320460514, 'l'],
                  ['은파군 대청리 살림집', 'Taechong-ri Houses, Unpha County', 38.435678695, 125.793341759, 'l'],
+                 ['광량만염전', 'Kwangnyang Bay Salt Pans', 38.814936233, 125.214779029, 'l'],
                  ['희천려관', 'Huichon Hotel', 40.192203596, 126.243351735, 'l'],
                  ['온성 남양농장', 'Namyang Farm, Onsong', 42.946002163, 129.853610123, 'l'],
                  ['송학리 농촌마을', 'Songhak-ri Farm Village', 42.388503286, 129.509922254, 'l'],

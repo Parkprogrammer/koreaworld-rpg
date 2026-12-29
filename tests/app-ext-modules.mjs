@@ -231,6 +231,30 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-taechong-paint.js', './north-taechong-house.js', './north-taechong-yard.js', './north-taechong-lights.js']);
   } else if (f === 'public/app-ext/north-taechong-lights.js') {
     assert.deepEqual(imps, ['./north-taechong-paint.js']);
+  } else if (f === 'public/app-ext/north-hwado.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-hwado-paint.js', './north-hwado-beds.js', './north-hwado-shore.js', './north-hwado-stores.js', './north-hwado-mirror.js', './north-hwado-raker.js', './north-hwado-cycle.js', './north-hwado-flumes.js']);
+  } else if (f === 'public/app-ext/north-hwado-flumes.js') {
+    assert.deepEqual(imps, ['./north-hwado-paint.js']);
+  } else if (f === 'public/app-ext/north-hwado-stores.js') {
+    assert.deepEqual(imps, ['./north-hwado-paint.js', './north-hwado-load.js', './north-hwado-barrow.js']);
+  } else if (f === 'public/app-ext/north-hwado-beds.js') {
+    assert.deepEqual(imps, ['./north-hwado-paint.js']);
+  } else if (f === 'public/app-ext/north-hwado-paint.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-hwado-raker.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-pedestrian.js', './north-hwado-person.js']);
+  } else if (f === 'public/app-ext/north-hwado-person.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-arm-poses.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-hwado-cycle.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-hwado-paint.js']);
+  } else if (f === 'public/app-ext/north-hwado-mirror.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-hwado-load.js') {
+    assert.deepEqual(imps, ['./north-hwado-paint.js']);
+  } else if (f === 'public/app-ext/north-hwado-barrow.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-hwado-paint.js']);
+  } else if (f === 'public/app-ext/north-hwado-shore.js') {
+    assert.deepEqual(imps, ['./north-hwado-paint.js']);
   } else if (f === 'public/app-ext/north-huichon-form.js') {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-huichon.js') {

@@ -31,6 +31,7 @@ import { jangsusan } from '../../public/app-ext/north-world.js';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
 import { taechong } from '../../public/app-ext/north-world.js';
+import { hwado } from '../../public/app-ext/north-world.js';
 import { hotel as huichon } from '../../public/app-ext/north-huichon-form.js';
 import { namyang } from '../../public/app-ext/north-world.js';
 import { service, streetcars } from '../../public/app-ext/north-transit.js';
@@ -5010,6 +5011,37 @@ assert.ok(!fleet.children.some(m=>m.visible));
   }
   displayHour=save;
 }
+// Turn back while Hwado is still loading. Returning at a different
+// hour must give the pan its own floor and just one working crew.
+{
+  const {x,z,angle,y}=hwado,a=angle*Math.PI/180;
+  const at=(u,v)=>[x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a)];
+  const name='KP Hwado salt pans',worker='KP Hwado raker';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&local.deck(...at(0,0))==null);
+  const saved=displayHour;
+  for(const hour of [8,16]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    const field=scene.getObjectByName(name),raker=scene.getObjectByName(worker);
+    assert.ok(field&&raker?.visible);
+    assert.ok(Math.abs(local.deck(...at(0,0))-y-.133)<.001);
+    assert.ok(Math.abs(local.deck(...at(6,-11))-y-.037)<.001);
+    displayHour=20;
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    assert.equal(raker.visible,false);
+    await local.prime(0,0,collider);
+    assert.ok(!field.parent&&!raker.parent);
+    assert.equal(scene.getObjectByName(name),undefined);
+    assert.ok(local.deck(...at(0,0))==null);
+  }
+  displayHour=saved;
+}
+
 // Cancel a visit to Huichon and make sure the tread index has
 // released the landing when returning to the south.
 {
