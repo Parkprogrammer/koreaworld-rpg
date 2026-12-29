@@ -18,6 +18,7 @@ import { musanMarket } from '../../public/app-ext/north-world.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
+import { kilju } from '../../public/app-ext/north-world.js';
 import { tanchonStation } from '../../public/app-ext/north-world.js';
 import { verifyShelters } from './verify-stops.mjs';
 import { paintedCrossings } from '../../public/npc/crosswalk.js';
@@ -1489,6 +1490,7 @@ seasonalSites.push({...samjigang,key:'samjigang'});
 seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'chongbongWalk'},
   {...huichon,key:'huichon'},
   {...ryonphoGardens,key:'ryonphoGardens'},{...taebong,key:'taebong'},
+  {...kilju,key:'kilju'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...sindo,key:'sindo'});
@@ -4383,6 +4385,35 @@ for(const p of heritage) {
   assert.equal(disposed,8);
   assert(!named('river spray')&&!named('garden spray'));
 }
+// Kilju. Switch away during the request and on either side of sunset.
+// Exercise both the local scenery and the live vehicle frame hook.
+{
+  const {x,z}=kilju,pos={x,z};
+  const name='KP Kilju bridge',moving='KP Kilju cyclists';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [10,14]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(300,pos);
+    const bridge=scene.getObjectByName(name),bike=scene.getObjectByName(moving);
+    assert.ok(bridge&&bike?.visible&&bridge.geometry.drawRange.start===0);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(!bike.visible&&bridge.geometry.drawRange.start>0);
+    await local.prime(0,0,collider);
+    assert.ok(!bridge.parent&&!bike.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  }
+  displayHour=saved;
+}
+
 // Tanchon station. Unload while the apron module is in flight, then
 // come back twice. The hall, plank crossing and stairs share one datum.
 {

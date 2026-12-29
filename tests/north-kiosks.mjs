@@ -23,6 +23,8 @@ import { site as sinhung } from '../public/app-ext/north-sinhung-form.js';
 import { createScenery as restaurant } from '../public/app-ext/north-sinhung-street.js';
 import { jangsusan } from '../public/app-ext/north-world.js';
 import { createScenery as hotelCourt } from '../public/app-ext/north-jangsusan-yard.js';
+import { kilju } from '../public/app-ext/north-world.js';
+import { createScenery as streamBridge } from '../public/app-ext/north-kilju.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -175,6 +177,7 @@ try{
   points.push([sinhung.x,sinhung.z],[sinhung.x+60,sinhung.z+55]);
   points.push([jangsusan.x,jangsusan.z]);
   points.push([sindo.x,sindo.z],[sindo.x-28,sindo.z-71]);
+  points.push([kilju.x,kilju.z],[kilju.x-64,kilju.z+66]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -3567,6 +3570,100 @@ try{
     assert.equal(getReleased(),3);
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
+  }
+  // The existing road, both pavements and the underpass occupy four
+  // worker chunks at Kilju. Select the lower crossing by foot height.
+  {
+    const {x,z,y,angle}=kilju,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const n=world.north,place=n.places.find(p=>p.name==='길주읍 북쪽 개울다리 (위치 추정)');
+    assert.equal(place?.en,'Stream Bridge North of Kilju (approximate location)');
+    const [px,pz,yaw]=n.view(place.name,place.x,place.z);
+    const [a,b]=at(-20,-32);
+    assert.ok(Math.hypot(a-px,b-pz)<.01&&Math.cos(Math.atan2(x-px,pz-z)+yaw)>.999);
+    const previous=globalThis.__game,media=globalThis.matchMedia,pref={matches:false},weather={mode:'clear'};
+    globalThis.__game={clockH:()=>11,weather};
+    globalThis.matchMedia=()=>pref;
+    try{
+      const bank=streamBridge({T,scene,collider,sites:[kilju],terrain:n.terrain});
+      await bank.ready;
+      const stone=scene.getObjectByName('KP Kilju bridge'),bike=scene.getObjectByName('KP Kilju cyclists');
+      assert.ok(stone&&bike&&!bike.visible);
+      const fixed=collider.extra.length;
+      const solid=measure(stone,true,false,true),moving=measure(bike,false);
+      const tris=solid.tris+moving.tris,bytes=solid.bytes+moving.bytes;
+      assert.ok(tris<=35000&&bytes<=2000000);
+      const tick=(t,h=11,k='summer',pos=kilju)=>{
+        bank.watch(()=>({k}),h,pos);bank.frame(t,pos,h);
+      };
+      tick(0);
+      assert.ok(bike.visible&&fixed>base&&collider.extra.length===fixed+2);
+      const g=stone.geometry,full=g.index.count,green=g.attributes.color.array.slice();
+      assert.equal(g.drawRange.count,full);
+      const hit=(u,v,h)=>{
+        const [x,z]=at(u,v);
+        return !!collider.push({x,z},.399,h+.59);
+      };
+      for(const d of [-1,1]){
+        assert.ok(hit(0,d*7.678,y)&&hit(d*6.86,0,y-5.5));
+        assert.ok(!hit(0,d*7.678,y-5.5)&&!hit(d*6.86,0,y));
+      }
+      const walk=(u,v,a,b,low=false)=>{
+        let last;
+        const steps=Math.ceil(Math.hypot(a-u,b-v)/.147);
+        for(let j=0;j<=steps;j++){
+          const x=u+(a-u)*j/steps,z=v+(b-v)*j/steps,p=at(x,z);
+          const h=low?surfaceAt(...p,heightAt(...p)+.33,1.6):surfaceAt(...p);
+          assert.ok(Number.isFinite(h)&&!hit(x,z,h)&&coverAt(...p)!==3);
+          if(j)assert.ok(Math.abs(h-last)<.19);
+          if(low&&Math.abs(z)<7.7)assert.ok(surfaceAt(...p)-h>4.46);
+          last=h;
+        }
+      };
+      walk(-20,-32,-24.09,-12);walk(-23.4,-6.96,23.1,-6.96);
+      walk(-59,6.834,36,6.834);walk(-53,0,54,0);
+      walk(-3.214,-21.76,-3.214,26,true);walk(2.351,-21,2.351,16,true);
+      walk(-39.94,15,-39.94,27.9);walk(-39.94,27.9,-26.1,28.25);
+      const joints=Object.fromEntries(bike.skeleton.bones.map(b=>[b.name,b]));
+      const p=new T.Vector3(),q=new T.Vector3();
+      const pedal=joints['1/pedals'];
+      for(let i=1;i<=36;i++){
+        bank.frame(i*51,kilju,11);
+        for(const d of [-1,1]){
+          const foot=joints['1/shoe'+d];
+          p.set(.163*d,0,.149*d).applyQuaternion(pedal.quaternion).add(pedal.position);
+          q.set(.094,-.013,0).add(foot.position);
+          assert.ok(p.distanceTo(q)<.001);
+        }
+      }
+      pref.matches=true;
+      tick(2100,11,'autumn');
+      const spin=pedal.rotation.z;
+      assert.notDeepEqual(g.attributes.color.array,green);
+      const wet=stone.material.map.image.data.slice();
+      tick(2600,11,'bare');
+      assert.notDeepEqual(wet,stone.material.map.image.data);
+      assert.equal(spin,pedal.rotation.z);
+      assert.ok(g.drawRange.count<full);
+      weather.mode='rain';tick(2900);
+      assert.ok(!bike.visible&&collider.extra.length===fixed);
+      weather.mode='clear';tick(3100,20);
+      assert.ok(!bike.visible&&g.drawRange.start>0);
+      tick(3300,11,'summer',{x:0,z:0});
+      assert.ok(!bike.visible&&g.drawRange.count<full*.48);
+      tick(3500);
+      assert.deepEqual(wet,stone.material.map.image.data);
+      assert.ok(bike.visible&&g.drawRange.count===full);
+      assert.deepEqual(g.attributes.color.array,green);
+      bank.dispose();bank.dispose();
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+      assert.equal(solid.getReleased(),3);assert.equal(moving.getReleased(),2);
+      console.log('[PASS] Kilju, upper and lower crossings, pedals and cleanup',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(previous===undefined)delete globalThis.__game;else globalThis.__game=previous;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.

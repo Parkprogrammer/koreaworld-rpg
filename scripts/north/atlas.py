@@ -126,6 +126,7 @@ def main():
                  ['함흥 신흥관', 'Sinhung Restaurant, Hamhung', 39.914012252, 127.526615675, 'l'],
                  ['평성 장수산려관', 'Jangsusan Hotel, Pyongsong', 39.247412014, 125.85928212, 'l'],
                  ['김책역 북쪽 빨래터', 'Riverside Washing Stones, Kimchaek', 40.669624404, 129.195922955, 'l'],
+                 ['길주읍 북쪽 개울다리 (위치 추정)', 'Stream Bridge North of Kilju (approximate location)', 40.9824613, 129.323728046, 'l'],
                  ['김책시장 북쪽 기와골목', 'Tiled Lane, Kimchaek', 40.674811821, 129.180690249, 'l'],
                  ['청진청년공원 호수', 'Chongjin Youth Park Lake', 41.781728235, 129.803685313, 'l'],
                  ['청진해수욕장', 'Chongjin Beach', 41.779218773, 129.809121327, 'l'],
