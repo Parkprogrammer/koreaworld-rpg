@@ -137,6 +137,8 @@ export const namyang={x:253778.45,z:-596851.39,y:97.3,angle:0};
 export const songhak={x:223430.22,z:-534972.56,angle:29.69,lat:42.388,y:301};
 export const jungphyongGreen={x:232700,z:-443489};
 export const kosan={x:42184.368,z:-144346.483,angle:9.925};
+// The tank and fish pens are an estimated scene west of Samjigang-ri.
+export const samjigang={x:-114092,z:-94331.49,y:11,angle:5.71,lat:38.417};
 // Western farm entrance on lane 178262155 outside Sariwon.
 export const migok={x:-109438.463,z:-102149.76,angle:-179.781904,clear:[[111,0,308,12]]};
 
@@ -1199,6 +1201,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     jungphyongVillage: [41.564182311, 129.615972765, 215.12, 0.123],
     jungphyong: [41.553774708, 129.633210193, 163.232, 0.016],
     ryonpho: [39.793062768, 127.524497378, 346.864, 0.016],
+    samjigang: [38.416858408, 125.684989613, 42.14608316, 0.122],
     migok: [38.487188303,125.737943464,270.218,-0.052],
     kosan: [38.867371766,127.456157078,63.158,-0.092],
     gyenam: [38.166645141,125.625618024,143.23,-.048],
@@ -1259,6 +1262,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '중평 농장마을' ? 'jungphyongVillage'
       : name === '중평남새온실농장' ? 'jungphyong'
       : name === '련포온실농장' ? 'ryonpho'
+      : name === '재령 삼지강농장 논판양어 (위치 추정)' ? 'samjigang'
       : name === '미곡농장' ? 'migok'
       : name === '고산과수종합농장' ? 'kosan'
       : name === '침촌리 철길건널목' ? 'chimchon' : p?.key;
@@ -1497,6 +1501,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const wihwa=streetDisplays([wihwaFarm],'north-wihwa.js',670);
   const birches=streetDisplays([chongbongWalk],'north-chongbong.js',297);
   const pergola=streetDisplays([jungphyongGreen],'north-jungphyong-green.js',245);
+  const paddyFish=streetDisplays([samjigang],'north-samjigang.js',248);
   const harvest=streetDisplays([migok],'north-migok.js',382);
   const orchard=streetDisplays([kosan],'north-kosan.js',232);
   const applePicker=streetDisplays([kosan],'north-apple-picker.js',99);
@@ -1802,6 +1807,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(streetLights)work.push(streetLights);
     const green=pergola.refresh(x,z,collider);
     if(green)work.push(green);
+    const pond=paddyFish.refresh(x,z,collider);
+    if(pond)work.push(pond);
     const rice=harvest.refresh(x,z,collider);
     if(rice)work.push(rice);
     const apples=orchard.refresh(x,z,collider);
@@ -1986,6 +1993,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       wihwa.release();
       birches.release();
       pergola.release();
+      paddyFish.release();
       harvest.release();
       orchard.release();
       applePicker.release();
@@ -2118,6 +2126,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       arcade.current?.watch(treeSeason,light,pos);
       wihwa.current?.watch(treeSeason,light,pos);
       birches.current?.watch(treeSeason,light);
+      paddyFish.current?.watch(treeSeason,light,pos);
       harvest.current?.watch();
       orchard.current?.watch(treeSeason);
       applePicker.current?.watch(orchard.current?.ripe?light:0,pos);
