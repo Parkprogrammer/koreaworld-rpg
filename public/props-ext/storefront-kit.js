@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'steamer') steamerWindow(W, x0, x1, sill, near, open, can);
         if (win === 'surf') surfWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'bags') bagWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'tank') seafoodWindow(W, x0, x1, near, open, can);
@@ -502,4 +503,22 @@ function surfWindow(W, l, r, sill, trim, near, open, seed) {
     }
     if (near) W.box(x - .008, x + .008, y, y + h, .08, .084, trim, S.wood, 'btlr');
   }
+}
+
+// A Gijang market cooking counter. Both pot handles fit within the
+// window. Leave the plain sill if the ledge would obstruct the street.
+function steamerWindow(W, l, r, sill, near, open, can) {
+  const m = (l + r) / 2;
+  if (!open || r - l < .9 || ![l, m, r].every(x => can(x, .59))) return;
+  const steel = rgb('#b5b9b7'), band = rgb('#6a7479'), handle = rgb('#323033');
+  const y = sill + .08, n = near ? 12 : 6;
+  W.box(l, r, sill + .02, y, .03, .57, steel, S.steel, 'b');
+  W.box(m - .29, m + .29, y, y + .12, .07, .56, band, S.steel, 'b');
+  W.cyl(m, .315, y + .12, y + .55, .218, .235, n, steel, S.steel, false);
+  W.cyl(m, .315, y + .55, y + .65, .247, .06, n, band, S.steel);
+  if (!near) return;
+  W.cyl(m, .315, y + .65, y + .7, .041, .046, 8, handle);
+  W.cyl(m, .315, y + .32, y + .35, .235, .235, n, band, S.steel, false);
+  for (const dx of [-.28, .28]) W.box(m + dx - .065, m + dx + .065, y + .43, y + .47, .25, .38, handle, S.paint);
+  W.box(m - .04, m + .04, y + .035, y + .085, .56, .578, handle, S.paint);
 }

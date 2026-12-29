@@ -49,9 +49,9 @@ for (const k of Object.keys(KINDS)) for (const width of [2.7, 3.6, 4.5, 6.2]) fo
   assert.ok(draw({ k }, width, bay, 0).triangles <= 120, `${k}: far version`);
 }
 assert.ok(most < 900, `a front of ${most} triangles`); assert.ok(LIMIT < 20000);
-// Bosu, Jagalchi, Gwangbok-ro and Songjeong. Window displays leave both door
+// Street-specific windows. Window displays leave both door
 // positions free and disappear with the closed or distant display.
-for (const win of ['books', 'tank', 'bags', 'surf']) for (const width of [2.7, 3.6, 4.5, 6.2]) for (const bay of [0, 1]) {
+for (const win of ['books', 'tank', 'bags', 'surf', 'steamer']) for (const width of [2.7, 3.6, 4.5, 6.2]) for (const bay of [0, 1]) {
   const o = { k: 'shop', win, out: [], hood: null };
   const plain = { ...o, win: 'big' }, [l, r] = doorOf(width, bay);
   const count = (opts, lv, open, can = () => true) => {
@@ -67,7 +67,7 @@ for (const win of ['books', 'tank', 'bags', 'surf']) for (const width of [2.7, 3
   };
   assert.equal(count(o, 0, true), count(plain, 0, true));
   assert.equal(count(o, 2, false), count(plain, 2, false));
-  if (win === 'tank') assert.equal(count(o, 2, true, () => false), count(plain, 2, true));
+  if (win === 'tank' || win === 'steamer') assert.equal(count(o, 2, true, () => false), count(plain, 2, true));
   const middle = count(o, 1, true), close = count(o, 2, true);
   assert.ok(middle > count(plain, 1, true) && close > middle && close < 900);
 }
