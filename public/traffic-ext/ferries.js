@@ -174,7 +174,21 @@ const SAY = {
 export function createFerries({ THREE, scene, assetUrl }) {
   const api = { routes: [], stats: { routes: 0, ferries: 0, cars: 0, queued: [], aboard: [] }, update() {}, dispose() {}, state: () => null };
   let disposed = false, R = [];
-  import('./ferries-data.js').then(({ FERRIES: d }) => {
+  // Close-up geometry can only be requested after the routes are installed.
+  // The two downloads therefore never need simultaneous retry timers.
+  let retryTimer;
+  function load(request, install, retry) {
+    request.then(install, error => {
+      if (disposed) return;
+      console.warn('[ferries]', error);
+      if (retry) retryTimer = setTimeout(() => {
+        retryTimer = undefined;
+        if (!disposed) retry();
+      }, 5000);
+    }).catch(error => console.warn('[ferries]', error));
+  }
+  load(import('./ferries-data.js'), installRoutes, () => load(import('./ferries-data.js?retry=1'), installRoutes));
+  function installRoutes({ FERRIES: d }) {
     if (disposed || !d?.routes) return;
     R = d.routes.map((r, i) => {
       const T = routeTable(r.path); let h = 0; for (const c of r.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -185,12 +199,15 @@ export function createFerries({ THREE, scene, assetUrl }) {
       return { ...r, T, off: h % 997, i, ax: exitOf(r.a.q), bx: exitOf(r.b.q), slip: { a: [join('a', 22.9), join('a', 30)], b: [join('b', 22.9), join('b', 30)] }, tip: { a: TIP, b: TIP }, load: { a: [], b: [] }, over: { a: [], b: [] }, wait: 0, run: false };
     });
     api.routes = R; api.stats.routes = R.length;
-  }).catch(e => console.warn('[ferries]', e));
+  }
 
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05 });
   // the ferries: normal model when one is within FERRY_NEAR m, else the same boat without rails and fittings; built when first drawn.
   // Within FERRY_FINE m at medium quality and above: the detailed boat (./boat-details.js, fetched when first needed)
-  let details = null, asked = false;
+  let details = null, asked = false, retryDetails = false;
+  function installDetails(module) {
+    if (!disposed) details = module;
+  }
   const FERRY_NEAR = 500, FERRY_FINE = 220, fMat = boatMaterial(THREE), fGeo = [null, null, null], FM = new THREE.InstancedMesh(new THREE.BufferGeometry(), fMat, 4);
   FM.name = 'regional-car-ferries'; FM.count = 0; FM.frustumCulled = false; FM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(FM);
   const RM = new THREE.InstancedMesh(new THREE.BufferGeometry(), fMat, 8), WM = new THREE.InstancedMesh(boatGeo(THREE, wire()), fMat, 16), rGeo = [null, null];
@@ -489,7 +506,15 @@ export function createFerries({ THREE, scene, assetUrl }) {
     if (st0) st0.deckCar = deckCar;
     if (nf) {
       const hi = dNear < FERRY_FINE && fineOn(scene), l = hi && details ? 2 : dNear < FERRY_NEAR ? 0 : 1, lr = l === 1 ? 1 : 0;
-      if (hi && !asked) { asked = true; import('./boat-details.js').then(m => { if (!disposed) details = m; }).catch(e => console.warn('[ferries]', e)); }
+      if (hi && !asked) {
+        asked = true;
+        if (retryDetails) load(import('./boat-details.js?retry=1'), installDetails);
+        else load(import('./boat-details.js'), installDetails, () => {
+          // Recheck distance and quality on the next update before downloading.
+          retryDetails = true;
+          asked = false;
+        });
+      }
       FM.geometry = fGeo[l] ||= boatGeo(THREE, l === 2 ? details.carFerry(false) : carFerry(l, false)); fMat.userData.lit.value = litAt(tod) * (ok ? 0.9 : 0.4);
       RM.geometry = rGeo[lr] ||= boatGeo(THREE, carFerryRamp(lr)); }
     FM.count = nf; RM.count = nr; WM.count = nw; FM.visible = nf > 0; RM.visible = nr > 0; WM.visible = nw > 0; for (const m of [FM, RM, WM]) m.instanceMatrix.needsUpdate = true;
@@ -506,6 +531,7 @@ export function createFerries({ THREE, scene, assetUrl }) {
   api.dispose = () => {
     if (disposed) return;
     disposed = true;
+    if (retryTimer !== undefined) clearTimeout(retryTimer);
     if (host?.ferries === api) {
       if (host.st?.deckCar) host.st.deckCar = false;
       delete host.ferries;
