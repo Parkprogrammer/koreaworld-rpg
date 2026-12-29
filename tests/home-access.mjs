@@ -20,6 +20,10 @@ function sharedDinner(built) {
   const second = homeArrival(room);
   assert.ok(Math.hypot(second.x - first.x, second.z - first.z) > .6, 'arrivals keep a step apart');
   const chairs = built.spots.filter(sp => /^chair/.test(sp.id));
+  for (const {seat} of chairs) {
+    assert.ok(Math.abs(seat.bodyZ + .07 * Math.cos(seat.yaw) - seat.z) < 1e-6);
+    assert.ok(Math.abs(seat.bodyZ - built.table.z) >= .53, 'leave room for facing diners');
+  }
   const relative = room.fam[0];
   relative.x = x; relative.z = z + .5;
   assert.ok(familyAhead(room, 0, 1), 'yield in a shared passage');
@@ -59,6 +63,7 @@ function sharedDinner(built) {
   table.arrange(chairs[0]);
   const pose = table.pose, spoon = room.fam[0].q.spoon;
   assert.equal(pose.do, 'spoon');
+  assert.ok(pose.arg.home && spoon.home);
   assert.equal(pose.tableYaw, chairs[0].seat.yaw);
   assert.equal(pose.sit, chairs[0].seat.h);
   assert.ok(pose.arg.index !== spoon.index);

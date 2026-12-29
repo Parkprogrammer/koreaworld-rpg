@@ -74,7 +74,7 @@ export function setTable(THREE, room) {
   }
   function pickUp(seat, guest, x, z) {
     if (!grip) [grip,axis,X,Y,P] = Array.from({ length:5 }, () => new THREE.Vector3());
-    const s = { index:i, guest, side:-1, weight:0, lift:0, place:placeSpoon,
+    const s = { index:i, guest, home:true, side:-1, weight:0, lift:0, place:placeSpoon,
       x:mesh.position.x + x, y:mesh.position.y + .065, z:mesh.position.z + z };
     hands.push(s);
     if (guest) guest.spoon = s;

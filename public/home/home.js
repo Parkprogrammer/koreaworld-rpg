@@ -569,7 +569,9 @@ export function homeGeometry(THREE, ITEMS, mat) {
       for (const dx of [-0.183, 0.183]) B('dining', cx + dx, 0.425, back, 0.027, 0.431, 0.032, col, 0.002);
       B('dining', cx, 0.711, back, 0.425, 0.155, 0.033, col, 0.012);
       B('dining', cx, 0.434, cz, 0.399, 0.026, 0.355, '#8b877b', 0.009);
-      return { x: cx, z: cz, yaw, h: 0.46 };
+      // The hip in the sitting clip is about 7 cm in front of the body
+      // origin. Centre it on the cushion without moving the walk target.
+      return { x: cx, z: cz, bodyZ: cz - .07 * cos(yaw), yaw, h: 0.46 };
     }
     function diningTable(x, z, w, d) {
       const small = w < 1;
@@ -1525,7 +1527,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   }
   function poseFamily(f) {
     const c = cur, q = f.q, fy = c.O.y + floorY(f.x, f.z);
-    if (f.mode === 'sit') { const se = f.seat.seat; q.x = c.O.x + se.x; q.z = c.O.z + se.z; q.y = fy; q.seatHeight = se.h; q.yaw = se.yaw; q.deep = /^sofa/.test(f.seat.id) ? .24 : 0; } // from the seat to where a back reaches the cushion
+    if (f.mode === 'sit') { const se = f.seat.seat; q.x = c.O.x + se.x; q.z = c.O.z + (se.bodyZ ?? se.z); q.y = fy; q.seatHeight = se.h; q.yaw = se.yaw; q.deep = /^sofa/.test(f.seat.id) ? .24 : 0; } // from the seat to where a back reaches the cushion
     else { q.x = c.O.x + f.x; q.z = c.O.z + f.z; q.y = fy; q.yaw = f.yaw; }
     // These are dining chairs. A waiting pose with a crossed knee goes
     // straight through the table. Clear the hint on the way to the sofa.
@@ -1609,8 +1611,12 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       const behind = /^(tv|console|pc|game|cook|dishes|wash|air|art|watch|run)$/.test(k);
       st.camYaw = at.yaw + (behind ? PI - 0.55 : 0.75); st.camPitch = pose === 'lie' ? 0.85 : behind ? 0.3 : 0.22;
       if (c.act.fx === 'eat') {
-        st.camYaw = at.yaw + PI - (abs(at.x - c.built.table.x) > .2 ? .62 : .78);
-        st.camPitch = .38;
+        // Look across both faces from the open side of the table. The
+        // second pair of seats at a wide table can block the opposite view.
+        const side = Math.sign(at.x - c.built.table.x) || 1, facing = cos(at.yaw);
+        const wall = hitWall(at.x + side * 1.65, c.built.table.z - facing * 1.05, .16);
+        st.camYaw = at.yaw + PI - facing * side * (wall ? .74 : 1.06);
+        st.camPitch = .35;
       }
       if (G.cj?.fp && pose !== 'lie') { st.camYaw = at.yaw + PI; st.camPitch = 0.12; } // 1인칭: 몸이 향한 쪽을 본다
     };
@@ -1803,7 +1809,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   Object.defineProperties(control, { doing: { get: () => cur?.act?.fx === 'eat' && mealMesh?.pose || cur?.act || null }, indoors: { get: () => !!cur } });
   function place() { // 활동 자세 자리
     const c = cur, a = c.act, at = a.at;
-    st.pos.set(c.O.x + at.x, c.O.y + floorY(at.x, at.z), c.O.z + at.z); c.px = st.pos.x; c.pz = st.pos.z; st.yaw = at.yaw; st.vy = 0; st.onGround = true;
+    st.pos.set(c.O.x + at.x, c.O.y + floorY(at.x, at.z), c.O.z + (at.bodyZ ?? at.z)); c.px = st.pos.x; c.pz = st.pos.z; st.yaw = at.yaw; st.vy = 0; st.onGround = true;
   }
   function endAct(done) {
     const c = cur, a = c.act; if (!a) return; c.act = null; bar.classList.remove('on'); upB.classList.remove('on'); bar.firstChild.style.transform = 'scaleX(0)';
@@ -1828,7 +1834,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     const a = c.act;
     if (person && a) {
       const at = a.at, fy = c.O.y + floorY(at.x, at.z);
-      if (a.pose === 'sit') { person.position.set(c.O.x + at.x, fy, c.O.z + at.z); person.rotation.set(0, at.yaw, 0); G.avatar?.sit?.(at.h ?? .45); }
+      if (a.pose === 'sit') { person.position.set(c.O.x + at.x, fy, c.O.z + (at.bodyZ ?? at.z)); person.rotation.set(0, at.yaw, 0); G.avatar?.sit?.(at.h ?? .45); }
       else if (a.pose === 'lie') { person.position.set(c.O.x + at.x, fy + (at.h ?? 0.5) + 0.13, c.O.z + at.z); person.rotation.set(0, 0, 0); person.quaternion.setFromEuler(new THREE.Euler(-PI / 2, at.yaw, 0, 'YXZ')); }
       else { person.position.set(c.O.x + at.x, fy + (at.h ?? 0), c.O.z + at.z); person.rotation.set(0, at.yaw, 0); }
       if (a.fx === 'sleep' && a.t > 0.8) { fade.classList.add('on'); fade.textContent = '💤'; }
