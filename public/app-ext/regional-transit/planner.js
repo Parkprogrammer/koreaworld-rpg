@@ -251,14 +251,20 @@ function improves(times, stop, arrive) {
   return !times[stop] || arrive + 1 < times[stop];
 }
 
-function markRoutes(frontier, index, allowed) {
-  const marked = new Map();
+function markRoutes(frontier, index, allowed, first) {
+  // The first visit fixes tie order. Later visits can lower the starting
+  // position without moving a line ahead of others. Store position + 1
+  // so a first call at the origin is distinct from an unmarked route.
+  const marked = [];
   const { begin, line, position } = index;
   for (const stop of frontier.keys()) {
     for (let k = begin[stop]; k < begin[stop + 1]; k++) {
       const r = line[k];
       if (allowed && !allowed[begin.length - 1 + r]) continue;
-      if (position[k] < (marked.get(r) ?? Infinity)) marked.set(r, position[k]);
+      const next = position[k] + 1;
+      if (!first[r]) marked.push(r);
+      else if (first[r] <= next) continue;
+      first[r] = next;
     }
   }
   return marked;
@@ -270,7 +276,11 @@ function markRoutes(frontier, index, allowed) {
 function rideRound(pack, services, index, frontier, best, target, change, query, finalRide, allowed) {
   const improved = finalRide ? null : new Map();
   let deadline = best.result?.arrive;
-  for (const [route, first] of markRoutes(frontier, index, allowed)) {
+  const positions = best.positions;
+  const marked = markRoutes(frontier, index, allowed, positions);
+  for (const route of marked) {
+    const first = positions[route] - 1;
+    positions[route] = 0;
     const sequence = pack.routes[route].stops;
     // With no transfers left, only the destination can improve the trip.
     // A loop may visit it before boarding and again on the return leg.
@@ -365,14 +375,16 @@ function interchange(improved, best, walk, index, allowed) {
     if (old && old.arrive <= arrive) return;
     frontier.set(to, { previous: label, arrive, from, to, meters });
   }
-  for ([from, label] of improved) {
-    if (deadline != null && label.arrive + CHANGE_MINUTES >= deadline) continue;
+  improved.forEach((arrival, stop) => {
+    if (deadline != null && arrival.arrive + CHANGE_MINUTES >= deadline) return;
+    from = stop;
+    label = arrival;
     const old = frontier.get(from);
     if ((allowed ? allowed[from] : begin[from] !== begin[from + 1]) && (!old || label.arrive < old.arrive)) {
       frontier.set(from, label);
     }
     walk(from, visit);
-  }
+  });
   return frontier;
 }
 
@@ -434,7 +446,7 @@ export function createPlanner(pack) {
     if (from === to) return itinerary(seed, services, query, routes, index);
     const times = maxTransfers || continuing ? new Float32Array(count) : null;
     if (times) times[from] = seed.arrive + 1;
-    const best = { times, result: null };
+    const best = { times, result: null, positions: new Uint32Array(routes.length) };
     let frontier = new Map([[from, seed]]);
     if (continuing) {
       // Start at the confirmed exit, even if its original connection was
