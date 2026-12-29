@@ -4862,6 +4862,47 @@ assert.ok(!fleet.children.some(m=>m.visible));
   assert.equal(mesh.parent,null);
   assert.ok(local.deck(px,pz)==null);
 }
+// The two street scenes sit on the Nampho paving, not on the
+// terrain below it. A change of hour closes both without a reload.
+{
+  const save=displayHour;
+  for(const [p,u,v,name] of [
+    [sites.namphoStation,-37.37,18.41,'KP Nampho bicycle repair'],
+    [sites.namphoStreet,-26.15,9.57,'KP Nampho refreshments']
+  ]){
+    const [x,z]=world(p,u,v),summer=()=>({k:'summer'});
+    const update=()=>local.update({x:x+4,z:z+2},new Map(),collider,summer);
+    displayHour=10;
+    await local.prime(x,z,collider);
+    update();
+    const mesh=scene.getObjectByName(name);
+    assert.ok(mesh?.visible,name);
+    assert.ok(Math.hypot(mesh.position.x-x,mesh.position.z-z)<.001);
+    assert.ok(Math.abs(local.deck(x,z)-mesh.position.y)<.001);
+    // Include the outer pedestrian line when the stalls are open,
+    // even when the ordinary daytime promenade scan runs after hours.
+    const test=new ChunkCollider();
+    test.addExtra(boxes);
+    if(p===sites.namphoStation){
+      for(const t of [-38.49,-37.37,-36.58]){
+        const [a,b]=world(p,t,16.74);
+        assert.ok(!test.push({x:a,z:b},.35,p.y+.62));
+      }
+    }else{
+      for(const t of [6.1,7.2,9.5,10.4]){
+        const [a,b]=world(p,-23.72,t);
+        assert.ok(!test.push({x:a,z:b},.35,p.y+.62));
+      }
+    }
+    const count=boxes.length;
+    displayHour=20;
+    update();
+    assert.ok(!mesh.visible&&boxes.length<count);
+    await local.prime(0,0,collider);
+    assert.equal(mesh.parent,null);
+  }
+  displayHour=save;
+}
 // Turn away while Namyang is still loading. Check two visits to the
 // same threshing yard and leave no farm mesh behind on the southern map.
 {

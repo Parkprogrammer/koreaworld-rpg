@@ -176,6 +176,20 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./rush-blur.js']);
   } else if (f === 'public/app-ext/north-sariwon-ink.js') {
     assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-nampho-workbench.js') {
+    assert.deepEqual(imps, ['./north-nampho-day.js', './north-display-kit.js', './north-pedestrian.js', './north-arm-poses.js', './north-moorings.js', './north-nampho-wheel.js']);
+  } else if (f === 'public/app-ext/north-nampho-wheel.js') {
+    assert.deepEqual(imps, ['./north-utility-bike.js']);
+  } else if (f === 'public/app-ext/north-nampho-day.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js']);
+  } else if (f === 'public/app-ext/north-nampho-visitor.js') {
+    assert.deepEqual(imps, ['./north-pedestrian.js', './north-nampho-day.js', './north-moorings.js', './north-arm-poses.js']);
+  } else if (f === 'public/app-ext/north-nampho-stand.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-pedestrian.js', './north-moorings.js', './north-arm-poses.js', './north-nampho-day.js', './north-nampho-awning.js', './north-nampho-visitor.js', './north-nampho-counter.js']);
+  } else if (f === 'public/app-ext/north-nampho-awning.js') {
+    assert.deepEqual(imps, ['./north-nampho-day.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-nampho-counter.js') {
+    assert.deepEqual(imps, ['./north-moorings.js']);
   } else if (f === 'public/app-ext/north-sariwon-counter.js') {
     assert.deepEqual(imps, ['./north-moorings.js', './north-sariwon-ink.js']);
   } else if (f === 'public/app-ext/north-sariwon-people.js') {
