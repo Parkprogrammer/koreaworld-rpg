@@ -8,7 +8,7 @@
 import { catalogueLayers } from './catalogue-layers.js';
 import earcut from './earcut.js';
 import { hillHome, hillTile, hillView } from '../structs/hill-paint.js';
-import { groundOf, coverGround, dressTile, lotOf, schoolRaster, copySchoolGround } from './campus-ground.js';
+import { groundOf, coverGround, dressTile, lotOf, schoolRaster, packedSchoolRaster, copySchoolGround } from './campus-ground.js';
 import { beachGround, MARGIN as BEACH_M } from './beach-ground.js';
 import { BEACHES as SHORE_BEACHES, OVER_SEA, overSea, coastPines, jangsa } from './shore-edits.js';
 import { tablesFor, indexRows, freshIn, fitBases } from '../traffic-ext/base-rows.js';
@@ -1443,17 +1443,33 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   // ESA WorldCover 2021 (CC BY 4.0) has 40 m cells and an optional sea
   // bitmap (build-korea-landcover.py, build-korea-sea.mjs). Sentinel-2
   // school and pitch classes use 10 m cells (build-korea-school-grounds.py).
-  const groundFiles = school => tileFiles(school ? 6 : 12, async (mk, signal) => {
-    const file = school ? `korea/sg_${mk}.bin` : `korea/lc_${mk}.bin`;
-    const r = await first(file) || await fetchR(assetUrl(file), signal, 240);
+  const inflateGround = async r => {
     if (!r.ok) throw Error('Missing ground map');
     const stream = new Blob([await r.arrayBuffer()]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    const u8 = new Uint8Array(await new Response(stream).arrayBuffer()), dv = new DataView(u8.buffer);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  };
+  const groundFiles = school => tileFiles(school ? 6 : 12, async (mk, signal) => {
+    const [gx, gz] = mk.split('_').map(Number);
+    const version = school && globalThis.document?.documentElement?.dataset?.sg;
+    if (version && /^[a-f0-9]{12}$/.test(version)) {
+      // The build publishes these beside the page, even with split assets.
+      // A tab kept across a deployment may refer to an expired generation.
+      const url = new URL(`korea/sp${version}_${mk}.bin`, document.baseURI).href;
+      try {
+        const r = await first(url) || await fetch(url, { signal });
+        const raster = packedSchoolRaster(await inflateGround(r));
+        return { gx, gz, n: 1600, cell: 10, raster };
+      } catch (error) {
+        if (signal?.aborted) throw error;
+      }
+    }
+    const file = school ? `korea/sg_${mk}.bin` : `korea/lc_${mk}.bin`;
+    const r = await first(file) || await fetchR(assetUrl(file), signal, 240);
+    const u8 = await inflateGround(r), dv = new DataView(u8.buffer);
     const n = school ? 1600 : 400, cell = school ? 10 : 40, size = 8 + n * n;
     if ((u8.length !== size && (school || u8.length !== size + n * n / 8)) ||
         dv.getUint32(0, true) !== (school ? 0x47534b53 : 0x434c4b53) ||
         dv.getUint16(4, true) !== n || dv.getUint16(6, true) !== cell) throw Error('Invalid ground map');
-    const [gx, gz] = mk.split('_').map(Number);
     return school ? { gx, gz, n, cell, raster: schoolRaster(u8) } : { gx, gz, n, cell, u8 };
   });
   const coverFiles = groundFiles(false), schoolFiles = groundFiles(true);
