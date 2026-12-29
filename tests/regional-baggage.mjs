@@ -4,10 +4,11 @@ import { airports, local } from '../public/airports/layout.js';
 import { hubOf } from '../public/airports/hub-flights.js';
 import { boarding, jetX, elbow } from '../public/airports/boarding.js';
 import { claimLine } from '../public/airports/checkpoint.js';
+import { seatByLabel } from '../public/airports/seat-allocation.js';
 import { seats } from '../public/airports/cabin.js';
 import { passengerTrip, period, closes, schedule, opens } from '../public/airports/service.js';
 import { regionalCheckIn } from '../public/airports/check-in.js';
-import { kioskX, kioskZ } from '../public/airports/kiosk.js';
+import { kioskX, kioskZ, bagDropX } from '../public/airports/kiosk.js';
 
 {
   const desk = regionalCheckIn(), messages = [];
@@ -49,6 +50,11 @@ import { kioskX, kioskZ } from '../public/airports/kiosk.js';
 const field = code => airports.find(a => a.code === code);
 const yeosu = field('RSU'), gimpo = field('GMP'), jeju = field('CJU');
 const tag = 'KO000037';
+
+for (const seat of seats) assert.equal(seatByLabel(seat.label),seat);
+for (const bad of [null,0,'01A','1B','3B','9a','25A','22D ','','NaN']) {
+  assert.equal(seatByLabel(bad),undefined);
+}
 
 // A traveller may remain at a kiosk through closure or suspend the tab.
 {
@@ -96,6 +102,68 @@ const tag = 'KO000037';
   a.reprint();
   assert.equal(a.desk.pass, undefined);
   assert.match(a.messages.at(-1), /다시 수속/);
+}
+
+// A first scan has no printed pass to expire. Its last frame cannot
+// silently select a different flight after a suspended tab resumes.
+for (const resume of [closes, period + 11, 4 * period + 2]) {
+  let now = (closes - 1) * 1000, reads = 0;
+  const desk = regionalCheckIn({now: () => now}), messages = [];
+  const current = (_, ms = now) => {
+    reads++;
+    const slot = Math.floor(ms / (period * 1000));
+    return {slot, start:slot * period, elapsed:ms / 1000 - slot * period,
+      number:'KO' + slot, dest:slot ? gimpo : jeju};
+  };
+  const scan = (x = kioskX) => desk.scan(x, kioskZ + .8, .1, current, null, m => messages.push(m));
+  for (let i=0;i<7;i++) scan();
+  assert.equal(reads,0);
+  now = resume * 1000;
+  for (let i=0;i<12;i++) scan();
+  assert.equal(desk.pass,undefined);
+  assert.equal(messages.filter(m => m.includes('다시 수속')).length,1);
+  scan(0);
+  for (let i=0;i<7;i++) scan();
+  assert.equal(desk.pass,undefined);
+  // A scan begun after closing may cross the slot boundary: the same
+  // next departure remains eligible on either side.
+  if (resume === closes) now = period * 1000;
+  scan();
+  assert.equal(desk.pass.to,'GMP');
+  assert.equal(desk.pass.slot,Math.max(1,Math.floor(resume / period)));
+}
+
+// Unlike a suspended scan, walking back to the kiosk after closure is
+// already a fresh approach. Do not make the passenger leave a second time.
+for (const checked of [false, true]) {
+  let now = (closes - 1) * 1000, reads = 0;
+  const desk = regionalCheckIn({now: () => now}), messages = [];
+  const current = (_, ms = now) => {
+    reads++;
+    return ms < period * 1000
+      ? {slot: 7, number: 'KO101', dest: jeju, start: 0, elapsed: ms / 1000}
+      : {slot: 8, number: 'KO102', dest: gimpo, start: period, elapsed: ms / 1000 - period};
+  };
+  function visit(x, z, frames) {
+    for (let i = 0; i < frames; i++) desk.scan(x, z, .1, current, null, text => messages.push(text));
+  }
+  visit(-kioskX, kioskZ + .8, 8);
+  if (checked) visit(bagDropX, 13.4, 8);
+  assert.equal(desk.pass.to, 'CJU');
+  assert.equal(!!desk.tag, checked);
+  visit(0, 17, 1);
+  now = (closes + 2) * 1000;
+  messages.length = reads = 0;
+  visit(kioskX, kioskZ + .8, 7);
+  assert.equal(desk.pass, undefined);
+  assert.equal(reads, 0, 'wait for the full dwell before looking up the replacement');
+  visit(kioskX, kioskZ + .8, 1);
+  assert.equal(desk.pass?.to, 'GMP');
+  assert.equal(desk.tag, null);
+  assert.match(desk.seat, /C$/);
+  assert.match(messages.at(-1), /KO102/);
+  assert.equal(messages.filter(text => text.includes('돌려받')).length, checked ? 1 : 0);
+  assert.equal(reads, 2);
 }
 
 // A departure can close while the traveller walks back from bag drop.
@@ -154,6 +222,38 @@ function depart(from, dest, bagTag, previous) {
     ride.step(dt, scene, () => new Group(), { airport }, velocity, () => 0);
   }
   return { st, ride, step, arrival, messages };
+}
+
+// A passenger can take off before the model finishes loading. The gear
+// and both fans must follow the current pose from their first visible frame.
+{
+  const { ride, step } = depart(yeosu, gimpo, tag);
+  const cruise = ride.route.duration / 2;
+  step(cruise);
+  assert.equal(ride.stage, 'cruise');
+  const model = ride.model;
+  const part = name => Object.assign(new Group(), { name });
+  const gear = part('gear'), left = part('fanL'), right = part('fanR');
+  model.add(gear, left, right);
+  const lookup = model.getObjectByName;
+  let reads = 0;
+  model.getObjectByName = name => { reads++; return lookup.call(model, name); };
+  step(.125);
+  assert.equal(gear.visible, false);
+  assert.equal(left.rotation.z, 54 / 8);
+  assert.equal(right.rotation.z, left.rotation.z);
+  const first = reads;
+  for (let i = 0; i < 16; i++) step(.0625);
+  assert.equal(reads, first, 'the same aircraft parts need no more scene searches');
+  assert.equal(left.rotation.z, 54 * 1.125);
+  step(ride.route.duration - ride.elapsed - 1);
+  assert.equal(gear.visible, true);
+  const before = left.rotation.z;
+  step(.25);
+  assert.equal(left.rotation.z, before + 13 / 4);
+  assert.equal(right.rotation.z, left.rotation.z);
+  step(1);
+  assert.equal(model.parent, null);
 }
 
 {

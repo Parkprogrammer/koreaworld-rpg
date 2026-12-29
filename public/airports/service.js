@@ -1,7 +1,7 @@
 import {seatPlan} from './seats.js';
 import {serviceClock} from '../metro/metro-clock.js';
 import {airports,point,local} from './layout.js';
-import {hubOf,flight as hubFlight,atGate,upcoming,freeGate} from './hub-flights.js';
+import {hubOf,flight as hubFlight,atGate,nextDomestic,upcoming,freeGate} from './hub-flights.js';
 import {taxiVia} from './hubs.js';
 
 // The 120 s gate cycle is a game compression. Once runtime.js has fetched the
@@ -24,7 +24,7 @@ export const timetable=()=>real;
 function hubSchedule(field,t,ms) {
   if(t.hub)return atGate(hubOf(field,t.hub),t,ms/1000,real);
   const h=hubOf(field,t);
-  return h && (upcoming(h,ms/1000,real,60,190).find(r=>!r.dest.abroad)||upcoming(h,ms/1000,real,1)[0]);
+  return h && (nextDomestic(h,ms/1000,real)||upcoming(h,ms/1000,real,1)[0]);
 }
 const place=(field,t)=>field.terminals.indexOf(t.hub||t);
 export function schedule(field,t,ms) {
@@ -58,7 +58,13 @@ function tick(run,seconds) {
 // receive separate snapshots from schedule(), never this mutable row.
 export function standSchedule(field,stand,ms) {
   const t=stand.t;
-  if(stand.hub||t.hub||hubOf(field,t))return schedule(field,t,ms);
+  if(t.hub){
+    const display=stand.displayVersion===timetableVersion?stand.displayRun:null;
+    stand.displayVersion=timetableVersion;
+    stand.displayTerminal=t;
+    return stand.displayRun=atGate(hubOf(field,t.hub),t,ms/1000,real,display);
+  }
+  if(stand.hub||hubOf(field,t))return schedule(field,t,ms);
   const seconds=ms/1000, row=stand.displayRun;
   if(row && stand.displayVersion===timetableVersion && stand.displayTerminal===t &&
      seconds>=row.start && seconds<row.start+period)return tick(row,seconds);
@@ -308,6 +314,9 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
   const trip=st.airTrip;
   let elapsed=0, aircraft,pose=route.pose(0),stage,angle=pose.yaw+.87;
   let captain, lost=0, exit=false;
+  // The fleet can fill this trip's empty group after takeoff. Cache only
+  // parts already present. Detail changes replace geometry on the same mesh.
+  let wheels, fanL, fanR;
   const end=(arriving=false)=>{
     // A passenger can switch seats and then stand again before arrival.
     if(arriving&&!route.target.hub&&trip&&trip===st.airTrip&&seats.lastSeat)trip.seat=seats.lastSeat.label;
@@ -378,12 +387,13 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
       st.hallEye=true;st.yaw=yaw;st.walkPhase=0;
       aircraft.position.copy(st.pos);
       aircraft.rotation.set(-pitch,yaw,pose.roll||0,'YXZ');
-      const wheels=aircraft.getObjectByName('gear');
+      wheels??=aircraft.getObjectByName('gear');
+      fanL??=aircraft.getObjectByName('fanL');
+      fanR??=aircraft.getObjectByName('fanR');
       if(wheels)wheels.visible=gear;
-      for(const name of ['fanL','fanR']) {
-        const fan=aircraft.getObjectByName(name);
-        if(fan)fan.rotation.z+=dt*(gear?13:54);
-      }
+      const spin=dt*(gear?13:54);
+      if(fanL)fanL.rotation.z+=spin;
+      if(fanR)fanR.rotation.z+=spin;
       if(stage!==pose.stage) {
         stage=pose.stage;
         if(stage==='cruise'||stage==='approach')toast(run.number+'   →   '+run.dest.code);
@@ -393,7 +403,7 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
       if(remaining<45 && coll.airport?.reserve(route.target,remaining)) {
         if(remaining===0) {
           end(true);velocity.set(0,0,0);
-          coll.airport.arrive(route.target,st,toast);
+          coll.airport.arrive(route.target,st,toast,run.slot,trip??null);
         }
       } else if(remaining===0) {
         // Keep rendering at the gate while a slow destination downloads.

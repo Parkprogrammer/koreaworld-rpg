@@ -17,6 +17,7 @@ import { verge } from '../../public/dmz/water-deer.js';
 import { musanCentre } from '../../public/app-ext/north-world.js';
 import { musanMarket } from '../../public/app-ext/north-world.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
+import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { tanchonStation } from '../../public/app-ext/north-world.js';
 import { verifyShelters } from './verify-stops.mjs';
@@ -34,6 +35,7 @@ import { jangsusan } from '../../public/app-ext/north-world.js';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
 import { taechong } from '../../public/app-ext/north-world.js';
+import { hwado } from '../../public/app-ext/north-world.js';
 import { hotel as huichon } from '../../public/app-ext/north-huichon-form.js';
 import { namyang } from '../../public/app-ext/north-world.js';
 import { service, streetcars } from '../../public/app-ext/north-transit.js';
@@ -41,6 +43,7 @@ import { locate, crossing } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
+import { samjigang } from '../../public/app-ext/north-world.js';
 import { taehongdan } from '../../public/app-ext/north-world.js';
 import { withinRoofRange } from '../../src/autofly.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
@@ -1482,6 +1485,7 @@ assert.equal(new Set(avenue.map(k=>sites[k].view.slice(0,2).join(','))).size,6);
 assert.ok(avenue.reduce((n,k)=>n+counts.get(k)[0],0)<=6300*3,'Distant Ryomyong triangle budget');
 // A single refresh can recolour a treeless burial mound and nearby trees.
 const seasonalSites=Object.values(sites).filter(s=>crowns.has(s.key)||grassRanges.has(s.key));
+seasonalSites.push({...samjigang,key:'samjigang'});
 // Nearby street scenes can share one season update with a landmark.
 seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'chongbongWalk'},
   {...huichon,key:'huichon'},
@@ -4987,6 +4991,36 @@ assert.ok(!fleet.children.some(m=>m.visible));
   }
   displayHour=saved;
 }
+// Samjigang. The flooded cut and the harvest share one mesh. Remove
+// both the worker and the fish when moving away or changing season.
+{
+  const {x,z}=samjigang,name='KP Samjigang paddies',shoal='KP Samjigang scoop';
+  const saved=displayHour;
+  assert.ok(!scene.getObjectByName(name));
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(name));
+  for(const visit of [1,2]){
+    displayHour=12;
+    await local.prime(x,z,collider);
+    const field=scene.getObjectByName(name),fish=scene.getObjectByName(shoal);
+    const show=k=>local.update({x,z},new Map(),collider,()=>({k}));
+    show('autumn');
+    assert.ok(field&&fish.visible);
+    const full=fish.geometry.drawRange.count;
+    displayHour=22;
+    show('summer');
+    assert.ok(fish.visible&&fish.geometry.drawRange.count<full);
+    show('bare');
+    assert.equal(field.geometry.drawRange.start,0);
+    assert.ok(!fish.visible);
+    await local.prime(0,0,collider);
+    assert.equal(field.parent,null);
+    assert.equal(fish.parent,null);
+  }
+  displayHour=saved;
+}
 // The stair is indexed only while the foreshore model is present.
 {
   const {x,y,z,angle}=majon,a=angle*Math.PI/180;
@@ -5102,6 +5136,37 @@ assert.ok(!fleet.children.some(m=>m.visible));
   }
   displayHour=save;
 }
+// Turn back while Hwado is still loading. Returning at a different
+// hour must give the pan its own floor and just one working crew.
+{
+  const {x,z,angle,y}=hwado,a=angle*Math.PI/180;
+  const at=(u,v)=>[x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a)];
+  const name='KP Hwado salt pans',worker='KP Hwado raker';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&local.deck(...at(0,0))==null);
+  const saved=displayHour;
+  for(const hour of [8,16]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    const field=scene.getObjectByName(name),raker=scene.getObjectByName(worker);
+    assert.ok(field&&raker?.visible);
+    assert.ok(Math.abs(local.deck(...at(0,0))-y-.133)<.001);
+    assert.ok(Math.abs(local.deck(...at(6,-11))-y-.037)<.001);
+    displayHour=20;
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    assert.equal(raker.visible,false);
+    await local.prime(0,0,collider);
+    assert.ok(!field.parent&&!raker.parent);
+    assert.equal(scene.getObjectByName(name),undefined);
+    assert.ok(local.deck(...at(0,0))==null);
+  }
+  displayHour=saved;
+}
+
 // Cancel a visit to Huichon and make sure the tread index has
 // released the landing when returning to the south.
 {
@@ -5126,6 +5191,20 @@ assert.ok(!fleet.children.some(m=>m.visible));
     assert.equal(mesh.parent,null);
     assert.ok(boxes.length<count);
   }
+}
+// The winter leaf cut and the gate collisions follow one local display.
+{
+  const {x,z}=rimhanLane;
+  await local.prime(x,z,collider);
+  const mesh=scene.getObjectByName('KP Rimhan courts');
+  assert.ok(mesh);
+  const {geometry:g}=mesh;
+  local.update({x,z},new Map(),collider,()=>({k:'bare'}));
+  assert.ok(g.drawRange.count>0&&g.drawRange.count<g.index.count);
+  local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+  assert.equal(g.drawRange.count,g.index.count);
+  await local.prime(0,0,collider);
+  assert.equal(mesh.parent,null);
 }
 // Turn away while Namyang is still loading. Check two visits to the
 // same threshing yard and leave no farm mesh behind on the southern map.

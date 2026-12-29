@@ -1054,6 +1054,18 @@ The serving hatch photograph shows a white short-sleeved shirt, a black apron wi
 
 The photographs show different places and dates. The arrangement of the hatch and table on one porch, dimensions, position and sequence of play, hours and gestures are estimates. The three people appear only in this scene.
 
+<a id="samjigang"></a>
+
+### 재령 삼지강농장 논판양어 / Rice and fish at Samjigang Farm, Jaeryong
+
+[삼지강농장의 메기 수확 사진](https://lzchongsong.com/bbs/board.php?bo_table=motherland_news&wr_id=922)에 파란 수조의 접힌 가장자리, 붉은 적재함과 주황색 상자, 어깨 부분이 밝은 작업복이 보인다. 다른 농장의 [논둑과 물길](https://www.spnews.co.kr/news/articleView.html?idxno=112372)과 [그물로 걷어 올리는 모습](https://regimewatch.com/nk/article/proud-fruition-of-party-s-policy-on-encouraging-paddy-field-fish-farming-5e73f1b6)도 참고했다.
+
+[삼지강리](https://www.openstreetmap.org/node/11563379499) 서쪽 [도로](https://www.openstreetmap.org/way/1443356203)를 기준으로 삼았다. 코페르니쿠스 Sentinel-2 L2A 52SBH의 2025년 9월 21일, 11월 5일, 2026년 5월 31일, 10월 8일 영상을 비교했다. 10 m 영상으로 사진의 논을 특정할 수 없어 위치는 추정으로 표시했다. 수조 크기, 수레 하부, 수로와 물고기 움직임, 뜰채 작업과 계절 변화는 게임에서 구성했다.
+
+The [catfish harvest at Samjigang](https://lzchongsong.com/bbs/board.php?bo_table=motherland_news&wr_id=922) shows a folded blue rim, a red load bed, orange bins and light shoulders on work jackets. The [bank and inlet](https://www.spnews.co.kr/news/articleView.html?idxno=112372) and [nets at the harvest](https://regimewatch.com/nk/article/proud-fruition-of-party-s-policy-on-encouraging-paddy-field-fish-farming-5e73f1b6) are references from other farms.
+
+The scene follows the [road](https://www.openstreetmap.org/way/1443356203) west of [Samjigang-ri](https://www.openstreetmap.org/node/11563379499). We compared Copernicus Sentinel-2 L2A tile 52SBH on 21 September and 5 November 2025, 31 May and 8 October 2026. Ten metre imagery cannot identify the photographed plot. The location, tank dimensions, trailer undercarriage and channel are estimates. The fish motion, scoop and seasonal sequence are staged.
+
 <a id="migok"></a>
 
 ### 사리원 미곡농장 / Migok Farm in Sariwon
@@ -1203,6 +1215,16 @@ Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-
 The street photographs show low gables with a smaller roof crossing the main ridge, a sheltered doorway, a masonry base and pierced walls. The four satellite scenes show a red roof cluster northwest of the place label. A roughly 22 m repetition along the local east to west axis helped estimate the spacing. At 10 m resolution the imagery cannot identify individual doors, gardens or occupants.
 
 The 79 plots, the west and rear walls, tiles, curtains, jars, furrows, gravel channels and interior lights are reconstructions. The evening windows are for atmosphere and give no information about power supply. No population figures, resident records, source photographs or satellite imagery are added.
+
+<a id="hwado-salt"></a>
+
+### 광량만염전 / Kwangnyang Bay Salt Pans
+
+[한국민족문화대백과사전의 광량만](https://encykorea.aks.ac.kr/Article/E0005091)과 [염전 지명](https://www.geonames.org/1883580)은 넓은 지역을 가리킨다. 그중 [화도역](https://www.openstreetmap.org/node/4617728324) 남쪽에서 [접근로](https://www.openstreetmap.org/way/120273594)가 [다리](https://www.openstreetmap.org/way/120272228)와 만나는 지점 서쪽을 골랐다. [해안선](https://www.openstreetmap.org/way/15474313)과 [Copernicus Sentinel-2 L2A](https://browser.dataspace.copernicus.eu/?zoom=15&lat=38.815&lng=125.215)의 51SXD 구역을 대조했다. 2025년 6월 23일, 9월 21일, 2026년 5월 29일, 10월 28일 영상에서 흙길 방향과 그 양쪽의 흰 지붕 줄을 참고했다. 한 화소가 약 10m라 개별 소금밭 경계와 건물 용도까지는 알 수 없다.
+
+[소금밭 사이 수로](https://www.flickr.com/photos/mytripsmypics/26018185448/), [장화와 짐자전거가 보이는 사진](https://www.flickr.com/photos/mytripsmypics/54644440897/), [멀리서 본 염전](https://www.flickr.com/photos/zaruka/3963767899)을 보고 흰색을 칠한 버팀대와 줄, 엇갈린 소금 더미와 물에 비치는 자전거를 만들었다. [서해안 염전 사진과 소금 보관에 관한 보도](https://www.rfa.org/korean/in_focus/humanitarian-08232022102512.html)는 간수를 빼는 노천 소금 더미의 빛깔과 질감을 참고하는 데 썼다. 사진마다 촬영 지점과 시기가 다르다. 창고 여섯 동과 그 내부, 손수레, 염부의 동작과 작업 시간은 추정했다.
+
+The marker selects one stretch of ponds south of Hwado Station, west of the road bridge. The gazetteer and the encyclopedia cover a larger area. Four 10 m Sentinel-2 views of tile 51SXD guided the alignment of the track and the light strips on either side. The photographs show the white braces, cords, paired banks, staggered heaps and a bicycle in the shallow water. The photograph in the report on the west coast helped with the appearance of outdoor piles as they drain. The exact pond edges, six sheds, equipment inside, hand barrow and working hours are interpretations. The worker belongs to this scene alone. No source images ship with the game.
 
 <a id="huichon"></a>
 
@@ -1401,6 +1423,17 @@ The low roofs follow the bridge view above. All eight outlines are mapped, inclu
 [기와지붕과 낮은 담 앞에 쌓은 나무](https://www.flickr.com/photos/roman-harak/5943855577/)에서 서로 다른 길이와 잘린 끝의 색을 보았다. [농촌 길 위의 짐](https://josephferrispics.wordpress.com/2012/05/25/a-load-of-firewood-in-the-north-korean-countryside/)에서도 굵기가 다른 나뭇가지가 한데 섞여 있다. 사진에 나온 집과 더미를 찾아 옮겨 놓을 수는 없어서 문과 계단을 피한 일부 단층집에만 배치했다. 두 말뚝, 쌓은 방향과 높이, 집별 배치는 추정했다.
 
 The reference photographs show short rough ends near a tiled roof and a low wall, and pieces of different sizes on a rural road. The game places small stacks on fairly level ground beside some one-storey homes. Their positions, size, supporting stakes and arrangement are illustrative. The selection says nothing about which households use wood for heating.
+
+<a id="rimhan-ri"></a>
+### 개성 림한리 살림집 / Rimhan-ri Homes, Kaesong
+
+2020년 12월에 나온 [가까운 사진 네 장](https://www.sisaweekly.com/news/articleView.html?idxno=33442)에서 두 층 집의 한 쌍 아치, 낮은 집 벽 아래의 옥색 띠, 평지붕 위로 올라온 붉은 부분과 구멍을 낸 벽돌담을 확인했다. [겨울 사진](https://www.newsis.com/view/NISI20210119_0017074785)과 [여름 사진](https://www.newsis.com/view/NISI20210727_0017726893)을 비교해 밭에서 산 쪽으로 높아지는 집의 줄을 맞췄다.
+
+[림한리 지명](https://www.openstreetmap.org/node/8420262597) 남쪽 밭 가장자리에서 위성사진의 밝기가 달라진 부분을 찾았다. 집의 줄과 밭 경계가 위치 추정의 근거다. 한 화소가 10 m라서 건물 수와 모서리, 뒷벽, 골목, 마당 높이와 나무의 위치는 추정이다. 지도에 추가한 26동에는 모두 추정 표시가 있다. 게임에서는 한 동에 현관을 둘씩 두고 52곳에 길과 문턱 사이 높이에 맞춰 계단을 한 단에서 네 단까지 놓았다.
+
+The four close views show two arches, mint paint at the foot of a wall, raised brick panels on the flat roofs and gaps between the bricks in the fences. The two hillside views show the houses in rising rows above the fields. South of the OpenStreetMap place label, changes on the edge of the fields helped locate the rows. Individual footprints, heights of the terraces, rear elevations, lane and gate positions and garden details are estimates. All 26 added buildings carry the estimate flag. Each has two modelled entrances. The 52 flights have between one and four risers, depending on the height of each threshold above the yard.
+
+Copernicus Sentinel-2 L2A, tile 52SBG. The comparisons use 3 and 23 May 2019, 4 and 19 September 2020, 2 and 22 May 2021, 2 and 27 May and 19 and 24 September 2022, 10 September 2025, 1 May and 15 June 2026. All textures and geometry are original. No source images ship with the game.
 
 <a id="ryonpho-village"></a>
 
