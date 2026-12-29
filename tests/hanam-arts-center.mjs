@@ -13,7 +13,10 @@ checkGroundPoints({
     ['bench',20295.2,2462.1],['bench',20297.9,2459.6],
     ['bench',20300.7,2463],['bench',20298.1,2465.5],
   ],
-  replace:[['bench',20188.4,2447.4],['steel',20263.8,2497.4],['relief',20251.2,2489.6]],
+  replace:[
+    ['bench',20188.4,2447.4],['steel',20263.8,2497.4],['relief',20251.2,2489.6],
+    ['bench',20280.7,2479.8],['stool',20287.4,2471.3],
+  ],
 });
 
 const atlas=JSON.parse(fs.readFileSync('public/data/korea-atlas.json'));
@@ -60,9 +63,18 @@ await checkCivic({
     // promenade and the smaller seats along the auditorium walk.
     for(const [u,v] of [[-26.58,17.3],[-28.13,20.91],[-5.23,-22.26],[-11.04,-16.74],
       [-8.78,-24.56],[-12.45,-26.53],[-10.04,-12.52],[-16.26,-27.91],
-      [66.76,-17.18],[66.85,-27.64],[71.36,-23.65],[71.61,-12.71],[71.63,-16.28],[71.62,-27.36]]){
+      [66.24,-13.61],[66.33,-24.43],[66.76,-17.18],[66.85,-27.64],[71.36,-23.65],[71.61,-12.71],[71.63,-16.28],[71.62,-27.36]]){
       wall(u,v,y+.38,true);
       roof?.(u,v,y+.45,.011,y+.652);
+    }
+    // The first seat by the tree bed has a back. The other opens
+    // towards the planting. Leave the ends clear along the path.
+    wall(66.24,-13.34,y+.74,true);
+    wall(66.33,-24.16,y+.74,false);
+    for(const [u,v]of [[66.24,-13.61],[66.33,-24.43]]){
+      wall(u,v-.57,y+.29,false);
+      wall(u,v+.67,y+.42,false);
+      walk(path([u-1.27,v-.77],[u+1.27,v-.77]));
     }
     // The southern path ends beside a porch seat. Check the last
     // step in each direction, where the short end meets the walk.

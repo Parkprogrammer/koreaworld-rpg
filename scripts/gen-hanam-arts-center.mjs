@@ -626,7 +626,7 @@ redPine(.986,-3.18,.852,2.317);
 
 // The younger trees along the pavement have smaller, upright crowns.
 // Three timber legs and a low slatted seat share the edge of each bed.
-function streetTree(u,v,s){
+function streetTree(u,v,s,slats=true){
   const y=entry,oak=0x876440;
   box(u-1.036,u+1.036,y-.139,y+.095,v-1.027,v+1.027,grey);
   box(u-.889,u+.889,y+.084,y+.119,v-.882,v+.884,0x78674a);
@@ -650,19 +650,24 @@ function streetTree(u,v,s){
     foliage([end[0]-.118,y+(4.178+j*.338)*s,end[2]+.166],.77*s,.731*s,.63*s,0x84a145);
   }
   foliage([u-.121,y+5.817*s,v],.819*s,1.016*s,.765*s,0x729744);
-  for(let t of [-.779,.779])
-    box(u+t-.077,u+t+.077,y-.058,y+.421,v+1.062,v+1.416,iron);
-  for(let j=0;j<4;j++){
-    const k=v+1.016+j*.119;
-    box(u-1.038,u+1.038,y+.417,y+.494,k,k+.097,oak,0,{bottom:true});
+  if(slats){
+    for(const t of [-.779,.779])
+      box(u+t-.077,u+t+.077,y-.058,y+.421,v+1.062,v+1.416,iron);
+    for(let j=0;j<4;j++){
+      const k=v+1.016+j*.119;
+      box(u-1.038,u+1.038,y+.417,y+.494,k,k+.097,oak,0,{bottom:true});
+    }
   }
-  solid(rect(u-1.049,u+1.049,v-1.039,v+1.487),entry+.512);
+  solid(rect(u-1.049,u+1.049,v-1.039,v+(slats?1.487:1.039)),y+(slats?.512:.122));
   solid(ellipse(u,v,.666,.655,8),y+2.746*s,y+.482);
   solid(ellipse(u,v,1.914*s,1.917*s,9),y+6.79*s,y+2.57*s);
 }
-for(let [x,z,s] of [[1.718,23.264,.966],[10.846,23.256,1.142],[22.131,22.127,.897],
-  [66.712,-2.753,.973],[66.724,-12.636,1.187],[66.743,-22.591,1.058],[66.69,32.182,1.073]])
-  streetTree(x,z,s);
+// Two mapped seats were inside the estimated planting beds. Set
+// those beds back and use the mapped seats in place of the slats.
+const eastSeats=[[66.24,-13.61,1.187,true],[66.33,-24.43,1.058,false]];
+for(const tree of [[1.718,23.264,.966],[10.846,23.256,1.142],[22.131,22.127,.897],
+  [66.712,-2.753,.973],...eastSeats.map(([u,v,s])=>[u,v+1.34,s,false]),[66.69,32.182,1.073]])
+  streetTree(...tree);
 
 for(const [u,v] of [[-13.71,23.829],[-6.48,23.829],[17.441,22.54],[6.201,-17.541],[35.778,-17.541]]){
   box(u-1.849,u+1.849,entry-.01,entry+.384,v-.288,v+.288,steel);
@@ -702,6 +707,7 @@ for(const [u,v,yaw] of [
   [71.36,-23.65,-PI/2],[71.61,-12.71,-PI/2],
   [71.63,-16.28,-PI/2],[71.62,-27.36,-PI/2]
 ])plazaBench(u,v,yaw);
+for(const [u,v,,back] of eastSeats)plazaBench(u,v,PI,back);
 plazaBench(-5.23,-22.26,2.267,false);
 {
   const seat=frame(-12.45,-26.53,2.267);

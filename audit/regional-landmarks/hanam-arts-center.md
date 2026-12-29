@@ -23,17 +23,17 @@ A low canopy shelters the two sets of auditorium doors below a separate high roo
 
 An oblique approach to the gallery left less than 4 cm between a pier and the camera. The piers moved and jambs now close the gaps beside the glass. The checks include four sight lines towards the jambs and diagonal approaches beside the piers. At both corners of the square the sloping verge meets the paving and stops short of the road.
 
-좌석과 조형물 위치는 [Overture Maps Foundation과 OpenStreetMap 기여자들의 지점 자료](../../data/grounds/points.json.gz)를 참고했다. 2026-12-16.0 버전이며 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)이 적용된다. 포장 위 좌석 14개를 광장 높이에 맞췄다. 좌석 모양과 각도는 추정했고, 통행로와 비탈을 피해 일부 위치를 조정했다.
+좌석과 조형물 위치는 [Overture Maps Foundation과 OpenStreetMap 기여자들의 지점 자료](../../data/grounds/points.json.gz)를 참고했다. 2026-12-16.0 버전이며 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)이 적용된다. 포장 위 좌석 16개를 광장 높이에 맞췄다. 동쪽 보행로에서는 추정해 배치한 화단 두 곳을 뒤로 물려 기록된 위치에 벤치 하나와 등받이 없는 의자 하나를 두었다. 좌석 모양과 각도는 추정했고, 통행로와 비탈을 피해 일부 위치를 조정했다.
 
-The locations of the seats and artwork follow the [point data from Overture Maps Foundation and OpenStreetMap contributors](../../data/grounds/points.json.gz), release 2026-12-16.0, under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Fourteen seats stand at plaza level. Their forms and angles are estimates. Some positions were adjusted to keep the paths and sloping edges clear.
+The locations of the seats and artwork follow the [point data from Overture Maps Foundation and OpenStreetMap contributors](../../data/grounds/points.json.gz), release 2026-12-16.0, under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Sixteen seats stand at plaza level. Along the east walk we set two estimated tree beds back to place a bench and a backless seat at their mapped positions. Their forms and angles are estimates. Some positions were adjusted to keep the paths and sloping edges clear.
 
 북쪽 산책로에서 마주 보던 벤치 네 개가 사라졌다. 땅속까지 이어지는 경사로가 산책로를 덮고 있었다. 북동쪽 모서리에서 지면 아래로 7cm 이상 들어간 부분을 줄여 네 자리를 되찾았다. 상세, 빠른 로딩, 오프라인 지형에서 지상 경사와 보행 높이는 그대로였다.
 
 Four benches facing each other across the north path disappeared because the paving extended beneath them. We shortened the buried edge at the northeast corner. The trimmed parts lay at least 7 cm below the ground on detailed, fast and offline terrain. The visible slope and walking heights stayed the same.
 
-회관과 광장 외곽선을 따라 일반 시설물 21개를 제외했다. 화단이나 비탈과 겹친 좌석 네 곳은 별도 의자를 두지 않았다. 광장 밖 벤치 11개, 등받이 없는 의자 네 개와 인물상 한 점은 기존 게임 좌표에 남겼다.
+회관과 광장 외곽선을 따라 일반 시설물 21개를 제외했다. 소극장 옆 비탈에 있던 등받이 없는 의자 두 곳은 별도로 구현하지 않았다. 광장 밖 벤치 11개, 등받이 없는 의자 네 개와 인물상 한 점은 기존 게임 좌표에 남겼다.
 
-The grounds layer now leaves 21 positions clear around the halls and plaza. Four seats on tree beds or sloping ground have no separate replacement. Eleven benches, four backless seats and a figure remain outside the plaza at their original game coordinates.
+The grounds layer now leaves 21 positions clear around the halls and plaza. Two backless seats on the slope beside the small theatre have no separate replacement. Eleven benches, four backless seats and a figure remain outside the plaza at their original game coordinates.
 
 동쪽 원형 포장 위의 아치, 지붕 아래 마주 선 금속판, 기둥의 부조는 게임용으로 새로 디자인했다. 아치 안쪽과 양쪽 면의 조명, 공연장과 전시장 글자의 야간 조명은 추정이다.
 
@@ -55,7 +55,7 @@ We measured the gap between the camera and the model on 197 views at the entranc
 
 ## 재생성 / Reproduction
 
-GLB 1,206,872 bytes, 19,717 triangles, 2 draws.
+GLB 1,206,376 bytes, 19,709 triangles, 2 draws.
 
 ```sh
 node scripts/gen-hanam-arts-center.mjs
