@@ -50,7 +50,7 @@ const LIST = [
   () => import('./han-park.js'), () => import('./han-bridge.js'), () => import('./stream-stones.js'), () => import('./stream-banks.js'), () => import('./water-birds.js'),
   () => import('./hill-trails.js'), () => import('./hill-tops.js'), () => import('./big-parks.js'), () => import('./play-parks.js'), () => import('./tree-details.js'), () => import('./river-floats.js'), () => import('./marina-boats.js'), () => import('./hwaseong-fort.js'), () => import('./jeju-sites.js'), () => import('./mudeung-columns.js'), () => import('./mountain-courses.js'), () => Promise.resolve(TOPS), () => Promise.resolve(WAYS),
   () => import('./banpo.js'), () => import('./mulbit.js'), () => import('./sixtythree.js'), () => import('./hyundai-seoul.js'), () => import('./seonyudo.js'), () => import('./ttukseom.js'), () => import('./seoulsup.js'), () => import('./seoulsup-far.js'), () => import('./seouldal.js'),
-  () => import('./insecthouse.js'), () => import('./windhill.js'), () => import('./jamsu.js'),
+  () => import('./insecthouse.js'), () => import('./seoulsup-halls.js'), () => import('./windhill.js'), () => import('./jamsu.js'),
   () => import('../heritage-kr/index.js'), () => import('../heritage-kr/trees/index.js'),
 ];
 /** Built sites of this prefix that have been off the list for more than 5 looks (3 s): a tile that is read again is missing for a moment */
