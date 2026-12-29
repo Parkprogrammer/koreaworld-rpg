@@ -23,7 +23,9 @@ async function readLayer(url,index) {
 }
 function drawPack(g,{dv,u8},buildings,labels) {
   const u = i => dv.getUint16(i,true), signed = i => dv.getInt16(i,true)*.1;
-  const paths = Array.from({length:5},()=>new Path2D());
+  // A rural cell often uses only one height band. Leave empty bands
+  // unallocated, including road classes absent across the whole pack.
+  const paths = [null,null,null,null,null];
   const signCells=new Set();
   for (let slot=0;slot<1024;slot++) {
     let o = dv.getUint32(4+slot*4,true);
@@ -33,7 +35,7 @@ function drawPack(g,{dv,u8},buildings,labels) {
     o+=2;
     for (let j=0;j<count;j++) {
       if (!buildings) {
-        const path=paths[Math.min(4,u8[o])], n=u(o+4);
+        const path=paths[Math.min(4,u8[o])] ??= new Path2D(), n=u(o+4);
         o+=6;
         for(let i=0;i<n;i++,o+=4) {
           const a=x+250+signed(o), b=z+250+signed(o+2);
@@ -42,7 +44,7 @@ function drawPack(g,{dv,u8},buildings,labels) {
         continue;
       }
       const n=u8[o]&15, h=u8[o+2], angle=u8[o+3]*Math.PI/256;
-      const path=paths[h>=100?2:h>=32?1:0];
+      const path=paths[h>=100?2:h>=32?1:0] ??= new Path2D();
       o+=4;
       if (n) {
         for(let i=0;i<n;i++,o+=4) {
@@ -63,26 +65,30 @@ function drawPack(g,{dv,u8},buildings,labels) {
     if (buildings) {
       // Avoid a single giant path with hundreds of thousands of rings.
       for(let i=0;i<3;i++) {
+        if (!paths[i]) continue;
         g.fillStyle=['#deddd9','#cacfd5','#b5c4d5'][i];
         g.fill(paths[i]);
-        paths[i]=new Path2D();
+        paths[i]=null;
       }
       const signs=u8[o++];
       for(let j=0;j<signs;j++) {
-        const len=u8[o+5], name=decoder.decode(u8.subarray(o+6,o+6+len));
+        const len=u8[o+5];
         const a=x-250+u(o)/64, b=z-250+u(o+2)/64;
         const id=Math.floor(a/350)*100+Math.floor(b/350);
-        if (name.length>=3 && name.length<=12 && !/서울/.test(name) && !signCells.has(id)) {
+        o+=6+len;
+        if (signCells.has(id)) continue;
+        const name=decoder.decode(u8.subarray(o-len,o));
+        if (name.length>=3 && name.length<=12 && !/서울/.test(name)) {
           labels.push([name,'shop',a,b]);
           signCells.add(id);
         }
-        o+=6+len;
       }
     }
   }
   if (!buildings) {
     g.lineCap=g.lineJoin='round';
     for(let i=4;i>=0;i--) {
+      if (!paths[i]) continue;
       const w=[44,32,23,16,10][i];
       g.strokeStyle=['#ce8733','#d5a041','#d3b270','#c4bcac','#d8d4cc'][i];
       g.lineWidth=w+9;
