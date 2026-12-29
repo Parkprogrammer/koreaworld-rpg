@@ -37,6 +37,8 @@ import { pukan } from '../public/app-ext/north-world.js';
 import { createScenery as tileLane } from '../public/app-ext/north-pukan-lane.js';
 import { ragwon } from '../public/app-ext/north-world.js';
 import { createScenery as fishingBay } from '../public/app-ext/north-ragwon-bay.js';
+import { pujon } from '../public/app-ext/north-world.js';
+import { createScenery as highlands } from '../public/app-ext/north-pujon-farm.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -206,6 +208,7 @@ try{
   points.push([pasture.x,pasture.z],[pasture.x-92,pasture.z-159]);
   points.push([pukan.x,pukan.z],[pukan.x+34,pukan.z-12]);
   points.push([ragwon.x,ragwon.z],[ragwon.x-60,ragwon.z+355],[ragwon.x+225,ragwon.z+182]);
+  points.push([pujon.x,pujon.z],[pujon.x-90,pujon.z-20],[pujon.x+80,pujon.z+60]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -4641,6 +4644,108 @@ try{
       assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
       assert.equal(foot(X,Z),undefined);
       console.log('[PASS] Ragwon quay, house, cart, nets, seasons and release',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
+  // Ipal-ri. The ruts and steps follow the slope. The ox and cart
+  // share one harvest mesh with the worker, separate from the sheds.
+  {
+    const {x,z,angle}=pujon,theta=angle*Math.PI/180;
+    const c=Math.cos(theta),s=Math.sin(theta),at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const n=world.north,place=n.places.find(p=>p.name==='부전고원 배추밭길 (위치 추정)');
+    assert.equal(place?.en,'Pujon Highlands Cabbage Fields (approximate location)');
+    const [px,pz,yaw]=n.view(place.name,place.x,place.z);
+    const [X,Z]=at(-6.32,35.1),[tx,tz]=at(-6.42,7.1);
+    assert.ok(Math.hypot(X-px,Z-pz)<.08&&Math.cos(Math.atan2(tx-px,pz-tz)+yaw)>.999);
+    const old=globalThis.__game,media=globalThis.matchMedia,pref={matches:false},weather={mode:'clear'};
+    let hourNow=11;
+    globalThis.__game={clockH:()=>hourNow,weather};
+    globalThis.matchMedia=()=>pref;
+    try{
+      const row=highlands({T,scene,collider,sites:[pujon],terrain:n.terrain});
+      await row.ready;
+      const still=scene.getObjectByName('KP Pujon gardens'),team=scene.getObjectByName('KP Pujon harvest');
+      assert.ok(still&&team&&!team.visible);
+      const bed=measure(still,true,false,true),move=measure(team,false,false,true);
+      const light=still.material.emissiveMap;
+      const tris=bed.tris+move.tris,bytes=bed.bytes+move.bytes+light.image.data.byteLength;
+      assert.ok(tris<=42200&&bytes<1664000);
+      assert.equal(still.material.map.image.width,320);
+      const g=still.geometry,foot=row.surface.floor;
+      const count=collider.extra.length;
+      function clear(u,v){
+        const [x,z]=at(u,v),h=Math.max(foot(x,z)??-Infinity,surfaceAt(x,z));
+        assert.ok(!collider.push({x,z},.379,h+.453));
+        return h;
+      }
+      const step=(ms,k='summer',hour=11,pos=pujon)=>{
+        row.watch(()=>({k}),hour,pos);row.frame(ms,pos,hour);
+      };
+      step(30);
+      assert.ok(team.visible&&collider.extra.length===count+3);
+      for(const u of [-7.026,-5.17]){
+        let h=clear(u,-28);
+        for(let i=1;i<=393;i++){
+          const b=clear(u,-28+i*.2);
+          assert.ok(Math.abs(b-h)<.206);h=b;
+        }
+      }
+      for(let j=0;j<92;j++)clear(-13.141+j*.12,22.821);
+      const bones=Object.fromEntries(team.skeleton.bones.map(b=>[b.name,b]));
+      const point=(id,...p)=>new T.Vector3(...p).applyMatrix4(bones[id].matrixWorld);
+      const green=g.attributes.color.array.slice(),start=point('harvest');
+      const stay=['wheel1','front-1foot','boot1'].map(id=>[id,point(id)]);
+      for(let j=1;j<=34;j++){
+        step(30+j*98);
+        for(const [id,p]of stay)assert.deepEqual(point(id),p);
+        for(const d of [-1,1]){
+          const grip=point('harvest',-.036,-.035,.158*d);
+          assert.ok(grip.distanceTo(point('hand'+d))<.0001);
+        }
+      }
+      assert.ok(start.distanceTo(point('harvest'))>.181);
+      const full=g.drawRange.count;
+      step(3790,'spring');
+      const young=g.drawRange.count;
+      assert.ok(!team.visible&&collider.extra.length===count&&young<full);
+      step(3900,'bare');
+      assert.ok(!team.visible&&g.drawRange.count<young);
+      const [a,b]=at(2.592,22.653);
+      step(4150,'autumn',9,{x:a,z:b});
+      assert.ok(!team.visible&&collider.extra.length===count);
+      assert.notDeepEqual(g.attributes.color.array,green);
+      pref.matches=true;
+      step(4660,'autumn');
+      assert.ok(team.visible&&g.drawRange.count===full);
+      const leaf=point('harvest'),ear=point('left');
+      step(5870);
+      assert.deepEqual(point('harvest'),leaf);assert.deepEqual(point('left'),ear);
+      assert.deepEqual(g.attributes.color.array,green);
+      pref.matches=false;
+      weather.mode='rain';step(6300);
+      assert.ok(!team.visible&&collider.extra.length===count);
+      weather.mode='clear';step(6930,'summer',11,{x:x+180,z});
+      assert.ok(!team.visible);
+      step(7300,'summer',21);
+      assert.ok(!team.visible&&still.material.emissiveIntensity>0);
+      step(7720);
+      assert.ok(team.visible&&still.material.emissiveIntensity===0);
+      hourNow=17.5;
+      row.frame(8810,pujon);
+      assert.ok(!team.visible);
+      hourNow=7;
+      row.frame(9320,pujon);
+      assert.ok(team.visible);
+      let freed=false;
+      light.addEventListener('dispose',()=>{freed=true;});
+      row.dispose();row.dispose();
+      assert.ok(freed);
+      assert.equal(bed.getReleased(),3);assert.equal(move.getReleased(),2);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(X,Z),undefined);
+      console.log('[PASS] Pujon steps, ruts, seasonal harvest, tether and release',tris,'triangles',bytes,'bytes');
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;

@@ -24,6 +24,7 @@ import { foodStreet } from '../../public/app-ext/north-world.js';
 import { pasture } from '../../public/app-ext/north-world.js';
 import { pukan } from '../../public/app-ext/north-world.js';
 import { ragwon } from '../../public/app-ext/north-world.js';
+import { pujon } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1509,6 +1510,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...pasture,key:'pasture'},
   {...pukan,key:'pukan'},
   {...ragwon,key:'ragwon'},
+  {...pujon,key:'pujon'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -4683,6 +4685,40 @@ for(const p of heritage) {
     local.update(pos,new Map(),collider,()=>({k:'bare'}));
     local.vehicles.frame(900,pos);
     assert.ok(team.visible&&team.geometry.drawRange.count<day);
+    assert.ok(row.geometry.drawRange.count<summer&&row.material.emissiveIntensity>0);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// The worker, ox and cart share a seasonal schedule. A cancelled
+// arrival must leave the farm lane ready for a second visit.
+{
+  const {x,z}=pujon,pos={x:x-4,z:z+22};
+  const name='KP Pujon gardens',moving='KP Pujon harvest';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [11,17]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.visible&&row&&!row.material.emissiveIntensity);
+    const summer=row.geometry.drawRange.count;
+    const floor=local.deck(pos.x,pos.z);
+    assert.ok(floor>1287&&floor<1293);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(!team.visible);
     assert.ok(row.geometry.drawRange.count<summer&&row.material.emissiveIntensity>0);
     await local.prime(0,0,collider);
     assert.ok(!team.parent&&!row.parent);
