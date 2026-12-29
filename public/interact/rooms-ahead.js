@@ -10,7 +10,10 @@ export const SPOT = 1.2;    // m
 export const FORGET = 6;    // s away from the door until the room is given back
 
 const HOURS = .25;          // light through the window: a room made at most a quarter of a game hour ago looks the same
-const nextFrame = () => new Promise(done => { const t = setTimeout(done, 100); globalThis.requestAnimationFrame?.(() => { clearTimeout(t); done(); }); });   // a hidden page draws no frames
+const nextFrame = () => new Promise(done => {
+  const ask = globalThis.requestAnimationFrame, id = ask?.(() => { clearTimeout(t); done(); });
+  const t = setTimeout(() => { globalThis.cancelAnimationFrame?.(id); done(); }, 100);   // a hidden page draws no frames
+});
 
 // The street finds the shop in front of the player anew several times a second, so its place and name tell it.
 const door = (a, b) => a === b || !!a && !!b && a.sk === b.sk && a.name === b.name && a.x === b.x && a.z === b.z;
