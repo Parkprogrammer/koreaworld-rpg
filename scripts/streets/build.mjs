@@ -27,6 +27,12 @@ export function row(e, key) {
   if (e.bayWidth) { if (!(e.bayWidth >= .5 && e.bayWidth <= 25)) throw new Error(`${who}: bayWidth`); flags |= Math.round(e.bayWidth * 10) << 12; }
   return [+x.toFixed(2), +z.toFixed(2), e.wall, e.roof || 0, e.accent || 0, STYLE[e.style] * 100 + (e.style === 'glass' ? 0 : WINDOWS[e.windows] || 0), flags];
 }
+/** Landmark models that stand over a point. The map's building there is only their base, cut low on purpose: it must not grow through the model */
+export function modelsOver(x, z) {
+  modelsOver.list ||= json('public/data/landmarks-meta.json').meta.filter(m => m.coll).map(m => ({ ...m, x: m.x ?? (m.lon - 126.978) * 88237.38, z: m.z ?? (37.5665 - m.lat) * 110950 }));
+  const inside = (u, v, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > v) !== (p[j][1] > v) && u < (p[j][0] - p[i][0]) * (v - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+  return modelsOver.list.filter(m => { const dx = x - m.x, dz = z - m.z, c = Math.cos(m.ry || 0), s = Math.sin(m.ry || 0), u = dx * c - dz * s, v = dx * s + dz * c; return Math.hypot(dx, dz) < 250 && m.coll.some(b => Array.isArray(b) ? u > b[0] && u < b[1] && v > b[2] && v < b[3] : b.pts && inside(u, v, b.pts)); }).map(m => m.id);
+}
 /** Path -> text of every file */
 export function outputs() {
   const out = new Map();
