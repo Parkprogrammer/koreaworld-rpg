@@ -30,7 +30,8 @@ const tile=(a,d,p,q,y)=>[[a,y,q],[d,y,q],[d,y,p],[a,y,p]];
 const front=(a,d,y,h,v)=>[[a,y,v],[d,y,v],[d,h,v],[a,h,v]];
 const side=(p,q,y,h,x)=>[[x,y,q],[x,y,p],[x,h,p],[x,h,q]];
 const plan=project([[-34.48,-32.314],[16.37,-35.259],[59.64,-39.128],[60.19,10.38],
-  [60.29,54.17],[53.67,72.855],[-21.213,71.01],[-30.456,50.289],[-33.857,44.37]]);
+  // Follow the bend where two parking rows end beside the foyer.
+  [60.29,54.17],[53.67,72.855],[-21.213,71.01],[-29.51,56.25],[-30.456,50.289],[-33.857,44.37]]);
 function stop(P,h,y){
   viewColl.push(coll.length);
   coll.push({pts:outward(P),h,...(y==null?{}:{low:y})});

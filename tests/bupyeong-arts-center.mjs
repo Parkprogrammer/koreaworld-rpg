@@ -12,6 +12,12 @@ for(let i=0;i<10;i++){
 await checkCivic({
   id:'bupyeong-arts-center',x:-24092,z:9343,ry:-2.3562,h:27.862,dem:43.8,
   entry:[-.46,39.245],fallback:41.87,hidden:[10],excludeYards:true,
+  // No isolated stripes at the bend beside the foyer. Leave the
+  // parking spaces on the other side of the bend intact.
+  parkingCells:{
+    clip:[[-24113,9279],[-24109,9281]],
+    keep:[[-24109,9275],[-24105,9279]],
+  },
   clearance:6,pathClearance:5,meshClearance:4,
   clearWalk:[[-6.428,41.184],[-.46,40.364],[5.821,40.32]],
   check({wall,walk,sight,roof,nightAt}){
