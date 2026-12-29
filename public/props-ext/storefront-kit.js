@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'lattice', 'onggi', 'sot'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,9 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'onggi') onggiWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'sot') sotWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'lattice') latticeWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +404,73 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// Jangansa approach restaurants. Window displays do not change the doorway.
+function onggiWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .085, b = r - .085, span = b - a;
+  if (!open || span < .49) return;
+  const n = Math.min(5, Math.floor(span / .46)), y = sill + .09;
+  const glazes = ['#55312a', '#69422d', '#44342e'].map(rgb), ochre = rgb('#b78852');
+  W.box(a, b, y - .065, y, .018, .33, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + (i + .5) * span / n, h = .37 + .21 * rnd(seed, i);
+    const clay = glazes[(seed + i) % glazes.length], sides = near ? 12 : 6;
+    W.cyl(x, .18, y, y + h * .54, .117, .175, sides, clay, S.paint, false);
+    W.cyl(x, .18, y + h * .54, y + h * .94, .175, .116, sides, clay, S.paint, false);
+    W.cyl(x, .18, y + h * .94, y + h, .14, .126, sides, clay, S.paint);
+    if (!near) continue;
+    W.cyl(x, .18, y + h * .48, y + h * .53, .174, .178, 12, ochre, S.paint, false);
+    W.cyl(x, .18, y + h, y + h + .033, .037, .029, 8, clay, S.paint);
+    for (const s of [-1, 1]) W.box(x + s * .17 - .027, x + s * .17 + .027, y + h * .63, y + h * .69, .155, .216, clay, S.paint);
+  }
+}
+
+function sotWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .081, b = r - .081, span = b - a;
+  if (!open || span < .425) return;
+  const n = Math.min(4, Math.floor(span / .41)), y = sill + .066;
+  const iron = rgb('#474748'), lid = rgb('#72716b'), clay = rgb('#96543c');
+  W.box(a, b, y - .06, y, .023, .363, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + (i + .5) * span / n, d = .188, sides = near ? 12 : 6;
+    const h = y + .224 + .047 * rnd(seed, i);
+    W.cyl(x, d, y, y + .086, .134, .161, sides, clay, S.brick, false);
+    W.cyl(x, d, y + .086, h - .06, .115, .161, sides, iron, S.steel, false);
+    W.cyl(x, d, h - .06, h, .161, .142, sides, iron, S.steel, false);
+    W.cyl(x, d, h, h + .048, .164, .051, sides, lid, S.steel);
+    if (!near) continue;
+    W.cyl(x, d, h - .006, h + .011, .166, .166, 12, iron, S.steel, false);
+    W.cyl(x, d, h + .048, h + .082, .019, .036, 8, trim, S.wood);
+    for (const sign of [-1, 1]) {
+      const u = x + sign * .167;
+      W.box(u - .025, u + .025, h - .064, h - .034, d - .036, d + .036, iron, S.steel);
+    }
+    W.box(x - .059, x + .059, y + .009, y + .06, .307, .343, iron, S.paint, 'btlr');
+  }
+}
+
+function latticeWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .055, b = r - .055, bottom = sill + .051, top = 2.374;
+  if (!open || b - a < .44 || bottom >= top - .65) return;
+  const n = Math.max(1, Math.min(5, Math.floor((b - a) / .596))), w = (b - a) / n;
+  const wood = mul(trim, 1.48 + .25 * rnd(seed, 1));
+  // Open centres let the light of the game window through.
+  for (let i = 0; i < n; i++) {
+    const u = a + i * w, v = u + w, d = i % 2 ? .115 : .086;
+    for (const x of [u, v - .038]) W.box(x, x + .038, bottom, top, .036, d, trim, S.wood, 'bt');
+    for (const h of [bottom, top - .058]) W.box(u + .038, v - .038, h, h + .058, .036, d, trim, S.wood, 'lr');
+    for (const h of [bottom + .296, top - .336]) W.box(u + .038, v - .038, h, h + .032, .047, d, wood, S.wood, 'lr');
+    if (!near) continue;
+    for (const x of [u + .107, v - .128]) W.box(x, x + .021, bottom + .058, top - .058, .044, d - .006, wood, S.wood, 'bt');
+    for (const y of [bottom + .1, top - .29]) {
+      for (const h of [y, y + .172]) W.box(u + .038, v - .038, h, h + .018, .05, d, wood, S.wood, 'lr');
+      const pitch = (w - .239) / 4;
+      for (let j = 1; j <= 3; j++) {
+        const x = u + .119 + j * pitch;
+        W.box(x - .009, x + .009, y + .018, y + .172, .047, d - .005, wood, S.wood, 'bt');
+      }
+    }
   }
 }
