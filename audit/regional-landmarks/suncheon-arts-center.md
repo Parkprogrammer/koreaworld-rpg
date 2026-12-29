@@ -1,0 +1,44 @@
+# 순천문화예술회관 / Suncheon Culture and Arts Center
+
+## 위치와 자료 / Site and references
+
+큰 지붕 앞에 반원형 차양이 낮게 걸려 있고 옆길에서는 둥근 계단실이 먼저 보인다. 거리 사진과 건물 외곽선을 대조해 출입구, 계단실과 무대 뒤쪽의 높이 차를 잡았다.
+
+A barrel canopy sits below the main roof. From the side street the round stair tower comes into view first. Street photographs and the mapped footprint informed the relative heights of the entrance, stairs and stage house.
+
+- [디지털순천문화대전, 순천문화예술회관 / Digital Encyclopedia of Suncheon Culture](https://www.grandculture.net/suncheon/dir/GC07600943)
+- OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). [Way 471949053](https://www.openstreetmap.org/way/471949053).
+
+모형 기준점에서 가장 높은 부분까지 29.41m로 잡았다. 지붕 형태와 세부 높이, 창호, 마감재와 조명, 조경 및 보행로 경사는 추정값이다.
+
+The model rises 29.41 m above its local origin. Roof profiles, intermediate heights, windows, finishes, lighting, planting and walkway grades are estimates.
+
+## 외관과 길 / Exterior and approach
+
+처마를 따라 일곱 줄로 기와의 단을 나누고 중앙에 파란 고창을 남겼다. 현관 양옆의 천에는 직접 그린 호와 물결 무늬를 넣었다. 한쪽 끝이 좁아지는 표지석 옆에는 덩굴과 측백나무를 배치했다.
+
+Seven horizontal courses wrap around the hips of the roof below the blue clerestory. Original arcs and waves decorate the two lengths of cloth beside the entrance. A vine and a cypress frame a stone sign that tapers to one side.
+
+차양 가운데 받침이 맞은편 시야를 가려 중앙 경간을 열었다. 앞마당 쪽 계단 옆 화단을 물리고 진입 경사로 끝을 현관 쪽으로 당겼다. 간략 지형에서도 경사로가 차도 가장자리에 닿지 않는다. 양쪽 계단 벽 뒤로 통로를 더 내어 지형이 먼저 낮아지는 모서리도 이어지게 했다.
+
+The central supports blocked the view across the entrance. The middle span is now open. The planters sit farther back from the stairs and the bottom of the ramp moved towards the doors to clear the road edge on coarse terrain. The side paths now wrap behind the stair walls where the ground drops away early on the coarse terrain.
+
+## 보행과 시야 / Walking and sight lines
+
+기존 일반 건물 1동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 71개 경로를 각각 왕복했다. 총 79,584스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 112스텝은 높이 차가 20cm 이상이었다. 최대 25.71cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 16.91cm였다.
+
+The model takes the place of 1 generic building. The walking code followed 71 routes in both directions on detailed, fast and offline terrain. Across 79,584 steps the walker stayed grounded and within 1 mm of the intended line. At the road edge, 112 steps changed height by at least 20 cm, up to 25.71 cm. Heights there matched the original road to within 0.1 mm. The largest step elsewhere was 16.91 cm.
+
+출입구에서 카메라와 모형 표면 사이의 거리를 120회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 19.9cm였다.
+
+We measured the gap between the camera and the model on 120 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 19.9 cm.
+
+## 재생성 / Reproduction
+
+GLB 963,744 bytes, 15,376 triangles, 2 draws.
+
+```sh
+node scripts/gen-suncheon-arts-center.mjs
+node tests/suncheon-arts-center.mjs
+node tests/museum-entrance-cameras.mjs
+```

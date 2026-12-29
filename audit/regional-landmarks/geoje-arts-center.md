@@ -1,0 +1,46 @@
+# 거제문화예술회관 / Geoje Culture and Arts Center
+
+## 위치와 자료 / Site and references
+
+장승포항 쪽 낮은 건물과 언덕 위 공연장이 서로 다른 높이에 선다. 항구에서 올려다본 두 지붕의 간격과 정원 위에서 보이는 굴곡을 기준으로 배치했다.
+
+The low wing faces Jangseungpo Harbour. The auditoriums stand uphill. Their spacing follows the gap between the two rooflines seen from the quay and the bends visible from the garden.
+
+- [공연장 안내 / Auditoriums](https://www.geojeart.or.kr/hall/hall_1.asp)
+- [거제문화예술회관 사진 / Exterior views](https://www.geojeart.or.kr/communication/communication_3.asp)
+- [개관 당시 보도 / Coverage of the opening](https://www.ohmynews.com/NWS_Web/View/at_pg.aspx?CNTN_CD=A0000171076)
+- OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). [Way 471740995](https://www.openstreetmap.org/way/471740995), [Way 471740994](https://www.openstreetmap.org/way/471740994), [Way 1249857355](https://www.openstreetmap.org/way/1249857355), [Way 1249857548](https://www.openstreetmap.org/way/1249857548).
+
+모형 기준점에서 가장 높은 부분까지 46.12m로 잡았다. 지붕 형태와 세부 높이, 창호, 마감재와 조명, 조경 및 보행로 경사는 추정값이다.
+
+The model rises 46.12 m above its local origin. Roof profiles, intermediate heights, windows, finishes, lighting, planting and walkway grades are estimates.
+
+## 외관과 길 / Exterior and approach
+
+두 공연장의 부채꼴 지붕은 폭과 높이가 다르다. 주차장 앞의 열린 기둥 사이로 계단이 보이고, 넓은 참에서 방향을 바꾸면 낮은 별관 위 정원으로 이어진다. 두 원형 마당을 잇는 길에 낮은 조명을 놓았다.
+
+The two fan roofs differ in span and rise. The open parking bays frame the stairs. From the broad landing a turn leads to the garden over the low wing. Small lamps follow the path between two circular clearings.
+
+공연장 사이로 지형 타일의 경계가 지나간다. 양쪽에서 같은 남측 지점을 높이 기준으로 삼아 현관의 바닥을 맞췄다. 계단 옆 벽은 비탈을 따라 낮춰 아래쪽에서 카메라를 가리지 않게 했다. 층계참 양옆에는 돌 받침을 이어 붙이고 경사로가 시작되는 자리에서 끊었다.
+
+A terrain tile boundary runs through the halls. Both tiles use the same point on the south slope to align the entrance floors. The walls beside the stairs descend with the hillside so the camera can see past them from the lower landing. The stone plinth wraps both ends of the first landing and stops at the foot of the ramp.
+
+## 보행과 시야 / Walking and sight lines
+
+기존 일반 건물 3동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 47개 경로를 각각 왕복했다. 총 286,074스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 한 걸음의 최대 높이 차는 11.35cm였다.
+
+The model takes the place of 3 generic buildings. The walking code followed 47 routes in both directions on detailed, fast and offline terrain. Across 286,074 steps the walker stayed grounded and within 1 mm of the intended line. The largest vertical step was 11.35 cm.
+
+출입구에서 카메라와 모형 표면 사이의 거리를 99회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 9.6cm였다.
+
+We measured the gap between the camera and the model on 99 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 9.6 cm.
+
+## 재생성 / Reproduction
+
+GLB 1,114,540 bytes, 17,409 triangles, 2 draws.
+
+```sh
+node scripts/gen-geoje-arts-center.mjs
+node tests/geoje-arts-center.mjs
+node tests/museum-entrance-cameras.mjs
+```

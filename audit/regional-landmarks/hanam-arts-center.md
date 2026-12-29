@@ -1,0 +1,44 @@
+# 하남문화예술회관 / Hanam Culture and Art Center
+
+## 위치와 자료 / Site and references
+
+광장을 감싼 세 동의 방향을 각각 확인했다. 대극장은 다른 두 동의 축에서 약 62도 돌아가 있어 비스듬한 유리 모서리를 따라 걸으면 전시동과 야외무대가 차례로 보인다.
+
+Three wings open to the plaza. The main auditorium is rotated about 62 degrees from the other two. Following its glazed corner brings the exhibition wing and the outdoor stage into view.
+
+- [하남문화예술회관 외관과 시설 / Exterior and facilities](https://www.ktourmap.com/spotDetails.jsp?contentId=1730693)
+- OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). [Way 468784016](https://www.openstreetmap.org/way/468784016), [Way 468784018](https://www.openstreetmap.org/way/468784018), [Way 468784017](https://www.openstreetmap.org/way/468784017).
+
+모형 기준점에서 가장 높은 부분까지 32.24m로 잡았다. 지붕 형태와 세부 높이, 창호, 마감재와 조명, 조경 및 보행로 경사는 추정값이다.
+
+The model rises 32.24 m above its local origin. Roof profiles, intermediate heights, windows, finishes, lighting, planting and walkway grades are estimates.
+
+## 외관과 길 / Exterior and approach
+
+대극장에는 두 줄의 출입문 위 낮은 차양과 상부 지붕을 따로 두었다. 전시동 계단은 위로 열린 석재 틀을 지나간다. 광장에는 엇갈린 화강석 줄눈을 넣고 나무 무대로 올라가는 단 끝에 등을 달았다.
+
+A low canopy shelters the two sets of auditorium doors below a separate high roof. The gallery stairs pass through a stone frame open to the sky. Staggered granite joints cross the square and small lamps mark the steps up to the timber stage.
+
+전시동 입구에 비스듬히 접근하면 카메라와 기둥 사이가 4cm도 남지 않았다. 기둥을 옮기고 유리문 옆 틈에 문설주를 넣었다. 문설주 네 곳을 향한 시선과 기둥 옆 대각선 접근을 따로 검사한다. 광장 두 모퉁이에서는 비탈의 윗선을 포장과 맞추고 도로 앞에서 끝냈다.
+
+An oblique approach to the gallery left less than 4 cm between a pier and the camera. The piers moved and jambs now close the gaps beside the glass. The checks include four sight lines towards the jambs and diagonal approaches beside the piers. At both corners of the square the sloping verge meets the paving and stops short of the road.
+
+## 보행과 시야 / Walking and sight lines
+
+기존 일반 건물 3동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 76개 경로를 각각 왕복했다. 총 143,364스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 30스텝은 높이 차가 20cm 이상이었다. 최대 23.55cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 14.78cm였다.
+
+The model takes the place of 3 generic buildings. The walking code followed 76 routes in both directions on detailed, fast and offline terrain. Across 143,364 steps the walker stayed grounded and within 1 mm of the intended line. At the road edge, 30 steps changed height by at least 20 cm, up to 23.55 cm. Heights there matched the original road to within 0.1 mm. The largest step elsewhere was 14.78 cm.
+
+출입구에서 카메라와 모형 표면 사이의 거리를 197회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 18.0cm였다.
+
+We measured the gap between the camera and the model on 197 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 18.0 cm.
+
+## 재생성 / Reproduction
+
+GLB 1,112,196 bytes, 18,287 triangles, 2 draws.
+
+```sh
+node scripts/gen-hanam-arts-center.mjs
+node tests/hanam-arts-center.mjs
+node tests/museum-entrance-cameras.mjs
+```
