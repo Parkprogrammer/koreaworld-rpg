@@ -42,6 +42,7 @@ export const DISTRICTS = [
   { files: ['beomil-gold', 'beomil-fabric'], box: [183323, 183899, 268649, 269922], tiles: [366, 367, 537, 539] }, // Beomil and Busanjin Market, Busan
   { files: ['daeyeon-college'], box: [187070, 187764, 269225, 269810], tiles: [374, 375, 538, 539] }, // Daeyeon university dining streets, Busan
   { files: ['yeonhwa-divers', 'yeonhwa-anchovy'], box: [198040, 199195, 259130, 260980], tiles: [396, 398, 518, 521] }, // Yeonhwa-ri and Daebyeon port, Busan
+  { files: ['ilgwang-strand'], box: [198838, 199420, 254830, 255885], tiles: [397, 398, 509, 511] }, // Ilgwang beach and old village, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
