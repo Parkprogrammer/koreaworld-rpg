@@ -1,0 +1,13 @@
+{
+"note": "항구 동편. 건물색, 솥과 장독 배치는 추정입니다. / Estimated finishes, soup pots and jars.",
+"walls": [
+{"at":[179015.2,275525.9],"face":176,"bays":[{"out":[],"k":"nopotile","win":"sash","c":"#d7c8aa","trim":"#664c37","top":"wood","tc":"#574231","hood":null},{"out":[],"k":"nopo","win":"sash","wall":"brick","c":"#9b6241","trim":"#664634","hood":"metal","hc":"#606b56","deep":0.66}],"note":"estimate"},
+{"at":[179142.3,275536.6],"face":232,"bays":[{"out":[],"k":"shop","win":"big","c":"#eadaca","hood":null},{"out":[],"k":"clean","c":"#dddcd6","win":"big","trim":"#484e53"}],"note":"estimate"},
+{"at":[179017.3,275578],"face":186,"bays":[{"out":[],"k":"nopo","win":"sash","wall":"brick","c":"#9b6241","trim":"#664634","hood":"metal","hc":"#606b56","deep":0.66},{"out":[],"k":"old","win":"sot","sill":0.65,"c":"#d2bc94","wall":"stucco","trim":"#57402c","hood":"shingle","hc":"#454038","deep":0.64,"lamp":"goose"},{"out":[],"k":"nopotile","win":"sash","c":"#d7c8aa","trim":"#664c37","top":"wood","tc":"#574231","hood":null}],"note":"estimate"},
+{"at":[179004.2,275602.6],"face":339,"bays":[{"out":[],"k":"nopotile","win":"sash","c":"#d7c8aa","trim":"#664c37","top":"wood","tc":"#574231","hood":null}],"note":"estimate"},
+{"at":[179134.7,275805.6],"face":207,"bays":[null,{"out":[],"k":"shop","c":"#b6b8b1","win":"big","hood":"flat","hc":"#43494c","deep":0.55},{"out":[],"k":"shop","c":"#b6b8b1","win":"big","hood":"flat","hc":"#43494c","deep":0.55},{"out":[],"k":"shop","win":"big","c":"#eadaca","hood":null},null],"note":"estimate"},
+{"at":[178909.6,275875.6],"face":264,"bays":[{"out":[],"k":"nopo","win":"sash","wall":"brick","c":"#9b6241","trim":"#664634","hood":"metal","hc":"#606b56","deep":0.66},{"out":[],"k":"old","win":"onggi","wall":"stucco","sill":0.49,"c":"#c7b491","trim":"#71563c","hood":"shingle","hc":"#473c36","deep":0.68},{"out":[],"k":"nopo","win":"sash","wall":"brick","c":"#9b6241","trim":"#664634","hood":"metal","hc":"#606b56","deep":0.66}],"note":"estimate"},
+{"at":[178937.6,276052.7],"face":175,"bays":[{"out":[],"k":"shop","c":"#b6b8b1","win":"big","hood":"flat","hc":"#43494c","deep":0.55},{"out":[],"k":"shop","c":"#ded6c7","win":"showcase","hc":"#3c515e","deep":0.65},{"out":[],"k":"nopo","win":"sash","wall":"brick","c":"#9b6241","trim":"#664634","hood":"metal","hc":"#606b56","deep":0.66},{"out":[],"k":"old","win":"sot","sill":0.65,"c":"#d2bc94","wall":"stucco","trim":"#57402c","hood":"shingle","hc":"#454038","deep":0.64,"lamp":"goose"}],"note":"estimate"},
+{"at":[179023.9,276112.5],"face":167,"bays":[{"out":[],"k":"shop","c":"#b6b8b1","win":"big","hood":"flat","hc":"#43494c","deep":0.55},{"out":[],"k":"shop","win":"big","c":"#eadaca","hood":null}],"note":"estimate"}
+]
+}
