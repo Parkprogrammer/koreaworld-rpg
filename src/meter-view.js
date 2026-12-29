@@ -1,6 +1,7 @@
 // Low detail on small screens. Keep the source DEM, collision and the close
 // triangles intact. Only the renderer sees an alternative at long range.
 import { regroup, split } from './clusters.js';
+import { patchHalf } from './meter-mesh.js';
 import { spent } from './spent.js';
 import { RUN, FEW, SPAN } from '../public/lib/tile-ready.js';
 
@@ -33,22 +34,31 @@ function detailed(h, i, size) {
 function distant(h, out, marks, leaves, slots) {
   marks.fill(0);
   let n = 0, end = 0;
+  // Follow the same 4 m grid as the close mesh, starting two metres
+  // inside the square. Its cells can omit their centre or shared
+  // midpoints. Only divide where those vertices still exist.
   function square(a, w) {
-    // A missing centre means refineMeter already checked both diagonals,
-    // including split edges, to the close 2 cm tolerance. The outer legs
-    // still split at every metre needed by a neighbour or a tile seam.
-    if (w > 1 && (w > 2 || slots[a + GRID + 1]) && detailed(h, a, w)) {
-      const s = w / 2, k = GRID * s;
-      square(a, s); square(a + s, s); square(a + k, s); square(a + k + s, s);
+    const keep = detailed(h, a, w), u = w / 2, v = GRID * u;
+    if (keep && w > 2 && slots[a + u + v]) {
+      square(a, u); square(a + u, u); square(a + v, u); square(a + u + v, u);
       return;
     }
-    marks[a] = marks[a + w] = marks[a + GRID * w] = marks[a + GRID * w + w] = 1;
-    leaves[end++] = (a << 4) | (w - 1);
+    const b = a + GRID * w, c = a + w;
+    marks[a] = marks[b] = marks[c] = marks[b + w] = 1;
+    if (keep) {
+      if (slots[a + u]) marks[a + u] = 1;
+      if (slots[a + v]) marks[a + v] = 1;
+      if (slots[b + u]) marks[b + u] = 1;
+      if (slots[c + v]) marks[c + v] = 1;
+    }
+    leaves[end++] = (a << 4) | (keep ? 8 : 0) | (w - 1);
   }
   for (let i = 0; i < GRID; i++) marks[i] = marks[i * GRID] = marks[END * GRID + i] = marks[END + i * GRID] = 1;
-  for (let z = 0; z < 48; z += 8) for (let x = 0; x < 48; x += 8) square(z * GRID + x, 8);
-  for (let i = 0; i < 48; i += 2) { square(48 * GRID + i, 2); square(i * GRID + 48, 2); }
-  square(48 * GRID + 48, 2);
+  // Six 8 m blocks fit from 2 m to the far edge, including the last
+  // unsimplified strip. Cover the first row and column separately.
+  for (let z = 2; z < END; z += 8) for (let x = 2; x < END; x += 8) square(z * GRID + x, 8);
+  for (let i = 2; i < END; i += 2) { square(i, 2); square(i * GRID, 2); }
+  square(0, 2);
   // Split only the two outside legs of a triangle. Keep its diagonal.
   function half(a, u, v, w) {
     let i = 1, j = 1;
@@ -63,10 +73,17 @@ function distant(h, out, marks, leaves, slots) {
       out[n++] = b; out[n++] = a + v * j; out[n++] = c; c = a + v * j;
     }
   }
+  const retained = patchHalf((a, b, c) => { out[n++] = a; out[n++] = b; out[n++] = c; });
   for (let k = 0; k < end; k++) {
-    const code = leaves[k], a = code >> 4, w = (code & 15) + 1;
-    half(a, GRID, 1, w);
-    half(a + w * (GRID + 1), -GRID, -1, w);
+    const code = leaves[k], a = code >> 4, w = (code & 7) + 1;
+    if (code & 8) {
+      const b = a + w * GRID, c = a + w, d = b + w, centre = slots[(a + d) / 2];
+      retained(a, b, c, marks[(a + b) / 2], marks[(a + c) / 2], centre);
+      retained(d, c, b, marks[(d + c) / 2], marks[(d + b) / 2], centre);
+    } else {
+      half(a, GRID, 1, w);
+      half(a + w * (GRID + 1), -GRID, -1, w);
+    }
   }
   return n;
 }
@@ -84,7 +101,7 @@ export function* meterView(pack, sliced, rgb) {
   const extra = rgb ? Math.min(omitted * 8, Math.floor(vertices * 9 / 4)) : 0;
   const coarse = new Uint32Array((100 * 100 - meter.length * 25) * 6);
   const slots = new Uint16Array(COUNT), marks = new Uint8Array(COUNT);
-  const leaves = new Uint16Array(2500), out = new Uint16Array(FACES);
+  const leaves = new Uint16Array(625), out = new Uint16Array(FACES);
   let src = 0, offset = 0, total = idx.length;
   for (const patch of meter) {
     if (sliced) yield;

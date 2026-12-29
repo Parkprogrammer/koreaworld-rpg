@@ -320,7 +320,8 @@ pool.free(terrStep.value);
   };
   // The RGB stream ends between two 32-bit words. The index upload
   // crosses the frame cap and must resume at the next complete word.
-  const a = reserve(240);
+  // A flat 4 m grid now fits many more squares under the same cap.
+  const allSquares = 20 * 20, a = reserve(allSquares);
   const color = a.page.m.geometry.attributes.color;
   assert.equal(color.itemSize, 3);
   assert.ok(color.normalized && color.array instanceof Uint8Array);
@@ -341,7 +342,7 @@ pool.free(terrStep.value);
   let disposed = 0;
   a.page.m.geometry.addEventListener('dispose', () => disposed++);
   shell.free(a);
-  const b = reserve(240);
+  const b = reserve(allSquares);
   assert.equal(b.page, a.page, 'reuse in the same batch');
   await Promise.resolve();
   assert.equal(disposed, 0, 'the next upload has a reservation');

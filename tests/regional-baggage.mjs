@@ -398,6 +398,37 @@ for (const kind of ['regional', 'hub', 'legacy', 'hand', 'replaced', 'recovered'
   }
 }
 
+// A stopped manual flight never goes through the arrival belt. The
+// receipt and the exit notice share one toast so neither replaces the other.
+for (const kind of ['exit','disconnect','legacy','hand','replaced','airborne']) {
+  const { st, ride, step, messages } = depart(yeosu, gimpo, kind === 'hand' ? null : tag);
+  const pass = st.airTrip;
+  if (kind === 'legacy') pass.tag = null;
+  const airborne = kind === 'airborne';
+  let captain = { id: 1, name: 'A', attitude: { gear: airborne ? 0 : 3, pitch: 0, roll: 0 },
+    tx: 1, ty: airborne ? 50 : 1, tz: 1, tyaw: 0 };
+  st.airCrew = { captain: () => captain };
+  step(.1);
+  messages.length = 0;
+  const next = { bag: 'sent', tag: 'OTHER' };
+  if (kind === 'replaced') st.airTrip = next;
+  if (kind === 'disconnect' || airborne) captain = null;
+  else { ride.leave(); ride.leave(); }
+  step(2.1);
+  const returned = ['exit','disconnect','legacy'].includes(kind);
+  assert.equal(st.airRide, null);
+  assert.equal(st.airTrip, kind === 'replaced' ? next : null);
+  assert.equal(st.onGround, !airborne);
+  assert.equal(messages.length, 1, kind);
+  assert.match(messages[0], /비행기에서 내렸습니다/);
+  assert.equal(messages[0].includes('부친 가방을 받았습니다'), returned, kind);
+  assert.equal(messages[0].includes(tag), returned && kind !== 'legacy');
+  assert.ok(!messages[0].includes(next.tag));
+  assert.equal(pass.bag, returned ? '' : kind === 'hand' ? 'hand' : 'sent');
+  if (returned) assert.equal(pass.tag, null);
+  assert.equal(next.bag, 'sent');
+}
+
 for (const cause of ['timeout', 'cancel', 'new trip', 'pilot lost', 'mode']) {
   const { st, ride, step } = depart(yeosu, gimpo, tag);
   const next = { bag: 'hand' };

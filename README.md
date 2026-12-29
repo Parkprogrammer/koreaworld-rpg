@@ -6,7 +6,7 @@
 
 [English](#korea-openworld-opensource-project-ko-op-korea) | [한국어](#한국어)
 
-[Play in your browser](https://yj-yu.github.io/koreaworld-rpg/?lang=en) | [한국어로 플레이](https://yj-yu.github.io/koreaworld-rpg/?lang=ko) | [Download for Windows or Mac](https://github.com/yj-yu/koreaworld-rpg/releases/tag/pc-v1.6.8) | [Explore KO-OP](https://yj-yu.github.io/koreaworld-rpg/project/?lang=en)
+[Play in your browser](https://yj-yu.github.io/koreaworld-rpg/?lang=en) | [한국어로 플레이](https://yj-yu.github.io/koreaworld-rpg/?lang=ko) | [Windows, Mac and Android](https://github.com/yj-yu/koreaworld-rpg/releases/tag/pc-v1.6.8) | [Explore KO-OP](https://yj-yu.github.io/koreaworld-rpg/project/?lang=en)
 
 Start on a sidewalk in Seoul. Watch two pedestrians make room for each other, then open the citizen dashboard from the menu. Pick a citizen and compare what they are doing with what comes next. Who is heading home when the rest of the city goes to work?
 
@@ -49,6 +49,12 @@ cd koreaworld-rpg
 npm install
 npm run dev            # http://localhost:5199
 ```
+
+### Phone
+
+**Android**　[Download the signed 1.6.8 APK](https://github.com/yj-yu/koreaworld-rpg/releases/download/pc-v1.6.8/KO-OP-1.6.8-android.apk) without a GitHub account. The small installer opens the game in Android System WebView. Use Wi-Fi on first launch and choose **Play now** to start while files download. Requires Android 7 or later, OpenGL ES 3 and a compatible WebView. [Verify the download](https://github.com/yj-yu/koreaworld-rpg/releases/download/pc-v1.6.8/SHA256SUMS-android.txt)
+
+**iPhone**　Open [KO-OP](https://yj-yu.github.io/koreaworld-rpg/) in Safari. Tap **Share**, then **Add to Home Screen**. Turn on **Open as Web App** if shown, then tap **Add**. The web app needs an internet connection.
 
 ### Desktop app
 
@@ -147,7 +153,7 @@ External AI coding assistants and automated agents: see [AI-USE-POLICY.md](AI-US
 
 # 한국어
 
-[한국어로 플레이](https://yj-yu.github.io/koreaworld-rpg/?lang=ko) | [Windows와 Mac 다운로드](https://github.com/yj-yu/koreaworld-rpg/releases/tag/pc-v1.6.8) | [프로젝트 소개](https://yj-yu.github.io/koreaworld-rpg/project/?lang=ko)
+[한국어로 플레이](https://yj-yu.github.io/koreaworld-rpg/?lang=ko) | [Windows, Mac, Android 다운로드](https://github.com/yj-yu/koreaworld-rpg/releases/tag/pc-v1.6.8) | [프로젝트 소개](https://yj-yu.github.io/koreaworld-rpg/project/?lang=ko)
 
 서울의 보도에서 마주 오는 두 사람이 어떻게 길을 비켜 주는지 지켜보세요. 메뉴에서 시민 상황판을 열고 한 사람을 골라 지금 하는 일과 다음 일정을 비교해 보세요. 남들이 출근할 때 집으로 돌아가는 사람은 누구일까요?
 
@@ -189,6 +195,12 @@ cd koreaworld-rpg
 npm install
 npm run dev            # http://localhost:5199
 ```
+
+### 스마트폰
+
+**안드로이드**　GitHub 계정 없이 [서명된 1.6.8 APK](https://github.com/yj-yu/koreaworld-rpg/releases/download/pc-v1.6.8/KO-OP-1.6.8-android.apk)를 받으세요. 첫 실행 때 게임 파일을 받으므로 Wi-Fi를 권장합니다. **바로 시작**을 누르면 받는 동안에도 플레이할 수 있습니다. Android 7 이상과 OpenGL ES 3를 지원하는 기기, 게임과 호환되는 Android 시스템 WebView가 필요합니다. [다운로드 파일 검증](https://github.com/yj-yu/koreaworld-rpg/releases/download/pc-v1.6.8/SHA256SUMS-android.txt)
+
+**아이폰**　Safari에서 [KO-OP](https://yj-yu.github.io/koreaworld-rpg/)을 열고 **공유 → 홈 화면에 추가**를 누르세요. **웹 앱으로 열기**가 보이면 켜고 **추가**를 누르세요. 웹 앱에는 인터넷 연결이 필요합니다.
 
 ### 데스크톱 앱
 
