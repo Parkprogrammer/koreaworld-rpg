@@ -28,6 +28,7 @@ export const DISTRICTS = [
   { files: ['gunam-beach'], box: [192280, 192775, 266530, 267120], tiles: [384, 385, 533, 534] }, // Gunam-ro and the market entrance, Haeundae, Busan
   { files: ['gwangan-shore'], box: [188350, 189095, 267470, 268410], tiles: [376, 378, 534, 536] }, // Gwangalli beachfront, Busan
   { files: ['choryang-shanghai'], box: [181560, 181908, 271830, 272250], tiles: [363, 363, 543, 544] }, // Choryang Chinatown and Shanghai Street, Busan
+  { files: ['jangjeon-campus'], box: [185858, 186454, 258905, 259393], tiles: [371, 372, 517, 518] }, // Pusan National University shopping streets, Jangjeon, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
