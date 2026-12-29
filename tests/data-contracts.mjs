@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { source as deskServices, attach as attachDesks } from '../public/journey/regional-pass/desks/services.js';
 import { source as deskRegister, validate as validateDesks } from '../public/journey/regional-pass/desks/register.js';
 import { regions as campRegions, validate as checkCamps } from '../public/journey/trails/camps/catalog.js';
 import { areas as mealAreas } from '../public/journey/meals/areas.js';
@@ -625,7 +626,9 @@ buildConsumers['skywatch/sites.json'] = ['public/skywatch/site.js']; // tests/sk
 for (const path of files('public/data/museums', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/museums/index.js']; // tests/museums.mjs
 for (const f of ['index', 'towers', ...json('building-names/index.json').tiles.map(id => 't_' + id)]) buildConsumers[`building-names/${f}.json`] = ['public/props-ext/building-names/' + (f === 'towers' ? 'towers.js' : 'numbers.js')]; // tests/building-names-bake.mjs
 assert.equal(deskRegister.href, new URL('../public/data/regional-desks.json', import.meta.url).href);
-validateDesks(json('regional-desks.json'));
+assert.equal(deskServices.href, new URL('../public/data/desk-services.json', import.meta.url).href);
+attachDesks(validateDesks(json('regional-desks.json')), json('desk-services.json'));
+buildConsumers['desk-services.json'] = ['public/journey/regional-pass/desks/services.js'];
 buildConsumers['regional-desks.json'] = ['public/journey/regional-pass/desks/register.js'];
 buildConsumers['grounds/grounds.json'] = ['public/grounds/site.js']; // tests/grounds-data.mjs
 for (const id of ['index', ...json('junction-names/index.json').tiles]) buildConsumers[`junction-names/${id}.json`] = ['public/traffic-ext/junction-names/index.js']; // tests/junction-names-bake.mjs
