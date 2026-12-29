@@ -197,13 +197,20 @@ export function createHarbours({ THREE, scene, boats }) {
     shade(1, tr('{to}까지 가는 중', { to: nm(to) }) + '\n' + tr('실제 뱃길 {t}은 건너뛰어요.', { t: time }));
   }
   function carryOver(dt) {
-    const J = jump, g = G(), S0 = g.st, P = J.to; J.t += dt;
+    let J = jump;
+    const g = G(), S0 = g.st, P = J.to; J.t += dt;
     if (J.t < 0.65) return; // until the picture is dark
     const q = now(P.l), p = poseAt(P.l, P.e, q), s = sin(p.yaw), c = cos(p.yaw);
+    // A second suspension can span a sailing even after streaming starts.
+    // Keep the original ticket until landing. The elapsed voyage has already
+    // been charged to the clock, and a late offshore load must not mark the
+    // replacement berth request ready.
+    if (!J.ashore && (q.n > J.sailing || q.stage === 'out' && q.sea > 3)) {
+      if (J.done) J = jump = { from: J.from, to: P, t: J.t, ashore: true, local: true };
+      else J.ashore = true;
+    }
     if (!J.done) {
       J.done = true;
-      // A second suspension can happen during the fade itself.
-      if (q.n > J.sailing || q.stage === 'out' && q.sea > 3) J.ashore = true;
       // For a direct landing stream the berth, not the other ship. At sea
       // the latter can be farther from the quay than its construction radius.
       const x = J.ashore ? P.at[0] : p.x, z = J.ashore ? P.at[1] : p.z;
@@ -222,7 +229,7 @@ export function createHarbours({ THREE, scene, boats }) {
       }
       shade(0); jump = null;
       if (J.from) consume(J.from);
-      ride = J.ashore ? null : { P, stage: q.stage, pose: p, n: q.n, at: [J.b, J.y, J.a] };
+      ride = J.ashore ? null : { P, g, owner: S0, stage: q.stage, pose: p, n: q.n, at: [J.b, J.y, J.a] };
       if (J.ashore) say('{to}에 도착했어요.', { to: nm(P) });
     }
   }
@@ -253,35 +260,41 @@ export function createHarbours({ THREE, scene, boats }) {
       passenger.n === passenger.fined && aboard(owner, passenger.pose, P.K);
     if (!current() || has(P)) return;
     const n = passenger.fare;
-    if (!pay(q, n)) { if (current()) ashore(P); return; }
+    if (!pay(q, n)) { if (current()) landHere(P); return; }
     issue(P);
     say('배 안에서 {to} 승선권을 샀어요. {n}원', { to: nm(other(P)), n: won(n) });
   }
   function passenger(dt) {
-    const g = G(), S0 = g?.st; if (!S0?.pos) return; if (jump) return carryOver(dt);
+    const g = G(), S0 = g?.st;
+    // A saved deck pose belongs to the player who boarded. A new session
+    // or vehicle must not inherit the crossing, even during a local landing.
+    if (ride && (ride.g !== g || ride.owner !== S0 || S0?.mode !== 'walk')) {
+      ride = null;
+      if (jump) { jump = null; shade(0); }
+      return;
+    }
+    if (!S0?.pos) return;
+    if (jump) return carryOver(dt);
     // after a pause (hidden tab, long hitch) the boat has gone on without its passenger: bring them back to their place on it
     if (ride?.pose && S0.mode === 'walk') {
       const R = ride, q = now(R.P.l), b = poseAt(R.P.l, R.P.e, q), a = R.pose;
-      // A suspended tab can skip both departure and the offshore handoff.
-      // At the quay require a valid ticket and a player still on that deck.
-      // A later cycle at the same berth is a different sailing entirely.
+      // The client can miss both departure and the offshore handoff.
       const later = q.n > R.n;
       const pastCut = later || q.n === R.n && q.stage === 'in';
-      if (pastCut && R.stage === 'quay' && has(R.P)) {
+      if (pastCut && (R.stage === 'quay' || R.stage === 'out')) {
         if (!aboard(S0, a, R.P.K)) { ride = null; return; }
-        cut(R.P, a, later);
+        // Keep the original pose and sailing while the purse loads. Without
+        // a sale in progress, a missed departure ends at the original port.
+        if (has(R.P)) cut(R.P, a, later);
+        else if (pending?.rider !== R) landHere(R.P);
         return;
       }
-      // The two legs retrace the same path. The ship can be on the wrong
-      // leg with no measurable change in position.
-      const crossed = R.stage === 'out' && pastCut;
       const missed = R.stage === 'in' && later && (q.n > R.n + 1 ||
         q.stage !== 'quay' || q.left <= IN || !goes(R.P.l, q));
       // Proximity also includes swimmers and neighbouring decks. Only recover
       // a passenger on the last known deck. Someone already on the new deck
       // is handled by the regular scan below.
-      if ((crossed || missed || hypot(b.x - a.x, b.z - a.z) > 15) && aboard(S0, a, R.P.K)) {
-        if (crossed) { cut(R.P, a, later); return; }
+      if ((missed || hypot(b.x - a.x, b.z - a.z) > 15) && aboard(S0, a, R.P.K)) {
         if (missed) { landHere(R.P); return; }
         const s = sin(b.yaw), c = cos(b.yaw); S0.pos.set(b.x + R.at[2] * s + R.at[0] * c, R.at[1], b.z + R.at[2] * c - R.at[0] * s); S0.vy = 0; S0.yaw += b.yaw - a.yaw; S0.camYaw += b.yaw - a.yaw;
       }
@@ -301,19 +314,23 @@ export function createHarbours({ THREE, scene, boats }) {
       if (q === ride?.P) break;
     }
     if (!P) { ride = null; return; }
-    if (!ride || ride.P !== P) { ride = { P, stage: st.stage, paid: false }; if (st.stage === 'quay' && has(P)) say('{to}행 배에 탔어요. 곧 출항해요.', { to: nm(other(P)) }); }
+    if (!ride || ride.P !== P) { ride = { P, g, owner: S0, stage: st.stage, paid: false }; if (st.stage === 'quay' && has(P)) say('{to}행 배에 탔어요. 곧 출항해요.', { to: nm(other(P)) }); }
     const to = nm(other(P));
-    if (st.stage === 'quay' && st.left < IN - 1 && !has(P) && ride.fined !== st.n) { // stayed on, or came over the side
+    // A background tab can skip the entire fare check at gangway closure.
+    const departing = st.stage === 'out' || st.stage === 'quay' && st.left < IN - 1;
+    if (departing && !has(P) && ride.fined !== st.n) {
       ride.fined = st.n;
-      ride.fare = fareOf(P).won;
-      onboard(g, ride);
+      if (g.ensureQuests) {
+        ride.fare = fareOf(P).won;
+        onboard(g, ride);
+      } else issue(P); // Clients without a purse ride free, as at the counter.
     }
     if (ride.stage !== st.stage) {
       if (st.stage === 'out') say('출항해요. 갑판과 객실을 마음껏 돌아다니세요.'); else if (st.stage === 'quay') say('{to}에 도착했어요. 승선 다리로 내리세요.', { to: nm(P) });
       ride.stage = st.stage;
     }
     { const dx = S0.pos.x - p.x, dz = S0.pos.z - p.z, s = sin(p.yaw), c = cos(p.yaw); ride.pose = p; ride.n = st.n; ride.at = [dx * c - dz * s, S0.pos.y, dx * s + dz * c]; }
-    if (st.stage === 'out' && st.sea < 0.8) cut(P, p, false);
+    if (st.stage === 'out' && st.sea < 0.8 && has(P)) cut(P, p, false);
   }
   function ashore(P) { const Q = P.quay, S0 = G().st; if (!Q) return; const [x, z] = world(Q.pl, Q.at.ashore[0], Q.at.ashore[2]); S0.pos.set(x, Q.at.ashore[1], z); S0.vy = 0; }
   // at sea a passenger in a hurry can go straight to the other harbour
@@ -321,15 +338,18 @@ export function createHarbours({ THREE, scene, boats }) {
   const near = (x, z, out) => {
     if (!ride || jump) return;
     const current = ride, P = current.P, st = now(P.l), owner = G()?.st;
-    if (st.stage === 'quay') return;
+    if (st.stage === 'quay' || st.stage !== current.stage || st.n !== current.n) return;
+    if (st.stage === 'out' && !has(P)) return;
     const to = st.stage === 'out' ? other(P) : P;
     out.push({ kind: 'deck', x, z, d: 3, r: 4, low: 1, icon: '⏩', label: tr('{to}에 바로 도착하기', { to: nm(to) }), run: async () => {
       // A prompt can outlive a sailing or be tapped twice during the fade.
       const q = now(P.l);
       if (ride !== current || jump || q.stage !== st.stage || q.n !== st.n) return false;
       if (!owner?.pos || G()?.st !== owner || !aboard(owner, current.pose, P.K)) return false;
-      if (st.stage === 'out') cut(P, poseAt(P.l, P.e, q), true);
-      else landHere(P);
+      if (st.stage === 'out') {
+        if (!has(P)) return false;
+        cut(P, poseAt(P.l, P.e, q), true);
+      } else landHere(P);
       return true;
     } });
   };
@@ -342,7 +362,7 @@ export function createHarbours({ THREE, scene, boats }) {
   const api = {
     ports, landings, river, skew: 0, now, clock, get ticket() { return ticket; }, get ride() { return ride; }, get jump() { return jump; }, goes: P => goes(P.l, now(P.l)), buy,
     update(dt, Pl, tod) {
-      if (!Pl) return; const g = G(); let any = false; mat.userData.lit.value = litAt(tod);
+      if (disposed || !Pl) return; const g = G(); let any = false; mat.userData.lit.value = litAt(tod);
       if (!asked && g?.interact?.register) { asked = true; g.interact.register({ near }); }
       passenger(dt); // may take the player to the other harbour, so before the distances below
       for (const P of ports) {
@@ -363,7 +383,7 @@ export function createHarbours({ THREE, scene, boats }) {
       landings.update(dt, Pl); river.update(dt, Pl);
       if (any) clock.sync();
     },
-    dispose() { disposed = true; pending = null; ride = null; landings.dispose(); river.dispose(); for (const P of ports) { free(P); if (P.steer) steer(P, null); } mat.dispose(); shade(0); },
+    dispose() { disposed = true; pending = null; ride = jump = null; landings.dispose(); river.dispose(); for (const P of ports) { free(P); if (P.steer) steer(P, null); } mat.dispose(); shade(0); },
   };
   if (G()) G().harbours = api;
   return api;
