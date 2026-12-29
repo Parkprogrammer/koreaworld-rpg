@@ -1,5 +1,14 @@
 # 진주 국립저작권박물관 / National Copyright Museum, Jinju
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](jinju-copyright-museum-review.jpg)
+
+왼쪽은 교체 전(`15cee3e50`), 오른쪽은 교체 후(`4dbe3a1a7`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`15cee3e50`, left) and after (`4dbe3a1a7`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 35.1793594, 128.1354446, 방향은 -93.52°, 높이는 1.68m, 상하 각도는 16.04°, 시야각은 56°다.
+
+The last pair above was captured at 13:00 in clear summer weather. Camera settings were 35.1793594, 128.1354446 (latitude, longitude), heading -93.52°, height 1.68 m, pitch 16.04° and field of view 56°.
 
 ## 위치와 자료 / Site and references
 
@@ -25,6 +34,12 @@ Each slot on the long elevations has a sill and deep returns. The circular chang
 처음에는 계단 위쪽에서 서쪽 벽이 막혀 보였다. 모서리 발코니를 열고 위쪽 두 줄의 틈으로 하늘이 보이게 했다. 26단 계단과 중간 계단참을 거쳐 서쪽 출입구까지 오를 수 있다. 동쪽 문 옆의 기둥은 22cm 옮겨 문틀까지 카메라가 파고들지 않게 했다.
 
 The first west wall looked solid above the stair. An open corner balcony and two rows of slots now give a view of the sky. The 26 steps and intermediate landing lead all the way to the west door. Moving a post by the east door 22 cm leaves the camera clear of the jamb.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](jinju-copyright-museum.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 
