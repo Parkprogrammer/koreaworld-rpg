@@ -41,6 +41,7 @@ const haejuHotel=new URL('./north-haeju-hotel.js',import.meta.url).href;
 const majonHomes=new URL('./north-majon.js',import.meta.url).href;
 const noodleHouse=new URL('./north-sinhung.js',import.meta.url).href;
 const hotelRooms=new URL('./north-jangsusan.js',import.meta.url).href;
+const chongsanHomes=new URL('./north-chongsan-homes.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const musanRoofs=new URL('./north-musan-market.js',import.meta.url).href;
@@ -50,6 +51,7 @@ const rimhanHomes=new URL('./north-rimhan.js',import.meta.url).href;
 const namyangHomes=new URL('./north-namyang-roofs.js',import.meta.url).href;
 const songhakHomes=new URL('./north-songhak.js',import.meta.url).href;
 const jungphyongHomes=new URL('./north-jungphyong.js',import.meta.url).href;
+const sinanjuHomes=new URL('./north-sinanju.js',import.meta.url).href;
 const jangchonHomes=new URL('./north-jangchon.js',import.meta.url).href;
 // OSM shop=kiosk points facing the nearest walk or street. East and south
 // are game metres, angle is clockwise from the x axis. Finishes are estimates.
@@ -98,6 +100,8 @@ export const manpoHomes={x:-69107.6,z:-393166.3,angle:150.2,y:196.5,
 
 // Centre of the three rows of low houses east of Jangchonwon.
 export const kitchenGardens={x:-100164,z:-157604};
+// Local datum at the middle of the eastern facade of Chongsan Store.
+export const chongsanStore={x:-130041.602,z:-151078.844,y:14.56,lat:38.928184038,angle:-69.4774};
 // Musu faces a road on the Sinuiju mainland. The riverfront shops and
 // greenhouses occupy different parts of Wihwa Island.
 export const musuStore={x:-228529,z:-280822.545,y:7,angle:-47.42331};
@@ -133,6 +137,11 @@ export const majon={x:62064.0078125,z:-251075.15625,y:6.64,angle:-68.344823285,l
   pads:[[1.4,-37.7,28,30,7.18,14],[0,-6,66.5,35,6.64,14]],
   clear:[[0,16.5,59,11],[-1.82,29,11,17]]};
 
+// Sinanju Chongnyon station, Anju. Origin midway along the east wall
+// of w378041859. The forecourt meets the avenue across w1415628657.
+export const sinanju={x:-121237.235,z:-225806.52,y:10.2,angle:-106.341554345,lat:39.60171,
+  pads:[[0,-13,184,49,10.2,13],[0,11,80,21,10.2,13]],
+  clear:[[4.92,29.7,80.96,28.1],[-71.47,-51.63,273.3,27.8]]};
 // The two rows along the shore road and beyond the junction.
 export const shoreYards={x:294359,z:-514192,angle:21.95,lat:42.201,y:5,clear:[
   [-.47,-11.9,122,14.4],[-.47,10.2,122,11.3],[105,-12.89,58,16.71],[105,10.94,58,12.84]
@@ -239,6 +248,11 @@ export const tiledLane={x:194359.85,z:-344872.453125,y:26.9,angle:-178.921};
 // in the same frame on both sides of x=250000, including the halo.
 // The road and the lake in Youth Park lie beyond the inland blend.
 export const chongjinBeach={x:249826.332,z:-467366.674,angle:-24.35,clear:[[-27,-34,658,47]]};
+// Estimated site of the two wings and forecourt on the uphill side
+// of the main street, west of the junction. Leave room for the kerb.
+export const musanCentre={x:197381.58,z:-517314.81,angle:45.84,y:475.25,lat:42.229087772,
+  pads:[[-1,-8,84,82,475.25,10]]};
+
 // Bridges at Chongjin Youth Park. The four spans start on the bank
 // (tile-local metres), followed by bearing, deck bounds and half width.
 // Keep generic roadside trees clear of the same four approaches.
@@ -765,13 +779,14 @@ function stationCourt({x,z,h,rot,tr}) {
 
 // Rotated surfaces are feathered into the unmodified hillside.
 function siteGrades(sites) {
+  sites.push(musanCentre);
   // The market replaces one estimated volume outside the landmark list.
   sites.push(musanMarket);
   sites.push(rimhan);
   const cells=new Map(),runs=runEdges(sites.find(p=>p.pistes)?.pistes);
   // The estimated lots at Unpha use the tree clearance index without
   // registering their individual homes on the map or grading the road.
-  for(const p of [taechong,tanchonStation,...sites])for(const [index,area] of [...(p.pads||[]),...(p.clear||[])].entries()){
+  for(const p of [taechong,tanchonStation,sinanju,...sites])for(const [index,area] of [...(p.pads||[]),...(p.clear||[])].entries()){
     const [x,z,w,d,y,f=0,a=0,slope=0]=area;
     const ground=p.grassEstimated?.includes(index)?2:0;
     const yaw=p.angle*Math.PI/180,r=yaw+a*Math.PI/180;
@@ -1248,10 +1263,12 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     jangsusan: [39.247631555, 125.859314877, 186.7671004, -0.214],
     washingStones: [40.669643113,129.195826417,103.69491,.171],
     tiledLane: [40.674896449,129.180665718,167.01824,.067],
+    musanCentre: [42.228897363, 129.214781679, 31.81493565, -0.117],
     chongjinLake: [41.781728235,129.803685313,229.481,-.013],
     chongjinBeach: [41.778657303,129.807562452,103.56,-0.112],
     haejuHotel: [38.041500256, 125.707663832, -71.0584, -0.203],
     taebong: [38.042164328, 125.702649755, 14.22, -0.124],
+    sinanju: [39.601679578, 125.604427882, 275.1908507, -0.149],
     haeanGate: [42.244025588, 130.301780519, 174.94, -0.135],
     shoreLane: [42.201138892, 130.313498937, 114.5234, 0.006],
     taehongdan: [42.013111778, 128.851095417, 190.0442089, 0.126],
@@ -1264,6 +1281,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     majon: [39.829297706, 127.681713216, 296.370347, -0.153],
     phungo: [40.032248624, 128.14140425, 52.8918592, -0.119],
     bipaPier: [42.301702275, 130.394202967, 100.4749, -0.027],
+    chongsanStore: [38.928084859, 125.504320656, 346.255293, -0.14],
     musuStore: [40.097586969, 124.388224918, 255.009394, -0.143],
     musanMarket: [42.228293136, 129.223450078, 30.3684595, -0.093],
     hadanQuay: [40.12660157, 124.404510987, 89.346751, -0.251],
@@ -1317,6 +1335,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '평성 장수산려관' ? 'jangsusan'
       : name === '김책역 북쪽 빨래터' ? 'washingStones'
       : name === '김책시장 북쪽 기와골목' ? 'tiledLane'
+      : name === '무산군 종합봉사소 (위치 추정)' ? 'musanCentre'
       : name === '청진청년공원 호수' ? 'chongjinLake'
       : name === '청진해수욕장' ? 'chongjinBeach'
       : name === '대홍단 감자밭' ? 'taehongdan'
@@ -1326,6 +1345,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '만포 강변마을' ? 'manpoVillage'
       : name === '해주려관' ? 'haejuHotel'
       : name === '해주 태봉각' ? 'taebong'
+      : name === '신안주청년역' ? 'sinanju'
       : name === '라진 해안공원' ? 'haeanGate'
       : name === '라진 어촌길' ? 'shoreLane'
       : name === '단천청년역' ? 'tanchonStation'
@@ -1333,6 +1353,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '함흥 마전해수욕장' ? 'majon'
       : name === '신포시 바다가양식사업소' ? 'phungo'
       : name === '비파 유람선 선착장' ? 'bipaPier'
+      : name === '청산리 청산상점' ? 'chongsanStore'
       : name === '신의주 무수식료상점' ? 'musuStore'
       : name === '무산시장' ? 'musanMarket'
       : name === '신의주 위화도 하단동 상가' ? 'hadanQuay'
@@ -1567,6 +1588,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const cottages=streetDisplays([tiledLane],'north-kimchaek-lane.js',228);
   const beach=streetDisplays([chongjinBeach],'north-beach.js',503);
   const track=streetDisplays([chongjinLake],'north-chongjin-track.js',475);
+  const centre=streetDisplays([musanCentre],'north-musan-centre.js',426);
   const lakeGarden=streetDisplays([chongjinLake],'north-chongjin-lake.js',437);
   // The two Haeju walks are 413 m apart. Keep both release circles
   // disjoint. The hotel volume and its lit windows stay on the tile.
@@ -1575,6 +1597,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const rimhanYards=streetDisplays([rimhanLane],'north-rimhan-courts.js',226,36);
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
   const pavilion=streetDisplays([taebong],'north-taebong.js',180,22);
+  const stationSquare=streetDisplays([sinanju],'north-sinanju-square.js',331);
   const parkGate=streetDisplays([haeanGate],'north-haean.js',420);
   const shoreFences=streetDisplays([shoreYards],'north-rajin-yards.js',334);
   const foreshore=streetDisplays([majon],'north-majon-beach.js',224);
@@ -1587,6 +1610,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const threshing=streetDisplays([namyang],'north-namyang.js',234);
   const lattice=streetDisplays([songhak],'north-songhak-walls.js',454);
   const smallPlots=streetDisplays([ryonphoGardens],'north-ryonpho-gardens.js',254);
+  const dryingCourt=streetDisplays([chongsanStore],'north-chongsan.js',209);
   const porters=streetDisplays([musuStore],'north-musu.js',185);
   const marketRows=streetDisplays([musanMarket],'north-musan-stalls.js',203);
   const arcade=streetDisplays([hadanQuay],'north-hadan.js',355);
@@ -1868,6 +1892,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(coast)work.push(coast);
     const loop=track.refresh(x,z,collider);
     if(loop)work.push(loop);
+    const shops=centre.refresh(x,z,collider);
+    if(shops)work.push(shops);
     const lakeside=lakeGarden.refresh(x,z,collider);
     if(lakeside)work.push(lakeside);
     const courtyard=hotelSquare.refresh(x,z,collider);
@@ -1880,6 +1906,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(reading)work.push(reading);
     const memorial=pavilion.refresh(x,z,collider);
     if(memorial)work.push(memorial);
+    const platform=stationSquare.refresh(x,z,collider);
+    if(platform)work.push(platform);
     const tiledGate=parkGate.refresh(x,z,collider);
     if(tiledGate)work.push(tiledGate);
     const washing=shoreFences.refresh(x,z,collider);
@@ -1902,6 +1930,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(fences)work.push(fences);
     const lowWalls=smallPlots.refresh(x,z,collider);
     if(lowWalls)work.push(lowWalls);
+    const court=dryingCourt.refresh(x,z,collider);
+    if(court)work.push(court);
     const shopFront=porters.refresh(x,z,collider);
     if(shopFront)work.push(shopFront);
     const tables=marketRows.refresh(x,z,collider);
@@ -2085,12 +2115,14 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       cottages.release();
       beach.release();
       track.release();
+      centre.release();
       lakeGarden.release();
       hotelSquare.release();
       hotelEntry.release();
       rimhanYards.release();
       bookWalk.release();
       pavilion.release();
+      stationSquare.release();
       parkGate.release();
       shoreFences.release();
       foreshore.release();
@@ -2103,6 +2135,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       threshing.release();
       lattice.release();
       smallPlots.release();
+      dryingCourt.release();
       porters.release();
       marketRows.release();
       arcade.release();
@@ -2173,6 +2206,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(!this.owns(tx,tz))return;
       if((tx===236 || tx===237) && tz===-940)return samjiyonHomes;
       if(shopCells.has(tx*65536+tz))return shops;
+      if(tx===-243 && tz===-452)return sinanjuHomes;
       if(tx===97 && (tz===-496 || tz===-497))return ryonphoHomes;
       if(tx===-225 && tz===-106)return haejuHotel;
       if(tx===124&&tz===-503)return majonHomes;
@@ -2186,6 +2220,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(tx===465 && (tz===-887 || tz===-888))return jungphyongHomes;
       if(tx===96 && tz===-521)return noodleHouse;
       if(tx===-198 && tz===-373)return hotelRooms;
+      if(tx===-261 && tz===-303)return chongsanHomes;
       if(tx===-201 && tz===-316)return jangchonHomes;
       if((tx===497 && (tz===-937 || tz===-936)) || (tx===498 && tz===-936))return pohangHomes;
       return walls;
@@ -2231,6 +2266,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       shallows.current?.watch(treeSeason,light,pos);
       cottages.current?.watch(treeSeason,light,pos);
       beach.current?.watch();
+      centre.current?.watch(treeSeason,light,pos);
       lakeGarden.current?.watch(treeSeason);
       shoreFences.current?.watch(pos,treeSeason);
       foreshore.current?.watch(treeSeason);
@@ -2240,6 +2276,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       hotelSquare.current?.watch(treeSeason,light);
       rimhanYards.current?.watch(treeSeason);
       bookWalk.current?.watch(treeSeason);
+      stationSquare.current?.watch(treeSeason,light,pos);
       parkGate.current?.watch(treeSeason);
       cottagesAtUnpha.current?.watch(pos,treeSeason,light);
       portico.current?.watch(treeSeason);
@@ -2250,6 +2287,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       posang.current?.watch(treeSeason,light,pos);
       manpo.current?.watch(treeSeason);
       smallPlots.current?.watch(treeSeason);
+      dryingCourt.current?.watch(treeSeason,light,pos);
       porters.current?.watch(treeSeason,light,pos);
       marketRows.current?.watch(treeSeason,light,pos);
       arcade.current?.watch(treeSeason,light,pos);

@@ -133,20 +133,29 @@ export function parkedJets(T,craft,root,stands) {
       if(gone)char(true);
       return gone;
     }});
+    function position(transform) {
+      jets.setMatrixAt(i,transform);
+      jets.instanceMatrix.needsUpdate=true;
+      // Three caches the batch bounds even when every jet is hidden.
+      // Refresh any bounds already in use on pushback and gate changes.
+      if(jets.boundingSphere) {
+        if(jets.count===1)jets.boundingSphere.copy(g.boundingSphere).applyMatrix4(transform);
+        else jets.computeBoundingSphere();
+      }
+      if(jets.boundingBox)jets.computeBoundingBox();
+    }
     stands[i].show=visible=>{
       last=null;
       if(visible && charred){wear().drop(id);char(false);}
-      jets.setMatrixAt(i,visible?matrix:hidden);
-      jets.instanceMatrix.needsUpdate=true;
+      position(visible?matrix:hidden);
     };
     stands[i].idle=elapsed=>{
       const f=charred?1:Math.min(1,Math.max(0,(elapsed-1.6)/6));
       if(last===f)return;
       last=f;
-      const [x,z]=point(t,d,jetZ-52*f*f*(3-2*f));
-      jets.setMatrixAt(i,f===1?hidden:
-        moving.setPosition(x-root.position.x,.06-g.boundingBox.min.y,z-root.position.z));
-      jets.instanceMatrix.needsUpdate=true;
+      const back=52*f*f*(3-2*f);
+      position(f===1?hidden:
+        moving.setPosition(x-root.position.x+t.v*back,.06-g.boundingBox.min.y,z-root.position.z-t.u*back));
     };
     stands[i].show(true);
     const outline=()=>[point(t,d-2,-95),point(t,d-2,-56),point(t,d+2,-56),point(t,d+2,-95)].flat();
@@ -167,5 +176,11 @@ export function parkedJets(T,craft,root,stands) {
 
 let pack;
 export function loadParkedJets() {
-  return pack ||= loadCraft('airliner').then(prepare).catch(e=>{pack=null;throw e;});
+  if(pack)return pack;
+  // All visits share this download. A connection stalled after the headers
+  // must release it so runtime.js can retry without rebuilding the hall.
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),15000);
+  return pack=loadCraft('airliner',{signal:controller.signal}).then(prepare)
+    .catch(e=>{pack=null;throw e;}).finally(()=>clearTimeout(timer));
 }
