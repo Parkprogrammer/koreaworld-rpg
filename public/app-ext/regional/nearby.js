@@ -9,7 +9,7 @@ const radius = 5000;
 function candidates(index, kind, pos) {
   const entry = index.groups?.[kind];
   if (index.version !== 1 || index.radius !== radius || !Array.isArray(entry) ||
-      !Object.hasOwn(index.sources ?? {}, kind)) throw Error('Unknown nearby catalog');
+      !Object.prototype.hasOwnProperty.call(index.sources ?? {}, kind)) throw Error('Unknown nearby catalog');
   const [boxes, overrides] = entry;
   if (!Array.isArray(boxes) || boxes.length > 12 || !overrides) throw Error('Invalid nearby boxes');
   let mask = 0;
