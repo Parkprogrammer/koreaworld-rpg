@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'laundry', 'textiles'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,8 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'laundry') laundryWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +403,61 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// Gaya-dong by Dong-eui University Station. Window displays do not change the doorway.
+function laundryWindow(W, l, r, sill, trim, near, open, seed) {
+  const span = r - l - .14;
+  if (!open || span < .55) return;
+  const n = Math.min(4, Math.max(1, Math.floor(span / .74)));
+  const pitch = Math.min(.84, span / n), y = sill + .05;
+  const white = rgb('#e0e0d8'), rim = rgb('#9a9f9d'), glass = rgb('#293b42'), blue = rgb('#6d9eaa');
+  const uv = [[0, 0], [.1, 0], [.1, .1], [0, .1]];
+  for (let i = 0; i < n; i++) {
+    const x = (l + r) / 2 + (i - (n - 1) / 2) * pitch;
+    const a = x - pitch / 2 + .01, b = x + pitch / 2 - .01, radius = pitch * .365;
+    W.box(a, b, y, y + 1.14, .02, .155, (seed + i) % 2 ? white : rim, S.steel);
+    W.box(a + .02, b - .02, y + .92, y + 1.1, .155, .18, trim, S.steel, 'b');
+    // The door lies in the vertical plane of the casing.
+    const sides = near ? 16 : 8;
+    const p = (j, scale, d) => [x + radius * scale * Math.cos(j * Math.PI * 2 / sides),
+      y + .502 + radius * scale * Math.sin(j * Math.PI * 2 / sides), d];
+    for (let j = 0; j < sides; j++) {
+      W.quad([p(j, 1, .181), p(j + 1, 1, .181), p(j + 1, .81, .193), p(j, .81, .193)], [0, 0, 1], trim, S.steel, uv);
+      if (!(j % 2)) W.quad([p(0, 0, .171), p(j, .84, .171), p(j + 1, .84, .171), p(j + 2, .84, .171)], [0, 0, 1], glass, S.glass, uv);
+      if (near && j >= 3 && j < 7) W.quad([p(j, .71, .176), p(j + 1, .71, .176), p(j + 1, .62, .176), p(j, .62, .176)], [0, 0, 1], blue, S.glass, uv);
+    }
+    if (!near) continue;
+    W.box(x - .084, x + .084, y + .968, y + 1.046, .18, .188, blue, S.glass, 'btlr');
+    W.box(b - .088, b - .054, y + .973, y + 1.043, .18, .194, white, S.steel);
+    W.box(a + .04, b - .04, y + .066, y + .105, .155, .167, trim, S.paint, 'btlr');
+  }
+}
+
+function textilesWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .07, b = r - .07, span = b - a;
+  if (!open || span < .55) return;
+  const dye = ['#a85146', '#c79555', '#517c73', '#d1bb9d', '#505875', '#855563', '#e2d5b7'].map(rgb);
+  const y = sill + .1, n = Math.min(14, Math.max(2, Math.floor(span / .17)));
+  W.box(a, b, y - .04, y, .012, .16, trim, S.wood, 'lr');
+  W.box(a, b, y + .43, y + .47, .01, .024, trim, S.wood, 'lr');
+  for (let i = 0; i < n * .55; i++) {
+    const x = a + (i + .5) * span / n, top = y + (2.28 - y) * (.61 + .3 * rnd(seed, i + 1));
+    const c = dye[(seed + i * 3) % dye.length];
+    if (!near) W.box(x - .067, x + .067, y, top, .02, .14, c, S.cloth, 'btlr');
+    else {
+      W.cyl(x, .086, y, top, .065, .065, 8, c, S.cloth);
+      W.cyl(x, .086, top, top + .027, .026, .026, 6, trim, S.wood);
+      W.box(x - .024, x + .024, top - .14, top - .09, .148, .155, dye[6], S.print, 'btlr');
+    }
+  }
+  const left = a + Math.ceil(n * .55) * span / n + .025;
+  if (b - left < .24) return;
+  const stacks = Math.min(3, Math.max(1, Math.floor((b - left) / .5)));
+  for (let i = 0; i < stacks; i++) {
+    const x = left + (b - left) * i / stacks, end = left + (b - left) * (i + 1) / stacks;
+    const nFold = near ? 7 - i : 3, step = Math.min(.82, 2.24 - y) / nFold;
+    for (let j = 0; j < nFold; j++) W.box(x, end - .024, y + j * step, y + (j + 1) * step - .007, .02, .14, dye[(i + j + seed) % dye.length], S.cloth, near ? 'b' : 'btlr');
   }
 }
