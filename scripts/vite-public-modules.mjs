@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { lookupSource } from './regional-page-keys.mjs';
 import { minifySync, parseSync } from 'vite';
 
 const thirdParty = new Set(['lib/gltf-loader.js', 'lib/meshopt_decoder.js']);
@@ -108,9 +109,9 @@ export function publicVersions(dir, salt = '') {
 // Map chunks, models and other files keep plain addresses, so after a change of build the browser may still hold the old
 // ones for ten minutes. During that time they are revalidated, which costs a short answer when they did not change.
 // A page that hands an address to a worker gives it __koopKeyed(address), or the worker downloads the same file again.
-const versionedFetch = (data, build) => '<script>(()=>{const V=' + JSON.stringify(data) + `,B=new URL('.',document.baseURI).href,f=fetch;let T=0;
+const versionedFetch = (data, build) => '<script>(()=>{' + lookupSource(data) + `const base=new URL('.',document.baseURI),B=base.href,f=fetch;let T=0;
 try{const k='koop.build',[b,t]=(localStorage.getItem(k)||'').split(' ');T=b==='${build}'?+t:b?Date.now()+6e5:0;localStorage.setItem(k,'${build} '+T)}catch{}
-const K=window.__koopKey=u=>{const a=new URL(u,B),v=a.href.startsWith(B)&&!/[?&][\\w-]{4,6}$/.test(a.search)&&V[a.pathname.slice(new URL(B).pathname.length)];return v?a.href+(a.search?'&':'?')+v:u};
+const K=window.__koopKey=u=>{const a=new URL(u,B),v=a.href.startsWith(B)&&!/[?&][\\w-]{4,6}$/.test(a.search)&&key(a.pathname.slice(base.pathname.length));return v?a.href+(a.search?'&':'?')+v:u};
 window.__koopKeyed=u=>new URL(K(u),B).href;
 window.fetch=function(u,o){try{const q=u instanceof Request,s=q?u.url:u,k=K(s),a=new URL(s,B);if(k!==s)u=q?new Request(k,u):k;else if(a.href.startsWith(B)&&Date.now()<T&&!/[?&][\\w-]{4,6}$/.test(a.search)&&!o?.cache&&(!q||u.cache==='default'))o={...o,cache:'no-cache'}}catch{}return f.call(this,u,o)}})()</script>`;
 
