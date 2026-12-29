@@ -859,6 +859,11 @@ const owners = [
   [/^(?:public\/(?:museums|data\/museums)\/|data\/museums\/|scripts\/bake-museums\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/traffic-ext\/moving-solids\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['museums', 'museums-build']],
   [/^(?:public\/(?:caves|data\/caves)\/|data\/caves\/|scripts\/bake-caves\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/waterworks\/sound\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['caves', 'caves-build']],
   [/^(?:public\/(?:skywalks|data\/skywalks)\/|data\/skywalks\/|scripts\/bake-footbridges\.mjs|public\/nature\/kit\.js$|public\/traffic-ext\/moving-solids\.js$|public\/visit\/(?:rig|kit|east\/(?:when|glow))\.js$)/, ['skywalks', 'skywalks-build']],
+  // Local facilities for independent district circuits and unlocked walks.
+  [/^(?:public\/journey\/(?:district-(?:tour|walk|sites)|city-data\.js|regional-pass\/access\/ranking\.js)|public\/data\/(?:walk-local|parking-std)\/|scripts\/regional-access\/(?:district-sites|district-tours|sources|points|designated)\.mjs$)/,
+    ['district-sites','district-sites-ui']],
+  [/^(?:data\/(?:gov\/korea-sigungu-2025\.json|parking-standard\/meta\.json|places\/(?:portal-regions|regional-restrooms|relay-designated|regional-areas)\.json(?:\.gz)?)|scripts\/regional-relay\/(?:districts|geography)\.mjs|public\/traffic-ext\/parking-lots-tile\.js)$/,
+    ['district-sites','district-sites-ui']],
   // Heritage sites and old trees outside Seoul, drawn by the nature system.
   [/^(?:data\/heritage\/(?:protected-trees|tree-coordinate-repairs)\.csv|scripts\/journey\/tree-(?:directory|register)\.mjs|public\/data\/(?:tree-local\/|heritage-kr\/t_))/,
     ['tree-coordinate-repairs', 'tree-directory', 'district-walk-data']],

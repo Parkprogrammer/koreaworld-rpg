@@ -1,5 +1,5 @@
 import { element, button, select, openDirectory, tr } from './directory-controls.js';
-import { projectCircuit, circuitIndex, filterCircuits } from './district-tour-core.js';
+import { projectCircuit, circuitIndex, filterCircuits, showDistrictSites } from './district-tour-core.js';
 
 const PAGE = 4;
 const km = metres => (metres / 1000).toFixed(1) + ' km';
@@ -69,6 +69,8 @@ export function openDistrictTours(options, cd) {
         dialog.close();
         beginCircuit(route);
       }).setAttribute('aria-label', label + ' ' + display(item.city.id));
+      const nearby = button(actions, tr('주변 시설'), () => showDistrictSites(nearby, route, toXZ, status));
+      nearby.setAttribute('aria-label', tr('주변 시설') + ' ' + display(item.city.id));
       if (options.mark) {
         const first = route.stops[0];
         button(actions, tr('첫 지점 표시'), () => {

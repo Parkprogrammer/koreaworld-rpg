@@ -1,6 +1,6 @@
 import { button, element, select, tr, openDirectory } from './directory-controls.js';
 import { nearestProvince, provinces, englishSite, types } from './heritage-directory-core.js';
-import { districtQuery, resolveDistrict } from './district-tour-core.js';
+import { districtQuery, resolveDistrict, showDistrictSites } from './district-tour-core.js';
 import { walkRows } from './district-walk-data.js';
 import { walkLoader, walkState, nextWalkStop, nearbyWalkProvince } from './district-walk-core.js';
 
@@ -91,6 +91,10 @@ export function openWalks(options, cd, selected = '') {
       const label = tr(locked ? '첫 코스 시작' : labels[current]);
       button(actions, label, () => start(route, locked))
         .setAttribute('aria-label', label + ' ' + title(id));
+    }
+    if (!locked) {
+      const nearby = button(actions, tr('주변 시설'), () => showDistrictSites(nearby, route, toXZ, status));
+      nearby.setAttribute('aria-label', tr('주변 시설') + ' ' + title(id));
     }
     if (mark && !locked && current !== 'done') {
       const stop = nextWalkStop(route, visited);

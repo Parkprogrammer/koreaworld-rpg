@@ -116,3 +116,19 @@ export function filterCircuits(index, { province, status, query }, en) {
     return matches(entry.city.id, entry.city.name, entry.row);
   });
 }
+
+export async function showDistrictSites(button, route, toXZ, status) {
+  const parent = button.closest('dialog');
+  if (button.disabled || !parent?.open) return;
+  button.disabled = true;
+  try {
+    const { showSites } = await import('./district-sites.js');
+    if (parent.open && parent.contains(button)) showSites(route, toXZ);
+  } catch {
+    if (parent.open && parent.contains(button)) {
+      status.textContent = window.__i18n?.on ? 'Could not load facilities. Try again.' : '주변 시설을 불러오지 못했습니다. 다시 시도하세요.';
+    }
+  } finally {
+    button.disabled = false;
+  }
+}
