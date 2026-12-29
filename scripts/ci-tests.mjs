@@ -840,6 +840,7 @@ const owners = [
   [/^public\/lib\/(?:fresh-sheet|strip-upload)\.js$|^public\/app-ext\/subway\.js$/, ['fresh-sheet']],
   // Front doors set the on-foot journey targets. The travel bake keeps track distances separate.
   [/^public\/journey\/rail-data\.js$/, ['city-discovery']],
+  [/^(?:public\/journey\/rail-(?:data|points)\.js|scripts\/(?:bake-rail-travel|regional-trains\/(?:bake-|pack-)?forecourts)\.mjs|data\/transit\/rail-fronts\.json)$/, ['rail-atlas', 'rail-travel', 'rail-journey-exits', 'rail-forecourts']],
   [/^public\/metro\/rail-hubs\.js$/, ['rail-travel', 'rail-journey-exits', 'city-discovery', 'rail-atlas']],
   [/^(?:scripts\/lib\/rail-(?:services(?:-regional)?|stations-regional)\.mjs|research\/nationsim\/data\/regional_rail\.json)$/, ['rail-travel']],
   [/^public\/metro\/metro-(?:hall|path)\.js$/, ['metro-entrance-turns']],
