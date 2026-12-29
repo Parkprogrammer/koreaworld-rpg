@@ -4224,16 +4224,34 @@ body.photo-mode #view-hint{display:none}`;
     save();
     return ev;
   }
+  let stationDirectory;
+  async function openStations(x, z) {
+    if (stationDirectory) return;
+    const request = stationDirectory = new AbortController();
+    const done = () => { if (stationDirectory === request) stationDirectory = null; };
+    try {
+      const { openDirectory } = await import('./metro-services/view.js');
+      if (!request.signal.aborted) openDirectory({
+        metro, x, z, map, en:englishPass(), signal:request.signal, done,
+      });
+    } catch {
+      done();
+      if (!request.signal.aborted) toast?.(englishPass() ?
+        'Could not open station facilities' : '역 편의시설을 불러오지 못했어요.');
+    }
+  }
   function metroCard(x, z) {
     const p = metro.progress(), nx = metro.next(x, z);
     const rows = [...new Set(metro.lines.map(l => l.city))].map(city => `<div class="ach-next"><b><span>${city}</span></b></div>` + metro.cityLines(city).map(l => {
       const lp = metro.lineProgress(l), t = tier(lp.got, lp.n);
       return barHtml({ badge: TIERS[t], icon: '🚇', name: l.name, got: lp.got, goal: lp.n, frac: lp.got / lp.n });
     }).join('')).join('');
+    const btns = nx ? [['🧭 가까운 역 지도에 표시', () => { const m = map(); if (m) m.dest = { x: nx.x, z: nx.z, label: nx.station.name }; toast?.(`🧭 ${nx.station.name} ${fmtD(nx.d)}, 지도에 표시`); }]] : [];
+    btns.push([englishPass() ? 'Metro station facilities' : '도시철도역 편의시설', () => openStations(x, z)]);
     return {
       got: p.lines === p.nLines, title: `🚇 역 수집가 (${p.got}/${p.n}역, 노선 ${p.lines}/${p.nLines})`,
       desc: rows + `<div class="ach-next">지방 도시철도는 탈 수 없어요. 걸어서 역 출입구 ${METRO_R} m 안에 들면 그 역 수집${nx ? `<br>💡 가장 가까운 안 간 역: <span>${nx.station.name}</span> ${fmtD(nx.d)}` : ''}</div>`,
-      btns: nx ? [['🧭 가까운 역 지도에 표시', () => { const m = map(); if (m) m.dest = { x: nx.x, z: nx.z, label: nx.station.name }; toast?.(`🧭 ${nx.station.name} ${fmtD(nx.d)}, 지도에 표시`); }]] : [],
+      btns,
       next: nx,
     };
   }
@@ -4716,6 +4734,8 @@ body.photo-mode #view-hint{display:none}`;
     }
     // Invalidate pending catalogue reads only after storage has committed.
     // The old pass also holds cached sets for stamps and bookmarks.
+    stationDirectory?.abort();
+    stationDirectory = null;
     passController?.abort();
     passController = opening = regionalPass = null;
     const hadTourDestination = tourD && map()?.dest === tourD;
