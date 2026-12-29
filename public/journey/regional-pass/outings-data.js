@@ -75,3 +75,16 @@ export async function loadProvince(region,signal,only) {
   if (rows?.length < published[region]) throw Error('Incomplete outing pack');
   return unpack(region,rows,only);
 }
+
+// The dialog can close or another trip can replace the same save object
+// while either this module or the province is loading.
+export async function resumeOuting(ctx,pass,trip,{category,id,index},valid,signal) {
+  const unchanged = () => valid() && !signal?.aborted && ctx.saved.passTrip===trip &&
+    trip.category===category && trip.id===id && trip.index===index;
+  if (!unchanged()) return;
+  const region = provinceFor(id);
+  const data = region && await loadProvince(region,signal,id);
+  if (!unchanged()) return;
+  const route = data?.routes[0];
+  if (!route || !pass.start('outings',route,index,true)) pass.stop();
+}
