@@ -134,6 +134,16 @@ With detailed people enabled (`?people=1`), anonymous northern pedestrians borro
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 남포역의 자전거 수리와 청량음료 매대 / Bicycle repair and drinks outside Nampho Station
+
+[남포역 앞](NORTH_PHOTOS.md#nampho-stands)에서 자전거 네 대가 서 있는 광장 북쪽으로 가면 나무 상자에 앉은 수리공이 보인다. 바퀴 너머로 스패너를 돌리고 손바닥으로 타이어를 밀어 본다. 펌프 옆에는 헝겊 자루와 고무관, 땜질 재료를 넣은 작은 통이 있다.
+
+남포역 앞 대로의 북쪽 보도로 가면 파란 천막 옆에 여러 색으로 이어 붙인 양산이 서 있다. 매대에서는 봉사원이 컵을 채워 건네고 손님이 한 모금 마신 뒤 돌려준다. 두 장면은 비나 눈이 오지 않는 날 아침 8시부터 오후 6시까지 볼 수 있다. 겨울에 나뭇잎이 지면 매대는 쉰다. 사진을 바탕으로 구성한 장면으로 위치와 시간, 인물과 동작은 추정했다.
+
+Walk towards the four parked bicycles on the north side of the station square. A mechanic sits on a wooden box, adjusts the front axle with a spanner and sets the wheel spinning. On the north pavement of the station boulevard, look for a blue tent and a striped parasol. The attendant fills a cup. A customer takes a sip and hands it back.
+
+Both scenes appear in dry weather from 8 am to 6 pm. The drinks stand closes when the trees are bare. The people, actions, positions and hours illustrate everyday life and are estimates.
+
 ### 라진의 자전거 보관소 / Bicycle parking in Rajin
 
 라진 시장 건너편(42.25124, 130.31523)에서 ‘자전거보관소’ 간판을 찾는다. 지붕 아래에는 24대가 서 있다. 두 줄 사이로 들어가 끝까지 걸을 수 있고, 매표 창구 옆 둥근 창으로 건너편이 보인다. 신발 공장 쪽(42.26850, 130.28858)에는 지붕 없는 거치대 두 개에 여섯 대가 있다. 주차된 자전거는 거리 풍경이다. [사진과 추정 범위](NORTH_PHOTOS.md#rajin-bikes)
