@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier', 'bowls'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier', 'bowls', 'florist'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -170,6 +170,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'photobooth') photoboothWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'copier') copierWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'bowls') bowlsWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'florist') floristWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -1120,5 +1121,33 @@ function bowlsWindow(W, l, r, sill, trim, near, open, seed) {
       W.cyl(x, .15, h, h + .043, size * .83, size, 10, glaze, S.paint, j === count - 1);
     }
     W.cyl(x, .15, high, high + .003, size * .84, size * .84, 10, mul(glaze, .63), S.paint);
+  }
+}
+
+// Oncheoncheon. Cut stems fan out of tapered florist buckets.
+function floristWindow(W, l, r, sill, trim, near, open, seed) {
+  const span = r - l - .16;
+  if (!open || span < .38) return;
+  const n = Math.min(4, Math.floor(span / .37)), y = sill + .075;
+  const petals = ['#e49287', '#efd995', '#f2e8d8', '#af7186'].map(rgb);
+  const leaf = rgb('#537147'), dark = rgb('#365036'), uv = [[0, 0], [.1, 0], [.1, .1], [0, .1]];
+  W.box(l + .06, r - .06, y - .06, y, .02, .29, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = l + .08 + span * (i + .5) / n, base = y + .26 + .1 * rnd(seed, i);
+    const tint = petals[(seed + i) % 4];
+    W.cyl(x, .15, y, base, .084, .12, near ? 10 : 6, rgb('#abaea1'), S.steel);
+    for (let j = -1; j <= 1; j++) {
+      const u = x + j * .113, top = base + .23 + .15 * rnd(i + seed, 5 + j);
+      const d = j ? .125 : .188, point = (a, h) => [a, h, d];
+      W.quad([point(x - .009, base), point(x + .009, base), point(u + .008, top), point(u - .008, top)], [0, 0, 1], dark, S.leaf, uv);
+      W.cyl(u, d, top - .021, top + .054, .026, .058, near ? 7 : 4, tint, S.paint);
+      if (!near) continue;
+      W.cyl(u, d, top + .054, top + .078, .047, .033, 6, mul(tint, .81), S.paint);
+      for (const side of [-1, 1]) {
+        const m = x + j * .052, h = (base + top) * .5;
+        W.quad([point(m, h), point(m + .038 * side + .017, h + .035), point(m + .072 * side, h + .113),
+          point(m + .038 * side - .017, h + .035)], [0, 0, 1], leaf, S.leaf, uv, true);
+      }
+    }
   }
 }
