@@ -968,6 +968,8 @@ const owners = [
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
   [/^public\/(?:journey\/(?:regional\/|islands\/network\.js|rural\/places\.js)|data\/trails\/catalog\.json)/, ['regional-outings']],
+  [/^(?:public\/journey\/meals\/|public\/data\/local-meals\/|scripts\/local-meals\/)/,
+    ['local-meals', 'local-meals-ui', 'data-contracts']],
   [/^public\/data\/(?:township-buses|regional-sports|daily-markets)\/.*\.json$/, ['data-contracts']],
   [/^(?:public\/data\/(?:township|village)-buses\/|public\/journey\/(?:township-|connection-(?:core|directory)\.js)|scripts\/journey\/(?:township-|connection-(?:matches|pack)\.mjs))/,
     ['township-buses']],

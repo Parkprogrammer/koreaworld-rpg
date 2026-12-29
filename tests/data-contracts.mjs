@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { regions as campRegions, validate as checkCamps } from '../public/journey/trails/camps/catalog.js';
+import { areas as mealAreas } from '../public/journey/meals/areas.js';
+import { pageUrl as mealUrl, menu as readMenu } from '../public/journey/meals/menu.js';
 import { provinces as villageRegions } from '../public/journey/rural/villages/catalog.js';
 import { validate as checkVillages } from '../public/journey/rural/villages/directory.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
@@ -404,6 +406,15 @@ for (const [province, url] of marketRegions) {
 }
 const provincialGuides = ['gg','gw','cb','cn','jb','jn','gb','gn','jeju'].flatMap(id =>
   [`heritage-local/${id}.json`, `tree-local/${id}.json`, `walk-local/${id}.json`]);
+for (const [, , , areas] of mealAreas) {
+  for (const [key, , , hash] of areas) {
+    const name = 'local-meals/' + hash + '.json';
+    assert.equal(mealUrl(key).href, new URL('../public/data/' + name + '?v=' + hash.slice(0,10), import.meta.url).href);
+    assert.ok(!Object.hasOwn(buildConsumers, name), 'duplicate district menu');
+    readMenu(json(name), key);
+    buildConsumers[name] = ['public/journey/meals/menu.js'];
+  }
+}
 const villagePages = new Set();
 for (const [province, , url] of villageRegions) {
   const name = 'village-programs/' + url.pathname.split('/').at(-1);
