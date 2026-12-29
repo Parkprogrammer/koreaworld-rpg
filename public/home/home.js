@@ -1269,7 +1269,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     // An empty bake of the same size stands in for the real one, which changes nothing but the numbers.
     const pm = new THREE.PMREMGenerator(R), stand = await (async () => {
       const quit = () => !!opts.live && !opts.live(), person = G.scene.children.find(o => o.name === 'player');
-      await roomShaders(R, scene, G.camera, { T: THREE, into: THREE.LinearSRGBColorSpace, people: false, quit });
+      await roomShaders(R, scene, G.camera, { T: THREE, into: 'srgb-linear', people: false, quit });
       const empty = R.isWebGLRenderer ? pm.fromScene(new THREE.Scene(), 0, .1, 40, { size: 128 }) : null; scene.environment = empty?.texture || null;
       await roomShaders(R, scene, G.camera, { guests: [person], quit }); scene.environment = null; return empty;
     })().catch(e => { console.warn('[home] shaders', e); }); pm.dispose(); stand?.dispose();

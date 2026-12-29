@@ -17,7 +17,7 @@ const crowd = async () => globalThis.__game?.avatar?.realistic ? (await import('
  *   guests   objects that stand in another scene now and will be drawn in the room, the player for one
  *   people   false for a picture without people in it
  *   layer    the camera layer of the room, where it has one
- *   into     colour space of the picture it is drawn into, when that is not the screen
+ *   into     colour space of the picture it is drawn into, when that is not the screen ('srgb-linear'), with T, the three namespace
  *   quit     asked again and again: true ends the wait
  *   name     of the room: a longer wait then shows the loading screen, which can be called off
  *   limit    ms, for a driver that never answers
@@ -37,9 +37,11 @@ export async function roomShaders(renderer, scene, camera, { guests = [], people
     for (const o of [scene, ...guests].flatMap(drawn)) { const k = kind(o); if (!seen.has(k)) { seen.add(k); order(o); yield; } }
     if (stage) yield* stage.lit(scene, order);
   }
+  const stage = people ? await crowd() : null; await stage?.light?.(); if (quit?.()) { target?.dispose(); return false; }
+  t = performance.now();
   try {
     // Putting the text of a shader together takes a while too: 6 ms at a time
-    for (const _ of orders(people ? await crowd() : null)) if (performance.now() - t > 6) { await sleep(0); if (quit?.()) return false; t = performance.now(); }
+    for (const _ of orders(stage)) if (performance.now() - t > 6) { await sleep(0); if (quit?.()) return false; t = performance.now(); }
   } finally { target?.dispose(); }
   // Without the extension the driver cannot say when it is done. It works through the orders during a short wait
   if (!renderer.extensions?.has?.('KHR_parallel_shader_compile')) { if (programs.size) await sleep(150); return !quit?.(); }
