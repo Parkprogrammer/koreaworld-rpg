@@ -36,9 +36,9 @@ export function portPatch(node, material, renderer) {
 }
 
 // Three draws all shadows with one material and passes customDepthMaterial by. Things that take their shape from it alone get
-// their points from its shader here: the dogs, the parts of windows and the wood of street trees. The others have a rule in their
-// own port or need none.
-const SHAPED = new Set(['people-dog-shadow', 'facade-relief-depth1', 'signal-pole-shadow', 'street-tree-shadow']), asked = new WeakSet();
+// their points from its shader here: dogs, the parts of windows, the wood of street trees, the shrubs of parks and the deer of
+// Seoul Forest. The others have a rule in their own port or need none.
+const SHAPED = new Set(['people-dog-shadow', 'facade-relief-depth1', 'signal-pole-shadow', 'street-tree-shadow', 'park-planting-1d', 'seoulsup-deer-depth']), asked = new WeakSet();
 // Three cuts a shadow with the picture of the material. The wood of a tree stands in the picture of its twigs, mostly on clear
 // spots, so its branches had none. A shadow shader that reads no picture throws a whole shadow (renderer.js).
 export const whole = new WeakSet();
