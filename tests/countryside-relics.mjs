@@ -117,4 +117,14 @@ assert.equal(theme.sites([relics[0]], relics[0].x + 2000, relics[0].z, theme.R).
 execFileSync('node', ['scripts/bake-country-relics.mjs', '--check'], { stdio: 'pipe' });
 assert(fs.statSync('public/data/country/relics.json').size < 20000);
 console.log(`[PASS] relics of the country: ${relics.length} places ${JSON.stringify(count)} of ${found.length} named, at most ${heaviest} triangles on one ground`);
-if (process.argv.includes('--most')) console.log(JSON.stringify(most));
+if (process.argv.includes('--most')) // nothing else that the game draws lies on these grounds: pitches, playgrounds, landmarks, substations, works
+{
+  const { createTaken: createDrawn } = await import('../scripts/lib/grounds/pits/taken.mjs');
+  const { pointsOf } = await import('../scripts/lib/country-stops/clear.mjs');
+  const { readFileSync: readList } = await import('node:fs');
+  const drawn = createDrawn();
+  for (const p of JSON.parse(readList('public/data/country/relics.json', 'utf8')).relics) {
+    if (pointsOf(p).some(q => drawn(...q))) throw new Error(`${p.kind} ${p.sign} at ${p.x}, ${p.z} stands on something drawn`);
+  }
+}
+console.log(JSON.stringify(most));

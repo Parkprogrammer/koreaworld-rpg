@@ -11,7 +11,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { linked } from './lib/country-stops/clusters.mjs';
 import { koreaStops } from './lib/country-stops/stops.mjs';
+import { clearGround } from './lib/country-stops/clear.mjs';
 import { createTaken } from './lib/country-stops/taken.mjs';
+import { createTaken as createDrawn } from './lib/grounds/pits/taken.mjs';
 import { choose } from './relics/choose.mjs';
 import { nearKnown } from './relics/known.mjs';
 import { ABOUT, LINK, relicOf } from './relics/names.mjs';
@@ -30,11 +32,12 @@ export function groups(stops = koreaStops()) {
 /** { relics, known, missed }: the places, and the names left out because of what stands there already or for want of ground */
 export function bake(stops) {
   const taken = createTaken();
+  const drawn = createDrawn();
   const [relics, known, missed] = [[], [], []];
   for (const { kind, word, stops: own } of groups(stops)) {
     const label = `${kind} ${own[0].name}`;
     if (own.some(s => nearKnown(s.x, s.z))) { known.push(label); continue; }
-    const p = choose(kind, own, taken.round(own[0].x, own[0].z, 1200), (x, z) => !nearKnown(x, z));
+    const p = clearGround(q => choose(kind, own, q, (x, z) => !nearKnown(x, z)), taken.round(own[0].x, own[0].z, 1200), drawn);
     if (!p) { missed.push(label); continue; }
     relics.push({ kind, sign: word, x: cm(p.x), z: cm(p.z), yaw: turn(p.yaw), w: p.w, d: p.d });
     taken.add(p.x, p.z, Math.hypot(p.w, p.d) / 2 + 3);

@@ -147,4 +147,14 @@ for (const dir of Object.values(DIRS)) assert(reader.includes(`'${dir}'`));
 
 execFileSync('node', ['scripts/bake-bus-termini.mjs', '--check'], { stdio: 'pipe' });
 assert(fs.statSync('public/data/country/termini.json').size < 80000);
+// nothing else that the game draws lies on these grounds: pitches, playgrounds, landmarks, substations, works
+{
+  const { createTaken: createDrawn } = await import('../scripts/lib/grounds/pits/taken.mjs');
+  const { pointsOf } = await import('../scripts/lib/country-stops/clear.mjs');
+  const { readFileSync: readList } = await import('node:fs');
+  const drawn = createDrawn();
+  for (const p of JSON.parse(readList('public/data/country/termini.json', 'utf8')).termini) {
+    if (pointsOf(p).some(q => drawn(...q))) throw new Error(`${p.kind} ${p.sign} at ${p.x}, ${p.z} stands on something drawn`);
+  }
+}
 console.log(`[PASS] termini and depots: ${list.length} places ${JSON.stringify(count)}, ${buses} places for buses in ${files.size} tiles, most triangles in one ${JSON.stringify(most)}`);

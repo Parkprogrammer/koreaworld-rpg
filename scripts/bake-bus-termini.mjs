@@ -11,7 +11,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { busSpots } from '../public/countryside/termini/plan.js';
 import { koreaStops } from './lib/country-stops/stops.mjs';
+import { clearGround } from './lib/country-stops/clear.mjs';
 import { createTaken } from './lib/country-stops/taken.mjs';
+import { createTaken as createDrawn } from './lib/grounds/pits/taken.mjs';
 import { parkedTilesIndex, writeParkedTiles } from './lib/parked-tiles.mjs';
 import { outlines } from '../public/countryside/works/yards.js';
 import { decodeWorks } from '../public/countryside/workshops/places.js';
@@ -45,6 +47,7 @@ const works = () => [...outlines(JSON.parse(fs.readFileSync(path.join(DATA, 'cou
 /** { list, missed }: the places, and the names without one */
 export function bake(stops = koreaStops()) {
   const others = createTaken();
+  const drawn = createDrawn();
   const yards = works();
   const buses = knownBuses();
   const own = [];
@@ -55,7 +58,7 @@ export function bake(stops = koreaStops()) {
     const rows = place.kind === 'depot' && place.stops.some(s => buses.some(b => Math.hypot(b[0] - s.x, b[1] - s.z) < ROWS));
     const kind = rows ? 'service' : place.kind;
     const taken = [...others.round(x, z, 700), ...[...yards, ...own].filter(q => Math.hypot(q[0] - x, q[1] - z) < 700)];
-    const p = plot(kind, place.stops, taken);
+    const p = clearGround(q => plot(kind, place.stops, q), taken, drawn);
     if (!p) { missed.push(`${kind} ${name}`); continue; }
     const near = stops.filter(s => Math.abs(s.x - x) < NEIGHBOURS && Math.abs(s.z - z) < NEIGHBOURS).map(s => s.name);
     const sign = kind === 'terminus' ? villageOf(place.stops, near) : depotSign(place.stops);
