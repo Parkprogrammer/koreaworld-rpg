@@ -1664,6 +1664,7 @@ export async function createCityInteract(g) {
     const scrap = () => { closed = true; people?.dispose(); rs.remove(room.group); room.dispose(); };
     // 셰이더 미리 컴파일: 실내 재질을 문까지 걷는 동안 백그라운드로 컴파일해 둔다(KHR_parallel_shader_compile)
     if (GR?.compile) try {
+      await crowd()?.light?.();
       const order = orderShaders(GR, { scene: rs }, cam, mod.LAYER, [g.getPerson()], crowd()); let step, t = performance.now();
       while (!(step = order.next()).done && !gone()) if (performance.now() - t > 6) { await new Promise(r => setTimeout(r, 0)); t = performance.now(); }
       // A first visitor may wait for some seconds here, behind the waiting screen. Drawn earlier, the picture and the whole page would stop instead.

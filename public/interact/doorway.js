@@ -36,7 +36,7 @@ export function* orderShaders(renderer, stage, camera, layer, guests = [], crowd
       order(o); yield;
     }
   }
-  if (crowd) yield* crowd.lit(stage.scene, order);
+  if (crowd) { crowd.light?.(); while (crowd.lightReady === false) yield; yield* crowd.lit(stage.scene, order); }
   return materials;
 }
 // What one view of the city needs to be drawn, a few materials at a time, so that nobody notices.

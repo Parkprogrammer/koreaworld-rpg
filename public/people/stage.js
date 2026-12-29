@@ -57,6 +57,19 @@ async function open() {
   // A room with one (homes) holds only the first bounce of its lamps, which leaves faces dark under a ceiling light, so people get more of it.
   const BOUNCES = 2.2; let bounce = null, inRoom = null, sky = null; const plain = new Map();
   function weak(room) { if (!room || room.environment) return 0; let hemi = 0; room.traverse(o => { if (o.isHemisphereLight || o.isAmbientLight) hemi += o.intensity; }); return Math.max(0, 1 - hemi / 3.2); }
+  // Baking the plain picture takes one small shader, and the driver builds it after all it has been asked for before: 1 to 3 s in which the
+  // page stood still. light() asks for it and bakes once it is there. Everything else the baking needs is in use for the sky already.
+  let light = null, lit = false;
+  async function bakeLater() {
+    if (!renderer.isWebGLRenderer || !renderer.compile || !renderer.info?.programs || bounce) return;
+    const before = new Set(renderer.info.programs), old = renderer.getRenderTarget(), target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, colorSpace: 'srgb-linear', depthBuffer: false }), pm = new THREE.PMREMGenerator(renderer);
+    try {
+      renderer.setRenderTarget(target); try { pm.compileEquirectangularShader(); } finally { renderer.setRenderTarget(old); }
+      const fresh = renderer.info.programs.filter(p => !before.has(p) && p.isReady);
+      for (const end = performance.now() + 6e4; !closed && !bounce && performance.now() < end && fresh.some(p => !p.isReady());) await new Promise(ok => setTimeout(ok, 60));
+      if (!closed) plainPicture();
+    } finally { target.dispose(); pm.dispose(); }
+  }
   function plainPicture() {
     if (!bounce) { const w = 16, h = 8, d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = (y + .5) / h, c = v > .75 ? [1.5, 1.42, 1.3] : v > .4 ? [.95, .88, .80] : [.42, .36, .31], o = (y * w + x) * 4; d.set(c.map(x => x * 160), o); d[o + 3] = 255; }
       const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat), pm = new THREE.PMREMGenerator(renderer); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; bounce = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose(); }
@@ -79,6 +92,8 @@ async function open() {
     room(parent, layer) { if (closed) return; if (levels.group.parent !== parent) parent.add(levels.group); fill(parent === scene ? null : parent); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
     // The meshes people are drawn with, each given to job(mesh) in the light it will have in `room`: a room orders their shaders before anybody
     // stands in it. Dogs and things in hands only where they can be seen now.
+    /** Until this is done a room without a picture of itself has to wait for it, see plainPicture() */
+    light: () => light ||= bakeLater().catch(e => console.warn('[people] light', e)).finally(() => { lit = true; }), get lightReady() { return lit || !!bounce; },
     *lit(room, job) {
       const parts = [], env = weak(room) ? plainPicture() : room.environment || null; levels.group.traverse(o => { if (o.material && (o.visible || o.name.startsWith('people-'))) parts.push(o); });
       for (const o of parts) { if (closed) return; const m = o.material, was = m.envMap; if (m.isMeshStandardMaterial) m.envMap = env; try { job(o); } finally { if (m.isMeshStandardMaterial) m.envMap = was; } yield o; }
