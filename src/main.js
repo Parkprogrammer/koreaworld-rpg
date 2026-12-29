@@ -54,7 +54,8 @@ const qP = new URLSearchParams(location.search), forceLow = qP.get('lowspec') ==
 // The lowest preset (public/lib/lite.js, set in index.html): a cap on the pixels drawn, plainer shaders and no multisampling.
 const lite = !!globalThis.__koopLite;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !lite, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Mn(devicePixelRatio, forceLow ? .85 : 1.5)); renderer.setSize(innerWidth, innerHeight);
+// Lite chooses its pixel budget in begin(). Don't allocate a full 1.5x viewport just to discard it.
+if (!lite) { renderer.setPixelRatio(Mn(devicePixelRatio, forceLow ? .85 : 1.5)); renderer.setSize(innerWidth, innerHeight); }
 // Three asks the driver for these five upload settings at the first copy between textures, unless it has set them itself. Asked in play the answer
 // waits for everything the graphics card still has to do (1.5 s in the first frame on a busy Mac). They all start at 0: said once, never asked.
 for (const setting of [0xcf2, 0xcf3, 0xcf4, 0x806d, 0x806e]) renderer.state?.pixelStorei?.(setting, 0); // UNPACK_ROW_LENGTH, SKIP_ROWS, SKIP_PIXELS, SKIP_IMAGES, IMAGE_HEIGHT
@@ -64,6 +65,7 @@ for (const setting of [0xcf2, 0xcf3, 0xcf4, 0x806d, 0x806e]) renderer.state?.pix
   renderer.gpuName = String(gl.getParameter?.(gl.getExtension('WEBGL_debug_renderer_info') ? 0x9246 : 0x1f01) || ''); } // public/mobile/mobile.js
 // Before the first shader. Without the module (offline, an old copy) the page still runs, as Low.
 if (lite || renderer.isWebGLRenderer && weakChip(renderer)) await import(/* @vite-ignore */ new URL('lib/lite.js', D.baseURI).href).then(m => m.begin(renderer)).catch(console.warn);
+if (lite) renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .56;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap was removed in three r18x (it fell back to PCF with a warning)
 const CAMERA_NEAR = .3, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, CAMERA_NEAR, 24e3);
