@@ -60,9 +60,27 @@ function makeLine(points, reverse) {
     // the new position is at most the old offset plus the movement. Keep
     // an extra four metres for the reachable-arm preference below.
     const radius = previous ? previous.offsetM + motion + 4.001 : Infinity;
+    // When joining or returning from off trail there is no continuity
+    // bias. Each block starts on the trail, so even the nearest sampled
+    // start gives an upper bound. Only discard boxes strictly beyond it:
+    // the winning segment may cross a box with both endpoints far away.
+    let upper = Infinity;
+    if (!previous && blocks.length > 2) {
+      for (const block of blocks) {
+        const p = segments[block.first];
+        upper = Math.min(upper, (x - p.x) ** 2 + (z - p.z) ** 2);
+      }
+      upper += 1e-6; // allow for roundoff in reconstructed endpoints
+    }
     for (const block of blocks) {
-      if (x < block.left - radius || x > block.right + radius ||
-          z < block.top - radius || z > block.bottom + radius) continue;
+      if (previous) {
+        if (x < block.left - radius || x > block.right + radius ||
+            z < block.top - radius || z > block.bottom + radius) continue;
+      } else {
+        const dx = Math.max(block.left - x, x - block.right, 0);
+        const dz = Math.max(block.top - z, z - block.bottom, 0);
+        if (dx * dx + dz * dz > Math.min(upper, best + 1e-6)) continue;
+      }
       for (let i = block.first; i < block.end; i++) {
         const s = segments[i];
         const dx = x - s.x, dz = z - s.z;
@@ -80,7 +98,11 @@ function makeLine(points, reverse) {
           // to the start afterwards. Break ties only within reach.
           if (Math.abs(distance2 - reachable) <= 1e-10) {
             const expected = previous.alongM + (motion ? previous.pace * elapsed : 0);
-            if (Math.abs(along - expected) >= Math.abs(localAlong - expected)) continue;
+            const gap = Math.abs(along - expected) - Math.abs(localAlong - expected);
+            // At the tip of a retraced spur a pause resets the pace. On
+            // departure both arms are equally close in space and distance
+            // along the route. Continue in the chosen traversal direction.
+            if (gap >= 0 && !(motion && !previous.pace && gap <= 1e-8 && along > localAlong)) continue;
           } else if (distance2 > reachable) continue;
           reachable = distance2;
           localAlong = along;
@@ -199,5 +221,15 @@ export function createProgress(points, { reverse = false, cycling = false } = {}
     };
   }
 
-  return { update, lengthM };
+  // While guidance owns the same pin, an unchanged fix can keep its
+  // snapshot. Advance the clock so resting never banks extra travel speed.
+  function hold(x, z, timeMs) {
+    if (!previous || previous.offRoute || previous.x !== x || previous.z !== z ||
+        !(timeMs > previous.timeMs && timeMs - previous.timeMs <= 10000)) return false;
+    previous.timeMs = timeMs;
+    previous.pace = 0;
+    return true;
+  }
+
+  return { update, hold, lengthM };
 }

@@ -9,7 +9,7 @@
 import { spent, whole, onCard } from './spent.js';
 import * as THREE from './three-ns.js';
 import { DataTexture } from 'three';
-import { regroup, split } from './clusters.js';
+import { groundRuns, regroup, split } from './clusters.js';
 import { packNormals, STEP, RUN, FEW, SPAN } from '../public/lib/tile-ready.js';
 
 const ATTRS = [['position', 'pos', 3], ['surfaceDetail', 'detail', 1], ['normal', 'norm', 3], ['color', 'col', 3], ['uv', 'uv', 2]];
@@ -81,7 +81,7 @@ export const EMPTY_MS = 30e3;
 export function createShellPool(root, scene, present, fast, horizon, now = () => performance.now()) {
   const pools = new Map(), I4 = new THREE.Matrix4();
   let MT, IT, gl, upF = -1, upB = 0, revealed = 0;
-  const UPB = 6 << 20;
+  const UPB = 6 << 20, FAST_REVEALS = 3;
   // Several tiles can return the same size in one draw. Keep exact fits,
   // dropping the oldest first to stay below 2 MiB even after a long flight.
   const indexBuffers = [];
@@ -123,8 +123,12 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
   // could go up before the pavement under the camera. Build the draw lists
   // only after the GL writes, so shadows and the main pass see the same city.
   const pending = new Set(), order = [], ready = [];
-  function stage(handles, tx, tz, size, ready) {
-    const batch = { x: (tx + .5) * size, z: (tz + .5) * size, half: size / 2, ready, left: 0 };
+  function stage(handles, tx, tz, size, ready, trees = 0) {
+    // A hillside can cost more to repack than to upload. Budget another
+    // small tile per 8 KiB of incoming or retiring tree matrices. A single
+    // tile always fits a fresh frame, even at the densest site.
+    const weight = Math.min(FAST_REVEALS, 1 + Math.floor(trees / 128));
+    const batch = { weight, x: (tx + .5) * size, z: (tz + .5) * size, half: size / 2, ready, left: 0 };
     for (const r of handles) if (!r.p) {
       r.ok = 0;
       if (r.q) { r.batch = batch; batch.left++; }
@@ -149,7 +153,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     // Many tiny tiles fit in 6 MiB after a turn. Each visibility change also
     // retires a scene node, masks the skyline and repacks visible trees.
     // Keep later tiles queued, still cancellable, in camera priority order.
-    const limit = fast?.() ? 3 : Infinity;
+    const limit = fast?.() ? FAST_REVEALS : Infinity;
     if (!pending.size || upB === UPB || revealed >= limit) return;
     const W = gl.COPY_WRITE_BUFFER, pos = camera.position;
     for (const r of pending) {
@@ -164,6 +168,9 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     }
     order.sort((a, b) => a.priority - b.priority);
     for (const r of order) {
+      // Defer only the final range. It still belongs to the batch and can
+      // be cancelled if the next frame takes us elsewhere.
+      if (r.batch?.left === 1 && revealed + r.batch.weight > limit) break;
       const q = r.q, g = r.page.m.geometry;
       while (q.length && upB < UPB) {
         // A page may have grown since this upload started.
@@ -186,7 +193,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
         pending.delete(r); r.q = null;
         if (r.pack) { onCard(r.pack); r.pack = null; }
         const b = r.batch; r.batch = null;
-        if (b) { if (!--b.left) { ready.push(b.ready); revealed++; } }
+        if (b) { if (!--b.left) { ready.push(b.ready); revealed += b.weight; } }
         else if (r.ok !== 0) r.ok = 1; // colour-only update can finish before a held batch
       }
       if (upB === UPB || revealed >= limit) break;
@@ -391,6 +398,9 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
 
   function* runs(pos, idx, flat, sliced) {
     // Terrain comes in long rows. Its heights never overlap, so it may be regrouped into squares.
+    // Use the fixed grid once a survey averages 32 faces per cell.
+    // Smaller tiles keep adaptive cells and the existing span limit.
+    if (flat && idx.length >= 64 * 64 * 32 * 3) return yield* groundRuns(pos, idx, sliced);
     if (flat) idx = yield* regroup(pos, idx, sliced);
     return [idx, (yield* split(pos, idx, null, sliced, RUN, FEW, SPAN)).data];
   }
