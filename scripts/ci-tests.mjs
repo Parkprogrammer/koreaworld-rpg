@@ -798,6 +798,7 @@ const owners = [
   [/^(?:public\/grounds\/rides\/|public\/data\/grounds\/rides_|scripts\/(?:bake-grounds-rides\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|rides\/))|data\/grounds\/(?:parks|courses|coasters|ride))/, ['grounds-rides', 'grounds-rides-coasters', 'grounds-rides-data', 'grounds-rides-bake']],
   [/^(?:public\/korea\/sg_|public\/data\/grounds\/rides_|scripts\/(?:paint-rides-ground\.mjs|lib\/grounds\/ground-paint\.mjs))/, ['grounds-rides-ground']],
   [/^(?:public\/grounds\/(?:orchards\/|plots\/(?:vines|gear)\.js|pits\/rows\.js|stand\.js)|public\/data\/grounds\/orchards_|scripts\/(?:bake-grounds-orchards\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|orchards\/|pits\/|plots\/room))|data\/grounds\/orchards\.|public\/(?:nature\/farmland-plan\.js|data\/nature\/farm))/, ['grounds-orchards', 'grounds-orchards-data', 'grounds-orchards-bake']],
+  [/^public\/(?:grounds\/(?:orchards\/|(?:store|format)\.js$|pits\/rows\.js$)|data\/grounds\/(?:orchards_|index\.json$)|nature\/farmland-plan\.js$)/, ['grounds-orchards-index']],
   [/^(?:public\/korea\/sg_|public\/nature\/farmland\.js|public\/data\/grounds\/orchards_|scripts\/(?:paint-orchards-ground|bake-grounds-orchards|lib\/grounds\/ground-paint)\.mjs|data\/grounds\/orchards\.)/, ['grounds-orchards-ground']],
   [/^public\/(?:countryside\/people\/|grounds\/orchards\/)/, ['countryside-orchard-pickers']],
   [/^public\/countryside\/people\//, ['countryside-people', 'countryside-players', 'countryside-players-games', 'countryside-grounds-hours', 'countryside-grounds-people', 'countryside-grounds-work']],

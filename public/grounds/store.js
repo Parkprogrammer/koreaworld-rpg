@@ -17,9 +17,11 @@ export async function fetchFile(name) {
   return name.endsWith('.json') ? r.json() : new Uint8Array(await r.arrayBuffer());
 }
 
+const squareOf = (x, z) => Math.floor(x / SQUARE) + ',' + Math.floor(z / SQUARE);
+
 /** Rows by squares of the land, so that a look touches only those near by */
 function put(tile, s) {
-  const k = Math.floor(s.x / SQUARE) + ',' + Math.floor(s.z / SQUARE);
+  const k = squareOf(s.x, s.z);
   if (!tile.of.has(k)) tile.of.set(k, []);
   tile.of.get(k).push(s);
   tile.most = Math.max(tile.most, s.r);
@@ -29,7 +31,7 @@ function put(tile, s) {
  * decode(row, x, z, i): a site { x, z, r, ... } from the numbers of a row, whose middle is x, z in metres.
  * near(x, z, r): the sites of the tiles that have come, whose circle reaches within r. Always the same objects while their tile is kept.
  */
-export function createStore(group, decode, { get = fetchFile, clock = Date.now } = {}) {
+export function createStore(group, decode, { get = fetchFile, clock = Date.now, indexTile } = {}) {
   const tiles = new Map();
   let known = null;
   let asked = false;
@@ -47,11 +49,18 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now }
   async function load(gx, gz, tile) {
     try {
       const bytes = await get(tileName(group, gx, gz));
+      const current = () => tiles.get(gx + ',' + gz) === tile;
+      if (!current()) return;
+      if (indexTile) {
+        const result = await indexTile(bytes, gx * TILE, gz * TILE, squareOf, decode, current);
+        if (current()) Object.assign(tile, result);
+        return;
+      }
       const read = { of: new Map(), most: 0 };
       let i = 0;
       for (const row of tileRows(bytes)) {
         if (i && i % AT_ONCE === 0) await new Promise(done => { setTimeout(done); });
-        if (tiles.get(gx + ',' + gz) !== tile) return; // dropped while it was on its way
+        if (!current()) return; // dropped while it was on its way
         const s = decode(row, gx * TILE + row[0] / 10, gz * TILE + row[1] / 10, i++);
         if (s) put(read, s);
       }
