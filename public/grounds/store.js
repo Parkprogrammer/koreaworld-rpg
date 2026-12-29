@@ -1,10 +1,11 @@
 // The tiles of one group of grounds round the player: fetched when the player comes near, dropped when far away. No request is made for a tile that was never written.
-import { TILE, decodeTile, tileName } from './format.js';
+import { TILE, tileName, tileRows } from './format.js';
 
 const AHEAD = 1500;  // metres before the edge of a tile at which it is fetched
 const KEEP = 6000;   // metres behind it at which it is dropped
 const AGAIN = 20000; // ms until a failed request is tried again
 const SQUARE = 500;
+const AT_ONCE = 300; // rows read before other work gets its turn: the largest tiles hold over 16,000, too many for one frame of a phone
 
 let index;
 const INDEX = 'data/grounds/index.json'; // which tiles there are; the tiles stand beside it
@@ -16,24 +17,21 @@ export async function fetchFile(name) {
   return name.endsWith('.json') ? r.json() : new Uint8Array(await r.arrayBuffer());
 }
 
+const squareOf = (x, z) => Math.floor(x / SQUARE) + ',' + Math.floor(z / SQUARE);
+
 /** Rows by squares of the land, so that a look touches only those near by */
-function squares(items) {
-  const of = new Map();
-  let most = 0;
-  for (const s of items) {
-    const k = Math.floor(s.x / SQUARE) + ',' + Math.floor(s.z / SQUARE);
-    if (!of.has(k)) of.set(k, []);
-    of.get(k).push(s);
-    most = Math.max(most, s.r);
-  }
-  return { of, most };
+function put(tile, s) {
+  const k = squareOf(s.x, s.z);
+  if (!tile.of.has(k)) tile.of.set(k, []);
+  tile.of.get(k).push(s);
+  tile.most = Math.max(tile.most, s.r);
 }
 
 /**
  * decode(row, x, z, i): a site { x, z, r, ... } from the numbers of a row, whose middle is x, z in metres.
  * near(x, z, r): the sites of the tiles that have come, whose circle reaches within r. Always the same objects while their tile is kept.
  */
-export function createStore(group, decode, { get = fetchFile, clock = Date.now } = {}) {
+export function createStore(group, decode, { get = fetchFile, clock = Date.now, indexTile } = {}) {
   const tiles = new Map();
   let known = null;
   let asked = false;
@@ -50,9 +48,23 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now }
 
   async function load(gx, gz, tile) {
     try {
-      const rows = decodeTile(await get(tileName(group, gx, gz)));
-      if (tiles.get(gx + ',' + gz) !== tile) return; // dropped while it was on its way
-      Object.assign(tile, squares(rows.map((row, i) => decode(row, gx * TILE + row[0] / 10, gz * TILE + row[1] / 10, i)).filter(Boolean)));
+      const bytes = await get(tileName(group, gx, gz));
+      const current = () => tiles.get(gx + ',' + gz) === tile;
+      if (!current()) return;
+      if (indexTile) {
+        const result = await indexTile(bytes, gx * TILE, gz * TILE, squareOf, decode, current);
+        if (current()) Object.assign(tile, result);
+        return;
+      }
+      const read = { of: new Map(), most: 0 };
+      let i = 0;
+      for (const row of tileRows(bytes)) {
+        if (i && i % AT_ONCE === 0) await new Promise(done => { setTimeout(done); });
+        if (!current()) return; // dropped while it was on its way
+        const s = decode(row, gx * TILE + row[0] / 10, gz * TILE + row[1] / 10, i++);
+        if (s) put(read, s);
+      }
+      Object.assign(tile, read);
     } catch {
       tile.failed = clock();
     }
@@ -101,7 +113,16 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now }
         const far = r + tile.most;
         for (let i = Math.floor((x - far) / SQUARE); i <= Math.floor((x + far) / SQUARE); i++) {
           for (let j = Math.floor((z - far) / SQUARE); j <= Math.floor((z + far) / SQUARE); j++) {
-            for (const s of tile.of.get(i + ',' + j) || []) if (Math.hypot(s.x - x, s.z - z) < r + s.r) out.push(s);
+            const sites = tile.of.get(i + ',' + j);
+            if (!sites) continue;
+            for (const s of sites) {
+              // A square often holds hundreds of sites. Only check the circle inside its bounds.
+              const limit = r + s.r;
+              const dx = s.x - x;
+              if (Math.abs(dx) >= limit) continue;
+              const dz = s.z - z;
+              if (Math.abs(dz) < limit && Math.hypot(dx, dz) < limit) out.push(s);
+            }
           }
         }
       }

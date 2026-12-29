@@ -17,9 +17,9 @@ try {
       if (u.origin!=='https://local.test') return route.abort();
       if (u.pathname==='/') return route.fulfill({contentType:'text/html',body:
         '<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body></body></html>'});
-      if (!/^\/(journey|lib|data\/(?:connection-local|township-buses)|i18n)\//.test(u.pathname)) return route.abort();
+      if (!/^\/(journey|lib|data\/(?:connection-local|township-buses|village-buses)|i18n)\//.test(u.pathname)) return route.abort();
       if (u.pathname.startsWith('/journey/township-')) modules++;
-      if (u.pathname.startsWith('/data/township-buses/')) {
+      if (u.pathname.startsWith('/data/township-buses/') || u.pathname.startsWith('/data/village-buses/')) {
         fetched.push(u.pathname);
         if (rejectHub) {
           rejectHub = false;
@@ -110,6 +110,38 @@ try {
     await first.locator('.md-actions button').last().click();
     await dialog.waitFor({state:'detached'});
     assert.deepEqual(await page.evaluate(()=>picks),[['trip',-40118,277887,'함평터미널']]);
+    // Switching modes must reuse the same province directory.
+    const loaded = modules;
+    assert.ok(loaded>0);
+    const before = fetched.length;
+    await page.evaluate(()=>window.openLinks());
+    await toggle.click();
+    const switcher = dialog.locator('[data-village-buses]');
+    await switcher.click();
+    await hub.waitFor();
+    assert.equal(modules,loaded);
+    assert.equal(fetched.length,before);
+    await hub.selectOption('0');
+    await first.waitFor();
+    assert.match(fetched.at(-1),/^\/data\/village-buses\/jeonnam-/);
+    assert.equal(fetched.length,before+1);
+    assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if (locale==='en') assert.doesNotMatch(await dialog.innerText(),/[가-힣]/);
+    const stale = await first.locator('.md-actions').elementHandle();
+    await switcher.click();
+    await hub.waitFor();
+    assert.equal(await cards.count(),0);
+    await stale.evaluate(el=>el.querySelectorAll('button').forEach(b=>b.click()));
+    await stale.dispose();
+    assert.equal(await page.evaluate(()=>picks.length),1);
+    assert.equal(await dialog.isVisible(),true);
+    await switcher.click();
+    await hub.selectOption('1');
+    await first.waitFor();
+    assert.equal(fetched.length,before+2);
+    assert.equal(modules,loaded);
+    await dialog.locator('.md-header button').click();
+    await dialog.waitFor({state:'detached'});
     assert.deepEqual(failures,[]);
     console.log(locale,'Township hub selection, retries, holiday calendar, return, filters and close passed');
     await page.close();
