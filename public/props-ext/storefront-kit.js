@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'brazier', 'butcher', 'noodles'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,9 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'brazier') brazierWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'noodles') noodlesWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'butcher') butcherWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +404,75 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// Cheolma beef restaurants. Window displays do not change the doorway.
+function brazierWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .58) return;
+  const n = Math.min(3, Math.max(1, Math.floor(span / 1.08)));
+  const steel = rgb('#a6a8a2'), dark = rgb('#505256'), copper = rgb('#a56f49');
+  const y = Math.max(.76, sill + .07), hood = seed % 2 ? copper : steel;
+  for (let i = 0; i < n; i++) {
+    const x = a + (i + .5) * span / n, h = 1.49 + .19 * rnd(seed, i);
+    W.cyl(x, .22, sill, y, .174, .174, 10, trim, S.steel, false);
+    W.cyl(x, .22, y, y + .045, .235, .235, 12, steel, S.steel);
+    W.cyl(x, .22, y + .045, y + .11, .132, .145, 10, dark, S.steel);
+    W.cyl(x, .22, h, h + .19, .19, .063, 10, hood, S.steel, false);
+    W.cyl(x, .22, h + .19, 2.31, .063, .063, 8, steel, S.steel, false);
+    if (!near) continue;
+    W.cyl(x, .22, h - .029, h, .191, .191, 10, dark, S.steel, false);
+    W.cyl(x, .22, h + .32, h + .37, .074, .074, 8, dark, S.steel);
+    for (let j = -3; j <= 3; j++) {
+      const t = j * .035, d = Math.sqrt(.14 ** 2 - t ** 2);
+      W.box(x - d, x + d, y + .11, y + .122, .215 + t, .225 + t, steel, S.steel, 'blr');
+    }
+  }
+}
+
+function noodlesWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .48) return;
+  const n = Math.min(8, Math.max(1, Math.floor(span / .23))), y = 2.04;
+  const flour = rgb('#eddaaa'), shade = rgb('#bfa674');
+  W.box(a, b, y - .05, y, .046, .117, trim, S.wood, 'lr');
+  W.box(a, a + .046, sill, y, .033, .136, trim, S.wood, 'bt');
+  W.box(b - .046, b, sill, y, .033, .136, trim, S.wood, 'bt');
+  for (let i = 0; i < n; i++) {
+    const x = (a + b) / 2 + (i - (n - 1) / 2) * .22, h = sill + .12 + .18 * rnd(seed, i);
+    W.box(x - .074, x + .074, h + .052, y + .022, .03, .119, near ? shade : flour, S.paint, 'b');
+    if (!near) continue;
+    for (let j = 0; j < 6; j++) {
+      const u = x - .073 + j * .025;
+      W.box(u, u + .02, h + .05 * rnd(seed + i, j), y + .023, .119, .125, flour, S.paint, 'btlr');
+    }
+    W.box(x - .077, x + .077, y - .12, y - .099, .125, .136, trim, S.cloth, 'btlr');
+  }
+}
+
+function butcherWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .07, b = r - .07, span = b - a;
+  if (!open || span < .416) return;
+  const y = sill + .32, n = Math.min(5, Math.floor(span / .398));
+  const steel = rgb('#b5b5ac'), milk = rgb('#f5dfc8'), shades = ['#b6594a', '#9d403c', '#b86359'].map(rgb);
+  W.box(a, b, sill + .025, y, .022, .307, trim, S.steel, 'b');
+  W.box(a, b, y - .055, y, .308, .32, steel, S.steel, 'btlr');
+  W.box(a, b, y + .573, y + .641, .03, .32, steel, S.steel);
+  for (const x of [a, b - .02]) W.box(x, x + .02, y, y + .573, .267, .308, steel, S.steel, 'bt');
+  for (let j = 0; j < 2; j++) {
+    const h = y + .237 * j;
+    W.box(a, b, h, h + .026, .026, .301, steel, S.steel, 'b');
+    for (let i = 0; i < n; i++) {
+      const x = a + span * (i + .5) / n, beef = shades[(i + seed + j) % 3];
+      W.box(x - .169, x + .169, h + .026, h + .052, .047, .257, milk, S.paint, 'b');
+      W.box(x - .155, x + .155, h + .052, h + .135, .061, .243, beef, S.paint, 'b');
+      if (!near) continue;
+      for (let k = -2; k <= 2; k++) {
+        const u = x + k * .058;
+        W.box(u - .004, u + .004, h + .054, h + .136, .242, .249, milk, S.paint, 'btlr');
+      }
+      W.box(x - .061, x + .061, h + .004, h + .064, .3, .311, milk, S.print, 'btlr');
+    }
   }
 }
