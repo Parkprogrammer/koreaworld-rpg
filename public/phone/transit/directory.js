@@ -77,7 +77,7 @@ function indexFor(pack, minute, role) {
 // interchange. Confirm the full station name and reach before accepting
 // a transfer centre sign (동대구역 contains the otherwise ambiguous 구역).
 function stationCentre(stop, hubs) {
-  if (!hubs || !stop.name.includes('환승센터')) return false;
+  if (!hubs) return false;
   const sign = /^(.+역)(?:복합|광역)?환승센터(?:앞|건너|맞은편)?$/.exec(stop.name);
   if (!sign) return false;
   for (const [type, name, lat, lon, , radius = 650] of hubs) {
