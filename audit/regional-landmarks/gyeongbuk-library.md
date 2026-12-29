@@ -1,5 +1,14 @@
 # 경북도서관 / Gyeongbuk Library
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](gyeongbuk-library-review.jpg)
+
+왼쪽은 교체 전(`15cee3e50`), 오른쪽은 교체 후(`4dbe3a1a7`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`15cee3e50`, left) and after (`4dbe3a1a7`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 36.5748221, 128.4878952, 방향은 159.22°, 높이는 1.72m, 상하 각도는 0.21°, 시야각은 66°다.
+
+The last pair above was captured at 13:00 in clear summer weather. Camera settings were 36.5748221, 128.4878952 (latitude, longitude), heading 159.22°, height 1.72 m, pitch 0.21° and field of view 66°.
 
 ## 위치와 자료 / Site and references
 
@@ -26,6 +35,12 @@ The four roof sections rise at the corners. The panes sit 29 cm behind the stone
 계단에서 올라오면 처음 시안에는 위층 옆문이 잘 보이지 않았다. 위쪽 두 입구에 문짝과 손잡이를 달고 계단참에서 문 앞까지 길을 열었다. 13단씩 두 번 오르는 계단의 디딤판 끝을 이어 보행면을 만들었다. 아래 통로는 위층과 따로 걸을 수 있다.
 
 The upper side doors were hard to find from the stairs. Both entries now have separate leaves and handles with a clear path from the landing. The walking surface follows the nosings of two flights of 13 steps. The path underneath remains independent of the upper deck.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](gyeongbuk-library.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 

@@ -1,5 +1,14 @@
 # 경남도립미술관 / Gyeongnam Art Museum
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](gyeongnam-art-museum-review.jpg)
+
+왼쪽은 교체 전(`15cee3e50`), 오른쪽은 교체 후(`4dbe3a1a7`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`15cee3e50`, left) and after (`4dbe3a1a7`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 35.2388815, 128.6903943, 방향은 33.11°, 높이는 18.4185m, 상하 각도는 0.31°, 시야각은 64°다.
+
+The last pair above was captured at 13:00 in clear summer weather. Camera settings were 35.2388815, 128.6903943 (latitude, longitude), heading 33.11°, height 18.4185 m, pitch 0.31° and field of view 64°.
 
 ## 위치와 자료 / Site and references
 
@@ -26,6 +35,12 @@ The doors sit beside a glass tower. A white frame extends beyond the gallery at 
 경사진 부지에서 계단이 묻히는 구간을 확인하고 계단 위치를 1.7m 조정했다. 13단씩 네 구간이 있고, 지형이 높으면 맨 아래 디딤판 일부가 땅속으로 들어간다. 각 계단참을 평평하게 두고 양쪽 화단을 따라 난간이 이어지게 했다.
 
 The first stair met the hillside too early. Moving it by 1.7 m left four flights of 13 steps with level landings. Higher terrain covers some of the lowest treads. Handrails follow the planting beds on either side.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](gyeongnam-art-museum.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 
