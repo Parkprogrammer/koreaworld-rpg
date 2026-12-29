@@ -1005,6 +1005,18 @@ The visible bands in Sentinel-2 L2A scenes from 12 August 2025, 14 May and 11 an
 
 [Page 29 of the pictorial](https://www.kancc.org/data/file/pdf_ebook/1238483169_u6DfnM4C_aa700117c1d5fe2f22140e5139f955fd626dca5c.pdf#page=29) shows buttons and pockets on a pink work jacket, a pale hat with a broad pink brim and a basket on a shoulder strap. Compare the [white supports between the trees](https://www.bannedthought.net/Korea-DPRK/PictorialKorea/2014/PK2014-11-OCR.pdf#page=4), [fruit being loaded](https://www.kancc.org/bbs/board.php?bo_table=news&page=605&wr_id=37716) and [lanes between the plots](https://bannedthought.net/Korea-DPRK/PictorialKorea/2016/PK2016-11-OCR.pdf#page=3). The worker is fictional. The pose, location and hours are artistic choices. The figure is excluded from population counts.
 
+<a id="eojeok"></a>
+
+### 의주군 어적도 살림집 / Eojeok Island Apartments, Uiju
+
+[수해 전후](https://www.newsis.com/view/NISI20241023_0020569289), [어적도 마을의 변화](https://www.tongilnews.com/news/articleView.html?idxno=214134), [제방 너머 마을](https://www.asiapress.org/rimjin-gang/2025/10/society-economy/after_one_year-3/)을 대조했다. 가운데 높은 집, 옆의 낮은 동, 기둥을 세워 비운 지상층, 붉은 지붕이 두 곳에서 앞으로 나온 모습과 벽의 짙은 띠를 참고했다. [인근 지역의 창과 난간](https://www.asiapress.org/rimjin-gang/2025/10/society-economy/after_one_year-2/)과 [남포 길가에서 자전거를 손보는 사람들](https://www.ericlafforgue.com/gallery/Countries/North%20Korea/82858-North%2BKorean%2Bmen%2Brepairing%2Bbicycles%2Balong%2Bthe%2Broad%2C%2BSouth%2BPyongan%2BProvince%2C%2BNampo%2C%2BNorth%2BKorea)은 세부 묘사의 참고 자료다. 현관과 기둥 간격, 나무, 빨래와 자전거에 바람을 넣는 모습은 상상해 채웠다.
+
+**위치 추정.** [어적리](https://www.openstreetmap.org/node/11613194186) 서쪽에서 [마을길](https://www.openstreetmap.org/way/549970004)과 [남북 골목](https://www.openstreetmap.org/way/549970007), [서쪽 갈림길](https://www.openstreetmap.org/way/549970010)을 따라 배치했다. Copernicus Sentinel-2 L2A 51TXE의 2024년 5월 12일, 8월 27일, 10월 26일, 12월 8일과 28일, 2025년 9월 21일과 11월 22일, 2026년 8월 27일과 10월 28일 영상을 비교했다. 한 화소의 폭이 10m이므로 사진 속 한 동의 정확한 자리는 구별하기 어렵다. 지도에 있는 집은 모두 남겨 두고 겹친 추정 건물 여덟 채만 비웠다.
+
+The long view across the embankment shows a taller central block flanked by low ones, open ground floors on piers, dark bands of cladding and two short hips projecting from each red roof. A closer photograph from the region informed the glazing and rails. A photograph from Nampho suggested the repair scene. The landings, spacing between columns, trees, washing and pump strokes are interpretations.
+
+The pin is approximate. The new roof colours in Copernicus Sentinel-2 imagery align with a group of lanes west of the Eojeok-ri label. At 10 m per pixel the imagery cannot establish the position of each house. The four blocks by the central lane replace eight estimated footprints. The two at the western bend occupy empty lots. All 822 mapped footprints in the building tile remain.
+
 <a id="kimchaek-walks"></a>
 
 ### 김책역 북쪽 빨래터와 김책시장 북쪽 기와골목 / Two walks in Kimchaek
@@ -1016,6 +1028,18 @@ The visible bands in Sentinel-2 L2A scenes from 12 August 2025, 14 May and 11 an
 The Kimchaek photographs informed the two groups by the stream, low bridge, framed plaster wall, tiled roofs, clothing and hand tools. The AP series and the rural bicycle photograph helped with the riverbed and stance. The mapped bridge and lane and 10 m imagery informed the general layout. The search names, placement, unseen sides, dimensions, characters, motions and seasonal changes are interpretations for the game. All meshes and textures were made for these scenes.
 
 © OpenStreetMap contributors. Contains modified Copernicus Sentinel data (2025, 2026).
+
+<a id="kilju"></a>
+
+### 길주읍 북쪽 개울다리 / Stream Bridge North of Kilju
+
+[맷 라이켈이 열차에서 본 함경북도 길주 외곽](https://rawinfocus.com/magazine/what-its-like-to-ride-the-north-korea-to-russia-train) 사진에서 교각 쪽으로 내려오는 보의 곡선, 난간의 빈칸과 배수구, 물이 마른 개울, 다리 아래 서 있는 두 사람과 둑의 나무를 참고했다. 같은 기사의 평안북도 수확 뒤 밭에서 밭두렁과 그루터기의 모양을 빌려왔다. 옷과 양동이, 자전거의 움직임, 밭의 위치와 계절에 따른 물길은 추정했다.
+
+길주읍 주변 네 곳에서 철도와 교량 사이 거리와 각도, 개울의 방향, 뒤로 보이는 산등성이 높이를 비교했다. [오픈스트리트맵의 다리](https://www.openstreetmap.org/way/111104839)와 [개울](https://www.openstreetmap.org/way/205783845)을 한 후보로 골랐다. 코페르니쿠스 Sentinel-2 L2A 52TEL 영상(2024년 9월 8일, 2025년 11월 22일, 2026년 10월 30일)과 GLO-30 N40E129 지형도만으로 촬영 위치나 다리 밑 높이를 확정할 수 없다. 다리 길이는 지도에 맞춘 약 41 m다. 물길에 걸친 추정 건물 두 채만 비우고 해당 타일의 지도 건물 515채를 보존했다.
+
+The photograph by Matt Reichel just outside Kilju shows the girders deepening at the piers, gaps in the parapet, drains, two figures below the bridge, a dry bed and trees on the bank. A second photograph from North Pyongan informed the stubble and raised field borders. Clothing, the pail, bicycle motion, field layout and seasonal flow are interpretations.
+
+We compared four crossings near Kilju using the distance and angle to the tracks, the stream course and the ridge behind the bridge. The linked OpenStreetMap crossing is one plausible fit. The three Copernicus Sentinel-2 views and GLO-30 elevations cannot identify the exact location or clearance. The deck follows roughly 41 m of mapped road. Two estimated footprints give way to the channel. All 515 mapped buildings in this tile remain.
 
 <a id="chongjin-walk"></a>
 
@@ -1368,6 +1392,20 @@ The stones at the marker, bracing, hull height and gangway placement are estimat
 - [삼지연시 화보의 맞은편 풍경](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=8)에는 잎이 돋은 가로수가 길을 따라 솟아 있다. [봇나무 식재 사진](https://sisaweekly.com/news/articleView.html?idxno=32083)은 이 도시의 다른 거리다. 나무 종류와 높이, 보호틀마다 세 그루씩 심은 배열, 조명 시간과 색, 다리 동쪽 [도로](https://www.openstreetmap.org/way/232417100)에 놓인 개별 가로등과 나무 위치는 추정이다.
 
 The [winter photographs](https://www.kancc.org/bbs/board.php?bo_table=news&page=352&wr_id=43069) show the green paint, white swan necks, two scrolls, bowl lights and square timber guards. The [opposite view with leaves](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=8) shows slender crowns. The photographs of birch planting are of another street in Samjiyon. Species, heights, three stems per guard, spacing on this stretch and lighting hours are estimates.
+
+<a id="musan-centre"></a>
+
+### 무산군 종합봉사소 / Musan County Service Centre
+
+[건물 전경](https://www.news1.kr/photos/8279361), [정면](https://www.news1.kr/photos/8279364), [기둥과 유리문](https://www.news1.kr/photos/8279362), [광장](https://www.news1.kr/photos/8279371)을 대조했다. 엷은색 타일 건물에서 두 기둥이 받치는 둥근 돌출부, 푸른 바탕에 따로 붙인 ‘종합상업구’ 다섯 글자, 붉은 세로 골, 영화관 문과 앞뜰 주차선을 옮겼다. 문 높이를 2.12m로 가정하고 곡면 반지름을 약 8m로 잡았다. 준공식 인파와 임시 현수막은 제외했다.
+
+[상점과 영화관](https://www.news1.kr/photos/8279367), [곡물과 인형](https://www.news1.kr/photos/8279370), [병과 포장](https://www.news1.kr/photos/8279368), [2 위생용품](https://www.news1.kr/photos/8279369)을 참고했다. 실내 평면과 동선, 좌석 수, 물건의 배치, 두 사람이 곰 인형을 든 장면은 추정과 창작이다. 상표와 영화 포스터, 화면 속 풍경은 게임용으로 그렸다.
+
+**위치 추정.** [큰길](https://www.openstreetmap.org/way/199781702)의 [삼거리](https://www.openstreetmap.org/way/200351241) 맞은편, [교차로](https://www.openstreetmap.org/way/203932052) 서쪽과 [뒷길](https://www.openstreetmap.org/way/203931660) 사이에 배치했다. [Copernicus Sentinel-2 L2A](https://browser.dataspace.copernicus.eu/?zoom=17&lat=42.22909&lng=129.21493) 52TEM의 2025년 11월 22일과 2026년 5월 31일, 10월 8일과 28일, 11월 4일과 22일, 12월 12일과 14일, 22일 영상을 비교했다. 두 후보 중 서쪽의 그림자 길이와 건너편 주택, 삼거리의 위치가 사진에 더 가깝다. [Copernicus DEM GLO-30](https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N42_00_E129_00_DEM/Copernicus_DSM_COG_10_N42_00_E129_00_DEM.tif)의 산 능선은 동쪽 후보와도 맞는다. 10m 화소로는 개별 건물을 식별하기 어려워 검색 결과에 추정임을 표시했다.
+
+The December 2026 photographs show the curved bay on two columns, individual blue sign panels, ribbed red walls, the separate cinema door and the parking apron. A presumed door height of 2.12 m gives a radius of about 8 m. The store includes the hanging sign over aisle two, piles of grain, bottles, bowls and soft toys. The layout, seating capacity and family vignette are interpretations. The three posters, product labels and film still are original drawings.
+
+The pin is an estimate. Of two candidates on the same street, the western site fits the short shadow, the flats across the road and the side street better. The distant ridges fit either site. The 10 m Sentinel pixels do not resolve an entrance. The lot replaces seven estimated footprints. The page retains all 173 mapped outlines.
 
 <a id="musan-market"></a>
 

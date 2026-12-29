@@ -531,6 +531,14 @@ Search for Chongjin Theatre to start on the forecourt near the shore. Walk betwe
 
 The [mapped outline](https://www.openstreetmap.org/way/1150527799), [front elevation](https://m.news.nate.com/view/20211002n02393) and [overhead view](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html) guide the shape and roof placement. The tile loses one ordinary building and twenty estimated infills across the forecourt. The 24.92 m height, step dimensions, second drum, stage doors and planting layout are estimates. Door hardware, glazing bars, cladding joints and rails load on approach.
 
+### 의주군 어적도 살림집 / Eojeok Island Apartments, Uiju
+
+**의주군 어적도 살림집**을 찾으면 붉은 지붕 사이로 난 골목에 도착한다. 가장 높은 집 왼쪽 계단 옆에서 날이 맑으면 낮에 자전거에 바람을 넣는 주민을 볼 수 있다. 기둥 사이를 지나 반대쪽 계단으로 나가거나, 건물 앞 큰길을 따라 서쪽 두 동을 찾아갈 수 있다. 위치는 추정했다.
+
+Search for **Eojeok Island Apartments, Uiju**. Look for the bicycle beside the left steps of the tallest block. In dry daylight a resident works a hand pump there. Walk through the open bays to the steps on the other side or follow the main street west to two more blocks. The location is approximate.
+
+[사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#eojeok)
+
 ### 김책역 북쪽 빨래터와 김책시장 북쪽 기와골목 / Two walks in Kimchaek
 
 **김책역 북쪽 빨래터**에서 물길을 따라 다리 쪽으로 걸어가 보자. 빨랫돌에 앉은 두 사람은 서로 다른 박자로 빨래를 문지른다. 조금 더 가면 두 사람이 천의 양쪽 끝을 잡고 있다. 겨울에는 물가에 얇게 얼음이 언다.
@@ -542,6 +550,14 @@ Search **Riverside Washing Stones, Kimchaek** and follow the shallow stream towa
 At **Tiled Lane, Kimchaek**, cross to the white wall and walk in through the open gate. Look for straw on the tiles, two sets of stone steps and a green bicycle behind the red pennant. The people at both stops appear in dry weather from 7 am until 6 pm, outside winter.
 
 [김책의 빨래터와 기와골목 사진 / Photographs and placement](NORTH_PHOTOS.md#kimchaek-walks)
+
+### 길주읍 북쪽 개울다리 / Stream Bridge North of Kilju
+
+**길주읍 북쪽 개울다리**를 찾으면 수확한 밭과 개울 사이에 선다. 비탈길을 따라 올라가 난간 옆으로 건너거나, 아래로 돌아 교각 사이로 난 자갈길을 걷는다. 맑은 낮에는 물가에 주민 두 사람이 서 있고 양쪽에서 자전거가 지나간다. 위치는 추정했다.
+
+Search for **Stream Bridge North of Kilju**. Walk up to the rail or take the gravel path below the deck. In dry daylight look for two neighbours by the channel and cyclists crossing in opposite directions. The location is approximate.
+
+[사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#kilju)
 
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
 
@@ -1082,6 +1098,14 @@ The two arms follow the [photographs and satellite views](NORTH_PHOTOS.md#sinpho
 Search **Bipa Sightseeing Pier** to arrive north of the causeway. Follow the green boards past the white seal. Step through the gap in the right rail, turn by the rack of life jackets and climb to the open deck overlooking the water. The boat stays moored and the cabin is closed.
 
 [사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#bipa-pier)
+
+### 무산군 종합봉사소 / Musan County Service Centre
+
+**무산군 종합봉사소** 앞에서 둥근 창 아래로 들어가면 왼쪽으로 곡물 매대와 인형이 보인다. 맑은 낮에는 기둥 옆에서 아이와 어른이 곰 인형을 함께 든다. 오른쪽의 별도 출입구는 영화관이다. 붉은 좌석 사이로 걸어가면 막에 비친 저녁 호수가 보인다. 위치는 추정했다.
+
+Search for **Musan County Service Centre**. Enter below the curved windows and look left for grain bins and a shelf of toys. In dry daylight an adult and a child hold a teddy bear outside. Take the separate door on the right and follow the aisle to the lake on the cinema screen. The location is approximate.
+
+[사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#musan-centre)
 
 ### 무산시장 / Musan Market
 

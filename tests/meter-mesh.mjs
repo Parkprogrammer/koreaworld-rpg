@@ -214,4 +214,68 @@ for (let i=0; i<packed.idx.length; i++) {
 assert.ok(seen.size>65535);
 assert.equal(seen.size,packed.pos.length/3-coarse);
 assert.equal(refineMeter(land,null,0,0,size,'packed'),land);
-console.log('[PASS] Mobile survey mesh, unchanged samples, paving, winding and all metre seams');
+// A 50 m square inside a 150 m tile, with a lower (or higher)
+// coarse mesh on every side. The step is a vertical face, never a
+// triangle through which a walker can see the underside of the road.
+const field = {
+  pos: new Float32Array(16*16*3), col: new Float32Array(16*16*3),
+  norm: new Float32Array(16*16*3), idx: new Uint16Array(15*15*6)
+};
+for (let k=0;k<256;k++) {
+  field.pos[3*k]=k%16*10;
+  field.pos[3*k+2]=Math.floor(k/16)*10;
+  field.norm[3*k+1]=1;
+}
+function cut(survey,mode) {
+  return refineMeter(field, new Map([[2049,survey]]), 0, 0, 15, mode);
+}
+function walls(m) {
+  const first=m.norm.findIndex((y,k)=>k%3===1 && y===0);
+  assert.ok(first>0);
+  const n=m.idx.findIndex(i=>i*3>=first-1);
+  assert.ok(n>0 && !(n%3));
+  let area=0;
+  const sides=new Set();
+  for (let k=n;k<m.idx.length;k+=3) {
+    const a=3*m.idx[k], b=3*m.idx[k+1], c=3*m.idx[k+2];
+    const {pos:p,norm:v}=m;
+    const ux=p[b]-p[a], uy=p[b+1]-p[a+1], uz=p[b+2]-p[a+2];
+    const vx=p[c]-p[a], vy=p[c+1]-p[a+1], vz=p[c+2]-p[a+2];
+    assert.equal(Math.abs(uz*vx-ux*vz),0);
+    const normal=(uy*vz-uz*vy)*v[a]+(ux*vy-uy*vx)*v[a+2];
+    assert.ok(normal>0,'non-empty face visible from the lower side');
+    area+=normal/2;
+    sides.add([v[a],v[a+2]].join());
+  }
+  return { count:(m.idx.length-n)/3, area, sides:sides.size };
+}
+for (const height of [200,-200]) {
+  const square=new Int16Array(2601).fill(height);
+  for (const mode of [false,true,'packed']) {
+    const m=cut(square,mode);
+    assert.deepEqual(walls(m),{count:400,area:400,sides:4});
+    const k=m.pos.length-408*3;
+    assert.equal(m.norm[k+2],-Math.sign(height),'north face points towards lower ground');
+    assert.equal(m.pos[k+1],height/100);
+  }
+}
+const saddle=new Int16Array(2601);
+saddle[24]=100; saddle[25]=-100;
+for(const mode of [false,'packed']){
+  const m=cut(saddle,mode);
+  assert.deepEqual(walls(m),{count:4,area:1.5,sides:2});
+  assert.ok(m.pos.includes(74.5),'split where the profiles cross');
+}
+// Sub-centimetre rounding between two 10 m posts should not add
+// thousands of almost flat faces or change the measured samples.
+const slope=new Int16Array(2601);
+for(let x=0;x<=50;x++) {
+  const value=Math.max(0,1-Math.abs(x-20)/10)*3;
+  slope[x]=Math.round(value);
+}
+field.pos[3*(5*16+7)+1]=.03;
+const rendered=cut(slope,false);
+assert.equal(rendered.idx.length,field.idx.length+14850);
+assert.ok(Math.abs(rendered.pos[3*(256+11)+1]-.003)<1e-6);
+assert.equal(slope[11],0);
+console.log('[PASS] Mobile survey mesh, paving, winding and all metre seams');
