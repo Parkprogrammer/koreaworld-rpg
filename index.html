@@ -311,10 +311,10 @@
     .ld-brand svg { width: 18px; height: 18px; flex: none; }
     #loading .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--ld-mute); }
     #loading h1 { margin: 2px 0 0; padding-bottom: .06em; font-size: clamp(44px, 6.2vw, 86px); font-weight: 800; letter-spacing: -.045em; line-height: 1.04; color: var(--ld-ink); background: linear-gradient(180deg, #fff 35%, #b4bdcc 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-    /* 무슨 게임인지 한 줄, 할 수 있는 일 한 줄. 휴대폰과 준비가 끝난 뒤에도 남는다. 대동여지도 문구와 앞으로의 계획은 그 아래 작게 */
+    /* 무슨 게임인지 한 줄, 할 수 있는 일 한 줄. 휴대폰에서는 준비가 끝나면 첫 줄만 남겨 시민 고르기와 시작 단추에 자리를 내준다. 대동여지도 문구와 앞으로의 계획은 그 아래 작게 */
     #loading .pitch { font-size: clamp(17px, 1.6vw, 21px); line-height: 1.4; font-weight: 700; letter-spacing: -.015em; color: var(--ld-ink); max-width: 28em; word-break: keep-all; }
-    #loading .acts { margin-top: -6px; font-size: 14.5px; line-height: 1.55; color: #d3d8df; max-width: 32em; word-break: keep-all; }
-    #loading :is(.slogan, .vision) { font-size: 13px; line-height: 1.55; color: var(--ld-mute); max-width: 36em; word-break: keep-all; }
+    #loading .acts { margin-top: -6px; font-size: 14.5px; line-height: 1.55; color: #d3d8df; max-width: 36em; word-break: keep-all; }
+    #loading :is(.slogan, .vision) { font-size: 13px; line-height: 1.55; color: var(--ld-mute); max-width: 40em; word-break: keep-all; }
     #loading .vision { margin-top: -10px; }
     /* 브라우저판에서 찍은 실제 놀이 장면. 글자와 지도가 먼저 읽히게 어둡게 깔고 가장자리를 지운다 */
     .ld-shot { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; opacity: .38; pointer-events: none; -webkit-mask-image: linear-gradient(180deg, #000 45%, transparent 96%); mask-image: linear-gradient(180deg, #000 45%, transparent 96%); }
@@ -477,7 +477,8 @@
     #loading #ld-loc { min-width: 0; overflow-wrap: anywhere; }
     #loading button:active { filter: brightness(.84); }
     @media (max-width: 760px), (max-height: 570px) {
-      #loading::before, #ld-src, #loading :is(.eyebrow, .rule), #loading :is(.slogan, .vision) { display: none; }
+      #loading::before, #ld-src, #loading :is(.eyebrow, .rule), #loading :is(.slogan, .vision), #loading.ld-ready .acts { display: none; }
+      #loading .pitch { font-size: 16px; line-height: 1.3; margin-top: -4px; } .ld-brand { margin-bottom: -6px; } #loading.ld-ready .ld-prog { margin-top: 0; }
       .ld-shot { height: 52%; object-position: 76% 50%; } /* 지도 위쪽까지만: 지도는 원래의 어두운 바탕에 둔다 */
       #loading .ld-wrap { width: 100%; max-width: 460px; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
       #loading .ld-info { align-items: stretch; gap: 10px; text-align: left; }
@@ -507,7 +508,7 @@
     @media (min-width: 650px) and (max-height: 570px) {
       #loading { padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
       #loading .ld-wrap { grid-template-columns: minmax(0, 1.72fr) minmax(190px, 1fr); gap: 18px; max-width: 890px; align-items: center; }
-      .ld-shot { height: 100%; object-position: 50% 60%; }
+      .ld-shot { height: 100%; object-position: 50% 60%; } #loading .pitch { font-size: 14px; }
       #loading .ld-info { gap: 6px; }
       #loading .ld-map { margin-top: 34px; padding: 8px; }
       #loading #kr-svg { max-height: calc(100dvh - 116px); }
@@ -906,7 +907,7 @@
         <div class="ld-brand"><svg viewBox="-52 -52 104 104" aria-hidden="true"><g transform="rotate(-56.31)"><circle r="50" fill="#CD2E3A"/><path d="M0-50A25 25 0 0 0 0 0A25 25 0 0 1 0 50A50 50 0 0 1 0-50Z" fill="#0047A0"/></g></svg><div class="eyebrow">KOREAN OPENWORLD OPENSOURCE PROJECT</div></div>
         <h1>KO-OP 한국</h1>
         <div class="pitch">브라우저에서 바로 하는 한국 오픈월드 게임</div>
-        <div class="acts">실제 지도로 만든 거리를 걷고, 운전하고, 버스와 지하철을 타고, 하늘도 날아 보세요</div>
+        <div class="acts">실제 지도 위의 거리를 걷고, 운전하고, 지하철을 타고, 날아 보세요</div>
         <div class="slogan">모두가 협동(Co-op)해 한 채씩 이어 그리는 21세기 대동여지도</div>
         <div class="vision">차후에는 서버와 함께 대한민국 전체가 살아 움직이는 시뮬레이션을 지향합니다</div>
         <div class="ld-prog">
