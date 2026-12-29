@@ -382,6 +382,7 @@ for (const [id,url] of Object.entries(parkBuses)) {
   buildConsumers[name] = ['public/app-ext/regional/district/park-bus-index.js'];
 }
 const countryJson = files('public/data/country', /\.json$/).map(path => path.slice('public/data/'.length));
+COUNTRY['country/fishing-survey.json'] = 'harbour/survey.js';
 COUNTRY['country/fair-errands.json'] = '../journey/errand-core.js';
 COUNTRY['country/crop-trail.json'] = '../journey/crops/view.js';
 COUNTRY['country/workshops.json'] = 'workshops/index.js';
