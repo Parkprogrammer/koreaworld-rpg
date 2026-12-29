@@ -139,6 +139,7 @@ def main():
                  ['만포 강변마을', 'Manpo Riverside Village', 41.11026011, 126.194708938, 'l'],
                  ['해주려관', 'Haeju Hotel', 38.041602031, 125.707290939, 'l'],
                  ['해주 태봉각', 'Taebong Pavilion, Haeju', 38.042294682, 125.702691291, 'l'],
+                 ['라진 청록색 상가 (위치 추정)', 'Turquoise Shops, Rajin (approximate location)', 42.250956963, 130.300222939, 'l'],
                  ['라진 어촌길', 'Rajin Fishing Village Lane', 42.200861441, 130.31426363, 'l'],
                  ['단천청년역', 'Tanchon Chongnyon Station', 40.454247821, 128.90547035, 'l'],
                  ['무산군 종합봉사소 (위치 추정)', 'Musan County Service Centre (approximate location)', 42.229087772, 129.214930212, 'l'],

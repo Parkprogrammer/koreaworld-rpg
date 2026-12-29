@@ -27,6 +27,8 @@ import { kilju } from '../public/app-ext/north-world.js';
 import { createScenery as streamBridge } from '../public/app-ext/north-kilju.js';
 import { paddyLane } from '../public/app-ext/north-world.js';
 import { createScenery as oxCart } from '../public/app-ext/north-gaepung-lane.js';
+import { jadeRow } from '../public/app-ext/north-world.js';
+import { createScenery as rajinShops } from '../public/app-ext/north-rajin-front.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -191,6 +193,7 @@ try{
   points.push([sindo.x,sindo.z],[sindo.x-28,sindo.z-71]);
   points.push([kilju.x,kilju.z],[kilju.x-64,kilju.z+66]);
   points.push([paddyLane.x,paddyLane.z]);
+  points.push([jadeRow.x,jadeRow.z]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -4178,6 +4181,96 @@ try{
       console.log('[PASS] Gaepung, field crossings, harness, seasons and release',tris,'triangles',bytes,'bytes');
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
+
+  // The shop and salon entrances share one roof but have different open
+  // approaches. The cycle is outdoors and the haircut continues in rain.
+  {
+    const {x,z,y,angle}=jadeRow,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const n=world.north,place=n.places.find(p=>p.name==='라진 청록색 상가 (위치 추정)');
+    assert.equal(place?.en,'Turquoise Shops, Rajin (approximate location)');
+    const [px,pz,yaw]=n.view(place.name,place.x,place.z);
+    const [a,b]=at(12.417,38.25),[tx,tz]=at(-3.12,4.611);
+    assert.ok(Math.hypot(a-px,b-pz)<.01&&Math.cos(Math.atan2(tx-px,pz-tz)+yaw)>.999);
+    const previous=globalThis.__game,media=globalThis.matchMedia,pref={matches:false},weather={mode:'clear'};
+    globalThis.__game={clockH:()=>11,weather};
+    globalThis.matchMedia=()=>pref;
+    try{
+      const row=rajinShops({T,scene,collider,sites:[jadeRow],terrain:n.terrain});
+      await row.ready;
+      const shops=scene.getObjectByName('KP Rajin jade row'),people=scene.getObjectByName('KP Rajin neighbours');
+      assert.ok(shops&&people&&!people.visible);
+      const g=shops.geometry,full=g.index.count,green=g.attributes.color.array.slice();
+      const solid=measure(shops,true,false,true),moving=measure(people,false,false,true);
+      const glow=shops.material.emissiveMap;
+      let lights=0;
+      glow.addEventListener('dispose',()=>lights++);
+      const tris=solid.tris+moving.tris,bytes=solid.bytes+moving.bytes+glow.image.data.byteLength;
+      assert.ok(tris<=32000&&bytes<=1620000&&people.geometry.attributes.color.itemSize===4);
+      const fixed=collider.extra.length,limbs=people.skeleton.bones;
+      const arm=limbs.find(b=>b.name==='blade'),crank=limbs.find(b=>b.name==='shopper/pedals');
+      const step=(t,h=11,k='summer',pos=jadeRow)=>{
+        row.watch(()=>({k}),h,pos,t);row.frame(t,pos,h);
+      };
+      const hit=(u,v)=>{
+        const [x,z]=at(u,v);
+        return !!collider.push({x,z},.368,surfaceAt(x,z)+.496);
+      };
+      step(0);
+      const both=people.geometry.index.count;
+      assert.ok(people.visible&&fixed>base&&collider.extra.length===fixed+1);
+      assert.equal(people.geometry.drawRange.count,both);
+      assert.equal(g.drawRange.count,full);
+      const blade=arm.position.clone(),spin=crank.rotation.z;
+      step(410);
+      assert.ok(Math.abs(crank.rotation.z-spin)>.71&&arm.position.distanceTo(blade)>.01);
+      for(const [u,v]of [[0,4.61],[-4.58,-.712],[7.298,-1.41],[10.1,3.33],[-10.49,8.1],[1.82,.041]]){
+        assert.ok(hit(u,v));
+      }
+      const walk=(u,v,a,b)=>{
+        const steps=Math.ceil(Math.hypot(a-u,b-v)/.157);
+        let last;
+        for(let j=0;j<=steps;j++){
+          const x=u+(a-u)*j/steps,z=v+(b-v)*j/steps,p=at(x,z);
+          const h=surfaceAt(...p);
+          assert.ok(Number.isFinite(h)&&!hit(x,z)&&coverAt(...p)!==3);
+          if(j)assert.ok(Math.abs(h-last)<.16);
+          last=h;
+        }
+      };
+      walk(12.417,38.25,3.65,19.41);walk(-3.49,19.41,3.65,19.41);
+      walk(3.65,19.41,3.65,-2.26);walk(-3.49,19.41,-3.49,.71);
+      walk(-23.36,1.42,-.377,1.42);walk(2.63,1.516,23.06,1.516);
+      walk(-12.41,2.56,-12.41,-1.79);walk(17.162,1.342,17.162,-2.667);
+      walk(-28.61,12.1,28.61,12.1);
+      weather.mode='rain';step(810,12,'autumn');
+      assert.ok(people.visible&&people.geometry.drawRange.start===0);
+      const part=people.geometry.drawRange.count;
+      assert.ok(part>0&&part<both);
+      assert.notDeepEqual(g.attributes.color.array,green);
+      weather.mode='clear';step(1305,8,'bare');
+      assert.equal(people.geometry.drawRange.start,part);
+      assert.ok(people.visible&&g.drawRange.count<full&&collider.extra.length===fixed);
+      step(1587,20);
+      assert.ok(!people.visible&&shops.material.emissiveIntensity>0);
+      pref.matches=true;step(2628);
+      const still=crank.rotation.z,first=arm.position.clone();
+      step(4832);assert.equal(crank.rotation.z,still);assert.deepEqual(first,arm.position);
+      assert.equal(shops.material.emissiveIntensity,0);
+      assert.deepEqual(g.attributes.color.array,green);
+      step(4900,11,'summer',{x:x+140,z});
+      assert.ok(!people.visible&&g.drawRange.start>0&&collider.extra.length===fixed);
+      step(5310);
+      assert.ok(people.visible&&g.drawRange.count===full);
+      row.dispose();row.dispose();
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(solid.getReleased(),3);assert.equal(moving.getReleased(),2);assert.equal(lights,1);
+      console.log('[PASS] Rajin, open doors, shared actors and cleanup',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(previous===undefined)delete globalThis.__game;else globalThis.__game=previous;
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
     }
   }

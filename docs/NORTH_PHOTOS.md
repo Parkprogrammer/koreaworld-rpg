@@ -1210,6 +1210,21 @@ The approach follows the [site](https://www.openstreetmap.org/node/6813636348), 
 
 Copernicus Sentinel-2 L2A, 10 m, 2025-09-21 `S2C_51SYC_20250921_0_L2A` and 2026-09-16 `S2C_51SYC_20260916_0_L2A`.
 
+<a id="rajin-jade"></a>
+### 라진 청록색 상가 / Turquoise Shops, Rajin
+
+[2015년 10월 라진 거리 사진](https://www.flickr.com/photos/32681890%40N06/31049691422/)에서 낮은 청록색 상가의 둥근 채광창 세 개와 흰 기둥, 뒤쪽 살림집의 초록 지붕과 굴뚝을 살폈다. 자전거 바퀴와 보행자 키를 기준으로 유리문과 진열창의 비례를 맞췄다. [광장](https://www.38north.org/2014/12/rfrank121614/), [시내 큰길](https://www.north-korea-travel.com/rason.html), [라진과 선봉](https://www.north-korea-travel.com/rajin-sonbong.html)의 사진도 참고했다. 작은 현판의 글씨는 확실히 읽기 어려워 직매점으로 추정했다.
+
+[기차 여행 사진](https://rawinfocus.com/magazine/what-its-like-to-ride-the-north-korea-to-russia-train)에 나온 리발소에서 거울과 의자 네 개, 꽃 장식과 이발보의 색을 가져왔다. 같은 건물이라는 근거는 없다. 직매점 옆에 리발소를 놓은 것과 손님의 동작, 진열품과 영업시간은 게임을 위한 재구성이다.
+
+[상가](https://www.openstreetmap.org/way/1159667062)와 [살림집](https://www.openstreetmap.org/way/1159667045)의 윤곽을 유지했다. 상가의 길이와 맞은편 도로, 두 건물이 만나는 각도가 사진과 비슷한 곳이다. 사진을 찍은 지점은 확인되지 않았다. 살림집 층수와 지붕 높이도 추정했다. 위성사진은 길과 건물이 놓인 방향을 비교하는 데 썼다.
+
+The [October 2015 photograph of Rajin](https://www.flickr.com/photos/32681890%40N06/31049691422/) shows three arched fanlights and white pillars, with a green roof and chimneys behind them. Pedestrians and bicycles give a sense of scale. The other street photographs show the square and nearby avenues. The small sign is difficult to read. The direct sales shop is an interpretation.
+
+A photograph in the train journey above shows a barbershop with four seats, mirrors, flowers and a mint cape. Its location beside the shop, the customer's movements, the stock on display and the opening hours are estimates. The buildings follow OpenStreetMap ways `1159667062` and `1159667045`. The angle between them and the length of the frontage suggest a possible match. The camera location, floor count and roof heights are uncertain.
+
+Copernicus Sentinel-2 L2A, tile `52TFM`, 10 m. 2025-09-18, 2026-05-11, 2026-06-02 and 2026-09-12. These images allow a comparison of street and block orientation.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
