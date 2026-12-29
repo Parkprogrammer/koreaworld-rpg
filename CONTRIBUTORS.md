@@ -8,8 +8,8 @@ Who built KO-OP and how much, as of 2026-12-29. Thank you all. Points come only 
 
 | # | Who | Points | Share | With AI | Commits | Recognition |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 4406.4 | 58.4% | 30.5% | 7387 | Pillar |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1474.0 | 19.5% | 16.2% | 2697 | Pillar |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 4408.4 | 58.3% | 30.5% | 7391 | Pillar |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1479.7 | 19.6% | 16.2% | 2732 | Pillar |
 | 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1077.2 | 14.3% | 0.0% | 1141 | Pillar |
 | 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 203.0 | 2.7% | 0.0% | 63 | Core contributor |
 | 5 | [usingcolor](https://github.com/usingcolor) | 177.2 | 2.3% | 100.0% | 54 | Core contributor |
@@ -23,9 +23,9 @@ Who built KO-OP and how much, as of 2026-12-29. Thank you all. Points come only 
 
 | # | Who | Points | Share of the week |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1501.6 | 41.7% |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1041.7 | 28.9% |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 592.4 | 16.5% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1503.6 | 41.7% |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1047.4 | 29.0% |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 592.4 | 16.4% |
 | 4 | [usingcolor](https://github.com/usingcolor) | 177.2 | 4.9% |
 | 5 | Codex | 134.0 | 3.7% |
 | 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 99.6 | 2.8% |
@@ -250,8 +250,8 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 | # | 누구 | 점수 | 비율 | AI와 함께 | 커밋 | 인정 |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 4406.4 | 58.4% | 30.5% | 7387 | 기둥 |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1474.0 | 19.5% | 16.2% | 2697 | 기둥 |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 4408.4 | 58.3% | 30.5% | 7391 | 기둥 |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1479.7 | 19.6% | 16.2% | 2732 | 기둥 |
 | 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1077.2 | 14.3% | 0.0% | 1141 | 기둥 |
 | 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 203.0 | 2.7% | 0.0% | 63 | 핵심 기여자 |
 | 5 | [usingcolor](https://github.com/usingcolor) | 177.2 | 2.3% | 100.0% | 54 | 핵심 기여자 |
@@ -265,9 +265,9 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 | # | 누구 | 점수 | 이번 주 비율 |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1501.6 | 41.7% |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1041.7 | 28.9% |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 592.4 | 16.5% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1503.6 | 41.7% |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1047.4 | 29.0% |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 592.4 | 16.4% |
 | 4 | [usingcolor](https://github.com/usingcolor) | 177.2 | 4.9% |
 | 5 | Codex | 134.0 | 3.7% |
 | 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 99.6 | 2.8% |
