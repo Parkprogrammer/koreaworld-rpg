@@ -6,6 +6,7 @@ import { landAt } from '../../bake-salt-pans.mjs';
 import { createTaken } from '../country-stops/taken.mjs';
 import { lcAt } from '../korea-landcover.mjs';
 import { builtOn, roadsRound } from './ground.mjs';
+import { inTown } from './open-country.mjs';
 import { isFree } from './town-ground.mjs';
 
 const FARMLAND = 11;
@@ -85,7 +86,7 @@ const suits = { shrimp: (x, z) => nearSea(x, z), trout: byForest };
 /** The farm of a kind at a place, its front towards the road, or null */
 export function farmAt(kind, x, z) {
   const half = FARMS[kind].size[1] / 2;
-  if (!OPEN.has(lcAt(x, z)) || !unfarmed(x, z) || suits[kind] && !suits[kind](x, z) || builtOn(x, z, 8)) return null;
+  if (!OPEN.has(lcAt(x, z)) || !unfarmed(x, z) || suits[kind] && !suits[kind](x, z) || builtOn(x, z, 8) || inTown(x, z)) return null;
   const road = roadBy(x, z, half + ACCESS);
   if (!road || road.d < half) return null;
   const turn = Math.round(Math.atan2(road.x - x, road.z - z) / (2 * Math.PI) * 256) & 255;

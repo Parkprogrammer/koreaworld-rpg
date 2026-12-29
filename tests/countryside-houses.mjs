@@ -12,6 +12,7 @@ import { cattleOf, knownFor } from '../scripts/lib/country/houses-evidence.mjs';
 import { pointsOf, sizeOf, usable, yardBeside } from '../scripts/lib/country/houses-ground.mjs';
 import { isFree } from '../scripts/lib/country/town-ground.mjs';
 import { cellOf, inPoly } from '../scripts/lib/korea-cells.mjs';
+import { inTown } from '../scripts/lib/country/open-country.mjs';
 import { buildSite, checkSite, outward, testEnv } from './lib/countryside.mjs';
 
 const file = new URL('../public/data/country/houses.json', import.meta.url);
@@ -128,7 +129,8 @@ const most = {};
 const HIGH = { glasshouse: 8, heatTank: 6.6, feedBin: 6.6, boiler: 6.6 }; // with the slope of the test ground
 const DAYS = [at(1, 10, 20), at(1, 10, 12), at(3, 28, 7), at(4, 20, 14), at(5, 25, 10), at(7, 20, 14), at(8, 15, 5), at(10, 10, 17), at(11, 5, 9), at(12, 20, 5)];
 for (const { id } of KINDS) {
-  for (const p of of(id).filter((_, i) => i % Math.ceil(of(id).length / 5) === 0)) {
+  // the stand-in keeps world coordinates in 32 bits, 3 cm apart in the far south and too coarse for thin hoops, so the five nearest are looked at
+  for (const p of of(id).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).slice(0, 5)) {
     for (const when of DAYS) {
       Object.assign(now, when);
       let total = 0;
@@ -176,5 +178,8 @@ const site = get(first, 'glasshouse');
 for (const [why, over] of Object.entries({
   'taken ground': { free: () => false }, 'a steep slope': { H: x => x / 5 }, 'open water': { cover: () => 3 }, 'a wood': { cover: () => 2 }, 'unknown ground': { H: () => NaN },
 })) assert.deepEqual(buildSite(theme, site, await envWith({ cover: () => 0, ...over })).tris, [0, 0], `nothing on ${why}`);
+
+// a farm stands among fields, not before a row of shops
+assert.deepEqual(yards.filter(p => inTown(p.x, p.z)).map(p => p.county), []);
 
 console.log(`[PASS] houses of the country: ${yards.length} yards`, JSON.stringify(most));

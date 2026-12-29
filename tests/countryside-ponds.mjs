@@ -9,6 +9,7 @@ import { textOf } from '../scripts/bake-country-ponds.mjs';
 import { CLUSTERS, farmStops, kindOfStop } from '../scripts/lib/country/ponds-evidence.mjs';
 import { fits, nearSea, pointsOf, unfarmed } from '../scripts/lib/country/ponds-ground.mjs';
 import { roadsRound } from '../scripts/lib/country/ground.mjs';
+import { inTown } from '../scripts/lib/country/open-country.mjs';
 import { createTowns } from '../scripts/lib/country/towns.mjs';
 import { buildSite, checkSite, outward, testEnv } from './lib/countryside.mjs';
 
@@ -26,6 +27,8 @@ const of = kind => farms.filter(f => f.kind === kind);
 const { areas: rows } = JSON.parse(fs.readFileSync(new URL('../public/data/country/ponds.json', import.meta.url)));
 assert.deepEqual(JSON.parse(textOf(Object.entries(rows).flatMap(([area, list]) => list.map(([k, x, z, turn, named]) => ({ kind: KINDS[k], x, z, turn, named, area }))))).areas, rows, 'written as the bake writes it');
 for (const kind of KINDS) assert(of(kind).length, `${kind} is somewhere`);
+
+assert.deepEqual(farms.filter(f => inTown(f.x, f.z)).map(f => f.kind), [], 'among fields, not in a town');
 
 const towns = createTowns();
 const stops = farmStops();

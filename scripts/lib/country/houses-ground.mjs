@@ -12,6 +12,7 @@ import { landAt } from '../../bake-salt-pans.mjs';
 import { createTaken } from '../country-stops/taken.mjs';
 import { cellOf } from '../korea-cells.mjs';
 import { roadsRound } from './ground.mjs';
+import { inTown } from './open-country.mjs';
 import { isFree } from './town-ground.mjs';
 import { areaOf } from './works-ground.mjs';
 
@@ -121,6 +122,7 @@ function hasRoad(x, z, r) {
 
 /** The first free rectangle beside a wall of a building, its back to the wall, or null */
 export function yardBeside({ P }, { w, d }, busy) {
+  if (inTown(...middle(P))) return null;
   const turn = areaOf(P) > 0 ? 1 : -1;
   const walls = [];
   for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) {
@@ -137,7 +139,7 @@ export function yardBeside({ P }, { w, d }, busy) {
       const t = l / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * ALONG;
       const p = { x: Math.round(ax + dx * t + nx * off), z: Math.round(az + dz * t + nz * off), yaw: Math.atan2(nx, nz), w, d };
       const r = Math.hypot(w, d) / 2;
-      if (busy(p.x, p.z, r) || taken(p.x, p.z, r) || !usable(p.x, p.z)) continue;
+      if (busy(p.x, p.z, r) || taken(p.x, p.z, r) || !usable(p.x, p.z) || inTown(p.x, p.z)) continue;
       if (!hasRoad(p.x + nx * d / 2, p.z + nz * d / 2, ROAD_NEAR)) continue;
       let ok = true;
       const inner = { ...p, w: w - 2 * LOOK, d: d - 2 * LOOK };

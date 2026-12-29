@@ -186,6 +186,14 @@ for (const raised of [false, true]) {
   for (const g of crossed.shapes) for (let i = 0; i < g.p.length; i += 3) assert(Math.abs(g.p[i] - PLACE.x - 6) > 1.9, 'something stands on the road');
   for (const [x, , r] of crossed.solids) assert(Math.abs(x - PLACE.x - 6) - r > 1.9);
   assert.equal(buildSite(theme, canalAt(), await testEnv({ free: () => false })).tris[0], 0);
+  // the game gives a farm road a pavement that the map does not have: the canal lies on its far side, not on it and not missing
+  for (const pavement of [.4, 1.3, 2.9]) {
+    const s = canalAt();
+    const field = (x, z) => (x - s.x) * Math.sin(s.yaw) + (z - s.z) * Math.cos(s.yaw); // metres from the line of the file towards the field
+    const built = buildSite(theme, s, await testEnv({ day: day(6, 10), hour: 12, H: () => 12, road: () => null, free: (x, z, r) => field(x, z) - r > -1 + pavement }));
+    assert(built.tris[0] > 200, `${built.tris} triangles beside a pavement of ${pavement} m`);
+    for (const c of built.solids) assert(field(c[0], c[1]) > pavement - 1, 'on the pavement');
+  }
 }
 
 // ---- banks ----

@@ -4,7 +4,7 @@ import { hash, tint } from '../../nature/kit.js';
 import { frame } from '../field/ground.js';
 import { latitude } from '../field/calendar.js';
 import { checkLift, frozen, littered, outletLift, waterOn } from './calendar.js';
-import { crossings, lay } from './canal-line.js';
+import { beside, crossings } from './canal-line.js';
 import { channel, drop, headwall, leg, litter } from './canal-shapes.js';
 import { checkGate, outlet } from './gates.js';
 import { CONCRETE } from './palette.js';
@@ -15,6 +15,8 @@ import { VERGE, sectionOf } from './sections.js';
 const SLAB = 1.1;   // metres along the canal
 const TREAD = .25;
 const RISERS = 4;   // more steps would reach into the road
+// Metres from the line of the file towards the field. The game gives many farm roads a verge or a pavement that the map, from which the file is made, does not have
+const ASIDE = [0, .6, 1.2, 1.8, 2.4, 3.2, 4, 5];
 
 /** Slab over the canal at t with steps down to the ground on both sides, and the way over it */
 function crossing(ctx, pieces, t) {
@@ -115,9 +117,13 @@ function* stretch(ctx, [from, to], first) {
 }
 
 export function* canal(site, env, out) {
-  const f = frame(site.x, site.z, site.yaw);
   const sec = sectionOf(site.raised);
-  const line = yield* lay(site.length, t => env.free(...f.at(t, 0), sec.half + .1), t => !!env.road(...f.at(t, 0), sec.half));
+  const map = frame(site.x, site.z, site.yaw);
+  let f = map;
+  const line = yield* beside(site.length, ASIDE, v => {
+    f = frame(...map.at(0, v), site.yaw);
+    return [t => env.free(...f.at(t, 0), sec.half + .1), t => !!env.road(...f.at(t, 0), sec.half)];
+  });
   if (!line) return;
   const ground = (t, v) => env.H(...f.at(t, v));
   const ctx = { f, sec, out, ground, water: waterOn(env.day, latitude(site.z)), seed: site.seed, day: env.day };

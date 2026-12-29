@@ -31,6 +31,23 @@ export function* lay(length, free, road) {
   return best && best[1] - best[0] >= ALONE ? { runs: [best], culvert: null } : null;
 }
 
+/** The first of the lines at these distances on which a canal can be laid well: most of its length, or else the longest. at(v) answers [free, road] for the line at v */
+export function* beside(length, distances, at) {
+  const reach = line => line.runs.reduce((sum, [a, b]) => sum + b - a, 0);
+  let best = null;
+  let where = 0;
+  for (const v of distances) {
+    const [free] = at(v);
+    if (![-.3, 0, .3].some(q => free(q * length))) continue;
+    const line = yield* lay(length, ...at(v));
+    if (!line || best && reach(line) <= reach(best)) continue;
+    [best, where] = [line, v];
+    if (reach(line) > length * .8) break;
+  }
+  if (best) at(where);
+  return best;
+}
+
 /** Places along a run where a slab lets people over to the field, never more than `apart` metres from the next */
 export function crossings([from, to], apart = 15) {
   const n = Math.max(1, Math.round((to - from) / apart));
