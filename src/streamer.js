@@ -3492,7 +3492,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     setWeatherPbr, ensurePbrTextures: () => Promise.race([Promise.all([pbrP, tGlbP]), new Promise(r => setTimeout(r, 25000))]).then(() => pbrTexs) /* late pictures and trees take their place by themselves */, getPbrTextures: () => pbrTexs,
     // Called when the start button is up. A fast line brings the full ground pictures at once, a slow one after the city around the player.
     sharpenGround(renderer) {
-      if (!renderer.isWebGLRenderer) return;
+      if (!renderer.isWebGLRenderer || globalThis.__koopLite?.plain) return;
       import(/* @vite-ignore */ new URL('lib/ground-scans.js', document.baseURI).href).then(({ fullScans, quietLine, lineRate }) => {
         const fast = lineRate(performance.getEntriesByType('resource')) > 3000, cover = document.getElementById('loading'); // 24 Mbit/s
         return fullScans({
