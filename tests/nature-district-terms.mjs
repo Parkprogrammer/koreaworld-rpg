@@ -8,6 +8,21 @@ const plan = s => queryPlan(s, romanizeKo);
 const opts = { romanizeKo, xz:(lat,lon) => [lon,lat], distance:() => 0 };
 const root = new URL('../public/data/nature-search/', import.meta.url);
 const examples = new Set(), errors = [];
+// Exercise cold district lookup without ES2022 methods on older WebViews.
+const { hasOwn } = Object, arrayAt = Array.prototype.at, stringAt = String.prototype.at;
+let english, korean;
+try {
+  Object.hasOwn = Array.prototype.at = String.prototype.at = undefined;
+  english = search('peaks in Goseong County, Gangwon-do');
+  korean = search('강원 고성군산봉우리');
+} finally {
+  Object.hasOwn = hasOwn;
+  Array.prototype.at = arrayAt;
+  String.prototype.at = stringAt;
+}
+assert.ok(english.length > 0);
+assert.deepEqual(english, korean);
+
 let places = 0;
 for (const file of readdirSync(root)) {
   const page = JSON.parse(readFileSync(new URL(file,root)));

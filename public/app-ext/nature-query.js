@@ -76,7 +76,7 @@ function locality(token, romanizeKo) {
     names = new Map();
     for (const label of districts) {
       const stem = districtKey(label, romanizeKo);
-      const suffix = { 시: 'si', 군: 'gun', 구: 'gu' }[label.at(-1)];
+      const suffix = { 시: 'si', 군: 'gun', 구: 'gu' }[label[label.length - 1]];
       names.set(stem, label);
       if (label.length > 2) names.set(stem + suffix, label);
     }
@@ -87,7 +87,7 @@ function locality(token, romanizeKo) {
 
 function category(token) {
   const key = normalize(token);
-  return Object.hasOwn(aliases, key) ? aliases[key]
+  return Object.prototype.hasOwnProperty.call(aliases, key) ? aliases[key]
     : Object.keys(kinds).find(k => kinds[k] === key || k === key || (!/[sy]$/.test(k) && k + 's' === key));
 }
 
@@ -101,7 +101,7 @@ for (const [alias, key] of Object.entries({
 // the administrative suffix might instead be names of individual sights.
 function districtTokens(parts, romanizeKo) {
   if (parts.length === 1 || (parts.length === 2 && provinces.has(parts[0]))) {
-    const joined = /^([가-힣]+[시군구])([가-힣]+)$/.exec(parts.at(-1));
+    const joined = /^([가-힣]+[시군구])([가-힣]+)$/.exec(parts[parts.length - 1]);
     if (joined && localities.get(joined[1]) === joined[1]) {
       // Short boroughs can also begin real names such as 동구산 and 동구섬.
       if (parts.length === 1 && joined[1].length === 2 && joined[2].length === 1) return;
@@ -115,7 +115,7 @@ function districtTokens(parts, romanizeKo) {
   // English searches may explicitly distinguish the two Goseong counties.
   // Parse the province only in a district category query, never in a name.
   if (parts.length < 3 || parts.length > 5 || !romanizeKo) return;
-  const first = /^city$/i.test(parts[1]) ? '' : englishProvince(parts[0]), last = englishProvince(parts.at(-1));
+  const first = /^city$/i.test(parts[1]) ? '' : englishProvince(parts[0]), last = englishProvince(parts[parts.length - 1]);
   const province = first || last;
   const begin = first ? 1 : 0, end = parts.length - (!first && last ? 1 : 0);
   const reverse = /^in$/i.test(parts[begin + 1]);
@@ -160,7 +160,7 @@ export function queryPlan(raw, romanizeKo) {
   let province = '', region = '';
   // A place can itself be a district stem ("안산 옹진군"). Prefer the
   // explicit district over an abbreviated name at the opposite end.
-  if (parts.length > 1 && localities.get(parts.at(-1)) === parts.at(-1)
+  if (parts.length > 1 && localities.get(parts[parts.length - 1]) === parts[parts.length - 1]
       && localities.get(parts[0]) !== parts[0] && (parts.length === 2 || !localities.has(parts[1]))) {
     region = parts.pop();
   }
@@ -170,7 +170,7 @@ export function queryPlan(raw, romanizeKo) {
     // Keep "제주 해변" as a district lookup, including its existing page key.
     if (provinces.has(parts[0]) && (parts.length > 2 || !category(parts[1]))) {
       province = provinces.get(parts.shift());
-    } else if (parts.length > 2 && provinces.has(parts.at(-1))) {
+    } else if (parts.length > 2 && provinces.has(parts[parts.length - 1])) {
       province = provinces.get(parts.pop());
     }
   }
@@ -178,11 +178,11 @@ export function queryPlan(raw, romanizeKo) {
     region = locality(parts[0], romanizeKo);
     if (region) parts.shift();
     else {
-      region = locality(parts.at(-1), romanizeKo);
+      region = locality(parts[parts.length - 1], romanizeKo);
       if (region) parts.pop();
     }
   }
-  if (region && parts.length > 1 && /^in$/i.test(parts.at(-1))) parts.pop();
+  if (region && parts.length > 1 && /^in$/i.test(parts[parts.length - 1])) parts.pop();
   const kind = region && parts.length === 1 && category(parts[0]);
   const name = normalize(parts.join(''));
   const district = kind ? districtKey(region, romanizeKo) : '';
