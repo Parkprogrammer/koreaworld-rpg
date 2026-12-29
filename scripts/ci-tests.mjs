@@ -1070,6 +1070,7 @@ const owners = [
   [/^(?:scripts\/(?:(?:regional-new-estates|repair-korea-heights-scope)\.mjs|lib\/(?:regional-estates\.mjs|regional-new-estates\.json))|public\/korea\/m_-1_0\.bin)$/, ['new-estates', 'korea-heights-scope', 'korea-overture-buildings', 'korea-overture-nationwide']],
   [/^(?:scripts\/(?:hongdae\/(?:build|heights)|snu-station\/build|lib\/raise-rows)\.mjs|data\/hongdae\/.+\.json|public\/data\/building-colors\.json|public\/chunks\/c_-1[01]_[23]\.bin)$/, ['hongdae-walls']],
   [/^(?:scripts\/(?:jongno\/(?:areas|fit-insadong)|lib\/slab-site)\.mjs|data\/(?:shop-street-walls|real-shops|jongno\/insadong)\.json|public\/visit\/insadong-line\.js|public\/chunks\/c_[01]_-2\.bin)$/, ['jongno-insadong']],
+  [/^(?:(?:data|scripts)\/seongsu\/|public\/places\/seongsu-popups-street\.js$|scripts\/snu-station\/(?:build|fronts)\.mjs$|public\/chunks\/c_1[34]_[45]\.bin$|public\/data\/(?:building-colors|storefronts\/seongsu-[a-z]+)\.json$)/, ['seongsu-streets', 'storefronts']],
   [/^(?:scripts\/(?:jongno\/(?:fit-insadong|gen-insadong)|lib\/(?:slab-site|leveled-kit|district\/site))\.mjs|public\/models\/heroes\/jongno-insadong-fronts\.glb|public\/chunks\/c_[01]_-2\.bin)$/, ['jongno-insadong-fronts']],
   [/^(?:scripts\/(?:sinchon\/(?:build|gen-yonsei-ro)|snu-station\/(?:build|fronts)|lib\/(?:slab-site|leveled-kit|district\/site))\.mjs|data\/sinchon\/[a-z-]+\.json|public\/models\/heroes\/sinchon-yonsei-ro\.glb|public\/data\/building-colors\.json|public\/chunks\/c_-8_[12]\.bin)$/, ['sinchon']],
   // Subway pole signs stay out of medians and junction boxes: the rule, the placer that follows it and the rows that are baked.
@@ -1176,6 +1177,7 @@ const owners = [
   [/^scripts\/lib\/sogong-windows\.mjs$/, ['sogong-lotte']],
   [/^(?:scripts\/(?:gen-(?:konkuk-station|classic-500|lotte-star-city)|lib\/(?:classic-(?:500|skin)|lotte-star-city|star-city-(?:name|skin|frontage)))\.mjs|public\/models\/heroes\/(?:the-classic-500|starcity-youngzone|lotte-star-city)\.glb)$/, ['konkuk-station', 'konkuk-complex']],
   [/^scripts\/lib\/highrise-site\.mjs$/, ['konkuk-station', 'konkuk-complex', 'teheran-towers']],
+  [/^(?:(?:data|scripts)\/konkuk\/|scripts\/(?:snu-station\/(?:build|fronts)|lib\/raise-rows)\.mjs$|public\/chunks\/c_1[56]_[456]\.bin$|public\/data\/building-colors\.json$)/, ['konkuk-streets', 'storefronts']],
   [/^(?:src\/landmarks\/index\.js|public\/interact\/city-interact\.js|public\/chunks\/(?:c_16_6|height_8_3)\.bin)$/, ['konkuk-complex']],
   [/^(?:scripts\/(?:gen-teheran-towers|lib\/(?:yeoksam-(?:grade|facades)|(?:yeoksam|daechi|si|aju)-tower|teheran-(?:glass|office|sites)))\.mjs|public\/models\/heroes\/(?:gs-tower|db-financial-center|seoul-international-tower|aju-building)\.glb)$/, ['teheran-towers']],
   [/^scripts\/lib\/yeoksam-tower\.mjs$/, ['gs-tower']],
