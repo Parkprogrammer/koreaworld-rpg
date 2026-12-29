@@ -180,6 +180,8 @@ export const taechong={x:-104498.12,z:-96426.91,angle:-9.5,y:9,clear:[]};
 export const namyang={x:253778.45,z:-596851.39,y:97.3,angle:0};
 export const songhak={x:223430.22,z:-534972.56,angle:29.69,lat:42.388,y:301};
 // Rimhan-ri. The houses and the lane share terraces fitted to the terrain.
+// Straight part of w239436384. The harvest scene and its marker are estimates.
+export const paddyLane={x:-29522.63,z:-25496.795,y:5,angle:13.995,lat:37.796304371};
 export const rimhanLane={x:-30016.9592,z:-26555.6121,y:14.5,angle:-39};
 const rimhan={x:-30027.7,z:-26545.82,y:14.5,angle:-46.3,pads:[
   [27.25,2.6,101,20,14.09,9,7.3,-.036],
@@ -1274,6 +1276,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     taehongdan: [42.013111778, 128.851095417, 190.0442089, 0.126],
     sindo: [39.822610382, 124.227694084, 30.0785776, 0.16],
     posangLane: [41.07267841, 126.126272587, -40.1157, 0.218],
+    paddyLane: [37.796273941, 126.643340125, 69.6214, -0.102],
     rimhanLane: [37.805698019, 126.637876091, -4.627, -0.102],
     manpoVillage: [41.110280446, 126.194694294, 150.2, -0.113],
     tanchonStation: [40.454127845, 128.905305779, 47.4892629, -0.211],
@@ -1341,6 +1344,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '대홍단 감자밭' ? 'taehongdan'
       : name === '신도군 비단섬 갈대밭 (위치 추정)' ? 'sindo'
       : name === '만포 포상 농로' ? 'posangLane'
+      : name === '개풍군 논길 (위치 추정)' ? 'paddyLane'
       : name === '개성 림한리 살림집' ? 'rimhanLane'
       : name === '만포 강변마을' ? 'manpoVillage'
       : name === '해주려관' ? 'haejuHotel'
@@ -1594,6 +1598,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   // disjoint. The hotel volume and its lit windows stay on the tile.
   const hotelSquare=streetDisplays([hotelSteps],'north-haeju-square.js',180,22);
   const hotelEntry=streetDisplays([hotelSteps],'north-haeju-steps.js',180,22);
+  const oxLane=streetDisplays([paddyLane],'north-gaepung-lane.js',243,59);
   const rimhanYards=streetDisplays([rimhanLane],'north-rimhan-courts.js',226,36);
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
   const pavilion=streetDisplays([taebong],'north-taebong.js',180,22);
@@ -1852,6 +1857,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     vehicles?.frame(now,pos,light);
     bus?.frame(now,pos,light);
     cycles?.frame(now,pos,light);
+    oxLane.current?.frame(now,pos,light);
     plaza?.frame?.(now,pos,light);
     gliders?.frame?.(now,pos);
     rollers?.frame?.(now,pos);
@@ -1900,6 +1906,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(courtyard)work.push(courtyard);
     const doormat=hotelEntry.refresh(x,z,collider);
     if(doormat)work.push(doormat);
+    const fieldLane=oxLane.refresh(x,z,collider);
+    if(fieldLane)work.push(fieldLane);
     const yards=rimhanYards.refresh(x,z,collider);
     if(yards)work.push(yards);
     const reading=bookWalk.refresh(x,z,collider);
@@ -2119,6 +2127,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       lakeGarden.release();
       hotelSquare.release();
       hotelEntry.release();
+      oxLane.release();
       rimhanYards.release();
       bookWalk.release();
       pavilion.release();
@@ -2181,7 +2190,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     },
     tramGrade,
     tramTracks,
-    get vehicles() { return bus||cycles||plaza?.frame||gliders?.frame||rollers?.frame||pens.current?fleet:vehicles; },
+    get vehicles() { return bus||cycles||oxLane.current||plaza?.frame||gliders?.frame||rollers?.frame||pens.current?fleet:vehicles; },
     ...(!scene && {registerTread,releaseTreads}),
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water, seaMap:beachMap,
     async warm(x,z) {
@@ -2274,6 +2283,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       inshore.current?.watch(pos);
       concourse.current?.watch(light,pos);
       hotelSquare.current?.watch(treeSeason,light);
+      oxLane.current?.watch(treeSeason,light,pos);
       rimhanYards.current?.watch(treeSeason);
       bookWalk.current?.watch(treeSeason);
       stationSquare.current?.watch(treeSeason,light,pos);
