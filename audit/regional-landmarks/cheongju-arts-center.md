@@ -24,6 +24,10 @@ Seven wide stone steps lead to a shared landing and three groups of doors. Behin
 
 The camera first swung too close to the glass beside the columns. Its limits now follow the front of the columns and windows. The side approaches continue into the roadside slope. Setting the stone pots farther out keeps the crossing clear. Two stone supports reach the ground beneath the outer ends of the landing.
 
+야간에 돌계단과 광장의 경계가 잘 보이지 않았다. 일곱 단의 앞면에 한 쌍씩 등을 달고 광장 바닥의 작은 등 두 줄을 계단과 나란히 맞췄다. 처마 아래 글자는 앞면만 빛난다.
+
+At night the bottom step was hard to distinguish from the square. A pair of lights on each riser now lines up with two rows of small lights in the paving. Only the faces of the raised letters glow beneath the eaves.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 1동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 65개 경로를 각각 왕복했다. 총 223,332스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 한 걸음의 최대 높이 차는 16.37cm였다.
@@ -36,7 +40,7 @@ We measured the gap between the camera and the model on 104 views at the entranc
 
 ## 재생성 / Reproduction
 
-GLB 1,435,892 bytes, 19,546 triangles, 2 draws.
+GLB 1,444,332 bytes, 19,634 triangles, 2 draws.
 
 ```sh
 node scripts/gen-cheongju-arts-center.mjs

@@ -24,6 +24,10 @@ The two lower lobbies face one another across a passage beneath the link. Nine s
 
 Shorter camera boundaries follow the sloping glass and projecting handles. Granite joints, a planted seat and six flared lights give the open square a finer scale. Clear crossings remain between the foyers. The outer route turns around a small existing park building.
 
+유리 벽을 따라 비스듬히 놓인 간판은 밤에 로비와 구별하기 어려웠다. 입체 글자의 앞면만 따뜻한 색으로 밝혀 옆에서 볼 때도 획 사이가 구분된다.
+
+The angled sign was hard to pick out against the lobby after dark. Warm light on the front of each raised stroke keeps the gaps between letters visible from the side.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 1동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 98개 경로를 각각 왕복했다. 총 357,618스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 57스텝은 높이 차가 20cm 이상이었다. 최대 25.53cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 16.81cm였다.
@@ -36,7 +40,7 @@ We measured the gap between the camera and the model on 229 views at the entranc
 
 ## 재생성 / Reproduction
 
-GLB 1,096,616 bytes, 16,071 triangles, 2 draws.
+GLB 1,098,416 bytes, 16,071 triangles, 2 draws.
 
 ```sh
 node scripts/gen-bupyeong-arts-center.mjs

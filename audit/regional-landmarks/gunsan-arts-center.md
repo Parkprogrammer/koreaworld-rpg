@@ -24,6 +24,10 @@ Walk between the halls to see the underside of the link and the dark stone base 
 
 In early walks the corners pushed the walker sideways on three oblique approaches. The entrance boundaries now follow the turns of the wall and leave the passage clear. Planting and original artwork break up the long glass wall. Vents and lamps mark the service side. At the corner of the recital wing the diagonal paving now meets the side path at the same height, closing a gap above the road shoulder.
 
+차도에서 바라보면 광장 바닥이 흰 판처럼 보였다. 두 공연장 앞에서 경사면까지 엇갈린 화강석 줄눈을 이었다. 밤에는 검은 기단 위의 밝은 벽을 아래에서 비춰 무대동의 꺾이는 면이 드러난다.
+
+From the road the forecourt looked like one white slab. Staggered granite joints now extend down the slope in front of both halls. Light from below picks out the folds in the stage walls above the dark base.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 4동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 77개 경로를 각각 왕복했다. 총 271,734스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 15스텝은 높이 차가 20cm 이상이었다. 최대 25.14cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 16.69cm였다.
@@ -36,7 +40,7 @@ We measured the gap between the camera and the model on 161 views at the entranc
 
 ## 재생성 / Reproduction
 
-GLB 1,197,988 bytes, 17,553 triangles, 2 draws.
+GLB 1,229,232 bytes, 17,707 triangles, 2 draws.
 
 ```sh
 node scripts/gen-gunsan-arts-center.mjs

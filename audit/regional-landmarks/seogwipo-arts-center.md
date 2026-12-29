@@ -24,6 +24,10 @@ The gold cladding rolls back to a silver lining around the recessed roof. Each i
 
 The first apron stopped at the wall. Crossing the western corner meant a drop of over a metre. The paving now wraps both corners. Folded banners and low azalea beds mark the lawn edge. Moving the upper planter out of the ramp cleared a second obstruction.
 
+잔디 비탈에 생기던 큰 삼각형 자국은 경사를 잘게 나누고 만나는 점의 빛과 색을 이어서 줄였다. 길의 높이는 그대로 두고 하차장까지 돌 포장을 이어 붙였다. 밤에는 대극장 쪽 이름은 흰색으로, 소극장 표지는 푸른색으로 보인다.
+
+Broad triangular seams showed up on the grass banks. Smaller faces now share their shading at the seams, while the sloping walk keeps the same height and carries the stone courses to the drop-off. At night the main entrance has white letters and the small hall a blue sign.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 2동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 57개 경로를 각각 왕복했다. 총 337,134스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 한 걸음의 최대 높이 차는 5.75cm였다.
@@ -36,7 +40,7 @@ We measured the gap between the camera and the model on 84 views at the entrance
 
 ## 재생성 / Reproduction
 
-GLB 1,021,968 bytes, 14,144 triangles, 2 draws.
+GLB 1,075,852 bytes, 16,556 triangles, 2 draws.
 
 ```sh
 node scripts/gen-seogwipo-arts-center.mjs
