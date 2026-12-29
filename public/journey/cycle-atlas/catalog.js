@@ -13,6 +13,9 @@ export function prepare(data, translate) {
   }
   const areas = data.areas.map(translate);
   const roads = data.roads.map(translate);
+  // Most stops only have a district and road. Normalize each combination
+  // once, with a fresh cache for the current language and snapshot.
+  const groups = new Map();
   const points = data.points.map(row => {
     if (!Array.isArray(row) || row.length < 6 || row.length > 7) throw Error('Invalid cycling row');
     const [y,x,road,area,mask,gap,centre] = row;
@@ -20,7 +23,13 @@ export function prepare(data, translate) {
         !index(road,14) || !road || !index(mask,16) || !mask || !index(gap,251) ||
         (mask & 1 ? !label(centre) : row.length !== 6)) throw Error('Invalid cycling point');
     const name = centre ? translate(centre) : '';
-    const search = normalize([name,centre,areas[area],data.areas[area],roads[road-1],data.roads[road-1]].join(' '));
+    const key = area * roads.length + road - 1;
+    let search = groups.get(key);
+    if (search === undefined) {
+      search = normalize([areas[area],data.areas[area],roads[road-1],data.roads[road-1]].join(' '));
+      groups.set(key, search);
+    }
+    if (centre) search = normalize(name + ' ' + centre) + search;
     return { lat: 33+y/1e6, lon: 124+x/1e6, road, area, mask, gap, name, search };
   });
   return { points, areas, roads };

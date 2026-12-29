@@ -26,6 +26,23 @@ test('compact data keeps each service and never publishes a Seoul place', () => 
   }
 });
 
+test('district and road keys stay local to a language and never absorb a centre name', () => {
+  const fixture = {
+    ...data, areas: ['A', 'B'],
+    points: [
+      [1,1,1,0,1,0,'송악산'], [2,2,1,0,2,2], [3,3,1,1,2,3], [4,4,2,0,2,4],
+    ],
+  };
+  const translated = prepare(fixture, value => 'West ' + value);
+  const original = prepare(fixture, String);
+  assert.equal(find(translated.points, {query:'송악산', required:0}).length, 1);
+  assert.equal(find(translated.points, {query:'west', required:0}).length, 4);
+  assert.equal(find(original.points, {query:'west', required:0}).length, 0);
+  const [,first, otherArea, otherRoad] = original.points;
+  assert.notEqual(first.search, otherArea.search);
+  assert.notEqual(first.search, otherRoad.search);
+});
+
 test('multi-service filters apply at the exact location, including translated names', () => {
   const pick = (query, required, road) => find(atlas.points, { query, required, road });
   assert.equal(pick('송악산', 9, 13).length, 1);
