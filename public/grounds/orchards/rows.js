@@ -42,7 +42,7 @@ export function* rows(site, f, env, out) {
     solids(site, f, out, kind, trees);
   } else {
     for (const row of site.rows) {
-      if (covered(now)) hedge(far, f, kind, now, row, site.seed + Math.round(row.v), site.detail > FAR);
+      if (covered(now)) hedge(far, f, kind, now, site, row, site.detail > FAR);
       else wood(far, f, kind, site, row, site.detail > FAR ? 3 : 2);
       yield;
     }

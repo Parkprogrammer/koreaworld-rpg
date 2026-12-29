@@ -12,10 +12,10 @@ import { FAR, MIDDLE, NEAR, rows } from './rows.js';
 
 export const id = 'orchards';
 export const R = 230;
-export const FINE = 10;
+export const FINE = 8;
 
 const DAYS = 5;  // after so many days what grows is built anew
-const STEPS = [18, 46]; // metres from the edge of a patch up to which it has trees, and crowns that stand out
+const STEPS = [12, 46]; // metres from the edge of a patch up to which it has trees, and crowns that stand out
 const LEAVE = 1.3; // it keeps its shape a little beyond the distance it came at
 const SEEN = { sward: 40, fence: 110, shed: 150, sprayer: 120, boxes: 110, stack: 170, bales: 200 }; // metres from which small things are built
 const STILL = new Set(['shed', 'sprayer', 'fan', 'windbreak', 'fence']);

@@ -10,6 +10,7 @@ const FILM = [.84, .86, .85];   // seen through its folds
 const NETTING = [.36, .39, .4];
 const REFLECT = [.8, .83, .85];
 const LOOSE = .3;  // metres the ground may differ from a straight line below a stretch
+const OPEN = .8;   // metres to the end of a patch within which a row ends there
 const LEAST = 7;   // metres of the shortest stretch
 const PLAIN = 4;   // metres from one stroke of wood to the next at least
 const HUMPS = 4;   // crowns of a row that are told apart
@@ -17,7 +18,7 @@ const NET = 4.1;   // metres of height of a net
 
 // half width as a share of the crown, height as a share of the tree: from the foot of one side to that of the other
 const SECTIONS = {
-  spindle: [[-.5, .12], [-.15, .96], [.15, .96], [.5, .12]],
+  spindle: [[-.5, .12], [0, .98], [.5, .12]],
   trellis: [[-.5, .74], [-.43, 1], [.43, 1], [.5, .74]],
   vase: [[-.5, .32], [-.36, .97], [.36, .97], [.5, .32]],
   round: [[-.5, .02], [-.33, .95], [.33, .95], [.5, .02]],
@@ -33,7 +34,7 @@ export const covered = now => now.cover || now.leaf > .22 || now.bloom > .25;
 export function crownColour(kind, now, far = true) {
   const leafy = kind.bloom ? mix(now.colour, kind.bloom, now.bloom * (now.leaf < .3 ? .95 : .6)) : now.colour;
   if (now.cover) return FILM;
-  return far && now.fruit ? mix(leafy, now.bags || now.fruitColour, .16 * now.fruit * (now.bags ? 1 : now.ripe)) : leafy;
+  return far && now.fruit ? mix(leafy, now.bags || now.fruitColour, .07 * now.fruit * (now.bags ? 1 : now.ripe)) : leafy;
 }
 
 /** Points along a row, few on even ground: [{ t, y }] */
@@ -47,7 +48,8 @@ export function along(f, { v, from, to }) {
 }
 
 /** Leafy row. humps: crowns stand out one by one */
-export function hedge(S, f, kind, now, row, seed, humps) {
+export function hedge(S, f, kind, now, site, row, humps) {
+  const seed = site.seed + Math.round(row.v);
   const humped = humps && ['vase', 'round', 'crown'].includes(kind.form);
   const section = (humped ? HUMPED : SECTIONS)[kind.form];
   const full = now.cover ? 1 : .72 + .28 * Math.max(now.leaf, now.bloom);
@@ -67,18 +69,20 @@ export function hedge(S, f, kind, now, row, seed, humps) {
   f.zero(S);
   sheet(S, rows, (i, k) => tint(colour, .92 + .16 * hash(seed + i, k, 202)));
   if (humped) return;
-  for (const [R, turn] of [[rows[0], 0], [rows.at(-1), 1]]) {
+  // the end of a row is closed only where it does not go on in the next patch
+  for (const [R, turn] of [[row.from > OPEN - site.long / 2 && rows[0], 0], [row.to < site.long / 2 - OPEN && rows.at(-1), 1]]) {
+    if (!R) continue;
     const Q = turn ? [...R].reverse() : R;
     for (let k = 2; k < Q.length; k++) S.tri(Q[0], Q[k - 1], Q[k], tint(colour, .85));
   }
 }
 
-/** Bare row: limbs that lean out of a trunk, one tree for every PLAIN metres. limbs: how many */
-export function wood(S, f, kind, site, row, limbs) {
+/** Bare row: limbs that lean out of a trunk, one tree for every `apart` metres at least. limbs: how many */
+export function wood(S, f, kind, site, row, limbs, apart = PLAIN) {
   f.zero(S);
   let last = -Infinity;
   for (const u of treesOf(site, row, kind.step)) {
-    if (u - last < PLAIN) continue;
+    if (u - last < apart) continue;
     last = u;
     const y = f.ground(u, row.v);
     const q = hash(site.seed, Math.round(u * 10), Math.round(row.v) + 203);

@@ -2,15 +2,15 @@
 import { hash, tint } from '../../nature/kit.js';
 import { sheet } from '../../countryside/hill/frame.js';
 import { strip } from '../barriers/lay.js';
-import { BARK, along, covered, crownColour, hedge } from './body.js';
+import { BARK, along, covered, crownColour, hedge, wood } from './body.js';
 import { treesOf } from './format.js';
 
 const { cos, max, min, PI, sin } = Math;
 const TURN = 2 * PI;
 const WIRE = [.6, .62, .62];
 const ROOM = 400;   // triangles for the trees of a patch
-const LEAVES = 190;  // of a patch, in the near part
-const FRUIT = 66;
+const LEAVES = 140;  // of a patch, in the near part
+const FRUIT = 60;
 const SHAPES = [[7, 3, 42], [6, 2, 24], [5, 2, 20], [4, 2, 16], [5, 1, 10], [4, 1, 8]]; // sides, rings, triangles of a crown
 // where the crown begins and how high its middle bulges, as shares of the height
 const LOW = { vase: .3, round: .03, crown: .24 };
@@ -165,16 +165,16 @@ export function* single(site, f, { far, near }, kind, now, high) {
   const room = ROOM / trees.length;
   const shape = SHAPES.find(s => s[2] + 6 <= room) || SHAPES.at(-1);
   const sides = min(7, Math.floor(room / 3)); // of a bush
-  if (leafy && kind.form === 'round' && sides < 4) for (const row of site.rows) hedge(far, f, kind, now, row, site.seed + Math.round(row.v), true);
+  const low = kind.form === 'round' && sides < 4; // low bushes, too many to be told apart
+  if (low) for (const row of site.rows) leafy ? hedge(far, f, kind, now, site, row, true) : wood(far, f, kind, site, row, 2, 0);
   const thick = room > shape[2] + (leafy ? 5.9 : 17) || flat;
-  for (const [i, { u, v, y }] of trees.entries()) {
+  for (const [i, { u, v, y }] of low ? [] : trees.entries()) {
     const seed = site.seed % 9973 + i;
     const q = hash(seed, i, 216);
     if (kind.form !== 'round' || !leafy) limbs(leafy && kind.form === 'spindle' ? near : far, kind, y, u, v, q, { bare: !leafy, thick });
     if (leafy && kind.form === 'spindle') spindle(far, u, y + kind.tall * .13, v, kind.wide * .5 * (.7 + .3 * max(now.leaf, now.bloom)), kind.tall * (.76 + .16 * q), seed, tint(crownColour(kind, now, false), .9 + .2 * q));
-    else if (leafy && kind.form === 'round') {
-      if (sides > 3) bush(far, u, y, v, kind.wide * (.47 + .06 * q), kind.tall * (.88 + .18 * q), sides, seed, tint(crownColour(kind, now, false), .9 + .2 * q));
-    } else if (leafy && !flat) crown(far, kind, now, y, u, v, q, shape, seed);
+    else if (leafy && kind.form === 'round') bush(far, u, y, v, kind.wide * (.47 + .06 * q), kind.tall * (.88 + .18 * q), sides, seed, tint(crownColour(kind, now, false), .9 + .2 * q));
+    else if (leafy && !flat) crown(far, kind, now, y, u, v, q, shape, seed);
     if (i % 8 === 7) yield;
   }
   yield;
