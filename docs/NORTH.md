@@ -917,6 +917,16 @@ Follow the scalloped green caps along the brick walls. Flagstones lead through e
 
 [거리 사진과 위치 자료 / Street photographs and location](NORTH_PHOTOS.md#rajin-shore-homes)
 
+### 은파군 대청리 살림집 / Taechong-ri Houses, Unpha County
+
+지도에서 **은파군 대청리 살림집**을 고르면 남쪽 길 건너로 붉은 기와지붕과 흰 박공이 보인다. 대문을 지나면 한쪽 창 밑에는 장독이, 맞은편에는 두둑을 나눈 작은 밭이 있다. 가을걷이 뒤에는 골이 그대로 드러난다. 해가 질 무렵이면 집마다 다른 방의 커튼 뒤로 불빛이 비친다.
+
+살림집은 79채로 구성했다. 위성 영상에서 본 지붕 무리와 지도에 그려진 길에 맞춰 줄을 나눴다. 집 수와 대문 자리, 텃밭과 장독, 불을 켜는 시간은 추정했다. [사진과 위치 자료](NORTH_PHOTOS.md#taechong-houses)에서 근거와 한계를 확인할 수 있다.
+
+Search for **Taechong-ri Houses, Unpha County** and look across the road at the red roofs and white gables. Through the open gates, three stone steps lead to a covered porch. Look for the jars under the window, small vegetable beds with bare furrows after harvest and different curtains lit at dusk.
+
+The 79 lots in the game follow the road grid and the grouping of red roofs visible from above. Their individual positions, number, contents and lighting are estimates. The old block on the northwest side keeps its mapped buildings. See the [photographs and placement notes](NORTH_PHOTOS.md#taechong-houses).
+
 ### 온성 남양농장 / Namyang Farm, Onsong
 
 **온성 남양농장**을 찾으면 붉은 양개문이 달린 창고와 여물통이 보인다. 비나 눈이 내리지 않는 낮에는 마당에서 거위가 낟알을 줍는다. 천천히 다가가면 목을 세우고 몇 걸음 물러선다. 멀찍이 서서 기다리면 다시 모여든다. 가을에는 배추밭 옆에 볏가리가 생긴다. 싸리문 사이로 들어가면 흰 벽에 푸른 띠를 두른 살림집이 아홉 채다. 해가 드는 지붕에는 옥수수를 널어 놓았다.

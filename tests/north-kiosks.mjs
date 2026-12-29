@@ -32,6 +32,8 @@ import { createScenery as queueAtMusu } from '../public/app-ext/north-musu.js';
 import { createScenery as riverShops } from '../public/app-ext/north-hadan.js';
 import { createScenery as greenhouses } from '../public/app-ext/north-wihwa.js';
 import { createScenery as avenue } from '../public/app-ext/north-chongbong.js';
+import { taechong } from '../public/app-ext/north-world.js';
+import { createScenery as unpha } from '../public/app-ext/north-taechong.js';
 import { namyang } from '../public/app-ext/north-world.js';
 import { createScenery as threshing } from '../public/app-ext/north-namyang.js';
 import { createScenery as wallSet, courtyards } from '../public/app-ext/north-songhak-walls.js';
@@ -126,6 +128,7 @@ try{
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   points.push([249320,-467668],[249450,-467440],[249515,-467497]);
   points.push([293284,-518945],[293288,-518914]);
+  for(const u of [-140,111])for(const v of [-84,94])points.push([taechong.x+u,taechong.z+v]);
   points.push([namyang.x,namyang.z]);
   points.push([posangField.x,posangField.z]);
   points.push([-69108,-393166],[-69131,-393255]);
@@ -735,6 +738,67 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Bipa pier,',steps,'steps,',tris,'triangles,',bytes,'bytes');
+  }
+  // Two levels of detail on the same 79 farm lots. Check the three
+  // existing footprints' block and follow every gate in the near worker.
+  {
+    const n=world.north,pin=n.places.find(p=>p.name==='은파군 대청리 살림집');
+    assert.equal(pin?.en,'Taechong-ri Houses, Unpha County');
+    const {x,z,angle}=taechong,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const [px,pz,yaw]=n.view(pin.name,pin.x,pin.z);
+    assert.ok(Math.cos(Math.atan2(pin.x-px,pz-pin.z)+yaw)>.9999);
+    const at=(i,j)=>[x+i*c-j*s,z+i*s+j*c];
+    const hit=(x,z)=>collider.push({x,z},.35,surfaceAt(x,z)+.5);
+    assert.equal(taechong.clear.length,79);
+    assert.ok(hit(...at(-96.31,-70.07)));
+    assert.ok(!hit(px,pz));
+    const make=()=>unpha({scene,T,collider,terrain:n.terrain,sites:[taechong]});
+    const early=make();
+    early.dispose();await early.ready;
+    assert.equal(scene.children.length,0);
+    const view=make();await view.ready;
+    const [far,near]=scene.children;
+    assert.equal(scene.children.length,2);
+    const cold=()=>({k:'bare'}),warm=()=>({k:'summer'});
+    view.watch({x:px,z:pz},warm,19);
+    const {tris,bytes,getReleased}=measure(scene);
+    assert.ok(tris<=60000&&bytes<1700000);
+    assert.equal(near.count,12);
+    assert.ok(!hit(px,pz));
+    for(const [u,v]of taechong.clear){
+      assert.ok(hit(...at(u,v)));
+      for(const t of [4.2,5.91,7.47,8.6])for(const r of [-2.74,-2.35,-1.96]){
+        const [a,b]=at(u+r,v+t);
+        assert.ok(!hit(a,b),'Farm gate '+[u,v,r,t]);
+      }
+      for(const i of [-6.9,6.9])for(const j of [-7.62,7.62]){
+        const [a,b]=at(u+i,v+j),f=surfaceAt(a,b);
+        assert.ok(Number.isFinite(f)&&coverAt(a,b)!==3);
+        assert.ok(collider.roadAt(a,b,f+.42,f)<-1000);
+      }
+    }
+    for(const [u,v]of [[-135,-74],[38,76],[400,103],[-24.12,2.94]]){
+      const [a,b]=at(u,v);
+      view.watch({x:a,z:b},cold,22);
+      const lots=new Set();
+      for(const mesh of [far,near]){
+        const g=mesh.geometry;
+        assert.ok(g.drawRange.count>0&&g.drawRange.count<g.index.count);
+        assert.equal(mesh.visible,mesh.count>0);
+        for(let i=0;i<mesh.count;i++)lots.add(g.attributes.kpLot.getX(i));
+      }
+      assert.equal(lots.size,79);
+      assert.equal(far.count+near.count,79);
+      assert.ok(near.count<=12);
+      if(u===400)assert.equal(near.count,0);
+    }
+    view.watch({x:px,z:pz},warm,6);
+    assert.equal(near.geometry.drawRange.count,near.geometry.index.count);
+    view.dispose();view.dispose();
+    assert.equal(getReleased(),6);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    console.log('[PASS] Taechong-ri',tris,'triangles',bytes,'bytes, gates, lanes, seasonal beds and cleanup');
   }
   // Namyang. Walk the two gaps through the brush, find the cross gables
   // in the worker tile and leave space for the autumn harvest.

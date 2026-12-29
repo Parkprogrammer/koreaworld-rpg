@@ -1091,6 +1091,17 @@ The two scenes place the cluster of houses relative to the shore. Individual roo
 
 Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-09-12 `S2A_52TFM_20260912_0_L2A`.
 
+<a id="taechong-houses"></a>
+
+### 은파군 대청리 살림집 / Taechong-ri Houses, Unpha County
+
+- [2020년 대청리의 길과 살림집 사진](https://sisaweekly.com/news/articleView.html?idxno=33153) 가운데 [지붕이 이어지는 모습](https://sisaweekly.com/news/photo/202011/33153_51262_1540.jpg)과 [현관과 텃밭](https://sisaweekly.com/news/photo/202011/33153_51269_1756.jpg), [벽돌담](https://sisaweekly.com/news/photo/202011/33153_51265_1726.jpg)을 살폈다. 흰 처마와 연한 살구색 가로판, 낮은 돌 기단과 차양을 받치는 기둥을 그렸다. [비슷한 시기의 농촌 주택 사진](https://www.38north.org/2020/11/housing201118/)에서도 담장과 모서리 마감을 비교했다.
+- [OpenStreetMap의 주거지](https://www.openstreetmap.org/way/1547968570)와 [가운데 길](https://www.openstreetmap.org/way/1547968533)을 2025년 9월 11일과 21일, 2026년 5월 14일과 9월 16일의 Copernicus Sentinel-2 L2A 영상(51SYC)과 대조했다. 이곳은 [리 이름이 표시된 지점](https://www.openstreetmap.org/node/11645286922)의 북서쪽이다. 도로 방향에 맞춰 붉은색이 강하게 나타나는 부분을 비교하니 동서로 약 22 m마다 비슷한 무늬가 반복됐다. 한 화소가 약 10 m라서 이 간격은 마을 규모를 짐작하는 데만 썼다.
+
+The street photographs show low gables with a smaller roof crossing the main ridge, a sheltered doorway, a masonry base and pierced walls. The four satellite scenes show a red roof cluster northwest of the place label. A roughly 22 m repetition along the local east to west axis helped estimate the spacing. At 10 m resolution the imagery cannot identify individual doors, gardens or occupants.
+
+The 79 plots, the west and rear walls, tiles, curtains, jars, furrows, gravel channels and interior lights are reconstructions. The evening windows are for atmosphere and give no information about power supply. No population figures, resident records, source photographs or satellite imagery are added.
+
 <a id="namyang-farm"></a>
 
 ### 온성군 남양농장 / Namyang Farm in Onsong County
