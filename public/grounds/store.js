@@ -113,7 +113,16 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now, 
         const far = r + tile.most;
         for (let i = Math.floor((x - far) / SQUARE); i <= Math.floor((x + far) / SQUARE); i++) {
           for (let j = Math.floor((z - far) / SQUARE); j <= Math.floor((z + far) / SQUARE); j++) {
-            for (const s of tile.of.get(i + ',' + j) || []) if (Math.hypot(s.x - x, s.z - z) < r + s.r) out.push(s);
+            const sites = tile.of.get(i + ',' + j);
+            if (!sites) continue;
+            for (const s of sites) {
+              // A square often holds hundreds of sites. Only check the circle inside its bounds.
+              const limit = r + s.r;
+              const dx = s.x - x;
+              if (Math.abs(dx) >= limit) continue;
+              const dz = s.z - z;
+              if (Math.abs(dz) < limit && Math.hypot(dx, dz) < limit) out.push(s);
+            }
           }
         }
       }
