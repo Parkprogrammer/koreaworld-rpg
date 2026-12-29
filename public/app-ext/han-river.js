@@ -184,35 +184,76 @@ function mkBuf(hasUv, hasN, size = 8192) {
   };
   // Keep bounds in world axes and along the bridge. Use every emitted
   // corner, including the approach ramps, lamp heads and curved rails.
+  const divided = [], bins = 32;
   const n0 = () => count, box = (first, ranges, ux, uz) => {
-    const bounds = new THREE.Box3(), along = new THREE.Box3();
-    while (first < count) {
-      // With one range per draw, keep one box per bridge. Multi-draw
-      // can also skip hidden spans within the same bridge.
-      const end = ranges.multi ? Math.min(first + 1024, count) : count;
-      bounds.makeEmpty();
-      along.makeEmpty();
-      for (let i = first * 3; i < end * 3; i += 3) {
-        const x = p[i], y = p[i + 1], z = p[i + 2];
-        bounds.expandByPoint(_bp.set(x, y, z));
-        along.expandByPoint(_bp.set(x * ux + z * uz, y, z * ux - x * uz));
-      }
-      // Quads of four vertices become six indices.
-      const { min, max } = bounds;
-      ranges.cuts.push(min.x, min.y, min.z, first * 1.5, max.x, max.y, max.z, (end - first) * 1.5);
-      ranges.axes.push(ux, uz, along.min.x, along.min.z, along.max.x, along.max.z);
-      first = end;
+    if (first === count) return;
+    // Mapo's two carriageways, rails, piers and lamps run the length of
+    // the bridge in separate passes. Only group the index of a large deck.
+    const dense = count - first >= 131072;
+    const band = dense && new Uint8Array((count - first) / 4);
+    const next = dense && new Uint32Array(bins);
+    const groups = Array.from({ length: dense ? bins : 1 }, () => []);
+    const limit = ranges.multi ? 256 * 6 : Infinity;
+    let lo = Infinity, hi = -Infinity;
+    if (dense) for (let j = first * 3; j < count * 3; j += 12) {
+      const u = p[j] * ux + p[j + 2] * uz;
+      lo = Math.min(lo, u); hi = Math.max(hi, u);
     }
+    const scale = dense ? bins / (hi - lo + .01) : 0;
+    for (let i = first * 3, k = 0; i < count * 3; i += 12) {
+      // One corner assigns a quad to a station. All four bound its reach.
+      const id = dense ? (p[i] * ux + p[i + 2] * uz - lo) * scale | 0 : 0;
+      if (dense) band[k++] = id;
+      const group = groups[id];
+      let part = group[group.length - 1];
+      if (!part || part.size === limit) {
+        part = { bounds: new THREE.Box3(), along: new THREE.Box3(), size: 0 };
+        group.push(part);
+      }
+      part.size += 6;
+      for (let j = i; j < i + 12; j += 3) {
+        const x = p[j], y = p[j + 1], z = p[j + 2];
+        part.bounds.expandByPoint(_bp.set(x, y, z));
+        part.along.expandByPoint(_bp.set(x * ux + z * uz, y, z * ux - x * uz));
+      }
+    }
+    // Match the final index order. Multi-draw may skip short spans
+    // within a station. Other renderers draw one continuous range.
+    let cursor = first * 1.5;
+    for (let i = 0; i < groups.length; i++) {
+      if (dense) next[i] = cursor;
+      for (const { bounds: { min, max }, along, size } of groups[i]) {
+        ranges.cuts.push(min.x, min.y, min.z, cursor, max.x, max.y, max.z, size);
+        ranges.axes.push(ux, uz, along.min.x, along.min.z, along.max.x, along.max.z);
+        cursor += size;
+      }
+    }
+    if (dense) divided.push({ first, count, band, next });
   };
   return [q, pr, () => {
     if (!count) return null;
     // Three reserves index 65535 for primitive restart.
     const Index = count >= 65536 ? Uint32Array : Uint16Array;
     const ix = new Index(count / 4 * 6);
-    for (let i = 0, j = 0; i < count; i += 4) {
-      ix[j++] = i; ix[j++] = i + 1; ix[j++] = i + 2;
-      ix[j++] = i; ix[j++] = i + 2; ix[j++] = i + 3;
+    let i = 0;
+    // Keep the construction order inside each station, including quads
+    // with matching depths. Unsplit bridges use their original offsets.
+    const write = (end, band, next) => {
+      for (let k = 0, j = i * 1.5; i < end; i += 4) {
+        if (band) {
+          const id = band[k++];
+          j = next[id]; next[id] = j + 6;
+        }
+        ix[j++] = i; ix[j++] = i + 1; ix[j++] = i + 2;
+        ix[j++] = i; ix[j++] = i + 2; ix[j++] = i + 3;
+      }
+    };
+    for (const part of divided) {
+      write(part.first);
+      write(part.count, part.band, part.next);
     }
+    divided.length = 0;
+    write(count);
     const cut = (a, k) => a && a.subarray(0, count * k);
     const geo = mkGeo(cut(p, 3), ix, cut(n, 3), cut(c, 3), cut(u, 2), hasN < 0);
     count = 0;
@@ -280,7 +321,7 @@ function riverMirror(scene, renderer, water, level) {
     if (off || !camera.isPerspectiveCamera || camera.position.y - level > 420) return;
     u.uMirrorClip.value.set(camera.near, camera.far);
     if (M) {
-      if (!M.ready || !M.target?.samples || M.camera !== camera || r.getRenderTarget() !== M.target) return;
+      if (!M.ready || !(M.resolved || M.target?.samples) || M.camera !== camera || r.getRenderTarget() !== M.target) return;
       u.uMirror.value = M.texture; u.uMirrorDepth.value = M.depth; u.uMirrorVP.value.copy(M.vp);
       if (M.near) u.uMirrorClip.value.x = M.near; // that picture may have had another near plane
       info.set(1, 1, M.linear ? 1 : 0, level);

@@ -36,6 +36,14 @@ for (const path of ['public/journey/regional-pass/market-calendar.js', 'public/j
 assert.ok(!plan(['public/journey/regional-pass/relay/areas.js'], undefined, () => '')
   .selected.has('regional-pass-payload.mjs'));
 
+// The school album loads its district files by content hash, without static imports.
+for (const path of ['public/journey/school-years/10a69ddbce6759a71ca4.json',
+  'public/journey/school-years/index.json', 'public/journey/city-data.js',
+  'scripts/regional-services/school_album.py', 'scripts/regional-services/school_source.py',
+  'scripts/regional-services/portal_source.py']) {
+  assert.ok(plan([path], undefined, () => '').selected.has('school-years.mjs'), path);
+}
+
 for (const path of ['public/journey/rural/index.js', 'public/journey/rural/villages/view.js',
   'public/data/village-programs/gw.json', 'data/places/village-programs.json', 'data/places/portal-regions.json',
   'scripts/regional-services/village-programs.py', 'scripts/regional-services/village-pages.mjs']) {
@@ -205,6 +213,10 @@ for (const path of ['public/app-ext/kr-dongs.js', 'scripts/lib/power-plants-prov
 for (const [file, checks] of [
   ['public/data/social/korea-social.json', ['nationsim-tiles']],
   ['public/journey/rail-data.js', ['city-discovery', 'rail-atlas', 'rail-forecourts']],
+  ['public/data/small-stations.json', ['small-stations', 'rail-forecourts']],
+  ['public/props-ext/small-stations/mesh.js', ['rail-forecourts']],
+  ['public/props-ext/small-stations/data.js', ['rail-forecourts']],
+  ['public/journey/metro-services/lookup.js', ['metro-services', 'metro-services-ui', 'metro-collector']],
   ['public/journey/rail-points.js', ['rail-atlas', 'rail-journey-exits', 'rail-forecourts']],
   ['data/transit/rail-fronts.json', ['rail-travel', 'rail-atlas', 'rail-forecourts']],
   ['scripts/regional-trains/pack-forecourts.mjs', ['rail-travel', 'rail-forecourts']],
