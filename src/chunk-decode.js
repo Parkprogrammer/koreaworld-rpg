@@ -14,6 +14,8 @@ if (!import.meta.env?.PROD && globalThis.process?.getBuiltinModule && import.met
   survey = process.getBuiltinModule('node:module').createRequire(import.meta.url)('./survey-surface.js');
 }
 export const fineHeight = (tile,x,z,local) => tile.fine ? survey.fineHeight(tile,x,z,local) : undefined;
+// Share one lazy module with the surveyed paths and banks.
+export const refineMeter = (...args) => survey.refineMeter(...args);
 export const decodeMeter = (...args) => survey.decodeMeter(...args);
 
 export function decodeTerrainTile(buf, fixWater, prepareSurface, transitions = !!prepareSurface) {
