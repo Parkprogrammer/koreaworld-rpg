@@ -171,6 +171,32 @@ function avoidCrossings(legs, routes, services) {
       legs.splice(i, 1);
       break;
     }
+    if (legs[i].type !== 'walk' || first.end + 1 === exits.length || second.start + 1 === second.end) continue;
+
+    // Both buses can also call at the same platform *after* the two
+    // bays selected by the scan. Stay aboard the feeder only if changing
+    // there takes no longer than the original walk and wait combined.
+    // Sweep both runs forward once, remembering the latest feasible exit
+    // at each stop so that an earlier lap cannot mask a usable call.
+    calls.clear();
+    const budget = second.depart - first.arrive;
+    let next = first.end + 1;
+    for (let start = second.start + 1; start < second.end; start++) {
+      const depart = outbound + b[start];
+      if (depart > inbound + a[a.length - 1] + budget) break;
+      while (next < exits.length && inbound + a[next] + CHANGE_MINUTES <= depart) {
+        calls.set(exits[next], next);
+        next++;
+      }
+      const stop = entries[start], end = calls.get(stop);
+      if (end == null || stop === first.from || stop === second.to) continue;
+      const arrive = inbound + a[end];
+      if (depart - arrive > budget) continue;
+      Object.assign(first, { end, to: stop, arrive });
+      Object.assign(second, { start, from: stop, depart });
+      legs.splice(i, 1);
+      break;
+    }
   }
 }
 
