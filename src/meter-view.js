@@ -30,11 +30,14 @@ function detailed(h, i, size) {
 
 // Mark leaf corners. A second pass sees every split required by the
 // neighbours. Adjacent patches, close or far, agree at every metre.
-function distant(h, out, marks, leaves) {
+function distant(h, out, marks, leaves, slots) {
   marks.fill(0);
   let n = 0, end = 0;
   function square(a, w) {
-    if (w > 1 && detailed(h, a, w)) {
+    // A missing centre means refineMeter already checked both diagonals,
+    // including split edges, to the close 2 cm tolerance. The outer legs
+    // still split at every metre needed by a neighbour or a tile seam.
+    if (w > 1 && (w > 2 || slots[a + GRID + 1]) && detailed(h, a, w)) {
       const s = w / 2, k = GRID * s;
       square(a, s); square(a + s, s); square(a + k, s); square(a + k + s, s);
       return;
@@ -68,64 +71,48 @@ function distant(h, out, marks, leaves) {
   return n;
 }
 
-// Reuse common vertices. No arrays from the simulation are changed, only
-// the render pack the shell owns. Write forward, always behind the reader.
-function move(a, to, from) {
-  a[to] = a[from]; a[to + 1] = a[from + 1]; a[to + 2] = a[from + 2];
-}
-
-// A single shrink can copy a multi-megabyte array. During travel copy
-// one short slice per step and retire the source before taking the next.
-function* shorten(a, n, sliced) {
-  if (n === a.length) return a;
-  const step = 32768; // 128 KiB
-  if (!sliced || n <= step)
-    return a.buffer.transfer ? new Float32Array(a.buffer.transfer(n * 4)) : a.slice(0, n);
-  const dst = new Float32Array(n);
-  for (let i = 0; i < n; i += step) {
-    yield;
-    dst.set(a.subarray(i, Math.min(i + step, n)), i);
-  }
-  spent(a);
-  return dst;
-}
-
-export function* meterView(pack, sliced) {
-  const { pos, norm, col, idx, meter } = pack;
-  // A surveyed 50 m square replaces 5 by 5 of the 100 by 100 coarse cells.
+// The render mesh is already packed. Recover a local grid address from
+// each retained vertex so both versions can use that one allocation.
+// The survey and the mesh used for collisions are never touched.
+export function* meterView(pack, sliced, rgb) {
+  const { pos, idx, meter } = pack;
+  const vertices = pos.length / 3;
+  // Extra indices must fit both the vertex bytes that packing released
+  // and the colour bytes saved on this upload. With float colour (HDR)
+  // keep only the near indices. Eight words per full vertex, 23 B packed.
+  const omitted = BASE + meter.length * COUNT - vertices;
+  const extra = rgb ? Math.min(omitted * 8, Math.floor(vertices * 9 / 4)) : 0;
   const coarse = new Uint32Array((100 * 100 - meter.length * 25) * 6);
-  const marks = new Uint16Array(COUNT), leaves = new Uint16Array(2500), out = new Uint16Array(FACES);
-  let old = BASE, used = BASE, src = 0, offset = 0, total = idx.length;
+  const slots = new Uint16Array(COUNT), marks = new Uint8Array(COUNT);
+  const leaves = new Uint16Array(2500), out = new Uint16Array(FACES);
+  let src = 0, offset = 0, total = idx.length;
   for (const patch of meter) {
     if (sliced) yield;
-    const { first, end, h } = patch;
+    const { first, end, h, base, count } = patch;
     coarse.set(idx.subarray(src, first), offset);
     offset += first - src;
     src = end;
-    let n = distant(h, out, marks, leaves);
-    if (n >= .86 * (end - first)) n = 0; // keep just one version on rough patches
-    if (sliced) yield;
-    marks.fill(0);
-    for (let i = first; i < end; i++) marks[idx[i] - old] = 1;
-    for (let i = 0; i < n; i++) marks[out[i]] = 1;
-    patch.base = used;
+    const x = pos[base * 3], z = pos[base * 3 + 2];
+    slots.fill(0);
     let lo = Infinity, hi = -Infinity;
-    for (let i = 0; i < COUNT; i++) if (marks[i]) {
-      if (h[i] < lo) lo = h[i];
-      if (h[i] > hi) hi = h[i];
-      if (used !== old + i) {
-        const a = used * 3, b = (old + i) * 3;
-        move(pos, a, b); move(norm, a, b); move(col, a, b);
-      }
-      marks[i] = used++ - patch.base;
+    for (let i = 0, at = base * 3; i < count; i++, at += 3) {
+      const k = (pos[at + 2] - z) * GRID + pos[at] - x;
+      slots[k] = i + 1;
+      lo = Math.min(lo, pos[at + 1]); hi = Math.max(hi, pos[at + 1]);
     }
-    patch.lo = lo / 100; patch.hi = hi / 100;
+    patch.lo = lo; patch.hi = hi;
+    if (!extra) continue;
     if (sliced) yield;
-    for (let i = first; i < end; i++) idx[i] = patch.base + marks[idx[i] - old];
-    for (let i = 0; i < n; i++) out[i] = marks[out[i]];
-    patch.alt = n ? out.slice(0, n) : null;
+    const n = distant(h, out, marks, leaves, slots);
+    if (n >= .86 * (end - first)) continue; // one range on rough patches
+    if (sliced) yield;
+    for (let i = 0; i < n; i++) {
+      const slot = slots[out[i]];
+      if (!slot) throw Error('Missing survey corner');
+      out[i] = slot - 1;
+    }
+    patch.alt = out.slice(0, n);
     total += n;
-    old += COUNT;
   }
   coarse.set(idx.subarray(src), offset);
   const base = pos.subarray(0, BASE * 3);
@@ -133,10 +120,8 @@ export function* meterView(pack, sliced) {
   const blocks = yield* split(base, sorted, null, sliced, RUN, FEW, SPAN);
   const cut = new Uint32Array(blocks.data.length + meter.length * 8), box = new Float32Array(cut.buffer);
   const far = new Uint32Array(cut.length / 4), away = new Uint8Array(cut.length / 8);
-  // Pay for extra indices only from the vertex bytes released on this
-  // very tile (8 words per vertex after normal packing). Prefer alternates
-  // that save the most triangles per index. Do this once, before upload.
-  const budget = idx.length + (old - used) * 8;
+  // Prefer the alternatives that save the most triangles per index.
+  const budget = idx.length + extra;
   if (total > budget) {
     const candidates = meter.filter(p => p.alt);
     const ratio = p => (p.end - p.first) / p.alt.length;
@@ -172,12 +157,6 @@ export function* meterView(pack, sliced) {
   // the alternatives. No render pass may ever draw both at once.
   pack.idx = data.subarray(0, at);
   spent(idx);
-  if (sliced) yield;
-  pack.pos = yield* shorten(pos, used * 3, sliced);
-  if (sliced) yield;
-  pack.norm = yield* shorten(norm, used * 3, sliced);
-  if (sliced) yield;
-  pack.col = yield* shorten(col, used * 3, sliced);
   return { src: data, cut, bands: { near: at, far, away } };
 }
 

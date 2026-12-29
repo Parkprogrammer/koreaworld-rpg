@@ -497,15 +497,19 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
   function* prepare(name, mat, recv, cast, pack, vis, sliced, spare = null, shared = false) {
     const attrs = ATTRS.filter(a => pack[a[1]]), b = pack.bs;
     if (!b || attrs.some(a => !(pack[a[1]] instanceof Float32Array))) return null; // 예상 밖 형식 → 기존 개별 메시
-    let src = pack.idx, cut = pack.cut || null, bands; // the builder may have cut it already (tile-ready.js)
+    let src = pack.idx, cut = pack.cut || null, bands, rgb; // the builder may have cut it already (tile-ready.js)
     const flat = name === 'terrain' || name === 'plaza';
     // The low-detail survey has its own square cuts. Pack them in slices
     // before reserving space. The source heights stay with the terrain.
     if (flat && pack.meter?.length && !cut && !shared && !pack.packed && !pack.uv && !pack.detail &&
         ['pos', 'norm', 'col', 'idx'].every(f => spare?.includes(f) && whole(pack[f]))) {
-      ({ src, cut, bands } = yield* meterView(pack, sliced));
+      rgb = yield* surveyColors(pack.col, sliced);
+      try {
+        ({ src, cut, bands } = yield* meterView(pack, sliced, !!rgb));
+      } finally {
+        if (!bands && rgb) spent(rgb);
+      }
     }
-    const rgb = bands && (yield* surveyColors(pack.col, sliced));
     const key = name + recv + attrs.map(a => a[1]) + (rgb ? ':rgb' : '');
     let pool = pools.get(key), page, vs, is;
     if (!pool) pools.set(key, pool = { mat, recv, attrs, rgb: !!rgb, pages: [] });

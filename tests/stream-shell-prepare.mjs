@@ -190,7 +190,7 @@ pool.free(terrStep.value);
   const square = new Int16Array(2601);
   const mesh = () => refineMeter({
     pos: new Float32Array(30603), col: new Float32Array(30603), idx: new Uint16Array(60000), bs: [500, 0, 500, 720],
-  }, new Map([[0, square], [1, square]]), 0, 0, 100, true);
+  }, new Map([[0, square], [1, square]]), 0, 0, 100, 'packed');
   const make = () => shell.prepare('terrain', material, true, false, mesh(), new Object3D(), true, spare);
   const partial = make(); assert.ok(!partial.next().done); partial.return();
   assert.equal(shell.pending, 0);
@@ -256,7 +256,7 @@ pool.free(terrStep.value);
     for (let i = 0; i < count; i++) fine.set((i % 20) * 2048 + Math.floor(i / 20), square);
     const tile = refineMeter({
       pos: new Float32Array(30603), col: new Float32Array(30603), idx: new Uint16Array(60000), bs: [500, 0, 500, 720],
-    }, fine, 0, 0, 100, true);
+    }, fine, 0, 0, 100, 'packed');
     tile.col.set([0, tint, 1]);
     const job = shell.prepare('terrain', material, true, false, tile, new Object3D(), false, spare);
     const r = job.next();
@@ -336,6 +336,8 @@ pool.free(terrStep.value);
   assert.equal(shell.pending, 0);
   const hdr = reserve(1, 1.5);
   assert.ok(hdr.page !== c.page);
+  assert.equal(hdr.ni, hdr.bands.near, 'no spare RGB bytes for extra indices');
+  assert.ok(!hdr.bands.far.some(Boolean));
   assert.ok(hdr.page.m.geometry.attributes.color.array instanceof Float32Array);
   assert.equal(hdr.q.find(job => job[0] === 'color')[2][1], 1.5);
   shell.free(hdr);
