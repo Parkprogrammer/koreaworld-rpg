@@ -10,16 +10,20 @@ export function measure(points) {
     at(s, to) {
       let i = 1;
       while (i < points.length - 1 && far[i] < s) i++;
-      const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+      const a = points[i - 1];
+      const b = points[i];
       const k = Math.max(0, Math.min(1, (s - far[i - 1]) / (far[i] - far[i - 1] || 1)));
-      to.x = ax + (bx - ax) * k;
-      to.z = az + (bz - az) * k;
-      to.yaw = Math.atan2(bx - ax, bz - az);
+      to.x = a[0] + (b[0] - a[0]) * k;
+      to.z = a[1] + (b[1] - a[1]) * k;
+      to.yaw = Math.atan2(b[0] - a[0], b[1] - a[1]);
       return to;
     },
   };
 }
 export const routeOf = (temple, name) => { const line = wayOf(temple, name); return line?.length > 1 ? measure(line) : null; };
+
+/** The short way round between two headings */
+export const bend = d => ((d + Math.PI * 3) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
 
 const TURN = 5; // how fast somebody turns round
 const FAN = 4; // metres before the end at which they part for their places
@@ -58,8 +62,7 @@ export function createWalker(route, { back = 0, speed = 1, ring = false, place =
     /** Heading that follows the way smoothly */
     turn(dt) {
       const aim = !w.going && w.there && place ? place.yaw : w.want;
-      const d = ((aim - w.face + Math.PI * 3) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-      w.face += d * Math.min(1, dt * TURN);
+      w.face += bend(aim - w.face) * Math.min(1, dt * TURN);
       return w.face;
     },
     face: 0,

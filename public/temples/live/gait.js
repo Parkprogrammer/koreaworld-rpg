@@ -1,7 +1,8 @@
-// How a monk of the mesh stands, walks and works: turns of the few stiff parts of figures.js. No allocation: called for everybody in every frame.
+// How a monk of the mesh stands, walks and works: turns of the few stiff parts of figures.js. No allocation; monks.js says how often.
+import { SEAT } from '../pieces/yard.js';
 import { ARM, FORE, HIP, LEG, LOWER, SHOULDER, SIDE, TOOL, UPPER, size } from './figures.js';
 
-const { abs, cos, exp, max, sin } = Math;
+const { abs, cos, exp, max, min, sin } = Math;
 const [STRIDE, NARROW] = [.36, .2]; // of the legs, in trousers and under the robe
 const LONG = 1.2; // from the hand to the end of a broom or shovel
 const palm = { x: 0, y: 0, z: 0 }; // where the hand of the arm written last is
@@ -80,6 +81,34 @@ export function handwork(rig, b, i, w, y, t) {
   rig.body(b, w.x, y - .02 + sunk(lean), w.z, w.face, lean, 0, size(i));
   rig.limb(b + LEG, .1, HIP, 0, -lean - .06);
   rig.limb(b + LEG + 1, -.1, HIP, 0, .06 - lean);
-  for (const e of [0, 1]) arm(rig, b, e, .7, .1, 1 + (e ? -.22 : .22) * sin(beat), .15 + .2 * max(0, sin(beat)));
+  for (let e = 0; e < 2; e++) arm(rig, b, e, .7, .1, 1 + (e ? -.22 : .22) * sin(beat), .15 + .2 * max(0, sin(beat)));
   rig.hide(b + TOOL);
+}
+
+/** Visitors: they walk with swinging arms, stand, bow with the palms together, look up, take a picture, or sit on the platform */
+export function visit(rig, b, i, w, y) {
+  const k = w.rest > 0 ? 1 - w.rest / w.long : 0;
+  const rise = sin(Math.PI * k); // into a posture and out of it
+  const bow = w.gest === 'bow' ? .55 * rise : 0;
+  const lean = w.gest === 'look' ? -.1 * rise : bow;
+  if (w.sits) {
+    rig.body(b, w.x, y + SEAT + .1 - HIP, w.z, w.face, 0, 0, size(i));
+    for (let e = 0; e < 2; e++) rig.limb(b + LEG + e, e ? -.08 : .08, HIP, 0, 0);
+    arm(rig, b, 0, .25, .1, 1.05, .25);
+    arm(rig, b, 1, .25, .1, 1.05, .25);
+    rig.hide(b + TOOL);
+    return;
+  }
+  const step = swing(w, STRIDE);
+  rig.body(b, w.x, y + bob(w) + sunk(lean), w.z, w.face, lean, 0, size(i));
+  if (!lean) legs(rig, b, step);
+  else { rig.limb(b + LEG, .075, HIP, 0, -lean); rig.limb(b + LEG + 1, -.075, HIP, 0, -lean); }
+  const palms = w.gest === 'bow' ? min(1, rise * 2) : 0;
+  const lift = w.gest === 'photo' ? min(1, rise * 2.5) : 0;
+  const up = .1 + .3 * palms + .85 * lift;
+  const low = .2 + 1.95 * palms + 1.9 * lift;
+  arm(rig, b, 0, up - step * .7, .07, low - step * .7, .5 * palms + .4 * lift);
+  arm(rig, b, 1, up + step * .7, .07, low + step * .7, .5 * palms + .4 * lift);
+  if (lift > .5) rig.limb(b + TOOL, 0, palm.y + .06, palm.z + .03);
+  else rig.hide(b + TOOL);
 }

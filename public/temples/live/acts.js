@@ -9,7 +9,9 @@ const REACH = { board: 2.2, spring: 2, burner: 2 };
 
 export function createActs(K, hands, place, moment) {
   let reading = null;
-  const at = role => { const p = place.pieces.find(q => q.role === role); return p?.spot; };
+  const [board, spring, burner] = ['board', 'spring', 'burner'].map(role => place.pieces.find(q => q.role === role));
+  const by = (p, x, z, r) => !!p?.spot && (p.x - x) ** 2 + (p.z - z) ** 2 < (r + p.r) ** 2;
+  let drink = null;
 
   async function read() {
     const mine = reading = {};
@@ -19,7 +21,7 @@ export function createActs(K, hands, place, moment) {
       await pause(K.signal, READ);
     }
   }
-  const drink = spot => hands.only(async () => {
+  const drinkAt = spot => hands.only(async () => {
     const [x, z] = spot.point(SPOUT.u + .1, SPOUT.v);
     if (!await hands.touch({ x, y: spot.y + SPOUT.y - .25, z })) return;
     globalThis.__koopSfx?.cue?.('puddle', .3, x, z);
@@ -35,11 +37,9 @@ export function createActs(K, hands, place, moment) {
   return {
     near(x, z, out) {
       if (!K.onFoot()) return;
-      const [board, spring, burner] = ['board', 'spring', 'burner'].map(at);
-      const frozen = place.pieces.find(q => q.role === 'spring')?.state === 'frozen';
-      if (board) hands.offer(out, x, z, 'board', board, '📋', '안내판 읽기', read, { r: REACH.board });
-      if (spring && !frozen) hands.offer(out, x, z, 'spring', spring, '💧', '물 마시기', drink(spring), { r: REACH.spring });
-      if (burner) hands.offer(out, x, z, 'burner', burner, '🙏', '두 손 모으기', stand, { r: REACH.burner });
+      if (by(board, x, z, REACH.board)) hands.offer(out, x, z, 'board', board.spot, '📋', '안내판 읽기', read, { r: REACH.board });
+      if (by(spring, x, z, REACH.spring) && spring.state !== 'frozen') hands.offer(out, x, z, 'spring', spring.spot, '💧', '물 마시기', drink ||= drinkAt(spring.spot), { r: REACH.spring });
+      if (by(burner, x, z, REACH.burner)) hands.offer(out, x, z, 'burner', burner.spot, '🙏', '두 손 모으기', stand, { r: REACH.burner });
     },
   };
 }

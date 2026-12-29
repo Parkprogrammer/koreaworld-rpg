@@ -3,7 +3,6 @@
 import { followNearby } from '../../lib/nearby.js';
 import { makeKit } from '../../visit/kit.js';
 import { createActs as createHands } from '../../visit/west/kit/act.js';
-import { createPeople } from '../../visit/west/kit/people.js';
 import { kimchiDay, wet } from '../season.js';
 import { BELLS, createPlayer, roundStrokes } from '../strokes.js';
 import { timetable } from '../day.js';
@@ -33,14 +32,14 @@ export function createLive(env, scene) {
     const K = makeKit({ THREE, scene, place: { id: 'temples', x: place.x, z: place.z } });
     const kimchi = kimchiDay(place, t.ms) > 0;
     const groups = crewOf(place, { low: env.low, kimchi, snow: t.snow });
-    const people = createPeople(K);
+    const folk = createFolk(K, place, { low: env.low });
     place.table ||= timetable(place.day);
     here = place;
     at = {
-      K, people, groups, kimchi, snow: t.snow,
+      K, groups, kimchi, snow: t.snow,
       clock: createClock(place.table, place.order),
-      monks: createMonks(THREE, scene, place, groups, { winter: t.winter, low: env.low, ground }),
-      folk: createFolk(K, people, place, { low: env.low }),
+      monks: createMonks(THREE, scene, place, groups, { winter: t.winter, low: env.low, ground, folk: folk.list }),
+      folk,
       acts: createActs(K, createHands(K), place, () => t),
       smoke: createSmoke(THREE, scene),
       voices: createVoices(() => G().st.pos),
@@ -49,7 +48,6 @@ export function createLive(env, scene) {
   }
   function leave() {
     if (!at) return;
-    at.people.dispose();
     at.monks.dispose();
     at.smoke.dispose();
     at.K.clear();
@@ -88,7 +86,7 @@ export function createLive(env, scene) {
   function work(dt, P) {
     if ((at.brush -= dt) < 0) {
       at.brush = .9 + .5 * Math.random();
-      for (const { g, w } of at.monks.all) if (g.what === 'sweep' && w.seen && !w.going && Math.hypot(w.x - P.x, w.z - P.z) < 25) at.voices[at.snow ? 'shovel' : 'broom'](w.x, w.z);
+      for (const { what, w } of at.monks.all) if (what === 'sweep' && w.seen && !w.going && Math.hypot(w.x - P.x, w.z - P.z) < 25) at.voices[at.snow ? 'shovel' : 'broom'](w.x, w.z);
     }
     const wind = G().weather?.liveData?.windSpeedMs ?? AIR.wind;
     if (here.chime !== false && wind >= CALM && (at.gust -= dt) < 0) {
@@ -127,8 +125,7 @@ export function createLive(env, scene) {
       }
       at.arrived = false;
       if (at.strike && clock.seconds >= at.strike.wait) at.strike.player.step(clock.seconds - at.strike.wait);
-      monks.step(dt, at.time, at.time - at.last, at.snow);
-      at.people.step(dt);
+      monks.step(dt, at.time, at.time - at.last, at.snow, P);
       work(dt, P);
     },
   });
