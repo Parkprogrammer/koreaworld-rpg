@@ -14,7 +14,7 @@ for (const build of hotels) {
   if (!all && !chosen.delete(site.id)) continue;
   await finishSite(b, {
     gu: '부산 해운대구', enGu: 'Haeundae-gu, Busan',
-    night: 1.24, near: 1450, ...site,
+    night: 1.24, near: 1450, groundsByOutline: true, ...site,
   }, { d, finish });
 }
 if (chosen.size) throw Error('Unknown hotel ' + [...chosen].join(', '));

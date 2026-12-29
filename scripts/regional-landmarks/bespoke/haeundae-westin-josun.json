@@ -82,7 +82,8 @@
    ]
   ],
   "kr": 1,
-  "est": 1
+  "est": 1,
+  "groundsByOutline": true
  },
  "demY": 7.18,
  "meta": {

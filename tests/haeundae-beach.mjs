@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PerspectiveCamera, Scene } from 'three';
 import '../scripts/lib/world-static.mjs';
+import { createElsewhere } from '../scripts/lib/grounds/barriers/elsewhere.mjs';
 import { terracePads } from '../src/korea-stream.js';
 import { approach } from './lib/landmark-walk.mjs';
 import { localLandmarkFiles } from './helpers/landmark-meshes.mjs';
@@ -13,6 +14,11 @@ const read = f => JSON.parse(readFileSync(f));
 const world = read('public/data/world-static.json');
 const { origin: o } = read('public/chunks/manifest.json');
 const toX = lon => (lon - o.lon) * o.kx, toZ = lat => (o.lat - lat) * o.kz;
+// The circular bounds enclose a rack and two maps at Dongbaekseom,
+// plus a charger north of Paradise. All four stand outside the walls.
+const reserved = createElsewhere();
+for (const p of [[191951.5, 267455], [191952.7, 267458.4], [192050.7, 267513.6], [192860.4, 266954]])
+  assert.equal(reserved(...p), null, 'street furniture at ' + p);
 const coast = {
   'westin-josun': [[191997, 267446], [192022, 267448], [192033, 267501]],
   'grand-josun': [[192804, 266984]],
@@ -21,6 +27,8 @@ const coast = {
 };
 for (const [name, locations] of Object.entries(coast)) {
   const id = 'haeundae-' + name, h = world.heroLandmarks.find(t => t.id === id);
+  assert.ok(h.groundsByOutline, id);
+  for (const p of locations) assert.equal(reserved(...p), 'landmark', id + ' inside ' + p);
   const ex = heroLandmarkExclusion(h, toX, toZ);
   for (const p of locations) assert.ok(inHeroLandmarkExclusion(ex, ...p), id + ' duplicate at ' + p);
   for (const p of [[192831, 267022], [193147, 266937], [191834, 267380]])

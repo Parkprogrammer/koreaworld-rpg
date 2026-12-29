@@ -54,6 +54,10 @@ The original game is on the left and the replacement on the right. The summer ca
 
 [Individual day and night views](haeundae-beach-viewer.jpg) use the contribution page with units set to metres. Read each pair from day to night. The rows show the Landmark Tower and A, B and the mall, Westin and Grand Josun, then Paradise and Pale de CZ.
 
+호텔 외벽에서 6~29 m 떨어진 동백섬 안내도 두 곳과 자전거 거치대, 파라다이스 북쪽 충전기는 그대로 두었다. 가로 시설물 생성 시 각 호텔 외곽선에서 2 m까지만 비운다.
+
+The grounds bake leaves a 2 m clearance along the hotel outlines. The two maps and bicycle rack at Dongbaekseom and a charging station north of Paradise are 6 to 29 m beyond those outlines. All four stay on the street.
+
 ## 비용과 재현 / Cost and reproduction
 
 가까이서 본 엘시티 네 모델의 삼각형 수는 23,811개에서 24,007개로, 그리기 호출은 6회에서 4회로 바뀌었다. 새 숙박 시설을 포함한 여덟 모델은 근접 52,138개, 일반 거리 28,132개이며 한 건물에 한 번 그린다. 나무 22그루는 거리의 나무와 함께 그리며 호텔이 해제될 때 반환한다. 고도 자료만 있는 경우와 지도까지 받은 경우 모두 입구와 통로를 양방향으로 확인한다.
@@ -66,6 +70,7 @@ node scripts/gen-lct.mjs
 node scripts/gen-haeundae-hotels.mjs
 node scripts/regional-landmarks/register-bespoke.mjs
 node scripts/bake-gardens.mjs
+node scripts/bake-grounds-points.mjs --check
 node tests/busan-landmarks.mjs
 node tests/haeundae-beach.mjs
 ```

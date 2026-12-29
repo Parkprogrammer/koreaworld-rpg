@@ -27,7 +27,8 @@
   ],
   "kr": 1,
   "est": 1,
-  "preserveRelief": true
+  "preserveRelief": true,
+  "groundsByOutline": true
  },
  "demY": 9.03,
  "meta": {

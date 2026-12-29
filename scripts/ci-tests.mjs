@@ -799,6 +799,8 @@ const owners = [
   [/^public\/(?:data\/grounds\/|grounds\/[\w-]+\/(?:format|rows|real|taken|sizes)\.js)/, ['grounds-together']],
   [/^(?:public\/grounds\/(?:shore\/|stand\.js)|public\/data\/grounds\/(?:shore|masts|standing|construction|pitches|playgrounds)_|scripts\/(?:bake-grounds-shore\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|shore\/))|data\/grounds\/(?:shore|piers|marinas)\.|public\/(?:countryside\/harbour\/index|props\/sea-walls|hanriver\/port-boats)\.js)/, ['grounds-shore', 'grounds-shore-bake']],
   [/^(?:public\/grounds\/points\/|public\/data\/grounds\/points_|scripts\/(?:bake-grounds-points\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|points\/))|data\/grounds\/points)/, ['grounds-points', 'grounds-points-data', 'grounds-points-guess']],
+  // A landmark can reserve a place that already holds a street fixture.
+  [/^scripts\/(?:lib\/grounds\/barriers\/elsewhere\.mjs|regional-landmarks\/bespoke\/haeundae-(?:westin-josun|grand-josun|paradise-busan|pale-de-cz)\.json)$/, ['grounds-points-data']],
   [/^public\/props\/(?:open-lamps|small-parks|promenades|river-parks|downtown-lamps|block-yards)\.js/, ['grounds-points-guess']],
   [/^(?:public\/grounds\/dams\/|public\/data\/grounds\/dams_|scripts\/(?:bake-grounds-dams\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|dams\/))|data\/grounds\/dam|tests\/lib\/dam-valley\.mjs)/, ['grounds-dams', 'grounds-dams-data']],
   [/^(?:public\/grounds\/rides\/|public\/data\/grounds\/rides_|scripts\/(?:bake-grounds-rides\.mjs|lib\/grounds\/(?:[\w-]+\.mjs|rides\/))|data\/grounds\/(?:parks|courses|coasters|ride))/, ['grounds-rides', 'grounds-rides-coasters', 'grounds-rides-data', 'grounds-rides-bake']],

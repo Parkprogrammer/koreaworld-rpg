@@ -302,7 +302,8 @@ export function groundAt(pts, town = true) {
  * site: { id, name, en, gu, enGu, lat, lon, ry, h?, footprint: [[x, z], ...] local outline that hides mapped buildings,
  *   coll: [[x0, x1, z0, z1, top], { pts: [[x, z], ...], h }], yOff = 0, notes, near = 1800, night = 1.2, treePts?, maxTris = 18000, town = true (false on hills, in parks and woods),
  *   lines = false (true when cables, spokes or a lattice make the look: such a model keeps every part from afar),
- *   preserveRelief = false (skip the streamer's broad tower correction), treeCircles?: [[localX, localZ, radius], ...] }
+ *   preserveRelief = false (skip the streamer's broad tower correction), treeCircles?: [[localX, localZ, radius], ...],
+ *   groundsByOutline = false (keep street furniture outside the fitted outline) }
  */
 // A hand modelled frontage can have its own two-tier bake. Feed it through
 // the same siting, road, licence and file size checks as the other places.
@@ -371,6 +372,7 @@ export async function finishSite(b, site, detail) {
     i18n: { [name]: en, [gu]: enGu },
   };
   if (site.preserveRelief) entry.hero.preserveRelief = true;
+  if (site.groundsByOutline) entry.hero.groundsByOutline = true;
   fs.writeFileSync(path.join(BESPOKE_DIR, id + '.json'), JSON.stringify(entry, null, 1) + '\n');
   const O = { id, kind: 'landmark', name: `${en} (${name})`, files: [glb], license: 'CC-BY-SA-4.0', attribution: 'KO-OP (yj-yu/koreaworld-rpg)', author: 'yj-yu', ownWork: true, noBrands: true, aiAssisted: true, origin: [r2(lon), r2(lat)], notes };
   fs.writeFileSync(path.join(ROOT, 'contributions/assets', id + '.json'), JSON.stringify(O, null, 2) + '\n');
