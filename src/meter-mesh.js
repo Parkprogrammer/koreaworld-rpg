@@ -43,6 +43,9 @@ export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=1
   let n=0,p=base.pos.length,patches=0;
   const row=(size+1)*3, C=base.col;
   const used = compact === 'packed' ? new Uint16Array(2601) : null;
+  // Keep the start of each complete survey square for the near and far
+  // index ranges. Both draw the packed vertices produced here.
+  const meter = used && size === 100 ? [] : null;
   for(let j=0;j<size;j++) for(let i=0;i<size;i++){
     const h=fine.get(Math.floor((ox+i*10)/50)*2048+Math.floor((oz+j*10)/50));
     if(!h){
@@ -88,11 +91,14 @@ export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=1
     }
     seams.lineUp(pos, h, start, used);
     if (used) for (let k=first;k<n;k++) idx[k]=start+used[idx[k]-start];
+    meter?.push({ first, end:n, base:start, count:p/3-start, h });
   }
   if (patches!==fine.size || n+seams.indices!==idx.length || p!==length) throw Error("Misaligned terrain patch");
   seams.write(pos, norm, col, idx, p, n);
   if(base.bs) base.bs[3]+=15;
-  return {...base,pos,norm,col,idx};
+  const mesh = {...base,pos,norm,col,idx};
+  if (meter) mesh.meter = meter;
+  return mesh;
 }
 
 // Low mobile detail only. Distances on this grid are metres, heights
@@ -209,9 +215,10 @@ function layout(h,cells) {
   return vertices;
 }
 
-function patchIndices(idx,n,start,cells) {
-  function tri(a,b,c) { idx[n++] = a; idx[n++] = b; idx[n++] = c; }
-  function half(a,b,c,left,right,centre=false) {
+// Near and distant patches must take the same diagonals where a ridge
+// or a paint boundary needs all the retained samples.
+export function patchHalf(tri) {
+  return function half(a,b,c,left,right,centre=false) {
     const m=(a+b)/2, q=(a+c)/2, h=(b+c)/2;
     if (!centre) {
       if (left) tri(m,b,c);
@@ -224,7 +231,12 @@ function patchIndices(idx,n,start,cells) {
       if (right) tri(a,h,q);
       tri(left?m:a,b,h); tri(right?q:a,h,c);
     }
-  }
+  };
+}
+
+function patchIndices(idx,n,start,cells) {
+  function tri(a,b,c) { idx[n++] = a; idx[n++] = b; idx[n++] = c; }
+  const half=patchHalf(tri);
   for (let z=0;z<25;z++) for (let x=0;x<25;x++) {
     const k=z*25+x, a=start+z*102+x*2, t=cells[k];
     if (t===SKIP) continue;
