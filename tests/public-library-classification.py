@@ -83,5 +83,32 @@ class LibraryClassification(unittest.TestCase):
             classify(snapshot.replace(b"15013109", b"99999999"), [record])
 
 
+class PohangRecords(unittest.TestCase):
+    def setUp(self):
+        helper = runpy.run_path(str(SCRIPTS / "review-pohang-library.py"))
+        self.review = helper["review"]
+        self.rows = [
+            {"도서관명": name, "시군구명": "포항시", "제공기관명": "경상북도 포항시",
+             "소재지도로명주소": "경상북도 포항시 " + area + " 예시로", "도서관유형": "공공도서관",
+             "데이터기준일자": "2026-03-05", "위도": lat, "경도": lon,
+             "열람좌석수": seats, "자료수(도서)": books}
+            for name, (area, lat, lon, seats, books) in helper["EXPECTED"].items()
+        ]
+        self.columns = {k: k for k in self.rows[0]}
+
+    def test_check_requires_both_records_exactly_once(self):
+        self.review(reversed(self.rows), self.columns)
+        for records in (self.rows[1:], self.rows + self.rows[:1]):
+            with self.assertRaises(ValueError):
+                self.review(records, self.columns)
+
+    def test_recheck_when_address_pin_edition_or_counts_change(self):
+        for key, replacement in (("소재지도로명주소", "경상북도 포항시 북구 다른면 예시로"),
+                                 ("경도", 129.355121), ("데이터기준일자", "2026-11-11"),
+                                 ("자료수(도서)", 27492), ("열람좌석수", 43)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.review([{**self.rows[0], key: replacement}, self.rows[1]], self.columns)
+
+
 if __name__ == "__main__":
     unittest.main()

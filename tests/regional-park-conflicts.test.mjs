@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadAreas } from '../scripts/regional-services/areas.mjs';
 import { xz } from '../scripts/lib/korea-cells.mjs';
-import { edgeDistance, parkConflicts, rejectedParks } from '../scripts/regional-services/park-conflicts.mjs';
+import { edgeDistance } from '../scripts/regional-services/area-distance.mjs';
+import { parkConflicts, rejectedParks } from '../scripts/regional-services/park-conflicts.mjs';
 import { sortedLeaves, spatialLeaves } from '../scripts/regional-services/partition.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL('../' + path, import.meta.url)));
