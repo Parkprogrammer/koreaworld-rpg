@@ -531,6 +531,14 @@ Search for Chongjin Theatre to start on the forecourt near the shore. Walk betwe
 
 The [mapped outline](https://www.openstreetmap.org/way/1150527799), [front elevation](https://m.news.nate.com/view/20211002n02393) and [overhead view](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html) guide the shape and roof placement. The tile loses one ordinary building and twenty estimated infills across the forecourt. The 24.92 m height, step dimensions, second drum, stage doors and planting layout are estimates. Door hardware, glazing bars, cladding joints and rails load on approach.
 
+### 의주군 어적도 살림집 / Eojeok Island Apartments, Uiju
+
+**의주군 어적도 살림집**을 찾으면 붉은 지붕 사이로 난 골목에 도착한다. 가장 높은 집 왼쪽 계단 옆에서 날이 맑으면 낮에 자전거에 바람을 넣는 주민을 볼 수 있다. 기둥 사이를 지나 반대쪽 계단으로 나가거나, 건물 앞 큰길을 따라 서쪽 두 동을 찾아갈 수 있다. 위치는 추정했다.
+
+Search for **Eojeok Island Apartments, Uiju**. Look for the bicycle beside the left steps of the tallest block. In dry daylight a resident works a hand pump there. Walk through the open bays to the steps on the other side or follow the main street west to two more blocks. The location is approximate.
+
+[사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#eojeok)
+
 ### 김책역 북쪽 빨래터와 김책시장 북쪽 기와골목 / Two walks in Kimchaek
 
 **김책역 북쪽 빨래터**에서 물길을 따라 다리 쪽으로 걸어가 보자. 빨랫돌에 앉은 두 사람은 서로 다른 박자로 빨래를 문지른다. 조금 더 가면 두 사람이 천의 양쪽 끝을 잡고 있다. 겨울에는 물가에 얇게 얼음이 언다.

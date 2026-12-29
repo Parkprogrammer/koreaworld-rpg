@@ -33,6 +33,8 @@ import { createScenery as rice } from '../public/app-ext/north-migok.js';
 import { createScenery as apples } from '../public/app-ext/north-kosan.js';
 import { createScenery as picking } from '../public/app-ext/north-apple-picker.js';
 import { createScenery as beds, plots } from '../public/app-ext/north-kitchen-gardens.js';
+import { eojeok } from '../public/app-ext/north-world.js';
+import { createScenery as riverFlats } from '../public/app-ext/north-eojeok.js';
 import { sindo } from '../public/app-ext/north-world.js';
 import { createScenery as marsh } from '../public/app-ext/north-sindo.js';
 import { createScenery as yard } from '../public/app-ext/north-yard.js';
@@ -181,6 +183,7 @@ try{
   }
   points.push([sinhung.x,sinhung.z],[sinhung.x+60,sinhung.z+55]);
   points.push([jangsusan.x,jangsusan.z]);
+  points.push([eojeok.x,eojeok.z],[eojeok.x-142,eojeok.z+157]);
   points.push([sindo.x,sindo.z],[sindo.x-28,sindo.z-71]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
@@ -3355,6 +3358,116 @@ try{
     late.dispose();finish(null);await late.ready;
     assert.equal(scene.children.length,0);
     console.log('[PASS] Chimchon irrigation',tris,'triangles',bytes,'bytes,',dry,'of',field,'crop corners on farmland');
+  }
+  // Eojeok. Test the raised floors, open bays, autumn colour
+  // and pump at the short end of the tallest building.
+  {
+    const {x,z,y,angle}=eojeok,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const n=world.north,place=n.places.find(p=>p.name==='의주군 어적도 살림집 (위치 추정)');
+    assert.equal(place?.en,'Eojeok Island Apartments, Uiju (approximate location)');
+    const [px,pz,heading]=n.view(place.name,place.x,place.z);
+    const [a,b]=at(-.357,37.42);
+    assert.ok(Math.hypot(a-px,b-pz)<.01);
+    assert.ok(Math.cos(Math.atan2(place.x-px,pz-place.z)+heading)>.999);
+    const previous=globalThis.__game,weather={mode:'clear'},saved=context.fillText;
+    const media=globalThis.matchMedia,pref={matches:false},near={x:px,z:pz};
+    let h=11;
+    try{
+      const numbers=new Set();
+      context.fillText=t=>numbers.add(t);
+      globalThis.__game={clockH:()=>h,weather};
+      globalThis.matchMedia=()=>pref;
+      const flats=riverFlats({T,scene,collider,sites:[eojeok]});
+      await flats.ready;
+      const field=scene.getObjectByName('KP Eojeok apartments');
+      const rider=scene.getObjectByName('KP Eojeok bicycle pump');
+      const floor=flats.surface.floor,fixed=collider.extra.length;
+      assert.ok(field&&rider&&!rider.visible&&fixed>base);
+      assert.deepEqual([...numbers],['1','2','3','4','5','6']);
+      const main=measure(field,true,false,true),actor=measure(rider,false);
+      const {geometry:g,material:m}=field;
+      let lights=0;
+      m.emissiveMap.addEventListener('dispose',()=>lights++);
+      const tris=main.tris+actor.tris,bytes=main.bytes+actor.bytes+m.emissiveMap.image.data.byteLength;
+      assert.ok(tris<=35000&&bytes<=2000000);
+      const step=(ms,k='summer',p=near,hour)=>flats.watch(()=>({k}),hour,p,ms);
+      const hit=(u,v)=>{
+        const [x,z]=at(u,v);
+        return !!collider.push({x,z},.399,y+.699);
+      };
+      const walk=(a,b,c,d)=>{
+        const steps=Math.ceil(Math.hypot(a-c,b-d)/.131);
+        let last;
+        for(let i=0;i<=steps;i++){
+          const [x,z]=at(a+(c-a)*i/steps,b+(d-b)*i/steps);
+          const h=Math.max(surfaceAt(x,z),floor(x,z)??-Infinity);
+          assert.ok(!collider.push({x,z},.399,h+.59));
+          if(i)assert.ok(Math.abs(h-last)<.172);
+          assert.notEqual(coverAt(x,z),3);
+          last=h;
+        }
+      };
+      step(0,'summer',rider.position);
+      assert.ok(!rider.visible&&!hit(10.44,-8.892));
+      step(250);
+      assert.ok(rider.visible&&hit(10.44,-8.892));
+      assert.ok(hit(25.22-2.918,-18.26)&&hit(25.22+18.79*.486,-18.26));
+      assert.equal(floor(...at(114,13)),undefined);
+      for(const span of [[0,52,0,-35],[44,32,-207,32],[1,0,-49,0],
+        [-1,-2.6,48,-2.6],[25.22,-3,25.22,-31],[25.28,-1,25.28,28],
+        [-174.14,39,-174.14,69]])walk(...span);
+      for(const side of [-1,1])for(const dir of [-1,1]){
+        const u=25.22+dir*18.79*.486;
+        walk(u,-18.26+side*12.54,u,-18.26+side*9.28);
+        assert.ok(Math.abs(floor(...at(u,-18.26+side*9.28))-y-.931)<.002);
+      }
+      const bone=id=>rider.skeleton.bones.find(b=>b.name===id);
+      const bar=bone('bar'),p=new T.Vector3();
+      for(let ms=420;ms<6480;ms+=120){
+        step(ms);
+        for(const s of [-1,1]){
+          const a=bone('shoulder'+s),b=bone('elbow'+s),hand=bone('grip'+s);
+          assert.ok(Math.abs(a.position.distanceTo(b.position)-.315)<.0001);
+          assert.ok(Math.abs(b.position.distanceTo(hand.position)-.306)<.0001);
+          assert.ok(hand.position.distanceTo(p.set(s*.108,0,0).add(bar.position))<.0001);
+        }
+        assert.ok(bar.position.y-.492>.03&&bar.position.y-.492<.59);
+      }
+      pref.matches=true;step(6780);
+      const still=bar.position.clone();
+      step(7150);
+      assert.ok(still.equals(bar.position));
+      pref.matches=false;
+      step(7790);
+      assert.ok(!still.equals(bar.position));
+      weather.mode='rain';step(8160);
+      assert.ok(!rider.visible&&!hit(10.44,-8.892)&&collider.extra.length===fixed);
+      const summer=g.attributes.color.array.slice();
+      step(8370,'autumn',near,22);
+      assert.ok(m.emissiveIntensity>0&&!rider.visible);
+      assert.notDeepEqual(g.attributes.color.array,summer);
+      weather.mode='clear';h=21;step(8580,'bare',near,10);
+      const winter=g.drawRange.count;
+      assert.ok(!rider.visible&&winter<g.index.count&&m.emissiveIntensity===0);
+      h=11;step(8790,'bare',{x:x+359,z});
+      assert.ok(!rider.visible&&g.drawRange.count<winter);
+      step(9000);
+      assert.ok(rider.visible&&g.drawRange.count===g.index.count);
+      assert.deepEqual(g.attributes.color.array,summer);
+      flats.dispose();flats.dispose();
+      assert.equal(floor(px,pz),undefined);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+      assert.equal(main.getReleased(),3);
+      assert.equal(actor.getReleased(),2);
+      assert.equal(lights,1);
+      console.log('[PASS] Eojeok, steps, pump, seasons and cleanup',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(saved===undefined)delete context.fillText;else context.fillText=saved;
+      if(previous===undefined)delete globalThis.__game;else globalThis.__game=previous;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
   }
   // Follow the two banks and cross the bridge. The cart, tractor,
   // regulator and harvested sheaves keep their own footprints.

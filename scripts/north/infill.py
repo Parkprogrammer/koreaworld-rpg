@@ -549,6 +549,24 @@ def check(got, jobs, scale, test=.2):
     return result
 
 
+def clear_eojeok(extra):
+    """The four blocks on both sides of the lane at Eojeok.
+
+    Leave mapped houses in place. See docs/NORTH_PHOTOS.md#eojeok.
+    """
+    lots = geom.Polygon([(-216146.16, -294520.80),
+                         (-216072.09, -294578.67),
+                         (-216036.38, -294532.97),
+                         (-216110.45, -294475.09)])
+    for (tx, tz), item in extra:
+        if tx == -433 and tz in (-589, -590) and item[3] == 1 and item[0] & 15 == 4:
+            corners = np.frombuffer(item, '<u2', 8, 4).reshape(4, 2)
+            points = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            if lots.intersects(geom.Polygon(points)):
+                continue
+        yield (tx, tz), item
+
+
 def clear_tanchon_platform(extra):
     """Keep the apron of Tanchon Chongnyon clear of estimated houses.
 
@@ -587,6 +605,8 @@ def merge(tile, extra):
     """Mapped records byte for byte, followed by the current estimates."""
     if tile == (10, -21):
         extra = clear_tanchon_platform(extra)
+    if tile == (-14, -19):
+        extra = clear_eojeok(extra)
     raw = mapped.get(tile)
     slot = defaultdict(list)
     if raw:
