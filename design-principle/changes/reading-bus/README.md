@@ -1,12 +1,16 @@
 ## 화면 비교 / Visual comparison
 
-Before `72a43176d0557e5943a54d7964b9e21f0290b03f`
+Before `3947a9480d56cf69789a9706d71f7b26e6e6f788`
 
-After `8142d3123f836c834fa0d189713519a10a738878`
+After `98610999c50594e4a39c03712fd1e7829afdcdca`
 
 순천시 그림책도서관을 찾은 뒤 연계 버스 필터를 켭니다. 해당 도서관으로 이어지는 환승 지점과 노선, 승차 위치를 확인합니다.
 
 Ran `npm run ui:visual` in Chrome desktop 1280x720 and touch 320x640. The reading room catalog is the baseline for the new optional directory in both languages.
+
+연계 버스가 있는 도서관만 표시하도록 전환하고 지도 버튼 옆의 버스 버튼을 누르면 노선별 승차 위치와 반대 방향을 확인할 수 있습니다. 320px 화면에서 목록을 스크롤해도 닫기 버튼이 가려지지 않도록 확인했습니다.
+
+Use the linked bus filter to narrow the library list. Choose the bus button next to the map action to compare boarding stops and the return direction. The sticky title and Close button stay above disabled pagination controls on a 320px screen.
 
 ### 목록 / Entry
 
