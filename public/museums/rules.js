@@ -2,9 +2,9 @@
 import { yearHolidays } from '../lib/kr-holidays.js';
 import { dateOf } from '../visit/east/when.js';
 
-const holiday = day => yearHolidays(day.y).get(`${day.y}-${day.md.slice(0, 2)}-${day.md.slice(2)}`) || null;
-const red = day => day.dow === 0 || day.dow === 6 || !!holiday(day);
-const feast = day => { const h = holiday(day); return !!h && /설날|추석/.test(h.name) && !/연휴|대체/.test(h.name); };
+export const holiday = day => yearHolidays(day.y).get(`${day.y}-${day.md.slice(0, 2)}-${day.md.slice(2)}`) || null;
+export const red = day => day.dow === 0 || day.dow === 6 || !!holiday(day);
+export const feast = day => { const h = holiday(day); return !!h && /설날|추석/.test(h.name) && !/연휴|대체/.test(h.name); };
 
 /** rest: { week: weekday, moves: a holiday on it moves the rest to the next working day } or { nth: { months, n, week } } */
 export function restsOn({ rest }, day) {
