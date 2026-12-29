@@ -28,7 +28,7 @@ import { groundEv, restEv, restFront } from '../lib/ev-charge.js';
 import { selfStation } from '../lib/fuel-self.js';
 import { AIR_COST, services } from './air-service.js';
 import { createShopDoor } from './shop-door.js';
-import { createDoorway, doorOf, shadersReady, warmView, ZOOM } from './doorway.js';
+import { createDoorway, doorOf, orderShaders, roomStage, shadersReady, warmView, ZOOM } from './doorway.js';
 import { createStreetView, lightAt, openGlass } from './street-view.js';
 import { createStreetLive, SILL } from './street-live.js';
 import { createLoose } from './loose.js';
@@ -1567,7 +1567,10 @@ export async function createCityInteract(g) {
   // What the room of shop c is made from. real: its people come from the street's people (shop-people.js).
   const lowRooms = () => /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
   const roomWish = (c, real) => { const kind = J.rooms[c.sk]; return { shop: c, kind, menu: J.menu[kind] || J.menu[c.sk], hour: hourNow(), low: lowRooms(), real, board: kind === 'rest' ? menuAt(c).items : undefined }; };
-  const roomsOf = mod => rooms?.mod === mod ? rooms : rooms = Object.assign(mod.createRoomsAhead({ make: w => mod.buildInterior(g.THREE, w.kind, w.shop.name, w.menu, w.shop.sk, { ...w, weather: g.weather?.(), later: true }) }), { mod });
+  const roomsOf = mod => rooms?.mod === mod ? rooms : rooms = Object.assign(mod.createRoomsAhead({
+    make: w => mod.buildInterior(g.THREE, w.kind, w.shop.name, w.menu, w.shop.sk, { ...w, weather: g.weather?.(), later: true }),
+    order: room => orderShaders(window.__game?.renderer, room.stage = roomStage(g.THREE, room, mod.LAYER), g.camera, mod.LAYER, [g.getPerson()]),
+  }), { mod });
   // Fetch what every room needs as soon as a shop door is close. The room of the shop the player stands at is then made ahead,
   // so that the door opens without a wait. A failed fetch is tried again at the door.
   let warmed = 0, rooms = null; const warmKinds = new Set(), readyKinds = new Set();
@@ -1639,10 +1642,8 @@ export async function createCityInteract(g) {
     // The room stands inside the building, clear of the pavement, so that nobody outside walks round an unseen customer.
     const ox = at.x - at.nx * 7.4, oz = at.z - at.nz * 7.4;
     let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
-    // 실내는 따로 만든 장면에 자기 조명으로 그린다. 바깥 장면의 해, 밤 조명, 환경맵에 기대면 폰(iOS)에서 바닥과 천장이 까맣게 나온 적이 있다
-    const rs = new THREE.Scene(), hemi = new THREE.HemisphereLight('#fffaf2', '#cfc6ba', 1.25 * (room.light || 1)), sun = new THREE.DirectionalLight('#ffffff', 1.1 * (room.light || 1));
-    sun.position.set(2, 6, 4); hemi.layers.set(mod.LAYER); sun.layers.set(mod.LAYER); rs.add(hemi, sun);
-    room.group.position.set(ox, y, oz); rs.add(room.group); room.group.updateMatrixWorld(true);
+    const { scene: rs, sun } = room.stage || roomStage(THREE, room, mod.LAYER);
+    room.group.position.set(ox, y, oz); room.group.updateMatrixWorld(true);
     sun.position.add(room.group.position); sun.target.position.copy(room.group.position); rs.add(sun.target);
     const cam = g.camera, GR = window.__game?.renderer;
     let people = null, closed = false;
@@ -1665,7 +1666,8 @@ export async function createCityInteract(g) {
       const pp = g.getPerson(), par = pp?.parent, seen = pp?.visible; let ms = [];
       try { if (pp) { pp.traverse(o => o.layers.enable(mod.LAYER)); rs.add(pp); } ms = [...(GR.compile(rs, eye) || [])]; }
       finally { if (pp && par) { par.add(pp); pp.visible = seen; } }
-      await shadersReady(GR, ms, 1500);
+      // A first visitor may wait for some seconds here, behind the waiting screen. Drawn earlier, the picture and the whole page would stop instead.
+      await shadersReady(GR, ms, 60000, gone);
     } catch (e) { console.warn('[shop] warm up', e); }
     mine.ready = true;
     await walked;

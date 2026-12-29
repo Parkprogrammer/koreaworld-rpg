@@ -21,11 +21,20 @@ const door = (a, b) => a === b || !!a && !!b && a.sk === b.sk && a.name === b.na
 const same = (a, b) => door(a.shop, b.shop) && a.kind === b.kind && a.low === b.low && a.real === b.real && a.menu === b.menu &&
   JSON.stringify(a.board) === JSON.stringify(b.board) && Math.abs(a.hour - b.hour) <= HOURS;
 
-// make(wish, later): the room, its slow part left to room.steps. The street has at most one room in hand.
-export function createRoomsAhead({ make, frame = nextFrame }) {
+// make(wish): the room, its slow part left to room.steps. order(room): steps that order its shaders, once it is made.
+// The street has at most one room in hand.
+export function createRoomsAhead({ make, order, frame = nextFrame }) {
   let held = null, at = null, since = 0, away = 0, x = 0, z = 0;
   const drop = () => { const room = held?.room; held = null; at = null; since = away = 0; room?.dispose(); };
   const work = ms => { if (held.done) return; try { held.done = !held.room.steps || advance(held.room.steps, ms); } catch (e) { drop(); throw e; } };
+  const dress = h => { if (!h.dressed) { h.dressed = true; h.room.dress?.(); } };
+  // One shader a frame, after the last piece of the room
+  const ahead = () => {
+    if (!held.done) return work(SLICE);
+    if (!order || held.ordered) return;
+    dress(held); held.orders ||= order(held.room);
+    if (held.orders.next().done) held.ordered = true;
+  };
   return {
     // Every frame in the street. shop: the one in front of the player or null, pos: the player,
     // wish(shop): what its room would be made from, null while that is unknown
@@ -33,7 +42,7 @@ export function createRoomsAhead({ make, frame = nextFrame }) {
       if (held && !door(held.wish.shop, shop)) { if ((away += dt) > FORGET) drop(); } else away = 0;
       if (!door(at, shop) || Math.hypot(pos.x - x, pos.z - z) > SPOT) { at = shop; since = 0; x = pos.x; z = pos.z; }
       if (!shop) return;
-      if (door(held?.wish.shop, shop)) { work(SLICE); return; }
+      if (door(held?.wish.shop, shop)) { ahead(); return; }
       if ((since += dt) < LINGER) return;
       since = 0; const w = wish(shop); if (!w) return;
       drop();
@@ -51,7 +60,7 @@ export function createRoomsAhead({ make, frame = nextFrame }) {
       if (held !== mine) return null;
       held = null; at = null; since = away = 0;
       if (gone()) { mine.room.dispose(); return null; }
-      mine.room.dress?.();
+      dress(mine);
       return mine.room;
     },
     drop,

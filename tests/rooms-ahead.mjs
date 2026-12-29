@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { buildInterior } from '../public/interact/interiors.js';
 import { advance } from '../public/interact/room-kit.js';
+import { orderShaders, roomStage, shadersReady } from '../public/interact/doorway.js';
 import { createRoomsAhead, FORGET, HURRY, LINGER, SLICE, SPOT } from '../public/interact/rooms-ahead.js';
 
 // Every canvas writes down what is painted on it, so that two pictures can be compared
@@ -98,5 +99,23 @@ stand(2, A); last = made.at(-1); stand(LINGER + .2, B); assert.equal(last.gone, 
 // A room that cannot be made: the street goes on, the door tells
 { R = createRoomsAhead({ make: w => { const room = fake(w); room.steps = (function* () { yield; throw Error('broken'); })(); return room; }, frame: async () => {} });
   assert.throws(() => stand(2, A), /broken/); assert.equal(made.at(-1).gone, 1); assert.equal(R.held, null); await assert.rejects(R.take(wish(A)), /broken/); assert.equal(made.at(-1).gone, 1); }
+
+// ---- shaders: ordered in the street, one a frame, and waited for at the door
+{ const steps = []; R = createRoomsAhead({ make: fake, frame: async () => {}, order: function* (room) { assert.equal(room.dressed, 1, 'the pictures decide about the shader'); for (let i = 0; i < 3; i++) { steps.push(room); yield; } } });
+  const only = shop => R.step(.1, { ...shop }, pos, wish); stand(LINGER + .1, A); const mine = made.at(-1); while (!R.held.done) only(A); assert.equal(steps.length, 0, 'the room first');
+  only(A); assert.equal(steps.length, 1); only(A); assert.equal(steps.length, 2, 'one a frame'); stand(2, A); assert.equal(steps.length, 3);
+  assert.equal(await R.take(wish(A)), mine); assert.equal(mine.dressed, 1, 'dressed once'); }
+{ const mat = new THREE.MeshBasicMaterial(), geo = new THREE.BoxGeometry(), group = new THREE.Group(), box = new THREE.Mesh(geo, mat), twin = new THREE.Mesh(geo, mat), many = new THREE.InstancedMesh(geo, mat, 2), hidden = new THREE.Mesh(geo, new THREE.MeshLambertMaterial()), me = new THREE.Mesh(geo, new THREE.MeshStandardMaterial());
+  hidden.visible = false; group.add(box, twin, many, hidden); for (const o of [box, twin, many]) o.layers.set(5);
+  const stage = roomStage(THREE, { group, light: 2 }, 5), asked = [], cam = new THREE.PerspectiveCamera(), lamps = []; stage.scene.traverse(o => { if (o.isLight) lamps.push(o); });
+  assert.equal(group.parent, stage.scene); assert.equal(lamps.length, 2); assert.ok(lamps.every(l => l.layers.mask === 1 << 5), 'lamps of the room alone'); assert.equal(stage.sun.intensity, 2.2);
+  const gl = { isWebGLRenderer: true, compile(o, eye, scene) { const got = []; o.traverse(x => got.push(x)); asked.push([got, eye.layers.mask, scene]); } }, it = orderShaders(gl, stage, cam, 5, [me, undefined]);
+  let n = 0; while (!it.next().done) assert.equal(asked.length, ++n, 'one order a step');
+  assert.deepEqual(asked.map(a => a[0]), [[box], [many], [me]], 'a plain and an instanced mesh need two programs, twins one, hidden things none'); assert.ok(asked.every(a => a[1] === 1 << 5 && a[2] === stage.scene)); assert.equal(cam.layers.mask, 1);
+  assert.ok(orderShaders({ compile() { assert.fail(); } }, stage, cam, 5).next().done, 'WebGPU builds its own way'); }
+{ let polls = 0; const prog = after => ({ n: 0, isReady() { polls++; return ++this.n > after; } }), a = prog(2), b = prog(0), c = prog(1), table = new Map([['x', { currentProgram: a, programs: new Map([[1, a], [2, c]]) }], ['y', { currentProgram: b }], ['z', {}]]), gl = { properties: { get: m => table.get(m) } };
+  await shadersReady(gl, ['x', 'y', 'z'], 9999); assert.ok(a.n === 3 && b.n === 1 && c.n === 2, 'both programs of one material, each asked no more than needed'); assert.equal(polls, 6);
+  const never = prog(1e9); table.set('n', { currentProgram: never }); let t = clock(); await shadersReady(gl, ['n'], 60); assert.ok(clock() - t < 400, 'a driver that never answers');
+  let k = 0; t = clock(); await shadersReady(gl, ['n'], 9999, () => ++k > 2); assert.ok(clock() - t < 900, 'called off'); }
 assert.ok(SLICE <= 4 && HURRY <= 10, 'a frame of 60 pictures a second is 16.7 ms');
 console.log(`rooms-ahead ok: ${rooms} rooms are the same in up to ${most} pieces`);
