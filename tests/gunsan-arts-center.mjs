@@ -42,6 +42,17 @@ assert.ok(inside(-23987+3,178153,boundary),'parking stripe across the shrub bed'
 assert.ok(inside(-23989,178151-3,boundary),'stray line west of the shrubs');
 assert.ok(inside(-23975+3,178177,boundary),'stray line below the small hall');
 assert.ok(!inside(-23983+3,178159,boundary),'keep the adjacent parking row');
+
+// At the two returns and the angled rear wall, a divider can clear
+// the building even when neither adjacent parking space fits. Check
+// its end cell and the surviving row just beyond each bend.
+function clipped(x,z){
+  return [[0,0],[3,0],[-3,0],[0,3],[0,-3]].some(([a,b])=>inside(x+a,z+b,boundary));
+}
+for(const [x,z]of [[-23957,178065],[-23985,178071],[-23977,178075],[-23881,178075],[-23871,178117]])
+  assert.ok(clipped(x,z),'lone divider at '+x+','+z);
+for(const [x,z]of [[-23955,178061],[-23983,178073],[-23975,178071],[-23873,178105],[-23873,178121]])
+  assert.ok(!clipped(x,z),'parking row at '+x+','+z);
 for(const p of garden){
   if(Math.hypot(p.x+23928,p.z-178106)<104)
     assert.notEqual(reserved(p.x,p.z),'landmark','plot on a modelled surface at '+p.k);
