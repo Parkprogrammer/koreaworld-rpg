@@ -67,6 +67,10 @@ for (const [category,file] of themes) {
   assert.equal(plan.js.includes('market-itinerary.js'),category==='delivery');
   assert.ok(data[file].gzip<=8500);
   assert.ok(extra.gzip<=18000);
+  if (category==='delivery') {
+    assert.ok(extra.js.includes('market-calendar.js'));
+    assert.ok(!resume.js.includes('market-calendar.js'));
+  }
   assert.ok(resume.gzip<=22000);
   assert.ok(plan.gzip<=9000);
   for (const chunk of plan.js) {
