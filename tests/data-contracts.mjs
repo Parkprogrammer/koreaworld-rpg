@@ -533,6 +533,7 @@ for (const id of ['index', ...json('road-signs/index.json').tiles]) buildConsume
 buildConsumers['skywatch/sites.json'] = ['public/skywatch/site.js']; // tests/skywatch-hours.mjs
 for (const path of files('public/data/museums', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/museums/index.js']; // tests/museums.mjs
 for (const f of ['index', 'towers', ...json('building-names/index.json').tiles.map(id => 't_' + id)]) buildConsumers[`building-names/${f}.json`] = ['public/props-ext/building-names/' + (f === 'towers' ? 'towers.js' : 'numbers.js')]; // tests/building-names-bake.mjs
+for (const path of files('public/data/raceways', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/raceways/read.js']; // tests/raceways-data.mjs
 buildConsumers['grounds/grounds.json'] = ['public/grounds/site.js']; // tests/grounds-data.mjs
 for (const id of ['index', ...json('junction-names/index.json').tiles]) buildConsumers[`junction-names/${id}.json`] = ['public/traffic-ext/junction-names/index.js']; // tests/junction-names-bake.mjs
 // public/waterworks/site.js reads data/waterworks/<file>.json for a row of <file> in its list (tests/waterworks-data.mjs checks the figures)
