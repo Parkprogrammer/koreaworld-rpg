@@ -504,7 +504,7 @@ tiledRoof({r:7.184,g:3.467,ridge:8.153,eave:5.516,start:26.432,tip:34.473,lip:36
 // its own round columns and a pair of transverse timber ties.
 // The middle posts divide the two routes to the doors. The other
 // four line up with the first full structural bay on either side.
-const postRows=[30.685,34.343];
+const postRows=[30.685,34.343],porchLights=[];
 {
   for(const [i,z] of postRows.entries()){
     for(const u of [-bay,0,bay]){
@@ -523,6 +523,7 @@ const postRows=[30.685,34.343];
     box(-5.079,5.079,4.878,5.148,z-.164,z+.164,clay);
     box(-5.188,5.188,5.14,5.236,z-.214,z+.223,wood);
     for(const u of [-2.049,2.049]){
+      porchLights.push([u,z-.291]);
       box(u-.368,u+.369,4.793,4.964,z-.456,z-.12,dark);
       lit(horizontal(u-.311,u+.311,z-.418,z-.164,4.784).reverse(),'warm');
     }
@@ -536,6 +537,7 @@ const postRows=[30.685,34.343];
   box(-4.903,4.907,5.249,5.542,26.591,34.843,dark);
   for(const v of [28.724,32.583]){
     for(const u of [-2.087,2.087]){
+      porchLights.push([u,v]);
       quad(horizontal(u-1.562,u+1.561,v-1.567,v+1.569,5.236).reverse(),clay);
       lit(horizontal(u-.318,u+.317,v-.318,v+.319,5.215).reverse(),'warm');
     }
@@ -554,8 +556,26 @@ const postRows=[30.685,34.343];
 const left=-18.351,right=18.196,endLeft=-23.711,endRight=23.593;
 const upstage=-14.871,level=2.614,landing=42.788,foot=46.433;
 const low=.037,lip=-.233,finish=54.384,stair=8.516;
+const stepLamps=Array.from({length:4},(_,i)=>landing+.687+i*1.251);
+// The roof is open along three sides. The timber shades the inner
+// paving during the day. At night each fitting lights the bay below it.
 {
-  grade(left,right,level,landing,entry,pave);
+  const start=26.495;
+  plane(rect(left,right,level,landing),entry);
+  quad(horizontal(left,right,level,start,entry),pave);
+  quad(horizontal(left,-stair,start,landing,entry),pave);
+  quad(horizontal(stair,right,start,landing,entry),pave);
+  for(let j=0;j<132;j++)for(let i=0;i<96;i++){
+    const u=stair*(i/95*2-1),v=start+(landing-start)*j/131;
+    const shade=min(1,max(0,(5.96-abs(u))/2.1))*min(1,max(0,(36.817-v)/3.33));
+    const tone=1-.225*shade;
+    let light=0;
+    for(const [x,z] of porchLights)
+      light+=1/(1+((u-x)**2+(v-z)**2)*.346)**2;
+    const glow=light*min(1,(stair-abs(u))/2,(landing-v)/3.7);
+    setPixel(408+i,159+j,[200*tone,194*tone,183*tone],[70*glow,51*glow,30*glow]);
+  }
+  paint(horizontal(-stair,stair,start,landing,entry),408,503,159,290);
   grade(left,right,upstage,level,[lip,lip,entry,entry],stone);
   for(const [a,d] of [[endLeft,left],[right,endRight]]){
     const [A,D]=a<0?[lip,entry]:[entry,lip];
@@ -571,9 +591,21 @@ const low=.037,lip=-.233,finish=54.384,stair=8.516;
   for(let i=0;i<7;i++){
     const v=landing+i*run,w=v+run,h=entry-rise*(i+.5);
     const t=i===6?low:h-rise;
-    quad(horizontal(-stair,stair,v,w,h),i%2?stone:pave);
+    // Unfold each tread and riser across seven rows of the atlas.
+    // The recessed lamps on the two sides leave the centre in shadow.
+    const row=346+i*7;
+    for(let k=0;k<7;k++)for(let j=0;j<248;j++){
+      const u=abs(stair*(j/247*2-1)),z=v+min(1,k/4)*run;
+      let glow=0;
+      for(const lamp of stepLamps)
+        glow+=1/(1+((stair-u)/1.396)**2+((z-lamp)/.898)**2)**2;
+      const l=glow*(k<5?144:86);
+      const rgb=k>=5?[152,146,142]:i%2?[184,179,168]:[200,194,183];
+      setPixel(238+j,row+k,rgb,[l,l*.736,l*.449]);
+    }
+    paint(horizontal(-stair,stair,v,w,h),238,485,row,row+4);
     quad(horizontal(-stair+.03,stair-.03,w-.079,w-.021,h+.014),bone);
-    quad(vertical(-stair,stair,t,h,w),ash);
+    paint(vertical(-stair,stair,t,h,w),238,485,row+5,row+6);
     for(const s of [-1,1])quad(end(s,v,w,-.191,h,stair),stone);
     if(i===0)quad(vertical(-stair,stair,h,entry,v),ash);
     for(let j=-6;j<=6;j++){
@@ -637,8 +669,7 @@ for(const s of [-1,1]){
     viewWalls.push([u-1.196,u+1.194,v-1.176,v+1.179,top-.404,top+1.731]);
   }
   // Recessed step lamps on the inward faces of both planting beds.
-  for(let i=0;i<4;i++){
-    const v=landing+.687+i*1.251;
+  for(const [i,v] of stepLamps.entries()){
     const t=i===3?.318:entry-(entry-low)*i/3+.116;
     wing(s,v-.206,v+.21,t-.103,t+.091,a-.039,a+.071,metal);
     lit(end(-s,v-.153,v+.151,t-.067,t+.048,-a+.045),'warm');

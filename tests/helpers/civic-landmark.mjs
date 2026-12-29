@@ -286,6 +286,7 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
       ray.ray.origin.set(p.x,e.y+from,p.z);
       const [hit]=ray.intersectObject(e.nearGroup,true);
       assert.ok(hit&&Math.abs(hit.point.y-e.y-y)<tolerance,'roof at '+[u,v,y].join(',')+' actual '+(hit?.point.y-e.y));
+      return hit;
     };
     // Measure the first visible surface in model coordinates. A wall
     // collider alone cannot tell whether a recessed pane has been covered.
@@ -305,8 +306,9 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
     const sight=(...args)=>firstHit(...args).object.material;
     // Sample the actual night map through the visible surface. An
     // emissive material can still point at an unlit office window.
-    function nightAt(...args){
-      const {uv,object}=firstHit(...args);
+    const nightAt=(...args)=>nightTexel(firstHit(...args));
+    const nightBelow=(...args)=>nightTexel(roof(...args));
+    function nightTexel({uv,object}){
       assert.ok(uv&&object.material.emissiveMap,'night texture on the visible pane');
       const u=Math.floor(uv.x*width),v=Math.floor(uv.y*height);
       assert.ok(u>=0&&u<width&&v>=0&&v<height,'sample inside the atlas');
@@ -335,20 +337,20 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(e.nearGroup.visible&&!e.farMesh.visible);
     assert.ok(Math.abs(e.y-dem-.24)<.01);
-    check({wall,roof,floor,sight,nightAt});
+    check({wall,roof,floor,sight,nightAt,nightBelow});
     // A fast terrain tile can be replaced while the player is on site.
     live=fallback;
     for(let i=0;i<=30;i++)manager.update(e);
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(Math.abs(e.y-live)<.01);
-    check({wall,roof,floor,sight,nightAt});
+    check({wall,roof,floor,sight,nightAt,nightBelow});
     manager.update(away);
     detached();
     await manager.ensureNear(e);
     manager.update(e);
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(e.nearGroup.visible&&!e.farMesh.visible);
-    check({wall,roof,floor,sight,nightAt});
+    check({wall,roof,floor,sight,nightAt,nightBelow});
     manager.update(away);
     detached();
   }finally{manager?.dispose();restore()}

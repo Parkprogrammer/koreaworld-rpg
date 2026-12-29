@@ -5,7 +5,7 @@ const deck=1.183,landing=42.788,foot=46.433,low=.037,lip=-.233;
 await checkCivic({
   id:'namdo-sori-hall',x:-45448,z:306392,ry:-1.581796,h:26.526,dem:2.6,
   hidden:[12],excludeYards:true,fallback:0,clearance:13.2,pathClearance:9.1,meshClearance:9.1,
-  check({wall,walk,roof,sight,nightAt}){
+  check({wall,walk,roof,sight,nightAt,nightBelow}){
     for(const s of [-1,1]){
       // The glass, the portico, then both ways down to the square.
       for(const u of [s*1.289,s*2.781]){
@@ -30,6 +30,20 @@ await checkCivic({
             const x=s*(u+rim);
             sight(x,v+2,y,x,v+depth,.012);
           }
+        }
+      }
+      if(nightBelow){
+        // Under the porch the two doorways are brighter than the
+        // margins. On the stair the lamps sit along the outer edges.
+        for(const v of [29.407,33.463]){
+          const sample=u=>nightBelow(s*u,v,deck,.01,deck+1)[0];
+          assert.ok(sample(2.061)>sample(6.88)+64,'porch lights at '+[s,v]);
+        }
+        const run=(foot-landing)/7,rise=(deck-low)/7;
+        for(let i=0;i<7;i++){
+          const v=landing+(i+.5)*run,h=deck-(i+.5)*rise;
+          const sample=u=>nightBelow(s*u,v,h,.008,h+.483)[0];
+          assert.ok(sample(7.87)>sample(2.1)+50,'step lamp at '+[s,i]);
         }
       }
       // The first tile projects beyond the timber on each verge.
