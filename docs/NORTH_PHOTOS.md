@@ -1210,6 +1210,51 @@ The approach follows the [site](https://www.openstreetmap.org/node/6813636348), 
 
 Copernicus Sentinel-2 L2A, 10 m, 2025-09-21 `S2C_51SYC_20250921_0_L2A` and 2026-09-16 `S2C_51SYC_20260916_0_L2A`.
 
+<a id="rajin-jade"></a>
+### 라진 청록색 상가 / Turquoise Shops, Rajin
+
+[2015년 10월 라진 거리 사진](https://www.flickr.com/photos/32681890%40N06/31049691422/)에서 낮은 청록색 상가의 둥근 채광창 세 개와 흰 기둥, 뒤쪽 살림집의 초록 지붕과 굴뚝을 살폈다. 자전거 바퀴와 보행자 키를 기준으로 유리문과 진열창의 비례를 맞췄다. [광장](https://www.38north.org/2014/12/rfrank121614/), [시내 큰길](https://www.north-korea-travel.com/rason.html), [라진과 선봉](https://www.north-korea-travel.com/rajin-sonbong.html)의 사진도 참고했다. 작은 현판의 글씨는 확실히 읽기 어려워 직매점으로 추정했다.
+
+[기차 여행 사진](https://rawinfocus.com/magazine/what-its-like-to-ride-the-north-korea-to-russia-train)에 나온 리발소에서 거울과 의자 네 개, 꽃 장식과 이발보의 색을 가져왔다. 같은 건물이라는 근거는 없다. 직매점 옆에 리발소를 놓은 것과 손님의 동작, 진열품과 영업시간은 게임을 위한 재구성이다.
+
+[상가](https://www.openstreetmap.org/way/1159667062)와 [살림집](https://www.openstreetmap.org/way/1159667045)의 윤곽을 유지했다. 상가의 길이와 맞은편 도로, 두 건물이 만나는 각도가 사진과 비슷한 곳이다. 사진을 찍은 지점은 확인되지 않았다. 살림집 층수와 지붕 높이도 추정했다. 위성사진은 길과 건물이 놓인 방향을 비교하는 데 썼다.
+
+The [October 2015 photograph of Rajin](https://www.flickr.com/photos/32681890%40N06/31049691422/) shows three arched fanlights and white pillars, with a green roof and chimneys behind them. Pedestrians and bicycles give a sense of scale. The other street photographs show the square and nearby avenues. The small sign is difficult to read. The direct sales shop is an interpretation.
+
+A photograph in the train journey above shows a barbershop with four seats, mirrors, flowers and a mint cape. Its location beside the shop, the customer's movements, the stock on display and the opening hours are estimates. The buildings follow OpenStreetMap ways `1159667062` and `1159667045`. The angle between them and the length of the frontage suggest a possible match. The camera location, floor count and roof heights are uncertain.
+
+Copernicus Sentinel-2 L2A, tile `52TFM`, 10 m. 2025-09-18, 2026-05-11, 2026-06-02 and 2026-09-12. These images allow a comparison of street and block orientation.
+
+<a id="hoeryong-food"></a>
+### 회령 음식점거리 / Hoeryong Food Street
+
+[2017년 7월 회령 거리](https://travelingtheunknown.com/north-hamgyong/) 사진에 보이는 푸른 기와와 회색 벽 아래 띠, 작은 격자 무늬 보도, 돌 벤치를 참고했다. 흰색을 칠한 나무 밑동과 좁은 잔디 띠, 자전거가 같이 보인다. 같은 글의 파란 표지판 사진에서 기초식품, 백살구공장, 고려약공장이라는 글자를 읽었다. 두 표지판의 위치와 화살표가 가리키는 방향은 추정이다.
+
+[2010년 개장 보도와 위성자료](https://www.nkeconwatch.com/2010/10/20/hoeryong-food-avenue-completed/), [2013년 거리 사진](https://www.nkeconwatch.com/2013/08/16/hoeryong-food-street-reopens/)과 [2013년 5월 8일 지붕과 도로 배치](https://www.nkeconwatch.com/nk-uploads/Hoeryong-food-avenue-2014-6-4.jpg)를 함께 봤다. [큰길](https://www.openstreetmap.org/way/199577919)과 [보행로](https://www.openstreetmap.org/way/410196557)가 나란한 곳이다. 두 교차로 사이에 지붕을 나눠 올렸다. 지도에 있는 [동쪽 끝 건물](https://www.openstreetmap.org/way/132158491)을 남기고 이 거리와 겹치는 추정 건물 다섯 채를 뺐다. 음식점 수, 층고와 창문, 건너편 살림집의 층수와 외장은 추정이다.
+
+개장 보도에는 국수와 랭면이 나온다. 국수집의 위치와 간판, 차림표는 게임을 위해 구성했다. [회령려관 식당 사진](https://www.flickr.com/photos/zaruka/9214500483/)에서 붉은 상보와 둥근 식탁, 의자 등받이의 형태를 가져왔다. [KBS의 랭면 자료](https://world.kbs.co.kr/service/contents_view.htm?board_seq=425973)와 [국립민속박물관의 국수틀](https://webzine.nfm.go.kr/2021/06/02/국수틀-정감-가는-부엌살림/), [한국민족문화대백과사전의 국수틀 설명](https://encykorea.aks.ac.kr/Article/E0006371)을 참고했다. 이 가게에서 사진과 같은 국수틀을 썼는지는 알 수 없다.
+
+The street photographs from July 2017 show the tiled roofline, a long tiled pavement with benches, bicycles and a strip of grass with whitewashed trees. The lettering on the three arrows comes from the same travel diary. Their exact sites and bearings are estimates. The overhead view and the two crossings on [OpenStreetMap](https://www.openstreetmap.org/way/125410084) and [the eastern cross street](https://www.openstreetmap.org/way/132158460) guided the length of the row. Five estimated buildings were removed. All mapped outlines were retained.
+
+The opening report mentions noodles. One dining room has red tablecloths like the ones in a [separate hotel in Hoeryong](https://www.flickr.com/photos/zaruka/albums/72157634299474085/). The bowl and lever press follow the food and museum references above. Storefronts, apartments, furniture, cooking method, clothing, figures and opening hours are interpretations.
+
+Copernicus Sentinel-2 L2A tile `52TEN`, 10 m, 2025-09-15, 2026-05-15, 2026-08-09 and 2026-09-10. The broad street and blocks are visible at this scale. The individual doorways and signs are too small to identify.
+
+<a id="sepho-tableland"></a>
+### 세포등판 목장 / Sepho Tableland Farm
+
+[지도](https://www.openstreetmap.org/way/956266580)에 나란히 있는 ㄷ자 건물 세 채와 맞은편 작은 건물 세 채를 골랐다. OpenStreetMap의 건물 윤곽은 956266578부터 956266583까지다. 옆으로 [도로](https://www.openstreetmap.org/way/242631647)가 지난다. 세 지붕의 방향과 집 사이의 간격은 위성사진의 밝은 띠와 비교했다. 축사의 뒤쪽 풀밭은 9월에 짙은 녹색이고 5월 초에는 흙빛이 많이 보인다. 도로 건너 어두운 두 구역의 용도는 알 수 없었다.
+
+[38 North의 세포등판 조사](https://www.38north.org/2021/01/the-sepho-tableland-changing-food-production-in-marginal-areas/) 그림 3의 축사와 관리인 집, 건초 저장고의 배치와 그림 11D의 옆이 트인 붉은 지붕을 참고했다. 이 그림과 게임 속 건물이 같은지는 확인되지 않았다. 지붕 높이와 철제 우리, 지붕 아래 먹이통과 바깥 급수통, 장작 선반, 흙길을 따라 걷는 동선은 추정했다.
+
+[2014년 화보](https://www.bannedthought.net/Korea-DPRK/PictorialKorea/2014/PK2014-08-OCR.pdf#page=12)의 12쪽과 13쪽에서 양과 작업복을, [2016년부터 2020년까지의 사진집](https://kkfonline.com/wp-content/uploads/2021/01/For-Peoples-Wellbeing-2016-2020.pdf#page=34) 64쪽과 65쪽에서 흰 말뚝과 가느다란 철선, 목초지의 색을 보았다. [2015년 사진 모음](https://kancc.org/bbs/board.php?bo_table=photo&device=pc&wr_id=414)과 [2022년 기사](https://assets.korearisk.com/uploads/sites/5/2022/11/Pyongyang-times-2022-1112.pdf#page=3)의 방목 장면도 함께 살폈다. 공식 매체가 골라 실은 장면을 참고했다. 동물의 수와 털빛, 작업 시각과 일꾼의 얼굴은 창작했다. [양의 보행 연구](https://pubmed.ncbi.nlm.nih.gov/18214162/)에서 앞발과 뒷발이 한 걸음 동안 땅에 닿아 있는 비율을 참고했다.
+
+The site has three U-shaped outlines and three smaller buildings facing them. See OpenStreetMap ways 956266578 through 956266583 and road 242631647 above. The spacing and direction of the three light patches in the satellite views are consistent with the roofs. Dark patches beyond the road are unresolved. The grass behind the buildings is dark green in September and mostly brown in early May.
+
+Figure 3 of the 38 North survey shows the arrangement of barns, houses and hay stores elsewhere on the tableland. Figure 11D shows the red roof over an open shed. The heights, metal pens, feeding troughs, water basins, wood rack and paths here are estimates. The 2014 pictorial shows work clothes and grazing sheep. The later album shows white posts and wire fences. The 2015 photo set and the 2022 newspaper show livestock on the slopes. These are selected press photographs. The worker, the size and colours of the flock and the working hours are fictional. The fore and hind stance periods follow the sheep gait study linked above.
+
+Copernicus Sentinel-2 L2A, 10 m, tile `52SCH`, 2025-09-10 and 2026-05-01. The visible colours and the red and near infrared bands support the seasonal contrast. They cannot identify the animals at this site.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
