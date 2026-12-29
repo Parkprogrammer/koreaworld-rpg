@@ -398,6 +398,18 @@ for (const [id, province] of Object.entries({
   assert.ok(data.rows.length <= 180, name);
   provincialGuides.push(name);
 }
+// Rural experience villages: one page per province, tests/village-programs.mjs compares them with the source
+const { provinces: villagePages, programs: villagePrograms } = await import('../public/journey/rural/villages/catalog.js');
+for (const [province,, url] of villagePages) {
+  const name = 'village-programs/' + new URL(url).pathname.split('/').pop();
+  assert.equal(new URL(url).href, new URL('../public/data/' + name, import.meta.url).href);
+  const data = json(name);
+  assert.ok(data.version === 1 && data.province === province && rows(data.towns, text) && data.rows.length <= 256, name);
+  assert.ok(rows(data.rows, row => Array.isArray(row) && row.length === 5 && text(row[0]) && row.slice(1).every(Number.isSafeInteger) &&
+    row[1] >= 0 && row[1] < data.towns.length && row[2] > 33e6 && row[2] < 39e6 && row[3] > 124e6 && row[3] < 132e6 &&
+    row[4] > 0 && row[4] < 2 ** villagePrograms.length), name);
+  provincialGuides.push(name);
+}
 const terminalGuides = [
   'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong',
   'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju',
