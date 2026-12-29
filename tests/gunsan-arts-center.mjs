@@ -37,6 +37,11 @@ const {heroLandmarks}=JSON.parse(readFileSync('public/data/world-static.json'));
 const site=heroLandmarks.find(s=>s.id==='gunsan-arts-center');
 const boundary=site.exclusionPoly.map(([lat,lon])=>xz(lon,lat));
 assert.ok(inside(-23987+3,178153,boundary),'parking stripe across the shrub bed');
+// The removed lawn also left two stripes with no parking space
+// beside them. The retained row between them needs its full width.
+assert.ok(inside(-23989,178151-3,boundary),'stray line west of the shrubs');
+assert.ok(inside(-23975+3,178177,boundary),'stray line below the small hall');
+assert.ok(!inside(-23983+3,178159,boundary),'keep the adjacent parking row');
 for(const p of garden){
   if(Math.hypot(p.x+23928,p.z-178106)<104)
     assert.notEqual(reserved(p.x,p.z),'landmark','plot on a modelled surface at '+p.k);
