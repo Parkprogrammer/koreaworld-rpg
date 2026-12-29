@@ -102,9 +102,7 @@ export function payload(root=publicRoot) {
   for (const [category,entry,file] of themes) {
     const base = view(category,[category+'.js'],[],home);
     const warm = home.concat(base);
-    const browsing = ['browse.js',entry];
-    if (category==='delivery') browsing.push('market-calendar.js');
-    const extra = view(category+'-more',browsing,[file],warm);
+    const extra = view(category+'-more',['browse.js',entry],[file],warm);
     const planning = ['plan-sheet.js'];
     if (category==='delivery') planning.push('market-itinerary.js');
     view(category+'-plan',planning,[],warm.concat(extra));

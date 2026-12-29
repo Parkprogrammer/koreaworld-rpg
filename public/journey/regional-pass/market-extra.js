@@ -1,3 +1,4 @@
+import { marketCalendar } from './market-calendar.js';
 import { asJourney, indexMarkets } from './market-records.js';
 import { selectRows } from './market-rank.js';
 
@@ -34,14 +35,14 @@ export function createMarketLoader(read = readCatalogue) {
     const { signal, id } = context;
     if (id != null && (typeof id !== 'string' || !id.startsWith('cargo-extra-'))) return [];
     if (context.limit === 0 && id == null) return [];
-    // A saved route needs neither the date table nor the ranking calendar.
-    // For browsing, start the calendar and the catalogue in parallel.
-    let catalogue, calendar;
+    let catalogue;
     try {
-      const rows = signal ? load(read, signal, id)
-        : pending ??= load(read).finally(() => { pending = undefined; });
-      if (id != null) catalogue = await rows;
-      else [catalogue, calendar] = await Promise.all([rows, import('./market-calendar.js')]);
+      if (signal) {
+        catalogue = await load(read, signal, id);
+      } else {
+        pending ??= load(read).finally(() => { pending = undefined; });
+        catalogue = await pending;
+      }
     } catch (error) {
       if (signal?.aborted) return [];
       throw error;
@@ -55,7 +56,7 @@ export function createMarketLoader(read = readCatalogue) {
     }
     const now = typeof context.now === 'function' ? context.now() : context.now;
     const options = { ...context, done: context.done ?? context.saved?.passStamps };
-    return selectRows(catalogue, options, calendar.marketCalendar(now)).map(asJourney);
+    return selectRows(catalogue, options, marketCalendar(now)).map(asJourney);
   };
 }
 

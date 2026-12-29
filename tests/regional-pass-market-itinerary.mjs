@@ -176,3 +176,22 @@ for (const [from, stamp, totalKm, days] of [['gosan','hongseong',200,21], ['yeon
     if (i) assert.ok(leg.pickupDate > result.legs[i-1].deliveryDate);
   }
 }
+
+// A resumed pickup has no verified timestamp. Do not render an empty time tag.
+{
+  const times = [];
+  const element = (tag,text) => {
+    assert.equal(tag,'time');
+    const result = {text};
+    times.push(result);
+    return result;
+  };
+  const detail = delivery.deliveryDetail(second,all.legs[1],false,(_,en)=>en,()=>{},element);
+  assert.deepEqual(detail.labels,['Collect','Deliver']);
+  detail.stamp({},0);
+  detail.stamp({},1);
+  assert.deepEqual(times.map(t=>t.dateTime),[all.legs[1].pickupDate,all.legs[1].deliveryDate]);
+  const resume = delivery.deliveryDetail(first,null,true,ko=>ko,()=>{},element);
+  resume.stamp({},0);
+  assert.equal(times.length,2);
+}
