@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'desktop', 'gelato', 'loaves'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,9 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'loaves') loavesWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'desktop') desktopWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'gelato') gelatoWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +404,84 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// Jeonggwan New Town centre. Window displays do not change the doorway.
+function loavesWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08;
+  if (!open || b - a < .5) return;
+  const end = b - a > 1.1 ? b - .48 : b;
+  const n = Math.min(5, Math.max(1, Math.floor((end - a) / .29)));
+  const y = sill + .12, crust = rgb('#b76529'), pale = rgb('#e6ad5b'), flour = rgb('#f3d9a6');
+  for (let j = 0; j < 2; j++) {
+    const h = y + j * .35;
+    W.box(a, end, h - .04, h, .02, .22, trim, S.wood, 'lr');
+    for (let i = 0; i < n; i++) {
+      const x = a + (i + .5) * (end - a) / n, c = (seed + i + j) % 3 ? crust : pale;
+      W.cyl(x, .12, h, h + .078, .086, .112, 8, c, S.paint, false);
+      W.cyl(x, .12, h + .078, h + .16, .112, .05, 8, c, S.paint);
+      if (near) W.box(x - .033, x + .033, h + .108, h + .124, .20, .212, flour, S.paint, 'btlr');
+    }
+  }
+  if (end === b) return;
+  W.box(end, b, y - .04, y + .19, .025, .22, trim, S.wood, 'lr');
+  for (let i = 0; i < 4; i++) {
+    const x = end + .06 + i * .12, top = y + .65 + .15 * rnd(seed, i);
+    W.cyl(x, .125, y + .19, top, .044, .04, 6, pale, S.paint);
+    if (!near) continue;
+    W.cyl(x, .125, top, top + .038, .04, .019, 6, crust, S.paint);
+    for (let j = 1; j <= 4; j++) W.box(x - .026, x + .026, top - j * .1, top - j * .1 + .02, .161, .17, crust, S.paint, 'btlr');
+  }
+}
+
+function desktopWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .56) return;
+  const n = Math.min(4, Math.max(1, Math.floor(span / .8))), y = sill + .065;
+  const frame = rgb('#232427'), blue = rgb('#497682'), green = rgb('#65847b');
+  W.box(a, b, y - .065, y, .02, .327, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + span * (i + .5) / n, w = Math.min(.343, span / n * .46), h = y + .121;
+    W.box(x - .104, x + .104, y, y + .019, .033, .169, frame, S.steel, 'b');
+    W.box(x - .026, x + .026, y + .019, h, .056, .094, frame, S.steel, 'bt');
+    W.box(x - w, x + w, h, h + w * 1.18, .036, .09, frame, S.paint);
+    W.box(x - w + .016, x + w - .016, h + .026, h + w * 1.18 - .014, .09, .1,
+      (seed + i) % 2 ? blue : green, S.glass, 'btlr');
+    if (!near) continue;
+    W.box(x - .218, x + .124, y, y + .018, .175, .291, frame, S.paint, 'b');
+    W.box(x + .161, x + .211, y, y + .036, .198, .277, frame, S.paint, 'b');
+    for (let j = 0; j < 4; j++) {
+      const d = .184 + j * .026;
+      W.box(x - .209, x + .116, y + .018, y + .029, d, d + .018, trim, S.paint, 'blr');
+    }
+  }
+}
+
+function gelatoWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .071, b = r - .071, span = b - a;
+  if (!open || span < .42) return;
+  const n = Math.min(8, Math.floor(span / .199)), w = Math.min(span, .26 * n);
+  const x = (a + b - w) / 2, y = sill + .108;
+  const pan = rgb('#bbc2bc'), milk = rgb('#f1e4c5'), uv = [[0, 0], [.16, 0], [.16, .1], [0, .1]];
+  const flavours = ['#d49192', '#eee1ac', '#92b780', '#754536', '#dda15c'].map(rgb);
+  W.box(x, x + w, y - .104, y, .02, .32, trim, S.steel, 'b');
+  W.box(x, x + w, y + .459, y + .492, .04, .321, pan, S.steel);
+  for (const u of [x, x + w - .016]) W.box(u, u + .016, y, y + .459, .28, .316, pan, S.steel, 'bt');
+  for (let j = 0; j < n; j++) {
+    const u = x + w * (j + .5) / n, colour = flavours[(seed + j) % 5];
+    W.box(u - .09, u + .09, y, y + .07, .036, .286, pan, S.steel, 'b');
+    if (!near) {
+      W.box(u - .078, u + .078, y + .07, y + .145, .048, .266, colour, S.paint, 'b');
+      continue;
+    }
+    // Five angled facets follow the ridges left by a spatula.
+    const p = (k, d) => [u - .08 + k * .032, y + .074 + .08 * Math.sin(Math.PI * k / 5), d];
+    for (let k = 0; k < 5; k++) {
+      W.quad([p(k, .267), p(k + 1, .267), p(k + 1, .05), p(k, .05)], [0, 1, 0], mul(colour, 1 - k * .065), S.paint, uv);
+      W.quad([[p(k, 0)[0], y + .07, .267], [p(k + 1, 0)[0], y + .07, .267], p(k + 1, .267), p(k, .267)], [0, 0, 1], colour, S.paint, uv);
+    }
+    W.box(u - .006, u + .006, y + .143, y + .212, .147, .163, trim, S.wood, 'bt');
+    W.box(u - .054, u + .054, y + .2, y + .258, .144, .171, milk, S.print, 'btlr');
   }
 }
