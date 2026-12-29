@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { regions as campRegions, validate as checkCamps } from '../public/journey/trails/camps/catalog.js';
 import { provinces as villageRegions } from '../public/journey/rural/villages/catalog.js';
 import { validate as checkVillages } from '../public/journey/rural/villages/directory.js';
+import { districtRows as heritageRows } from '../public/journey/local-heritage/catalog.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
 import { tours } from '../public/journey/tour-index.js';
 import { libraryAreas } from '../public/journey/reading-areas.js';
@@ -65,6 +66,7 @@ function files(dir, extensions) {
 // is world.js: its monolithic source is generated into data/, outside public/.
 // 빌드 단계 소비자: 이 데이터는 런타임이 받지 않고 빌드 스크립트가 읽어 chunks/bake.json 행으로 구움(따릉이 대여소,공원,한강공원)
 const buildConsumers = {
+  'local-heritage/index.json': ['public/journey/local-heritage/load.js'],
   'regional-pass/atlas.json': ['public/journey/regional-pass/atlas-index.js'],
   'regional-pass/port-yeosu.json': ['public/journey/regional-pass/port-extra.js'],
   'regional-pass/transit-bus.json': ['public/journey/regional-pass/transit-extra.js'],
@@ -403,6 +405,17 @@ for (const [province, url] of marketRegions) {
   assert.ok(!Object.hasOwn(buildConsumers, name), 'duplicate market page');
   checkMarkets(json(name), province);
   buildConsumers[name] = ['public/journey/daily-markets/catalog.js'];
+}
+// One heritage page can serve multiple districts. Resolve each district
+// through the same catalog entry that drives the lazy mobile loader.
+const heritageIndex = json('local-heritage/index.json');
+assert.equal(heritageIndex.v, 1);
+assert.ok(heritageIndex.index.length);
+for (const entry of heritageIndex.index) {
+  assert.match(entry[1], /^[a-f0-9]{16}$/);
+  const name = 'local-heritage/' + entry[1] + '.json';
+  heritageRows(json(name), entry);
+  buildConsumers[name] = ['public/journey/local-heritage/load.js'];
 }
 const provincialGuides = ['gg','gw','cb','cn','jb','jn','gb','gn','jeju'].flatMap(id =>
   [`heritage-local/${id}.json`, `tree-local/${id}.json`, `walk-local/${id}.json`]);
