@@ -26,6 +26,7 @@ import { quicken } from './quick.js';
 import { SunCascades } from './light/sun-cascades.js';
 import { createWeather } from './effects/weather.js';
 import { cityLamps } from './light/city-lights.js';
+import { cloudShade } from './light/cloud-shade.js';
 import { createFarCity } from './far-city.js';
 import { shelveOverview } from './cull/overview.js';
 
@@ -196,7 +197,7 @@ export function createPicture(renderer) {
     return c;
   }
   return {
-    get tier() { return name; }, still, quick, lamps: cityLamps, get scale() { return scale; }, get target() { return pacer.target; }, get cascades() { return cascades; }, get failed() { return failed; },
+    get tier() { return name; }, still, quick, lamps: cityLamps, clouds: cloudShade, get scale() { return scale; }, get target() { return pacer.target; }, get cascades() { return cascades; }, get failed() { return failed; },
     get pixelRatio() { return ratio(); },
     get limit() { return limit; },
     set limit(value) { limit = value; renew = 3; renderer.applyPixelRatio(ratio()); },
@@ -254,7 +255,7 @@ export function createPicture(renderer) {
         if (!sun || sun.parent === scene) weather?.step(scene, camera, name);
         const lit = [scene, ...others].find(s => s === sun?.parent);
         if (lit) { if (lit !== scene) lit.updateMatrixWorld(); cascades.follow(camera, tier); cascades.draw(renderer, lit); }
-        if (sun?.parent === scene) cityLamps.follow(renderer, camera, tier);
+        if (sun?.parent === scene) { cityLamps.follow(renderer, camera, tier); cloudShade.follow(renderer, scene.userData.cloudShade); }
         if (draw) scene.matrixWorldAutoUpdate = auto;
         const chain = chainFor(scene, camera), street = sun?.parent === scene;
         withAirLight(scene, renderer.toneMappingExposure, () => {
