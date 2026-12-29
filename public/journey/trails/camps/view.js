@@ -126,15 +126,16 @@ export function openCamps(root, ctx, exit) {
     if (offset) results.append(action(t('이전'), () => { offset -= limit; draw(results); }));
     if (offset + limit < hits.length) results.append(action(t('다음'), () => { offset += limit; draw(results); }));
   }
-  async function trips(p) {
-    const back = action(t('야영장으로'), () => detail(p));
+  // Keep only the three visible pins while returning to the same detail.
+  async function trips(p, results) {
+    const back = action(t('야영장으로'), () => detail(p, results));
     show(back, title(place(p.name)), muted(t('불러오는 중')));
     controller = new AbortController();
     const { signal } = controller;
     try {
       const { compare, activities } = await import('./day-trips.js');
       if (signal.aborted || !active()) return;
-      const results = await compare(p, signal);
+      results ??= await compare(p, signal);
       if (signal.aborted || !active()) return;
       const status = muted('');
       status.setAttribute('role', 'status');
@@ -151,7 +152,7 @@ export function openCamps(root, ctx, exit) {
       if (!signal.aborted && active()) show(back, action(t('다시 시도'), () => trips(p)));
     }
   }
-  function detail(p) {
+  function detail(p, villages) {
     show(action(t('목록으로'), page ? list : home), title(heading(p)), notice(),
       muted(labels(seasons, p.open)), muted(labels(types, p.kinds)));
     if (p.amenities) root.append(muted(labels(extras, p.amenities)));
@@ -159,7 +160,7 @@ export function openCamps(root, ctx, exit) {
     failure.setAttribute('role', 'status');
     root.append(action(t('지도에 표시'), () => {
       if (!navigate(ctx, book, p) && active()) failure.textContent = t('경로를 불러올 수 없어요.');
-    }, true), failure, action(t('주변 체험마을'), () => trips(p)));
+    }, true), failure, action(t('주변 체험마을'), () => trips(p, villages)));
     if (!eligible(book, p)) return root.append(muted(t('이미 방문한 계절, 시군구 또는 가까운 장소예요.')));
     const hint = muted(t('게임에서 120 m 안에 걸어서 도착한 뒤 확인하세요.'));
     root.append(hint, action(t('도장 찍기'), () => {

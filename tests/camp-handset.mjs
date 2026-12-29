@@ -79,6 +79,10 @@ try {
     assert.deepEqual(villages(), ['/data/village-programs/gw.json']);
     assert.equal(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth), true);
     await tap('야영장으로');
+    await tap('주변 체험마을');
+    await page.getByText(source, { exact: true }).waitFor();
+    assert.deepEqual(villages(), ['/data/village-programs/gw.json']);
+    await tap('야영장으로');
     await tap('지도에 표시');
     await page.evaluate(() => { window.player.pos = window.pin; window.reopen(); });
     await tap('사계절 캠핑 도장');
