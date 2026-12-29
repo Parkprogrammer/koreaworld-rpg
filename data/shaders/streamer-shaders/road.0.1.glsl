@@ -185,7 +185,9 @@ RoadAge roadAge(vec2 p,vec2 dx,vec2 dy,float x0,float x1,float joint,float lane,
 // Seen along the street the joints that run with it stay drawn for 15 to 20 m, because a pixel there is narrow across them: each direction
 // is filtered with its own pixel size, and the tone of single blocks fades only once a pixel is wider than a block. The dark line is the
 // joint with the chamfered edges on both sides, 7 mm (brick) to 10 mm (block and stone): an estimate by eye (추정), as is the pixel share .75.
-vec2 pavers(vec2 p,float kind,vec2 f){
+vec2 pavers(vec2 p,float kind,vec2 f,out vec4 profile){
+  vec2 edge,side;
+  float batch;
   float joint,tone,lot=1.;
   vec2 size=vec2(.15),g=.75*f;
   if(kind<.5){
@@ -195,16 +197,22 @@ vec2 pavers(vec2 p,float kind,vec2 f){
     if(k<1.5){l.x+=k;c.x-=k;}
     else{span=span.yx;if(k<2.5){l.y+=1.;c.y-=1.;}}
     vec2 d=min(l,span-l)*.1;
+    side=sign(2.*l-span);
     joint=max(ageLine(d.x,.007,g.x),ageLine(d.y,.007,g.y));
+    edge=d;
     float h=trH(mod(c,512.)+3.);
+    batch=h;
     tone=h<.2?.76:h<.36?1.13:.96+.08*fract(h*9.);
   }else{
     size=kind<1.5?vec2(.3):vec2(.3,.6);
     vec2 q=p/size;
     if(kind>1.5)q.y+=.5*mod(floor(q.x),2.);
     vec2 c=floor(q),l=(q-c)*size,d=min(l,size-l);
+    side=sign(2.*l-size);
     joint=max(ageLine(d.x,.010,g.x),ageLine(d.y,.010,g.y));
+    edge=d;
     float h=trH(mod(c,512.)+7.);
+    batch=h;
     tone=kind<1.5?.92+.16*h:(h<.13?.84:.95+.11*fract(h*7.));
     // Some joints are packed with dirt and others washed out. One stone in thirty is new, one in forty has lost a corner.
     float other=trH(mod(c,512.)+71.);
@@ -215,8 +223,23 @@ vec2 pavers(vec2 p,float kind,vec2 f){
     // street, with edges that follow the blocks. Seen from far these zones remain when single blocks no longer show. 12 % range is an estimate (추정).
     lot=.94+.12*trN(mod(c,512.)*size*vec2(.31,.11)+kind*17.);
   }
+  // At eye level, broad chamfers roll down to the narrow joint. Fade
+  // across each edge separately when looking along a row at a low angle.
+  profile=vec4(0.);
+  if(uTrace>.5&&min(f.x,f.y)<.023){
+    vec2 visible=1.-smoothstep(vec2(.004),vec2(.023),f);
+    float w=kind<.5?.009:.014;
+    vec2 lip=1.-smoothstep(vec2(.002),w+.5*g,edge);
+    vec2 fall=side*visible*lip*(1.-lip);
+    lip*=visible;
+    profile=vec4(max(lip.x,lip.y),(batch-.5)*(1.-S(.012,.044,max(f.x,f.y))),fall);
+  }
   vec2 n=f/size;
   return vec2(mix(tone,.99,S(.35,1.5,max(n.x,n.y)))*lot,joint);
+}
+vec2 pavers(vec2 p,float kind,vec2 f){
+  vec4 ignored;
+  return pavers(p,kind,f,ignored);
 }
 // Pigment lost from a painted shape, 0 to .8. The photograph decides where the stone shows through.
 float paintLoss(vec2 uv,vec2 dx,vec2 dy,float wear){

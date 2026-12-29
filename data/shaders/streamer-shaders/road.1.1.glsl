@@ -56,8 +56,12 @@ if(isWalk>.5&&vRdUv.x< -8.){
   float ax=clamp(footprint.x*.5,.003,.14),az=footprint.y;
   // Neighbourhoods renew their pavements together, so one kind covers a few blocks.
   float kind=floor(trH(floor(vR01W.xz/430.)+vec2(6.,2.))*2.999);
-  vec2 slab=pavers(vec2(cw,cl),kind,footprint);
+  vec4 profile;
+  vec2 slab=pavers(vec2(cw,cl),kind,footprint,profile);
   float block=slab.x*(1.-.56*slab.y);
+  // Lighter worn edges give way to dirt at the bottom of the groove.
+  float bevel=profile.x;
+  block*=(1.+bevel*(.46-.63*slab.y))*(1.+.27*profile.y);
   if(uRoadAge>.5){
     vec2 at=vec2(cl,cw),ax2=uvDx.yx*.2,ay2=uvDy.yx*.2;
     vec3 dirt=surfaceRead(tRoadAge,at/7.3,ax2/7.3,ay2/7.3).rgb-.502;
@@ -94,6 +98,7 @@ if(isWalk>.5&&vRdUv.x< -8.){
   float isEdge=1.-S(.22-ax,.22+ax,cw);
   float isTac=1.-S(.15-ax,.15+ax,abs(cw-2.35));
   walkHeight=-.11*slab.y;
+  walkHeight-=bevel*(.078+.045*profile.y);
   if(cw<.32+ax||abs(cw-2.35)<.35+ax){
     // Estimate metre kerbs and 30 cm guidance tiles. Filter joints along
     // the street independently of the ribs across it at grazing angles.

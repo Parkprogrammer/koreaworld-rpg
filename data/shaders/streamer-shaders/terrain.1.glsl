@@ -187,6 +187,7 @@ vec2 turfSlope=vec2(0.);
 }
 vec3 tB=mix(mix(diffuseColor.rgb,nG,tG),vec3(diffuseColor.r,min(diffuseColor.g,max(diffuseColor.r,diffuseColor.b)*1.02),diffuseColor.b)*(.85+.15*tMc)*(.9+.2*tMi),tU);\
 tB=mix(tB,diffuseColor.rgb*(.92+.14*tMc)*(.94+.12*tMi),tFd);\
+vec2 lotSlope=vec2(0.);
 float lotAsphalt=0.,lotGroove=0.,lotWalk=0.;
 {\
 float tAs=(1.-S(.152,.166,max(vColor.r,max(vColor.g,vColor.b))+uRoadAge*(.014*(tMi-.5)+.012*(tMs-.5))))*step(vColor.r,vColor.b),uF=tU*(1.-S(.03,.12,length(fwidth(vTrL.xz))));\
@@ -331,16 +332,23 @@ if(lotStone>.001){
       float sat=S(-.04,.3,-dirt.b-.5*dirt.r+.3*(tMi-.5));
       stone=vec3(1.05,1.03,.985)*(1.+.26*fleck)*(1.-.5*mortar)*(1.+.5*dirt.r+.25*dirt.b)*(1.-.16*sat)*(1.-.6*split);
     }else{
-      if(uTrace>.5&&uFw<.008)fleck+=.9*step(.74,trH(floor(r03(vTrL.xz,150.,1024.))))*(1.-S(.002,.008,uFw));
+      // The two noise bands already resolve the grains. Threshold them
+      // smoothly so a chip does not fill a whole square at close range.
+      if(uTrace>.5&&uFw<.008)fleck+=.42*S(-.12,.42,fleck)*(1.-S(.002,.008,uFw));
       // Blocks around houses. Granite 600 x 300 mm, or 300 mm squares, one kind for a few streets of offices.
       // Rough granite of the palace courts (public/app-ext/lot-lay.js): wide uneven slabs, some cut short, with open joints.
       bool rough=lot.y>2.5;
       float kind=rough?2.:lot.y>1.5?0.:1.+step(.36,trH(floor(vTrW.xz/430.)+vec2(17.,3.)));
       if(rough)at=at.yx*.7+.05*vec2(trN(at*.9),trN(at*.9+7.));
-      vec2 slab=pavers(at,kind,rough?foot.yx*.7:foot);
+      vec4 profile;
+      vec2 slab=pavers(at,kind,rough?foot.yx*.7:foot,profile);
       if(rough){tB*=vec3(1.34,1.27,1.14);slab.x=1.+(slab.x-1.)*1.5;}
+      if(!rough){
+        lotSlope=(profile.zw*lay)*lotStone*(.84+.44*profile.y);
+        slab.x*=(1.+profile.x*(.46-.63*slab.y))*(1.+.27*profile.y);
+      }
       mortar=slab.y;
-      stone=vec3(slab.x*(1.+.42*fleck)*(1.-.5*slab.y)*(1.+.46*dirt.r+.3*dirt.b));
+      stone=vec3(slab.x*(1.+.29*fleck)*(1.-.5*slab.y)*(1.+.46*dirt.r+.3*dirt.b));
     }
   }
   tB*=mix(vec3(1.),stone,lotStone);

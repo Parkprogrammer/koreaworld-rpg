@@ -20,6 +20,11 @@ pN+=vec3((gh-trH2L(vTrL.xz,.36,vec2(vec2(.25,0.))))*1.15,gStep*.48,(gh-trH2L(vTr
 pW=max(pW,gf*.85);\
 }\
 pN=mix(pN,tN,.7*sandK)+vec3(sandSlope.x,0.,sandSlope.y);pW=max(pW,sandK);
+// Forecourt blocks use the direction of the local wall grid.
+if(dot(lotSlope,lotSlope)>.000001){
+  pN=mix(tN,pN,pW)+vec3(lotSlope.x,0.,lotSlope.y)*(1.-trSn);
+  pW=1.;
+}
 /* wood */
 if(canopyK>.002){pN=mix(pN,tN,canopyK)+crownN;pW=max(pW,canopyK);}
 /* /wood */
