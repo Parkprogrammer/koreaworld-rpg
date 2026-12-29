@@ -35,7 +35,8 @@ function mass(a,d,v,w,y,h,c='#ddbdaf'){
   far.push(farBox((a+d)/2,(v+w)/2,d-a,w-v,y,h-y,c,ry));
 }
 const plan=project([[-51.597,-18.463],[-21.175,-18.463],[-21.175,-28.862],
-  [47.816,-28.862],[47.819,24.083],[45.381,24.083],[45.381,44.193],[-45.756,44.193],[-45.756,24.083],[-51.598,24.083]]);
+  [47.816,-28.862],[47.819,24.083],[47.12,24.083],[45.381,29.18],
+  [45.381,44.193],[-45.756,44.193],[-45.756,24.083],[-51.598,24.083]]);
 
 // The west approach is a terrace between the river bank and the hall.
 // Work relative to one untouched vertex in all three elevation modes.
@@ -45,9 +46,14 @@ const plan=project([[-51.597,-18.463],[-21.175,-18.463],[-21.175,-28.862],
   // Taper the ground under the end of the terrace in decimetres.
   // The vertex at (10,-50) also supports the neighbouring building.
   // Keep it untouched and take up the slope on our side instead.
-  const edge=new Map([[-5*105,-12],[-4*105-2,-4],[-4*105,-21],[-4*105+1,-10]]);
+  // The offline ridge rises through the back edge of the forecourt.
+  // Lower the inside vertices under the auditorium, within its skirt.
+  // The adjoining parking rows retain their own terrain in every mode.
+  const edge=new Map([[-5*105,-12],[-4*105-2,-4],[-4*105,-24],
+    [-3*105,-58],[-2*105,-74],[-2*105+1,-4]]);
   for(let j=-6;j<=6;j++)for(let i=-5;i<=5;i++){
     if(i===0&&j===0)continue;
+    if(j===5&&(i===-2||i===-1)||i===1&&(j===-4||j===-3)||i===3&&(j===2||j===3))continue;
     const [u,v]=toLocal(10*i,10*j,ry);
     const k=j*105+i;
     if(!edge.has(k)&&(u< -51.5||u>47.64||v< -28.646||v>35.58||u< -21&&v< -18.347))continue;
@@ -441,6 +447,7 @@ const tower=19.637;
 // Keep a single opening in the slab around the switchback stair.
 const stair={a:9.564,d:15.276,r:17.952,v:8.123,w:14.445,m:11.284};
 const slab=4.686;
+const piers=Array.from({length:9},(_,j)=>j===0?-4.883:j===1?4.014:j===8?41.457:-4.468+j*5.86);
 function terrace(a,d,v,w,y=slab){
   box(a,d,soffit,y,v,w,shell,0,{bottom:true});
   box(a,d,y,deck,v,w,stone);
@@ -527,7 +534,7 @@ function fence(a,v,d,w,stairs=false){
   for(let j=0;j<9;j++){
     // Set the first pair behind the leading edge. The diagonal
     // approach to the outer leaves passes just inside both piers.
-    const x=j===0?-4.883:j===1?4.014:j===8?41.457:-4.468+j*5.86;
+    const x=piers[j];
     for(const z of [5.811,j<2?14.968:15.413]){
       if(z<6&&j<2)continue;
       prism(b,ellipse(x,z,.334,.334,12),entry-.216,soffit+.061,cream);
@@ -580,6 +587,15 @@ function fence(a,v,d,w,stairs=false){
   quad(tile(d,r,v,w,mid+.006),stone);
   viewWalls.push([d-.019,r+.011,v-.012,w+.011,entry-.166,mid+.029]);
   plane(rect(d-.004,r,v,w),mid);
+  // A small fan of reflected light on alternating stone treads.
+  // On the return flight the light is at the opposite end.
+  for(let j=0;j<28;j++)for(let i=0;i<74;i++){
+    const u=i%37;
+    const level=i<37?183:200;
+    const w=max(0,1-(min(u,36-u)/11)**2-(j/27)**2);
+    const glow=round(18*w*w);
+    setPixel(7+i,334+j,[level+3,level-3,level-9],[8+4*glow,7+3*glow,7+glow]);
+  }
   for(let upper of [false,true]){
     const z0=upper?v:m,z1=upper?m:w,delta=upper?-step:step;
     const foot=upper?deck:entry,ds=delta/run;
@@ -587,7 +603,9 @@ function fence(a,v,d,w,stairs=false){
     for(let i=0;i<14;i++){
       const u=a+i*run,q=u+run,h=foot+delta*(i+(upper?0:1));
       box(u,q,entry-.113,h,z0,z1,upper?peach:shell);
-      quad(tile(u+.004,q-.005,z0,z1,h+.009),i%2?stone:0xc5bdb2);
+      const [A,B,C,D]=tile(u+.004,q-.005,z0,z1,h+.009);
+      const left=i%2?7:44;
+      paint(i%2?[D,A,B,C]:[B,C,D,A],left,left+36,334,361);
       const k=(upper?q-.074:u+.018);
       quad(tile(k,k+.061,z0+.041,z1-.039,h+.018),cream);
       viewWalls.push([u-.008,q+.008,z0-.011,z1+.011,entry-.141,h+.031]);
@@ -644,7 +662,41 @@ function fence(a,v,d,w,stairs=false){
 {
   const a=-45.132,d=44.814,v=-15.116,w=23.451,l=43.856;
   const end=-14.378,sk=0x978f87;
-  grade(a,d,v,w,entry,0xbbada1);
+  // Bonded paving under the colonnade. Centre the reflected pools on
+  // the lamps above the two walks. Both start on the same level as
+  // the intervening vehicle bays and the plain rear service strip.
+  for(let band=0;band<3;band++)for(let j=0;j<(band===0?64:72);j++)for(let i=0;i<40;i++){
+    const stride=band===0?4:9;
+    const row=floor(j/stride),k=i+row%2*4,seam=k%8===0||j%stride===0;
+    const tint=(row*13+floor(k/8)*7)%12;
+    const tone=183+tint-(seam?21:0);
+    const glow=round(15*max(0,1-((i-19.5)/19)**2-((j-35.5)/35)**2)**2);
+    const light=band===0?[5,6,8]:band===1?[5+5*glow,6+4*glow,8+2*glow]:
+      [5+4*glow,6+4*glow,8+4*glow];
+    setPixel(377+44*band+i,432+j,[tone+7,tone-6,tone-17],light);
+  }
+  plane(rect(a,d,v,w),entry);
+  quad(tile(a,d,v,1.162,entry),0xbbada1);
+  function coursePavers(x0,x1,bay){
+    // A single double-length panel spans the unlit middle bays.
+    function panel(from,to,lamp,long=false){
+      const left=377+44*lamp;
+      const bottom=lamp?503:long?495:463;
+      paint(tile(x0,x1,from,to,entry),left,left+39,432,bottom);
+    }
+    panel(1.162,5.43,bay>=2?1:0);
+    panel(5.43,13.85,0,true);
+    panel(13.85,17.984,bay>=0?2:0);
+    panel(17.984,w,0);
+  }
+  let start=a;
+  for(const [j,x] of piers.entries()){
+    const gap=x-1.552-start,n=ceil(gap/4.3);
+    for(let i=0;i<n;i++)coursePavers(start+gap*i/n,start+gap*(i+1)/n,-1);
+    coursePavers(x-1.552,x+1.552,j);
+    start=x+1.552;
+  }
+  coursePavers(start,d,-1);
   grade(a,d,w,l,[entry,entry,end,end],0xb8aca3);
   // Follow the offset at the back of the hall. The transverse
   // slope meets the longer service strip along its entire edge.
@@ -659,11 +711,13 @@ function fence(a,v,d,w,stairs=false){
   cornerGrade([a,v,entry],[a-5.767,-6.293],[-17.199,-4.895],sk);
   cornerGrade([inner,back,entry],[outer,-4.895],[-28.692,-5.777],sk);
   cornerGrade([d,back,entry],[47.782,-4.669],[-28.692,-5.777],sk);
-  // Both river corners end just over a metre from the high point.
-  // Take the heights from the existing slopes to stay inside the lot.
-  const tip=1.086,bank=[w+tip,entry+(end-entry)*tip/(l-w)];
-  cornerGrade([a,w,entry],[a-tip,entry-(entry+6.293)*tip/5.767],bank,sk);
-  cornerGrade([d,w,entry],[d+tip,entry-(entry+4.669)*tip/(47.782-d)],bank,sk);
+  // Both corners follow the existing slopes. Beyond the stair the
+  // bank falls away earlier, so carry that corner down to the lower
+  // parking grade instead of lifting the ends of the nearby bays.
+  const bank=t=>[w+t,entry+(end-entry)*t/(l-w)];
+  const left=1.086,right=2.35;
+  cornerGrade([a,w,entry],[a-left,entry-(entry+6.293)*left/5.767],bank(left),sk);
+  cornerGrade([d,w,entry],[d+right,entry-(entry+4.669)*right/(47.782-d)],bank(6.38),sk);
   // Slabs under the canopy pick up a warmer colour at the two doors.
   for(const [u,h] of [[-24.008,8.548],[-13.912,8.546],[-.354,12.267]]){
     quad(tile(u-2.23,u+2.23,h,20.272,entry+.021),0xb98272);

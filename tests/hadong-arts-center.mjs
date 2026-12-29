@@ -17,12 +17,18 @@ const rows=pads[0][3],cells=new Map(rows);
 assert.equal(cells.size,rows.length);
 assert.ok(!cells.has(0),'preserve the ground reference');
 assert.ok(!cells.has(-5*105+1),'leave the next building on its own ground');
+// All six vertices support the outer ends of painted parking bays.
+for(const k of [5*105-2,5*105-1,1-4*105,1-3*105,2*105+3,3*105+3])
+  assert.ok(!cells.has(k),'parking row is part of the hall pad at '+k);
 function checkEdge(i,j,x,z,offline){
   const k=105*j+i;
   const H=[k,k+1,k+105,k+106].map((q,n)=>cells.has(q)?cells.get(q)*.1:offline[n]);
   assert.ok(sampleTri(H,2,2,10*i,10*j,10,x,z)<y-.05,'ground through terrace at '+x+','+z);
 }
-checkEdge(0,-4,6.94,-36.94,[0,1.9,0,0]);
+checkEdge(0,-4,6.95,-36.95,[0,1.9,0,1.3]);
+checkEdge(0,-3,8.83,-28.83,[0,1.3,0,0]);
+checkEdge(0,-3,8.56,-30,[0,1.3,0,0]);
+checkEdge(1,-3,10,-23.8,[1.3,0,0,0]);
 checkEdge(0,-5,5.05,-45.05,[0,2.5,0,1.9]);
 checkEdge(0,-5,4.52,-47.36,[0,2.5,0,1.9]);
 checkEdge(-2,-5,-20,-41.67,[2.8,0,0,0]);
@@ -117,7 +123,11 @@ await checkCivic({
       [-19.069,-21.322,y-5.307*.25],
       [45.556,-25.0803,y-5.081*.25-6.189*.1],
       [-45.264,23.604,y-.132*6.705/5.767-.153*14.79/20.405],
-      [44.966,23.582,y-.152*5.081/2.968-.131*14.79/20.405]
+      [44.966,23.582,y-.152*5.081/2.968-.131*14.79/20.405],
+      // The river corner descends far enough to meet the parking
+      // lot even at the low point between two terrain triangles.
+      [45.084,28.284,y-.27*5.081/2.968-4.833*14.79/20.405],
+      [46.327,24.472,y-1.513*5.081/2.968-1.021*14.79/20.405]
     ]){
       roof?.(u,v,h,.018,h+.936);
       floor?.(u,v,h);
