@@ -1,4 +1,11 @@
 {
+  "회관에서 300m 이내 정류장 찾기": "Find stops within 300 m of halls",
+  "모든 회관 보기": "Show all halls",
+  "같은 읍면의 등록 정류장까지 직선거리입니다. 운행 여부와 보행 경로는 별도로 확인하세요.": "Straight-line distances to registered stops in the same township. Check service and walking access separately.",
+  "이 지역에서 연결된 정류장이 없습니다.": "No linked stops in this district.",
+  "정류장 자료를 불러오지 못했습니다. 다시 시도하세요.": "Could not load stops. Try again.",
+  "정류장 표시": "Mark stop",
+  "전국 버스정류장 위치정보": "National bus stop register",
   "건강과 휴양": "Wellness and rest",
   "걸어서 대표 지점 가까이 가세요.": "Approach the marker on foot.",
   "게임 지도에 마을 대표 지점을 표시합니다. 실제 입구와 다를 수 있어요.": "The game map marks a village location. The actual entrance may be elsewhere.",
