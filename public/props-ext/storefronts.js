@@ -41,7 +41,7 @@ export const DISTRICTS = [
   { files: ['sajik-ballpark'], box: [183490, 184234, 262767, 263140], tiles: [366, 368, 525, 526] }, // Sajik ballpark dining streets, Busan
   { files: ['beomil-gold', 'beomil-fabric'], box: [183323, 183899, 268649, 269922], tiles: [366, 367, 537, 539] }, // Beomil and Busanjin Market, Busan
   { files: ['daeyeon-college'], box: [187070, 187764, 269225, 269810], tiles: [374, 375, 538, 539] }, // Daeyeon university dining streets, Busan
-  { files: ['yeonhwa-divers'], box: [198040, 198540, 260265, 260980], tiles: [396, 397, 520, 521] }, // Yeonhwa-ri seafood lane, Busan
+  { files: ['yeonhwa-divers', 'yeonhwa-anchovy'], box: [198040, 199195, 259130, 260980], tiles: [396, 398, 518, 521] }, // Yeonhwa-ri and Daebyeon port, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;

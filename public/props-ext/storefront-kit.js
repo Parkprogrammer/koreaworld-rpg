@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -154,6 +154,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
         if (win === 'pastry') pastryWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'floats') floatsWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'dryfish') dryfishWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -675,6 +676,33 @@ function floatsWindow(W, l, r, sill, trim, near, open, seed) {
     for (let j = 0; j < 5; j++) {
       const h = y - .23 - j * .096, radius = .09 + .01 * j;
       W.cyl(x, .15, h, h + .012, radius, radius, 7, trim, S.cloth);
+    }
+  }
+}
+
+// Port grocers. Two tiers of wooden trays, with individual fish only up close.
+function dryfishWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .48) return;
+  const n = Math.min(4, Math.max(1, Math.floor(span / .52)));
+  const wood = rgb('#bf894d'), fish = rgb('#ccc5ab'), back = rgb('#4a5554');
+  for (let tier = 0; tier < 2; tier++) {
+    const y = sill + .12 + tier * .41;
+    W.box(a, b, y - .06, y, .015, .22, trim, S.wood, 'lr');
+    for (let i = 0; i < n; i++) {
+      const x = a + i * span / n + .018, end = a + (i + 1) * span / n - .018;
+      W.box(x, end, y, y + .34, .03, .13, wood, S.wood, 'b');
+      W.box(x + .025, end - .025, y + .065, y + .315, .13, .14, near ? back : fish, S.paint, 'btlr');
+      W.box(x, end, y, y + .06, .13, .2, wood, S.wood, 'lr');
+      if (!near) continue;
+      for (let j = 0; j < 6; j++) {
+        const u = x + .03 + j * (end - x - .06) / 6, w = (end - x - .06) / 6;
+        const v = y + .25 + .055 * rnd(seed, j + i * 6);
+        W.quad([[u, v - .01, .151], [u + w * .8, v - .01, .151], [u + w * .64, v + .015, .151], [u + w * .14, v + .015, .151]],
+          [0, 0, 1], fish, S.paint, [[0, 0], [.03, 0], [.03, .02], [0, .02]]);
+        W.quad([[u, y + .08, .15], [u + w * .68, y + .08, .15], [u + w * .52, v, .15], [u + w * .35, v, .15]],
+          [0, 0, 1], fish, S.paint, [[0, 0], [.03, 0], [.03, .2], [0, .2]]);
+      }
     }
   }
 }
