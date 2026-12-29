@@ -1,3 +1,4 @@
+import { metres, muted, title } from '../widgets.js';
 import { checkAbort } from '../fetch.js';
 import { distance } from '../line.js';
 import { provinces, programs } from '../../rural/villages/catalog.js';
@@ -49,4 +50,22 @@ export async function compare(origin, signal, fetchPage) {
 
 export function activities(mask, t) {
   return programs.filter((_, i) => mask & (1 << i)).map(([, label]) => t(label)).join(', ');
+}
+
+// Render only on demand. A repeated visit reuses the pins, never the
+// buttons, labels, language, navigation callbacks or an in-flight request.
+export function renderTrips(pins, { ctx, action, show, active, back, name, place }) {
+  const { t } = ctx;
+  const status = muted('');
+  status.setAttribute('role', 'status');
+  const items = [back, title(name), muted(t('같은 시군구에서 야영장과 직선거리 300 m 초과, 10 km 이내인 체험마을이에요.')),
+    muted(t('공공데이터포털, 2026년 9월 기준입니다. 체험 내용과 운영 여부는 달라질 수 있어요.')),
+    muted(t('마을을 눌러 지도에 표시해요. 실제 이동 경로와 거리는 다를 수 있어요.')), status];
+  if (!pins.length) items.push(muted(t('조건에 맞는 체험마을이 없어요.')));
+  for (const v of pins) {
+    items.push(action(place(v.name) + ' / ' + metres(v.range), () => {
+      if (!ctx.navigate(v.lat, v.lon, v.name) && active()) status.textContent = t('경로를 불러올 수 없어요.');
+    }), muted(activities(v.mask, t)));
+  }
+  show(...items);
 }

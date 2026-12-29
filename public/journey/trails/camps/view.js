@@ -13,7 +13,13 @@ export function openCamps(root, ctx, exit) {
   const filter = { town: -1, type: 0, extra: 0, season: Math.max(0, missing), fresh: false };
   const active = () => !closed && current(ctx, book);
   const place = s => globalThis.__i18n?.on ? globalThis.__i18n.place?.(s) ?? t(s) : s;
-  const labels = (list, mask) => list.filter((_, i) => mask & (1 << i)).map(s => t(s)).join(', ');
+  function labels(list, mask) {
+    let text = '';
+    for (let i = 0; i < list.length; i++) {
+      if (mask & (1 << i)) text += (text ? ', ' : '') + t(list[i]);
+    }
+    return text;
+  }
   const region = r => globalThis.__i18n?.on ? r[1] : r[0];
   const heading = p => t(seasons[p.season]) + ' / ' + place(p.district) + ' / ' + place(p.name);
   let closed = false, controller, page, lastTrip, offset = 0;
@@ -33,7 +39,10 @@ export function openCamps(root, ctx, exit) {
     return input;
   }
   function show(...items) {
-    controller?.abort();
+    if (controller) {
+      controller.abort();
+      controller = null;
+    }
     root.replaceChildren(...items);
     if (root.parentElement) root.parentElement.scrollTop = 0;
   }
@@ -67,6 +76,7 @@ export function openCamps(root, ctx, exit) {
     try {
       const result = await load(regions[i], signal);
       if (!active() || signal.aborted) return;
+      controller = null;
       page = result;
       filter.town = -1;
       offset = 0;
@@ -131,45 +141,42 @@ export function openCamps(root, ctx, exit) {
   // Keep only the three visible pins while returning to the same detail.
   async function trips(p) {
     const back = action(t('야영장으로'), () => detail(p));
-    show(back, title(place(p.name)), muted(t('불러오는 중')));
-    controller = new AbortController();
-    const { signal } = controller;
+    let signal;
     try {
-      const { compare, activities } = await import('./day-trips.js');
-      if (signal.aborted || !active()) return;
-      const results = lastTrip?.pins ?? await compare(p, signal);
-      if (signal.aborted || !active()) return;
-      lastTrip = { point: p, pins: results };
-      const status = muted('');
-      status.setAttribute('role', 'status');
-      show(back, title(place(p.name)), muted(t('같은 시군구에서 야영장과 직선거리 300 m 초과, 10 km 이내인 체험마을이에요.')),
-        muted(t('공공데이터포털, 2026년 9월 기준입니다. 체험 내용과 운영 여부는 달라질 수 있어요.')),
-        muted(t('마을을 눌러 지도에 표시해요. 실제 이동 경로와 거리는 다를 수 있어요.')), status);
-      if (!results.length) root.append(muted(t('조건에 맞는 체험마을이 없어요.')));
-      for (const v of results) {
-        root.append(action(place(v.name) + ' / ' + metres(v.range), () => {
-          if (!ctx.navigate(v.lat, v.lon, v.name) && active()) status.textContent = t('경로를 불러올 수 없어요.');
-        }), muted(activities(v.mask, t)));
+      if (!lastTrip) {
+        show(back, title(place(p.name)), muted(t('불러오는 중')));
+        controller = new AbortController();
+        signal = controller.signal;
+        const { compare, renderTrips } = await import('./day-trips.js');
+        if (signal.aborted || !active()) return;
+        const pins = await compare(p, signal);
+        if (signal.aborted || !active()) return;
+        controller = null;
+        lastTrip = { point: p, pins, renderTrips };
       }
+      lastTrip.renderTrips(lastTrip.pins, { ctx, action, show, active, back, name: place(p.name), place });
     } catch {
-      if (!signal.aborted && active()) show(back, action(t('다시 시도'), () => trips(p)));
+      if (!signal?.aborted && active()) {
+        lastTrip = null;
+        show(back, action(t('다시 시도'), () => trips(p)));
+      }
     }
   }
   function detail(p) {
     const prev = lastTrip?.point;
     if (prev && (prev.lat !== p.lat || prev.lon !== p.lon || prev.region !== p.region ||
         prev.district !== p.district)) lastTrip = null;
-    show(action(t('목록으로'), page ? list : home), title(heading(p)), notice(),
-      muted(labels(seasons, p.open)), muted(labels(types, p.kinds)));
-    if (p.amenities) root.append(muted(labels(extras, p.amenities)));
+    const items = [action(t('목록으로'), page ? list : home), title(heading(p)), notice(),
+      muted(labels(seasons, p.open)), muted(labels(types, p.kinds))];
+    if (p.amenities) items.push(muted(labels(extras, p.amenities)));
     const failure = muted('');
     failure.setAttribute('role', 'status');
-    root.append(action(t('지도에 표시'), () => {
+    items.push(action(t('지도에 표시'), () => {
       if (!navigate(ctx, book, p) && active()) failure.textContent = t('경로를 불러올 수 없어요.');
     }, true), failure, action(t('주변 체험마을'), () => trips(p)));
-    if (!eligible(book, p)) return root.append(muted(t('이미 방문한 계절, 시군구 또는 가까운 장소예요.')));
+    if (!eligible(book, p)) return show(...items, muted(t('이미 방문한 계절, 시군구 또는 가까운 장소예요.')));
     const hint = muted(t('게임에서 120 m 안에 걸어서 도착한 뒤 확인하세요.'));
-    root.append(hint, action(t('도장 찍기'), () => {
+    show(...items, hint, action(t('도장 찍기'), () => {
       if (!stamp(ctx, book, p)) {
         hint.textContent = t('아직 도착하지 않았어요. 지상에서 거리를 확인하세요.');
         return;
