@@ -3,6 +3,7 @@ import { regions as campRegions, validate as checkCamps } from '../public/journe
 import { provinces as villageRegions } from '../public/journey/rural/villages/catalog.js';
 import { validate as checkVillages } from '../public/journey/rural/villages/directory.js';
 import { regions as waterRegions, pageUrl as irrigationPage, records as waterRows } from '../public/journey/waterways/catalog.js';
+import { districtRows as heritageRows } from '../public/journey/local-heritage/catalog.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
 import { tours } from '../public/journey/tour-index.js';
 import { libraryAreas } from '../public/journey/reading-areas.js';
@@ -21,6 +22,8 @@ import { REGIONS } from '../public/traffic-ext/bases.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs as villageHubs } from '../public/journey/township-villages.js';
 import { townshipHubs } from '../public/journey/township-index.js';
+import { pages as storagePages } from '../public/journey/trails/storage/pages.js';
+import { readAreas as storageAreas, readSites as storageSites } from '../public/journey/trails/storage/catalog.js';
 import { areas as cycleAreas } from '../public/journey/trails/cycle-roads/areas.js';
 import { decode as decodeCycleRoads } from '../public/journey/trails/cycle-roads/catalog.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
@@ -64,6 +67,7 @@ function files(dir, extensions) {
 // is world.js: its monolithic source is generated into data/, outside public/.
 // 빌드 단계 소비자: 이 데이터는 런타임이 받지 않고 빌드 스크립트가 읽어 chunks/bake.json 행으로 구움(따릉이 대여소,공원,한강공원)
 const buildConsumers = {
+  'local-heritage/index.json': ['public/journey/local-heritage/load.js'],
   'regional-pass/atlas.json': ['public/journey/regional-pass/atlas-index.js'],
   'regional-pass/port-yeosu.json': ['public/journey/regional-pass/port-extra.js'],
   'regional-pass/transit-bus.json': ['public/journey/regional-pass/transit-extra.js'],
@@ -410,6 +414,17 @@ for (const [key] of waterRegions) {
   waterRows(json(name),key);
   buildConsumers[name] = ['public/journey/waterways/catalog.js'];
 }
+// One heritage page can serve multiple districts. Resolve each district
+// through the same catalog entry that drives the lazy mobile loader.
+const heritageIndex = json('local-heritage/index.json');
+assert.equal(heritageIndex.v, 1);
+assert.ok(heritageIndex.index.length);
+for (const entry of heritageIndex.index) {
+  assert.match(entry[1], /^[a-f0-9]{16}$/);
+  const name = 'local-heritage/' + entry[1] + '.json';
+  heritageRows(json(name), entry);
+  buildConsumers[name] = ['public/journey/local-heritage/load.js'];
+}
 const provincialGuides = ['gg','gw','cb','cn','jb','jn','gb','gn','jeju'].flatMap(id =>
   [`heritage-local/${id}.json`, `tree-local/${id}.json`, `walk-local/${id}.json`]);
 const villagePages = new Set();
@@ -514,6 +529,19 @@ for (const [province,, url] of sportsRegions) {
   assert.ok(!Object.hasOwn(buildConsumers, name), name);
   validateSports(json(name), province);
   buildConsumers[name] = ['public/journey/trails/sports/catalog.js'];
+}
+// Bike storage shares a small page among neighbouring districts.
+const storageIndex = 'cycle-storage/index.json';
+const inventory = storageAreas(json(storageIndex), storagePages.length);
+buildConsumers[storageIndex] = ['public/journey/trails/storage/load.js'];
+for (const [id, url] of storagePages.entries()) {
+  const name = 'cycle-storage/' + id + '.json';
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  const pack = json(name);
+  const selected = inventory.filter(area => area.page === id);
+  assert.ok(selected.length && selected.length === pack.districts.length);
+  for (const area of selected) storageSites(pack, area);
+  buildConsumers[name] = ['public/journey/trails/storage/pages.js'];
 }
 // The optional library directory loads one file for the selected district.
 for (const [id,url] of dockPages.entries()) {
