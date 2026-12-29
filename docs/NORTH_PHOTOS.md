@@ -1305,6 +1305,16 @@ The stones at the marker, bracing, hull height and gangway placement are estimat
 
 The [winter photographs](https://www.kancc.org/bbs/board.php?bo_table=news&page=352&wr_id=43069) show the green paint, white swan necks, two scrolls, bowl lights and square timber guards. The [opposite view with leaves](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=8) shows slender crowns. The photographs of birch planting are of another street in Samjiyon. Species, heights, three stems per guard, spacing on this stretch and lighting hours are estimates.
 
+<a id="musan-market"></a>
+
+### 무산시장 / Musan Market
+
+[무산시장 부지](https://www.openstreetmap.org/way/1112243829), [시장 앞 도로](https://www.openstreetmap.org/way/256631068), [제방](https://www.openstreetmap.org/way/1329830068)을 기준으로 삼았다. [산업연구원 그림 3-7](https://www.fne.or.kr/wp-content/uploads/kboard_attached/4/201901/5c52a42eb7f0b2749337.pdf#page=121)의 예전 시장과 [2016년 수해 전후 사진](https://www.nkeconwatch.com/2016/12/08/musan-market-damage/), [통일연구원 2022년 조사 117쪽](https://www.kinu.or.kr/data/report/1/digital-files/20230727094127Szth.pdf#page=119)을 비교했다. 수해 뒤 부지가 약 5천 제곱미터로 줄어든 점을 고려했다. 코페르니쿠스 센티널 2호 지표면 반사도 영상(52TEM, 2025년 11월 22일, 2026년 4월 16일, 5월 31일, 10월 8일)에서 도로와 둑 사이에 남은 지붕의 범위와 색을 살폈다.
+
+매대 안쪽은 무산 사진만으로 읽기 어렵다. [다른 도시의 시장 입구와 손수레](https://dprk360.com/inside-north-korea/jangmadang/2265/), [신의주 매대 위 생활용품](https://www.dailynk.com/20250217-6/), [비어 있는 자리와 물건을 덮은 천](https://www.dailynk.com/20250714-1/), [혜산시장의 들보와 천창](https://www.asiapress.org/korean/2017/04/society-human-rights/nk-movie-market-crackdown/)을 참고했다. 출입문, 글씨, 지붕 수와 높이, 품목별 배치, 인물과 영업 시간은 게임에서 걷기 좋도록 구성했다. 매대의 두 사람은 무산에서만 보이며 인구 자료에는 들어가지 않는다.
+
+The Musan site, road, dike and roof extent come from OpenStreetMap, market surveys and a comparison of Sentinel-2 L2A scenes. The pre-flood photographs show a larger market. The smaller rebuilt lot guided the model. A single estimated block in the game gives way to seven roof bays. Pictures of markets in other cities informed the carts, blue railings, wrapped washing soap, scourers and high windows. The lettering, roof count, entrances, stalls and working hours are interpretations. The two figures are local scenery. No photographs or satellite pixels ship with the game.
+
 <a id="sinuiju-musu"></a>
 
 ### 신의주 무수식료상점 / Musu Food Store, Sinuiju

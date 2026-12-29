@@ -14,6 +14,7 @@ import { wihwaFarm } from '../../public/app-ext/north-world.js';
 import * as land from '../../public/app-ext/north-land.js';
 import { shallows } from '../../public/dmz/heron.js';
 import { verge } from '../../public/dmz/water-deer.js';
+import { musanMarket } from '../../public/app-ext/north-world.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { verifyShelters } from './verify-stops.mjs';
@@ -4968,6 +4969,35 @@ assert.ok(!fleet.children.some(m=>m.visible));
   await local.prime(0,0,collider);
   assert.equal(mesh.parent,null);
   assert.ok(local.deck(px,pz)==null);
+}
+// Interrupted and repeated approaches to Musan, then an evening
+// visit. The permanent roofs remain in the building worker.
+{
+  const {x,z,angle,y}=musanMarket,a=angle*Math.PI/180;
+  const at=(u,v)=>[x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a)];
+  const name='KP Musan stalls',pair='KP Musan grain stall';
+  assert.ok(!scene.getObjectByName(name));
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(name)&&local.deck(...at(0,30))==null);
+  const saved=displayHour;
+  for(const h of [10,16]){
+    displayHour=h;
+    await local.prime(x,z,collider);
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    const rows=scene.getObjectByName(name),people=scene.getObjectByName(pair);
+    assert.ok(rows&&people?.visible);
+    assert.ok(Math.abs(local.deck(...at(0,30))-y-.037)<.001);
+    assert.ok(Math.abs(local.deck(...at(0,39.427))-y-.214)<.001);
+    displayHour=18;
+    local.update({x,z},new Map(),collider,()=>({k:'bare'}));
+    assert.equal(people.visible,false);
+    await local.prime(0,0,collider);
+    assert.ok(!rows.parent&&!people.parent);
+    assert.ok(local.deck(...at(0,30))==null);
+  }
+  displayHour=saved;
 }
 // The two street scenes sit on the Nampho paving, not on the
 // terrain below it. A change of hour closes both without a reload.
