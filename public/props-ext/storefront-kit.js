@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier', 'bowls'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -169,6 +169,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'noodles') noodlesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'photobooth') photoboothWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'copier') copierWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'bowls') bowlsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -1094,5 +1095,30 @@ function copierWindow(W, l, r, sill, trim, near, open, seed) {
   for (let i = 0; i < 5 + seed % 4; i++) {
     const h = y + .07 * i;
     W.box(u, u + .3, h, h + .068, .02, .125, i % 2 ? paper : trim, S.print, 'b');
+  }
+}
+
+// Crockery shop in Seodong. A foot ring, a flared bowl and nested rims.
+function bowlsWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .32) return;
+  const n = Math.min(4, Math.floor(span / .3)), y = sill + .07;
+  const glazes = ['#eae3d1', '#91ac9a', '#e1d6c3', '#657c8b'].map(rgb);
+  W.box(a, b, y - .05, y, .02, .285, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + span * (i + .5) / n, size = .093 + .039 * rnd(seed, i);
+    const glaze = glazes[(seed + i) % 4], count = 2 + Math.floor(3 * rnd(seed + 7, i));
+    const low = y + .135, high = low + .043 * count;
+    if (!near) {
+      W.cyl(x, .15, y, high, size * .5, size, 6, glaze, S.paint);
+      continue;
+    }
+    W.cyl(x, .15, y, y + .022, size * .48, size * .48, 8, trim, S.paint, false);
+    W.cyl(x, .15, y + .022, low, size * .5, size, 10, glaze, S.paint, false);
+    for (let j = 0; j < count; j++) {
+      const h = low + .043 * j;
+      W.cyl(x, .15, h, h + .043, size * .83, size, 10, glaze, S.paint, j === count - 1);
+    }
+    W.cyl(x, .15, high, high + .003, size * .84, size * .84, 10, mul(glaze, .63), S.paint);
   }
 }

@@ -64,6 +64,7 @@ export const DISTRICTS = [
   { files: ['beomeosa-cheongnyong'], box: [185965, 186655, 254089, 254700], tiles: [371, 373, 508, 509] }, // Beomeosa Station and Cheongnyong-dong, Busan
   { files: ['bufs-namsan'], box: [185848, 186279, 255155, 255684], tiles: [371, 372, 510, 511] }, // Busan University of Foreign Studies shopfronts, Busan
   { files: ['guseo-station'], box: [186235, 186521, 257096, 257465], tiles: [372, 373, 514, 514] }, // Guseo Station market shops, Busan
+  { files: ['seodong-miro'], box: [187374, 187621, 260731, 260948], tiles: [374, 375, 521, 521] }, // Seodong Miro Market, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
