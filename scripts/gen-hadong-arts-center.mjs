@@ -41,11 +41,16 @@ const plan=project([[-51.597,-18.463],[-21.175,-18.463],[-21.175,-28.862],
 // Keep the pad off the neighbouring blocks at the south and east.
 {
   const ref=74*105+36,cells=[];
+  // Taper the ground under the end of the terrace in decimetres.
+  // The vertex at (10,-50) also supports the neighbouring building.
+  // Keep it untouched and take up the slope on our side instead.
+  const edge=new Map([[-5*105,-12],[-4*105-2,-4],[-4*105,-21],[-4*105+1,-10]]);
   for(let j=-6;j<=6;j++)for(let i=-5;i<=5;i++){
     if(i===0&&j===0)continue;
     const [u,v]=toLocal(10*i,10*j,ry);
-    if(u< -51.5||u>47.64||v< -28.646||v>35.58||u< -21&&v< -18.347)continue;
-    cells.push([j*105+i,0]);
+    const k=j*105+i;
+    if(!edge.has(k)&&(u< -51.5||u>47.64||v< -28.646||v>35.58||u< -21&&v< -18.347))continue;
+    cells.push([k,edge.get(k)??0]);
   }
   writeLandmarkPads([[67,276,ref,cells]]);
 }

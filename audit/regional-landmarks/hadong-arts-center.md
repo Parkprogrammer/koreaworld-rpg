@@ -25,6 +25,10 @@ Turning under the canopy brought the camera within 4 cm of the soffit. Its sight
 
 ## 보행과 시야 / Walking and sight lines
 
+오프라인 지형에서는 아래층 보행로 끝에 흙이 약 91cm 솟아 있었다. 옆 건물을 받치는 지점은 그대로 두고 회관 쪽 지형 격자점 네 개를 낮췄다. 상세, 빠른 로딩, 오프라인 지형에서 아래층 평지와 뒤편 관리 통로의 바닥은 지면보다 각각 최소 17cm와 9cm 높다. 경사로를 포함해 포장면이 만나는 23곳의 높이도 맞췄다.
+
+On offline terrain, the hillside rose about 91 cm through the end of the lower walk. We lowered four terrain vertices on the hall side and kept the one under the next building intact. On all three terrain settings, the lower court clears the ground by at least 17 cm and the rear service strip by at least 9 cm. The paving meets at the same height along 23 joints, including the slopes.
+
 기존 일반 건물 1동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 78개 경로를 각각 왕복했다. 총 147,960스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 43스텝은 높이 차가 20cm 이상이었다. 최대 24.78cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 19.76cm였다.
 
 The model takes the place of 1 generic building. The walking code followed 78 routes in both directions on detailed, fast and offline terrain. Across 147,960 steps the walker stayed grounded and within 1 mm of the intended line. At the road edge, 43 steps changed height by at least 20 cm, up to 24.78 cm. Heights there matched the original road to within 0.1 mm. The largest step elsewhere was 19.76 cm.

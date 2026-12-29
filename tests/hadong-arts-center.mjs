@@ -1,7 +1,31 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {sampleTri} from '../src/streamer.js';
 import {checkCivic} from './helpers/civic-landmark.mjs';
 
 const y=.412,mid=y+2.324,deck=mid+2.324;
 const a=9.564,d=15.276,r=16.588,v=9.686,w=12.875;
+
+// The offline hillside rises at the end of the river terrace.
+// Combine measured heights outside the pad with the generated
+// offsets inside it, in the same 10 m triangles as the game.
+const atlas=JSON.parse(readFileSync('public/data/korea-atlas.json'));
+const ref=74*105+36;
+const pads=atlas.cfg.pads.filter(([x,z,k])=>x===67&&z===276&&k===ref);
+assert.equal(pads.length,1);
+const rows=pads[0][3],cells=new Map(rows);
+assert.equal(cells.size,rows.length);
+assert.ok(!cells.has(0),'preserve the ground reference');
+assert.ok(!cells.has(-5*105+1),'leave the next building on its own ground');
+function checkEdge(i,j,x,z,offline){
+  const k=105*j+i;
+  const H=[k,k+1,k+105,k+106].map((q,n)=>cells.has(q)?cells.get(q)*.1:offline[n]);
+  assert.ok(sampleTri(H,2,2,10*i,10*j,10,x,z)<y-.05,'ground through terrace at '+x+','+z);
+}
+checkEdge(0,-4,6.94,-36.94,[0,1.9,0,0]);
+checkEdge(0,-5,5.05,-45.05,[0,2.5,0,1.9]);
+checkEdge(0,-5,4.52,-47.36,[0,2.5,0,1.9]);
+checkEdge(-2,-5,-20,-41.67,[2.8,0,0,0]);
 await checkCivic({
   id:'hadong-arts-center',x:67340,z:276720,ry:-1.343,h:22.916,dem:17.9,
   hidden:[4],excludeYards:true,fallback:119.4,clearance:7,meshClearance:7,
