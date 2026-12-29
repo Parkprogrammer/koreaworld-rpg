@@ -213,6 +213,11 @@ export function fitChimchon(samples,crossings,px,pz){
 
 // Kimchaek. Both scenes keep the original relief and road surfaces.
 export const jangsusan={x:-98714.5727,z:-186493.7381,y:56.97,angle:198.10909956};
+// Eojeok Island, Uiju. The stepped roofline dates from the rebuilding
+// after the 2024 floods. Both sides of the lane are estimates.
+export const eojeok={x:-216088.78543,z:-294524.38222,angle:-38,y:11,lat:40.221068564,
+  pads:[[0,-2,99,65,11,7],[-173,33,47,76,11,8]]};
+
 export const washingStones={x:195727.796875,z:-344300.5,y:4.2,angle:-12.35284442835};
 export const tiledLane={x:194359.85,z:-344872.453125,y:26.9,angle:-178.921};
 
@@ -750,6 +755,7 @@ function siteGrades(sites) {
   // The market replaces one estimated volume outside the landmark list.
   sites.push(musanMarket);
   const cells=new Map(),runs=runEdges(sites.find(p=>p.pistes)?.pistes);
+  sites.push(eojeok);
   // The estimated lots at Unpha use the tree clearance index without
   // registering their individual homes on the map or grading the road.
   for(const p of [taechong,tanchonStation,...sites])for(const [index,area] of [...(p.pads||[]),...(p.clear||[])].entries()){
@@ -1227,6 +1233,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     jangchon: [38.98696237,125.843229234,311.113,-0.109],
     sinhung: [39.913941691, 127.527108259, 280.2105878, -0.158],
     jangsusan: [39.247631555, 125.859314877, 186.7671004, -0.214],
+    eojeok: [40.220800812, 124.52930958, -37.4533855, -0.104],
     washingStones: [40.669643113,129.195826417,103.69491,.171],
     tiledLane: [40.674896449,129.180665718,167.01824,.067],
     chongjinLake: [41.781728235,129.803685313,229.481,-.013],
@@ -1294,6 +1301,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '장천리 농장마을' ? 'jangchon'
       : name === '함흥 신흥관' ? 'sinhung'
       : name === '평성 장수산려관' ? 'jangsusan'
+      : name === '의주군 어적도 살림집 (위치 추정)' ? 'eojeok'
       : name === '김책역 북쪽 빨래터' ? 'washingStones'
       : name === '김책시장 북쪽 기와골목' ? 'tiledLane'
       : name === '청진청년공원 호수' ? 'chongjinLake'
@@ -1540,6 +1548,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const vegetables=streetDisplays([kitchenGardens],'north-kitchen-gardens.js',192);
   const noodleGarden=streetDisplays([{x:48390.09,z:-260492.23}],'north-sinhung-street.js',244);
   const hotelCourt=streetDisplays([jangsusan],'north-jangsusan-yard.js',188);
+  const riverHomes=streetDisplays([eojeok],'north-eojeok.js',834,98);
   const shallows=streetDisplays([washingStones],'north-kimchaek-river.js',325);
   const cottages=streetDisplays([tiledLane],'north-kimchaek-lane.js',228);
   const beach=streetDisplays([chongjinBeach],'north-beach.js',503);
@@ -1835,6 +1844,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(balcony)work.push(balcony);
     const forecourt=hotelCourt.refresh(x,z,collider);
     if(forecourt)work.push(forecourt);
+    const village=riverHomes.refresh(x,z,collider);
+    if(village)work.push(village);
     const waterline=shallows.refresh(x,z,collider);
     if(waterline)work.push(waterline);
     const homes=cottages.refresh(x,z,collider);
@@ -2052,6 +2063,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       vegetables.release();
       noodleGarden.release();
       hotelCourt.release();
+      riverHomes.release();
       shallows.release();
       cottages.release();
       beach.release();
@@ -2196,6 +2208,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       vegetables.current?.watch(treeSeason);
       noodleGarden.current?.watch(treeSeason);
       hotelCourt.current?.watch(treeSeason);
+      riverHomes.current?.watch(treeSeason,light,pos);
       shallows.current?.watch(treeSeason,light,pos);
       cottages.current?.watch(treeSeason,light,pos);
       beach.current?.watch();
