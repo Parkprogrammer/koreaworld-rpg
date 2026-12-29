@@ -345,6 +345,8 @@ export async function connect(ctx) {
     d.addEventListener('close',()=>{
       loads.cancel();
       d.remove();
+      // A detached dialog can still own the last view through a focused control.
+      reset();
       // Ignore late close events.
       if (dialog === d) dialog = pending = null;
       window.__i18n?.releaseDetached?.();
