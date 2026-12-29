@@ -72,9 +72,13 @@ function delayFeeders(legs, services, query) {
     const origin = latestOrigin(service, feeder.end, deadline, query);
     const delay = origin + service.elapsed[feeder.end] - feeder.arrive;
     if (delay <= 0) continue;
+    // As with alternate lines, never trade a published run for an
+    // interpolated one just to shorten the wait at the interchange.
+    const inferred = originEstimated(service, origin);
+    if (inferred && !originEstimated(service, feeder.depart - service.elapsed[feeder.start])) continue;
     feeder.depart += delay;
     feeder.arrive += delay;
-    feeder.estimated = originEstimated(service, origin) || service.travelEstimated;
+    feeder.estimated = inferred || service.travelEstimated;
     if (walk) {
       walk.depart += delay;
       walk.arrive += delay;
