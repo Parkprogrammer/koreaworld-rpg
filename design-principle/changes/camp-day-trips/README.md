@@ -1,7 +1,7 @@
 # 야영장 근처 체험마을 / Activity villages near a campsite
 
-- Before (main) `904f6a92ca0298855228d9939f48a599d3f48f25`
-- After (code) `839168f2f91e9964278ccc1273ff509ba563d031`
+- Before (main) `17488bb112bce80fb93f0bda8829a15255957c4f`
+- After (code) `986af40168ff2dad8c67cb68f5fddbd112c3c12c`
 
 실제 사계절 캠핑 도장 패널을 고정 색상과 너비의 테스트 화면에서 실행했습니다. `npm run ui:visual`로 1280 x 720 데스크톱과 320 x 640 터치 화면을 한국어와 영어로 비교했습니다. 좌표는 북위 37.5도, 동경 127도입니다. 도장과 목표가 없는 상태에서 강원, 봄, 모든 유형과 부대시설을 선택하고 거리순 세 번째인 홍천군 토리아이글램핑을 열었습니다.
 
