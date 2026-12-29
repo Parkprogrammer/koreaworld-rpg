@@ -41,6 +41,7 @@ export function platform(env, out, p, what) {
   const c = cos(p.yaw);
   const s = sin(p.yaw);
   out.path(p.x - c * w / 2, p.z + s * w / 2, high + h, p.yaw, [[0, 0], [w, 0]], d / 2);
+  return high;
 }
 
 /** Peppers on a dark net, raked into a thin uneven layer */
