@@ -36,6 +36,13 @@ for (const path of ['public/journey/rural/index.js', 'public/journey/rural/villa
   const { selected } = plan([path], undefined, () => '');
   assert.ok(selected.has('village-programs.mjs') && selected.has('village-guide.mjs'), path);
 }
+for (const path of ['public/journey/culture-calendar.js', 'public/journey/culture-calendar-core.js',
+  'public/journey/culture-calendar.css', 'public/journey/culture-months.json', 'public/journey/city-data.js',
+  'data/places/culture-dates.json', 'data/places/regional-areas.json.gz', 'scripts/journey/culture-months.mjs',
+  'scripts/regional-services/culture-dates.py', 'scripts/regional-services/import-festival-venues.py']) {
+  const { selected } = plan([path], undefined, () => '');
+  assert.ok(selected.has('culture-calendar.mjs'), path);
+}
 
 for (const path of ['data/sea/fishing-shores.json', 'public/countryside/compact.js', 'scripts/import_fishing_shores.py',
   'scripts/lib/country/fishing-shores.mjs', 'tests/fishing-shores.py']) {
