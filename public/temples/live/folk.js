@@ -10,7 +10,7 @@ import { SEAT } from '../pieces/yard.js';
 import { SWEEP } from './crew.js';
 import { routeOf } from './walker.js';
 
-const [MOST, LOW] = [9, 5];
+const [MOST, LOW] = [9, 3];
 const VEST = 0x8b7a5c; // over the clothes of a guest of the temple stay
 const COLOURS = [0x6b2f45, 0x30476b, 0x4d5b3a, 0x7a3a2a, 0x3d3d46, 0xc9c2b4, 0x594a6e, 0x2f5a5a];
 const BUSY = [.35, .35, .5, .7, .85, .55, .5, .6, .6, 1, .9, .4]; // by month, of a day off
