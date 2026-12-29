@@ -1,5 +1,14 @@
 # 국립민속박물관 파주 / National Folk Museum of Korea, Paju
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](paju-folk-archive-review.jpg)
+
+왼쪽은 교체 전(`15cee3e50`), 오른쪽은 교체 후(`4dbe3a1a7`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`15cee3e50`, left) and after (`4dbe3a1a7`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 37.7872082, 126.6931853, 방향은 131.73°, 높이는 1.67m, 상하 각도는 9.02°, 시야각은 54°다.
+
+The last pair above was captured at 13:00 in clear summer weather. Camera settings were 37.7872082, 126.6931853 (latitude, longitude), heading 131.73°, height 1.67 m, pitch 9.02° and field of view 54°.
 
 ## 위치와 자료 / Site and references
 
@@ -26,6 +35,12 @@ Two wings project from a long rear range. Double steel flanges frame their windo
 
 The first unbroken stone apron now has joints and low planters with wooden seats. The seats are included in the walking collision check. Making the planters 73 cm narrower preserves the paths beside them. The flights to either side of the six steps are sloped walks. The paving ends about 1.5 m before a retained outbuilding.
 
+![낮과 밤의 같은 장소 / The same views by day and at night](paju-folk-archive.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 한 동을 교체했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 53개 경로를 각각 왕복했다. 총 159,576스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 한 걸음의 최대 높이 차는 17.50cm였다.
@@ -36,6 +51,12 @@ The model replaces one generic building. The walking code followed 53 routes in 
 
 We measured the gap between the camera and the model on 76 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 18.7 cm.
 
+## 인접 운동장과 주차칸 / Neighbouring school and parking
+
+일반 건물을 지우자 대각선 방향의 옆 구역에서 박물관 쪽으로 학교 운동장이 새로 생겨 주차칸 15개가 사라졌다. 운동장과 주차장을 배치할 때도 교체 전 건물의 윤곽을 참고하도록 고쳤다. 보행을 막는 옛 건물의 충돌 판정은 남기지 않았다. 게임에서 박물관 반경 250m 안의 주차칸 467개는 교체 전과 위치와 높이가 같다.
+
+Removing the generic building let a school on the diagonally adjacent tile claim part of the site as a playing field. This displaced 15 parking spaces. School and parking placement now consult the saved outline without restoring the old walking collider. All 467 spaces within 250 m of the museum retain their original positions and heights in the game.
+
 ## 재생성 / Reproduction
 
 GLB 848,056 bytes, 13,610 triangles, 2 draws.
@@ -43,5 +64,7 @@ GLB 848,056 bytes, 13,610 triangles, 2 draws.
 ```sh
 node scripts/gen-paju-folk-archive.mjs
 node tests/paju-folk-archive.mjs
+node tests/regional-school-yard-steps.mjs
+node tests/regional-block-yards.mjs
 node tests/museum-entrance-cameras.mjs
 ```
