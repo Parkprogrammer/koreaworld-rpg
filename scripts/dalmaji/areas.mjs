@@ -1,6 +1,8 @@
-// Dalmaji-gil galleries and cafes, Busan. World metres, x east and z south.
-export const BOX = [193827, 194804, 266942, 267518];
-export const AREAS = ['art'];
+// Dalmaji-gil and Cheongsapo harbour, Busan. World metres, x east and z south.
+export const BOX = [193827, 195725, 266570, 267518];
+export const AREAS = ['art', 'harbour'];
 export function areaOf(x, z) {
-  return x >= BOX[0] && x <= BOX[1] && z >= BOX[2] && z <= BOX[3] ? 'art' : null;
+  if (x >= 193827 && x <= 194804 && z >= 266942 && z <= 267518) return 'art';
+  if (x >= 195037 && x <= 195725 && z >= 266570 && z <= 267144) return 'harbour';
+  return null;
 }
