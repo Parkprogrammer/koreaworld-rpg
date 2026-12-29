@@ -59,6 +59,24 @@ for (const [est, expected] of [
   assert.deepEqual(scheduledDay({ wd: ['15:50', '15:50', 1] }, 1), { departures: [950], estimated: false });
 }
 
+// Gwangju and Jeju ship separate Saturday and Sunday arrays. Reuse
+// one expansion without confusing interpolation with an explicit time.
+{
+  const sunday = { today: 0, yesterday: 6, tomorrow: 1 };
+  const line = (sat, sun) => withCalendar({ routes: [{ service: { wd: [], sat, sun } }] }, sunday).routes[0];
+  for (const times of [[], ['00:20', '07:30', '24:10'], ['05:00', '09:00', 5]]) {
+    const result = line(times, times.slice());
+    assert.equal(result.departures, result.previousDepartures);
+  }
+  const changed = line(['06:00', '06:40', '07:00'], ['06:00', '06:30', '07:00']);
+  assert.deepEqual(changed.previousDepartures, [360, 400, 420]);
+  assert.deepEqual(changed.departures, [360, 390, 420]);
+  const mixed = line(['06:00', '07:00', 3], ['06:00', '06:30', '07:00']);
+  assert.deepEqual(mixed.departures, mixed.previousDepartures);
+  assert.equal(mixed.previousEstimated, true);
+  assert.equal(mixed.departuresEstimated, false);
+}
+
 const load = id => JSON.parse(readFileSync(new URL('../public/data/regional-transit/' + id + '.json', import.meta.url)));
 let variants = 0;
 for (const item of load('index').regions.filter(r => r.id.startsWith('kr-'))) {

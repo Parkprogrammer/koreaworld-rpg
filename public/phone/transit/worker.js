@@ -19,10 +19,13 @@ self.onmessage = ({ data }) => {
       positions[i + 1] = projectedZ(point);
     }
     const { shifts } = data;
+    // Indices are unscaled in both formats. Divide rather than multiply
+    // by 0.1 to recover the exact doubles used on the phone.
+    const scale = shifts instanceof Int32Array ? 10 : 1;
     for (let k = 0; k < shifts?.length; k += 3) {
       const index = 2 * shifts[k];
-      positions[index] = shifts[k + 1];
-      positions[index + 1] = shifts[k + 2];
+      positions[index] = shifts[k + 1] / scale;
+      positions[index + 1] = shifts[k + 2] / scale;
     }
     // serviceFor owns the normalized times and offsets. This worker's
     // private route copies only need stop order and provenance afterwards.

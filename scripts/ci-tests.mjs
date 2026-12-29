@@ -386,6 +386,7 @@ const owners = [
   [/^(?:data\/shaders\/traffic-meta\/|public\/data\/traffic-meta\.json$)/, ['regional-share-cars', 'share-stripe-sides']],
   // The module test lists every import between these files, so a new one must run it.
   [/^public\/app-ext\/(?:[^/]+|regional\/.+)\.js$/, ['app-ext-modules']],
+  [/^public\/(?:app-ext\/search|i18n\/i18n)\.js$/, ['regional-close-release.test']],
   [/^public\/data\/nature-search\/[^/]+\.json$/, ['nature-district-terms']],
   // Which houses open as shops decides whether a modelled building gets a second front.
   // The list is made from every chunk and its shops. PR 1092 pruned shops without it, and main failed for an hour.

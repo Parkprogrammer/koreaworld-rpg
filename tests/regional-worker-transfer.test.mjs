@@ -69,6 +69,21 @@ test('a larger joined network keeps stop 65536 distinct from stop zero', async (
   assert.deepEqual(copy.routes[0].stops, [65536, 0]);
 });
 
+test('boarding positions transfer as exact decimetres or keep the entire double column', async () => {
+  const routes = [{ stops: [2, 0], departures: [360], offsets: [0, 10] }];
+  const stops = [{ ...point, x: -12.3, z: 0 }, point, { ...point, x: 5.6, z: 214748364.7 }];
+  const { shifts } = await capture({ stops, routes });
+  assert.ok(shifts instanceof Int32Array);
+  assert.deepEqual([...shifts], [0, -123, 0, 2, 56, 2147483647]);
+  assert.equal(shifts.byteLength, 24);
+  for (const z of [0.30000000000000004, 214748364.8, -214748364.9]) {
+    const mixed = [stops[0], point, { ...stops[2], z }];
+    const copy = await capture({ stops: mixed, routes });
+    assert.ok(copy.shifts instanceof Float64Array);
+    assert.deepEqual([...copy.shifts], [0, -12.3, 0, 2, 5.6, z]);
+  }
+});
+
 test('worker recycles survey coordinates after estimating times and before walking', async () => {
   const original = globalThis.self;
   let journey;
@@ -92,6 +107,15 @@ test('worker recycles survey coordinates after estimating times and before walki
     self.onmessage({ data: { from: 0, to: 3, minute: 360 } });
     assert.deepEqual(journey, local.plan(0, 3, 360));
     assert.equal(journey.legs[1].meters, 180);
+
+    // Fractional, negative positions exactly 180 m apart must still connect.
+    const survey = Float64Array.of(36, 127, 36, 127.02, 36, 127.04, 36, 127.06);
+    const compact = Int32Array.of(1, -1803, 21, 2, -3, 21);
+    const fresh = [{ stops: [0, 1], departures: [360] }, { stops: [2, 3], departures: [385] }];
+    self.onmessage({ data: { positions: survey, shifts: compact, routes: fresh } });
+    assert.deepEqual([...survey.slice(2, 6)], [-180.3, 2.1, -0.3, 2.1]);
+    self.onmessage({ data: { from: 0, to: 3, minute: 360 } });
+    assert.deepEqual(journey, local.plan(0, 3, 360));
   } finally {
     if (original === undefined) delete globalThis.self;
     else globalThis.self = original;
