@@ -1,5 +1,15 @@
 # 부평아트센터 / Bupyeong Arts Center
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](bupyeong-arts-center-review.jpg)
+
+왼쪽은 교체 전(`3947a9480`), 오른쪽은 교체 후(`fdf33656b`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`3947a9480`, left) and after (`fdf33656b`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 37.4827102, 126.7044073, 방향은 132.00°, 높이는 1.69m, 상하 각도는 14.27°, 시야각은 82°다.
+
+The last pair above was captured at 13:00 in clear summer weather. Camera settings were 37.4827102, 126.7044073 (latitude, longitude), heading 132.00°, height 1.69 m, pitch 14.27° and field of view 82°.
+
 ## 위치와 자료 / Site and references
 
 인천 십정동 아트센터로 166에 있는 부평아트센터는 2010년 문을 열었다. 한국문화예술회관연합회가 소개한 두 실내 공연장과 야외공연장, 간삼건축이 설명한 공원과 공연장 사이의 외부 데크를 기준으로 배치했다.
@@ -31,6 +41,12 @@ The angled sign was hard to pick out against the lobby after dark. Warm light on
 아래 통로에서 올려다본 로비는 초기 모형에서 방마다 불이 따로 켜진 것처럼 보였다. 건축가의 저녁 사진을 참고해 곡면 유리와 양쪽 로비에 같은 빛을 이어 주었다. 안쪽 기둥과 난간은 유리 너머로 어둡게 보인다. 창 너머의 깊이와 조명 색은 추정했다.
 
 In the first version, the lights seen from the lower passage suggested separate offices. The architects’ evening views show a continuous foyer. Warm light now crosses the bowed glass and both lobbies, with the columns and railing in silhouette. The apparent depth behind the glass and the colour of the lighting are estimates.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](bupyeong-arts-center.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 

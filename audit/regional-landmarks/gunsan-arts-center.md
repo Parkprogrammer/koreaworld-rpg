@@ -1,5 +1,15 @@
 # 군산예술의전당 / Gunsan Arts Center
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](gunsan-arts-center-review.jpg)
+
+왼쪽은 교체 전(`3947a9480`), 오른쪽은 교체 후(`fdf33656b`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`3947a9480`, left) and after (`fdf33656b`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 35.9607602, 126.7061714, 방향은 52.35°, 높이는 1.711m, 상하 각도는 11.19°, 시야각은 79°다.
+
+The last pair above was captured at 13:00 in clear summer weather. Camera settings were 35.9607602, 126.7061714 (latitude, longitude), heading 52.35°, height 1.711 m, pitch 11.19° and field of view 79°.
+
 ## 위치와 자료 / Site and references
 
 백토로 203에 있는 군산예술의전당은 2013년 5월 1일에 개관했다. 건축사무소가 공개한 설계 설명과 광장에서 본 사진을 기준으로 높이가 다른 두 공연장, 꺾이는 유리 로비와 연결 통로의 위치를 잡았다.
@@ -31,6 +41,12 @@ From the road the forecourt looked like one white slab. Staggered granite joints
 정원 전체의 중심으로 배치를 결정하자 광장 밖의 벤치와 정자까지 사라졌다. 이제 광장 경계 안이나 경계에서 2m 이내에 중심이 있는 시설과 식재만 제외한다. 이 타일의 1,957개 중 56개가 빠졌다. 그중 39개는 바닥이나 벽의 평면 범위와 겹쳤다. 남은 1,901개의 범위는 벽이나 보행면과 만나지 않는다. 광장 밖 정자 한 곳과 벤치 세 곳도 남았다.
 
 Using the centre of each garden removed seats and a pergola beyond the plaza. The placement check now considers each item in a garden that straddles the boundary. It excludes items centred inside the outline or within 2 m of it. That removed 56 of the 1,957 items in the tile, including 39 whose footprints met the walls or walkable surfaces in plan. None of the remaining 1,901 footprints touch them. The pergola and three benches outside the plaza remain.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](gunsan-arts-center.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 
