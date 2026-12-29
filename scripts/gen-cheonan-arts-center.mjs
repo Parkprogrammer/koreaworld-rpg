@@ -11,7 +11,7 @@ import {writeLandmarkPads} from './lib/landmark-pads.mjs';
 import {clearLandmarkTrees} from './lib/landmark-tree-clear.mjs';
 
 const id='cheonan-arts-center',name='천안예술의전당',x=21856,z=89922,ry=-.529;
-const entry=.864,skirt=-14.327,top=35.839;
+const entry=.864,skirt=-14.327,top=35.839,wideR=163.884;
 // Keep the fly tower lettering dark blue by day. Only the faces light up.
 const skin=civicGlass({seed:1144336892,base:[34,80,94],rough:.254,metal:.228,occupancy:.32,
   amber:[[52,65,85],[246,218,164]]});
@@ -78,12 +78,19 @@ const plan=project([[-87.813,-37.24],[-81.92,-46.85],[-42.63,-48.92],[-15.422,-5
     const R=hypot(u-122.74,v-53.98);
     if(u< -96||u>56||v>54||v< -94||R>174&&v< -41)continue;
     if(u>21&&v>15)continue;
+    // Clip the two opposite corners beside the neighbouring parking
+    // rows. The terrace would lift the far end of a five-metre stripe.
+    if(abs(u-v)>140)continue;
     const ramp=min(0,(v-30)*.225);
     const drop=clamp((-u-34)/39)*max(-7.41,ramp);
     const hill=clamp((-v-14)/39)*clamp((R-160)/21);
     const below=clamp((v-44)/16)*clamp((-u-12)/11);
     const yard=clamp((-u-63)/9)*clamp((v-1)/7)*clamp((29-v)/6);
-    const grade=drop-hill*min(6.1,max(0,8.4+drop))-below*2.814-yard*.94;
+    let grade=drop-hill*min(6.1,max(0,8.4+drop))-below*2.814-yard*.94;
+    // Cut back the ridge under the descending stone courses. Follow
+    // the radius of the landing until the paving meets the grass.
+    if(u> -40&&u< -13&&v< -25&&R>wideR)
+      grade=min(grade,-1.3-(R-wideR)*.145);
     cells.push([k-ref,round(10*grade)]);
   }
   writeLandmarkPads([[21,89,ref,cells]]);
@@ -197,7 +204,7 @@ const bay=i=>-162.675+i*46.751/16;
 const rim=(i,r)=>lobby(bay(i),r);
 const sill=entry+5.544,upper=sill+1.226,crown=entry+15.914,eaves=crown+3.563;
 const doorR=155.824,outerR=158.073;
-const courtDepth=3.374,wideR=163.884,narrowR=wideR-courtDepth;
+const courtDepth=3.374,narrowR=wideR-courtDepth;
 const taper=i=>clamp((i-7)/3);
 const pavement=i=>rim(i,wideR-courtDepth*taper(i));
 function sector(i,a,d){

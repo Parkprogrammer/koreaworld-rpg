@@ -22,12 +22,20 @@ const cells=rows[0][3],map=createKoreaTiles('.');
 map.roadsAround(x,z);
 const roads=map.segsNear(x,z,172);
 assert.ok(roads.length&&cells.length>80);
+// One paint sample from each parking row beside the site. Changing
+// any of the four corners of its 10 m cell can tip a five-metre stripe
+// into the ground even when both ends still clear the paving.
+const stripes=[
+  [21744.135,89922.745],[21959.34,89860.689]
+];
 const seen=new Set([datum]);
 for(const [offset]of cells){
   const i=datum+offset;
   assert.ok(!seen.has(i));
   seen.add(i);
   const u=21000+(i%105-2)*10,v=89000+(Math.floor(i/105)-2)*10;
+  for(const [px,pz]of stripes)
+    assert.ok(Math.max(Math.abs(u-px),Math.abs(v-pz))>=10,'parking stripe reached at '+[px,pz]);
   for(const [a,d,p,q,w]of roads)
     assert.ok(map.segP(u,v,a,d,p,q)[0]>w+Math.SQRT2*10,'road reached at '+[u,v]);
 }
@@ -38,7 +46,19 @@ await checkCivic({
   clearance:12.1,pathClearance:4.6,meshClearance:4.6,
   clearWalk:[[-9.2,-34.55,'대공연장'],[-44.117,30.873,'미술관'],[-30.77,10.12,'통로'],
     [-76.713,4.683,'야외공연장'],[-82.421,-12.481,'아래층']],
-  check({wall,walk,roof,sight,nightAt,nightBelow}){
+  check({wall,walk,floor,roof,sight,nightAt,nightBelow}){
+    // The front slope crosses the east-west terrain edge at Z=89880.
+    // Interpolate that edge under the same stones the player walks on.
+    const heights=new Map(cells);
+    for(const [X,h]of [[21842.1,-2.862],[21844.67,-2.453],[21851.4,-1.872],[21858.2,-1.611]]){
+      const fx=(X-21000)/10,i=Math.floor(fx),t=fx-i;
+      const k=90*105+i+2-datum;
+      const ground=((1-t)*heights.get(k)+t*heights.get(k+1))*.1;
+      assert.ok(h-ground>.2,'grass reaches the entrance paving at '+X);
+      const [u,v]=toLocal(X-x,89880-z,ry);
+      floor?.(u,v,h,h);
+      roof?.(u,v,h,.015,h+1.6);
+    }
     if(nightAt){
       // Sample the first, middle and last characters on the turned stage house.
       for(const [offset,h]of [[-5.281,32.529],[0,31.974],[5.5,31.417]]){

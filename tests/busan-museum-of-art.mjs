@@ -13,6 +13,13 @@ const own=tile.filter(([,,ref])=>ref===datum);
 assert.equal(own.length,1);
 const cells=own[0][3];
 assert.ok(cells.length>50);
+// One paint sample from each parking row beside the site. Changing
+// any of the four corners of its 10 m cell can tip a five-metre stripe
+// into the ground even when both ends still clear the paving.
+const stripes=[
+  [190432.313,266237.812],[190462.696,266284.844],[190471.761,266298.264],
+  [190483.376,266317.114],[190519.824,266181.287],[190569.133,266261.056]
+];
 const occupied=new Set();
 for(const [,,ref,changes]of tile){
   if(ref===datum)continue;
@@ -31,6 +38,8 @@ for(const [offset]of [[0],...cells]){
   assert.ok(!occupied.has(i),'overlapping tile correction');
   occupied.add(i);
   const X=190000+(i%105-2)*10,Z=266000+(Math.floor(i/105)-2)*10;
+  for(const [px,pz]of stripes)
+    assert.ok(Math.max(Math.abs(X-px),Math.abs(Z-pz))>=10,'parking stripe reached at '+[px,pz]);
   for(const [a,b,p,q,w]of roads)
     assert.ok(K.segP(X,Z,a,b,p,q)[0]>w+Math.SQRT2*10,'road reached at '+[X,Z]);
 }

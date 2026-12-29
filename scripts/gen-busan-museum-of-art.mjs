@@ -53,7 +53,9 @@ const plan=project(rect(-48.376,44.713,-69.826,65.291));
     if(key===datum)continue;
     const X=190000+(i-2)*10,Z=266000+(j-2)*10;
     const [u,v]=toLocal(X-x,Z-z,ry);
-    if(u< -45||u>39||v< -64||v>56)continue;
+    // End the apron before its outer triangles reach the parking
+    // rows along the two sides of the museum.
+    if(u< -40||u>37||v< -64||v>56)continue;
     if(roads.some(([a,d,p,q,w])=>map.segP(X,Z,a,d,p,q)[0]<=w+10*Math.SQRT2))continue;
     const slope=min(0,(v+42)*.114,(u+29)*.085);
     cells.push([key-datum,round(slope*10)]);
