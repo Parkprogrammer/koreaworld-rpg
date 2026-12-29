@@ -2092,9 +2092,9 @@ export function createNpcManager(
         if (forward>score) { score=forward; pick=link; }
       }
     }
+    if (!a._g && a.npc?.walkTo) pick = commuteTurn(a, use, pick);
     // 추적 NPC만 갈림길에서 목적지 앵커에 가장 가까워지는 길을 고른다
     if (a._g) for (const l of use) { const p = l[0].p, j = l[1] ? 0 : p.length - 2, q = d2(p[j], p[j + 1], ...a._g); if (q < b) { b = q; pick = l; } }
-    if (!a._g && a.npc?.walkTo) pick = commuteTurn(a, use, pick);
     availableWays.length = preferredWays.length = 0;
     // A usable pavement exit takes priority over a forced U-turn.
     if (pick && hop && !a._g && hRd(hop[0].tx,hop[0].tz)) pick=null;
