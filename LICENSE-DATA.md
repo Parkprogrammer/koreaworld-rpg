@@ -47,6 +47,8 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   Solar outlines marked 1 in `data/energy/solar-parks.json` come from OpenStreetMap contributors (ODbL-1.0).
   풍력발전기와 태양광 단지 위치: 한국에너지공단 풍력기 위치정보(이용허락범위 제한 없음), Global Renewables Watch(MIT, 일부 외곽선은 OpenStreetMap ODbL).
 - Public cemeteries and hot springs outside Seoul / 서울 밖 공원묘지와 온천 (`public/data/country/cemeteries.json`, `springs.json`): bus stop names from data.go.kr (no restriction on use) and OpenStreetMap contributors via Overture Maps (ODbL-1.0); clearings from ESA WorldCover 2021 (CC BY 4.0); outlines of buildings from the regional tiles named here (V-World KOGL Type 1, OpenStreetMap ODbL-1.0); firms from Overture Maps places (CDLA-Permissive-2.0). Grounds and choice of building are estimated
+- Arboretums, garden parks and public zoos / 수목원, 국가정원, 공영 동물원 (`data/gardens/`, `public/data/country/gardens.json`): facts from the tourism information of the Korea Tourism Organization (KOGL Type 1), cities, arboretums and press, every row in `data/gardens/README.md`;
+  outlines, names, ways and water in `data/gardens/osm.json` from OpenStreetMap contributors (ODbL-1.0) via OpenFreeMap
 - Seongbukcheon / 성북천 (`data/seongbukcheon-line.json`, `data/seongbukcheon-footbridges.json`, `public/data/seongbukcheon.json`): stream line, paths and footbridges from OpenStreetMap contributors via Overture Maps (ODbL-1.0); street heights from the NGII HD road map (국토지리정보원 정밀도로지도, KOGL Type 1). Width, banks and depth are estimates. See [docs/SEONGBUKCHEON.md](docs/SEONGBUKCHEON.md)
 - Trees along Seongbukcheon / 성북천 가로수 (`public/data/seongbukcheon-trees.json`): species by 50 m cell from 서울시 가로수 위치정보 2026 (서울 열린데이터광장, 공공누리 제1유형). Side and spacing are estimates.
 - Recreational forests, camp sites and hot springs / 자연휴양림, 캠핑장, 온천 (`data/retreats/`, `public/data/country/retreats.json`): national standard data of recreational forests
@@ -150,6 +152,9 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Public service points outside Seoul (`public/data/civic-kr/`, `data/gov/overture-korea-services.json`, `scripts/bake-civic-kr.mjs`):
   Overture Maps Foundation places 2026-11-18.0 (CDLA-Permissive-2.0, OpenStreetMap-derived parts ODbL-1.0). Points only, no names.
   서울 밖 공공시설 점(학교, 행정복지센터, 병원, 도서관, 보건소, 경찰, 소방): Overture Maps places. 이름과 학교급은 없습니다.
+- 지방 어린이보호구역 접근로 / Estimated regional school approaches (`data/places/school-approaches.json`, KSA1 section of `public/data/school-zones-korea.bin`):
+  local governments, [전국어린이보호구역표준데이터](https://www.data.go.kr/data/15012891/standard.do),
+  2026 reference dates, 이용허락범위 제한 없음. [Selection, estimates and limits](docs/REGIONAL-SCHOOL-APPROACHES.md).
 - Nationwide governance school and library estimates outside Seoul (`public/data/gov/korea-gov.json`):
   Korea Institute of Educational Facility Safety, [초중등학교위치](https://www.data.go.kr/data/15159184/fileData.do) (2026-09-20)
   and the [national library directory](https://www.data.go.kr/data/15013109/standard.do) (2019 to 2026). Both directories permit unrestricted use.
