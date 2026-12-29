@@ -15,7 +15,7 @@ import {createKoreaTiles} from '../../scripts/lib/korea-tiles.mjs';
 import {localLandmarkFiles} from './landmark-meshes.mjs';
 
 // Exercise the same GLB, tile data, yaw and collision code the game loads.
-export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance=clearance,meshClearance,clearWalk=[],lookOut=[],excludeYards=false,check:inspect,entry=[0,0],fallback=dem+14.44}){
+export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance=clearance,meshClearance,clearWalk=[],lookOut=[],excludeYards=false,parkingCells,check:inspect,entry=[0,0],fallback=dem+14.44}){
   const read=file=>JSON.parse(readFileSync('public/'+file+'.json'));
   const world=read('data/world-static'),catalog=read('data/landmarks-meta');
   const {origin}=read('chunks/manifest');
@@ -45,6 +45,20 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
   const exclusion=heroLandmarkExclusion(site,X,Z),roads=K.segsNear(x,z,m.r+radius);
   assert.ok(roads.length);
   if(excludeYards)assert.ok(site.excludeYards&&exclusion.poly,'keep parking and lamps off the model');
+  if(parkingCells){
+    // block-yards.js clips the existing grid after laying out its rows.
+    // A stripe and its neighbouring spaces can touch different 2 m
+    // cells. Check the centre and four 3 m probes of each named cell.
+    assert.ok(site.excludeYards&&site.yardFootprints&&exclusion.poly);
+    const probes=[[0,0],[3,0],[-3,0],[0,3],[0,-3]];
+    const {clip,keep}=parkingCells;
+    for(const [cells,expected]of [[clip,true],[keep,false]]){
+      for(const [x,z]of cells){
+        const hit=probes.some(([a,b])=>K.pip(x+a,z+b,exclusion.poly));
+        assert.equal(hit,expected,id+' parking at '+x+','+z);
+      }
+    }
+  }
   const kept=[],replaced=[],mapped=[];
   for(const item of K.bldsNear(x,z,m.r+50)){
     const {P,x0,z0,x1,z1}=item;

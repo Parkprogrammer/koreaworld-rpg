@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {TILE,decodeTile,tileName,tileOf} from '../public/grounds/format.js';
 import {decode} from '../public/grounds/plots/format.js';
-import {xz} from '../scripts/lib/korea-cells.mjs';
-import {inside} from '../scripts/lib/grounds/shapes.mjs';
 import {createElsewhere} from '../scripts/lib/grounds/barriers/elsewhere.mjs';
 import {checkCivic} from './helpers/civic-landmark.mjs';
 
@@ -33,26 +31,6 @@ assert.ok(!present('bench',-23949.8,178172.1),'no seat on the plaza');
 // bushes. Check the 3 m probe of the 2 m yard cell at its near end.
 assert.ok(present('shrubs',-23986.6,178152.5),'shrubs beside the apron');
 assert.ok(present('shrubs',-23988.8,178150.6),'next row of shrubs');
-const {heroLandmarks}=JSON.parse(readFileSync('public/data/world-static.json'));
-const site=heroLandmarks.find(s=>s.id==='gunsan-arts-center');
-const boundary=site.exclusionPoly.map(([lat,lon])=>xz(lon,lat));
-assert.ok(inside(-23987+3,178153,boundary),'parking stripe across the shrub bed');
-// The removed lawn also left two stripes with no parking space
-// beside them. The retained row between them needs its full width.
-assert.ok(inside(-23989,178151-3,boundary),'stray line west of the shrubs');
-assert.ok(inside(-23975+3,178177,boundary),'stray line below the small hall');
-assert.ok(!inside(-23983+3,178159,boundary),'keep the adjacent parking row');
-
-// At the two returns and the angled rear wall, a divider can clear
-// the building even when neither adjacent parking space fits. Check
-// its end cell and the surviving row just beyond each bend.
-function clipped(x,z){
-  return [[0,0],[3,0],[-3,0],[0,3],[0,-3]].some(([a,b])=>inside(x+a,z+b,boundary));
-}
-for(const [x,z]of [[-23957,178065],[-23985,178071],[-23977,178075],[-23881,178075],[-23871,178117]])
-  assert.ok(clipped(x,z),'lone divider at '+x+','+z);
-for(const [x,z]of [[-23955,178061],[-23983,178073],[-23975,178071],[-23873,178105],[-23873,178121]])
-  assert.ok(!clipped(x,z),'parking row at '+x+','+z);
 for(const p of garden){
   if(Math.hypot(p.x+23928,p.z-178106)<104)
     assert.notEqual(reserved(p.x,p.z),'landmark','plot on a modelled surface at '+p.k);
@@ -61,6 +39,13 @@ for(const p of garden){
 await checkCivic({
   id:'gunsan-arts-center',x:-23928,z:178106,ry:-1.105,h:32.614,dem:20.74,
   entry:[-15.6,46.51],fallback:20.17,hidden:[4,5,9,14],excludeYards:true,
+  // Clip the stripe across the shrubs, two left by the old lawn
+  // and five dividers along the side walls. Keep the next row.
+  parkingCells:{
+    clip:[[-23987,178153],[-23989,178151],[-23975,178177],[-23957,178065],
+      [-23985,178071],[-23977,178075],[-23881,178075],[-23871,178117]],
+    keep:[[-23983,178159],[-23955,178061],[-23983,178073],[-23975,178071],[-23873,178105],[-23873,178121]],
+  },
   clearance:15,pathClearance:3,meshClearance:3,
   clearWalk:[[-15.6,47.521],[-8.85,53.571],[-22.253,54.613]],
   check({wall,walk,roof,sight}){

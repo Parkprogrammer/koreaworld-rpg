@@ -1,24 +1,14 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {xz} from '../scripts/lib/korea-cells.mjs';
-import {inside} from '../scripts/lib/grounds/shapes.mjs';
 import {checkCivic} from './helpers/civic-landmark.mjs';
-
-// Behind the main hall two parking spaces survived with a single
-// stripe. The end of each missing stripe fell in a different 2 m
-// cell from the car. Keep the neighbouring verge closed.
-const {heroLandmarks}=JSON.parse(readFileSync('public/data/world-static.json'));
-const site=heroLandmarks.find(s=>s.id==='seogwipo-arts-center');
-const boundary=site.exclusionPoly.map(([lat,lon])=>xz(lon,lat));
-const blocked=(x,z)=>[[0,0],[3,0],[-3,0],[0,3],[0,-3]].some(([a,b])=>inside(x+a,z+b,boundary));
-for(const x of [-37707,-37687]){
-  assert.ok(!blocked(x,479363),'outer parking stripe at '+x);
-  assert.ok(blocked(x-2,479363)&&blocked(x+2,479363),'verge at '+x);
-}
 
 await checkCivic({
   id:'seogwipo-arts-center',x:-37726,z:479302,ry:Math.PI,h:23.91,dem:54.86,
   entry:[-29,1.981],fallback:38.87,hidden:[13,15],excludeYards:true,
+  // The outer line of each angled space used to disappear.
+  parkingCells:{
+    keep:[[-37707,479363],[-37687,479363]],
+    clip:[[-37709,479363],[-37705,479363],[-37689,479363],[-37685,479363]],
+  },
   clearance:32,pathClearance:21,meshClearance:21,
   clearWalk:[[-32.4,3.48],[-25.74,3.41],[-19.36,7.68],[-29.4,29.7]],
   check({wall,walk,roof,sight}){
