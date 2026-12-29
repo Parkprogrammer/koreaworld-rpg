@@ -134,11 +134,31 @@ With detailed people enabled (`?people=1`), anonymous northern pedestrians borro
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 남포역의 자전거 수리와 청량음료 매대 / Bicycle repair and drinks outside Nampho Station
+
+[남포역 앞](NORTH_PHOTOS.md#nampho-stands)에서 자전거 네 대가 서 있는 광장 북쪽으로 가면 나무 상자에 앉은 수리공이 보인다. 바퀴 너머로 스패너를 돌리고 손바닥으로 타이어를 밀어 본다. 펌프 옆에는 헝겊 자루와 고무관, 땜질 재료를 넣은 작은 통이 있다.
+
+남포역 앞 대로의 북쪽 보도로 가면 파란 천막 옆에 여러 색으로 이어 붙인 양산이 서 있다. 매대에서는 봉사원이 컵을 채워 건네고 손님이 한 모금 마신 뒤 돌려준다. 두 장면은 비나 눈이 오지 않는 날 아침 8시부터 오후 6시까지 볼 수 있다. 겨울에 나뭇잎이 지면 매대는 쉰다. 사진을 바탕으로 구성한 장면으로 위치와 시간, 인물과 동작은 추정했다.
+
+Walk towards the four parked bicycles on the north side of the station square. A mechanic sits on a wooden box, adjusts the front axle with a spanner and sets the wheel spinning. On the north pavement of the station boulevard, look for a blue tent and a striped parasol. The attendant fills a cup. A customer takes a sip and hands it back.
+
+Both scenes appear in dry weather from 8 am to 6 pm. The drinks stand closes when the trees are bare. The people, actions, positions and hours illustrate everyday life and are estimates.
+
 ### 라진의 자전거 보관소 / Bicycle parking in Rajin
 
 라진 시장 건너편(42.25124, 130.31523)에서 ‘자전거보관소’ 간판을 찾는다. 지붕 아래에는 24대가 서 있다. 두 줄 사이로 들어가 끝까지 걸을 수 있고, 매표 창구 옆 둥근 창으로 건너편이 보인다. 신발 공장 쪽(42.26850, 130.28858)에는 지붕 없는 거치대 두 개에 여섯 대가 있다. 주차된 자전거는 거리 풍경이다. [사진과 추정 범위](NORTH_PHOTOS.md#rajin-bikes)
 
 Opposite the market in Rajin (42.25124, 130.31523), look for the 자전거보관소 sign. Walk between the rows of 24 parked bicycles and look through the circular opening beside the booth. Two open racks near the shoe factory (42.26850, 130.28858) hold another six. The parked bikes are scenery. [Photo references and estimates](NORTH_PHOTOS.md#rajin-bikes)
+
+### 함흥 신흥관 / Sinhung Restaurant, Hamhung
+
+지도에서 **함흥 신흥관**을 고르면 분수 뒤로 흰 박공과 청록색 기와가 겹쳐 보인다. 정원 한쪽에 선 둥근 분수는 중심에서 금속관이 여러 방향으로 뻗어 있다. 큰길에서 돌길을 따라 여덟 계단을 오르면 긴 회랑에 닿는다. 위를 보면 창살과 처마를 받치는 공포가 보인다. 건물 가운데는 하늘이 보이는 안뜰 두 곳이 있다.
+
+[거리 사진과 지도](NORTH_PHOTOS.md#sinhung)에서 확인할 수 있는 정면과 모서리를 중심으로 만들었다. 지붕 높이와 뒤쪽 배치, 계단 수, 여름에 분수대에 물을 채우는 모습은 추정했다. 식당 내부는 들어갈 수 없다.
+
+Choose **Sinhung Restaurant, Hamhung** to look past the metal fountain towards layers of green tiles. Follow the paving to the eight steps under the balcony. Pause at the columns for the timber brackets and the screened gables. From above you can see two open courts.
+
+The outside follows the mapped walls and the [street photographs](NORTH_PHOTOS.md#sinhung). Roof heights, rear wings, stair count and summer water are estimates. The interior is closed.
 
 ### 평성 장수산려관 / Jangsusan Hotel in Pyongsong
 
@@ -901,6 +921,16 @@ The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors
 
 Search for **Potato Fields, Taehongdan** and follow the tyre marks downhill. White flowers fill the rows beside a blue tractor in summer. In autumn, walk behind the red digger to see its open belt. On dry days a worker in a straw hat holds a sack open and picks up potatoes. The machinery and sacks stay after dusk. In spring and after the autumn harvest, only the ridges and tracks remain. [Field photographs and placement](NORTH_PHOTOS.md#taehongdan)
 
+### 신도군 비단섬 갈대밭 / Pidan Island reed beds in Sindo County
+
+**신도군 비단섬 갈대밭 (위치 추정)**에서 물길을 따라가면 이중 수문과 작은 콘크리트 다리가 보인다. 다리 건너편 양수장에는 갈대로 엮은 울타리와 손수레가 있다. 녹색 트랙터 옆을 돌아 마당으로 들어가거나, 흙길의 바퀴 자국을 따라가 보자. 베었던 자리에는 봄에 새순이 돋고 가을에는 이삭이 핀다. 늦가을부터 겨울에는 길 옆에 갈단을 묶어 세워 둔다.
+
+물길과 다리, 양수장 자리는 지도에서 가져왔다. [사진과 위성 영상](NORTH_PHOTOS.md#sindo)을 바탕으로 갈대밭 범위와 수문, 건물 정면과 기계 배치를 추정했다. 갈단의 수와 수확 시기는 장면 연출용이다.
+
+Look up **Reed beds on Pidan Island, Sindo (approximate location)**. Follow the water to a pair of sluice gates and a concrete bridge. Across the road, a handcart stands beside a reed screen at the pumping station. Walk past the green tractor into the yard or follow the wheel ruts along the bank. New shoots rise from the cut patch in spring. The reeds flower in autumn. Sheaves stand beside the track from late autumn through winter.
+
+The watercourse, bridge and pumping station follow the map. The reed bed boundaries, gates, facade and placement of equipment are estimates based on [photographs and satellite imagery](NORTH_PHOTOS.md#sindo). The number of sheaves and harvest dates are illustrative.
+
 ### 만포 포상 농로 / Posang Farm Track, Manpo
 
 **만포 포상 농로**를 검색하면 달구지가 보이는 길에 선다. 채소 이랑 사이로 들어가면 누운 황소의 코뚜레에서 마부의 손을 지나 짐칸에 묶인 고삐가 보인다. 맑은 낮에 사람들이 포대를 든 채 잠시 쉬고, 밤이 되거나 비나 눈이 오면 달구지만 남는다. 농로를 따라가다 보면 굽은 길에 맞춰 이랑의 방향이 달라진다. 가을에는 베어 낸 옥수숫대를 묶어 밭에 세워 두고 겨울에는 그루터기와 마른 잎이 남는다.
@@ -946,6 +976,16 @@ Search **Rajin Fishing Village Lane** to start at the seaward end of the road. L
 Follow the scalloped green caps along the brick walls. Flagstones lead through each gate to the front steps. Look for fish and washing hung out to dry, and bicycles with luggage racks. In winter the pollards lose their leaves. The device's reduced motion setting keeps both the fish and clothes still.
 
 [거리 사진과 위치 자료 / Street photographs and location](NORTH_PHOTOS.md#rajin-shore-homes)
+
+### 은파군 대청리 살림집 / Taechong-ri Houses, Unpha County
+
+지도에서 **은파군 대청리 살림집**을 고르면 남쪽 길 건너로 붉은 기와지붕과 흰 박공이 보인다. 대문을 지나면 한쪽 창 밑에는 장독이, 맞은편에는 두둑을 나눈 작은 밭이 있다. 가을걷이 뒤에는 골이 그대로 드러난다. 해가 질 무렵이면 집마다 다른 방의 커튼 뒤로 불빛이 비친다.
+
+살림집은 79채로 구성했다. 위성 영상에서 본 지붕 무리와 지도에 그려진 길에 맞춰 줄을 나눴다. 집 수와 대문 자리, 텃밭과 장독, 불을 켜는 시간은 추정했다. [사진과 위치 자료](NORTH_PHOTOS.md#taechong-houses)에서 근거와 한계를 확인할 수 있다.
+
+Search for **Taechong-ri Houses, Unpha County** and look across the road at the red roofs and white gables. Through the open gates, three stone steps lead to a covered porch. Look for the jars under the window, small vegetable beds with bare furrows after harvest and different curtains lit at dusk.
+
+The 79 lots in the game follow the road grid and the grouping of red roofs visible from above. Their individual positions, number, contents and lighting are estimates. The old block on the northwest side keeps its mapped buildings. See the [photographs and placement notes](NORTH_PHOTOS.md#taechong-houses).
 
 ### 온성 남양농장 / Namyang Farm, Onsong
 

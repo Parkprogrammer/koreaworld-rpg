@@ -1041,8 +1041,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     }
     if (!k0 || simTime < krF) {
       if (!k0) krF = simTime + 6;
+      const pick = a => a !== ridingAgent && (!k0 || !a.active || a.edge?.dead);
+      // A second town can load within the six-second fill window. Keep remapped traffic,
+      // but let setOff apply the new town's density before reusing any extra slots.
+      for (const a of agents) if (a.xtra && pick(a)) a.off = true;
       anyView = true;
-      spawnAll(px, pz, a => a !== ridingAgent && (!k0 || !a.active || a.edge?.dead));
+      spawnAll(px, pz, pick);
       anyView = false;
     }
   };
@@ -1872,7 +1876,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       const c = edges[eid];
       if (portMax >= 0 && (!c.kr || c.c > portMax) ||
           c.v === cur.u && nOpen > 1 && !ag.pursuit && (portMax < 0 || portForward) && !pTurn ||
-          ok && !ok(c) || c.cf && !cur.cf && !ag.isBus || nOpen > 1 && noHw(ag, c)) continue;
+          ok && !ok(c) || c.cf && !cur.cf && !ag.isBus || nOpen > 1 && (noHw(ag, c) || !c.kr && !nodes[c.v]?.[3].length)) continue; // 서울: 끝이 끊긴 조각(교차로 안)으로도 돌지 않는다: 그 끝에 선 차가 뒤의 큰길을 막았다 (영등포)
       // Following the tangent indefinitely can trap a vehicle inside a ring.
       let sc = (cur.ring ? 0 : cur.dx1*c.dx0 + cur.dz1*c.dz0) + (ag.isBus ? (c.b ? 1.8 : -1.5) : ag.hw || ag.xo ? (c.c ? -2 : 2) : ag.fz === 'rural' ? (c.c >= 4 ? 2 : -2) : c.c <= 3 ? 0.35 : 0) + (hashSeed(c.krSeed ?? c.id, ag.slot + Mfloor(simTime)) - 0.5) * 0.55;
       // Avoid turning straight back into the other half of the same residential cul-de-sac.
@@ -3799,7 +3803,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (ag.isBus && ag.off && ag.active && ag.edge?.kr && !ag.respawn && d2 > 40000) ag.respawn = 2;
     // [BLDG-B] rush hour queues: with the player near a congestion zone, a car 150 m away off the zone's core approaches is sent back
     // (when out of view) about once a JAM_RECYCLE s at full level, and starts in a queue (pickSpawnEdge, regional.js)
-    if ((jamP || jamA || jamR) && ag.active && !ag.respawn && !ag.isBus && !ag.hw && !ag.police && !ag.emg && !ag.fz && (!ag.edge?.jc || !ag.edge?.jb && !ag.run && !ag.hl && !ag.sr && ag.bx>=0 &&
+    // Extra city traffic already starts on a red approach or feeds it by road. Recycling a moving
+    // extra into a full queue could remove it on its first turn and keep it looking for space there.
+    if ((jamP || jamA || jamR) && !(jamP && ag.xtra) && ag.active && !ag.respawn && !ag.isBus && !ag.hw && !ag.police && !ag.emg && !ag.fz && (!ag.edge?.jc || !ag.edge?.jb && !ag.run && !ag.hl && !ag.sr && ag.bx>=0 &&
         m[1]>2 && (m[4]-px)*m[7]+(m[6]-pz)*m[8]>0 && ag.edge.L - m[0] > stopRem(ag.edge)+ag.len) && !ag.edge?.ju && !ag.edge?.ja && !ag.edge?.jr && d2 > 22500 && simTime > (ag.jrT || 0) && (ag.bx < 0 || ag.edge?.el !== ag.bx && ag.motion[0] > (lights[ag.bx]?.[7]||0) + ag.len)) {
       ag.jrT = simTime + RX.JAM_RECYCLE * 0.5; if (jamP && canRetire(ag,px,pz) || hashSeed(ag.slot, Mfloor(simTime)) < jamL * 0.5) ag.respawn = ag.jrF = 1;
     }
@@ -4222,7 +4228,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       const view = pkT.get('parking-std' + x + ',' + z);
       return view || pkL?.['parking-std']?.has(x + '_' + z);
     },
-    root, graph, agents, parked, get alleys() { return LY; }, wanted, wantedSpec: WS, get chase() { return PU?.chase; }, update: updTimed, readyImpacts, pedLight, pedGo, pedLamp, get ahead() { return AH; }, get restStops() { return RST; }, get lotGates() { return LG; }, autopilot, get autopiloting() { return !!apPending || !!APM?.on; }, get apm() { return APM; }, get breakables() { return breakables; }, setBreakableLayers, nearestBus, toggleBusRide, readySignals, readySignalGlb, readyBusStops, readyRoadNames, readyIntersections,
+    root, graph, agents, parked, nextEdge: chooseNextEdge, get alleys() { return LY; }, wanted, wantedSpec: WS, get chase() { return PU?.chase; }, update: updTimed, readyImpacts, pedLight, pedGo, pedLamp, get ahead() { return AH; }, get restStops() { return RST; }, get lotGates() { return LG; }, autopilot, get autopiloting() { return !!apPending || !!APM?.on; }, get apm() { return APM; }, get breakables() { return breakables; }, setBreakableLayers, nearestBus, toggleBusRide, readySignals, readySignalGlb, readyBusStops, readyRoadNames, readyIntersections,
     onTeleport(pos, sliced) { wanted.interrupt(); ridingAgent = null; lastLightPx = NaN; pkSX = pos.x; pkSZ = pos.z; pkX = NaN; spQ = null; if (sliced) { tpQ = { x: pos.x, z: pos.z, f: 2 }; slicedGame = graph.sliced = 1; krArr = simTime; return; } refreshRegional(pos.x, pos.z); initSpawn(pos.x, pos.z); },
     // 간선 끝 신호의 차량 신호값(SIGNAL_VEH), 신호 없으면 -1, 화살표가 있으면 음수 아닌 값에 +2
     tlS,
