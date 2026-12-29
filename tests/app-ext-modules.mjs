@@ -365,6 +365,8 @@ for (const f of walk('public/app-ext')) {
       'nearby-index.json': [],
       'walking-index.json': [],
       'park-index.json': [],
+      'play-index.json': [],
+      'play.js': ['./lookup.js', './place.js'],
       'nearby.js': ['./indexing.js', './lookup.js', './place.js'],
       'indexing.js': [],
       'place.js': [],
@@ -421,7 +423,7 @@ for (const f of walk('public/app-ext')) {
     for (const spec of imps) assert.ok(fs.existsSync(new URL(spec, new URL('../' + f, import.meta.url))));
   } else if (f === 'public/app-ext/search-civic.js') {
     // The on-demand adapter shares the existing coverage and tile cache.
-    assert.deepEqual(imps, ['./search-civic-query.js', './regional/education.js', './regional/nearby.js', '../lib/civic-kr.js', '../lib/civic-kr-core.js']);
+    assert.deepEqual(imps, ['./search-civic-query.js', './regional/education.js', './regional/play.js', './regional/nearby.js', '../lib/civic-kr.js', '../lib/civic-kr-core.js']);
   } else if (f === 'public/app-ext/search-parking.js') {
     assert.deepEqual(imps, ['../traffic-ext/parking-lots-tile.js', './regional/lookup.js', './search-civic-query.js']);
   } else if (f === 'public/app-ext/search.js') {

@@ -78,8 +78,8 @@ def region(item, codes):
 
 
 def download(table, read=get, *, classify_library=False, classify_sports=False, classify_markets=False,
-             classify_museums=False, park_types=False):
-    if park_types and table.pk != 15012890:
+             classify_museums=False, park_types=False, play_equipment=False):
+    if (park_types or play_equipment) and table.pk != 15012890:
         raise ValueError("Park classification requires the urban parks register")
     if classify_museums and table.pk != 15017323:
         raise ValueError("Expected a museum or gallery")
@@ -126,6 +126,8 @@ def download(table, read=get, *, classify_library=False, classify_sports=False, 
                     operator=item[codes["박물관미술관구분"]],
                     facilities=item.get(codes["편의시설정보"]),
                 )
+            if play_equipment:
+                rows[-1]["play"] = item[codes["공원보유시설(유희시설)"]]
             if park_types:
                 rows[-1]["type"] = item[codes["공원구분"]]
             if classify_sports:
