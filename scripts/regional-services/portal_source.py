@@ -21,6 +21,11 @@ class Table:
     title: str
     name: str
     minimum: int
+    village_programs: bool = False
+
+    def __post_init__(self):
+        if self.village_programs and self.pk != 15013113:
+            raise ValueError("Only the village table provides program categories")
 
     @property
     def url(self):
@@ -72,7 +77,11 @@ def region(item, codes):
     return ""
 
 
-def download(table, read=get, *, classify_library=False):
+def download(table, read=get, *, classify_library=False, classify_sports=False, classify_markets=False):
+    if classify_markets and table != TABLES["traditional"]:
+        raise ValueError("Expected a traditional market")
+    if classify_sports and table.pk not in (15012890, 15013117):
+        raise ValueError("Expected a public park or open facility")
     if classify_library and table != TABLES["library"]:
         raise ValueError("Library classification requires table 15013109")
     terms = read(table.terms)
@@ -100,12 +109,23 @@ def download(table, read=get, *, classify_library=False):
             raise ValueError(f"Incomplete portal page for {table.pk}")
         for item in items:
             rows.append({
+                **({"programs": item[codes["체험프로그램구분"]]} if table.village_programs else {}),
                 "name": item[codes[table.name]],
                 "lat": item.get(codes["위도"]),
                 "lon": item.get(codes["경도"]),
                 "date": item[codes["데이터기준일자"]],
                 "province": region(item, codes),
             })
+            if classify_sports:
+                if table.pk == 15012890:
+                    rows[-1].update(sports=item[codes["공원보유시설(운동시설)"]], free=False)
+                else:
+                    rows[-1].update(
+                        sports=item[codes["개방시설유형구분"]],
+                        free=item[codes["유료사용여부"]] == "N" and
+                        item[codes["사용료"]] in ("", "0") and
+                        item[codes["초과사용료"]] in ("", "0"),
+                    )
             if classify_library:
                 rows[-1].update(
                     kind=item[codes["도서관유형"]],
@@ -114,5 +134,11 @@ def download(table, read=get, *, classify_library=False):
                         r"폐관|임시휴관|폐업|운영중단|리모델링|장기휴관",
                         str(item.get(codes["휴관일"]) or "").replace(" ", ""),
                     )),
+                )
+            if classify_markets:
+                rows[-1].update(
+                    type=item[codes["시장유형"]],
+                    cycle=item[codes["시장개설주기"]],
+                    goods=item[codes["취급품목"]],
                 )
     return rows
