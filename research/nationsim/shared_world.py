@@ -27,6 +27,8 @@ DAY = 86400 // SLOT_S
 # home today. Seal day D at 18:00 on D-2, before even the earliest reservation.
 LEAD = DAY + DAY // 4
 HORIZON = 28 * DAY
+WEEK = 7 * DAY
+KEEP_WEEKS = 52
 MAX_BATCH = 8
 MAX_PER_SLOT = 512
 AREAS = frozenset("서울 부산 대구 인천 광주 대전 울산 세종 경기 강원 충북 충남 전북 전남 경북 경남 제주".split())
@@ -87,6 +89,10 @@ class SharedWorld:
                     raise ValueError("shared world configuration changed, choose a new --state-dir")
                 self._played = float(played)
                 self._rev = math.floor(self._played / SLOT_S)
+                # The economy can be offline while the population keeps running.
+                # Only a bounded aggregate leaves the activity sampler.
+                db.execute("CREATE TABLE IF NOT EXISTS weeks (slot INTEGER PRIMARY KEY, summary TEXT)")
+                self.weeks = {k: json.loads(v) for k, v in db.execute("SELECT slot,summary FROM weeks")}
                 self._areas = self._summarize(self._rev)
                 self.plans = self._read_plans(self._rev)
                 self.window = self._activity_window()
@@ -139,9 +145,11 @@ class SharedWorld:
                 plans[day] = mix
         return plans
 
-    def _activity_window(self):
+    def _activity_window(self, end=None):
+        end = self._rev if end is None else end
         row = self._db.execute("SELECT COUNT(*), AVG(home), AVG(work), AVG(school), AVG(shop),"
-                               " AVG(leisure), AVG(transit) FROM samples").fetchone()
+                               " AVG(leisure), AVG(transit) FROM samples WHERE slot > ? AND slot <= ?",
+                               (end - WEEK, end)).fetchone()
         if row[0]:
             return {"samples": row[0], "activities": dict(zip(ACT_NAMES, row[1:]))}
         return None
@@ -149,7 +157,7 @@ class SharedWorld:
     def due(self, game_s):
         return game_s >= (self._rev + 1) * SLOT_S or game_s - self._played >= 15 * 1000 / self.clock.real_ms_per_game_second
 
-    def advance(self, game_s, activities=None):
+    def advance(self, game_s, activities=None, *, sentiment=None):
         """Persist a completed tick. Publish a new window only after commit."""
         if not math.isfinite(game_s) or game_s < 0:
             raise ValueError("invalid game time")
@@ -159,6 +167,7 @@ class SharedWorld:
             rev = math.floor(game_s / SLOT_S)
             changed = rev != self._rev
             seal = (rev + LEAD) // DAY != (self._rev + LEAD) // DAY
+            closed = rev // WEEK != self._rev // WEEK
             with self._db as db:
                 db.execute("UPDATE world SET played=?", (game_s,))
                 if changed:
@@ -169,15 +178,33 @@ class SharedWorld:
                         plans = self._read_plans(rev)
                     # Sample the server population once per observed slot.
                     # Missing intervals stay missing. Players cannot set these counts.
-                    db.execute("DELETE FROM samples WHERE slot <= ?", (rev - 7 * DAY,))
                     if activities:
                         counts = [activities[k] for k in ACT_NAMES]
                         total = sum(counts)
                         if total > 0:
                             db.execute("INSERT INTO samples VALUES (?,?,?,?,?,?,?)",
                                        (rev, *(n / total for n in counts)))
-                    window = self._activity_window()
+                    if closed:
+                        # Seal before pruning. A tick just after midnight belongs to
+                        # the next week. Never synthesize unobserved time slots.
+                        end = (self._rev // WEEK + 1) * WEEK
+                        cutoff = (rev // WEEK - KEEP_WEEKS) * WEEK
+                        weeks = {k: v for k, v in self.weeks.items() if k > cutoff}
+                        db.execute("DELETE FROM weeks WHERE slot <= ?", (cutoff,))
+                        week = self._activity_window(end)
+                        if week and end > cutoff:
+                            if isinstance(sentiment, dict):
+                                week["sentiment"] = {
+                                    k: v for k in ("meanMood", "stressRate", "lonelyRate", "sampleCount")
+                                    if type(v := sentiment.get(k)) in (float, int) and math.isfinite(v)
+                                }
+                            weeks[end] = week
+                            db.execute("INSERT INTO weeks VALUES (?,?)", (end, json.dumps(week)))
+                    db.execute("DELETE FROM samples WHERE slot <= ?", (rev - WEEK,))
+                    window = self._activity_window(rev)
             if changed:
+                if closed:
+                    self.weeks = weeks
                 self._rev, self._areas, self.window = rev, areas, window
                 if seal:
                     self.plans = plans

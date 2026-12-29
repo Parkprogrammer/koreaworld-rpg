@@ -3,7 +3,7 @@
 // 서버 모드, 동기 시험, 자료 로드 실패와 기존 연구 상황판에는 이전 인구 모형을 유지한다.
 import { createPopulation, decodeCapacity, copySchedule, stateAt, queryLocal, warmLocal, groupOf, ACT, ROLE, NO_CHUNK, ROLE_GROUP, setTerm, setWeekendDow, setLeave, LEAVE_DAY, ROLE_MIX, setShopOff, SHOP_OFF, setKidAcad, KID_ACAD } from './citizen-sim.js';
 import { canPauseForChat, censusTie, sharedHistory } from './citizen-ties.js';
-import { hourSeconds, onlineHour, planOutings } from './daily-life.js';
+import { hourSeconds, onlineHour, planOutings, SECONDS_PER_HOUR } from './daily-life.js';
 import { gameNow } from '../lib/game-day.js';
 import { sampleKoPersona } from './ko-personas.js';
 import { isSchoolBreak, dayOfYearMs, kstDate } from '../lib/kr-holidays.js';
@@ -24,6 +24,7 @@ setKidAcad(KID_ACAD);
 // 피드가 비면 기존 모형으로 돌아간다. 꺼져 있으면 아래 [NSIM] 줄은 하나도 실행되지 않는다.
 const nsFlag = () => { try { const v = new URLSearchParams(location.search).get('nationsim') ?? localStorage.getItem('nationsim'); return !!v && v !== '0'; } catch { return false; } };
 const NS_ACT = { home: ACT.HOME, work: ACT.WORK, school: ACT.SCHOOL, shop: ACT.OUT, leisure: ACT.OUT, transit: ACT.TRANSIT };
+const nsLunch = (role,hour) => hour > 11.3 && hour < 13.7 && (role === ROLE.WORKER || role === ROLE.SHOPKEEPER);
 
 // 성씨 비율: 2015 인구주택총조사 성씨 통계의 상위 성씨 근사(%), 나머지는 기타 성씨로 고르게
 const SUR = [['김', 21.5], ['이', 14.7], ['박', 8.4], ['최', 4.7], ['정', 4.3], ['강', 2.4], ['조', 2.1], ['윤', 2.1], ['장', 2.0], ['임', 1.7], ['한', 1.5], ['오', 1.5], ['서', 1.5], ['신', 1.4], ['권', 1.4], ['황', 1.4], ['안', 1.3], ['송', 1.3], ['전', 1.1], ['홍', 1.1], ['유', 1.1], ['고', 0.9], ['문', 0.9], ['양', 0.9], ['손', 0.9], ['배', 0.8], ['백', 0.8], ['허', 0.6], ['남', 0.5], ['노', 0.5], ['심', 0.5], ['하', 0.5], ['곽', 0.4], ['성', 0.4], ['차', 0.4], ['주', 0.4], ['우', 0.4], ['구', 0.4], ['민', 0.3], ['류', 0.3], ['나', 0.3], ['진', 0.3], ['지', 0.3], ['엄', 0.3], ['채', 0.3], ['원', 0.3], ['천', 0.3], ['방', 0.2], ['공', 0.2], ['현', 0.2]];
@@ -509,7 +510,7 @@ export function create(capBuf, o = {}) {
       anchors: { ...(v.anchors || {}), home: { lat: la, lon: lo, label: `${hl} ${known ? '집' : '동네'}` }, work: { lat: wla, lon: wlo, label: away ? `${nm(wd)} ${kid ? '학교' : '일터'}` : `${hl} 동네` } },
     });
     const u = ((r >>> 8) % 1e4) / 1e4; let grp = 4; for (let j = 0, acc = 0; j < 5; j++) if ((acc += ROLE_GROUP[ro][j]) > u) { grp = j; break; }
-    return { npc, grp, ar: arOf(age, sx === 1, grp), act: a === ACT.TRANSIT ? 'commute_transit' : hour > 11.3 && hour < 13.7 && (ro === ROLE.WORKER || ro === ROLE.SHOPKEEPER) ? 'lunch_local' : 'errand_shop' };
+    return { npc, grp, ar: arOf(age, sx === 1, grp), act: a === ACT.TRANSIT ? 'commute_transit' : nsLunch(ro,hour) ? 'lunch_local' : 'errand_shop' };
   }
 
   // 일과를 게임 계획 행으로: [시작, 끝, 활동, 앵커, 속도, 실내, 이유] (routines.json과 같은 형식)
@@ -647,7 +648,8 @@ export function create(capBuf, o = {}) {
   // move a walker from the viaduct to somebody on the street below.
   const assigned = (a, peer) => a.ab || a.sit || a.stall || a._rd || a._rb || a._escort ||
     a.cmp && a.cmp !== peer?.npc?.uuid;
-  const free = (a, t) => !assigned(a) && !a._np && !a.ch?.sky && !a.ch?.wy && !a._cp && !a.st && !(a.wt > 0) && !(a.wv > 0) && !interrupted(a) && a.activity !== 'exercise_run' && !((a._mt || -1e9) > t - 60);
+  const onStreet = a => !a.ch?.sky && !a.ch?.wy;
+  const free = (a, t) => !assigned(a) && !a._np && onStreet(a) && !a._cp && !a.st && !(a.wt > 0) && !(a.wv > 0) && !interrupted(a) && a.activity !== 'exercise_run' && !((a._mt || -1e9) > t - 60);
   // The approach uses a short straight walk. Only reserve it on continuous,
   // unobstructed pavement. Actors further apart can meet as their paths converge.
   const meetings = [];
@@ -656,7 +658,7 @@ export function create(capBuf, o = {}) {
   // Only the local world persists. A network visit has a separate session
   // ledger. Never copy a player's journal, a world clock or a room's data.
   const streetKey = 'seoulworld-rpg.street-pairs.v1';
-  let raw, saved, dirty = false;
+  let raw, saved, dirtyAt;
   if (!nsOn) try {
     raw = localStorage.getItem(streetKey);
     if (raw !== null) {
@@ -664,9 +666,11 @@ export function create(capBuf, o = {}) {
       if (saved?.version !== 1 || !Array.isArray(saved.rows)) raw = undefined;
     }
   } catch { raw = undefined; }
-  const local = sharedHistory(saved,gameNow());
+  // Startup may precede the saved citizen's clock. Leave the local ledger
+  // unopened until a completed encounter needs it. Rooms always get their own.
+  let local, history;
   // Actors carry only this generation number, never a room ID or ledger.
-  let visit = 0, channel, instance, history = local, paired = false;
+  let visit = 0, channel, instance, paired = false;
   const cards = new WeakMap();
   function meetingCard(n) {
     const prev = cards.get(n);
@@ -687,7 +691,8 @@ export function create(capBuf, o = {}) {
     const prev = visit++;
     channel = room; instance = community;
     if (history !== local) history.clear();
-    history = nsOn || room !== null ? sharedHistory() : local;
+    // The feed reports a KST calendar already. Device timestamps are UTC.
+    history = nsOn ? sharedHistory(null,0,0) : room !== null ? sharedHistory() : local;
     if (!prev) return false;
     recent.clear(); so.cd.clear(); so.say.length = so.log.length = so.acc = so.live = 0;
     for (const k in so.n) so.n[k] = 0;
@@ -706,23 +711,30 @@ export function create(capBuf, o = {}) {
     return true;
   }
   function flushStreet() {
-    if (!dirty || raw === undefined || history !== local) return;
+    if (dirtyAt === undefined || raw === undefined) return;
     try {
       // A newer tab or a reset owns the slot now.
       if (localStorage.getItem(streetKey) !== raw) return;
-      const data = JSON.stringify(local.save(gameNow()));
+      // A room may already have reset gameNow to real time, even before
+      // changeWorld runs. Flush only the local ledger on its own timeline.
+      const data = JSON.stringify(local.save(Math.max(gameNow(),dirtyAt)));
       localStorage.setItem(streetKey,data);
-      raw = data; dirty = false;
+      raw = data; dirtyAt = undefined;
     } catch { /* Still usable in memory. */ }
   }
   if (raw !== undefined) globalThis.addEventListener?.('pagehide',flushStreet);
   // Hash the midpoint's 250 m square. No coordinates or addresses in saves.
   const place = (a,b) => mix(Math.floor((a.x+b.x)/500),Math.floor((a.z+b.z)/500));
   function remember(pair,kind) {
-    const {ua,ub} = pair, now = gameNow(), p = place(pair.a,pair.b);
+    const {ua,ub} = pair, stamp = nsOn && feed()?.clock?.(), p = place(pair.a,pair.b);
+    const now = stamp ? Math.round((24*stamp.day + stamp.hour)*3600000) : gameNow();
+    if (!history) {
+      history = local = sharedHistory(saved,now);
+      saved = undefined;
+    }
     const past = kind === 'talk' && history.recall(ua,ub,now,p);
     if (history.record(ua,ub,now,p,kind)) {
-      if (history === local) dirty = true;
+      if (history === local) dirtyAt = Math.max(dirtyAt ?? 0,now);
       if (kind === 'talk') pair.complete = true;
     }
     return past;
@@ -882,7 +894,7 @@ export function create(capBuf, o = {}) {
   // pavement. Leave routes, speed and positions intact, even on a bend.
   const samePath = (a,b) => a.ch && a.ch === b.ch && a.pts && a.pts === a.ch.p &&
     a.pts === b.pts && a.vi === b.vi && a.d === b.d && Math.abs(a.d) === 1 &&
-    !a.ch.sky && !a.ch.wy && !a.ch.bridge && !a.ch.deck && !a.ch.trail;
+    onStreet(a) && !a.ch.bridge && !a.ch.deck && !a.ch.trail;
   const along = (a,s) => a.x*s.ux + a.z*s.uz;
   function markLeg(a,b) {
     const i = a.vi*2, j = i-2*a.d, p = a.pts;
@@ -905,12 +917,21 @@ export function create(capBuf, o = {}) {
     const front = Math.max(s.fromA,s.fromB), span = Math.min(14,s.end-front);
     if (span < 7.5) return;
     s.end = front + span - 1.5;
-    s.hour = o.hr?.(); s.until = 24;
+    // A server replica's plan is on the feed clock, independent of the
+    // player's display. Compare the remaining break in real seconds.
+    s.server = !!a.npc.sim?.nsim;
+    const source = s.server && feed(), clock = source?.clock?.();
+    const scale = s.server ? (source?.hourSeconds?.() ?? SECONDS_PER_HOUR) : hourSeconds();
+    s.hour = s.server ? clock?.hour : o.hr?.(); s.day = clock?.day; s.until = 24;
     for (const q of [a,b]) {
       const row = q.npc.plan?.find(r => s.hour >= r[0] && s.hour < r[1]);
-      if (!row || row[2] !== q.activity || q._rush || q._jog || q._hurryLeft > 0 || q.npc.walkTo) return;
+      // Only a scheduled outing can be shown as a lunch break. A midday
+      // label alone never frees somebody from school, work or a commute.
+      const lunch = s.server && row?.[2] === ACTK[ACT.OUT] && q.activity === 'lunch_local' &&
+        nsLunch(q.npc.sim.role,s.hour);
+      if (!row || (row[2] !== q.activity && !lunch) || q._rush || q._jog || q._hurryLeft > 0 || q.npc.walkTo) return;
       s.until = Math.min(s.until,row[1]);
-      if ((s.until-s.hour)*hourSeconds() < 6 ||
+      if ((s.until-s.hour)*scale < 6 ||
           !clearPath(q,{x:q.x+span*s.ux,z:q.z+span*s.uz,y:q.y},span)) return;
     }
     startWalk(a,b);
@@ -933,8 +954,8 @@ export function create(capBuf, o = {}) {
     }
     const x = along(a,s), y = along(b,s);
     if (s.until) {
-      const h = o.hr?.();
-      if (!(h >= s.hour && h < s.until) || Math.max(x,y) >= s.end ||
+      const clock = s.server && feed()?.clock?.(), h = s.server ? clock?.hour : o.hr?.();
+      if (clock?.day !== s.day || !(h >= s.hour && h < s.until) || Math.max(x,y) >= s.end ||
           a.activity !== s.first || b.activity !== s.second || a._g || b._g || a._nq || b._nq ||
           a._rush || b._rush || a.wt > 0 || b.wt > 0) return false;
     }
@@ -977,7 +998,7 @@ export function create(capBuf, o = {}) {
   }
   const phoneBusy = a => a.wsPh || a.gesture === 'phone';
   const canListen = a => !interrupted(a) && !assigned(a) && !phoneBusy(a) && !a._np && !a._cp &&
-    !a._g && !a._nq && !a.ch?.sky && !a.ch?.wy && !a.re?.hot && !(a.dgT > 0);
+    !a._g && !a._nq && onStreet(a) && !a.re?.hot && !(a.dgT > 0);
   function together(a, b, all) {
     return a._wt && a._wt === b._wt && sameWalk(a._wt) && level(a, b) &&
       !a.st && !b.st && !assigned(a, b) && !assigned(b, a) && !interrupted(a) && !interrupted(b) &&
@@ -1157,7 +1178,7 @@ export function create(capBuf, o = {}) {
   const api = { retainWalker, get census() { return censusStats; }, get censusOn() { return censusOn; },
     dispose() {
       flushStreet(); globalThis.removeEventListener?.('pagehide',flushStreet);
-      local.clear(); history.clear(); recent.clear(); visit++;
+      local?.clear(); history?.clear(); recent.clear(); visit++;
       stopWorker(); capacity?.cancel(); wReg = PSn = null; censusRows = {};
     },
     gen: 0, minds, prep, warm, who, person, tick, region, get P() { return P ||= seoul(); }, get cap() { return (P || seoul())?.cap; }, get seoul() { return seoul(); }, so, dongOf, planOf, chunkLL, stateAt: (i, h, we) => stateAt(P ||= seoul(), i, day, we, h, seg, [0, 0, 0, 0]), get day() { return day; }, get pool() { return lastPool; }, set pin(v) { pin = v; }, get pin() { return pin; }, o, estimated: true,

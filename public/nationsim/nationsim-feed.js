@@ -659,6 +659,9 @@ export function start({
       try {
         const current = JSON.parse(localStorage.getItem(consentKey) || 'null');
         if (current?.server === url && current.instance === instance && current.grant) return bind();
+        // Never overwrite a pending branch. Switching worlds requires an
+        // explicit leave, even when a server reuses the same address.
+        if (current) return false;
         prior = localStorage.getItem('nationsim');
         raw = JSON.stringify({ server: url, instance, grant: crypto.randomUUID() });
         localStorage.setItem('nationsim', url);
@@ -675,17 +678,19 @@ export function start({
       return false;
     },
     async leaveCommunity() {
-      const old = box;
       try {
+        const raw = localStorage.getItem(consentKey);
         localStorage.removeItem(consentKey);
-        const purge = old?.revoke();
         unbind();
-        return purge ? await purge : true;
+        if (!raw) return true;
+        const { forget } = await import('./community.js');
+        return await forget(JSON.parse(raw));
       } catch { return false; }
-      finally { if (old && box === old) unbind(); }
     },
     observe(kind) {
-      if (!box || stopped) return false;
+      // Local play can continue while offline. A connected legacy server
+      // without a matching handshake cannot contribute to the saved world.
+      if (!box || stopped || (!useStatic && ws?.readyState === 1 && !state)) return false;
       try {
         const p = getPlayerXZ(), [x, z] = Array.isArray(p) ? p : [p.x, p.z];
         if (Number.isFinite(x) && Number.isFinite(z)) return box.observe(kind, areaAt(x, z)?.sido);
@@ -744,6 +749,10 @@ export function start({
       return status();
     },
     clock: () => gameClock(nowMs(), liveClock || clock),
+    hourSeconds() {
+      const step = (liveClock || clock).realMsPerGameSecond;
+      return Number.isFinite(step) && step > 0 ? step * 3.6 : 90;
+    },
     busy: () => !stopped && (!!loading || (!useStatic && (!ws || ws.readyState === 0 || (subT > 0 && Date.now() - subT < 3000)))),
     agentScale: () => { for (const t of tiles.values()) return t.agentScale; return 1; },
     stop() {

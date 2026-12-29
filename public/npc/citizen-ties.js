@@ -134,7 +134,6 @@ export function settleBump(contact, deed, affinity) {
 // verifies presence and completion. No spoken words or player state enter.
 // Model choices: remember three separate days per activity for one week.
 const HOUR = 3600000, WEEK = 168 * HOUR, LIMIT = 128;
-const day = t => Math.floor((t / HOUR + 9) / 24);
 const time = t => Number.isSafeInteger(t) && t >= 0;
 const tile = n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
 // Keep the population namespace and regional roster tag, including signed
@@ -143,7 +142,8 @@ const citizen = id => typeof id === 'string' && id.length <= 64 &&
   /^(?:census:[1-9]\d*|nsim:\d+:\d+|sim:(?:(?:seoul|r-?\d+,-?\d+):)?\d+(?::\d+)?|\d+:\d+)$/.test(id);
 const pair = (a,b) => a < b ? a + '|' + b : b + '|' + a;
 
-export function sharedHistory(saved, now) {
+export function sharedHistory(saved, now, utcOffset = 9) {
+  const day = t => Math.floor((t / HOUR + utcOffset) / 24);
   const pairs = new Map();
   function record(a,b,at,place,kind) {
     if (kind !== 'talk' && kind !== 'walk' || !time(at) || !tile(place) ||

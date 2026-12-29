@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
+import { MindService, serve as serveMinds } from '../research/seoulsim/society/mind-service.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,8 +78,38 @@ const eligible = p => p.waitForFunction(() => feed.community().instance);
 const consent = p => p.evaluate(() => feed.joinCommunity(server, feed.community().instance));
 const disconnected = p => p.waitForFunction(() => !feed.status().connected && !feed.community().attached);
 
+// No subscriptions, no hand-authored profiles. Re-observing the same lunch
+// across a mind checkpoint must not create a second encounter.
+async function idleLunch() {
+  const checkpoint = join(dir, 'lunch.jsonl');
+  for (const reload of [false, true]) {
+    const minds = new MindService({ personaCorpusPath: null });
+    if (reload) assert.equal(minds.load(checkpoint).loaded, 8);
+    const server = await serveMinds(minds, 0, { servedOnly: true, host: '127.0.0.1' });
+    try {
+      const { stdout } = await promisify(execFile)(PY, ['-B', '-c',
+        'import json,sys; from nationsim.tests.test_shared_world import idle_lunch; print(json.dumps(idle_lunch(sys.argv[1])))',
+        'http://127.0.0.1:' + server.address().port],
+      { cwd: join(root, 'research'), env: { ...process.env, NO_PROXY: '127.0.0.1' } });
+      const { candidates, overrides, rounds: [first, again] } = JSON.parse(stdout);
+      assert.equal(candidates, 4);
+      assert.equal(overrides, 0);
+      if (reload) assert.equal(first, 0);
+      else assert.ok(first > 0 && first <= candidates);
+      assert.equal(again, 0);
+      console.log('Idle lunch', { reload, candidates, first, again, overrides });
+      if (!reload) minds.save(checkpoint);
+    } finally { await new Promise(resolve => server.close(resolve)); }
+  }
+}
+
 try {
+  await idleLunch();
   await launch('one');
+  const denied = await fetch('http://127.0.0.1:' + port + '/api/chat', {
+    method: 'POST', headers: { origin: 'http://unpaired.invalid' }, body: '{}',
+  });
+  assert.equal(denied.status, 403);
   const chrome = '/usr/bin/google-chrome';
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || (existsSync(chrome) ? chrome : undefined) });
   const mobile = await browser.newContext({ isMobile: true, viewport: { width: 390, height: 844 } });
@@ -114,6 +146,8 @@ try {
   assert.deepEqual((await info(restored)).snapshot, frozen, 'a local branch never advances the shared revision');
   await launch('replacement');
   await restored.waitForFunction(() => feed.community().foreign);
+  assert.equal(await consent(restored), false, 'joining another world requires explicitly leaving the current one');
+  assert.equal((await info(restored)).pending, 3, 'a rejected switch preserves the original branch');
   assert.equal(await restored.evaluate(() => feed.observe('meet')), false);
   assert.equal(await restored.evaluate(() => reports.length), 0);
   await halt();
@@ -130,6 +164,21 @@ try {
   const batch = await restored.evaluate(() => reports[0].community.events);
   assert.equal(batch.length, 3);
   assert.deepEqual(batch[0], first, 'retry reuses the committed observation');
+  assert.equal(await restored.evaluate(async () => {
+    feed.setServer('');
+    if (!await feed.leaveCommunity()) return false;
+    const db = await new Promise(resolve => {
+      const req = indexedDB.open('seoulworld-rpg.community');
+      req.onsuccess = () => resolve(req.result);
+    });
+    try {
+      const n = await new Promise(resolve => {
+        const req = db.transaction('branches').objectStore('branches').count();
+        req.onsuccess = () => resolve(req.result);
+      });
+      return n === 0;
+    } finally { db.close(); }
+  }), true, 'withdrawal also removes the old queue after switching to local play');
   assert.equal(await restored.evaluate(() => { feed.stop(); return feed.observe('walk'); }), false);
   assert.deepEqual(errors, []);
   console.log('shared world passed', { profiles: 2, offlineQueue: batch.length, areas: result.areas });

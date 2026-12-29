@@ -295,6 +295,13 @@ for (const mode of ['complete','interrupted','expired','other']) {
   const change = (a,act,end=13) => { a.activity=act; a.npc.plan=[[11,end,act]]; };
   try {
     const s = load();
+    for (const raised of [{wy:[0,5]}, {sky:true}]) {
+      const pair = neighbours();
+      pair[1].ch = {...pair[1].ch,...raised};
+      s.tick([],151); s.tick(pair,.6);
+      assert.equal(s.so.say.length,0,'no street conversation with someone on an overpass');
+      assert.ok(pair.every(a => !a.st && !a._cp));
+    }
     for (const interrupt of ['uuid','person','phone','seat','bus','escort','path','fall','stop','drop','cross','skip']) {
       const [a,b] = neighbours();
       s.tick([],151); s.tick([a,b],.6);
@@ -407,8 +414,9 @@ for (const mode of ['complete','interrupted','expired','other']) {
     // and reconnect. The same NSIM numbers can be used in every one.
     const A = 'a'.repeat(32), B = 'b'.repeat(32);
     const {start} = await import('../public/nationsim/nationsim-feed.js');
-    feed = start({getPlayerXZ:()=>[20,20],nowMs:()=>43200*25,reconnect:false});
-    feed.agent = id=>({id,activity:'shop',archetype:0,x:20,z:20});
+    let serverMs = 43200*25, duty = 'shop';
+    feed = start({getPlayerXZ:()=>[20,20],nowMs:()=>serverMs,reconnect:false});
+    feed.agent = id=>({id,activity:duty,archetype:0,x:20,z:20});
     const connect = instance => {
       feed.setServer('ws://127.0.0.1:5371/'+instance[0]);
       socket.readyState = 1; socket.onopen();
@@ -419,14 +427,17 @@ for (const mode of ['complete','interrupted','expired','other']) {
     connect(A);
     const server = load({nationsim:true,feed:()=>feed,toLL:()=>[37.55,126.98]});
     const replicas = (different=false) => neighbours().map((actor,i) => {
-      const {npc} = server.nsAgent(44,i);
-      actor.npc = npc; actor.activity = npc.plan[0][2];
+      const {npc,act} = server.nsAgent(44,i);
+      actor.npc = npc; actor.activity = act;
       if (different && i) change(actor,'cafe_break');
       return actor;
     });
     const stroll = () => {
       const pair = replicas();
+      assert.equal(pair[0].activity,'lunch_local');
+      assert.equal(pair[0].npc.plan[0][2],'errand_shop');
       meet(server,pair);
+      assert.equal(pair[0]._cp,pair[1],'noon is a shared break without changing the underlying errand');
       for (let i=0;i<12;i++) {
         for (const a of pair) a.x += .55;
         server.tick(pair,.5);
@@ -470,12 +481,49 @@ for (const mode of ['complete','interrupted','expired','other']) {
     meet(server,back);
     assert.ok(!back[0]._cp,'rejoining starts a fresh session, even at the same server');
     stroll();
+    serverMs += 8*86400*25;
+    const afterWeek = replicas(true);
+    meet(server,afterWeek);
+    assert.ok(afterWeek.every(a=>!a._cp),'a week on the server expires an old walk even if the personal clock is still');
     server.tick([],1);
     socket.close(); server.tick([],.05);
     connect(B); server.tick([],.05);
     const fast = replicas(true);
     meet(server,fast);
     assert.ok(!fast[0]._cp,'a brief disconnect also expires the previous visit');
+    for (duty of ['work','school','home','transit']) {
+      const busy = replicas(), plans = JSON.stringify(busy.map(a=>a.npc.plan));
+      // Force only the greeting, including the commuter's 0.4 multiplier.
+      if (duty === 'transit') server.so.J.p.fam = 2.5;
+      meet(server,busy);
+      server.so.J.p.fam = J.p.fam;
+      assert.ok(busy.every(a=>!a._cp),duty+' is not a break, even at noon');
+      assert.equal(JSON.stringify(busy.map(a=>a.npc.plan)),plans);
+    }
+    duty = 'shop';
+    hour = 8; serverMs += 3*3600*25;
+    const afternoon = replicas();
+    assert.equal(afternoon[0].activity,'errand_shop');
+    assert.deepEqual(afternoon[0].npc.plan[0].slice(0,2),[15,16]);
+    meet(server,afternoon);
+    assert.equal(afternoon[0]._cp,afternoon[1],'server time decides when the pair can leave together');
+    hour = 9; server.tick(afternoon,.5);
+    assert.equal(afternoon[0]._cp,afternoon[1],'changing the screen clock cannot end the walk');
+    serverMs += 3600*25; server.tick(afternoon,.5);
+    assert.ok(afternoon.every(a=>!a._cp),'a new server hour ends the scheduled errand');
+    const later = replicas();
+    meet(server,later);
+    assert.equal(later[0]._cp,later[1]);
+    serverMs += 86400*25; server.tick(later,.5);
+    assert.ok(later.every(a=>!a._cp),'the same hour on another server day is a different outing');
+    for (const [msPerS,gameS,canWalk] of [[1,15*3600,false],[1000,16*3600-9,true],[1000,16*3600-4,false]]) {
+      const communityState = {v:1,world:'seoulworld-rpg',instance:B,rev:Math.floor(gameS/900),gameS,msPerS,weekday0:1};
+      socket.onmessage({data:JSON.stringify({communityState})});
+      const short = replicas();
+      meet(server,short);
+      assert.equal(!!short[0]._cp,canWalk,'six real seconds of overlap at the actual server speed');
+    }
+    hour = 12;
     hide(); server.dispose();
     assert.equal(rawSave,beforeOnline,'server, offline fallback and reconnect cannot rewrite private history');
     for (const bad of ['broken','{"version":2,"rows":[]}',null]) {

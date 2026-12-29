@@ -1400,6 +1400,9 @@ export function defaultProfile(id) { const h = h32(String(id)); return { name: S
 // Minimal HTTP API around a MindService (no dependencies)
 export function serve(ms, port = 8787, opts = {}) {
   const stateFile = opts.stateFile || ms.stateFile || null;
+  if (opts.servedOnly && !['127.0.0.1','::1','localhost'].includes(opts.host)) {
+    throw new Error('Shared mind service requires loopback');
+  }
   const MAX_BODY_BYTES = 1024 * 1024;
   const PAYLOAD_TOO_LARGE = Symbol('payload_too_large');
   const body = req => new Promise(r => {
@@ -1436,6 +1439,9 @@ export function serve(ms, port = 8787, opts = {}) {
     const send = (code, o) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }); res.end(JSON.stringify(o)); };
     try {
       const u = new URL(req.url, 'http://x');
+      if (opts.servedOnly && ('origin' in req.headers || 'sec-fetch-site' in req.headers)) {
+        return send(403, { ok: false, error: 'use the world gateway' });
+      }
       if (req.method === 'OPTIONS') return send(204, {});
       if (req.method === 'GET' && u.pathname === '/healthz') return send(200, { ok: true, ...ms.stats() });
       if (req.method === 'GET' && u.pathname === '/stats') return send(200, ms.stats());
@@ -1705,9 +1711,11 @@ if (isMain) {
   const loadFile = arg('--load', '') || stateFile;
   const checkpointEvery = Math.max(0, +arg('--checkpoint-every', 60) || 0);
   const socialEvery = Math.max(0, +arg('--social-every', 0) || 0);
+  const servedOnly = hasFlag('--served-only');
+  if (servedOnly && socialEvery) throw new Error('Shared encounters use the backbone clock');
   const ms = new MindService({ brain: new PooledBrain(brain, { concurrency: +arg('--concurrency', 64) }), hot: +arg('--hot', 20000), stateFile });
   if (loadFile) ms.load(loadFile);
-  const srv = await serve(ms, +arg('--port', 8787), { stateFile, host: arg('--host', undefined) });
+  const srv = await serve(ms, +arg('--port', 8787), { stateFile, servedOnly, host: arg('--host', servedOnly ? '127.0.0.1' : undefined) });
   const timers = [];
   if (stateFile && checkpointEvery > 0) {
     const t = setInterval(() => { try { ms.save(stateFile); } catch {} }, checkpointEvery * 1000);

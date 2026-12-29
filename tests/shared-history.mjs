@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { addDays, gameNow, realKey, setGameDay } from '../public/lib/game-day.js';
+import { create } from '../public/npc/npc-sim.js';
 import { sharedHistory } from '../public/npc/citizen-ties.js';
 
 const H = 3600000, D = H * 24, start = Date.parse('2026-12-21T08:00:00+09:00');
@@ -86,4 +89,95 @@ assert.equal(ends.rows.length,128);
 assert.equal(station.recall(id(0),id(2),start+132,park),null);
 assert.equal(station.recall(id(0),id(1),start+132,park).talks,1);
 assert.deepEqual(sharedHistory(ends,start+132).save(start+132),ends);
+
+// A player advances two days locally, joins a real-time room, then closes
+// the tab. Even a pagehide before the next social tick sees the room clock.
+{
+  const key = 'seoulworld-rpg.street-pairs.v1', events = new EventTarget();
+  const raw = readFileSync('public/data/citizens/capacity.bin');
+  const J = JSON.parse(readFileSync('public/data/npc/social.json','utf8'));
+  const online = {hour:12,inSession:true,status:() => ({room:'demo'})};
+  let stored, writes;
+  const fake = {
+    __game:{}, addEventListener:events.addEventListener.bind(events),
+    removeEventListener:events.removeEventListener.bind(events),
+    localStorage:{getItem:k => k === key ? stored : null, setItem(k,v) { if (k === key) { stored=v; writes++; } }},
+  };
+  const originals = Object.getOwnPropertyDescriptors(globalThis);
+  for (const [name,value] of Object.entries(fake)) Object.defineProperty(globalThis,name,{value,configurable:true});
+  function load(nationsim=false) {
+    let completed = 0;
+    const s = create(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),
+      {econ:false,count:64,nationsim,shareNews:() => completed++});
+    s.so.J = J;
+    function talk(agent) {
+      const both = [0,1].map(replica => ({
+        isCrowd:true,_sj:1,hs0:agent*2+replica,x:replica*1.1,y:0,z:0,spd:1.2,
+        npc:{uuid:agent+':'+replica,displayName:'김'+replica,sim:{agent,replica}},
+      }));
+      const before = completed;
+      s.tick([],.6); s.tick(both,.6);
+      for (let i=0;i<84;i++) s.tick(both,.1);
+      assert.equal(completed,before+1);
+    }
+    return {s,talk};
+  }
+  try {
+    const day = setGameDay(addDays(realKey(),2),true);
+    for (const exit of ['pagehide','dispose','before tick','return']) {
+      stored = null; writes = 0;
+      delete fake.__game.online;
+      const {s,talk} = load();
+      talk(1);
+      assert.equal(writes,0);
+      fake.__game.online = online;
+      assert.notEqual(realKey(gameNow()),day);
+      if (exit !== 'before tick') talk(2);
+      if (exit === 'return') { delete fake.__game.online; s.tick([],.6); }
+      assert.equal(writes,0,exit);
+      if (exit !== 'dispose') {
+        events.dispatchEvent(new Event('pagehide'));
+        assert.equal(writes,1,exit);
+      }
+      s.dispose();
+      assert.equal(writes,1,exit);
+      const rows = JSON.parse(stored).rows;
+      assert.deepEqual(rows.map(row => row.slice(0,2)),[['1:0','1:1']],exit);
+      assert.equal(realKey(rows[0][2][0][0]),day);
+    }
+
+    // The simulation can warm before the start button restores the local
+    // date. Even then, a row beyond the restored date remains invalid.
+    const midnight = Date.parse(day+'T00:00:00+09:00');
+    const seed = JSON.stringify({version:1,rows:[
+      ['1:0','1:1',[[midnight,0,'talk']]],
+      ['9:0','9:1',[[midnight+D,0,'talk']]],
+    ]});
+    for (const boot of ['normal','early','room then local','room only','server only']) {
+      stored = seed; writes = 0;
+      if (boot === 'early') setGameDay(null,true);
+      if (boot.startsWith('room')) fake.__game.online = online;
+      const {s,talk} = load(boot === 'server only');
+      if (boot === 'early') { s.tick([],.6); setGameDay(day,true); }
+      if (fake.__game.online || boot === 'server only') talk(3);
+      if (boot === 'room then local') delete fake.__game.online;
+      if (!boot.endsWith('only')) talk(2);
+      s.dispose();
+      delete fake.__game.online;
+      if (boot.endsWith('only')) {
+        assert.equal(writes,0,boot);
+        assert.equal(stored,seed,boot);
+      } else {
+        assert.equal(writes,1,boot);
+        assert.deepEqual(JSON.parse(stored).rows.map(row => row.slice(0,2)),[['1:0','1:1'],['2:0','2:1']],boot);
+      }
+    }
+  } finally {
+    setGameDay(null,true);
+    for (const name of Object.keys(fake)) {
+      if (originals[name]) Object.defineProperty(globalThis,name,originals[name]);
+      else delete globalThis[name];
+    }
+  }
+}
 console.log('Shared street history: a pair remembers real talks and walks, places, elapsed days, separation and reload');

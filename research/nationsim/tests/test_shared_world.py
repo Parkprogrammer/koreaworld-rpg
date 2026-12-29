@@ -16,6 +16,31 @@ MIDNIGHT = dt.datetime(2026, 1, 4, 15, tzinfo=dt.timezone.utc).timestamp() * 100
 HOME = {name: 100 if name == "home" else 0 for name in ACT_NAMES}
 
 
+def idle_lunch(url):
+    """Exercise the two actual HTTP paths against a test-owned mind service."""
+    from nationsim import regions, population, minds_bridge as mb
+    from nationsim.backend import Backend
+    from nationsim.engine import Engine
+    from nationsim.macro_bridge import MindSocialClient
+
+    hour = 84.5
+    area = regions.synthetic(4, 3)
+    engine = Engine(population.build(area, 6000, seed=3), Backend("numpy"), t_start=hour * 3600 - 300)
+    hub = mb.MindsTileHub(engine, engine.clock, regions=area)
+    bridge = mb.MindsBridge(hub, mb.MindClient(url, timeout=15), nudge=1, state_path="", shared=True)
+    try:
+        bridge.l1_step([], 0)
+        engine.advance_to(hour * 3600)
+        bridge.l1_step([], 10)
+        bridge._l1.result(timeout=20)
+        bridge.l1_step([], 11)
+        social = MindSocialClient(url, timeout=15)
+        return {"candidates": bridge.stats["idle_candidate_pairs"], "overrides": len(bridge.view.overrides),
+                "rounds": [social.post_social_tick(hour, {"seed": 41})["pairs"] for _ in range(2)]}
+    finally:
+        bridge.net.shutdown()
+
+
 class TestSharedWorld(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.TemporaryDirectory()
@@ -93,6 +118,52 @@ class TestSharedWorld(unittest.TestCase):
         self.assertEqual(res["refused"], {})
         w.advance(SLOT_S)
         self.assertEqual(w.receive(self.message(self.event))["ack"], [self.event["id"]])
+
+    def test_served_week_recovery_sends_only_closed_samples_in_order(self):
+        # The economy missed the first week but the population kept living.
+        w = self.world
+        week = 7 * DAY
+        home = dict(HOME, home=100)
+        leisure = dict(HOME, home=30, leisure=70)
+        w.advance(SLOT_S, home)
+        w.advance(week * SLOT_S, home, sentiment={"meanMood": -0.3, "note": "private"})
+        w.advance((week + 1) * SLOT_S, home)
+        w.advance(2 * week * SLOT_S, leisure, sentiment={"meanMood": 0.2})
+        w.advance((2 * week + 1) * SLOT_S, leisure)
+        w.close()
+        with closing(SharedWorld(self.path, {"seed": 42})) as resumed:
+            self.assertEqual(len(resumed.weeks), 2)
+            self.assertNotIn("note", resumed.weeks[week]["sentiment"])
+            client = Mock()
+            client.get_directives.return_value = {}
+            client.get_news.return_value = []
+            cursor = {"v": 1, "instance": resumed.instance, "rev": 0}
+            client.get_state.side_effect = lambda: {"served": dict(cursor)}
+            sync = MacroCoupler(client)
+            snapshot = {"clock": {"day": 14, "hour": 0.25}, "activities": leisure,
+                        "community": resumed.snapshot(), "activityWindow": resumed.window,
+                        "_closed_weeks": resumed.weeks}
+            deliveries = []
+
+            def acknowledge(data):
+                deliveries.append(data)
+                cursor.update(data["served"])
+                # Lose the first response after the macro service actually applied it.
+                if len(deliveries) > 1:
+                    return {"ok": True, "served": dict(cursor)}
+
+            client.post_micro.side_effect = acknowledge
+            self.assertFalse(sync.sync_step(snapshot, force=True)["ok"])
+            self.assertTrue(sync.sync_step(snapshot, force=True)["ok"])
+            self.assertEqual([d["served"]["rev"] for d in deliveries], [week, 2 * week, 2 * week + 1])
+            self.assertEqual([d["activities"]["leisure"] for d in deliveries], [0, 0.35, 0.7])
+            self.assertEqual([d["sentiment"]["meanMood"] for d in deliveries[:2]], [-0.3, 0.2])
+            self.assertEqual([d["gameDay"] for d in deliveries], [7, 14, 14])
+            # Incomplete history cannot be backfilled with today's demand.
+            cursor["rev"] = 0
+            snapshot["_closed_weeks"] = {2 * week: resumed.weeks[2 * week]}
+            self.assertEqual(MacroCoupler(client).sync_step(snapshot, force=True)["error"], "missing_week")
+            self.assertEqual(len(deliveries), 3)
 
     def test_policy_receives_served_window_instead_of_midnight(self):
         w = self.world

@@ -65,12 +65,44 @@ trap cleanup INT TERM EXIT
 
 mkdir -p "$NSIM_STATE_DIR"
 if [[ "$SHARED_WORLD" == 1 ]]; then
-  if [[ ! -e "$NSIM_STATE_DIR/community.sqlite3" &&
+  # Take the lock before *either* Node process can write a checkpoint.
+  # The descriptor belongs to this launcher and its children. A normal
+  # server must not adopt a world left between first boot and SQL setup.
+  if [[ ! -e "$NSIM_STATE_DIR/community.sqlite3" && ! -e "$NSIM_STATE_DIR/.shared-launch" &&
         ( -e "$NSIM_STATE_DIR/backbone-state.json" || -e "$NSIM_STATE_DIR/minds-cold.jsonl" || -e "$NSIM_STATE_DIR/macro-state.json" ) ]]; then
     echo "Choose a new NSIM_STATE_DIR for a shared world." >&2
     exit 2
   fi
-elif [[ -e "$NSIM_STATE_DIR/community.sqlite3" ]]; then
+  exec 9>>"$NSIM_STATE_DIR/.shared-launch"
+  if ! flock -n 9; then
+    echo "Cannot lock NSIM_STATE_DIR for this shared world." >&2
+    exit 2
+  fi
+  if [[ "$ENABLE_MINDS" != 0 || "$ENABLE_MACRO" != 0 ]]; then
+    command -v "$NODE_BIN" >/dev/null || { echo "Cannot start shared services without Node." >&2; exit 2; }
+  fi
+  # A pre-existing server might answer a readiness probe for another world.
+  "$PYTHON_BIN" - "$NSIM_HOST" "$NSIM_PORT" "$ENABLE_MINDS" "$MINDS_PORT" "$ENABLE_MACRO" "$MACRO_PORT" <<'PY'
+import socket, sys
+host, port, minds, mind_port, macro, macro_port = sys.argv[1:]
+endpoints = [(host, port)]
+if minds != "0":
+    endpoints.append(("127.0.0.1", mind_port))
+if macro != "0":
+    endpoints.append(("127.0.0.1", macro_port))
+listeners = []
+for address, port in endpoints:
+    try:
+        family, kind, _, _, addr = socket.getaddrinfo(address, int(port), type=socket.SOCK_STREAM)[0]
+        s = socket.socket(family, kind)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(addr)
+        s.listen()
+        listeners.append(s)
+    except (OSError, ValueError, OverflowError) as exc:
+        sys.exit(f"Cannot serve shared world on {address}:{port}: {exc}")
+PY
+elif [[ -e "$NSIM_STATE_DIR/community.sqlite3" || -e "$NSIM_STATE_DIR/.shared-launch" ]]; then
   echo "This directory belongs to a shared world. Start it with --shared-world." >&2
   exit 2
 fi
@@ -168,6 +200,10 @@ if [[ "$ENABLE_MACRO" != "0" ]] && command -v "$NODE_BIN" >/dev/null 2>&1; then
     sleep 0.25
   done
 
+  if [[ "$SHARED_WORLD" == 1 ]] && { [[ "$MACRO_READY" != 1 ]] || ! kill -0 "$MACRO_PID" 2>/dev/null; }; then
+    echo "Shared macro-service failed to start. Check its port and checkpoint." >&2
+    exit 2
+  fi
   if [[ "$MACRO_READY" == "1" ]]; then
     MACRO_URL="http://127.0.0.1:${MACRO_PORT}"
     echo "[rtx5080] macro-service ready at $MACRO_URL"
@@ -185,7 +221,7 @@ if [[ "$ENABLE_MINDS" != "0" ]] && command -v "$NODE_BIN" >/dev/null 2>&1; then
     "--state-file" "${NSIM_STATE_DIR}/minds-cold.jsonl"
     "--checkpoint-every" "60"
   )
-  if [[ "$SHARED_WORLD" == 1 ]]; then MINDS_ARGS+=("--host" "127.0.0.1"); fi
+  if [[ "$SHARED_WORLD" == 1 ]]; then MINDS_ARGS+=("--host" "127.0.0.1" "--served-only"); fi
   if [[ -n "$LLM_ENDPOINT" ]]; then
     MINDS_ARGS+=("--brain" "llm" "--endpoint" "$LLM_ENDPOINT" "--model" "${LLM_MODEL:-local-model}")
     echo "[rtx5080] Starting mind-service on :$MINDS_PORT with LLM brain ($LLM_ENDPOINT, ${LLM_MODEL:-local-model})"
@@ -210,6 +246,10 @@ if [[ "$ENABLE_MINDS" != "0" ]] && command -v "$NODE_BIN" >/dev/null 2>&1; then
     sleep 0.25
   done
 
+  if [[ "$SHARED_WORLD" == 1 ]] && { [[ "$MINDS_READY" != 1 ]] || ! kill -0 "$MINDS_PID" 2>/dev/null; }; then
+    echo "Shared mind-service failed to start. Check its port and checkpoint." >&2
+    exit 2
+  fi
   if [[ "$MINDS_READY" == "1" ]]; then
     MINDS_URL="http://127.0.0.1:${MINDS_PORT}"
     echo "[rtx5080] mind-service ready at $MINDS_URL"

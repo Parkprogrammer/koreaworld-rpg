@@ -35,8 +35,24 @@ function open() {
   });
 }
 
+const keyFor = ({ server, instance, grant }) => server + ' ' + instance + ' ' + grant;
+
+// The feed may have changed or disconnected. Erase only the revoked grant,
+// even if another tab has already paired this profile again.
+export async function forget(cfg) {
+  const db = await open();
+  try {
+    return await new Promise(resolve => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.onabort = () => resolve(false);
+      tx.oncomplete = () => resolve(true);
+      tx.objectStore(STORE).delete(keyFor(cfg));
+    });
+  } finally { db.close(); }
+}
+
 export function outbox({ server, instance, grant, allowed, send }) {
-  const key = server + ' ' + instance + ' ' + grant;
+  const key = keyFor({ server, instance, grant });
   let dbP, attached = false, foreign = false, closed = false, inflight = false, epoch = 0, next = 0;
   let status = { snapshot: null, pending: 0, privateCount: 0, problem: '' };
   const usable = () => !closed && allowed();
@@ -136,19 +152,6 @@ export function outbox({ server, instance, grant, allowed, send }) {
   return {
     ready, observe, sync, flush, detach,
     status: () => ({ ...status, attached: attached && usable(), foreign }),
-    async revoke() {
-      closed = true;
-      detach();
-      if (!dbP) return true;
-      const db = await dbP;
-      // Deleting the old grant never touches a later pairing, even in a second tab.
-      return new Promise(resolve => {
-        const tx = db.transaction(STORE, 'readwrite');
-        tx.onabort = () => resolve(false);
-        tx.oncomplete = () => resolve(true);
-        tx.objectStore(STORE).delete(key);
-      });
-    },
     close() {
       closed = true;
       detach();

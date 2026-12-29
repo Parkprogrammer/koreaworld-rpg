@@ -2777,7 +2777,8 @@ class BackboneServer:
 
     async def _advance_community(self):
         def persist(played, activities):
-            return self.shared.snapshot() if self.shared.advance(played, activities) else None
+            advanced = self.shared.advance(played, activities, sentiment=self.coupler.sentiment)
+            return self.shared.snapshot() if advanced else None
 
         state = await asyncio.get_running_loop().run_in_executor(self.ckpt_pool, persist, *self._completed)
         if state is None:
@@ -4898,6 +4899,9 @@ class BackboneServer:
             try:
                 if self.macro_client is not None or self.mind_social_client is not None:
                     snap = self._build_world_snapshot()
+                    if self.shared:
+                        # Private service-to-service recovery data. Never sent to a game client.
+                        snap["_closed_weeks"] = self.shared.weeks
                     await loop.run_in_executor(
                         self.http_pool,
                         lambda: self.coupler.sync_step(snap, schedule=self.hub.engine.schedule),
@@ -5116,6 +5120,10 @@ class BackboneServer:
             if path.startswith("/api/"):
                 if not self._authorized(headers, query):
                     await self._send_http_json(writer, 401, {"ok": False, "error": "unauthorized"})
+                    return
+
+                if self.shared and method == "POST" and "origin" in headers and headers["origin"] not in self.hub.shared_origins:
+                    await self._send_http_json(writer, 403, {"ok": False, "error": "origin"})
                     return
 
             if method == "GET" and path == "/api/stats":
@@ -5504,21 +5512,23 @@ class BackboneServer:
                 await asyncio.wait_for(srv.wait_closed(), timeout=2.0)
             except (asyncio.TimeoutError, TimeoutError):
                 pass
+            # Cancelling an asyncio task cannot interrupt a running worker.
+            # Drain the last population tick and social update before saving.
+            self.pool.shutdown(wait=True, cancel_futures=True)
+            self.http_pool.shutdown(wait=True, cancel_futures=True)
+            self.ckpt_pool.shutdown(wait=True, cancel_futures=True)
             if self.bridge is not None:
                 try:
                     self.bridge.save()
                 except Exception:
                     pass
-            self.ckpt_pool.shutdown(wait=True, cancel_futures=True)
             if self.shared:
                 try:
-                    self.shared.advance(*self._completed)
+                    self.shared.advance(*self._completed, sentiment=self.coupler.sentiment)
                 finally:
                     self.shared.close()
             if self._ckpt_path:
                 self.save_checkpoint()
-            self.pool.shutdown(wait=True, cancel_futures=True)
-            self.http_pool.shutdown(wait=True, cancel_futures=True)
 
 
 # ------------------------------------------------------------------------------ CLI & Hub builder
@@ -5751,6 +5761,7 @@ def make_backbone_hub(cfg: dict, pre: dict, log=print) -> tuple[TileHub, object 
             l1_max=cfg["minds_l1"],
             nudge=cfg["minds_nudge"],
             state_path=mstate,
+            shared=shared is not None,
         )
     else:
         hub = TileHub(

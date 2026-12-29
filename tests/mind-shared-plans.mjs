@@ -4,10 +4,25 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { MindService } from '../research/seoulsim/society/mind-service.mjs';
-import { MacroEngine } from '../research/seoulsim/macro-service.mjs';
+import { MindService, serve as serveMinds } from '../research/seoulsim/society/mind-service.mjs';
+import { MacroEngine, serveMacro } from '../research/seoulsim/macro-service.mjs';
 
 const make = () => new MindService({ personaCorpusPath: null });
+// No browser can drive a private mind clock or read its snapshots directly.
+{
+  const mind = make();
+  assert.throws(() => serveMinds(mind, 0, { servedOnly: true, host: '0.0.0.0' }), /loopback/);
+  const server = await serveMinds(mind, 0, { servedOnly: true, host: '127.0.0.1' });
+  const url = 'http://127.0.0.1:' + server.address().port;
+  try {
+    assert.equal((await fetch(url + '/stats')).status, 200);
+    const blocked = await fetch(url + '/social-tick', {
+      method: 'POST', headers: { Origin: 'https://example.org' }, body: '{"t":24}',
+    });
+    assert.equal(blocked.status, 403);
+    assert.equal((await fetch(url + '/snapshot', {headers:{'Sec-Fetch-Site':'cross-site'}})).status, 403);
+  } finally { await new Promise(resolve => server.close(resolve)); }
+}
 const id = i => 'nsim:' + i + ':0';
 const stop = (i, t, patch) => ({
   nsim: i, activity: 'out', age: 38, job: '자영업', region: '서울/동작구', place: '서울 동작구',
@@ -144,4 +159,61 @@ for (const [i, v] of paired.entries()) assert.ok(v > base[i] && v - base[i] <= 0
     assert.deepEqual({ ...after, savedUtcMs: 0 }, { ...before, savedUtcMs: 0 });
   }
 }
-console.log('mind-shared-plans ok: contact replay, reciprocal choices, expiry, checkpoint, city and national feedback');
+// Exercise the real HTTP boundary before, during and after the first clock binding.
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kw-clock-'));
+async function withMacro(services, run) {
+  const engine = new MacroEngine({ seed: 4242 });
+  const server = await serveMacro(engine, { host: '127.0.0.1', port: 0, checkpointEveryS: 0, ...services });
+  const request = async (route, status, body, headers = {}) => {
+    const res = await fetch('http://127.0.0.1:' + server.port + route, body === undefined ? {} : {
+      method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
+    });
+    const result = await res.json();
+    assert.equal(res.status, status, route);
+    return result;
+  };
+  try { await run(request, engine); } finally { await server.close(); }
+}
+try {
+  const shared = { stateDir: path.join(root, 'shared'), servedOnly: true };
+  const manual = { stateDir: path.join(root, 'manual') };
+  const served = { v: 1, instance: 'd'.repeat(32), rev: 7 * 96 };
+  const first = { served, gameDay: 7, hour: 0, agents: 2 };
+  const early = { autoStep: 1, seoul: { wfh: 0.72 } };
+  await assert.rejects(withMacro({ ...shared, autoTickS: 1 }, assert.fail), /backbone clock/);
+  await withMacro(shared, async (request, engine) => {
+    const before = engine.getState();
+    await request('/micro', 403, first, { Origin: 'https://example.org' });
+    await request('/policy', 403, early, { 'Sec-Fetch-Site': 'cross-site' });
+    await request('/tick', 409, { gameDay: 14 });
+    await request('/policy', 409, early);
+    await request('/micro', 409, { gameDay: 14 });
+    assert.deepEqual(engine.getState(), before);
+  });
+  await assert.rejects(withMacro({ ...shared, servedOnly: false }, assert.fail), /served-only/);
+  await withMacro(shared, async (request, engine) => {
+    for (const rev of [7 * 96 + 1, 14 * 96]) {
+      await request('/micro', 409, { ...first, served: { ...served, rev }, gameDay: Math.floor(rev / 96) });
+      assert.equal(engine.week, 0);
+    }
+    assert.equal((await request('/micro', 200, first)).weeksAdvanced, 1);
+    await request('/policy', 409, early);
+    await request('/policy', 200, { seoul: early.seoul });
+    const state = await request('/state', 200);
+    assert.deepEqual(state.served, served);
+    assert.equal(state.gameDay, 7);
+  });
+  await withMacro(shared, async request => {
+    await request('/micro', 409, { ...first, served: { ...served, instance: 'f'.repeat(32) } });
+    assert.equal((await request('/micro', 200, first)).duplicate, true);
+    assert.deepEqual((await request('/state', 200)).served, served);
+  });
+  await withMacro(manual, async (request, engine) => {
+    await request('/policy', 200, early);
+    assert.equal(engine.week, 1);
+  });
+  await assert.rejects(withMacro({ ...manual, servedOnly: true }, assert.fail), /shared macro checkpoint/);
+} finally {
+  fs.rmSync(root, { recursive: true, force: true });
+}
+console.log('mind-shared-plans ok: contact replay, reciprocal choices, expiry, checkpoint, macro feedback and clock isolation');

@@ -923,6 +923,8 @@ class MacroCoupler:
 
         # Cadence and deduplication tracking
         self._last_macro_mono: float | None = None
+        self._macro_receipt = None
+        self.macro_sync_error = ""
         self._last_social_mono: float | None = None
         self._last_audit_mono: float | None = None
         self._last_panel_mono: float | None = None
@@ -1126,6 +1128,54 @@ class MacroCoupler:
                 self.audit_report = audit_after
         return result
 
+    def _post_served(self, current, weeks):
+        """Replay only complete, ordered week boundaries before the latest observation."""
+        frame = current["served"]
+        rev, span = frame["rev"], 96 * 7
+        cursor = self._macro_receipt
+        # Verify the remote checkpoint on startup, on a new week, and after
+        # any lost acknowledgement. The common path adds no HTTP round trip.
+        if rev >= span and (not cursor or cursor["rev"] // span != rev // span):
+            state = self.macro_client.get_state()
+            if not isinstance(state, dict):
+                return "unsynced_world"
+            cursor = state.get("served")
+        self._macro_receipt = None
+        if cursor is not None and (
+            not isinstance(cursor, dict) or cursor.get("instance") != frame["instance"]
+            or type(cursor.get("rev")) is not int or not 0 <= cursor["rev"] <= rev
+        ):
+            return "unsynced_world"
+
+        def accepted(body):
+            reply = self.macro_client.post_micro(body)
+            return isinstance(reply, dict) and reply.get("ok") is True and reply.get("served") == body["served"]
+
+        start = (cursor["rev"] // span + 1) * span if cursor else span
+        for end in range(start, rev + 1, span):
+            # A direct caller at the exact boundary already has that window.
+            if end == rev and weeks is None:
+                break
+            week = (weeks or {}).get(end)
+            if not week:
+                return "missing_week"
+            counts = {k: round(v, 4) for k, v in week["activities"].items()}
+            report = {
+                "served": {**frame, "rev": end}, "gameDay": end // 96, "hour": 0,
+                "agents": current["agents"], "activities": counts,
+                "avgCongestion": round(min(1.0, counts["transit"] * 3.0), 3),
+                "hotTiles": [], "sentiment": week.get("sentiment", {}),
+            }
+            if not accepted(report):
+                return "unsynced_world"
+            if end == rev:
+                self._macro_receipt = frame
+                return None
+        if not accepted(current):
+            return "unsynced_world"
+        self._macro_receipt = frame
+        return None
+
     def sync_step(
         self,
         world_snapshot: dict,
@@ -1249,9 +1299,11 @@ class MacroCoupler:
                 micro_payload["served"] = {"v": frame["v"], "instance": frame["instance"], "rev": rev}
                 micro_payload["gameDay"] = rev // 96
                 micro_payload["hour"] = (rev % 96) / 4
-            receipt = self.macro_client.post_micro(micro_payload)
-            if frame and (not isinstance(receipt, dict) or receipt.get("served") != micro_payload["served"]):
-                return {"ok": False, "error": "unsynced_world", "estimated": True}
+                self.macro_sync_error = self._post_served(micro_payload, snap.get("_closed_weeks")) or ""
+                if self.macro_sync_error:
+                    return {"ok": False, "error": self.macro_sync_error, "estimated": True}
+            else:
+                self.macro_client.post_micro(micro_payload)
             state = self.macro_client.get_state()
             directives = self.macro_client.get_directives()
             news = self.macro_client.get_news(limit=self.news_limit)
@@ -1736,6 +1788,7 @@ class MacroCoupler:
                 if self.mind_social_client is not None
                 else {"configured": False, "connected": False},
                 "sync_count": int(self.sync_count),
+                "macro_sync_error": self.macro_sync_error,
                 "policy_calls": int(self.policy_calls),
                 "shock_calls": int(self.shock_calls),
                 "experiment_calls": int(self.experiment_calls),

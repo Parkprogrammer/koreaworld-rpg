@@ -2098,6 +2098,11 @@ export class MacroEngine {
           || micro.gameDay < this.gameDay || (this.served && (served.instance !== this.served.instance || served.rev < this.served.rev))) {
         return { ok: false, error: 'world clock mismatch', estimated: true };
       }
+      // Never model a missed week using a later week's population.
+      const target = Math.floor(micro.gameDay / 7);
+      if (target > this.week && (target !== this.week + 1 || served.rev % (7 * 96) !== 0)) {
+        return { ok: false, error: 'closed week required', estimated: true };
+      }
       if (served.rev === this.served?.rev) {
         return { ok: true, served: { ...this.served }, gameDay: this.gameDay, week: this.week,
           weeksAdvanced: 0, duplicate: true, estimated: true };
@@ -2130,6 +2135,11 @@ export class MacroEngine {
   applyPolicy(patch = {}) {
     if (!patch || typeof patch !== 'object') {
       return { ok: false, error: 'policy patch must be an object' };
+    }
+    // Reject the whole command before applying a policy, publishing news or
+    // changing the calendar, even before the first backbone observation.
+    if (patch.autoStep && (this.backboneClock || this.served)) {
+      return { ok: false, error: 'use the backbone clock' };
     }
     const applied = {};
     const partsKo = [];
@@ -2796,6 +2806,7 @@ export class MacroEngine {
   getState() {
     return {
       version: MACRO_VERSION,
+      ...(this.served && { served: { ...this.served } }),
       seed: this.seed,
       week: this.week,
       gameDay: this.gameDay,
@@ -2838,6 +2849,7 @@ export class MacroEngine {
     return {
       schema: 'koop-macro-checkpoint-v1',
       ...(this.served && { served: { ...this.served } }),
+      ...(!this.served && this.backboneClock && { awaitingBackbone: true }),
       version: MACRO_VERSION,
       savedUtcMs: Date.now(),
       seed: this.seed,
@@ -2882,6 +2894,9 @@ export class MacroEngine {
     if (data.served !== undefined && !validServed(data.served)) return false;
     const rawWeek = data.week;
     const rawGameDay = data.gameDay;
+    if (data.awaitingBackbone !== undefined &&
+        (data.awaitingBackbone !== true || data.served || rawWeek !== 0 || rawGameDay !== 0)) return false;
+    if (data.served && (Math.floor(data.served.rev / 96) !== rawGameDay || rawWeek > Math.floor(rawGameDay / 7))) return false;
     if (
       !Number.isSafeInteger(rawWeek) || rawWeek < 0 || rawWeek > 1_000_000 ||
       !Number.isSafeInteger(rawGameDay) || rawGameDay < 0 || rawGameDay > 7_000_000
@@ -2937,6 +2952,7 @@ export class MacroEngine {
     const rawTransitLogisticsState = data.transitLogisticsState;
 
     this.seed = nextSeed;
+    this.backboneClock = Boolean(data.served || data.awaitingBackbone);
     this.served = data.served && { v: 1, instance: data.served.instance, rev: data.served.rev };
     this.week = cleanZero(rawWeek);
     this.gameDay = cleanZero(rawGameDay);
@@ -3192,17 +3208,22 @@ export async function serveMacro(engine, options = {}) {
 
   const servedOnly = Boolean(options.servedOnly);
   if (servedOnly && autoTickS) throw new Error('A served world uses the backbone clock');
+  if (servedOnly && !token && !['127.0.0.1', '::1', 'localhost'].includes(host)) {
+    throw new Error('Bind a shared macro service to loopback or set NSIM_TOKEN');
+  }
   if (checkpointPath && fs.existsSync(checkpointPath)) {
     const loaded = engine.loadCheckpoint(checkpointPath);
-    if (servedOnly && !loaded) throw new Error('Cannot resume this shared macro checkpoint');
-    if (engine.served && !servedOnly) throw new Error('Use --served-only for this shared checkpoint');
+    if (servedOnly && (!loaded || !engine.backboneClock)) throw new Error('Cannot resume this shared macro checkpoint');
   }
+  if (!servedOnly && (engine.served || engine.backboneClock)) throw new Error('Use --served-only for this shared checkpoint');
+  if (servedOnly && !engine.served && (engine.gameDay || engine.week)) throw new Error('Use a fresh shared clock');
+  engine.backboneClock = servedOnly;
 
   const send = (res, status, payload) => {
     const headers = {
       'content-type': 'application/json; charset=utf-8',
       'access-control-allow-origin': '*',
-      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-methods': servedOnly ? 'GET, OPTIONS' : 'GET, POST, OPTIONS',
       'access-control-allow-headers': 'content-type, authorization',
     };
     if (status === 413) {
@@ -3278,6 +3299,11 @@ export async function serveMacro(engine, options = {}) {
       }
 
       if (req.method === 'POST') {
+        // The backbone posts from the server. Browser actions go through its
+        // authenticated, origin-checked interface, never this internal API.
+        if (servedOnly && (req.headers.origin != null || req.headers['sec-fetch-site'] != null)) {
+          return send(res, 403, { ok: false, error: 'use the backbone API' });
+        }
         let body;
         try {
           body = await readJsonBody(req);
@@ -3307,7 +3333,7 @@ export async function serveMacro(engine, options = {}) {
 
         if (pathname === '/policy') {
           const out = engine.applyPolicy(body);
-          return send(res, out.ok ? 200 : 400, out);
+          return send(res, out.ok ? 200 : servedOnly && body.autoStep ? 409 : 400, out);
         }
 
         if (pathname === '/shock') {
