@@ -11,8 +11,8 @@ import { homeWords, apologyGreetings, apologyLine, streetIntroduction, promiseWe
 import { memoryStorage } from './memory-storage.js';
 import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome, canThankForSeat } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
-import { companionTurn, schedulePace, streetPace, tempWalk, wxWalk, SNOW_UMB } from './pace.js';
-import { idleCue, stepGait, stepPosture, turnStride } from './gait.js';
+import { companionTurn, pavementOffset, schedulePace, streetPace, tempWalk, wxWalk, SNOW_UMB } from './pace.js';
+import { idleCue, meetStride, stepGait, stepPosture, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
 import { pickStyle, styPose, switchOk, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, longSleeve, PUFF, puffOf, BEANIE, beanieShare, SCARF, scarfShare, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace, takeoutCup, crossLook } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
@@ -1854,7 +1854,7 @@ export function createNpcManager(
     for(const d of [side*.45,side*.85,-side*.85,side*1.1,-side*1.1]){
       const bx=x+at*ux-d*uz,bz=z+at*uz+d*ux;
       if(clear(x,z,bx,bz) && (end || clear(bx,bz,bx+ux*.75,bz+uz*.75))){
-        a._tx=bx;a._tz=bz;a._arc=end ? false : 2;return;
+        a._tx=bx;a._tz=bz;a._arc=end && a._arc !== 3 ? false : 2;return;
       }
     }
   }
@@ -1883,7 +1883,7 @@ export function createNpcManager(
   // How far beside the line of a pavement (metres to the right of the way they walk) somebody keeps. share: their own place between the
   // right edge (0) and the left (1), pressed a little to the right. The line follows the kerb, so the room is measured on both sides where they are
   // heading and at x2, z2 on the way there: .5 m off walls, 1.1 m off the carriageway (trees, poles, tactile paving; estimated).
-  function asideOf(c, x, z, ux, uz, share, x2, z2) {
+  function asideOf(c, x, z, ux, uz, share, x2, z2, a) {
     if (!c || !coll.kindAt || !(c.c <= 4) || c.trail || c.deck || c.bridge || c.sky || c.wy || coll.kindAt(x, z) !== 2)
       return c?.w >= .3 ? min(c.w, .38) * (.9 - .4 * share) : 0;
     const room = (x, z, q) => { let r = 0; const nx = -uz * q, nz = ux * q, ok = u => swOk(x + nx * u, z + nz * u, 1) && coll.kindAt(x + nx * u, z + nz * u) === 2;
@@ -1891,7 +1891,7 @@ export function createNpcManager(
       return r - (r < 6 && coll.kindAt(x + nx * (r + .6), z + nz * (r + .6)) === 1 ? 1.1 : .5); };
     let R = room(x, z, 1), l = room(x, z, -1);
     if ((x2 || z2) && coll.kindAt(x2, z2) === 2) { R = min(R, room(x2, z2, 1)); l = min(l, room(x2, z2, -1)); }
-    return R + l < .5 ? 0 : R - (R + l) * share ** 1.3;
+    return pavementOffset(R, l, share, a, ux, uz);
   }
   // nothing but pavement on the straight way there
   function openWay(x0, z0, x1, z1) {
@@ -1902,7 +1902,7 @@ export function createNpcManager(
 
   function cacheWayTarget(a,visitor) {
     const P = a.pts, nV = P.length >> 1, vi = cl(a.vi, 0, nV - 1);
-    if (a._tv === vi) return;
+    if (a._tv === vi && (a._arc !== 3 || (a._tx - a.x) ** 2 + (a._tz - a.z) ** 2 > 1)) return;
     const i = vi * 2, vx = P[i], vz = P[i + 1]; let tx = vx, tz = vz;
     const exits = P === a.ch?.p && (vi === 0 && a.d < 0 ? a.ch.n0 : vi === nV - 1 && a.d > 0 ? a.ch.n1 : null);
     if (exits?.length === 1 && exits[0][4]) {
@@ -1912,7 +1912,20 @@ export function createNpcManager(
       const dx = (j < i ? vx - P[j] : P[j] - vx) * (a.d || 1), dz = (j < i ? vz - P[j + 1] : P[j + 1] - vz) * (a.d || 1), L = hy(dx, dz);
       if (L > .1) {
         const ux = dx / L, uz = dz / L, far = hy(vx - a.x, vz - a.z), was = (vz - a.z) * -ux + (vx - a.x) * uz;
-        let o = asideOf(a.ch, vx, vz, ux, uz, a.ln, vx - ux * min(L, far) * .5, vz - uz * min(L, far) * .5);
+        let o = asideOf(a.ch, vx, vz, ux, uz, a.ln, vx - ux * min(L, far) * .5, vz - uz * min(L, far) * .5, a);
+        // On a long straight pavement, drift into place in a few steps.
+        // Recheck within 1 m of this interim point (arc 3), without a stop.
+        const along = ux * (vx - a.x) + uz * (vz - a.z), drift = abs(o - was);
+        if (drift > .45 && along > 8 && along <= L && drift * 4 < along - 2 &&
+            P === a.ch?.p && a.ch.c <= 4 && !a.ch.trail && !a.ch.sky && !a.ch.wy && !a.ch.bridge && !a.ch.deck &&
+            !a.xg && !a._np && !a._rd && !a._crossWalk && !a.st && !exits?.length) {
+          const before = along - max(6, drift * 4), x = vx - ux * before - uz * o, z = vz - uz * before + ux * o;
+          if (coll.kindAt?.(x, z) === 2 && openWay(a.x, a.z, x, z) && openWay(x, z, vx - uz * o, vz + ux * o)) {
+            a._tx = x; a._tz = z; a._tv = vi; a._arc = 3;
+            if (!a._cp && coll.propObstacles?.length && coll.hits) passFixture(a);
+            return;
+          }
+        }
         // Nobody cuts across the pavement for it: at most a third of a metre sideways for each metre ahead.
         o = cl(o, was - far * .33, was + far * .33);
         for (; ; o = abs(o) > .5 ? o * .5 : 0) { const sx = vx - uz * o, sz = vz + ux * o; if (!o || openWay(a.x, a.z, sx, sz)) { tx = sx; tz = sz; break; } }
@@ -3324,18 +3337,23 @@ export function createNpcManager(
       }
       else if (a.st?.trail && a.wt > 0) mv = pl.stepBench(a,dt,nc || hl || tk,turnStride);
       else if (a.st && a.wt > 0 && !nc && !hl && !tk) {
-        const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
-        if (r2 > (s.scene ? .05 : .15)) {
+        const s = a.st, r2 = d2(s.x, s.z, a.x, a.z), meeting = s.peer && !s.scene;
+        if (r2 > (meeting ? .0001 : s.scene ? .05 : .15)) {
           let stp = min(r2, (s.v || a.spd) * dt); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2;
           // 줄 끝이나 대화 자리로 갈 때 서 있는 사람을 뚫고 지나가지 않게 옆으로 비켜 간다 (멈추지는 않는다; 마지막 0.9 m는 곧장)
           const sv = r2 > .9 && a._walk && flow.steer(a, lx, lz, a.spd, dt);
           if (sv && (sv.fx * lx + sv.fz * lz) > .3 && swOk(a.x + sv.fx * stp, a.z + sv.fz * stp, 1)) { lx = sv.fx; lz = sv.fz; }
           // street-scenes.js: they turn before they set off, and keep their heading beside somebody they walk with (s.go)
+          if (meeting) stp = meetStride(a, lx, lz, r2, s.v || a.spd, dt);
           if (s.go && r2 < .8) { a.x += lx * stp; a.z += lz * stp; lx = sin(s.yaw); lz = cos(s.yaw); lk = 6; }
-          else { if (s.scene) stp *= turnStride(a, lx, lz, dt); else lk = 6; a.x += lx * stp; a.z += lz * stp; }
+          else { if (s.scene) stp *= turnStride(a, lx, lz, dt); else if (!meeting) lk = 6; a.x += lx * stp; a.z += lz * stp; }
           mv = true; a.wt += dt;
         }
-        else { a.x = s.x; a.z = s.z; mv = !!s.go; if (!s.peer) a.y = s.y; a.sit = !s.s; if (s.h) a.ab = 1; lx = sin(s.yaw); lz = cos(s.yaw); lk = 4; }
+        else {
+          a.x = s.x; a.z = s.z; mv = !!s.go; if (!s.peer) a.y = s.y; a.sit = !s.s; if (s.h) a.ab = 1;
+          lx = sin(s.yaw); lz = cos(s.yaw);
+          if (meeting) turnStride(a, lx, lz, dt); else lk = 4;
+        }
       }
       // Company sets off once .35 m behind its place and then walks on while the other walks. One limit for both was a start and a stop every few frames.
       else if (!ps && (rw ? rem > 2.1 : g ? rem > (keepUp = a.gaitMode > 0 && g.gaitMode > 0 ? .05 : .35) : nV > 1)) {
@@ -3409,7 +3427,7 @@ export function createNpcManager(
         } else if (a._arc) {
           // The original waypoint still lies ahead of the detour.
           // 가로 시설물 뒤에 또 장애물이 있으면 다음 걸음부터 다시 검사한다.
-          if (a._arc===2) a._tv=-1;
+          if (a._arc === 2 || a._arc === 3) a._tv = -1;
           else { a._tx = a.pts[2*a.vi]; a._tz = a.pts[2*a.vi+1]; }
           a._arc = false;
         } else if (!rw && !g) {
@@ -3471,7 +3489,7 @@ export function createNpcManager(
       let gy = a.y;
       // A stop between 30 cm samples can land on the other side of a curb.
       // Sample the final footprint once, then finish easing without probing.
-      const settle = !mv && !a.st && !a.sit && !rw && a._syT != null &&
+      const settle = !mv && (!a.st || a.st.peer && !a.st.scene) && !a.sit && !rw && a._syT != null &&
         (a._syX !== a.x || a._syZ !== a.z || a._syT !== gy);
       if (!kr && (mv || gy == null || settle)) {
         const gdx = a.x - (a._syX ?? 1e9), gdz = a.z - (a._syZ ?? 1e9);

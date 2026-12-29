@@ -18,6 +18,13 @@ export function turnStride(a, x, z, dt) {
   return t * t * (3 - 2 * t);
 }
 
+// Unscripted meetings use the walk cycle all the way to the mark. The
+// remaining distance caps speed at an estimated 2.5 m/s² of braking.
+export function meetStride(a, x, z, remaining, speed, dt) {
+  const step = Math.min(speed, Math.sqrt(5 * remaining)) * dt * turnStride(a, x, z, dt);
+  return Math.min(remaining, step);
+}
+
 // One signed number for the lean, with 1.25 times that angle at the head.
 // Add the nod in radians so crossing from upright to stooped stays smooth.
 export function stepPosture(a, now, stoop, lift) {

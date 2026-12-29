@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { companionTurn, streetPace, schedulePace } from '../public/npc/pace.js';
+import { companionTurn, pavementOffset, streetPace, schedulePace } from '../public/npc/pace.js';
 import { hashString } from '../public/npc/core.js';
-import { stepGait } from '../public/npc/gait.js';
+import { meetStride, stepGait } from '../public/npc/gait.js';
 import { pedestrianFlow } from '../public/npc/walking.js';
 
 const commute = [8, 9, 'commute_transit'];
@@ -168,6 +168,70 @@ for (const hz of [15, 30, 60, 120]) for (const singleFile of [false, true]) {
     assert.equal(b.x, prev.x);
     for (const key of Object.keys(other)) b[key] = prev[key];
   }
+}
+
+// A meeting can begin a fraction of a step away, with someone facing
+// the other way. Turn before moving and animate even the last few cm.
+for (const hz of [15, 30, 60, 120]) for (const distance of [.05, .145, 1.4, 3.25]) {
+  const a = person(), dt = 1 / hz;
+  a.yaw = Math.PI;
+  let left = distance, last = 0;
+  for (let i = 0; i < 5 * hz && left > .0001; i++) {
+    const yaw = a.yaw, phase = a.p;
+    const step = meetStride(a, 0, 1, left, a.spd, dt);
+    assert.ok(step >= 0 && step <= left && step <= a.spd * dt);
+    assert.ok(Math.abs(a.yaw - yaw) <= 5.2 * dt + 1e-8);
+    if (step) assert.ok(Math.cos((a.yaw + yaw) / 2) > 0, 'turn without walking backwards');
+    stepGait(a, step, dt, true);
+    assert.equal(phase !== a.p, step > 0);
+    left -= step;
+    last = step / dt;
+  }
+  assert.ok(left <= .0001 && last < .5, 'slow down before stopping at the meeting');
+}
+
+// Keep the same side through a bend, allow only as much space as the
+// pavement has, and never move somebody off their own crossing line.
+{
+  const a = person(), b = person(), path = [0, 0, 20, 0];
+  a._cp = b; b._cp = a; a._wt = b._wt = { a, b };
+  a.pts = b.pts = path; a.d = b.d = 1; a.z = .4; b.z = -.4;
+  for (const share of [.02, .5, .98]) {
+    a.ln = b.ln = share;
+    for (const [ux, uz] of [[1, 0], [0, 1], [-1, 0]]) {
+      const x = pavementOffset(1.2, .8, share, a, ux, uz), y = pavementOffset(1.2, .8, share, b, ux, uz);
+      assert.ok(x <= 1.2 && y >= -.8 && Math.abs(x - y - 1) < 1e-8);
+    }
+    assert.equal(pavementOffset(.4, .3, share, a, 1, 0), pavementOffset(.4, .3, share, b, 1, 0));
+    b.xg = 1;
+    assert.equal(pavementOffset(1, 1, share, a, 1, 0), pavementOffset(1, 1, share));
+    b.xg = 0;
+  }
+}
+
+// The same pair should merge into single file in either update order.
+// Snapshot both positions with the real pedestrian grid before each step.
+for (const hz of [15, 30, 60, 120]) {
+  function merge(reverse) {
+    const a = person(), b = person(), grid = pedestrianFlow(() => true);
+    a._cp = b; b._cp = a; a._wt = b._wt = { a, b };
+    a.pts = b.pts = [0, 0, 18, 0]; a.z = .4; b.z = -.4;
+    const pair = reverse ? [b, a] : [a, b], dt = 1 / hz;
+    for (const p of pair) Object.assign(p, { d: 1, vi: 1, _tx: 18, _tz: 0, y: 0, gaitMode: 1 });
+    for (let k = 0; k < 10 * hz; k++) {
+      grid.frame(pair, dt);
+      for (const p of pair) {
+        const dx = p._tx - p.x, dz = p._tz - p.z, d = Math.hypot(dx, dz);
+        const v = streetPace(p, dt, false, false, dx / d, dz / d);
+        const r = grid.steer(p, dx / d, dz / d, v, dt);
+        p.x += v * r.scale * dt * r.fx; p.z += v * r.scale * dt * r.fz;
+      }
+      assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= .65);
+    }
+    assert.ok(a.x - b.x > .7 && b.x > 10);
+    return [a.x, a.z, b.x, b.z];
+  }
+  assert.deepEqual(merge(false), merge(true));
 }
 
 // At a fork the second person can only follow a currently legal exit.

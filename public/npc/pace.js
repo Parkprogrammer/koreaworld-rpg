@@ -51,6 +51,21 @@ function crowdHurry(a, dt, age) {
   return left > (a._clear ? 0 : 3) && left <= 6 + (a.hs0 & 1);
 }
 
+// Place both walkers within the clear margins already measured for this
+// pavement. Keep their left and right order around bends. A metre between
+// centres is an estimate. On narrower stretches they share the usual line.
+export function pavementOffset(right, left, share, a, ux, uz) {
+  const width = right + left;
+  if (width < .5) return 0;
+  const w = a?._wt, b = a?._cp;
+  if (width < 1 || !w || !b || b._wt !== w || b._cp !== a || a.pts !== b.pts || a.d !== b.d ||
+      a.xg || b.xg || a._crossWalk || b._crossWalk)
+    return right - width * share ** 1.3;
+  w.side ??= (w.a.z - w.b.z) * ux > (w.a.x - w.b.x) * uz ? 1 : -1;
+  const centre = right - width * (w.a.ln ?? share) ** 1.3;
+  return Math.max(.5 - left, Math.min(right - .5, centre)) + (a === w.a ? w.side : -w.side) * .5;
+}
+
 // A companion has just left this junction. Reuse only an exit that
 // the current walker can also take, not the other person's signal state.
 export function companionTurn(a, exits) {
@@ -90,10 +105,18 @@ export function streetPace(a, dt, slippery, nearPlayer, fx, fz) {
   if (b && b._cp === a && a.pts && a.pts === b.pts && a.d === b.d && a.gaitMode === 1 && b.gaitMode === 1 &&
       !a.xg && !b.xg && !a._crossWalk && !b._crossWalk && !b.ab && !b.st && !(b.wt > 0) && b.spd > 0 &&
       Math.abs(a.y - b.y) < 1.05 && !turn) {
-    const dx = b.x - a.x, dz = b.z - a.z;
+    // Read both positions before either walker takes this frame's step.
+    const p = a._walk, q = b._walk;
+    const dx = (q?.x ?? b.x) - (p?.x ?? a.x), dz = (q?.z ?? b.z) - (p?.z ?? a.z);
     if (dx * dx + dz * dz < 3.5 ** 2) {
       const lead = dx * fx + dz * fz;
-      const gap = Math.abs(dx * fz - dz * fx) < .55 ? Math.sign(lead) * .85 : Math.min(.16, Math.max(-.16, lead));
+      const side = Math.abs(dx * fz - dz * fx);
+      // Start falling in behind before a shared target squeezes the pair
+      // together. If level, the first walker goes ahead.
+      const merge = a.vi === b.vi && a._tx != null && a._tx === b._tx && a._tz === b._tz;
+      const order = Math.abs(lead) > .12 ? Math.sign(lead) : a._wt?.a === a ? -1 : 1;
+      const file = side < .65 || merge && side < 1.3;
+      const gap = file ? order * (merge ? 1 : .85) : Math.min(.16, Math.max(-.16, lead));
       const extra = slippery || nearPlayer || a._walk?.scale < .94 ? 0 : .16;
       target = Math.max(.7 * walk, Math.min(walk + extra, Math.min(walk, b.spd) + (lead - gap) * .4));
     }

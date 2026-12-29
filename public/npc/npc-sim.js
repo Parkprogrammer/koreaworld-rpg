@@ -777,6 +777,8 @@ export function create(capBuf, o = {}) {
   // it to the two people, even if a crowd slot gets a new occupant.
   function startWalk(a, b) {
     a._cp = b; b._cp = a;
+    // Both cached walking targets may still point to the same spot.
+    if (!a._arc && !b._arc && !a.xg && !b.xg && !a._crossWalk && !b._crossWalk) a._tv = b._tv = -1;
     a._wt = b._wt = { a, b, na: a.npc, nb: b.npc, ua: a.npc.uuid, ub: b.npc.uuid,
       checked: so.t, next: so.t + 4 + (a.hs0 % 9) };
   }

@@ -23,6 +23,7 @@ const family = () => {
 const run = unseen => {
   sim.o.unseen = unseen;
   const [a, b] = family(), before = [b.x, b.z];
+  a._tv = b._tv = 2;
   sim.tick([a, b], .6);
   return { a, b, moved: b.x !== before[0] || b.z !== before[1] };
 };
@@ -30,6 +31,8 @@ const run = unseen => {
 // both out of sight: the pair is brought together
 let r = run(() => true);
 assert.ok(r.moved && r.a._cp === r.b && Math.hypot(r.b.x - r.a.x, r.b.z - r.a.z) < 1, 'hidden pair walks together');
+assert.equal(r.a._tv, -1);
+assert.equal(r.b._tv, -1);
 // the walker who would vanish is in view: stays where it is
 r = run((x, z) => !(x === 0 && z === 50));
 assert.ok(!r.moved && !r.a._cp && !r.b._cp, 'visible walker is not moved');
