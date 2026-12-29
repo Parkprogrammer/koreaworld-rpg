@@ -280,12 +280,10 @@ export function createRush({ sample, laneMin, laneRight, obAt, OB, st, agents, n
     if (!w?.active || !w.ru || ag.cv || m[0] < 2 || a < 0 || q[7] * m[7] + q[8] * m[8] > -.6) { ag.gvW = null; return; }
     if (!ag.gvW) { if (!(w.rhT > 1.5) || w._wr !== ag || m[1] > .3) return; ag.gvW = w; ag.gvT = 0; }
     const gap = a - (ag.len + w.len) / 2; if ((ag.gvT += dt) > 12 || gap > 14) { ag.gvW = null; return; }
-    m[0] -= m[1] * dt; // 이번 프레임에 나아간 만큼 되돌린다: 뒤가 막혀 물러나지 못하면 조금씩 파고들어 겹쳤다
+    // 물러날 수 없으면 이번 프레임에 나아간 만큼 되돌린다: 뒤가 막힌 채로 조금씩 파고들어 겹쳤다
+    const d = gap < 9 ? min(m[0] - 1, 1.6 * dt) : 0;
+    if (d > 0 && behind(ag, d, dt)) m[0] -= d; else m[0] -= m[1] * dt;
     m[1] = 0;
-    if (gap < 9) {
-      const d = min(m[0] - 1, 1.6 * dt);
-      if (behind(ag, d, dt)) m[0] -= d;
-    }
   }
   const top = (ag, e) => ag.wild ? wildSpeed(e.w || 6, e.c ?? 4) : topSpeed(e.w || 6, e.c ?? 4, ag.len);
   /** 녹색이 아닌 교차로: 내가 지나갈 때 상자 안에 있을 가로지르는 차가 있으면 시속 40 km로 살피며 들어가고, 없으면 줄이지 않는다 */
