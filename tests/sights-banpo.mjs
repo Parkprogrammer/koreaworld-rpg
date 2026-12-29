@@ -149,6 +149,21 @@ const { hypot, sin, cos, atan2, PI } = Math, at = (mo, d) => Date.UTC(2026, mo -
   for (const tile of ['1_13', '2_13']) {
     const bytes = load('chunks/c_' + tile + '.bin');
     const { roads } = decodeChunk(Uint8Array.from(bytes).buffer);
+    // Cross sections of the shared apron. Keep both mapped junctions
+    // without a grass sliver between the two paved strips.
+    if (tile === '1_13') {
+      const strips = roads.filter(r => r.c === 7 && !r.flags &&
+        hypot(r.pts[0] - 1000.5, r.pts[1] - 6590) < 1 && r.pts[2] < r.pts[0] && r.pts[3] > r.pts[1]);
+      assert.equal(strips.length, 2);
+      for (let x = 951; x <= 1000; x += .25) {
+        const [a, b] = strips.map(({ pts: p }) => {
+          for (let i = 2; i < p.length; i += 2) {
+            if (p[i] <= x) return p[i - 1] + (p[i + 1] - p[i - 1]) * (x - p[i - 2]) / (p[i] - p[i - 2]);
+          }
+        });
+        assert(Math.abs(a - b) + .25 < (strips[0].w + strips[1].w) / 2, 'gap at Seorae 2, x=' + x);
+      }
+    }
     for (const { c, w, flags, pts: p } of roads) {
       if (flags || (c !== 5 && c !== 7)) continue;
       const touches = (x, z) => p.some((v, i) => i % 2 === 0 && hypot(v - x, p[i + 1] - z) < .25);

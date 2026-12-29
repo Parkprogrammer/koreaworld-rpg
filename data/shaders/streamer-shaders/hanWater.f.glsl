@@ -363,8 +363,14 @@ void main(){
     // down the line of sight. Slope spread follows a light breeze, estimated.
     float blur=mix(.012,.060,S(.012,.55,pixel))*(.55+.45*uWave);
     float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-    float facing=max(.12,abs(dot(normalize(vBank.xy),toEye.xz)));
-    float travel=clamp(length(vBank.xy)*(dot(vBank.xy,-toEye.xz)>0.?vU:1.-vU)/facing,40.,2600.);
+    // Without depth, turning parallel to the bank can switch the
+    // estimated reflection from 40 m to 2600 m in a single pixel.
+    // Ease both banks towards the horizon in inverse distance.
+    float across=dot(normalize(vBank.xy),-toEye.xz);
+    float facing=max(.12,abs(across));
+    float path=clamp(length(vBank.xy)*(across>0.?vU:1.-vU),40.*facing,2600.*facing);
+    if(uMirrorInfo.y<.5)facing=mix(path/2600.,facing,S(0.,.12,abs(across)));
+    float travel=path/facing;
     vec3 sum=vec3(0.);
     float mirrored=0.;
     for(int i=0;i<6;i++){

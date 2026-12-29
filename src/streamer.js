@@ -753,7 +753,10 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
       norm[k] = -dx * inv; norm[k + 1] = inv; norm[k + 2] = -dz * inv;
       tCol(col, k, CV[q], Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc, isSeoul ? seoulRock(y, x, z) : undefined);
       if (sw?.[q] == 1) { tCol(col, k, streamBankCv(CV, q, n), Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc); for (let m = 0; m < 3; m++) col[k + m] *= .58; }
-      const t = wf?.[q] > 0 ? Mx(0, Mn(1, .5 + (wf[q] - .5) * 9)) : 1; // 한강 물가: 물 비율로 물색을 섞어 셰이더 물 경계가 칸 계단 대신 매끄러운 선을 따른다. 물색은 수면 아래에서 시작한다(전에는 5 m쯤 뭍으로 올라와 셰이더의 흰 물거품 띠가 잔디 위에 그려졌다)
+      // The 40 m filter ran before the survey. A dry bank replacing
+      // a water vertex must not inherit that vertex's blue fringe.
+      const f = wf?.[q];
+      const t = f > 0 && !(f >= .5 && CV[q] === 2) ? Mx(0, Mn(1, .5 + (f - .5) * 9)) : 1;
       if (t < 1) { if (CV[q] == 3) tCol(col, k, 2, Mh(dx, dz), y, x, z, Mr(x / cell), gj, .92, .16, gc); for (let m = 0; m < 3; m++) col[k + m] += (COVER_COL[3][m] - col[k + m]) * t; }
     }
     if (!imm && !((j + 1) % 25)) await new Promise(r => setTimeout(r, 0));

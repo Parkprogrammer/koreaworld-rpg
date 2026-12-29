@@ -145,6 +145,11 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
   cam.position.y=6; draw(); draw();
   assert.equal(log.length,2); assert.equal(log[0],log[1]);
   assert.deepEqual(info.toArray(),[1,0,0,3.55]);
+  // At Seorae vU can be negative. When looking along the bank the
+  // screen copy must converge on the same distance from both sides.
+  const fragment=m.material.fragmentShader;
+  assert.ok(fragment.includes('if(uMirrorInfo.y<.5)facing=mix(path/2600.,facing,S(0.,.12,abs(across)));'));
+  assert.ok(fragment.includes('float travel=path/facing;'));
   const {uMirror,uMirrorDepth}=m.material.uniforms;
   function unbound() {
     draw();
@@ -397,7 +402,13 @@ assert.equal((shader.f.match(/sevit\(shine,nearest,/g)||[]).length,3);
     const buf = readFileSync(new URL('../public/chunks/height_' + i + '_6.bin', import.meta.url));
     const tile = decodeSurfaceTile(buf);
     tiles.push(tile);
-    const { lake } = await buildTerrainTileMesh(buf, true, true, null, tile);
+    const { lake, col, pos, idx } = await buildTerrainTileMesh(buf, true, true, null, tile);
+    // A dry cover code did not stop the 40 m water filter turning the
+    // actual mesh blue. Inspect vertices from drawn triangles.
+    const [x, z] = i ? [1280, 6340] : [790, 6600];
+    const k = idx.find(v => pos[3 * v] === x && pos[3 * v + 2] === z);
+    assert(k != null && pos[k * 3 + 1] > han.waterY + .45);
+    assert(col[k * 3 + 1] > 1.5 * col[k * 3 + 2], 'blue grass on the bank at ' + [x, z]);
     if (!lake) continue;
     for (let k = 0; k < lake.pos.length; k += 3) {
       const x = lake.pos[k], z = lake.pos[k + 2];

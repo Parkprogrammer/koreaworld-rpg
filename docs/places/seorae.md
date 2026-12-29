@@ -8,6 +8,10 @@
 
 지천을 그릴 때 이 물길은 제외합니다. 한강과 지천 수면이 두 겹으로 그려지던 곳입니다. 주변 40m 안의 물 비율 때문에 섬 끝 산책로와 맞은편 둑이 물색으로 보이기도 했습니다. 1m 격자가 사방에 있고 지면이 수면보다 45cm 넘게 높은 곳에서만 10m 격자에 마른 땅을 표시합니다. 서래섬 수로와 반포공원, 양화공원에서 물에 잠기거나 보이지 않던 구조 장비, 표지판, 긴 의자와 그네, 데크를 마른 땅으로 옮겼습니다. 자전거 표지판은 길을 따라 세웠습니다. 시설물 18곳의 위치는 추정치입니다.
 
+서래2교 북쪽 입구에서 서쪽으로 이어지는 길은 두 경로가 같은 포장면을 지납니다. 갈림길을 유지하고 두 경로 중 안쪽 길의 굽은 곳 한 점을 조정했습니다. 동쪽으로 돌아가는 두 길은 따로 유지합니다. 보행로 위치와 폭은 추정치입니다.
+
+물가에서 강과 나란히 볼 때 깊이 정보가 없는 기기는 양쪽 강안까지의 거리를 화면 반사에 사용합니다. 바라보는 쪽이 바뀔 때 반사 위치가 갑자기 뛰지 않도록 양쪽 모두 먼 곳으로 부드럽게 이어 줍니다. 측량 지형으로 덮인 마른 땅에는 이전 물색을 섞지 않습니다.
+
 섬과 둑의 높이는 도로 경사와 다리 접속부를 맞추기 위한 추정치입니다. 서래2교 남쪽의 위아래 길은 서로 다른 높이를 유지하고 낮은 길만 다리로 잇습니다. 아래의 항공사진과 사진 자료는 형상과 위치를 확인하는 데만 썼습니다. 촬영 시점에 따라 난간과 식생이 달라 보입니다. 실제 측량 높이와 나무별 정확한 위치는 확인하지 못했습니다.
 
 ## Crossing the channel
@@ -18,6 +22,10 @@ A straight edge in the old river mesh cut across the channel. Six more vertices 
 
 This channel shares the Han water level. The tributary pass skips it to avoid a second surface. The 40 m water filter can colour a narrow tip blue even when the path is dry. At the tips and on the opposite bank the 10 m grid takes its dry cover from the metre grid only where that grid surrounds the point and the ground clears the water by more than 45 cm. Eighteen fittings were submerged or missing. Rescue gear, signs, loungers, swings and a deck now stand on dry ground along the channel, at Banpo and at Yanghwa. The cycle signs follow the paths. These positions are estimates.
 
+West of the north landing at Bridge 2, two mapped routes share the paved approach. Moving a single bend in the inner path closes the gap without moving a junction. The paths to the east remain separate. The extent of the shared surface is an estimate.
+
+Without a depth buffer, the screen reflection uses the estimated distance to the facing bank. Both directions now approach the far limit smoothly when the view is parallel to the river. Ground colours also respect dry vertices that replace water in the bank survey.
+
 The bank profiles, tree positions, rail dimensions and colours are estimates. The photos span different years. The game does not include any image pixels from these sources.
 
 ## 사진과 지도 / References
@@ -25,14 +33,14 @@ The bank profiles, tree positions, rail dimensions and colours are estimates. Th
 - [서울연구원 전경 / Seoul Institute overview](https://data.si.re.kr/photo/06O02707Da22000), [다리와 수목 / Bridge approaches](https://data.si.re.kr/photo/06O02704Da22000)
 - [난간과 상판 / Deck and rails](https://data.si.re.kr/sites/default/files/photos6/06O02714Da30000.jpg), [꽃 장식 / Flower baskets](https://data.si.re.kr/photo/06O02718Da80000)
 - [2025년 5월 서쪽 입구 / West entrance, May 2025](https://www.ohmynews.com/NWS_Web/View/at_pg.aspx?CNTN_CD=A0003127127)
-- [서쪽 끝 / West end](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101570/223541), [서래2교 남쪽 / Bridge 2 approach](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/203141/447085), Esri World Imagery
+- [서쪽 끝 / West end](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/18/101570/223541), [서래2교 남쪽 / Bridge 2 approach](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/203141/447085), [서래2교 북쪽 / North landing](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/203140/447085), [동쪽 굽이 / East bend](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/203139/447086), Esri World Imagery
 - [OpenStreetMap 섬 윤곽 / Island outline](https://www.openstreetmap.org/way/25979109), ways 320797964, 320797973, 320797974 and 617417308. © OpenStreetMap contributors, ODbL.
 
 ## 다시 만들기와 검사 / Rebuild and check
 
-두 타일을 같은 원본에서 꺼냅니다. 아래 명령은 현재 결과와 비교만 합니다. 지형을 다시 만들 때는 첫 번째 검사 명령의 `--check`를 `--write`로 바꾸고 `node scripts/build-han-bank.mjs`를 실행합니다. 다른 수정이 들어간 타일은 덮어쓰지 않습니다.
+두 타일을 같은 원본에서 꺼냅니다. 아래 명령은 현재 결과와 비교만 합니다. 지형을 다시 만들 때는 첫 번째 검사 명령의 `--check`를 `--write`로 바꾸고 `node scripts/build-han-bank.mjs`를 실행합니다. 높이 타일 두 장과 산책로가 있는 `c_1_13.bin`을 쓰기 전에 함께 검사합니다. 산책로는 양쪽 분기점과 중간점이 알려진 위치일 때만 수정합니다.
 
-Use the two original metre grids together. The commands below compare the output with the shipped data. To regenerate it, replace the first `--check` with `--write` and run `node scripts/build-han-bank.mjs`. The fitter checks both source hashes and both destinations before writing.
+Use the two original metre grids together. The commands below compare the output with the shipped data. To regenerate it, replace the first `--check` with `--write` and run `node scripts/build-han-bank.mjs`. The fitter checks both source hashes, both destinations and the bend in `c_1_13.bin` before writing. It accepts either the original or the fitted bend. Other road and building records are retained.
 
 ```sh
 bank=$(mktemp -d)
@@ -64,6 +72,6 @@ When a road or levee edit shares these tiles, start from the two grids after the
 node scripts/fit-seorae.mjs --preview "$bank" "$bank/candidate"
 ```
 
-후보의 타일 경계, 올림픽대로 차로와 진입로, 다리 양끝과 맞닿은 산책로를 비교합니다. 새 원본을 채택할 때는 원본의 커밋과 두 해시를 함께 갱신하고 둑 자료를 다시 만든 뒤 위 검사를 반복합니다.
+후보의 `c_1_13.bin`과 타일 경계, 올림픽대로 차로와 진입로, 다리 양끝과 맞닿은 산책로를 비교합니다. 새 원본을 채택할 때는 원본의 커밋과 두 해시를 함께 갱신하고 둑 자료를 다시 만든 뒤 위 검사를 반복합니다.
 
-Compare tile seams, Olympic-daero lanes and ramps, and the paths at both ends of each bridge. To adopt new inputs, update the source commit here and both input hashes in the script, regenerate the bank data and repeat the checks above.
+Compare the candidate `c_1_13.bin`, tile seams, Olympic-daero lanes and ramps, and the paths at both ends of each bridge. To adopt new inputs, update the source commit here and both input hashes in the script, regenerate the bank data and repeat the checks above.

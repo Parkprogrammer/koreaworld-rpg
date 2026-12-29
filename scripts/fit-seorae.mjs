@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setHanRiverData } from '../src/hanriver.js';
+import { decodeChunk, encodeChunk } from '../src/chunk-format.js';
 import { BRIDGES, WY } from '../public/nature/banpo.js';
 import { editBank, surface } from './lib/han-meter.mjs';
 import { gradeSeorae } from './lib/seorae-grade.mjs';
@@ -39,6 +40,23 @@ for (const bridge of BRIDGES) {
   const [x, z, u, v, name] = bridge;
   assert(middle(bridge) < WY && Math.min(height(x, z), height(u, v)) > WY, name);
 }
+// Two mapped paths share a single apron west of Seorae 2. Their
+// default 2.6 m strips left a thin triangle of grass. Only move the
+// interior bend between the junctions, estimated from the aerial view.
+const pathFile = new URL('chunks/c_1_13.bin', data);
+const input = readFileSync(pathFile);
+const { tx, tz, buildings, roads } = decodeChunk(Uint8Array.from(input).buffer);
+const pack = () => Buffer.from(encodeChunk(tx, tz, buildings, roads));
+assert(tx === 1 && tz === 13 && input.equals(pack()));
+const strips = roads.filter(({ c, flags, w, pts: p }) => c === 7 && !flags && Math.abs(w - 2.6) < .01 &&
+  Math.hypot(p[0] - 1000.2, p[1] - 6589.3) < .05 && Math.hypot(p[4] - 972.4, p[5] - 6591.1) < .05);
+assert.equal(strips.length, 1, 'Check the island path by Seorae 2');
+const bend = strips[0].pts;
+assert(Math.abs(bend[3] - 6591.3) < .05 && [979.6, 993.8].some(x => Math.abs(bend[2] - x) < .05));
+bend[2] = 993.8;
+const path = pack();
+if (action === '--check') assert(input.equals(path), 'Island path needs refitting');
+
 // Validate both sides of the tile edge before writing either one.
 for (const bank of banks) {
   bank.output = Buffer.from(bank.encode());
@@ -52,7 +70,9 @@ if (preview) {
   // An independent grade can move the same path. Inspect both candidates
   // before adopting a new pair of inputs. Never write through an old path.
   mkdirSync(dest);
+  writeFileSync(join(dest, 'c_1_13.bin'), path, { flag: 'wx' });
   for (const b of banks) writeFileSync(b.file, b.output, { flag: 'wx' });
 }
 if (action === '--write') for (const b of banks) if (!b.done) writeFileSync(b.file, b.output);
+if (action === '--write' && !input.equals(path)) writeFileSync(pathFile, path);
 console.log('Seorae channel and footbridge landings', banks.map(b => b.output.length));
