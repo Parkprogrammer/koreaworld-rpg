@@ -977,6 +977,7 @@ const owners = [
     ['museum-directory','museum-facilities']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
+  [/^public\/journey\/regional-pass\/(?:outings(?:-|\/)|(?:index|planner)\.js$)/, ['outing-favorites', 'outings-ui', 'district-outings', 'regional-pass-planner']],
   [/^public\/(?:journey\/(?:regional\/|islands\/network\.js|rural\/places\.js)|data\/trails\/catalog\.json)/, ['regional-outings']],
   [/^public\/data\/(?:township-buses|regional-sports|daily-markets)\/.*\.json$/, ['data-contracts']],
   [/^(?:public\/data\/(?:township|village)-buses\/|public\/journey\/(?:township-|connection-(?:core|directory)\.js)|scripts\/journey\/(?:township-|connection-(?:matches|pack)\.mjs))/,

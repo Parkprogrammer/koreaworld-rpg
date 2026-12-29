@@ -141,7 +141,11 @@ export async function loadCountry(env, add, failed, signal, fields) {
   // other scenes too, so leave their lifetime with the original provider.
   own.json = (name, request) => env.json(name, request ?? (name.startsWith('country/') ? signal : undefined));
   let outsideHome = false;
-  signal?.addEventListener('abort', () => own.villages.away(), { once: true });
+  function leaveVillages() {
+    own.villages.away();
+    own.exerciseStations?.leave();
+  }
+  signal?.addEventListener('abort', leaveVillages, { once: true });
   async function register(m) {
     const data = await m.load?.(own);
     if (signal?.aborted) return;
@@ -150,11 +154,13 @@ export async function loadCountry(env, add, failed, signal, fields) {
       if (signal?.aborted) return [];
       if (outside(x, z)) {
         outsideHome = true;
-        return m.sites(d, x, z, r, own);
+        const local = m.sites(d, x, z, r, own);
+        if (m.id === 'village') own.exerciseStations?.look(local, x, z);
+        return local;
       }
       if (outsideHome) {
         outsideHome = false;
-        own.villages.away();
+        leaveVillages();
       }
       return m.away?.(d) || [];
     }
