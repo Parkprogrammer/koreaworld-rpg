@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { MARKET_DATA } from '../public/journey/market-data.js';
-import { findMarkets, marketCalendar, projectMarkets, PARKING, RESTROOM, SEAFOOD, STALLS } from '../public/journey/market-directory-core.js';
+import { prepareMarketSearch, findMarkets, marketCalendar, projectMarkets, PARKING, RESTROOM, SEAFOOD, STALLS } from '../public/journey/market-directory-core.js';
 
 const read = file => readFileSync(new URL('../public/' + file, import.meta.url), 'utf8');
 const source = read('data/market-directory.json');
@@ -89,6 +89,34 @@ for (const [i, row] of filtered.entries()) {
 }
 assert.equal(findMarkets(rows, c, { query: 'no results' }).length, 0);
 assert.equal(translations, rows.length + places.size, 'typing must not trigger translation');
+// Background tasks may run after close. They must leave all labels untouched.
+{
+  const jobs = [], original = globalThis.scheduler;
+  const controller = new AbortController();
+  try {
+    globalThis.scheduler = { postTask(fn, options) {
+      assert.equal(options.priority, 'background');
+      jobs.push(fn);
+    } };
+    const cold = projectMarkets(data, project, 0, 0, () => assert.fail('closed directory'));
+    prepareMarketSearch(cold, controller.signal);
+    controller.abort();
+    assert.equal(jobs.length, 1);
+    jobs.shift()();
+    assert.equal(jobs.length, 0);
+    const live = new AbortController();
+    let count = 0;
+    const warm = projectMarkets(data, project, 0, 0, key => { count++; return 'new-' + key; });
+    prepareMarketSearch(warm, live.signal);
+    while (jobs.length) jobs.shift()();
+    assert.equal(count, warm.length + places.size);
+    assert.equal(findMarkets(warm, c, { query: 'new' }).length, warm.length);
+    assert.equal(count, warm.length + places.size);
+  } finally {
+    if (original === undefined) delete globalThis.scheduler;
+    else globalThis.scheduler = original;
+  }
+}
 const fresh = projectMarkets(data, project, 0, 0, key => 'new-' + key);
 assert.ok(fresh.every(r => r.enPlace.split(' ').every(word => word.startsWith('new-'))));
 console.log('[PASS] rural market dates, data, filters, travel coordinates and transfer budget');
