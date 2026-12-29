@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier', 'bowls', 'florist', 'taps'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier', 'bowls', 'florist', 'taps', 'sofa'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -172,6 +172,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'bowls') bowlsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'florist') floristWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'taps') tapsWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'sofa') sofaWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -1177,6 +1178,37 @@ function tapsWindow(W, l, r, sill, trim, near, open, seed) {
     for (let j = -1; j <= 1; j++) {
       const a = u + .04 * j;
       W.box(a - .009, a + .009, y + .015, y + .018, .155, .228, dark, S.steel, 'blr');
+    }
+  }
+}
+
+// Yangjeong showroom. Keep the seats behind the projecting sill.
+function sofaWindow(W, l, r, sill, trim, near, open, seed) {
+  const span = r - l - .16;
+  if (!open || span < .62) return;
+  const n = Math.min(3, Math.max(1, Math.floor((span - .19) / .58)));
+  const w = Math.min(span, n * .74 + .2), x = (l + r - w) / 2, y = sill + .05;
+  const cloth = rgb(['#b6936e', '#67847c', '#a3a09a'][seed % 3]), dark = mul(cloth, .67);
+  W.box(x, x + w, y - .05, y, .02, .37, trim, S.wood, 'lr');
+  W.box(x, x + w, y + .1, y + .31, .02, .316, dark, S.cloth, 't');
+  W.box(x, x + w, y + .29, y + .78, .02, .097, dark, S.cloth, 'b');
+  for (const u of [x, x + w - .099]) {
+    W.box(u + .017, u + .082, y, y + .1, .209, .274, trim, S.wood, 'bt');
+    W.box(u, u + .099, y + .31, y + .595, .023, .32, cloth, S.cloth, 'b');
+  }
+  if (!near) {
+    W.box(x + .1, x + w - .1, y + .31, y + .432, .097, .347, cloth, S.cloth, 'b');
+    return;
+  }
+  const pitch = (w - .2) / n;
+  for (let i = 0; i < n; i++) {
+    const a = x + .106 + pitch * i, b = a + pitch - .012;
+    W.box(a, b, y + .31, y + .432, .097, .347, cloth, S.cloth, 'b');
+    W.box(a, b, y + .432, y + .853, .075, .175, cloth, S.cloth, 'b');
+    W.box(a, b, y + .399, y + .407, .347, .354, dark, S.cloth, 'btlr');
+    for (const f of [.3, .7]) {
+      const u = a + f * (b - a);
+      W.box(u - .018, u + .018, y + .667, y + .703, .175, .184, dark, S.cloth);
     }
   }
 }
