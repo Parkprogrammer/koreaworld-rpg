@@ -4,6 +4,7 @@
 // Rebuild posted speed samples and coverage after changing any SKRR tiles.
 import { fileURLToPath } from 'node:url';
 import { readPacks, savePacks } from './lib/regional-packs.mjs';
+import { samnangjin, myeongchon } from './lib/southern-bridges.mjs';
 import { jindo } from './lib/jindo-bridge.mjs';
 import { kimDaejung, dongbaek } from './lib/coastal-crossings.mjs';
 
@@ -43,5 +44,5 @@ function plan(name,{index,old,fresh,anchors}) {
 }
 
 // Complete all checks before writing the first pack.
-const plans = Object.entries({jindo,kimDaejung,dongbaek}).map(([name,spec]) => plan(name,spec));
+const plans = Object.entries({jindo,kimDaejung,dongbaek,samnangjin,myeongchon}).map(([name,spec]) => plan(name,spec));
 for (const apply of plans) apply();

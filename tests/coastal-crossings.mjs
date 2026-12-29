@@ -4,6 +4,7 @@ import { regionalWays } from '../public/traffic-ext/regional.js';
 import { buildRoadGraph } from '../src/traffic/index.js';
 import { RFLAG_BRIDGE, RFLAG_ONEWAY } from '../src/chunk-base.js';
 import { readPacks } from '../scripts/lib/regional-packs.mjs';
+import { samnangjin, myeongchon } from '../scripts/lib/southern-bridges.mjs';
 import { jindo } from '../scripts/lib/jindo-bridge.mjs';
 import { kimDaejung, dongbaek } from '../scripts/lib/coastal-crossings.mjs';
 
@@ -43,7 +44,15 @@ function check(name, spec, low, high, deckCount) {
   let decks = 0;
   for (const [key, r] of spec.fresh) {
     assert.deepEqual(tiles.get(key).roads.filter(p => p.pts.join() === r.pts.join()), [r]);
-    const a = find(r.pts), b = find(r.pts.slice(-2));
+    if (r.fl & RFLAG_BRIDGE) decks++;
+  }
+  // The graph collapses the straight, two-valent cell seam at Samnangjin.
+  // Verify the resulting shore-to-shore edge, with no midpoint junction.
+  const spans = spec === samnangjin
+    ? [[spec.anchors[0][1], spec.anchors[1][1]]]
+    : spec.fresh.map(([,r]) => [r.pts, r.pts.slice(-2)]);
+  for (const [start,end] of spans) {
+    const a = find(start), b = find(end);
     const forward = edges.filter(e => e.u === a && e.v === b);
     const reverse = edges.filter(e => e.v === a && e.u === b);
     const divided = spec === jindo;
@@ -53,7 +62,6 @@ function check(name, spec, low, high, deckCount) {
       assert.equal(e.ow, Number(divided));
       routed.add(e);
     }
-    if (r.fl & RFLAG_BRIDGE) decks++;
   }
   assert.equal(decks, deckCount);
   const [first, last] = spec.anchors.map(([, p]) => find(p));
@@ -73,3 +81,5 @@ function check(name, spec, low, high, deckCount) {
 check('Jindo', jindo, 730, 790, 2);
 check('Kim Dae-jung', kimDaejung, 1000, 1050, 2);
 check('Dongbaek', dongbaek, 1430, 1460, 3);
+check('Samnangjin', samnangjin, 530, 540, 2);
+check('Myeongchon', myeongchon, 480, 500, 1);
