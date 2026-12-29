@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
-import { decodeWalks, encodeWalks } from '../public/structs/footways/codec.js';
+import { decodeWalks, encodeWalks, indexWalks } from '../public/structs/footways/codec.js';
 import { handOver } from '../public/structs/footways/page.js';
 import { packOf, slotKey, slotRange, slotRoads } from '../public/structs/footways/slot.js';
 import { along, prepare, sideAt } from '../public/structs/footways/match.js';
@@ -56,7 +56,19 @@ const side = (n, f) => Array.from({ length: n }, (_, i) => ({ s: i * 4, sec: f(i
   const cells = [{ tx: -3, tz: 540, key: 0xfedcba98, roads: [{ i: 2, sides: [[[[0, 3.2, 1, 1.5], [300, 4, 0, 0]]], []] }, { i: 300, sides: [[], [[[5, 0, 0, 0], [90, 0, 0, 0]]]] }] }];
   const back = decodeWalks(encodeWalks(cells)).get((540 & 31) << 5 | -3 & 31);
   assert.deepEqual(back, { key: 0xfedcba98, roads: cells[0].roads });
-  assert.throws(() => decodeWalks(encodeWalks(cells).slice(0, -1)));
+  const bytes = encodeWalks(cells);
+  const padded = new Uint8Array(bytes.length + 8);
+  padded.set(bytes, 3);
+  const index = indexWalks(padded.subarray(3, 3 + bytes.length));
+  const slot = (540 & 31) << 5 | -3 & 31;
+  assert.equal(index.get(0), undefined);
+  const first = index.get(slot);
+  assert.deepEqual(first, back);
+  first.roads[0].sides[0].length = 0;
+  assert.deepEqual(index.get(slot), back, 'discarded cells cannot mutate another build');
+  for (let end = 0; end < bytes.length; end++) assert.throws(() => indexWalks(bytes.subarray(0, end)));
+  assert.throws(() => indexWalks(encodeWalks([...cells, ...cells])), /slot/);
+  assert.throws(() => indexWalks(Uint8Array.of(...bytes.subarray(0, 4), 128, 128, 128, 128, 16)), /integer/);
   assert.throws(() => encodeWalks([{ ...cells[0], roads: [{ i: 0, sides: [[[[9, 1, 0, 0], [4, 1, 0, 0]]], []] }] }]));
   const road = prepare({ w: 12, P: [[0, 0], [100, 0], [100, 50]], sides: [] });
   assert.deepEqual(along(road, 30, .1, 1, 0), [30, 1]);
@@ -74,6 +86,10 @@ let bytes = 0, cells = 0, stale = 0, roads = 0, metres = 0, tracks = 0;
 for (const name of packs) {
   const file = fs.readFileSync(new URL(name + '.bin', dir)), [gx, gz] = name.split('_').map(Number), u8 = new Uint8Array(inflateRawSync(fs.readFileSync(new URL(`../public/korea/r_${name}.bin`, import.meta.url)))), dv = new DataView(u8.buffer);
   bytes += file.length;
+  const index = indexWalks(file);
+  const slots = [...index.keys()];
+  const rebuilt = slots.reverse().map(at => ({ tx: at & 31, tz: at >> 5, ...index.get(at) }));
+  assert.deepEqual(encodeWalks(rebuilt.reverse()), new Uint8Array(file), name + ' round trip');
   for (const [at, cell] of decodeWalks(file)) {
     const tx = gx * 32 + (at & 31), tz = gz * 32 + (at >> 5), [a, b] = slotRange(dv, tx, tz);
     cells++;

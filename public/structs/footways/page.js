@@ -1,7 +1,7 @@
 // Page side: loads the footway pack of a chunk, checks it against the road tile that is really in use, and picks what the
 // builder needs. A pack that fails or does not fit leaves the default pavement, as before.
 import { crossings, crossingAt } from '../overpasses/directory.js';
-import { decodeWalks } from './codec.js';
+import { indexWalks } from './codec.js';
 import { packOf, slotKey, slotRange, slotRoads } from './slot.js';
 const KEEP = 96; // cells: as many as the regional chunk cache holds
 
@@ -14,7 +14,7 @@ export function createWalkSurvey({ assetUrl, tileFiles, roadPack }) {
     overpasses = crossings(index.overpasses);
     return new Set(index.packs);
   });
-  const files = tileFiles(6, async (k, signal) => decodeWalks(await good(await fetch(assetUrl(`data/regional-footways/${k}.bin`), { signal })).arrayBuffer()));
+  const files = tileFiles(6, async (k, signal) => indexWalks(await good(await fetch(assetUrl(`data/regional-footways/${k}.bin`), { signal })).arrayBuffer()));
   const cells = new Map();
   return {
     async ready(tx, tz) {

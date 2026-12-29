@@ -29,22 +29,78 @@ export function encodeWalks(cells) {
   return Uint8Array.from(out);
 }
 
-// Gives cells by their place in the pack: number -> { key, roads }.
-export function decodeWalks(buffer) {
-  const b = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-  let o = 4;
-  if ((b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24) !== WALK_MAGIC) throw Error('Not a footway pack');
-  const u = () => { let v = 0, k = 0, c; do { c = b[o++]; if (c === undefined) throw Error('Truncated footway pack'); v += (c & 127) * 2 ** k; k += 7; } while (c & 128); return v; };
-  const list = f => Array.from({ length: u() }, f), cells = new Map();
-  for (let n = u(); n--;) {
-    const at = u(), key = (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0;
-    o += 4;
-    let i = 0;
-    cells.set(at, { key, roads: list(() => {
-      i += u();
-      return { i, sides: [0, 1].map(() => { let s = 0; return list(() => list(() => { const v = u(); s += v >> 1; const w = b[o++] / 10; return v & 1 ? [s, w, b[o++] / 10, b[o++] / 10] : [s, w, 0, 0]; })); }) };
-    }) });
+// A road pack covers 1,024 cells. Keep byte positions for surveyed cells,
+// leaving the 96-cell page cache responsible for decoded road profiles.
+export function indexWalks(buffer) {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  if (bytes.length < 5 || new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true) !== WALK_MAGIC)
+    throw Error('Not a footway pack');
+  const offsets = new Map();
+  let pos = 4;
+  function uint() {
+    let value = 0;
+    for (let shift = 0; shift <= 28; shift += 7) {
+      const c = bytes[pos++];
+      if (c === undefined) throw Error('Truncated footway pack');
+      if (shift === 28 && c > 15) throw Error('Invalid footway integer');
+      value += (c & 127) * 2 ** shift;
+      if (c < 128) return value;
+    }
   }
-  if (o !== b.length) throw Error('Unexpected footway data');
+
+  // Count fields and optional cycle tracks use the same cursor in both
+  // passes. Scanning a pack allocates no arrays for roads, runs or nodes.
+  function readCell(decode) {
+    const key = (bytes[pos] | bytes[pos+1] << 8 | bytes[pos+2] << 16 | bytes[pos+3] << 24) >>> 0;
+    pos += 4;
+    const roads = decode ? [] : null;
+    let i = 0;
+    for (let remaining = uint(); remaining; remaining--) {
+      i += uint();
+      const sides = decode ? [[], []] : null;
+      for (let side = 0; side < 2; side++) {
+        let s = 0;
+        for (let runs = uint(); runs; runs--) {
+          const run = decode ? [] : null;
+          for (let nodes = uint(); nodes; nodes--) {
+            const v = uint();
+            if (decode) {
+              s += v >>> 1;
+              const w = bytes[pos] / 10;
+              run.push(v & 1 ? [s, w, bytes[pos+1] / 10, bytes[pos+2] / 10] : [s, w, 0, 0]);
+            }
+            pos += v & 1 ? 3 : 1;
+          }
+          if (decode) sides[side].push(run);
+        }
+      }
+      if (decode) roads.push({ i, sides });
+    }
+    if (decode) return { key, roads };
+  }
+
+  for (let count = uint(); count; count--) {
+    const slot = uint();
+    if (slot >= 1024 || offsets.has(slot)) throw Error('Invalid footway slot');
+    offsets.set(slot, pos);
+    readCell(false);
+  }
+  if (pos !== bytes.length) throw Error('Unexpected footway data');
+  return {
+    keys: () => offsets.keys(),
+    get(slot) {
+      const start = offsets.get(slot);
+      if (start === undefined) return;
+      pos = start;
+      return readCell(true);
+    },
+  };
+}
+
+// Builders and offline audits still consume the complete map.
+export function decodeWalks(buffer) {
+  const index = indexWalks(buffer);
+  const cells = new Map();
+  for (const slot of index.keys()) cells.set(slot, index.get(slot));
   return cells;
 }
