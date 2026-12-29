@@ -22,6 +22,8 @@ export function civicKinds(q) {
   // opts into the named regional pages.
   if (scoped) {
     if (/^(?:(?:농어촌 ?)?체험 ?마을|(?:farm|rural) experience villages?)$/.test(text)) return ['village'];
+    if (/^(?:(?:공중 ?)?화장실|(?:public )?(?:toilets?|restrooms?|washrooms?))$/.test(text)) return ['restroom'];
+    if (/^(?:공원|(?:public )?parks?)$/.test(text)) return ['park'];
     if (/^(?:박물관|museums?)$/.test(text)) return ['museum'];
     if (/^(?:관광 ?안내소|tourist information (?:cent(?:er|re)|office)s?)$/.test(text)) return ['touristinfo'];
     if (/^(?:(?:자연 ?)?휴양림|(?:natural )?recreation(?:al)? forests?)$/.test(text)) return ['forest'];

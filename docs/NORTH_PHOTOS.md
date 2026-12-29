@@ -323,6 +323,17 @@ A [close view](https://commons.wikimedia.org/?curid=21028286) shows black panels
 
 The [garden photograph](https://commons.wikimedia.org/?curid=141045054) shows small white globes. There are 36 mapped positions by the beds and pools in the [north](https://commons.wikimedia.org/?curid=141036151) and [south](https://commons.wikimedia.org/?curid=141036149). OpenStreetMap nodes 11310710124 to 11310710127 mark the four [quay lamps](https://www.openstreetmap.org/node/11310710127). The branches and globe counts are estimated from the river view.
 
+<a id="sinhung"></a>
+
+### 함흥 신흥관 / Sinhung Restaurant, Hamhung
+
+- [2008년 3월 5일 사진](https://www.flickr.com/photos/kernbeisser/2492426796/)에서 분수대 금속관과 낮은 돌테, 처마의 흰 띠와 박공 격자를 살폈다. [2018년 함흥 거리 사진](https://www.spnews.co.kr/news/articleView.html?idxno=9594)의 회랑과 창, 둥글게 다듬은 나무를 [농마국수 소개에 실린 신흥관 전경](https://www.hmap.co.kr/post/view.php?no=6902)과 맞춰 봤다.
+- [OpenStreetMap 건물 외곽과 두 안뜰](https://www.openstreetmap.org/relation/5836364)을 게임에서 쓰는 세 건물 조각과 대조했다. Copernicus Sentinel-2 L2A의 52TCK 구역에서 2025년 4월 11일과 7월 12일, 2026년 5월 31일과 10월 8일에 찍은 영상으로 큰길과 지붕 덩어리의 방향을 확인했다. 한 화소가 약 10 m라서 지붕마루와 문 자리는 그 영상으로 가릴 수 없다.
+
+The March 2008 view shows a dry basin, the tubes of the fountain, white ridge caps and lattice ends. The other two views show the balcony, the different heights of the wings and the clipped shrubs. Four Sentinel-2 scenes helped orient the block against the street. The game keeps both courtyards and the three simplified footprint pieces in the existing tile.
+
+The heights, roof junctions, rear walls, exact window spacing, entrance, sloping pavement, garden and seasonal water are estimates. The pin is near the entrance. The photographs and satellite images are references and are not distributed with the model.
+
 <a id="jangsusan"></a>
 ### 평성 장수산려관 / Jangsusan Hotel in Pyongsong
 
@@ -1077,6 +1088,18 @@ The bends of [OpenStreetMap way 134112903](https://www.openstreetmap.org/way/134
 - [OpenStreetMap 도로 202866013](https://www.openstreetmap.org/way/202866013)와 [Copernicus Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) 52TDM의 2025년 5월 16일, 9월 18일, 2026년 5월 1일 영상을 대조했다. 길 남쪽 넓은 경작지의 한쪽에 장면을 배치했다. 좌표는 농장 입구나 사진 촬영 지점을 뜻하지 않는다. Sentinel-2 imagery on 16 May and 18 September 2025 and 1 May 2026 shows field boundaries beside the road. The pin marks a playable corner of those fields.
 - 영상 한 칸은 10 m다. 특정 해의 작물과 농기계 종류, 기계 밑면, 꽃과 이랑 수, 일하는 시간과 옷차림은 추정했다. 게임에는 직접 그린 잎, 꽃, 베와 흙 표면만 들어간다. The 10 m imagery does not identify a crop or resolve individual machines. Crop choice, machinery underneath, numbers of rows and blossoms, clothes and hours are interpretations. The game draws the textures locally. It carries no photograph or satellite image.
 
+<a id="sindo"></a>
+
+### 신도군 비단섬 갈대밭 / Pidan Island reed beds in Sindo County
+
+[신도군 농장 사진](https://kancc.org/bbs/board.php?bo_table=special&wr_id=1684)에서 키 큰 갈대와 길가의 콘크리트 난간, 농기계 창고의 철문, 녹색 트랙터의 가느다란 앞바퀴와 둥근 전조등을 참고했다. [11월 초 갈대 운반 사진과 보도](https://www.rfa.org/korean/in_focus/food_international_org/nkfactory-11082023092039.html)는 수확철을 정하는 데 썼다. 함경남도 [다른 양수장 사진](https://go-api.ifrc.org/publicfile/download?name=MAAKP00208pu2n.pdf&path=%2Fdocs%2Fappeals%2Fannual08%2F#page=12)에서 하단의 콘크리트와 가느다란 붉은 띠를 참고했다.
+
+[다리](https://www.openstreetmap.org/way/1292285199)와 [굽은 물길](https://www.openstreetmap.org/way/1053030190), [양수장](https://www.openstreetmap.org/way/1292285221) 윤곽은 OpenStreetMap에 따른다. 코페르니쿠스 Sentinel-2 L2A 51TWE의 2025년 9월 29일과 10월 16일, 2026년 9월 14일과 11월 10일 영상을 비교했다. 10 m 영상에서 물길과 지붕 부근의 색을 확인했지만 사진 속 다리와 농기계 창고의 위치를 특정하지 못했다. 수문과 수위, 양수장 외벽, 갈대밭과 울타리, 갈단, 손수레와 트랙터의 세부와 배치는 추정이다.
+
+[Photos from Sindo County](https://kancc.org/bbs/board.php?bo_table=special&wr_id=1684) show tall reeds, a concrete parapet, metal shed doors and the narrow front tyres and round headlights of a green tractor. An [early November report on reed shipments](https://www.rfa.org/korean/in_focus/food_international_org/nkfactory-11082023092039.html) informed the harvest season. The concrete base and narrow red stripe take cues from [a pump house in South Hamgyong](https://go-api.ifrc.org/publicfile/download?name=MAAKP00208pu2n.pdf&path=%2Fdocs%2Fappeals%2Fannual08%2F#page=12).
+
+OpenStreetMap records the [bridge](https://www.openstreetmap.org/way/1292285199), [bend in the watercourse](https://www.openstreetmap.org/way/1053030190) and [pumping station](https://www.openstreetmap.org/way/1292285221). We compared Copernicus Sentinel-2 L2A tile 51TWE on 29 September and 16 October 2025, 14 September and 10 November 2026. At ten metres per pixel the channel and a blue patch by the roof are visible. The bridge and shed in the photos could not be identified individually. The sluice, water level, pump house facade, extent of the reeds, screen, sheaves, handcart and parked tractor are reconstructions.
+
 <a id="manpo-posang"></a>
 
 ### 만포 포상 농로 / Posang Farm Track, Manpo
@@ -1169,6 +1192,17 @@ The [roadside wall and pollarded trees](https://www.flickr.com/photos/zaruka/915
 The two scenes place the cluster of houses relative to the shore. Individual roof shapes and windows are below the resolution of the imagery.
 
 Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-09-12 `S2A_52TFM_20260912_0_L2A`.
+
+<a id="taechong-houses"></a>
+
+### 은파군 대청리 살림집 / Taechong-ri Houses, Unpha County
+
+- [2020년 대청리의 길과 살림집 사진](https://sisaweekly.com/news/articleView.html?idxno=33153) 가운데 [지붕이 이어지는 모습](https://sisaweekly.com/news/photo/202011/33153_51262_1540.jpg)과 [현관과 텃밭](https://sisaweekly.com/news/photo/202011/33153_51269_1756.jpg), [벽돌담](https://sisaweekly.com/news/photo/202011/33153_51265_1726.jpg)을 살폈다. 흰 처마와 연한 살구색 가로판, 낮은 돌 기단과 차양을 받치는 기둥을 그렸다. [비슷한 시기의 농촌 주택 사진](https://www.38north.org/2020/11/housing201118/)에서도 담장과 모서리 마감을 비교했다.
+- [OpenStreetMap의 주거지](https://www.openstreetmap.org/way/1547968570)와 [가운데 길](https://www.openstreetmap.org/way/1547968533)을 2025년 9월 11일과 21일, 2026년 5월 14일과 9월 16일의 Copernicus Sentinel-2 L2A 영상(51SYC)과 대조했다. 이곳은 [리 이름이 표시된 지점](https://www.openstreetmap.org/node/11645286922)의 북서쪽이다. 도로 방향에 맞춰 붉은색이 강하게 나타나는 부분을 비교하니 동서로 약 22 m마다 비슷한 무늬가 반복됐다. 한 화소가 약 10 m라서 이 간격은 마을 규모를 짐작하는 데만 썼다.
+
+The street photographs show low gables with a smaller roof crossing the main ridge, a sheltered doorway, a masonry base and pierced walls. The four satellite scenes show a red roof cluster northwest of the place label. A roughly 22 m repetition along the local east to west axis helped estimate the spacing. At 10 m resolution the imagery cannot identify individual doors, gardens or occupants.
+
+The 79 plots, the west and rear walls, tiles, curtains, jars, furrows, gravel channels and interior lights are reconstructions. The evening windows are for atmosphere and give no information about power supply. No population figures, resident records, source photographs or satellite imagery are added.
 
 <a id="namyang-farm"></a>
 
