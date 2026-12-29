@@ -2,8 +2,8 @@
 
 | 기준 / Revision | Commit |
 | --- | --- |
-| Before, origin/main | `056532b9cae33211c20ac444e89d47d0f310bc52` |
-| After, feature code | `a77a90dcdff258356d284a196970e5b16fdf80a3` |
+| Before, origin/main | `72a43176d0557e5943a54d7964b9e21f0290b03f` |
+| After, feature code | `3d4e2a2120b1f0443d581674146f125ce990a9f2` |
 
 ## 한국어
 
