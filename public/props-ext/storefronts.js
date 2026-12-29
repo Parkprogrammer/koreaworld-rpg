@@ -22,7 +22,7 @@ export const DISTRICTS = [
   { files: ['konkuk-food', 'konkuk-rodeo', 'konkuk-lamb'], box: [7690, 8340, 2440, 3200], tiles: [15, 16, 4, 6] }, // round Konkuk Univ. Station: scripts/konkuk/README.md
   { files: ['seongsu-station', 'seongsu-yeonmu', 'seongsu-east'], box: [6600, 7285, 2370, 2880], tiles: [13, 14, 4, 5] }, // round Seongsu Station: scripts/seongsu/README.md
   { files: ['itaewon-north', 'itaewon-west', 'itaewon-east'], box: [1040, 1780, 3410, 3850], tiles: [2, 3, 6, 7] }, // round Itaewon Station: scripts/itaewon/README.md
-  { files: ['seomyeon-youth', 'seomyeon-first', 'seomyeon-jeonpo', 'seomyeon-north'], box: [183270, 184300, 266900, 268100], tiles: [366, 368, 533, 536] }, // Seomyeon, Busan: scripts/seomyeon/README.md
+  { files: ['seomyeon-youth', 'seomyeon-first', 'seomyeon-jeonpo', 'seomyeon-north', 'seomyeon-market'], box: [183270, 184300, 266359, 268100], tiles: [366, 368, 532, 536] }, // Seomyeon, Busan: scripts/seomyeon/README.md
   { files: ['dongseongno-north', 'dongseongno-middle', 'dongseongno-south'], box: [142540, 143115, 187690, 188705], tiles: [285, 286, 375, 377] }, // Dongseongno, Daegu: scripts/dongseongno/README.md
   { files: ['biff-square', 'biff-market', 'biff-books', 'biff-fish', 'biff-fashion', 'biff-vintage'], box: [180500, 181820, 273145, 274280], tiles: [361, 363, 546, 548] }, // Nampo, Bosu and Gukje Market, Busan
   { files: ['gunam-beach'], box: [192280, 192775, 266530, 267120], tiles: [384, 385, 533, 534] }, // Gunam-ro and the market entrance, Haeundae, Busan
@@ -40,6 +40,7 @@ export const DISTRICTS = [
   { files: ['dadaepo-sunset'], box: [175040, 175910, 279161, 279843], tiles: [350, 351, 558, 559] }, // Dadaepo beach and the entrance to Molundae, Busan
   { files: ['sajik-ballpark'], box: [183490, 184234, 262767, 263140], tiles: [366, 368, 525, 526] }, // Sajik ballpark dining streets, Busan
   { files: ['beomil-gold', 'beomil-fabric'], box: [183323, 183899, 268649, 269922], tiles: [366, 367, 537, 539] }, // Beomil and Busanjin Market, Busan
+  { files: ['daeyeon-college'], box: [187070, 187764, 269225, 269810], tiles: [374, 375, 538, 539] }, // Daeyeon university dining streets, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
