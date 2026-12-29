@@ -380,6 +380,7 @@ const countryJson = files('public/data/country', /\.json$/).map(path => path.sli
 COUNTRY['country/fair-errands.json'] = '../journey/errand-core.js';
 COUNTRY['country/crop-trail.json'] = '../journey/crops/view.js';
 COUNTRY['country/workshops.json'] = 'workshops/index.js';
+COUNTRY['country/relics.json'] = 'relics/index.js';
 COUNTRY['country/yard-records.json'] = 'town/yard-guide.js';
 COUNTRY['country/crafts.json'] = '../workshops-kr/theme.js';
 for (const name of countryJson) assert.ok(readFileSync(`public/countryside/${COUNTRY[name]}`, 'utf8').includes(name.slice('country/'.length)), `${name} is read by its module`);

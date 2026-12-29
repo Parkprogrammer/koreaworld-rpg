@@ -21,9 +21,8 @@ export const steles = (h, { n }) => stones.make({ ...h, name: '비석거리', n 
 /** One stone on a turtle. The word only asks for this form; it cuts no letters */
 export const turtleStele = h => stones.make({ ...h, name: '중수비' });
 
-/** form: 'table' (a wide capstone on upright slabs), 'board' (a thick one on low stones) or 'many' */
+/** form: 'table' (a wide capstone on upright slabs), 'board' (a thick one on low stones) */
 export function dolmen(h, { form }) {
-  if (form === 'many') return dolmens.make({ ...h, name: '고인돌군' });
   const name = '고인돌';
   return dolmens.make({ ...h, name, seed: seedFor(h.seed, s => dolmens.plan(name, s).form === form) });
 }

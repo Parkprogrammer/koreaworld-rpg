@@ -44,9 +44,8 @@ const PLAN = {
     ];
   },
   dolmen({ w, d, sign, z }, draw) {
-    const many = /군$/.test(sign);
     const table = draw(1) < (z < NORTH ? .8 : .12);
-    const first = { shape: 'dolmen', u: w > 12 ? -2.6 : -.6, v: -.6, w: many ? 6.4 : 5, d: many ? 5 : 4.2, form: many ? 'many' : table ? 'table' : 'board' };
+    const first = { shape: 'dolmen', u: w > 12 ? -2.6 : -.6, v: -.6, w: 5, d: 4.2, form: table ? 'table' : 'board' };
     return [
       first,
       ...(w > 12 ? [{ shape: 'dolmen', u: 4.2, v: -1.6, w: 4.6, d: 4, form: 'board' }] : []),
