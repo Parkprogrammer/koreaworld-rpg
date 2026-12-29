@@ -763,6 +763,24 @@ try {
       for (const [i,a] of group.entries())
         assert.equal(byIndex(frame,i)?.[6]>0,a===guest || a===vendor2,'speak only to the correct partner');
     }
+    // At the full profile's six-actor limit only the closest orders
+    // survive. Neither a reused slot nor a rewind keeps its old partner.
+    const queue=[];
+    for (let i=0;i<8;i++) {
+      const id=stall+'-'+i,z=i;
+      queue.unshift({...actor(800+i,0),z,wt:1e9,stall:id,_cid:id},
+        {...actor(900+i,2.4),z,wt:1e9,stall:id,_cid:'guest:'+id,snackAt:at});
+    }
+    actors(...queue);
+    for (const frame of [view(),view()]) {
+      assert.equal(frame.gestures.length,6);
+      for (const g of frame.gestures) assert.ok(g[6]>0 && queue[g[0]].snackAt===at);
+    }
+    actors(seller,guest);
+    guest.npc=actor(380,1).npc;
+    guest.stall=stall2;guest._cid='guest:'+stall2;
+    game.npc.simTime=at-1.7;
+    quiet();
     delete game.npc.simTime;
   }
   // Only five of the six nearby slots remain. Keep both hands of the

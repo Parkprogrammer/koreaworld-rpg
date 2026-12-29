@@ -68,21 +68,30 @@ export function installConversations({origin,budget,cues}) {
       // The source assigns one seller and at most one guest to each
       // counter. Keep those exact identities, even on a crowded street.
       if (a.stall && !a.st && !a.act && !a.hH && !a._cp && !(a.talkT>0 || a.grT>0)) {
-        past.delete(a);
-        const t=simTime;
+        const t=simTime,vendor=a.stall===a._cid;
         if (!Number.isFinite(t) || a.stallDone || !(a.wt>99) || !a.npc?.uuid || a.npc.uuid===owner || blocked(a) ||
             a.gaitMode || a.fadeWeight || a.ph || a.chatGaze || a.nodWeight || a.gm>t ||
             a.ntT>t || a.snT>t || a.ang>t || a.nodAt>t-.82 || a.wv>0 || a.task ||
             a.carry && typeof a.carry!=='object' || a.strl || a.trl || a.smk || a.sbg || a._dog ||
             a.soloCanopy || a.sharedCanopy || a._umb || weather==='rain' || weather==='snow' ||
-            !(distance(a,viewer)<radius*radius && Math.abs(a.y-viewer.y)<2)) return;
-        const vendor=a.stall===a._cid;
-        if (!vendor && a._cid!=='guest:'+a.stall) return;
+            !vendor && a._cid!=='guest:'+a.stall ||
+            !(distance(a,viewer)<radius*radius && Math.abs(a.y-viewer.y)<2)) {
+          past.delete(a);
+          return;
+        }
+        // Retain the speaker's cadence and the previous selection just
+        // like any other gesture. A recycled slot has a different owner.
+        let last=past.get(a);
+        if (last?.npc!==a.npc || last.counter!==a._cid || last.t>t || t-last.t>.6) {
+          last={npc:a.npc,counter:a._cid,seed:variation(a)};
+          past.set(a,last);
+        }
+        last.t=t;
         let pair=counters?.get(a.stall);
         if (!pair) (counters??=new Map()).set(a.stall,pair={});
         if (vendor) pair.vendor=a;
         else pair.guest=a;
-        cast.set(a,{face,t,pair});
+        cast.set(a,{face,t,pair,seed:last.seed});
         return;
       }
       const joining=a.hH && (a.hih || a.hihK?.hih) && !a.st;
@@ -146,7 +155,7 @@ export function installConversations({origin,budget,cues}) {
         out.push({range,action:row.grip},{range,action:peer.grip});
       }
     }
-    function atCounter(a,{face,t,pair}) {
+    function atCounter(a,{face,t,pair,seed}) {
       const {vendor,guest}=pair;
       if (!guest || a!==vendor && a!==guest) return;
       const ordering=a===guest,other=ordering?vendor:guest;
@@ -156,7 +165,7 @@ export function installConversations({origin,budget,cues}) {
       const age=eating?guest.snack:t-guest.snackAt;
       if (!Number.isFinite(age) || !eating && (guest.snackAt==null || age>=0) ||
           age < -2 || !ordering && age>.75) return;
-      const seed=variation(a),id=face[0];
+      const id=face[0];
       let voice=0,brow=0,tilt=0,close=0,code=0,side=1,phase=0,w=0;
       if (other && paired(a,other,3.1) && Math.abs(a.y-other.y)<.48) {
         const dx=other.x-a.x,dz=other.z-a.z,d=Math.hypot(dx,dz);
@@ -170,7 +179,7 @@ export function installConversations({origin,budget,cues}) {
           face[1]+=focus*(clamp(turn,-.65,.65)-face[1])*.84;
           // Use the same break for both speakers, with a slightly
           // different cadence at each counter.
-          const ask=-1.96+.09*variation(guest),reply=-.98+.19*variation(vendor);
+          const ask=-1.96+.09*cast.get(guest).seed,reply=-.98+.19*cast.get(vendor).seed;
           const s=age-(ordering?ask:reply),len=ordering?reply-.16-ask:.16-reply;
           voice=jaw(s,len,seed);
           brow=.28*beat(s,.08,.62);
