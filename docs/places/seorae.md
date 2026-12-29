@@ -43,3 +43,17 @@ node tests/sights-banpo.mjs
 node tests/han-reflections.mjs
 node tests/han-bank-survey.mjs
 ```
+
+## 제방 높이가 달라질 때 / Reviewing a new levee
+
+같은 타일에서 올림픽대로나 제방길 높이도 바뀌면 도로 작업을 마친 뒤 서래섬 물길을 내기 전의 타일 두 장을 `bank`에 준비합니다. 같은 버전의 도로 청크를 사용합니다. 아래 명령은 새 폴더에만 결과를 씁니다. 서래1교 아래를 이미 파 놓은 지형에 한 번 더 적용하면 멈춥니다.
+
+When a road or levee edit shares these tiles, start from the two grids after the road work and before cutting the channel. Put them in `bank` and use matching road chunks in the checkout. The preview creates a new directory. It stops if the bed under Seorae 1 is already submerged.
+
+```sh
+node scripts/fit-seorae.mjs --preview "$bank" "$bank/candidate"
+```
+
+후보의 타일 경계, 올림픽대로 차로와 진입로, 다리 양끝과 맞닿은 산책로를 비교합니다. 새 원본을 채택할 때는 원본의 커밋과 두 해시를 함께 갱신하고 둑 자료를 다시 만든 뒤 위 검사를 반복합니다.
+
+Compare tile seams, Olympic-daero lanes and ramps, and the paths at both ends of each bridge. To adopt new inputs, update the source commit here and both input hashes in the script, regenerate the bank data and repeat the checks above.
