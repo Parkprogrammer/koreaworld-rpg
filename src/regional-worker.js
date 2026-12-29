@@ -4,16 +4,25 @@ import { groundPixels } from './atlas-ground.js';
 // The game stores 32x32 half-kilometre cells per regional pack.
 // Draw in tile-local metres; only the flattened tile crosses to the UI.
 const decoder = new TextDecoder();
-async function read(url) {
-  if (!url) return null;
-  const response = await fetch(url,{signal:AbortSignal.timeout(15000)});
-  if (!response.ok) throw Error('Missing map layer');
-  if (url.endsWith('.json')) return response.json();
-  return new Response(response.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+async function read(url,stops) {
+  // Some WebViews support OffscreenCanvas but lack AbortSignal.timeout.
+  // Keep the deadline through body consumption, even after headers arrive.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(),15000);
+  try {
+    const response = await fetch(url,{signal:controller.signal});
+    if (!response.ok) throw Error('Missing map layer');
+    // Layer order determines the encoding, including versioned stop URLs.
+    if (stops) return await response.json();
+    const stream = response.body.pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(stream).arrayBuffer();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 async function readLayer(url,index) {
-  const data=await read(url);
   if(!url) return null;
+  const data=await read(url,index===3);
   if(index===3) {
     if(!Array.isArray(data)) throw Error('Invalid stop layer');
     return data;
