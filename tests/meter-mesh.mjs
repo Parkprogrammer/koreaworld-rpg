@@ -43,6 +43,15 @@ for (let i=0; i<50; i++) {
 assert.equal(edges.size,0,'no holes or T junctions');
 for (const n of [21*51+11,paint]) assert.ok(used.has(n),'preserve ridges and surface marks');
 
+// The end points can all be within 2 cm while the middle of a new
+// diagonal is 3 cm high. Exercise both turns at each end of the patch.
+for (const [i,high,low] of [[0,51,1], [2,1,51], [48*51+48,53,103], [48*51+2,103,53]]) {
+  const bend = new Int16Array(2601);
+  bend[i+high] = 2;
+  bend[i+low] = bend[i+52] = -2;
+  assert.ok(tile(bend).idx.includes(36+i+52), 'keep the centre near a split edge');
+}
+
 // The renderer may drop unused samples. Compare the attributes of every
 // indexed corner in order, including partial tiles and large index offsets.
 const size = 40, coarse = (size+1)**2;

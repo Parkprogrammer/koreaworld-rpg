@@ -80,9 +80,14 @@ function smooth(h, i) {
       if (((h[2601 + (t >> 3)] >> ((t & 7) * 2)) & 3) !== code) return false;
   }
   const a = h[i], b = h[i + 102], c = h[i + 2], d = h[i + 104];
-  return Math.abs(a + b - 2*h[i + 51]) <= 4 && Math.abs(a + c - 2*h[i + 1]) <= 4 &&
-    Math.abs(b + c - 2*h[i + 52]) <= 4 && Math.abs(b + d - 2*h[i + 103]) <= 4 &&
-    Math.abs(c + d - 2*h[i + 53]) <= 4;
+  const left = h[i + 51], top = h[i + 1], mid = h[i + 52], right = h[i + 53], bottom = h[i + 103];
+  return Math.abs(a + b - 2*left) <= 4 && Math.abs(a + c - 2*top) <= 4 &&
+    Math.abs(b + c - 2*mid) <= 4 && Math.abs(b + d - 2*bottom) <= 4 &&
+    Math.abs(c + d - 2*right) <= 4 &&
+    // At a split edge, a midpoint joins the opposite corner. Check
+    // where that segment crosses the original metre grid as well.
+    Math.abs(left + c - top - mid) <= 4 && Math.abs(top + b - left - mid) <= 4 &&
+    Math.abs(right + b - bottom - mid) <= 4 && Math.abs(bottom + c - right - mid) <= 4;
 }
 
 function patchIndices(idx, n, start, h, cells) {
