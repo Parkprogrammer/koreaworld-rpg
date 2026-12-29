@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'copier', 'stationery'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,9 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'copier') copierWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'stationery') stationeryWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'books') bookWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +404,77 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// Busan National University of Education gate. Window displays do not change the doorway.
+function copierWindow(W, l, r, sill, trim, near, open, seed) {
+  const span = r - l - .16;
+  if (!open || span < .5) return;
+  const x = l + .08, w = Math.min(span, .81), y = sill + .035;
+  const warm = rgb('#dedad0'), dark = rgb('#30383a'), paper = rgb('#faf5e8');
+  W.box(x, x + w, y, y + .72, .02, .15, warm, S.paint, 'b');
+  W.box(x, x + w, y + .72, y + .99, .02, .06, dark, S.paint, 'bt');
+  W.box(x, x + w * .23, y + .72, y + .99, .06, .15, warm, S.paint, 'bt');
+  W.box(x, x + w, y + .99, y + 1.13, .02, .17, warm, S.paint, 'b');
+  W.box(x + .04, x + w * .76, y + 1.13, y + 1.24, .02, .12, dark, S.paint, 'b');
+  if (!near) return;
+  for (let i = 1; i < 4; i++) {
+    const h = y + i * .18;
+    W.box(x + .02, x + w - .02, h, h + .009, .15, .155, trim, S.paint, 'btlr');
+    W.box(x + .34 * w, x + .66 * w, h - .049, h - .021, .15, .159, dark, S.paint, 'b');
+  }
+  W.box(x + w * .3, x + w - .05, y + .72, y + .755, .06, .143, paper, S.print, 'b');
+  W.box(x + w * .59, x + w - .02, y + 1, y + 1.115, .17, .19, dark, S.paint, 'b');
+  W.box(x + w * .63, x + w - .08, y + 1.02, y + 1.094, .19, .197, rgb('#69a5aa'), S.glass, 'btlr');
+  if (span - w < .36) return;
+  const u = x + w + .045;
+  for (let i = 0; i < 5 + seed % 4; i++) {
+    const h = y + .07 * i;
+    W.box(u, u + .3, h, h + .068, .02, .125, i % 2 ? paper : trim, S.print, 'b');
+  }
+}
+
+function stationeryWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .07, b = r - .07, span = b - a;
+  if (!open || span < .45) return;
+  const n = Math.min(5, Math.floor(span / .32)), y = sill + .07;
+  const colours = ['#b95344', '#e8b852', '#45756b', '#557390', '#e9deae'].map(rgb);
+  const paper = rgb('#ebe1c8');
+  for (const h of [y, y + .55]) W.box(a, b, h - .045, h, .025, .225, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + (i + .5) * span / n, paint = colours[(seed + i) % 5];
+    // Upright sketch pads on the top shelf.
+    W.box(x - .12, x + .12, y + .55, y + .886, .036, .119, paint, S.print, 'b');
+    W.box(x - .075, x + .075, y + .727, y + .831, .119, .125, paper, S.paint, 'btlr');
+    W.cyl(x, .12, y, y + .17, .066, .084, near ? 8 : 4, paint, S.paint);
+    if (!near) continue;
+    for (let j = -2; j <= 2; j++) {
+      const u = x + .027 * j, h = y + .272 + .102 * rnd(seed + i, j + 3);
+      W.box(u - .011, u + .011, y + .17, h, .108, .133, colours[j + 2], S.paint, 'bt');
+      W.cyl(u, .12, h, h + .038, .013, .002, 4, paper, S.wood, false);
+    }
+    for (let j = -3; j <= 3; j++) {
+      const u = x + j * .031;
+      W.box(u - .005, u + .005, y + .865, y + .902, .093, .133, trim, S.steel, 'blr');
+    }
+  }
+}
+
+function bookWindow(W, l, r, sill, trim, near, open, seed) {
+  if (!open || r - l < .55) return;
+  const a = l + .06, b = r - .06, y0 = sill + .08, h = (2.34 - y0) / 4;
+  const ink = ['#763c30', '#b79b68', '#3f5146', '#d9c9a6', '#3b4656', '#926548'].map(rgb);
+  W.box(a, b, y0, 2.34, 0, .02, rgb('#352d27'), S.wood, 'btlr');
+  for (let row = 0; row < 4; row++) {
+    const y = y0 + row * h, n = near ? Math.min(30, Math.ceil((b - a) / .09)) : 3;
+    W.box(a, b, y, y + .035, .02, .098, trim, S.wood, 'blr');
+    for (let i = 0; i < n; i++) {
+      const x = a + (b - a) * i / n, end = a + (b - a) * (i + 1) / n;
+      const key = row * 32 + i, top = y + h * (.57 + .36 * rnd(seed, key));
+      const c = ink[Math.floor(rnd(seed + 1, key) * ink.length)];
+      W.box(x, end - .004, y + .035, top, .02, .073, c, S.paint, 'btlr');
+      if (near && i % 4 === 1) W.box(x + .008, end - .012, top - .05, top - .03, .073, .076, ink[3], S.print, 'btlr');
+    }
   }
 }
