@@ -3,7 +3,7 @@
 // 가장자리에 붙인 e.sn)를 placeName 으로 줄인 일반 지명(앞,건너편 같은 위치 말과 상호 같은 말은 뺌), 못 줄이면 그 이름이 가리키는 종류(STOP_KIND),
 // 그래도 없으면 '정류장'(실제 정류장 이름 약 9만 개 가운데 약 35%: 신촌,새터 같은 맨 마을 이름은 두 글자 상호와 가르기 어려워 그대로 둠).
 // 요금은 게임 요금(phone.json fare.bus 와 같은 값), 돈은 빼지 않음(버스 타기는 지금처럼 공짜, 도장만). 노선은 추정 노선(실제 노선 아님)
-import { placeName } from '../traffic-ext/regional.js';
+import { placeName } from '../traffic-ext/bus-stop-name.js';
 export const NEXT_N = 3, BUS_FARE = 1500, BUS_CITIES = ['부산', '대구', '인천', '광주', '대전', '울산'];
 
 // 지명으로 못 줄이는 이름(아파트, 마트, 회사 이름 등)은 상호를 보이지 않고 그 이름이 가리키는 종류로: '아파트 단지', '쇼핑센터' 같은 일반 말
@@ -21,19 +21,24 @@ export const STOP_KIND = [
   [/아트|회관|센터|기술원|공사|공단|쉼터/, '공공시설'],
 ];
 export const stopName = raw => placeName(raw) || STOP_KIND.find(([re]) => re.test(String(raw || '')))?.[1] || '정류장';
-// The ordinary announcement has already checked for distinct regional
-// platforms. For assisted exits, also require two mapped calls on separate
-// roads, in the same source order and at the announced distances. A name
-// alone cannot identify a kerb or make an unmapped stop selectable.
-function announcedPair(r, out, edge, index, distance) {
-  const prev = out.at(-1), name = edge.sn;
-  if (!prev || prev.name !== name || !r.ahead || !r.calls?.get || r.coach || edge.dead || prev.edge.dead) return false;
-  const before = r.ahead[out.length - 1], now = r.ahead[out.length];
-  if (before?.name !== name || before.d !== prev.d || now?.name !== name ||
-      now.d !== distance || distance <= prev.d) return false;
-  const a = r.calls.get(prev.edge), b = r.calls.get(edge);
-  return !!a && !!b && !a.via && !b.via && a.k < b.k && b.k === index &&
-    Number.isInteger(a.i) && b.i === a.i + 1;
+// A route can visit A, B, then a different platform named A. Check every
+// intervening mapped call against the announcement so a missing road or a
+// stale distance cannot shift the exit to a different visit.
+function announcedRepeat(r, out, edge, index, distance) {
+  if (!r.ahead || !r.calls?.get || r.coach || edge.dead) return false;
+  const now = r.ahead[out.length];
+  let next = r.calls.get(edge);
+  if (now?.name !== edge.sn || now.d !== distance || !next || next.via || next.k !== index) return false;
+  for (let j = out.length - 1; j >= 0; j--) {
+    const stop = out[j], announced = r.ahead[j], call = r.calls.get(stop.edge);
+    if (announced?.name !== stop.name || announced.d !== stop.d || distance <= stop.d ||
+        stop.edge.dead || !call || call.via || !(call.k < next.k) || r.seq[call.k] !== stop.edge ||
+        !Number.isInteger(call.i) || next.i !== call.i + 1) return false;
+    if (stop.name === edge.sn) return true;
+    next = call;
+    distance = stop.d;
+  }
+  return false;
 }
 
 // r: traffic.riding 의 { seq, calls, i, e, s, loop }: 노선 가장자리 차례, 지금 가장자리의 차례 번호, 지금 가장자리, 가장자리 위 거리(m), 끝 다음 이어질 차례(-1: 끝이 종점).
@@ -56,13 +61,10 @@ export function nextStops(r, n = NEXT_N, withRoute = false) {
       seen.add(e);
       const name = r.calls ? e.sn : stopName(e.sn); // 실제 노선은 공식 정류장 이름 그대로
       const d = Math.max(0, Math.round(acc + e.stopS));
-      if (!names.has(name) || (withRoute && announcedPair(r, out, e, i, d))) {
+      if (!names.has(name) || (withRoute && announcedRepeat(r, out, e, i, d))) {
         names.add(name);
-        const stop = { name, d };
-        // Generic labels recur. The precise kerb, not its label or row,
-        // identifies a stop even if streaming rebuilds the route array.
-        if (withRoute) Object.assign(stop, { edge:e, at:e.stopS, raw:e.sn });
-        out.push(stop);
+        // Keep the exact kerb for assisted exits even if streaming rebuilds the route.
+        out.push(withRoute ? { name, d, edge:e, at:e.stopS, raw:e.sn } : { name, d });
       }
     }
     acc += e?.L || 0;
@@ -142,7 +144,7 @@ export function createBusRide(saved, cityNames = {}) {
     // The traffic snapshot is new on every poll. Only busTrip persists
     // through boundary crossings, route rebuilds and gaps in city coverage.
     const sameTrip = trip && trip === boardedTrip;
-    const provincial = cityId && Object.hasOwn(cityNames, cityId) && (riding?.e?.kr || riding?.seq);
+    const provincial = cityId && Object.prototype.hasOwnProperty.call(cityNames, cityId) && (riding?.e?.kr || riding?.seq);
     if (!riding || riding.coach || (!sameTrip && !provincial && !BUS_CITIES.includes(cityId))) {
       ride = boardedTrip = null;
       return { boarded: false, ride: null };
