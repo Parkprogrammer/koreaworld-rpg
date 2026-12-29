@@ -1,9 +1,24 @@
+import { surveyEdges } from './meter-seams.js';
+
 // Linear RGB for paved road, walkway and dedicated cycle route.
 const paving=[null,[.155,.16,.165],[.355,.327,.283],[.32,.117,.085]];
 // Optional 50 m patches replace the matching 25 coarse quads.
 // true keeps all samples addressable by row. 'packed' is for rendering only.
-export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=100, compact=false) {
-  if (!fine?.size) return base;
+export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=100, compact=false, rims) {
+  if (!fine?.size && !rims) return base;
+  const seams = surveyEdges(base, fine, ox, oz, size, rims);
+  if (!fine?.size) {
+    if (!seams.vertices) return base;
+    // A regular tile can finish after an adjoining bank or lake.
+    // Its 101 x 101 grid and the four rims still fit in 16 bits.
+    const total = base.pos.length + seams.vertices*3;
+    const pos = new Float32Array(total), norm = new Float32Array(total), col = new Float32Array(total);
+    const idx = new Uint16Array(base.idx.length + seams.indices);
+    pos.set(base.pos); norm.set(base.norm); col.set(base.col); idx.set(base.idx);
+    seams.write(pos, norm, col, idx, base.pos.length, base.idx.length);
+    if (base.bs) base.bs[3] += 15;
+    return {...base,pos,norm,col,idx};
+  }
   // Decide which samples survive before allocating the buffers. A patch
   // is a triangulated disk with 200 perimeter edges. Euler gives 2V-202
   // triangles. It replaces 50 coarse triangles, so add 6*(V-126) indices.
@@ -20,8 +35,9 @@ export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=1
     }
   } else vertices=fine.size*2601;
   const length = base.pos.length + (compact==='packed' ? vertices : fine.size*2601)*3;
-  const pos=new Float32Array(length), norm=new Float32Array(length), col=new Float32Array(length);
-  const idx=new Uint32Array(base.idx.length + 6*(vertices-fine.size*126));
+  const total = length + seams.vertices*3;
+  const pos=new Float32Array(total), norm=new Float32Array(total), col=new Float32Array(total);
+  const idx=new Uint32Array(base.idx.length + 6*(vertices-fine.size*126) + seams.indices);
   pos.set(base.pos); col.set(base.col);
   if(base.norm) norm.set(base.norm);
   let n=0,p=base.pos.length,patches=0;
@@ -70,9 +86,11 @@ export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=1
         }
       }
     }
+    seams.lineUp(pos, h, start, used);
     if (used) for (let k=first;k<n;k++) idx[k]=start+used[idx[k]-start];
   }
-  if (patches!==fine.size || n!==idx.length || p!==length) throw Error("Misaligned terrain patch");
+  if (patches!==fine.size || n+seams.indices!==idx.length || p!==length) throw Error("Misaligned terrain patch");
+  seams.write(pos, norm, col, idx, p, n);
   if(base.bs) base.bs[3]+=15;
   return {...base,pos,norm,col,idx};
 }
