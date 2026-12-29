@@ -1,8 +1,8 @@
 // Seoul Forest from the air and from across the lawn: the courts, the skate floor, the open air stage, the tent of the family lawn, the fountain square with the entrance walk and the settling
 // tanks as a few plain faces. seoulsup.js draws them in full near the player and leaves off at 210 m; these stand in for it from FROM on. No shadow, nothing solid.
 // Places and sizes: seoulsup.js. Colours: the same floors, seen as one tone. Lifted off the ground, because far away the depth of the picture is coarse.
-import { mix, tint } from './kit.js';
-import { FOUNTAIN, HORSES, JOKGU, TANKS } from './seoulsup.js';
+import { hash, mix, tint } from './kit.js';
+import { FOUNTAIN, HORSES, JOKGU, SKATE as PARK, TANKS } from './seoulsup.js';
 import { TENT, cloth } from './seoulsup-tent.js';
 export const id = 'seoulsup-far', R = 1500, FINE = 1, OWN = true, SHADED = true, FROM = 120;
 const { hypot, sin, cos, PI, ceil } = Math, LIFT = .3;
@@ -21,14 +21,15 @@ const FLOORS = [
   ['shade', 5560, 2429, -.35, [[-68, 67, 1.6, 8.6, EARTH, 0], [-68, 67, -8.6, -1.6, EARTH, 0]]],
   ['court', 5565.8, 2532.5, -.333, [[-8.6, .4, -7.6, 7.6, SLAB, 0]]],
 ];
-const SITES = [...FLOORS.map(([k, x, z, yaw, L]) => ({ k, x, z, yaw, L, r: 20 })), { k: 'stage', x: 5565.8, z: 2532.5, yaw: -.333, r: 16 }, { ...TENT, k: 'tent', r: 20 }, ...TANKS.map(([x, z, t], i) => ({ k: 'tank' + i, x, z, yaw: 0, t, r: 18 }))];
+const SITES = [...FLOORS.map(([k, x, z, yaw, L]) => ({ k, x, z, yaw, L, r: 20 })), { ...PARK, k: 'grove', r: 40 }, { k: 'stage', x: 5565.8, z: 2532.5, yaw: -.333, r: 16 }, { ...TENT, k: 'tent', r: 20 }, ...TANKS.map(([x, z, t], i) => ({ k: 'tank' + i, x, z, yaw: 0, t, r: 18 }))];
 export const sites = (d, x, z, r) => SITES.filter(s => hypot(s.x - x, s.z - z) < r + s.r);
-export function* build(s, env, { far }) {
+export function* build(s, env, { far, crown }) {
   const P = (u, v, h) => { const x = s.x + cos(s.yaw) * u + sin(s.yaw) * v, z = s.z - sin(s.yaw) * u + cos(s.yaw) * v; return [x, env.H(x, z) + h, z]; };
   if (s.L) { far.at(0, 0, 0); for (const [a, b, c, d, col, up] of s.L) { // follows the ground in steps of at most 14 m
     const n = ceil((b - a) / 14), m = ceil((d - c) / 14), U = i => a + (b - a) * i / n, V = j => c + (d - c) * j / m;
     for (let i = 0; i < n; i++) { for (let j = 0; j < m; j++) far.quad(P(U(i), V(j + 1), LIFT + up), P(U(i + 1), V(j + 1), LIFT + up), P(U(i + 1), V(j), LIFT + up), P(U(i), V(j), LIFT + up), col); yield; }
   } return; }
+  if (s.trees) { s.trees.forEach(([u, v], i) => { const [x, y, z] = P(u, v, 0); crown('zelk', x, y, z, i < 3 ? 6.5 : 7 + hash(i, 3) * 1.8, 1, i * 1.7); }); return; } // from the streamer's own pools, near and far
   const [x, y, z] = P(0, 0, 0); far.at(x, y, z, s.yaw);
   if (s.k === 'tent') { cloth(far, 2, 2, .1).box(1.4, -1, 0, 6.2, 1.95, 13, WALL); return; }
   if (s.t) { const n = 20, q = (i, r, h) => [sin(i / n * 2 * PI) * r, h, cos(i / n * 2 * PI) * r]; for (let i = 0; i < n; i++) { far.quad(q(i, s.t, -.5), q(i + 1, s.t, -.5), q(i + 1, s.t, 1), q(i, s.t, 1), WALL).tri([0, .7, 0], q(i, s.t, 1), q(i + 1, s.t, 1), WATER); } return; }

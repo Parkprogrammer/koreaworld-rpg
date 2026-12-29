@@ -108,9 +108,18 @@ assert.ok(guards.every(g => !coll.extra.includes(g)));
     assert.ok(Math.max(...H) - Math.min(...H) < slope, k + ' is level, not ' + (Math.max(...H) - Math.min(...H)).toFixed(2));
     for (const [x, z] of sown) { const p = x - q.x, r = z - q.z; assert.ok(Math.abs(p * c + r * t) > a || Math.abs(r * c - p * t) > b, 'a tree on ' + k + ' at ' + [x, z]); }
   }
+  const segDist = (x, z, { ax, az, bx, bz }) => { const p = bx - ax, q = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * p + (z - az) * q) / (p * p + q * q || 1))); return Math.hypot(x - ax - t * p, z - az - t * q); };
   // from far away plain faces stand in for them: each in the place of the full one, and never both within FROM
   const F = await import('../public/nature/seoulsup-far.js'), { appendSite } = await import('../public/nature/kit.js'), N2 = await import('../public/nature/seoulsup.js'), plain = F.sites(null, 5460, 2400, 900);
   for (const [k, full] of [['gateball', 'gateball'], ['turf', 'turf'], ['basket', 'basket'], ['skate', 'skate'], ['square', 'square'], ['walk', 'horses'], ['shade', 'shade'], ['stage', 'stage']]) { const p = plain.find(q => q.k === k), q = one(full); assert.ok(p && Math.hypot(p.x - q.x, p.z - q.z) < .1, 'plain ' + k); }
+  { // trees of the skate park: three on the floor, rows round it outside the floor, off the ramps and the paths, planted once
+    const { SKATE } = N2, c = Math.cos(SKATE.yaw), t = Math.sin(SKATE.yaw), g = plain.filter(q => q.k === 'grove'), job = { s: g[0], m: F }, full = { s: one('skate'), m: N2 }, B = (await import('../public/nature/index.js')).beginSite, env = { H: heightAt, free: () => true };
+    assert.equal(g.length, 1); for (const j of [job, full]) { B(j, env); for (const _ of j.gen); } assert.equal(job.out.crowns.length, SKATE.trees.length); assert.equal(full.out.crowns.length, 0, 'no tree twice');
+    const { decodeChunk } = await import('../src/chunk-format.js'), b = readFileSync('public/chunks/c_11_4.bin'), ways = decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)).roads, sides = { s: 0, n: 0, e: 0, w: 0 };
+    SKATE.trees.forEach(([u, v], i) => { const x = SKATE.x + c * u + t * v, z = SKATE.z - t * u + c * v; if (i > 2) { assert.ok(Math.abs(u) > 31.3 || Math.abs(v) > 19.2, 'tree on the floor'); sides[Math.abs(u) > 31.3 ? u > 0 ? 'e' : 'w' : v > 0 ? 's' : 'n']++; }
+      for (const w of ways) for (let k = 2; k < w.pts.length; k += 2) assert.ok(segDist(x, z, { ax: w.pts[k - 2], az: w.pts[k - 1], bx: w.pts[k], bz: w.pts[k + 1] }) > w.w / 2 + .5, 'tree on a path ' + [u, v]); });
+    assert.ok(Object.values(sides).every(n => n > 5), JSON.stringify(sides));
+  }
   assert.equal(plain.filter(q => /^tank/.test(q.k)).length, TANKS.length);
   assert.ok(F.FROM < N2.R, 'no gap between the full and the plain ones');
   const shown = d => { const big = []; appendSite([], big, 'a', { R: F.R, F: F.FINE, from: F.FROM, own: true, far: { n: 3 }, near: { n: 0 } }, d, false); return big.length; }; assert.deepEqual([0, F.FROM - 1, F.FROM + 1, F.R - 1, F.R + 1].map(shown), [0, 0, 1, 1, 0]);
@@ -122,7 +131,6 @@ assert.ok(guards.every(g => !coll.extra.includes(g)));
   assert.ok(sown.every(([x, z]) => Math.hypot(x - 5565.8, z - 2532.5) > 9), 'no tree on the stage');
   // the tent stage at the west end of the family lawn: no house in it, clear of the paths, no tree under the cloth, a stage to stand on, and a close wood round the lawn
   const { TENT, cloth } = await import('../public/nature/seoulsup-tent.js'), { decodeChunk } = await import('../src/chunk-format.js'), { isHiddenFootprint } = await import('../scripts/lib/carriageway-buildings.mjs'), { sculpt } = await import('../public/nature/kit.js'), { beginSite } = await import('../public/nature/index.js');
-  const segDist = (x, z, { ax, az, bx, bz }) => { const p = bx - ax, q = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * p + (z - az) * q) / (p * p + q * q || 1))); return Math.hypot(x - ax - t * p, z - az - t * q); };
   const cb = readFileSync('public/chunks/c_10_4.bin'), chunk = decodeChunk(cb.buffer.slice(cb.byteOffset, cb.byteOffset + cb.length)), tu = (x, z) => { const p = x - TENT.x, q = z - TENT.z, c = Math.cos(TENT.yaw), t = Math.sin(TENT.yaw); return [p * c - q * t, p * t + q * c]; };
   for (const b of chunk.buildings) if (!isHiddenFootprint(b.pts)) for (let i = 0; i < b.pts.length; i += 2) { const [u, v] = tu(b.pts[i], b.pts[i + 1]); assert.ok(Math.abs(u) > 9 || Math.abs(v) > TENT.half, 'a house in the tent'); }
   assert.ok(sown.every(([x, z]) => { const [u, v] = tu(x, z); return Math.abs(u) > 9 || Math.abs(v) > TENT.half; }), 'no tree under the tent');

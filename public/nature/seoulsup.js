@@ -41,10 +41,15 @@ const COURTS = [['tennisA', 11, 5465.2, 2204.1, 49.2, 30.4, 3, 160], ['tennisB',
 /** the three jokgu courts north of the basketball court. Outline: OSM way of a pitch, 29.4 by 18.9 m; number and size of the courts, 3 of 6.1 by 13.4 m: seoulforest.or.kr/info/facility.
  *  Three of that width fill the outline only side by side, so they lie across it, north to south. Colours, nets and the line in the middle ESTIMATED */
 export const JOKGU = { x: 5572.4, z: 2246, yaw: -.337, a: 14.6, b: 9.4, step: 9.75, long: 13.4, wide: 6.1 };
+/** trees of the skate park, [u, v] on its floor: the three on the floor, then the rows close round it on the south (with a gap at the steps), east, north and west.
+ *  Read from the picture from the air in the guide map of the park, whose top is south. Kind (zelkova) and height ESTIMATED; seoulsup-far.js plants them, so that they are seen from afar too */
+export const SKATE = { x: 5677.2, z: 2383.9, yaw: -.324, trees: [[9, 6.6], [9, .2], [9, -7],
+  ...[29.5, 22.6, 13.5, 7.8, .3, -5.1, -10, -14.8, -19.6, -23.5, -28.6].map(u => [u, 21.6]), ...[16.3, 9, 2.3, -5.7, -10.3, -16.3].map(v => [32.5, v]),
+  ...[27.4, 19.5, 6.3, .3, -6.3, -11.8, -18.4, -25, -30.4].map(u => [u, -21]), ...[21, 14.3, 7.7, 1.7, -5, -9.7].map(v => [-33.6, v])] };
 /** the bed of the racehorses beside the entrance walk: middle and turn; +u runs to the entrance */
 export const HORSES = { x: 5659, z: 2491.7, yaw: -.326 };
 const SITES = [
-  { k: 'square', x: FOUNTAIN.x, z: FOUNTAIN.z, r: 17, yaw: FOUNTAIN.yaw }, { ...HORSES, k: 'horses', r: 16 }, { ...HORSES, k: 'herd', r: 16 }, { ...HORSES, k: 'paving', r: 24 }, ...COURTS, { k: 'gateball', x: 5460.9, z: 2236.6, yaw: -.32, r: 32 }, { k: 'skate', x: 5677.2, z: 2383.9, yaw: -.324, r: 36 }, { k: 'stage', x: 5565.8, z: 2532.5, yaw: -.333, r: 16 }, { k: 'seats', x: 5565.8, z: 2532.5, yaw: -.333, r: 28 }, { ...TENT, k: 'tent', r: 20 }, { ...JOKGU, k: 'jokgu', r: 18 }, { k: 'shade', x: 5560, z: 2429, yaw: -.35, r: 65 }, { ...FOUNTAIN, k: 'fountain', r: 12 }, { k: 'letters', x: 5692, z: 2511, r: 7, yaw: .36 },
+  { k: 'square', x: FOUNTAIN.x, z: FOUNTAIN.z, r: 17, yaw: FOUNTAIN.yaw }, { ...HORSES, k: 'horses', r: 16 }, { ...HORSES, k: 'herd', r: 16 }, { ...HORSES, k: 'paving', r: 24 }, ...COURTS, { k: 'gateball', x: 5460.9, z: 2236.6, yaw: -.32, r: 32 }, { ...SKATE, k: 'skate', r: 36 }, { k: 'stage', x: 5565.8, z: 2532.5, yaw: -.333, r: 16 }, { k: 'seats', x: 5565.8, z: 2532.5, yaw: -.333, r: 28 }, { ...TENT, k: 'tent', r: 20 }, { ...JOKGU, k: 'jokgu', r: 18 }, { k: 'shade', x: 5560, z: 2429, yaw: -.35, r: 65 }, { ...FOUNTAIN, k: 'fountain', r: 12 }, { k: 'letters', x: 5692, z: 2511, r: 7, yaw: .36 },
   { k: 'pond', ...POND, r: 27 }, ...[-1, 1].map((e, i) => ({ k: 'walk' + i, x: POND.x + cos(POND.yaw) * 13.4 * e + sin(POND.yaw) * 6.1, z: POND.z - sin(POND.yaw) * 13.4 * e + cos(POND.yaw) * 6.1, yaw: POND.yaw, half: 13.4, r: 18, i })), { k: 'lone', x: LONE[0], z: LONE[1], r: 8, yaw: 0 }, { k: 'giant', x: GIANT.x, z: GIANT.z, r: 10, yaw: GIANT.yaw }, { k: 'ginkgo', x: 5500, z: 2675, r: 24, yaw: -.34 }, { k: 'yard', x: 5020, z: 2536, r: 40, yaw: 0 },
   { ...GALLERY, k: 'gallery', r: 20 }, ...TANKS.map(([x, z, t], i) => ({ k: 'tank' + i, x, z, r: 18, yaw: i < 2 ? .4 : -.2, t })),
   ...POSTS.map(([x, z, yaw], i) => ({ k: 'quiz' + i, x, z, r: -110, yaw, i })),
@@ -133,7 +138,7 @@ const make = {
       const pole = (u, v, h, col, r) => { const [x, z] = world(s, u, v), y = env.H(x, z); near.at(x, y, z); near.bar([0, 0, 0], [0, h, 0], r, r, 5, col); return [x, y, z]; }; const g = pole(o, 0, .25, [.8, .2, .15], .025); solid(g[0], g[2], .1, g[1] + .2);
       for (const [u, v] of [[7.5, 7], [6, -7], [-9.5, 0]]) { const a = pole(o + u, v - .11, .24, STEEL, .012), b = pole(o + u, v + .11, .24, STEEL, .012); near.at(0, 0, 0); near.bar([a[0], a[1] + .235, a[2]], [b[0], b[1] + .235, b[2]], .012, .012, 4, STEEL); } yield; }
   },
-  * skate(s, env, out) { // a level green floor with the two white lines of an oval track; wooden ramps on the western half, a row of trees between the halves
+  * skate(s, env, out) { // a level green floor with the two white lines of an oval track; wooden ramps on the western half; the trees are SKATE.trees
     // (photograph from the air in the guide map of the park, 2026). Places read from that picture, heights of the ramps ESTIMATED
     const { far, near, solid } = out, a = 31.1, b = 18.9, G = [.30, .47, .40], T = [.52, .36, .27], E = [.72, .71, .69];
     for (let i = 0; i < 14; i++) { for (let j = 0; j < 8; j++) lay(far, env, s, [[-a + i * a / 7, -b + j * b / 4], [-a + (i + 1) * a / 7, -b + j * b / 4], [-a + (i + 1) * a / 7, -b + (j + 1) * b / 4], [-a + i * a / 7, -b + (j + 1) * b / 4]], .1, tint(G, .97 + hash(i, j, 6) * .06)); yield; } skirt(far, env, s, a, b, .1);
@@ -146,7 +151,7 @@ const make = {
       for (let p = -d + .8; p < d; p += 1.6) solid(...world({ x, z, yaw: s.yaw }, e * w * .5, p), 1, y + h); yield;
     }
     const at = (u, v) => { const [x, z] = world(s, u, v), y = env.H(x, z) + .1; near.at(x, y, z, s.yaw); }; at(-9, -5.2); near.bar([-1.4, .4, 0], [1.4, .4, 0], .03, .03, 6, STEEL); for (const u of [-1.2, 1.2]) near.bar([u, 0, 0], [u, .4, 0], .03, .03, 5, STEEL); at(-9, -7.9); near.box(0, 0, 0, 2.5, .4, 1, T); 
-    for (const v of [6.6, .2, -7]) { const [x, z] = world(s, 9, v), y = env.H(x, z) + .1; out.crown('zelk', x, y - .1, z, 6.5, 1, v); solid(x, z, .25, y + 5); }
+    for (const p of SKATE.trees) { const [x, z] = world(s, ...p); solid(x, z, .25, env.H(x, z) + 5); }
   },
   * stage(s, env, out) { // open air stage 야외무대 with the pavilion 숨쉬는 그물 (architect 조남호, 2023): boxes woven of light timber round the old stage, deep beams
     // over them; a paved court before it and low concrete seats, some with a wooden top, on the grass (photographs mediahub.seoul.go.kr 2007590, 2007901 and the guide map).
