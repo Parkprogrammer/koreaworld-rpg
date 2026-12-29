@@ -50,7 +50,7 @@
   color:#11321e;
 }
 #county-waterways .md-actions { flex-wrap:wrap; }
-#county-waterways .md-actions button { flex:1 1 76px; font-size:14px; }
+#county-waterways .md-actions button { flex:1 1 76px; font-size:14px; word-break:keep-all; }
 #county-waterways .cw-pick {
   display:grid;
   grid-template-columns:minmax(0,1fr);
@@ -61,8 +61,8 @@
   margin:8px 0;
 }
 #county-waterways .cw-pick select { width:100%; font-size:16px; }
-#county-waterways small { display:block; margin:6px 0; }
+#county-waterways small { display:block; margin:6px 0; text-wrap:pretty; }
 #county-waterways .cw-open { width:100%; background:#146450; font-size:16px; }
-#county-waterways .cw-grid + p { text-align:center; }
+#county-waterways .cw-grid + p { text-align:center; text-wrap:balance; word-break:keep-all; }
 #county-waterways summary { padding:10px 0; cursor:pointer; }
 #county-waterways a { color:#90edf4; }
