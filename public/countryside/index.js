@@ -30,6 +30,7 @@ export const THEMES = [
   () => import('./works/index.js'),
   () => import('./termini/index.js'),
   () => import('./relics/index.js'),
+  () => import('./freight/index.js'), // halls, stores, auctions, cattle markets, scrap yards
   () => import('./substation/index.js'),
   () => import('./paddy/theme.js'), // the ground of the paddies, and one more draw call among standing crops
   () => import('./animals/theme.js'), // one more draw call near farm animals

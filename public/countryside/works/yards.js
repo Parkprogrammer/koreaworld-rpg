@@ -1,4 +1,6 @@
 // The grounds of the works as outlines, for the layers that guess what else lies on bare ground: public/props/block-yards.js marks no car park there.
+import { FILE as FREIGHT, outlines as freight } from '../freight/yards.js';
+
 export const FILE = new URL('../../data/country/works.json', import.meta.url);
 const RELICS = new URL('../../data/country/relics.json', import.meta.url); // monuments and old houses, public/countryside/relics
 
@@ -16,7 +18,6 @@ export function outlines(works) {
   return out;
 }
 
-const listOf = (file, key) => fetch(file).then(r => (r.ok ? r.json() : {})).then(d => outlines(d[key] || [])).catch(() => []);
-
-/** The outlines of both lists; one that does not arrive counts as empty */
-export const loadYards = () => Promise.all([listOf(FILE, 'works'), listOf(RELICS, 'relics')]).then(lists => lists.flat());
+const read = (file, use) => fetch(file).then(r => (r.ok ? r.json().then(use) : [])).catch(() => []);
+/** The outlines of the works, the monuments and the freight places. A list that does not arrive counts as empty */
+export const loadYards = () => Promise.all([read(FILE, d => outlines(d.works)), read(RELICS, d => outlines(d.relics)), read(FREIGHT, d => freight(d.places))]).then(a => a.flat());

@@ -379,6 +379,7 @@ for (const [id,url] of Object.entries(parkBuses)) {
 const countryJson = files('public/data/country', /\.json$/).map(path => path.slice('public/data/'.length));
 COUNTRY['country/fair-errands.json'] = '../journey/errand-core.js';
 COUNTRY['country/crop-trail.json'] = '../journey/crops/view.js';
+COUNTRY['country/freight.json'] = 'freight/index.js';
 COUNTRY['country/workshops.json'] = 'workshops/index.js';
 COUNTRY['country/termini.json'] = 'termini/index.js';
 COUNTRY['country/relics.json'] = 'relics/index.js';
