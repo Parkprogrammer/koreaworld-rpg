@@ -28,6 +28,7 @@ class Element {
   remove() { this.parent.children = this.parent.children.filter(c => c !== this); }
   get value() { return this._value ?? (this.tag === 'select' ? this.children[0].value : ''); }
   set value(v) { this._value = String(v); }
+  contains(node) { return this.all().includes(node); }
   all() { return [this, ...this.children.flatMap(c => c.all())]; }
 }
 const body = new Element('body');
@@ -61,6 +62,38 @@ for (const [action, label] of [['mark', '지도에 표시'], ['travel', '바로 
   assert.deepEqual(calls.pop(), [action, 126.830383, 33.322717, '표선오일시장']);
   assert.equal(body.children.length, 0);
   assert.ok(signal.aborted);
+}
+// Opening the list does no background work. Focusing once prepares labels
+// in interruptible batches; closing the dialog cancels the pending batch.
+{
+  const set = globalThis.setTimeout, clear = globalThis.clearTimeout, en = win.__i18n.en;
+  const pending = new Set();
+  try {
+    let calls = 0;
+    win.__i18n.en = s => { calls++; return en(s); };
+    globalThis.setTimeout = fn => { pending.add(fn); return fn; };
+    globalThis.clearTimeout = fn => pending.delete(fn);
+    await openMarketDirectory(options);
+    assert.equal(pending.size, 1, 'only midnight rollover');
+    const query = tag('input')[0], before = calls;
+    query.onfocus();
+    assert.equal(calls, before, 'focus does not block the keyboard');
+    assert.equal(query.onfocus, null);
+    assert.equal(pending.size, 2);
+    const batch = [...pending].at(-1);
+    pending.delete(batch);
+    batch();
+    assert.ok(calls > before);
+    query.value = 'Pyoseon';
+    tag('form')[0].oninput();
+    assert.ok(tag('article').length, 'input can arrive during preparation');
+    button(dict['닫기']).onclick();
+    assert.equal(pending.size, 0);
+  } finally {
+    globalThis.setTimeout = set;
+    globalThis.clearTimeout = clear;
+    win.__i18n.en = en;
+  }
 }
 // Leave a filtered directory open over midnight in Korea. The selected date and search
 // must survive rollover. A subsequent close cancels the next wakeup.

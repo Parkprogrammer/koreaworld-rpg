@@ -26,6 +26,7 @@ import { OUTFITS, TONES } from '../public/countryside/people/dress.js';
 import { FIGURES, FIGURE_NAMES, shapeOf } from '../public/countryside/people/figures.js';
 import { TASKS, TASK_NAMES, posesOf } from '../public/countryside/people/poses.js';
 import { CORNERS, FAR, LINES, PER_ROW, placeOf, shapeAt, shapeTexels, shapes } from '../public/countryside/people/shapes.js';
+import { handAt, reachFor } from '../public/countryside/people/skeleton.js';
 import { FINE, MOST, SEEN, choose, fill } from '../public/countryside/people/slots.js';
 import { ROLES, person } from '../public/countryside/people/tasks.js';
 import { FARAWAY, byKey, checkBodies, checkLooks, checkPoses, checkTools, checkWalks, farmsOf, feetOn, landOn, local, middle, pass, posed, visit, world } from './lib/country-people.mjs';
@@ -60,6 +61,38 @@ for (let d = 0; d < 365; d += 9) {
 }
 assert(out(schoolBus, '2027-04-14', 7.8) && !out(schoolBus, '2027-04-17', 7.8) && !out(schoolBus, '2027-08-04', 7.8) && !out(schoolBus, '2027-05-05', 7.8), 'no bus at weekends, in the holidays and on Children\'s Day');
 assert(out(diving, '2027-04-14', 12) > out(diving, '2027-07-14', 12) && out(diving, '2027-07-14', 12) > 0, 'fewer divers while conch is protected');
+for (const year of [2027, 2028]) {
+  for (const [date, share] of [['05-31', .6], ['06-01', .25], ['08-31', .25], ['09-01', .6]]) {
+    const when = year + '-' + date;
+    assert.equal(out(diving, when, 11), share, 'Jeju conch season on ' + when);
+  }
+}
+
+// All fixed-date rules use the same calendar in common and leap years.
+// Keep daylight stable here, and leave the real ordinal for cutting grass.
+const fixedSun = { rise: 6, set: 19 };
+for (const year of [2027, 2028]) {
+  const activity = (rule, date, hour) => rule(at(year + '-' + date, hour), fixedSun);
+  for (const [date, heat] of [['06-30', false], ['07-01', true], ['08-31', true], ['09-01', false]]) {
+    assert.equal(activity(working, date, 14), !heat);
+    assert.equal(activity(strolling, date, 14), !heat);
+    assert.equal(activity(resting, date, 12), heat ? 1 : 0);
+  }
+  for (const [date, winter] of [['02-28', true], ['03-01', false], ['11-20', false], ['11-21', true]]) {
+    assert.equal(activity(working, date, 8), !winter);
+    assert.equal(activity(strolling, date, 10), !winter);
+  }
+  for (const [date, share] of [['04-09', 0], ['04-10', .4], ['05-31', .4], ['06-01', 1],
+    ['09-10', 1], ['09-11', .4], ['10-25', .4], ['10-26', 0]]) {
+    assert.equal(activity(resting, date, 14), share);
+  }
+}
+assert.equal(working(at('2028-02-29', 8), fixedSun), false);
+assert.equal(strolling(at('2028-02-29', 10), fixedSun), false);
+const leapCut = at('2028-09-10', 10);
+assert.equal(leapCut.day, on(9, 10) + 1);
+assert.equal(tending(leapCut, fixedSun, leapCut.day), true);
+assert.equal(tending(leapCut, fixedSun, leapCut.day - 1), false);
 assert(at('2027-09-01', 9).chuseok === 14 && at('2027-10-10', 9).chuseok === 60);
 assert(!out((c, s) => tending(c, s, on(9, 1)), '2027-10-02', 10) && out((c, s) => tending(c, s, on(9, 1)), '2027-09-01', 10) && out((c, s) => tending(c, s, on(9, 1)), '2027-08-29', 10), 'the day of the family, or the Sunday before');
 
@@ -81,11 +114,21 @@ for (const { figure, near, corners } of shapes()) {
   assert(width * height * 4 === data.length && data.every(Number.isFinite) && data.byteLength < 2.2e6, `${data.byteLength} bytes`);
   const texel = (x, y) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)];
   assert(Array.from({ length: CORNERS / FAR }, (_, i) => texel(i, 0)).flat().every(v => v === 0), 'the place that nobody takes is empty');
+  const expected = new Float32Array(width * LINES.outfits * 4);
   for (const { figure, near, corners } of shapes()) {
     const [pair, from] = shapeAt(figure, near);
+    corners.forEach((c, i) => {
+      const offset = (pair * 2 * width + from + i) * 4;
+      expected.set([...c.p, c.part], offset);
+      expected.set([...c.n, c.colour], offset + width * 4);
+    });
     const last = corners.length - 1;
     assert.deepEqual(texel(from + last, pair * 2), [...corners[last].p, corners[last].part].map(Math.fround), `${figure}: lies elsewhere in the texture`);
   }
+  assert(Buffer.from(data.buffer, 0, expected.byteLength).equals(Buffer.from(expected.buffer)), 'all near and far corners and empty slots match');
+  const next = shapeTexels().data;
+  assert.notEqual(next.buffer, data.buffer, 'visits have independent texture storage');
+  assert(Buffer.from(next.buffer).equals(Buffer.from(data.buffer)), 'reentry preserves the entire texture');
   const [x, y] = placeOf(TASK_NAMES.length - 1);
   assert(y === LINES.all - 1 && abs(data[(y * width + x) * 4 + 1] - posesOf(TASK_NAMES.at(-1))[0].pBend) < 1e-6, 'the last task is where the shader looks for it');
   assert(Number.isInteger(PER_ROW) && LINES.tasks - LINES.outfits === Math.ceil(OUTFITS / PER_ROW) && PER_ROW * TONES === width, 'an outfit is broken at the end of a line');
@@ -444,4 +487,28 @@ for (const [when, hour] of [['2027-05-25', 1], ['2027-09-15', 10], ['2027-02-07'
   const [a, b] = [{ ...await full.run(...middle, 12) }, { ...await weak.run(...middle, 12) }];
   assert(a.triangles <= 9000 && b.triangles <= 4500 && b.triangles > 0, JSON.stringify([a, b]));
 }
+
+// Two searches can yield between starts. Neither can borrow the caller's
+// joint array or replace the first result when the other hand is solved.
+{
+  const pose = posesOf(TASK_NAMES[0])[0];
+  const from = Object.freeze([.5, .15, .5]);
+  const goal = Object.freeze([.28, 1.2, .35]);
+  const finish = search => {
+    let step;
+    do step = search.next(); while (!step.done);
+    return step.value;
+  };
+  const left = reachFor(pose, 1, goal, from);
+  left.next();
+  const right = finish(reachFor(pose, -1, goal, from));
+  const first = finish(left);
+  assert.deepEqual(first, finish(reachFor(pose, 1, goal, from)));
+  for (const [side, result] of [[1, first], [-1, right]]) {
+    const palm = handAt(pose, side, result.arm);
+    assert.equal(result.off, Math.hypot(...palm.map((v, i) => v - goal[i])));
+    assert.notEqual(result.arm, from);
+  }
+}
+
 console.log(`[OK] countryside people: ${Object.keys(ROLES).length} roles, ${FIGURE_NAMES.length} figures, ${Object.keys(TASKS).length} tasks`);

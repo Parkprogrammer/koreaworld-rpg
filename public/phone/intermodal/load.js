@@ -26,9 +26,14 @@ export async function calculate(data, query, signal) {
     if (query.mode !== 'any' && mode !== query.mode) return [];
     const buffer = await (await read(mode + '.bin', signal)).arrayBuffer();
     signal?.throwIfAborted();
-    return decode(buffer, data.modes[i], query.board ? query : undefined);
+    return decode(buffer, data.modes[i], query.board ? query : undefined, !query.board);
   }));
   signal?.throwIfAborted();
+  if (query.goal) {
+    const { nearGoal } = await import('./goal-search.js');
+    signal?.throwIfAborted();
+    return nearGoal(data, tables, query);
+  }
   if (query.board) {
     return engine.departures(tables[query.mode === 'coach' ? 0 : 1], query);
   }

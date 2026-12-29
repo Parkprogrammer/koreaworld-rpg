@@ -1,4 +1,4 @@
-import { PARKING, RESTROOM, PRODUCE, SEAFOOD, FOOD, STALLS, marketCalendar, projectMarkets, findMarkets } from './market-directory-core.js';
+import { PARKING, RESTROOM, PRODUCE, SEAFOOD, FOOD, STALLS, marketCalendar, projectMarkets, findMarkets, prepareMarketSearch } from './market-directory-core.js';
 
 import { element, button, select, checkbox, openDirectory, navigation, tr } from './directory-controls.js';
 import { calendarGame } from './market-calendar-game.js';
@@ -9,12 +9,16 @@ function showList(dialog, payload, { toXZ, position, mark, travel }, signal, cd)
   const tr = s => lang?.tr(s) || s;
   const en = s => lang?.en?.(s) || s;
   const display = s => lang?.on ? en(s) : s;
-  const rows = projectMarkets(payload, toXZ, position.x, position.z, en);
+  const rows = projectMarkets(payload, toXZ, position.x, position.z, lang?.en ? en : undefined);
   let calendar = marketCalendar();
   const filters = element('form', dialog, null, 'md-filters');
   filters.onsubmit = e => e.preventDefault();
   const query = element('input', filters, null, 'md-search');
   query.type = 'search';
+  query.onfocus = () => {
+    query.onfocus = null;
+    if (lang?.en) prepareMarketSearch(rows, signal);
+  };
   query.placeholder = tr('시장명 또는 읍면');
   query.setAttribute('aria-label', query.placeholder);
   const provinces = [...new Set(rows.map(r => r.province))].sort();
@@ -96,6 +100,20 @@ export async function openMarketDirectory(options, cd) {
   const view = openDirectory('market-directory', '지역 장날 찾기', '장날 자료 불러오는 중');
   if (!view) return;
   const { dialog, status, controller } = view;
+  const daily = button(dialog, tr('상설시장 찾기'), async () => {
+    if (!dialog.open || daily.disabled) return;
+    daily.disabled = true;
+    try {
+      const { openDaily } = await import('./daily-markets/view.js');
+      if (!dialog.open || controller.signal.aborted) return;
+      dialog.close();
+      openDaily(options, cd);
+    } catch {
+      daily.disabled = false;
+      daily.textContent = tr('상설시장 다시 불러오기');
+    }
+  });
+  daily.className = 'md-switch';
   try {
     const response = await fetch(new URL('../data/market-directory.json', import.meta.url), { signal: controller.signal });
     if (!dialog.open || controller.signal.aborted) return;
