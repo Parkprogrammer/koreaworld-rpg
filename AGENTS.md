@@ -21,7 +21,8 @@ For roads, read [the processed survey](data/ngii/README.md) and [3D sources and 
 KO-OP aims to be a simulator for understanding yourself and the world. So the simulation itself is built as if it were the real Korea.
 
 - Even in a game, everything should be realistic. That covers the look (buildings, streets, light, weather) and the play (traffic, how people move, money, prices, citizens' days and their minds).
-- If the game differs from reality, that is a bug. Find the gap, fix it, measure again, find the next one. Never stop at "good enough for a game".
+- Fix gaps between the game and reality. Start with what players can see, do and experience. Never stop at "good enough for a game".
+- Finish the game first. Play through the changed scene and run focused checks. Avoid rerunning large simulations of commuting or other systems with every update. Reuse valid results and save broad statistical comparisons and model calibration for after the game is complete. Fix gameplay regressions as they arise and keep all required checks in section 6.
 - Hardware limits are a problem to solve, not an excuse. Finding and proposing ways to stay realistic within them (detail only where you look, heavy work moved to a server or a bake step, the same quality in fewer bytes) is part of the project's purpose. Never make it lighter by making it less real; propose the method instead.
 - Where a limit forces a difference, mark it as an estimate or a simplification. Do not hide it.
 
@@ -104,6 +105,7 @@ Read [the client plan](docs/CLIENTS.md#english) for simulation, UI, graphics, sa
 - Make the game deeper and more finished every day. Polish what exists before adding more, and cut what does not earn its place.
 - Stay critical. After each change, look at it as a harsh critic would: is it real, is it fun, is it clear, is it fast? Fix what the critique finds before calling it done.
 - Push creativity as far as it goes. Look for the idea nobody has tried, then hold it to the same realism and quality bar.
+- [TODO.md](TODO.md) is where we share ideas that could be fun. You are not limited to it: build freely, and add an idea when you have one. When you build an idea from it, delete its entry in the same PR.
 - Research questions and findings worth more than a game fix (urban design, sociology, economics, policy, Korean studies, history, music, computational social science, agent-based modelling, social world models and more) go in [docs/research/frontiers](docs/research/frontiers/README.md): pick an open question, add one file per finding, and grade it honestly.
 
 ## 6. Flow
@@ -181,7 +183,8 @@ Who contributed how much is recorded in [CONTRIBUTORS.md](CONTRIBUTORS.md), with
 KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 지향합니다. 그래서 시뮬레이션 자체는 실제 한국을 만든다는 마음으로 짓습니다.
 
 - 게임이어도 모든 것이 사실적이어야 합니다. 겉모습(건물, 거리, 빛, 날씨)도, 플레이(교통, 사람의 움직임, 돈, 물가, 시민의 하루와 마음)도.
-- 게임이 실제와 다르면 버그입니다. 차이를 찾고, 고치고, 다시 재고, 다음 차이를 찾습니다. "게임이니까 이 정도면 됐다"에서 멈추지 않습니다.
+- 게임과 실제가 다른 점은 플레이어가 보고, 조작하고, 겪는 장면부터 고칩니다. "게임이니까 이 정도면 됐다"에서 멈추지 않습니다.
+- 게임 완성이 우선입니다. 바꾼 장면을 직접 플레이하고 관련된 부분을 검사합니다. 업데이트마다 통근 같은 대규모 시뮬레이션 검사를 반복하지 않습니다. 유효한 결과는 재사용하고, 통계와의 종합 비교와 모형 보정은 게임이 완성된 뒤 모아서 합니다. 플레이 중 발견한 오류는 바로 고치고 6장의 필수 검사는 그대로 지킵니다.
 - 하드웨어 한계는 핑계가 아니라 풀 문제입니다. 한계 안에서 사실감을 지키는 방법(보이는 곳만 자세히, 무거운 계산은 서버나 미리 굽기로, 같은 품질을 더 적은 바이트로)을 찾고 제안하는 것도 프로젝트의 목적입니다. 덜 사실적으로 만들어 가볍게 하지 말고, 방법을 제안합니다.
 - 한계 때문에 실제와 다르게 둔 곳은 추정이나 단순화로 표시하고 숨기지 않습니다.
 
@@ -264,6 +267,7 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 - 게임의 깊이와 완성도를 매일 끌어올립니다. 더하기 전에 있는 것을 다듬고, 제 몫을 못 하는 것은 덜어 냅니다.
 - 늘 비판적인 자세를 지킵니다. 바꿀 때마다 깐깐한 비평가의 눈으로 다시 봅니다. 실제와 맞는지, 재미있는지, 알기 쉬운지, 빠른지. 비평에서 나온 문제를 고친 뒤에야 끝났다고 합니다.
 - 창의성을 끝까지 밀어붙입니다. 아무도 해 보지 않은 생각을 찾고, 그것도 같은 사실성과 품질 기준으로 다듬습니다.
+- 재미있을 것 같은 생각은 [TODO.md](TODO.md)에서 나눕니다. 거기에 얽매이지 말고 자유롭게 만들고, 떠오른 생각은 더해 주세요. 거기 있는 것을 만들었으면 같은 PR에서 그 항목을 지웁니다.
 - 게임 개선을 넘어 학문적으로 값진 질문과 결과(도시 설계, 사회학, 경제학, 정책, 한국학, 국사, 음악, computational social science, Agent-Based Modeling, social world model 등)는 [docs/research/frontiers](docs/research/frontiers/README.md)에 남깁니다. 열린 질문을 고르고, 결과 하나에 파일 하나를 더하고, 등급을 정직하게 매깁니다.
 
 ## 6. 작업 흐름

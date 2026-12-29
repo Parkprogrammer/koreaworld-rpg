@@ -55,6 +55,10 @@ try {
   assert.equal(map.dest, pin);
   assert.equal(pin.x, 65);
   assert.equal(first.snapshot.traveledM, 10);
+  const resting = first.snapshot;
+  for (let i = 0; i < 10; i++) tick(10, 0);
+  assert.equal(first.snapshot, resting);
+  assert.equal(map.dest, pin);
 
   let saved = 0;
   const commands = [];
@@ -70,7 +74,18 @@ try {
 
   tick(10, 45);
   assert.equal(pin.z, 0);
+  const away = first.snapshot;
+  assert.ok(away.offRoute);
+  pin.x = -1;
+  for (let i = 0; i < 10; i++) tick(10, 45);
+  assert.equal(first.snapshot, away);
+  assert.equal(pin.x, 10);
+  tick(25, 45);
+  assert.equal(pin.x, 25);
+  assert.equal(first.snapshot.traveledM, 10);
   tick(10, 0);
+  assert.equal(first.snapshot.offRoute, false);
+  assert.equal(first.snapshot.traveledM, 10);
   tick(11, 45);
   assert.equal(messages.length, 1);
   assert.match(messages[0], /경로/);

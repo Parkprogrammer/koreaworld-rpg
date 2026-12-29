@@ -24,17 +24,54 @@ function readTest(name) {
 }
 const plan = (files, tests, read = readTest, manifests) => buildPlan(files, tests, read, manifests);
 
+for (const path of ['public/data/connection-rail/gyeongbuk.json', 'public/data/connection-local/gyeongbuk.json',
+  'scripts/journey/rail-connection-packs.mjs']) {
+  const selected = plan([path], undefined, () => '').selected;
+  assert.ok(selected.has('connection-onward.mjs') && selected.has('data-contracts.mjs'), path);
+}
+
+for (const path of ['public/bus/gyeonggi-south/t_-1_0.json', 'public/data/connection-local/gangwon.json',
+  'public/journey/connection-index.js']) {
+  const selected = plan([path], undefined, () => '').selected;
+  assert.ok(selected.has('connection-routes.mjs') && selected.has('connection-tours.mjs'), path);
+  assert.ok(selected.has('rural-ride-data.mjs'), path);
+}
+assert.ok(plan(['public/journey/islands/piers.js'], undefined, () => '').selected.has('connection-routes.mjs'));
+const tourPage = plan(['public/data/connection-tours/gyeonggi.json'], undefined, () => '').selected;
+assert.ok(tourPage.has('connection-tours.mjs') && tourPage.has('data-contracts.mjs'));
+
 // The generated school stop catalog uses dynamic URLs. Even one district
 // update needs both the deployment inventory and the ordered stop proof.
 const schoolPage = plan(['public/data/school-buses/209.json'], undefined, () => '').selected;
 assert.ok(schoolPage.has('data-contracts.mjs'));
 assert.ok(schoolPage.has('connection-school-stops.test.mjs'));
+for (const path of ['public/journey/regional-pass/market-calendar.js', 'public/journey/map-pins.js',
+  'public/data/regional-pass/market-circuits.json']) {
+  assert.ok(plan([path], undefined, () => '').selected.has('regional-pass-payload.mjs'), path);
+}
+assert.ok(!plan(['public/journey/regional-pass/relay/areas.js'], undefined, () => '')
+  .selected.has('regional-pass-payload.mjs'));
+
+// The school album loads its district files by content hash, without static imports.
+for (const path of ['public/journey/school-years/10a69ddbce6759a71ca4.json',
+  'public/journey/school-years/index.json', 'public/journey/city-data.js',
+  'scripts/regional-services/school_album.py', 'scripts/regional-services/school_source.py',
+  'scripts/regional-services/portal_source.py']) {
+  assert.ok(plan([path], undefined, () => '').selected.has('school-years.mjs'), path);
+}
 
 for (const path of ['public/journey/rural/index.js', 'public/journey/rural/villages/view.js',
   'public/data/village-programs/gw.json', 'data/places/village-programs.json', 'data/places/portal-regions.json',
   'scripts/regional-services/village-programs.py', 'scripts/regional-services/village-pages.mjs']) {
   const { selected } = plan([path], undefined, () => '');
   assert.ok(selected.has('village-programs.mjs') && selected.has('village-guide.mjs'), path);
+}
+for (const path of ['public/journey/culture-calendar.js', 'public/journey/culture-calendar-core.js',
+  'public/journey/culture-calendar.css', 'public/journey/culture-months.json', 'public/journey/city-data.js',
+  'data/places/culture-dates.json', 'data/places/regional-areas.json.gz', 'scripts/journey/culture-months.mjs',
+  'scripts/regional-services/culture-dates.py', 'scripts/regional-services/import-festival-venues.py']) {
+  const { selected } = plan([path], undefined, () => '');
+  assert.ok(selected.has('culture-calendar.mjs'), path);
 }
 
 for (const path of ['data/sea/fishing-shores.json', 'public/countryside/compact.js', 'scripts/import_fishing_shores.py',
@@ -191,7 +228,14 @@ for (const path of ['public/app-ext/kr-dongs.js', 'scripts/lib/power-plants-prov
 // A shared world file or a single source document can invalidate the baked result.
 for (const [file, checks] of [
   ['public/data/social/korea-social.json', ['nationsim-tiles']],
-  ['public/journey/rail-data.js', ['city-discovery', 'rail-atlas']],
+  ['public/journey/rail-data.js', ['city-discovery', 'rail-atlas', 'rail-forecourts']],
+  ['public/data/small-stations.json', ['small-stations', 'rail-forecourts']],
+  ['public/props-ext/small-stations/mesh.js', ['rail-forecourts']],
+  ['public/props-ext/small-stations/data.js', ['rail-forecourts']],
+  ['public/journey/metro-services/lookup.js', ['metro-services', 'metro-services-ui', 'metro-collector']],
+  ['public/journey/rail-points.js', ['rail-atlas', 'rail-journey-exits', 'rail-forecourts']],
+  ['data/transit/rail-fronts.json', ['rail-travel', 'rail-atlas', 'rail-forecourts']],
+  ['scripts/regional-trains/pack-forecourts.mjs', ['rail-travel', 'rail-forecourts']],
   ['public/metro/rail-hubs.js', ['rail-travel', 'rail-journey-exits', 'city-discovery', 'rail-atlas']],
   ['scripts/lib/rail-services.mjs', ['rail-travel']],
   ['scripts/lib/rail-services-regional.mjs', ['rail-travel']],
@@ -211,6 +255,11 @@ for (const [file, checks] of [
 for (const source of ['data/port-boats.bin', 'traffic-ext/bike-paths.json', 'props/market-arcades.js',
   'journey/night-market.js', 'props/ports.json', 'journey/metro-data.js']) {
   assert.ok(plan(['public/' + source]).selected.has('local-legends.mjs'), source);
+}
+// The regional module graph includes lazy transfers under access/ as well as top-level entries.
+for (const file of ['public/app-ext/search.js', 'public/app-ext/regional/access/local-hubs.js',
+  'public/app-ext/regional/district/guide.js']) {
+  assert.ok(plan([file], undefined, () => '').selected.has('app-ext-modules.mjs'), file);
 }
 const searchBody = plan(['public/app-ext/search.js']);
 assert.equal(searchBody.areas, 'screens');

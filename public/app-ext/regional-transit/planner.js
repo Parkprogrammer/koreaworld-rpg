@@ -16,14 +16,19 @@ function column(length, max) {
 // boarding occurrence keep loops and branches separate without per-edge
 // objects. The last stop can accept passengers getting off but not boarding.
 function buildIndex(count, routes) {
-  const begin = new Uint32Array(count + 1);
-  let longest = 0;
+  let entries = 0, longest = 0;
   for (const { stops } of routes) {
     // The worker receives shared views into one transferred stop column.
     if ((!Array.isArray(stops) && !(stops instanceof Uint16Array)) || stops.length < 2) {
       throw new RangeError('Invalid regional route');
     }
     longest = Math.max(longest, stops.length);
+    entries += stops.length - 1;
+  }
+  // Every prefix, including the final sentinel, fits the total number
+  // of boardable visits. Repeated calls count and the last stop does not.
+  const begin = column(count + 1, entries);
+  for (const { stops } of routes) {
     for (let j = 0; j < stops.length; j++) {
       if (!validStop(stops[j], count)) throw new RangeError('Missing regional platform');
       if (j + 1 < stops.length) begin[stops[j] + 1]++;
@@ -64,12 +69,26 @@ function delayFeeders(legs, services, query) {
     const feeder = legs[i];
     const service = services[feeder.route];
     const deadline = onward.depart - CHANGE_MINUTES - (walk ? walk.arrive - walk.depart : 0);
-    const origin = latestOrigin(service, feeder.end, deadline, query);
-    const delay = origin + service.elapsed[feeder.end] - feeder.arrive;
-    if (delay <= 0) continue;
+    const initial = feeder.depart - service.elapsed[feeder.start];
+    const latest = latestOrigin(service, feeder.end, deadline, query);
+    if (latest <= initial) continue;
+    let origin = latest;
+    const published = service.publishedOrigins;
+    if (published?.includes(initial) && originEstimated(service, latest)) {
+      // The latest run is interpolated. Try the first/last times across
+      // midnight without admitting a departure outside this query's window.
+      origin = initial;
+      for (let j = 0; j < published.length; j++) {
+        const time = published[j];
+        if (time > origin && time < latest &&
+            latestOrigin(service, feeder.end, time + service.elapsed[feeder.end], query) === time) origin = time;
+      }
+      if (origin === initial) continue;
+    }
+    const delay = origin - initial;
     feeder.depart += delay;
     feeder.arrive += delay;
-    feeder.estimated = originEstimated(service, origin) || service.travelEstimated;
+    feeder.estimated = service.travelEstimated || originEstimated(service, origin);
     if (walk) {
       walk.depart += delay;
       walk.arrive += delay;
@@ -161,6 +180,32 @@ function avoidCrossings(legs, routes, services) {
       if (start == null || stop === first.from || stop === second.to) continue;
       const depart = outbound + b[start];
       if (arrive + CHANGE_MINUTES > depart) continue;
+      Object.assign(first, { end, to: stop, arrive });
+      Object.assign(second, { start, from: stop, depart });
+      legs.splice(i, 1);
+      break;
+    }
+    if (legs[i].type !== 'walk' || first.end + 1 === exits.length || second.start + 1 === second.end) continue;
+
+    // Both buses can also call at the same platform *after* the two
+    // bays selected by the scan. Stay aboard the feeder only if changing
+    // there takes no longer than the original walk and wait combined.
+    // Sweep both runs forward once, remembering the latest feasible exit
+    // at each stop so that an earlier lap cannot mask a usable call.
+    calls.clear();
+    const budget = second.depart - first.arrive;
+    let next = first.end + 1;
+    for (let start = second.start + 1; start < second.end; start++) {
+      const depart = outbound + b[start];
+      if (depart > inbound + a[a.length - 1] + budget) break;
+      while (next < exits.length && inbound + a[next] + CHANGE_MINUTES <= depart) {
+        calls.set(exits[next], next);
+        next++;
+      }
+      const stop = entries[start], end = calls.get(stop);
+      if (end == null || stop === first.from || stop === second.to) continue;
+      const arrive = inbound + a[end];
+      if (depart - arrive > budget) continue;
       Object.assign(first, { end, to: stop, arrive });
       Object.assign(second, { start, from: stop, depart });
       legs.splice(i, 1);
@@ -332,11 +377,14 @@ export function createPlanner(pack) {
   const services = routes.map(route => serviceFor(route, stops));
   let walk;
 
-  function board(stop, minute) {
+  function board(stop, minute, accept) {
     if (!validStop(stop, count) || !validTime(minute)) return [];
     const rows = [];
     for (let k = index.begin[stop]; k < index.begin[stop + 1]; k++) {
       const route = index.line[k];
+      // Check only this platform's indexed calls before computing times
+      // and sorting. A busy county terminal can have hundreds of calls.
+      if (accept && !accept(routes[route], index.position[k])) continue;
       rows.push(boardEntry(route, index.position[k], services[route], Math.ceil(minute)));
     }
     return rows.sort((a, b) => (a.depart ?? Infinity) - (b.depart ?? Infinity)
