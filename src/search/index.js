@@ -44,6 +44,19 @@ export const rankSearchMatch = (item, q, distKm = 0, enText = '') => {
   const n0 = (item[0] || '').toLowerCase().replace(/\s+/g, '');
   const rn = ql && (item.rm ??= ltn(romanizeKo(item[0] || '')) || ''), et = enText ? ltn(enText) || '' : '';
   if (n0 === qn || item[2] === 'a' && n0 === qn + '시' || (ql && (rn === ql || et === ql))) return distKm;
+  // map.indexNames stores the province twice: "경상북도 청송군", "경상북도".
+  // Keep the full label for disambiguation, but rank the municipality ahead
+  // of facilities starting with its name. Don't turn 중구 into a hit for 중.
+  if (qn && item[2] === 'a' && item[1] && item[0]?.startsWith(item[1] + ' ')) {
+    const local = n0.slice(item[1].replace(/\s+/g, '').length);
+    let target = qn;
+    if (q.includes(' ')) {
+      const parts = q.trim().split(/\s+/);
+      if (parts.length === 2 && parts[0].length >= 2 && item[1].startsWith(parts[0])) target = parts[1];
+    }
+    if (target === local) return 2e5 + distKm;
+    if (local.length >= 3 && /[시군]$/.test(local) && target === local.slice(0, -1)) return 3e5 + distKm;
+  }
   // '광화문, 경복궁'처럼 묶인 명소도 각 이름이 일치하면 건물의 접두사보다 앞에 둔다.
   if (qn && n0.includes(',') && n0.split(',').includes(qn))
     return 5e5 + (item[1] ? 0 : 1e5) + Math.min(100, n0.length) * 1000 + distKm;
