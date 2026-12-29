@@ -88,7 +88,14 @@ export async function journeyRows(route, signal, load = read) {
   const results = new Map();
   await Promise.all([...areas].map(async ([id, {region, part, stops}]) => {
     if (part !== undefined && !pending.has(part)) {
-      pending.set(part, load(new URL('./journeys/' + part + '.json', import.meta.url), signal));
+      const url = new URL('./journeys/' + part + '.json', import.meta.url);
+      // Older indexes had no keys. Never reuse unversioned supplements with a keyed index.
+      if (index.keys !== undefined) {
+        const key = typeof index.keys === 'string' && index.keys.slice(part * 6, part * 6 + 6);
+        if (!key || !/^[\w-]{6}$/.test(key)) throw Error('Unknown facility supplement key');
+        url.search = key;
+      }
+      pending.set(part, load(url, signal));
     }
     const [base, extra] = await Promise.all([
       districtRows(region, id, {load, signal, stops}), pending.get(part)
