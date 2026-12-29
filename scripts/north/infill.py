@@ -581,6 +581,11 @@ def merge(tile, extra):
                 o += size
     for (tx, tz), buf in extra:
         slot[(tz & 31)*32 + (tx & 31)].append(buf)
+    if tile == (-2, -2):
+        # Preserve the fitted houses on every rebuild, with the same
+        # estimate bit as the generated rows. Mapped outlines win.
+        from rimhan import add_rows
+        add_rows(slot)
     body, offsets = bytearray(), [4104]
     if tile == (-8, -15):
         from sinanju import clear_station
