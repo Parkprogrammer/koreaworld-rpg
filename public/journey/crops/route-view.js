@@ -46,7 +46,7 @@ export function routeView({ dialog, main, status, options, game, data, record, i
       const item = element('article', list);
       const label = place(area) + ' ' + place(town) + ' ' + tr('안내판');
       element('strong', item, label);
-      element('div', item, tr('시군 내 인증번호 수') + ' ' + count + ' / ' + tr('직선거리') + ' ' + (d/1000).toFixed(1) + ' km');
+      element('div', item, tr('시군 내 인증번호 수') + ' ' + count + ' / ' + tr('직선거리') + '\u00a0' + (d/1000).toFixed(1) + '\u00a0km');
       if (seen) element('small', item, tr('도착 기록 완료'));
       else if (!complete && eligible(game.st,row)) {
         const check = button(item, tr('도착 기록'), () => {
