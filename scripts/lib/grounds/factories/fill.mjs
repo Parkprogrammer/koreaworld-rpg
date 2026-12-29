@@ -3,15 +3,15 @@
 //   free have it on all sides. ESTIMATED: what stands where, drawn from the place.
 import { hash } from '../../../../public/nature/kit.js';
 import { BAY, LORRIES } from '../../../../public/grounds/factories/format.js';
-import { onBuilding } from '../clear.mjs';
+import { gridOver, onBuilding } from '../clear.mjs';
 import { placer } from '../shapes.mjs';
 import { atGate, fences, gateOf, greens } from './entrance.mjs';
 import { before, sidesOf } from './halls.mjs';
 import { choices, sized } from './things.mjs';
 import { USES, useIn } from './uses.mjs';
-import { BUILT, PATH, ROAD } from './yard.mjs';
 
 const GAP = 1.7;       // metres from a wall to what stands along it: people pass behind it
+const LOOK = 6;        // metres between the places of a box that are asked for
 const TOUCH = .05;     // metres from a wall to a dock
 const FENCED = 1.5e5;  // square metres of a site up to which it has one fence and one gate
 const GRID = 15;       // metres between the places tried in open ground
@@ -23,20 +23,18 @@ const SMALL = new Set(['hose', 'lamp']);
 const rounded = t => ({ ...t, x: Math.round(t.x * 10) / 10, z: Math.round(t.z * 10) / 10, yaw: Math.round(t.yaw * 1000) / 1000 });
 
 /** site: { ring, size, use, shift, seed, whole (all of it in this part) }, ground: groundIn() of the part, yard and others: yard.mjs, others.mjs. Answers the things */
-export function fill(site, part, { buildings, roads }, yard, others) {
+export function fill(site, part, ground, yard, others) {
+  const { buildings } = ground;
   const { ring, size, seed } = site;
   const out = [];
   const plan = USES[site.use];
-  for (const { P } of buildings) yard.outline(P, BUILT);
-  for (const { half, P, kind } of roads) P.forEach((p, i) => i && yard.line(P[i - 1], p, half, kind > 6 ? PATH : ROAD));
+  yard.map(ground);
 
   /** Whether nothing that is only known by asking lies under a box */
   const clear = b => {
     const place = placer(b);
-    return [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].every(([i, j]) => {
-      const p = place(i * b.w / 2, j * b.d / 2);
-      return !others.taken(...p);
-    }) && others.firm(b.x, b.z);
+    for (const [u, v] of gridOver({ long: b.w, wide: b.d }, LOOK)) if (others.taken(...place(u, v))) return false;
+    return others.firm(b.x, b.z);
   };
   /** access: the box whose front a lorry has to reach, or null */
   const keep = (thing, options, access) => {
@@ -99,7 +97,7 @@ export function fill(site, part, { buildings, roads }, yard, others) {
             const shiftBy = t * (side.long - thing.w);
             const at = rounded(before(side, shiftBy, TOUCH, thing));
             const room = rounded(before(side, shiftBy, TOUCH + thing.d + .1, stand));
-            if (!yard.fits(room) || !yard.comes(room) || !clear(room)) continue;
+            if (!yard.fits(room) || !yard.comes(room) || !clear(room) || !clear({ ...thing, ...at })) continue;
             const place = placer(at);
             if (Array.from({ length: bays * 4 + 1 }, (_, i) => place((i / (bays * 4) - .5) * thing.w, -.4)).some(p => onBuilding(...p))) continue;
             keep({ ...thing, ...at }, { ahead: 0 }, room);

@@ -5,7 +5,7 @@ import { ISO } from './format.js';
 
 const PAINT = [[.46, .2, .16], [.22, .33, .47], [.27, .42, .33], [.55, .35, .18], [.5, .51, .5], [.68, .68, .65], [.2, .4, .42], [.36, .23, .2]];
 
-/** One container, its length along x, or along z if turned. Its doors look along +x (+z). show: which long sides are seen near by */
+/** One container, its length along x, or along z if turned. Its doors look along +x, or to -z where it is turned: the rear of the lorry. show: which long sides are seen near by */
 export function container({ far, near, seed }, x, y, z, feet, n, { turned = false, show = [-1, 1], doors = true } = {}) {
   const [long, wide, high] = [ISO[feet], ISO.wide, ISO.high];
   const colour = pick(PAINT, seed, 20 + n);
@@ -24,8 +24,9 @@ export function container({ far, near, seed }, x, y, z, feet, n, { turned = fals
     }
   }
   if (!doors) return;
-  for (const v of [-.75, -.3, .3, .75]) box(near, long / 2 + .02, .12, v, .05, high - .24, .04, tint(DARK, 2.2));
-  box(near, long / 2 + .01, .1, 0, .04, high - .2, .03, DARK);
+  const end = (turned ? -1 : 1) * long / 2;
+  for (const v of [-.75, -.3, .3, .75]) box(near, end + Math.sign(end) * .02, .12, v, .05, high - .24, .04, tint(DARK, 2.2));
+  box(near, end + Math.sign(end) * .01, .1, 0, .04, high - .2, .03, DARK);
 }
 
 /** Rows side by side, up to `tiers` high, the front ones lower where it falls so */

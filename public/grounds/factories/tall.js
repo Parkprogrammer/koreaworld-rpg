@@ -45,7 +45,7 @@ export function* silos(h, { n, size, high }) {
   const skin = pick([ZINC, [.66, .67, .64], [.55, .6, .6]], seed, 2);
   const pitch = 2 * size + .5;
   for (let k = 0; k < n; k++) {
-    silo(far, near, (k - (n - 1) / 2) * pitch, 0, size, size * 1.3 + 1, high, drop, skin, 10);
+    silo(far, near, (k - (n - 1) / 2) * pitch, 0, size, size * 1.3 + 1, high, drop, skin, n > 3 ? 8 : 10);
     yield;
   }
   if (n < 2) {

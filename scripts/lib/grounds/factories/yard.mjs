@@ -7,6 +7,7 @@ import { placer } from '../shapes.mjs';
 export const MARGIN = 45;      // metres round a part that are read too
 const STEP = .8;               // metres between the places looked at in a box
 const BESIDE = .85;            // metres round what stands that count as part of it: more than from the middle of a square to its corner
+const RAIL = 2.6;              // metres to each side of a track that stay free
 export const FREE = 0;
 export const PATH = 1;         // footpath or track: nothing stands on it, lorries may cross
 export const ROAD = 2;
@@ -90,7 +91,12 @@ export function createYard([bx0, bz0, bx1, bz1], ring, holes = []) {
     inside: (x, z) => own[at(x, z)] === 1,
     codeAt: (x, z) => code[at(x, z)] ?? BUILT,
     outline,
-    line: (a, b, half, value) => stroke(a, b, half + BESIDE, q => put(q, value)),
+    /** Paints what the national tiles have there: groundIn() of halls.mjs */
+    map({ buildings, roads, rails }) {
+      for (const { P } of buildings) outline(P, BUILT);
+      for (const { half, P, kind } of roads) P.forEach((p, i) => i && stroke(P[i - 1], p, half + BESIDE, q => put(q, kind > 6 ? PATH : ROAD)));
+      for (const [a, b] of rails) stroke(a, b, RAIL + BESIDE, q => put(q, BUILT));
+    },
     spot: (x, z, r, value = BUILT) => stroke([x, z], [x, z], r, q => put(q, value)),
 
     /** On a lane that something keeps */
@@ -154,6 +160,11 @@ export function createYard([bx0, bz0, bx1, bz1], ring, holes = []) {
       return every(b, -b.d / 2, b.d / 2, q => q >= 0 && own[q] === 1 && code[q] === FREE && (over || !lane[q]))
         && (!ahead || every(b, b.d / 2 + STEP, b.d / 2 + ahead, passes))
         && (!sides || every({ ...b, w: b.w + 2 * sides }, -b.d / 2 - sides, b.d / 2 + sides, passes));
+    },
+    /** Only the ground of a box, as it is */
+    fill(b) {
+      const place = placer(b);
+      fill([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => place(i * b.w / 2, j * b.d / 2)), q => put(q, THING));
     },
     /** Puts a box down and keeps its lanes. over: lorries pass below it, lane: it is one */
     take(b, { ahead = LANE, sides = 0, over = false, noted = false, lane: way = false } = {}) {

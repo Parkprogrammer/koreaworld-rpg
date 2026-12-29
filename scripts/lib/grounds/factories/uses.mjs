@@ -1,5 +1,5 @@
 // What an industrial site makes and what its yard holds.
-//   MEASURED: for some 700 of them the map says it (industrial=*, product=*). ESTIMATED: all others, drawn from the trade of the region (REGIONS: the towns that are known for
+//   MEASURED: for some 630 of them the map says it (industrial=*, product=*). ESTIMATED: all others, drawn from the trade of the region (REGIONS: the towns that are known for
 //   their steel, ships, cars or chemicals; circles and shares by hand) and from the size of the site. No company is meant.
 import { hash } from '../../../../public/nature/kit.js';
 import { xz } from '../../korea-cells.mjs';
@@ -80,8 +80,8 @@ export const USES = {
   light: { wall: ['goods:carton', 'goods:empty', 'goods:drums', 'boxes', 'forklift', 'goods:bags'], yard: ['boxes', 'goods:film'], serve: ['cooler', 'filter', 'silos'], dock: .5, shift: .35, fence: ['mesh', 'block', 'chain'], lorry: ['rigid', 'van', 'box'] },
   clean: { wall: ['goods:film', 'boxes', 'goods:empty'], yard: ['boxes'], serve: ['cooler', 'cooler', 'columns'], dock: .7, shift: .8, fence: ['mesh'], lorry: ['rigid', 'van', 'tank'] },
   food: { wall: ['goods:empty', 'goods:bags', 'forklift', 'goods:carton', 'boxes'], yard: ['silos', 'goods:film'], serve: ['silos', 'cooler'], small: 'flue', dock: .8, shift: .4, fence: ['mesh', 'chain'], lorry: ['rigid', 'van', 'rigid'] },
-  steel: { wall: ['coils', 'steel', 'steel', 'turnings', 'coils', 'forklift', 'boxes'], yard: ['gantry', 'coils', 'steel', 'steel'], serve: ['filter', 'filter', 'cooler'], dock: .1, shift: .7, fence: ['block', 'sheets', 'chain'], lorry: ['flat'], load: [0, 0, 1, 2] },
-  ship: { wall: ['steel', 'part:block', 'steel', 'goods:drums', 'turnings', 'boxes'], yard: ['gantry', 'part:block', 'part:block', 'steel'], serve: ['filter'], dock: .05, shift: .3, fence: ['block', 'sheets', 'chain'], lorry: ['flat'], load: [1, 1, 2] },
+  steel: { wall: ['coils', 'steel', 'steel', 'turnings', 'coils', 'forklift', 'boxes'], yard: ['gantry', 'coils', 'steel', 'steel'], serve: ['filter', 'filter', 'cooler'], dock: .1, shift: .7, fence: ['block', 'chain'], lorry: ['flat'], load: [0, 0, 1, 2] },
+  ship: { wall: ['steel', 'part:block', 'steel', 'goods:drums', 'turnings', 'boxes'], yard: ['gantry', 'part:block', 'part:block', 'steel'], serve: ['filter'], dock: .05, shift: .3, fence: ['block', 'mesh', 'chain'], lorry: ['flat'], load: [1, 1, 2] },
   car: { wall: ['boxes', 'goods:empty', 'goods:film', 'forklift'], yard: ['cars', 'cars', 'cars', 'boxes'], serve: ['filter', 'cooler', 'cooler'], dock: .8, shift: .8, fence: ['mesh', 'block'], lorry: ['van', 'rigid', 'box'] },
   chemical: { wall: ['goods:drums', 'goods:bags', 'boxes', 'rack', 'forklift'], yard: ['columns', 'rack', 'columns', 'goods:drums'], serve: ['columns', 'cooler', 'silos'], dock: .3, shift: .95, fence: ['chain', 'mesh'], lorry: ['tank', 'tank', 'box'] },
   timber: { wall: ['goods:boards', 'goods:boards', 'logs', 'forklift', 'goods:empty'], yard: ['logs', 'logs', 'goods:boards', 'grab'], serve: ['filter', 'silos'], small: 'cyclone', dock: .15, shift: .1, fence: ['sheets', 'chain'], lorry: ['flat', 'rigid'], load: [3] },

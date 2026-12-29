@@ -11,7 +11,7 @@ import { BUILT, FREE, ROAD } from './yard.mjs';
 const DRIVE = 8;    // metres of a drive
 const OUT = 9;      // metres from the outline to the road at most
 const DEEP = 16;    // metres of the drive that stay open
-const PIECE = 38;   // metres of one piece of fence at most
+const PIECE = [38, 38, 24, 19]; // metres of one piece at most, by its form: walls and sheets take more triangles
 const LEAST = 3.5;  // and at least
 const INSET = .5;   // metres from the outline to the fence
 const MAPPED = 3;   // metres round a wall or fence of the map within which none is added
@@ -101,7 +101,7 @@ export function* fences(yard, ring, { seed, forms, others }) {
     for (let t = -half; t <= half + .5; t += .5) {
       const good = t <= half && free(t);
       if (good && from === null) from = t;
-      if (from === null || (good && t - from < PIECE)) continue;
+      if (from === null || (good && t - from < PIECE[form])) continue;
       const to = good ? t : t - .5;
       if (to - from >= LEAST) {
         const [x, z] = at((from + to) / 2);

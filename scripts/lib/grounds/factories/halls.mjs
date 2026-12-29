@@ -1,5 +1,5 @@
 // The buildings of the game on an industrial site, with their walls as places to put things along
-import { cellOf } from '../../korea-cells.mjs';
+import { cellOf, railOf } from '../../korea-cells.mjs';
 import { area, centroid } from '../shapes.mjs';
 
 const CELL = 500;
@@ -24,12 +24,13 @@ export function sidesOf(P, out = 1, short = SHORT) {
 /** A box w by d with its back `gap` metres before a side, t metres from the middle of it */
 export const before = (side, t, gap, { w, d }) => ({ x: side.x + side.ux * t + side.nx * (gap + d / 2), z: side.z + side.uz * t + side.nz * (gap + d / 2), yaw: side.yaw, w, d });
 
-/** Everything of the national tiles in a box: { buildings: [{ P, high, size, x, z }], roads: [{ half, P, kind }] } */
+/** Everything of the national tiles in a box: { buildings: [{ P, high, size, x, z }], roads: [{ half, P, kind }], rails: [[[x, z], [x, z]]] } */
 export function groundIn([x0, z0, x1, z1]) {
-  const [buildings, roads] = [[], []];
+  const [buildings, roads, rails] = [[], [], []];
   for (let i = Math.floor((x0 - LONGEST / 2) / CELL); i <= Math.floor((x1 + LONGEST / 2) / CELL); i++) {
     for (let j = Math.floor((z0 - LONGEST / 2) / CELL); j <= Math.floor((z1 + LONGEST / 2) / CELL); j++) {
       const c = cellOf(i, j);
+      for (const [ax, az, bx, bz] of railOf(i, j)) rails.push([[ax, az], [bx, bz]]);
       c.b.forEach((B, k) => {
         const P = pairs(B);
         if (P.every(p => p[0] < x0) || P.every(p => p[0] > x1) || P.every(p => p[1] < z0) || P.every(p => p[1] > z1)) return;
@@ -39,5 +40,5 @@ export function groundIn([x0, z0, x1, z1]) {
       for (const [half, flat, kind, bridge] of c.r) if (!bridge) roads.push({ half, P: pairs(flat), kind });
     }
   }
-  return { buildings: buildings.sort((a, b) => b.size - a.size || a.x - b.x || a.z - b.z), roads };
+  return { buildings: buildings.sort((a, b) => b.size - a.size || a.x - b.x || a.z - b.z), roads, rails };
 }

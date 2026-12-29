@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The yards of factories outside Seoul: data/grounds/factories.json.gz -> public/data/grounds/factories_*.bin, one row for each thing that stands there (format in
 // public/grounds/factories/format.js).
-// MEASURED (OpenStreetMap landuse=industrial, landuse=garages, man_made=works through Overture, ODbL): the outlines, and for some 700 what is made there. Halls, roads and
+// MEASURED (OpenStreetMap landuse=industrial, landuse=garages, man_made=works through Overture, ODbL): the outlines, and for some 630 what is made there. Halls, roads and
 //   rails are those of the game. ESTIMATED: everything that stands in the yards. scripts/lib/grounds/factories:
 //   uses.mjs what is made and what that yard holds    yard.mjs free ground and lanes    others.mjs what the game has there already    halls.mjs buildings and their walls
 //   entrance.mjs gate and fence    things.mjs sizes    fill.mjs what goes where
