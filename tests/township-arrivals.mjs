@@ -50,6 +50,24 @@ test('search by initials, literal name and English from the destination district
   assert.throws(()=>detail(source,hub,moved,filters,pos,display));
 });
 
+test('older WebViews can find a destination without accepting inherited kinds', async () => {
+  const [name,id,url] = districts.find(([n])=>n.endsWith('함평군'));
+  const data = read(url);
+  const own = Object.hasOwn, at = Array.prototype.at;
+  let source;
+  try {
+    Object.hasOwn = Array.prototype.at = undefined;
+    const [hit] = search(checkDistrict(data,name,id),{...filters,query:'호암떡방앗간'},display);
+    source = await reference(hit.site,data.hubs[hit.hubs[0]]);
+  } finally {
+    Object.hasOwn = own;
+    Array.prototype.at = at;
+  }
+  assert(source instanceof URL);
+  data.sites[0][3] = 'constructor';
+  assert.throws(()=>checkDistrict(data,name,id),/Invalid arrival/);
+});
+
 test('every indexed connection exactly matches the original pack and direction',async()=>{
   const cache = new Map();
   let count=0, links=0, multi=0, rural=0;

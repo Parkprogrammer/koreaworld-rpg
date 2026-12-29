@@ -19,7 +19,7 @@ export function checkDistrict(data, name, id) {
         typeof hub[3]!=='string' || ![0,1].includes(hub[4])) throw Error('Invalid departure point');
   }
   for (const site of data.sites) {
-    if (!validPoint(site) || !Object.hasOwn(labels,site[3]) ||
+    if (!validPoint(site) || !Object.prototype.hasOwnProperty.call(labels,site[3]) ||
         !Array.isArray(site[4]) || !site[4].length || site[4].length%2 ||
         site[4].length>2*data.hubs.length) throw Error('Invalid arrival');
     const links = site[4];
@@ -48,7 +48,7 @@ export function choices(site, {day, back, both}) {
 export function search(data, filters, display) {
   const terms = directoryTerms(filters.query,true);
   const result = [];
-  const district = fold(data.name.split(' ').at(-1));
+  const district = fold(data.name.split(' ').pop());
   for (const site of data.sites) {
     if (filters.kind && filters.kind!==site[3]) continue;
     if (terms.length) {
@@ -63,7 +63,7 @@ export function search(data, filters, display) {
 }
 
 export async function reference(site,[area,hub]) {
-  const list = Object.hasOwn(signKinds,site[3]) ? townshipHubs : villageHubs;
+  const list = Object.prototype.hasOwnProperty.call(signKinds,site[3]) ? townshipHubs : villageHubs;
   const entry = list(area).find(([p])=>hub.every((value,i)=>p[i]===value));
   if (!entry) throw Error('Unknown township departure');
   return entry[1];
