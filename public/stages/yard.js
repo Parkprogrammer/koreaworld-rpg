@@ -23,7 +23,7 @@ export function yardParts(THREE, ground, rope) {
     T.raw(STILL, pos, nor, rgb);
   };
   // a rim of straw rope on the ground
-  const rim = T => T.skin(STILL, Array.from({ length: N + 1 }, (_, i) => { const [x, y, z] = p(RADIUS, i); return [x, y + .02, z, .05, .05, 0xb99c5e]; }), 5, false);
+  const rim = half => T => T.skin(STILL, Array.from({ length: N / 2 + 1 }, (_, j) => { const i = j + half * N / 2, [x, y, z] = p(RADIUS, i); return [x, y + .02, z, .05, .05, 0xb99c5e]; }), 3, false);
   const seats = T => {
     for (const a of benches) {
       const x = Math.sin(a) * BENCH.r, z = Math.cos(a) * BENCH.r, y = ground(x, z);
@@ -54,5 +54,17 @@ export function yardParts(THREE, ground, rope) {
       T.box(STILL, DARK, f, ground(f, ROPE.z) + .12, ROPE.z, .1, .4, .1, { rz: s * .4 });
     }
   };
-  return [floor, rim, seats, board, lamps, ...rope ? [trestles] : []];
+  return [floor, rim(0), rim(1), seats, board, lamps, ...rope ? [trestles] : []];
+}
+/** plain forms of the same things for the shadow */
+export function yardShade(T, ground, rope) {
+  for (const a of benches) { const x = Math.sin(a) * BENCH.r, z = Math.cos(a) * BENCH.r; T.box(STILL, 0, x, ground(x, z) + .3, z, 1.55, .3, .34, { ry: a }); }
+  const [bx, bz] = BOARD, by = ground(bx, bz), turn = Math.atan2(bx, bz);
+  T.box(STILL, 0, bx, by + 1.45, bz, 1.7, 1.4, .1, { ry: turn });
+  for (const s of [-1, 1]) {
+    T.skin(STILL, [[bx + Math.cos(turn) * s * .86, by, bz - Math.sin(turn) * s * .86, .05, .05, 0], [bx + Math.cos(turn) * s * .86, by + 2.1, bz - Math.sin(turn) * s * .86, .05]], 3);
+    const x = s * 7.3, z = -4.2, y = ground(x, z);
+    T.skin(STILL, [[x, y, z, .06, .06, 0], [x, y + 3.7, z, .05]], 3);
+    if (rope) for (const q of [-1, 1]) T.skin(STILL, [[s * ROPE.half, ground(s * ROPE.half, ROPE.z), ROPE.z + q * .75, .06, .06, 0], [s * ROPE.half, ROPE.high + .3, ROPE.z - q * .16, .04]], 3, false);
+  }
 }

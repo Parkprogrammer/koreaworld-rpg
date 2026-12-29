@@ -25,7 +25,7 @@ export function boardPicture(THREE, stage, carried, cold) {
   text(place, 116, 25, '#5a4632');
   const lines = when.split('\n'), size = lines.length > 2 ? 29 : 33;
   lines.forEach((l, i) => text(l, 172 + i * (size + 15), size, '#241a12', 'bold'));
-  text(stage.fee ? `관람료 ${stage.fee.toLocaleString('ko-KR')}원 (성인)` : stage.id === 'yongin' ? '민속촌 입장객 무료' : '무료 관람', 314, 25, '#7c2f26');
+  text(stage.fee ? `관람료 ${String(stage.fee).replace(/\B(?=(\d{3})+$)/g, ',')}원 (성인)` : stage.id === 'yongin' ? '민속촌 입장객 무료' : '무료 관람', 314, 25, '#7c2f26');
   text(carried ? `${stage.year}년 일정 기준, 올해 날짜는 추정` : stage.rain === 'hall' ? '비가 와도 공연장 안에서 공연' : '날씨에 따라 바뀔 수 있음', 353, 21, '#6a5a48');
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;

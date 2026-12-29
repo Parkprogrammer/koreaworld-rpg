@@ -32,57 +32,65 @@ export const LOOKS = {
 };
 const FACE = { sangjwa: 'white', mokjung: 'red', nojang: 'black', somu: 'lady', malttugi: 'servant', yangban: 'noble', halmi: 'crone', yeonggam: 'old' };
 
-/** All shapes of one performer. role: key of LOOKS */
-export function dress(T, b, role) {
-  const k = LOOKS[role];
-  if (k.mane) return lion(T, b, role);
-  torso(T, b, k);
-  limbs(T, b, k);
-  if (FACE[role]) mask(T, b + HEAD, MASKS[FACE[role]]);
-  else face(T, b + HEAD);
-  HATS[k.hat]?.(T, b + HEAD);
-  HOLD[k.hold]?.(T, b);
+/** What draws one performer, in small parts: (T) => shapes. role: key of LOOKS */
+export function dress(b, role) {
+  const k = LOOKS[role], h = b + HEAD;
+  if (k.mane) return [T => hide(T, b, role), ...[0, 1, 2].map(i => T => hair(T, b, role, i)), ...role === 'lionhead' ? [T => lionFace(T, h), T => mane(T, h, 0), T => mane(T, h, 1)] : []];
+  return [T => torso(T, b, k), T => limbs(T, b, k, 0), T => limbs(T, b, k, 1), FACE[role] ? T => mask(T, h, MASKS[FACE[role]]) : T => face(T, h), ...k.hat ? [T => HATS[k.hat](T, h)] : [], ...k.hold ? [T => HOLD[k.hold](T, b)] : []];
 }
+/** The same person as a few plain forms: nobody sees them, they throw the shadow */
+export function shade(T, b, role) {
+  const k = LOOKS[role], w = k.mane ? .33 : .18, low = k.skirt ? -.78 : -(k.hem ?? .06) - .04;
+  T.skin(b, [at(low, 0, 0, k.skirt ? .36 : w + (k.hem > .2 ? .06 : 0), k.skirt ? .34 : w, 0), at(.12, 0, 0, w, w * .8), at(.55, 0, 0, w * .8, w * .55)], 5);
+  T.skin(b + HEAD, [at(-.04, 0, 0, .06, .06, 0), at(.17, 0, 0, k.mane ? .28 : .09, k.mane ? .28 : .1), at(k.mane ? .4 : .33, 0, 0, .04, .05)], 5);
+  if (WIDE[k.hat]) T.skin(b + HEAD, [at(.2, 0, 0, WIDE[k.hat], WIDE[k.hat], 0), at(.22, 0, 0, .09, .09)], 6);
+  for (let i = 0; i < 2; i++) {
+    if (!k.mane) T.skin(b + ARM[i], [at(.02, 0, 0, .058, .058, 0), at(-UPPER, 0, 0, .055, .055)], 3).skin(b + FOREARM[i], [at(0, 0, 0, .055, .055, 0), at(k.cuffs ? -.7 : -.3, 0, 0, .05, .035)], 3);
+    T.skin(b + THIGH[i], [at(.02, 0, 0, .09, .1, 0), at(-THIGH_LONG, 0, 0, .075, .078)], 3).skin(b + SHIN[i], [at(0, 0, 0, .074, .077, 0), at(-SHIN_LONG - .04, 0, .03, .05, .09)], 3);
+  }
+  if (k.hold === 'janggu' || k.hold === 'buk') T.skin(b, [[-.25, .03, .28, .15, .15, 0], [.25, .03, .28, .15, .15]], 5, false);
+}
+const WIDE = { felt: .17, plume: .17, gat: .23, paeraengi: .18 };
+/** a strip of cloth that is only seen from outside */
+const cloth = (T, b, c, x, y, z, w, h, o = {}) => T.geo(b, new T.THREE.PlaneGeometry(w, h), c, x, y, z, { ...o, ry: z < 0 ? Math.PI : 0 });
 
 function torso(T, b, { robe, vest = robe, hem = .06, skirt, sash, bands }) {
   if (skirt) T.skin(b, [at(-.78, 0, 0, .36, .34, skirt), at(-.3, 0, 0, .29, .26), at(.12, 0, 0, .18, .14), at(.27, 0, 0, .17, .125, robe), at(.48, 0, -.01, .175, .105), at(.555, 0, -.01, .07, .065)], 9);
   else T.skin(b, [at(-hem - .04, 0, 0, hem > .2 ? .25 : .19, hem > .2 ? .21 : .15, robe), at(.02, 0, .01, .18, .145), at(.12, 0, .01, .168, .13), at(.32, 0, 0, .185, .125, vest), at(.48, 0, -.01, .178, .105), at(.555, 0, -.01, .068, .065, robe)], 9);
-  T.box(b, WHITE, 0, .5, .092, .05, .1, .012, { rx: -.2 });
-  if (sash) T.skin(b, [at(.1, 0, .01, .182, .143, sash), at(.155, 0, .01, .18, .141)], 9).box(b, sash, .07, -.1, .16, .045, .42, .012, { rx: -.06 });
+  cloth(T, b, WHITE, 0, .5, .1, .05, .1, { rx: -.2 });
+  if (sash) T.skin(b, [at(.1, 0, .01, .182, .143, sash), at(.155, 0, .01, .18, .141)], 9); if (sash) cloth(T, b, sash, .07, -.1, .167, .045, .42, { rx: -.06 });
   if (!bands) return;
   // two sashes over the shoulders cross on chest and back, the third goes round the waist
   T.skin(b, [at(.07, 0, .01, .183, .144, YELLOW), at(.13, 0, .01, .18, .141)], 9);
-  for (const [c, s] of [[RED, 1], [BLUE, -1]]) for (const z of [.132, -.13]) T.box(b, c, 0, .31, z, .055, .44, .012, { rz: s * .62 });
-  for (const [c, x] of [[RED, -.09], [BLUE, 0], [YELLOW, .09]]) T.box(b, c, x, -.14, -.17, .05, .4, .012, { rx: .08 });
+  for (const [c, s] of [[RED, 1], [BLUE, -1]]) for (const z of [.132, -.13]) cloth(T, b, c, 0, .31, z * 1.05, .055, .44, { rz: z < 0 ? -s * .62 : s * .62 });
+  for (const [c, x] of [[RED, -.09], [BLUE, 0], [YELLOW, .09]]) cloth(T, b, c, x, -.14, -.177, .05, .4, { rx: -.08 });
 }
-function limbs(T, b, { robe, legs = 0xe9e4d8, cuffs, vest }) {
-  for (let i = 0; i < 2; i++) {
+function limbs(T, b, { robe, legs = 0xe9e4d8, cuffs, vest }, i) {
     const arm = vest ? WHITE : robe;
-    T.skin(b + ARM[i], [at(.02, 0, 0, .058, .06, arm), at(-UPPER / 2, 0, 0, .062, .06), at(-UPPER - .02, 0, 0, .055, .055)], 5);
-    T.skin(b + FOREARM[i], [at(.03, 0, 0, .055, .055, arm), at(-.19, 0, 0, .058, .056), at(-.2, 0, 0, .03, .03, SKIN), at(-.25, 0, 0, .036, .03), at(-.31, 0, .006, .03, .022)], 5);
+    T.skin(b + ARM[i], [at(.02, 0, 0, .058, .06, arm), at(-UPPER - .02, 0, 0, .055, .055)], 5);
+    T.skin(b + FOREARM[i], [at(.03, 0, 0, .055, .055, arm), at(-.19, 0, 0, .058, .056), at(-.2, 0, 0, .034, .03, SKIN), at(-.31, 0, .006, .03, .022)], 5);
     if (cuffs) T.skin(b + FOREARM[i], [at(-.17, 0, 0, .06, .05, cuffs), at(-.4, 0, .02, .085, .03), at(-.72, 0, .05, .1, .014)], 5);
-    T.skin(b + THIGH[i], [at(.06, 0, 0, .09, .1, legs), at(-.2, 0, 0, .092, .097), at(-THIGH_LONG - .02, 0, 0, .072, .075)], 6);
-    T.skin(b + SHIN[i], [at(.03, 0, 0, .074, .077, legs), at(-.18, 0, -.005, .07, .073), at(-.3, 0, 0, .045, .05), at(-.38, 0, 0, .042, .046, WHITE)], 6);
+    T.skin(b + THIGH[i], [at(.06, 0, 0, .09, .1, legs), at(-THIGH_LONG - .02, 0, 0, .072, .075)], 6);
+    T.skin(b + SHIN[i], [at(.03, 0, 0, .074, .077, legs), at(-.27, 0, -.003, .055, .06), at(-.38, 0, 0, .042, .046, WHITE)], 6);
     T.skin(b + SHIN[i], [at(-SHIN_LONG - .045, 0, .045, .042, .125, 0xe8e2d2), at(-SHIN_LONG + .015, 0, .015, .035, .07)], 6);
-  }
 }
 function face(T, h) {
-  T.skin(h, [at(-.04, 0, 0, .05, .052, SKIN), at(.045, 0, .012, .058, .066), at(.13, 0, .014, .074, .086), at(.2, 0, .006, .072, .084), at(.265, 0, 0, .03, .035, HAIR)], 8);
-  T.skin(h, [at(.06, 0, -.035, .068, .062, HAIR), at(.16, 0, -.026, .081, .084), at(.25, 0, -.015, .066, .073), at(.285, 0, -.01, .012, .012)], 7);
+  T.skin(h, [at(-.04, 0, 0, .05, .052, SKIN), at(.045, 0, .012, .058, .066), at(.13, 0, .014, .074, .086), at(.2, 0, .006, .072, .084), at(.265, 0, 0, .03, .035, HAIR)], 7);
+  T.skin(h, [at(.06, 0, -.035, .068, .062, HAIR), at(.16, 0, -.026, .081, .084), at(.25, 0, -.015, .066, .073), at(.285, 0, -.01, .012, .012)], 6);
   T.box(h, SKIN, 0, .105, .1, .024, .045, .026, { rx: -.2 });
-  for (const s of [-1, 1]) T.box(h, HAIR, s * .031, .135, .092, .026, .008, .01).box(h, HAIR, s * .032, .158, .091, .032, .007, .01);
-  T.box(h, 0x9c5a4a, 0, .066, .08, .036, .008, .012);
+  for (const s of [-1, 1]) { cloth(T, h, HAIR, s * .031, .135, .1, .026, .009, { rx: -.1 }); cloth(T, h, HAIR, s * .032, .158, .099, .032, .008); }
+  cloth(T, h, 0x9c5a4a, 0, .066, .088, .036, .009);
 }
 
 const HATS = {
   /** felt hat; the streamer of ribbon.js starts at the bead on top */
-  felt(T, h) { T.skin(h, [at(.19, 0, 0, .165, .175, FELT), at(.2, 0, 0, .095, .105), at(.29, 0, 0, .085, .092), at(.325, 0, 0, .02, .02)], 11).box(h, RED, 0, .212, 0, .2, .02, .215).box(h, BRASS, 0, .35, 0, .022, .05, .022); for (const s of [-1, 1]) T.box(h, RED, s * .085, .07, .02, .012, .2, .012); },
+  felt(T, h) { T.skin(h, [at(.19, 0, 0, .165, .175, FELT), at(.2, 0, 0, .095, .105), at(.29, 0, 0, .085, .092), at(.325, 0, 0, .02, .02)], 9).box(h, RED, 0, .212, 0, .2, .02, .215).box(h, BRASS, 0, .35, 0, .022, .05, .022); for (const s of [-1, 1]) T.box(h, RED, s * .085, .07, .02, .012, .2, .012); },
   plume(T, h) { HATS.felt(T, h); T.skin(h, [at(.36, 0, 0, .012, .012, WHITE), at(.43, 0, .02, .085, .085), at(.5, 0, .03, .07, .07), at(.54, 0, .03, .01, .01)], 8); },
   /** peak of folded paper with paper flowers */
   peak(T, h) {
     T.skin(h, [at(.165, 0, 0, .1, .12, WHITE), at(.29, 0, 0, .05, .1), at(.38, 0, 0, .012, .03)], 7);
     // five heads of ruffled paper, a wide lighter one round a small dark one
-    [[0, .41, -.01, RED], [.085, .3, .055, YELLOW], [-.085, .3, .055, 0xe58aa8], [.085, .3, -.075, 0xe58aa8], [-.085, .3, -.075, YELLOW], [0, .3, .12, WHITE]].forEach(([x, y, z, c]) => T.skin(h, [at(y - .05, x, z, .035, .035, c), at(y, x, z, .08, .08), at(y + .045, x, z, .02, .02)], 6));
+    [[0, .41, -.01, RED], [.085, .3, .055, YELLOW], [-.085, .3, .055, 0xe58aa8], [.085, .3, -.075, 0xe58aa8], [-.085, .3, -.075, YELLOW], [0, .3, .12, WHITE]].forEach(([x, y, z, c]) => T.skin(h, [at(y - .05, x, z, .035, .035, c), at(y, x, z, .08, .08), at(y + .045, x, z, .02, .02)], 5));
   },
   gat(T, h) { T.skin(h, [at(.215, 0, 0, .23, .23, FELT), at(.228, 0, 0, .085, .09), at(.36, 0, 0, .072, .075), at(.365, 0, 0, .01, .01)], 12); },
   paeraengi(T, h) { T.skin(h, [at(.2, 0, 0, .18, .18, 0xb99a5c), at(.215, 0, 0, .09, .095), at(.3, 0, 0, .07, .075), at(.32, 0, 0, .01, .01)], 10); for (const s of [-1, 1]) T.skin(h, [at(.25, s * .08, .02, .01, .01, WHITE), at(.29, s * .1, .02, .045, .045), at(.33, s * .1, .02, .01, .01)], 6); },
@@ -110,16 +118,22 @@ const HOLD = {
   whip(T, b) { T.skin(b + FOREARM[1], [[0, -.27, -.05, .012, .012, WOOD], [0, -.27, .5, .008, .008, WOOD], [0, -.4, .8, .005, .005, RED]], 5, false); },
 };
 /** Two people under one hide of white hair: the first carries the head, the second is the back (E0042860, scene 1) */
-function lion(T, b, role) {
+function hide(T, b, role) {
   const HIDE = 0xece6d8, head = role === 'lionhead';
   T.skin(b, [at(-.26, 0, -.02, .33, .3, HIDE), at(.05, 0, -.04, .36, .33), at(.4, 0, -.02, .35, .31), ...(head ? [at(.62, 0, .02, .2, .2)] : [at(.75, 0, 0, .34, .3), at(1.02, 0, .02, .28, .25), at(1.1, 0, .02, .1, .1)])], 9);
-  for (let i = 0; i < (head ? 22 : 34); i++) { const a = i * 2.4, y = -.2 + (i % 9) * (head ? .09 : .13); T.box(b, i % 3 ? 0xf6f2e8 : 0xd9cfba, Math.sin(a) * .35, y, Math.cos(a) * .32, .05, .3, .03, { ry: a, rx: -.18 }); }
   for (let i = 0; i < 2; i++) { T.skin(b + THIGH[i], [at(.06, 0, 0, .12, .13, HIDE), at(-THIGH_LONG, 0, 0, .1, .1)], 7); T.skin(b + SHIN[i], [at(.03, 0, 0, .1, .1, HIDE), at(-.32, 0, 0, .09, .1), at(-.44, 0, .05, .07, .15, 0xcbbf9f)], 7); }
   if (!head) { T.skin(b, [at(-.2, 0, -.34, .05, .05, HIDE), at(-.05, 0, -.55, .04, .04), at(.2, 0, -.6, .09, .09), at(.3, 0, -.6, .01, .01)], 6); return; }
-  const h = b + HEAD;
+}
+function hair(T, b, role, part) {
+  const head = role === 'lionhead';
+  for (let i = part; i < (head ? 22 : 34); i += 3) { const a = i * 2.4, y = -.2 + (i % 9) * (head ? .09 : .13); T.box(b, i % 3 ? 0xf6f2e8 : 0xd9cfba, Math.sin(a) * .35, y, Math.cos(a) * .32, .05, .3, .03, { ry: a, rx: -.18 }); }
+}
+function lionFace(T, h) {
   T.skin(h, [at(-.12, 0, .12, .24, .22, RED), at(.06, 0, .14, .3, .27), at(.26, 0, .1, .28, .25), at(.4, 0, .04, .12, .12)], 11);
   T.box(h, 0x7a1f1c, 0, -.05, .36, .3, .06, .16).box(h, 0x7a1f1c, 0, -.17, .32, .26, .05, .16, { rx: .2 }); for (let i = 0; i < 6; i++) T.box(h, WHITE, (i - 2.5) * .045, -.1, .42, .03, .04, .02);
   T.box(h, YELLOW, 0, .07, .42, .1, .08, .08);
   for (const s of [-1, 1]) { T.skin(h, [[s * .12, .17, .33, .065, .065, WHITE], [s * .12, .17, .39, .055, .055], [s * .12, .17, .4, .025, .025, FELT], [s * .12, .17, .405, .005, .005]], 8, false); T.box(h, FELT, s * .12, .26, .35, .13, .03, .04, { rz: s * .25 }).box(h, RED, s * .29, .3, .05, .05, .14, .1, { rz: -s * .5 }); }
-  for (let i = 0; i < 22; i++) { const a = i / 22 * 2 * Math.PI; T.box(h, i % 2 ? 0xf6f2e8 : 0xd9cfba, Math.sin(a) * .3, .13 + Math.cos(a) * .3, .02, .07, .22, .05, { rz: -a }); }
+}
+function mane(T, h, part) {
+  for (let i = part; i < 22; i += 2) { const a = i / 22 * 2 * Math.PI; T.box(h, i % 2 ? 0xf6f2e8 : 0xd9cfba, Math.sin(a) * .3, .13 + Math.cos(a) * .3, .02, .07, .22, .05, { rz: -a }); }
 }

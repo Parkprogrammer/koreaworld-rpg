@@ -31,6 +31,18 @@ export function visitor(T, b, i, { winter = true, sit = false, bench = 0 } = {})
   return { child, shoulder: y(SHOULDER) };
 }
 
+/** The same visitor as a few plain forms that only throw the shadow. shoulder: as visitor() returned it */
+export function shadeVisitor(T, b, { sit, shoulder }) {
+  const drop = sit ? .74 : 0, child = shoulder / (SHOULDER - drop), ring = (h, rx, rz) => [0, (h - drop) * child, -.01, rx * child, rz * child, 0];
+  T.skin(b, [ring(.8, .2, .14), ring(1.36, .21, .13), ring(1.46, .07, .07)], 4).skin(b, [ring(1.5, .08, .09), ring(1.76, .07, .08)], 4);
+  for (const s of [-1, 1]) {
+    const x = s * .085 * child;
+    if (sit) T.skin(b, [[x, .1 * child, .02, .075, .075, 0], [x * 1.5, .1 * child, .36 * child, .065]], 3, false);
+    else T.skin(b, [[x, .86 * child, 0, .08, .085, 0], [x, .02, .02, .055, .08]], 3);
+    T.skin(b + 1, [[s * .215 * child, .02, 0, .055, .055, 0], [s * .22 * child, -.55 * child, .06, .045]], 3, false);
+  }
+}
+
 export const PLAYER = 6, HEAD = 1, ARM_L = 2, ARM_R = 3, LEG_L = 4, LEG_R = 5;          // bones after the body
 export const HIP = .84, NECK = 1.47, REACH = .2;
 /** Somebody on a stage in hanbok: robe (its length above the ground), trousers, long white sleeves over the hands if `sleeves` */

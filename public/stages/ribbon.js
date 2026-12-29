@@ -1,4 +1,4 @@
-// Streamers of the whirling hats and the ropes of the tightrope: narrow bands whose points are worked out anew in each frame. The second draw call of a yard.
+// Streamers of the whirling hats and the ropes of the tightrope: narrow bands whose cross lines are bones of the mesh of the yard.
 //   A streamer trails behind the bead on the hat: a point s metres along it is where the bead pointed s / SPEED seconds ago.
 //   ESTIMATED: lengths (1.6 m on a common hat, 9 m for the "twelve spans"), widths, SPEED and how the band waves.
 const { PI, sin, cos, max, min, hypot } = Math, TAU = 2 * PI;
@@ -22,61 +22,41 @@ export function trail(kind, k, s, length, b, out) {
   return out;
 }
 
-/** bands: how many streamers there may be; rope: also two spans and two stays of the tightrope */
-export function createRibbons(THREE, bands, long, rope) {
-  const parts = [];
-  let n = 0;
-  const part = (segments, colour, width) => { parts.push({ first: n, segments, width }); const p = parts.at(-1); p.colour = colour; n += (segments + 1) * 2; return p; };
-  const streamers = Array.from({ length: bands }, (_, i) => part(long && !i ? LONG_SEGMENTS : SEGMENTS, 0xf6f3ea, long && !i ? .05 : .035));
-  // a rope is two bands that cross
-  const spans = rope ? [0, 1, 2, 3].map(i => part(1, i < 2 ? 0xcdb27a : 0xbfa56e, .034)).concat([0, 1, 2, 3].map(i => part(1, i < 2 ? 0xcdb27a : 0xbfa56e, .034))) : [];
-  const P = new Float32Array(n * 3), N = new Int8Array(n * 3), C = new Uint8Array(n * 3), I = [], c = new THREE.Color();
-  for (const p of parts) {
-    c.setHex(p.colour);
-    for (let i = 0; i <= p.segments; i++) for (let j = 0; j < 2; j++) { const v = (p.first + i * 2 + j) * 3; C[v] = c.r * 255; C[v + 1] = c.g * 255; C[v + 2] = c.b * 255; N[v + 1] = 127; }
-    for (let i = 0; i < p.segments; i++) { const a = p.first + i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  }
-  const geo = new THREE.BufferGeometry(), place = new THREE.BufferAttribute(P, 3);
-  place.setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('position', place);
-  geo.setAttribute('normal', new THREE.BufferAttribute(N, 3, true));
-  geo.setAttribute('color', new THREE.BufferAttribute(C, 3, true));
-  geo.setIndex(I);
-  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 0), 16);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .8, emissive: 0x7d786c }));
-  // thin paper lets the light through: the side away from the sun is not dark
-  mesh.name = 'stage-ribbons';
-  mesh.raycast = () => {};
-  const at = [0, 0, 0], next = [0, 0, 0];
-  const put = (v, x, y, z) => { P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; };
-  const fold = (p, x, y, z) => { for (let i = 0; i < (p.segments + 1) * 2; i++) put(p.first + i, x, y, z); };
-  function straight(i, ax, ay, az, bx, by, bz) {
-    const w = spans[i].width / 2, dx = bx - ax, dz = bz - az, l = max(.001, hypot(dx, dz));
-    let v = spans[i].first;
-    put(v, ax, ay + w, az); put(v + 1, ax, ay - w, az); put(v + 2, bx, by + w, bz); put(v + 3, bx, by - w, bz);
-    v = spans[i + 4].first;
-    const sx = -dz / l * w, sz = dx / l * w;
-    put(v, ax + sx, ay, az + sz); put(v + 1, ax - sx, ay, az - sz); put(v + 2, bx + sx, by, bz + sz); put(v + 3, bx - sx, by, bz - sz);
-  }
+/** Streamers and ropes as bones of the mesh of the yard, from bone `first` on. A streamer has a bone for each of its cross lines, a rope span one that is as long as the span */
+export function createBands(first, bands, long, rope) {
+  const at = [0, 0, 0], next = [0, 0, 0], lines = [];
+  let n = first;
+  for (let i = 0; i < bands; i++) { const segments = long && !i ? LONG_SEGMENTS : SEGMENTS; lines.push({ first: n, segments, width: long && !i ? .05 : .035 }); n += segments + 1; }
+  const spans = n;
+  if (rope) n += 4;
   return {
-    mesh, streamers: streamers.length, straight,
-    /** streamer i from the bead at (x, y, z), seconds a main beat takes: 1 / b. floor: height of the ground */
-    streamer(i, x, y, z, kind, k, b, floor) {
-      const p = streamers[i], length = kind === 'long' ? LONG : SHORT;
+    bones: n - first, streamers: lines.length, spans,
+    shapes(W) { for (const l of lines) W.band(l.first, l.segments, 0xf6f3ea); if (rope) for (let i = 0; i < 4; i++) W.span(spans + i, i < 2 ? 0xcdb27a : 0xbfa56e, .017); },
+    /** span i of the rope from a to b */
+    straight(R, i, ax, ay, az, bx, by, bz) {
+      const B = R.bones, o = (spans + i) * 16, dx = bx - ax, dz = bz - az, l = max(.001, hypot(dx, dz));
+      B[o] = -dz / l; B[o + 1] = 0; B[o + 2] = dx / l; B[o + 3] = 0;
+      B[o + 4] = 0; B[o + 5] = 1; B[o + 6] = 0; B[o + 7] = 0;
+      B[o + 8] = dx; B[o + 9] = by - ay; B[o + 10] = dz; B[o + 11] = 0;
+      B[o + 12] = ax; B[o + 13] = ay; B[o + 14] = az; B[o + 15] = 1;
+      R.touch(spans + i);
+    },
+    /** streamer i from the bead at (x, y, z), b: main beats in a second. floor: height of the ground */
+    streamer(R, i, x, y, z, kind, k, b, floor) {
+      const p = lines[i], B = R.bones, length = kind === 'long' ? LONG : SHORT, w = p.width / 2;
       trail(kind, k, 0, length, b, at);
       for (let q = 0; q <= p.segments; q++) {
-        const s = q / p.segments * length;
-        trail(kind, k, s + length / p.segments, length, b, next);
+        const o = (p.first + q) * 16;
+        trail(kind, k, (q + 1) / p.segments * length, length, b, next);
         // the band lies across the way it runs, half upright
-        const dx = next[0] - at[0], dz = next[2] - at[2], l = max(.001, hypot(dx, dz)), w = p.width / 2, v = p.first + q * 2, h = max(floor + .03, y + at[1]);
-        put(v, x + at[0] - dz / l * w * .6, h + w * .8, z + at[2] + dx / l * w * .6);
-        put(v + 1, x + at[0] + dz / l * w * .6, h - w * .8, z + at[2] - dx / l * w * .6);
+        const dx = next[0] - at[0], dz = next[2] - at[2], l = max(.001, hypot(dx, dz));
+        B[o] = -dz / l * w * .6; B[o + 1] = w * .8; B[o + 2] = dx / l * w * .6;
+        B[o + 5] = 1;
+        B[o + 12] = x + at[0]; B[o + 13] = max(floor + .03, y + at[1]); B[o + 14] = z + at[2]; B[o + 15] = 1;
         at[0] = next[0]; at[1] = next[1]; at[2] = next[2];
       }
+      R.touch(p.first, p.segments + 1);
     },
-    hide(i) { fold(streamers[i], 0, -5, 0); },
-    /** night: 0 to 1 */
-    dim(night) { mesh.material.emissiveIntensity = 1 - .85 * night; },
-    flush() { place.needsUpdate = true; },
+    hide(R, i) { const p = lines[i]; if (R.bones[p.first * 16 + 15]) { R.hide(p.first, p.segments + 1); R.touch(p.first, p.segments + 1); } },
   };
 }

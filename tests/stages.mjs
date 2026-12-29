@@ -133,4 +133,44 @@ for (const kind of ['round', 'both', 'long']) {
 // ---- words: Korean for the signs, English for the rest
 const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url)));
 for (const w of [...STAGES.map(s => s.name), ...Object.values(ACTS).map(a => a.text)]) assert(en[w], `${w}: no English`);
+// ---- the finished yards: what they cost, and that nothing is written that does not move
+{
+  const THREE = await import('three'), { createStage } = await import('../public/stages/site.js'), pen = new Proxy({}, { get: () => () => {}, set: () => true }), now = Date.now;
+  globalThis.document = { createElement: () => ({ getContext: () => pen }), body: { classList: { contains: () => false } } };
+  const dates = { anseong: '2026-04-04', yongin: '2026-12-29', pyeongtaek: '2026-04-18', yangju: '2026-05-09', incheon: '2026-10-10', miryang: '2026-06-27', gangneung: '2026-07-18', imsil: '2026-07-04', buyeo: '2026-03-07' };
+  for (const s of STAGES) {
+    Date.now = () => Date.parse(dates[s.id] + 'T03:00:00Z');
+    const day = dateOf(Date.parse(dates[s.id]) / 864e5), row = s.rows.find(r => r.on(day)), scene = new THREE.Scene(), pos = new THREE.Vector3(s.at[0] + 12, 0, s.at[1]);
+    const G = { st: { pos, mode: 'walk' }, coverAt: () => 0, heightAt: () => 0, weather: { mode: 'clear' }, streamer: { collider: { extra: [], kindAt: () => 0, hits: () => false }, roadsOfChunk: () => [] }, env: { quality: 'high' } };
+    const K = { THREE, scene, G: () => G, place: { id: s.id }, ground: () => 0, hour: () => row.from + .02, L: t => t, say() {}, show(o) { scene.add(o); return o; }, drop(o) { o.removeFromParent(); }, onFoot: () => true, clear() {}, kept: {}, save() {}, reward() {}, kst: () => new Date() };
+    const it = createStage(K, s);
+    for (let i = 0; i < 20000 && !it.on; i++) it.step(1 / 60);
+    assert(it.on && scene.children.length === 1, `${s.id}: one mesh`);
+    assert(it.triangles + it.shadow <= 20000, `${s.id}: ${it.triangles} triangles and ${it.shadow} for the shadow`);
+    const mesh = it.R.mesh, g = mesh.geometry, bytes = Object.values(g.attributes).reduce((a, q) => a + q.array.byteLength, g.index.array.byteLength + it.R.bones.byteLength);
+    assert(bytes + 512 * 384 * 4 * 4 / 3 < 2 * 2 ** 20, `${s.id}: ${bytes} bytes`);
+    assert.equal(g.drawRange.count, it.triangles * 3); mesh.onBeforeShadow(); assert.deepEqual([g.drawRange.start, g.drawRange.count], [it.triangles * 3, it.shadow * 3]); mesh.onAfterShadow();
+    for (let i = 0; i < 1500; i++) it.step(1 / 60);
+    // in one second everybody is posed 24 times, never more than a third in a frame by much
+    const F = 10, n = it.C.ids.length, old = new Float32Array(it.R.bones.length); let moved = 0, most = 0;
+    for (let i = 0; i < 60; i++) {
+      old.set(it.R.bones); it.step(1 / 60); let c = 0;
+      for (let p = 0; p < n; p++) { const o = (1 + p * F) * 16; let same = true; for (let k = 0; same && k < F * 16; k++) same = old[o + k] === it.R.bones[o + k]; if (!same) c++; }
+      moved += c; most = Math.max(most, c);
+    }
+    assert(moved > 60 && moved <= 25 * n && most <= Math.ceil(n * 2 / 3) + 1, `${s.id}: ${moved} poses in a second, ${most} in a frame, of ${n}`);
+    assert(it.R.bones.every(Number.isFinite));
+    G.weather.mode = 'rain';
+    it.step(1 / 60); for (let i = 0; i < 60; i++) it.step(1 / 60);
+    assert(it.on && it.C.ids.length && it.share > .5, `${s.id}: the audience walks away, it does not vanish`);
+    for (let i = 0; i < 3000; i++) it.step(1 / 60);
+    assert(it.on && !it.C.ids.length, `${s.id}: only the yard is left`);
+    old.fill(0); old.set(it.R.bones); it.step(1 / 60);
+    assert(it.programme.row === null && it.R.bones.every((v, i) => v === old[i]), `${s.id}: an empty yard keeps still`);
+    it.dispose();
+    assert(!scene.children.length && !G.streamer.collider.extra.length, `${s.id}: left behind`);
+  }
+  Date.now = now;
+}
+
 console.log(`stages: ${STAGES.length} yards, ${Object.keys(ACTS).length} acts, ${Object.keys(JANGDAN).length} rhythms, days and motion hold`);
