@@ -409,7 +409,8 @@ function cloth(u,left,red){
     if(t<.032||t>.953||abs(t-.826)<.007)rgb=light;
     if(t>.885&&t<.901&&s>.228&&s<.772&&sin(s*64+.21)>.18)rgb=shine;
     const v=(.918+.083*f)*(.936+.102*(1-t));
-    setPixel(left+i,314+j,rgb.map(n=>n*v),rgb.map(n=>n*v*(.17+.36*t)));
+    const pool=max(0,1-.82*(2*s-1)**2-((t-.42)/.69)**2);
+    setPixel(left+i,314+j,rgb.map(n=>n*v),rgb.map(n=>n*v*(.24+.21*t+.5*pool)));
   }
   const at=(i,top,offset=0)=>{
     const s=i/12,l=2*s-1;
@@ -548,7 +549,27 @@ const foot=29.51,head=26.63,lo=-11.311,hi=14.476;
     const k=183+6*cos(floor(i/16)*11+floor(j/12)*9)+rand()*13-(seam?29:0);
     setPixel(7+i,321+j,[k+2,k+1,k-1],[0,0,0]);
   }
-  function paving(u,d,v,w,y,t=y){
+  // Two downlights are recessed into the west planter. Split off the
+  // narrow strip of paving within reach and rotate its UVs into a spare
+  // part of the atlas. The same stone joints continue across the cut.
+  function lightPath([a,d,t,r],j){
+    const left=7+j*58;
+    const edge=a[0]+36*(d[0]-a[0])/158;
+    for(let i=0;i<=36;i++)for(let k=0;k<=48;k++){
+      const u=a[0]+(edge-a[0])*i/36,v=r[2]+(a[2]-r[2])*k/48;
+      const p=4*(512*(321+k)+7+i),rgb=skin.day.data.subarray(p,p+3);
+      let power=0;
+      for(const z of lamps){
+        const f=max(0,1-((u-wall)/1.446)**2-((v-z)/.642)**2);
+        power+=f*f*rgb[0]*.724*min(1,(edge-u)/.08);
+      }
+      setPixel(left+48-k,375+i,rgb,[power,.792*power,.536*power]);
+    }
+    const p=[edge,a[1],a[2]],q=[edge,r[1],r[2]];
+    paint([p,q,r,a],left,left+48,375,411);
+    paint([p,d,t,q],43,165,321,369);
+  }
+  function paving(u,d,v,w,y,t=y,light){
     const rise=(t-y)/(w-v);
     plane(rect(u,d,v,w),y-rise*v,0,rise);
     const m=max(1,round((d-u)/6)),n=max(1,round((w-v)/2));
@@ -556,7 +577,8 @@ const foot=29.51,head=26.63,lo=-11.311,hi=14.476;
     for(let i=0;i<m;i++)for(let j=0;j<n;j++){
       const panel=tile(x(i),x(i+1),z(j),z(j+1),y);
       for(const p of panel)p[1]+=rise*(p[2]-v);
-      paint(panel,7,165,321,369);
+      if(light)light(panel,j);
+      else paint(panel,7,165,321,369);
     }
   }
   paving(lo,hi,17.622,head,entry);
@@ -567,7 +589,12 @@ const foot=29.51,head=26.63,lo=-11.311,hi=14.476;
   // Raise the west return just clear of the offline hillside.
   // Level out beside the stairs, before the three planters.
   const west=.532;
-  paving(-20.287,lo,23.042,head,west,court);
+  const wall=-17.579-.728,lamps=[23.854,25.245];
+  for(const v of lamps){
+    quad(side(v-.187,v+.187,.706,.881,wall-.012).reverse(),iron);
+    lit(side(v-.147,v+.147,.779,.824,wall-.038).reverse(),'warm');
+  }
+  paving(-20.287,lo,23.042,head,west,court,lightPath);
   paving(-20.287,lo,head,foot,court);
   paving(hi,20.76,23.396,foot,court);
   grade(-20.287,20.76,verge,edge,[court,court,low,low],flint);
@@ -647,11 +674,15 @@ for(let u of [-.813,.613,6.522,7.957]){
     const lines=.19*cos(i*.38+sin(j*.15))+.173*sin(i*.96+j*.081);
     const pit=rand()<.06?24:0;
     const k=132+43*rand()-pit+lines*(66-j)+j*.257;
-    setPixel(253+i,315+j,[k+4,k+2,k-5],[41,37,27]);
+    // Light from the two low lamps falls off towards the crown.
+    const beam=t=>Math.exp(-(((i-t)/33)**2));
+    const glow=27+113*Math.exp(-(((j-29)/18.6)**2))*(beam(34)+beam(98))*(.81+k/837);
+    setPixel(253+i,315+j,[k+4,k+2,k-5],[glow,.856*glow,.662*glow]);
   }
   function granite(p,q,r){
     if(!b.pushTri(1,p,q,r,0xffffff))throw Error('Degenerate stone face');
-    for(let [u,h] of [p,q,r])skin.uv.push((319.5+46*(u-x))/512,(339.5-26*(h-y))/512);
+    // Leave room for the irregular outer lip, including the east tip.
+    for(let [u,h] of [p,q,r])skin.uv.push((319.5+39*(u-x))/512,(339.5-24*(h-y))/512);
   }
   for(let i=0;i<stone.length;i++){
     const j=(i+1)%stone.length;
@@ -679,8 +710,8 @@ for(let u of [-.813,.613,6.522,7.957]){
       hex:i%2?grass:leaf,sunHex:0xa6bc5c,seed:4871+i,sub:0});
   }
   let p=[x-1.113,.893,27.217];
-  for(let j=0;j<9;j++){
-    const q=[x-1.111+j*.058+.033*sin(j),.948+.076*j,26.832-j*.013];
+  for(let j=0;j<8;j++){
+    const q=[x-1.111+j*.048+.028*sin(j*.72),.948+.072*j,26.832-j*.013];
     rod(p,q,.011,leaf);
     addBlob(b,{x:q[0]+(j%2?-.038:.045),y:q[1],z:q[2],rx:.061,ry:.058,rz:.022,
       hex:j%2?leaf:grass,sunHex:0xb9bf4c,sub:0,seed:371+j});

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {checkCivic} from './helpers/civic-landmark.mjs';
 
 const y=1.642,t=.372,d=3.56,k=26.63,l=29.51;
@@ -5,7 +6,31 @@ const axes=[d-5.92,d,d+5.92];
 await checkCivic({
   id:'suncheon-arts-center',x:44760,z:288020,ry:-2.923,h:29.41,dem:23.1,
   hidden:[4],excludeYards:true,fallback:85.5,clearance:1.03,meshClearance:1.03,
-  check({wall,walk,roof,sight,floor}){
+  check({wall,walk,roof,sight,floor,nightAt}){
+    if(nightAt){
+      // The bevel at the east tip used to sample the red banner.
+      const granite=(u,h,z)=>nightAt(u,28.53,h,u,z,.027);
+      for(const [u,h,z] of [[18.708,1.809,26.633],[15.59,1.923,26.642]]){
+        const [r,g,b]=granite(u,h,z);
+        assert.ok(g>50&&r>g&&g>b,'stone bevel outside the lit granite at '+u);
+      }
+      for(const u of [16.196,17.142,18.088]){
+        assert.ok(granite(u,1.494,26.678)[0]>74);
+      }
+      assert.ok(granite(17.142,2.412,26.678)[0]<60);
+      assert.ok(nightAt(-2.36,28.914,8.838,-2.36,25.492)[2]>34);
+      assert.ok(nightAt(9.48,28.914,8.838,9.48,25.492)[0]>64);
+      // A horizontal ray meets the paving as it rises beside the hedge.
+      const spill=v=>{
+        const h=t+(.532-t)*(k-v)/(k-23.042);
+        return nightAt(-18.71,v+.19,h,-18.71,v,.02)[0];
+      };
+      for(const v of [23.854,25.245]){
+        assert.deepEqual([...nightAt(-19.54,v,.81,-18.345,v)],[255,212,134]);
+        assert.ok(spill(v)>65);
+      }
+      assert.ok(spill(24.568)<14);
+    }
     // Three paths over the same seven steps. Keep the runner level
     // under the barrel roof, including between the two front posts.
     for(const u of axes){

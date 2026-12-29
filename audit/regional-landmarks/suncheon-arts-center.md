@@ -23,6 +23,10 @@ Seven horizontal courses wrap around the hips of the roof below the blue clerest
 
 The central supports blocked the view across the entrance. The middle span is now open. The planters sit farther back from the stairs and the bottom of the ramp moved towards the doors to clear the road edge on coarse terrain. The side paths now wrap behind the stair walls where the ground drops away early on the coarse terrain.
 
+표지석 오른쪽 끝에 붉은색이 묻어 보였다. 바깥 모서리까지 돌 표면의 무늬를 읽도록 고치고 글씨 아래의 덩굴은 약 10cm 낮췄다. 밤에는 돌 양옆의 두 등이 글씨를 아래에서 비추고, 현관 천의 물결 무늬가 조명 아래 드러난다. 서쪽 화단 벽에는 좁은 경삿길을 따라 짧은 등 두 개를 넣었다.
+
+A red fleck at the tip of the stone came from the adjacent banner in the texture. The bevel now samples only granite. The vine ends about 10 cm lower, below the lettering. At night two low lamps light the name, and the waves on the cloth stand out under the portico lights. Two more lamps set into the west planter wall mark the narrow sloping walk.
+
 ## 보행과 시야 / Walking and sight lines
 
 오프라인에서는 서쪽 계단 옆 포장보다 땅이 최대 4.84cm 높게 솟았다. 통로 뒤쪽을 16cm 들어 올리고 계단 옆에서 다시 수평이 되도록 했다. 포장과 옆 경사면이 만나는 이음새 열 곳을 맞췄다. 세 지형에서 두 포장면을 대조한 2,431개 표본 중 지면이 바닥보다 높은 곳은 없었다. 가장 가까운 간격은 10.7cm였다.
@@ -43,7 +47,7 @@ We measured the gap between the camera and the model on 120 views at the entranc
 
 ## 재생성 / Reproduction
 
-GLB 963,864 bytes, 15,378 triangles, 2 draws.
+GLB 984,512 bytes, 15,362 triangles, 2 draws.
 
 ```sh
 node scripts/gen-suncheon-arts-center.mjs
