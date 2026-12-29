@@ -7,6 +7,13 @@ const AGAIN = 20000; // ms until a failed request is tried again
 const SQUARE = 500;
 const AT_ONCE = 300; // rows read before other work gets its turn: the largest tiles hold over 16,000, too many for one frame of a phone
 
+// Each batch gives the event loop a turn. Chaining timers can add
+// several frames of delay on dense tiles even when decoding is cheap.
+function yieldBatch() {
+  if (globalThis.scheduler?.yield) return globalThis.scheduler.yield();
+  return new Promise(done => (globalThis.setImmediate || setTimeout)(done));
+}
+
 let index;
 const INDEX = 'data/grounds/index.json'; // which tiles there are; the tiles stand beside it
 const root = () => new URL(INDEX, globalThis.document?.baseURI ?? 'http://localhost/');
@@ -58,7 +65,7 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now }
       const read = { of: new Map(), most: 0 };
       let i = 0;
       for (const row of tileRows(bytes)) {
-        if (i && i % AT_ONCE === 0) await new Promise(done => { setTimeout(done); });
+        if (i && i % AT_ONCE === 0) await yieldBatch();
         if (tiles.get(k) !== tile) return; // dropped while it was on its way
         const s = decode(row, gx * TILE + row[0] / 10, gz * TILE + row[1] / 10, i++);
         if (s) put(read, s);
