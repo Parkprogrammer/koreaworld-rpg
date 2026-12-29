@@ -28,6 +28,7 @@ import { pages as storagePages } from '../public/journey/trails/storage/pages.js
 import { readAreas as storageAreas, readSites as storageSites } from '../public/journey/trails/storage/catalog.js';
 import { areas as cycleAreas } from '../public/journey/trails/cycle-roads/areas.js';
 import { decode as decodeCycleRoads } from '../public/journey/trails/cycle-roads/catalog.js';
+import { regions as parcelRegions, postalGroups } from '../public/countryside/town/postal-pages.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
 import { packs as trailTransitPacks, servedKeys } from '../public/journey/trail-transit/packs.js';
 import { pages as dockPages } from '../public/phone/dock-pages.js';
@@ -393,6 +394,13 @@ COUNTRY['country/workshops.json'] = 'workshops/index.js';
 COUNTRY['country/yard-records.json'] = 'town/yard-guide.js';
 COUNTRY['country/crafts.json'] = '../workshops-kr/theme.js';
 for (const name of countryJson) assert.ok(readFileSync(`public/countryside/${COUNTRY[name]}`, 'utf8').includes(name.slice('country/'.length)), `${name} is read by its module`);
+for (const [province, url] of parcelRegions) {
+  const name = 'parcel-codes/' + url.pathname.split('/').at(-1);
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name), 'duplicate postal record page');
+  postalGroups(json(name), province);
+  buildConsumers[name] = ['public/countryside/town/postal-pages.js'];
+}
 // public/visit/east/ski reads data/ski/<resort>.json when the player comes near (scripts/ski/resort.py): Yongpyong by itself, the others named in the list of places
 const skiJson = files('public/data/ski', /\.json$/).map(path => path.slice('public/data/'.length)), skiList = readFileSync('public/visit/east/list.js', 'utf8');
 assert.ok(readFileSync('public/visit/east/ski/index.js', 'utf8').includes('data/ski/${id}.json') && skiJson.includes('ski/yongpyong.json'));

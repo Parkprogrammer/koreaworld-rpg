@@ -822,6 +822,8 @@ const owners = [
   [/^(?:public\/(?:fivedays\/|data\/country\/fivedays(?:-pitches)?\.json)|data\/fivedays\/|scripts\/(?:bake-fivedays\.mjs|lib\/fivedays\/))/, ['fivedays-places', 'fivedays-plan', 'fivedays-stalls', 'fivedays-stream']],
   [/^(?:public\/countryside\/(?:harbour\/|compact\.js)|public\/data\/country\/harbours\.json|data\/sea\/fishing-shores\.json|scripts\/(?:bake-country-harbours\.mjs|lib\/country\/fishing-shores\.mjs|import_fishing_shores\.py)|tests\/fishing-shores\.py)/, ['countryside-harbour']],
   [/^public\/countryside\/(?:stream|field|hill|roadside|village|harbour)\//, ['countryside-stream']],
+  [/^(?:public\/countryside\/town\/(?:index\.js|postal)|public\/data\/(?:country\/towns\.json|parcel-codes\/)|scripts\/postal-game\/)/,
+    ['postal-game', 'postal-game-ui', 'data-contracts']],
   [/^(?:public\/countryside\/(?:town|village)\/|public\/data\/country\/towns\.json|scripts\/(?:bake-country-towns\.mjs|lib\/country\/town-))/, ['countryside-town', 'town-board']],
   [/^(?:public\/(?:countryside\/town\/|data\/country\/(?:towns|yard-records)\.json)|scripts\/regional-services\/(?:import-machinery\.py|yard-)|data\/places\/(?:machinery-stock|official-machinery|regional-town-parts|regional-areas)\.)/,
     ['yard-records', 'yard-guide']],
