@@ -36,8 +36,20 @@ export async function display(box, row, ctx, signal) {
     });
     card.append(element('div',label + ' / ' + place),nav);
   }
-  function draw() {
+  // Detached native controls may outlive the sheet. Drop handlers before
+  // replacing cards so old buttons cannot retain the stop list or session.
+  function clearCards() {
+    for (const nav of results.querySelectorAll('button')) nav.onclick = null;
     results.replaceChildren();
+  }
+  signal.addEventListener('abort', () => {
+    side.onchange = day.onchange = null;
+    side.replaceChildren();
+    day.replaceChildren();
+    clearCards();
+  }, { once:true });
+  function draw() {
+    clearCards();
     const home = Number(side.value), bit = Number(day.value);
     const options = links.filter(r=>r[0]===home && r[1]&bit);
     if (!options.length) results.append(muted(t('이 조건에 맞는 정류장 자료가 없어요.')));
