@@ -1,7 +1,7 @@
 import { element, button, select, openDirectory, navigation, tr } from '../directory-controls.js';
 import { openMarketDirectory } from '../market-directory.js';
 import { regions, products } from './catalog.js';
-import { project, matches } from './core.js';
+import { projectLocations, indexNames, matches } from './core.js';
 
 const size = 6;
 const english = text => window.__i18n?.en?.(text) || text;
@@ -43,7 +43,7 @@ export function openDaily(options, cd) {
       if (!response.ok) throw Error('Missing market data');
       const data = await response.json();
       if (signal.aborted || !dialog.open) return;
-      const rows = project(data, region[0], options, english);
+      const rows = projectLocations(data, region[0], options);
       status.textContent = tr('상설장 등록 기준입니다. 실제 영업일과 재고는 달라질 수 있어요.');
       renderDirectory(dialog, body, rows, data.date, signal, options, region[0]);
     } catch {
@@ -97,6 +97,7 @@ function renderDirectory(dialog, body, rows, date, signal, options, region) {
   const active = () => dialog.open && !signal.aborted;
   function refresh() {
     if (!active()) return;
+    if (search.value) ensureNames();
     items = matches(rows, { town: town.value, query: search.value, mask: Number(main.value) | Number(other.value) });
     if (guide) items = items.filter(guide.includes);
     start = 0;
@@ -107,7 +108,11 @@ function renderDirectory(dialog, body, rows, date, signal, options, region) {
     start += by;
     draw();
   }
+  function ensureNames() {
+    if (rows[0]?.tokens === undefined) indexNames(rows, english);
+  }
   function draw() {
+    if (window.__i18n?.on) ensureNames();
     previous.disabled = start === 0;
     next.disabled = start + size >= items.length;
     count.textContent = items.length ? (start + 1) + ' - ' + Math.min(start + size, items.length) + ' / ' + items.length : '0';
