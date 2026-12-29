@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { treeSeason, seasonTint } from '../../src/season.js';
 import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
+import { sindo } from '../../public/app-ext/north-world.js';
 import { wihwaFarm } from '../../public/app-ext/north-world.js';
 import * as land from '../../public/app-ext/north-land.js';
 import { shallows } from '../../public/dmz/heron.js';
@@ -1479,6 +1480,7 @@ const seasonalSites=Object.values(sites).filter(s=>crowns.has(s.key)||grassRange
 seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'chongbongWalk'},
   {...ryonphoGardens,key:'ryonphoGardens'},{...taebong,key:'taebong'},
   {...hotelSteps,key:'hotelSteps'});
+seasonalSites.push({...sindo,key:'sindo'});
 function checkSeasons(p,x,z,obj) {
   const leaves=crowns.get(p.key)?.[1];
   const turf=grassRanges.get(p.key)?.[1];
@@ -4736,6 +4738,32 @@ assert.ok(!fleet.children.some(m=>m.visible));
   view(24,300);
   assert(!near());
   delete collider.byChunk;
+}
+// The shed and harvest belong to the canal visit only. Confirm that
+// the three aprons also leave the walkable surface index on departure.
+{
+  const {x,z,angle}=sindo,name='KP Sindo reeds',r=angle*Math.PI/180;
+  const u=-3.58,v=5.34;
+  const px=x+Math.cos(r)*u-Math.sin(r)*v,pz=z+Math.sin(r)*u+Math.cos(r)*v;
+  const before=local.deck(px,pz);
+  assert.ok(!scene.getObjectByName(name));
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(name));
+  assert.equal(local.deck(px,pz),before);
+  for(const visit of [1,2]){
+    await local.prime(x,z,collider);
+    const field=scene.getObjectByName(name);
+    assert.ok(field&&Number.isFinite(local.deck(px,pz)));
+    local.update({x,z},new Map(),collider,()=>({k:'bare'}));
+    assert.equal(field.geometry.drawRange.start,0);
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    assert.ok(field.geometry.drawRange.start>0);
+    await local.prime(0,0,collider);
+    assert.equal(field.parent,null);
+    assert.equal(local.deck(px,pz),before);
+  }
 }
 // Approach from the field and leave while the first tile is loading.
 // Re-enter, then check both batches have left the southern scene.
