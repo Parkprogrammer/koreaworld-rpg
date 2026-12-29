@@ -1,0 +1,85 @@
+import {checkCivic} from './helpers/civic-landmark.mjs';
+
+const y=.412,mid=y+2.324,deck=mid+2.324;
+const a=9.564,d=15.276,r=16.588,v=9.686,w=12.875;
+await checkCivic({
+  id:'hadong-arts-center',x:67340,z:276720,ry:-1.343,h:22.916,dem:17.9,
+  hidden:[4],excludeYards:true,fallback:119.4,clearance:7,meshClearance:7,
+  check({wall,walk,roof,sight,floor}){
+    for(const [u,z] of [[-24.008,8.384],[-13.912,8.384],[-.354,12.199]]){
+      for(const t of [-1.639,-.574,.574,1.639]){
+        wall(u+t,z+.008,y+1.468,true);
+        sight?.(u+t,z+1.747,y+1.438,u+t,z);
+        walk([[u+t,z+.934,y],[u+t,18.368,y],[u+t,22.899,y]]);
+      }
+      roof?.(u,z+1.726,y,.056,y+1.258);
+    }
+    // A continuous route beneath the canopy and between the posts.
+    walk([[-27.867,10.31,y],[-16.413,10.31,y],[-7.117,10.31,y]]);
+    walk([[.354,13.913,y],[4.683,13.913,y],[8.441,13.913,y]]);
+    walk([[5.023,3.841,y],[23.528,3.841,y],[42.37,3.841,y]]);
+    walk([[20.409,3.966,y],[20.409,12.734,y],[20.409,18.837,y]]);
+    for(let j=0;j<9;j++){
+      const u=j===0?-4.883:j===1?4.014:j===8?41.457:-4.468+j*5.86;
+      wall(u,j<2?14.968:15.413,y+.926,true);
+    }
+    walk([[-3.798,15.656,y],[-2.006,13.735,y]]);
+    walk([[3.091,16.138,y],[1.308,13.676,y]]);
+    walk([[5.162,22.838,y],[5.162,12.875,y],[a,12.875,y]]);
+    walk([[-35.913,22.914,y],[-35.913,17.744,y]]);
+    // Return flight and two landings. The same point on the sheltered
+    // court and the balcony has two floors depending on arrival height.
+    for(const t of [-.603,0,.603]){
+      walk([[7.438,w+t,y],[a,w+t,y],[d,w+t,mid],[r,w+t,mid],[r,v+t,mid],
+        [d,v+t,mid],[a,v+t,deck],[7.438,v+t,deck],[7.438,2.151,deck]]);
+      for(let i=0;i<14;i++){
+        const x=a+(d-a)*(i+.5)/14,h=(mid-y)*(i+.5)/14;
+        floor?.(x,w+t,y+h,y+h);
+        floor?.(x,v+t,deck-h,deck-h);
+        if(t===0){
+          roof?.(x,w,y+(mid-y)*(i+1)/14,.034);
+          roof?.(x,v,deck-(mid-y)*i/14,.034);
+        }
+      }
+    }
+    walk([[7.438,6.171,deck],[5.152,6.171,deck],[5.152,14.523,deck],[-.354,14.523,deck],[-.354,13.086,deck]]);
+    sight?.(.211,13.864,deck+1.562,.211,12.199);
+    for(const u of [15.13,25.01,33.818,39.175]){
+      wall(u,1.902,deck+.528,true);
+      wall(u,1.902,y+.528,false);
+    }
+    floor?.(7.438,v,y,y);
+    floor?.(7.438,v,deck,deck);
+    roof?.(7.438,v,y,.028,y+1.666);
+    roof?.(7.438,v,deck,.037);
+    wall(7.438,v,y+1.732,false);
+    wall(7.438,v,deck+1.732,false);
+    wall(r,14.46,mid+.664,true);
+    wall(r,8.118,mid+.637,true);
+    walk([[7.438,6.237,deck],[19.345,6.237,deck],[42.746,6.237,deck],[42.746,15.315,deck],[4.622,15.315,deck]]);
+    wall(31.71,16.48,deck+1.042,true);
+    // See the glass just behind the mullions and not a flat slab.
+    const x=-29.591+8.5*23.383/15;
+    const bow=u=>16.781-.019*(u+16.843)**2;
+    const front=(bow(x-23.383/30)+bow(x+23.383/30))/2;
+    sight?.(x,22.44,8.129,x,front-.192);
+    sight?.(x,22.44,6.659,x,front-.192);
+    sight?.(x,22.44,4.419,x,front+.026);
+    sight?.(.684,19.818,16.787,.684,12.026);
+    // Meet the sloping sides of the parking court at the same
+    // height in both the collision map and the rendered pavement.
+    for(const [u,v,h]of [
+      [-46.2854,-15.5326,y-.2*(6.705+5.307)],
+      [-19.069,-21.322,y-5.307*.25],
+      [45.556,-25.0803,y-5.081*.25-6.189*.1],
+      [-45.264,23.604,y-.132*6.705/5.767-.153*14.79/20.405],
+      [44.966,23.582,y-.152*5.081/2.968-.131*14.79/20.405]
+    ]){
+      roof?.(u,v,h,.018,h+.936);
+      floor?.(u,v,h);
+    }
+    roof?.(-.354,13.864,deck,.036);
+    roof?.(-14.168,13.237,12.594,.039);
+    wall(-32.041,21.45,y+1.571,true);
+  }
+});
