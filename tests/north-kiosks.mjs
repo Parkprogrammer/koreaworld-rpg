@@ -42,12 +42,15 @@ import { createScenery as greenhouses } from '../public/app-ext/north-wihwa.js';
 import { createScenery as avenue } from '../public/app-ext/north-chongbong.js';
 import { taechong } from '../public/app-ext/north-world.js';
 import { createScenery as unpha } from '../public/app-ext/north-taechong.js';
+import { hotel as huichon } from '../public/app-ext/north-huichon-form.js';
+import { createScenery as hotelWalk } from '../public/app-ext/north-huichon-street.js';
 import { namyang } from '../public/app-ext/north-world.js';
 import { createScenery as threshing } from '../public/app-ext/north-namyang.js';
 import { createScenery as wallSet, courtyards } from '../public/app-ext/north-songhak-walls.js';
 import { createScenery as gardenWalls, plots as gardens, lanes, rows } from '../public/app-ext/north-ryonpho-gardens.js';
 import { createScenery as stationCarts } from '../public/app-ext/north-hyesan-handcarts.js';
 import { createScenery as majonBeach } from '../public/app-ext/north-majon-beach.js';
+import { createScenery as farmPort } from '../public/app-ext/north-sinpho.js';
 import { createScenery as boatPier } from '../public/app-ext/north-bipa-pier.js';
 import { createScenery as villageYards } from '../public/app-ext/north-rajin-yards.js';
 import { tanchonStation } from '../public/app-ext/north-world.js';
@@ -63,7 +66,7 @@ import { createScenery as squareAtHotel } from '../public/app-ext/north-haeju-sq
 import { createScenery as stepsAtHotel } from '../public/app-ext/north-haeju-steps.js';
 import { createScenery as readingWalk } from '../public/app-ext/north-reading-walk.js';
 import { createScenery as pavilion } from '../public/app-ext/north-taebong.js';
-import { posangField, manpoHomes, haeanGate, rajinLanding, shoreYards, majon, bipaPier, ryonphoGardens, chongbongWalk, jungphyongGreen, chimchon, stockyard, kitchenGardens, kosan, migok, washingStones, tiledLane, chongjinBeach, chongjinLake, kioskSites, posterSites, cycleLots, postBoxes, museumPlan, songhak } from '../public/app-ext/north-world.js';
+import { posangField, manpoHomes, haeanGate, rajinLanding, shoreYards, majon, bipaPier, phungo, ryonphoGardens, chongbongWalk, jungphyongGreen, chimchon, stockyard, kitchenGardens, kosan, migok, washingStones, tiledLane, chongjinBeach, chongjinLake, kioskSites, posterSites, cycleLots, postBoxes, museumPlan, songhak } from '../public/app-ext/north-world.js';
 import { createScenery } from '../public/app-ext/north-kiosks.js';
 
 const read=path=>readFileSync(new URL('../public/'+path,import.meta.url));
@@ -165,6 +168,7 @@ try{
   points.push([-112530,-52789],[-112518,-52849]);
   points.push([293284,-518945],[293288,-518914]);
   for(const u of [-140,111])for(const v of [-84,94])points.push([taechong.x+u,taechong.z+v]);
+  points.push([huichon.x,huichon.z],[huichon.x-19,huichon.z+33]);
   points.push([namyang.x,namyang.z]);
   points.push([posangField.x,posangField.z]);
   points.push([-69108,-393166],[-69131,-393255]);
@@ -172,6 +176,7 @@ try{
   points.push([294032,-514039],[293998,-514072]);
   points.push([taehongdan.x,taehongdan.z]);
   points.push([majon.x,majon.z]);
+  points.push([phungo.x,phungo.z],[phungo.x-153,phungo.z+145]);
   points.push([301450,-525369],[301534,-525358]);
   points.push([musuStore.x,musuStore.z],[hadanQuay.x,hadanQuay.z],[hadanQuay.x,hadanQuay.z+110]);
   for(const dx of [-382,244])for(const dz of [-338,338])points.push([wihwaFarm.x+dx,wihwaFarm.z+dz]);
@@ -1120,6 +1125,115 @@ try{
     assert.equal(scene.children.length,0);
     console.log('[PASS] Majon stairs, road and arcade',tris,'triangles',ram,'bytes');
   }
+  // Sinpho. Walk each dogleg across both mitres, test the vehicle
+  // access between the buildings, then check the moorings at sea.
+  {
+    const {x,z,angle}=phungo,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const pin=world.north.places.find(p=>p.name==='신포시 바다가양식사업소');
+    assert.equal(pin?.en,'Sinpho City Offshore Farm');
+    const [a,b,yaw]=world.north.view(pin.name,pin.x,pin.z);
+    assert.ok(Math.abs(Math.atan2(pin.x-a,b-pin.z)+yaw)<.001);
+    const display=farmPort({T,scene,collider,sites:[phungo]});
+    assert.equal(display.surface.floor(a,b),undefined);
+    await display.ready;
+    const {tris,bytes,getReleased}=measure(scene);
+    assert.equal(scene.children.length,1);
+    const dock=scene.children[0],ships=dock.children[0];
+    assert.equal(dock.children.length,1);
+    assert.ok(ships.isInstancedMesh&&ships.count===20&&ships.boundingSphere.radius<72);
+    assert.ok(bytes<2e6&&tris<64000);
+    const deck=(u,v)=>display.surface.floor(...at(u,v));
+    assert.equal(display.surface.floor(a,b),2.048);
+    assert.ok(!collider.push({x:a,z:b},.38,2.68));
+    let steps=0;
+    const near=trees.filter(([u,v])=>Math.hypot(u-x,v-z)<236);
+    function walk(path){
+      let h;
+      for(let i=1;i<path.length;i++){
+        const [x,z]=path[i-1],[a,b]=path[i],n=Math.ceil(Math.hypot(x-a,z-b)/.079);
+        for(let j=0;j<=n;j++){
+          const [u,v]=at(x+(a-x)*j/n,z+(b-z)*j/n);
+          const floor=display.surface.floor(u,v);
+          if(floor==null){
+            assert.ok(z<0&&coverAt(u,v)!==3);
+          }
+          const y=floor??surfaceAt(u,v);
+          if(h!=null)assert.ok(Math.abs(y-h)<.18,'Sinpho height '+[u,v,y,h]);
+          assert.ok(!collider.push({x:u,z:v},.38,y+.65),'Sinpho barrier '+[u,v]);
+          assert.ok(near.every(([a,b])=>Math.hypot(u-a,v-b)>.763));
+          h=y;steps++;
+        }
+      }
+    }
+    for(const d of [-.39,0,.39]){
+      walk([[29+d,-55],[29+d,3],[3+d,3],[3+d,127.793],[-35,138.015]]);
+      walk([[3,7+d],[76+d,7+d],[76+d,155.492],[-66,188.578]]);
+    }
+    for(const [u,v] of [[3,63],[4,117],[75,110],[-28,179.7],[-27,136.1]]){
+      assert.equal(coverAt(...at(u,v)),3);
+      assert.ok(deck(u,v)>2);
+    }
+    // Water used to turn back to soil under and beyond the face of
+    // the quay. Check both collision cover and the terrain triangles.
+    for(let u=7;u<=72;u+=1.5)for(let v=12.5;v<=44;v+=.8){
+      const p=at(u,v);
+      assert.equal(coverAt(...p),3);
+      assert.ok(surfaceAt(...p)<=.01);
+    }
+    for(const [u,v] of [[16,60],[43,121],[-5,149],[96,142]]){
+      assert.equal(deck(u,v),undefined);
+      assert.equal(coverAt(...at(u,v)),3);
+    }
+    for(const [u,v] of [[.44,60],[79.18,75],[-37,138],[70,-34.58]]){
+      const [x,z]=at(u,v);
+      assert.ok(collider.push({x,z},.38,deck(u,v)+.52),'Sinpho wall '+[u,v]);
+    }
+    const buffer=ships.instanceMatrix;
+    const checkWater=()=>{
+      for(let i=0;i<ships.count;i++){
+        const m=new T.Matrix4();
+        ships.getMatrixAt(i,m);
+        for(const x of [-4.7,0,4.1])for(const z of [-1.2,1.2]){
+          const p=new T.Vector3(x,0,z).applyMatrix4(m);
+          assert.ok(Math.abs(p.y)<.125);
+          assert.equal(coverAt(...at(p.x,p.z)),3);
+          assert.equal(deck(p.x,p.z),undefined);
+        }
+      }
+    };
+    const now=performance.now(),dockside={x:a,z:b};
+    display.watch(dockside,now+101);checkWater();
+    const still=buffer.array.slice();
+    display.watch(dockside,now+714);checkWater();
+    assert.notDeepEqual(buffer.array,still);
+    display.watch({x:0,z:0},now+900);
+    const rest=buffer.version;
+    display.watch({x:0,z:0},now+1300);
+    assert.equal(buffer.version,rest);
+    // At night clear only the two workers, including collision,
+    // even when the boat matrices have already stopped changing.
+    const crew=(d)=>{
+      const [x,z]=at(5.19,89.787+d);
+      return !!collider.push({x,z},.137,2.663);
+    };
+    display.watch(dockside,now+1510,12);
+    const all=collider.extra.length;
+    assert.ok(crew(0)&&crew(.748)&&crew(-.748));
+    display.watch(dockside,now+1570,21);
+    assert.equal(collider.extra.length,all-2);
+    assert.ok(crew(0)&&!crew(.748)&&!crew(-.748));
+    assert.ok(dock.geometry.drawRange.count<dock.geometry.index.count);
+    display.watch(dockside,now+1620,10);
+    assert.equal(dock.geometry.drawRange.count,dock.geometry.index.count);
+    assert.equal(collider.extra.length,all);
+    display.dispose();display.dispose();
+    assert.equal(getReleased(),5);
+    assert.equal(deck(3,64),undefined);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    console.log('[PASS] Sinpho',steps,'steps',tris,'triangles',bytes,'bytes, both arms, 20 hulls and release');
+  }
   // Cross the Bipa jetty, turn at the gangway, go up and back down
   // the companionway. Sample both shoulders as well as the centre.
   {
@@ -1240,6 +1354,66 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Taechong-ri',tris,'triangles',bytes,'bytes, gates, lanes, seasonal beds and cleanup');
+  }
+  // Huichon. The side walks join the landing behind the plants.
+  // Check the complete route up the steps and both sloping walks.
+  {
+    const n=world.north,pin=n.places.find(p=>p.name==='희천려관');
+    assert.equal(pin?.en,'Huichon Hotel');
+    const {x,z,y,angle}=huichon,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const [px,pz,yaw]=n.view(pin.name,pin.x,pin.z);
+    assert.ok(Math.cos(Math.atan2(pin.x-px,pz-pin.z)+yaw)>.9999);
+    assert.ok(n.walls(-130,-583).endsWith('/north-huichon.js'));
+    assert.notEqual(n.walls(-131,-583),n.walls(-130,-583));
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const hit=(x,z,h=surfaceAt(x,z))=>collider.push({x,z},.37,h+.52);
+    assert.ok(hit(...at(5.87,-1))&&hit(...at(22,-22)));
+    assert.ok(!hit(...at(-9,-17)));
+    const make=()=>hotelWalk({T,scene,collider});
+    const first=make();first.dispose();await first.ready;
+    assert.equal(scene.children.length,0);
+    const view=make();await view.ready;
+    assert.equal(scene.children.length,1);
+    assert.ok(!hit(px,pz));
+    assert.ok(hit(...at(12.27,5.61)));
+    assert.ok(hit(...at(-2.74,7.89)));
+    assert.ok(hit(...at(5.87,.41),y+1.414));
+    assert.ok(!hit(...at(5.87,3.78),y+1.414));
+    const g=scene.children[0].geometry;
+    const {tris,bytes,getReleased}=measure(scene);
+    assert.ok(tris<10000&&bytes<1400000);
+    view.watch(()=>({k:'summer'}));
+    assert.equal(g.drawRange.count,g.index.count);
+    view.watch(()=>({k:'bare'}));
+    assert.ok(g.drawRange.count>0&&g.drawRange.count<g.index.count);
+    let steps=0;
+    function follow(point){
+      let prev;
+      for(let j=0;j<=390;j++){
+        const [a,b]=at(...point(j/390));
+        const h=view.surface.floor(a,b)??surfaceAt(a,b);
+        assert.ok(!hit(a,b,h)&&Number.isFinite(h));
+        assert.ok(prev==null||Math.abs(prev-h)<.16);
+        prev=h;steps++;
+      }
+      return prev-y;
+    }
+    for(const d of [-.653,0,.653]){
+      assert.ok(Math.abs(follow(t=>[5.87+d,26-t*24.58])-1.414)<.001);
+    }
+    for(const k of [-1,1]){
+      for(const d of [-.109,0,.109]){
+        const h=follow(t=>[5.87+17.8*k*(1-t),2.071+d]);
+        assert.ok(Math.abs(h-1.414)<.001);
+      }
+      follow(t=>[5.87+17.17*k*(1-t),9.6]);
+    }
+    releaseOwned(view,g);
+    assert.equal(view.surface.floor(...at(5.87,2)),undefined);
+    assert.equal(getReleased(),3);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    console.log('[PASS] Huichon Hotel',tris,'triangles',bytes,'bytes',steps,'steps, ramps and release');
   }
   // Namyang. Walk the two gaps through the brush, find the cross gables
   // in the worker tile and leave space for the autumn harvest.

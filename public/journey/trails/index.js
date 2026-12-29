@@ -23,6 +23,7 @@ export function mount(root, ctx) {
     release?.();
     release = null;
   }
+  const cycleStops = event => directory(event, cycleStops, () => import('../cycle-atlas/view.js').then(m => m.openStops));
   const sports = event => directory(event, sports, () => import('./sports/view.js').then(m => m.openSports));
   const storage = event => directory(event, storage, () => import('./storage/view.js').then(m => m.openStorage));
   const camps = event => directory(event, camps, () => import('./camps/view.js').then(m => m.openCamps));
@@ -137,6 +138,15 @@ export function mount(root, ctx) {
     search.oncompositionend = changed;
     const controls = element('div', '', 'display:flex;gap:6px;margin:6px 0');
     controls.append(select('group', groups, '코스 분류'), select('order', orders, '정렬 방식'));
+    // Returning from a directory builds a fresh course index. Avoid retaining
+    // the previous one through select elements cached by the browser.
+    release = () => {
+      search.oninput = search.oncompositionend = null;
+      for (const control of controls.children) {
+        control.onchange = null;
+        control.replaceChildren();
+      }
+    };
     const counter = muted(''), cards = element('div');
     counter.setAttribute('aria-live', 'polite');
     root.replaceChildren(title(t('여행 코스')), muted(t('구간 완주') + ' ' + index.filter(i => i.done).length + ' / ' + rows.length + ', ' + metres(distance)));
@@ -156,6 +166,7 @@ export function mount(root, ctx) {
     actions.append(toggle, button(t('운동장 세 곳 돌기'), sports));
     root.append(actions, button(t('사계절 캠핑 도장'), camps), button(t('자전거 보관소 찾기'), storage));
     if (planning) root.append(muted(t('시작할 구간을 고르면 걸을 시간과 오르막에 맞춰 일정을 나눠요.')));
+    root.append(button(t('국토종주 자전거길 편의시설'), cycleStops));
     root.append(search, controls, counter, cards, credits(t));
     function draw() {
       const items = results(index, filters);
