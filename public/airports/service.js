@@ -337,7 +337,7 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
     bag:bagTag?'sent':'hand',tag:bagTag||null
   };
   const trip=st.airTrip;
-  let elapsed=0, aircraft,pose=route.pose(0),stage,angle=pose.yaw+.87;
+  let elapsed=0, lastTime=0, aircraft,pose=route.pose(0),stage,angle=pose.yaw+.87;
   let captain, lost=0, exit=false;
   // The fleet can fill this trip's empty group after takeoff. Cache only
   // parts already present. Detail changes replace geometry on the same mesh.
@@ -364,9 +364,14 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
         aircraft=createAircraft('airliner');
         scene.add(aircraft);
       }
-      // Catch up after slow frames or a background tab. An adjustment to
-      // the shared service clock must never rewind the plane.
-      elapsed=Math.min(route.duration,Math.max(elapsed,time.now()/1000-run.at));
+      // Catch up after background tabs. If sync corrects a fast device
+      // clock backwards, keep flying on subsequent ticks. Cap this extra
+      // progress at one frame so restoring the clock cannot count time twice.
+      const scheduled=time.now()/1000-run.at;
+      elapsed=Math.min(route.duration,scheduled<elapsed
+        ? elapsed+Math.max(0,Math.min(dt,scheduled-lastTime))
+        : scheduled);
+      lastTime=scheduled;
       // Everyone starts on the same taxi route. Once the pilot publishes,
       // stay with that pilot, even past the scheduled arrival time.
       const pilot=st.airCrew?.captain(room);

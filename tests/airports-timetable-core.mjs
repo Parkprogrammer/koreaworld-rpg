@@ -50,6 +50,12 @@ const busy = { airports: ['AAA','BBB','CCC'], dep: { AAA: [
 ] } };
 useTimetable(busy);
 const friday = kst('2026-12-25T10:00:00');
+const tied = decode(busy);
+for (const sec of [friday - .001, friday]) {
+  assert.deepEqual(nextDepartures(tied, 'AAA', sec, 3).map(f => f.no), [200, 201, 202]);
+}
+assert.deepEqual(nextDepartures(tied, 'AAA', friday + .001, 2).map(f => f.no), [301, 302],
+  'the first instant after the shared minute skips all fourteen Friday departures');
 const board = i => realFlight('AAA', i, friday + i*120, 120, 0, 1);
 assert.equal(board(12).no, 212);
 assert.deepEqual(board(12).after, [
