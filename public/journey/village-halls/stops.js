@@ -35,6 +35,17 @@ export function linkStops(data, label, halls) {
   return links;
 }
 
+// The two sides of a street can share a name and a rounded distance.
+// Distinguish the pins without implying a route direction or boarding code.
+export function platformLabel(stops, index, translate) {
+  const stop = stops[index];
+  const name = translate(stop.name) || stop.name;
+  const other = stops[1 - index];
+  const twin = other && other.distance === stop.distance &&
+    (translate(other.name) || other.name) === name;
+  return name + (twin ? ' (' + (index + 1) + '/2)' : '') + ' / ' + stop.distance + ' m';
+}
+
 export async function loadStops(label, halls, signal, read = fetch) {
   const file = stopPages.get(label);
   if (!file) return new Map();

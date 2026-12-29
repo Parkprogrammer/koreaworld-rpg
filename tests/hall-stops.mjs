@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { districts } from '../public/journey/village-halls/catalog.js';
 import { project, find } from '../public/journey/village-halls/core.js';
 import { stopPages } from '../public/journey/village-halls/stop-pages.js';
-import { linkStops, loadStops } from '../public/journey/village-halls/stops.js';
+import { linkStops, loadStops, platformLabel } from '../public/journey/village-halls/stops.js';
 import { platforms } from '../scripts/regional-services/hall-platforms.mjs';
 import { xz } from '../scripts/lib/korea-cells.mjs';
 
@@ -67,6 +67,10 @@ for (const choice of districts) {
   assert.equal(find(halls,filtered[0].row,{links}).length,links.size-1);
   joined += links.size;
   for (const [h,stops] of links) {
+    for (const translate of [s => s, () => 'Same label']) {
+      const labels = stops.map((_,i) => platformLabel(stops,i,translate));
+      assert.equal(new Set(labels).size,stops.length);
+    }
     for (const s of stops) {
       const [x,z] = xz(s.lon/1e6,s.lat/1e6);
       assert.equal(Math.round(Math.hypot(x-h.x,z-h.z)),s.distance);

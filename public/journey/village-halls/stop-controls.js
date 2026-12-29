@@ -3,7 +3,7 @@ import { button, element, tr } from '../directory-controls.js';
 const show = () => tr('회관에서 300m 이내 정류장 찾기');
 
 export function stopFilter(parent, { label, halls, signal, active, refresh }) {
-  let links, selected = false, resetDuringLoad = false;
+  let links, platformLabel, selected = false, resetDuringLoad = false;
   const toggle = button(parent, show(), async () => {
     if (!active() || toggle.disabled) return;
     if (!links) {
@@ -11,9 +11,10 @@ export function stopFilter(parent, { label, halls, signal, active, refresh }) {
       toggle.disabled = true;
       note.textContent = tr('불러오는 중');
       try {
-        const { loadStops } = await import('./stops.js');
+        const module = await import('./stops.js');
+        platformLabel = module.platformLabel;
         if (!active()) return;
-        links = await loadStops(label, halls, signal);
+        links = await module.loadStops(label, halls, signal);
       } catch {
         if (active() && !resetDuringLoad) note.textContent = tr('정류장 자료를 불러오지 못했습니다. 다시 시도하세요.');
         return;
@@ -40,6 +41,9 @@ export function stopFilter(parent, { label, halls, signal, active, refresh }) {
   note.setAttribute('role', 'status');
   return {
     current: () => selected ? links : null,
+    pins(card, row, options, dialog) {
+      if (selected) stopPins(card, links.get(row), options, dialog, active, platformLabel);
+    },
     reset() {
       resetDuringLoad = !links && toggle.disabled;
       if (links && !links.size) return;
@@ -51,10 +55,10 @@ export function stopFilter(parent, { label, halls, signal, active, refresh }) {
   };
 }
 
-export function stopPins(card, stops, { mark, toXZ }, dialog, active) {
-  for (const stop of stops) {
-    const name = window.__i18n?.on ? window.__i18n.en?.(stop.name) || stop.name : stop.name;
-    const label = name + ' / ' + stop.distance + ' m';
+function stopPins(card, stops, { mark, toXZ }, dialog, active, platformLabel) {
+  const translate = s => window.__i18n?.on ? window.__i18n.en?.(s) : s;
+  for (const [index, stop] of stops.entries()) {
+    const label = platformLabel(stops, index, translate);
     if (!mark) {
       element('small', card, label);
       continue;

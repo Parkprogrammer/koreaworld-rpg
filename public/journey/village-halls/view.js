@@ -1,5 +1,5 @@
 import { button, element, navigation, openDirectory, select, tr } from '../directory-controls.js';
-import { stopFilter, stopPins } from './stop-controls.js';
+import { stopFilter } from './stop-controls.js';
 import { districts } from './catalog.js';
 import { project, find } from './core.js';
 
@@ -123,7 +123,7 @@ function results(dialog, body, halls, options, active, label, signal) {
       element('small', card, type + ' / ' + year);
       element('small', card, tr('자료 기준일') + ' ' + row.date);
       navigation(dialog, card, row, name + ' ' + town, options);
-      if (stops.current()) stopPins(card, stops.current().get(row), options, dialog, active);
+      stops.pins(card, row, options, dialog);
       if (halls.length > 1) {
         const compare = button(card, tr('이곳에서 거리 비교'), () => {
           if (active() && list.contains(card)) pivot(row);
