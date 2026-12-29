@@ -73,6 +73,7 @@ export function open(game, opener) {
     footer.append(...buttons);
     article.replaceChildren(...content, footer);
     d.scrollTop = 0;
+    article.scrollTop = 0;
     title.focus({ preventScroll:true });
   }
 
@@ -131,7 +132,11 @@ export function open(game, opener) {
       const option = node('label'), text = node('span', L(answer.power));
       const radio = node('input');
       radio.type = 'radio'; radio.name = 'miracle'; radio.value = i;
-      radio.onchange = () => { confirm.disabled = false; };
+      radio.onchange = () => {
+        confirm.disabled = false;
+        // On short phones the last action can be just below the visible choice.
+        confirm.scrollIntoView({ block:'nearest', inline:'nearest' });
+      };
       const effect = L('{a} 100, {b} 회복, {s} 경험치').replace('{a}', L(needs[entry.need]))
         .replace('{b}', L(needs[answer.extra])).replace('{s}', L(skills[answer.skill]));
       text.append(node('small', effect));

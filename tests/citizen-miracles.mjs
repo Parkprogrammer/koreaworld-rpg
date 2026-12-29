@@ -151,7 +151,14 @@ if (process.argv.includes('--browser')) {
             b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
         }).map(b => b.dataset.power));
         assert.deepEqual(visible, ['suit','warp','time','sky','miracle'], lang+' '+width+'x'+height);
-        await power.tap();
+        await page.locator('#mb-powers [data-power=miracle]').tap();
+        const dialog = page.locator('#god-miracle');
+        await dialog.locator('label').first().tap();
+        assert.ok(await dialog.locator('button.primary').evaluate(b => {
+          const r = b.getBoundingClientRect();
+          return [r.top + 1, r.bottom - 1].every(y => b.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        }), 'Confirm is clipped at '+width+'x'+height);
+        await dialog.locator('footer button').first().tap();
       }
       assert.deepEqual(errors,[]);
       await page.close();

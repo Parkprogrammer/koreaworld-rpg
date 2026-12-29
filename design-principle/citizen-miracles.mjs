@@ -66,20 +66,16 @@ export async function run({ page, url, device, side, capture }) {
     if (touch) await press('#mb-btn-power');
     await press(touch ? '[data-power=miracle]' : '[data-gp=miracle]');
   };
-  // Two extra sizes exercise wrapping and the shortest three-column touch menu.
-  if (device === 'compact' || device === 'fold') {
-    await page.evaluate(() => window.__game.ui.close());
-    await press('#mb-btn-power');
-    await capture('powers','#mb-powers, #mb-btn-power');
-    return;
+  // Extra sizes cover wrapping, the three-column touch menu and visibility of Confirm.
+  if (device !== 'compact' && device !== 'fold') {
+    await capture('menu', '#ui-menu .ui-sections details');
+    const tab = help => page.evaluate(help => {
+      for (const el of document.querySelectorAll('.ui-body')) el.hidden = (el.dataset.p === 'help') !== help;
+    }, help);
+    await tab(true);
+    await capture('help','#ui-menu [data-p=help] details');
+    await tab(false);
   }
-  await capture('menu', '#ui-menu .ui-sections details');
-  const tab = help => page.evaluate(help => {
-    for (const el of document.querySelectorAll('.ui-body')) el.hidden = (el.dataset.p === 'help') !== help;
-  }, help);
-  await tab(true);
-  await capture('help','#ui-menu [data-p=help] details');
-  await tab(false);
   if (touch) {
     await page.evaluate(() => window.__game.ui.close());
     await press('#mb-btn-power');

@@ -52,11 +52,12 @@ export const sky = `<svg class="sky" viewBox="0 0 520 132" preserveAspectRatio="
 export const style = `
 #god-miracle {
   --pad:clamp(16px,4vw,24px); --gold:var(--task-accent,#ffdc8e); --soft:var(--task-soft,#bfcee1);
+  --room:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   --zenith:#122344; --horizon:#8c7297; --river:#536485; --lamps:#425474;
   color-scheme:dark; color:var(--task-text,#f6f9fd); background:#0d192a;
   box-sizing:border-box; padding:0; border:var(--task-rule,1px solid #cedffb35); border-radius:20px;
   width:min(520px,100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
-  max-width:none; max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-width:none; max-height:var(--room);
   box-shadow:0 24px 80px #030915a1; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
   font:500 var(--body-type,14px)/1.55 var(--task-font,system-ui); word-break:keep-all; overflow-wrap:anywhere;
 }
@@ -91,7 +92,7 @@ export const style = `
   color:inherit; background:#ffffff0d; border-radius:10px; font:700 var(--control-type,14px)/1.35 var(--task-font,system-ui); cursor:pointer; touch-action:manipulation }
 #god-miracle header button { position:absolute; right:10px; top:10px; display:grid; place-items:center;
   background:#071529be; padding:0; border-radius:50%; width:var(--control-size,44px); aspect-ratio:1; min-height:var(--control-size,44px) }
-#god-miracle .primary { flex:1; background:var(--gold); color:#13213a; border-color:transparent }
+#god-miracle .primary { flex:1; background:var(--gold); color:#13213a; border-color:transparent; scroll-margin-bottom:14px }
 #god-miracle .primary:disabled { background:#263850; color:#afc0d4; cursor:default }
 #god-miracle button:active:not(:disabled) { filter:brightness(.85) }
 #god-miracle button:focus-visible,#god-miracle label:has(:focus-visible) { outline:2px solid var(--task-sky,#a8deff); outline-offset:2px }
@@ -108,17 +109,27 @@ export const style = `
   #god-miracle article { padding-block:16px }
   #god-miracle label { gap:10px; padding:10px }
 }
-@media(max-height:510px) and (min-width:600px) {
-  #god-miracle { width:min(790px,100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)) }
-  #god-miracle[open] { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); align-items:start }
-  #god-miracle .sky { height:auto; width:148%; left:auto; right:-4%; bottom:0; top:auto; mask-image:linear-gradient(transparent,#000 22%) }
-  #god-miracle header { min-height:100%; align-content:start; gap:4px; background:linear-gradient(#0c192c 50%,var(--zenith)); padding:20px 16px 120px }
-  #god-miracle header>*:not(svg,button) { max-width:100% }
-  #god-miracle header small { padding-right:36px; min-height:24px }
+@media(max-height:510px) {
+  #god-miracle header { min-height:96px; padding-block:10px }
   #god-miracle article { padding:14px 16px }
   #god-miracle blockquote { margin-bottom:10px }
   #god-miracle label { padding:6px 12px }
   #god-miracle footer { margin-top:12px }
+}
+@media(max-height:510px) and (min-width:600px) {
+  #god-miracle { width:min(790px,100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)) }
+  #god-miracle[open] { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); align-items:start }
+  #god-miracle .sky { height:auto; width:148%; left:auto; right:-4%; bottom:0; top:auto; mask-image:linear-gradient(transparent,#000 22%) }
+  #god-miracle header { min-height:100%; align-content:start; gap:4px; background:linear-gradient(#0c192c 50%,var(--zenith)); padding:20px 16px clamp(58px,100dvh - 210px,120px) }
+  #god-miracle header>*:not(svg,button) { max-width:100% }
+  #god-miracle header small { padding-right:36px; min-height:24px }
+  #god-miracle article { box-sizing:border-box; max-height:calc(var(--room) - 2px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin }
+}
+@media(max-height:320px) and (min-width:600px) {
+  #god-miracle article { padding-block:9px }
+  #god-miracle blockquote { font-size:var(--body-type,14px); line-height:1.4; margin-bottom:6px }
+  #god-miracle label { padding-block:3px }
+  #god-miracle footer { margin-top:8px }
 }
 @media(prefers-reduced-motion:no-preference) {
   #god-miracle.answered .light { animation:mr-arrive .6s ease-out }
