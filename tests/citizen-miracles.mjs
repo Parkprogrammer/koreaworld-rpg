@@ -377,9 +377,10 @@ if (process.argv.includes('--browser')) {
 
 // Optional production playback, separate from the fast rule test and isolated
 // screen fixture. Use the citizen picker, actual home, kitchen, wallet and diary.
-// node tests/citizen-miracles.mjs --play http://127.0.0.1:4173/
+// node tests/citizen-miracles.mjs --play http://127.0.0.1:4173/ [--family] [--shots DIR]
 if (process.argv.includes('--play')) {
   const { chromium } = await import('playwright');
+  const family = process.argv.includes('--family'), shots = process.argv.indexOf('--shots');
   const root = new URL(process.argv[process.argv.indexOf('--play') + 1]);
   assert.equal(root.hostname,'127.0.0.1','the game enables its test citizen picker on loopback');
   root.search = '?spawn=life&touch=1&lite=1&server=off&lang=ko';
@@ -388,10 +389,17 @@ if (process.argv.includes('--play')) {
   try {
     const p = await browser.newPage({viewport:{width:430,height:932},hasTouch:true,isMobile:true,
       locale:'ko-KR',timezoneId:'Asia/Seoul',reducedMotion:'reduce'});
-    const errors = [];
+    const errors = [], photos = shots > 0 && process.argv[shots+1];
+    const see = async name => {
+      if (!photos) return;
+      await p.screenshot({path:photos + '/' + name + '.png'});
+      console.log('Captured',name);
+    };
+    let dishes = 0;
+    p.on('request',r => { if (new URL(r.url()).pathname.endsWith('/home/meal.js')) dishes++; });
     p.on('pageerror',err => errors.push(err.message));
     p.on('console',m => { if (m.text().startsWith('[npc-ui] off')) errors.push(m.text()); });
-    p.setDefaultTimeout(240000);
+    p.setDefaultTimeout(390000);
     // Check the touch target against other overlays, including the menu's own modal class.
     const point = async selector => {
       const handle = await p.waitForFunction(selector => {
@@ -404,7 +412,7 @@ if (process.argv.includes('--play')) {
     };
     const tap = async selector => p.touchscreen.tap(...await point(selector));
     const notes = async () => {
-      await p.keyboard.press('Shift+KeyJ');
+      await tap('#life-pill');
       await tap('#life-win.on nav button:nth-child(5)');
     };
     const wallet = () => p.evaluate(() => window.__game.quests.state.won);
@@ -413,33 +421,91 @@ if (process.argv.includes('--play')) {
     await tap('#koop-me.on button.y');
     await tap('#ui-coach.open #uc-skip');
     await p.waitForFunction(() => document.querySelector('#god-wish.min .chip') && !!window.__game.life?.state?.n);
-    await p.evaluate(() => {
+    if (family) {
+      // Select a real schedule with an empty lunch hour and a shared evening.
+      // The test never inserts relatives, changes a plan or teleports anyone home.
+      const owner = await p.evaluate(async () => {
+        const N = window.__game.npc, F = await import(new URL('god/family.js',document.baseURI));
+        const picked = N.citizens.find(n => {
+          if (n.fam || !n.anchors?.home || n.uuid === N.life.n.uuid || n.age < 24 || n.age > 68) return false;
+          const people = F.famCitizens(n,N.citizens,{rest:N.rest});
+          return !people.some(c => F.famHomeAt(c,13.4)) &&
+            people.some(c => F.famHomeAt(c,19.9) && F.famHomeAt(c,20.5));
+        });
+        if (!picked) throw Error('No household with a shared evening in this sample');
+        await N.liveAs(picked,1,13.25);
+        return picked.uuid;
+      });
+      await p.waitForFunction(id => window.__game.npc.life?.n.uuid === id && window.__game.life.hasFamily(),owner);
+    }
+    await p.evaluate(together => {
       const {life} = window.__game;
-      // Fixture only. Both food stories lead to cooking with the first answer.
-      Object.assign(life.state.n,{hun:1,ene:75,fun:75,soc:75,hyg:75});
+      Object.assign(life.state.n,{hun:together ? 75 : 1,ene:75,fun:75,soc:together ? 1 : 75,hyg:75});
       life.save();
-    });
+    },family);
     await tap('#mb-btn-power');
     await tap('#mb-powers [data-power=miracle]');
     await tap('#god-miracle label');
+    await see('choice');
     await tap('#god-miracle button.primary');
+    await point('#god-miracle.answered .follow');
+    assert.equal(await p.evaluate(() => window.__game.life.state.miracle[3]),family ? 'family' : 'cook');
+    await see('reply');
     await tap('#god-miracle.answered .follow');
+    if (family) {
+      await p.waitForFunction(() => window.__game.home?.active && !document.querySelector('#room-transition'));
+      assert.equal(await p.evaluate(() => window.__game.home.fam().length),0);
+      await see('day');
+      await p.evaluate(() => window.__game.npc.skipBand(20));
+      await p.waitForFunction(() => {
+        const g = window.__game;
+        return g.clockH() >= 19.8 && !g.npc.life.ffHold && g.home.fam().length > 0;
+      });
+      assert.ok(await p.evaluate(() => {
+        const g = window.__game;
+        return g.home.room.fam.every(f => g.npc.guests.includes(f.q) && g.npc.hide.has(f.q.id));
+      }));
+      await see('return');
+      await notes();
+      await tap('#life-win .lf-next button.follow');
+    }
     await point('#hm-menu.on [data-i]');
+    await see('kitchen');
     const before = await wallet();
     await tap('#hm-menu.on [data-cancel]');
     await p.waitForFunction(() => !document.querySelector('#hm-menu.on'));
     assert.equal(await wallet(),before);
     assert.equal(await p.evaluate(() => !!(window.__game.life.state.afterWish || window.__game.home.room.meal)),false);
+    assert.equal(dishes,0,'the table is not loaded on arrival or cancellation');
     await notes();
+    await point('#life-win .lf-next button.follow');
+    await see('plan');
     await tap('#life-win .lf-next button.follow');
     await tap('#hm-menu.on [data-i]');
-    await p.waitForFunction(() => window.__game.life.state.afterWish?.[3] === 'cook' && window.__game.home.room?.meal);
+    await p.waitForFunction(() => window.__game.home.room?.meal);
+    assert.equal(dishes,1);
+    assert.ok(await p.evaluate(() => !!window.__game.home.room.scene.getObjectByName('home-meal')?.isInstancedMesh));
     const {cookCost} = JSON.parse(readFileSync('public/data/life-ui.json'));
     assert.equal(before - await wallet(),cookCost);
+    if (family) {
+      assert.ok(await p.evaluate(() => !window.__game.life.state.afterWish),'cooking alone is not a shared dinner');
+      await point('#hm-menu.on [data-i]');
+      await p.waitForFunction(() => window.__game.home.room.fam.some(f => f.mode === 'sit' && /^chair/.test(f.seat?.id)));
+      await see('table');
+      await tap('#hm-menu.on [data-i]');
+      await p.waitForFunction(() => window.__game.life.state.afterWish?.[3] === 'family');
+      assert.ok(await p.evaluate(() => !window.__game.home.room.scene.getObjectByName('home-meal')));
+      assert.equal(before - await wallet(),cookCost);
+    } else assert.equal(await p.evaluate(() => window.__game.life.state.afterWish?.[3]),'cook');
+    await see('home');
     await notes();
     await p.locator('#life-win .lf-keepsake').waitFor();
     assert.equal(await p.locator('#life-win .lf-next').count(),0);
+    await see('diary');
     assert.deepEqual(errors,[]);
-    console.log('[PASS] Selected a citizen, cancelled cooking, resumed from the diary, paid once and saw the meal and memory');
+    console.log('[PASS] Touch controls, cancellation, diary, one payment, meal and memory',family ? 'with a returning relative' : '');
+  } catch (error) {
+    if (shots > 0) await browser.contexts()[0]?.pages()[0]?.screenshot({path:process.argv[shots+1]+'/failure.png'}).catch(() => {});
+    throw error;
   } finally { await browser.close(); }
 }

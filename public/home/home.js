@@ -898,6 +898,29 @@ export function homeHit(built, x, z, rr = 0.24) {
     overlaps(built.walls, x, z, rr) || overlaps(built.solid, x, z, rr - 0.06);
 }
 
+// Someone may be standing just inside the front door. Find a free step in
+// the entrance hall, without mutating the floor plan or the navigation grid.
+export function homeArrival(c) {
+  const door = c.built.entry;
+  for (const dz of [0, .72, 1.38]) for (const dx of [0, .68, -.68]) {
+    const x = door.x + dx, z = door.z + dz;
+    if (hypot(x - c.lx, z - c.lz) < .62 || homeHit(c.built, x, z, .2)) continue;
+    if (!c.fam.some(f => hypot(f.x - x, f.z - z) < .62)) return { x, z, yaw:door.yaw };
+  }
+  return door;
+}
+
+// A guided walk (1.1 m/s) can catch up with a relative (0.75 m/s) between
+// the fridge and the table. Yield only to someone walking ahead of us.
+export function familyAhead(c, dx, dz) {
+  for (const f of c.fam) {
+    if (f.mode !== 'walk' || !f.goal?.pts || f.q.held) continue;
+    const x = f.x - c.lx, z = f.z - c.lz;
+    if (x * x + z * z < .72 * .72 && x * dx + z * dz > 0) return true;
+  }
+  return false;
+}
+
 // 원룸은 지정 좌석, 작은방은 양쪽 중 통로가 있는 매트리스 가장자리.
 // 책장 앞에서는 펼친 책이 선반 안으로 들어가지 않도록 방 안쪽을 향한다.
 export function homeReadingAt({ seat, lie, x, z }) {
@@ -1338,7 +1361,9 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     cur.steam = { pts, life: new Float32Array(n).map(() => random()), at: null };
   }
   function stepSteam(dt) {
-    const s = cur.steam; if (!s.at) { s.pts.visible = false; return; } s.pts.visible = true;
+    const s = cur.steam;
+    if (s.at && s.at === mealMesh?.steam && cur.t > s.until) s.at = null;
+    if (!s.at) { s.pts.visible = false; return; } s.pts.visible = true;
     const p = s.pts.geometry.attributes.position, O = cur.O;
     for (let i = 0; i < s.life.length; i++) {
       s.life[i] += dt * 0.5; if (s.life[i] > 1) { s.life[i] = 0; p.setXYZ(i, O.x + s.at[0] + (random() - 0.5) * s.at[3], O.y + s.at[1], O.z + s.at[2] + (random() - 0.5) * s.at[3]); }
@@ -1368,8 +1393,13 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   // 함께 사는 가족 (public/god/family.js 가족 시민, 가구 유형에서 추정): 그 사람의 일과(거리 시민과 같은 일과)에서 지금 집에 있을 사람만 나온다.
   //   소파, 식탁 의자에 앉아 쉬다가 가끔 부엌(냉장고, 싱크대, 가스레인지)에 다녀온다. 밥을 차리면 식탁으로 모이고, 같이 먹으면 친구 욕구가 더 찬다.
   //   E로 말을 걸면 그 시각다운 한마디와 함께 친구 욕구가 찬다. 가족이 앉은 자리에는 앉을 수 없다.
-  const ATE = new Map(); /* 가족 시민이 같이 저녁을 먹은 게임 시각 (이번 실행 동안) */
-  const needOf = f => FAM && f.c ? FAM.famNeeds(f.c, famH(), ATE.get(f.q.id)) : { ene: 70, hun: 70 };
+  // A meal belongs to this person and day. Never retain a departed household.
+  const ATE = new WeakMap();
+  function ateAt(f) {
+    const row = ATE.get(f.c);
+    if (row && row.day === FAM.dayKey()) return row.h;
+  }
+  const needOf = f => FAM && f.c ? FAM.famNeeds(f.c, famH(), ateAt(f)) : { ene: 70, hun: 70 };
   let FAM = null; const BODYP = import(U('god/family.js')).then(m => { FAM = m; }, () => {});
   const famH = () => { const n = typeof G.npc === 'function' ? G.npc() : G.npc; return n?.simH ?? (+G.hour >= 0 ? +G.hour : (Date.now() / 36e5 + 9) % 24); };
   const street = () => typeof G.npc === 'function' ? G.npc() : G.npc;
@@ -1401,16 +1431,17 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       if (fc.fam?.of !== me.uuid || c.fam.some(f => f.q.id === fc.uuid)) continue;
       // Leave a place for the player, even at a two-seat table.
       const seats = c.built.spots.filter(sp => sp.seat && sp.id !== 'chair0' && !taken(sp));
-      const sp = seats.find(s => c.meal ? /^chair/.test(s.id) : /^sofa/.test(s.id)) || seats[0];
-      const at = entering && sp ? sp.seat : c.built.entry;
+      const sp = (c.meal && freeChair()) || seats.find(s => /^sofa/.test(s.id)) || seats[0];
+      const at = entering && sp ? sp.seat : homeArrival(c);
       const m = { k: fc.fam.k, l: fc.fam.l, name: fc.displayName };
       const q = { npc: fc, guestScene: c.scene, inside: 'home', id: fc.uuid, x: 0, y: 0, z: 0, yaw: 0, mode: 'sit', p: random() };
       const f = { m, q, c: fc, x: at.x, z: at.z, yaw: at.yaw, seat: entering ? sp : null, mode: entering && sp ? 'sit' : 'stand', wait: 8 + random() * 20, t: -1e9 };
-      if (!entering && sp) goFamily(f, sp);
       c.fam.push(f); poseFamily(f);
+      if (!entering && sp) goFamily(f, sp);
       added = true;
     }
     if (entering || added) npc.guests = c.fam.map(f => f.q);
+    if (c.meal) mealMesh?.arrange();
   }
   function leaveFamily(c, f) {
     c.fam = c.fam.filter(other => other !== f);
@@ -1420,6 +1451,20 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   const familyHere = () => (cur?.fam || []).filter(f => !f.leaving);
   const taken = (sp, me) => (cur?.fam || []).some(f => f !== me && (f.seat === sp || f.goal?.sp === sp)) ||
     cur?.act?.at === sp.seat || cur?.auto?.sp === sp || menuActs?.[0]?.[1].id === sp.id;
+  function freeChair() {
+    let beside;
+    for (const sp of cur.built.spots) {
+      if (!sp.seat || sp.id === 'chair0' || !/^chair/.test(sp.id) || taken(sp)) continue;
+      if (sp.seat.z > cur.built.table.z) return sp; // across the table first
+      beside = sp;
+    }
+    return beside;
+  }
+  function toTable(f) {
+    if (f.leaving || f.q.held || /^chair/.test(f.seat?.id || f.goal?.sp?.id)) return;
+    const chair = freeChair();
+    if (chair) goFamily(f, chair);
+  }
   function goFamily(f, sp, stand) { // 자리(앉을 곳) 또는 서서 하는 곳(부엌)으로 걸어간다
     const at = stand ? sp.at || { x: sp.x, z: sp.z, yaw: PI } : sp.seat;
     /* 앉은 자리에서는 앞으로 일어나 나오고, 앉을 자리는 앞에 선 다음 앉는다 (소파, 의자 상자를 비스듬히 지나가지 않게) */
@@ -1463,13 +1508,15 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
         }
       } else if ((f.wait -= dt) <= 0) {
         if (f.leaving) { goFamily(f, c.built.entry, true); continue; }
+        if (c.meal) {
+          f.wait = 4;
+          toTable(f);
+          if (f.mode === 'walk') mealMesh?.arrange();
+          continue;
+        }
         // Find furniture when someone actually needs a destination, not on each frame.
         const seats = c.built.spots.filter(sp => sp.seat), kitchen = c.built.spots.filter(sp => /^(fridge|sink|stove)/.test(sp.id));
-        // 밥상이 차려졌으면 식탁으로, 아니면 쉬던 자리를 바꾸거나 부엌에 다녀온다
-        const chairs = seats.filter(sp => sp.id !== 'chair0' && /^chair/.test(sp.id) && !taken(sp, f));
-        if (c.meal && chairs.length && !/^chair/.test(f.seat?.id || '')) goFamily(f, chairs[floor(random() * chairs.length)]);
-        else if (c.meal) f.wait = 4;
-        else if (f.mode === 'sit' && needOf(f).ene < 30) f.wait = 20 + random() * 20; /* 지친 사람은 앉아 쉰다 */
+        if (f.mode === 'sit' && needOf(f).ene < 30) f.wait = 20 + random() * 20; /* 지친 사람은 앉아 쉰다 */
         else if (f.mode === 'sit' && kitchen.length && random() < (needOf(f).hun < 35 ? 0.7 : 0.35) && (f.m.k === 'sp' || f.m.k === 'mo' || f.m.k === 'gm' || random() < 0.3)) goFamily(f, kitchen[floor(random() * kitchen.length)], 1); /* 배고프면 부엌을 더 자주 */
         else { const free = seats.filter(sp => !taken(sp, f) && !/^chair/.test(sp.id)); if (free.length && (f.mode === 'stand' || random() < 0.5)) goFamily(f, free[floor(random() * free.length)]); else f.wait = 10 + random() * 20; }
       }
@@ -1486,12 +1533,14 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   // 같이 밥 먹기: 내가 식탁에서 밥을 다 먹었을 때 식탁 의자에 앉은 가족 수만큼
   const atTable = f => f.mode === 'sit' && /^chair/.test(f.seat?.id);
   function familyMeal() {
-    const c = cur, n = (c?.fam || []).filter(f => /^chair/.test(f.seat?.id || f.goal?.sp?.id || '')).length; /* 식탁에 앉았거나 오는 중인 가족 */ if (!n) return;
+    const seated = cur.fam.filter(atTable);
+    if (!seated.length) return;
     const before = G.life?.state?.afterWish;
-    G.life?.apply?.([T.famMeal, { soc: 12 * n }, 'family', null, 0], T.famMeal, c.fam.some(atTable) ? 'family' : null);
+    G.life?.apply?.([T.famMeal, { soc: 12 * seated.length }, 'family', null, 0], T.famMeal, 'family');
     doneToast(tr(T.famMealT), before);
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'talk', icon: '👪' } }));
-    const h = famH(); for (const f of c.fam) if (/^chair/.test(f.seat?.id || f.goal?.sp?.id || '')) ATE.set(f.q.id, h); /* 같이 먹은 가족은 배가 부르다 (famNeeds) */
+    const h = famH(), day = FAM.dayKey();
+    for (const f of seated) ATE.set(f.c, { day, h });
     for (const f of c.fam) f.wait = 3 + random() * 6; // 다 먹고 나면 흩어진다
   }
   function talkFamily(f) {
@@ -1499,7 +1548,14 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     const L = (LU.home.fam?.[f.m.k === 'ch' && f.c.age < 7 ? 'chS' : f.m.k] || []).filter(([a, b, t]) => h >= a && h < b && (f.m.k !== 'ch' || f.c.age < 20 || !/숙제/.test(t))), fem = /여/.test(me?.sex || ''), old = +me?.age >= 60;
     const call = tr(f.m.k === 'gc' ? (fem ? '할머니' : '할아버지') : old ? (fem ? '어머니' : '아버지') : (fem ? '엄마' : '아빠'));
     const nd = needOf(f), NL = nd.hun < 35 ? LU.home.famNeed?.hungry : nd.ene < 30 ? LU.home.famNeed?.tired : null; /* 배고프거나 지쳤으면 그 말부터 */
-    const line = NL && random() < 0.7 ? tr(NL[floor(random() * NL.length)]) : L.length ? fill(tr(L[floor(random() * L.length)][2]), { me: call }) : tr('응?');
+    const since = h - ateAt(f);
+    let line;
+    if (f.leaving) line = tr(LU.home.famOut[/^(ch|gc|sb)$/.test(f.m.k) ? 'goY' : 'go']);
+    else if (since >= 0 && since < .75 && !ATE.get(f.c).said) {
+      ATE.get(f.c).said = true;
+      line = tr(/^(ch|gc)$/.test(f.m.k) ? '같이 먹으니까 더 맛있어요. 잘 먹었습니다!' :
+        f.m.k === 'sp' ? '오늘은 밥 먹으면서 얼굴도 보고, 좋았어.' : '같이 먹으니까 밥 한 그릇이 금방이네.');
+    } else line = NL && random() < 0.7 ? tr(NL[floor(random() * NL.length)]) : L.length ? fill(tr(L[floor(random() * L.length)][2]), { me: call }) : tr('응?');
     G.toast?.(`👪 ${tr(f.m.l)} ${tr(f.m.name || '')}: ${line}`);
     if (now - f.t > 3e5) { f.t = now; dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'talk', icon: '👪', n: tr(f.m.l) } })); } // 5분에 한 번만 욕구가 찬다
     void c;
@@ -1576,22 +1632,23 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
         return;
       case 'cook': {
         const cost = LU.cookCost, owner = G.npc?.life;
+        const plates = !quiet && import(U('home/meal.js')).catch(() => null);
         startPose('stand', sp.at, 6, { lock: 1, fx: 'cook', steam: sp.steam, done: async () => {
-          const q = await G.ensureQuests?.().catch(() => null);
+          const [q, dishes] = await Promise.all([G.ensureQuests?.().catch(() => null), plates]);
           if (cur !== c || G.npc?.life !== owner) return;
+          if (!dishes) return G.toast?.(tr('상차림을 준비하지 못했어요. 다시 시도해 주세요.'));
           if (!q?.addWon) return G.toast?.(tr('지갑을 열지 못했어요. 다시 시도해 주세요.'));
           if (q.addWon(-cost) === false) return G.toast?.(LU.t.noMoney);
           apply('cook', a[0] + ' ' + a[1]);
           c.meal = true;
-          serveMeal();
-          for (const f of c.fam || []) if (f.mode !== 'walk') f.wait = min(f.wait, 0.5 + random());
+          serveMeal(dishes);
           finish(fill(tr(T.done.cook), { p: cost.toLocaleString() }));
           // Only the joint invitation continues to the dining table. Eating is a separate choice.
           if (sp.together && sp.live()) await settle('eatHome', sp.live, true);
         } });
         if (!quiet) noiseSnd('fry', 6); return;
       }
-      case 'eatHome': if (!c.meal) { G.toast?.(T.noMeal); return startPose('sit', seat, 0); } startPose('sit', seat, 5, { fx: 'eat', done: () => { c.meal = false; clearMeal(); apply('eat', a[0] + ' ' + a[1]); finish(T.done.eatHome); familyMeal(); } }); return;
+      case 'eatHome': if (!c.meal) { G.toast?.(T.noMeal); return startPose('sit', seat, 0); } mealMesh?.arrange(sp); startPose('sit', seat, 5, { fx: 'eat', done: () => { c.meal = false; clearMeal(); apply('eat', a[0] + ' ' + a[1]); finish(T.done.eatHome); familyMeal(); } }); return;
       case 'snack': case 'water': startPose('stand', { x: sp.x, z: sp.z, yaw: PI }, 2.5, { fx: 'fridge', done: () => { apply(k, a[0] + ' ' + a[1]); finish(T.done[k]); } }); return;
       case 'dishes': startPose('stand', sp.at, 4, { fx: 'sink', done: () => { apply('dishes', a[0] + ' ' + a[1]); finish(T.done.dishes); } }); noiseSnd('water', 4); return;
       case 'shower': case 'bath': startPose('stand', sp.at, 6, { lock: 1, fx: 'shower', steam: sp.steam, done: () => { apply(k, a[0] + ' ' + a[1]); finish(T.done[k]); } }); noiseSnd('water', 6); return;
@@ -1620,12 +1677,12 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     if (c.act?.k === k && c.act.at === (sp.lie || sp.seat || sp.at)) return true;
     if (c.act) endAct(false);
     if (hypot(sp.x - c.lx, sp.z - c.lz) > sp.r) {
-      const A = c.auto = { pts: null, i: 0, stuck: 0 };
+      const A = c.auto = { sp, pts: null, i: 0, stuck: 0, guided:!!ask };
       const pts = await navTo(c.lx, c.lz, sp.x, sp.z);
       if (cur !== c || c.auto !== A) return false;
       if (!pts) { c.auto = null; return false; }
       A.pts = pts;
-      const ok = await new Promise(done => { A.sp = sp; A.done = done; });
+      const ok = await new Promise(done => { A.done = done; });
       if (cur !== c || !ok) return false;
     }
     if (ask) {
@@ -1633,10 +1690,11 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       if (!ask() || menuActs || c.act || (c.fam || []).some(f => f.seat === sp || f.goal?.sp === sp)) return false;
       // The last turn around the table need not face the stove. Frame the
       // chosen piece of furniture before asking for a decision.
-      if (Number.isFinite(sp.at?.yaw)) {
-        c.yaw = st.yaw = sp.at.yaw;
+      const yaw = (sp.at || sp.seat)?.yaw;
+      if (Number.isFinite(yaw)) {
+        c.yaw = st.yaw = yaw;
         st.camYaw = c.yaw + PI - (G.cj?.fp ? 0 : 0.55);
-        st.camPitch = G.cj?.fp ? 0.12 : 0.3;
+        st.camPitch = G.cj?.fp ? 0.12 : k === 'eatHome' ? 0.5 : 0.3;
       }
       openMenu({ ...sp, acts:[k], live:ask, together });
       menu.querySelector('button').focus({ preventScroll:true });
@@ -1646,7 +1704,9 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   function stopAuto(ok = false) { const A = cur?.auto; if (!A) return; cur.auto = null; A.done?.(ok); }
   function stepAuto(c, dt) {
     const A = c.auto, p = A.pts?.[A.i]; if (!A.done || !p) { if (A.done) stopAuto(hypot(A.sp.x - c.lx, A.sp.z - c.lz) < A.sp.r + 0.7); return; }
-    if (hypot(A.sp.x - c.lx, A.sp.z - c.lz) < A.sp.r * 0.8) return stopAuto(true);
+    if (A.guided && familyAhead(c, p[0] - c.lx, p[1] - c.lz)) return;
+    const reach = A.guided && A.sp.seat ? max(.54, A.sp.r * .8) : A.sp.r * .8;
+    if (hypot(A.sp.x - c.lx, A.sp.z - c.lz) < reach) return stopAuto(true);
     const dx = p[0] - c.lx, dz = p[1] - c.lz, d = hypot(dx, dz), sp = min(d, 1.1 * dt), x0 = c.lx, z0 = c.lz;
     if (d < 0.1) { A.i++; return; }
     // 길은 0.2 m 칸에서 찾았다. 몸을 조금 좁게 봐야 문틀과 가구 모서리에 걸리지 않는다
@@ -1661,14 +1721,20 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     st.camYaw += turn(st.camYaw, c.yaw + PI) * min(1, dt * 1.6);
   }
   let mealMesh = null;
-  function serveMeal() { // 식탁에 밥, 국, 반찬 셋 (한식 한 상)
-    clearMeal(); const c = cur, g = new THREE.Group(), m = mat('porcelain', {}), O = c.O, tb = c.built.table;
-    const it = [[0, 0, 0.06, 0.06, '#f4f1ea'], [0, 0.045, 0.055, 0.01, '#fafafa'], [0.16, 0, 0.07, 0.06, '#3a2a22'], [0.16, 0.045, 0.065, 0.01, '#c0632f'], [-0.15, 0, 0.045, 0.025, '#e8e2d6'], [-0.15, 0.022, 0.04, 0.006, '#c23b22'], [0.02, 0, 0.045, 0.025, '#e8e2d6', 0.15], [0.02, 0.022, 0.04, 0.006, '#5b8c3a', 0.15], [0.18, 0, 0.045, 0.025, '#e8e2d6', 0.15], [0.18, 0.022, 0.04, 0.006, '#d9b45a', 0.15]];
-    for (const [u, y, r, h, col, w = 0] of it) { const o = new THREE.Mesh(cylG(r, r * 0.85, h, 20), m.clone()); o.material.vertexColors = false; o.material.color.set(col); o.position.set(O.x + tb.x + u, O.y + tb.h + y + h / 2, O.z + tb.z - 0.22 + w); o.castShadow = true; g.add(o); }
-    const st0 = [tb.x + 0.16, tb.h + 0.07, tb.z - 0.22, 0.08]; c.steam.at = st0;
-    setTimeout(() => { if (cur && cur.steam.at === st0) cur.steam.at = null; }, 9000);
+  function serveMeal(dishes) {
+    clearMeal();
+    const c = cur;
+    for (const f of c.fam) toTable(f);
+    mealMesh = dishes.setTable(THREE, c);
+    c.steam.at = mealMesh.steam;
+    c.steam.until = c.t + 9;
   }
-  function clearMeal() { if (mealMesh) { mealMesh.parent?.remove(mealMesh); mealMesh.traverse(o => { o.material?.dispose?.(); }); mealMesh = null; } }
+  function clearMeal() {
+    if (!mealMesh) return;
+    if (cur?.steam.at === mealMesh.steam) cur.steam.at = null;
+    mealMesh.clear();
+    mealMesh = null;
+  }
 
   // walking.js가 매 프레임 부른다. true면 기본 걷기를 건너뛴다
   function control(dt) {

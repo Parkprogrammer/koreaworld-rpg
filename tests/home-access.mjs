@@ -3,11 +3,62 @@ import { readFileSync } from 'node:fs';
 import * as THREE from '../src/three-ns.js';
 import { parseGlbGeometries } from '../src/glb-lite.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { homeGeometry, homeHit } from '../public/home/home.js';
+import { familyAhead, homeArrival, homeGeometry, homeHit } from '../public/home/home.js';
+import { setTable } from '../public/home/meal.js';
 
 const catalog = JSON.parse(readFileSync(new URL('../public/data/life-ui.json', import.meta.url)));
 const ITEMS = Object.fromEntries(catalog.items.map(row => [row[0], row]));
 const { build, fabrics } = homeGeometry(THREE, ITEMS, () => new THREE.MeshBasicMaterial());
+
+function sharedDinner(built) {
+  const { x, z } = built.entry;
+  const room = { built, lx:x, lz:z, fam:[], scene:new THREE.Scene(), O:new THREE.Vector3() };
+  const first = homeArrival(room);
+  assert.ok(!homeHit(built, first.x, first.z, .2));
+  assert.ok(Math.hypot(x - first.x, z - first.z) > .6, 'give the player at the front door space');
+  room.fam.push({ ...first, mode:'walk', q:{}, goal:{pts:[[x,z]]} });
+  const second = homeArrival(room);
+  assert.ok(Math.hypot(second.x - first.x, second.z - first.z) > .6, 'arrivals keep a step apart');
+  const chairs = built.spots.filter(sp => /^chair/.test(sp.id));
+  const relative = room.fam[0];
+  relative.x = x; relative.z = z + .5;
+  assert.ok(familyAhead(room, 0, 1), 'yield in a shared passage');
+  assert.ok(!familyAhead(room, 0, -1), 'can walk away');
+  relative.mode = 'sit';
+  assert.ok(!familyAhead(room, 0, 1), 'a seated diner cannot block the walk');
+  room.fam = [];
+  const table = setTable(THREE, room), m = table.mesh;
+  assert.equal(m, room.scene.getObjectByName('home-meal'), 'the food is actually in the room');
+  assert.equal(room.scene.children.length, 1);
+  assert.ok(m.isInstancedMesh && !m.material.map && !m.castShadow);
+  const single = m.count;
+  for (const seat of chairs.slice(1)) {
+    const count = m.count;
+    room.fam.push({goal:{sp:seat}});
+    table.arrange();
+    assert.ok(m.count > count, 'lay a place for someone coming to the table');
+    const walking = m.count;
+    room.fam[room.fam.length - 1] = {seat};
+    table.arrange();
+    assert.equal(m.count, walking, 'sitting down does not duplicate a setting');
+  }
+  assert.equal(m.count, m.instanceMatrix.count);
+  assert.ok(m.geometry.index.count / 3 * m.count <= 5000);
+  const box = new THREE.Box3().setFromObject(m);
+  assert.ok(Math.abs(box.min.y - built.table.h) < 1e-5);
+  assert.ok(box.max.y < built.table.h + .1 && box.max.y > built.table.h + .06);
+  const width = chairs.length === 4 ? 1.3 : .7;
+  assert.ok(box.min.x >= built.table.x - width/2 && box.max.x <= built.table.x + width/2);
+  assert.ok(box.min.z >= built.table.z - .35 && box.max.z <= built.table.z + .35);
+  for (const f of room.fam) f.leaving = true;
+  table.arrange(chairs[1]);
+  assert.equal(m.count, single);
+  let freed = 0;
+  for (const resource of [m, m.geometry, m.material]) resource.addEventListener('dispose', () => freed++);
+  table.clear();
+  assert.equal(freed, 3);
+  assert.equal(room.scene.children.length, 0);
+}
 
 // Traverse the same collision boxes as keyboard and touch controls, starting at the actual spawn.
 function reachable(home) {
@@ -180,6 +231,7 @@ async function checkFurnishings(home, type, full) {
 for (const type of ['studio', 'villa', 'apt59', 'apt84']) {
   for (const items of [[], Object.keys(ITEMS)]) {
     const home = build({ type, items });
+    sharedDinner(home);
     checkFurniture(home, type, !!items.length);
     await checkFurnishings(home, type, !!items.length);
     assert.deepEqual(reachable(home), [], `${type} with ${items.length} items has unreachable interactions`);
