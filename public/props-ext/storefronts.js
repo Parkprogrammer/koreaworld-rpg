@@ -24,7 +24,7 @@ export const DISTRICTS = [
   { files: ['itaewon-north', 'itaewon-west', 'itaewon-east'], box: [1040, 1780, 3410, 3850], tiles: [2, 3, 6, 7] }, // round Itaewon Station: scripts/itaewon/README.md
   { files: ['seomyeon-youth', 'seomyeon-first', 'seomyeon-jeonpo', 'seomyeon-north', 'seomyeon-market'], box: [183270, 184300, 266359, 268100], tiles: [366, 368, 532, 536] }, // Seomyeon, Busan: scripts/seomyeon/README.md
   { files: ['dongseongno-north', 'dongseongno-middle', 'dongseongno-south'], box: [142540, 143115, 187690, 188705], tiles: [285, 286, 375, 377] }, // Dongseongno, Daegu: scripts/dongseongno/README.md
-  { files: ['biff-square', 'biff-market', 'biff-books', 'biff-fish', 'biff-fashion', 'biff-vintage', 'biff-print'], box: [180500, 181820, 273040, 274280], tiles: [361, 363, 546, 548] }, // Nampo, Bupyeong, Bosu and Donggwang, Busan
+  { files: ['biff-square', 'biff-market', 'biff-books', 'biff-fish', 'biff-fashion', 'biff-vintage', 'biff-print', 'biff-repair'], box: [180500, 181820, 273040, 274992], tiles: [361, 363, 546, 549] }, // Nampo, old town and Daepyeong, Busan
   { files: ['gunam-beach', 'gunam-rail'], box: [192230, 192775, 266232, 267120], tiles: [384, 385, 532, 534] }, // Gunam-ro and Haeridan-gil, Busan
   { files: ['gwangan-shore', 'gwangan-port', 'gwangan-bakeries'], box: [188201, 190285, 267280, 268799], tiles: [376, 380, 534, 537] }, // Gwangan, Millak and Namcheon, Busan
   { files: ['choryang-shanghai', 'choryang-ribs', 'choryang-hillside'], box: [180890, 182044, 271309, 272250], tiles: [361, 364, 542, 544] }, // Choryang, pork rib alley and Ibagu hillside, Busan

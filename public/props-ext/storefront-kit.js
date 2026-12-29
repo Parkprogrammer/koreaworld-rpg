@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -161,6 +161,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'cycle') cycleWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'brazier') brazierWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'press') pressWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'propeller') propellerWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -876,5 +877,33 @@ function pressWindow(W, l, r, sill, trim, near, open, seed) {
     const x = u + (.08 + .21 * i) * w;
     W.box(x, x + w * .19, y + .13, y + .55, .06, .066, ink[i], S.print, 'btlr');
     if (near) W.box(x, x + w * .19, y + .05, y + .105, .06, .066, ink[3 - i], S.print, 'btlr');
+  }
+}
+
+// Daepyeong ship repair district. A small bronze propeller on a display stand.
+function propellerWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, x = (a + b) / 2;
+  if (!open || b - a < .5) return;
+  const size = Math.min(.58, (b - a) * .43), y = sill + .17 + size;
+  const bronze = rgb('#b48543'), edge = rgb('#deb977'), shade = rgb('#785630');
+  W.box(a, b, sill, sill + .065, .012, .24, trim, S.steel, 'lr');
+  W.box(x - .045, x + .045, sill + .065, y, .02, .08, trim, S.steel, 'bt');
+  const blades = seed % 2 ? 3 : 4;
+  const profile = near ? [[.1, -.1, .1], [.45, -.22, .26], [.74, -.2, .39], [.92, -.065, .36], [.98, .11, .22]]
+    : [[.1, -.1, .1], [.67, -.22, .35], [.96, .06, .25]];
+  for (let i = 0; i < blades; i++) {
+    const t = 2 * Math.PI * i / blades, c = Math.cos(t), s = Math.sin(t);
+    const point = (u, v, d) => [x + size * (u * c - v * s), y + size * (u * s + v * c), d];
+    for (let j = 1; j < profile.length; j++) {
+      const [u, p, q] = profile[j - 1], [v, m, n] = profile[j];
+      W.quad([point(u, p, .09), point(v, m, .09), point(v, n, .175), point(u, q, .175)],
+        [0, 0, 1], j === 1 ? shade : j === 4 ? edge : bronze, S.steel, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    }
+  }
+  const hub = size * .19, sides = near ? 16 : 8;
+  const ring = (i, r, d) => [x + Math.cos(i * Math.PI * 2 / sides) * r, y + Math.sin(i * Math.PI * 2 / sides) * r, d];
+  for (let j = 0; j < sides; j++) {
+    W.quad([ring(j, hub, .18), ring(j + 1, hub, .18), ring(j + 1, hub * .4, .22), ring(j, hub * .4, .22)],
+      [0, 0, 1], edge, S.steel, [[0, 0], [1, 0], [1, 1], [0, 1]]);
   }
 }
