@@ -20,18 +20,50 @@ const chain = (pts, c = 2) => { const u = [0]; for (let i = 2; i < pts.length; i
   const zebra = [55, 1, 53, 8]; A.n1 = [[B, 0, true, zebra]]; B.n0 = [[A, 1, true, [53, 8, 55, 1]]]; A.n0 = []; A.hp0 = null; B.n1 = [[A, 0, true]]; A.n0 = [[B, 1, true]];
   C.n0 = []; C.hp0 = [A, 1, true, 48]; C.n1 = []; let now = 0;
   const crowd = createAmbientSim(24, ambRand(5)), env = { nets: [{ chs: [A, B, C] }], px: 45, pz: 0, ok: () => true, density: () => .12, walk: () => now % 30 < 14, seen: () => true, ground: () => 0 };
-  const past = new Map(); let abrupt = 0, turns = 0, metres = 0;
+  const past = new Map(); let abrupt = 0, turns = 0, metres = 0, steps = 0, stops = 0;
   for (; now < 240; now += 1 / 30) {
     crowd.frame(1 / 30, env);
     for (let i = 0; i < crowd.N; i++) {
       if (!crowd.ch[i]) { past.delete(i); continue; } let q = past.get(i); if (!q || q.seed !== crowd.seed[i]) past.set(i, q = { seed: crowd.seed[i], way: [], still: 9 });
       const X = crowd.x[i], Z = crowd.z[i], l = q.way.at(-1), m = l ? Math.hypot(X - l[0], Z - l[1]) : 0; metres += m; if (m < .004) q.still += 1 / 30; else if (q.still < .6) q.still = 0; q.way.push([X, Z]); if (q.way.length > 31) q.way.shift();
+      const state = crowd.st[i];
+      if (l) {
+        const angle = crowd.yaw[i] - q.yaw;
+        assert.ok(Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))) <= 8 / 30 + .0001, 'turn by degrees even when stepping aside');
+      }
+      if (l && (state === crowd.STATES.CROSS || q.state === crowd.STATES.CROSS)) {
+        const phase = (crowd.ph[i] - q.ph + 1.5) % 1 - .5;
+        assert.ok(Math.abs(phase - m * .7) < .00001, 'the first and last stride cover only the distance walked');
+        steps++;
+      }
+      if (l && state === crowd.STATES.STOP && m * 30 > .32) {
+        assert.equal(crowd.gait[i], 1, 'finish stepping aside before standing or using the phone');
+        stops++;
+      }
+      q.state = state; q.ph = crowd.ph[i]; q.yaw = crowd.yaw[i];
       if (q.way.length < 31) continue; const [a, b, c] = [q.way[0], q.way[15], q.way[30]], ux = b[0] - a[0], uz = b[1] - a[1], vx = c[0] - b[0], vz = c[1] - b[1], U = Math.hypot(ux, uz), V = Math.hypot(vx, vz);
       if (U > .3 && V > .3 && (ux * vx + uz * vz) / U / V < -.7) { turns++; abrupt++; q.way.length = 0; } else if (q.still >= .6 && m > .02) { q.still = 0; turns++; }
     }
   }
-  assert.ok(metres > 1500, `people walked only ${metres.toFixed()} m`); assert.ok(abrupt <= metres / 1000, `${abrupt} sudden about-turns in ${metres.toFixed()} m`);
+  assert.ok(metres > 1500, `people walked only ${metres.toFixed()} m`); assert.equal(abrupt, 0, `${abrupt} sudden about-turns in ${metres.toFixed()} m`);
+  assert.ok(steps > 300 && stops > 60, 'saw both crossings and steps towards a shop');
   console.log(`[ambient] about-turns: ${abrupt} sudden in ${metres.toFixed()} m of walking`);
+}
+// The fourth value of an alley connection is the distance across the gap.
+// A path across a square carries a distance along the pavement instead.
+for (const dir of [-1, 1, 0]) {
+  const side = chain([47, -11, 47, -3], 5), road = chain(dir ? [0, 0, 47, 0, 91, 0] : [0, 0, 91, 0]);
+  side.hp1 = dir ? [road, 1, false, 3, dir] : [road, 0, true, 47];
+  const crowd = createAmbientSim(1, ambRand(13));
+  let checked = 0;
+  const env = { nets: [{ chs: [side] }], px: 47, pz: 0, ok: () => true, density: () => .4,
+    flow: () => [0, 1, 1], pairs: 0, seen: () => true, ground: () => 0,
+    walk(mx, mz) { assert.ok(Math.abs(mx - 47) < 1 && mz < 0); checked++; return true; } };
+  for (let n = 0; crowd.ch[0] !== road && n < 450; n++) crowd.frame(1 / 30, env);
+  assert.equal(crowd.ch[0], road);
+  assert.equal(crowd.s[0], 47, 'join at the vertex or arc, not the gap');
+  if (dir) assert.equal(crowd.d[0], dir);
+  else assert.ok(checked && Math.abs(crowd.x[0] - 47) < 1.7, 'cross to the arc between vertices');
 }
 // The same street, busier and with companions: stepping off a crossing is one step, not two in one frame (that looked like a dart at
 // over 3 m/s), a crowd waiting at the kerb does not swing to and fro, and a queue does not start and stop by centimetres.
@@ -293,7 +325,16 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
     // +lat side (+z for an eastbound line) has 6 m of pavement; E.pave says the pavement ends 3 m out along the east half
     const c4 = chain([-60, 1300, 60, 1300]), E4 = { ...E, nets: [{ chs: [c4] }], px: 0, pz: 1300, nOth: 0, car: null, density: () => .5, width: () => [6, 1],
       pave: (x, z) => x < 0 ? z < 1300 + 6 && z > 1299 : z < 1300 + 3 && z > 1299 };
-    for (let f = 0; f < 30 * 40; f++) m4.frame(dt, E4);
+    let samples = 0, outside = 0;
+    for (let f = 0; f < 30 * 40; f++) {
+      m4.frame(dt, E4);
+      if (f % 6) continue;
+      for (let i = 0; i < m4.N; i++) if (m4.ch[i] && m4.st[i] === 1 && m4.x[i] > 8) {
+        if (!f) assert.ok(m4.z[i] < 1303.1, 'first step on the measured pavement');
+        if (f > 300) { samples++; if (m4.z[i] > 1303.3) outside++; }
+      }
+    }
+    assert.ok(samples > 500 && outside < samples * .01, 'stay inside the narrower section across the whole walk');
     const lats = [], east = []; for (let i = 0; i < m4.N; i++) if (m4.ch[i] && m4.st[i] === 1) { lats.push(m4.lat[i]); if (m4.x[i] > 8) east.push(m4.lat[i]); }
     const wide = lats.filter(v => v > 1.5).length, over = lats.filter(v => v < -.9 || v > 5.6).length, offE = east.filter(v => v > 3.3).length;
     console.log(`[ambient] wide pavement: ${lats.length} walking, ${wide} more than 1.5 m to the wide side, ${over} off the measured width, east half ${east.length} with ${offE} beyond the 3 m pavement`);
@@ -350,7 +391,12 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   let hi = -1; for (let f = 0; f < 900 && hi < 0; f++) { m.frame(dt, E5); for (let i = 0; i < m.N; i++) if (m.ch[i] && m.hl[i] && m.st[i] === 4 && m.fade[i] >= 1) { hi = i; break; } }
   assert.ok(hi >= 0, 'someone is hailing');
   const DX = m.x[hi] + .3, DZ = m.z[hi] + 2.2; m.door(hi, DX, DZ);
-  for (let f = 0; f < 90; f++) m.frame(dt, E5);
+  for (let f = 0; f < 90; f++) {
+    const x = m.x[hi], z = m.z[hi], phase = m.ph[hi];
+    m.frame(dt, E5);
+    if (x === m.x[hi] && z === m.z[hi]) assert.equal(m.ph[hi], phase, 'feet stay planted while waiting at the door');
+    else assert.equal(m.gait[hi], 1, 'walk the last step to the taxi');
+  }
   const toDoor = Math.hypot(m.x[hi] - DX, m.z[hi] - DZ);
   console.log(`[ambient] taxi door: ${toDoor.toFixed(2)} m from the door after 3 s, still hailing ${!!m.hl[hi]}`);
   assert.ok(toDoor < .3 && m.hl[hi], 'the hailer walks to the taxi door and waits there');
