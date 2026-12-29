@@ -78,9 +78,11 @@ def region(item, codes):
 
 
 def download(table, read=get, *, classify_library=False, classify_sports=False, classify_markets=False,
-             classify_museums=False, park_types=False, play_equipment=False):
+             classify_desks=False, classify_museums=False, park_types=False, play_equipment=False):
     if (park_types or play_equipment) and table.pk != 15012890:
         raise ValueError("Park classification requires the urban parks register")
+    if classify_desks and table != TABLES["touristinfo"]:
+        raise ValueError("Expected a tourist information centre")
     if classify_museums and table.pk != 15017323:
         raise ValueError("Expected a museum or gallery")
     if classify_markets and table != TABLES["traditional"]:
@@ -121,6 +123,13 @@ def download(table, read=get, *, classify_library=False, classify_sports=False, 
                 "date": item[codes["데이터기준일자"]],
                 "province": region(item, codes),
             })
+            if classify_desks:
+                rows[-1].update(
+                    languages=[item[k + "_GUIDANCE_YN"] for k in ("ENG", "JP", "CH")],
+                    summer=[item["SUMMER_OPER_OPEN_HHMM"], item["SUMMER_OPER_CLOSE_HHMM"]],
+                    winter=[item["WINTER_OPER_OPEN_HHMM"], item["WINTER_OPER_CLOSE_HHMM"]],
+                    holidays=item["RSTDE"],
+                )
             if classify_museums:
                 rows[-1].update(
                     operator=item[codes["박물관미술관구분"]],

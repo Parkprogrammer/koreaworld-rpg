@@ -14,7 +14,7 @@ export function warmGround(load) {
 // Optional prefetch. Use the streamer's coordinates and keys, including the
 // terrain halo across a tile edge. On a regional start the local atlas lists
 // the available 16 km packs. Nothing here changes terrain or admits travel.
-export async function streetTiles(manifest, sx, sz, { prefix, suffix, ahead, hd, n3, chunkKey, chunkTerrainOffsets, terrainTileKey }) {
+export async function streetTiles(manifest, sx, sz, { prefix, suffix, ahead, firstAtlas, hd, n3, chunkKey, chunkTerrainOffsets, terrainTileKey }) {
   ahead('data/seoul-crossings.bin');
   ahead('data/sign-brands.json');
   // Four corners reach every pack of road markings for the first nine tiles.
@@ -29,13 +29,16 @@ export async function streetTiles(manifest, sx, sz, { prefix, suffix, ahead, hd,
     ahead('data/korea-overview.bin');
     const atlas = await ahead('data/korea-atlas.json');
     if (!atlas) return;
-    const catalog = JSON.parse(new TextDecoder().decode(atlas)), keys = new Set();
+    const catalog = firstAtlas ? firstAtlas(atlas) : JSON.parse(new TextDecoder().decode(atlas)), keys = new Set();
     for (const a of [-2, 2]) for (const b of [-2, 2]) keys.add([(sx + a) >> 5, (sz + b) >> 5].join());
     for (const n of ['r', 'xw', 'lc', 'sg', 'm']) {
       const pairs = catalog[n + 'Tiles'] || [];
       for (let i = 0; i < pairs.length; i += 2) {
         const x = pairs[i], z = pairs[i + 1];
-        if (keys.has([x, z].join())) ahead(`korea/${n}_${x}_${z}.bin`);
+        if (!keys.has([x, z].join())) continue;
+        const version = n === 'sg' && document.documentElement?.dataset?.sg;
+        if (version && /^[a-f0-9]{12}$/.test(version)) ahead(at(`korea/sp${version}_${x}_${z}.bin`));
+        else ahead(`korea/${n}_${x}_${z}.bin`);
       }
     }
     return;
