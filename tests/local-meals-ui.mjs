@@ -68,6 +68,9 @@ try {
     await label('다시 시도','Retry').tap();
     await entries.first().waitFor();
     release();
+    for (const field of [province, district]) {
+      assert(await field.evaluate(el => el.clientWidth >= el.parentElement.clientWidth - 2));
+    }
     assert.deepEqual(calls,['jg8','jg1','jg1']);
     assert.equal(await entries.count(),5);
     assert.equal(await district.inputValue(),'jg1');

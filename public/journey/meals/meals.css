@@ -43,3 +43,6 @@
 }
 #county-meals .meal-pairs button[aria-pressed=true] b::before { content: "✓ "; }
 #county-meals .meal-pairs button b { color: #bffbee; margin-top: auto; }
+@media (max-width: 540px) {
+  #county-meals > section > .md-filters { grid-template-columns: minmax(0, 1fr); }
+}
