@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -159,6 +159,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'espresso') espressoWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'loaves') loavesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'cycle') cycleWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'brazier') brazierWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -823,4 +824,28 @@ function cycleWindow(W, l, r, sill, trim, near, open, seed) {
   tube(-.365, .58, -.18, .58, .026, .1, ink);
   tube(.31, .56, .47, .61, .019, .099, rim);
   if (near) tube(-.18, -.145, -.02, .015, .014, .105, rim);
+}
+
+// Munhyeon grill tables. Suspend a steel extractor over each round brazier.
+function brazierWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .58) return;
+  const n = Math.min(3, Math.max(1, Math.floor(span / 1.08)));
+  const steel = rgb('#a6a8a2'), dark = rgb('#505256'), copper = rgb('#a56f49');
+  const y = Math.max(.76, sill + .07), hood = seed % 2 ? copper : steel;
+  for (let i = 0; i < n; i++) {
+    const x = a + (i + .5) * span / n, h = 1.49 + .19 * rnd(seed, i);
+    W.cyl(x, .22, sill, y, .174, .174, 10, trim, S.steel, false);
+    W.cyl(x, .22, y, y + .045, .235, .235, 12, steel, S.steel);
+    W.cyl(x, .22, y + .045, y + .11, .132, .145, 10, dark, S.steel);
+    W.cyl(x, .22, h, h + .19, .19, .063, 10, hood, S.steel, false);
+    W.cyl(x, .22, h + .19, 2.31, .063, .063, 8, steel, S.steel);
+    if (!near) continue;
+    W.cyl(x, .22, h - .029, h, .191, .191, 10, dark, S.steel, false);
+    W.cyl(x, .22, h + .32, h + .37, .074, .074, 8, dark, S.steel);
+    for (let j = -3; j <= 3; j++) {
+      const t = j * .035, d = Math.sqrt(.14 ** 2 - t ** 2);
+      W.box(x - d, x + d, y + .11, y + .122, .215 + t, .225 + t, steel, S.steel, 'blr');
+    }
+  }
 }
