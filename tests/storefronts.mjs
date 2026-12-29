@@ -49,9 +49,9 @@ for (const k of Object.keys(KINDS)) for (const width of [2.7, 3.6, 4.5, 6.2]) fo
   assert.ok(draw({ k }, width, bay, 0).triangles <= 120, `${k}: far version`);
 }
 assert.ok(most < 900, `a front of ${most} triangles`); assert.ok(LIMIT < 20000);
-// Bosu and Jagalchi. Window displays leave both door
+// Bosu, Jagalchi and Gwangbok-ro. Window displays leave both door
 // positions free and disappear with the closed or distant display.
-for (const win of ['books', 'tank']) for (const width of [2.7, 3.6, 4.5, 6.2]) for (const bay of [0, 1]) {
+for (const win of ['books', 'tank', 'bags']) for (const width of [2.7, 3.6, 4.5, 6.2]) for (const bay of [0, 1]) {
   const o = { k: 'shop', win, out: [], hood: null };
   const plain = { ...o, win: 'big' }, [l, r] = doorOf(width, bay);
   const count = (opts, lv, open, can = () => true) => {

@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'bags') bagWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'tank') seafoodWindow(W, x0, x1, near, open, can);
         if (win === 'books') bookWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
@@ -447,6 +448,31 @@ function seafoodWindow(W, l, r, near, open, can) {
     for (let j = 0; j < 4; j++) {
       const p = x + .09 + j * .05;
       W.box(p, p + .021, .16, .33, .435, .441, rgb('#1a363d'), S.paint, 'btlr');
+    }
+  }
+}
+
+// Two narrow display shelves inside a bag shop window. Handles stand
+// clear of the shelf above. No lettering or marks on the leather.
+function bagWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .07, b = r - .07, span = b - a;
+  if (!open || span < .55) return;
+  const n = Math.min(5, Math.max(1, Math.floor(span / .56)));
+  const colours = ['#6d4532', '#ab7845', '#433735', '#b3a18b', '#465350'].map(rgb);
+  const step = (2.31 - sill) / 2;
+  for (let row = 0; row < 2; row++) {
+    const y = sill + .13 + row * step, h = Math.min(.38, step * .46);
+    W.box(a, b, y - .035, y, .015, .11, trim, S.wood, 'lr');
+    for (let i = 0; i < n; i++) {
+      const x = a + span * (i + .5) / n, w = Math.min(.23, span / n * .4);
+      const c = colours[Math.floor(rnd(seed + row, i + 1) * colours.length)];
+      const top = y + h * (.76 + .24 * rnd(seed + 3, i));
+      W.box(x - w, x + w, y, top, .025, .085, c, S.paint, near ? 'b' : 'btlr');
+      if (!near) continue;
+      W.box(x - w, x + w, top - .095, top, .085, .097, c, S.paint, 'tlr');
+      W.box(x - .024, x + .024, top - .12, top - .072, .097, .105, rgb('#b39a62'), S.steel, 'btlr');
+      for (const dx of [-.085, .085]) W.box(x + dx - .01, x + dx + .01, top, top + .095, .05, .07, c, S.paint, 'bt');
+      W.box(x - .095, x + .095, top + .095, top + .115, .05, .07, c, S.paint, 'lr');
     }
   }
 }
