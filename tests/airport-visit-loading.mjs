@@ -34,8 +34,13 @@ assert.equal(gate('ICNT1', first), null);
 useAbroad(international);
 assert.ok(gate('ICNT2', first).dest.abroad);
 assert.ok(!gate('ICNT2', first + 180).dest.abroad);
+const overseas=gate('ICNT2', first + 240);
+assert.ok(overseas.dest.abroad);
 useTimetable(null);
-assert.ok(gate('ICNT2', first + 180).dest.abroad);
+// An unavailable domestic row must not borrow an international flight.
+// The following international departure stays on its original slot.
+assert.equal(gate('ICNT2', first + 180), null);
+assert.deepEqual(gate('ICNT2', first + 240), overseas);
 useAbroad(null);
 
 // Use the real loader, timetable and geographic lookup. Hold only requests
