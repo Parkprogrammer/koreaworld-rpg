@@ -16,6 +16,9 @@ export const DISTRICTS = [
   { files: ['hongdae-red-road', 'hongdae-station', 'hongdae-club'], box: [-5300, -4400, 850, 2250], tiles: [-11, -9, 1, 4] },
   { files: ['jongno-nakwon', 'jongno-insadong', 'jongno-donhwamun', 'jongno-avenue', 'jongno-euljiro'], box: [380, 2060, -1250, 330], tiles: [0, 4, -3, 0] },
   { files: ['gangnam-east', 'gangnam-west', 'gangnam-south'], box: [4060, 4800, 6940, 8000], tiles: [8, 9, 13, 16] }, // round Gangnam Station: scripts/gangnam/README.md
+  // Myeongdong lies inside the south west corner of the Jongno box, which has no fronts there: the last district that fits counts, up to pad metres outside its box.
+  { files: ['myeongdong'], box: [345, 735, 180, 690], pad: 95, tiles: [0, 1, 0, 1] },
+  { files: ['sinchon-yonsei', 'sinchon-myeongmul', 'sinchon-south'], box: [-3990, -3040, 720, 1480], tiles: [-8, -7, 1, 2] },
   { files: ['seomyeon-youth', 'seomyeon-first', 'seomyeon-jeonpo', 'seomyeon-north'], box: [183270, 184300, 266900, 268100], tiles: [366, 368, 533, 536] }, // Seomyeon, Busan: scripts/seomyeon/README.md
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
@@ -198,7 +201,7 @@ export function createStorefronts({ THREE }, scene) {
   function tick(budget = 1.2) {
     const g = G(), p = g?.camera?.position;
     if (dead || !p || !g.streamer?.relief?.tiles) return;
-    const at = DISTRICTS.find(({ box: b }) => p.x > b[0] - 120 && p.x < b[1] + 120 && p.z > b[2] - 120 && p.z < b[3] + 120);
+    const at = DISTRICTS.findLast(({ box: b, pad = 120 }) => p.x > b[0] - pad && p.x < b[1] + pad && p.z > b[2] - pad && p.z < b[3] + pad);
     if (!at || Q.get('relief') === '0') { if (here) leave(); return; }
     if (at !== here) { if (here) leave(); here = at; }
     if (!find) {
