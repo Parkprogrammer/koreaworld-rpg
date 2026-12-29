@@ -574,6 +574,12 @@ function defaultMicro() {
   };
 }
 
+// A service restart in the middle of a quarter hour is not an extra opinion round.
+function validServed(s) {
+  return s?.v === 1 && typeof s.instance === 'string' && /^[0-9a-f]{32}$/.test(s.instance)
+    && Number.isSafeInteger(s.rev) && s.rev >= 0 && Math.floor(s.rev / 96) <= 1000000;
+}
+
 function sanitizeMicro(prev, raw) {
   const base = prev
     ? {
@@ -2086,6 +2092,17 @@ export class MacroEngine {
   }
 
   ingestMicro(micro) {
+    const served = micro?.served;
+    if (served !== undefined || this.served) {
+      if (!validServed(served) || micro.gameDay !== Math.floor(served.rev / 96)
+          || micro.gameDay < this.gameDay || (this.served && (served.instance !== this.served.instance || served.rev < this.served.rev))) {
+        return { ok: false, error: 'world clock mismatch', estimated: true };
+      }
+      if (served.rev === this.served?.rev) {
+        return { ok: true, served: { ...this.served }, gameDay: this.gameDay, week: this.week,
+          weeksAdvanced: 0, duplicate: true, estimated: true };
+      }
+    }
     this.micro = sanitizeMicro(this.micro, micro);
     let weeksAdvanced = 0;
     const gameDayNum = micro && typeof micro === 'object' ? safeNum(micro.gameDay) : Number.NaN;
@@ -2097,8 +2114,10 @@ export class MacroEngine {
       this._reevaluateGovernance();
       this._updateOpinion(1);
     }
+    if (served) this.served = { v: 1, instance: served.instance, rev: served.rev };
     return {
       ok: true,
+      ...(this.served && { served: { ...this.served } }),
       gameDay: this.gameDay,
       week: this.week,
       weeksAdvanced,
@@ -2818,6 +2837,7 @@ export class MacroEngine {
   exportCheckpoint() {
     return {
       schema: 'koop-macro-checkpoint-v1',
+      ...(this.served && { served: { ...this.served } }),
       version: MACRO_VERSION,
       savedUtcMs: Date.now(),
       seed: this.seed,
@@ -2859,6 +2879,7 @@ export class MacroEngine {
     if (!data || typeof data !== 'object') return false;
     const rawSchema = data.schema;
     if (rawSchema !== 'koop-macro-checkpoint-v1') return false;
+    if (data.served !== undefined && !validServed(data.served)) return false;
     const rawWeek = data.week;
     const rawGameDay = data.gameDay;
     if (
@@ -2916,6 +2937,7 @@ export class MacroEngine {
     const rawTransitLogisticsState = data.transitLogisticsState;
 
     this.seed = nextSeed;
+    this.served = data.served && { v: 1, instance: data.served.instance, rev: data.served.rev };
     this.week = cleanZero(rawWeek);
     this.gameDay = cleanZero(rawGameDay);
     this.seoulEconState = seoulSt;
@@ -3168,8 +3190,12 @@ export async function serveMacro(engine, options = {}) {
   const startedAt = Date.now();
   let lastPaperProtocolSummary = null;
 
-  if (checkpointPath) {
-    engine.loadCheckpoint(checkpointPath);
+  const servedOnly = Boolean(options.servedOnly);
+  if (servedOnly && autoTickS) throw new Error('A served world uses the backbone clock');
+  if (checkpointPath && fs.existsSync(checkpointPath)) {
+    const loaded = engine.loadCheckpoint(checkpointPath);
+    if (servedOnly && !loaded) throw new Error('Cannot resume this shared macro checkpoint');
+    if (engine.served && !servedOnly) throw new Error('Use --served-only for this shared checkpoint');
   }
 
   const send = (res, status, payload) => {
@@ -3260,6 +3286,7 @@ export async function serveMacro(engine, options = {}) {
         }
 
         if (pathname === '/tick') {
+          if (servedOnly) return send(res, 409, { ok: false, error: 'use the backbone clock' });
           if (body.micro && typeof body.micro === 'object') {
             engine.micro = sanitizeMicro(engine.micro, body.micro);
           }
@@ -3273,7 +3300,9 @@ export async function serveMacro(engine, options = {}) {
         }
 
         if (pathname === '/micro') {
-          return send(res, 200, engine.ingestMicro(body));
+          if (servedOnly !== Boolean(body.served)) return send(res, 409, { ok: false, error: 'world mode mismatch' });
+          const result = engine.ingestMicro(body);
+          return send(res, result.ok ? 200 : 409, result);
         }
 
         if (pathname === '/policy') {
@@ -3426,6 +3455,7 @@ function parseCliArgs(argv) {
     anchors: get('--anchors', ''),
     checkpointEveryS: Number(get('--checkpoint-every', 60)),
     autoTickS: Number(get('--auto-tick', 0)),
+    servedOnly: argv.includes('--served-only'),
     stopOnStdinClose: argv.includes('--stop-on-stdin-close'),
   };
 }
@@ -3444,6 +3474,7 @@ if (isMain) {
     stateDir: cfg.stateDir,
     checkpointEveryS: cfg.checkpointEveryS,
     autoTickS: cfg.autoTickS,
+    servedOnly: cfg.servedOnly,
   });
 
   console.log(

@@ -10,7 +10,24 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
 
 NSIM_PROFILE="${NSIM_PROFILE:-rtx5080-balanced}"
-NSIM_HOST="${NSIM_HOST:-0.0.0.0}"
+SHARED_WORLD=0
+for arg in "$@"; do
+  if [[ "$arg" == --shared-world ]]; then SHARED_WORLD=1; fi
+done
+if [[ "$SHARED_WORLD" == 1 ]]; then
+  # A private clock, inbox, minds and macro checkpoint must stay together.
+  NSIM_HOST="${NSIM_HOST:-127.0.0.1}"
+  NSIM_STATE_DIR="${NSIM_STATE_DIR:-.cache/nationsim-shared}"
+  for arg in "$@"; do
+    if [[ "$arg" == --state-dir* ]]; then
+      echo "Use NSIM_STATE_DIR to set the directory for all three services." >&2
+      exit 2
+    fi
+  done
+  umask 077
+else
+  NSIM_HOST="${NSIM_HOST:-0.0.0.0}"
+fi
 NSIM_PORT="${NSIM_PORT:-8765}"
 MINDS_PORT="${MINDS_PORT:-8787}"
 MACRO_PORT="${MACRO_PORT:-8788}"
@@ -47,6 +64,16 @@ cleanup() {
 trap cleanup INT TERM EXIT
 
 mkdir -p "$NSIM_STATE_DIR"
+if [[ "$SHARED_WORLD" == 1 ]]; then
+  if [[ ! -e "$NSIM_STATE_DIR/community.sqlite3" &&
+        ( -e "$NSIM_STATE_DIR/backbone-state.json" || -e "$NSIM_STATE_DIR/minds-cold.jsonl" || -e "$NSIM_STATE_DIR/macro-state.json" ) ]]; then
+    echo "Choose a new NSIM_STATE_DIR for a shared world." >&2
+    exit 2
+  fi
+elif [[ -e "$NSIM_STATE_DIR/community.sqlite3" ]]; then
+  echo "This directory belongs to a shared world. Start it with --shared-world." >&2
+  exit 2
+fi
 
 # 1. GPU detection
 EXTRA_BACKBONE_ARGS=()
@@ -88,7 +115,7 @@ except Exception:
 ' <<< "$body"
 }
 
-if [[ -z "$LLM_ENDPOINT" ]]; then
+if [[ -z "$LLM_ENDPOINT" && "$SHARED_WORLD" == 0 ]]; then
   for cand in "http://127.0.0.1:8000/v1" "http://127.0.0.1:11434/v1"; do
     detected_model="$(probe_llm_models "$cand" || true)"
     if [[ -n "$detected_model" ]]; then
@@ -100,7 +127,7 @@ if [[ -z "$LLM_ENDPOINT" ]]; then
       break
     fi
   done
-elif [[ -z "$LLM_MODEL" ]]; then
+elif [[ -n "$LLM_ENDPOINT" && -z "$LLM_MODEL" ]]; then
   detected_model="$(probe_llm_models "$LLM_ENDPOINT" || true)"
   if [[ -n "$detected_model" ]]; then
     LLM_MODEL="$detected_model"
@@ -119,6 +146,7 @@ if [[ "$ENABLE_MACRO" != "0" ]] && command -v "$NODE_BIN" >/dev/null 2>&1; then
     "--state-dir" "$NSIM_STATE_DIR"
     "--checkpoint-every" "60"
   )
+  if [[ "$SHARED_WORLD" == 1 ]]; then MACRO_ARGS+=("--served-only"); fi
   echo "[rtx5080] Starting macro-service on :$MACRO_PORT (state=$NSIM_STATE_DIR)"
   if [[ -n "$NSIM_TOKEN" ]]; then
     NSIM_TOKEN="$NSIM_TOKEN" "$NODE_BIN" "${MACRO_ARGS[@]}" &
@@ -157,6 +185,7 @@ if [[ "$ENABLE_MINDS" != "0" ]] && command -v "$NODE_BIN" >/dev/null 2>&1; then
     "--state-file" "${NSIM_STATE_DIR}/minds-cold.jsonl"
     "--checkpoint-every" "60"
   )
+  if [[ "$SHARED_WORLD" == 1 ]]; then MINDS_ARGS+=("--host" "127.0.0.1"); fi
   if [[ -n "$LLM_ENDPOINT" ]]; then
     MINDS_ARGS+=("--brain" "llm" "--endpoint" "$LLM_ENDPOINT" "--model" "${LLM_MODEL:-local-model}")
     echo "[rtx5080] Starting mind-service on :$MINDS_PORT with LLM brain ($LLM_ENDPOINT, ${LLM_MODEL:-local-model})"

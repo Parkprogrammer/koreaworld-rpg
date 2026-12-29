@@ -120,7 +120,14 @@ def to_profile(info: dict, regions=None) -> dict:
         place = _place(talk._region(regions, talk._nearest_region(regions, now["x"], now["z"]), now["x"], now["z"]))
     else:
         place = ""
-    return {"age": age_of(info["age_band"]["label"]), "job": JOB.get(info["role"], info["role"]),
+    # Only the private L1/L3 profile carries this observation. Use 20 m cells,
+    # never route points. A segment can start the previous game day.
+    observation = {"seenAt": float(info["game_s"]) / 3600}
+    if act in ("shop", "leisure") and now["from"] == now["to"]:
+        day_start = int(now["day"]) * DAY
+        observation.update(stopX=math.floor(now["x"] / 20), stopZ=math.floor(now["z"] / 20),
+                           stopStart=(day_start + now["t0"]) / 3600, stopEnd=(day_start + now["t1"]) / 3600)
+    return {**observation, "age": age_of(info["age_band"]["label"]), "job": JOB.get(info["role"], info["role"]),
             "activity": ACT_MIND.get(act, "out"), "place": place, "home": _place(info.get("region")),
             "work": _place(info.get("work_region")), "plan": plan_text(info.get("plan") or []),
             "day": day_text(info.get("context") or {}), "archetype": info["archetype"]["name"],

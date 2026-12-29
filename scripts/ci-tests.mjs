@@ -948,6 +948,10 @@ const owners = [
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^(?:research\/seoulsim\/data\/(?:economy-kr|korea-targets)|public\/data\/social\/korea-social)\.json$/, ['nationsim-tiles']],
   [/^public\/nationsim\/tiles(?:-busan)?\//, ['nationsim-tiles']],
+  // Loaded on explicit pairing, outside the main import graph.
+  [/^(?:(?:public\/nationsim|research\/nationsim\/client)\/(?:nationsim-feed|community)\.js|research\/nationsim\/(?:(?:shared_world|backbone|server|schedule|engine|macro_bridge)|tests\/test_(?:shared_world|visit_mix))\.py|scripts\/run-rtx5080-server\.sh)$/, ['shared-world']],
+  [/^research\/(?:seoulsim\/society\/(?:mind-service|shared-plans|social-loop)\.mjs|nationsim\/minds_bridge\.py)$/, ['mind-shared-plans']],
+  [/^public\/npc\/(?:citizen-ties|npc-sim)\.js$/, ['shared-history', 'street-meetings']],
   [/^research\/nationsim\/data\/(?:(?:capacity_1km|roadpath_korea|travel_korea)\.npz|kosis_calib\.json)$/, ['nationsim-tiles']],
   [/^research\/nationsim\/(?:bake_io|bake_static|bake_seoul_tiles|build_kosis|capacity|roadgraph|roadpath|tiles|travel)\.py$/, ['nationsim-tiles']],
   [/^research\/(?:cityjudge|dealt)\//, ['research-judges']],

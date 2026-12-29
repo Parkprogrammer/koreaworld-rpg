@@ -233,6 +233,16 @@ function normWs(u) {
   }
 }
 
+const consentKey = 'seoulworld-rpg.community.allow';
+function endpoint(wsUrl) {
+  try {
+    const u = new URL(wsUrl);
+    if (u.username || u.password || u.hash || u.search) return '';
+    if (u.protocol === 'wss:' || (u.protocol === 'ws:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname))) return u.href;
+  } catch { /* no paired server */ }
+  return '';
+}
+
 function wsConnectUrl(wsStr, tok) {
   const t = typeof tok === 'string' ? tok.trim() : '';
   if (!t || !wsStr) return wsStr;
@@ -300,6 +310,7 @@ export function start({
   staticBase,
   pack = false,
   getPlayerXZ,
+  areaAt = (x, z) => globalThis.__game?.areaAt?.(x, z),
   nowMs = Date.now,
   clock = {},
   reconnect = true,
@@ -372,7 +383,44 @@ export function start({
   };
 
   const log = (e) => { if (!logged) { logged = true; console.warn('[nationsim] feed disabled or degraded:', e?.message || e); } };
-  const gameNow = () => gameMsFromUtc(nowMs(), clock);
+  let liveClock = null, state = null, box = null, pairing = 0;
+  const gameNow = () => gameMsFromUtc(nowMs(), liveClock || clock);
+  const unbind = () => {
+    pairing++;
+    box?.close();
+    box = null;
+  };
+  const bind = async () => {
+    unbind();
+    const turn = pairing, server = endpoint(activeWsUrl);
+    if (!server || stopped) return false;
+    try {
+      const raw = localStorage.getItem(consentKey);
+      if (!raw) return false;
+      const cfg = JSON.parse(raw);
+      if (cfg?.server !== server || !/^[0-9a-f]{32}$/.test(cfg.instance) || !cfg.grant) return false;
+      const allowed = () => {
+        try { return turn === pairing && !stopped && localStorage.getItem(consentKey) === raw; }
+        catch { return false; }
+      };
+      const { outbox } = await import('./community.js');
+      if (!allowed()) return false;
+      box = outbox({ server, instance: cfg.instance, grant: cfg.grant, allowed,
+        send: community => !useStatic && ws?.readyState === 1 && allowed() && state?.instance === cfg.instance
+          ? sendReq({ community }, 'community', 4000) : null });
+      return state ? box.sync(state) : box.ready;
+    } catch { return false; }
+  };
+  const acceptState = s => {
+    if (s?.v !== 1 || s.world !== 'seoulworld-rpg' || !/^[0-9a-f]{32}$/.test(s.instance)
+        || !Number.isSafeInteger(s.rev) || s.rev < 0 || !Number.isFinite(s.gameS) || s.gameS < 0
+        || !Number.isFinite(s.msPerS) || s.msPerS < 1 / 3.6 || s.msPerS > 1000
+        || !Number.isInteger(s.weekday0) || s.weekday0 < 0 || s.weekday0 > 6) return;
+    if (state && (state.instance !== s.instance || s.rev < state.rev)) return;
+    state = s;
+    liveClock = { originUtcMs: nowMs() - s.gameS * s.msPerS, realMsPerGameSecond: s.msPerS, originWeekday: s.weekday0 };
+    box?.sync(s);
+  };
   const around = () => {
     const p = getPlayerXZ(), [cx, cz] = tileOf(Array.isArray(p) ? p[0] : p.x, Array.isArray(p) ? p[1] : p.z), keys = [];
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) keys.push(`${cx + dx}_${cz + dz}`);
@@ -469,6 +517,10 @@ export function start({
     lastSnapMs,
   });
   const dropSocket = (err) => {
+    box?.detach();
+    state = null;
+    // Continue the local clock. Never advance the cached public revision.
+    if (liveClock) { tiles.clear(); lastSnapMs = null; }
     ws = null;
     subT = 0;
     fail();
@@ -520,6 +572,7 @@ export function start({
           return;
         }
         const m = JSON.parse(ev.data);
+        if (m?.communityState) { acceptState(m.communityState); return; }
         if (!m || typeof m !== 'object' || m.rid === undefined) return;
         const e = pending.get(m.rid);
         if (e) done(m.rid, m[e.key] ?? null);
@@ -539,6 +592,7 @@ export function start({
   };
   function poll() {
     try {
+      if (state && !useStatic && !stopped) box?.flush(Date.now());
       const keys = around(), c = keys[4], nextSlot = Math.floor(gameNow() / 3.6e6);
       if (useStatic) {
         if (c !== center || nextSlot !== slot) {
@@ -558,6 +612,7 @@ export function start({
     } catch (e) { log(e); }
   }
   try {
+    bind();
     if (!useStatic) connect();
     poll();
     timer = setInterval(poll, 1000);
@@ -592,6 +647,51 @@ export function start({
       return sendReq({ agent: id }, 'agent', ms);
     },
     status,
+    communityId: () => state?.instance ?? null,
+    community() {
+      return { instance: state?.instance ?? null, revision: state?.rev ?? null, ...box?.status() };
+    },
+    // Explicit pairing with a live, trusted host. A URL parameter cannot opt in.
+    async joinCommunity(server, instance) {
+      const url = endpoint(server);
+      if (stopped || !url || url !== endpoint(activeWsUrl) || !state || instance !== state.instance) return false;
+      let prior, raw;
+      try {
+        const current = JSON.parse(localStorage.getItem(consentKey) || 'null');
+        if (current?.server === url && current.instance === instance && current.grant) return bind();
+        prior = localStorage.getItem('nationsim');
+        raw = JSON.stringify({ server: url, instance, grant: crypto.randomUUID() });
+        localStorage.setItem('nationsim', url);
+        localStorage.setItem(consentKey, raw);
+        if (await bind()) return true;
+      } catch { /* No persistence, no consent. */ }
+      try {
+        if (raw && localStorage.getItem(consentKey) === raw) localStorage.removeItem(consentKey);
+        if (raw && localStorage.getItem('nationsim') === url) {
+          if (prior) localStorage.setItem('nationsim', prior);
+          else localStorage.removeItem('nationsim');
+        }
+      } catch { /* storage blocked */ }
+      return false;
+    },
+    async leaveCommunity() {
+      const old = box;
+      try {
+        localStorage.removeItem(consentKey);
+        const purge = old?.revoke();
+        unbind();
+        return purge ? await purge : true;
+      } catch { return false; }
+      finally { if (old && box === old) unbind(); }
+    },
+    observe(kind) {
+      if (!box || stopped) return false;
+      try {
+        const p = getPlayerXZ(), [x, z] = Array.isArray(p) ? p : [p.x, p.z];
+        if (Number.isFinite(x) && Number.isFinite(z)) return box.observe(kind, areaAt(x, z)?.sido);
+      } catch { /* area not loaded */ }
+      return false;
+    },
     world(ms = 4000) {
       if (stopped || !activeWsUrl) return Promise.resolve(null);
       if (ws && ws.readyState === 1) return sendReq({ world: 1 }, 'world', ms);
@@ -626,8 +726,10 @@ export function start({
       logged = false;
       tiles.clear();
       lastSnapMs = null;
-      if (token !== undefined) activeToken = typeof token === 'string' ? token.trim() : '';
+      if (token !== undefined || normWs(newWsUrl) !== activeWsUrl) activeToken = typeof token === 'string' ? token.trim() : '';
       activeWsUrl = normWs(newWsUrl);
+      liveClock = state = null;
+      bind();
       useStatic = !activeWsUrl;
       if (persist) {
         try {
@@ -641,11 +743,13 @@ export function start({
       else poll();
       return status();
     },
-    clock: () => gameClock(nowMs(), clock),
+    clock: () => gameClock(nowMs(), liveClock || clock),
     busy: () => !stopped && (!!loading || (!useStatic && (!ws || ws.readyState === 0 || (subT > 0 && Date.now() - subT < 3000)))),
     agentScale: () => { for (const t of tiles.values()) return t.agentScale; return 1; },
     stop() {
       stopped = true;
+      state = null;
+      unbind();
       gen++;
       if (timer) { clearInterval(timer); timer = 0; }
       if (reconnTimer) { clearTimeout(reconnTimer); reconnTimer = 0; }

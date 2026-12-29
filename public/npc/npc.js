@@ -3736,6 +3736,7 @@ export function createNpcManager(
         // This also fulfils an outstanding walk with a new friend.
         finishFriendWalk(saved[n.uuid]?.bond,companion,simT);
         saveMem(n);
+        globalThis.__game?.nationsim?.observe?.('walk');
         if (life) stopAhead(companion,life.lastWalk);
         companion.afterMeet = undefined;
         companion.bondRead = false;

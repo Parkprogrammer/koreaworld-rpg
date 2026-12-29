@@ -1210,6 +1210,11 @@ class MacroCoupler:
                 cur_sentiment = dict(self.sentiment) if isinstance(self.sentiment, dict) else None
                 cur_cognition = dict(self.cognition) if isinstance(self.cognition, dict) else None
             raw_acts = snap.get("activities") if isinstance(snap.get("activities"), dict) else {}
+            # Weekly policy updates often arrive just after midnight. Use one
+            # observation per served slot, not only the last sleeping population.
+            window = snap.get("activityWindow")
+            if isinstance(window, dict) and isinstance(window.get("activities"), dict) and window["activities"]:
+                raw_acts = window["activities"]
             act_total = sum(float(v) for v in raw_acts.values() if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0)
             if act_total > 1.5:
                 act_shares = {str(k): round(float(v) / act_total, 4) for k, v in raw_acts.items() if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0}
@@ -1236,7 +1241,17 @@ class MacroCoupler:
             if cur_cognition is not None:
                 micro_payload["cognition"] = cur_cognition
 
-            self.macro_client.post_micro(micro_payload)
+            frame = snap.get("community")
+            if frame:
+                # Only the clock crosses this boundary. Realized visits already
+                # contribute through activities, never as a second demand bonus.
+                rev = frame["rev"]
+                micro_payload["served"] = {"v": frame["v"], "instance": frame["instance"], "rev": rev}
+                micro_payload["gameDay"] = rev // 96
+                micro_payload["hour"] = (rev % 96) / 4
+            receipt = self.macro_client.post_micro(micro_payload)
+            if frame and (not isinstance(receipt, dict) or receipt.get("served") != micro_payload["served"]):
+                return {"ok": False, "error": "unsynced_world", "estimated": True}
             state = self.macro_client.get_state()
             directives = self.macro_client.get_directives()
             news = self.macro_client.get_news(limit=self.news_limit)

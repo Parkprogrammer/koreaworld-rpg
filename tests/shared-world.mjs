@@ -1,0 +1,142 @@
+// Two isolated browser profiles and a second tab. Real WebSockets, SQLite and
+// IndexedDB, accelerated synthetic server. Only a reply is deliberately lost.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { PY, runBackbone, stop } from '../research/nationsim/client/live-process.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+execFileSync(PY, ['-B', '-m', 'unittest', 'nationsim.tests.test_shared_world', 'nationsim.tests.test_visit_mix'],
+  { cwd: join(root, 'research'), stdio: 'inherit' });
+const dir = mkdtempSync(join(tmpdir(), 'koop-shared-'));
+const modules = new Map(['nationsim-feed.js', 'community.js'].map(f => ['/' + f, readFileSync(join(root, 'public/nationsim', f))]));
+const http = createServer((req, res) => {
+  if (modules.has(req.url)) res.writeHead(200, { 'content-type': 'text/javascript' }).end(modules.get(req.url));
+  else if (req.url === '/') res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>Shared world test</title>');
+  else res.writeHead(404).end();
+});
+await new Promise(resolve => http.listen(0, '127.0.0.1', resolve));
+const origin = 'http://127.0.0.1:' + http.address().port;
+const errors = [];
+let browser, service;
+let port = 0;
+async function launch(folder) {
+  service = await runBackbone([
+    'research/nationsim/backbone.py', '--profile', 'rtx5080-dev', '--backend', 'numpy', '--device', 'cpu',
+    '--synthetic', '4x4', '--agents', '512', '--port', String(port), '--tick', '.1', '--idle-tick', '.2',
+    '--shared-world', '--state-dir', join(dir, folder), '--shared-hour-s', '4', '--shared-origin', origin,
+  ], root);
+  port = service.port;
+}
+async function halt() {
+  const child = service.p;
+  service = null;
+  await stop(child);
+  assert.equal(child.exitCode, 0);
+}
+async function page(context, sido = '서울') {
+  const tab = await context.newPage();
+  tab.setDefaultTimeout(12000);
+  tab.on('pageerror', e => errors.push(e.message));
+  await tab.goto(origin);
+  await tab.evaluate(async ({ server, region }) => {
+    const { start } = await import('./nationsim-feed.js');
+    window.reports = [];
+    window.server = server;
+    window.WebSocket = class extends WebSocket {
+      constructor(url) {
+        super(url);
+        this.addEventListener('message', ev => {
+          if (window.loseAck && typeof ev.data === 'string' && JSON.parse(ev.data).community?.ack?.length) {
+            ev.stopImmediatePropagation();
+            window.loseAck = false;
+            window.lost = true;
+          }
+        });
+      }
+      send(text) {
+        const m = JSON.parse(text);
+        if (m.community) window.reports.push(m);
+        super.send(text);
+      }
+    };
+    window.feed = start({ wsUrl: server, reconnectBaseMs: 120, reconnectMaxMs: 360,
+      getPlayerXZ: () => [123.456, 987.654], areaAt: () => ({ sido: region, gu: 'private' }) });
+  }, { server: 'ws://127.0.0.1:' + port + '/ws', region: sido });
+  return tab;
+}
+const info = p => p.evaluate(() => feed.community());
+const attached = p => p.waitForFunction(() => feed.community().attached);
+const eligible = p => p.waitForFunction(() => feed.community().instance);
+const consent = p => p.evaluate(() => feed.joinCommunity(server, feed.community().instance));
+const disconnected = p => p.waitForFunction(() => !feed.status().connected && !feed.community().attached);
+
+try {
+  await launch('one');
+  const chrome = '/usr/bin/google-chrome';
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || (existsSync(chrome) ? chrome : undefined) });
+  const mobile = await browser.newContext({ isMobile: true, viewport: { width: 390, height: 844 } });
+  const pc = await browser.newContext();
+  const [a, b] = await Promise.all([page(mobile), page(pc, '부산')]);
+  await Promise.all([eligible(a), eligible(b)]);
+  const id = (await info(a)).instance;
+  assert.equal((await info(b)).instance, id);
+  assert.equal(await a.evaluate(() => feed.observe('meal')), false);
+  assert.equal(await a.evaluate(() => feed.joinCommunity(server + '2', feed.community().instance)), false);
+  assert.deepEqual(await a.evaluate(() => indexedDB.databases()), [], 'a feed link does not opt in');
+  assert.deepEqual(await Promise.all([consent(a), consent(b)]), [true, true]);
+  assert.equal(await b.evaluate(() => feed.observe('salary')), false);
+  assert.equal(await a.evaluate(() => { window.loseAck = true; return feed.observe('meal'); }), true);
+  assert.equal(await b.evaluate(() => feed.observe('meet')), true);
+  await a.waitForFunction(() => window.lost);
+  await b.waitForFunction(() => !feed.community().pending && feed.community().snapshot.areas['서울']?.meal === 4);
+  assert.equal((await info(a)).pending, 1, 'a missed reply preserves the original ID');
+  const first = await a.evaluate(() => reports[0].community.events[0]);
+  assert.deepEqual(Object.keys(first).sort(), ['area', 'base', 'id', 'kind']);
+  await halt();
+  await Promise.all([disconnected(a), disconnected(b)]);
+  const frozen = (await info(a)).snapshot;
+  const other = await page(mobile);
+  await other.waitForFunction(() => feed.community().pending === 1);
+  assert.deepEqual(await Promise.all([a, other].map(p => p.evaluate(() => feed.observe('walk')))), [true, true]);
+  assert.equal(await b.evaluate(() => feed.observe('meal')), true);
+  assert.deepEqual((await info(a)).snapshot, frozen);
+  assert.equal(await b.evaluate(() => feed.leaveCommunity()), true);
+  await a.close();
+  await other.close();
+  const restored = await page(mobile);
+  await restored.waitForFunction(() => feed.community().pending === 3);
+  assert.deepEqual((await info(restored)).snapshot, frozen, 'a local branch never advances the shared revision');
+  await launch('replacement');
+  await restored.waitForFunction(() => feed.community().foreign);
+  assert.equal(await restored.evaluate(() => feed.observe('meet')), false);
+  assert.equal(await restored.evaluate(() => reports.length), 0);
+  await halt();
+  await Promise.all([disconnected(restored), disconnected(b)]);
+  await launch('one');
+  await Promise.all([attached(restored), eligible(b)]);
+  assert.equal(await consent(b), true);
+  await restored.waitForFunction(() => !feed.community().pending);
+  await b.waitForFunction(() => feed.community().snapshot.areas['서울']?.walk === 8);
+  const result = (await info(b)).snapshot;
+  assert.equal(result.instance, id);
+  assert.deepEqual(result.areas, { '서울': { meal: 4, walk: 8 }, '부산': { meet: 4 } });
+  assert.equal((await info(b)).pending, 0, 'revoked grants do not reappear');
+  const batch = await restored.evaluate(() => reports[0].community.events);
+  assert.equal(batch.length, 3);
+  assert.deepEqual(batch[0], first, 'retry reuses the committed observation');
+  assert.equal(await restored.evaluate(() => { feed.stop(); return feed.observe('walk'); }), false);
+  assert.deepEqual(errors, []);
+  console.log('shared world passed', { profiles: 2, offlineQueue: batch.length, areas: result.areas });
+} finally {
+  await browser?.close();
+  if (service) await halt();
+  http.closeAllConnections();
+  await new Promise(resolve => http.close(resolve));
+  rmSync(dir, { recursive: true, force: true });
+}

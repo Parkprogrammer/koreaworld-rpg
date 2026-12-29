@@ -73,6 +73,25 @@ def test_ids_and_profile_in_the_mind_service_format():
     assert mb.age_of("0-9") == 5 and mb.age_of("70+") == 75
 
 
+def test_public_visits_observed_in_absolute_game_hours():
+    R, _, e = _world(t=T0 + 1234.567)
+    i = int(np.flatnonzero(np.isin(e.B.to_numpy(e.s["act"]), (mb.SHOP, mb.LEISURE)))[0])
+    info = talk.agent_info(e, R, i)
+    now = info["now"]
+    p = mb.mind_profile(info, R)
+    assert p["stopStart"] <= p["seenAt"] == (T0 + 1234.567) / 3600 < p["stopEnd"]
+    assert p["stopX"] == int(now["x"] // 20) and p["stopZ"] == int(now["z"] // 20)
+    assert not {"x", "z", "from", "to"}.intersection(p)
+    for act in ("home", "school", "work", "transit"):
+        skipped = mb.to_profile({**info, "now": {**now, "act": act}}, R)
+        assert not any(k.startswith("stop") for k in skipped)
+    moving = mb.to_profile({**info, "now": {**now, "to": [now["x"] + 1, now["z"]]}}, R)
+    assert "stopX" not in moving
+    late = {**now, "day": 2, "t0": DAY - 180, "t1": DAY + 360}
+    p = mb.to_profile({**info, "now": late, "game_s": 3 * DAY + 90})
+    assert p["stopStart"] == 72 - 180 / 3600 and p["stopEnd"] == 72 + 360 / 3600
+
+
 def test_override_changes_only_that_agent(B):
     R, pop, e = _world(B)
     v = mb.OverlayEngine(e)

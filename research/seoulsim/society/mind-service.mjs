@@ -22,6 +22,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MemoryStream } from './memory.mjs';
+import { observationKeys, observeVisit, readEncounter } from './shared-plans.mjs';
 import { RuleBrain, brainFrom } from './llm.mjs';
 import {
   TOPIC_IDS,
@@ -194,7 +195,7 @@ const sanitizeProfile = raw => {
   if (!isPlainObj(raw)) return null;
   const out = {};
   for (const k of Object.keys(raw)) {
-    if (DANGEROUS_KEYS.has(k)) continue;
+    if (DANGEROUS_KEYS.has(k) || observationKeys.has(k)) continue;
     const v = raw[k];
     if (typeof v === 'string') out[k] = v.replace(AI_P, ',').slice(0, 120);
     else if (typeof v === 'number' && Number.isFinite(v)) {
@@ -422,6 +423,7 @@ export class MindService {
     if (cog) out.cog = cog;
     const bh = serializeBehavioralHistory(m.behavioralHistory);
     if (bh) out.bh = bh;
+    if (m.encounter) out.encounter = [m.encounter.peer, m.encounter.at, m.encounter.until];
     return out;
   }
   // promote (or touch) a mind; profile from the caller, the cold summary, or derived from the id
@@ -539,6 +541,7 @@ export class MindService {
     }
     if (c) {
       if (consumeCold) this.cold.delete(id);
+      if (c.encounter) m.encounter = readEncounter(id, c.encounter);
       m.mood = cl(safeFiniteNum(c.mood, 0), -1, 1);
       let maxRestoredId = -1;
       if (Array.isArray(c.mem)) {
@@ -851,7 +854,12 @@ export class MindService {
   async tick(t, ids, profiles = {}) {
     this.ticks++;
     const profMap = isPlainObj(profiles) ? profiles : {};
-    const ms = ids.map(id => this.mind(id, Object.hasOwn(profMap, id) ? profMap[id] : undefined));
+    const ms = ids.map(id => {
+      const p = Object.hasOwn(profMap, id) ? profMap[id] : undefined;
+      const m = this.mind(id, p);
+      observeVisit(m, p, t);
+      return m;
+    });
     const wb = this.worldBrief;
     const wbCtx = briefSummary(wb);
     const briefKey = wb ? `|wb:${wb.gameDay}:${h32((wb.weather?.label || '') + ':' + (wb.topNewsKo || ''))}` : '';
@@ -1685,7 +1693,7 @@ export function serve(ms, port = 8787, opts = {}) {
       send(404, { error: 'not found' });
     } catch (e) { send(500, { error: 'failed' }); }
   });
-  return new Promise(r => srv.listen(port, () => r(srv)));
+  return new Promise(r => srv.listen(port, opts.host, () => r(srv)));
 }
 
 const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
@@ -1699,7 +1707,7 @@ if (isMain) {
   const socialEvery = Math.max(0, +arg('--social-every', 0) || 0);
   const ms = new MindService({ brain: new PooledBrain(brain, { concurrency: +arg('--concurrency', 64) }), hot: +arg('--hot', 20000), stateFile });
   if (loadFile) ms.load(loadFile);
-  const srv = await serve(ms, +arg('--port', 8787), { stateFile });
+  const srv = await serve(ms, +arg('--port', 8787), { stateFile, host: arg('--host', undefined) });
   const timers = [];
   if (stateFile && checkpointEvery > 0) {
     const t = setInterval(() => { try { ms.save(stateFile); } catch {} }, checkpointEvery * 1000);
