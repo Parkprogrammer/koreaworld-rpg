@@ -791,7 +791,7 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['../lib/nearby.js', './ground-behind.js', './block-draw.js']);
     assert.match(rd(f), /import\('\.\/block-draw\.js'\)/);
   } else if (f === 'public/app-ext/block-draw.js') {
-    assert.deepEqual(imps, ['./block-watch.js']);
+    assert.deepEqual(imps, ['./block-watch.js', './block-parts.js']);
   } else if (f === 'public/app-ext/car-draw.js') {
     // Reads a material's numbers the way the joined blocks do, and the planes of the view from the helper of the street boxes.
     assert.deepEqual(imps, ['./block-watch.js', '../props-ext/view-cull.js']);
