@@ -30,6 +30,11 @@ const west=points(153,0,80),east=points(154,0,80);
 assert.ok(west.size>70&&east.size>65);
 for(let v=-80;v<=70;v+=10)for(let u=-20;u<=20;u+=10)
   assert.equal(west.get(base(153,u,v)),east.get(base(154,u,v)),'split hillside at '+[u,v]);
+// The southern parking rows follow their own hillside. Both tiles
+// must stop grading before they flatten the upper end of each bay.
+for(const [u,v] of [[-20,50],[-10,60],[0,60],[-10,70],[0,70]]){
+  assert.ok(!west.has(base(153,u,v))&&!east.has(base(154,u,v)),'parking grade at '+[u,v]);
+}
 const street=points(154,90,20),terrace=points(154,80,20);
 assert.equal(street.get(base(154,80,20)),-2);
 for(const k of terrace.keys())assert.ok(!street.has(k));
@@ -58,6 +63,14 @@ await checkCivic({
   id:site,x:154000,z:299490,ry:0,h:46.12,dem:8.3,
   excludeYards:true,entry:[90,20],fallback:3.5,hidden:[15,15,15],
   clearance:4.3,pathClearance:4.3,meshClearance:4.3,
+  // Four ends on the uphill cut and three isolated lines by the quay.
+  // The next complete rows on both sides must remain available.
+  parkingCells:{
+    clip:[[153951,299533],[153959,299539],[153965,299537],[153981,299549],
+      [154091,299573],[154095,299567],[154097,299563]],
+    keep:[[153979,299551],[153979,299541],[153963,299539],[153955,299541],
+      [154093,299577],[154087,299579]],
+  },
   check({wall,walk,roof,floor,sight,nightAt}){
     // Check the stone beneath each canopy and the ends of both
     // guide strips. Neither trim may introduce a change in level.
@@ -122,6 +135,17 @@ await checkCivic({
     roof?.(94.78,17.1,-.617,.021);
     roof?.(86.17,36.94,3.06,.045);
     roof?.(60.2,61.4,garden,.06);
+    // The serpentine walk and the large circle are separated by turf.
+    // Look under the strings of lights to check all three surfaces.
+    roof?.(66.84,44.26,garden+.017,.004,garden+1);
+    roof?.(67.36,44.26,garden,.004,garden+1);
+    roof?.(67.91,44.26,garden+.043,.004,garden+1);
+    sight?.(67.34,44.26,garden+.011,67.02,44.26,.004);
+    sight?.(66.98,44.26,garden+.026,67.72,44.26,.06);
+    if(nightAt){
+      const bulb=nightAt(73.36,28.75,garden+2.626,72.472,28.75,.004);
+      assert.ok(bulb[0]>200&&bulb[2]<170,'warm pendant by the harbour rail');
+    }
     roof?.(45.11,49.18,16.66,.045);
   }
 });

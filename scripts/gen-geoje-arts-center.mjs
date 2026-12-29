@@ -2,7 +2,7 @@
 // (ODbL), ways 471740995, 471740994, 1249857355 and 1249857548.
 // The two halls open east above the annex garden. The shell profiles,
 // levels, steps and glazing divisions are estimates from exterior views.
-import {addBox,addStrut} from './lib/heritage-park-kit.mjs';
+import {BUCKET,addBox,addStrut} from './lib/heritage-park-kit.mjs';
 import {outward,inset,rect,prism,flat,parapet,farBox} from './lib/modern-kit.mjs';
 import {civicGlass} from './lib/civic-glass.mjs';
 import {civicGrade} from './lib/civic-grade.mjs';
@@ -19,7 +19,6 @@ const coll=[],viewColl=[],viewWalls=[];
 const snow=0xeeefeb,pearl=0xe2e6e4,alloy=0xc4cdd0,dull=0xa2adb0,slate=0x72818a;
 const ink=0x20333a,basalt=0x435258,copper=0xac6a3d,wood=0x985a34;
 const plaster=0xe3e0d6,marble=0xc7c6b8,stone=0xa8a99f,flint=0x8b8c84;
-const grass=0x78954a;
 const {sin,cos,PI,hypot,round,min,max}=Math;
 const box=(...a)=>addBox(b,...a),beam=(p,q,w,c)=>addStrut(b,p,q,w,c);
 const quad=(p,q,r,s,c)=>b.pushQuad(0,p,q,r,s,c);
@@ -27,8 +26,13 @@ const east=(u,a,d,y,h)=>[[u,y,d],[u,y,a],[u,h,a],[u,h,d]];
 const south=(a,d,y,h,v)=>[[a,y,v],[d,y,v],[d,h,v],[a,h,v]];
 const plan=project([[-40.4,6.2],[-29,-2],[-23,-39],[-26,-78.3],[-16,-82.4],
   [18.8,-56],[42.4,-39],[55.78,-42.5],[72.53,-12.27],[81.8,-10.35],
-  [90.8,7.2],[96,10.1],[96,25.7],[92.12,28.45],[92.04,76.48],
-  [78.93,95.08],[53.69,106.32],[34,70.64],[17.1,69.1],[-43.14,32.97]]);
+  // Follow the ends of the parking rows below the garden. Include
+  // their last stripes where the service lane bends toward the port.
+  [90.8,7.2],[96,10.1],[96,25.7],[92.12,28.45],[92.13,67.2],
+  [94.8,73.24],[88.53,83.53],[86.71,84.21],[78.93,95.08],[53.69,106.32],
+  // The south side follows the earth cut under the upper terrace.
+  [34,70.64],[17.1,69.1],[-8.81,53.58],[-16.2,59.73],[-17.51,49.07],
+  [-27.32,43.24],[-41.17,46.74],[-49.72,40.32],[-47.47,35.6],[-43.14,32.97]]);
 function barrier(P,h,low){
   viewColl.push(coll.length);
   coll.push({pts:project(outward(P)),h,...(low==null?{}:{low})});
@@ -360,7 +364,33 @@ const lawn=[[50.33,-37.41],[54.24,-39.39],[67.67,-14.81],[74.81,2.68],
   [38.72,70.58],[39.97,56.82],[50.13,56.82],[50.13,21.91],
   [45.76,13.94],[45.32,-13.6]];
 block(annex,skirt-.32,garden-.253,basalt);
-deck(lawn,garden-.668,garden,snow,grass);
+// Reuse the unused strip east of the glass bays. The two runs of
+// festoon lighting also determine the falloff across the mown turf.
+const strings=[[52.33,18.26,63.13],[72.46,23.12,79.42]];
+function gardenLight(x,z){
+  let glow=0;
+  for(const [u,a,d] of strings){
+    const v=max(a,min(z,d)),r=hypot(u-x,v-z);
+    const shade=.81-.19*cos(10*PI*(v-a)/(d-a));
+    glow+=shade*max(0,1-r*r/24)**2;
+  }
+  const l=round(24*glow);
+  return [5+3*l,8+2*l,6+l];
+}
+const scale=1.72;
+for(let j=105;j<=362;j++)for(let i=410;i<=507;i++){
+  const x=37+(i-413)/scale,z=-40+(j-110)/scale;
+  const band=Math.floor((z+x*.21)/3.75)&1;
+  const k=band*6+round(1.8*sin(x*3.1+z*2.2)+1.8*cos(z*.46-x*.11));
+  skin.setPixel(i,j,[112+k,149+k,65+k],gardenLight(x,z));
+}
+prism(b,lawn,garden-.668,garden,snow,{bottom:true,top:false});
+flat({pushTri(bucket,p,q,r,color){
+  if(!b.pushTri(bucket,p,q,r,color))throw Error('Degenerate garden');
+  for(const [u,,v] of [p,q,r])
+    skin.uv.push((413.5+(u-37)*scale)/512,(110.5+(v+40)*scale)/512);
+}},lawn,garden,0xffffff,{bucket:BUCKET.WATER});
+plane(lawn,garden);
 barrier(lawn,garden-.021,garden-.668);
 for(let i=0;i<annex.length;i++){
   const [a,v]=annex[i],[d,w]=annex[(i+1)%annex.length],L=hypot(d-a,w-v);
@@ -504,17 +534,18 @@ for(const [p,q] of [[[79.32,69.86],[83.23,69.86]],[[89.12,69.86],[90,69.86]],
 
 // On the garden a sinuous band of stone joins two round clearings.
 // A warm string of low lights follows the open side facing the port.
-function pathArc(cx,cz,r0,r1,start,end,y,c,n){
-  const vertex=(i,r)=>[cx+r*cos(start+(end-start)*i/n),y,cz+r*sin(start+(end-start)*i/n)];
+function clearing(cx,cz,r,n,height,fill,rim=0){
+  const vertex=(i,R,h=height)=>[cx+R*cos(i*2*PI/n),garden+h,cz+R*sin(i*2*PI/n)];
   for(let i=0;i<n;i++){
-    const p=vertex(i,r0),q=vertex(i+1,r0),r=vertex(i+1,r1),s=vertex(i,r1);
-    if(r0===0)b.pushTri(0,p,r,s,c);
-    else quad(p,q,r,s,c);
+    const p=vertex(i,r),q=vertex(i+1,r);
+    const a=rim?vertex(i,r-rim):p,d=rim?vertex(i+1,r-rim):q;
+    b.pushTri(0,[cx,garden+height,cz],d,a,fill);
+    if(rim)quad(a,d,q,p,marble);
+    quad(vertex(i+1,r,-.012),vertex(i,r,-.012),p,q,stone);
   }
 }
-pathArc(61.83,44.26,0,6.13,0,2*PI,garden+.017,plaster,44);
-pathArc(61.83,44.26,6.13,6.42,0,2*PI,garden+.017,marble,44);
-pathArc(62.73,73.42,0,3.96,0,2*PI,garden+.023,marble,37);
+clearing(60.6,44.26,6.42,44,.017,plaster,.29);
+clearing(62.73,73.42,3.96,36,.023,marble);
 // A gravel path bends east around the main clearing, then turns west
 // to meet the top of the lower stairs without crossing the other lawn.
 function promenade(t,w){
@@ -523,17 +554,38 @@ function promenade(t,w){
   const d=7.84*2*PI*sin(a+.49),L=hypot(d,64.9);
   return [x+64.9*w/L,garden+.043,z-d*w/L];
 }
-for(let i=0;i<64;i++){
-  for(const [p,q,c] of [[-1.19,-.97,snow],[-.97,.97,i%3===2?flint:stone],[.97,1.19,snow]]){
-    quad(promenade(i/64,p),promenade((i+1)/64,p),promenade((i+1)/64,q),promenade(i/64,q),c);
+// Unwrap the gravel along the path. A sample under a string should
+// see the same wash of light on both sides of the edging.
+const sections=54;
+for(let j=402;j<=428;j++)for(let i=214;i<=492;i++){
+  const [x,,z]=promenade((i-218)/(sections*5),(j-415)*(-.97/9));
+  const k=round(2*sin(i*22+j*j)+cos(i*i+3*j)*1.5)*6;
+  skin.setPixel(i,j,[169+k,165+k,154+k],gardenLight(x,z));
+}
+const foot=([u,,v])=>[u,garden-.013,v];
+for(let i=0;i<sections;i++){
+  const edge=w=>[promenade(i/sections,w),promenade((i+1)/sections,w)];
+  const [a,d]=edge(-.97),[e,f]=edge(.97);
+  skin.paint([a,d,f,e],218+5*i,223+5*i,406,424);
+  for(const side of [-1,1]){
+    const [p,q]=edge(side*1.19);
+    const color=i%2?plaster:snow;
+    if(side<0)quad(p,q,d,a,color);
+    else quad(e,f,q,p,color);
+    const [l,h]=side<0?[p,q]:[q,p];
+    quad(foot(l),foot(h),h,l,stone);
   }
+}
+for(const t of [0,1]){
+  const q=t?1.19:-1.19,p=promenade(t,-q),r=promenade(t,q);
+  quad(foot(p),foot(r),r,p,stone);
 }
 for(const [u,v] of [[53.25,27],[75.42,41.51],[75.42,57.6],[51.72,71.12],[56.15,85.43]]){
   for(const x of [-.216,0,.216])box(u+x-.094,u+x+.094,garden+.39,garden+.47,v-1.48,v+1.48,wood);
   for(const z of [v-1.16,v+1.16])box(u-.274,u+.274,garden-.01,garden+.41,z-.071,z+.071,basalt);
   barrier(rect(u-.307,u+.307,v-1.48,v+1.48),garden+.47,garden);
 }
-for(const [u,a,d] of [[52.33,18.26,63.13],[72.46,23.12,79.42]]){
+for(const [u,a,d] of strings){
   const n=5,L=(d-a)/n;
   for(let i=0;i<n;i++){
     const A=a+i*L,B=A+L,Y=garden+3.11;
@@ -542,13 +594,25 @@ for(const [u,a,d] of [[52.33,18.26,63.13],[72.46,23.12,79.42]]){
       barrier(rect(u-.064,u+.064,z-.064,z+.064),Y,garden);
     }
     const H=t=>Y-.34*sin(PI*t);
-    for(let j=0;j<6;j++){
-      const t=j/6,v=A+t*L,y=H(t);
-      beam([u,y,v],[u,H(t+1/6),v+L/6],.016,ink);
-      if(j){
-        const k=y-.129;
-        lit(east(u+.029,v-.047,v+.047,k,y-.031),'warm');
-        lit(south(u-.051,u+.051,k,y-.03,v),'warm');
+    // Share the cross section at each bend to meet the pendant
+    // without gaps or end caps between adjacent lengths of cable.
+    function cable(j){
+      const y=H(j/6),v=A+j*L/6;
+      return [[u,y+.017,v],[u-.016,y-.009,v],[u+.016,y-.009,v]];
+    }
+    let section=cable(0);
+    for(let j=1;j<=6;j++){
+      const next=cable(j);
+      for(let k=0;k<3;k++){
+        const m=(k+1)%3;
+        quad(section[k],section[m],next[m],next[k],ink);
+      }
+      section=next;
+      if(j<6){
+        const v=A+j*L/6,y=H(j/6),k=y-.162;
+        lit([[u+.012,k,v+.069],[u+.012,k,v-.069],
+          [u+.012,y-.006,v-.037],[u+.012,y-.006,v+.037]],'warm');
+        lit([[u-.069,k,v],[u+.069,k,v],[u+.037,y-.006,v],[u-.037,y-.006,v]],'warm');
       }
     }
   }
@@ -603,6 +667,9 @@ function hillside(){
     for(let v=-80;v<=70;v+=10)for(let u=-40;u<=30;u+=10){
       if(tx===153&&u>20||tx===154&&u< -20)continue;
       if(u<=-30&&(v< -10||v>40)||u<=-20&&v>50||u>10&&v< -50||u===30&&v< -30)continue;
+      // Return to the original slope south of the upper terrace.
+      // A wider step here tips the parking rows below the retaining wall.
+      if(u===-20&&v===50||(u===-10||u===0)&&v>=60)continue;
       const rise=max(-4.3,min(1.08,.78-.028*u-.044*max(0,Math.abs(v)-21)));
       cells.push([key(u,v)-ref,round(10*rise)]);
     }
