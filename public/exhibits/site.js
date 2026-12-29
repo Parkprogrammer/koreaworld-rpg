@@ -34,6 +34,8 @@ export function createExhibit(K, site) {
       const kind = kinds[e.kind], f = frameOf(e, x0, z0, H), gates = e.gate ? [[e.gate.z, e.gate.side]] : [], ramp = e.gate ? gangway(e, f, kind.edge(e, e.gate.z), H, wet) : null;
       let b = e.board && { x: x0 + e.board[0], z: z0 + e.board[1], yaw: f.yaw + PI / 2 };
       if (ramp) { const [x, z] = world(ramp, 2.1, -.6); b = { x, z, yaw: ramp.yaw + PI }; }
+      if (!b && e.gate) b = { x: x0 + site.walk.at[0], z: z0 + site.walk.at[1], yaw: yawOf(site.walk.heading) + PI / 2 }; // no way on board from this shore
+      if (!b) { const [a, c, turn] = kind.beside(e), [x, z] = world(f, a, c); b = { x, z, yaw: f.yaw + turn }; }
       return { e: { ...e, gates }, kind, f, ramp, board: { ...b, y: H(b.x, b.z) } };
     });
   }
@@ -74,7 +76,7 @@ export function createExhibit(K, site) {
     if (!want) { stage.chains.forEach(lift); stage.chains = null; return; }
     const on = solidsOf().under(st.pos);
     if (stage.on.includes(on)) return;
-    stage.chains = stage.all.filter(p => p.ramp).map(p => place([chainSolid(), p.ramp]));
+    stage.chains = stage.all.flatMap(p => { const bar = p.ramp ? chainSolid() : p.kind.chain?.(p.e); return bar ? [place([bar, p.ramp || p.f])] : []; });
   }
   /** The ground comes in finer while one walks up: then everything is laid out again */
   const moved = () => stage.all.some(p => (p.ramp && abs(H(p.ramp.x, p.ramp.z) - p.ramp.y) > .2) || (p.e.on !== 'sea' && abs(frameOf(p.e, x0, z0, H).y - p.f.y) > .2) || (p.e.gate && !p.ramp && gangway(p.e, p.f, p.kind.edge(p.e, p.e.gate.z), H, wet)));
@@ -110,7 +112,7 @@ export function createExhibit(K, site) {
     } finally { busy = false; }
   }
   function study(e) {
-    read(boardLines(e, K.L));
+    read([...boardLines(e, K.L), ...(e.gate || !site.hours ? [] : gateLines(site, hoursOn(site, day), K.L))]);
     const seen = K.kept.seen ||= {};
     if (!seen[e.ko]) { seen[e.ko] = 1; K.save(); K.reward(5); }
   }

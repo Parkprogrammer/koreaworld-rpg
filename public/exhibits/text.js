@@ -27,7 +27,7 @@ export const shutLine = (state, [a, b]) => [SHUT[state], { a: clock(a), b: clock
 export function gateLines(site, [a, b], L) {
   const name = L(site.ko), lines = [site.hours ? ['🎫 {name}: 오늘 {a}부터 {b}까지', { name, a: clock(a), b: clock(b) }] : ['🎫 {name}: 언제나 열려 있습니다', { name }]];
   if (site.works) return [lines[0], shutLine('works', [a, b])];
-  lines.push(site.fee ? ['🎫 어른 {won}원', { won: site.fee.toLocaleString('ko-KR') }] : ['🎫 돈을 받지 않습니다', {}]);
+  if (site.fee !== undefined) lines.push(site.fee ? ['🎫 어른 {won}원', { won: site.fee.toLocaleString('ko-KR') }] : ['🎫 돈을 받지 않습니다', {}]);
   if (site.rest) lines.push([site.rest.moves ? '🎫 {day}요일에 쉽니다. 공휴일이면 엽니다' : '🎫 {day}요일에 쉽니다', { day: L(DOW[site.rest.week]) }]);
   return lines;
 }

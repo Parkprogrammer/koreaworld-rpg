@@ -3,7 +3,7 @@
 const { PI, abs, cos, hypot, max, min, sin } = Math;
 
 /** Smooth skin over a grid of points, rows[i][j] = [x, y, z]. Outside is where (next column) x (next row) points; flip turns it round.
- *  col: a colour, or (i, j) => colour of a face. closed: the last column joins the first. crease: neighbouring faces that turn more than this (cosine) keep an edge */
+ *  col: a colour, or (i, j) => colour of a face, null for an opening. closed: the last column joins the first. crease: neighbouring faces that turn more than this (cosine) keep an edge */
 export function skin(S, rows, col, { closed = false, flip = false, crease = .5 } = {}) {
   const n = rows.length - 1, m = rows[0].length - (closed ? 0 : 1), w = rows[0].length, face = [];
   const at = (i, j) => rows[i][(j + w) % w];
@@ -24,6 +24,7 @@ export function skin(S, rows, col, { closed = false, flip = false, crease = .5 }
     const own = near(i, j);
     if (!own) continue;
     const c = typeof col === 'function' ? col(i, j) : col;
+    if (!c) continue; // an opening
     let ring = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]];
     if (flip) ring = ring.reverse();
     const P = ring.map(([a, b]) => at(a, b)), N = ring.map(([a, b]) => corner(own, a, b));

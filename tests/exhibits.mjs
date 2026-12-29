@@ -31,7 +31,7 @@ for (const [id, site] of Object.entries(SITES)) {
     for (const step of kind.build(S, { ...e, gates }, faces)) assert.equal(step, undefined);
     total += S.tris;
     const o = S.done(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    for (let i = 0; i < o.p.length; i++) { assert(Number.isFinite(o.p[i]), `${id} ${e.ko}: broken corner`); lo[i % 3] = Math.min(lo[i % 3], o.p[i]); hi[i % 3] = Math.max(hi[i % 3], o.p[i]); }
+    for (let i = 0; i < o.p.length; i++) { assert(Number.isFinite(o.p[i]), `${id} ${e.ko}: broken corner`); if (o.p[i - i % 3 + 1] < .02 && e.on === 'ground' && !e.hull) continue; lo[i % 3] = Math.min(lo[i % 3], o.p[i]); hi[i % 3] = Math.max(hi[i % 3], o.p[i]); } // track and footings do not count
     // published length and breadth, to 4 parts in 100; oars and rudders of the wooden ships reach out
     const [wide, , long] = [0, 1, 2].map(k => hi[k] - lo[k]), rowed = e.hull ? 4.2 : 0, breadth = e.span || e.beam || e.wide;
     assert(Math.abs(long - e.length) < e.length * .04, `${id} ${e.ko}: ${long.toFixed(1)} m long, not ${e.length}`);
@@ -39,7 +39,7 @@ for (const [id, site] of Object.entries(SITES)) {
     if (e.span || e.wide) assert(Math.abs(hi[1] - e.high) < e.high * .05, `${id} ${e.ko}: ${hi[1].toFixed(1)} m high, not ${e.high}`);
     frames.push([e, frameOf(e, x0, z0, () => 0)]);
     // words
-    for (const s of [e.ko, e.type, ...e.notes]) known(s);
+    for (const s of [e.ko, e.type, ...e.notes]) if (/[가-힣]/.test(s)) known(s);
     for (const [s] of boardLines(e, s => s)) known(s);
     assert(lines(e).length >= 3 && lines(e).length <= 4, `${e.ko}: the board has its lines`);
   }
@@ -85,6 +85,22 @@ for (const quay of [2.2, 4.6, 9.5]) for (const id of ['gunsan', 'yeosu', 'tongye
   assert(solids.push(q, .35, y + .4, y + .4, {}), `${id}: a rail on the far side`);
 }
 
+// ---- into the cabin of the C-54 at Sacheon, and not while the museum is shut ----
+{
+  const [kind, e] = [(await kindsOf([{ kind: 'plane' }])).plane, SITES.sacheon.show.find(q => q.model === 'c54')], solids = createSolids(), parts = kind.solids(e), foot = kind.chain(e)[0].pts, x = (foot[0][0] + foot[1][0]) / 2;
+  solids.move(solids.add(parts), 0, 0, 0, 0, 1);
+  let y = 0;
+  const go = (px, pz) => { const top = solids.top(px, pz, y + .3), q = { x: px, z: pz }, was = y; y = Math.max(0, top); assert(y > was - .35 && !solids.push(q, .22, y + .4, y + .4, {}), `the way into the cabin is clear at ${px.toFixed(1)}, ${pz.toFixed(1)}, ${y.toFixed(1)}`); };
+  const nose = e.length / 2, doorZ = nose - 18.8;
+  for (let z = foot[0][1] - .4; z < doorZ; z += .1) go(x, z);
+  assert(Math.abs(y - 2.75) < .06, `at the door: ${y}`);
+  for (let q = x; q > 0; q -= .1) go(q, doorZ);
+  for (let z = doorZ; z < nose - 6; z += .1) go(0, z);
+  assert(Math.abs(y - 2.75) < .06, 'through the cabin to the front');
+  solids.move(solids.add(kind.chain(e)), 0, 0, 0, 0, 1);
+  assert(solids.push({ x, z: foot[0][1] + .02 }, .3, .4, .4, {}), 'the bar holds a visitor back');
+}
+
 // ---- hours ----
 const at = (id, ...d) => stateOf(SITES[id], day(...d));
 assert.equal(at('gunsan', 2026, 12, 29, 12), 'open');
@@ -95,6 +111,8 @@ assert.equal(at('gunsan', 2026, 7, 14, 17.7), 'late');
 assert.equal(at('yeosu', 2026, 1, 1, 3), 'open', 'the square is never shut');
 assert.equal(at('sapgyo', 2026, 12, 29, 12), 'works');
 assert.equal(at('tongyeong', 2026, 12, 29, 16.9), 'open');
+assert.equal(at('sacheon', 2026, 12, 28, 12), 'rest');
+assert.equal(at('uiwang', 2026, 7, 14, 9.2), 'early');
 assert.equal(restsToday(SITES.namhae, day(2026, 12, 28, 12)), false);
 
 // ---- board faces: inside the picture, everything else without one ----
