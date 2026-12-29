@@ -5,7 +5,6 @@ import { TYPES } from './types.js';
 
 const { PI, abs, cos, sin } = Math;
 const GLASS = [.13, .19, .24], TYRE = [.09, .09, .10], STEEL = [.60, .62, .64], DARK = [.10, .11, .12], PROP = [.16, .16, .17], TIP = [.82, .66, .16], LINING = [.72, .73, .70], CARPET = [.34, .36, .38], SEAT = [.28, .35, .44], PAD = [.58, .57, .54];
-const SIDES = 20; // corners of a ring
 
 /** Lifting surface on both sides: rows [share of the half span, height, z behind the nose, chord, thickness] */
 function pair(S, rows, half, nose, col) { for (const s of [-1, 1]) wing(S, rows.map(([k, y, z, c, t]) => [s * k * half, y, nose - z, c, t]), col); }
@@ -28,6 +27,7 @@ export function* plane(S, { model, length, span }) {
   const T = TYPES[model], nose = length / 2, half = span / 2, C = T.cabin, { trim = T.skin } = T;
   const rings = T.body.map(([z, y, rx, ry = rx, p = 2]) => [nose - z, y, rx, ry, p]).reverse(); // from the tail forwards
   const cut = C ? [nose - C.door[1], nose - C.door[0]] : null;
+  const SIDES = T.jet || T.nosed ? 14 : 20; // corners of a ring
   if (C) for (const z of cut) if (!rings.some(r => abs(r[0] - z) < .01)) { const i = rings.findIndex(r => r[0] > z), [a, b] = [rings[i - 1], rings[i]], k = (z - a[0]) / (b[0] - a[0]); rings.splice(i, 0, a.map((v, e) => v + (b[e] - v) * k)); }
   const open = i => C && abs(rings[i][0] - cut[0]) < .01;
   const door = j => { const a = (j + .5) / SIDES * 2 * PI + PI / SIDES; return cos(a) > .75 && sin(a) > -.7 && sin(a) < .62; };

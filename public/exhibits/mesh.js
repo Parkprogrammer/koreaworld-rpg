@@ -9,8 +9,8 @@ export function uvOf(o, faces) {
 }
 export function siteMaterial(THREE, map) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .08, envMapIntensity: .55, map });
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'if (vMapUv.x < .995) diffuseColor *= texture2D(map, vMapUv * 1.0082308);'); };
-  m.customProgramCacheKey = () => 'exhibits-1';
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'if (vMapUv.x < .995) diffuseColor.rgb *= pow(texture2D(map, vMapUv * 1.0082308).r, 2.2) * vec3(.9, .97, 1.);'); };
+  m.customProgramCacheKey = () => 'exhibits-2';
   return m;
 }
 export function siteMesh(THREE, o, faces, material, name, x, z) {

@@ -1,4 +1,4 @@
-// The boards beside the exhibits: name, kind, years and size in Korean on one small picture for the whole place, and the stand that carries it.
+// The boards beside the exhibits: name, kind, years and size in Korean on one small grey picture for the whole place (a byte for a dot), and the stand that carries it.
 import { sizes } from './text.js';
 
 const W = 256, H = 170, COLS = 3;
@@ -17,13 +17,13 @@ export function picture(THREE, show) {
   c.width = w; c.height = h;
   show.forEach((e, i) => {
     const x = i % COLS * W, y = Math.floor(i / COLS) * H, [name, ...rest] = lines(e);
-    g.fillStyle = '#1f3a4d'; g.fillRect(x, y, W, H); g.fillStyle = '#eef0ea'; g.fillRect(x + 5, y + 52, W - 10, H - 57);
+    g.fillStyle = '#3a3a3a'; g.fillRect(x, y, W, H); g.fillStyle = '#eeeeee'; g.fillRect(x + 5, y + 52, W - 10, H - 57);
     g.textBaseline = 'middle';
     g.fillStyle = '#ffffff'; g.font = '700 27px sans-serif'; g.fillText(name, x + 14, y + 28, W - 28);
-    g.fillStyle = '#20282c'; rest.forEach((t, k) => { g.font = `${k ? 400 : 700} 19px sans-serif`; g.fillText(t, x + 14, y + 74 + k * 32, W - 28); });
+    g.fillStyle = '#262626'; rest.forEach((t, k) => { g.font = `${k ? 400 : 700} 19px sans-serif`; g.fillText(t, x + 14, y + 74 + k * 32, W - 28); });
   });
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  t.format = THREE.RedFormat; t.unpackAlignment = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
   return t;
 }
 /** Stand at the origin of S, read from +z. faces collects [first triangle, cell] for the picture */
