@@ -56,7 +56,7 @@ import { carWet } from './fleet/finish-values.js';
 
 import { chunkSpecies } from './tree-species.js';
 import { crownMap, midTreeGeometry, sprayVertices, LEAF_F, PINE_F, TWIG_F } from './tree-distance.js';
-import { treeInstances, treePacker } from './tree-shadows.js';
+import { prepareStands, treeInstances, treePacker } from './tree-shadows.js';
 import { fitTreesToWalls, clearOfSignals } from './tree-walls.js';
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
 import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_PINE, SNOW_U, SNOW_BARK, BLOOM_V, BLOOM_F, markCherry, snowLineTrees } from './tree-wind.js';
@@ -2815,6 +2815,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!e.prep) { e.deferDet = fast && lod === 'near' && !!b.det; e.prep = assemble(b, e.deferDet, deadline !== Infinity); }
     const step = resumeCommit(e, deadline);
     if (!step.done) return null;
+    // Flights can draw several uploads without a tick in between. Partition
+    // each species on the completed job, where late railway surveys can
+    // still invalidate all three handles sharing its rows (rail-reserve).
+    if (fast) for (const h of step.value.userData.shell || []) {
+      if (!h.p || (h.lod || h).cells) continue;
+      prepareStands(h);
+      if (performance.now() >= deadline) { e.ready = step; return null; }
+    }
     // Not before now: a finished tile may have waited a frame beside the one it replaces.
     for (const range of step.value.userData.shell || []) if (range.vis) range.vis.visible = true;
     cClr(k, tk); cancelSign(k);

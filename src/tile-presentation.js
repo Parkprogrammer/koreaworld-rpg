@@ -83,11 +83,15 @@ export function createTilePresentation(scene, pool, free, dispose, mask) {
     e.waiting = true;
     node.visible = false;
     if (e.lakeMesh) e.lakeMesh.visible = false;
+    let trees = 0;
     for (const h of ranges) if (h.p) {
+      // Only the distant pool has one entry per tree in both tile LODs.
+      if (h.p.im?.treeSlot?.startsWith('far')) trees += h.a.length / 16;
       detachTrees(h);
-      if (!e.treeAt) { e.treeAt = ranges.length; staged.push(e); }
+      if (!e.treeAt && !(h.lod || h).cells) { e.treeAt = ranges.length; staged.push(e); }
     }
-    pool.stage(ranges, e.tx, e.tz, size, reveal);
+    e.treeCount = trees;
+    pool.stage(ranges, e.tx, e.tz, size, reveal, trees + (e.back?.treeCount || 0));
   }
 
   function evict(e) {
@@ -102,7 +106,7 @@ export function createTilePresentation(scene, pool, free, dispose, mask) {
       const e = staged[staged.length - 1];
       const h = (e.group || e.mesh).userData.shell[--e.treeAt];
       if (!e.treeAt) staged.pop();
-      if (!h.p) continue;
+      if (!h.p || (h.lod || h).cells) continue;
       prepareStands(h);
       if (now() >= end) break;
     }
