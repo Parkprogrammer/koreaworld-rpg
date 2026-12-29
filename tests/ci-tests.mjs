@@ -24,6 +24,19 @@ function readTest(name) {
 }
 const plan = (files, tests, read = readTest, manifests) => buildPlan(files, tests, read, manifests);
 
+// A new journey may need a district supplement even when the mail packs stay unchanged.
+for (const path of [
+  'public/journey/regional-pass/outings/gb.json',
+  'public/journey/regional-pass/access/journeys/index.json',
+  'public/journey/regional-pass/access/packs/q42089.json',
+  'public/journey/regional-pass/tourism.js',
+  'public/data/regional-pass/heritage-tourism.json',
+  'scripts/regional-pass/atlas-build.mjs',
+  'scripts/regional-access/journeys.mjs',
+]) {
+  assert.ok(plan([path], undefined, () => '').selected.has('access-journeys.mjs'), path);
+}
+
 for (const path of ['public/data/connection-rail/gyeongbuk.json', 'public/data/connection-local/gyeongbuk.json',
   'scripts/journey/rail-connection-packs.mjs']) {
   const selected = plan([path], undefined, () => '').selected;

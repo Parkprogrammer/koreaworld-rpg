@@ -1020,6 +1020,10 @@ const owners = [
   [/^(?:public\/journey\/visit\/|scripts\/heritage-kr\/(?:walks|tree-walk[\w-]*)\.mjs|data\/heritage\/(?:protected-trees|khs-sites)\.csv|public\/data\/heritage-kr\/)/, ['heritage-walks']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
   [/^public\/(?:journey\/regional\/|phone\/phone\.js)/, ['regional-life', 'regional-itinerary', 'regional-progress', 'regional-phone']],
+  // Journey facility keys are generated from both district outings and atlas routes.
+  [/^public\/journey\/regional-pass\/(?:outings\/|access\/(?:journeys|packs)\/|(?:outings-data|tourism|trails|bus|ferry|delivery|heritage-pack|transit-extra|port-extra|market-records|access\/(?:packs|ranking))\.js$)/, ['access-journeys']],
+  [/^public\/data\/regional-pass\/(?:heritage-tourism|heritage-trails|transit-bus|port-yeosu|market-circuits)\.json$/, ['access-journeys']],
+  [/^scripts\/(?:regional-access\/(?:journeys|build|sources|points)|regional-pass\/atlas-build)\.mjs$/, ['access-journeys']],
   [/^public\/journey\/regional-pass\/(?:outings(?:-|\/)|(?:index|planner)\.js$)/, ['outing-favorites', 'outings-ui', 'district-outings', 'regional-pass-planner']],
   [/^public\/(?:journey\/(?:regional\/|islands\/network\.js|rural\/places\.js)|data\/trails\/catalog\.json)/, ['regional-outings']],
   [/^(?:public\/journey\/meals\/|public\/data\/local-meals\/|scripts\/local-meals\/)/,
