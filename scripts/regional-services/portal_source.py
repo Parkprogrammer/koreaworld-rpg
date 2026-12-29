@@ -77,7 +77,10 @@ def region(item, codes):
     return ""
 
 
-def download(table, read=get, *, classify_library=False, classify_sports=False, classify_markets=False):
+def download(table, read=get, *, classify_library=False, classify_sports=False, classify_markets=False,
+             classify_desks=False):
+    if classify_desks and table != TABLES["touristinfo"]:
+        raise ValueError("Expected a tourist information centre")
     if classify_markets and table != TABLES["traditional"]:
         raise ValueError("Expected a traditional market")
     if classify_sports and table.pk not in (15012890, 15013117):
@@ -116,6 +119,13 @@ def download(table, read=get, *, classify_library=False, classify_sports=False, 
                 "date": item[codes["데이터기준일자"]],
                 "province": region(item, codes),
             })
+            if classify_desks:
+                rows[-1].update(
+                    languages=[item[k + "_GUIDANCE_YN"] for k in ("ENG", "JP", "CH")],
+                    summer=[item["SUMMER_OPER_OPEN_HHMM"], item["SUMMER_OPER_CLOSE_HHMM"]],
+                    winter=[item["WINTER_OPER_OPEN_HHMM"], item["WINTER_OPER_CLOSE_HHMM"]],
+                    holidays=item["RSTDE"],
+                )
             if classify_sports:
                 if table.pk == 15012890:
                     rows[-1].update(sports=item[codes["공원보유시설(운동시설)"]], free=False)
