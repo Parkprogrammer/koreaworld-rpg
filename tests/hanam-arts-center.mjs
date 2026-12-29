@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {sampleTri} from '../src/streamer.js';
 import {checkCivic} from './helpers/civic-landmark.mjs';
 import {checkGroundPoints} from './helpers/landmark-grounds.mjs';
 
@@ -20,6 +21,28 @@ assert.ok(!cells.has(0),'preserve the central height sample');
 for(const [k,rise] of cells)assert.ok(k+ref>=0&&k+ref<105**2&&Number.isInteger(rise));
 
 const y=.32;
+// Highest neighbouring ground samples seen on the full and fast tiles,
+// in metres above the reference vertex. Read the actual pad offsets.
+// The rim of the granite reaches partway into each 10 m cell.
+function checkRim(i,j,u,v,heights){
+  const k=j*105+i;
+  const H=[k,k+1,k+105,k+106].map((offset,n)=>cells.has(offset)?cells.get(offset)*.1:heights[n]);
+  assert.ok(sampleTri(H,2,2,i*10,j*10,10,u,v)<y-.04,'ground through paving at '+[u,v]);
+}
+checkRim(-6,0,-53.2,3.2,[0,0,1.3,1.1]);
+checkRim(-5,0,-47.58,7.56,[0,0,1.1,0]);
+checkRim(-5,1,-41.93,11.93,[1.1,0,1.4,0]);
+checkRim(-1,4,-2.47,42.5,[0,0,1.5,0]);
+// The eastern kerb also samples the vertex at (40,70). Keep the
+// original ground there even when the offline terrain is lower.
+assert.ok(!cells.has(7*105+4),'preserve the east kerb');
+checkRim(3,7,35.56,71.95,[0,.6,.9,.9]);
+checkRim(3,7,37.06,70,[0,.6,.9,.9]);
+checkRim(4,6,40,66.21,[0,.6,.6,.7]);
+checkRim(4,6,44.78,60.05,[0,.6,.6,.7]);
+checkRim(6,2,68.05,29.99,[0,0,0,.4]);
+checkRim(6,2,69.94,27.5,[0,0,0,.4]);
+
 const c=Math.cos(1.0795),s=Math.sin(1.0795);
 const foyer=(x,v)=>[-46.91+c*x+s*v,-11.76-s*x+c*v];
 const path=(...P)=>P.map(([u,v,h=y])=>[u,v,h]);

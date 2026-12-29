@@ -37,6 +37,10 @@ The arch on the circular paving, the folded metal under the canopy and the relie
 
 ## 보행과 시야 / Walking and sight lines
 
+빠른 로딩에서 광장 가장자리보다 땅이 51cm 높게 솟는 구간이 있었다. 지형 높이 아홉 곳을 조정했다. 평평한 바닥 일곱 면에서 세 지형을 대조한 191,813개 표본 중 땅이 바닥보다 1.4cm 넘게 높았던 표본은 1,802개에서 0개로 줄었다. 이제 가장 가까운 곳에서도 땅이 바닥 아래로 8cm 이상 내려간다. 동쪽 도로 경계와 높이 기준점은 유지했다.
+
+On fast terrain the ground came through the edge of the square by up to 51 cm. We adjusted nine terrain vertices. Across 191,813 samples on seven level surfaces, comparing all three terrain modes, the number of samples with ground more than 1.4 cm above the floor fell from 1,802 to zero. Even at the closest point the ground is now at least 8 cm below the floor. The east kerb and the reference height are unchanged.
+
 기존 일반 건물 3동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 76개 경로를 각각 왕복했다. 총 143,364스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 30스텝은 높이 차가 20cm 이상이었다. 최대 23.55cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 14.78cm였다.
 
 The model takes the place of 3 generic buildings. The walking code followed 76 routes in both directions on detailed, fast and offline terrain. Across 143,364 steps the walker stayed grounded and within 1 mm of the intended line. At the road edge, 30 steps changed height by at least 20 cm, up to 23.55 cm. Heights there matched the original road to within 0.1 mm. The largest step elsewhere was 14.78 cm.

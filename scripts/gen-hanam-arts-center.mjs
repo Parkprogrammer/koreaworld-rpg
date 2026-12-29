@@ -342,13 +342,25 @@ function foyer(f,u,v,slot,count=6){
 // The lower stage ends in the centre, not at the surrounding streets.
 function courtyard(){
   const ref=47*105+24,cells=[];
+  // The last strip of paving spans two terrain triangles at each
+  // corner. Set back the ground below it, leaving the road alone.
+  // Offsets count 10 m cells from the datum. Rises are decimetres.
+  const rim=new Map([
+    [-5,0,-3],[-5,1,3],[-4,1,-1],[0,4,-2],
+    [3,8,4],[3,7,-7],[4,6,-4],[6,3,-5],[7,2,-3],
+  ].map(([i,j,h])=>[j*105+i,h]));
   for(let j=-8;j<=8;j++)for(let i=-8;i<=10;i++){
-    if(i===0&&j===0)continue;
+    const k=j*105+i;
+    if(k===0)continue;
+    if(rim.has(k)){
+      cells.push([k,rim.get(k)]);
+      continue;
+    }
     const [u,v]=toLocal(i*10,j*10,ry);
     if(u< -54||u>74||v< -42||v>45||u>69&&abs(v-9)>24)continue;
     if(u< -28&&v< -22||u< -25&&v>37)continue;
     const cut=u>0&&u<46&&v> -27&&v<16;
-    cells.push([j*105+i,cut?-44:0]);
+    cells.push([k,cut?-44:0]);
   }
   writeLandmarkPads([[20,2,ref,cells]]);
 }
