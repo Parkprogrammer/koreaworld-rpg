@@ -11,9 +11,13 @@ const data = {
   'data/civic-kr/t_1_-1.json': 'sparse',
   'data/road-signs/0_2.json': 'short',
   'data/nature-search/00.json': '00file',
+  'data/cycle-roads/0.json': 'first0',
+  'data/cycle-roads/1.json': 'first1',
+  'data/cycle-roads/2.json': 'first2',
+  'data/cycle-roads/4.json': 'first4',
 };
 const { direct, packed } = pageKeys(data);
-assert.deepEqual(Object.keys(packed), ['data/heritage-kr/s_-2']);
+assert.deepEqual(Object.keys(packed), ['data/heritage-kr/s_-2_', 'data/cycle-roads/']);
 assert.equal(Object.keys(direct).length, 5);
 
 const page = 'https://example.com/game/sub/';
@@ -36,6 +40,7 @@ for (const [name, key] of Object.entries(data)) {
 }
 for (const name of [-4, -1, '-0', '00', 2, 99999].map(file).concat([
   'https://other.example/' + file(0), '../' + file(0), 'data/heritage-kr/s_-02_1.json',
+  'data/cycle-roads/3.json', 'data/cycle-roads/01.json', 'data/cycle-roads/0_1.json',
   'data/civic-kr/t_1_0.json', 'data/heritage-kr/s_-2_2.json/extra',
 ])) assert.equal(client.__koopKey(name), name);
 assert.equal(client.__koopKey(file(0) + '?mode=1'), page + file(0) + '?mode=1&AAAAAA');

@@ -1,7 +1,8 @@
 // Keep the exact build key of each regional tile without serializing the
 // province-independent path and JSON object slot for every coordinate.
+// Single-axis pages such as cycle roads use the directory as the column.
 // Sparse columns and unrelated data keep the ordinary lookup.
-const tile = /^(data\/[a-z0-9-]+\/(?:[a-z]+_)?(?:0|-?[1-9]\d{0,3}))_(0|-?[1-9]\d{0,3})\.json$/;
+const tile = /^(data\/[a-z0-9-]+\/(?:(?:[a-z]+_)?(?:0|-?[1-9]\d{0,3})_)?)(0|-?[1-9]\d{0,3})\.json$/;
 const empty = '......';
 
 export function pageKeys(data) {
@@ -20,7 +21,7 @@ export function pageKeys(data) {
     rows.sort((a, b) => a[0] - b[0]);
     const start = rows[0][0], count = rows.at(-1)[0] - start + 1;
     if (rows.length < 4 || count > 2 * rows.length) {
-      for (const [z, key] of rows) direct[prefix + '_' + z + '.json'] = key;
+      for (const [z, key] of rows) direct[prefix + z + '.json'] = key;
       continue;
     }
     const slots = Array(count).fill(empty);
