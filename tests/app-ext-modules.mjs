@@ -429,6 +429,7 @@ for (const f of walk('public/app-ext')) {
       'lookup.js': ['./indexing.js'],
       'nearby-index.json': [],
       'walking-index.json': [],
+      'park-index.json': [],
       'nearby.js': ['./indexing.js', './lookup.js', './place.js'],
       'indexing.js': [],
       'place.js': [],
