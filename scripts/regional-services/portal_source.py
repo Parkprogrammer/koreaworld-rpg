@@ -137,6 +137,8 @@ def download(table, read=get, *, classify_library=False, classify_sports=False, 
             if classify_library:
                 rows[-1].update(
                     kind=item[codes["도서관유형"]],
+                    seats=item.get(codes["열람좌석수"]),
+                    books=item.get(codes["자료수(도서)"]),
                     district=item[codes["시군구명"]],
                     unavailable=bool(re.search(
                         r"폐관|임시휴관|폐업|운영중단|리모델링|장기휴관",

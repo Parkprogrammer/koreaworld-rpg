@@ -54,6 +54,19 @@ for (const path of ['public/journey/metro-data.js', 'public/props-ext/regional-m
   assert.ok(plan([path], undefined, () => '').selected.has(name), path);
 }
 
+// District files are resolved at runtime. A single data page or a change
+// to the library classification join must still replay the transit proof.
+const readingPage = plan(['public/data/library-local/cb.json'], undefined, () => '').selected;
+assert.ok(readingPage.has('reading-catalog.mjs'));
+assert.ok(readingPage.has('data-contracts.mjs'));
+const libraryPage = 'public/data/library-buses/119.json';
+for (const path of [libraryPage, 'data/places/public-libraries.json',
+  'scripts/regional-services/import-public-libraries.py', 'scripts/journey/library-bake.mjs']) {
+  const selected = plan([path], undefined, () => '').selected;
+  assert.ok(selected.has('connection-libraries.mjs'), path);
+  if (path===libraryPage) assert.ok(selected.has('data-contracts.mjs'), path);
+}
+
 for (const path of ['src/environment.js', 'src/tree-distance.js', 'src/camera.js', 'src/renderer.js', 'scripts/vite-glsl-minify.mjs', 'src/shaders/fog.frag', 'public/app-ext/street-ao.js', 'public/app-ext/skyline-light.js']) {
   assert.deepEqual(browserChecks([path]), { render: true, flight: false }, path);
 }

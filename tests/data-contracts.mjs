@@ -3,6 +3,8 @@ import { provinces as villageRegions } from '../public/journey/rural/villages/ca
 import { validate as checkVillages } from '../public/journey/rural/villages/directory.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
 import { tours } from '../public/journey/tour-index.js';
+import { libraryAreas } from '../public/journey/reading-areas.js';
+import { libraryRows as readingRows } from '../public/journey/reading-catalog.js';
 import { FILES as STOREFRONTS } from '../public/props-ext/storefronts.js';
 import { PLACES } from '../public/industry/places.js';
 import { parkBuses } from '../public/app-ext/regional/district/park-bus-index.js';
@@ -405,6 +407,17 @@ const tourGuides = tours.map(([id, , url]) => {
   return name;
 });
 assert.equal(new Set(tourGuides).size, tourGuides.length, 'duplicate tour pack');
+const libraryFiles = new Set();
+for (const [region,,url] of libraryAreas) {
+  const name = 'library-local/'+url.pathname.split('/').at(-1);
+  assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
+  assert.ok(!libraryFiles.has(name),name);
+  libraryFiles.add(name);
+  const page = json(name);
+  assert.equal(readingRows(page,region,{x:0,z:0},s=>s).length,page.rows.length,name);
+  provincialGuides.push(name);
+}
+assert.equal(libraryFiles.size,15);
 const museumReader = read('public/journey/museum-directory-core.js').toString();
 for (const [id, province] of Object.entries({
   gg:'경기', gw:'강원', cb:'충북', cn:'충남', jb:'전북', jn:'전남', gb:'경북', gn:'경남', jj:'제주',
