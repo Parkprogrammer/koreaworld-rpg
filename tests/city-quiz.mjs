@@ -2,6 +2,7 @@
 // 틀린 보기가 정답일 수 없음, 굽기 확인, 화면(배너 뒤 열림, 키 1/2/3 와 Esc, 20 s 넘김, 도시마다 한 번, 그만 보기와 다시 켜기, 보상), 영어 화면
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { loadAreas } from '../scripts/regional-services/areas.mjs';
 import { townHalls } from '../scripts/journey/heritage.mjs';
 import { nationalStops } from '../scripts/bus/lib.mjs';
 import { readFileSync } from 'node:fs';
@@ -80,6 +81,35 @@ assert.deepEqual(noQuiz, ['세종']);
 for (const k of ['prov', 'pop', 'food', 'rail']) assert.ok(counts[k] > 0, k);
 // 위치만으로는 틀리는 역(광명 > 안양, 진영 > 창원)은 쓰지 않음
 assert.deepEqual(qz.railOf('경기 안양시'), []); assert.ok(!qz.railOf('경남 창원시').some(i => RAIL_DATA.stations[i][0] === '진영'));
+// Check every eligible station, including those missed by random question draws.
+// The SGIS snapshot uses one province label for Jeonnam and Gwangju.
+{
+  const geo = loadAreas(), owners = new Map();
+  for (const city of CITY_DATA.cities) {
+    for (const i of qz.railOf(city)) {
+      const [name, lat, lon] = RAIL_DATA.stations[i];
+      assert.ok(!owners.has(i), name + ' also assigned to ' + owners.get(i));
+      owners.set(i, city.id);
+      const district = geo.names[geo.at(...toXZ(lat, lon))];
+      if (!district) {
+        // The SGIS snapshot gives no unique district for Seohwaseong.
+        assert.equal(name, '서화성');
+        continue;
+      }
+      const expected = city.id.replace(/^전남 /, '전남광주 ');
+      if (city.id.includes(' ')) assert.ok(district === expected || district.startsWith(expected + ' '), name + ': ' + district);
+      else assert.ok(district.includes(city.name), name + ': ' + district);
+    }
+  }
+  const stationCity = name => owners.get(RAIL_DATA.stations.findIndex(s => s[0] === name));
+  assert.equal(stationCity('천안아산'), '충남 아산시');
+  assert.equal(stationCity('천안'), '충남 천안시');
+  for (const [id, station] of [['충남 천안시', '천안역'], ['충남 아산시', '천안아산역']]) {
+    const draws = [0.999, 0];
+    const question = qz.make(id, () => draws.shift() ?? 0);
+    assert.equal(question.q, '이 도시 ' + station + '에 서는 열차 노선은?');
+  }
+}
 const L = {}, lg = createQuizLog(L);
 assert.ok(lg.due('부산')); lg.mark('부산', 1); assert.ok(!lg.due('부산')); lg.mark('대구', -1);
 assert.deepEqual(lg.stats(), { asked: 1, right: 1 }); lg.off(); assert.ok(!lg.due('인천'));

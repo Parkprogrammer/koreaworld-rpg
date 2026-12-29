@@ -18,7 +18,22 @@ export function createQuizCore({ cities, rail, food, quiz, toXZ }) {
   const provs = [...new Set(cities.map(provOf).filter(Boolean))];
   const rank = new Map(quiz.metroPop.map(([n], i) => [n, i + 1]));
   const foodBy = new Map(food.cities.map(f => [f.id, f.spots.map(s => s[0])]));
-  const railOf = c => rail.stations.map((s, i) => [s, i]).filter(([[n, la, lo]]) => n.includes(c.name) && inCity(c, la, lo)).map(([, i]) => i);
+  // SGIS places Cheonan-Asan in Asan. Both city names and arrival circles
+  // match the station, so keep it out of Cheonan questions and distractors.
+  function namedStations(c) {
+    const stations = [];
+    if (!c) return stations;
+    rail.stations.forEach(([name, lat, lon], i) => {
+      if (!name.includes(c.name) || !inCity(c, lat, lon)) return;
+      stations.push(i);
+    });
+    return stations;
+  }
+  const belongs = (c, i) => rail.stations[i][0] !== '천안아산' || c.id === '충남 아산시';
+  function railOf(city) {
+    const c = raw(city);
+    return namedStations(c).filter(i => belongs(c, i));
+  }
   const linesAt = si => rail.lines.filter(L => L[2].includes(si)).map(L => L[1]);
 
   // 이 도시에서 낼 수 있는 문제 종류
@@ -47,7 +62,7 @@ export function createQuizCore({ cities, rail, food, quiz, toXZ }) {
       wrong = [...foodBy].filter(([id]) => id !== c.id).flatMap(([, v]) => v).filter(n => !mine.includes(n));
       q = '다음 중 이 도시에 있는 시장이나 먹자골목은?'; src = '정류장 이름 (공공 버스 정류장 데이터)';
     } else {
-      const st = railOf(c), on = st.filter(i => linesAt(i).length), si = on[Math.floor(rnd() * on.length)], ls = linesAt(si);
+      const st = namedStations(c), on = st.filter(i => belongs(c, i) && linesAt(i).length), si = on[Math.floor(rnd() * on.length)], ls = linesAt(si);
       a = ls[Math.floor(rnd() * ls.length)];
       wrong = rail.lines.filter(L => !st.some(i => L[2].includes(i))).map(L => L[1]);
       const sn = rail.stations[si][0]; q = `이 도시 ${sn}${sn.endsWith('역') ? '' : '역'}에 서는 열차 노선은?`; src = '철도 노선 지도 (정차역, 추정)';
