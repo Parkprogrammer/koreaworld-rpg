@@ -982,6 +982,7 @@ const owners = [
   [/^(?:public\/(?:phone\/(?:phone\.js|regional-docks\.js|dock-)|data\/(?:regional-docks\.json|dock-trips\/))|scripts\/journey\/dock-)/,
     ['dock-trips', 'phone-docks']],
   [/^public\/(?:journey\/trails\/(?:sports\/|index\.js|line\.js)|data\/regional-sports\/)/, ['sports-loop', 'sports-handset']],
+  [/^(?:(?:scripts|public\/(?:journey|data))\/cycle-atlas\/|data\/places\/cycle-atlas\.json$|public\/journey\/trails\/index\.js$)/, ['cycle-atlas', 'cycle-atlas-ui']],
   [/^scripts\/regional-services\/(?:portal_source\.py|sports\.py|sports-pages\.mjs|areas\.mjs|import-portal\.py)$/, ['sports-loop', 'sports-handset']],
   [/^data\/places\/(?:portal-(?:venues|leisure)\.json|regional-sports\.json|regional-areas\.json\.gz)$/, ['sports-loop', 'sports-handset']],
   [/^public\/visit\/(?:east\/|rig\.js|places\.js)/, ['visit-east', 'visit-east2', 'visit-guards']],
