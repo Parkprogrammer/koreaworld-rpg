@@ -85,7 +85,8 @@ function createChain(renderer, scene, camera, tier) {
   const pipeline = new RenderPipeline(renderer, finish.node);
   pipeline.outputColorTransform = false;
   // The river mirrors this picture in the next one. src/hanriver.js asks for it here, as it does with street-ao.js.
-  const mirror = { ready: false, camera, target: world.renderTarget, get texture() { return upscale.latest.value; }, depth: upscale.lastDepth.depthTexture, linear: true, vp: new Matrix4() };
+  // resolved: its picture is never the one that is being drawn into.
+  const mirror = { ready: false, resolved: true, camera, target: world.renderTarget, get texture() { return upscale.latest.value; }, depth: upscale.lastDepth.depthTexture, linear: true, vp: new Matrix4() };
   scene.userData.mirror = mirror;
 
   // For a view of the street beside the picture, see light/street-glass.js.
