@@ -39,7 +39,7 @@ export function createLive(env, scene) {
     at = {
       K, people, groups, kimchi, snow: t.snow,
       clock: createClock(place.table, place.order),
-      monks: createMonks(THREE, scene, place, groups, { winter: t.winter, ground }),
+      monks: createMonks(THREE, scene, place, groups, { winter: t.winter, low: env.low, ground }),
       folk: createFolk(K, people, place, { low: env.low }),
       acts: createActs(K, createHands(K), place, () => t),
       smoke: createSmoke(THREE, scene),

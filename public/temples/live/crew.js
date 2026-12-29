@@ -6,7 +6,7 @@ import { createWalker, routeOf } from './walker.js';
 
 const GAP = 1.35; // metres between two in the file
 const [FILE, FILE_LOW] = [8, 5];
-const SWEEP = 3;
+export const SWEEP = 3; // of the stretches of the yard
 const KITCHEN = 5;
 const SERVICE = new Set(['dawn', 'late', 'evening']);
 const AT_TABLE = new Set(['breakfast', 'lunch', 'supper']);

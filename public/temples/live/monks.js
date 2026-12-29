@@ -6,12 +6,12 @@ import { calm, handwork, knock, sweep } from './gait.js';
 const REACH = 220;
 const LOOK = 6; // times a second the ground under somebody is read
 
-export function createMonks(THREE, scene, place, groups, { winter, ground }) {
+export function createMonks(THREE, scene, place, groups, { winter, low, ground }) {
   const T = shapes(THREE);
   const all = [];
   for (const g of groups) for (const w of g.walkers) {
     const i = all.length;
-    monk(T, i * BONES, i * 7 + place.x, { dress: g.dress, tool: g.tool, winter, sect: place.sect || 'jogye' });
+    monk(T, i * BONES, i * 7 + place.x, { dress: g.dress, tool: g.tool, winter, low, sect: place.sect || 'jogye' });
     all.push({ g, w, i, y: 0, wait: i % LOOK / LOOK / LOOK, high: null });
   }
   const base = ground(place.x, place.z);
@@ -48,7 +48,7 @@ export function createMonks(THREE, scene, place, groups, { winter, ground }) {
         if (g.what === 'round') knock(rig, b, m.i, at, m.y, since);
         else if (g.what === 'sweep') sweep(rig, b, m.i, at, m.y, t, snow);
         else if (g.what === 'kitchen' && !w.going) handwork(rig, b, m.i, at, m.y, t);
-        else calm(rig, b, m.i, at, m.y);
+        else calm(rig, b, m.i, at, m.y, g.dress === 'robe');
       }
       rig.mesh.visible = seen > 0;
       if (seen) rig.flush();

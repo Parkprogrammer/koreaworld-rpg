@@ -7,6 +7,7 @@ import { hash } from '../../nature/kit.js';
 import { isRestDay } from '../../lib/kr-holidays.js';
 import { gateAt } from '../day.js';
 import { SEAT } from '../pieces/yard.js';
+import { SWEEP } from './crew.js';
 import { routeOf } from './walker.js';
 
 const [MOST, LOW] = [9, 5];
@@ -30,7 +31,8 @@ export function folkCount(place, t, { low = false, wet = false, off = isRestDay(
 export function createFolk(K, people, place, { low }) {
   const gate = routeOf(place, 'gate');
   const on = new Map();
-  const spots = place.pieces.filter(p => ['burner', 'spring', 'sweep', 'lanterns', 'board'].includes(p.role));
+  // the first stretches of the yard are left to those who sweep them
+  const spots = place.pieces.filter(p => ['burner', 'spring', 'lanterns', 'board'].includes(p.role) || (p.role === 'sweep' && p.n >= SWEEP));
   const bench = place.pieces.find(p => p.role === 'bench');
   const from = { x: 0, z: 0 };
   let sitting = null;
