@@ -20,8 +20,7 @@ import { districts as hallDistricts } from '../public/journey/village-halls/cata
 import { validate as checkHalls } from '../public/journey/village-halls/core.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
-import { townshipHubs as villageHubs } from '../public/journey/township-villages.js';
-import { townshipHubs } from '../public/journey/township-index.js';
+import { townshipHubs,villageHubs } from '../public/journey/township-index.js';
 import { pages as storagePages } from '../public/journey/trails/storage/pages.js';
 import { readAreas as storageAreas, readSites as storageSites } from '../public/journey/trails/storage/catalog.js';
 import { areas as cycleAreas } from '../public/journey/trails/cycle-roads/areas.js';
@@ -492,7 +491,7 @@ for (const [area,, guide] of connectionAreas) {
   assert.equal(json(file).area, area, file);
   for (const [folder, directory, consumer] of [
     ['township-buses', townshipHubs, 'public/journey/township-index.js'],
-    ['village-buses', villageHubs, 'public/journey/township-villages.js'],
+    ['village-buses', villageHubs, 'public/journey/township-index.js'],
   ]) {
     const hubs = directory(area);
     assert.ok(hubs.length, area);
