@@ -15,7 +15,7 @@ export function libraryConnections(pack, area, row, position, display) {
   return {library:true,pairs,terms:data.terms.filter(term=>served.has(term))};
 }
 
-export function showLibraryBus(parent,options,row,id,en) {
+export function showLibraryBus(parent,options,row,id,en,lastTrip = {}) {
   if (!parent.open) return;
   const area = districts.find(entry=>entry[1]===id)?.[0];
   if (!area) throw Error('Unknown library bus district');
@@ -39,6 +39,14 @@ export function showLibraryBus(parent,options,row,id,en) {
     for (const input of panel.querySelectorAll('select,input')) input.onchange = input.oninput = null;
     panel.replaceChildren();
   },{once:true});
+  // Reopening the same library should not fetch and decode the district again.
+  // Keep only the selected library's pairs while its result list stays active.
+  if (lastTrip.row === row && lastTrip.data) {
+    renderArea(panel,dialog,nav,lastTrip.data,false);
+    status.hidden = true;
+    return;
+  }
+  lastTrip.data = lastTrip.row = null;
   function refresh() {
     if (!dialog.open) return;
     status.textContent = tr('버스 노선 불러오는 중');
@@ -48,6 +56,8 @@ export function showLibraryBus(parent,options,row,id,en) {
       const data = libraryConnections(pack,area,row,options.position,
         text=>en ? englishSite(text,window.__i18n) : text);
       renderArea(panel,dialog,nav,data,false);
+      lastTrip.data = data;
+      lastTrip.row = row;
       status.hidden = true;
     },()=>{
       if (!dialog.open) return;

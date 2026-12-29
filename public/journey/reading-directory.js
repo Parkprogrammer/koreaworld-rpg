@@ -24,6 +24,7 @@ function filters(root,dialog,rows,options,en,region) {
     [100,en?'100+ seats':'100석 이상'],[200,en?'200+ seats':'200석 이상']]);
   const books = select(form,[[0,en?'All book counts':'장서 전체'],[10000,en?'10,000+ books':'1만 권 이상'],
     [50000,en?'50,000+ books':'5만 권 이상'],[100000,en?'100,000+ books':'10만 권 이상']]);
+  const lastTrip = {};
   let busPins, byBus = false, revision = 0;
   const busLabel = en?'Libraries with connecting buses':'연계 버스가 있는 도서관';
   const buses = button(form,busLabel,async()=>{
@@ -48,6 +49,7 @@ function filters(root,dialog,rows,options,en,region) {
   buses.setAttribute('aria-pressed','false');
   function setBusFilter(value) {
     byBus = value;
+    if (!value) lastTrip.data = lastTrip.row = null;
     buses.setAttribute('aria-pressed',String(value));
     buses.textContent = value ? (en?'Show all libraries':'모든 도서관 보기') : busLabel;
     update();
@@ -89,7 +91,7 @@ function filters(root,dialog,rows,options,en,region) {
             const { showLibraryBus } = await import('./reading-bus.js');
             if (!dialog.open || !dialog.contains(bus)) return;
             bus.textContent = tr('공공도서관 가는 버스');
-            showLibraryBus(dialog,options,row,busPins.get(row.x+','+row.z),en);
+            showLibraryBus(dialog,options,row,busPins.get(row.x+','+row.z),en,lastTrip);
           } catch {
             bus.textContent = tr('다시 시도')+' / '+tr('공공도서관 가는 버스');
           } finally {
@@ -112,6 +114,7 @@ function filters(root,dialog,rows,options,en,region) {
     revision++;
     for (const control of form.querySelectorAll('select,input')) control.onchange = control.oninput = null;
     busPins = null;
+    lastTrip.data = lastTrip.row = null;
     list.replaceChildren();
   };
 }

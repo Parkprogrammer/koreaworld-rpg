@@ -58,6 +58,7 @@ try {
     assert.deepEqual(await page.evaluate(()=>window.points),[]);
     await bus.tap();
     await route.locator('.md-actions button').first().tap();
+    assert.equal(tries,2,'reopen reuses the validated library links');
     await shelf.waitFor({state:'detached'});
     assert.equal(await page.evaluate(()=>window.points.length),1);
     assert.deepEqual(errors,[]);
