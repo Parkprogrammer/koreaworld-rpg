@@ -66,7 +66,7 @@ try {
     await page.evaluate(() => window.stale());
     assert.deepEqual(await page.evaluate(() => window.calls), []);
     assert.notEqual(await nearest.locator('strong').innerText(), initial);
-    await press('내 위치 기준', 'Use my position');
+    await press('내 위치 기준', 'Use my location');
     await dialog.locator('select').nth(1).selectOption(town);
     await dialog.locator('input').fill(english ? 'Village Hall' : name);
     await nearest.locator('button').first().tap();
