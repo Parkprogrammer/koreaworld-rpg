@@ -10,7 +10,7 @@
 // Draw call: 어선 3, 여객선 3 (디테일형, 일반형, 원거리형 인스턴스, 보일 때만), 걸어 들어가는 어선 2 (배와 유리), 여객선은 유리 1 추가. 지오메트리는 처음 보일 때 만든다
 // THREE here is src/three-ns.js (picked exports, no InstancedBufferAttribute): a BufferAttribute flagged as instanced is the same thing to the renderer
 const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
-import { berthed } from '../exhibits/berths.js';
+import { berthed } from '../exhibits/taken.js';
 import { fishingBoat, coastalFerry } from '../traffic-ext/boat-models.js';
 import { boatGeo, boatMaterial, fineOn, litAt } from '../traffic-ext/boat-geometry.js';
 import { openBoat, glassMaterial } from '../traffic-ext/boat-cabins.js';

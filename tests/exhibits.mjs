@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { landAt } from '../scripts/bake-salt-pans.mjs';
 import { inPoly, near, segD, xz } from '../scripts/lib/korea-cells.mjs';
-import { berthed } from '../public/exhibits/berths.js';
+import { YARDS, berthed } from '../public/exhibits/taken.js';
 import { cell, lines } from '../public/exhibits/board.js';
 import { frameOf, gangway, rampSolids, world } from '../public/exhibits/frame.js';
 import { kindsOf } from '../public/exhibits/kinds.js';
@@ -54,6 +54,7 @@ for (const [id, site] of Object.entries(SITES)) {
       for (const [half, p] of c.r) for (let k = 0; k + 3 < p.length; k += 2) assert(segD(x, z, p[k], p[k + 1], p[k + 2], p[k + 3]) > half, `${id} ${e.ko} stands on a road`);
     });
     if (e.on === 'sea') assert(spots[i].every(p => berthed(...p)) && !berthed(x0 + 400, z0 + 400), `${id} ${e.ko}: fishing boats keep clear of the hull`);
+    if (e.on === 'ground' && id !== 'yeosu') assert(spots[i].filter(p => YARDS.some(r => inPoly(...p, r))).length > spots[i].length * .95, `${id} ${e.ko}: no guessed car park round it`);
     if (e.on === 'ground') assert(spots[i].every(([x, z]) => !landAt(x, z)?.sea), `${id} ${e.ko} stands on land`);
     frames.slice(i + 1).forEach(([other, g], k) => { // rectangles apart along one of the four axes
       const box = (q, h) => { const l = q.length / 2, w = (q.span || q.beam || q.wide) / 2; return [[-w, -l], [w, -l], [w, l], [-w, l]].map(([a, b]) => world(h, a, b)); }, [A, B] = [box(e, frames[i][1]), box(other, g)];
