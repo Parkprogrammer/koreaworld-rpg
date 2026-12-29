@@ -33,6 +33,7 @@ export function openCamps(root, ctx, exit) {
     return input;
   }
   function show(...items) {
+    controller?.abort();
     root.replaceChildren(...items);
     if (root.parentElement) root.parentElement.scrollTop = 0;
   }
@@ -40,7 +41,6 @@ export function openCamps(root, ctx, exit) {
     return muted(t('2022년 조사 기준이에요. 현재 영업이나 시설 이용을 보장하지 않아요.'));
   }
   function home() {
-    controller?.abort();
     page = null;
     const count = book.stamps.length;
     show(action(t('코스 목록'), exit), title(t('사계절 캠핑 도장') + ' ' + count + ' / 4'),
@@ -60,10 +60,9 @@ export function openCamps(root, ctx, exit) {
   }
   async function choose(i) {
     if (!regions[i]) return;
-    controller?.abort();
+    show(action(t('시도 선택'), home), muted(t('불러오는 중')));
     controller = new AbortController();
     const { signal } = controller;
-    show(action(t('시도 선택'), home), muted(t('불러오는 중')));
     try {
       const result = await load(regions[i], signal);
       if (!active() || signal.aborted) return;
@@ -127,6 +126,31 @@ export function openCamps(root, ctx, exit) {
     if (offset) results.append(action(t('이전'), () => { offset -= limit; draw(results); }));
     if (offset + limit < hits.length) results.append(action(t('다음'), () => { offset += limit; draw(results); }));
   }
+  async function trips(p) {
+    const back = action(t('야영장으로'), () => detail(p));
+    show(back, title(place(p.name)), muted(t('불러오는 중')));
+    controller = new AbortController();
+    const { signal } = controller;
+    try {
+      const { compare, activities } = await import('./day-trips.js');
+      if (signal.aborted || !active()) return;
+      const results = await compare(p, signal);
+      if (signal.aborted || !active()) return;
+      const status = muted('');
+      status.setAttribute('role', 'status');
+      show(back, title(place(p.name)), muted(t('같은 시군구에서 야영장과 직선거리 300 m 초과, 10 km 이내인 체험마을이에요.')),
+        muted(t('공공데이터포털, 2026년 9월 기준입니다. 체험 내용과 운영 여부는 달라질 수 있어요.')),
+        muted(t('마을을 눌러 지도에 표시해요. 실제 이동 경로와 거리는 다를 수 있어요.')), status);
+      if (!results.length) root.append(muted(t('조건에 맞는 체험마을이 없어요.')));
+      for (const v of results) {
+        root.append(action(place(v.name) + ' / ' + metres(v.range), () => {
+          if (!ctx.navigate(v.lat, v.lon, v.name) && active()) status.textContent = t('경로를 불러올 수 없어요.');
+        }), muted(activities(v.mask, t)));
+      }
+    } catch {
+      if (!signal.aborted && active()) show(back, action(t('다시 시도'), () => trips(p)));
+    }
+  }
   function detail(p) {
     show(action(t('목록으로'), page ? list : home), title(heading(p)), notice(),
       muted(labels(seasons, p.open)), muted(labels(types, p.kinds)));
@@ -135,7 +159,7 @@ export function openCamps(root, ctx, exit) {
     failure.setAttribute('role', 'status');
     root.append(action(t('지도에 표시'), () => {
       if (!navigate(ctx, book, p) && active()) failure.textContent = t('경로를 불러올 수 없어요.');
-    }, true), failure);
+    }, true), failure, action(t('주변 체험마을'), () => trips(p)));
     if (!eligible(book, p)) return root.append(muted(t('이미 방문한 계절, 시군구 또는 가까운 장소예요.')));
     const hint = muted(t('게임에서 120 m 안에 걸어서 도착한 뒤 확인하세요.'));
     root.append(hint, action(t('도장 찍기'), () => {
