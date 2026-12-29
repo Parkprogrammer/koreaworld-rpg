@@ -1,8 +1,8 @@
 ## 화면 비교 / Visual comparison
 
-Before `4bb42b4ca7d9e8cce326669f8ab2adb9ca142a27`
+Before `eb424d15a07c279cbff68b5d0f755dd11490e44f`
 
-After `6c400a174f743731564a756457e5c2fc939c02df`
+After `a3a924d26c0824e9a74632784a06c23532828bd5`
 
 기차역과 터미널 연계 버스에서 읍면 목적지로 찾기를 선택합니다. 함평군에서 호암떡방앗간을 초성으로 검색해 운행일과 환승 지점을 확인합니다.
 
