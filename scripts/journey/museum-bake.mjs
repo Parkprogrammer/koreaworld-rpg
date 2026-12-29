@@ -4,14 +4,16 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { regions } from '../regional-relay/districts.mjs';
+import { museumDetails } from './museum-details.mjs';
 import { collectMuseums } from './museum-source.mjs';
 
 export function bakeMuseums(root) {
   const records = collectMuseums(root);
+  const lookup = museumDetails(root);
   return regions.map(({id,name})=>{
     const rows = records.filter(r=>r.region===id)
       .map(r=>[r.district,r.name,r.lat,r.lon]);
-    const text = JSON.stringify({v:1,province:name,rows})+'\n';
+    const text = JSON.stringify({v:1,province:name,rows,facts:rows.map(lookup)})+'\n';
     const bytes = Buffer.byteLength(text);
     const gzip = gzipSync(text).length;
     if (!rows.length || rows.length>180 || bytes>12288 || gzip>4096) {
