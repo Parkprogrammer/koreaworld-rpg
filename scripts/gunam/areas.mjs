@@ -1,6 +1,8 @@
-// Gunam-ro and the market entrance, Haeundae, Busan. World metres, x east and z south.
-export const BOX = [192280, 192775, 266530, 267120];
-export const AREAS = ['beach'];
+// Gunam-ro and Haeridan-gil, Busan. World metres, x east and z south.
+export const BOX = [192230, 192775, 266232, 267120];
+export const AREAS = ['beach', 'rail'];
 export function areaOf(x, z) {
-  return x >= BOX[0] && x <= BOX[1] && z >= BOX[2] && z <= BOX[3] ? 'beach' : null;
+  if (x >= 192280 && x <= 192775 && z >= 266530 && z <= 267120) return 'beach';
+  if (x >= 192230 && x <= 192567 && z >= 266232 && z <= 266524) return 'rail';
+  return null;
 }
