@@ -5,6 +5,16 @@
 | Before, origin/main | `6b0cc9d589f10872bd4342423ce1bd0d1976ac6e` |
 | After, feature code | `84972d6e146a9882d7a6383f45eba17c1125f365` |
 
+## 플레이 화면 / In the game
+
+다 같이 저녁을 먹고 싶은 가상 시민의 식탁 위에 옛 사진을 띄웠습니다. 답장에 나온 이야기가 일기에도 한 번 남습니다. 아래 세 장은 한국어, 터치 화면 430 x 932, Chromium 151, 최저 화질에서 3D 장면을 켜고 촬영했습니다. 같은 조건의 전후 비교는 다음 절에서 다룹니다.
+
+A fictional resident misses family dinners. Choose to show an old photograph above the table. The family gathers and the reply appears once in the diary. These three screenshots follow a single play session in Korean with 3D rendering enabled on the lowest preset in Chromium 151 at 430 x 932. The matched comparisons follow below.
+
+| 기적 선택 / Choose | 답장 / Reply | 일기 / Diary |
+| --- | --- | --- |
+| [![저녁 식탁의 소원 / Family dinner](play/choice.png)](play/choice.png) | [![식구들이 모인 이야기 / The family gathers](play/reply.png)](play/reply.png) | [![오늘의 기록 / Today’s entry](play/diary.png)](play/diary.png) |
+
 ## 한국어
 
 나의 하루에 소원 들어주기를 추가했습니다. 도움말에서 직접 이루는 오늘의 소원과 기도로 듣는 사연을 구분합니다.
