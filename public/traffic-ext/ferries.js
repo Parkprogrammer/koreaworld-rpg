@@ -171,6 +171,10 @@ const SAY = {
   back: '배에 두고 온 차를 부두로 내려 두었어요.',
 };
 
+// A failed import can stay rejected for the whole document. After a successful
+// retry, reuse that URL on later visits without retaining the scene or its API.
+let routesRecovered = false, detailsRecovered = false;
+
 export function createFerries({ THREE, scene, assetUrl }) {
   const api = { routes: [], stats: { routes: 0, ferries: 0, cars: 0, queued: [], aboard: [] }, update() {}, dispose() {}, state: () => null };
   let disposed = false, R = [];
@@ -187,7 +191,14 @@ export function createFerries({ THREE, scene, assetUrl }) {
       }, 5000);
     }).catch(error => console.warn('[ferries]', error));
   }
-  load(import('./ferries-data.js'), installRoutes, () => load(import('./ferries-data.js?retry=1'), installRoutes));
+  function recoverRoutes() {
+    load(import('./ferries-data.js?retry=1'), module => {
+      routesRecovered = true;
+      installRoutes(module);
+    });
+  }
+  if (routesRecovered) recoverRoutes();
+  else load(import('./ferries-data.js'), installRoutes, recoverRoutes);
   function installRoutes({ FERRIES: d }) {
     if (disposed || !d?.routes) return;
     R = d.routes.map((r, i) => {
@@ -204,8 +215,9 @@ export function createFerries({ THREE, scene, assetUrl }) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05 });
   // the ferries: normal model when one is within FERRY_NEAR m, else the same boat without rails and fittings; built when first drawn.
   // Within FERRY_FINE m at medium quality and above: the detailed boat (./boat-details.js, fetched when first needed)
-  let details = null, asked = false, retryDetails = false;
+  let details = null, asked = false, retryDetails = detailsRecovered;
   function installDetails(module) {
+    if (retryDetails) detailsRecovered = true;
     if (!disposed) details = module;
   }
   const FERRY_NEAR = 500, FERRY_FINE = 220, fMat = boatMaterial(THREE), fGeo = [null, null, null], FM = new THREE.InstancedMesh(new THREE.BufferGeometry(), fMat, 4);

@@ -93,6 +93,15 @@ test('car ferries recover interrupted route and close-up imports once per map', 
   await settle();
   visit(near);
   assert.notEqual(hull.geometry, fallback);
-  assert.deepEqual(attempts, [detail, detail + retry]);
+  assert.deepEqual(attempts.splice(0), [detail, detail + retry]);
+  ferry.dispose();
+
+  // The original URLs still fail. A new map should not stall for another timeout.
+  const returned = start();
+  await settle();
+  assert.equal(returned.routes.length, FERRIES.routes.length);
+  returned.update(0, near, 'noon');
+  await settle();
+  assert.deepEqual(attempts, [data + retry, detail + retry]);
   assert.equal(timers.size, 0);
 });
