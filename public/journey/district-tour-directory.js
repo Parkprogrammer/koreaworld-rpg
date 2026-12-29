@@ -1,5 +1,5 @@
 import { element, button, select, openDirectory, tr } from './directory-controls.js';
-import { projectCircuit, circuitIndex, filterCircuits, showDistrictSites } from './district-tour-core.js';
+import { projectCircuit, circuitIndex, filterCircuits, showDistrictSites, releaseDistrictList } from './district-tour-core.js';
 
 const PAGE = 4;
 const km = metres => (metres / 1000).toFixed(1) + ' km';
@@ -10,6 +10,7 @@ export function openDistrictTours(options, cd) {
   const index = circuitIndex(cities, position, toXZ, tour.saved.done);
   const view = openDirectory('district-tour-directory', '시군 순환 코스', '순환 코스 검색');
   if (!view) return;
+  releaseDistrictList(view);
   const { dialog, status } = view;
   const en = text => window.__i18n?.en?.(text) || text;
   const display = text => window.__i18n?.on ? en(text) : text;

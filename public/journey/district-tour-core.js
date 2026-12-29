@@ -132,3 +132,15 @@ export async function showDistrictSites(button, route, toXZ, status) {
     button.disabled = false;
   }
 }
+
+// A focused control can outlive a closed dialog. Drop the callbacks that
+// capture routes and searches, but leave an open parent intact on detail close.
+export function releaseDistrictList({ dialog, controller }) {
+  controller.signal.addEventListener('abort', () => {
+    for (const el of dialog.querySelectorAll('button,input,select')) {
+      el.onclick = el.oninput = el.onchange = null;
+    }
+    dialog.onclose = dialog.onkeydown = null;
+    dialog.replaceChildren();
+  }, { once: true });
+}
