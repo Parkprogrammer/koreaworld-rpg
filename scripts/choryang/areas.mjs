@@ -1,6 +1,8 @@
-// Choryang Chinatown and Shanghai Street, Busan. World metres, x east and z south.
-export const BOX = [181560, 181908, 271830, 272250];
-export const AREAS = ['shanghai'];
+// Choryang Shanghai Street and pork rib alley, Busan. World metres, x east and z south.
+export const BOX = [181560, 182044, 271309, 272250];
+export const AREAS = ['shanghai', 'ribs'];
 export function areaOf(x, z) {
-  return x >= BOX[0] && x <= BOX[1] && z >= BOX[2] && z <= BOX[3] ? 'shanghai' : null;
+  if (x >= 181560 && x <= 181908 && z >= 271830 && z <= 272250) return 'shanghai';
+  if (x >= 181768 && x <= 182044 && z >= 271309 && z <= 271660) return 'ribs';
+  return null;
 }
