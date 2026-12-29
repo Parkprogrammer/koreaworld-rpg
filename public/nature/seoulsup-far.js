@@ -21,7 +21,9 @@ const FLOORS = [
   ['shade', 5560, 2429, -.35, [[-68, 67, 1.6, 8.6, EARTH, 0], [-68, 67, -8.6, -1.6, EARTH, 0]]],
   ['court', 5565.8, 2532.5, -.333, [[-8.6, .4, -7.6, 7.6, SLAB, 0]]],
 ];
-const SITES = [...FLOORS.map(([k, x, z, yaw, L]) => ({ k, x, z, yaw, L, r: 20 })), { ...PARK, k: 'grove', r: 40 }, { k: 'stage', x: 5565.8, z: 2532.5, yaw: -.333, r: 16 }, { ...TENT, k: 'tent', r: 20 }, ...TANKS.map(([x, z, t], i) => ({ k: 'tank' + i, x, z, yaw: 0, t, r: 18 }))];
+// insect house and butterfly garden (insecthouse.js): gables across the length, half length, half width, eave, ridge
+export const GLASS = [['insects', 5401.2, 2780.8, [[0, 13.6]], 25.1, 7.2, 11.6], ['butterflies', 5430.9, 2782.5, [[-6.65, 6.65], [6.65, 6.65]], 13.3, 6.5, 9.2]].map(([k, x, z, G, L, E, T]) => ({ k, x, z, yaw: -2.0170, G, L, E, T, r: 25 }));
+const SITES = [...FLOORS.map(([k, x, z, yaw, L]) => ({ k, x, z, yaw, L, r: 20 })), { ...PARK, k: 'grove', r: 40 }, ...GLASS, { k: 'stage', x: 5565.8, z: 2532.5, yaw: -.333, r: 16 }, { ...TENT, k: 'tent', r: 20 }, ...TANKS.map(([x, z, t], i) => ({ k: 'tank' + i, x, z, yaw: 0, t, r: 18 }))];
 export const sites = (d, x, z, r) => SITES.filter(s => hypot(s.x - x, s.z - z) < r + s.r);
 export function* build(s, env, { far, crown }) {
   const P = (u, v, h) => { const x = s.x + cos(s.yaw) * u + sin(s.yaw) * v, z = s.z - sin(s.yaw) * u + cos(s.yaw) * v; return [x, env.H(x, z) + h, z]; };
@@ -31,6 +33,7 @@ export function* build(s, env, { far, crown }) {
   } return; }
   if (s.trees) { s.trees.forEach(([u, v], i) => { const [x, y, z] = P(u, v, 0); crown('zelk', x, y, z, i < 3 ? 6.5 : 7 + hash(i, 3) * 1.8, 1, i * 1.7); }); return; } // from the streamer's own pools, near and far
   const [x, y, z] = P(0, 0, 0); far.at(x, y, z, s.yaw);
+  if (s.G) { const A = [.62, .69, .69], B = [.55, .59, .53]; for (const [m, w] of s.G) { const p = (e, k, h) => [e * s.L, h, m + k * w]; far.box(0, -1.5, m, 2 * s.L, s.E + 1.5, 2 * w, B); for (const k of [-1, 1]) far.quad(p(-k, k, s.E), p(k, k, s.E), p(k, 0, s.T), p(-k, 0, s.T), A); far.tri(p(1, 1, s.E), p(1, -1, s.E), p(1, 0, s.T), B).tri(p(-1, -1, s.E), p(-1, 1, s.E), p(-1, 0, s.T), B); } return; }
   if (s.k === 'tent') { cloth(far, 2, 2, .1).box(1.4, -1, 0, 6.2, 1.95, 13, WALL); return; }
   if (s.t) { const n = 20, q = (i, r, h) => [sin(i / n * 2 * PI) * r, h, cos(i / n * 2 * PI) * r]; for (let i = 0; i < n; i++) { far.quad(q(i, s.t, -.5), q(i + 1, s.t, -.5), q(i + 1, s.t, 1), q(i, s.t, 1), WALL).tri([0, .7, 0], q(i, s.t, 1), q(i + 1, s.t, 1), WATER); } return; }
   far.box(3.9, -1, 0, 7.2, 1.5, 19.2, TIMBER); far.box(3.7, 3.6, 0, 8.4, .5, 20.4, TIMBER, { bottom: true }); far.box(6.2, .4, 0, .2, 2.1, 9.6, TIMBER); for (const e of [-1, 1]) { far.box(2, .4, e * 6.4, 2.8, 3.2, 1.2, TIMBER); far.box(4, .4, e * 9.4, 6.4, 3.2, .2, tint(TIMBER, .8)); }
