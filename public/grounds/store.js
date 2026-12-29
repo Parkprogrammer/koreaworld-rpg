@@ -17,11 +17,18 @@ export async function fetchFile(name) {
   return name.endsWith('.json') ? r.json() : new Uint8Array(await r.arrayBuffer());
 }
 
-/** Rows by squares of the land, so that a look touches only those near by */
+// Two signed 15-bit indices fit in a small integer even on 32-bit V8.
+// Outside that range keep the pair intact rather than wrapping an axis.
+const key = (i, j) => i >= -16384 && i < 16384 && j >= -16384 && j < 16384
+  ? i * 32768 + j + 16384 : i + ',' + j;
+
+/** Store a single site directly. Only crowded squares need a list, in source order. */
 function put(tile, s) {
-  const k = Math.floor(s.x / SQUARE) + ',' + Math.floor(s.z / SQUARE);
-  if (!tile.of.has(k)) tile.of.set(k, []);
-  tile.of.get(k).push(s);
+  const k = key(Math.floor(s.x / SQUARE), Math.floor(s.z / SQUARE));
+  const old = tile.of.get(k);
+  if (!old) tile.of.set(k, Array.isArray(s) ? [s] : s);
+  else if (Array.isArray(old)) old.push(s);
+  else tile.of.set(k, [old, s]);
   tile.most = Math.max(tile.most, s.r);
 }
 
@@ -41,17 +48,18 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now }
       throw e;
     });
     const all = (await index).groups[group] || [];
-    known = new Set(Array.from({ length: all.length / 2 }, (_, i) => all[2 * i] + ',' + all[2 * i + 1]));
+    known = new Set();
+    for (let i = 0; i < all.length; i += 2) known.add(key(all[i], all[i + 1]));
   };
 
-  async function load(gx, gz, tile) {
+  async function load(gx, gz, k, tile) {
     try {
       const bytes = await get(tileName(group, gx, gz));
       const read = { of: new Map(), most: 0 };
       let i = 0;
       for (const row of tileRows(bytes)) {
         if (i && i % AT_ONCE === 0) await new Promise(done => { setTimeout(done); });
-        if (tiles.get(gx + ',' + gz) !== tile) return; // dropped while it was on its way
+        if (tiles.get(k) !== tile) return; // dropped while it was on its way
         const s = decode(row, gx * TILE + row[0] / 10, gz * TILE + row[1] / 10, i++);
         if (s) put(read, s);
       }
@@ -85,13 +93,13 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now }
       const [gx, gz] = [Math.floor(x / TILE), Math.floor(z / TILE)];
       for (let i = gx - 1; i <= gx + 1; i++) {
         for (let j = gz - 1; j <= gz + 1; j++) {
-          const k = i + ',' + j;
+          const k = key(i, j);
           if (!known.has(k) || Math.hypot(gap(x, i), gap(z, j)) > AHEAD) continue;
           const old = tiles.get(k);
           if (old && !(clock() - old.failed > AGAIN)) continue; // failed is only set after a failure
           const tile = { i, j };
           tiles.set(k, tile);
-          load(i, j, tile);
+          load(i, j, k, tile);
         }
       }
       const out = [];
@@ -104,7 +112,11 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now }
         const far = r + tile.most;
         for (let i = Math.floor((x - far) / SQUARE); i <= Math.floor((x + far) / SQUARE); i++) {
           for (let j = Math.floor((z - far) / SQUARE); j <= Math.floor((z + far) / SQUARE); j++) {
-            for (const s of tile.of.get(i + ',' + j) || []) if (Math.hypot(s.x - x, s.z - z) < r + s.r) out.push(s);
+            const bucket = tile.of.get(key(i, j));
+            if (!bucket) continue;
+            if (Array.isArray(bucket)) {
+              for (const s of bucket) if (Math.hypot(s.x - x, s.z - z) < r + s.r) out.push(s);
+            } else if (Math.hypot(bucket.x - x, bucket.z - z) < r + bucket.r) out.push(bucket);
           }
         }
       }
