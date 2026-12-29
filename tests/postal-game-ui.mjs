@@ -105,6 +105,11 @@ try {
     await press('다음 번호 힌트','Hint');
     for (const code of sorted) await cards.nth(codes.indexOf(code)).tap();
     assert.equal(await dialog.locator('.post-sort :disabled').count(),codes.length);
+    assert(await cards.evaluateAll(buttons => buttons.every(button => {
+      const code = button.querySelector('b').getBoundingClientRect();
+      const name = button.querySelector('span').getBoundingClientRect();
+      return name.left - code.right >= 8;
+    })));
     assert((await dialog.innerText()).includes(english ? 'Sorted!' : '분류 완료!'));
     await press('다시 분류하기','New round');
     assert.equal(await dialog.locator('.post-sort :disabled').count(),0);
