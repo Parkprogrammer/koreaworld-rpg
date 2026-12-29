@@ -26,7 +26,7 @@ const ROWS = {
       const u = a + (i + .5) / count * (b - a);
       const side = i % 2 ? 1 : -1;
       const h = (.1 + crop.high) * (.45 + .55 * crop.grown);
-      S.blade(u, floor(u) + .88, v + side * .06, h, .3, p * 6.3, .14 * side, tint(crop.leaf, .8 + .5 * q));
+      S.blade(u, floor(u) + .89, v + side * .06, h, .26, p * 6.3, .2, tint(crop.leaf, .8 + .5 * q));
       if (crop.ripe && i % 2) S.bar([u, floor(u) + .74, v + side * .21], [u, floor(u) + .8, v + side * .2], .004, .026, 4, crop.fruit, 1); // it hangs over the edge
     }
   },

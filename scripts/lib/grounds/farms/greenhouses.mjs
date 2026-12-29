@@ -14,7 +14,7 @@ const LARGE = { glass: 9000, multi: 3500 }; // square metres from which a park m
 const SHARE = { glass: .1, multi: .3 };     // and how many then do
 const EVERY = 5;          // houses to one that is shorter, with something at its end
 const PICKED = .3;        // share of the strawberry farms by a road where one may pick
-const YARD = 6.4;         // metres that such a house is shorter
+const YARD = { gear: 6.8, stall: 9 }; // metres that such a house is shorter
 
 const pick = (shares, q) => {
   let left = q * shares.reduce((a, b) => a + b, 0);
@@ -78,19 +78,20 @@ function atEnds(plot, houses, { gate, seed, crop, box }) {
     const at = placer(h);
     const ends = [-1, 1].map(e => ({ e, p: at(e * h.w / 2, 0) })).sort((a, b) => Math.hypot(a.p[0] - from.x, a.p[1] - from.z) - Math.hypot(b.p[0] - from.x, b.p[1] - from.z));
     const { e } = ends[0];
+    const k = i / EVERY;
+    const picking = k === 0 && CROPS[crop] === 'strawberry' && gate && gate.d < 14 && hash(seed, 5, 504) < PICKED;
     if (h.kind === 'tunnel') { // the house itself gives way
-      h.long = Math.round((h.long - YARD) * 10) / 10;
+      const cut = picking ? YARD.stall : YARD.gear;
+      h.long = Math.round((h.long - cut) * 10) / 10;
       h.w = h.long;
-      [h.x, h.z] = at(-e * YARD / 2, 0);
+      [h.x, h.z] = at(-e * cut / 2, 0);
     }
     const now = placer(h);
-    const k = i / EVERY;
     const spot = (u, v) => [{ x: now(e * (h.w / 2 + u), v)[0], z: now(e * (h.w / 2 + u), v)[1] }];
-    const picking = k === 0 && CROPS[crop] === 'strawberry' && gate && gate.d < 14 && hash(seed, 5, 504) < PICKED;
-    const list = picking ? [['stall', 3.4, 0, 0]] : [
-      ...(k % 2 === 0 ? [['tank', 2.1, h.d / 2 - 1.9, 0]] : []),
-      ...(heated && k % 2 === 0 ? [['heater', 4, -h.d / 2 + 1.8, 0]] : []),
-      ...(k % 2 === 1 ? [['crates', 1.9, h.d / 2 - 2, Math.PI / 2], ['rolls', 3.2, -h.d / 2 + 1.4, 0]] : []),
+    const list = picking ? [['stall', 4.8, 0, 0]] : [
+      ...(k % 2 === 0 ? [['tank', 2.6, h.d / 2 - 1.5, 0]] : []),
+      ...(heated && k % 2 === 0 ? [['heater', 3.9, -h.d / 2 + 1.5, 0]] : []),
+      ...(k % 2 === 1 ? [['crates', 2.1, h.d / 2 - 1.8, Math.PI / 2], ['rolls', 3.1, -h.d / 2 + 1, 0]] : []),
     ];
     for (const [kind, u, v, turn] of list) {
       const t = put(plot, spot(u, v), [h.yaw + turn], (x, z, yaw) => thing(kind, x, z, yaw, { look: lookOf(seed + k, u * 10) }), { margin: 0, level: 1.2 });

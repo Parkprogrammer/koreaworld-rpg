@@ -1,8 +1,8 @@
-// Greenhouse parks, sheds and ponds outside Seoul, seen over the fields. The first of two site modules of the group: only what is large, with a longer reach.
-// theme.js has the rest: what stands between them and the inside of a greenhouse.
+// Greenhouse parks, sheds and ponds outside Seoul, seen over the fields. The first of three site modules of the group: only what is large, with a long
+// reach. theme.js has what stands between them, bays.js the inside of the greenhouses.
 //   MEASURED (OpenStreetMap through Overture, ODbL): the outlines of greenhouse parks, farmyards and ponds. ESTIMATED: every house and shed in them.
 //   Which and where: public/data/grounds/farms_*.bin, scripts/bake-grounds-farms.mjs. The bare ground of the farms is part of the ground of the game: scripts/paint-farms-ground.mjs.
-//   standards.js sizes   climate.js curtains, quilts, lamps by hour   skin.js, houses.js the greenhouses   sheds.js   fish.js tanks   pond.js   moving wheels: ../motion
+//   standards.js sizes   climate.js curtains, quilts, lamps by hour   skin.js, houses.js the greenhouses   sheds.js   fish.js tanks   pond.js   moving wheels: ../motion/machines/aerators.js
 import { frame } from '../../countryside/hill/frame.js';
 import { stand } from '../../countryside/works/ground.js';
 import { versionOf as movingVersion } from '../motion/claims.js';

@@ -1,5 +1,5 @@
-// The inside of a greenhouse as one sees it between skirt and rolled up curtain, and the hoops on its film: 10 m of a house at a time, made only while the player stands
-// near. The bays are no rows of the data; they are found from the houses that the store hands out and stay the same objects as long as those do.
+// The inside of a greenhouse as one sees it between skirt and rolled up curtain, and the hoops on its film: 10 m of a house at a time. It is the third site module of the
+// group, with the shortest reach: a park has so many houses that their insides would take the place of the houses behind them. The bays are no rows of the data; they are found from the houses that the store hands out and stay the same objects as long as those do.
 import { hash, tint } from '../../nature/kit.js';
 import { frame } from '../../countryside/hill/frame.js';
 import { strip } from '../barriers/lay.js';
@@ -7,12 +7,17 @@ import { CROPS } from './format.js';
 import { cropOn, stageOf } from './crops.js';
 import { drawOf } from './climate.js';
 import { bodyOf, nowOf, versionOf } from './houses.js';
+import { store } from './real.js';
 import { drawRow } from './crop-rows.js';
 import { SKIRT, TOP, floorAt } from './skin.js';
 import { SPAN, arch } from './standards.js';
 
+export const id = 'farms-inside';
+export const R = 14;
+export const FINE = 11;
+
 const LONG = 10;
-const REACH = 46;       // metres to a house whose bays are listed
+const ROWS = 3.5;       // rows of a crop that are drawn in full, the leaves of more are shared out
 const PIPE = [.6, .62, .62];
 const made = new WeakMap(); // house -> its bays
 
@@ -32,14 +37,19 @@ function baysOf(house) {
   return out;
 }
 
-/** The bays near a place */
-export function baysNear(houses, x, z, env) {
+export const load = () => store;
+export const away = () => {
+  store.clear();
+  return [];
+};
+
+export function sites(_, x, z, r, env) {
   const out = [];
-  for (const h of houses) {
-    if (h.kind === 'glass' || Math.hypot(h.x - x, h.z - z) > REACH + h.r) continue;
+  for (const h of store.near(x, z, r)) {
+    if (h.kind !== 'tunnel' && h.kind !== 'multi') continue;
     const version = versionOf(nowOf(h, env)) + stageOf(CROPS[h.crop], env.day, drawOf(h));
     for (const b of baysOf(h)) {
-      if (Math.hypot(b.x - x, b.z - z) > REACH) continue;
+      if (Math.hypot(b.x - x, b.z - z) > r + b.r) continue;
       b.version = version;
       out.push(b);
     }
@@ -47,7 +57,7 @@ export function baysNear(houses, x, z, env) {
   return out;
 }
 
-export function* bay(site, env, { near }) {
+export function* build(site, env, { near }) {
   const { house, u, v, long, seed } = site;
   const f = frame(house, env);
   const body = bodyOf(house, f);
@@ -86,7 +96,7 @@ export function* bay(site, env, { near }) {
   const n = Math.max(1, Math.floor((type.w - 1) / crop.pitch));
   for (let j = 0; j < n; j++) {
     const at = v + (j - (n - 1) / 2) * crop.pitch;
-    drawRow(near, crop, { a, b, v: at, floor, seed: seed + j * 7, share: Math.min(1, 5 / n), draw: hash(seed, j, 421) });
+    drawRow(near, crop, { a, b, v: at, floor, seed: seed + j * 7, share: Math.min(1, ROWS / n), draw: hash(seed, j, 421) });
     yield;
   }
 }

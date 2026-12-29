@@ -7,7 +7,7 @@ import { isFree } from '../clear.mjs';
 import { trim } from '../playgrounds/place.mjs';
 import { cellsOf } from '../plots/cells.mjs';
 import { spots } from '../pits/plot.mjs';
-import { area, centroid, inside, smallestRect } from '../shapes.mjs';
+import { area, centroid, smallestRect } from '../shapes.mjs';
 import { frameOf, lookOf, put, rows, thing } from './lay.mjs';
 import { regionOf } from './region.mjs';
 
@@ -25,7 +25,7 @@ const onTanks = (x, z) => z > JEJU || regionOf(x, z)?.name === '완도군';
 function digs(ring, plot, taken) {
   if (ring.length < 3 || Math.abs(area(ring)) < LEAST) return false;
   const all = [...spots(ring, { x: ring[0][0], z: ring[0][1] }, { step: 5, most: 400 }).map(p => [p.x, p.z]), ...grow(ring, 1.4)];
-  if (!all.every(([x, z]) => inside(x, z, plot.ring) || Math.abs(area(plot.ring)) > 0) || all.some(([x, z]) => taken(x, z, true) || !isFree(x, z, .3))) return false;
+  if (all.some(([x, z]) => taken(x, z, true) || !isFree(x, z, .3))) return false;
   const h = plot.relief ? all.map(p => plot.relief.at(...p)).filter(Number.isFinite) : [0];
   return Math.max(...h) - Math.min(...h) < EVEN;
 }
@@ -57,10 +57,10 @@ export function ponds({ plot, near, taken, seed }) {
     const whole = trim(ring, near);
     const tries = [];
     if (Math.abs(area(ring)) <= LARGE && whole) tries.push([whole]);
-    const frame = { x: box.x, z: box.z };
-    const local = ring.map(p => [p[0] - frame.x, p[1] - frame.z]);
-    const shifted = { buildings: near.buildings.map(P => P.map(p => [p[0] - frame.x, p[1] - frame.z])), lines: near.lines.map(l => ({ ...l, a: [l.a[0] - frame.x, l.a[1] - frame.z], b: [l.b[0] - frame.x, l.b[1] - frame.z] })) };
-    for (const size of [75, 42, 26]) tries.push(cellsOf(local, shifted, { size, least: LEAST * 1.5, depth: 1 }).map(c => c.P.map(p => [p[0] + frame.x, p[1] + frame.z])));
+    // small numbers, for the cuts
+    const local = p => [p[0] - box.x, p[1] - box.z];
+    const blocks = { buildings: near.buildings.map(P => P.map(local)), lines: near.lines.map(l => ({ ...l, a: local(l.a), b: local(l.b) })) };
+    for (const size of [75, 42, 26]) tries.push(cellsOf(ring.map(local), blocks, { size, least: LEAST * 1.5, depth: 1 }).map(c => c.P.map(p => [p[0] + box.x, p[1] + box.z])));
     for (const list of tries) {
       const good = list.map(P => world(simple(grow(orient(P), -INWARDS), .5))).filter(P => P.length <= CORNERS + 4 && digs(P, plot, taken));
       if (!good.length) continue;
@@ -76,7 +76,7 @@ export function ponds({ plot, near, taken, seed }) {
 export function besides({ plot, gate, seed }) {
   const { ring } = plot;
   const box = smallestRect(ring);
-  const all = spots(ring, gate || ring[0].reduce((o, v, i) => ({ ...o, [i ? 'z' : 'x']: v }), {}), { step: 3, most: 700 });
+  const all = spots(ring, gate || { x: ring[0][0], z: ring[0][1] }, { step: 3, most: 700 });
   const out = [];
   for (const kind of ['feedhut', 'pump']) {
     const t = put(plot, all, [box.yaw, box.yaw + Math.PI / 2], (x, z, yaw) => thing(kind, x, z, yaw, { look: lookOf(seed, kind.length) }), { level: 1 });

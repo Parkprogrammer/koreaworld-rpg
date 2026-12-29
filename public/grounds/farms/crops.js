@@ -7,7 +7,7 @@ const ramp = (v, a, b) => Math.max(0, Math.min(1, (v - a) / (b - a)));
 
 // from: planted, ripe: first harvest, to: cleared. form: how crop-rows.js draws it. pitch: metres from row to row, high: metres when grown
 export const CROPS = {
-  strawberry: { form: 'bench', from: on(9, 12), ripe: on(12, 5), to: on(6, 5), pitch: 1.25, high: .22, leaf: [.24, .43, .17], fruit: [.78, .1, .09] },
+  strawberry: { form: 'bench', from: on(9, 12), ripe: on(12, 5), to: on(6, 5), pitch: 1.25, high: .1, leaf: [.24, .43, .17], fruit: [.78, .1, .09] },
   melon: { form: 'vine', from: on(1, 25), ripe: on(4, 10), to: on(9, 1), pitch: 1.9, high: .34, leaf: [.3, .45, .18], fruit: [.92, .74, .16] },
   watermelon: { form: 'vine', from: on(2, 20), ripe: on(5, 25), to: on(7, 25), pitch: 2.6, high: .32, leaf: [.33, .46, .24], fruit: [.17, .32, .14] },
   tomato: { form: 'wall', from: on(9, 1), ripe: on(11, 25), to: on(6, 30), pitch: 1.6, high: 2, leaf: [.26, .41, .17], fruit: [.8, .17, .1] },
