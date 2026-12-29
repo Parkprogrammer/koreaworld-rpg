@@ -137,10 +137,13 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
   checkSpace(m.coll,walls,worldPoint);
   checkSpace(m.plat??[],paths,(dx,dz)=>({x:x+dx,z:z+dz}));
   if(clearWalk.length){
-    const circles=read('data/landmark-tree-clear').circles.filter(a=>a[3]==='지방 랜드마크 '+site.name);
-    assert.equal(circles.length,1);
-    const [[lat,lon,r]]=circles;
-    for(const [u,v] of clearWalk){
+    // Long sites clear the approach in sections to leave nearby trees in place.
+    const all=read('data/landmark-tree-clear').circles;
+    for(const [u,v,section] of clearWalk){
+      const label=section?site.name+' '+section:'지방 랜드마크 '+site.name;
+      const circles=all.filter(a=>a[3]===label);
+      assert.equal(circles.length,1,'tree clearing for '+label);
+      const [[lat,lon,r]]=circles;
       const p=worldPoint(u,v);
       assert.ok(Math.hypot(p.x-X(lon),p.z-Z(lat))+2<r,'tree clearance at '+[u,v]);
     }
