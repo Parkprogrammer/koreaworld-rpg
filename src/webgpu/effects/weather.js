@@ -257,8 +257,11 @@ export function createWeather(renderer) {
         at.assign(mid.add(cross(along, view).mul(w).mul(corner)).add(along.mul(w).mul(y)));
         // A flake that has landed sinks into the white.
         alpha.assign(smoothstep(.25, .6, z).mul(pow(min(1, real.div(w)), .9)).mul(1.25).div(h.mul(.55).add(1)).min(.95).mul(select(A.w.lessThan(0), A.w.negate(), float(1))));
-        alpha.assign(mix(alpha, open.mul(.58), card));
-        sheet.assign(vec3(card, floor(sheetWide.mul(2).div(U.pixel.mul(z).mul(2.8))).clamp(3, 34), seed.mul(91.7).add(rnd.mul(13))));
+        // Same metre spacing as the WebGL snow sheets. Fade subpixel flakes
+        // without changing the coordinates of any surviving flake.
+        const fine = float(1).sub(smoothstep(.041, .108, U.pixel.mul(z)));
+        alpha.assign(mix(alpha, open.mul(.58).mul(fine), card));
+        sheet.assign(vec3(card, sheetWide.mul(8), seed.mul(91.7).add(rnd.mul(13))));
         shape.assign(vec3(h, mix(.75, .1, max(smoothstep(0, .004, blur), smoothstep(.4, 2.5, h))), seed.mul(91.7)));
       }
       alpha.mulAssign(side.mul(look.amount[kind]));
@@ -286,7 +289,7 @@ export function createWeather(renderer) {
         const d = length(vec2(x, y)).add(shape.y.mul(.266).mul(sin(x.mul(4.6).add(shape.z))).mul(sin(y.mul(5.3).add(shape.z.mul(2.3)))));
         a.assign(float(1).sub(smoothstep(shape.y.mul(.6), 1, d)));
         If(sheet.x.greaterThan(.5), () => {
-          const sum = float(.06).toVar(), v = q.y.mul(2).sub(1);
+          const sum = float(0).toVar(), v = q.y.mul(2).sub(1);
           // Two tilted grids of flakes in different sizes, so no rows can be seen.
           for (const o of [0, 1]) {
             const g = vec2(x.mul(.8).add(v.mul(.6 - o)), v.mul(.8).sub(x.mul(.6 - o))).mul(sheet.y).mul(o ? .29 : .5).add(40).add(sheet.z).toVar(), id = floor(g).toVar();

@@ -16,6 +16,16 @@ const shown = s => { const n = []; s.traverse(o => { if (o.name.startsWith('prec
   for (const m of ['clear', 'wind', 'haze']) { W.setWeather(m, true); run(3); await wait(30); run(3); assert.equal(names(scene), '', m); }
   W.setWeather('rain', true); run(1); await wait(150); run(3); assert.equal(shown(scene), 'rain,splash');
   W.setWeather('snow', true); run(60); assert.equal(shown(scene), 'snow');
+  const material = scene.getObjectByName('precip-snow').material;
+  const pixels = material.uniforms.uSheet.value.image.data;
+  let holes = 0, flakes = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i] === 0) holes++;
+    if (pixels[i] > 100) flakes++;
+  }
+  assert.ok(holes > pixels.length / 4 * .65, 'clear space between distant flakes even under a lamp');
+  assert.ok(flakes > pixels.length / 4 * .005, 'keep bright flakes');
+  assert.doesNotMatch(material.vertexShader, /grain = .*uPx/, 'zoom cannot change the repeat count');
   W.setWeather('clear', true); run(60); assert.equal(shown(scene), '', 'nothing drawn after it stops');
   assert.equal(names(scene), 'rain,snow,splash');
   W.dispose(); assert.equal(names(scene), '');
