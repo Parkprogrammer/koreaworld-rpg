@@ -1033,6 +1033,8 @@ const owners = [
   [/^public\/(?:journey\/(?:rural\/|regional\/session\.js)|data\/village-programs\/)/, ['village-programs', 'village-guide']],
   [/^data\/places\/(?:village-programs\.json|portal-regions\.json|regional-areas\.json\.gz)$/, ['village-programs', 'village-guide']],
   [/^scripts\/regional-services\/(?:village-pages\.mjs|areas\.mjs|(?:village-programs|import-portal|portal_source)\.py)$/, ['village-programs', 'village-guide']],
+  [/^(?:public|scripts)\/journey\/culture-spaces\//, ['culture-spaces']],
+  [/^public\/journey\/culture-(?:calendar(?:-core)?\.js|months\.json)$/, ['culture-spaces']],
   [/^public\/journey\/(?:culture-calendar(?:-core)?\.js|culture-calendar\.css|culture-months\.json|city-data\.js)$/, ['culture-calendar']],
   [/^data\/places\/(?:culture-dates\.json|regional-areas\.json\.gz)$/, ['culture-calendar']],
   [/^scripts\/(?:journey\/culture-months\.mjs|regional-services\/(?:areas\.mjs|(?:culture-dates|import-festival-venues|portal_source)\.py))$/, ['culture-calendar']],
