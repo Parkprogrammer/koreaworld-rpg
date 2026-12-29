@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'florist', 'press'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,9 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'press') pressWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'florist') floristWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'books') bookWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +404,78 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// Geoje-dong law offices. Window displays do not change the doorway.
+function pressWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .075, b = r - .075, span = b - a;
+  if (!open || span < .52) return;
+  const sheet = rgb('#e3dfcf'), board = rgb('#b49469'), ink = ['#3289ad', '#ae4567', '#d9b747', '#383636'].map(rgb);
+  const y = sill + .1, m = a + span * .55;
+  W.box(a, b, y - .05, y, .018, .205, trim, S.steel, 'lr');
+  const n = Math.min(3, Math.max(1, Math.floor((m - a) / .48)));
+  for (let i = 0; i < n; i++) {
+    const x = a + i * (m - a) / n, end = a + (i + 1) * (m - a) / n - .035;
+    const top = y + .26 + .3 * rnd(seed, i);
+    W.box(x, end, y, top, .03, .18, sheet, S.print, 'b');
+    if (!near) continue;
+    for (let j = 1; j <= 3; j++) {
+      const h = y + (top - y) * j / 4;
+      W.box(x, end, h, h + .013, .18, .184, board, S.print, 'btlr');
+    }
+    W.box(x + .058, x + .09, y, top, .184, .19, ink[(seed + i) % 4], S.print, 'btlr');
+  }
+  const w = Math.min(.54, b - m), u = (b + m - w) / 2;
+  W.box(u, u + w, y, y + .63, .03, .06, sheet, S.print, 'lr');
+  for (let i = 0; i < 4; i++) {
+    const x = u + (.08 + .21 * i) * w;
+    W.box(x, x + w * .19, y + .13, y + .55, .06, .066, ink[i], S.print, 'btlr');
+    if (near) W.box(x, x + w * .19, y + .05, y + .105, .06, .066, ink[3 - i], S.print, 'btlr');
+  }
+}
+
+function floristWindow(W, l, r, sill, trim, near, open, seed) {
+  const span = r - l - .16;
+  if (!open || span < .38) return;
+  const n = Math.min(4, Math.floor(span / .37)), y = sill + .075;
+  const petals = ['#e49287', '#efd995', '#f2e8d8', '#af7186'].map(rgb);
+  const leaf = rgb('#537147'), dark = rgb('#365036'), uv = [[0, 0], [.1, 0], [.1, .1], [0, .1]];
+  W.box(l + .06, r - .06, y - .06, y, .02, .29, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = l + .08 + span * (i + .5) / n, base = y + .26 + .1 * rnd(seed, i);
+    const tint = petals[(seed + i) % 4];
+    W.cyl(x, .15, y, base, .084, .12, near ? 10 : 6, rgb('#abaea1'), S.steel);
+    for (let j = -1; j <= 1; j++) {
+      const u = x + j * .113, top = base + .23 + .15 * rnd(i + seed, 5 + j);
+      const d = j ? .125 : .188, point = (a, h) => [a, h, d];
+      W.quad([point(x - .009, base), point(x + .009, base), point(u + .008, top), point(u - .008, top)], [0, 0, 1], dark, S.leaf, uv);
+      W.cyl(u, d, top - .021, top + .054, .026, .058, near ? 7 : 4, tint, S.paint);
+      if (!near) continue;
+      W.cyl(u, d, top + .054, top + .078, .047, .033, 6, mul(tint, .81), S.paint);
+      for (const side of [-1, 1]) {
+        const m = x + j * .052, h = (base + top) * .5;
+        W.quad([point(m, h), point(m + .038 * side + .017, h + .035), point(m + .072 * side, h + .113),
+          point(m + .038 * side - .017, h + .035)], [0, 0, 1], leaf, S.leaf, uv, true);
+      }
+    }
+  }
+}
+
+function bookWindow(W, l, r, sill, trim, near, open, seed) {
+  if (!open || r - l < .55) return;
+  const a = l + .06, b = r - .06, y0 = sill + .08, h = (2.34 - y0) / 4;
+  const ink = ['#763c30', '#b79b68', '#3f5146', '#d9c9a6', '#3b4656', '#926548'].map(rgb);
+  W.box(a, b, y0, 2.34, 0, .02, rgb('#352d27'), S.wood, 'btlr');
+  for (let row = 0; row < 4; row++) {
+    const y = y0 + row * h, n = near ? Math.min(30, Math.ceil((b - a) / .09)) : 3;
+    W.box(a, b, y, y + .035, .02, .098, trim, S.wood, 'blr');
+    for (let i = 0; i < n; i++) {
+      const x = a + (b - a) * i / n, end = a + (b - a) * (i + 1) / n;
+      const key = row * 32 + i, top = y + h * (.57 + .36 * rnd(seed, key));
+      const c = ink[Math.floor(rnd(seed + 1, key) * ink.length)];
+      W.box(x, end - .004, y + .035, top, .02, .073, c, S.paint, 'btlr');
+      if (near && i % 4 === 1) W.box(x + .008, end - .012, top - .05, top - .03, .073, .076, ink[3], S.print, 'btlr');
+    }
   }
 }
