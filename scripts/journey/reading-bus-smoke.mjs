@@ -47,7 +47,6 @@ try {
       const box = el.getBoundingClientRect();
       return nav && box.height >= 44 && box.top - nav.getBoundingClientRect().bottom >= 6;
     }), 'separate the library bus control from map and travel actions');
-    await bus.waitFor();
     assert.equal(tries,0);
     await bus.tap();
     await route.getByRole('button',{name:lang==='ko'?'다시 시도':'Retry'}).tap();
