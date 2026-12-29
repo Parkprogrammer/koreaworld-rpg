@@ -92,7 +92,7 @@ import { CATS as MAP_CATS, LEVEL_FILL, collect as mapCollect, mapPaths, mapSvg, 
 import { KEYS as GUIDE_KEYS, keyIs, quizPick, buildGuide, sectionHtml } from './guide-core.js';
 import { FEST_DATA } from './festival-data.js';
 import { createFestivalCore, kstNow, TOAST_R as F_TOAST_R, DECO_R as F_DECO_R, DROP_R as F_DROP_R, PIN_R as F_PIN_R, NEAR_FEST_M as F_NEAR_M, SITE_R as F_SITE_R, STALL_MIN as F_STALL_MIN } from './festival-core.js';
-import { createMarketCore, kstDay, PROP_R, DROP_R, PICK_R as MK_PICK_R, MIN_SEGS as MK_MIN_SEGS } from './market-core.js';
+import { createMarketCore, marketVisitKey, marketVisited, weeklyMarketKey, kstDay, PROP_R, DROP_R, PICK_R as MK_PICK_R, MIN_SEGS as MK_MIN_SEGS } from './market-core.js';
 import { createTops, TOP_COL, TOP_XP, FALL, REACH, ICE_C, ICE_R, PUT_M, GOAL_S as TP_GOAL, REST_S as TP_REST_S } from './top-core.js';
 import { createPinwheels, handWind, axial, PW_COL, PW_R, R as PW_R_BLADE, A_START, GOAL_RPM as PW_GOAL, HOLD_S as PW_HOLD_S, DAY_H as PW_DAY_H, PW_XP } from './pinwheel-core.js';
 import { createTuho, meterAt, TH_R, DAY_H as TH_DAY_H, POT_D, POT_H, MOUTH_R, EAR_OFF, EAR_H, EAR_R, HAND_H, ARROWS, GOAL as TH_GOAL, TH_XP, AIM_MAX, LEAVE_M } from './tuho-core.js';
@@ -2796,7 +2796,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const fiveDays = () => G?.scene?.userData?.fiveDays;
   const marketNear = (x, z, now) => {
     const m = market.nearToday(x, z, now), far = fiveDays()?.today(x, z, kstDay(now).d, m ? Math.min(1200, Math.hypot(m.x - x, m.z - z) + 300) : 1200);
-    return far ? { name: far.name, sd: far.sido, x: far.x, z: far.z, ds: far.days } : m;
+    return far ? { name: far.name, sd: far.sido, x: far.x, z: far.z, ds: far.days, visit: marketVisitKey(m, far) } : m;
   };
   // 노점 모양과 자리, 살 것: props-ext/market-day-stalls.js (거리 노점과 같은 틀 하나, 그리기 2번)
   const standUp = (key, list, road) => {
@@ -2816,6 +2816,10 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     // 콘솔 확인용 노점 위치(위도, 경도): (await __game.loadCities()).stalls.at
     stalls = { m, up: standUp('market-day', spots, road), n, road: { x: road.x, z: road.z, w: road.w }, at: spots.map(([x, z]) => [x, z]) };
   }
+  function marketVisit(m, x, z, now) {
+    if (!m || !market.open(now) || !(Math.hypot(m.x - x, m.z - z) < VISIT_M)) return null;
+    return m.visit === undefined ? m.name : m.visit;
+  }
   function checkMarket(x, z, now = Date.now()) {
     const m = marketNear(x, z, now), K = kstDay(now), H = market.hours;
     if (m && !mkSeen.has(m.name + K.key)) {
@@ -2823,7 +2827,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       toast?.(`🧺 오늘은 ${m.name} 장날 (${dsTxt(m)}일장, ${H[0]}~${H[1]}시, 추정)`);
     }
     // 업적용 장 구경 기록(알림 없이): 장 서는 시간에 장터 VISIT_M 안
-    if (m && market.open(now) && Math.hypot(m.x - x, m.z - z) < VISIT_M) { const v = savedObj('mktv'); if (!v[m.name]) { v[m.name] = K.key; save(); } }
+    const key = marketVisit(m, x, z, now);
+    if (key) {
+      const v = savedObj('mktv');
+      if (!marketVisited(v, key)) { v[key] = K.key; save(); }
+    }
     if (stalls && (!market.isDay(stalls.m, now) || !market.open(now) || Math.hypot(stalls.m.x - x, stalls.m.z - z) > DROP_R)) dropStalls();
     const real = m && fiveDays()?.open(m.name);
     if (real) {
@@ -4174,7 +4182,7 @@ body.photo-mode #view-hint{display:none}`;
       { key: 'rail', icon: '🚄', name: '철도 역', ...rail.progress() },
       { key: 'pass', icon: '🚌', name: '교통 패스', got: pp.got, n: pp.n, goal: pp.goal },
       { key: 'souv', icon: '🎁', name: '기념품', ...souv.progress() },
-      { key: 'market', icon: '🧺', name: '오일장 구경', got: market.markets.filter(m => savedObj('mktv')[m.name]).length, n: market.markets.length },
+      { key: 'market', icon: '🧺', name: '오일장 구경', got: market.markets.filter(m => marketVisited(savedObj('mktv'), m.name)).length, n: market.markets.length },
       { key: 'fest', icon: '🎉', name: '축제 구경', got: fest.fests.filter(f => savedObj('festv')[f.id]).length, n: fest.fests.length },
       { key: 'tour', icon: '🗺️', name: '시티 투어', got: tour.tours.filter(t => tour.saved.done[t.id]).length, n: tour.tours.length },
     ].map(c => ({ key: c.key, icon: c.icon, name: c.name, got: c.got, n: c.n, goal: c.goal }));
@@ -4190,7 +4198,7 @@ body.photo-mode #view-hint{display:none}`;
     b = near(rail.stations.filter(st => !rail.saved[st.name]), st => st); if (b) out.push({ key: 'rail', icon: '🚄', label: b.it.name, ...b.p });
     if (!pass.progress().done) { b = near(pass.items().filter(i => !i.got), i => centre(core.cities.find(c => c.id === i.city))); if (b) out.push({ key: 'pass', icon: '🚌', label: `${CITY_NAME[b.it.city] || b.it.city} 버스 타기`, ...b.p }); }
     // 장: 오늘이나 앞으로 9일 안 장날이 오는 못 가 본 장, 이름 옆에 언제인지
-    b = near(market.markets.filter(m => !savedObj('mktv')[m.name]), m => m);
+    b = near(market.markets.filter(m => !marketVisited(savedObj('mktv'), m.name)), m => m);
     if (b) { let k = 0; while (k < 10 && !market.isDay(b.it, now + k * 864e5)) k++; if (k < 10) out.push({ key: 'market', icon: '🧺', label: k ? `${b.it.name} (${k}일 뒤 장날)` : `${b.it.name} (오늘 장날)`, ...b.p }); }
     // 축제: 지금 기간인 것만
     b = near(fest.activeList(now).filter(f => !savedObj('festv')[f.id]), f => f); if (b) out.push({ key: 'fest', icon: b.it.icon, label: b.it.name, ...b.p });
@@ -4649,7 +4657,10 @@ body.photo-mode #view-hint{display:none}`;
     let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
     const cityId = core.cityAt(x, z)?.id || null, K = kstDay(now);
     if (on('bus')) { const e = T.bus.step(x, z, rd, cityId, now); if (e) out.push(weekly.mark('bus', e.city, now)); }
-    if (on('market')) { const m = marketNear(x, z, now); if (m && market.open(now) && Math.hypot(m.x - x, m.z - z) < VISIT_M) out.push(weekly.mark('market', m.name, now)); }
+    if (on('market')) {
+      const key = marketVisit(marketNear(x, z, now), x, z, now);
+      if (key) out.push(weekly.mark('market', weeklyMarketKey(weekly.state.keys.market, key), now));
+    }
     if (on('sun')) { const e = T.sun.step({ x, z, ok: !st || st.mode !== 'fly', camYaw: st?.camYaw, tod: G?.env?.tod }, now); if (e.stamped) out.push(weekly.mark('sun', e.stamped.id, now)); }
     if (on('night')) { const m = night.nearOpen(x, z, now, WEEK_NIGHT_R); if (m) out.push(weekly.mark('night', `${m.id}@${K.key}`, now)); }
     if (on('metro') && !(st && (st.mode !== 'walk' || rd))) { const e = T.metro.step(x, z, now); if (e) out.push(weekly.mark('metro', e.station.id, now)); }
