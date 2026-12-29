@@ -7,7 +7,23 @@ const field = 'width:100%;box-sizing:border-box;border:0;padding:9px;min-height:
 const grid = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 6px';
 const size = 5;
 
-export async function showStops(root, ctx, back, signal) {
+export function openStops(root, ctx, back) {
+  const owner = ctx.active();
+  const controller = new AbortController();
+  const { signal } = controller;
+  const current = () => !signal.aborted && ctx.current() && owner === ctx.active();
+  function load() {
+    if (!current()) return;
+    root.replaceChildren(button(ctx.t('코스 목록'), back), muted(ctx.t('불러오는 중')));
+    showStops(root, { ...ctx, current }, back, signal).catch(() => {
+      if (current()) root.replaceChildren(button(ctx.t('코스 목록'), back), button(ctx.t('다시 시도'), load));
+    });
+  }
+  load();
+  return () => controller.abort();
+}
+
+async function showStops(root, ctx, back, signal) {
   const response = await fetch(new URL('../../data/cycle-atlas/sites.json', import.meta.url), { signal });
   if (!response.ok) throw Error('Cycling register unavailable');
   const content = await response.text();
