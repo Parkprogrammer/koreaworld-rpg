@@ -35,7 +35,7 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
     update(dt, P, tod) {
       approach(P);
       pack.update(P);
-      pierMat.userData.lit.value = litAt(tod);
+      if (pierMat) pierMat.userData.lit.value = litAt(tod);
       hanUpdate(dt, P, tod);
       for (const x of extra) x.update(dt, P, tod);
     },
@@ -48,14 +48,14 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
       if (host?.hanWater === api) delete host.hanWater;
       hanDispose();
       pack.dispose();
-      pierMat.dispose();
+      pierMat?.dispose();
       for (const x of extra) x.dispose();
       extra.length = 0;
     }
   };
   let disposed = false, hanUpdate = () => {}, hanDispose = () => {};
   // the piers and the floating buildings share one mesh (./river-pack.js)
-  const pierMat = boatMaterial(THREE); pierMat.side = THREE.DoubleSide; const pack = createPack({ THREE, scene, material: pierMat, name: 'hangang-piers', shade: () => fineOn(scene) });
+  let pierMat; const pack = createPack({ THREE, scene, material: () => { if (!pierMat) { pierMat = boatMaterial(THREE); pierMat.side = THREE.DoubleSide; } return pierMat; }, name: 'hangang-piers', shade: () => fineOn(scene) });
   const extra = [];
   let retries;
   // A failed module URL can stay failed in the browser's module map.

@@ -13,7 +13,7 @@ export function createPack({ THREE, scene, material, name, shade = () => true })
     const S = [...L.filter(o => o.on && o.dark), ...L.filter(o => o.on && !o.dark)], nv = S.reduce((k, o) => k + o.a[0].length / 3, 0), ni = S.reduce((k, o) => k + o.i.length, 0), W = [3, 4, 4, 2], A = [Float32Array, Int8Array, Uint8Array, Float32Array].map((T, k) => new T(nv * W[k])), I = new Uint32Array(ni); let v = 0, w = 0;
     for (const o of S) { o.a.forEach((a, k) => A[k].set(a, v * W[k])); for (let k = 0; k < o.i.length; k++) I[w + k] = o.i[k] + v; v += o.a[0].length / 3; w += o.i.length; }
     const g = new THREE.BufferGeometry(); ['position', 'normal', 'color', 'surf'].forEach((k, j) => g.setAttribute(k, new THREE.BufferAttribute(A[j], W[j], j === 1 || j === 2))); g.setIndex(new THREE.BufferAttribute(I, 1));
-    if (nv) g.computeBoundingSphere(); if (mesh) { mesh.geometry.dispose(); mesh.geometry = g; } else { mesh = new THREE.Mesh(g, material); mesh.name = name; mesh.receiveShadow = true; scene.add(mesh); } if (nv > 0 !== shown) mesh.visible = shown = nv > 0; // ./han-far.js hides it as well
+    if (nv) g.computeBoundingSphere(); if (mesh) { mesh.geometry.dispose(); mesh.geometry = g; } else { mesh = new THREE.Mesh(g, typeof material === 'function' ? material() : material); mesh.name = name; mesh.receiveShadow = true; scene.add(mesh); } if (nv > 0 !== shown) mesh.visible = shown = nv > 0; // ./han-far.js hides it as well
     const dark = S.reduce((k, o) => k + (o.dark ? o.i.length : 0), 0); mesh.onBeforeShadow = () => g.setDrawRange(0, dark); mesh.onAfterShadow = () => g.setDrawRange(0, Infinity); casts = S.filter(o => o.dark);
   }
   return {

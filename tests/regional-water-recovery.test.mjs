@@ -29,7 +29,7 @@ test('interrupted port and rural modules recover once while the map is alive', a
     export const createFerries = create('ferry'), createPortBoats = create('port'),
       createHarbourYards = create('yard'), createFuelStations = create('fuel'),
       createOsmFuelStations = create('osm'), createFarmVehicles = create('farm'),
-      createHanFar = create('far'), createHanBanks = create('bank'),
+      createHanFar = create('far'), createHanBanks = create('bank'), createFloatHouses = create('float'),
       createCruiseShip = create('cruise'), createRides = create('rides');
   `;
   const owner = new URL('../public/hanriver/han-water.js', import.meta.url).href;
