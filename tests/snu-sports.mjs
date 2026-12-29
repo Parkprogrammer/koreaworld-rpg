@@ -191,6 +191,44 @@ for (const [a,c,d,e] of [[-30,-8,-22,-6],[-7,-12,-7,-3],[96,-19,93,1],[18,-41.5,
   }
 }
 assert.ok(roadGap > .7);
+// Walk the 71-2 entrance and the path beside the drive. Their stone faces
+// must stay above the DEM, within 5 cm of the feet and off the traffic lane.
+let paving = 0;
+const norm = mesh.geometry.attributes.normal;
+for (let k=0; k<position.count; k+=3) {
+  if (norm.getY(k)<.8) continue;
+  const v = [0,1,2].map(i=>new Vector3().fromBufferAttribute(position,k+i));
+  if (v.some(p=>Math.abs(p.y-ground(p.x,p.z))>.2)) continue;
+  paving++;
+  for (let i=0;i<=6;i++) for (let j=0;j<=6-i;j++) {
+    const {x,y,z} = v[0].clone().multiplyScalar((6-i-j)/6).addScaledVector(v[1],i/6).addScaledVector(v[2],j/6);
+    const lift = y-ground(x,z);
+    assert.ok(lift>0 && lift<.05, 'buried or raised paving');
+    assert.ok(clearance(x,z)>0,'stone in the service drive');
+  }
+}
+assert.ok(paving>0);
+
+// The drive is stored in the campus map. It doesn't clear the ordinary
+// forest sown by the terrain worker. A trunk used to push W off course by
+// 62 cm here despite the road and building clearance above.
+const circles = JSON.parse(read('data/landmark-tree-clear.json')).circles
+  .map(([lat,lon,r])=>[(lon-origin.lon)*origin.kx,(origin.lat-lat)*origin.kz,r])
+  .filter(([x,z,r])=>Math.hypot(x-fp.x0,z-fp.z0)<r+150);
+const cleared = (x,z) => circles.some(([u,v,r])=>Math.hypot(x-u,z-v)<r);
+assert.ok(cleared(-2303.76538,10913.55176));
+assert.ok(!cleared(-2328.52368,10934.80176),'preserve the tree beside the path');
+for (const [a,c,d,e] of [[13,5,68,5],[53.2,5,53.2,.7]]) {
+  for (let i=0;i<=100;i++) {
+    const [x,z]=absolute(a+(d-a)*i/100,c+(e-c)*i/100), y=ground(x,z);
+    const stone = ray([x,y+.12,z],[x,y-.12,z]);
+    assert.ok(stone && stone.point.y>y && stone.point.y<y+.05,'path ends before entrance');
+    for (const [du,dv] of [[-.68,0],[.68,0],[0,-.68],[0,.68]])
+      assert.ok(cleared(x+du,z+dv),'trunk in the approach');
+  }
+}
+
+
 for (let u=49.5; u<=57; u+=.5) {
   const [x,z]=absolute(u,1), h=ground(x,z);
   const hit=ray([x,h+.1,z],[x,h+6,z]);

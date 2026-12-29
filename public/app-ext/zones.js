@@ -773,8 +773,9 @@ export function sportsShell(col, b, p, yBase, minY, ground, cladding) {
   const section = (x,[z,y],inset = 0) => point(x, eave + inset + (rise-2*inset)*y, (B-inset)*z);
   const inside = .42, skirt = B * half[0][0], w = half[0][0] * (B-inside), recess = 1.95;
 
+  const head = floor+2.75, lip = head+.24, out = B+2.4;
   if (cladding) {
-    cladding({ col, L, B, point, eave, rise, face, silver, rim, reveal, frame, pane,
+    cladding({ ground, grade, gate, curb, head, col, L, B, point, eave, rise, face, silver, rim, reveal, frame, pane,
       half, n, skin, section, inside, recess });
   } else {
     // Keep the curved outline while the optional glazing and ribs load.
@@ -821,7 +822,6 @@ export function sportsShell(col, b, p, yBase, minY, ground, cladding) {
 
   // The glazed entrance belongs to the same, closed campus footprint. No extra
   // collision posts or raised slab in the pedestrian approach. Sills follow the slope.
-  const head = floor+2.75, lip = head+.24, out = B+2.4;
   // Both forms have the same walls. Replacing just the cladding does not register them again.
   col.view?.(p, toe, yBase + b.h);
   col.view?.([[a, out], [c, out], [c, curb], [a, curb]].flatMap(([x, z]) => {
@@ -835,7 +835,7 @@ export function sportsShell(col, b, p, yBase, minY, ground, cladding) {
       face(point(x,toe,curb),point(u,toe,curb),point(u,h+.08,curb),point(x,y+.08,curb),stone);
       face(point(x,y+.08,curb),point(u,h+.08,curb),point(u,head,curb),point(x,head,curb),
         i===2 || i===3 ? door : light);
-      course(x-.045,curb+.07,x+.045,curb+.07,y,head,frame);
+      if (i < 2 || i > 4) course(x-.045,curb+.07,x+.045,curb+.07,y,head,frame);
     }
     course(c-.045,curb+.07,c+.045,curb+.07,grade(c,curb),head,frame);
   } else {
