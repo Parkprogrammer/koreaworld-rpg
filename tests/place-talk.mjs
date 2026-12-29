@@ -172,7 +172,7 @@ for (const hz of [15,60]) {
 // Use the real close-up hand allocator. The speaker's normal idle wave
 // must not own their hands or stop the listener from answering.
 const pair = people(market.slice(0,2)), [a,b] = pair;
-const step = (list,t,selected=null,coll) => pl.placeTalk(list,t,a.x,a.z,selected,coll);
+const step = (list,t,selected=null,coll) => pl.placeTalk(list,t,list[0].x,list[0].z,selected,coll);
 let t = 0;
 for (; t < 30; t += .05) {
   step(pair,t);
