@@ -7,6 +7,7 @@
 //   Lorries: Rules on the Performance and Standards of Motor Vehicles (자동차 및 자동차부품의 성능과 기준에 관한 규칙), article 4: 2.5 m wide, 4 m high and, for a
 //     tractor with its semi-trailer, 16.7 m long at most.
 // ESTIMATED: all other sizes, as those of the usual things of such yards.
+import { hash } from '../../nature/kit.js';
 import { codec } from '../pits/rows.js';
 
 const fixed = (w, d) => () => [w, d];
@@ -81,3 +82,25 @@ export const TALL = new Set(['gantry', 'silos', 'columns', 'rack', 'filter', 'fl
 export const OVER = new Set(['arm', 'portal', 'gantry']);
 
 export const { names: NAMES, boxOf, pack, unpack } = codec(KINDS);
+
+const LISTS = NAMES.map(kind => ({ kind, sizes: KINDS[kind].sizes || [], notes: KINDS[kind].notes || [], box: KINDS[kind].box }));
+/**
+ * A row as the store keeps it: what unpack() gives without key, seed and piece. A tile of a great district holds some 16,000 things of which few come near, so those wait for
+ * finish(), which the site modules call for what they list
+ */
+export function decode(row, x, z) {
+  const { kind, sizes, notes, box } = LISTS[row[2]];
+  const site = { kind, x, z, yaw: row[3] / 1000, look: row[4], r: 0, k: '' };
+  let at = 5;
+  for (const name of sizes) site[name] = row[at++] / 10;
+  for (const name of notes) site[name] = row[at++];
+  const [w, d] = box(site);
+  site.r = Math.sqrt(w * w + d * d) / 2;
+  return site;
+}
+export function finish(site) {
+  if (site.k) return site;
+  const [w, d] = boxOf(site);
+  const [a, b] = [site.x, site.z].map(v => Math.round(v * 10));
+  return Object.assign(site, { seed: Math.floor(hash(a, b, 57) * 1e6), k: `${site.kind}${a},${b}`, piece: { shape: site.kind, w, d } });
+}

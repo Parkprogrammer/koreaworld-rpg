@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TILE, decodeTile, tileName } from '../public/grounds/format.js';
-import { NAMES, OVER, boxOf, pack, unpack } from '../public/grounds/factories/format.js';
+import { NAMES, OVER, boxOf, decode, finish, pack, unpack } from '../public/grounds/factories/format.js';
 import { AREAS } from '../public/industry/places.js';
 import { inPoly } from '../scripts/lib/korea-cells.mjs';
 import { onBuilding, onRail, onRoad } from '../scripts/lib/grounds/clear.mjs';
@@ -22,6 +22,12 @@ for (let i = 0; i < tiles.length; i += 2) {
   for (const row of decodeTile(new Uint8Array(readFileSync(new URL(tileName('factories', tiles[i], tiles[i + 1]), DATA))))) {
     const s = unpack(row, tiles[i] * TILE + row[0] / 10, tiles[i + 1] * TILE + row[1] / 10);
     assert.deepEqual(pack(s), row.slice(2), 'a row comes back');
+    if (all.length % 40 === 0) {
+      const { r, ...late } = finish(decode(row, s.x, s.z));
+      const { r: now, ...whole } = s;
+      assert(Math.abs(r - now) < 1e-9);
+      assert.deepEqual(late, whole, 'the same thing in two steps');
+    }
     assert(!keys.has(s.k), `no two sites have one key: ${s.k}`);
     keys.add(s.k);
     [s.w, s.d] = boxOf(s);

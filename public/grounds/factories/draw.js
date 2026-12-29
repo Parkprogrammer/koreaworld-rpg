@@ -11,7 +11,7 @@ import { hoarding } from '../pits/wild.js';
 import { boxes } from './boxes.js';
 import { dock } from './dock.js';
 import { arm, bikes, green, hut, portal, shelter, stone } from './entrance.js';
-import { FORMS, LORRIES, boxOf } from './format.js';
+import { FORMS, LORRIES, boxOf, finish } from './format.js';
 import { coils, goods, part, steel } from './goods.js';
 import { lorry } from './lorry.js';
 import { cooler, filter, flue, hose, lamp, pen } from './plant.js';
@@ -36,9 +36,10 @@ function clockOf(env) {
   return c;
 }
 
-/** The sites with the state that they are built in as their version */
+/** The sites ready to be built, with the state that they are built in as their version */
 export function versioned(sites, x, z, env) {
   for (const s of sites) {
+    finish(s);
     const state = STATE[s.kind];
     if (!state) continue;
     if (s.version !== undefined && !LIT.has(s.kind) && Math.hypot(s.x - x, s.z - z) < HUSH + s.r) continue;

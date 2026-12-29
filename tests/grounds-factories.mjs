@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TILE, decodeTile, tileName } from '../public/grounds/format.js';
-import { ISO, LORRIES, NAMES, TALL, boxOf, unpack } from '../public/grounds/factories/format.js';
+import { ISO, LORRIES, NAMES, TALL, boxOf, decode, unpack } from '../public/grounds/factories/format.js';
 import { factoryRings, ringOf } from '../public/grounds/factories/real.js';
 import { lit, lorryAt, open, share, working } from '../public/grounds/factories/rules.js';
 import * as skyline from '../public/grounds/factories/skyline.js';
@@ -79,7 +79,7 @@ for (const kind of ['goods', 'boxes', 'dock', 'steel', 'silos', 'green', 'lamp']
 // ---- the store and both modules ----
 
 const get = async name => (name.endsWith('.json') ? JSON.parse(readFileSync(new URL(name, DATA))) : new Uint8Array(readFileSync(new URL(name, DATA))));
-const store = createStore('factories', unpack, { get });
+const store = createStore('factories', decode, { get });
 const at = all.find(s => s.kind === 'dock');
 const look = (m, env = level) => m.sites(store, at.x, at.z, m.R, env);
 for (let i = 0; i < 2; i++) {
