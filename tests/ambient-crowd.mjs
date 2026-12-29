@@ -489,6 +489,30 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   assert.ok(shared > 300 && beside > .8 * shared, 'a shared umbrella does not make the pair walk single file');
 }
 
+for (const hz of [15, 30, 60]) {
+  // Move a pair through both distance bands and back. They still take
+  // every visible step, even while decisions are shared across frames.
+  const c = chain([-60, 0, 60, 0]), sim = createAmbientSim(2, ambRand(8));
+  const env = { px: 0, pz: -60, nets: [{ chs: [c] }], density: () => .5, pairs: 1, umb: 1,
+    width: () => [3, 3], pave: () => true, seen: () => true, ground: () => 0 };
+  let least = 9, most = 0, min = 4, max = 0, steps = 0;
+  for (let f = 0; f <= hz * 16; f++) {
+    env.pz = -55 - Math.min(f/hz, 16-f/hz) * 10;
+    const a = sim.x[0], b = sim.x[1];
+    sim.frame(1/hz, env);
+    if (f < hz || Math.max(Math.abs(sim.x[0]), Math.abs(sim.x[1])) > 54) continue;
+    assert.equal(sim.mate[0], 1);
+    const gap = Math.hypot(sim.z[0] - sim.z[1], sim.x[0] - sim.x[1]);
+    least = Math.min(least, gap); most = Math.max(most, gap);
+    const step = Math.abs(a - sim.x[0]), step2 = Math.abs(b - sim.x[1]);
+    min = Math.min(min, step * hz, step2 * hz);
+    max = Math.max(max, step * hz, step2 * hz);
+    steps++;
+  }
+  assert.ok(steps > 14*hz && min > .55 && max < 2.3, 'one visible stride per frame across the distance bands');
+  assert.ok(least > .84 && most < 1.05, 'the pair stays level at a walking pace');
+}
+
 // Two companions reach a narrow approach together. One takes a step
 // first. The other still needs a walk signal when there is room to start.
 for (const change of [false, true]) {
