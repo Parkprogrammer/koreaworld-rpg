@@ -887,7 +887,14 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     onMapOpen() { if (guideStep === 2 && coach.classList.contains('open')) finishGuide(); },
     get isOpen() { return isOpen; },
     addHelp(title, rows) { extra.push([title, rows]); if (isOpen && tab === 'help') render(); },
-    addBusy: fn => busy.push(fn),
+    addBusy(fn, signal) {
+      if (signal?.aborted) return;
+      busy.push(fn);
+      signal?.addEventListener('abort', () => {
+        const at = busy.indexOf(fn);
+        if (at >= 0) busy.splice(at, 1);
+      }, { once: true });
+    },
   };
   // 게임패드(pad/pad.js): 단추를 누르거나 이미 연결되어 있을 때만 불러온다
   const pad = () => import('../pad/pad.js').then(m => m.startPad(ui, toast)).catch(() => {});

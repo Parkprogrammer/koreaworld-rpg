@@ -94,6 +94,11 @@ body.mb-port:not(:has(#hud.xp, #god-vg)) :is(#toast, #ui-coach) { top: max(calc(
 }
 .mb-power i { width: 21px; height: 21px; background: currentColor; mask: var(--symbol) center/contain no-repeat; -webkit-mask: var(--symbol) center/contain no-repeat; }
 .mb-power.on, .mb-power:active { background: #ffdb7d; border-color: transparent; color: #091525; transform: scale(1.06); }
+/* Keep all five powers within finger reach above the button on short screens. */
+@media (max-height: 480px) {
+  #mb-powers { display: grid; grid-template-columns: repeat(2,auto); justify-items: end; }
+  #mb-powers [data-power=miracle] { grid-column: 2; }
+}
 #mb-actions > #mb-btn-descend { right: 26px; bottom: 112px; width: 62px; height: 62px; }
 /* 상황별 보조 버튼: 큰 버튼 묶음 위 오른쪽 가장자리에 작은 원형으로 세로로 쌓인다 (필요할 때만 보임) */
 #mb-ctx { position: absolute; right: calc(14px + var(--mb-r)); bottom: calc(196px + var(--mb-b)); display: flex; flex-direction: column-reverse; gap: 8px; pointer-events: none; }

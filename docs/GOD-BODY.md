@@ -21,7 +21,7 @@
 | 레벨과 경험치, 탐험한 구, 사진 명소, 시간의 문, 일 횟수, 일의 연속(`shift`)과 순간이동으로 마친 횟수(`jumps`), 시험에 붙어 열린 직업(`career`) | 신 | `seoulworld.quests.v1`의 `won` 말고 전부 |
 | 플레이 기록 | 신 | `seoulworld-rpg.playlog.v1` |
 | 폰 설정(배경, 소리, 음성), 찍은 사진, 업적 (깃든 몸이 원래 가진 지인과 집은 업적에 세지 않음) | 신 | `seoulworld-rpg.phone.v1`의 몸 필드 말고 전부 |
-| 욕구, 기분 효과, 생활 능력, 행복 포인트와 특성, 인생 목표, 일기, 방 꾸미기 | 몸 | `seoulworld-rpg.life.v1` 전체 |
+| 욕구, 기분 효과, 생활 능력, 행복 포인트와 특성, 인생 목표, 일기, 방 꾸미기, 마지막으로 받은 기적(`miracle`) | 몸 | `seoulworld-rpg.life.v1` 전체 |
 | 지갑(돈) | 몸 | `seoulworld.quests.v1`의 `won` |
 | 가진 차, 집 계약, 할부, 서울살이 열 단계 | 몸 | `seoulworld-rpg.own.v1` (`public/life/own.js`) |
 | 깃들어 일한 임금 중 다음 월급날 실수령에서 뺄 몫 | 몸 | `seoulworld-rpg.wage.v1` (12차, `public/npc/life-pay.js`) |
@@ -40,6 +40,8 @@
 표는 `public/god/body.js`의 `SCOPE`와 같아야 합니다. 몸 상태를 새로 저장하는 기능을 만들면 여기와 `SCOPE`에 함께 넣습니다.
 
 예전 웹 저장에서 여러 시민의 월 합계가 이미 섞여 있으면 각 결제의 주인을 복구할 수 없습니다. 첫 전환 때 기존 합계를 현재 몸에 두고 이후부터 분리합니다. 합계가 빠진 이전 PC 저장은 그대로 읽습니다. 최근 영수증만으로 한 달 치를 추측하지 않습니다.
+
+소원 들어주기 권능의 첫 사용은 신에게 기록합니다. 시민이 받은 기적은 이 몸의 생활 저장에 `miracle: [게임 날짜, 이야기 ID, 선택 번호]` 하나만 남깁니다. 사연을 읽기만 하면 기록하지 않습니다. 답장과 생활 변화는 같은 저장에 들어가며, 공간이 부족하면 효과를 다시 주지 않고 저장만 재시도합니다. 저장에 이 필드가 없던 몸도 바로 시작할 수 있습니다.
 
 ## 몸을 바꾸는 순서
 
@@ -113,6 +115,8 @@
 
 ### What belongs to whom
 
+The first use of Grant a wish belongs to the god. Only the last confirmed miracle is kept on each remembered body, as `miracle: [game day, story ID, choice index]`. Reading a wish leaves no receipt. Its reply, effects and receipt go into one life save. A retry after storage failure only saves the changes. Older bodies can start without this field.
+
 In KO-OP you keep your identity as a god while you play as different citizens. A body is either your own character (`me`) or one citizen's UUID. Return to that body to pick up its life, home, contacts and wallet. A citizen you possess no longer appears separately in the street.
 
 The active ID in `seoulworld-rpg.body.v1` must agree with the citizen resume key `seoulsim.nim.key.life`. An absent resume key means `me`. If a saved citizen cannot be found, the game returns to your character.
@@ -123,7 +127,7 @@ The active ID in `seoulworld-rpg.body.v1` must agree with the citizen resume key
 | XP, level, exploration, photos, gates, job counts, the job streak (`shift`) and jobs finished by teleport (`jumps`), jobs opened by a test (`career`) | God | Everything except `won` in `seoulworld.quests.v1` |
 | Play history | God | `seoulworld-rpg.playlog.v1` |
 | Settings, photos and achievements | God | Other fields of `seoulworld-rpg.phone.v1` |
-| Needs, mood, skills, traits, goals, diary and furnishings | Body | `seoulworld-rpg.life.v1` |
+| Needs, mood, skills, traits, goals, diary, furnishings and latest miracle (`miracle`) | Body | `seoulworld-rpg.life.v1` |
 | Wallet | Body | `won` in `seoulworld.quests.v1` |
 | Vehicles owned, lease, loans and the ten steps of Life in Seoul | Body | `seoulworld-rpg.own.v1` (`public/life/own.js`) |
 | Advance against the next paycheck, receipts and KST monthly totals | Body | `seoulworld-rpg.wage.v1`, `seoulworld-rpg.spend.v1`, `seoulworld-rpg.spend-month.v1` |

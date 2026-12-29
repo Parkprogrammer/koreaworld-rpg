@@ -214,8 +214,14 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   (G.phoneApps ||= []).push(app);
   if (D.querySelector('.ph-hb')) G.phone?.().then(p => p.addApp?.(app), () => {});
 
-  // 집 가구 한 번 쓰기 (public/home 3D 실내): [동사, 욕구 변화, 기분 효과, 능력, 경험치]
-  function apply(u, t) { const [verb, need, ml, sk, xp] = u; addNeeds(need); if (ml) addMl(ml); gainSk(sk, xp); log(t || verb); save(); pill(); checkGoal(); refresh(); }
+  // 가구와 기적: [동사, 욕구 변화, 기분 효과, 능력, 경험치]. 저장 실패 시 효과를 중복 지급하지 않고 저장만 다시 시도할 수 있다.
+  function apply(u, t) {
+    const [verb, need, ml, sk, xp] = u;
+    addNeeds(need); if (ml) addMl(ml); gainSk(sk, xp); log(t || verb);
+    const saved = save();
+    pill(); checkGoal(); refresh();
+    return saved;
+  }
   // 우리 집 3D 실내: 계약한 집 건물 가까이(30m)에서 E로 들어간다. 모듈은 처음 들어갈 때 받는다
   let homeP = null, retryHome = '';
   G.enterHome = async () => {

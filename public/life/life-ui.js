@@ -2,13 +2,13 @@
 // 가구, 벽지, 바닥, 사용 효과: public/data/life-ui.json
 import { shade } from './life.js';
 import { monthOf } from '../god/body.js';
+import { gameDay as kstDay } from '../lib/game-day.js';
 import { creditNote } from '../lib/credit-paydays.js';
 const D = document, U = p => new URL(p, D.baseURI).href, $ = id => D.getElementById(id);
 const { max, min, round, floor, hypot, random } = Math;
 const cl = (v, a = 0, b = 100) => max(a, min(b, v));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
-const kstDay = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 
 export async function mountUi(c) {
   const { G, sv, save, toast, has, addWon, home, contacts, homeD, atHome, log, addMl, mls, moodScore, moodOf, lvl, gainSk, addNeeds, metric, checkGoal, refreshGu, pill } = c;

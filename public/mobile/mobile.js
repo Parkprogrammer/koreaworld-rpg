@@ -114,7 +114,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
   });
   onTap(btnFly, () => { onActionG?.(); refreshContextLabels(); });
 
-  // 권능: 신의 권능(변신, 순간이동, 하늘의 시간과 날씨)을 단추 하나에 모은다. 누른 채 끌어 고른 뒤 떼면 쓰고, 한 번만 눌러도 펼쳐진 채 남는다.
+  // 권능: 신의 권능을 단추 하나에 모은다. 누른 채 끌어 고른 뒤 떼면 쓰고, 한 번만 눌러도 펼쳐진 채 남는다.
   // 이 단추와 두 권능(suit, warp)은 지우거나 숨기지 않는다 (tests/god-powers-kept.mjs).
   const key = code => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code, key: code.slice(3).toLowerCase() })); };
   const POWERS = [
@@ -122,6 +122,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     ['warp', 'pin', '순간이동', () => { if (map && !map.bigOpen) map.toggleBig(); onToast?.('갈 곳을 누른 뒤 바로 이동을 누르세요'); }],
     ['time', 'moon', '시간 바꾸기', () => key('KeyT')],
     ['sky', 'umbrella', '날씨 바꾸기', () => key('KeyN')],
+    ['miracle', 'spark', '소원 들어주기', () => window.__god.miracle(btnPower)],
   ];
   const btnPower = mkAct('mb-btn-power', '✨ 권능');
   btnPower.setAttribute('aria-haspopup', 'menu'); btnPower.setAttribute('aria-expanded', 'false');
