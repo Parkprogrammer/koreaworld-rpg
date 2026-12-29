@@ -37,6 +37,7 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   (c) OpenStreetMap contributors (ODbL-1.0) and Overture Maps Foundation (ODbL-1.0)
 - Turn restrictions outside Seoul / 서울 밖 회전 금지 (`public/data/regional-turns/`, `data/roads/osm-turns-kr.json.gz`), © OpenStreetMap contributors (ODbL-1.0)
 - Stop signs, height bars, parking entrances and speed humps outside Seoul / 서울 밖 정지 표지, 높이 제한 막대, 주차장 입구, 과속방지턱 (`data/road-furniture/`, `public/data/road-furniture/`): © OpenStreetMap contributors (ODbL-1.0), facing and shapes estimated / 방향과 모양은 추정
+- Pedestrian protection reminders / 지방 보행자 보호 안내판 (`data/road-furniture/care.json`, KRF2 in `public/data/road-furniture/`): 지방자치단체 [전국노인장애인보호구역표준데이터](https://www.data.go.kr/data/15034532/standard.do), 이용허락범위 제한 없음. Coordinates matched to OpenStreetMap roads (ODbL-1.0). The signs are estimates / 안내판 위치와 외형은 추정. [Method and dates / 기준과 날짜](docs/REGIONAL-CARE.md)
 - Regional trail atlas / 지역 탐방로 자료 (`public/data/trails/`), © OpenStreetMap contributors (ODbL-1.0), Mapzen Terrain Tiles (USGS, NOAA). [Sources and limits / 출처와 범위](docs/TRAIL-ATLAS.md)
 - Elevation / DEM (`public/chunks/terrain_*.bin`, `public/data/korea-overview.bin`):
   AWS Terrain Tiles (SRTM / ETOPO1 / GMTED2010 public domain sources)
@@ -47,8 +48,14 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
   Solar outlines marked 1 in `data/energy/solar-parks.json` come from OpenStreetMap contributors (ODbL-1.0).
   풍력발전기와 태양광 단지 위치: 한국에너지공단 풍력기 위치정보(이용허락범위 제한 없음), Global Renewables Watch(MIT, 일부 외곽선은 OpenStreetMap ODbL).
 - Public cemeteries and hot springs outside Seoul / 서울 밖 공원묘지와 온천 (`public/data/country/cemeteries.json`, `springs.json`): bus stop names from data.go.kr (no restriction on use) and OpenStreetMap contributors via Overture Maps (ODbL-1.0); clearings from ESA WorldCover 2021 (CC BY 4.0); outlines of buildings from the regional tiles named here (V-World KOGL Type 1, OpenStreetMap ODbL-1.0); firms from Overture Maps places (CDLA-Permissive-2.0). Grounds and choice of building are estimated
+- Arboretums, garden parks and public zoos / 수목원, 국가정원, 공영 동물원 (`data/gardens/`, `public/data/country/gardens.json`): facts from the tourism information of the Korea Tourism Organization (KOGL Type 1), cities, arboretums and press, every row in `data/gardens/README.md`;
+  outlines, names, ways and water in `data/gardens/osm.json` from OpenStreetMap contributors (ODbL-1.0) via OpenFreeMap
+- Seongbukcheon / 성북천 (`data/seongbukcheon-line.json`, `data/seongbukcheon-footbridges.json`, `public/data/seongbukcheon.json`): stream line, paths and footbridges from OpenStreetMap contributors via Overture Maps (ODbL-1.0); street heights from the NGII HD road map (국토지리정보원 정밀도로지도, KOGL Type 1). Width, banks and depth are estimates. See [docs/SEONGBUKCHEON.md](docs/SEONGBUKCHEON.md)
+- Trees along Seongbukcheon / 성북천 가로수 (`public/data/seongbukcheon-trees.json`): species by 50 m cell from 서울시 가로수 위치정보 2026 (서울 열린데이터광장, 공공누리 제1유형). Side and spacing are estimates.
 - Recreational forests, camp sites and hot springs / 자연휴양림, 캠핑장, 온천 (`data/retreats/`, `public/data/country/retreats.json`): national standard data of recreational forests
   (data.go.kr 15013111, no restriction on use), tourism information of the Korea Tourism Organization (KOGL Type 1), facts of the Ministry of the Interior and Safety and the Korea Forest Service.
+- Traditional making places outside Seoul / 서울 밖 전통 공예와 장, 술의 현장 (`data/workshops/`, `public/data/country/crafts.json`): positions from OpenStreetMap contributors and Overture Maps (ODbL-1.0,
+  CDLA-Permissive-2.0) and the tourism information of the Korea Tourism Organization (KOGL Type 1); facts of public halls. Every single spot is estimated
 - Heritage sites and protected old trees outside Seoul (`data/heritage/`, `public/data/heritage-kr/`): register of the Korea Heritage Service (open API of www.khs.go.kr: names, classes and positions only)
   and protected trees of the Korea Forest Service (end of 2025) with the positions of the national protected tree data set (data.go.kr, no restriction on use), joined by github.com/cirmax82-beep/boho-finder.
   국가유산 위치: 국가유산청 국가유산 목록 Open API. 보호수: 산림청 보호수 지정현황, 공공데이터포털 전국보호수표준데이터(이용허락범위 제한 없음). 설명글과 사진은 쓰지 않았습니다.
@@ -146,6 +153,9 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Public service points outside Seoul (`public/data/civic-kr/`, `data/gov/overture-korea-services.json`, `scripts/bake-civic-kr.mjs`):
   Overture Maps Foundation places 2026-11-18.0 (CDLA-Permissive-2.0, OpenStreetMap-derived parts ODbL-1.0). Points only, no names.
   서울 밖 공공시설 점(학교, 행정복지센터, 병원, 도서관, 보건소, 경찰, 소방): Overture Maps places. 이름과 학교급은 없습니다.
+- 지방 어린이보호구역 접근로 / Estimated regional school approaches (`data/places/school-approaches.json`, KSA1 section of `public/data/school-zones-korea.bin`):
+  local governments, [전국어린이보호구역표준데이터](https://www.data.go.kr/data/15012891/standard.do),
+  2026 reference dates, 이용허락범위 제한 없음. [Selection, estimates and limits](docs/REGIONAL-SCHOOL-APPROACHES.md).
 - Nationwide governance school and library estimates outside Seoul (`public/data/gov/korea-gov.json`):
   Korea Institute of Educational Facility Safety, [초중등학교위치](https://www.data.go.kr/data/15159184/fileData.do) (2026-09-20)
   and the [national library directory](https://www.data.go.kr/data/15013109/standard.do) (2019 to 2026). Both directories permit unrestricted use.
@@ -165,6 +175,9 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Direction signs before large junctions outside Seoul / 서울 밖 큰 교차로 방향 표지 (`public/data/guide-boards/`): route numbers and signed destinations (c) OpenStreetMap contributors (ODbL-1.0), place points from Wikidata (CC0) and the repository's dong points. Positions and unsigned choices of names are estimates
 - Apartment block numbers and tower names outside Seoul / 서울 밖 아파트 동 번호와 건물 이름 (`public/data/building-names/`): Overture Maps buildings theme, names (c) OpenStreetMap contributors (ODbL-1.0). Size, place and colour of the lettering are estimates
 - Enforcement cameras / 무인교통단속카메라 (`public/data/enforcement/`, `data/enforcement-cameras/`): National Police Agency and local governments, 전국무인교통단속카메라표준데이터 (data.go.kr 15028200, fetched 2026-12-28), no restriction on use (이용허락범위 제한 없음). Places are moved to the nearest road of the game
+- 지방 전기차 충전 칸 / Estimated EV bays outside Seoul (`public/data/fuel-osm.bin`, `data/places/ev-standard.json`):
+  한국환경공단 Korea Environment Corporation, [전국전기차충전소표준데이터](https://www.data.go.kr/data/15013115/standard.do),
+  2015 to 2020 reference dates, 공공누리 제1유형 (KOGL Type 1). [Filtered points and estimated layouts](docs/REGIONAL-EV-BAYS.md).
 - Parking lots outside Seoul (`public/data/parking-std/`): Ministry of the Interior and Safety national parking lot standard data
   (전국주차장정보표준데이터, data.go.kr 15012896, data of 2026-11-20), KOGL Type 1 (공공누리 제1유형), read from the per-province files of
   `iseohyun/transit` at commit `7e18f771` (`scripts/fetch-parking-standard.mjs`). Place, name, bay count, hours and tariff are the

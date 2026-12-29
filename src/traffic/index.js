@@ -308,7 +308,7 @@ export function* trafficSteps({ scene, manifest, heightAt, surfaceAt, sampleTerr
     streamer?.lampBody?.(s);
   };
   // 바퀴 굴림, 등, 실내를 차종마다 넣은 재질: traffic-ext/sign-wheel.js
-  const wheelMat = (base, g, name) => Object.assign(finishCar(sw().wheelMat(base, g, name, TM, lowSpec), g, name), { plain: plainMat });
+  const wheelMat = (base, g, name, far) => Object.assign(finishCar(sw().wheelMat(base, g, name, TM, lowSpec, far), g, name), { plain: plainMat });
   // 위 셰이더가 컴파일 중이거나 기기에서 실패하면 zero-hitch.js가 대신 그리는 단순한 재질. 차가 그림자만 남기고 사라지지 않게 한다.
   const plainMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   plainMat.onBeforeCompile = s => { busLeaf(s); s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
@@ -408,7 +408,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     const rg = new THREE.BufferGeometry(), lo = (g, tag) => {
       const sigA = new Float32Array(tot);
       g.setAttribute('aPool', new InstancedBufferAttribute(new Int16Array(tot * 4), 4)).setAttribute('aSig', new InstancedBufferAttribute(sigA, 1));
-      return Object.assign(makeIM(g, wheelMat(trafficMat, g, im.name), tot, im.name + tag, 1), { sigA, count: 0 });
+      return Object.assign(makeIM(g, wheelMat(trafficMat, g, im.name, tag === '-far'), tot, im.name + tag, 1), { sigA, count: 0 });
     };
     for (const n in im.geometry.attributes) if (n !== 'aSig' && n !== 'aHid') rg.setAttribute(n, im.geometry.attributes[n]);
     rg.setIndex(im.geometry.index);
@@ -919,6 +919,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   trafficExt('bus-service.js').then(m => { if (!disposed && manifest?.origin) BS = m.createBusService({ origin: manifest.origin, get: (u, init) => fetch(assetUrl(u), init).then(r => r.ok ? r.json() : null) }); }, () => {});
   // 버스가 길 e에서 설 자리. 실제 노선이 서지 않는 정류장은 지나간다
   const busStop = (ag, e) => BS?.on && !BS.calls(ag, e) ? 0 : e.stopS;
+  const stopOn = (ag, e) => ag.isBus ? busStop(ag, e) : ag.hw && !ag.ic ? e.ts : 0;
   const regionalBuses = () => {
     perfN.buses++; bsV = BS?.ver;
     const ud = scene?.userData, xs = krN ? ud?.xs : null, t0 = performance.now();
@@ -1040,8 +1041,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     }
     if (!k0 || simTime < krF) {
       if (!k0) krF = simTime + 6;
+      const pick = a => a !== ridingAgent && (!k0 || !a.active || a.edge?.dead);
+      // A second town can load within the six-second fill window. Keep remapped traffic,
+      // but let setOff apply the new town's density before reusing any extra slots.
+      for (const a of agents) if (a.xtra && pick(a)) a.off = true;
       anyView = true;
-      spawnAll(px, pz, a => a !== ridingAgent && (!k0 || !a.active || a.edge?.dead));
+      spawnAll(px, pz, pick);
       anyView = false;
     }
   };
@@ -1431,7 +1436,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     ag.edge = e; ag.active = true; ag._u = !e.ys; ag.spawnN = (ag.spawnN || 0) + 1; ag.lane = pickLane(ag, e); ag.rtW = ag.turn = ag.pt = ag.sig = 0; ag.cv = ag.jq = ag.hl = ag.shiftE = ag.rampExit = ag.rtH = null; ag.sr = ag.emg && !anyView && hashSeed(salt, 7) < 0.3; ag.lo = NaN; ag.sa = ag.bp = ag.br = 0; ag.pv = ag.py = NaN; ag.swT = ag.stuckT = ag.blockT = ag.respawn = ag.blockRecycle = 0; ag.bx = -1; ag.bt = 1e9;
     if (ag.isBus) BF?.dress(ag, !e.kr);
     if (ag.sr) barNow(ag);
-    m[0] = ah ? AH.place(e, salt) : spawnS(e, salt, !ag.isBus && !ag.hw && !ag.fz); if (m[0] < 0) ah = null, m[0] = spawnS(e, salt, true); m[1] = ag.maxSpeed * 0.6; m[2] = 0; m[3] = 5; m[11] = NaN;
+    m[0] = ah ? AH.place(e, salt) : spawnS(e, salt, !ag.isBus && !ag.hw && !ag.fz); if (m[0] < 0) ah = null, m[0] = spawnS(e, salt, true); m[1] = ag.maxSpeed * 0.6; m[2] = 0;
+    // Loop coaches can start a block short of their terminal. Count down only after a call.
+    m[3] = ag.hw && !ag.ic ? 0 : 5; m[11] = NaN;
     const jq = _jamSp && !at && (e.el >= 0 || e.jr) && !inBox(e);
     _jamSp = 0; ag.jrG = null;
     if (e.kr && !ag.isBus) { ag.nf = ag.rc = ag.n2e = ag.nx = ag.otE = null; ag.sigT = ag.rw = ag.otT = 0; }
@@ -2123,6 +2130,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   let BB = null, DP = null;
   if (typeof document !== 'undefined') {
     const c = { THREE, scene, st, fleet: busFleet, uBusDoor, unseen, inShot, spawnAgent, busLine, nearestBus, frameBusExit, sample: sampleEdgeAt, no: shNo, name: shName, fmt, toast: onToast, text: bT, texts: T,
+      // Local tiles can be ready even without a connected timetabled pass.
+      fareAreaAt: stop => BS?.fareAreaAt?.(stop), regionalStop: edge => krB?.fareStops?.get(edge),
       eachNear: (x, z, fn, r) => eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => fn(edges[id]), r), banned: (a, b) => graph.tb?.has(a.id * 1048576 + b.id),
       now: () => simTime, night: () => uNight.value, routes: () => krR, service: () => BS?.on ? BS : null, rider: () => ridingAgent, trip: () => busTrip, ride: rideBus, drop: () => toggleBusRide(true) };
     trafficExt('bus-boarding.js').then(m => { if (!disposed) BB = m.createBusBoarding(c); }, () => {});
@@ -2740,15 +2749,25 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (brK < 1 && !ag.pursuit && !ag.sr && !ag.emg && !ag.police) sp *= e.bridge ? brK : e.tun ? 1 : wetK; /* 터널 안은 마른 길(19조는 젖은 노면) */
     if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && schoolZone(e)) sp = Mmin(sp, SZ_V);
     else if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && ag.nx && ag.nx !== e && e.L - m[0] < 60 && schoolZone(ag.nx)) sp = Mmin(sp, Msqrt(SZ_V * SZ_V + 3 * (e.L - m[0]))); /* 보호구역 앞에서 미리 1.5 m/s²로 */
-    const sS = ag.isBus ? busStop(ag, e) : ag.hw && !ag.ic ? e.ts : 0;
+    const sS = stopOn(ag, e);
     const bayCap = ag.kind === 'coach' && !ag.ic && TB && sS > 0 && m[3] <= 0 && m[0] <= sS && m[0] > sS - 40
       ? TB.approach(ag, e) : Infinity;
     // The approach to a stop: 1.5 m/s2 (estimate, what a city bus brakes at in service) from as far as its speed needs, 40 m from
     // 40 km/h. It used to start 18 m out at 0.6 /s of the distance, about 6 m/s2 at first (median of the hardest 0.3 s before a call).
     // A stop on the next road is braked for from this one: 1,531 of the 4,174 stops lie within 42 m of where their road begins.
     let halt = Infinity; // the speed towards its stop, which passing someone at the kerb (4 m/s below) must not raise
-    const sN = !(sS > 0 && !ag.servedStop && m[0] <= sS) && ag.isBus && ag.nf === e && ag.nx ? busStop(ag, ag.nx) : 0;
-    if (sN > 0 && m[3] <= 0 && bayCap === Infinity) sp = Mmin(sp, halt = Msqrt(.04 + 3 * (e.L - m[0] + sN - 1.8)));
+    if ((ag.isBus || ag.hw) && ag.nf === e && ag.nx && !(sS > 0 && !ag.servedStop && m[0] <= sS)) {
+      const sN = stopOn(ag, ag.nx);
+      if (sN > 0) {
+        // A bell or a call at this particular stop clears the cooldown on entry.
+        // At an 18 m stop that is too late to begin braking.
+        const call = BB?.call;
+        if (m[3] <= 0 || ag === ridingAgent && busTrip?.bell ||
+            call?.bus === ag && call.spawn === ag.spawnN && call.e === ag.nx) {
+          sp = Mmin(sp, halt = Msqrt(.04 + 3 * (e.L - m[0] + sN - 1.8)));
+        }
+      }
+    }
     // One stop per directed edge. A bus can be boxed in at the kerb
     // longer than the cooldown, even after closing its doors.
     if (sS > 0 && m[3] <= 0 && bayCap === Infinity && !ag.servedStop) {
@@ -2769,7 +2788,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       } else if (s >= 1.8) {
         // A stop that falls due (the 28 s since the last call run out) when the bus can no longer stand even at 3 m/s2 is passed, as it
         // was a moment earlier. It stood on the brake for it: 9 m/s to 0 within a bus length. Not the bus the player rides or has called.
-        if (m[1] * m[1] > 1.04 + 6 * (s - 1.8) && ag !== ridingAgent && !ag.way) ag.servedStop = true;
+        if (ag.isBus && m[1] * m[1] > 1.04 + 6 * (s - 1.8) && ag !== ridingAgent && !ag.way) ag.servedStop = true;
         else sp = Mmin(sp, halt = Msqrt(.04 + 3 * (s - 1.8)));
       }
     }
@@ -3784,7 +3803,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (ag.isBus && ag.off && ag.active && ag.edge?.kr && !ag.respawn && d2 > 40000) ag.respawn = 2;
     // [BLDG-B] rush hour queues: with the player near a congestion zone, a car 150 m away off the zone's core approaches is sent back
     // (when out of view) about once a JAM_RECYCLE s at full level, and starts in a queue (pickSpawnEdge, regional.js)
-    if ((jamP || jamA || jamR) && ag.active && !ag.respawn && !ag.isBus && !ag.hw && !ag.police && !ag.emg && !ag.fz && (!ag.edge?.jc || !ag.edge?.jb && !ag.run && !ag.hl && !ag.sr && ag.bx>=0 &&
+    // Extra city traffic already starts on a red approach or feeds it by road. Recycling a moving
+    // extra into a full queue could remove it on its first turn and keep it looking for space there.
+    if ((jamP || jamA || jamR) && !(jamP && ag.xtra) && ag.active && !ag.respawn && !ag.isBus && !ag.hw && !ag.police && !ag.emg && !ag.fz && (!ag.edge?.jc || !ag.edge?.jb && !ag.run && !ag.hl && !ag.sr && ag.bx>=0 &&
         m[1]>2 && (m[4]-px)*m[7]+(m[6]-pz)*m[8]>0 && ag.edge.L - m[0] > stopRem(ag.edge)+ag.len) && !ag.edge?.ju && !ag.edge?.ja && !ag.edge?.jr && d2 > 22500 && simTime > (ag.jrT || 0) && (ag.bx < 0 || ag.edge?.el !== ag.bx && ag.motion[0] > (lights[ag.bx]?.[7]||0) + ag.len)) {
       ag.jrT = simTime + RX.JAM_RECYCLE * 0.5; if (jamP && canRetire(ag,px,pz) || hashSeed(ag.slot, Mfloor(simTime)) < jamL * 0.5) ag.respawn = ag.jrF = 1;
     }
@@ -4180,7 +4201,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   if (st?.pos) yield* initSteps(st.pos.x, st.pos.z);
   // Most kinds and levels are not drawn at any one time: every finished shape waits as the small numbers of its file (fleet/packed-shape.js)
   for (const m of [...meshList.flatMap(im => [im.rIM, im.rIM.far, im.rIM.std]), riders, riders?.far]) if (m) { packTraffic(m.geometry); yield; }
-  trafficExt('bus-forms.js').then(m => { if (!disposed) BF = m.createBusForms({ THREE, buses: cityBuses, base: 11, makeIM, material: (g, name) => wheelMat(trafficMat, g, name), geo: f => readPack(assetUrl(`models/bus-forms/${f}.fmb`), false), pack: packTraffic, warm: warmHidden, hull: hullFit, packLiv, route: a => BS?.of(a), livery: () => krBL, spare: a => a !== ridingAgent && !(a.motion[2] > 0) && canRetire(a, syX, syZ) }); }, () => {});
+  trafficExt('bus-forms.js').then(m => { if (!disposed) BF = m.createBusForms({ THREE, buses: cityBuses, base: 11, makeIM, material: (g, name, far) => wheelMat(trafficMat, g, name, far), geo: f => readPack(assetUrl(`models/bus-forms/${f}.fmb`), false), pack: packTraffic, warm: warmHidden, hull: hullFit, packLiv, route: a => BS?.of(a), livery: () => krBL, spare: a => a !== ridingAgent && !(a.motion[2] > 0) && canRetire(a, syX, syZ) }); }, () => {});
   if (nearFiles()) trafficExt('near-cars.js').then(m => m.nearCars({ files: nearFiles(), read: f => readPack(assetUrl(`models/traffic-near/${f}.fmb`), false), specs: TM.agentSpec, meshList, makeIM, wheelMat: (g, name) => wheelMat(trafficMat, g, name), pack: packTraffic, warm: warmHidden, sun, gone: () => disposed }), () => {});
 
   // [BLDG-A] V41 shot helper (gpu-a): the nearest active ambulance or fire engine (or police car) to the player runs with its light bar on
@@ -4201,6 +4222,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   }
   return {
     siren, prepareAutopilot: apLoad,
+    // A local map search may borrow an active tile. Search-only reads
+    // never enter the simulation's cache or start a parking renderer.
+    parkingTile(x, z) {
+      const view = pkT.get('parking-std' + x + ',' + z);
+      return view || pkL?.['parking-std']?.has(x + '_' + z);
+    },
     root, graph, agents, parked, get alleys() { return LY; }, wanted, wantedSpec: WS, get chase() { return PU?.chase; }, update: updTimed, readyImpacts, pedLight, pedGo, pedLamp, get ahead() { return AH; }, get restStops() { return RST; }, get lotGates() { return LG; }, autopilot, get autopiloting() { return !!apPending || !!APM?.on; }, get apm() { return APM; }, get breakables() { return breakables; }, setBreakableLayers, nearestBus, toggleBusRide, readySignals, readySignalGlb, readyBusStops, readyRoadNames, readyIntersections,
     onTeleport(pos, sliced) { wanted.interrupt(); ridingAgent = null; lastLightPx = NaN; pkSX = pos.x; pkSZ = pos.z; pkX = NaN; spQ = null; if (sliced) { tpQ = { x: pos.x, z: pos.z, f: 2 }; slicedGame = graph.sliced = 1; krArr = simTime; return; } refreshRegional(pos.x, pos.z); initSpawn(pos.x, pos.z); },
     // 간선 끝 신호의 차량 신호값(SIGNAL_VEH), 신호 없으면 -1, 화살표가 있으면 음수 아닌 값에 +2

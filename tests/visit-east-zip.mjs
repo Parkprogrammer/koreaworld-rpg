@@ -59,7 +59,33 @@ assert.ok(w.mesh(), 'built'); const tri = [...w.shown].reduce((n, o) => n + (o.g
 assert.equal(w.shown.size, 1, 'one mesh'); assert.ok(tri <= 2000, `${tri} triangles`); assert.ok(mb <= .25, `${mb} MB`); assert.ok(w.P.line && w.P.line.D > 900);
 w.go(w.P.spot.low.x + 1, w.P.spot.low.z); assert.ok(!w.offers().some(o => o.icon === '🎫'), 'no ride from the low end'); w.go(w.P.spot.top.x + 1, w.P.spot.top.z); assert.ok(w.offers().some(o => o.icon === '🎫'));
 const real = document.createElement, made = []; document.createElement = () => { const e = { style: {}, textContent: '', remove() { e.gone = true; } }; made.push(e); return e; };
-await w.P.go(); assert.equal(w.won, 1e6 - 35000); const r = w.P.rider; assert.ok(r && w.G.st.seat, 'on the line'); assert.ok(!w.offers().length);
+{
+  const charge = w.K.pay;
+  w.K.pay = async (won, valid) => { await Promise.resolve(); return valid() && charge(won); };
+  for (const [day, hour] of [[10, 20], [11, 13]]) {
+    const pending = w.offers().find(o => o.icon === '🎫').run();
+    w.set(2026, 10, day, hour).run(1);
+    await pending;
+    assert.equal(w.won, 1e6, 'closing time and a new day both cancel a pending ride');
+    assert.ok(!w.P.rider && !w.G.st.seat);
+    w.set(2026, 10, 10, 13).run(1);
+  }
+  const { x, z } = w.P.spot.top;
+  const walked = w.P.go();
+  w.go(x + 2.7, z);
+  await walked;
+  assert.equal(w.won, 1e6, 'walking away before the debit cancels the ticket');
+  assert.ok(!w.P.rider && !w.G.st.seat);
+  w.go(x + 1, z);
+  const switched = w.P.go();
+  w.G.npc = { life: { n: { uuid: 'other' } } };
+  await switched;
+  assert.equal(w.won, 1e6, 'a different visitor cannot pay for the pending ride');
+  assert.ok(!w.P.rider && !w.G.st.seat);
+  w.G.npc = null;
+  w.K.pay = charge;
+}
+await Promise.all([w.P.go(), w.P.go()]); assert.equal(w.won, 1e6 - 35000); const r = w.P.rider; assert.ok(r && w.G.st.seat, 'on the line'); assert.ok(!w.offers().length);
 const sit = s => { for (let t = 0; t < s && w.G.st.seat; t += .05) { w.G.st.seat(.05); w.run(.05); } };
 sit(2); assert.equal(r.t, 0, 'at the gate'); assert.ok(w.pos.y > 303 + R.LINE.tower - 1, 'up on the tower'); sit(20); assert.ok(r.t > .2 && r.v > 15); assert.ok(/\d/.test(made[0].textContent)); const mid = w.pos.y; sit(120);
 assert.ok(r.done); assert.equal(w.P.rider, null); assert.equal(w.G.st.seat, null); assert.ok(mid > w.pos.y); assert.ok(Math.hypot(w.pos.x - w.P.B[0], w.pos.z - w.P.B[1]) < 12, 'set down by the deck'); assert.ok(/최고 시속/.test(w.said.at(-1)), w.said.at(-1)); assert.ok(made[0].gone);

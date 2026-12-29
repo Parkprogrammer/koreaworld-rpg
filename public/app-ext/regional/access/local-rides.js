@@ -51,8 +51,9 @@ function retain(leg, i, stop, start, end) {
   leg.hits[i] = leg.points.push({ start, end, stop });
 }
 
-function nearby(row, a, b, c, source, left, right, i) {
-  if (!Array.isArray(row) || row.length !== 5 || !Number.isSafeInteger(row[0]) ||
+function nearby(row, a, b, c, source, left, right, i, areas) {
+  if (!Array.isArray(row) || !(row.length === 5 || row.length === 6 && Array.isArray(areas) &&
+      integer(row[5], areas.length - 1) && typeof areas[row[5]] === 'string') || !Number.isSafeInteger(row[0]) ||
       !Number.isSafeInteger(row[1]) || Math.abs(row[0]) > 4500000 || Math.abs(row[1]) > 5100000) {
     throw Error('Invalid bus coordinates');
   }
@@ -93,7 +94,7 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
   let reached = 0;
   const left = leg(routes, tile.s.length);
   const right = next && leg(next.routes, tile.s.length);
-  for (let i = 0; i < tile.s.length; i++) nearby(tile.s[i], a, b, next?.end, source, left, right, i);
+  for (let i = 0; i < tile.s.length; i++) nearby(tile.s[i], a, b, next?.end, source, left, right, i, tile.a);
   let remaining = 10000;
   for (const row of tile.r) {
     if (!Array.isArray(row) || row.length !== 11 || !safe(row[0]) || !Array.isArray(row[10])) {
@@ -241,3 +242,9 @@ export function visitChanges(selected, ride, incoming, add) {
     }
   }
 }
+
+// Search pins and road-snapped boarding points can differ by a few metres.
+// Preserve an existing bus stop only when the name agrees as well.
+export const SNAP = 15;
+export const endpoint = (stop, pin) => pin[1].split(',')[0] === '버스 정류장' &&
+  pin[0] === stop[0] && separation(pin, stop) <= SNAP ? pin : stop;
