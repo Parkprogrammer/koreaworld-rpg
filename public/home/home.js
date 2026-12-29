@@ -1527,11 +1527,14 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     const c = cur, q = f.q, fy = c.O.y + floorY(f.x, f.z);
     if (f.mode === 'sit') { const se = f.seat.seat; q.x = c.O.x + se.x; q.z = c.O.z + se.z; q.y = fy; q.seatHeight = se.h; q.yaw = se.yaw; q.deep = /^sofa/.test(f.seat.id) ? .24 : 0; } // from the seat to where a back reaches the cushion
     else { q.x = c.O.x + f.x; q.z = c.O.z + f.z; q.y = fy; q.yaw = f.yaw; }
+    // These are dining chairs. A waiting pose with a crossed knee goes
+    // straight through the table. Clear the hint on the way to the sofa.
+    q.tableYaw = atTable(f) ? q.yaw : undefined;
     const go = f.mode === 'walk' && !!f.goal?.pts; /* 길 찾는 동안은 서 있는 모습 */
     q.mode = f.mode === 'walk' && !go ? 'stand' : f.mode;
   }
   // 같이 밥 먹기: 내가 식탁에서 밥을 다 먹었을 때 식탁 의자에 앉은 가족 수만큼
-  const atTable = f => f.mode === 'sit' && /^chair/.test(f.seat?.id);
+  const atTable = f => f.mode === 'sit' && f.seat?.id.startsWith('chair');
   function familyMeal() {
     const seated = cur.fam.filter(atTable);
     if (!seated.length) return;
@@ -1600,6 +1603,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       c.act = { k, pose, at, t: 0, t0: performance.now(), dur, lock: opt2.lock, done: opt2.done, fx: opt2.fx, steam: opt2.steam, label: a[1] }; if (dur) bar.classList.add('on');
       const mobile = D.body.classList.contains('mb-touch');
       upB.textContent = mobile && dur ? fill(tr(T.stop), { a: tr(a[1]) }) : T.up;
+      if (pose === 'sit' && sp.id?.startsWith('chair')) c.act.tableYaw = at.yaw;
       upB.classList.toggle('on', !quiet && (mobile || pose !== 'stand' || !!opt2.lock));
       // 카메라: 화면을 보는 일은 어깨 뒤에서, 눕기는 위에서, 나머지는 얼굴이 보이게 비스듬히 앞에서
       const behind = /^(tv|console|pc|game|cook|dishes|wash|air|art|watch|run)$/.test(k);
@@ -1661,7 +1665,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
           finish(T.done.eatHome);
           familyMeal();
         } });
-        if (c.act?.fx === 'eat') mealMesh?.arrange(sp);
+        if (!quiet && c.act?.fx === 'eat') mealMesh?.arrange(sp);
         return;
       case 'snack': case 'water': startPose('stand', { x: sp.x, z: sp.z, yaw: PI }, 2.5, { fx: 'fridge', done: () => { apply(k, a[0] + ' ' + a[1]); finish(T.done[k]); } }); return;
       case 'dishes': startPose('stand', sp.at, 4, { fx: 'sink', done: () => { apply('dishes', a[0] + ' ' + a[1]); finish(T.done.dishes); } }); noiseSnd('water', 4); return;
@@ -1768,6 +1772,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
           const pct = min(100, round(100 * a.t / a.dur));
           if (pct !== a.pct) { a.pct = pct; bar.firstChild.style.transform = 'scaleX(' + pct / 100 + ')'; }
         }
+        if (a.fx === 'eat') mealMesh?.bite(a.t);
         if (a.dur && a.t >= a.dur) endAct(true);
         if (c.act) { G.velVec?.set(0, 0, 0); if (c.act.pose === 'run') G.velVec?.set(0, 0, 5.5); place(); return true; }
       }
@@ -1795,7 +1800,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   control.walks = () => !!cur && !cur.act; // on their own feet: npc/room-reacts.js
   let DO = {}; import(U('people/player-moves.js')).then(m => { DO = m.HOME; }, () => {});
   control.netPose = () => { const a = cur?.act; return a && { sit: a.pose === 'sit' ? a.at.h ?? .45 : 0, lie: a.pose === 'lie' ? (a.at.h ?? .5) + .13 : null, do: DO[a.k]?.do }; }; // for friends: online/place.js
-  Object.defineProperties(control, { doing: { get: () => cur?.act || null }, indoors: { get: () => !!cur } });
+  Object.defineProperties(control, { doing: { get: () => cur?.act?.fx === 'eat' && mealMesh?.pose || cur?.act || null }, indoors: { get: () => !!cur } });
   function place() { // 활동 자세 자리
     const c = cur, a = c.act, at = a.at;
     st.pos.set(c.O.x + at.x, c.O.y + floorY(at.x, at.z), c.O.z + at.z); c.px = st.pos.x; c.pz = st.pos.z; st.yaw = at.yaw; st.vy = 0; st.onGround = true;
@@ -1804,6 +1809,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     const c = cur, a = c.act; if (!a) return; c.act = null; bar.classList.remove('on'); upB.classList.remove('on'); bar.firstChild.style.transform = 'scaleX(0)';
     if (a.fx === 'cook' || a.fx === 'shower' || a.fx === 'sink') { c.steam.at = null; try { snd?.stop(); } catch {} }
     if (a.fx === 'sleep') { fade.classList.remove('on'); fade.textContent = ''; }
+    if (a.fx === 'eat' && !done) mealMesh?.arrange(); // put the utensils down on interruption
     // place는 렌더링 좌표만 바꾸므로 활동 직전의 통로 위치가 그대로 남아 있다.
     // 가구 안에서 임의 방향으로 빈자리를 찾으면 벽 반대쪽에서 일어날 수 있다.
     c.yaw = a.at?.yaw ?? c.yaw;

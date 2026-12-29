@@ -50,12 +50,54 @@ function sharedDinner(built) {
   const width = chairs.length === 4 ? 1.3 : .7;
   assert.ok(box.min.x >= built.table.x - width/2 && box.max.x <= built.table.x + width/2);
   assert.ok(box.min.z >= built.table.z - .35 && box.max.z <= built.table.z + .35);
+  // One mesh throughout. Both people lift their own spoon, including a
+  // smaller player facing the other way. The two handles return on cancel.
+  const rest = m.instanceMatrix.array.slice();
+  assert.equal(table.pose, null);
+  for (const f of room.fam) f.q = {};
+  room.act = { fx:'eat' };
+  table.arrange(chairs[0]);
+  const pose = table.pose, spoon = room.fam[0].q.spoon;
+  assert.equal(pose.do, 'spoon');
+  assert.equal(pose.tableYaw, chairs[0].seat.yaw);
+  assert.equal(pose.sit, chairs[0].seat.h);
+  assert.ok(pose.arg.index !== spoon.index);
+  table.bite(1);
+  assert.ok(pose.arg.lift > spoon.lift && spoon.lift > 0);
+  table.bite(2.25);
+  assert.ok(pose.arg.lift === 1 && spoon.lift === 1);
+  const tip = s => {
+    const matrix = new THREE.Matrix4();
+    m.getMatrixAt(s.index + 1, matrix);
+    return new THREE.Vector3().setFromMatrixPosition(matrix).add(m.position);
+  };
+  const hand = new THREE.Vector3(1,1.2,2);
+  spoon.place(hand, new THREE.Vector3(-1,0,0));
+  assert.ok(tip(spoon).distanceTo(new THREE.Vector3(.865,1.2,2)) < 1e-6);
+  const host = new THREE.Group(), body = new THREE.Group();
+  host.position.set(-1,0,.4);
+  host.rotation.y = Math.PI;
+  body.scale.setScalar(.8);
+  pose.arg.grip = [.1,1.3,.2];
+  pose.arg.axis = [0,0,1];
+  pose.placeSpoon(host,body);
+  assert.ok(tip(pose.arg).distanceTo(new THREE.Vector3(-1.08,1.04,.105)) < 1e-6);
+  assert.equal(m.count, m.instanceMatrix.count);
+  assert.equal(room.scene.children.length, 1);
+  table.bite(4.5);
+  assert.ok(pose.arg.lift === 0 && spoon.lift === 0);
+  room.act = null;
+  table.arrange();
+  assert.deepEqual(m.instanceMatrix.array, rest);
+  assert.equal(table.pose, null);
+  assert.ok(room.fam.every(f => f.q.spoon === null));
   for (const f of room.fam) f.leaving = true;
   table.arrange(chairs[1]);
   assert.equal(m.count, single);
   let freed = 0;
   for (const resource of [m, m.geometry, m.material]) resource.addEventListener('dispose', () => freed++);
   table.clear();
+  assert.equal(table.pose, null);
   assert.equal(freed, 3);
   assert.equal(room.scene.children.length, 0);
 }

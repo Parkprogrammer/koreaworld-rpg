@@ -526,8 +526,16 @@ if (process.argv.includes('--play')) {
       await see('table');
       await tap('#hm-menu.on [data-i]');
       if (photos) {
-        await p.waitForFunction(() => window.__game.home.room.act?.fx === 'eat' && window.__game.home.room.act.t >= .5,
-          null, {polling:120});
+        // Check the submitted instance matrices, not just the animation request.
+        await p.waitForFunction(() => {
+          const g = window.__game, room = g.home.room;
+          if (room.act?.fx !== 'eat' || room.act.t < 1.5) return false;
+          const pose = g.st.seat?.doing, other = room.fam.find(f => f.q.spoon && f.mode === 'sit');
+          const mesh = room.scene.getObjectByName('home-meal');
+          const up = s => s && mesh?.instanceMatrix.array[16*(s.index+1)+13] > .12;
+          return pose?.do === 'spoon' && other && other.q.tableYaw === other.seat.seat.yaw &&
+            pose.arg.index !== other.q.spoon.index && up(pose.arg) && up(other.q.spoon);
+        }, null, {polling:120,timeout:90000});
         await see('eating');
       }
       await p.waitForFunction(() => window.__game.life.state.afterWish?.[3] === 'family');

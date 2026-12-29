@@ -50,7 +50,46 @@ export function setTable(THREE, room) {
       piece(x + .013, .04, .015, .013, .003, x ? 0x537632 : 0xf0dc92, .004);
     }
   }
-  function place({ seat }) {
+  // The restaurant gesture supplies a grip and an axis. Move the two
+  // instances belonging to this spoon, leaving the rest of the table still.
+  const hands = [];
+  let pose, grip, axis, X, Y, P;
+  function placeSpoon(at, dir) {
+    X.set(dir.z, 0, -dir.x).normalize();
+    Y.crossVectors(dir, X);
+    P.subVectors(at, mesh.position).addScaledVector(dir, .035);
+    mesh.setMatrixAt(this.index, m.makeBasis(X, dir, Y.negate()).scale(scale.set(.004,.16,.003)).setPosition(P));
+    P.addScaledVector(dir, .1);
+    mesh.setMatrixAt(this.index + 1, m.makeBasis(X, Y.negate(), dir).scale(scale.set(.017,.005,.026)).setPosition(P));
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  // Inverse of own() in people/player.js. The family rig already gives
+  // placeSpoon world coordinates. The player's rig includes their scale.
+  function playerGrip(host, body) {
+    if (this.arg.weight < .98) return;
+    const k = body.scale.x * host.scale.x;
+    grip.fromArray(this.arg.grip).multiplyScalar(k).add(body.position).applyQuaternion(host.quaternion).add(host.position);
+    axis.fromArray(this.arg.axis).applyQuaternion(host.quaternion);
+    this.arg.place(grip, axis);
+  }
+  function pickUp(seat, guest, x, z) {
+    if (!grip) [grip,axis,X,Y,P] = Array.from({ length:5 }, () => new THREE.Vector3());
+    const s = { index:i, guest, side:-1, weight:0, lift:0, place:placeSpoon,
+      x:mesh.position.x + x, y:mesh.position.y + .065, z:mesh.position.z + z };
+    hands.push(s);
+    if (guest) guest.spoon = s;
+    else pose = { do:'spoon', arg:s, at:{ tip:s }, table:table.h, sit:seat.h, tableYaw:seat.yaw, placeSpoon:playerGrip };
+  }
+  function putDown() {
+    for (const s of hands) {
+      const q = s.guest;
+      if (q?.spoon === s) q.spoon = null;
+      if (q?.lk?.spoon === s) q.lk.spoon = null;
+    }
+    hands.length = 0;
+    pose = null;
+  }
+  function place({ seat }, eating, guest) {
     const s = Math.sign(table.z - seat.z), x = seat.x - table.x, z = -.213 * s;
     // Looking toward the centre, rice on the left, soup and utensils on the right.
     const rice = x + .091 * s, soup = x - .06 * s;
@@ -65,6 +104,7 @@ export function setTable(THREE, room) {
     piece(soup - .012, .056, z + .02, .017, .004, 0x527742, .007);
     piece(soup - .024, .056, z - .014, .009, .003, 0xa9be56);
     const spoon = x - .169 * s;
+    if (eating) pickUp(seat, guest, soup, z);
     piece(spoon, .003, -.232 * s, .004, .16, steel, .003, true);
     piece(spoon, .001, -.133 * s, .017, .005, steel, .026);
     for (const offset of [.2, .215]) piece(x - offset * s, .003, z, .003, .211, steel, .003, true);
@@ -73,10 +113,16 @@ export function setTable(THREE, room) {
   // chair has a place set, but has not eaten yet.
   let hostSeat = host.seat;
   function arrange(player) {
+    const eating = !!(player || (pose && room.act?.fx === 'eat'));
+    putDown();
     if (player) hostSeat = player.seat;
     i = sides;
     for (const sp of chairs) {
-      if (sp.seat === hostSeat || room.fam.some(f => !f.leaving && (f.seat === sp || f.goal?.sp === sp))) place(sp);
+      if (sp.seat === hostSeat) place(sp, eating);
+      else {
+        const f = room.fam.find(f => !f.leaving && (f.seat === sp || f.goal?.sp === sp));
+        if (f) place(sp, eating && !!f.q, f.q);
+      }
     }
     mesh.count = i;
     mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
@@ -86,8 +132,19 @@ export function setTable(THREE, room) {
   room.scene.add(mesh);
   return {
     mesh, arrange,
+    get pose() { return pose; },
+    // Stagger the first bite a little. Use the existing five-second action
+    // clock. The gesture eases the hand between the soup and the mouth.
+    bite(t) {
+      for (let j = 0; j < hands.length; j++) {
+        const u = t - .23 * j;
+        hands[j].weight = Math.max(0, Math.min(1, u / .42));
+        hands[j].lift = Math.max(0, Math.min(1, (u - .45) / 1.1, (3.55 - u) / 1.2));
+      }
+    },
     steam:[host.seat.x - .06, table.h + .058, table.z - .213, .075],
     clear() {
+      putDown();
       mesh.removeFromParent();
       mesh.dispose();
       mesh.geometry.dispose();
