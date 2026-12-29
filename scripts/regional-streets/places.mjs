@@ -4,7 +4,8 @@ import * as seomyeon from '../seomyeon/areas.mjs';
 import * as biff from '../biff/areas.mjs';
 import * as gunam from '../gunam/areas.mjs';
 import * as gwangan from '../gwangan/areas.mjs';
-export const PLACES = { seomyeon, dongseongno, biff, gunam, gwangan };
+import * as choryang from '../choryang/areas.mjs';
+export const PLACES = { seomyeon, dongseongno, biff, gunam, gwangan, choryang };
 /** The place a point belongs to and its area there, or null */
 export function placeOf(x, z) {
   for (const [name, p] of Object.entries(PLACES)) { const area = p.areaOf(x, z); if (area) return { name, area }; }
