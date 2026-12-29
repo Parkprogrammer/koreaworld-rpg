@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {toLocal} from '../scripts/lib/modern-kit.mjs';
 import {checkCivic} from './helpers/civic-landmark.mjs';
 
@@ -5,7 +6,17 @@ const deck=.814,front=23.254,back=-25.266,lip=-.168;
 await checkCivic({
   id:'jeonnam-provincial-library',x:-45569,z:306392,ry:3.148593,h:27.416,dem:2.6,
   hidden:[4],excludeYards:true,fallback:0,clearance:9.4,pathClearance:3.4,meshClearance:3.4,
-  check({wall,walk,roof,sight}){
+  check({wall,walk,roof,sight,nightAt}){
+    // The light above the lettering should reach both ends of the
+    // name but fall away before the edges of the stone fascia.
+    if(nightAt){
+      const light=u=>nightAt(u,26,deck+4.451,u,21.601,.003);
+      for(const u of [-3.197,0,3.197]){
+        const [r,g,b]=light(u);
+        assert.ok(r>124&&r>g&&g>b,'dim nameplate at '+u);
+      }
+      for(const u of [-5.987,5.987])assert.ok(light(u)[0]<60,'lit beyond sign at '+u);
+    }
     for(const s of [-1,1]){
       // Both banks of doors and both rows of round stone pillars.
       for(const u of [-2.509,2.51]){

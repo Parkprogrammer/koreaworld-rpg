@@ -312,6 +312,7 @@ for(const s of [-1,1]){
     }
   }
 }
+const canopyBays=[-4.147,-1.443,1.445,4.147],canopyRows=[16.281,19.968];
 {
   const y=entry+3.698;
   box(-6.178,6.183,y-.258,y+.882,15.008,21.595,limestone);
@@ -324,14 +325,15 @@ for(const s of [-1,1]){
   // The warm wash on the stone fades towards both edges. Keep the
   // dark lettering separate so its silhouette also reads at night.
   for(let i=0;i<244;i++)for(let j=0;j<32;j++){
-    const light=(1-abs(i/121.5-1)**4)*(1-.47*(j/31)**2);
-    const falloff=light*(.86+.11*cos(PI*i/27));
-    setPixel(184+i,268+j,[222,216,200],[92*falloff,76*falloff,52*falloff]);
+    const u=12.316*(i/243-.5);
+    const fade=(1-.92*(u/6.158)**4)*(1-.35*(j/31)**2);
+    const wash=fade*(.927-.073*cos(PI*u/1.401));
+    setPixel(184+i,268+j,[222,216,200],[183*wash,153*wash,109*wash]);
   }
   paint(vertical(-6.157,6.159,y-.212,y+.867,21.601),184,427,268,299);
   letters(b,name,{x:.023,y:y-.042,z:21.604,h:.709,weight:.126,track:.226,depth:.083,hex:'#343e48'});
-  for(const v of [16.281,19.968]){
-    for(const p of [-4.147,-1.443,1.445,4.147]){
+  for(const v of canopyRows){
+    for(const p of canopyBays){
       lit(horizontal(p-.638,p+.637,v-.117,v+.118,y-.343).reverse(),'warm');
     }
   }
@@ -564,7 +566,21 @@ for(const s of [-1,1]){
   for(const s of [-1,1]){
     const f=s===1?15.511:17.964;
     const k=s===1?22.491:20.203;
-    quad(horizontal(-4.916,4.917,...span(s,f,k),entry+.019),s>0?0xa26342:metal);
+    const paving=horizontal(-4.916,4.917,...span(s,f,k),entry+.019);
+    if(s<0)quad(paving,metal);
+    else{
+      // The eight downlights leave overlapping pools on the terracotta.
+      // Shade the same face by day and leave the tactile strips raised.
+      for(let j=0;j<48;j++)for(let i=0;i<128;i++){
+        const u=-4.916+9.833*i/127,v=f+(k-f)*j/47;
+        let glow=0;
+        for(const x of canopyBays)for(const z of canopyRows)
+          glow+=1/(1+((u-x)**2+(v-z)**2)*.274)**2;
+        const t=.77+.23*(j/47)**2,light=glow*(1-(j/47)**7);
+        setPixel(196+i,310+j,[162*t,99*t,66*t],[64*light,43*light,26*light]);
+      }
+      paint(paving,196,323,310,357);
+    }
     for(const p of [1.29,2.786,4.264]){
       quad(horizontal(-p-.031,-p+.031,...span(s,f+.073,k-.068),entry+.024),shade);
       quad(horizontal(p-.031,p+.031,...span(s,f+.073,k-.068),entry+.024),shade);
