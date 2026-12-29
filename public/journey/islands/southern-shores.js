@@ -1,6 +1,11 @@
 // Bounds in world metres grouped by dry land connected to a ferry pier.
-// ESA WorldCover (CC BY 4.0). Only for returning to the pier, never for boarding.
+// ESA WorldCover (CC BY 4.0). For guidance only, never for boarding.
+// Both Udo approaches serve the same land, including the eastern causeway.
+// Allow a shoreline margin around the 40 m cells. The two 3.7 km recovery
+// circles alone also include Jongdal and Hado on the other side of the sea.
+const udo = [[-3400, -400, 448200, 452520]];
 const shores = {
+  udo, udo2: udo,
   saryang: [
     [109840, 111880, 302360, 307480],
     [107840, 113640, 304240, 306000],
