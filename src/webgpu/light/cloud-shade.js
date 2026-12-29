@@ -3,7 +3,7 @@
 // in every picture has every object written again, so the map lies in a buffer in the group that all objects share.
 // The WebGL 2 backend has no storage buffers and keeps the one sun of the viewer's own place.
 import { StorageBufferAttribute, Vector4 } from 'three/webgpu';
-import { Fn, If, float, mix, positionWorld, renderGroup, storage, uint, uniform, vec2, vec4 } from 'three/tsl';
+import { Fn, If, cameraWorldMatrix, float, mix, positionView, renderGroup, storage, uint, uniform, vec2, vec4 } from 'three/tsl';
 import { SIZE } from '../../../public/app-ext/cloud-shade.js';
 
 const STORAGE = 3; // AttributeType.STORAGE of Three, which it does not export
@@ -21,11 +21,13 @@ export function pack(px, out = words) {
   return out;
 }
 
-// How much stronger or weaker the sun is here than where the viewer stands.
+// How much stronger or weaker the sun is here than where the viewer stands. The place in the world comes from the one before the
+// eye, which every lit shader has: cars already hand on as many values as fit.
 export const cloudShare = () => Fn(() => {
   const share = float(1).toVar();
   If(place.w.greaterThan(0), () => {
-    const at = vec2(positionWorld.x.mul(place.x).add(place.y), positionWorld.z.mul(place.x).negate().add(place.z)).mul(SIZE).sub(.5).clamp(0, SIZE - 1).toVar();
+    const spot = cameraWorldMatrix.mul(vec4(positionView, 1)).toVar();
+    const at = vec2(spot.x.mul(place.x).add(place.y), spot.z.mul(place.x).negate().add(place.z)).mul(SIZE).sub(.5).clamp(0, SIZE - 1).toVar();
     const cell = at.floor().min(vec2(SIZE - 1, SIZE - 2)).toVar(), part = at.sub(cell).toVar(), first = uint(cell.y).mul(SIZE).add(uint(cell.x)).toVar();
     const row = k => { const w = cells.element(k).toVar(); return vec4(w.bitAnd(255), w.shiftRight(8).bitAnd(255), w.shiftRight(16).bitAnd(255), w.shiftRight(24)); };
     const both = mix(row(first), row(first.add(SIZE)), part.y).toVar(), t = mix(both.xy, both.zw, part.x).div(255);
