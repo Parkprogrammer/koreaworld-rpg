@@ -9,7 +9,7 @@ const groups = {
   transit: '버스 정류장이 있는 구간',
   short: '2 km 이하', lookout: '전망대가 있는 길', linked: '연결 구간 시작점',
   hill: '산과 숲길', coast: '해안과 마을길', olle: '제주 올레',
-  jiri: '지리산둘레길', peace: '평화누리길', island: '금오도 비렁길', cycle: '강변 자전거길'
+  jiri: '지리산둘레길', peace: '평화누리길', island: '금오도 비렁길', cycle: '강변 자전거길', endpoints: '자전거도로 두 지점 찾기'
 };
 const orders = { near: '가까운 순', length: '짧은 순', climb: '오르막 많은 순', views: '전망대 많은 순', route: '코스 순서' };
 const pageSize = 10;
@@ -24,17 +24,34 @@ export function mount(root, ctx) {
     release?.();
     release = null;
   }
-  async function sports(event) {
+  const sports = event => directory(event, sports, () => import('./sports/view.js').then(m => m.openSports));
+  const camps = event => directory(event, camps, () => import('./camps/view.js').then(m => m.openCamps));
+  async function directory(event, retry, load) {
     if (disposed || !root.contains(event.currentTarget)) return;
     clear();
     request = new AbortController();
     const { signal } = request;
     root.replaceChildren(button(t('코스 목록'), list), muted(t('불러오는 중')));
     try {
-      const { openSports } = await import('./sports/view.js');
-      if (!signal.aborted && ctx.current()) release = openSports(root, ctx, list);
+      const owner = ctx.active();
+      const open = await load();
+      if (!signal.aborted && ctx.current() && owner === ctx.active()) release = open(root, ctx, list);
     } catch {
-      if (!signal.aborted) root.replaceChildren(button(t('코스 목록'), list), button(t('다시 시도'), sports));
+      if (!signal.aborted) root.replaceChildren(button(t('코스 목록'), list), button(t('다시 시도'), retry));
+    }
+  }
+  async function cycleRoads() {
+    if (disposed || !ctx.current()) return;
+    clear();
+    request = new AbortController();
+    const { signal } = request;
+    const owner = ctx.active();
+    root.replaceChildren(button(t('코스 목록'), list), muted(t('불러오는 중')));
+    try {
+      const { openRoads } = await import('./cycle-roads/view.js');
+      if (!signal.aborted && ctx.current() && ctx.active() === owner) release = openRoads(root, ctx, list);
+    } catch {
+      if (!signal.aborted) root.replaceChildren(button(t('코스 목록'), list), button(t('다시 시도'), cycleRoads));
     }
   }
   async function plan(row) {
@@ -100,7 +117,13 @@ export function mount(root, ctx) {
         control.append(option);
       }
       control.value = filters[key];
-      control.onchange = () => { filters[key] = control.value; page = 0; draw(); };
+      control.onchange = () => {
+        if (!root.contains(control)) return;
+        if (key === 'group' && control.value === 'endpoints') return cycleRoads();
+        filters[key] = control.value;
+        page = 0;
+        draw();
+      };
       return control;
     };
     const search = element('input', '', field + ';width:100%;font-size:16px');
@@ -131,7 +154,7 @@ export function mount(root, ctx) {
     toggle.setAttribute('aria-pressed', String(planning));
     const actions = element('div', '', 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px');
     actions.append(toggle, button(t('운동장 세 곳 돌기'), sports));
-    root.append(actions);
+    root.append(actions, button(t('사계절 캠핑 도장'), camps));
     if (planning) root.append(muted(t('시작할 구간을 고르면 걸을 시간과 오르막에 맞춰 일정을 나눠요.')));
     root.append(search, controls, counter, cards, credits(t));
     let pending = false;

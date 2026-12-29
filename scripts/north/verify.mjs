@@ -13,6 +13,7 @@ import * as land from '../../public/app-ext/north-land.js';
 import { shallows } from '../../public/dmz/heron.js';
 import { verge } from '../../public/dmz/water-deer.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
+import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { verifyShelters } from './verify-stops.mjs';
 import { paintedCrossings } from '../../public/npc/crosswalk.js';
 import { tactileEnd } from '../../public/props-ext/road-covers.js';
@@ -23,14 +24,18 @@ import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField, majon, chongjinLake, chongbongWalk, ryonphoGardens } from '../../public/app-ext/north-world.js';
 import { modelGroups } from './models.mjs';
 import { detailPlanes, Model } from './model-kit.mjs';
+import { site as sinhung } from '../../public/app-ext/north-sinhung-form.js';
+import { jangsusan } from '../../public/app-ext/north-world.js';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
+import { taechong } from '../../public/app-ext/north-world.js';
 import { namyang } from '../../public/app-ext/north-world.js';
 import { service, streetcars } from '../../public/app-ext/north-transit.js';
 import { locate, crossing } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
+import { taehongdan } from '../../public/app-ext/north-world.js';
 import { withinRoofRange } from '../../src/autofly.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
 import { ChunkCollider, sampleTri, pointInPoly } from '../../src/streamer.js';
@@ -738,7 +743,27 @@ function gradient(...coords) {
     assert.ok(typeof colour==='string' && colour.length>0);
   }};
 }
-const ctx = new Proxy({createLinearGradient:gradient,createRadialGradient:gradient},
+// A concrete shelter uses the lower right of the same 512 px sheet
+// as the four landscape paintings. Exercise the actual generated pixels.
+let paintedSlabs=0;
+const ctx = new Proxy({
+  createLinearGradient:gradient,createRadialGradient:gradient,
+  createImageData(width,height){
+    return {width,height,data:new Uint8ClampedArray(4*width*height)};
+  },
+  putImageData({width,height,data},x,y){
+    if(width!==160||height!==92)return;
+    assert.ok(x>=343 && x+width<=512 && y>=336 && y+height<478,
+      'Keep the concrete off both paintings and the solid white sample');
+    let low=255,high=0;
+    for(let i=0;i<data.length;i+=4){
+      assert.equal(data[i+3],255);
+      low=Math.min(low,data[i]);high=Math.max(high,data[i]);
+    }
+    assert.ok(high-low>48,'Rain marks on the Haeju slab');
+    paintedSlabs++;
+  }
+},
   {get:(o,k)=>o[k]??(()=>{})});
 globalThis.document = { baseURI:new URL('../../public/',import.meta.url).href, createElement:()=>({ getContext:()=>ctx }) };
 let closed=0, displayHour=12;
@@ -1453,7 +1478,9 @@ assert.ok(avenue.reduce((n,k)=>n+counts.get(k)[0],0)<=6300*3,'Distant Ryomyong t
 const seasonalSites=Object.values(sites).filter(s=>crowns.has(s.key)||grassRanges.has(s.key));
 // Nearby street scenes can share one season update with a landmark.
 seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'chongbongWalk'},
-  {...ryonphoGardens,key:'ryonphoGardens'});
+  {...ryonphoGardens,key:'ryonphoGardens'},{...taebong,key:'taebong'},
+  {...sinhung,key:'sinhung'},
+  {...hotelSteps,key:'hotelSteps'});
 function checkSeasons(p,x,z,obj) {
   const leaves=crowns.get(p.key)?.[1];
   const turf=grassRanges.get(p.key)?.[1];
@@ -4393,6 +4420,7 @@ const [sx,sz]=stops[0].map(v=>v/100);
 await local.prime(sx,sz,collider);
 assert.ok(scene.getObjectByName('KP street shelter')?.count);
 assert.equal(requests.filter(p=>p==='north/stops.bin').length,1);
+assert.ok(paintedSlabs>0,'Haeju concrete texture missing');
 // The stop renderer stays when the last passengers leave. Only an
 // actual daylight approach should request the separate seated figures.
 {
@@ -4419,6 +4447,59 @@ assert.equal(requests.filter(p=>p==='north/stops.bin').length,1);
 local.update({x:0,z:0},new Map(),collider);
 assert.equal(boxes.length,0);
 assert.equal(scene.children.length,0);
+// Cancel a visit to Hamhung and make sure the tread index has
+// released the eight steps when returning to the south.
+{
+  const {x,z,y,angle}=sinhung,t=angle*Math.PI/180;
+  const a=x-49.11*Math.sin(t),b=z+49.11*Math.cos(t);
+  const label='KP Sinhung balcony and fountain';
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(label));
+  assert.equal(local.railPlatform(a,b),undefined);
+  for(const visit of [1,2]){
+    await local.prime(a,b,collider);
+    const mesh=scene.getObjectByName(label);
+    assert.ok(mesh);
+    assert.ok(Math.abs(local.railPlatform(a,b)-y-.06)<.001);
+    local.update({x:a,z:b},new Map(),collider,()=>({k:'summer'}));
+    assert.equal(mesh.geometry.drawRange.count,mesh.geometry.index.count);
+    const count=boxes.length;
+    await local.prime(0,0,collider);
+    assert.equal(local.railPlatform(a,b),undefined);
+    assert.equal(mesh.parent,null);
+    assert.ok(boxes.length<count);
+  }
+}
+// The hotel has one sheltered stair, one car and two beds. Begin a
+// load, turn back toward Seoul and return twice to the same landing.
+{
+  const {x,y,z,angle}=jangsusan,t=angle*Math.PI/180;
+  const v=7.22,a=x-v*Math.sin(t),b=z+v*Math.cos(t);
+  const name='KP Jangsusan entrance';
+  assert.equal(local.railPlatform(a,b),undefined);
+  assert.ok(!scene.getObjectByName(name));
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(name));
+  assert.equal(local.railPlatform(a,b),undefined);
+  for(const visit of [1,2]){
+    await local.prime(a,b,collider);
+    const court=scene.getObjectByName(name);
+    assert.ok(court);
+    assert.equal(local.railPlatform(a,b),y);
+    local.update({x:a,z:b},new Map(),collider,()=>({k:'summer'}));
+    const {geometry:g}=court;
+    assert.equal(g.drawRange.count,g.index.count);
+    local.update({x:a,z:b},new Map(),collider,()=>({k:'bare'}));
+    assert.ok(g.drawRange.count<g.index.count);
+    await local.prime(0,0,collider);
+    assert.equal(court.parent,null);
+    assert.equal(local.railPlatform(a,b),undefined);
+  }
+}
 const lines=JSON.parse(inflate('transit'));
 assert.deepEqual(lines.map(l=>l.line),[1,2,3,0,0]);
 assert.equal(lines.reduce((a,b)=>a+b.stops.length,0),102);
@@ -4683,6 +4764,28 @@ assert.ok(!fleet.children.some(m=>m.visible));
   assert(!near());
   delete collider.byChunk;
 }
+// Approach from the field and leave while the first tile is loading.
+// Re-enter, then check both batches have left the southern scene.
+{
+  const {x,z}=taechong,names=['KP Taechong houses','KP Taechong courtyards'];
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  for(const key of names)assert.ok(!scene.getObjectByName(key));
+  for(const visit of [1,2]){
+    await local.prime(x,z,collider);
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    const [far,near]=names.map(k=>scene.getObjectByName(k));
+    assert.equal(far.count+near.count,79);
+    assert.ok(near.visible&&near.count<=12);
+    const occupied=boxes.length;
+    await local.prime(0,0,collider);
+    assert.ok(boxes.length<occupied);
+    assert.equal(far.parent,null);
+    assert.equal(near.parent,null);
+  }
+}
+
 // Reuse the actual railway renderer, KP page, station deck, crossing
 // controller and optional fleet. A raised kerb once lifted the entire
 // train when the shoulder samples landed on the platform.
@@ -4767,6 +4870,33 @@ assert.ok(!fleet.children.some(m=>m.visible));
     globalThis.__game.streamer=current;
   }
 }
+// At Taehongdan, check an interrupted request and a second visit.
+// The dry autumn scene changes at dusk without removing the lorry.
+{
+  const {x,z}=taehongdan,name='KP Taehongdan rows',worker='KP Taehongdan harvest';
+  const saved=displayHour;
+  assert.ok(!scene.getObjectByName(name));
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(name));
+  for(const visit of [1,2]){
+    displayHour=13;
+    await local.prime(x,z,collider);
+    const farm=scene.getObjectByName(name),picker=scene.getObjectByName(worker);
+    local.update({x:x+5,z:z-11},new Map(),collider,()=>({k:'autumn'}));
+    assert.ok(farm&&picker.visible);
+    assert.equal(farm.geometry.drawRange.start,0);
+    displayHour=21;
+    local.update({x,z},new Map(),collider,()=>({k:'autumn'}));
+    assert.ok(!picker.visible);
+    assert.equal(farm.geometry.drawRange.start,0);
+    await local.prime(0,0,collider);
+    assert.equal(farm.parent,null);
+    assert.equal(picker.parent,null);
+  }
+  displayHour=saved;
+}
 // The stair is indexed only while the foreshore model is present.
 {
   const {x,y,z,angle}=majon,a=angle*Math.PI/180;
@@ -4781,6 +4911,47 @@ assert.ok(!fleet.children.some(m=>m.visible));
   await local.prime(0,0,collider);
   assert.equal(mesh.parent,null);
   assert.ok(local.deck(px,pz)==null);
+}
+// The two street scenes sit on the Nampho paving, not on the
+// terrain below it. A change of hour closes both without a reload.
+{
+  const save=displayHour;
+  for(const [p,u,v,name] of [
+    [sites.namphoStation,-37.37,18.41,'KP Nampho bicycle repair'],
+    [sites.namphoStreet,-26.15,9.57,'KP Nampho refreshments']
+  ]){
+    const [x,z]=world(p,u,v),summer=()=>({k:'summer'});
+    const update=()=>local.update({x:x+4,z:z+2},new Map(),collider,summer);
+    displayHour=10;
+    await local.prime(x,z,collider);
+    update();
+    const mesh=scene.getObjectByName(name);
+    assert.ok(mesh?.visible,name);
+    assert.ok(Math.hypot(mesh.position.x-x,mesh.position.z-z)<.001);
+    assert.ok(Math.abs(local.deck(x,z)-mesh.position.y)<.001);
+    // Include the outer pedestrian line when the stalls are open,
+    // even when the ordinary daytime promenade scan runs after hours.
+    const test=new ChunkCollider();
+    test.addExtra(boxes);
+    if(p===sites.namphoStation){
+      for(const t of [-38.49,-37.37,-36.58]){
+        const [a,b]=world(p,t,16.74);
+        assert.ok(!test.push({x:a,z:b},.35,p.y+.62));
+      }
+    }else{
+      for(const t of [6.1,7.2,9.5,10.4]){
+        const [a,b]=world(p,-23.72,t);
+        assert.ok(!test.push({x:a,z:b},.35,p.y+.62));
+      }
+    }
+    const count=boxes.length;
+    displayHour=20;
+    update();
+    assert.ok(!mesh.visible&&boxes.length<count);
+    await local.prime(0,0,collider);
+    assert.equal(mesh.parent,null);
+  }
+  displayHour=save;
 }
 // Turn away while Namyang is still loading. Check two visits to the
 // same threshing yard and leave no farm mesh behind on the southern map.
