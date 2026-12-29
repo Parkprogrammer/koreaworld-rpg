@@ -1181,6 +1181,18 @@ The street photographs show low gables with a smaller roof crossing the main rid
 
 The 79 plots, the west and rear walls, tiles, curtains, jars, furrows, gravel channels and interior lights are reconstructions. The evening windows are for atmosphere and give no information about power supply. No population figures, resident records, source photographs or satellite imagery are added.
 
+<a id="huichon"></a>
+
+### 희천려관 / Huichon Hotel
+
+- [고려투어의 정면 사진과 숙소 소개](https://koryogroup.com/travel-guide/huichon-hotel-north-korea-travel-guide)에서 4층 규모와 객실별 발코니를 확인했다. 앞뒤로 어긋난 발코니 두 줄과 그 사이의 푸른 유리, 세로 간판, 흰 처마와 계단, 깃대와 실외기 위치를 살폈다.
+- [건물 윤곽](https://www.openstreetmap.org/way/544613471)을 따라 앞동과 뒷동, 둘을 잇는 좁은 부분을 구분했다. 옆 건물은 따로 남겼다. Copernicus Sentinel-2 L2A 52TBK 구역의 2025년 9월 21일, 2026년 9월 11일과 10월 28일, 51TYE 구역의 2025년 11월 22일 영상으로 큰길과 마당의 방향을 대조했다. 한 화소가 약 10 m여서 출입문과 계단은 구분하기 어렵다.
+- 창과 실외기의 수, 건물 높이, 사진에 가려진 구간, 바닥 높이와 화분 간격은 추정이다. 계단 양쪽의 경사면은 게임에서 걸을 수 있게 이었다. 흐릿한 글씨가 있는 처마에는 옅은 무늬를 냈다. 깃발 주름은 추정했고 띠의 비율은 [도안 설명](https://www.fahnenversand.de/fotw/flags/kp%27.html)을 따랐다.
+
+The hotel guide describes four floors and private balconies. The front view shows a step in the wall, narrow balcony partitions, compressors, pale curtains, pots on the landing and a checkerboard pattern between the doors. The glass panel carries two vertical lines of lettering.
+
+The wall outline fixes the kink, the return hall and the rear wing. Four satellite views help locate the open ground by the road. Individual windows, the exact rise of the steps, the slope of the side paths and the far side of the hotel cannot be measured from them. The small relief patterns stand in for indistinct lettering. The cloth folds, blooms and reflected trees are illustrative. The game includes neither source photographs nor satellite pixels.
+
 <a id="namyang-farm"></a>
 
 ### 온성군 남양농장 / Namyang Farm in Onsong County
