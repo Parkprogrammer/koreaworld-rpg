@@ -65,7 +65,7 @@ export function puppet(THREE, T, count, { name, x, y, z, reach = 60, map = null,
   mesh.name = name; mesh.bindMode = 'detached'; mesh.bind(skel, new THREE.Matrix4()); mesh.raycast = () => {};
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 0), reach); mesh.geometry.boundingSphere = mesh.boundingSphere.clone();
   mesh.castShadow = mesh.receiveShadow = true; mesh.position.set(x, y, z);
-  const M = new THREE.Matrix4(), root = new THREE.Matrix4(), v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const M = new THREE.Matrix4(), root = new THREE.Matrix4(), up = new THREE.Matrix4(), v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
   const compose = (px, py, pz, yaw, rx, rz, s) => M.compose(v.set(px, py, pz), q.setFromEuler(e.set(rx, yaw, rz, 'YXZ')), w.setScalar(s));
   return {
     mesh, mat,
@@ -74,6 +74,10 @@ export function puppet(THREE, T, count, { name, x, y, z, reach = 60, map = null,
     /** the body that the limbs written next hang on */
     body(b, px, py, pz, yaw = 0, rx = 0, rz = 0, s = 1) { compose(px, py, pz, yaw, rx, rz, s); root.copy(M).toArray(bones, b * 16); },
     limb(b, px, py, pz, rx = 0, rz = 0, yaw = 0) { compose(px, py, pz, yaw, rx, rz, 1).premultiply(root).toArray(bones, b * 16); },
+    /** a part that hangs on another part: elbow, knee, something held. The parent must have been written before */
+    joint(b, parent, px, py, pz, rx = 0, rz = 0, yaw = 0, s = 1) { compose(px, py, pz, yaw, rx, rz, s).premultiply(up.fromArray(bones, parent * 16)).toArray(bones, b * 16); },
+    /** where a point of part b is now, in the frame of the mesh */
+    point: (b, px, py, pz, out) => out.set(px, py, pz).applyMatrix4(up.fromArray(bones, b * 16)),
     hide(b, n = 1) { bones.fill(0, b * 16, (b + n) * 16); },
     flush() { skel.boneTexture.needsUpdate = true; },
     free() { skel.dispose(); },
