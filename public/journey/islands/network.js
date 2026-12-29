@@ -40,7 +40,7 @@ const links = [
   ['gang', 'jeo', 195, 360, 'foot'],
   // Selected calls from Yeosu City's guide in ../regional-pass/ferry.js.
   // Estimated bidirectional game hops, not a real timetable or a vehicle
-  // guarantee. Retain the direct Yeosu–Geomundo option and its saved id.
+  // guarantee. Retain the direct Yeosu to Geomundo option and its saved id.
   ['nangdo', 'sado', 12, 45, 'unknown'],
   ['sado', 'chudo', 8, 45, 'unknown'],
   ['chudo', 'sanghwa', 18, 45, 'unknown'],
