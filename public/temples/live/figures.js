@@ -7,7 +7,7 @@ export const BONES = 8; // body, two legs, two upper arms, two forearms, what is
 export const [LEG, ARM, FORE, TOOL] = [1, 3, 5, 7];
 export const HIP = .84;
 export const SHOULDER = 1.35;
-export const SIDE = .165; // of the shoulders from the middle
+export const SIDE = .148; // of the shoulders from the middle
 export const [UPPER, LOWER] = [.27, .27]; // to the elbow, on to the palm
 
 const SKIN = [0xd9aa86, 0xcb9a76, 0xc08d69];

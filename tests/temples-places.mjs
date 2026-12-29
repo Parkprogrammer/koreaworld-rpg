@@ -1,7 +1,7 @@
 // The baked temples against their list and the map of the game: sources, free ground, ways that touch no wall.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { bake } from '../scripts/bake-temples.mjs';
+import { bake, withClearings } from '../scripts/bake-temples.mjs';
 import { builtOn, clear } from '../scripts/lib/country/ground.mjs';
 import { createPlaces, ROLES, wayOf } from '../public/temples/places.js';
 
@@ -9,6 +9,9 @@ const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const file = JSON.parse(read('public/data/country/temples.json'));
 assert.deepEqual(file.places, JSON.parse(JSON.stringify(bake())), 'run node scripts/bake-temples.mjs');
 assert(read('public/data/country/temples.json').length < 20000, 'the list stays small: it is read by everybody who leaves Seoul');
+
+const clearings = JSON.parse(read('public/data/landmark-tree-clear.json'));
+assert.deepEqual(withClearings(clearings, file.places), clearings, 'run node scripts/bake-temples.mjs: trees stand in the lanterns');
 
 const list = JSON.parse(read('data/temples/temples.json'));
 const heroes = new Set(JSON.parse(read('public/data/world-static.json')).heroLandmarks.map(h => h.id));

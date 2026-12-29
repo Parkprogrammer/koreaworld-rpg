@@ -1,17 +1,21 @@
 #!/usr/bin/env node
 // The day of the great mountain temples: data/temples/temples.json (hours, orders of striking, sources) and the map of the game ->
-//   public/data/country/temples.json, played by public/temples. ESTIMATED: every spot and way, scripts/lib/temples/layout.mjs.
+//   public/data/country/temples.json, played by public/temples, and the circles named NOTE of public/data/landmark-tree-clear.json, where a tree would stand in
+//   the lanterns, the burner or the jars. ESTIMATED: every spot and way, scripts/lib/temples/layout.mjs.
 // Usage: node scripts/bake-temples.mjs [--check]
 import fs from 'node:fs';
 import path from 'node:path';
-import { encode } from '../public/temples/places.js';
-import { toWorld } from './heritage-kr/ground.mjs';
+import { createPlaces, encode } from '../public/temples/places.js';
+import { ORIGIN, toWorld } from './heritage-kr/ground.mjs';
 import { createYard, outlines } from './lib/temples/ground.mjs';
 import { layout } from './lib/temples/layout.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'public/data/country/temples.json');
 const read = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+const CLEAR = path.join(ROOT, 'public/data/landmark-tree-clear.json');
+const NOTE = '산사 마당의 연등과 향로 자리(추정)';
+const TREELESS = { lanterns: 5, burner: 3, spring: 3, jars: 3.5, kitchen: 4 }; // metres round their middle
 const REACH = 190; // metres round the landmark that are searched
 
 /** The usual hours, moved with the one of the round and the service of the dawn that a temple does give */
@@ -46,10 +50,24 @@ export function bake() {
   });
 }
 
+/** The list of tree clearings with those of the temples at their old place, or before the middle where there is none yet */
+export function withClearings(list, temples) {
+  const places = createPlaces({ places: temples.map(t => ({ ...t })) });
+  const own = places.all.flatMap(t => places.near(t.x, t.z, 1).find(p => p.id === t.id).pieces.filter(p => TREELESS[p.role]).map(p => [
+    +(ORIGIN.lat - p.z / ORIGIN.kz).toFixed(6), +(ORIGIN.lon + p.x / ORIGIN.kx).toFixed(6), TREELESS[p.role], NOTE]));
+  const at = list.circles.findIndex(c => c[3] === NOTE);
+  const rest = list.circles.filter(c => c[3] !== NOTE);
+  const cut = at < 0 ? rest.length >> 1 : at;
+  return { ...list, circles: [...rest.slice(0, cut), ...own, ...rest.slice(cut)] };
+}
+
 if (process.argv[1] === import.meta.filename) {
   const temples = bake();
   const text = `{"v":1,"estimated":"every spot and way","source":"data/temples/README.md","places":[\n${temples.map(t => JSON.stringify(t)).join(',\n')}\n]}\n`;
-  if (process.argv.includes('--check')) { if (fs.readFileSync(OUT, 'utf8') !== text) throw Error('run node scripts/bake-temples.mjs'); }
-  else fs.writeFileSync(OUT, text);
+  const clear = `${JSON.stringify(withClearings(read('public/data/landmark-tree-clear.json'), temples), null, 2)}\n`;
+  for (const [file, now] of [[OUT, text], [CLEAR, clear]]) {
+    if (!process.argv.includes('--check')) fs.writeFileSync(file, now);
+    else if (fs.readFileSync(file, 'utf8') !== now) throw Error('run node scripts/bake-temples.mjs');
+  }
   console.log(`${temples.length} temples, ${text.length} bytes`);
 }
