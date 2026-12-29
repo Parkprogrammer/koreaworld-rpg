@@ -102,7 +102,7 @@ function coverage({ kind, num }) {
   return {
     treeCircles: num === 7 ? [[13, -32, 24], [11, -7, 24], [-1, 17, 27], [-3, 43, 22]]
       : [[0, -17, 23], [-6, 3, 19], [-11, 24, 17], [-8, 38, 10]],
-    notes: 'Estimated height and cantilever. Studio Libeskind https://libeskind.com/work/haeundae-udong-hyundai-ipark/ and CVU.',
+    notes: 'Estimated height and cantilever. Studio Libeskind project reference and survey in audit/regional-landmarks/marine-city.md.',
   };
 }
 

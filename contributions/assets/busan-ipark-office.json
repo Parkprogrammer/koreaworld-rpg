@@ -15,5 +15,5 @@
     129.143114,
     35.156757
   ],
-  "notes": "Original geometry and generated lighting by scripts/gen-marine-city.mjs. Plans derived from OpenStreetMap contributors (ODbL). Materials, crown details and occupancy are estimates. Estimated height and cantilever. Studio Libeskind https://libeskind.com/work/haeundae-udong-hyundai-ipark/ and CVU."
+  "notes": "Original geometry and generated lighting by scripts/gen-marine-city.mjs. Plans derived from OpenStreetMap contributors (ODbL). Materials, crown details and occupancy are estimates. Estimated height and cantilever. Studio Libeskind project reference and survey in audit/regional-landmarks/marine-city.md."
 }
