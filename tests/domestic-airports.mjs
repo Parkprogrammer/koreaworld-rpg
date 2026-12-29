@@ -17,6 +17,39 @@ import { buildAirport } from '../public/airports/render.js';
 import { placeVehicle } from '../src/fleet/boarding.js';
 import { encodeTerrainTile, decodeTerrainTile } from '../src/chunk-format.js';
 
+// A passenger can leave the cockpit and ask again before the room replies.
+// The first claim may lose to a pilot who departs before the second claim.
+{
+  const sent=[], decisions=[];
+  const crew=aircrew(m=>sent.push(m),new Map());
+  const ask=vehicleId=>crew.reserve(vehicleId,ok=>decisions.push([vehicleId,ok]));
+  const answer=(vehicleId,ok)=>crew.reply({t:'claim',vehicleId,ok});
+  const gate='car-6', other='car-8';
+  ask(gate);
+  crew.cancel();
+  ask(gate);
+  answer(gate,false);
+  assert.deepEqual(decisions,[],'late refusal must not reject a new reservation');
+  answer(gate,true);
+  assert.deepEqual(decisions,[[gate,true]]);
+  crew.cancel();
+  assert.deepEqual(sent.map(m=>m.t),['claim','release','claim','release']);
+
+  // A settled reservation leaves no reply behind. Count only the two
+  // unanswered claims and do not mix them with another terminal's pilot.
+  ask(gate);
+  ask(gate);
+  ask(other);
+  answer(gate,true);
+  answer(other,false);
+  ask(gate);
+  answer(gate,true);
+  assert.deepEqual(decisions,[[gate,true],[other,false]],'stale approvals cannot start pushback');
+  answer(gate,false);
+  assert.deepEqual(decisions.at(-1),[gate,false]);
+  crew.close();
+}
+
 // Cabin coordinates and seats are shared by the boarding and flight views.
 {
   const peers=new Map(), room='jet1';
@@ -76,6 +109,41 @@ globalThis.document = { createElement:()=>({getContext(){
 }}) };
 const scene = new T.Scene();
 const craft=decode(Uint8Array.from(gunzipSync(readFileSync('public/craft/airliner.bin'))));
+
+// If the first frame showed no aircraft, the cached instance bounds may
+// still be at the runway origin when the next flight appears at its gate.
+{
+  const field=airports.find(a=>a.code==='RSU'), t=field.terminals[0];
+  const root=new T.Group(), stand={t,d:t.door+jetX};
+  root.position.set(field.strips[0].x,field.y,field.strips[0].z);
+  parkedJets(T,craft,root,[stand]);
+  const jets=root.getObjectByName('parked-airliners');
+  root.updateMatrixWorld();
+  const camera=new T.OrthographicCamera(-8,8,8,-8,1,160);
+  const inView=(back=0)=>{
+    const m=new T.Matrix4();
+    jets.getMatrixAt(0,m);
+    const p=new T.Vector3().setFromMatrixPosition(m).applyMatrix4(jets.matrixWorld);
+    const [x,z]=point(t,stand.d,jetZ-back);
+    assert.ok(Math.hypot(x-p.x,z-p.z)<.01,'the jet follows the stand heading');
+    camera.position.copy(p);
+    camera.position.y+=80;
+    camera.lookAt(p);
+    camera.updateMatrixWorld();
+    return new T.Frustum().setFromProjectionMatrix(
+      m.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    ).intersectsObject(jets);
+  };
+  stand.show(false);
+  jets.computeBoundingSphere();
+  stand.show(true);
+  assert.ok(inView(),'a newly parked jet is visible at the gate');
+  stand.idle(7);
+  assert.ok(inView(52*.9*.9*1.2),'keep the jet visible as it moves away from the bridge');
+  stand.show(true);
+  assert.ok(inView(),'restore visibility at the next boarding');
+}
+
 const coll = { lineup, extra:[], push(){}, addExtra(b){this.extra.push(...b);},
   removeExtra(b){this.extra=this.extra.filter(item=>!b.includes(item));} };
 assert.equal(rows,24);
