@@ -117,7 +117,10 @@ export const firstFile = u => { const p = early?.files.get(u); early?.files.dele
 // and derived chunk fields here. Both consumers use the very same worker.
 export function chunkInit(manifest, root, overview, hanBridges, { bldgColors, treeClear, tables, structs, bldgEra }) {
   return { type: 'init', grid: manifest.grid, overview, hanBridges, roofPalette: ROOF_PALETTE,
-    bldgColors, treeClear: packTreeClear(treeClear), tables, haloRoads: haloRoadSegs(manifest.mapRoads), structs, bldgEra,
+    // Without road rules the base worker still consumes the original rows.
+    bldgColors, treeClear: structs ? undefined : treeClear,
+    packedTreeClear: structs ? packTreeClear(treeClear) : undefined,
+    tables, haloRoads: haloRoadSegs(manifest.mapRoads), structs, bldgEra,
     sm: structs && roadRules(root) };
 }
 

@@ -12,18 +12,6 @@ const { min, max, hypot, sqrt, round, abs, floor: fl, ceil, sin: Msin, cos: Mcos
 const clamp = (v, a, b) => max(a, min(b, v)), seq = n => [...Array(n + 1).keys()];
 const lin = c => c.map(v => v ** 2.2), mul = (c, k) => c.map(v => v * k);
 const hitC = (A, x, z) => A?.find(c => (x - c[0]) ** 2 + (z - c[1]) ** 2 < c[2]);
-// The jittered trunk is checked against the chunk bounds before this runs.
-// A clearing can still reach it from outside, even across a diagonal seam.
-function chunkClearings(circles, x0, z0) {
-  if (!(circles instanceof Float64Array)) return circles || []; // offline bakers send rows
-  const nearby = [];
-  for (let i = 0; i < circles.length; i += 3) {
-    const x = circles[i], z = circles[i + 1], r2 = circles[i + 2];
-    const dx = max(x0 - x, 0, x - (x0 + 500)), dz = max(z0 - z, 0, z - (z0 + 500));
-    if (dx * dx + dz * dz <= r2) nearby.push([x, z, r2]);
-  }
-  return nearby;
-}
 const overlaps = (x, z, r, ax, az, bx, bz) => x + r >= ax && x - r <= bx && z + r >= az && z - r <= bz;
 const sdir = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = sqrt(dx*dx + dz*dz), q = L || 1; return [dx / q, dz / q, L]; };
 const dst = (a, b) => sqrt((a[0]-b[0])**2+(a[1]-b[1])**2), mix = (a, b, t) => a + (b - a) * t;
@@ -962,7 +950,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
 
   // Mid 청크도 40%(숲 25%) 밀도로 원래 수종을 유지한다: 가까운 반경 밖에서 숲이 직선으로 끊기지 않게
   const trees = [[], []], tb = bounds();
-  let halo, clearings;
+  let halo;
   if (activeTiles.length) {
     const { cell = 10, x0: gX0 = hcx0, z0: gZ0 = hcz0 } = I.grid || {}, fi = (v, o) => fl((v - o) / cell);
     for (let j = fi(hcz0, gZ0), j1 = fi(hcz0 + 500, gZ0); j <= j1; j++) for (let i = fi(hcx0, gX0), i1 = fi(hcx0 + 500, gX0); i <= i1; i++) {
@@ -978,9 +966,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
       // Red pine keeps in stands, mostly on dry south slopes, with a few strays. Oak has the rest (estimate).
       const pine = f1 && rnd(u + 1, j) * 2 + Msin(x * .02 + 2 * Msin(z * .02)) + (y - ht(x, z + 40)) * .05 > (z > 43e4 && y < 600 ? .3 : 1.75),
         th = 5 * rnd(u, j + 1) + (f1 ? 12 - (u - i) / 40 : 6.5), cr = th * (pine ? .28 : .38);
-      if (surveyed(x,z) || fl((x - hcx0) / 500) || fl((z - hcz0) / 500)) continue;
-      clearings ||= chunkClearings(I.treeClear, hcx0, hcz0);
-      if ((clearings.length && hitC(clearings, x, z)) || SM?.airTree?.(x,z) || onRoad(x, z, cr) ||
+      if (surveyed(x,z) || fl((x - hcx0) / 500) || fl((z - hcz0) / 500) || hitC(I.treeClear, x, z) || SM?.airTree?.(x,z) || onRoad(x, z, cr) ||
           (halo ||= segHits(I.haloRoads || [], 12, [hcx0, hcz0]))(x, z, cr) || hitsBldg(x, z) ||
           y > 560 && (u + j) % 3) continue;
       // Jitter can cross the 5 m half-cell. Check the trunk at its rendered
