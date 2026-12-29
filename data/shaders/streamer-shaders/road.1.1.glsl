@@ -518,7 +518,7 @@ rdRough=.88+.06*(grit-.5);
 // with rings while it is still wet. Estimates (추정): no survey of alley surfacing is packed, so the rule is the plain narrow
 // road (class 5 and below or under 5 m, no lane paint) with a grade from 11 % (all concrete from 14 %); rings 9 cm across in
 // rows 12.5 cm apart, every other row shifted by half, a sawn joint every 3.6 m. Aged concrete reflects .20 to .30 of sunlight
-// (https://www.epa.gov/heatislands/using-cool-pavements-reduce-heat-islands). The grade is read off the drawn surface itself.
+// (https://www.epa.gov/heatislands/using-cool-pavements-reduce-heat-islands). Use the running grade of the strip (pavement.js).
 // Wider roads share this branch beyond the near tiles (900 m), so the concrete fades back before them (a limit, not a fact).
 // Snow in a lane without markings: the two wheel tracks are driven by many cars, none on the line of the last, so each track
 // swells and narrows along the road (rdFy) and its rims are ragged at the size of a stride (rdFz) instead of running ruled,
@@ -527,7 +527,7 @@ rdRough=.88+.06*(grit-.5);
 float rdFy=0.,rdFz=0.;
 if(uSnow>.001&&rdDet<=.005){rdFy=(trN(r03(vR01L.xz,.6,1024.)+4.3)-.5)*.3;rdFz=(trN(r03(vR01L.xz,3.1,1024.)+8.7)-.5)*.26*(1.-S(.03,.12,rdFw));}
 if(abs(rdDet)<.005){
-  vec3 fn=cross(dFdx(vR01L),dFdy(vR01L));
+  vec3 fn=vR01N;
   float ramp=S(.11,.14,length(fn.xz)/max(abs(fn.y),.0001))*(1.-S(600.,850.,length(vR01W-cameraPosition)));
   if(ramp>.001){
     vec2 rp=vec2(vRdUv.x*5.,mod(vRdUv.y*5.,4096.))*8.;
