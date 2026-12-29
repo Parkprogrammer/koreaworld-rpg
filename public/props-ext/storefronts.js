@@ -44,6 +44,7 @@ export const DISTRICTS = [
   { files: ['yeonhwa-divers', 'yeonhwa-anchovy'], box: [198040, 199195, 259130, 260980], tiles: [396, 398, 518, 521] }, // Yeonhwa-ri and Daebyeon port, Busan
   { files: ['ilgwang-strand'], box: [198838, 199420, 254830, 255885], tiles: [397, 398, 509, 511] }, // Ilgwang beach and old village, Busan
   { files: ['chilam-conger'], box: [201077, 201455, 251220, 251981], tiles: [402, 402, 502, 503] }, // Chilam conger eel port, Busan
+  { files: ['imrang-beach'], box: [201230, 202450, 248900, 249775], tiles: [402, 404, 497, 499] }, // Imrang beach, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
