@@ -13,8 +13,8 @@
 ## Sources and coverage
 
 - [Village directory](VILLAGE-PROGRAMS.md) from the Korea Rural Community Corporation and Korea Fisheries Infrastructure Public Agency. Of 1,242 records, 750 have transport information across 134 districts, including 440 villages in 74 counties.
-- [Game bus services](../data/bus/README.md) and the existing connecting station and terminal points. The generator excludes estimated stop orders, checks direction and service days, and permits at most 280 game metres at the hub and 400 at the village. It prefers documented service, then the lower connection cost. The 217 one-way options cover 125 villages.
-- For the other 625 villages, a separate lookup checks the [MOLIT](https://www.data.go.kr/data/15067528/fileData.do) and [KOTSA](https://www.data.go.kr/data/15106249/fileData.do) stop register. The nearest eligible unique ID must be within 300 game metres, in the same eup or myeon and consistent with its recorded jurisdiction. These pins never imply service.
+- [Game bus services](../data/bus/README.md) and the existing connecting station and terminal points. The generator excludes estimated stop orders, checks direction and service days, and permits at most 280 game metres at the hub and 400 at the village. It prefers documented service, then the lower connection cost. The 219 one-way options cover 126 villages.
+- For the other 624 villages, a separate lookup checks the [MOLIT](https://www.data.go.kr/data/15067528/fileData.do) and [KOTSA](https://www.data.go.kr/data/15106249/fileData.do) stop register. The nearest eligible unique ID must be within 300 game metres, in the same eup or myeon and consistent with its recorded jurisdiction. These pins never imply service.
 - [SGIS administrative boundaries](REGIONAL-AREAS.md) and game terrain derived from ESA WorldCover 2021 (CC BY 4.0) reject unmatched districts, missing terrain and water at the checked endpoints. An endpoint check cannot identify intervening obstacles.
 
 ## Maintenance

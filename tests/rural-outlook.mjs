@@ -7,7 +7,14 @@ import { blank } from '../public/journey/rural/ledger.js';
 
 const env = { ...clock(new Date(2028, 1, 28, 10)), position:regions.wando };
 const state = blank();
-const here = outlook(state, env);
+const at = Array.prototype.at;
+let here;
+try {
+  Array.prototype.at = undefined;
+  here = outlook(state, env);
+} finally {
+  Array.prototype.at = at;
+}
 assert.equal(here.summary.origins, Object.keys(regions).length);
 assert.equal(rankAreas(here.areas, 'near')[0].id, 'wando');
 assert.equal(outlook(state, env, { offset:7 }), null);

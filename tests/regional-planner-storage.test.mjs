@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { serviceFor } from '../public/app-ext/regional-transit/planner-time.js';
 import { createPlanner } from '../public/app-ext/regional-transit/planner.js';
 
 const stops = [0, 500, 500, 1000, 1500, 2000].map(x => ({ x, z: 0 }));
@@ -89,4 +90,38 @@ test('large last interchanges preserve route order, terminal walks and circular 
   ]);
   assert.equal(search(38).arrive, 657);
   assert.equal(search(39).status, 'unreachable');
+});
+
+test('published minute offsets use the smallest safe width without narrowing departure times', () => {
+  for (const last of [255, 256, 2879]) {
+    const offsets = [0, 7, 7, last];
+    const { elapsed, times } = serviceFor(route([0, 1, 2, 3], [1439], offsets), stops);
+    assert.equal(elapsed.BYTES_PER_ELEMENT, last === 255 ? 1 : 2);
+    assert.deepEqual([...elapsed], offsets);
+    assert.equal(times[0], 1439);
+  }
+  assert.throws(() => serviceFor(route([0, 1, 2], [0], [0, 256, 1]), stops), RangeError);
+});
+
+test('estimated loop trips preserve all earlier visits when widening mid-route', () => {
+  const platforms = [{ lat: 35, lon: 128 }];
+  for (const count of [256, 258]) {
+    const { elapsed } = serviceFor(route(Array(count).fill(0), [600]), platforms);
+    assert.equal(elapsed.BYTES_PER_ELEMENT, count === 256 ? 1 : 2);
+    assert.deepEqual([...elapsed], Array.from({ length: count }, (_, i) => i));
+  }
+});
+
+test('prefix offsets include the last boarding across byte and word boundaries', () => {
+  for (const count of [255, 256, 65535, 65536]) {
+    // Repeated visits to the first platform fill the prefix. The last
+    // platform with service has a single call, followed by empty bays.
+    const loop = route([...Array(count - 1).fill(0), 1], [600], Array(count).fill(0));
+    const feeder = route([3, 4], [615], [0, 4]);
+    const planner = createPlanner({ stops, routes: [loop, feeder] });
+    assert.deepEqual(planner.board(3, 610).map(row => [row.route, row.index, row.depart]), [[1, 0, 615]]);
+    assert.deepEqual(planner.board(2, 610), []);
+    assert.deepEqual(planner.board(5, 610), []);
+    assert.equal(planner.plan(3, 4, 610, { maxTransfers: 0 }).arrive, 619);
+  }
 });

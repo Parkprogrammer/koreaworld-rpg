@@ -92,7 +92,7 @@ export function route(region, channel) {
   if (channel === 'fair') {
     const row = MARKET_DATA.markets.find(([name]) => name === market);
     if (!row) return [];
-    stops.push({ ...place(row[0], row[2], row[3]), digits: row[4] });
+    stops.push({ ...place(row[0], row[2], row[3]), digits: row[4].slice() });
   } else {
     stops.push(buyers[buyer]);
   }
@@ -129,7 +129,7 @@ export function source(region, centre) {
 function serviceArea(region) {
   const passage = crossings[region];
   const hub = passage?.[passage.length - 1] || regions[region];
-  return { primary: regions[region].market, jeju: region === 'jeju', range: stop => distance(hub, stop) };
+  return { region, primary: regions[region].market, jeju: region === 'jeju', range: stop => distance(hub, stop) };
 }
 
 export function fairOptions(region) {

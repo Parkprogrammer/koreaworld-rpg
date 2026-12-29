@@ -1,3 +1,4 @@
+import { firstAtlas } from './first-atlas.js';
 import { restCanvas } from '../public/lib/canvas-rest.js';
 import { tileFiles, retrySources, waitForMap, trimLandHints } from './tile-files.js';
 import { steadyBuffer } from './steady-fetch.js';
@@ -36,7 +37,7 @@ import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePas
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,
-  decodeTerrainTile, prepareSurvey, fineHeight, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
+  decodeTerrainTile, prepareSurvey, refineMeter, fineHeight, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
 } from './chunk-format.js';
 import { buildSignChunkMesh, createSignChunkTask, setSignBrands, setSignFaces } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
@@ -50,13 +51,13 @@ import { createShellPool, SMALL, planes } from './shell-pool.js';
 import { restBuilders } from './builder-rest.js';
 import { createHorizon } from './horizon.js';
 import { skylineBox, skylineView } from './skyline-view.js';
-import { loadWorkerData, shopRows } from './worker-init-data.js';
+import { loadWorkerData, packTreeClear, shopRows } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
 import { carWet } from './fleet/finish-values.js';
 
 import { chunkSpecies } from './tree-species.js';
 import { crownMap, midTreeGeometry, sprayVertices, LEAF_F, PINE_F, TWIG_F } from './tree-distance.js';
-import { treeInstances, treePacker } from './tree-shadows.js';
+import { prepareStands, treeInstances, treePacker } from './tree-shadows.js';
 import { fitTreesToWalls, clearOfSignals } from './tree-walls.js';
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
 import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_PINE, SNOW_U, SNOW_BARK, BLOOM_V, BLOOM_F, markCherry, snowLineTrees } from './tree-wind.js';
@@ -109,7 +110,7 @@ export function firstFiles(manifest, { x, z }) {
   if (!manifest.chunks[chunkKey(sx, sz)]) import('./lazy-entry.js').catch(() => {});
   const start = early;
   start?.filesModule?.then(m => start === early && m?.streetTiles(manifest, sx, sz, {
-    prefix: names[4], suffix: names[6], hd: start.hd, ahead, n3, chunkKey, chunkTerrainOffsets, terrainTileKey,
+    prefix: names[4], suffix: names[6], hd: start.hd, ahead, firstAtlas, n3, chunkKey, chunkTerrainOffsets, terrainTileKey,
   })).catch(() => {});
 }
 export const firstFile = u => { const p = early?.files.get(u); early?.files.delete(u); return p; };
@@ -117,7 +118,10 @@ export const firstFile = u => { const p = early?.files.get(u); early?.files.dele
 // and derived chunk fields here. Both consumers use the very same worker.
 export function chunkInit(manifest, root, overview, hanBridges, { bldgColors, treeClear, tables, structs, bldgEra }) {
   return { type: 'init', grid: manifest.grid, overview, hanBridges, roofPalette: ROOF_PALETTE,
-    bldgColors, treeClear, tables, haloRoads: haloRoadSegs(manifest.mapRoads), structs, bldgEra,
+    // Without road rules the base worker still consumes the original rows.
+    bldgColors, treeClear: structs ? undefined : treeClear,
+    packedTreeClear: structs ? packTreeClear(treeClear) : undefined,
+    tables, haloRoads: haloRoadSegs(manifest.mapRoads), structs, bldgEra,
     sm: structs && roadRules(root) };
 }
 
@@ -275,9 +279,9 @@ export function setOvMask(tx, tz, masked) {
   // Regional tiles share this path. A negative end in TypedArray.fill()
   // counts back from the end and would erase most of the Seoul overview.
   if (!(i0 < i1 && j0 < j1)) return;
-  // Back up the tile in one allocation. A terrain swap used to allocate
-  // a typed array per row. Keep the exact indices (including bank flips)
-  // and the same short upload ranges, reusing one evicted tile at most.
+  // One backing store per tile. Copy rows through temporary views so the
+  // first reveal need not loop over every index in JS. Preserve bank flips
+  // and short upload ranges, reusing one evicted tile at most.
   const n = (i1 - i0) * 6, length = (j1 - j0) * n;
   const saved = masked ? (ov.spare?.length === length ? ov.spare : new Uint32Array(length)) : sv.get(k);
   if (masked) { sv.set(k, saved); ov.spare = null; }
@@ -285,7 +289,7 @@ export function setOvMask(tx, tz, masked) {
   for (let j = j0; j < j1; j++) {
     const r = (j * (nx - 1) + i0) * 6, offset = (j - j0) * n;
     if (masked) {
-      for (let i = 0; i < n; i++) saved[offset + i] = idx[r + i];
+      saved.set(idx.subarray(r, r + n), offset);
       idx.fill(0, r, r + n);
     } else for (let i = 0; i < n; i++) idx[r + i] = saved[offset + i];
     iA.addUpdateRange(r, n);
@@ -679,8 +683,42 @@ export function decodeSurfaceTile(buf) {
   tileSources.set(tile, source);
   return tile;
 }
-import {refineMeter} from './meter-mesh.js';
-export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached, compact = false) {
+// Neighbours can finish in either order. Remember the rendered posts
+// (decimetres) only while the decoded tile is cached. Never request or
+// retain another DEM to complete a boundary. The second mesh owns it.
+const terrainRims = new WeakMap();
+function sharedRims(tile, pos, grids) {
+  const { tx, tz } = tile, rim = new Int16Array(404);
+  let joins, owned = 0;
+  for (let side = 0; side < 4; side++) {
+    const vertical = side >= 2, sign = side & 1 ? 1 : -1;
+    const other = grids.get(terrainTileKey(tx + (vertical ? sign : 0), tz + (vertical ? 0 : sign)));
+    const match = tileSources.get(other)?.spine === HAN_RIVER_SPINE && terrainRims.get(other);
+    const prev = match?.rim;
+    const a = side * 101, b = (side ^ 1) * 101;
+    let diff = !!(tile.fine || other?.fine);
+    const first = sign < 0 ? 0 : vertical ? 100 : 10100;
+    for (let i = 0; i <= 100; i++) {
+      rim[a+i] = Mr(pos[(first + i*(vertical ? 101 : 1))*3+1]*10);
+      if (prev && rim[a+i] !== prev[b+i]) diff = true;
+    }
+    // A rebuild must not draw a second copy over a neighbour's face.
+    if (prev && diff && !(match.owned & (1 << (side ^ 1)))) {
+      owned |= 1 << side;
+      // Always compare west to east or south to north, including
+      // when revisiting a previously evicted tile in the other order.
+      const x = tx + (side === 3 ? 1 : 0), z = tz + (side === 1 ? 1 : 0);
+      const here = { grid: rim.subarray(a, a+101), fine: tile.fine };
+      const there = { grid: prev.subarray(b, b+101), fine: other.fine };
+      (joins ||= []).push(side === 0 || side === 3
+        ? { x, z, vertical, from: here, to: there }
+        : { x, z, vertical, from: there, to: here });
+    }
+  }
+  terrainRims.set(tile, { rim, owned });
+  return joins;
+}
+export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached, compact = false, grids) {
   // Regional meshes read the unmodified DEM. A Han bank correction sets wf
   // and can change both cover and height, so never borrow that surface here.
   const source = tileSources.get(buf);
@@ -747,7 +785,11 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
   }
   const cx = (x0 + x1) * .5, cy = (y0 + y1) * .5, cz = (z0 + z1) * .5; let r2 = 0;
   for (k = 0; k < pos.length; k += 3) r2 = Mx(r2, (pos[k] - cx) ** 2 + (pos[k + 1] - cy) ** 2 + (pos[k + 2] - cz) ** 2);
-  return refineMeter({ tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake }, fine, bX, bZ, stp, compact && 'packed');
+  const mesh = { tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake };
+  const rims = isSeoul && reuse && grids && stp === 100 && sharedRims(cached, pos, grids);
+  if (!fine && !rims) return mesh;
+  if (!fine) await prepareSurvey();
+  return refineMeter(mesh, fine, bX, bZ, stp, compact && 'packed', rims);
 }
 
 function recipeTex(k) {
@@ -2110,7 +2152,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // Two city builders on phones for the first tiles, then builder-rest.js decides. Four finished no sooner and took 300 MB more while loading.
   const poolSize = SMALL || globalThis.__koopLean ? 2 : Mx(2, Mn(4, navigator.hardwareConcurrency || 2)), workers = [], pendingJobs = new Map(); let nextJobId = 1;
 
-  const initDataP = early?.data || loadWorkerData(assetUrl);
+  const initSource = early?.data || loadWorkerData(assetUrl);
 
   let init; // what every builder is told first
   const builder = () => {
@@ -2147,7 +2189,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const O = SEOUL_ORIGIN, toX = lo => (lo - O.lon) * O.kx, toZ = la => (O.lat - la) * O.kz;
   const lmEx = SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ));
   const zPolys = (manifest.zones || []).map(z => z.poly).filter(p => p?.length >= 6);
-  initDataP.then(data => {
+  // shopsAt only needs a readiness signal. Do not pin the source rows in
+  // its closure after the packed restart message and main map are ready.
+  const initDataP = initSource.then(data => {
     const { signFaces: faces, treeClear, community, commSigns } = data;
     signFaces = faces;
     communityData = community; if (commSigns) commSignsMap = commSigns;
@@ -2513,9 +2557,17 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         yield;
       }
       if (built.trees0Mats || built.trees1Mats) {
-        krMod?.north?.clearTrees?.(built); krMod?.clearTrack?.(built); krMod?.clearPlazas?.(built); dryTrees(built);
-        const b=built.treeBs;
-        settleBankTrees(built,getCachedT,readH,coverAt,b && entrancesNear(b[0],b[2],b[3]));
+        // The coast can move broadleaves to the pine list. Finish each
+        // clearance pass on both lists before starting the next one.
+        if (krMod?.north?.clearTrees) { krMod.north.clearTrees(built); if (sliced) yield; }
+        if (krMod?.clearTrack) { krMod.clearTrack(built); if (sliced) yield; }
+        if (krMod?.clearPlazas) { krMod.clearPlazas(built); if (sliced) yield; }
+        dryTrees(built);
+        if (sliced) yield;
+        const b = built.treeBs, mouths = b && entrancesNear(b[0], b[2], b[3]);
+        if (sliced && b) yield;
+        settleBankTrees(built, getCachedT, readH, coverAt, mouths);
+        if (sliced) yield;
         if (near) for (const k of ['trees0Mats', 'trees1Mats']) { const fit = fitTreesToWalls(built[k], built.coll); let s; while (!(s = fit.next()).done) if (sliced) yield; built[k] = s.value; }
         const tk = chunkSpecies(built.tx, built.tz, built.trees1Mats, !near).slice(0, 4);
         // A ginkgo must not carry the mark of a cherry: it would blossom in April and turn orange in autumn.
@@ -2811,6 +2863,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!e.prep) { e.deferDet = fast && lod === 'near' && !!b.det; e.prep = assemble(b, e.deferDet, deadline !== Infinity); }
     const step = resumeCommit(e, deadline);
     if (!step.done) return null;
+    // Flights can draw several uploads without a tick in between. Partition
+    // each species on the completed job, where late railway surveys can
+    // still invalidate all three handles sharing its rows (rail-reserve).
+    if (fast) for (const h of step.value.userData.shell || []) {
+      if (!h.p || (h.lod || h).cells) continue;
+      prepareStands(h);
+      if (performance.now() >= deadline) { e.ready = step; return null; }
+    }
     // Not before now: a finished tile may have waited a frame beside the one it replaces.
     for (const range of step.value.userData.shell || []) if (range.vis) range.vis.visible = true;
     cClr(k, tk); cancelSign(k);
@@ -2985,7 +3045,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const dr = await fetchTRaw(tx, tz, !i); if (!dr) return tClr(k, tk);
     if (!i && !tCur(k, tk)) return;
     stages.dem(k, tk, 'mesh');
-    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k), SMALL && lodCfg === UI.lods.low);
+    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k), SMALL && lodCfg === UI.lods.low, tDataC);
     if (!tSet.has(k)) await krMod?.dressTile?.(b, COVER_COL);
     if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return drop(b), tClr(k, tk);
     const p = { t: 1, k, tx, tz, b, i, tk, ground: pendingGround.get(dr), s: it.s ?? it.d ?? 0, y: upBytes(b) };

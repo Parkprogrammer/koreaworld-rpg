@@ -24,10 +24,10 @@ function priority(a, b) {
 export function fairBoard(state, env, choice = {}) {
   const { region, crop, pack = 'plain' } = choice;
   if (state.lot || state.day > env.day || typeof region !== 'string' ||
-      !Object.hasOwn(regions, region) || !regions[region].crops.includes(crop) ||
-      typeof pack !== 'string' || !Object.hasOwn(methods, pack)) return [];
+      !Object.prototype.hasOwnProperty.call(regions, region) || !regions[region].crops.includes(crop) ||
+      typeof pack !== 'string' || !Object.prototype.hasOwnProperty.call(methods, pack)) return [];
   const centre = region === 'jeju' ? choice.centre ?? nearestCentre(env.position) : 0;
-  if (region === 'jeju' && (!Number.isInteger(centre) || !Object.hasOwn(apcs, centre))) return [];
+  if (region === 'jeju' && (!Number.isInteger(centre) || !Object.prototype.hasOwnProperty.call(apcs, centre))) return [];
 
   const duty = crew(region, goods[crop], env);
   const batch = daily(region, crop, env.day);
@@ -39,9 +39,6 @@ export function fairBoard(state, env, choice = {}) {
   const markets = [batch];
   const rows = [];
   for (const { channel, stop } of fairOptions(region)) {
-    // The stop is a picker snapshot, but its date digits belong to the
-    // catalogue. Keep edits to a preview out of future orders.
-    stop.digits = stop.digits.slice();
     const lot = { region, crop, centre, channel, quantity, day: env.day, harvest: duty.harvest };
     if (pack !== 'plain') lot.pack = pack;
     const bill = preview(lot, env, state, fairStops(region, stop), batch, markets);
