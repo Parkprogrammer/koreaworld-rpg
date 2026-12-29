@@ -134,6 +134,30 @@ for (const reason of ['floor', 'person', 'identity', 'bus', 'seated', 'separated
   sim.tick([a,b], 5);
   assert.ok(!a._wt.focus, 'the pair need not keep their phones away after the exchange');
 }
+// A long walk should not turn into the same person's question on repeat.
+{
+  const [a, b] = pair(30);
+  a._sj = b._sj = 0;
+  sim.tick([a,b], .6);
+  b.y = a.y;
+  let previous;
+  for (let i = 0; i < 3; i++) {
+    const topics = new Set();
+    for (let j = 0; j < lines.c.length; j++) {
+      sim.tick(j % 3 ? [b,a] : [a,b], 27);
+      const [ask, answer] = sim.so.say;
+      assert.equal(ask.walkWith, answer.a);
+      assert.equal(answer.walkWith, ask.a);
+      assert.equal(ask.a, previous?.walkWith ?? a, 'both people start conversations');
+      const topic = lines.c.indexOf(ask.s);
+      assert.ok(topic >= 0 && !topics.has(topic));
+      assert.notEqual(ask.s, previous?.s, 'also vary the question across rounds');
+      assert.equal(answer.s, lines.d[topic]);
+      topics.add(topic);
+      previous = ask;
+    }
+  }
+}
 sim.tick([], 1);
 console.log('[PASS] Street meetings wait for arrival, keep matched replies, respect barriers and release interrupted peers');
 

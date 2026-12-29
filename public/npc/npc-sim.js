@@ -823,12 +823,25 @@ export function create(capBuf, o = {}) {
       if (w.next > so.t + 2 || cp && (a.x - cp.x) ** 2 + (a.z - cp.z) ** 2 > 1600 || !together(a, b, all)) continue;
       w.focus = true;
       if (w.next >= so.t || phoneBusy(a) || phoneBusy(b) || a.wsB > 0 || b.wsB > 0) continue;
-      w.next = so.t + (J.walkTalk || 20) + (a.hs0 % 7);
+      // The pair keeps one topic list, even when the crowd order changes.
+      // Draw without replacement and let the last listener speak first.
+      const ask = w.ask === a ? b : a, reply = ask === a ? b : a;
+      const lines = J.lines[tie(a.npc.sim, b.npc.sim) || 'nb'];
+      if (w.lines !== lines || !w.topics.length) {
+        w.lines = lines;
+        w.topics = lines.c.map((_, i) => i);
+      }
+      const n = w.topics.length;
+      let i = mix(ask.hs0 | 0, Math.floor(so.t)) % n;
+      if (w.topics[i] === w.topic) i = (i + 1) % n;
+      const topic = w.topic = w.topics[i];
+      w.topics[i] = w.topics[n - 1]; w.topics.pop();
+      w.ask = ask;
+      w.next = so.t + (J.walkTalk || 20) + (ask.hs0 % 7);
       w.until = so.t + (J.gap || 1.9) + (J.bubble || 1.9);
-      const k = tie(a.npc.sim, b.npc.sim) || 'nb', Lk = J.lines[k], h = mix(a.hs0 | 0, Math.floor(so.t));
-      o.shareNews?.(a.npc,b.npc);
-      const topic = h % Lk.c.length;
-      so.say.push({ a, walkWith: b, s: Lk.c[topic].replace('{g}', a.npc.districtShort || '동네'), t0: so.t }, { a: b, walkWith: a, s: Lk.d[topic], t0: so.t + (J.gap || 1.9) });
+      o.shareNews?.(ask.npc,reply.npc);
+      so.say.push({ a: ask, walkWith: reply, s: lines.c[topic].replace('{g}', ask.npc.districtShort || '동네'), t0: so.t },
+        { a: reply, walkWith: ask, s: lines.d[topic], t0: so.t + (J.gap || 1.9) });
     }
     // 셋이 되는 대화: 이야기 중인 두 사람 곁(6 m 안)을 지나던 아는 사람이 다가와 삼각형으로 선다 (F-formation, Kendon 1990).
     // 두 사람도 셋의 가운데를 보도록 돌아선다. 끼어드는 확률은 관계별 만남 확률의 절반 (추정)
