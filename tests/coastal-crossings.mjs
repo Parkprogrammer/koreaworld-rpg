@@ -83,3 +83,19 @@ check('Kim Dae-jung', kimDaejung, 1000, 1050, 2);
 check('Dongbaek', dongbaek, 1430, 1460, 3);
 check('Samnangjin', samnangjin, 530, 540, 2);
 check('Myeongchon', myeongchon, 480, 500, 1);
+
+// Continue past the last deck joint to both arms of the elevated approach.
+// Reaching only the first independent span leaves coaches on a dead end.
+{
+  const { edges, find } = roadNetwork(dongbaek);
+  const north = find(dongbaek.anchors[0][1]);
+  const junction = find([-24002.9,174517.7]);
+  const arms = [[-23994.1,174519.7],[-24052.7,174542.7]].map(find);
+  for (const arm of arms) {
+    for (const [from,to] of [[north,arm],[arm,north]]) {
+      const reached = new Set([from]);
+      for (const u of reached) for (const e of edges) if (e.u === u) reached.add(e.v);
+      assert.ok(reached.has(to) && reached.has(junction), 'Dongbaek bridge to Gunsan approach');
+    }
+  }
+}

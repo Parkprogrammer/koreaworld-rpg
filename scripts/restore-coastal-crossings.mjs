@@ -12,8 +12,29 @@ const root = fileURLToPath(new URL('../public/korea/', import.meta.url));
 const write = process.argv.includes('--write');
 if (write && process.argv.includes('--check')) throw Error('Choose --write or --check');
 
+// The Gunsan elevated approach ends 0.4 m off another elevated road.
+// Coach baking can snap there, but regionalWays joins two decks only at
+// shared ends. Preserve the game's two-way simplification of the ramps.
+function joinGunsan(tiles) {
+  const roads = tiles.get('-49,349').roads;
+  const exit = [-24002.9,174517.7];
+  const row = [-23994.1,174519.7,-24008.3,174517.1,-24022,174518.9,-24031,174522.3,
+    -24037.9,174526.7,-24046.2,174534.8,-24052.7,174542.7];
+  const matches = (r, points) => r.c === 2 && r.fl === 1 && r.w10 === 173 &&
+    r.pts.length === points.length && points.every((x,i) => x === r.pts[i]);
+  if (!tiles.get('-48,349').roads.some(r => matches(r,[...exit,-23995.7,174493.8])))
+    throw Error('Gunsan exit changed');
+  const halves = [[...row.slice(0,2),...exit],[...exit,...row.slice(2)]];
+  const old = roads.filter(r => matches(r,row));
+  const counts = halves.map(part => roads.filter(r => matches(r,part)).length);
+  if (!old.length && counts.every(n => n === 1)) return;
+  if (old.length !== 1 || counts.some(Boolean)) throw Error('Unexpected Gunsan junction');
+  roads.splice(roads.indexOf(old[0]),1,...halves.map(pts => ({...old[0],pts})));
+}
+
 function plan(name,{index,old,fresh,anchors}) {
   const tiles = readPacks(root,index);
+  if (fresh === dongbaek.fresh) joinGunsan(tiles);
   const matches = ([id,r]) => (tiles.get(id)?.roads ?? []).filter(p => p.c === r.c && p.fl === r.fl &&
     p.w10 === r.w10 && p.pts.length === r.pts.length && p.pts.every((x,i) => x === r.pts[i]));
   const original = old.every(r => matches(r).length === 1) && fresh.every(r => !matches(r).length);
