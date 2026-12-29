@@ -99,6 +99,19 @@ try {
     await dialog.locator('input[type=checkbox]').check();
     await choices.first().selectOption({index:1});
     await actions.waitFor();
+    // Disabled pagination buttons use opacity, which creates a stacking
+    // context. Scrolling them under the sticky header must leave Close usable.
+    assert(await dialog.evaluate(el => {
+      const close = el.querySelector('.md-header button');
+      const next = el.querySelector(':scope > .md-bar:not(.md-header) button:last-child');
+      const rect = close.getBoundingClientRect();
+      const y = rect.top + rect.height / 2;
+      el.scrollTop += next.getBoundingClientRect().top + next.offsetHeight / 2 - y;
+      const overlap = next.getBoundingClientRect();
+      const x = (Math.max(rect.left, overlap.left) + Math.min(rect.right, overlap.right)) / 2;
+      return next.disabled && overlap.top <= y && y < overlap.bottom &&
+        x >= rect.left && x < rect.right && document.elementFromPoint(x, y) === close;
+    }));
     await cards.first().locator('.md-bar button').tap();
     assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await actions.locator('button').first().tap();

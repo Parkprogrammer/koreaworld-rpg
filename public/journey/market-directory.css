@@ -27,6 +27,7 @@
 }
 .regional-directory .md-header {
   position: sticky;
+  z-index: 1;
   top: 0;
   margin-top: 0;
   padding: 10px 0;
