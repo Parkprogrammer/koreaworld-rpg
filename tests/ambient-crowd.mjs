@@ -49,6 +49,94 @@ const chain = (pts, c = 2) => { const u = [0]; for (let i = 2; i < pts.length; i
   assert.ok(steps > 300 && stops > 60, 'saw both crossings and steps towards a shop');
   console.log(`[ambient] about-turns: ${abrupt} sudden in ${metres.toFixed()} m of walking`);
 }
+// Across a square the same walk can be seen up close, or sampled every
+// second or fourth frame. The inside shoulder must not swing back when
+// the pavement turns. Count the steps at both corners.
+for (const distance of [0, 60, 125]) {
+  const c = chain([0, 0, 0, 18, 12, 18, 12, 0]);
+  c.plaza = 1;
+  const s = createAmbientSim(10, ambRand(115)), trails = Array.from({ length: s.N }, () => []);
+  const env = { nets: [{ chs: [c] }], px: -distance, pz: 9, seen: () => true, ground: () => 0,
+    density: () => .4, width: () => [2.7, 2.7], pairs: 0 };
+  let corners = 0;
+  for (let f = 0; f < 30 * 48; f++) {
+    s.frame(1 / 30, env);
+    for (let i = 0; i < s.N; i++) {
+      const trail = trails[i], prev = trail.at(-1);
+      if (!s.ch[i] || prev && prev.seed !== s.seed[i]) trail.length = 0;
+      if (!s.ch[i]) continue;
+      const x = s.x[i], z = s.z[i], t = s.s[i];
+      if (trail.length) assert.ok(Math.hypot(x - prev.x, z - prev.z) <= 2.71 / 30, 'one stride, even on a sampled frame');
+      trail.push({ x, z, t, seed: s.seed[i] });
+      if (trail.length < 31) continue;
+      const a = trail[0], b = trail[15];
+      if ((a.t - 18) * (t - 18) < 0 || (a.t - 30) * (t - 30) < 0) {
+        corners++;
+        const u = b.x - a.x, v = b.z - a.z, w = x - b.x, r = z - b.z;
+        const L = Math.hypot(u, v), R = Math.hypot(w, r);
+        assert.ok(L <= .3 || R <= .3 || u * w + v * r >= -.7 * L * R, 'walk round the corner without doubling back');
+      }
+      trail.shift();
+    }
+  }
+  assert.ok(corners > 300, 'walked through the bends');
+}
+// First visible frame on a wide sloping pavement. Friends are already
+// beside one another, at the height of the spot where they are standing.
+{
+  const s = createAmbientSim(45, ambRand(92)), c = chain([-75, 0, 75, 0]);
+  const env = { nets: [{ chs: [c] }], px: 0, pz: 0, seen: () => true, ground: (x, z) => z * .04,
+    density: () => .4, width: () => [4, 4], pairs: 1, trio: 1 };
+  s.frame(1 / 30, env);
+  assert.ok(s.stats.trios > 5);
+  for (let i = 0; i < s.N; i++) {
+    if (!s.ch[i]) continue;
+    assert.ok(Math.abs(s.y[i] - env.ground(s.x[i], s.z[i])) < .003);
+    const j = s.mate[i] > i ? s.mate[i] : s.g3[i];
+    if (j < 0) continue;
+    const gap = Math.hypot(s.x[i] - s.x[j], s.z[i] - s.z[j]);
+    assert.ok(gap > .45 && gap < 1.4, 'companions start one or two shoulders apart');
+  }
+}
+// Someone already on the shoulder of a plaza path can be at its
+// first bend. Turn into it when it leads on, not back where they came from.
+for (const dir of [-1, 1]) {
+  const c = chain([0, 0, 60, 0]), end = 20 + dir * 9;
+  const square = chain([20, 1, 20, 3, end, 3, end, 1]);
+  square.hp0 = [c, 0, false, 20]; square.hp1 = [c, 0, false, end]; square.plaza = 1;
+  c._pz = [{ t: 20, P: square, e: 0, p: 1 }];
+  const s = createAmbientSim(3, ambRand(45));
+  const env = { nets: [{ chs: [c] }], px: 20, pz: 0, density: () => .3, ground: () => 0,
+    arrival: () => ({ ch: c, t: 19.5 }), flow: () => [1, 0, 1], pairs: 0, seen: () => true };
+  for (let f = 0; f < 45; f++) s.frame(1 / 30, env);
+  assert.equal(s.ch[0], dir < 0 ? c : square);
+  if (dir < 0) assert.ok(s.s[0] > 20);
+}
+// Cells (-5, -5) and (-4, -6) used to share a bucket. Count the
+// neighbour once, with the same sidestep as on an identical block.
+{
+  const stepAt = x => {
+    const s = createAmbientSim(2, ambRand(130)), c = chain([x - 12, -4.8, x + 12, -4.8]);
+    const env = { nets: [{ chs: [c] }], px: x, pz: 0, density: () => .3, ground: () => 0, pairs: 0, flow: () => [1, 0, 1] };
+    s.frame(1 / 30, env);
+    for (let i = 0; i < 2; i++) {
+      s.s[i] = 12; s.x[i] = x; s.lat[i] = .54 * i; s.z[i] = -4.8 + s.lat[i];
+    }
+    s.frame(1 / 30, env);
+    return s.lat[0];
+  };
+  const step = stepAt(3.8);
+  assert.ok(step < 0);
+  assert.equal(stepAt(-4.2), step);
+}
+// A capped first view with six equally busy streets. Random positions
+// on each street, but all streets should get their share right away.
+{
+  const chs = [-50, -30, -10, 10, 30, 50].map(z => chain([-40, z, 40, z]));
+  const s = createAmbientSim(60, ambRand(94));
+  s.frame(1 / 30, { nets: [{ chs }], px: 0, pz: 0, open: () => true, ground: () => 0, pairs: 0, density: () => .35 });
+  for (const c of chs) assert.equal(s.ch.filter(x => x === c).length, 10);
+}
 // The fourth value of an alley connection is the distance across the gap.
 // A path across a square carries a distance along the pavement instead.
 for (const dir of [-1, 1, 0]) {
