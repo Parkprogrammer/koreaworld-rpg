@@ -66,6 +66,7 @@ export const DISTRICTS = [
   { files: ['guseo-station'], box: [186235, 186521, 257096, 257465], tiles: [372, 373, 514, 514] }, // Guseo Station market shops, Busan
   { files: ['seodong-miro'], box: [187374, 187621, 260731, 260948], tiles: [374, 375, 521, 521] }, // Seodong Miro Market, Busan
   { files: ['anrak-cafes'], box: [187083, 187747, 263357, 263721], tiles: [374, 375, 526, 527] }, // Oncheoncheon Cafe Street, Busan
+  { files: ['yeonsan-junction'], box: [185466, 185849, 264033, 264354], tiles: [370, 371, 528, 528] }, // Yeonsan Junction, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
