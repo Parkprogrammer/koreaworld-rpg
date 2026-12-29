@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3558,
-  "layer2Assets": 3453,
+  "totalAssets": 3565,
+  "layer2Assets": 3460,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -34975,25 +34975,199 @@
       ]
     },
     {
-      "path": "models/heroes/haeundae-lct.glb",
-      "watermarkId": "models/heroes/haeundae-lct.glb",
-      "sha256": "f1e1ceba3a80c83fad0e2c0f8fa7fccc24849003ed2eb243e8e70090d9337646",
-      "bytes": 462600,
+      "path": "models/heroes/haeundae-grand-josun.glb",
+      "watermarkId": "models/heroes/haeundae-grand-josun.glb",
+      "sha256": "8f5fffa60fa8d7820b9e39b9bf4c6f295b5480fd50cf095d48d10b90c149a2f2",
+      "bytes": 262332,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1809,
-      "matchedBits": 1502,
-      "matchRate": 0.830293,
-      "zScore": 28.0963,
-      "tris": 12704,
+      "geomBits": 786,
+      "matchedBits": 770,
+      "matchRate": 0.979644,
+      "zScore": 26.8943,
+      "tris": 5425,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001953125,
+            0.001953125,
+            0.001953125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/haeundae-lct-a.glb",
+      "watermarkId": "models/heroes/haeundae-lct-a.glb",
+      "sha256": "12c655a6f3b3705f350f9227624ec9559039867cede86c5772e190463d62127f",
+      "bytes": 179172,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 603,
+      "matchedBits": 541,
+      "matchRate": 0.897181,
+      "zScore": 19.5064,
+      "tris": 2872,
       "quantTransforms": [
         {
           "s": [
             0.015625,
             0.015625,
             0.015625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/haeundae-lct-b.glb",
+      "watermarkId": "models/heroes/haeundae-lct-b.glb",
+      "sha256": "d6edc522a266c9404a2843ccf54a21545c6db0ff3c874a1cb211343da097f3d0",
+      "bytes": 176524,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 635,
+      "matchedBits": 577,
+      "matchRate": 0.908661,
+      "zScore": 20.5959,
+      "tris": 2880,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/haeundae-lct-mall.glb",
+      "watermarkId": "models/heroes/haeundae-lct-mall.glb",
+      "sha256": "d791b28c51c2aad0a47f5e45bfeba54e17c7f2c73c98499ed768e03cd3d353c0",
+      "bytes": 299032,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1301,
+      "matchedBits": 1245,
+      "matchRate": 0.956956,
+      "zScore": 32.9643,
+      "tris": 7427,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/haeundae-lct.glb",
+      "watermarkId": "models/heroes/haeundae-lct.glb",
+      "sha256": "5ede36c100762098c4d8727452399e7f1c843b73ca1eb5a958c0fd09899d679b",
+      "bytes": 459568,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1785,
+      "matchedBits": 1548,
+      "matchRate": 0.867227,
+      "zScore": 31.0301,
+      "tris": 10828,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/haeundae-pale-de-cz.glb",
+      "watermarkId": "models/heroes/haeundae-pale-de-cz.glb",
+      "sha256": "7e2fa28d05876ff0d1f9162e21dc0d521bc32922df6b82c248875e6aec9ea814",
+      "bytes": 457480,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1741,
+      "matchedBits": 1739,
+      "matchRate": 0.998851,
+      "zScore": 41.6294,
+      "tris": 10408,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001953125,
+            0.001953125,
+            0.001953125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/haeundae-paradise-busan.glb",
+      "watermarkId": "models/heroes/haeundae-paradise-busan.glb",
+      "sha256": "8fcc2db686928e99ddff246c9d78e1bbcef037c8fd74d849c493ee8cc6c31dd0",
+      "bytes": 383608,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1229,
+      "matchedBits": 1194,
+      "matchRate": 0.971522,
+      "zScore": 33.0604,
+      "tris": 8380,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
           ],
           "t": [
             0,
@@ -35040,6 +35214,35 @@
             -128.98151095910924,
             -3.1145048165975187,
             -222.89560482
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/haeundae-westin-josun.glb",
+      "watermarkId": "models/heroes/haeundae-westin-josun.glb",
+      "sha256": "64e285077a0d19a1848065d4536ebc141f64d12001a2c66e02f5a39d922871de",
+      "bytes": 212120,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 578,
+      "matchedBits": 568,
+      "matchRate": 0.982699,
+      "zScore": 23.2097,
+      "tris": 3918,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]

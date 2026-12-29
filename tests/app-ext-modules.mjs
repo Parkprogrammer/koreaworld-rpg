@@ -567,6 +567,58 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-arm-poses.js']);
   } else if (f === 'public/app-ext/north-pukan-skirt.js') {
     assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-ragwon-paint.js') {
+    assert.deepEqual(imps, ['./north-ragwon-glass.js']);
+  } else if (f === 'public/app-ext/north-ragwon-glass.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-ragwon-gables.js') {
+    assert.deepEqual(imps, ['./north-ragwon-paint.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-ragwon-windows.js') {
+    assert.deepEqual(imps, ['./north-ragwon-paint.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-ragwon-homes.js') {
+    assert.deepEqual(imps, ['./north-ragwon-paint.js', './north-ragwon-gables.js', './north-ragwon-windows.js']);
+  } else if (f === 'public/app-ext/north-ragwon-bay.js') {
+    assert.deepEqual(imps, ['./north-ragwon-hall.js', './north-ragwon-piers.js', './north-ragwon-vessel.js', './north-ragwon-fittings.js', './north-ragwon-planting.js', './north-ragwon-lanes.js', './north-ragwon-room.js', './north-ragwon-quay.js', './north-ragwon-course.js', './north-display-kit.js', './north-park-kit.js', './north-ragwon-paint.js', './north-ragwon-homes.js']);
+  } else if (f === 'public/app-ext/north-ragwon-course.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-ragwon-quay.js') {
+    assert.deepEqual(imps, ['./north-ragwon-paint.js']);
+  } else if (f === 'public/app-ext/north-ragwon-room.js') {
+    assert.deepEqual(imps, ['./north-ragwon-hearth.js', './north-ragwon-paint.js', './north-ragwon-windows.js']);
+  } else if (f === 'public/app-ext/north-ragwon-lanes.js') {
+    assert.deepEqual(imps, ['./north-ragwon-paint.js', './north-ragwon-quay.js']);
+  } else if (f === 'public/app-ext/north-ragwon-planting.js') {
+    assert.deepEqual(imps, ['./north-ragwon-quay.js', './north-ragwon-paint.js']);
+  } else if (f === 'public/app-ext/north-ragwon-fittings.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-ragwon-quay.js', './north-ragwon-paint.js']);
+  } else if (f === 'public/app-ext/north-ragwon-hearth.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-ragwon-paint.js']);
+  } else if (f === 'public/app-ext/north-ragwon-cutter.js') {
+    assert.deepEqual(imps, ['./north-moorings.js']);
+  } else if (f === 'public/app-ext/north-ragwon-nets.js') {
+    assert.deepEqual(imps, ['./north-moorings.js']);
+  } else if (f === 'public/app-ext/north-ragwon-deckhand.js') {
+    assert.deepEqual(imps, ['./north-arm-poses.js', './north-kimchaek-kit.js', './north-moorings.js', './north-ragwon-nets.js']);
+  } else if (f === 'public/app-ext/north-ragwon-haul.js') {
+    assert.deepEqual(imps, ['./north-ragwon-quay.js', './north-pedestrian.js']);
+  } else if (f === 'public/app-ext/north-ragwon-vessel.js') {
+    assert.deepEqual(imps, ['./north-ragwon-delivery.js', './north-display-kit.js', './north-pedestrian.js', './north-rigid-skin.js', './north-ragwon-cutter.js', './north-ragwon-deckhand.js', './north-ragwon-nets.js', './north-ragwon-haul.js']);
+  } else if (f === 'public/app-ext/north-ragwon-porter.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
+  } else if (f === 'public/app-ext/north-ragwon-barrow.js') {
+    assert.deepEqual(imps, ['./north-moorings.js']);
+  } else if (f === 'public/app-ext/north-ragwon-stride.js') {
+    assert.deepEqual(imps, ['./north-pedestrian.js', './north-ragwon-track.js', './north-ragwon-barrow.js']);
+  } else if (f === 'public/app-ext/north-ragwon-delivery.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-ragwon-stride.js', './north-ragwon-barrow.js', './north-ragwon-porter.js']);
+  } else if (f === 'public/app-ext/north-ragwon-track.js') {
+    assert.deepEqual(imps, ['./north-ragwon-quay.js']);
+  } else if (f === 'public/app-ext/north-ragwon-piers.js') {
+    assert.deepEqual(imps, ['./north-ragwon-paint.js']);
+  } else if (f === 'public/app-ext/north-ragwon-drum.js') {
+    assert.deepEqual(imps, ['./north-ragwon-paint.js']);
+  } else if (f === 'public/app-ext/north-ragwon-hall.js') {
+    assert.deepEqual(imps, ['./north-ragwon-paint.js', './north-ragwon-drum.js']);
   } else if (f === 'public/app-ext/north-apple-picker.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/north-musan-centre.js') {

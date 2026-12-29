@@ -1021,6 +1021,16 @@ Search for **Buk-an-dong Tiled Alley, Kaesong**. Cross the junction and walk und
 
 [Maps and photographs](NORTH_PHOTOS.md#pukan-lane) informed the lane and thirteen buildings. The gates, household details and people are an interpretation of daily life in the old city.
 
+### 락원군 어촌문화주택지구 / Fishing Village Housing District, Ragwon County
+
+**락원군 어촌문화주택지구**를 검색하면 바닷가 도로에 도착한다. 길 건너 붉은 지붕 세 채 가운데 집은 현관이 열려 있다. 부엌의 솥과 찬장을 둘러보고 바닷가로 돌아와 다섯 단을 내려가면 어선이 보인다. 서쪽 언덕에는 둥근 흰 건물이 있다. 현관 위를 올려다보면 들보 사이로 청록색 채광창이 보인다.
+
+비나 눈이 오지 않는 날 오전 7시부터 오후 5시 반까지 어선 위에서 두 사람이 통발 모양의 양식망을 건져 올린다. 위쪽 산책로에서는 부표를 나르는 손수레가 사람을 만나면 멈춰 선다. 두 방파제와 잔교도 걸을 수 있다. [항구와 주택 사진](NORTH_PHOTOS.md#ragwon-bay)을 참고했다. 집을 배치한 자리와 가구, 작업 풍경과 시간은 게임을 위해 구성했다.
+
+Search for **Fishing Village Housing District, Ragwon County**. Cross the coast road and step into the middle of the three red-roofed houses. Follow the path back to the sea and descend five steps to the boat. Look up from the entrance of the round hall on the western slope to see the turquoise roof glazing between the beams.
+
+On dry days between 7 am and 5:30 pm, two workers lift lantern nets beside the boat. On the upper promenade a handcart carrying floats stops for visitors. Both breakwaters and the two inner piers are walkable. See the [photographs and map notes](NORTH_PHOTOS.md#ragwon-bay) for the sources. The individual plots, furnishings, people and hours are interpretations for the game.
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.

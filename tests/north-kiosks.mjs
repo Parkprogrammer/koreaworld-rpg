@@ -35,6 +35,8 @@ import { pasture } from '../public/app-ext/north-world.js';
 import { createScenery as sheepFarm } from '../public/app-ext/north-sepho-pasture.js';
 import { pukan } from '../public/app-ext/north-world.js';
 import { createScenery as tileLane } from '../public/app-ext/north-pukan-lane.js';
+import { ragwon } from '../public/app-ext/north-world.js';
+import { createScenery as fishingBay } from '../public/app-ext/north-ragwon-bay.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -203,6 +205,7 @@ try{
   points.push([foodStreet.x,foodStreet.z],[foodStreet.x-89,foodStreet.z+165]);
   points.push([pasture.x,pasture.z],[pasture.x-92,pasture.z-159]);
   points.push([pukan.x,pukan.z],[pukan.x+34,pukan.z-12]);
+  points.push([ragwon.x,ragwon.z],[ragwon.x-60,ragwon.z+355],[ragwon.x+225,ragwon.z+182]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -4534,6 +4537,110 @@ try{
       assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
       assert.equal(foot(X,Z),undefined);
       console.log('[PASS] Pukan gate, school walk, watering can, seasons and release',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
+  // Ragwon. Cross the promenade, enter the middle home, follow the
+  // outer arm, then let the cart pass and follow both lifting nets.
+  {
+    const {x,z}=ragwon,at=(u,v)=>[x+u,z+v];
+    const n=world.north,place=n.places.find(p=>p.name==='락원군 어촌문화주택지구');
+    assert.equal(place?.en,'Fishing Village Housing District, Ragwon County');
+    const [px,pz,yaw]=n.view(place.name,place.x,place.z);
+    const [X,Z]=at(24,65),[tx,tz]=at(-13,34);
+    assert.ok(Math.hypot(X-px,Z-pz)<.01&&Math.cos(Math.atan2(tx-px,pz-tz)+yaw)>.999);
+    const old=globalThis.__game,media=globalThis.matchMedia,pref={matches:false},weather={mode:'clear'};
+    let hourNow=11;
+    globalThis.__game={clockH:()=>hourNow,weather};
+    globalThis.matchMedia=()=>pref;
+    try{
+      const row=fishingBay({T,scene,collider,sites:[ragwon],terrain:n.terrain});
+      await row.ready;
+      const still=scene.getObjectByName('KP Ragwon seafront'),team=scene.getObjectByName('KP Ragwon launch');
+      assert.ok(still&&team&&!team.visible);
+      const bed=measure(still,true,false,true),move=measure(team,false,false,true);
+      const light=still.material.emissiveMap;
+      const tris=bed.tris+move.tris,bytes=bed.bytes+move.bytes+light.image.data.byteLength;
+      assert.ok(tris<=43100&&bytes<1850000);
+      const g=still.geometry,foot=row.surface.floor;
+      const count=collider.extra.length,open=(u,v)=>{
+        const [x,z]=at(u,v);
+        return !collider.push({x,z},.376,Math.max(foot(x,z)??-Infinity,surfaceAt(x,z))+.472);
+      };
+      const step=(ms,k='summer',hour=11,pos=ragwon)=>{
+        row.watch(()=>({k}),hour,pos);row.frame(ms,pos,hour);
+      };
+      step(30);
+      assert.ok(team.visible&&collider.extra.length===count);
+      const full=team.geometry.drawRange.count;
+      assert.equal(full,team.geometry.index.count);
+      for(let j=0;j<=207;j++){
+        const v=30.18+j*.28;
+        assert.ok(open(0,v));
+        if(j){
+          const level=a=>Math.max(foot(x,z+a)??-Infinity,surfaceAt(x,z+a));
+          assert.ok(Math.abs(level(v)-level(v-.28))<.171);
+        }
+      }
+      assert.ok(!open(-3.15,37.34)&&open(0,37.34)&&!open(-2.8,94.16));
+      for(let i=0;i<200;i++){
+        const t=i/200;
+        assert.equal(foot(x+160-t*202,z+313-t*20),2.006);
+      }
+      const bones=Object.fromEntries(team.skeleton.bones.map(b=>[b.name,b]));
+      const centre=id=>new T.Vector3().applyMatrix4(bones[id].matrixWorld);
+      const green=g.attributes.color.array.slice(),start=centre('cart/carry');
+      for(let j=1;j<=20;j++)step(30+j*92);
+      const cart=centre('cart/carry');
+      assert.ok(start.distanceTo(cart)>1.31);
+      const pos={x:x+cart.x,z:z+94.16+cart.z};
+      step(2010,'spring',11,pos);
+      assert.equal(collider.extra.length,count+2);
+      assert.notDeepEqual(g.attributes.color.array,green);
+      step(3110,'autumn',11,pos);
+      assert.deepEqual(centre('cart/carry'),cart);
+      step(3640,'bare',11,pos);
+      assert.ok(team.visible&&g.drawRange.count<g.index.count);
+      pref.matches=true;
+      step(4130);
+      const net=centre('0/cage'),wheel=centre('cart/wheel1');
+      step(6220);
+      assert.deepEqual(centre('0/cage'),net);assert.deepEqual(centre('cart/wheel1'),wheel);
+      pref.matches=false;
+      assert.deepEqual(g.attributes.color.array,green);
+      weather.mode='rain';step(6430);
+      const boat=team.geometry.drawRange.count;
+      assert.ok(team.visible&&boat>0&&boat<full&&collider.extra.length===count);
+      weather.mode='clear';step(7030,'summer',11,pos);
+      assert.ok(team.geometry.drawRange.count<full&&team.geometry.drawRange.count>boat);
+      step(7530,'summer',11,{x:x+182,z});
+      assert.equal(team.geometry.drawRange.count,boat);
+      step(8010,'summer',21);
+      assert.ok(team.geometry.drawRange.count===boat&&still.material.emissiveIntensity>0);
+      step(8720);
+      assert.ok(team.geometry.drawRange.count===full&&still.material.emissiveIntensity===0);
+      const samples=[[],[]];
+      for(let i=0;i<84;i++){
+        step(9000+100*i);
+        for(const j of [0,1])samples[j].push(bones[j+'/cage'].position.y);
+      }
+      for(const s of samples)assert.ok(Math.max(...s)-Math.min(...s)>.55);
+      hourNow=23;
+      row.frame(17780,ragwon);
+      assert.equal(team.geometry.drawRange.count,boat);
+      hourNow=11;
+      row.frame(18160,ragwon);
+      assert.equal(team.geometry.drawRange.count,full);
+      let freed=false;
+      light.addEventListener('dispose',()=>{freed=true;});
+      row.dispose();row.dispose();
+      assert.ok(freed);
+      assert.equal(bed.getReleased(),3);assert.equal(move.getReleased(),2);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(X,Z),undefined);
+      console.log('[PASS] Ragwon quay, house, cart, nets, seasons and release',tris,'triangles',bytes,'bytes');
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;

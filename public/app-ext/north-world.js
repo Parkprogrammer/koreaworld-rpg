@@ -162,6 +162,14 @@ export const pasture={x:33360.812174,z:-112738.657551,y:645.31,angle:53.9547941,
 export const pukan={x:-37608.54,z:-45333.26,angle:-11.77,y:44.77,lat:37.9750918,
   clear:[[0,-2,104,32]]};
 
+// Two mild terraces behind the curved quay in Ragwon and a small
+// landing for the round hall. Keep the shore in the northern relief.
+export const ragwon={x:74300,z:-258150,angle:0,y:0,lat:39.893223749,
+  pads:[[-36,22,32,65,4.56,14,0,-.088],
+    [10,8,64,94,2.64,14,0,-.028],
+    [47,8,27,97,1.75,13],[-58,-34,44,43,11.17,12]],
+  grassEstimated:[0,1,2,3],clear:[[18,18,135,108],[16,73,181,34],[-58,-34,44,43]]};
+
 export const shoreYards={x:294359,z:-514192,angle:21.95,lat:42.201,y:5,clear:[
   [-.47,-11.9,122,14.4],[-.47,10.2,122,11.3],[105,-12.89,58,16.71],[105,10.94,58,12.84]
 ]};
@@ -826,6 +834,7 @@ function siteGrades(sites) {
   // The market replaces one estimated volume outside the landmark list.
   sites.push(musanMarket,kilju);
   sites.push(rimhan);
+  sites.push(ragwon);
   sites.push(pukan);
   sites.push(pasture);
   sites.push(jadeRow);
@@ -1328,6 +1337,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     foodStreet: [42.430171155, 129.760392561, 130.0757206, -0.048],
     pasture: [38.582678697, 127.356202942, -120.7714422, -0.053],
     pukan: [37.97501858, 126.551803309, -14.3239535, -0.049],
+    ragwon: [39.8926379, 127.820318748, -50.042451, -0.031],
     rimhanLane: [37.805698019, 126.637876091, -4.627, -0.102],
     manpoVillage: [41.110280446, 126.194694294, 150.2, -0.113],
     tanchonStation: [40.454127845, 128.905305779, 47.4892629, -0.211],
@@ -1401,6 +1411,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '회령 음식점거리' ? 'foodStreet'
       : name === '세포등판 목장 (위치 추정)' ? 'pasture'
       : name === '개성 북안동 기와골목' ? 'pukan'
+      : name === '락원군 어촌문화주택지구' ? 'ragwon'
       : name === '개성 림한리 살림집' ? 'rimhanLane'
       : name === '만포 강변마을' ? 'manpoVillage'
       : name === '해주려관' ? 'haejuHotel'
@@ -1661,6 +1672,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const diners=streetDisplays([foodStreet],'north-hoeryong-row.js',409,73);
   const grazing=streetDisplays([pasture],'north-sepho-pasture.js',395,76);
   const tileAlley=streetDisplays([pukan],'north-pukan-lane.js',227,47);
+  const portHomes=streetDisplays([ragwon],'north-ragwon-bay.js',411,68);
   const rimhanYards=streetDisplays([rimhanLane],'north-rimhan-courts.js',226,36);
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
   const pavilion=streetDisplays([taebong],'north-taebong.js',180,22);
@@ -1925,6 +1937,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     diners.current?.frame(now,pos,light);
     grazing.current?.frame(now,pos,light);
     tileAlley.current?.frame(now,pos,light);
+    portHomes.current?.frame(now,pos,light);
     plaza?.frame?.(now,pos,light);
     gliders?.frame?.(now,pos);
     brook.current?.frame(now,pos,light);
@@ -1986,6 +1999,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(atSepho)work.push(atSepho);
     const inAlley=tileAlley.refresh(x,z,collider);
     if(inAlley)work.push(inAlley);
+    const atQuay=portHomes.refresh(x,z,collider);
+    if(atQuay)work.push(atQuay);
     const yards=rimhanYards.refresh(x,z,collider);
     if(yards)work.push(yards);
     const reading=bookWalk.refresh(x,z,collider);
@@ -2213,6 +2228,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       diners.release();
       grazing.release();
       tileAlley.release();
+      portHomes.release();
       rimhanYards.release();
       bookWalk.release();
       pavilion.release();
@@ -2276,7 +2292,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     },
     tramGrade,
     tramTracks,
-    get vehicles() { return bus||cycles||tileAlley.current||grazing.current||diners.current||jade.current||oxLane.current||plaza?.frame||gliders?.frame||rollers?.frame||brook.current||pens.current?fleet:vehicles; },
+    get vehicles() { return bus||cycles||portHomes.current||tileAlley.current||grazing.current||diners.current||jade.current||oxLane.current||plaza?.frame||gliders?.frame||rollers?.frame||brook.current||pens.current?fleet:vehicles; },
     ...(!scene && {registerTread,releaseTreads}),
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water, seaMap:beachMap,
     async warm(x,z) {
@@ -2378,6 +2394,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       diners.current?.watch(treeSeason,light,pos);
       grazing.current?.watch(treeSeason);
       tileAlley.current?.watch(treeSeason);
+      portHomes.current?.watch(treeSeason,light);
       rimhanYards.current?.watch(treeSeason);
       bookWalk.current?.watch(treeSeason);
       stationSquare.current?.watch(treeSeason,light,pos);
