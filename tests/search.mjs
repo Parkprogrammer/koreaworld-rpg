@@ -615,8 +615,23 @@ const {
     inp.value = 'rsu trip';
     inp.oninput();
     assert.ok(!ls.innerHTML.includes(yeosu[0]));
-    station.dataset.t = 'a';
+    // Reopening alone must not undo a deliberate station filter.
+    mgr.close();
+    mgr.openModal();
+    assert.equal(station.className, 'on');
+    assert.ok(!ls.innerHTML.includes(yeosu[0]));
+    inp.value = 'RSU 여행';
+    inp.oninput();
+    assert.equal(t0.className, 'on');
+    for (const label of yeosu) assert.ok(ls.innerHTML.includes(label));
+    // Switching back to stations explicitly still filters the same trip.
     rt.onclick({ target: station });
+    assert.ok(!ls.innerHTML.includes(yeosu[0]));
+    mgr.close();
+    mgr.openModal();
+    inp.value = 'Yeosu Airport trip';
+    inp.oninput({inputType:'insertFromPaste'});
+    assert.equal(t0.className, 'on');
     for (const label of yeosu) assert.ok(ls.innerHTML.includes(label));
     assert.equal(teleports.length, visits);
     await mgr.teleportByInput('RSU 여행');
@@ -675,13 +690,22 @@ const {
       manifest, st, bridges: [], map: { pool: [] }, onToast() {},
       teleport: async (x, z, label, a, o, options) => { teleports.push({ x, z, label, options }); },
     });
-    const { regionalMeals } = await import('../public/journey/food-data.js');
+    const { regionalMeals, tourMeals } = await import('../public/journey/food-data.js');
     for (const [, market, la, lo, dish] of regionalMeals()) {
       const result = await meals.teleportByInput(dish);
       assert.ok(result.ok, dish);
       const dest = teleports.at(-1);
       assert.equal(dest.label, dish);
       assert.ok(dest.options.search);
+      assert.deepEqual([dest.x, dest.z], [(lo - lon) * kx, (lat - la) * kz], market);
+    }
+    // A dish can have two tasting stops in different counties. Search
+    // with the market to select the second one, without moving the first.
+    for (const [, market, la, lo, dish] of tourMeals([])) {
+      const result = await meals.teleportByInput(dish + ' ' + market);
+      assert.ok(result.ok, dish);
+      const dest = teleports.at(-1);
+      assert.equal(dest.label, dish);
       assert.deepEqual([dest.x, dest.z], [(lo - lon) * kx, (lat - la) * kz], market);
     }
     const previousWindow = globalThis.window;

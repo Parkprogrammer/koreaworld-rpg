@@ -9,8 +9,18 @@ const picks=new Map();
 const row=f=>({to:f.to,no:f.no,time:clockText(f.min)});
 
 // Never rejects and never hangs: a field without the table still opens.
-const get=url=>fetch(url,{signal:AbortSignal.timeout(4000)})
-  .then(r=>r.ok?r.json():Promise.reject(Error('timetable '+r.status)));
+async function get(url) {
+  const controller=globalThis.AbortSignal?.timeout?null:new AbortController();
+  const timer=controller?setTimeout(()=>controller.abort(),4000):null;
+  try {
+    const signal=controller?controller.signal:AbortSignal.timeout(4000);
+    const r=await fetch(url,{signal});
+    if(!r.ok)throw Error('timetable '+r.status);
+    return await r.json(); // Keep the deadline active until the body arrives.
+  } finally {
+    if(controller)clearTimeout(timer);
+  }
+}
 export function loadTimetable(ask=get) {
   return asked||=ask(new URL('data/airports/domestic-flights.json',document.baseURI))
     .then(useTimetable)
@@ -68,7 +78,10 @@ function hourOf(key,start) {
     if(key==='ICNT2') {
       const near=inland();
       if(!list.length)list=near; // The international file may be unavailable independently.
-      else if(near.length)list=list.flatMap((f,i)=>i%3===2?[f,near[Math.floor(i/3)%near.length]]:[f]);
+      // Keep domestic slots even when only the international table loaded.
+      // A null row asks hub-flights for a game flight marked real: false.
+      else if(!near.length && list.length<3)list.push(null);
+      else list=list.flatMap((f,i)=>i%3===2?[f,near.length?near[Math.floor(i/3)%near.length]:null]:[f]);
     }
     hours.set(k,list);
   }

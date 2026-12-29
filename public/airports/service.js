@@ -1,7 +1,7 @@
 import {seatPlan} from './seats.js';
 import {serviceClock} from '../metro/metro-clock.js';
 import {airports,point,local} from './layout.js';
-import {hubOf,flight as hubFlight,atGate,upcoming,freeGate} from './hub-flights.js';
+import {hubOf,flight as hubFlight,atGate,nextDomestic,upcoming,freeGate} from './hub-flights.js';
 import {taxiVia} from './hubs.js';
 
 // The 120 s gate cycle is a game compression. Once runtime.js has fetched the
@@ -24,7 +24,7 @@ export const timetable=()=>real;
 function hubSchedule(field,t,ms) {
   if(t.hub)return atGate(hubOf(field,t.hub),t,ms/1000,real);
   const h=hubOf(field,t);
-  return h && (upcoming(h,ms/1000,real,60,190).find(r=>!r.dest.abroad)||upcoming(h,ms/1000,real,1)[0]);
+  return h && (nextDomestic(h,ms/1000,real)||upcoming(h,ms/1000,real,1)[0]);
 }
 const place=(field,t)=>field.terminals.indexOf(t.hub||t);
 export function schedule(field,t,ms) {
@@ -58,7 +58,13 @@ function tick(run,seconds) {
 // receive separate snapshots from schedule(), never this mutable row.
 export function standSchedule(field,stand,ms) {
   const t=stand.t;
-  if(stand.hub||t.hub||hubOf(field,t))return schedule(field,t,ms);
+  if(t.hub){
+    const display=stand.displayVersion===timetableVersion?stand.displayRun:null;
+    stand.displayVersion=timetableVersion;
+    stand.displayTerminal=t;
+    return stand.displayRun=atGate(hubOf(field,t.hub),t,ms/1000,real,display);
+  }
+  if(stand.hub||hubOf(field,t))return schedule(field,t,ms);
   const seconds=ms/1000, row=stand.displayRun;
   if(row && stand.displayVersion===timetableVersion && stand.displayTerminal===t &&
      seconds>=row.start && seconds<row.start+period)return tick(row,seconds);
@@ -281,6 +287,13 @@ export function itinerary(field,t,dest,run) {
 export const terminalSlot=(field,t)=>'car-'+(airports.indexOf(field)*2+place(field,t));
 export const flightRoom=(field,t,run)=>'jet'+field.code.toLowerCase()+place(field,t)+run.slot.toString(36);
 
+// Older tickets may have a checked bag without a printed claim number.
+export function bagReceipt(tag) {
+  const tr=text=>globalThis.__i18n?.tr?.(text)??text;
+  return tag===true ? tr('부친 가방을 받았습니다.') :
+    tr('수하물표 {0} / 부친 가방을 받았습니다.').replace('{0}',tag);
+}
+
 // A passenger borrows only an aircraft mesh, never the player's saved vehicle.
 // This object outlives the origin's streamed geometry.
 export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTag) {
@@ -386,15 +399,24 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
       if(remaining<45 && coll.airport?.reserve(route.target,remaining)) {
         if(remaining===0) {
           end(true);velocity.set(0,0,0);
-          coll.airport.arrive(route.target,st,toast);
+          coll.airport.arrive(route.target,st,toast,run.slot);
         }
       } else if(remaining===0) {
         // Keep rendering at the gate while a slow destination downloads.
         this.wait=(this.wait||0)+dt;
         if(this.wait>12) {
           const [ex,ez]=(route.target.hub||route.target).entry;
+          // There is no reachable belt when the destination fails to load.
+          // Settle this trip only, never a newer ticket on the same player.
+          let message=run.dest.code;
+          if(trip===st.airTrip && trip?.bag==='sent'){
+            message+=' / '+bagReceipt(trip.tag||true);
+            trip.bag='';
+            trip.tag=null;
+          }
           end();st.pos.set(ex,(run.dest.abroad?field:run.dest).y,ez);velocity.set(0,0,0);
-          toast(run.dest.code);
+          st.onGround=true;
+          toast(message);
         }
       }
     },
