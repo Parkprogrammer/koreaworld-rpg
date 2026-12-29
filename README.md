@@ -67,8 +67,8 @@ Open source leaderboard, 2026-12-29. Points come only from merged work; see [how
 
 | # | Who | Share | Points | This week | Recognition |
 |---:|---|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 58.3% | 4408.4 | 1503.6 | Pillar |
-| 2 | [eetaekim](https://github.com/eetaekim) | 19.7% | 1489.1 | 1056.8 | Pillar |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 58.2% | 4410.3 | 1505.5 | Pillar |
+| 2 | [eetaekim](https://github.com/eetaekim) | 19.7% | 1493.8 | 1061.5 | Pillar |
 | 3 | [lastdefiance20](https://github.com/lastdefiance20) | 14.2% | 1077.2 | 592.4 | Pillar |
 | 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 2.7% | 203.8 | 100.4 | Core contributor |
 | 5 | [usingcolor](https://github.com/usingcolor) | 2.3% | 177.2 | 177.2 | Core contributor |
@@ -207,8 +207,8 @@ GitHub 계정 없이 [KO-OP 1.6.8](https://github.com/yj-yu/koreaworld-rpg/relea
 
 | # | 누구 | 비율 | 점수 | 이번 주 | 인정 |
 |---:|---|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 58.3% | 4408.4 | 1503.6 | 기둥 |
-| 2 | [eetaekim](https://github.com/eetaekim) | 19.7% | 1489.1 | 1056.8 | 기둥 |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 58.2% | 4410.3 | 1505.5 | 기둥 |
+| 2 | [eetaekim](https://github.com/eetaekim) | 19.7% | 1493.8 | 1061.5 | 기둥 |
 | 3 | [lastdefiance20](https://github.com/lastdefiance20) | 14.2% | 1077.2 | 592.4 | 기둥 |
 | 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 2.7% | 203.8 | 100.4 | 핵심 기여자 |
 | 5 | [usingcolor](https://github.com/usingcolor) | 2.3% | 177.2 | 177.2 | 핵심 기여자 |
