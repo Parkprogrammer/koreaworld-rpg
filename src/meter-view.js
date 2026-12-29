@@ -1,7 +1,7 @@
 // Low detail on small screens. Keep the source DEM, collision and the close
 // triangles intact. Only the renderer sees an alternative at long range.
 import { regroup, split } from './clusters.js';
-import { patchHalf } from './meter-mesh.js';
+import { patchHalf } from './chunk-decode.js';
 import { spent } from './spent.js';
 import { RUN, FEW, SPAN } from '../public/lib/tile-ready.js';
 
