@@ -1,5 +1,15 @@
 # 하남문화예술회관 / Hanam Culture and Art Center
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](hanam-arts-center-review.jpg)
+
+왼쪽은 교체 전(`6cc31114d`), 오른쪽은 교체 후(`943bd2c68`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`6cc31114d`, left) and after (`943bd2c68`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 날 게임 시각 13시에 촬영했다. 위도와 경도는 37.5432891, 127.2076177, 방향은 -17.57°, 높이는 60.00m, 상하 각도는 -22.54°, 시야각은 69°다.
+
+The last pair above was captured at 13:00 in clear weather in the game. Camera settings were 37.5432891, 127.2076177 (latitude, longitude), heading -17.57°, height 60.00 m, pitch -22.54° and field of view 69°.
+
 ## 위치와 자료 / Site and references
 
 광장을 감싼 세 동의 방향을 각각 확인했다. 대극장은 다른 두 동의 축에서 약 62도 돌아가 있어 비스듬한 유리 모서리를 따라 걸으면 전시동과 야외무대가 차례로 보인다.
@@ -43,6 +53,12 @@ The arch on the circular paving, the folded metal under the canopy and the relie
 
 Viewed from the plaza, the apron in front of the Eoul Madang stage blended into the seating steps. Pale stone with thin joints now marks the apron. Narrow horizontal tiles cover the wall, and four lamps pick out the lettering at night. We also trimmed a stray parking stripe where the drive meets the south corner.
 
+![낮과 밤의 같은 장소 / The same views by day and at night](hanam-arts-center.jpg)
+
+위에서부터 유리로 감싼 로비, 어울마당의 계단식 객석, 무대 순이다. 왼쪽은 게임 시각 13시, 오른쪽은 21시다.
+
+From top to bottom, the views show the glazed lobby, the terraced seats at Eoul Madang and the stage. The left column shows 13:00 in the game and the right column shows 21:00.
+
 ## 보행과 시야 / Walking and sight lines
 
 빠른 로딩에서 광장 가장자리보다 땅이 51cm 높게 솟는 구간이 있었다. 지형 높이 아홉 곳을 조정했다. 평평한 바닥 일곱 면에서 세 지형을 대조한 191,813개 표본 중 땅이 바닥보다 1.4cm 넘게 높았던 표본은 1,802개에서 0개로 줄었다. 이제 가장 가까운 곳에서도 땅이 바닥 아래로 8cm 이상 내려간다. 동쪽 도로 경계와 높이 기준점은 유지했다.
@@ -60,6 +76,10 @@ We checked the path and landing beside the small theatre on all three terrain se
 출입구에서 카메라와 모형 표면 사이의 거리를 197회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 18.0cm였다.
 
 We measured the gap between the camera and the model on 197 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 18.0 cm.
+
+게임에서 모형 원점 반경 250m 안의 주차면은 1,324개에서 1,290개로, 구획선은 1,542개에서 1,507개로 줄었다. 동쪽에 새 방향으로 배치된 주차면 52개를 따로 확인했다. 그대로 남은 주차면과 구획선은 높이가 바뀌지 않았고, 구획선마다 옆에 주차면이 한 칸 또는 두 칸 있었다.
+
+Within 250 m of the model origin the game placed 1,290 parking spaces and 1,507 stripes, down from 1,324 and 1,542. We checked the 52 spaces laid out at a new angle to the east of the building. Unmoved spaces and stripes kept their previous elevations. Each stripe bordered one or two spaces.
 
 ## 재생성 / Reproduction
 

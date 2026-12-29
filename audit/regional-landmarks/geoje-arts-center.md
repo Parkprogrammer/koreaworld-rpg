@@ -1,5 +1,15 @@
 # 거제문화예술회관 / Geoje Culture and Arts Center
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](geoje-arts-center-review.jpg)
+
+왼쪽은 교체 전(`6cc31114d`), 오른쪽은 교체 후(`4cb64de0f`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`6cc31114d`, left) and after (`4cb64de0f`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 날 게임 시각 13시에 촬영했다. 위도와 경도는 34.8658420, 128.7245727, 방향은 -35.50°, 높이는 97.22m, 상하 각도는 -23.32°, 시야각은 59°다.
+
+The last pair above was captured at 13:00 in clear weather in the game. Camera settings were 34.8658420, 128.7245727 (latitude, longitude), heading -35.50°, height 97.22 m, pitch -23.32° and field of view 59°.
+
 ## 위치와 자료 / Site and references
 
 장승포항 쪽 낮은 건물과 언덕 위 공연장이 서로 다른 높이에 선다. 항구에서 올려다본 두 지붕의 간격과 정원 위에서 보이는 굴곡을 기준으로 배치했다.
@@ -45,6 +55,12 @@ While placing lamps we found the hillside coming through the west side of the ro
 
 The round clearing overlapped the edge of the curved garden walk. We moved it about 1.2 m west and laid gravel between stone borders. At night the light from 50 bulbs on two sagging cables falls across the gravel and grass. On the slope down to the car park we restored five shared terrain points to their original heights in both tiles.
 
+![낮과 밤의 같은 장소 / The same views by day and at night](geoje-arts-center.jpg)
+
+위에서부터 옥상 정원의 굽은 길, 외부 계단, 대극장 현관 순이다. 왼쪽은 게임 시각 13시, 오른쪽은 21시다.
+
+From top to bottom, the views show the curved garden walk, the exterior stairs and the main auditorium entrance. The left column shows 13:00 in the game and the right column shows 21:00.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 3동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 47개 경로를 각각 왕복했다. 총 286,074스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 한 걸음의 최대 높이 차는 11.35cm였다.
@@ -54,6 +70,10 @@ The model takes the place of 3 generic buildings. The walking code followed 47 r
 출입구에서 카메라와 모형 표면 사이의 거리를 99회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 9.6cm였다.
 
 We measured the gap between the camera and the model on 99 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 9.6 cm.
+
+게임에서 모형 원점 반경 250m 안의 주차면은 595개에서 511개로, 구획선은 689개에서 593개로 줄었다. 정원 비탈에서 구획선 일부가 땅속으로 들어갔다. 비탈에 맞닿은 다섯 칸 앞에서 줄을 끝낸 뒤 남은 주차면과 구획선의 높이는 교체 전과 같았다.
+
+Within 250 m of the model origin the game placed 511 parking spaces and 593 stripes, down from 595 and 689. At the foot of the garden slope some stripes dipped below ground. After we shortened the rows by five bays, all remaining spaces and stripes kept their previous elevations.
 
 ## 재생성 / Reproduction
 

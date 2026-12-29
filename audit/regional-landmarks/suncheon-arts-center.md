@@ -1,5 +1,15 @@
 # 순천문화예술회관 / Suncheon Culture and Arts Center
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](suncheon-arts-center-review.jpg)
+
+왼쪽은 교체 전(`6cc31114d`), 오른쪽은 교체 후(`943bd2c68`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`6cc31114d`, left) and after (`943bd2c68`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 날 게임 시각 13시에 촬영했다. 위도와 경도는 34.9711514, 127.4857136, 방향은 -149.24°, 높이는 46.09m, 상하 각도는 -24.22°, 시야각은 45°다.
+
+The last pair above was captured at 13:00 in clear weather in the game. Camera settings were 34.9711514, 127.4857136 (latitude, longitude), heading -149.24°, height 46.09 m, pitch -24.22° and field of view 45°.
+
 ## 위치와 자료 / Site and references
 
 큰 지붕 앞에 반원형 차양이 낮게 걸려 있고 옆길에서는 둥근 계단실이 먼저 보인다. 거리 사진과 건물 외곽선을 대조해 출입구, 계단실과 무대 뒤쪽의 높이 차를 잡았다.
@@ -31,6 +41,12 @@ A red fleck at the tip of the stone came from the adjacent banner in the texture
 
 The paving pattern broke where the path crossed the slope beside the steps. The joints now continue around the triangular return, and courses of stone follow the round ends of the beds. Individual leaves along the tops of the shrubs soften their outline. A matt finish keeps glare away from the carved name.
 
+![낮과 밤의 같은 장소 / The same views by day and at night](suncheon-arts-center.jpg)
+
+위에서부터 아치 아래 진입로, 계단 가장자리, 표지석 순이다. 왼쪽은 게임 시각 13시, 오른쪽은 21시다.
+
+From top to bottom, the views show the approach under the arch, the edge of the steps and the stone sign. The left column shows 13:00 in the game and the right column shows 21:00.
+
 ## 보행과 시야 / Walking and sight lines
 
 오프라인에서는 서쪽 계단 옆 포장보다 땅이 최대 4.84cm 높게 솟았다. 통로 뒤쪽을 16cm 들어 올리고 계단 옆에서 다시 수평이 되도록 했다. 포장과 옆 경사면이 만나는 이음새 열 곳을 맞췄다. 세 지형에서 두 포장면을 대조한 2,431개 표본 중 지면이 바닥보다 높은 곳은 없었다. 가장 가까운 간격은 10.7cm였다.
@@ -48,6 +64,10 @@ We also followed 15 routes in both directions around the tree and the long bed w
 출입구에서 카메라와 모형 표면 사이의 거리를 120회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 19.9cm였다.
 
 We measured the gap between the camera and the model on 120 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 19.9 cm.
+
+게임에서 모형 원점 반경 250m 안의 주차면 946개와 구획선 1,109개는 교체 전후에 위치와 높이가 같았다. 외부 계단과 화단을 고친 뒤에도 모든 구획선이 한 칸 또는 두 칸의 가장자리에 놓였다.
+
+The game kept the positions and elevations of all 946 parking spaces and 1,109 stripes within 250 m of the model origin. After the changes to the steps and planting beds, each stripe still bordered one or two spaces.
 
 ## 재생성 / Reproduction
 
