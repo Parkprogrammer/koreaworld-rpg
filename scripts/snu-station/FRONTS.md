@@ -23,6 +23,7 @@ Every shop on these streets had the same aluminium front. Here a wall of the map
 | Sinchon, south | `sinchon-south.json` | south of Sinchon-ro, round the rotary |
 | Konkuk Univ. Station | `konkuk-food.json`, `konkuk-rodeo.json`, `konkuk-lamb.json` | x 7690 to 8340, z 2440 to 3200: borders and sources in `scripts/konkuk/README.md`, files in `data/konkuk/fronts/` |
 | Seongsu Station | `seongsu-station.json`, `seongsu-yeonmu.json`, `seongsu-east.json` | x 6600 to 7285, z 2370 to 2880: borders and sources in `scripts/seongsu/README.md`, files in `data/seongsu/fronts/` |
+| Itaewon Station | `itaewon-north.json`, `itaewon-west.json`, `itaewon-east.json` | x 1040 to 1780, z 3410 to 3850: borders and sources in `scripts/itaewon/README.md`, files in `data/itaewon/fronts/` |
 
 `areaOf()` in `fronts.mjs` decides which wall belongs where. World metres, x east, z south. The files are `data/snu-station/fronts/<area>.json` (Hongdae: `data/hongdae/fronts/`, Myeongdong: `data/myeongdong/fronts/`, Sinchon: `data/sinchon/fronts/`, Seongsu: `data/seongsu/fronts/`), and the game reads the short copies in `public/data/storefronts/`. Two areas share no file. `DISTRICTS` in `storefronts.js` lists the districts: only the files of the one the player is in are loaded, so a further district costs nothing elsewhere. Change `storefront-kit.js` only when a shape is really missing, and then alone: put it in its own commit and say so.
 
@@ -30,7 +31,7 @@ Every shop on these streets had the same aluminium front. Here a wall of the map
 
 ```sh
 npx vite --port 5199 --host 127.0.0.1 &
-node scripts/snu-station/walls.mjs walls.json                    # all shop walls with the shops whose sign hangs on each bay (1 minute). Do not commit it. DISTRICT=1 for Hongdae, 2 Jongno, 3 Gangnam, 4 Myeongdong, 5 Sinchon
+node scripts/snu-station/walls.mjs walls.json                    # all shop walls with the shops whose sign hangs on each bay (1 minute). Do not commit it. DISTRICT=1 for Hongdae, 2 Jongno, 3 Gangnam, 4 Myeongdong, 5 Sinchon, or a name: konkuk, seongsu, itaewon
 node scripts/snu-station/fronts.mjs --draft AREA walls.json      # first draft from the names. Walls already in the file are kept
 node scripts/snu-station/fronts.mjs --list AREA walls.json       # wall, bays, shops, and what stands there now
 node scripts/snu-station/fronts.mjs                              # check, write public/data/storefronts/*.json
