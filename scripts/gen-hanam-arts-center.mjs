@@ -25,7 +25,7 @@ const tile=(a,d,v,w,y)=>[[a,y,w],[d,y,w],[d,y,v],[a,y,v]];
 const quad=(P,c)=>b.pushQuad(0,...P,c);
 const rand=mulberry32(468784017);
 const plan=project([[-88,-2],[-63,-46],[-39,-47],[-11,-42],[-7,-43],
-  [59,-43],[76,-39.5],[79.31,-24.91],[79.29,36.8],[73.4,46],[45,58],[13,57],
+  [59,-43],[60.81,-42.58],[63.15,-32.39],[77.58,-32.39],[79.31,-24.91],[79.29,36.8],[73.4,46],[45,58],[13,57],
   [-5,54],[-13,47],[-46,46],[-56,36],[-65,21]]);
 function solid(P,h,low){
   viewColl.push(coll.length);
@@ -437,7 +437,11 @@ edge(d-corner-.111,d+.366,w-.044,w+.326,white);
 
 // The buried ends of the approaches keep a flush join when a lower
 // resolution height field replaces the full terrain tile.
-grade(western,eastern,-37.92,north,[-3.4,-3.4,entry,entry],stone);
+// End the buried edge earlier beyond the colonnade. The grade up to
+// the paving stays the same, leaving four seats on the path beyond.
+const pathSide=60.67,tip=-31.98,tipHeight=entry+(tip-north)*(entry+3.4)/(north+37.92);
+grade(western,pathSide,-37.92,north,[-3.4,-3.4,entry,entry],stone);
+grade(pathSide,eastern,tip,north,[tipHeight,tipHeight,entry,entry],stone);
 grade(western,eastern,south,44.71,[entry,entry,-1.43,-1.43],stone);
 grade(-51.24,western,-26.32,south,[-1.7,entry,entry,-1.7],stone);
 grade(eastern,78.21,-11.18,29.69,[entry,-.934,-.934,entry],grey);
@@ -446,7 +450,7 @@ grade(eastern,78.21,29.69,south,[entry,-.934,-1.41,entry],grey);
 // The two halves of each corner slope have to share the rim of
 // the court. Stop short of the roads beyond the clipped corners.
 grade(eastern,78.21,north,-24.34,[entry,-1.61,-1.61,entry],grey);
-cornerGrade([eastern,north,entry],[75.19,(entry-1.61)/2],[-37.92,-3.4],grey);
+cornerGrade([eastern,north,entry],[75.19,(entry-1.61)/2],[tip,tipHeight],grey);
 cornerGrade([eastern,south,entry],[78.21,-1.41],[44.71,-1.43],grey);
 cornerGrade([western,south,entry],[-45.76,(entry-1.7)/2],[44.71,-1.43],stone);
 

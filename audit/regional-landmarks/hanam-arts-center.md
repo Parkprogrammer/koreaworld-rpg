@@ -27,9 +27,13 @@ An oblique approach to the gallery left less than 4 cm between a pier and the ca
 
 The locations of the seats and artwork follow the [point data from Overture Maps Foundation and OpenStreetMap contributors](../../data/grounds/points.json.gz), release 2026-12-16.0, under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Fourteen seats stand at plaza level. Their forms and angles are estimates. Some positions were adjusted to keep the paths and sloping edges clear.
 
-하남에서는 회관과 광장이 차지하는 범위를 외곽선으로 정했다. 현관과 광장 가장자리에서 일반 시설물 25개가 모형과 함께 나타나지 않도록 했다. 원래 위치가 비탈이나 화단과 겹친 좌석 여덟 곳은 별도 의자를 두지 않았다. 광장 밖 벤치 일곱 개, 등받이 없는 의자 네 개와 인물상 한 점은 기존 게임 좌표에 남겼다.
+북쪽 산책로에서 마주 보던 벤치 네 개가 사라졌다. 땅속까지 이어지는 경사로가 산책로를 덮고 있었다. 북동쪽 모서리에서 지면 아래로 7cm 이상 들어간 부분을 줄여 네 자리를 되찾았다. 상세, 빠른 로딩, 오프라인 지형에서 지상 경사와 보행 높이는 그대로였다.
 
-The grounds layer follows the outline of the complex. It leaves 25 positions clear around the entrances and the edge of the paving. Eight seats that fell on slopes or tree beds have no separate replacement. Seven benches, four backless seats and a figure outside the plaza remain at their previous game coordinates.
+Four benches facing each other across the north path disappeared because the paving extended beneath them. We shortened the buried edge at the northeast corner. The trimmed parts lay at least 7 cm below the ground on detailed, fast and offline terrain. The visible slope and walking heights stayed the same.
+
+회관과 광장 외곽선을 따라 일반 시설물 21개를 제외했다. 화단이나 비탈과 겹친 좌석 네 곳은 별도 의자를 두지 않았다. 광장 밖 벤치 11개, 등받이 없는 의자 네 개와 인물상 한 점은 기존 게임 좌표에 남겼다.
+
+The grounds layer now leaves 21 positions clear around the halls and plaza. Four seats on tree beds or sloping ground have no separate replacement. Eleven benches, four backless seats and a figure remain outside the plaza at their original game coordinates.
 
 동쪽 원형 포장 위의 아치, 지붕 아래 마주 선 금속판, 기둥의 부조는 게임용으로 새로 디자인했다. 아치 안쪽과 양쪽 면의 조명, 공연장과 전시장 글자의 야간 조명은 추정이다.
 
@@ -51,7 +55,7 @@ We measured the gap between the camera and the model on 197 views at the entranc
 
 ## 재생성 / Reproduction
 
-GLB 1,206,776 bytes, 19,715 triangles, 2 draws.
+GLB 1,206,872 bytes, 19,717 triangles, 2 draws.
 
 ```sh
 node scripts/gen-hanam-arts-center.mjs

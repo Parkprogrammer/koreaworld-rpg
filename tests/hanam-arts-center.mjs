@@ -7,7 +7,12 @@ import {checkGroundPoints} from './helpers/landmark-grounds.mjs';
 // Keep the seats and figure beyond the plaza. The upper benches,
 // arch and relief already have geometry above the street.
 checkGroundPoints({
-  keep:[['bench',20211.7,2523.6],['stool',20220.8,2528],['figure',20202.6,2525.5]],
+  keep:[
+    ['bench',20211.7,2523.6],['stool',20220.8,2528],['figure',20202.6,2525.5],
+    // These face each other across the path past the north end of the paving.
+    ['bench',20295.2,2462.1],['bench',20297.9,2459.6],
+    ['bench',20300.7,2463],['bench',20298.1,2465.5],
+  ],
   replace:[['bench',20188.4,2447.4],['steel',20263.8,2497.4],['relief',20251.2,2489.6]],
 });
 
