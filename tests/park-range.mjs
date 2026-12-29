@@ -60,10 +60,13 @@ const env = {
   }
   assert.ok(count > 1000 && !nearBank({x:0,z:0}) && !nearBank({x:-2200,z:9400}));
 }
-assert.deepEqual(Object.keys(PARKS), Object.keys(scenery));
-for (const [id, [R, fetchModule]] of Object.entries(scenery)) {
-  assert.deepEqual(SIGHTS[id], PARKS[id]);
-  const m = await fetchModule(), [x, z] = env.xz(...PARKS[id]);
+assert.deepEqual(Object.keys(PARKS), Object.keys(scenery).filter(id => id !== 'seoulsup-far'));
+assert.equal(scenery['seoulsup-far'][2], 'seoulsup');
+assert.ok(!SIGHTS['seoulsup-far'], 'the long view has no separate activity');
+for (const [id, [R, fetchModule, anchor = id]] of Object.entries(scenery)) {
+  if (id !== 'seoulsup-far') assert.equal(anchor, id);
+  assert.deepEqual(SIGHTS[anchor], PARKS[anchor]);
+  const m = await fetchModule(), [x, z] = env.xz(...PARKS[anchor]);
   assert.equal(m.id, id);
   const data = await m.load?.(env);
   const sites = m.sites(data, x, z, 1e4, env);
@@ -146,6 +149,40 @@ assert.equal(entered, left);
 assert.equal(entered, 6);
 assert.equal(scene.userData.nearby, undefined);
 assert.deepEqual(errors, []);
+
+// The long view outlives the detailed visit. Both stop underground.
+{
+  const [x, z] = env.xz(...PARKS.seoulsup), far = 'seoulsup-far', near = 'seoulsup';
+  const routes = { [far]: scenery[far], [near]: scenery[near] }, live = new Set();
+  const enter = m => {
+    assert.ok(!live.has(m.id));
+    live.add(m.id);
+    return () => live.delete(m.id);
+  };
+  const close = followParks(scene, env, enter, (...a) => errors.push(a), () => {}, routes);
+  state.pos.z = z;
+  globalThis.__game = { st: state, manifest: { origin: {} } };
+  async function at(d, ...wanted) {
+    tick(x + d);
+    await settle();
+    assert.deepEqual([...live], wanted);
+  }
+  try {
+    await at(2500);
+    await at(2000, far);
+    await at(790, far, near);
+    await at(1000, far);
+    await at(2300);
+    await at(500, far, near);
+    state.metro = true;
+    await at(500);
+    assert.deepEqual(errors, []);
+  } finally {
+    close();
+    if (previous === undefined) delete globalThis.__game;
+    else globalThis.__game = previous;
+  }
+}
 
 // One layout per scene across the two different radii. The smaller activity
 // can leave and return while the scenery still owns the layout.

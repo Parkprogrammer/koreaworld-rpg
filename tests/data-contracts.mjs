@@ -24,6 +24,7 @@ import { checkPage as checkHistory } from '../public/journey/community-decades/r
 import { districts as hallDistricts } from '../public/journey/village-halls/catalog.js';
 import { validate as checkHalls } from '../public/journey/village-halls/core.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
+import { railSources } from '../public/journey/connection-onward-core.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs,villageHubs } from '../public/journey/township-index.js';
 import { pages as storagePages } from '../public/journey/trails/storage/pages.js';
@@ -391,6 +392,8 @@ for (const [id,url] of Object.entries(parkBuses)) {
 const countryJson = files('public/data/country', /\.json$/).map(path => path.slice('public/data/'.length));
 COUNTRY['country/fishing-survey.json'] = 'harbour/survey.js';
 COUNTRY['country/fair-errands.json'] = '../journey/errand-core.js';
+COUNTRY['country/fair-errands-east.json'] = '../journey/errand-core.js';
+COUNTRY['country/fair-errands-south.json'] = '../journey/errand-core.js';
 COUNTRY['country/crop-trail.json'] = '../journey/crops/view.js';
 COUNTRY['country/workshops.json'] = 'workshops/index.js';
 COUNTRY['country/yard-records.json'] = 'town/yard-guide.js';
@@ -556,6 +559,15 @@ for (const [area,, guide] of connectionAreas) {
       buildConsumers[name] = [consumer];
     }
   }
+}
+for (const [area,,url] of railSources) {
+  const name = 'connection-rail/'+area+'.json';
+  assert.equal(url.href, new URL('../public/data/'+name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name), name);
+  const subset = json(name);
+  assert.equal(subset.area, area);
+  assert.ok(subset.terms.length && subset.terms.every(t => t[4] === 1));
+  buildConsumers[name] = ['public/journey/connection-onward-core.js'];
 }
 assert.deepEqual([...missingGuides], [], 'connection guides missing from the area index');
 for (const [index, area] of cycleAreas.entries()) {

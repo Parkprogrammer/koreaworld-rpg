@@ -18,6 +18,9 @@ export const scenery = {
   seonyudo: [700, () => import('../nature/seonyudo.js')],
   ttukseom: [1100, () => import('../nature/ttukseom.js')],
   seoulsup: [840, () => import('../nature/seoulsup.js')],
+  // The low-detail stands share the Seoul Forest anchor. The grove
+  // at the edge of the park can still be visible 1,982 m from it on approach.
+  'seoulsup-far': [2100, () => import('../nature/seoulsup-far.js'), 'seoulsup'],
   seouldal: [780, () => import('../nature/seouldal.js')],
   insecthouse: [430, () => import('../nature/insecthouse.js')],
   windhill: [600, () => import('../nature/windhill.js')],
@@ -48,7 +51,7 @@ export function nearBank({ x, z }, margin = 0) {
 }
 
 export function followParks(scene, env, attach, failed, refresh, catalog = scenery) {
-  const parks = Object.entries(catalog).map(([id, [R, load]]) => ({ id, R, load, visit: null, retry: 0 }));
+  const parks = Object.entries(catalog).map(([id, [R, load, anchor = id]]) => ({ id, anchor, R, load, visit: null, retry: 0 }));
   if (catalog === scenery) parks.push({ id: 'han-park', load: () => import('../nature/han-park.js'), retry: 0, bank: true });
   const inside = (p, pos, margin) => p.bank ? nearBank(pos, margin) : (pos.x - p.x) ** 2 + (pos.z - p.z) ** 2 <= (p.R + margin) ** 2;
   function leave(p) {
@@ -81,7 +84,7 @@ export function followParks(scene, env, attach, failed, refresh, catalog = scene
     let live = false, changed = false;
     if (!below && !globalThis.__game?.manifest?.origin) return false;
     for (const p of parks) {
-      if (!below && !p.bank && p.x == null) [p.x, p.z] = env.xz(...PARKS[p.id]);
+      if (!below && !p.bank && p.x == null) [p.x, p.z] = env.xz(...PARKS[p.anchor]);
       if (below || !inside(p, P, p.visit ? 120 : 0)) {
         if (p.visit && leave(p)) changed = true;
       } else {
