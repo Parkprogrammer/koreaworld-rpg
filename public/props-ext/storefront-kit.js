@@ -741,7 +741,7 @@ function produceWindow(W, l, r, sill, trim, near, open, seed) {
     for (let j = 0; j < 5; j++) {
       const u = x + (end - x) * (j < 3 ? (j + .5) / 3 : (j - 2) / 3);
       const v = y + (j < 3 ? .048 : .139), d = j < 3 ? .14 : .095;
-      W.cyl(u, d, v - .052, v, .038, .067, 6, fruit, S.paint);
+      W.cyl(u, d, v - .052, v, .038, .067, 6, fruit, S.paint, false);
       W.cyl(u, d, v, v + .055, .067, .032, 6, fruit, S.paint);
     }
   }

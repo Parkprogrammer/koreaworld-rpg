@@ -71,4 +71,8 @@ for (const win of ['books', 'scuba', 'eomuk', 'roaster', 'propeller', 'press', '
   const middle = count(o, 1, true), close = count(o, 2, true);
   assert.ok(middle > count(plain, 1, true) && close > middle && close < 900);
 }
+// Include the awning and its folds in the cost of a full produce stall.
+for (const width of [3.6, 4.5, 6.2]) for (const bay of [0, 1]) {
+  assert.ok(draw({ k: 'old', win: 'produce', hood: 'tarp', deep: .65, out: [] }, width, bay).triangles < 900);
+}
 console.log('storefronts ok: at most', most, 'triangles a front,', files.map((j, i) => FILES[i] + ' ' + j.walls.length).join(', '), 'walls');

@@ -1,6 +1,6 @@
-// Nampo, old town and northern Yeongdo, Busan. World metres, x east and z south.
-export const BOX = [180500, 182542, 273040, 275005];
-export const AREAS = ['square', 'market', 'books', 'fish', 'fashion', 'vintage', 'print', 'repair', 'wharf', 'bridge', 'fishcakes'];
+// Nampo, old town, Chungmu and northern Yeongdo, Busan. World metres, x east and z south.
+export const BOX = [180345, 182542, 273040, 275005];
+export const AREAS = ['square', 'market', 'books', 'fish', 'fashion', 'vintage', 'print', 'repair', 'wharf', 'bridge', 'fishcakes', 'coastal'];
 export function areaOf(x, z) {
   if (x >= 180800 && x <= 181080 && z >= 273670 && z <= 273940) return 'square';
   if (x >= 180505 && x <= 180866 && z >= 273314 && z <= 273613) return 'market';
@@ -13,5 +13,6 @@ export function areaOf(x, z) {
   if (x >= 182060 && x <= 182542 && z >= 273930 && z <= 274474) return 'wharf';
   if (x >= 181645 && x <= 182055 && z >= 274285 && z <= 274625) return 'bridge';
   if (x >= 181955 && x <= 182277 && z >= 274664 && z <= 275005) return 'fishcakes';
+  if (x >= 180345 && x <= 180722 && z >= 274100 && z <= 274575) return 'coastal';
   return null;
 }
