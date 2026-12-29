@@ -749,6 +749,31 @@ try {
   actors(near,far,...walkers);
   const limited=sample(10).gestures;
   assert.deepEqual(limited.map(g=>g[0]),[0,2,3,4,5]);
+  // Two pairs are at the edge of the six gestures. Small sideways steps
+  // should not repeatedly release the hands of the pair in the picture.
+  for (let i=0;i<4;i++) {
+    const [a,b]=walkers.slice(i*2,i*2+2);
+    const x=[-1,1,-2.6,2.6][i];
+    a.x=x-.21;b.x=x+.21;
+    a.z=b.z=i<2?4:8;
+    a.hH=b.hH={x,y:.72,z:a.z};
+  }
+  actors(...walkers);
+  game.st.pos.x=-.09;
+  const firstPair=hands(sample(10));
+  assert.deepEqual(firstPair,[0,1,2,3,4,5]);
+  for (const x of [.09,-.09,.09]) {
+    game.st.pos.x=x;
+    assert.deepEqual(hands(step(.05,false)),firstPair);
+    assert.deepEqual(hands(view()),firstPair,'the same frame can be sampled twice');
+  }
+  game.st.pos.x=.65;
+  const nearer=step(.05,false);
+  assert.deepEqual(hands(nearer),[0,1,2,3,6,7]);
+  assert.ok(byIndex(nearer,6)[4]<.15,'join gently after regaining both slots');
+  assert.equal(byIndex(nearer,6)[4],byIndex(nearer,7)[4]);
+  assert.ok(byIndex(sample(8),6)[4]>.99);
+  game.st.pos.x=0;
   const guests=Array.from({length:30},(_,i)=>actor(100+i,i%2));
   for (let i=0;i<guests.length;i+=2) {
     const [x,y]=guests.slice(i,i+2);

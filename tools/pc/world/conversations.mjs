@@ -50,6 +50,7 @@ export function installConversations({origin,budget,cues}) {
     const r=a.re;
     return r.told && r.line && a.gl===r.line && r.t>=r.at?r.t-r.at:Infinity;
   };
+  let sequence=0;
   let past=new WeakMap(),requests=new WeakMap(),grips=new WeakMap(),previous,previousFrame;
   globalThis.__koopConversations=(viewer,owner,frame)=>{
     if (!viewer || owner!==previous || frame<previousFrame) {
@@ -57,7 +58,7 @@ export function installConversations({origin,budget,cues}) {
     }
     previous=owner;previousFrame=frame;
     if (!viewer) return;
-    const cast=new Map();
+    const cast=new Map(),sample=++sequence;
     let walkers;
     const so=globalThis.__seoulsim?.so;
     function observe(a,face) {
@@ -119,7 +120,7 @@ export function installConversations({origin,budget,cues}) {
         const i=face[0],j=peer.face[0],range=Math.max(distance(a,viewer),distance(b,viewer));
         row.grip=[i,cues.reach[0],-1,0,w,0,0,j,x,y,z];
         peer.grip=[j,cues.reach[0],1,0,w,0,0,i,x,y,z];
-        out.push({range,action:row.grip},{range,action:peer.grip});
+        out.push({range,action:row.grip,state:grip,linked:true},{range,action:peer.grip,state:grip,linked:true});
       }
     }
     function paired(a,b,range) {
@@ -667,7 +668,7 @@ export function installConversations({origin,budget,cues}) {
       for (const [a,row] of cast) {
         const action=project(a,row,seen);
         if (!action) continue;
-        if (!row.grip) out.push({action,greeting:row.greeting,leaflet:row.leaflet,range:distance(a,viewer)});
+        if (!row.grip) out.push({action,state:past.get(a),greeting:row.greeting,leaflet:row.leaflet,range:distance(a,viewer)});
         else {
           row.grip[5]=action[5];
           row.grip[6]=action[6];
@@ -677,7 +678,15 @@ export function installConversations({origin,budget,cues}) {
         }
       }
       if (!out.length) return;
+      // Walking sway can swap two equally distant gestures every other
+      // step. Keep the previous selection within a 20 cm margin (estimate).
+      // The hard radius and all eligibility checks apply on every sample.
+      if (out.length>limit) for (const item of out) if (item.state.sent===sample-1)
+        item.range=Math.max(0,Math.sqrt(item.range)-.2)**2;
       const group=out.sort((a,b)=>a.range-b.range).slice(0,limit);
+      // The two hands share a clock. Omit either and both have to ease
+      // back into contact instead of reappearing at full extension.
+      for (let i=limit;i<out.length;i++) if (out[i].linked) out[i].state.start=out[i].state.t;
       const selected=group.map(x=>x.action);
       // An incomplete greeting must never leave one palm hanging in space.
       for (const {action,greeting} of group) {
@@ -690,14 +699,14 @@ export function installConversations({origin,budget,cues}) {
       }
       // The distance cap can split a pair. Never transfer to a culled
       // hand, or to an unrelated person who reused the same actor slot.
-      return selected.filter((action,i)=>{
+      const ready=(action,i)=>{
         const seller=group[i].leaflet;
         if (seller!=null) {
           if (!selected.some(g=>g[0]===seller && g[1]===cues.flyer[0])) return false;
           action.push(seller);
           return true;
         }
-        if (action.length===11 && action[1]===cues.reach[0])
+        if (group[i].linked)
           return selected.some(g=>g.length===11 && g[0]===action[7] && g[7]===action[0]);
         if (action.length!==8 || action[1]===cues.reach[0] || group[i].greeting) return true;
         const other=action[1]===cues.give[0]?cues.take[0]:cues.give[0];
@@ -706,6 +715,11 @@ export function installConversations({origin,budget,cues}) {
         action[1]=action[4]=0;
         action[7]=-1;
         action[8]=action[2];
+        return true;
+      };
+      return selected.filter((action,i)=>{
+        if (!ready(action,i)) return false;
+        group[i].state.sent=sample;
         return true;
       }).sort((a,b)=>a[0]-b[0]);
     }};
