@@ -12,6 +12,7 @@ export const DOCK = 3.4;  // depth of the canopy over the doors
 export const OPEN = 4.6;  // and of the one before an auction hall
 export const TRAILER = { w: 2.6, d: 13 };
 const LORRY = { w: 2.2, d: 5.6 };
+const PARKED = 14;  // vehicles in a lorry park, as many as the shared mesh can show together
 const INSET = 3;    // metres from the edge of a yard to the things in it
 
 export const seedOf = p => round(p.x) * 31 + round(p.z);
@@ -84,10 +85,10 @@ function cattlePlan(place, { open, full }) {
   const front = 11;                          // depth that the ring and the ramp need along the gate
   const rows = id - front - 9 >= 11 ? 2 : 1; // roofs of pens, one behind the other
   const wide = min(12, iw / 2 - .5);
-  const cols = floor(iw / (wide + 1));
+  const cols = min(3, floor(iw / (wide + 1)));
   const out = [];
   for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) out.push({ shape: 'pens', u: (i + .5 - cols / 2) * (wide + 1), v: -d / 2 + INSET + 4.5 + j * 12, w: wide, d: 9, cells: max(2, round(wide / 3)), full, turn: 0 });
+    for (let i = 0; i < cols; i++) out.push({ shape: 'pens', u: (i + .5 - cols / 2) * (wide + 1), v: -d / 2 + INSET + 4.5 + j * 12, w: wide, d: 9, cells: max(2, round(wide / 4)), full, turn: 0 });
   }
   const line = d / 2 - INSET - 5;
   out.push({ shape: 'ring', u: w / 2 - INSET - 5.5, v: line, w: 11, d: 10, full, turn: 0 });
@@ -127,7 +128,7 @@ function lorryPlan(place, { open }) {
   rows.forEach((v, j) => {
     for (let k = 0; k < n; k++) {
       const q = hash(seed, j * 40 + k, 84);
-      if (q > (open ? .45 : .75)) continue;
+      if (q > (open ? .45 : .75) || out.length >= PARKED) continue;
       const u = (k + .5 - n / 2) * iw / n;
       if (q < .3) out.push({ shape: 'trailer', u, v, ...TRAILER, turn: 0, no: j * 40 + k });
       else out.push({ shape: 'lorry', u, v: v + 3, ...LORRY, turn: 0 });

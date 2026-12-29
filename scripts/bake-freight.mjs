@@ -11,10 +11,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { outlines } from '../public/countryside/freight/yards.js';
 import { outlines as outlinesOfWorks } from '../public/countryside/works/yards.js';
 import { decodeWorks } from '../public/countryside/workshops/places.js';
 import { koreaStops } from './lib/country-stops/stops.mjs';
 import { createTaken } from './lib/country-stops/taken.mjs';
+import { createFenced, createTaken as createDrawn } from './lib/grounds/pits/taken.mjs';
 import { goodsOf, placesOf, signOf } from './freight/names.mjs';
 import { HALLS, loadingSide, room } from './freight/wall.mjs';
 import { millHouse, plot } from './rural-works/choose.mjs';
@@ -46,6 +48,7 @@ const STORE = [['lorry', 7.6, 3, true], ['sacks', 4.4, 2, true], ['pallets', 6, 
 const SHOWN = { auction: 'fruit' };
 const SHOWN_NEAR = 330; // metres, as far as those lie from their stop
 const MARKET_NEAR = 15000;
+const TRIES = 12;
 
 /** { places, missed, shown }: the places, the names without a plausible one, and those that are shown already */
 export function bake(stops = koreaStops()) {
@@ -53,6 +56,7 @@ export function bake(stops = koreaStops()) {
   const yards = decodeWorks(read('workshops.json').works);
   const markets = read('fivedays.json').markets;
   const taken = createTaken();
+  const [drawn, fenced] = [createDrawn(), createFenced()];
   for (const P of outlinesOfWorks(works)) {
     const [x, z] = [(P[0] + P[4]) / 2, (P[1] + P[5]) / 2];
     taken.add(x, z, Math.hypot(P[0] - x, P[1] - z));
@@ -65,10 +69,19 @@ export function bake(stops = koreaStops()) {
     const near = (p, r) => own.some(s => Math.hypot(p.x - s.x, p.z - s.z) < r);
     if (SHOWN[kind] && yards.some(p => p.kind === SHOWN[kind] && near(p, SHOWN_NEAR))) { shown.push(`${kind} ${name}`); continue; }
     const round = taken.round(own[0].x, own[0].z, 700);
-    // a store that is no small shed is a bonded or port warehouse with a loading side
-    const small = kind === 'store' && store(own, round);
-    const as = kind === 'store' && !small ? 'logistics' : kind;
-    const place = small || (HALLS[as] ? hall(as, own, round) : yard(as, own, round));
+    let place = null;
+    let as = kind;
+    // what pitches, building sites, solar parks or fences of the map stand on is found out by looking at the chosen ground, and the search goes on without it
+    for (let k = 0; k < TRIES; k++) {
+      // a store that is no small shed is a bonded or port warehouse with a loading side
+      const small = kind === 'store' && store(own, round);
+      as = kind === 'store' && !small ? 'logistics' : kind;
+      place = small || (HALLS[as] ? hall(as, own, round) : yard(as, own, round));
+      const hits = place ? outlines([place]).flatMap(P => points(P).filter(([x, z]) => drawn(x, z) || fenced(x, z, 1))) : [];
+      if (!hits.length) break;
+      round.push(...hits.map(([x, z]) => [x, z, 3]));
+      place = null;
+    }
     if (!place) { missed.push(`${kind} ${name}`); continue; }
     const { ground, ...found } = place;
     const more = {};
@@ -83,6 +96,14 @@ export function bake(stops = koreaStops()) {
   return { places, missed, shown };
 }
 
+/** Places in a rectangle [x, z, ...] of four corners, at most 3 m apart */
+export function points([ax, az, bx, bz, , , dx, dz]) {
+  const [n, m] = [Math.hypot(bx - ax, bz - az), Math.hypot(dx - ax, dz - az)].map(l => Math.max(1, Math.ceil(l / 3)));
+  return Array.from({ length: (n + 1) * (m + 1) }, (_, k) => {
+    const [s, t] = [k % (n + 1) / n, Math.floor(k / (n + 1)) / m];
+    return [ax + (bx - ax) * s + (dx - ax) * t, az + (bz - az) * s + (dz - az) * t];
+  });
+}
 const circle = (at, q) => [...at(q.u, q.v), Math.hypot(q.w, q.d) / 2];
 /** Circles that cover a rectangle, not much more than it */
 function* cover(at, { u, v, w, d }) {
