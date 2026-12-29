@@ -49,8 +49,13 @@ async function run(en) {
   const open = button('국토종주 자전거길 편의시설');
   await open.waitFor();
   assert(!requests.some(path => path.includes('/cycle-atlas/')));
+  const oldFilters = await page.locator('select').elementHandles();
   await open.tap();
   await button('다시 시도').tap();
+  for (const control of oldFilters) {
+    assert(await control.evaluate(el => !el.isConnected && !el.onchange && !el.length));
+    await control.dispose();
+  }
   await page.locator('output').filter({ hasText: '1 - 5 / 729' }).waitFor();
   await button('다음').tap();
   assert.match(await page.locator('output').innerText(), /^6 - 10/);
@@ -66,7 +71,10 @@ async function run(en) {
   await page.locator('article button').tap();
   const pin = await page.evaluate(() => window.destination);
   assert(Math.abs(pin.lat - 33.206698) < 1e-7 && Math.abs(pin.lon - 126.289424) < 1e-7);
+  const oldRoad = await page.locator('select').elementHandle();
   await button('코스 목록').tap();
+  assert(await oldRoad.evaluate(el => !el.isConnected && !el.onchange && !el.length));
+  await oldRoad.dispose();
   const pending = page.waitForRequest('**/data/cycle-atlas/sites.json');
   await open.tap();
   await pending;

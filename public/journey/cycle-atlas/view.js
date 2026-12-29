@@ -106,6 +106,12 @@ async function showStops(root, ctx, back, signal) {
   }
   search.oninput = update;
   road.onchange = update;
+  // A detached select can stay in the layout cache. Its callback captures
+  // the search index and cards for this particular visit.
+  signal.addEventListener('abort', () => {
+    road.onchange = search.oninput = null;
+    road.replaceChildren();
+  }, { once: true });
   root.replaceChildren(button(t('코스 목록'), back), title(t('국토종주 자전거길 편의시설')),
     muted(t('행정안전부 자전거길 DB, 2024-02-29. 현재 운영 여부와 실제 진입로는 확인되지 않았어요.')),
     muted(t('인증센터는 가장 가까운 노선 표본을 기준으로 분류했어요.')),

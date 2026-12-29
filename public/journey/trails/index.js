@@ -137,6 +137,15 @@ export function mount(root, ctx) {
     search.oncompositionend = changed;
     const controls = element('div', '', 'display:flex;gap:6px;margin:6px 0');
     controls.append(select('group', groups, '코스 분류'), select('order', orders, '정렬 방식'));
+    // Returning from a directory builds a fresh course index. Avoid retaining
+    // the previous one through select elements cached by the browser.
+    release = () => {
+      search.oninput = search.oncompositionend = null;
+      for (const control of controls.children) {
+        control.onchange = null;
+        control.replaceChildren();
+      }
+    };
     const counter = muted(''), cards = element('div');
     counter.setAttribute('aria-live', 'polite');
     root.replaceChildren(title(t('여행 코스')), muted(t('구간 완주') + ' ' + index.filter(i => i.done).length + ' / ' + rows.length + ', ' + metres(distance)));
