@@ -38,7 +38,7 @@ flowchart LR
 3. 한국 시각 오후 6시에 **다다음 날**의 점심 외식, 저녁 외출, 낮 외출 성향을 확정한다. 일찍 귀가한 시민은 이미 다음 날 첫 출발을 정했을 수 있다. 진행 중인 길과 약속을 보전하기 위해 30시간 전에 마감한다. 직장과 학교에 갈 확률, 날씨, 이동 속도는 이 신호로 바꾸지 않는다.
 4. 세 성향의 합을 유지하며 각각 최대 2%포인트만 조정한다. 외출할 수 있는 조건이 다르므로 실제 외출 횟수의 합은 달라질 수 있다. 이미 확률이 0이나 1인 선택은 고정된다. 누구를 강제로 만나게 하거나 돈을 직접 지급하지 않는다.
 5. 거시 모형은 서버 시민이 실제 선택한 활동을 구간마다 한 번씩 표본으로 남겨 최근 7일 평균을 읽는다. 빠진 구간은 채우지 않는다. 한 구간을 다시 받아도 여론이나 경제가 두 번 움직이지 않는다. 활동 비율과 시민들의 집계 정서가 도시와 국가의 주간 경제 모형에 들어간다.
-6. 한 주를 마친 경제 모형은 시도별 고용이 초기 수준에서 얼마나 달라졌는지 계산한다. 오후 6시 마감 때 같은 월드에서 끝난 최신 주의 고용 자료가 있어야 다다음 날 일정에 쓴다. 고용이 늘어난 지역은 점심 외식에 조금 더 무게를 두고 줄어든 지역은 조금 덜 둔다. 모형상의 가정이며 총 조정 한도는 그대로다. 그날의 입력을 별도로 보존하므로 늦게 도착한 결과가 과거 일정을 바꾸지 않는다.
+6. 한 주를 마친 경제 모형은 시도별 고용이 초기 수준에서 얼마나 달라졌는지 계산한다. 오후 6시 마감 때 같은 월드에서 끝난 최신 주의 고용 자료가 있어야 다다음 날 일정에 쓴다. 고용이 늘어난 지역은 점심 외식에 조금 더 무게를 두고 줄어든 지역은 조금 덜 둔다. 모형상의 가정이며 총 조정 한도는 그대로다. 서버는 확인한 고용 요약을 한 건만 보관해 마감 직전에 재시작해도 그 주의 값을 잃지 않는다. 마감 시각과 같은 시각에 생성된 결과는 다음 마감부터 쓴다. 늦게 도착한 결과가 과거 일정을 바꾸지 않는다.
 
 ### 만남을 기억하는 조건
 
@@ -53,7 +53,7 @@ flowchart LR
 
 정상 종료 시 마지막 완료 틱을 저장한다. 강제 종료 시 마지막 저장 틱 이후의 시계는 되돌아갈 수 있다. 살아 있는 동안 약 15초마다 또는 구간 경계에서 저장한다. 수신 확인한 관측은 별도 트랜잭션으로 남는다. 서버가 멈춘 기간은 복귀 시 더하지 않는다. 글로벌 동결은 이 모드를 켠 서버에 적용된다. 일반 멀티플레이의 실시간 시계와 기기의 개인 날짜는 독립적이다.
 
-한 프로필은 한 월드에만 참여한다. 주소가 같아도 월드 ID가 다르면 보관함을 보내지 않는다. 다른 월드로 옮기려면 원래 월드에서 동기화를 끝내고 참여를 해제한다. 해제하면 전송이 중단되고 미전송 관측도 지워진다. 저장소 문제로 삭제가 실패하면 전송이 차단된 상태로 삭제 대상만 표시한다. 저장소가 복구된 뒤 같은 프로필에서 `leaveCommunity()`를 다시 호출한다. 참여 설정과 거리의 만남 기록은 기기에 남으므로 PC 세이브를 옮겨도 새 기기에서 다시 동의해야 한다.
+한 프로필은 한 월드에만 참여한다. 주소가 같아도 월드 ID가 다르면 보관함을 보내지 않는다. 다른 월드로 옮기려면 원래 월드에서 동기화를 끝내고 참여를 해제한다. 해제하면 전송이 중단되고 미전송 관측도 지워진다. 저장소에 문제가 생기면 삭제할 보관함을 표시하거나 참여 키부터 지운다. 다른 탭은 삭제된 보관함을 다시 만들 수 없다. `leaveCommunity()`가 `false`를 반환하면 해제나 삭제가 끝나지 않았을 수 있다. 특히 두 저장소에 모두 쓸 수 없으면 이 기기의 다른 게임 탭을 닫고 저장소가 복구된 뒤 같은 프로필에서 다시 해제한다. 참여 설정과 거리의 만남 기록은 기기에 남으므로 PC 세이브를 옮겨도 새 기기에서 다시 동의해야 한다.
 
 ### 서비스별 중단과 복구
 
@@ -71,13 +71,13 @@ The shared server owns a clock, a population and the consequences of aggregate a
 - Bound the queue at 128 and server admission at 512 per slot. Full server slots defer excess entries. Expired or conflicting entries and local overflow remain local, counted by `privateCount`. Reject future bases. Reject new observations more than 28 served days behind. Expire the receipt ledger only after that retry horizon. A normal observation retries with its original base and ID. A restored world behind a client cannot absorb that newer branch.
 - A grant can be withdrawn. The next pairing does not resend discarded entries. Already accepted aggregates are not reversed. IP addresses, existing tile subscriptions and timing may still correlate on the same server. Small counts are distinguishable. These are low trust, capped simulation signals. They confer no ownership or rewards. Do not expose the research server or management APIs to the public Internet.
 
-Each browser profile may join one world at a time. Finish sending any pending observations before leaving. Leaving stops submissions and drops unsent entries even after switching to local play. If IndexedDB is unavailable a deletion marker blocks reactivation. Retry `leaveCommunity()` on that profile to finish. Replacing the world on an open socket also halts submissions until a new handshake. A copied PC save does not carry the sharing grant or the private street ledger.
+Each browser profile may join one world at a time. Finish sending any pending observations before leaving. Leaving stops submissions and drops unsent entries even after switching to local play. If IndexedDB is unavailable a deletion marker normally blocks reactivation. If a full profile prevents writing the marker, the client attempts to remove the grant and discard its queue independently. Other tabs cannot recreate a removed queue. Treat `false` from `leaveCommunity()` as incomplete withdrawal. If both stores block writes, close other game tabs and retry on the same profile when storage is available. Replacing the world on an open socket also halts submissions until a new handshake. A copied PC save does not carry the sharing grant or the private street ledger.
 
 ### Feedback without double counting
 
 The server closes a rolling seven-day window every 900 served seconds. For a discretionary propensity `p` let `w = p(1 - p)`. Start each score `s` at its regional saturation index divided by 100.
 
-After a completed economic week, the server can close the loop. At the daily cutoff it accepts only the latest completed week from that instance, already observed before the cutoff. Add `clamp(0.08 × jobsChangePct, -0.20, 0.20)` to the meal score. The percentage is regional employment relative to the starting level. This is a modeling assumption about discretionary spending. If the three scores span more than 1, divide all three by that span. The server stores only the inputs needed to reconstruct the latest four plan days. Missing or late results leave this part of the choice alone.
+After a completed economic week, the server can close the loop. At the daily cutoff it accepts only the latest completed week from that instance, already observed before the cutoff. Add `clamp(0.08 × jobsChangePct, -0.20, 0.20)` to the meal score. The percentage is regional employment relative to the starting level. This is a modeling assumption about discretionary spending. If the three scores span more than 1, divide all three by that span. A single validated regional report survives a restart just before cutoff. A report stamped exactly at cutoff is eligible for the next decision. The server retains four days of sealed inputs for reconstruction. Without a qualifying report from that week the employment effect is zero.
 
 Use `p' = p + 0.08 w (s - mean)`, where `mean` is the weighted mean of the three scores using `w`. A zero denominator leaves the row alone. This preserves the row sum, fixed choices and all commute rules. It bounds a change at two percentage points. The 18:00 KST cutoff applies to the day after tomorrow, since early arrivals can already reserve tomorrow's departure. A restart reconstructs the sealed tables from receipts and the stored employment inputs.
 

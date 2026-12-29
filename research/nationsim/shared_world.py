@@ -93,6 +93,10 @@ class SharedWorld:
                 # Only a bounded aggregate leaves the activity sampler.
                 db.execute("CREATE TABLE IF NOT EXISTS weeks (slot INTEGER PRIMARY KEY, summary TEXT)")
                 db.execute("CREATE TABLE IF NOT EXISTS outlook (day INTEGER PRIMARY KEY, jobs TEXT)")
+                db.execute("CREATE TABLE IF NOT EXISTS latest_jobs (id INTEGER PRIMARY KEY CHECK(id=1),"
+                           " instance TEXT, slot INTEGER, jobs TEXT)")
+                self._latest_jobs = db.execute("SELECT slot,jobs FROM latest_jobs WHERE instance=?",
+                                               (self.instance,)).fetchone()
                 self.weeks = {k: json.loads(v) for k, v in db.execute("SELECT slot,summary FROM weeks")}
                 self._areas = self._summarize(self._rev)
                 self.plans = self._read_plans(self._rev)
@@ -135,22 +139,18 @@ class SharedWorld:
                     "weekday0": self.clock.weekday0, "date0": self.clock.origin_date,
                     "areas": {a: dict(values) for a, values in self._areas.items()}}
 
-    def _seal_jobs(self, rev, macro):
-        """Use only the last completed economic week available before this cutoff.
-
-        A restored or late economy must not change yesterday's decisions. Keep
-        just the four plan days needed to reconstruct the active population.
-        """
-        day = (rev + LEAD) // DAY
-        cutoff = day * DAY - LEAD
-        week = cutoff // WEEK
-        self._db.execute("DELETE FROM outlook WHERE day < ?", (day - 3,))
-        if week < 1 or not isinstance(macro, dict) or macro.get("week") != week:
+    def _new_jobs(self, rev, macro):
+        """Keep one verified regional summary, independent of HTTP availability at 18:00."""
+        week = rev // WEEK
+        if (week < 1 or not isinstance(macro, dict)
+                or type(macro.get("week")) is not int or macro["week"] != week):
             return
         frame, nation = macro.get("served"), macro.get("nation")
-        if (not isinstance(frame, dict) or frame.get("instance") != self.instance or frame.get("v") != VERSION
-                or type(frame.get("rev")) is not int or not week * WEEK <= frame["rev"] < cutoff
-                or not isinstance(nation, dict) or nation.get("week") != week):
+        if (not isinstance(frame, dict) or frame.get("instance") != self.instance
+                or type(frame.get("v")) is not int or frame["v"] != VERSION
+                or type(frame.get("rev")) is not int or not week * WEEK <= frame["rev"] <= rev
+                or (self._latest_jobs and frame["rev"] <= self._latest_jobs[0])
+                or not isinstance(nation, dict) or type(nation.get("week")) is not int or nation["week"] != week):
             return
         rows = nation.get("sido")
         if not isinstance(rows, list) or len(rows) > len(AREAS):
@@ -164,7 +164,18 @@ class SharedWorld:
                     and -100 <= pct <= 100 and area not in jobs):
                 jobs[area] = pct
         if jobs:
-            self._db.execute("INSERT INTO outlook VALUES (?,?)", (day, json.dumps(jobs)))
+            return frame["rev"], json.dumps(jobs)
+
+    def _seal_jobs(self, rev, incoming):
+        """Only use the last valid result from this economic week before the cutoff."""
+        day = (rev + LEAD) // DAY
+        cutoff = day * DAY - LEAD
+        self._db.execute("DELETE FROM outlook WHERE day < ?", (day - 3,))
+        # A report dated exactly 18:00 is for tomorrow's cutoff. Do not let
+        # it displace the previous result when both arrive on the same tick.
+        source = incoming if incoming and incoming[0] < cutoff else self._latest_jobs
+        if source and cutoff // WEEK * WEEK <= source[0] < cutoff:
+            self._db.execute("INSERT INTO outlook VALUES (?,?)", (day, source[1]))
 
     def _read_plans(self, rev):
         # make_plan can revisit an earlier plan day after a restart. Never
@@ -205,14 +216,17 @@ class SharedWorld:
             changed = rev != self._rev
             seal = (rev + LEAD) // DAY != (self._rev + LEAD) // DAY
             closed = rev // WEEK != self._rev // WEEK
+            incoming = self._new_jobs(rev, macro)
             with self._db as db:
                 db.execute("UPDATE world SET played=?", (game_s,))
+                if incoming:
+                    db.execute("INSERT OR REPLACE INTO latest_jobs VALUES (1,?,?,?)", (self.instance, *incoming))
                 if changed:
                     # Expired bases cannot be submitted again, even after compaction.
                     db.execute("DELETE FROM receipts WHERE slot < ?", (rev - HORIZON,))
                     areas = self._summarize(rev)
                     if seal:
-                        self._seal_jobs(rev, macro)
+                        self._seal_jobs(rev, incoming)
                         plans = self._read_plans(rev)
                     # Sample the server population once per observed slot.
                     # Missing intervals stay missing. Players cannot set these counts.
@@ -240,6 +254,8 @@ class SharedWorld:
                             db.execute("INSERT INTO weeks VALUES (?,?)", (end, json.dumps(week)))
                     db.execute("DELETE FROM samples WHERE slot <= ?", (rev - WEEK,))
                     window = self._activity_window(rev)
+            if incoming:
+                self._latest_jobs = incoming
             if changed:
                 if closed:
                     self.weeks = weeks

@@ -390,7 +390,7 @@ export function start({
     box?.close();
     box = null;
   };
-  const bind = async () => {
+  const bind = async (create = false) => {
     unbind();
     const turn = pairing, server = endpoint(activeWsUrl);
     if (!server || stopped) return false;
@@ -405,7 +405,7 @@ export function start({
       };
       const { outbox } = await import('./community.js');
       if (turn !== pairing || stopped || !allowed()) return false;
-      box = outbox({ server, instance: cfg.instance, grant: cfg.grant, allowed,
+      box = outbox({ server, instance: cfg.instance, grant: cfg.grant, allowed, create,
         send: community => turn === pairing && !stopped && !useStatic && ws?.readyState === 1 && allowed() && state?.instance === cfg.instance
           ? sendReq({ community }, 'community', 4000) : null });
       return state ? box.sync(state) : box.ready;
@@ -527,16 +527,19 @@ export function start({
   const dropSocket = (err, foreign = false) => {
     box?.detach(foreign);
     state = null;
-    // Continue the local clock. Never advance the cached public revision.
-    if (liveClock) { tiles.clear(); lastSnapMs = null; }
     ws = null;
     subT = 0;
     fail();
     if (err) log(err);
-    useStatic = true;
-    center = '';
-    slot = null;
-    if (!stopped && staticBase) poll();
+    // Enter local play only once per outage. Failed socket retries must
+    // preserve local actors, the hour pack and the per-view fetch limit.
+    if (!useStatic) {
+      if (liveClock) { tiles.clear(); lastSnapMs = null; }
+      useStatic = true;
+      center = '';
+      slot = null;
+      if (!stopped && staticBase) poll();
+    }
     if (!stopped && activeWsUrl && reconnect && !reconnTimer) {
       const exp = Math.min(maxMs, baseMs * (2 ** Math.min(retries, 10)));
       const jitter = 0.8 + Math.random() * 0.4;
@@ -674,7 +677,7 @@ export function start({
         raw = JSON.stringify({ server: url, instance, grant: crypto.randomUUID() });
         localStorage.setItem('nationsim', url);
         localStorage.setItem(consentKey, raw);
-        if (await bind()) return true;
+        if (await bind(true)) return true;
       } catch { /* No persistence, no consent. */ }
       try {
         if (raw && localStorage.getItem(consentKey) === raw) localStorage.removeItem(consentKey);
@@ -696,11 +699,19 @@ export function start({
         const [server, instance, grant] = cfg.drop ?? [cfg.server, cfg.instance, cfg.grant];
         if (!server || !instance || !grant) return false;
         const marker = JSON.stringify({ drop: [server, instance, grant] });
-        localStorage.setItem(consentKey, marker);
+        if (!cfg.drop) {
+          try { localStorage.setItem(consentKey, marker); }
+          catch {
+            // A full profile may still allow removal. Revoke other tabs even
+            // when they cannot receive a new marker. Never erase a new grant.
+            try { if (localStorage.getItem(consentKey) === raw) localStorage.removeItem(consentKey); }
+            catch { /* still invalidate the database record below */ }
+          }
+        }
         const { forget } = await import('./community.js');
         if (!await forget({ server, instance, grant })) return false;
         if (localStorage.getItem(consentKey) === marker) localStorage.removeItem(consentKey);
-        return true;
+        return localStorage.getItem(consentKey) !== raw;
       } catch { return false; }
     },
     observe(kind) {

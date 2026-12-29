@@ -53,6 +53,54 @@ class TestSharedWorld(unittest.TestCase):
     def message(self, *events):
         return {"v": 1, "instance": self.world.instance, "events": list(events)}
 
+    def test_jobs_survive_restart_just_before_cutoff(self):
+        w = self.world
+        cutoff = (7 * DAY + 72) * SLOT_S
+        next_cutoff = cutoff + DAY * SLOT_S
+
+        def jobs(slot, pct):
+            return {"week": 1, "served": {"v": 1, "instance": w.instance, "rev": slot},
+                    "nation": {"week": 1, "sido": [{"short": "서울", "jobsChangePct": pct}]}}
+
+        # The first valid result arrives in the same slot just after the
+        # cutoff. It must not backfill day 9.
+        w.advance(cutoff)
+        slot = cutoff // SLOT_S
+        w.advance(cutoff + 1, macro=jobs(slot, -0.12))
+        self.assertEqual(w.plans, {})
+        changes = w._db.total_changes
+        w.advance(cutoff + 16, macro=jobs(slot, -0.12))
+        self.assertEqual(w._db.total_changes - changes, 1, "only update the clock on a repeated poll")
+        latest = next_cutoff // SLOT_S - 1
+        w.advance(next_cutoff - 16, macro=jobs(latest, -0.33))
+        w.advance(next_cutoff - 1, macro=jobs(slot, 2))
+        w.close()
+        with closing(SharedWorld(self.path, {"seed": 42})) as same:
+            same.advance(next_cutoff)
+            sealed = {10: {"서울": {"jobsChangePct": -0.33}}}
+            self.assertEqual(same.plans, sealed)
+            same.advance(next_cutoff + 1, macro=jobs(latest + 1, 0.2))
+            self.assertEqual(same.plans, sealed)
+            # A report stamped exactly at the next cutoff belongs to the
+            # following decision, even when both arrive on the same tick.
+            same.advance(next_cutoff + DAY * SLOT_S, macro=jobs(latest + 1 + DAY, 0.5))
+            self.assertEqual(same.plans[11], {"서울": {"jobsChangePct": 0.2}})
+            same.advance(next_cutoff + 2 * DAY * SLOT_S)
+            self.assertEqual(same.plans[12], {"서울": {"jobsChangePct": 0.5}})
+            self.assertEqual(same._db.execute("SELECT COUNT(*) FROM latest_jobs").fetchone()[0], 1)
+
+    def test_jobs_reject_foreign_and_future_results_without_a_cache(self):
+        w = self.world
+        slot = 7 * DAY + 72
+        frame = {"v": 1, "instance": "foreign", "rev": slot - 1}
+        state = {"week": 1, "served": frame,
+                 "nation": {"week": 1, "sido": [{"short": "서울", "jobsChangePct": 1}]}}
+        w.advance(slot * SLOT_S, macro=state)
+        frame.update(instance=w.instance, rev=slot + DAY + 1)
+        w.advance((slot + DAY) * SLOT_S, macro=state)
+        w.advance((slot + 2 * DAY) * SLOT_S)
+        self.assertEqual(w.plans, {})
+
     def test_clock_and_committed_inbox_survive_shutdown(self):
         w = self.world
         self.assertEqual(w.clock.now().hour, 0)

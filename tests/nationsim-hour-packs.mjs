@@ -60,7 +60,8 @@ for (const codes of [[1], [128, 128, 128, 128, 128, 0], [8, 2, 0], [8, 0, 0], [8
 }
 assert.deepEqual(decodeTile(asBuffer(compact([6, 0, 1]))).recs[0].ug, [1]);
 
-const saved = { fetch: globalThis.fetch, setInterval: globalThis.setInterval };
+const saved = { fetch: globalThis.fetch, setInterval: globalThis.setInterval,
+  setTimeout: globalThis.setTimeout, WebSocket: globalThis.WebSocket };
 const ok = data => ({ ok: true, arrayBuffer: async () => data });
 let poll, hour = 10, x = -2500, feed;
 const open = pack => start({ pack, staticBase: '/demo', getPlayerXZ: () => [x, 5500], nowMs: () => hour * 90000 });
@@ -120,6 +121,29 @@ try {
   for (let i = 0; i < 16; i++) { await settle(); poll(); }
   assert.equal(requests, 4, 'limited retries for a persistent outage');
   feed.stop();
+
+  // The PC offline policy rejects every attempt to reconnect. Retrying a socket
+  // must not reset the local file budget or repeatedly replace the neighborhood.
+  let retry;
+  globalThis.WebSocket = class { constructor() { throw Error('offline'); } };
+  globalThis.setTimeout = (f, ms) => { if (ms < 8000) retry = f; return 1; };
+  requests = 0;
+  feed = start({ wsUrl: 'ws://127.0.0.1:8765/ws', pack: true, staticBase: '/demo',
+    reconnectBaseMs: 100, reconnectMaxMs: 500, getPlayerXZ: () => [x, 5500], nowMs: () => hour * 90000 });
+  await settle();
+  for (let i = 0; i < 12; i++) { retry(); await settle(); poll(); await settle(); }
+  assert.equal(requests, 4, 'socket attempts must not restart static retries');
+  globalThis.fetch = async () => ok(pack(11, [tile(-3, 11)]));
+  hour++;
+  poll();
+  await settle();
+  assert.equal(feed.status().tiles, 1, 'the next local hour still loads');
+  retry();
+  assert.equal(feed.status().tiles, 1, 'keep citizens visible while reconnecting');
+  feed.stop();
+  hour = 10;
+  globalThis.setTimeout = saved.setTimeout;
+  globalThis.WebSocket = saved.WebSocket;
 
   requests = 0;
   let busy = true;

@@ -51,12 +51,12 @@ export async function forget(cfg) {
   } finally { db.close(); }
 }
 
-export function outbox({ server, instance, grant, allowed, send }) {
+export function outbox({ server, instance, grant, allowed, send, create = false }) {
   const key = keyFor({ server, instance, grant });
   let dbP, attached = false, foreign = false, closed = false, inflight = false, epoch = 0, next = 0;
   let status = { snapshot: null, pending: 0, privateCount: 0, problem: '' };
   const usable = () => !closed && allowed();
-  const edit = async (fn, write = true, valid = usable) => {
+  const edit = async (fn, write = true, valid = usable, init = false) => {
     if (!valid()) return false;
     try {
       const db = await (dbP ??= open());
@@ -72,6 +72,9 @@ export function outbox({ server, instance, grant, allowed, send }) {
           resolve(value);
         };
         get.onsuccess = () => {
+          // A tab still holding a revoked grant must never recreate its queue.
+          // Only the explicit opt-in transaction can initialize a record.
+          if (!get.result && !init) return tx.abort();
           record = get.result ?? { v: 1, snapshot: null, queue: [], privateCount: 0 };
           if (!valid() || record.v !== 1 || !Array.isArray(record.queue) || record.queue.length > LIMIT
               || !record.queue.every(event) || !validRev(record.privateCount)) return tx.abort();
@@ -84,12 +87,14 @@ export function outbox({ server, instance, grant, allowed, send }) {
         };
       });
     } catch {
+      dbP?.then(db => db.close(), () => {});
       dbP = null;
+      attached = false;
       status.problem = 'storage';
       return false;
     }
   };
-  const ready = edit(() => true, false);
+  const ready = edit(() => true, create, usable, create);
   function detach(untrusted = false) {
     attached = false;
     if (untrusted) foreign = true;

@@ -124,12 +124,13 @@ class TestVisitMix(unittest.TestCase):
                 np.testing.assert_array_equal(column[pop.region == 3], control.s[key][pop.region == 3])
             for day in (8, 10):
                 np.testing.assert_array_equal(live.table(day), control.table(day))
-            # Reject a different instance, a future observation, then a stale week.
+            # Foreign and future observations cannot replace the last valid
+            # input. Once its economic week expires, never carry it forward.
             frame["instance"] = "x"
             world.advance(cutoff + DAY, macro=state)
-            frame.update(instance=instance, rev=9 * 96 + 72)
+            frame.update(instance=instance, rev=9 * 96 + 73)
             world.advance(cutoff + 2 * DAY, macro=state)
-            self.assertEqual(world.plans, sealed)
+            self.assertEqual(world.plans, {day: sealed[9] for day in (9, 10, 11)})
             frame.update(rev=7 * 96)
             world.advance(cutoff + 7 * DAY, macro=state)
             self.assertEqual(world.plans, {})

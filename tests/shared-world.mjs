@@ -177,6 +177,31 @@ try {
     return [connected, c.attached, c.foreign, observation];
   }), [false, false, true, false], 'a replacement needs a new handshake');
 
+  // Withdrawal in one tab still revokes another tab if setItem fails
+  // but the browser can remove the original consent and discard its queue.
+  const sibling = await page(pc);
+  await attached(sibling);
+  assert.equal(await b.evaluate(async () => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); };
+    try { return await feed.leaveCommunity(); }
+    finally { Storage.prototype.setItem = write; }
+  }), true);
+  assert.equal((await info(sibling)).attached, false);
+  assert.equal(await sibling.evaluate(() => feed.observe('meet')), false);
+  // If all consent writes are blocked, pending removal must fail visibly.
+  // A second tab must not re-create the deleted queue from its stale grant.
+  assert.equal(await consent(sibling), true);
+  assert.equal(await b.evaluate(async () => {
+    const { setItem, removeItem } = Storage.prototype;
+    Storage.prototype.setItem = Storage.prototype.removeItem = () => { throw Error('read only'); };
+    try { return await feed.leaveCommunity(); }
+    finally { Object.assign(Storage.prototype, { setItem, removeItem }); }
+  }), false);
+  assert.equal(await sibling.evaluate(() => feed.observe('meal')), false);
+  assert.equal(await sibling.evaluate(() => feed.leaveCommunity()), true);
+  await sibling.close();
+
   // An action completed before switching to local play still belongs to A.
   assert.equal(await restored.evaluate(() => {
     const walk = feed.observe('walk');
