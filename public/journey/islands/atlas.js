@@ -1,5 +1,5 @@
 import { piers } from './piers.js';
-import { nearest, edges, minute, itineraries } from './network.js';
+import { edges, minute, arrivalSummaries } from './network.js';
 import { activity, completed } from './log.js';
 import { nearby, displayTime } from './connections.js';
 
@@ -10,30 +10,36 @@ const fold = text => text.normalize('NFC').toLowerCase().replace(/\s+/g, '');
 // disconnected groups, suggest the closest reachable road departure. The
 // distance to a road departure is not part of the estimated sailing time.
 export function optionsFor(pos, time, state) {
-  const here = nearest(pos)?.id;
-  const departures = nearby(pos).filter(({ id }) => !piers[id].island);
-  if (here) departures.unshift({ id: here, metres: 0 });
+  // nearby uses the same meeting distance as boarding, including the
+  // separate Seongsan waiting hall. The first match is already the nearest.
+  const departures = nearby(pos);
+  const here = departures[0]?.metres <= 180 ? departures[0].id : undefined;
   const choices = new Map();
   // Every leg is reversible and runs again tomorrow. Once a search
   // reaches a port, departing there cannot reveal any other islands.
   // Keep the first (local or closest) departure for each connected group.
-  const covered = new Set();
   for (const { id, metres } of departures) {
-    if (covered.has(id)) continue;
-    covered.add(id);
-    for (const trip of itineraries(id, time)) {
-      covered.add(trip.to);
-      if (!piers[trip.to].island || choices.has(trip.to) || trip.to === here) continue;
+    if ((id !== here && piers[id].island) || choices.has(id)) continue;
+    for (const trip of arrivalSummaries(id, time)) {
+      // Mark other mainland departures in this group as covered.
+      if (!piers[trip.to].island) {
+        choices.set(trip.to, null);
+        continue;
+      }
       choices.set(trip.to, {
-        origin: id, metres, local: id === here, end: trip.end, legs: trip.legs.length,
+        origin: id, metres: id === here ? 0 : metres, local: id === here, end: trip.end, legs: trip.legs,
       });
     }
   }
   return islands.map(id => {
-    const routes = edges(id).filter(e => !e.land);
-    const done = routes.filter(e => completed(state, id, e.to)).length;
+    let total = 0, done = 0;
+    for (const route of edges(id)) {
+      if (route.land) continue;
+      total++;
+      if (completed(state, id, route.to)) done++;
+    }
     return {
-      id, here: id === here, route: choices.get(id), done, total: routes.length,
+      id, here: id === here, route: choices.get(id), done, total,
       visited: Number.isSafeInteger(state.visits[id]) && state.visits[id] > 0,
     };
   }).sort((a, b) => Number(b.here) - Number(a.here)
@@ -85,7 +91,7 @@ export function islandAtlas(root, ui, ctx, state, { name, product, shifts, choos
     'padding:8px 10px;font-size:16px;color:var(--ink);background:var(--field)';
   root.append(query);
   let filter = 'all';
-  const cards = [];
+  const pageSize = 6;
   const filters = [
     ['all', t('섬 전체')], ['new', t('아직 못 가본 곳')], ['seen', t('방문한 곳')],
     ['local', t('지금 있는 항구에서 갈 수 있는 곳')], ['jobs', t('아직 배송할 곳이 있는 섬')],
@@ -101,10 +107,17 @@ export function islandAtlas(root, ui, ctx, state, { name, product, shifts, choos
     picker.value = filter = 'all';
     update();
   });
-  for (const row of rows) {
+  const nav = document.createElement('div');
+  nav.style.cssText = 'display:flex;gap:8px';
+  const list = document.createElement('div');
+  root.append(nav);
+  root.append(list);
+  let page = 0, results = [];
+  const previous = button(t('이전'), () => render(page - 1), nav);
+  const next = button(t('다음'), () => render(page + 1), nav);
+  function card(row) {
     const { id, route } = row;
-    const panel = group();
-    cards.push({ row, panel });
+    const panel = group(list);
     text((row.visited ? '✓ ' : '') + name(id), panel);
     if (row.visited) note(t('첫 방문일') + ' ' + dateText(state.visits[id]), panel);
     note(t(product[piers[id].cargo]) + ' / ' + t(shifts[activity(id, now)]), panel);
@@ -120,14 +133,24 @@ export function islandAtlas(root, ui, ctx, state, { name, product, shifts, choos
     }
     if (!state.trip) button(t('여기에서 출발'), () => choose(id, null), panel);
   }
-  // Do not recreate inputs during Korean IME composition.
+  // Keep the search field mounted during Korean IME composition. Only
+  // build cards for the displayed page, even when the query matches all.
+  function render(index) {
+    const pages = Math.ceil(results.length / pageSize);
+    page = Math.max(0, Math.min(index, pages - 1));
+    nav.style.display = pages > 1 ? 'flex' : 'none';
+    previous.disabled = page === 0;
+    next.disabled = page + 1 >= pages;
+    const start = page * pageSize;
+    status.textContent = results.length
+      ? (start + 1) + ' - ' + Math.min(start + pageSize, results.length) + ' / ' + results.length
+      : t('방문 기록과 맞는 선착장이 없어요.');
+    list.replaceChildren();
+    results.slice(start, start + pageSize).forEach(card);
+  }
   function update() {
-    let n = 0;
-    for (const { row, panel } of cards) {
-      panel.hidden = !matches(row, filter, query.value, name);
-      if (!panel.hidden) n++;
-    }
-    status.textContent = n ? String(n) + ' / ' + rows.length : t('방문 기록과 맞는 선착장이 없어요.');
+    results = rows.filter(row => matches(row, filter, query.value, name));
+    render(0);
   }
   query.oninput = update;
   update();
