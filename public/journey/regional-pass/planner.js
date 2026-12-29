@@ -31,7 +31,19 @@ export function bookmarks({saved,save}) {
     save();
     return true;
   }
-  return {favorites,toggle};
+  // A newly added consumer must not rewrite an unavailable, truncated or
+  // externally changed list. Existing readers can still show valid entries.
+  function current() {
+    const list = saved.passFavorites;
+    if (list===undefined) return !favorites.size;
+    if (!Array.isArray(list) || list.length!==favorites.size) return false;
+    let i = 0;
+    for (const id of favorites) {
+      if (list[i++]!==id || id==='prototype' || Object.hasOwn(Object.prototype,id)) return false;
+    }
+    return true;
+  }
+  return {favorites,toggle,current};
 }
 
 const initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
