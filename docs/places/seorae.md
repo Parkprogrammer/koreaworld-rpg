@@ -43,15 +43,16 @@ do
 done
 node scripts/fit-seorae.mjs --check "$bank"
 node scripts/build-han-bank.mjs --check
+node scripts/build-bank-heights.mjs --check
 node scripts/nature/han-park.mjs --check-shore
 node tests/sights-banpo.mjs
 node tests/han-reflections.mjs
 node tests/han-bank-survey.mjs
 ```
 
-물가 시설만 다시 배치할 때는 `node scripts/nature/han-park.mjs --shore`를 씁니다. 공원 전체를 생성하면 다른 공원도 지금의 강안선을 따라 달라집니다.
+수면이나 지형을 고친 뒤에는 `node scripts/build-bank-heights.mjs --write`로 개발 서버용 길 높이 보정표도 갱신합니다. 물가 시설만 다시 배치할 때는 `node scripts/nature/han-park.mjs --shore`를 씁니다. 공원 전체를 생성하면 다른 공원도 지금의 강안선을 따라 달라집니다.
 
-Use `node scripts/nature/han-park.mjs --shore` to update just these fittings. A full bake resamples all parks against the current bank.
+After changing terrain or water, run `node scripts/build-bank-heights.mjs --write` to update the road clearance table for the dev server. Use `node scripts/nature/han-park.mjs --shore` to update just these fittings. A full bake resamples all parks against the current bank.
 
 ## 제방 높이가 달라질 때 / Reviewing a new levee
 
