@@ -13,11 +13,11 @@ import { SKIRT, TOP, floorAt } from './skin.js';
 import { SPAN, arch } from './standards.js';
 
 export const id = 'farms-inside';
-export const R = 14;
-export const FINE = 11;
+export const R = 12;
+export const FINE = 8;
 
 const LONG = 10;
-const ROWS = 3.5;       // rows of a crop that are drawn in full, the leaves of more are shared out
+const ROWS = 2.4;       // rows of a crop that are drawn in full, the leaves of more are shared out
 const PIPE = [.6, .62, .62];
 const made = new WeakMap(); // house -> its bays
 
@@ -71,8 +71,8 @@ export function* build(site, env, { near }) {
   const L = arch(type, 7);
   const lift = L.map(([w, y]) => [w * 1.004 + v, y + .025]);
   f.zero(near);
-  for (let k = 0; k < 6; k++) {
-    const t = a + (k + .5) / 6 * long;
+  for (let k = 0; k < 5; k++) {
+    const t = a + (k + .5) / 5 * long;
     const y = floor(t);
     for (let i = 1; i < lift.length; i++) {
       const [p, q] = [lift[i - 1], lift[i]];

@@ -33,7 +33,7 @@ export function* bales(h, env) {
     const [x, z] = top ? [(k % 4 - 1.5) * 1.24, (Math.floor(k / 4) - .5) * 1.3] : [(k % 5 - 2) * 1.24, (Math.floor(k / 5) - .5) * 1.3];
     if (k > 9) break;
     const y = top ? r * 2.72 : r;
-    far.bar([x, y, z - .6], [x, y, z + .6], r, r, 9, tint(colour, .92 + .12 * hash(seed, i, 461)), 2);
+    far.bar([x, y, z - .6], [x, y, z + .6], r, r, 7, tint(colour, .92 + .12 * hash(seed, i, 461)), 2);
     near.bar([x, y, z + .6], [x, y, z + .62], r * .55, .02, 7, tint(colour, .8), 1);
     if (i % 4 === 3) yield;
   }

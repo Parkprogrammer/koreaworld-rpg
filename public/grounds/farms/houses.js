@@ -1,6 +1,6 @@
 // The three kinds of greenhouses: single vinyl houses, houses of several spans with gutters and roof vents, and glass houses. What is seen of them from far is a body
 // (skin.js); doors, fans, pipes and gutters are added near by, hoops and the crop between the walls by bays.js.
-import { tint } from '../../nature/kit.js';
+import { mix, tint } from '../../nature/kit.js';
 import { face } from '../../countryside/village/forms.js';
 import { climateOf, drawOf } from './climate.js';
 import { CROPS } from './format.js';
@@ -46,6 +46,17 @@ function fan(S, p, side, v, y, r) {
   for (const a of [.4, 1.97]) S.bar([u + side * .18, p.y + y + r * Math.sin(a), v + r * Math.cos(a)], [u + side * .18, p.y + y - r * Math.sin(a), v - r * Math.cos(a)], .025, .025, 3, FRAME);
 }
 
+/** A single house among hundreds in the distance: ten triangles, as high and as wide as the whole one */
+function plain(far, P, { w, eaves, rise }, film, top) {
+  const [a, b, y] = [w / 2, w * .3, eaves + rise * .9];
+  for (let i = 1; i < P.length; i++) {
+    const [p, q] = [P[i - 1], P[i]];
+    for (const e of [-1, 1]) face(far, [[p.u, p.low - .2, e * a], [q.u, q.low - .2, e * a], [q.u, q.y + y, e * b], [p.u, p.y + y, e * b]], mix(film, top, .5), [0, .3, e]);
+    face(far, [[p.u, p.y + y, -b], [q.u, q.y + y, -b], [q.u, q.y + y, b], [p.u, p.y + y, b]], top, [0, 1, 0]);
+  }
+  for (const [p, side] of [[P[0], -1], [P.at(-1), 1]]) face(far, [[p.u, p.low - .2, -a], [p.u, p.y + y, -b], [p.u, p.y + y, b], [p.u, p.low - .2, a]], film, [side, 0, 0]);
+}
+
 export function* tunnel(site, f, env, out) {
   const type = SINGLE[site.std];
   const { far, near } = out;
@@ -55,6 +66,11 @@ export function* tunnel(site, f, env, out) {
   const { roof: top, wall: film, glow } = coloursOf(site.look, now, type.quilt);
   const L = arch(type);
   f.zero(far).mark(0, glow);
+  if (site.plain) {
+    plain(far, P, type, film, top);
+    far.mark();
+    return;
+  }
   sides(far, P, type.w / 2, type.eaves, now.open, film);
   roof(far, P, L, top);
   end(far, P[0], L, -1, film);

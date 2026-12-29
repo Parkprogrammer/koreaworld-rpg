@@ -9,8 +9,8 @@ import { stood } from './skyline.js';
 import { bales, bin, drying, kennel, mixer, silage, tractor } from './yard.js';
 
 export const id = 'farms';
-export const R = 130;
-export const FINE = 26;
+export const R = 95;
+export const FINE = 20;
 
 const BUILD = { tank, heater, crates, rolls, stall, bin, bales, silage, mixer, tractor, kennel, feedhut, pump };
 

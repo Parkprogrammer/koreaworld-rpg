@@ -14,8 +14,10 @@ import { store } from './real.js';
 import { cowshed, henhouse, isCold, machines, manure, pighouse } from './sheds.js';
 
 export const id = 'farms-skyline';
-export const R = 430;
-export const FINE = 45;
+export const R = 390;
+export const FINE = 28;
+
+const PLAIN = [100, 130]; // metres: a single house comes with its whole shape nearer than the first and loses it beyond the second
 
 const HOUSE = { tunnel, multi, glass };
 const SHED = { cowshed, pighouse, henhouse, manure, machines, tanks };
@@ -29,7 +31,10 @@ export const away = () => {
 export function sites(_, x, z, r, env) {
   return store.near(x, z, r).filter(s => {
     if (!TALL.has(s.kind)) return false;
-    if (HOUSES.has(s.kind)) s.version = versionOf(nowOf(s, env));
+    if (HOUSES.has(s.kind)) {
+      if (s.kind === 'tunnel') s.plain = Math.hypot(s.x - x, s.z - z) - s.r > PLAIN[s.plain ? 0 : 1];
+      s.version = versionOf(nowOf(s, env)) + (s.plain ? 'p' : '');
+    }
     else if (s.kind === 'pond') s.version = movingVersion(s, `${running(env.day, env.hour)}${frozen(env.day, s.z)}${Math.floor(env.day / 20)}`);
     else if (s.kind === 'cowshed') s.version = isCold(env.day);
     return true;

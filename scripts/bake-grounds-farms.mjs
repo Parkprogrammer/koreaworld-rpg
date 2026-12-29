@@ -15,10 +15,11 @@ import { heightsOf } from './lib/grounds/farms/relief.mjs';
 import { createFarmTaken } from './lib/grounds/farms/taken.mjs';
 import { inSea, isWater } from './lib/grounds/farms/waters.mjs';
 import { yard } from './lib/grounds/farms/yards.mjs';
+import { gridOver, onBuilding } from './lib/grounds/clear.mjs';
 import { writeGroup } from './lib/grounds/pack.mjs';
 import { createPlot, gateOf, spots } from './lib/grounds/pits/plot.mjs';
 import { around } from './lib/grounds/playgrounds/place.mjs';
-import { area, centroid, inside } from './lib/grounds/shapes.mjs';
+import { area, centroid, inside, placer } from './lib/grounds/shapes.mjs';
 import { readGrounds } from './lib/grounds/source.mjs';
 import { cellOf } from './lib/korea-cells.mjs';
 
@@ -46,6 +47,12 @@ function share(points, test) {
   const all = spots(points, { x: 0, z: 0 }, { step: 4, most: 400 });
   return all.length ? all.filter(p => test(p.x, p.z)).length / all.length : 0;
 }
+
+/** The rooms of lib/grounds/playgrounds/place.mjs do not see halls of more than 400 m: whatever stands in one goes */
+const inHall = t => {
+  const at = placer(t);
+  return [...gridOver({ long: t.w, wide: t.d }, 6)].some(p => onBuilding(...at(...p)));
+};
 
 function fill(item, others, taken) {
   const { id, kind, points } = item;
@@ -84,6 +91,7 @@ export function plan({ only = null } = {}) {
     }
     kept.add(points);
     const made = fill(item, others, taken);
+    made.things = made.things.filter(t => t.kind === 'pond' || !inHall(t));
     if (!made.things.length) {
       c['nothing free']++;
       continue;

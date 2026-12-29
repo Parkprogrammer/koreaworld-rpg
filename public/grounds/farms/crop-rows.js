@@ -76,7 +76,7 @@ const ROWS = {
     for (let i = 0; i < count; i++) S.blade(a + (i + .5) / count * (b - a), floor(a) + .55, v + (i % 5 - 2) * .22, .05 + crop.high * crop.grown, .16, hash(seed, i, 431) * 6.3, .02, tint(crop.leaf, .85 + .35 * hash(seed, i, 432)));
   },
 };
-const COUNT = { bench: 26, vine: 22, wall: 30, bed: 30, tray: 28 };
+const COUNT = { bench: 18, vine: 16, wall: 21, bed: 21, tray: 20 };
 
 /** row: { a, b, v, floor(u), seed, draw, share: less of it where there are many rows } */
 export const drawRow = (S, crop, row) => ROWS[crop.form](S, row, crop, Math.max(4, Math.round(COUNT[crop.form] * row.share)));
