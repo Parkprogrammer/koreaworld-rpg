@@ -2,9 +2,9 @@
 
 ![같은 자리에서 본 교체 전과 후 / Same view before and after](gunsan-arts-center-review.jpg)
 
-왼쪽은 교체 전(`3947a9480`), 오른쪽은 교체 후(`fdf33656b`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+왼쪽은 교체 전(`3947a9480`), 오른쪽은 교체 후(`075cf228e`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
 
-Each row shows the game before (`3947a9480`, left) and after (`fdf33656b`, right) from the same position, orientation and field of view.
+Each row shows the game before (`3947a9480`, left) and after (`075cf228e`, right) from the same position, orientation and field of view.
 
 맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 35.9607602, 126.7061714, 방향은 52.35°, 높이는 1.711m, 상하 각도는 11.19°, 시야각은 79°다.
 
@@ -57,6 +57,10 @@ The model takes the place of 4 generic buildings. The walking code followed 77 r
 출입구에서 카메라와 모형 표면 사이의 거리를 161회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 21.6cm였다.
 
 We measured the gap between the camera and the model on 161 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 21.6 cm.
+
+광장 남쪽 관목과 겹치던 주차칸 하나를 없애고 양옆에 주차칸이 없는 선 일곱 개를 지웠다. 회관 중심에서 반경 250m 안에 남은 주차칸 557개와 주차선 657개는 모두 교체 전과 위치, 높이, 방향이 같다.
+
+One parking space cut into a shrub bed south of the plaza. We kept the shrubs and removed the space, then cleared seven lines with no parking space on either side. Within 250 m of the hall, all 557 remaining spaces and 657 lines retain their original position, height and orientation.
 
 ## 재생성 / Reproduction
 

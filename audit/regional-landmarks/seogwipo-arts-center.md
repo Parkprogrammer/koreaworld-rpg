@@ -2,9 +2,9 @@
 
 ![같은 자리에서 본 교체 전과 후 / Same view before and after](seogwipo-arts-center-review.jpg)
 
-왼쪽은 교체 전(`3947a9480`), 오른쪽은 교체 후(`fdf33656b`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+왼쪽은 교체 전(`3947a9480`), 오른쪽은 교체 후(`075cf228e`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
 
-Each row shows the game before (`3947a9480`, left) and after (`fdf33656b`, right) from the same position, orientation and field of view.
+Each row shows the game before (`3947a9480`, left) and after (`075cf228e`, right) from the same position, orientation and field of view.
 
 맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 33.2471760, 126.5507350, 방향은 -176.46°, 높이는 12.6591m, 상하 각도는 -0.01°, 시야각은 64°다.
 
@@ -53,6 +53,10 @@ The model takes the place of 2 generic buildings. The walking code followed 57 r
 출입구에서 카메라와 모형 표면 사이의 거리를 84회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 24.6cm였다.
 
 We measured the gap between the camera and the model on 84 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 24.6 cm.
+
+기존 주차칸 두 개에 선이 한쪽씩 빠졌다. 광장 경계를 조정해 두 선을 복구했다. 회관 중심에서 반경 250m 안에 남은 주차칸 927개와 주차선 1,072개는 모두 교체 전과 위치, 높이, 방향이 같다.
+
+Two parking spaces each lost one of their side markings. Adjusting the plaza boundary restored both lines. Within 250 m of the hall, all 927 remaining spaces and 1,072 lines retain their original position, height and orientation.
 
 ## 재생성 / Reproduction
 
