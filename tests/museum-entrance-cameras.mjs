@@ -76,6 +76,71 @@ await checkCameras({
       distance:4.31,
     }],
   },
+  'geoje-arts-center': {
+    doors:[15.16,16.42,17.68,18.94].map(v=>[73.95,v,1,0,.34]), distance:4.54,
+    otherEntrances:[{
+      doors:[7.25,8.51,9.77,11.03].map(v=>[29.72,v,1,0,24.82]), distance:4.84,
+    },{
+      doors:[-18.55,-17.29,-16.03,-14.77].map(v=>[16.38,v,1,0,24.82]), distance:4.24,
+    }],
+  },
+  'hadong-arts-center': {
+    doors:[-1.653,-.551,.551,1.653].map(t=>[t-.354,12.214,0,1,.412]),
+    distance:4.343,
+    // The boom rises under each canopy when the player backs up
+    // diagonally. Check both ground floor lobbies and the terrace.
+    closeViews:[
+      [[-.808643,12.214,-.090588,.995889,.412],.657229,2.021282],
+      [[-13.988587,8.391,.208353,.978054,.412],.663369,1.8972],
+      [[6.8301,1.263,-.085723,.996319,5.06],.378376,1.582356],
+      [[7.536,1.263,0,1,5.06],.4,2.3595],
+    ],
+    posts:[[-4.883,14.968,0,1,.412],[4.014,14.968,0,1,.412],
+      ...[7.252,18.972,30.692].map(u=>[u,15.413,0,1,.412])],
+    otherEntrances:[{
+      doors:[-24.008,-13.912].flatMap(u=>[-1.653,-.551,.551,1.653].map(t=>[u+t,8.391,0,1,.412])),
+      distance:4.113,
+    },{
+      doors:[6.311,7.536].map(u=>[u,1.263,0,1,5.06]),distance:3.219,
+    },{
+      doors:[-1.997,-.892,.199,1.301].map(u=>[u,12.208,0,1,5.06]),distance:2.974,
+    }],
+  },
+  'suncheon-arts-center': {
+    doors: [2.884,3.56,4.238].map(u=>[u,18.021,0,1,1.642]),
+    distance:4.635,open:{roof:[.8]},
+    // Approach the two piers behind planters from the open bay.
+    posts:[...[-11.24,-5.32].map(u=>[u,25.176,1,0,1.642]),
+      ...[.6,6.52,12.44].map(u=>[u,25.176,0,1,1.642])],
+    otherEntrances:[{
+      // The front posts shorten the boom to about 6.22 m at the
+      // two outer leaves. The central three views retain all 7 m.
+      doors: [2.01,5.113].map(u=>[u,18.021,0,1,1.642]),
+      distance:4.635,open:{min:6.2,roof:[.8]},
+    },{
+      doors:[-3.286,-2.36,-1.434,8.554,9.48,10.406].map(u=>[u,18.021,0,1,1.642]),
+      distance:4.665,
+    }],
+    closeViews:[-3.67,-2.36,-1.048,8.178,9.48,10.774].flatMap(u=>
+      [.12,.28,.55].map(pitch=>[[u,18.021,0,1,1.642],pitch,5.782])),
+  },
+  'hanam-arts-center': {
+    // A diagonal look back at the last exhibition door grazed the
+    // stone pier behind the player's shoulder.
+    closeViews:[-1,1].map(k=>[
+      [20.21+k*3.75,-25.687,k*.327,Math.sqrt(1-.327**2),.32],.22,4.05
+    ]),
+    doors:[-10.27,-.57].flatMap(x=>[-3.07,-1.842,-.614,.614,1.842,3.07].map(dx=>{
+      const u=x+dx,c=Math.cos(1.0795),s=Math.sin(1.0795);
+      return [-46.91+c*u+s*26.892,-11.76-s*u+c*26.892,s,c,.32];
+    })),
+    distance:4.88,
+    otherEntrances:[{
+      doors:[-3.07,-1.842,-.614,.614,1.842,3.07].map(dx=>[20.21+dx,-25.687,0,1,.32]), distance:4.19,
+    },{
+      doors:[-3.07,-1.842,-.614,.614,1.842,3.07].map(dx=>[31.87+dx,27.286,0,-1,.32]), distance:4.96,
+    }],
+  },
   'gwangju-science': {
     doors: [...[2.41,4.49,6.57].map(u=>[u,65.837,0,1,.35]),
       [4.49,65.837,.28,.96,.35]], distance:4.41,
