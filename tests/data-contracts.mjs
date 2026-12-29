@@ -13,6 +13,7 @@ import { urls as ruralFiles } from '../public/app-ext/regional/district/rural-in
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
+import { townshipHubs as villageHubs } from '../public/journey/township-villages.js';
 import { townshipHubs } from '../public/journey/township-index.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
 import { pages as dockPages } from '../public/phone/dock-pages.js';
@@ -437,18 +438,23 @@ for (const [area,, guide] of connectionAreas) {
   assert.ok(missingGuides.delete(file), 'duplicate or unexpected connection guide ' + file);
   assert.equal(guide.href, new URL('../public/data/' + file, import.meta.url).href);
   assert.equal(json(file).area, area, file);
-  const hubs = townshipHubs(area);
-  assert.ok(hubs.length, area);
-  for (const [hub, url] of hubs) {
-    const key = createHash('sha256').update(JSON.stringify(hub)).digest('hex').slice(0, 12);
-    const name = 'township-buses/' + area + '-' + key + '.json';
-    assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
-    assert.ok(!Object.hasOwn(buildConsumers, name), name);
-    const pack = json(name);
-    assert.equal(pack.area, area);
-    assert.equal(pack.township, 1);
-    assert.deepEqual(pack.terms, [hub]);
-    buildConsumers[name] = ['public/journey/township-index.js'];
+  for (const [folder, directory, consumer] of [
+    ['township-buses', townshipHubs, 'public/journey/township-index.js'],
+    ['village-buses', villageHubs, 'public/journey/township-villages.js'],
+  ]) {
+    const hubs = directory(area);
+    assert.ok(hubs.length, area);
+    for (const [hub, url] of hubs) {
+      const key = createHash('sha256').update(JSON.stringify(hub)).digest('hex').slice(0, 12);
+      const name = folder + '/' + area + '-' + key + '.json';
+      assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+      assert.ok(!Object.hasOwn(buildConsumers, name), name);
+      const pack = json(name);
+      assert.equal(pack.area, area);
+      assert.equal(pack.township, 1);
+      assert.deepEqual(pack.terms, [hub]);
+      buildConsumers[name] = [consumer];
+    }
   }
 }
 assert.deepEqual([...missingGuides], [], 'connection guides missing from the area index');
