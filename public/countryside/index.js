@@ -66,6 +66,8 @@ export const THEMES = [
   () => import('../grounds/orchards/theme.js'), // orchards and meadows
   () => import('../grounds/factories/skyline.js'), // factory yards: gantry cranes, silos, columns, filters, seen from far
   () => import('../grounds/factories/theme.js'), // and gates, docks, lorries, goods, steel, containers
+  () => import('../grounds/campuses/skyline.js'), // trees of schools, hospitals and temples, bell towers of churches
+  () => import('../grounds/campuses/theme.js'), // and their gates, flags, yards, gardens and things of the season
   () => import('../grounds/motion/theme.js'), // what moves on the grounds: one more draw call near it
   () => import('../uses/theme.js'), // what one can do at all of these: one more draw call while something is done
 ];
