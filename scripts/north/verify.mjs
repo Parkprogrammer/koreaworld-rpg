@@ -9,6 +9,7 @@ import { treeSeason, seasonTint } from '../../src/season.js';
 import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
 import { sindo } from '../../public/app-ext/north-world.js';
+import { phungo } from '../../public/app-ext/north-world.js';
 import { wihwaFarm } from '../../public/app-ext/north-world.js';
 import * as land from '../../public/app-ext/north-land.js';
 import { shallows } from '../../public/dmz/heron.js';
@@ -30,6 +31,7 @@ import { jangsusan } from '../../public/app-ext/north-world.js';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
 import { taechong } from '../../public/app-ext/north-world.js';
+import { hotel as huichon } from '../../public/app-ext/north-huichon-form.js';
 import { namyang } from '../../public/app-ext/north-world.js';
 import { service, streetcars } from '../../public/app-ext/north-transit.js';
 import { locate, crossing } from '../../public/app-ext/crossing.js';
@@ -1479,6 +1481,7 @@ assert.ok(avenue.reduce((n,k)=>n+counts.get(k)[0],0)<=6300*3,'Distant Ryomyong t
 const seasonalSites=Object.values(sites).filter(s=>crowns.has(s.key)||grassRanges.has(s.key));
 // Nearby street scenes can share one season update with a landmark.
 seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'chongbongWalk'},
+  {...huichon,key:'huichon'},
   {...ryonphoGardens,key:'ryonphoGardens'},{...taebong,key:'taebong'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
@@ -4898,6 +4901,32 @@ assert.ok(!fleet.children.some(m=>m.visible));
     globalThis.__game.streamer=current;
   }
 }
+// Leave the basin during loading. Check the dry surface, open water,
+// tied boats and walls on each return. Walking away must close both meshes.
+{
+  const {x,z,angle}=phungo,t=angle*Math.PI/180;
+  const a=x+3*Math.cos(t)-118*Math.sin(t),b=z+3*Math.sin(t)+118*Math.cos(t);
+  const label='KP Sinpho breakwaters';
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(label));
+  assert.equal(local.railPlatform(a,b),undefined);
+  for(const visit of [1,2]){
+    await local.prime(a,b,collider);
+    const mesh=scene.getObjectByName(label);
+    assert.ok(mesh);
+    assert.equal(local.railPlatform(a,b),2.048);
+    assert.equal(local.railPlatform(a+25*Math.cos(t),b+25*Math.sin(t)),undefined);
+    local.update({x:a,z:b},new Map(),collider,()=>({k:'summer'}));
+    assert.equal(mesh.children[0].count,20);
+    const count=boxes.length;
+    await local.prime(0,0,collider);
+    assert.equal(local.railPlatform(a,b),undefined);
+    assert.equal(mesh.parent,null);assert.equal(mesh.children.length,0);
+    assert.ok(boxes.length<count);
+  }
+}
 // At Taehongdan, check an interrupted request and a second visit.
 // The dry autumn scene changes at dusk without removing the lorry.
 {
@@ -4980,6 +5009,31 @@ assert.ok(!fleet.children.some(m=>m.visible));
     assert.equal(mesh.parent,null);
   }
   displayHour=save;
+}
+// Cancel a visit to Huichon and make sure the tread index has
+// released the landing when returning to the south.
+{
+  const {x,z,y,angle}=huichon,t=angle*Math.PI/180;
+  const a=x+5.87*Math.cos(t)-1.92*Math.sin(t),b=z+5.87*Math.sin(t)+1.92*Math.cos(t);
+  const label='KP Huichon portico';
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(label));
+  assert.equal(local.railPlatform(a,b),undefined);
+  for(const visit of [1,2]){
+    await local.prime(a,b,collider);
+    const mesh=scene.getObjectByName(label);
+    assert.ok(mesh);
+    assert.ok(Math.abs(local.railPlatform(a,b)-y-1.414)<.001);
+    local.update({x:a,z:b},new Map(),collider,()=>({k:'summer'}));
+    assert.equal(mesh.geometry.drawRange.count,mesh.geometry.index.count);
+    const count=boxes.length;
+    await local.prime(0,0,collider);
+    assert.equal(local.railPlatform(a,b),undefined);
+    assert.equal(mesh.parent,null);
+    assert.ok(boxes.length<count);
+  }
 }
 // Turn away while Namyang is still loading. Check two visits to the
 // same threshing yard and leave no farm mesh behind on the southern map.

@@ -1204,6 +1204,18 @@ The street photographs show low gables with a smaller roof crossing the main rid
 
 The 79 plots, the west and rear walls, tiles, curtains, jars, furrows, gravel channels and interior lights are reconstructions. The evening windows are for atmosphere and give no information about power supply. No population figures, resident records, source photographs or satellite imagery are added.
 
+<a id="huichon"></a>
+
+### 희천려관 / Huichon Hotel
+
+- [고려투어의 정면 사진과 숙소 소개](https://koryogroup.com/travel-guide/huichon-hotel-north-korea-travel-guide)에서 4층 규모와 객실별 발코니를 확인했다. 앞뒤로 어긋난 발코니 두 줄과 그 사이의 푸른 유리, 세로 간판, 흰 처마와 계단, 깃대와 실외기 위치를 살폈다.
+- [건물 윤곽](https://www.openstreetmap.org/way/544613471)을 따라 앞동과 뒷동, 둘을 잇는 좁은 부분을 구분했다. 옆 건물은 따로 남겼다. Copernicus Sentinel-2 L2A 52TBK 구역의 2025년 9월 21일, 2026년 9월 11일과 10월 28일, 51TYE 구역의 2025년 11월 22일 영상으로 큰길과 마당의 방향을 대조했다. 한 화소가 약 10 m여서 출입문과 계단은 구분하기 어렵다.
+- 창과 실외기의 수, 건물 높이, 사진에 가려진 구간, 바닥 높이와 화분 간격은 추정이다. 계단 양쪽의 경사면은 게임에서 걸을 수 있게 이었다. 흐릿한 글씨가 있는 처마에는 옅은 무늬를 냈다. 깃발 주름은 추정했고 띠의 비율은 [도안 설명](https://www.fahnenversand.de/fotw/flags/kp%27.html)을 따랐다.
+
+The hotel guide describes four floors and private balconies. The front view shows a step in the wall, narrow balcony partitions, compressors, pale curtains, pots on the landing and a checkerboard pattern between the doors. The glass panel carries two vertical lines of lettering.
+
+The wall outline fixes the kink, the return hall and the rear wing. Four satellite views help locate the open ground by the road. Individual windows, the exact rise of the steps, the slope of the side paths and the far side of the hotel cannot be measured from them. The small relief patterns stand in for indistinct lettering. The cloth folds, blooms and reflected trees are illustrative. The game includes neither source photographs nor satellite pixels.
+
 <a id="namyang-farm"></a>
 
 ### 온성군 남양농장 / Namyang Farm in Onsong County
@@ -1257,6 +1269,20 @@ The [wide view](https://koryogroup.com/travel-guide/majon-beach-resort-hamhung-n
 The position follows OpenStreetMap ways 1420038895 and 533503831. Satellite imagery helped check the orientation against the shore. Heights, rear elevations, fine relief, tree species and positions, shells and footprints are estimates. The number and width of the steps fit the in-game terrain. The geometry and surface patterns are original. No photograph or satellite image ships with the game.
 
 Copernicus Sentinel-2 L2A, tile 52TCK, 14 August 2025. Contains modified Copernicus Sentinel data (2025).
+
+<a id="sinpho"></a>
+
+### 신포시 바다가양식사업소 / Sinpho City Offshore Farm
+
+- [준공 당시의 현장 사진](https://koreanradio.info/the-ceremony-of-completion-of-the-serpukhov-municipal-mariculture-facility-was-held-in-a-solemn-atmosphere/)에서 흰 선체, 붉은 뱃전과 기관, 돛대처럼 솟은 지주, 타이어, 부두의 검정과 노랑 띠, 건물의 둥근 유리창을 살폈다. [바다를 향해 찍은 사진](https://www.bairdmaritime.com/fishing/aquaculture/north-korea-inaugurates-new-aquaculture-facility-calls-for-regional-development)에서 두 방파제가 꺾이는 방향과 바깥쪽 벽, 콘크리트 소파블록을 대조했다.
+- 같은 기사의 실내 선별 작업 사진에서 푸른 옷, 털모자와 주황색 앞치마, 고무장갑을 참고했다. 두 사람이 부두에서 채롱을 점검하는 모습과 시간은 게임에서 정했다. 실제 인원, 근무 시간이나 물량을 나타내지 않는다.
+- [풍어동 마을 표기](https://www.openstreetmap.org/node/9381896158)에서 남동쪽으로 약 1 km 떨어진 해안이다. Copernicus Sentinel-2 L2A 52TDK 구역의 2025년 4월 11일과 8월 24일, 2026년 5월 31일과 10월 8일 영상을 겹쳐 두 방파제의 직선 구간과 끝에서 꺾이는 부분을 추정했다. 한 화소는 약 10 m다. 개별 선박의 폭과 수는 판독할 수 없다.
+
+The opening views show the engines, outriggers, fenders, hull colours, mooring lines and stair glazing. A reverse view shows the outer wall, concrete wave breakers and the bend of each arm. The basin lies about a kilometre southeast of the village label. Four Sentinel-2 scenes helped estimate the axes of the piers.
+
+Blue coats, knit caps, rubber gloves and orange aprons appear in photos of the indoor sorting line. The scene on the pier, its workbench, schedules and gestures are invented.
+
+The game uses twenty boats to suggest the groups in the photographs. This is an estimate for the scene. Heights, positions within the yard, sea state, lettering, weathering and the back of the buildings are inferred. The last few wet cells under the pier meet the sea along the outer face of the apron. The depth below the water is only for rendering. The photos and satellite pixels stay outside the game.
 
 <a id="bipa-pier"></a>
 
