@@ -29,6 +29,12 @@ const plan = (files, tests, read = readTest, manifests) => buildPlan(files, test
 const schoolPage = plan(['public/data/school-buses/209.json'], undefined, () => '').selected;
 assert.ok(schoolPage.has('data-contracts.mjs'));
 assert.ok(schoolPage.has('connection-school-stops.test.mjs'));
+for (const path of ['public/journey/regional-pass/market-calendar.js', 'public/journey/map-pins.js',
+  'public/data/regional-pass/market-circuits.json']) {
+  assert.ok(plan([path], undefined, () => '').selected.has('regional-pass-payload.mjs'), path);
+}
+assert.ok(!plan(['public/journey/regional-pass/relay/areas.js'], undefined, () => '')
+  .selected.has('regional-pass-payload.mjs'));
 
 for (const path of ['public/journey/rural/index.js', 'public/journey/rural/villages/view.js',
   'public/data/village-programs/gw.json', 'data/places/village-programs.json', 'data/places/portal-regions.json',
@@ -198,7 +204,10 @@ for (const path of ['public/app-ext/kr-dongs.js', 'scripts/lib/power-plants-prov
 // A shared world file or a single source document can invalidate the baked result.
 for (const [file, checks] of [
   ['public/data/social/korea-social.json', ['nationsim-tiles']],
-  ['public/journey/rail-data.js', ['city-discovery', 'rail-atlas']],
+  ['public/journey/rail-data.js', ['city-discovery', 'rail-atlas', 'rail-forecourts']],
+  ['public/journey/rail-points.js', ['rail-atlas', 'rail-journey-exits', 'rail-forecourts']],
+  ['data/transit/rail-fronts.json', ['rail-travel', 'rail-atlas', 'rail-forecourts']],
+  ['scripts/regional-trains/pack-forecourts.mjs', ['rail-travel', 'rail-forecourts']],
   ['public/metro/rail-hubs.js', ['rail-travel', 'rail-journey-exits', 'city-discovery', 'rail-atlas']],
   ['scripts/lib/rail-services.mjs', ['rail-travel']],
   ['scripts/lib/rail-services-regional.mjs', ['rail-travel']],
