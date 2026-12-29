@@ -32,6 +32,7 @@ export const DISTRICTS = [
   { files: ['myeongnyun-dining'], box: [185285, 185795, 261687, 262035], tiles: [370, 371, 523, 524] }, // Myeongnyun dining streets east of Dongnae Station, Busan
   { files: ['gamcheon-ridge'], box: [179068, 179397, 273715, 274009], tiles: [358, 358, 547, 548] }, // Gamcheon Culture Village, Busan
   { files: ['huinnyeoul-coast'], box: [182115, 182695, 275742, 276395], tiles: [364, 365, 551, 552] }, // Huinnyeoul coastal lane, Yeongdo, Busan
+  { files: ['songjeong-surf'], box: [195570, 196688, 264480, 265613], tiles: [391, 393, 528, 531] }, // Songjeong surf shops and beachfront, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;

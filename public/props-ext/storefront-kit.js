@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'surf') surfWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'bags') bagWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'tank') seafoodWindow(W, x0, x1, near, open, can);
         if (win === 'books') bookWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -474,5 +475,31 @@ function bagWindow(W, l, r, sill, trim, near, open, seed) {
       for (const dx of [-.085, .085]) W.box(x + dx - .01, x + dx + .01, top, top + .095, .05, .07, c, S.paint, 'bt');
       W.box(x - .095, x + .095, top + .095, top + .115, .05, .07, c, S.paint, 'lr');
     }
+  }
+}
+
+// Short boards stored upright in a surf shop window, behind the jambs.
+// The profile narrows toward the tail and rises to a round nose.
+function surfWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .07, b = r - .07, span = b - a;
+  if (!open || span < .56) return;
+  const n = Math.min(4, Math.floor(span / .56)), y = sill + .12;
+  const rail = rgb('#e8ddbf'), colours = ['#d36b48', '#4a9ba7', '#deb25b', '#779887'].map(rgb);
+  const profile = near ? [.52, .79, .91, .96, 1, .99, .94, .84, .72, .49, .09] : [.52, .94, 1, .77, .1];
+  W.box(a, b, y - .04, y, .02, .115, trim, S.wood, 'lr');
+  W.box(a, b, y + .61, y + .66, .015, .04, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = (a + b) / 2 + (i - (n - 1) / 2) * .55;
+    const h = (2.3 - y) * (.87 + rnd(seed, i) * .12);
+    const c = colours[(i + seed) % colours.length];
+    for (let j = 1; j < profile.length; j++) {
+      const lo = y + h * (j - 1) / (profile.length - 1), hi = y + h * j / (profile.length - 1);
+      const u = .24 * profile[j - 1], v = .24 * profile[j];
+      const deck = (scale, d, col) => W.quad([[x - u * scale, lo, d], [x + u * scale, lo, d], [x + v * scale, hi, d], [x - v * scale, hi, d]],
+        [0, 0, 1], col, S.paint, [[-u, lo], [u, lo], [v, hi], [-v, hi]]);
+      if (near) deck(1, .074, rail);
+      deck(near ? .9 : 1, .08, j === 3 && near ? rail : c);
+    }
+    if (near) W.box(x - .008, x + .008, y, y + h, .08, .084, trim, S.wood, 'btlr');
   }
 }
