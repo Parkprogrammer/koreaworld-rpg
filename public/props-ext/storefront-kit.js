@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'tank') seafoodWindow(W, x0, x1, near, open, can);
         if (win === 'books') bookWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
@@ -421,6 +422,31 @@ function bookWindow(W, l, r, sill, trim, near, open, seed) {
       const c = ink[Math.floor(rnd(seed + 1, key) * ink.length)];
       W.box(x, end - .004, y + .035, top, .02, .073, c, S.paint, 'btlr');
       if (near && i % 4 === 1) W.box(x + .008, end - .012, top - .05, top - .03, .073, .076, ink[3], S.print, 'btlr');
+    }
+  }
+}
+
+// Jagalchi. A pair of shallow seafood tanks under the window. Keep the
+// footway clear where even the ends of the display would reach the road.
+function seafoodWindow(W, l, r, near, open, can) {
+  const a = l + .06, b = r - .06, span = b - a;
+  if (!open || span < .8 || ![a, (a + b) / 2, b].every(x => can(x, .46))) return;
+  const rim = rgb('#b7c3c3'), base = rgb('#31555d'), water = rgb('#397e86');
+  const n = Math.min(3, Math.ceil(span / 1.45));
+  W.box(a, b, .06, .42, .11, .435, base, S.steel, 'bt');
+  for (let i = 0; i < n; i++) {
+    const x = a + span * i / n, end = a + span * (i + 1) / n;
+    W.box(x, end, .42, .99, .11, .43, water, S.glass, 'bt');
+    W.box(x, end, .97, 1.03, .11, .45, rim, S.steel, 'b');
+    W.box(x, x + .04, .42, .97, .43, .45, rim, S.steel, 'bt');
+    if (!near) continue;
+    W.box(x + .04, end, .88, .9, .43, .435, rgb('#98c8c8'), S.paint, 'btlr');
+    W.box(end - .04, end, .42, .97, .43, .45, rim, S.steel, 'bt');
+    W.cyl(x + .13, .21, 1.03, 1.22, .024, .024, 6, rim, S.steel);
+    W.box(x + .105, x + .155, 1.19, 1.24, .2, .36, rim, S.steel);
+    for (let j = 0; j < 4; j++) {
+      const p = x + .09 + j * .05;
+      W.box(p, p + .021, .16, .33, .435, .441, rgb('#1a363d'), S.paint, 'btlr');
     }
   }
 }
