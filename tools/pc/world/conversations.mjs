@@ -53,6 +53,7 @@ export function installConversations({origin,budget,cues}) {
     const r=a.re;
     return r.told && r.line && a.gl===r.line && r.t>=r.at?r.t-r.at:Infinity;
   };
+  let sequence=0;
   let past=new WeakMap(),requests=new WeakMap(),grips=new WeakMap(),previous,previousFrame;
   globalThis.__koopConversations=(viewer,owner,frame,scenes)=>{
     if (!viewer || owner!==previous || frame<previousFrame) {
@@ -60,7 +61,7 @@ export function installConversations({origin,budget,cues}) {
     }
     previous=owner;previousFrame=frame;
     if (!viewer) return;
-    const cast=new Map();
+    const cast=new Map(),sample=++sequence;
     let walkers;
     const so=globalThis.__seoulsim?.so;
     function observe(a,face) {
@@ -122,7 +123,7 @@ export function installConversations({origin,budget,cues}) {
         const i=face[0],j=peer.face[0],range=Math.max(distance(a,viewer),distance(b,viewer));
         row.grip=[i,cues.reach[0],-1,0,w,0,0,j,x,y,z];
         peer.grip=[j,cues.reach[0],1,0,w,0,0,i,x,y,z];
-        out.push({range,action:row.grip},{range,action:peer.grip});
+        out.push({range,action:row.grip,state:grip,linked:true},{range,action:peer.grip,state:grip,linked:true});
       }
     }
     function paired(a,b,range) {
@@ -144,9 +145,10 @@ export function installConversations({origin,budget,cues}) {
               !paired(m.a,m.b,2.1)) continue;
           group=[m.a,m.b];
           // The new arrival is still walking into the triangle at first.
-          if (m.c && m.c.st===m.sc && m.sc?.peer===m.a && distance(m.c,m.sc)<.25 &&
+          if (m.c && (!m.guest || m.guest.joined) && m.c.st===m.sc &&
+              m.sc?.peer===(m.guest?.friend||m.a) && distance(m.c,m.sc)<.25 &&
               paired(m.c,m.a,2.2) && paired(m.c,m.b,2.2)) group.push(m.c);
-          if (!group.includes(q.a)) continue;
+          if (!group.includes(q.a) || q.to && !group.includes(q.to)) continue;
         } else {
           const b=q.walkWith;
           if (!b || q.a._cp!==b || b._cp!==q.a || !paired(q.a,b,3.5)) continue;
@@ -158,10 +160,13 @@ export function installConversations({origin,budget,cues}) {
           if (row.line && row.line.t0>=q.t0) continue;
           row.line=q;
           const speaking=q.a===a;
-          let peer=speaking ? (a===group[0]?group[1]:group[0]) : q.a;
-          if (speaking && group.length===3 && age>length*.55)
+          // A newcomer can know the second person. Their welcome has an
+          // addressee, even when the other listener is closer.
+          let peer=speaking ? q.to || (a===group[0]?group[1]:group[0]) : q.a;
+          if (speaking && !q.to && group.length===3 && age>length*.55)
             peer=group.find(b=>b!==a && b!==peer);
-          row.turn={peer,speaking,age,length,kind:m?.k||'walk',third:a===m?.c};
+          const kind=q.to ? m.guest.kind : m?.k||'walk';
+          row.turn={peer,speaking,age,length,kind,third:a===m?.c,welcome:!!q.to};
         }
       }
     }
@@ -231,7 +236,12 @@ export function installConversations({origin,budget,cues}) {
       if (!row.turn && !row.speaker && a.circle?.peer) row.turn=placeTurn(a);
       const turn=row.turn;
       const peer=incident?incident.mate:direct?a.w:greeting?a.grW:staged?scene:row.reply||turn?.peer;
-      if (!peer && (!last || !cast.has(last.peer) || st && last.st!==st || a.talkT>0 || a.grT>0)) {
+      // At the end of a group conversation each head returns at its own
+      // speed. One partner may already be at rest on a second read of the
+      // same frame. Their presence in the crowd still permits the fade.
+      const leaving=!peer && !st && last?.st?.peer && !last.st.scene && seen.has(last.peer) &&
+        !last.peer.st && !blocked(last.peer) && distance(a,last.peer)<9 && Math.abs(a.y-last.peer.y)<1.05;
+      if (!peer && (!last || !cast.has(last.peer) && !leaving || st && last.st!==st || a.talkT>0 || a.grT>0)) {
         past.delete(a);
         return;
       }
@@ -298,11 +308,14 @@ export function installConversations({origin,budget,cues}) {
             move(seed<.22?'talk_both':'talk_hand',age-.12,.8);
           } else brow=.24*beat(age,.35+seed*.2,.8);
         } else if (greeting) {
-          // The game already bows both bodies. Stagger eye contact and recovery.
-          const lead=a.hs0===peer.hs0 ? id<peer.npc.uuid : a.hs0<peer.hs0;
-          const k=beat(age,lead?0:.16,.95);
+          // The source chooses who speaks, including for regional lines.
+          // Follow its clock even when the pair just came into view.
+          const g=a._gr, lead=g ? g.first===a : a.hs0===peer.hs0 ? id<peer.npc.uuid : a.hs0<peer.hs0;
+          const s=g?.line ? g.duration-a.grT : age;
+          const k=beat(s,lead?0:.16,.95);
+          if (lead && g?.line && a.gl===g.line && a.gm===g.until) speak(s,Math.min(1.25,g.duration));
           yaw=(target-face[1])*.48*k;
-          brow=.32*k;
+          brow=Math.max(brow,.32*k);
           if (friendly) joy=.13*k;
         } else if (row.reply) {
           // Keep walking. A passer who is already beyond the offer
@@ -544,13 +557,16 @@ export function installConversations({origin,budget,cues}) {
               move('think',s-.8,.6,len-.9);
           }
         } else {
-          const {age:s,length:len,kind,speaking,third}=turn;
+          const {age:s,length:len,kind,speaking,third,welcome}=turn;
           const walk=kind==='walk',formal=kind==='cow'||kind==='nb';
           const delay=speaking ? .07 : .33+seed*.22+(third ? .16 : 0);
           const k=beat(s,delay,speaking ? .64 : .78);
           const interest=walk ? .68*envelope(s,len,.48) : .68;
           yaw=(target-face[1])*interest;
-          if (walk) yaw*=.75;
+          // A companion falling in behind can still hear the line. Fade
+          // the glance and the outside hand as they leave the visual field.
+          const across=walk?rise((2.1-Math.abs(turnTo))/.52):1;
+          if (walk) yaw*=.75*across;
           bend=k*(speaking ? .031 : formal ? .085 : .058)*(walk ? .5 : 1);
           if (friendly) joy=k*(formal ? .11 : .23);
           if (!speaking) {
@@ -561,7 +577,14 @@ export function installConversations({origin,budget,cues}) {
             // A companion keeps a smaller gesture on the outside hand.
             if (walk) side=turnTo>0?1:-1;
             const emphatic=!walk && !formal && seed<.32 && !third;
-            move(emphatic?'talk_both':'talk_hand',s-.08,walk ? .38 : formal ? .64 : .86,len-.12);
+            if (welcome && formal) {
+              // A slight bow when greeting a neighbour or a colleague.
+              // Someone with a bag or an umbrella can still nod.
+              if (free===2) move('bow',s-.05,third ? .58 : .38,len-.1);
+              else bend+=.095*beat(s,.05,.87);
+            } else if (welcome && third) {
+              move('wave_small',s-.04,.78,len-.08);
+            } else move(emphatic?'talk_both':'talk_hand',s-.08,walk ? .38*across : formal ? .64 : .86,len-.12);
           }
         }
         // Estimate the standing eye line as in npc-life.js. Only a little
@@ -575,7 +598,10 @@ export function installConversations({origin,budget,cues}) {
           const line=Math.atan2(dy,Math.max(.42,Math.sqrt(distance(a,peer))-.4));
           bend+=clamp(.32*line,-.052,.093);
         }
-        if (Math.abs(turnTo)>2.1 && !staged) yaw=bend=joy=brow=voice=strength=0;
+        if (Math.abs(turnTo)>2.1 && !staged) {
+          yaw=bend=joy=brow=strength=0;
+          if (turn?.kind!=='walk') voice=0;
+        }
       } else last.mode=null;
       const follow=1-Math.exp(-dt*(peer?12:8));
       // In a three-person exchange the next speaker may be on the other
@@ -709,7 +735,7 @@ export function installConversations({origin,budget,cues}) {
           else if (brow>.01 || voice>.01) action=[row.face[0],0,1,0,0,brow,voice];
         }
         if (!action) continue;
-        if (!row.grip) out.push({action,greeting:row.greeting,leaflet:row.leaflet,range:distance(a,viewer)});
+        if (!row.grip) out.push({action,state:past.get(a),greeting:row.greeting,leaflet:row.leaflet,range:distance(a,viewer)});
         else {
           row.grip[5]=action[5];
           row.grip[6]=action[6];
@@ -719,7 +745,15 @@ export function installConversations({origin,budget,cues}) {
         }
       }
       if (!out.length) return;
+      // Walking sway can swap two equally distant gestures every other
+      // step. Keep the previous selection within a 20 cm margin (estimate).
+      // The hard radius and all eligibility checks apply on every sample.
+      if (out.length>limit) for (const item of out) if (item.state.sent===sample-1)
+        item.range=Math.max(0,Math.sqrt(item.range)-.2)**2;
       const group=out.sort((a,b)=>a.range-b.range).slice(0,limit);
+      // The two hands share a clock. Omit either and both have to ease
+      // back into contact instead of reappearing at full extension.
+      for (let i=limit;i<out.length;i++) if (out[i].linked) out[i].state.start=out[i].state.t;
       const selected=group.map(x=>x.action);
       // An incomplete greeting must never leave one palm hanging in space.
       for (const {action,greeting} of group) {
@@ -732,14 +766,14 @@ export function installConversations({origin,budget,cues}) {
       }
       // The distance cap can split a pair. Never transfer to a culled
       // hand, or to an unrelated person who reused the same actor slot.
-      return selected.filter((action,i)=>{
+      const ready=(action,i)=>{
         const seller=group[i].leaflet;
         if (seller!=null) {
           if (!selected.some(g=>g[0]===seller && g[1]===cues.flyer[0])) return false;
           action.push(seller);
           return true;
         }
-        if (action.length===11 && action[1]===cues.reach[0])
+        if (group[i].linked)
           return selected.some(g=>g.length===11 && g[0]===action[7] && g[7]===action[0]);
         if (action.length!==8 || action[1]===cues.reach[0] || group[i].greeting) return true;
         const other=action[1]===cues.give[0]?cues.take[0]:cues.give[0];
@@ -748,6 +782,11 @@ export function installConversations({origin,budget,cues}) {
         action[1]=action[4]=0;
         action[7]=-1;
         action[8]=action[2];
+        return true;
+      };
+      return selected.filter((action,i)=>{
+        if (!ready(action,i)) return false;
+        group[i].state.sent=sample;
         return true;
       }).sort((a,b)=>a[0]-b[0]);
     }};
