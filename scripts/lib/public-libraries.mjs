@@ -29,12 +29,12 @@ export function publicSites() {
     throw Error('Refresh public library classification against the current portal snapshot');
   }
   const names = new Map();
-  for (const [i,province,district,date] of flags.rows) {
+  for (const [i,province,district,date,seats,books] of flags.rows) {
     if (date<flags.minimumDate) throw Error('Outdated library');
     const [name,lat,lon] = source.rows[i];
     const [x,z] = xz(lon,lat);
     if (!names.has(name)) names.set(name,[]);
-    names.get(name).push({x,z,province,district});
+    names.get(name).push({x,z,province,district,date,seats,books});
   }
   return names;
 }

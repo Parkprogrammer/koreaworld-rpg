@@ -498,6 +498,184 @@ function gallery(detail,side,face,quad,tx,tz,nx,nz,a,b,D,feet,floorH,rows,eave,s
   }
 }
 
+// A folded sheet with two closed ends, instead of the five flat faces
+// of a heavy beam. Sink the two hems into the actual roof slope.
+function flashing(detail,quad,at,ax,az,w,top,pitch,color){
+  const low=top-pitch*.175-.018;
+  const slope=(top+.068-low)/.175, l=hypot(slope,1);
+  const peak=u=>at(u,top+.068,0),edge=(u,s)=>at(u,low,s*.175);
+  for(const s of [-1,1]){
+    quad(detail,[peak(-w),peak(w),edge(w,s),edge(-w,s)],-s*az*slope/l,1/l,s*ax*slope/l,color);
+    quad(detail,[peak(s*w),edge(s*w,1),edge(s*w,-1)],ax*s,0,az*s,color);
+  }
+}
+
+const cell=linear([.225,.335,.471]), glass=linear([.135,.175,.283]);
+const foil=linear([.54,.618,.722]);
+const oxblood=linear([.605,.189,.185]), zinc=linear([.82,.845,.854]);
+// Two different fittings on the sunny pitch. The lower edge of the
+// small electrical panel sits just above the eave. A water heater
+// stands up near the ridge, with a separate tank and a rear stay.
+function collector(detail,quad,at,ax,az,u,run,top,pitch,f,g,heater){
+  const width=heater ? .80 : .35+.16*f;
+  const start=heater ? .48 : run-1.27-.21*g;
+  const length=heater ? 1.54 : 1.08+.17*f;
+  const toe=start+length, foot=top-pitch*toe+.088;
+  const slope=heater ? .956 : pitch+.054+.08*g;
+  const back=foot+length*slope, l=hypot(1,slope);
+  const rail=heater ? oxblood : zinc;
+  const p=(x,d,h=0)=>at(u+x,back-slope*d+h,start+d);
+  const skin=(a,b,c,d,color)=>quad(detail,[a,b,c,d],-az*slope/l,1/l,ax*slope/l,color,7000);
+  for(const s of [-1,1]){
+    const w=s*width;
+    skin(p(w,0),p(w,length),p(w-s*.049,length),p(w-s*.049,0),rail);
+    const end=heater ? -.109 : -.084;
+    quad(detail,[p(w,0),p(w,length),p(w,length,end),p(w,0,end)],s*ax,0,s*az,rail,7000);
+    if(heater){
+      const edge=top-pitch*start-.05;
+      const a=w*.91,b=a-s*.08;
+      quad(detail,[p(a,0),p(b,0),at(u+b,edge,start),at(u+a,edge,start)],az,0,-ax,rail,7000);
+      quad(detail,[p(a,0),p(a,.136),at(u+a,edge,start+.136),at(u+a,edge,start)],s*ax,0,s*az,rail,7000);
+      quad(detail,[p(b,.136),p(b,0),at(u+b,edge,start),at(u+b,edge,start+.136)],-s*ax,0,-s*az,rail,7000);
+      quad(detail,[p(a,.7,-.078),p(a,.84,-.078),at(u+a,edge+.094,start+.13),at(u+a,edge+.221,start+.13)],s*ax,0,s*az,rail,7000);
+    }else{
+      // Side brackets reach the pitched sheet even on steep roofs.
+      const bottom=d=>at(u+w,top-pitch*(start+d)-.045,start+d);
+      quad(detail,[p(w,0,-.08),p(w,length,-.08),bottom(length),bottom(0)],s*ax,0,s*az,coal,7000);
+    }
+  }
+  quad(detail,[p(-width,length),p(width,length),p(width,length,-.15),p(-width,length,-.15)],-az,0,ax,rail,7000);
+  quad(detail,[p(-width,0),p(width,0),p(width,0,-.093),p(-width,0,-.093)],az,0,-ax,slate,7000);
+  const w=width-.049;
+  skin(p(-w,length-.075),p(w,length-.075),p(w,length),p(-w,length),rail);
+  skin(p(-w,0),p(w,0),p(w,.075),p(-w,.075),rail);
+  if(!heater){
+    // Thin conductors join six dark cells. Lay them between the cells
+    // to avoid overlapping faces after rounding world coordinates.
+    const mark=i=>.075+i*(length-.15)/6;
+    for(let i=0;i<6;i++){
+      const a=mark(i),b=mark(i+1)-(i===5?0:.015);
+      const tone=tint(cell,(i%2?.962:1.066)*(.85+.49*g));
+      skin(p(-w,a),p(w,a),p(w,b),p(-w,b),tone);
+      if(i<5)skin(p(-w,b),p(w,b),p(w,mark(i+1)),p(-w,mark(i+1)),foil);
+    }
+    return;
+  }
+  quad(detail,[p(-width,0,-.088),p(width,0,-.088),p(width,length,-.088),p(-width,length,-.088)],
+    az*slope/l,-1/l,-ax*slope/l,slate,7000);
+  // Alternating crests share vertices along the run of vacuum tubes.
+  let a,b;
+  for(let i=0;i<=24;i++){
+    const x=w*(i/12-1), h=i%2?.033:-.014;
+    const color=i%2?slate:glass;
+    const point=d=>detail.v(...p(x,d,h),-az*slope/l,1/l,ax*slope/l,color,7000);
+    const c=point(.075),d=point(length-.075);
+    if(i)detail.q(a,b,d,c);
+    a=c;b=d;
+  }
+  const side=[];
+  for(const s of [-1,1]){
+    const rim=[],end=[];
+    for(let i=0;i<10;i++){
+      const y=cos(i*PI/5),z=sin(i*PI/5);
+      const v=at(u+s*.882,back+.109+.216*y,start+.216*z);
+      rim.push(detail.v(...v,-az*z,y,ax*z,zinc,7000));
+      end.push(detail.v(...v,s*ax,0,s*az,oxblood,7000));
+      if(i>1)detail.t(end[0],end[i-1],end[i]);
+    }
+    side.push(rim);
+  }
+  for(let i=0;i<10;i++){
+    const j=(i+1)%10;
+    detail.q(side[0][i],side[1][i],side[1][j],side[0][j]);
+  }
+}
+
+// Keep the wood short enough to fit under the eaves. Only the top
+// row needs the full bark. The stakes close the ends of the stack.
+const bark=linear([.392,.315,.24]),split=linear([.751,.599,.433]);
+const seasoned=linear([.56,.459,.363]),deep=linear([.251,.202,.166]);
+
+function firewood(detail,side,quad,tx,tz,nx,nz,height,len,plain,seed,tiled,feet){
+  const toss=()=>{
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  };
+  const count=5+floor(3*toss()),layers=plain ? 3+floor(toss()*2):3;
+  const pitch=.183+.039*toss(),r=pitch*.5;
+  const w=r*count,x=(len-2*w-1)*toss()+w+.5;
+  const sample=u=>{
+    const [a,,b]=side(u,0,.26);
+    return height(a,b);
+  };
+  const left=sample(x-w),right=sample(x+w),high=max(left,right);
+  const top=high+.027,apex=top+(layers-.22)*pitch*.834;
+  if(abs(left-right)>.14||!plain&&apex>feet+.551)return;
+  const reach=tiled ? .269 : .23,lo=min(left,right)-.077;
+  // Through the gaps there is shadow, even in full sun.
+  quad(detail,[side(x-w,lo,reach),side(x+w,lo,reach),side(x+w,apex,reach),side(x-w,apex,reach)],
+    nx,0,nz,deep,7000);
+  quad(detail,[side(x-w,apex,.041),side(x+w,apex,.041),side(x+w,apex,reach),side(x-w,apex,reach)],
+    0,1,0,bark,7000);
+  for(let j=0;j<layers;j++){
+    const h=top+(j*.836+.47)*pitch;
+    for(let m=0;m<count-j%2;m++){
+      const u=x-w+(m*2+1+j%2+.263*toss()-.131)*r;
+      const y=h+r*(.237*toss()-.118),a=r*(.935+.208*toss());
+      const color=tint(toss()<.4?seasoned:split,.368+.828*toss());
+      const d=reach+.04+.057*toss(),s=.786*toss()-.393;
+      const pt=(p,q,l=d)=>side(u+a*(p-s*q),y+a*(q+s*p),l);
+      const up=.651+.273*toss(),t=.193+.373*toss();
+      const A=pt(-.98,.268),B=pt(-.552,-.755),C=pt(.573,-.749);
+      const D=pt(.879,.321),E=pt(-t+.28,up);
+      const cut=[A,B,C,D,E].map((p,i)=>{
+        const slope=i===1||i===2;
+        const k=slope ? .754:1;
+        return detail.v(...p,nx*k,slope?-.657:0,nz*k,
+          tint(color,i===4 ? 1.28:i===1 ? .467:1),7000);
+      });
+      detail.q(cut[0],cut[1],cut[2],cut[3]);
+      detail.t(cut[0],cut[3],cut[4]);
+      // A narrow bevel under the lower edge separates adjacent rows.
+      const chip=detail.v(...pt(.194,-.982,reach-.013),nx*.81,-.586,nz*.81,bark,7000);
+      detail.t(cut[1],cut[2],chip);
+      if(j===layers-1){
+        const log=tint(seasoned,.386+.768*toss()),peak=pt(-t+.28,up,.041);
+        quad(detail,[E,A,pt(-.98,.268,.041),peak],-tx*.442,.897,-tz*.442,log,7000);
+        quad(detail,[D,E,peak,pt(.879,.321,.041)],tx*.49,.872,tz*.49,tint(log,.73),7000);
+      }
+    }
+  }
+  if(plain||apex<feet+.486){
+    // One or two long pieces cap the pile across the short logs.
+    const n=plain&&toss()>.4 ? 2:1;
+    for(let i=0;i<n;i++){
+      const a=x-w+.068+.139*toss(),b=x+w-.075-.182*toss();
+      const z=i ? .108:.223,y=apex+.035+.014*i,q=.043*toss()-.019;
+      const A=side(a,y-.056,z),B=side(b,y-.076,z+q);
+      const C=side(a,y+.022,z+.064),D=side(b,y+.032,z+.064+q);
+      const E=side(a,y+.077,z-.002),F=side(b,y+.065,z-.004+q);
+      const G=side(a,y+.014,z-.064),H=side(b,y-.022,z-.064+q);
+      quad(detail,[A,B,D,C],nx*.91,-.414,nz*.91,bark,7000);
+      quad(detail,[C,D,F,E],nx*.537,.844,nz*.537,seasoned,7000);
+      quad(detail,[E,F,H,G],-nx*.883,.47,-nz*.883,bark,7000);
+      quad(detail,[A,C,E,G],-tx,0,-tz,split,7000);
+      quad(detail,[B,D,F,H],tx,0,tz,seasoned,7000);
+    }
+  }
+  for(const sign of [-1,1]){
+    const u=x+sign*w,v=u+.034*sign,t=apex+.121+.125*toss();
+    const q=reach+.092;
+    quad(detail,[side(u-.055,lo,q),side(u+.055,lo,q),side(v+.05,t,q),side(v-.05,t,q)],
+      nx,0,nz,tint(seasoned,.76),7000);
+    const a=u+sign*.055,b=v+sign*.05;
+    quad(detail,[side(a,lo,.04),side(a,lo,q),side(b,t,q),side(b,t,.04)],tx*sign,0,tz*sign,bark,7000);
+    const A=v-sign*.05,B=u-sign*.055;
+    quad(detail,[side(B,lo,.04),side(B,lo,q),side(A,t,q),side(A,t,.04)],-tx*sign,0,-tz*sign,deep,7000);
+    quad(detail,[side(v-.05,t,.04),side(v+.05,t,.04),side(v+.05,t,q),side(v-.05,t,q)],0,1,0,split,7000);
+  }
+}
+
 function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, quad, earcut,
               ax, az, u0, v0, u1, v1, palette, counter) {
   // Glass landmarks retain the common curtain-wall path. Bits 6 and 7 are
@@ -809,6 +987,13 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
         face(detail,0,len,skirt,skirt+.076,.052,timber);
       }
     }
+    // Use one gable away from the door. Reserve the first 17 draws
+    // for roof equipment so a house gets at most one of these details.
+    if(home && rect && shape && !barrel && !front && !gate && !counter && i!==entrance &&
+      rows===1 && half>3.75 && len>=4.083 && len<10.5 && g<.66 &&
+      u*(f<.5?1:-1)>0 && (seed>>>17)%127>=17 && (seed>>>19)%100 < (tiled?10:5)){
+      firewood(detail,side,quad,tx,tz,nx,nz,height,len,plain,seed,tiled,feet);
+    }
     const stairs=(k===1 || longBlock) && rows>=3 && front && len>9;
     const stride=stairs ? max(1,round(bays/6)) : 0, slot=len/bays;
     const core=j=>{
@@ -923,8 +1108,18 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
   if (detail) {
     const block=(u,y,v,w,b,d,c,closed=false)=>box(detail,...at(u,y,v),w,b,d,c,ax,az,undefined,closed);
     if (shape && !barrel && rect) {
-      const lift=tiled ? .18 : .09;
-      block(0,top-.055,0,2*(inset ? span : U),lift,.20,ridgeColor);
+      if(home && !tiled) {
+        flashing(detail,quad,at,ax,az,inset?span:U,top,rise/run,ridgeColor);
+        // Samples of plausible mounts, not a count of panel owners.
+        // Keep old tile, courtyard and east-west facing pitches clear.
+        const draw=(seed>>>17)%127;
+        if(draw<17 && rows<=2 && h<=8.5 && h>=4 && half>3.6 && span>1.24 &&
+           run>2.33 && rise>.7 && ax>.674 && !gate){
+          const heater=draw<3 && shape===1 && half>=5.4 && run>2.76;
+          const u=(span-.99)*(f*1.53-.77);
+          collector(detail,quad,at,ax,az,u,run,top,rise/run,f,g,heater);
+        }
+      } else block(0,top-.055,0,2*(inset ? span : U),tiled?.18:.09,.20,ridgeColor);
       if (tiled) {
         for (const side of [-1,1]) {
           block(side*span,top-.02,0,.28,.25,.25,ridgeColor,true);
@@ -952,7 +1147,15 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
       }
       if (home && rows<=2 && half>3 && g<.66) {
         const u=span*.62, v=-run*.53, y=roofY(u,v);
-        block(u,y-.37,v,.36,top-y+.81,.40,f<.42 ? brick : slate);
+        // The cap covers the flue. Keep the exposed soffit of the
+        // cap, but stop the four sides just inside it with no buried lid.
+        const point=(s,t,h)=>at(u+.18*s,h,v+.2*t),clay=f<.42?brick:slate;
+        const panel=(a,b,c,d,nx,nz)=>quad(detail,[point(a,b,y-.37),point(c,d,y-.37),
+          point(c,d,top+.44),point(a,b,top+.44)],nx,0,nz,clay);
+        for(const s of [-1,1]){
+          panel(s,-1,s,1,ax*s,az*s);
+          panel(-1,s,1,s,-az*s,ax*s);
+        }
         block(u,top+.4,v,.48,.13,.5,coal,true);
       }
     }

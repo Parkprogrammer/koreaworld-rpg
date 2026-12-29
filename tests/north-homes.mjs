@@ -168,6 +168,83 @@ for(const [x,z,w,rows,east,limit,stacks,kind] of [
     assert(b.cross(c).dot(a.fromArray(norm,3*v))>1e-5);
   }
 }
+// Actual projected corners from Hyesan, Hamhung and Chongjin. Exercise
+// both pitched shapes and the Float32 spacing at the northern edge.
+for(const [pts,h,shape,finish,tank] of [
+  [[106357.8984375,-425741.59375,106367.703125,-425746.8125,106370.796875,-425740.8125,106361.1015625,-425735.59375],5,1,4,false],
+  [[48343.19921875,-260151.796875,48353.19921875,-260158.796875,48357.8984375,-260152.203125,48347.8984375,-260145.203125],4,2,7,false],
+  [[250428.09375,-468216.5,250440.203125,-468214.59375,250439.296875,-468208.6875,250427.203125,-468210.59375],5,1,6,true],
+]){
+  const near=await build(true,shape,finish,pts,2,h);
+  const far=await build(true,shape,finish,pts,2,h,'mid');
+  assert.deepEqual(near.wall,far.wall);
+  assert.equal(near.coll.length,1);
+  const {ridge,top}=near.coll[0];
+  const [a,b,c,d,rise,run]=ridge;
+  const span=Math.hypot(c-a,d-b),ax=(c-a)/span,az=(d-b)/span;
+  const {detail,pos,col,idx}=near.det;
+  let lowest=Infinity,highest=-Infinity,red=0,dark=0;
+  for(let j=0;j<detail.length;j++)if(detail[j]===7000){
+    const x=pos[3*j]-a,y=pos[3*j+1],z=pos[3*j+2]-b;
+    const depth=ax*z-az*x,along=ax*x+az*z;
+    assert(depth>0 && depth<run+.02 && along>0 && along<span);
+    const above=y-top+rise*depth/run;
+    lowest=Math.min(lowest,above);
+    highest=Math.max(highest,above);
+    if(col[j*3]>2*col[j*3+2])red++;
+    if(col[j*3+2]>1.65*col[j*3])dark++;
+  }
+  assert(dark>=8 && lowest>=-.105 && lowest<.03,'mounts meet the pitch');
+  assert.equal(red>8,tank);
+  assert(tank ? highest>1 && highest<2.1 : highest>.13 && highest<.41);
+  assert(idx.length/3<242);
+  const tiled=await build(true,2,8,pts,2,h);
+  assert(!tiled.det.detail.includes(7000),'no collectors on tile hips');
+}
+
+// Ends of houses in Haeju, Kaesong, Chongjin and Hoeryong. The last
+// two are far enough north that adjacent Float32 samples can be 6 cm
+// apart. Check placement on a single short wall after packing.
+for(const [pts,h,roof,finish] of [
+  [[-113867.8984375,-51618.8984375,-113858.796875,-51610.30078125,-113861.703125,-51607.30078125,-113870.703125,-51615.8984375],4.5,1,5],
+  [[-37358.19921875,-45799.3984375,-37347.19921875,-45797.6015625,-37346.5,-45801.69921875,-37357.5,-45803.6015625],4,2,8],
+  [[248088.09375,-469974.3125,248097.296875,-469981.90625,248101.09375,-469977.3125,248091.796875,-469969.6875],5.5,1,6],
+  [[244651.90625,-541170.3125,244659.09375,-541164.125,244655.796875,-541160.1875,244648.59375,-541166.5],4,2,8]
+]){
+  const near=await build(true,roof,finish,pts,2,h);
+  const mid=await build(true,roof,finish,pts,2,h,'mid');
+  assert.deepEqual(near.wall,mid.wall);
+  assert(!mid.det&&!mid.coll);
+  assert.equal(near.coll.length,1);
+  assert.deepEqual([...near.coll[0].pts],pts);
+  const {detail,pos,idx}=near.det,ends=[];
+  for(let i=0;i<detail.length;i++){
+    if(detail[i]===7000&&pos[i*3+1]<1.7)ends.push(i);
+  }
+  assert(ends.length>125&&ends.length<360,'stacked wood');
+  const length=Math.hypot(pts[2]-pts[0],pts[3]-pts[1]);
+  const along=ends.map(i=>((pos[3*i]-pts[0])*(pts[2]-pts[0])+
+    (pos[3*i+2]-pts[1])*(pts[3]-pts[1]))/length);
+  assert(along.every(a=>Math.abs(a)<.53)||along.every(a=>Math.abs(a-length)<.53));
+  const tops=ends.map(i=>pos[3*i+1]);
+  assert(Math.min(...tops)<0&&Math.max(...tops)<1.11);
+  const first=ends[0],last=ends.at(-1);
+  assert.equal(last-first+1,ends.length);
+  let faces=0;
+  for(let i=0;i<idx.length;i+=3){
+    const a=idx[i];
+    if(a<first||a>last)continue;
+    const b=idx[i+1],c=idx[i+2];
+    assert(b>=first&&b<=last&&c>=first&&c<=last);
+    const point=k=>new T.Vector3().fromArray(pos,k*3);
+    const v=point(b).sub(point(a)).cross(point(c).sub(point(a)));
+    assert(v.lengthSq()>1e-8);
+    assert(v.dot(new T.Vector3().fromArray(near.det.norm,3*a))>0);
+    faces++;
+  }
+  assert(faces>=80&&faces<=184);
+}
+
 const shed=await build(true,1,6,rectangle,6,6);
 assert.equal(shed.coll[0].proceduralFacade,2);
 // Only the mapped 3.5 m utility arches carry tied plastic film. A
@@ -311,6 +388,41 @@ for(const resource of [m.geometry,m.material])resource.addEventListener('dispose
 film.dispose();
 assert.equal(releases,2);
 assert.equal(field.children.length,0);
+// Haeju Hotel and the partial storey at the glazed end. Use the
+// worker's decoded corners to fit the short flight of front steps.
+{
+  const path=new URL('../public/app-ext/north-haeju-hotel.js',import.meta.url).href;
+  const pts=[-112141,-52683.3984375,-112126.5,-52679,
+    -112107.1015625,-52741.80078125,-112121.6015625,-52746.19921875];
+  const near=await build(true,0,7,pts,3,18,'near',path);
+  const mid=await build(true,0,7,pts,3,18,'mid',path);
+  assert.deepEqual(mid.wall,near.wall);
+  assert(!mid.coll&&!mid.det);
+  assert.equal(near.coll.length,1);
+  const [hotel]=near.coll;
+  assert.deepEqual(Array.from(hotel.pts),pts);
+  assert.equal(hotel.win,175);
+  assert.equal(hotel.top,18);
+  assert.equal(hotel.proceduralFacade,0);
+  assert.equal(near.wall.detail.filter(v=>v===7020).length,175*4);
+  const volume=near.wall.pos;
+  let highest=-Infinity;
+  for(let j=1;j<volume.length;j+=3)highest=Math.max(highest,volume[j]);
+  assert.ok(Math.abs(highest-18)<.032);
+  for(const [p,h]of [[pts.map((x,i)=>i%2?x:x+132),18],[pts,13]]){
+    assert.deepEqual(await build(true,0,7,p,3,h,'near',path),
+      await build(true,0,7,p,3,h));
+  }
+  // All close trim lives on the local steps. Only the volume and the
+  // 175 panes stay resident with the nearby park (see north-kiosks).
+  const tris=near.wall.idx.length/3;
+  let bytes=0;
+  for(const buf of Object.values(near.wall))if(buf?.byteLength)bytes+=buf.byteLength;
+  assert.ok(!near.det?.idx.length);
+  assert.ok(tris<=1200&&bytes<=127000);
+  console.log('[PASS] Haeju Hotel,',tris,'triangles,',bytes,'bytes');
+}
+
 // The two widths of east wing along the waterfront lane south of
 // Rajin. Keep the lit panes fixed while loading the individual eaves.
 {
