@@ -256,11 +256,15 @@ for(const [v,w,p,q]of [[low-2.753,low-.039,.367,garden],[high+.039,high+3.127,ga
     quad([[22.638,skirt,w],[35.461,skirt,w],[35.461,.183,w],[22.638,q,w]],mortar);
   }
 }
+// The grass rises through the end of the ramp. Stop the slate
+// inlays on the exposed paving and follow its fall at both edges.
+const gardenLevel=u=>garden-max(0,u-22.638)*(garden-.183)/12.823;
 for(let j=0;j<8;j++){
-  const u=16.353+j*1.958,y=garden-max(0,u-22.638)*(garden-.183)/12.823;
+  const u=16.353+j*1.309;
   for(const s of [-1,1]){
     const z=-35.691+s*.193;
-    quad(floorQuad(u-.152,u+.153,z-.143,z+.148,y+.034),slate);
+    const slab=floorQuad(u-.152,u+.153,z-.143,z+.148,0);
+    quad(slab.map(([x,,v])=>[x,gardenLevel(x)+.018,v]),slate);
   }
 }
 lightwell(eastWing.e,10.226,10.977,entry+5.724,entry+8.063);

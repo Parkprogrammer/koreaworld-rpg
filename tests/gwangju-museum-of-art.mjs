@@ -65,6 +65,14 @@ await checkCivic({
     walk([[17.489,-38.812,lawn],[17.489,-29.851,lawn]]);
     for(const v of [-34.193,-32.647])wall(19.264,v,lawn+1.46,true);
     roof?.(17.489,-38.812,lawn,.018,lawn+1.45);
+    // Each slate pair sits on the paving, including its low edge.
+    if(roof)for(let j=0;j<8;j++)for(const s of [-1,1]){
+      for(const edge of [-.126,.126]){
+        const u=16.353+j*1.309+edge,v=-35.691+s*.193;
+        const y=lawn-Math.max(0,u-22.638)*(lawn-.183)/12.823;
+        roof(u,v,y+.018,.005,lawn+1.39);
+      }
+    }
 
     // Turn out onto the lawn under the upper gallery, using the ramp
     // in either direction. The children's entrance has its own level.
