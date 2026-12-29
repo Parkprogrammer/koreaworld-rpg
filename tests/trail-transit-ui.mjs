@@ -44,6 +44,10 @@ async function run(en) {
       navigate(lat,lon,name) { window.destination = {lat,lon,name}; return true; }
     };
     const root = document.querySelector('main');
+    window.list = async () => {
+      const { mount } = await import('/journey/trails/index.js');
+      window.releaseList = mount(root,ctx);
+    };
     window.releaseView = detail(root,ctx,line,()=>{},[row]);
   },en);
   const btn = (ko,eng) => page.getByRole('button',{name:en?eng:ko,exact:true});
@@ -76,6 +80,15 @@ async function run(en) {
   await page.waitForLoadState('networkidle');
   assert.equal(await fields.count(),0);
   assert.equal(await page.evaluate(()=>localStorage.getItem('seoulworld-rpg.journey.trails.v1.walk')),null);
+  // Filter the catalogue with the tiny key list alone, even when the
+  // previous detail view was closed with an outstanding request.
+  await page.evaluate(()=>window.list());
+  await fields.first().selectOption('transit');
+  await page.locator('main [aria-live="polite"]').filter({hasText:/79/}).first().waitFor();
+  assert.equal(reads,3);
+  await fields.first().selectOption('all');
+  await page.locator('main [aria-live="polite"]').filter({hasText:/308/}).first().waitFor();
+  await page.evaluate(()=>window.releaseList());
   assert.deepEqual(errors,[]);
   await page.close();
 }

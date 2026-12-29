@@ -28371,6 +28371,7 @@
   "일부 구간만 표시될 수 있습니다. 끊긴 구간은 연결하지 않습니다.": "Coverage can be partial. Disconnected sections stay separate.",
   "게임용 경로입니다. 실제 통행 가능 여부는 확인되지 않았습니다.": "For in-game travel. Real-world access is unverified.",
   "원본 경로": "Source route",
+  "버스 정류장이 있는 구간": "Stages with bus stops",
   "구간 양끝 버스 찾기": "Find buses at the trail ends",
   "버스 안내 접기": "Hide bus details",
   "이 구간에 연결된 정류장 자료가 없어요.": "No stop records for this section.",
