@@ -272,6 +272,20 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-moorings.js']);
   } else if (f === 'public/app-ext/north-apple-picker.js' || f === 'public/app-ext/north-posang.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
+  } else if (f === 'public/app-ext/north-musan-stalls.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-musan-paint.js', './north-musan-yard.js', './north-musan-barrow.js', './north-musan-goods.js', './north-musan-vendor.js']);
+  } else if (f === 'public/app-ext/north-musan-paint.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-musan-goods.js') {
+    assert.deepEqual(imps, ['./north-musan-paint.js']);
+  } else if (f === 'public/app-ext/north-musan-yard.js') {
+    assert.deepEqual(imps, ['./north-musan-paint.js']);
+  } else if (f === 'public/app-ext/north-musan-vendor.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-kimchaek-kit.js', './north-arm-poses.js', './north-pedestrian.js', './north-musan-buyer.js']);
+  } else if (f === 'public/app-ext/north-musan-buyer.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-arm-poses.js', './north-pedestrian.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-musan-barrow.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-musan-paint.js']);
   } else if (f === 'public/app-ext/north-musu.js' || f === 'public/app-ext/north-hadan.js' ||
              f === 'public/app-ext/north-wihwa.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js', './north-sinuiju-kit.js']);
@@ -331,6 +345,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/north-display-kit.js')).footprint, 'function');
   } else if (f === 'public/app-ext/north-pohang.js' || f === 'public/app-ext/north-jangchon.js' ||
              f === 'public/app-ext/north-haeju-hotel.js' ||
+             f === 'public/app-ext/north-musan-market.js' ||
              f === 'public/app-ext/north-majon.js' ||
              f === 'public/app-ext/north-namyang-roofs.js' ||
              f === 'public/app-ext/north-songhak.js' || f === 'public/app-ext/north-rajin-homes.js' ||

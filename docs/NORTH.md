@@ -1039,6 +1039,14 @@ Search **Bipa Sightseeing Pier** to arrive north of the causeway. Follow the gre
 
 [사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#bipa-pier)
 
+### 무산시장 / Musan Market
+
+**무산시장**을 찾아 짐수레 옆의 푸른 글씨 아래로 들어가자. 맨 앞 알곡 매대에는 저울과 열린 자루가 있다. 낮에 쌀을 바가지로 떠 담는 상인과 장바구니를 든 손님을 볼 수 있다. 기둥 사이로 매달린 일곱 표지를 따라가면 옷감 매대 뒤로 둑 쪽 문이 보인다.
+
+Search for **Musan Market**. Go past the handcart and under the blue letters. Look for a scale and open sacks at the grain counter. During the day, a vendor scoops grain into a bag while a shopper looks over the sacks. Follow the seven hanging signs past the bolts of cloth to the gate on the embankment side.
+
+[사진과 추정 범위 / Photos and estimates](NORTH_PHOTOS.md#musan-market)
+
 ### 신의주 / Sinuiju
 
 **신의주 무수식료상점**을 검색해 파란 ‘무수’ 글자 아래로 가 보자. 비나 눈이 오지 않는 오전 8시부터 오후 6시 전까지 손수레 곁에 세 사람이 서 있다. 겨울에는 두툼한 옷을 입는다. 상점 문과 수레 사이로 통행할 수 있다. [2008년 거리 사진과 추정 위치](NORTH_PHOTOS.md#sinuiju-musu)
