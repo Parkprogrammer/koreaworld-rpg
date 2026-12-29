@@ -373,6 +373,15 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
         if(st.onGround) {
           st.pos.y=ground;
           coll.push?.(st.pos,.4,ground+.5);
+          // A pilot disconnect or manual deplane can finish on the ground
+          // without passing through the normal arrival belt. Return the
+          // checked bag exactly once before the trip is settled.
+          if(trip===st.airTrip && trip?.bag==='sent') {
+            const tag=trip.tag||true;
+            trip.bag='';
+            trip.tag=null;
+            toast(bagReceipt(tag),true);
+          }
         } else st.airBail=true;
         st.camPitch=.2;st.camDist=7;
         toast(globalThis.__i18n?.tr?.('비행기에서 내렸습니다.')??'비행기에서 내렸습니다.');
