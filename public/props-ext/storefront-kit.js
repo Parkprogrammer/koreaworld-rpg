@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'loaves', 'tyres'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,8 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'loaves') loavesWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'tyres') tyresWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +403,58 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// Gaya-daero west of Jurye Station. Window displays do not change the doorway.
+function loavesWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08;
+  if (!open || b - a < .5) return;
+  const end = b - a > 1.1 ? b - .48 : b;
+  const n = Math.min(5, Math.max(1, Math.floor((end - a) / .29)));
+  const y = sill + .12, crust = rgb('#b76529'), pale = rgb('#e6ad5b'), flour = rgb('#f3d9a6');
+  for (let j = 0; j < 2; j++) {
+    const h = y + j * .35;
+    W.box(a, end, h - .04, h, .02, .22, trim, S.wood, 'lr');
+    for (let i = 0; i < n; i++) {
+      const x = a + (i + .5) * (end - a) / n, c = (seed + i + j) % 3 ? crust : pale;
+      W.cyl(x, .12, h, h + .078, .086, .112, 8, c, S.paint, false);
+      W.cyl(x, .12, h + .078, h + .16, .112, .05, 8, c, S.paint);
+      if (near) W.box(x - .033, x + .033, h + .108, h + .124, .20, .212, flour, S.paint, 'btlr');
+    }
+  }
+  if (end === b) return;
+  W.box(end, b, y - .04, y + .19, .025, .22, trim, S.wood, 'lr');
+  for (let i = 0; i < 4; i++) {
+    const x = end + .06 + i * .12, top = y + .65 + .15 * rnd(seed, i);
+    W.cyl(x, .125, y + .19, top, .044, .04, 6, pale, S.paint);
+    if (!near) continue;
+    W.cyl(x, .125, top, top + .038, .04, .019, 6, crust, S.paint);
+    for (let j = 1; j <= 4; j++) W.box(x - .026, x + .026, top - j * .1, top - j * .1 + .02, .161, .17, crust, S.paint, 'btlr');
+  }
+}
+
+function tyresWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .54) return;
+  const n = Math.min(3, Math.floor(span / .49)), y = sill + .073;
+  const rubber = rgb('#2c2c2c'), edge = rgb('#444342'), label = rgb('#e6dec4');
+  const uv = [[0, 0], [.1, 0], [.1, .1], [0, .1]];
+  W.box(a, b, y - .061, y, .02, .396, trim, S.steel, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + span * (i + .5) / n, count = 3 + (seed + i) % 2;
+    for (let k = 0; k < count; k++) {
+      const h = y + k * .178;
+      W.cyl(x, .207, h, h + (near ? .146 : .178), .183, .183, near ? 12 : 6, rubber, S.paint, false);
+      if (!near) continue;
+      W.cyl(x, .207, h + .146, h + .178, .184, .165, 12, edge, S.paint, false);
+      if (k === 1) W.box(x - .052, x + .052, h + .023, h + .123, .377, .395, label, S.print, 'btlr');
+    }
+    // Leave the centre of the top tyre hollow.
+    const m = near ? 12 : 6, h = y + count * .178;
+    const p = (j, radius) => [x + radius * Math.sin(j * Math.PI * 2 / m), h, .207 + radius * Math.cos(j * Math.PI * 2 / m)];
+    for (let j = 0; j < m; j++) {
+      W.quad([p(j, near ? .165 : .183), p(j + 1, near ? .165 : .183), p(j + 1, .109), p(j, .109)], [0, 1, 0], rubber, S.paint, uv);
+    }
   }
 }
