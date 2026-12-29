@@ -47,6 +47,7 @@ export const DISTRICTS = [
   { files: ['imrang-beach'], box: [201230, 202450, 248900, 249775], tiles: [402, 404, 497, 499] }, // Imrang beach, Busan
   { files: ['yonggung-approach'], box: [197824, 197996, 263610, 263774], tiles: [395, 395, 527, 527] }, // Haedong Yonggungsa approach shops, Busan
   { files: ['paldo-bazaar', 'paldo-books'], box: [187923, 188808, 265300, 266148], tiles: [375, 377, 530, 532] }, // Suyeong Paldo Market and Mangmi, Busan
+  { files: ['igidae-trail'], box: [188300, 189293, 270742, 271194], tiles: [376, 378, 541, 542] }, // Yongho-dong approach to Igidae, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;

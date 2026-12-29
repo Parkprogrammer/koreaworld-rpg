@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -158,6 +158,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'produce') produceWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'espresso') espressoWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'loaves') loavesWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'cycle') cycleWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -790,4 +791,36 @@ function loavesWindow(W, l, r, sill, trim, near, open, seed) {
     W.cyl(x, .125, top, top + .038, .04, .019, 6, crust, S.paint);
     for (let j = 1; j <= 4; j++) W.box(x - .026, x + .026, top - j * .1, top - j * .1 + .02, .161, .17, crust, S.paint, 'btlr');
   }
+}
+
+// A side-on bicycle behind the shop window. Local coordinates in metres from the crank.
+function cycleWindow(W, l, r, sill, trim, near, open, seed) {
+  if (!open || r - l < .64) return;
+  const s = Math.min(1, (r - l - .14) / 1.86), x = (l + r) / 2, y = sill + .1 + .35 * s;
+  const ink = rgb('#181b20'), rim = rgb('#b6b9b4'), enamel = rgb(seed % 2 ? '#d48136' : '#67a595');
+  W.box(l + .04, r - .04, sill + .055, sill + .1, .02, .16, trim, S.steel, 'lr');
+  const tube = (a, b, u, v, width, d, c) => {
+    const length = Math.hypot(u - a, v - b), dx = (b - v) * width / length, dy = (u - a) * width / length;
+    const p = (i, j) => [x + s * i, y + s * j, d];
+    W.quad([p(a - dx, b - dy), p(u - dx, v - dy), p(u + dx, v + dy), p(a + dx, b + dy)],
+      [0, 0, 1], c, S.steel, [[0, 0], [length, 0], [length, width * 2], [0, width * 2]]);
+  };
+  for (const hub of [-.52, .52]) {
+    const n = near ? 24 : 12;
+    for (let i = 0; i < n; i++) {
+      const a = i * 2 * Math.PI / n, b = (i + 1) * 2 * Math.PI / n;
+      const arc = (radius, width, depth, c) => tube(hub + radius * Math.cos(a), radius * Math.sin(a),
+        hub + radius * Math.cos(b), radius * Math.sin(b), width, depth, c);
+      arc(.325, .025, .075, ink);
+      if (!near) continue;
+      arc(.297, .008, .078, rim);
+      if (i % 3 === 0) tube(hub, 0, hub + .3 * Math.cos(a), .3 * Math.sin(a), .004, .07, rim);
+    }
+  }
+  for (const [a, b, u, v] of [[-.52, 0, -.1, -.065], [-.52, 0, -.23, .43], [-.1, -.065, -.23, .43],
+    [-.23, .43, .33, .48], [-.1, -.065, .35, .37], [.52, 0, .31, .56]]) tube(a, b, u, v, .021, .092, enamel);
+  tube(-.23, .43, -.27, .58, .014, .095, rim);
+  tube(-.365, .58, -.18, .58, .026, .1, ink);
+  tube(.31, .56, .47, .61, .019, .099, rim);
+  if (near) tube(-.18, -.145, -.02, .015, .014, .105, rim);
 }
