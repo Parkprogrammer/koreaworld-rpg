@@ -24,16 +24,34 @@ export function decode(table) {
 
 const dayList=(tt,code,day)=>tt.by.get(code)?.[weekend(day)?1:0]||[];
 
+// Daily rows are sorted by minute. Stop at the first equal row so two
+// flights departing together keep their published order on the board.
+function firstAt(list,seconds) {
+  let low=0,high=list.length;
+  while(low<high) {
+    const mid=(low+high)>>>1;
+    if(list[mid].min*60<seconds)low=mid+1;
+    else high=mid;
+  }
+  return low;
+}
+
+function dated(flight,day) {
+  const {min,to,no,days}=flight;
+  return {min,to,no,days,at:day*DAY+min*60-KST};
+}
+
 // The next real departures at or after an epoch second, into the following
 // days. `at` is the epoch second of the scheduled departure.
 export function nextDepartures(tt,code,sec,count=3) {
   const out=[], today=Math.floor((sec+KST)/DAY), from=sec+KST-today*DAY;
-  for(let day=today;day<today+8 && out.length<count;day++)
-    for(const flight of dayList(tt,code,day)) {
-      if(day===today && flight.min*60<from)continue;
-      out.push({...flight,at:day*DAY+flight.min*60-KST});
+  for(let day=today;day<today+8 && out.length<count;day++) {
+    const list=dayList(tt,code,day);
+    for(let i=day===today?firstAt(list,from):0;i<list.length;i++) {
+      out.push(dated(list[i],day));
       if(out.length===count)break;
     }
+  }
   return out;
 }
 
@@ -58,11 +76,10 @@ function firstHour(tt,code,sec) {
   // The daily lists are sorted. Read one hour directly rather than
   // constructing 60 departures (up to eight days at small fields).
   const first=Math.floor((sec+KST)/DAY);
-  const from=Math.floor((sec+KST-first*DAY)/HOUR)*60;
+  const from=Math.floor((sec+KST-first*DAY)/HOUR)*HOUR;
   for(let day=first;day<first+8;day++) {
     const list=dayList(tt,code,day);
-    let begin=0;
-    if(day===first)while(begin<list.length && list[begin].min<from)begin++;
+    const begin=day===first?firstAt(list,from):0;
     if(begin===list.length)continue;
     const until=Math.floor(list[begin].min/60)*60+60;
     let end=begin+1;
@@ -70,8 +87,6 @@ function firstHour(tt,code,sec) {
     return {day,list,begin,end};
   }
 }
-
-const dated=(flight,day)=>({...flight,at:day*DAY+flight.min*60-KST});
 
 export function hourBlock(tt,code,sec) {
   const block=firstHour(tt,code,sec), out=[];
