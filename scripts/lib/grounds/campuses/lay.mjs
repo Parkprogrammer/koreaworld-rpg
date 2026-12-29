@@ -7,7 +7,7 @@ import { edgesOf } from './gate.mjs';
 import { BUILT, FREE, KEEP, OUT, ROAD, SPORT, TAKEN } from './raster.mjs';
 
 const WOODS = 1;       // land cover: the game has trees there
-const TREE = { room: .8, apart: 7, least: 5, most: 7 }; // metres of free ground round a trunk, between two trees, off walls; trees of one row
+const TREE = { room: .8, apart: 7, most: 7, longest: 40 }; // metres of free ground round a trunk, between two trees; trees and metres of one row
 const TRIES = 260;     // places looked at for one thing
 
 export const facing = (nx, nz) => Math.atan2(nx, nz);
@@ -20,19 +20,20 @@ export function createLay(campus, seen, { open, openRect }) {
   const edges = edgesOf(campus.points);
   const woods = (x, z) => landAt(x, z)?.cover === WOODS;
 
-  /** A thing where it is, if its ground is free: { ...thing } or null. gap: metres round it */
-  function put(kind, x, z, yaw, more = {}, { gap = .4, pass, sure = false } = {}) {
+  /** A thing where it is, if its ground is free: { ...thing } or null. gap: metres round it. over: it hangs over ground that others may take */
+  function put(kind, x, z, yaw, more = {}, { gap = .4, pass, sure = false, over = false } = {}) {
     const thing = { kind, x, z, yaw, look: Math.floor(hash(Math.round(x * 4), Math.round(z * 4), 7) * 16), ...more };
     const [w, d] = boxOf(thing);
     if (!sure) {
       if (!raster.rect(x, z, yaw, w, d, gap, pass)) return null;
       if (!openRect(x, z, yaw, w, d)) return null;
     }
+    things.push(thing);
+    if (over) return thing;
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
     const half = Math.max(w, d) / 2 - Math.min(w, d) / 2;
     const [ux, uz] = w >= d ? [c, -s] : [s, c];
     raster.segment([x - ux * half, z - uz * half], [x + ux * half, z + uz * half], Math.min(w, d) / 2 + gap + .3, TAKEN);
-    things.push(thing);
     return thing;
   }
 
@@ -94,7 +95,7 @@ export function createLay(campus, seen, { open, openRect }) {
       const p = [a[0] + ux * (from + i * apart), a[1] + uz * (from + i * apart)];
       if (treeAt(...p, pass)) run.push(p);
       else close();
-      if (run.length === TREE.most) close();
+      if (run.length === TREE.most || run.length * apart > TREE.longest) close();
     }
     close();
     return count;

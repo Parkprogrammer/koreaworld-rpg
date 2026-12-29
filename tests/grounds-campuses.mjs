@@ -7,8 +7,14 @@ import { crossNear } from '../public/grounds/campuses/faith.js';
 import { BARS } from '../public/grounds/campuses/flags.js';
 import { KINDS, LEVEL, NAMES, PLATE, boxOf, pack, treesOf, unpack } from '../public/grounds/campuses/format.js';
 import { HIGH } from '../public/grounds/campuses/gates.js';
-import { store } from '../public/grounds/campuses/real.js';
+import { campusRings, store } from '../public/grounds/campuses/real.js';
 import { encodeTile } from '../public/grounds/format.js';
+import { make as makeYards } from '../public/props/school-yards.js';
+import { createRaster } from '../scripts/lib/grounds/campuses/raster.mjs';
+import { corners, guessedYards } from '../scripts/lib/grounds/campuses/yard.mjs';
+import { inside } from '../scripts/lib/grounds/shapes.mjs';
+import * as street from '../src/street-props.js';
+import * as THREE from 'three';
 import { buildSite, checkSite, outward, testEnv } from './lib/countryside.mjs';
 
 const kept = m => ({ ...m, build: (s, env, out) => m.build(s, env, Object.assign(out, { coll: [] })) });
@@ -143,4 +149,36 @@ assert.deepEqual(skyline.sites(store, X + 10, Z + 300, skyline.R).map(s => s.kin
 assert(theme.sites(store, X + 10, Z + 10, theme.R, night).every(s => near.includes(s)), 'the same objects');
 assert.equal(near.find(s => s.kind === 'slide').version, 0, 'built anew when the gate is shut');
 assert.equal(theme.away().length, 0);
+// ---- the yard that the game guesses beside a classroom block: the bake keeps the same ground free, and the guess gives way to what stands ----
+
+const rings = [];
+for (const w = campusRings({ tx: Math.floor(X / 500), tz: Math.floor(Z / 500) }); ;) {
+  const { done, value } = w.next();
+  if (done) {
+    rings.push(...value);
+    break;
+  }
+  await new Promise(r => setTimeout(r, 2)); // its tile was dropped above and comes again
+}
+assert.equal(rings.length, 4);
+assert(rings.every(r => r.length === 8 && r.every(Number.isFinite)));
+const yards = makeYards({ THREE, ...street });
+for (const [turn, long, deep] of [[0, 62, 14], [.5, 48, 12], [2.2, 90, 18]]) {
+  const [c, q] = [Math.cos(turn), Math.sin(turn)];
+  const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [X + c * a * long / 2 - q * b * deep / 2, Z + q * a * long / 2 + c * b * deep / 2]);
+  const [xs, zs] = [0, 1].map(k => P.map(p => p[k]));
+  const block = { k: 4, top: 36, pts: P.flat(), x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+  const field = [[X - 200, Z - 200], [X + 200, Z - 200], [X + 200, Z + 200], [X - 200, Z + 200]];
+  const guess = taken => {
+    yards.place({ coll: [block], bAt: (x, z) => (inside(x, z, P) ? [block] : []), rd: () => false, H: () => 20, taken });
+    return yards.placeSteps.yards[0];
+  };
+  const [ours] = guessedYards({ buildings: [{ P, type: 4, high: 16 }], raster: createRaster(field) }, () => true);
+  const game = guess([]);
+  assert(Math.hypot(ours.x - game.cx, ours.z - game.cz) < .01 && Math.abs(ours.long - game.Lx) < .01 && ours.wide === game.D, `the same yard at a turn of ${turn}`);
+  assert(inside(game.cx, game.cz, corners(ours)));
+  const bench = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [game.cx + 2.5 * a, game.cz + 2.5 * b]);
+  const moved = guess([bench]);
+  assert(!moved || Math.hypot(moved.cx - game.cx, moved.cz - game.cz) > 10, 'no yard over a thing of the campus');
+}
 console.log(`[OK] campuses: ${NAMES.length} kinds, ${built} built, at most ${worst.far} triangles far and ${worst.near} near`);

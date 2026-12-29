@@ -92,7 +92,6 @@ export function paving(lay, { gate, way }, open) {
   const { campus, raster, put } = lay;
   const wide = PATH[campus.kind];
   const paved = campus.kind === 'religious' ? 2 : campus.kind === 'kindergarten' ? 1 : lay.seed(3) < .5 ? 0 : 1;
-  const free = (x, z) => open(x, z, wide / 2 + .1);
   let laid = 0;
   const line = (a, b, half = wide, sure = false) => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -113,7 +112,8 @@ export function paving(lay, { gate, way }, open) {
     for (let i = 0; i < n; i++) {
       const good = [.02, .5, .98].every(k => {
         const p = at(l * (i + k) / n);
-        return (sure || OPEN(raster.at(...p)) || raster.at(...p) === TAKEN) && free(...p);
+        if (!sure && !OPEN(raster.at(...p)) && raster.at(...p) !== TAKEN) return false;
+        return [-.5, 0, .5].every(e => open(p[0] - uz * half * e, p[1] + ux * half * e, .1)); // both edges off roads and walls
       });
       if (good && from === null) from = l * i / n;
       if (!good) {

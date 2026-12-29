@@ -5,7 +5,7 @@ import { TILE, encodeTile, tileName, tileOf } from '../public/grounds/format.js'
 import { plan, rowsOf } from '../scripts/bake-grounds-campuses.mjs';
 import { tilesOf } from '../scripts/lib/grounds/pack.mjs';
 
-const [GX, GZ] = [8, 14]; // the country between Daegu and Gyeongju
+const [GX, GZ] = [2, 18]; // a square of the south coast with places of every kind
 const REACH = 1500; // metres round it from which a large campus reaches in
 const inTile = v => [v[0] - GX * TILE, v[1] - GZ * TILE].every(d => d > -REACH && d < TILE + REACH);
 const { things, laid } = plan(c => inTile(c.at));

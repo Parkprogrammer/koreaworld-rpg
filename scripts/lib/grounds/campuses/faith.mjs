@@ -1,6 +1,6 @@
 // Churches, temples and others. ESTIMATED: which of these things a place has and where. A temple among the registered heritage gets neither lantern nor pagoda: the game has them.
 import { avenue } from './arrive.mjs';
-import { FREE, facing } from './lay.mjs';
+import { FREE, KEEP, TAKEN, facing } from './lay.mjs';
 import { frontOf, planted } from './school.mjs';
 
 const PI = Math.PI;
@@ -43,16 +43,20 @@ function temple(lay, { door, main }, heritage) {
   const { seed } = lay;
   if (!door || !main) return;
   const { at, yaw, half } = frontOf(door);
+  // lanterns of paper for the birthday of the Buddha hang over the court before the main hall
+  let end = 9;
+  for (const [long, wide] of [[14, 9], [10, 7], [8, 5]]) {
+    const hung = lay.first('strings', [5.5, 7.5, 9.5].map(d => [...at(0, d + wide / 2 - 1), yaw]), { long: min(long, 2 * half + 6), wide }, { over: true, gap: 0, pass: c => [FREE, KEEP, TAKEN].includes(c) }); // the way to the door runs under them
+    if (!hung) continue;
+    end = hypot(hung.x - door.x, hung.z - door.z) + wide / 2;
+    break;
+  }
   if (!heritage) {
-    // before the main hall: a pagoda on its axis, a lantern nearer to the hall, as in most temples of one pagoda
-    if (seed(52) < .55) lay.first('pagoda', [13, 11, 16, 19].flatMap(d => [0, 4, -4].map(a => [...at(a, d), yaw])), {}, { gap: .3, pass: c => c > 0 && c < 3 });
+    // a pagoda beyond them on the axis of the hall or beside it, a lantern nearer to the hall, as in most temples of one pagoda
+    if (seed(52) < .55) lay.first('pagoda', [2, 4, 7].flatMap(d => [0, 4, -4].map(a => [...at(a, end + d), yaw])), {}, { gap: .3, pass: c => c === FREE || c === KEEP });
     lay.first('lantern', [7.4, 9].flatMap(d => [3.4, -3.4, 5].map(a => [...at(a, d), yaw])), {}, { gap: .2 });
   }
   lay.seek('basin', {}, (x, z) => hypot(x - door.x, z - door.z), (x, z) => [facing(door.x - x, door.z - z)], { near: [...main.at, 45], step: 2.5 });
-  // lanterns of paper for the birthday of the Buddha hang over the court
-  for (const [long, wide] of [[14, 9], [10, 7], [8, 5]]) {
-    if (lay.first('strings', [9, 11, 7.5].map(d => [...at(0, d + wide / 2 - 3), yaw]), { long: min(long, 2 * half + 6), wide }, { sure: false, gap: 0, pass: c => c > 0 && c !== 3 && c !== 6 })) break;
-  }
 }
 
 export function religious(lay, arrive, { heritage }) {

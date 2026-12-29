@@ -25,7 +25,8 @@ for (let i = 0; i < tiles.length; i += 2) {
   }
 }
 const count = Object.groupBy(all, s => s.kind);
-for (const name of NAMES) assert(count[name]?.length > 10, `${name}: ${count[name]?.length || 0}`);
+const FEW = new Set(['canopy']); // nearly every hospital with emergencies has its roof from the game
+for (const name of NAMES) assert(count[name]?.length > (FEW.has(name) ? 2 : 10), `${name}: ${count[name]?.length || 0}`);
 assert(all.length > 200000 && all.length < 320000, String(all.length));
 assert(all.every(s => s.kind !== 'row' || (TREES[s.tree] && s.count > 0 && (s.count < 2 || s.long / (s.count - 1) > 5.9))), 'trees stand apart');
 
