@@ -56,10 +56,21 @@ const cb = mk(busan, 0)({ hs0: 3, npc: adult() }, .5, [{ r: 1, t: '국밥 맛있
 assert.ok(cb.includes('국밥 맛있죠'), cb);
 
 // 3. 시민끼리 인사: 지방 도시 어른끼리는 두 번에 한 번 말씨, 아이끼리는 아이 인사
-const pl = lines.find(l => l.includes("const L = ui.rc?.[g1 < 13 && g2 < 13 ? 'pk' : 'p']"));
-const pair = new Function('ui', 'curDia', 'g1', 'g2', 'ph', 'a', 'b', 'simT', pl + '\nif (L) { sp.gm = simT + 2.4; sp.gl = dl || L[ph % L.length]; }\nreturn sp.gl;');
-assert.ok(npc.includes('if (L) { sp.gm = simT + 2.4; sp.gl = dl || L[ph % L.length]; }'));
-const pg = (dia, g1, g2) => Array.from({ length: 100 }, (_, ph) => pair({ rc }, dia, g1, g2, ph, { hs0: 1 }, { hs0: 2 }, 0));
+const start = lines.findIndex(l => l.includes("const L = ui.rc?.[g1 < 13 && g2 < 13 ? 'pk' : 'p']"));
+assert.ok(start > 0, 'missing pair greeting');
+const end = lines.indexOf('    }', start);
+assert.ok(end > start);
+const pair = new Function('ui', 'curDia', 'g1', 'g2', 'ph', 'a', 'b', 'simT', 'g', lines.slice(start, end).join('\n'));
+const pg = (dia, g1, g2) => Array.from({ length: 100 }, (_, ph) => {
+  const a = { hs0: ph }, b = { hs0: 2 }, g = {};
+  pair({ rc }, dia, g1, g2, ph, a, b, 10, g);
+  assert.equal(g.first, ph & 1 ? a : b);
+  assert.equal(g.until, 12.4);
+  assert.equal(g.first.gm, g.until);
+  assert.equal(g.first.gl, g.line);
+  assert.equal((g.first === a ? b : a).gl, undefined);
+  return g.line;
+});
 assert.equal(pg(busan, 40, 70).filter(l => gs.has(l)).length, 50);
 assert.ok(!pg(busan, 9, 10).some(l => allD.has(l)) && pg(busan, 9, 10).every(l => rc.pk.includes(l)));
 assert.ok(pg(null, 40, 70).every(l => rc.p.includes(l)), 'Seoul pairs unchanged');

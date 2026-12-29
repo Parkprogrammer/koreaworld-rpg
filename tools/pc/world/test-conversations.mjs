@@ -264,6 +264,24 @@ try {
     assert.ok(!exchange(5.56).gestures,'no extra line after the reply');
   }
 
+  // The bubble can belong to either neighbour. The face follows the
+  // current speaker even when the first sample is halfway through.
+  {
+    const one=actor(42,0),two=actor(43,1);
+    one.gu=two.gu='district';actors(one,two);
+    assert.equal(stepNeighborGreeting([one,two],22,.05),1);
+    const hello=two._gr;
+    hello.first=two;two.gl=hello.line='hello';two.gm=hello.until=24.4;
+    stepNeighborGreeting([two,one],22.4,.4);
+    const greeted=sample(2);
+    assert.ok(byIndex(greeted,1)[6]>.025 && !(byIndex(greeted,0)?.[6]>0));
+    assert.deepEqual(hands(greeted),[]);
+    two.gl='other';
+    assert.ok(!byIndex(sample(2),1)?.[6],'a different bubble cancels the greeting voice');
+    stepNeighborGreeting([two],22.6,.2);
+    assert.equal(sample(24).gestures,undefined);
+  }
+
   const one=actor(44,0),two=actor(45,1);
   one.gu=two.gu='district';actors(one,two);
   assert.equal(stepNeighborGreeting([one,two],1,.05),1);
@@ -272,20 +290,6 @@ try {
   assert.deepEqual(hands(bow),[],'no extra wave over an authored bow');
   stepNeighborGreeting([one,two],3,2);
   assert.equal(sample(20).gestures,undefined);
-
-  // The bubble can belong to either neighbour. The face follows the
-  // current speaker even when the first sample is halfway through.
-  assert.equal(stepNeighborGreeting([one,two],22,.05),1);
-  const hello=two._gr;
-  hello.first=two;two.gl=hello.line='hello';two.gm=hello.until=24.4;
-  stepNeighborGreeting([two,one],22.4,.4);
-  const greeted=sample(2);
-  assert.ok(byIndex(greeted,1)[6]>.025 && !(byIndex(greeted,0)?.[6]>0));
-  assert.deepEqual(hands(greeted),[]);
-  two.gl='other';
-  assert.ok(!byIndex(sample(2),1)?.[6],'a different bubble cancels the greeting voice');
-  stepNeighborGreeting([two],22.6,.2);
-  assert.equal(sample(24).gestures,undefined);
 
   for (const kind of ['ask','quarrel','friend','seniors','seeoff']) {
     const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>kind==='friend' ? .55 : .21});
