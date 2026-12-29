@@ -969,8 +969,7 @@ function updateHud(dt) {
 await step(UI.st[4], .96);
 await streamer.ensurePbrTextures();
 const cA = zones.sharedAssets?.(), M = streamer.mats;
-zeroHitch.prewarmShaders([M.wall, M.glass, M.shop, M.road, M.tree0, M.tree1, M.trunk, streamer.hlod?.mat, cA?.bldgMat],
-  [...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap]);
+zeroHitch.prewarmShaders([...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap]);
 if (!firstPin?.defer) { streamer.update(P, null, true, camera); zones.update(P); }
 updateHud(1);
 
@@ -1052,6 +1051,7 @@ function enterCity(pk, bs, named, loading) {
     catch (e) { console.warn('[shell]', e); }
     const fallback = hideStandIn(skins.casual, avatar);
     clock._t = performance.now();
+    zeroHitch.cover(true);
     requestAnimationFrame(loop);
     // 로딩 화면은 셰이더 준비로 빠진 물체 없이 두 번 그리면 걷는다.
     await zeroHitch.whenWhole();
@@ -1072,7 +1072,7 @@ function enterCity(pk, bs, named, loading) {
     }
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
     const enter = () => {
-      frameWork.cover(0);
+      frameWork.cover(0); zeroHitch.cover(false);
       loading.style.display = 'none'; playBegins();
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
