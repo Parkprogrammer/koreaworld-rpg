@@ -103,6 +103,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
   // A detour never advances the itinerary or writes a checkpoint. Reuse
   // marker ownership so stopping a run restores the original destination.
   function detour(lat,lon,label) {
+    if (disposed) return false;
     const m = map();
     if (!m || !Number.isFinite(lat) || !Number.isFinite(lon)) return false;
     const [x,z] = toXZ(lat,lon);
