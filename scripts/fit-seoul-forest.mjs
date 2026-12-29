@@ -91,11 +91,18 @@ for (const { k, tx, tz, f, raw, d } of tiles) {
   const next = Buffer.from(encodeTerrainTile({ ...d, tx, tz, heights, cover })); if (!n || next.equals(raw)) continue;
   dirty++; console.log(`[fit-seoul-forest] height_${k}: ${n} values`); if (!CHECK) fs.writeFileSync(f, next);
 }
+const SIXTH = [5426.2, 2202.3];
 // the few baked props on relaid ground stand on it again (rows [slot, x, y, z, ...]; the sign and the drinking fountain keep their own offset of 0)
 const ground = (x, z) => { const i = Math.floor(x / 10) * 10, j = Math.floor(z / 10) * 10, u = (x - i) / 10, v = (z - j) / 10, h = (a, b) => H.get(key(a, b)); return u + v <= 1 ? h(i, j) + (h(i + 10, j) - h(i, j)) * u + (h(i, j + 10) - h(i, j)) * v : h(i + 10, j + 10) + (h(i, j + 10) - h(i + 10, j + 10)) * (1 - u) + (h(i + 10, j) - h(i + 10, j + 10)) * (1 - v); };
 for (const name of ['bake.json', 'bake_5_2.json']) {
   const f = path.join(PUB, 'chunks', name), was = fs.readFileSync(f, 'utf8'); let n = 0;
   const next = was.replace(/\[(\d+),(5[45]\d\d(?:\.\d+)?),(-?[\d.]+),(2[1-5]\d\d(?:\.\d+)?)/g, (m, slot, x, y, z) => { if (!RELAY.some(P => inRing(P, +x, +z)) && Math.hypot(x - BOWL.x, z - BOWL.z) > 45) return m; const to = Math.round(ground(+x, +z) * 10) / 10; if (Math.abs(to - y) < .05) return m; n++; return `[${slot},${x},${to},${z}`; });
   if (n) { dirty++; console.log(`[fit-seoul-forest] ${name}: ${n} props`); if (!CHECK) fs.writeFileSync(f, next); }
+  // Badminton slabs (slot 158): the ground north of the basketball court is for jokgu, drawn by public/nature/seoulsup.js; the one at the west end has six courts, not five
+  // (seoulforest.or.kr/info/facility). The sixth fills the gap in the two rows. Each lies as high as the highest ground under it.
+  const all = JSON.parse(next), rest = all.filter(r => !(r[0] === 158 && inRing(PITCH[3][1], r[1], r[3]))), c = Math.cos(1.26), t = Math.sin(1.26), west = r => r[0] === 158 && inRing(PITCH[6][1], r[1], r[3]);
+  if (!rest.some(r => west(r) && Math.hypot(r[1] - SIXTH[0], r[3] - SIXTH[1]) < 1)) rest.splice(rest.findIndex(west), 0, [158, SIXTH[0], 0, SIXTH[1], 1.26, 1.08]);
+  for (const [i, r] of rest.entries()) if (west(r)) { let y = 0; for (let u = -8; u <= 8; u += 4) for (let v = -4.5; v <= 4.5; v += 2.25) y = Math.max(y, ground(r[1] + c * u + t * v, r[3] - t * u + c * v)); rest[i] = [158, r[1], Math.ceil(y * 10) / 10, r[3], ...r.slice(4)]; }
+  if (JSON.stringify(rest) !== JSON.stringify(all)) { dirty++; console.log(`[fit-seoul-forest] ${name}: badminton courts`); if (!CHECK) fs.writeFileSync(f, JSON.stringify(rest) + (was.endsWith('\n') ? '\n' : '')); }
 }
 console.log('[fit-seoul-forest]', dirty ? JSON.stringify(count) : 'nothing to change'); if (CHECK && dirty) process.exit(1);

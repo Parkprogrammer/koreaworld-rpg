@@ -38,10 +38,13 @@ export function giantForm(H) {
 /** sports grounds between the family lawn and the station side, OSM outlines: [name, kind of han-park.js, middle, length, width, courts along and across, look] */
 const COURTS = [['tennisA', 11, 5465.2, 2204.1, 49.2, 30.4, 3, 160], ['tennisB', 11, 5504.3, 2216.8, 32.6, 30.4, 2, 160], ['turf', 13, 5533.1, 2239.1, 53.8, 31, 1, 1, 0, 0, -.32], ['basket', 12, 5561.6, 2281.3, 33.6, 25.2, 1, 1, 1, 0, -.32]]
   .map(([k, kind, x, z, L, W, a, b, c = 1, look = 0, yaw = 1.259]) => ({ k, kind, x, z, L, W, a, b, c, look, yaw, p: 0, seed: 7, r: hypot(L, W) / 2 }));
+/** the three jokgu courts north of the basketball court. Outline: OSM way of a pitch, 29.4 by 18.9 m; number and size of the courts, 3 of 6.1 by 13.4 m: seoulforest.or.kr/info/facility.
+ *  Three of that width fill the outline only side by side, so they lie across it, north to south. Colours, nets and the line in the middle ESTIMATED */
+export const JOKGU = { x: 5572.4, z: 2246, yaw: -.337, a: 14.6, b: 9.4, step: 9.75, long: 13.4, wide: 6.1 };
 /** the bed of the racehorses beside the entrance walk: middle and turn; +u runs to the entrance */
 export const HORSES = { x: 5659, z: 2491.7, yaw: -.326 };
 const SITES = [
-  { k: 'square', x: FOUNTAIN.x, z: FOUNTAIN.z, r: 17, yaw: FOUNTAIN.yaw }, { ...HORSES, k: 'horses', r: 16 }, { ...HORSES, k: 'herd', r: 16 }, { ...HORSES, k: 'paving', r: 24 }, ...COURTS, { k: 'gateball', x: 5460.9, z: 2236.6, yaw: -.32, r: 32 }, { k: 'skate', x: 5677.2, z: 2383.9, yaw: -.324, r: 36 }, { k: 'stage', x: 5565.8, z: 2532.5, yaw: -.333, r: 16 }, { k: 'seats', x: 5565.8, z: 2532.5, yaw: -.333, r: 28 }, { ...TENT, k: 'tent', r: 20 }, { k: 'shade', x: 5560, z: 2429, yaw: -.35, r: 65 }, { ...FOUNTAIN, k: 'fountain', r: 12 }, { k: 'letters', x: 5692, z: 2511, r: 7, yaw: .36 },
+  { k: 'square', x: FOUNTAIN.x, z: FOUNTAIN.z, r: 17, yaw: FOUNTAIN.yaw }, { ...HORSES, k: 'horses', r: 16 }, { ...HORSES, k: 'herd', r: 16 }, { ...HORSES, k: 'paving', r: 24 }, ...COURTS, { k: 'gateball', x: 5460.9, z: 2236.6, yaw: -.32, r: 32 }, { k: 'skate', x: 5677.2, z: 2383.9, yaw: -.324, r: 36 }, { k: 'stage', x: 5565.8, z: 2532.5, yaw: -.333, r: 16 }, { k: 'seats', x: 5565.8, z: 2532.5, yaw: -.333, r: 28 }, { ...TENT, k: 'tent', r: 20 }, { ...JOKGU, k: 'jokgu', r: 18 }, { k: 'shade', x: 5560, z: 2429, yaw: -.35, r: 65 }, { ...FOUNTAIN, k: 'fountain', r: 12 }, { k: 'letters', x: 5692, z: 2511, r: 7, yaw: .36 },
   { k: 'pond', ...POND, r: 27 }, ...[-1, 1].map((e, i) => ({ k: 'walk' + i, x: POND.x + cos(POND.yaw) * 13.4 * e + sin(POND.yaw) * 6.1, z: POND.z - sin(POND.yaw) * 13.4 * e + cos(POND.yaw) * 6.1, yaw: POND.yaw, half: 13.4, r: 18, i })), { k: 'lone', x: LONE[0], z: LONE[1], r: 8, yaw: 0 }, { k: 'giant', x: GIANT.x, z: GIANT.z, r: 10, yaw: GIANT.yaw }, { k: 'ginkgo', x: 5500, z: 2675, r: 24, yaw: -.34 }, { k: 'yard', x: 5020, z: 2536, r: 40, yaw: 0 },
   { ...GALLERY, k: 'gallery', r: 20 }, ...TANKS.map(([x, z, t], i) => ({ k: 'tank' + i, x, z, r: 18, yaw: i < 2 ? .4 : -.2, t })),
   ...POSTS.map(([x, z, yaw], i) => ({ k: 'quiz' + i, x, z, r: -110, yaw, i })),
@@ -102,6 +105,18 @@ function* herd(s, env, { far, solid }, L) { for (const [u, v, g] of L) { const [
 
 const make = {
   tent,
+  * jokgu(s, env, { far, near, solid }) {
+    const J = JOKGU, floor = (S, u0, u1, v0, v1, h, col) => lay(S, env, s, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], h, col), l = J.long / 2, w = J.wide / 2;
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 8; j++) floor(far, -J.a + i * J.a / 6, -J.a + (i + 1) * J.a / 6, -J.b + j * J.b / 4, -J.b + (j + 1) * J.b / 4, .1, tint([.16, .40, .33], .97 + hash(i >> 1, j >> 1, 31) * .06)); skirt(far, env, s, J.a, J.b, .1); yield;
+    for (const m of [-J.step, 0, J.step]) {
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 8; j++) floor(far, m - w + i * w / 1.5, m - w + (i + 1) * w / 1.5, -l + j * l / 4, -l + (j + 1) * l / 4, .13, [.60, .27, .24]);
+      const line = (u0, u1, v0, v1) => { const n = Math.ceil(max(u1 - u0, v1 - v0) / 1.7), a = u1 - u0 > v1 - v0; for (let i = 0; i < n; i++) floor(near, m + (a ? u0 + (u1 - u0) * i / n : u0), m + (a ? u0 + (u1 - u0) * (i + 1) / n : u1), a ? v0 : v0 + (v1 - v0) * i / n, a ? v1 : v0 + (v1 - v0) * (i + 1) / n, .15, [.88, .88, .86]); }; for (const e of [-1, 1]) { line(e * w - .03, e * w + .03, -l, l); line(-w, w, e * l - .03, e * l + .03); } line(-w, w, -.03, .03);
+      const [x, z] = world(s, m, 0), y = env.H(x, z) + .1, W = w + .5; far.at(x, y, z, s.yaw); near.at(x, y, z, s.yaw); // the net, a metre high, over the middle
+      for (const e of [-1, 1]) { far.bar([e * W, -.2, 0], [e * W, 1.1, 0], .04, .04, 6, STEEL, 1); solid(...world(s, m + e * W, 0), .12, y + 1.1); }
+      far.box(0, .99, 0, W * 2, .06, .02, WHITE, { bottom: true }); for (let k = 0; k < 6; k++) near.box(0, .24 + k * .125, 0, W * 2, .008, .008, DARK, { bottom: true }); for (let k = 1; k < 36; k++) near.box(-W + k * W / 18, .24, 0, .008, .75, .008, DARK);
+      for (let k = 0; k < 9; k++) solid(...world(s, m + (k - 4) * W / 4.5, 0), .3, y + 1); yield;
+    }
+  },
   * horses(s, env, out) { yield* herd(s, env, out, [[9.6, -1.1, 1], [7, 1.7, 0], [3.4, .2, 1]]); // a pack on a planted bed, two in front, the others behind them side by side (guide map of the park, parks.seoul.go.kr, 2026; mediahub.seoul.go.kr 2010950)
     const P = world(s, 11.8, -2.6), n = [cos(s.yaw), -sin(s.yaw)], py = env.H(...P); out.near.at(P[0], py, P[1], s.yaw + PI / 2); out.near.box(0, -.2, 0, 1.3, 1.02, .16, DARK); out.text('뚝섬경마장 1954~1989', P[0] + n[0] * .085, P[1] + n[1] * .085, ...n, .56, py + .5, .12, [.85, .84, .80]); out.solid(...P, .4, py + .9);
   },

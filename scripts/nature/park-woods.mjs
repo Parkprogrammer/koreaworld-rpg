@@ -22,7 +22,7 @@ const buf = p => { const b = fs.readFileSync(p); return b.buffer.slice(b.byteOff
 const { floor, hypot, round } = Math, O = json('public/chunks/manifest.json').origin, LAWN = { 2: 1, 5: 1, 32: 1 }, FEW = 6; // fewer trees than this in a tile are left out
 
 // sports grounds and the two stages of Seoul Forest (OpenStreetMap outlines, public/nature/seoulsup.js): middle, half length and width, turn. No tree on them
-const LAID = [[5480.2, 2208.9, 41, 15.5, -.32], [5460.9, 2236.6, 31.5, 13.5, -.32], [5533.1, 2239.1, 15.5, 27, -.32], [5572.4, 2246, 14.7, 9.5, -.33], [5561.6, 2281.3, 12.7, 17, -.32], [5677.2, 2383.9, 31.5, 19.3, -.324], [5558, 2529.8, 18.5, 14, -.333], [5368, 2339.7, 11, 18, -.333]];
+const LAID = [[5480.2, 2208.9, 41, 15.5, -.32], [5460.9, 2236.6, 31.5, 13.5, -.32], [5533.1, 2239.1, 15.5, 27, -.32], [5572.4, 2246, 14.7, 9.5, -.33], [5561.6, 2281.3, 12.7, 17, -.32], [5677.2, 2383.9, 31.5, 19.3, -.324], [5558, 2529.8, 18.5, 14, -.333], [5368, 2339.7, 11, 18, -.333], [5421.9, 2201, 10.8, 26, -.304]];
 const laid = (x, z) => LAID.some(([a, b, l, w, t]) => { const p = x - a, q = z - b, c = Math.cos(t), s = Math.sin(t); return Math.abs(p * c - q * s) < l + 1.5 && Math.abs(p * s + q * c) < w + 1.5; });
 // the trees round the family lawn of Seoul Forest stand so close (photographs parks.seoul.go.kr) that these join the ones of the forest ground
 const belt = (x, z) => hypot(x - 5440, z - 2392) < 135;

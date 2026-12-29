@@ -2,7 +2,7 @@
 // tanks as a few plain faces. seoulsup.js draws them in full near the player and leaves off at 210 m; these stand in for it from FROM on. No shadow, nothing solid.
 // Places and sizes: seoulsup.js. Colours: the same floors, seen as one tone. Lifted off the ground, because far away the depth of the picture is coarse.
 import { mix, tint } from './kit.js';
-import { FOUNTAIN, HORSES, TANKS } from './seoulsup.js';
+import { FOUNTAIN, HORSES, JOKGU, TANKS } from './seoulsup.js';
 import { TENT, cloth } from './seoulsup-tent.js';
 export const id = 'seoulsup-far', R = 1500, FINE = 1, OWN = true, SHADED = true, FROM = 120;
 const { hypot, sin, cos, PI, ceil } = Math, LIFT = .3;
@@ -13,6 +13,7 @@ const FLOORS = [
   ['tennis', 5480.2, 2208.9, -.312, [[-41, 41, -15.2, 15.2, tint(CLAY, .93), 0], ...[-32.4, -16.4, -.4, 15.9, 31.9].map(u => [u - 4.9, u + 4.9, -11.5, 11.5, court, .05])]],
   ['gateball', 5460.9, 2236.6, -.32, [[-28.1, -1.1, -11, 11, SAND, 0], [1.1, 28.1, -11, 11, SAND, 0]]],
   ['turf', 5533.1, 2239.1, -.312, [[-15.5, 15.5, -26.9, 26.9, TURF, 0]]],
+  ['jokgu', JOKGU.x, JOKGU.z, JOKGU.yaw, [[-JOKGU.a, JOKGU.a, -JOKGU.b, JOKGU.b, RIM, 0], ...[-1, 0, 1].map(i => [i * JOKGU.step - 3.05, i * JOKGU.step + 3.05, -6.7, 6.7, RED, .05])]],
   ['basket', 5561.6, 2281.3, -.312, [[-12.6, 12.6, -16.8, 16.8, RIM, 0], [-7.9, 7.9, -14.4, 14.4, RED, .05]]],
   ['skate', 5677.2, 2383.9, -.324, [[-31.1, 31.1, -18.9, 18.9, SKATE, 0], [.8, 4.6, -6.4, 6.4, RAMP, .5], [-23, -17.8, -6.2, 6.2, RAMP, .5], [-10.7, -6.9, -2.4, 1, RAMP, .3]]],
   ['square', FOUNTAIN.x, FOUNTAIN.z, FOUNTAIN.yaw, [[-12.6, 12.6, -11.5, 11.5, SLAB, 0], [-FOUNTAIN.half, FOUNTAIN.half, -FOUNTAIN.half, FOUNTAIN.half, SETT, .05]]],
