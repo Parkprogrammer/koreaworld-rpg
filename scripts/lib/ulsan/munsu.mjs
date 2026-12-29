@@ -77,15 +77,7 @@ export function munsu(L) {
     const row = t => mixR(A, B, t).map(([x, z]) => [x, y0 + (y1 - y0) * t, z]);
     for (let k = 0; k < n; k++) {
       const low = row(k / n), high = row((k + 1) / n);
-      block(low, high, 5, i => color(i, k, 1));
-      for (let i = 0; i < N; i += 2) {
-        const j = (i + 1) % N, prev = (i + N - 1) % N;
-        const side = (r, index) => {
-          const [x, y, z] = mix(r[i], r[index], .64 / Math.hypot(...r[i].map((v, axis) => v - r[index][axis])));
-          return [x, y + .09, z];
-        };
-        d.pushQuad(0, side(low, prev), side(low, j), side(high, j), side(high, prev), CONC, [0, 1, 0]);
-      }
+      block(low, high, 5, i => color(i, k, 1), CONC);
     }
   };
   const west = i => i >= NZ + 2 * NC + NX && i < 2 * NZ + 2 * NC + NX;

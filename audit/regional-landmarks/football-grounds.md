@@ -10,8 +10,8 @@ The [view from the Ulsan stands](https://evergreenjb.me/view/14243646) informed 
 
 | 경기장 / Stadium | 기본 삼각형 / Standard triangles | 근접 삼각형 / Close triangles | 바이트 / Bytes | 그리기 / Draws |
 | --- | ---: | ---: | ---: | ---: |
-| 부산 / Busan | 8584 → 8182 | 10596 → 12660 | 338944 → 419532 | 2 → 3 |
-| 울산 / Ulsan | 6988 → 6138 | 13096 → 13780 | 416236 → 494192 | 2 → 3 |
+| 부산 / Busan | 8584 → 9016 | 10596 → 14166 | 338944 → 489340 | 2 → 3 |
+| 울산 / Ulsan | 6988 → 7258 | 13096 → 15460 | 416236 → 584916 | 2 → 3 |
 
 두 방향에서 Blender로 비교하고 WebGL에서 낮과 밤을 확인했다. 두 모델의 경계 상자와 월드 배치, 충돌 데이터는 그대로다. 아래 명령은 모델을 만들고 배포용 파일의 골대 높이와 트랙 경계를 검사한다.
 
@@ -21,5 +21,11 @@ Checked two Blender angles and day and night in WebGL. Both bounding boxes, plac
 node scripts/gen-seomyeon-details.mjs busan-asiad-stadium
 node scripts/gen-ulsan-details.mjs ulsan-munsu-stadium
 node scripts/watermark-assets.mjs --register public/models/heroes/busan-asiad-stadium.glb public/models/heroes/ulsan-munsu-stadium.glb
+node scripts/bake-grounds.mjs
+node tests/grounds-data.mjs
 node tests/football-grounds.mjs
 ```
+
+평평한 좌석 단을 경사면 사이에 넣어 두 곳 모두 관중 배치 기준점 260개를 유지했다. 부산의 직선 구간은 84.39m이며 기존 달리기 경로 탐색기가 트랙을 인식한다.
+
+Level landings between the inclined rows preserve 260 crowd samples per venue. The 84.39 m straights in Busan let the existing running path detector recognise the track.

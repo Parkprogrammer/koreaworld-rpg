@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Raycaster, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { onTrack } from '../public/grounds/laps.js';
 import { validateBytes } from 'gltf-validator';
 import { checkGlbStats, inspectGlb } from '../public/contribute/asset-checks.mjs';
 
@@ -33,10 +34,16 @@ for (const [id, pitch, angle] of [['busan-asiad-stadium', .6, -.2216], ['ulsan-m
     assert.ok(Math.abs(bar - grass - 2.44) < .08, id + ' crossbar');
     assert.ok(down(0, sign * 47) > grass, id + ' goal area');
     if (angle) for (let lane = 1; lane <= 7; lane++) {
-      const r = 36.6 + lane * 1.22;
-      for (const y of [down(sign * r, 0), down(0, sign * (42.4 + r))]) {
-        assert.ok(Math.abs(y - .269) < .01, 'lane boundary ' + lane);
+      const r = 36.5 + lane * 1.22;
+      for (const y of [down(sign * r, 0), down(0, sign * (42.2 + r))]) {
+        assert.ok(Math.abs(y - .637) < .01, 'lane boundary ' + lane);
       }
+    }
+  }
+  if (angle) {
+    for (let lane = 0; lane < 8; lane++) for (let m = 0; m < 450; m += 2) {
+      const { u, v } = onTrack(m, lane, {});
+      assert.ok(Math.abs(down(-v, u) - pitch) < .012, 'runner off track at ' + m);
     }
   }
   console.log(id, stats.drawCalls, stats.tris, bytes.length);

@@ -35,7 +35,7 @@ export function build() {
     const points = [];
     for (const s of [1, -1]) for (let j = 0; j <= 32; j++) {
       const a = j * Math.PI / 32;
-      const [x, , z] = P(s * r * Math.cos(a), 0, s * (42.4 + r * Math.sin(a)));
+      const [x, , z] = P(s * r * Math.cos(a), 0, s * (42.195 + r * Math.sin(a)));
       points.push([x, z]);
     }
     return points;
@@ -48,19 +48,16 @@ export function build() {
       B.pushQuad(0, lift(inner[k]), lift(inner[j]), lift(outer[j]), lift(outer[k]), color, [0, 1, 0]);
     }
   };
-  slab(b, course(46.5), .2, 0x2276ae);
-  slab(b, course(36.6), .24, 0xbfbcb3);
-  for (let k = 0; k <= 8; k++) lane(d, 36.56 + k * 1.22, .085, .269, 0xe1e8ea);
+  // Jogging and mowing share the pitch datum. Separate rings keep
+  // runners grounded without laying coplanar triangles under the grass.
+  const turf = [[-34,-52.5], [34,-52.5], [34,52.5], [-34,52.5]].map(([x,z]) => T(x,z));
+  slab(b, course(46.5), .6, 0x2276ae, { holes: [course(36.5)] });
+  slab(b, course(36.5), .6, 0xbfbcb3, { holes: [turf] });
+  for (let k = 0; k <= 8; k++) lane(d, 36.46 + k * 1.22, .085, .637, 0xe1e8ea);
   for (let k = 0; k < 16; k++) {
     const left = -34 + k * 4.25, right = left + 4.25;
     b.pushQuad(0, P(left, .6, -52.5), P(right, .6, -52.5), P(right, .6, 52.5),
       P(left, .6, 52.5), k % 2 ? 0x528239 : 0x659544, [0, 1, 0]);
-  }
-  // Close the cut edge of the raised grass at the end zones.
-  for (const side of [-1, 1]) {
-    const a = side * 52.5, x = side * 34;
-    b.pushQuad(0, P(-34, .24, a), P(-34, .6, a), P(34, .6, a), P(34, .24, a), 0x426831);
-    b.pushQuad(0, P(x, .24, -52.5), P(x, .6, -52.5), P(x, .6, 52.5), P(x, .24, 52.5), 0x426831);
   }
   footballGround(L, P, .6);
   // Yellow and navy blocks in the lower bowl and the multicoloured upper tier.
@@ -76,7 +73,7 @@ export function build() {
       const [x, z] = at(i / N * TAU, mix(t0, t1, f));
       return P(x, mix(y0, y1, f), z);
     });
-    for (let k = 0; k < n; k++) block(edge(k / n), edge((k + 1) / n), 7, seat(id, k));
+    for (let k = 0; k < n; k++) block(edge(k / n), edge((k + 1) / n), 7, seat(id, k), CONC);
   };
   ring(b, q => at(q, 0), 0, q => at(q, 0), 2, 0x4f7f9f); row(0, .5, 2, 11, 4, 1);
   ring(b, q => at(q, .5), 11, q => at(q, .57), 11, CONC2);
@@ -86,8 +83,6 @@ export function build() {
   row(.53, 1, 15.9, 30, 4, 2);
   ring(b, q => at(q, 1), 30, q => at(q, 1), 31.4, CONC, { n: N }); ring(b, q => at(q, 1), 31.4, q => at(q, 1.025), 31.4, CONC, { n: N });
   // Close up rows, aisles, rails and tunnel mouths.
-  for (let k = 0; k < N; k += 2) { const a = k / N * TAU; for (const [t0, t1, y0, y1] of [[0, .5, 2, 11], [.53, 1, 15.9, 30]]) { const p = at(a, t0), q = at(a, t1), c = Math.cos(a), s = Math.sin(a), w = .7;
-    const up = .08; d.pushQuad(0, P(p[0] - s * w, y0 + up, p[1] + c * w), P(p[0] + s * w, y0 + up, p[1] - c * w), P(q[0] + s * w, y1 + .1, q[1] - c * w), P(q[0] - s * w, y1 + .1, q[1] + c * w), 0xbdbab1); } }
   for (let k = 0; k < N; k++) for (const [t, y] of [[.005, 2], [.53, 15.9]]) { const p = at(k / N * TAU, t), q = at((k + 1) / N * TAU, t); const g = [q[0] - p[0], q[1] - p[1]], l = Math.hypot(...g); ribbon(d, [P(p[0], y + 1, p[1]), P(q[0], y + 1, q[1])], .1, STEEL); ribbon(d, [P(p[0], y, p[1]), P(p[0], y + 1, p[1])], .1, STEEL, { across: P(g[0] / l, 0, g[1] / l) }); }
   for (let k = 1; k < N; k += 2) { const a = k / N * TAU, w = 1.7; const p = at(a, .22), q = at(a, .34), c = Math.cos(a), s = Math.sin(a); const m = (o, u, y) => P(o[0] - s * u, y, o[1] + c * u);
     d.pushQuad(0, m(p, -w, 5.6), m(p, w, 5.6), m(p, w, 8.6), m(p, -w, 8.6), 0x2f3335); d.pushQuad(0, m(p, -w, 8.6), m(p, w, 8.6), m(q, w, 8.6), m(q, -w, 8.6), CONC); for (const u of [-w, w]) d.pushQuad(0, m(p, u, 5), m(p, u, 8.6), m(q, u, 8.6), m(q, u, 5), CONC2); }

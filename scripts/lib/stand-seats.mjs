@@ -41,7 +41,7 @@ export function stands(L) {
     doc.getRoot().listScenes()[0].addChild(doc.createNode('Seats').setScale(scale).setMesh(mesh));
   };
   // Keep block edges aligned even on the long, trapezoidal side stands.
-  return (low, high, rows, color) => {
+  const panel = (low, high, rows, color) => {
     for (let i = 0; i < low.length; i++) {
       const j = (i + 1) % low.length;
       const [a, b, c, d] = [low[i], low[j], high[j], high[i]].map(p => new Vector3(...p));
@@ -57,6 +57,24 @@ export function stands(L) {
       }
       uv.push(0, 0, chairs / 4, 0, chairs / 4, rows / 4, 0, rows / 4);
       for (const k of n.y < 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) idx.push(start + k);
+    }
+  };
+  // The crowd samples groups of six people on a common level. The
+  // landing is a visible part of each bank and supports the back row.
+  return (low, high, rows, color, aisle) => {
+    const landing = high.map(([x, y, z], i) => [
+      x + .43 * (low[i][0] - x), y, z + .43 * (low[i][2] - z),
+    ]);
+    panel(low, landing, rows - 2, color);
+    panel(landing, high, 2, color);
+    for (let i = 0; i < low.length; i += 2) {
+      const side = (r, j) => {
+        const a = new Vector3(...r[i]), b = new Vector3(...r[(i + j + r.length) % r.length]);
+        return a.lerp(b, .64 / a.distanceTo(b)).add(new Vector3(0, .08, 0)).toArray();
+      };
+      for (const [p, q] of [[low, landing], [landing, high]]) {
+        L.d.pushQuad(0, side(p, -1), side(p, 1), side(q, 1), side(q, -1), aisle, [0, 1, 0]);
+      }
     }
   };
 }
