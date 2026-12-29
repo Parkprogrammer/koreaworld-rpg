@@ -1,3 +1,4 @@
+import { gameNow } from '../../lib/game-day.js';
 // SEMAS 전국전통시장표준데이터, reference 2026-11-09.
 // https://www.data.go.kr/data/15012894/standard.do
 // Coordinates and day pairs are observations. Cargo and itineraries are game fiction.
@@ -35,7 +36,7 @@ export const routes = jobs.map(([id,name,en,...stops]) => ({
   id: 'cargo-' + id, name, en, stops, source: 'SEMAS 15012894',
 }));
 
-export function marketDate(first, now = Date.now()) {
+export function marketDate(first, now = gameNow()) {
   if (!Number.isInteger(first) || first < 1 || first > 5 || !Number.isFinite(now)) return null;
   const date = new Date(now + 9 * 3600000);
   if (!Number.isFinite(date.getTime())) return null;
@@ -44,4 +45,31 @@ export function marketDate(first, now = Date.now()) {
     date.setUTCDate(date.getUTCDate() + 1);
   }
   return null;
+}
+
+// A suggested leg can start days after the next market. Keep its dates
+// together when the player opens the details from that recommendation.
+export function deliveryDates(route, leg, collected, now = gameNow()) {
+  if (leg) return [leg.pickupDate, leg.deliveryDate];
+  const [from, to] = route.stops;
+  // Saves track the checkpoint, not a historical pickup timestamp.
+  if (collected) return [null, marketDate(to[4], now)];
+  const pickup = marketDate(from[4], now);
+  // An ISO date parses at midnight UTC, on the same Korean calendar day.
+  return [pickup, marketDate(to[4], Date.parse(pickup))];
+}
+
+export function deliveryDetail(route,leg,collected,t,note,el) {
+  const dates = deliveryDates(route,leg,collected);
+  note(t('게임 배송은 장날과 관계없이 가능해요. 표시된 장날은 한국 시간 기준입니다.',
+        'Game deliveries run every day. Market dates use Korean time.'));
+  return {
+    labels:[t('수령','Collect'),t('배송','Deliver')],
+    stamp(row,i) {
+      const date = dates[i];
+      if (!date) return;
+      const time = el('time',date,'display:block;font-variant-numeric:tabular-nums;color:#a2edc8',row);
+      time.dateTime = date;
+    }
+  };
 }

@@ -31,6 +31,10 @@ import { attachIslandStarts } from './island-starts.mjs';
 import { venueLeaves } from './venue-partition.mjs';
 import { localLeaves } from './local-partition.mjs';
 import { initialKey, MAX_ROWS } from '../../public/app-ext/regional/indexing.js';
+import { walkingDirectory } from './walking-directory.mjs';
+import { playDirectory } from './play-directory.mjs';
+import { parkDirectory } from './park-directory.mjs';
+import { nearbyDirectory } from './nearby-directory.mjs';
 import { nameLeaves, spatialLeaves, sortedLeaves } from './partition.mjs';
 
 const check = process.argv.includes('--check');
@@ -137,6 +141,27 @@ const districts = directoryRows.map(([province]) => [province]);
 const alternate = encode({ version: 1, initials, sources, areas: areas.names, districts });
 if (Buffer.byteLength(alternate) > 32768) throw Error('Initial index exceeds 32 KiB');
 save(new URL('app-ext/regional-initials.json', root), alternate);
+// Direct school/library searches reuse these exact pages. Avoid loading
+// the national name ranges or directories for unrelated kinds.
+const education = encode({ school: nearby.school, library: nearby.library, areas: areas.names });
+if (Buffer.byteLength(education) > 8192) throw Error('Education index exceeds 8 KiB');
+// An overlap of expanded boxes contains the largest left and top
+// coordinates of its members. Check these corners, not sampled towns.
+for (const boxes of [nearby.school, nearby.library]) {
+  for (const [x] of boxes) for (const [, z] of boxes) {
+    const count = boxes.filter(([l, t, r, b]) =>
+      l <= x && x <= r + 10000 && t <= z && z <= b + 10000).length;
+    if (count > 4) throw Error('Education query exceeds four pages');
+  }
+}
+save(new URL('app-ext/regional/education.json', root), education);
+const readLeaf = hash => readFileSync(new URL(hash + '.json', pages), 'utf8').replaceAll('\r\n', '\n');
+const walks = walkingDirectory(nearby, sources, readLeaf, page);
+save(new URL('app-ext/regional/walking-index.json', root), walks);
+save(new URL('app-ext/regional/park-index.json', root), parkDirectory(walks, readLeaf));
+save(new URL('app-ext/regional/play-index.json', root), playDirectory(nearby.park, readLeaf, page));
+const facilities = nearbyDirectory(nearby, sources, readLeaf);
+save(new URL('app-ext/regional/nearby-index.json', root), facilities);
 save(manifest, catalog);
 if (check && stale.size) throw Error('Unreferenced regional pages');
 for (const file of stale) unlinkSync(new URL(file, pages));

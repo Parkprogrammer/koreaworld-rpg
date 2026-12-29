@@ -1,8 +1,6 @@
 // Loaded on demand. Reuse the coverage mask, in-flight downloads and
 // nine-tile LRU used by the regional civic simulation.
-import { around } from '../lib/civic-kr.js';
-import { groupOf } from '../lib/civic-kr-core.js';
-import { civicKinds } from './search-civic-query.js';
+import { civicKinds, parkTypes, playKinds } from './search-civic-query.js';
 
 export { civicKinds };
 
@@ -14,7 +12,7 @@ const labels = {
 };
 const radius = 5000, limit = 14;
 
-export async function civicSearch(q, pos, manifest, signal) {
+export async function civicSearch(q, pos, manifest, signal, assetUrl) {
   const kinds = civicKinds(q);
   const x = pos?.x, z = pos?.z;
   if (!kinds.length || signal?.aborted || !Number.isFinite(x) || !Number.isFinite(z) ||
@@ -22,9 +20,47 @@ export async function civicSearch(q, pos, manifest, signal) {
   const size = manifest?.chunkSize || 500;
   const seoul = (a, b) => manifest?.chunks?.[Math.floor(a / size) + ',' + Math.floor(b / size)];
   if (seoul(x, z)) return [];
+  const kind = kinds[0];
+  if (kind === 'school' || kind === 'library' || kind.endsWith('학교')) {
+    // Anonymous civic points cannot distinguish grade levels. Use the
+    // named regional directory only, never a second pin for one school.
+    const { educationRows } = await import('./regional/education.js');
+    return educationRows(kind, { x, z }, seoul, signal, assetUrl);
+  }
+  const play = playKinds.indexOf(kind);
+  if (play >= 0) {
+    try {
+      const { playSearch } = await import('./regional/play.js');
+      if (signal?.aborted) return [];
+      return await playSearch(play, kind, x, z, seoul, manifest, signal, assetUrl);
+    } catch (error) {
+      if (signal?.aborted) return [];
+      throw error;
+    }
+  }
+  if (!Object.hasOwn(labels, kind)) {
+    const { nearbyPlaces } = await import('./regional/nearby.js');
+    if (signal?.aborted) return [];
+    try {
+      if (kind.endsWith('공원')) {
+        const type = parkTypes.indexOf(kind) + 1;
+        const rows = await nearbyPlaces('park', { x, z }, seoul, signal, assetUrl, manifest, type);
+        for (const row of rows) row[1] = kind;
+        return rows;
+      }
+      return await nearbyPlaces(kind, { x, z }, seoul, signal, assetUrl, manifest);
+    } catch (error) {
+      if (signal?.aborted) return [];
+      throw error;
+    }
+  }
 
   // A 10 km box touches at most four 16 km tiles. Cancelling this search
   // must not abort a shared read needed by other callers.
+  const [{ around }, { groupOf }] = await Promise.all([
+    import('../lib/civic-kr.js'), import('../lib/civic-kr-core.js')
+  ]);
+  if (signal?.aborted) return [];
   const tiles = await around(x, z, radius, groupOf(kinds), signal);
   if (signal?.aborted) return [];
   const rows = [], distances = new Float64Array(limit);

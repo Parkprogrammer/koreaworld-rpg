@@ -1,6 +1,7 @@
 // Audit the compact directory against the routes actually loaded by bus-service.
 // The two directions are checked independently, including which side to board.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { areas } from '../public/journey/connection-index.js';
@@ -10,6 +11,7 @@ import { links, pointLookup, radii } from '../scripts/journey/connection-matches
 import { piers } from '../public/journey/islands/piers.js';
 import { terminals as airports } from '../scripts/airport-bus/game.mjs';
 import { PORTS } from '../public/harbours/ports.js';
+import { createRailCore } from '../public/journey/rail-core.js';
 import { RAIL_DATA } from '../public/journey/rail-data.js';
 import { xz } from '../scripts/lib/korea-cells.mjs';
 import { provinces } from '../scripts/journey/rail-provinces.mjs';
@@ -17,7 +19,29 @@ import { provinces } from '../scripts/journey/rail-provinces.mjs';
 const read = name => JSON.parse(readFileSync(new URL('../public/'+name+'.json',import.meta.url)));
 const served = new Set(), sites = new Set(), checks = new Map();
 let legs=0, largest=0, roundTrips=0, railTrips=0, estimated=0;
-const rail = new Map(RAIL_DATA.stations.map(([n,a,b])=>[n.replace(/역?$/,'역'),[provinces.get(n),...xz(b,a).map(Math.round)]]));
+// Exercise the game's actual stamp poll at every published station, both
+// as a departure hub and as a destination. Keep an already usable centre
+// rather than replacing its working bus stops with a different selection.
+const rail = createRailCore(RAIL_DATA,(lat,lon)=>xz(lon,lat),{});
+const exits = new Map(rail.stations.map(s=>[s.name.replace(/역?$/,'역'),s]));
+const moved = new Set();
+function verifyStation(name,x,z) {
+  const s = exits.get(name);
+  assert.ok(s,name);
+  const [,lat,lon] = RAIL_DATA.stations[s.i];
+  const centre = xz(lon,lat).map(Math.round);
+  const stamped = (a,b)=>{
+    const {stamped} = rail.stamp(a,b);
+    for (const station of stamped) delete rail.saved[station.name];
+    return stamped;
+  };
+  if (stamped(...centre).includes(s)) assert.deepEqual([x,z],centre,name);
+  else {
+    assert.deepEqual([x,z],[Math.round(s.x),Math.round(s.z)],name);
+    moved.add(name);
+  }
+  assert.deepEqual(stamped(x,z).map(station=>station.name),[s.name],name);
+}
 const stations = new Set();
 // Some playable ferry departures are in the island journey book only.
 // The existing berth coordinates must still win for names in both sources.
@@ -76,14 +100,18 @@ for (const [key,province,url,centers] of areas) {
       continue;
     }
     if (type===1) {
-      assert.deepEqual(rail.get(n),[province,x,z]);
+      verifyStation(n,x,z);
+      assert.equal(provinces.get(exits.get(n).name),province);
       stations.add(n);
       continue;
     }
     assert.ok(original.some(([name,a,b])=>n===name && x===Math.round(a) && z===Math.round(b)));
     served.add([n,x,z].join('|'));
   }
-  for (const p of data.sites) sites.add(JSON.stringify(p));
+  for (const p of data.sites) {
+    sites.add(JSON.stringify(p));
+    if (p[3]==='rail') verifyStation(p[0],p[1],p[2]);
+  }
   assert.throws(()=>connections({...data,v:0},key,position));
   assert.throws(()=>connections({...data,rows:[[0,0,0,-1]]},key,position));
   const forward = filterConnections(directory.pairs,{both:true});
@@ -142,6 +170,13 @@ for (const [key,province,url,centers] of areas) {
 // imply that the player can board the same bus towards a sailing.
 for (const [id,hubs] of [
   ['wando',['완도공용버스터미널','남창정류소']],
+  ['sinjin',['태안공영버스터미널']],
+  ['mukho',['동해역','동해시종합버스터미널','삼척시외버스터미널']],
+  ['sadong',['천부버스정류장','도동정류소']],
+  ['gaochi',['통영종합버스터미널']],
+  ['hyang',['영광종합버스터미널']],
+  ['unjin',['제주시외버스터미널','서귀포시외버스터미널']],
+  ['incheon',['인천종합터미널','부천터미널 소풍']],
   ['paeng',['진도공용터미널']],
   ['tong',['통영종합버스터미널']],
   ['seong',['제주시외버스터미널','서귀포시외버스터미널']],
@@ -169,7 +204,7 @@ for (const [region,rows] of checks) {
     const route = routes.get(key.slice(region.length+1)), end = start+count;
     assert.ok(route && route.no===no && route.est===est,key);
     assert.ok(end<route.stops.length && end>start && !(start<route.turn && route.turn<end));
-    for (const day of [1,6,0]) assert.equal(!!(mask&serviceDay(day)),!!departures(dayOf(route,day)).length);
+    for (const day of [1,6,0]) assert.equal(!!(mask&serviceDay(day)),!!departures(dayOf(route,day)).length, key+' day '+day);
     assert.deepEqual(data.stops[a],stopPoint(route.stops[start]));
     assert.deepEqual(data.stops[next],stopPoint(route.stops[start+1]));
     assert.deepEqual(data.stops[b],stopPoint(route.stops[end]));
@@ -197,6 +232,9 @@ assert.equal(airportStop({x:10,z:0,name:'다호마을'}).length,0);
 assert.equal(airportStop({x:251,z:0,name:'원주공항'}).length,0);
 assert.equal(airportStop({x:250,z:0,name:'원주공항'}).length,1);
 assert.ok(legs>=10000 && served.size>=400 && sites.size>=1200 && roundTrips>=2500);
+for (const name of ['평택지제역','진주역','조치원역','만종역']) assert.ok(moved.has(name),name);
 assert.ok(stations.size>=125 && railTrips>=650);
 assert.ok(largest<60000,'largest province gzip '+largest);
+// Semantic checks above audit existing legs. Rebuild in memory to catch missing new links too.
+execFileSync(process.execPath, ['scripts/journey/connection-bake.mjs','--check'], {cwd:new URL('..',import.meta.url)});
 console.log('[PASS]',{legs,estimated,terminals:served.size,stations:stations.size,destinations:sites.size,roundTrips,railTrips,largest});

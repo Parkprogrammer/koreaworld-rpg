@@ -217,8 +217,33 @@ try {
   stepNeighborGreeting([one,two],3,2);
   assert.equal(sample(20).gestures,undefined);
 
-  for (const kind of ['ask','quarrel','friend','seniors','seeoff']) {
-    const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>kind==='friend' ? .55 : .21});
+  // Two exchanges next to one another keep separate speakers. Read the
+  // original scene clock, even when the social clock runs at another rate.
+  {
+    const a=actor(50,0),b=actor(51,1),c=actor(52,0),d=actor(53,1);
+    c.z=d.z=4;
+    for (const [p,q] of [[a,b],[b,a],[c,d],[d,c]]) p.st={scene:'ask',peer:q};
+    const ages=new Map([[a,.1],[d,.5]]);
+    game.npc.scenes={live:[{kind:'ask',cast:[a,b]},{kind:'ask',cast:[c,d]}],speechAge:p=>ages.get(p)};
+    actors(a,d,b,c);
+    const first=step(.05,false);
+    assert.ok(byIndex(first,0)?.[6]>0 && byIndex(first,1)?.[6]>0);
+    assert.ok(!byIndex(first,2)?.[5],'a listener has not reacted yet');
+    ages.set(a,.73);
+    const nod=step(.05,false);
+    assert.ok(byIndex(nod,2)?.[5]>0 && nod.faces[2][2]>.5,'delayed acknowledgment');
+    assert.deepEqual(hands(nod),[]);
+    ages.set(b,.26);
+    const reply=step(.05,false);
+    assert.ok(!byIndex(reply,0)?.[6] && byIndex(reply,2)?.[6]>0,'the later line takes priority');
+    assert.equal(byIndex(reply,1)[6],byIndex(first,1)[6],'independent timing');
+    ages.clear();
+    assert.ok(!step(.05,false).gestures?.some(g=>g[6]),'no speech after interruption');
+    delete game.npc.scenes;
+  }
+
+  for (const quiet of [true,false]) for (const kind of ['ask','quarrel','friend','seniors','seeoff']) {
+    const scenes=createStreetScenes({ok:()=>true,wall:()=>false,quiet:()=>quiet,rand:()=>kind==='friend' ? .55 : .21});
     const roster=[actor(50,-3),actor(51,3)];
     if (kind==='friend') roster[0].carry={w:.1};
     for (const a of roster) {
@@ -231,11 +256,25 @@ try {
       for (const a of roster) if (a.st) Object.assign(a,{x:a.st.x,z:a.st.z,yaw:a.st.yaw,gaitMode:0});
       return step(.05,false);
     };
+    game.npc.scenes=scenes;
     advance();assert.ok(scenes.start(kind==='seniors'?'friend':kind),kind);
+    const spoken=new Set();
     const moves=new Set();
     let nod=false,contact=false,raised=false,farewell=false,answered=false,turned=false;
     for (let i=0;i<(kind==='seniors'?850:700) && scenes.live.length;i++) {
       const f=advance();
+      if (quiet) assert.ok(!roster.some(a=>a.gm>so.t),'faces do not expose a hidden line');
+      const active=roster.filter(a=>a.st && scenes.speechAge(a)!=null).sort((a,b)=>scenes.speechAge(a)-scenes.speechAge(b))[0];
+      if (active && scenes.speechAge(active)>.24 && scenes.speechAge(active)<.72) {
+        const i=roster.indexOf(active);
+        assert.ok(byIndex(f,i)?.[6]>0,kind+' mouth follows the current line during '+active.act?.name);
+        assert.ok(!byIndex(f,1-i)?.[6],kind+' the previous speaker listens');
+        const started=Math.round((so.t-scenes.speechAge(active))*1000);
+        if (!spoken.has(started)) {
+          assert.deepEqual(view(),f,'sampling a line twice does not move the mouth');
+          spoken.add(started);
+        }
+      }
       for (const [,n] of f.gestures??[]) if (n) moves.add(n);
       if (kind==='friend') {
         assert.ok((f.gestures??[]).filter(g=>g[6]>.01).length<=1,'one speaker at a time');
@@ -283,6 +322,8 @@ try {
     else if (kind==='seeoff') assert.ok(contact && turned && farewell && answered,'embrace, wave to the departing person and receive a wave back');
     else assert.ok(nod,kind+' includes a nod or bow');
     assert.ok(moves.has(cues[kind==='ask'?'point':kind==='quarrel'?'talk_both':'wave'][0]),kind);
+    assert.equal(spoken.size,kind==='seeoff'?2:kind==='ask'||kind==='quarrel'?3:4,kind+' complete exchange');
+    delete game.npc.scenes;
     assert.equal(sample(22).gestures,undefined,'let go after a scene');
   }
   for (const kind of ['tipsy','bye']) {
@@ -686,6 +727,44 @@ try {
   await attach('ultra');
   assert.equal(sample(14).gestures.length,12);
   game.st.pos.x=30;assert.equal(step(.05,false).gestures,undefined,'out of range');
+  game.st.pos.x=0;
+  {
+    const seller=actor(32,0),customer=actor(33,1);
+    const role=(a,kind,peer,speaking)=>a.circle={key:'mk:1,1:2',kind,peer,speaking,age:.54,length:2.25,emphasis:true};
+    role(seller,'vendor',customer,true);
+    role(customer,'customer',seller,false);
+    actors(seller,customer);
+    const sale=sample(10);
+    const arm=(f,i,name)=>assert.equal(byIndex(f,i)?.[1],cues[name][0],name);
+    const speaks=(f,i)=>assert.deepEqual((f.gestures||[]).filter(g=>g[6]>0).map(g=>g[0]),[i]);
+    speaks(sale,0);arm(sale,0,'talk_both');
+    seller.circle.age=customer.circle.age=1.4;
+    const thinking=sample(10);
+    speaks(thinking,0);arm(thinking,1,'think');
+    seller.carry={w:.1};customer.sbg=1;
+    const laden=sample(12);
+    arm(laden,0,'talk_hand');
+    assert.equal(byIndex(laden,0)[2],-1);
+    assert.deepEqual(hands(laden),[0]);
+    seller.circle.speaking=false; customer.circle.speaking=true;
+    const answer=sample(12);
+    speaks(answer,1);arm(answer,1,'talk_hand');
+    assert.equal(byIndex(answer,1)[2],1);
+    const silent=()=>assert.ok(!sample(12).gestures?.some(g=>g[4]||g[6]));
+    customer.gesture='phone';silent();
+    customer.gesture='none';seller.circle.key='mk:1,1:3';silent();
+    seller.circle.key=customer.circle.key;customer.x=4;silent();
+    actors(customer);silent();
+    seller.carry=null;customer.sbg=0;customer.x=1;
+    role(seller,'guardian',customer,false);
+    role(customer,'pupil',seller,true);
+    customer.npc.age=10;customer.circle.wave=true;customer.gaitMode=-3;
+    actors(seller,customer);
+    const hello=sample(13);
+    speaks(hello,1);assert.ok(!byIndex(hello,1)?.[4],'the base wave keeps its hand');
+    customer.circle.wave=false;customer.gaitMode=0;
+    arm(sample(14),1,'talk_hand');
+  }
   console.log('[PASS] PC conversation turns, third speaker, walking companions, interruptions and distance budgets');
 } finally {
   delete globalThis.__koopDetail;delete globalThis.__koopConversations;

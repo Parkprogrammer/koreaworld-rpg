@@ -30,6 +30,7 @@ import shapely as geom
 from sklearn.ensemble import HistGradientBoostingRegressor
 
 from paging import encode
+from rail_clearance import centreline
 from regional_roofs import classes
 from settlements import (CACHE, NORTH, PAD, PIX, SIZE, atlas, buildings, grid, packets,
                          polygons, roads, slots)
@@ -237,10 +238,25 @@ def obstacles(tile, shapes):
                 d = np.diff(p, axis=0)
                 seg.append(np.c_[(p[1:]+p[:-1])/2, np.hypot(*d.T), np.arctan2(d[:, 1], d[:, 0])])
         for _, buf in rails.get(t, {}).get('t', ()):
-            q = np.array([buf[:2], *[buf[i:i+2] for i in range(3, len(buf), 3)]], 'f8').cumsum(0) / 10
-            line = geom.LineString(q + (t[0]*MACRO, t[1]*MACRO)) if len(q) > 1 else None
+            q = centreline(buf)
+            line = geom.LineString(q) if len(q) > 1 else None
             if line is not None and line.intersects(frame):
                 lines.append(line.buffer(8, quad_segs=1))
+    # Open apron on the square side of the Haeju Hotel (w1024098227).
+    # See the photographs and the estimate boundary in NORTH_PHOTOS.md.
+    if tile == (-8, -4):
+        lines.append(geom.Polygon([
+            (-112106.20, -52743.48), (-112048.49, -52725.66),
+            (-112069.12, -52658.87), (-112126.83, -52676.70)
+        ]))
+    # OSM park w1024098223 around Taebong Pavilion in Haeju.
+    # Keep the path from the stele towards Puyong clear of inferred
+    # houses. The mapped building layer stays intact.
+    if tile == (-8, -4):
+        lines.append(geom.Polygon([
+            (-112581.84, -52731.28), (-112492.85, -52693.41),
+            (-112450.06, -52850.91), (-112546.62, -52879.78)
+        ]))
     # Shore of Chongjin Youth Park and the riding circuit. Keep the
     # surveyed buildings. A roof fit in the tree canopy here puts
     # inferred homes across the 8 m loop (NORTH_PHOTOS.md).
@@ -533,8 +549,27 @@ def check(got, jobs, scale, test=.2):
     return result
 
 
+def clear_tanchon_platform(extra):
+    """Keep the apron of Tanchon Chongnyon clear of estimated houses.
+
+    Between the station wall (w1025520335) and track w180303150.
+    The apron ends are estimates from the platform photograph.
+    """
+    apron = geom.Polygon([(170031.32, -320401.47), (170108.57, -320390.67),
+                          (170106.35, -320374.77), (170029.01, -320384.88)])
+    for (tx, tz), record in extra:
+        if (tx, tz) == (340, -641) and record[3] == 1 and record[0] & 15 == 4:
+            corners = np.frombuffer(record, '<u2', 8, 4).reshape(4, 2)
+            points = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            if apron.intersects(geom.Polygon(points)):
+                continue
+        yield (tx, tz), record
+
+
 def merge(tile, extra):
     """Mapped records byte for byte, followed by the current estimates."""
+    if tile == (10, -21):
+        extra = clear_tanchon_platform(extra)
     raw = mapped.get(tile)
     slot = defaultdict(list)
     if raw:
@@ -546,6 +581,11 @@ def merge(tile, extra):
                 o += size
     for (tx, tz), buf in extra:
         slot[(tz & 31)*32 + (tx & 31)].append(buf)
+    if tile == (-2, -2):
+        # Preserve the fitted houses on every rebuild, with the same
+        # estimate bit as the generated rows. Mapped outlines win.
+        from rimhan import add_rows
+        add_rows(slot)
     body, offsets = bytearray(), [4104]
     for i in range(1024):
         if slot.get(i):

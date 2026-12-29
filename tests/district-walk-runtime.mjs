@@ -33,7 +33,7 @@ const cases = [
 for (const row of cases) {
   const city = row[0], id = walkId(city), parent = district.has(city) ? 'district:' + city : city;
   const before = requests, route = await resolve(id);
-  assert.equal(requests - before, new Set(row.slice(2).map(n => n % 3).filter(n => n !== 2)).size);
+  assert.equal(requests - before, Number(row.slice(2).some(n => n % 3 !== 2)));
   assert.equal(route.id, id);
   const save = {};
   const game = createTourCore([], save, resolve);
@@ -171,5 +171,81 @@ await assert.rejects(resolveWalk(walkId(withPack[0]), cities, toWorld, { fetchDa
   assert.deepEqual(await loadWalks(region, cities, toWorld, {
     signal: parsing.signal, fetchData: cancelDuringDecode,
   }), []);
+}
+
+// A province request can hang before headers or while reading the body.
+// Use a virtual clock and a transport that ignores abort, then let its
+// malformed response arrive after a successful retry.
+{
+  const { mock } = await import('node:test');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const city = withPack[0], id = walkId(city);
+    const original = await resolveWalk(id, cities, toWorld);
+    const controller = new AbortController();
+    const events = [];
+    let release, signal;
+    const stalled = (rows, cities, project, options) => {
+      signal = options.signal;
+      const fetchData = () => new Promise(resolve => { release = resolve; });
+      return loadWalks(rows, cities, project, { ...options, fetchData });
+    };
+    let offline = true;
+    const load = walkLoader(controller.signal, (...args) =>
+      (offline ? stalled : loadWalks)(...args));
+    const open = () => load([withPack], cities, toWorld,
+      ([walk]) => events.push(walk.id), error => events.push(error.message));
+    const pending = open();
+    mock.timers.tick(14999);
+    assert.equal(signal.aborted, false);
+    mock.timers.tick(1);
+    assert.ok(signal.aborted);
+    await pending;
+    assert.deepEqual(events, ['Walk data timeout']);
+    offline = false;
+    await open();
+    let decoded = false;
+    release({ ok: true, json() { decoded = true; return null; } });
+    await Promise.resolve();
+    assert.equal(decoded, false);
+    assert.deepEqual(events, ['Walk data timeout', id]);
+
+    // Closing a stalled view releases the waiter without displaying an error.
+    offline = true;
+    const closed = open();
+    controller.abort();
+    await closed;
+    assert.ok(signal.aborted);
+    mock.timers.tick(20000);
+    assert.deepEqual(events, ['Walk data timeout', id]);
+
+    const save = { tour: { done: { [city]: 123 } } };
+    const game = createTourCore([], save);
+    game.start(id, original);
+    visit(game, original.stops[0]);
+    const entry = structuredClone(save.tour.active);
+    let body, bodySignal;
+    const fetchData = async (url, options) => {
+      bodySignal = options.signal;
+      return { ok: true, json: () => new Promise(resolve => { body = resolve; }) };
+    };
+    const restored = createTourCore([], save, key =>
+      resolveWalk(key, cities, toWorld, offline ? { fetchData } : {}));
+    await Promise.resolve();
+    assert.equal(typeof body, 'function');
+    mock.timers.tick(15000);
+    assert.ok(bodySignal.aborted);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(save.tour.active, entry);
+    assert.ok(restored.pending);
+    offline = false;
+    await restored.restore();
+    body(null);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(restored.next().stop.name, original.stops[1].name);
+    assert.deepEqual(restored.progress(id), [original.stops[0].name]);
+  } finally {
+    mock.timers.reset();
+  }
 }
 console.log('[PASS] hidden walk unlock, pause, import, single completion and cancellation');

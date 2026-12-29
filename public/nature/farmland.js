@@ -100,7 +100,42 @@ export function createFarmland(env, scene) {
   let yards = dryingYards();
   let asked = false;
   let retryAt = 0, retryDelay = 1000;
-  let pans = null;
+  // A missing optional file must neither hold up the registry nor be
+  // abandoned after the registry succeeds. Poll only on mainland ticks.
+  let pendingSalt = null;
+  function optional(load) {
+    let busy = false, complete = false, after = 0, delay = 5000;
+    async function fetchOnce(farms) {
+      busy = true;
+      try {
+        await load(farms);
+        complete = true;
+        wait = looks = 0;
+      } catch {
+        after = performance.now() + delay;
+        delay = min(120000, delay * 2);
+      } finally {
+        busy = false;
+      }
+    }
+    return function request(initial = false, farms = data) {
+      if (!busy && !complete && (initial || performance.now() >= after)) fetchOnce(farms);
+    };
+  }
+  const requestSalt = optional(async () => {
+    const result = await env.json('nature/salt-pans.json', env.signal);
+    if (dead) return;
+    const at = result?.at;
+    if (!Array.isArray(at) || !at.length || at.length % 2 || !at.every(Number.isSafeInteger)) {
+      throw Error('Invalid salt-pan coordinates');
+    }
+    pendingSalt = saltBlocks(result);
+  });
+  const requestDistrict = env.unzip && optional(async farms => {
+    const bytes = await env.unzip('nature/farm-districts.bin', env.signal);
+    const registry = await farms;
+    if (!dead) pendingDistrict = readFarmDistricts(bytes, registry, CELL);
+  });
   function reconnect() {
     retryAt = 0;
     retryDelay = 1000;
@@ -320,6 +355,13 @@ export function createFarmland(env, scene) {
     for (const k of blocks.keys()) if (!wanted.has(k)) blocks.delete(k);
     // Switch between passes so an unfinished block cannot reintroduce
     // the nearest-centre profile after the correction has run.
+    if (pendingSalt) {
+      salt = pendingSalt;
+      pendingSalt = null;
+      for (const [key, block] of blocks) {
+        if (block && salt.has(key)) block.replan = true;
+      }
+    }
     if (pendingDistrict) {
       districtAt = pendingDistrict;
       pendingDistrict = null;
@@ -523,12 +565,10 @@ export function createFarmland(env, scene) {
         if (!asked && (!retryAt || performance.now() >= retryAt)) {
           asked = true;
           if (retryAt) globalThis.removeEventListener?.('online', reconnect);
-          // without the list of salt pans the fields are drawn all the same
-          pans ??= env.json('nature/salt-pans.json').then(d => {
-            if (!dead) salt = saltBlocks(d);
-          }, () => { pans = null; });
+          // Only first entry and a real online event bypass the optional backoff.
+          requestSalt(!retryAt);
           const farms = registry();
-          farms.then(async d => { await pans; if (!dead) data = d; }, () => {
+          farms.then(d => { if (!dead) data = d; }, () => {
             if (dead) return;
             // A rejected fetch can settle before the very next frame.
             asked = false;
@@ -536,19 +576,12 @@ export function createFarmland(env, scene) {
             retryDelay = min(8000, retryDelay * 2);
             globalThis.addEventListener?.('online', reconnect, { once: true });
           });
-          // Do not block the first frame on the optional index.
-          if (env.unzip) {
-            Promise.all([farms, env.unzip('nature/farm-districts.bin')])
-              .then(([registry, bytes]) => {
-                if (dead) return;
-                pendingDistrict = readFarmDistricts(bytes, registry, CELL);
-                wait = looks = 0;
-              })
-              .catch(() => { /* offline or stale file: keep the nearest-centre lookup */ });
-          }
+          requestDistrict?.(!retryAt, farms);
         }
         return;
       }
+      requestSalt();
+      requestDistrict?.();
       calendar();
       if (lamp) uniforms.uFrmFill.value.copy(lamp).multiplyScalar(.35);
       if (scene.fog) uniforms.uFrmSky.value.copy(scene.fog.color);
@@ -568,7 +601,7 @@ export function createFarmland(env, scene) {
       dead = true;
       globalThis.removeEventListener?.('online', reconnect);
       hide();
-      districtAt = pendingDistrict = data = registryRequest = null;
+      districtAt = pendingDistrict = pendingSalt = data = registryRequest = null;
       if (scene.userData.farms?.blocks === blocks) delete scene.userData.farms;
       for (const m of [pieces, trees]) {
         if (!m) continue;

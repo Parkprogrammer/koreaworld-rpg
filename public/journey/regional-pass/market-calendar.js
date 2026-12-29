@@ -1,5 +1,5 @@
-// The two dates in a SEMAS pair refer to the last decimal digit of a Korean civil day.
-// Months restart at 1. Adding five days to a timestamp would drift in February.
+import { gameNow } from '../../lib/game-day.js';
+// SEMAS days use the last KST date digit, resetting each month.
 const DAY = 86400000;
 const OFFSET = 9 * 3600000;
 
@@ -18,8 +18,8 @@ function valid(day) {
   return Number.isInteger(day) && day >= 1 && day <= 5;
 }
 
-// Calculate all five cycles together once per listing, independently of market count.
-export function marketCalendar(now = Date.now()) {
+// One table per listing.
+export function marketCalendar(now = gameNow()) {
   const start = koreanDay(now);
   if (!Number.isFinite(start)) return null;
   const days = [null, [], [], [], [], []];
@@ -32,14 +32,13 @@ export function marketCalendar(now = Date.now()) {
   return { start, days };
 }
 
-export function serviceDate(first, now = Date.now()) {
+export function serviceDate(first, now = gameNow()) {
   if (!valid(first)) return null;
   const calendar = marketCalendar(now);
   return calendar ? dateString(calendar.start + calendar.days[first][0]) : null;
 }
 
-// These are the next regular market dates. They make no assumptions about closures,
-// daily opening hours or how long a real delivery could take.
+// Regular dates only, without closures or transit times.
 export function deliveryWindow(first, second, calendar) {
   if (!valid(first) || !valid(second) || !calendar) return null;
   const pickup = calendar.days[first][0];

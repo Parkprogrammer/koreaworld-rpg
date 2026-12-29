@@ -54,7 +54,7 @@ const normalize = value => value.normalize('NFC').toLowerCase().replace(/[\s'()-
 // current words, without adding another per-site index or holding past queries.
 export function directoryTerms(query, rawNames = false) {
   return query.trim().split(/\s+/).map(normalize).filter(Boolean).map(text => ({
-    text, latin: /[a-z]/.test(text), ranges: letterRanges(text, rawNames),
+    text, rawNames, latin: /[a-z]/.test(text), ranges: letterRanges(text, rawNames),
     qualified: /^[가-힣]{1,6}[시군]./.test(text), numeric: /^\d+$/.test(text),
   }));
 }
@@ -104,10 +104,18 @@ export function districtMatch(term, district, englishDistrict, name) {
   const { text, ranges, qualified, latin } = term;
   if (ranges) {
     if (containsRange(name, ranges) || containsRange(district, ranges)) return true;
-    return text.length > district.length && matchesAt(district, 0, ranges, 0, district.length) &&
-      containsRange(name, ranges, district.length);
+    if (text.length > district.length && matchesAt(district, 0, ranges, 0, district.length) &&
+        containsRange(name, ranges, district.length)) return true;
+  } else if (qualified && text.startsWith(district) && name.includes(text.slice(district.length))) return true;
+  // A province is already selected in the museum and heritage directories.
+  // Allow 안성청룡사 or 고령ㅈㅅㅅ, but only after the literal district
+  // stem and with at least two characters left for the site itself.
+  const stem = district.length - 1;
+  if (term.rawNames && text[0] === district[0] && stem >= 2 && text.length >= stem + 2 && /[시군]$/.test(district) &&
+      text.startsWith(district.slice(0, stem))) {
+    return ranges ? containsRange(name, ranges, stem) : name.includes(text.slice(stem));
   }
-  if (qualified && text.startsWith(district)) return name.includes(text.slice(district.length));
+  if (ranges) return false;
   if (latin && englishDistrict) {
     return text.length > englishDistrict.length && text.startsWith(englishDistrict) &&
       name.includes(text.slice(englishDistrict.length));
@@ -126,7 +134,32 @@ export function englishSite(value, lang) {
   });
 }
 
-// The search index belongs to a single open province. Keep distance order when filtering.
+// Share accessors across all sites. The translator and cached strings only
+// live as long as the open province. Paging in English needs labels but
+// never needs folded keys until the first search that can match them.
+class HeritageSite {
+  #area;
+  #label;
+  #search;
+
+  constructor(id, district, name, type, stamp, x, z, distance, area) {
+    this.id = id;
+    this.district = district;
+    this.name = name;
+    this.type = type;
+    this.stamp = stamp;
+    this.x = x;
+    this.z = z;
+    this.distance = distance;
+    this.#area = area;
+  }
+
+  get enName() { return this.#label ??= this.#area.en(this.name); }
+  get enDistrict() { return this.#area.label ??= this.#area.en(this.district); }
+  get enSearch() { return this.#search ??= normalize(this.enName); }
+  get districtSearch() { return this.#area.search ??= normalize(this.enDistrict); }
+}
+
 export function heritageRows(data, province, { x, z }, toXZ, en = s => s) {
   if (data?.v !== 1 || data.province !== province || !Array.isArray(data.rows) ||
       !data.rows.length || data.rows.length > 2000) throw Error('Unexpected heritage schema');
@@ -139,15 +172,8 @@ export function heritageRows(data, province, { x, z }, toXZ, en = s => s) {
         lat < 33 || lat > 39 || lon < 124 || lon > 132) throw Error('Invalid heritage record');
     const [mx, mz] = toXZ(lat, lon);
     let area = districts.get(district);
-    if (!area) {
-      const label = en(district);
-      area = { label, search: normalize(label) };
-      districts.set(district, area);
-    }
-    const enName = en(name), enDistrict = area.label;
-    return { id, district, name, type, enName, enDistrict, stamp, x: mx, z: mz,
-      distance: Math.hypot(mx - x, mz - z),
-      enSearch: normalize(enName), districtSearch: area.search };
+    if (!area) districts.set(district, area = { en });
+    return new HeritageSite(id, district, name, type, stamp, mx, mz, Math.hypot(mx - x, mz - z), area);
   });
   return rows.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
 }
@@ -161,7 +187,7 @@ export function findHeritage(rows, { query = '', district, type, stamp } = {}) {
     for (const term of terms) {
       if (term.numeric && row.id.includes(term.text)) continue;
       if (term.ranges) {
-        if (!districtMatch(term, row.district, row.districtSearch, row.name)) return false;
+        if (!districtMatch(term, row.district, null, row.name)) return false;
         continue;
       }
       if (row.enSearch.includes(term.text) || row.districtSearch.includes(term.text)) continue;

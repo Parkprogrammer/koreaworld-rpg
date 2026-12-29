@@ -130,11 +130,37 @@ export function beginSite(job, env) {
 // Only publish interactions when the whole site has finished building.
 // Mountain markers and shelter benches have separate, local readers.
 export function publishSite(env, key, out) {
+  if (out?.binSlots) {
+    const bins = env.nature.bins ||= new Map();
+    if (!bins.size) {
+      // The mobile mesh budget can omit even a built site. Match the
+      // exact shape, as a replacement can have the same site key.
+      env.showBins = (built, drawn) => {
+        for (const [id, slots] of bins) {
+          const detail = built.get(id)?.near;
+          const hidden = !detail || drawn.get(id + '+') !== detail;
+          for (const slot of slots) slot.hidden = hidden;
+        }
+      };
+      env.shown.add(env.showBins);
+    }
+    bins.set(key, out.binSlots);
+  }
   if (out?.marker) (env.markers ||= new Map()).set(key, out.marker);
   if (out?.bench) (env.townBenches ||= new Map()).set(key, out.bench);
 }
 
 export function unpublishSite(env, key) {
+  const bins = env.nature?.bins;
+  const slots = bins?.get(key);
+  if (slots) {
+    for (const slot of slots) slot.hidden = true;
+    bins.delete(key);
+    if (!bins.size) {
+      env.shown.delete(env.showBins);
+      env.showBins = env.nature.bins = null;
+    }
+  }
   env.markers?.delete(key);
   env.townBenches?.delete(key);
 }
@@ -162,14 +188,17 @@ export function createNature({ THREE, atlas, line }, scene) {
   const at = { x: 0, z: 0 };
   const visit = new AbortController();
   const env = {
-    signal: visit.signal,
+    signal: visit.signal, nature: stats,
     THREE, H: (x, z) => G().heightAt(x, z), cover: (x, z) => G().coverAt(x, z),
     xz(lat, lon) { const o = G().manifest.origin; return [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz]; },
     json: (f, signal) => fetch(new URL('data/' + f, document.baseURI), { signal }).then(r => r.json()),
-    unzip: f => fetch(new URL('data/' + f, document.baseURI)).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); }), // a deflated file, as an ArrayBuffer
+    unzip: (f, signal) => fetch(new URL('data/' + f, document.baseURI), { signal }).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); }), // a deflated file, as an ArrayBuffer
+    // Optional batched surveys read only road lists already in the near cache.
+    get roadWaysAround() { return G()?.streamer?.roadWaysAround; },
     // nearest way whose edge lies within r: { way, d } (d: metres from its edge, below 0 on it). way: { pts [[x, z], ...], w, c, bridge }
     road(x, z, r) { let best = null, bd = r; for (const w of G().streamer.roadWaysAround(x, z, r + 20)) for (let i = 0; i + 1 < w.pts.length; i++) { const a = w.pts[i], b = w.pts[i + 1], d = segD(x, z, a[0], a[1], b[0], b[1]) - w.w / 2; if (d < bd) { bd = d; best = w; } } return best && { way: best, d: bd }; },
     free(x, z, r) { const g = G(), c = g.streamer.collider; if (g.coverAt(x, z) === 3 || c.kindAt(x, z) || onSkiRun(g.streamer.treeClear, x, z)) return false; at.x = x; at.z = z; return !c.hits(at, r + .1) && !env.road(x, z, r); },
+    shown: new Set(), // of (built, drawn) => {}: called when the shared mesh has changed, before the next frame. See public/grounds/motion
     get bare() { return bareAt(); }, get winter() { const m = new Date(Date.now() + 324e5).getUTCMonth(); return m > 10 || m < 2; }, get low() { return low(); }, swap: true, // a site may come in two versions: `was` names the one it replaces
   };
   const silver = createSilver(env, scene), domes = createDomes(env, scene), maisan = createDomes(env, scene, MAISAN), sanbang = createDomes(env, scene, SANBANG), halla = createDomes(env, scene, HALLA), ulsan = createDomes(env, scene, ULSAN), falls = createFalls(env, scene), weir = createWeir(env, scene), singok = createSingok(env, scene), woods = createLakeWoods(env, scene), hillWoods = createParkWoods(env, scene), sea = createSea(env), balloon = createBalloon(env, scene), farms = createWindFarms(env, scene), lights = createSeaLights(env, scene), sun = createSolarParks(env, scene), farmland = createFarmland(env, scene), seaFarms = createSeaFarms(env, scene, sea), squid = createSquidBoats(env, scene), flatWalk = createFlatWalk(sea, createMudPrints(env, scene), createDigPits(env, scene)), mudLife = createMudLife(env, scene, sea, flatWalk.at), winterBirds = createWinterBirds(env, scene), lakeIce = createLakeIce(env, sea);
@@ -202,7 +231,9 @@ export function createNature({ THREE, atlas, line }, scene) {
     const data = await m.load?.(env);
     if (!dead) mods.push({ m, data });
   }).catch(e => { if (!dead) stats.failed.push(String(e)); });
-  function drop(k) { const b = built.get(k), ex = G()?.streamer?.collider?.extra; built.delete(k); unpublishSite(env, k); if (ex && b.coll.length) { const s = new Set(b.coll); let n = 0; for (let i = 0; i < ex.length; i++) if (!s.has(ex[i])) ex[n++] = ex[i]; ex.length = n; } for (const o of b.ways) solidsOf()?.remove(o); for (const free of b.trees) free(); ver++; }
+  function drop(k) { release(k); built.delete(k); }
+  // solids and trees go before a site is built anew, its shape stays in sight until the new one is there
+  function release(k) { const b = built.get(k), ex = G()?.streamer?.collider?.extra; unpublishSite(env, k); if (ex && b.coll.length) { const s = new Set(b.coll); let n = 0; for (let i = 0; i < ex.length; i++) if (!s.has(ex[i])) ex[n++] = ex[i]; ex.length = n; } for (const o of b.ways) solidsOf()?.remove(o); for (const free of b.trees) free(); b.coll = b.ways = b.trees = []; ver++; }
   // letters become quads of the shared mesh, in the layout of sculpt().done() plus the place in the glyph sheet
   function letters(W, ax, az) {
     const Pp = [], Uu = [], Ii = [], C = [], F = [], uv = [0, 0, 0, 0];
@@ -215,7 +246,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     raf = 0; const t0 = performance.now(), j = jobs[0]; if (!j || dead) return;
     // Leave queued sites visible until their own build slice. Release
     // the old solids before the first placement check to avoid self-hits.
-    if (built.has(j.k)) drop(j.k);
+    if (built.has(j.k) && !j.out) release(j.k);
     let r;
     try {
       beginSite(j, env);
@@ -232,7 +263,7 @@ export function createNature({ THREE, atlas, line }, scene) {
       const words = atlas && o?.words.length ? letters(o.words, ax, az) : null;
       if (atlas && near.n && o?.nearWords?.length) near.words = letters(o.nearWords, ax, az);
       if (words || near.words) atlas.flush();
-      built.set(j.k, { ways, version: j.version, requires: o?.requires, trees: o?.crowns.length ? plantCrowns(G().streamer, o.crowns) : [], x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, shaded: j.m.SHADED, far: o ? o.far.done(ax, az) : { n: 0 }, near, coll: o ? o.coll : [], words });
+      built.set(j.k, { ways, version: j.version, requires: o?.requires, given: o?.given, trees: o?.crowns.length ? plantCrowns(G().streamer, o.crowns) : [], x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, shaded: j.m.SHADED, far: o ? o.far.done(ax, az) : { n: 0 }, near, coll: o ? o.coll : [], words });
       publishSite(env, j.k, o);
       if (o?.coll.length) G().streamer.collider.extra.push(...o.coll); ver++;
     }
@@ -272,7 +303,7 @@ export function createNature({ THREE, atlas, line }, scene) {
     lx = P.x; lz = P.z; seen = ver;
     const L = low(), parts = [], big = [];
     for (const [id, b] of built) appendSite(parts, big, id, b, D(b), L);
-    stats.tris = pool.show(parts.sort((a, b) => a.d - b.d), L ? LOW : CAP) / 3; stats.sites = built.size;
+    stats.tris = pool.show(parts.sort((a, b) => a.d - b.d), L ? LOW : CAP) / 3; stats.sites = built.size; for (const look of env.shown) look(built, pool.drawn);
     if (big.length && !own) { own = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6, where: WORN }), null, 'nature-large'); own.U.uNatFill.value = pool.U.uNatFill.value; }
     if (own) { own.mesh.castShadow = big.some(q => !built.get(q.id.replace(/\+$/, ''))?.shaded); stats.large = own.show(big.sort((a, b) => a.d - b.d)) / 3; if (!big.length) { own.dispose(); own = null; } }
   }, 500);

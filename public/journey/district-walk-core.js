@@ -1,8 +1,7 @@
 import { walkRows, walkProvinceHints } from './district-walk-data.js';
 import { SCENE_BASE, readWalkSite, signature, walkId, visitedCity } from './district-walk-sites.js';
-import { provinces, types } from './heritage-directory-core.js';
-import { treeProvinces } from './tree-directory-core.js';
-import { regionalPhotoRows } from './photo-data.js';
+import { types } from './heritage-directory-core.js';
+import { incompatible, readWalkPack } from './district-walk-pack.js';
 import { loopLen, REACH_M } from './tour-core.js';
 
 // Use the same arrival boundary as tour.step, without loading adjacent packs.
@@ -15,38 +14,23 @@ export function nearbyWalkProvince(position) {
   return province;
 }
 
-function incompatible() {
-  globalThis.dispatchEvent?.(new Event('koop:skew'));
-  throw Error('Unexpected walk catalogue');
-}
-
-async function readPack(sources, province, fetchData, signal) {
-  const [, , url] = sources.find(s => s[0] === province) || [];
-  if (!url) return incompatible();
-  const response = await fetchData(url, { signal });
-  if (signal?.aborted) return;
-  if (!response.ok) throw Error('Walk data ' + response.status);
-  const data = await response.json();
-  // A previous province must not trigger a catalogue refresh after a switch.
-  if (signal?.aborted) return;
-  if (data?.province !== province || data.v !== 1 || !Array.isArray(data.rows) ||
-      !data.rows.length || data.rows.length > 2000) return incompatible();
-  return data.rows;
-}
-
-// Only unpack the province being viewed. Single-route recovery requests no
-// catalogue if the selected stops do not reference it.
+// Photo-only walks need no request. Mixed routes include the selected photos.
 export async function loadWalks(rows, cities, toXZ, { signal, fetchData = fetch } = {}) {
   if (signal?.aborted || !rows.length) return [];
   const province = rows[0][0].split(' ')[0];
-  const needs = source => rows.some(row => row.some((r, i) => i >= 2 && r % 3 === source));
-  const [trees, heritage] = await Promise.all([
-    needs(0) && readPack(treeProvinces, province, fetchData, signal),
-    needs(1) && readPack(provinces, province, fetchData, signal),
-  ]);
-  if (signal?.aborted) return [];
-  const album = rows.some(row => row.some((r, i) => i >= 2 && r % 3 === 2 && r < SCENE_BASE * 3));
-  const packs = { trees, heritage, photos: album && regionalPhotoRows() };
+  const needsPack = rows.some(row => row.some((r, i) => i >= 2 && r % 3 !== 2));
+  let packs;
+  if (needsPack) {
+    packs = await readWalkPack(province, fetchData, signal);
+    if (signal?.aborted) return [];
+  } else {
+    const album = rows.some(row => row.some((r, i) => i >= 2 && r < SCENE_BASE * 3));
+    // Every current photo-only route uses local scenes. A future album-only
+    // route can still resolve without downloading a province pack.
+    const photos = album && (await import('./photo-data.js')).regionalPhotoRows();
+    if (signal?.aborted) return [];
+    packs = { photos };
+  }
   return rows.map(([id, expected, ...refs]) => {
     const city = cities.find(c => c.id === id);
     if (!city || !id.startsWith(province + ' ') || refs.length < 2 || refs.length > 3) return incompatible();
@@ -64,10 +48,38 @@ export async function loadWalks(rows, cities, toXZ, { signal, fetchData = fetch 
   });
 }
 
+// A stalled response (including its body) must release the directory's
+// retry action. On restore, reject rather than returning a missing walk:
+// the tour core keeps the player's pending progress on network failure.
+async function requestWalks(load, rows, cities, toXZ, options = {}) {
+  const { signal } = options;
+  if (signal?.aborted) return [];
+  const controller = new AbortController();
+  let timer, cancel;
+  const deadline = new Promise((resolve, reject) => {
+    cancel = () => {
+      resolve([]);
+      controller.abort();
+    };
+    signal?.addEventListener('abort', cancel, { once: true });
+    timer = setTimeout(() => {
+      reject(Error('Walk data timeout'));
+      controller.abort();
+    }, 15000);
+  });
+  try {
+    const result = load(rows, cities, toXZ, { ...options, signal: controller.signal });
+    return await Promise.race([deadline, result]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
+}
+
 export async function resolveWalk(id, cities, toXZ, options) {
   const row = walkRows().find(r => walkId(r[0]) === id);
   if (!row) return null;
-  const [walk] = await loadWalks([row], cities, toXZ, options);
+  const [walk] = await requestWalks(loadWalks, [row], cities, toXZ, options);
   return walk;
 }
 
@@ -101,7 +113,7 @@ export function walkLoader(parent, load = loadWalks) {
     current?.abort();
     const request = current = new AbortController();
     try {
-      const result = await load(rows, cities, toXZ, { signal: request.signal });
+      const result = await requestWalks(load, rows, cities, toXZ, { signal: request.signal });
       if (!request.signal.aborted) publish(result);
     } catch (error) {
       if (!request.signal.aborted) failed(error);

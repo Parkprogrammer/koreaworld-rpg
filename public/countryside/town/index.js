@@ -3,6 +3,7 @@
 //   Where: places.js and scripts/bake-country-towns.mjs. When: calendar.js, regions.js. What and how it is set out: plan.js. The ground: ground.js.
 //   Shop fronts, flag poles and name plates of the offices, market days and bus shelters belong to public/props/town-fronts.js, civic-sites.js, public/journey and
 //   public/props-ext/korea-stops.js.
+import { visitor } from '../../lib/visitor.js';
 import * as boards from './boards.js';
 import { dateOf } from './calendar.js';
 import * as clinic from './clinic.js';
@@ -24,7 +25,20 @@ export const FINE = 38;
 export const follows = 'at:';
 export const SHAPES = { ...boards, ...clinic, ...goods, ...monument, ...rental, ...shade, ...square, truck };
 
-export const load = async env => createPlaces((await env.json('country/towns.json')).towns, 32);
+export async function load(env) {
+  const game = globalThis.__game;
+  const data = createPlaces((await env.json('country/towns.json')).towns, 32);
+  // Share just the packed board reader for this scene. away() also runs
+  // on returning to Seoul, while the country survey itself stays loaded.
+  if (game && game === globalThis.__game && env.signal && !env.signal.aborted) {
+    const boards = data.boards;
+    game.townBoards = boards;
+    env.signal.addEventListener('abort', () => {
+      if (game.townBoards === boards) delete game.townBoards;
+    }, { once:true });
+  }
+  return data;
+}
 export function away(data) {
   detachBoard(data);
   data.clear();
@@ -35,6 +49,7 @@ export function away(data) {
 function boardMarker(site, piece, h) {
   const { role } = site.place;
   const kind = role === 'notice' && piece.shape === 'mapBoard' ? 'board'
+    : role === 'rental' && piece.shape === 'rentalSign' ? 'yard'
     : role === 'rest' && piece.shape === 'shelter' ? 'rest'
     : role === 'square' && piece.shape === 'flowerTower' ? 'flowers'
     : role === 'square' && ['lightTree', 'lightArch'].includes(piece.shape) ? 'lights'
@@ -60,8 +75,33 @@ function detachBoard(data) {
   const active = data.board;
   if (!active) return;
   if (active.slot.reader === active) active.slot.reader = null;
+  active.controller?.abort();
   active.nearby = null;
   data.board = null;
+}
+
+async function openSorter(reader, place, active, lang) {
+  if (!active() || reader.pending || reader.current) return;
+  reader.pending = true;
+  try {
+    const url = new URL('./postal-guide.js', import.meta.url);
+    const { openParcels } = await import(url.href);
+    if (!active()) return;
+    reader.current = active;
+    const controller = reader.controller = new AbortController();
+    const release = () => {
+      if (reader.controller !== controller) return;
+      reader.current = reader.controller = null;
+    };
+    await openParcels({ place, active, signal:controller.signal, release });
+  } catch {
+    reader.controller?.abort();
+    reader.current = reader.controller = null;
+    if (active()) reader.interact.show(lang ? 'Parcel locker' : '무인택배함',
+      [lang ? 'Could not load the sorting game.' : '분류 게임을 불러오지 못했습니다.'], []);
+  } finally {
+    reader.pending = false;
+  }
 }
 
 function boardReader(game, slot, board, marker, nearby, env) {
@@ -69,12 +109,47 @@ function boardReader(game, slot, board, marker, nearby, env) {
   const active = p => game === globalThis.__game && slot.reader === reader && game.interact === reader.interact &&
     game.st.mode === 'walk' && !game.st.metro && !game.st.home?.active &&
     !env.signal?.aborted && close(p) && env.markers.get('town:' + board.k) === marker;
+  const yard = marker.kind === 'yard';
+  let lockerOwner;
   const reader = {
     game, slot, marker, nearby, interact:game.interact,
     near(x, z, out) {
       const p = game.st.pos;
       if (x !== p.x || z !== p.z || !active(p)) return;
       const lang = globalThis.__i18n?.on ? 1 : 0;
+      if (yard) {
+        const owns = visitor({ G:() => globalThis.__game, signal:env.signal });
+        out.push({ kind:'visit', x:marker.x, z:marker.z, d:Math.hypot(p.x-marker.x, p.z-marker.z),
+          r:5, icon:'🚜', label:lang ? 'Check farm equipment' : '농기계 기록 보기',
+          async run() {
+            if (!owns() || !active(game.st.pos) || reader.pending || reader.current) return;
+            reader.pending = true;
+            const current = () => owns() && active(game.st.pos);
+            try {
+              const url = new URL('./yard-guide.js', import.meta.url);
+              const { openYard } = await import(url.href);
+              if (!current()) return;
+              const controller = reader.controller = new AbortController();
+              reader.current = current;
+              const release = () => {
+                reader.current = null;
+                reader.controller = null;
+              };
+              return await openYard({ place:board.place, active:current, signal:controller.signal, map:game.map, release });
+            } catch {
+              reader.controller?.abort();
+              reader.current = reader.controller = null;
+              if (current()) reader.interact.show(lang ? 'Farm equipment' : '농기계 보유 기록',
+                [lang ? 'Could not load the records.' : '농기계 자료를 불러오지 못했습니다.'], []);
+            } finally {
+              reader.pending = false;
+            }
+          },
+        });
+        return;
+      }
+      if (marker.lockers && !lockerOwner?.()) lockerOwner = visitor({ G:() => globalThis.__game, signal:env.signal });
+      const owner = lockerOwner;
       out.push({ kind:'visit', x:marker.x, z:marker.z, d:Math.hypot(p.x-marker.x, p.z-marker.z),
         r:5, icon:'🪧', label:lang ? 'Read town board' : '마을 안내판 읽기',
         run() {
@@ -82,7 +157,13 @@ function boardReader(game, slot, board, marker, nearby, env) {
           const lines = boardLines(board, marker, reader.nearby, env.markers, lang);
           const town = board.place.town;
           const title = lang ? (globalThis.__i18n.place?.(town) || town) + ' today' : town + ' 오늘의 풍경';
-          return reader.interact.show(title, lines, []);
+          if (!owner) return reader.interact.show(title, lines, []);
+          if (!owner()) return;
+          const current = () => owner() && active(game.st.pos);
+          return reader.interact.show(title, lines, [[
+            lang ? 'Sort postcodes' : '택배함 우편번호 분류', null,
+            () => { void openSorter(reader, board.place, current, lang); },
+          ]]);
         },
       });
     },
@@ -121,17 +202,19 @@ export function sites(places, x, z, r, env) {
       }
     }
     out.push(...place.sites);
-    if (place.role !== 'notice' || !env.markers || Math.abs(place.x-x) > 12 || Math.abs(place.z-z) > 12) continue;
+    if ((place.role !== 'notice' && place.role !== 'rental') || !env.markers ||
+        Math.abs(place.x-x) > 16 || Math.abs(place.z-z) > 16) continue;
     const site = place.sites[0], at = env.markers.get('town:' + site.k);
-    if (at?.kind !== 'board') continue;
+    if (at?.kind !== (place.role === 'rental' ? 'yard' : 'board')) continue;
     const d = Math.hypot(at.x-x, at.z-z);
     if (d < closest) { closest = d; marker = at; board = site; }
   }
   const game = globalThis.__game;
-  if (places.board && (places.board.game !== game || places.board.interact !== game?.interact || places.board.marker !== marker || env.signal?.aborted)) detachBoard(places);
+  if (places.board && (places.board.game !== game || places.board.interact !== game?.interact || places.board.marker !== marker ||
+      (places.board.current && !places.board.current()) || env.signal?.aborted)) detachBoard(places);
   if (board && game?.st && game.interact?.register && !env.signal?.aborted) {
     const reader = places.board ||= boardReader(game, boardSlot(game.interact), board, marker, out, env);
-    reader.nearby = out;
+    reader.nearby = marker.kind === 'yard' ? null : out;
     reader.slot.reader = reader;
   }
   return out;
@@ -144,6 +227,9 @@ export function* build(site, env, out) {
     if (h) {
       SHAPES[piece.shape](h, piece);
       out.marker ||= boardMarker(site, piece, h);
+      // A planned locker can be culled by the local terrain or collision test.
+      // The board is drawn first. Offer sorting only when both pieces exist.
+      if (piece.shape === 'lockers' && out.marker?.kind === 'board') out.marker.lockers = true;
     }
     yield;
   }

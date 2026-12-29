@@ -28,6 +28,7 @@ import { createZeroHitch, warmHidden } from './zero-hitch.js';
 import { getJ, loadSeoulBootData } from './seoul-boot.js';
 import { cgcFloorAt, cgcUnder } from './cheonggyecheon.js';
 import { createWalking } from './walking.js';
+import { nightRoads } from './night-flight.js';
 import { landmarkModule, modelModule, modelTask } from './model-module.js';
 import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createSuitUp } from './suit-up.js';
@@ -137,7 +138,7 @@ try {
   farShadow = (await farMod)?.createFarShadow?.({ THREE, scene, sun, renderer, version: () => streamer?.committedCount });
   await step(UI.st[0], .5);
   const terrainOverview = buildTerrainOverview(scene, renderer.isWebGLRenderer && renderer.getContext().getExtension('WEBGL_multi_draw'));
-  hanRiver = (await hanMod)?.default(hanRiverDeps()).buildHanRiverSystem(scene, manifest.origin, undefined, renderer) ?? null; // without it the game runs with no river
+  hanRiver = (await hanMod)?.default(hanRiverDeps()).buildHanRiverSystem(scene, manifest.origin, undefined, renderer, camera.position) ?? null; // without it the game runs with no river
   await step(UI.st[1], .6);
   streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias);
   coll = streamer.collider;
@@ -164,11 +165,8 @@ try {
     renderer, scene, camera, sky, sun, sunDir, hemi, streamer, overviewMaterial: terrainOverview?.mat,
     landmarks: { setTod: p => R.landmarks?.setTod?.(p), setCutaway: on => R.landmarks?.setCutaway?.(on) }, onToast: toast, here: () => toLL(P.x, P.z),
   });
-  await tiles;
-  await step(UI.st[3], .9);
-  map = makeMap(manifest, streamer, UI.map);
-  // Apply the requested preset before shader warm-up, even on desktop
-  // where the touch module remains lazy.
+  // Leave the requests in flight, but select the preset before yielding.
+  // Even a cached grid resumes at the first await in runTJ to build its mesh.
   if (forceLow || lite) env.setQuality('low', false, true);
   else { // The menu (public/ui/menu.js) loads only after Start. Make its choice of a saved preset, or Low on touch screens and weak Intel
     // chips, here, so the shaders built while loading already have its lights and shadows; otherwise Low built them all twice.
@@ -176,6 +174,9 @@ try {
     const touch = qP.get('touch') === '1' || qP.get('touch') !== '0' && matchMedia?.('(pointer: coarse)').matches;
     if (['high', 'med', 'low'].includes(q)) env.setQuality(q, false, true); else if (!q && (touch || weakChip(renderer, D))) env.setQuality('low', false, true);
   }
+  await tiles;
+  await step(UI.st[3], .9);
+  map = makeMap(manifest, streamer, UI.map);
 } catch (e) { $('ld-status').open = true; $('ld-scene').textContent = '불러오지 못했습니다'; $('lmsg').textContent = (boot.ui?.st[8] || '') + e.message; console.error(e); throw e; }
 
 const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
@@ -581,13 +582,14 @@ const border = regionTravel(streamer, () => {
 }, toast);
 // Terrain for an earlier choice can arrive after the player picked another place.
 let changingWorld = false, travelId = 0;
+// A phone ride may end while waiting for tiles, even without another teleport.
+const tripEnded = (id, options) => id !== travelId || options?.signal?.aborted;
 async function teleport(x, z, prepared = false, options) {
-  if (prepared !== true) {
-    if (border.busy || changingWorld) return false;
-    travelId++;
-    if (border.needed(x,z) && !await border.travel(x,z)) return false;
+  if (options?.signal?.aborted || prepared !== true && (border.busy || changingWorld)) return false;
+  const id = prepared === true ? travelId : ++travelId;
+  if (prepared !== true && border.needed(x,z)) {
+    if (!await border.travel(x,z) || tripEnded(id, options)) return false;
   }
-  const id = travelId;
   st.metro?.cancel();
   R.hw?.ride?.release(st);
   trip.stop();
@@ -596,12 +598,12 @@ async function teleport(x, z, prepared = false, options) {
   if (st.mode !== 'fly' && !inCore(x, z)) {
     if (prepared !== true && !streamer.groundReady(x, z)) {
       await streamer.ensureArrivalGround(x, z).catch(e => console.warn('[arrival ground]', e));
-      if (id !== travelId) return false;
+      if (tripEnded(id, options)) return false;
     }
-    const floor = scene.userData.prepareCoast?.(x, z, () => id === travelId);
+    const floor = scene.userData.prepareCoast?.(x, z, () => !tripEnded(id, options));
     if (floor) {
       await floor;
-      if (id !== travelId) return false;
+      if (tripEnded(id, options)) return false;
     }
   }
   // A walking surface may stream in after snapY. Keep the exact requested
@@ -612,18 +614,21 @@ async function teleport(x, z, prepared = false, options) {
   if (Mh(x - P.x, z - P.z) > 1800) { warmFrames.rearm(6); streamer.preempt(x, z); window.__game?.frameGuard?.rest(12); }
   const snapY = () => { settleArrival(coll, P, surfaceAt); if (st.mode === 'fly') P.y += 40; };
   P.set(x, 0, z); snapY(); st.vy = 0; velVec.set(0, 0, 0); syncP();
+  options?.onMove?.(); // The position has changed. Arrival scenery can still be cancelled.
   R.npc?.onTeleport?.(P);
   streamer.update(P, null, true, camera); zones.update(P); traffic.onTeleport(P, 1); quests?.onTeleport?.(P); subway.refreshHeights?.(P);
   snapY(); syncP(); updateHud(1);
   await ensureZones();
-  if (id !== travelId) return false;
+  if (tripEnded(id, options)) return false;
   if (zones?.ensureAt && zones?.activeAt?.(x, z)) {
     await zones.ensureAt(x, z);
-    if (id !== travelId) return false;
+    if (tripEnded(id, options)) return false;
     P.y = surfaceAt(P.x, P.z) + (st.mode === 'fly' ? 40 : 0); syncP();
   }
-  await ensureLandmarks(); await R.landmarks?.ensureNear?.(P, true);
-  if (id !== travelId) return false;
+  await ensureLandmarks();
+  if (tripEnded(id, options)) return false;
+  await R.landmarks?.ensureNear?.(P, true);
+  if (tripEnded(id, options)) return false;
   landmarks.update(P, camera, clock.elapsedTime, true);
   if (prepared && st.mode === 'walk') snapY();
   updateHud(1); map.drawMini(st, camera, true);
@@ -634,15 +639,15 @@ let arrive;
 const arriving = import(/* @vite-ignore */ new URL('ui/arrive.js', D.baseURI).href).then(m => { arrive = m; }).catch(e => console.warn('[arrive]', e));
 const stage = () => [...streetProps, R.busStops, R.rooftops];
 async function safeTeleport(x, z, label, lat, lon, options) {
-  if (border.busy || changingWorld) return false;
+  if (border.busy || changingWorld || options?.signal?.aborted) return false;
   const go = onP => land(x, z, label, options, onP);
   const covered = arrive && !options?.spawn && ldEl.style.display === 'none' && !D.hidden && !window.__loopHook && !st.metro && !photo
     && !streamer.signState(Math.floor(x / 500), Math.floor(z / 500)) && !border.needed(x, z);
-  if (await (covered ? arrive.travel(G, label, go, { props: stage, off() { if (!border.busy) { travelId++; changingWorld = false; } } }) : go()) === false) return false;
+  if (await (covered ? arrive.travel(G, label, go, { props: stage, signal: options?.signal, off() { if (!border.busy) { travelId++; changingWorld = false; } } }) : go()) === false || options?.signal?.aborted) return false;
   toast(HP[3] + (label?.replace(/,(?=\S)/g, ', ') || $(HP[12])?.textContent || T[27])); // 📍로 시작해 줄 맨 앞에 선다. 좌표 숫자는 알림에 쓰지 않는다. 두 곳을 묶은 이름('A,B')은 쉼표 뒤를 띄운다 (23차)
 }
 async function land(x, z, label, options, onP) {
-  if (border.busy || changingWorld) return false;
+  if (border.busy || changingWorld || options?.signal?.aborted) return false;
   const id = ++travelId;
   tmp.set(x, 0, z); clampW(tmp);
   streetProps.preload?.(tmp); // Fetch regional layers alongside destination terrain.
@@ -653,6 +658,7 @@ async function land(x, z, label, options, onP) {
   changingWorld = transition || !!streamer.korea?.north;
   try {
     if (transition && !await border.travel(tx,tz,options?.spawn)) return false;
+    if (tripEnded(id, options)) return false;
     if (options?.approach && st.mode !== 'fly') {
       const view = streamer.korea?.north?.view(label,tx,tz);
       if (view) {
@@ -664,9 +670,9 @@ async function land(x, z, label, options, onP) {
     // still have moved the landing point to a different street.
     if (!inCore(tx, tz) && !(transition && streamer.korea?.north && tx === x && tz === z))
       await streamer.ensureInitial(tx, tz, onP);
-    if (id !== travelId) return false;
+    if (tripEnded(id, options)) return false;
     await teleport(tx, tz, true, options);
-    if (id !== travelId) return false;
+    if (tripEnded(id, options)) return false;
   } finally {
     if (id === travelId) changingWorld = false;
   }
@@ -675,7 +681,7 @@ async function land(x, z, label, options, onP) {
     let [g, roof] = arrivalLevels(coll, P, surfaceAt);
     if (roof > g + .5 && !streamer.nearestRoad(P.x, P.z, 55)) {
       await streamer.ensureInitial(P.x, P.z);
-      if (id !== travelId) return false;
+      if (tripEnded(id, options)) return false;
       [g, roof] = arrivalLevels(coll, P, surfaceAt);
     }
     if (roof > g + .5) { const r = streamer.nearestRoad(P.x, P.z, 55); if (r) P.set(r.x, surfaceAt(r.x, r.z), r.z); else P.y = roof; }
@@ -794,7 +800,11 @@ const upSun = (x, y, z) => {
   placeSun(sun, sunDir, x, y, z, g, alt, S, st.mode === 'fly');
   farShadow?.update(x, g, z, alt, sunDir);
 };
-let flightGlow, loadingGlow, cityBlocks, loadingBlocks;
+const updateNightRoads = nightRoads(scene, async cancelled => {
+  const { flightLights } = await modelModule('app-ext/flight-lights.js')();
+  if (!cancelled()) return flightLights(manifest.mapRoads, heightAt, coverAt, nightUniform, { value: 0 }, { THREE, bridgeSurfaceAt, cancelled });
+});
+let cityBlocks, loadingBlocks;
 // Depth is finest just behind the near plane. At 30 cm two surfaces 2 km away have to lie a metre apart to keep their order, so bridges,
 // lane paint and tower walls flickered in flight. In open air the plane moves out to 2.4 m, in steps so that it rarely changes.
 // Below 30 m trees, poles and wires are close. 2.5: the corners of a wide picture reach that much further than its middle.
@@ -812,26 +822,14 @@ const upFog = h => {
   if (camera.near !== near) { camera.near = near; upCam(); }
   const alt = Mx(0, h); scene.fog.near = (env?.fogNear ?? 260) + alt * 2.5; scene.fog.far = (env?.fogFar ?? 5800) + alt * 6; env?.setAltitude(alt);
   const light = nightUniform.value;
-  if (alt > 75 && light > .44 && manifest?.mapRoads && !loadingGlow) {
-    loadingGlow = modelModule('app-ext/flight-lights.js')().then(async ({ flightLights }) => {
-      flightGlow = await flightLights(manifest.mapRoads, heightAt, coverAt, nightUniform, { value: 0 }, { THREE, bridgeSurfaceAt });
-      scene.add(flightGlow);
-    }).catch(e => console.warn('Seoul road lights', e));
-  }
-  const overSeoul = Ma(camera.position.x) < 24000 && Ma(camera.position.z) < 24000;
+  const distance = Mx(Ma(camera.position.x), Ma(camera.position.z)), overSeoul = distance < 24000;
+  if (manifest?.mapRoads) updateNightRoads(distance, alt, light);
   if (!loadingBlocks && overSeoul && light > .44 && alt > 60 && streamer?.hlod) {
     loadingBlocks = Promise.all([modelModule('app-ext/night-buildings.js')(), getJ(assetUrl('data/seoul-night-buildings.bin'), 'arrayBuffer')])
       .then(([m, buf]) => { cityBlocks = m.nightBuildings(scene, streamer.hlod, buf, heightAt, { THREE, planes, inSphere, ROOF_PALETTE, CHUNK_SIZE }); })
       .catch(e => console.warn('Seoul night buildings', e));
   }
   cityBlocks?.update(camera.position, overSeoul && light > .44 && alt > 80);
-  if (flightGlow) {
-    flightGlow.visible = light > .44 && alt > 100 && Ma(camera.position.x) < 30000 && Ma(camera.position.z) < 30000;
-    const u = flightGlow.material.uniforms;
-    u.time.value = performance.now() * .001;
-    u.altitude.value = alt;
-    u.horizon.value = scene.fog.far;
-  }
   const tf = Mx(24e3, alt * 10); if (Ma(camera.far - tf) > 25) { camera.far = tf; upCam(); }
 };
 let vistaT = 0, camSY = NaN;

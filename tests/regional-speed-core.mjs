@@ -79,6 +79,17 @@ console.log('[PASS] 3. edge limits, estimate kept and flagged elsewhere');
   assert.deepEqual(asked, ['index.json', '2_-1.bin']);
   for (let k = 2; k < 8; k++) packs.ready(X0 + 8000 + TILE * k, Z0 + 8000, 14); await tick();
   assert.ok(packs.size <= 4, 'old tiles are let go'); assert.equal(packs.tileAt(2, -1), null);
+  // Move away with a request still in flight. Keep its result for the return trip.
+  let finish;
+  const trip = createLimitPacks(f => f === 'index.json' ? { tiles: ['2_-1'] } : new Promise(ok => { finish = ok; }));
+  trip.ready(X0 + 8000, Z0 + 8000, 0); await tick();
+  assert.equal(trip.ready(X0 + 8000, Z0 + 8000, 2), true);
+  trip.ready(X0 + 8000 + TILE, Z0 + 8000, 3); await tick();
+  assert.equal(trip.ready(X0 + 8000 + TILE, Z0 + 8000, 4), true);
+  finish(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)); await tick();
+  assert.equal(trip.late(), false, 'old limits must not rebuild the current graph');
+  assert.equal(trip.ready(X0 + 8000, Z0 + 8000, 5), true);
+  assert.equal(trip.apply({ edges: structuredClone(E) }, 0), 3);
   const down = createLimitPacks(() => Promise.reject(Error('offline')));
   assert.equal(down.ready(0, 0, 0), false); await tick(); await tick(); assert.equal(down.ready(0, 0, .1), true, 'a failed request does not hold the graph'); assert.equal(down.late(), false);
 }
@@ -97,7 +108,7 @@ console.log('[PASS] 4. tile loader');
     'after the class 3 junction in each direction, at the 80 to 50 change both ways, on the side road itself; none at the dead ends or for the alley');
   assert.equal(signAtStart(edges[0], edges, nodes), false); assert.equal(signAtStart(edges[4], edges, nodes), true);
   edges[4].vo = false; assert.ok(!got().some(s => s[1] === 50), 'an estimated limit gets no sign'); edges[4].vo = true;
-  edges[4].vl = 20 / 3.6; assert.ok(!got().some(s => s[0] === 'k600,0,750,0'), 'no face for 20 in the atlas'); edges[4].vl = 50 / 3.6;
+  edges[4].vl = 20 / 3.6; assert.ok(got().some(s => s[0] === 'k600,0,750,0' && s[1] === 20), 'posted 20 at the transition'); edges[4].vl = 50 / 3.6;
   for (const [k, v] of [['kr', 0], ['dead', 1], ['ys', [1]], ['c', 0], ['L', MIN_L - 1]]) { const old = edges[2][k]; edges[2][k] = v; assert.ok(!got().some(s => s[0] === 'k300,0,450,0'), k); edges[2][k] = old; }
   assert.equal(regionalSigns({ edges, nodes }, 450, 5000, 300, VALUES, signSpots).length, 0, 'none far from the player');
 }

@@ -1,7 +1,8 @@
 // Travel times are the game's illustrative minutes only. The player's
 // fast travel clock and the physical harbour ships are independent.
 import { piers } from './piers.js';
-import { distance, edges, itineraries, leg, nearest, lastDeparture } from './network.js';
+import { onShore } from './southern-shores.js';
+import { meetingDistance, edges, itineraries, leg, nearest, lastDeparture } from './network.js';
 import { prepare, remaining } from './connections.js';
 
 const DAY = 1440;
@@ -26,12 +27,15 @@ export function lastConnection(from, to, deadline = DAY - 1, exitOnly = false) {
   while (true) {
     let pier, route;
     for (const [id, candidate] of best) {
-      if (final.has(id) || (route && candidate.start <= route.start)) continue;
+      if (route && candidate.start <= route.start) continue;
       pier = id;
       route = candidate;
     }
     if (!route) return null;
     if (pier === from) return { from, to, ...route };
+    // Settled ports cannot improve again. The map holds only the
+    // pending routes, in discovery order for equal departure times.
+    best.delete(pier);
     final.add(pier);
     const limit = route.start - (route.legs.length ? CHANGE : 0);
     for (const edge of edges(pier)) {
@@ -52,10 +56,10 @@ export function lastConnection(from, to, deadline = DAY - 1, exitOnly = false) {
 // Suggestions for a day out never change the player's clock or book.
 // Include the exact reverse of the saved route if that is the only path,
 // and allow other known connections when they save a night on the island.
-export function visitWindow(outbound, stay) {
+export function visitWindow(outbound, stay, origin) {
   if (!outbound?.legs?.length || !Number.isInteger(stay) || stay < CHANGE ||
       !Number.isInteger(outbound.end) || outbound.end < 0) return null;
-  const from = outbound.to, to = outbound.legs[0].from;
+  const from = outbound.to, to = origin ?? outbound.legs[0].from;
   if (!Object.hasOwn(piers, to)) return null;
   const ready = outbound.end + stay;
   const [back] = itineraries(from, ready, { target: to });
@@ -69,16 +73,35 @@ export function visitWindow(outbound, stay) {
   return { ready, back, last, spare, sameDay: back.end < DAY };
 }
 
+// The pier can be at one end of a long island. Its recovery circle then
+// extends onto other shores, including the approach road to Sammok.
+// Offsets in game metres from the pier, east and south positive. Bounds
+// enclose the connected 40 m WorldCover cells plus a shoreline margin.
+const recoveryBounds = {
+  jangbong: [-6900, 250, -3400, 1150],
+  deok: [-6800, 700, -5200, 2400],
+  janggo: [-800, 1550, -1950, 750],
+  ui: [-4850, 750, -1200, 3250],
+};
+
 // Departure from the nearest local meeting point. Recovery radii can
 // overlap. Prefer the physically nearest eligible pier, as rescue does.
-export function localPier(pos) {
-  const here = nearest(pos);
-  if (here && !piers[here.id].island) return null;
+export function localPier(pos, here = nearest(pos)) {
+  if (here) return piers[here.id].island ? here : null;
   let chosen = null;
   for (const [id, p] of Object.entries(piers)) {
     if (!p.island) continue;
-    const metres = distance(pos, p);
+    const metres = meetingDistance(pos, p);
     if (metres > p.radius || (chosen && chosen.metres <= metres)) continue;
+    const bounds = recoveryBounds[id];
+    if (!onShore(id, pos)) continue;
+    if (bounds) {
+      const x = (pos.lon - p.lon) * 88237.38;
+      const z = (p.lat - pos.lat) * 110950;
+      if (x < bounds[0] || x > bounds[1] || z < bounds[2] || z > bounds[3]) continue;
+      // The east end of Deokjeok faces a separate shore to the south.
+      if (id === 'deok' && z > 460 && x > -200) continue;
+    }
     chosen = { id, metres };
   }
   return chosen;

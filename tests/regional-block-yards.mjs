@@ -2,6 +2,7 @@
 //   삼산동,상남동 세 자리 청크에서 마당이 잡히고 그 자리 둘레(150 m 안)에 칸,나무,가로등이 있음. 모든 칸,나무,의자,가로등이 건물 밖,길 밖(차선 판정 rd 0.3 m),
 //   덮개 0(맨 포장) 위, apt-grounds 소품 3 m 밖, 작은 공원 면 밖(공원 소품과 안 겹침), 역,주차장,휴게소 둘레 밖. 같은 입력이면 같은 결과. 울산 3 외딴 관리실(35.54055,129.33487)엔 차단기와 울타리.
 //   런타임 층: 칸 자리가 scene.userData.aptStalls '#yards'로, 나무가 addTrees로, 밤(uGlow)에 가로등 머리가 켜짐
+import { regionalRoadQueries } from './lib/regional-road-queries.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -98,6 +99,19 @@ const BY = (await import('../public/props/block-yards.js')).make(L);
   const saved = run({ formerBuildings: [{ tx: 0, tz: 0, pts: old.pts }], clipYards: [poly] });
   assert.deepEqual(saved.stalls, withBuilding.stalls, 'retain the original axes without a collider');
   assert.deepEqual(saved.items, withBuilding.items, 'keep the same lamps, paint and planting');
+  // A school can otherwise claim the lot when its neighbour gets a
+  // landmark model. Its field also reserves space in the parking grid.
+  const school = { k: 4, top: 12, x0: 197, x1: 257, z0: 168, z1: 182,
+    pts: [197, 168, 257, 168, 257, 182, 197, 182] };
+  const museum = { top: 17, x0: 206, x1: 249, z0: 212, z1: 240,
+    pts: [206, 212, 249, 212, 249, 240, 206, 240] };
+  const campus = [...coll.slice(1), school];
+  const original = [...campus, museum];
+  const withMuseum = run({ coll: original, bAt: () => original });
+  const replaced = run({ coll: campus, bAt: () => campus, formerBuildings: [{ tx: 0, tz: 0, pts: museum.pts }] });
+  assert.ok(withMuseum.stalls.length > 100);
+  assert.equal(replaced.stalls.length, withMuseum.stalls.length, 'the school field must not shift the parking rows');
+  assert.deepEqual(replaced, withMuseum);
   // With only three neighbours the grove and the rows disappear
   // together. A replacement on the adjacent tile must not be counted.
   const nearby = coll.slice(1);
@@ -177,9 +191,8 @@ for (const [id, x, z, TX, TZ] of SPOTS) {
 {
   const [, x, z] = SPOTS[0];
   const coll = new ChunkCollider(); for (const [k, c] of built) coll.setChunk(k, c.coll);
-  const segs = [...built.values()].flatMap(c => c.roads);
   let trees = 0; const glow = { value: 0 };
-  const streamer = { root: { children: [] }, mats: {}, committedCount: 1, hasTerrainAt: () => true, *roadWaysAround() { yield* segs; }, addTrees: (k, m) => { assert.equal(k, 'zelk'); trees += m.length / 16; return () => { trees -= m.length / 16; }; } };
+  const streamer = { root: { children: [] }, mats: {}, committedCount: 1, hasTerrainAt: () => true, ...regionalRoadQueries(built), addTrees: (k, m) => { assert.equal(k, 'zelk'); trees += m.length / 16; return () => { trees -= m.length / 16; }; } };
   const scene = new THREE.Scene(), pools = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uGlow: glow } }));
   pools.name = 'streetlight-pools'; scene.add(pools);
   // No rail layer here. The fallback uses wall time, so a fast host

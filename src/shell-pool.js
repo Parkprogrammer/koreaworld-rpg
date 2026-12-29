@@ -9,7 +9,7 @@
 import { spent, whole, onCard } from './spent.js';
 import * as THREE from './three-ns.js';
 import { DataTexture } from 'three';
-import { regroup, split } from './clusters.js';
+import { groundRuns, regroup, split } from './clusters.js';
 import { packNormals, STEP, RUN, FEW, SPAN } from '../public/lib/tile-ready.js';
 
 const ATTRS = [['position', 'pos', 3], ['surfaceDetail', 'detail', 1], ['normal', 'norm', 3], ['color', 'col', 3], ['uv', 'uv', 2]];
@@ -391,6 +391,9 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
 
   function* runs(pos, idx, flat, sliced) {
     // Terrain comes in long rows. Its heights never overlap, so it may be regrouped into squares.
+    // Use the fixed grid once a survey averages 32 faces per cell.
+    // Smaller tiles keep adaptive cells and the existing span limit.
+    if (flat && idx.length >= 64 * 64 * 32 * 3) return yield* groundRuns(pos, idx, sliced);
     if (flat) idx = yield* regroup(pos, idx, sliced);
     return [idx, (yield* split(pos, idx, null, sliced, RUN, FEW, SPAN)).data];
   }
@@ -464,6 +467,9 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     let indices = src, done = false;
     const rebase = !!vs || !(src instanceof Uint32Array);
     try {
+      // A pre-cut tile can allocate a new page and a large index buffer
+      // back to back. Let the caller check its deadline between them.
+      if (sliced && large && pack.packed && fast?.()) yield;
       if (rebase) {
         const size = 4 * (ni <= 262144 ? 2 ** Math.ceil(Math.log2(Math.max(1, ni))) : ni);
         indices = new Uint32Array(indexBuffer(size), 0, ni);

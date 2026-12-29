@@ -48,6 +48,23 @@ for (const [province, , address] of provinces) {
     return englishSite(s, win.__i18n);
   });
   const districts = new Set(payload.rows.map(row => row[1]));
+  assert.equal(translations, 0, 'opening a province does not translate the directory');
+  for (const query of ['', '산성', 'ㅅㅅ', '경주 향교', '고령군ㅈㅅㅅ']) findHeritage(rows, { query });
+  assert.equal(translations, 0, 'Korean and initial searches stay on published names');
+  const page = rows.slice(0, 6);
+  for (const row of page) {
+    assert.equal(row.enName, englishSite(row.name, win.__i18n));
+    assert.equal(row.enDistrict, englishSite(row.district, win.__i18n));
+  }
+  assert.equal(translations, page.length + new Set(page.map(r => r.district)).size, 'only visible English labels');
+  // A district filter must not populate labels outside its results.
+  findHeritage(rows, { district: page[0].district, query: 'temple' });
+  const warmed = new Set([...page, ...rows.filter(r => r.district === page[0].district)]);
+  assert.equal(translations, warmed.size + new Set(page.map(r => r.district)).size);
+  // Numbers can occur in a translated label as well as a registry ID.
+  findHeritage(rows, { query: '0' });
+  findHeritage(rows, { query: 'temple' });
+  for (const row of rows) assert.equal(row.enDistrict, englishSite(row.district, win.__i18n));
   assert.equal(translations, rows.length + districts.size, province);
   assert.throws(() => heritageRows(payload, 'Other', { x, z }, toXZ));
   for (const [i, site] of rows.entries()) {
@@ -70,6 +87,8 @@ for (const [province, , address] of provinces) {
     const stem = row.district.slice(0, -1);
     const site = row.name.startsWith(stem + ' ') ? row.name.slice(stem.length + 1) : row.name;
     const query = (row.district + site).replaceAll(' ', '');
+    const short = (stem + site).replaceAll(' ', '');
+    assert.ok(findHeritage(rows, { query: short }).includes(row), short);
     const matches = findHeritage(rows, { query });
     assert.ok(matches.includes(row), query);
     assert.ok(matches.every(m => m.district === row.district), query);
@@ -86,7 +105,7 @@ for (const [province, , address] of provinces) {
     const match = rows.find(r => r.id === '1333700610000');
     assert.ok(match?.stamp);
     const filters = { stamp: true, type: 'fort', district: '고령군' };
-    for (const query of ['고령군주산성', '고령군 고령 주산성', 'ㄱㄹㄱㅈㅅㅅ', '고령군ㅈㅅㅅ', 'ㄱㄹㄱ 주산성 700610000']) {
+    for (const query of ['고령주산성', '고령ㅈㅅㅅ', '고령군주산성', '고령군 고령 주산성', 'ㄱㄹㄱㅈㅅㅅ', '고령군ㅈㅅㅅ', 'ㄱㄹㄱ 주산성 700610000']) {
       assert.deepEqual(findHeritage(rows, { query: query.normalize('NFD'), ...filters }), [match], query);
     }
     assert.deepEqual(findHeritage(rows, { query: '고령군주산성', type: 'temple' }), []);
@@ -107,6 +126,18 @@ for (const [province, , address] of provinces) {
   }
   assert.equal(translations, rows.length + districts.size, 'typing must not trigger translation');
 }
+// Exercise the cold numeric fallback before any page or English search.
+{
+  const sample = heritageRows({ v: 1, province: '경북', rows: [
+    ['1111111111111', '경주시', '제2탑', 'pagoda', 35.8, 129.2],
+    ['2222222222222', '경주시', '신라탑', 'pagoda', 35.8, 129.2],
+  ] }, '경북', { x, z }, toXZ, s => ({ '경주시': 'Gyeongju', '제2탑': 'Tower 2', '신라탑': 'Silla tower' })[s]);
+  for (const query of ['2', '경주 tower 2', 'GYEONGJUTOWER 2']) {
+    assert.deepEqual(findHeritage(sample, { query }), sample, query);
+  }
+  assert.deepEqual(findHeritage(sample, { query: '제2 ㅌ tower' }), [sample[0]]);
+}
+
 assert.ok(total >= 2000 && stamp > 150 && largest <= 30000);
 assert.throws(() => heritageRows({ v: 1, province: 'x', rows: [['bad']] }, 'x', { x, z }, toXZ));
 

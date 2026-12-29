@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {areas} from '../public/journey/connection-index.js';
 import {version,filterConnections,targets} from '../public/journey/connection-core.js';
-import {fromExit} from '../public/journey/connection-onward-core.js';
+import {fromExit,railSources} from '../public/journey/connection-onward-core.js';
 import {busAreas} from '../public/journey/rail-transfer-stations.js';
 import {createRailCore} from '../public/journey/rail-core.js';
 import {RAIL_DATA} from '../public/journey/rail-data.js';
@@ -18,8 +18,26 @@ const hubs = {}, destinations = new Map();
 const key = p=>JSON.stringify([p.name,p.x,p.z,p.type]);
 let routes=0, pairs=0, returns=0, adjusted=0, rejected=0, available=0;
 
+const subsets = new Map(railSources.map(([area,,url]) => [area,url]));
+assert.equal(subsets.size, railSources.length);
+let fullBytes = 0, subsetBytes = 0;
 for (const [area,,url] of areas) {
   const data = read(url), original = JSON.stringify(data);
+  const packed = subsets.get(area);
+  assert.equal(!!packed,data.terms.some(t=>t[4]===1),area);
+  const subset = packed && read(packed);
+  if (packed) {
+    subsets.delete(area);
+    const full = gzipSync(readFileSync(url)).length, small = gzipSync(readFileSync(packed)).length;
+    assert.ok(small < full,area);
+    fullBytes += full;
+    subsetBytes += small;
+    // Compare source IDs as well as the visible route. Unreferenced
+    // terminals cannot leak into a station guide through a remapped ID.
+    const expand = p => p.rows.map(([t,s,back,l,a,b,first,last,start,count,next]) =>
+      [p.terms[t],p.sites[s],back,p.lines[l],p.stops[a],p.stops[b],first,last,start,count,p.stops[next]]);
+    assert.deepEqual(expand(subset),expand(data).filter(([term])=>term[4]===1),area);
+  }
   for (const [i,[name,,,,station]] of data.terms.entries()) {
     if (!station) continue;
     const exit = exits.get(name);
@@ -34,6 +52,7 @@ for (const [area,,url] of areas) {
       if (!back) expected.add(JSON.stringify(data.sites[s]));
     }
     const choice = fromExit(data,area,exit);
+    assert.deepEqual(fromExit(subset,area,exit),choice,name);
     if (!expected.size) {
       assert.equal(choice,null);
       continue;
@@ -73,10 +92,21 @@ for (const [area,,url] of areas) {
   }
   assert.equal(JSON.stringify(data),original,'province cache was mutated');
 }
+assert.equal(subsets.size,0);
+assert.ok(subsetBytes < fullBytes/3, 'rail-only guides save at least two thirds of the transfer');
+console.log('Onward guide gzip bytes', {fullBytes,subsetBytes});
 assert.deepEqual(hubs,busAreas);
 const total = Object.keys(hubs).length;
 assert.ok(total>=120 && destinations.size>=500 && pairs>=730 && returns>=650 && routes>=1400);
-assert.ok(adjusted>0 && rejected>0 && available>600);
+assert.ok(adjusted>0 && available>600);
+assert.equal(rejected,0,'no published boarding stop should exceed the exit walking limit');
+// Cached v2 packs can still contain the old Pyeongtaek centre. It must
+// not make the AK Plaza stop a valid connection at Pyeongtaek Jije.
+const legacy = {v:2,area:'gyeonggi',terms:[['평택지제역',9706,63741,'경기',1]],
+  sites:[['이충무공사적비',2329,87152,'heritage']],
+  stops:[['평택역.AKPLAZA',9620,63646],['온양온천역',2321,87018],['평택역AK',9532,63664]],
+  lines:[['500',7,7,'chungcheong/asan:osm11202734']],rows:[[0,0,0,0,0,1,128,134,94,78,2]]};
+assert.equal(fromExit(legacy,'gyeonggi',exits.get('평택지제역')),null);
 const bytes = gzipSync(readFileSync(new URL('journey/rail-transfer-stations.js',root))).length;
 assert.ok(bytes<1200,'index limited to candidate station names and area IDs');
 

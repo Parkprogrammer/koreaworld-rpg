@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { inflateRawSync } from 'node:zlib';
+import { rng } from '../public/jobs/roles.js';
+import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { createPortBoats } from '../public/hanriver/port-boats.js';
-import { create } from '../public/jobs/fish.js';
+import { create, seaward, returnRoute } from '../public/jobs/fish.js';
 
 const bytes = readFileSync('public/data/port-boats.bin');
 const fishing = [];
@@ -70,3 +72,113 @@ await crossing;
 assert.equal(arrived, 0);
 assert.equal(moved.length, 8);
 console.log('[PASS] berth selection and interrupted fishing trips for', fishing.length, 'boats');
+
+// Same offline WorldCover raster as port-boats.mjs. Check the legs the
+// player is actually directed along, including the trip back to auction.
+const tiles = new Map();
+function water(x, z) {
+  const tx = Math.floor(x / 16000), tz = Math.floor(z / 16000);
+  const key = tx + '_' + tz;
+  if (!tiles.has(key)) {
+    const file = 'public/korea/lc_' + key + '.bin';
+    tiles.set(key, existsSync(file) ? inflateRawSync(readFileSync(file)) : null);
+  }
+  const col = Math.floor(x / 40) - tx * 400, row = Math.floor(z / 40) - tz * 400;
+  return tiles.get(key)?.[8 + row * 400 + col] === 13;
+}
+function verifyCourse(home, route, sea) {
+  assert.equal(route.buoys.length, 3);
+  for (const q of route.buoys) {
+    assert.ok(sea(q.x, q.z));
+    for (let k = 0; k < 8; k++) {
+      assert.ok(sea(q.x + 18 * Math.sin(k * Math.PI / 4), q.z + 18 * Math.cos(k * Math.PI / 4)));
+    }
+  }
+  const back = returnRoute(home, route.buoys, sea);
+  let p = home;
+  for (const q of [...route.buoys, ...back, home]) {
+    const dx = q.x - p.x, dz = q.z - p.z;
+    const n = Math.ceil(Math.hypot(dx, dz) / 8);
+    for (let j = 1; j < n; j++) assert.ok(sea(p.x + dx * j / n, p.z + dz * j / n));
+    p = q;
+  }
+  return back;
+}
+let routes = 0, turns = 0;
+for (const boat of fishing) {
+  const { x, z } = boat;
+  const roll = rng([Math.round(x), Math.round(z), 0].join());
+  const route = seaward(x, z, water, undefined, roll);
+  if (!route) continue;
+  routes++;
+  if (verifyCourse(boat, route, water).length) turns++;
+}
+assert.ok(routes > fishing.length * .95 && turns > 0);
+let probes = 0;
+const open = seaward(0, 0, () => { probes++; return true; });
+assert.equal(open.a, 0);
+assert.ok(probes < 400, 'stop after checking the first full-length open-water route');
+probes = 0;
+const enclosed = seaward(0, 0, (x, z) => { probes++; return Math.hypot(x, z) < 90; });
+assert.equal(enclosed, null);
+assert.equal(probes, 129, 'only the origin and 128 candidate exits are needed inside a blocked harbour');
+const elbow = (x, z) => (Math.abs(x) < 35 && z >= 0 && z <= 170) ||
+  (x >= 0 && x < 600 && Math.abs(z - 130) < 35);
+let draws = 0;
+const bend = seaward(0, 0, elbow, undefined, () => { draws++; return .5; });
+assert.equal(draws, 3);
+assert.ok(verifyCourse({ x: 0, z: 0 }, bend, elbow).length);
+assert.equal(seaward(0, 0, (x, z) => Math.hypot(x, z) < 100 || Math.hypot(x, z) > 111), null);
+console.log('[PASS] fishing routes', { routes, turns });
+
+// The first boat has a valid route but a fenced shore. Continue to a
+// second berth without another teleport and never select the fence.
+{
+  const boats = [{ x: 0, z: 0 }, { x: 75, z: 0 }];
+  let landed, count = 0;
+  globalThis.__game = {
+    portBoats: { nearest: (x, z, n, accept) => boats.filter(b => accept(b.x, b.z)).slice(0, n) },
+    teleport: async () => { count++; },
+    coverAt: (x, z) => z > -4 ? 3 : 0,
+  };
+  const c = {
+    st: { mode: 'walk', pos: { set(x, y, z) { landed = { x, z }; } } },
+    coll: { hits: ({ x }) => x < 40 }, ground: () => 0, surf: () => 0,
+  };
+  const work = create(c, { me: () => boats[0], here() {} });
+  await work.go();
+  assert.equal(count, 1);
+  assert.equal(work.rest().x, boats[1].x);
+  assert.ok(landed.z <= -4 && Math.abs(landed.x - boats[1].x) < 12);
+  work.stop();
+}
+
+// A blocked launch must not disqualify the working boats on the other
+// side of the same breakwater. Use the actual 40 m coast for both checks.
+taken.clear();
+let recovered = 0;
+for (const start of fishing) {
+  if (seaward(start.x, start.z, water)) continue;
+  const visits = [];
+  let bank, ready = false;
+  globalThis.__game = {
+    portBoats: { nearest: reference },
+    teleport: async (x, z) => visits.push([x, z]),
+    coverAt: (x, z) => water(x, z) ? 3 : 0,
+  };
+  const c = {
+    st: { mode: 'walk', pos: { set(x, y, z) { bank = { x, z }; } } },
+    ground: () => 0, surf: () => 0,
+  };
+  const work = create(c, { me: () => start, here: () => { ready = true; }, keys: a => a });
+  await work.go();
+  if (ready) {
+    const { x, z } = work.rest();
+    assert.ok(!water(bank.x, bank.z) && Math.hypot(x - bank.x, z - bank.z) <= 12.001);
+    verifyCourse({ x, z }, seaward(x, z, water), water);
+    if (visits.length === 1 && Math.hypot(start.x - x, start.z - z) <= 400) recovered++;
+  } else assert.deepEqual(visits.at(-1), [start.x, start.z]);
+  work.stop();
+}
+assert.ok(recovered >= 20, 'nearby working berths should be kept');
+console.log('[PASS] local alternatives at blocked launches', recovered);

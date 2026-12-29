@@ -30,11 +30,48 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
       }
     }).catch(e => console.warn('[han-water] Yeouido', e));
   }
-  const api = { piers: [], boats: [], update(dt, P, tod) { approach(P); pack.update(P); pierMat.userData.lit.value = litAt(tod); hanUpdate(dt, P, tod); for (const x of extra) x.update(dt, P, tod); }, dispose() { hanDispose(); disposed = true; pack.dispose(); pierMat.dispose(); for (const x of extra) x.dispose(); } };
+  const api = {
+    piers: [], boats: [],
+    update(dt, P, tod) {
+      approach(P);
+      pack.update(P);
+      pierMat.userData.lit.value = litAt(tod);
+      hanUpdate(dt, P, tod);
+      for (const x of extra) x.update(dt, P, tod);
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      api.update = () => {};
+      if (retries) for (const timer of retries) clearTimeout(timer);
+      retries = null;
+      if (host?.hanWater === api) delete host.hanWater;
+      hanDispose();
+      pack.dispose();
+      pierMat.dispose();
+      for (const x of extra) x.dispose();
+      extra.length = 0;
+    }
+  };
   let disposed = false, hanUpdate = () => {}, hanDispose = () => {};
   // the piers and the floating buildings share one mesh (./river-pack.js)
   const pierMat = boatMaterial(THREE); pierMat.side = THREE.DoubleSide; const pack = createPack({ THREE, scene, material: pierMat, name: 'hangang-piers', shade: () => fineOn(scene) });
   const extra = [];
+  let retries;
+  // A failed module URL can stay failed in the browser's module map.
+  // Retry loading once, never a factory that may already have added meshes.
+  function attach(url, factory) {
+    const start = m => { if (!disposed) extra.push(m[factory]({ THREE, scene, assetUrl, pack })); };
+    const warn = error => { if (!disposed) console.warn('[han-water]', url, error); };
+    import(url).then(start, () => {
+      if (disposed) return;
+      const timer = setTimeout(() => {
+        retries?.delete(timer);
+        if (!disposed) import(url + '?retry=1').then(start).catch(warn);
+      }, 5000);
+      (retries ??= new Set()).add(timer);
+    }).catch(warn);
+  }
   api.below = () => { for (const x of extra) x.below?.(); };
   // 거리에서 먼 한강 물, 다리, 선착장, 배 숨기기(public/hanriver/han-far.js, Draw call 절약)와 지역 항구 어선,여객선(public/hanriver/port-boats.js): 같은 갱신 고리를 쓴다(번들 밖, src/main.js가 R.hw.update를 부른다)
   // 농촌 농기계(public/traffic-ext/farm-vehicles.js), 지방 주유소 앞마당(public/traffic-ext/fuel-stations.js, 간판 묶음 + OSM 묶음)도 같은 고리
@@ -45,8 +82,9 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
   // 물에 뜬 건물(./float-houses.js: 수상 식당, 마리나, 구조대, 유람선 터미널)도 같은 고리
   // 석촌호수 매직아일랜드의 움직이는 놀이기구(public/rides)도 같은 고리
   for (const [u, f] of [['./han-far.js', 'createHanFar'], ['./port-boats.js', 'createPortBoats'], ['../traffic-ext/farm-vehicles.js', 'createFarmVehicles'], ['../traffic-ext/fuel-stations.js', 'createFuelStations'], ['../traffic-ext/fuel-stations.js', 'createOsmFuelStations'], ['../traffic-ext/harbour-yards.js', 'createHarbourYards'], ['../traffic-ext/ferries.js', 'createFerries'], ['./banks.js', 'createHanBanks'], ['./float-houses.js', 'createFloatHouses'], ['../traffic-ext/cruise-ship.js', 'createCruiseShip'], ['../rides/index.js', 'createRides']])
-    import(u).then(m => { if (!disposed) extra.push(m[f]({ THREE, scene, assetUrl, pack })); }).catch(e => console.warn('[han-water]', u, e));
-  if (globalThis.__game) globalThis.__game.hanWater = api;
+    attach(u, f);
+  const host = globalThis.__game;
+  if (host) host.hanWater = api;
   Promise.all([fetch(assetUrl('data/hangang-water.json')), fetch(assetUrl('data/hangang-lanes.json'))].map(q => q.then(r => r.json()))).then(([d, nav]) => { if (!disposed) build(d, nav); }).catch(e => console.warn('[han-water]', e));
   fetch(assetUrl('data/hangang-pools.json')).then(r => r.json()).then(d => { if (!disposed) buildPools(d.pools); }).catch(e => console.warn('[han-water] pools', e));
   const poolParts = [];
