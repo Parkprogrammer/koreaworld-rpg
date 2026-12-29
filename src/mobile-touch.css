@@ -95,10 +95,21 @@ body.mb-port:not(:has(#hud.xp, #god-vg)) :is(#toast, #ui-coach) { top: max(calc(
 }
 .mb-power i { width: 21px; height: 21px; background: currentColor; mask: var(--symbol) center/contain no-repeat; -webkit-mask: var(--symbol) center/contain no-repeat; }
 .mb-power.on, .mb-power:active { background: #ffdb7d; border-color: transparent; color: #091525; transform: scale(1.06); }
-/* Keep all five powers within finger reach above the button on short screens. */
-@media (max-height: 480px) {
-  #mb-powers { display: grid; grid-template-columns: repeat(2,auto); justify-items: end; }
-  #mb-powers [data-power=miracle] { grid-column: 2; }
+/* Leave the right-hand actions clear. Wrap within the space above the Powers button. */
+@media (max-height: 450px) {
+  #mb-powers {
+    display: grid; grid-template-columns: repeat(2,minmax(0,max-content)); justify-items: end;
+    max-width: calc(100vw - var(--mb-r) - var(--mb-l) - 108px);
+  }
+  #mb-powers [data-power=miracle] { grid-column: -2; }
+  .mb-power { max-width: 100%; white-space: normal; word-break: keep-all; }
+}
+@media (max-height: 450px) and (max-width: 460px) {
+  .mb-power { padding-inline: 5px; gap: 4px; }
+}
+@media (max-height: 344px) and (min-width: 460px) {
+  #mb-powers { grid-template-columns: repeat(3,minmax(0,max-content)); }
+  #mb-powers [data-power=sky] { grid-column: 2; }
 }
 #mb-actions > #mb-btn-descend { right: 26px; bottom: 112px; width: 62px; height: 62px; }
 /* 상황별 보조 버튼: 큰 버튼 묶음 위 오른쪽 가장자리에 작은 원형으로 세로로 쌓인다 (필요할 때만 보임) */

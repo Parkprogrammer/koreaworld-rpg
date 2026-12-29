@@ -83,7 +83,7 @@ if (process.argv.includes('--browser')) {
   const url = process.argv[process.argv.indexOf('--browser')+1];
   if (!url?.startsWith('http')) throw Error('Use --browser <checkout root URL>');
   const { chromium } = await import('playwright');
-  const { setup } = await import('../design-principle/citizen-miracles.mjs');
+  const { setup, views } = await import('../design-principle/citizen-miracles.mjs');
   const browser = await chromium.launch({ executablePath:process.env.CHROME_PATH || undefined });
   try {
     for (const lang of ['ko','en']) {
@@ -138,9 +138,24 @@ if (process.argv.includes('--browser')) {
       const end = await sample(120);
       assert.ok(end.nodes <= warm.nodes && end.jsEventListeners <= warm.jsEventListeners);
       assert.equal(requests.filter(p => p.endsWith('.js')).length,3);
+      // Adding a fifth power must leave the other four tappable on short and narrow screens.
+      const power = page.locator('#mb-btn-power');
+      for (const [width,height] of [views.compact, [320,480], views.landscape, views.fold]) {
+        await page.setViewportSize({ width,height });
+        await page.evaluate(() => window.__game.mobile.update(0));
+        await power.tap();
+        const visible = await page.locator('#mb-powers button').evaluateAll(buttons => buttons.filter(b => {
+          const r = b.getBoundingClientRect();
+          return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+            r.height >= 44 && b.scrollWidth <= b.clientWidth &&
+            b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        }).map(b => b.dataset.power));
+        assert.deepEqual(visible, ['suit','warp','time','sky','miracle'], lang+' '+width+'x'+height);
+        await power.tap();
+      }
       assert.deepEqual(errors,[]);
       await page.close();
     }
-    console.log('[PASS] On-demand loading, 120 open/close cycles per language and no accumulation of UI or handlers');
+    console.log('[PASS] On-demand loading, 120 open/close cycles per language, no retained UI or handlers, five reachable touch powers');
   } finally { await browser.close(); }
 }

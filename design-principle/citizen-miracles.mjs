@@ -1,6 +1,9 @@
 // Serve each revision's checkout root over localhost. Isolate the actual menu, touch controls
 // and life module with one fixed citizen. No camera, live NPCs, WebGL or random HUD messages.
-export const views = { pc:[1280,720,false], mobile:[390,844,true], landscape:[844,390,true] };
+export const views = {
+  pc:[1280,720,false], mobile:[390,844,true], landscape:[844,390,true],
+  compact:[320,440,true], fold:[653,280,true],
+};
 
 export async function setup(page, url, touch) {
   const base = new URL('/public/', url).href;
@@ -63,6 +66,13 @@ export async function run({ page, url, device, side, capture }) {
     if (touch) await press('#mb-btn-power');
     await press(touch ? '[data-power=miracle]' : '[data-gp=miracle]');
   };
+  // Two extra sizes exercise wrapping and the shortest three-column touch menu.
+  if (device === 'compact' || device === 'fold') {
+    await page.evaluate(() => window.__game.ui.close());
+    await press('#mb-btn-power');
+    await capture('powers','#mb-powers, #mb-btn-power');
+    return;
+  }
   await capture('menu', '#ui-menu .ui-sections details');
   const tab = help => page.evaluate(help => {
     for (const el of document.querySelectorAll('.ui-body')) el.hidden = (el.dataset.p === 'help') !== help;
