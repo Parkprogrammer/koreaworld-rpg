@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'desktop', 'florist'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,8 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'florist') floristWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'desktop') desktopWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +403,56 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// Jangsan Station commercial towers. Window displays do not change the doorway.
+function floristWindow(W, l, r, sill, trim, near, open, seed) {
+  const span = r - l - .16;
+  if (!open || span < .38) return;
+  const n = Math.min(4, Math.floor(span / .37)), y = sill + .075;
+  const petals = ['#e49287', '#efd995', '#f2e8d8', '#af7186'].map(rgb);
+  const leaf = rgb('#537147'), dark = rgb('#365036'), uv = [[0, 0], [.1, 0], [.1, .1], [0, .1]];
+  W.box(l + .06, r - .06, y - .06, y, .02, .29, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = l + .08 + span * (i + .5) / n, base = y + .26 + .1 * rnd(seed, i);
+    const tint = petals[(seed + i) % 4];
+    W.cyl(x, .15, y, base, .084, .12, near ? 10 : 6, rgb('#abaea1'), S.steel);
+    for (let j = -1; j <= 1; j++) {
+      const u = x + j * .113, top = base + .23 + .15 * rnd(i + seed, 5 + j);
+      const d = j ? .125 : .188, point = (a, h) => [a, h, d];
+      W.quad([point(x - .009, base), point(x + .009, base), point(u + .008, top), point(u - .008, top)], [0, 0, 1], dark, S.leaf, uv);
+      W.cyl(u, d, top - .021, top + .054, .026, .058, near ? 7 : 4, tint, S.paint);
+      if (!near) continue;
+      W.cyl(u, d, top + .054, top + .078, .047, .033, 6, mul(tint, .81), S.paint);
+      for (const side of [-1, 1]) {
+        const m = x + j * .052, h = (base + top) * .5;
+        W.quad([point(m, h), point(m + .038 * side + .017, h + .035), point(m + .072 * side, h + .113),
+          point(m + .038 * side - .017, h + .035)], [0, 0, 1], leaf, S.leaf, uv, true);
+      }
+    }
+  }
+}
+
+function desktopWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .56) return;
+  const n = Math.min(4, Math.max(1, Math.floor(span / .8))), y = sill + .065;
+  const frame = rgb('#232427'), blue = rgb('#497682'), green = rgb('#65847b');
+  W.box(a, b, y - .065, y, .02, .327, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + span * (i + .5) / n, w = Math.min(.343, span / n * .46), h = y + .121;
+    W.box(x - .104, x + .104, y, y + .019, .033, .169, frame, S.steel, 'b');
+    W.box(x - .026, x + .026, y + .019, h, .056, .094, frame, S.steel, 'bt');
+    W.box(x - w, x + w, h, h + w * 1.18, .036, .09, frame, S.paint);
+    W.box(x - w + .016, x + w - .016, h + .026, h + w * 1.18 - .014, .09, .1,
+      (seed + i) % 2 ? blue : green, S.glass, 'btlr');
+    if (!near) continue;
+    W.box(x - .218, x + .124, y, y + .018, .175, .291, frame, S.paint, 'b');
+    W.box(x + .161, x + .211, y, y + .036, .198, .277, frame, S.paint, 'b');
+    for (let j = 0; j < 4; j++) {
+      const d = .184 + j * .026;
+      W.box(x - .209, x + .116, y + .018, y + .029, d, d + .018, trim, S.paint, 'blr');
+    }
   }
 }
