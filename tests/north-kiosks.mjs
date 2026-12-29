@@ -48,6 +48,8 @@ import { createScenery as stationCarts } from '../public/app-ext/north-hyesan-ha
 import { createScenery as majonBeach } from '../public/app-ext/north-majon-beach.js';
 import { createScenery as boatPier } from '../public/app-ext/north-bipa-pier.js';
 import { createScenery as villageYards } from '../public/app-ext/north-rajin-yards.js';
+import { tanchonStation } from '../public/app-ext/north-world.js';
+import { createScenery as atTanchon } from '../public/app-ext/north-tanchon-platform.js';
 import { createScenery as fishing } from '../public/app-ext/north-rajin-landing.js';
 import { taehongdan } from '../public/app-ext/north-world.js';
 import { createScenery as potatoes } from '../public/app-ext/north-taehongdan.js';
@@ -163,6 +165,7 @@ try{
   points.push([namyang.x,namyang.z]);
   points.push([posangField.x,posangField.z]);
   points.push([-69108,-393166],[-69131,-393255]);
+  points.push([tanchonStation.x,tanchonStation.z]);
   points.push([294032,-514039],[293998,-514072]);
   points.push([taehongdan.x,taehongdan.z]);
   points.push([majon.x,majon.z]);
@@ -877,6 +880,105 @@ try{
     assert.equal(collider.extra.length,base);
     assert.equal(scene.children.length,0);
     console.log('[PASS] Haean Park,',steps,'steps,',tris,'triangles,',bytes,'bytes');
+  }
+  // Tanchon. Approach through the gap in the fence, try the ramps
+  // on both sides of the rails and continue to the street behind.
+  {
+    const {x,z,y,angle}=tanchonStation,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const n=world.north,place=n.places.find(p=>p.name==='단천청년역');
+    assert.equal(place?.en,'Tanchon Chongnyon Station');
+    const [px,pz,heading]=n.view(place.name,place.x,place.z);
+    const [A,B]=at(-12.538,16.097);
+    assert.ok(Math.hypot(A-px,B-pz)<.01);
+    assert.ok(Math.cos(Math.atan2(place.x-px,pz-place.z)+heading)>.999);
+    assert.ok(n.walls(340,-641).endsWith('/north-tanchon.js'));
+    assert.notEqual(n.walls(339,-641),n.walls(340,-641));
+    for(const [u,v,h] of [[0,0,14.286],[0,-12,10.247],[11,-6,8.241],[0,-16,3.883]])
+      assert.ok(Math.abs(collider.roofAt(...at(u,v),Infinity)-y-h)<.021);
+    const previous=globalThis.__game,stamps=[],savedType=context.fillText;
+    const near={x:px,z:pz},weather={mode:'clear'};
+    let hour=9.5;
+    try{
+      context.fillText=text=>stamps.push(text);
+      globalThis.__game={clockH:()=>hour,weather};
+      const make=()=>atTanchon({T,scene,collider,sites:[tanchonStation]});
+      const view=make(),floor=view.surface.floor;
+      await view.ready;
+      const main=scene.getObjectByName('KP Tanchon platform');
+      const man=scene.getObjectByName('KP Tanchon passenger');
+      assert.ok(main&&man&&!man.visible&&stamps.includes('매표구'));
+      assert.deepEqual(stamps.slice(0,12),['12','1','2','3','4','5','6','7','8','9','10','11']);
+      const platform=measure(main,true,false,true),guest=measure(man,false);
+      const tris=platform.tris+guest.tris,bytes=platform.bytes+guest.bytes;
+      assert.ok(tris<17800&&bytes<1460000);
+      // The gate lights follow the pinned sky. The hands and passenger
+      // continue to follow the train time, even at a fixed sunset.
+      const p=main.geometry.attributes.position,initial=p.array.slice();
+      const fixed=collider.extra.length;
+      view.watch(22,man.position,0);
+      assert.ok(!man.visible&&main.material.emissiveIntensity>1);
+      view.watch(22,near,120);
+      assert.ok(man.visible&&collider.extra.length===fixed+1);
+      const head=man.skeleton.bones.find(b=>b.name==='glance'),pose=head.rotation.x;
+      // In the rest pose the hair should be above the chin. The
+      // frame helper takes yaw in degrees but pitch in radians.
+      const {position:vertex,skinIndex:bone,color}=man.geometry.attributes;
+      let top=-Infinity,chin=Infinity;
+      for(let i=0;i<vertex.count;i++){
+        if(bone.getX(i)!==man.skeleton.bones.indexOf(head))continue;
+        if(color.getX(i)<.13)top=Math.max(top,vertex.getY(i));
+        else chin=Math.min(chin,vertex.getY(i));
+      }
+      assert.ok(top>1.37&&chin<1.12);
+      hour=13.25;
+      view.watch(22,near,5200);
+      assert.notEqual(head.rotation.x,pose);
+      assert.deepEqual(p.array.subarray(0,-24),initial.subarray(0,-24));
+      const i=p.count-2;
+      assert.ok(p.getX(i)*main.scale.x>.78&&Math.abs(p.getY(i)*main.scale.y-6.166)<.031);
+      const version=p.version;
+      view.watch(12,near,7120);
+      assert.equal(p.version,version);
+      assert.equal(main.material.emissiveIntensity,0);
+      const walk=(a,b,c,d)=>{
+        const steps=Math.ceil(Math.hypot(a-c,b-d)/.127);
+        let last;
+        for(let i=0;i<=steps;i++){
+          const [x,z]=at(a+(c-a)*i/steps,b+(d-b)*i/steps);
+          const h=Math.max(surfaceAt(x,z),floor(x,z)??-Infinity);
+          assert.ok(!collider.push({x,z},.399,h+.59));
+          if(i)assert.ok(Math.abs(h-last)<.172);
+          assert.notEqual(coverAt(x,z),3);
+          last=h;
+        }
+      };
+      for(const span of [[-12.538,16.097,0,14.46],[-8.98,25.9,-8.98,1.64],
+        [-8.98,2.36,0,2.36],[0,16.49,0,-20.11],[-39,14,31,14],
+        [-39,24.87,31,24.87],[-36,2.92,31,2.92],[-32,8.75,27,8.75],
+        [-2.67,-14.95,-2.67,-18.23],[-27.14,-14.08,-27.14,-18.11]])walk(...span);
+      assert.ok(Math.abs(floor(...at(-8.98,19.84))-y-.429)<.001);
+      assert.equal(floor(...at(1,19.84)),undefined);
+      // The map pin is on the sloping side of the dropped kerb.
+      assert.ok(Math.abs(floor(...at(-12.538,16.097))-y-.786854)<.001);
+      assert.ok(Math.abs(floor(...at(-13.5,16.097))-y-.891)<.001);
+      for(const [u,v] of [[-26.45,8.49],[-29.61,9.49],[-39.34,9.55]])
+        assert.ok(!collider.push({x:at(u,v)[0],z:at(u,v)[1]},.3,y+1.035));
+      weather.mode='rain';view.watch(12,near);
+      assert.ok(!man.visible&&collider.extra.length===fixed);
+      weather.mode='clear';hour=20;view.watch(12,near);
+      assert.equal(man.visible,false);
+      view.dispose();view.dispose();
+      assert.equal(floor(x,z),undefined);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+      assert.equal(platform.getReleased(),3);
+      assert.equal(guest.getReleased(),2);
+      console.log('[PASS] Tanchon station, both platforms, clock, passenger and cleanup',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(previous===undefined)delete globalThis.__game;else globalThis.__game=previous;
+      if(savedType===undefined)delete context.fillText;else context.fillText=savedType;
+    }
   }
   // Rajin, from the surveyed dry street over the missing coast cells.
   // The skiff rolls at the mooring but the footway stays still.

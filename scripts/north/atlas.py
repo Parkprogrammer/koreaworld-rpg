@@ -136,6 +136,7 @@ def main():
                  ['해주려관', 'Haeju Hotel', 38.041602031, 125.707290939, 'l'],
                  ['해주 태봉각', 'Taebong Pavilion, Haeju', 38.042294682, 125.702691291, 'l'],
                  ['라진 어촌길', 'Rajin Fishing Village Lane', 42.200861441, 130.31426363, 'l'],
+                 ['단천청년역', 'Tanchon Chongnyon Station', 40.454247821, 128.90547035, 'l'],
                  ['라진 바닷가 부두', 'Rajin Waterfront Landing', 42.199790091, 130.310082746, 'l'],
                  ['함흥 마전해수욕장', 'Majon Beach, Hamhung', 39.82943368, 127.681368344, 'l'],
                  ['비파 유람선 선착장', 'Bipa Sightseeing Pier', 42.301578082, 130.395047606, 'l'],

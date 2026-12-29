@@ -995,6 +995,14 @@ The path towards the sea forks around a rock garden. Both branches pass three di
 
 [사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#haean-gate)
 
+### 단천청년역 / Tanchon Chongnyon Station
+
+**단천청년역**에서 푸른 철책의 문을 찾아보자. 나무판을 밟고 선로를 건너거나 시계 아래로 들어가 매표구를 지나갈 수 있다. 통로 끝은 계단과 경사로가 있는 뒷길이다. 시계는 게임 속 시간을 가리킨다. 낮에 날이 개면 나무 의자에 앉아 표를 들여다보는 승객도 보인다.
+
+Search for **Tanchon Chongnyon Station**. At the gap in the blue fence, follow the planks across the rails or go under the clock. A ticket window faces the passage to the rear steps and ramp. The hands keep game time. In dry daylight a passenger on a wooden bench looks up from his ticket.
+
+[사진과 추정 범위 / Photos and estimates](NORTH_PHOTOS.md#tanchon-station)
+
 ### 라진 바닷가 부두 / Rajin Waterfront Landing
 
 **라진 바닷가 부두**를 검색해 바다 쪽으로 걸어가면 두 사람이 낮게 드리운 흰 그물을 손질한다. 바구니 너머 부두 오른쪽에는 녹색 그물을 씌운 작은 배가 떠 있다. 부두 끝까지 걸어갈 수 있다. 배는 탈 수 없다. 기기의 동작 줄이기 설정을 켜면 배가 멈춘다.

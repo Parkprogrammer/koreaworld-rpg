@@ -1218,6 +1218,18 @@ Pale pavers, kerbs, clipped bushes, boulders, two conifers and lamps with slight
 
 Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-09-12 `S2A_52TFM_20260912_0_L2A`.
 
+<a id="tanchon-station"></a>
+
+### 단천청년역 / Tanchon Chongnyon Station
+
+[2008년 9월 20일 승강장 사진](https://www.flickr.com/photos/33180880%40N06/3335975915)에서 중앙의 긴 창 세 칸, 네모난 시계와 붉은 역명, 푸른 철책과 낮은 화단, 침목을 가로지르는 나무판을 살폈다. [같은 여행기의 연속 사진](https://vienna-pyongyang.blogspot.com/2008/09/kilchu-pyongyang-12.html)으로 측면 창과 철책이 꺾이는 곳도 비교했다. 사진 앞쪽의 짙은 바지와 갈색 웃옷을 참고해 앉아 있는 승객을 만들었다. 상단 인물화는 얼굴을 생략하고 왼쪽 문구는 인명을 빼고 줄였다.
+
+OpenStreetMap의 [역 이름](https://www.openstreetmap.org/node/1907353221), [선로](https://www.openstreetmap.org/way/180303150), [다음 선로](https://www.openstreetmap.org/way/188841296)와 코페르니쿠스 Sentinel-2 L2A 52TDK의 2025년 4월 11일과 8월 24일, 2026년 5월 31일과 10월 8일 영상을 대조했다. 선로를 마주한 [건물 윤곽](https://www.openstreetmap.org/way/1025520335)을 역사로 추정했다. 10 m 영상에서 건물의 용도나 개별 출입구를 판독할 수는 없었다. 높이와 출입구, 승강장 끝, 뒤편 계단과 실내 배치, 승객의 짐과 동작, 문등은 추정이다.
+
+The [platform photograph from 20 September 2008](https://www.flickr.com/photos/33180880%40N06/3335975915) shows three tall window bays, a square clock, the red station name, blue fence, planted beds and timber crossing. [Other frames from the same journey](https://vienna-pyongyang.blogspot.com/2008/09/kilchu-pyongyang-12.html) help trace the side windows and the end of the fence. A seated figure in dark trousers and a brown shirt informed the anonymous passenger. The framed picture omits facial features. The left inscription is shortened to omit a personal name.
+
+OpenStreetMap locates the [station](https://www.openstreetmap.org/node/1907353221) and the [first](https://www.openstreetmap.org/way/180303150) and [second](https://www.openstreetmap.org/way/188841296) tracks. Four Copernicus Sentinel-2 L2A views of 52TDK from 11 April and 24 August 2025 and 31 May and 8 October 2026 show the orientation of the roofs. We infer that [this outline](https://www.openstreetmap.org/way/1025520335) is the hall. The 10 m imagery cannot establish its use or individual entrances. Heights, entrances, platform ends, rear stairs, interior, baggage, gestures and gate lights are estimates.
+
 <a id="rajin-landing"></a>
 
 ### 라진 바닷가 부두 / Rajin Waterfront Landing
