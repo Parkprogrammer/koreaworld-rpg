@@ -24,6 +24,13 @@ function readTest(name) {
 }
 const plan = (files, tests, read = readTest, manifests) => buildPlan(files, tests, read, manifests);
 
+for (const path of ['public/journey/regional-pass/market-calendar.js', 'public/journey/map-pins.js',
+  'public/data/regional-pass/market-circuits.json']) {
+  assert.ok(plan([path], undefined, () => '').selected.has('regional-pass-payload.mjs'), path);
+}
+assert.ok(!plan(['public/journey/regional-pass/relay/areas.js'], undefined, () => '')
+  .selected.has('regional-pass-payload.mjs'));
+
 for (const path of ['public/journey/rural/index.js', 'public/journey/rural/villages/view.js',
   'public/data/village-programs/gw.json', 'data/places/village-programs.json', 'data/places/portal-regions.json',
   'scripts/regional-services/village-programs.py', 'scripts/regional-services/village-pages.mjs']) {

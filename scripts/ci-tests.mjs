@@ -962,6 +962,8 @@ const owners = [
   [/^public\/(?:journey\/(?:rural\/|regional\/session\.js)|data\/village-programs\/)/, ['village-programs', 'village-guide']],
   [/^data\/places\/(?:village-programs\.json|portal-regions\.json|regional-areas\.json\.gz)$/, ['village-programs', 'village-guide']],
   [/^scripts\/regional-services\/(?:village-pages\.mjs|areas\.mjs|(?:village-programs|import-portal|portal_source)\.py)$/, ['village-programs', 'village-guide']],
+  // The regional transfer report enumerates top-level files instead of importing them.
+  [/^public\/(?:journey\/(?:regional-pass\/[^/]+|map-pins)\.js|data\/regional-pass\/[^/]+\.json)$/, ['regional-pass-payload']],
   [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui', 'southern-ferries', 'regional-island-hubs']],
   [/^(?:public\/(?:journey|data)|scripts)\/trails\//, ['regional-trails', 'trails-days', 'trails-planner']],
   [/^public\/(?:journey\/trails\/(?:sports\/|index\.js|line\.js)|data\/regional-sports\/)/, ['sports-loop', 'sports-handset']],
