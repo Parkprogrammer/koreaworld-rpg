@@ -29,9 +29,9 @@ function tileOrder() {
 export function* groundRuns(pos, idx, pause) {
   const ends = new Uint32Array(4097);
   idx = yield* regroup(pos, idx, pause, tileOrder(), ends);
-  const data = new Uint32Array(4096*8), box = new Float32Array(data.buffer);
-  // The table counts triangles. The upload ranges count indices.
-  let n = 0, first = 0, next = 3072;
+  // Compact the ranges into the part of the cell table already consumed.
+  // This lets us allocate just the bounds we keep, even on a sparse tile.
+  let count = 0, first = 0;
   for (let cell = 0; cell < 4096;) {
     // Try 8 by 8, 4 by 4, 2 by 2, a pair, then a single cell.
     let width = 64;
@@ -40,6 +40,14 @@ export function* groundRuns(pos, idx, pause) {
     cell += width;
     const end = ends[cell-1];
     if (end === first) continue;
+    ends[count++] = end; first = end;
+  }
+  // The table counts triangles. The upload ranges count indices.
+  const data = new Uint32Array(count*8), box = new Float32Array(data.buffer);
+  let next = 3072;
+  first = 0;
+  for (let r = 0; r < count; r++) {
+    const end = ends[r], n = r*8;
     let ax = Infinity, ay = Infinity, az = Infinity, bx = -Infinity, by = -Infinity, bz = -Infinity;
     for (let i = first*3; i < end*3; i++) {
       if (pause && i === next) { next += 3072; yield; }
@@ -49,7 +57,7 @@ export function* groundRuns(pos, idx, pause) {
     }
     box[n] = ax; box[n+1] = ay; box[n+2] = az; data[n+3] = first*3;
     box[n+4] = bx; box[n+5] = by; box[n+6] = bz; data[n+7] = (end-first)*3;
-    n += 8; first = end;
+    first = end;
   }
-  return [idx, data.slice(0,n)];
+  return [idx, data];
 }
