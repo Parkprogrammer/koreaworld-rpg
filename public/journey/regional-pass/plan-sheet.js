@@ -104,7 +104,7 @@ export async function showPlan(ctx,key,starting,signal) {
       const r = item.route;
       const title = prefix+(pass.done.has(r.id)?'✓ ':'')+(en?r.en:r.name);
       const leg = windows?.[index];
-      const b = button(title,()=>detail(key,r,data,render,routes===data.routes ? undefined : routes,leg),results);
+      const b = button(title,()=>detail(key,r,data,render,routes===data.routes ? undefined : routes,undefined,leg),results);
       const km = [item.km.toFixed(1)+' km'];
       if (index) km.push(t('앞 코스에서','From previous')+' '+item.approach.toFixed(1)+' km');
       el('small',km.join(' / '),'display:block;color:#bde4dd',b);

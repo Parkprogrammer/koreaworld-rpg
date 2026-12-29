@@ -68,7 +68,8 @@ assert.equal(delayed.legs[1].idleDays, 4);
   await showPlan({
     ui, pass: {done:new Set()}, store: {ids:[]}, reset() {}, routes: chain,
     sections: new Map([['delivery', [null, null, async () => delivery]]]),
-    detail(key, route, data, back, routes, leg) {
+    detail(key, route, data, back, routes, outingId, leg) {
+      assert.equal(outingId, undefined);
       assert.equal(route, overlap);
       opened = data.deliveryDates(route, leg, false, now);
     }
