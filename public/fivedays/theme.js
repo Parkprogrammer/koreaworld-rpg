@@ -6,6 +6,7 @@
 //   live.js      what moves and what can be done there, fetched when the player comes near: people, steam, sounds, the bang, buying, closed streets
 // The stalls join the one mesh of public/nature and cost no draw call. The nearest go first when there are more than fit into it.
 import { moment } from '../lib/game-moment.js';
+import { dayOf, isClosed, turnout } from './calendar.js';
 import { WIDE, createMarkets, wake } from './markets.js';
 import { hasLorry } from './plan.js';
 import { buildLorry, buildStall } from './stalls/index.js';
@@ -18,7 +19,7 @@ export const follows = 'at:';
 const LIVE = 60; // metres from the last stall at which people and sounds begin
 
 export async function load(env) {
-  const markets = createMarkets(await env.json('country/fivedays.json'), () => env.json('country/fivedays-pitches.json'));
+  const markets = createMarkets(await env.json('country/fivedays.json'), signal => env.json('country/fivedays-pitches.json', signal));
   return { markets, live: null, pending: null };
 }
 
@@ -50,9 +51,13 @@ export function sites(data, x, z, r, env) {
   const now = moment(game());
   const out = [];
   let here = null;
-  for (const m of data.markets.near(x, z, Math.max(r, WIDE))) {
+  // The road closure includes unloading and packing, not just selling.
+  const day = dayOf(now), weather = game()?.weather?.mode;
+  const active = isClosed(day.hour) && turnout(day, weather);
+  if (!active) data.markets.away();
+  else for (const m of data.markets.near(x, z, Math.max(r, WIDE), day.date)) {
     const { version } = m;
-    wake(m, now, game()?.weather?.mode);
+    wake(m, now, weather);
     if (m.version !== version && m.pitches) m.sites = sitesOf(m, m.sites || []);
     if (!m.traders.length) continue;
     const d = Math.hypot(m.x - x, m.z - z);
