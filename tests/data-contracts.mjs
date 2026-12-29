@@ -16,6 +16,7 @@ import { areas as connectionAreas } from '../public/journey/connection-index.js'
 import { townshipHubs } from '../public/journey/township-index.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
+import { districts as schoolDistricts } from '../public/journey/school-bus-index.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { createArchPool } from '../src/arch-instancing.js';
 import { CHUNK_MAGIC, CHUNK_VERSION, chunkCoords, chunkKey } from '../src/chunk-format.js';
@@ -464,6 +465,14 @@ for (const [area,id,url] of libraryDistricts) {
   assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
   assert.equal(json(name).area,area);
   buildConsumers[name] = ['public/journey/library-bus-index.js'];
+}
+// School stop results reuse the district picker but have no shared payload.
+for (const [area,id,url] of schoolDistricts) {
+  assert.ok(Number.isSafeInteger(id) && id>0);
+  const name = 'school-buses/'+id+'.json';
+  assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
+  assert.equal(json(name).area,area);
+  buildConsumers[name] = ['public/journey/school-bus-index.js'];
 }
 for (const id of ['index', ...json('road-signs/index.json').tiles]) buildConsumers[`road-signs/${id}.json`] = ['public/props-ext/road-signs/tiles.js']; // tests/road-signs-bake.mjs
 for (const path of files('public/data/museums', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/museums/index.js']; // tests/museums.mjs
