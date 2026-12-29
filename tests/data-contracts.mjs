@@ -12,6 +12,7 @@ import { REGIONS } from '../public/traffic-ext/bases.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs } from '../public/journey/township-index.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
+import { packs as trailTransitPacks, servedKeys } from '../public/journey/trail-transit/packs.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { createArchPool } from '../src/arch-instancing.js';
@@ -366,6 +367,18 @@ const skiJson = files('public/data/ski', /\.json$/).map(path => path.slice('publ
 assert.ok(readFileSync('public/visit/east/ski/index.js', 'utf8').includes('data/ski/${id}.json') && skiJson.includes('ski/yongpyong.json'));
 for (const name of skiJson) assert.ok(name === 'ski/yongpyong.json' || skiList.includes(`['${name.slice(4, -5)}',`), `${name} is a place of the list`);
 // Load only registered product pages. A five-day market calendar cannot substitute for a province.
+const trailStages = new Set(servedKeys);
+for (const [index, url] of Object.entries(trailTransitPacks)) {
+  const name = 'trail-transit/' + index + '.json';
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  const pack = json(name);
+  assert.equal(pack.version, 1);
+  for (const key of Object.keys(pack.stages)) {
+    assert.ok(trailStages.delete(key), 'duplicate or unexpected bus stage ' + key);
+  }
+  buildConsumers[name] = ['public/journey/trail-transit/packs.js'];
+}
+assert.equal(trailStages.size, 0, 'missing trail bus stages');
 for (const [province, url] of marketRegions) {
   const name = 'daily-markets/' + url.pathname.split('/').pop();
   assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
