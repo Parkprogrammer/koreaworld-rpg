@@ -1,6 +1,8 @@
-// Seunghak campus streets in Hadan, Busan. World metres, x east and z south.
-export const BOX = [174936, 175420, 272046, 272515];
-export const AREAS = ['campus'];
+// Seunghak campus and Hadan junction, Busan. World metres, x east and z south.
+export const BOX = [174936, 175715, 272046, 273244];
+export const AREAS = ['campus', 'crossing'];
 export function areaOf(x, z) {
-  return x >= BOX[0] && x <= BOX[1] && z >= BOX[2] && z <= BOX[3] ? 'campus' : null;
+  if (x >= 174936 && x <= 175420 && z >= 272046 && z <= 272515) return 'campus';
+  if (x >= 175197 && x <= 175715 && z >= 272780 && z <= 273244) return 'crossing';
+  return null;
 }
