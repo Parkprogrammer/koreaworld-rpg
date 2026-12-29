@@ -99,7 +99,7 @@ export function wayfinder(plan, G) {
     }
     c ||= first(d, k, y) || closest(d, k, y, 8); if (!c || c.cost === Infinity) return null;
     far ||= c.cost + hypot(c.d - d, c.k - k);
-    while (c && run < length) { const last = out.at(-1); run += hypot(c.d - last[0], c.k - last[1]); if (out.length > 1 || hypot(c.d - d, c.k - k) > .4) out.push([c.d, c.k, c.y]); if (c.via) out.push(...c.via); if (!c.next) { out.push(goal); break; } c = c.next; }
+    while (c && run < length) { const last = out[out.length - 1]; run += hypot(c.d - last[0], c.k - last[1]); if (out.length > 1 || hypot(c.d - d, c.k - k) > .4) out.push([c.d, c.k, c.y]); if (c.via) out.push(...c.via); if (!c.next) { out.push(goal); break; } c = c.next; }
     // Straighten the first metres where the floor is free.
     for (let i = min(out.length - 1, 7); i > 1; i--) { const [e, g, h] = out[i]; if (abs(h - y) > .3) continue; const n = ceil(hypot(e - d, g - k) / .15); let ok = true; for (let j = 1; j < n && ok; j++) ok = free(d + (e - d) * j / n, k + (g - k) * j / n, y) && !plan.clear.some(q => abs(q.f.from(d + (e - d) * j / n, k + (g - k) * j / n)[0]) < q.half && q.f.from(d + (e - d) * j / n, k + (g - k) * j / n)[1] > 0 && q.f.from(d + (e - d) * j / n, k + (g - k) * j / n)[1] < DEPTH); if (ok) { out.splice(1, i - 1); break; } }
     return { points: out, far };
@@ -257,7 +257,7 @@ export function hubs(field, api) {
     if ((guideT -= dt) > 0) return; guideT = .2;
     const v = api.view(on), J = trip(), n = next(); if (J.flight && !J.arrived) api.aim(on, on.gates.find(g => g.gate === J.flight.gate)); if (!n) { v.trail([]); path = null; return; }
     if (n.near) path = { points: [[d, k, y], n.goal], far: hypot(n.goal[0] - d, n.goal[1] - k) };
-    else { if (n.key !== aimKey) { aimKey = n.key; v.way ||= wayfinder(on.plan, v.G); v.way.aim(n.goal); } path = v.way.route(d, k, y, n.goal); if (path && n.end && path.points.at(-1) === n.goal) { path.points.push(n.end); if (hypot(n.end[0] - d, n.end[1] - k) < 3.4 && abs(n.end[2] - y) < .5) path.points = [path.points[0], n.end]; } }
+    else { if (n.key !== aimKey) { aimKey = n.key; v.way ||= wayfinder(on.plan, v.G); v.way.aim(n.goal); } path = v.way.route(d, k, y, n.goal); if (path && n.end && path.points[path.points.length - 1] === n.goal) { path.points.push(n.end); if (hypot(n.end[0] - d, n.end[1] - k) < 3.4 && abs(n.end[2] - y) < .5) path.points = [path.points[0], n.end]; } }
     goalText = n.text; const pts = [];
     if (path) { // chevrons on the floor, 1.8 m apart, starting a little ahead
       let left = 1.6; for (let i = 1; i < path.points.length && pts.length < 14; i++) { const [a, b, h] = path.points[i - 1], [e, g, q] = path.points[i], L = hypot(e - a, g - b); while (left < L && pts.length < 14) { const u = left / L; pts.push([a + (e - a) * u, h + (q - h) * u + .02, b + (g - b) * u, atan2(-(e - a), -(g - b))]); left += 1.8; } left -= L; }
@@ -286,7 +286,7 @@ export function hubs(field, api) {
         if (J.bag === 'sent') {
           const { S, loops } = api.view(on);
           const i = (back.slot ?? 0) % loops.length;
-          S.bag = { on: 'loop', f: loops.at(i), t: 0 };
+          S.bag = { on: 'loop', f: loops[i < 0 ? i + loops.length : i], t: 0 };
         }
       }
       if (back.missed) { J.flight = null; J.stage = 3; J.leaving = true; aimKey = ''; say(toast, '비행기를 놓쳤습니다. 나가서 다음 편으로 다시 체크인하세요. 부친 짐은 돌려받습니다.', 'must'); if (J.bag === 'sent') { const b = api.view(on).loops; api.view(on).S.bag = { on: 'loop', f: b[0], t: 0 }; } }
