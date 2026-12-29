@@ -55,6 +55,8 @@ try {
     const cards = dialog.locator('article');
     const choices = dialog.locator('article > select');
     await filters.first().selectOption('전남광주 함평군');
+    assert(await filters.first().evaluate(el=>el.offsetWidth===el.parentElement.clientWidth));
+    assert(await dialog.locator('.md-header button').evaluate(el=>el.offsetWidth>=44));
     await input.fill('호암떡방앗간');
     await cards.first().waitFor();
     assert.equal(await cards.count(),1);
