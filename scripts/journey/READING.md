@@ -96,3 +96,13 @@ To reproduce offline, run the library bus bake before the reading bus
 bake. This also picks up the Yeongheung terminal for Siheung, Ansan
 and Namdong. Then run both with `--check` and run the connection and
 reading bus tests listed above.
+
+### Yuseong stop mismatch
+
+The reading catalog and bus data share a source. Their agreement alone
+cannot validate the Wonsinheung Library pin at (30214, 131409) in Yuseong.
+The [district register](https://www.data.go.kr/data/15161552/fileData.do)
+distinguishes the two libraries. Both directions of route 655 in pack 67
+use the Noeun Library stop near that pin. Exclude this specific join until
+the locations are reconciled and the routes rebuilt. Do not transfer the
+service or inventory to the other library by name.

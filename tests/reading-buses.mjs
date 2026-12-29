@@ -111,3 +111,9 @@ test('reviewed changes regenerate both directions at the new map pin only',()=>{
   }
   assert.throws(()=>revisedLibraries([...candidates,first]),/Review library/);
 });
+
+test('the crossed Wonsinheung pin cannot advertise a transfer at Noeun',()=>{
+  const wrong = ([x,z]) => x===30214 && z===131409;
+  assert.equal((busLibraries().get('대전') ?? []).some(wrong),false);
+  assert.equal(pins('대전').some(wrong),false);
+});

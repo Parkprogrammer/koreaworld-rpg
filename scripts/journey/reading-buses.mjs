@@ -29,6 +29,10 @@ export function busLibraries() {
     for (const [name,district,x,z] of page.rows) {
       const match = stops.get(key(x,z));
       if (!match || match.name!==name || match.area!==(region===district ? region : region+' '+district)) continue;
+      // Both inputs inherit this crossed Yuseong pin from the same register.
+      // Do not advertise Noeun's stop for Wonsinheung. See READING.md.
+      if (region==='대전' && district==='유성구' && name==='원신흥도서관' &&
+          x===30214 && z===131409) continue;
       list.push([x,z,match.id]);
     }
     if (list.length) links.set(region,list);
