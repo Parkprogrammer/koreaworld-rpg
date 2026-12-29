@@ -78,9 +78,11 @@ def region(item, codes):
 
 
 def download(table, read=get, *, classify_library=False, classify_sports=False, classify_markets=False,
-             classify_desks=False):
+             classify_desks=False, classify_museums=False):
     if classify_desks and table != TABLES["touristinfo"]:
         raise ValueError("Expected a tourist information centre")
+    if classify_museums and table.pk != 15017323:
+        raise ValueError("Expected a museum or gallery")
     if classify_markets and table != TABLES["traditional"]:
         raise ValueError("Expected a traditional market")
     if classify_sports and table.pk not in (15012890, 15013117):
@@ -126,6 +128,11 @@ def download(table, read=get, *, classify_library=False, classify_sports=False, 
                     winter=[item["WINTER_OPER_OPEN_HHMM"], item["WINTER_OPER_CLOSE_HHMM"]],
                     holidays=item["RSTDE"],
                 )
+            if classify_museums:
+                rows[-1].update(
+                    operator=item[codes["박물관미술관구분"]],
+                    facilities=item.get(codes["편의시설정보"]),
+                )
             if classify_sports:
                 if table.pk == 15012890:
                     rows[-1].update(sports=item[codes["공원보유시설(운동시설)"]], free=False)
@@ -139,6 +146,8 @@ def download(table, read=get, *, classify_library=False, classify_sports=False, 
             if classify_library:
                 rows[-1].update(
                     kind=item[codes["도서관유형"]],
+                    seats=item.get(codes["열람좌석수"]),
+                    books=item.get(codes["자료수(도서)"]),
                     district=item[codes["시군구명"]],
                     unavailable=bool(re.search(
                         r"폐관|임시휴관|폐업|운영중단|리모델링|장기휴관",
