@@ -902,6 +902,8 @@ const owners = [
   [/^contributions\/assets\/[^/]+\.json$/, ['community-oss']],
   [/^scripts\/regional-landmarks\/(?:everland\/|bespoke\/(?:everland|caribbean-bay)-)/, ['everland-attractions','everland-rides','everland-tours','safari-animals']],
   [/^public\/rides\//, ['everland-rides','everland-tours']],
+  [/^(?:public\/journey\/waterways\/|public\/data\/irrigation\/|scripts\/waterways\/)/,
+    ['waterways', 'waterways-ui', 'data-contracts']],
   [/^public\/countryside\/animals\//, ['safari-animals']],
   [/^src\/landmarks\/ground-reference\.js$/, ['pc-source']],
   [/^tools\/pc\/(?:source-trace|storage-index|asset-index|coverage|impact|runtime-index|world\/(?:check|check-art|visit-art|landmark-rows|check-services|check-tour|work-trip|metro-trip))\.mjs$/, ['pc-source']],
