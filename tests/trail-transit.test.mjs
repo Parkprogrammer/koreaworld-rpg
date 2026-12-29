@@ -1,9 +1,10 @@
+import { readConnections, readStage } from '../public/journey/trail-transit/reader.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { calls, recordCall } from '../scripts/trail-transit/calls.mjs';
 import { selectRides, choices } from '../scripts/trail-transit/selection.mjs';
-import { packs } from '../public/journey/trail-transit/packs.js';
+import { packs, servedKeys } from '../public/journey/trail-transit/packs.js';
 import { EST } from '../public/traffic-ext/bus-net.js';
 
 const stops = ['a','b','c'].map((name,i) => ({ name,i,x:i*100,z:0 }));
@@ -71,4 +72,38 @@ test('published choices belong to one current survey and stay within the per-day
     }
   }
   assert.ok(seen.size>=79);
+  assert.deepEqual(seen,servedKeys);
+});
+
+test('reader validates geometry, versioned stage identity and estimate flags', () => {
+  const data = JSON.parse(readFileSync(packs[0]));
+  const key = '3793206-1-1';
+  const row = {key,revision:data.stages[key][0]};
+  const [ride] = readStage(data,row);
+  assert.equal(ride[2],'600');
+  assert.equal(ride[10],'서귀포시외버스터미널');
+  assert.throws(()=>readStage(data,{...row,revision:'older'}));
+  assert.throws(()=>readStage({...data,version:2},row));
+  for (const [index,value] of [[1,0],[3,1],[4,['stop',0,99999999]],[7,101],[8,501]]) {
+    const copy = structuredClone(data);
+    copy.stages[key][1][0][index] = value;
+    assert.throws(()=>readStage(copy,row));
+  }
+});
+
+test('no spillover request for an absent trail and no oversized or stale response', async t => {
+  const signal = new AbortController().signal;
+  const data = JSON.parse(readFileSync(packs[0]));
+  const key = '3793206-1-1';
+  const row = {key,revision:data.stages[key][0],pack:0};
+  const mock = t.mock.method(globalThis,'fetch',async()=>new Response(' '.repeat(32769)));
+  assert.deepEqual(await readConnections({...row,key:'1-1-1'},signal),[]);
+  assert.equal(mock.mock.callCount(),0);
+  await assert.rejects(readConnections(row,signal),/Oversized/);
+  const control = new AbortController();
+  mock.mock.mockImplementation(async()=>{
+    control.abort();
+    return new Response(JSON.stringify(data));
+  });
+  await assert.rejects(readConnections(row,control.signal),{name:'AbortError'});
 });

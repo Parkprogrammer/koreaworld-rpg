@@ -74,5 +74,6 @@ for (const [id,stages] of groups) {
   urls.push("  "+id+":new URL('../../data/trail-transit/"+file+"',import.meta.url),");
 }
 if (stale.size) throw Error('Review unused packs '+[...stale]);
-emit(manifest,urls.join('\n')+'\n};\n');
+const supported = [...groups.values()].flatMap(stages => Object.keys(stages));
+emit(manifest,urls.join('\n')+'\n};\nexport const servedKeys = new Set(' + JSON.stringify(supported) + ');\n');
 console.log({served,both,common,rides,calls,districts:districts.size,packs:groups.size,bytes,zipped});
