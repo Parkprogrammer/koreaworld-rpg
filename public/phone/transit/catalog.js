@@ -18,13 +18,25 @@ export function catalog(regions, origin, position) {
 // profile without changing the source classification or agency data.
 const countyAreas = new Set(['영덕', '울진', '청송', '울릉']);
 
-export function preparePack(pack, id, project) {
+export function preparePack(pack, id, project, fromJSON = false) {
   if (pack.id !== id || !pack.routes?.length || !pack.stops?.length) throw Error('Invalid area');
   const stops = pack.stops.map((s, index) => {
     if (!(s.lat >= 32 && s.lat <= 39 && s.lon >= 124 && s.lon <= 132 && s.name)) throw Error('Invalid platform');
     const projected = project(s.lat, s.lon);
     const shelter = s.shelter;
-    const [x, z] = validShelter(shelter, projected[0], projected[1]) ? shelter : projected;
+    const position = shelter && validShelter(shelter, projected[0], projected[1]) ? shelter : projected;
+    if (!fromJSON) {
+      const [x, z] = position;
+      return { ...s, x, z, index };
+    }
+    const x = position[0], z = position[1];
+    // JSON platforms with the standard fields can store the projected point
+    // in the object itself. Keep additional fields on extended stop records.
+    if (s.id !== undefined && Object.keys(s).length === (shelter === undefined ? 4 : 5)) {
+      const { id, name, lat, lon } = s;
+      return shelter === undefined ? { id, name, lat, lon, x, z, index }
+        : { id, name, lat, lon, shelter, x, z, index };
+    }
     return { ...s, x, z, index };
   });
   for (const r of pack.routes) {

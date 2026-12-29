@@ -17,7 +17,7 @@ export function createRegional(ui) {
   let request, release, service, disposed = false;
   const minute = () => Math.floor((G.clockH?.() ?? (Date.now() / 3600000 + 9)) * 60) % 1440;
   async function readArea(raw, id) {
-    const pack = preparePack(raw, id, toXZ);
+    const pack = preparePack(raw, id, toXZ, true);
     if (!pack.id.startsWith('kr-')) return pack;
     service ??= await import('./calendar.js');
     return service.withCalendar(pack);

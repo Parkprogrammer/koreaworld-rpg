@@ -3,6 +3,7 @@
 // 기점과 종점이 같고 마을 이름도 없으면, 거리와 정류장 수가 가장 맞는 곳을 돌아서는 자리로 고른다(실제와 다를 수 있다. est: stops)
 // 지나는 마을은 위키백과 노선 표(gangwon-wiki.mjs)를 먼저 따르고, 표에 없는 노선은 그 표가 닿지 않는 곳에 갈 때만 아래 방법으로 추정한다
 // 먼저: node scripts/bus/get.mjs 15129754, node scripts/bus/cities/gangwon-wiki.mjs get. 사용: node scripts/bus/cities/gangwon-towns.mjs [시군 ...] [-v]
+import { platformRoutes } from './gangwon-platforms.mjs';
 import { key, nationalStops, officialRoutes, readRaw, writeCity } from '../lib.mjs';
 import { fill, roadGraph } from '../path.mjs';
 import { xz } from '../../lib/korea-cells.mjs';
@@ -182,7 +183,7 @@ for (const [slug, t] of Object.entries(TOWNS)) {
   if (V) for (const r of routes) console.log(' ', r.no, r.from, '>', r.to, r.stops.length, r.how || '', (r.km || []).join('/'), r.wd.join(' '));
   const how = {}; for (const r of routes) { how[r.how || (r.from === r.to ? '' : '시각표')] = (how[r.how || '시각표'] || 0) + 1; delete r.how; delete r.km; }
   const src = [{ name: '국토교통부_대중교통 노선현황', license: '이용허락범위 제한 없음', url: 'https://www.data.go.kr/data/15129754/fileData.do', date: '2026-07-03', for: '노선 번호, 기점, 종점, 거리, 정류장 수' }];
-  writeCity('gangwon', slug, { city: '강원 ' + t.city, sources: [...(W.length ? [{ name: `위키백과 '${PAGES[slug][0]}'`, license: 'CC BY-SA 4.0', url: 'https://ko.wikipedia.org/w/index.php?oldid=' + PAGES[slug][1], date: PAGES[slug][2], for: '지나는 마을과 하루 횟수(정류장에 맞추고 사이를 채움)' }] : []), ...(t.sort ? src : []), ...(t.official ? [{ name: '한국교통안전공단_버스노선정보, 버스노선 및 시간표정보', license: '이용허락범위 제한 없음', url: 'https://www.data.go.kr/data/15150451/fileData.do', date: '2026-07', for: '노선 번호, 기점, 종점, 첫차, 막차, 하루 횟수' }] : []), { name: '국토교통부 전국 버스정류장 위치정보', license: '이용허락범위 제한 없음', url: 'https://www.data.go.kr/data/15067528/fileData.do', for: '정류장 위치(차례는 길을 따라 추정)' }], routes });
+  writeCity('gangwon', slug, { city: '강원 ' + t.city, sources: [...(W.length ? [{ name: `위키백과 '${PAGES[slug][0]}'`, license: 'CC BY-SA 4.0', url: 'https://ko.wikipedia.org/w/index.php?oldid=' + PAGES[slug][1], date: PAGES[slug][2], for: '지나는 마을과 하루 횟수(정류장에 맞추고 사이를 채움)' }] : []), ...(t.sort ? src : []), ...(t.official ? [{ name: '한국교통안전공단_버스노선정보, 버스노선 및 시간표정보', license: '이용허락범위 제한 없음', url: 'https://www.data.go.kr/data/15150451/fileData.do', date: '2026-07', for: '노선 번호, 기점, 종점, 첫차, 막차, 하루 횟수' }] : []), { name: '국토교통부 전국 버스정류장 위치정보', license: '이용허락범위 제한 없음', url: 'https://www.data.go.kr/data/15067528/fileData.do', for: '정류장 위치(차례는 길을 따라 추정)' }], routes: platformRoutes(slug, routes) });
   if (V) console.log('  못 찾은 이름', [...lost].join(', '));
   tally.sort((a, b) => a - b); console.log(`  공식 거리와 견줌: ${tally.length}개, 가운데 ${tally[tally.length >> 1]?.toFixed(2)}, 15% 안 ${tally.filter(x => Math.abs(x - 1) < .15).length}, 30% 밖 ${tally.filter(x => Math.abs(x - 1) > .3).length}`);
   const hit = own.filter(s => covered.has(key(s.name))).length; console.log('  근거', JSON.stringify(how), '뺀 것', drop.length, drop.slice(0, 12).join(', '), `정류장 ${hit}/${own.length}을 지남`);
