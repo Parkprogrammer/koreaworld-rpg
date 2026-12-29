@@ -553,7 +553,43 @@ for(let k=0;k<n;k++) {
   assert.ok(hits);
   regions+=hits;
 }
-han.dispose();
+// Detail is rebuilt on approach. No discarded array is shared with the
+// concrete, the other bridges or the next copy of the same railings.
+{
+  const near=han.group.getObjectByName('han-bridge-near');
+  const b=HAN_BRIDGE_PROFILES[8],x=b.x1+675*b.ux,z=b.z1+675*b.uz;
+  han.nearAt(x,z);
+  const first=near.geometry,events=[],prior=globalThis.__koopRest;
+  function watch(g){
+    assert(near.visible);
+    if(ArrayBuffer.prototype.transfer)for(const a of [...Object.values(g.attributes),g.index]){
+      assert.equal(a.array.byteLength,a.array.buffer.byteLength);
+    }
+    g.addEventListener('dispose',()=>events.push(['dispose',g]));
+  }
+  watch(first);
+  try {
+    globalThis.__koopRest={discard(g){events.push(['discard',g]);}};
+    han.nearAt(x,z);
+    assert.equal(events.length,0);
+    han.nearAt(1e6,1e6);
+    assert(!near.visible);
+    assert.deepEqual(events,[['discard',first],['dispose',first]]);
+    han.nearAt(x,z);
+    const second=near.geometry;
+    watch(second);
+    assert.notEqual(first,second);
+    assert.deepEqual(second.attributes.position.array,first.attributes.position.array);
+    han.dispose();
+    han.nearAt(x,z);
+    han.dispose();
+    assert(!near.visible);
+    assert.deepEqual(events.slice(2),[['discard',second],['dispose',second]]);
+  } finally {
+    if(prior===undefined)delete globalThis.__koopRest;
+    else globalThis.__koopRest=prior;
+  }
+}
 assert.equal(scene.children.length,0);
 // A lost context invalidates the cached corners. Restore the exact target
 // or fall back to procedural noise when a float attachment fails.

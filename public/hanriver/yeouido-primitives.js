@@ -127,9 +127,19 @@ function compact(p, normal, c, ix, scratch) {
     table[key] = ++count;
   }
   const idx = count < 65535 && ix.BYTES_PER_ELEMENT === 4 ? new Uint16Array(ix.length) : ix;
-  for (let k = 0; k < ix.length; k++) idx[k] = rows[ix[k]];
+  // Two survey points can collapse to the same Float32 position.
+  // Preserve seams in colour or normal, but omit zero-width faces.
+  const same = (a, b) => p[a] === p[b] && p[a+1] === p[b+1] && p[a+2] === p[b+2];
+  let used = 0;
+  for (let k = 0; k < ix.length; k += 3) {
+    const a = rows[ix[k]], b = rows[ix[k+1]], d = rows[ix[k+2]];
+    if (same(3*a, 3*b) || same(3*a, 3*d) || same(3*b, 3*d)) continue;
+    idx[used++] = a;
+    idx[used++] = b;
+    idx[used++] = d;
+  }
   const trim = a => count === n ? a : a.slice(0, 3 * count);
-  return { p: trim(p), ix: idx, normal: trim(normal), c: trim(c) };
+  return { p: trim(p), ix: used === idx.length ? idx : idx.slice(0, used), normal: trim(normal), c: trim(c) };
 }
 
 export function pack(g, merge=false){

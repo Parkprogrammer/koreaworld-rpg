@@ -172,6 +172,67 @@ assert(!nearYeouido(-6600,5900));
 assert(!nearYeouido(-2220,2790));
 assert(!nearYeouido(-1880,4330));
 assert(nearYeouido(-1880,4330,200));
+// A 250 m patch can reach across the view. A turn hides one end at
+// a time. Check the actual index runs with and without WEBGL_multi_draw.
+function checkPaving(m,key){
+  const g=m.geometry,{index}=g,pos=g.attributes.position;
+  const version=index.version,stride=index.array.BYTES_PER_ELEMENT;
+  const camera=new T.PerspectiveCamera(65,844/390,.1,5000);
+  camera.position.set(-4659,18.2,4505);
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
+  const at=(v,j)=>v.fromBufferAttribute(pos,index.getX(j));
+  function triangle(i){at(a,i);at(b,i+1);at(c,i+2);}
+  for(let i=0;i<index.count;i+=3){
+    triangle(i);
+    if(a.equals(b)||a.equals(c)||b.equals(c))assert.fail('coincident paving corners at '+i);
+  }
+  function draw(yaw,multi){
+    camera.rotation.set(8*Math.PI/180,yaw*Math.PI/180,0,'YXZ');
+    camera.updateMatrixWorld();
+    const view=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(m.matrixWorld);
+    const planes=new T.Frustum().setFromProjectionMatrix(view).planes;
+    m.onBeforeRender({extensions:{has:()=>multi}},scene,camera,g);
+    let first,end=0,used=0;
+    function outside(from,to){
+      for(let i=from;i<to;i+=3){
+        triangle(i);
+        let hidden=false;
+        for(const plane of planes){
+          if(plane.distanceToPoint(a)<0&&plane.distanceToPoint(b)<0&&plane.distanceToPoint(c)<0){
+            hidden=true;
+            break;
+          }
+        }
+        if(!hidden)assert.fail('visible pavement missing at '+i);
+      }
+    }
+    for(let i=0;i<m._multiDrawCount;i++){
+      const start=m._multiDrawStarts[i]/stride,n=m._multiDrawCounts[i];
+      assert.equal(start%3,0);assert.equal(n%3,0);
+      assert(start>=end&&n>0&&start+n<=index.count);
+      outside(end,start);
+      first??=start;
+      end=start+n;used+=n;
+    }
+    outside(end,index.count);
+    m.onAfterRender(null,scene,camera,g);
+    assert.deepEqual(g.drawRange,{start:0,count:Infinity});
+    assert.equal(m._multiDrawCount,1);
+    assert.equal(m._multiDrawStarts[0],0);
+    assert.equal(m._multiDrawCounts[0],index.count);
+    assert.equal(index.version,version);
+    return {first,end,used,total:index.count};
+  }
+  for(const multi of [true,false]){
+    if(key==='-18,16'){
+      const west=draw(30,multi),east=draw(270,multi),front=draw(0,multi);
+      assert(west.used>0&&west.used<west.total/2&&west.first===0);
+      assert(east.first>0&&east.end===east.total);
+      assert.equal(front.used,front.total);
+    }else assert.equal(draw(60,multi).used,0);
+  }
+}
+
 const scene=new T.Scene(),before=scene.onBeforeRender;
 const park=createYeouido(T,scene,getMeter);
 const seenBatches=new Set(),seenCars=new Set(),treesInPark=fixtures.filter(([k])=>k===1).length;
@@ -207,7 +268,9 @@ for(const key of areas.keys()){
       if(!seenCars.has(m.name)){seenCars.add(m.name);carCount+=m.count;}
     }
   }
-  assert(scene.getObjectByName('yeouido-grid-'+key)?.visible,key);
+  const pavement=scene.getObjectByName('yeouido-grid-'+key);
+  assert(pavement?.visible,key);
+  if(key==='-18,16'||key==='-19,16')checkPaving(pavement,key);
   peak=Math.max(peak,scene.children.filter(m=>m.name.startsWith('yeouido-grid-')&&!m.isInstancedMesh).length);
 }
 assert.equal(seenBatches.size,areas.size);

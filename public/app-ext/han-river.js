@@ -246,7 +246,7 @@ function mkBuf(hasUv, hasN, size = 8192) {
     }
     if (dense) divided.push({ first, count, band, next });
   };
-  return [q, pr, () => {
+  return [q, pr, (trim = false) => {
     if (!count) return null;
     // Three reserves index 65535 for primitive restart.
     const Index = count >= 65536 ? Uint32Array : Uint16Array;
@@ -270,7 +270,16 @@ function mkBuf(hasUv, hasN, size = 8192) {
     }
     divided.length = 0;
     write(count);
-    const cut = (a, k) => a && a.subarray(0, count * k);
+    // Short-lived detail owns the entire allocation. Drop unused capacity
+    // now, so discard can give the whole array back even before upload.
+    const cut = (a, k) => {
+      if (!a) return a;
+      const n = count * k;
+      if (trim && n < a.length && a.buffer.transfer) {
+        return new a.constructor(a.buffer.transfer(n * a.BYTES_PER_ELEMENT));
+      }
+      return a.subarray(0, n);
+    };
     const geo = mkGeo(cut(p, 3), ix, cut(n, 3), cut(c, 3), cut(u, 2), hasN < 0);
     count = 0;
     p = n = c = u = null;
@@ -922,7 +931,16 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
   const emptyNear = new THREE.BufferGeometry();
   const nearMesh = addM(emptyNear, deckMat, { receiveShadow: true, name: 'han-bridge-near', visible: false });
   let nearKey = '', nx0 = 1e9, nz0 = 1e9;
+  // The brackets and railings here are built for one pair of bridges.
+  // They share no attributes with the permanent deck. Never read their
+  // arrays back from storage after leaving this stretch.
+  const retireNear = g => {
+    if (g === emptyNear) return;
+    globalThis.__koopRest?.discard?.(g);
+    g.dispose();
+  };
   const nearAt = (x, z) => {
+    if (disposed) return;
     if (Math.hypot(x - nx0, z - nz0) < 15) return;
     nx0 = x; nz0 = z;
     const list = near.map(([b, p], i) => {
@@ -934,12 +952,13 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
     if (list.length) {
       const [q, pr, geo] = mkBuf(1, 1, 36e3);
       for (const v of list) v[2].detail(near[v[1]][2], q, pr, v[3]);
-      g = geo();
+      g = geo(true);
     }
-    if (nearMesh.geometry !== emptyNear) nearMesh.geometry.dispose();
+    const previous = nearMesh.geometry;
     nearMesh.geometry = g || emptyNear;
     nearMesh.visible = !!g;
     nearKey = key;
+    retireNear(previous);
   };
   const steelMesh = addM(Ag(), accentMat, { receiveShadow: true });
   function clip(mesh, ranges) {
@@ -957,6 +976,9 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      retireNear(nearMesh.geometry);
+      nearMesh.geometry = emptyNear;
+      nearMesh.visible = false;
       group.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
       [waterMat, deckMat, accentMat, lightMat, fountainMat].forEach(x => x?.dispose());
       scene.remove(group);
