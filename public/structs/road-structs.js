@@ -22,6 +22,8 @@ import grades from './grades.js';
 import { GIRDER, PANEL as TRUSS, raiseSeaDeck, seaPiers, underSeaDeck } from './sea-decks.js';
 import { fitPavement } from './pavement.js';
 import { trimPaths } from './bank-paths.js';
+import { crossesRoad, fitOverpass } from './overpasses/fit.js';
+import { railSection } from './overpasses/rails.js';
 import * as steelwork from './footbridge-detail.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import {fitRaised} from '../traffic-ext/crossing-paint.js';
@@ -156,6 +158,18 @@ function mappedThrough(jx, jz, dirs, ways, xw, hd, segDist) {
 export function sill(ep, h = ht) {
   const mid = h(...ep(.5, 0)), up = max(...[.05, .25, .75, .95].map(t => h(...ep(t, .3))));
   return mid + max(0, min(.5, up - .15 - mid));
+}
+
+// The jittered trunk is checked against the chunk bounds before this runs.
+// A clearing can still reach it from outside, even across a diagonal seam.
+function chunkClearings(circles, x0, z0) {
+  const nearby = [];
+  for (let i = 0; i < circles.length; i += 3) {
+    const x = circles[i], z = circles[i + 1], r2 = circles[i + 2];
+    const dx = Math.max(x0 - x, 0, x - (x0 + 500)), dz = Math.max(z0 - z, 0, z - (z0 + 500));
+    if (dx * dx + dz * dz <= r2) nearby.push([x, z, r2]);
+  }
+  return nearby;
 }
 
 export function mk(I, b, h) {
@@ -459,7 +473,7 @@ export function mk(I, b, h) {
       };
     }
     const rg = handed?.bores ? regionalBores(ch, handed.bores) : null;
-    build(rg ? items.concat(rg) : items,ch,[B,ways],rg);
+    build(rg ? items.concat(rg) : items,ch,[B,ways],rg,handed?.overpass);
     bored = [];
     if (ch.tx === -13 && ch.tz === 7) yeouiPortal(B,box);
     crossings=ways && CROSSING_FITS[ch.tx]?.[ch.tz];
@@ -629,8 +643,10 @@ export function mk(I, b, h) {
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
+  let nearby, treeX, treeZ;
   const registry=I.bldgColors;
   f.fit=({buildings,tx,tz},veto)=>{
+    nearby=undefined; treeX=tx*500; treeZ=tz*500;
     // Registered walls of this tile and its edges: the list covers the whole city, and every building searches it.
     I.bldgColors=registry?.filter(c=>Math.max(Math.abs(c[0]-tx*500-250),Math.abs(c[1]-tz*500-250))<900);
     joinAnnexes(buildings,I.tables?.[22]?.[tx+','+tz]);
@@ -638,7 +654,13 @@ export function mk(I, b, h) {
     clearBuildings(buildings,veto);
     clearPavilions(buildings,veto);
   };
-  f.airTree=(x,z)=>airTree(x,z) || !!noTree?.(x,z);
+  f.airTree=(x,z)=>{
+    if (I.packedTreeClear) {
+      nearby ||= chunkClearings(I.packedTreeClear, treeX, treeZ);
+      for (const c of nearby) if ((x-c[0])**2+(z-c[1])**2<c[2]) return true;
+    }
+    return airTree(x,z) || !!noTree?.(x,z);
+  };
   f.roof=o=>roofGear(I.tables,o);
   // Seoul and the south. Towns north of the line have their own walls.
   f.look=houses.look;f.back=houses.back;f.piers2=houses.piers;f.skin=houses.skin;
@@ -1512,7 +1534,7 @@ function boredWays(rg, out) {
   }
 }
 
-function build(items, ch, [B, ways], rg) {
+function build(items, ch, [B, ways], rg, overpass) {
   const near = !!ways, ext = (...a) => extrude(B, ...a);
   if (ch.tx===15 && ch.tz===7 && han[18]) cheongdamJoin(B,han[18]);
   // 땅 위 차도(동네길 이상, 교량 제외) 위에는 육교 기둥을 세우지 않는다
@@ -1521,6 +1543,8 @@ function build(items, ch, [B, ways], rg) {
   const mine = items.filter(it => it.x1>=cx0-110 && it.x0<=cx0+610 &&
     it.z1>=cz0-110 && it.z0<=cz0+610 && polyD(cx0 + 250, cz0 + 250, it.P) < 360); // 긴 터널은 점이 멀어도 경로가 지나가면 포함
   const out = [];
+  const crossing = near && overpass && !mine.some(it => it.t < 2) && crossesRoad(overpass, ways) && fitOverpass(overpass, ht);
+  if (crossing) mine.push(...crossing);
   curIn = inCh;
   openings=near && mine.filter(it=>it.t===3 || it.t===4 || it.t===8);
   if (!openings?.length) openings=null;
@@ -1603,6 +1627,7 @@ function build(items, ch, [B, ways], rg) {
   };
   // Footbridge railings (public/structs/footbridge-detail.js): open bars to see, the same closed walls as ever to walk into
   const K = near && steelwork.kit(B, { along, plen }), wall = near && steelwork.shells(B), web = near && steelwork.shells(B, 1);
+  if (crossing) K.railing = (...a) => railSection(K, ...a);
   const rails = (P, Y, hw, h, paint, opening = 0, gap = 0, tail = 0, stair) => {
     for (const s of [1, -1]) {
       const a = s > 0 ? hw - .08 : -hw, b = s > 0 ? hw : .08 - hw;
@@ -1811,7 +1836,7 @@ function build(items, ch, [B, ways], rg) {
       continue;
     }
     if (!near || !inCh(P[0])) continue;
-    const [Q, H] = dense(P, Y, t ? .5 : 1.2);
+    const [Q, H] = dense(P, Y, it.regionalWalk ? 3 : t ? .5 : 1.2);
     // A flight wears the paint of the deck it leaves
     const over = t ? mine.find(d => !d.t && [d.P[0], d.P.at(-1)].some(p => hypot(p[0] - P[0][0], p[1] - P[0][1]) < .5)) : it, paint = steelwork.paintOf((over || it).P[0]);
     out.push({ c: 7, w, b: true, pts: Q, ys: H });

@@ -78,7 +78,21 @@ export function createStreetScenes(o) {
   const calm = a => { if (a.act?.hold) a.act = null; };
   const map = a => { a.act = { name: 'text', hold: true, two: empty(a), arg: { one: !empty(a) } }; };
   const nod = a => { a.nodAt = T; }, laugh = a => { a.lauAt = T; act(a, 'laugh'); };
-  const say = (a, line, sec = 2.6) => { if (o.quiet?.() || hypot(a.x - px, a.z - pz) > HEAR) return; said.set(a, a.gm = T + sec); a.gl = line; };
+  const say = (a, line, sec = 2.6) => {
+    if (hypot(a.x - px, a.z - pz) > HEAR) return;
+    // Quiet streets hide bubbles by default. Keep the turn for faces
+    // without publishing its text or reserving the speaker's bubble.
+    const bubble = !o.quiet?.();
+    if (bubble) { a.gm = T + sec; a.gl = line; }
+    else if (a.gm > T) return;
+    said.set(a, { npc: a.npc, at: T, until: T + sec, bubble, gl: a.gl, gm: a.gm });
+  };
+  // Another event can reuse the same bubble, even with the same expiry.
+  // Give readers only elapsed simulation time for our own current line.
+  function speechAge(a) {
+    const m = said.get(a);
+    if (m && m.npc === a.npc && m.gl === a.gl && m.gm === a.gm && m.at <= T && T < m.until) return T - m.at;
+  }
   const go = (s, a) => { const st = s.held.get(a); s.held.set(a, null); if (st && a.st === st) { a.st = 0; a.wt = 0; } if (a.act?.hold) a.act = null; };
   const there = (s, gap = .08) => { let t = 0; return () => { let far = 0; for (const a of s.cast) if (s.held.get(a)) far = max(far, dist(a, a.st)); if (far < .45) t += D; return far < (t > 1.5 ? .45 : gap); }; };          // held up by somebody just before the spot: near enough after a while
   const near = (a, r = 1.2) => () => { const g = a.st; return !g || dist(a, g) < r; };
@@ -330,11 +344,12 @@ export function createStreetScenes(o) {
   const drinks = a => a.sbg >= 4 && (!a.buy || a.buy.sip), away = a => { a.buy = undefined; a.nocup = a.npc; a.sbg = 0; };
   SCENES.binned = {
     *play(s, [a], { b, p }) {
-      put(s, a, p.x, p.z, atan2(b.x - p.x, b.z - p.z), 1.25, b); yield there(s); if (!drinks(a)) return;
+      put(s, a, p.x, p.z, atan2(b.x - p.x, b.z - p.z), 1.25, b); yield there(s); if (b.hidden || !drinks(a)) return;
       face(a, toward(a, b), b); const buy = a.buy, code = a.sbg, arg = { hand: 'cup', palm: [-.6, -.5, 0], k: 0 }, h = { x: b.x + b.fx * .05, y: b.y + .05, z: b.z + b.fz * .05 }; let t = 0, gone = false;
       s.undo = () => { if (gone || a.nocup !== a.npc) return; a.nocup = undefined; a.buy = buy; a.sbg = code; }; away(a);          // called off before it fell: they still have it
       a.act = { name: 'use_at', hold: true, side: 'L', need: buy?.id || (code === 4 ? 'cup-iced' : 'cup'), colour: buy?.colour, arg, at: () => h };
       yield () => { t += D; arg.k = min(1, t / .6); return t > .85; };
+      if (b.hidden) return; // undo returns the cup when the site was unloaded
       gone = true; a.act.need = undefined; arg.hand = 'loose'; stats.binned++; globalThis.__koopSfx?.cue?.('can', buy && buy.id !== 'cup-iced' ? .12 : .05, b.x, b.z, { rate: .5 });
       t = 0; yield () => { t += D; arg.k = 1 - min(1, max(0, t - .15) / .5); return t > .65; }; a.act = null;
     },
@@ -345,7 +360,10 @@ export function createStreetScenes(o) {
       if (!drinks(a) || thirst.get(a) === a.npc || hypot(a.x - px, a.z - pz) > SEEN[1] || !free(a, T)) continue;
       const b = o.bins(a.x, a.z, 9).filter(b => abs(b.y - .9 - a.y) < .8).sort((m, n) => dist(a, m) - dist(a, n))[0]; if (!b || a.buy && T - (kept.get(a.buy) ?? -1e9) < DRINK) continue;
       if (rand() > EMPTY) { thirst.set(a, a.npc); continue; }          // not empty yet: past this bin with it
-      const u = atan2(b.fx, b.fz), p = [0, .6, -.6].map(q => ({ x: b.x + sin(u + q) * .46, z: b.z + cos(u + q) * .46, y: a.y })).find(p => over(p, a)); if (p) { begin('binned', { cast: [a], b, p }); return; }
+      const u = b.round ? atan2(a.x - b.x, a.z - b.z) : atan2(b.fx, b.fz);
+      const reach = b.round ? .72 : .46;
+      const p = [0, .6, -.6].map(q => ({ x: b.x + sin(u + q) * reach, z: b.z + cos(u + q) * reach, y: a.y })).find(p => over(p, a));
+      if (p) { begin('binned', { cast: [a], b, p }); return; }
     }
   }
   function fallen(it, K) { if (down.length < 12 && !down.some(d => d.it === it)) stats.fallen++, down.push({ it, K, at: T + roll(2, 6), asked: new WeakMap() }); }
@@ -423,7 +441,12 @@ export function createStreetScenes(o) {
   // ---- the director
   function finish(s, cancelled) {
     const i = live.indexOf(s); if (i < 0) return; live.splice(i, 1); s.undo?.();
-    for (const a of s.cast) { const st = s.held.get(a); if (st && a.st === st) { a.st = 0; a.wt = 0; } if (cancelled || a.act?.hold) a.act = null; if (cancelled && a.gm > T && said.get(a) === a.gm) a.gm = 0; met.set(a, T); }
+    for (const a of s.cast) {
+      const st = s.held.get(a); if (st && a.st === st) { a.st = 0; a.wt = 0; }
+      if (cancelled || a.act?.hold) a.act = null;
+      if (cancelled && said.get(a)?.bubble && speechAge(a) !== undefined) a.gm = 0;
+      said.delete(a); met.set(a, T);
+    }
     stats[cancelled ? 'cancelled' : 'ended']++; if (cancelled) stats.why = cancelled;
   }
   const upset = (s, taken) => {
@@ -479,16 +502,25 @@ export function createStreetScenes(o) {
     }
     return null;
   }
-  function cast(kind, all, any, far = false) {
+  function cast(kind, all, request) {
     const L = [], kids = SCENES[kind].kids; budget = SCENES[kind].loud ? 400 : 170;          // a loud one is looked for once in minutes
     for (const a of all) {
-      const d = hypot(a.x - px, a.z - pz); if (d < SEEN[0] || d > SEEN[1] || T - (met.get(a) ?? -1e9) < AGAIN && !any) continue;
+      const d = hypot(a.x - px, a.z - pz); if (d < SEEN[0] || d > SEEN[1] || T - (met.get(a) ?? -1e9) < AGAIN && !request?.any) continue;
       if (kids ? !(a.npc && (a.npc.guardianUuid || kids > 1) && !a.st && !a.ab && !a.xg && !a._crossWalk && !(a.kdT > 0) && !(a.wt > 0)) : !free(a, T)) continue;
       if (Number.isFinite(a.y) && !o.unseen?.(a.x, a.z, a.y) && o.ok(a.x, a.z, a.y)) L.push(a);
     }
     for (let i = L.length; i-- > 1;) { const j = floor(rand() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
+    // For an ordinary street scene, give one random person in earshot
+    // the first try. At most one extra visibility check per casting.
+    if (!request && L.length > 1) {
+      const i = L.findIndex(a => (a.x - px) ** 2 + (a.z - pz) ** 2 <= HEAR * HEAR);
+      if (i > 0) {
+        const a = L[i];
+        if (!o.hidden?.(a.x, a.z, a.y)) { L[i] = L[0]; L[0] = a; }
+      }
+    }
     for (const a of L) { if (budget <= 0) return null; const c = SCENES[kind].cast(a, L, all); if (c && c.cast.every(b => b)) return begin(kind, c); }
-    if (far && SCENES[kind].far) { budget = 400; const c = SCENES[kind].far((...how) => bring(all, ...how), all, (...how) => single(all, ...how)); if (c) return begin(kind, c); }          // nobody in view fits: out of sight, and heard first
+    if (request?.far && SCENES[kind].far) { budget = 400; const c = SCENES[kind].far((...how) => bring(all, ...how), all, (...how) => single(all, ...how)); if (c) return begin(kind, c); }          // nobody in view fits: out of sight, and heard first
     return null;
   }
   // A scene needs two or three people within a few steps of each other in view, and the near citizens are spread over 190 m. So when few
@@ -578,5 +610,5 @@ export function createStreetScenes(o) {
       sum -= w[kind]; w[kind] = 0;
     }
   }
-  return { step, fallen, live, stats, buying, install, leave, get fast() { return fast > 0; }, start: (kind, any = true, far = false) => (SCENES[kind] ? cast(kind, P, any, far) : null), cancel(why = 'stopped') { for (const s of [...live]) finish(s, why); }, holds: a => live.some(s => s.cast.includes(a)) };
+  return { step, fallen, live, stats, buying, install, leave, speechAge, get fast() { return fast > 0; }, start: (kind, any = true, far = false) => (SCENES[kind] ? cast(kind, P, { any, far }) : null), cancel(why = 'stopped') { for (const s of [...live]) finish(s, why); }, holds: a => live.some(s => s.cast.includes(a)) };
 }

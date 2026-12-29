@@ -921,6 +921,16 @@ The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors
 
 Search for **Potato Fields, Taehongdan** and follow the tyre marks downhill. White flowers fill the rows beside a blue tractor in summer. In autumn, walk behind the red digger to see its open belt. On dry days a worker in a straw hat holds a sack open and picks up potatoes. The machinery and sacks stay after dusk. In spring and after the autumn harvest, only the ridges and tracks remain. [Field photographs and placement](NORTH_PHOTOS.md#taehongdan)
 
+### 신도군 비단섬 갈대밭 / Pidan Island reed beds in Sindo County
+
+**신도군 비단섬 갈대밭 (위치 추정)**에서 물길을 따라가면 이중 수문과 작은 콘크리트 다리가 보인다. 다리 건너편 양수장에는 갈대로 엮은 울타리와 손수레가 있다. 녹색 트랙터 옆을 돌아 마당으로 들어가거나, 흙길의 바퀴 자국을 따라가 보자. 베었던 자리에는 봄에 새순이 돋고 가을에는 이삭이 핀다. 늦가을부터 겨울에는 길 옆에 갈단을 묶어 세워 둔다.
+
+물길과 다리, 양수장 자리는 지도에서 가져왔다. [사진과 위성 영상](NORTH_PHOTOS.md#sindo)을 바탕으로 갈대밭 범위와 수문, 건물 정면과 기계 배치를 추정했다. 갈단의 수와 수확 시기는 장면 연출용이다.
+
+Look up **Reed beds on Pidan Island, Sindo (approximate location)**. Follow the water to a pair of sluice gates and a concrete bridge. Across the road, a handcart stands beside a reed screen at the pumping station. Walk past the green tractor into the yard or follow the wheel ruts along the bank. New shoots rise from the cut patch in spring. The reeds flower in autumn. Sheaves stand beside the track from late autumn through winter.
+
+The watercourse, bridge and pumping station follow the map. The reed bed boundaries, gates, facade and placement of equipment are estimates based on [photographs and satellite imagery](NORTH_PHOTOS.md#sindo). The number of sheaves and harvest dates are illustrative.
+
 ### 만포 포상 농로 / Posang Farm Track, Manpo
 
 **만포 포상 농로**를 검색하면 달구지가 보이는 길에 선다. 채소 이랑 사이로 들어가면 누운 황소의 코뚜레에서 마부의 손을 지나 짐칸에 묶인 고삐가 보인다. 맑은 낮에 사람들이 포대를 든 채 잠시 쉬고, 밤이 되거나 비나 눈이 오면 달구지만 남는다. 농로를 따라가다 보면 굽은 길에 맞춰 이랑의 방향이 달라진다. 가을에는 베어 낸 옥수숫대를 묶어 밭에 세워 두고 겨울에는 그루터기와 마른 잎이 남는다.
@@ -977,6 +987,24 @@ Search for **Taechong-ri Houses, Unpha County** and look across the road at the 
 
 The 79 lots in the game follow the road grid and the grouping of red roofs visible from above. Their individual positions, number, contents and lighting are estimates. The old block on the northwest side keeps its mapped buildings. See the [photographs and placement notes](NORTH_PHOTOS.md#taechong-houses).
 
+### 광량만염전 / Kwangnyang Bay Salt Pans
+
+**광량만염전**을 찾으면 화도역 남쪽 소금밭의 흙길에 선다. 흰 버팀대가 줄지어 선 수로 오른편에는 짐자전거와 밀대를 든 염부가 있다. 비나 눈이 오거나 겨울이면 작업을 쉰다. 수로를 따라가서 왼쪽으로 돌면 손수레가 보인다. 열린 문을 지나 자루와 수문용 널빤지 사이로 들어갈 수 있다.
+
+Search for **Kwangnyang Bay Salt Pans** to reach the dirt track south of Hwado Station. Follow the ditch with the white braces. Look right for a bicycle and a worker drawing salt toward a pile. Work stops in winter, rain and snow. Turn left at the far end to find a barrow. Go through the open doors and walk between the sacks and the stacks of spare sluice boards.
+
+[사진과 추정 범위 / Photos and estimates](NORTH_PHOTOS.md#hwado-salt)
+
+### 희천려관 / Huichon Hotel
+
+**희천려관**을 고르면 주차장 쪽에서 현관을 바라본다. 분홍색 발코니가 세 줄로 이어지고 오른쪽 푸른 유리벽에 려관 이름이 금빛으로 쓰여 있다. 계단 왼쪽의 깃대에서 벽을 따라가면 아래층 창 너머로 주름진 커튼이 보인다. 양옆의 경사로로 올라 중앙 현관의 바둑판무늬 가리개 앞까지 갈 수 있다.
+
+[정면 사진](NORTH_PHOTOS.md#huichon)과 건물 외곽선을 참고했다. 층별 높이, 경사로와 화단의 치수, 뒷면과 옆면은 추정했다. 여름에 꽃이 피는 시기는 게임에서 정했다. 객실과 현관 안쪽은 들어갈 수 없다.
+
+Choose **Huichon Hotel** to face the pink balconies across the forecourt. Look for the gold lettering on the blue glass. Walk up the centre steps or follow the slopes on either side of the potted plants. From the landing you can see the woven screen, door pulls and the folds of the curtains.
+
+The [front photograph](NORTH_PHOTOS.md#huichon) and building outline guide the exterior. Storey heights, side and rear walls, ramps, planting and summer flowers are estimates. The doors stay closed.
+
 ### 온성 남양농장 / Namyang Farm, Onsong
 
 **온성 남양농장**을 찾으면 붉은 양개문이 달린 창고와 여물통이 보인다. 비나 눈이 내리지 않는 낮에는 마당에서 거위가 낟알을 줍는다. 천천히 다가가면 목을 세우고 몇 걸음 물러선다. 멀찍이 서서 기다리면 다시 모여든다. 가을에는 배추밭 옆에 볏가리가 생긴다. 싸리문 사이로 들어가면 흰 벽에 푸른 띠를 두른 살림집이 아홉 채다. 해가 드는 지붕에는 옥수수를 널어 놓았다.
@@ -995,6 +1023,14 @@ The path towards the sea forks around a rock garden. Both branches pass three di
 
 [사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#haean-gate)
 
+### 단천청년역 / Tanchon Chongnyon Station
+
+**단천청년역**에서 푸른 철책의 문을 찾아보자. 나무판을 밟고 선로를 건너거나 시계 아래로 들어가 매표구를 지나갈 수 있다. 통로 끝은 계단과 경사로가 있는 뒷길이다. 시계는 게임 속 시간을 가리킨다. 낮에 날이 개면 나무 의자에 앉아 표를 들여다보는 승객도 보인다.
+
+Search for **Tanchon Chongnyon Station**. At the gap in the blue fence, follow the planks across the rails or go under the clock. A ticket window faces the passage to the rear steps and ramp. The hands keep game time. In dry daylight a passenger on a wooden bench looks up from his ticket.
+
+[사진과 추정 범위 / Photos and estimates](NORTH_PHOTOS.md#tanchon-station)
+
 ### 라진 바닷가 부두 / Rajin Waterfront Landing
 
 **라진 바닷가 부두**를 검색해 바다 쪽으로 걸어가면 두 사람이 낮게 드리운 흰 그물을 손질한다. 바구니 너머 부두 오른쪽에는 녹색 그물을 씌운 작은 배가 떠 있다. 부두 끝까지 걸어갈 수 있다. 배는 탈 수 없다. 기기의 동작 줄이기 설정을 켜면 배가 멈춘다.
@@ -1011,6 +1047,16 @@ Search for **Majon Beach, Hamhung**. Stand on the sand with the wing emblem in f
 
 [사진과 추정한 부분 / Photographs and estimates](NORTH_PHOTOS.md#majon-guest-house)
 
+### 신포시 바다가양식사업소 / Sinpho City Offshore Farm
+
+**신포시 바다가양식사업소**를 찾으면 풍어동 앞바다의 안쪽 방파제에 선다. 낮은 턱 너머로 흰 작업선과 붉은 뱃전이 줄지어 보인다. 배가 매인 줄을 따라가 보면 옆구리에 단 타이어와 고물에 드러난 기관이 보인다. 맑은 낮에는 두 사람이 부두 작업대에서 채롱을 살핀다. 포장된 마당을 건너 긴 방파제로 나오면 다른 쪽 끝까지 걸을 수 있다.
+
+[현장 사진과 위성영상](NORTH_PHOTOS.md#sinpho)으로 확인한 곳은 방파제의 방향과 건물 정면이다. 건물 높이와 배 간격, 마당과 창고 뒤편, 작업 시간과 자세는 추정했다. 게임에서는 배에 타거나 양식장 안에 들어갈 수 없다.
+
+Choose **Sinpho City Offshore Farm** to stand above the inner basin. Look over the low kerb for the orange gunwales and the tyres hung from the workboats. In dry weather between 8 am and 5 pm, two workers examine a lantern net. Walk towards the round glass stair, past the drying racks, then follow the longer arm out to the concrete blocks on the seaward side.
+
+The two arms follow the [photographs and satellite views](NORTH_PHOTOS.md#sinpho). Heights, boat spacing, working hours, the yard and rear walls are estimates. The boats and buildings are exterior models.
+
 ### 라선 비파 유람선 선착장 / Bipa Sightseeing Pier, Rason
 
 **비파 유람선 선착장**을 검색하면 비파도다리 북쪽에 도착한다. 흰 물범상 옆에서 초록색 판자 길로 들어서자. 오른쪽 파란 난간이 끊긴 자리로 건너가 구명조끼 옆 계단으로 올라가면 바다와 다리가 보인다. 배는 매어 둔 상태로 선실 안에는 들어갈 수 없다.
@@ -1018,6 +1064,14 @@ Search for **Majon Beach, Hamhung**. Stand on the sand with the wing emblem in f
 Search **Bipa Sightseeing Pier** to arrive north of the causeway. Follow the green boards past the white seal. Step through the gap in the right rail, turn by the rack of life jackets and climb to the open deck overlooking the water. The boat stays moored and the cabin is closed.
 
 [사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#bipa-pier)
+
+### 무산시장 / Musan Market
+
+**무산시장**을 찾아 짐수레 옆의 푸른 글씨 아래로 들어가자. 맨 앞 알곡 매대에는 저울과 열린 자루가 있다. 낮에 쌀을 바가지로 떠 담는 상인과 장바구니를 든 손님을 볼 수 있다. 기둥 사이로 매달린 일곱 표지를 따라가면 옷감 매대 뒤로 둑 쪽 문이 보인다.
+
+Search for **Musan Market**. Go past the handcart and under the blue letters. Look for a scale and open sacks at the grain counter. During the day, a vendor scoops grain into a bag while a shopper looks over the sacks. Follow the seven hanging signs past the bolts of cloth to the gate on the embankment side.
+
+[사진과 추정 범위 / Photos and estimates](NORTH_PHOTOS.md#musan-market)
 
 ### 신의주 / Sinuiju
 

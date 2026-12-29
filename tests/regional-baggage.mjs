@@ -7,7 +7,7 @@ import { claimLine } from '../public/airports/checkpoint.js';
 import { seats } from '../public/airports/cabin.js';
 import { passengerTrip, period, closes, schedule, opens } from '../public/airports/service.js';
 import { regionalCheckIn } from '../public/airports/check-in.js';
-import { kioskX, kioskZ } from '../public/airports/kiosk.js';
+import { kioskX, kioskZ, bagDropX } from '../public/airports/kiosk.js';
 
 {
   const desk = regionalCheckIn(), messages = [];
@@ -96,6 +96,39 @@ const tag = 'KO000037';
   a.reprint();
   assert.equal(a.desk.pass, undefined);
   assert.match(a.messages.at(-1), /다시 수속/);
+}
+
+// Unlike a suspended scan, walking back to the kiosk after closure is
+// already a fresh approach. Do not make the passenger leave a second time.
+for (const checked of [false, true]) {
+  let now = (closes - 1) * 1000, reads = 0;
+  const desk = regionalCheckIn({now: () => now}), messages = [];
+  const current = (_, ms = now) => {
+    reads++;
+    return ms < period * 1000
+      ? {slot: 7, number: 'KO101', dest: jeju, start: 0, elapsed: ms / 1000}
+      : {slot: 8, number: 'KO102', dest: gimpo, start: period, elapsed: ms / 1000 - period};
+  };
+  function visit(x, z, frames) {
+    for (let i = 0; i < frames; i++) desk.scan(x, z, .1, current, null, text => messages.push(text));
+  }
+  visit(-kioskX, kioskZ + .8, 8);
+  if (checked) visit(bagDropX, 13.4, 8);
+  assert.equal(desk.pass.to, 'CJU');
+  assert.equal(!!desk.tag, checked);
+  visit(0, 17, 1);
+  now = (closes + 2) * 1000;
+  messages.length = reads = 0;
+  visit(kioskX, kioskZ + .8, 7);
+  assert.equal(desk.pass, undefined);
+  assert.equal(reads, 0, 'wait for the full dwell before looking up the replacement');
+  visit(kioskX, kioskZ + .8, 1);
+  assert.equal(desk.pass?.to, 'GMP');
+  assert.equal(desk.tag, null);
+  assert.match(desk.seat, /C$/);
+  assert.match(messages.at(-1), /KO102/);
+  assert.equal(messages.filter(text => text.includes('돌려받')).length, checked ? 1 : 0);
+  assert.equal(reads, 2);
 }
 
 // A departure can close while the traveller walks back from bag drop.
@@ -258,6 +291,45 @@ for(const airport of airports)for(const terminal of airport.terminals){
   reclaim(airport,terminal,'stride');
 }
 for(const action of ['hand','legacy','cancel','turn'])reclaim(yeosu,yeosu.terminals[0],action);
+
+// A missing terminal can leave the rider outside without access to its belt.
+// Only this flight's checked bag goes to the passenger at the public door.
+for (const kind of ['regional', 'hub', 'legacy', 'hand', 'replaced', 'recovered']) {
+  const fromHub = kind === 'legacy';
+  const { st, ride, step, messages } = depart(fromHub ? gimpo : yeosu,
+    kind === 'hub' ? gimpo : jeju, kind === 'hand' ? null : tag, fromHub ? {bag:'sent'} : null);
+  const pass = st.airTrip;
+  const replacement = {bag:'sent', tag:'KO123456'};
+  st.onGround = false;
+  step(ride.route.duration - 1, null);
+  step(1.1, null);
+  step(10, null);
+  assert.equal(st.airRide, ride);
+  assert.equal(st.airTrip, pass);
+  assert.ok(!messages.some(text => text.includes('부친 가방을 받았습니다')));
+  if (kind === 'recovered') {
+    step(.1);
+    assert.match(messages.at(-1), /중앙 벨트/);
+    assert.equal(pass.bag, 'sent');
+    continue;
+  }
+  if (kind === 'replaced') st.airTrip = replacement;
+  step(1, null);
+  assert.equal(st.airRide, null);
+  assert.equal(st.airTrip, kind === 'replaced' ? replacement : null);
+  const [x,z] = (ride.route.target.hub || ride.route.target).entry;
+  assert.deepEqual([st.pos.x,st.pos.z], [x,z]);
+  const receipt = messages.at(-1);
+  assert.ok(receipt.includes(ride.run.dest.code));
+  assert.equal(receipt.includes('부친 가방을 받았습니다'), !['hand','replaced'].includes(kind));
+  assert.equal(receipt.includes(tag), ['regional','hub'].includes(kind));
+  assert.ok(!receipt.includes(replacement.tag));
+  assert.equal(st.onGround, true);
+  if (['regional','hub','legacy'].includes(kind)) {
+    assert.equal(pass.bag, '');
+    assert.equal(pass.tag, null);
+  }
+}
 
 for (const cause of ['timeout', 'cancel', 'new trip', 'pilot lost', 'mode']) {
   const { st, ride, step } = depart(yeosu, gimpo, tag);
