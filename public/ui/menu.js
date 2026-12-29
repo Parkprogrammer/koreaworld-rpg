@@ -804,7 +804,12 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   clk.onclick = () => { clk.blur(); env.cycleTod(); };
 
   // 창(메뉴, 지도, 폰, 검색 등)이 열려 있으면 body.ui-modal: 떠 있는 안내, 뉴스 띠, 기분 알약을 숨긴다 (ui.css)
-  setInterval(() => { const m = !!(isOpen || map.bigOpen || isBusy() || D.querySelector('#ph.on')); if (m && quiet) immersive(false); D.body.classList.toggle('ui-modal', m); }, 300); // 창이 열린 마지막 시각: 성격 질문 카드는 닫고 20초 쉰다 (god/me.js)
+  function updateModal() {
+    const m = !!(isOpen || map.bigOpen || isBusy() || D.querySelector('#ph.on'));
+    if (m && quiet) immersive(false);
+    D.body.classList.toggle('ui-modal', m);
+  }
+  setInterval(updateModal, 300); // 창이 열린 마지막 시각: 성격 질문 카드는 닫고 20초 쉰다 (god/me.js)
 
   // 시작 화면의 이어하기용 지난 위치
   setInterval(() => { if (!D.hidden) sv(LP, { ...here(), n: where() }); }, 15e3);
@@ -890,10 +895,14 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     addBusy(fn, signal) {
       if (signal?.aborted) return;
       busy.push(fn);
-      signal?.addEventListener('abort', () => {
+      if (!signal) return;
+      // Transient dialogs must unhide their touch opener before restoring focus.
+      signal.addEventListener('abort', () => {
         const at = busy.indexOf(fn);
         if (at >= 0) busy.splice(at, 1);
+        updateModal();
       }, { once: true });
+      updateModal();
     },
   };
   // 게임패드(pad/pad.js): 단추를 누르거나 이미 연결되어 있을 때만 불러온다

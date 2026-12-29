@@ -57,9 +57,9 @@ export function open(game, opener) {
   document.exitPointerLock?.();
   game.keys?.clear();
   game.mobile?.clearVirtualInputs?.();
-  game.ui?.addBusy?.(() => d.open, signal);
   document.body.append(d);
   try { d.showModal(); } catch (err) { close(); throw err; }
+  game.ui?.addBusy?.(() => d.open, signal);
 
   function button(label, action, primary = false) {
     const b = node('button', L(label), primary ? 'primary' : '');

@@ -32,6 +32,7 @@ body.mb-land:has(#god-wake) #god-wish.min{visibility:hidden!important}
 #ui-god .gd-row{display:grid;grid-template-columns:repeat(11,1fr);gap:5px}
 #ui-menu #ui-god [data-gp=miracle]{color:var(--task-accent);background:#ffdb7d12;border-color:#ffdb7d55;min-height:var(--primary-size)}
 #ui-menu #ui-god [data-gp=miracle]:hover{background:#ffdb7d26}
+#ui-menu #ui-god [data-gp=miracle][aria-busy]{cursor:progress;border-color:currentColor;background:#ffdb7d33}
 #ui-god [data-gp=miracle]::before{content:"";width:18px;height:18px;background:currentColor;mask:var(--icon-spark) center/contain no-repeat}
 #ui-god .gd-row button{all:unset;cursor:pointer;display:grid;place-items:center;aspect-ratio:1;border-radius:10px;font-size:19px;background:#ffffff0d;border:1px solid #ffffff12;transition:transform .12s,background .14s}
 #ui-god .gd-row button:hover{transform:translateY(-1px);background:#ffffff1f}#ui-god .gd-row button.off{filter:grayscale(1);opacity:.38}

@@ -18,18 +18,22 @@ export const sky = `<svg class="sky" viewBox="0 0 520 132" preserveAspectRatio="
   </defs>
   <path d="M0 0h520v132H0z" fill="url(#mr-sky)"/>
   <circle cx="404" cy="48" r="91" fill="url(#mr-glow)"/>
-  <circle cx="404" cy="48" r="22" fill="#ffefbb"/>
-  <g class="stars">
+  <g class="mr-sun">
+    <circle cx="412" cy="35" r="17" fill="#fff3c3"/>
+    <path d="M275 25h24q8-10 20-5t17 0q7-2 16 4h22M362 47h26q6-4 12-2t14-2q9-8 20 0l23 3" fill="#fffbef" opacity=".7"/>
+  </g>
+  <g class="mr-night">
+    <circle cx="404" cy="48" r="22" fill="#ffefbb"/>
     <path stroke="#d4efff" stroke-width="1.8" stroke-linecap="round" d="M212 12h0m39 9h0m32 15h0m26-25h0m28 20h0m21-11h0m11 32h0m61-36h0m27 12h0m13 15h0m38-22h0"/>
     <use href="#mr-star" x="291" y="22"/><use href="#mr-star" x="446" y="46"/>
   </g>
-  <path d="M176 85Q232 35 257 57L270 55L314 76L341 65L359 70L383 58L410 71L429 66L467 48L476 51L503 36L520 44V108H176Z" fill="#42618a"/>
-  <path d="M164 68L214 49L279 74L328 58L360 79L379 80L420 69L437 71L463 59L505 71L520 65V110H164Z" fill="#273e62"/>
-  <use href="#mr-block" fill="#1b3051"/>
-  <use href="#mr-block" fill="url(#mr-windows)" opacity=".6"/>
+  <path d="M176 85Q232 35 257 57L270 55L314 76L341 65L359 70L383 58L410 71L429 66L467 48L476 51L503 36L520 44V108H176Z" fill="var(--ridge,#42618a)"/>
+  <path d="M164 68L214 49L279 74L328 58L360 79L379 80L420 69L437 71L463 59L505 71L520 65V110H164Z" fill="var(--hills,#273e62)"/>
+  <use href="#mr-block" fill="var(--towers,#1b3051)"/>
+  <use class="mr-night" href="#mr-block" fill="url(#mr-windows)" opacity=".75"/>
   <path d="M0 96H520V132H0Z" fill="url(#mr-river)"/>
   <path d="M375 98h42m-30 4h48m-59 4h27m6 0h13m-37 6h33m-25 6h17m-6 6h19m-33 5h15" stroke="#ffe693" stroke-width="1.5" opacity=".65"/>
-  <path d="M198 98Q254 92 350 95T520 94" fill="none" stroke="#ffd68d" stroke-dasharray="2 4" stroke-width="2"/>
+  <path class="mr-night" d="M198 98Q254 92 350 95T520 94" fill="none" stroke="#ffd68d" stroke-dasharray="2 4" stroke-width="2"/>
   <path d="M202 96Q240 77 278 96Q320 70 362 96Q397 82 436 96" fill="none" stroke="#ffd699" stroke-width="1.4"/>
   <path d="M202 98H440M278 98v9m42-9v9m42-9v9m36-9v9" stroke="#15243f" stroke-width="3"/>
   <path d="M210 132Q282 100 326 122T451 121L520 93V132" fill="#0d1a2d"/>
@@ -57,8 +61,11 @@ export const style = `
   font:500 var(--body-type,14px)/1.55 var(--task-font,system-ui); word-break:keep-all; overflow-wrap:anywhere;
 }
 #god-miracle::backdrop { background:#040c1b99 }
-#god-miracle.day { --zenith:#487db6; --horizon:#ffd596; --river:#76a1ae }
-#god-miracle.day .stars,#god-miracle:not(.answered) .light { display:none }
+#god-miracle.day {
+  --zenith:#438cd4; --horizon:#ffdf9c; --river:#84cee2;
+  --ridge:#579690; --hills:#2c706c; --towers:#415e78;
+}
+#god-miracle.day .mr-night,#god-miracle:not(.day) .mr-sun,#god-miracle:not(.answered) .light { display:none }
 #god-miracle.answered { --lamps:#ffd788 }
 #god-miracle header { position:relative; isolation:isolate; overflow:hidden; display:grid; align-content:center; min-height:132px; padding:18px var(--pad) }
 #god-miracle .sky { position:absolute; inset:0; width:100%; height:100%; z-index:-1 }
