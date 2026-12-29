@@ -35,7 +35,10 @@ export async function streetTiles(manifest, sx, sz, { prefix, suffix, ahead, hd,
       const pairs = catalog[n + 'Tiles'] || [];
       for (let i = 0; i < pairs.length; i += 2) {
         const x = pairs[i], z = pairs[i + 1];
-        if (keys.has([x, z].join())) ahead(`korea/${n}_${x}_${z}.bin`);
+        if (!keys.has([x, z].join())) continue;
+        const version = n === 'sg' && document.documentElement?.dataset?.sg;
+        if (version && /^[a-f0-9]{12}$/.test(version)) ahead(at(`korea/sp${version}_${x}_${z}.bin`));
+        else ahead(`korea/${n}_${x}_${z}.bin`);
       }
     }
     return;
