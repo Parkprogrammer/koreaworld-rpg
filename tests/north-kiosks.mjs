@@ -18,6 +18,8 @@ import { createScenery as mail } from '../public/app-ext/north-postboxes.js';
 import { createScenery as furrows } from '../public/app-ext/north-furrows.js';
 import { N, seaMap } from '../public/nature/sea.js';
 import { createScenery as waterfront } from '../public/app-ext/north-chongjin-lake.js';
+import { site as sinhung } from '../public/app-ext/north-sinhung-form.js';
+import { createScenery as restaurant } from '../public/app-ext/north-sinhung-street.js';
 import { jangsusan } from '../public/app-ext/north-world.js';
 import { createScenery as hotelCourt } from '../public/app-ext/north-jangsusan-yard.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
@@ -28,6 +30,8 @@ import { createScenery as rice } from '../public/app-ext/north-migok.js';
 import { createScenery as apples } from '../public/app-ext/north-kosan.js';
 import { createScenery as picking } from '../public/app-ext/north-apple-picker.js';
 import { createScenery as beds, plots } from '../public/app-ext/north-kitchen-gardens.js';
+import { sindo } from '../public/app-ext/north-world.js';
+import { createScenery as marsh } from '../public/app-ext/north-sindo.js';
 import { createScenery as yard } from '../public/app-ext/north-yard.js';
 import { createScenery as hut } from '../public/app-ext/north-chimchon.js';
 import { createCrossings } from '../public/props-ext/level-crossings.js';
@@ -147,7 +151,9 @@ try{
     const {x,z,angle}=chongjinBeach,a=angle*Math.PI/180;
     points.push([x+Math.cos(a)*u,z+Math.sin(a)*u]);
   }
+  points.push([sinhung.x,sinhung.z],[sinhung.x+60,sinhung.z+55]);
   points.push([jangsusan.x,jangsusan.z]);
+  points.push([sindo.x,sindo.z],[sindo.x-28,sindo.z-71]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -2435,6 +2441,86 @@ try{
     assert.equal(scene.children.length,0);
     console.log('[PASS] Chimchon irrigation',tris,'triangles',bytes,'bytes,',dry,'of',field,'crop corners on farmland');
   }
+  // Follow the two banks and cross the bridge. The cart, tractor,
+  // regulator and harvested sheaves keep their own footprints.
+  {
+    const {x,z,angle}=sindo,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>({x:x+c*u-s*v,z:z+s*u+c*v});
+    const n=world.north,key='신도군 비단섬 갈대밭 (위치 추정)';
+    const pin=n.places.find(p=>p.name===key);
+    assert.equal(pin?.en,'Reed beds on Pidan Island, Sindo (approximate location)');
+    const [px,pz,yaw]=n.view(key,pin.x,pin.z),pos={x:px,z:pz};
+    assert.ok(Math.cos(Math.atan2(pin.x-px,pz-pin.z)+yaw)>.999);
+    const make=()=>marsh({T,scene,collider,terrain:n.terrain,sites:[sindo]});
+    const early=make();
+    early.dispose();await early.ready;
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    const farm=make(),step=p=>farm.surface.floor(p.x,p.z);
+    const yard=at(-3.58,5.34);
+    assert.equal(step(yard),undefined);
+    await farm.ready;
+    const h=p=>Math.max(step(p)??-Infinity,surfaceAt(p.x,p.z));
+    const hit=p=>!!collider.push({...p},.397,h(p)+.59);
+    const {tris,bytes,getReleased}=measure(scene,true,false,true);
+    assert.equal(scene.children.length,1);
+    assert.ok(tris<30000&&bytes<1650000);
+    assert.ok(!hit(pos)&&hit(at(-2.5,8))&&hit(at(5,7.5)));
+    assert.ok(hit(at(-.28,-7.32))&&hit(at(.3,3.08))&&hit(at(4,-3.02)));
+    assert.ok(Number.isFinite(step(yard))&&step(pos)==null);
+    const g=scene.children[0].geometry,range=g.drawRange;
+    const sheaf=at(-14.782,-14.038);
+    const {treeSeason}=await import('../src/season.js');
+    const date=m=>(_,lat,y)=>treeSeason(Date.UTC(2026,m,13),lat,y);
+    const show=(m,p=pos)=>farm.watch(date(m),12,p);
+    show(6);
+    const green=g.attributes.color.array.slice(),tall=g.attributes.position.array.slice();
+    const leaves=range.count,summer=collider.extra.length;
+    assert.ok(range.start>0&&!hit(sheaf));
+    show(9);
+    assert.ok(range.count>leaves&&range.start+range.count===g.index.count);
+    assert.notDeepEqual(g.attributes.color.array,green);
+    show(10,sheaf);
+    assert.ok(!hit(sheaf)&&range.start>0);
+    show(10);
+    assert.ok(hit(sheaf)&&range.start===0&&collider.extra.length>summer);
+    const bundle=range.count;
+    show(0);assert.equal(range.count,bundle);
+    let walked=0;
+    for(const [u,v,a,b]of [[-18,.08,13,.08],[-9.77,-.32,-9.77,-45.68],
+      [10.3,-1.71,10.46,-33],[-7.72,-2.1,-7.852,11.034],[9.64,-1.44,9.552,11.003],
+      [-9.652,5.44,9.724,5.463],[-8.889,10.279,8.931,10.513],
+      [-10.956,10.75,-10.89,24.654],[-10.89,24.654,12.772,24.654],[12.772,24.654,12.894,10.89],
+      [-9.374,-9.9,8.145,-10.423]]){
+      let prev;
+      const limit=v===5.44 ? .117:u===-18 ? .063:.233;
+      const n=Math.ceil(Math.hypot(a-u,b-v)/.135);
+      for(let j=0;j<=n;j++){
+        const p=at(u+(a-u)*j/n,v+(b-v)*j/n);
+        assert.ok(!hit(p));
+        const y=h(p);
+        if(prev!=null)assert.ok(Math.abs(y-prev)<limit);
+        prev=y;walked++;
+      }
+    }
+    show(3);
+    assert.ok(range.start>0&&range.count===leaves&&!hit(sheaf));
+    assert.equal(collider.extra.length,summer);
+    const shoot=g.index.getX(bundle);
+    const rise=p=>p[3*shoot+10]-p[3*shoot+1];
+    assert.ok(rise(g.attributes.position.array)>0&&rise(g.attributes.position.array)<rise(tall)/3);
+    show(6);
+    assert.deepEqual(g.attributes.position.array,tall);
+    assert.deepEqual(g.attributes.color.array,green);
+    show(0);
+    farm.dispose();farm.dispose();
+    assert.equal(getReleased(),3);
+    assert.equal(step(yard),undefined);
+    assert.equal(collider.extra.length,base);
+    assert.equal(scene.children.length,0);
+    console.log('[PASS] Sindo reeds',tris,'triangles',bytes,'bytes',walked,'footfalls');
+  }
+
   // Look into the pens from the lane. Check the actual shelter,
   // walkway and cross path through the perforated fence in the same tile.
   {
@@ -2777,6 +2863,56 @@ try{
       if(game===undefined)delete globalThis.__game;else globalThis.__game=game;
       if(pref===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=pref;
     }
+  }
+  // Both courtyards of Sinhung are open. Walk all nine bays along
+  // the hill. Neither the last riser nor the bottom landing is flat
+  // with respect to the road, especially near the west end.
+  {
+    const n=world.north,pin=n.places.find(p=>p.name==='함흥 신흥관');
+    assert.equal(pin?.en,'Sinhung Restaurant, Hamhung');
+    const {x,z,y,angle}=sinhung,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const [px,pz,yaw]=n.view(pin.name,pin.x,pin.z);
+    assert.ok(Math.cos(Math.atan2(pin.x-px,pz-pin.z)+yaw)>.9999);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const hit=(x,z,h=surfaceAt(x,z))=>collider.push({x,z},.37,h+.52);
+    assert.ok(n.walls(96,-521).endsWith('/north-sinhung.js'));
+    assert.notEqual(n.walls(97,-521),n.walls(96,-521));
+    assert.ok(hit(...at(0,30)));
+    for(const v of [11,-16])assert.ok(!hit(...at(-4,v)));
+    const make=()=>restaurant({T,scene,collider,terrain:n.terrain});
+    const early=make();early.dispose();await early.ready;
+    assert.equal(scene.children.length,0);
+    const view=make();await view.ready;
+    assert.equal(scene.children.length,1);
+    assert.ok(!hit(px,pz));
+    assert.ok(hit(...at(16.42,55.82)));
+    assert.ok(hit(...at(-30.02,49.16),y));
+    const g=scene.children[0].geometry;
+    const {tris,bytes,getReleased}=measure(scene);
+    assert.ok(tris<16500&&bytes<1650000);
+    view.watch(()=>({k:'summer'}));
+    assert.equal(g.drawRange.count,g.index.count);
+    view.watch(()=>({k:'bare'}));
+    assert.ok(g.drawRange.count>0&&g.drawRange.count<g.index.count);
+    let steps=0;
+    for(let i=0;i<9;i++){
+      let last;
+      const u=-30.02+40.53/9*(i+.5);
+      for(let j=0;j<323;j++){
+        const v=62.055-j*.043,[a,b]=at(u,v);
+        const h=view.surface.floor(a,b)??surfaceAt(a,b);
+        assert.ok(!hit(a,b,h)&&Number.isFinite(h));
+        assert.ok(last==null||Math.abs(last-h)<.19);
+        last=h;steps++;
+      }
+      assert.ok(Math.abs(last-y-.06)<.001);
+    }
+    releaseOwned(view,g);
+    assert.equal(view.surface.floor(...at(0,49.1)),undefined);
+    assert.equal(getReleased(),3);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    console.log('[PASS] Sinhung',tris,'triangles',bytes,'bytes',steps,'steps, courts and cleanup');
   }
   // Pyongsong. Use the actual hillside under the hotel forecourt.
   // The front stair has six rises and three gaps between the piers.
