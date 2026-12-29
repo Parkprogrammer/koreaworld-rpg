@@ -11,7 +11,8 @@ import {writeOffice} from './lib/songdo-office.mjs';
 
 const id='hadong-arts-center',name='하동문화예술복지회관';
 const x=67340,z=276720,ry=-1.343,entry=.412,skirt=-11.47,top=22.916;
-const skin=civicGlass({seed:1218158244,base:[49,89,98],occupancy:.275,metal:.22,rough:.28});
+const skin=civicGlass({seed:1218158244,base:[49,89,98],occupancy:.275,metal:.22,rough:.28,
+  amber:[[243,240,234],[201,185,153]]});
 const {b,glass,lit,paint,setPixel,entrance}=skin;
 const {grade,plane,plat,project,cornerGrade}=civicGrade(b,ry);
 const {sin,cos,PI,abs,min,max,round,ceil,floor,hypot}=Math;
@@ -66,12 +67,39 @@ function panel(Q,w,h){
   const cols=min(17,max(1,round(w/1.264))),rows=min(17,max(1,round(h/1.118)));
   paint(Q,6,5+cols*12,87,86+rows*12);
 }
-function block(a,d,v,w,y,h,c=green){
+// Four downlights give the doors and seats a rhythm at night. Put the
+// wash in two spare strips of the same atlas. Sample the original stone
+// there so the day joints still meet above and below the lamps.
+const seats=[15.13,25.01,33.818,39.175];
+function seatWall(Q,w,h,i){
+  if(!i)return panel(Q,w,h);
+  const [[a,low,v],[d],[,high]]=Q;
+  const left=i===1?6:170;
+  const height=j=>high-(j-87)*h/203;
+  for(let j=128;j<=155;j++)for(let k=0;k<156;k++){
+    const x=a+w*k/155,drop=deck+2.211-height(j);
+    const offset=4*(512*j+6+k);
+    const rgb=skin.day.data.subarray(offset,offset+3);
+    let power=0;
+    if(drop>0&&height(j)>deck){
+      const width=.371+.63*drop;
+      for(const u of seats){
+        const beam=max(0,1-((x-u)/width)**2);
+        power+=beam*beam*(1-drop/2.4)*rgb[0]*.77;
+      }
+    }
+    setPixel(left+k,296+j-128,rgb,[power,.797*power,.576*power]);
+  }
+  paint(face(a,d,height(128),high,v),6,161,87,128);
+  paint(face(a,d,height(155),height(128),v),left,left+155,296,323);
+  paint(face(a,d,low,height(155),v),6,161,155,290);
+}
+function block(a,d,v,w,y,h,c=green,front=panel){
   // Split long walls so individual panels stay about the same size.
   const m=ceil((d-a)/21),n=ceil((w-v)/21);
   for(let i=0;i<m;i++){
     const p=a+i*(d-a)/m,q=p+(d-a)/m;
-    panel(face(p,q,y,h,w),q-p,h-y);
+    front(face(p,q,y,h,w),q-p,h-y,i);
     panel(face(q,p,y,h,v),q-p,h-y);
   }
   for(let i=0;i<n;i++){
@@ -111,7 +139,7 @@ const loft=15.641,deck=entry+4.648,soffit=3.829,wing=12.883;
   block(-43.763,-6.242,-11.672,8.208,skirt,loft);
   block(-43.648,-36.668,8.181,13.378,skirt,loft);
   block(-17.082,43.714,-23.321,-11.525,skirt,wing);
-  block(-6.347,43.86,-11.629,1.162,skirt,wing);
+  block(-6.347,43.86,-11.629,1.162,skirt,wing,green,seatWall);
   mass(-43.712,-6.27,-11.698,8.252,skirt,loft+.427);
   mass(-43.604,-36.68,8.14,13.41,skirt,loft+.407);
   mass(-17.097,43.719,-23.353,-11.54,skirt,wing+.466);
@@ -290,7 +318,7 @@ function screen(p,q,y,h,r,t,c){
     const x=-17.671+(i-3.5)*1.436,d=-.038*(x+16.843),k=hypot(1,d);
     const dir=[1/k,d/k],v=bow(x);
     letters(b,ch,{x:x+.043,y:10.992,z:v+.074,h:.771,dir,depth:.024,hex:brick,weight:.103});
-    letters(b,ch,{x,y:11.037,z:v+.103,h:.771,dir,depth:.052,hex:white,weight:.094});
+    skin.channelLetters(ch,{x,y:11.037,z:v+.103,h:.771,dir,depth:.052,hex:white,weight:.094},'amber');
   }
 }
 
@@ -463,7 +491,7 @@ function fence(a,v,d,w,stairs=false){
   }
   // Low benches against the long wall. Leave a clear route past
   // the stair on both levels and between the two upper doors.
-  for(const u of [15.13,25.01,33.818,39.175]){
+  for(const u of seats){
     for(let d of [-1.126,1.126]){
       box(u+d-.099,u+d+.098,deck-.018,deck+.429,1.411,1.96,steel);
       box(u+d-.048,u+d+.048,deck+.385,deck+.925,1.353,1.442,steel);
@@ -701,6 +729,10 @@ function fence(a,v,d,w,stairs=false){
     [.412,-.881],[.981,-.767],[1.346,-.543],[1.557,-.288] ];
   box(x-1.163,x+1.166,entry-.147,entry+.151,v-1.278,v+.327,shell);
   box(x-.822,x+.817,entry+.128,entry+.279,v-1.159,v+.243,0xb9b2ae);
+  for(const u of [x-.657,x+.657]){
+    box(u-.144,u+.144,entry+.267,entry+.316,v+.095,v+.217,steel);
+    lit(tile(u-.113,u+.113,v+.115,v+.193,entry+.321),'warm');
+  }
   box(x-.622,x+.619,entry+.217,entry+.953,v-1.031,v+.079,peach);
   const cut=stone.map(([u,h])=>[x+.866*u,y+.855*h,v]);
   const lip=stone.map(([u,h])=>[x+.947*u,y+.973*h,v-.093-.068*rand()]);
@@ -708,11 +740,13 @@ function fence(a,v,d,w,stairs=false){
   const back=stone.map(([u,h])=>[x+.837*u,y+.824*h,v-.742-.137*rand()]);
   for(let j=0;j<95;j++)for(let i=0;i<222;i++){
     const k=125+44*rand()+6*sin(i*.53+sin(j*.084))+(rand()<.057?-43:7);
-    setPixel(248+i,305+j,[k,k+.85,k+2],[27,23,17]);
+    const near=t=>Math.exp(-(((i-t)/42)**2));
+    const light=23+115*Math.exp(-(((j-60)/34)**2))*(near(67)+near(155))*(.87+k/1200);
+    setPixel(278+i,329+j,[k,k+.85,k+2],[light,.844*light,.64*light]);
   }
   function cutFace(p,q,r){
     if(!b.pushTri(1,p,q,r,0xffffff))throw Error('Stone edge');
-    for(let [u,h] of [p,q,r])skin.uv.push((359+67*(u-x))/512,(351-42*(h-y))/512);
+    for(let [u,h] of [p,q,r])skin.uv.push((389+67*(u-x))/512,(375-42*(h-y))/512);
   }
   for(let i=0;i<stone.length;i++){
     const j=(i+1)%stone.length;

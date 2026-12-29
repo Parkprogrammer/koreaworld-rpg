@@ -23,6 +23,10 @@ Each letter follows the curve above the upper windows. The inscription on the st
 
 Turning under the canopy brought the camera within 4 cm of the soffit. Its sight boundary now follows the leading edge, and two piers moved. The tread lights were hard to see from the terrace, so short lights now mark the rail caps and inward faces of the posts. The service path follows the offset of the back wall and meets the slope of the side path along the whole joint.
 
+밤에는 위층 글씨가 벽에 묻히고 테라스에서 벤치를 찾기 어려웠다. 글자 앞면에만 따뜻한 빛을 넣고 벽등 네 개 아래의 빛이 각 벤치로 퍼지도록 했다. 표지석 밑의 두 등은 글씨 주위를 아래에서 비춘다. 조명 위치와 밝기는 게임에서 읽기 쉽도록 정한 값이다.
+
+At night the upper lettering faded into the wall, and it was hard to pick out the benches. Only the front of each letter now glows. Four pools of light fall across the stone above the seats. Two lights on the plinth illuminate the carved name from below. Their positions and brightness are estimates for legibility in the game.
+
 ## 보행과 시야 / Walking and sight lines
 
 오프라인 지형에서는 아래층 보행로 끝에 흙이 약 91cm 솟아 있었다. 옆 건물을 받치는 지점은 그대로 두고 회관 쪽 지형 격자점 네 개를 낮췄다. 상세, 빠른 로딩, 오프라인 지형에서 아래층 평지와 뒤편 관리 통로의 바닥은 지면보다 각각 최소 17cm와 9cm 높다. 경사로를 포함해 포장면이 만나는 23곳의 높이도 맞췄다.
@@ -39,7 +43,7 @@ We measured the gap between the camera and the model on 158 views at the entranc
 
 ## 재생성 / Reproduction
 
-GLB 1,128,504 bytes, 18,887 triangles, 2 draws.
+GLB 1,161,872 bytes, 18,919 triangles, 2 draws.
 
 ```sh
 node scripts/gen-hadong-arts-center.mjs

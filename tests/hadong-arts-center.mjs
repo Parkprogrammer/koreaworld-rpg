@@ -29,7 +29,27 @@ checkEdge(-2,-5,-20,-41.67,[2.8,0,0,0]);
 await checkCivic({
   id:'hadong-arts-center',x:67340,z:276720,ry:-1.343,h:22.916,dem:17.9,
   hidden:[4],excludeYards:true,fallback:119.4,clearance:7,meshClearance:7,
-  check({wall,walk,roof,sight,floor}){
+  check({wall,walk,roof,sight,floor,nightAt}){
+    if(nightAt){
+      // Read one raised stroke on each tangent of the curved sign.
+      const pts=[[.224,.386],[0,.349],[0,.427],[.224,.386],
+        [.182,.386],[0,.427],[.224,.386],[.028,.047]];
+      for(const [i,[u,h]] of pts.entries()){
+        const x=-17.671+(i-3.5)*1.436,d=-.038*(x+16.843),k=Math.hypot(1,d);
+        const a=x+(u-d*.052)/k,p=16.781-.019*(x+16.843)**2+.103+(d*u+.052)/k;
+        assert.deepEqual([...nightAt(a,p+2,11.037+h,a,p)],[201,185,153]);
+      }
+      // The lamps above the seats should pick out the recesses, with
+      // a dark section of wall between them.
+      const wash=x=>nightAt(x,3.36,deck+1.568,x,1.162)[0];
+      for(const x of [15.13,25.01,33.818,39.175]){
+        assert.ok(wash(x)>75&&wash(x)>wash(x+1.307)+40);
+      }
+      assert.equal(wash(20.1),0);
+      const stone=(u,h)=>nightAt(-32.041+u,24,y+h,-32.041+u,21.539)[0];
+      for(const u of [-.829,0,.829])assert.ok(stone(u,1.494)>68);
+      assert.ok(stone(0,2.328)<stone(0,1.494)-20);
+    }
     for(const [u,z] of [[-24.008,8.384],[-13.912,8.384],[-.354,12.199]]){
       for(const t of [-1.639,-.574,.574,1.639]){
         wall(u+t,z+.008,y+1.468,true);
