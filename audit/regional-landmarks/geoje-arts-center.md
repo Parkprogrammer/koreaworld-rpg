@@ -29,6 +29,10 @@ A terrain tile boundary runs through the halls. Both tiles use the same point on
 
 Fourteen existing lamp positions follow [point data from Overture Maps Foundation and OpenStreetMap contributors](../../data/grounds/points.json.gz), release 2026-12-16.0 under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). We moved the upper ten inside the railing so they stand on the walk above the slope. The largest horizontal shift from their earlier game positions was about 8.2 m. The four above the low wing retain their horizontal position at roof garden level. Post heights and lamp shapes are estimates.
 
+가로등이 두 번 나타나지 않도록 일반 가로 시설물 배치에서 위 열네 곳을 제외했다. 언덕길 바깥쪽으로 이어지는 다섯 개는 회관 외곽선에서 2m 이상 떨어져 있어 원래 좌표에 남겼다.
+
+The street furniture layer omits these fourteen lamps so that each appears once. Five lamps farther along the hillside path stand more than 2 m beyond the outline. They keep their original coordinates.
+
 밤에 처마 조명 옆에서 잘 보이지 않던 대극장, 소극장, 별관 글자를 키우고 어두운 판 위에 밝힌 글자를 달았다. 두 공연장 앞에는 출입문 폭에 맞춰 돌을 깔고 양쪽 가장자리에 낮은 등을 넣었다.
 
 At night the bright soffits made it hard to read the three entrance signs. The larger Korean letters now light up against dark panels. At both auditoriums the paving joints follow the door widths, with recessed markers along the edges.
@@ -53,6 +57,8 @@ GLB 1,268,440 bytes, 19,765 triangles, 2 draws.
 
 ```sh
 node scripts/gen-geoje-arts-center.mjs
+node scripts/bake-grounds-points.mjs
 node tests/geoje-arts-center.mjs
+node tests/grounds-points-data.mjs
 node tests/museum-entrance-cameras.mjs
 ```

@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {checkCivic} from './helpers/civic-landmark.mjs';
+import {checkGroundPoints} from './helpers/landmark-grounds.mjs';
+
+// Keep the seats and figure beyond the plaza. The upper benches,
+// arch and relief already have geometry above the street.
+checkGroundPoints({
+  keep:[['bench',20211.7,2523.6],['stool',20220.8,2528],['figure',20202.6,2525.5]],
+  replace:[['bench',20188.4,2447.4],['steel',20263.8,2497.4],['relief',20251.2,2489.6]],
+});
 
 const atlas=JSON.parse(fs.readFileSync('public/data/korea-atlas.json'));
 const ref=47*105+24;

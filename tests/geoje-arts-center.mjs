@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {checkCivic} from './helpers/civic-landmark.mjs';
+import {checkGroundPoints} from './helpers/landmark-grounds.mjs';
+
+// Leave the lamps along the hillside path alone. From the bend
+// onwards their replacements stand on the deck or the roof garden.
+checkGroundPoints({
+  keep:[['lamp',153999.1,299415.9],['lamp',153978.2,299393.2]],
+  replace:[['lamp',154003.3,299420.4],['lamp',154022.2,299448.1],['lamp',154050.8,299532.3]],
+});
 
 const data=k=>JSON.parse(fs.readFileSync('public/'+k+'.json','utf8'));
 const site='geoje-arts-center';

@@ -27,6 +27,10 @@ An oblique approach to the gallery left less than 4 cm between a pier and the ca
 
 The locations of the seats and artwork follow the [point data from Overture Maps Foundation and OpenStreetMap contributors](../../data/grounds/points.json.gz), release 2026-12-16.0, under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Fourteen seats stand at plaza level. Their forms and angles are estimates. Some positions were adjusted to keep the paths and sloping edges clear.
 
+하남에서는 회관과 광장이 차지하는 범위를 외곽선으로 정했다. 현관과 광장 가장자리에서 일반 시설물 25개가 모형과 함께 나타나지 않도록 했다. 원래 위치가 비탈이나 화단과 겹친 좌석 여덟 곳은 별도 의자를 두지 않았다. 광장 밖 벤치 일곱 개, 등받이 없는 의자 네 개와 인물상 한 점은 기존 게임 좌표에 남겼다.
+
+The grounds layer follows the outline of the complex. It leaves 25 positions clear around the entrances and the edge of the paving. Eight seats that fell on slopes or tree beds have no separate replacement. Seven benches, four backless seats and a figure outside the plaza remain at their previous game coordinates.
+
 동쪽 원형 포장 위의 아치, 지붕 아래 마주 선 금속판, 기둥의 부조는 게임용으로 새로 디자인했다. 아치 안쪽과 양쪽 면의 조명, 공연장과 전시장 글자의 야간 조명은 추정이다.
 
 The arch on the circular paving, the folded metal under the canopy and the relief on the pier are original designs for the game. The lighting on the arch and the theatre and gallery signs is estimated.
@@ -47,6 +51,8 @@ GLB 1,206,776 bytes, 19,715 triangles, 2 draws.
 
 ```sh
 node scripts/gen-hanam-arts-center.mjs
+node scripts/bake-grounds-points.mjs
 node tests/hanam-arts-center.mjs
+node tests/grounds-points-data.mjs
 node tests/museum-entrance-cameras.mjs
 ```
