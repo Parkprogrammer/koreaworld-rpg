@@ -22,8 +22,9 @@ Every shop on these streets had the same aluminium front. Here a wall of the map
 | Sinchon, alleys | `sinchon-myeongmul.json` | the alleys on both sides and Myeongmul-geori, north of Sinchon-ro |
 | Sinchon, south | `sinchon-south.json` | south of Sinchon-ro, round the rotary |
 | Konkuk Univ. Station | `konkuk-food.json`, `konkuk-rodeo.json`, `konkuk-lamb.json` | x 7690 to 8340, z 2440 to 3200: borders and sources in `scripts/konkuk/README.md`, files in `data/konkuk/fronts/` |
+| Seongsu Station | `seongsu-station.json`, `seongsu-yeonmu.json`, `seongsu-east.json` | x 6600 to 7285, z 2370 to 2880: borders and sources in `scripts/seongsu/README.md`, files in `data/seongsu/fronts/` |
 
-`areaOf()` in `fronts.mjs` decides which wall belongs where. World metres, x east, z south. The files are `data/snu-station/fronts/<area>.json` (Hongdae: `data/hongdae/fronts/`, Myeongdong: `data/myeongdong/fronts/`, Sinchon: `data/sinchon/fronts/`), and the game reads the short copies in `public/data/storefronts/`. Two areas share no file. `DISTRICTS` in `storefronts.js` lists the districts: only the files of the one the player is in are loaded, so a further district costs nothing elsewhere. Change `storefront-kit.js` only when a shape is really missing, and then alone: put it in its own commit and say so.
+`areaOf()` in `fronts.mjs` decides which wall belongs where. World metres, x east, z south. The files are `data/snu-station/fronts/<area>.json` (Hongdae: `data/hongdae/fronts/`, Myeongdong: `data/myeongdong/fronts/`, Sinchon: `data/sinchon/fronts/`, Seongsu: `data/seongsu/fronts/`), and the game reads the short copies in `public/data/storefronts/`. Two areas share no file. `DISTRICTS` in `storefronts.js` lists the districts: only the files of the one the player is in are loaded, so a further district costs nothing elsewhere. Change `storefront-kit.js` only when a shape is really missing, and then alone: put it in its own commit and say so.
 
 ## Work
 

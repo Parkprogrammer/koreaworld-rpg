@@ -1,4 +1,4 @@
-// Every shop wall of the running game round Seoul Nat'l Univ. station (DISTRICT=1 Hongdae, 2 Jongno, 3 Gangnam, 4 Myeongdong, 5 Sinchon, 6 Konkuk Univ.), so that fronts can be chosen for it.
+// Every shop wall of the running game round Seoul Nat'l Univ. station (DISTRICT=1 Hongdae, 2 Jongno, 3 Gangnam, 4 Myeongdong, 5 Sinchon, 6 Konkuk Univ., 7 Seongsu), so that fronts can be chosen for it.
 //   npx vite --port 5199 --host 127.0.0.1 &   then:   node scripts/snu-station/walls.mjs [OUT.json]
 // Writes one line a wall: at = its middle (the key used in data/*/fronts/*.json), face = heading it looks to,
 //   building, bays, bay width, height of the band, foot, and the real shops whose sign hangs on each bay of the ground floor (SHOPS=1: [name, x, z, trade] of each).
@@ -16,6 +16,7 @@ const STOPS = [
   [[560, 330], [540, 560]],
   [[-3900, 900], [-3760, 900], [-3640, 850], [-3560, 900], [-3420, 900], [-3300, 900], [-3200, 1000], [-3900, 1060], [-3760, 1040], [-3640, 1030], [-3560, 1080], [-3450, 1060], [-3320, 1120], [-3850, 1200], [-3760, 1220], [-3640, 1200], [-3500, 1200], [-3380, 1230], [-3820, 1350], [-3700, 1360], [-3600, 1360], [-3500, 1370], [-3380, 1390]],
   [[7760, 2510], [7760, 3030], [8180, 2640], [8180, 3030]],
+  [[6680, 2430], [6820, 2430], [6960, 2430], [7100, 2430], [7240, 2430], [7360, 2430], [6680, 2560], [6820, 2560], [6960, 2560], [7100, 2560], [7240, 2560], [7360, 2560], [6680, 2690], [6820, 2690], [6960, 2690], [7100, 2690], [7240, 2690], [7360, 2690], [6680, 2810], [6820, 2810], [6960, 2810], [7100, 2810], [7240, 2810], [7360, 2810]],
 ][which];
 const browser = await chromium.launch({ executablePath: [process.env.CHROMIUM_PATH, '/opt/pw-browsers/chromium'].find(p => p && fs.existsSync(p)), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
