@@ -8,6 +8,7 @@
 //   Pass 'near' after the colour for lettering on a face built in out.near (shared pool only).
 //   out.path(x, z, y, yaw, [[t, h], ...], half width, rail, skew = 0) a walkable strip along local +x (t metres on, top h above y), rail: height of side rails or 0
 //   OWN (optional): the sites go into a mesh of their own (one draw call more near them), at full range on every setting
+//   coveredBy (optional, on an OWN site): hide while this regular site is on screen, superseding FROM
 //   FROM (optional): its sites are left out within so many metres, where another module draws the same place in full
 //   SHADED (optional): that mesh casts no shadow for these sites, their shade is drawn into them
 //   out.crown(pool, x, y, z, height, width, yaw, lean x, lean z) a tree of the streamer's own pools ('pine', 'zelk', 'gink'; no draw call), taken away with the site.
@@ -228,6 +229,24 @@ export function trimJobs(jobs, x, z) {
   jobs.length = kept;
 }
 
+// Choose stand-ins after the ordinary park mesh has spent its vertex
+// budget. The detailed site can be loading, be out of range on a phone
+// or lose its slot to something closer, even if its data is in memory.
+export function showSites(built, P, low, pool, big) {
+  const parts = [];
+  let substitutes;
+  for (const [id, b] of built) {
+    if (b.coveredBy) (substitutes ||= []).push(id);
+    else appendSite(parts, big, id, b, Math.hypot(b.x - P.x, b.z - P.z) - b.r, low);
+  }
+  const count = pool.show(parts.sort((a, b) => a.d - b.d), low ? LOW : CAP);
+  if (substitutes) for (const id of substitutes) {
+    const b = built.get(id);
+    if (!pool.drawn.has(b.coveredBy)) appendSite(parts, big, id, b, Math.hypot(b.x - P.x, b.z - P.z) - b.r, low);
+  }
+  return count;
+}
+
 export function createNature({ THREE, atlas, line, hanDecks }, scene) {
   const G = () => globalThis.__game, mods = [], built = new Map(), wait = siteReadiness(), jobs = [], pool = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6, where: WORN }), atlas);
   let own = null; // a second mesh of the same kind, made only near sites of a module that exports OWN: large things seen from afar, which the trees round them would push out
@@ -326,7 +345,8 @@ export function createNature({ THREE, atlas, line, hanDecks }, scene) {
       if (words || near.words) atlas.flush();
       built.set(j.k, { owner, reg, ways, version: j.version, requires: o?.requires, given: o?.given, trees: o?.crowns.length ? plantCrowns(G().streamer, o.crowns) : [], x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, shaded: j.m.SHADED, far: o ? o.far.done(ax, az) : { n: 0 }, near, coll: o ? o.coll : [], words });
       publishSite(env, j.k, o);
-      if (j.m.FROM) built.get(j.k).from = j.m.FROM;
+      if (j.m.OWN && j.s.coveredBy) built.get(j.k).coveredBy = j.s.coveredBy;
+      else if (j.m.FROM) built.get(j.k).from = j.m.FROM;
       if (owner) owner.addExtra(o.coll);
       ver++;
     }
@@ -372,12 +392,11 @@ export function createNature({ THREE, atlas, line, hanDecks }, scene) {
     show(P);
   }, 500);
   function show(P) {
-    const D = b => Math.hypot(b.x - P.x, b.z - P.z) - b.r;
     if (ver === seen && Math.hypot(P.x - lx, P.z - lz) < 8) return;
     lx = P.x; lz = P.z; seen = ver;
-    const L = low(), parts = [], big = [];
-    for (const [id, b] of built) appendSite(parts, big, id, b, D(b), L);
-    stats.tris = pool.show(parts.sort((a, b) => a.d - b.d), L ? LOW : CAP) / 3; stats.sites = built.size; for (const look of env.shown) look(built, pool.drawn);
+    const big = [];
+    stats.tris = showSites(built, P, low(), pool, big) / 3;
+    stats.sites = built.size; for (const look of env.shown) look(built, pool.drawn);
     if (big.length && !own) { own = naturePool(THREE, scene, m => wearProp(m, { foot: false, amount: .6, where: WORN }), null, 'nature-large'); own.U.uNatFill.value = pool.U.uNatFill.value; }
     if (own) { own.mesh.castShadow = big.some(q => !built.get(q.id.replace(/\+$/, ''))?.shaded); stats.large = own.show(big.sort((a, b) => a.d - b.d)) / 3; if (!big.length) { own.dispose(); own = null; } }
   }

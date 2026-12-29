@@ -78,6 +78,62 @@ for (const [id, [R, fetchModule, anchor = id]] of Object.entries(scenery)) {
   }
 }
 
+// The far floor used to disappear at a fixed distance, even when the
+// detailed court was still loading or out of the phone mesh budget.
+{
+  const { beginSite, showSites } = await import('../public/nature/index.js');
+  const { selectParts, CAP, LOW } = await import('../public/nature/kit.js');
+  const detailed = new Map(), far = await scenery['seoulsup-far'][1]();
+  const [x, z] = env.xz(...PARKS.seoulsup);
+  function model(s, m) {
+    const job = { s, m };
+    beginSite(job, { ...env, bare: () => true, cover: () => false, road: () => false, free: () => true });
+    for (const _ of job.gen);
+    const { far, near } = job.out;
+    return { ...s, R: m.R, F: m.FINE, own: m.OWN, far: { n: 3 * far.tris }, near: { n: 3 * near.tris } };
+  }
+  for (const id of ['seoulsup', 'insecthouse']) {
+    const m = await scenery[id][1]();
+    for (const s of m.sites(null, x, z, 1000)) detailed.set(id + ':' + s.k, [s, m]);
+  }
+  const sites = far.sites(null, x, z, 1000).filter(s => !s.trees);
+  assert.equal(sites.length, 19);
+  const tennis = sites.filter(s => /^tennis/.test(s.k));
+  assert.deepEqual(tennis.map(s => s.coveredBy), ['seoulsup:tennisA', 'seoulsup:tennisB']);
+  assert.equal(tennis[0].L[0][1], tennis[1].L[0][0]);
+  for (const s of sites) {
+    assert(detailed.has(s.coveredBy), s.k);
+    const plain = model(s, far), full = model(...detailed.get(s.coveredBy));
+    assert(plain.far.n > 0 && full.far.n > 0, s.k);
+    const id = far.id + ':' + s.k, built = new Map([[id, plain]]);
+    function check(distance, low, expected, room = true) {
+      const big = [], pool = {
+        show(parts, cap) {
+          assert.equal(cap, low ? LOW : CAP);
+          const use = [], n = selectParts(parts, room ? cap : 0, use);
+          this.drawn = new Map(use.map(p => [p.id, p.g]));
+          return n;
+        }
+      };
+      showSites(built, { x: full.x + distance, z: full.z }, low, pool, big);
+      assert.equal(pool.drawn.has(s.coveredBy), expected === 'full', s.k);
+      assert.deepEqual(big.map(p => p.id), expected === 'plain' ? [id] : [], s.k);
+    }
+    check(30, true, 'plain');
+    built.set(s.coveredBy, full);
+    for (const low of [false, true]) {
+      const limit = full.r + full.R * (low ? .55 : 1);
+      check(limit - .01, low, 'full');
+      check(limit + .01, low, 'plain');
+      check(30, low, 'plain', false);
+      check(30, low, 'full');
+      check(2000, low, 'none');
+    }
+    built.delete(s.coveredBy);
+    check(30, false, 'plain');
+  }
+}
+
 const scene = { userData: {} }, state = { pos: { x: 14000, z: 0 } }, previous = globalThis.__game;
 const tick = x => { state.pos.x = x; scene.userData.nearby.step(.5, state.pos); };
 const settle = () => new Promise(resolve => setImmediate(resolve));
