@@ -997,6 +997,16 @@ Choose **Huichon Hotel** to face the pink balconies across the forecourt. Look f
 
 The [front photograph](NORTH_PHOTOS.md#huichon) and building outline guide the exterior. Storey heights, side and rear walls, ramps, planting and summer flowers are estimates. The doors stay closed.
 
+### 청산리 청산상점 / Chongsan Store, Chongsan-ri
+
+**청산리 청산상점**을 검색하면 길가 상점 앞에 도착한다. 간판은 붉은 글자 네 자를 따로 세웠다. 녹색 무늬 담을 따라 건물 뒤로 가면 박 넝쿨 아래 파란 문 다섯 개와 돌계단이 있다. 맞은편 살림집 벽 옆에는 고무신이 놓였다. 겨울이면 담 너머로 나뭇가지가 드러난다. 길 건너 늘어선 상록수를 따라 흰 탑이 있는 굽이까지 걸어갈 수 있다.
+
+비나 눈이 오지 않는 가을 오전 6시부터 오후 7시 전까지 길가에 옥수수 알곡을 펴 놓는다. 오전 8시부터 오후 5시 전까지는 상점 옆에서 모자를 쓴 주민이 갈퀴로 알곡을 뒤집는다. 안마당의 흰 울타리 아래에는 천을 펴고 옥수수 이삭을 널었다. 작업 시간과 위치는 추정이다. [참고한 사진과 추정 범위](NORTH_PHOTOS.md#chongsan-store)
+
+Search for **Chongsan Store, Chongsan-ri**. From the four red letters above the entrance, follow the scalloped wall into a lane. Five blue doors open towards a row of houses. Look under the roof tiles for gourds and along the opposite steps for shoes. The branches behind the wall are bare in winter. Follow the evergreens across the road to the white monument at the bend.
+
+In dry autumn weather between 6 am and 7 pm, look for the rows of kernels along the road and the ears on a folded cloth by the white fence. A local resident turns the grain beside the shop from 8 am until 5 pm. The work hours and location are estimates. [Reference photographs and map notes](NORTH_PHOTOS.md#chongsan-store)
+
 ### 온성 남양농장 / Namyang Farm, Onsong
 
 **온성 남양농장**을 찾으면 붉은 양개문이 달린 창고와 여물통이 보인다. 비나 눈이 내리지 않는 낮에는 마당에서 거위가 낟알을 줍는다. 천천히 다가가면 목을 세우고 몇 걸음 물러선다. 멀찍이 서서 기다리면 다시 모여든다. 가을에는 배추밭 옆에 볏가리가 생긴다. 싸리문 사이로 들어가면 흰 벽에 푸른 띠를 두른 살림집이 아홉 채다. 해가 드는 지붕에는 옥수수를 널어 놓았다.

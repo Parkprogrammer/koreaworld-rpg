@@ -23,6 +23,7 @@ import { streetSampler } from './street-sampler.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley, verifyTrolleySwitch } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
+import { chongsanStore } from '../../public/app-ext/north-world.js';
 import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField, majon, chongjinLake, chongbongWalk, ryonphoGardens } from '../../public/app-ext/north-world.js';
 import { modelGroups } from './models.mjs';
 import { detailPlanes, Model } from './model-kit.mjs';
@@ -1480,6 +1481,7 @@ assert.ok(avenue.reduce((n,k)=>n+counts.get(k)[0],0)<=6300*3,'Distant Ryomyong t
 // A single refresh can recolour a treeless burial mound and nearby trees.
 const seasonalSites=Object.values(sites).filter(s=>crowns.has(s.key)||grassRanges.has(s.key));
 // Nearby street scenes can share one season update with a landmark.
+seasonalSites.push({...chongsanStore,key:'chongsanStore'});
 seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'chongbongWalk'},
   {...huichon,key:'huichon'},
   {...ryonphoGardens,key:'ryonphoGardens'},{...taebong,key:'taebong'},
@@ -4253,6 +4255,46 @@ for(const p of heritage) {
     local.update({x,z},new Map(),collider);
     assert.equal(scene.getObjectByName(p.name).material.customProgramCacheKey(),'north-falls');
   }
+}
+// The small steps have to reach the real surface sampler. An exposed
+// porch changes the walking height even when the view is below roof level.
+{
+  const {x,z,y,angle}=chongsanStore,t=angle*Math.PI/180;
+  const a=x-.43*Math.sin(t),b=z+.43*Math.cos(t);
+  const previous=local.deck(a,b);
+  await local.prime(x,z,collider);
+  const shop=scene.getObjectByName('KP Chongsan Store');
+  const actor=scene.getObjectByName('KP Chongsan grain raker');
+  assert.ok(shop&&actor);
+  assert.ok(Math.abs(local.deck(a,b)-y-.547)<.001);
+  let observed=false;
+  const harvest=(_,lat,height)=>{
+    if(lat===chongsanStore.lat){
+      assert.equal(height,y);
+      observed=true;
+    }
+    return {k:'autumn',a:0};
+  };
+  const step=()=>local.update({x,z},new Map(),collider,harvest);
+  const earlier=displayHour;
+  displayHour=12;
+  step();
+  assert.ok(observed);
+  assert.ok(actor.visible&&shop.geometry.drawRange.count===shop.geometry.index.count);
+  const saved=globalThis.__game.weather;
+  try{
+    for(const mode of ['rain','storm','snow']){
+      globalThis.__game.weather={mode};
+      step();
+      assert.ok(!actor.visible&&shop.geometry.drawRange.count<shop.geometry.index.count);
+    }
+  }finally{globalThis.__game.weather=saved;}
+  step();
+  assert.ok(actor.visible);
+  displayHour=earlier;
+  await local.prime(wihwaFarm.x,wihwaFarm.z,collider);
+  assert.equal(scene.getObjectByName('KP Chongsan Store'),undefined);
+  assert.equal(local.deck(a,b),previous);
 }
 // Exercise the same dispatch as the game, including the offline sky override.
 // No worker or collision may pop in on top of a player at the packing table.

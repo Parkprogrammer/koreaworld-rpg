@@ -147,6 +147,7 @@ def main():
                  ['삼지연 청봉거리', 'Chongbong Street, Samjiyon', 41.799578708, 128.320460514, 'l'],
                  ['은파군 대청리 살림집', 'Taechong-ri Houses, Unpha County', 38.435678695, 125.793341759, 'l'],
                  ['희천려관', 'Huichon Hotel', 40.192203596, 126.243351735, 'l'],
+                 ['청산리 청산상점', 'Chongsan Store, Chongsan-ri', 38.928184038, 125.504230028, 'l'],
                  ['온성 남양농장', 'Namyang Farm, Onsong', 42.946002163, 129.853610123, 'l'],
                  ['송학리 농촌마을', 'Songhak-ri Farm Village', 42.388503286, 129.509922254, 'l'],
                  ['중평 농장마을', 'Jungphyong Farm Village', 41.564075654, 129.615878443, 'l'],

@@ -35,12 +35,15 @@ import { createScenery as marsh } from '../public/app-ext/north-sindo.js';
 import { createScenery as yard } from '../public/app-ext/north-yard.js';
 import { createScenery as hut } from '../public/app-ext/north-chimchon.js';
 import { createCrossings } from '../public/props-ext/level-crossings.js';
+import { chongsanStore } from '../public/app-ext/north-world.js';
 import { musuStore, hadanQuay, wihwaFarm } from '../public/app-ext/north-world.js';
 import { createScenery as queueAtMusu } from '../public/app-ext/north-musu.js';
 import { createScenery as riverShops } from '../public/app-ext/north-hadan.js';
 import { createScenery as greenhouses } from '../public/app-ext/north-wihwa.js';
 import { createScenery as avenue } from '../public/app-ext/north-chongbong.js';
 import { taechong } from '../public/app-ext/north-world.js';
+import { createScenery as chongsan } from '../public/app-ext/north-chongsan.js';
+import { store, sheds, blueDoors, whiteDoors } from '../public/app-ext/north-chongsan-line.js';
 import { createScenery as unpha } from '../public/app-ext/north-taechong.js';
 import { hotel as huichon } from '../public/app-ext/north-huichon-form.js';
 import { createScenery as hotelWalk } from '../public/app-ext/north-huichon-street.js';
@@ -175,6 +178,7 @@ try{
   points.push([majon.x,majon.z]);
   points.push([phungo.x,phungo.z],[phungo.x-153,phungo.z+145]);
   points.push([301450,-525369],[301534,-525358]);
+  points.push([chongsanStore.x,chongsanStore.z],[chongsanStore.x-48,chongsanStore.z+74]);
   points.push([musuStore.x,musuStore.z],[hadanQuay.x,hadanQuay.z],[hadanQuay.x,hadanQuay.z+110]);
   for(const dx of [-382,244])for(const dz of [-338,338])points.push([wihwaFarm.x+dx,wihwaFarm.z+dz]);
   points.push([118445,-469603],[118450,-469737],[118556,-469692]);
@@ -1493,6 +1497,125 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Ryonpho, 40 gates,',steps,'steps,',tris,'triangles,',bytes,'bytes');
+  }
+  // Chongsan-ri. The shop and each door on either side of the court
+  // have different bearings. Test from the foot of each stone stair.
+  {
+    const n=world.north,origin=chongsanStore;
+    const pin=n.places.find(p=>p.name==='청산리 청산상점');
+    assert.equal(pin?.en,'Chongsan Store, Chongsan-ri');
+    const [px,pz,yaw]=n.view(pin.name,pin.x,pin.z),pos={x:px,z:pz};
+    assert.ok(Math.hypot(origin.x-pin.x,origin.z-pin.z)<.01);
+    assert.ok(Math.cos(Math.atan2(origin.x-px,pz-origin.z)+yaw)>.8);
+    assert.ok(n.walls(-261,-303).endsWith('/north-chongsan-homes.js'));
+    assert.notEqual(n.walls(-261,-304),n.walls(-261,-303));
+    const start=(terrain=n.terrain)=>chongsan({T,scene,terrain,collider,sites:[origin]});
+    const view=start(),floor=view.surface.floor;
+    const p=({x,z,angle})=>{
+      const t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+      return (u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    };
+    const at=p(store),rear=p({x:-130043.152,z:-151109.547,angle:110.34605});
+    const entry=at(0,.431);
+    assert.equal(floor(...entry),undefined);
+    await view.ready;
+    const [town,figure]=scene.children,{tris,bytes,getReleased}=measure(scene);
+    assert.equal(scene.children.length,2);
+    // Reserve space for the recessed window geometry in the worker
+    // as well as the two short seasonal colour strips and a minimum
+    // of 64 matrices for the bone texture.
+    assert.ok(tris>13500&&tris+1040<=20000&&bytes+113000+13000+4096<2e6);
+    const g=town.geometry,skin=figure.skeleton;
+    const cold=()=>({k:'bare'}),summer=()=>({k:'summer'}),autumn=()=>({k:'autumn'});
+    const stand=collider.extra.length;
+    view.watch(cold,12,pos,0);
+    const winter=g.drawRange.count;
+    assert.ok(winter>0&&!figure.visible);
+    const color=g.attributes.color;
+    const frost=color.array.slice();
+    const updated=color.updateRanges.reduce((n,r)=>n+2*r.count,0);
+    assert.ok(updated>0&&updated<=13000);
+    color.clearUpdateRanges();
+    const leaf=()=>({k:'spring'});
+    view.watch(leaf,12,pos,50);
+    const bud=g.drawRange.count;
+    const lawn=color.array.slice();
+    assert.notDeepEqual(frost,lawn);
+    assert.ok(winter<bud);
+    view.watch(summer,12,pos,100);
+    const green=g.drawRange.count;
+    assert.ok(bud<green&&green<g.index.count);
+    assert.deepEqual(lawn,color.array);
+    view.watch(autumn,12,figure.position,200);
+    assert.ok(g.drawRange.count===g.index.count&&!figure.visible);
+    const version=color.version;
+    assert.notDeepEqual(lawn,color.array);
+    view.watch(autumn,12,pos,300);
+    assert.equal(color.version,version);
+    assert.ok(figure.visible&&collider.extra.length===stand+1);
+    const bone=name=>skin.bones.find(b=>b.name===name);
+    const rake=bone('rake'),tip=new T.Vector3();
+    let forward=Infinity,back=-Infinity,high=-Infinity,down=Infinity;
+    for(let j=0;j<96;j++){
+      view.watch(autumn,12,pos,400+101*j);
+      skin.update();
+      assert.ok(skin.boneMatrices.every(Number.isFinite));
+      for(const i of [0,1]){
+        const up=bone('up'+i),arm=bone('low'+i),hand=bone('fist'+i);
+        assert.ok(Math.abs(up.position.distanceTo(arm.position)-.327)<.0001);
+        assert.ok(Math.abs(arm.position.distanceTo(hand.position)-.332)<.0001);
+        const grip=tip.set(i?.013:-.013,i?1.321:1.09,.053).applyQuaternion(rake.quaternion).add(rake.position);
+        assert.ok(hand.position.distanceTo(grip)<.001);
+      }
+      for(const dx of [-.228,0,.228]){
+        tip.set(dx,-.0375,.003).applyQuaternion(rake.quaternion).add(rake.position);
+        forward=Math.min(forward,tip.z);
+        back=Math.max(back,tip.z);
+        const clearance=figure.position.y+tip.y-heightAt(...at(17.58+tip.z,6.216-tip.x))-.071;
+        down=Math.min(down,clearance);
+        high=Math.max(high,clearance);
+      }
+    }
+    assert.ok(back-forward>.5&&down>-.005&&down<.01&&high>.122&&high<.157);
+    const walk=(...points)=>{
+      let h;
+      for(let i=1;i<points.length;i++){
+        const [a,b]=points[i-1],[u,v]=points[i],steps=Math.ceil(Math.hypot(u-a,v-b)*16);
+        for(let j=0;j<=steps;j++){
+          const x=a+(u-a)*j/steps,z=b+(v-b)*j/steps;
+          const y=floor(x,z)??surfaceAt(x,z,h??Infinity,.33);
+          assert.ok(h===undefined||Math.abs(y-h)<.24);
+          assert.ok(!collider.push({x,z},.38,(h??y)+.5));
+          h=y;
+        }
+      }
+      return h-origin.y;
+    };
+    walk(at(0,5),at(14.85,5),at(15.366,-14.947),at(38.819,-15.676),at(42.53,-14.73),at(42.97,-6.51));
+    walk(at(-12.84,10),at(57.41,10));
+    for(const [line,xs,w,cap]of [[p(sheds),blueDoors,22.014,.657],[rear,whiteDoors,16.965,.467],[at,[0],0,.547]]){
+      for(const x of xs){
+        const a=line(x-w/2,2.788),b=line(x-w/2,.431);
+        assert.ok(Math.abs(walk(a,b)-cap)<.001);
+        walk(b,a);
+      }
+    }
+    view.watch(autumn,20,pos,10550);
+    assert.ok(!figure.visible&&collider.extra.length===stand&&g.drawRange.count===green);
+    view.watch(cold,12,pos,11000);
+    assert.deepEqual(frost,color.array);
+    view.watch(leaf,12,pos,11100);
+    assert.deepEqual(lawn,color.array);
+    view.watch(autumn,12,pos,11111);
+    assert.ok(figure.visible);
+    view.dispose();view.dispose();
+    assert.equal(floor(...entry),undefined);
+    assert.equal(getReleased(),4);
+    const late=start(()=>Promise.resolve(null));
+    late.dispose();await late.ready;
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    console.log('[PASS] Chongsan Store and drying court',tris,'triangles',bytes,'bytes, doors, rake and cleanup');
   }
   // Sinuiju. The two street displays use different ground and are
   // over three kilometres apart. Test each one in a fresh scene.
