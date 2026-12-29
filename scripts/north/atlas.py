@@ -142,6 +142,7 @@ def main():
                  ['라진 청록색 상가 (위치 추정)', 'Turquoise Shops, Rajin (approximate location)', 42.250956963, 130.300222939, 'l'],
                  ['회령 음식점거리', 'Hoeryong Food Street', 42.43003202, 129.7605707, 'l'],
                  ['세포등판 목장 (위치 추정)', 'Sepho Tableland Farm (approximate location)', 38.582621294, 127.356080264, 'l'],
+                 ['개성 북안동 기와골목', 'Buk-an-dong Tiled Alley, Kaesong', 37.975091798, 126.551779959, 'l'],
                  ['라진 어촌길', 'Rajin Fishing Village Lane', 42.200861441, 130.31426363, 'l'],
                  ['단천청년역', 'Tanchon Chongnyon Station', 40.454247821, 128.90547035, 'l'],
                  ['무산군 종합봉사소 (위치 추정)', 'Musan County Service Centre (approximate location)', 42.229087772, 129.214930212, 'l'],

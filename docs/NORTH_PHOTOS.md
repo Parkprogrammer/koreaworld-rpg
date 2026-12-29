@@ -1255,6 +1255,21 @@ Figure 3 of the 38 North survey shows the arrangement of barns, houses and hay s
 
 Copernicus Sentinel-2 L2A, 10 m, tile `52SCH`, 2025-09-10 and 2026-05-01. The visible colours and the red and near infrared bands support the seasonal contrast. They cannot identify the animals at this site.
 
+<a id="pukan-lane"></a>
+### 개성 북안동 기와골목 / Buk-an-dong Tiled Alley, Kaesong
+
+[북안동](https://www.openstreetmap.org/node/9032723560) 부근에서 [돌을 깐 길](https://www.openstreetmap.org/way/140485615)과 [남쪽 길](https://www.openstreetmap.org/way/140485618)이 만나는 지점을 골랐다. 굽이를 따라 약 88m에 걸쳐 OpenStreetMap의 건물 열세 채를 반영했다. [삼거리의 집](https://www.openstreetmap.org/way/1080092652)은 안쪽이 비고 도로와 맞닿은 부분이 좁다. 통과할 수 있는 대문을 이곳에 놓았다. 지도만으로는 문 위치나 집 높이를 알 수 없어 처마를 그린 윤곽 안쪽에 벽을 세우고 담과 마당을 추정했다.
+
+- [개성 골목](https://www.flickr.com/photos/mytripsmypics/26017290408)과 [담장 근접 사진](https://www.flickr.com/photos/mytripsmypics/3561532257)에는 회벽 아래 붉은 벽돌과 길쭉한 황토색 벽돌이 섞여 있다. [한국민족문화대백과사전의 개성민속여관 사진](https://encykorea.aks.ac.kr/Article/E0070372)에서 골목에 면한 나무 대문, 처마 끝, 가느다란 굴뚝과 전봇대를 보았다.
+- [2013년 개성한옥 보존사업 성과보고서](https://memory.library.kr/files/original/75056e8bd307e5b373c747445daacd83.pdf#page=97)의 자남동 조씨댁 도면과 입면, [민속여관 안마당](https://www.flickr.com/photos/northkoreatravel/10074705356), [마루와 화단 사진](https://www.north-korea-travel.com/kaesong-folk-hotel.html)을 참고했다. 이 집을 조씨댁이나 여관으로 특정하지 않았다. 서까래, 문살, 화분, 장독과 걸음돌의 세부는 창작했다.
+- [개성의 아이들](https://www.flickr.com/photos/mikegadd/6533367903), [창전소학교 등굣길](https://www.news1.kr/photos/5334185), [입학식 사진](https://blog.jinbo.net/pulip41/7258)에서 책가방의 색과 어깨끈, 교복과 머리 장식을 보았다. 등장인물과 시간대, 동선은 가상이다.
+
+The cobbled way and the turn to the south come from OpenStreetMap. The courtyard and gate at the junction interpret the outline of way 1080092652. The thirteen houses follow the mapped clusters. Ridges, openings, walls, heating flues and furnishings are estimates. The photographs show examples elsewhere in Kaesong. The survey drawings show a house in Janam-dong. The courtyard photographs show the folk hotel. Neither identifies the house at this junction.
+
+The school photographs include examples from outside the city. The pupils, the person watering the pots and all daily routines are fictional. They have no population records. No photographs are bundled with the models.
+
+Copernicus Sentinel-2 L2A, tile `52SBH`, 10 m, 2025-09-10 and 2026-05-01. The two images show the extent of the closely spaced roofs and the trees east of the street. Individual courses of brick, tiles and gates are below this resolution.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
