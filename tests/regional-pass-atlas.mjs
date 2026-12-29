@@ -4,6 +4,7 @@ import {assemble,build,sourceRoutes} from '../scripts/regional-pass/atlas-build.
 import {
   areaProgress,categoryFor,decodeAtlas,loadAtlas,makeDirectory,nearestStarts
 } from '../public/journey/regional-pass/atlas-index.js';
+import {CITY_DATA} from '../public/journey/city-data.js';
 import {toWorld} from '../scripts/heritage-kr/ground.mjs';
 
 const stats = build(true);
@@ -12,12 +13,17 @@ const routes = sourceRoutes();
 const areas = decodeAtlas(pack);
 assert.equal(stats.routes,routes.length);
 assert.equal(stats.areas,areas.length);
-assert.ok(stats.areas>=125);
-assert.ok(stats.routes>=312);
+assert.ok(stats.areas>=131);
+assert.ok(stats.routes>=320);
 assert.ok(stats.gzip<=9000);
 
 const byId = new Map(routes.map(route=>[route.id,route]));
 const byArea = new Map(areas.map(a=>[a.area,a]));
+// Province-level municipalities outside Gyeonggi now all have a departure.
+for (const {id} of CITY_DATA.cities) {
+  if (/^(강원|경남|경북|전남|전북|제주|충남|충북) /.test(id))
+    assert.ok(byArea.has(id), 'missing regional stamps: '+id);
+}
 const references = areas.flatMap(area=>area.routes);
 assert.equal(references.length,routes.length);
 assert.equal(byId.size,routes.length);
