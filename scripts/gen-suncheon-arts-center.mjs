@@ -548,29 +548,38 @@ const foot=29.51,head=26.63,lo=-11.311,hi=14.476;
     const k=183+6*cos(floor(i/16)*11+floor(j/12)*9)+rand()*13-(seam?29:0);
     setPixel(7+i,321+j,[k+2,k+1,k-1],[0,0,0]);
   }
-  function paving(u,d,v,w,y){
-    plane(rect(u,d,v,w),y);
+  function paving(u,d,v,w,y,t=y){
+    const rise=(t-y)/(w-v);
+    plane(rect(u,d,v,w),y-rise*v,0,rise);
     const m=max(1,round((d-u)/6)),n=max(1,round((w-v)/2));
     const x=i=>u+i*(d-u)/m,z=j=>v+j*(w-v)/n;
-    for(let i=0;i<m;i++)for(let j=0;j<n;j++)
-      paint(tile(x(i),x(i+1),z(j),z(j+1),y),7,165,321,369);
+    for(let i=0;i<m;i++)for(let j=0;j<n;j++){
+      const panel=tile(x(i),x(i+1),z(j),z(j+1),y);
+      for(const p of panel)p[1]+=rise*(p[2]-v);
+      paint(panel,7,165,321,369);
+    }
   }
   paving(lo,hi,17.622,head,entry);
   // Drop below the fast height field before the existing kerb.
   // In the western bays its road surface begins farther inland.
   const verge=30.596,edge=34.573,low=-1.997;
   paving(-20.287,20.76,foot,verge,court);
-  paving(-20.287,lo,23.042,foot,court);
+  // Raise the west return just clear of the offline hillside.
+  // Level out beside the stairs, before the three planters.
+  const west=.532;
+  paving(-20.287,lo,23.042,head,west,court);
+  paving(-20.287,lo,head,foot,court);
   paving(hi,20.76,23.396,foot,court);
   grade(-20.287,20.76,verge,edge,[court,court,low,low],flint);
-  grade(-24.833,-20.287,23.042,verge,[-1.846,court,court,-1.846],flint);
+  grade(-24.833,-20.287,23.042,head,[-1.846,west,court,-1.846],flint);
+  grade(-24.833,-20.287,head,verge,[-1.846,court,court,-1.846],flint);
   grade(20.76,23.646,23.396,verge,[court,-1.128,-1.128,court],flint);
   grade(-24.833,-20.287,verge,edge,[-1.846,court,low,-1.846],flint);
   grade(20.76,23.646,verge,edge,[court,-1.128,-1.128,low],flint);
   // Return the side paths behind the stair cheeks. At this corner
   // the fast terrain mesh drops sooner than the full height field.
-  grade(-20.287,-15.993,20.042,23.042,[-2.733,-2.733,court,court],flint);
-  cornerGrade([-20.287,23.042,court],[-24.833,-1.846],[20.042,-2.733],flint);
+  grade(-20.287,-15.993,20.042,23.042,[-2.733,-2.733,west,west],flint);
+  cornerGrade([-20.287,23.042,west],[-24.833,-1.846],[20.042,-2.733],flint);
   grade(19.746,20.76,21.396,23.396,[-1.128,-1.128,court,court],flint);
   cornerGrade([20.76,23.396,court],[23.646,-1.128],[21.396,-1.128],flint);
   // Red runner, brass edges and two drain grilles.

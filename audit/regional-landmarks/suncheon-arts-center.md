@@ -25,9 +25,17 @@ The central supports blocked the view across the entrance. The middle span is no
 
 ## 보행과 시야 / Walking and sight lines
 
+오프라인에서는 서쪽 계단 옆 포장보다 땅이 최대 4.84cm 높게 솟았다. 통로 뒤쪽을 16cm 들어 올리고 계단 옆에서 다시 수평이 되도록 했다. 포장과 옆 경사면이 만나는 이음새 열 곳을 맞췄다. 세 지형에서 두 포장면을 대조한 2,431개 표본 중 지면이 바닥보다 높은 곳은 없었다. 가장 가까운 간격은 10.7cm였다.
+
+The offline hillside rose as much as 4.84 cm above the path west of the stairs. We raised the back of the path by 16 cm and levelled it out beside the steps. The paving and sloping verges meet along ten seams. Across all three terrain settings the soil stayed below both paving panels at all 2,431 samples. The smallest clearance was 10.7 cm.
+
 기존 일반 건물 1동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 71개 경로를 각각 왕복했다. 총 79,584스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 112스텝은 높이 차가 20cm 이상이었다. 최대 25.71cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 16.91cm였다.
 
 The model takes the place of 1 generic building. The walking code followed 71 routes in both directions on detailed, fast and offline terrain. Across 79,584 steps the walker stayed grounded and within 1 mm of the intended line. At the road edge, 112 steps changed height by at least 20 cm, up to 25.71 cm. Heights there matched the original road to within 0.1 mm. The largest step elsewhere was 16.91 cm.
+
+서쪽 나무와 긴 화단을 돌아가는 15개 경로를 따로 왕복했다. 세 지형에서 9,108스텝 모두 바닥에 닿았고 한 걸음의 최대 높이 차는 10.8cm 이내였다.
+
+We also followed 15 routes in both directions around the tree and the long bed west of the stairs. The walker stayed grounded across 9,108 steps on the three terrain settings. The largest change in height was under 10.8 cm.
 
 출입구에서 카메라와 모형 표면 사이의 거리를 120회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 19.9cm였다.
 
@@ -35,7 +43,7 @@ We measured the gap between the camera and the model on 120 views at the entranc
 
 ## 재생성 / Reproduction
 
-GLB 963,744 bytes, 15,376 triangles, 2 draws.
+GLB 963,864 bytes, 15,378 triangles, 2 draws.
 
 ```sh
 node scripts/gen-suncheon-arts-center.mjs

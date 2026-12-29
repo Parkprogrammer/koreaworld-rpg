@@ -59,9 +59,20 @@ await checkCivic({
       const x=-20.854+i*1.311+.57,v=11.666+i*1.491;
       sight?.(x,v+.688,7.871,x,v+.048);
     }
+    // The offline hillside used to show through the outer west
+    // pavers. Follow the gentle rise from the foot of the stair.
+    const high=.532;
+    for(const u of [-19.814,-18.867]){
+      walk([[u,23.042,high],[u,k,t],[u,28.34,t]]);
+      for(const v of [23.065,23.829,25.654,26.591,26.67]){
+        const h=t+(high-t)*Math.max(0,k-v)/(k-23.042);
+        roof?.(u,v,h,.014,h+.964);
+        floor?.(u,v,h);
+      }
+    }
     // Where the outer paths return behind the stair, the verges
     // continue down past the low detail hillside.
-    for(const [u,v,h]of [[-20.287,22.042,-.663],[-21.4235,22.542,-.7],[21.4815,22.896,-.378]]){
+    for(const [u,v,h]of [[-20.287,22.042,-.55633],[-21.4235,22.542,-.60667],[21.4815,22.896,-.378]]){
       roof?.(u,v,h,.019,h+.928);
       floor?.(u,v,h);
     }
