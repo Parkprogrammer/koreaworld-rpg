@@ -555,7 +555,7 @@ const owners = [
   [/^(?:tools\/pc\/(?:(?:runtime(?:-index)?|browser-check|life-state)\.mjs|runtime-files\.json|archive\.py)|public\/(?:god\/body|lib\/(?:tenure|kr-paycheck|kr-life-economy)|npc\/life-pay)\.js)$/, ['pc-offline']],
   [/^scripts\/(?:build-korea-crossings\.mjs|lib\/korea-crossings\.mjs|extract-korea-crossings\.py)$/, ['korea-crossings']],
   [/^public\/korea\/xw_-?\d+_-?\d+\.bin$/, ['korea-crossings']],
-  [/^(?:public\/korea\/ps_-?\d+_-?\d+\.json|scripts\/build-regional-shops\.mjs)$/, ['regional-shop-names']],
+  [/^(?:public\/korea\/sn_-?\d+_-?\d+\.json|scripts\/(?:build-regional-shops\.mjs|fetch-shop-register\.py|lib\/register-shops\.mjs))$/, ['regional-shop-names', 'regional-shop-cache']],
   [/^public\/data\/korea-atlas\.json$/, ['korea-stream', 'korea-crossings', 'regional-thatched-lanes', 'korea-dem-bumps']],
   [/^(?:scripts\/(?:lib\/fleet-bake\/|bake-fleet-models\.mjs$)|public\/models\/fleet-(?:pack\.fmb$|light\/))/, ['fleet-lamps', 'car-exterior', 'fleet-light']],
   [/^public\/app-ext\/fleet\.js$/, ['online-taxi-live']],
@@ -663,8 +663,8 @@ const owners = [
   [/^public\/(?:props-ext\/(?:site-kit|busan-places|gamcheon|yonggungsa|blueline|jagalchi|seaside|south-coast)|structs\/hill-paint)\.js$/, ['busan-places']],
   [/^public\/props-ext\/(?:site-kit|south-coast)\.js$/, ['south-coast']],
   [/^(?:public\/app-ext\/shore-edits\.js|data\/osm-beaches\.json|scripts\/lib\/bathing-beaches\.mjs)$/, ['beach-ground', 'port-boats', 'countryside-harbour']],
-  [/^public\/(?:props-ext\/town-signs|app-ext\/region-shops|props\/(?:town-fronts|corner-stores))\.js$/, ['town-signs', 'regional-town-fronts']],          // shop fronts and boards outside Seoul
-  [/^(?:src\/signs|public\/props-ext\/(?:glass-words|floor-signs|window-words|facade-relief|myeongdong-s(?:igns|treet)))\.js$/, ['glass-words', 'window-words', 'floor-signs']],
+  [/^public\/(?:props-ext\/town-signs|app-ext\/region-shops|props\/(?:town-fronts|corner-stores))\.js$/, ['town-signs', 'regional-town-fronts', 'regional-strip-fronts']],          // shop fronts and boards outside Seoul
+  [/^(?:src\/signs|public\/props-ext\/(?:glass-words|floor-signs|window-words|facade-relief|myeongdong-s(?:igns|treet)))\.js$/, ['glass-words', 'window-words', 'floor-signs', 'regional-sign-letters']],
   [/^public\/interact\/(?:rooms\/.+|room-kit|room-goods|interiors|till|shop-(?:crew|floor|people)|doorway|street-(?:view|live)|city-interact)\.js$/, ['shop-people', 'shop-till', 'shop-doorway', 'shop-outlook', 'indoor-seats', 'indoor-furnishings', 'room-goods']],
   [/^public\/(?:interact\/(?:rooms\/.+|room-kit|interiors|salon|shop-people)\.js|people\/mirror\.js|data\/city-interact\.json)$/, ['shop-mirrors']],       // mirrors and the hairdresser's chair
   // What the PC version makes of the realistic people. The packs and the modules that build a body can change its shape.
