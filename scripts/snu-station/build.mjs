@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { decodeChunk } from '../../src/chunk-decode.js';
 const ROOT = new URL('../../', import.meta.url), at = p => new URL(p, ROOT), json = p => JSON.parse(fs.readFileSync(at(p)));
 const { origin } = json('public/chunks/manifest.json'), FILE = 'public/data/building-colors.json', DIR = 'data/snu-station/';
-export const AREAS = ['sharosu', 'station-back', 'gwanak-west', 'nakseongdae', 'station', 'west', 'north', 'gwanak-ro', 'bongcheon-ro'];
+export const AREAS = ['sharosu', 'station-back', 'gwanak-west', 'nakseongdae', 'station', 'west', 'north', 'gwanak-ro', 'bongcheon-ro', 'east'];
 const memo = new Map();
 export function buildingsOf(chunk) {
   if (!memo.has(chunk)) { const b = fs.readFileSync(at(`public/chunks/c_${chunk}.bin`)); memo.set(chunk, decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)).buildings); }
@@ -28,6 +28,12 @@ export function entry(e, area, district = 'snu-station') {
   out.style = e.style; out.detail = e.detail || [];
   for (const k of ['floors', 'bayWidth', 'windows', 'frontage']) if (e[k]) out[k] = e[k];
   if (e.estimated?.length) out.estimated = e.estimated;
+  // A measured floor count need not equal the existing lit window grid.
+  // Signs and room capacity use this grid, even behind decorative trim.
+  if (e.windowRows) {
+    out.floors = e.windowRows;
+    out.estimated = e.estimated.map(k => k === 'windowRows' ? 'floors' : k);
+  }
   out.area = district + '/' + area;
   return out;
 }

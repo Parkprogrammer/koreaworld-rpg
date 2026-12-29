@@ -1,6 +1,10 @@
 // chunk-worker 상수 표 단일 출처, 메인(streamer.js)이 워커 init 메시지 `tables`(WORKER_TABLES 순서)로 전달해
 // 워커 번들에서 제외한다. 값,주석은 원래 src/chunk-worker.js 그대로(색은 sRGB, lin()은 선형 변환 v^2.2, 워커와 같은 식).
 // ⚠ GLASS,WALL을 바꾸면 scripts/recolor-hlod.mjs를 다시 실행(원거리 HLOD 외벽색 동기화).
+import { UPPER_AREAS, WALL_REACH } from '../public/props-ext/storefronts.js';
+import MANIFEST from '../public/chunks/manifest.json' with { type: 'json' };
+import boxes from '../data/shop-wall-boxes.json' with { type: 'json' };
+import { entryPins } from '../public/lib/shop-entries.js';
 import REAL_SHOPS from '../data/real-shops.json' with { type: 'json' };
 import ANNEXES from '../data/annexes.json' with { type: 'json' };
 import BUKCHON from './bukchon-mask.js';
@@ -9,6 +13,9 @@ import { sharosuFronts } from '../scripts/snu-station/sharosu-fronts.mjs';
 import { gwanakRoadFronts } from '../scripts/snu-station/gwanak-ro-fronts.mjs';
 import { bongcheonRoadFronts } from '../scripts/snu-station/bongcheon-ro-fronts.mjs';
 import { westFronts } from '../scripts/snu-station/west-fronts.mjs';
+import { eastFronts } from '../scripts/snu-station/east-fronts.mjs';
+import { northFronts } from '../scripts/snu-station/north-fronts.mjs';
+import { cornerFronts } from '../scripts/snu-station/corner-fronts.mjs';
 import { nakwonFronts } from '../scripts/jongno/nakwon-fronts.mjs';
 import { avenueFronts } from '../scripts/jongno/avenue-fronts.mjs';
 const lin = c => c.map(v => v ** 2.2);
@@ -279,6 +286,27 @@ function severanceEntry() {
 }
 
 // 워커 init 순서와 1:1, src/chunk-worker.js의 `[...] = msg.tables` 목록과 같은 순서 유지
+// Narrow glass doors are pinned by directed endpoints. Recreate the Float32
+// metres used by all three chunk codecs once, without rounding every wall.
+const shortDoors = Object.fromEntries(Object.keys(entryPins).map(key => [
+  key.split(',').map(cm => Math.fround(cm / 100)).join(','), 1
+]));
+
+// The authored upper walls are lazy in the game. Here, at bake time, keep
+// their anchors together with the prescribed sign mounts. Store only
+// coordinates, including the edge of a neighbouring chunk. Rebuild with
+// node scripts/gen-worker-tables.mjs whenever either catalogue changes.
+const protectedWalls = new Set(Object.values(MANIFEST.signMountCm).flatMap(Object.keys));
+for (const area of UPPER_AREAS) {
+  const { upper } = await area.load();
+  for (const { at } of upper.walls) protectedWalls.add(at.map(v => Math.round(v * 10)).join(','));
+}
+const fixedBands = { v: 2, boxes, pad: WALL_REACH + .1, dm: [...protectedWalls].sort().map(key => {
+  const pair = key.split(',').map(Number);
+  if (pair.length !== 2 || !pair.every(Number.isInteger)) throw Error('Invalid shop wall anchor ' + key);
+  return pair;
+}) };
+
 export const WORKER_TABLES = [GLASS, SIGN, WALL, ROOF, ROAD_COL, ROAD_Y, SIDE, CURB, CONC, BARR, TURF, COPING_GLASS, PILOTI_COL, GABLE_COL, TANK_COL, AC_COL, PALETTE, PROFILE, ERA_WALL, BUKCHON, {
   1: dansungEntry(),
   2: { 0: jewelFront(9.02, 4), 1: jewelFront(14.076, 6), 2: jewelFront(8.405, 0) },
@@ -288,6 +316,9 @@ export const WORKER_TABLES = [GLASS, SIGN, WALL, ROOF, ROAD_COL, ROAD_Y, SIDE, C
   ...gwanakRoadFronts,
   ...bongcheonRoadFronts,
   ...westFronts,
+  ...eastFronts,
+  ...northFronts,
+  ...cornerFronts,
   ...nakwonFronts,
   ...avenueFronts,
-}, REAL_SHOPS, ANNEXES]; // scripts/bake-real-shops.mjs, scripts/bake-annexes.mjs
+}, REAL_SHOPS, ANNEXES, shortDoors, fixedBands]; // scripts/bake-real-shops.mjs, scripts/bake-annexes.mjs

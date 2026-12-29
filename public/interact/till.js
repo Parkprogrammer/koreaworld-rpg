@@ -61,7 +61,7 @@ export function createTill(io) {
   // true: it went through. false: called off, or not enough money
   async function errand(body) {
     if (run || !F) return false; const r = run = { wait: null, fast: false, off: false, paid: false, press: null, drive: true, look: 1.1, t: 0 }; let ok = false;
-    try { ok = await body(r); } catch (e) { if (e !== OFF) console.warn('[till]', e); }
+    try { ok = await body(r); } catch (e) { if (e === OFF) ok = !!r.delivered; else console.warn('[till]', e); }
     if (run === r) run = null; for (const m of [...meshes]) if (m !== cup?.mesh) clear(m); if (screen) screen.m.visible = false; reach = extra = null; dirty = true; ask(); const c = io.crew(); c?.quit?.(); if (c && !order?.serving) c.cmd = null; return ok;
   }
   // Who came later stands behind the others and moves up with them. E asks the clerk to be quick.
@@ -73,10 +73,18 @@ export function createTill(io) {
   async function toTill(r) { await inLine(r); const c = io.crew(); if (c) c.cmd = { to: F.post, look: [F.x, F.z] }; r.drive = true; for (let i = 0; i < 24 && (r.drive || c?.busy); i++) { if (c?.busy) c.hurry = true; await wait(.06); } r.drive = false; }
   const clerk = cmd => { const c = io.crew(); if (c) c.cmd = { to: F.post, look: [F.x, F.z], ...cmd }; };
   const at = ([x, z], up = .10) => world(x, F.y + up, z);
-  async function card(r, sum, confirm) {
+  // Keep the original timing in the shop. At the door, finish an approved handoff once.
+  function handoff(r) {
+    if (!r.give || r.delivered) return;
+    r.delivered = true;
+    r.give();
+  }
+  async function card(r, sum, confirm, give) {
     clerk({ task: 'till' }); say(tr(T.cardIn), 1.8); show(sum); let now = false; ask('💳', fmt(T.payNow, { n: sum.toLocaleString() }), () => { now = true; }); hold([F.screen[0], F.screen[1]], { key: 'card', side: 'R', need: 'card', how: 'card', up: F.screenY - F.y - .03, lean: .06 });
     await wait(.55 * quick()); if (!now) await wait(.8 * quick()); if (r.off) throw OFF;
-    r.paid = true; ask(); let ok = false; try { ok = await confirm(); } catch (e) { r.paid = false; throw e; } if (!ok) { r.paid = false; return false; } await wait(.35 * quick()); extra = null; dirty = true; return true;
+    r.paid = true; ask(); let ok = false; try { ok = await confirm(); } catch (e) { r.paid = false; throw e; } if (!ok) { r.paid = false; return false; }
+    r.give = give;
+    await wait(.35 * quick()); extra = null; dirty = true; return true;
   }
   function hold(p, o) { extra = { key: o.key + o.side, do: 'hold_at', side: o.side, need: o.need, at: at(p, o.up ?? .10), how: o.how || 'reach', lean: o.lean ?? .08 }; dirty = true; }
 
@@ -98,18 +106,21 @@ export function createTill(io) {
     if (n > 1 && kind === 'conv' && !bagless) { // no answer means no
       if (!r.fast) { say(tr(T.bagAsk), 1.8); clerk({}); ask('🛍️', fmt(T.bagYes, { n: BAG }), () => { bag = true; }); await wait(1.3); if (bag) { left += BAG; show(left); } }
     } else bag = n > 1 && !bagless;
-    if (!await card(r, left, () => confirm(bag && kind === 'conv' ? BAG : 0))) return false;
+    const give = n ? () => { carried = goods; bagged = bag || n > 2; } : null;
+    if (!await card(r, left, () => confirm(bag && kind === 'conv' ? BAG : 0), give)) return false;
     if (n) {
       clerk({ task: 'hand', handAt: at(F.give, .14) }); say(tr(T.thanks), 1.8); hold(F.give, { key: 'take', side: 'R', up: .14 }); await wait(.55 * quick());
-      carried = goods; bagged = bag || n > 2; for (const m of list) clear(m); extra = null; dirty = true; outT = 0; clerk({}); await wait(.35 * quick());
+      handoff(r); for (const m of list) clear(m); extra = null; dirty = true; outT = 0; clerk({}); await wait(.35 * quick());
     } else { say(tr(T.thanks), 1.8); clerk({}); await wait(.3 * quick()); }
     return true;
   });
   // A drink: paid first, made while the player waits with a buzzer, called out and put on the counter.
   const cafe = ({ name, price, confirm, taken, seated, dessert, good }) => errand(async r => {
     if (order) return false; await toTill(r); clerk({ task: 'till' }); say(fmt(tr(T.orderSay), { s: tr(name) }), 1.6); await wait(.7 * quick());
-    if (!await card(r, price, () => confirm())) return false;
-    number++; order = { name, taken, seated, n: number, t: dessert ? 4 : 7, ready: false, good: good || dessert ? good || goodOf(name) : { id: /아이스|에이드|스무디/.test(name) ? 'cup-iced' : 'cup', colour: null } };
+    if (!await card(r, price, confirm, () => {
+      number++; order = { name, taken, seated, n: number, t: dessert ? 4 : 7, ready: false, good: good || dessert ? good || goodOf(name) : { id: /아이스|에이드|스무디/.test(name) ? 'cup-iced' : 'cup', colour: null } };
+    })) return false;
+    handoff(r);
     hold(F.give, { key: 'pager', side: 'R' }); say(tr(T.pagerSay), 2.2); await wait(.6 * quick()); extra = null; dirty = true; io.crew()?.brew(order.t); return true;
   });
   function ready() {
@@ -131,11 +142,12 @@ export function createTill(io) {
 
   // Every frame inside the shop. Returns the heading to walk, or null when the player is free.
   function update(dt, x, z, seated) {
-    const b = io.basket().length; if (b !== basketN) { basketN = b; dirty = true; if (b) carried = []; }
+    // A second basket hides paid goods until it is put back or paid for.
+    const b = io.basket().length; if (b !== basketN) { basketN = b; dirty = true; }
     if (reach) { st.yaw += ang(reach.yaw - st.yaw) * min(1, dt * 10); if ((reach.t -= dt) <= 0) { reach = null; if (!run) extra = null; dirty = true; } }
     if (order) { if (!order.ready) { const o = order.t; order.t -= dt; if (o > 3.6 && order.t <= 3.6) sfx('steam'); if (order.t <= 0 && !run) ready(); } else if (order.serving > 0 && (order.serving -= dt) <= 0) { order.serving = 0; const c = io.crew(); if (c && !run) c.cmd = null; } }
-    if (carried.length === 1 && carried[0].use && !run && !seated) { sipT -= dt; const on = sipT < 0; if (on !== sipping) { sipping = on; dirty = true; } if (sipT < -4) { sipT = 14; if (carried[0].use === 'snack' && (carried[0].bites = (carried[0].bites || 0) + 1) > 1) { carried = []; } dirty = true; } } else if (sipping) { sipping = false; dirty = true; }
-    if (seated && cup == null && carried.length === 1 && carried[0].use === 'sip') { const c = carried[0]; carried = []; dirty = true; io.serve(c.name); c.seated?.(); }
+    if (!b && carried.length === 1 && carried[0].use && !run && !seated) { sipT -= dt; const on = sipT < 0; if (on !== sipping) { sipping = on; dirty = true; } if (sipT < -4) { sipT = 14; if (carried[0].use === 'snack' && (carried[0].bites = (carried[0].bites || 0) + 1) > 1) { carried = []; } dirty = true; } } else if (sipping) { sipping = false; dirty = true; }
+    if (!b && seated && cup == null && carried.length === 1 && carried[0].use === 'sip') { const c = carried[0]; carried = []; dirty = true; io.serve(c.name); c.seated?.(); }
     slide(dt); if (dirty) { dirty = false; compose(); }
     const r = run; if (!r) return null; r.t += dt; let go = null;
     const G = r.goal || F; if (r.drive) { const dx = G.x - x, dz = G.z - z, d = hypot(dx, dz), stuck = r.last != null && r.last - d < dt * .4; r.stuck = stuck ? (r.stuck || 0) + dt : 0; r.last = d; if (d < .06 || r.stuck > .3) r.drive = false; else go = { yaw: atan2(dx, dz), d }; }
@@ -153,6 +165,6 @@ export function createTill(io) {
     moved() { const r = run; if (!r) return; if (r.paid) { r.fast = true; if (r.wait) r.wait.t = min(r.wait.t, .05); } else cancel(); },
     unpaid() { if (warned || !io.basket().length) return; warned = true; say(tr(T.unpaidSay), 3); }, again() { warned = false; },
     // The shop is gone. What was paid for goes along: returns what the hands hold out in the street, or null.
-    leave() { if (over) return null; over = true; if (run) { run.off = true; const w = run.wait; run.wait = null; w?.stop(OFF); } receive(); sipping = false; const out = carried.length ? handsFor(carried, '', bagged) : null; for (const m of [...meshes]) clear(m); for (const g of shapes.values()) g.dispose(); mat?.dispose(); if (screen) { room.group.remove(screen.m); screen.map.dispose(); screen.m.geometry.dispose(); screen.m.material.dispose(); screen.back.geometry.dispose(); screen.back.material.dispose(); } return out; },
+    leave() { if (over) return null; over = true; if (run) { run.off = true; const w = run.wait; run.wait = null; w?.stop(OFF); handoff(run); } receive(); sipping = false; const out = carried.length ? handsFor(carried, '', bagged) : null; for (const m of [...meshes]) clear(m); for (const g of shapes.values()) g.dispose(); mat?.dispose(); if (screen) { room.group.remove(screen.m); screen.map.dispose(); screen.m.geometry.dispose(); screen.m.material.dispose(); screen.back.geometry.dispose(); screen.back.material.dispose(); } return out; },
   };
 }

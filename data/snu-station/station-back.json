@@ -677,9 +677,16 @@
       "style": "panel",
       "estimated": [
         "wall",
-        "style"
+        "style",
+        "windows",
+        "bayWidth",
+        "frontage"
       ],
-      "source": "Compared by eye with road view 2026-07: white tile. Colour read by eye."
+      "floors": 3,
+      "bayWidth": 2.6,
+      "windows": "panel",
+      "frontage": 347,
+      "source": "Compared by eye with road view 2026-07: white tile. Colour read by eye. 건축HUB 2026-08 남부순환로 1846 지상 3층. 공개 사진 게시일 2025-04-28 https://blog.naver.com/PostView.naver?logNo=223849342383, 2025-06-23 https://blog.naver.com/PostView.naver?logNo=223908102460. 닭갈비집 위 밝은 사각 타일, 2층과 3층 각각 네 칸의 돌출된 자주색 창틀과 오른쪽 긴 창, 옥상 난간. 긴 창의 용도와 난간 높이는 추정."
     },
     {
       "id": "-5_19/469",

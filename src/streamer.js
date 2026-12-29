@@ -1996,6 +1996,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     s.vertexShader = vp === 'r01v' ? pFrag(s.vertexShader, SH?.misc?.r01v) : wvV(s.vertexShader, vp, vh || undefined);
     // Static shells already carry world coordinates. Only the coloured
     // archetype batches in arch-instancing need per-draw transforms.
+    if (mk === 'shop') s.vertexShader = pFrag(s.vertexShader, [
+      ['common', 'flat varying highp int vShopState;'],
+      ['color_vertex', '#ifdef USE_COLOR\nvShopState = color.r >= 2. ? floatBitsToInt(color.r) : 0;\n#else\nvShopState = 0;\n#endif'],
+    ]);
     if (mk === 'wall') s.vertexShader = pFrag(s.vertexShader, [['common', '#ifndef USE_BATCHING_COLOR\n#undef USE_BATCHING\n#endif']]);
     if (vh === 'rd') s.vertexShader = pFrag(s.vertexShader, [['common', SH.misc.gl[4]], ['worldpos_vertex', SH.misc.gl[5]]]);
     s.fragmentShader = pFrag(s.fragmentShader, SH?.[fk]); if (t4) t45Uv(s);
@@ -2773,10 +2777,16 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const shop = g.userData.shopGeo;
     const [tx, tz] = k.split(',').map(v => v * 500), near = lmEx.filter(l => l && l.x > tx - 200 && l.x < tx + 700 && l.z > tz - 200 && l.z < tz + 700);
     for (let i = 0; i < models?.length; i += 3) if (Math.abs(models[i] - tx - 250) < 400 && Math.abs(models[i + 1] - tz - 250) < 400) near.push({ x: models[i], z: models[i + 1], r: models[i + 2] });
-    return { plain: q => !near.some(l => inHeroLandmarkExclusion(l, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2)), shop, blds: b, pip: pointInPoly, signFaces: signFaces?.get(k),
-      signMountCm: manifest.signMountCm?.[k], maxSigns: shEn ? 1200 : 400, wide: manifest.chunks[k] ? null : [], rooms(colors, open) {
+    const outsideModel = (x, z) => !near.some(l => inHeroLandmarkExclusion(l, x, z));
+    return { plain: q => outsideModel((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2), outsideModel,
+      shop, blds: b, pip: pointInPoly, signFaces: signFaces?.get(k), bldgColors: init?.bldgColors,
+      signMountCm: manifest.signMountCm?.[k], maxSigns: shEn ? 1200 : 400, wide: manifest.chunks[k] ? null : [], trackRooms: true, rooms(colors, open, occupants) {
       shop.userData.open = open; // bays that never close, see putRoom in signs.js
       const range = g.userData.shell?.find(h => h.vis?.geometry === shop);
+      if (occupants?.length) {
+        shop.userData.occupants = new Uint32Array(occupants);
+        shop.userData.rooms = colors;
+      }
       if (range) return shell.recolor(range, colors);
       // The non-batched renderer shares its geometry with placement queries.
       const c = shop.attributes.color;
@@ -3422,7 +3432,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       const t=inOv(x,z)?OV:grid;
       return t?sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z,t.cover):_kr?.macroHeightAt(x,z) ?? 0;
     },
-    relief: { roomLayer, tracePass, strips: STRIPS, mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wasRead, wall: mats.wall, night: _px.uNight },
+    relief: { hoursRevision: 0,
+      updateRooms(g, shop) {
+        const range = g.userData.shell?.find(h => h.vis?.geometry === shop);
+        if (range) shell.recolor(range, shop.userData.rooms);
+        else shop.attributes.color.needsUpdate = true;
+      },
+      roomLayer, tracePass, strips: STRIPS, mask: uRelief.value, at: uReliefAt.value, tiles: loaded, wasRead, wall: mats.wall, night: _px.uNight },
     setWallCutaway, metroOpening, holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     schoolZones: a => { szA = a; szX = 1e9; }, // zones near the player once outside Seoul (public/lib/school-zones.js)
     lampBody,

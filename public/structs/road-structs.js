@@ -647,6 +647,8 @@ export function mk(I, b, h) {
   const registry=I.bldgColors;
   f.fit=({buildings,tx,tz},veto)=>{
     nearby=undefined; treeX=tx*500; treeZ=tz*500;
+    // Only Seoul tiles with shop data and current authored wall protection.
+    f.floors = houses.floorFit(I.tables, tx, tz);
     // Registered walls of this tile and its edges: the list covers the whole city, and every building searches it.
     I.bldgColors=registry?.filter(c=>Math.max(Math.abs(c[0]-tx*500-250),Math.abs(c[1]-tz*500-250))<900);
     joinAnnexes(buildings,I.tables?.[22]?.[tx+','+tz]);

@@ -87,7 +87,7 @@ export function* glassWords(geometry, shops, px, pz, write, { night = 0, rate = 
         continue;
       }
       if (own?.[i]?.win === 'sash' || own?.[i] && !own[i].win && KINDS[own[i].k]?.win === 'sash') {
-        if (shopShut(f, i, night, rate, open)) continue;
+        if (shopShut(f, i, night, rate, open, geometry.userData?.hours)) continue;
         const dishes = dishesOf(s[3]), from = Math.floor(sample(seed, bay, 71) * dishes.length);
         sashes(own[i], width, bay).filter(l => l[2]).forEach(([m, w], j) => {
           const word = [...dishes[(from + j) % dishes.length]], step = Math.min(.24, (PAPER[1] - PAPER[0] - .08) / word.length), top = (PAPER[0] + PAPER[1]) / 2 + step * (word.length - 1) / 2, ink = BRUSH[Math.floor(sample(seed, bay * 7 + j, 73) * 4)];
@@ -96,7 +96,7 @@ export function* glassWords(geometry, shops, px, pz, write, { night = 0, rate = 
         count++;
         continue;
       }
-      if (sample(seed, bay, 67) > SHARE || shopShut(f, i, night, rate, open)) continue;
+      if (sample(seed, bay, 67) > SHARE || shopShut(f, i, night, rate, open, geometry.userData?.hours)) continue;
       const [words, ink] = wordsOf(s[4], s[3], sample(seed, bay, 71));
       if (!words.length) continue;
       const odd = ((bay % 2) + 2) % 2 === 1, [door, ...whole] = panes(width, odd), rest = folds(width, seed, bay) ? leaves(width, odd, words.length) : whole;

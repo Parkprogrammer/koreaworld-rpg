@@ -46,6 +46,17 @@ export function hydrateLifeState(def, raw, needKeys) {
   return out;
 }
 
+// 구버전 주문은 게임 날짜를 생활 기록에만 뒀다. 그 날짜를 지우거나 넘기기 전에
+// 기존 주문 날짜를 지킨다. 생활 날짜도 없으면 day가 가리키는 실제 서울 날짜다.
+export function saveLifeDay(sv, gd) {
+  const r = sv.autoOrders;
+  if ((sv.gd || null) !== gd && r?.gd == null && Number.isInteger(r?.day) && Array.isArray(r.slots)) {
+    const original = sv.gd || new Date(r.day * 864e5).toJSON()?.slice(0, 10);
+    if (original) r.gd = original;
+  }
+  if (gd) sv.gd = gd; else delete sv.gd;
+}
+
 export async function createLife({ G = window.__game, toast = t => G?.toast?.(t) } = {}) {
   if (G.life) return G.life;
   const J = await fetch(new URL('data/life.json', D.baseURI)).then(r => r.json()), T = J.t, st = G.st;
@@ -56,7 +67,7 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   // 31차 비평: 게임 날짜는 몸마다 이 저장 칸의 gd에 있다 (없으면 실제 날짜, 예전 저장도 그대로 읽힌다)
   const dayIn = () => setGameDay(sv.gd);
   dayIn();
-  const save = () => { try { const g = savedKey(); if (g) sv.gd = g; else delete sv.gd; localStorage.setItem(KEY, JSON.stringify(sv)); return true; } catch { return false; } };
+  const save = () => { try { saveLifeDay(sv, savedKey()); localStorage.setItem(KEY, JSON.stringify(sv)); return true; } catch { return false; } };
   addEventListener('koop:gameday', () => { const g = savedKey(); if ((sv.gd || null) !== g) save(); });
   // 몸이 바뀌면(시민에게 깃들기, 돌아오기: public/god/body.js) 이 생활은 그 몸의 것으로 통째로 바뀐다. 신의 레벨과 권능은 따로 남는다.
   addEventListener('koop:body-save', event => { if (save() === false) event.preventDefault(); });

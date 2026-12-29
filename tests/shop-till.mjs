@@ -54,8 +54,8 @@ for (const kind of ['conv', 'pharm', 'bakery', 'book', 'flower', 'cafe']) {
 for (const [kind, shelves] of Object.entries(J.shelf)) if (Array.isArray(shelves)) for (const [, items] of shelves) for (const [name] of items) { const g = goodOf(name); assert.ok(HELD[g.id], name + ' -> ' + g.id); for (const h of [...handsFor([g], kind), ...handsFor([g, g], kind), ...handsFor([g, g, g], kind), ...handsFor([g], kind, true)]) assert.ok(gesture(h.do) && HELD[h.need], name + ': ' + h.do + ' ' + h.need); }
 
 // 3. The errand itself, on a clock of its own
-function counter(kind, wallet = 1e5) {
-  const room = roomOf(kind), F = tillOf(room), said = [], beeps = [], w = { won: wallet, basket: [], taken: 0 }, st = { yaw: 0, camYaw: 0 }, crew = { F, cmd: null, busy: false, say: t => said.push(t), brew() {} };
+function counter(kind, wallet = 1e5, room = roomOf(kind)) {
+  const F = tillOf(room), said = [], beeps = [], w = { won: wallet, basket: [], taken: 0 }, st = { yaw: 0, camYaw: 0 }, crew = { F, cmd: null, busy: false, say: t => said.push(t), brew() {} };
   const till = createTill({ THREE, layer: 5, room, kind, st, crew: () => crew, basket: () => w.basket, T: J.t, tr: s => s, fmt, sfx: k => beeps.push(k), toast() {}, buzz() {}, poke() {}, serve(n) { w.served = n; } });
   const pay = n => async () => { if (w.won < n) return false; w.won -= n; return true; };
   let x = F.x + .5, z = F.z - F.n[1] * .4; const run = async (sec, on) => { let t = 0; for (; t < sec; t += 1 / 60) { const go = till.update(1 / 60, x, z, w.seated); if (go) { x += Math.sin(go.yaw) * Math.min(go.d, 2.2 / 60); z += Math.cos(go.yaw) * Math.min(go.d, 2.2 / 60); } await tick(); if (on?.(t) === false) break; } return t; };
@@ -71,6 +71,14 @@ const shop = async (n, during) => { const c = counter('conv'); c.w.basket = Arra
   const off = await shop(3, (c, t) => { if (t > 1) c.till.moved(); }); assert.equal(off.ok, false); assert.equal(off.w.won, 1e5, 'a step back costs nothing'); assert.equal(off.w.basket.length, 3); assert.equal(off.till.hands[0].need, 'shop-basket', 'the goods are back in the basket');
   let after = 0; const go = await shop(3, c => { if (c.w.won < 1e5) { after++; c.till.moved(); } }); assert.equal(go.ok, true); assert.ok(after < 50, 'walking off after the payment ends it at once');
   const poor = counter('conv', 100); poor.w.basket = [['젤리', 1200]]; let ok = null; poor.till.sale({ items: poor.w.basket.slice(), confirm: poor.pay(1200) }).then(r => { ok = r; }); await poor.run(9, () => ok === null); assert.equal(ok, false); assert.equal(poor.w.basket.length, 1); assert.equal(poor.till.busy, false);
+  // Walking away from a second basket must still take the previous purchase home.
+  one.w.basket.push(['젤리', 1200]);
+  await one.run(.1);
+  const next = one.till.sale({ items: one.w.basket.slice(), confirm: one.pay(1200) });
+  one.till.moved();
+  assert.equal(await next, false);
+  assert.equal(one.w.won, 1e5 - 1700);
+  assert.deepEqual(one.till.leave(), handsFor([goodOf('감자칩')], ''));
 }
 // 4. A drink: made after it is paid, called out, picked up, carried or put on the table; paid drinks are never lost
 {
@@ -85,6 +93,29 @@ const shop = async (n, during) => { const c = counter('conv'); c.w.basket = Arra
   assert.ok(uv && Math.abs(uv.x * 8 - 6) < .1 && Math.abs((1 - uv.y) * 8 - 5.25) < .1, 'pickup sign away from the cup');
   c.till.pickup(); await c.run(2); assert.equal(c.w.taken, 1); assert.equal(c.till.hands[0].need, 'cup'); c.w.seated = true; await c.run(.2); assert.equal(c.w.served, '아메리카노'); assert.equal(c.till.hands, null);
   const d = await order(), out = d.till.leave(); assert.equal(d.w.taken, 1, 'handed over at the door'); assert.equal(out[0].need, 'cup'); assert.equal(d.till.leave(), null);
+}
+
+// Leave on the payment prompt (null), during the card animation or during handover.
+for (const [kind, delay] of [['cafe', null], ['cafe', .1], ['cafe', .5], ['bakery', .1], ['bakery', .5]]) {
+  const price = kind === 'cafe' ? 3500 : 1800;
+  const c = counter(kind, price, { group: new THREE.Group(), W: 9, D: 10, solid: [], counter: [0, -2.4] });
+  const confirm = c.pay(price);
+  const paid = kind === 'cafe'
+    ? c.till.cafe({ name: '아메리카노', price, confirm, taken: () => c.w.taken++, seated: () => assert.fail('takeaway is not a table visit') })
+    : c.till.sale({ items: [['소보로빵', price]], confirm });
+  await c.run(8, () => c.till.prompt?.icon !== '💳');
+  assert.equal(c.till.prompt?.icon, '💳');
+  if (delay !== null) {
+    await c.run(2, () => c.w.won > 0);
+    await c.run(delay);
+  }
+  assert.equal(c.till.busy, true);
+  const out = c.till.leave();
+  assert.equal(out?.[0]?.need, delay === null ? undefined : kind === 'cafe' ? 'cup' : 'bun');
+  assert.equal(await paid, delay !== null);
+  assert.equal(c.w.won, delay === null ? price : 0);
+  assert.equal(c.till.leave(), null);
+  assert.equal(c.w.taken, delay !== null && kind === 'cafe' ? 1 : 0);
 }
 
 // A customer is waiting while the previous drink is made. Finish the
