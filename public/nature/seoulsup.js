@@ -10,6 +10,7 @@
 //   ESTIMATES: number, pose and size of the horses, the whole build of the giant (no free picture found), sizes, tree spacing, the exact place of the
 //   ginkgo grove, letters and racks, height and division of the garden walls and tanks, and the quiz posts (the park really has a free quiz walk on paper, 10 to 17 h; posts with O and X are play).
 import { sculpt, hash, tint, mix } from './kit.js';
+import { TENT, tent } from './seoulsup-tent.js';
 import { build as courts } from './han-park.js'; // its courts for tennis, basketball and small turf pitches
 
 export const id = 'seoulsup', R = 210, FINE = 60;
@@ -40,7 +41,7 @@ const COURTS = [['tennisA', 11, 5465.2, 2204.1, 49.2, 30.4, 3, 160], ['tennisB',
 /** the bed of the racehorses beside the entrance walk: middle and turn; +u runs to the entrance */
 export const HORSES = { x: 5659, z: 2491.7, yaw: -.326 };
 const SITES = [
-  { k: 'square', x: FOUNTAIN.x, z: FOUNTAIN.z, r: 17, yaw: FOUNTAIN.yaw }, { ...HORSES, k: 'horses', r: 16 }, { ...HORSES, k: 'herd', r: 16 }, { ...HORSES, k: 'paving', r: 24 }, ...COURTS, { k: 'gateball', x: 5460.9, z: 2236.6, yaw: -.32, r: 32 }, { k: 'skate', x: 5677.2, z: 2383.9, yaw: -.324, r: 36 }, { k: 'stage', x: 5565.8, z: 2532.5, yaw: -.333, r: 16 }, { k: 'seats', x: 5565.8, z: 2532.5, yaw: -.333, r: 28 }, { k: 'shade', x: 5560, z: 2429, yaw: -.35, r: 65 }, { ...FOUNTAIN, k: 'fountain', r: 12 }, { k: 'letters', x: 5692, z: 2511, r: 7, yaw: .36 },
+  { k: 'square', x: FOUNTAIN.x, z: FOUNTAIN.z, r: 17, yaw: FOUNTAIN.yaw }, { ...HORSES, k: 'horses', r: 16 }, { ...HORSES, k: 'herd', r: 16 }, { ...HORSES, k: 'paving', r: 24 }, ...COURTS, { k: 'gateball', x: 5460.9, z: 2236.6, yaw: -.32, r: 32 }, { k: 'skate', x: 5677.2, z: 2383.9, yaw: -.324, r: 36 }, { k: 'stage', x: 5565.8, z: 2532.5, yaw: -.333, r: 16 }, { k: 'seats', x: 5565.8, z: 2532.5, yaw: -.333, r: 28 }, { ...TENT, k: 'tent', r: 20 }, { k: 'shade', x: 5560, z: 2429, yaw: -.35, r: 65 }, { ...FOUNTAIN, k: 'fountain', r: 12 }, { k: 'letters', x: 5692, z: 2511, r: 7, yaw: .36 },
   { k: 'pond', ...POND, r: 27 }, ...[-1, 1].map((e, i) => ({ k: 'walk' + i, x: POND.x + cos(POND.yaw) * 13.4 * e + sin(POND.yaw) * 6.1, z: POND.z - sin(POND.yaw) * 13.4 * e + cos(POND.yaw) * 6.1, yaw: POND.yaw, half: 13.4, r: 18, i })), { k: 'lone', x: LONE[0], z: LONE[1], r: 8, yaw: 0 }, { k: 'giant', x: GIANT.x, z: GIANT.z, r: 10, yaw: GIANT.yaw }, { k: 'ginkgo', x: 5500, z: 2675, r: 24, yaw: -.34 }, { k: 'yard', x: 5020, z: 2536, r: 40, yaw: 0 },
   { ...GALLERY, k: 'gallery', r: 20 }, ...TANKS.map(([x, z, t], i) => ({ k: 'tank' + i, x, z, r: 18, yaw: i < 2 ? .4 : -.2, t })),
   ...POSTS.map(([x, z, yaw], i) => ({ k: 'quiz' + i, x, z, r: -110, yaw, i })),
@@ -100,6 +101,7 @@ const season = env => env.bare ? 'bare' : (m => m === 11 || m === 10 ? 'fall' : 
 function* herd(s, env, { far, solid }, L) { for (const [u, v, g] of L) { const [x, z] = world(s, u, v), y = env.H(x, z); racer(far, x, y + .06, z, s.yaw + PI / 2 + v * .02, g, .02); far.at(x, y, z, s.yaw + PI / 2); far.bar([0, -.1, g ? -.1 : .1], [0, .8, g ? -.1 : .1], .05, .05, 5, tint(BRONZE, .8)); for (const e of [-.7, .7]) solid(...world(s, u + e, v), .6, y + 2.3); yield; } }
 
 const make = {
+  tent,
   * horses(s, env, out) { yield* herd(s, env, out, [[9.6, -1.1, 1], [7, 1.7, 0], [3.4, .2, 1]]); // a pack on a planted bed, two in front, the others behind them side by side (guide map of the park, parks.seoul.go.kr, 2026; mediahub.seoul.go.kr 2010950)
     const P = world(s, 11.8, -2.6), n = [cos(s.yaw), -sin(s.yaw)], py = env.H(...P); out.near.at(P[0], py, P[1], s.yaw + PI / 2); out.near.box(0, -.2, 0, 1.3, 1.02, .16, DARK); out.text('뚝섬경마장 1954~1989', P[0] + n[0] * .085, P[1] + n[1] * .085, ...n, .56, py + .5, .12, [.85, .84, .80]); out.solid(...P, .4, py + .9);
   },

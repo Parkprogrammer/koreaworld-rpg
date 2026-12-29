@@ -112,6 +112,18 @@ assert.ok(guards.every(g => !coll.extra.includes(g)));
   assert.ok(SH(20, 0) > floor + .4, 'higher ground behind the stage');
   assert.ok(one('stage') && one('seats') && one('horses') && one('herd'), 'stage, seats and racehorses');
   assert.ok(sown.every(([x, z]) => Math.hypot(x - 5565.8, z - 2532.5) > 9), 'no tree on the stage');
+  // the tent stage at the west end of the family lawn: no house in it, clear of the paths, no tree under the cloth, a stage to stand on, and a close wood round the lawn
+  const { TENT, cloth } = await import('../public/nature/seoulsup-tent.js'), { decodeChunk } = await import('../src/chunk-format.js'), { isHiddenFootprint } = await import('../scripts/lib/carriageway-buildings.mjs'), { sculpt } = await import('../public/nature/kit.js'), { beginSite } = await import('../public/nature/index.js');
+  const segDist = (x, z, { ax, az, bx, bz }) => { const p = bx - ax, q = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * p + (z - az) * q) / (p * p + q * q || 1))); return Math.hypot(x - ax - t * p, z - az - t * q); };
+  const cb = readFileSync('public/chunks/c_10_4.bin'), chunk = decodeChunk(cb.buffer.slice(cb.byteOffset, cb.byteOffset + cb.length)), tu = (x, z) => { const p = x - TENT.x, q = z - TENT.z, c = Math.cos(TENT.yaw), t = Math.sin(TENT.yaw); return [p * c - q * t, p * t + q * c]; };
+  for (const b of chunk.buildings) if (!isHiddenFootprint(b.pts)) for (let i = 0; i < b.pts.length; i += 2) { const [u, v] = tu(b.pts[i], b.pts[i + 1]); assert.ok(Math.abs(u) > 9 || Math.abs(v) > TENT.half, 'a house in the tent'); }
+  assert.ok(sown.every(([x, z]) => { const [u, v] = tu(x, z); return Math.abs(u) > 9 || Math.abs(v) > TENT.half; }), 'no tree under the tent');
+  const job = { s: { ...TENT, k: 'tent' }, m: N2 }; beginSite(job, { H: heightAt, free: () => true }); for (const _ of job.gen);
+  for (const w of chunk.roads) for (let i = 2; i < w.pts.length; i += 2) { const s = { ax: w.pts[i - 2], az: w.pts[i - 1], bx: w.pts[i], bz: w.pts[i + 1] }; for (const o of job.out.coll) assert.ok(segDist((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2, s) > w.w / 2 + (o.x1 - o.x0) / 2, 'a leg of the tent on a path'); for (const u of [TENT.u0, TENT.u1]) for (const v of [-TENT.w, 0, TENT.w]) { const c = Math.cos(TENT.yaw), t = Math.sin(TENT.yaw); assert.ok(segDist(TENT.x + c * u + t * v, TENT.z - t * u + c * v, s) > w.w / 2, 'the stage on a path'); } }
+  assert.equal(job.out.ways.length, 2, 'stage and steps can be walked'); assert.ok(job.out.far.tris + job.out.near.tris < 2600 && cloth(sculpt(), 2, 2).tris < 260);
+  const skin = cloth(sculpt(), 4, 5).done(); let top = 0; for (let i = 0; i < skin.n; i++) top = Math.max(top, skin.p[i * 3 + 1]); assert.ok(top > 7.5 && top < 9, 'peak ' + top);
+  assert.ok(plain.some(q => q.k === 'tent') && sites(0, TENT.x, TENT.z, 5).some(q => q.k === 'tent'));
+  let belt = 0, near = 0; for (let a = 0; a < 6.28; a += .05) for (const r of [80, 90, 100]) { const c = cover(5440 + Math.cos(a) * r, 2392 + Math.sin(a) * r); near++; if (c === 1) belt++; } assert.ok(belt / near > .3, 'woods round the lawn ' + (belt / near).toFixed(2));
   for (const [x, z] of TANKS) assert.notEqual(cover(x, z), 3, 'a settling tank is no lake');
 }
 console.log('[PASS] Seoul Forest bridges, approaches, paths and guards');

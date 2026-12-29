@@ -21,9 +21,11 @@ const ROOT = path.resolve(import.meta.dirname, '../..'), CH = path.join(ROOT, 'p
 const buf = p => { const b = fs.readFileSync(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, json = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const { floor, hypot, round } = Math, O = json('public/chunks/manifest.json').origin, LAWN = { 2: 1, 5: 1, 32: 1 }, FEW = 6; // fewer trees than this in a tile are left out
 
-// sports grounds and stage of Seoul Forest (OpenStreetMap outlines, public/nature/seoulsup.js): middle, half length and width, turn. No tree on them
-const LAID = [[5480.2, 2208.9, 41, 15.5, -.32], [5460.9, 2236.6, 31.5, 13.5, -.32], [5533.1, 2239.1, 15.5, 27, -.32], [5572.4, 2246, 14.7, 9.5, -.33], [5561.6, 2281.3, 12.7, 17, -.32], [5677.2, 2383.9, 31.5, 19.3, -.324], [5558, 2529.8, 18.5, 14, -.333]];
+// sports grounds and the two stages of Seoul Forest (OpenStreetMap outlines, public/nature/seoulsup.js): middle, half length and width, turn. No tree on them
+const LAID = [[5480.2, 2208.9, 41, 15.5, -.32], [5460.9, 2236.6, 31.5, 13.5, -.32], [5533.1, 2239.1, 15.5, 27, -.32], [5572.4, 2246, 14.7, 9.5, -.33], [5561.6, 2281.3, 12.7, 17, -.32], [5677.2, 2383.9, 31.5, 19.3, -.324], [5558, 2529.8, 18.5, 14, -.333], [5368, 2339.7, 11, 18, -.333]];
 const laid = (x, z) => LAID.some(([a, b, l, w, t]) => { const p = x - a, q = z - b, c = Math.cos(t), s = Math.sin(t); return Math.abs(p * c - q * s) < l + 1.5 && Math.abs(p * s + q * c) < w + 1.5; });
+// the trees round the family lawn of Seoul Forest stand so close (photographs parks.seoul.go.kr) that these join the ones of the forest ground
+const belt = (x, z) => hypot(x - 5440, z - 2392) < 135;
 export function build() {
   const t = fs.readFileSync(path.join(ROOT, 'data/seoul-tree-cells.bin')), wx = t.readInt32LE(4), wz = t.readInt32LE(8), nx = t.readUInt16LE(12), nz = t.readUInt16LE(14), bits = zlib.inflateSync(t.subarray(16));
   const wood = (x, z) => { const k = floor((z - wz) / 20) * nx + floor((x - wx) / 20); return bits[k >> 3] >> (k & 7) & 1; };
@@ -37,7 +39,7 @@ export function build() {
   const out = [];
   for (let i = floor(wx / TILE); i * TILE < wx + nx * 20; i++) for (let j = floor(wz / TILE); j * TILE < wz + nz * 20; j++) {
     const x0 = i * TILE, z0 = j * TILE, x1 = x0 + TILE, z1 = z0 + TILE, m = new Uint8Array(N * N / 8), spots = [];
-    for (let k = 0; k < N * N; k++) { const [x, z] = spot(i, j, k); if (wood(x, z) && LAWN[coverAt(x, z)]) spots.push([k, x, z]); }
+    for (let k = 0; k < N * N; k++) { const [x, z] = spot(i, j, k); if (wood(x, z) && (LAWN[coverAt(x, z)] || belt(x, z) && coverAt(x, z) === 1)) spots.push([k, x, z]); }
     if (spots.length < FEW) continue;
     const ways = [], blds = [], near = keep.filter(c => c[0] > x0 - c[2] && c[0] < x1 + c[2] && c[1] > z0 - c[2] && c[1] < z1 + c[2]);
     for (let a = floor((x0 - 40) / 500); a <= floor((x1 + 40) / 500); a++) for (let b = floor((z0 - 40) / 500); b <= floor((z1 + 40) / 500); b++) {

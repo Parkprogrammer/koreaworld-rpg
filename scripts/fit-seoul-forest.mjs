@@ -38,6 +38,8 @@ const PITCH = [[12.6, [[5445.9, 2181.9], [5436.5, 2210.8], [5514.5, 2236], [5523
 const onPitch = (x, z, more) => PITCH.map(p => [inRing(p[1], x, z) ? 0 : edge(p[1], x, z), p]).filter(q => q[0] < more).sort((a, b) => a[0] - b[0])[0]?.[1];
 // ground that is laid anew: the lawn with its surroundings up to the fountain square, and the yard of the tanks
 const RELAY = [[[5425, 2312], [5452, 2312], [5452, 2262], [5605, 2262], [5605, 2440], [5636, 2440], [5636, 2536], [5575, 2536], [5535, 2495], [5425, 2455]], [[5165, 2555], [5272, 2555], [5272, 2645], [5165, 2645]], [[5446, 2178], [5528, 2203], [5602, 2228], [5584, 2312], [5500, 2292], [5418, 2264], [5432, 2212]], [[5622, 2400], [5640, 2336], [5732, 2366], [5716, 2434], [5660, 2424]]];
+// The family lawn is walled in by trees (photographs parks.seoul.go.kr, mediahub.seoul.go.kr 2019350): what the satellite sees as trees within BELT metres of it is closed wood. TENT: its stage
+const BELT = 60, TENT = [5368, 2339.7, 21];
 const WOOD = .85, OPEN = .66, GRASS = .45, KEEP = new Set([3, 4, 6, 14, 33]);
 const inRing = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
 const edge = (P, x, z) => { let d = Infinity; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[j], u = P[i][0] - a, v = P[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(a + u * t - x, b + v * t - z)); } return d; };
@@ -78,8 +80,8 @@ for (const [x, z] of pts) {
   if (TANKS.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + 6)) c = 0;
   else if (!inPark(x, z) || KEEP.has(was) || was > 15 && was < 32) continue;
   else if (inRing(SQUARE, x, z) || edge(SQUARE, x, z) < 4 || onPond(x, z)) c = 6;
-  else if (inRing(LAWN, x, z) || onPitch(x, z, 8) || onWalk(x, z) || REST.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) c = 32;
-  else { const v = ndvi(x, z); if (tree(x, z) && v >= (was === 1 ? OPEN : WOOD)) c = 1; else if (v >= OPEN && tree(x, z)) c = 2; else if (v >= GRASS) c = 32; else if (was) c = v < .3 ? 0 : 32; }
+  else if (inRing(LAWN, x, z) || onPitch(x, z, 8) || onWalk(x, z) || Math.hypot(x - TENT[0], z - TENT[1]) < TENT[2] || REST.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) c = 32;
+  else { const v = ndvi(x, z); if (tree(x, z) && v >= (edge(LAWN, x, z) < BELT ? .6 : was === 1 ? OPEN : WOOD)) c = 1; else if (v >= OPEN && tree(x, z)) c = 2; else if (v >= GRASS) c = 32; else if (was) c = v < .3 ? 0 : 32; }
   if (c !== was) { C.set(k, c); const n = was + '>' + c; count[n] = (count[n] || 0) + 1; }
 }
 let dirty = 0;
