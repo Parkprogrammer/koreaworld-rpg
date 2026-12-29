@@ -1,7 +1,7 @@
 import { button, element, navigation, openDirectory, select, tr } from './directory-controls.js';
 import { englishSite, provinceLoader } from './heritage-directory-core.js';
 import { initialArea, libraryAreas, libraryFile } from './reading-areas.js';
-import { libraryRows, selectLibraries } from './reading-catalog.js';
+import { collectionRows as libraryRows, selectCollections as selectLibraries } from './reading-catalog.js';
 
 const pageSize = 5;
 const digits = n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
@@ -69,6 +69,16 @@ function filters(root,dialog,rows,options,en) {
       const item = element('article',list);
       const name = en?row.en:row.name;
       element('strong',item,name);
+      if (row.yearbook) {
+        element('div',item,en?row.area.en:row.area.name);
+        element('small',item,[tr('열람석')+' '+digits(row.seats),tr('인쇄 도서')+' '+digits(row.books)].join(' / '));
+        element('small',item,tr('문화체육관광부 전국 문화기반시설 총람')+' / '+row.date);
+        element('small',item,tr('위치는 이 자료에서 확인할 수 없습니다.'));
+        continue;
+      }
+      if (row.alias) {
+        element('small',item,tr('2026년 문화기반시설 총람 명칭')+' / '+(en?row.alias.en:row.alias.name));
+      }
       element('div',item,(en?row.area.en:row.area.name)+' / '+(row.distance/1000).toFixed(1)+' km');
       const inventory = [];
       if (row.seats) inventory.push(digits(row.seats)+(en?' seats':'석'));
