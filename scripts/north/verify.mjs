@@ -25,6 +25,7 @@ import { pasture } from '../../public/app-ext/north-world.js';
 import { pukan } from '../../public/app-ext/north-world.js';
 import { ragwon } from '../../public/app-ext/north-world.js';
 import { pujon } from '../../public/app-ext/north-world.js';
+import { hyoksin } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1511,6 +1512,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...pukan,key:'pukan'},
   {...ragwon,key:'ragwon'},
   {...pujon,key:'pujon'},
+  {...hyoksin,key:'hyoksin'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -4719,6 +4721,39 @@ for(const p of heritage) {
     local.update(pos,new Map(),collider,()=>({k:'bare'}));
     local.vehicles.frame(900,pos);
     assert.ok(!team.visible);
+    assert.ok(row.geometry.drawRange.count<summer&&row.material.emissiveIntensity>0);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// Keep the dial ticking after the flags go away. Reload the apron.
+{
+  const {x,z}=hyoksin,pos={x:x-14,z:z-24};
+  const name='KP Hyoksin entrance',moving='KP Hyoksin clock';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [7,8]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.geometry.drawRange.count>150&&row&&!row.material.emissiveIntensity);
+    const summer=row.geometry.drawRange.count;
+    const floor=local.deck(pos.x,pos.z);
+    assert.ok(floor>5&&floor<13);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(team.geometry.drawRange.count===150);
     assert.ok(row.geometry.drawRange.count<summer&&row.material.emissiveIntensity>0);
     await local.prime(0,0,collider);
     assert.ok(!team.parent&&!row.parent);

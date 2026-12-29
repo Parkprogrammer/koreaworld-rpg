@@ -1302,6 +1302,20 @@ The road south of Ipal-ri and the two rows of buildings come from the OpenStreet
 - Photos from elsewhere in the country informed the loose outer leaves, headscarf and loaded ox cart. The two Korean signs, open gate, harvest gestures and work hours are interpretations.
 - Copernicus Sentinel-2 L2A tile 52TCK shows field boundaries and seasonal colour on 10 July and 3 October 2025 and 31 May and 8 October 2026. Its 10 m pixels do not identify the crop or resolve wall details. The game ships original geometry and procedural textures.
 
+<a id="hyoksin-morning"></a>
+### 평양 혁신역 출근길 / Morning at Hyoksin Station, Pyongyang
+
+[혁신역](https://www.openstreetmap.org/node/10020463973)의 [육각형 역사](https://www.openstreetmap.org/way/53302964)와 [혁신거리](https://www.openstreetmap.org/way/1052294183), [보도](https://www.openstreetmap.org/way/1226915557)를 대조해 광장 쪽 면을 정했다.
+
+- [평화문제연구소 사진](https://ipa.re.kr/service/selectBoard?aCate=%ED%8F%89%EC%96%91&aKey=&aPage=1&aType=&bId=25384&bNo=135&cId=741&lang=kr&mId=51&mode=view&sType=modal&tId=134&theme=ipa&type=contents)에서 세 장의 역명판, 시계와 창의 간격, 벽 타일, 밑동을 희게 칠한 나무, 접이식 안내판, 두 손의 기와 붉은 가방을 참고했다.
+- [다른 거리의 여름 복장](https://m.seoul.co.kr/news/2016/09/29/20160929500047)에서 반소매 끝의 띠와 단추 세 개, 흰 구두를 참고했다. 계절마다 복장을 바꾸는 방식과 인원, 동작, 시간대는 게임을 위해 정했다. 현관 안쪽, 측면과 뒷면, 자전거 배치도 추정했다.
+- 코페르니쿠스 Sentinel-2 L2A 51SYD 영상(2025년 9월 21일과 11월 10일, 2026년 5월 31일과 10월 1일)으로 광장과 도로의 방향을 확인했다. 10m 해상도로는 표지나 개별 나무를 구별하기 어렵다.
+
+The OpenStreetMap station, six-sided building, avenue and footpath establish the orientation of the apron.
+
+- The station photograph informed the three name panels, clock, window rhythm, wall tiles, whitewashed trunks, folding sign, flags and red bags. A second street photograph informed the summer sleeve band, three buttons and white shoes.
+- The vestibule, side and rear elevations, bicycle arrangement, head count, choreography, seasonal wardrobe and hours are estimates. The four Sentinel-2 scenes show the relationship of the square to the road. They cannot resolve lettering or individual trees. All geometry, lettering and textures are drawn in game.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
