@@ -64,6 +64,8 @@ export const THEMES = [
   () => import('../grounds/points/theme.js'), // benches, guideposts, boards, artworks, bins, racks, charging bays
   () => import('../grounds/points/lamps.js'), // lamps of parks, squares, paths and lanes
   () => import('../grounds/orchards/theme.js'), // orchards and meadows
+  () => import('../grounds/factories/skyline.js'), // factory yards: gantry cranes, silos, columns, filters, seen from far
+  () => import('../grounds/factories/theme.js'), // and gates, docks, lorries, goods, steel, containers
   () => import('../grounds/motion/theme.js'), // what moves on the grounds: one more draw call near it
   () => import('../uses/theme.js'), // what one can do at all of these: one more draw call while something is done
 ];

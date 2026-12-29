@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as construction from '../public/grounds/construction/format.js';
 import { decodeDam, footprint } from '../public/grounds/dams/format.js';
 import * as farms from '../public/grounds/farms/format.js';
+import * as factories from '../public/grounds/factories/format.js';
 import { TILE, decodeTile, tileName } from '../public/grounds/format.js';
 import { decodeMast } from '../public/grounds/masts/format.js';
 import { decodePitch } from '../public/grounds/pitches/format.js';
@@ -46,6 +47,7 @@ const GROUND = {
   shore: [decodeShore, s => s.stations && [...s.stations.flatMap(p => [p[0], p[1]]), ...s.stations.toReversed().flatMap(p => [p[2], p[3]])]],
   standing: [decodeThing, s => box(s, [s.wide || 2, s.deep || 2])],
   farms: [farms.unpack, s => (s.P ? s.P.flatMap(([u, v]) => [s.x + u, s.z + v]) : box(s, farms.boxOf(s)))],
+  factories: [factories.unpack, s => (factories.OVER.has(s.kind) ? null : box(s, factories.boxOf(s)))], // lorries and goods stand below a gantry
   points: [points.decodeThing, s => box(s, [s.wide, s.deep])],
   orchards: [orchards.unpack, orchardGround],
 };
