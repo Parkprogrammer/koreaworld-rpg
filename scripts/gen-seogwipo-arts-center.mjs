@@ -1,8 +1,8 @@
 // Seogwipo Arts Center on Taepyeong-ro. North is local +z, towards
 // the drop-off. OpenStreetMap contributors (ODbL), ways 375045063 and
 // 375045064. The flagstones, cladding, lights and gradients are estimates.
-import {addBlob,addBox,addStrut,mulberry32} from './lib/heritage-park-kit.mjs';
-import {farBox,flat,letters,outward,parapet,prism,rect,toWorld} from './lib/modern-kit.mjs';
+import {addBlob,addBox,addStrut,BUCKET,hexToLinear,mulberry32,triNormal} from './lib/heritage-park-kit.mjs';
+import {farBox,flat,outward,parapet,prism,rect,toWorld} from './lib/modern-kit.mjs';
 import {civicGrade} from './lib/civic-grade.mjs';
 import {civicGlass} from './lib/civic-glass.mjs';
 import {clearLandmarkTrees} from './lib/landmark-tree-clear.mjs';
@@ -12,9 +12,20 @@ const name='서귀포예술의전당',x=-37726,z=479302,ry=Math.PI;
 const axis=-29,entry=1.981,level=1.91,skirt=-10.3,top=level+22;
 const gate=16.4,foot=43,landing=49.6,turn=5.62,ridge=11.674;
 const east=-15.91,west=10.74,end=-11.5,side=7.46,lip=-23.54;
-const facade=civicGlass({seed:375045063,base:[38,69,80],occupancy:.31,rough:.253,metal:.216});
+const facade=civicGlass({seed:375045063,base:[38,69,80],occupancy:.31,rough:.253,metal:.216,
+  amber:[[36,46,50],[118,150,201]]});
 const {b,setPixel,paint,glass,lit,entrance}=facade;
-const {plat,project,grade,plane}=civicGrade(b,ry);
+// Keep the exact two walking planes of each patch. The planted banks
+// share normals along their creases. The cross slope at the drop-off
+// uses the same stone pattern as the entrance.
+const banks=[];
+const {plat,project,grade,plane}=civicGrade({
+  pushTri(k,a,d,c,finish){
+    if(finish==='lawn')banks.push([a,d,c]);
+    else if(finish==='paving')pave(a,d,c);
+    else b.pushTri(k,a,d,c,finish);
+  },
+},ry);
 const plan=project([[-58.82,-59.9],[13.63,-59.9],[13.63,28.36],
   [23.12,28.36],[23.12,74.17],[-58.82,74.17]]);
 const coll=[],viewColl=[],viewWalls=[];
@@ -41,6 +52,29 @@ function block(a,d,p,q,y,h,c,r=c){
   solid(rect(a,d,p,q),h,y===skirt?undefined:y);
 }
 
+// Barycentric rows retain the diagonal even where all four corners
+// have different levels. Each new triangle lies on its parent face.
+function divide([a,d,c],n,emit){
+  const point=(i,j)=>a.map((p,k)=>p+((d[k]-p)*i+(c[k]-p)*j)/n);
+  for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){
+    const q=point(i+1,j),r=point(i,j+1);
+    emit(point(i,j),q,r);
+    if(i+j+1<n)emit(q,point(i+1,j+1),r);
+  }
+}
+function pave(a,d,c){
+  // Mirror alternate mats so the stone courses meet at their edges.
+  const mirror=t=>1-abs(t%2-1);
+  const upper=max(a[2],d[2],c[2])>foot;
+  const start=upper?foot:gate,depth=upper?landing-foot:(foot-gate)/4;
+  divide([a,d,c],upper?2:4,(...points)=>{
+    if(!b.pushTri(BUCKET.WATER,...points,0xffffff))throw Error('Empty stone panel');
+    for(const [u,,v] of points)facade.uv.push(
+      (405.5+101*mirror(2*(u-band)/(lip-band)))/512,
+      (37.5+101*mirror((v-start)/depth))/512);
+  });
+}
+
 // The fallback hillside rises towards the road, but the detailed
 // survey rises behind the auditorium. Both ends of a ramp continue
 // below the lower surface so that a walker never meets a false edge.
@@ -48,7 +82,7 @@ const band=-35.74,outer=-44.71,verge=-58.18,north=72.8;
 const path=[[verge,-5.42],[outer,level],[band,level],[lip,level],[east,level]];
 for(let i=1;i<path.length;i++){
   const [a,y]=path[i-1],[d,h]=path[i];
-  grade(a,d,-2.71,gate,[y,h,h,y],i===1?moss:beige);
+  grade(a,d,-2.71,gate,[y,h,h,y],i===1?'lawn':beige);
 }
 const apron=[
   [gate,level,level],
@@ -57,22 +91,52 @@ const apron=[
 ];
 for(let i=1;i<apron.length;i++){
   const [p,y,w]=apron[i-1],[q,h,t]=apron[i];
-  grade(verge,outer,p,q,[-5.42,y,h,-5.42],i===1?grass:moss);
-  grade(outer,band,p,q,[y,y,h,h],turf);
-  grade(band,lip,p,q,[y,w,t,h],beige);
+  grade(verge,outer,p,q,[-5.42,y,h,-5.42],'lawn');
+  grade(outer,band,p,q,[y,y,h,h],'lawn');
+  grade(band,lip,p,q,[y,w,t,h],'paving');
   grade(lip,east,p,q,[w,w,t,t],sand);
 }
-grade(verge,outer,landing,north,[-5.42,1.995,-3.98,-5.42],grass);
-grade(outer,band,landing,north,[1.995,1.995,-3.98,-3.98],grass);
-grade(band,lip,landing,north,[1.995,turn,-3.98,-3.98],turf);
-grade(lip,west,landing,north,[turn,turn,-3.98,-3.98],turf);
+grade(verge,outer,landing,north,[-5.42,1.995,-3.98,-5.42],'lawn');
+grade(outer,band,landing,north,[1.995,1.995,-3.98,-3.98],'lawn');
+grade(band,lip,landing,north,[1.995,turn,-3.98,-3.98],'lawn');
+grade(lip,west,landing,north,[turn,turn,-3.98,-3.98],'lawn');
 grade(east,west,foot,landing,turn,beige);
 // Wrap both corners of the landing. Ending the apron at the wall
 // left an abrupt drop on a cross-slope approach from the west.
 const bank=22.43;
-grade(west,bank,29.14,foot,[-.84,-.84,-.84,turn],grass);
-grade(west,bank,foot,landing,[turn,-.84,-.84,turn],grass);
-grade(west,bank,landing,north,[turn,-.84,-3.98,-3.98],moss);
+grade(west,bank,29.14,foot,[-.84,-.84,-.84,turn],'lawn');
+grade(west,bank,foot,landing,[turn,-.84,-.84,turn],'lawn');
+grade(west,bank,landing,north,[turn,-.84,-3.98,-3.98],'lawn');
+
+// Mix olive and darker grass along the slope. The upper edge dries
+// in the sun. Sum the normals at shared points to soften the seams.
+function plantBanks(){
+  const vertices=new Map(),points=[],normals=[],colors=[],indices=[];
+  const dark=hexToLinear(0x56613e),pale=hexToLinear(0x98a463);
+  for(const face of banks){
+    const n=triNormal(...face);
+    divide(face,10,(...triangle)=>{
+      for(const p of triangle){
+        const key=p.map(v=>v.toFixed(4)).join();
+        if(!vertices.has(key)){
+          const [u,y,v]=p;
+          const patch=.48+.19*sin(.72*u+.28*v)+.15*cos(.64*v)+.17*sin(2.1*u-3.7*v);
+          const sun=.73+.43*min(1,max(0,.59+y*.14));
+          vertices.set(key,points.length);
+          points.push(p);
+          normals.push([0,0,0]);
+          colors.push(lerp(dark,pale,patch).map(k=>k*sun));
+        }
+        const i=vertices.get(key);
+        indices.push(i);
+        for(let j=0;j<3;j++)normals[i][j]+=n[j];
+      }
+    });
+  }
+  if(b.pushIndexedMesh(BUCKET.MATTE,points,normals,colors,indices)!==indices.length/3)
+    throw Error('Missing turf');
+}
+plantBanks();
 // Lower side of the planted verge and south edge of the forecourt.
 quad([[verge,-6,-2.71],[outer,-6,-2.71],[outer,level,-2.71],[verge,-5.42,-2.71]],ash);
 quad(wall(east,outer,skirt,level,-2.71),basalt);
@@ -307,12 +371,12 @@ function doors(main){
         at(d,cap(d),-1.06),at(a,cap(a),-1.06)],deep);
       rod(at(a,cap(a),visor+.028),at(d,cap(d),visor+.028),.033,silver);
     }
-    letters(b,name,{x:axis,y:level+3.111,z:entry+visor+.039,h:.585,
+    facade.channelLetters(name,{x:axis,y:level+3.111,z:entry+visor+.039,h:.585,
       hex:white,depth:.062,weight:.108,track:.245});
     stop(-span,span,3.426,4.092,-.17,visor+.19);
   }else{
-    letters(b,'소극장',{x:cross-visor-.013,y:level+2.943,z:side,h:.388,
-      hex:ink,depth:.044,weight:.117,track:.217,dir:[0,1]});
+    facade.channelLetters('소극장',{x:cross-visor-.013,y:level+2.943,z:side,h:.388,
+      hex:ink,depth:.044,weight:.117,track:.217,dir:[0,1]},'amber');
   }
 }
 doors(true);

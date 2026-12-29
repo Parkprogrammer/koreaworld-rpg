@@ -3,7 +3,7 @@
 // OpenStreetMap contributors (ODbL), ways 859738298 and 884653975.
 // The foreground wedge and short link are separate on the local map.
 import {addBox,addBlob,addStrut,mulberry32} from './lib/heritage-park-kit.mjs';
-import {ellipse,farBox,flat,inset,letters,outward,parapet,prism,rect,rib,toWorld,wallFrame} from './lib/modern-kit.mjs';
+import {ellipse,farBox,flat,inset,outward,parapet,prism,rect,rib,toWorld,wallFrame} from './lib/modern-kit.mjs';
 import {civicGrade} from './lib/civic-grade.mjs';
 import {civicGlass} from './lib/civic-glass.mjs';
 import {clearLandmarkTrees} from './lib/landmark-tree-clear.mjs';
@@ -12,7 +12,8 @@ import {writeOffice} from './lib/songdo-office.mjs';
 const x=-23928,z=178106,ry=-1.105,name='군산예술의전당';
 const main=-15.6,entry=46.51,small=43.934,gate=41.706;
 const skirt=-9.35,piazza=.744,low=4.676,upper=5.91,deck=21.022,top=32.614;
-const facade=civicGlass({seed:859738298,base:[22,64,68],occupancy:.297,metal:.236,rough:.291});
+const facade=civicGlass({seed:859738298,base:[22,64,68],occupancy:.297,metal:.236,rough:.291,
+  amber:[[54,61,63],[231,195,144]]});
 const {b,glass,entrance,lit,setPixel,paint}=facade;
 const {grade,plane,plat,project}=civicGrade(b,ry);
 const coll=[],viewColl=[],viewWalls=[];
@@ -372,9 +373,9 @@ for(let k=0;k<19;k++){
 }
 const nameFace=frame(mainRoof,8);
 const [U,,V]=nameFace.at(nameFace.L*.531,0,.092);
-letters(b,name,{x:U,y:deck+.479,z:V,h:1.17,
+facade.channelLetters(name,{x:U,y:deck+.479,z:V,h:1.17,
   dir:[(mainRoof[8][0]-mainRoof[9][0])/nameFace.L,(mainRoof[8][1]-mainRoof[9][1])/nameFace.L],
-  weight:.109,depth:.082,track:.18,hex:carbon});
+  weight:.109,depth:.082,track:.18,hex:carbon},'amber');
 
 // Two woven banners hang on the gallery rail. Their coloured folds
 // follow the stage roof angles. Keep the sight line below them open.
@@ -431,8 +432,8 @@ for(const [a,d,v,y] of [[-34.1,1.184,51.668,upper],[34.77,53.261,45.491,upper-.2
     quad(front(u-.011,u+.011,low+.018,y-.054,v+.221),fog);
   }
 }
-letters(b,name,{x:-15.6,y:4.956,z:51.889,h:.658,weight:.115,
-  track:.239,depth:.063,hex:carbon});
+facade.channelLetters(name,{x:-15.6,y:4.956,z:51.889,h:.658,weight:.115,
+  track:.239,depth:.063,hex:carbon},'amber');
 
 // Two planted islands separate the sloping passage from the foyers.
 // Leave a clear crossing along the entrance doors and the apron.

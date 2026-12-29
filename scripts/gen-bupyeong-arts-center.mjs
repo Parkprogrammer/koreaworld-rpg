@@ -3,7 +3,7 @@
 // OpenStreetMap contributors (ODbL), way 665767084. The steps, rake,
 // bay dimensions and open deck are estimates from published views.
 import {addBox,addBlob,addStrut,mulberry32} from './lib/heritage-park-kit.mjs';
-import {ellipse,farBox,flat,letters,outward,parapet,prism,rect,rib,toWorld,wallFrame} from './lib/modern-kit.mjs';
+import {ellipse,farBox,flat,outward,parapet,prism,rect,rib,toWorld,wallFrame} from './lib/modern-kit.mjs';
 import {civicGlass} from './lib/civic-glass.mjs';
 import {civicGrade} from './lib/civic-grade.mjs';
 import {clearLandmarkTrees} from './lib/landmark-tree-clear.mjs';
@@ -520,7 +520,7 @@ for(const [a,d,y,h,i,j] of [[-7.568,7.568,7.169,12.752,7,325],[9.033,17.521,3.57
 solid(lobby,-7.684,7.684,-.219,.832,6.193,7.043,coal);
 const [sx,sz]=here(lobby,0,.868);
 const norm=hypot(1,k);
-letters(b,name,{x:sx,y:6.332,z:sz,h:.568,hex:'#eee2ca',dir:[1/norm,-k/norm],weight:.121,depth:.068,track:.343});
+facade.channelLetters(name,{x:sx,y:6.332,z:sz,h:.568,hex:'#eee2ca',dir:[1/norm,-k/norm],weight:.121,depth:.068,track:.343},'warm');
 for(let i=0;i<7;i++){
   const t=-6.69+2.229*i;
   lit([lobby.at(t,6.174,.296),lobby.at(t+.276,6.174,.296),

@@ -3,7 +3,7 @@
 // OpenStreetMap contributors (ODbL), way 445887140. Leave the smaller
 // building across the south walk and the car park in the original map.
 import {addBox,addBlob,addStrut,mulberry32} from './lib/heritage-park-kit.mjs';
-import {ellipse,farBox,flat,letters,outward,parapet,prism,rect,toWorld} from './lib/modern-kit.mjs';
+import {ellipse,farBox,flat,outward,parapet,prism,rect,toWorld} from './lib/modern-kit.mjs';
 import {civicGrade} from './lib/civic-grade.mjs';
 import {civicGlass} from './lib/civic-glass.mjs';
 import {clearLandmarkTrees} from './lib/landmark-tree-clear.mjs';
@@ -68,6 +68,10 @@ for(let i=0;i<7;i++){
   const a=first+i*tread,d=first+(i+1)*tread,y=porch-rise*(i+1);
   grade(A,B,a,d,y,i%2?cream:creamTile);
   quad(front(A,B,y-.035,y+rise,a),ash);
+  for(const u of [center-3.12,center+3.12]){
+    quad(front(u-.18,u+.18,y+.04,y+.124,a+.009),iron);
+    lit(front(u-.147,u+.147,y+.062,y+.102,a+.021),'warm');
+  }
   quad(tile(A,B,a+.021,a+.064,y+.013),white);
   for(let j=0;j<9;j++){
     const x=A+.512+(j*2.769+(i%2?.92:.43));
@@ -131,6 +135,8 @@ for(let i=0;i<32;i++){
   const v=foot+i*(edge-foot)/32;
   quad(tile(center-3.331,center+3.331,v,v+.024,court+.024),slate);
   quad(tile(center-.18,center+.18,v+.009,v+.428,court+.047),0xe4bc56);
+  if(i%4===2)for(const u of [center-3.12,center+3.12])
+    lit(tile(u-.065,u+.065,v+.127,v+.257,court+.033),'warm');
 }
 
 // Round stone pots leave lateral gaps between the stairs and the
@@ -406,7 +412,7 @@ box(center-3.077,center+3.077,13.767,14.999,38.613,38.656,night);
 for(const y of [13.691,15.029]){
   box(center-3.127,center+3.127,y,y+.048,38.619,38.687,copper);
 }
-letters(b,'예술의전당',{x:center,y:13.989,z:38.666,h:.821,weight:.117,depth:.071,track:.343,hex:ivory});
+facade.channelLetters('예술의전당',{x:center,y:13.989,z:38.666,h:.821,weight:.117,depth:.071,track:.343,hex:ivory},'warm');
 
 // Steel-framed returns beneath the overhanging roof. The corner
 // light wells stand in front of the dark window bands.

@@ -7,6 +7,14 @@ await checkCivic({
   clearance:11,pathClearance:21,meshClearance:11,
   clearWalk:[[-14.3,32.81],[-6.98,32.99],[.34,32.99],[-19.659,36.13],[-21.64,54.25]],
   check({wall,walk,roof,sight}){
+    // A riser lamp is visible from the tread below it. The stone at
+    // the centre of the same step stays dark.
+    if(sight)for(let i=0;i<7;i++){
+      const v=39.86+i*.46,y=1.638-1.146*(i+1)/7+.082;
+      for(const u of [-10.1,-3.86])
+        assert.ok(sight(u,v+.31,y,u,v+.021,.006).map,'recessed stair light');
+      assert.equal(sight(-6.98,v+.31,y,-6.98,v,.006).map,null,'stone riser');
+    }
     for(const u of [-14.3,-6.98,.34]){
       for(const du of [-1.2585,-.4195,.4195,1.2585]){
         const x=u+du;

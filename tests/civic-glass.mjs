@@ -57,4 +57,28 @@ assert.equal(uv.length,before);
 paint(Q,0,511,32,511);
 assert.deepEqual(uv.slice(before).map(t=>t*512),[.5,511.5,511.5,511.5,511.5,32.5,.5,32.5]);
 assert.equal(pos.length/3,uv.length/2);
-console.log('[PASS] One, two and three glazing spans, painted panels and atlas bounds');
+
+// The front of a raised name lights up. The sides remain matte even
+// when the wall is oblique or faces west.
+for(const dir of [[1,0],[0,1],[.6,.8],[-.8,.6]]){
+  const facade=civicGlass({seed:445887140});
+  const {b,uv}=facade;
+  const x=-32.4,z=17.1,depth=.067;
+  facade.channelLetters('강',{x,y:4,z,h:.62,depth,dir},'warm');
+  const [dx,dz]=dir;
+  for(const bucket of [BUCKET.MATTE,BUCKET.WATER]){
+    const {pos}=b.buckets[bucket];
+    assert.ok(pos.length>0);
+    for(let i=0;i<pos.length;i+=12){
+      const offsets=[0,3,6,9].map(j=>dx*(pos[i+j+2]-z)-dz*(pos[i+j]-x));
+      close(Math.max(...offsets),depth);
+      close(Math.min(...offsets),bucket===BUCKET.WATER?depth:0);
+    }
+  }
+  assert.equal(uv.length/2,b.buckets[BUCKET.WATER].pos.length/3);
+  assert.ok(uv.every((v,i)=>v===uv[i%2]));
+  const {data,width,height}=facade.night;
+  const lamp=4*(Math.floor(uv[0]*width)+Math.floor(uv[1]*height)*width);
+  assert.deepEqual([...data.subarray(lamp,lamp+3)],[255,212,134]);
+}
+console.log('[PASS] One, two and three glazing spans, painted panels, channel letters and atlas bounds');

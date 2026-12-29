@@ -46,6 +46,17 @@ await checkCivic({
         [-35.74,z,y],[-35.74+12.2*t,z,2.877+2.743*t],[-23.54,z,5.62],
         [10.74,z,5.62],[22.35,z,5.62-6.46*11.61/11.69]]);
     }
+    // Measure the visible surface on both sides of the sloping stone
+    // walk and the grass bank, including their shared diagonals.
+    if(roof)for(const t of [.17,.43,.79]){
+      const v=43+6.6*t;
+      for(const s of [t-.09,t,t+.13]){
+        const stone=2.877+2.743*s-.882*Math.max(0,t-s);
+        const lawn=-5.42+7.415*s+.882*Math.max(0,s-t);
+        roof(-35.74+12.2*s,v,stone,.012,stone+.5);
+        roof(-58.18+13.47*s,v,lawn,.012,lawn+.5);
+      }
+    }
     const k=10.28/13.47,diagonal=49.6+23.2*k;
     walk([[-47.9,49.6,-5.42+7.415*k],[-47.9,diagonal,-5.42+1.44*k],
       [-47.9,72.61,-5.42+1.44*k]]);
