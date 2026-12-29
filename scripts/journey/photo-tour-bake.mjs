@@ -12,6 +12,7 @@ import { VIEW_DATA } from '../../public/journey/view-data.js';
 import { VIEW_TOP } from '../../public/journey/view-top.js';
 import { createViewCore } from '../../public/journey/view-core.js';
 import { SCENE_R, SKIP, scenicSpots } from '../../public/journey/scenic-core.js';
+import { tourPhotoName } from '../../public/journey/photo-tour.js';
 import { ROUTES } from '../../public/journey/tour-data.js';
 
 const provinces = ['강원', '경남', '경북', '전남', '전북', '충남', '충북', '제주'];
@@ -66,7 +67,7 @@ export function photoTourBake() {
       if (excluded.test(name)) { omitted.push(key); continue; }
       if (!land(x, z)) throw Error('Photo target in a water cell: ' + key);
       mask |= 1 << (i / 4);
-      selected.push({ city, name, kind, x, z, source, ref });
+      selected.push({ city, name: tourPhotoName(city, name), kind, x, z, source, ref });
     }
     return mask;
   });
