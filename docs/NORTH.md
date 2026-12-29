@@ -987,6 +987,16 @@ Search for **Taechong-ri Houses, Unpha County** and look across the road at the 
 
 The 79 lots in the game follow the road grid and the grouping of red roofs visible from above. Their individual positions, number, contents and lighting are estimates. The old block on the northwest side keeps its mapped buildings. See the [photographs and placement notes](NORTH_PHOTOS.md#taechong-houses).
 
+### 희천려관 / Huichon Hotel
+
+**희천려관**을 고르면 주차장 쪽에서 현관을 바라본다. 분홍색 발코니가 세 줄로 이어지고 오른쪽 푸른 유리벽에 려관 이름이 금빛으로 쓰여 있다. 계단 왼쪽의 깃대에서 벽을 따라가면 아래층 창 너머로 주름진 커튼이 보인다. 양옆의 경사로로 올라 중앙 현관의 바둑판무늬 가리개 앞까지 갈 수 있다.
+
+[정면 사진](NORTH_PHOTOS.md#huichon)과 건물 외곽선을 참고했다. 층별 높이, 경사로와 화단의 치수, 뒷면과 옆면은 추정했다. 여름에 꽃이 피는 시기는 게임에서 정했다. 객실과 현관 안쪽은 들어갈 수 없다.
+
+Choose **Huichon Hotel** to face the pink balconies across the forecourt. Look for the gold lettering on the blue glass. Walk up the centre steps or follow the slopes on either side of the potted plants. From the landing you can see the woven screen, door pulls and the folds of the curtains.
+
+The [front photograph](NORTH_PHOTOS.md#huichon) and building outline guide the exterior. Storey heights, side and rear walls, ramps, planting and summer flowers are estimates. The doors stay closed.
+
 ### 온성 남양농장 / Namyang Farm, Onsong
 
 **온성 남양농장**을 찾으면 붉은 양개문이 달린 창고와 여물통이 보인다. 비나 눈이 내리지 않는 낮에는 마당에서 거위가 낟알을 줍는다. 천천히 다가가면 목을 세우고 몇 걸음 물러선다. 멀찍이 서서 기다리면 다시 모여든다. 가을에는 배추밭 옆에 볏가리가 생긴다. 싸리문 사이로 들어가면 흰 벽에 푸른 띠를 두른 살림집이 아홉 채다. 해가 드는 지붕에는 옥수수를 널어 놓았다.

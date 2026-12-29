@@ -43,6 +43,7 @@ const hotelRooms=new URL('./north-jangsusan.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const ryonphoHomes=new URL('./north-ryonpho.js',import.meta.url).href;
+const huichonRooms=new URL('./north-huichon.js',import.meta.url).href;
 const namyangHomes=new URL('./north-namyang-roofs.js',import.meta.url).href;
 const songhakHomes=new URL('./north-songhak.js',import.meta.url).href;
 const jungphyongHomes=new URL('./north-jungphyong.js',import.meta.url).href;
@@ -1209,6 +1210,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     chongbong: [41.799690387, 128.319593499, 99.2, -0.201],
     ryonphoVillage: [39.801930904, 127.530554985, 128.519, -.094],
     taechong: [38.435540373, 125.793451873, 327.6617555, 0.038],
+    innHuichon: [40.191996761, 126.243425667, 344.1310993, -0.24],
     namyang: [42.945947237, 129.853646445, 332.2588997, 0.068],
     songhak: [42.388055734, 129.509577848, 31.4667, 0.046],
     jungphyongVillage: [41.564182311, 129.615972765, 215.12, 0.123],
@@ -1271,6 +1273,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '삼지연 청봉거리' ? 'chongbong'
       : name === '련포 농장마을' ? 'ryonphoVillage'
       : name === '은파군 대청리 살림집' ? 'taechong'
+      : name === '희천려관' ? 'innHuichon'
       : name === '온성 남양농장' ? 'namyang'
       : name === '송학리 농촌마을' ? 'songhak'
       : name === '중평 농장마을' ? 'jungphyongVillage'
@@ -1508,6 +1511,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const inshore=streetDisplays([rajinLanding],'north-rajin-landing.js',265);
   const jetty=streetDisplays([bipaPier],'north-bipa-pier.js',334);
   const cottagesAtUnpha=streetDisplays([taechong],'north-taechong.js',494);
+  const portico=streetDisplays([{x:-64828.89,z:-291320.115}],'north-huichon-street.js',209);
   const threshing=streetDisplays([namyang],'north-namyang.js',234);
   const lattice=streetDisplays([songhak],'north-songhak-walls.js',454);
   const smallPlots=streetDisplays([ryonphoGardens],'north-ryonpho-gardens.js',254);
@@ -1809,6 +1813,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(nets)work.push(nets);
     const launch=jetty.refresh(x,z,collider);
     if(launch)work.push(launch);
+    const stepsAtHotel=portico.refresh(x,z,collider);
+    if(stepsAtHotel)work.push(stepsAtHotel);
     const yard=threshing.refresh(x,z,collider);
     if(yard)work.push(yard);
     const fences=lattice.refresh(x,z,collider);
@@ -2003,6 +2009,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       inshore.release();
       jetty.release();
       cottagesAtUnpha.release();
+      portico.release();
       threshing.release();
       lattice.release();
       smallPlots.release();
@@ -2076,6 +2083,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(tx===97 && (tz===-496 || tz===-497))return ryonphoHomes;
       if(tx===-225 && tz===-106)return haejuHotel;
       if(tx===124&&tz===-503)return majonHomes;
+      if(tx===-130 && tz===-583)return huichonRooms;
       if(tx===507 && tz===-1194)return namyangHomes;
       if(tx===588 && tz===-1029)return shoreHomes;
       if((tx===446 && (tz===-1071 || tz===-1070)) || (tx===447 && tz===-1071))return songhakHomes;
@@ -2135,6 +2143,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       bookWalk.current?.watch(treeSeason);
       parkGate.current?.watch(treeSeason);
       cottagesAtUnpha.current?.watch(pos,treeSeason,light);
+      portico.current?.watch(treeSeason);
       threshing.current?.watch(treeSeason,light,pos);
       lattice.current?.watch(pos,treeSeason);
       potatoField.current?.watch(treeSeason,light,pos);

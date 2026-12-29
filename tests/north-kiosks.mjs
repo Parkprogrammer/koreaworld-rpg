@@ -42,6 +42,8 @@ import { createScenery as greenhouses } from '../public/app-ext/north-wihwa.js';
 import { createScenery as avenue } from '../public/app-ext/north-chongbong.js';
 import { taechong } from '../public/app-ext/north-world.js';
 import { createScenery as unpha } from '../public/app-ext/north-taechong.js';
+import { hotel as huichon } from '../public/app-ext/north-huichon-form.js';
+import { createScenery as hotelWalk } from '../public/app-ext/north-huichon-street.js';
 import { namyang } from '../public/app-ext/north-world.js';
 import { createScenery as threshing } from '../public/app-ext/north-namyang.js';
 import { createScenery as wallSet, courtyards } from '../public/app-ext/north-songhak-walls.js';
@@ -163,6 +165,7 @@ try{
   points.push([-112530,-52789],[-112518,-52849]);
   points.push([293284,-518945],[293288,-518914]);
   for(const u of [-140,111])for(const v of [-84,94])points.push([taechong.x+u,taechong.z+v]);
+  points.push([huichon.x,huichon.z],[huichon.x-19,huichon.z+33]);
   points.push([namyang.x,namyang.z]);
   points.push([posangField.x,posangField.z]);
   points.push([-69108,-393166],[-69131,-393255]);
@@ -1138,6 +1141,66 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Taechong-ri',tris,'triangles',bytes,'bytes, gates, lanes, seasonal beds and cleanup');
+  }
+  // Huichon. The side walks join the landing behind the plants.
+  // Check the complete route up the steps and both sloping walks.
+  {
+    const n=world.north,pin=n.places.find(p=>p.name==='희천려관');
+    assert.equal(pin?.en,'Huichon Hotel');
+    const {x,z,y,angle}=huichon,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const [px,pz,yaw]=n.view(pin.name,pin.x,pin.z);
+    assert.ok(Math.cos(Math.atan2(pin.x-px,pz-pin.z)+yaw)>.9999);
+    assert.ok(n.walls(-130,-583).endsWith('/north-huichon.js'));
+    assert.notEqual(n.walls(-131,-583),n.walls(-130,-583));
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const hit=(x,z,h=surfaceAt(x,z))=>collider.push({x,z},.37,h+.52);
+    assert.ok(hit(...at(5.87,-1))&&hit(...at(22,-22)));
+    assert.ok(!hit(...at(-9,-17)));
+    const make=()=>hotelWalk({T,scene,collider});
+    const first=make();first.dispose();await first.ready;
+    assert.equal(scene.children.length,0);
+    const view=make();await view.ready;
+    assert.equal(scene.children.length,1);
+    assert.ok(!hit(px,pz));
+    assert.ok(hit(...at(12.27,5.61)));
+    assert.ok(hit(...at(-2.74,7.89)));
+    assert.ok(hit(...at(5.87,.41),y+1.414));
+    assert.ok(!hit(...at(5.87,3.78),y+1.414));
+    const g=scene.children[0].geometry;
+    const {tris,bytes,getReleased}=measure(scene);
+    assert.ok(tris<10000&&bytes<1400000);
+    view.watch(()=>({k:'summer'}));
+    assert.equal(g.drawRange.count,g.index.count);
+    view.watch(()=>({k:'bare'}));
+    assert.ok(g.drawRange.count>0&&g.drawRange.count<g.index.count);
+    let steps=0;
+    function follow(point){
+      let prev;
+      for(let j=0;j<=390;j++){
+        const [a,b]=at(...point(j/390));
+        const h=view.surface.floor(a,b)??surfaceAt(a,b);
+        assert.ok(!hit(a,b,h)&&Number.isFinite(h));
+        assert.ok(prev==null||Math.abs(prev-h)<.16);
+        prev=h;steps++;
+      }
+      return prev-y;
+    }
+    for(const d of [-.653,0,.653]){
+      assert.ok(Math.abs(follow(t=>[5.87+d,26-t*24.58])-1.414)<.001);
+    }
+    for(const k of [-1,1]){
+      for(const d of [-.109,0,.109]){
+        const h=follow(t=>[5.87+17.8*k*(1-t),2.071+d]);
+        assert.ok(Math.abs(h-1.414)<.001);
+      }
+      follow(t=>[5.87+17.17*k*(1-t),9.6]);
+    }
+    releaseOwned(view,g);
+    assert.equal(view.surface.floor(...at(5.87,2)),undefined);
+    assert.equal(getReleased(),3);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    console.log('[PASS] Huichon Hotel',tris,'triangles',bytes,'bytes',steps,'steps, ramps and release');
   }
   // Namyang. Walk the two gaps through the brush, find the cross gables
   // in the worker tile and leave space for the autumn harvest.
