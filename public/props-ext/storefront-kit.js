@@ -322,7 +322,7 @@ function lowFoldingFront(W, k, w, da, db, lv, can, open) {
   // stands 10 cm proud. The new face stops at 6 cm.
   W.box(.002, w - .002, 2.848, 4.072, 0, .06, board, S.paint, 'bt');
   frame(.002, w - .002, 2.788, 2.841, .108, light, '');
-  frame(.002, w - .002, 4.082, 4.174, .121, light, '');
+  frame(.002, w - .002, 4.122, 4.174, .121, light, '');
   for (const [a, b] of [[.004, .15], [w - .15, w - .004]]) frame(a, b, FOOT, 2.78, .124, metal);
   frame(da - .076, da - .008, FOOT, 2.78, .107, jamb);
   frame(db + .008, db + .076, FOOT, 2.78, .107, jamb);
@@ -867,7 +867,7 @@ function brazierWindow(W, l, r, sill, trim, near, open, seed) {
     W.cyl(x, .22, y, y + .045, .235, .235, 12, steel, S.steel);
     W.cyl(x, .22, y + .045, y + .11, .132, .145, 10, dark, S.steel);
     W.cyl(x, .22, h, h + .19, .19, .063, 10, hood, S.steel, false);
-    W.cyl(x, .22, h + .19, 2.31, .063, .063, 8, steel, S.steel);
+    W.cyl(x, .22, h + .19, 2.31, .063, .063, 8, steel, S.steel, false);
     if (!near) continue;
     W.cyl(x, .22, h - .029, h, .191, .191, 10, dark, S.steel, false);
     W.cyl(x, .22, h + .32, h + .37, .074, .074, 8, dark, S.steel);

@@ -67,6 +67,7 @@ export const DISTRICTS = [
   { files: ['seodong-miro'], box: [187374, 187621, 260731, 260948], tiles: [374, 375, 521, 521] }, // Seodong Miro Market, Busan
   { files: ['anrak-cafes'], box: [187083, 187747, 263357, 263721], tiles: [374, 375, 526, 527] }, // Oncheoncheon Cafe Street, Busan
   { files: ['yeonsan-junction', 'yeonsan-obang'], box: [185466, 185986, 263813, 264354], tiles: [370, 371, 527, 528] }, // Yeonsan Junction and food alleys, Busan
+  { files: ['busanhall-lunch'], box: [184611, 184895, 264741, 265088], tiles: [369, 369, 529, 530] }, // Lunch streets by Busan City Hall, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;

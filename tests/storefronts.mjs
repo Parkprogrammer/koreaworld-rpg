@@ -75,4 +75,14 @@ for (const win of ['books', 'taps', 'florist', 'bowls', 'copier', 'photobooth', 
 for (const width of [3.6, 4.5, 6.2]) for (const bay of [0, 1]) {
   assert.ok(draw({ k: 'old', win: 'produce', hood: 'tarp', deep: .65, out: [] }, width, bay).triangles < 900);
 }
+// City Hall grill fronts with all fittings. The upper rail stays above the sign.
+for (const width of [2.7, 3.6, 4.5, 6.2]) for (const bay of [0, 1]) {
+  const W = draw({ k: 'grill', win: 'lowfold', out: [] }, width, bay);
+  for (let j = 0; j < W.I.length; j += 3) {
+    const t = W.I.slice(j, j + 3).map(i => W.P.slice(3 * i, 3 * i + 3));
+    if (t.some(p => p[1] > 3.3) && t.some(p => p[1] < 4.12)) assert.ok(t.every(p => p[2] <= .06));
+  }
+  const grill = { k: 'grill', win: 'brazier', lamp: 'bulbs', sill: .28, hood: 'tarp', deep: .71, out: [] };
+  assert.ok(draw(grill, width, bay).triangles < 900);
+}
 console.log('storefronts ok: at most', most, 'triangles a front,', files.map((j, i) => FILES[i] + ' ' + j.walls.length).join(', '), 'walls');
