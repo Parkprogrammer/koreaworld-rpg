@@ -67,7 +67,7 @@ Within 250 m of the model origin the game placed 382 parking spaces and 442 stri
 
 ## 재생성 / Reproduction
 
-GLB 1,161,872 bytes, 18,919 triangles, 2 draws.
+GLB 1,182,344 bytes, 19,143 triangles, 2 draws.
 
 ```sh
 node scripts/gen-hadong-arts-center.mjs

@@ -77,7 +77,7 @@ Within 250 m of the model origin the game placed 511 parking spaces and 593 stri
 
 ## 재생성 / Reproduction
 
-GLB 1,268,440 bytes, 19,765 triangles, 2 draws.
+GLB 1,300,436 bytes, 19,964 triangles, 2 draws.
 
 ```sh
 node scripts/gen-geoje-arts-center.mjs

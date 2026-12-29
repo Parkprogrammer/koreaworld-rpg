@@ -65,13 +65,13 @@ From top to bottom, the views show the glazed lobby, the terraced seats at Eoul 
 
 On fast terrain the ground came through the edge of the square by up to 51 cm. We adjusted nine terrain vertices. Across 191,813 samples on seven level surfaces, comparing all three terrain modes, the number of samples with ground more than 1.4 cm above the floor fell from 1,802 to zero. Even at the closest point the ground is now at least 8 cm below the floor. The east kerb and the reference height are unchanged.
 
-기존 일반 건물 3동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 76개 경로를 각각 왕복했다. 총 143,364스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 30스텝은 높이 차가 20cm 이상이었다. 최대 23.55cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 14.78cm였다.
+기존 일반 건물 3동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 90개 경로를 각각 왕복했다. 총 155,124스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 30스텝은 높이 차가 20cm 이상이었다. 최대 23.55cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 14.78cm였다.
 
-The model takes the place of 3 generic buildings. The walking code followed 76 routes in both directions on detailed, fast and offline terrain. Across 143,364 steps the walker stayed grounded and within 1 mm of the intended line. At the road edge, 30 steps changed height by at least 20 cm, up to 23.55 cm. Heights there matched the original road to within 0.1 mm. The largest step elsewhere was 14.78 cm.
+The model takes the place of 3 generic buildings. The walking code followed 90 routes in both directions on detailed, fast and offline terrain. Across 155,124 steps the walker stayed grounded and within 1 mm of the intended line. At the road edge, 30 steps changed height by at least 20 cm, up to 23.55 cm. Heights there matched the original road to within 0.1 mm. The largest step elsewhere was 14.78 cm.
 
-소극장 경사로와 의자 앞 바닥도 세 지형에서 대조했다. 3,277개 표본에서 바닥을 뚫고 올라온 지면은 없었다. 경사로와 동쪽 보행로에서 14개 경로를 추가로 왕복했다. 11,760스텝 모두 발이 지면에 닿았고 한 걸음의 최대 높이 차는 6.4cm 이내였다.
+소극장 경사로와 의자 앞 바닥도 세 지형에서 대조했다. 3,277개 표본에서 바닥을 뚫고 올라온 지면은 없었다. 위 90개 경로 중 14개는 이 경사로와 동쪽 보행로를 지난다. 11,760스텝 모두 발이 지면에 닿았고 한 걸음의 최대 높이 차는 6.4cm 이내였다.
 
-We checked the path and landing beside the small theatre on all three terrain settings. None of the 3,277 samples showed ground above the paving. We also followed 14 more routes in both directions here and on the east walk. The walker stayed grounded throughout 11,760 steps, each with a height change under 6.4 cm.
+We checked the path and landing beside the small theatre on all three terrain settings. None of the 3,277 samples showed ground above the paving. Of the 90 routes, 14 cover this ramp and the east walk. The walker stayed grounded throughout 11,760 steps, each with a height change under 6.4 cm.
 
 출입구에서 카메라와 모형 표면 사이의 거리를 197회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 18.0cm였다.
 
@@ -83,7 +83,7 @@ Within 250 m of the model origin the game placed 1,290 parking spaces and 1,507 
 
 ## 재생성 / Reproduction
 
-GLB 1,217,912 bytes, 19,885 triangles, 2 draws.
+GLB 1,231,120 bytes, 19,995 triangles, 2 draws.
 
 ```sh
 node scripts/gen-hanam-arts-center.mjs
