@@ -729,8 +729,8 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   visual.evict(next);
   assert.equal(pool.pending, 0);
   assert.ok(disposed.has(next.lakeMesh.geometry) && disposed.has(tile.lakeMesh.geometry));
-  // A replacement with just one wall still retires the previous street.
-  // Leave a frame for it, even between a cheap lake and two ordinary tiles.
+  // A lake (1), a new wall replacing four parts (1+4), and a small
+  // street (3) can share a draw. Do not make the lake wait on its own.
   const row = (tx, n, prior) => stage(tx, [add('wall', 3, 3), ...Array.from({ length: n - 1 }, tree)], prior);
   const busy = row(1, 4);
   draw();
@@ -738,7 +738,7 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   fast = true;
   const lake = tx => stage(tx, [add('terrain', 3, 3)], null, true);
   const mixed = [lake(0), row(1, 1, busy), row(2, 3), row(3, 2), row(4, 2), row(5, 4), lake(6)];
-  for (const count of [1, 2, 4, 5, 6, 7]) {
+  for (const count of [3, 6, 7]) {
     draw();
     assert.equal(pool.pending, mixed.length - count, 'spread street changes across flight frames');
     --r.info.render.frame;
@@ -754,6 +754,47 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   }
   fast = false;
   for (const e of mixed) visual.evict(e);
+  // A three-part street replacing three can no longer fit beside a
+  // five-part arrival. The closer street wins in both directions, even
+  // if the farther upload reached the queue first.
+  for (const replaceAt of [0, 1]) {
+    const prior = row(replaceAt, 3);
+    draw();
+    fast = true;
+    const enter = tx => tx === replaceAt ? row(tx, 3, prior) : row(tx, 5);
+    const later = enter(1), first = enter(0);
+    draw();
+    assert.ok(first.group.visible && !later.group.visible);
+    assert.equal(disposed.has(prior.group), replaceAt === 0);
+    assert.equal(isTilePresented(later), replaceAt === 1);
+    --r.info.render.frame;
+    draw();
+    assert.equal(pool.pending, 1, 'same shadow and main pass');
+    draw();
+    assert.ok(later.group.visible && disposed.has(prior.group));
+    fast = false;
+    visual.evict(first);
+    visual.evict(later);
+  }
+  // A terrain mesh has no group. Its outgoing range still counts.
+  for (const replace of [false, true]) {
+    const previous = replace ? lake(0) : null;
+    if (previous) draw();
+    fast = true;
+    const shore = stage(0, [add('terrain', 3, 3)], previous, true);
+    const block = row(1, 8);
+    draw();
+    assert.ok(shore.mesh.visible && shore.lakeMesh.visible);
+    assert.equal(block.waiting === true, replace);
+    if (previous) {
+      assert.ok(disposed.has(previous.lakeMesh.geometry));
+      draw();
+    }
+    assert.ok(block.group.visible);
+    fast = false;
+    visual.evict(shore);
+    visual.evict(block);
+  }
   assert.equal(map.children.length + scene.children.length + masks.size, 0);
   assert.ok(draw().every(n => n === 0));
   assert.equal(bytes, 0);

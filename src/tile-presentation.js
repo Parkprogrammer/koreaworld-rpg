@@ -89,7 +89,8 @@ export function createTilePresentation(scene, pool, free, dispose, mask) {
     }
     // If a pending generation was overtaken, only the one still on screen
     // will be detached when this upload finishes.
-    pool.stage(ranges, e.tx, e.tz, size, reveal, e.back?.group?.userData?.shell?.length);
+    const back = e.back && (e.back.group || e.back.mesh);
+    pool.stage(ranges, e.tx, e.tz, size, reveal, back?.userData?.shell?.length);
   }
 
   function evict(e) {
