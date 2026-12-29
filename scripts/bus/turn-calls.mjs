@@ -1,7 +1,6 @@
-// In the eastern rural feeds the legacy join used the preceding stop.
+// The legacy join can use the stop preceding the actual terminal.
 // Compare the published terminal against the same call in the provincial
 // archive before changing anything. Never search ahead for a similar name.
-export const EASTERN_TOWNS = ['icheon', 'yeoju', 'yangpyeong'];
 
 export function confirmedTurn(route, stops, source) {
   const previous = route.turn;
