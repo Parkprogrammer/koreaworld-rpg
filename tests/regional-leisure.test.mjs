@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { xz } from '../scripts/lib/korea-cells.mjs';
 import { culture } from '../scripts/regional-services/culture.mjs';
 import { leisure, leisurePlaces } from '../scripts/regional-services/leisure.mjs';
 import { loadAreas } from '../scripts/regional-services/areas.mjs';
@@ -48,12 +49,23 @@ test('existing public pins and gate exclusions survive the reviewed venue layer'
     assert.equal(catalog.areas[projected.get(id)], district, name);
     assert.ok(projected.delete(id), name);
   }
+  // The archive still contains the nine reviewed district conflicts.
+  // Match the complete projected pin and consume each hold exactly once.
+  const held = new Set(json('scripts/regional-services/park-review.json')
+    .map(([,, name, lat, lon]) => key([name, ...xz(lon, lat).map(Math.round), 'park'])));
+  assert.equal(held.size, 9);
   const added = projected.size;
   for await (const { kind, name, x, z } of leisure(groups, areas)) {
     const id = key([name, Math.round(x), Math.round(z), kind]);
+    if (held.delete(id)) {
+      assert.equal(projected.has(id), false, name);
+      continue;
+    }
     assert.ok(projected.get(id), name);
+    assert.equal(projected.get(id), areas.at(Math.round(x), Math.round(z)), name);
     projected.delete(id);
   }
+  assert.equal(held.size, 0);
   assert.equal(projected.size, 0);
   assert.ok(added >= 15000);
 });
