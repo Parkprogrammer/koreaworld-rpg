@@ -1,5 +1,7 @@
 // The free ground of a temple as a grid of one metre: how far each square is from the next house, wall, terrace or road, and the ways between two places on it.
+import { decodeBarrier } from '../../../public/grounds/barriers/format.js';
 import { roadsRound } from '../country/ground.mjs';
+import { rows } from '../grounds/barriers/drawn.mjs';
 import { cellOf, inPoly, segD } from '../korea-cells.mjs';
 import { lcAt } from '../korea-landcover.mjs';
 
@@ -31,6 +33,13 @@ const distance = (P, x, z) => {
   return d;
 };
 
+let fences;
+/** The walls and fences the game draws within r metres: { points, half } */
+function fencesRound(x, z, r) {
+  fences ||= rows('barriers', decodeBarrier);
+  return fences.filter(w => Math.hypot(w.x - x, w.z - z) < r + w.r).map(w => ({ points: w.points, half: w.wide / 2 }));
+}
+
 /** walls: outlines beside those of the map. r: half the side of the grid */
 export function createYard(x, z, r, walls) {
   const n = 2 * r + 1;
@@ -57,6 +66,12 @@ export function createYard(x, z, r, walls) {
   const built = clear.map(d => (d ? 0 : 1)); // terraces, walls and pagodas come after this
   for (const P of walls) stamp(P, FAR, (px, pz) => distance(P, px, pz));
   for (const q of roadsRound(x, z, r * 1.5)) stamp([q.ax, q.az, q.bx, q.bz], FAR + q.half, (px, pz) => segD(px, pz, q.ax, q.az, q.bx, q.bz) - q.half);
+  for (const { points, half } of fencesRound(x, z, r * 1.5)) {
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [a, b] = [points[i], points[i + 1]];
+      stamp([...a, ...b], FAR + half, (px, pz) => segD(px, pz, ...a, ...b) - half);
+    }
+  }
   for (let k = 0; k < clear.length; k++) if (WATER.has(lcAt(x + k % n - r, z + Math.floor(k / n) - r))) clear[k] = 0;
 
   const place = k => [Math.round(x) + k % n - r, Math.round(z) + Math.floor(k / n) - r];

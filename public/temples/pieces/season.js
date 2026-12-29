@@ -12,11 +12,12 @@ const WIRE = [.2, .2, .2];
 const TALL = 3.3; // of the poles: the lanterns hang over the heads
 const [ROWS, IN_ROW] = [4, 5];
 
-/** One lantern of pleated paper under a wire, hanging from (x, y, z) */
-function lantern(S, x, y, z, colour, lit) {
-  const rings = [[.08, 0], [.18, -.15], [.08, -.3]];
+const ROUND = [[.06, 0], [.14, -.055], [.18, -.15], [.14, -.245], [.06, -.3]]; // half width and height under the wire
+const CORE = [[.055, -.012], [.155, -.15], [.055, -.288]]; // what is left of it from afar, inside the round one
+/** One lantern of paper under a wire, hanging from (x, y, z) */
+function lantern(S, rings, sides, x, y, z, colour, lit) {
   S.mark(0, lit ? .75 : 0, 0);
-  for (let i = 0; i + 1 < rings.length; i++) S.bar([x, y + rings[i + 1][1], z], [x, y + rings[i][1], z], rings[i + 1][0], rings[i][0], 6, i ? tint(colour, .86) : colour);
+  for (let i = 0; i + 1 < rings.length; i++) S.bar([x, y + rings[i + 1][1], z], [x, y + rings[i][1], z], rings[i + 1][0], rings[i][0], sides, tint(colour, 1 - .05 * i));
   S.mark();
 }
 
@@ -37,7 +38,9 @@ export function* lanterns(piece, env, out, { lit }) {
       const [a, b] = [i, i + 1].map(k => [-half + 2 * half * k / (IN_ROW + 1), sag(k), v]);
       h.near.bar(a, b, .006, .006, 3, WIRE);
       if (!i) continue;
-      lantern(h.far, a[0], a[1], v, PAPER[Math.floor(hash(piece.seed, r * 8 + i, 11) * PAPER.length)], lit);
+      const colour = PAPER[Math.floor(hash(piece.seed, r * 8 + i, 11) * PAPER.length)];
+      lantern(h.far, CORE, 6, a[0], a[1], v, colour, lit);
+      lantern(h.near, ROUND, 9, a[0], a[1], v, colour, lit);
       const slip = [[.035, -.32], [-.035, -.32], [-.035, -.52], [.035, -.52]].map(([u, y]) => [a[0] + u, a[1] + y, v]); // for the name of who gave it
       h.near.quad(...slip, SLIP).quad(...slip.toReversed(), SLIP);
     }

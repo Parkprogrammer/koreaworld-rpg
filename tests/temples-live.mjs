@@ -91,6 +91,16 @@ for (const place of places.all) {
   for (const w of g.walkers) assert(Math.sin(w.face) * (k.x - w.x) + Math.cos(w.face) * (k.z - w.z) > .5, 'they look at their work');
 }
 
+// somebody who is there already when the player comes stands at the end of the way, not in the wall where it begins
+for (const g of crewOf(temple('magoksa'), { low: false, kimchi: true, snow: false })) {
+  if (g.what === 'round') continue;
+  for (const w of g.walkers) {
+    w.send(1, true);
+    const end = g.route.at(g.route.length, {});
+    assert(Math.hypot(w.x - end.x, w.z - end.z) < 2.5, `${g.what} ${w.x - end.x} ${w.z - end.z}`);
+  }
+}
+
 // ---- who works when
 const groups = crewOf(temple('songgwangsa'), { low: false, kimchi: true, snow: true });
 assert.equal(groups.find(g => g.what === 'bell').walkers.length, 4, 'four or five follow each other at the drum');

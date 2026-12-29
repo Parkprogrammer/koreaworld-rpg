@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The day of the great mountain temples: data/temples/temples.json (hours, orders of striking, sources) and the map of the game ->
-//   public/data/country/temples.json, played by public/temples, and the circles named NOTE of public/data/landmark-tree-clear.json, where a tree would stand in
-//   the lanterns, the burner or the jars. ESTIMATED: every spot and way, scripts/lib/temples/layout.mjs.
+//   public/data/country/temples.json, played by public/temples, and the circles named NOTE of public/data/landmark-tree-clear.json, so that no tree
+//   grows through the lanterns. ESTIMATED: every spot and way, scripts/lib/temples/layout.mjs.
 // Usage: node scripts/bake-temples.mjs [--check]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,8 +14,8 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'public/data/country/temples.json');
 const read = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const CLEAR = path.join(ROOT, 'public/data/landmark-tree-clear.json');
-const NOTE = '산사 마당의 연등과 향로 자리(추정)';
-const TREELESS = { lanterns: 5, burner: 3, spring: 3, jars: 3.5, kitchen: 4 }; // metres round their middle
+const NOTE = '산사 마당의 연등 자리(추정)';
+const CROWN = 2; // metres a crown may hang over from outside
 const REACH = 190; // metres round the landmark that are searched
 
 /** The usual hours, moved with the one of the round and the service of the dawn that a temple does give */
@@ -53,8 +53,13 @@ export function bake() {
 /** The list of tree clearings with those of the temples at their old place, or before the middle where there is none yet */
 export function withClearings(list, temples) {
   const places = createPlaces({ places: temples.map(t => ({ ...t })) });
-  const own = places.all.flatMap(t => places.near(t.x, t.z, 1).find(p => p.id === t.id).pieces.filter(p => TREELESS[p.role]).map(p => [
-    +(ORIGIN.lat - p.z / ORIGIN.kz).toFixed(6), +(ORIGIN.lon + p.x / ORIGIN.kx).toFixed(6), TREELESS[p.role], NOTE]));
+  const own = places.all.flatMap(t => {
+    const hung = places.near(t.x, t.z, 1).find(p => p.id === t.id).pieces.filter(p => p.role === 'lanterns');
+    if (!hung.length) return [];
+    const [x, z] = ['x', 'z'].map(k => hung.reduce((sum, p) => sum + p[k], 0) / hung.length);
+    const r = Math.max(...hung.map(p => Math.hypot(p.x - x, p.z - z) + p.r)) + CROWN;
+    return [[+(ORIGIN.lat - z / ORIGIN.kz).toFixed(6), +(ORIGIN.lon + x / ORIGIN.kx).toFixed(6), Math.ceil(r), NOTE]];
+  });
   const at = list.circles.findIndex(c => c[3] === NOTE);
   const rest = list.circles.filter(c => c[3] !== NOTE);
   const cut = at < 0 ? rest.length >> 1 : at;

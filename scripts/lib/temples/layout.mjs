@@ -2,11 +2,12 @@
 import { ROLES } from '../../../public/temples/places.js';
 
 const room = Object.fromEntries(ROLES.map(r => [r.id, r.r]));
-const LANTERNS = 5;
+const LANTERNS = 4;
 const SWEPT = 6;
 const SWEEPERS = 3;
 const BESIDE = 1.9; // metres from the middle of the kitchen yard to the row of those who work at the tubs
-const YARD = 34; // metres from the middle of the yard within which its things stand
+const YARD = 34; // metres from the middle of the yard within which it is swept
+const HUNG = 14; // and within which lanterns hang
 
 const LEG = 95; // longest walk between two corners of the round
 const long = line => line.reduce((sum, q, i) => (i ? sum + Math.hypot(q[0] - line[i - 1][0], q[1] - line[i - 1][1]) : 0), 0);
@@ -79,17 +80,17 @@ export function layout(t, x, z, yard) {
   put('kitchen', ...quarters, yaw, { far: 30 });
   put('jars', ...quarters, yaw, { far: 40 });
   put('bench', ...side(-12, 9), yaw + Math.PI / 2, { far: 30 });
-  for (let i = 0; i < LANTERNS; i++) {
-    const p = put('lanterns', mid[0], mid[1], yaw, { far: YARD });
-    if (!p) break;
-  }
+  // the squares of lanterns hang next to each other
+  const first = put('lanterns', mid[0], mid[1], yaw, { far: HUNG });
+  for (let i = 1; first && i < LANTERNS; i++) if (!put('lanterns', first.x, first.z, yaw, { far: HUNG })) break;
   for (let i = 0; i < SWEPT; i++) if (!put('sweep', mid[0], mid[1], yaw + i * 2.4, { far: YARD, soft: true })) break;
   way.file = through(way.file, true);
   if (way.bell) way.bell = through(way.bell, true);
   // the walks of those who sweep, and to the kitchen: found last, they may pass between the things
   pieces.filter(p => p.role === 'sweep').slice(0, SWEEPERS).forEach((p, i) => {
     walk('sweep' + i, quarters, [p.x, p.z]);
-    way['sweep' + i] = through(way['sweep' + i]);
+    if (long(way['sweep' + i]) < LEG) way['sweep' + i] = through(way['sweep' + i]);
+    else delete way['sweep' + i]; // a stretch on another terrace
   });
   const kitchen = pieces.find(p => p.role === 'kitchen');
   if (kitchen) {

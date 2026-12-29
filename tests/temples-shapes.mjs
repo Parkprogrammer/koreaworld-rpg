@@ -11,7 +11,7 @@ for (const p of places) data.places.near(p.x, p.z, 1);
 const dayOf = ms => Math.floor((ms + 324e5 - Date.UTC(new Date(ms + 324e5).getUTCFullYear(), 0, 1)) / 864e5);
 const at = (text, weather, celsius) => { const ms = Date.parse(text + '+09:00'); return momentOf(ms, dayOf(ms), (ms + 324e5) % 864e5 / 36e5, weather, celsius); };
 
-const LIMIT = { lanterns: [560, 260], kitchen: [900, 500], jars: [600, 200], burner: [230, 160], shoes: [30, 380], sweep: [10, 190] };
+const LIMIT = { lanterns: [560, 1700], kitchen: [900, 500], jars: [600, 200], burner: [230, 160], shoes: [30, 380], sweep: [10, 190] };
 const seen = new Set(); // a leaf on the ground is drawn from both sides: half of its normals look down
 for (const t of [at('2026-05-20T12:00'), at('2026-05-20T21:30'), at('2026-10-25T04:10'), at('2026-11-05T09:00'), at('2026-11-06T09:00'), at('2026-11-07T09:00'), at('2026-01-10T07:00', { mode: 'snow' }, -9), at('2026-07-01T10:00')]) {
   for (const id of ['woljeongsa', 'songgwangsa']) {

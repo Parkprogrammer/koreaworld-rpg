@@ -11,7 +11,7 @@ export const ROLES = [
   { id: 'brooms', r: .7 },    // rack with bamboo brooms, snow shovels in winter
   { id: 'jars', r: 2.4 },     // soy sauce and kimchi jars
   { id: 'kitchen', r: 2.8 },  // where the cabbages are salted at kimchi making
-  { id: 'lanterns', r: 3.2 }, // a square of lanterns on wires between four poles
+  { id: 'lanterns', r: 3.9 }, // a square of lanterns on wires between four poles
   { id: 'bench', r: 1.2 },    // wooden platform to sit on
   { id: 'sweep', r: 3 },      // nothing stands here: a stretch of yard that is swept
 ];

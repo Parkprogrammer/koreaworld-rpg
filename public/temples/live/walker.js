@@ -35,7 +35,10 @@ export function createWalker(route, { back = 0, speed = 1, ring = false, place =
     /** 0: back to the start, 1: to the end. now: be there at once, short: but this many metres before it */
     send(goal, now = false, short = 0) {
       w.goal = goal;
-      if (now) w.s = goal ? Math.max(0, route.length - short) : 0;
+      if (!now) return;
+      w.s = goal ? Math.max(0, route.length - short) : 0;
+      stand();
+      w.face = place && w.there ? place.yaw : w.want;
     },
     move(dt) {
       const before = w.s;
@@ -47,14 +50,7 @@ export function createWalker(route, { back = 0, speed = 1, ring = false, place =
       }
       w.going = w.s !== before;
       if (w.going) {
-        route.at(w.s, w);
-        if (place) {
-          const k = Math.max(0, Math.min(1, 1 - (route.length - w.s) / FAN));
-          w.x += place.x * k;
-          w.z += place.z * k;
-        }
-        if (!w.goal) w.yaw += Math.PI;
-        w.want = w.yaw;
+        stand();
         w.step += speed * dt;
       }
     },
@@ -68,7 +64,18 @@ export function createWalker(route, { back = 0, speed = 1, ring = false, place =
     },
     face: 0,
   };
-  route.at(0, w);
-  w.face = w.want = w.yaw;
+  /** Puts the person where w.s is */
+  function stand() {
+    route.at(w.s, w);
+    if (place) {
+      const k = Math.max(0, Math.min(1, 1 - (route.length - w.s) / FAN));
+      w.x += place.x * k;
+      w.z += place.z * k;
+    }
+    if (!w.goal && !ring) w.yaw += Math.PI;
+    w.want = w.yaw;
+  }
+  stand();
+  w.face = w.want;
   return w;
 }

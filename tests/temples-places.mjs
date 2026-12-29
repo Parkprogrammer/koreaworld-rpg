@@ -25,6 +25,7 @@ for (const [k, s] of Object.entries(list.sources)) assert(/https?:\/\//.test(s),
 assert(used.size >= 18);
 
 const places = createPlaces(file);
+let lanterns = 0;
 for (const p of places.all) {
   assert(places.near(p.x, p.z, 1).includes(p));
   const count = {};
@@ -34,7 +35,8 @@ for (const p of places.all) {
     if (q.role === 'sweep') continue;
     for (const o of p.pieces) if (o !== q && o.role !== 'sweep') assert(Math.hypot(o.x - q.x, o.z - q.z) > o.r + q.r - .5, `${p.name}: ${q.role} on ${o.role}`);
   }
-  for (const { id } of ROLES) assert(count[id], `${p.name}: no ${id}`);
+  for (const { id } of ROLES) assert(count[id] || id === 'lanterns', `${p.name}: no ${id}`); // a narrow yard has no room for lanterns on poles
+  lanterns += count.lanterns || 0;
   for (const name of ['file', 'gate', 'round', ...(p.pavilion ? ['bell'] : [])]) {
     const line = wayOf(p, name);
     assert(line?.length > 1, `${p.name}: no way ${name}`);
@@ -51,4 +53,5 @@ for (const p of places.all) {
   const [file0, door] = [wayOf(p, 'file'), wayOf(p, 'round')[0]];
   assert(Math.hypot(file0.at(-2)[0] - door[0], file0.at(-2)[1] - door[1]) < 2, `${p.name}: the file ends at the hall`);
 }
+assert(lanterns > 30);
 console.log(`temples places: ${places.all.length} temples on free ground [OK]`);
