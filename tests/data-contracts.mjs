@@ -3,6 +3,7 @@ import { source as deskRegister, validate as validateDesks } from '../public/jou
 import { regions as campRegions, validate as checkCamps } from '../public/journey/trails/camps/catalog.js';
 import { provinces as villageRegions } from '../public/journey/rural/villages/catalog.js';
 import { validate as checkVillages } from '../public/journey/rural/villages/directory.js';
+import { regions as waterRegions, pageUrl as irrigationPage, records as waterRows } from '../public/journey/waterways/catalog.js';
 import { districtRows as heritageRows } from '../public/journey/local-heritage/catalog.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
 import { tours } from '../public/journey/tour-index.js';
@@ -420,6 +421,13 @@ for (const [province, url] of marketRegions) {
   assert.ok(!Object.hasOwn(buildConsumers, name), 'duplicate market page');
   checkMarkets(json(name), province);
   buildConsumers[name] = ['public/journey/daily-markets/catalog.js'];
+}
+for (const [key] of waterRegions) {
+  const name = 'irrigation/' + key + '.json';
+  assert.equal(irrigationPage(key).href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers,name), 'duplicate irrigation page');
+  waterRows(json(name),key);
+  buildConsumers[name] = ['public/journey/waterways/catalog.js'];
 }
 // One heritage page can serve multiple districts. Resolve each district
 // through the same catalog entry that drives the lazy mobile loader.
