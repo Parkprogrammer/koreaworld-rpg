@@ -606,6 +606,14 @@ await test('a refinement of something already drawn is not counted as missing', 
   relief.ready = 1; skew += 250; zh.renderFrame(); zh.renderFrame(); assert.ok(log.drawn.includes('relief')); zh.dispose();
 });
 
+await test('a shader at the end of a long row is not waited for on the spot, however old it is', () => {
+  const { renderer, log, zh } = rig(), late = { name: 'late' }, others = Array.from({ length: 6 }, (_, i) => ({ name: 'other' + i }));
+  renderer.list = [['scene', late], ...others.map(o => ['scene', o])]; zh.renderFrame();
+  for (const o of others) { skew += 50000; o.ready = 1; for (let i = 0; i < 4; i++) { skew += 260; zh.renderFrame(); } } // five minutes
+  assert.equal(log.blocked, 0); assert.ok(!log.drawn.includes('late')); assert.ok(others.every(o => log.drawn.includes(o.name)));
+  skew += 121000; zh.renderFrame(); assert.equal(log.blocked, 1, 'a driver that finishes nothing any more is not trusted for ever'); zh.dispose();
+});
+
 // 본 루프가 이 경로로 그리고, three가 이 방식이 기대는 구조를 그대로 갖고 있는지
 const root = new URL('../', import.meta.url), read = f => readFileSync(new URL(f, root), 'utf8');
 assert.match(read('src/main.js'), /zeroHitch\.renderFrame\(\)/); assert.match(read('src/main.js'), /await zeroHitch\.whenWhole\(\)/);

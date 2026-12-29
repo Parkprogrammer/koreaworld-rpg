@@ -95,12 +95,15 @@ export function createZeroHitch({ renderer, scene, camera }) {
   // while the process translates another new shader. On a first visit every waiting object asked every 10 ms, 300 questions a second. So a
   // "not yet" is believed for a while, longer each time (16 ms to a quarter of a second), and only NOT_YET of them are heard in 16 ms.
   const NOT_YET = 2, unready = new WeakMap(); let heard = 0, heardAt = -Infinity;
+  // A shader counts as stuck when the driver has finished none at all for BUILDING. On a first visit the last of a long row came after more than
+  // two minutes, and giving it up for its age alone stopped the page for the 16 to 28 s it still needed.
+  let lastBuilt = 0; const stuck = since => performance.now() - Math.max(since, lastBuilt) > BUILDING;
   const isBuilt = p => {
     if (checked.has(p)) return true;
     const t = performance.now(), last = unready.get(p);
     if (t - heardAt >= 16) { heardAt = t; heard = 0; }
     if (last && t - last.at < last.wait || heard >= NOT_YET) return false;
-    if (p.isReady()) { unready.delete(p); return true; }
+    if (p.isReady()) { unready.delete(p); lastBuilt = t; return true; }
     heard++; unready.set(p, { at: t, wait: last ? Math.min(250, last.wait * 1.6) : 16 });
     return false;
   };
@@ -136,7 +139,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
         startedMs += performance.now() - t0;
         if (ms.some(m => { const p = props.get(m).currentProgram; return p && !checked.has(p); })) return;
       }
-      if (performance.now() - t0 <= BUILDING) for (const m of ms) {
+      if (!stuck(t0)) for (const m of ms) {
         const p = props.get(m).currentProgram;
         if (p && !isBuilt(p)) return;
       }
@@ -166,7 +169,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
   // 본 화면(main.js 루프)에서 컴파일이 덜 끝난 셰이더를 쓰는 물체는 그 프레임만 건너뛴다. three는 첫 사용 때 링크가 끝날 때까지
   // 메인 스레드를 세우는데, 처음 온 사람은 첫 입장에서 이 대기가 합쳐 8초쯤이었다(M5 맥에서 잼).
   // 한 번만 그려 남기는 그림(아바타 사진, 하늘 반사, 임무 사진)은 frameOn이 꺼져 있어 예전처럼 끝까지 기다린다.
-  // 2분(BUILDING)이 지나도 안 끝난 셰이더와 예상 밖 오류는 원래 방식으로 돌아간다. ?hz=0 이면 쓰지 않는다.
+  // 2분(BUILDING) 동안 드라이버가 셰이더를 하나도 끝내지 못하거나 예상 밖 오류가 나면 원래 방식으로 돌아간다. ?hz=0 이면 쓰지 않는다.
   const gl = renderer?.getContext?.(), SKIP = { skip: 1 }, rbd0 = renderer?.renderBufferDirect;
   let skipOk = asyncOk && !!rbd0 && !(typeof location !== 'undefined' && /[?&]hz=0/.test(location.search)), frameOn = false, catching = false, patient = false, skips = 0, lastSkips = 0, frameN = 0, hooked = null;
   // 준비가 끝난 셰이더도 처음 쓸 때 유니폼 목록을 GPU 프로세스에 물어보느라 메인 스레드가 선다. 새 거리에서 수십 개가 한 프레임에 몰리지 않게
@@ -212,8 +215,8 @@ export function createZeroHitch({ renderer, scene, camera }) {
         if ((freshDraw && born === frameN) || (backlog && !covered && p.program && p.isReady && performance.now() - t0 < 4000)) {
           needed.add(p); throw SKIP;
         }
-        const t = performance.now(), ok = !p.isReady || isBuilt(p);
-        if (!ok && (patient || t - t0 < BUILDING) || ok && !covered && (firstMs >= FIRST || firstN >= FEW || behind)) {
+        const ok = !p.isReady || isBuilt(p);
+        if (!ok && (patient || !stuck(t0)) || ok && !covered && (firstMs >= FIRST || firstN >= FEW || behind)) {
           if (p.program) needed.add(p);
           throw SKIP;
         }
@@ -264,9 +267,8 @@ export function createZeroHitch({ renderer, scene, camera }) {
   // is ordered only then: on a first visit these 46 shaders shared the few builders of the driver with the ground and the streets.
   let waitedFrom = 0;
   const spare = () => {
-    const t = performance.now();
     if (!gates.size && !lastSkips) { waitedFrom = 0; return true; }
-    return t - (waitedFrom ||= t) > BUILDING;
+    return stuck(waitedFrom ||= performance.now());
   };
   // Compile one visible building variant at a time, with the same lights,
   // geometry and output target as the real draw. In the postprocessing path
