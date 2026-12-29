@@ -11,6 +11,7 @@ import { bicycles } from '../../../regional-amenities/cycle-access.mjs';
 import { roadsRound } from '../../country/ground.mjs';
 import { O } from '../../korea-cells.mjs';
 import { groundAt } from '../../korea-landcover.mjs';
+import { readGrounds } from '../source.mjs';
 import { createSquares } from '../standing/squares.mjs';
 
 const tile = (x, z) => tileOf(x) + ',' + tileOf(z);
@@ -26,7 +27,26 @@ function registeredSites() {
   return sites;
 }
 
-function placement(p, room) {
+// These bakes read points as obstacles. Reserve their survey envelopes here,
+// before deciding where a supplemental rack can go. Do not depend on output
+// tiles of a later bake. The campus raster extends 4 m past its outline, plus
+// up to 2 m of cell rounding and the 1.75 m occupied disc around a rack.
+function reservedGround() {
+  const grid = createSquares();
+  for (const group of ['campuses', 'farms', 'orchards']) {
+    for (const { points } of readGrounds(group).items) {
+      const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
+      const box = [Math.min(...xs) - 8, Math.min(...zs) - 8, Math.max(...xs) + 8, Math.max(...zs) + 8];
+      grid.put(box, ...box);
+    }
+  }
+  return (x, z) => {
+    for (const [l, t, r, b] of grid.near(x, z, 0)) if (x >= l && x <= r && z >= t && z <= b) return true;
+    return false;
+  };
+}
+
+function placement(p, room, reserved) {
   let road;
   for (const q of roadsRound(p.x, p.z, 40)) {
     if (q.bridge || q.c < 1 || q.c > 9 || q.ax === q.bx && q.az === q.bz) continue;
@@ -38,7 +58,7 @@ function placement(p, room) {
   // accept a short adjustment for a rental only, inside its 30 m return zone.
   const fits = (a, b) => {
     const x = round(a), z = round(b);
-    return tile(x, z) === tile(p.x, p.z) && !room.taken(x, z)
+    return tile(x, z) === tile(p.x, p.z) && !reserved(x, z) && !room.taken(x, z)
       && !groundAt(x, z).some(c => c === 13 || c === 255) && room.free(x, z, radius);
   };
   const at = p.rental ? room.settle(p.x, p.z, fits, 5) : fits(p.x, p.z) && [p.x, p.z];
@@ -49,6 +69,7 @@ function placement(p, room) {
 }
 
 export function regionalRacks(things, room) {
+  const reserved = reservedGround();
   const remaining = new Map(), existing = createSquares(), added = createSquares();
   for (const t of things) {
     remaining.set(tile(t.x, t.z), 24);
@@ -64,7 +85,7 @@ export function regionalRacks(things, room) {
     }
     if (!remaining.get(k)) { skip('no existing tile or tile full'); continue; }
     if (near(existing, p.x, p.z, 36).length) { skip('near another rack'); continue; }
-    const rack = placement(p, room);
+    const rack = placement(p, room, reserved);
     if (!rack) { skip('no safe roadside space'); continue; }
     const { x, z } = rack;
     // A 130 m view can contain at most two extra racks: the last of three

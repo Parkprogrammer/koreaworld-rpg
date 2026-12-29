@@ -7,6 +7,8 @@ import { dockDirectory } from '../../public/phone/regional-docks.js';
 import { O } from '../../scripts/lib/korea-cells.mjs';
 import { bicycles } from '../../scripts/regional-amenities/cycle-access.mjs';
 import { groundAt } from '../../scripts/lib/korea-landcover.mjs';
+import { readGrounds } from '../../scripts/lib/grounds/source.mjs';
+import { createSquares } from '../../scripts/lib/grounds/standing/squares.mjs';
 import { buildSite } from './countryside.mjs';
 import { withSolids } from './grounds-shapes.mjs';
 
@@ -19,6 +21,19 @@ export function checkRegionalRacks(all, env) {
   const key = p => tileOf(p.x) + ',' + tileOf(p.z);
   const existing = new Set(all.filter(s => !isNew(s)).map(key));
   const racks = all.filter(isNew);
+  // Invert the bake's query: each later source outline must have a clear
+  // margin, even when the rack and the surveyed site belong to different tiles.
+  const grid = createSquares();
+  for (const p of racks) grid.put(p, p.x, p.z, p.x, p.z);
+  for (const group of ['campuses', 'farms', 'orchards']) {
+    for (const { points, id } of readGrounds(group).items) {
+      const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
+      const [l, t, r, b] = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+      for (const p of grid.near((l + r) / 2, (t + b) / 2, 8 + Math.max(r - l, b - t) / 2)) {
+        assert(Math.max(l - p.x, p.x - r, t - p.z, p.z - b) > 8, `${p.k} overlaps ${group} ${id}`);
+      }
+    }
+  }
   const totals = new Map(), near = [];
   const model = withSolids(theme);
   let rentals = 0;
