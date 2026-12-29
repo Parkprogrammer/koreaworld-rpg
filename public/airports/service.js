@@ -294,6 +294,15 @@ export function bagReceipt(tag) {
     tr('수하물표 {0} / 부친 가방을 받았습니다.').replace('{0}',tag);
 }
 
+// Outside a terminal there is no belt to settle the checked bag.
+function withBagReceipt(message,trip) {
+  if(trip?.bag!=='sent')return message;
+  const tag=trip.tag||true;
+  trip.bag='';
+  trip.tag=null;
+  return message+' / '+bagReceipt(tag);
+}
+
 // A passenger borrows only an aircraft mesh, never the player's saved vehicle.
 // This object outlives the origin's streamed geometry.
 export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTag) {
@@ -366,6 +375,8 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
       } else if(exit || (lost+=dt)>2) {
         // A disconnected pilot cannot strand a passenger in flight. Leave
         // beside the stopped plane, or use the game's parachute in the air.
+        // end() clears the current ticket. Keep only this flight’s pass.
+        const pass=trip===st.airTrip?trip:null;
         end();velocity.set(0,0,0);
         st.pos.set(pose.x+Math.cos(pose.yaw)*3,pose.y,pose.z-Math.sin(pose.yaw)*3);
         const ground=surfaceAt(st.pos.x,st.pos.z,pose.y);
@@ -375,7 +386,8 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
           coll.push?.(st.pos,.4,ground+.5);
         } else st.airBail=true;
         st.camPitch=.2;st.camDist=7;
-        toast(globalThis.__i18n?.tr?.('비행기에서 내렸습니다.')??'비행기에서 내렸습니다.');
+        const message=globalThis.__i18n?.tr?.('비행기에서 내렸습니다.')??'비행기에서 내렸습니다.';
+        toast(st.onGround?withBagReceipt(message,pass):message);
         return;
       }
       const {x,y,z,yaw,pitch,gear}=pose;
@@ -412,12 +424,7 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
           const [ex,ez]=(route.target.hub||route.target).entry;
           // There is no reachable belt when the destination fails to load.
           // Settle this trip only, never a newer ticket on the same player.
-          let message=run.dest.code;
-          if(trip===st.airTrip && trip?.bag==='sent'){
-            message+=' / '+bagReceipt(trip.tag||true);
-            trip.bag='';
-            trip.tag=null;
-          }
+          const message=withBagReceipt(run.dest.code,trip===st.airTrip?trip:null);
           end();st.pos.set(ex,(run.dest.abroad?field:run.dest).y,ez);velocity.set(0,0,0);
           st.onGround=true;
           toast(message);

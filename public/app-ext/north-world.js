@@ -41,6 +41,7 @@ const haejuHotel=new URL('./north-haeju-hotel.js',import.meta.url).href;
 const majonHomes=new URL('./north-majon.js',import.meta.url).href;
 const noodleHouse=new URL('./north-sinhung.js',import.meta.url).href;
 const hotelRooms=new URL('./north-jangsusan.js',import.meta.url).href;
+const chongsanHomes=new URL('./north-chongsan-homes.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const musanRoofs=new URL('./north-musan-market.js',import.meta.url).href;
@@ -98,6 +99,8 @@ export const manpoHomes={x:-69107.6,z:-393166.3,angle:150.2,y:196.5,
 
 // Centre of the three rows of low houses east of Jangchonwon.
 export const kitchenGardens={x:-100164,z:-157604};
+// Local datum at the middle of the eastern facade of Chongsan Store.
+export const chongsanStore={x:-130041.602,z:-151078.844,y:14.56,lat:38.928184038,angle:-69.4774};
 // Musu faces a road on the Sinuiju mainland. The riverfront shops and
 // greenhouses occupy different parts of Wihwa Island.
 export const musuStore={x:-228529,z:-280822.545,y:7,angle:-47.42331};
@@ -1271,6 +1274,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     majon: [39.829297706, 127.681713216, 296.370347, -0.153],
     phungo: [40.032248624, 128.14140425, 52.8918592, -0.119],
     bipaPier: [42.301702275, 130.394202967, 100.4749, -0.027],
+    chongsanStore: [38.928084859, 125.504320656, 346.255293, -0.14],
     musuStore: [40.097586969, 124.388224918, 255.009394, -0.143],
     musanMarket: [42.228293136, 129.223450078, 30.3684595, -0.093],
     hadanQuay: [40.12660157, 124.404510987, 89.346751, -0.251],
@@ -1341,6 +1345,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '함흥 마전해수욕장' ? 'majon'
       : name === '신포시 바다가양식사업소' ? 'phungo'
       : name === '비파 유람선 선착장' ? 'bipaPier'
+      : name === '청산리 청산상점' ? 'chongsanStore'
       : name === '신의주 무수식료상점' ? 'musuStore'
       : name === '무산시장' ? 'musanMarket'
       : name === '신의주 위화도 하단동 상가' ? 'hadanQuay'
@@ -1596,6 +1601,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const threshing=streetDisplays([namyang],'north-namyang.js',234);
   const lattice=streetDisplays([songhak],'north-songhak-walls.js',454);
   const smallPlots=streetDisplays([ryonphoGardens],'north-ryonpho-gardens.js',254);
+  const dryingCourt=streetDisplays([chongsanStore],'north-chongsan.js',209);
   const porters=streetDisplays([musuStore],'north-musu.js',185);
   const marketRows=streetDisplays([musanMarket],'north-musan-stalls.js',203);
   const arcade=streetDisplays([hadanQuay],'north-hadan.js',355);
@@ -1913,6 +1919,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(fences)work.push(fences);
     const lowWalls=smallPlots.refresh(x,z,collider);
     if(lowWalls)work.push(lowWalls);
+    const court=dryingCourt.refresh(x,z,collider);
+    if(court)work.push(court);
     const shopFront=porters.refresh(x,z,collider);
     if(shopFront)work.push(shopFront);
     const tables=marketRows.refresh(x,z,collider);
@@ -2115,6 +2123,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       threshing.release();
       lattice.release();
       smallPlots.release();
+      dryingCourt.release();
       porters.release();
       marketRows.release();
       arcade.release();
@@ -2198,6 +2207,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(tx===465 && (tz===-887 || tz===-888))return jungphyongHomes;
       if(tx===96 && tz===-521)return noodleHouse;
       if(tx===-198 && tz===-373)return hotelRooms;
+      if(tx===-261 && tz===-303)return chongsanHomes;
       if(tx===-201 && tz===-316)return jangchonHomes;
       if((tx===497 && (tz===-937 || tz===-936)) || (tx===498 && tz===-936))return pohangHomes;
       return walls;
@@ -2263,6 +2273,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       posang.current?.watch(treeSeason,light,pos);
       manpo.current?.watch(treeSeason);
       smallPlots.current?.watch(treeSeason);
+      dryingCourt.current?.watch(treeSeason,light,pos);
       porters.current?.watch(treeSeason,light,pos);
       marketRows.current?.watch(treeSeason,light,pos);
       arcade.current?.watch(treeSeason,light,pos);
