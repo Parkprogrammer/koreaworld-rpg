@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -162,6 +162,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'brazier') brazierWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'press') pressWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'propeller') propellerWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'roaster') roasterWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -906,4 +907,28 @@ function propellerWindow(W, l, r, sill, trim, near, open, seed) {
     W.quad([ring(j, hub, .18), ring(j + 1, hub, .18), ring(j + 1, hub * .4, .22), ring(j, hub * .4, .22)],
       [0, 0, 1], edge, S.steel, [[0, 0], [1, 0], [1, 1], [0, 1]]);
   }
+}
+
+// Coffee roaster in a converted warehouse, with a hopper, flue and cooling pan.
+function roasterWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .54) return;
+  const x = (a + b) / 2, y = sill + .085, radius = Math.min(.235, span * .41);
+  const steel = rgb('#abb1ac'), black = rgb('#28292a'), brass = rgb('#ad7b44');
+  W.box(a, b, sill, y, .018, .25, trim, S.steel, 'lr');
+  W.box(x - radius, x + radius, y, y + .94, .018, .18, black, S.steel, 'b');
+  W.cyl(x, .142, y + .94, y + 1.1, .055, .055, 8, steel, S.steel, false);
+  W.cyl(x, .142, y + 1.1, y + 1.36, .055, .147, 10, brass, S.steel);
+  W.cyl(x, .213, y + .27, y + .39, radius, radius, 12, steel, S.steel);
+  if (span > 1.1) {
+    const u = x + (seed % 2 ? -.37 : .37);
+    W.cyl(u, .107, y, 2.32, .075, .075, 8, steel, S.steel);
+    W.box(Math.min(x, u), Math.max(x, u), y + .74, y + .84, .06, .14, steel, S.steel, 'lr');
+  }
+  if (!near) return;
+  const point = (i, d) => [x + d * Math.cos(i * Math.PI / 6), y + .65 + d * Math.sin(i * Math.PI / 6), .19];
+  for (let i = 0; i < 12; i++) W.quad([point(i, .174), point(i + 1, .174), point(i + 1, .134), point(i, .134)],
+    [0, 0, 1], brass, S.steel, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  W.box(x - .086, x + .086, y + .61, y + .68, .19, .228, steel, S.steel);
+  W.cyl(x, .213, y + .39, y + .4, radius * .93, radius * .93, 12, rgb('#62402a'), S.wood);
 }
