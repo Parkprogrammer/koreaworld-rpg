@@ -49,7 +49,6 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
     active = { category, route, index, stop, x, z };
     saved.passTrip = { category, id:route.id, index };
   }
-  // Disposal must preserve imported trips.
   let disposed = false;
   function stop({ dispose = false } = {}) {
     if (disposed) return;
@@ -98,7 +97,6 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
     }
     return true;
   }
-  // Keep the original pin and checkpoint during detours.
   function detour(lat,lon,label) {
     if (disposed) return false;
     const m = map();
