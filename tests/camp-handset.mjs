@@ -79,6 +79,8 @@ try {
     assert.deepEqual(villages(), ['/data/village-programs/gw.json']);
     assert.equal(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth), true);
     await tap('야영장으로');
+    await tap('목록으로');
+    await page.locator('button').filter({ hasText: /km$/ }).first().tap();
     await tap('주변 체험마을');
     await page.getByText(source, { exact: true }).waitFor();
     assert.deepEqual(villages(), ['/data/village-programs/gw.json']);

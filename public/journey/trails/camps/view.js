@@ -16,7 +16,7 @@ export function openCamps(root, ctx, exit) {
   const labels = (list, mask) => list.filter((_, i) => mask & (1 << i)).map(s => t(s)).join(', ');
   const region = r => globalThis.__i18n?.on ? r[1] : r[0];
   const heading = p => t(seasons[p.season]) + ' / ' + place(p.district) + ' / ' + place(p.name);
-  let closed = false, controller, page, offset = 0;
+  let closed = false, controller, page, lastTrip, offset = 0;
 
   function action(text, fn, primary) {
     const b = button(text, () => { if (active() && root.contains(b)) fn(); }, primary);
@@ -41,6 +41,7 @@ export function openCamps(root, ctx, exit) {
     return muted(t('2022년 조사 기준이에요. 현재 영업이나 시설 이용을 보장하지 않아요.'));
   }
   function home() {
+    lastTrip = null;
     page = null;
     const count = book.stamps.length;
     show(action(t('코스 목록'), exit), title(t('사계절 캠핑 도장') + ' ' + count + ' / 4'),
@@ -72,6 +73,7 @@ export function openCamps(root, ctx, exit) {
       list();
     } catch {
       if (!active() || signal.aborted) return;
+      lastTrip = null;
       page = null;
       show(action(t('시도 선택'), home), action(t('다시 시도'), () => choose(i)));
     }
@@ -127,16 +129,17 @@ export function openCamps(root, ctx, exit) {
     if (offset + limit < hits.length) results.append(action(t('다음'), () => { offset += limit; draw(results); }));
   }
   // Keep only the three visible pins while returning to the same detail.
-  async function trips(p, results) {
-    const back = action(t('야영장으로'), () => detail(p, results));
+  async function trips(p) {
+    const back = action(t('야영장으로'), () => detail(p));
     show(back, title(place(p.name)), muted(t('불러오는 중')));
     controller = new AbortController();
     const { signal } = controller;
     try {
       const { compare, activities } = await import('./day-trips.js');
       if (signal.aborted || !active()) return;
-      results ??= await compare(p, signal);
+      const results = lastTrip?.pins ?? await compare(p, signal);
       if (signal.aborted || !active()) return;
+      lastTrip = { point: p, pins: results };
       const status = muted('');
       status.setAttribute('role', 'status');
       show(back, title(place(p.name)), muted(t('같은 시군구에서 야영장과 직선거리 300 m 초과, 10 km 이내인 체험마을이에요.')),
@@ -152,7 +155,10 @@ export function openCamps(root, ctx, exit) {
       if (!signal.aborted && active()) show(back, action(t('다시 시도'), () => trips(p)));
     }
   }
-  function detail(p, villages) {
+  function detail(p) {
+    const prev = lastTrip?.point;
+    if (prev && (prev.lat !== p.lat || prev.lon !== p.lon || prev.region !== p.region ||
+        prev.district !== p.district)) lastTrip = null;
     show(action(t('목록으로'), page ? list : home), title(heading(p)), notice(),
       muted(labels(seasons, p.open)), muted(labels(types, p.kinds)));
     if (p.amenities) root.append(muted(labels(extras, p.amenities)));
@@ -160,7 +166,7 @@ export function openCamps(root, ctx, exit) {
     failure.setAttribute('role', 'status');
     root.append(action(t('지도에 표시'), () => {
       if (!navigate(ctx, book, p) && active()) failure.textContent = t('경로를 불러올 수 없어요.');
-    }, true), failure, action(t('주변 체험마을'), () => trips(p, villages)));
+    }, true), failure, action(t('주변 체험마을'), () => trips(p)));
     if (!eligible(book, p)) return root.append(muted(t('이미 방문한 계절, 시군구 또는 가까운 장소예요.')));
     const hint = muted(t('게임에서 120 m 안에 걸어서 도착한 뒤 확인하세요.'));
     root.append(hint, action(t('도장 찍기'), () => {
@@ -177,6 +183,7 @@ export function openCamps(root, ctx, exit) {
   return () => {
     closed = true;
     controller?.abort();
+    lastTrip = null;
     page = null;
   };
 }
