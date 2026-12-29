@@ -76,7 +76,7 @@ export function* plane(S, { model, length, span }) {
   const rows = inner.map(([z, y, rx, ry]) => Array.from({ length: SIDES }, (_, j) => { const t = j / SIDES * 2 * PI + PI / SIDES; return [rx * cos(t), y + ry * sin(t), z]; }));
   skin(S, rows, (i, j) => (abs(inner[i][0] - cut[0]) < .01 && door(j) ? null : LINING), { closed: true, flip: true });
   const w = z => { const i = Math.max(1, rings.findIndex(r => r[0] >= z)), [p, q] = [rings[i - 1], rings[i]], k = (z - p[0]) / (q[0] - p[0]), cy = p[1] + (q[1] - p[1]) * k, rx = p[2] + (q[2] - p[2]) * k, ry = p[3] + (q[3] - p[3]) * k; return rx * Math.sqrt(Math.max(0, 1 - ((C.floor - cy) / ry) ** 2)) - .05; };
-  S.quad([-w(a), C.floor, a], [w(a), C.floor, a], [w(cut[0]), C.floor, cut[0]], [-w(cut[0]), C.floor, cut[0]], CARPET); S.quad([-w(cut[0]), C.floor, cut[0]], [w(cut[0]), C.floor, cut[0]], [w(b), C.floor, b], [-w(b), C.floor, b], CARPET);
+  S.quad([w(a), C.floor, a], [-w(a), C.floor, a], [-w(cut[0]), C.floor, cut[0]], [w(cut[0]), C.floor, cut[0]], CARPET); S.quad([w(cut[0]), C.floor, cut[0]], [-w(cut[0]), C.floor, cut[0]], [-w(b), C.floor, b], [w(b), C.floor, b], CARPET);
   for (const [z, way] of [[a, 1], [b, -1]]) S.box(0, C.floor, z, 2.6, 2.35, .06, LINING, { bottom: way > 0 });
   for (let z = cut[1] + 1.1; z < b - 1; z += 1.25) for (const s of [-1, 1]) { S.box(s * .88, C.floor + .2, z, .62, .22, .5, SEAT, { bottom: true }); S.box(s * .88, C.floor + .42, z - .24, .62, .66, .12, SEAT); }
   const rise = C.floor, n = Math.ceil(rise / .19) * .25; stair(S, w((cut[0] + cut[1]) / 2) + .85, 0, (cut[0] + cut[1]) / 2 - n - .45, rise, .9, 1, STEEL);

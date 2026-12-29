@@ -21,7 +21,7 @@ export function hull(S, length, lines, paint, { steps = 26 } = {}) {
   }
   for (let i = 0; i < steps; i++) {
     const [[a, ay, az]] = [rows[i].at(-1)], [b, by, bz] = rows[i + 1].at(-1);
-    S.quad([-a, ay, az], [a, ay, az], [b, by, bz], [-b, by, bz], paint.deck);
+    S.quad([a, ay, az], [-a, ay, az], [-b, by, bz], [b, by, bz], paint.deck);
   }
   return { z, t, deck: v => along(lines.deck, t(v)), wide: v => along(lines.wide, t(v)) };
 }

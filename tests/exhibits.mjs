@@ -71,6 +71,19 @@ for (const [id, site] of Object.entries(SITES)) {
     if (breadth) assert(wide > breadth * .96 && wide < breadth * 1.06 + rowed, `${id} ${e.ko}: ${wide.toFixed(1)} m wide, not ${breadth}`);
     if (e.span || e.wide) assert(Math.abs(hi[1] - e.high) < e.high * .05, `${id} ${e.ko}: ${hi[1].toFixed(1)} m high, not ${e.high}`);
     frames.push([e, frameOf(e, x0, z0, () => 0)]);
+    // what one stands on is drawn from above: under the head of a walker the next face that looks up is at his feet
+    for (const [x, y, z] of e.kind === 'plane' ? (e.model === 'c54' ? [[0, 2.75, 2], [.3, 2.75, -4.3], [0, 2.75, -5.4]] : []) : gates.map(([at, side]) => { const q = kind.edge(e, at); return [side * (q.x - 1.2), q.y, at]; })) {
+      let seen = -Infinity;
+      for (let i = 0; i < o.p.length; i += 9) {
+        const [ax, ay, az, bx, by, bz, cx, cy, cz] = o.p.subarray(i, i + 9), up = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+        if (up <= 1e-9) continue; // seen from below or on edge
+        const u = ((bz - az) * (x - ax) - (bx - ax) * (z - az)) / up, v = ((cx - ax) * (z - az) - (cz - az) * (x - ax)) / up;
+        if (u < 0 || v < 0 || u + v > 1) continue;
+        const h = ay + (cy - ay) * u + (by - ay) * v;
+        if (h < y + 1.5) seen = Math.max(seen, h);
+      }
+      assert(Math.abs(seen - y) < .15, `${id} ${e.ko}: the floor at ${x.toFixed(1)}, ${z} is drawn at ${seen.toFixed(2)}, not ${y}`);
+    }
     // words
     for (const s of [e.ko, e.type, ...e.notes]) if (/[가-힣]/.test(s)) known(s);
     for (const [s] of boardLines(e, s => s)) known(s);
