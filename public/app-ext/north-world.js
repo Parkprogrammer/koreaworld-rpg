@@ -123,6 +123,20 @@ export const rajinLanding={x:294031.835,z:-514038.695,angle:-135.510341,clear:[[
 export const bipaPier={x:301450.48,z:-525369.02,angle:7.361792,clear:[[-6.1,0,18.1,10.6]]};
 export const ryonphoGardens={x:48804,z:-248020.42,angle:-.67,lat:39.8,y:3,clear:
   [-73.37,-36.4,.47,37.94,75.16].flatMap(u=>[[u,25.24,26.8,39.76],[u,69.93,26.8,41.66]])};
+// Taechong-ri, Unpha. Fit the estimated rows to the mapped lanes.
+// The second block in the north already has three mapped outlines.
+export const taechong={x:-104498.12,z:-96426.91,angle:-9.5,y:9,clear:[]};
+{
+  const columns=[-136.76,-118.48,-92.42,-75.40,-49.66,-30.56,-4.66,13.3,39.43,57.21,83.34,101.76,127.87];
+  for(const v of [-74.01,-51.59,-16,19.98,39.04,58.11,77.21]){
+    for(const [i,u]of columns.entries()){
+      const old=i===2||i===3;
+      if((old&&v===-74.01)||.817*u+v>117.4)continue;
+      // clearTrees adds 3.1 metres on every side. Leave the lanes alone.
+      taechong.clear.push([u,old&&v===-51.59?-50.13:v,8.42,9.61]);
+    }
+  }
+}
 export const namyang={x:253778.45,z:-596851.39,y:97.3,angle:0};
 export const songhak={x:223430.22,z:-534972.56,angle:29.69,lat:42.388,y:301};
 export const jungphyongGreen={x:232700,z:-443489};
@@ -704,7 +718,9 @@ function stationCourt({x,z,h,rot,tr}) {
 // Rotated surfaces are feathered into the unmodified hillside.
 function siteGrades(sites) {
   const cells=new Map(),runs=runEdges(sites.find(p=>p.pistes)?.pistes);
-  for(const p of sites)for(const [index,area] of [...(p.pads||[]),...(p.clear||[])].entries()){
+  // The estimated lots at Unpha use the tree clearance index without
+  // registering their individual homes on the map or grading the road.
+  for(const p of [taechong,...sites])for(const [index,area] of [...(p.pads||[]),...(p.clear||[])].entries()){
     const [x,z,w,d,y,f=0,a=0,slope=0]=area;
     const ground=p.grassEstimated?.includes(index)?2:0;
     const yaw=p.angle*Math.PI/180,r=yaw+a*Math.PI/180;
@@ -1198,6 +1214,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     wihwaFarm: [40.130152295, 124.419823307, 112.065398, 0.033],
     chongbong: [41.799690387, 128.319593499, 99.2, -0.201],
     ryonphoVillage: [39.801930904, 127.530554985, 128.519, -.094],
+    taechong: [38.435540373, 125.793451873, 327.6617555, 0.038],
     namyang: [42.945947237, 129.853646445, 332.2588997, 0.068],
     songhak: [42.388055734, 129.509577848, 31.4667, 0.046],
     jungphyongVillage: [41.564182311, 129.615972765, 215.12, 0.123],
@@ -1258,6 +1275,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '신의주 위화도 온실농장' ? 'wihwaFarm'
       : name === '삼지연 청봉거리' ? 'chongbong'
       : name === '련포 농장마을' ? 'ryonphoVillage'
+      : name === '은파군 대청리 살림집' ? 'taechong'
       : name === '온성 남양농장' ? 'namyang'
       : name === '송학리 농촌마을' ? 'songhak'
       : name === '중평 농장마을' ? 'jungphyongVillage'
@@ -1493,6 +1511,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const inshore=streetDisplays([rajinLanding],'north-rajin-landing.js',265);
   const farmPier=streetDisplays([phungo],'north-sinpho.js',385);
   const jetty=streetDisplays([bipaPier],'north-bipa-pier.js',334);
+  const cottagesAtUnpha=streetDisplays([taechong],'north-taechong.js',494);
   const threshing=streetDisplays([namyang],'north-namyang.js',234);
   const lattice=streetDisplays([songhak],'north-songhak-walls.js',454);
   const smallPlots=streetDisplays([ryonphoGardens],'north-ryonpho-gardens.js',254);
@@ -1746,6 +1765,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if (!scene || signal.aborted) return;
     lastX=x;lastZ=z;
     const work=[],details=landing?[]:null;
+    const unphaRows=cottagesAtUnpha.refresh(x,z,collider);
+    if(unphaRows)work.push(unphaRows);
     const gardens=stationGardens(x,z,collider);
     if(gardens)work.push(gardens);
     const farm=farmBank.refresh(x,z,collider);
@@ -1982,6 +2003,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       inshore.release();
       farmPier.release();
       jetty.release();
+      cottagesAtUnpha.release();
       threshing.release();
       lattice.release();
       smallPlots.release();
@@ -2112,6 +2134,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       hotelSquare.current?.watch(treeSeason,light);
       bookWalk.current?.watch(treeSeason);
       parkGate.current?.watch(treeSeason);
+      cottagesAtUnpha.current?.watch(pos,treeSeason,light);
       threshing.current?.watch(treeSeason,light,pos);
       lattice.current?.watch(pos,treeSeason);
       potatoField.current?.watch(treeSeason,light,pos);

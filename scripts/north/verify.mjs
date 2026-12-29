@@ -28,6 +28,7 @@ import { detailPlanes, Model } from './model-kit.mjs';
 import { jangsusan } from '../../public/app-ext/north-world.js';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
+import { taechong } from '../../public/app-ext/north-world.js';
 import { namyang } from '../../public/app-ext/north-world.js';
 import { service, streetcars } from '../../public/app-ext/north-transit.js';
 import { locate, crossing } from '../../public/app-ext/crossing.js';
@@ -4737,6 +4738,28 @@ assert.ok(!fleet.children.some(m=>m.visible));
   assert(!near());
   delete collider.byChunk;
 }
+// Approach from the field and leave while the first tile is loading.
+// Re-enter, then check both batches have left the southern scene.
+{
+  const {x,z}=taechong,names=['KP Taechong houses','KP Taechong courtyards'];
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  for(const key of names)assert.ok(!scene.getObjectByName(key));
+  for(const visit of [1,2]){
+    await local.prime(x,z,collider);
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    const [far,near]=names.map(k=>scene.getObjectByName(k));
+    assert.equal(far.count+near.count,79);
+    assert.ok(near.visible&&near.count<=12);
+    const occupied=boxes.length;
+    await local.prime(0,0,collider);
+    assert.ok(boxes.length<occupied);
+    assert.equal(far.parent,null);
+    assert.equal(near.parent,null);
+  }
+}
+
 // Reuse the actual railway renderer, KP page, station deck, crossing
 // controller and optional fleet. A raised kerb once lifted the entire
 // train when the shoulder samples landed on the platform.
