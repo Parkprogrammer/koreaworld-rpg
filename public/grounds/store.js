@@ -29,9 +29,11 @@ export async function fetchFile(name) {
 const key = (i, j) => i >= -16384 && i < 16384 && j >= -16384 && j < 16384
   ? i * 32768 + j + 16384 : i + ',' + j;
 
+const squareOf = (x, z) => key(Math.floor(x / SQUARE), Math.floor(z / SQUARE));
+
 /** Store a single site directly. Only crowded squares need a list, in source order. */
 function put(tile, s) {
-  const k = key(Math.floor(s.x / SQUARE), Math.floor(s.z / SQUARE));
+  const k = squareOf(s.x, s.z);
   const old = tile.of.get(k);
   if (!old) tile.of.set(k, Array.isArray(s) ? [s] : s);
   else if (Array.isArray(old)) old.push(s);
@@ -43,7 +45,7 @@ function put(tile, s) {
  * decode(row, x, z, i): a site { x, z, r, ... } from the numbers of a row, whose middle is x, z in metres.
  * near(x, z, r): the sites of the tiles that have come, whose circle reaches within r. Always the same objects while their tile is kept.
  */
-export function createStore(group, decode, { get = fetchFile, clock = Date.now } = {}) {
+export function createStore(group, decode, { get = fetchFile, clock = Date.now, indexTile } = {}) {
   const tiles = new Map();
   let known = null;
   let asked = false;
@@ -62,11 +64,18 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now }
   async function load(gx, gz, k, tile) {
     try {
       const bytes = await get(tileName(group, gx, gz));
+      const current = () => tiles.get(k) === tile;
+      if (!current()) return;
+      if (indexTile) {
+        const result = await indexTile(bytes, gx * TILE, gz * TILE, squareOf, decode, current);
+        if (current()) Object.assign(tile, result);
+        return;
+      }
       const read = { of: new Map(), most: 0 };
       let i = 0;
       for (const row of tileRows(bytes)) {
         if (i && i % AT_ONCE === 0) await yieldBatch();
-        if (tiles.get(k) !== tile) return; // dropped while it was on its way
+        if (!current()) return; // dropped while it was on its way
         const s = decode(row, gx * TILE + row[0] / 10, gz * TILE + row[1] / 10, i++);
         if (s) put(read, s);
       }
@@ -122,7 +131,14 @@ export function createStore(group, decode, { get = fetchFile, clock = Date.now }
             const bucket = tile.of.get(key(i, j));
             if (!bucket) continue;
             if (Array.isArray(bucket)) {
-              for (const s of bucket) if (Math.hypot(s.x - x, s.z - z) < r + s.r) out.push(s);
+              for (const s of bucket) {
+                // A square often holds hundreds of bucket. Only check the circle inside its bounds.
+                const limit = r + s.r;
+                const dx = s.x - x;
+                if (Math.abs(dx) >= limit) continue;
+                const dz = s.z - z;
+                if (Math.abs(dz) < limit && Math.hypot(dx, dz) < limit) out.push(s);
+              }
             } else if (Math.hypot(bucket.x - x, bucket.z - z) < r + bucket.r) out.push(bucket);
           }
         }
