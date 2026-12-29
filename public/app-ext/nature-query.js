@@ -97,27 +97,54 @@ for (const [alias, key] of Object.entries({
   강원도: '강원', 전라북도: '전북', 전라남도: '전남', 제주도: '제주',
 })) provinces.set(alias, provinceKeys[key]);
 
-// Accept a complete district plus a campsite category, never a fragment
-// of an operator name. Preserve the normal province and homonym filters.
-function campTokens(parts, romanizeKo) {
+// Recognise only an entire district plus a category. Short forms without
+// the administrative suffix might instead be names of individual sights.
+function districtTokens(parts, romanizeKo) {
   if (parts.length === 1 || (parts.length === 2 && provinces.has(parts[0]))) {
-    const joined = /^([가-힣]+[시군구])(캠핑장|야영장)$/.exec(parts.at(-1));
+    const joined = /^([가-힣]+[시군구])([가-힣]+)$/.exec(parts.at(-1));
     if (joined && localities.get(joined[1]) === joined[1]) {
-      parts.splice(-1, 1, joined[1], joined[2]);
+      // Short boroughs can also begin real names such as 동구산 and 동구섬.
+      if (parts.length === 1 && joined[1].length === 2 && joined[2].length === 1) return;
+      const kind = category(joined[2]);
+      if (kind && (kind !== 'camp' || /^(캠핑장|야영장)$/.test(joined[2]))) {
+        parts.splice(-1, 1, joined[1], joined[2]);
+      }
     }
     return;
   }
-  // English County denotes 군 specifically. A city with the same stem
-  // cannot stand in for it, and non-camping queries keep their old plan.
-  let i;
-  if (parts.length === 3 && /^county$/i.test(parts[1])) i = 0;
-  else if (parts.length === 4 && /^in$/i.test(parts[1]) && /^county$/i.test(parts[3])) i = 2;
-  else return;
-  const type = parts[i ? 0 : 2];
-  if (!/^[a-z]+$/i.test(type) || category(type) !== 'camp' || !/^[a-z]+$/i.test(parts[i])) return;
-  const district = locality(parts[i], romanizeKo);
-  if (district?.endsWith('군') && districtKey(district, romanizeKo) === parts[i].toLowerCase()) {
-    parts.splice(i + 1, 1);
+  // English searches may explicitly distinguish the two Goseong counties.
+  // Parse the province only in a district category query, never in a name.
+  if (parts.length < 3 || parts.length > 5 || !romanizeKo) return;
+  const first = /^city$/i.test(parts[1]) ? '' : englishProvince(parts[0]), last = englishProvince(parts.at(-1));
+  const province = first || last;
+  const begin = first ? 1 : 0, end = parts.length - (!first && last ? 1 : 0);
+  const reverse = /^in$/i.test(parts[begin + 1]);
+  const district = parts[begin + (reverse ? 2 : 0)];
+  const type = parts[reverse ? begin : end - 1];
+  const width = end - begin - (reverse ? 2 : 1);
+  if (!/^[a-z]+$/i.test(type) || !category(type) || !/^[a-z-]+$/i.test(district)) return;
+  const label = locality(district, romanizeKo);
+  if (!label) return;
+  if (width === 2) {
+    const suffix = parts[reverse ? end - 1 : begin + 1].toLowerCase();
+    const word = label.endsWith('군') ? 'county' : label.endsWith('시') ? 'city' : 'district';
+    if (word !== suffix || districtKey(label, romanizeKo) !== district.toLowerCase()) return;
+  } else if (width !== 1 || !province) return;
+  parts.splice(0, parts.length, label, type);
+  if (province) parts.unshift(province);
+}
+
+function englishProvince(token) {
+  switch (token.toLowerCase().replace(/-do$/, '')) {
+    case 'gangwon': return '강원';
+    case 'gyeonggi': return '경기';
+    case 'chungnam': case 'chungcheongnam': return '충남';
+    case 'chungbuk': case 'chungcheongbuk': return '충북';
+    case 'jeonnam': case 'jeollanam': return '전남';
+    case 'jeonbuk': case 'jeollabuk': return '전북';
+    case 'gyeongnam': case 'gyeongsangnam': return '경남';
+    case 'gyeongbuk': case 'gyeongsangbuk': return '경북';
+    case 'jeju': return '제주';
   }
 }
 
@@ -129,7 +156,7 @@ export function queryPlan(raw, romanizeKo) {
     .replace(/([가-힣])\\(?=\s|$)/g, '$1').replace(/[().,]/g, ' ').trim();
   if (text.length > 80 || !/^[가-힣a-zA-ZÀ-ž0-9][가-힣a-zA-ZÀ-ž0-9\s'-]*$/.test(text)) return;
   const parts = text.split(/\s+/);
-  campTokens(parts, romanizeKo);
+  districtTokens(parts, romanizeKo);
   let province = '', region = '';
   // A place can itself be a district stem ("안산 옹진군"). Prefer the
   // explicit district over an abbreviated name at the opposite end.
