@@ -72,10 +72,10 @@ function delayFeeders(legs, services, query) {
     const origin = latestOrigin(service, feeder.end, deadline, query);
     const delay = origin + service.elapsed[feeder.end] - feeder.arrive;
     if (delay <= 0) continue;
-    // As with alternate lines, never trade a published run for an
-    // interpolated one just to shorten the wait at the interchange.
+    // Keep explicit published origins on a partially interpolated line.
+    // Across calendar days the latest feasible service still wins.
     const inferred = originEstimated(service, origin);
-    if (inferred && !originEstimated(service, feeder.depart - service.elapsed[feeder.start])) continue;
+    if (inferred && service.publishedOrigins?.includes(feeder.depart - service.elapsed[feeder.start])) continue;
     feeder.depart += delay;
     feeder.arrive += delay;
     feeder.estimated = inferred || service.travelEstimated;
