@@ -78,6 +78,63 @@ sim.tick([g, h], 14);
 assert.equal(sim.so.say.length, 2);
 sim.tick([g], .1);
 assert.equal(sim.so.say.length, 0, 'no reply after the companion leaves');
+sim.tick([g], .5);
+assert.ok(!g._cp && !h._cp, 'both are available even if one left the roster');
+for (const reason of ['floor', 'person', 'identity', 'bus', 'seated', 'separated', 'crossing', 'scene']) {
+  const [left, right] = pair(30);
+  const both = [left, right];
+  if (reason === 'scene') {
+    // Two citizens reconciled and continued along the same path.
+    left._cp = right; right._cp = left; right.x = .8;
+  } else left._sj = right._sj = 0;
+  sim.tick(both, .6);
+  right.y = left.y;
+  sim.tick([right, left], 14);
+  assert.equal(sim.so.say.filter(q => q.walkWith).length, 2, reason);
+  if (reason === 'person') right.npc = { ...right.npc, uuid: 'new occupant' };
+  if (reason === 'identity') right.npc.uuid = 'new occupant';
+  if (reason === 'bus') { right._rd = 1; right.st = { in: true }; }
+  if (reason === 'seated') right.sit = true;
+  if (reason === 'floor') right.y = 4.5;
+  if (reason === 'separated' || reason === 'crossing') right.z += 5;
+  if (reason === 'crossing') right._crossWalk = true;
+  if (reason === 'scene') continue;
+  sim.tick(both, .05);
+  assert.ok(!sim.so.say.some(q => q.walkWith), reason + ' interrupts the exchange');
+  sim.tick(both, .6);
+  sim.tick(both, 7);
+  if (reason === 'crossing') {
+    assert.ok(left._cp === right && right._cp === left, 'wait for the other pedestrian');
+    right._crossWalk = false; right.z = left.z;
+    sim.tick([right, left], 21);
+    assert.equal(sim.so.say.filter(q => q.walkWith).length, 2, 'resume once together');
+  } else assert.ok(!left._cp && !right._cp, reason + ' releases both');
+}
+{
+  const [a, b] = pair(30);
+  a._sj = b._sj = 0;
+  sim.tick([a,b], .6);
+  b.y = a.y;
+  b.wsPh = true;
+  sim.tick([a,b], 14);
+  assert.ok(a._wt.focus && a._wt === b._wt);
+  assert.equal(sim.so.say.length, 0, 'wait for a phone call or a reader');
+  b.wsPh = false; b.wsB = .4;
+  sim.tick([b,a], .55);
+  assert.equal(sim.so.say.length, 0, 'the hand is still coming down');
+  b.wsB = 0;
+  sim.tick([b,a], .55);
+  assert.equal(sim.so.say.length, 2, 'talk once both are ready');
+  b.cmp = a.npc.uuid;
+  sim.tick([a,b], .55);
+  assert.equal(sim.so.say.length, 2, 'a companion holding the same hand can still answer');
+  a.wsPh = true;
+  sim.tick([a,b], .05);
+  assert.equal(sim.so.say.length, 0, 'a new call interrupts the pending reply');
+  sim.tick([a,b], 5);
+  assert.ok(!a._wt.focus, 'the pair need not keep their phones away after the exchange');
+}
+sim.tick([], 1);
 console.log('[PASS] Street meetings wait for arrival, keep matched replies, respect barriers and release interrupted peers');
 
 // Reuse the actual simulator and its Korean lines, with the actors in reverse order.

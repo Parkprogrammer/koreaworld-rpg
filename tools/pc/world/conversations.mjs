@@ -490,7 +490,10 @@ export function installConversations({origin,budget,cues}) {
           const k=beat(s,delay,speaking ? .64 : .78);
           const interest=walk ? .68*envelope(s,len,.48) : .68;
           yaw=(target-face[1])*interest;
-          if (walk) yaw*=.75;
+          // A companion falling in behind can still hear the line. Fade
+          // the glance and the outside hand as they leave the visual field.
+          const across=walk?rise((2.1-Math.abs(turnTo))/.52):1;
+          if (walk) yaw*=.75*across;
           bend=k*(speaking ? .031 : formal ? .085 : .058)*(walk ? .5 : 1);
           if (friendly) joy=k*(formal ? .11 : .23);
           if (!speaking) {
@@ -501,7 +504,7 @@ export function installConversations({origin,budget,cues}) {
             // A companion keeps a smaller gesture on the outside hand.
             if (walk) side=turnTo>0?1:-1;
             const emphatic=!walk && !formal && seed<.32 && !third;
-            move(emphatic?'talk_both':'talk_hand',s-.08,walk ? .38 : formal ? .64 : .86,len-.12);
+            move(emphatic?'talk_both':'talk_hand',s-.08,walk ? .38*across : formal ? .64 : .86,len-.12);
           }
         }
         // Estimate the standing eye line as in npc-life.js. Only a little
@@ -515,7 +518,10 @@ export function installConversations({origin,budget,cues}) {
           const line=Math.atan2(dy,Math.max(.42,Math.sqrt(distance(a,peer))-.4));
           bend+=clamp(.32*line,-.052,.093);
         }
-        if (Math.abs(turnTo)>2.1 && !staged) yaw=bend=joy=brow=voice=strength=0;
+        if (Math.abs(turnTo)>2.1 && !staged) {
+          yaw=bend=joy=brow=strength=0;
+          if (turn?.kind!=='walk') voice=0;
+        }
       } else last.mode=null;
       const follow=1-Math.exp(-dt*(peer?12:8));
       // In a three-person exchange the next speaker may be on the other

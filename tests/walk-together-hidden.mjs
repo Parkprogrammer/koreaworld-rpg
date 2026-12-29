@@ -36,6 +36,23 @@ assert.ok(!r.moved && !r.a._cp && !r.b._cp, 'visible walker is not moved');
 // the place it would appear is in view: no one is moved either
 r = run((x, z) => !(x === 50 && z === 0));
 assert.ok(!r.moved && !r.a._cp && !r.b._cp, 'no one appears in view');
+// Both starts are hidden, but the shoulder next to either person would
+// be visible, or would be outside the pavement.
+const starts = (x, z) => x === 50 && z === 0 || x === 0 && z === 50;
+r = run(starts);
+assert.ok(!r.a._cp && !r.b._cp && r.a.x === 50 && !r.moved, 'do not step into view');
+sim.o.ok = starts;
+r = run(() => true);
+assert.ok(!r.a._cp && !r.b._cp && r.a.x === 50 && !r.moved, 'no space beside the walker');
+delete sim.o.ok;
+// A boarding, an escort or a navigation route owns its walker even if
+// the other member of the family has just appeared.
+for (const state of [{ _rd: 1 }, { _rb: {} }, { _np: {} }, { _nq: [] }, { _g: [20,0] }, { cmp: 'leader' }, { _escort: {} }, { sit: true }]) {
+  const [first, second] = family();
+  Object.assign(second, state);
+  sim.tick([first, second], .6);
+  assert.ok(!first._cp && !second._cp && first.x === 50 && second.z === 50, Object.keys(state)[0]);
+}
 // the feet height goes to the view check when known
 const feet = [];
 run((x, z, y) => (feet.push(y), true));

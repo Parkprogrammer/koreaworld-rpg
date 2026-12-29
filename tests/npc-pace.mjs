@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { streetPace, schedulePace } from '../public/npc/pace.js';
+import { companionTurn, streetPace, schedulePace } from '../public/npc/pace.js';
 import { hashString } from '../public/npc/core.js';
 import { stepGait } from '../public/npc/gait.js';
 import { pedestrianFlow } from '../public/npc/walking.js';
@@ -133,4 +133,66 @@ for (let i = 0; i < 600; i++) {
   a.x += flow.steer(a, 1, 0, v, 1 / 60).scale * v / 60;
 }
 assert.ok(fastest > 2.65 && a.x < 11.4 && a.x > 11 && a._pace === a.spd);
-console.log('[PASS] NPC pace, schedules, safe crossings, companions, queue and weather at 30/60/120 Hz');
+
+// A companion on a clear pavement can gain on the other after a short
+// delay. Both still use their own paths and the usual acceleration limits.
+for (const hz of [15, 30, 60, 120]) for (const singleFile of [false, true]) {
+  const a = person(), b = person(), dt = 1 / hz;
+  a.pts = b.pts = [0, 0, 100, 0];
+  a.d = b.d = 1;
+  Object.assign(a, { _cp: b, x: 0, y: 0, z: 0, gaitMode: 1, spd: 1.57 });
+  Object.assign(b, { _cp: a, x: -1.1, y: 0, z: singleFile ? .2 : .8, gaitMode: 1, spd: 1.12 });
+  for (let i = 0; i < 16 * hz; i++) {
+    if (i === 6 * hz) b.x -= .92;
+    for (const p of i % 2 ? [a, b] : [b, a]) {
+      const v = p._pace ?? p.spd;
+      const next = streetPace(p, dt, false, false, 1, 0);
+      assert.ok(next - v <= 1.55 * dt + 1e-8 && v - next <= 3.6 * dt + 1e-8);
+      assert.ok(next >= .7 * p.spd && next <= p.spd + .16 + 1e-8);
+      p.x += next * dt;
+    }
+    if (singleFile) assert.ok(a.x - b.x > .65, 'leave room when directly behind');
+    if (i % (6 * hz) === 6 * hz - 1) assert.ok(Math.abs(a.x - b.x - (singleFile ? .85 : .16)) < .16);
+  }
+  assert.equal(b.z, singleFile ? .2 : .8);
+  b.x = a.x - 2;
+  for (const [wet, near] of [[true, false], [false, true]]) {
+    b._pace = b.spd;
+    assert.ok(streetPace(b, dt, wet, near, 1, 0) <= b.spd, 'no catch-up burst');
+  }
+  for (const other of [{ y: 4 }, { xg: 1 }, { _crossWalk: true }, { _cp: undefined }, { pts: [] }, { d: -1 }, { wt: 1 }]) {
+    a._pace = a.spd;
+    const prev = { ...b };
+    Object.assign(b, other);
+    assert.equal(streetPace(a, dt, false, false, 1, 0), a.spd);
+    assert.equal(b.x, prev.x);
+    for (const key of Object.keys(other)) b[key] = prev[key];
+  }
+}
+
+// At a fork the second person can only follow a currently legal exit.
+{
+  const path = {}, next = {}, on = [next, 0], back = [next, 1], other = [{}, 0];
+  const exits = [other, back, on];
+  const a = { x: 0, z: 0, y: 2, d: 1, ch: path };
+  const b = a._cp = { _cp: a, x: .8, z: .2, y: 2, pCh: path, ch: next, d: 1 };
+  assert.equal(companionTurn(a, exits), on);
+  assert.equal(companionTurn(a, [other, back]), undefined, 'closed or wrong direction');
+  for (const blocked of [{ _g: [1,2] }, { pCh: {} }, { y: 4 }, { x: 4 }, { _rd: 6 }, { _cp: null }]) {
+    const copy = { ...b, ...blocked };
+    a._cp = copy;
+    assert.equal(companionTurn(a, exits), undefined);
+  }
+  a._cp = b;
+  b._np = { via: back, from: true };
+  assert.equal(companionTurn(a, exits), back);
+  assert.equal(companionTurn(a, [on]), undefined);
+  a._g = [1,2];
+  assert.equal(companionTurn(a, exits), undefined, 'keep an assigned destination');
+  delete a._g;
+  assert.ok(!a._np && !a.xg, 'the signal and crossing path remain independent');
+  a.d = -1;
+  assert.equal(companionTurn(a, exits), undefined, 'opposite end');
+}
+
+console.log('[PASS] NPC pace, schedules, safe crossings, companions, queue and weather at 15/30/60/120 Hz');

@@ -638,7 +638,9 @@ export function create(capBuf, o = {}) {
   const interrupted = a => a.ab || a.kdT || a.hl || a.xg || a._crossWalk || a.talkT > 0 || a.grT > 0 || a.specT > 0;
   // Companions snap to a sidewalk or approach over flat ground. Never
   // move a walker from the viaduct to somebody on the street below.
-  const free = (a, t) => !a.ch?.sky && !a.ch?.wy && !a._cp && !a.st && !(a.wt > 0) && !(a.wv > 0) && !interrupted(a) && a.activity !== 'exercise_run' && !((a._mt || -1e9) > t - 60);
+  const assigned = (a, peer) => a.ab || a.sit || a.stall || a._rd || a._rb || a._escort ||
+    a.cmp && a.cmp !== peer?.npc?.uuid;
+  const free = (a, t) => !assigned(a) && !a._np && !a.ch?.sky && !a.ch?.wy && !a._cp && !a.st && !(a.wt > 0) && !(a.wv > 0) && !interrupted(a) && a.activity !== 'exercise_run' && !((a._mt || -1e9) > t - 60);
   // The approach uses a short straight walk. Only reserve it on continuous,
   // unobstructed pavement. Actors further apart can meet as their paths converge.
   const meetings = [];
@@ -733,16 +735,48 @@ export function create(capBuf, o = {}) {
     e.style.cssText = 'position:fixed;left:0;top:0;z-index:25;pointer-events:none;max-width:200px;padding:4px 10px;border-radius:14px;background:#fffffff2;color:#1f2937;font:600 12px system-ui,sans-serif;box-shadow:0 2px 8px #0003;white-space:nowrap;display:none';
     document.body.appendChild(e); return bubs[i] = e;
   }
+  // A route can outlive either walker. Keep one clock per pair and bind
+  // it to the two people, even if a crowd slot gets a new occupant.
+  function startWalk(a, b) {
+    a._cp = b; b._cp = a;
+    a._wt = b._wt = { a, b, na: a.npc, nb: b.npc, ua: a.npc.uuid, ub: b.npc.uuid,
+      checked: so.t, next: so.t + 4 + (a.hs0 % 9) };
+  }
+  const sameWalk = w => w.a.npc === w.na && w.b.npc === w.nb &&
+    w.na.uuid === w.ua && w.nb.uuid === w.ub && w.a._cp === w.b && w.b._cp === w.a;
+  // Height can be pending for one step after moving onto the pavement.
+  const level = (a, b) => a.y == null || b.y == null || Math.abs(a.y - b.y) < 1.05;
+  function checkWalk(a, all) {
+    const b = a._cp, w = a._wt;
+    if (w?.checked === so.t) return;
+    if (b?._cp === a && a.npc && b.npc && !assigned(a, b) && !assigned(b, a) && level(a, b) && all.includes(b) &&
+        w === b._wt && (!w || sameWalk(w))) {
+      const d = (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+      if (d < 64) {
+        // A street scene can also leave two walkers on the same route.
+        if (!w) return startWalk(a, b);
+        w.checked = so.t;
+        // Allow a short wait at a crossing or behind other pedestrians.
+        if (d <= 3.5 ** 2 || a.xg || b.xg || a._crossWalk || b._crossWalk) w.apart = null;
+        else if (w.apart == null) w.apart = so.t;
+        if (w.apart == null || so.t - w.apart < 6) return;
+      }
+    }
+    a._cp = a._wt = undefined;
+    if (b?._cp === a) b._cp = b._wt = undefined;
+  }
+  const phoneBusy = a => a.wsPh || a.gesture === 'phone';
   function together(a, b, all) {
-    return a._cp === b && b._cp === a && !interrupted(a) && !interrupted(b) &&
+    return a._wt && a._wt === b._wt && sameWalk(a._wt) && level(a, b) &&
+      !a.st && !b.st && !assigned(a, b) && !assigned(b, a) && !interrupted(a) && !interrupted(b) &&
       Math.hypot(a.x - b.x, a.z - b.z) <= 2.6 && all.includes(a) && all.includes(b);
   }
   function tick(all, dt) {
     so.t += dt; so.all = all; mindPoll(dt); const J = so.J; if (!J) return;
     if (meetings.length) updateMeetings(all);
     // 말풍선: J.bubble 초 동안만 머리 위에 띄운다
-    so.say = so.say.filter(q => !q.meeting?.closed && so.t < q.t0 + (J.bubble || 1.9) &&
-      (!q.walkWith || together(q.a, q.walkWith, all)));
+    if (so.say.length) so.say = so.say.filter(q => !q.meeting?.closed && so.t < q.t0 + (J.bubble || 1.9) &&
+      (!q.walkWith || !phoneBusy(q.a) && !phoneBusy(q.walkWith) && together(q.a, q.walkWith, all)));
     let bi = 0;
     for (const q of so.say) {
       if (so.t < q.t0 || !V) continue;
@@ -755,7 +789,10 @@ export function create(capBuf, o = {}) {
     for (let i = bi; i < bubs.length; i++) bubs[i].style.display = 'none';
     if ((so.acc += dt) < 0.5) return; so.acc = 0;
     const L = [];
-    for (const a of all) if (a.isCrowd && a.npc?.sim && !a.ab) { L.push(a); a.npc.ties = []; }
+    for (const a of all) {
+      if (a._cp || a._wt) checkWalk(a, all);
+      if (a.isCrowd && a.npc?.sim && !a.ab) { L.push(a); a.npc.ties = []; }
+    }
     // 함께 걷기: 새로 나타난 시민이 가족(또는 같은 팀, 같은 반)과 같이 나왔으면, 플레이어 눈에 띄지 않는 거리(J.hideR m 밖)에서
     // 한 사람을 다른 사람 옆으로 옮겨 같은 길을 나란히 걷게 한다. 나란히 걷는 짝은 가끔 짧게 이야기한다.
     // 거리만 보면 카메라 35 m 앞, 눈에 보이는 사람도 가족 옆으로 순간이동했다: 시야 확인(o.unseen, npc.js ridersUnseen)도 함께 본다
@@ -763,23 +800,32 @@ export function create(capBuf, o = {}) {
       (!o.unseen || o.unseen(a.x, a.z, Number.isFinite(a.y) ? a.y : undefined));
     for (const a of L) {
       if (a._sj) continue; a._sj = 1;
-      if (!free(a, so.t) || !far(a)) continue;
+      if (a._g || a._nq || !free(a, so.t) || !far(a)) continue;
       for (const b of L) {
-        if (b === a || !free(b, so.t) || !far(b)) continue;
+        if (b === a || b._g || b._nq || !free(b, so.t) || !far(b)) continue;
         const k = tie(a.npc.sim, b.npc.sim); if (!k || k === 'nb' || (mix(a.hs0 | 0, b.hs0 | 0) % 100) / 100 >= (J.walk?.[k] ?? 0)) continue;
         const sd = (b.hs0 & 1 ? 1 : -1) * 0.75;
-        Object.assign(b, { pts: a.pts, ch: a.ch, vi: a.vi, d: a.d, ln: a.ln, sw: a.sw, zone: a.zone, x: a.x + Math.cos(a.yaw || 0) * sd, z: a.z - Math.sin(a.yaw || 0) * sd, y: null, _tv: -1, spd: a.spd, activity: a.activity, wt: 0 });
-        a._cp = b; b._cp = a; a._wt = so.t + 4 + (a.hs0 % 9); so.n[k]++;
+        const x = a.x + Math.cos(a.yaw || 0) * sd, z = a.z - Math.sin(a.yaw || 0) * sd;
+        // The step to one side can cross the edge of the view or the kerb.
+        if (!far({ x, z, y: a.y }) || o.ok && !o.ok(x, z)) continue;
+        Object.assign(b, { pts: a.pts, ch: a.ch, pCh: a.pCh, vi: a.vi, d: a.d, ln: a.ln, sw: a.sw, zone: a.zone, x, z, y: null, _tv: -1, spd: a.spd, activity: a.activity, wt: 0 });
+        startWalk(a, b); so.n[k]++;
         so.log.push([new Date().toISOString(), (o.hr?.() ?? 12).toFixed(2), a.npc.uuid, a.npc.displayName, b.npc.uuid, b.npc.displayName, k + '_walk', a.npc.districtShort || '', Math.round(a.x), Math.round(a.z)]);
         break;
       }
     }
     for (const a of L) {
-      const b = a._cp; if (!b || b._cp !== a || !(a._wt < so.t) || b.ab) continue;
-      a._wt = so.t + (J.walkTalk || 20) + (a.hs0 % 7);
-      if (cp && (a.x - cp.x) ** 2 + (a.z - cp.z) ** 2 > 1600) continue;
+      const w = a._wt; if (w?.a !== a || !w.b.npc?.sim) continue;
+      const b = w.b;
+      // Let the reader lower the phone on a natural step before talking.
+      // An ongoing call or a crossing can postpone the turn.
+      w.focus = w.until > so.t;
+      if (w.next > so.t + 2 || cp && (a.x - cp.x) ** 2 + (a.z - cp.z) ** 2 > 1600 || !together(a, b, all)) continue;
+      w.focus = true;
+      if (w.next >= so.t || phoneBusy(a) || phoneBusy(b) || a.wsB > 0 || b.wsB > 0) continue;
+      w.next = so.t + (J.walkTalk || 20) + (a.hs0 % 7);
+      w.until = so.t + (J.gap || 1.9) + (J.bubble || 1.9);
       const k = tie(a.npc.sim, b.npc.sim) || 'nb', Lk = J.lines[k], h = mix(a.hs0 | 0, Math.floor(so.t));
-      if (!together(a, b, all)) continue;
       o.shareNews?.(a.npc,b.npc);
       const topic = h % Lk.c.length;
       so.say.push({ a, walkWith: b, s: Lk.c[topic].replace('{g}', a.npc.districtShort || '동네'), t0: so.t }, { a: b, walkWith: a, s: Lk.d[topic], t0: so.t + (J.gap || 1.9) });

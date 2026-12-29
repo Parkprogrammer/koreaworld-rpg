@@ -119,6 +119,19 @@ try {
   assert.equal(step().gestures,undefined,'the companion left');
   sim.tick([],.5);
 
+  // When the path narrows, the person in front can still speak
+  // without twisting around or switching arms behind their back.
+  const front=actor(16,0,89),back=actor(17,30,89);
+  front._sj=back._sj=0;front.gaitMode=back.gaitMode=1;front.yaw=back.yaw=0;
+  actors(front,back);step(.6);
+  back.y=0;back.x=0;back.z=-1;
+  step(14);
+  const file=sample(13,true);
+  assert.ok(byIndex(file,0)?.[6]>.05,'the leading walker is still talking');
+  assert.ok(!byIndex(file,1)?.[6] && Math.abs(file.faces[0][1])<.01);
+  assert.deepEqual(hands(file),[]);
+  sim.tick([],1);
+
   const p=actor(24,0,99),q=actor(25,1,99);
   p.talkT=q.talkT=5;p.w=q;q.w=p;p.say=true;
   actors(p,q);
