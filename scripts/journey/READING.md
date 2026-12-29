@@ -64,3 +64,35 @@ node tests/connection-libraries.mjs
 node tests/reading-catalog.mjs
 node scripts/journey/reading-smoke.mjs
 ```
+
+## Reviewed operator changes
+
+The earlier bus selection considered map pins in page order. An old record
+could mask the current library inside the 75 m exclusion area. The five
+pairs below are specific to the [national library register](https://www.data.go.kr/data/15013109/standard.do)
+snapshot in this repository. Each pair has matching district, road and
+building number after the provincial change. We compared the dates,
+coordinates, holdings and seats of both registrations with the portal.
+The provider code identifies an operator shared by several libraries.
+The numbers here are row positions bound to the checked snapshot digest.
+
+| Area | Earlier pin | Current pin | Matching address and institution source |
+| --- | ---: | ---: | --- |
+| 순천시 | 2151 | 2124 | [생태배움길 22](https://jseco.jne.go.kr/menu.es?mid=d40603010000) |
+| 남구 | 216 | 2115 | [중앙로 15](https://lib.jge.go.kr/geumho/contents.do?idx=1839) |
+| 북구 | 219 | 2132 | [설죽로 315번길 8](https://lib.jge.go.kr/seokbong/contents.do?idx=2049) |
+| 광산구 | 217 | 2123 | [송정공원로 8-13](https://lib.jge.go.kr/songjung/contents.do?idx=2308) |
+| 보성군 | 2149 | 2121 | [벌교읍 월곡길 13](https://jnelib.jne.go.kr/menu.es?mid=a90601020000) |
+
+The archived catalog omits road addresses. Review the portal again before
+updating the digest or adding a pair. Both pins must match their own
+public record and map page. Skip the retired pin and evaluate all stops
+and routes afresh for the current coordinates. Keep the original district,
+land, walk distance and service checks. The register does not establish
+a physical relocation. A shared building or similar name alone cannot
+establish a revision.
+
+To reproduce offline, run the library bus bake before the reading bus
+bake. This also picks up the Yeongheung terminal for Siheung, Ansan
+and Namdong. Then run both with `--check` and run the connection and
+reading bus tests listed above.
