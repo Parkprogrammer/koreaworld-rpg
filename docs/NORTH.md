@@ -150,6 +150,16 @@ Both scenes appear in dry weather from 8 am to 6 pm. The drinks stand closes whe
 
 Opposite the market in Rajin (42.25124, 130.31523), look for the 자전거보관소 sign. Walk between the rows of 24 parked bicycles and look through the circular opening beside the booth. Two open racks near the shoe factory (42.26850, 130.28858) hold another six. The parked bikes are scenery. [Photo references and estimates](NORTH_PHOTOS.md#rajin-bikes)
 
+### 함흥 신흥관 / Sinhung Restaurant, Hamhung
+
+지도에서 **함흥 신흥관**을 고르면 분수 뒤로 흰 박공과 청록색 기와가 겹쳐 보인다. 정원 한쪽에 선 둥근 분수는 중심에서 금속관이 여러 방향으로 뻗어 있다. 큰길에서 돌길을 따라 여덟 계단을 오르면 긴 회랑에 닿는다. 위를 보면 창살과 처마를 받치는 공포가 보인다. 건물 가운데는 하늘이 보이는 안뜰 두 곳이 있다.
+
+[거리 사진과 지도](NORTH_PHOTOS.md#sinhung)에서 확인할 수 있는 정면과 모서리를 중심으로 만들었다. 지붕 높이와 뒤쪽 배치, 계단 수, 여름에 분수대에 물을 채우는 모습은 추정했다. 식당 내부는 들어갈 수 없다.
+
+Choose **Sinhung Restaurant, Hamhung** to look past the metal fountain towards layers of green tiles. Follow the paving to the eight steps under the balcony. Pause at the columns for the timber brackets and the screened gables. From above you can see two open courts.
+
+The outside follows the mapped walls and the [street photographs](NORTH_PHOTOS.md#sinhung). Roof heights, rear wings, stair count and summer water are estimates. The interior is closed.
+
 ### 평성 장수산려관 / Jangsusan Hotel in Pyongsong
 
 지도에서 **평성 장수산려관**을 찾아 승용차 옆으로 걸어가면 향나무 두 그루 사이로 계단이 보인다. 위층은 창과 출입문이 짝을 이룬다. 실외기는 난간 안에 있다. 유리문 앞에서 돌아보면 넓은 마당이 물길 쪽으로 기울어 있다. [정면과 앞마당 사진](NORTH_PHOTOS.md#jangsusan)에서 보이는 부분을 기준으로 삼았다. 사진마다 달라지는 차와 화단은 한 시점의 모습으로 꾸몄다.
@@ -956,6 +966,16 @@ Search **Rajin Fishing Village Lane** to start at the seaward end of the road. L
 Follow the scalloped green caps along the brick walls. Flagstones lead through each gate to the front steps. Look for fish and washing hung out to dry, and bicycles with luggage racks. In winter the pollards lose their leaves. The device's reduced motion setting keeps both the fish and clothes still.
 
 [거리 사진과 위치 자료 / Street photographs and location](NORTH_PHOTOS.md#rajin-shore-homes)
+
+### 은파군 대청리 살림집 / Taechong-ri Houses, Unpha County
+
+지도에서 **은파군 대청리 살림집**을 고르면 남쪽 길 건너로 붉은 기와지붕과 흰 박공이 보인다. 대문을 지나면 한쪽 창 밑에는 장독이, 맞은편에는 두둑을 나눈 작은 밭이 있다. 가을걷이 뒤에는 골이 그대로 드러난다. 해가 질 무렵이면 집마다 다른 방의 커튼 뒤로 불빛이 비친다.
+
+살림집은 79채로 구성했다. 위성 영상에서 본 지붕 무리와 지도에 그려진 길에 맞춰 줄을 나눴다. 집 수와 대문 자리, 텃밭과 장독, 불을 켜는 시간은 추정했다. [사진과 위치 자료](NORTH_PHOTOS.md#taechong-houses)에서 근거와 한계를 확인할 수 있다.
+
+Search for **Taechong-ri Houses, Unpha County** and look across the road at the red roofs and white gables. Through the open gates, three stone steps lead to a covered porch. Look for the jars under the window, small vegetable beds with bare furrows after harvest and different curtains lit at dusk.
+
+The 79 lots in the game follow the road grid and the grouping of red roofs visible from above. Their individual positions, number, contents and lighting are estimates. The old block on the northwest side keeps its mapped buildings. See the [photographs and placement notes](NORTH_PHOTOS.md#taechong-houses).
 
 ### 온성 남양농장 / Namyang Farm, Onsong
 

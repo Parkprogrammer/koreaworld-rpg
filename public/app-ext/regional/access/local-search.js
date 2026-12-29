@@ -37,6 +37,6 @@ export async function findLocal(start, end, { assetUrl, signal, readTile }, plan
     if (reached & 2) ends |= bit;
     if (shared >= 0) next.files.splice(shared, 1);
   }
-  const choices = bestRides(routes, a, b, plan.selected, fits);
+  const choices = bestRides(routes, a, b, plan.selected, fits, plan.serviceDay);
   return { rides: choices.slice(0, 12), partial: partial || choices.length > 12 };
 }
