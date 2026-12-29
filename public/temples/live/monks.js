@@ -30,7 +30,7 @@ export function createMonks(THREE, scene, place, groups, { winter, low, ground }
         w.move(dt);
         if (!w.seen) { rig.hide(m.i * BONES, BONES); m.high = null; continue; }
         seen++;
-        w.turn(dt, g.what === 'kitchen' ? w.want : undefined);
+        w.turn(dt);
         if (m.high === null || (m.wait -= dt) < 0) {
           m.wait = 1 / LOOK;
           m.goal = ground(w.x, w.z, m.high ?? undefined) - base;

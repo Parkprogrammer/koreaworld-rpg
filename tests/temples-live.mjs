@@ -82,6 +82,15 @@ for (const place of places.all) {
   g.walkers.forEach((w, j, all) => { if (j) assert(Math.abs(Math.abs(w.s - all[j - 1].s) - 1.35) < .2, `${w.s} ${all[j - 1].s}`); });
 }
 
+// those at the kimchi stand side by side at their tubs
+{
+  const g = crewOf(temple('woljeongsa'), { low: false, kimchi: true, snow: false }).find(q => q.what === 'kitchen');
+  for (const w of g.walkers) { w.send(1); for (let s = 0; s < 60; s += FRAME) { w.move(FRAME); w.turn(FRAME); } assert(w.there && w.seen); }
+  for (const a of g.walkers) for (const b of g.walkers) if (a !== b) assert(Math.hypot(a.x - b.x, a.z - b.z) > 1.1);
+  const k = temple('woljeongsa').pieces.find(q => q.role === 'kitchen');
+  for (const w of g.walkers) assert(Math.sin(w.face) * (k.x - w.x) + Math.cos(w.face) * (k.z - w.z) > .5, 'they look at their work');
+}
+
 // ---- who works when
 const groups = crewOf(temple('songgwangsa'), { low: false, kimchi: true, snow: true });
 assert.equal(groups.find(g => g.what === 'bell').walkers.length, 4, 'four or five follow each other at the drum');

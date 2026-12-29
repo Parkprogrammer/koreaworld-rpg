@@ -7,7 +7,8 @@ import { createWalker, routeOf } from './walker.js';
 const GAP = 1.35; // metres between two in the file
 const [FILE, FILE_LOW] = [8, 5];
 export const SWEEP = 3; // of the stretches of the yard
-const KITCHEN = 5;
+const TUBS = [-.65, .65, -1.9, 1.9]; // metres along the row, pieces/season.js
+const KITCHEN = TUBS.length;
 const SERVICE = new Set(['dawn', 'late', 'evening']);
 const AT_TABLE = new Set(['breakfast', 'lunch', 'supper']);
 const SNOW_HOURS = [5.5, 17];
@@ -18,15 +19,18 @@ const PACE = { file: .95, round: .75, bell: 1.25, sweep: 1.05, kitchen: 1.05 };
 /** groups: [{ what, walkers, dress, tool }] */
 export function crewOf(place, { low, kimchi, snow }) {
   const out = [];
-  const add = (what, count, look, name = what, gap = GAP) => {
+  const add = (what, count, look, name = what, placeOf = null) => {
     const route = routeOf(place, name);
-    if (route) out.push({ what, route, ...look, walkers: Array.from({ length: count }, (_, i) => createWalker(route, { back: i * gap, speed: PACE[what], ring: what === 'round' })) });
+    if (route) out.push({ what, route, ...look, walkers: Array.from({ length: count }, (_, i) => createWalker(route, { back: i * GAP, speed: PACE[what], ring: what === 'round', place: placeOf?.(i) })) });
   };
   add('round', 1, { dress: 'robe', tool: 'moktak' });
   add('file', low ? FILE_LOW : FILE, { dress: 'robe' });
   add('bell', low ? 2 : Math.min(4, place.drummers || 2), { dress: 'robe' });
   for (let i = 0; i < SWEEP; i++) add('sweep', 1, { dress: 'work', tool: snow ? 'shovel' : 'broom' }, 'sweep' + i);
-  if (kimchi) add('kitchen', low ? 3 : KITCHEN, { dress: 'work' });
+  if (kimchi) {
+    const { yaw } = place.pieces.find(p => p.role === 'kitchen');
+    add('kitchen', low ? 3 : KITCHEN, { dress: 'work' }, 'kitchen', i => ({ x: Math.cos(yaw) * TUBS[i], z: -Math.sin(yaw) * TUBS[i], yaw: yaw + Math.PI }));
+  }
   for (const g of out) if (g.what === 'sweep' || g.what === 'kitchen') for (const w of g.walkers) w.stay = true;
   return out;
 }

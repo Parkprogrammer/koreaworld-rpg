@@ -5,6 +5,7 @@ const room = Object.fromEntries(ROLES.map(r => [r.id, r.r]));
 const LANTERNS = 5;
 const SWEPT = 6;
 const SWEEPERS = 3;
+const BESIDE = 1.9; // metres from the middle of the kitchen yard to the row of those who work at the tubs
 const YARD = 34; // metres from the middle of the yard within which its things stand
 
 const LEG = 95; // longest walk between two corners of the round
@@ -92,7 +93,7 @@ export function layout(t, x, z, yard) {
   });
   const kitchen = pieces.find(p => p.role === 'kitchen');
   if (kitchen) {
-    walk('kitchen', quarters, [kitchen.x, kitchen.z]);
+    walk('kitchen', quarters, [kitchen.x + ax * BESIDE, kitchen.z + az * BESIDE]);
     if (way.kitchen) way.kitchen = through(way.kitchen);
   }
   return { pieces, way, door, yaw };

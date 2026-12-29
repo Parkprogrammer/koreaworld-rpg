@@ -22,9 +22,11 @@ export function measure(points) {
 export const routeOf = (temple, name) => { const line = wayOf(temple, name); return line?.length > 1 ? measure(line) : null; };
 
 const TURN = 5; // how fast somebody turns round
+const FAN = 4; // metres before the end at which they part for their places
 
-/** One person of a group. back: metres behind the first of the group. ring: goes on round after round */
-export function createWalker(route, { back = 0, speed = 1, ring = false } = {}) {
+/** One person of a group. back: metres behind the first of the group. ring: goes on round after round. place: { x, z, yaw } of its own at the end of the way: metres
+ *  beside the last point, and where it looks there */
+export function createWalker(route, { back = 0, speed = 1, ring = false, place = null } = {}) {
   const w = {
     x: 0, z: 0, yaw: 0, want: 0, going: false, step: 0, s: 0, goal: 0, stay: false, // stay: is to be seen at the end of the way
     get there() { return !ring && w.s >= route.length - .02; },
@@ -46,15 +48,20 @@ export function createWalker(route, { back = 0, speed = 1, ring = false } = {}) 
       w.going = w.s !== before;
       if (w.going) {
         route.at(w.s, w);
+        if (place) {
+          const k = Math.max(0, Math.min(1, 1 - (route.length - w.s) / FAN));
+          w.x += place.x * k;
+          w.z += place.z * k;
+        }
         if (!w.goal) w.yaw += Math.PI;
         w.want = w.yaw;
         w.step += speed * dt;
       }
     },
     hold: 0, toward: 0,
-    /** Heading that follows the way smoothly. to: where somebody who stands looks */
-    turn(dt, to) {
-      const aim = w.going || to === undefined ? w.want : to;
+    /** Heading that follows the way smoothly */
+    turn(dt) {
+      const aim = !w.going && w.there && place ? place.yaw : w.want;
       const d = ((aim - w.face + Math.PI * 3) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
       w.face += d * Math.min(1, dt * TURN);
       return w.face;
