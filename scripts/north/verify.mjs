@@ -1518,14 +1518,35 @@ function checkSeasons(p,x,z,obj) {
       samples.add(site.key);
       return treeSeason(Date.UTC(2026,0,5),lat,h);
     };
+    // The district caches geometry by Korean calendar day. Compare two
+    // updates on one day, then cross midnight deliberately. Hold the
+    // seasonal palette fixed to isolate the cache from colour changes.
+    const midnight=Date.UTC(2026,0,5,15);
+    let stamp=midnight-1;
     const show=fn=>{
-      local.update({x,z},new Map(),collider,fn,seasonTint);
-      return scene.getObjectByName(p.name).geometry;
+      const real=Date.now;
+      try {
+        Date.now=()=>stamp;
+        local.update({x,z},new Map(),collider,fn,seasonTint);
+        return scene.getObjectByName(p.name).geometry;
+      } finally {
+        Date.now=real;
+      }
     };
     const winter=show(season);
     assert.ok(samples.has(p.key));
     assert.equal(winter.drawRange.count,leaves??Infinity);
-    assert.equal(show(season),winter);
+    assert.equal(show(season),winter,p.key+' reused before midnight');
+    // Cover the turn of the day once at the ivy on Namdaemun.
+    if(p.key==='namdae'){
+      stamp=midnight;
+      samples.clear();
+      const tomorrow=show(season);
+      assert.ok(samples.has(p.key),p.key+' resampled at midnight');
+      assert.notEqual(tomorrow,winter,p.key+' updated on the new day');
+      assert.equal(tomorrow.drawRange.count,leaves??Infinity);
+      assert.equal(show(season),tomorrow,p.key+' reused after midnight');
+    }
     assert.equal(show().drawRange.count,Infinity);
     const start=turf??cut;
     if(start<cut)for(const k of ['spring','summer']) {
