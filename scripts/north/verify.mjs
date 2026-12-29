@@ -13,6 +13,7 @@ import * as land from '../../public/app-ext/north-land.js';
 import { shallows } from '../../public/dmz/heron.js';
 import { verge } from '../../public/dmz/water-deer.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
+import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { verifyShelters } from './verify-stops.mjs';
 import { paintedCrossings } from '../../public/npc/crosswalk.js';
 import { tactileEnd } from '../../public/props-ext/road-covers.js';
@@ -738,7 +739,27 @@ function gradient(...coords) {
     assert.ok(typeof colour==='string' && colour.length>0);
   }};
 }
-const ctx = new Proxy({createLinearGradient:gradient,createRadialGradient:gradient},
+// A concrete shelter uses the lower right of the same 512 px sheet
+// as the four landscape paintings. Exercise the actual generated pixels.
+let paintedSlabs=0;
+const ctx = new Proxy({
+  createLinearGradient:gradient,createRadialGradient:gradient,
+  createImageData(width,height){
+    return {width,height,data:new Uint8ClampedArray(4*width*height)};
+  },
+  putImageData({width,height,data},x,y){
+    if(width!==160||height!==92)return;
+    assert.ok(x>=343 && x+width<=512 && y>=336 && y+height<478,
+      'Keep the concrete off both paintings and the solid white sample');
+    let low=255,high=0;
+    for(let i=0;i<data.length;i+=4){
+      assert.equal(data[i+3],255);
+      low=Math.min(low,data[i]);high=Math.max(high,data[i]);
+    }
+    assert.ok(high-low>48,'Rain marks on the Haeju slab');
+    paintedSlabs++;
+  }
+},
   {get:(o,k)=>o[k]??(()=>{})});
 globalThis.document = { baseURI:new URL('../../public/',import.meta.url).href, createElement:()=>({ getContext:()=>ctx }) };
 let closed=0, displayHour=12;
@@ -1453,7 +1474,8 @@ assert.ok(avenue.reduce((n,k)=>n+counts.get(k)[0],0)<=6300*3,'Distant Ryomyong t
 const seasonalSites=Object.values(sites).filter(s=>crowns.has(s.key)||grassRanges.has(s.key));
 // Nearby street scenes can share one season update with a landmark.
 seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'chongbongWalk'},
-  {...ryonphoGardens,key:'ryonphoGardens'});
+  {...ryonphoGardens,key:'ryonphoGardens'},{...taebong,key:'taebong'},
+  {...hotelSteps,key:'hotelSteps'});
 function checkSeasons(p,x,z,obj) {
   const leaves=crowns.get(p.key)?.[1];
   const turf=grassRanges.get(p.key)?.[1];
@@ -4393,6 +4415,7 @@ const [sx,sz]=stops[0].map(v=>v/100);
 await local.prime(sx,sz,collider);
 assert.ok(scene.getObjectByName('KP street shelter')?.count);
 assert.equal(requests.filter(p=>p==='north/stops.bin').length,1);
+assert.ok(paintedSlabs>0,'Haeju concrete texture missing');
 // The stop renderer stays when the last passengers leave. Only an
 // actual daylight approach should request the separate seated figures.
 {
