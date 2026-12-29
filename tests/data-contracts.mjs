@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { source as deskRegister, validate as validateDesks } from '../public/journey/regional-pass/desks/register.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
 import { tours } from '../public/journey/tour-index.js';
 import { FILES as STOREFRONTS } from '../public/props-ext/storefronts.js';
@@ -460,6 +461,9 @@ for (const [area,id,url] of libraryDistricts) {
 for (const id of ['index', ...json('road-signs/index.json').tiles]) buildConsumers[`road-signs/${id}.json`] = ['public/props-ext/road-signs/tiles.js']; // tests/road-signs-bake.mjs
 for (const path of files('public/data/museums', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/museums/index.js']; // tests/museums.mjs
 for (const f of ['index', 'towers', ...json('building-names/index.json').tiles.map(id => 't_' + id)]) buildConsumers[`building-names/${f}.json`] = ['public/props-ext/building-names/' + (f === 'towers' ? 'towers.js' : 'numbers.js')]; // tests/building-names-bake.mjs
+assert.equal(deskRegister.href, new URL('../public/data/regional-desks.json', import.meta.url).href);
+validateDesks(json('regional-desks.json'));
+buildConsumers['regional-desks.json'] = ['public/journey/regional-pass/desks/register.js'];
 buildConsumers['grounds/grounds.json'] = ['public/grounds/site.js']; // tests/grounds-data.mjs
 for (const id of ['index', ...json('junction-names/index.json').tiles]) buildConsumers[`junction-names/${id}.json`] = ['public/traffic-ext/junction-names/index.js']; // tests/junction-names-bake.mjs
 // public/waterworks/site.js reads data/waterworks/<file>.json for a row of <file> in its list (tests/waterworks-data.mjs checks the figures)
