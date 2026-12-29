@@ -26,7 +26,9 @@ import { streetSampler } from './street-sampler.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley, verifyTrolleySwitch } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
+import { chongsanStore } from '../../public/app-ext/north-world.js';
 import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField, majon, chongjinLake, chongbongWalk, ryonphoGardens } from '../../public/app-ext/north-world.js';
+import { sinanju } from '../../public/app-ext/north-world.js';
 import { modelGroups } from './models.mjs';
 import { detailPlanes, Model } from './model-kit.mjs';
 import { site as sinhung } from '../../public/app-ext/north-sinhung-form.js';
@@ -1486,6 +1488,7 @@ assert.ok(avenue.reduce((n,k)=>n+counts.get(k)[0],0)<=6300*3,'Distant Ryomyong t
 const seasonalSites=Object.values(sites).filter(s=>crowns.has(s.key)||grassRanges.has(s.key));
 seasonalSites.push({...samjigang,key:'samjigang'});
 // Nearby street scenes can share one season update with a landmark.
+seasonalSites.push({...chongsanStore,key:'chongsanStore'});
 seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'chongbongWalk'},
   {...huichon,key:'huichon'},
   {...ryonphoGardens,key:'ryonphoGardens'},{...taebong,key:'taebong'},
@@ -4260,6 +4263,46 @@ for(const p of heritage) {
     assert.equal(scene.getObjectByName(p.name).material.customProgramCacheKey(),'north-falls');
   }
 }
+// The small steps have to reach the real surface sampler. An exposed
+// porch changes the walking height even when the view is below roof level.
+{
+  const {x,z,y,angle}=chongsanStore,t=angle*Math.PI/180;
+  const a=x-.43*Math.sin(t),b=z+.43*Math.cos(t);
+  const previous=local.deck(a,b);
+  await local.prime(x,z,collider);
+  const shop=scene.getObjectByName('KP Chongsan Store');
+  const actor=scene.getObjectByName('KP Chongsan grain raker');
+  assert.ok(shop&&actor);
+  assert.ok(Math.abs(local.deck(a,b)-y-.547)<.001);
+  let observed=false;
+  const harvest=(_,lat,height)=>{
+    if(lat===chongsanStore.lat){
+      assert.equal(height,y);
+      observed=true;
+    }
+    return {k:'autumn',a:0};
+  };
+  const step=()=>local.update({x,z},new Map(),collider,harvest);
+  const earlier=displayHour;
+  displayHour=12;
+  step();
+  assert.ok(observed);
+  assert.ok(actor.visible&&shop.geometry.drawRange.count===shop.geometry.index.count);
+  const saved=globalThis.__game.weather;
+  try{
+    for(const mode of ['rain','storm','snow']){
+      globalThis.__game.weather={mode};
+      step();
+      assert.ok(!actor.visible&&shop.geometry.drawRange.count<shop.geometry.index.count);
+    }
+  }finally{globalThis.__game.weather=saved;}
+  step();
+  assert.ok(actor.visible);
+  displayHour=earlier;
+  await local.prime(wihwaFarm.x,wihwaFarm.z,collider);
+  assert.equal(scene.getObjectByName('KP Chongsan Store'),undefined);
+  assert.equal(local.deck(a,b),previous);
+}
 // Exercise the same dispatch as the game, including the offline sky override.
 // No worker or collision may pop in on top of a player at the packing table.
 {
@@ -4721,6 +4764,38 @@ assert.ok(!fleet.children.some(m=>m.visible));
   await verifyTrolley(local,scene,collider,hamhung,requests,async (i,j)=>
     decodeChunk((await w.buildChunk(i,j)).raw).roads);
   await verifyTrolleySwitch(local,scene,collider,pyongyang,hamhung);
+}
+// A departure during the initial import and two visits. The ticket
+// hall and canopy are in a worker tile. Steps and the traveller join
+// them only on approach, including their floor and contacts.
+{
+  const {x,y,z,angle}=sinanju,a=angle*Math.PI/180;
+  const step=[x-Math.sin(a)*5.06,z+Math.cos(a)*5.06];
+  const name='KP Sinanju square',passenger='KP Sinanju traveller';
+  assert.ok(!scene.getObjectByName(name));
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(name));
+  assert.ok(local.deck(...step)==null);
+  const saved=displayHour;
+  for(const visit of [1,2]){
+    displayHour=13;
+    await local.prime(x,z,collider);
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    const square=scene.getObjectByName(name),man=scene.getObjectByName(passenger);
+    assert.ok(square&&man.visible);
+    assert.ok(Math.abs(local.deck(...step)-(y+.68))<.001);
+    assert.equal(square.material.emissiveIntensity,0);
+    displayHour=21;
+    local.update({x,z},new Map(),collider,()=>({k:'bare'}));
+    assert.ok(square.material.emissiveIntensity>1&&!man.visible);
+    await local.prime(0,0,collider);
+    assert.equal(square.parent,null);
+    assert.equal(man.parent,null);
+    assert.ok(local.deck(...step)==null);
+  }
+  displayHour=saved;
 }
 // Seomun stop. Use the rendered sidewalk and a live vehicle route.
 {

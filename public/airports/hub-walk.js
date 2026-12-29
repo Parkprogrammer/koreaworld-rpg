@@ -160,12 +160,31 @@ export function hubs(field, api) {
   // ---- the desks ----
   function checkIn(choice) {
     const J = trip(); J.flight = { terminal: on.key, slot: choice.slot, gate: choice.gate, at: choice.at, number: choice.number, letter: choice.letter, time: choice.time, name: choice.dest.name, en: choice.dest.en, code: choice.dest.code, abroad: !!choice.dest.abroad };
-    J.bag = choice.bag === 'drop' ? 'with' : 'hand'; J.seat = choice.seat; J.arrived = false; aimKey = ''; api.aim(on, choice.frame);
+    J.tag = null; J.bag = choice.bag === 'drop' ? 'with' : 'hand'; J.seat = choice.seat; J.arrived = false; aimKey = ''; api.aim(on, choice.frame);
   }
   function desk(spot, toast) {
-    const J = trip(), rows = upcoming(on, now(), api.real(), 14, on.plan.passports && on.gates.length > 10 ? 280 : 200).filter((r, i, a) => a.findIndex(o => o.number === r.number && o.dest === r.dest) === i).slice(0, 8);
+    const J = trip(), issued = J.flight, time = now(), real = api.real();
+    // Look ahead at most fourteen slots. Stop as soon as the eight distinct
+    // departures on the kiosk are filled, including on a seat reprint.
+    const rows = upcoming(on, time, real, 1, on.plan.passports && on.gates.length > 10 ? 280 : 200);
+    slots: for (let i = 1; i < 14 && rows.length < 8; i++) {
+      const row = flightOf(on, rows[0].slot + i, time, real);
+      for (const prev of rows) if (prev.number === row.number && prev.dest === row.dest) continue slots;
+      rows.push(row);
+    }
     api.ui.checkIn({ plan: on.plan, rows, now, staffed: spot.kind === 'counter', done(c) {
-      if (!on) return; checkIn(c); say(toast, spot.kind === 'counter' && J.bag === 'with' ? '체크인을 마쳤습니다. 짐도 여기서 부칩니다.' : '체크인을 마쳤습니다. 탑승권을 받았습니다.', 'must');
+      // A kiosk can stay open while the old ticket expires or the traveller leaves.
+      if (!on || st.airTrip !== J || J.flight !== issued || J.stage || J.arrived || busy) return;
+      // The belt already took this case. Reprinting a seat on the same
+      // departure must not require a second drop or erase its receipt.
+      if (J.bag === 'sent' && issued && issued.slot === c.slot &&
+          issued.number === c.number && issued.code === c.dest.code) {
+        J.seat = c.seat;
+        say(toast, '수하물을 부쳤습니다. 도착지에서 찾으세요.', 'must');
+        api.ui.pass(J, on.plan, now());
+        return;
+      }
+      checkIn(c); say(toast, spot.kind === 'counter' && J.bag === 'with' ? '체크인을 마쳤습니다. 짐도 여기서 부칩니다.' : '체크인을 마쳤습니다. 탑승권을 받았습니다.', 'must');
       if (spot.kind === 'counter' && J.bag === 'with') handIn(spot, toast); else api.ui.pass(J, on.plan, now());
     } });
   }
@@ -185,7 +204,15 @@ export function hubs(field, api) {
     const s = spotAt(api.view(on), d, k, y, ['kiosk', 'counter', 'drop']);
     if (s && J.stage < 1 && !J.arrived) {
       if (!J.flight) return s.kind === 'drop' ? null : { text: s.kind === 'kiosk' ? '셀프 체크인 하기' : '체크인 하기', line: s.kind === 'kiosk' ? '항공편과 좌석을 고르고 탑승권을 받습니다' : '탑승권을 받고 짐도 함께 부칩니다', run: () => desk(s, toast) };
-      if (J.bag === 'with' && s.kind !== 'kiosk') return s.letter === J.flight.letter ? { text: '수하물 부치기', line: `${s.letter} 카운터, ${J.flight.number}`, run: () => handIn(s, toast) } : { text: '', line: `이 항공편 수하물은 ${J.flight.letter} 카운터에서 받습니다` };
+      if (J.bag === 'with' && s.kind !== 'kiosk') {
+        const issued = J.flight;
+        if (s.letter !== issued.letter) return { text: '', line: `이 항공편 수하물은 ${issued.letter} 카운터에서 받습니다` };
+        return { text: '수하물 부치기', line: `${s.letter} 카운터, ${issued.number}`, run() {
+          if (!on || st.airTrip !== J || J.flight !== issued || J.bag !== 'with' || J.stage || busy ||
+              abs(s.y - y) > 1 || hypot(s.d - d, s.k - k) >= s.r) return;
+          handIn(s, toast);
+        } };
+      }
       if (s.kind === 'kiosk') return { text: '다른 편으로 바꾸기', line: '이미 체크인했습니다', run: () => desk(s, toast) };
     }
     if (J.bag === 'sent' && (J.arrived || J.leaving) && y < 1) {
