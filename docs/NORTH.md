@@ -140,6 +140,16 @@ Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pock
 
 Opposite the market in Rajin (42.25124, 130.31523), look for the 자전거보관소 sign. Walk between the rows of 24 parked bicycles and look through the circular opening beside the booth. Two open racks near the shoe factory (42.26850, 130.28858) hold another six. The parked bikes are scenery. [Photo references and estimates](NORTH_PHOTOS.md#rajin-bikes)
 
+### 함흥 신흥관 / Sinhung Restaurant, Hamhung
+
+지도에서 **함흥 신흥관**을 고르면 분수 뒤로 흰 박공과 청록색 기와가 겹쳐 보인다. 정원 한쪽에 선 둥근 분수는 중심에서 금속관이 여러 방향으로 뻗어 있다. 큰길에서 돌길을 따라 여덟 계단을 오르면 긴 회랑에 닿는다. 위를 보면 창살과 처마를 받치는 공포가 보인다. 건물 가운데는 하늘이 보이는 안뜰 두 곳이 있다.
+
+[거리 사진과 지도](NORTH_PHOTOS.md#sinhung)에서 확인할 수 있는 정면과 모서리를 중심으로 만들었다. 지붕 높이와 뒤쪽 배치, 계단 수, 여름에 분수대에 물을 채우는 모습은 추정했다. 식당 내부는 들어갈 수 없다.
+
+Choose **Sinhung Restaurant, Hamhung** to look past the metal fountain towards layers of green tiles. Follow the paving to the eight steps under the balcony. Pause at the columns for the timber brackets and the screened gables. From above you can see two open courts.
+
+The outside follows the mapped walls and the [street photographs](NORTH_PHOTOS.md#sinhung). Roof heights, rear wings, stair count and summer water are estimates. The interior is closed.
+
 ### 평성 장수산려관 / Jangsusan Hotel in Pyongsong
 
 지도에서 **평성 장수산려관**을 찾아 승용차 옆으로 걸어가면 향나무 두 그루 사이로 계단이 보인다. 위층은 창과 출입문이 짝을 이룬다. 실외기는 난간 안에 있다. 유리문 앞에서 돌아보면 넓은 마당이 물길 쪽으로 기울어 있다. [정면과 앞마당 사진](NORTH_PHOTOS.md#jangsusan)에서 보이는 부분을 기준으로 삼았다. 사진마다 달라지는 차와 화단은 한 시점의 모습으로 꾸몄다.

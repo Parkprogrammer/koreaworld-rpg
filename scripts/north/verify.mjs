@@ -24,6 +24,7 @@ import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField, majon, chongjinLake, chongbongWalk, ryonphoGardens } from '../../public/app-ext/north-world.js';
 import { modelGroups } from './models.mjs';
 import { detailPlanes, Model } from './model-kit.mjs';
+import { site as sinhung } from '../../public/app-ext/north-sinhung-form.js';
 import { jangsusan } from '../../public/app-ext/north-world.js';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
@@ -1477,6 +1478,7 @@ const seasonalSites=Object.values(sites).filter(s=>crowns.has(s.key)||grassRange
 // Nearby street scenes can share one season update with a landmark.
 seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'chongbongWalk'},
   {...ryonphoGardens,key:'ryonphoGardens'},{...taebong,key:'taebong'},
+  {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 function checkSeasons(p,x,z,obj) {
   const leaves=crowns.get(p.key)?.[1];
@@ -4444,6 +4446,31 @@ assert.ok(paintedSlabs>0,'Haeju concrete texture missing');
 local.update({x:0,z:0},new Map(),collider);
 assert.equal(boxes.length,0);
 assert.equal(scene.children.length,0);
+// Cancel a visit to Hamhung and make sure the tread index has
+// released the eight steps when returning to the south.
+{
+  const {x,z,y,angle}=sinhung,t=angle*Math.PI/180;
+  const a=x-49.11*Math.sin(t),b=z+49.11*Math.cos(t);
+  const label='KP Sinhung balcony and fountain';
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(label));
+  assert.equal(local.railPlatform(a,b),undefined);
+  for(const visit of [1,2]){
+    await local.prime(a,b,collider);
+    const mesh=scene.getObjectByName(label);
+    assert.ok(mesh);
+    assert.ok(Math.abs(local.railPlatform(a,b)-y-.06)<.001);
+    local.update({x:a,z:b},new Map(),collider,()=>({k:'summer'}));
+    assert.equal(mesh.geometry.drawRange.count,mesh.geometry.index.count);
+    const count=boxes.length;
+    await local.prime(0,0,collider);
+    assert.equal(local.railPlatform(a,b),undefined);
+    assert.equal(mesh.parent,null);
+    assert.ok(boxes.length<count);
+  }
+}
 // The hotel has one sheltered stair, one car and two beds. Begin a
 // load, turn back toward Seoul and return twice to the same landing.
 {
