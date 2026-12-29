@@ -8964,17 +8964,17 @@
     {
       "path": "models/heroes/busan-asiad-stadium.glb",
       "watermarkId": "models/heroes/busan-asiad-stadium.glb",
-      "sha256": "ba78217e91ab569112d1ffad5bf8afece64c06128b0335a029bec584796b180f",
-      "bytes": 338944,
+      "sha256": "e52b4bb69ba478fbc968f057e66db0167ba9dc7c3c819e9ce5c579554a172e78",
+      "bytes": 419532,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1183,
-      "matchedBits": 1110,
-      "matchRate": 0.938292,
-      "zScore": 30.1499,
-      "tris": 10596,
+      "geomBits": 1552,
+      "matchedBits": 1440,
+      "matchRate": 0.927835,
+      "zScore": 33.7095,
+      "tris": 12660,
       "quantTransforms": [
         {
           "s": [
@@ -71511,17 +71511,17 @@
     {
       "path": "models/heroes/ulsan-munsu-stadium.glb",
       "watermarkId": "models/heroes/ulsan-munsu-stadium.glb",
-      "sha256": "cb38b743a4f50144dc2aac6e1226d3897fe7f14b94cdcff63de792f617702822",
-      "bytes": 416236,
+      "sha256": "ccfc81c43ab97d664fa34da38fea3aeffb20a6a04582dcaff42779bd4593f785",
+      "bytes": 494192,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1470,
-      "matchedBits": 1440,
-      "matchRate": 0.979592,
-      "zScore": 36.7757,
-      "tris": 13096,
+      "geomBits": 1647,
+      "matchedBits": 1584,
+      "matchRate": 0.961749,
+      "zScore": 37.4785,
+      "tris": 13780,
       "quantTransforms": [
         {
           "s": [
