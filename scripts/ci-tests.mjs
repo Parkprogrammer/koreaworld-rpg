@@ -378,7 +378,7 @@ const owners = [
   [/^public\/data\/landmarks-meta\.json$/, ['seoul-unesco-changdeokgung', 'seoul-unesco-jongmyo', 'seoul-unesco-royal-tombs']],
   [/^(?:data\/shaders\/traffic-meta\/|public\/data\/traffic-meta\.json$)/, ['regional-share-cars', 'share-stripe-sides']],
   // The module test lists every import between these files, so a new one must run it.
-  [/^public\/app-ext\/[^/]+\.js$/, ['app-ext-modules']],
+  [/^public\/app-ext\/(?:[^/]+|regional\/.+)\.js$/, ['app-ext-modules']],
   // Which houses open as shops decides whether a modelled building gets a second front.
   // The list is made from every chunk and its shops. PR 1092 pruned shops without it, and main failed for an hour.
   [/^(?:public\/chunks\/(?:[cs]_|manifest\.json$)|public\/data\/(?:landmarks-meta|world-static)\.json$|src\/station-spans\.js$)/, ['real-shops']],
@@ -958,7 +958,10 @@ const owners = [
   [/^public\/data\/library-buses\/.*\.json$/, ['connection-libraries', 'data-contracts']],
   [/^(?:data\/places\/public-libraries\.json|scripts\/regional-services\/import-public-libraries\.py|scripts\/journey\/(?:library-(?:links|bake)|district-bake)\.mjs)$/,
     ['connection-libraries']],
+  [/^(?:(?:data|public)\/journey\/local-quiz\/|scripts\/local-quiz\/)/, ['local-quiz-places', 'local-quiz-place-review', 'local-quiz-practice', 'local-quiz-replay']],
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
+  [/^(?:public\/(?:data|journey)\/village-halls\/|scripts\/regional-services\/village-hall(?:-pages\.mjs|s\.py)|data\/places\/(?:village-halls\.json|regional-town-parts\.json\.gz))/, ['village-halls', 'village-halls-ui']],
+  [/^(?:public\/journey\/crops\/|public\/data\/country\/(?:towns|crop-trail)\.json|scripts\/regional-services\/(?:crop-|town-services\.mjs)|data\/places\/(?:crop-|regional-areas|regional-town-parts))/, ['crop-trail', 'crop-trail-ui']],
   [/^(?:public\/journey\/museum-|scripts\/journey\/museum-|data\/places\/museum-facilities\.json$|scripts\/regional-services\/(?:import-museum-facilities|portal_source)\.py$)/,
     ['museum-directory','museum-facilities']],
   [/^public\/journey\/visit\//, ['journey-visit', 'city-discovery']],
@@ -979,6 +982,8 @@ const owners = [
   [/^scripts\/regional-services\/(?:village-pages\.mjs|areas\.mjs|(?:village-programs|import-portal|portal_source)\.py)$/, ['village-programs', 'village-guide']],
   [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui', 'southern-ferries', 'regional-island-hubs']],
   [/^(?:public\/(?:journey|data)|scripts)\/trails\//, ['regional-trails', 'trails-days', 'trails-planner']],
+  [/^(?:public\/(?:journey\/trails\/(?:camps\/|index\.js|line\.js)|data\/camp-fields\/)|scripts\/camping\/)/, ['camp-fields', 'camp-handset']],
+  [/^(?:public\/(?:journey\/trails\/(?:cycle-roads\/|index\.js)|data\/cycle-roads\/)|scripts\/cycle-roads\/|data\/amenities\/cycle-endpoints\.json)/, ['cycle-roads', 'cycle-visits', 'cycle-handset']],
   [/^(?:public\/(?:phone\/(?:phone\.js|regional-docks\.js|dock-)|data\/(?:regional-docks\.json|dock-trips\/))|scripts\/journey\/dock-)/,
     ['dock-trips', 'phone-docks']],
   [/^public\/(?:journey\/trails\/(?:sports\/|index\.js|line\.js)|data\/regional-sports\/)/, ['sports-loop', 'sports-handset']],
@@ -1022,6 +1027,7 @@ const owners = [
   [/^(?:src\/avatar\/|public\/avatar\/)/, ['avatar-motion', 'avatar-profile']],
   [/^(?:public\/traffic-ext\/autopilot|src\/traffic\/index)/, ['autopilot-drive']],
   [/^src\/traffic\//, ['traffic-smooth', 'traffic-shapes', 'road-graph-size', 'traffic-glide']],
+  [/^(?:src\/traffic\/(?:index|road-graph)\.js|public\/traffic-ext\/regional\.js)$/, ['regional-rush-recovery', 'road-sharp-bends']],
   [/^(?:src\/traffic\/(?:index|road-graph|lanes)\.js|public\/traffic-ext\/(?:ahead|regional)\.js|public\/data\/turn-links\.json)$/, ['traffic-ahead', 'traffic-cost', 'seoul-extra-cars', 'seoul-near-ring', 'regional-extra-cars']],
   [/^(?:public\/traffic-ext\/regional|src\/traffic\/index)\.js$/, ['bus-stops', 'namdaemun-links']],
   [/^public\/traffic-ext\/bus-boarding\.js$/, ['bus-call-turns']],

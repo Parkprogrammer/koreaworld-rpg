@@ -1500,6 +1500,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const stalls=streetDisplays(kiosks,'north-kiosks.js');
   const posters=streetDisplays(posterSites,'north-posters.js');
   const parking=streetDisplays(cycleLots,'north-cycle-parking.js');
+  const repairs=streetDisplays(sites.filter(p=>p.key==='namphoStation'),'north-nampho-workbench.js',145);
+  const drinks=streetDisplays(sites.filter(p=>p.key==='namphoStreet'),'north-nampho-stand.js',137);
 
   let seating,seatJob;
   function releaseSeats(){
@@ -1807,6 +1809,10 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(prints)work.push(prints);
     const racks=parking.refresh(x,z,collider);
     if(racks)work.push(racks);
+    const shop=repairs.refresh(x,z,collider);
+    if(shop)work.push(shop);
+    const booth=drinks.refresh(x,z,collider);
+    if(booth)work.push(booth);
     const rest=parkSeats(x,z,collider);
     if(rest)work.push(rest);
     const waiting=roadside(x,z,collider);
@@ -1970,6 +1976,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       handcarts.release();
       mail.release();
       stalls.release();posters.release();parking.release();
+      repairs.release();drinks.release();
       releaseSeats();
       for (const d of districts.values()) {
         d.city?.dispose();
@@ -2062,6 +2069,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       else shelters?.rebuild(pos.x,pos.z);
       const light=lightHour();
       gates.current?.watch(light);
+      repairs.current?.watch(light,pos);
+      drinks.current?.watch(treeSeason,light,pos);
       pens.current?.watch(treeSeason);
       farmBank.current?.watch(treeSeason);
       vegetables.current?.watch(treeSeason);
