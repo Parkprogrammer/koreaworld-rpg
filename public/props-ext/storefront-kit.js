@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -160,6 +160,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'loaves') loavesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'cycle') cycleWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'brazier') brazierWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'press') pressWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -847,5 +848,33 @@ function brazierWindow(W, l, r, sill, trim, near, open, seed) {
       const t = j * .035, d = Math.sqrt(.14 ** 2 - t ** 2);
       W.box(x - d, x + d, y + .11, y + .122, .215 + t, .225 + t, steel, S.steel, 'blr');
     }
+  }
+}
+
+// Print alley. Cut paper on the left and a small four-colour proof in the rear.
+function pressWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .075, b = r - .075, span = b - a;
+  if (!open || span < .52) return;
+  const sheet = rgb('#e3dfcf'), board = rgb('#b49469'), ink = ['#3289ad', '#ae4567', '#d9b747', '#383636'].map(rgb);
+  const y = sill + .1, m = a + span * .55;
+  W.box(a, b, y - .05, y, .018, .205, trim, S.steel, 'lr');
+  const n = Math.min(3, Math.max(1, Math.floor((m - a) / .48)));
+  for (let i = 0; i < n; i++) {
+    const x = a + i * (m - a) / n, end = a + (i + 1) * (m - a) / n - .035;
+    const top = y + .26 + .3 * rnd(seed, i);
+    W.box(x, end, y, top, .03, .18, sheet, S.print, 'b');
+    if (!near) continue;
+    for (let j = 1; j <= 3; j++) {
+      const h = y + (top - y) * j / 4;
+      W.box(x, end, h, h + .013, .18, .184, board, S.print, 'btlr');
+    }
+    W.box(x + .058, x + .09, y, top, .184, .19, ink[(seed + i) % 4], S.print, 'btlr');
+  }
+  const w = Math.min(.54, b - m), u = (b + m - w) / 2;
+  W.box(u, u + w, y, y + .63, .03, .06, sheet, S.print, 'lr');
+  for (let i = 0; i < 4; i++) {
+    const x = u + (.08 + .21 * i) * w;
+    W.box(x, x + w * .19, y + .13, y + .55, .06, .066, ink[i], S.print, 'btlr');
+    if (near) W.box(x, x + w * .19, y + .05, y + .105, .06, .066, ink[3 - i], S.print, 'btlr');
   }
 }
