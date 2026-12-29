@@ -7,6 +7,7 @@ Walls and shop fronts of shopping streets in other cities, worked out from the r
 | `places.mjs` | the list of places. `placeOf(x, z)` gives the place and the area of a point |
 | `buildings.mjs` | reads the buildings as the game does: `buildingsOf(tx, tz)`, `inBox([x0, x1, z0, z1])`, `near([x, z], r)` |
 | `build.mjs` | `data/<place>/<area>.json` to `public/data/building-colors.json`. `--check`, `--list X0 X1 Z0 Z1` |
+| `heights.mjs` | `data/<place>/heights.json` to the building tiles `public/korea/m_*.bin`, for heights far from the storeys seen. `--check` |
 | `walls.mjs` | every shop wall of the running game in the box of a place, with the shop names on its bays |
 
 ## A new place

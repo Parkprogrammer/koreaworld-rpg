@@ -286,6 +286,18 @@ OpenStreetMap supplies the tree points [by the benches](https://www.openstreetma
 
 At the left of the [station photograph](https://commons.wikimedia.org/?curid=141044416) a row of black arrows on yellow ends beside an inverted triangle. Two low panels follow the curve of the grass and face approaching traffic. The braces and fastenings behind them, precise position, dimensions and reflectivity at night are estimates.
 
+<a id="nampho-stands"></a>
+
+### 남포역 광장과 대로의 두 매대 / The forecourt and boulevard in Nampho
+
+- [남포의 길가 수리](<https://www.ericlafforgue.com/gallery/Countries/North%20Korea/82858-North%2BKorean%2Bmen%2Brepairing%2Bbicycles%2Balong%2Bthe%2Broad%2C%2BSouth%2BPyongan%2BProvince%2C%2BNampo%2C%2BNorth%2BKorea>)에서 땅에 놓은 짐자전거와 흰 자루, 낮게 앉은 자세를 봤다. [강동의 수리 모습](<https://www.asiapress.org/rimjin-gang/2026/05/society-economy/bicycle/>)도 참고했다. 자전거는 게임 속 북부 도로에 다니는 모델을 뒤집어 안장을 나무 받침에 올렸다. 바퀴의 살과 반사판은 함께 돌고 앞포크는 고정돼 있다.
+- [남포의 흰색과 파란색 천막, 양산과 자전거](https://www.flickr.com/photos/kernbeisser/3888918667/)에서 천의 아랫단과 네 기둥, 반쯤 가린 벽을 봤다. [가로수 밑의 작은 매대](https://www.flickr.com/photos/zaruka/3976715935/)와 [청량음료 매장의 원통형 음료통](https://www.dailynk.com/20250624-5/), [하늘색 매대](https://www.flickr.com/photos/mytripsmypics/28109479549/)에서 물건을 놓은 높이와 옷차림도 살폈다. 과일의 종류와 색, 손님과 봉사원이 컵을 주고받는 과정은 상상해 그렸다.
+- [남포역](https://www.openstreetmap.org/way/810232782) 주변을 2025년 9월 21일, 2026년 5월 14일과 9월 16일의 코페르니쿠스 Sentinel-2 L2A 영상에서 대조했다. 10 m 간격으로 본 영상에서 역과 대로가 이어지는 방향만 참고했다. 매대와 수리 도구는 보이지 않아 게임 속 보도에 자리를 골랐다.
+
+The roadside repair pictures informed the low working posture, sacks and loose wheels. The tent has blue side panels, a pale front roof and a scalloped hem. A second shade has eight fabric panels over a folding table. The photographs show these details at different places and dates. Other street pictures informed the drink dispensers and clothing.
+
+The three Sentinel-2 scenes in tile 51SYC show the street alignment at neighbourhood scale. The placement on the existing square and sidewalk, inventory, service hours, gestures and clothing are estimates. The people are fictional. No source photograph, satellite image or personal record ships with the game.
+
 <a id="rajin-bikes"></a>
 
 ### 라진의 자전거 보관소 / Bicycle parking in Rajin
@@ -310,6 +322,17 @@ A [close view](https://commons.wikimedia.org/?curid=21028286) shows black panels
 [화단 사진](https://commons.wikimedia.org/?curid=141045054)에서 보이는 작은 흰 등을 [북쪽](https://commons.wikimedia.org/?curid=141036151)과 [남쪽](https://commons.wikimedia.org/?curid=141036149)의 화단과 분수 옆 36곳에 놓았다. [강변](https://www.openstreetmap.org/node/11310710127) 네 곳은 지도 지점 11310710124부터 11310710127까지다. 기둥 위로 갈라지는 가지와 등 수는 강 쪽 사진을 보고 추정했다.
 
 The [garden photograph](https://commons.wikimedia.org/?curid=141045054) shows small white globes. There are 36 mapped positions by the beds and pools in the [north](https://commons.wikimedia.org/?curid=141036151) and [south](https://commons.wikimedia.org/?curid=141036149). OpenStreetMap nodes 11310710124 to 11310710127 mark the four [quay lamps](https://www.openstreetmap.org/node/11310710127). The branches and globe counts are estimated from the river view.
+
+<a id="sinhung"></a>
+
+### 함흥 신흥관 / Sinhung Restaurant, Hamhung
+
+- [2008년 3월 5일 사진](https://www.flickr.com/photos/kernbeisser/2492426796/)에서 분수대 금속관과 낮은 돌테, 처마의 흰 띠와 박공 격자를 살폈다. [2018년 함흥 거리 사진](https://www.spnews.co.kr/news/articleView.html?idxno=9594)의 회랑과 창, 둥글게 다듬은 나무를 [농마국수 소개에 실린 신흥관 전경](https://www.hmap.co.kr/post/view.php?no=6902)과 맞춰 봤다.
+- [OpenStreetMap 건물 외곽과 두 안뜰](https://www.openstreetmap.org/relation/5836364)을 게임에서 쓰는 세 건물 조각과 대조했다. Copernicus Sentinel-2 L2A의 52TCK 구역에서 2025년 4월 11일과 7월 12일, 2026년 5월 31일과 10월 8일에 찍은 영상으로 큰길과 지붕 덩어리의 방향을 확인했다. 한 화소가 약 10 m라서 지붕마루와 문 자리는 그 영상으로 가릴 수 없다.
+
+The March 2008 view shows a dry basin, the tubes of the fountain, white ridge caps and lattice ends. The other two views show the balcony, the different heights of the wings and the clipped shrubs. Four Sentinel-2 scenes helped orient the block against the street. The game keeps both courtyards and the three simplified footprint pieces in the existing tile.
+
+The heights, roof junctions, rear walls, exact window spacing, entrance, sloping pavement, garden and seasonal water are estimates. The pin is near the entrance. The photographs and satellite images are references and are not distributed with the model.
 
 <a id="jangsusan"></a>
 ### 평성 장수산려관 / Jangsusan Hotel in Pyongsong
@@ -1157,6 +1180,17 @@ The [roadside wall and pollarded trees](https://www.flickr.com/photos/zaruka/915
 The two scenes place the cluster of houses relative to the shore. Individual roof shapes and windows are below the resolution of the imagery.
 
 Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-09-12 `S2A_52TFM_20260912_0_L2A`.
+
+<a id="taechong-houses"></a>
+
+### 은파군 대청리 살림집 / Taechong-ri Houses, Unpha County
+
+- [2020년 대청리의 길과 살림집 사진](https://sisaweekly.com/news/articleView.html?idxno=33153) 가운데 [지붕이 이어지는 모습](https://sisaweekly.com/news/photo/202011/33153_51262_1540.jpg)과 [현관과 텃밭](https://sisaweekly.com/news/photo/202011/33153_51269_1756.jpg), [벽돌담](https://sisaweekly.com/news/photo/202011/33153_51265_1726.jpg)을 살폈다. 흰 처마와 연한 살구색 가로판, 낮은 돌 기단과 차양을 받치는 기둥을 그렸다. [비슷한 시기의 농촌 주택 사진](https://www.38north.org/2020/11/housing201118/)에서도 담장과 모서리 마감을 비교했다.
+- [OpenStreetMap의 주거지](https://www.openstreetmap.org/way/1547968570)와 [가운데 길](https://www.openstreetmap.org/way/1547968533)을 2025년 9월 11일과 21일, 2026년 5월 14일과 9월 16일의 Copernicus Sentinel-2 L2A 영상(51SYC)과 대조했다. 이곳은 [리 이름이 표시된 지점](https://www.openstreetmap.org/node/11645286922)의 북서쪽이다. 도로 방향에 맞춰 붉은색이 강하게 나타나는 부분을 비교하니 동서로 약 22 m마다 비슷한 무늬가 반복됐다. 한 화소가 약 10 m라서 이 간격은 마을 규모를 짐작하는 데만 썼다.
+
+The street photographs show low gables with a smaller roof crossing the main ridge, a sheltered doorway, a masonry base and pierced walls. The four satellite scenes show a red roof cluster northwest of the place label. A roughly 22 m repetition along the local east to west axis helped estimate the spacing. At 10 m resolution the imagery cannot identify individual doors, gardens or occupants.
+
+The 79 plots, the west and rear walls, tiles, curtains, jars, furrows, gravel channels and interior lights are reconstructions. The evening windows are for atmosphere and give no information about power supply. No population figures, resident records, source photographs or satellite imagery are added.
 
 <a id="namyang-farm"></a>
 

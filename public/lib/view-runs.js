@@ -2,7 +2,7 @@
 // overlapping markings keep their order. The worker's clusters use float
 // bounds with uint offsets. The short bridge table uses exact floats for
 // all eight fields. Both have min.xyz, first, max.xyz, count.
-export function viewRuns(T, mesh, cuts, multi, before) {
+export function viewRuns(T, mesh, cuts, multi, axes) {
   const geometry = mesh.geometry, index = geometry.index;
   const boxes = new Float32Array(cuts.buffer, cuts.byteOffset, cuts.length);
   const frustum = new T.Frustum(), view = new T.Matrix4();
@@ -33,13 +33,24 @@ export function viewRuns(T, mesh, cuts, multi, before) {
     if (cam.isArrayCamera) return whole();
     view.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(mesh.matrixWorld);
     const planes = frustum.setFromProjectionMatrix(view, cam.coordinateSystem, cam.reversedDepth).planes;
-    const gap = renderer.extensions?.has?.('WEBGL_multi_draw') === false ? 4096 : 288;
+    const gap = renderer?.extensions?.has?.('WEBGL_multi_draw') === false ? 4096 : 288;
     let n = 0, first = -1, last = 0;
     outer: for (let i = 0; i < cuts.length; i += 8) {
       for (let j = 0; j < 6; j++) {
         const p = planes[j], v = p.normal;
         const x = boxes[v.x < 0 ? i : i + 4], y = boxes[v.y < 0 ? i + 1 : i + 5], z = boxes[v.z < 0 ? i + 2 : i + 6];
         if (v.x * x + v.y * y + v.z * z + p.constant < -.05) continue outer;
+      }
+      if (axes) {
+        // Long diagonal bridges leave large empty corners in the world
+        // box. Project the planes onto the deck and its perpendicular.
+        const k = i / 8 * 6, ux = axes[k], uz = axes[k + 1];
+        for (let j = 0; j < 6; j++) {
+          const p = planes[j], v = p.normal;
+          const a = ux * v.x + uz * v.z, b = ux * v.z - uz * v.x;
+          if (a * axes[k + (a > 0 ? 4 : 2)] + v.y * boxes[v.y < 0 ? i + 1 : i + 5] +
+              b * axes[k + (b > 0 ? 5 : 3)] + p.constant < -.05) continue outer;
+        }
       }
       const start = cuts[i + 3], end = start + cuts[i + 7];
       if (multi) {
@@ -54,7 +65,7 @@ export function viewRuns(T, mesh, cuts, multi, before) {
   }
   whole();
   const hooks = {
-    onBeforeRender(r, s, cam) { before?.(cam); draw(r, cam); },
+    onBeforeRender(r, s, cam) { draw(r, cam); },
     onBeforeShadow(r, o, cam, light) { draw(r, light); },
     onAfterRender: whole, onAfterShadow: whole,
   };
