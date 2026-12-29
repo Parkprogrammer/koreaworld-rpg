@@ -80,6 +80,26 @@ try {
     assert.deepEqual(spaceFiles.filter(p => p.endsWith('.json')), ['/journey/culture-spaces/gw.json']);
     await toggle.tap();
     assert.equal(await spaces.locator('article').count(),0);
+    // Reopening a district must not reload the province, even after two other visits.
+    const visitSpaces = async (province, district) => {
+      await filters.first().selectOption(province);
+      await filters.nth(1).selectOption(province + ' ' + district);
+      await toggle.tap();
+      await spaces.locator('article').first().waitFor();
+      const text = await spaces.innerText();
+      await toggle.tap();
+      return text;
+    };
+    const first = await visitSpaces('강원', '홍천군');
+    await visitSpaces('경기', '용인시');
+    await visitSpaces('제주', '제주시');
+    assert.equal(await visitSpaces('강원', '홍천군'), first);
+    assert.deepEqual(spaceFiles.filter(p => p.endsWith('.json')).map(p => p.split('/').pop()),
+      ['gw.json', 'gg.json', 'jj.json']);
+    await visitSpaces('경남', '창원시');
+    assert.equal(await visitSpaces('강원', '홍천군'), first);
+    assert.deepEqual(spaceFiles.filter(p => p.endsWith('.json')).map(p => p.split('/').pop()),
+      ['gw.json', 'gg.json', 'jj.json', 'gn.json', 'gw.json']);
     await filters.nth(1).selectOption('강원 인제군');
     assert.equal(await months.count(),12);
     assert.ok(await filters.last().isEnabled());

@@ -6,6 +6,8 @@ import { calendarRegions, hasSpaces, spacesOnly } from '../public/journey/cultur
 import { pages, forDistrict, locationOf } from '../public/journey/culture-spaces/catalog.js';
 import { englishSite } from '../public/journey/heritage-directory-core.js';
 
+import { spaceTitle } from '../public/journey/culture-spaces/view.js';
+
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 const calendar = JSON.parse(read('public/journey/culture-months.json'));
 const reviewed = JSON.parse(read('scripts/journey/culture-spaces/reviewed.json'));
@@ -18,6 +20,38 @@ const context = vm.createContext({
 });
 vm.runInContext(read('public/i18n/i18n.js'), context);
 await window.__i18n.enable();
+
+const kinds = ['생활문화센터', '문예회관', '지방문화원', '문화의집', '문학관'];
+const title = (name, sheet) => spaceTitle(name, sheet, englishSite(name, window.__i18n), dict[kinds[sheet-5]]);
+const titles = new Set();
+function checkTitle([area,name,sheet], region) {
+  const english = title(name, sheet);
+  assert.doesNotMatch(english, /[가-힣]/, name);
+  assert.equal(spaceTitle(name, sheet, name, kinds[sheet-5]), name);
+  if (dict[name]) assert.equal(english, dict[name]);
+  const key = region + '/' + area + '/' + english.toLowerCase().replace(/[^a-z0-9]/g, '');
+  assert(!titles.has(key), key);
+  titles.add(key);
+}
+
+for (const [name,sheet,expected] of [
+  ['평창생활문화센터',5,'Pyeongchang Community arts centre'],
+  ['홍천문화예술회관',6,'Hongcheon Arts centre'],
+  ['삼도2동문화의집',8,'Samdo 2-dong House of culture'],
+  ['화성문화원',7,'Hwaseong Local cultural institute'],
+  ['수성문화원',7,'Suseong Local cultural institute'],
+  ['신부문화회관',6,'Sinbu Cultural Hall'],
+  ['남동생활문화센터',5,'Namdong Community arts centre'],
+  ['남동문화원',7,'Namdong Local cultural institute'],
+  ['칠곡문화원',7,'Chilgok Local cultural institute'],
+  ['정읍문화원',7,'Jeongeup Local cultural institute'],
+  ['하소생활문화센터 산책',5,'Haso Community Arts Centre Sanchaek'],
+  ['부산문화회관',6,dict['부산문화회관']],
+  ['윤동주문학관',9,dict['윤동주문학관']],
+]) assert.equal(title(name,sheet),expected);
+assert.equal(spaceTitle('평창문화원',7,'Published title','Local cultural institute'),'Published title');
+assert.equal(spaceTitle('문화원',7,'Munhwawon','Local cultural institute'),'Munhwawon');
+assert.equal(spaceTitle('화성문화원',5,'Hwaseongmunhwawon','Community arts centre'),'Hwaseongmunhwawon');
 
 const { districts } = calendarRegions(calendar, [], { x:0, z:0 });
 assert.equal(districts.size, 197);
@@ -46,7 +80,7 @@ for (const [region, url] of pages) {
       assert.equal(area, district);
       assert.ok(reviewed[sheet].includes(id));
       assert.doesNotMatch(name, /폐관|휴관|공사중|이전|임시|미술관|박물관/);
-      assert.doesNotMatch(englishSite(name, window.__i18n), /[가-힣]/, name);
+      checkTitle(row, region);
       unique.add(name.replaceAll(/\s/g,'').toLowerCase());
       lines.add(sheet + '/' + id);
       count++;
