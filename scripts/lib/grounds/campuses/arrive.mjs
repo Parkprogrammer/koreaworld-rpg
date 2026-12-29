@@ -51,6 +51,7 @@ export function gateway(lay, arrive, places, level) {
   if (gate.from === 'map') return 'the map has the gate';
   const { put, raster, seed, campus } = lay;
   const yaw = facing(-gate.nx, -gate.nz);
+  if (places.clash(gate.x, gate.z, 1.5)) return 'another gate there'; // of a school on the same ground
   if (places.walls.near(gate.x, gate.z, gate.wide / 2 + .2).length) return 'a wall of the map across it';
   if (!posts(gate).every(p => places.free(...p, PIER / 2 + .05))) return 'no room for the pillars';
   const through = gate.from === 'road' && gate.road < 4 ? 1 : 0;
@@ -126,7 +127,7 @@ export function paving(lay, { gate, way }, open) {
   if (gate?.from === 'street' && gate.gap > 1.2) line([gate.x - gate.nx * gate.gap, gate.z - gate.nz * gate.gap], [gate.x, gate.z], Math.min(gate.wide, wide + 1), true);
   if (gate && way) {
     const P = [[gate.x, gate.z], ...way];
-    for (let i = 1; i < P.length; i++) line(P[i - 1], P[i], wide);
+    for (let i = 1; i < P.length; i++) line(P[i - 1], P[i], wide, i === 1); // the first metres lie on the outline itself
   }
   return laid;
 }

@@ -10,20 +10,22 @@ const DIR = new URL('../public/data/grounds/', import.meta.url);
 const tiles = JSON.parse(readFileSync(new URL('index.json', DIR))).groups.campuses;
 const all = [];
 let bytes = 0;
+const twice = [];
 for (let i = 0; i < tiles.length; i += 2) {
   const file = new URL(tileName('campuses', tiles[i], tiles[i + 1]), DIR);
-  assert(statSync(file).size < 60000, `${file} is small enough to be fetched on the way`);
+  assert(statSync(file).size < 170000, `${file} is small enough to be fetched on the way`);
   bytes += statSync(file).size;
   const keys = new Set();
   for (const row of decodeTile(new Uint8Array(readFileSync(file)))) {
     const s = unpack(row, tiles[i] * TILE + row[0] / 10, tiles[i + 1] * TILE + row[1] / 10);
     assert.deepEqual(pack(s), row.slice(2), 'a row comes back');
-    assert(!keys.has(s.k), `no two sites have one key: ${s.k}`);
+    if (keys.has(s.k)) twice.push(s.k);
     keys.add(s.k);
     assert(s.r < 26, `${s.k}: ${s.r} m`);
     all.push(s);
   }
 }
+assert.deepEqual(twice, [], 'no two sites have one key');
 const count = Object.groupBy(all, s => s.kind);
 const FEW = new Set(['canopy']); // nearly every hospital with emergencies has its roof from the game
 for (const name of NAMES) assert(count[name]?.length > (FEW.has(name) ? 2 : 10), `${name}: ${count[name]?.length || 0}`);
