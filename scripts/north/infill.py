@@ -522,6 +522,21 @@ def record(pts, a, colour):
     return (tx, tz), struct.pack('<HBB8H', header, code, 1, *q.ravel().tolist())
 
 
+def clear_kilju(extra):
+    """Leave the bend of stream w205783845 and the sloping bank open.
+
+    Only generated footprints. See docs/NORTH_PHOTOS.md#kilju.
+    """
+    channel = geom.box(206953, -379025, 206974, -379000)
+    for (tx, tz), item in extra:
+        if (tx, tz) == (413, -759) and item[3] == 1 and item[0] & 15 == 4:
+            corners = np.frombuffer(item, '<u2', 8, 4).reshape(4, 2)
+            points = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            if channel.intersects(geom.Polygon(points)):
+                continue
+        yield (tx, tz), item
+
+
 def library(got):
     looks = [(k, v) for *_, mixes in got for k, v in mixes]
     return np.array([k for k, _ in looks]), [v for _, v in looks]
@@ -603,6 +618,8 @@ def clear_musan_service_centre(extra):
 
 def merge(tile, extra):
     """Mapped records byte for byte, followed by the current estimates."""
+    if tile == (12, -24):
+        extra = clear_kilju(extra)
     if tile == (10, -21):
         extra = clear_tanchon_platform(extra)
     if tile == (-14, -19):

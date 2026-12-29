@@ -1029,6 +1029,18 @@ The Kimchaek photographs informed the two groups by the stream, low bridge, fram
 
 © OpenStreetMap contributors. Contains modified Copernicus Sentinel data (2025, 2026).
 
+<a id="kilju"></a>
+
+### 길주읍 북쪽 개울다리 / Stream Bridge North of Kilju
+
+[맷 라이켈이 열차에서 본 함경북도 길주 외곽](https://rawinfocus.com/magazine/what-its-like-to-ride-the-north-korea-to-russia-train) 사진에서 교각 쪽으로 내려오는 보의 곡선, 난간의 빈칸과 배수구, 물이 마른 개울, 다리 아래 서 있는 두 사람과 둑의 나무를 참고했다. 같은 기사의 평안북도 수확 뒤 밭에서 밭두렁과 그루터기의 모양을 빌려왔다. 옷과 양동이, 자전거의 움직임, 밭의 위치와 계절에 따른 물길은 추정했다.
+
+길주읍 주변 네 곳에서 철도와 교량 사이 거리와 각도, 개울의 방향, 뒤로 보이는 산등성이 높이를 비교했다. [오픈스트리트맵의 다리](https://www.openstreetmap.org/way/111104839)와 [개울](https://www.openstreetmap.org/way/205783845)을 한 후보로 골랐다. 코페르니쿠스 Sentinel-2 L2A 52TEL 영상(2024년 9월 8일, 2025년 11월 22일, 2026년 10월 30일)과 GLO-30 N40E129 지형도만으로 촬영 위치나 다리 밑 높이를 확정할 수 없다. 다리 길이는 지도에 맞춘 약 41 m다. 물길에 걸친 추정 건물 두 채만 비우고 해당 타일의 지도 건물 515채를 보존했다.
+
+The photograph by Matt Reichel just outside Kilju shows the girders deepening at the piers, gaps in the parapet, drains, two figures below the bridge, a dry bed and trees on the bank. A second photograph from North Pyongan informed the stubble and raised field borders. Clothing, the pail, bicycle motion, field layout and seasonal flow are interpretations.
+
+We compared four crossings near Kilju using the distance and angle to the tracks, the stream course and the ridge behind the bridge. The linked OpenStreetMap crossing is one plausible fit. The three Copernicus Sentinel-2 views and GLO-30 elevations cannot identify the exact location or clearance. The deck follows roughly 41 m of mapped road. Two estimated footprints give way to the channel. All 515 mapped buildings in this tile remain.
+
 <a id="chongjin-walk"></a>
 
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park

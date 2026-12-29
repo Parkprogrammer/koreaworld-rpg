@@ -551,6 +551,14 @@ At **Tiled Lane, Kimchaek**, cross to the white wall and walk in through the ope
 
 [김책의 빨래터와 기와골목 사진 / Photographs and placement](NORTH_PHOTOS.md#kimchaek-walks)
 
+### 길주읍 북쪽 개울다리 / Stream Bridge North of Kilju
+
+**길주읍 북쪽 개울다리**를 찾으면 수확한 밭과 개울 사이에 선다. 비탈길을 따라 올라가 난간 옆으로 건너거나, 아래로 돌아 교각 사이로 난 자갈길을 걷는다. 맑은 낮에는 물가에 주민 두 사람이 서 있고 양쪽에서 자전거가 지나간다. 위치는 추정했다.
+
+Search for **Stream Bridge North of Kilju**. Walk up to the rail or take the gravel path below the deck. In dry daylight look for two neighbours by the channel and cyclists crossing in opposite directions. The location is approximate.
+
+[사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#kilju)
+
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
 
 **청진청년공원 남쪽 정원길**을 찾으면 화단 사이로 두 갈래 길이 뻗어 있다. 바다로 가는 길에 오목한 모서리가 있는 흰 마당과 두 고리가 이어지는 화단을 지난다. 끝에서 원형 화단을 돌아 반대편 길로 갈 수 있다. 계절에 따라 잔디와 꽃이 달라지고 어두워지면 벤치 옆 두 갈래 등이 켜진다.
