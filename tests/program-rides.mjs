@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { mount } from '../public/journey/rural/index.js';
+import { blank } from '../public/journey/rural/ledger.js';
 import { matchPage } from '../public/journey/rural/villages/ride-data.js';
 import { files } from '../public/journey/rural/villages/ride-files.js';
 import { provinces } from '../public/journey/rural/villages/catalog.js';
@@ -76,3 +78,41 @@ assert.equal(p.pin, undefined);
 addPins([p], [source], town, dry);
 assert.equal(p.pin[0], source.name);
 console.log({n, routes, pins, rural, districts:districts.size, counties:counties.size});
+
+// The ride card is reached through the shipment screen. Reopen a saved
+// rural plan with the ES2022 methods missing, then enter the village guide.
+async function olderWebView() {
+  const nodes = [];
+  const ownerDocument = {
+    createElement(tag) {
+      const element = { tag, ownerDocument, style: {}, append() {}, replaceChildren() {}, setAttribute() {} };
+      nodes.push(element);
+      return element;
+    },
+  };
+  const ctx = {
+    game: {}, t: key => key, active: () => 'visitor', mode: () => 'foot',
+    now: () => new Date(2026, 9, 8, 12), position: () => ({ lat: 37.6769, lon: 128.7082 }),
+  };
+  const plan = { region: 'pyeongchang', crop: 'cabbage', centre: 0, channel: 'fair', day: 20735, slot: 48 };
+  const record = JSON.stringify({ version: 1, players: { 'id/visitor': { ...blank(), plan } } });
+  const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const { hasOwn } = Object, at = Array.prototype.at;
+  let close;
+  try {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => record } });
+    Object.hasOwn = Array.prototype.at = undefined;
+    close = mount(ownerDocument.createElement('main'), ctx);
+    const button = text => nodes.find(node => node.tag === 'button' && node.textContent === text);
+    assert.ok(button('계획 열기'));
+    await button('체험마을 찾기').onclick();
+    assert.ok(button('출하 화면'));
+  } finally {
+    Object.hasOwn = hasOwn;
+    Array.prototype.at = at;
+    if (storage) Object.defineProperty(globalThis, 'localStorage', storage);
+    else delete globalThis.localStorage;
+    close?.();
+  }
+}
+await olderWebView();
