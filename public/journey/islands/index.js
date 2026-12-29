@@ -138,13 +138,16 @@ export function mount(root, ctx) {
       if (active()) ctx.notify(t('이동하지 못했어요. 잠시 후 다시 시도해 주세요.'));
     } finally {
       busy = false;
-      if (active()) root.removeAttribute('aria-busy');
+      if (!disposed) root.removeAttribute('aria-busy');
       // The operation may finish after the phone closed or an actor changed.
       // Revert only our own unlanded request. Keep the route for retry.
-      if (book && ((!ok && boarding) || (ok && emergency))) {
+      // The current position belongs to the active body. It can confirm
+      // a rescue after closing the phone, but never for another traveller.
+      // Failed boarding only rolls back our revision and needs no position.
+      if (book && ((!ok && boarding) || (ok && emergency && ctx.active() === actor))) {
         try {
           book.apply({ type: emergency ? 'rescued' : 'interrupted', revision: request, pier: id },
-            { at: Date.now(), position: ctx.position() });
+            { at: Date.now(), position: emergency ? ctx.position() : null });
           if (active()) { origin = dest = null; draw(); }
         } catch {
           if (active()) lost();
@@ -238,9 +241,11 @@ export function mount(root, ctx) {
 
   function planner(s, here) {
     const now = ctx.now();
-    const list = itineraries(origin, minute(now));
-    const saved = remaining(s.plan, minute(now));
-    const picked = direct && remaining({ stops: [origin, dest], index: 0 }, minute(now));
+    const time = minute(now);
+    if (!Number.isFinite(time)) return note(t(errors.clock));
+    const list = itineraries(origin, time);
+    const saved = remaining(s.plan, time);
+    const picked = direct && remaining({ stops: [origin, dest], index: 0 }, time);
     // The board may reselect the final leg, or skip an island with a direct sailing.
     const continuing = saved && origin === saved.from && dest === saved.to &&
       (!picked || saved.legs.length === 1);
@@ -443,5 +448,9 @@ export function mount(root, ctx) {
   }
 
   draw();
-  return () => { disposed = true; root.replaceChildren(); };
+  return () => {
+    disposed = true;
+    if (busy) root.removeAttribute('aria-busy');
+    root.replaceChildren();
+  };
 }
