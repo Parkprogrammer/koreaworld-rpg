@@ -119,6 +119,18 @@ feed.community()
 
 Stop the launcher cleanly and keep the directory together. Use the same settings to resume. The default hour takes 3600 served seconds. `--shared-hour-s 2` is for a separate accelerated test world. The three services persist independently. Stop all three before backup and restore them together. An untimely crash can leave different checkpoint ages. The receipt ledger is transactional, not a distributed save of every subsystem. Without a running server, launch normal single player. It never needs this stack.
 
+### PC에서 중단과 복귀 / Pause and resume on PC
+
+PC용 `World.zip`을 푼 폴더에서 평소에는 `python3 play.py`로 실행한다. 실험용 공용 월드에 연결할 때만 아래 명령을 쓴다. `--online`은 게임의 다른 외부 서비스에도 연결을 허용한다. 서버를 시작할 때 위 명령에 `--shared-origin http://127.0.0.1:47361`을 추가한다. PC 화면에서 아래 주소를 열고 같은 참여 절차를 거친다. 참여한 뒤에는 브라우저 프로필과 게임 주소(포트 포함)를 유지해야 기기에 보관한 관측을 이어서 보낼 수 있다. 로컬 파일만 복사해도 참여 정보는 따라가지 않는다.
+
+From the extracted PC folder, use `python3 play.py` for default offline play. For the shared experiment, append `--shared-origin http://127.0.0.1:47361` to the server command above. The following PC launch permits the game's other external services as well. Open the URL and join as above. For offline play and later reconnection, keep the same browser profile and game origin, including the port. Copying the archive does not copy its consent or queue.
+
+```bash
+python3 play.py --port 47361 --online
+```
+
+`http://127.0.0.1:47361/?nationsim=ws://127.0.0.1:8765/ws`
+
 ### Code map / 구현 위치
 
 | Layer | Source |
