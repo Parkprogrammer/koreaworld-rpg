@@ -340,6 +340,8 @@ for (const f of walk('public/app-ext')) {
       'access/local-rides.js': ['./local-cells.js', './plan.js'],
       'access/local-cells.js': ['./plan.js'],
       'bus-cells.json': [],
+      'education.json': [],
+      'education.js': ['./lookup.js', './indexing.js', './place.js'],
       'access/ferry.js': ['./view.js', './plan.js'],
       'access/train-guide.js': ['./rail-pairs.js', './rail-data.js', './link-pairs.js', './view.js', './plan.js', './train-change.js'],
       'access/train-change.js': ['./rail-transfer.js', './rail-data.js', './rail-change.js', './plan.js', './view.js'],
@@ -379,10 +381,12 @@ for (const f of walk('public/app-ext')) {
     for (const spec of imps) assert.ok(fs.existsSync(new URL(spec, new URL('../' + f, import.meta.url))));
   } else if (f === 'public/app-ext/search-civic.js') {
     // The on-demand adapter shares the existing coverage and tile cache.
-    assert.deepEqual(imps, ['./search-civic-query.js', './regional/nearby.js', '../lib/civic-kr.js', '../lib/civic-kr-core.js']);
+    assert.deepEqual(imps, ['./search-civic-query.js', './regional/education.js', './regional/nearby.js', '../lib/civic-kr.js', '../lib/civic-kr-core.js']);
+  } else if (f === 'public/app-ext/search-parking.js') {
+    assert.deepEqual(imps, ['../traffic-ext/parking-lots-tile.js', './regional/lookup.js', './search-civic-query.js']);
   } else if (f === 'public/app-ext/search.js') {
     // Search may share the public airfield coordinates and nearby ranker. Load the explorer only on request.
-    assert.deepEqual(imps, ['../airports/search.js', './search-civic-query.js', './search-near.js', './search-rows.js', './search-civic.js', '../mountains/search.js', './nature-search.js', './regional/guide.js']);
+    assert.deepEqual(imps, ['../airports/search.js', './search-civic-query.js', './search-near.js', './search-rows.js', '../mountains/search.js', './search-parking.js', './search-civic.js', './nature-search.js', './regional/guide.js']);
     const {airportRows}=await import('../public/airports/search.js');
     assert.equal(airportRows().filter(row=>row[0].includes('여객청사')).length,18);
   } else if (f === 'public/app-ext/north-masikryong.js') {

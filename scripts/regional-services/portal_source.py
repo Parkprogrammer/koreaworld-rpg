@@ -21,6 +21,11 @@ class Table:
     title: str
     name: str
     minimum: int
+    village_programs: bool = False
+
+    def __post_init__(self):
+        if self.village_programs and self.pk != 15013113:
+            raise ValueError("Only the village table provides program categories")
 
     @property
     def url(self):
@@ -107,6 +112,7 @@ def download(table, read=get, *, classify_library=False, classify_sports=False, 
             raise ValueError(f"Incomplete portal page for {table.pk}")
         for item in items:
             rows.append({
+                **({"programs": item[codes["체험프로그램구분"]]} if table.village_programs else {}),
                 "name": item[codes[table.name]],
                 "lat": item.get(codes["위도"]),
                 "lon": item.get(codes["경도"]),
