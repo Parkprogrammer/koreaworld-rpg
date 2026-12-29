@@ -22,6 +22,7 @@ export function createWalkSurvey({ assetUrl, tileFiles, roadPack }) {
       if (cells.has(at) || !(await list('all'))?.has(name)) return;
       const [walks, roads] = await Promise.all([files(name), roadPack(name)]);
       if (!walks || !roads?.dv) return; // asked for again with a later build
+      if (cells.has(at)) return; // Another caller finished the same cell while the files were pending.
       cells.set(at, handOver(walks.get((tz & 31) << 5 | tx & 31), roads, tx, tz));
       if (cells.size > KEEP) cells.delete(cells.keys().next().value);
     },

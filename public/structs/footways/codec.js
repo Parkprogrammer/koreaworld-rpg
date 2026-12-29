@@ -53,28 +53,32 @@ export function indexWalks(buffer) {
   function readCell(decode) {
     const key = (bytes[pos] | bytes[pos+1] << 8 | bytes[pos+2] << 16 | bytes[pos+3] << 24) >>> 0;
     pos += 4;
-    const roads = decode ? [] : null;
+    const count = uint();
+    const roads = decode ? new Array(count) : null;
     let i = 0;
-    for (let remaining = uint(); remaining; remaining--) {
+    for (let r = 0; r < count; r++) {
       i += uint();
-      const sides = decode ? [[], []] : null;
+      const sides = decode ? [null, null] : null;
       for (let side = 0; side < 2; side++) {
         let s = 0;
-        for (let runs = uint(); runs; runs--) {
-          const run = decode ? [] : null;
-          for (let nodes = uint(); nodes; nodes--) {
+        const runs = uint();
+        if (decode) sides[side] = new Array(runs);
+        for (let j = 0; j < runs; j++) {
+          const nodes = uint();
+          const run = decode ? new Array(nodes) : null;
+          for (let k = 0; k < nodes; k++) {
             const v = uint();
             if (decode) {
               s += v >>> 1;
               const w = bytes[pos] / 10;
-              run.push(v & 1 ? [s, w, bytes[pos+1] / 10, bytes[pos+2] / 10] : [s, w, 0, 0]);
+              run[k] = v & 1 ? [s, w, bytes[pos+1] / 10, bytes[pos+2] / 10] : [s, w, 0, 0];
             }
             pos += v & 1 ? 3 : 1;
           }
-          if (decode) sides[side].push(run);
+          if (decode) sides[side][j] = run;
         }
       }
-      if (decode) roads.push({ i, sides });
+      if (decode) roads[r] = { i, sides };
     }
     if (decode) return { key, roads };
   }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
 import { decodeWalks, encodeWalks, indexWalks } from '../public/structs/footways/codec.js';
-import { handOver } from '../public/structs/footways/page.js';
+import { createWalkSurvey, handOver } from '../public/structs/footways/page.js';
 import { packOf, slotKey, slotRange, slotRoads } from '../public/structs/footways/slot.js';
 import { along, prepare, sideAt } from '../public/structs/footways/match.js';
 import { ringsOf, spans, edgeIndex, FOOT, TRACK } from '../scripts/lib/regional-footways/areas.mjs';
@@ -122,3 +122,48 @@ assert.ok(metres > 3e6 && tracks > 1000);
   assert.ok(handOver(cell, { u8: raw, dv }, tx, tz)); raw[slotRange(dv, tx, tz)[0] + 9] ^= 1; assert.equal(handOver(cell, { u8: raw, dv }, tx, tz), null);
 }
 console.log('regional-footways', { packs: packs.length, kB: Math.round(bytes / 1e3), cells, stale, roads, sideKm: Math.round(metres / 1e3), tracks });
+// Read one dense tile through the real page cache. A second ready() can
+// arrive before the first one has resumed from awaiting the same files.
+{
+  let name, index;
+  for (const pack of packs) {
+    const candidate = indexWalks(fs.readFileSync(new URL(pack + '.bin', dir)));
+    if ([...candidate.keys()].length > 96) {
+      name = pack;
+      index = candidate;
+      break;
+    }
+  }
+  assert.ok(index);
+  const [gx, gz] = name.split('_').map(Number);
+  const u8 = new Uint8Array(inflateRawSync(fs.readFileSync(new URL('../public/korea/r_' + name + '.bin', import.meta.url))));
+  const roads = { u8, dv: new DataView(u8.buffer) };
+  const point = id => [gx * 32 + (id & 31), gz * 32 + (id >> 5)];
+  const slots = [...index.keys()].filter(id => handOver(index.get(id), roads, ...point(id))).slice(0, 97);
+  assert.equal(slots.length, 97);
+  const first = point(slots[0]);
+  let reads = 0;
+  const survey = createWalkSurvey({
+    tileFiles: limit => limit === 1 ? () => new Set([name]) : () => ({
+      get(id) { reads++; return index.get(id); },
+    }),
+    roadPack: () => roads,
+  });
+  await Promise.all([survey.ready(...first), survey.ready(...first)]);
+  assert.equal(reads, 1, 'concurrent builders must not decode the same surveyed cell twice');
+  const expected = handOver(index.get(slots[0]), roads, ...first);
+  assert.deepEqual(survey.of(...first), expected);
+  for (const id of slots.slice(1, 96)) await survey.ready(...point(id));
+  await survey.ready(...first);
+  assert.equal(reads, 96);
+  await survey.ready(...point(slots[96]));
+  assert.equal(survey.of(...first), null);
+  await survey.ready(...first);
+  assert.equal(reads, 98);
+  assert.deepEqual(survey.of(...first), expected);
+  const missing = Array.from({length: 1024}, (_, i) => i).find(i => !index.get(i));
+  assert.notEqual(missing, undefined);
+  await Promise.all([survey.ready(...point(missing)), survey.ready(...point(missing))]);
+  assert.equal(survey.of(...point(missing)), null);
+  assert.equal(reads, 99, 'an empty cell is conclusive');
+}
