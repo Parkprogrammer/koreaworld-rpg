@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3557,
-  "layer2Assets": 3452,
+  "totalAssets": 3558,
+  "layer2Assets": 3453,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -8964,17 +8964,17 @@
     {
       "path": "models/heroes/busan-asiad-stadium.glb",
       "watermarkId": "models/heroes/busan-asiad-stadium.glb",
-      "sha256": "ba78217e91ab569112d1ffad5bf8afece64c06128b0335a029bec584796b180f",
-      "bytes": 338944,
+      "sha256": "92936c444b9fc168bd2eb9268995175c6efeee89237df868e6b22cb757e9bd9a",
+      "bytes": 489340,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1183,
-      "matchedBits": 1110,
-      "matchRate": 0.938292,
-      "zScore": 30.1499,
-      "tris": 10596,
+      "geomBits": 1727,
+      "matchedBits": 1615,
+      "matchRate": 0.935148,
+      "zScore": 36.167,
+      "tris": 14166,
       "quantTransforms": [
         {
           "s": [
@@ -61689,17 +61689,17 @@
     {
       "path": "models/heroes/seongsu-yeonbang.glb",
       "watermarkId": "models/heroes/seongsu-yeonbang.glb",
-      "sha256": "e0222793422c5839e4b2ac0553c113cb390f66af282a891b8d1e2b44b39b3515",
-      "bytes": 913020,
+      "sha256": "65669bdad73ca5ffecab775d757a1aabe13d30325470961174b40936e8255c8c",
+      "bytes": 883612,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2157,
-      "matchedBits": 1720,
-      "matchRate": 0.797404,
-      "zScore": 27.625,
-      "tris": 16988,
+      "geomBits": 2129,
+      "matchedBits": 1707,
+      "matchRate": 0.801785,
+      "zScore": 27.8494,
+      "tris": 16984,
       "quantTransforms": [
         {
           "s": [
@@ -62238,6 +62238,35 @@
             -39.7563248,
             4.67999983,
             -25.9744015
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/seoul-maru.glb",
+      "watermarkId": "models/heroes/seoul-maru.glb",
+      "sha256": "615a1f08fff3952601271284184a52385ebdb6f8227ecc98d501f86afdefbdfe",
+      "bytes": 238560,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 935,
+      "matchedBits": 817,
+      "matchRate": 0.873797,
+      "zScore": 22.8597,
+      "tris": 7683,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0008,
+            0.0008,
+            0.0008
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -71264,17 +71293,17 @@
     {
       "path": "models/heroes/ulsan-bridge-observatory.glb",
       "watermarkId": "models/heroes/ulsan-bridge-observatory.glb",
-      "sha256": "99b8981672d86f0d9a833faa8f724f762be4dc92ef269bde893e4724fa3f816a",
-      "bytes": 107888,
+      "sha256": "465040e769867aa5b8c08931697954c4c43c16c0cacc80e84e68bb915d1b87c7",
+      "bytes": 136628,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 517,
-      "matchedBits": 504,
-      "matchRate": 0.974855,
-      "zScore": 21.5942,
-      "tris": 3228,
+      "geomBits": 663,
+      "matchedBits": 631,
+      "matchRate": 0.951735,
+      "zScore": 23.2632,
+      "tris": 4352,
       "quantTransforms": [
         {
           "s": [
@@ -71482,17 +71511,17 @@
     {
       "path": "models/heroes/ulsan-munsu-stadium.glb",
       "watermarkId": "models/heroes/ulsan-munsu-stadium.glb",
-      "sha256": "cb38b743a4f50144dc2aac6e1226d3897fe7f14b94cdcff63de792f617702822",
-      "bytes": 416236,
+      "sha256": "fedf12eaef7450c6375dfc1214b233e8d19b77ef7ee6d9f6eaf6c01f421584bd",
+      "bytes": 584916,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1470,
-      "matchedBits": 1440,
-      "matchRate": 0.979592,
-      "zScore": 36.7757,
-      "tris": 13096,
+      "geomBits": 1803,
+      "matchedBits": 1740,
+      "matchRate": 0.965058,
+      "zScore": 39.4944,
+      "tris": 15460,
       "quantTransforms": [
         {
           "s": [
@@ -75073,17 +75102,17 @@
     {
       "path": "models/heroes/yeosu-sky-tower.glb",
       "watermarkId": "models/heroes/yeosu-sky-tower.glb",
-      "sha256": "48a90fcc5246eded8dc508c84a5f7efb1e5da87779c48a6b3bcc5ae89732c71d",
-      "bytes": 215520,
+      "sha256": "1021b1cdd5c260cb1ee93483df24920152703b2a8c48593192f114d481d4c061",
+      "bytes": 375788,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 761,
-      "matchedBits": 761,
-      "matchRate": 1,
-      "zScore": 27.5862,
-      "tris": 7180,
+      "geomBits": 1232,
+      "matchedBits": 1220,
+      "matchRate": 0.99026,
+      "zScore": 34.4161,
+      "tris": 13168,
       "quantTransforms": [
         {
           "s": [
@@ -75104,7 +75133,7 @@
             0.0010528885769219031
           ],
           "t": [
-            -0.09318733215332031,
+            -0.3106870651245117,
             32,
             1.0475001335144043
           ]

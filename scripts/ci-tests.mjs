@@ -386,6 +386,7 @@ const owners = [
   [/^(?:data\/shaders\/traffic-meta\/|public\/data\/traffic-meta\.json$)/, ['regional-share-cars', 'share-stripe-sides']],
   // The module test lists every import between these files, so a new one must run it.
   [/^public\/app-ext\/(?:[^/]+|regional\/.+)\.js$/, ['app-ext-modules']],
+  [/^public\/data\/nature-search\/[^/]+\.json$/, ['nature-district-terms']],
   // Which houses open as shops decides whether a modelled building gets a second front.
   // The list is made from every chunk and its shops. PR 1092 pruned shops without it, and main failed for an hour.
   [/^(?:public\/chunks\/(?:[cs]_|manifest\.json$)|public\/data\/(?:landmarks-meta|world-static)\.json$|src\/station-spans\.js$)/, ['real-shops']],
@@ -463,7 +464,7 @@ const owners = [
   [/^public\/npc\/(?:ambient-crowd|ambient-events|street-events)\.js$/, ['ambient-events']],
   [/^public\/npc\/ambient-events\.js$/, ['ambient-crowd']],
   [/^public\/people\/walkers\.js$/, ['rain-umbrella-walks']],
-  [/^public\/(?:app-ext\/block-draw|lib\/(?:tex-pack|picture-release))\.js$|^src\/(?:surface-highlights|street-surfaces)\.js$/, ['block-draw', 'block-draw-work']],
+  [/^public\/(?:app-ext\/block-(?:draw|parts)|lib\/(?:tex-pack|picture-release))\.js$|^src\/(?:surface-highlights|street-surfaces)\.js$/, ['block-draw', 'block-draw-work', 'block-parts']],
   [/^(?:public\/app-ext\/campus-draw\.js|src\/horizon\.js|scripts\/gen-kaist-campus\.mjs|public\/data\/(?:landmarks-meta|world-static|korea-atlas)\.json)$|kaist-campus/, ['kaist-campus']],
   [/^(?:public\/app-ext\/campus-draw\.js|src\/landmarks\/night\.js|scripts\/gen-(?:kaist-campus|daejeon-districts)\.mjs|public\/data\/(?:landmarks-meta|world-static)\.json)$|daejeon-district/, ['daejeon-districts']],
   [/campus-ground|^src\/(?:lot-grid|landmarks\/groves)\.js$|^public\/app-ext\/lot-lay\.js$|^public\/data\/korea-atlas\.json$/, ['campus-ground', 'lot-grid']],
@@ -863,7 +864,7 @@ const owners = [
   [/^public\/lib\/aside(?:-worker)?\.js$/, ['aside', 'nature-details', 'hero-signs']],
   [/^public\/props-ext\/(?:alley-life|shop-ac)\.js$/, ['street-layout-slices']],
   [/^public\/props\/shop-fronts\.js$/, ['car-free-near']],
-  [/^src\/(?:signs|sign-glyphs)\.js$/, ['sign-letters']],
+  [/^src\/(?:signs|sign-glyphs|sign-view)\.js$/, ['sign-letters', 'sign-parts']],
   [/^src\/landmarks\/index\.js$/, ['landmark-far-sleep']],
   [/^public\/traffic-ext\/(?:nightlife|regional|school-runs)\.js$/, ['traffic-calendar']],
   [/^public\/lib\/(?:canvas-(?:rest|encode)|strip-upload)\.js$/, ['canvas-rest', 'metro-sign-rest', 'strip-upload']],

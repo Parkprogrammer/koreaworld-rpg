@@ -531,6 +531,14 @@ Search for Chongjin Theatre to start on the forecourt near the shore. Walk betwe
 
 The [mapped outline](https://www.openstreetmap.org/way/1150527799), [front elevation](https://m.news.nate.com/view/20211002n02393) and [overhead view](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html) guide the shape and roof placement. The tile loses one ordinary building and twenty estimated infills across the forecourt. The 24.92 m height, step dimensions, second drum, stage doors and planting layout are estimates. Door hardware, glazing bars, cladding joints and rails load on approach.
 
+### 의주군 어적도 살림집 / Eojeok Island Apartments, Uiju
+
+**의주군 어적도 살림집**을 찾으면 붉은 지붕 사이로 난 골목에 도착한다. 가장 높은 집 왼쪽 계단 옆에서 날이 맑으면 낮에 자전거에 바람을 넣는 주민을 볼 수 있다. 기둥 사이를 지나 반대쪽 계단으로 나가거나, 건물 앞 큰길을 따라 서쪽 두 동을 찾아갈 수 있다. 위치는 추정했다.
+
+Search for **Eojeok Island Apartments, Uiju**. Look for the bicycle beside the left steps of the tallest block. In dry daylight a resident works a hand pump there. Walk through the open bays to the steps on the other side or follow the main street west to two more blocks. The location is approximate.
+
+[사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#eojeok)
+
 ### 김책역 북쪽 빨래터와 김책시장 북쪽 기와골목 / Two walks in Kimchaek
 
 **김책역 북쪽 빨래터**에서 물길을 따라 다리 쪽으로 걸어가 보자. 빨랫돌에 앉은 두 사람은 서로 다른 박자로 빨래를 문지른다. 조금 더 가면 두 사람이 천의 양쪽 끝을 잡고 있다. 겨울에는 물가에 얇게 얼음이 언다.
@@ -542,6 +550,14 @@ Search **Riverside Washing Stones, Kimchaek** and follow the shallow stream towa
 At **Tiled Lane, Kimchaek**, cross to the white wall and walk in through the open gate. Look for straw on the tiles, two sets of stone steps and a green bicycle behind the red pennant. The people at both stops appear in dry weather from 7 am until 6 pm, outside winter.
 
 [김책의 빨래터와 기와골목 사진 / Photographs and placement](NORTH_PHOTOS.md#kimchaek-walks)
+
+### 길주읍 북쪽 개울다리 / Stream Bridge North of Kilju
+
+**길주읍 북쪽 개울다리**를 찾으면 수확한 밭과 개울 사이에 선다. 비탈길을 따라 올라가 난간 옆으로 건너거나, 아래로 돌아 교각 사이로 난 자갈길을 걷는다. 맑은 낮에는 물가에 주민 두 사람이 서 있고 양쪽에서 자전거가 지나간다. 위치는 추정했다.
+
+Search for **Stream Bridge North of Kilju**. Walk up to the rail or take the gravel path below the deck. In dry daylight look for two neighbours by the channel and cyclists crossing in opposite directions. The location is approximate.
+
+[사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#kilju)
 
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
 
@@ -965,6 +981,26 @@ Search for **Taebong Pavilion, Haeju** on the path from Puyong. Step onto the st
 - [책장 사진 / Lending shelf](NORTH_PHOTOS.md#haeju-books)
 - [정류장 / Shelter](NORTH_PHOTOS.md#haeju-stops)
 
+### 라진 청록색 상가 / Turquoise Shops, Rajin
+
+**라진 청록색 상가**를 검색한 뒤 가로수를 지나 흰 기둥 사이로 들어간다. 둥근 채광창이 세 개 있는 쪽은 직매점이다. 진열대 안의 병과 통조림, 사과 상자와 빨간 바늘이 달린 저울을 살펴볼 수 있다. 옆 문으로 들어가면 의자 네 개가 거울 앞에 놓인 리발소가 있다. 오전 8시 반부터 오후 6시 사이에는 이발사가 빗과 이발기로 머리를 다듬는다. 비가 내려도 가게 안에서는 일을 계속한다.
+
+맑은 낮에는 푸른 가방을 단 자전거가 지나간다. 해가 지면 가게 안 형광등과 가로등에 불이 켜진다. 상가 모퉁이를 돌아가면 복숭아색 살림집의 발코니와 초록 지붕이 보인다. [지도와 사진](NORTH_PHOTOS.md#rajin-jade)에서 건물 두 채의 윤곽과 거리의 생김새를 참고했다. 이 거리에 사진 속 가게가 있던 위치와 간판, 영업시간, 실내 구성은 추정했다.
+
+Search for **Turquoise Shops, Rajin**. Walk past the street trees and through the opening between the white pillars. Three arched fanlights mark the shop. Look for rows of bottles and tins behind glass, crates of apples and a red needle on the dial of the scale. The next doorway leads to four chairs facing the mirrors in the barbershop. Between 8:30 am and 6 pm the barber trims a customer's hair with a comb and clippers, even in the rain.
+
+A cyclist with a blue bag passes in dry weather. The shop lights and street lamps come on at dusk. Turn the corner for a view of the balconies and green roof of the peach apartment block. The [map and photographs](NORTH_PHOTOS.md#rajin-jade) inform the outlines of two buildings and the appearance of the avenue. The match between the street photo and this block, signs, opening hours and interior layout are estimates.
+
+### 회령 음식점거리 / Hoeryong Food Street
+
+**회령 음식점거리**를 검색하면 돌 벤치와 가로수 사이 넓은 보도에 선다. 둥근 창을 따라 걷다 보면 붉은 바탕에 노란 글씨로 **국수집**이라 적힌 간판이 나온다. 세 계단을 올라 안으로 들어가면 숟가락과 젓가락, 랭면과 반찬을 차려 놓은 둥근 상이 있다.
+
+오전 10시 반부터 오후 7시까지 안쪽 조리대에서 국수를 누르는 모습을 볼 수 있다. 손잡이가 내려갈 때 솥 위로 면발이 떨어지는 곳을 살펴보자. 맑은 날에는 바깥 벤치에서 책을 든 손님과 가방을 든 사람이 이야기를 나눈다. 길 양쪽 끝에는 기초식품, 백살구공장, 고려약공장을 가리키는 파란 표지판이 있다. [거리와 음식 사진](NORTH_PHOTOS.md#hoeryong-food)을 바탕으로 가게 위치와 실내, 작업 모습과 시간대를 추정했다.
+
+Search for **Hoeryong Food Street**. Follow the round windows past the stone benches to the red sign reading **국수집**. Climb three steps and look for the cold noodles and side dishes on a round table. Between 10.30 am and 7 pm, watch the cook lower the handle of a noodle press over the pot.
+
+On dry days two people chat by the benches. Look for the book and the handled bag. The three blue arrows along the street point to a food plant, a white apricot factory and a traditional medicine factory. Individual doors, interiors, working hours and the people are interpretations based on the [reference photos](NORTH_PHOTOS.md#hoeryong-food).
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
@@ -1138,6 +1174,16 @@ Look near the eaves of low houses in the North for small, silver-edged electrici
 낮은 살림집을 옆으로 돌아가면 일부 집 처마 밑에 쌓은 [땔나무](NORTH_PHOTOS.md#firewood)가 보인다. 문이 없는 쪽의 두 말뚝 사이로 잘린 나무의 밝은 단면이 드러난다. 윗줄에는 아랫단과 방향이 다른 긴 장작도 있다.
 
 Walk round the gable ends of low houses. Some have [firewood](NORTH_PHOTOS.md#firewood) under the eaves. The pale ends of the short logs face out between two stakes. Longer pieces lie across the top.
+
+### 개풍군 논길 / Paddy Lane, Kaepung
+
+**개풍군 논길**을 검색하면 림한리 살림집에서 남동쪽으로 약 1.2km 떨어진 물길 옆에 선다. 돌로 받친 수문과 판자다리를 지나 건너편 자전거 옆에 서면 두 바퀴 자국이 난 흙길이 보인다. 비나 눈이 오지 않는 낮에는 농민이 황소를 이끌고 간다. 둑 너머에서 기다렸다가 달구지가 지나갈 때 바퀴와 멍에, 코뚜레에 매인 줄을 살펴볼 수 있다.
+
+봄에 낮게 돋은 모가 여름에는 무릎 위로 자란다. 가을에는 길 북쪽에 베어 눕힌 벼와 세워 묶은 볏단이 나타난다. 겨울에는 베어 낸 밑동이 남는다. [지도와 사진](NORTH_PHOTOS.md#gaepung-field)에서 확인한 농로와 논을 바탕으로 여러 날의 풍경을 한곳에 구성했다. 개별 수문과 볏단, 달구지의 위치와 작업 시간은 추정이다.
+
+Search for **Paddy Lane, Kaepung**. The lane is about 1.2 km southeast of the houses at Rimhan-ri. Cross the boards by the sluice and stand beside the parked bicycle. Two wheel tracks run through the dirt. On dry days, watch from the bank as the farmer leads the ox past. Follow the line from the farmer's hand to the nose ring and the two shafts from the yoke to the cart.
+
+Short seedlings in spring grow past knee height in summer. In autumn the north field has a strip of cut rice laid out in rows and a line of tied stacks beside the track. In winter only the stubble remains. The [map and photographs](NORTH_PHOTOS.md#gaepung-field) show the fields and track. This scene combines observations from several dates. The individual sluices, stacks, cart position and working hours are estimates.
 
 ### 개성 림한리 살림집 / Rimhan-ri Homes, Kaesong
 
