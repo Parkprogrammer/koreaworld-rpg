@@ -981,6 +981,7 @@ const owners = [
   [/^scripts\/regional-services\/(?:village-pages\.mjs|areas\.mjs|(?:village-programs|import-portal|portal_source)\.py)$/, ['village-programs', 'village-guide']],
   [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui', 'southern-ferries', 'regional-island-hubs']],
   [/^(?:public\/(?:journey|data)|scripts)\/trails\//, ['regional-trails', 'trails-days', 'trails-planner']],
+  [/^(?:public\/(?:journey\/trails\/(?:camps\/|index\.js|line\.js)|data\/camp-fields\/)|scripts\/camping\/)/, ['camp-fields', 'camp-handset']],
   [/^(?:public\/(?:phone\/(?:phone\.js|regional-docks\.js|dock-)|data\/(?:regional-docks\.json|dock-trips\/))|scripts\/journey\/dock-)/,
     ['dock-trips', 'phone-docks']],
   [/^public\/(?:journey\/trails\/(?:sports\/|index\.js|line\.js)|data\/regional-sports\/)/, ['sports-loop', 'sports-handset']],
