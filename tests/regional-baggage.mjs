@@ -166,6 +166,33 @@ for (const checked of [false, true]) {
   assert.equal(reads, 2);
 }
 
+// A passenger can reach either bag counter on the exact closing frame,
+// then step away before a second scan. Do not offer a closed bag drop.
+for (const checked of [false, true]) {
+  let now = (closes - 1) * 1000, reads = 0;
+  const desk = regionalCheckIn({now: () => now}), messages = [];
+  const current = () => {
+    reads++;
+    return {slot: 7, number: 'KO101', dest: jeju, start: 0, elapsed: now / 1000};
+  };
+  function scan(x, z) {
+    desk.scan(x, z, .1, current, null, text => messages.push(text));
+  }
+  for (let i = 0; i < 8; i++) scan(-kioskX, kioskZ + .8);
+  if (checked) for (let i = 0; i < 8; i++) scan(-bagDropX, 13.4);
+  assert.equal(!!desk.tag, checked);
+  scan(0, 17);
+  now = closes * 1000;
+  messages.length = reads = 0;
+  scan(bagDropX, 13.4);
+  assert.equal(desk.pass, undefined, 'clear a closed pass on first contact');
+  assert.match(messages[0], checked ? /돌려받/ : /다시 수속/);
+  scan(bagDropX, 13.4);
+  scan(0, 17);
+  assert.equal(messages.length, 1);
+  assert.equal(reads, 0, 'an expired claim requires no timetable lookup');
+}
+
 // A departure can close while the traveller walks back from bag drop.
 // Resolving the printed tag must use the same cutoff as issuing the pass.
 for (const action of ['drop', 'reprint', 'bridge']) {
@@ -396,6 +423,37 @@ for (const kind of ['regional', 'hub', 'legacy', 'hand', 'replaced', 'recovered'
     assert.equal(pass.bag, '');
     assert.equal(pass.tag, null);
   }
+}
+
+// A stopped manual flight never goes through the arrival belt. The
+// receipt and the exit notice share one toast so neither replaces the other.
+for (const kind of ['exit','disconnect','legacy','hand','replaced','airborne']) {
+  const { st, ride, step, messages } = depart(yeosu, gimpo, kind === 'hand' ? null : tag);
+  const pass = st.airTrip;
+  if (kind === 'legacy') pass.tag = null;
+  const airborne = kind === 'airborne';
+  let captain = { id: 1, name: 'A', attitude: { gear: airborne ? 0 : 3, pitch: 0, roll: 0 },
+    tx: 1, ty: airborne ? 50 : 1, tz: 1, tyaw: 0 };
+  st.airCrew = { captain: () => captain };
+  step(.1);
+  messages.length = 0;
+  const next = { bag: 'sent', tag: 'OTHER' };
+  if (kind === 'replaced') st.airTrip = next;
+  if (kind === 'disconnect' || airborne) captain = null;
+  else { ride.leave(); ride.leave(); }
+  step(2.1);
+  const returned = ['exit','disconnect','legacy'].includes(kind);
+  assert.equal(st.airRide, null);
+  assert.equal(st.airTrip, kind === 'replaced' ? next : null);
+  assert.equal(st.onGround, !airborne);
+  assert.equal(messages.length, 1, kind);
+  assert.match(messages[0], /비행기에서 내렸습니다/);
+  assert.equal(messages[0].includes('부친 가방을 받았습니다'), returned, kind);
+  assert.equal(messages[0].includes(tag), returned && kind !== 'legacy');
+  assert.ok(!messages[0].includes(next.tag));
+  assert.equal(pass.bag, returned ? '' : kind === 'hand' ? 'hand' : 'sent');
+  if (returned) assert.equal(pass.tag, null);
+  assert.equal(next.bag, 'sent');
 }
 
 for (const cause of ['timeout', 'cancel', 'new trip', 'pilot lost', 'mode']) {
