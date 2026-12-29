@@ -1054,6 +1054,18 @@ The serving hatch photograph shows a white short-sleeved shirt, a black apron wi
 
 The photographs show different places and dates. The arrangement of the hatch and table on one porch, dimensions, position and sequence of play, hours and gestures are estimates. The three people appear only in this scene.
 
+<a id="samjigang"></a>
+
+### 재령 삼지강농장 논판양어 / Rice and fish at Samjigang Farm, Jaeryong
+
+[삼지강농장의 메기 수확 사진](https://lzchongsong.com/bbs/board.php?bo_table=motherland_news&wr_id=922)에 파란 수조의 접힌 가장자리, 붉은 적재함과 주황색 상자, 어깨 부분이 밝은 작업복이 보인다. 다른 농장의 [논둑과 물길](https://www.spnews.co.kr/news/articleView.html?idxno=112372)과 [그물로 걷어 올리는 모습](https://regimewatch.com/nk/article/proud-fruition-of-party-s-policy-on-encouraging-paddy-field-fish-farming-5e73f1b6)도 참고했다.
+
+[삼지강리](https://www.openstreetmap.org/node/11563379499) 서쪽 [도로](https://www.openstreetmap.org/way/1443356203)를 기준으로 삼았다. 코페르니쿠스 Sentinel-2 L2A 52SBH의 2025년 9월 21일, 11월 5일, 2026년 5월 31일, 10월 8일 영상을 비교했다. 10 m 영상으로 사진의 논을 특정할 수 없어 위치는 추정으로 표시했다. 수조 크기, 수레 하부, 수로와 물고기 움직임, 뜰채 작업과 계절 변화는 게임에서 구성했다.
+
+The [catfish harvest at Samjigang](https://lzchongsong.com/bbs/board.php?bo_table=motherland_news&wr_id=922) shows a folded blue rim, a red load bed, orange bins and light shoulders on work jackets. The [bank and inlet](https://www.spnews.co.kr/news/articleView.html?idxno=112372) and [nets at the harvest](https://regimewatch.com/nk/article/proud-fruition-of-party-s-policy-on-encouraging-paddy-field-fish-farming-5e73f1b6) are references from other farms.
+
+The scene follows the [road](https://www.openstreetmap.org/way/1443356203) west of [Samjigang-ri](https://www.openstreetmap.org/node/11563379499). We compared Copernicus Sentinel-2 L2A tile 52SBH on 21 September and 5 November 2025, 31 May and 8 October 2026. Ten metre imagery cannot identify the photographed plot. The location, tank dimensions, trailer undercarriage and channel are estimates. The fish motion, scoop and seasonal sequence are staged.
+
 <a id="migok"></a>
 
 ### 사리원 미곡농장 / Migok Farm in Sariwon

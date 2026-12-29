@@ -157,6 +157,7 @@ def main():
                  ['중평남새온실농장', 'Jungphyong Vegetable Greenhouse Farm', 41.553653312, 129.633247791, 'l'],
                  ['련포 농장마을', 'Ryonpho Farm Village', 39.801859714, 127.530667443, 'l'],
                  ['련포온실농장', 'Ryonpho Greenhouse Farm', 39.7931621, 127.524459558, 'l'],
+                 ['재령 삼지강농장 논판양어 (위치 추정)', 'Rice and fish at Samjigang Farm, Jaeryong (approximate location)', 38.416917366, 125.685056707, 'l'],
                  ['미곡농장', 'Migok Farm', 38.48718283, 125.737726748, 'l'],
                  ['고산과수종합농장', 'Kosan Combined Fruit Farm', 38.867504804, 127.456078199, 'l'],
                  ['장천리 농장마을', 'Jangchon-ri Farm Village', 38.987054484, 125.843096524, 'l']]))
