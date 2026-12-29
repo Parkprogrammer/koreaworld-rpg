@@ -14,7 +14,17 @@ await checkCivic({
   entry:[-.46,39.245],fallback:41.87,hidden:[10],excludeYards:true,
   clearance:6,pathClearance:5,meshClearance:4,
   clearWalk:[[-6.428,41.184],[-.46,40.364],[5.821,40.32]],
-  check({wall,walk,sight,roof}){
+  check({wall,walk,sight,roof,nightAt}){
+    if(nightAt){
+      // From the lower passage the foyer reads as one lit space.
+      // Check the glass below the bow, clear of the entrance frames.
+      const lights=[];
+      for(const v of [-12.533,-7.745,-4.552,5.024,9.813,17.793,20.985,25.774,28.966]){
+        const [r,g,b]=nightAt(22,v,3.04,20.057,v);
+        lights.push(r>105&&g>90&&r>b);
+      }
+      assert.ok(lights.filter(Boolean).length>=7,'warm foyer along the passage');
+    }
     const t=1/Math.hypot(1,.15);
     const gates=[-5.528,0,5.528].map(a=>[-.46+a*t,39.245-a*.15*t,.15*t,t,2.8]);
     for(const z of [2.121,13.53])gates.push([20.184,z,1,0,1.324],[34.68,z,-1,0,1.324]);

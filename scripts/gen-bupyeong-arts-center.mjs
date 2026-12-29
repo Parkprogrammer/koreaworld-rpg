@@ -285,8 +285,30 @@ for(const [i,x] of [left,right].entries()){
     viewWalls.push([x-(i?.32:.135),x+(i?.135:.32),v-1.925,v+1.925,low-.207,low+3.111]);
   }
 }
-function curtain(f,a,d,y,h,n,j,col,row,splits,offset=0){
-  glass(patch(f,a,d,y,h,offset-.127),n,j,col,row);
+// The foyers share a single tall volume. Keep the office windows
+// upstairs. This part of the atlas sits below the posters and to the
+// right of the upper rooms. Leave a gutter around the glass for mipmaps.
+const paneWidth=7,paneHeight=16,atlasX=275,atlasY=274;
+for(let j=-3;j<4*paneHeight+3;j++)for(let i=-3;i<32*paneWidth+3;i++){
+  const x=max(0,min(32*paneWidth-1,i)),y=max(0,min(4*paneHeight-1,j));
+  const u=(x+.5)/paneWidth,v=(y+.5)/(4*paneHeight);
+  const frame=x%paneWidth===0,post=abs((u+.11)%4-2)<.137;
+  const beam=y===42||y===43,rail=abs(v-.704-.067*sin(u*.32))<.014;
+  const sky=48*(1-v)+12*sin(u*.62+v)+8*cos(u*1.14-v*2);
+  const glint=(u+v*.47)%5<.56?24:0;
+  const tint=sky+glint-(post?23:0)-(frame?24:0);
+  const day=[50+tint,79+tint,87+tint];
+  const cove=y>=3&&y<6||y===44;
+  const level=cove?1.18:v>.89?.45:.84-.12*v+.11*cos(u*1.16)+.046*sin(u*4.33);
+  const light=level*(post?.28:frame?.51:beam?.38:rail?.31:1);
+  setPixel(atlasX+i,atlasY+j,day,[248,220,172].map(c=>c*light));
+}
+function foyer(points,n,j,col,row){
+  const x=atlasX+paneWidth*col,y=atlasY+(4-row-j)*paneHeight;
+  paint(points,x,x+n*paneWidth-1,y,y+j*paneHeight-1);
+}
+function curtain(f,a,d,y,h,n,j,col,splits,offset=0){
+  foyer(patch(f,a,d,y,h,offset-.127),n,j,col,0);
   for(let i=0;i<=n;i++){
     const t=a+i*(d-a)/n;
     const sill=splits.some(c=>abs(c-t)<1.962)?y+3.035:y;
@@ -299,15 +321,15 @@ function curtain(f,a,d,y,h,n,j,col,row,splits,offset=0){
   }
 }
 const frontA=(center-left)*hypot(1,k),frontB=19.846;
-curtain(lobby,frontA,frontB,high-.08,level,24,4,16,2,spans);
+curtain(lobby,frontA,frontB,high-.08,level,24,4,4,spans);
 solid(lobby,frontA,frontB,-.319,-.192,base,level,ink);
 solid(lobby,frontA,frontB,-.181,.038,base,high-.037,ash);
 const mainFace=here(lobby,frontA),westFace=here(lobby,frontB);
 const toe=mainFace[1],tip=westFace[0];
 const wing=wallFrame([left,0],[left,1]);
 const cinema=wallFrame([right,0],[right,-1]);
-curtain(wing,link,toe,low-.102,level,32,4,1,7,[2.121,13.53]);
-curtain(cinema,-19.354,-link,low-.084,low+3.687,21,1,14,12,[-2.121,-13.53]);
+curtain(wing,link,toe,low-.102,level,32,4,0,[2.121,13.53]);
+curtain(cinema,-19.354,-link,low-.084,low+3.687,21,1,7,[-2.121,-13.53]);
 solid(wing,link,toe,-.326,-.176,base,level-.075,ink);
 solid(cinema,-19.621,-link,-.314,-.171,base,low+3.886,coal);
 for(const [x,s] of [[left,1],[right,-1]]){
@@ -358,7 +380,7 @@ for(let i=0;i<=12;i++){
 }
 for(let i=0;i<12;i++){
   const p=bend[i],q=bend[i+1],f=wallFrame(p,q);
-  glass(patch(f,0,f.L,5.674,level,0),2,3,2*i,3);
+  foyer(patch(f,0,f.L,5.674,level,0),2,3,2*(11-i),1);
   rib(b,f,-.042,.042,5.571,level-.061,-.132,.063,coal);
   for(let j=0;j<9;j++){
     const y=5.618+j*.919;
@@ -374,7 +396,7 @@ const theatre=[[-29.661,-27.551],[left,-30.827],[left,link+.051],
   [left-.275,link+.051],[left-.275,toe-.314],[tip+.051,westFace[1]-.236]];
 block(theatre,base,level-.093,pale,tan);
 const endFrame=wallFrame(westFace,theatre[0]);
-curtain(endFrame,0,22.73,high-.171,level,14,4,2,5,[],.093);
+curtain(endFrame,0,22.73,high-.171,level,14,4,9,[],.093);
 rib(b,endFrame,0,22.76,base,high-.043,-.238,.146,steel);
 solid(endFrame,0,22.73,-.237,-.063,base,level,coal);
 for(let i=0;i<3;i++){

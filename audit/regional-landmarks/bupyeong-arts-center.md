@@ -28,6 +28,10 @@ Shorter camera boundaries follow the sloping glass and projecting handles. Grani
 
 The angled sign was hard to pick out against the lobby after dark. Warm light on the front of each raised stroke keeps the gaps between letters visible from the side.
 
+아래 통로에서 올려다본 로비는 초기 모형에서 방마다 불이 따로 켜진 것처럼 보였다. 건축가의 저녁 사진을 참고해 곡면 유리와 양쪽 로비에 같은 빛을 이어 주었다. 안쪽 기둥과 난간은 유리 너머로 어둡게 보인다. 창 너머의 깊이와 조명 색은 추정했다.
+
+In the first version, the lights seen from the lower passage suggested separate offices. The architects’ evening views show a continuous foyer. Warm light now crosses the bowed glass and both lobbies, with the columns and railing in silhouette. The apparent depth behind the glass and the colour of the lighting are estimates.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 1동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 98개 경로를 각각 왕복했다. 총 357,618스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 57스텝은 높이 차가 20cm 이상이었다. 최대 25.53cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 16.81cm였다.
@@ -40,7 +44,7 @@ We measured the gap between the camera and the model on 229 views at the entranc
 
 ## 재생성 / Reproduction
 
-GLB 1,098,416 bytes, 16,071 triangles, 2 draws.
+GLB 1,114,248 bytes, 16,071 triangles, 2 draws.
 
 ```sh
 node scripts/gen-bupyeong-arts-center.mjs
