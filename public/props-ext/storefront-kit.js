@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'books') bookWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +402,25 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// A shallow window display, behind the jambs. At middle distance only the
+// shelves and the rows of books remain. The closed shop keeps its shutter.
+function bookWindow(W, l, r, sill, trim, near, open, seed) {
+  if (!open || r - l < .55) return;
+  const a = l + .06, b = r - .06, y0 = sill + .08, h = (2.34 - y0) / 4;
+  const ink = ['#763c30', '#b79b68', '#3f5146', '#d9c9a6', '#3b4656', '#926548'].map(rgb);
+  W.box(a, b, y0, 2.34, 0, .02, rgb('#352d27'), S.wood, 'btlr');
+  for (let row = 0; row < 4; row++) {
+    const y = y0 + row * h, n = near ? Math.min(30, Math.ceil((b - a) / .09)) : 3;
+    W.box(a, b, y, y + .035, .02, .098, trim, S.wood, 'blr');
+    for (let i = 0; i < n; i++) {
+      const x = a + (b - a) * i / n, end = a + (b - a) * (i + 1) / n;
+      const key = row * 32 + i, top = y + h * (.57 + .36 * rnd(seed, key));
+      const c = ink[Math.floor(rnd(seed + 1, key) * ink.length)];
+      W.box(x, end - .004, y + .035, top, .02, .073, c, S.paint, 'btlr');
+      if (near && i % 4 === 1) W.box(x + .008, end - .012, top - .05, top - .03, .073, .076, ink[3], S.print, 'btlr');
+    }
   }
 }
