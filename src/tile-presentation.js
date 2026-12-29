@@ -87,7 +87,9 @@ export function createTilePresentation(scene, pool, free, dispose, mask) {
       detachTrees(h);
       if (!e.treeAt) { e.treeAt = ranges.length; staged.push(e); }
     }
-    pool.stage(ranges, e.tx, e.tz, size, reveal);
+    // If a pending generation was overtaken, only the one still on screen
+    // will be detached when this upload finishes.
+    pool.stage(ranges, e.tx, e.tz, size, reveal, e.back?.group?.userData?.shell?.length);
   }
 
   function evict(e) {

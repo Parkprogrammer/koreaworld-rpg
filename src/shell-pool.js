@@ -146,8 +146,10 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
   // could go up before the pavement under the camera. Build the draw lists
   // only after the GL writes, so shadows and the main pass see the same city.
   const pending = new Set(), order = [], ready = [];
-  function stage(handles, tx, tz, size, ready) {
-    const batch = { x: (tx + .5) * size, z: (tz + .5) * size, half: size / 2, ready, handles: handles.length, left: 0 };
+  function stage(handles, tx, tz, size, ready, retiring = 0) {
+    // Flying away from a dense tile can retire many more ranges and
+    // tree patches than its replacement brings. Limit both directions.
+    const batch = { x: (tx + .5) * size, z: (tz + .5) * size, half: size / 2, ready, handles: Math.max(handles.length, retiring), left: 0 };
     for (const r of handles) if (!r.p) {
       r.ok = 0;
       if (r.q) { r.batch = batch; batch.left++; }

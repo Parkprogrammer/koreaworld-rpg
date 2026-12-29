@@ -691,6 +691,31 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   for (const e of dense) visual.evict(e);
   assert.equal(pool.pending, 0);
 
+  // Flying out of a dense street is expensive in the other direction:
+  // each replacement has only one range, but retires a full set of trees.
+  const blocks = [1, 2, 3].map(tx => stage(tx, [add('wall', 3, 3), ...Array.from({ length: 8 }, tree)]));
+  draw();
+  fast = true;
+  const lighter = b => stage(b.tx, [add('wall', 3, 3)], b);
+  const receding = blocks.map(lighter);
+  // Superseding a waiting wall must still count the older visible block.
+  receding[0] = lighter(receding[0]);
+  for (let i = 1; i <= 3; i++) {
+    draw();
+    assert.equal(pool.pending, 3 - i);
+    for (const [j, e] of receding.entries()) {
+      assert.ok(isTilePresented(e));
+      assert.equal(e.group.visible, j < i);
+      assert.ok(e.back === (j < i ? null : blocks[j]));
+      for (const h of blocks[j].group.userData.shell.slice(1)) assert.equal(h.p.hs.has(h), j >= i);
+    }
+    --r.info.render.frame;
+    draw();
+    assert.equal(pool.pending, 3 - i, 'shadow pass uses the same frame allowance');
+  }
+  fast = false;
+  for (const e of receding) visual.evict(e);
+
   // Terrain and its lake transition together. Eviction must free both the
   // waiting generation and the one being drawn, including unuploaded bytes.
   const tile = stage(2, [add('terrain', 3, 3)], null, true);
