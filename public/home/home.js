@@ -1604,6 +1604,10 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       // 카메라: 화면을 보는 일은 어깨 뒤에서, 눕기는 위에서, 나머지는 얼굴이 보이게 비스듬히 앞에서
       const behind = /^(tv|console|pc|game|cook|dishes|wash|air|art|watch|run)$/.test(k);
       st.camYaw = at.yaw + (behind ? PI - 0.55 : 0.75); st.camPitch = pose === 'lie' ? 0.85 : behind ? 0.3 : 0.22;
+      if (c.act.fx === 'eat') {
+        st.camYaw = at.yaw + PI - (abs(at.x - c.built.table.x) > .2 ? .62 : .78);
+        st.camPitch = .38;
+      }
       if (G.cj?.fp && pose !== 'lie') { st.camYaw = at.yaw + PI; st.camPitch = 0.12; } // 1인칭: 몸이 향한 쪽을 본다
     };
     const before = G.life?.state?.afterWish;
@@ -1648,7 +1652,17 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
         } });
         if (!quiet) noiseSnd('fry', 6); return;
       }
-      case 'eatHome': if (!c.meal) { G.toast?.(T.noMeal); return startPose('sit', seat, 0); } mealMesh?.arrange(sp); startPose('sit', seat, 5, { fx: 'eat', done: () => { c.meal = false; clearMeal(); apply('eat', a[0] + ' ' + a[1]); finish(T.done.eatHome); familyMeal(); } }); return;
+      case 'eatHome':
+        if (!c.meal) { G.toast?.(T.noMeal); return startPose('sit', seat, 0); }
+        startPose('sit', seat, 5, { fx: 'eat', done: () => {
+          c.meal = false;
+          clearMeal();
+          apply('eat', a[0] + ' ' + a[1]);
+          finish(T.done.eatHome);
+          familyMeal();
+        } });
+        if (c.act?.fx === 'eat') mealMesh?.arrange(sp);
+        return;
       case 'snack': case 'water': startPose('stand', { x: sp.x, z: sp.z, yaw: PI }, 2.5, { fx: 'fridge', done: () => { apply(k, a[0] + ' ' + a[1]); finish(T.done[k]); } }); return;
       case 'dishes': startPose('stand', sp.at, 4, { fx: 'sink', done: () => { apply('dishes', a[0] + ' ' + a[1]); finish(T.done.dishes); } }); noiseSnd('water', 4); return;
       case 'shower': case 'bath': startPose('stand', sp.at, 6, { lock: 1, fx: 'shower', steam: sp.steam, done: () => { apply(k, a[0] + ' ' + a[1]); finish(T.done[k]); } }); noiseSnd('water', 6); return;
@@ -1693,8 +1707,8 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       const yaw = (sp.at || sp.seat)?.yaw;
       if (Number.isFinite(yaw)) {
         c.yaw = st.yaw = yaw;
-        st.camYaw = c.yaw + PI - (G.cj?.fp ? 0 : 0.55);
-        st.camPitch = G.cj?.fp ? 0.12 : k === 'eatHome' ? 0.5 : 0.3;
+        st.camYaw = c.yaw + PI - (G.cj?.fp ? 0 : k === 'eatHome' ? .4 : .55);
+        st.camPitch = G.cj?.fp ? 0.12 : k === 'eatHome' ? .44 : 0.3;
       }
       openMenu({ ...sp, acts:[k], live:ask, together });
       menu.querySelector('button').focus({ preventScroll:true });
@@ -1825,6 +1839,16 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     // 카메라: 머리 뒤에서 방 벽, 천장에 막히면 당겨 온다
     const piv = _v.set(st.pos.x, st.pos.y + (a?.pose === 'lie' ? (a.at.h ?? 0.5) + 0.3 : a?.pose === 'sit' ? (a.at.h ?? 0.45) + 0.7 : 1.55), st.pos.z);
     if (a?.pose === 'lie') { piv.x -= sin(a.at.yaw) * 0.8; piv.z -= cos(a.at.yaw) * 0.8; } // 누우면 몸 가운데(발에서 머리 쪽으로 0.8m)
+    // On a narrow phone a camera centred on the player's head crops out the
+    // person across the table. Aim between the diners, keeping manual orbit.
+    if (c.meal && !G.cj?.fp) {
+      const seat = fx === 'eat' ? a.at : menuActs?.[0]?.[0] === 'eatHome' && menuActs[0][1].seat;
+      if (seat) {
+        piv.x += (c.O.x + seat.x - piv.x) * .5;
+        piv.z += (c.O.z + c.built.table.z - piv.z) * (a ? .88 : .46);
+        piv.y = c.O.y + (a ? 1.06 : 1.2);
+      }
+    }
     const cp = cos(st.camPitch); _d.set(sin(st.camYaw) * cp, sin(st.camPitch), cos(st.camYaw) * cp);
     let dist = a?.pose === 'lie' ? 2.8 : st.camDist;
     for (let s = 0.2; s <= dist; s += 0.05) { const x = piv.x + _d.x * s - c.O.x, z = piv.z + _d.z * s - c.O.z, y = piv.y + _d.y * s - c.O.y; if (y > H - 0.12 || y < floorY(x, z) + 0.12 || hitWall(x, z, 0.14)) { dist = max(0.25, s - 0.1); break; } }

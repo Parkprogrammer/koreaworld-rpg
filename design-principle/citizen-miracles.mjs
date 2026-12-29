@@ -15,7 +15,8 @@ export async function setup(page, url, touch) {
     <html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <style>${skin}#god-miracle::backdrop{background:transparent!important}</style>
     ${css.map(p => '<link rel="stylesheet" href="'+p+'.css">').join('')}
-    <body class="explore"><div id="ui-menu" role="dialog"><div class="ui-card world">
+    <body class="explore"><span id="where" hidden>마포구, 서울</span><span id="ui-clock" hidden></span>
+    <div id="ui-menu" role="dialog"><div class="ui-card world">
       <div class="ui-body" data-p="quick"><div class="ui-overview"></div><div class="ui-sections"></div></div>
       <div class="ui-body" data-p="help" hidden></div>
     </div></div></body></html>` }));
@@ -38,7 +39,9 @@ export async function setup(page, url, touch) {
     const st = { mode:'walk', pos:{x:0,y:0,z:0}, onGround:true };
     const menu = document.getElementById('ui-menu');
     const ui = { addBusy() {}, open:() => menu.classList.add('open'), close:() => menu.classList.remove('open') };
-    const game = window.__game = { st, npc:{life:{n}}, keys:new Set(), clockH:() => 21.25, ui, ensureUi:async () => ui };
+    const game = window.__game = { st, npc:{life:{n}}, keys:new Set(), clockH:() => 21.25, ui, ensureUi:async () => ui,
+      place:() => [document.getElementById('where').textContent] };
+    game.screens = (await import('./ui/screens.js')).screens(game,ic);
     window.__god = { s:{ a:{possess:1} }, sv() {}, hit(id) { this.s.a[id] = 1; } };
     localStorage.setItem('seoulworld-rpg.life.v1', JSON.stringify({ n:{hun:27,ene:54,fun:75,soc:62,hyg:85} }));
     await (await import('./life/life.js')).createLife({ G:game });
@@ -142,6 +145,7 @@ export async function run({ page, url, device, side, capture }) {
       time.nextGameDay();
     }
     g.clockH = () => 19.5;
+    document.getElementById('ui-clock').textContent = '19:30';
     g.weather = {mode:'rain'};
     await g.life.open('diary');
   }, before);
@@ -174,6 +178,7 @@ export async function run({ page, url, device, side, capture }) {
       const { uses } = await (await fetch('./data/life-ui.json')).json();
       g.weather.mode = 'clear';
       g.clockH = () => 8.25;
+      document.getElementById('ui-clock').textContent = '08:15';
       for (let i = 0; i < 2; ++i) {
         nextGameDay();
         g.life.apply(uses.cook, '🍳 요리하기', 'cook');

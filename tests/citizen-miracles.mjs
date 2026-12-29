@@ -285,6 +285,23 @@ if (process.argv.includes('--browser')) {
       await page.locator('#life-win .lf-keepsake.day').waitFor();
       const third = reflection({answer:data.library.answers[0],count:3});
       assert.ok((await diary.innerText()).includes(lang === 'ko' ? third : en[third]));
+      // The production screen wrapper keeps the clock current while open.
+      // A mounted but hidden shell must not keep a timer or the old pages.
+      const clocks = await page.evaluate(async () => {
+        const start = window.setInterval, stop = window.clearInterval, active = new Set();
+        const life = window.__game.life;
+        life.close();
+        window.setInterval = (...args) => { const id = start(...args); active.add(id); return id; };
+        window.clearInterval = id => { active.delete(id); stop(id); };
+        try {
+          for (let i = 0; i < 20; ++i) await life.open('diary');
+          const shown = active.size;
+          const wrapped = !!document.querySelector('#life-win.world .world-foot');
+          life.close();
+          return {wrapped,shown,closed:active.size};
+        } finally { window.setInterval = start; window.clearInterval = stop; }
+      });
+      assert.ok(clocks.wrapped && clocks.shown <= 1 && clocks.closed === 0, JSON.stringify(clocks));
       // The translation layer keeps sources for switching languages. Only a
       // connected view can still need them. Exercise the illustrated page too.
       let firstDiary;
@@ -493,6 +510,11 @@ if (process.argv.includes('--play')) {
       await p.waitForFunction(() => window.__game.home.room.fam.some(f => f.mode === 'sit' && /^chair/.test(f.seat?.id)));
       await see('table');
       await tap('#hm-menu.on [data-i]');
+      if (photos) {
+        await p.waitForFunction(() => window.__game.home.room.act?.fx === 'eat' && window.__game.home.room.act.t >= .5,
+          null, {polling:120});
+        await see('eating');
+      }
       await p.waitForFunction(() => window.__game.life.state.afterWish?.[3] === 'family');
       assert.ok(await p.evaluate(() => !window.__game.home.room.scene.getObjectByName('home-meal')));
       assert.equal(before - await wallet(),cookCost);
@@ -502,6 +524,20 @@ if (process.argv.includes('--play')) {
     await p.locator('#life-win .lf-keepsake').waitFor();
     assert.equal(await p.locator('#life-win .lf-next').count(),0);
     await see('diary');
+    if (family) {
+      const reaction = await p.evaluate(() => {
+        const g = window.__game;
+        g.life.close();
+        const index = g.home.room.fam.filter(f => !f.leaving).findIndex(f => /^chair/.test(f.seat?.id));
+        const original = g.toast;
+        let words;
+        g.toast = text => { words = text; original(text); };
+        try { g.home.talk(index); } finally { g.toast = original; }
+        return [words,g.life.state.afterWish[7]];
+      });
+      assert.match(reaction[0],/맛있어요|얼굴도 보고|밥 한 그릇/);
+      assert.equal(reaction[1],1);
+    }
     assert.deepEqual(errors,[]);
     console.log('[PASS] Touch controls, cancellation, diary, one payment, meal and memory',family ? 'with a returning relative' : '');
   } catch (error) {

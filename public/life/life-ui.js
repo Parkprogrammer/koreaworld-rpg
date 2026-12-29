@@ -44,11 +44,11 @@ export async function mountUi(c) {
     const scroll = same ? oldBody.scrollTop : 0;
     const tabs = T.tabs.map(([k, l]) => `<button aria-pressed="${k === tab}" class="${k === tab ? 'on' : ''}" data-a="${on(() => { tab = k; sel = null; placing = null; render(); })}">${l}</button>`).join('');
     win.innerHTML = `<div class=lf-hd><b id=lf-title>${T.title}</b><nav>${tabs}</nav><button class=lf-x aria-label="닫기" data-a="${on(close)}">✕</button></div><div class=lf-bd data-tab="${tab}">${body()}</div>`;
-    G.screens?.life(win, (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n);
+    reading = new AbortController();
+    const { signal } = reading;
+    G.screens?.life(win, (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, signal);
     const notes = tab === 'diary' && win.querySelector('.lf-wish');
     if (notes) {
-      reading = new AbortController();
-      const { signal } = reading;
       addEventListener('koop:gameday', render, { once:true, signal });
       import('../god/after-wish.js').then(m => !signal.aborted && m.diary(notes, G, close, signal))
         .catch(() => { if (!signal.aborted) notes.remove(); });
