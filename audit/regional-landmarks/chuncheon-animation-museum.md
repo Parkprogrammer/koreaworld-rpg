@@ -1,5 +1,14 @@
 # 춘천 애니메이션박물관 / Chuncheon Animation Museum
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](chuncheon-animation-museum-review.jpg)
+
+왼쪽은 교체 전(`15cee3e50`), 오른쪽은 교체 후(`4dbe3a1a7`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`15cee3e50`, left) and after (`4dbe3a1a7`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 37.8930995, 127.6913780, 방향은 89.40°, 높이는 3.8039m, 상하 각도는 4.62°, 시야각은 44°다.
+
+The last pair above was captured at 13:00 in clear summer weather. Camera settings were 37.8930995, 127.6913780 (latitude, longitude), heading 89.40°, height 3.8039 m, pitch 4.62° and field of view 44°.
 
 ## 위치와 자료 / Site and references
 
@@ -27,6 +36,12 @@ The curved elevation has 32 bays. A circular opening through the red panels reve
 멀리서 다가갈 때 잔디 비탈이 현관을 가렸다. 통로의 높이를 조정하고 비어 있던 마당에 동심원 포장과 화단 옆 좌판을 넣었다. 자동 생성 나무가 길과 포장을 뚫던 지점에는 작은 구역별로 나무를 비웠다. 주차장까지 이어지는 두 경사면은 표시된 포장과 같은 대각선을 따라 걸을 수 있다. 빠른 로딩 지형에서 광장 가장자리 여덟 면을 따라 보이던 틈을 닫았다. 바닥과 보행면을 같은 높이로 맞춘 뒤 계단과 건물 모서리를 포함해 다시 걸었다.
 
 The sloping lawn hid the doors on the approach. The revised path keeps them visible. Concentric paving and seats beside planters break up the empty court. Local clearings remove generated trees where they grew through the paths and paving. Both slopes to the car park share their diagonals with the walking surface. A thin gap showed under the edge of the plaza in the fast terrain view. We lowered eight sloping panels and their walking surfaces together, then walked around the stair ends and building corners again.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](chuncheon-animation-museum.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 
