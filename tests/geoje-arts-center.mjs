@@ -63,13 +63,15 @@ await checkCivic({
   id:site,x:154000,z:299490,ry:0,h:46.12,dem:8.3,
   excludeYards:true,entry:[90,20],fallback:3.5,hidden:[15,15,15],
   clearance:4.3,pathClearance:4.3,meshClearance:4.3,
-  // Four ends on the uphill cut and three isolated lines by the quay.
-  // The next complete rows on both sides must remain available.
+  // At five row ends the sides of a bay reach the cut in the hill
+  // even when its centre is on the original ground. Exclude both
+  // ends of each exposed stripe and check the next complete bay.
   parkingCells:{
     clip:[[153951,299533],[153959,299539],[153965,299537],[153981,299549],
-      [154091,299573],[154095,299567],[154097,299563]],
-    keep:[[153979,299551],[153979,299541],[153963,299539],[153955,299541],
-      [154093,299577],[154087,299579]],
+      [153963,299539],[153979,299541],[153989,299549],[153993,299551],
+      [153995,299549],[154047,299593],[154091,299573],[154095,299567],[154097,299563]],
+    keep:[[153961,299541],[153979,299545],[153987,299551],[153991,299553],
+      [154045,299595],[153979,299551],[153955,299541],[154093,299577],[154087,299579]],
   },
   check({wall,walk,roof,floor,sight,nightAt}){
     // Check the stone beneath each canopy and the ends of both

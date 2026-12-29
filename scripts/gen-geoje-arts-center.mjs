@@ -30,9 +30,10 @@ const plan=project([[-40.4,6.2],[-29,-2],[-23,-39],[-26,-78.3],[-16,-82.4],
   // their last stripes where the service lane bends toward the port.
   [90.8,7.2],[96,10.1],[96,25.7],[92.12,28.45],[92.13,67.2],
   [94.8,73.24],[88.53,83.53],[86.71,84.21],[78.93,95.08],[53.69,106.32],
-  // The south side follows the earth cut under the upper terrace.
-  [34,70.64],[17.1,69.1],[-8.81,53.58],[-16.2,59.73],[-17.51,49.07],
-  [-27.32,43.24],[-41.17,46.74],[-49.72,40.32],[-47.47,35.6],[-43.14,32.97]]);
+  // Trace the lower edge of the cut from the garden to the west.
+  // At the last five bays the cross slope changes within a stripe.
+  [49.53,103.8],[34,70.64],[17.1,69.1],[-12.07,56.42],[-16.21,59.73],
+  [-18.51,50.36],[-27.56,44.16],[-41.17,47.4],[-49.72,40.32],[-47.47,35.6],[-43.14,32.97]]);
 function barrier(P,h,low){
   viewColl.push(coll.length);
   coll.push({pts:project(outward(P)),h,...(low==null?{}:{low})});
