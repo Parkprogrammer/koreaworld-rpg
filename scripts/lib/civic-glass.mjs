@@ -106,5 +106,19 @@ export function civicGlass({seed,base=[39,92,117],occupancy=.28,rough=.28,metal=
       }
     });
   }
-  return {b,uv,day,night,glass,lit,wrap,entrance};
+  // Custom metalwork, stone or screens can share the glazing draw.
+  // Keep the first 32 rows for lamps. Coordinates name the centres
+  // of the outer texels, with the top of the image first.
+  function setPixel(x,y,rgb,light){
+    if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||x>=width||y<32||y>=height)
+      throw Error('Pixel outside atlas');
+    pixel(x,y,rgb,light);
+  }
+  function paint(points,left,right,top,bottom){
+    if(![left,right,top,bottom].every(Number.isFinite)||
+      !(0<=left&&left<right&&right<=width-1&&32<=top&&top<bottom&&bottom<=height-1))
+      throw Error('Panel outside atlas');
+    pane(points,(left+.5)/width,(bottom+.5)/height,(right+.5)/width,(top+.5)/height);
+  }
+  return {b,uv,day,night,glass,lit,wrap,entrance,setPixel,paint};
 }

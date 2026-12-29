@@ -5,7 +5,7 @@ import {civicGlass} from '../scripts/lib/civic-glass.mjs';
 import {BUCKET} from '../scripts/lib/heritage-park-kit.mjs';
 import {rect} from '../scripts/lib/modern-kit.mjs';
 
-const {b,uv,wrap,glass}=civicGlass({seed:889568763});
+const {b,uv,wrap,glass,day,night,paint,setPixel}=civicGlass({seed:889568763});
 const {pos}=b.buckets[BUCKET.WATER];
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
 const pitch=1.52;
@@ -41,4 +41,20 @@ for(const args of [[1,1,NaN],[0],[65],[2,1,63],[2,2,20,39],[1,0],[1,1,0,Infinity
   assert.throws(()=>glass(Q,...args),/outside atlas/);
 assert.equal(uv.length,before);
 assert.equal(pos.length/3,before/2);
-console.log('[PASS] One, two and three glazing spans, both directions and atlas bounds');
+// A painted panel uses the same four vertices, winding and sampler.
+for(const [x,y] of [[512,32],[1,31],[-1,60],[.7,50],[0,512],[1,NaN]])
+  assert.throws(()=>setPixel(x,y,[1,2,3],[4,5,6]),/outside atlas/);
+for(const [x,y] of [[0,32],[511,511]]){
+  const at=4*(y*512+x);
+  setPixel(x,y,[11,59.9,111],[77,311,-1]);
+  assert.deepEqual([...day.data.slice(at,at+4)],[11,60,111,255]);
+  assert.deepEqual([...night.data.slice(at,at+4)],[77,255,0,255]);
+}
+for(const bounds of [[-1,5,32,50],[4,4,50,60],[2,40,31,55],[0,512,32,54],
+  [81,95,80,78],[0,7,450,512],[0,1,NaN,51],['3',7,35,49]])
+  assert.throws(()=>paint(Q,...bounds),/outside atlas/);
+assert.equal(uv.length,before);
+paint(Q,0,511,32,511);
+assert.deepEqual(uv.slice(before).map(t=>t*512),[.5,511.5,511.5,511.5,511.5,32.5,.5,32.5]);
+assert.equal(pos.length/3,uv.length/2);
+console.log('[PASS] One, two and three glazing spans, painted panels and atlas bounds');
