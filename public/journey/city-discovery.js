@@ -3834,6 +3834,10 @@ body.photo-mode #view-hint{display:none}`;
   // Load only on explicit request or a saved journey.
   let regionalPass, opening, passController;
   const englishPass = () => document.documentElement?.lang === 'en';
+  function disposePass() {
+    passController?.abort();
+    passController = opening = regionalPass = null;
+  }
   function loadPass() {
     if (opening) return opening;
     passController = new AbortController();
@@ -3862,6 +3866,12 @@ body.photo-mode #view-hint{display:none}`;
       return null;
     }
     if (regionalPass?.active) regionalPass.stop();
+    else if (core.saved.passTrip || (opening && !regionalPass)) {
+      // A pending or offline restore has no active API to stop. Retire it
+      // before saving, even if this tour ends before the pack arrives.
+      disposePass();
+      delete core.saved.passTrip;
+    }
     hookMini(); tourDest(); save();
     const nx = tour.next();
     if (tour.got.length) toast?.(`🚌 ${tourLabel(t)} 투어 이어가기 ${tour.got.length}/${t.stops.length}, 다음 ${nx.stop.name}`);
@@ -4736,8 +4746,7 @@ body.photo-mode #view-hint{display:none}`;
     // The old pass also holds cached sets for stamps and bookmarks.
     stationDirectory?.abort();
     stationDirectory = null;
-    passController?.abort();
-    passController = opening = regionalPass = null;
+    disposePass();
     const hadTourDestination = tourD && map()?.dest === tourD;
     // Applying only the imported fields keeps omitted legacy activity maps
     // and their nested references alive. Shelf stamps are local and additive.
