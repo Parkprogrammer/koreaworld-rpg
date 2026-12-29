@@ -30,7 +30,7 @@ export function createWalker(route, { back = 0, speed = 1, ring = false, place =
   const w = {
     x: 0, z: 0, yaw: 0, want: 0, going: false, step: 0, s: 0, goal: 0, stay: false, // stay: is to be seen at the end of the way
     get there() { return !ring && w.s >= route.length - .02; },
-    get home() { return w.s <= .02 && !w.goal; },
+    get home() { return w.s <= .02; }, // in the house, also while waiting for the ones ahead
     get seen() { return ring ? w.goal > 0 : !w.home && (!w.there || w.stay); },
     /** 0: back to the start, 1: to the end. now: be there at once, short: but this many metres before it */
     send(goal, now = false, short = 0) {

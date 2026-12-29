@@ -18,7 +18,7 @@ export function createMonks(THREE, scene, place, groups, { winter, low, ground }
   const rig = puppet(THREE, T, all.length * BONES, { name: 'temple-monks', x: place.x, y: base, z: place.z, reach: REACH });
   rig.mesh.visible = false;
   scene.add(rig.mesh);
-  const at = { x: 0, z: 0, face: 0, going: false, step: 0 }; // the walker in the frame of the mesh
+  const at = { x: 0, z: 0, face: 0, going: false, there: false, step: 0 }; // the walker in the frame of the mesh
 
   return {
     rig, all,
@@ -43,11 +43,12 @@ export function createMonks(THREE, scene, place, groups, { winter, low, ground }
         at.z = w.z - place.z;
         at.face = w.face;
         at.going = w.going;
+        at.there = w.there;
         at.step = w.step;
         const b = m.i * BONES;
         if (g.what === 'round') knock(rig, b, m.i, at, m.y, since);
         else if (g.what === 'sweep') sweep(rig, b, m.i, at, m.y, t, snow);
-        else if (g.what === 'kitchen' && !w.going) handwork(rig, b, m.i, at, m.y, t);
+        else if (g.what === 'kitchen' && w.there) handwork(rig, b, m.i, at, m.y, t);
         else calm(rig, b, m.i, at, m.y, g.dress === 'robe');
       }
       rig.mesh.visible = seen > 0;

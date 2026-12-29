@@ -22,6 +22,8 @@ function arm(rig, b, e, up, out, low, inward) {
   palm.y = y - LOWER * cos(inward) * cos(low);
   palm.z = z + LOWER * cos(inward) * sin(low);
 }
+/** The body turns round its feet: how much lower the hips come when it leans, though the legs stay upright */
+const sunk = lean => HIP * (1 - cos(lean));
 const swing = (w, stride) => (w.going ? sin(w.step * 5.2) * stride : 0);
 const bob = w => (w.going ? abs(cos(w.step * 5.2)) * .015 : 0);
 
@@ -46,7 +48,7 @@ export function knock(rig, b, i, w, y, since) {
 
 /** Somebody who sweeps or pushes snow. t: seconds */
 export function sweep(rig, b, i, w, y, t, snow) {
-  if (w.going) {
+  if (w.going || !w.there) {
     // on the way to the place the broom is carried upright
     const step = swing(w, STRIDE);
     rig.body(b, w.x, y + bob(w), w.z, w.face, .03, 0, size(i));
@@ -61,7 +63,7 @@ export function sweep(rig, b, i, w, y, t, snow) {
   const push = snow ? .35 * go : 0;
   const turn = snow ? 0 : go * .3;
   const lean = snow ? .32 : .2;
-  rig.body(b, w.x + sin(w.face) * push, y - .025, w.z + cos(w.face) * push, w.face + turn, lean, 0, size(i));
+  rig.body(b, w.x + sin(w.face) * push, y - .02 + sunk(lean), w.z + cos(w.face) * push, w.face + turn, lean, 0, size(i));
   rig.limb(b + LEG, .1, HIP, 0, -.16 - lean);
   rig.limb(b + LEG + 1, -.1, HIP, 0, .2 - lean);
   // the right hand low on the shaft, the left hand high; the shaft goes down ahead until its end is on the ground
@@ -75,7 +77,7 @@ export function sweep(rig, b, i, w, y, t, snow) {
 export function handwork(rig, b, i, w, y, t) {
   const beat = t * 2.1 + i * 1.7;
   const lean = .55 + .05 * sin(beat * .5);
-  rig.body(b, w.x, y - .03, w.z, w.face, lean, 0, size(i));
+  rig.body(b, w.x, y - .02 + sunk(lean), w.z, w.face, lean, 0, size(i));
   rig.limb(b + LEG, .1, HIP, 0, -lean - .06);
   rig.limb(b + LEG + 1, -.1, HIP, 0, .06 - lean);
   for (const e of [0, 1]) arm(rig, b, e, .7, .1, 1 + (e ? -.22 : .22) * sin(beat), .15 + .2 * max(0, sin(beat)));

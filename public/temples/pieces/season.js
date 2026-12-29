@@ -49,7 +49,7 @@ export function* lanterns(piece, env, out, { lit }) {
 
 const LEAF = [.66, .74, .42];
 const HEART = [.9, .89, .72];
-const TUB = [.62, .2, .16];
+const TUB = [.5, .17, .13];
 const BRINE = [.76, .82, .74];
 const SPICE = [.66, .13, .07];
 
@@ -57,7 +57,7 @@ const cabbage = (S, x, y, z, seed, size = .13) => S.rock(x, y, z, size, size * .
 
 function tub(S, x, z, r, fill, y = 0) {
   S.bar([x, y - .1, z], [x, y + .42, z], r * .84, r, 10, TUB);
-  S.bar([x, y + .3, z], [x, y + .33, z], r * .9, r * .92, 10, fill, 1);
+  S.bar([x, y + .38, z], [x, y + .4, z], r * .97, r * .97, 10, fill, 1); // nearly full: the inside of the wall is not drawn
 }
 
 /** day: 1 harvest, 2 salting, 3 dressing and packing */
@@ -100,7 +100,7 @@ export function* kitchen(piece, env, out, { day }) {
 }
 
 const SNOW = [.93, .95, .97];
-const FALLEN = [[.72, .42, .14], [.8, .6, .2], [.62, .26, .14]];
+const FALLEN = [[.5, .34, .17], [.62, .46, .2], [.45, .25, .15]];
 /** A stretch of the yard that is swept: only the heap at its edge is to be seen */
 export function* sweep(piece, env, out, { heap }) {
   if (!heap) return;
@@ -108,14 +108,15 @@ export function* sweep(piece, env, out, { heap }) {
   const [x, z] = [piece.x + s * 2.3, piece.z + c * 2.3];
   const S = out.near.at(x, env.H(x, z), z, piece.yaw);
   if (heap === 'snow') {
-    S.rock(0, 0, 0, .75, .4, .5, SNOW, { seed: piece.seed, rough: .14, sides: 9, rows: 3, sunk: .35, smooth: true });
-    S.rock(.6, 0, .1, .45, .26, .38, tint(SNOW, .96), { seed: piece.seed + 1, rough: .16, sides: 8, rows: 2, sunk: .35, smooth: true });
+    S.rock(0, 0, 0, .75, .4, .5, SNOW, { seed: piece.seed, rough: .14, sides: 9, rows: 3, sunk: .55, smooth: true });
+    S.rock(.6, 0, .1, .45, .26, .38, tint(SNOW, .96), { seed: piece.seed + 1, rough: .16, sides: 8, rows: 2, sunk: .55, smooth: true });
     return;
   }
-  S.rock(0, 0, 0, .55, .2, .45, FALLEN[piece.seed % 3], { seed: piece.seed, rough: .3, sides: 9, rows: 2, sunk: .3 });
+  S.rock(0, 0, 0, .6, .17, .5, mix(FALLEN[0], FALLEN[piece.seed % 3], .5), { seed: piece.seed, rough: .22, sides: 11, rows: 3, sunk: .55, smooth: true });
   yield;
-  for (let i = 0; i < 26; i++) {
-    const [a, r] = [hash(piece.seed, i, 21) * 6.28, .35 + .6 * hash(piece.seed, i, 22)];
-    S.blade(Math.sin(a) * r, .01, Math.cos(a) * r, .035, .09, hash(piece.seed, i, 23) * 6, .08, FALLEN[i % 3]);
+  for (let i = 0; i < 44; i++) {
+    const [a, r] = [hash(piece.seed, i, 21) * 6.28, .8 * hash(piece.seed, i, 22) ** .7];
+    const top = r < .55 ? .1 * (1 - (r / .55) ** 2) : 0;
+    S.blade(Math.sin(a) * r, .01 + top, Math.cos(a) * r, .045, .1, hash(piece.seed, i, 23) * 6, .09, FALLEN[i % 3]);
   }
 }
