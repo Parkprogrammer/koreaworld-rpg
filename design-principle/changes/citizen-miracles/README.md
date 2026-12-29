@@ -3,13 +3,15 @@
 | 기준 / Revision | Commit |
 | --- | --- |
 | Before, origin/main | `72a43176d0557e5943a54d7964b9e21f0290b03f` |
-| After, feature code | `3ffe29b7b11b3ab0d04a5b515365f1ffcf62b0a7` |
+| After, feature code | `b14c06b7cf6e299bf3b6445240acfc336e3c9725` |
 
 ## 한국어
 
 나의 하루에 소원 들어주기를 추가했습니다. 도움말에서 직접 이루는 오늘의 소원과 기도로 듣는 사연을 구분합니다.
 
 터치 권능은 기존 네 가지와 소원 들어주기까지 모두 보입니다. 세로 공간이 부족하면 두 열로 놓고, 폭까지 좁으면 단어 단위로 줄을 바꿉니다. 653 x 280에서는 원래 화면 위로 벗어났던 변신과 순간이동도 세 열 배치로 다시 누를 수 있습니다.
+
+기적을 고르면 확인 버튼이 보일 만큼만 스크롤합니다. 짧은 가로 화면에서는 사연을 읽는 동안 왼쪽에 시민 이름과 닫기 버튼이 남습니다. 다음 날 화면은 새 기적을 고르기 전이라 후일담부터 보입니다.
 
 두 버전 모두 한국어, Chromium 151, CSS 픽셀 기준입니다. [비교 시나리오](../../citizen-miracles.mjs)는 각 버전의 메뉴와 터치 조작, 생활 모듈을 마포구의 가상 시민 김지윤에게 연결합니다. 포만감은 27, 나머지 욕구는 54 이상입니다. 2026년 12월 20일 한국 시각 21시 15분에 분식집 사연의 첫 기적을 선택해 확정하고, 다음 게임 날 오전 10시에 뒷이야기를 엽니다.
 
@@ -20,6 +22,8 @@
 My day adds Grant a wish. Help distinguishes a citizen’s prayer from Today's wish, which the player completes in the world.
 
 The five touch powers use two columns on short screens and wrap at word boundaries on narrow ones. At 653 x 280, the original vertical stack clips Suit up and Teleport above the viewport. Three columns keep all five buttons within reach.
+
+Selecting a miracle scrolls just enough to reveal Confirm. On short landscape displays the name and Close button stay on the left while the letter scrolls. The next day opens on the follow-up, before selecting a new miracle.
 
 Both revisions use Korean, Chromium 151 and CSS pixels. The [scenario](../../citizen-miracles.mjs) mounts each revision's menu, touch controls and life module for the same fictional citizen, Kim Jiyun in Mapo-gu. Fullness starts at 27, all other needs at 54 or higher. Select and confirm the first miracle in the snack shop story at 21:15 KST on December 20, 2026. Reopen at 10:00 on the following game day.
 
@@ -34,11 +38,14 @@ The captures isolate the controls on a shared backdrop. They exclude unrelated m
 | [터치 권능 / Powers](powers/) | N/A | 2.84% | 4.20% |
 | [기도 / Prayer](wish/) | 12.96% | 26.50% | 30.94% |
 | [답장 / Reply](reply/) | 6.76% | 14.34% | 16.69% |
-| [다음 날 / Next day](tomorrow/) | 14.17% | 28.64% | 36.50% |
+| [다음 날 / Next day](tomorrow/) | 14.17% | 28.64% | 36.51% |
 
 | 추가 터치 화면 / Additional touch views | 320 x 440 | 653 x 280 |
 | --- | ---: | ---: |
 | [터치 권능 / Powers](powers/) | 11.84% | 8.75% |
+| [기도 / Prayer](wish/) | 45.68% | 38.83% |
+| [답장 / Reply](reply/) | 26.56% | 21.82% |
+| [다음 날 / Next day](tomorrow/) | 48.64% | 40.06% |
 
 `npm run ui:visual -- --before <main-root-url> --after <branch-root-url> --scenario design-principle/citizen-miracles.mjs --out <folder>`
 
