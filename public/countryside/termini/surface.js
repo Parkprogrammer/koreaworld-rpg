@@ -39,7 +39,7 @@ export function* sheet({ S, f, at }, env, [u0, v0, u1, v1], col, seed, free = tr
   for (let j = 0; j < nv; j++) {
     for (let i = 0; i < nu; i++) {
       const Q = [P[(j + 1) * (nu + 1) + i], P[(j + 1) * (nu + 1) + i + 1], P[j * (nu + 1) + i + 1], P[j * (nu + 1) + i]];
-      if (Q.every(q => q.ok)) S.quad(...Q.map(q => q.p), tint(col, .94 + .12 * hash(seed, i, j)));
+      if (Q.every(q => q.ok)) S.quad(...Q.map(q => q.p), tint(col, .98 + .04 * hash(seed, i, j)));
     }
   }
   S.mark();
