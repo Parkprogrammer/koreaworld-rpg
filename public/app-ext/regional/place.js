@@ -36,6 +36,22 @@ export function englishLandmark(text, romanize) {
 // The same ending appears in names of stops, schools and shops. Only
 // accept a translated facility when the indexed kind and full name agree.
 const facilities = {
+  pharmacy: ['pharmacy', '약국'],
+  clinic: ['clinic', '의원'],
+  'dental clinic': ['clinic', '치과의원'],
+  'korean medicine clinic': ['clinic', '한의원'],
+  bookstore: ['bookstore', '서점'],
+  'gas station': ['fuel', '주유소'],
+  'petrol station': ['fuel', '주유소'],
+  'rice cake mill': ['mill', '떡방앗간'],
+  'farm machinery rental': ['machinery', '농기계임대소'],
+  village: ['village', '마을'],
+  homestay: ['homestay', '민박'],
+  'grocery store': ['grocer', '슈퍼'],
+  'fishing spot': ['fishery', '낚시터'],
+  'public restroom': ['restroom', '공중화장실'],
+  'public toilet': ['restroom', '공중화장실'],
+  'auto repair shop': ['garage', '자동차공업사'],
   park: ['park', '공원'],
   'neighborhood park': ['park', '근린공원'],
   'childrens park': ['park', '어린이공원'],
