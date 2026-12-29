@@ -166,4 +166,29 @@ console.log('regional-footways', { packs: packs.length, kB: Math.round(bytes / 1
   await Promise.all([survey.ready(...point(missing)), survey.ready(...point(missing))]);
   assert.equal(survey.of(...point(missing)), null);
   assert.equal(reads, 99, 'an empty cell is conclusive');
+
+  // Re-entering the first cell must recheck its road bytes even if the
+  // same survey file remains resident after the cell left the live window.
+  for (const change of ['none', 'roads', 'survey']) {
+    let version = Symbol(), decodes = 0;
+    const cached = createWalkSurvey({
+      tileFiles: limit => limit === 1 ? () => new Set([name]) : () => ({
+        version,
+        get(id) { decodes++; return index.get(id); },
+      }),
+      roadPack: () => roads,
+    });
+    for (const id of slots) await cached.ready(...point(id));
+    assert.equal(cached.of(...first), null);
+    const [start] = slotRange(roads.dv, ...first);
+    if (change === 'roads') u8[start + 9] ^= 1;
+    if (change === 'survey') version = Symbol();
+    try {
+      await Promise.all([cached.ready(...first), cached.ready(...first)]);
+      assert.equal(decodes, change === 'none' ? 97 : 98);
+      assert.deepEqual(cached.of(...first), change === 'roads' ? null : expected);
+    } finally {
+      if (change === 'roads') u8[start + 9] ^= 1;
+    }
+  }
 }
