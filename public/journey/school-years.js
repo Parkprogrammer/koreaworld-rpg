@@ -76,7 +76,7 @@ function display(root, index, view) {
           node.textContent = cards[i][0] + '  ' + place(cards[i][1]);
           if (cards[i] === earliest) node.classList.add('school-earliest');
         });
-        const feedback = row === earliest ? tr('정답입니다.') : tr('가장 이른 기록');
+        const feedback = row === earliest ? tr('정답이에요') : tr('가장 이른 기록');
         result.textContent = feedback + ' ' + earliest[0] + ' ' + place(earliest[1]);
         again.focus();
       });
