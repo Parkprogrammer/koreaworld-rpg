@@ -20,6 +20,21 @@ await checkCivic({
       }
     }
     walk([[-22.24,53.172,.744],[12.65,53.172,.744],[46.383,53.172,.744]]);
+    // The paving repeats across the plaza. At each change of material
+    // the sloping surface must meet the tiles above it.
+    for(const i of [1,5,10,14]){
+      const u=-37.17+90.78*i/15;
+      for(const v of [55.84,55.86,62.132,67.79]){
+        const y=.744-3.314*Math.max(0,v-55.847)/12.57;
+        roof?.(u,v,y,.038,1.17);
+      }
+    }
+    // The pale wall catches a pool of light above the dark stone.
+    if(sight){
+      const u=-34.83-2.233*.612,v=46.612-38.172*.612;
+      assert.equal(sight(u-2,v,3.112,u,v).map,null,'granite base');
+      assert.ok(sight(u-2,v,16.091,u,v).map,'lit west wall');
+    }
     // The two outer tracks used to clip the projecting corners on
     // opposite sides of the bridge. Exercise both on the way back up.
     for(const dx of [-1.831,0,1.781]){

@@ -43,9 +43,34 @@ const plan=project([[-58.62,70.13],[-58.62,42.61],[-45.61,30.12],[-44.77,-43.52]
 // behind the foyers, underneath the bridge. Use the same world planes
 // for walking and paving as the streamed hillside changes underneath.
 const west=-37.17,east=53.61,apron=55.847,edge=68.417,corner=67.413;
-grade(west,east,42.84,apron,piazza,pale);
-grade(-3.57,east,32.68,42.84,piazza,pale);
-grade(west,east,apron,edge,[piazza,piazza,-2.57,-2.57],pale);
+// Use the spare rectangle to the right of the stage windows for
+// staggered granite courses. Run the joints down the slope to the road.
+for(let j=0;j<96;j++)for(let i=0;i<96;i++){
+  const row=floor(j/12),u=(i+row%2*12)%96,col=floor(u/24);
+  const joint=j%12===0||u%24===0;
+  const stone=((row*11+col*7)%9-4)*2;
+  const value=joint?142:197+stone+(j%12===1?9:0)+(i*7+j*3)%4;
+  setPixel(360+i,402+j,[value+5,value+2,value-4],[.047*value,.054*value,.064*value]);
+}
+function court(a,p,q,y,h){
+  const pitch=(east-west)/15,m=(h-y)/(q-p);
+  plane(rect(a,east,p,q),y-m*p,0,m);
+  // Start each row at the same corner. Crop the last course where
+  // the narrower passage passes beneath the link.
+  for(let i=0;i<15;i++){
+    const d=east-i*pitch,u=max(a,east-(i+1)*pitch);
+    if(d<=a)break;
+    for(let j=0;j<2;j++){
+      const v=p+j*(q-p)/2,w=v+(q-p)/2;
+      const top=y+(h-y)*j/2,bottom=y+(h-y)*(j+1)/2;
+      paint([[u,bottom,w],[d,bottom,w],[d,top,v],[u,top,v]],
+        455-95*(d-u)/pitch,455,402,497);
+    }
+  }
+}
+court(west,42.84,apron,piazza,piazza);
+court(-3.57,32.68,42.84,piazza,piazza);
+court(west,apron,edge,piazza,-2.57);
 // The corner beyond the recital wing falls below the road shoulder.
 // Both the long strip and the diagonal join end at the same height.
 const toe=-4.777;
@@ -105,6 +130,15 @@ const rectOn=(f,a,d,p,q)=>[f.at(a,0,p),f.at(d,0,p),f.at(d,0,q),f.at(a,0,q)].map(
 // The pale skin parts in a stepped ribbon around the stage. Behind
 // the joint, smaller windows and a recessed strip of lamps pick out
 // the rake of the seating.
+// Two upward beams widen towards the roof. The bottom of each
+// light follows the rake, leaving the dark granite below it unlit.
+for(let i=0;i<144;i++)for(let j=0;j<88;j++){
+  const t=1-j/87,u=i%72/71;
+  const wash=(x,width)=>Math.exp(-(((u-x)/(.103+.21*t))**2+((t-.153)/width)**2));
+  const light=.098+.179*(1-t)+.53*wash(.241,.677)+.414*wash(.728,.593);
+  setPixel(354+i,298+j,i<72?[210,208,201]:[226,222,213],
+    [227*light,183*light,114*light]);
+}
 function facing(P,H,Y,skip){
   const Q=outward(P);
   for(let j=0;j<Q.length-1;j++){
@@ -124,7 +158,8 @@ function facing(P,H,Y,skip){
       }
     }
     const A=p+(gap?3.42:0),B=q+(gap?3.42:0);
-    quad(band(0,L,[A,B],[H,H],0),tone);
+    const start=tone===ivory?426:354;
+    paint(band(0,L,[A,B],[H,H],0),start,start+71,298,385);
     for(let i=0;i<n;i++){
       const t=i/n,u=t*L,y=A+(B-A)*t;
       if(i)quad(panel(f,u-.019,u+.019,y,H,.013),fog);
