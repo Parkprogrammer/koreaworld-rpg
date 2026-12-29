@@ -1,8 +1,8 @@
 // Suncheon Culture and Arts Center, Samsan-ro. OpenStreetMap contributors
 // (ODbL), way 471949053. The stage house backs onto the parking lot.
 // The stone courses, height, skylights and entrance details are estimated.
-import {addBox,addStrut,addBlob,mulberry32} from './lib/heritage-park-kit.mjs';
-import {outward,rect,ellipse,prism,parapet,farBox,letters} from './lib/modern-kit.mjs';
+import {BUCKET,addBox,addStrut,addBlob,mulberry32} from './lib/heritage-park-kit.mjs';
+import {outward,rect,ellipse,prism,flat,parapet,farBox,letters} from './lib/modern-kit.mjs';
 import {civicGlass} from './lib/civic-glass.mjs';
 import {civicGrade} from './lib/civic-grade.mjs';
 import {clearLandmarkTrees} from './lib/landmark-tree-clear.mjs';
@@ -12,7 +12,22 @@ const x=44760,z=288020,ry=-2.923,id='suncheon-arts-center',name='순천문화예
 const skirt=-6.549,entry=1.642,court=.372,top=29.41;
 const skin=civicGlass({seed:471949053,base:[43,76,86],occupancy:.31,metal:.208,rough:.289});
 const {b,glass,lit,paint,setPixel,entrance}=skin;
-const {grade,plane,plat,project,cornerGrade}=civicGrade(b,ry);
+// Keep the diagonal of each verge exactly on the two walking
+// planes. Cut the same pattern of pavers around a triangular return.
+function paveTriangle(_bucket,a,d,e){
+  if(!b.pushTri(BUCKET.WATER,a,d,e,0xffffff))return false;
+  const x=min(a[0],d[0],e[0]),z=min(a[2],d[2],e[2]);
+  const width=max(a[0],d[0],e[0])-x,length=max(a[2],d[2],e[2])-z;
+  const turn=length>width;
+  const columns=min(10,max(1,round(max(width,length)/.6)));
+  const rows=min(4,max(1,round(min(width,length)/.5)));
+  for(const [u,,v] of [a,d,e]){
+    const i=(u-x)/width,j=(v-z)/length;
+    skin.uv.push((7.5+(turn?j:i)*(16*columns-2))/512,(321.5+(turn?i:j)*(12*rows))/512);
+  }
+  return true;
+}
+const {grade,plane,plat,project,cornerGrade}=civicGrade({pushTri:paveTriangle},ry);
 const {sin,cos,PI,hypot,min,max,round,floor,ceil,abs}=Math;
 const coll=[],viewColl=[],viewWalls=[],far=[];
 const white=0xe1e1df,cream=0xd9d6ce,ivory=0xe7e6e1,limestone=0xc4c3bb,stone=0xbab9b3;
@@ -597,7 +612,7 @@ const foot=29.51,head=26.63,lo=-11.311,hi=14.476;
   paving(-20.287,lo,23.042,head,west,court,lightPath);
   paving(-20.287,lo,head,foot,court);
   paving(hi,20.76,23.396,foot,court);
-  grade(-20.287,20.76,verge,edge,[court,court,low,low],flint);
+  paving(-20.287,20.76,verge,edge,court,low);
   grade(-24.833,-20.287,23.042,head,[-1.846,west,court,-1.846],flint);
   grade(-24.833,-20.287,head,verge,[-1.846,court,court,-1.846],flint);
   grade(20.76,23.646,23.396,verge,[court,-1.128,-1.128,court],flint);
@@ -628,17 +643,53 @@ const foot=29.51,head=26.63,lo=-11.311,hi=14.476;
   mass(lo,hi,17.812,head,skirt,entry,'#bebdbb');
   mass(lo,hi,head,foot,skirt,(entry+court)/2,'#aaa9a5');
 }
+// Use the facade stone on the curved planter walls. The face
+// nearest the stair catches a thin line of light below the coping.
+function planter(path,h){
+  const P=outward(path);
+  for(let i=0;i<P.length;i++){
+    const [x,z]=P[i],[u,v]=P[(i+1)%P.length];
+    panel([[u,skirt,v],[x,skirt,z],[x,h-.069,z],[u,h-.069,v]],hypot(x-u,z-v),h-skirt);
+    quad([[u,h-.069,v],[x,h-.069,z],[x,h,z],[u,h,v]],ivory);
+  }
+  flat(b,P,h,flint);
+}
+// Vary the individual leaf colours within the soft outline of
+// each shrub. Use the matte stone draw to avoid a row of sharp
+// reflections across the planting in front of the inscription.
+const sprout=mulberry32(471949054);
+const canopy={pushIndexedMesh(bucket,pos,norm,color,indices){
+  for(let i=0;i<color.length;i+=3){
+    const tone=.52+.63*sprout();
+    for(let j=i;j<i+3;j++)color[j]*=tone;
+  }
+  return b.pushIndexedMesh(bucket,pos,norm,color,indices);
+}};
+function shrub(x,y,z,rx,ry,rz,n,seed){
+  const sub=n>8||z>23&&rx>.5?1:0;
+  addBlob(canopy,{x,y,z,rx,ry,rz,sub,midHex:0x729835,
+    sunHex:0xa1bc44,shadeHex:0x3d6129,seed,jit:.116});
+  for(let j=0;j<n;j++){
+    const t=j*2.4+.52*sprout(),c=cos(t),s=sin(t);
+    const r=.22+.61*sprout(),k=Math.sqrt(1-r*r);
+    const u=x+c*rx*r,v=z+s*rz*r,h=y+ry*k;
+    const root=[x+(u-x)*.73,y+(h-y)*.67,z+(v-z)*.73];
+    const w=.038+.034*sprout();
+    const tip=[u+c*w*.84,h+w*.59,v+s*w*.84];
+    const p=[u-s*w,h-.018,v+c*w],q=[u+s*w,h-.018,v-c*w];
+    quad([root,p,tip,q],j%2?0x91b04d:0xaac758);
+  }
+}
 function hedge(u,v,w,h,r){
   // Clip to a round end in front of each retaining wall.
   const path=[[u-r,v],[u+r,v]];
   for(let i=0;i<=8;i++)path.push([u+r*cos(i*PI/8),w+r*sin(i*PI/8)]);
-  prism(b,path,skirt,h,limestone,{roofHex:flint});
+  planter(path,h);
   solid(path,h+.55);
   const n=ceil((w-v)/.812);
   for(let i=0;i<=n;i++){
     const z=v+i*(w-v)/n;
-    addBlob(b,{x:u,y:h+.216,z,rx:r*.953,ry:.364+rand()*.126,rz:.612,sub:0,
-      hex:i%3?leaf:0x537d43,midHex:grass,sunHex:0x95a94e,seed:607+i});
+    shrub(u,h+.178,z,r*.944,.338+rand()*.126,.666,5,607+i);
   }
 }
 hedge(-11.197,24.447,28.9,entry+.417,.771);
@@ -654,8 +705,7 @@ for(let k=0;k<3;k++){
 }
 for(let u of [-.813,.613,6.522,7.957]){
   curb(u-.643,u+.643,30.073,30.852,skirt,court+.379,0x6f533f,0x90745e);
-  for(let j=0;j<3;j++)addBlob(b,{x:u-.402+j*.401,y:court+.602,z:30.471,
-    rx:.332,ry:.279,rz:.431,sub:0,hex:grass,sunHex:0xb1bd5f,seed:8014+j});
+  for(let j=0;j<3;j++)shrub(u-.402+j*.401,court+.579,30.471,.332,.297,.426,6,8014+j);
   barrier(u-.69,u+.69,30.018,30.891,court+.879);
 }
 // The name is cut into a boulder with a pointed eastern end. Give
@@ -706,8 +756,7 @@ for(let u of [-.813,.613,6.522,7.957]){
   solid(bed,1.078);
   for(let i=0;i<10;i++){
     const u=x-1.787+i*.395;
-    addBlob(b,{x:u,y:.785+rand()*.093,z:27.39+.18*sin(i),rx:.409,ry:.231+rand()*.08,rz:.432,
-      hex:i%2?grass:leaf,sunHex:0xa6bc5c,seed:4871+i,sub:0});
+    shrub(u,.762+rand()*.093,27.39+.117*sin(i),.432,.269+rand()*.06,.486,14,4871+i);
   }
   let p=[x-1.113,.893,27.217];
   for(let j=0;j<8;j++){

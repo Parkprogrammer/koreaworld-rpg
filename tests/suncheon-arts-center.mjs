@@ -8,6 +8,14 @@ await checkCivic({
   hidden:[4],excludeYards:true,fallback:85.5,clearance:1.03,meshClearance:1.03,
   check({wall,walk,roof,sight,floor,nightAt}){
     if(nightAt){
+      // Keep the facing stones around the rounded ends, including
+      // the lower bed beside the service path. The west return has
+      // the same paving as the path above it.
+      for(const [u,z,h] of [[-5.243,29.558,1.16],[-17.579,26.212,.96]]){
+        assert.deepEqual([...nightAt(u,z+.53,h,u,z,.005)],[0,0,0]);
+      }
+      const slope=-20.287-4.546*(t-.01)/(t+1.846);
+      assert.deepEqual([...nightAt(slope-.56,28.348,.01,slope,28.348,.005)],[0,0,0]);
       // The bevel at the east tip used to sample the red banner.
       const granite=(u,h,z)=>nightAt(u,28.53,h,u,z,.027);
       for(const [u,h,z] of [[18.708,1.809,26.633],[15.59,1.923,26.642]]){
