@@ -52,7 +52,7 @@ try {
     const search = dialog.locator('input');
     const check = dialog.locator('article .md-switch');
     const first = dialog.locator('article').first();
-    const status = dialog.getByRole('status');
+    const status = dialog.locator('p[role=status]');
     await Promise.all([page.waitForRequest(host+path),open.tap()]);
     await dialog.locator('.md-header button').tap();
     release();
