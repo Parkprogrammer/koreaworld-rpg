@@ -2777,7 +2777,8 @@ class BackboneServer:
 
     async def _advance_community(self):
         def persist(played, activities):
-            advanced = self.shared.advance(played, activities, sentiment=self.coupler.sentiment)
+            advanced = self.shared.advance(played, activities, sentiment=self.coupler.sentiment,
+                                           macro=self.coupler.macro_state)
             return self.shared.snapshot() if advanced else None
 
         state = await asyncio.get_running_loop().run_in_executor(self.ckpt_pool, persist, *self._completed)
@@ -5524,7 +5525,8 @@ class BackboneServer:
                     pass
             if self.shared:
                 try:
-                    self.shared.advance(*self._completed, sentiment=self.coupler.sentiment)
+                    self.shared.advance(*self._completed, sentiment=self.coupler.sentiment,
+                                        macro=self.coupler.macro_state)
                 finally:
                     self.shared.close()
             if self._ckpt_path:

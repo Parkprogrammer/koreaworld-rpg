@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { create } from '../public/npc/npc-sim.js';
+import { censusCitizen, create } from '../public/npc/npc-sim.js';
+import { censusRow, dayRows, HOME, OUT, LEAVE, WORK } from '../public/npc/population-clock.js';
+import { hashString } from '../public/npc/core.js';
+import { addDays, realKey, setGameDay } from '../public/lib/game-day.js';
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
 const sim = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), { econ: false });
@@ -402,13 +405,18 @@ for (const mode of ['complete','interrupted','expired','other']) {
     const other = neighbours();
     meet(again,other);
     assert.ok(!other[0]._cp,'another channel cannot borrow these encounters');
+    hide();
+    assert.equal(rawSave,beforeOnline,'online conversations leave private topics unchanged');
     delete fake.__game.online;
     const returned = neighbours(101,550);
     change(returned[1],'cafe_break');
-    meet(again,returned);
+    const ownTalk = meet(again,returned);
     assert.equal(returned[0]._cp,returned[1],'the private world still remembers its own shared walk');
     again.dispose();
-    assert.equal(rawSave,beforeOnline);
+    const expected = JSON.parse(beforeOnline);
+    expected.rows[0][2][0][3] = J.lines.nb.d.indexOf(ownTalk[3].s);
+    const beforeServer = JSON.stringify(expected);
+    assert.equal(rawSave,beforeServer,'the private repeat only updates its topic');
 
     // A stable feed object can change servers, fall back to a local crowd
     // and reconnect. The same NSIM numbers can be used in every one.
@@ -525,7 +533,7 @@ for (const mode of ['complete','interrupted','expired','other']) {
     }
     hour = 12;
     hide(); server.dispose();
-    assert.equal(rawSave,beforeOnline,'server, offline fallback and reconnect cannot rewrite private history');
+    assert.equal(rawSave,beforeServer,'server, offline fallback and reconnect cannot rewrite private history');
     for (const bad of ['broken','{"version":2,"rows":[]}',null]) {
       rawSave = bad;
       const check = load();
@@ -534,7 +542,69 @@ for (const mode of ['complete','interrupted','expired','other']) {
       check.dispose();
       assert.equal(rawSave,bad ?? 'another tab');
     }
+    // The population worker splits long outings into shorter activities.
+    // A greeter on the street needs the current one, including on a refresh.
+    const zero = [0,0], tile = {
+      id:[501,502], index:[0,1], household:[5,5], sexage:[32,31], chars:[[44608,44608],[49688,48124]],
+      unit:[10,10], home:[9,9], work:[4,4], school:zero, job:zero, dong:zero,
+      spouse:zero, father:zero, mother:zero, x:zero, z:zero, dx:zero, dz:zero
+    };
+    const meta = {origin:{lat:37,lon:127,kx:88000,kz:111000},dong:['서울 성동구'],school:[],job:['사무원'],schoolName:[]};
+    const plan = dayRows([[44,HOME],[62,OUT],[96,HOME]]);
+    const row = (i,slot,act=OUT) => censusRow(tile,meta,{plan:()=>plan,stats:{slot}},i,act);
+    assert.deepEqual([49,50,55,56,61].map(slot=>row(0,slot).act),
+      ['errand_shop','cafe_break','cafe_break','park_leisure','park_leisure']);
+    assert.deepEqual([HOME,WORK,LEAVE].map(act=>row(0,50,act).act),['home_rest','work_focus','commute_transit']);
+    rawSave = null;
+    const local = load(), walkers = neighbours(501,20,true);
+    local.so.J = J;
+    hour = 12.5;
+    for (const [i,a] of walkers.entries()) {
+      const r = row(i,50);
+      a.npc = censusCitizen(r); a.activity = r.act;
+    }
+    meet(local,walkers);
+    assert.equal(walkers[0]._cp,walkers[1],'a cafe break is not a shopping errand');
+    hour = 14;
+    local.tick(walkers,.5);
+    assert.ok(walkers.every(a=>!a._cp),'let go at the next part of the outing');
+    local.dispose();
+
+    // Two Seongsu neighbours reappear in different crowd slots on Sunday.
+    // Replay the slot seeds with the shipped chances, greetings and replies.
+    function weekend(sunday,interrupt) {
+      setGameDay(sunday ? addDays(realKey(),1) : null,true);
+      const sim = load(), both = neighbours(701), slots = sunday ? [8,10] : [12,14];
+      sim.so.J = J;
+      for (const [i,a] of both.entries()) {
+        a.hs0 = hashString('cr:13,4:'+slots[i]);
+        a.npc.districtShort = '성동구';
+        change(a,sunday ? 'park_leisure' : 'cafe_break',17);
+      }
+      if (!sunday) sim.tick([],9);
+      sim.tick(both,.6);
+      const words = sim.so.say.map(q=>q.s);
+      const subject = J.lines.nb.d.indexOf(words[3]);
+      assert.ok(subject>=0);
+      assert.equal(words[2],J.lines.nb.c[subject].replace('{g}','성동구'));
+      for (let j=0;j<84;j++) {
+        if (interrupt && j===30) both[1].wsPh = true;
+        sim.tick(both,.1);
+      }
+      sim.dispose();
+      return words;
+    }
+    rawSave = null;
+    const missedSaturday = weekend(false,true);
+    assert.equal(rawSave,null);
+    const withoutMemory = weekend(true,false);
+    assert.equal(withoutMemory[2],missedSaturday[2],'without a completed chat the original topic is available');
+    rawSave = null;
+    const completed = weekend(false,false), againSunday = weekend(true,false);
+    assert.deepEqual(againSunday.slice(0,2),withoutMemory.slice(0,2));
+    assert.notEqual(againSunday[2],completed[2],'remember the last subject after a day and a reload');
   } finally {
+    setGameDay(null,true);
     feed?.stop();
     for (const name of Object.keys(fake)) {
       if (originals[name]) Object.defineProperty(globalThis,name,originals[name]);

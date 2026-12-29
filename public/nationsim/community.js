@@ -56,11 +56,11 @@ export function outbox({ server, instance, grant, allowed, send }) {
   let dbP, attached = false, foreign = false, closed = false, inflight = false, epoch = 0, next = 0;
   let status = { snapshot: null, pending: 0, privateCount: 0, problem: '' };
   const usable = () => !closed && allowed();
-  const edit = async (fn, write = true) => {
-    if (!usable()) return false;
+  const edit = async (fn, write = true, valid = usable) => {
+    if (!valid()) return false;
     try {
       const db = await (dbP ??= open());
-      if (!usable()) return false;
+      if (!valid()) return false;
       return await new Promise((resolve, reject) => {
         const tx = db.transaction(STORE, write ? 'readwrite' : 'readonly');
         const store = tx.objectStore(STORE);
@@ -73,7 +73,7 @@ export function outbox({ server, instance, grant, allowed, send }) {
         };
         get.onsuccess = () => {
           record = get.result ?? { v: 1, snapshot: null, queue: [], privateCount: 0 };
-          if (!usable() || record.v !== 1 || !Array.isArray(record.queue) || record.queue.length > LIMIT
+          if (!valid() || record.v !== 1 || !Array.isArray(record.queue) || record.queue.length > LIMIT
               || !record.queue.every(event) || !validRev(record.privateCount)) return tx.abort();
           if (record.snapshot) {
             record.snapshot = cleanSnapshot(record.snapshot, instance);
@@ -90,15 +90,15 @@ export function outbox({ server, instance, grant, allowed, send }) {
     }
   };
   const ready = edit(() => true, false);
-  function detach() {
+  function detach(untrusted = false) {
     attached = false;
+    if (untrusted) foreign = true;
     epoch++;
   }
   async function sync(state) {
     const turn = epoch, s = cleanSnapshot(state, instance);
     if (!s) {
-      detach();
-      foreign = true;
+      detach(true);
       return false;
     }
     const committed = await edit(r => {
@@ -117,12 +117,13 @@ export function outbox({ server, instance, grant, allowed, send }) {
     if (foreign || !usable() || !kinds.includes(kind) || !areas.has(area) || !globalThis.crypto?.randomUUID) return false;
     const id = crypto.randomUUID().replaceAll('-', '');
     return edit(r => {
-      // A first handshake is required to create a base. Never transplant an old save.
-      if (foreign || !r.snapshot) return false;
+      // An observation made before a server switch may finish writing to
+      // the original grant. Withdrawal still invalidates the transaction.
+      if (!r.snapshot) return false;
       if (r.queue.length === LIMIT) { r.privateCount++; return 'local'; }
       r.queue.push({ id, base: r.snapshot.rev, kind, area });
       return true;
-    });
+    }, true, allowed);
   }
   async function flush(now) {
     if (!attached || inflight || !status.pending || now < next || !usable()) return;

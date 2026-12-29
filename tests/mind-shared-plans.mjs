@@ -148,6 +148,15 @@ for (const [i, v] of paired.entries()) assert.ok(v > base[i] && v - base[i] <= 0
   assert.equal(a.ingestMicro(report).weeksAdvanced, 1);
   const checkpoint = a.exportCheckpoint();
   const b = new MacroEngine({ seed: 4242 });
+  // A week without a survey must not reuse the previous quarter hour's mood.
+  b.ingestMicro({ ...report, served: { ...served, rev: served.rev - 1 }, gameDay: 6, hour: 23.75 });
+  assert.equal(b.ingestMicro({ ...report, sentiment: {} }).weeksAdvanced, 1);
+  assert.deepEqual(b.getMicroSummary().sentiment, { meanMood: 0, lonelyRate: 0, stressRate: 0, sampleCount: 0 });
+  // A half-restored week must not acknowledge its own missing closing sample.
+  assert.equal(b.importCheckpoint({ ...checkpoint, week: 0 }), false);
+  for (const key of ['seoulEconState', 'natEconState']) {
+    assert.equal(b.importCheckpoint({ ...checkpoint, [key]: { ...checkpoint[key], week: 0 } }), false);
+  }
   assert.equal(b.importCheckpoint(checkpoint), true);
   for (const m of [a, b]) {
     const before = m.exportCheckpoint();

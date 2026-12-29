@@ -88,6 +88,52 @@ class TestVisitMix(unittest.TestCase):
             assert np.all((segments["t0"] <= live.now) & (live.now < segments["t1"]))
 
 
+    def test_sealed_economy_only_changes_future_local_plans(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        cfg = {"seed": 3}
+        cutoff = 7 * DAY + SEAL
+        with closing(SharedWorld(temp.name, cfg, now_ms=START_MS)) as world:
+            instance = world.instance
+            frame = {"v": VERSION, "instance": instance, "rev": 7 * 96}
+            record = {"short": "서울", "jobsChangePct": -2.5}
+            state = {"week": 1, "served": frame, "nation": {"week": 1, "sido": [record,
+                     {"short": "부산", "jobsChangePct": float("nan")}, {"short": "invalid", "jobsChangePct": 3}]}}
+            world.advance(7 * DAY, {"home": 10, "work": 0, "school": 0, "shop": 0, "leisure": 0, "transit": 0})
+            world.advance(cutoff - 1, macro=state)
+            self.assertEqual(world.plans, {})
+            world.advance(cutoff, macro=state)
+            sealed = {9: {"서울": {"jobsChangePct": -2.5}}}
+            self.assertEqual(world.plans, sealed)
+            record["jobsChangePct"] = 2.5
+            world.advance(cutoff + 900, macro=state)
+            self.assertEqual(world.plans, sealed)
+
+        with closing(SharedWorld(temp.name, cfg, now_ms=START_MS + 50 * DAY * 1000)) as world:
+            self.assertEqual(world.plans, sealed)
+            pop = population.build(regions.synthetic(4, 3), 6000, seed=3)
+
+            def at_lunch(mix):
+                d = DaySchedule(["서울", "부산"], [0, 0, 0, 1])
+                d.set_visit_mix(mix)
+                return Engine(pop, Backend("numpy"), clock=world.clock, schedule=d, t_start=9 * DAY + 12 * H)
+
+            live, control = at_lunch(world.plans), at_lunch({})
+            self.assertTrue(np.any(live.s["act"] != control.s["act"]))
+            for key, column in live.s.items():
+                np.testing.assert_array_equal(column[pop.region == 3], control.s[key][pop.region == 3])
+            for day in (8, 10):
+                np.testing.assert_array_equal(live.table(day), control.table(day))
+            # Reject a different instance, a future observation, then a stale week.
+            frame["instance"] = "x"
+            world.advance(cutoff + DAY, macro=state)
+            frame.update(instance=instance, rev=9 * 96 + 72)
+            world.advance(cutoff + 2 * DAY, macro=state)
+            self.assertEqual(world.plans, sealed)
+            frame.update(rev=7 * 96)
+            world.advance(cutoff + 7 * DAY, macro=state)
+            self.assertEqual(world.plans, {})
+
     def test_adjustment_preserves_weather_commutes_and_probability_mass(self):
         sched = DaySchedule(["서울", "부산", "제주"]).set_region(2, "부산", weather="rain")
         contexts = sched.contexts(2, Context(2, "clear"))
@@ -107,3 +153,12 @@ class TestVisitMix(unittest.TestCase):
         np.testing.assert_allclose(p.sum(axis=-1), q.sum(axis=-1), atol=1e-7)
         assert np.all((0 <= q) & (q <= 1)) and np.max(np.abs(q - p)) <= 0.020001
         assert np.any(q[0, :, 0] > p[0, :, 0]) and np.any(q[1, :, 1] > p[1, :, 1])
+
+        # Regional economic signals cannot add a second two-point allowance.
+        sched.set_visit_mix({2: {"서울": {"meal": 100, "jobsChangePct": 90},
+                                  "부산": {"walk": 100, "jobsChangePct": -90}}})
+        combined = sched.adjust_visits(2, source)
+        np.testing.assert_array_equal(combined[:, :, fixed], original[:, :, fixed])
+        r = combined[:, :, cols]
+        np.testing.assert_allclose(p.sum(axis=-1), r.sum(axis=-1), atol=1e-7)
+        assert np.all((0 <= r) & (r <= 1)) and np.max(np.abs(r - p)) <= 0.020001

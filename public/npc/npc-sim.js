@@ -667,7 +667,7 @@ export function create(capBuf, o = {}) {
     }
   } catch { raw = undefined; }
   // Startup may precede the saved citizen's clock. Leave the local ledger
-  // unopened until a completed encounter needs it. Rooms always get their own.
+  // uncommitted until a completed encounter. Rooms always get their own.
   let local, history;
   // Actors carry only this generation number, never a room ID or ledger.
   let visit = 0, channel, instance, paired = false;
@@ -725,18 +725,20 @@ export function create(capBuf, o = {}) {
   if (raw !== undefined) globalThis.addEventListener?.('pagehide',flushStreet);
   // Hash the midpoint's 250 m square. No coordinates or addresses in saves.
   const place = (a,b) => mix(Math.floor((a.x+b.x)/500),Math.floor((a.z+b.z)/500));
-  function remember(pair,kind) {
+  // No kind means read only. Only a completed exchange or walk can write.
+  function pairHistory(pair,kind) {
+    if (!kind && !history && !saved) return;
     const {ua,ub} = pair, stamp = nsOn && feed()?.clock?.(), p = place(pair.a,pair.b);
     const now = stamp ? Math.round((24*stamp.day + stamp.hour)*3600000) : gameNow();
-    if (!history) {
-      history = local = sharedHistory(saved,now);
-      saved = undefined;
-    }
-    const past = kind === 'talk' && history.recall(ua,ub,now,p);
-    if (history.record(ua,ub,now,p,kind)) {
-      if (history === local) dirtyAt = Math.max(dirtyAt ?? 0,now);
-      if (kind === 'talk') pair.complete = true;
-    }
+    const ledger = history || sharedHistory(saved,now);
+    const past = kind !== 'walk' && ledger.recall(ua,ub,now,p);
+    if (!kind) return past;
+    if (!history) { history = local = ledger; saved = undefined; }
+    const topic = kind === 'talk' && pair.k === 'nb' ? pair.topic : undefined;
+    const added = history.record(ua,ub,now,p,kind,topic);
+    if (added && kind === 'talk') pair.complete = true;
+    if (history === local && (added || topic !== undefined && past?.talks && past.topic !== topic))
+      dirtyAt = Math.max(dirtyAt ?? 0,now);
     return past;
   }
   function clearPath(a, b, d) {
@@ -779,7 +781,8 @@ export function create(capBuf, o = {}) {
     const follow = again && k === 'fam' && L.again?.[last.topic];
     const swap = again && last.speaker === (follow ? m.ub : m.ua);
     const [first, second] = swap ? [b,a] : [a,b];
-    if (again && topic === last.topic) topic = (topic + 1) % L.c.length;
+    const previous = again ? last.topic : k === 'nb' ? pairHistory(m)?.topic : undefined;
+    if (topic === previous) topic = (topic + 1) % L.c.length;
     if (!follow) m.topic = topic;
     m.first = first;
     (follow || [L.a[intro], L.b[intro], L.c[topic], L.d[topic]]).forEach((line, j) => {
@@ -867,7 +870,7 @@ export function create(capBuf, o = {}) {
           recent.set(m.key, {speaker:m.first.npc.uuid, topic:m.topic, until:so.t + 600});
         }
         o.shareNews?.(m.na,m.nb);
-        const past = remember(m,'talk');
+        const past = pairHistory(m,'talk');
         if (!m.c && (m.complete || past)) leaveTogether(m,past);
       }
       if (m.cards && !m.complete) for (const [card,name] of m.cards) if (--card[name] === 0) delete card[name];
@@ -962,7 +965,7 @@ export function create(capBuf, o = {}) {
     s.ax = a.x; s.az = a.z; s.bx = b.x; s.bz = b.z;
     if (!w.walked && Math.min(x-s.fromA,y-s.fromB) >= 5) {
       w.walked = true;
-      remember(w,'walk');
+      pairHistory(w,'walk');
     }
     return true;
   }

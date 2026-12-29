@@ -165,6 +165,48 @@ class TestSharedWorld(unittest.TestCase):
             self.assertEqual(MacroCoupler(client).sync_step(snapshot, force=True)["error"], "missing_week")
             self.assertEqual(len(deliveries), 3)
 
+    def test_missing_mind_sample_cannot_become_a_new_week_of_sentiment(self):
+        minds = Mock()
+        minds.get_sentiment.side_effect = [{"meanMood": 0.8, "sampleCount": 10}, None]
+        sync = MacroCoupler(None, mind_social_client=minds)
+        snap = {"community": self.world.snapshot()}
+        sync.sync_step(snap, force=True)
+        self.assertEqual(sync.sentiment["meanMood"], 0.8)
+        sync.sync_step(snap, force=True)
+        self.assertIsNone(sync.sentiment)
+
+    def test_macro_restores_pre_boundary_checkpoint_after_ack(self):
+        # Only the macro process is restored. The backbone remembers a later ACK.
+        week = 7 * DAY
+        cursor = {"v": 1, "instance": self.world.instance, "rev": week - 1}
+        frame = dict(cursor, rev=week)
+        shares = dict(HOME, home=0.65, leisure=0.35)
+        closed = {"activities": shares, "sentiment": {"meanMood": -0.3}}
+        snapshot = {"clock": {"day": 7, "hour": 0}, "activities": shares, "community": frame,
+                    "_closed_weeks": {week: closed}}
+        client = Mock()
+        client.get_state.side_effect = lambda: {"served": dict(cursor)}
+        client.get_directives.return_value = {}
+        client.get_news.return_value = []
+
+        def accept(body):
+            cursor.update(body["served"])
+            return {"ok": True, "served": dict(cursor)}
+
+        client.post_micro.side_effect = accept
+        sync = MacroCoupler(client)
+        self.assertTrue(sync.sync_step(snapshot, force=True)["ok"])
+        sync.sentiment = {"meanMood": 0.2}
+        cursor["rev"] = week - 1
+        self.assertTrue(sync.sync_step(snapshot, force=True)["ok"])  # still in the same 15 minutes
+        cursor["rev"] = week - 1
+        snapshot["community"] = dict(frame, rev=week + 1)
+        self.assertTrue(sync.sync_step(snapshot, force=True)["ok"])
+        sent = [call.args[0] for call in client.post_micro.call_args_list]
+        self.assertEqual([body["served"]["rev"] for body in sent], [week, week, week, week + 1])
+        self.assertEqual(sent[:3], [sent[0]] * 3)
+        self.assertEqual([body["sentiment"]["meanMood"] for body in sent], [-0.3, -0.3, -0.3, 0.2])
+
     def test_policy_receives_served_window_instead_of_midnight(self):
         w = self.world
         # One 15 minute slot of activity and one home slot. Excess polls

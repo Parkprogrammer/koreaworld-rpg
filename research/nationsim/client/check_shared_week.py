@@ -135,6 +135,18 @@ def exercise(root):
             assert macro["served"]["instance"] == identity and macro["week"] == 1
             assert macro["served"]["rev"] >= state["community"]["rev"]
             print("Restart", restart, "week", macro["week"], "slot", macro["served"]["rev"], flush=True)
+            if restart == 2:
+                # The next 18:00 cutoff seals the latest completed week for day 9.
+                jobs = {r["short"]: r["jobsChangePct"] for r in macro["nation"]["sido"]}
+                end = time.monotonic() + 40
+                while read(env["NSIM_PORT"], "/api/world")["community"]["rev"] < WEEK + 72:
+                    if time.monotonic() >= end:
+                        raise RuntimeError("population clock did not reach the cutoff")
+                    time.sleep(.5)
+    with closing(sqlite3.connect(root / "community.sqlite3")) as db:
+        row = db.execute("SELECT jobs FROM outlook WHERE day = 9").fetchone()
+        assert row and json.loads(row[0]) == jobs and len(jobs) == 17
+        print("Day 9 employment inputs matched", len(jobs), "regions, Seoul", jobs["서울"], flush=True)
 
 
 if __name__ == "__main__":

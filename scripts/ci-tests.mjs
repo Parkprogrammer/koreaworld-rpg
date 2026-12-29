@@ -951,7 +951,8 @@ const owners = [
   // Loaded on explicit pairing, outside the main import graph.
   [/^(?:(?:public\/nationsim|research\/nationsim\/client)\/(?:nationsim-feed|community)\.js|research\/nationsim\/(?:(?:shared_world|backbone|server|schedule|engine|macro_bridge|minds_bridge)|tests\/test_(?:shared_world|visit_mix|minds))\.py|research\/seoulsim\/society\/(?:mind-service|shared-plans|social-loop)\.mjs|scripts\/run-rtx5080-server\.sh)$/, ['shared-world']],
   [/^research\/(?:seoulsim\/(?:society\/(?:mind-service|shared-plans|social-loop)|macro-service)\.mjs|nationsim\/minds_bridge\.py)$/, ['mind-shared-plans']],
-  [/^public\/npc\/(?:citizen-ties|npc-sim)\.js$/, ['shared-history', 'street-meetings']],
+  [/^public\/npc\/(?:citizen-ties|npc-sim|population-clock)\.js$/, ['shared-history', 'street-meetings']],
+  [/^public\/npc\/bond-greeting\.js$/, ['rain-walk']],
   [/^research\/nationsim\/data\/(?:(?:capacity_1km|roadpath_korea|travel_korea)\.npz|kosis_calib\.json)$/, ['nationsim-tiles']],
   [/^research\/nationsim\/(?:bake_io|bake_static|bake_seoul_tiles|build_kosis|capacity|roadgraph|roadpath|tiles|travel)\.py$/, ['nationsim-tiles']],
   [/^research\/(?:cityjudge|dealt)\//, ['research-judges']],

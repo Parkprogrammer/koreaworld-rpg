@@ -2108,7 +2108,12 @@ export class MacroEngine {
           weeksAdvanced: 0, duplicate: true, estimated: true };
       }
     }
-    this.micro = sanitizeMicro(this.micro, micro);
+    // A sealed week may have no mind observation. Replaying it must not
+    // inherit a different mood from whichever checkpoint happened to load.
+    const prior = served && served.rev === (this.week + 1) * 7 * 96
+      ? { ...this.micro, sentiment: defaultMicro().sentiment }
+      : this.micro;
+    this.micro = sanitizeMicro(prior, micro);
     let weeksAdvanced = 0;
     const gameDayNum = micro && typeof micro === 'object' ? safeNum(micro.gameDay) : Number.NaN;
     if (Number.isFinite(gameDayNum)) {
@@ -2896,16 +2901,19 @@ export class MacroEngine {
     const rawGameDay = data.gameDay;
     if (data.awaitingBackbone !== undefined &&
         (data.awaitingBackbone !== true || data.served || rawWeek !== 0 || rawGameDay !== 0)) return false;
-    if (data.served && (Math.floor(data.served.rev / 96) !== rawGameDay || rawWeek > Math.floor(rawGameDay / 7))) return false;
     if (
       !Number.isSafeInteger(rawWeek) || rawWeek < 0 || rawWeek > 1_000_000 ||
       !Number.isSafeInteger(rawGameDay) || rawGameDay < 0 || rawGameDay > 7_000_000
     ) return false;
+    // A cursor that claims a week the economy has not consumed would make
+    // the missing closing frame look like a duplicate on every retry.
+    if (data.served && (Math.floor(data.served.rev / 96) !== rawGameDay || rawWeek !== Math.floor(rawGameDay / 7))) return false;
     const rawSeoulEcon = data.seoulEconState;
     const rawNatEcon = data.natEconState;
     const seoulSt = restoreEconState(this.seoulEcon, rawSeoulEcon);
     const natSt = restoreEconState(this.natEcon, rawNatEcon);
     if (!seoulSt || !natSt) return false;
+    if (data.served && (seoulSt.week !== rawWeek || natSt.week !== rawWeek)) return false;
 
     const nextSeed = sanitizeSeed(data.seed, this.seed);
     const cohort = buildOpinionCohort(nextSeed, this.natEcon.gus);

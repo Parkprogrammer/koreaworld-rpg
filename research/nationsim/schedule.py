@@ -118,6 +118,12 @@ class DaySchedule:
             p = rows[:, cols]
             w = p * (1 - p)
             score = np.array([scores.get(k, 0) for k in ("meal", "meet", "walk")]) / 100
+            # Model assumption: a stronger local job market makes eating out
+            # at lunch a little more attractive. Percentage change relative
+            # to initial employment, not a fresh weekly growth rate.
+            if "jobsChangePct" in scores:
+                score[0] += max(-0.20, min(0.20, 0.08 * scores["jobsChangePct"]))
+                score /= max(1.0, score.max() - score.min())
             weight = w.sum(axis=1, keepdims=True)
             mean = (w * score).sum(axis=1, keepdims=True) / np.where(weight > 0, weight, 1)
             rows[:, cols] = p + 0.08 * w * (score - mean)

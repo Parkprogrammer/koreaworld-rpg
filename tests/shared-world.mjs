@@ -53,6 +53,7 @@ async function page(context, sido = '서울') {
     window.WebSocket = class extends WebSocket {
       constructor(url) {
         super(url);
+        window.transport = this;
         this.addEventListener('message', ev => {
           if (window.loseAck && typeof ev.data === 'string' && JSON.parse(ev.data).community?.ack?.length) {
             ev.stopImmediatePropagation();
@@ -164,7 +165,36 @@ try {
   const batch = await restored.evaluate(() => reports[0].community.events);
   assert.equal(batch.length, 3);
   assert.deepEqual(batch[0], first, 'retry reuses the committed observation');
+  // A gateway silently switches the world on an otherwise open socket.
+  assert.deepEqual(await b.evaluate(async () => {
+    const s = feed.community().snapshot;
+    const instance = s.instance.replace(/^./, c => c === '0' ? '1' : '0');
+    const communityState = { ...s, instance, weekday0: 0, msPerS: 1000 };
+    transport.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ communityState }) }));
+    const c = feed.community(), connected = feed.status().connected;
+    const observation = await feed.observe('walk');
+    feed.setServer('');
+    return [connected, c.attached, c.foreign, observation];
+  }), [false, false, true, false], 'a replacement needs a new handshake');
+
+  // An action completed before switching to local play still belongs to A.
+  assert.equal(await restored.evaluate(() => {
+    const walk = feed.observe('walk');
+    feed.setServer('');
+    return walk;
+  }), true);
   assert.equal(await restored.evaluate(async () => {
+    const open = indexedDB.open;
+    indexedDB.open = () => { throw Error('blocked'); };
+    try { return await feed.leaveCommunity(); }
+    finally { indexedDB.open = open; }
+  }), false, 'storage failure is not a successful purge');
+  const retry = await page(mobile);
+  await eligible(retry);
+  assert.equal(await consent(retry), false, 'no reactivation while deletion is pending');
+  assert.equal(await retry.evaluate(() => feed.observe('walk')), false);
+  assert.equal(await retry.evaluate(() => reports.length), 0);
+  assert.equal(await retry.evaluate(async () => {
     feed.setServer('');
     if (!await feed.leaveCommunity()) return false;
     const db = await new Promise(resolve => {
@@ -178,7 +208,8 @@ try {
       });
       return n === 0;
     } finally { db.close(); }
-  }), true, 'withdrawal also removes the old queue after switching to local play');
+  }), true, 'retry from a new tab removes the original queue after switching to local play');
+  await retry.close();
   assert.equal(await restored.evaluate(() => { feed.stop(); return feed.observe('walk'); }), false);
   assert.deepEqual(errors, []);
   console.log('shared world passed', { profiles: 2, offlineQueue: batch.length, areas: result.areas });

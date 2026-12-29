@@ -92,6 +92,7 @@ class SharedWorld:
                 # The economy can be offline while the population keeps running.
                 # Only a bounded aggregate leaves the activity sampler.
                 db.execute("CREATE TABLE IF NOT EXISTS weeks (slot INTEGER PRIMARY KEY, summary TEXT)")
+                db.execute("CREATE TABLE IF NOT EXISTS outlook (day INTEGER PRIMARY KEY, jobs TEXT)")
                 self.weeks = {k: json.loads(v) for k, v in db.execute("SELECT slot,summary FROM weeks")}
                 self._areas = self._summarize(self._rev)
                 self.plans = self._read_plans(self._rev)
@@ -134,13 +135,49 @@ class SharedWorld:
                     "weekday0": self.clock.weekday0, "date0": self.clock.origin_date,
                     "areas": {a: dict(values) for a, values in self._areas.items()}}
 
+    def _seal_jobs(self, rev, macro):
+        """Use only the last completed economic week available before this cutoff.
+
+        A restored or late economy must not change yesterday's decisions. Keep
+        just the four plan days needed to reconstruct the active population.
+        """
+        day = (rev + LEAD) // DAY
+        cutoff = day * DAY - LEAD
+        week = cutoff // WEEK
+        self._db.execute("DELETE FROM outlook WHERE day < ?", (day - 3,))
+        if week < 1 or not isinstance(macro, dict) or macro.get("week") != week:
+            return
+        frame, nation = macro.get("served"), macro.get("nation")
+        if (not isinstance(frame, dict) or frame.get("instance") != self.instance or frame.get("v") != VERSION
+                or type(frame.get("rev")) is not int or not week * WEEK <= frame["rev"] < cutoff
+                or not isinstance(nation, dict) or nation.get("week") != week):
+            return
+        rows = nation.get("sido")
+        if not isinstance(rows, list) or len(rows) > len(AREAS):
+            return
+        jobs = {}
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            area, pct = row.get("short"), row.get("jobsChangePct")
+            if (isinstance(area, str) and area in AREAS and type(pct) in (float, int)
+                    and -100 <= pct <= 100 and area not in jobs):
+                jobs[area] = pct
+        if jobs:
+            self._db.execute("INSERT INTO outlook VALUES (?,?)", (day, json.dumps(jobs)))
+
     def _read_plans(self, rev):
         # make_plan can revisit an earlier plan day after a restart. Never
         # retime a segment already in flight with observations from the future.
         last = (rev + LEAD) // DAY
         plans = {}
+        outlook = dict(self._db.execute("SELECT day,jobs FROM outlook WHERE day BETWEEN ? AND ?", (last - 3, last)))
         for day in range(max(2, last - 3), last + 1):
             mix = self._summarize(day * DAY - LEAD)
+            if day in outlook:
+                for area, pct in json.loads(outlook[day]).items():
+                    if pct:
+                        mix.setdefault(area, {})["jobsChangePct"] = pct
             if mix:
                 plans[day] = mix
         return plans
@@ -157,7 +194,7 @@ class SharedWorld:
     def due(self, game_s):
         return game_s >= (self._rev + 1) * SLOT_S or game_s - self._played >= 15 * 1000 / self.clock.real_ms_per_game_second
 
-    def advance(self, game_s, activities=None, *, sentiment=None):
+    def advance(self, game_s, activities=None, *, sentiment=None, macro=None):
         """Persist a completed tick. Publish a new window only after commit."""
         if not math.isfinite(game_s) or game_s < 0:
             raise ValueError("invalid game time")
@@ -175,6 +212,7 @@ class SharedWorld:
                     db.execute("DELETE FROM receipts WHERE slot < ?", (rev - HORIZON,))
                     areas = self._summarize(rev)
                     if seal:
+                        self._seal_jobs(rev, macro)
                         plans = self._read_plans(rev)
                     # Sample the server population once per observed slot.
                     # Missing intervals stay missing. Players cannot set these counts.

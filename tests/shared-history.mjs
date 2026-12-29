@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { addDays, gameNow, realKey, setGameDay } from '../public/lib/game-day.js';
 import { create } from '../public/npc/npc-sim.js';
+import { hashString } from '../public/npc/core.js';
 import { sharedHistory } from '../public/npc/citizen-ties.js';
 
 const H = 3600000, D = H * 24, start = Date.parse('2026-12-21T08:00:00+09:00');
@@ -19,6 +20,24 @@ assert.ok(!pair.record(b,a,start,office,'walk'));
 assert.ok(!pair.record(b,a,start+10*H,office,'talk'));
 assert.ok(!pair.record(a,b,start+10*H,office,'walk'));
 assert.deepEqual(pair.recall(a,b,start+10*H,office),{...first,ageMs:10*H-20000,familiar:false});
+
+// A completed neighbour exchange remembers only its topic number. A
+// second chat can change the subject without adding a visit or a day.
+{
+  const h = sharedHistory();
+  assert.ok(h.record(a,b,start,park,'talk',0));
+  assert.equal(h.recall(b,a,start,park).topic,0);
+  assert.ok(!h.record(b,a,start+H,office,'talk',2));
+  assert.ok(h.record(a,b,start+2*H,park,'walk',1));
+  const restored = sharedHistory(h.save(start+2*H),start+D);
+  assert.deepEqual(restored.recall(b,a,start+D,office),
+    {talks:1,walks:1,familiar:false,ageMs:D-2*H,topic:2});
+  assert.ok(restored.record(b,a,start+D,park,'talk',1));
+  assert.deepEqual(restored.save(start+D).rows[0][2],
+    [[start,park,'talk'],[start+2*H,park,'walk'],[start+D,park,'talk',1]]);
+  assert.ok(restored.record(a,b,start+5*D,park,'walk'));
+  assert.equal(restored.recall(a,b,start+8*D,park).topic,undefined);
+}
 
 // Reopen a slot. Never share live rows across slots or with the save.
 const json = JSON.parse(JSON.stringify(pair.save(start+D)));
@@ -158,7 +177,16 @@ assert.deepEqual(sharedHistory(ends,start+132).save(start+132),ends);
       if (boot === 'early') setGameDay(null,true);
       if (boot.startsWith('room')) fake.__game.online = online;
       const {s,talk} = load(boot === 'server only');
-      if (boot === 'early') { s.tick([],.6); setGameDay(day,true); }
+      if (boot === 'early') {
+        const preview = [8,10].map((slot,i)=>({
+          isCrowd:true,_sj:1,hs0:hashString('cr:13,4:'+slot),x:i*1.1,y:0,z:0,
+          npc:{uuid:'census:'+slot,displayName:'김'+i,sim:{pop:'census',agent:slot,home_building_id:9}}
+        }));
+        s.tick(preview,.6);
+        assert.equal(s.so.say.length,4);
+        s.tick([],.1); // Lost the actors before the local date was restored.
+        setGameDay(day,true);
+      }
       if (fake.__game.online || boot === 'server only') talk(3);
       if (boot === 'room then local') delete fake.__game.online;
       if (!boot.endsWith('only')) talk(2);

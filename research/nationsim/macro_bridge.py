@@ -1133,9 +1133,10 @@ class MacroCoupler:
         frame = current["served"]
         rev, span = frame["rev"], 96 * 7
         cursor = self._macro_receipt
-        # Verify the remote checkpoint on startup, on a new week, and after
-        # any lost acknowledgement. The common path adds no HTTP round trip.
-        if rev >= span and (not cursor or cursor["rev"] // span != rev // span):
+        # The macro process can restart independently after acknowledging the
+        # boundary but before saving it. Check once more on leaving that slot.
+        leaving_boundary = cursor and cursor["rev"] % span == 0 and cursor["rev"] < rev
+        if rev >= span and (not cursor or cursor["rev"] // span != rev // span or leaving_boundary):
             state = self.macro_client.get_state()
             if not isinstance(state, dict):
                 return "unsynced_world"
@@ -1152,6 +1153,11 @@ class MacroCoupler:
             return isinstance(reply, dict) and reply.get("ok") is True and reply.get("served") == body["served"]
 
         start = (cursor["rev"] // span + 1) * span if cursor else span
+        # Polls within the closing quarter hour must resend the same sealed
+        # inputs, even if the last ACK is cached. Live sentiment can already
+        # have changed by the time a restored macro engine receives a retry.
+        if rev >= span and rev % span == 0 and weeks is not None:
+            start = min(start, rev)
         for end in range(start, rev + 1, span):
             # A direct caller at the exact boundary already has that window.
             if end == rev and weeks is None:
@@ -1230,9 +1236,10 @@ class MacroCoupler:
                     self._last_social_mono = now
             if social_due or macro_due:
                 sent = self.mind_social_client.get_sentiment()
-                if isinstance(sent, dict):
+                if isinstance(sent, dict) or snap.get("community"):
+                    # A failed poll must not seal last week's feelings again.
                     with self._lock:
-                        self.sentiment = sent
+                        self.sentiment = sent if isinstance(sent, dict) else None
                 cog = self.mind_social_client.get_cognition()
                 if isinstance(cog, dict):
                     with self._lock:

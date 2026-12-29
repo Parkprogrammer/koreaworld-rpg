@@ -400,13 +400,13 @@ export function start({
       const cfg = JSON.parse(raw);
       if (cfg?.server !== server || !/^[0-9a-f]{32}$/.test(cfg.instance) || !cfg.grant) return false;
       const allowed = () => {
-        try { return turn === pairing && !stopped && localStorage.getItem(consentKey) === raw; }
+        try { return localStorage.getItem(consentKey) === raw; }
         catch { return false; }
       };
       const { outbox } = await import('./community.js');
-      if (!allowed()) return false;
+      if (turn !== pairing || stopped || !allowed()) return false;
       box = outbox({ server, instance: cfg.instance, grant: cfg.grant, allowed,
-        send: community => !useStatic && ws?.readyState === 1 && allowed() && state?.instance === cfg.instance
+        send: community => turn === pairing && !stopped && !useStatic && ws?.readyState === 1 && allowed() && state?.instance === cfg.instance
           ? sendReq({ community }, 'community', 4000) : null });
       return state ? box.sync(state) : box.ready;
     } catch { return false; }
@@ -415,8 +415,16 @@ export function start({
     if (s?.v !== 1 || s.world !== 'seoulworld-rpg' || !/^[0-9a-f]{32}$/.test(s.instance)
         || !Number.isSafeInteger(s.rev) || s.rev < 0 || !Number.isFinite(s.gameS) || s.gameS < 0
         || !Number.isFinite(s.msPerS) || s.msPerS < 1 / 3.6 || s.msPerS > 1000
-        || !Number.isInteger(s.weekday0) || s.weekday0 < 0 || s.weekday0 > 6) return;
-    if (state && (state.instance !== s.instance || s.rev < state.rev)) return;
+        || !Number.isInteger(s.weekday0) || s.weekday0 < 0 || s.weekday0 > 6
+        || (state && state.instance !== s.instance)) {
+      // A proxy can replace the backend without closing its browser socket.
+      // Quarantine this connection before another observation can leave.
+      const unexpected = ws;
+      dropSocket(new Error('unexpected community handshake'), true);
+      try { unexpected?.close(); } catch { /* already gone */ }
+      return;
+    }
+    if (state && s.rev < state.rev) return;
     state = s;
     liveClock = { originUtcMs: nowMs() - s.gameS * s.msPerS, realMsPerGameSecond: s.msPerS, originWeekday: s.weekday0 };
     box?.sync(s);
@@ -516,8 +524,8 @@ export function start({
     tiles: tiles.size,
     lastSnapMs,
   });
-  const dropSocket = (err) => {
-    box?.detach();
+  const dropSocket = (err, foreign = false) => {
+    box?.detach(foreign);
     state = null;
     // Continue the local clock. Never advance the cached public revision.
     if (liveClock) { tiles.clear(); lastSnapMs = null; }
@@ -572,7 +580,7 @@ export function start({
           return;
         }
         const m = JSON.parse(ev.data);
-        if (m?.communityState) { acceptState(m.communityState); return; }
+        if (m && Object.hasOwn(m, 'communityState')) { acceptState(m.communityState); return; }
         if (!m || typeof m !== 'object' || m.rid === undefined) return;
         const e = pending.get(m.rid);
         if (e) done(m.rid, m[e.key] ?? null);
@@ -678,13 +686,21 @@ export function start({
       return false;
     },
     async leaveCommunity() {
+      unbind();
       try {
         const raw = localStorage.getItem(consentKey);
-        localStorage.removeItem(consentKey);
-        unbind();
         if (!raw) return true;
+        // Keep a compact deletion target that no tab can treat as a grant.
+        // A later call can finish after a blocked database or a page close.
+        const cfg = JSON.parse(raw);
+        const [server, instance, grant] = cfg.drop ?? [cfg.server, cfg.instance, cfg.grant];
+        if (!server || !instance || !grant) return false;
+        const marker = JSON.stringify({ drop: [server, instance, grant] });
+        localStorage.setItem(consentKey, marker);
         const { forget } = await import('./community.js');
-        return await forget(JSON.parse(raw));
+        if (!await forget({ server, instance, grant })) return false;
+        if (localStorage.getItem(consentKey) === marker) localStorage.removeItem(consentKey);
+        return true;
       } catch { return false; }
     },
     observe(kind) {
