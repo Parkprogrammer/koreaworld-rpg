@@ -1,5 +1,5 @@
 {
-"note": "광안리 해변로와 바로 뒤 골목. 상가 지점이 포함된 건물과 가까운 면을 사용했습니다. 색·차양·창과 점포 순서는 추정입니다. / Gwangalli. Openings and materials estimated from contained business points. No imagery verified.",
+"note": "광안리 해변로와 바로 뒤 골목. 상가 지점이 포함된 건물과 가까운 면을 사용했습니다. 색, 차양, 창과 점포 순서는 추정입니다. / Gwangalli. Openings and materials estimated from contained business points. No imagery verified.",
 "walls": [
 {"at":[189091.8,267519.8],"face":88,"bays":[{"k":"daepo","wall":"tile","c":"#a3b6b5","win":"lowfold","hc":"#34576c","deep":0.65,"out":[]},{"k":"daepo","wall":"tile","c":"#a3b6b5","win":"lowfold","hc":"#34576c","deep":0.65,"out":[]},{"k":"daepo","wall":"tile","c":"#a3b6b5","win":"lowfold","hc":"#34576c","deep":0.65,"out":[]}],"note":"estimate"},
 {"at":[188890.6,267525.8],"face":34,"bays":[{"k":"pub","wall":"planks","c":"#443531","win":"lowfold","trim":"#282625","hood":"flat","hc":"#33363d","deep":0.8,"lamp":"bulbs","out":[]},{"k":"pub","wall":"planks","c":"#443531","win":"lowfold","trim":"#282625","hood":"flat","hc":"#33363d","deep":0.8,"lamp":"bulbs","out":[]}],"note":"estimate"},
