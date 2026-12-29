@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -153,6 +153,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
         if (win === 'pastry') pastryWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'floats') floatsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -652,6 +653,28 @@ function pastryWindow(W, l, r, sill, trim, near, open, seed) {
       W.box(x - .105, x + .105, y + .045, y + .062, .17, .174, cream, S.print, 'btlr');
       W.box(x - .109, x + .109, h, h + .024, .033, .174, cream, S.print, 'lr');
       W.cyl(x + .039, .108, h + .024, h + .075, .032, .011, 5, fruit, S.print);
+    }
+  }
+}
+
+// Yeonhwa. Hanging orange floats over dark mesh bags inside the window frame.
+function floatsWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08;
+  if (!open || b - a < .48) return;
+  const rope = rgb('#dbcaa3'), net = rgb('#28564d'), orange = rgb('#e6651a');
+  const n = Math.min(3, Math.max(1, Math.floor((b - a) / .63)));
+  W.box(a, b, 2.15, 2.2, .02, .16, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + (b - a) * (i + .5) / n, y = 1.73 + rnd(seed, i) * .18;
+    W.box(x - .01, x + .01, y + .12, 2.15, .13, .15, rope, S.cloth, 'bt');
+    W.cyl(x, .15, y - .13, y, .065, .145, 8, orange, S.paint);
+    W.cyl(x, .15, y, y + .13, .145, .065, 8, orange, S.paint);
+    W.cyl(x, .15, y - .65, y - .13, .13, .075, 7, net, S.cloth);
+    if (!near) continue;
+    W.cyl(x, .15, y - .025, y + .025, .146, .146, 8, rope, S.cloth);
+    for (let j = 0; j < 5; j++) {
+      const h = y - .23 - j * .096, radius = .09 + .01 * j;
+      W.cyl(x, .15, h, h + .012, radius, radius, 7, trim, S.cloth);
     }
   }
 }
