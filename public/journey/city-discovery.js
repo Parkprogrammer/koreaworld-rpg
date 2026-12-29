@@ -3739,7 +3739,10 @@ body.mb-touch.mb-land:has(#city-quiz.on) #journey-radio{box-sizing:border-box;le
         [englishPass() ? 'Local quiz practice' : '우리 고장 퀴즈 연습',async()=>{
           try {
             const {openPractice} = await import('./local-quiz/practice.js');
-            openPractice({en:englishPass(),current:core.current?.id});
+            // Match the postcard at outlying landmarks without changing arrival stamps.
+            const pos = G?.st?.pos;
+            const current = (pos && sceneNear(pos.x,pos.z)?.city) ?? core.current?.id;
+            openPractice({en:englishPass(),current});
           } catch {
             toast?.(englishPass()?'Could not load practice questions':'연습 문제를 불러오지 못했어요');
           }
