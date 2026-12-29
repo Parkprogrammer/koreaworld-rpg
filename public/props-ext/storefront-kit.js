@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'gallery') galleryWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'steamer') steamerWindow(W, x0, x1, sill, near, open, can);
         if (win === 'surf') surfWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -547,5 +548,32 @@ function galleryWindow(W, l, r, sill, trim, near, open, seed) {
       const z = horizon - (.1 + j * .115) * h, d = w * (.17 - .037 * j);
       W.box(sx - d, sx + d, z, z + .013, .08, .085, paper, S.paint, 'btlr');
     }
+  }
+}
+
+// Gukje Market. Shirts on a rail behind the door line. Keep the shoulders
+// inside the window even on a narrow bay. The colour order is estimated.
+function vintageWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .06, b = r - .06, span = b - a;
+  if (!open || span < .55) return;
+  const n = Math.min(7, Math.max(1, Math.floor(span / .58)));
+  const rail = rgb('#837f75'), cloth = ['#795047', '#496172', '#d7c7a7', '#70785b', '#e4dbcc', '#383b40'].map(rgb);
+  const y = 2.13, h = Math.min(.84, y - sill - .18);
+  W.box(a, b, y, y + .03, .04, .072, rail, S.steel, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + span * (i + .5) / n, w = Math.min(span / n * .31, .194);
+    const c = cloth[(i + seed) % cloth.length], hem = y - h * (.85 + .15 * rnd(seed, i + 1));
+    W.box(x - .013, x + .013, y - .12, y, .046, .065, rail, S.steel, 'bt');
+    W.box(x - w, x + w, hem, y - .115, .04, .082, c, S.cloth, 'btlr');
+    for (const dir of [-1, 1]) {
+      const x0 = x + dir * w, x1 = x + dir * w * 1.48;
+      const p = [[x0, y - .36, .081], [x1, y - .405, .081], [x1, y - .19, .081], [x0, y - .115, .081]];
+      if (dir < 0) p.reverse();
+      W.quad(p, [0, 0, 1], c, S.cloth, [[0, 0], [.1, 0], [.1, .22], [0, .22]]);
+    }
+    if (!near) continue;
+    W.box(x - w * .38, x + w * .38, y - .18, y - .108, .082, .092, trim, S.cloth, 'btlr');
+    if (i % 2) W.box(x - .009, x + .009, hem, y - .18, .082, .09, trim, S.cloth, 'btlr');
+    else W.box(x - w, x + w, y - .35, y - .305, .082, .09, cloth[(i + seed + 2) % cloth.length], S.cloth, 'btlr');
   }
 }
