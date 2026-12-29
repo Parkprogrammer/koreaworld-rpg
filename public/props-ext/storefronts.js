@@ -39,7 +39,7 @@ export const DISTRICTS = [
   { files: ['songdo-beach'], box: [179581, 180568, 275864, 276829], tiles: [359, 361, 551, 553] }, // Songdo beach and Amnam seafood restaurants, Busan
   { files: ['dadaepo-sunset'], box: [175040, 175910, 279161, 279843], tiles: [350, 351, 558, 559] }, // Dadaepo beach and the entrance to Molundae, Busan
   { files: ['sajik-ballpark'], box: [183490, 184234, 262767, 263140], tiles: [366, 368, 525, 526] }, // Sajik ballpark dining streets, Busan
-  { files: ['beomil-gold'], box: [183515, 183866, 268649, 269270], tiles: [367, 367, 537, 538] }, // Beomil jewellery street, Busan
+  { files: ['beomil-gold', 'beomil-fabric'], box: [183323, 183899, 268649, 269922], tiles: [366, 367, 537, 539] }, // Beomil and Busanjin Market, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
