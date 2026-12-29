@@ -182,6 +182,14 @@ class LocalTools(unittest.TestCase):
             with self.assertRaises(ValueError):
                 review.check_capture(self.path)
 
+    def test_readme_links(self):
+        # The standalone archive ships this folder without the checkout around it. Every file the
+        # README names must be there too, in the archive as in the checkout.
+        text = (prepare.PROJECT / "README.md").read_text(encoding="utf-8")
+        links = set(prepare.re.findall(r"\]\((?![a-z][a-z0-9+.-]*:|#)([^)#\s]+)(?:#[^)\s]*)?\)", text))
+        self.assertTrue(any(link.endswith("start-unreal.cmd") for link in links))
+        self.assertEqual([link for link in sorted(links) if not (prepare.PROJECT / link).is_file()], [])
+
     def test_local_bundle(self):
         # Test with artificial images and timings, never used as engine results.
         csv = self.path / "samples.csv"
