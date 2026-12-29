@@ -5,6 +5,7 @@
 // Sources, read on 29 December 2026:
 //   anseong   Saturday and Sunday 14:00, 90 minutes, 4 April to 29 November 2026, adults 12,000 won: Korea Tourism Organization (info.koreacharts.com/tour/293030)
 //   yongin    Pungmul Hangarak Monday to Thursday 11:00 and 16:00, else and on holidays 16:00; Samdo Pangut daily 12:00: gusle.kr, 29 June 2026;
+//             in winter Monday to Thursday 11:30 and 12:30 instead: reportera.co.kr yongin-korean-folkvillage-winter, December 2026 (which months: ESTIMATED);
 //             the same show on 18 February 2026: Yonhap photograph (twig24.com)
 //   yangju    2nd Saturday 15:00, April to June, free; pyeongtaek: the dates below, 16:00 (11 April and 31 October 14:00), free: gnews.gg.go.kr, 8 April 2026
 //   incheon   10 October 2026 17:00 to 19:00 with its six scenes, guests on Sundays 15:00 to 16:00: incheon.go.kr CU030204/3089359 and /3089356
@@ -20,6 +21,9 @@ const holiday = d => yearHolidays(d.y).has(`${d.y}-${d.md.slice(0, 2)}-${d.md.sl
 const weekly = (days, from, to, skip = []) => d => days.includes(d.dow) && d.md >= from && d.md <= to && !skip.includes(d.m);
 /** the published dates of one year, in other years the given rule */
 const dated = (year, dates, rule) => d => (d.y === year ? dates.includes(d.md) : rule(d));
+/** hours of winter at the Folk Village, December to February */
+export const winter = d => d.m === 12 || d.m < 3;
+const weekday = d => d.dow >= 1 && d.dow <= 4 && !holiday(d);
 const SAT = 6, SUN = 0, FRI = 5;
 const row = (id, from, to, on, acts) => ({ id, from, to, on, acts });
 const nth = d => Math.ceil(d.d / 7);
@@ -35,8 +39,10 @@ export const STAGES = [
   {
     id: 'yongin', name: '풍물한가락, 삼도판굿', at: [12752, 34142], year: 0, fee: 0, rain: 'off', band: 'utdari',
     rows: [
-      row('hangarak', 11, 11.5, d => d.dow >= 1 && d.dow <= 4 && !holiday(d), ['pangut', 'janggu', 'sangmo', 'together']),
-      row('samdo', 12, 12.5, () => true, ['janggu', 'pangut', 'sangmo', 'yeoldubal', 'together']),
+      row('hangarak', 11, 11.5, d => weekday(d) && !winter(d), ['pangut', 'janggu', 'sangmo', 'together']),
+      row('hangarak-winter', 11.5, 12, d => weekday(d) && winter(d), ['pangut', 'janggu', 'sangmo', 'together']),
+      row('samdo', 12, 12.5, d => !weekday(d) || !winter(d), ['janggu', 'pangut', 'sangmo', 'yeoldubal', 'together']),
+      row('samdo-winter', 12.5, 13, d => weekday(d) && winter(d), ['janggu', 'pangut', 'sangmo', 'yeoldubal', 'together']),
       row('hangarak-late', 16, 16.5, () => true, ['pangut', 'janggu', 'sangmo', 'together']),
     ],
   },

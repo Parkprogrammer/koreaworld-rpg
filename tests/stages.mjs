@@ -13,6 +13,7 @@ import { STAGES, carried, stageOf } from '../public/stages/programme.js';
 import { LONG, SHORT, trail } from '../public/stages/ribbon.js';
 import { RADIUS } from '../public/stages/yard.js';
 import { dateOf, dayNumber, nextOf, program } from '../public/visit/east/when.js';
+import { isRun } from '../public/lib/ski-ground.js';
 import { xz } from '../public/visit/places.js';
 import { clear } from '../scripts/lib/country/ground.mjs';
 import { lcAt } from '../scripts/lib/korea-landcover.mjs';
@@ -26,7 +27,7 @@ for (const [i, [id, lat, lon]] of LIST.entries()) {
   for (let a = 0; a < 8; a++) assert.notEqual(lcAt(s.at[0] + Math.sin(a * Math.PI / 4) * 12, s.at[1] + Math.cos(a * Math.PI / 4) * 12), 3, `${id}: water`);
 }
 const cleared = JSON.parse(fs.readFileSync(new URL('../public/data/landmark-tree-clear.json', import.meta.url))).circles;
-for (const [id, lat, lon] of LIST) assert(cleared.some(([a, b, r]) => a === lat && b === lon && r > RADIUS), `${id}: trees may grow in the yard`);
+for (const [id, lat, lon] of LIST) assert(cleared.some(c => c[0] === lat && c[1] === lon && c[2] >= 8.4 + 7.5 && isRun(c)), `${id}: plants may grow in the yard or under the benches`);
 const near = (id, x, z, m) => { const [a, b] = stageOf(id).at; assert(Math.hypot(a - x, b - z) < m, `${id}: ${Math.hypot(a - x, b - z) | 0} m from its place`); };
 const heroes = JSON.parse(fs.readFileSync(new URL('../public/data/world-static.json', import.meta.url))).heroLandmarks, hero = id => { const h = heroes.find(q => q.id === id); return xz(h.lat, h.lon); };
 near('miryang', ...hero('miryang-yeongnamnu'), 40);
@@ -35,9 +36,11 @@ near('gangneung', ...hero('gangneung-ojukheon'), 80);
 // ---- days and hours as published
 const on = (id, y, m, d) => stageOf(id).rows.filter(r => r.on({ ...dateOf(dayNumber(y, m, d)), h: r.from })).map(r => r.from);
 assert.deepEqual([on('anseong', 2026, 4, 4), on('anseong', 2026, 11, 29), on('anseong', 2026, 12, 5), on('anseong', 2026, 6, 5)], [[14], [14], [], []]);
-assert.deepEqual(on('yongin', 2026, 12, 29), [11, 12, 16], 'a Tuesday');
+assert.deepEqual(on('yongin', 2026, 12, 29), [11.5, 12.5, 16], 'a Tuesday in winter');
+assert.deepEqual(on('yongin', 2026, 6, 30), [11, 12, 16], 'a Tuesday in summer');
 assert.deepEqual(on('yongin', 2026, 12, 25), [12, 16], 'Christmas, a Friday');
 assert.deepEqual(on('yongin', 2027, 3, 1), [12, 16], 'a holiday on a Monday');
+for (let n = 0; n < 90; n++) { const d = dateOf(dayNumber(2026, 12, 1) + n); for (const s of STAGES) assert(s.id === 'yongin' || !s.rows.some(r => r.on(d)), `${s.id}: nothing is published for the winter, ${d.md}`); }
 assert.deepEqual([on('pyeongtaek', 2026, 4, 11), on('pyeongtaek', 2026, 4, 18), on('pyeongtaek', 2026, 5, 16), on('pyeongtaek', 2026, 5, 24)], [[14], [16], [], []]);
 assert.deepEqual([on('yangju', 2026, 5, 9), on('yangju', 2026, 5, 16), on('yangju', 2026, 7, 11)], [[15], [], []]);
 assert.deepEqual([on('incheon', 2026, 10, 10), on('incheon', 2026, 10, 4), on('incheon', 2026, 10, 11)], [[17], [15], []]);

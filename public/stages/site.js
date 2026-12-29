@@ -13,7 +13,7 @@ import { boardPicture } from './board.js';
 import { dress, hoop, hoopStick } from './dress.js';
 import { FIGURE, FOREARM, HEAD, createPose, posePerformer } from './figure.js';
 import { JANGDAN, createDrums } from './jangdan.js';
-import { carried, stageOf } from './programme.js';
+import { carried, stageOf, winter } from './programme.js';
 import { createRibbons } from './ribbon.js';
 import { createWelder } from './weld.js';
 import { BENCH_R, BOARD, RADIUS, STILL, benches, yardParts } from './yard.js';
@@ -50,7 +50,7 @@ export function createStage(K, stage) {
     let best = Infinity;
     const [x0, z0] = stage.at;
     for (let i = 0; i < 19; i++) {
-      const r = i ? i < 7 ? 6 : 12 : 0, a = i * PI / (i < 7 ? 3 : 6), x = x0 + sin(a) * r, z = z0 + cos(a) * r, y = G().heightAt(x, z);
+      const r = i ? i < 7 ? 4 : 7.5 : 0, a = i * PI / (i < 7 ? 3 : 6), x = x0 + sin(a) * r, z = z0 + cos(a) * r, y = G().heightAt(x, z);
       let rough = r * .03, shut = 0;
       for (let k = 0; k < 16; k++) { const b = k * PI / 8, q = k % 2 ? 5 : 9, u = x + sin(b) * q, v = z + cos(b) * q; if (!S.free(u, v)) shut++; rough += abs(G().heightAt(u, v) - y) / 8; }
       if (rough + shut * .4 < best) { best = rough + shut * .4; ax = x; az = z; }
@@ -92,7 +92,7 @@ export function createStage(K, stage) {
       S.crowd = { F: groups.flatMap(g => g.F), bones: seats.length * VISITOR, step: (R, dt, here, mood) => groups.forEach((g, i) => g.step(R, dt, max(0, min(1, (here - i * 3) / g.F.length)), mood)) };
       for (const f of S.crowd.F) home.push({ x: f.x, y: f.y, z: f.z, yaw: f.yaw, in: 0 });
       yield;
-      S.mesh(crowdAt + S.crowd.bones, ax, y0, az, { reach: 16, shapes: W, map: boardPicture(THREE, stage, carried(stage, S.day.y)) });
+      S.mesh(crowdAt + S.crowd.bones, ax, y0, az, { reach: 16, shapes: W, map: boardPicture(THREE, stage, carried(stage, S.day.y), winter(S.day)) });
       S.R.put(STILL, 0, 0, 0);
       const bands = C.ids.filter(id => ROLE[id] === 'sogo').length;
       if (bands || roped) { ribbons = createRibbons(THREE, bands, !!acts?.includes('yeoldubal'), roped); ribbons.mesh.position.set(ax, y0, az); S.show(ribbons.mesh); if (roped) rope(); ribbons.flush(); }

@@ -2,7 +2,7 @@
 // here is translated. The board is a plain wooden notice, not a copy of a real one.
 const WORDS = {
   anseong: { place: '안성 남사당공연장', when: '4월~11월 토, 일 14:00' },
-  yongin: { place: '한국민속촌 공연장', when: '삼도판굿 매일 12:00\n풍물한가락 월~목 11:00, 16:00\n금, 토, 일, 공휴일 16:00' },
+  yongin: { place: '한국민속촌 공연장', when: '삼도판굿 매일 12:00\n풍물한가락 월~목 11:00, 16:00\n금, 토, 일, 공휴일 16:00', winter: '삼도판굿 월~목 12:30\n풍물한가락 월~목 11:30, 16:00\n금, 토, 일, 공휴일 12:00, 16:00' },
   pyeongtaek: { place: '평택무형유산전수교육관', when: '4월~6월, 9월~10월 공연일 16:00\n4월 11일, 10월 31일 14:00' },
   yangju: { place: '양주별산대놀이마당', when: '4월~6월 둘째 토요일 15:00' },
   incheon: { place: '수봉민속놀이마당', when: '은율탈춤 10월 10일 17:00\n초청 공연 10월 4일, 18일 15:00' },
@@ -13,7 +13,7 @@ const WORDS = {
 };
 
 /** The picture of the board: name, place, days and hours, fee. Signs in the game stay Korean */
-export function boardPicture(THREE, stage, carried) {
+export function boardPicture(THREE, stage, carried, cold) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 384;
   const x = c.getContext('2d'), text = (s, y, size, colour, bold = '') => { x.fillStyle = colour; x.font = `${bold} ${size}px "Noto Sans KR", "Malgun Gothic", sans-serif`; x.fillText(s, 256, y, 470); };
@@ -21,7 +21,7 @@ export function boardPicture(THREE, stage, carried) {
   x.fillStyle = '#7c2f26'; x.fillRect(0, 0, 512, 86);
   x.textAlign = 'center'; x.textBaseline = 'middle';
   text(stage.name, 46, 42, '#fff6e2', 'bold');
-  const { place, when } = WORDS[stage.id];
+  const words = WORDS[stage.id], { place } = words, when = cold && words.winter || words.when;
   text(place, 116, 25, '#5a4632');
   const lines = when.split('\n'), size = lines.length > 2 ? 29 : 33;
   lines.forEach((l, i) => text(l, 172 + i * (size + 15), size, '#241a12', 'bold'));

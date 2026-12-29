@@ -65,8 +65,16 @@ export function puppet(THREE, T, count, { name, x, y, z, reach = 60, map = null,
   mesh.name = name; mesh.bindMode = 'detached'; mesh.bind(skel, new THREE.Matrix4()); mesh.raycast = () => {};
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 0), reach); mesh.geometry.boundingSphere = mesh.boundingSphere.clone();
   mesh.castShadow = mesh.receiveShadow = true; mesh.position.set(x, y, z);
-  const M = new THREE.Matrix4(), root = new THREE.Matrix4(), up = new THREE.Matrix4(), v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  const compose = (px, py, pz, yaw, rx, rz, s) => M.compose(v.set(px, py, pz), q.setFromEuler(e.set(rx, yaw, rz, 'YXZ')), w.setScalar(s));
+  const M = new THREE.Matrix4(), root = new THREE.Matrix4(), up = new THREE.Matrix4(), m = M.elements;
+  // turned about z, then x, then y, written straight into the matrix: this runs for every part in every frame
+  const compose = (px, py, pz, yaw, rx, rz, s) => {
+    const a = cos(rx), b = sin(rx), c = cos(yaw), d = sin(yaw), e = cos(rz), f = sin(rz);
+    m[0] = (c * e + d * f * b) * s; m[1] = a * f * s; m[2] = (c * f * b - d * e) * s;
+    m[4] = (d * e * b - c * f) * s; m[5] = a * e * s; m[6] = (d * f + c * e * b) * s;
+    m[8] = a * d * s; m[9] = -b * s; m[10] = a * c * s;
+    m[12] = px; m[13] = py; m[14] = pz;
+    return M;
+  };
   return {
     mesh, mat,
     /** a part by itself */

@@ -3,7 +3,7 @@
 //   ESTIMATED: lengths (1.6 m on a common hat, 9 m for the "twelve spans"), widths, SPEED and how the band waves.
 const { PI, sin, cos, max, min, hypot } = Math, TAU = 2 * PI;
 export const LONG = 9, SHORT = 1.6;
-const SEGMENTS = 22, LONG_SEGMENTS = 64;
+const SEGMENTS = 14, LONG_SEGMENTS = 48;
 
 /** Angle of the bead round the hat after k main beats. round: always one way, once a beat; both: to one side, then to the other; long: once in two beats */
 export function spin(kind, k) {
