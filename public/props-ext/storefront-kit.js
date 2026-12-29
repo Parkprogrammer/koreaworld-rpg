@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -166,6 +166,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'eomuk') eomukWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'scuba') scubaWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'onggi') onggiWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'noodles') noodlesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -1019,5 +1020,26 @@ function onggiWindow(W, l, r, sill, trim, near, open, seed) {
     W.cyl(x, .18, y + h * .48, y + h * .53, .174, .178, 12, ochre, S.paint, false);
     W.cyl(x, .18, y + h, y + h + .033, .037, .029, 8, clay, S.paint);
     for (const s of [-1, 1]) W.box(x + s * .17 - .027, x + s * .17 + .027, y + h * .63, y + h * .69, .155, .216, clay, S.paint);
+  }
+}
+
+// Gupo. Folded strands hanging over a horizontal wooden drying pole.
+function noodlesWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .48) return;
+  const n = Math.min(8, Math.max(1, Math.floor(span / .23))), y = 2.04;
+  const flour = rgb('#eddaaa'), shade = rgb('#bfa674');
+  W.box(a, b, y - .05, y, .046, .117, trim, S.wood, 'lr');
+  W.box(a, a + .046, sill, y, .033, .136, trim, S.wood, 'bt');
+  W.box(b - .046, b, sill, y, .033, .136, trim, S.wood, 'bt');
+  for (let i = 0; i < n; i++) {
+    const x = (a + b) / 2 + (i - (n - 1) / 2) * .22, h = sill + .12 + .18 * rnd(seed, i);
+    W.box(x - .074, x + .074, h + .052, y + .022, .03, .119, near ? shade : flour, S.paint, 'b');
+    if (!near) continue;
+    for (let j = 0; j < 6; j++) {
+      const u = x - .073 + j * .025;
+      W.box(u, u + .02, h + .05 * rnd(seed + i, j), y + .023, .119, .125, flour, S.paint, 'btlr');
+    }
+    W.box(x - .077, x + .077, y - .12, y - .099, .125, .136, trim, S.cloth, 'btlr');
   }
 }

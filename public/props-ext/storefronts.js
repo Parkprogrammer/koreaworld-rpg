@@ -58,6 +58,7 @@ export const DISTRICTS = [
   { files: ['daehang-mullet'], box: [162835, 163927, 282938, 284382], tiles: [325, 327, 565, 568] }, // Gadeok Daehang and Saebaji harbours, Busan
   { files: ['cheonseong-road'], box: [161652, 162413, 280832, 282318], tiles: [323, 324, 561, 564] }, // Cheonseong harbour road, Busan
   { files: ['sasang-terminal', 'sasang-food'], box: [176536, 177444, 266404, 267092], tiles: [353, 354, 532, 534] }, // Sasang and Gwaebeop, Busan
+  { files: ['gupo-noodle'], box: [178465, 178856, 261480, 261861], tiles: [356, 357, 522, 523] }, // Gupo Market noodle lanes, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
