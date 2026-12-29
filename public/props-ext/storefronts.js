@@ -34,6 +34,7 @@ export const DISTRICTS = [
   { files: ['huinnyeoul-coast'], box: [182115, 182695, 275742, 276395], tiles: [364, 365, 551, 552] }, // Huinnyeoul coastal lane, Yeongdo, Busan
   { files: ['songjeong-surf'], box: [195570, 196688, 264480, 265613], tiles: [391, 393, 528, 531] }, // Songjeong surf shops and beachfront, Busan
   { files: ['gijang-crab'], box: [197198, 197566, 257487, 257936], tiles: [394, 395, 514, 515] }, // Gijang Market crab restaurants, Busan
+  { files: ['dalmaji-art'], box: [193827, 194804, 266942, 267518], tiles: [387, 389, 533, 535] }, // Dalmaji-gil galleries and cafes, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;

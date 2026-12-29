@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'gallery') galleryWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'steamer') steamerWindow(W, x0, x1, sill, near, open, can);
         if (win === 'surf') surfWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'bags') bagWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -521,4 +522,30 @@ function steamerWindow(W, l, r, sill, near, open, can) {
   W.cyl(m, .315, y + .32, y + .35, .235, .235, n, band, S.steel, false);
   for (const dx of [-.28, .28]) W.box(m + dx - .065, m + dx + .065, y + .43, y + .47, .25, .38, handle, S.paint);
   W.box(m - .04, m + .04, y + .035, y + .085, .56, .578, handle, S.paint);
+}
+
+// Small framed studies of the sea for a studio window. The panes face
+// the street and fit between the two jambs, above the plinth.
+function galleryWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .085, b = r - .085;
+  if (!open || b - a < .56) return;
+  const count = Math.max(1, Math.min(3, Math.floor((b - a) / 1.03)));
+  const size = Math.min(1.16, (b - a) / count * .86, (2.3 - sill) * .88);
+  const paper = rgb('#e6e2d4'), sea = rgb('#467884'), sun = rgb('#c26946');
+  for (let i = 0; i < count; i++) {
+    const x = a + (i + .5) * (b - a) / count, y = (sill + 2.34) / 2;
+    const odd = (seed + i) % 2, w = size * (odd ? .37 : .5), h = size * (odd ? .5 : .37);
+    W.box(x - w, x + w, y - h, y + h, .02, .066, trim, S.wood);
+    W.box(x - w + .026, x + w - .026, y - h + .026, y + h - .026, .066, .07, paper, S.paint, 'btlr');
+    W.box(x - w * .8, x + w * .8, y - h * .77, y + h * .77, .07, .075, rgb(odd ? '#c2d4c9' : '#ebc8a5'), S.paint, 'btlr');
+    if (!near) continue;
+    const horizon = y + (rnd(seed, i + 1) - .5) * h * .55;
+    W.box(x - w * .8, x + w * .8, y - h * .77, horizon, .075, .08, sea, S.paint, 'btlr');
+    const sx = x + (odd ? .4 : -.36) * w;
+    W.box(sx - .13 * w, sx + .13 * w, y + .33 * h, y + .59 * h, .075, .08, sun, S.paint, 'btlr');
+    for (let j = 0; j < 3; j++) {
+      const z = horizon - (.1 + j * .115) * h, d = w * (.17 - .037 * j);
+      W.box(sx - d, sx + d, z, z + .013, .08, .085, paper, S.paint, 'btlr');
+    }
+  }
 }
