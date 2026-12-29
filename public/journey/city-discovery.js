@@ -2790,6 +2790,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 업적(장 구경, 축제 구경) 기록 칸: 저장된 값이 물건이 아니면 새로
   const VISIT_M = 400, savedObj = k => (core.saved[k] && typeof core.saved[k] === 'object' && !Array.isArray(core.saved[k]) ? core.saved[k] : (core.saved[k] = {}));
   const market = createMarketCore(MARKET_DATA, toXZ), mkSeen = new Set();
+  const marketCity = m => core.cities[MARKET_DATA.cityIndices[m.i]];
   let stalls = null;
   const dsTxt = m => m.ds.map(d => d || 10).join(',');
   // public/fivedays 가 전국 오일장을 실제 노점으로 세운다: 거기 있는 장은 상자 노점 대신 그 자리를 쓰고, 20곳 목록에 없는 읍면 장날도 같은 알림과 흥정을 쓴다
@@ -4323,8 +4324,7 @@ body.photo-mode #view-hint{display:none}`;
       const ag = trafficNow()?.agents;
       if (Array.isArray(ag)) cars = ag.filter(a => a?.active && !a.parked && a.motion && Math.hypot(a.motion[4] - x, a.motion[6] - z) < RADIO_R).length;
     } catch {}
-    const inCity = (px, pz) => core.cityAt(px, pz)?.id === city.id;
-    const mk = market.markets.find(m => market.isDay(m, now) && inCity(m.x, m.z));
+    const mk = market.markets.find(m => marketCity(m).id === city.id && market.isDay(m, now));
     const fs = festFor(city.id, now);
     const dow = new Date(now + 9 * 36e5).getUTCDay(), nm = night.markets.find(m => m.city === city.id && (!m.dows || m.dows.includes(dow)));
     let weather = null; try { weather = G?.weather?.mode ?? null; } catch {}
@@ -4346,12 +4346,12 @@ body.photo-mode #view-hint{display:none}`;
   radioChkRef = () => { /* 도시 순찰(setInterval 하나)에서 부른다. 따로 타이머를 돌리면 시험의 타이머 흉내가 끝나지 않는다 */ const p = G?.st?.pos; if (!p) return; const here = core.cityAt(p.x, p.z)?.id; if (quiz && !quiz.done && quiz.city && here !== quiz.city) closeQuiz(); /* 떠난 도시의 퀴즈도 내린다 (묻지 않은 것으로) */ if (radio.classList?.contains?.('on') && radioCity && here !== radioCity) { clearTimeout(radioT); radio.classList.remove('on'); radio.innerHTML = ''; delayed = null; } };
   // 오늘의 도시(today-core.js): 지금 있는 지방 도시, 서울이면 가장 가까운 도시. 날씨,장날,축제,야시장,맛은 다른 놀이의 데이터,계산 그대로
   function todayState(city, now = Date.now(), x, z) {
-    const inCity = (px, pz) => core.cityAt(px, pz)?.id === city.id, K = kstYMD(now), day = 864e5;
-    const mine = market.markets.filter(m => inCity(m.x, m.z)), today = mine.filter(m => market.isDay(m, now));
+    const K = kstYMD(now), day = 864e5;
+    const mine = market.markets.filter(m => marketCity(m).id === city.id), today = mine.filter(m => market.isDay(m, now));
     // A rural market may sit outside the stamp radius of its municipality.
     // Prefer the same active market as the proximity card at that location.
     const local = Number.isFinite(x + z) && market.nearToday(x, z, now);
-    if (local && today[0] !== local) {
+    if (local && marketCity(local).id === city.id && today[0] !== local) {
       const i = today.indexOf(local);
       if (i >= 0) today.splice(i, 1);
       today.unshift(local);
@@ -4374,13 +4374,15 @@ body.photo-mode #view-hint{display:none}`;
     return { m: K.m, d: K.d, dow: K.dow, weather, month: K.m, sun, markets: today.map(m => m.name), nextMarket, fest: fs?.name || null, nextFest, nearFest: nearFest && { name: nearFest.name, km: nearFest.km }, night: nm ? { name: nm.name, from: hm(nm.hours[0]), to: hm(nm.hours[1]) } : null, dish, go: today[0] || fs || nearFest?.f || null };
   }
   function todayCard(x, z, now = Date.now()) {
-    const here = core.cityAt(x, z), city = here || nearCity(x, z)?.city;
+    // Only the guide follows the market. Arrival stamps keep their own radius.
+    const local = market.nearSite(x, z, VISIT_M);
+    const here = local ? marketCity(local) : core.cityAt(x, z), city = here || nearCity(x, z)?.city;
     if (!city) return null;
     const st = todayState(city, now, x, z), go = st.go;
     // A market may be outside its owner's arrival circle. Keep the local
     // tasting button reachable on touch without changing arrival stamps.
-    const market = tasting.near(x, z);
-    const owner = market?.regional ? core.cities.find(c => c.id === market.city) : here;
+    const tastingSpot = tasting.near(x, z);
+    const owner = tastingSpot?.regional ? core.cities.find(c => c.id === tastingSpot.city) : here;
     const meal = owner ? mealCard(owner, x, z) : null;
     const btns = go ? [[st.markets.length ? '🧺 오늘 장으로' : '🎉 지금 축제로', () => { teleport?.(go.x, go.z, go.name); }]] : [];
     if (meal) btns.push(...meal.btns);

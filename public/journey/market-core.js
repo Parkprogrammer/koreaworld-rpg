@@ -35,10 +35,13 @@ export function createMarketCore(data, toXZ) {
   }
   const today = now => byDigit[digitAt(now)].slice();
   // r 안의 오늘 장(가장 가까운 것)
-  function nearToday(x, z, now, r = TOAST_R) {
+  // The city guide also needs the home district at a market between dates.
+  const nearToday = (x, z, now, r = TOAST_R) => nearest(byDigit[digitAt(now)], x, z, r);
+  const nearSite = (x, z, r) => nearest(markets, x, z, r);
+  function nearest(candidates, x, z, r) {
     if (!(r > 0)) return null;
     let b = null, bd = r * r;
-    for (const m of byDigit[digitAt(now)]) {
+    for (const m of candidates) {
       const dx = m.x - x, dz = m.z - z, d = dx * dx + dz * dz;
       if (d < bd) { bd = d; b = m; }
     }
@@ -74,5 +77,5 @@ export function createMarketCore(data, toXZ) {
   const layoutFit = road => (road.w >= WIDE_W ? layout(road) : Array.from({ length: STALLS_PER_SIDE }, (_, k) => {
     const a = (k - (STALLS_PER_SIDE - 1) / 2) * STALL_GAP; return [road.x + road.dx * a, road.z + road.dz * a, Math.atan2(road.dx, road.dz)];
   }));
-  return { markets, isDay, open, today, nearToday, layout, layoutFit, pickRoad, hours: data.hours };
+  return { markets, isDay, open, today, nearToday, nearSite, layout, layoutFit, pickRoad, hours: data.hours };
 }
