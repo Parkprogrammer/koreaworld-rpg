@@ -21,6 +21,9 @@ const RUSH = 20000; // ms after the first person: until then pictures start in t
 const CITY = [.2, .18, .145]; // see materials.js; in the units of the game's own lights. More on low quality, which has no light map of the street
 let shared = null;
 export const getStage = () => (shared ||= start().catch(e => { shared = null; giveUp('start', e, !!e.lacks); throw e; }));
+let running = null;
+/** The people that are up and running now, or null: for whoever cannot wait for them */
+export const stageNow = () => running;
 
 const PATIENCE = 6e4; // ms until a first load that has not ended counts as failed; nobody stands in the street until then
 async function start() {
@@ -28,7 +31,7 @@ async function start() {
   starting(); let timer; const opened = open();
   try {
     const stage = await Promise.race([opened, new Promise((_, no) => { timer = setTimeout(() => no(new Error('too slow')), PATIENCE); })]);
-    if (reason()) throw new Error(reason()); const off = onGiveUp(() => { off(); shared = null; stage.close(); }); return stage;
+    if (reason()) throw new Error(reason()); const off = onGiveUp(() => { off(); shared = running = null; stage.close(); }); return running = stage;
   } catch (e) { opened.then(s => s.close(), () => {}); throw e; } finally { clearTimeout(timer); }
 }
 
@@ -53,10 +56,14 @@ async function open() {
   // gets a plain one here, for people only: bright above, warm in the middle, dark below, weaker where the room's own fill is strong.
   // A room with one (homes) holds only the first bounce of its lamps, which leaves faces dark under a ceiling light, so people get more of it.
   const BOUNCES = 2.2; let bounce = null, inRoom = null, sky = null; const plain = new Map();
-  function fill(room) {
-    const own = room?.environment || null; if (inRoom === room && sky === own) return; inRoom = room; sky = own; let k = 0; if (room && !room.environment) { let hemi = 0; room.traverse(o => { if (o.isHemisphereLight || o.isAmbientLight) hemi += o.intensity; }); k = Math.max(0, 1 - hemi / 3.2); }
-    if (k && !bounce) { const w = 16, h = 8, d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = (y + .5) / h, c = v > .75 ? [1.5, 1.42, 1.3] : v > .4 ? [.95, .88, .80] : [.42, .36, .31], o = (y * w + x) * 4; d.set(c.map(x => x * 160), o); d[o + 3] = 255; }
+  function weak(room) { if (!room || room.environment) return 0; let hemi = 0; room.traverse(o => { if (o.isHemisphereLight || o.isAmbientLight) hemi += o.intensity; }); return Math.max(0, 1 - hemi / 3.2); }
+  function plainPicture() {
+    if (!bounce) { const w = 16, h = 8, d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = (y + .5) / h, c = v > .75 ? [1.5, 1.42, 1.3] : v > .4 ? [.95, .88, .80] : [.42, .36, .31], o = (y * w + x) * 4; d.set(c.map(x => x * 160), o); d[o + 3] = 255; }
       const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat), pm = new THREE.PMREMGenerator(renderer); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; bounce = pm.fromEquirectangular(t).texture; t.dispose(); pm.dispose(); }
+    return bounce;
+  }
+  function fill(room) {
+    const own = room?.environment || null; if (inRoom === room && sky === own) return; inRoom = room; sky = own; const k = weak(room); if (k) plainPicture();
     levels.group.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial) return; if (!plain.has(m)) plain.set(m, m.envMapIntensity); m.envMap = k ? bounce : own; m.envMapIntensity = plain.get(m) * (k ? k * 2.5 : own ? room.environmentIntensity * BOUNCES : 1); m.needsUpdate = true; });
   }
   // The same people in the street before the windows of the room: the plain picture stands for the sky there.
@@ -70,6 +77,12 @@ async function open() {
     THREE, bank, people, props, levels, held, dogs, far,
     // The crowd is drawn in one place at a time: the street, or the room the player is in.
     room(parent, layer) { if (closed) return; if (levels.group.parent !== parent) parent.add(levels.group); fill(parent === scene ? null : parent); if (layer != null && stage.layer !== layer) { stage.layer = layer; levels.group.traverse(o => o.layers.enable(layer)); } },
+    // The meshes people are drawn with, each given to job(mesh) in the light it will have in `room`: a room orders their shaders before anybody
+    // stands in it. Dogs and things in hands only where they can be seen now.
+    *lit(room, job) {
+      const parts = [], env = weak(room) ? plainPicture() : room.environment || null; levels.group.traverse(o => { if (o.material && (o.visible || o.name.startsWith('people-'))) parts.push(o); });
+      for (const o of parts) { if (closed) return; const m = o.material, was = m.envMap; if (m.isMeshStandardMaterial) m.envMap = env; try { job(o); } finally { if (m.isMeshStandardMaterial) m.envMap = was; } yield o; }
+    },
     beside: null, // another root whose people are drawn with them: other players in a station (metro/metro-walk.js)
     // once a frame, after everybody has moved
     finish() {

@@ -23,17 +23,21 @@ export function roomStage(THREE, room, layer) {
 }
 // Orders the shaders of the room and of `guests` (the player), one material at a time. They are built while the player still stands in the
 // street. The first shop used to be drawn 1.5 s after its order, and the first picture stopped for the 4 to 7 s that were missing.
-export function* orderShaders(renderer, stage, camera, layer, guests = []) {
-  if (!renderer?.isWebGLRenderer || !renderer.compile) return;
+// crowd: people/stage.js, whose people come in with the player and need shaders for the lamps of the room as well. Gives back all materials.
+export function* orderShaders(renderer, stage, camera, layer, guests = [], crowd = null) {
+  const materials = new Set(); if (!renderer?.isWebGLRenderer || !renderer.compile) return materials;
   const eye = camera.clone(false), seen = new Set(); eye.layers.set(layer);
+  const order = o => { renderer.compile({ traverse: f => f(o), traverseVisible() {}, layers: o.layers }, eye, stage.scene); for (const m of [].concat(o.material)) materials.add(m); };
   for (const root of [stage.scene, ...guests]) {
     const parts = []; root?.traverseVisible(o => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) parts.push(o); });
     for (const o of parts) {
-      // One material can need two programs, for a plain mesh and for an instanced one
-      const key = [].concat(o.material).map(m => m.uuid + !!o.isInstancedMesh + !!o.isSkinnedMesh).join(); if (seen.has(key)) continue; seen.add(key);
-      renderer.compile({ traverse: f => f(o), traverseVisible() {}, layers: o.layers }, eye, stage.scene); yield;
+      // One material can need several programs: for a plain mesh, an instanced one, one with a colour for each copy
+      const key = [].concat(o.material).map(m => m.uuid).join() + !!o.isInstancedMesh + !!o.instanceColor + !!o.isSkinnedMesh; if (seen.has(key)) continue; seen.add(key);
+      order(o); yield;
     }
   }
+  if (crowd) yield* crowd.lit(stage.scene, order);
+  return materials;
 }
 // What one view of the city needs to be drawn, a few materials at a time, so that nobody notices.
 export async function warmView(THREE, renderer, scene, eye) {

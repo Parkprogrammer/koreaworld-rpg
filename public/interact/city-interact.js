@@ -1565,12 +1565,14 @@ export async function createCityInteract(g) {
   const door = createDoorway({ D, g, st, leaf: createShopDoor({ THREE: g.THREE }) });
   const idle = f => (globalThis.requestIdleCallback || (f => setTimeout(f, 200)))(f, { timeout: 2500 });
   // What the room of shop c is made from. real: its people come from the street's people (shop-people.js).
+  // The people drawn in the street now, who come along into the room (people/stage.js)
+  let stageNow = null; const crowd = () => g.avatar?.()?.realistic && stageNow?.() || null;
   const lowRooms = () => /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
   const roomWish = (c, real) => { const kind = J.rooms[c.sk]; return { shop: c, kind, menu: J.menu[kind] || J.menu[c.sk], hour: hourNow(), low: lowRooms(), real, board: kind === 'rest' ? menuAt(c).items : undefined }; };
-  const roomsOf = mod => rooms?.mod === mod ? rooms : rooms = Object.assign(mod.createRoomsAhead({
+  const roomsOf = mod => rooms?.mod === mod ? rooms : (g.avatar?.()?.realistic && import('../people/stage.js').then(m => { stageNow = m.stageNow; }, () => {}), rooms = Object.assign(mod.createRoomsAhead({
     make: w => mod.buildInterior(g.THREE, w.kind, w.shop.name, w.menu, w.shop.sk, { ...w, weather: g.weather?.(), later: true }),
-    order: room => orderShaders(window.__game?.renderer, room.stage = roomStage(g.THREE, room, mod.LAYER), g.camera, mod.LAYER, [g.getPerson()]),
-  }), { mod });
+    order: room => orderShaders(window.__game?.renderer, room.stage = roomStage(g.THREE, room, mod.LAYER), g.camera, mod.LAYER, [g.getPerson()], crowd()),
+  }), { mod }));
   // Fetch what every room needs as soon as a shop door is close. The room of the shop the player stands at is then made ahead,
   // so that the door opens without a wait. A failed fetch is tried again at the door.
   let warmed = 0, rooms = null; const warmKinds = new Set(), readyKinds = new Set();
@@ -1662,12 +1664,10 @@ export async function createCityInteract(g) {
     const scrap = () => { closed = true; people?.dispose(); rs.remove(room.group); room.dispose(); };
     // 셰이더 미리 컴파일: 실내 재질을 문까지 걷는 동안 백그라운드로 컴파일해 둔다(KHR_parallel_shader_compile)
     if (GR?.compile) try {
-      const eye = cam.clone(false); eye.layers.set(mod.LAYER);
-      const pp = g.getPerson(), par = pp?.parent, seen = pp?.visible; let ms = [];
-      try { if (pp) { pp.traverse(o => o.layers.enable(mod.LAYER)); rs.add(pp); } ms = [...(GR.compile(rs, eye) || [])]; }
-      finally { if (pp && par) { par.add(pp); pp.visible = seen; } }
+      const order = orderShaders(GR, { scene: rs }, cam, mod.LAYER, [g.getPerson()], crowd()); let step, t = performance.now();
+      while (!(step = order.next()).done && !gone()) if (performance.now() - t > 6) { await new Promise(r => setTimeout(r, 0)); t = performance.now(); }
       // A first visitor may wait for some seconds here, behind the waiting screen. Drawn earlier, the picture and the whole page would stop instead.
-      await shadersReady(GR, ms, 60000, gone);
+      await shadersReady(GR, step.done ? step.value : [], 60000, gone);
     } catch (e) { console.warn('[shop] warm up', e); }
     mine.ready = true;
     await walked;
