@@ -212,6 +212,11 @@ for (const source of ['data/port-boats.bin', 'traffic-ext/bike-paths.json', 'pro
   'journey/night-market.js', 'props/ports.json', 'journey/metro-data.js']) {
   assert.ok(plan(['public/' + source]).selected.has('local-legends.mjs'), source);
 }
+// The regional module graph includes lazy transfers under access/ as well as top-level entries.
+for (const file of ['public/app-ext/search.js', 'public/app-ext/regional/access/local-hubs.js',
+  'public/app-ext/regional/district/guide.js']) {
+  assert.ok(plan([file], undefined, () => '').selected.has('app-ext-modules.mjs'), file);
+}
 const searchBody = plan(['public/app-ext/search.js']);
 assert.equal(searchBody.areas, 'screens');
 assert.ok(searchBody.ui && searchBody.selected.has('search.mjs') && searchBody.selected.has('search-teleport.mjs'));

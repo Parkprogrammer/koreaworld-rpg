@@ -27,6 +27,7 @@ import { detailPlanes, Model } from './model-kit.mjs';
 import { jangsusan } from '../../public/app-ext/north-world.js';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
+import { taechong } from '../../public/app-ext/north-world.js';
 import { namyang } from '../../public/app-ext/north-world.js';
 import { service, streetcars } from '../../public/app-ext/north-transit.js';
 import { locate, crossing } from '../../public/app-ext/crossing.js';
@@ -4736,6 +4737,28 @@ assert.ok(!fleet.children.some(m=>m.visible));
   assert(!near());
   delete collider.byChunk;
 }
+// Approach from the field and leave while the first tile is loading.
+// Re-enter, then check both batches have left the southern scene.
+{
+  const {x,z}=taechong,names=['KP Taechong houses','KP Taechong courtyards'];
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  for(const key of names)assert.ok(!scene.getObjectByName(key));
+  for(const visit of [1,2]){
+    await local.prime(x,z,collider);
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    const [far,near]=names.map(k=>scene.getObjectByName(k));
+    assert.equal(far.count+near.count,79);
+    assert.ok(near.visible&&near.count<=12);
+    const occupied=boxes.length;
+    await local.prime(0,0,collider);
+    assert.ok(boxes.length<occupied);
+    assert.equal(far.parent,null);
+    assert.equal(near.parent,null);
+  }
+}
+
 // Reuse the actual railway renderer, KP page, station deck, crossing
 // controller and optional fleet. A raised kerb once lifted the entire
 // train when the shoulder samples landed on the platform.
@@ -4861,6 +4884,47 @@ assert.ok(!fleet.children.some(m=>m.visible));
   await local.prime(0,0,collider);
   assert.equal(mesh.parent,null);
   assert.ok(local.deck(px,pz)==null);
+}
+// The two street scenes sit on the Nampho paving, not on the
+// terrain below it. A change of hour closes both without a reload.
+{
+  const save=displayHour;
+  for(const [p,u,v,name] of [
+    [sites.namphoStation,-37.37,18.41,'KP Nampho bicycle repair'],
+    [sites.namphoStreet,-26.15,9.57,'KP Nampho refreshments']
+  ]){
+    const [x,z]=world(p,u,v),summer=()=>({k:'summer'});
+    const update=()=>local.update({x:x+4,z:z+2},new Map(),collider,summer);
+    displayHour=10;
+    await local.prime(x,z,collider);
+    update();
+    const mesh=scene.getObjectByName(name);
+    assert.ok(mesh?.visible,name);
+    assert.ok(Math.hypot(mesh.position.x-x,mesh.position.z-z)<.001);
+    assert.ok(Math.abs(local.deck(x,z)-mesh.position.y)<.001);
+    // Include the outer pedestrian line when the stalls are open,
+    // even when the ordinary daytime promenade scan runs after hours.
+    const test=new ChunkCollider();
+    test.addExtra(boxes);
+    if(p===sites.namphoStation){
+      for(const t of [-38.49,-37.37,-36.58]){
+        const [a,b]=world(p,t,16.74);
+        assert.ok(!test.push({x:a,z:b},.35,p.y+.62));
+      }
+    }else{
+      for(const t of [6.1,7.2,9.5,10.4]){
+        const [a,b]=world(p,-23.72,t);
+        assert.ok(!test.push({x:a,z:b},.35,p.y+.62));
+      }
+    }
+    const count=boxes.length;
+    displayHour=20;
+    update();
+    assert.ok(!mesh.visible&&boxes.length<count);
+    await local.prime(0,0,collider);
+    assert.equal(mesh.parent,null);
+  }
+  displayHour=save;
 }
 // Turn away while Namyang is still loading. Check two visits to the
 // same threshing yard and leave no farm mesh behind on the southern map.
