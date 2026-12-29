@@ -31,9 +31,9 @@ export function audience(n) {
 export const open = id => ({ create: K => createStage(K, stageOf(id)) });
 
 export function createStage(K, stage) {
-  const { G } = K, [ax, az] = stage.at, show = createShow(), drums = createDrums(sound), scene = {}, feel = { cheer: 0, hop: .4, clap: 0, film: 0 };
+  const { G } = K, show = createShow(), drums = createDrums(sound), scene = {}, feel = { cheer: 0, hop: .4, clap: 0, film: 0 };
   const field = new Float32Array((2 * HALF + 1) ** 2), home = [];
-  let y0 = 0, acts = null, first = 0, hoops = 0, crowdAt = 0, ribbons = null, point = null, told = '', share = 0, laugh = 0, calls = 0, good = 0, wasWet = false;
+  let [ax, az] = stage.at, y0 = 0, acts = null, first = 0, hoops = 0, crowdAt = 0, ribbons = null, point = null, told = '', share = 0, laugh = 0, calls = 0, good = 0, wasWet = false;
   const spun = [0, 1].map(() => ({ who: '', up: 0, tilt: 0, turn: 0 }));
   const C = {
     ids: [], cast: {}, rope: { x: 0, sag: .04 }, wish: '', only: '', beats: 0,
@@ -42,6 +42,17 @@ export function createStage(K, stage) {
     hoop(i, who, up, tilt, t) { const h = spun[i]; h.who = who; h.up = up; h.tilt = tilt; h.turn = t * 15; },
   };
 
+  /** The most level free ground within a few steps of the place on the map: terrain comes in finer than the table knows */
+  function choose(S) {
+    let best = Infinity;
+    const [x0, z0] = stage.at;
+    for (let i = 0; i < 19; i++) {
+      const r = i ? i < 7 ? 6 : 12 : 0, a = i * PI / (i < 7 ? 3 : 6), x = x0 + sin(a) * r, z = z0 + cos(a) * r, y = G().heightAt(x, z);
+      let rough = r * .03, shut = 0;
+      for (let k = 0; k < 16; k++) { const b = k * PI / 8, q = k % 2 ? 5 : 9, u = x + sin(b) * q, v = z + cos(b) * q; if (!S.free(u, v)) shut++; rough += abs(G().heightAt(u, v) - y) / 8; }
+      if (rough + shut * .4 < best) { best = rough + shut * .4; ax = x; az = z; }
+    }
+  }
   /** height of the ground above the middle of the yard, x and z in metres from it */
   function level(x, z) {
     const u = max(0, min(2 * HALF - .001, x / GRID + HALF)), v = max(0, min(2 * HALF - .001, z / GRID + HALF)), i = floor(u), j = floor(v), f = u - i, g = v - j, w = 2 * HALF + 1, a = j * w + i;
@@ -54,6 +65,7 @@ export function createStage(K, stage) {
     at: stage.at, r: 40, seen: 170, phase: () => rowFor(S)?.id || 'quiet',
     *build(S, T) {
       const { THREE } = K, row = rowFor(S), w = 2 * HALF + 1;
+      choose(S);
       y0 = S.ground(ax, az); point = new THREE.Vector3();
       for (let i = 0; i < field.length; i++) field[i] = S.ground(ax + (i % w - HALF) * GRID, az + (floor(i / w) - HALF) * GRID) - y0;
       yield;
@@ -97,7 +109,7 @@ export function createStage(K, stage) {
     offers(S, offer) {
       const p = S.P;
       offer(ax + BOARD[0], az + BOARD[1], 3, '🪘', '공연 시간 보기', times);
-      if (!show.row || S.far > RADIUS + 7) return;
+      if (!show.row || hypot(p.x - ax, p.z - az) > RADIUS + 7) return;
       if (scene.name === 'together') offer(p.x, p.z, .9, '💃', '함께 덩실덩실', dance);
       offer(p.x, p.z, 1, '📣', '"얼쑤!" 추임새 넣기', shout);
     },
@@ -106,7 +118,7 @@ export function createStage(K, stage) {
 
   function play(S, dt, near) {
     const { R } = S, q = sceneAt(acts, show.t, scene), pulse = 1 / (JANGDAN[q.rhythm].small * JANGDAN[q.rhythm].n / JANGDAN[q.rhythm].beats.length);
-    if (told !== q.name) { told = q.name; if (near > .3) K.say('🪘 {act}', { act: K.L(q.act.text) }); if (q.i) { sound('cheer', near * .4, .2); sound('clap', near * .6); laugh = 2; } }
+    if (told !== q.name) { told = q.name; if (near > .3) K.say('🪘 {act}', { act: K.L(q.act.text) }); if (q.i) { sound('cheer', near * .4, .2); sound('clap', near * .6); laugh = .9; } }
     for (const id of C.ids) C.cast[id].on = false;
     C.wish = ''; C.rope.x = 0; C.rope.sag = .04;
     for (const h of spun) h.who = '';
@@ -180,5 +192,5 @@ export function createStage(K, stage) {
     if (carried(stage, n.date.y)) return K.say('🪘 {name}: 다음 공연은 {m}월 {d}일 {w}요일 {t}로 추정합니다 (지난 일정 기준). {f}', words);
     K.say(n.in ? '🪘 {name}: 다음 공연은 {m}월 {d}일 {w}요일 {t}입니다. {f}' : '🪘 {name}: 오늘 {t}에 공연이 있습니다. {f}', words);
   }
-  return S.expose({ programme: show, stage, scene, C, get ribbons() { return ribbons; }, get score() { return { calls, good }; }, get share() { return share; } });
+  return S.expose({ programme: show, stage, scene, C, get ribbons() { return ribbons; }, get score() { return { calls, good }; }, get share() { return share; }, get middle() { return [ax, az]; } });
 }

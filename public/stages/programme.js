@@ -33,7 +33,7 @@ export const STAGES = [
     rows: [row('namsadang', 14, 15.5, weekly([SAT, SUN], '0404', '1129'), ['pangut', 'beona', 'salpan', 'eoreum', 'deotboegi', 'together'])],
   },
   {
-    id: 'yongin', name: '풍물한가락, 삼도판굿', at: [12743, 34072], year: 0, fee: 0, rain: 'off', band: 'utdari',
+    id: 'yongin', name: '풍물한가락, 삼도판굿', at: [12752, 34142], year: 0, fee: 0, rain: 'off', band: 'utdari',
     rows: [
       row('hangarak', 11, 11.5, d => d.dow >= 1 && d.dow <= 4 && !holiday(d), ['pangut', 'janggu', 'sangmo', 'together']),
       row('samdo', 12, 12.5, () => true, ['janggu', 'pangut', 'sangmo', 'yeoldubal', 'together']),

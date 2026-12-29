@@ -23,8 +23,10 @@ for (const [i, [id, lat, lon]] of LIST.entries()) {
   const s = STAGES[i], [x, z] = xz(lat, lon);
   assert(Math.hypot(x - s.at[0], z - s.at[1]) < 1, `${id}: list and programme`);
   assert(clear(...s.at, RADIUS + 1.5), `${id}: a building or a road in the yard`);
-  assert.notEqual(lcAt(...s.at), 3, `${id}: water`);
+  for (let a = 0; a < 8; a++) assert.notEqual(lcAt(s.at[0] + Math.sin(a * Math.PI / 4) * 12, s.at[1] + Math.cos(a * Math.PI / 4) * 12), 3, `${id}: water`);
 }
+const cleared = JSON.parse(fs.readFileSync(new URL('../public/data/landmark-tree-clear.json', import.meta.url))).circles;
+for (const [id, lat, lon] of LIST) assert(cleared.some(([a, b, r]) => a === lat && b === lon && r > RADIUS), `${id}: trees may grow in the yard`);
 const near = (id, x, z, m) => { const [a, b] = stageOf(id).at; assert(Math.hypot(a - x, b - z) < m, `${id}: ${Math.hypot(a - x, b - z) | 0} m from its place`); };
 const heroes = JSON.parse(fs.readFileSync(new URL('../public/data/world-static.json', import.meta.url))).heroLandmarks, hero = id => { const h = heroes.find(q => q.id === id); return xz(h.lat, h.lon); };
 near('miryang', ...hero('miryang-yeongnamnu'), 40);
