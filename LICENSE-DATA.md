@@ -152,6 +152,9 @@ Geodata, elevation tiles, textures and 3D assets follow their respective open da
 - Public service points outside Seoul (`public/data/civic-kr/`, `data/gov/overture-korea-services.json`, `scripts/bake-civic-kr.mjs`):
   Overture Maps Foundation places 2026-11-18.0 (CDLA-Permissive-2.0, OpenStreetMap-derived parts ODbL-1.0). Points only, no names.
   서울 밖 공공시설 점(학교, 행정복지센터, 병원, 도서관, 보건소, 경찰, 소방): Overture Maps places. 이름과 학교급은 없습니다.
+- 지방 어린이보호구역 접근로 / Estimated regional school approaches (`data/places/school-approaches.json`, KSA1 section of `public/data/school-zones-korea.bin`):
+  local governments, [전국어린이보호구역표준데이터](https://www.data.go.kr/data/15012891/standard.do),
+  2026 reference dates, 이용허락범위 제한 없음. [Selection, estimates and limits](docs/REGIONAL-SCHOOL-APPROACHES.md).
 - Nationwide governance school and library estimates outside Seoul (`public/data/gov/korea-gov.json`):
   Korea Institute of Educational Facility Safety, [초중등학교위치](https://www.data.go.kr/data/15159184/fileData.do) (2026-09-20)
   and the [national library directory](https://www.data.go.kr/data/15013109/standard.do) (2019 to 2026). Both directories permit unrestricted use.
