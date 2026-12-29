@@ -26,6 +26,7 @@ export const DISTRICTS = [
   { files: ['itaewon-north', 'itaewon-west', 'itaewon-east'], box: [1040, 1780, 3410, 3850], tiles: [2, 3, 6, 7] }, // round Itaewon Station: scripts/itaewon/README.md
   { files: ['seomyeon-youth', 'seomyeon-first', 'seomyeon-jeonpo', 'seomyeon-north'], box: [183270, 184300, 266900, 268100], tiles: [366, 368, 533, 536] }, // Seomyeon, Busan: scripts/seomyeon/README.md
   { files: ['dongseongno-north', 'dongseongno-middle', 'dongseongno-south'], box: [142540, 143115, 187690, 188705], tiles: [285, 286, 375, 377] }, // Dongseongno, Daegu: scripts/dongseongno/README.md
+  { files: ['mora-shops'], box: [177307, 177783, 263541, 264009], tiles: [354, 355, 527, 528] }, // Mora Station and Sinmora shopping streets, Busan
 ];
 // The other shopping streets (data/streets/, scripts/streets/README.md) have one file each. They may touch one another and a district above:
 //   every area within PAD metres counts at once, so the fronts on both sides of a border stand together.
