@@ -72,9 +72,13 @@ function delayFeeders(legs, services, query) {
     const origin = latestOrigin(service, feeder.end, deadline, query);
     const delay = origin + service.elapsed[feeder.end] - feeder.arrive;
     if (delay <= 0) continue;
+    // Keep explicit published origins on a partially interpolated line.
+    // Across calendar days the latest feasible service still wins.
+    const inferred = originEstimated(service, origin);
+    if (inferred && service.publishedOrigins?.includes(feeder.depart - service.elapsed[feeder.start])) continue;
     feeder.depart += delay;
     feeder.arrive += delay;
-    feeder.estimated = originEstimated(service, origin) || service.travelEstimated;
+    feeder.estimated = inferred || service.travelEstimated;
     if (walk) {
       walk.depart += delay;
       walk.arrive += delay;
@@ -166,6 +170,32 @@ function avoidCrossings(legs, routes, services) {
       if (start == null || stop === first.from || stop === second.to) continue;
       const depart = outbound + b[start];
       if (arrive + CHANGE_MINUTES > depart) continue;
+      Object.assign(first, { end, to: stop, arrive });
+      Object.assign(second, { start, from: stop, depart });
+      legs.splice(i, 1);
+      break;
+    }
+    if (legs[i].type !== 'walk' || first.end + 1 === exits.length || second.start + 1 === second.end) continue;
+
+    // Both buses can also call at the same platform *after* the two
+    // bays selected by the scan. Stay aboard the feeder only if changing
+    // there takes no longer than the original walk and wait combined.
+    // Sweep both runs forward once, remembering the latest feasible exit
+    // at each stop so that an earlier lap cannot mask a usable call.
+    calls.clear();
+    const budget = second.depart - first.arrive;
+    let next = first.end + 1;
+    for (let start = second.start + 1; start < second.end; start++) {
+      const depart = outbound + b[start];
+      if (depart > inbound + a[a.length - 1] + budget) break;
+      while (next < exits.length && inbound + a[next] + CHANGE_MINUTES <= depart) {
+        calls.set(exits[next], next);
+        next++;
+      }
+      const stop = entries[start], end = calls.get(stop);
+      if (end == null || stop === first.from || stop === second.to) continue;
+      const arrive = inbound + a[end];
+      if (depart - arrive > budget) continue;
       Object.assign(first, { end, to: stop, arrive });
       Object.assign(second, { start, from: stop, depart });
       legs.splice(i, 1);
