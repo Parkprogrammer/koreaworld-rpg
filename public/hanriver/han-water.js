@@ -10,6 +10,7 @@ import { boatGeo, boatMaterial, fineOn, litAt } from '../traffic-ext/boat-geomet
 import { SHAPES, solidsOf } from '../traffic-ext/moving-solids.js';
 import { wear } from '../traffic-ext/vehicle-wear.js';
 import { berth, boatAt, KIND, routes } from './boat-routes.js';
+import { viewRuns } from '../lib/view-runs.js';
 const { hypot, sin, atan2, min, max } = Math;
 
 // The diagonal band covers the 77 groups and their 615 m sightline.
@@ -168,6 +169,12 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
       retries = null;
       if (host?.hanWater === api) delete host.hanWater;
       hanDispose();
+      hanUpdate = hanDispose = () => {};
+      // Pools can arrive before the piers, or without a navigable route.
+      for (const m of fixtures) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+      fixtures.length = 0;
+      api.pools = null;
+      api.boats = [];
       for (const x of extra) x.dispose();
       extra.length = 0;
     }
@@ -202,7 +209,26 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
   if (host) host.hanWater = api;
   Promise.all([fetch(assetUrl('data/hangang-water.json')), fetch(assetUrl('data/hangang-lanes.json'))].map(q => q.then(r => r.json()))).then(([d, nav]) => { if (!disposed) build(d, nav); }).catch(e => console.warn('[han-water]', e));
   fetch(assetUrl('data/hangang-pools.json')).then(r => r.json()).then(d => { if (!disposed) buildPools(d.pools); }).catch(e => console.warn('[han-water] pools', e));
-  const poolParts = [];
+  const fixtures = [];
+  // One draw per material for the entire river. The combined sphere
+  // includes land between sites, so bound the real parts independently.
+  function place(mesh, ends) {
+    const renderer = host?.renderer;
+    if (ends.length && renderer?.isWebGLRenderer && renderer.extensions?.has?.('WEBGL_multi_draw')) {
+      const pos = mesh.geometry.attributes.position.array, cuts = [], box = new THREE.Box3();
+      let start = 0, first = 0;
+      for (const [end, last] of ends) {
+        if (last > first) {
+          box.setFromArray(pos.subarray(start, end));
+          cuts.push(box.min.x, box.min.y, box.min.z, first, box.max.x, box.max.y, box.max.z, last - first);
+        }
+        start = end; first = last;
+      }
+      if (cuts.length) viewRuns(THREE, mesh, new Float32Array(cuts), true);
+    }
+    fixtures.push(mesh);
+    scene.add(mesh);
+  }
 
   // 단순 귀 자르기 삼각분할 (볼록,오목 단순 다각형, 꼭짓점 수십 개)
   const earcut = P => {
@@ -227,6 +253,7 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
   function buildPools(pools) {
     if (!pools?.length) return;
     const W = { p: [], i: [] }, R = mk(), rim = lin(0xd9dcd6), rimSide = lin(0xa9aca6), tile = lin(0x5fb7d4);
+    const waters = [], rims = [];
     for (const { p, y } of pools) {
       // 물면: 데크보다 0.06 m 위(지형 위에 얹음), 테두리: 바깥으로 0.8 m, 0.2 m 높이
       const o = W.p.length / 3, P = p.map(([x, z]) => [x, z]);
@@ -242,6 +269,8 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
         quad(R, [A[0], y0 - 0.6, A[1]], [A[0], y1, A[1]], [B[0], y1, B[1]], [B[0], y0 - 0.6, B[1]], tile);
         quad(R, [A[0] + nx, y1, A[1] + nz], [A[0] + nx, y0 - 0.3, A[1] + nz], [B[0] + nx, y0 - 0.3, B[1] + nz], [B[0] + nx, y1, B[1] + nz], rimSide);
       }
+      waters.push([W.p.length, W.i.length]);
+      rims.push([R.p.length, R.i.length]);
     }
     const wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.Float32BufferAttribute(W.p, 3));
@@ -251,7 +280,8 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
     const rMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
     const wm = new THREE.Mesh(wg, wMat), rm = new THREE.Mesh(geo(R), rMat);
     wm.name = 'hangang-pools-water'; rm.name = 'hangang-pools-rim';
-    for (const m of [wm, rm]) { scene.add(m); poolParts.push(m); }
+    place(wm, waters);
+    place(rm, rims);
     api.pools = { count: pools.length, water: wm, rim: rm };
   }
 
@@ -297,6 +327,7 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
     const WY = d.waterY || 3.55, top = WY + 0.75;
     const DECK = lin(0xb9b4a8), SIDE = lin(0x2d3b4c), RAIL = lin(0xdfe3e6), PILE = lin(0x3c4148), BAND = lin(0xe0b72a), RUB = lin(0x1d2329), GW = lin(0x8c9298);
     const G = mk(), R = routes(d, nav), moor = R.cruise && boatAt(R.cruise, 0, {}), door = SHAPES.riverCruiser.doors[0]; // 유람선은 늘 같은 자리, 같은 방향으로 댄다
+    const piers = [];
     for (const [no, p] of d.piers.entries()) {
       const [cx, cz] = p.c, [ux, uz] = p.u, a = p.hl + 2.5, b = p.hw + 2.5;
       axis = p.u;
@@ -354,10 +385,11 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
         bar(G, [Q[0], top + 2.6, Q[2]], [Q[0], top + 3.25, Q[2]], 0.8, 0.8, BAND);
       }
       { const q = berth(p, KIND[p.kind].half).at; api.piers.push({ name: p.name, kind: p.kind, x: cx, z: cz, dock: [q[0], WY, q[1]], yaw: atan2(-uz, ux), top, hl: a, hw: b, side: riverT, gate: gate && { ...gate, at: P(gate.s, gate.t, top) } }); }
+      piers.push([G.p.length, G.i.length]);
     }
     const pierMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05, side: THREE.DoubleSide });
     const pierMesh = new THREE.Mesh(geo(G), pierMat); pierMesh.name = 'hangang-piers';
-    scene.add(pierMesh);
+    place(pierMesh, piers);
 
     // ── 배 (로컬 +x = 앞, y = 0 수면): 모양은 ../traffic-ext/boat-models.js의 한강버스(쌍동선)와 유람선(홀 두 층과 옥상 갑판) ──
     // 뱃길과 시간표는 ./boat-routes.js(부잔교에 나란히 대고, 옆으로 떨어져 나와, 교각 사이로 지난다), 뱃길 자료는 data/hangang-lanes.json
@@ -403,10 +435,13 @@ export function createHanWater({ THREE, scene, assetUrl, getMeter }) {
     api.boats = { count: N, mesh: kinds[0].m, meshes: kinds.filter(k => k.n).map(k => k.m), at: i => [states[i].x, states[i].y ?? WY, states[i].z], state: i => states[i], routes: R, get aboard() { return aboard; } };
     hanDispose = () => {
       disposed = true; aboard?.dispose(); for (const b of bodies) solids.remove(b);
-      for (const m of [pierMesh, ...kinds.map(k => k.m), ...poolParts]) { scene.remove(m); m.geometry.dispose(); }
-      poolParts.forEach(m => m.material.dispose());
-      kinds.forEach(k => k.lods.forEach(g => g?.dispose()));
-      [pierMat, boatMat].forEach(m => m.dispose());
+      for (const { m, n, lods } of kinds) {
+        if (n) scene.remove(m);
+        else m.geometry.dispose();
+        m.dispose();
+        for (const g of lods) g?.dispose();
+      }
+      boatMat.dispose();
     };
   }
   return api;

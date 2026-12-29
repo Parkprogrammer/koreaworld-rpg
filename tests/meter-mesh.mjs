@@ -130,6 +130,9 @@ for (const corner of [0, 2600]) for (const edge of [1,51]) {
   const old = refineMeter(ground, map, 0, 0, 100, true);
   const pack = refineMeter(ground, map, 0, 0, 100, 'packed');
   const close = pack.meter.map(({first, end}) => old.idx.slice(first, end));
+  const groundOnly = 60000 - map.size*150;
+  const edges = pack.idx.slice(close.reduce((n, patch) => n + patch.length, groundOnly));
+  assert.ok(edges.length);
   const bytes = old.idx.byteLength + old.pos.length / 3 * 32;
   const beforeUpload = pack.idx.byteLength + pack.pos.length / 3 * 32;
   const arrays = [pack.pos, pack.norm, pack.col];
@@ -141,6 +144,23 @@ for (const corner of [0, 2600]) for (const edge of [1,51]) {
   assert.ok(src.byteLength + pack.pos.length / 3 * 32 <= bytes);
   assert.equal(pack.idx.length, bands.near);
   assert.equal(pack.idx.length, old.idx.length);
+  // Fixed faces have their own bounds and offsets between the coarse
+  // squares and the two survey patches, even in the distant view.
+  assert.deepEqual(src.subarray(groundOnly,groundOnly+edges.length),edges);
+  const box = new Float32Array(cut.buffer);
+  let checked = 0;
+  for (let o=0; o<cut.length-8*close.length; o+=8) {
+    const first = cut[o+3], end = first+cut[o+7];
+    if (first < groundOnly) continue;
+    assert.equal(first,groundOnly+checked);
+    assert.equal(bands.far[o/4+1],0);
+    for (let i=first; i<end; i++) for (let j=0;j<3;j++) {
+      const coord = pack.pos[3*src[i]+j];
+      assert(coord>=box[o+j] && coord<=box[o+4+j]);
+    }
+    checked += end-first;
+  }
+  assert.equal(checked,edges.length);
   assert.ok(beforeUpload < bytes);
   assert.ok(src.byteLength + pack.pos.length / 3 * 23 <= beforeUpload);
   for (const [i, f] of ['pos','norm','col'].entries()) assert.equal(pack[f], arrays[i]);
@@ -168,7 +188,8 @@ for (const corner of [0, 2600]) for (const edge of [1,51]) {
   const tight = refineMeter(ground, new Map([[0, ripple]]), 0, 0, 100, 'packed');
   const beforeBytes = tight.idx.byteLength + tight.pos.length / 3 * 32;
   const only = meterView(tight, false, true).next().value;
-  assert.equal(only.bands.near, 60000 - 150 + 15000);
+  // A triangular face on each metre of two exposed edges.
+  assert.equal(only.bands.near, 60000 - 150 + 15000 + 2*50*3);
   assert.ok(!only.bands.far.some(Boolean));
   assert.equal(only.src.byteLength + tight.pos.length / 3 * 32, beforeBytes);
 }

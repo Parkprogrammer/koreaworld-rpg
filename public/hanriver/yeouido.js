@@ -741,7 +741,7 @@ function wheel(g){
 
 // Rigid frame and wheels, plus independent joints. All matrices are batched
 // across nearby visitors. Local +Z is travel direction, X is lateral.
-function athletes(T,scene,ride){
+function athletes(T,scene,ride,views){
   const path=data.paths[+ride],length=path.at(-1)[3],count=ride?16:22;
   const speed=ride?5.32:3.08,meshes=[],name=ride?'cyclist':'runner';
   const skin=0xe3a782;
@@ -810,6 +810,13 @@ function athletes(T,scene,ride){
       link(upper,u,h,f,ey,ez);link(lower,u,ey,ez,hy,hz);put(hands,u,hy,hz);
     }
   }
+  // A single route can surround the camera. Test each moving part
+  // against the current camera, even on frames between pose updates.
+  const rows=meshes.map(m=>{
+    const v=instanceView([m]);
+    views.add(v);
+    return v;
+  });
   let time=0;
   function update(dt,P,enabled){
     time=(time+dt)%(length*2/speed);
@@ -840,9 +847,10 @@ function athletes(T,scene,ride){
       world.setPosition(x-.568*cross*Math.cos(yaw),at(1)+(at(j)-at(1))*cross+.012,z+.568*cross*Math.sin(yaw));
       pose(i%2,time*(ride?8.18:9.49)+i*2.13,time*speed);
     }
-    for(const m of meshes){
+    for(let i=0;i<meshes.length;i++){
+      const m=meshes[i];
       m.visible=m.count>0;
-      if(m.visible)m.instanceMatrix.needsUpdate=true;
+      if(m.visible)rows[i].reset(m.count);
     }
   }
   return {meshes,update};
@@ -910,7 +918,7 @@ export function* prepareYeouido(T,world,getMeter,background=false) {
     yield;
     const lot=parking(T,scene,getMeter);
     yield;
-    const runners=athletes(T,scene,false),riders=athletes(T,scene,true);
+    const runners=athletes(T,scene,false,views),riders=athletes(T,scene,true,views);
     yield;
     // One leaf texture for the hand placed and grid trees, at both distances.
     const leavesMap=leafSpray(T), grow=(n,far)=>grove(T,scene,season,time,leavesMap,n,far);

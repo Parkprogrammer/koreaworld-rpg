@@ -97,7 +97,10 @@ export function* meterView(pack, sliced, rgb) {
   // Extra indices must fit both the vertex bytes that packing released
   // and the colour bytes saved on this upload. With float colour (HDR)
   // keep only the near indices. Eight words per full vertex, 23 B packed.
-  const omitted = BASE + meter.length * COUNT - vertices;
+  // The vertical faces after the grids have the same vertex count
+  // before and after packing, so they cannot fund extra indices.
+  const last = meter[meter.length - 1];
+  const omitted = BASE + meter.length * COUNT - last.base - last.count;
   const extra = rgb ? Math.min(omitted * 8, Math.floor(vertices * 9 / 4)) : 0;
   const coarse = new Uint32Array((100 * 100 - meter.length * 25) * 6);
   const slots = new Uint16Array(COUNT), marks = new Uint8Array(COUNT);
@@ -131,11 +134,16 @@ export function* meterView(pack, sliced, rgb) {
     patch.alt = out.slice(0, n);
     total += n;
   }
-  coarse.set(idx.subarray(src), offset);
+  // Exposed banks and the sides of adjoining kilometre tiles follow
+  // the last ground quad. Neither detail level can leave these out.
+  const edge = src + coarse.length - offset;
+  coarse.set(idx.subarray(src, edge), offset);
+  const sides = idx.subarray(edge);
+  const edges = sides.length ? (yield* split(pos, sides, null, sliced, RUN, FEW, SPAN)).data : null;
   const base = pos.subarray(0, BASE * 3);
   const sorted = yield* regroup(base, coarse, sliced);
   const blocks = yield* split(base, sorted, null, sliced, RUN, FEW, SPAN);
-  const cut = new Uint32Array(blocks.data.length + meter.length * 8), box = new Float32Array(cut.buffer);
+  const cut = new Uint32Array(blocks.data.length + (edges?.length || 0) + meter.length * 8), box = new Float32Array(cut.buffer);
   const far = new Uint32Array(cut.length / 4), away = new Uint8Array(cut.length / 8);
   // Prefer the alternatives that save the most triangles per index.
   const budget = idx.length + extra;
@@ -154,6 +162,13 @@ export function* meterView(pack, sliced, rgb) {
   data.set(sorted);
   cut.set(blocks.data);
   let at = sorted.length, next = idx.length, o = blocks.data.length;
+  if (edges) {
+    data.set(sides, at);
+    cut.set(edges, o);
+    for (let k = 3; k < edges.length; k += 8) cut[o + k] += at;
+    at += sides.length;
+    o += edges.length;
+  }
   for (const p of meter) {
     if (sliced) yield;
     const x = pos[p.base * 3], z = pos[p.base * 3 + 2];

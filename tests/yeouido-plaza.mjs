@@ -185,6 +185,36 @@ try {
     api.update(.25,{x,z});
     assert(Math.abs(first.distanceTo(pos())-speed*.25)<.25);
     assert.notDeepEqual(matrix,part.instanceMatrix.array.slice(0,12));
+    // The path can surround the eye, even when no one is in front.
+    // Check the moving poses at the edges and after turning right back.
+    const camera=new THREE.PerspectiveCamera(65,390/712,.2,2000),planes=new THREE.Frustum();
+    const matrix4=new THREE.Matrix4(),sphere=new THREE.Sphere();
+    const render=cam=>scene.onBeforeRender({shadowMap:{enabled:false}},scene,cam);
+    camera.position.set(x,heightAt(x,z)+2,z);
+    const poses=scene.children.filter(m=>m.visible && m.name.startsWith('yeouido-'+name+'-'))
+      .map(m=>[m,m.instanceMatrix.array.slice(0,16*m.count)]);
+    let skipped=0,seen=0;
+    for(let j=0;j<=12;j++){
+      camera.rotation.y=j*Math.PI/6;
+      camera.updateMatrixWorld();
+      planes.setFromProjectionMatrix(matrix4.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      render(camera);
+      for(const [m,rows] of poses){
+        if(!m.count)skipped++;
+        const live=m.instanceMatrix.array;
+        for(let offset=0;offset<rows.length;offset+=16){
+          sphere.copy(m.geometry.boundingSphere).applyMatrix4(matrix4.fromArray(rows,offset));
+          if(!planes.intersectsSphere(sphere))continue;
+          seen++;
+          const inside=Array.from({length:m.count},(_,i)=>i).some(i=>
+            rows.subarray(offset,offset+16).every((n,k)=>live[16*i+k]===n));
+          assert(inside,m.name+' clipped a visible pose');
+        }
+      }
+    }
+    assert(skipped>0 && seen>0,name);
+    render({isArrayCamera:true});
+    for(const [m,rows] of poses)assert.deepEqual(m.instanceMatrix.array.slice(0,m.count*16),rows);
     for(const mesh of scene.children.filter(m=>m.isInstancedMesh))
       assert(mesh.instanceMatrix.array.every(Number.isFinite));
     globalThis.__game.weather.mode='snow';
