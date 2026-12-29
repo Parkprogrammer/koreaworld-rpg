@@ -552,7 +552,7 @@ const far=[
 await writeOffice({id:'cheongju-arts-center',name,title:'Cheongju Arts Center',gu:'충북 청주시',
   x,z,ry,dem:61.21,top,deck,groundOffset:[...toWorld(center,entry,ry),0],plan,
   coll,viewColl,viewWalls,plat,far,walls:far.map(()=>0),radius:84,
-  treeRadius:22.28,treeOffset:toWorld(center,43.46,ry),excludeYards:true,preserveYardRows:true,
+  treeRadius:22.28,treeOffset:toWorld(center,43.46,ry),excludeYards:true,preserveYardRows:true,groundsByOutline:true,
   ...facade,shareVertices:true,packColors:true,glassShadow:true,
   notes:'Original hall, screens and lighting by scripts/gen-cheongju-arts-center.mjs. OpenStreetMap contributors (ODbL), way 445887140. Roof profile, facade details and dimensions estimated. See audit/regional-landmarks/cheongju-arts-center.md.'});
 clearLandmarkTrees({name,x,z,ry},[

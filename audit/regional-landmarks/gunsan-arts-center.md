@@ -28,6 +28,10 @@ In early walks the corners pushed the walker sideways on three oblique approache
 
 From the road the forecourt looked like one white slab. Staggered granite joints now extend down the slope in front of both halls. Light from below picks out the folds in the stage walls above the dark base.
 
+정원 전체의 중심으로 배치를 결정하자 광장 밖의 벤치와 정자까지 사라졌다. 이제 광장 경계 안이나 경계에서 2m 이내에 중심이 있는 시설과 식재만 제외한다. 이 타일의 1,957개 중 56개가 빠졌다. 그중 39개는 바닥이나 벽의 평면 범위와 겹쳤다. 남은 1,901개의 범위는 벽이나 보행면과 만나지 않는다. 광장 밖 정자 한 곳과 벤치 세 곳도 남았다.
+
+Using the centre of each garden removed seats and a pergola beyond the plaza. The placement check now considers each item in a garden that straddles the boundary. It excludes items centred inside the outline or within 2 m of it. That removed 56 of the 1,957 items in the tile, including 39 whose footprints met the walls or walkable surfaces in plan. None of the remaining 1,901 footprints touch them. The pergola and three benches outside the plaza remain.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 4동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 77개 경로를 각각 왕복했다. 총 271,734스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 15스텝은 높이 차가 20cm 이상이었다. 최대 25.14cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 16.69cm였다.
@@ -44,6 +48,7 @@ GLB 1,229,232 bytes, 17,707 triangles, 2 draws.
 
 ```sh
 node scripts/gen-gunsan-arts-center.mjs
+node scripts/bake-grounds-plots.mjs
 node tests/gunsan-arts-center.mjs
 node tests/museum-entrance-cameras.mjs
 ```

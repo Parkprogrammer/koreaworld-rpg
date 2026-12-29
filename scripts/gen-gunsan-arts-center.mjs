@@ -731,7 +731,7 @@ const far=[
 await writeOffice({id:'gunsan-arts-center',name,title:'Gunsan Arts Center',gu:'전북 군산시',
   x,z,ry,dem:20.74,top,deck,groundOffset:[...toWorld(main,entry,ry),0],plan,
   coll,viewColl,viewWalls,plat,far,walls:far.map(()=>0),radius:102,
-  treeRadius:24,treeOffset:toWorld(-15.52,48.37,ry),excludeYards:true,preserveYardRows:true,
+  treeRadius:24,treeOffset:toWorld(-15.52,48.37,ry),excludeYards:true,preserveYardRows:true,groundsByOutline:true,
   ...facade,shareVertices:true,packColors:true,glassShadow:true,
   notes:'Original geometry and glazing in scripts/gen-gunsan-arts-center.mjs. OpenStreetMap contributors (ODbL), ways 859738298 and 884653975. Heights, sloping frames, bridge and roof equipment estimated. See audit/regional-landmarks/gunsan-arts-center.md.'});
 clearLandmarkTrees({name,x,z,ry},[

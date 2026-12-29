@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
+import {createElsewhere} from '../scripts/lib/grounds/barriers/elsewhere.mjs';
 import {checkCivic} from './helpers/civic-landmark.mjs';
+
+// Test the setback on both sides of the same edge. A circular
+// exclusion used to take in the public art beyond the entrance.
+const reserved=createElsewhere();
+assert.equal(reserved(43450,102541),'landmark','inside the court');
+assert.equal(reserved(43450,102538.8),'landmark','two metre margin');
+assert.equal(reserved(43460.8,102536.7),null,'figure beside the entrance');
+assert.equal(reserved(43464.4,102539.9),null,'stone beside the entrance');
 
 await checkCivic({
   id:'cheongju-arts-center',x:43386,z:102563,ry:1.5359,h:27.74,dem:61.21,

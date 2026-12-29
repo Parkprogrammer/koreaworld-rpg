@@ -1,5 +1,34 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {TILE,decodeTile,tileName,tileOf} from '../public/grounds/format.js';
+import {decode} from '../public/grounds/plots/format.js';
+import {createElsewhere} from '../scripts/lib/grounds/barriers/elsewhere.mjs';
 import {checkCivic} from './helpers/civic-landmark.mjs';
+
+// The main and small halls surround a garden. The original circle
+// would erase a bench, a pergola and the pavement beyond the plaza.
+const reserved=createElsewhere();
+assert.equal(reserved(-23949.8,178172.1),'landmark','bench on the plaza');
+assert.equal(reserved(-23993.7,178144.6),null,'bench in the outer garden');
+assert.equal(reserved(-23900.5,178200.5),null,'garden pergola');
+assert.equal(reserved(-24028.4,178119.5),null,'pavement beside the street');
+
+// Check the generated tile too. Rejecting a whole garden at its
+// centre loses the outer seats even if the point checks above pass.
+const tx=tileOf(-23928),tz=tileOf(178106);
+const file=tileName('plots',tx,tz);
+const garden=decodeTile(readFileSync('public/data/grounds/'+file)).map(
+  row=>decode(row,tx*TILE+row[0]/10,tz*TILE+row[1]/10));
+function present(kind,x,z){
+  return garden.some(p=>p.kind===kind&&Math.hypot(x-p.x,z-p.z)<.2);
+}
+assert.ok(present('bench',-23993.7,178144.6),'outer seat is still drawn');
+assert.ok(present('pergola',-23900.5,178200.5),'pergola is still drawn');
+assert.ok(!present('bench',-23949.8,178172.1),'no seat on the plaza');
+for(const p of garden){
+  if(Math.hypot(p.x+23928,p.z-178106)<104)
+    assert.notEqual(reserved(p.x,p.z),'landmark','plot on a modelled surface at '+p.k);
+}
 
 await checkCivic({
   id:'gunsan-arts-center',x:-23928,z:178106,ry:-1.105,h:32.614,dem:20.74,

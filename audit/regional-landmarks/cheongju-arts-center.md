@@ -28,6 +28,10 @@ The camera first swung too close to the glass beside the columns. Its limits now
 
 At night the bottom step was hard to distinguish from the square. A pair of lights on each riser now lines up with two rows of small lights in the paving. Only the faces of the raised letters glow beneath the eaves.
 
+입구의 돌과 인물 조형물은 원형 배치 제외 범위 안에 있지만 광장 경계에서 각각 약 3.3m와 3.6m 떨어져 있다. 이제 광장 외곽선을 따라 2m 여유를 두고 배치를 확인하므로 두 조형물이 원래 위치에 남는다.
+
+The stone and figure near the entrance fall inside a circle around the building. Their centres are about 3.3 m and 3.6 m beyond the plaza edge. Measuring the 2 m clearance from the outline keeps both pieces in their original positions.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 1동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 65개 경로를 각각 왕복했다. 총 223,332스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 한 걸음의 최대 높이 차는 16.37cm였다.
