@@ -1,3 +1,4 @@
+import { firstAtlas } from './first-atlas.js';
 import { restCanvas } from '../public/lib/canvas-rest.js';
 import { tileFiles, retrySources, waitForMap, trimLandHints } from './tile-files.js';
 import { steadyBuffer } from './steady-fetch.js';
@@ -109,7 +110,7 @@ export function firstFiles(manifest, { x, z }) {
   if (!manifest.chunks[chunkKey(sx, sz)]) import('./lazy-entry.js').catch(() => {});
   const start = early;
   start?.filesModule?.then(m => start === early && m?.streetTiles(manifest, sx, sz, {
-    prefix: names[4], suffix: names[6], hd: start.hd, ahead, n3, chunkKey, chunkTerrainOffsets, terrainTileKey,
+    prefix: names[4], suffix: names[6], hd: start.hd, ahead, firstAtlas, n3, chunkKey, chunkTerrainOffsets, terrainTileKey,
   })).catch(() => {});
 }
 export const firstFile = u => { const p = early?.files.get(u); early?.files.delete(u); return p; };
