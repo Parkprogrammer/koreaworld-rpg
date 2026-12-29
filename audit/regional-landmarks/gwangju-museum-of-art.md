@@ -1,5 +1,19 @@
 # 광주시립미술관 / Gwangju Museum of Art
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](gwangju-museum-of-art-review.jpg)
+
+왼쪽은 교체 전 지도(`1bbe5514d`), 오른쪽은 교체 후 모형(`cbb44a1aa`)을 게임에서 본 모습이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row uses one camera position, direction and field of view. The left column shows site data from `1bbe5514d`. The right column shows the new model from `cbb44a1aa`.
+
+위에서부터 현관 계단, 어린이갤러리 입구, 유리벽과 차양 순이다.
+
+From top to bottom, the rows show the entrance steps, children’s gallery entrance and glazed facade with canopy.
+
+맨 아래 줄은 맑은 날 게임 시각 13시에 촬영했다. 입력한 위도와 경도는 35.1823278, 126.8852453, 방향은 34.59°, 높이는 26.25m, 상하 각도는 -13.96°, 시야각은 44°다. 도로 맞춤은 껐다.
+
+The bottom row shows the site at 13:00 in clear weather. Camera inputs were latitude 35.1823278, longitude 126.8852453, heading 34.59°, height 26.25 m, pitch -13.96° and field of view 44°, with road snapping off.
+
 ## 위치와 자료 / Site and references
 
 광주 북구 중외공원에 있는 광주시립미술관이다. 본관과 어린이미술관이 만나는 두 윤곽을 따라 하나의 모형을 만들고 두 현관을 구분했다.
@@ -23,6 +37,16 @@ From the steps, the curved glass entrance sits below the projecting galleries. F
 처음에는 둥근 현관을 따라 걸을 때 같은 반사가 유리 한 장마다 반복됐다. 유리 전체에 한 장면이 이어지도록 바꿨다. 어린이미술관 간판은 창 아래에 받침을 대고 앞쪽으로 옮겨 처마 그늘에서도 글자를 읽을 수 있게 했다.
 
 A reflection used to repeat on every facet of the entrance. A single reflection now continues across all fourteen. Brackets bring the lettering on the children’s gallery forward from the windows so the name stays legible under the canopy.
+
+동쪽 정원길 끝에서는 잔디가 판석 일부를 덮었다. 판석 여덟 쌍을 경사로 위로 옮기고 앞뒤 모서리를 길의 높이에 맞춰 끝까지 두 줄이 보이게 했다.
+
+Grass obscured the ends of the slate strips in the east garden. Both rows of eight now sit on the ramp, with each leading and trailing edge following the slope.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](gwangju-museum-of-art.jpg)
+
+위에서부터 열주, 유리 현관, 정원길 순이다. 왼쪽은 낮, 오른쪽은 밤이다.
+
+From top to bottom, the rows show the colonnade, curved glass entrance and garden path. The left column shows daylight and the right column shows night.
 
 ## 보행과 시야 / Walking and sight lines
 

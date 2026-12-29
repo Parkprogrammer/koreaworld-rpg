@@ -1,5 +1,19 @@
 # 부산시립미술관 / Busan Museum of Art
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](busan-museum-of-art-review.jpg)
+
+왼쪽은 교체 전 지도(`1bbe5514d`), 오른쪽은 교체 후 모형(`a65bc1280`)을 게임에서 본 모습이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row uses one camera position, direction and field of view. The left column shows site data from `1bbe5514d`. The right column shows the new model from `a65bc1280`.
+
+위에서부터 정면, 에이펙로 쪽 외벽, 전시실 지붕 순이다.
+
+From top to bottom, the rows show the front elevation, APEC-ro facade and gallery roofs.
+
+맨 아래 줄은 맑은 날 게임 시각 13시에 촬영했다. 입력한 위도와 경도는 35.1669950, 129.1358783, 방향은 101.67°, 높이는 38.61m, 상하 각도는 -12.28°, 시야각은 51°다. 도로 맞춤은 껐다.
+
+The bottom row shows the site at 13:00 in clear weather. Camera inputs were latitude 35.1669950, longitude 129.1358783, heading 101.67°, height 38.61 m, pitch -12.28° and field of view 51°, with road snapping off.
+
 ## 위치와 자료 / Site and references
 
 부산 해운대구 우동의 부산시립미술관이다. 2026년 재개관 뒤의 배치에 맞춰 주 출입구가 에이펙로 건너편 벡스코를 향하게 했다.
@@ -24,6 +38,16 @@ The four gallery roofs slope inward to central valleys. Five glowing bands wrap 
 첫 모형에서는 간판 글자가 유리창을 침범하고 외벽 모서리 틈으로 안쪽 벽이 보였다. 간판을 창 사이 석재 폭에 맞추고 유리와 금속 테두리가 각자 돌출된 깊이에서 이웃 면과 맞닿게 했다. 모서리 양쪽을 비스듬히 보며 이음새와 밤 조명을 확인했다.
 
 In the first model the lettering ran onto the glass and a gap at the front corners exposed the wall behind the screen. The name now fits between the windows. The glass and projecting rails meet at separate mitres. Oblique views from both sides show the joints and the night lighting.
+
+외벽에서 떨어진 주차선 하나가 가운데에서 땅속으로 약 3cm 들어갔다. 양옆 주차 구역 앞에서 광장 바닥을 마무리해 기존 주차장 경사를 보존했다.
+
+The middle of one parking stripe sank about 3 cm into the ground. The grading for the plaza now ends before the two side lots and preserves the original slope.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](busan-museum-of-art.jpg)
+
+위에서부터 전시 안내판, 출입문, 옆면 모서리 순이다. 왼쪽은 낮, 오른쪽은 밤이다.
+
+From top to bottom, the rows show the exhibition panels, entrance doors and side corner. The left column shows daylight and the right column shows night.
 
 ## 보행과 시야 / Walking and sight lines
 

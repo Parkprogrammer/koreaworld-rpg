@@ -1,5 +1,19 @@
 # 진주시립이성자미술관 / Rhee Seund Ja Jinju Museum of Art
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](jinju-rhee-seundja-review.jpg)
+
+왼쪽은 교체 전 지도(`1bbe5514d`), 오른쪽은 교체 후 모형(`d0ae0c20d`)을 게임에서 본 모습이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row uses one camera position, direction and field of view. The left column shows site data from `1bbe5514d`. The right column shows the new model from `d0ae0c20d`.
+
+위에서부터 거리에서 본 전시실, 진입로, 중정과 경사로 순이다.
+
+From top to bottom, the rows show the gallery from the street, approach and courtyard ramp.
+
+맨 아래 줄은 맑은 날 게임 시각 13시에 촬영했다. 입력한 위도와 경도는 35.1754054, 128.1435193, 방향은 -51.87°, 높이는 23.66m, 상하 각도는 -23.82°, 시야각은 46°다. 도로 맞춤은 껐다.
+
+The bottom row shows the site at 13:00 in clear weather. Camera inputs were latitude 35.1754054, longitude 128.1435193, heading -51.87°, height 23.66 m, pitch -23.82° and field of view 46°, with road snapping off.
+
 ## 위치와 자료 / Site and references
 
 진주시 충무공동의 진주시립이성자미술관이다. 지도에서 건물로 표시된 윤곽에는 긴 경사로가 포함된다. 그 안에서 전시실 폭을 줄여 벽과 바깥길 사이에 통로를 남겼다.
@@ -24,6 +38,12 @@ Stone paving gives way to timber under the raised gallery. The ramp skirts the c
 처음 본 야경에서는 두 번 꺾이는 길과 그 아래 통로가 모두 그늘에 가려졌다. 모서리까지 판재의 결을 잇고 난간 아래에는 안쪽을 향한 작은 등을 띄엄띄엄 달았다. 필로티 천장의 원형 등은 테두리보다 안으로 들였다.
 
 In the first night view both bends and the passage below disappeared into shadow. The boards now follow each turn. Low lamps face inward from alternate posts. The circular lights above the lower path sit inside raised rims.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](jinju-rhee-seundja.jpg)
+
+위에서부터 중정, 전시실 아래 통로, 위쪽 나무 보행로 순이다. 왼쪽은 낮, 오른쪽은 밤이다.
+
+From top to bottom, the rows show the courtyard, passage under the gallery and upper timber walk. The left column shows daylight and the right column shows night.
 
 ## 보행과 시야 / Walking and sight lines
 

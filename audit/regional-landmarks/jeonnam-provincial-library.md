@@ -1,5 +1,19 @@
 # 전라남도립도서관 / Jeonnam Provincial Library
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](jeonnam-provincial-library-review.jpg)
+
+왼쪽은 교체 전 지도(`1bbe5514d`), 오른쪽은 교체 후 모형(`a106774f6`)을 게임에서 본 모습이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row uses one camera position, direction and field of view. The left column shows site data from `1bbe5514d`. The right column shows the new model from `a106774f6`.
+
+위에서부터 정면, 현관, 남악로 쪽에서 내려다본 지붕 순이다.
+
+From top to bottom, the rows show the front elevation, entrance and roof from the Namak-ro side.
+
+맨 아래 줄은 맑은 날 게임 시각 13시에 촬영했다. 입력한 위도와 경도는 34.8056812, 126.4607146, 방향은 137.23°, 높이는 49.73m, 상하 각도는 -18.57°, 시야각은 40°다. 도로 맞춤은 껐다.
+
+The bottom row shows the site at 13:00 in clear weather. Camera inputs were latitude 34.8056812, longitude 126.4607146, heading 137.23°, height 49.73 m, pitch -18.57° and field of view 40°, with road snapping off.
+
 ## 위치와 자료 / Site and references
 
 무안군 삼향읍 남악로를 따라 전라남도립도서관의 긴 정면을 놓았다. 남도소리울림터 쪽에서 오면 건물 옆면의 나무 격자부터 보인다.
@@ -28,6 +42,16 @@ In the first study the posts and windows receded into a broad shadow. Round post
 
 The library model takes over the bicycle parking from the map tile. All three rows keep their original centres and spacing. Nine bicycles have pedals and kickstands. In the first layout the planters blocked the ends of the aisle behind the stands. Shorter beds let walkers leave by either end.
 
+야간에는 출입문에서 몇 걸음만 물러나도 계단 위 붉은 포장과 문턱을 구별하기 어려웠다. 천장등 여덟 개의 빛이 바닥에서 서로 겹치도록 해 문이 열리는 자리를 밝혔다.
+
+From a few steps back at night, the threshold blended into the red paving. Eight downlights now cast overlapping pools of light on the terracotta in front of the doors.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](jeonnam-provincial-library.jpg)
+
+위에서부터 정류장 쪽 외벽, 보관대, 출입문 순이다. 왼쪽은 낮, 오른쪽은 밤이다.
+
+From top to bottom, the rows show the street wall by the bus stop, bicycle stands and entrance doors. The left column shows daylight and the right column shows night.
+
 ## 보행과 시야 / Walking and sight lines
 
 일반 건물 1동을 이 모형으로 교체했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 95개 경로를 각각 왕복했다. 총 235,140걸음에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어나는 경우는 없었다. 도로 경계에서는 138걸음의 높이 차가 20cm 이상이었다. 가장 큰 차이는 25.85cm였다. 해당 구간의 높이는 건물 교체 전과 0.1mm 이내에서 일치했다. 나머지 구간은 최대 17.15cm였다.
@@ -40,7 +64,7 @@ We checked camera clearance at the entrances in 169 views, including a repeat af
 
 ## 재생성 / Reproduction
 
-GLB 1,250,776 bytes, 19,996 triangles, 2 draws.
+GLB 1,257,456 bytes, 19,996 triangles, 2 draws.
 
 ```sh
 node scripts/gen-jeonnam-provincial-library.mjs
