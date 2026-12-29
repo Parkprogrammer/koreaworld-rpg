@@ -60,6 +60,7 @@ export const DISTRICTS = [
   { files: ['sasang-terminal', 'sasang-food'], box: [176536, 177444, 266404, 267092], tiles: [353, 354, 532, 534] }, // Sasang and Gwaebeop, Busan
   { files: ['gupo-noodle', 'gupo-youth', 'gupo-station'], box: [178003, 179342, 261289, 262170], tiles: [356, 358, 522, 524] }, // Gupo station, market and Deokcheon, Busan
   { files: ['hwamyeong-plaza'], box: [179090, 179617, 258447, 258958], tiles: [358, 359, 516, 517] }, // Hwamyeong station avenue, Busan
+  { files: ['sanseong-village'], box: [182834, 183920, 256607, 257985], tiles: [365, 367, 513, 515] }, // Geumjeongsanseong village, Busan
 ];
 export const FILES = DISTRICTS.flatMap(d => d.files);
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
