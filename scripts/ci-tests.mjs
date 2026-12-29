@@ -997,6 +997,8 @@ const owners = [
   [/^scripts\/(?:journey\/culture-months\.mjs|regional-services\/(?:areas\.mjs|(?:culture-dates|import-festival-venues|portal_source)\.py))$/, ['culture-calendar']],
   [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui', 'southern-ferries', 'regional-island-hubs']],
   [/^(?:public\/(?:journey|data)|scripts)\/trails\//, ['regional-trails', 'trails-days', 'trails-planner']],
+  [/^public\/(?:journey\/trails\/(?:storage\/|index\.js)|data\/cycle-storage\/)/, ['cycle-storage', 'sports-handset']],
+  [/^scripts\/regional-amenities\/(?:bake-racks|rack-records|rack-transit|cycle-access)\.mjs$|^data\/amenities\/regional-bicycles\.json$/, ['cycle-storage']],
   [/^(?:public\/(?:journey\/trails\/(?:camps\/|index\.js|line\.js)|data\/camp-fields\/)|scripts\/camping\/)/, ['camp-fields', 'camp-handset']],
   [/^(?:public\/(?:journey\/trails\/(?:cycle-roads\/|index\.js)|data\/cycle-roads\/)|scripts\/cycle-roads\/|data\/amenities\/cycle-endpoints\.json)/, ['cycle-roads', 'cycle-visits', 'cycle-handset']],
   [/^(?:public\/(?:phone\/(?:phone\.js|regional-docks\.js|dock-)|data\/(?:regional-docks\.json|dock-trips\/))|scripts\/journey\/dock-)/,

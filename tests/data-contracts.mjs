@@ -20,6 +20,8 @@ import { REGIONS } from '../public/traffic-ext/bases.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs as villageHubs } from '../public/journey/township-villages.js';
 import { townshipHubs } from '../public/journey/township-index.js';
+import { pages as storagePages } from '../public/journey/trails/storage/pages.js';
+import { readAreas as storageAreas, readSites as storageSites } from '../public/journey/trails/storage/catalog.js';
 import { areas as cycleAreas } from '../public/journey/trails/cycle-roads/areas.js';
 import { decode as decodeCycleRoads } from '../public/journey/trails/cycle-roads/catalog.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
@@ -506,6 +508,19 @@ for (const [province,, url] of sportsRegions) {
   assert.ok(!Object.hasOwn(buildConsumers, name), name);
   validateSports(json(name), province);
   buildConsumers[name] = ['public/journey/trails/sports/catalog.js'];
+}
+// Bike storage shares a small page among neighbouring districts.
+const storageIndex = 'cycle-storage/index.json';
+const inventory = storageAreas(json(storageIndex), storagePages.length);
+buildConsumers[storageIndex] = ['public/journey/trails/storage/load.js'];
+for (const [id, url] of storagePages.entries()) {
+  const name = 'cycle-storage/' + id + '.json';
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  const pack = json(name);
+  const selected = inventory.filter(area => area.page === id);
+  assert.ok(selected.length && selected.length === pack.districts.length);
+  for (const area of selected) storageSites(pack, area);
+  buildConsumers[name] = ['public/journey/trails/storage/pages.js'];
 }
 // The optional library directory loads one file for the selected district.
 for (const [id,url] of dockPages.entries()) {
