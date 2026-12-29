@@ -1781,7 +1781,16 @@ export function createNpcManager(
       if (e.stall) {
         ag.stall = e.stall; ag.stallDone = false; ag.restYaw = e.y;
         if (e.stall !== e.i) {
-          if (ag.snackAt == null || simT > ag.snackAt + 20) ag.snackAt = simT + (e.snackDelay ?? 2 + eh % 4);
+          if (ag.snackAt == null || simT > ag.snackAt + 20) {
+            const wait = e.snackDelay ?? 2 + eh % 4;
+            ag.snackAt = simT + wait;
+            // Leave time to order and serve before a new idle gesture.
+            // Never extend one already playing, or delay the player's turn.
+            for (const person of [ag,liveCr.get(e.stall)]) {
+              if (person && (!person.gesture || person.gesture === 'none'))
+                person.restIn = max(person.restIn || 0, wait + .8);
+            }
+          }
         } else if (ag.arch !== 'kr-senior-m') {
           // 근무하는 상인의 가방만 원경과 근경에서 함께 내린다. 지팡이와 손님 짐은 그대로 둔다.
           ag.lk[0] = -Math.abs(ag.lk[0]);
@@ -3628,6 +3637,8 @@ export function createNpcManager(
       // 걸음걸이 개성(walk-style.js): 나이, 성별, 성격, 기분, 활동, 기온, 휴대폰 사용으로 1초마다 고른다. 우산과 손잡이를 잡으면 팔은 그쪽이 맡는다
       if (!(a.wsT > simT)) {
         refreshWalkStyle(a);
+        // Don't start a walking phone pose in either rig at the counter.
+        if (a.stall && (a.wsN === STY.call || a.wsN === STY.screen)) a.wsN = 0;
       }
       // 바꿀 스타일은 팔다리가 몸 옆을 지날 때(switchOk) 적용해 팔 폭과 보폭이 튀지 않게 한다. 서 있거나 앉았거나 뛰면 바로
       if (a.wsN !== undefined && a.wsN !== a.ws && (a.sit || a.ws === undefined || switchOk(phase, a.gaitMode === 1))) { if (a.ws !== undefined) { a.wsP = a.ws; a.wsB = 1; } a.ws = a.wsN; a.wsPh = a.ws === STY.call || a.ws === STY.screen; }
@@ -4072,6 +4083,9 @@ export function createNpcManager(
     onTeleport, metroGuests, endMetro,
     get busSeat() { return busSeats?.view(); },
     // The posture and mood of this frame, social cues and weather included, for the PC version. Nothing for somebody who did not move in it.
+    // The same clock as timed actions. The shader clock wraps and the
+    // neighbourhood clock starts when the population finishes loading.
+    get simTime() { return simT; },
     visualPose(a) {
       if (a._idx !== steps) return;
       return [a.stance, a.mien, uT.value, +masked(a.lk) | +longSleeve(a.lk)<<1 | (PAD.value>.02?4:PAD.value>0?8:0)];

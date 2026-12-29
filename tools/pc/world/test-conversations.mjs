@@ -776,6 +776,87 @@ try {
     walker.hH=grip;walker.npc={...walker.npc,guardianUuid:stranger.npc.uuid};walker.cmp=undefined;
     assert.equal(sample(10).gestures,undefined,'ignore a stale link after reuse');
   }
+  {
+    game.st.pos.x=0;
+    const stall='vd:myeongdong-central:12:34',at=2.4;
+    game.npc.simTime=0;
+    const seller=Object.assign(actor(361,0),{wt:1e9,stall,_cid:stall});
+    const guest=Object.assign(actor(748,2.4),{wt:1e9,stall,_cid:'guest:'+stall,snackAt:at,z:.78});
+    const quiet=()=>assert.equal(view().gestures,undefined);
+    actors(guest,seller);
+    quiet();
+    game.npc.simTime=at-1.5;
+    const order=view();
+    assert.ok(byIndex(order,0)[6]>0 && byIndex(order,0)[1]===cues.talk_hand[0]);
+    assert.ok(order.faces[1][1]<-.1 && !byIndex(order,1)?.[6]);
+    for (const [person,key,value] of [[seller,'stallDone',true],[seller,'y',1],
+      [seller,'yaw',-Math.PI/2],[seller,'gm',at+2],[guest,'gesture','phone'],
+      [guest,'x',3.8],[guest,'ph',1],[guest,'wsPh',true],[guest,'gaitMode',1],[guest,'_cid','guest:elsewhere']]) {
+      const old=person[key];person[key]=value;quiet();person[key]=old;
+    }
+    game.weather={mode:'rain'};quiet();delete game.weather;
+    actors(seller,guest);
+    game.npc.simTime=at-.48;
+    const reply=view(),action=byIndex(reply,0);
+    assert.ok(action[6]>0 && [cues.talk_hand[0],cues.give[0]].includes(action[1]));
+    assert.ok(!byIndex(reply,1)?.[6]);
+    game.npc.simTime=at+1.63;
+    quiet(); // reaching the expected time alone cannot create a snack
+    guest.hdY=-.23;
+    guest.snack=1.63;
+    const served=view(),bite=byIndex(served,1);
+    assert.ok(Math.abs(served.faces[1][1])<1e-6,'look at the skewer as it reaches the mouth');
+    assert.deepEqual(bite.slice(1,5),[cues.snack[0],1,1.63,1]);
+    assert.ok(bite[6]>.4 && !byIndex(view(),0));
+    actors(guest);
+    assert.deepEqual(byIndex(view(),0).slice(1),bite.slice(1),'a guest keeps eating when the seller goes out of view');
+    const visual=game.npc.visualPose;
+    game.npc.visualPose=()=>[.38*.81,0,so.t,0];
+    assert.ok(Math.abs(view().faces[0][2])<1e-6,'the bite uses the neutral pitch');
+    game.npc.visualPose=()=>[0,0,so.t,1];
+    const mask=byIndex(view(),0);
+    assert.ok(mask[1]===cues.snack[0] && !mask[3] && !mask[6],'keep it low with a mask');
+    assert.equal(view().faces[0][1],guest.hdY);
+    game.npc.visualPose=visual;
+    guest.snack+=cues.snack[1];
+    assert.ok(Math.abs(byIndex(view(),0)[3]-bite[3])<1e-8);
+    guest.carry={};
+    assert.equal(byIndex(view(),0)[2],-1,'the cane stays in the right hand');
+    guest.sbg=1;quiet();guest.sbg=0;guest.carry=null;
+    game.weather={mode:'snow'};quiet();delete game.weather;
+    guest.snack=0;quiet();
+    // Two neighbouring counters can have different turns at the same
+    // instant. Reordering the crowd must not swap the two conversations.
+    const stall2=stall+'-2';
+    const vendor2={...actor(362,0),wt:1e9,stall:stall2,_cid:stall2,z:1.5};
+    const guest2={...actor(749,2.4),wt:1e9,stall:stall2,_cid:'guest:'+stall2,z:1.5,snackAt:at-1};
+    game.npc.simTime=at-1.5;
+    for (const group of [[guest,vendor2,seller,guest2],[guest2,guest,seller,vendor2]]) {
+      actors(...group);
+      const frame=view();
+      for (const [i,a] of group.entries())
+        assert.equal(byIndex(frame,i)?.[6]>0,a===guest || a===vendor2,'speak only to the correct partner');
+    }
+    // At the full profile's six-actor limit only the closest orders
+    // survive. Neither a reused slot nor a rewind keeps its old partner.
+    const queue=[];
+    for (let i=0;i<8;i++) {
+      const id=stall+'-'+i,z=i;
+      queue.unshift({...actor(800+i,0),z,wt:1e9,stall:id,_cid:id},
+        {...actor(900+i,2.4),z,wt:1e9,stall:id,_cid:'guest:'+id,snackAt:at});
+    }
+    actors(...queue);
+    for (const frame of [view(),view()]) {
+      assert.equal(frame.gestures.length,6);
+      for (const g of frame.gestures) assert.ok(g[6]>0 && queue[g[0]].snackAt===at);
+    }
+    actors(seller,guest);
+    guest.npc=actor(380,1).npc;
+    guest.stall=stall2;guest._cid='guest:'+stall2;
+    game.npc.simTime=at-1.7;
+    quiet();
+    delete game.npc.simTime;
+  }
   // Only five of the six nearby slots remain. Keep both hands of the
   // first two pairs, even if the third pair would straddle the limit.
   const near=actor(80,0),far=actor(81,4.5);
