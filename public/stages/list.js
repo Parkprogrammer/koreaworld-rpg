@@ -4,7 +4,7 @@ const stage = id => () => import('./site.js').then(m => m.open(id));
 export const STAGES = [
   ['stage-anseong', 37.033774, 127.311101, 260, stage('anseong')],
   ['stage-yongin', 37.258776, 127.122519, 260, stage('yongin')],
-  ['stage-pyeongtaek', 36.943246, 126.997550, 260, stage('pyeongtaek')],
+  ['stage-pyeongtaek', 36.943246, 126.99755, 260, stage('pyeongtaek')],
   ['stage-yangju', 37.785427, 127.033419, 260, stage('yangju')],
   ['stage-incheon', 37.459686, 126.663995, 260, stage('incheon')],
   ['stage-miryang', 35.491764, 128.755070, 260, stage('miryang')],
