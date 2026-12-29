@@ -70,20 +70,21 @@ export const useIn = (use, x, z, seed) => (hash(seed, 2, 122) < .35 ? use : useO
 
 /**
  * What a yard holds by its use.
- *   wall: things along the halls and the edge of the site, the first ones wanted most, yard: things that stand free in open ground, serve: what serves a large hall
+ *   wall: things along the halls and the edge of the site, the first ones wanted most, yard: things that stand free in open ground, serve: what serves a large hall,
+ *   small: a small one
  *   dock: share of the halls with loading docks, shift: share of large plants that work through the night, fence: walls or fences, lorry: types of lorry, load: loads of a flat bed
  */
 export const USES = {
   goods: { wall: ['goods:film', 'goods:carton', 'boxes', 'forklift', 'goods:empty'], yard: ['boxes', 'goods:film'], serve: [], dock: .9, shift: .5, fence: ['mesh', 'chain'], lorry: ['van', 'rigid', 'box', 'rigid'] },
-  parts: { wall: ['goods:empty', 'turnings', 'steel', 'goods:film', 'forklift', 'boxes', 'cyclone'], yard: ['steel', 'part:vessel', 'boxes'], serve: ['filter', 'cooler'], dock: .3, shift: .3, fence: ['block', 'mesh', 'chain'], lorry: ['rigid', 'flat', 'rigid'], load: [1, 2] },
+  parts: { wall: ['goods:empty', 'turnings', 'steel', 'goods:film', 'forklift', 'boxes'], yard: ['steel', 'part:vessel', 'boxes'], serve: ['filter', 'cooler'], small: 'cyclone', dock: .3, shift: .3, fence: ['block', 'mesh', 'chain'], lorry: ['rigid', 'flat', 'rigid'], load: [1, 2] },
   light: { wall: ['goods:carton', 'goods:empty', 'goods:drums', 'boxes', 'forklift', 'goods:bags'], yard: ['boxes', 'goods:film'], serve: ['cooler', 'filter', 'silos'], dock: .5, shift: .35, fence: ['mesh', 'block', 'chain'], lorry: ['rigid', 'van', 'box'] },
   clean: { wall: ['goods:film', 'boxes', 'goods:empty'], yard: ['boxes'], serve: ['cooler', 'cooler', 'columns'], dock: .7, shift: .8, fence: ['mesh'], lorry: ['rigid', 'van', 'tank'] },
-  food: { wall: ['goods:empty', 'goods:bags', 'forklift', 'goods:carton', 'boxes'], yard: ['silos', 'goods:film'], serve: ['silos', 'cooler', 'flue'], dock: .8, shift: .4, fence: ['mesh', 'chain'], lorry: ['rigid', 'van', 'rigid'] },
+  food: { wall: ['goods:empty', 'goods:bags', 'forklift', 'goods:carton', 'boxes'], yard: ['silos', 'goods:film'], serve: ['silos', 'cooler'], small: 'flue', dock: .8, shift: .4, fence: ['mesh', 'chain'], lorry: ['rigid', 'van', 'rigid'] },
   steel: { wall: ['coils', 'steel', 'steel', 'turnings', 'coils', 'forklift', 'boxes'], yard: ['gantry', 'coils', 'steel', 'steel'], serve: ['filter', 'filter', 'cooler'], dock: .1, shift: .7, fence: ['block', 'sheets', 'chain'], lorry: ['flat'], load: [0, 0, 1, 2] },
   ship: { wall: ['steel', 'part:block', 'steel', 'goods:drums', 'turnings', 'boxes'], yard: ['gantry', 'part:block', 'part:block', 'steel'], serve: ['filter'], dock: .05, shift: .3, fence: ['block', 'sheets', 'chain'], lorry: ['flat'], load: [1, 1, 2] },
   car: { wall: ['boxes', 'goods:empty', 'goods:film', 'forklift'], yard: ['cars', 'cars', 'cars', 'boxes'], serve: ['filter', 'cooler', 'cooler'], dock: .8, shift: .8, fence: ['mesh', 'block'], lorry: ['van', 'rigid', 'box'] },
   chemical: { wall: ['goods:drums', 'goods:bags', 'boxes', 'rack', 'forklift'], yard: ['columns', 'rack', 'columns', 'goods:drums'], serve: ['columns', 'cooler', 'silos'], dock: .3, shift: .95, fence: ['chain', 'mesh'], lorry: ['tank', 'tank', 'box'] },
-  timber: { wall: ['goods:boards', 'goods:boards', 'logs', 'forklift', 'goods:empty', 'cyclone'], yard: ['logs', 'logs', 'goods:boards', 'grab'], serve: ['filter', 'flue'], dock: .15, shift: .1, fence: ['sheets', 'chain'], lorry: ['flat', 'rigid'], load: [3] },
+  timber: { wall: ['goods:boards', 'goods:boards', 'logs', 'forklift', 'goods:empty'], yard: ['logs', 'logs', 'goods:boards', 'grab'], serve: ['filter', 'silos'], small: 'cyclone', dock: .15, shift: .1, fence: ['sheets', 'chain'], lorry: ['flat', 'rigid'], load: [3] },
   mineral: { wall: ['bunker', 'goods:film', 'goods:bags', 'forklift', 'bunker'], yard: ['bunker', 'goods:film', 'silos'], serve: ['silos', 'filter'], dock: .1, shift: .4, fence: ['sheets', 'chain'], lorry: ['flat', 'rigid'], load: [1] },
   scrap: { wall: ['scrap', 'bales', 'turnings', 'bales', 'boxes'], yard: ['scrap', 'grab', 'scrap'], serve: [], dock: 0, shift: 0, fence: ['sheets'], lorry: ['flat', 'rigid'], load: [2] },
   depot: { wall: ['boxes', 'goods:empty'], yard: ['lorry', 'lorry', 'boxes'], serve: [], dock: .1, shift: .4, fence: ['chain', 'mesh'], lorry: ['box', 'van', 'rigid'] },

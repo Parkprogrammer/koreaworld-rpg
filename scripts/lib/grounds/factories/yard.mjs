@@ -86,6 +86,7 @@ export function createYard([bx0, bz0, bx1, bz1], ring, holes = []) {
   const passes = q => q >= 0 && code[q] < BUILT;
 
   return {
+    empty: !own.includes(1),
     inside: (x, z) => own[at(x, z)] === 1,
     codeAt: (x, z) => code[at(x, z)] ?? BUILT,
     outline,

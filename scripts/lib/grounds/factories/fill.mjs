@@ -15,9 +15,10 @@ const GAP = 1.7;       // metres from a wall to what stands along it: people pas
 const TOUCH = .05;     // metres from a wall to a dock
 const FENCED = 1.5e5;  // square metres of a site up to which it has one fence and one gate
 const GRID = 15;       // metres between the places tried in open ground
-const PER = { ship: 3500, steel: 4000, car: 2200, scrap: 1500, timber: 2500, chemical: 4000, depot: 2500 }; // square metres of land for one store in the open
+const PER = { ship: 3500, steel: 4000, car: 2200, scrap: 1500, timber: 2500, chemical: 5000, depot: 3000 }; // square metres of land for one store in the open
 const CHIMNEY = { size: 4000, out: 7, r: 3 }; // where public/props/industry.js may guess one: before the middle of the longest wall
 const NO_LANE = new Set(['hose', 'lamp', 'pen', 'filter', 'cooler', 'flue', 'cyclone', 'silos', 'columns', 'rack']);
+const SMALL = new Set(['hose', 'lamp']);
 
 const rounded = t => ({ ...t, x: Math.round(t.x * 10) / 10, z: Math.round(t.z * 10) / 10, yaw: Math.round(t.yaw * 1000) / 1000 });
 
@@ -53,7 +54,7 @@ export function fill(site, part, { buildings, roads }, yard, others) {
     const gate = gateOf(yard, ring, others);
     if (gate) {
       atGate(yard, gate, { seed, shift: site.shift, size, put });
-      if (size > 1500) for (const t of fences(yard, ring, { seed, forms: plan.fence, others })) keep(rounded(t), { ahead: 0 }, null);
+      if (size > 2500 && hash(seed, 10, 125) < .6) for (const t of fences(yard, ring, { seed, forms: plan.fence, others })) keep(rounded(t), { ahead: 0 }, null);
       greens(gate, ring, { seed, size, put });
     }
   }
@@ -71,15 +72,13 @@ export function fill(site, part, { buildings, roads }, yard, others) {
     const kind = name.split(':')[0];
     const bare = NO_LANE.has(kind);
     for (const thing of choices(name, own, n)) {
-      const extra = kind === 'lamp' || kind === 'hose' ? {} : null;
       for (let k = 0; k < tries; k++) {
         const side = sides[Math.floor(hash(own + n, k, 130) ** 1.6 * sides.length)];
         if (!side || side.long < Math.min(thing.w, 9)) continue;
         const t = (hash(own + n, k, 131) - .5) * Math.max(0, side.long - thing.w - 1);
-        const at = { ...thing, ...(thing.shift === undefined && kind === 'lamp' ? { shift: 0 } : {}), ...before(side, t, gap, thing) };
-        const box = rounded(at);
+        const box = rounded({ ...thing, ...before(side, t, gap, thing) });
         if (!bare && !yard.comes(box)) continue;
-        if (put(box, bare ? { ahead: extra ? 0 : 1.5 } : {})) return out.at(-1);
+        if (put(box, bare ? { ahead: SMALL.has(kind) ? 0 : 1.5 } : {})) return out.at(-1);
       }
     }
     return null;
@@ -122,20 +121,21 @@ export function fill(site, part, { buildings, roads }, yard, others) {
   for (const hall of halls) {
     const own = Math.floor(hash(Math.round(hall.x), Math.round(hall.z), 129) * 1e6);
     const use = site.whole ? site.use : useIn(site.use, hall.x, hall.z, own);
-    const { wall, serve, dock, shift: share } = USES[use];
-    const shift = Number(hall.size > 2500 && hash(own, 1, 133) < share);
+    const { wall, serve, small, dock, shift: share } = USES[use];
+    const shift = Number(hall.size > 2000 && hash(own, 1, 133) < share);
     const sides = sidesOf(hall.P);
     if (!sides.length) continue;
     if (hall.size > 600 && hall.high > 5 && hash(own, 2, 133) < dock) docks(hall, sides, use, shift, own);
-    if (hall.size > 1200) for (let n = 0; n < Math.min(3, 1 + hall.size / 5000) && n < serve.length; n++) if (serve[n] !== 'flue' || hall.size < 3500) along(sides, serve[n], own, 40 + n);
+    if (hall.size > 2200) for (let n = 0; n < Math.min(3, hall.size / 3500) && n < serve.length; n++) along(sides, serve[n], own, 40 + n);
+    if (small && hall.size > 500 && hall.size < CHIMNEY.size * .8 && hash(own, 8, 133) < .2) along(sides, small, own, 45);
     if (hall.size > 2000 && hash(own, 3, 133) < .55) along(sides, 'pen', own, 50);
     if (hall.size > 1000 && hash(own, 4, 133) < .2) along(sides, 'hose', own, 51, { gap: 1.6 });
-    const lamps = hall.size > 1200 ? Math.min(2, Math.ceil(hall.size / 6000)) : 0;
+    const lamps = hall.size > 2000 ? Math.min(2, Math.ceil(hall.size / 9000)) : 0;
     for (let n = 0; n < lamps; n++) {
       const lamp = along(sides, 'lamp', own, 52 + n, { gap: 1.6 });
       if (lamp) lamp.shift = shift;
     }
-    const want = hall.size < 500 ? Number(hash(own, 5, 133) < .2) : Math.min(4, Math.round(Math.sqrt(hall.size) / 32 + .8 * hash(own, 7, 133) - .3));
+    const want = hall.size < 500 ? Number(hash(own, 5, 133) < .15) : Math.min(4, Math.round(Math.sqrt(hall.size) / 60 + .8 * hash(own, 7, 133) - .3));
     const from = Math.floor(hash(own, 6, 133) * Math.min(3, wall.length));
     for (let n = 0; n < want; n++) along(sides, wall[(from + n) % wall.length], own, n);
   }
@@ -167,7 +167,7 @@ export function fill(site, part, { buildings, roads }, yard, others) {
   }
 
   // the open ground, square by square
-  const most = Math.min(part[2] - part[0], 1e9) * (part[3] - part[1]) / (PER[site.use] || 8000);
+  const most = (part[2] - part[0]) * (part[3] - part[1]) / (PER[site.use] || 12000);
   let n = 0;
   const { yaw } = sidesOf(ring, 1, 1)[0] || { yaw: 0 };
   for (let i = 0; part[0] + (i + .5) * GRID < part[2]; i++) {

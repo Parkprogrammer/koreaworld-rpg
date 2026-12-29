@@ -59,7 +59,7 @@ export function readSites() {
     const found = useOf(s, x, z, seed);
     const why = Math.hypot(x, z) < SEOUL || cellOf(Math.floor(x / 500), Math.floor(z / 500)).seoul ? 'in Seoul' : size < LEAST ? 'small' : !found ? 'no factory' : null;
     if (why) count[why]++;
-    const ring = simple(s.points, .4, 200);
+    const ring = simple(s.points, 1, 120);
     return { id: s.id, ring, box: boxOf(ring), size, seed, why, ...found };
   }).filter(s => s.ring.length > 2);
   sites.sort((a, b) => a.size - b.size || (a.id < b.id ? -1 : 1));
@@ -87,8 +87,9 @@ export function plan({ only = () => true } = {}) {
     const before = things.length;
     for (const part of parts) {
       const all = grown(part, MARGIN);
-      const ground = groundIn(all);
       const yard = createYard(part, site.ring, holes.map(o => o.ring));
+      if (yard.empty) continue;
+      const ground = groundIn(all);
       others.paint(yard, all);
       placed.paint(yard, all);
       for (const t of fill({ ...site, shift, whole: parts.length === 1 }, part, ground, yard, others)) {

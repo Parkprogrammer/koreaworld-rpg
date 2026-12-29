@@ -32,7 +32,7 @@ export const LORRIES = [
 
 export const KINDS = {
   // at the gate
-  hut: { box: fixed(3.4, 2.6) },                     // look & 1: a second window side
+  hut: { notes: ['shift'], box: fixed(3.4, 2.6) },
   arm: { sizes: ['long'], box: ({ long }) => [long + 1.2, .8] },    // barrier across the drive, open in working hours
   portal: { sizes: ['long'], box: ({ long }) => [long + .6, .6] },  // height frame
   stone: { box: fixed(3.8, 1.2) },                   // sign stone, nothing is written on it
