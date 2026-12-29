@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'claw', 'copier', 'desktop', 'stationery'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -152,6 +152,10 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
+        if (win === 'copier') copierWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'stationery') stationeryWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'claw') clawWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'desktop') desktopWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'showcase') servingCase(W, x0, x1, sill, trim, near, open, can);
         if (win === 'counter') { W.box(x0 - .02, x1 + .02, sill + .02, sill + .08, 0, .38, rgb('#b8a37c'), S.wood); }
       }
@@ -401,5 +405,118 @@ function servingCase(W, l, r, sill, trim, near, open, can) {
         (i + j) % 3 ? rgb('#b6692c') : rgb('#e4b36d'), S.paint, 'b');
     }
     W.box(a + .02, a + .145, y - .016, y + .068, .293, .306, rgb('#eee5d1'), S.print, 'btlr');
+  }
+}
+
+// Naengjeong college streets. Window displays do not change the doorway.
+function copierWindow(W, l, r, sill, trim, near, open, seed) {
+  const span = r - l - .16;
+  if (!open || span < .5) return;
+  const x = l + .08, w = Math.min(span, .81), y = sill + .035;
+  const warm = rgb('#dedad0'), dark = rgb('#30383a'), paper = rgb('#faf5e8');
+  W.box(x, x + w, y, y + .72, .02, .15, warm, S.paint, 'b');
+  W.box(x, x + w, y + .72, y + .99, .02, .06, dark, S.paint, 'bt');
+  W.box(x, x + w * .23, y + .72, y + .99, .06, .15, warm, S.paint, 'bt');
+  W.box(x, x + w, y + .99, y + 1.13, .02, .17, warm, S.paint, 'b');
+  W.box(x + .04, x + w * .76, y + 1.13, y + 1.24, .02, .12, dark, S.paint, 'b');
+  if (!near) return;
+  for (let i = 1; i < 4; i++) {
+    const h = y + i * .18;
+    W.box(x + .02, x + w - .02, h, h + .009, .15, .155, trim, S.paint, 'btlr');
+    W.box(x + .34 * w, x + .66 * w, h - .049, h - .021, .15, .159, dark, S.paint, 'b');
+  }
+  W.box(x + w * .3, x + w - .05, y + .72, y + .755, .06, .143, paper, S.print, 'b');
+  W.box(x + w * .59, x + w - .02, y + 1, y + 1.115, .17, .19, dark, S.paint, 'b');
+  W.box(x + w * .63, x + w - .08, y + 1.02, y + 1.094, .19, .197, rgb('#69a5aa'), S.glass, 'btlr');
+  if (span - w < .36) return;
+  const u = x + w + .045;
+  for (let i = 0; i < 5 + seed % 4; i++) {
+    const h = y + .07 * i;
+    W.box(u, u + .3, h, h + .068, .02, .125, i % 2 ? paper : trim, S.print, 'b');
+  }
+}
+
+function stationeryWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .07, b = r - .07, span = b - a;
+  if (!open || span < .45) return;
+  const n = Math.min(5, Math.floor(span / .32)), y = sill + .07;
+  const colours = ['#b95344', '#e8b852', '#45756b', '#557390', '#e9deae'].map(rgb);
+  const paper = rgb('#ebe1c8');
+  for (const h of [y, y + .55]) W.box(a, b, h - .045, h, .025, .225, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + (i + .5) * span / n, paint = colours[(seed + i) % 5];
+    // Upright sketch pads on the top shelf.
+    W.box(x - .12, x + .12, y + .55, y + .886, .036, .119, paint, S.print, 'b');
+    W.box(x - .075, x + .075, y + .727, y + .831, .119, .125, paper, S.paint, 'btlr');
+    W.cyl(x, .12, y, y + .17, .066, .084, near ? 8 : 4, paint, S.paint);
+    if (!near) continue;
+    for (let j = -2; j <= 2; j++) {
+      const u = x + .027 * j, h = y + .272 + .102 * rnd(seed + i, j + 3);
+      W.box(u - .011, u + .011, y + .17, h, .108, .133, colours[j + 2], S.paint, 'bt');
+      W.cyl(u, .12, h, h + .038, .013, .002, 4, paper, S.wood, false);
+    }
+    for (let j = -3; j <= 3; j++) {
+      const u = x + j * .031;
+      W.box(u - .005, u + .005, y + .865, y + .902, .093, .133, trim, S.steel, 'blr');
+    }
+  }
+}
+
+function clawWindow(W, l, r, sill, trim, near, open, seed) {
+  if (!open || r - l < .66) return;
+  const w = Math.min(.92, r - l - .12), x = (l + r) / 2;
+  const a = x - w / 2, b = x + w / 2, y = sill + .035;
+  const shell = rgb(seed % 2 ? '#e9b468' : '#73b5af'), milk = rgb('#efe8d8'), ink = rgb('#33363d');
+  const toys = ['#b06959', '#efd393', '#679889', '#c393ae'].map(rgb);
+  W.box(a, b, y, y + .57, .015, .223, shell, S.paint, 'b');
+  W.box(a + .054, x, y + .1, y + .41, .223, .232, ink, S.paint, 'btlr');
+  W.box(a, b, y + .57, y + .638, .02, .29, milk, S.steel, 'b');
+  W.box(a, b, y + 1.595, y + 1.827, .018, .22, shell, S.paint);
+  for (const u of [a, b - .038]) W.box(u, u + .038, y + .638, y + 1.595, .135, .21, milk, S.steel, 'bt');
+  W.box(x - .012, x + .012, y + 1.36, y + 1.595, .07, .094, ink, S.steel, 'bt');
+  W.box(x - .051, x + .051, y + 1.284, y + 1.36, .046, .124, trim, S.steel);
+  for (const side of [-1, 1]) {
+    const u = x + side * .108;
+    W.box(Math.min(x, u), Math.max(x, u), y + 1.281, y + 1.303, .073, .091, milk, S.steel);
+    W.box(u - .012, u + .012, y + 1.162, y + 1.3, .076, .098, milk, S.steel);
+    W.box(u - .032, u + .032, y + 1.157, y + 1.174, .071, .103, milk, S.steel);
+  }
+  for (let i = 0; i < 5; i++) {
+    const u = x + (i < 3 ? i - 1 : i - 3.5) * .165, h = y + (i < 3 ? .638 : .777);
+    const c = toys[(i + seed) % 4];
+    W.cyl(u, .112, h, h + .138, .061, .074, near ? 8 : 4, c, S.cloth);
+    if (!near) continue;
+    for (const sign of [-1, 1]) {
+      const e = u + .035 * sign;
+      W.box(e - .019, e + .019, h + .135, h + .173, .096, .129, c, S.cloth, 'b');
+      W.box(e - .008, e + .008, h + .077, h + .093, .169, .181, ink, S.paint, 'btlr');
+    }
+  }
+  if (!near) return;
+  W.cyl(x + .1, .229, y + .638, y + .697, .01, .01, 6, ink, S.steel, false);
+  W.cyl(x + .1, .229, y + .697, y + .736, .028, .027, 8, toys[0], S.paint);
+  W.box(a + .045, b - .045, y + 1.654, y + 1.767, .22, .233, milk, S.lamp, 'btlr');
+}
+
+function desktopWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08, span = b - a;
+  if (!open || span < .56) return;
+  const n = Math.min(4, Math.max(1, Math.floor(span / .8))), y = sill + .065;
+  const frame = rgb('#232427'), blue = rgb('#497682'), green = rgb('#65847b');
+  W.box(a, b, y - .065, y, .02, .327, trim, S.wood, 'lr');
+  for (let i = 0; i < n; i++) {
+    const x = a + span * (i + .5) / n, w = Math.min(.343, span / n * .46), h = y + .121;
+    W.box(x - .104, x + .104, y, y + .019, .033, .169, frame, S.steel, 'b');
+    W.box(x - .026, x + .026, y + .019, h, .056, .094, frame, S.steel, 'bt');
+    W.box(x - w, x + w, h, h + w * 1.18, .036, .09, frame, S.paint);
+    W.box(x - w + .016, x + w - .016, h + .026, h + w * 1.18 - .014, .09, .1,
+      (seed + i) % 2 ? blue : green, S.glass, 'btlr');
+    if (!near) continue;
+    W.box(x - .218, x + .124, y, y + .018, .175, .291, frame, S.paint, 'b');
+    W.box(x + .161, x + .211, y, y + .036, .198, .277, frame, S.paint, 'b');
+    for (let j = 0; j < 4; j++) {
+      const d = .184 + j * .026;
+      W.box(x - .209, x + .116, y + .018, y + .029, d, d + .018, trim, S.paint, 'blr');
+    }
   }
 }
