@@ -96,12 +96,12 @@ function shortenWalk(pair, incoming, outgoing) {
 
 // The middle pin scopes both searches. A traveller walks between the two
 // stops, not via the pin. Common service days do not imply a timed connection.
-export async function findTransfer(a, b, c, context) {
+export async function findTransfer(a, b, c, context, sharedGrid) {
   context.signal.throwIfAborted();
   const start = copyStop(a), via = copyStop(b), end = copyStop(c);
   const direct = separation(start, end), pairs = [];
   const { signal } = context;
-  const grid = await read(directory, signal, 24576);
+  const grid = sharedGrid ?? await read(directory, signal, 24576);
   signal.throwIfAborted();
   const next = { ...planTiles(grid, via, end), routes: new Map(), selected: [], end };
   const first = { ...planTiles(grid, start, via), selected: [], next };
