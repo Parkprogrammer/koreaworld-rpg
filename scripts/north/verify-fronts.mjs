@@ -11,9 +11,11 @@ const pohang=new URL('../../public/app-ext/north-pohang.js',import.meta.url).hre
 const jangchon=new URL('../../public/app-ext/north-jangchon.js',import.meta.url).href;
 const samjiyon=new URL('../../public/app-ext/north-samjiyon.js',import.meta.url).href;
 const haeju=new URL('../../public/app-ext/north-haeju-hotel.js',import.meta.url).href;
+const jangja=new URL('../../public/app-ext/north-jangja-mooring.js',import.meta.url).href;
 const seafront=new Set(['497,-937','497,-936','498,-936']);
 export function facade(atlas,tx,tz) {
   if((tx===236 || tx===237) && tz===-940)return samjiyon;
+  if(tx===-69 && tz===-755)return jangja;
   if(atlas.fronts.some(([x,z])=>x===tx && z===tz))return shops;
   if(tx===-225 && tz===-106)return haeju;
   if(tx===-201 && tz===-316)return jangchon;
@@ -199,6 +201,28 @@ export async function verifyCounters(w,atlas,manifest) {
           return out;
         };
         const plain=await build(homes),shop=await build(shops),mid=await build(shops,'mid');
+        // The moored restaurant replaces this single estimated box.
+        // Its doors, rails and treads load with the quay.
+        if(walls===jangja){
+          assert.deepEqual(row,[-343796,-3774010,-343605,-3773789,4,'meal']);
+          assert.ok(b.hEst&&b.k===1&&b.flags===12&&b.h===16);
+          const boat=await build(walls),far=await build(walls,'mid');
+          assert.deepEqual(boat.wall,far.wall);
+          assert.notDeepEqual(boat.wall.idx,shop.wall.idx);
+          assert.ok(boat.wall.idx.length>3*350);
+          assert.ok(!boat.det&&!far.det&&boat.coll.length===0&&!far.coll);
+          assert.equal(boat.shop,null);
+          // The visible hull goes below water and above the top deck.
+          // Restore the ordinary shop if a measured height arrives.
+          const ys=boat.wall.pos.filter((_,i)=>i%3===1);
+          assert.ok(Math.min(...ys)<276&&Math.max(...ys)>283);
+          const measured=encodeChunk(tx,tz,[{...b,hEst:false}],[]);
+          const a=await render(measured,demBuf,walls,'near');
+          const c=await render(measured,demBuf,shops,'near');
+          assert.deepEqual(a.wall,c.wall);
+          assert.deepEqual(a.coll,c.coll);
+          assert.deepEqual(a.det,c.det);
+        }
         // Keep testing the standard shop over its ordinary wall below.
         // On Chongbong Street the actual worker also draws apartments.
         // Window counts and shop heights can differ from the generic block.

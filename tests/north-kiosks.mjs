@@ -41,6 +41,8 @@ import { pujon } from '../public/app-ext/north-world.js';
 import { createScenery as highlands } from '../public/app-ext/north-pujon-farm.js';
 import { hyoksin } from '../public/app-ext/north-world.js';
 import { createScenery as morning } from '../public/app-ext/north-hyoksin-apron.js';
+import { jangja } from '../public/app-ext/north-world.js';
+import { createScenery as landing } from '../public/app-ext/north-jangja-quay.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -212,6 +214,7 @@ try{
   points.push([ragwon.x,ragwon.z],[ragwon.x-60,ragwon.z+355],[ragwon.x+225,ragwon.z+182]);
   points.push([pujon.x,pujon.z],[pujon.x-90,pujon.z-20],[pujon.x+80,pujon.z+60]);
   points.push([hyoksin.x,hyoksin.z],[hyoksin.x-90,hyoksin.z-20],[hyoksin.x+80,hyoksin.z+60]);
+  points.push([jangja.x,jangja.z],[jangja.x-90,jangja.z-20],[jangja.x+80,jangja.z+60]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -4856,6 +4859,104 @@ try{
       assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
       assert.equal(foot(a,b),undefined);
       console.log('[PASS] Hyoksin route, dial, sleeves, flags and release',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
+  // Both flights lead to the two open doors on the same deck.
+  {
+    const {x,z,angle}=jangja,theta=angle*Math.PI/180;
+    const c=Math.cos(theta),s=Math.sin(theta),at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const n=world.north,place=n.places.find(p=>p.name==='강계 장자강 선착장 (위치 추정)');
+    assert.equal(place?.en,'Jangja River Landing, Kanggye (approximate location)');
+    const [px,pz,yaw]=n.view(place.name,place.x,place.z);
+    const [X,Z]=at(-26.85,38.32),[tx,tz]=at(5.71,69.12);
+    assert.ok(Math.hypot(X-px,Z-pz)<.08&&Math.cos(Math.atan2(tx-px,pz-tz)+yaw)>.999);
+    const old=globalThis.__game,media=globalThis.matchMedia,pref={matches:false};
+    let hourNow=12;
+    globalThis.__game={clockH:()=>hourNow};
+    globalThis.matchMedia=()=>pref;
+    try{
+      const row=landing({T,scene,collider,sites:[jangja],terrain:n.terrain});
+      await row.ready;
+      const still=scene.getObjectByName('KP Jangja landing'),team=scene.getObjectByName('KP Jangja tea');
+      assert.ok(still&&team&&!team.visible);
+      const bed=measure(still,true,false,true),move=measure(team,false,false,true);
+      const light=still.material.emissiveMap;
+      const tris=bed.tris+move.tris,bytes=bed.bytes+move.bytes+light.image.data.byteLength;
+      assert.ok(tris<=42800&&bytes<1520000);
+      const g=still.geometry,foot=row.surface.floor;
+      const count=collider.extra.length;
+      function clear(u,v){
+        const [x,z]=at(u,v),h=Math.max(foot(x,z)??-Infinity,surfaceAt(x,z));
+        assert.ok(!collider.push({x,z},.379,h+.453),[u,v].join(','));
+        return h;
+      }
+      const step=(ms,k='summer',hour=12,pos=jangja)=>{
+        row.watch(()=>({k}),hour,pos);row.frame(ms,pos,hour);
+      };
+      assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+      assert.equal(team.skeleton.bones.length,31);
+      const bones=Object.fromEntries(team.skeleton.bones.map(b=>[b.name,b]));
+      const point=(id,...p)=>new T.Vector3(...p).applyMatrix4(bones[id].matrixWorld);
+      step(3617);
+      const full=g.drawRange.count;
+      assert.ok(team.visible&&full===g.index.count);
+      assert.equal(collider.extra.length,count+1);
+      const cup=point('dinner',-.141,.097,-.402);
+      assert.ok(cup.distanceTo(point('0/flow',0,-.18,.023))<.001);
+      assert.ok(point('0/flow').distanceTo(point('0/urn',0,.107,.232))<.001);
+      const lip=point('2/head',0,-.061,.117);
+      assert.ok(lip.distanceTo(point('2/china',0,.061,-.05))<.006);
+      const wrist=()=>point('0/hand-1');
+      const held=wrist();
+      pref.matches=true;
+      step(4021);
+      const stillHand=wrist();
+      step(6867);
+      assert.ok(held.distanceTo(stillHand)>.05&&stillHand.equals(wrist()));
+      pref.matches=false;
+      for(const u of [-24.94,39.41]){
+        let last=clear(u,28.13);
+        for(let v=28.233;v<=64.61;v+=.115){
+          const h=clear(u,v);
+          assert.ok(h<=last+.001&&last-h<.166);
+          last=h;
+        }
+        assert.ok(Math.abs(last-277.696)<.001);
+      }
+      for(let u=-25;u<40;u+=.185)clear(u,64.74);
+      for(const u of [4.34,23.11])for(let v=64.721;v<72.25;v+=.087)clear(u,v);
+      for(const u of [4.34,23.11]){
+        assert.ok(Math.abs(clear(u,68.24)-277.696)<.001);
+        assert.ok(Math.abs(clear(u,72.31)-277.71)<.001);
+      }
+      for(let u=-6.55;u<28;u+=.145)clear(u,72.19);
+      const [a,b]=at(7.584,74.563),here={x:a,z:b};
+      step(7239,'bare',14);
+      assert.ok(!team.visible&&g.drawRange.count<full&&!still.material.emissiveIntensity);
+      assert.equal(collider.extra.length,count);
+      step(7570,'summer',17,here);
+      assert.ok(!team.visible);
+      step(7890,'summer',19);
+      assert.ok(team.visible&&g.drawRange.count===full&&still.material.emissiveIntensity>0);
+      hourNow=21.5;
+      row.frame(8027,jangja);
+      assert.ok(!team.visible);
+      step(8310,'summer',12,{x:x-149,z});
+      assert.equal(collider.extra.length,count);
+      hourNow=11;
+      row.frame(8751,jangja);
+      assert.ok(team.visible);
+      let freed=false;
+      light.addEventListener('dispose',()=>{freed=true;});
+      row.dispose();row.dispose();
+      assert.ok(freed);
+      assert.equal(bed.getReleased(),3);assert.equal(move.getReleased(),2);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(X,Z),undefined);
+      console.log('[PASS] Jangja stairs, tea, hours, seasons and release',tris,'triangles',bytes,'bytes');
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
