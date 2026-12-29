@@ -31,6 +31,6 @@ node tests/seongsu-streets.mjs && node tests/storefronts.mjs
 node scripts/recolor-hlod.mjs --area seongsu                                       # far city, once after wall colours changed
 ```
 
-New shop walls: `DISTRICT=<row of seongsu in DISTRICTS> node scripts/snu-station/walls.mjs walls.json`, then `fronts.mjs --draft seongsu-AREA walls.json`. After a merge take the `building-colors.json` of `main` and run `build.mjs` again. Fields of a wall entry: `scripts/snu-station/README.md`. Fields of a front: `scripts/snu-station/FRONTS.md`.
+New shop walls: `DISTRICT=6 node scripts/snu-station/walls.mjs walls.json`, then `fronts.mjs --draft seongsu-AREA walls.json`. After a merge take the `building-colors.json` of `main` and run `build.mjs` again. Fields of a wall entry: `scripts/snu-station/README.md`. Fields of a front: `scripts/snu-station/FRONTS.md`.
 
 Trap: a wall whose blue is clearly above its red gets a cladding palette of its own from the shader, unless its style is `glass`. The test checks it.
