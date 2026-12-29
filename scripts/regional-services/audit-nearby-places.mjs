@@ -12,7 +12,9 @@ const { areas, nearby } = JSON.parse(read('app-ext/regional-index.json'));
 const manifest = JSON.parse(read('chunks/manifest.json'));
 const { chunks, chunkSize } = manifest;
 const city = (x, z) => chunks[Math.floor(x / chunkSize) + ',' + Math.floor(z / chunkSize)];
-const queries = {
+// Use --walking to replay the separate 1 km park and public restroom queries.
+const walking = process.argv.includes('--walking');
+const queries = walking ? { park: '근처 공원', restroom: 'public restrooms near me' } : {
   village: '근처 체험마을', museum: 'nearby museum', touristinfo: '근처 관광안내소',
   forest: '가까운 휴양림', attraction: 'tourist attractions nearby', temple: '사찰 주변'
 };
@@ -25,7 +27,13 @@ try {
   for (const [kind, query] of Object.entries(queries)) {
     // The byte map is local to this offline audit only. Each lookup must
     // decode its own responses, without reusing an earlier result.
-    const files = new Map([['nearby-index.json', read('app-ext/regional/nearby-index.json')]]);
+    const name = walking ? 'walking-index.json' : 'nearby-index.json';
+    const files = new Map([[name, read('app-ext/regional/' + name)]]);
+    if (walking) {
+      for (const hash of Object.values(JSON.parse(files.get(name)).groups[kind][1])) {
+        if (typeof hash === 'string') files.set(hash + '.json', read('korea/regional-pages/' + hash + '.json'));
+      }
+    }
     const pointsByKind = [];
     for (const box of nearby[kind]) {
       const file = box.at(-1) + '.json';
@@ -47,7 +55,7 @@ try {
       const [label, x, z] = town;
       if (city(x, z)) continue;
       const distance = ([, a, b]) => (a - x) ** 2 + (b - z) ** 2;
-      const expected = pointsByKind.filter(row => distance(row) <= 5000 ** 2 && !city(row[1], row[2]))
+      const expected = pointsByKind.filter(row => distance(row) <= (walking ? 1000 : 5000) ** 2 && !city(row[1], row[2]))
         .sort((a, b) => distance(a) - distance(b));
       bytes = 0;
       seen.clear();
@@ -55,7 +63,7 @@ try {
       const rows = await civicSearch(query, { x, z }, { chunks, chunkSize });
       searches++;
       assert.equal(rows.length, Math.min(14, expected.length), label);
-      assert.ok(bytes <= 65536 && seen.size <= 4, label);
+      assert.ok(bytes <= 65536 && seen.size <= (walking ? 3 : 4), label);
       maxBytes = Math.max(maxBytes, bytes);
       maxReads = Math.max(maxReads, seen.size);
       if (!rows.length) continue;
