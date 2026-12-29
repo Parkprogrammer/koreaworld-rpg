@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -163,6 +163,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'press') pressWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'propeller') propellerWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'roaster') roasterWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'eomuk') eomukWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -931,4 +932,32 @@ function roasterWindow(W, l, r, sill, trim, near, open, seed) {
     [0, 0, 1], brass, S.steel, [[0, 0], [1, 0], [1, 1], [0, 1]]);
   W.box(x - .086, x + .086, y + .61, y + .68, .19, .228, steel, S.steel);
   W.cyl(x, .213, y + .39, y + .4, radius * .93, radius * .93, 12, rgb('#62402a'), S.wood);
+}
+
+// Busan market counter. Alternating folded fish cakes and round skewers in a divided pan.
+function eomukWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .09, b = r - .09, span = b - a;
+  if (!open || span < .5) return;
+  const n = Math.min(8, Math.floor(span / .2)), y = sill + .26;
+  const steel = rgb('#a5aca9'), stock = rgb('#9c6b36'), stick = rgb('#ead2a3');
+  W.box(a, b, sill, y - .2, .016, .26, trim, S.wood, 'lr');
+  W.box(a, b, y - .2, y, .02, .245, steel, S.steel, 'b');
+  W.box(a + .018, b - .018, y, y + .006, .038, .222, stock, S.paint, 'b');
+  for (let i = 0; i < n; i++) {
+    const x = a + (i + .5) * span / n, h = y + .5 + .11 * rnd(seed, i);
+    W.box(x - .009, x + .009, y, h, .115, .133, stick, S.wood, 'b');
+    if (!near) {
+      W.box(x - .045, x + .045, y, y + .29, .08, .17, stick, S.paint, 'b');
+      continue;
+    }
+    if (i % 2) W.box(x - span / n / 2 - .01, x - span / n / 2 + .01, y, y + .04, .026, .242, steel, S.steel, 'b');
+    for (let j = 0; j < 4; j++) {
+      const v = y + j * .073;
+      if ((i + seed) % 2) W.cyl(x, .122, v, v + .072, .044, .05, 6, stick, S.paint);
+      else {
+        const dx = j % 2 ? .02 : -.02;
+        W.box(x + dx - .067, x + dx + .067, v, v + .071, .055, .184, j % 2 ? stick : rgb('#d6a45d'), S.paint, 'b');
+      }
+    }
+  }
 }
