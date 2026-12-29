@@ -3,6 +3,7 @@ import { CABLEWAYS } from '../cableways/list.js';
 import { EAST } from './east/list.js';
 import { WEST } from './west/list.js';
 import { RESERVE } from './reserve/sites.js';
+import { SKYWATCH } from '../skywatch/list.js';
 import { WATERWORKS } from '../waterworks/list.js';
 import { GROUNDS } from '../grounds/list.js';
 import { STAGES } from '../stages/list.js';
@@ -29,5 +30,6 @@ export const PLACES = [
   ...LIGHTHOUSES.map(p => at(...p)),          // lighthouses of the headlands
   ...WATERWORKS.map(p => at(...p)),          // dams, weirs and estuary barrages, stamp booths of the cycle routes
   ...STAGES.map(p => at(...p)),       // yards of regular folk performances outside Seoul
+  ...SKYWATCH.map(p => at(...p)),          // observatories that open at night
   ...GROUNDS.map(p => at(...p)),       // matches and training at the stadiums, ballparks and velodromes outside Seoul
 ];
