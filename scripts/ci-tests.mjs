@@ -927,6 +927,8 @@ const owners = [
   [/^(?:scripts\/regional-landmarks\/bespoke\/.+\.json|scripts\/regional-landmarks\/build-seoul-kit\.mjs|scripts\/gen-incheon-art-platform\.mjs|scripts\/regional-landmarks\/heritage\/.+\.mjs|scripts\/lib\/(?:modern-kit|heritage-park-kit|level-ground)\.mjs|public\/data\/landmarks-meta\.json)$/, ['bespoke-landmarks']],
   [/^(?:scripts\/regional-landmarks\/(?:floors\/.+\.mjs|bespoke\/.+\.json)|tests\/landmark-floors\.mjs)$/, ['landmark-floors', 'bespoke-landmarks']],
   [/^scripts\/(?:regional-landmarks\/(?:bespoke\/[^/]+\.json|register-bespoke\.mjs)|lib\/(?:bespoke-sites|lawn-nodes)\.mjs)$/, ['bespoke-terraces']],
+  [/^(?:scripts\/(?:gen-lct|lib\/haeundae\/lct(?:-[a-z]+)?)\.mjs|public\/models\/heroes\/(?:busan-bifc|haeundae-lct(?:-a|-b|-mall)?)\.glb)$/, ['busan-landmarks', 'haeundae-beach']],
+  [/^(?:scripts\/(?:gen-haeundae-hotels|lib\/haeundae\/(?:hotel-glass|westin|grand-josun|paradise|pale-de-cz))\.mjs|(?:public\/models\/heroes|scripts\/regional-landmarks\/bespoke)\/haeundae-(?:westin-josun|grand-josun|paradise-busan|pale-de-cz)\.(?:glb|json))$/, ['haeundae-beach', 'bespoke-landmarks', 'bespoke-terraces']],
   [/^(?:public\/models\/heroes\/[^/]+\.glb|scripts\/regional-landmarks\/reusable\/[^/]+\.json)$/, ['leveled-landmarks']],
   // Box yaw is absolute. Compare each corner with its GLB before a rotated
   // terrace reaches a public walk, and try both ends of the suspension bridge.
