@@ -23,6 +23,14 @@ A low canopy shelters the two sets of auditorium doors below a separate high roo
 
 An oblique approach to the gallery left less than 4 cm between a pier and the camera. The piers moved and jambs now close the gaps beside the glass. The checks include four sight lines towards the jambs and diagonal approaches beside the piers. At both corners of the square the sloping verge meets the paving and stops short of the road.
 
+좌석과 조형물 위치는 [Overture Maps Foundation과 OpenStreetMap 기여자들의 지점 자료](../../data/grounds/points.json.gz)를 참고했다. 2026-12-16.0 버전이며 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)이 적용된다. 포장 위 좌석 14개를 광장 높이에 맞췄다. 좌석 모양과 각도는 추정했고, 통행로와 비탈을 피해 일부 위치를 조정했다.
+
+The locations of the seats and artwork follow the [point data from Overture Maps Foundation and OpenStreetMap contributors](../../data/grounds/points.json.gz), release 2026-12-16.0, under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Fourteen seats stand at plaza level. Their forms and angles are estimates. Some positions were adjusted to keep the paths and sloping edges clear.
+
+동쪽 원형 포장 위의 아치, 지붕 아래 마주 선 금속판, 기둥의 부조는 게임용으로 새로 디자인했다. 아치 안쪽과 양쪽 면의 조명, 공연장과 전시장 글자의 야간 조명은 추정이다.
+
+The arch on the circular paving, the folded metal under the canopy and the relief on the pier are original designs for the game. The lighting on the arch and the theatre and gallery signs is estimated.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 3동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 76개 경로를 각각 왕복했다. 총 143,364스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 30스텝은 높이 차가 20cm 이상이었다. 최대 23.55cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 14.78cm였다.
@@ -35,7 +43,7 @@ We measured the gap between the camera and the model on 197 views at the entranc
 
 ## 재생성 / Reproduction
 
-GLB 1,112,196 bytes, 18,287 triangles, 2 draws.
+GLB 1,206,776 bytes, 19,715 triangles, 2 draws.
 
 ```sh
 node scripts/gen-hanam-arts-center.mjs

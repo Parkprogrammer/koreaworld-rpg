@@ -3,7 +3,7 @@
 // on its own axis, about 62 degrees from the two wings of the court.
 // Roof setbacks, steps, openings and finishes are estimates.
 import {addBox,addStrut,addBlob,mulberry32} from './lib/heritage-park-kit.mjs';
-import {outward,rect,ellipse,prism,parapet,farBox,letters,toLocal} from './lib/modern-kit.mjs';
+import {outward,rect,ellipse,prism,parapet,farBox,toLocal} from './lib/modern-kit.mjs';
 import {civicGlass} from './lib/civic-glass.mjs';
 import {civicGrade} from './lib/civic-grade.mjs';
 import {writeLandmarkPads} from './lib/landmark-pads.mjs';
@@ -80,7 +80,10 @@ function frame(X,Z,turn){
     const [u,q]=p((a+d)/2,(v+w)/2);
     far.push(farBox(u,q,d-a,w-v,y,h-y,hex,ry,turn));
   }
-  const sign=(text,x,y,z,h)=>letters(remap,text,{x,y,z,h,hex:ink,weight:.094,track:.254,depth:.022});
+  function sign(text,u,y,v,h){
+    const [x,z]=p(u,v);
+    skin.channelLetters(text,{x,y,z,h,dir:[c,-s],hex:ink,weight:.094,track:.254,depth:.022},'sky');
+  }
   return {xyz,remap,p,box,front,barrier,ashlar,mass,sign};
 }
 const main=frame(-46.91,-11.76,1.0795);
@@ -453,7 +456,7 @@ for(let k of [a+corner-.024,d-corner+.024]){
   rail(k,w+.129,k,w+run-.047,entry+.236);
   rail(k<a+4?a-.059:d+.052,w+.121,k,w+.121);
 }
-letters(b,'어울마당',{x:20.41,y:stage+1.46,z:v+.044,h:.581,weight:.106,track:.28,depth:.019,hex:ink});
+skin.channelLetters('어울마당',{x:20.41,y:stage+1.46,z:v+.044,h:.581,weight:.106,track:.28,depth:.019,hex:ink},'sky');
 // Lay the boards at right angles to the stair. Two contrasting
 // lines mark the front edge of the performance floor.
 for(let j=0;j<12;j++){
@@ -653,6 +656,112 @@ for(const [u,v] of [[-13.71,23.829],[-6.48,23.829],[17.441,22.54],[6.201,-17.541
   }
   solid(rect(u-1.958,u+1.958,v-.432,v+.438),entry+.466);
 }
+
+// These benches are on the raised plaza. The ground layer will
+// leave the plaza clear, so seat them on the paving in this model.
+// Positions follow data/grounds/points.json.gz (OpenStreetMap via
+// Overture Maps). Backs and finishes are estimated. Keep the ends
+// off the sloping returns and leave the diagonal to the doors open.
+function plazaBench(u,v,yaw,back=true){
+  const seat=frame(u,v,yaw);
+  const oak=0xa57345;
+  for(const x of [-.62,.62])
+    seat.box(x-.085,x+.085,entry-.026,entry+.394,-.282,.201,iron);
+  for(let i=-1;i<=1;i++){
+    const z=i*.151;
+    seat.box(-.85,.85,entry+.387,entry+.45,z-.069,z+.069,
+      i===0?oak:0x996841,0,{bottom:true});
+  }
+  if(back){
+    seat.box(-.847,.847,entry+.382,entry+.865,-.294,-.235,oak,0,{bottom:true});
+    for(const h of [.552,.712])quad(seat.front(-.845,.845,entry+h,entry+h+.013,-.233),0x563a24);
+  }
+  seat.barrier(-.855,.855,-.3,.227,entry+(back?.867:.453));
+}
+for(const [u,v,yaw] of [
+  [-26.58,17.3,1.0795],[-28.13,20.91,1.0795],
+  [-11.04,-16.74,1.494],[-10.04,-12.52,1.494],
+  [-8.78,-24.56,2.279],[-16.26,-27.91,2.267],
+  [66.76,-17.18,PI/2],[66.85,-27.64,PI/2],
+  [71.36,-23.65,-PI/2],[71.61,-12.71,-PI/2],
+  [71.63,-16.28,-PI/2],[71.62,-27.36,-PI/2]
+])plazaBench(u,v,yaw);
+plazaBench(-5.23,-22.26,2.267,false);
+{
+  const seat=frame(-12.45,-26.53,2.267);
+  seat.box(-.73,.73,entry-.02,entry+.45,-.242,.242,stone);
+  seat.barrier(-.74,.74,-.25,.25,entry+.452);
+}
+
+// Three art locations follow the same survey. Only the positions
+// are mapped. The arch, folded metal and pier relief are new designs.
+// Set the feet of the arch either side of the crossing.
+{
+  const arch=frame(64.005,10.655,Math.atan2(-2.67,1.75));
+  const r=hypot(.875,1.335),spring=entry+1.984;
+  const face=0x317b8c,edge=0xa8ced1;
+  for(const p of [-r,r]){
+    arch.box(p-.21,p+.21,entry-.061,entry+.192,-.231,.231,slate);
+    arch.barrier(p-.224,p+.224,-.239,.239,spring+.143);
+  }
+  const section=(a,h)=>{
+    const point=(t,w)=>arch.xyz([(r+t)*cos(a),h+(1.284+t)*sin(a),w]);
+    return [point(.123,.154),point(-.123,.154),point(-.123,-.154),point(.123,-.154)];
+  };
+  // An inlaid light strip between the two metal edges stays visible
+  // from both approaches. Split the skin along the strip to avoid
+  // drawing a second face over it.
+  function band(A,B,C,D){
+    const mix=(a,b,t)=>a.map((v,i)=>v+t*(b[i]-v));
+    const l=mix(A,D,.371),m=mix(B,C,.371),p=mix(A,D,.629),q=mix(B,C,.629);
+    quad([A,B,m,l],face);
+    lit([l,m,q,p],'warm');
+    quad([p,q,C,D],face);
+  }
+  let prev=section(0,entry+.16);
+  for(let i=0;i<=15;i++){
+    const a=min(i,14)*PI/14;
+    const next=section(a,i===15?entry+.16:spring);
+    const [A,B,C,D]=prev,[E,F,G,H]=next;
+    band(A,E,F,B);
+    band(C,G,H,D);
+    quad([A,D,H,E],edge);
+    if(i>=5&&i<=10)lit([B,F,G,C],'warm');
+    else quad([B,F,G,C],alloy);
+    if(i>0&&i<15){
+      const t=(i-1)*PI/14;
+      const x=(p,w)=>(r+w)*cos(p),y=(p,w)=>spring+(1.284+w)*sin(p);
+      arch.barrier(min(x(a,-.135),x(a,.135)),max(x(t,-.135),x(t,.135)),
+        -.17,.17,max(y(a,.136),y(t,.136)),min(y(a,-.14),y(t,-.14)));
+    }
+    prev=next;
+  }
+}
+
+// Opposed folds pick up the light under the canopy. Each sheet
+// turns back at its head and the centre line stays clear.
+for(const [u,s,h] of [[52.76,1,2.71],[55.24,-1,3.38]]){
+  const fold=frame(u,-1.97,s*.346);
+  fold.box(-.368,.368,entry-.061,entry+.254,-.379,.379,slate);
+  fold.box(-.133,.133,entry+.226,entry+h,-.137,.137,0xad562e);
+  for(const k of [-1,1]){
+    const a=fold.xyz([-.298*k,entry+.226,.228*s*k]);
+    const d=fold.xyz([.271*k,entry+h-.162,.153*s*k]);
+    rod(a,d,.084,k===s?alloy:0xd58d4a);
+    rod(d,fold.xyz([0,entry+h-.056,0]),.077,steel);
+    const lens=fold.front(-.037,.037,entry+.31,entry+h-.115,.141*k);
+    lit(k>0?lens:lens.reverse(),'warm');
+  }
+  fold.barrier(-.387,.387,-.389,.389,entry+h+.019);
+}
+// A narrow bronze panel wraps the base of the gallery pier.
+box(48.947,49.346,entry+.545,entry+2.113,11.987,12.357,iron,0,{bottom:true});
+for(let j=0;j<7;j++){
+  const m=entry+.621+j*.201,w=.058+.061*(.5+.5*sin(j*1.03));
+  box(48.933-j*.009,48.97,m,m+.151,12.172-w,12.172+w,j%2?0xb76f34:0xe3bc7e,0,{bottom:true});
+  lit([[48.942,m,12.013],[48.942,m,12.037],[48.942,m+.151,12.037],[48.942,m+.151,12.013]],'warm');
+}
+solid(rect(48.866,49.348,11.983,12.361),entry+2.12);
 
 // Short curved heads light the terrace, one on each side of the walk.
 function lamp(u,v,s){

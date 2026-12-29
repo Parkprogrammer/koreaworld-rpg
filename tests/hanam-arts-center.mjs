@@ -19,7 +19,44 @@ await checkCivic({
   id:'hanam-arts-center',x:20220,z:2450,ry:-.659,h:32.24,dem:27,
   hidden:[4,12,12],excludeYards:true,fallback:31.5,
   clearance:3.2,meshClearance:3.2,
-  check({wall,walk,roof,sight,floor}){
+  check({wall,walk,roof,sight,floor,nightAt}){
+    // Check the seat top below the porch, both rows of the east
+    // promenade and the smaller seats along the auditorium walk.
+    for(const [u,v] of [[-26.58,17.3],[-28.13,20.91],[-5.23,-22.26],[-11.04,-16.74],
+      [-8.78,-24.56],[-12.45,-26.53],[-10.04,-12.52],[-16.26,-27.91],
+      [66.76,-17.18],[66.85,-27.64],[71.36,-23.65],[71.61,-12.71],[71.63,-16.28],[71.62,-27.36]]){
+      wall(u,v,y+.38,true);
+      roof?.(u,v,y+.45,.011,y+.652);
+    }
+    // The southern path ends beside a porch seat. Check the last
+    // step in each direction, where the short end meets the walk.
+    walk(path([-29.37,25.1],[-29.37,21.68]));
+    walk(path([69.16,-27.93],[69.16,-10.16]));
+    walk(path([-11.8056,-12.8248],[-9.47,-16.49],[-1.56,-18.65]));
+    // Two routes cross below the openwork piece at the east.
+    // The camera must stop at both supports and the crown.
+    for(const [u,v] of [[63.13,9.32],[64.88,11.99],[52.76,-1.97],[55.24,-1.97],[49.01,12.172]])
+      wall(u,v,y+1.42,true);
+    roof?.(64.005,10.655,y+3.391,.009);
+    wall(64.005,10.655,y+3.3,true);
+    wall(64.005,10.655,y+1.79,false);
+    walk(path([64.119,16.12],[64.119,5.83]));
+    walk(path([62.15,15.29],[62.15,5.83]));
+    for(const v of [8.54,10.1,11.068,12.91])
+      walk(path([67.87,v],[60.63,v]));
+    walk(path([53.91,-5.25],[53.91,2.31]));
+    roof?.(52.76,-1.97,y+2.71,.011,y+5.7);
+    roof?.(55.24,-1.97,y+3.38,.011,y+5.7);
+    // Cast through the visible band on both sides. The unlit metal
+    // and the luminous inlay need to meet at the same depth.
+    if(nightAt){
+      const r=Math.hypot(.875,1.335);
+      const point=(p,w)=>[64.005+(.875*p-1.335*w)/r,10.655+(1.335*p+.875*w)/r];
+      for(const x of [-r,r])for(const side of [-1,1]){
+        const rgb=nightAt(...point(x,side*1.41),y+1.54,...point(x,side*.154));
+        assert.deepEqual([...rgb],[255,212,134]);
+      }
+    }
     // The five roof lights follow the large hall, not the axis of
     // the forecourt. The court must stay open directly below the sky.
     for(let i=0;i<5;i++){
