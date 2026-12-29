@@ -1,5 +1,14 @@
 # 제주도립미술관 / Jeju Museum of Art
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](jeju-art-museum-review.jpg)
+
+왼쪽은 교체 전(`15cee3e50`), 오른쪽은 교체 후(`4dbe3a1a7`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`15cee3e50`, left) and after (`4dbe3a1a7`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 33.4527395, 126.4888179, 방향은 101.04°, 높이는 3.32059m, 상하 각도는 1.93°, 시야각은 60°다.
+
+The last pair above was captured at 13:00 in clear summer weather. Camera settings were 33.4527395, 126.4888179 (latitude, longitude), heading 101.04°, height 3.32059 m, pitch 1.93° and field of view 60°.
 
 ## 위치와 자료 / Site and references
 
@@ -25,6 +34,12 @@ In the first model the eye on the lawn was about 22 cm below the water. Moving t
 작품과 포스터의 도안은 새로 만들었다. 고리 모양의 청동 조형물과 타일 무늬, 수면에 비치는 색은 추정이다. 물은 다리 아래 10.4cm부터 바닥까지 6cm만 표현했다. 물가에서 발이 갑자기 떨어지지 않도록 가장자리와 바닥의 단차를 16.4cm로 잡았다.
 
 The bronze loops, coloured panels and painted reflections are original interpretations. Water begins 10.4 cm below the bridge and covers a shallow bed by 6 cm. The 16.4 cm drop keeps the edge traversable.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](jeju-art-museum.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 

@@ -1,5 +1,14 @@
 # 전북도립미술관 / Jeonbuk Museum of Art
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](jeonbuk-art-museum-review.jpg)
+
+왼쪽은 교체 전(`15cee3e50`), 오른쪽은 교체 후(`4dbe3a1a7`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`15cee3e50`, left) and after (`4dbe3a1a7`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 35.7278043, 127.1078316, 방향은 -91.26°, 높이는 17.6442m, 상하 각도는 -1.49°, 시야각은 68°다.
+
+The last pair above was captured at 13:00 in clear summer weather. Camera settings were 35.7278043, 127.1078316 (latitude, longitude), heading -91.26°, height 17.6442 m, pitch -1.49° and field of view 68°.
 
 ## 위치와 자료 / Site and references
 
@@ -26,6 +35,12 @@ A low arcade links three gallery blocks above the sloping lawn. A separate glass
 라운지 모서리에서 계단 그림이 좌우로 뒤집히고 지붕 두 면이 겹쳐 보이던 부분을 고쳤다. 조형물은 잔디밭을 가로지르는 길에서 2.35m 더 떨어뜨렸다. 회랑은 기둥 사이를 끝까지 걸을 수 있다. 라운지 문 앞에서 시선을 들 때 유리와 겹쳐 보이던 문틀에는 별도 카메라 경계를 두었다.
 
 The stair image along the side of the lounge was reversed, and two roof surfaces overlapped. Correcting both details and moving the sculpture 2.35 m away from the crossing leaves a clear view of the approach. The arcade stays open between the columns. The door frame has separate camera stops so that looking up at the glass from the threshold keeps the frame in view.
+
+![낮과 밤의 같은 장소 / The same views by day and at night](jeonbuk-art-museum.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
 
 ## 보행과 시야 / Walking and sight lines
 
