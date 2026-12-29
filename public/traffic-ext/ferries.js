@@ -305,10 +305,11 @@ export function createFerries({ THREE, scene, assetUrl }) {
     if (service) { service.sync(); clock = service.now() / 1000; } else clock += dt; cars.begin();
     const h = hour(), ok = inService(h) && !gale() && !fogHold(), solids = solidsOf(), st0 = G()?.st, veh = vehicle();
     for (const b of bodies.values()) b.seen = false;
-    let firstSlip = 6, lastSlip = -1;
+    let firstSlip = 6, lastSlip = -1, nearRoute = false;
     let nf = 0, nr = 0, nw = 0, dNear = 1e9, deckCar = false; const queued = [], aboard = [];
     for (const r of R) {
       if (!r.T.near(P.x, P.z)) { r.run = false; r.now = null; queued.push(0); aboard.push(0); continue; }
+      nearRoute = true;
       // Keep terrain and solids cached, but submit only the nearby route's span.
       for (const e of ['a', 'b']) {
         const j = r.i * 2 + (e === 'b');
@@ -477,7 +478,9 @@ export function createFerries({ THREE, scene, assetUrl }) {
       FM.geometry = fGeo[l] ||= boatGeo(THREE, l === 2 ? details.carFerry(false) : carFerry(l, false)); fMat.userData.lit.value = litAt(tod) * (ok ? 0.9 : 0.4);
       RM.geometry = rGeo[lr] ||= boatGeo(THREE, carFerryRamp(lr)); }
     FM.count = nf; RM.count = nr; WM.count = nw; FM.visible = nf > 0; RM.visible = nr > 0; WM.visible = nw > 0; for (const m of [FM, RM, WM]) m.instanceMatrix.needsUpdate = true;
-    cars.end(P);
+    // Keep empty batches during a sailing, release them outside all routes.
+    if (nearRoute) cars.end(P);
+    else if (cars.meshes.length) cars.dispose();
     api.stats = { routes: R.length, ferries: nf, cars: cars.count, queued, aboard, hour: h, on: ok };
   };
   /** Timetable of route i (order of api.routes): at = berth it lies at or null, left = seconds to the next departure, on = running. null when far away */
