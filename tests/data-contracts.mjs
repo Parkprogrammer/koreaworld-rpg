@@ -20,6 +20,8 @@ import { REGIONS } from '../public/traffic-ext/bases.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs as villageHubs } from '../public/journey/township-villages.js';
 import { townshipHubs } from '../public/journey/township-index.js';
+import { districts as arrivalDistricts } from '../public/journey/township-arrivals/districts.js';
+import { checkDistrict as checkArrivals } from '../public/journey/township-arrivals/core.js';
 import { areas as cycleAreas } from '../public/journey/trails/cycle-roads/areas.js';
 import { decode as decodeCycleRoads } from '../public/journey/trails/cycle-roads/catalog.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
@@ -464,6 +466,13 @@ const trailPacks = new Set(json('trails/catalog.json').rows.map(row => {
   assert.ok(Number.isSafeInteger(row.pack) && row.pack >= 0);
   return 'trails/pack-' + row.pack + '.json';
 }));
+for (const [district, id, url] of arrivalDistricts) {
+  const name = 'township-arrivals/' + id + '.json';
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name), name);
+  checkArrivals(json(name), district, id);
+  buildConsumers[name] = ['public/journey/township-arrivals/districts.js'];
+}
 // Check the generated URL against each hub identity, including its coordinates.
 // The complete inventory check below also rejects abandoned pages.
 const missingGuides = new Set(terminalGuides);
