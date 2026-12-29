@@ -28,14 +28,15 @@ const reach = l => THIGH_LONG * cos(l[0]) + SHIN_LONG * cos(l[0] + l[2]);
 export const sink = p => LEG - max(reach(p.legs[0]), reach(p.legs[1]));
 
 export function posePerformer(R, b, p) {
-  const down = p.plant ? sink(p) : 0;
+  // who stands leans from the hips: the legs stay upright under a bow
+  const down = p.plant ? sink(p) : 0, bow = p.plant ? p.pitch : 0, lean = p.plant ? p.roll : 0;
   R.body(b, p.x, p.y + (HIP - down) * p.size, p.z, p.yaw, p.pitch, p.roll, p.size);
   R.joint(b + HEAD, b, 0, NECK, 0, p.head[0], p.head[2], p.head[1]);
   for (let i = 0; i < 2; i++) {
     const s = i ? -1 : 1, a = p.arms[i], l = p.legs[i];
     R.joint(b + ARM[i], b, s * REACH, SHOULDER, 0, a[0], a[1]);
     R.joint(b + FOREARM[i], b + ARM[i], 0, -UPPER, 0, a[2]);
-    R.joint(b + THIGH[i], b, s * .09, 0, 0, l[0], l[1]);
+    R.joint(b + THIGH[i], b, s * .09, 0, 0, l[0] - bow, l[1] - lean);
     R.joint(b + SHIN[i], b + THIGH[i], 0, -THIGH_LONG, 0, l[2]);
   }
 }

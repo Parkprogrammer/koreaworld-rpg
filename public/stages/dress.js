@@ -58,12 +58,12 @@ function torso(T, b, { robe, vest = robe, hem = .06, skirt, sash, bands }) {
 function limbs(T, b, { robe, legs = 0xe9e4d8, cuffs, vest }) {
   for (let i = 0; i < 2; i++) {
     const arm = vest ? WHITE : robe;
-    T.skin(b + ARM[i], [at(.02, 0, 0, .058, .06, arm), at(-UPPER / 2, 0, 0, .062, .06), at(-UPPER - .02, 0, 0, .055, .055)], 6);
-    T.skin(b + FOREARM[i], [at(.03, 0, 0, .055, .055, arm), at(-.19, 0, 0, .058, .056), at(-.2, 0, 0, .03, .03, SKIN), at(-.25, 0, 0, .036, .03), at(-.31, 0, .006, .03, .022)], 6);
-    if (cuffs) T.skin(b + FOREARM[i], [at(-.17, 0, 0, .06, .05, cuffs), at(-.4, 0, .02, .085, .03), at(-.72, 0, .05, .1, .014)], 6);
-    T.skin(b + THIGH[i], [at(.06, 0, 0, .09, .1, legs), at(-.2, 0, 0, .092, .097), at(-THIGH_LONG - .02, 0, 0, .072, .075)], 7);
-    T.skin(b + SHIN[i], [at(.03, 0, 0, .074, .077, legs), at(-.18, 0, -.005, .07, .073), at(-.3, 0, 0, .045, .05), at(-.38, 0, 0, .042, .046, WHITE)], 7);
-    T.skin(b + SHIN[i], [at(-SHIN_LONG - .045, 0, .045, .042, .125, 0xe8e2d2), at(-SHIN_LONG + .015, 0, .02, .043, .08), at(-SHIN_LONG + .02, 0, .02, .01, .01)], 7);
+    T.skin(b + ARM[i], [at(.02, 0, 0, .058, .06, arm), at(-UPPER / 2, 0, 0, .062, .06), at(-UPPER - .02, 0, 0, .055, .055)], 5);
+    T.skin(b + FOREARM[i], [at(.03, 0, 0, .055, .055, arm), at(-.19, 0, 0, .058, .056), at(-.2, 0, 0, .03, .03, SKIN), at(-.25, 0, 0, .036, .03), at(-.31, 0, .006, .03, .022)], 5);
+    if (cuffs) T.skin(b + FOREARM[i], [at(-.17, 0, 0, .06, .05, cuffs), at(-.4, 0, .02, .085, .03), at(-.72, 0, .05, .1, .014)], 5);
+    T.skin(b + THIGH[i], [at(.06, 0, 0, .09, .1, legs), at(-.2, 0, 0, .092, .097), at(-THIGH_LONG - .02, 0, 0, .072, .075)], 6);
+    T.skin(b + SHIN[i], [at(.03, 0, 0, .074, .077, legs), at(-.18, 0, -.005, .07, .073), at(-.3, 0, 0, .045, .05), at(-.38, 0, 0, .042, .046, WHITE)], 6);
+    T.skin(b + SHIN[i], [at(-SHIN_LONG - .045, 0, .045, .042, .125, 0xe8e2d2), at(-SHIN_LONG + .015, 0, .015, .035, .07)], 6);
   }
 }
 function face(T, h) {
@@ -80,8 +80,9 @@ const HATS = {
   plume(T, h) { HATS.felt(T, h); T.skin(h, [at(.36, 0, 0, .012, .012, WHITE), at(.43, 0, .02, .085, .085), at(.5, 0, .03, .07, .07), at(.54, 0, .03, .01, .01)], 8); },
   /** peak of folded paper with paper flowers */
   peak(T, h) {
-    T.skin(h, [at(.17, 0, 0, .105, .125, WHITE), at(.3, 0, 0, .06, .1), at(.42, 0, 0, .012, .03)], 8);
-    [[0, .43, 0, RED], [.05, .33, .06, YELLOW], [-.05, .33, .06, 0xe58aa8], [0, .27, .115, BLUE], [.05, .33, -.06, 0xe58aa8], [-.05, .33, -.06, YELLOW]].forEach(([x, y, z, c]) => T.skin(h, [at(y - .035, x, z, .015, .015, c), at(y, x, z, .048, .048), at(y + .035, x, z, .012, .012)], 6));
+    T.skin(h, [at(.165, 0, 0, .1, .12, WHITE), at(.29, 0, 0, .05, .1), at(.38, 0, 0, .012, .03)], 7);
+    // five heads of ruffled paper, a wide lighter one round a small dark one
+    [[0, .41, -.01, RED], [.085, .3, .055, YELLOW], [-.085, .3, .055, 0xe58aa8], [.085, .3, -.075, 0xe58aa8], [-.085, .3, -.075, YELLOW], [0, .3, .12, WHITE]].forEach(([x, y, z, c]) => T.skin(h, [at(y - .05, x, z, .035, .035, c), at(y, x, z, .08, .08), at(y + .045, x, z, .02, .02)], 6));
   },
   gat(T, h) { T.skin(h, [at(.215, 0, 0, .23, .23, FELT), at(.228, 0, 0, .085, .09), at(.36, 0, 0, .072, .075), at(.365, 0, 0, .01, .01)], 12); },
   paeraengi(T, h) { T.skin(h, [at(.2, 0, 0, .18, .18, 0xb99a5c), at(.215, 0, 0, .09, .095), at(.3, 0, 0, .07, .075), at(.32, 0, 0, .01, .01)], 10); for (const s of [-1, 1]) T.skin(h, [at(.25, s * .08, .02, .01, .01, WHITE), at(.29, s * .1, .02, .045, .045), at(.33, s * .1, .02, .01, .01)], 6); },
@@ -98,12 +99,12 @@ const HOLD = {
   biggong(T, b) { T.skin(b + FOREARM[0], [[-.05, -.52, .02, .19, .19, 0xb98a2a], [.03, -.52, .02, .2, .2]], 13, false).box(b + FOREARM[0], RED, 0, -.31, .02, .012, .1, .012); stick(T, b + FOREARM[1], .1, .24); T.skin(b + FOREARM[1], [[0, -.27, .2, .02, .02, RED], [0, -.27, .25, .04, .04], [0, -.27, .3, .02]], 6, false); },
   /** the hourglass drum hangs in front of the hips, the deep side to the left */
   janggu(T, b) {
-    T.skin(b, [[-.3, .03, .27, .135, .135, SKINHEAD], [-.29, .03, .27, .14, .14, RED], [-.17, .03, .27, .115, .115], [-.05, .03, .27, .045, .045], [.05, .03, .27, .045], [.17, .03, .27, .12, .12], [.29, .03, .27, .14, .14], [.3, .03, .27, .135, .135, SKINHEAD]], 10, false);
+    T.skin(b, [[-.3, .03, .27, .135, .135, SKINHEAD], [-.29, .03, .27, .14, .14, RED], [-.17, .03, .27, .115, .115], [-.05, .03, .27, .045, .045], [.05, .03, .27, .045], [.17, .03, .27, .12, .12], [.29, .03, .27, .14, .14], [.3, .03, .27, .135, .135, SKINHEAD]], 9, false);
     for (const x of [-.305, .305]) T.skin(b, [[x, .03, .27, .16, .16, SKINHEAD], [x * 1.03, .03, .27, .16, .16]], 11, false);
-    for (let i = 0; i < 8; i++) { const a = i / 4 * Math.PI, y = .03 + Math.cos(a) * .15, z = .27 + Math.sin(a) * .15; T.box(b, WHITE, 0, y, z, .6, .008, .008); }
+    for (let i = 0; i < 6; i++) { const a = i / 3 * Math.PI; T.skin(b, [[-.3, .03 + Math.cos(a) * .15, .27 + Math.sin(a) * .15, .005, .005, WHITE], [.3, .03 + Math.cos(a) * .15, .27 + Math.sin(a) * .15, .005]], 3, false); }
     T.box(b, WHITE, .02, .27, .15, .05, .5, .012, { rz: -.55, rx: -.25 }); stick(T, b + FOREARM[1], .06, .3); stick(T, b + FOREARM[0], .04, .24); T.box(b + FOREARM[0], WOOD, 0, -.27, .19, .045, .045, .045);
   },
-  buk(T, b) { T.skin(b, [[-.17, .02, .3, .19, .19, SKINHEAD], [-.16, .02, .3, .2, .2, 0x9a4a26], [0, .02, .3, .215, .215], [.16, .02, .3, .2, .2], [.17, .02, .3, .19, .19, SKINHEAD], [.172, .02, .3, .01, .01]], 11, false).skin(b, [[-.17, .02, .3, .19, .19, SKINHEAD], [-.172, .02, .3, .01, .01]], 11, false); T.box(b, WHITE, .02, .28, .15, .05, .5, .012, { rz: -.5, rx: -.25 }); stick(T, b + FOREARM[1], .08, .34); },
+  buk(T, b) { T.skin(b, [[-.17, .02, .3, .19, .19, SKINHEAD], [-.16, .02, .3, .2, .2, 0x9a4a26], [0, .02, .3, .215, .215], [.16, .02, .3, .2, .2], [.17, .02, .3, .19, .19, SKINHEAD], [.172, .02, .3, .01, .01]], 9, false).skin(b, [[-.17, .02, .3, .19, .19, SKINHEAD], [-.172, .02, .3, .01, .01]], 9, false); T.box(b, WHITE, .02, .28, .15, .05, .5, .012, { rz: -.5, rx: -.25 }); stick(T, b + FOREARM[1], .08, .34); },
   sogo(T, b) { T.skin(b + FOREARM[0], [[-.025, -.42, .02, .1, .1, SKINHEAD], [-.022, -.42, .02, .108, .108, RED], [.022, -.42, .02, .108], [.025, -.42, .02, .1, .1, SKINHEAD]], 11, false).box(b + FOREARM[0], WOOD, 0, -.28, .02, .022, .1, .022); stick(T, b + FOREARM[1], .06, .24); },
   fan(T, b) { for (let i = 0; i < 7; i++) T.box(b + FOREARM[1], i % 2 ? WHITE : 0xe9d9b0, (i - 3) * .045, -.42 + Math.abs(i - 3) * .018, .012, .05, .26, .005, { rz: (i - 3) * .24 }); },
   whip(T, b) { T.skin(b + FOREARM[1], [[0, -.27, -.05, .012, .012, WOOD], [0, -.27, .5, .008, .008, WOOD], [0, -.4, .8, .005, .005, RED]], 5, false); },
@@ -111,8 +112,8 @@ const HOLD = {
 /** Two people under one hide of white hair: the first carries the head, the second is the back (E0042860, scene 1) */
 function lion(T, b, role) {
   const HIDE = 0xece6d8, head = role === 'lionhead';
-  T.skin(b, [at(-.26, 0, -.02, .33, .3, HIDE), at(.05, 0, -.04, .36, .33), at(.38, 0, -.02, .34, .3), at(.62, 0, .02, .2, .2)], 9);
-  for (let i = 0; i < 26; i++) { const a = i * 2.4, y = -.2 + (i % 9) * .09; T.box(b, i % 3 ? 0xf6f2e8 : 0xd9cfba, Math.sin(a) * .35, y, Math.cos(a) * .32, .05, .3, .03, { ry: a, rx: -.18 }); }
+  T.skin(b, [at(-.26, 0, -.02, .33, .3, HIDE), at(.05, 0, -.04, .36, .33), at(.4, 0, -.02, .35, .31), ...(head ? [at(.62, 0, .02, .2, .2)] : [at(.75, 0, 0, .34, .3), at(1.02, 0, .02, .28, .25), at(1.1, 0, .02, .1, .1)])], 9);
+  for (let i = 0; i < (head ? 22 : 34); i++) { const a = i * 2.4, y = -.2 + (i % 9) * (head ? .09 : .13); T.box(b, i % 3 ? 0xf6f2e8 : 0xd9cfba, Math.sin(a) * .35, y, Math.cos(a) * .32, .05, .3, .03, { ry: a, rx: -.18 }); }
   for (let i = 0; i < 2; i++) { T.skin(b + THIGH[i], [at(.06, 0, 0, .12, .13, HIDE), at(-THIGH_LONG, 0, 0, .1, .1)], 7); T.skin(b + SHIN[i], [at(.03, 0, 0, .1, .1, HIDE), at(-.32, 0, 0, .09, .1), at(-.44, 0, .05, .07, .15, 0xcbbf9f)], 7); }
   if (!head) { T.skin(b, [at(-.2, 0, -.34, .05, .05, HIDE), at(-.05, 0, -.55, .04, .04), at(.2, 0, -.6, .09, .09), at(.3, 0, -.6, .01, .01)], 6); return; }
   const h = b + HEAD;

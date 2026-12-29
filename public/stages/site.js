@@ -17,7 +17,7 @@ import { BENCH_R, BOARD, RADIUS, STILL, benches, buildYard } from './yard.js';
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'], PLAYS = new Set(['soe', 'jing', 'janggu', 'buk', 'sogo', 'drummer']);
 const EARLY = .5;          // hours before the start when people begin to come
-const ALMOST = .62, WALKING = 7, AUDIENCE = 34, FEW = 18, GRID = 2, HALF = 11;
+const ALMOST = .62, WALKING = 7, AUDIENCE = 28, BESIDE_MANY = 20, FEW = 16, GRID = 2, HALF = 11;
 const { min, max, sin, cos, PI, abs, floor, hypot } = Math;
 
 /** Places of the audience round the front of the yard: those on the benches first in the list of rows, others stand behind */
@@ -68,7 +68,7 @@ export function createStage(K, stage) {
       if (acts?.includes('beona')) for (let i = 0; i < 2; i++) { hoopStick(T, hoops + i); hoop(T, hoops + 2 + i); }
       crowdAt = hoops + 4;
       const low = G().mobile?.lowSpecActive || G().env?.quality === 'low';
-      const seats = acts ? settle(audience(low ? FEW : AUDIENCE).map(p => ({ ...p, x: ax + sin(p.a) * p.r, z: az + cos(p.a) * p.r, yaw: p.a + PI + p.turn })), S.free, S.ground, y0, 3) : [];
+      const seats = acts ? settle(audience(low ? FEW : C.ids.length > 15 ? BESIDE_MANY : AUDIENCE).map(p => ({ ...p, x: ax + sin(p.a) * p.r, z: az + cos(p.a) * p.r, yaw: p.a + PI + p.turn })), S.free, S.ground, y0, 3) : [];
       yield;
       S.crowd = createCrowd(T, crowdAt, seats, [ax, y0, az], { winter: S.day.m > 10 || S.day.m < 4, seed: stage.id.length * 7, lit: dark ? .2 : 0, bench: .45 });
       for (const f of S.crowd.F) home.push({ x: f.x, y: f.y, z: f.z, yaw: f.yaw, in: 0 });
@@ -91,6 +91,7 @@ export function createStage(K, stage) {
       laugh = max(0, laugh - dt);
       if (show.row && acts) play(S, dt, near); else rest(S, near, now);
       if (S.crowd.F.length) watch(S, dt, day);
+      if (S.slow) ribbons?.dim(S.night.value);
       ribbons?.flush();
     },
     offers(S, offer) {

@@ -99,11 +99,11 @@ export const lion = {
   seconds: 32, text: '사자춤: 흰 털 사자가 마당을 돌며 잡귀를 쫓습니다', needs: [...CREW, 'lion1', 'lion2'], parts: [[0, 'taryeong'], [18, 'samchae']],
   pose(C, t, k) {
     const f = C.cast.lion1, b = C.cast.lion2, a = t * .42, r = 2.9 + .5 * sin(t * .8), shake = hump((t % 9 - 6) / 2.4), rear = hump((t % 11 - 7.5) / 2);
-    ring(f, a, r); ring(b, a - .36, r);
+    ring(f, a, r); ring(b, a - .3, r);
     b.yaw = towards(b, f); f.yaw = b.yaw + .35 * sin(t * 1.6);
     walk(f, k, .6); walk(b, k + .5, .6);
-    f.pitch = .3 - .35 * rear; b.pitch = .95 - .25 * rear;
-    f.head[0] = -.15 + .22 * sin(k * PI) - .3 * rear; f.head[1] = .5 * sin(k * PI / 2) + .35 * shake * sin(t * 19); f.head[2] = .22 * shake * sin(t * 15);
+    f.pitch = .5 - .5 * rear; b.pitch = 1.22 - .2 * rear;
+    f.head[0] = -.4 + .22 * sin(k * PI) - .3 * rear; f.head[1] = .5 * sin(k * PI / 2) + .35 * shake * sin(t * 19); f.head[2] = .22 * shake * sin(t * 15);
     for (const q of f.arms) { q[0] = -1.7; q[2] = -.9; }
     for (const q of b.arms) { q[0] = -1.4; q[2] = -.2; }
     if (rear) f.y += .22 * rear;

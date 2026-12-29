@@ -13,7 +13,7 @@ export function spin(kind, k) {
 /** A point of the band s metres from the hat, relative to the bead; b: main beats in a second. Writes x, y, z into out */
 export function trail(kind, k, s, length, b, out) {
   const long = kind === 'long', u = s / length;
-  const lag = long ? u * 1.45 : u * .55, a = spin(kind, k - lag), r = long ? .25 + 2.5 * min(1, u * 2.2) * (1 - .25 * u) : .06 + s * .52 * (1 - .22 * u);
+  const lag = long ? u * 1.45 : u * .78, a = spin(kind, k - lag), r = long ? .25 + 2.5 * min(1, u * 2.2) * (1 - .25 * u) : .06 + s * .52 * (1 - .22 * u);
   // the plane in which it goes round tips to and fro, so that the long one sweeps from the ground up over the head
   const tip = long ? .5 * sin(k * PI / 4) : .1;
   out[0] = sin(a) * r;
@@ -43,7 +43,8 @@ export function createRibbons(THREE, bands, long, rope) {
   geo.setAttribute('color', new THREE.BufferAttribute(C, 3, true));
   geo.setIndex(I);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2, 0), 16);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .8 }));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .8, emissive: 0x7d786c }));
+  // thin paper lets the light through: the side away from the sun is not dark
   mesh.name = 'stage-ribbons';
   mesh.raycast = () => {};
   const at = [0, 0, 0], next = [0, 0, 0];
@@ -74,6 +75,8 @@ export function createRibbons(THREE, bands, long, rope) {
       }
     },
     hide(i) { fold(streamers[i], 0, -5, 0); },
+    /** night: 0 to 1 */
+    dim(night) { mesh.material.emissiveIntensity = 1 - .85 * night; },
     flush() { place.needsUpdate = true; },
   };
 }
