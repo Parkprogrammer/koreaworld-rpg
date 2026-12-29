@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { setImmediate as turn } from 'node:timers/promises';
@@ -116,4 +118,7 @@ try {
   delete globalThis.airportFixture;
   Object.assign(globalThis, saved);
 }
+// Keep optimizing compiler jobs from temporarily pinning scene references during GC.
+execFileSync(process.execPath, ['--expose-gc', '--no-concurrent-recompilation',
+  fileURLToPath(new URL('./lib/airport-visit-retention.mjs', import.meta.url))], { stdio: 'inherit' });
 console.log('[PASS] 15 airport visits, independent timetable recovery, 2520 KST hours');
