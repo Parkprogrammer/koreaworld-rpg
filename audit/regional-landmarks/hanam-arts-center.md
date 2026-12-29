@@ -31,9 +31,9 @@ The locations of the seats and artwork follow the [point data from Overture Maps
 
 Four benches facing each other across the north path disappeared because the paving extended beneath them. We shortened the buried edge at the northeast corner. The trimmed parts lay at least 7 cm below the ground on detailed, fast and offline terrain. The visible slope and walking heights stayed the same.
 
-회관과 광장 외곽선을 따라 일반 시설물 21개를 제외했다. 소극장 옆 비탈에 있던 등받이 없는 의자 두 곳은 별도로 구현하지 않았다. 광장 밖 벤치 11개, 등받이 없는 의자 네 개와 인물상 한 점은 기존 게임 좌표에 남겼다.
+회관과 광장 외곽선을 따라 일반 시설물 21개를 제외했다. 소극장 옆에는 9.6m 길이의 경사로를 내고 그 끝에 등받이 없는 의자 두 개를 두었다. 밤에는 벽 아래 작은 등 세 개가 길을 비춘다. 광장 밖 벤치 11개, 등받이 없는 의자 네 개와 인물상 한 점은 기존 게임 좌표에 남겼다.
 
-The grounds layer now leaves 21 positions clear around the halls and plaza. Two backless seats on the slope beside the small theatre have no separate replacement. Eleven benches, four backless seats and a figure remain outside the plaza at their original game coordinates.
+The grounds layer now leaves 21 positions clear around the halls and plaza. A 9.6 m sloping path beside the small theatre leads to two backless seats on a level landing. Three low wall lights mark the path at night. Eleven benches, four backless seats and a figure remain outside the plaza at their original game coordinates.
 
 동쪽 원형 포장 위의 아치, 지붕 아래 마주 선 금속판, 기둥의 부조는 게임용으로 새로 디자인했다. 아치 안쪽과 양쪽 면의 조명, 공연장과 전시장 글자의 야간 조명은 추정이다.
 
@@ -49,13 +49,17 @@ On fast terrain the ground came through the edge of the square by up to 51 cm. W
 
 The model takes the place of 3 generic buildings. The walking code followed 76 routes in both directions on detailed, fast and offline terrain. Across 143,364 steps the walker stayed grounded and within 1 mm of the intended line. At the road edge, 30 steps changed height by at least 20 cm, up to 23.55 cm. Heights there matched the original road to within 0.1 mm. The largest step elsewhere was 14.78 cm.
 
+소극장 경사로와 의자 앞 바닥도 세 지형에서 대조했다. 3,277개 표본에서 바닥을 뚫고 올라온 지면은 없었다. 경사로와 동쪽 보행로에서 14개 경로를 추가로 왕복했다. 11,760스텝 모두 발이 지면에 닿았고 한 걸음의 최대 높이 차는 6.4cm 이내였다.
+
+We checked the path and landing beside the small theatre on all three terrain settings. None of the 3,277 samples showed ground above the paving. We also followed 14 more routes in both directions here and on the east walk. The walker stayed grounded throughout 11,760 steps, each with a height change under 6.4 cm.
+
 출입구에서 카메라와 모형 표면 사이의 거리를 197회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 18.0cm였다.
 
 We measured the gap between the camera and the model on 197 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 18.0 cm.
 
 ## 재생성 / Reproduction
 
-GLB 1,206,376 bytes, 19,709 triangles, 2 draws.
+GLB 1,217,912 bytes, 19,885 triangles, 2 draws.
 
 ```sh
 node scripts/gen-hanam-arts-center.mjs

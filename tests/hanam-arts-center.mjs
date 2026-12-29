@@ -16,6 +16,7 @@ checkGroundPoints({
   replace:[
     ['bench',20188.4,2447.4],['steel',20263.8,2497.4],['relief',20251.2,2489.6],
     ['bench',20280.7,2479.8],['stool',20287.4,2471.3],
+    ['stool',20184.9,2481.9],['stool',20187.9,2484.5],
   ],
 });
 
@@ -75,6 +76,26 @@ await checkCivic({
       wall(u,v-.57,y+.29,false);
       wall(u,v+.67,y+.42,false);
       walk(path([u-1.27,v-.77],[u+1.27,v-.77]));
+    }
+    // Two seats share a landing beside the small auditorium. Walk up
+    // to them, between them and along the wall on the raised paving.
+    const landing=1.53;
+    for(const [u,v]of [[-8.22,46.72],[-4.25,46.93]]){
+      wall(u,v,landing+.38,true);
+      wall(u,v,landing+.61,false);
+      roof?.(u,v,landing+.45,.011,landing+.71);
+    }
+    for(const u of [-6.76,-6.21,-5.66]){
+      walk([[u,34.38,y],[u,35.11,y],[u,44.71,landing],[u,47.45,landing]]);
+      for(const v of [35.101,35.122,41.749,44.696,44.733,47.54]){
+        const h=y+(landing-y)*Math.max(0,Math.min(1,(v-35.11)/9.6));
+        roof?.(u,v,h,.021,h+.95);
+      }
+    }
+    walk([[-9.18,45.6,landing],[-3.72,45.6,landing]]);
+    if(nightAt)for(const v of [37.22,40.87,44.33]){
+      const h=y+.376+(landing-y)*(v-35.11)/9.6;
+      assert.deepEqual([...nightAt(-4.02,v,h,-3.02,v)],[255,212,134]);
     }
     // The southern path ends beside a porch seat. Check the last
     // step in each direction, where the short end meets the walk.

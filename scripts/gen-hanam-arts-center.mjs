@@ -390,12 +390,15 @@ for(let j=0;j<48;j++)for(let i=0;i<168;i++){
 
 // Split the visible pavers for texture scale. Keep a single walking
 // plane across the full rectangle, without seams at the texture edges.
-function paving(left,right,back,front){
-  plane(rect(left,right,back,front),entry);
+function paving(left,right,back,front,base=entry,top=base,columns=32){
+  const rise=(top-base)/(front-back);
+  plane(rect(left,right,back,front),base-rise*back,0,rise);
   const nx=Math.ceil((right-left)/16),nz=Math.ceil((front-back)/2.4);
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const x=k=>left+(right-left)*k/nx,z=k=>back+(front-back)*k/nz;
-    paint(tile(x(i),x(i+1),z(j),z(j+1),entry),6,325,328,375);
+    const panel=tile(x(i),x(i+1),z(j),z(j+1),base);
+    for(const p of panel)p[1]+=rise*(p[2]-back);
+    paint(panel,6,5+10*columns,328,375);
   }
 }
 paving(western,a,north,south);
@@ -442,7 +445,30 @@ edge(d-corner-.111,d+.366,w-.044,w+.326,white);
 const pathSide=60.67,tip=-31.98,tipHeight=entry+(tip-north)*(entry+3.4)/(north+37.92);
 grade(western,pathSide,-37.92,north,[-3.4,-3.4,entry,entry],stone);
 grade(pathSide,eastern,tip,north,[tipHeight,tipHeight,entry,entry],stone);
-grade(western,eastern,south,44.71,[entry,entry,-1.43,-1.43],stone);
+// The path climbs beside the small hall. Both mapped seats need
+// level paving even when the lower resolution terrain is loaded.
+// Halfway down each side the return starts at the same height as
+// the edge of the landing. Its outer corners finish below ground.
+const lo=-9.52,hi=-2.48,left=-11.81,right=.84,end=44.71,lip=47.66;
+const landing=1.53,foot=-1.43,mid=(landing+foot)/2;
+const start=2*left-lo,finish=2*right-hi;
+grade(western,start,south,end,[entry,entry,foot,foot],stone);
+grade(start,lo,south,end,[entry,entry,landing,foot],stone);
+paving(lo,hi,south,end,entry,landing,14);
+grade(hi,finish,south,end,[entry,entry,foot,landing],stone);
+grade(finish,eastern,south,end,[entry,entry,foot,foot],stone);
+grade(left,lo,end,lip,[mid,landing,landing,mid],stone);
+paving(lo,hi,end,lip,landing,landing,14);
+grade(hi,right,end,lip,[landing,mid,mid,landing],stone);
+grade(lo,hi,lip,49.82,[landing,landing,mid,mid],stone);
+for(const [x,t] of [[lo,left],[hi,right]])cornerGrade([x,lip,landing],[t,mid],[49.82,mid],stone);
+// Three low lights trace the incline along the stone wall.
+for(const z of [37.22,40.87,44.33]){
+  const y=entry+.376+(landing-entry)*(z-south)/(end-south);
+  box(-3.016,-2.973,y-.086,y+.086,z-.201,z+.201,iron);
+  lit([[-3.02,y-.037,z-.146],[-3.02,y-.037,z+.146],
+    [-3.02,y+.037,z+.146],[-3.02,y+.037,z-.146]],'warm');
+}
 grade(-51.24,western,-26.32,south,[-1.7,entry,entry,-1.7],stone);
 grade(eastern,78.21,-11.18,29.69,[entry,-.934,-.934,entry],grey);
 grade(eastern,78.21,-24.34,-11.18,[entry,-1.61,-.934,entry],grey);
@@ -683,21 +709,21 @@ for(const [u,v] of [[-13.71,23.829],[-6.48,23.829],[17.441,22.54],[6.201,-17.541
 // Positions follow data/grounds/points.json.gz (OpenStreetMap via
 // Overture Maps). Backs and finishes are estimated. Keep the ends
 // off the sloping returns and leave the diagonal to the doors open.
-function plazaBench(u,v,yaw,back=true){
+function plazaBench(u,v,yaw,back=true,base=entry){
   const seat=frame(u,v,yaw);
   const oak=0xa57345;
   for(const x of [-.62,.62])
-    seat.box(x-.085,x+.085,entry-.026,entry+.394,-.282,.201,iron);
+    seat.box(x-.085,x+.085,base-.026,base+.394,-.282,.201,iron);
   for(let i=-1;i<=1;i++){
     const z=i*.151;
-    seat.box(-.85,.85,entry+.387,entry+.45,z-.069,z+.069,
+    seat.box(-.85,.85,base+.387,base+.45,z-.069,z+.069,
       i===0?oak:0x996841,0,{bottom:true});
   }
   if(back){
-    seat.box(-.847,.847,entry+.382,entry+.865,-.294,-.235,oak,0,{bottom:true});
-    for(const h of [.552,.712])quad(seat.front(-.845,.845,entry+h,entry+h+.013,-.233),0x563a24);
+    seat.box(-.847,.847,base+.382,base+.865,-.294,-.235,oak,0,{bottom:true});
+    for(const h of [.552,.712])quad(seat.front(-.845,.845,base+h,base+h+.013,-.233),0x563a24);
   }
-  seat.barrier(-.855,.855,-.3,.227,entry+(back?.867:.453));
+  seat.barrier(-.855,.855,-.3,.227,base+(back?.867:.453));
 }
 for(const [u,v,yaw] of [
   [-26.58,17.3,1.0795],[-28.13,20.91,1.0795],
@@ -708,6 +734,8 @@ for(const [u,v,yaw] of [
   [71.63,-16.28,-PI/2],[71.62,-27.36,-PI/2]
 ])plazaBench(u,v,yaw);
 for(const [u,v,,back] of eastSeats)plazaBench(u,v,PI,back);
+plazaBench(-8.22,46.72,PI,false,landing);
+plazaBench(-4.25,46.93,PI,false,landing);
 plazaBench(-5.23,-22.26,2.267,false);
 {
   const seat=frame(-12.45,-26.53,2.267);
