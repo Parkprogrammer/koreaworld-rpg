@@ -1,6 +1,8 @@
-// BIFF Square and the cinema block, Busan. World metres, x east and z south.
-export const BOX = [180800, 181080, 273670, 273940];
-export const AREAS = ['square'];
+// BIFF Square and Bupyeong Kkangtong Market, Busan. World metres, x east and z south.
+export const BOX = [180505, 181080, 273314, 273940];
+export const AREAS = ['square', 'market'];
 export function areaOf(x, z) {
-  return x >= BOX[0] && x <= BOX[1] && z >= BOX[2] && z <= BOX[3] ? 'square' : null;
+  if (x >= 180800 && x <= 181080 && z >= 273670 && z <= 273940) return 'square';
+  if (x >= 180505 && x <= 180866 && z >= 273314 && z <= 273613) return 'market';
+  return null;
 }
