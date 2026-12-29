@@ -282,4 +282,15 @@ export function gradeSeorae(banks) {
     }
   }
   finishPaths(banks, paths);
+  // Leave the shallows alone. At the ends of the island the path
+  // is dry even where the 10 m shoreline curves across the loop.
+  for (const { tile, dryCover } of banks) {
+    const { heights, cover, wf, n, x0, z0, cell } = tile;
+    for (let i = 0; i < cover.length; i++) {
+      if (cover[i] !== 3 || (heights[i] <= WY && !(wf?.[i] >= .5))) continue;
+      const x = x0 + i % n * cell, z = z0 + Math.floor(i / n) * cell;
+      if (x < 750 || x > 1320 || z < 6300 || z > 6650) continue;
+      if (fineHeight(tile, x, z) > WY + .45) dryCover(i);
+    }
+  }
 }

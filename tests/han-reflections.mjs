@@ -8,7 +8,7 @@ import { buildHanRiverSystem } from '../src/han-river-build.js';
 import { createSwim } from '../public/swim/swim.js';
 import { BRIDGES } from '../public/nature/banpo.js';
 import { decodeTerrainTile, fineHeight } from '../src/chunk-format.js';
-import { sampleTri, decodeSurfaceTile } from '../src/streamer.js';
+import { sampleTri, decodeSurfaceTile, buildTerrainTileMesh } from '../src/streamer.js';
 import { HAN_BRIDGE_PROFILES, deckYAt, offsetAt } from '../src/han-geo.js';
 import { pierStations, mapoPiers } from '../public/app-ext/han-parts.js';
 import { mapoEdge } from '../src/mapo-section.js';
@@ -390,8 +390,20 @@ assert.equal((shader.f.match(/sevit\(shine,nearest,/g)||[]).length,3);
 // The Seorae channel extends beyond the river ribbon. Test both the
 // rendered surface and the water a swimmer finds under each footbridge.
 {
-  const tiles = [0, 1].map(i => decodeSurfaceTile(readFileSync(
-    new URL('../public/chunks/height_' + i + '_6.bin', import.meta.url))));
+  // A downward ray at the Han alone misses the independent stream
+  // mesh. No local stream may draw another level over this inlet.
+  const tiles = [];
+  for (const i of [0, 1]) {
+    const buf = readFileSync(new URL('../public/chunks/height_' + i + '_6.bin', import.meta.url));
+    const tile = decodeSurfaceTile(buf);
+    tiles.push(tile);
+    const { lake } = await buildTerrainTileMesh(buf, true, true, null, tile);
+    if (!lake) continue;
+    for (let k = 0; k < lake.pos.length; k += 3) {
+      const x = lake.pos[k], z = lake.pos[k + 2];
+      assert(!han.inletAt(x, z), 'second stream surface at ' + [x, z]);
+    }
+  }
   const tile = x => tiles[Math.floor(x / 1000)];
   const heightAt = (x, z) => fineHeight(tile(x), x, z);
   const coverAt = (x, z) => {
@@ -418,6 +430,12 @@ assert.equal((shader.f.match(/sevit\(shine,nearest,/g)||[]).length,3);
   }
   for (const [x, z] of [[844, 6629], [885, 6621], [962, 6615], [1068, 6580],
     [1158, 6543], [1210, 6490], [1304, 6370]]) at(x, z);
+  // A dry loop at each end used to pick up water from the wider mask.
+  for (const [x, z] of [[780, 6580], [790, 6600], [1160, 6560], [1300, 6340], [1290, 6350]]) {
+    assert(heightAt(x, z) > han.waterY + .45);
+    assert.equal(coverAt(x, z), 2, 'water colour on the path at ' + [x, z]);
+    assert.equal(swim.query(x, z), null);
+  }
   // The coarse water mask reaches up onto the grass. Do not fall
   // through to the generic swim rule on either dry bank.
   for (const [x, z] of [[839, 6619], [1160, 6561], [1219, 6429]]) {

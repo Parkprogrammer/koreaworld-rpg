@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { personDouble, rigs } from './helpers/person-double.mjs';
 import { setHanRiverData } from '../src/hanriver.js';
 import { decodeChunk, fineHeight } from '../src/chunk-format.js';
-import { decodeSurfaceTile } from '../src/streamer.js';
+import { decodeSurfaceTile, sampleTri } from '../src/streamer.js';
 import { SKIN } from '../public/nature/surfaces.js';
 import { appendSite, sculpt, selectParts } from '../public/nature/kit.js';
 import { strip } from '../public/nature/index.js';
@@ -34,8 +34,7 @@ const { hypot, sin, cos, atan2, PI } = Math, at = (mo, d) => Date.UTC(2026, mo -
   setHanRiverData(JSON.parse(load('data/han-river.json')));
   const tiles = [0, 1].map(x => decodeSurfaceTile(load('chunks/height_' + x + '_6.bin')));
   const H = (x, z) => fineHeight(tiles[Math.floor(x / 1000)], x, z);
-  const cover = (x, z) => {
-    const t = tiles[Math.floor(x / 1000)];
+  const cover = (x, z, t = tiles[Math.floor(x / 1000)]) => {
     return t.cover[Math.round((z - t.z0) / t.cell) * t.n + Math.round((x - t.x0) / t.cell)];
   };
   const bridges = (await N.load()).filter(s => s.kind === 'bridge');
@@ -107,6 +106,36 @@ const { hypot, sin, cos, atan2, PI } = Math, at = (mo, d) => Date.UTC(2026, mo -
       }
     }
   }
+  // Bank furniture was still at the old shore after the channel was cut.
+  const park = await import('../public/nature/han-park.js');
+  const grid = await park.load({ json: f => JSON.parse(load('data/' + f)) });
+  const gear = park.sites(grid, 1040, 6490, 440).filter(({ kind, x, z }) =>
+    [0, 1, 5].includes(kind) && x >= 750 && x <= 1330 && z > 6300 && z < 6665);
+  for (const kind of [0, 1, 5]) assert(gear.some(s => s.kind === kind));
+  // The same issue affected path signs and seats by the floating
+  // islands, and the swing and deck on the Yanghwa bank.
+  const east = park.sites(grid, 1530, 6140, 230).filter(s => [2, 3, 5, 6].includes(s.kind));
+  const west = park.sites(grid, -6875, 2850, 125).filter(s => [5, 6, 7].includes(s.kind));
+  assert.equal(east.filter(s => s.kind === 2).length, 2);
+  for (const kind of [3, 5, 6]) assert(east.some(s => s.kind === kind));
+  for (const kind of [5, 6, 7]) assert(west.some(s => s.kind === kind));
+  const yanghwa = decodeSurfaceTile(load('chunks/height_-7_2.bin'));
+  for (const { x, z, kind } of [...gear, ...east, ...west]) {
+    const t = x < 0 ? yanghwa : tiles[Math.floor(x / 1000)];
+    const r = kind === 7 ? 2 : kind >= 5 ? 1.5 : .5;
+    const at = (a, b) => fineHeight(t, a, b) ?? sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, a, b, t.cover);
+    assert.notEqual(cover(x, z, t), 3, 'blocked bank fitting at ' + [x, z]);
+    for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
+      assert(at(x + a, z + b) > N.WY, 'submerged bank fitting at ' + [x, z]);
+    }
+  }
+  // A blocked stand may try the neighbouring ground. Even if its
+  // coarse cover is dry, refuse the low, flat bed of the channel.
+  const stand = gear.find(s => s.kind === 0);
+  const trial = { far: sculpt(), near: sculpt(), text() {}, solid() {} };
+  const flooded = { H: () => N.WY - .5, free: () => true };
+  for (const _ of park.build(stand, flooded, trial)) {}
+  assert.equal(trial.far.tris + trial.near.tris, 0);
   // Along the connection between the second bridge and the parallel paths.
   const [a, b, c, d] = [1016.2, 6628.3, 1023.9, 6642.2], len = hypot(c - a, d - b);
   const u = (c - a) / len, v = (d - b) / len;

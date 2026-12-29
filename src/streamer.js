@@ -43,7 +43,7 @@ import { buildSignChunkMesh, createSignChunkTask, setSignBrands, setSignFaces } 
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
 import { disposeObject3D } from './zero-hitch.js';
 import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls, nearDeckWalls } from './han-geo.js';
-import { HAN_RIVER_SPINE, HAN_PAL, tSeoulNight } from './hanriver.js';
+import { HAN_RIVER_SPINE, HAN_PAL, tSeoulNight, inSeorae } from './hanriver.js';
 import { inCgcBand, onCgcLane, cgcFloorAt, cgcUnder, dryTrees, cgcBBox, buildCgcMeshes } from './cheonggyecheon.js';
 import { loadGlbGeometries } from './glb-lite.js';
 import { createTilePresentation, attachTrees, detachTrees, isTilePresented } from './tile-presentation.js';
@@ -575,6 +575,9 @@ function streamWaterMask(CV, lyg, n, halo, stp, cell, bX, bZ, H) {
     const x = x0 + (q % n) * cell, z = z0 + Mf(q / n) * cell;
     let han = inCgcBand(x, z, 12) ? 1 : 0;
     if (!han) for (const [ax, az, bx, bz, r] of near) if (segProj(x, z, ax, az, bx, bz)[3] < r * r) { han = 1; break; }
+    // The Banpo side channel belongs to the same Han mesh. A local
+    // stream here would draw a second, uneven surface through the river.
+    if (!han && inSeorae(x, z)) han = 1;
     m[q] = han ? H[q] < 15 ? 2 : 0 : 1; cnt++; // 2: 한강 물 칸, 강바닥 고도 잡음(5.8 m 넘는 칸)이 수면 위로 회색 섬처럼 튀지 않게 수면 아래로 누른다
   }
   return cnt ? m : null;

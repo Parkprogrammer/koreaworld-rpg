@@ -101,10 +101,6 @@ if(vCast.z<-.5){
   }
   diffuseColor.rgb=base;
 }`;
-// Extra south bank between sections 29 and 30. The terrain sets the
-// visible shore. Keep the river fade inland even at low graphics settings.
-const SEORAE_REACH = [[765, 6683], [1020, 6688], [1170, 6604], [1365, 6404]];
-
 export default function make(lib) {
 const { THREE, H, giveUp, spent, warmHidden, SWAY_U, waveHan, tSeoulNight, HAN_PAL, fountainOn, deckHeightAt } = lib;
 const { jamsilSide, jamsilEntryDrop, inTurnGap, turnGaps, offsetAt, deckYAt } = lib.G;
@@ -376,6 +372,8 @@ function riverMirror(scene, renderer, water, level) {
 // behind Seorae. Only replace its south triangle. No T junctions on the
 // shared edges, no coplanar water and no second draw for the inlet.
 function seoraeInlet(pos, uv, index, y) {
+  const { SEORAE_REACH, inSeorae } = H;
+  if (!SEORAE_REACH) return;
   const a = 58, b = 60, c = 59; // south 29, south 30, north 29
   const ax = pos[a * 3], az = pos[a * 3 + 2];
   const dx = pos[b * 3] - ax, dz = pos[b * 3 + 2] - az;
@@ -406,19 +404,6 @@ function seoraeInlet(pos, uv, index, y) {
   const l = k + 1, p = l + 1, q = p + 1, r = q + 1, s = r + 1;
   index.splice(first, 3, a, k, c, k, l, c, l, b, c, a, p, k, k, p, q, k, q, l, l, q, r, l, r, s, l, s, b);
   return inSeorae;
-}
-
-// The extra reach belongs to the sheltered side channel. The swim
-// system checks depth against the terrain and ignores walkers on decks.
-function inSeorae(x, z) {
-  if (x < 742 || x > 1360 || z < 6310 || z > 6652 || z <= 6870 - .49 * x) return false;
-  // The west end of the box lies fully inside the original mesh or
-  // north of the first two points. Follow the tapered southeast shore.
-  for (let i = 2; i < SEORAE_REACH.length; i++) {
-    const [a, b] = SEORAE_REACH[i - 1], [c, d] = SEORAE_REACH[i];
-    if (x <= c) return z <= b + (d - b) * (x - a) / (c - a);
-  }
-  return false;
 }
 
 function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {

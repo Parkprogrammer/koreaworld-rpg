@@ -14,7 +14,7 @@
 //   lots: [[park, tone, outline [x, z, ...] in metres, rows [[x, z, yaw*1000, bays], ...]]]: car parks (LOTS), outlines of the same map; bays of 2.5 x 5 m lie along the
 //   service ways of the chunks where the map has them, else along aisles of the direction a satellite picture shows. How many bays there are is an estimate.
 //   plazas: [[park, x, z, r, [op, ...]]]: squares and rinks (PLAZAS), shapes measured on a satellite picture (half a metre a pixel); the ops are listed at plaza() of han-park.js.
-// Usage: node scripts/nature/han-park.mjs
+// Usage: node scripts/nature/han-park.mjs [--shore | --check-shore]
 import fs from 'node:fs';
 import path from 'node:path';
 import { decodeChunk } from '../../src/chunk-format.js';
@@ -24,6 +24,54 @@ import { inSquare as inMulbit } from '../fit-mulbit.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..'), CH = path.join(ROOT, 'public/chunks'), { hypot, floor, round, min, max, atan2, abs } = Math;
 const buf = p => { const b = fs.readFileSync(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, J = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+// The 10 m bank filter misses narrow inlets and parts of the shore.
+// Find a matching fitting within one cell on a full bake. A local
+// update accepts only the original positions or the reviewed ones.
+// Seats face the water. Signs follow the paths. Positions are estimates.
+function settleShore(spots, local = false) {
+  for (const [kind, park, x, z, east, south, yaw] of [
+    [0, 6, 807.3, 6629.4, 803.3, 6641.9, -0.03],
+    [0, 5, 835.1, 6618.5, 834.6, 6616.5, -3.06],
+    [0, 6, 976, 6622.5, 979, 6636.5, 0.3],
+    [1, 6, 1062.4, 6579.1, 1074.9, 6603.6, 0.43],
+    [0, 6, 1075.2, 6579.8, 1085.7, 6598.8, 0.43],
+    [0, 6, 1173.5, 6537.5, 1183, 6551, 0.6],
+    [1, 6, 1307.7, 6373.3, 1312.2, 6383.3, 0.72],
+    [5, 6, 1309.7, 6323.5, 1299.2, 6329.5, 2.95],
+    [6, 2, -6938.5, 2788.8, -6946.3, 2795.9, 2.65],
+    [7, 2, -6952, 2776.9, -6968.6, 2787.3, 2.39],
+    [5, 6, 1602.9, 6015.9, 1526.9, 6192.9, -2.4],
+    [2, 6, 1454, 6208.8, 1438, 6285.8, -0.93],
+    [2, 6, 1554.1, 5986.4, 1613.1, 6165.4, 2.57],
+    [5, 2, -6923, 2798.2, -6958, 2806.2, 2.42],
+    [5, 2, -6770.7, 2856.2, -6801.7, 2911.2, 2.55],
+    [3, 6, 1486.3, 5999.3, 1543.1, 6192.9, -1.13],
+    [6, 6, 1552.3, 6041, 1626.5, 6126, -2.35],
+    [5, 6, 1535.6, 6131, 1577.4, 6185.4, -2.33],
+  ]) {
+    const X = round(east * 10), Z = round(south * 10), angle = round(yaw * 100);
+    const s = spots.find(([k, p, a, b]) => k === kind && p === park &&
+      (local ? a === round(x * 10) && b === round(z * 10) || a === X && b === Z
+        : hypot(a / 10 - x, b / 10 - z) < 10));
+    if (s) s.splice(2, 3, X, Z, angle);
+    else if (local) throw Error('Check the bank near ' + [x, z]);
+  }
+}
+
+// A new global bake also resamples unaffected parks. Keep their spots,
+// including the original seeds and order, when updating just this shore.
+if (process.argv[2] === '--shore' || process.argv[2] === '--check-shore') {
+  const file = path.join(ROOT, 'public/data/nature/han-park.json');
+  const old = fs.readFileSync(file, 'utf8'), data = JSON.parse(old);
+  settleShore(data.spots, true);
+  const next = JSON.stringify(data);
+  if (old !== next) {
+    if (process.argv[2] === '--check-shore') throw Error('Run han-park.mjs --shore');
+    fs.writeFileSync(file, next);
+  }
+  process.exit(0);
+}
+
 const O = J('public/chunks/manifest.json').origin, xz = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
 // name, bank (land lies: 1 south, -1 north), west, east, gate [lat, lon] or null. West to east = up the river.
 const PARKS = [
@@ -171,6 +219,7 @@ for (let i = spots.length - 1; i >= 0; i--) {
   count[kind]--;
   spots.splice(i, 1);
 }
+settleShore(spots);
 const dm = v => Array.isArray(v) ? v.map(dm) : typeof v === 'number' ? round(v * 10) / 10 : v;
 const out = JSON.stringify({ version: 1, estimated: true, source: 'scripts/nature/han-park.mjs: spots estimated from han-bank.bin and the paths, roads and buildings of the chunks (OpenStreetMap contributors, ODbL)', parks, spots, courts: courts.map(([k, p, x, z, y, L, W, ...r]) => [k, p, round(x * 10), round(z * 10), round(y * 1000), round(L * 10), round(W * 10), ...r]), yard, lots: lots.map(l => [l.p, l.tone, l.P.flat().map(round), l.rows]), plazas: PLAZAS.map(l => [l.p, ...dm([...l.c, l.r]), l.ops.map(o => [...o.slice(0, 3), ...(o[0] === 'P' ? dm(o.slice(3)) : o.slice(3).map((v, i) => typeof v === 'number' ? round(v * 100) / 100 : dm(v)))])]) });
 fs.mkdirSync(path.join(ROOT, 'public/data/nature'), { recursive: true }); fs.writeFileSync(path.join(ROOT, 'public/data/nature/han-park.json'), out);

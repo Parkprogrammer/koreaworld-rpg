@@ -6,6 +6,8 @@
 
 기존 수면의 직선 경계가 섬 남쪽 물길을 잘랐습니다. 같은 수면의 남쪽 삼각형 하나에 정점 6개를 추가해 물길을 덮습니다. 발밑 높이가 수면보다 낮을 때만 수영할 수 있습니다. 다리 위의 보행면과 둑에서는 수영을 시작하지 않습니다.
 
+지천을 그릴 때 이 물길은 제외합니다. 한강과 지천 수면이 두 겹으로 그려지던 곳입니다. 주변 40m 안의 물 비율 때문에 섬 끝 산책로와 맞은편 둑이 물색으로 보이기도 했습니다. 1m 격자가 사방에 있고 지면이 수면보다 45cm 넘게 높은 곳에서만 10m 격자에 마른 땅을 표시합니다. 서래섬 수로와 반포공원, 양화공원에서 물에 잠기거나 보이지 않던 구조 장비, 표지판, 긴 의자와 그네, 데크를 마른 땅으로 옮겼습니다. 자전거 표지판은 길을 따라 세웠습니다. 시설물 18곳의 위치는 추정치입니다.
+
 섬과 둑의 높이는 도로 경사와 다리 접속부를 맞추기 위한 추정치입니다. 서래2교 남쪽의 위아래 길은 서로 다른 높이를 유지하고 낮은 길만 다리로 잇습니다. 아래의 항공사진과 사진 자료는 형상과 위치를 확인하는 데만 썼습니다. 촬영 시점에 따라 난간과 식생이 달라 보입니다. 실제 측량 높이와 나무별 정확한 위치는 확인하지 못했습니다.
 
 ## Crossing the channel
@@ -13,6 +15,8 @@
 The bridges run east to west, numbered 1 to 3. Each has a single walkable deck. The local Banpo batch adds brackets and flowers near the visitor. Seasonal changes or a full batch can remove the trim while the deck stays in place. May through September is an estimate. Bridge 3 has straight white rails, an open barrier and a sign on the right when entering from the park.
 
 A straight edge in the old river mesh cut across the channel. Six more vertices in the existing mesh extend its south edge. The swimmer uses the water height and local depth away from the main current. The dry banks and the decks stay walkable. The lower path south of Bridge 2 meets the landing. The upper path keeps its separate grade.
+
+This channel shares the Han water level. The tributary pass skips it to avoid a second surface. The 40 m water filter can colour a narrow tip blue even when the path is dry. At the tips and on the opposite bank the 10 m grid takes its dry cover from the metre grid only where that grid surrounds the point and the ground clears the water by more than 45 cm. Eighteen fittings were submerged or missing. Rescue gear, signs, loungers, swings and a deck now stand on dry ground along the channel, at Banpo and at Yanghwa. The cycle signs follow the paths. These positions are estimates.
 
 The bank profiles, tree positions, rail dimensions and colours are estimates. The photos span different years. The game does not include any image pixels from these sources.
 
@@ -39,10 +43,15 @@ do
 done
 node scripts/fit-seorae.mjs --check "$bank"
 node scripts/build-han-bank.mjs --check
+node scripts/nature/han-park.mjs --check-shore
 node tests/sights-banpo.mjs
 node tests/han-reflections.mjs
 node tests/han-bank-survey.mjs
 ```
+
+물가 시설만 다시 배치할 때는 `node scripts/nature/han-park.mjs --shore`를 씁니다. 공원 전체를 생성하면 다른 공원도 지금의 강안선을 따라 달라집니다.
+
+Use `node scripts/nature/han-park.mjs --shore` to update just these fittings. A full bake resamples all parks against the current bank.
 
 ## 제방 높이가 달라질 때 / Reviewing a new levee
 
