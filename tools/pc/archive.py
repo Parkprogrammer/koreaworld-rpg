@@ -138,10 +138,26 @@ def surface_inputs(pack, arc, part):
         check(arc.digests[dest] == item["hash"], "Texture content mismatch")
 
 
+# A Markdown link to a file: [text](path) or [text](path#section). Web addresses and sections of the same page are left alone.
+LINK = re.compile(r"\]\((?![a-z][a-z0-9+.-]*:|#)([^)#\s]+)(?:#[^)\s]*)?\)")
+
+
+def guide(arc, source):
+    """Ship every file the README sends its reader to.
+
+    The archive holds the Unreal folder alone, so the guides two folders up become docs/.
+    A link to a file that is not shipped stops the archive here instead of reaching a reader.
+    """
+    text = (source / "README.md").read_text(encoding="utf-8").replace("](../../docs/", "](docs/")
+    for target in sorted({found.group(1) for found in LINK.finditer(text)}):
+        arc.add(ROOT if target.startswith("docs/") else source, target)
+    arc.put("README.md", text.encode("utf-8"))
+
+
 def unreal(arc):
     source = ROOT / "apps/unreal"
-    for name in ("KOOPWorld.uproject", "README.md"):
-        arc.add(source, name)
+    arc.add(source, "KOOPWorld.uproject")
+    guide(arc, source)
     for sub in ("BuildTools", "Source", "Config"):
         for file in sorted((source / sub).rglob("*")):
             if file.suffix in {".h", ".cpp", ".cs", ".py", ".ini"} or file.name == "skips.mjs":
