@@ -498,16 +498,25 @@ export function createStreetScenes(o) {
     }
     return null;
   }
-  function cast(kind, all, any, far = false) {
+  function cast(kind, all, request) {
     const L = [], kids = SCENES[kind].kids; budget = SCENES[kind].loud ? 400 : 170;          // a loud one is looked for once in minutes
     for (const a of all) {
-      const d = hypot(a.x - px, a.z - pz); if (d < SEEN[0] || d > SEEN[1] || T - (met.get(a) ?? -1e9) < AGAIN && !any) continue;
+      const d = hypot(a.x - px, a.z - pz); if (d < SEEN[0] || d > SEEN[1] || T - (met.get(a) ?? -1e9) < AGAIN && !request?.any) continue;
       if (kids ? !(a.npc && (a.npc.guardianUuid || kids > 1) && !a.st && !a.ab && !a.xg && !a._crossWalk && !(a.kdT > 0) && !(a.wt > 0)) : !free(a, T)) continue;
       if (Number.isFinite(a.y) && !o.unseen?.(a.x, a.z, a.y) && o.ok(a.x, a.z, a.y)) L.push(a);
     }
     for (let i = L.length; i-- > 1;) { const j = floor(rand() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
+    // For an ordinary street scene, give one random person in earshot
+    // the first try. At most one extra visibility check per casting.
+    if (!request && L.length > 1) {
+      const i = L.findIndex(a => (a.x - px) ** 2 + (a.z - pz) ** 2 <= HEAR * HEAR);
+      if (i > 0) {
+        const a = L[i];
+        if (!o.hidden?.(a.x, a.z, a.y)) { L[i] = L[0]; L[0] = a; }
+      }
+    }
     for (const a of L) { if (budget <= 0) return null; const c = SCENES[kind].cast(a, L, all); if (c && c.cast.every(b => b)) return begin(kind, c); }
-    if (far && SCENES[kind].far) { budget = 400; const c = SCENES[kind].far((...how) => bring(all, ...how), all, (...how) => single(all, ...how)); if (c) return begin(kind, c); }          // nobody in view fits: out of sight, and heard first
+    if (request?.far && SCENES[kind].far) { budget = 400; const c = SCENES[kind].far((...how) => bring(all, ...how), all, (...how) => single(all, ...how)); if (c) return begin(kind, c); }          // nobody in view fits: out of sight, and heard first
     return null;
   }
   // A scene needs two or three people within a few steps of each other in view, and the near citizens are spread over 190 m. So when few
@@ -597,5 +606,5 @@ export function createStreetScenes(o) {
       sum -= w[kind]; w[kind] = 0;
     }
   }
-  return { step, fallen, live, stats, buying, install, leave, speechAge, get fast() { return fast > 0; }, start: (kind, any = true, far = false) => (SCENES[kind] ? cast(kind, P, any, far) : null), cancel(why = 'stopped') { for (const s of [...live]) finish(s, why); }, holds: a => live.some(s => s.cast.includes(a)) };
+  return { step, fallen, live, stats, buying, install, leave, speechAge, get fast() { return fast > 0; }, start: (kind, any = true, far = false) => (SCENES[kind] ? cast(kind, P, { any, far }) : null), cancel(why = 'stopped') { for (const s of [...live]) finish(s, why); }, holds: a => live.some(s => s.cast.includes(a)) };
 }
