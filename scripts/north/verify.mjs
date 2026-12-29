@@ -17,6 +17,7 @@ import { verge } from '../../public/dmz/water-deer.js';
 import { musanMarket } from '../../public/app-ext/north-world.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
+import { tanchonStation } from '../../public/app-ext/north-world.js';
 import { verifyShelters } from './verify-stops.mjs';
 import { paintedCrossings } from '../../public/npc/crosswalk.js';
 import { tactileEnd } from '../../public/props-ext/road-covers.js';
@@ -4377,6 +4378,35 @@ for(const p of heritage) {
   await visit(3400);
   assert.equal(disposed,8);
   assert(!named('river spray')&&!named('garden spray'));
+}
+// Tanchon station. Unload while the apron module is in flight, then
+// come back twice. The hall, plank crossing and stairs share one datum.
+{
+  const {x,z,angle,y}=tanchonStation,a=angle*Math.PI/180;
+  const at=(u,v)=>[x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a)];
+  const name='KP Tanchon platform',passenger='KP Tanchon passenger';
+  assert.ok(!scene.getObjectByName(name));
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(name)&&local.deck(x,z)==null);
+  const saved=displayHour;
+  for(const h of [9,14]){
+    displayHour=h;
+    await local.prime(x,z,collider);
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    const hall=scene.getObjectByName(name),man=scene.getObjectByName(passenger);
+    assert.ok(hall&&man?.visible);
+    assert.ok(Math.abs(local.deck(...at(0,-5))-y-.492)<.001);
+    assert.ok(Math.abs(local.deck(...at(-8.98,20))-y-.429)<.001);
+    displayHour=22;
+    local.update({x,z},new Map(),collider,()=>({k:'bare'}));
+    assert.equal(man.visible,false);
+    await local.prime(0,0,collider);
+    assert.ok(!hall.parent&&!man.parent);
+    assert.ok(local.deck(...at(-8.98,20))==null);
+  }
+  displayHour=saved;
 }
 // Extra angles must be usable as ordinary walking destinations. Check the
 // complete camera arm, including obstructions in neighbouring street tiles.

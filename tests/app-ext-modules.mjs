@@ -217,6 +217,18 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/north-hotel-guide.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-map-letters.js']);
     assert.equal(typeof (await import('../public/app-ext/north-map-letters.js')).caption, 'function');
+  } else if (f === 'public/app-ext/north-tanchon-platform.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-tanchon-paint.js', './north-tanchon-aprons.js', './north-tanchon-clock.js', './north-tanchon-passenger.js', './north-tanchon-yard.js']);
+  } else if (f === 'public/app-ext/north-tanchon-clock.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-tanchon-paint.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-tanchon-yard.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-tanchon-paint.js']);
+  } else if (f === 'public/app-ext/north-tanchon-aprons.js') {
+    assert.deepEqual(imps, ['./north-tanchon-paint.js']);
+  } else if (f === 'public/app-ext/north-tanchon-passenger.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-kimchaek-kit.js', './north-arm-poses.js', './north-pedestrian.js', './north-moorings.js']);
   } else if (f === 'public/app-ext/north-chongjin-track.js') {
     // Shore levels and sand must both follow the same course.
     assert.deepEqual(imps, ['./north-display-kit.js', './north-chongjin-lakebed.js']);
@@ -362,6 +374,7 @@ for (const f of walk('public/app-ext')) {
              f === 'public/app-ext/north-musan-market.js' ||
              f === 'public/app-ext/north-majon.js' ||
              f === 'public/app-ext/north-namyang-roofs.js' ||
+             f === 'public/app-ext/north-tanchon.js' ||
              f === 'public/app-ext/north-songhak.js' || f === 'public/app-ext/north-rajin-homes.js' ||
              f === 'public/app-ext/north-ryonpho.js' || f === 'public/app-ext/north-jungphyong.js') {
     assert.deepEqual(imps, ['./north-homes.js']);
