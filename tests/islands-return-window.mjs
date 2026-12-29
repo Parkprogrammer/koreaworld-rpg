@@ -78,6 +78,24 @@ assert.equal(visitWindow(outbound, stay + 1).spare, -1);
 assert.equal(visitWindow(outbound, 0), null);
 assert.equal(visitWindow(undefined, 60), null);
 
+// A same-day departure that leaves less than the minimum visit is
+// unusable, including when the first leg back is an on-island transfer.
+for (const [from, to, minute, gap] of [
+  ['seong', 'udo', 1050, 0], ['seong', 'udo2', 1050, 0],
+  ['udo', 'seong', 1065, 0], ['udo2', 'seong', 1065, 0],
+  ['jeju', 'udo', 935, 0], ['jeju', 'udo2', 935, 0],
+  ['udo', 'jeju', 825, 10], ['udo2', 'jeju', 825, 10],
+  ['chuja', 'seong', 690, 10],
+]) {
+  const [there] = itineraries(from, minute, { target: to });
+  assert.equal(lastConnection(to, from).start - there.end, gap);
+  const visit = visitWindow(there, 15);
+  assert.equal(visit.sameDay, false);
+  assert.equal(visit.last, null, from + '/' + to);
+  assert.equal(visit.spare, null);
+  assert.ok(visit.back.end >= 1440);
+}
+
 const late = itineraries('wando', 1397).find(q => q.to === 'udo');
 assert.ok(late.end > 1440);
 assert.equal(visitWindow(late, 60).sameDay, false);
@@ -130,6 +148,14 @@ for (const [id, p] of Object.entries(piers)) {
   for (const time of [0, 390, 660, 1080, 1439]) {
     const options = mainlandOptions(id, time);
     assert.ok(options.length, id);
+    const exits = new Set(options.map(q => q.to));
+    for (const [home, port] of Object.entries(piers)) {
+      if (port.island) continue;
+      const back = rescue({ home }, p);
+      assert.ok(exits.has(back), id + ' via ' + home + ' returned to ' + back);
+      if (exits.has(home)) assert.equal(back, home);
+      else assert.equal(back, rescue({}, p));
+    }
     for (const route of options) {
       assert.ok(route.legs.every(e => piers[e.from].island));
       assert.ok(!piers[route.to].island);
@@ -140,6 +166,27 @@ for (const [id, p] of Object.entries(piers)) {
     }
   }
 }
+// Outside the terminal's 180 m boarding area, the road side must not
+// offer a return from a different island across the water.
+const offset = (id, x, z) => ({
+  lat: piers[id].lat - z / 110950,
+  lon: piers[id].lon + x / 88237.38,
+});
+for (const [id, x, z] of [
+  ['sammok', 0, 300], ['jangbong', 1560, 0], ['deok', 0, 520],
+  ['janggo', 1960, -160], ['ui', 1200, 920],
+]) {
+  const other = offset(id, x, z);
+  assert.equal(localPier(other), null, id);
+  assert.equal(rescue({}, other), null, id);
+}
+for (const [id, x, z] of [
+  ['jangbong', -6680, -3200], ['deok', -5160, -4960],
+  ['janggo', 480, -1720], ['ui', -3400, 3040],
+]) {
+  assert.equal(localPier(offset(id, x, z)).id, id);
+}
+
 assert.equal(localPier(null), null);
 assert.equal(localPier({ lat: NaN, lon: 126 }), null);
 console.log('Island return windows passed', pairs, 'reachable pairs');

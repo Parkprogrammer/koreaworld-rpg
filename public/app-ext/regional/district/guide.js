@@ -10,7 +10,15 @@ const button = (key, text, n) =>
   '<button data-region="' + key + '">' + text + (n === undefined ? '' : ' (' + n + ')') + '</button>';
 
 export async function districtGuide(action, options, io) {
+  if (action.startsWith('district:parkbus:')) {
+    const { parkBusGuide } = await import('./park-bus-guide.js');
+    return parkBusGuide(action.slice('district:parkbus:'.length), options);
+  }
   const { enN, labels } = options;
+  if (action.startsWith('district:rural:')) {
+    const { ruralGuide } = await import('./rural-guide.js');
+    return ruralGuide(action.slice('district:rural:'.length),options);
+  }
   const { index, province, rows, district, category, result, pager } = await openDirectory(action, options, io);
   const cache = { index, province, rows };
   const view = (back, label, buttons, places = [], note = '') => ({
@@ -18,7 +26,7 @@ export async function districtGuide(action, options, io) {
     rows: places, district: cache
   });
   if (province === undefined) {
-    return view('menu', '시군구별 찾기', index.districts.map(([name, n], i) =>
+    return view('menu', '시군구별 찾기', button('district:rural:open','읍면 버스 찾기') + index.districts.map(([name, n], i) =>
       button('district:' + i, title(name, enN), n)).join(''));
   }
   const base = 'district:' + province;
@@ -42,6 +50,9 @@ export async function districtGuide(action, options, io) {
   const label = name + ', ' + labels[kind] + ' (' + range + '/' + total + ')';
   const buttons = (start ? button('district:prev', '이전') : '') +
     (pager.next ? button('district:next', '다음') : '') +
+    (kind === 'park' ? button('district:parkbus:open', '공원 연계 버스') : '') +
     (places.length ? button('access:choose', '주변 둘러보기') : '');
-  return { ...view(key, label, buttons, places, note), pager };
+  const guide = { ...view(key, label, buttons, places, note), pager };
+  if (kind === 'park') guide.parkDistrict = id;
+  return guide;
 }

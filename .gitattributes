@@ -31,6 +31,7 @@ audit/conflicts.json merge=ours
 # Regional pages are content addressed and can fill the 32 KiB read limit.
 /public/korea/regional-pages/*.json text eol=lf
 /public/app-ext/regional-index.json text eol=lf
+/public/app-ext/regional/nearby-index.json text eol=lf
 
 # KOSIS calibration hashes the input bytes and checks the generated file verbatim.
 /research/seoulsim/data/economy-kr.json text eol=lf
@@ -41,3 +42,8 @@ audit/conflicts.json merge=ours
 # Retreat source headers and the generated map are read byte for byte.
 /data/retreats/*.csv text eol=lf
 /public/data/country/retreats.json text eol=lf
+
+# Tiles of the open grounds: some hold no zero byte and would pass for text.
+/public/data/grounds/*.bin binary
+/public/data/grounds/index.json text eol=lf
+/data/grounds/barrier-areas.json text eol=lf
