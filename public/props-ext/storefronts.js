@@ -25,6 +25,7 @@ export const DISTRICTS = [
   { files: ['seongsu-station', 'seongsu-yeonmu', 'seongsu-east'], box: [6600, 7285, 2370, 2880], tiles: [13, 14, 4, 5] }, // round Seongsu Station: scripts/seongsu/README.md
   { files: ['itaewon-north', 'itaewon-west', 'itaewon-east'], box: [1040, 1780, 3410, 3850], tiles: [2, 3, 6, 7] }, // round Itaewon Station: scripts/itaewon/README.md
   { files: ['seomyeon-youth', 'seomyeon-first', 'seomyeon-jeonpo', 'seomyeon-north'], box: [183270, 184300, 266900, 268100], tiles: [366, 368, 533, 536] }, // Seomyeon, Busan: scripts/seomyeon/README.md
+  { place: 'yongin', files: ['yongin-bojeong'], box: [11530, 11820, 27070, 27340], tiles: [23, 23, 54, 54] }, // 보정동카페거리
   { files: ['dongseongno-north', 'dongseongno-middle', 'dongseongno-south'], box: [142540, 143115, 187690, 188705], tiles: [285, 286, 375, 377] }, // Dongseongno, Daegu: scripts/dongseongno/README.md
 ];
 // The other shopping streets (data/streets/, scripts/streets/README.md) have one file each. They may touch one another and a district above:
