@@ -1,6 +1,6 @@
 import { filterConnections } from '../connection-core.js';
 import { signKinds, villageKinds, readTownship } from '../township-bus.js';
-import { townshipHubs } from '../township-index.js';
+import { townshipHubs, villageHubs } from '../township-index.js';
 import { directoryTerms, districtMatch } from '../heritage-directory-core.js';
 
 export const labels = { ...signKinds, ...villageKinds };
@@ -63,8 +63,7 @@ export function search(data, filters, display) {
 }
 
 export async function reference(site,[area,hub]) {
-  const list = Object.hasOwn(signKinds,site[3]) ? townshipHubs :
-    (await import('../township-villages.js')).townshipHubs;
+  const list = Object.hasOwn(signKinds,site[3]) ? townshipHubs : villageHubs;
   const entry = list(area).find(([p])=>hub.every((value,i)=>p[i]===value));
   if (!entry) throw Error('Unknown township departure');
   return entry[1];

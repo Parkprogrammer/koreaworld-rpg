@@ -4,8 +4,7 @@ import { gzipSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { loadAreas } from '../regional-services/areas.mjs';
 import { areas } from '../../public/journey/connection-index.js';
-import { townshipHubs as signs } from '../../public/journey/township-index.js';
-import { townshipHubs as facilities } from '../../public/journey/township-villages.js';
+import { townshipHubs as signs, villageHubs as facilities } from '../../public/journey/township-index.js';
 
 export function mergeRoutes(pack) {
   const links = new Map();
