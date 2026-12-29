@@ -4,7 +4,7 @@ import { bestRides, collectTile } from './local-rides.js';
 import { copyStop } from './plan.js';
 
 export const directory = new URL('../bus-cells.json', import.meta.url);
-export async function findLocal(start, end, { assetUrl, signal }, plan, fits) {
+export async function findLocal(start, end, { assetUrl, signal, readTile }, plan, fits) {
   signal.throwIfAborted();
   const a = copyStop(start), b = copyStop(end);
   if (!plan) {
@@ -27,7 +27,7 @@ export async function findLocal(start, end, { assetUrl, signal }, plan, fits) {
     if (i && !preloaded && !canStillRide(files, i, a, b, starts, ends, bit)) continue;
     const path = 'bus/' + region + '/t_' + key + '.json';
     const url = assetUrl ? assetUrl(path) : new URL('../../../' + path, import.meta.url);
-    const tile = await read(url, signal, 163840);
+    const tile = readTile ? await readTile(url) : await read(url, signal, 163840);
     signal.throwIfAborted();
     // Only consume shared files after validation. Pruned first-leg files
     // remain available to the onward search.
