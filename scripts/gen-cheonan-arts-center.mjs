@@ -2,7 +2,7 @@
 // (ODbL), way 1144336892. The two curves, storey heights, passage and
 // terraces are estimates from exterior views and the site diagram.
 import {addBox,addStrut,addBlob,mulberry32,BUCKET} from './lib/heritage-park-kit.mjs';
-import {outward,rect,ellipse,prism,flat,wallFrame,rib,farBox,letters,lathe,toLocal} from './lib/modern-kit.mjs';
+import {outward,rect,ellipse,prism,flat,wallFrame,rib,farBox,lathe,toLocal} from './lib/modern-kit.mjs';
 import {civicGrade} from './lib/civic-grade.mjs';
 import {civicGlass} from './lib/civic-glass.mjs';
 import {writeOffice} from './lib/songdo-office.mjs';
@@ -12,8 +12,10 @@ import {clearLandmarkTrees} from './lib/landmark-tree-clear.mjs';
 
 const id='cheonan-arts-center',name='천안예술의전당',x=21856,z=89922,ry=-.529;
 const entry=.864,skirt=-14.327,top=35.839;
-const skin=civicGlass({seed:1144336892,base:[34,80,94],rough:.254,metal:.228,occupancy:.32});
-const {b,lit,paint,setPixel,entrance}=skin;
+// Keep the fly tower lettering dark blue by day. Only the faces light up.
+const skin=civicGlass({seed:1144336892,base:[34,80,94],rough:.254,metal:.228,occupancy:.32,
+  amber:[[52,65,85],[246,218,164]]});
+const {b,lit,paint,setPixel,entrance,channelLetters}=skin;
 const {grade,project,plane,plat}=civicGrade(b,ry);
 const {cos,sin,abs,atan2,hypot,min,max,PI,round,ceil,floor}=Math;
 const rand=mulberry32(710881),deg=PI/180;
@@ -338,8 +340,8 @@ const fly=theatre(-1.327,34.298,8.414,30.484,entry+19.147,top,pale,pearl,false);
 const flyFace=wallFrame(fly[0],fly[1]);
 rib(b,flyFace,0,flyFace.L,top-.491,top-.256,-.034,.197,white,{ends:false});
 const title=flyFace.at(14.226,top-4.647,.153);
-letters(b,name,{x:title[0],y:title[1],z:title[2],h:1.412,hex:0x344155,
-  weight:.106,dir:[-Math.SQRT1_2,Math.SQRT1_2],depth:.086,track:.19});
+channelLetters(name,{x:title[0],y:title[1],z:title[2],h:1.412,hex:0x344155,
+  weight:.106,dir:[-Math.SQRT1_2,Math.SQRT1_2],depth:.086,track:.19},'amber');
 for(let i=0;i<5;i++)plant(hall(-9.442+8.272*i,1.546),entry+19.231,1.167);
 for(let i=0;i<3;i++)plant(hall(38.002,10.604+6.754*i),entry+19.231,1.481);
 const dock=theatre(-4.954,33.167,35.618,50.765,skirt,entry+12.604,ash,dark);
@@ -482,10 +484,8 @@ entranceBay(south(-47.324,-40.418,galleryV),gallery,first-.251,2);
 windows(south(-51.357,-47.324,galleryV),gallery+.041,first-.268,2,2,foyer[1]);
 windows(south(-40.418,-36.105,galleryV),gallery+.041,first-.268,2,2,foyer[1]);
 windows(east(7.603,galleryV,-36.105),gallery+.044,first-.272,8,2,foyer[2]);
-for(let i=0;i<7;i++){
-  const a=-50.244+i*2.337;
-  lit(tile(a,a+.387,29.142,29.641,first-.284).reverse(),'warm');
-}
+const galleryLights=Array.from({length:7},(_,i)=>-50.244+i*2.337);
+for(const a of galleryLights)lit(tile(a,a+.387,29.142,29.641,first-.284).reverse(),'warm');
 mass(-51.449,-34.711,7.512,32.293,gallery-.641,bridge,steel);
 
 
@@ -652,7 +652,18 @@ retain(pavement(16),entry,rim(16,doorR-.091),entry);
 retain(opened,entry,rim(0,wideR+depth[0]),low[0]);
 slope([opened,rim(0,doorR),[-24.202,19.463],[-34.689,19.463]],
   [entry,entry,gallery,gallery],walkway);
-grade(-53.271,-11.19,19.463,46.956,gallery,walkway);
+// Use the last strip below the door textures for the footprint of
+// the seven soffit lights. Keep the landing on one continuous plane.
+const galleryFloor=sample(2,499,254,12,(i,j)=>{
+  const u=-53.271+42.081*clamp((i-1)/251),v=19.463+27.493*clamp((j-1)/9);
+  let light=0;
+  for(const a of galleryLights)
+    light+=1/(1+((u-a-.1935)**2+(v-29.3915)**2)*.104)**2;
+  const shade=clamp(1-max(0,abs(v-29.3915)-2)/5)*clamp(min(u+53.271,-34.711-u)/2.1);
+  return [[193,192,187].map(c=>c-36*shade),[54*light,43*light,28*light]];
+});
+plane(rect(-53.271,-11.19,19.463,46.956),gallery);
+galleryFloor(tile(-53.271,-11.19,19.463,46.956,gallery));
 grade(-53.271,-34.689,7.561,19.463,gallery,walkway);
 // The oblique lobby and the straight gallery leave a narrow V. Meet
 // the slope at the corner so a step across the join has a floor.
@@ -668,10 +679,21 @@ grade(-53.271,-34.689,7.561,19.463,gallery,walkway);
 }
 grade(-24.202,-11.19,7.361,19.463,gallery,walkway);
 const stair=-51.946,across=-20.481,head=46.956,going=.367,rise=.151;
+// The shallow treads catch light from the cheeks and from the two
+// central rails. Keep a darker joint behind each pale front edge.
+const rails=[stair-.121,-39.127,-23.729,across+.121];
+const treadStone=sample(258,499,252,12,(i,j)=>{
+  const u=stair+(across-stair)*clamp((i-1)/249),t=clamp((j-1)/9);
+  const r=min(...rails.map(a=>abs(u-a)));
+  const tone=t<.1?-23:t>.85?29:0;
+  const glow=86*(1-.24*t)/(1+(r*.82)**2)+12*t**3;
+  return [[182+tone,167+tone,167+tone],[glow,.79*glow,.51*glow]];
+});
 let foot=head;
 for(let j=1;j<=10;j++){
   const v=head+(j-1)*going,w=v+going,y=gallery-j*rise;
-  paving(rect(stair,across,v,w),y,stone);
+  plane(rect(stair,across,v,w),y);
+  treadStone(tile(stair,across,v,w,y));
   quad(face(south(stair,across,v),0,across-stair,y,y+rise,0),ash);
   quad(face(south(stair,across,v),0,across-stair,y+rise-.031,y+rise,.009),pale);
   foot=w;
@@ -707,11 +729,16 @@ for(const u of [stair-.117,across+.117]){
   }
   block(a,d,head-1.442,foot,gallery+.506);
 }
-for(const u of [stair-.121,-39.127,-23.729,across+.121]){
+for(const u of rails){
   const y=gallery+.984;
   for(let j=0;j<=10;j+=2){
     const z=head+j*going;
     rod([u,y-1.217-j*rise,z],[u,y-j*rise,z],.041,steel);
+    if(u>stair&&u<across&&j<10){
+      const low=gallery+.205-j*rise;
+      box(u-.062,u+.062,low,low+.126,z-.057,z+.058,steel);
+      lit(face(south(u-.049,u+.049,z+.061),0,.098,low+.026,low+.079,0),'warm');
+    }
   }
   for(const h of [y,y-.372]){
     rod([u,h,head-.537],[u,h,head],.052,pewter);

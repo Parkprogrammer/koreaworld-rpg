@@ -38,7 +38,29 @@ await checkCivic({
   clearance:12.1,pathClearance:4.6,meshClearance:4.6,
   clearWalk:[[-9.2,-34.55,'대공연장'],[-44.117,30.873,'미술관'],[-30.77,10.12,'통로'],
     [-76.713,4.683,'야외공연장'],[-82.421,-12.481,'아래층']],
-  check({wall,walk,roof,sight}){
+  check({wall,walk,roof,sight,nightAt,nightBelow}){
+    if(nightAt){
+      // Sample the first, middle and last characters on the turned stage house.
+      for(const [offset,h]of [[-5.281,32.529],[0,31.974],[5.5,31.417]]){
+        const u=12.899-offset;
+        const x=(u+8.175)*Math.SQRT1_2,z=(8.175-u)*Math.SQRT1_2;
+        const [r,g,b]=nightAt(x-1,z-1,h,x,z,.008);
+        assert.ok(r>225&&r>g&&g>b,'unlit stage house letter at '+offset);
+      }
+    }
+    if(nightBelow){
+      const glow=(u,v)=>nightBelow(u,v,gallery,.01,gallery+1)[0];
+      for(const u of [-49.638,-43.041,-36.418]){
+        assert.ok(glow(u,29.391)>55,'dark patch beneath gallery light at '+u);
+        assert.ok(glow(u,42.174)<7,'light outside the gallery canopy');
+      }
+      for(let i=0;i<10;i++){
+        const v=head+(i+.5)*going,h=gallery-(i+1)*rise;
+        const light=u=>nightBelow(u,v,h,.01,h+.53)[0];
+        for(const u of [-51.237,-38.647,-24.196,-21.142])
+          assert.ok(light(u)>46&&light(u)>light(-31.148)+38,'tread light at '+[u,v]);
+      }
+    }
     // Follow the curve at the fronts of the columns. Both doorways
     // are set back behind the upper glass and accessible from the side.
     walk(Array.from({length:16},(_,i)=>[...radial(i+.51,159.662),lobby]));
