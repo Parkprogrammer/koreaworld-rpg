@@ -16,6 +16,8 @@ import { createScenery as mail } from '../public/app-ext/north-postboxes.js';
 import { createScenery as furrows } from '../public/app-ext/north-furrows.js';
 import { N, seaMap } from '../public/nature/sea.js';
 import { createScenery as waterfront } from '../public/app-ext/north-chongjin-lake.js';
+import { jangsusan } from '../public/app-ext/north-world.js';
+import { createScenery as hotelCourt } from '../public/app-ext/north-jangsusan-yard.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -139,6 +141,7 @@ try{
     const {x,z,angle}=chongjinBeach,a=angle*Math.PI/180;
     points.push([x+Math.cos(a)*u,z+Math.sin(a)*u]);
   }
+  points.push([jangsusan.x,jangsusan.z]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   points.push([249320,-467668],[249450,-467440],[249515,-467497]);
   points.push([-112124,-52713],[-112068,-52696]);
@@ -2562,6 +2565,55 @@ try{
       if(game===undefined)delete globalThis.__game;else globalThis.__game=game;
       if(pref===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=pref;
     }
+  }
+  // Pyongsong. Use the actual hillside under the hotel forecourt.
+  // The front stair has six rises and three gaps between the piers.
+  {
+    const n=world.north,pin=n.places.find(p=>p.name==='평성 장수산려관');
+    assert.equal(pin?.en,'Jangsusan Hotel, Pyongsong');
+    const [px,pz,yaw]=n.view(pin.name,pin.x,pin.z);
+    assert.ok(Math.cos(Math.atan2(pin.x-px,pz-pin.z)+yaw)>.999);
+    const {x,y,z,angle}=jangsusan,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    assert.ok(n.walls(-198,-373).endsWith('/north-jangsusan.js'));
+    assert.notEqual(n.walls(-198,-373),n.walls(-198,-374));
+    const open=()=>hotelCourt({T,scene,sites:[jangsusan],collider,terrain:n.terrain});
+    const early=open();early.dispose();await early.ready;
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    const court=open(),floor=(u,v)=>court.surface.floor(...at(u,v));
+    assert.equal(floor(0,8),undefined);
+    await court.ready;
+    const [entry]=scene.children,{tris,bytes,getReleased}=measure(scene);
+    assert.equal(scene.children.length,1);
+    assert.ok(tris>8100&&tris<12600&&bytes<1180000);
+    assert.equal(collider.extra.length,base+3);
+    const stopped=([x,z])=>!!collider.push({x,z},.38,(court.surface.floor(x,z)??surfaceAt(x,z))+.42);
+    assert.ok(!stopped([px,pz]));
+    for(const u of [-4.705,-.25,4.703]){
+      let last;
+      for(let j=0;j<=225;j++){
+        const v=12.359-j*.05,h=floor(u,v);
+        if(last!=null)assert.ok(h>=last-.004&&h-last<.178);
+        if(v<8.57)assert.equal(h,y);
+        assert.ok(!stopped(at(u,v)));
+        last=h;
+      }
+    }
+    for(const p of [[0,.28],[3.19,7.46],[-3.19,7.44],[8.96,14.73],[-11,8],[12,9]])
+      assert.ok(stopped(at(...p)));
+    for(const [u,v,rise]of [[0,6,4.605],[-21,-4,14.21],[7,-2,17.89]])
+      assert.ok(Math.abs(collider.roofAt(...at(u,v),Infinity)-y-rise)<.012);
+    const g=entry.geometry;
+    court.watch(()=>({k:'summer'}));
+    assert.equal(g.drawRange.count,g.index.count);
+    court.watch(()=>({k:'bare'}));
+    assert.ok(g.drawRange.count<g.index.count);
+    releaseOwned(court,g);
+    assert.equal(floor(0,8),undefined);
+    assert.equal(getReleased(),3);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.

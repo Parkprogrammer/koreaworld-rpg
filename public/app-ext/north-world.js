@@ -38,6 +38,7 @@ const shops=new URL('north-fronts.js',import.meta.url).href;
 const pohangHomes=new URL('./north-pohang.js',import.meta.url).href;
 const haejuHotel=new URL('./north-haeju-hotel.js',import.meta.url).href;
 const majonHomes=new URL('./north-majon.js',import.meta.url).href;
+const hotelRooms=new URL('./north-jangsusan.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const ryonphoHomes=new URL('./north-ryonpho.js',import.meta.url).href;
@@ -162,6 +163,7 @@ export function fitChimchon(samples,crossings,px,pz){
 }
 
 // Kimchaek. Both scenes keep the original relief and road surfaces.
+export const jangsusan={x:-98714.5727,z:-186493.7381,y:56.97,angle:198.10909956};
 export const washingStones={x:195727.796875,z:-344300.5,y:4.2,angle:-12.35284442835};
 export const tiledLane={x:194359.85,z:-344872.453125,y:26.9,angle:-178.921};
 
@@ -1154,6 +1156,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     tv: [39.04802,125.757786,20.9,-.34],
     science: [38.98868918, 125.71424885, 267.103, -0.246], atom: [38.988822, 125.71101623, 5.272, -0.284],
     jangchon: [38.98696237,125.843229234,311.113,-0.109],
+    jangsusan: [39.247631555, 125.859314877, 186.7671004, -0.214],
     washingStones: [40.669643113,129.195826417,103.69491,.171],
     tiledLane: [40.674896449,129.180665718,167.01824,.067],
     chongjinLake: [41.781728235,129.803685313,229.481,-.013],
@@ -1211,6 +1214,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '미래과학자거리' ? 'unha'
       : name === '계남리 물가놀이터' ? 'gyenam'
       : name === '장천리 농장마을' ? 'jangchon'
+      : name === '평성 장수산려관' ? 'jangsusan'
       : name === '김책역 북쪽 빨래터' ? 'washingStones'
       : name === '김책시장 북쪽 기와골목' ? 'tiledLane'
       : name === '청진청년공원 호수' ? 'chongjinLake'
@@ -1445,6 +1449,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const posang=streetDisplays([posangField],'north-posang.js',178);
   const manpo=streetDisplays([manpoHomes],'north-manpo.js',485);
   const vegetables=streetDisplays([kitchenGardens],'north-kitchen-gardens.js',192);
+  const hotelCourt=streetDisplays([jangsusan],'north-jangsusan-yard.js',188);
   const shallows=streetDisplays([washingStones],'north-kimchaek-river.js',325);
   const cottages=streetDisplays([tiledLane],'north-kimchaek-lane.js',228);
   const beach=streetDisplays([chongjinBeach],'north-beach.js',503);
@@ -1722,6 +1727,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(hillside)work.push(hillside);
     const beds=vegetables.refresh(x,z,collider);
     if(beds)work.push(beds);
+    const forecourt=hotelCourt.refresh(x,z,collider);
+    if(forecourt)work.push(forecourt);
     const waterline=shallows.refresh(x,z,collider);
     if(waterline)work.push(waterline);
     const homes=cottages.refresh(x,z,collider);
@@ -1921,6 +1928,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       posang.release();
       manpo.release();
       vegetables.release();
+      hotelCourt.release();
       shallows.release();
       cottages.release();
       beach.release();
@@ -2011,6 +2019,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(tx===588 && tz===-1029)return shoreHomes;
       if((tx===446 && (tz===-1071 || tz===-1070)) || (tx===447 && tz===-1071))return songhakHomes;
       if(tx===465 && (tz===-887 || tz===-888))return jungphyongHomes;
+      if(tx===-198 && tz===-373)return hotelRooms;
       if(tx===-201 && tz===-316)return jangchonHomes;
       if((tx===497 && (tz===-937 || tz===-936)) || (tx===498 && tz===-936))return pohangHomes;
       return walls;
@@ -2049,6 +2058,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       pens.current?.watch(treeSeason);
       farmBank.current?.watch(treeSeason);
       vegetables.current?.watch(treeSeason);
+      hotelCourt.current?.watch(treeSeason);
       shallows.current?.watch(treeSeason,light,pos);
       cottages.current?.watch(treeSeason,light,pos);
       beach.current?.watch();
