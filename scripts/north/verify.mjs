@@ -23,6 +23,7 @@ import { jadeRow } from '../../public/app-ext/north-world.js';
 import { foodStreet } from '../../public/app-ext/north-world.js';
 import { pasture } from '../../public/app-ext/north-world.js';
 import { pukan } from '../../public/app-ext/north-world.js';
+import { ragwon } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1507,6 +1508,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...foodStreet,key:'foodStreet'},
   {...pasture,key:'pasture'},
   {...pukan,key:'pukan'},
+  {...ragwon,key:'ragwon'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -4647,6 +4649,41 @@ for(const p of heritage) {
     local.update(pos,new Map(),collider,()=>({k:'bare'}));
     local.vehicles.frame(900,pos);
     assert.ok(!team.visible&&row.geometry.drawRange.count<summer&&row.material.emissiveIntensity>0);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// Ragwon. The launch stays moored at night while both crew and the
+// cart leave. Confirm a cancelled visit and a second arrival on foot.
+{
+  const {x,z}=ragwon,pos={x,z:z+77.36};
+  const name='KP Ragwon seafront',moving='KP Ragwon launch';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [11,17]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.visible&&row&&!row.material.emissiveIntensity);
+    const summer=row.geometry.drawRange.count,day=team.geometry.drawRange.count;
+    assert.ok(Math.abs(local.deck(pos.x,pos.z)-1.476)<.002);
+    assert.ok(Math.abs(local.deck(x,z+85)-.781)<.002);
+    assert.equal(local.deck(x+59,z+303),2.006);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(team.visible&&team.geometry.drawRange.count<day);
+    assert.ok(row.geometry.drawRange.count<summer&&row.material.emissiveIntensity>0);
     await local.prime(0,0,collider);
     assert.ok(!team.parent&&!row.parent);
     assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));

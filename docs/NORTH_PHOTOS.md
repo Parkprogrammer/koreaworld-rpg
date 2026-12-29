@@ -1270,6 +1270,23 @@ The school photographs include examples from outside the city. The pupils, the p
 
 Copernicus Sentinel-2 L2A, tile `52SBH`, 10 m, 2025-09-10 and 2026-05-01. The two images show the extent of the closely spaced roofs and the trees east of the street. Individual courses of brick, tiles and gates are below this resolution.
 
+<a id="ragwon-bay"></a>
+### 락원군 어촌문화주택지구 / Fishing Village Housing District, Ragwon County
+
+[주거지](https://www.openstreetmap.org/way/203548548)와 [동쪽 도로](https://www.openstreetmap.org/way/203367878)를 기준으로 함경남도 락원군의 포구를 찾았다. 주택이 들어선 만의 북쪽에서 활처럼 휜 도로와 계단을 그렸다. 위성영상과 항공사진에 보이는 항구 입구 양쪽의 방파제와 동쪽 잔교 두 곳을 연결했다. 물가의 계단과 경사로는 게임의 해안선과 높이에 맞췄다.
+
+- [2025년 9월 화보 46쪽에서 49쪽](https://kkfonline.com/wp-content/uploads/2025/09/Dpr-Korea-Juche-114-9.pdf#page=25)에서 해안 산책로, 흰 기둥, 붉은 기와와 회색 지붕, 목재를 덧댄 박공지붕 집, 흰색 돌출부가 있는 평지붕 집을 살폈다.
+- [서울신문 사진 모음](https://m.seoul.co.kr/news/2025/08/27/20250827800003)에서 난간과 지붕 끝의 둥근 통풍구, 부엌의 솥과 뚜껑을 참고했다. [현지 보도 사진](https://www.spnews.co.kr/news/articleView.html?idxno=112760)은 원형 건물의 흰 외벽과 통유리, 현관 캐노피, 채광창 아래의 들보를 보여 준다.
+- [신포 앞바다 양식장 화보](https://kkfonline.com/wp-content/uploads/2025/05/Foreign-Trade-Juche-114-2.pdf#page=9)에서 선체 위의 주황색 띠와 파란 작업복, 구명조끼, 층층이 이어진 양식망을 참고했다. 다른 항구의 작업 모습이다.
+
+공개된 준공 사진은 선별된 장면이다. 주택 26채와 원형 건물의 배치, 가려진 벽면과 실내, 배와 작업자, 손수레의 동선은 추정했다. 게임에는 사진 원본을 넣지 않았다.
+
+The [residential area](https://www.openstreetmap.org/way/203548548) and [eastern road](https://www.openstreetmap.org/way/203367878) help locate this bay in South Hamgyong. The coastal curve, two arms outside the harbour and two inner piers follow the outlines visible in overhead views. The landings and slopes meet the game's relief.
+
+The September 2025 album above shows the steps, white columns, red and grey roofs, timber gables and projecting white rooms on flat-roofed homes. The two press galleries show balcony rails, circular vents, kitchen pot lids, the tiled drum and the roof beams over its glass front. The Sinpho album shows working clothes, orange life jackets, gunwales and hanging nets at a different port. The published images are selected views of the new district. The arrangement of the 26 homes and the hall, obscured sides, rooms, boat and daily routines are approximate. No photographs are bundled.
+
+Copernicus Sentinel-2 L2A, 10 m, tile `52TCK`, 2025-08-14, 2025-11-12, 2026-04-21, 2026-05-31 and 2026-10-08. The images help distinguish the basin and breakwaters. Individual doors and furnishings are too small to resolve.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

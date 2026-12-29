@@ -143,6 +143,7 @@ def main():
                  ['회령 음식점거리', 'Hoeryong Food Street', 42.43003202, 129.7605707, 'l'],
                  ['세포등판 목장 (위치 추정)', 'Sepho Tableland Farm (approximate location)', 38.582621294, 127.356080264, 'l'],
                  ['개성 북안동 기와골목', 'Buk-an-dong Tiled Alley, Kaesong', 37.975091798, 126.551779959, 'l'],
+                 ['락원군 어촌문화주택지구', 'Fishing Village Housing District, Ragwon County', 39.893016449, 127.820205417, 'l'],
                  ['라진 어촌길', 'Rajin Fishing Village Lane', 42.200861441, 130.31426363, 'l'],
                  ['단천청년역', 'Tanchon Chongnyon Station', 40.454247821, 128.90547035, 'l'],
                  ['무산군 종합봉사소 (위치 추정)', 'Musan County Service Centre (approximate location)', 42.229087772, 129.214930212, 'l'],
