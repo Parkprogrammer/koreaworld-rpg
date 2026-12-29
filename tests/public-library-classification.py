@@ -110,5 +110,53 @@ class PohangRecords(unittest.TestCase):
                 self.review([{**self.rows[0], key: replacement}, self.rows[1]], self.columns)
 
 
+class CountyLibraryInventory(unittest.TestCase):
+    def test_only_the_two_verified_chilgok_submissions_can_be_combined(self):
+        archive = json.loads(snapshot)
+        pin = ["칠곡군립도서관", 35.975295, 128.399556]
+        archive["groups"]["library"]["rows"] = [pin]
+        raw = json.dumps(archive).encode()
+        new = dict(record, name=pin[0], province="경상북도", district="칠곡군",
+                   lat="35.97529549", lon="128.3995557", date="2026-08-19",
+                   seats="582", books="94567")
+        old = dict(new, date="2025-09-16")
+        for rows in ([old, new], [new, old]):
+            self.assertEqual(classify(raw, rows)["rows"],
+                             [[0, "경상북도", "칠곡군", "2026-08-19", 582, 94567]])
+        for rows in ([old, old], [new, new], [old, new, old]):
+            self.assertEqual(classify(raw, rows)["rows"], [])
+        for k, v in dict(date="2026-08-20", unavailable=True, seats="583", books="94566",
+                         kind="작은도서관", district="다른군", province="경상남도",
+                         lon="128.3995558", lat="35.97529548").items():
+            with self.subTest(field=k):
+                self.assertEqual(classify(raw, [old, {**new, k: v}])["rows"], [])
+
+
+class CountyLibrarySources(unittest.TestCase):
+    def setUp(self):
+        self.checks = runpy.run_path(str(SCRIPTS / "review-county-libraries.py"))
+        self.rows = []
+        for name, (address, lat, lon, dates) in self.checks["EXPECTED"].items():
+            for stamp in dates:
+                self.rows.append({"도서관명": name, "시군구명": address.split()[0],
+                                  "소재지도로명주소": "경상북도 " + address, "도서관유형": "공공도서관",
+                                  "데이터기준일자": stamp, "위도": lat, "경도": lon,
+                                  "열람좌석수": "582", "자료수(도서)": "94567"})
+        self.columns = {key: key for key in self.rows[0]}
+
+    def test_recheck_changed_or_missing_evidence(self):
+        review = self.checks["review"]
+        review(reversed(self.rows), self.columns)
+        for rows in [self.rows[:-1], self.rows + self.rows[:1]]:
+            with self.assertRaises(ValueError):
+                review(rows, self.columns)
+        for key, value in [("소재지도로명주소", "경상북도 칠곡군 북삼읍 인평2길 2"),
+                           ("위도", 36.074499), ("데이터기준일자", "2026-11-01")]:
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                review([{**self.rows[0], key: value}, *self.rows[1:]], self.columns)
+        with self.assertRaises(ValueError):
+            review([{**row, "열람좌석수": "600"} for row in self.rows], self.columns)
+
+
 if __name__ == "__main__":
     unittest.main()

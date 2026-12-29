@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, unlinkSync } from 'node:fs';
 import { joinedTable } from './joined-ambiguity.mjs';
 import { districtDirectory } from './districts.mjs';
+import { countyLibraryHolds } from './county-library-holds.mjs';
 import { rejectedLibrary } from './library-conflict.mjs';
 import { rejectedParks } from './park-conflicts.mjs';
 import { loadAreas } from './areas.mjs';
@@ -122,6 +123,7 @@ attachGateStarts(groups.get('hamlet'), areas);
 // correction cannot inflate unrelated downloads. Filter before emission.
 const rejected = rejectedParks(groups.get('park'), areas);
 rejected.add(rejectedLibrary(groups.get('library')));
+for (const row of countyLibraryHolds(groups.get('library'), areas.names)) rejected.add(row);
 const nearby = {};
 const { towns } = JSON.parse(readFileSync(new URL('data/country/towns.json', root)));
 for (const [kind, rows] of groups) {

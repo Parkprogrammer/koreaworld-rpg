@@ -138,7 +138,11 @@ assert.deepEqual(pohang.filter(row=>row[0]==='어린이영어도서관'), [
 ]);
 assert(!pohang.some(row=>row[0]==='신광면/비학산 작은도서관'));
 assert.equal(total,952);
-assert.equal(districts.size,220);
-assert.equal(counties.size,79);
+assert.deepEqual(pohang.filter(row=>row[0]==='칠곡군립도서관'), [
+  ['칠곡군립도서관','칠곡군',125434,176544,'2026-08-19',582,94567],
+]);
+assert(!pohang.some(row=>row[0]==='영양공공도서관' && row[2]===188231 && row[3]===100418));
+assert.equal(districts.size,219);
+assert.equal(counties.size,78);
 assert.equal(rural,171);
 console.log({total,districts:districts.size,counties:counties.size,rural,lookups});
