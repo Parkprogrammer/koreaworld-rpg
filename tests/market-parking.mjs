@@ -9,6 +9,7 @@ import { project } from '../public/journey/daily-markets/core.js';
 import { bindLots } from '../public/journey/daily-markets/parking-data.js';
 
 const toXZ = (lat,lon) => xz(lon,lat);
+assert.equal(pages.size, regions.length, 'market parking provinces');
 const position = {x:0,z:0};
 let count = 0, free = 0, alternatives = 0, rural = 0, max = 0;
 const areas = new Set();
