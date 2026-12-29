@@ -28,7 +28,7 @@ export function* burner(piece, env, out, { lit }) {
   }
   for (const [y0, y1, r0, r1] of [[.5, .66, .24, .43], [.66, .9, .43, .4], [.9, .98, .47, .47]]) S.bar([0, y0, 0], [0, y1, 0], r0, r1, 12, BRONZE);
   yield;
-  h.near.bar([0, .5, 0], [0, SAND, 0], .38, .4, 12, ASH, 1);
+  h.near.bar([0, .86, 0], [0, SAND, 0], .36, .39, 12, ASH, 1);
   for (const e of [-1, 1]) h.near.bar([e * .45, .9, 0], [e * .5, 1.2, 0], .035, .03, 5, BRONZE, 1);
   if (lit) for (let i = 0; i < 5; i++) {
     const [x, z] = [.22 * (hash(piece.seed, i, 1) - .5), .22 * (hash(piece.seed, i, 2) - .5)];

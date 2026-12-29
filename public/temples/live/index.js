@@ -133,7 +133,7 @@ export function createLive(env, scene) {
     },
   });
 
-  return {
+  return scene.userData.temples = {
     get here() { return here; },
     get visit() { return at; },
     /** The part of the day that is played there, for the shoes before the hall; undefined where the clock alone decides */
@@ -146,6 +146,6 @@ export function createLive(env, scene) {
       leave();
       if (place) enter(place);
     },
-    dispose() { leave(); unfollow(); },
+    dispose() { leave(); unfollow(); delete scene.userData.temples; },
   };
 }
