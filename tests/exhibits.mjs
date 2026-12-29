@@ -1,9 +1,10 @@
 // Ships, aircraft and engines to walk round (public/exhibits): real sizes, clear of roads and buildings of the game map, decks one can walk on, gates that
 // keep the published hours.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { landAt } from '../scripts/bake-salt-pans.mjs';
-import { inPoly, near, segD, xz } from '../scripts/lib/korea-cells.mjs';
+import { O, cellOf, inPoly, near, segD, xz } from '../scripts/lib/korea-cells.mjs';
 import { YARDS, berthed } from '../public/exhibits/taken.js';
 import { cell, lines } from '../public/exhibits/board.js';
 import { frameOf, gangway, rampSolids, world } from '../public/exhibits/frame.js';
@@ -13,12 +14,43 @@ import { uvOf } from '../public/exhibits/mesh.js';
 import { SITES } from '../public/exhibits/places.js';
 import { hoursOn, restsToday, stateOf } from '../public/exhibits/rules.js';
 import { boardLines, gateLines, shutLine } from '../public/exhibits/text.js';
+import { LANDMARK_LOTS } from '../public/props/landmark-lots-data.js';
+import { make as plazaLayer } from '../public/props/plaza-sites.js';
+import { make as yardLayer } from '../public/props/block-yards.js';
+import * as street from '../src/street-props.js';
 import { sculpt } from '../public/nature/kit.js';
 import { createSolids } from '../public/traffic-ext/moving-solids.js';
 import { dateOf, dayNumber } from '../public/visit/east/when.js';
 
 const words = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')), day = (y, m, d, h) => ({ ...dateOf(dayNumber(y, m, d)), h });
 const known = s => assert(words[s], `no English for ${s}`);
+
+/** cars that the game parks round a place: [x, z] of every table of public/traffic-ext/parked-spots.js */
+function parked(x0, z0, r) {
+  const out = [], T = 6000;
+  for (const kind of ['parking-kr', 'site-veh', 'rest-veh', 'tour-veh', 'share-veh', 'site-big', 'depot-veh', 'term-veh', 'depot-veh-2', 'works-veh', 'parking-std']) for (let a = Math.floor((x0 - r) / T); a * T < x0 + r; a++) for (let c = Math.floor((z0 - r) / T); c * T < z0 + r; c++) {
+    const file = `public/data/${kind}/p_${a}_${c}.bin`, b = existsSync(file) && readFileSync(file);
+    for (let o = 8; b && o < 8 + b.readUInt32LE(4) * 6; o += 6) { const x = a * T + b.readUInt16LE(o) * T / 4e4, z = c * T + b.readUInt16LE(o + 2) * T / 4e4; if (Math.hypot(x - x0, z - z0) < r) out.push([x, z]); }
+  }
+  return out;
+}
+/** what the layer of guessed yards (stalls, trees, benches, lamps) puts on the squares of 500 m round a place */
+const layer = { THREE, createStreetProps: street.createStreetProps, pip: street.pip, run: street.run, mergeParts: street.mergeParts, warm: street.warm, isBldg: street.isBldg, ring: street.ring, hash: street.hash }, yards = yardLayer(layer), plazas = plazaLayer(layer);
+function guessed(x0, z0) { // for things on land: the shore of this test is that of the 40 m cells, the game draws it finer
+  const out = [], seen = new Set();
+  for (const [a, b] of [[-90, -90], [90, -90], [-90, 90], [90, 90]]) {
+    const [tx, tz] = [Math.floor((x0 + a) / 500), Math.floor((z0 + b) / 500)], c = cellOf(tx, tz);
+    if (seen.has(tx + ',' + tz)) continue;
+    seen.add(tx + ',' + tz);
+    const coll = c.b.map((p, i) => { const xs = p.filter((_, k) => k % 2 === 0), zs = p.filter((_, k) => k % 2); return { pts: new Float32Array(p), x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), top: c.bm[i]?.[1] || 6, k: c.bm[i]?.[0] || 1 }; });
+    const rd = (x, z, gap) => c.r.some(([half, p]) => { for (let k = 0; k + 3 < p.length; k += 2) if (segD(x, z, p[k], p[k + 1], p[k + 2], p[k + 3]) < half + gap) return true; return false; });
+    const ground = { tx, tz, coll, bAt: (x, z) => coll.filter(o => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1), rd, H: () => 0, cover: (x, z) => (landAt(x, z)?.sea ? 3 : 0) };
+    out.push(...yards.place({ ...ground, taken: [], exP: yards.EX_POLYS, lots: true, plazas: true, bare: true }), ...plazas.place({ ...ground, sites: plazas.sitesOf(O) }).filter(t => t.s[1] > .3)); // the paving may lie under a ship
+  }
+  return out;
+}
+const clearings = JSON.parse(readFileSync('public/data/landmark-tree-clear.json', 'utf8')).circles.map(([lat, lon, r]) => [...xz(lon, lat), r]);
+let props = 0; // guessed things looked at, so that the check cannot pass by finding none
 
 // ---- the small list and the table agree ----
 assert.deepEqual(EXHIBITS.map(e => e[0].slice(8)), Object.keys(SITES));
@@ -48,13 +80,21 @@ for (const [id, site] of Object.entries(SITES)) {
 
   // ---- on the map: hull and body clear of roads, of buildings, of each other ----
   const spots = frames.map(([e, f]) => { const out = [], l = (e.hull || e.length) / 2, w = (e.span || e.beam || e.wide) / 2; for (let b = -l; b <= l; b += l / 8) for (const a of [-w, 0, w]) out.push(world(f, a, b)); return out; });
-  frames.forEach(([e], i) => {
+  const cars = parked(x0, z0, 220), things = guessed(x0, z0);
+  props += things.length;
+  frames.forEach(([e, f], i) => {
+    const [l, w] = [(e.hull || e.length) / 2, (e.span || e.beam || e.wide) / 2], over = (x, z, m) => { const [dx, dz] = [x - f.x, z - f.z], [s, c] = [Math.sin(f.yaw), Math.cos(f.yaw)]; return Math.abs(dx * s + dz * c) < l + m && Math.abs(dx * c - dz * s) < w + m; };
+    assert(!cars.some(([x, z]) => over(x, z, 2.7)), `${id} ${e.ko} stands on a parking place`);
+    assert(!spots[i].some(([x, z]) => LANDMARK_LOTS.some(r => inPoly(x, z, r))), `${id} ${e.ko} stands on a mapped car park`);
+    const hit = e.on === 'ground' && things.find(t => over(t.x, t.z, t.tree ? 3 : 1.3));
+    assert(!hit, `${id} ${e.ko}: a guessed stall, tree or bench inside it at ${hit && [hit.x - x0, hit.z - z0].map(Math.round)}`);
+    if (e.on === 'ground') for (const p of spots[i]) assert(clearings.some(([x, z, r]) => Math.hypot(p[0] - x, p[1] - z) < r - 3), `${id} ${e.ko}: trees are kept off it`);
     for (const [x, z] of spots[i]) near(x, z, c => {
       for (const p of c.b) assert(!inPoly(x, z, p), `${id} ${e.ko} stands in a building of the map`);
-      for (const [half, p] of c.r) for (let k = 0; k + 3 < p.length; k += 2) assert(segD(x, z, p[k], p[k + 1], p[k + 2], p[k + 3]) > half, `${id} ${e.ko} stands on a road`);
+      for (const [half, p] of c.r) for (let k = 0; k + 3 < p.length; k += 2) assert(segD(x, z, p[k], p[k + 1], p[k + 2], p[k + 3]) > half + (e.on === 'ground' ? 2.5 : 0), `${id} ${e.ko} stands on a road or among its trees`);
     });
     if (e.on === 'sea') assert(spots[i].every(p => berthed(...p)) && !berthed(x0 + 400, z0 + 400), `${id} ${e.ko}: fishing boats keep clear of the hull`);
-    if (e.on === 'ground' && id !== 'yeosu') assert(spots[i].filter(p => YARDS.some(r => inPoly(...p, r))).length > spots[i].length * .95, `${id} ${e.ko}: no guessed car park round it`);
+    if (e.on === 'ground') assert(spots[i].filter(p => YARDS.some(r => inPoly(...p, r))).length > spots[i].length * .95, `${id} ${e.ko}: no guessed car park round it`);
     if (e.on === 'ground') assert(spots[i].every(([x, z]) => !landAt(x, z)?.sea), `${id} ${e.ko} stands on land`);
     frames.slice(i + 1).forEach(([other, g], k) => { // rectangles apart along one of the four axes
       const box = (q, h) => { const l = q.length / 2, w = (q.span || q.beam || q.wide) / 2; return [[-w, -l], [w, -l], [w, l], [-w, l]].map(([a, b]) => world(h, a, b)); }, [A, B] = [box(e, frames[i][1]), box(other, g)];
@@ -65,6 +105,8 @@ for (const [id, site] of Object.entries(SITES)) {
   for (const s of [site.ko]) known(s);
   for (const [s] of [...gateLines(site, hoursOn(site, day(2026, 6, 3, 12)), s => s), ...['works', 'rest', 'early', 'late', 'shut'].map(k => shutLine(k, [9, 18]))]) known(s);
 }
+
+assert(props > 500, `only ${props} guessed things round all places`);
 
 // ---- up the gangway and over the deck, whichever is higher, quay or deck ----
 for (const quay of [2.2, 4.6, 9.5]) for (const id of ['gunsan', 'yeosu', 'tongyeong']) {

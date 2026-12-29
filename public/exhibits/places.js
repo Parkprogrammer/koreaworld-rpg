@@ -57,9 +57,9 @@ export const SITES = {
   },
   yeosu: {
     ko: '이순신광장', lat: 34.7396, lon: 127.7363, fee: 0, hours: null, rest: null,
-    walk: { at: [-24, 12], heading: 185, half: 26, wide: 4 },
+    walk: { at: [-42, 25], heading: 95, half: 14, wide: 3 },
     show: [
-      { kind: 'turtle', ko: '전라좌수영 거북선', type: '복원 거북선', at: [-37, 8], heading: 185, on: 'ground', lift: 1.15, length: 35.3, hull: 26.24, beam: 10.62, high: 6.4, made: 2014, gate: { z: -5.8, side: 1, gap: 3 },
+      { kind: 'turtle', ko: '전라좌수영 거북선', type: '복원 거북선', at: [-40, 15], heading: 95, on: 'ground', lift: 1.15, length: 35.3, hull: 26.24, beam: 10.62, high: 6.4, made: 2014, gate: { z: -5.8, side: 1, gap: 3 },
         notes: ['2012년부터 만들어 2014년 2월에 완성했습니다', '실물 크기이고 속은 2층입니다'] },
     ],
   },
@@ -75,10 +75,10 @@ export const SITES = {
     ko: '강구안 조선군선', lat: 34.8437, lon: 128.4248, fee: 2000, hours: { summer: SUMMER, winter: [9, 17.5], last: .5 }, rest: { week: 1 },
     walk: { at: [-64, 0], heading: 204, half: 58, wide: 4 },
     show: [
-      { kind: 'turtle', ko: '통제영 거북선', type: '복원 거북선', at: [-21, -58], heading: 204, on: 'sea', length: 34, hull: 26, beam: 10, high: 6.4, guess: true, gate: { z: -5.8, side: -1, gap: 6 }, notes: [] },
-      { kind: 'turtle', ko: '전라좌수영 거북선', type: '복원 거북선', at: [-38, -20], heading: 204, on: 'sea', length: 35, hull: 26, beam: 10.6, high: 6.4, guess: true, gate: { z: -5.8, side: -1, gap: 6 }, notes: [] },
-      { kind: 'panokseon', ko: '판옥선', type: '복원 판옥선', at: [-54, 18], heading: 204, on: 'sea', length: 28, hull: 28, beam: 9.6, guess: true, gate: { z: -6.2, side: -1, gap: 6 }, notes: ['윗집을 올린 조선 수군의 큰 배입니다'] },
-      { kind: 'turtle', ko: '한강 거북선', type: '복원 거북선', at: [-71, 56], heading: 204, on: 'sea', length: 34, hull: 26, beam: 10, high: 6.3, made: 1990, gate: { z: -5.8, side: -1, gap: 6 }, notes: ['1990년에 만들어 한강 이촌 나루에 있다가 통영으로 왔습니다'] },
+      { kind: 'turtle', ko: '통제영 거북선', type: '복원 거북선', at: [-18, -58], heading: 204, on: 'sea', length: 34, hull: 26, beam: 10, high: 6.4, guess: true, gate: { z: -5.8, side: -1, gap: 6 }, notes: [] },
+      { kind: 'turtle', ko: '전라좌수영 거북선', type: '복원 거북선', at: [-35, -20], heading: 204, on: 'sea', length: 35, hull: 26, beam: 10.6, high: 6.4, guess: true, gate: { z: -5.8, side: -1, gap: 6 }, notes: [] },
+      { kind: 'panokseon', ko: '판옥선', type: '복원 판옥선', at: [-51, 18], heading: 204, on: 'sea', length: 28, hull: 28, beam: 9.6, guess: true, gate: { z: -6.2, side: -1, gap: 6 }, notes: ['윗집을 올린 조선 수군의 큰 배입니다'] },
+      { kind: 'turtle', ko: '한강 거북선', type: '복원 거북선', at: [-68, 56], heading: 204, on: 'sea', length: 34, hull: 26, beam: 10, high: 6.3, made: 1990, gate: { z: -5.8, side: -1, gap: 6 }, notes: ['1990년에 만들어 한강 이촌 나루에 있다가 통영으로 왔습니다'] },
     ],
   },
   sacheon: {
