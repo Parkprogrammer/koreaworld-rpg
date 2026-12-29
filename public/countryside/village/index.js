@@ -22,7 +22,20 @@ const PAST = 62;  // metres an entrance can lie beyond the circle of its village
 // would also keep the yard and herd plans for tiles already left behind.
 let known;
 
-export function away() {
+// Only a built platform in walking range needs the interaction module.
+// Store its shape against the collision array owned by this exact build.
+// An abandoned generator, replacement or dropped village has no lasting entry.
+const platforms = new WeakMap();
+let reader, opening;
+export function load() {
+  return { nearby: [] };
+}
+
+export function away(data) {
+  if (data) {
+    data.nearby.length = 0;
+    reader?.detach(data);
+  }
   known = null;
 }
 
@@ -48,9 +61,12 @@ function sitesOf(v, env) {
 export function sites(data, x, z, r, env) {
   const out = [];
   let day, cold, drying, clock;
+  if (data?.nearby?.length) data.nearby.length = 0;
   for (const v of env.villages.near(x, z, r + PAST)) {
     for (const s of sitesOf(v, env)) {
-      if (Math.hypot(s.x - x, s.z - z) >= r + s.r) continue;
+      const dx = s.x - x, dz = s.z - z, range = r + s.r;
+      const distance2 = dx * dx + dz * dz;
+      if (distance2 >= range * range) continue;
       // Do not read the clock for unbuilt or permanently static sites.
       if (s.phase !== undefined) {
         if (clock === undefined) {
@@ -65,8 +81,21 @@ export function sites(data, x, z, r, env) {
           if (next !== s.phase) { s.phase = next; s.version = (s.version || 0) + 1; }
         }
       }
+      if (distance2 < 19 * 19 && s.canDry != null && data?.nearby) {
+        const key = 'village:' + s.k;
+        const drawn = globalThis.__game?.scene?.userData?.nature?.built?.get(key);
+        const seats = platforms.get(drawn?.coll);
+        if (seats && drawn.version === s.version) data.nearby.push(seats);
+      }
       out.push(s);
     }
+  }
+  if (data?.nearby?.length && !reader && !opening) {
+    opening = import('./rest.js').then(m => { reader = m; }, () => {}).finally(() => { opening = null; });
+  }
+  if (reader && data?.nearby) {
+    if (data.nearby.length) reader.attach(data, env);
+    else if (data.provider) reader.detach(data);
   }
   return out;
 }
@@ -74,7 +103,16 @@ export function sites(data, x, z, r, env) {
 const BUILD = {
   *tree(env, out, p, t) { yield* tree(env, out, p, litter(p.species, t.day, t.lat), papers(t.day)); },
   *ring(env, out, p, t) { yield* ring(env, out, p, t.trunk); },
-  platform(env, out, p, t) { platform(env, out, p, { mats: mats(t.day), peppers: peppers(t.day, t.hour) }); },
+  platform(env, out, p, t) {
+    const drying = p.drying && peppers(t.day, t.hour);
+    const height = platform(env, out, p, { mats: mats(t.day), peppers: drying });
+    if (!drying && out.coll) {
+      const seats = platforms.get(out.coll) || [];
+      seats.push({ x: p.x, z: p.z, yaw: p.yaw, y: height, drying: p.drying, mat: mats(t.day),
+        key: 'village:' + t.key, crew: 'rest:' + t.key + ':' + t.rest, coll: out.coll });
+      platforms.set(out.coll, seats);
+    }
+  },
   pavilion,
   jangseung,
   sotdae,
@@ -107,7 +145,7 @@ export function* build(site, env, out) {
   const shade = pieces.find(p => p.kind === 'tree');
   const day = env.day;
   const time = {
-    day,
+    day, key: site.k, rest: 0,
     cold: winter(day, env.year),
     hour: env.hour,
     lat: latitude(env, site.z),
@@ -128,6 +166,8 @@ export function* build(site, env, out) {
   for (const p of pieces) {
     const work = BUILD[p.kind](env, out, p, time);
     if (work) yield* work;
+    // Keep the same order as people/crews/villages.js, including occupied platforms.
+    if (p.kind === 'platform' || p.kind === 'pavilion') time.rest++;
     yield;
   }
 }

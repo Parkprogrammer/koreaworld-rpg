@@ -160,16 +160,32 @@ function facilityAlias(q, filter) {
   return null;
 }
 
-// Rural signs also use village prefixes, several branch numbers, or
-// endpoints joined with - or ~. Require a line marker so a bare village
-// still finds its stops. Append 번 to select a place-only line explicitly.
+// The phone prints the agency label verbatim, including village names,
+// directions and punctuation. Keep separators significant: 2-S is not 2S.
+// Most labels and signs are already lowercase or Hangul with no spaces.
+function sameLabel(value, q) {
+  const s = String(value);
+  return s === q || (/[^\da-z가-힣~_.()-]/.test(s) && normalize(s) === q);
+}
+
+const lineLabel = q => q.replace(/번$/, '');
+
+// A departure board opened from a line hit must accept the same set of
+// variants as the directory. 번 explicitly selects a place-only line too.
+export function matchesLine(route, label) {
+  if (route.name == null) return false;
+  const name = String(route.name);
+  return sameLabel(name, label) || (name.includes('번') && lineLabel(normalize(name)) === label);
+}
+
+// Pool only exact public labels, including loops and short workings.
+// The one-byte-per-stop scratch space is discarded after each search.
 function lineCalls(pack, q, minute) {
-  if (!/\d|[가-힣][~_-][가-힣]|방면$|번$/.test(q)) return null;
-  const label = q.replace(/번$/, '');
+  const label = lineLabel(q);
   if (!label) return null;
   let flags;
   for (const route of pack.routes || []) {
-    if (normalize(route.name).replace(/번$/, '') !== label) continue;
+    if (!matchesLine(route, label)) continue;
     flags ??= new Uint8Array(pack.stops.length);
     markCalls(flags, route, pack.stops, minute);
   }
@@ -178,12 +194,17 @@ function lineCalls(pack, q, minute) {
 
 // Match platform codes, initials, local scripts and the displayed name.
 // Keep results bounded even for a one-character search on a small screen.
-export function findStops(pack, origin, query, names, match, filter, use, minute = 0) {
+export function findStops(pack, origin, query, names, match, filter, use, minute = 0, includeLine = false) {
   const q = normalize(query);
   const alias = q && facilityAlias(q, filter);
   const role = use === 'board' ? BOARD : use === 'exit' ? EXIT : 0;
-  const index = indexFor(pack, minute, role);
-  const line = q && lineCalls(pack, q, minute);
+  const explicit = /\d|[가-힣][~_-][가-힣]|방면$|번$/.test(q);
+  const line = explicit && lineCalls(pack, q, minute);
+  // The selected service already has its own direction and day flags.
+  // Build the full directory only for a facility filter or a competing
+  // exact stop name/code, not for every village line lookup.
+  let index = !line || filter ? indexFor(pack, minute, role) : null;
+  const nativeId = alias || ((line || pack.id?.startsWith('kr-')) && /[가-힣]/.test(q));
   const hubs = filter || (q && !line) ? hubLinks(pack, index, role) : null;
   // Most labels keep their native spelling. Avoid a second name or
   // initials scan when the display translation returns the same string.
@@ -193,25 +214,31 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
     return display !== s && match(display, q) && (!alias || !differentDirection(display, q));
   };
   const exact = s => {
-    if (normalize(s) === q) return true;
+    if (sameLabel(s, q)) return true;
     const display = names(s);
     return display !== s && normalize(display) === q;
   };
-  return closest(pack.stops, origin, (stop, position) => {
-    if (role && !(index.flags[position] & role)) return false;
+  const hits = closest(pack.stops, origin, (stop, position) => {
+    if (role && index && !(index.flags[position] & role)) return false;
     const links = hubs?.get(stop);
     if (filter && category(stop.name) !== filter && !links?.some(h => h.kind === filter)) return false;
     if (!q) return 1;
-    // A Korean facility suffix cannot match the digits, Latin letters
-    // or Hangul initials of a platform code. Keep native script IDs.
-    const checkId = !alias || /[가-힣]/.test(stop.id);
-    if (checkId && normalize(stop.id) === q) return 4;
+    // A syllable cannot match an ASCII platform code even after the
+    // phone's initials conversion. Keep codes written in native script.
+    const checkId = !nativeId || /[가-힣]/.test(stop.id);
+    const code = checkId && normalize(stop.id) === q;
     if (line) {
       // Preserve exact platform names and codes. Partial digits in an
       // unrelated national ID would otherwise crowd out the real line.
-      if (exact(stop.name)) return 3;
-      return line[position] & (role || BOARD | EXIT) ? 2 : 0;
+      const called = line[position] & (role || BOARD | EXIT);
+      if (!code && !exact(stop.name)) return called ? 2 : 0;
+      if (!called && role) {
+        index ??= indexFor(pack, minute, role);
+        if (!(index.flags[position] & role)) return 0;
+      }
+      return code ? 4 : 3;
     }
+    if (code) return 4;
     // A village name often occurs in every nearby school, junction and
     // industrial park. Keep its own platforms ahead of those partial hits.
     const named = matches(stop.name);
@@ -220,6 +247,31 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
     if (named || (checkId && match(String(stop.id), q))) return 1;
     return links?.some(h => (!filter || filter === h.kind) && matches(h.name)) ? 1 : 0;
   }, 14);
+  // Keep existing place results for e.g. 용두마을. A few public labels
+  // (안좌두리, 동곡순환) have no corresponding sign or hub. An empty
+  // search may use that exact line, never a similar branch or a substring.
+  if (!explicit && !hits.length && q.length >= 2 && /[가-힣]/.test(q)) {
+    const fallback = lineCalls(pack, q, minute);
+    if (fallback) {
+      const found = closest(pack.stops, origin, (stop, position) => {
+        if (!(fallback[position] & (role || BOARD | EXIT))) return 0;
+        if (filter && category(stop.name) !== filter && !hubs.get(stop)?.some(h => h.kind === filter)) return 0;
+        return 1;
+      }, 14);
+      if (includeLine && role === BOARD) for (const hit of found) hit.push(q);
+      return found;
+    }
+  }
+  // Carry only a short label to the board. Never keep the per-stop flags
+  // alive through an event handler or narrow a platform-name selection.
+  if (includeLine && role === BOARD && line) {
+    const label = lineLabel(q);
+    for (const hit of hits) {
+      const stop = hit[0];
+      if (normalize(stop.id) !== q && !exact(stop.name)) hit.push(label);
+    }
+  }
+  return hits;
 }
 
 export function listPage(items, start, render, change, button) {
