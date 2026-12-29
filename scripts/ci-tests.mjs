@@ -817,6 +817,9 @@ const owners = [
   [/^(?:public\/countryside\/(?:workshops|town)\/|public\/data\/country\/workshops\.json|scripts\/(?:bake-country-works\.mjs|lib\/country\/works-))/, ['countryside-workshops', 'data-contracts']],
   [/^public\/countryside\/(?:between\.js|(?:people|animals)\/index\.js)$/, ['countryside-between', 'countryside-people', 'countryside-animals']],
   [/^(?:public\/countryside\/(?:people|village|yard|field|paddy|hill|harbour|stream|animals)\/|public\/nature\/farmland-plan\.js|tests\/lib\/country-people\.mjs)/, ['countryside-people']],
+  [/^(?:public\/countryside\/(?:irrigation|field|paddy)\/|public\/data\/country\/irrigation\.json|scripts\/(?:bake-country-irrigation\.mjs|lib\/country\/irrigation-))/, ['countryside-irrigation', 'data-contracts']],
+  [/^(?:public\/countryside\/ponds\/|public\/data\/country\/ponds\.json|scripts\/(?:bake-country-ponds\.mjs|lib\/country\/ponds-))/, ['countryside-ponds', 'data-contracts']],
+  [/^(?:public\/countryside\/houses\/|public\/data\/country\/houses\.json|scripts\/(?:bake-country-houses\.mjs|lib\/country\/houses-))/, ['countryside-houses', 'data-contracts']],
   [/^(?:public\/countryside\/(?:sound|paddy|animals|birds|village|hill|field)\/|public\/sfx\/|public\/heritage-kr\/tiles\.js)/, ['countryside-sound']],
   // Falls and lighthouses: water, ice and beams share modules of the nature system, places are checked against the map.
   [/^public\/(?:waterfalls\/|nature\/(?:jeju-falls|ice-plan)\.js|waterworks\/sound\.js|data\/world-static\.json)/, ['waterfalls']],
