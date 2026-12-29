@@ -15,7 +15,7 @@ for (const p of places) {
   assert(table.length >= 10, `${p.name}: ${table.map(q => q.id)}`);
   for (const [i, q] of table.entries()) assert(q.to > q.from && (!i || q.from >= table[i - 1].from), `${p.name}: ${q.id}`);
   const ids = table.map(q => q.id);
-  for (const [a, b] of [['round', 'dawn'], ['dawn', 'breakfast'], ['late', 'lunch'], ['supper', 'drums'], ['drums', 'evening'], ['evening', 'night']]) assert(ids.indexOf(a) < ids.indexOf(b) && ids.includes(a), `${p.name}: ${a} before ${b}`);
+  for (const [a, b] of [['round', 'dawnSet'], ['dawnSet', 'dawn'], ['dawn', 'breakfast'], ['late', 'lunch'], ['supper', 'eveningSet'], ['eveningSet', 'evening'], ['evening', 'night']]) assert(ids.indexOf(a) < ids.indexOf(b) && ids.includes(a), `${p.name}: ${a} before ${b}`);
   assert(p.day.round <= 4, `${p.name}: the round is before or at four`);
   assert.equal(partAt(table, 23).id, 'night');
   assert.equal(partAt(table, 1).id, 'night');
@@ -25,7 +25,7 @@ assert.equal(temple('songgwangsa').day.breakfast, 5);
 assert.equal(clock(partAt(timetable(temple('hwaeomsa').day), 17.8).from), '17:45');
 assert.equal(clock(temple('woljeongsa').day.dawn), '4:20');
 assert.equal(partAt(timetable(temple('magoksa').day), 18.6).id, 'evening');
-assert.equal(nextOf(timetable(temple('magoksa').day), 20, ['round', 'drums']).id, 'round', 'after the last one comes the first of tomorrow');
+assert.equal(nextOf(timetable(temple('magoksa').day), 20, ['round', 'eveningSet']).id, 'round', 'after the last one comes the first of tomorrow');
 
 const haeinsa = temple('haeinsa');
 assert.equal(gateAt(haeinsa, 17.5, false), 'open');

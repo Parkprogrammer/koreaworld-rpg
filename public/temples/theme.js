@@ -38,7 +38,7 @@ export function around(env) {
 
 /** The live part is fetched at the first temple, and told where the player is twice a second */
 function wake(data, place, t, env) {
-  if (data.live) data.live.visit(place, t);
+  if (data.live) data.live.show(place, t);
   else if (!place) data.pending = null;
   else if (!data.pending) {
     const { scene } = globalThis.__game;
@@ -84,6 +84,6 @@ export function* build(site, env, out) {
 /** A direct jump into Seoul or a scene abort skips the last empty tick */
 export function away(data) {
   data.pending = null;
-  data.live?.visit(null);
+  data.live?.show(null);
   return [];
 }

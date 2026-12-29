@@ -7,15 +7,19 @@
 // ESTIMATED: how long the dawn service, the cleaning and the work of the afternoon take.
 const MEAL = .5;
 const SERVICE = { dawn: .6, late: 1, evening: 25 / 60 };
-const LEAD = 25 / 60; // the drum begins this long before the evening service
+const LEAD = 25 / 60; // the first of the four instruments sounds this long before a service
+const ROUND = .2; // the round of the dawn takes at least this
 const CLEAN = 1.25;
 const TOGETHER = [13.5, 15.75]; // work together
 
 /** The parts of the day in order: [{ id, from, to }] hours, from the round of the dawn to the end of the night. What is not covered is free time */
 export function timetable(day) {
   const drums = day.drums ?? day.evening - LEAD;
+  const first = Math.max(day.round + ROUND, day.dawn - LEAD);
+  const evening = Math.max(drums + .1, day.evening);
   return [
-    { id: 'round', from: day.round, to: day.dawn },
+    { id: 'round', from: day.round, to: first },
+    { id: 'dawnSet', from: first, to: day.dawn },
     { id: 'dawn', from: day.dawn, to: day.dawn + SERVICE.dawn },
     { id: 'breakfast', from: day.breakfast, to: day.breakfast + MEAL },
     { id: 'clean', from: day.breakfast + MEAL, to: day.breakfast + MEAL + CLEAN },
@@ -23,8 +27,8 @@ export function timetable(day) {
     { id: 'lunch', from: day.lunch, to: day.lunch + MEAL },
     { id: 'work', from: TOGETHER[0], to: TOGETHER[1] },
     { id: 'supper', from: day.supper, to: day.supper + MEAL },
-    { id: 'drums', from: drums, to: Math.max(drums + .1, day.evening) },
-    { id: 'evening', from: Math.max(drums + .1, day.evening), to: Math.max(drums + .1, day.evening) + SERVICE.evening },
+    { id: 'eveningSet', from: drums, to: evening },
+    { id: 'evening', from: evening, to: evening + SERVICE.evening },
     { id: 'night', from: day.out, to: day.round + 24 },
   ].filter((p, i, all) => p.to > p.from && !(i && p.from < all[i - 1].from));
 }

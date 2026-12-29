@@ -35,12 +35,17 @@ for (const p of places.all) {
   for (const name of ['file', 'gate', 'round', ...(p.pavilion ? ['bell'] : [])]) {
     const line = wayOf(p, name);
     assert(line?.length > 1, `${p.name}: no way ${name}`);
+    if (name === 'file' || name === 'bell') {
+      assert(builtOn(...line[0], 2), `${p.name}: ${name} does not come out of a house`);
+      line.shift();
+      line.pop();
+    }
     for (let i = 0; i + 1 < line.length; i++) {
       const [a, b] = [line[i], line[i + 1]];
       for (let k = 0; k <= 1; k += .1) assert(!builtOn(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, .3), `${p.name}: ${name} runs into a house`);
     }
   }
   const [file0, door] = [wayOf(p, 'file'), wayOf(p, 'round')[0]];
-  assert(Math.hypot(file0.at(-1)[0] - door[0], file0.at(-1)[1] - door[1]) < 2, `${p.name}: the file ends at the hall`);
+  assert(Math.hypot(file0.at(-2)[0] - door[0], file0.at(-2)[1] - door[1]) < 2, `${p.name}: the file ends at the hall`);
 }
 console.log(`temples places: ${places.all.length} temples on free ground [OK]`);

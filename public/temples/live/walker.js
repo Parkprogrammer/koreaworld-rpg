@@ -1,0 +1,67 @@
+// People who go along a way and stay at its end: monks in file, those who strike, those who sweep. Nothing is allocated while they walk.
+import { wayOf } from '../places.js';
+
+/** A way with lengths: at(s, to) writes x, z and heading of the place s metres along */
+export function measure(points) {
+  const far = [0];
+  for (let i = 1; i < points.length; i++) far.push(far[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  return {
+    length: far.at(-1),
+    at(s, to) {
+      let i = 1;
+      while (i < points.length - 1 && far[i] < s) i++;
+      const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+      const k = Math.max(0, Math.min(1, (s - far[i - 1]) / (far[i] - far[i - 1] || 1)));
+      to.x = ax + (bx - ax) * k;
+      to.z = az + (bz - az) * k;
+      to.yaw = Math.atan2(bx - ax, bz - az);
+      return to;
+    },
+  };
+}
+export const routeOf = (temple, name) => { const line = wayOf(temple, name); return line?.length > 1 ? measure(line) : null; };
+
+const TURN = 5; // how fast somebody turns round
+
+/** One person of a group. back: metres behind the first of the group. ring: goes on round after round */
+export function createWalker(route, { back = 0, speed = 1, ring = false } = {}) {
+  const w = {
+    x: 0, z: 0, yaw: 0, want: 0, going: false, step: 0, s: 0, goal: 0, stay: false, // stay: is to be seen at the end of the way
+    get there() { return !ring && w.s >= route.length - .02; },
+    get home() { return w.s <= .02 && !w.goal; },
+    get seen() { return ring ? w.goal > 0 : !w.home && (!w.there || w.stay); },
+    /** 0: back to the start, 1: to the end. now: be there at once, short: but this many metres before it */
+    send(goal, now = false, short = 0) {
+      w.goal = goal;
+      if (now) w.s = goal ? Math.max(0, route.length - short) : 0;
+    },
+    move(dt) {
+      const before = w.s;
+      if (ring) { if (w.goal) w.s = (w.s + speed * dt) % route.length; } else {
+        // the first goes at once, the others keep their distance behind them on both ways
+        w.hold = w.goal === w.toward ? Math.max(0, w.hold - dt) : back / speed;
+        w.toward = w.goal;
+        if (!w.hold) w.s = Math.max(0, Math.min(route.length, w.s + (w.goal ? speed : -speed) * dt));
+      }
+      w.going = w.s !== before;
+      if (w.going) {
+        route.at(w.s, w);
+        if (!w.goal) w.yaw += Math.PI;
+        w.want = w.yaw;
+        w.step += speed * dt;
+      }
+    },
+    hold: 0, toward: 0,
+    /** Heading that follows the way smoothly. to: where somebody who stands looks */
+    turn(dt, to) {
+      const aim = w.going || to === undefined ? w.want : to;
+      const d = ((aim - w.face + Math.PI * 3) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      w.face += d * Math.min(1, dt * TURN);
+      return w.face;
+    },
+    face: 0,
+  };
+  route.at(0, w);
+  w.face = w.want = w.yaw;
+  return w;
+}

@@ -53,7 +53,9 @@ export function createYard(x, z, r, walls) {
   for (let tx = Math.floor((x - r - 60) / 500); tx <= Math.floor((x + r + 60) / 500); tx++) {
     for (let tz = Math.floor((z - r - 60) / 500); tz <= Math.floor((z + r + 60) / 500); tz++) houses.push(...cellOf(tx, tz).b);
   }
-  for (const P of [...houses, ...walls]) stamp(P, FAR, (px, pz) => distance(P, px, pz));
+  for (const P of houses) stamp(P, FAR, (px, pz) => distance(P, px, pz));
+  const built = clear.map(d => (d ? 0 : 1)); // terraces, walls and pagodas come after this
+  for (const P of walls) stamp(P, FAR, (px, pz) => distance(P, px, pz));
   for (const q of roadsRound(x, z, r * 1.5)) stamp([q.ax, q.az, q.bx, q.bz], FAR + q.half, (px, pz) => segD(px, pz, q.ax, q.az, q.bx, q.bz) - q.half);
   for (let k = 0; k < clear.length; k++) if (WATER.has(lcAt(x + k % n - r, z + Math.floor(k / n) - r))) clear[k] = 0;
 
@@ -98,6 +100,8 @@ export function createYard(x, z, r, walls) {
     return true;
   };
   return {
+    /** Where one goes into the nearest house from (px, pz) */
+    into: (px, pz) => place(nearest(px, pz, k => built[k] === 1)),
     free: (px, pz) => { const k = at(px, pz); return k < 0 ? 0 : clear[k]; },
     /** Everything that can be reached from one place: reach(px, pz) the nearest such spot, way(px, pz) the walk to it from there, corners only */
     field(px, pz) {

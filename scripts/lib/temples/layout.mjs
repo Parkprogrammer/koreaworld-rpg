@@ -4,6 +4,7 @@ import { ROLES } from '../../../public/temples/places.js';
 const room = Object.fromEntries(ROLES.map(r => [r.id, r.r]));
 const LANTERNS = 5;
 const SWEPT = 6;
+const SWEEPERS = 3;
 const YARD = 34; // metres from the middle of the yard within which its things stand
 
 const LEG = 95; // longest walk between two corners of the round
@@ -45,6 +46,8 @@ export function layout(t, x, z, yard) {
     const line = yard.field(...from).way(...to);
     if (line.length > 1) way[name] = line;
   };
+  // whoever comes out of a house or goes into one starts or ends in its wall
+  const through = (line, last) => [yard.into(...line[0]), ...line, ...(last ? [yard.into(...line.at(-1))] : [])];
   const quarters = field.reach(...on(t.quarters));
   const gate = field.reach(...on(t.gate));
   walk('file', quarters, door);
@@ -80,5 +83,17 @@ export function layout(t, x, z, yard) {
     if (!p) break;
   }
   for (let i = 0; i < SWEPT; i++) if (!put('sweep', mid[0], mid[1], yaw + i * 2.4, { far: YARD, soft: true })) break;
+  way.file = through(way.file, true);
+  if (way.bell) way.bell = through(way.bell, true);
+  // the walks of those who sweep, and to the kitchen: found last, they may pass between the things
+  pieces.filter(p => p.role === 'sweep').slice(0, SWEEPERS).forEach((p, i) => {
+    walk('sweep' + i, quarters, [p.x, p.z]);
+    way['sweep' + i] = through(way['sweep' + i]);
+  });
+  const kitchen = pieces.find(p => p.role === 'kitchen');
+  if (kitchen) {
+    walk('kitchen', quarters, [kitchen.x, kitchen.z]);
+    if (way.kitchen) way.kitchen = through(way.kitchen);
+  }
   return { pieces, way, door, yaw };
 }
