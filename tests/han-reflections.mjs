@@ -89,7 +89,10 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
   reflected();
   target.samples=0; unbound(); // stale ready flag on a reused target
   target.samples=4; reflected();
+  // WebGPU draws the world without samples and hands over the finished picture of the last frame.
+  target.samples=0; mirror.resolved=true; reflected();
   mirror.ready=false; unbound();
+  target.samples=4; delete mirror.resolved;
   mirror.ready=true; reflected();
   cam.position.y=600; unbound();
   // The release build must not strip the copy: phones would get a black river.
