@@ -26,7 +26,7 @@ export const DISTRICTS = [
   { files: ['dongseongno-north', 'dongseongno-middle', 'dongseongno-south'], box: [142540, 143115, 187690, 188705], tiles: [285, 286, 375, 377] }, // Dongseongno, Daegu: scripts/dongseongno/README.md
   { files: ['biff-square', 'biff-market', 'biff-books', 'biff-fish', 'biff-fashion', 'biff-vintage'], box: [180500, 181820, 273145, 274280], tiles: [361, 363, 546, 548] }, // Nampo, Bosu and Gukje Market, Busan
   { files: ['gunam-beach', 'gunam-rail'], box: [192230, 192775, 266232, 267120], tiles: [384, 385, 532, 534] }, // Gunam-ro and Haeridan-gil, Busan
-  { files: ['gwangan-shore', 'gwangan-port'], box: [188350, 190285, 267280, 268410], tiles: [376, 380, 534, 536] }, // Gwangalli beach and Millak waterfront, Busan
+  { files: ['gwangan-shore', 'gwangan-port', 'gwangan-bakeries'], box: [188201, 190285, 267280, 268799], tiles: [376, 380, 534, 537] }, // Gwangan, Millak and Namcheon, Busan
   { files: ['choryang-shanghai'], box: [181560, 181908, 271830, 272250], tiles: [363, 363, 543, 544] }, // Choryang Chinatown and Shanghai Street, Busan
   { files: ['jangjeon-campus'], box: [185858, 186454, 258905, 259393], tiles: [371, 372, 517, 518] }, // Pusan National University shopping streets, Jangjeon, Busan
   { files: ['myeongnyun-dining', 'myeongnyun-market'], box: [185285, 186121, 261687, 262315], tiles: [370, 372, 523, 524] }, // Dongnae dining streets and market, Busan

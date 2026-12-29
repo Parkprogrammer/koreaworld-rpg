@@ -101,7 +101,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -157,6 +157,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true) {
         if (win === 'dryfish') dryfishWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'produce') produceWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'espresso') espressoWindow(W, x0, x1, sill, trim, near, open, seed);
+        if (win === 'loaves') loavesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'textiles') textilesWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'jewels') jewelsWindow(W, x0, x1, sill, trim, near, open, seed);
         if (win === 'vintage') vintageWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -761,4 +762,32 @@ function espressoWindow(W, l, r, sill, trim, near, open, seed) {
   }
   const cups = Math.min(6, Math.floor(half * 2 / .118));
   for (let i = 0; i < cups; i++) W.cyl(x + (i - (cups - 1) / 2) * .114, .103, y + .52, y + .607, .046, .034, 7, white, S.paint);
+}
+
+// Bread shop. Rounded loaves and a slotted baguette rack share a single frame.
+function loavesWindow(W, l, r, sill, trim, near, open, seed) {
+  const a = l + .08, b = r - .08;
+  if (!open || b - a < .5) return;
+  const end = b - a > 1.1 ? b - .48 : b;
+  const n = Math.min(5, Math.max(1, Math.floor((end - a) / .29)));
+  const y = sill + .12, crust = rgb('#b76529'), pale = rgb('#e6ad5b'), flour = rgb('#f3d9a6');
+  for (let j = 0; j < 2; j++) {
+    const h = y + j * .35;
+    W.box(a, end, h - .04, h, .02, .22, trim, S.wood, 'lr');
+    for (let i = 0; i < n; i++) {
+      const x = a + (i + .5) * (end - a) / n, c = (seed + i + j) % 3 ? crust : pale;
+      W.cyl(x, .12, h, h + .078, .086, .112, 8, c, S.paint, false);
+      W.cyl(x, .12, h + .078, h + .16, .112, .05, 8, c, S.paint);
+      if (near) W.box(x - .033, x + .033, h + .108, h + .124, .20, .212, flour, S.paint, 'btlr');
+    }
+  }
+  if (end === b) return;
+  W.box(end, b, y - .04, y + .19, .025, .22, trim, S.wood, 'lr');
+  for (let i = 0; i < 4; i++) {
+    const x = end + .06 + i * .12, top = y + .65 + .15 * rnd(seed, i);
+    W.cyl(x, .125, y + .19, top, .044, .04, 6, pale, S.paint);
+    if (!near) continue;
+    W.cyl(x, .125, top, top + .038, .04, .019, 6, crust, S.paint);
+    for (let j = 1; j <= 4; j++) W.box(x - .026, x + .026, top - j * .1, top - j * .1 + .02, .161, .17, crust, S.paint, 'btlr');
+  }
 }
