@@ -420,16 +420,23 @@ if(tRk>0.){
   tCk=S(.04,.18,abs(trN(r03(vTrL.xz,.28,1024.)+vec2(vTrW.y*.14,-vTrW.y*.11))-.5));
 }
 // Kilometres away one pixel spans metres of rock. Its grain would only sparkle there, so it settles on its mean and costs nothing.
-float gFar=S(2.,6.,length(fwidth(vTrL.xz)));
+float gPx=length(fwidth(vec3(vTrL.x,vTrW.y,vTrL.z))),gFar=S(2.,6.,gPx);
 if(max(gM,tRk)>0.&&gFar<1.){
   gEx=trFL(vTrL.xz,.055,vec2(vec2(vTrW.y*.025,-vTrW.y*.02)));
-  gBn=.5+.5*sin(vTrW.y*.65+gEx*6.8+trN(r03(vTrL.xz,.16,1024.))*2.4);
-  gGr=trN(r03(vTrL.xz,1.35,1024.)+vec2(vTrW.y*.9,-vTrW.y*.7))*.58+trN(r03(vTrL.xz,4.6,1024.)+vec2(-vTrW.y*2.4,vTrW.y*1.9))*.42;
-  gJw=vTrW.y*.42+trFL(vTrL.xz,.08,vec2(0.))*2.1;
+  gBn=.5+.5*sin(vTrW.y*.65+gEx*6.8+ridgeNoise(r03(vTrL.xz,.16,1024.))*2.4);
+  // Shear the two scales in opposite directions and rotate the fine grid.
+  // Integer coefficients preserve the 1024-cell repeat across origin shifts.
+  vec2 fineRock=mat2(1.,1.,-1.,1.)*r03(vTrL.xz,5.6,1024.)+vec2(vTrW.y*3.4,-vTrW.y*2.1);
+  float mineral=ridgeNoise(r03(vTrL.xz,1.9,1024.)+vec2(-vTrW.y*.64,vTrW.y*.7));
+  gGr=mix(mineral,ridgeNoise(fineRock+vec2(.87,-.63)*mineral),.32*(1.-S(.04,.17,gPx)));
+  // Break up the strata. Expose short joints on weathered patches only.
+  gJw=vTrW.y*.32+trFL(vTrL.xz,.08,vec2(0.))*2.1+.14*mineral;
   gJf=fract(gJw);
-  gJn=(1.-S(.015,.085,abs(gJf-.5)))*(.4+.6*S(.25,.7,gEx));
-  gFr=1.-S(.018,.095,abs(trN(r03(vTrL.xz,.32,1024.)+vec2(vTrW.y*.22,-vTrW.y*.18))-.5));
-  gCr2=1.-S(.02,.1,abs(trN(r03(vTrL.xz,.92,1024.)+vec2(-vTrW.y*.65,vTrW.y*.52))-.5));
+  gJn=(1.-S(.015,.085,abs(gJf-.5)))*S(.43,.71,.54*gEx+.46*mineral);
+  float split=ridgeNoise(r03(vTrL.xz,.32,1024.)+vec2(vTrW.y*.22,-vTrW.y*.18));
+  float vein=ridgeNoise(r03(vTrL.xz,.92,1024.)+vec2(-vTrW.y*.65,vTrW.y*.52));
+  gFr=S(.45,.76,vein)*(1.-S(.01,.064,abs(split+.17*mineral-.54)));
+  gCr2=S(.46,.81,split)*(1.-S(.015,.07,abs(vein+.13*mineral-.52)));
   gRn=S(.46,.78,trFL(vTrL.xz,.32,vec2(vec2(vTrW.y*.018,-vTrW.y*.015)))*.65+trN(r03(vTrL.xz,.95,1024.)+vec2(vTrW.y*.035,vTrW.y*.025))*.35)*(1.-S(.84,.915,tN.y));
 }
 vec4 gLines=mix(vec4(gJn,gFr,gCr2,gRn),vec4(.05,.1,.1,.2),gFar);

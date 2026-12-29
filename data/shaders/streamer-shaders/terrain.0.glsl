@@ -31,6 +31,18 @@ vec2 i=floor(p),f=fract(p);\
 f*=f*(3.-2.*f);\
 return mix(mix(trH(i),trH(i+vec2(1.,0.)),f.x),mix(trH(i+vec2(0.,1.)),trH(i+vec2(1.)),f.x),f.y);\
 }\
+// Granite joints need an irregular field. A short repeat in either direction
+// shows up as stripes in the derivative, especially on a sunlit slope.
+float ridgeHash(vec2 cell){
+  vec3 q=fract(mod(cell.xyx,1024.)*vec3(.1031,.1030,.0973));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float ridgeNoise(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f*=f*(3.-2.*f);
+  return mix(mix(ridgeHash(i),ridgeHash(i+vec2(1.,0.)),f.x),mix(ridgeHash(i+vec2(0.,1.)),ridgeHash(i+vec2(1.)),f.x),f.y);
+}
 float trF(vec2 p){\
 return .55*trN(p)+.3*trN(p*2.13+7.1)+.15*trN(p*4.47+19.3);\
 }\
