@@ -26,7 +26,10 @@ const {plat,project,grade,plane}=civicGrade({
     else b.pushTri(k,a,d,c,finish);
   },
 },ry);
-const plan=project([[-58.82,-59.9],[13.63,-59.9],[13.63,28.36],
+// Leave room for the end stripes of two angled parking spaces
+// behind the main hall without opening the rest of the verge.
+const plan=project([[-58.82,-59.9],[-41.5,-59.9],[-39,-57.52],[-36.5,-59.9],
+  [-21.5,-59.9],[-19,-57.52],[-16.5,-59.9],[13.63,-59.9],[13.63,28.36],
   [23.12,28.36],[23.12,74.17],[-58.82,74.17]]);
 const coll=[],viewColl=[],viewWalls=[];
 const {sin,cos,PI,min,max,hypot,round,abs}=Math;

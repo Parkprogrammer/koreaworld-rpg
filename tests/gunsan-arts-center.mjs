@@ -25,6 +25,12 @@ function present(kind,x,z){
 assert.ok(present('bench',-23993.7,178144.6),'outer seat is still drawn');
 assert.ok(present('pergola',-23900.5,178200.5),'pergola is still drawn');
 assert.ok(!present('bench',-23949.8,178172.1),'no seat on the plaza');
+
+// Removing the lawn under the apron uncovered a parking space at
+// (-23988.19, 178154.52). The eastern stripe crossed the surviving
+// bushes. Check the 3 m probe of the 2 m yard cell at its near end.
+assert.ok(present('shrubs',-23986.6,178152.5),'shrubs beside the apron');
+assert.ok(present('shrubs',-23988.8,178150.6),'next row of shrubs');
 for(const p of garden){
   if(Math.hypot(p.x+23928,p.z-178106)<104)
     assert.notEqual(reserved(p.x,p.z),'landmark','plot on a modelled surface at '+p.k);
@@ -33,6 +39,13 @@ for(const p of garden){
 await checkCivic({
   id:'gunsan-arts-center',x:-23928,z:178106,ry:-1.105,h:32.614,dem:20.74,
   entry:[-15.6,46.51],fallback:20.17,hidden:[4,5,9,14],excludeYards:true,
+  // Clip the stripe across the shrubs, two left by the old lawn
+  // and five dividers along the side walls. Keep the next row.
+  parkingCells:{
+    clip:[[-23987,178153],[-23989,178151],[-23975,178177],[-23957,178065],
+      [-23985,178071],[-23977,178075],[-23881,178075],[-23871,178117]],
+    keep:[[-23983,178159],[-23955,178061],[-23983,178073],[-23975,178071],[-23873,178105],[-23873,178121]],
+  },
   clearance:15,pathClearance:3,meshClearance:3,
   clearWalk:[[-15.6,47.521],[-8.85,53.571],[-22.253,54.613]],
   check({wall,walk,roof,sight}){

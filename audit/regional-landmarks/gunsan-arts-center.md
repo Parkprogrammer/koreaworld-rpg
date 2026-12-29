@@ -1,5 +1,15 @@
 # 군산예술의전당 / Gunsan Arts Center
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](gunsan-arts-center-review.jpg)
+
+왼쪽은 교체 전(`3947a9480`), 오른쪽은 교체 후(`075cf228e`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`3947a9480`, left) and after (`075cf228e`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 35.9607602, 126.7061714, 방향은 52.35°, 높이는 1.711m, 상하 각도는 11.19°, 시야각은 79°다.
+
+The last pair above was captured at 13:00 in clear summer weather. Camera settings were 35.9607602, 126.7061714 (latitude, longitude), heading 52.35°, height 1.711 m, pitch 11.19° and field of view 79°.
+
 ## 위치와 자료 / Site and references
 
 백토로 203에 있는 군산예술의전당은 2013년 5월 1일에 개관했다. 건축사무소가 공개한 설계 설명과 광장에서 본 사진을 기준으로 높이가 다른 두 공연장, 꺾이는 유리 로비와 연결 통로의 위치를 잡았다.
@@ -32,6 +42,12 @@ From the road the forecourt looked like one white slab. Staggered granite joints
 
 Using the centre of each garden removed seats and a pergola beyond the plaza. The placement check now considers each item in a garden that straddles the boundary. It excludes items centred inside the outline or within 2 m of it. That removed 56 of the 1,957 items in the tile, including 39 whose footprints met the walls or walkable surfaces in plan. None of the remaining 1,901 footprints touch them. The pergola and three benches outside the plaza remain.
 
+![낮과 밤의 같은 장소 / The same views by day and at night](gunsan-arts-center.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 4동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 77개 경로를 각각 왕복했다. 총 271,734스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 15스텝은 높이 차가 20cm 이상이었다. 최대 25.14cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 16.69cm였다.
@@ -41,6 +57,10 @@ The model takes the place of 4 generic buildings. The walking code followed 77 r
 출입구에서 카메라와 모형 표면 사이의 거리를 161회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 21.6cm였다.
 
 We measured the gap between the camera and the model on 161 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 21.6 cm.
+
+광장 남쪽 관목과 겹치던 주차칸 하나를 없애고 양옆에 주차칸이 없는 선 일곱 개를 지웠다. 회관 중심에서 반경 250m 안에 남은 주차칸 557개와 주차선 657개는 모두 교체 전과 위치, 높이, 방향이 같다.
+
+One parking space cut into a shrub bed south of the plaza. We kept the shrubs and removed the space, then cleared seven lines with no parking space on either side. Within 250 m of the hall, all 557 remaining spaces and 657 lines retain their original position, height and orientation.
 
 ## 재생성 / Reproduction
 

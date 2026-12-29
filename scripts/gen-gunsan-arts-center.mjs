@@ -35,9 +35,18 @@ function block(P,y,h,c,r=c){
   prism(b,P,y,h,c,{bottom:y>0,roofHex:r});
   barrier(P,h,y===skirt?undefined:y);
 }
-const plan=project([[-58.62,70.13],[-58.62,42.61],[-45.61,30.12],[-44.77,-43.52],
-  [-15.38,-51.29],[7.47,-52.46],[32.519,-41.44],[44.932,-21.653],
-  [58.45,-12.914],[70.838,-17.514],[94.69,7.973],[68.65,33.728],[68.65,56.611],[54.22,70.13]]);
+// End the parking rows at the diagonal walls. Each short return
+// covers a free-standing stripe without taking a neighbour's space.
+const plan=project([[-58.62,70.13],[-58.62,42.61],[-54.53,36.19],[-52.26,36.49],
+  [-50.13,34.45],[-45.78,29.29],[-45.48,12.6],[-47.44,8.82],[-45.34,5.27],
+  [-44.77,-43.52],[-15.38,-51.29],[-7.94,-53.51],[7.47,-52.46],
+  [32.16,-41.62],[34.53,-43.93],[33.16,-40.53],[44.932,-21.653],
+  [58.45,-12.914],[70.838,-17.514],[94.69,7.973],[68.65,33.728],[68.65,56.611],[54.22,70.13],
+  // Follow the ends of the old lawn below the apron. A straight
+  // setback either paints lines in the planting or costs a space
+  // in the row between the two ends.
+  [46.31,70.13],[43.62,71.56],[41.36,70.13],[18.86,70.13],
+  [17.22,71.5],[12,70.51],[10.26,73.87],[7.01,70.13]]);
 
 // A joint plaza fronts both halls. The cross passage slopes down
 // behind the foyers, underneath the bridge. Use the same world planes

@@ -1,5 +1,15 @@
 # 부평아트센터 / Bupyeong Arts Center
 
+![같은 자리에서 본 교체 전과 후 / Same view before and after](bupyeong-arts-center-review.jpg)
+
+왼쪽은 교체 전(`3947a9480`), 오른쪽은 교체 후(`075cf228e`) 게임 화면이다. 각 행은 카메라 위치와 방향, 시야각을 맞췄다.
+
+Each row shows the game before (`3947a9480`, left) and after (`075cf228e`, right) from the same position, orientation and field of view.
+
+맨 아래 전후 사진은 맑은 여름날 13시에 촬영했다. 위도와 경도는 37.4827102, 126.7044073, 방향은 132.00°, 높이는 1.69m, 상하 각도는 14.27°, 시야각은 82°다.
+
+The last pair above was captured at 13:00 in clear summer weather. Camera settings were 37.4827102, 126.7044073 (latitude, longitude), heading 132.00°, height 1.69 m, pitch 14.27° and field of view 82°.
+
 ## 위치와 자료 / Site and references
 
 인천 십정동 아트센터로 166에 있는 부평아트센터는 2010년 문을 열었다. 한국문화예술회관연합회가 소개한 두 실내 공연장과 야외공연장, 간삼건축이 설명한 공원과 공연장 사이의 외부 데크를 기준으로 배치했다.
@@ -32,6 +42,12 @@ The angled sign was hard to pick out against the lobby after dark. Warm light on
 
 In the first version, the lights seen from the lower passage suggested separate offices. The architects’ evening views show a continuous foyer. Warm light now crosses the bowed glass and both lobbies, with the columns and railing in silhouette. The apparent depth behind the glass and the colour of the lighting are estimates.
 
+![낮과 밤의 같은 장소 / The same views by day and at night](bupyeong-arts-center.jpg)
+
+왼쪽은 낮, 오른쪽은 밤이다. 두 화면 모두 교체 후 건물이다.
+
+The left column shows the new building by day. The right column shows it at night.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 1동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 98개 경로를 각각 왕복했다. 총 357,618스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 57스텝은 높이 차가 20cm 이상이었다. 최대 25.53cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 16.81cm였다.
@@ -41,6 +57,10 @@ The model takes the place of 1 generic building. The walking code followed 98 ro
 출입구에서 카메라와 모형 표면 사이의 거리를 229회 측정했다. 지형 높이를 바꾼 뒤의 재검사를 포함해 가장 좁은 간격은 약 9.8cm였다.
 
 We measured the gap between the camera and the model on 229 views at the entrances, including a repeat after a change of ground height. The smallest gap was about 9.8 cm.
+
+광장 가장자리에서 양옆에 주차칸이 없는 선 두 개를 지웠다. 회관 중심에서 반경 250m 안에 남은 주차칸 1,498개와 주차선 1,730개는 모두 교체 전과 위치, 높이, 방향이 같다.
+
+At the edge of the plaza, we removed two lines with no parking space on either side. Within 250 m of the hall, all 1,498 remaining spaces and 1,730 lines retain their original position, height and orientation.
 
 ## 재생성 / Reproduction
 
