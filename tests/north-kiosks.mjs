@@ -43,6 +43,8 @@ import { createScenery as majonBeach } from '../public/app-ext/north-majon-beach
 import { createScenery as boatPier } from '../public/app-ext/north-bipa-pier.js';
 import { createScenery as villageYards } from '../public/app-ext/north-rajin-yards.js';
 import { createScenery as fishing } from '../public/app-ext/north-rajin-landing.js';
+import { taehongdan } from '../public/app-ext/north-world.js';
+import { createScenery as potatoes } from '../public/app-ext/north-taehongdan.js';
 import { createScenery as posang } from '../public/app-ext/north-posang.js';
 import { createScenery as manpo } from '../public/app-ext/north-manpo.js';
 import { createScenery as haean } from '../public/app-ext/north-haean.js';
@@ -151,6 +153,7 @@ try{
   points.push([posangField.x,posangField.z]);
   points.push([-69108,-393166],[-69131,-393255]);
   points.push([294032,-514039],[293998,-514072]);
+  points.push([taehongdan.x,taehongdan.z]);
   points.push([majon.x,majon.z]);
   points.push([301450,-525369],[301534,-525358]);
   points.push([musuStore.x,musuStore.z],[hadanQuay.x,hadanQuay.z],[hadanQuay.x,hadanQuay.z+110]);
@@ -535,6 +538,60 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Rajin yards,',houses.length,'homes,',steps,'steps,',tris,'triangles,',bytes+morphBytes,'bytes');
+  }
+
+  // Taehongdan. Keep the cart lane open through a change of season.
+  {
+    const n=world.north,pin=n.places.find(p=>p.name==='대홍단 감자밭');
+    assert.equal(pin?.en,'Potato Fields, Taehongdan');
+    const [px,pz,yaw]=n.view(pin.name,pin.x,pin.z);
+    assert.ok(Math.cos(Math.atan2(pin.x-px,pz-pin.z)+yaw)>.999);
+    const {x,z,angle}=taehongdan,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>({x:x+c*u-s*v,z:z+s*u+c*v});
+    const pos={x:px,z:pz},axle=at(0,-1.2),bed=at(-4.32,2.3),picker=at(2.18,3.89);
+    const solid=p=>!!collider.push({...p},.389,surfaceAt(p.x,p.z)+.61);
+    const make=()=>potatoes({T,scene,collider,terrain:n.terrain,sites:[taehongdan]});
+    const early=make();early.dispose();await early.ready;
+    assert.equal(scene.children.length,0);
+    const farm=make();await farm.ready;
+    const [field,hand]=scene.children,{tris,bytes,getReleased}=measure(scene);
+    assert.equal(scene.children.length,2);
+    assert.ok(tris<20000&&bytes+4096<2000000);
+    const fall=()=>({k:'autumn'}),bloom=()=>({k:'summer'});
+    const warm=collider.extra.length,range=field.geometry.drawRange;
+    farm.watch(bloom,12,axle,0);
+    const dirt=range.start;
+    assert.ok(!solid(axle)&&!hand.visible);
+    farm.watch(bloom,12,pos,25);
+    assert.ok(solid(axle)&&!solid(bed)&&!hand.visible);
+    assert.ok(range.start>0&&range.start<dirt);
+    assert.equal(range.start+range.count,field.geometry.index.count);
+    farm.watch(fall,12,bed,50);
+    assert.ok(!solid(bed)&&!hand.visible);
+    farm.watch(fall,12,picker,75);
+    assert.ok(solid(bed)&&!solid(picker)&&!hand.visible);
+    farm.watch(fall,12,pos,100);
+    assert.ok(hand.visible&&solid(picker)&&!solid(pos));
+    assert.equal(range.start,0);
+    assert.ok(range.count<field.geometry.index.count);
+    const tuber=hand.skeleton.bones.find(b=>b.name==='tuber'),rim=tuber.position.clone();
+    farm.watch(fall,12,pos,3175);
+    assert.ok(rim.y-tuber.position.y>.32&&rim.distanceTo(tuber.position)>.43);
+    for(const [u,v,p,q]of [[4.8,-10,-.498,-3.403],[-2.15,-8,-2.15,6.676],
+      [3.64,-8,3.27,18],[-7.31,-6,-7.02,15.2],[-3.01,6.842,3.111,6.736]]){
+      for(let i=0;i<=180;i++)assert.ok(!solid(at(u+(p-u)*i/180,v+(q-v)*i/180)));
+    }
+    farm.watch(fall,19,pos,4200);
+    assert.ok(!hand.visible&&!solid(picker)&&solid(bed));
+    farm.watch(()=>({k:'bare'}),13,pos,5600);
+    assert.equal(range.start,dirt);
+    assert.ok(!solid(axle)&&!solid(bed));
+    assert.equal(collider.extra.length,warm);
+    farm.watch(fall,11,pos,6000);
+    farm.dispose();farm.dispose();
+    assert.equal(getReleased(),4);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Taehongdan, tyre paths, seasons and potato picking',tris,bytes);
   }
 
   // Stop on the existing farm track. Only the figures and the ox

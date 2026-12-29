@@ -70,6 +70,7 @@ export const postBoxes=[
 // slope of the existing terrain.
 export const stockyard={x:-119237.53275,z:-66577.46425,angle:76.422459};
 // A harvest scene off the farm track west of Posang-ri. No grading.
+export const taehongdan={x:165276.16157,z:-493340.51871,y:935,angle:-21.13348473};
 export const posangField={x:-75159.31195,z:-389016.56662,y:186.46,angle:-40.1157};
 
 // The higher terrace follows the rose blocks. The lower, oblique
@@ -1165,6 +1166,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     taebong: [38.042164328, 125.702649755, 14.22, -0.124],
     haeanGate: [42.244025588, 130.301780519, 174.94, -0.135],
     shoreLane: [42.201138892, 130.313498937, 114.5234, 0.006],
+    taehongdan: [42.013111778, 128.851095417, 190.0442089, 0.126],
     posangLane: [41.07267841, 126.126272587, -40.1157, 0.218],
     manpoVillage: [41.110280446, 126.194694294, 150.2, -0.113],
     rajinLanding: [42.19929712, 130.310624805, 318.8309, -0.012],
@@ -1219,6 +1221,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '김책시장 북쪽 기와골목' ? 'tiledLane'
       : name === '청진청년공원 호수' ? 'chongjinLake'
       : name === '청진해수욕장' ? 'chongjinBeach'
+      : name === '대홍단 감자밭' ? 'taehongdan'
       : name === '만포 포상 농로' ? 'posangLane'
       : name === '만포 강변마을' ? 'manpoVillage'
       : name === '해주려관' ? 'haejuHotel'
@@ -1446,6 +1449,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     return {refresh,release,get current(){return view;}};
   }
   const farmBank=streetDisplays([gyenam],'north-gyenam.js',268);
+  const potatoField=streetDisplays([taehongdan],'north-taehongdan.js',214);
   const posang=streetDisplays([posangField],'north-posang.js',178);
   const manpo=streetDisplays([manpoHomes],'north-manpo.js',485);
   const vegetables=streetDisplays([kitchenGardens],'north-kitchen-gardens.js',192);
@@ -1721,6 +1725,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(gardens)work.push(gardens);
     const farm=farmBank.refresh(x,z,collider);
     if(farm)work.push(farm);
+    const potatoBeds=potatoField.refresh(x,z,collider);
+    if(potatoBeds)work.push(potatoBeds);
     const oxCart=posang.refresh(x,z,collider);
     if(oxCart)work.push(oxCart);
     const hillside=manpo.refresh(x,z,collider);
@@ -1925,6 +1931,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       releaseSquare();
       shelters?.dispose();
       farmBank.release();
+      potatoField.release();
       posang.release();
       manpo.release();
       vegetables.release();
@@ -2071,6 +2078,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       parkGate.current?.watch(treeSeason);
       threshing.current?.watch(treeSeason,light,pos);
       lattice.current?.watch(pos,treeSeason);
+      potatoField.current?.watch(treeSeason,light,pos);
       posang.current?.watch(treeSeason,light,pos);
       manpo.current?.watch(treeSeason);
       smallPlots.current?.watch(treeSeason);

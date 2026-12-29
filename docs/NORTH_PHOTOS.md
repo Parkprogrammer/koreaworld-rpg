@@ -1056,6 +1056,15 @@ The Youth Park spread in the [1985 Chongjin booklet](https://www.retrodprk.com/2
 
 The bends of [OpenStreetMap way 134112903](https://www.openstreetmap.org/way/134112903) locate the [19 September 2023 image in RFA](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html). Narrow lines lead to a pavilion, an eastern island and two islands on the west. Tree shadows obscure parts of the western crossings. Sentinel-2 scenes from the two dates above still show vegetation on all three islands. The long pale strip with a dark edge on the eastern island in the [August 2022 image](https://www.rfa.org/korean/in_focus/horselover-09192023140354.html), and the red edge in 2023, suggest a sheltered seating area. The shape and material of the roof, colours of the columns and red benches are estimates. Tree species, counts, water level and bank grades are estimates confined to the local terrain tile.
 
+<a id="taehongdan"></a>
+
+### 량강도 대홍단군 감자밭 / Potato fields in Taehongdan County
+
+- [꽃이 핀 대홍단 밭](https://www.hmap.co.kr/en/post/view.php?no=6985)과 [화보의 감자밭](https://kfausa.org/wp-content/uploads/2020/04/Panorama-of-Korea.pdf#page=123)은 낮고 흰 꽃이 수평으로 멀리 이어지는 모습, 밭 사이의 흙길과 두둑 폭을 참고했다. The summer photographs informed the low canopy, white flowers along the rows and bare turning space beside the road.
+- [가을걷이 현장의 트럭과 뜨락또르](https://www.dailynk.com/대홍단-감자풍년-평양-주민-화색-현/)에서 파란 운전실, 높게 쌓이는 짐과 갈라진 앞유리를 살폈다. [밭에 늘어선 자루와 굴취기](https://www.valensinuclear.com/fr/articles/coree-du-nord---lagriculture-de-kim)는 붉은 기계의 크기와 흰 자루 간격, [감자를 줍는 모습](https://www.potatopro.com/news/2016/bad-potato-harvest-north-korea)은 모자챙과 무릎 자세를 잡는 데 참고했다. The harvest pictures show the divided windscreen, load above the sides, scale of the red implement, spacing of the sacks and a bent knee under a broad hat.
+- [OpenStreetMap 도로 202866013](https://www.openstreetmap.org/way/202866013)와 [Copernicus Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) 52TDM의 2025년 5월 16일, 9월 18일, 2026년 5월 1일 영상을 대조했다. 길 남쪽 넓은 경작지의 한쪽에 장면을 배치했다. 좌표는 농장 입구나 사진 촬영 지점을 뜻하지 않는다. Sentinel-2 imagery on 16 May and 18 September 2025 and 1 May 2026 shows field boundaries beside the road. The pin marks a playable corner of those fields.
+- 영상 한 칸은 10 m다. 특정 해의 작물과 농기계 종류, 기계 밑면, 꽃과 이랑 수, 일하는 시간과 옷차림은 추정했다. 게임에는 직접 그린 잎, 꽃, 베와 흙 표면만 들어간다. The 10 m imagery does not identify a crop or resolve individual machines. Crop choice, machinery underneath, numbers of rows and blossoms, clothes and hours are interpretations. The game draws the textures locally. It carries no photograph or satellite image.
+
 <a id="manpo-posang"></a>
 
 ### 만포 포상 농로 / Posang Farm Track, Manpo
