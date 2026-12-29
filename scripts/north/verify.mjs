@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { treeSeason, seasonTint } from '../../src/season.js';
 import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
+import { phungo } from '../../public/app-ext/north-world.js';
 import { wihwaFarm } from '../../public/app-ext/north-world.js';
 import * as land from '../../public/app-ext/north-land.js';
 import { shallows } from '../../public/dmz/heron.js';
@@ -4818,6 +4819,32 @@ assert.ok(!fleet.children.some(m=>m.visible));
     globalThis.requestAnimationFrame=oldFrame;
     globalThis.cancelAnimationFrame=oldCancel;
     globalThis.__game.streamer=current;
+  }
+}
+// Leave the basin during loading. Check the dry surface, open water,
+// tied boats and walls on each return. Walking away must close both meshes.
+{
+  const {x,z,angle}=phungo,t=angle*Math.PI/180;
+  const a=x+3*Math.cos(t)-118*Math.sin(t),b=z+3*Math.sin(t)+118*Math.cos(t);
+  const label='KP Sinpho breakwaters';
+  const first=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await first;
+  assert.ok(!scene.getObjectByName(label));
+  assert.equal(local.railPlatform(a,b),undefined);
+  for(const visit of [1,2]){
+    await local.prime(a,b,collider);
+    const mesh=scene.getObjectByName(label);
+    assert.ok(mesh);
+    assert.equal(local.railPlatform(a,b),2.048);
+    assert.equal(local.railPlatform(a+25*Math.cos(t),b+25*Math.sin(t)),undefined);
+    local.update({x:a,z:b},new Map(),collider,()=>({k:'summer'}));
+    assert.equal(mesh.children[0].count,20);
+    const count=boxes.length;
+    await local.prime(0,0,collider);
+    assert.equal(local.railPlatform(a,b),undefined);
+    assert.equal(mesh.parent,null);assert.equal(mesh.children.length,0);
+    assert.ok(boxes.length<count);
   }
 }
 // At Taehongdan, check an interrupted request and a second visit.

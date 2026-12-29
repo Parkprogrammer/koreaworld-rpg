@@ -1224,6 +1224,20 @@ The position follows OpenStreetMap ways 1420038895 and 533503831. Satellite imag
 
 Copernicus Sentinel-2 L2A, tile 52TCK, 14 August 2025. Contains modified Copernicus Sentinel data (2025).
 
+<a id="sinpho"></a>
+
+### 신포시 바다가양식사업소 / Sinpho City Offshore Farm
+
+- [준공 당시의 현장 사진](https://koreanradio.info/the-ceremony-of-completion-of-the-serpukhov-municipal-mariculture-facility-was-held-in-a-solemn-atmosphere/)에서 흰 선체, 붉은 뱃전과 기관, 돛대처럼 솟은 지주, 타이어, 부두의 검정과 노랑 띠, 건물의 둥근 유리창을 살폈다. [바다를 향해 찍은 사진](https://www.bairdmaritime.com/fishing/aquaculture/north-korea-inaugurates-new-aquaculture-facility-calls-for-regional-development)에서 두 방파제가 꺾이는 방향과 바깥쪽 벽, 콘크리트 소파블록을 대조했다.
+- 같은 기사의 실내 선별 작업 사진에서 푸른 옷, 털모자와 주황색 앞치마, 고무장갑을 참고했다. 두 사람이 부두에서 채롱을 점검하는 모습과 시간은 게임에서 정했다. 실제 인원, 근무 시간이나 물량을 나타내지 않는다.
+- [풍어동 마을 표기](https://www.openstreetmap.org/node/9381896158)에서 남동쪽으로 약 1 km 떨어진 해안이다. Copernicus Sentinel-2 L2A 52TDK 구역의 2025년 4월 11일과 8월 24일, 2026년 5월 31일과 10월 8일 영상을 겹쳐 두 방파제의 직선 구간과 끝에서 꺾이는 부분을 추정했다. 한 화소는 약 10 m다. 개별 선박의 폭과 수는 판독할 수 없다.
+
+The opening views show the engines, outriggers, fenders, hull colours, mooring lines and stair glazing. A reverse view shows the outer wall, concrete wave breakers and the bend of each arm. The basin lies about a kilometre southeast of the village label. Four Sentinel-2 scenes helped estimate the axes of the piers.
+
+Blue coats, knit caps, rubber gloves and orange aprons appear in photos of the indoor sorting line. The scene on the pier, its workbench, schedules and gestures are invented.
+
+The game uses twenty boats to suggest the groups in the photographs. This is an estimate for the scene. Heights, positions within the yard, sea state, lettering, weathering and the back of the buildings are inferred. The last few wet cells under the pier meet the sea along the outer face of the apron. The depth below the water is only for rendering. The photos and satellite pixels stay outside the game.
+
 <a id="bipa-pier"></a>
 
 ### 비파 유람선 선착장 / Bipa Sightseeing Pier
