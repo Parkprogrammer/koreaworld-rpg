@@ -18,6 +18,7 @@ import { verge } from '../../public/dmz/water-deer.js';
 import { musanCentre } from '../../public/app-ext/north-world.js';
 import { musanMarket } from '../../public/app-ext/north-world.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
+import { paddyLane } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1497,6 +1498,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...huichon,key:'huichon'},
   {...ryonphoGardens,key:'ryonphoGardens'},{...taebong,key:'taebong'},
   {...kilju,key:'kilju'},
+  {...paddyLane,key:'paddyLane'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -4457,6 +4459,38 @@ for(const p of heritage) {
     await local.prime(0,0,collider);
     assert.ok(!bridge.parent&&!bike.parent);
     assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  }
+  displayHour=saved;
+}
+
+// Gaepung. The road through the paddies belongs to its tile.
+// The crossing boards and the moving cart leave with the display.
+{
+  const {x,z}=paddyLane,pos={x,z};
+  const name='KP Gaepung paddy lane',moving='KP Gaepung harvest cart';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [10,15]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'autumn'}));
+    local.vehicles.frame(400,pos);
+    const lane=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.visible&&lane?.geometry.drawRange.start>0);
+    const autumn=lane.geometry.drawRange.count;
+    assert.ok(local.deck(x,z)>5);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(800,pos);
+    assert.ok(!team.visible&&lane.geometry.drawRange.count<autumn);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!lane.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(x,z),undefined);
   }
   displayHour=saved;
 }

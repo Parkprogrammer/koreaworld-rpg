@@ -1478,6 +1478,21 @@ The low roofs follow the bridge view above. All eight outlines are mapped, inclu
 
 The reference photographs show short rough ends near a tiled roof and a low wall, and pieces of different sizes on a rural road. The game places small stacks on fairly level ground beside some one-storey homes. Their positions, size, supporting stakes and arrangement are illustrative. The selection says nothing about which households use wood for heating.
 
+<a id="gaepung-field"></a>
+### 개풍군 논길 / Paddy Lane, Kaepung
+
+오두산에서 바라본 개풍군 들판의 계절을 한 농로에 모았다. [뉴스1](https://www.news1.kr/photos/3861338)과 [뉴시스](https://www.newsis.com/view/NISI20191008_0015684085)의 2019년 사진에는 밭과 집 사이로 볏단이 줄지어 서 있다. [봄철 논](https://www.newsis.com/view/NISI20260506_0021273674), [여름 들판과 소달구지](https://news.tf.co.kr/read/photomovie/2035756.htm), [가을걷이](https://www.agrinet.co.kr/news/articleView.html?idxno=321407)를 보고 논두렁 폭과 모의 높이, 볏단 사이의 간격을 잡았다. 이 길과 사진 속 길이 같은지는 확인되지 않았다.
+
+[지도에 기록된 농로](https://www.openstreetmap.org/way/239436384)가 [북쪽 논](https://www.openstreetmap.org/way/127025396)과 [남쪽 논](https://www.openstreetmap.org/way/574602255) 사이를 지난다. 두 필지 모두 관개를 하는 논으로 기록돼 있다. 아래 위성자료에서 큰 논둑의 방향과 물이 찬 때와 벼가 자란 때의 색 차이를 살폈다. 수로와 판자다리, 수문 세 곳의 모양과 위치는 추정했다. 주택은 이 논길 사진만으로 새로 배치하지 않았다.
+
+벼를 눕혀 둔 줄과 자전거는 북한의 [다른 논에서 찍은 사진](https://www.flickr.com/photos/zaruka/15285375286)을, 나무 수레의 양쪽 채와 차축, 멍에, 고삐는 [달구지 사진 모음](https://www.flickr.com/photos/zaruka/albums/72157624980972782/)을 참고했다. 농민의 옷과 짐, 이동 시각, 걸음걸이는 장면을 위해 구성했다. 황소의 속도는 [유엔식량농업기구의 역축 자료](https://www.fao.org/fishery/docs/CDrom/FAO_Training/FAO_Training/General/x6708e/x6708e04.htm)에 나오는 시속 3km를 썼다. 앞발과 뒷발이 한 걸음 동안 땅을 딛는 비율은 [소의 보행 연구](https://pubmed.ncbi.nlm.nih.gov/25626619/)에서 각각 67%와 64%를 빌렸다. 개풍군 현지의 걸음걸이는 더 다를 수 있다.
+
+The two 2019 pictures from [News1](https://www.news1.kr/photos/3861338) and [Newsis](https://www.newsis.com/view/NISI20191008_0015684085) show stacks along a track below the houses. The other views from Odu show young paddies, a summer cart and the autumn harvest. The game uses a straight part of OSM way `239436384` between two irrigated rice parcels, ways `127025396` and `574602255`. The exact viewpoint on the far bank is uncertain. The irrigation channel, boards and three sluice gates are interpretations. The distant houses in the photographs do not locate specific buildings here.
+
+The [rows of cut rice](https://www.flickr.com/photos/zaruka/15285375286) and [wooden carts](https://www.flickr.com/photos/zaruka/albums/72157624980972782/) are references from elsewhere in the country. The clothes, freight, timetable and stride are estimates. The 3 km/h speed follows the FAO table above. The time on the ground per stride, 67% for a fore hoof and 64% for a hind hoof, comes from a study of cattle on a treadmill. The movement of this particular ox is an interpretation.
+
+Copernicus Sentinel-2 L2A, tile `52SBG`, 10 m. 2019-05-03, 2019-05-23, 2020-09-04, 2020-09-19, 2021-05-02, 2021-05-22, 2022-05-02, 2022-05-27, 2022-09-19, 2022-09-24, 2025-09-10, 2026-05-01 and 2026-06-15. The field boundaries and the contrast between wet plots and standing crops are visible on clear dates. Several views have partial cloud. The satellite images do not resolve the cart or individual sheaves.
+
 <a id="rimhan-ri"></a>
 ### 개성 림한리 살림집 / Rimhan-ri Homes, Kaesong
 

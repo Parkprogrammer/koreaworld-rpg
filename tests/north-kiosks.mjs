@@ -25,6 +25,8 @@ import { jangsusan } from '../public/app-ext/north-world.js';
 import { createScenery as hotelCourt } from '../public/app-ext/north-jangsusan-yard.js';
 import { kilju } from '../public/app-ext/north-world.js';
 import { createScenery as streamBridge } from '../public/app-ext/north-kilju.js';
+import { paddyLane } from '../public/app-ext/north-world.js';
+import { createScenery as oxCart } from '../public/app-ext/north-gaepung-lane.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -188,6 +190,7 @@ try{
   points.push([eojeok.x,eojeok.z],[eojeok.x-142,eojeok.z+157]);
   points.push([sindo.x,sindo.z],[sindo.x-28,sindo.z-71]);
   points.push([kilju.x,kilju.z],[kilju.x-64,kilju.z+66]);
+  points.push([paddyLane.x,paddyLane.z]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -4088,6 +4091,97 @@ try{
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
     }
   }
+  // Gaepung. The through road and the plank crossings stay open
+  // when harvested rice appears on the verge.
+  {
+    const {x,z,angle}=paddyLane,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const n=world.north,place=n.places.find(p=>p.name==='개풍군 논길 (위치 추정)');
+    assert.equal(place?.en,'Paddy Lane, Kaepung (approximate location)');
+    const [px,pz,yaw]=n.view(place.name,place.x,place.z);
+    const [X,Z]=at(-5.86,4.94),[tx,tz]=at(1.489,-.087);
+    assert.ok(Math.hypot(X-px,Z-pz)<.01&&Math.cos(Math.atan2(tx-px,pz-tz)+yaw)>.999);
+    const old=globalThis.__game,media=globalThis.matchMedia,pref={matches:false},weather={mode:'clear'};
+    globalThis.__game={clockH:()=>11,weather};
+    globalThis.matchMedia=()=>pref;
+    try{
+      const opts={T,scene,collider,sites:[paddyLane],terrain:n.terrain};
+      const lane=oxCart(opts);
+      await lane.ready;
+      const still=scene.getObjectByName('KP Gaepung paddy lane'),team=scene.getObjectByName('KP Gaepung harvest cart');
+      assert.ok(still&&team&&!team.visible);
+      const bed=measure(still,true,false,true),move=measure(team,false,false,true);
+      const tris=bed.tris+move.tris,bytes=bed.bytes+move.bytes;
+      assert.ok(tris<=35000&&bytes<1860000);
+      const g=still.geometry,summer=g.drawRange.count,green=g.attributes.color.array.slice();
+      const bars=collider.extra.length,foot=lane.surface.floor;
+      const y=(x,z)=>foot(x,z)??surfaceAt(x,z);
+      function blocked(u,v){
+        const [x,z]=at(u,v);
+        return !!collider.push({x,z},.373,y(x,z)+.474);
+      }
+      const update=(ms,k='autumn',hour=11,pos=paddyLane)=>{
+        lane.watch(()=>({k}),hour,pos);
+        lane.frame(ms,pos,hour);
+      };
+      const [hx,hz]=at(-52,-2.685);
+      update(0,'autumn',11,{x:hx,z:hz});
+      assert.equal(collider.extra.length,bars);
+      update(300);
+      assert.ok(team.visible&&g.drawRange.count>summer&&blocked(-52,-2.685));
+      assert.equal(collider.extra.length,bars+34);
+      assert.ok(blocked(4.102,3.64)&&blocked(-.896,-4.129));
+      const bones=Object.fromEntries(team.skeleton.bones.map(b=>[b.name,b]));
+      const {bed:wagon,rein0,rein6,poll}=bones;
+      const point=(node,x=0,y=0,z=0)=>new T.Vector3(x,y,z).applyMatrix4(node.matrixWorld);
+      const before=point(wagon);
+      for(let j=1;j<=60;j++){
+        update(300+j*67);
+        assert.ok(point(rein0).distanceTo(point(poll,-.782,-.106))<1e-5);
+        assert.ok(point(rein6,1).distanceTo(point(bones['hand-1'],0,-.04))<1e-5);
+        for(const sign of [-1,1]){
+          const wheel=point(bones['wheel'+sign]);
+          assert.ok(Math.abs(wheel.y+paddyLane.y-foot(...at(wheel.x,wheel.z))-.538)<1e-4);
+        }
+      }
+      assert.ok(Math.abs(before.x-point(wagon).x-3.35)<1e-5);
+      for(const offset of [-1.45,0,1.45])for(let i=-420;i<=420;i++)assert.ok(!blocked(i*.2,offset));
+      for(const x of [-38,1.64,51]){
+        let last;
+        for(let i=0;i<=120;i++){
+          const v=i*.062;
+          const top=y(...at(x,v));
+          assert.ok(!blocked(x,v)&&Math.abs(top-(last??top))<.16);
+          last=top;
+        }
+      }
+      pref.matches=true;
+      update(4600);
+      const hold=point(wagon);
+      update(5600);
+      assert.deepEqual(point(wagon),hold);
+      weather.mode='storm';update(6000,'spring');
+      assert.ok(!team.visible&&!blocked(-52,-2.685)&&collider.extra.length===bars);
+      assert.equal(g.drawRange.count,summer);
+      assert.notDeepEqual(g.attributes.color.array,green);
+      weather.mode='clear';update(6200,'bare',22);
+      assert.ok(!team.visible&&g.drawRange.count<summer);
+      update(6400,'summer',11,{x:x+190,z});
+      assert.ok(!team.visible);
+      assert.deepEqual(g.attributes.color.array,green);
+      update(6600);
+      assert.ok(team.visible);
+      lane.dispose();lane.dispose();
+      assert.equal(bed.getReleased(),3);assert.equal(move.getReleased(),2);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(x,z),undefined);
+      console.log('[PASS] Gaepung, field crossings, harness, seasons and release',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
+
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
   for(const [origin,make,key,en] of [
