@@ -70,7 +70,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
   let inside, ticket, flight, passenger, reservation, run, pilot, left=null;
   let cabinRow;
   let screened=false,checking=0,arrival=false;
-  let leavingHall=false,claimTag;
+  let leavingHall=false,claimTag,arrivalSlot;
   const current=(t,ms=time.now())=>schedule(field,t,ms);
   const checkIn=regionalCheckIn(time);
   const seatLabel=(t,st)=>t.hub?st.airTrip?.seat:checkIn.seat;
@@ -128,7 +128,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
       inside.indicators.pass=null;
       inside.indicators.reclaim=inside.indicators.arrival=false;
     }
-    claimTag=undefined;
+    claimTag=arrivalSlot=undefined;
     leaveCabin();
     cancelPilot();
     if(passenger)passenger.hallEye=false;
@@ -297,7 +297,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     p.x=t.x+along*t.u-z*t.v;
     p.z=t.z+along*t.v+z*t.u;
     // Back at the wall of a big terminal: hub-walk.js takes the next step.
-    if(t.hub && z>-18.4){left={t,arrived:arrival,slot:inside.slot};clear();st.hallEye=true;return field.y+t.deck;}
+    if(t.hub && z>-18.4){left={t,arrived:arrival,slot:arrivalSlot};clear();st.hallEye=true;return field.y+t.deck;}
     if(z>scanLine+.8 && screened){screened=false;checking=0;}
     if(!t.hub&&!screened&&!arrival)checkIn.scan(x,z,dt,current,t,toast,st.airCrew?.id);
     if(!arrival && z< -16.8 && Math.abs(x)<1.05 && !run && open){
@@ -420,8 +420,11 @@ export function boarding(field,stands,ready,detach,time=clock) {
     reservation={stand,remaining};
     return true;
   }
-  function arrive(t,st,toast) {
+  function arrive(t,st,toast,slot) {
     clear();
+    // Keep the incoming flight through the bridge walk. The stand itself
+    // is already following the next departure, not the arriving aircraft.
+    arrivalSlot=slot;
     inside=reservation.stand;
     reservation=null;
     detach(inside,false);
