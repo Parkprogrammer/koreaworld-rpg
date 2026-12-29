@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3565,
-  "layer2Assets": 3460,
+  "totalAssets": 3576,
+  "layer2Assets": 3471,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -9442,6 +9442,35 @@
       ]
     },
     {
+      "path": "models/heroes/busan-hanwha-haeundae.glb",
+      "watermarkId": "models/heroes/busan-hanwha-haeundae.glb",
+      "sha256": "83c0781c37a76678158ef32781447e504ed9b671c2de69916ac07a7e3dc34cb0",
+      "bytes": 332056,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1016,
+      "matchedBits": 907,
+      "matchRate": 0.892717,
+      "zScore": 25.0355,
+      "tris": 5756,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/busan-ilsin-girls-school.glb",
       "watermarkId": "models/heroes/busan-ilsin-girls-school.glb",
       "sha256": "8fd740a0177be38469eef3ec184ce92c55398576468bfe9e959442f9ffbb1c25",
@@ -9461,6 +9490,151 @@
             0.001,
             0.001,
             0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/busan-ipark-1.glb",
+      "watermarkId": "models/heroes/busan-ipark-1.glb",
+      "sha256": "98a832f8d74c2ff12a6649f2705789da7ade393ce0fdfd45028e6bab717c93bf",
+      "bytes": 330144,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 612,
+      "matchedBits": 537,
+      "matchRate": 0.877451,
+      "zScore": 18.6752,
+      "tris": 3523,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/busan-ipark-2.glb",
+      "watermarkId": "models/heroes/busan-ipark-2.glb",
+      "sha256": "3fae21fdab46927d5aea4c3fba6701a40796c941679a563f342366d785053714",
+      "bytes": 339248,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 643,
+      "matchedBits": 576,
+      "matchRate": 0.895801,
+      "zScore": 20.073,
+      "tris": 3504,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/busan-ipark-3.glb",
+      "watermarkId": "models/heroes/busan-ipark-3.glb",
+      "sha256": "bcf1a1cfab7237803a16e38ddb28907f19b73b352b294dbc300993e9931a19f9",
+      "bytes": 288064,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 646,
+      "matchedBits": 594,
+      "matchRate": 0.919505,
+      "zScore": 21.3247,
+      "tris": 3483,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/busan-ipark-office.glb",
+      "watermarkId": "models/heroes/busan-ipark-office.glb",
+      "sha256": "3ee80714e7f3cdb6b09b62e9f206197dab62bf31602d253fd6ddd00d6551115b",
+      "bytes": 200272,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 814,
+      "matchedBits": 753,
+      "matchRate": 0.925061,
+      "zScore": 24.2546,
+      "tris": 4288,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/busan-ipark-retail.glb",
+      "watermarkId": "models/heroes/busan-ipark-retail.glb",
+      "sha256": "44f9610960cd316d42a1c0be0336b17d6f61e351089bd892ef369181fe193ccb",
+      "bytes": 139648,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 557,
+      "matchedBits": 551,
+      "matchRate": 0.989228,
+      "zScore": 23.0924,
+      "tris": 2967,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001953125,
+            0.001953125,
+            0.001953125
           ],
           "t": [
             0,
@@ -9548,6 +9722,35 @@
             0.00390625,
             0.00390625,
             0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/busan-marine-city-xi.glb",
+      "watermarkId": "models/heroes/busan-marine-city-xi.glb",
+      "sha256": "321dc961d231da050ad5db96815d8912ee1ce75cbbf37a5c8618998e3e1e8856",
+      "bytes": 393464,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1065,
+      "matchedBits": 988,
+      "matchRate": 0.9277,
+      "zScore": 27.9154,
+      "tris": 5954,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
           ],
           "t": [
             0,
@@ -9890,6 +10093,35 @@
       "matchRate": 0.997024,
       "zScore": 18.2212,
       "tris": 4624
+    },
+    {
+      "path": "models/heroes/busan-park-hyatt.glb",
+      "watermarkId": "models/heroes/busan-park-hyatt.glb",
+      "sha256": "9a74aee4fc0596430ea7fd2d833a9037ffeeb2bf6ad659e645b6f2c738634300",
+      "bytes": 225364,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 572,
+      "matchedBits": 491,
+      "matchRate": 0.858392,
+      "zScore": 17.143,
+      "tris": 3110,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/busan-pnu-main-gate.glb",
@@ -10344,6 +10576,93 @@
             0.001953125,
             0.001953125,
             0.001953125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/busan-zenith-101.glb",
+      "watermarkId": "models/heroes/busan-zenith-101.glb",
+      "sha256": "e6f743d84863503fba507c9d99a5ad52e68b6ea25ccedcb94fca8d60bd86803c",
+      "bytes": 366848,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 590,
+      "matchedBits": 505,
+      "matchRate": 0.855932,
+      "zScore": 17.2911,
+      "tris": 3564,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/busan-zenith-102.glb",
+      "watermarkId": "models/heroes/busan-zenith-102.glb",
+      "sha256": "db5b716c1acfb5f57d0d91b471a3cd5aecd63e5ab36f923cbcd13c246e4e44c8",
+      "bytes": 356912,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 622,
+      "matchedBits": 556,
+      "matchRate": 0.893891,
+      "zScore": 19.6472,
+      "tris": 3564,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/busan-zenith-103.glb",
+      "watermarkId": "models/heroes/busan-zenith-103.glb",
+      "sha256": "656f97a3dfee404a7ab15a9e73356c90028518ed00beb34ed824cf90fcfccc2e",
+      "bytes": 343944,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 624,
+      "matchedBits": 537,
+      "matchRate": 0.860577,
+      "zScore": 18.0144,
+      "tris": 3564,
+      "quantTransforms": [
+        {
+          "s": [
+            0.015625,
+            0.015625,
+            0.015625
           ],
           "t": [
             0,
