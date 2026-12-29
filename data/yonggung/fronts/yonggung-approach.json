@@ -1,0 +1,8 @@
+{
+"note": "입구 상가 네 동만 대상입니다. 목재와 차양, 판매대는 추정입니다. / Four approach shops only. Materials and counters are estimates.",
+"walls": [
+{"at":[197859.1,263647.4],"face":142,"bays":[{"out":[],"k":"shop","wall":"wood","win":"grid","trim":"#624932","c":"#c5a87d","hood":"shingle","hc":"#54554c","deep":0.59,"lamp":"goose"},{"out":[],"k":"shop","wall":"wood","win":"bags","c":"#ccaa7c","sill":0.55,"hood":"shingle","hc":"#50544f","deep":0.6,"trim":"#68442d"}],"note":"estimate"},
+{"at":[197969.8,263748.1],"face":218,"bays":[{"out":[],"k":"shop","wall":"wood","win":"grid","trim":"#624932","c":"#c5a87d","hood":"shingle","hc":"#54554c","deep":0.59,"lamp":"goose"},{"out":[],"k":"cafe","win":"big","wall":"stucco","c":"#e1dac7","trim":"#344444","hood":"cloth","hc":"#3b554d","deep":0.6},{"out":[],"k":"cafe","win":"big","wall":"stucco","c":"#e1dac7","trim":"#344444","hood":"cloth","hc":"#3b554d","deep":0.6}],"note":"estimate"},
+{"at":[197925.8,263751.7],"face":242,"bays":[{"out":[],"k":"snack","win":"sash","wall":"planks","c":"#b78251","hood":"metal","hc":"#694332","deep":0.68,"trim":"#593923"},{"out":[],"k":"snack","win":"counter","wall":"planks","c":"#bd8850","hood":"stripes","hc":"#964531","deep":0.76,"trim":"#663c29","lamp":"strip"},{"out":[],"k":"snack","win":"counter","wall":"planks","c":"#bd8850","hood":"stripes","hc":"#964531","deep":0.76,"trim":"#663c29","lamp":"strip"}],"note":"estimate"}
+]
+}

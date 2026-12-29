@@ -6753,6 +6753,10 @@
     {"n":"기장 임랑해수욕장 밝은 복합판 상가","lat":35.3182606,"lon":129.2627807,"r":2,"wall":"#cbaf91","style":"panel","detail":[],"windows":"bays","estimated":["wall","style","windows"],"area":"imrang/beach"},
     {"n":"기장 임랑해수욕장 금속판 상가","lat":35.316619,"lon":129.2594231,"r":2,"wall":"#b9b9a6","style":"panel","detail":[],"windows":"panel","estimated":["wall","style","windows"],"area":"imrang/beach"},
     {"n":"기장 임랑해수욕장 석재 상가","lat":35.3164612,"lon":129.2596951,"r":2,"wall":"#ccbfad","style":"stone","detail":[],"windows":"punched","estimated":["wall","style","windows"],"area":"imrang/beach"},
-    {"n":"기장 임랑해수욕장 밝은 복합판 상가","lat":35.3159187,"lon":129.2595308,"r":2,"wall":"#ece8dc","style":"panel","detail":[],"windows":"bays","estimated":["wall","style","windows"],"area":"imrang/beach"}
+    {"n":"기장 임랑해수욕장 밝은 복합판 상가","lat":35.3159187,"lon":129.2595308,"r":2,"wall":"#ece8dc","style":"panel","detail":[],"windows":"bays","estimated":["wall","style","windows"],"area":"imrang/beach"},
+    {"n":"해동용궁사 진입 상점길 벽돌 상가","lat":35.1903185,"lon":129.2202727,"r":2,"wall":"#a97554","accent":"#664a35","style":"brick","detail":["band"],"bayWidth":3.5,"windows":"punched","estimated":["wall","style","windows","bayWidth","detail","accent"],"area":"yonggung/approach"},
+    {"n":"해동용궁사 진입 상점길 석재 상가","lat":35.1893571,"lon":129.2216409,"r":2,"wall":"#e1d5bb","accent":"#485648","style":"stone","detail":["band"],"bayWidth":3.2,"windows":"punched","estimated":["wall","style","windows","bayWidth","accent","detail"],"area":"yonggung/approach"},
+    {"n":"해동용궁사 진입 상점길 밝은 복합판 상가","lat":35.189304,"lon":129.2211434,"r":2,"wall":"#ddc4a2","accent":"#91442f","style":"panel","detail":["band"],"bayWidth":3.5,"windows":"bays","estimated":["wall","style","windows","bayWidth","detail","accent"],"area":"yonggung/approach"},
+    {"n":"해동용궁사 진입 상점길 돌붙임 상가","lat":35.1894711,"lon":129.2214535,"r":2,"wall":"#ded5be","accent":"#795539","style":"stone","detail":["band"],"bayWidth":3.1,"windows":"bays","estimated":["wall","style","windows","bayWidth","accent","detail"],"area":"yonggung/approach"}
   ]
 }
