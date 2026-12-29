@@ -25,7 +25,7 @@ export async function connect(ctx) {
   if (ctx.signal?.aborted) dispose();
   else ctx.signal?.addEventListener('abort',dispose,{once:true});
 
-  // Import may reuse the checkpoint object. Capture its values before any await.
+  // Snapshot the mutable checkpoint before awaiting.
   const trip = ctx.saved.passTrip;
   const {category,id,index} = trip ?? {};
   const current = () => !disposed && ctx.saved.passTrip===trip &&
@@ -42,18 +42,11 @@ export async function connect(ctx) {
 
   async function restoreOuting(trip,valid,signal=ctx.signal) {
     const {category,id,index} = trip;
-    const unchanged = () => valid() && !signal?.aborted && ctx.saved.passTrip===trip &&
-      trip.category===category && trip.id===id && trip.index===index;
     try {
-      const {provinceFor,loadProvince} = await import('./outings-data.js');
-      if (!unchanged()) return;
-      const region = provinceFor(id);
-      const data = region && await loadProvince(region,signal,id);
-      if (!unchanged()) return;
-      const route = data?.routes[0];
-      if (!route || !pass.start('outings',route,index,true)) pass.stop();
+      const {resumeOuting} = await import('./outings-data.js');
+      await resumeOuting(ctx,pass,trip,{category,id,index},valid,signal);
     } catch {
-      // A network failure must leave this save recoverable.
+      // Keep the save for retry.
     }
   }
   function open() {
@@ -109,7 +102,7 @@ export async function connect(ctx) {
       const valid = id => id===revision && d.open;
       try {
         const {showOutings} = await import('./outings-ui.js');
-        if (valid(token)) showOutings({en,body,el,action,note,reset,home,pass,detail,valid,loads,scrollTop:()=>{d.scrollTop=0;}});
+        if (valid(token)) showOutings({book,en,body,el,action,note,reset,home,pass,detail,valid,loads,scrollTop:()=>{d.scrollTop=0;}});
       } catch {
         if (!valid(token)) return;
         loading.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
@@ -182,8 +175,7 @@ export async function connect(ctx) {
       action(t('‹ 돌아가기','‹ Back'),leave);
       const line = note(t('불러오는 중','Loading'));
       try {
-        // Only on tap, overlap the district request with loading the sheet
-        // and its distance helpers. Both belong to this cancellable visit.
+        // Load district and sheet together only on tap.
         const [mod,rows] = await Promise.all([
           import('./access/sheet.js'),
           import('./access/packs.js').then(m=>m.journeyRows(route,signal)),
@@ -251,8 +243,7 @@ export async function connect(ctx) {
       reset();
       const signal = loads.begin();
       action(t('‹ 여행 목록','‹ Journeys'),home);
-      // Retain only an imported base module, never a promise, dialog or
-      // expanded pack. Reopening it skips the transient loading row.
+      // Cache only the base module.
       const section = sections.get(key);
       const loading = (!section[3] || more) && note(t('불러오는 중','Loading'));
       try {
@@ -290,8 +281,8 @@ export async function connect(ctx) {
         (loading || note('')).textContent = t('여행을 불러오지 못했어요','Could not load journeys');
       }
     }
-    function detail(key,r,data,back,routes) {
-      reset();
+    function detail(key,r,data,back,routes,outingId) {
+      const token = reset();
       action('‹ '+(key==='outings' ? outingsTitle : sections.get(key)[en?1:0]),back);
       el('strong',en?r.en:r.name,'font-size:17px',body);
       if (key==='outings') note(t('순서대로 각 지점에서 '+reach+'m 안에 들어오세요. 실제 통행 경로와 다를 수 있어요.',
@@ -303,23 +294,31 @@ export async function connect(ctx) {
       const area = en?r.areaEn:r.area;
       const theme = key==='outings' ? null : en?r.themeEn:r.theme;
       if (area || theme) note([area,theme].filter(Boolean).join(' / '));
-      if (key!=='outings') {
+      const favoriteId = key==='outings' ? outingId : r.id;
+      if (favoriteId) {
         const favorite = action('',()=>{
-          if (!book.toggle(r.id)) {
-            note(t('즐겨찾기는 100개까지 저장할 수 있어요','Save up to 100 favorites'));
-            favorite.disabled = true;
-            return;
-          }
-          paint();
+          if (!d.open || token!==revision || favorite.disabled) return;
+          if (!book.current()) {
+            warn(t('기존 즐겨찾기를 확인할 수 없어 변경하지 않았어요.',
+              'Could not verify your saved favorites. No changes made.'));
+          } else if (!book.toggle(favoriteId)) {
+            warn(t('즐겨찾기는 100개까지 저장할 수 있어요','Save up to 100 favorites'));
+          } else paint();
         });
+        function warn(text) {
+          const message = note(text);
+          message.setAttribute('role','status');
+          favorite.after(message);
+          favorite.disabled = true;
+        }
         function paint() {
-          const saved = book.favorites.has(r.id);
+          const saved = book.favorites.has(favoriteId);
           favorite.textContent = saved?t('★ 즐겨찾기 해제','★ Remove favorite'):t('☆ 즐겨찾기 추가','☆ Add favorite');
           favorite.setAttribute('aria-pressed',String(saved));
         }
         paint();
-        action(t('연결 코스 추천','Plan onward'),()=>plan(key,r,routes));
       }
+      if (key!=='outings') action(t('연결 코스 추천','Plan onward'),()=>plan(key,r,routes));
       r.stops.forEach((s,i)=>{
         const prefix = cargo ? (i?t('배송','Deliver'):t('수령','Collect')) : (i+1)+'.';
         const row = note(prefix+'  '+s[en?1:0]+(i?'  +'+lengths[i].toFixed(1)+' km':''));
@@ -334,10 +333,11 @@ export async function connect(ctx) {
       note(en?r.source.split(' / ').at(-1):r.source);
       const same = pass.active?.route.id===r.id;
       action(t('코스 주변 시설','Facilities along route'),
-        // Reopen with the exact directory context, including optional route keys.
+        // Preserve optional route keys.
         ()=>facilities(r,pass.active?.route.id===r.id?pass.active.index:0,()=>detail(...arguments)));
       const start = same?t('이어가기','Resume'):ctx.saved.passTrip?t('진행 중인 여행을 바꾸고 출발','Replace current journey'):t('지도에 표시하고 출발','Start on map');
       action(start,()=>{
+        if (token!==revision) return;
         if (pass.active?.route.id===r.id) pass.point(true);
         else pass.start(key,r);
         d.close();
@@ -350,7 +350,7 @@ export async function connect(ctx) {
     d.addEventListener('close',()=>{
       loads.cancel();
       d.remove();
-      // A close event can arrive after open() has installed a new dialog.
+      // Ignore delayed close events.
       if (dialog === d) dialog = pending = null;
       window.__i18n?.releaseDetached?.();
     },{once:true});

@@ -19,7 +19,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
   const label = stop => stop[english() ? 1 : 0];
   function release() {
     if (savedPin) {
-      // A copied map inherits the marker but not the old destination.
+      // Copied maps inherit only the marker.
       const m = map();
       if (m && m !== savedPin.map && m.dest === savedPin.marker) m.dest = null;
       releasePin(savedPin);
@@ -49,7 +49,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
     active = { category, route, index, stop, x, z };
     saved.passTrip = { category, id:route.id, index };
   }
-  // A save import retires this instance without ending the newly imported trip.
+  // Disposal must preserve imported trips.
   let disposed = false;
   function stop({ dispose = false } = {}) {
     if (disposed) return;
@@ -98,8 +98,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
     }
     return true;
   }
-  // A detour never advances the itinerary or writes a checkpoint. Reuse
-  // marker ownership so stopping a run restores the original destination.
+  // Keep the original pin and checkpoint during detours.
   function detour(lat,lon,label) {
     if (disposed) return false;
     const m = map();
