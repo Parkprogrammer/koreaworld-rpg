@@ -31,8 +31,9 @@ for (const [c, want, drawn] of [
   const c = citizen({ stall: 'market', ws: STY.screen, snack: .5 });
   for (const masked of [false, true]) {
     c.snack = .5;
-    const { h, acts, run, first } = live(c, .4, { masked });
-    assert.equal(first, 'skewer.R');
+    const { h, acts, run } = live(c, 0);
+    h.masked = masked;
+    assert.equal(run(.4), 'skewer.R');
     const grip = h.get('snack');
     for (const t of [1.6, 4.24, 4.39, 4.7, 6.2, 9.17, 9.3, 13.94]) {
       c.snack = t;

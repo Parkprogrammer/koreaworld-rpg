@@ -702,31 +702,6 @@ try {
     walker.hH=grip;walker.npc={...walker.npc,guardianUuid:stranger.npc.uuid};walker.cmp=undefined;
     assert.equal(sample(10).gestures,undefined,'ignore a stale link after reuse');
   }
-  // Only five of the six nearby slots remain. Keep both hands of the
-  // first two pairs, even if the third pair would straddle the limit.
-  const near=actor(80,0),far=actor(81,4.5);
-  near.z=far.z=3;near.w=far;far.w=near;near.say=true;near.talkT=far.talkT=2;
-  const walkers=Array.from({length:4},(_,k)=>{
-    const a=actor(82+2*k,0),b=actor(83+2*k,.42);
-    a.hihK=b;b.hih=true;b.cmp=a.npc.uuid;
-    a.yaw=b.yaw=0;a.z=b.z=4+k;
-    a.hH=b.hH={x:.23,y:.72,z:a.z};
-    return [a,b];
-  }).flat();
-  actors(near,far,...walkers);
-  const limited=sample(10).gestures;
-  assert.deepEqual(limited.map(g=>g[0]),[0,2,3,4,5]);
-  const guests=Array.from({length:30},(_,i)=>actor(100+i,i%2));
-  for (let i=0;i<guests.length;i+=2) {
-    const [x,y]=guests.slice(i,i+2);
-    x.z=y.z=i/4;x.w=y;y.w=x;x.talkT=y.talkT=5;x.say=true;
-  }
-  actors(...guests);
-  assert.equal(sample(14).gestures.length,6);
-  delete globalThis.__koopDetail;delete globalThis.__koopConversations;
-  await attach('ultra');
-  assert.equal(sample(14).gestures.length,12);
-  game.st.pos.x=30;assert.equal(step(.05,false).gestures,undefined,'out of range');
   {
     game.st.pos.x=0;
     const stall='vd:myeongdong-central:12:34',at=2.4;
@@ -790,6 +765,31 @@ try {
     }
     delete game.npc.simTime;
   }
+  // Only five of the six nearby slots remain. Keep both hands of the
+  // first two pairs, even if the third pair would straddle the limit.
+  const near=actor(80,0),far=actor(81,4.5);
+  near.z=far.z=3;near.w=far;far.w=near;near.say=true;near.talkT=far.talkT=2;
+  const walkers=Array.from({length:4},(_,k)=>{
+    const a=actor(82+2*k,0),b=actor(83+2*k,.42);
+    a.hihK=b;b.hih=true;b.cmp=a.npc.uuid;
+    a.yaw=b.yaw=0;a.z=b.z=4+k;
+    a.hH=b.hH={x:.23,y:.72,z:a.z};
+    return [a,b];
+  }).flat();
+  actors(near,far,...walkers);
+  const limited=sample(10).gestures;
+  assert.deepEqual(limited.map(g=>g[0]),[0,2,3,4,5]);
+  const guests=Array.from({length:30},(_,i)=>actor(100+i,i%2));
+  for (let i=0;i<guests.length;i+=2) {
+    const [x,y]=guests.slice(i,i+2);
+    x.z=y.z=i/4;x.w=y;y.w=x;x.talkT=y.talkT=5;x.say=true;
+  }
+  actors(...guests);
+  assert.equal(sample(14).gestures.length,6);
+  delete globalThis.__koopDetail;delete globalThis.__koopConversations;
+  await attach('ultra');
+  assert.equal(sample(14).gestures.length,12);
+  game.st.pos.x=30;assert.equal(step(.05,false).gestures,undefined,'out of range');
   console.log('[PASS] PC conversation turns, third speaker, walking companions, interruptions and distance budgets');
 } finally {
   delete globalThis.__koopDetail;delete globalThis.__koopConversations;
