@@ -1250,6 +1250,24 @@ The hotel guide describes four floors and private balconies. The front view show
 
 The wall outline fixes the kink, the return hall and the rear wing. Four satellite views help locate the open ground by the road. Individual windows, the exact rise of the steps, the slope of the side paths and the far side of the hotel cannot be measured from them. The small relief patterns stand in for indistinct lettering. The cloth folds, blooms and reflected trees are illustrative. The game includes neither source photographs nor satellite pixels.
 
+<a id="chongsan-store"></a>
+
+### 청산상점과 말리는 옥수수 / Chongsan Store and corn drying
+
+[상점 앞 사진](https://www.flickr.com/photos/zaruka/6178994192/)에는 희고 푸른 판 넷에 붉은 글자가 한 자씩 붙어 있다. 가운데 출입문의 양옆은 유리로 막았고, 바로 위에만 좁은 창이 세 개 나란히 있다. [낮은 담 옆](https://www.flickr.com/photos/zaruka/6178995962/)에 알곡을 길게 폈다. [집 앞](https://www.flickr.com/photos/zaruka/6178484135/)은 천을 깔고 옥수수도 통째로 놓았다.
+
+Four pale signs carry a single raised red character each [above the shop](https://www.flickr.com/photos/zaruka/6178994192/). A group of three narrow windows sits over the glass doors. Shelled kernels dry in long strips by a [low wall](https://www.flickr.com/photos/zaruka/6178995962/). A smaller [patch beside a home](https://www.flickr.com/photos/zaruka/6178484135/) has cobs around the edges of a cloth.
+
+[골목 입구](https://www.flickr.com/photos/zaruka/6178996964/)에서 줄지은 [파란 문과 발판](https://www.flickr.com/photos/zaruka/6178485083/)까지, 회벽 아래로 번진 물자국과 낮은 처마를 덮은 [덩굴](https://www.flickr.com/photos/zaruka/6178486027/)과 잎 그림자를 살폈다. Look for the damp plaster at the foot of the wall. The [lane](https://www.flickr.com/photos/zaruka/6178996964/) shows short runs of paving, [blue doors and individual steps](https://www.flickr.com/photos/zaruka/6178485083/) below the roof and the shadow of a [gourd vine](https://www.flickr.com/photos/zaruka/6178486027/) across the plaster.
+
+[언덕 위 탑이 보이는 방향](https://commons.wikimedia.org/wiki/File:The_Chongsan_Farm_(11360584404).jpg)과 [다른 지역의 탑](https://commons.wikimedia.org/wiki/File:Tower_of_immortality_in_North_Korea_01.jpg)을 함께 봤다. 받침과 모서리는 추정했다. 글자는 읽을 수 없어 비웠다. The monument at [OSM node 9864703150](https://www.openstreetmap.org/node/9864703150) stands at the bend. Its stepped base and corner cuts are estimates from the uphill approach and a similar monument elsewhere. The distant lettering was unreadable.
+
+[평양의 옥수수](https://commons.wikimedia.org/wiki/File:Corn_Harvest,_Pyongyang,_North_Korea_(2914921712).jpg)에서 갈퀴가 지나간 줄무늬를, [삭주군의 수확철](https://www.asiapress.org/korean/2023/10/nk-economys/poor-harvest4/)에서 넓은 모자챙과 흰 선이 있는 붉은 옷을 참고했다. 사진 속 인물을 옮기지 않았다. The spacing between the kernels draws on a drying ground in Pyongyang. The sun hat and jacket draw on the Sakju harvest. The worker, tool, gestures and hours are invented.
+
+상점의 위치는 사진에서 본 길의 방향과 담, 뒤쪽 건물 사이의 간격을 비교한 추정이다. 지도에서 건물의 바닥 윤곽을 가져왔다. 높이, 보이지 않는 뒷벽과 마당, 문지방, 전주 위치, 가로수 간격은 추정했다. 다른 계절의 위성영상으로 길과 밭의 큰 경계만 비교했다.
+
+The shop address is inferred. We matched the road and the spacing of the buildings in the photographs to OpenStreetMap ways [1075612412](https://www.openstreetmap.org/way/1075612412), [1075612413](https://www.openstreetmap.org/way/1075612413), [1075612561](https://www.openstreetmap.org/way/1075612561) and [1075612416](https://www.openstreetmap.org/way/1075612416). Height, hidden elevations, thresholds, pole positions and tree spacing are estimates. Copernicus Sentinel-2 L2A, tile 51SYD on 21 September 2025, 14 May and 23 June 2026, helped compare the larger field and street boundaries. Its 10 m pixels do not resolve individual doors, trees or drying strips. All the surfaces in the game are drawn procedurally. No photos or satellite tiles ship with the game.
+
 <a id="namyang-farm"></a>
 
 ### 온성군 남양농장 / Namyang Farm in Onsong County
