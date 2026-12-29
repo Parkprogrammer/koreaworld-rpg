@@ -9,6 +9,8 @@ import { placeCivic } from '../src/civic-props.js';
 import { streetSampler } from '../scripts/north/street-sampler.mjs';
 import { createScenery as posters } from '../public/app-ext/north-posters.js';
 import { createScenery as parking } from '../public/app-ext/north-cycle-parking.js';
+import { createScenery as roadside } from '../public/app-ext/north-nampho-workbench.js';
+import { createScenery as refreshments } from '../public/app-ext/north-nampho-stand.js';
 import { createScenery as foodRow } from '../public/app-ext/north-sariwon-street.js';
 import { createScenery as hotelGuide } from '../public/app-ext/north-hotel-guide.js';
 import { createScenery as guide } from '../public/app-ext/north-koryo-map.js';
@@ -124,6 +126,9 @@ try{
     points.push([x+Math.cos(a)*u,z+Math.sin(a)*u]);
   }
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
+  const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
+  const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
+  points.push([stationCourt.x,stationCourt.z],[stationWalk.x,stationWalk.z]);
   points.push([249320,-467668],[249450,-467440],[249515,-467497]);
   points.push([293284,-518945],[293288,-518914]);
   points.push([namyang.x,namyang.z]);
@@ -1661,6 +1666,92 @@ try{
     assert.equal(collider.extra.length,base);
     assert.equal(scene.children.length,0);
     assert.ok(!collider.push(at(0,.53),.31,y+.77));
+  }
+  // Nampho. Both displays share the paving datum but have their own
+  // walking space and hours. They can be in memory at the same time.
+  {
+    const summer=()=>({k:'summer'}),bare=()=>({k:'bare'});
+    let bytes=0,tris=0;
+    for(const [site,make,name,n] of [
+      [stationCourt,roadside,'KP Nampho bicycle repair',3],
+      [stationWalk,refreshments,'KP Nampho refreshments',6]
+    ]){
+      const view=make({T,scene,sites:[site],collider});
+      await view.ready;
+      const model=scene.getObjectByName(name);
+      assert.ok(model?.isSkinnedMesh&&!model.visible);
+      assert.equal(scene.children.length,1);
+      const {geometry:g,position:p}=model,at=(x,z)=>({x:p.x+x,z:p.z+z});
+      assert.ok(Math.abs(surfaceAt(p.x,p.z)+.12-p.y)<.001);
+      assert.equal(collider.extra.length,base);
+      const watch=(t,pos=at(-4,1),hour=12)=>make===roadside?
+        view.watch(hour,pos,t):view.watch(summer,hour,pos,t);
+      watch(0,p);
+      assert.ok(!model.visible);
+      watch(0);
+      assert.ok(model.visible);
+      assert.equal(collider.extra.length,base+n);
+      assert.ok(collider.push(at(0,0),.3,p.y+.46));
+      assert.ok(!collider.push(at(-2.51,1),.38,p.y+.56));
+      const j=Object.fromEntries(model.skeleton.bones.map(b=>[b.name,b]));
+      if(make===roadside){
+        // The roadster uses smooth normals. The rubber and hub caps must
+        // still have positive area after inversion and quantisation.
+        const {index,attributes:{position,normal}}=g;
+        const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
+        for(let i=0;i<index.count;i+=3){
+          const first=index.getX(i);
+          a.fromBufferAttribute(position,first);
+          b.fromBufferAttribute(position,index.getX(i+1)).sub(a);
+          c.fromBufferAttribute(position,index.getX(i+2)).sub(a);
+          assert.ok(b.cross(c).dot(a.fromBufferAttribute(normal,first))>0);
+        }
+        watch(2000);
+        assert.ok(j.wheel.rotation.z>0&&j.wheel.rotation.z<1);
+        watch(3100);
+        assert.ok(j.wheel.rotation.z>3);
+        watch(5480);
+        assert.ok(Math.abs(j.wheel.rotation.z-2*Math.PI)<1e-6);
+        watch(3550,at(49,0));
+        assert.equal(j.wheel.rotation.z,0);
+      }else{
+        measure(scene,false);
+        watch(2090);
+        assert.ok(j.water.scale.y>.5);
+        assert.equal(j.water.position.z,j.cup.position.z);
+        for(const ms of [5350,11625]){
+          watch(ms);
+          for(const hand of [j.hold,j.fingers])
+            assert.ok(hand.position.distanceTo(j.cup.position)<.0001);
+        }
+        watch(8785);
+        const lip=new T.Vector3(0,.061,-.09).applyQuaternion(j.visitor.quaternion).add(j.visitor.position);
+        const rim=new T.Vector3(0,.05,.044).applyQuaternion(j.cup.quaternion).add(j.cup.position);
+        assert.ok(lip.distanceTo(rim)<.0001&&j.water.scale.y<.01);
+        let sampled=false;
+        view.watch((now,lat,h)=>{
+          assert.equal(lat,site.lat);
+          assert.equal(h,site.y);
+          sampled=true;
+          return bare();
+        },12,at(-4,1));
+        assert.ok(sampled);
+        assert.ok(!model.visible);
+      }
+      watch(0,at(-4,1),18);
+      assert.ok(!model.visible);
+      assert.equal(collider.extra.length,base);
+      watch(0,at(-4,1),8);
+      assert.ok(model.visible);
+      bytes+=g.index.array.byteLength;
+      for(const a of Object.values(g.attributes))bytes+=a.array.byteLength;
+      tris+=g.index.count/3;
+      releaseOwned(view,g);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+    }
+    assert.ok(bytes+8192<2000000&&tris<24000);
+    console.log('[PASS] Nampho station and drinks stand',tris,bytes);
   }
   // Each wheel channel and the two aisles are in the same sloping
   // frame as the slab. Test the full footprint against the game terrain.
