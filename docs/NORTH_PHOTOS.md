@@ -1204,6 +1204,16 @@ The street photographs show low gables with a smaller roof crossing the main rid
 
 The 79 plots, the west and rear walls, tiles, curtains, jars, furrows, gravel channels and interior lights are reconstructions. The evening windows are for atmosphere and give no information about power supply. No population figures, resident records, source photographs or satellite imagery are added.
 
+<a id="hwado-salt"></a>
+
+### 광량만염전 / Kwangnyang Bay Salt Pans
+
+[한국민족문화대백과사전의 광량만](https://encykorea.aks.ac.kr/Article/E0005091)과 [염전 지명](https://www.geonames.org/1883580)은 넓은 지역을 가리킨다. 그중 [화도역](https://www.openstreetmap.org/node/4617728324) 남쪽에서 [접근로](https://www.openstreetmap.org/way/120273594)가 [다리](https://www.openstreetmap.org/way/120272228)와 만나는 지점 서쪽을 골랐다. [해안선](https://www.openstreetmap.org/way/15474313)과 [Copernicus Sentinel-2 L2A](https://browser.dataspace.copernicus.eu/?zoom=15&lat=38.815&lng=125.215)의 51SXD 구역을 대조했다. 2025년 6월 23일, 9월 21일, 2026년 5월 29일, 10월 28일 영상에서 흙길 방향과 그 양쪽의 흰 지붕 줄을 참고했다. 한 화소가 약 10m라 개별 소금밭 경계와 건물 용도까지는 알 수 없다.
+
+[소금밭 사이 수로](https://www.flickr.com/photos/mytripsmypics/26018185448/), [장화와 짐자전거가 보이는 사진](https://www.flickr.com/photos/mytripsmypics/54644440897/), [멀리서 본 염전](https://www.flickr.com/photos/zaruka/3963767899)을 보고 흰색을 칠한 버팀대와 줄, 엇갈린 소금 더미와 물에 비치는 자전거를 만들었다. [서해안 염전 사진과 소금 보관에 관한 보도](https://www.rfa.org/korean/in_focus/humanitarian-08232022102512.html)는 간수를 빼는 노천 소금 더미의 빛깔과 질감을 참고하는 데 썼다. 사진마다 촬영 지점과 시기가 다르다. 창고 여섯 동과 그 내부, 손수레, 염부의 동작과 작업 시간은 추정했다.
+
+The marker selects one stretch of ponds south of Hwado Station, west of the road bridge. The gazetteer and the encyclopedia cover a larger area. Four 10 m Sentinel-2 views of tile 51SXD guided the alignment of the track and the light strips on either side. The photographs show the white braces, cords, paired banks, staggered heaps and a bicycle in the shallow water. The photograph in the report on the west coast helped with the appearance of outdoor piles as they drain. The exact pond edges, six sheds, equipment inside, hand barrow and working hours are interpretations. The worker belongs to this scene alone. No source images ship with the game.
+
 <a id="huichon"></a>
 
 ### 희천려관 / Huichon Hotel
