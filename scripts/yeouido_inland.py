@@ -69,6 +69,32 @@ def bank_paths(shoulder, edge):
     return weight, deck
 
 
+def extend_paths(buf, offset, records):
+    """Retain HTM1 and blend the upstream bend into the fitted path levels."""
+    import struct
+
+    # Fitted dry posts along both routes in c_-13_6. Each row is z, first
+    # x and a 10 m profile in centimetres. These estimates minimize changes
+    # in longitudinal grade across the two strips. See yeouido-grid.md.
+    bends = [
+        (3400, -6320, [1699, 1473, 1270, 1151, 917, 746]),
+        (3410, -6310, [1686, 1408, 1269, 1069, 905]),
+        (3420, -6300, [1644, 1428, 1219, 1033, 757]),
+        (3430, -6290, [1636, 1358, 1174, 898, 674]),
+        (3440, -6280, [1652, 1452, 1122, 856, 594]),
+        (3450, -6260, [1462, 1106, 808, 657]),
+        (3460, -6250, [1437, 1075, 825, 616]),
+        (3470, -6240, [1213, 967, 748, 543]),
+        (3480, -6230, [1084, 864, 692, 492]),
+        (3490, -6200, [622, 450]),
+    ]
+    posts = dict(records.tolist())
+    for z, x, row in bends:
+        start = ((z - 2980) // 10) * 105 + (x + 7020) // 10
+        for i, h in enumerate(row):
+            posts[start + i] = h
+    buf[offset + 4 :] = struct.pack("<H", len(posts)) + np.array(sorted(posts.items()), dtype="<i2").tobytes()
+
 
 def west_approach(buf, offset, shoulder, east):
     """Fit the two estimated Olympic-daero cells to the final DEM, in cm.
@@ -87,10 +113,10 @@ def west_approach(buf, offset, shoulder, east):
         offset += 6 + 5858 * struct.unpack_from("<H", buf, offset + 4)[0]
     records = None
     if buf[offset : offset + 4] == b"HTM1":
-        records = np.frombuffer(buf, "<u2", offset=offset + 6).reshape(-1, 2)
+        records = np.frombuffer(buf, "<i2", offset=offset + 6).reshape(-1, 2).copy()
         for row, y in [(62, east[50]), (63, east[60])]:
             records[records[:, 0] == row * 105 + 87, 1] = y
-        coarse[records[:, 0]] = records[:, 1].view("<i2")
+        coarse[records[:, 0]] = records[:, 1]
     # Height tile (-7, 3), including its 2-post halo. Read the west
     # and north rims of both 50 m cells, and the last row to the south.
     terrain = coarse.reshape(105, 105)[52:63, 82:88]
@@ -153,4 +179,5 @@ def west_approach(buf, offset, shoulder, east):
         if np.any((updated <= 355) != (shoulder <= 355)):
             raise ValueError("The western fit moved the water line")
         shoulder[:] = updated
+        extend_paths(buf, offset, records)
     return np.rint(patch).astype("<i2")

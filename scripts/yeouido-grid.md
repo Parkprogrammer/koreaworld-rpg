@@ -131,8 +131,12 @@ yeouido-inland.npz는 이 버전의 선형과 표고 자료를 대상으로 오�
 
 `height_-7_3.bin`의 서쪽 두 칸은 조사 범위 밖이다. 10m 지형을 가로지르는 올림픽대로의 남동쪽 차도는 `c_-13_7`의 도로 중심선에 나란히 높이를 이어 붙였다. 제방 아래 두 길은 `c_-13_6`과 `c_-13_7`의 선형, 인접 격자와 만나는 높이를 기준으로 했다. 북쪽의 10m 보간점 네 곳은 두 길이 지나는 추정 높이 7.06m, 5.56m에, 동쪽 두 곳은 이웃한 1m 격자에 맞췄다. 현장 측량값은 추가하지 않았다.
 
+북서쪽 굽이에서도 두 길이 10m 경계의 높이를 번갈아 타면서 급격히 오르내렸다. 두 길의 중심과 폭의 29%, 45% 양쪽을 50cm마다 표본으로 삼아 10m 격자의 육지 44점을 보간했다. 제방 단면의 기존 높이와 양쪽 끝의 높이를 기준으로 종단 경사의 변화와 9.4% 초과 폭을 줄이는 최소제곱 근사다. 9.4%는 보간 목표이며 실제 최대치와 다르다. `extend_paths`는 이 보정값을 cm로 저장한다. 두 경로나 HTM1이 바뀌면 다시 맞춰야 한다.
+
 한강변 도로 보정이 끝난 뒤 1m 격자 생성을 실행한다. `yeouido_inland.py`의 `west_approach`는 기존 전이 칸 (-124, 70)을 다시 맞추고 (-124, 71)을 보간한다. YDM1은 1,242칸이고 원래 조사 범위 밖은 33칸이다. 다른 곳에서 만든 8칸은 그대로 복사한다. `node tests/yeouido-slopes.mjs`로 차도 양 끝을 포함한 7개 선과 아래쪽 두 길에서 25cm씩 전진할 때 높이가 얼마나 변하는지 확인한다.
 
 ## Western Olympic-daero and riverside paths
 
-Run the metre fit after grading the Han roads so the final HTM1 boundary is available. The two western cells are estimates outside the survey. They follow the carriageway in `c_-13_7` and both paths across `c_-13_6` and `c_-13_7`. Four northern posts use an estimated cross slope through the two paths at 7.06 m and 5.56 m. Two eastern posts meet the existing metre grid. No new observations were added. Of 1,242 YDM1 cells, 33 lie outside the original footprint, including eight retained from a separate fit. Run `node tests/yeouido-slopes.mjs` to check 25 cm steps across seven longitudinal profiles on the road and along the paths below it.
+Run the metre fit after grading the Han roads so the final HTM1 boundary is available. The two western cells are estimates outside the survey. They follow the carriageway in `c_-13_7` and both paths across `c_-13_6` and `c_-13_7`. Four northern posts use an estimated cross slope through the two paths at 7.06 m and 5.56 m. Two eastern posts meet the existing metre grid. No new observations were added. Of 1,242 YDM1 cells, 33 lie outside the original footprint, including eight retained from a separate fit. The bend upstream uses 44 dry posts along both paths. The least squares fit sampled the centre and offsets of 29% and 45% of the full width to either side, every 50 cm. It penalized changes of grade and slopes beyond 9.4%, a target for the fit. The estimates in `extend_paths` need recalibration if the routes or HTM1 change.
+
+Run `node tests/yeouido-slopes.mjs` to check 25 cm steps across seven longitudinal profiles on the road and along the paths below it.
