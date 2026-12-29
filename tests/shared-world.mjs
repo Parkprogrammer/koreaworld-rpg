@@ -1,5 +1,6 @@
 // Two isolated browser profiles and a second tab. Real WebSockets, SQLite and
-// IndexedDB, accelerated synthetic server. Only a reply is deliberately lost.
+// IndexedDB, accelerated synthetic server. Also exercise a full slot with a
+// deterministic responder, separately from the real transport.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -236,6 +237,44 @@ try {
   }), true, 'retry from a new tab removes the original queue after switching to local play');
   await retry.close();
   assert.equal(await restored.evaluate(() => { feed.stop(); return feed.observe('walk'); }), false);
+  // Simulate 15 minutes in a full slot. IndexedDB is real. This isolated
+  // grant has no socket, and never sends anything to the live test server.
+  assert.deepEqual(await restored.evaluate(async () => {
+    const { outbox, forget } = await import('./community.js');
+    const instance = 'a'.repeat(32), calls = [];
+    const cfg = { server: 'local', instance, grant: 'full', allowed: () => true };
+    const sync = rev => box.sync({ v: 1, world: 'seoulworld-rpg', instance, rev, gameS: rev * 900, areas: {} });
+    const box = outbox({ ...cfg, create: true, send: async ({ events }) => {
+      const ids = events.map(e => e.id);
+      calls.push(ids);
+      if (calls.length === 3) return null; // A lost reply must still retry.
+      const ack = calls.length === 1 ? [] : calls.length === 2 ? ids.slice(0, 2) : ids;
+      return { ok: true, instance, rev: box.status().snapshot.rev, ack, refused: {} };
+    } });
+    const put = IDBObjectStore.prototype.put;
+    let writes = 0;
+    try {
+      await box.ready;
+      await sync(10);
+      for (let i = 0; i < 8; i++) await box.observe('meal', '서울');
+      IDBObjectStore.prototype.put = function (...args) { writes++; return put.apply(this, args); };
+      for (let ms = 0; ms < 900000; ms += 1000) await box.flush(ms);
+      const full = [calls.length, writes, box.status().pending];
+      await sync(11);
+      await box.flush(900000);
+      await box.flush(910000);
+      const partial = [calls.length, box.status().pending];
+      await sync(12);
+      await box.flush(1800000);
+      await box.flush(1810000);
+      return { full, partial, attempts: calls.length, pending: box.status().pending,
+        original: calls[0].slice(2).join() === calls[2].join() && calls[2].join() === calls[3].join() };
+    } finally {
+      IDBObjectStore.prototype.put = put;
+      box.close();
+      await forget(cfg);
+    }
+  }), { full: [1, 0, 8], partial: [2, 6], attempts: 4, pending: 0, original: true });
   assert.deepEqual(errors, []);
   console.log('shared world passed', { profiles: 2, offlineQueue: batch.length, areas: result.areas });
 } finally {

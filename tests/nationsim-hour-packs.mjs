@@ -142,6 +142,46 @@ try {
   assert.equal(feed.status().tiles, 1, 'keep citizens visible while reconnecting');
   feed.stop();
   hour = 10;
+  // A server at capacity can open the WebSocket, then close it before
+  // admitting us. Keep the local outing and backoff through that window.
+  let socket;
+  globalThis.WebSocket = class {
+    constructor() { socket = this; this.readyState = 0; }
+    send(s) { this.requested = JSON.parse(s).sub; }
+    close() {}
+  };
+  requests = 0;
+  globalThis.fetch = async () => { requests++; return ok(morning); };
+  feed = start({ wsUrl: 'ws://127.0.0.1:8765/ws', pack: true, staticBase: '/demo',
+    reconnectBaseMs: 100, reconnectMaxMs: 500, getPlayerXZ: () => [x, 5500], nowMs: () => hour * 90000 });
+  for (let i = 1; i <= 12; i++) {
+    socket.readyState = 1;
+    socket.onopen();
+    assert.ok(socket.requested.includes('-3_5'));
+    if (i > 1) assert.equal(feed.status().tiles, 2, 'no blank neighborhood while awaiting admission');
+    socket.readyState = 3;
+    socket.onclose({ code: 1013, reason: 'server full' });
+    await settle();
+    assert.equal(feed.status().retries, i, 'a rejected open must keep backing off');
+    assert.equal(feed.status().tiles, 2);
+    retry();
+  }
+  assert.equal(requests, 1);
+  socket.readyState = 1;
+  socket.onopen();
+  x = 8500;
+  poll();
+  await settle();
+  assert.ok(socket.requested.includes('8_5'), 'follow the player while admission is pending');
+  assert.equal(requests, 1);
+  socket.onmessage({ data: asBuffer(tile(8, 11)) });
+  assert.equal(feed.status().lastSnapMs, 11 * 3600000, 'publish the first valid live tile');
+  assert.equal(feed.status().tiles, 1);
+  socket.readyState = 3;
+  socket.onclose();
+  assert.equal(feed.status().retries, 1, 'after a real admission restart backoff');
+  feed.stop();
+  x = -2500;
   globalThis.setTimeout = saved.setTimeout;
   globalThis.WebSocket = saved.WebSocket;
 

@@ -53,7 +53,7 @@ export async function forget(cfg) {
 
 export function outbox({ server, instance, grant, allowed, send, create = false }) {
   const key = keyFor({ server, instance, grant });
-  let dbP, attached = false, foreign = false, closed = false, inflight = false, epoch = 0, next = 0;
+  let dbP, attached = false, foreign = false, closed = false, inflight = false, epoch = 0, next = 0, full = -1;
   let status = { snapshot: null, pending: 0, privateCount: 0, problem: '' };
   const usable = () => !closed && allowed();
   const edit = async (fn, write = true, valid = usable, init = false) => {
@@ -131,7 +131,7 @@ export function outbox({ server, instance, grant, allowed, send, create = false 
     }, true, allowed);
   }
   async function flush(now) {
-    if (!attached || inflight || !status.pending || now < next || !usable()) return;
+    if (!attached || inflight || !status.pending || now < next || status.snapshot?.rev === full || !usable()) return;
     const turn = epoch;
     inflight = true;
     next = now + 10000;
@@ -141,8 +141,13 @@ export function outbox({ server, instance, grant, allowed, send, create = false 
       const reply = await send({ v: 1, instance, events: batch });
       if (turn !== epoch || !usable() || reply?.ok !== true || reply.instance !== instance
           || !validRev(reply.rev) || !Array.isArray(reply.ack) || reply.ack.length > batch.length) return;
+      // An omitted ID in a committed response means this slot is full.
+      // A lost reply has no revision and still uses the ordinary retry.
+      if (reply.rev === status.snapshot?.rev && reply.refused &&
+          batch.some(e => !reply.ack.includes(e.id) && !Object.hasOwn(reply.refused, e.id))) full = reply.rev;
       await edit(r => {
         if (turn !== epoch) return false;
+        const before = r.queue.length;
         r.queue = r.queue.filter(e => {
           if (!batch.some(b => b.id === e.id && b.base === e.base && b.kind === e.kind && b.area === e.area)) return true;
           if (reply.ack.includes(e.id)) return false;
@@ -150,7 +155,7 @@ export function outbox({ server, instance, grant, allowed, send, create = false 
           r.privateCount++;
           return false;
         });
-        return true;
+        return r.queue.length !== before;
       });
     } catch { /* A lost acknowledgement retries the original IDs. */ }
     finally { inflight = false; }

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { censusCitizen, create } from '../public/npc/npc-sim.js';
 import { censusRow, dayRows, HOME, OUT, LEAVE, WORK } from '../public/npc/population-clock.js';
 import { hashString } from '../public/npc/core.js';
+import { canPauseAlone, pauseAtWaypoint } from '../public/npc/walking.js';
 import { addDays, realKey, setGameDay } from '../public/lib/game-day.js';
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
@@ -593,6 +594,27 @@ for (const mode of ['complete','interrupted','expired','other']) {
         b.y = mode==='level' && j===10 ? 3 : 0;
         outing.tick(both,.5);
         assert.equal(!!w.walked,mode==='together' && j===10,mode+' at step '+j);
+      }
+      if (mode==='together') {
+        // At the next vertex a 6.5 s solo stop would put the other walker
+        // over seven metres ahead. Keep the same roll for after they part.
+        const shop = JSON.parse(fs.readFileSync('public/data/npc/templates.json')).ib.errand_shop;
+        const draws = [.01,.5];
+        const pause = c => pauseAtWaypoint(c,null,8.9,shop,.6,()=>draws.shift());
+        for (const c of both) {
+          assert.equal(canPauseAlone(c,null,8.9),false);
+          assert.equal(pause(c),undefined);
+        }
+        assert.equal(draws.length,2);
+        b.xg = 1; b.wt = 2;
+        pause(b);
+        assert.equal(b.wt,2,'preserve a signal wait');
+        b.x += 9;
+        outing.tick(both,.5);
+        assert.ok(!a._cp && !b._cp,'separate routes still end the walk');
+        assert.equal(canPauseAlone(a,null,8.9),true);
+        pause(a);
+        assert.equal(a.wt,6.5,'a solo walker can stop again');
       }
     }
     outing.dispose();

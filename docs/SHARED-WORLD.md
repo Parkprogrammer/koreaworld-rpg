@@ -42,7 +42,7 @@ flowchart LR
 
 ### 만남을 기억하는 조건
 
-- 길에서는 양쪽이 대화를 마치고 같은 방향의 열린 보도와 일정이 있을 때 보조를 맞춘다. 양쪽 모두 5m 이상 함께 걸어야 동행으로 남는다. 길이 갈라지거나 배우가 교체되면 중단한다. 짧은 재회에서는 먼저 말을 거는 사람이 바뀔 수 있다. 마지막으로 끝낸 이웃 대화의 주제 번호와 250m 격자의 해시만 기억해 다음에 다른 이야기를 꺼낸다. 긴 외출은 각자의 일정에 맞춰 장보기, 카페 휴식, 공원 산책으로 나뉜다. 이 기억은 기기에 남으며 대사 원문은 저장하지 않는다.
+- 길에서는 양쪽이 대화를 마치고 같은 방향의 열린 보도와 일정이 있을 때 보조를 맞춘다. 동행 중에는 한 사람만 길모퉁이에서 임의로 쉬지 않는다. 신호를 기다리거나 각자의 일정으로 돌아갈 수 있다. 양쪽 모두 5m 이상 함께 걸어야 동행으로 남는다. 길이 갈라지거나 배우가 교체되면 중단한다. 짧은 재회에서는 먼저 말을 거는 사람이 바뀔 수 있다. 마지막으로 끝낸 이웃 대화의 주제 번호와 250m 격자의 해시만 기억해 다음에 다른 이야기를 꺼낸다. 긴 외출은 각자의 일정에 맞춰 장보기, 카페 휴식, 공원 산책으로 나뉜다. 이 기억은 기기에 남으며 대사 원문은 저장하지 않는다.
 - 서버에서 자세히 계산 중인 가상 시민은 최근 관측한 상점 또는 여가 정차 구간이 겹쳐야 한다. 20m 격자의 거리 상한이 100m 이하이고, 인사와 왕복을 감당할 시간이 있으며 서로를 골라야 만남으로 본다. 한 번의 방문은 한 번만 센다. 마지막 상대를 기억하면 다음 방문 때 더 짧게 인사할 수 있다. 실제 건물 내부에서 만났다는 보장은 없다.
 - 아무 지역도 구독하지 않을 때도 시계가 흐르는 공유 서버에서는 만남이 생길 수 있다. 5게임분 이상 지나고 기존 심리 갱신 주기가 돌아오면 서로 다른 인구 구간에서 최대 4,096명만 번갈아 살핀다. 상점이나 여가 장소에서 6분 이상 머물렀고 30초 이상 더 머무를 시민 중 이웃한 최대 8명에게만 같은 선택 규칙을 적용한다. 이 관측은 이동을 지시하지 않는다. 후보가 없으면 건너뛰고 구독이 돌아오면 보이는 지역에 계산을 쓴다.
 - 기준값은 모두 **게임 모형의 가정**이다. 관측된 한국인의 인구 통계나 실측 보행 자료가 아니다.
@@ -50,6 +50,8 @@ flowchart LR
 ### 단절, 복구와 경계
 
 일반 플레이에서는 관측용 코드나 전국 인구를 추가로 내려받지 않는다. 한 번 연결한 공용 월드의 수신이 끊어지면 기존 로컬 인구나 정적 타일을 사용한다. 오프라인에서 생긴 사적인 변화는 그 저장본에 남는다. 다시 연결해도 로컬 경과 시간, 전체 저장 파일, 시민 관계망을 서버에 덮어쓰지 않는다. 서버를 처음 만나기 전에 쌓인 기록도 소급 전송하지 않는다.
+
+한 기기는 최대 128건을 보관하고 한 번에 8건까지 보낸다. 한 구간에 512건이 차면 서버는 초과분을 보류한다. 이때 기기는 공용 시계가 다음 구간으로 넘어갈 때까지 기다린다. 수신 확인 자체가 끊겼을 때만 같은 ID로 재시도한다. 접속 직후 서버가 정원 초과로 연결을 닫아도 기존 동네와 재접속 대기 간격을 유지한다.
 
 정상 종료 시 마지막 완료 틱을 저장한다. 강제 종료 시 마지막 저장 틱 이후의 시계는 되돌아갈 수 있다. 살아 있는 동안 약 15초마다 또는 구간 경계에서 저장한다. 수신 확인한 관측은 별도 트랜잭션으로 남는다. 서버가 멈춘 기간은 복귀 시 더하지 않는다. 글로벌 동결은 이 모드를 켠 서버에 적용된다. 일반 멀티플레이의 실시간 시계와 기기의 개인 날짜는 독립적이다.
 
@@ -68,7 +70,7 @@ The shared server owns a clock, a population and the consequences of aggregate a
 - Keep `seoulworld-rpg` and the [existing client identity contract](CLIENTS.md#english). A server creates a random world instance in its private directory. It checks the population fingerprint, geography, seed, travel mode and clock rate on reopen. One SQLite writer owns that directory. A different roster needs a separate world.
 - A server sends `communityState` on connect and at completed quarter hours. A client opts in explicitly for the exact WebSocket URL and instance. A link alone grants no permission. Each grant has an independent IndexedDB queue. Two tabs use serialized transactions. The server acknowledges a committed batch by event ID. Only a matching acknowledgement drains it. The last public snapshot stays fixed while the local branch plays.
 - One batch contains at most 8 events. An event has exactly `id` (32 random hexadecimal characters), `base` (last observed slot), `area` (one of 17 Korean province codes) and `kind` (`meal`, `meet` or `walk`). Use synthetic virtual places only. The server assigns the next open slot. It never replays a player's clock or imports money, private dialogue, contacts, inventory or actor records.
-- Bound the queue at 128 and server admission at 512 per slot. Full server slots defer excess entries. Expired or conflicting entries and local overflow remain local, counted by `privateCount`. Reject future bases. Reject new observations more than 28 served days behind. Expire the receipt ledger only after that retry horizon. A normal observation retries with its original base and ID. A restored world behind a client cannot absorb that newer branch.
+- Bound the queue at 128 and server admission at 512 per slot. A committed reply that omits an ID defers it until the slot changes. A missing reply retries the original batch. An open socket alone cannot replace the local neighborhood or reset backoff. Wait for a valid state, tile or heartbeat. Expired or conflicting entries and local overflow remain local, counted by `privateCount`. Reject future bases. Reject new observations more than 28 served days behind. Expire the receipt ledger only after that retry horizon. A normal observation retries with its original base and ID. A restored world behind a client cannot absorb that newer branch.
 - A grant can be withdrawn. The next pairing does not resend discarded entries. Already accepted aggregates are not reversed. IP addresses, existing tile subscriptions and timing may still correlate on the same server. Small counts are distinguishable. These are low trust, capped simulation signals. They confer no ownership or rewards. Do not expose the research server or management APIs to the public Internet.
 
 Each browser profile may join one world at a time. Finish sending any pending observations before leaving. Leaving stops submissions and drops unsent entries even after switching to local play. If IndexedDB is unavailable a deletion marker normally blocks reactivation. If a full profile prevents writing the marker, the client attempts to remove the grant and discard its queue independently. Other tabs cannot recreate a removed queue. Treat `false` from `leaveCommunity()` as incomplete withdrawal. If both stores block writes, close other game tabs and retry on the same profile when storage is available. Replacing the world on an open socket also halts submissions until a new handshake. A copied PC save does not carry the sharing grant or the private street ledger.
@@ -81,7 +83,7 @@ After a completed economic week, the server can close the loop. At the daily cut
 
 Use `p' = p + 0.08 w (s - mean)`, where `mean` is the weighted mean of the three scores using `w`. A zero denominator leaves the row alone. This preserves the row sum, fixed choices and all commute rules. It bounds a change at two percentage points. The 18:00 KST cutoff applies to the day after tomorrow, since early arrivals can already reserve tomorrow's departure. A restart reconstructs the sealed tables from receipts and the stored employment inputs.
 
-The server can estimate encounters among individually observed public stops. It requires fresh overlapping visits, conservative travel time and reciprocal choice. Only the last partner, encounter time and stop expiry are added to that citizen's checkpoint. Active visits must be observed again. Local street encounters use separate, bounded memory. A completed exchange may change the speaker or make neighbors choose a different topic next time. Only the last topic index is needed. A phone call that interrupts a new exchange creates no such memory. A long outing can pass from shopping to a cafe to a park. The current phase determines whether two walkers have time to keep each other company. Neither mechanism turns simulated meetings into fresh client submissions.
+The server can estimate encounters among individually observed public stops. It requires fresh overlapping visits, conservative travel time and reciprocal choice. Only the last partner, encounter time and stop expiry are added to that citizen's checkpoint. Active visits must be observed again. Local street encounters use separate, bounded memory. A completed exchange may change the speaker or make neighbors choose a different topic next time. Only the last topic index is needed. A phone call that interrupts a new exchange creates no such memory. A long outing can pass from shopping to a cafe to a park. The current phase determines whether two walkers have time to keep each other company. Paired walkers skip optional solo stops at waypoints. They still wait for signals and can part. Neither mechanism turns simulated meetings into fresh client submissions.
 
 While a shared server is running without tile subscriptions, its mind service can still observe encounters. After at least five game minutes and the usual service interval, a rotating sample of at most 4,096 people yields up to eight candidates. Each has stopped at a shop or leisure location for six minutes with at least 30 seconds left. The same reciprocal choices apply, with no travel overrides. A sample can be empty. A subscription takes priority. These counts cannot estimate national contact rates.
 
@@ -91,6 +93,8 @@ If the population keeps running while the macro service is unavailable, the back
 
 <a id="run"></a>
 ## Run
+
+Node 22와 NumPy가 설치된 Python, `flock`을 쓸 수 있는 Linux 또는 WSL에서 아래 두 명령을 각각 별도 터미널에서 실행한다. 첫 번째 명령은 게임, 두 번째는 로컬 공용 월드다. 저장 디렉터리는 월드별로 따로 둔다. 게임 주소에 아래 접속 매개변수를 붙인 뒤 운영자가 확인한 월드 ID와 일치할 때만 `joinCommunity`를 호출한다.
 
 Use Node 22, Python with NumPy, a private state directory and the existing Linux or WSL launcher with `flock`. These commands keep the three services on loopback. Serve the game from the exact origin below. Substitute the actual game origin and local port together.
 
@@ -147,6 +151,7 @@ node tests/shared-world.mjs
 node tests/mind-shared-plans.mjs
 node tests/shared-history.mjs
 node tests/street-meetings.mjs
+node tests/nationsim-hour-packs.mjs
 ```
 
 `test_visit_mix.py`의 고정 시드 3 실험에서 월요일 17시 59분 59초에 서울 동행 24건을 추가했다. 합성 시민 6,000명 가운데 수요일 정오 활동이 대조군과 달라진 사람은 서울 6명, 부산 0명이었다. 실제 시각을 9일 뒤로 옮겨 재시작한 뒤 같은 공용 시각에서 비교한 상태 차이는 0명이었다. 이 값은 게임 규칙 검증용이며 한국인의 실제 행동에 관한 추정치는 아니다.

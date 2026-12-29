@@ -325,7 +325,7 @@ export function start({
   let activeWsUrl = normWs(wsUrl);
   let ws = null, center = '', slot = null, timer = 0, reconnTimer = 0, retries = 0, lastSnapMs = null, gen = 0;
   let logged = false, stopped = false, useStatic = !activeWsUrl, loading = null, subT = 0, packH = -1, packP = null, rid = 0;
-  let attempts = 0, retryIn = 0, retryKeys = null;
+  let attempts = 0, retryIn = 0, retryKeys = null, subCenter = '';
   const pending = new Map();
   const aborts = new Set();
 
@@ -425,6 +425,7 @@ export function start({
       return;
     }
     if (state && s.rev < state.rev) return;
+    admitted();
     state = s;
     liveClock = { originUtcMs: nowMs() - s.gameS * s.msPerS, realMsPerGameSecond: s.msPerS, originWeekday: s.weekday0 };
     box?.sync(s);
@@ -520,7 +521,7 @@ export function start({
     mode: stopped || !activeWsUrl ? 'static' : (ws && ws.readyState === 1 ? 'live' : (reconnTimer || ws?.readyState === 0 ? 'reconnecting' : 'static')),
     wsUrl: activeWsUrl,
     connected: !stopped && !!ws && ws.readyState === 1,
-    retries,
+    retries: ws?.readyState === 1 ? 0 : retries,
     tiles: tiles.size,
     lastSnapMs,
   });
@@ -550,6 +551,17 @@ export function start({
       }, Math.max(10, Math.round(exp * jitter)));
     }
   };
+  // An overloaded server can accept the socket and then close with 1013.
+  // Keep the local neighborhood and backoff until the first live response.
+  function admitted() {
+    if (!useStatic) return;
+    retries = 0;
+    logged = false;
+    useStatic = false;
+    loading = packP = null;
+    tiles.clear();
+    lastSnapMs = null;
+  }
   const connect = () => {
     if (stopped || !activeWsUrl) return;
     if (reconnTimer) { clearTimeout(reconnTimer); reconnTimer = 0; }
@@ -564,26 +576,26 @@ export function start({
     }
     sock.onopen = () => {
       if (stopped || ws !== sock) return;
-      retries = 0;
-      logged = false;
-      useStatic = false;
-      loading = packP = null;
-      tiles.clear();
-      lastSnapMs = null;
-      center = '';
-      subT = Date.now();
+      subCenter = '';
       poll();
     };
     sock.onmessage = (ev) => {
       if (stopped || ws !== sock) return;
       try {
         if (typeof ev.data !== 'string') {
-          if (ev.data instanceof ArrayBuffer) put(decodeTile(ev.data));
-          else if (ArrayBuffer.isView(ev.data)) put(decodeTile(ev.data.buffer.slice(ev.data.byteOffset, ev.data.byteOffset + ev.data.byteLength)));
+          const b = ev.data instanceof ArrayBuffer ? ev.data : ArrayBuffer.isView(ev.data)
+            ? ev.data.buffer.slice(ev.data.byteOffset, ev.data.byteOffset + ev.data.byteLength) : null;
+          if (b) {
+            const tile = decodeTile(b);
+            admitted();
+            put(tile);
+          }
           return;
         }
         const m = JSON.parse(ev.data);
         if (m && Object.hasOwn(m, 'communityState')) { acceptState(m.communityState); return; }
+        // A legacy server may have no actors in any requested tile.
+        if (Number.isFinite(m?.hb)) admitted();
         if (!m || typeof m !== 'object' || m.rid === undefined) return;
         const e = pending.get(m.rid);
         if (e) done(m.rid, m[e.key] ?? null);
@@ -617,8 +629,12 @@ export function start({
         } else if (retryIn && --retryIn === 0) {
           fetchStatic(retryKeys, (slot % 24 + 24) % 24);
         }
-      } else if (ws && ws.readyState === 1 && c !== center) {
-        center = c; prune(keys); subT = Date.now(); ws.send(JSON.stringify({ sub: keys }));
+      }
+      if (ws && ws.readyState === 1 && c !== subCenter) {
+        subCenter = c;
+        if (!useStatic) prune(keys);
+        subT = Date.now();
+        ws.send(JSON.stringify({ sub: keys }));
       }
     } catch (e) { log(e); }
   }
@@ -717,7 +733,7 @@ export function start({
     observe(kind) {
       // Local play can continue while offline. A connected legacy server
       // without a matching handshake cannot contribute to the saved world.
-      if (!box || stopped || (!useStatic && ws?.readyState === 1 && !state)) return false;
+      if (!box || stopped || (ws?.readyState === 1 && !state)) return false;
       try {
         const p = getPlayerXZ(), [x, z] = Array.isArray(p) ? p : [p.x, p.z];
         if (Number.isFinite(x) && Number.isFinite(z)) return box.observe(kind, areaAt(x, z)?.sido);
