@@ -10,8 +10,9 @@ import { DISTRICTS, FILES } from '../../public/props-ext/storefronts.js';
 import { LINE } from '../../public/props-ext/sharosu-gil.js';
 import { areaOf as jongnoArea } from '../jongno/areas.mjs';
 import { areaOf as gangnamArea } from '../gangnam/areas.mjs';
+import { areaOf as konkukArea } from '../konkuk/areas.mjs';
 import { LINE as RED_ROAD } from '../../public/props-ext/red-road.js';
-const root = new URL('../../', import.meta.url), PLACES = ['hongdae', 'jongno', 'gangnam', 'myeongdong', 'sinchon'], placeOf = a => PLACES.find(p => a.startsWith(p)) || 'snu-station';
+const root = new URL('../../', import.meta.url), PLACES = ['hongdae', 'jongno', 'gangnam', 'myeongdong', 'sinchon', 'konkuk'], placeOf = a => PLACES.find(p => a.startsWith(p)) || 'snu-station';
 export const src = a => new URL(`data/${placeOf(a)}/fronts/${a}.json`, root);
 const dst = a => new URL(`public/data/storefronts/${a}.json`, root);
 
@@ -20,6 +21,7 @@ const toLine = (L, x, z) => { let b = 1e9; for (let i = 1; i < L.length; i++) { 
 export function areaOf(x, z) {
   const d = DISTRICTS.findLastIndex(({ box: b }) => x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3]);
   if (d < 0) return null;
+  if (placeOf(DISTRICTS[d].files[0]) === 'konkuk') return 'konkuk-' + konkukArea(x, z); // round Konkuk Univ. Station: scripts/konkuk/README.md
   if (d === 3) return 'gangnam-' + gangnamArea(x, z); // round Gangnam Station: scripts/gangnam/README.md
   if (DISTRICTS[d].files[0] === 'myeongdong') return 'myeongdong'; // one area, inside the corner of the Jongno box that has no fronts
   if (d === 5) return z > 1240 + (x < -3625 ? .42 : -.3) * (x + 3625) ? 'sinchon-south' : Math.abs(x + 3627) < 40 ? 'sinchon-yonsei' : 'sinchon-myeongmul'; // Sinchon: south of Sinchon-ro, both sides of Yonsei-ro, the alleys
@@ -69,7 +71,7 @@ const HONGDAE = {
   tint: { shop: ['#f3f2ee', '#e6e4df', '#1f2022', '#f0dfe0', '#d8e2e6', '#efe6cf'], painted: ['#e7a6b4', '#4f9fb5', '#d9b765', '#8f84b0', '#c9826f', '#6fa58a', '#f0ede6'], dark: ['#1c1d20', '#2a2c2f', '#33262a', '#20292e'], clean: ['#c9c7c1', '#e2e0da', '#8f9293'] },
 };
 export function draft(w) {
-  const area = areaOf(...w.at) || '', young = ['hongdae', 'gangnam', 'myeongdong', 'sinchon'].includes(placeOf(area)), // the same clothes and cosmetics shops
+  const area = areaOf(...w.at) || '', young = ['hongdae', 'gangnam', 'myeongdong', 'sinchon', 'konkuk'].includes(placeOf(area)), // the same clothes and cosmetics shops
     tint = k => young && HONGDAE.tint[k] || TINT[k];
   const base = Math.abs(Math.round(w.at[0] * 7 + w.at[1] * 13)) % 9973, h = (i, k) => rnd(base * .37 + i * 5.1, k), pick = (l, v) => l[Math.floor(v * l.length)], tall = w.top > 32;
   let last = null;
