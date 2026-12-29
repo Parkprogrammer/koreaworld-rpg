@@ -62,10 +62,14 @@ try {
     assert.equal(await filters.nth(2).inputValue(),'1');
     assert.equal(await choices.first().locator('option').count(),3);
     await choices.first().selectOption({index:1});
-    await dialog.getByRole('button',{name:locale==='en'?'Retry':'다시 시도'}).tap();
+    const retry = await dialog.getByRole('button',{name:locale==='en'?'Retry':'다시 시도'}).elementHandle();
+    await retry.tap();
     const actions = dialog.locator('.md-actions');
     await actions.waitFor();
     assert.equal(routes[0],routes[1]);
+    await retry.evaluate(b=>b.click());
+    await retry.dispose();
+    assert.equal(await actions.count(),1);
     const old = await actions.locator('button').first().elementHandle();
     await choices.first().selectOption({index:2});
     let deadline;

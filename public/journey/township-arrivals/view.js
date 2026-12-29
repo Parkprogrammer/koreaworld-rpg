@@ -39,14 +39,17 @@ export function openArrivals(options, render, back, display, routeCard) {
   const next = button(bar,tr('다음'),()=>{ page++; draw(); });
   const list = element('div',dialog);
   element('small',dialog,tr('간판은 추정 위치입니다. 실제 영업, 보행 경로 및 운행 여부를 확인하세요.'));
-  element('small',dialog,'TAGO / SEMAS 2026-09 / SGIS (CC BY 4.0) / data.go.kr / © OpenStreetMap contributors (ODbL)');
+  element('small',dialog,'TAGO / SEMAS 2026-09 / SGIS / ESA WorldCover (CC BY 4.0) / data.go.kr / © OpenStreetMap contributors (ODbL)');
   let pack, filters, selected, activeChoice, pending, page = 0, matches = [];
   const size = 4;
   function reset(keep) {
     if (activeChoice && activeChoice!==keep) activeChoice.value = '';
     activeChoice = keep;
     pending?.abort();
-    selected?.replaceChildren();
+    if (selected) {
+      for (const el of selected.querySelectorAll('select')) el.onchange = null;
+      selected.replaceChildren();
+    }
     selected = pending = null;
   }
   signal.addEventListener('abort',()=>{
@@ -74,7 +77,9 @@ export function openArrivals(options, render, back, display, routeCard) {
     } catch {
       if (req.signal.aborted || !dialog.open) return;
       panel.textContent = tr('버스 노선을 불러오지 못했습니다.');
-      button(panel,tr('다시 시도'),()=>choose(panel,choice,site,hub));
+      button(panel,tr('다시 시도'),()=>{
+        if (!req.signal.aborted) choose(panel,choice,site,hub);
+      });
     }
   }
   function draw() {
