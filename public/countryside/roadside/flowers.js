@@ -28,29 +28,17 @@ export function bedOf(region, day, draw) {
 }
 
 export function find(env, s, region, draw) {
-  if (!active(region, env.day)) return null;
-  const site = layout(env, s, region, draw);
-  return site && display(site, env.day);
-}
-
-export const active = (region, day) => flowering('cosmos', day).h >= HEIGHT ||
-  flowering('tickseed', day).h >= HEIGHT || warm(region) && flowering('rape', day).h >= HEIGHT;
-
-export function display(site, day) {
-  const bed = bedOf(site.region, day, site.pick);
+  const bed = bedOf(region, env.day, draw(80));
   if (!bed) return null;
-  return { ...site, bed: bed.kind, growth: bed, version: [bed.kind, bed.h, bed.bloom].join('/') };
-}
-
-export function layout(env, s, region, draw) {
   const [road] = s.roads;
   const i = road.at[road.at.length >> 1];
   const line = road.S.slice(Math.max(0, i - REACH), i + REACH + 1);
   if (line.length < REACH * 2 + 1) return null;
   for (const side of draw(81) < .5 ? [1, -1] : [-1, 1]) {
-    if (!line.every(p => { const q = beside(p, road.half + OFF, side); return env.free(q.x, q.z, WIDE); })) continue;
+    const free = line.filter(p => { const q = beside(p, road.half + OFF, side); return env.free(q.x, q.z, WIDE); });
+    if (free.length < line.length) continue;
     const q = beside(road.S[i], road.half + OFF, side);
-    return { x: q.x, z: q.z, r: REACH * STEP + 3, line, half: road.half, side, region, pick: draw(80), seed: Math.floor(draw(82) * 1000) };
+    return { x: q.x, z: q.z, r: REACH * STEP + 3, line, half: road.half, side, bed: bed.kind, seed: Math.floor(draw(82) * 1000) };
   }
   return null;
 }
@@ -87,7 +75,7 @@ function* mass(S, env, site, open, tall, length, paint) {
 export function* build(site, env, out) {
   const { far, near } = out;
   const { high, leaf, heads, size } = KINDS[site.bed];
-  const { h, bloom } = site.growth ?? flowering(site.bed, env.day);
+  const { h, bloom } = flowering(site.bed, env.day);
   const tall = high * h;
   const length = REACH * STEP * 2;
   const open = Array.from({ length: PARTS }, (_, k) => {

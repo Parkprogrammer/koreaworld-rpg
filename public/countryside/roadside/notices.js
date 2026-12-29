@@ -17,11 +17,6 @@ const CLOTH = [[[.95, .95, .93], [.75, .08, .08]], [[.98, .86, .2], [.1, .1, .12
 const spots = q => [-HALF, 0, HALF].map(a => local(q.x, q.z, q.yaw, a, 0));
 
 export function find(env, s, region, draw) {
-  const site = layout(env, s, region, draw);
-  return site && display(site, env.day);
-}
-
-export function layout(env, s, region, draw) {
   const [road] = s.roads;
   const p = road.S[road.at[road.at.length >> 1]];
   if (!env.villages.near(p.x, p.z, VILLAGE).length) return null;
@@ -42,11 +37,6 @@ export function rowsOf(day, pick) {
   return Array.from({ length: n }, (_, i) => ({ text: texts[i], cloth: CLOTH[(dye + i) % CLOTH.length] }));
 }
 
-export function display(site, day) {
-  const rows = rowsOf(day, site.pick);
-  return { ...site, rows, version: rows.map(row => row.text).join('/') };
-}
-
 export function* build(site, env, out) {
   const at = spots(site);
   if (!at.every(([x, z]) => env.free(x, z, .5))) return;
@@ -63,7 +53,7 @@ export function* build(site, env, out) {
   }
   for (let i = 0; i <= ROWS; i++) (i % ROWS ? near : far).bar([-HALF, FOOT + i * PITCH, 0], [HALF, FOOT + i * PITCH, 0], .03, .03, 4, STEEL);
   yield;
-  for (const [i, { text, cloth }] of (site.rows ?? rowsOf(env.day, site.pick)).entries()) {
+  for (const [i, { text, cloth }] of rowsOf(env.day, site.pick).entries()) {
     const foot = top - (i + 1) * PITCH + .05;
     plate(far, oblong(HALF * 2 - .25, .55, 0, foot + .275), .1, cloth[0], { back: cloth[0] });
     letters(out, text, site, { b: .1, half: HALF - .4, y: y + foot + .1, h: .36, col: cloth[1] });

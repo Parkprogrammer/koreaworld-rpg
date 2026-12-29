@@ -23,25 +23,12 @@ const AWNING = [[.16, .42, .72], [.82, .2, .16], [.16, .5, .3]];
 const PANELS = [[.86, .18, .14], [.97, .8, .15], [.2, .55, .3], [.18, .4, .75]];
 
 export function find(env, s, region, draw) {
-  if (!active(region, env.day, draw)) return null;
-  const site = layout(env, s, region, draw);
-  return site && display(site, env.day, openHour(env.hour));
-}
-
-export const active = (region, day, draw) => draw(2) < .45 || !!onSale(region, day);
-
-export function display(site, day, open) {
-  const sold = onSale(site.region, day, site.pick);
-  if (!sold && !site.hut) return null;
-  const crop = sold || site.fallback;
-  const selling = !!sold && open;
-  return { ...site, crop, sold, selling, name: boardOf(site.region, crop), version: sold ? sold + Number(selling) : 'hut' };
-}
-
-export function layout(env, s, region, draw) {
   const known = cropsOf(region);
   if (!known.length) return null;
+  const sold = onSale(region, env.day, draw(1));
+  const crop = sold || known[Math.floor(draw(4) * known.length)];
   const hut = draw(2) < .45;
+  if (!sold && !hut) return null;
   const [road] = s.roads;
   for (const share of [.5, .2, .8]) {
     const p = road.S[road.at[Math.floor(share * (road.at.length - 1))]];
@@ -51,8 +38,8 @@ export function layout(env, s, region, draw) {
       if (!flat || !env.free(q.x, q.z, 2.8)) continue;
       const ahead = beside({ x: p.x - p.ux * side * AHEAD, z: p.z - p.uz * side * AHEAD, ux: p.ux, uz: p.uz }, road.half + 1.2, side);
       return {
-        x: q.x, z: q.z, yaw: q.yaw, r: AHEAD + 1.8, hut, region, pick: draw(1), fallback: known[Math.floor(draw(4) * known.length)],
-        board: { x: ahead.x, z: ahead.z, yaw: towards(p, side) }, seed: Math.floor(draw(5) * 1000),
+        x: q.x, z: q.z, yaw: q.yaw, r: AHEAD + 1.8, hut, sold, crop,
+        name: boardOf(region, crop), board: { x: ahead.x, z: ahead.z, yaw: towards(p, side) }, seed: Math.floor(draw(5) * 1000),
       };
     }
   }
@@ -133,7 +120,7 @@ export function* build(site, env, out) {
   }
   for (const [a, b] of CORNERS) out.solid(...local(site.x, site.z, site.yaw, a, b), .1, y + 2.3);
   yield;
-  if (site.sold && (site.selling ?? openHour(env.hour))) yield* wares(site, env, far, near, y);
+  if (site.sold && openHour(env.hour)) yield* wares(site, env, far, near, y);
   else if (site.sold) {
     far.box(0, .72, .78, 3.8, .24, .68, TARP, { taper: .94 });
     far.box(0, 1, .22, 3.2, .22, .6, TARP, { taper: .94 });

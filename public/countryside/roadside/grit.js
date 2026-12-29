@@ -16,13 +16,7 @@ const SAND = [.66, .6, .46];
 const WOOD = [.55, .44, .3];
 
 export function find(env, s, region, draw) {
-  return snowSeason(env.day) ? layout(env, s, region, draw) : null;
-}
-
-export const display = (site, day) => snowSeason(day) ? site : null;
-export const active = (region, day) => snowSeason(day);
-
-export function layout(env, s, region, draw) {
+  if (!snowSeason(env.day)) return null;
   const [road] = s.roads;
   const i = road.at.reduce((a, b) => (Math.abs(climb(env, road, b)) > Math.abs(climb(env, road, a)) ? b : a));
   const p = road.S[i];
