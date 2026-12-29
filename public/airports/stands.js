@@ -7,7 +7,7 @@ import { wear } from '../traffic-ext/vehicle-wear.js';
 // model. Keep the wheels extended, including when seen from the tower.
 function prepare(craft) {
   const positions=[],normals=[],colors=[],indices=[];
-  function part(mesh,offset=[0,0,0]) {
+  function part(mesh,offset=[0,0,0],clip=false) {
     if(!mesh)return;
     // Packed craft use dense local indices. Zero marks an unseen vertex.
     const remap=new Uint32Array(mesh.pos.length/3);
@@ -20,13 +20,16 @@ function prepare(craft) {
           colors.push(mesh.col[3*i+k]);
         }
       }
-      indices.push(remap[i]-1);
+      if(!clip)indices.push(remap[i]-1);
     }
+    return remap;
   }
-  part(craft.body);
+  // Read the fuselage triangles directly from the source. Only clipped
+  // output needs its own index list.
+  const body=craft.body, remap=part(body,undefined,true);
   // Clip triangles at the left front door only on the stationary copy.
   // The fleet keeps the closed fuselage for pushback and flight.
-  const cut=elbow-jetZ, faces=indices.splice(0);
+  const cut=elbow-jetZ, faces=body.idx;
   // The low-detail cockpit deck stands 25 cm above the entry mat.
   // Shorten only its bevel to the middle of the bulkhead, preserving
   // the other end of the deck. The packed coordinates are quantized.
@@ -59,8 +62,8 @@ function prepare(craft) {
     return inside;
   }
   const planes=[[0,1.15,1],[2,cut-.56,1],[2,cut+.56,-1],[1,3.35,1],[1,5.46,-1]];
-  for(let i=0;i<faces.length;i+=3) {
-    const a=faces[i],b=faces[i+1],c=faces[i+2];
+  for(let i=(body.near||0)*3;i<faces.length;i+=3) {
+    const a=remap[faces[i]]-1,b=remap[faces[i+1]]-1,c=remap[faces[i+2]]-1;
     // The shortened platform clears the doorway, including its bevel.
     if((atLip(a*3,.695)||atLip(b*3,.695)||atLip(c*3,.695)) &&
        Math.min(positions[a*3+2],positions[b*3+2],positions[c*3+2])>cut+.56) {

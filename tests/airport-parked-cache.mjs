@@ -38,6 +38,36 @@ for(const [i,m] of compact.entries()){
 const compactBytes=compact.reduce((total,m)=>total+size(m),0);
 assert.ok(compactBytes<full/2);
 console.log('Decoded parked jet',full,'→',compactBytes,'bytes');
+// A far triangle can straddle the 16-bit boundary. Its first index is
+// relative to the last near index, even when the near mesh is discarded.
+{
+  const v=65537, t=3;
+  const header=Buffer.from(JSON.stringify([{name:'body',v,t,near:1,lo:[0,0,0],
+    size:[65535,65535,65535],pal:[[0,0,0],[1,0,0]]}]));
+  const raw=Buffer.alloc(4+header.length+15*v+9*t);
+  raw.writeUInt32LE(header.length);
+  header.copy(raw,4);
+  const start=4+header.length;
+  function delta(offset,stride,width,i,d){
+    const bits=(d<<1)^(d>>31);
+    for(let k=0;k<width;k++)raw[start+offset+k*stride+i]=bits>>>(8*k);
+  }
+  delta(0,v,3,0,65535);
+  delta(0,v,3,1,-65535);
+  delta(3*v,v,3,65536,65534);
+  delta(9*v,v,2,65536,-1023);
+  delta(11*v,v,2,1,-1023);
+  delta(11*v,v,2,2,1023);
+  delta(13*v,v,2,65536,1);
+  const indices=[0,1,65535,65536,0,1,1,0,65536];
+  indices.forEach((n,i)=>delta(15*v,3*t,3,i,n-(indices[i-1]??0)));
+  const {idx,pos,norm,col}=decode(raw,true).body;
+  assert.deepEqual(idx,new Uint16Array([0,1,2,2,1,0]));
+  assert.deepEqual([...pos],[0,65534,0,65535,0,0,0,0,0]);
+  assert.deepEqual([...norm],[-1,0,0,0,0,1,0,-1,0]);
+  assert.deepEqual([...col],[1,0,0,0,0,0,0,0,0]);
+  for(const a of [idx,pos,norm,col])assert.equal(a.buffer.byteLength,a.byteLength);
+}
 const saved=globalThis.fetch;
 let requests=0;
 try{
