@@ -32,9 +32,9 @@ function first(x, z) {
   if (placeOf(DISTRICTS[d].files[0]) === 'konkuk') return 'konkuk-' + konkukArea(x, z); // round Konkuk Univ. Station: scripts/konkuk/README.md
   if (DISTRICTS[d].files[0] === 'seongsu-station') return 'seongsu-' + seongsuArea(x, z); // round Seongsu Station: scripts/seongsu/README.md
   if (placeOf(DISTRICTS[d].files[0]) === 'itaewon') return 'itaewon-' + itaewonArea(x, z); // round Itaewon Station: scripts/itaewon/README.md
-  if (d === 3) return 'gangnam-' + gangnamArea(x, z); // round Gangnam Station: scripts/gangnam/README.md
+  if (placeOf(DISTRICTS[d].files[0]) === 'gangnam') return 'gangnam-' + gangnamArea(x, z); // round Gangnam Station: scripts/gangnam/README.md
   if (DISTRICTS[d].files[0] === 'myeongdong') return 'myeongdong'; // one area, inside the corner of the Jongno box that has no fronts
-  if (d === 5) return z > 1240 + (x < -3625 ? .42 : -.3) * (x + 3625) ? 'sinchon-south' : Math.abs(x + 3627) < 40 ? 'sinchon-yonsei' : 'sinchon-myeongmul'; // Sinchon: south of Sinchon-ro, both sides of Yonsei-ro, the alleys
+  if (placeOf(DISTRICTS[d].files[0]) === 'sinchon') return z > 1240 + (x < -3625 ? .42 : -.3) * (x + 3625) ? 'sinchon-south' : Math.abs(x + 3627) < 40 ? 'sinchon-yonsei' : 'sinchon-myeongmul'; // Sinchon: south of Sinchon-ro, both sides of Yonsei-ro, the alleys
   if (d === 2) { const a = jongnoArea(x, z); return a ? 'jongno-' + a : x >= 930 && z >= -300 ? 'jongno-euljiro' : null; } // round Nakwon Arcade: scripts/jongno/README.md. Euljiro 3-ga to 5-ga lies south of it
   if (d === 1) { // Hongdae: the Red Road with its plaza, then the alleys within 140 m, north and south of the middle of the street
     const r = toLine(RED_ROAD, x, z);
