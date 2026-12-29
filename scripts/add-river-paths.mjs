@@ -17,6 +17,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { decodeChunk, encodeChunk, fineHeight, CHUNK_SIZE, RFLAG_BRIDGE, RFLAG_ONEWAY } from '../src/chunk-format.js';
 import { riverGrid } from './lib/river-water.mjs';
+import { offYeouidoFloor, onYeouidoFloor } from './lib/yeouido-floor.mjs';
 import { inCgcBand } from '../src/cheonggyecheon.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), at = p => path.join(ROOT, p), json = p => JSON.parse(readFileSync(at(p), 'utf8'));
@@ -47,9 +48,8 @@ const lines = () => {
     },
   };
 };
-const map = ['river-paths', 'river-paths-more', 'park-cycleways', 'park-passage-links'].flatMap(f => json(`data/roads/${f}.json`).ways.map(w => [w, f === 'park-passage-links'])).map(([[kind, ...v], link]) => { const p = v.slice(); for (let i = 2; i < p.length; i++) p[i] += p[i - 2]; return { kind, link, p: p.map(q => q / 10) }; });
-// One bend of a footpath in Yeouido lies on the bank of the cycle path beside it. Estimated: 3 m to the level side, so that the path is not cut there.
-for (const { p } of map) for (let i = 0; i < p.length; i += 2) if (hypot(p[i] + 3440, p[i + 1] - 4871.4) < .3) { p[i] = -3436.6; p[i + 1] = 4870; }
+const map = ['river-paths', 'river-paths-more', 'park-cycleways', 'park-passage-links'].flatMap(f => json(`data/roads/${f}.json`).ways.map(w => [w, f === 'park-passage-links', f === 'river-paths'])).map(([[kind, ...v], link, first]) => { const p = v.slice(); for (let i = 2; i < p.length; i++) p[i] += p[i - 2]; return { kind, link, first, p: p.map(q => q / 10) }; })
+  .flatMap(w => w.first ? [w] : offYeouidoFloor(w.p).map(p => ({ ...w, p }))); // the surveyed floor of the Yeouido park has these paths already
 const cycle = lines(), foot = lines(), ways = lines(), streets = lines();
 for (const w of map) (w.kind ? cycle : foot).add(w.p, 0);
 const sample = (p, step) => {
@@ -92,18 +92,19 @@ const thin = P => { // points within 0.15 m of the chord go
 // short of what is left steeper than a tenth: data/roads/river-path-stops.json, more of them with --stops (then lay-han-levee.mjs, and again until none is new).
 const patched = new Map(water.tiles.filter(t => t.d.fine).map(t => [floor(t.d.x0 / 1000 + .05) + ',' + floor(t.d.z0 / 1000 + .05), t.d]));
 const fine = (x, z) => { const t = patched.get(floor(x / 1000) + ',' + floor(z / 1000)); return t && fineHeight(t, x, z); };
-const STOPS = 'data/roads/river-path-stops.json', stops = json(STOPS), stopped = new Set(stops.points.map(String)), known = stopped.size, NEW = process.argv.includes('--stops');
+const STOPS = 'data/roads/river-path-stops.json', stops = json(STOPS), stopped = new Set(stops.points.filter(p => !onYeouidoFloor(...p)).map(String)), known = stopped.size, NEW = process.argv.includes('--stops');
 const sheer = (x, z) => {
+  if (onYeouidoFloor(x, z)) return false; // the floor lies over the step
   if (stopped.has([round(x), round(z)] + '')) return true;
   const t = patched.get(floor(x / 1000) + ',' + floor(z / 1000)), h = t?.fine.get(floor(x / 50) * 2048 + floor(z / 50)); if (!h) return false;
   const yeouido = h.length === 2601; if (yeouido && !NEW) return false;
   for (const [a, b] of [[1, 0], [0, 1], [.7, .7], [.7, -.7]]) if (abs(fine(x + a, z + b) - fine(x - a, z - b)) / 2 > (yeouido ? .084 : 1)) { if (yeouido) stopped.add([round(x), round(z)] + ''); return true; } return false; // NaN at an outer edge: not steep
 };
 const added = [0, 0];
-process.on('exit', () => { if (stopped.size === known || process.argv.includes('--check')) return; stops.points = [...stopped].map(k => k.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]); writeFileSync(at(STOPS), JSON.stringify(stops) + '\n'); console.log(`[river-paths] ${stopped.size - known} new stops in Yeouido, ${stopped.size} in all`); });
+process.on('exit', () => { if (stopped.size === known && known === stops.points.length || process.argv.includes('--check')) return; stops.points = [...stopped].map(k => k.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]); writeFileSync(at(STOPS), JSON.stringify(stops) + '\n'); console.log(`[river-paths] ${stopped.size - known} new stops in Yeouido, ${stopped.size} in all`); });
 for (const kind of [1, 0]) for (const w of map) {
   if (w.kind !== kind) continue;
-  const S = sample(w.p, STEP); if (kind) for (const s of S) { const q = ways.near(s[0], s[1], s[2], s[3]); if (q.d > CLOSE && q.d <= APART && abs(q.tag - PLAIN / 2) < .01) { const k = (APART + .05) / q.d; s[0] = q.px + (s[0] - q.px) * k; s[1] = q.pz + (s[1] - q.pz) * k; } } // beside a walk
+  const S = sample(w.p, STEP); if (kind) for (const s of S) { if (onYeouidoFloor(s[0], s[1])) continue; const q = ways.near(s[0], s[1], s[2], s[3]); if (q.d > CLOSE && q.d <= APART && abs(q.tag - PLAIN / 2) < .01) { const k = (APART + .05) / q.d; s[0] = q.px + (s[0] - q.px) * k; s[1] = q.pz + (s[1] - q.pz) * k; } } // beside a walk
   const half = (kind ? NEW_CYCLE : NEW_FOOT) / 2;
   const open = S.map(([x, z], i) => {
     if (inCgcBand(x, z, half)) return false; // the two walled streams draw their own paths on their floors
