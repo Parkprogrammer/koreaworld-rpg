@@ -90,6 +90,19 @@ for (const [name, b] of Object.entries(pack.breeds)) {
   assert.ok(loaded.acts.playing('stroller'));
 }
 
+// A close model can first appear in the middle of a greeting. Match
+// the existing bow and keep both hands on the current props.
+for (const bag of [0, 1]) {
+  const c = citizen({ sbg: bag, grT: .52, grW: {}, grBow: .5 }), acts = createActor(), h = createHabits(acts);
+  h.step(c, 1 / 60);
+  const f = acts.step(1 / 60), motion = f.find(g => g.name === (bag ? 'nod' : 'bow'));
+  assert.ok(motion && Math.abs(motion.t - (bag ? .3 : .95)) < .001);
+  if (bag) assert.ok(h.drawn & DRAWN.bag && !acts.playing('bow'));
+  c.grT = 0;
+  h.step(c, 1 / 60);
+  assert.ok(!acts.playing('bow') && !acts.playing('nod'));
+}
+
 // Meet the other person's eyes gradually, including on different steps.
 {
   const c = citizen({}), body = bodies[0];

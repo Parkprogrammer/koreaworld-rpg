@@ -100,7 +100,7 @@ function Citizen() {
   this.placeLabel = undefined; this._escort = undefined; this.hl = undefined; this._gk = undefined; this._at = undefined; this._nk = undefined;
   this._jog = undefined; this._rush = undefined; this._brisk = undefined; this.pCh = undefined; this.sit = undefined; this.job = undefined;
   this._sd = undefined; this._wt0 = undefined; this._wh = undefined; this._esc = undefined; this._ed = undefined; this._ex = undefined;
-  this._ez = undefined; this.grT = undefined; this.grW = undefined; this.grCd = undefined; this._greetAt = undefined; this._np = undefined;
+  this._ez = undefined; this.grT = undefined; this.grW = undefined; this.grCd = undefined; this._gr = undefined; this.grBow = undefined; this._np = undefined;
   this.xg = undefined; this.lrT = undefined; this.hurN = undefined; this.hur = undefined; this.wsP = undefined; this.wsB = undefined;
   this._bus = undefined; this.buskLift = undefined; this.sbS = undefined; this._arc = undefined; this.wv = undefined; this.waveAge = undefined; this._lodT = undefined;
   this.mo = undefined; this.soloCanopy = undefined; this.coverAt = undefined; this.coverOwner = undefined; this.coverPhase = undefined;
@@ -2972,12 +2972,16 @@ export function createNpcManager(
     const all = active.concat(crowd); stepNeighborGreeting(all, simT, dt);
     // 서울에서 모르는 사람끼리는 인사하지 않는다: 관계(동료, 친구, 이웃)가 있거나, 동네 어르신끼리, 아이들끼리, 우연히 아는 사이(8%, 추정)일 때만 멈춰 목례하고 한마디
     for (const a of all) {
-      const b = a.grW; if (!b || a.grCd !== simT || a._greetAt === simT) continue; a._greetAt = b._greetAt = simT;
+      const g = a._gr;
+      if (!g || g.a !== a || g.checked) continue;
+      g.checked = true;
+      const b = g.b;
       const ph = ((a.hs0 ^ b.hs0) >>> 0) % 100, g1 = +a.npc?.age || 35, g2 = +b.npc?.age || 35, kn = a.npc?.rel?.some(r => r[0] === b.npc?.uuid) || b.npc?.rel?.some(r => r[0] === a.npc?.uuid);
-      if (!(kn || ph < 8 || (g1 >= 55 && g2 >= 55 && ph < 35) || (g1 < 13 && g2 < 13 && ph < 40))) { a.grT = b.grT = 0; a.grW = b.grW = null; continue; }
+      if (!(kn || ph < 8 || (g1 >= 55 && g2 >= 55 && ph < 35) || (g1 < 13 && g2 < 13 && ph < 40))) { a.grT = b.grT = 0; a.grW = b.grW = a._gr = b._gr = null; continue; }
       // 지방 도시의 어른끼리는 두 번에 한 번 그 지방 말씨로
       const L = ui.rc?.[g1 < 13 && g2 < 13 ? 'pk' : 'p'], sp = a.hs0 & 1 ? a : b, dl = curDia && g1 >= 13 && g2 >= 13 && ph % 2 ? curDia.lines[ph % curDia.lines.length][0] : '';
-      if (L) { sp.gm = simT + 2.4; sp.gl = dl || L[ph % L.length]; }
+      g.first = sp;
+      if (L) { sp.gm = g.until = simT + 2.4; sp.gl = g.line = dl || L[ph % L.length]; }
     }
     const shopper = (market || garden) && walking && !ride && !st?.bike && !st?.inCar && !st?.seat && st?.onGround !== false && playerPos;
     // 유모차와 끌개도 지나가는 사람이 비켜 가는 자리로 흐름 격자에 넣는다 (미는 사람 자신은 q.own으로 건너뜀)
@@ -3585,7 +3589,7 @@ export function createNpcManager(
         if (a.b5 && !a.gP) { const [O, C, E, , N] = a.b5; a.spd0 *= cl(1 + .03 * C + .03 * E + .02 * O - .03 * N, .9, 1.1); a.gP = 1; }
       }
       // 날씨와 시간: 비에는 움츠리고 서두르고, 눈길에는 움츠리고 조심조심, 바람에는 어깨를 웅크린다. 한밤중에는 지쳐서 처지고 느려진다
-      const sq = max(cl(a.sq + wxS, 0, 1), gr ? .9 * max(0, sin(min(a.grT, 1.5) * 2.1)) : 0, a.re?.pose === 'duck' || a.re?.pose === 'squat' ? 1 : a.re?.pose === 'puff' ? .8 : 0), up = a.up * (wxS ? .3 : 1);
+      const sq = max(cl(a.sq + wxS, 0, 1), a.re?.pose === 'duck' || a.re?.pose === 'squat' ? 1 : a.re?.pose === 'puff' ? .8 : 0), up = a.up * (wxS ? .3 : 1);
       const crowdPose = stepPosture(a, simT, sq, up);
       // 걸음걸이 개성(walk-style.js): 나이, 성별, 성격, 기분, 활동, 기온, 휴대폰 사용으로 1초마다 고른다. 우산과 손잡이를 잡으면 팔은 그쪽이 맡는다
       if (!(a.wsT > simT)) {

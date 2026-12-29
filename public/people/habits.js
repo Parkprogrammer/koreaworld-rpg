@@ -19,7 +19,7 @@ export const carriesCane = c => !!c?.carry && !c.carry.w;
 // acts: createActor(). step() once a frame; afterwards `parked` lists what stands beside a seated person, [name, colour, x, z, yaw,
 // height] in metres from their feet, and `drawn` the DRAWN bits.
 export function createHabits(acts, { seed = 0, skirt = false } = {}) {
-  const kept = new Map(), now = new Set(), free = { L: true, R: true }; let cue = 'none', asked = null, waving = false, wave = null, laughed = false, bowed = false, nodded = false, sip = 9 + seed % 17;
+  const kept = new Map(), now = new Set(), free = { L: true, R: true }; let cue = 'none', asked = null, waving = false, wave = null, laughed = false, nodded = false, sip = 9 + seed % 17;
   const pick = (want = 'R') => (free[want] ? want : free[want === 'R' ? 'L' : 'R'] ? (want === 'R' ? 'L' : 'R') : null);
   const habits = {
     parked: [], drawn: 0, free, get(key) { const a = kept.get(key); return a && !a.ending ? a : null; },
@@ -128,7 +128,15 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         if (wave && !free[wave.side]) wave.ending = true;
         if (wave?.ending && !wave.k) wave = null;
         if (wave) free[wave.side] = false;
-        const greet = c.grT > 0 && !!c.grW; if (greet && !bowed) once('bow', 0, { weight: +c.npc?.age < 13 ? .35 : .6 }); bowed = greet;
+        // Follow the shared greeting clock, including when a close model
+        // appears halfway through a reply. A bag or cane keeps its hand.
+        const greet = c.grT > 0 && !!c.grW;
+        if (greet && c.grBow > 0 && c.grBow < 1) {
+          const clear = free.L && free.R;
+          const bow = keep('hello', clear ? 'bow' : 'nod', clear ? 'both' : null,
+            { seconds: 0, weight: +c.npc?.age < 13 ? .35 : .6 });
+          bow.t = c.grBow * (clear ? 1.9 : .6) - dt;
+        }
         // nodAt may be in the future. Both guests and residents supply the current weight.
         const nod = c.nodWeight > .05; if (nod && !nodded) once('nod', 0); nodded = nod;
         const laugh = c.lauW > .05; if (laugh && !laughed) once('laugh', 1); laughed = laugh;

@@ -274,11 +274,14 @@ export function installConversations({origin,budget,cues}) {
             move(seed<.22?'talk_both':'talk_hand',age-.12,.8);
           } else brow=.24*beat(age,.35+seed*.2,.8);
         } else if (greeting) {
-          // The game already bows both bodies. Stagger eye contact and recovery.
-          const lead=a.hs0===peer.hs0 ? id<peer.npc.uuid : a.hs0<peer.hs0;
-          const k=beat(age,lead?0:.16,.95);
+          // The source chooses who speaks, including for regional lines.
+          // Follow its clock even when the pair just came into view.
+          const g=a._gr, lead=g ? g.first===a : a.hs0===peer.hs0 ? id<peer.npc.uuid : a.hs0<peer.hs0;
+          const s=g?.line ? g.duration-a.grT : age;
+          const k=beat(s,lead?0:.16,.95);
+          if (lead && g?.line && a.gl===g.line && a.gm===g.until) speak(s,Math.min(1.25,g.duration));
           yaw=(target-face[1])*.48*k;
-          brow=.32*k;
+          brow=Math.max(brow,.32*k);
           if (friendly) joy=.13*k;
         } else if (row.reply) {
           // Keep walking. A passer who is already beyond the offer
