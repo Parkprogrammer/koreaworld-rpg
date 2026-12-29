@@ -206,6 +206,11 @@ for (const q of piers) {
   }
 }
 console.log(`[lay-han-levee] ${dug} points dug out under the pontoons of the bus piers`);
+// 4. The yard of the insect house in Seoul Forest was levelled after the survey (fit-seoul-forest.mjs, the last ground of RELAY): it stays as that script left it, with the 10 m it joins over.
+const YARD = [[5384.8, 2713.1], [5470.5, 2754.1], [5429.1, 2840.7], [5343.4, 2799.7]];
+const inYard = (x, z) => { let c = false, d = Infinity; for (let i = 0, j = 3; i < 4; j = i++) { const [a, b] = YARD[j], [e, f] = YARD[i], u = e - a, v = f - b, s = max(0, min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v))); d = min(d, hypot(x - a - u * s, z - b - v * s)); if (f > z !== b > z && x < (a - e) * (z - f) / (b - f) + e) c = !c; } return c || d <= 10; };
+for (const { t: { fine } } of tiles) for (const [k, was] of fine) { const h = ground.get(k), i = floor((k + 1024) / 2048), j = k - i * 2048; if (h && i >= 105 && i <= 110 && j >= 53 && j <= 57) for (let q = 0; q < 2601; q++) if (inYard(i * 50 + q % 51, j * 50 + floor(q / 51))) h[q] = was[q]; }
+for (const { b, out, t } of tiles.map((q, i) => ({ ...q, out: fresh[i].out }))) for (let p = out.lastIndexOf('HTM1') + 6; p > 6 && p + 4 <= out.length; p += 4) { const q = out.readUInt16LE(p); if (inYard(t.x0 + q % t.n * 10, t.z0 + floor(q / t.n) * 10)) out.writeInt16LE(b.readInt16LE(p + 2), p + 2); }
 for (const { file, b, out, ranges } of fresh) {
   for (const [i, j, p] of ranges) { const h = ground.get(id(i, j)); for (let k = 0; k < 2601; k++) { const d = h[k] - (k ? h[k % 51 ? k - 1 : k - 51] : 0); out[p + k] = d & 255; out[p + 2601 + k] = d >> 8; } }
   if (!out.equals(b)) { files++; stale.push(file); if (!CHECK) fs.writeFileSync(path.join(DIR, file), out); }
