@@ -698,12 +698,50 @@ export function create(capBuf, o = {}) {
     if (k === 'cow') intro = hour >= 11 && hour < 14 ? 0 : hour >= 17 && hour < 21 ? 1 : 2;
     return [intro, (h >>> 8) % L.c.length];
   }
+  // Reserve the third mark without turning either listener or changing
+  // their clocks. Only an arrival can extend the original exchange.
+  function welcome(m) {
+    const { a, b, c, sc, guest: g } = m;
+    g.joined = true;
+    const x = (a.x + b.x + sc.x) / 3, z = (a.z + b.z + sc.z) / 3;
+    m.sa.yaw = Math.atan2(x - a.x, z - a.z); m.sb.yaw = Math.atan2(x - b.x, z - b.z);
+    const J = so.J, lines = J.lines[g.kind].join, len = J.bubble || 1.9;
+    const [hello, reply] = lines[mix(c.hs0 | 0, Math.floor(so.t)) % lines.length];
+    const t = g.end + .18, answer = t + Math.max(len, J.gap || 1.9);
+    so.say.push({ a: c, to: g.friend, s: hello, t0: t, meeting: m },
+      { a: g.friend, to: c, s: reply, t0: answer, meeting: m });
+    m.until = answer + len;
+    a.wt = b.wt = c.wt = m.until - so.t + .25;
+    c._mt = so.t; so.n[g.kind]++;
+  }
+  function updateGuest(m, all) {
+    const { a, b, c, sc, guest: g } = m;
+    if (c.st === sc && c.npc === g.person && c.npc.uuid === g.id && all.includes(c) &&
+        !assigned(c) && !interrupted(c) && !phoneBusy(c) &&
+        Math.abs(c.y - a.y) < 1 && Math.abs(c.y - b.y) < 1) {
+      const d = Math.hypot(c.x - sc.x, c.z - sc.z);
+      if (g.joined && d < .45) return;
+      if (!g.joined && so.t < g.end) {
+        if (d > .15) return;
+        if (clearPath(c, a, Math.hypot(a.x - c.x, a.z - c.z)) &&
+            clearPath(c, b, Math.hypot(b.x - c.x, b.z - c.z))) return welcome(m);
+      }
+    }
+    // The guest may now have another task. Release only our reservation.
+    if (c.st === sc) { c.st = 0; c.wt = 0; }
+    if (g.joined) {
+      m.sa.yaw = g.left; m.sb.yaw = g.right;
+      m.until = g.end;
+      a.wt = b.wt = Math.max(0, g.end - so.t + .25);
+    }
+    m.c = m.guest = null;
+  }
   function updateMeetings(all) {
     for (let i = meetings.length - 1; i >= 0; i--) {
       const m = meetings[i], { a, b, sa, sb } = m;
-      if (m.c && (m.c.st !== m.sc || interrupted(m.c) || !all.includes(m.c))) { if (m.c.st === m.sc) { m.c.st = 0; m.c.wt = 0; } m.c = null; }
       const present = a.st === sa && b.st === sb && a.npc === m.na && b.npc === m.nb &&
         !interrupted(a) && !interrupted(b) && all.includes(a) && all.includes(b);
+      if (present && m.c) updateGuest(m, all);
       if (present && so.t < m.until) {
         const d = Math.hypot(a.x - b.x, a.z - b.z);
         if (m.talking && d <= 2 && Math.abs(a.y - b.y) < 1) continue;
@@ -775,7 +813,7 @@ export function create(capBuf, o = {}) {
     so.t += dt; so.all = all; mindPoll(dt); const J = so.J; if (!J) return;
     if (meetings.length) updateMeetings(all);
     // 말풍선: J.bubble 초 동안만 머리 위에 띄운다
-    if (so.say.length) so.say = so.say.filter(q => !q.meeting?.closed && so.t < q.t0 + (J.bubble || 1.9) &&
+    if (so.say.length) so.say = so.say.filter(q => !q.meeting?.closed && (!q.to || q.meeting.c) && so.t < q.t0 + (J.bubble || 1.9) &&
       (!q.walkWith || !phoneBusy(q.a) && !phoneBusy(q.walkWith) && together(q.a, q.walkWith, all)));
     let bi = 0;
     for (const q of so.say) {
@@ -851,18 +889,20 @@ export function create(capBuf, o = {}) {
       const { a, b } = m, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, d = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / d, nz = (b.x - a.x) / d;
       for (const c of L) {
         if (c === a || c === b || !free(c, so.t) || (c.x - mx) ** 2 + (c.z - mz) ** 2 > 36) continue;
-        const k = tie(c.npc.sim, a.npc.sim) || tie(c.npc.sim, b.npc.sim);
-        if (!k || (mix(c.hs0 | 0, Math.floor(so.t / 2)) % 1000) / 1000 >= (J.p[k] ?? .5) * .5) continue;
+        if (c.npc.uuid === a.npc.uuid || c.npc.uuid === b.npc.uuid) continue;
+        const first = tie(c.npc.sim, a.npc.sim), k = first || tie(c.npc.sim, b.npc.sim);
+        if (!k || !J.lines[k]?.join?.length || phoneBusy(c) ||
+            (mix(c.hs0 | 0, Math.floor(so.t / 2)) % 1000) / 1000 >= (J.p[k] ?? .5) * .5) continue;
         const sd = (c.x - mx) * nx + (c.z - mz) * nz < 0 ? -1 : 1, r = Math.sqrt(Math.max(.5, 1.21 - d * d / 4));
-        const x = mx + nx * sd * r, z = mz + nz * sd * r;
-        if (o.ok && !o.ok(x, z) || !clearPath(c, { x, z, y: c.y }, Math.max(.4, Math.hypot(x - c.x, z - c.z)))) continue;
-        const cx = (a.x + b.x + x) / 3, cz = (a.z + b.z + z) / 3;
-        c.st = m.sc = { x, z, yaw: Math.atan2(cx - x, cz - z), s: 1, peer: a };
-        m.sa.yaw = Math.atan2(cx - a.x, cz - a.z); m.sb.yaw = Math.atan2(cx - b.x, cz - b.z);
-        m.until += 2.5; a.wt += 2.5; b.wt += 2.5; c.wt = m.until - so.t + .25; c._mt = so.t; m.c = c; so.n[k]++;
-        // 끼어든 사람도 한마디 거든다 (그 관계의 맞장구 대사 하나)
-        const Lk = J.lines[k], h = mix(c.hs0 | 0, Math.floor(so.t));
-        if (Lk?.d?.length) so.say.push({ a: c, s: Lk.d[h % Lk.d.length].replace('{n}', a.npc.displayName.slice(1)).replace('{g}', c.npc.districtShort || '동네'), t0: so.t + 1.4, meeting: m });
+        const x = mx + nx * sd * r, z = mz + nz * sd * r, y = (a.y + b.y) / 2;
+        const dist = Math.hypot(x - c.x, z - c.z);
+        if (dist - .15 > (c.spd ?? 1.2) * (m.until - so.t) || o.ok && !o.ok(x, z) ||
+            !clearPath(c, { x, z, y }, Math.max(.4, dist))) continue;
+        c.st = m.sc = { x, z, yaw: Math.atan2(mx - x, mz - z), s: 1, peer: first ? a : b };
+        c.wt = m.until - so.t + .25;
+        m.c = c; m.joinT = Infinity;
+        m.guest = { person: c.npc, id: c.npc.uuid, friend: c.st.peer, kind: k,
+          end: m.until, left: m.sa.yaw, right: m.sb.yaw };
         break;
       }
     }

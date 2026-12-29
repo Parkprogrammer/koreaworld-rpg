@@ -179,25 +179,66 @@ for (const mode of ['complete','interrupted','expired','other']) {
   } else assert.ok(lines.b.includes(sim.so.say[1].s),mode);
 }
 
-// A family member passing a conversation joins it: three stand in a triangle,
-// everyone turns to the middle, and all three are released together.
+// A third walker does not get a line until they actually reach the group.
+// Even a short stop, a different floor or a recycled actor can interrupt it.
 {
   const pf = J.p.fam; J.p.fam = 2;
-  const [p, q] = pair(1.5);
-  sim.tick([p, q], .6);
-  assert.ok(p.st && q.st && sim.so.say.length);
-  const c = { isCrowd: true, _sj: 1, hs0: p.hs0 + 7, x: .75, y: .05, z: 4, spd: 1.2,
-    npc: { uuid: p.npc.uuid + ':c', displayName: '김2', sim: { ...q.npc.sim } } };
-  sim.tick([p, q, c], .6);
-  assert.ok(c.st && c.st.peer === p, 'the passer-by joins');
-  assert.ok(sim.so.say.some(s => s.a === c && J.lines.fam.d.includes(s.s)), 'and adds a line');
-  const d = (u, v) => Math.hypot(u.x - v.x, u.z - v.z);
-  assert.ok(Math.abs(d(c.st, p) - 1.1) < .25 && Math.abs(d(c.st, q) - 1.1) < .25 && c.st.z > 0, 'a triangle on the near side');
-  const mx = (p.x + q.x + c.st.x) / 3, mz = (p.z + q.z + c.st.z) / 3;
-  for (const [u, s] of [[p, p.st], [q, q.st], [c, c.st]]) assert.ok(Math.abs(Math.atan2(mx - (u === c ? s.x : u.x), mz - (u === c ? s.z : u.z)) - s.yaw) < 1e-6, 'facing the middle');
-  c.x = c.st.x; c.z = c.st.z;
-  for (let i = 0; i < 300 && (p.st || c.st); i++) sim.tick([p, q, c], .1);
-  assert.ok(!p.st && !q.st && !c.st && !c.wt, 'all three released');
+  for (const mode of ['floor', 'phone', 'stuck', 'leave', 'seat', 'swap', 'before', 'after', 'complete']) {
+    const [p, q] = pair(1.5);
+    sim.tick([p, q], .6);
+    const end = sim.so.say[3].t0 + J.bubble, facing = [p.st.yaw, q.st.yaw];
+    const c = { isCrowd: true, _sj: 1, hs0: p.hs0 + 7, x: .75, y: .05, z: 4, spd: 1.2,
+      npc: { uuid: p.npc.uuid + ':c', displayName: '김2', sim: { ...q.npc.sim } } };
+    if (mode === 'floor') c.y += 4;
+    if (mode === 'phone') c.wsPh = true;
+    const all = [p, q, c];
+    sim.tick(all, .6);
+    if (mode === 'floor' || mode === 'phone') {
+      assert.ok(!c.st && !sim.so.say.some(s => s.a === c), mode);
+      sim.tick([], .1);
+      continue;
+    }
+    assert.ok(c.st && c.st.peer === p);
+    for (let i = 0; i < 18; i++) sim.tick(all, .1);
+    assert.deepEqual([p.st.yaw, q.st.yaw], facing, 'do not face an empty mark');
+    assert.ok(!sim.so.say.some(s => s.a === c), 'do not answer from across the street');
+    if (mode !== 'stuck') {
+      if (mode === 'before') c.npc = { ...c.npc, uuid: 'someone-else' };
+      c.x = c.st.x; c.z = c.st.z;
+      sim.tick(all, .05);
+      if (mode !== 'before') {
+        const [first, second] = sim.so.say.slice(-2);
+        assert.ok(first.a === c && second.a === p && first.t0 >= end && second.t0 >= first.t0 + J.bubble);
+        assert.ok(J.lines.fam.join.some(([u, v]) => u === first.s && v === second.s));
+      }
+    }
+    const seat = { s: 0 };
+    if (mode === 'leave') all.pop();
+    if (mode === 'seat') { c.st = seat; c.wt = 15; }
+    if (mode === 'swap') c.npc.uuid = 'another';
+    if (mode === 'after') c.y += 4;
+    sim.tick(all, .05);
+    if (mode === 'complete') {
+      const d = (u, v) => Math.hypot(u.x-v.x, u.z-v.z);
+      assert.ok(Math.abs(d(c, p) - 1.1) < .25 && Math.abs(d(c, q) - 1.1) < .25 && c.z > 0, 'a triangle on the near side');
+      const mx = (p.x + q.x + c.x) / 3, mz = (p.z + q.z + c.z) / 3;
+      for (const u of all) assert.ok(Math.abs(Math.atan2(mx - u.x, mz - u.z) - u.st.yaw) < 1e-6, 'facing the middle');
+    } else {
+      assert.deepEqual([p.st.yaw, q.st.yaw], facing, mode);
+      assert.ok(sim.so.say.every(s => s.t0 < end), 'remove both parts of an interrupted greeting');
+    }
+    const speakers = [];
+    for (let i = 0; i < 160 && p.st; i++) {
+      sim.tick(all, .1);
+      const active = sim.so.say.filter(s => s.t0 <= sim.so.t && s.t0 >= end);
+      assert.ok(active.length <= 1);
+      if (active.length && speakers.at(-1) !== active[0].a) speakers.push(active[0].a);
+    }
+    assert.deepEqual(speakers, mode === 'complete' ? [c, p] : [], mode);
+    if (mode !== 'complete') assert.ok(sim.so.t < end + .11, mode);
+    assert.ok(!p.st && !q.st && (mode === 'seat' ? c.st === seat && c.wt === 15 : !c.st && !c.wt));
+    sim.tick([], 1);
+  }
   J.p.fam = pf;
-  console.log('[PASS] a third person joins a street conversation in a triangle');
+  console.log('[PASS] A third person joins on arrival, exchanges a greeting and can leave without holding up the pair');
 }

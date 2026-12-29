@@ -61,15 +61,16 @@ try {
   assert.equal(so.say.length,4);
   actors(a,b,c);step(.6);
   assert.equal(c.st.peer,a);
+  assert.ok(!so.say.some(q=>q.a===c),'the newcomer is still walking');
+  c.x=c.st.x;c.z=c.st.z;step();
   const join=so.say.find(q=>q.a===c);
-  assert.ok(join);
+  assert.ok(join && join.to===a && so.say.at(-1).to===c);
   for (const q of so.say) Object.defineProperty(q,'s',{get(){throw Error('read speech');}});
-  c.x=c.st.x;c.z=c.st.z;
   for (const p of [a,b,c]) p.yaw=p.st.yaw;
   a.wv=0;
   const seen=new Set();
-  let third=false;
-  for (let i=0;i<220;i++) {
+  let third=false,wave=false,returned=false;
+  for (let i=0;i<270;i++) {
     sim.tick([a,b,c],.05);game.worldFrames++;
     const before=structuredClone([a,b,c]),f=view();
     assert.deepEqual([a,b,c],before,"view leaves the actors untouched");
@@ -82,13 +83,55 @@ try {
       if (index===2 && voice>.05 && so.t>join.t0+.16) {
         assert.ok(f.faces[0][1]<0 && f.faces[1][1]>0,'both turn towards the arrival');
         third=true;
+        if (mode===cues.wave_small[0] && w>.3) wave=true;
+      }
+      if (index===0 && voice>.05 && so.t>join.t0+so.J.bubble+.2) {
+        if (f.faces[0][1]<-.12 && f.faces[2][1]>.12) returned=true;
       }
     }
   }
   assert.deepEqual(seen,new Set([0,1,2]));
-  assert.ok(third);
+  assert.ok(third && wave,'the guest gives a small wave');
+  assert.ok(returned,'the host looks back at the guest to answer');
   assert.equal(view().gestures,undefined);
   sim.tick([],1);
+  // Only the second listener knows the colleague. Address that person,
+  // then follow the reply. Keep a parcel in its original hand.
+  {
+    const withGuest=[actor(75,0),actor(76,1.5),actor(77,.75)];
+    const [left,right,guest]=withGuest;
+    for (const [i,p] of withGuest.entries()) p.npc.sim={pop:'census',agent:800+i,
+      household_id:i===2 ? 2 : 1,workplace_id:i===0 ? 6 : 5};
+    const prev=so.J.p.cow;
+    so.J.p.cow=2;
+    guest.z=2;right.sbg=1;
+    actors(left,right);step(.6);
+    actors(...withGuest);step(.6);
+    assert.equal(guest.st.peer,right);
+    guest.x=guest.st.x;guest.z=guest.st.z;
+    step();
+    const [hello,reply]=so.say.slice(-2);
+    assert.ok(hello.a===guest && hello.to===right && reply.a===right && reply.to===guest);
+    assert.ok(so.J.lines.cow.join.some(([x,y])=>x===hello.s && y===reply.s));
+    for (const p of withGuest) p.yaw=p.st.yaw;
+    left.wv=0;
+    let bow=false,nod=false;
+    for (let i=0;i<260 && guest.st;i++) {
+      const f=step();
+      const g=byIndex(f,2),r=byIndex(f,1);
+      if (so.t>hello.t0 && g?.[6]>.05 && g[1]===cues.bow[0] && g[4]>.25) {
+        assert.ok(f.faces[2][1]<0 && f.faces[1][1]>0);
+        bow=true;
+      }
+      if (so.t>reply.t0 && r?.[6]>.05) {
+        assert.equal(r[4],0);
+        if (f.faces[1][2]>.6) nod=true;
+      }
+    }
+    assert.ok(bow && nod);
+    so.J.p.cow=prev;
+    sim.tick([],1);
+  }
   const w=actor(14,0,88),v=actor(15,30,88);
   w._sj=v._sj=0;w.gaitMode=v.gaitMode=1;w.yaw=v.yaw=0;
   actors(w,v);step(.6);

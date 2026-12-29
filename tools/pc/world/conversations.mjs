@@ -141,9 +141,10 @@ export function installConversations({origin,budget,cues}) {
               !paired(m.a,m.b,2.1)) continue;
           group=[m.a,m.b];
           // The new arrival is still walking into the triangle at first.
-          if (m.c && m.c.st===m.sc && m.sc?.peer===m.a && distance(m.c,m.sc)<.25 &&
+          if (m.c && (!m.guest || m.guest.joined) && m.c.st===m.sc &&
+              m.sc?.peer===(m.guest?.friend||m.a) && distance(m.c,m.sc)<.25 &&
               paired(m.c,m.a,2.2) && paired(m.c,m.b,2.2)) group.push(m.c);
-          if (!group.includes(q.a)) continue;
+          if (!group.includes(q.a) || q.to && !group.includes(q.to)) continue;
         } else {
           const b=q.walkWith;
           if (!b || q.a._cp!==b || b._cp!==q.a || !paired(q.a,b,3.5)) continue;
@@ -155,10 +156,13 @@ export function installConversations({origin,budget,cues}) {
           if (row.line && row.line.t0>=q.t0) continue;
           row.line=q;
           const speaking=q.a===a;
-          let peer=speaking ? (a===group[0]?group[1]:group[0]) : q.a;
-          if (speaking && group.length===3 && age>length*.55)
+          // A newcomer can know the second person. Their welcome has an
+          // addressee, even when the other listener is closer.
+          let peer=speaking ? q.to || (a===group[0]?group[1]:group[0]) : q.a;
+          if (speaking && !q.to && group.length===3 && age>length*.55)
             peer=group.find(b=>b!==a && b!==peer);
-          row.turn={peer,speaking,age,length,kind:m?.k||'walk',third:a===m?.c};
+          const kind=q.to ? m.guest.kind : m?.k||'walk';
+          row.turn={peer,speaking,age,length,kind,third:a===m?.c,welcome:!!q.to};
         }
       }
     }
@@ -197,7 +201,12 @@ export function installConversations({origin,budget,cues}) {
         Number.isFinite(scene.x+scene.z) && distance(a,scene)<36);
       const turn=row.turn;
       const peer=incident?incident.mate:direct?a.w:greeting?a.grW:staged?scene:row.reply||turn?.peer;
-      if (!peer && (!last || !cast.has(last.peer) || st && last.st!==st || a.talkT>0 || a.grT>0)) {
+      // At the end of a group conversation each head returns at its own
+      // speed. One partner may already be at rest on a second read of the
+      // same frame. Their presence in the crowd still permits the fade.
+      const leaving=!peer && !st && last?.st?.peer && !last.st.scene && seen.has(last.peer) &&
+        !last.peer.st && !blocked(last.peer) && distance(a,last.peer)<9 && Math.abs(a.y-last.peer.y)<1.05;
+      if (!peer && (!last || !cast.has(last.peer) && !leaving || st && last.st!==st || a.talkT>0 || a.grT>0)) {
         past.delete(a);
         return;
       }
@@ -484,7 +493,7 @@ export function installConversations({origin,budget,cues}) {
             else if (other?.name==='laugh') joy=Math.max(joy,.4*beat(heard,.18+seed*.17,1.65));
           }
         } else {
-          const {age:s,length:len,kind,speaking,third}=turn;
+          const {age:s,length:len,kind,speaking,third,welcome}=turn;
           const walk=kind==='walk',formal=kind==='cow'||kind==='nb';
           const delay=speaking ? .07 : .33+seed*.22+(third ? .16 : 0);
           const k=beat(s,delay,speaking ? .64 : .78);
@@ -504,7 +513,14 @@ export function installConversations({origin,budget,cues}) {
             // A companion keeps a smaller gesture on the outside hand.
             if (walk) side=turnTo>0?1:-1;
             const emphatic=!walk && !formal && seed<.32 && !third;
-            move(emphatic?'talk_both':'talk_hand',s-.08,walk ? .38*across : formal ? .64 : .86,len-.12);
+            if (welcome && formal) {
+              // A slight bow when greeting a neighbour or a colleague.
+              // Someone with a bag or an umbrella can still nod.
+              if (free===2) move('bow',s-.05,third ? .58 : .38,len-.1);
+              else bend+=.095*beat(s,.05,.87);
+            } else if (welcome && third) {
+              move('wave_small',s-.04,.78,len-.08);
+            } else move(emphatic?'talk_both':'talk_hand',s-.08,walk ? .38*across : formal ? .64 : .86,len-.12);
           }
         }
         // Estimate the standing eye line as in npc-life.js. Only a little
