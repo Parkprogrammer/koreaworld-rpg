@@ -1008,6 +1008,7 @@ const owners = [
   // The regional transfer report enumerates top-level files instead of importing them.
   [/^public\/(?:journey\/(?:regional-pass\/[^/]+|map-pins)\.js|data\/regional-pass\/[^/]+\.json)$/, ['regional-pass-payload']],
   [/^public\/journey\/islands\//, ['island-journey', 'island-connections', 'islands-return-window', 'islands-return-ui', 'southern-ferries', 'regional-island-hubs']],
+  [/^(?:(?:public\/(?:journey|data)|scripts)\/trail-transit\/|public\/journey\/trails\/detail\.js)/, ['trail-transit.test', 'trail-transit-ui']],
   [/^(?:public\/(?:journey|data)|scripts)\/trails\//, ['regional-trails', 'trails-days', 'trails-planner']],
   [/^public\/(?:journey\/trails\/(?:storage\/|index\.js)|data\/cycle-storage\/)/, ['cycle-storage', 'sports-handset']],
   [/^scripts\/regional-amenities\/(?:bake-racks|rack-records|rack-transit|cycle-access)\.mjs$|^data\/amenities\/regional-bicycles\.json$/, ['cycle-storage']],

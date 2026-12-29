@@ -26,6 +26,7 @@ import { readAreas as storageAreas, readSites as storageSites } from '../public/
 import { areas as cycleAreas } from '../public/journey/trails/cycle-roads/areas.js';
 import { decode as decodeCycleRoads } from '../public/journey/trails/cycle-roads/catalog.js';
 import { regions as sportsRegions, validate as validateSports } from '../public/journey/trails/sports/catalog.js';
+import { packs as trailTransitPacks, servedKeys } from '../public/journey/trail-transit/packs.js';
 import { pages as dockPages } from '../public/phone/dock-pages.js';
 import { districts as libraryDistricts } from '../public/journey/library-bus-index.js';
 import { districts as schoolDistricts } from '../public/journey/school-bus-index.js';
@@ -401,6 +402,18 @@ for (const [region, , url] of campRegions) {
   buildConsumers[name] = ['public/journey/trails/camps/catalog.js'];
 }
 // Load only registered product pages. A five-day market calendar cannot substitute for a province.
+const trailStages = new Set(servedKeys);
+for (const [index, url] of Object.entries(trailTransitPacks)) {
+  const name = 'trail-transit/' + index + '.json';
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  const pack = json(name);
+  assert.equal(pack.version, 1);
+  for (const key of Object.keys(pack.stages)) {
+    assert.ok(trailStages.delete(key), 'duplicate or unexpected bus stage ' + key);
+  }
+  buildConsumers[name] = ['public/journey/trail-transit/packs.js'];
+}
+assert.equal(trailStages.size, 0, 'missing trail bus stages');
 for (const [province, url] of marketRegions) {
   const name = 'daily-markets/' + url.pathname.split('/').pop();
   assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
