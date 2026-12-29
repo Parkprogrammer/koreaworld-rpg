@@ -53,6 +53,16 @@ try {
     await route.locator('article').first().waitFor();
     assert.equal(tries,2);
     assert.ok(await route.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await route.locator('.md-actions').first().evaluate(el=>el.scrollIntoView({block:'end'}));
+    assert(await route.evaluate(el=>{
+      const header = el.querySelector('.md-header');
+      const layer = getComputedStyle(header);
+      return layer.position === 'sticky' && Number(layer.zIndex) > 0 &&
+        [...header.querySelectorAll('strong,button')].every(control=>{
+          const rect = control.getBoundingClientRect();
+          return control.contains(document.elementFromPoint(rect.left + rect.width/2, rect.top + rect.height/2));
+        });
+    }), 'keep the title and Close above translucent paging controls when scrolled');
     const old = await route.locator('.md-actions button').first().elementHandle();
     await route.locator('.md-header button').tap();
     await route.waitFor({state:'detached'});
