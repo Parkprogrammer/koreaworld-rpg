@@ -5,6 +5,8 @@
 //   Hanwoo of the research centre in Daegwallyeong go out at the end of May and are back in the barns at the end of October (Kukinews, 29 May 2025).
 //   ESTIMATED: goats and Jeju black cattle, which stay out longer in the mild south, all hours of the day, and how many lie at a time.
 import { safariDoing } from './safari/hours.js';
+import { zooDoing } from '../../gardens/zoo/behaviour.js';
+import { airNow } from '../../gardens/weather.js';
 import { sunTimes } from '../../lib/sun-times.js';
 
 const { max, min } = Math;
@@ -54,7 +56,8 @@ export const feeding = hour => (hour > 6.3 && hour < 8.6) || (hour > 16.3 && hou
  */
 export function doing({ breed, place, draw }, hour, sun) {
   const night = hour < sun.rise - .4 || hour > sun.set + .8;
-  if (place === 'safari' || place === 'zoo') return safariDoing(breed, draw, hour);
+  if (place === 'safari') return safariDoing(breed, draw, hour);
+  if (place === 'zoo') return zooDoing(breed, draw, hour, airNow(globalThis.__game));
   if (place === 'park') return draw < .3 ? { lie: 1, down: 0, run: 0 } : { lie: 0, down: 0, run: 1 };
   if (place === 'step') return { lie: 0, down: 0, run: 0 };
   if (place === 'yard') return { lie: 0, down: 1, run: 1 };

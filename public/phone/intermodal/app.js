@@ -208,7 +208,7 @@ export function create(ui) {
     const field = root.querySelector('[data-station-search] input');
     if (!field) return;
     const box = root.querySelector('[data-choices]');
-    const update = () => { box.innerHTML = picker(list, state, ui); };
+    const update = () => { box.innerHTML = picker(list, state, ui, data.coachNames); };
     field.oninput = () => {
       state.text = field.value;
       state.count = 12;

@@ -3,6 +3,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { BREEDS } from '../public/countryside/animals/species.js';
+import { usesGardenPens } from '../public/gardens/places.js';
+import { createZoos } from '../public/gardens/zoo/herds.js';
+import * as gardenPens from '../public/gardens/zoo/theme.js';
 import * as theme from '../public/zoos/theme.js';
 import { decodeZoo } from '../public/zoos/format.js';
 import { sculpt } from '../public/nature/kit.js';
@@ -50,6 +53,17 @@ assert(yards.every(y => y.length >= 8 && y.every(Number.isFinite)), 'outlines fo
 
 // ---- every site ----
 const env = await testEnv({ day: 200 });
+// Mapped pens and their herds replace the estimates together. Daejeon and
+// Cheongju retain their garden enclosures.
+const gardens = await gardenPens.load(env);
+const plansAt = createZoos(env, usesGardenPens);
+const mappedNames = new Set(zoos.map(z => z.ko));
+for (const place of (await env.json('country/gardens.json')).places.filter(p => p.kind === 'zoo')) {
+  const expected = !mappedNames.has(place.name);
+  assert.equal(gardens.all.some(p => p.name === place.name), expected, place.name);
+  assert.equal(plansAt(place.x, place.z).length > 0, expected, place.name);
+}
+
 // blades of reeds are lit from above on both sides, so only they have no outer side
 /** The shapes counted from their own middle: 32 bit numbers of the map move in steps of 3 cm in the south */
 function shapesNear(site) {
