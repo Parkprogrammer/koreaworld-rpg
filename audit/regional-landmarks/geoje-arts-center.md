@@ -41,6 +41,10 @@ At night the bright soffits made it hard to read the three entrance signs. The l
 
 While placing lamps we found the hillside coming through the west side of the roof garden. We lowered twelve terrain vertices under the garden, leaving the harbour approach and the tile boundary alone. We checked the same 103,142 points across the garden and its rim in all three terrain modes. The number of points with soil above the walking surface fell from 5,657 to zero. In the game the ground now stays at least 89 cm below the finished surface.
 
+옥상 정원에서 둥근 쉼터와 굽은 길의 가장자리가 겹쳐 보였다. 쉼터를 서쪽으로 약 1.2m 옮기고 돌 테두리 안쪽에 자갈을 깔았다. 밤에는 늘어진 전선 두 줄에 매단 등 50개의 빛이 자갈에서 잔디로 이어진다. 주차장으로 내려가는 비탈에서는 같은 격자점 다섯 곳을 두 타일 모두에서 원래 높이로 돌렸다.
+
+The round clearing overlapped the edge of the curved garden walk. We moved it about 1.2 m west and laid gravel between stone borders. At night the light from 50 bulbs on two sagging cables falls across the gravel and grass. On the slope down to the car park we restored five shared terrain points to their original heights in both tiles.
+
 ## 보행과 시야 / Walking and sight lines
 
 기존 일반 건물 3동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 47개 경로를 각각 왕복했다. 총 286,074스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 한 걸음의 최대 높이 차는 11.35cm였다.

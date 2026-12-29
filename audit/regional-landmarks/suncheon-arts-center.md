@@ -27,6 +27,10 @@ The central supports blocked the view across the entrance. The middle span is no
 
 A red fleck at the tip of the stone came from the adjacent banner in the texture. The bevel now samples only granite. The vine ends about 10 cm lower, below the lettering. At night two low lamps light the name, and the waves on the cloth stand out under the portico lights. Two more lamps set into the west planter wall mark the narrow sloping walk.
 
+계단 옆 포장이 비탈을 가로지르는 곳에서 무늬가 끊겼다. 삼각형으로 꺾이는 부분까지 보도블록의 이음선을 맞추고, 둥근 화단에는 돌을 쌓은 단이 보이도록 했다. 표지석 앞의 관목은 위쪽 잎을 따로 만들고 빛이 반사되는 면적을 줄여 글씨가 선명하게 보이도록 했다.
+
+The paving pattern broke where the path crossed the slope beside the steps. The joints now continue around the triangular return, and courses of stone follow the round ends of the beds. Individual leaves along the tops of the shrubs soften their outline. A matt finish keeps glare away from the carved name.
+
 ## 보행과 시야 / Walking and sight lines
 
 오프라인에서는 서쪽 계단 옆 포장보다 땅이 최대 4.84cm 높게 솟았다. 통로 뒤쪽을 16cm 들어 올리고 계단 옆에서 다시 수평이 되도록 했다. 포장과 옆 경사면이 만나는 이음새 열 곳을 맞췄다. 세 지형에서 두 포장면을 대조한 2,431개 표본 중 지면이 바닥보다 높은 곳은 없었다. 가장 가까운 간격은 10.7cm였다.

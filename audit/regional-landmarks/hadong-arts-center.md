@@ -27,11 +27,15 @@ Turning under the canopy brought the camera within 4 cm of the soffit. Its sight
 
 At night the upper lettering faded into the wall, and it was hard to pick out the benches. Only the front of each letter now glows. Four pools of light fall across the stone above the seats. Two lights on the plinth illuminate the carved name from below. Their positions and brightness are estimates for legibility in the game.
 
+테라스 아래는 밤에 기둥과 통로가 한 덩어리로 보였다. 안쪽 통로에는 따뜻한 빛, 강 쪽에는 흰빛이 바닥에 닿도록 했다. 돌아 올라가는 두 계단의 디딤판 28개에는 난간 조명이 있는 쪽에만 빛을 넣었다.
+
+At night the columns merged into the paths beneath the terrace. Warm reflections now mark the inner passage and white ones the riverside walk. On both flights of the return stair the light falls at the handrail end of each of the 28 treads.
+
 ## 보행과 시야 / Walking and sight lines
 
-오프라인 지형에서는 아래층 보행로 끝에 흙이 약 91cm 솟아 있었다. 옆 건물을 받치는 지점은 그대로 두고 회관 쪽 지형 격자점 네 개를 낮췄다. 상세, 빠른 로딩, 오프라인 지형에서 아래층 평지와 뒤편 관리 통로의 바닥은 지면보다 각각 최소 17cm와 9cm 높다. 경사로를 포함해 포장면이 만나는 23곳의 높이도 맞췄다.
+오프라인 지형에서는 아래층 보행로 끝으로 흙이 약 91cm 솟았다. 옆 건물과 주차장을 받치는 지형은 원래 높이로 두고 회관 아래의 지형을 낮췄다. 상세, 빠른 로딩, 오프라인 지형에서 바닥과 흙 사이의 최소 간격은 아래층 평지 약 12.7cm, 뒤편 관리 통로 약 9.9cm다. 강 쪽 모서리까지 경사를 연장해 포장면의 이음새 23곳이 같은 높이에서 만나도록 했다. 세 가지 설정 모두에서 남은 주차면 382개와 구획선 442개 아래의 지면 높이는 교체 전과 일치했다.
 
-On offline terrain, the hillside rose about 91 cm through the end of the lower walk. We lowered four terrain vertices on the hall side and kept the one under the next building intact. On all three terrain settings, the lower court clears the ground by at least 17 cm and the rear service strip by at least 9 cm. The paving meets at the same height along 23 joints, including the slopes.
+On offline terrain the hillside rose about 91 cm through the lower walk. We lowered the ground under the hall and kept the original terrain beneath the neighbouring building and car park. Across detailed, fast and offline terrain the smallest clearance above the soil was about 12.7 cm in the lower court and 9.9 cm on the rear service strip. Extending the slope at the river corner lets the paving meet at the same height along all 23 joints. Ground heights beneath the 382 remaining parking spaces and 442 stripes matched the original in all three settings.
 
 기존 일반 건물 1동이 새 모형과 함께 나타나지 않도록 했다. 상세, 빠른 로딩, 오프라인 지형에서 게임의 보행 코드로 78개 경로를 각각 왕복했다. 총 147,960스텝에서 발이 뜨거나 계획한 경로에서 1mm 이상 벗어난 경우는 없었다. 도로 경계의 43스텝은 높이 차가 20cm 이상이었다. 최대 24.78cm로 건물 교체 전과 0.1mm 이내에서 같았다. 나머지 구간은 최대 19.76cm였다.
 

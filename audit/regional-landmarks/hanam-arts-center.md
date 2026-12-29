@@ -39,6 +39,10 @@ The grounds layer now leaves 21 positions clear around the halls and plaza. A 9.
 
 The arch on the circular paving, the folded metal under the canopy and the relief on the pier are original designs for the game. The lighting on the arch and the theatre and gallery signs is estimated.
 
+광장에서 내려다보면 어울마당의 무대 앞과 객석 계단이 같은 색으로 이어져 경계를 찾기 어려웠다. 무대 앞에는 줄눈이 가는 밝은 돌을 깔고 벽에는 가로로 긴 타일을 붙였다. 밤에는 등 네 개가 글씨가 있는 벽을 비춘다. 남쪽 진입로의 경계는 주차 구획선 한 줄이 홀로 남지 않도록 조정했다.
+
+Viewed from the plaza, the apron in front of the Eoul Madang stage blended into the seating steps. Pale stone with thin joints now marks the apron. Narrow horizontal tiles cover the wall, and four lamps pick out the lettering at night. We also trimmed a stray parking stripe where the drive meets the south corner.
+
 ## 보행과 시야 / Walking and sight lines
 
 빠른 로딩에서 광장 가장자리보다 땅이 51cm 높게 솟는 구간이 있었다. 지형 높이 아홉 곳을 조정했다. 평평한 바닥 일곱 면에서 세 지형을 대조한 191,813개 표본 중 땅이 바닥보다 1.4cm 넘게 높았던 표본은 1,802개에서 0개로 줄었다. 이제 가장 가까운 곳에서도 땅이 바닥 아래로 8cm 이상 내려간다. 동쪽 도로 경계와 높이 기준점은 유지했다.
