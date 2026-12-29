@@ -60,6 +60,21 @@ const links = [...html.matchAll(/rel="preload"[^>]*href="(\.\/[^"]+\?[^"]+)"/g)]
 assert.ok(links.length >= 10);
 for (const link of links) { const { pathname, search } = new URL(link); assert.equal(search.slice(-6), keyOf(fs.readFileSync('dist' + pathname.replace('/koreaworld-rpg', ''))), link); }
 for (const link of links) assert.equal(get(link.replace(/[?&][\w-]{6}$/, '')), link);
+// Check the built lookup, including negative coordinates and gaps in
+// coastal columns. Each file still gets its own six-character version.
+for (const directory of ['heritage-kr', 'civic-kr', 'road-signs', 'junction-names', 'building-names', 'atlas-poi']) {
+  const folder = 'data/' + directory + '/';
+  const names = fs.readdirSync('dist/' + folder).filter(f => /_-?\d+\.json$/.test(f));
+  assert.ok(names.length, folder);
+  for (const name of names) {
+    const file = folder + name;
+    assert.match(get(file), /\?[\w-]{6}$/, file);
+    assert.equal(get(get(file)), get(file));
+  }
+  const missing = folder + '0_99999.json';
+  assert.equal(get(missing), missing);
+}
+
 assert.match(get('data/traffic-meta.json'), /\/data\/traffic-meta\.json\?[\w-]{6}$/);
 assert.match(get('chunks/manifest.json'), /\/chunks\/manifest\.json\?[\w-]{6}$/);
 assert.equal(get(get('data/traffic-meta.json')), get('data/traffic-meta.json'), 'one key, never two');
