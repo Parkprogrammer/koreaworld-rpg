@@ -8,6 +8,7 @@
 //   Pass 'near' after the colour for lettering on a face built in out.near (shared pool only).
 //   out.path(x, z, y, yaw, [[t, h], ...], half width, rail) a walkable strip along local +x (t metres on, top h above y), rail: height of side rails or 0
 //   OWN (optional): the sites go into a mesh of their own (one draw call more near them), at full range on every setting
+//   FROM (optional): its sites are left out within so many metres, where another module draws the same place in full
 //   SHADED (optional): that mesh casts no shadow for these sites, their shade is drawn into them
 //   out.crown(pool, x, y, z, height, width, yaw, lean x, lean z) a tree of the streamer's own pools ('pine', 'zelk', 'gink'; no draw call), taken away with the site.
 //   Only yield between small steps: work is cut at 2 ms a frame. Nothing is built before the ground and roads round the site are loaded.
@@ -48,7 +49,7 @@ import { plantCrowns } from '../heritage-kr/trees/crowns.js';
 const LIST = [
   () => import('./han-park.js'), () => import('./han-bridge.js'), () => import('./stream-stones.js'), () => import('./stream-banks.js'), () => import('./water-birds.js'),
   () => import('./hill-trails.js'), () => import('./hill-tops.js'), () => import('./big-parks.js'), () => import('./play-parks.js'), () => import('./tree-details.js'), () => import('./river-floats.js'), () => import('./marina-boats.js'), () => import('./hwaseong-fort.js'), () => import('./jeju-sites.js'), () => import('./mudeung-columns.js'), () => import('./mountain-courses.js'), () => Promise.resolve(TOPS), () => Promise.resolve(WAYS),
-  () => import('./banpo.js'), () => import('./mulbit.js'), () => import('./sixtythree.js'), () => import('./hyundai-seoul.js'), () => import('./seonyudo.js'), () => import('./ttukseom.js'), () => import('./seoulsup.js'), () => import('./seouldal.js'),
+  () => import('./banpo.js'), () => import('./mulbit.js'), () => import('./sixtythree.js'), () => import('./hyundai-seoul.js'), () => import('./seonyudo.js'), () => import('./ttukseom.js'), () => import('./seoulsup.js'), () => import('./seoulsup-far.js'), () => import('./seouldal.js'),
   () => import('./insecthouse.js'), () => import('./windhill.js'), () => import('./jamsu.js'),
   () => import('../heritage-kr/index.js'), () => import('../heritage-kr/trees/index.js'),
 ];
@@ -265,6 +266,7 @@ export function createNature({ THREE, atlas, line, hanDecks }, scene) {
       if (words || near.words) atlas.flush();
       built.set(j.k, { ways, version: j.version, requires: o?.requires, given: o?.given, trees: o?.crowns.length ? plantCrowns(G().streamer, o.crowns) : [], x: j.s.x, z: j.s.z, r: j.s.r || 0, R: j.m.R, F: j.m.FINE || 70, own: j.m.OWN, shaded: j.m.SHADED, far: o ? o.far.done(ax, az) : { n: 0 }, near, coll: o ? o.coll : [], words });
       publishSite(env, j.k, o);
+      if (j.m.FROM) built.get(j.k).from = j.m.FROM;
       if (o?.coll.length) G().streamer.collider.extra.push(...o.coll); ver++;
     }
     const ms = performance.now() - t0; if (ms > stats.maxMs) { stats.maxMs = ms; stats.slowest = j.k; } // the longest slice and whose it was
