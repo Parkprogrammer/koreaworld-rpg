@@ -121,7 +121,7 @@ export function serviceAreas(index, query, romanize) {
   const words = normalized.toLowerCase().trim().split(/\s+/);
   // Keep an explicit category boundary in 고성 약국 찾기.
   // Joined shop names such as 고성약국 stay literal.
-  const request = words.at(-1) === '찾기' && /^[가-힣ㄱ-ㅎᄀ-ᄒ\s]+$/.test(normalized);
+  const request = /^찾기$/.test(words.at(-1)) && /^[가-힣ㄱ-ㅎᄀ-ᄒ\s]+$/.test(normalized);
   if (request) words.pop();
   const separator = words.indexOf('in');
   if (separator > 0 && separator <= 7 && separator < words.length - 1) {
