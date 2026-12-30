@@ -1,8 +1,8 @@
 # Activity arrivals and sleep / 액티비티 도착과 침대
 
-Before `2098e2d161e3662675025265a76a23a6b150556a`
+Before `fefb118d0a86a07df8db961792498ba99787eec2`
 
-After `0300117f22d071fbb81b74a5d9ee5269f072795c`
+After `40bae2250b400aa29d09488c4076ea464fc55bfd`
 
 PC 1280 x 720, mobile 390 x 844. `npm run ui:visual` in Chromium, device scale 1.
 
@@ -125,7 +125,7 @@ The last cabin comparison uses clear weather at 17:59 KST on December 27, 2026. 
 
 ## 나로호와 휴대폰 / Launch and distance
 
-Before `2098e2d161e3662675025265a76a23a6b150556a`. After `4a6d21ba63ad11207c1eb04c9856f7cbe2b188ac` (Naro), `79428e5f160a74d1828b43677bac7f8baf932d5e` (phone). Chromium, 1280 x 720 and 390 x 844, device scale 1, Korean and English, `npm run ui:visual`.
+Before `fefb118d0a86a07df8db961792498ba99787eec2`. After `40bae2250b400aa29d09488c4076ea464fc55bfd`. Chromium, 1280 x 720 and 390 x 844, device scale 1, Korean and English, `npm run ui:visual`.
 
 - 2026년 12월 27일 17시 59분, 높이 25m의 평탄 지형에서 나로호 기능을 처음 불러올 때 요청을 한 번 차단했다. 기존 화면에는 액티비티용 버튼이 없어 기존 발사 함수를 불렀다. 빈 화면은 이때 재시도할 안내가 없다는 뜻이다. 변경 뒤에는 모바일 손 모양 버튼과 PC의 F 키 처리 함수로 각각 재시도했다. 카운트다운이 시작된 뒤 취소할 수 있었다.
 - 2027년 7월 3일 13시, 가상 잔액 25억원과 죽도해변 12.7km를 표시했다. 영어로 거리가 잘리면 다음 줄로 내린다. 한국어에서는 한 줄에 들어간다. 배경은 게임 장면 대신 단색이며 캐릭터, 실기기, 통신 품질은 이 비교로 확인할 수 없다.
@@ -145,9 +145,9 @@ Before `2098e2d161e3662675025265a76a23a6b150556a`. After `4a6d21ba63ad11207c1eb0
 
 ## 볼링장 결제와 투구 / Paying and rolling at the bowling alley
 
-Before `c0abb94b015c69806311b4801594a07a1bb1bbd9`
+Before `fefb118d0a86a07df8db961792498ba99787eec2`
 
-After `88c41435db5d9c19a5d9b611103691454a5c0cb3`
+After `40bae2250b400aa29d09488c4076ea464fc55bfd`
 
 Chromium, `npm run ui:visual`, 1280 x 720 PC and 390 x 844 touch, device scale 1. July 3, 2027, 13:00 KST.
 
