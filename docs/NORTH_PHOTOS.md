@@ -1486,6 +1486,28 @@ The mapped Sabong stop is about 4.5 metres from the stopping point on the in-gam
 
 The street albums show brick-red rails, green recessed balconies, blue lamp bases, white chains and everyday bicycles. They document Chongjin at city scale. The elevations at these two addresses, shop trades, display goods, back steps, plants, laundry, trees, benches, notice case and the rider's circuit are interpretations. Both spans above the Pyongra Line have estimated clearances and approaches. Only generated infill on the tram path was removed. The game includes no photographs or satellite imagery.
 
+<a id="munak"></a>
+### 만포 문악동 농로 / Munak Farm Lane, Manpo
+
+[문악동](https://www.openstreetmap.org/node/9515546536) 서쪽에서 [길](https://www.openstreetmap.org/way/802736240)이 굽어지는 곳 안쪽의 건물 여섯 동을 골랐다. [ㄱ자 건물](https://www.openstreetmap.org/way/802736252)에는 두 방향으로 지붕을 얹고, [긴 건물](https://www.openstreetmap.org/way/802736247)에는 창고를 가정해 하역대와 출입구 네 개를 붙였다. 지도에는 건물 용도가 없다. 2025년 8월과 9월, 2026년 10월의 위성 영상으로 주변 경작지와 마을의 관계를 비교했다. 집 앞 이랑과 나무, 담장까지 구분한 것은 아니다.
+
+[2024년 10월 만포 사진 10장](https://www.asiapress.org/rimjin-gang/2024/11/photo/manpo-2/) 중 4번에서 지붕 위 강냉이와 기와 끝을, 6번에서 마름모 담장, 연한 청록색 집, 풀단을 든 농장원의 옷차림을 봤다. 7번은 풀을 뜯는 소, 9번은 회벽의 손자국과 철문을 덮은 쇠판, 보수 중인 집의 지붕과 차양을 그릴 때 참고했다. 사진에 나온 집의 정확한 위치는 확인되지 않았다. 소와 농장원의 동작과 시간, 밭작물, 건물 외관과 농기구 배치는 추정이다. 사진과 위성 영상은 배포하지 않는다.
+
+The six outlines inside the road bend west of [Munak-dong](https://www.openstreetmap.org/node/9515546536) are OpenStreetMap ways 802736247, 802736248 and 802736251 to 802736254. The L-shaped footprint has two pitched roofs in the model. The use of the long building as a storehouse is an interpretation. Copernicus Sentinel-2 L2A scenes S2C_52TBL_20250812_0_L2A, S2C_52TBL_20250921_0_L2A and S2A_52TBL_20261028_1_L2A give field and settlement context at 10 m resolution.
+
+The [ASIAPRESS photographs of Manpo](https://www.asiapress.org/rimjin-gang/2024/11/photo/manpo-2/) were taken across the river in October 2024. Frames 4 and 6 informed the drying maize, wall colours and work clothes. Frame 7 shows grazing cattle. Frame 9 shows the door covers, handprints and work on the roof. These are regional references. The photographs cannot be tied to these particular footprints. The facades, planting, tools, motions and schedule are estimates. No photographs or satellite tiles ship with the game.
+
+<a id="tongchon"></a>
+### 통천 종합상점 / Tongchon Department Store
+
+[2010년 통천 사진](https://www.flickr.com/photos/zaruka/4951841747/) 설명에 따르면 북쪽에서 다리를 건너자마자 보이는 시가지다. 사진의 위치 표시는 [바닷가](https://www.flickr.com/photos/zaruka/4951809201/), [골목](https://www.flickr.com/photos/zaruka/4952512628/) 사진과 같다. 이 좌표를 그대로 쓰지 않고 [다리](https://www.openstreetmap.org/way/178446274)와 길의 방향, [종합상점](https://www.openstreetmap.org/way/1475435518)의 둥근 모서리, [옆 건물](https://www.openstreetmap.org/way/1475435530)의 긴 외벽을 비교했다. 2025년 6월과 9월, 2026년 6월의 센티널 위성 영상과 [통천의 다른 사진](https://commons.wikimedia.org/wiki/File:Tongchon.jpg)은 시가지와 해안의 위치 관계를 보는 데 썼다.
+
+세 층의 창, 기둥과 띠의 무늬, 현관 장식, 옆 건물 꽃무늬와 주민의 옷차림은 첫 사진을 참고했다. 상점 이름 외에 옥상과 길가의 글자는 대체 문구다. 높이, 타원형 장식 가운데와 뒷면, 나무와 빨래, 주민의 자세와 시간대는 추정했다. 건물 내부와 주민 통계는 추가하지 않았다.
+
+Ray Cunningham's [2010 street photograph](https://www.flickr.com/photos/zaruka/4951841747/) describes the town just across the bridge coming from the north. Its tag is shared with a [coastal view](https://www.flickr.com/photos/zaruka/4951809201/) and a [lane](https://www.flickr.com/photos/zaruka/4952512628/). The approach, rounded corner, signed store and neighbouring row support the match to OpenStreetMap ways 178446274, 1475435518 and 1475435530. [A separate view of Tongchon](https://commons.wikimedia.org/wiki/File:Tongchon.jpg) and Copernicus Sentinel-2 L2A scenes S2A_52SCJ_20250622_0_L2A, S2A_52SDJ_20250910_1_L2A and S2B_52SDJ_20260610_0_L2A give the coastal context at town scale.
+
+Three rows of windows, two tile patterns, the entrance, flower panels and clothing draw on the first photograph. Words other than the store name are substitutions. Heights, unseen faces, the centre of the ornament, trees, washing, poses and times are estimates. The scene adds exteriors and local figures only. No photos or satellite imagery are distributed.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

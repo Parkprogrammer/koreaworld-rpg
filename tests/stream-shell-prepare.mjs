@@ -97,6 +97,37 @@ proxy.visible = true;
 root.children[0].onBeforeRender(renderer, scene, camera);
 assert.equal(root.children[0]._multiDrawCount, 2);
 
+// The runs fit as a group until one corner moves outside. A later cut
+// can replace the run array while both the camera and the page stay put.
+{
+  const r = final.value, { runs, firsts } = r, page = r.page.m;
+  function cut(last) {
+    r.runs = new Float32Array(8 * 8);
+    r.firsts = new Uint32Array(r.runs.buffer);
+    for (let i = 0; i < 8; i++) {
+      const x = i === 7 ? last : 0;
+      r.runs.set([x, 0, 0, 0, x + .1, .1, .1, 0], i * 8);
+      r.firsts[i * 8 + 3] = i * 600;
+      r.firsts[i * 8 + 7] = 600;
+    }
+  }
+  function count(cam) {
+    page.onBeforeRender(renderer, scene, cam);
+    return page._multiDrawCounts[1];
+  }
+  cut(1);
+  assert.equal(count(camera), 4800);
+  const zoom = camera.clone();
+  zoom.fov = 10; zoom.updateProjectionMatrix();
+  assert.equal(count(zoom), 4200);
+  assert.equal(count(camera), 4800);
+  cut(-4);
+  assert.equal(count(camera), 4200);
+  page.onBeforeShadow(renderer, page, camera, zoom);
+  assert.equal(page._multiDrawCounts[1], 4200);
+  Object.assign(r, { runs, firsts });
+}
+
 // Both spheres intersect the light frustum. Only one actual static box
 // intersects it. Check both a camera change and a visibility-only change.
 {

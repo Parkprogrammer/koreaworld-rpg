@@ -286,6 +286,23 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     }
     return inSphere(P, r.x, r.y, r.z, r.rad);
   }
+  // A run can extend past its triangles. Enclose the immutable run boxes
+  // themselves, then test the least favourable corner against each plane.
+  // Small ranges cost less to test individually.
+  function runsInside(r, P) {
+    const F = r.runs;
+    if (F.length < 8 * 8) return false;
+    if (r.enclosed !== F) {
+      const B = r.bounds = F.slice(0, 8);
+      for (let i = 8; i < F.length; i += 8) for (let j = 0; j < 3; j++) {
+        B[j] = Math.min(B[j], F[i + j]);
+        B[j + 4] = Math.max(B[j + 4], F[i + j + 4]);
+      }
+      r.enclosed = F;
+      for (const j of [0, 1, 2, 4, 5, 6]) if (!Number.isFinite(B[j])) r.bounds = null;
+    }
+    return r.bounds && inBox(P, r.bounds, 4, 0);
+  }
   const list = (page, cam, shadow) => {
     const m = page.m, S = m._multiDrawStarts, C = m._multiDrawCounts;
     let k = 0, P, write, copied;
@@ -309,7 +326,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       const hide = horizon && !shadow && cam.userData?.main;
       const F = r.runs, bands = r.bands;
       if (!F || k > MAXD - F.length / 8) { S[k] = r.is * 4; C[k++] = bands ? bands.near : r.ni; }
-      else for (let o = 0, U = r.firsts, at = -1e9, end = -1e9; o < F.length; o += 8) if (inBox(P, F, o) && !(hide && horizon.shellRun(r, o))) {
+      else for (let inside = runsInside(r, P), o = 0, U = r.firsts, at = -1e9, end = -1e9; o < F.length; o += 8) if ((inside || inBox(P, F, o)) && !(hide && horizon.shellRun(r, o))) {
         let start = U[o + 3], count = U[o + 7];
         if (bands && bands.far[o / 4 + 1] && farPatch(bands, F, o, cam)) {
           start = bands.far[o / 4]; count = bands.far[o / 4 + 1];

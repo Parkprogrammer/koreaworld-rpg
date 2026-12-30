@@ -20,6 +20,8 @@ const unhungBlock=new URL('../../public/app-ext/north-unhung-block.js',import.me
 const myongsasimniBlock=new URL('../../public/app-ext/north-myongsasimni-block.js',import.meta.url).href;
 const songgokBlock=new URL('../../public/app-ext/north-songgok-block.js',import.meta.url).href;
 const sabongBlock=new URL('../../public/app-ext/north-sabong-block.js',import.meta.url).href;
+const munakBlock=new URL('../../public/app-ext/north-munak-block.js',import.meta.url).href;
+const tongchonBlock=new URL('../../public/app-ext/north-tongchon-block.js',import.meta.url).href;
 const seafront=new Set(['497,-937','497,-936','498,-936']);
 export function facade(atlas,tx,tz) {
   if((tx===236 || tx===237) && tz===-940)return samjiyon;
@@ -32,6 +34,8 @@ export function facade(atlas,tx,tz) {
   if(tx===89&&tz===-352)return myongsasimniBlock;
   if(tx===-355&&tz===-189)return songgokBlock;
   if(tx===487&&tz===-931)return sabongBlock;
+  if(tx===-118&&tz===-809)return munakBlock;
+  if(tx===161&&tz===-308)return tongchonBlock;
   if(atlas.fronts.some(([x,z])=>x===tx && z===tz))return shops;
   if(tx===-225 && tz===-106)return haeju;
   if(tx===-201 && tz===-316)return jangchon;
@@ -217,6 +221,29 @@ export async function verifyCounters(w,atlas,manifest) {
           return out;
         };
         const plain=await build(homes),shop=await build(shops),mid=await build(shops,'mid');
+        if(walls===tongchonBlock){
+          assert.deepEqual(row,[805611,-1539518,805613,-1539478,10,'shop']);
+          const east=buildings.find(q=>q.pts.length===8&&Math.abs(q.pts[0]-80580.4)<.04&&
+            Math.abs(q.pts[1]+153931.6)<.04);
+          assert.ok(east&&east.k===3&&east.hEst&&east.flags===24);
+          for(const [house,n,count] of [[b,72,38],[east,108,8]]){
+            const one=encodeChunk(tx,tz,[house],[]);
+            const near=await render(one,demBuf,walls,'near');
+            const far=await render(one,demBuf,walls,'mid');
+            assert.deepEqual(near.wall,far.wall);
+            assert.ok(!far.det&&!far.coll&&!near.det);
+            assert.equal(near.coll.length,1);
+            assert.equal(near.coll[0].pts.length,count);
+            assert.equal(near.coll[0].win,n);
+            assert.equal(near.wall.detail.filter(v=>v===7020).length,n*4);
+            for(const a of [near.wall.pos,near.wall.norm])assert.ok(a.every(Number.isFinite));
+            // Leave a measured building on the standard frontage path.
+            const raw=encodeChunk(tx,tz,[{...house,hEst:false}],[]);
+            const a=await render(raw,demBuf,walls,'near'),c=await render(raw,demBuf,shops,'near');
+            assert.deepEqual(a.wall,c.wall);assert.deepEqual(a.coll,c.coll);
+            assert.deepEqual(a.det,c.det);
+          }
+        }
         // The moored restaurant replaces this single estimated box.
         // Its doors, rails and treads load with the quay.
         if(walls===jangja){

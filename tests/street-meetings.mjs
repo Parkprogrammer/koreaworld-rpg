@@ -963,5 +963,33 @@ for (const mode of ['complete','interrupted','expired','other']) {
   console.log('[PASS] Verified encounters change turns and walks, while plans, interruptions and worlds stay separate');
 }
 
+// A local story replaces the household's question and reply, so it does
+// not leave a family follow-up. The next real question still should.
+{
+  const s = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), { econ: false, count: 64 });
+  s.so.J = J;
+  s.o.cam = { position: { x: 0, z: 0 } };
+  s.o.toLL = () => [35.102, 129.032];
+  const [p, q] = pair(1.5);
+  p.hs0 = 6; q.hs0 = 7;
+  function conversation() {
+    p.wv = q.wv = 0;
+    s.tick([p, q], .6);
+    const said = s.so.say.map(turn => turn.s);
+    assert.equal(said.length, 4);
+    for (let i = 0; i < 16; i++) s.tick([p, q], .5);
+    s.tick([], 151);
+    return said;
+  }
+  assert.match(conversation()[2], /자갈치/);
+  delete s.o.cam; // Next meeting outside earshot, even if the date changed.
+  const next = conversation();
+  const heard = lines.c.indexOf(next[2]);
+  assert.ok(heard >= 0, 'heard a new question after the local story: ' + next[0]);
+  assert.equal(next[3], lines.d[heard]);
+  assert.deepEqual(conversation(), lines.again[heard]);
+  console.log('[PASS] A local story leaves no phantom family question. The next real topic has its own follow-up.');
+}
+
 // Exercise the entire simulator-to-meal transition in the existing CI suite.
 await import('./npc-meal-integration.mjs');
