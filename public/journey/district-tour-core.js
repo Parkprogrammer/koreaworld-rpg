@@ -1,5 +1,6 @@
 import { loopLen, MIN_STOPS, MAX_STOPS } from './tour-core.js';
 import { districtRows } from './district-tour-data.js';
+import { linkedRows } from './district-links.js';
 
 const icons = { p: '📸', f: '🍲', l: '📍', tree: '🌳', h: '🏛️' };
 
@@ -14,7 +15,19 @@ export function projectCircuit(row, city, toXZ) {
     if (!name || !Object.prototype.hasOwnProperty.call(icons, kind) || !Number.isFinite(x + z)) throw Error('Invalid district stop');
     stops.push({ name, kind, icon: icons[kind], x, z });
   }
+  if (city.ends) {
+    // Keep the two source circuits only on the selected route. The facility
+    // reader checks each original pack before joining the relevant stops.
+    const sources = city.ends.map(([original, town]) => projectCircuit(original, town, toXZ));
+    return { id: 'district:link:' + city.id, city: city.name, stops, len: loopLen(stops), sources };
+  }
   return { id: 'district:' + city.id, city: city.name, stops, len: loopLen(stops) };
+}
+
+function linkCity(a, b, rows, cities) {
+  const ends = [a, b].map(id => [rows.find(row => row[0] === id), cities.get(id)]);
+  if (ends.some(([row, town]) => !row || !town)) return null;
+  return { id: a + ' ↔ ' + b, name: ends.map(([, town]) => town.name).join(' ↔ '), ends };
 }
 
 // Resume exactly one course. Do not keep a projected national catalogue after close.
@@ -22,6 +35,15 @@ export function resolveDistrict(id, cities, toXZ, signal) {
   if (id?.startsWith('district:walk:')) {
     return import('./district-walk-core.js').then(mod =>
       mod.resolveWalk(id, cities, toXZ, { signal }));
+  }
+  if (id?.startsWith('district:link:')) {
+    if (signal?.aborted) return null;
+    const rows = districtRows();
+    const pair = linkedRows(rows).find(([, , row]) => 'district:link:' + row[0] === id);
+    if (!pair) return null;
+    const [a, b, row] = pair;
+    const city = linkCity(a, b, rows, new Map(cities.map(c => [c.id, c])));
+    return city ? projectCircuit(row, city, toXZ) : null;
   }
   const city = cities.find(c => 'district:' + c.id === id);
   if (!city) return null;
@@ -31,15 +53,24 @@ export function resolveDistrict(id, cities, toXZ, signal) {
 
 export function circuitIndex(cities, position, toXZ, done) {
   const byId = new Map(cities.map(city => [city.id, city]));
-  return districtRows().map(row => {
-    const city = byId.get(row[0]);
+  const rows = districtRows();
+  function card(row, city, id) {
     if (!city) throw Error('Unknown district');
     const [x, z] = toXZ(row[1][2], row[1][3]);
     return {
-      row, city, province: city.id.split(' ')[0], completed: !!done['district:' + city.id],
+      row, city, province: city.id.split(' ')[0], completed: !!done[id],
       distance: Math.hypot(x - position.x, z - position.z),
     };
-  }).sort((a, b) => a.distance - b.distance);
+  }
+  const cards = rows.map(row => card(row, byId.get(row[0]), 'district:' + row[0]));
+  if (Object.keys(done).some(id => id.startsWith('district:walk:'))) {
+    for (const [a, b, row] of linkedRows(rows)) {
+      if (!Object.hasOwn(done, 'district:walk:' + a) && !Object.hasOwn(done, 'district:walk:' + b)) continue;
+      const city = linkCity(a, b, rows, byId);
+      if (city) cards.push(card(row, city, 'district:link:' + city.id));
+    }
+  }
+  return cards.sort((a, b) => a.distance - b.distance);
 }
 
 const fold = s => s.normalize('NFC').toLowerCase().replace(/[\s'-]/g, '');
@@ -54,6 +85,11 @@ function routeNames(stops, district, city, en) {
     const [province, county] = district.split(' ');
     const short = county.replace(/[시군]$/, '');
     const places = [...new Set([district, city, province, county, short, province + short])];
+    if (district.includes(' ↔ ')) {
+      const [first, last] = district.split(' ↔ ');
+      const [area, name] = last.split(' ');
+      places.push(first, last, area, name, name.replace(/[시군]$/, ''));
+    }
     const names = stops[0] === district ? stops.slice(1).map(stop => stop[0]) : stops.map(stop => stop.name);
     saved = { places, names, local: { areas: places.map(fold), sites: names.map(fold) } };
     spellings.set(stops, saved);
@@ -141,7 +177,7 @@ function matchTerm(term, en) {
 export function filterCircuits(index, { province, status, query }, en) {
   const matches = districtQuery(query, en);
   return index.filter(entry => {
-    if (province && entry.province !== province) return false;
+    if (province && entry.province !== province && !entry.city.ends?.some(([, town]) => town.id.startsWith(province + ' '))) return false;
     if (status && (status === 'done') !== entry.completed) return false;
     return matches(entry.city.id, entry.city.name, entry.row);
   });

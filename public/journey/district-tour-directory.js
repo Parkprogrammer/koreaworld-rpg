@@ -55,13 +55,14 @@ export function openDistrictTours(options, cd) {
     list.replaceChildren();
     for (const item of rows.slice(offset, end)) {
       const route = projectCircuit(item.row, item.city, toXZ);
+      const name = item.city.id.split(' ↔ ').map(display).join(' ↔ ');
       const card = element('article', list);
-      element('strong', card, (item.completed ? '✅ ' : '') + display(item.city.id));
+      element('strong', card, (item.completed ? '✅ ' : '') + name);
       element('small', card, tr('첫 지점까지') + ' ' + km(item.distance) + ' / ' + tr('한 바퀴 거리') + ' ' + km(route.len));
       for (const stop of route.stops) element('div', card, stop.icon + ' ' + display(stop.name));
       const actions = element('div', card, null, 'md-actions');
       const label = tr('코스 시작');
-      button(actions, label, () => {
+      const start = button(actions, label, () => {
         // A pending save can finish loading while this panel is open.
         if (tour.saved.active) {
           status.textContent = tr('진행 중인 투어를 먼저 마치거나 중단하세요.');
@@ -69,9 +70,11 @@ export function openDistrictTours(options, cd) {
         }
         dialog.close();
         beginCircuit(route);
-      }).setAttribute('aria-label', label + ' ' + display(item.city.id));
+      });
+      start.setAttribute('aria-label', label + ' ' + name);
+      if (route.sources && item.completed) start.disabled = true;
       const nearby = button(actions, tr('주변 시설'), () => showDistrictSites(nearby, route, toXZ, status));
-      nearby.setAttribute('aria-label', tr('주변 시설') + ' ' + display(item.city.id));
+      nearby.setAttribute('aria-label', tr('주변 시설') + ' ' + name);
       if (options.mark) {
         const first = route.stops[0];
         button(actions, tr('첫 지점 표시'), () => {
