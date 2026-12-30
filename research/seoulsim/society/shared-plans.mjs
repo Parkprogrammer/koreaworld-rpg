@@ -68,7 +68,9 @@ function choose(choices, a, b, distance, minutes, t, rank, memory, circleScore, 
   if (minutes < greeting) return;
   // A quick hello is still a contact but too short for a substantive exchange.
   const talk = minutes >= 2;
-  const ask = talk && memory?.friend && seeksAdvice(a, b, t);
+  // The first hello can reserve this pair. Let the question guide that
+  // choice, while still requiring a full conversation to receive advice.
+  const ask = memory?.friend && seeksAdvice(a, b, t);
   const offer = talk && circleScore ? circleScore(a, b, t) : 0;
   const circle = offer?.score ?? offer;
   // When both guests would talk, catching up with the introducer alone

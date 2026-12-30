@@ -62,9 +62,9 @@ python3 research/nationsim/client/check_neighborhood.py --rollover --seeds 3 21 
 python3 research/nationsim/client/check_neighborhood.py --follow --seeds 3 21 42
 ```
 
-**같은 점심, 다른 관찰 간격**. `mind-long-ties.mjs`는 같은 두 사람이 사흘간 매일 정오부터 30분 동안 같은 가게에 머무는 조건을 쓴다. 400초에만 확인할 때와 도중에 인사를 관찰할 때 모두 하루에 한 번씩 만나고 사흘째 서로를 친구로 여긴다. 누군가 떠나거나 목적지가 바뀌면 끝난 인사를 다시 잇지 않는다. 이 시간과 신뢰 기준은 모의실험용 가정이다.
+**같은 점심, 다른 관찰 간격**. `mind-long-ties.mjs`는 같은 두 사람이 사흘간 매일 정오부터 30분 동안 같은 가게에 머무는 조건을 쓴다. 400초에만 확인할 때와 도중에 인사를 관찰할 때 모두 하루에 한 번씩 만나고 사흘째 서로를 친구로 여긴다. 누군가 떠나거나 목적지가 바뀌면 끝난 인사를 다시 잇지 않는다. `mind-work-choices.mjs`에서는 두 친구가 함께 있을 때 누구에게 이직 상담을 하려던 참이었는지도 첫 인사에 반영한다. 서로 선택한 뒤 왕복 보행 시간을 빼고 2분 이상 남아야 조언이 오간다. 도착 시점이나 거리가 다르면 먼저 만날 수 있는 상대가 달라진다. 이 시간과 신뢰 기준은 모의실험용 가정이다.
 
-**Same lunch, different observation times**. In `mind-long-ties.mjs`, two people stop at the same shop from noon to 12:30 on three days. Sampling once at 400 seconds or also observing the earlier greeting yields one contact per day and mutual friendship on day three. Leaving or changing stops ends the greeting. Timing and trust thresholds are modelling choices.
+**Same lunch, different observation times**. In `mind-long-ties.mjs`, two people stop at the same shop from noon to 12:30 on three days. Sampling once at 400 seconds or also observing the earlier greeting yields one contact per day and mutual friendship on day three. Leaving or changing stops ends the greeting. In `mind-work-choices.mjs`, a question about changing jobs helps decide which friend to greet first. Advice requires mutual choice and at least two minutes after allowing for the walk both ways. Arrival time and distance can change who is available first. Timing and trust thresholds are modelling choices.
 
 The first `check_neighborhood.py` command compares identical synthetic populations of 24,000 per seed over 28 game days. It samples lunch from 11:55 to 13:31 and evenings from 18:00 to 21:54 every six game minutes. Use `--lunch-only` to isolate the earlier window. The control keeps independent destinations and rotating probes. The comparison combines map-based stops and longitudinal observation. Both use the same decision rules and profile cap. The number of actual observations varies. The experiment cannot isolate the effect of either change or estimate contact rates for Korea.
 

@@ -174,6 +174,32 @@ for (const x of [staying, looking, unsure]) {
   const next = 24 * 24 + 12;
   assert.equal(seeksAdvice(person, colleague, next), true, 'remember the new friend after a real exchange');
   assert.deepEqual(person.workChoice, { ...lead, review: colleague.id });
+  // Ask the same friend whether the server sees the greeting first or
+  // observes both people only after enough time to talk has passed.
+  for (const seconds of [20, 30, 400]) {
+    const group = structuredClone([person, source, colleague]);
+    const [seeker, , adviser] = group;
+    let conversations = 0;
+    for (let elapsed = 0; elapsed <= 400; elapsed += seconds) {
+      const t = next + elapsed / 3600;
+      for (const m of group) {
+        m.p.stopStart = next;
+        m.p.stopEnd = next + .5;
+        stop(m, t);
+      }
+      const result = runSocialRound(group, { t, onEncounter: considerWork });
+      conversations += result.tieUpdates;
+      if (result.pairs) {
+        assert.equal(seeker.encounter.peer, adviser.id, 'greet the intended adviser at ' + seconds + 's');
+        if (seconds < 400) {
+          assert.equal(conversations, 0);
+          assert.equal(seeker.workChoice.review, adviser.id, 'the hello gives no advice');
+        }
+      }
+    }
+    assert.equal(conversations, 1);
+    assert.deepEqual(seeker.workChoice, { ...lead, review: 'done' });
+  }
   colleague.p.stopX = 1;
   lunch(24, source, colleague);
   assert.equal(person.encounter.peer, colleague.id);
