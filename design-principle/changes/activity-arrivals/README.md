@@ -1,14 +1,26 @@
 # Activity arrivals and sleep / 액티비티 도착과 침대
 
-Before `ad3dcf07a7bfa1c8a66893ba798aab4a8f3ee9a8`
+Before `2098e2d161e3662675025265a76a23a6b150556a`
 
-After `dab70ee02ec35d67e3510803308b9dd543450213`
+After `0300117f22d071fbb81b74a5d9ee5269f072795c`
 
 PC 1280 x 720, mobile 390 x 844. `npm run ui:visual` in Chromium, device scale 1.
 
-2027년 7월 3일 오후 1시로 맞춰 액티비티 앱의 서핑, 낚시와 궁궐 선택, 화천 도착 직후와 준비된 상태, 첫 방문 안내를 비교했다. 가구 선택 760ms 뒤 ‘자기’ 버튼과 도움말에서 공백을 넣은 제주박물관 검색도 비교했다. 단색 배경 위에서 실제 메뉴와 상호작용을 분리해 촬영했으며 도시 렌더 속도나 실기기 터치 지연을 보여 주는 장면은 아니다. 별도 낚시 자세 비교는 2027년 1월 10일 12시 맑음, 강변 매표소에서 표 한 장을 산 뒤 84번 구멍에서 세 체형을 관찰했다. 손잡이와 손의 기준점 사이를 쟀고 손가락 관통 여부는 따로 측정하지 않았다. 아래 물수제비 장면은 실제 캐릭터 모형을 같은 체형 순서로 따로 촬영한 것이다. 준비 후 600ms에 두 번째로 누르고 810ms에 손에서 돌이 떠난다. 확대 그림의 Pinch는 엄지와 검지 사이 거리다. 수안보온천은 같은 7월과 2027년 1월 10일 오후 1시 한국 시각의 평탄 지형에서 운영 안내와 착석을 각각 확인했다. 경복궁은 첫 안내가 숨겨진 동일한 상태에서 입장료와 투어 초대장을 비교했다. 물수제비는 5m 앞에 수면이 시작되는 평탄 지형에서 접힌 메뉴와 펼친 상태를 비교했다. 서핑은 초보 안내를 켜고 탑승 입력 45초 뒤 첫 회전 메시지가 큐를 통과하는지 비교한다. 실내는 앉지 않고 집 안에서 다른 곳으로 가려 할 때의 문구다. 영문 회전 안내는 길이 때문에 다음 구절이 이어서 뜬다. Turn과 Exit는 마지막 두 안내 수정이 들어간 커밋으로, 다른 화면은 그 직전 커밋으로 촬영했다.
+2027년 7월 3일 오후 1시로 맞춰 액티비티 앱의 서핑, 낚시와 궁궐 선택, 화천 도착 직후와 준비된 상태, 첫 방문 안내를 비교했다. 가구 선택 760ms 뒤 ‘자기’ 버튼과 도움말에서 공백을 넣은 제주박물관 검색도 비교했다. 단색 배경 위에서 실제 메뉴와 상호작용을 분리해 촬영했으며 도시 렌더 속도나 실기기 터치 지연을 보여 주는 장면은 아니다. 별도 낚시 자세 비교는 2027년 1월 10일 12시 맑음, 강변 매표소에서 표 한 장을 산 뒤 84번 구멍에서 세 체형을 관찰했다. 손잡이와 손의 기준점 사이를 쟀고 손가락 관통 여부는 따로 측정하지 않았다. 아래 물수제비 장면은 실제 캐릭터 모형을 같은 체형 순서로 따로 촬영한 것이다. 준비 후 600ms에 두 번째로 누르고 810ms에 손에서 돌이 떠난다. 확대 그림의 Pinch는 엄지와 검지 사이 거리다. 수안보온천은 같은 7월과 2027년 1월 10일 오후 1시 한국 시각의 평탄 지형에서 운영 안내와 착석을 각각 확인했다. 경복궁은 첫 안내가 숨겨진 동일한 상태에서 입장료와 투어 초대장을 비교했다. 물수제비는 5m 앞에 수면이 시작되는 평탄 지형에서 접힌 메뉴와 펼친 상태를 비교했다. 서핑은 초보 안내를 켜고 탑승 입력 45초 뒤 첫 회전 메시지가 큐를 통과하는지 비교한다. 실내는 앉지 않고 집 안에서 다른 곳으로 가려 할 때의 문구다. 영문 회전 안내는 길이 때문에 다음 구절이 이어서 뜬다.
 
-Matched July 3, 2027 at 1 pm KST fixtures show the phone activity rows and palace buttons, a pending and ready ice fishing prompt, and the first visit guide. Also shown are the bedroom choices 760 ms after opening and a Jeju museum search with spaces. The UI runs against a plain background. These captures do not measure device latency or 3D frame time. Separate WebGL model views compare an identical clear January 10, 2027 at noon, hole 84 after one ticket at the river booth. Rows show 1.51, 1.74 and 1.95 m adults. Columns show waiting, lifting, a bite close up and hooking. Grip distances measure anchor alignment. Finger clearance remains unmeasured. A separate model sequence shows the stone throw in the same height order. A second press at 600 ms leads to release at 810 ms. Pinch is the gap between thumb and index finger. Suanbo uses flat ground at the same July hour and on January 10, 2027 at 1 pm KST for the open bath. Gyeongbokgung compares a hidden first lesson with a mounted ticket and tour invite. For stone skipping, the closed and open trays use flat ground with water 5 m ahead. The late turn compares the actual message queue with a first walk open and the last press 45 seconds earlier. For the indoor message the player is standing inside a home and asks to travel elsewhere. Turn and Exit use `dab70ee02ec35d67e3510803308b9dd543450213`. Other UI rows use its parent `5e04111766a80d90a1fe2cb0e30501b615d291d7`. The only subsequent gameplay changes are the two notices. In English the longer turn cue continues on a second line in time.
+부엌은 원룸에서 개수대 쪽으로 한 틱 걸은 뒤 손을 놓는 조건이다. 식당은 같은 의자로 향하는 입력을 첫 틱 뒤 놓고 1/30초씩 일곱 번 진행했다. 중산리 들머리는 안내판을 놓을 수 없는 차도 조건으로, 수영만 요트는 23m 앞 해안선과 풍향 170도, 초속 5m, 잔액 10만원에서 대여 전과 입력 0.2초 뒤를 비교했다. 도로, 해안과 고도는 비교를 위해 고정했고 지도 자료를 쓰는 검사는 별도로 실행했다.
+
+케이블카는 2027년 6월 1일 정오, 맑은 날, 평탄 지형으로 맞췄다. 삼악산은 저사양의 타일 범위로 걸어와 같은 손 모양 버튼을 사용할 때의 결과다. 수정 전에는 매표 버튼이 없었다. 대둔산은 첫 시민에게 왕복표를 발급하고 두 번째 시민으로 바꾼 뒤 첫 동작을 비교한다. 두 번째 시민은 화면 확인 중 표를 구매하지 않았다.
+
+막차 비교는 2026년 12월 27일 17시 59분 한국 시각, 맑음, 대둔산 하부 승강장이다. 일반 도보 손님이 잔액 10만원으로 13,000원 편도표를 선택한다. 다음 캐빈까지 운행 시계로 299초가 남았다. 이전에는 개별 표 동작을 직접 실행했고 이후에는 승차권 목록에서 같은 편도표를 눌렀다. 이전에는 잔액이 87,000원이 되었고 이후에는 10만원을 유지했다.
+
+Matched July 3, 2027 at 1 pm KST fixtures show the phone activity rows and palace buttons, a pending and ready ice fishing prompt, and the first visit guide. Also shown are the bedroom choices 760 ms after opening and a Jeju museum search with spaces. The UI runs against a plain background. These captures do not measure device latency or 3D frame time. Separate WebGL model views compare an identical clear January 10, 2027 at noon, hole 84 after one ticket at the river booth. Rows show 1.51, 1.74 and 1.95 m adults. Columns show waiting, lifting, a bite close up and hooking. Grip distances measure anchor alignment. Finger clearance remains unmeasured. A separate model sequence shows the stone throw in the same height order. A second press at 600 ms leads to release at 810 ms. Pinch is the gap between thumb and index finger. Suanbo uses flat ground at the same July hour and on January 10, 2027 at 1 pm KST for the open bath. Gyeongbokgung compares a hidden first lesson with a mounted ticket and tour invite. For stone skipping, the closed and open trays use flat ground with water 5 m ahead. The late turn compares the actual message queue with a first walk open and the last press 45 seconds earlier. For the indoor message the player is standing inside a home and asks to travel elsewhere. In English the longer turn cue continues on a second line in time.
+
+The kitchen fixture releases movement after one approaching step. The cafe fixture releases the first input towards the chair, then runs seven 1/30 second ticks. At Jungsanri, the test reserves the board location for a road. Suyeong Bay compares the rental offer and the prompt 0.2 seconds after a hire, with a 100,000 won wallet, water 23 m ahead and wind from 170 degrees at 5 m/s. Ground, road and shore conditions are fixed here. Map checks run separately.
+
+Cable car comparisons use clear weather at noon KST on June 1, 2027 and flat terrain. Samaksan uses the reduced tile radius at the counter on foot. The interaction is missing before the change. At Daedunsan, the first character has a return ticket. The second character opens the first action in reach without buying a ticket.
+
+The last cabin comparison uses clear weather at 17:59 KST on December 27, 2026. A walker arrives at the lower Daedunsan platform with 100,000 won. The next cabin is 299 seconds away on the cable car clock. The same 13,000 won one way fare is activated directly before and from the ticket list after. The balance falls to 87,000 won before and stays at 100,000 won after.
 
 | Screen | Before | After | Difference |
 | --- | --- | --- | --- |
@@ -72,6 +84,38 @@ Matched July 3, 2027 at 1 pm KST fixtures show the phone activity rows and palac
 | Turn en (mobile) | [before](turn-en/mobile-before.png) | [after](turn-en/mobile-after.png) | [diff](turn-en/mobile-diff.png) |
 | Exit en (pc) | [before](outside-en/pc-before.png) | [after](outside-en/pc-after.png) | [diff](outside-en/pc-diff.png) |
 | Exit en (mobile) | [before](outside-en/mobile-before.png) | [after](outside-en/mobile-after.png) | [diff](outside-en/mobile-diff.png) |
+| kitchen ko (pc) | [before](kitchen-ko/pc-before.png) | [after](kitchen-ko/pc-after.png) | [diff](kitchen-ko/pc-diff.png) |
+| kitchen ko (mobile) | [before](kitchen-ko/mobile-before.png) | [after](kitchen-ko/mobile-after.png) | [diff](kitchen-ko/mobile-diff.png) |
+| trail-map ko (pc) | [before](trail-map-ko/pc-before.png) | [after](trail-map-ko/pc-after.png) | [diff](trail-map-ko/pc-diff.png) |
+| trail-map ko (mobile) | [before](trail-map-ko/mobile-before.png) | [after](trail-map-ko/mobile-after.png) | [diff](trail-map-ko/mobile-diff.png) |
+| rental ko (pc) | [before](rental-ko/pc-before.png) | [after](rental-ko/pc-after.png) | [diff](rental-ko/pc-diff.png) |
+| rental ko (mobile) | [before](rental-ko/mobile-before.png) | [after](rental-ko/mobile-after.png) | [diff](rental-ko/mobile-diff.png) |
+| push-off ko (pc) | [before](push-off-ko/pc-before.png) | [after](push-off-ko/pc-after.png) | [diff](push-off-ko/pc-diff.png) |
+| push-off ko (mobile) | [before](push-off-ko/mobile-before.png) | [after](push-off-ko/mobile-after.png) | [diff](push-off-ko/mobile-diff.png) |
+| order-seat ko (pc) | [before](order-seat-ko/pc-before.png) | [after](order-seat-ko/pc-after.png) | [diff](order-seat-ko/pc-diff.png) |
+| order-seat ko (mobile) | [before](order-seat-ko/mobile-before.png) | [after](order-seat-ko/mobile-after.png) | [diff](order-seat-ko/mobile-diff.png) |
+| walk-gate ko (pc) | [before](walk-gate-ko/pc-before.png) | [after](walk-gate-ko/pc-after.png) | [diff](walk-gate-ko/pc-diff.png) |
+| walk-gate ko (mobile) | [before](walk-gate-ko/mobile-before.png) | [after](walk-gate-ko/mobile-after.png) | [diff](walk-gate-ko/mobile-diff.png) |
+| fare-passenger ko (pc) | [before](fare-passenger-ko/pc-before.png) | [after](fare-passenger-ko/pc-after.png) | [diff](fare-passenger-ko/pc-diff.png) |
+| fare-passenger ko (mobile) | [before](fare-passenger-ko/mobile-before.png) | [after](fare-passenger-ko/mobile-after.png) | [diff](fare-passenger-ko/mobile-diff.png) |
+| kitchen en (pc) | [before](kitchen-en/pc-before.png) | [after](kitchen-en/pc-after.png) | [diff](kitchen-en/pc-diff.png) |
+| kitchen en (mobile) | [before](kitchen-en/mobile-before.png) | [after](kitchen-en/mobile-after.png) | [diff](kitchen-en/mobile-diff.png) |
+| trail-map en (pc) | [before](trail-map-en/pc-before.png) | [after](trail-map-en/pc-after.png) | [diff](trail-map-en/pc-diff.png) |
+| trail-map en (mobile) | [before](trail-map-en/mobile-before.png) | [after](trail-map-en/mobile-after.png) | [diff](trail-map-en/mobile-diff.png) |
+| rental en (pc) | [before](rental-en/pc-before.png) | [after](rental-en/pc-after.png) | [diff](rental-en/pc-diff.png) |
+| rental en (mobile) | [before](rental-en/mobile-before.png) | [after](rental-en/mobile-after.png) | [diff](rental-en/mobile-diff.png) |
+| push-off en (pc) | [before](push-off-en/pc-before.png) | [after](push-off-en/pc-after.png) | [diff](push-off-en/pc-diff.png) |
+| push-off en (mobile) | [before](push-off-en/mobile-before.png) | [after](push-off-en/mobile-after.png) | [diff](push-off-en/mobile-diff.png) |
+| order-seat en (pc) | [before](order-seat-en/pc-before.png) | [after](order-seat-en/pc-after.png) | [diff](order-seat-en/pc-diff.png) |
+| order-seat en (mobile) | [before](order-seat-en/mobile-before.png) | [after](order-seat-en/mobile-after.png) | [diff](order-seat-en/mobile-diff.png) |
+| walk-gate en (pc) | [before](walk-gate-en/pc-before.png) | [after](walk-gate-en/pc-after.png) | [diff](walk-gate-en/pc-diff.png) |
+| walk-gate en (mobile) | [before](walk-gate-en/mobile-before.png) | [after](walk-gate-en/mobile-after.png) | [diff](walk-gate-en/mobile-diff.png) |
+| fare-passenger en (pc) | [before](fare-passenger-en/pc-before.png) | [after](fare-passenger-en/pc-after.png) | [diff](fare-passenger-en/pc-diff.png) |
+| fare-passenger en (mobile) | [before](fare-passenger-en/mobile-before.png) | [after](fare-passenger-en/mobile-after.png) | [diff](fare-passenger-en/mobile-diff.png) |
+| Last cabin ko (pc) | [before](last-cabin-ko/pc-before.png) | [after](last-cabin-ko/pc-after.png) | [diff](last-cabin-ko/pc-diff.png) |
+| Last cabin ko (mobile) | [before](last-cabin-ko/mobile-before.png) | [after](last-cabin-ko/mobile-after.png) | [diff](last-cabin-ko/mobile-diff.png) |
+| Last cabin en (pc) | [before](last-cabin-en/pc-before.png) | [after](last-cabin-en/pc-after.png) | [diff](last-cabin-en/pc-diff.png) |
+| Last cabin en (mobile) | [before](last-cabin-en/mobile-before.png) | [after](last-cabin-en/mobile-after.png) | [diff](last-cabin-en/mobile-diff.png) |
 
 ![Hwacheon poses before d532ca2eda43116c5e88756ee2e2236fe26a3fed](ice-pose-before.png)
 
