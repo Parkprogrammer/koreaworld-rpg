@@ -34,7 +34,7 @@ import { createStreetScenes } from './street-scenes.js';
 import { createShopDoor } from '../interact/shop-door.js';
 import { openings } from '../interact/bins.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
-import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
+import { drivingBody, touch, strikePerson, stepFall } from '../traffic-ext/street-contact.js';
 import { casualties as CA, harmOf, STREET } from '../life/casualties.js';
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, wanted, lifeText, FleetSpecs } = globalThis.__koopLib;
 import {
@@ -410,7 +410,7 @@ export function createNpcManager(
       if (a.npc?.npc_id && !a.ab && !nearby.includes(a)) nearby.push(a);
       if (nearby.length === 4) break;
     }
-    const actors = nearby.length ? nearby.concat(pair ? active.filter(a => !nearby.includes(a)) : active) : active;
+    const actors = scenes.forChat(nearby.length ? nearby.concat(pair ? active.filter(a => !nearby.includes(a)) : active) : active);
     if (actors.length < 2) return [];
     const { encounters } = social.stepSocialTick({ ...mkO(28, [actors, socClk, effH(), effW(), maxDistM, cooldownSec, getMem, 1, 1]), wallNow: at });
     for (const e of encounters) {
@@ -2362,12 +2362,11 @@ export function createNpcManager(
       const bed = a.fell?.bed;
       if (bed) { a.x = bed.x; a.y = bed.y; a.z = bed.z; a.yaw = bed.yaw; a.kdA = false; a.kdR = -1.5; a.kdVx = a.kdVz = 0; return 1; }
       if (!a.fell || a.kdA) a.kdT -= dt;
-      if (a.kdA) {
-        a.kdVy -= 19 * dt; a.x += a.kdVx * dt; a.z += a.kdVz * dt; a.y += a.kdVy * dt; a.kdR += a.kdS * dt;
-        coll.push?.(a, .3, a.y + .5); // 벽과 난간, 지하철 출입구를 뚫고 날아가지 않는다
-        const g = groundAt(a, a.y + 1);
-        if (a.y <= g && a.kdVy < 0) { a.y = g; a.kdA = false; a.kdR = -1.5; }
-      } else { a.kdVx *= .9; a.kdVz *= .9; a.x += a.kdVx * dt; a.z += a.kdVz * dt; if (abs(a.kdVx) + abs(a.kdVz) > .1) coll.push?.(a, .3, a.y + .5); a.y = easeY(a.y, groundAt(a, a.y), dt); a.kdR += (a.kdT < 1 ? -a.kdR : 0) * min(1, dt * 4); }
+      stepFall(a, dt, coll, groundAt);
+      if (!a.kdA) {
+        a.y = easeY(a.y, groundAt(a, a.y), dt);
+        if (a.kdT < 1) a.kdR *= (14 / 15) ** (dt * 60);
+      }
       if (a.kdT <= 0) a.kdT = a.kdR = 0;
       return 1;
     }
@@ -3098,7 +3097,7 @@ export function createNpcManager(
       // 손잡고 걷기 (추정): 8살 이하 아이(9~11살은 길을 건너는 동안만, 어린이 교통안전 교육의 손잡고 건너기)는 우산, 유모차가 없으면 보호자 왼쪽(빈손 쪽)에 붙어 손을 잡는다
       // 연인은 같은 손잡기를 쓴다 (walk-style.js coupleHold, 추정). 아이가 이미 그 손을 잡고 있으면 양보
       const cpl = !!(g && !g.ab && a.cmp && a.npc && g.npc && !isKid(a.npc) && !(g.hihK && g.hihK !== a && g.hihT > simT - .3) && coupleHold(a.hs0, g.hs0, a.npc.age, g.npc.age, a.npc.sex === T.ch.sx[0], g.npc.sex === T.ch.sx[0], g.activity, simT));
-      a.hih = !!(g && !g.ab && (isKid(a.npc) && ((a.npc.age ?? 9) <= 8 || (a.npc.age ?? 9) <= 11 && (a.xg || g.xg || a._crossWalk || g._crossWalk || a.re || g.re)) && !(a.kdash > simT) || cpl) && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
+      a.hih = !!(g && !g.ab && a.st?.scene !== 'child' && (isKid(a.npc) && ((a.npc.age ?? 9) <= 8 || (a.npc.age ?? 9) <= 11 && (a.xg || g.xg || a._crossWalk || g._crossWalk || a.re || g.re)) && !(a.kdash > simT) || cpl) && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
       if (a.hih) g.hihK = a, g.hihT = simT;
       // 아이와 걷는 보호자는 아이 걸음에 맞추고, 아이가 1.2 m 넘게 처지면 점점 늦추고 6 m 넘게 처지면 서서 기다린다 (어른이 아이와 걸으면 느려진다; 크기는 추정)
       // 일행 걸음 (Moussaid 외 2010, PLoS ONE: 낮은 밀도에서 속도 = 1.26 - .04 x 일행 수 m/s): 리더는 따라오는 동료 수만큼 조금 느리게 걷는다 (2명 3%, 3명 7%). 아이와 걷는 보호자는 아래 아이 걸음 규칙
@@ -3401,7 +3400,7 @@ export function createNpcManager(
         // Come to rest in front of a passer just as for a friend.
         // At high frame rates even 5 cm can be several steps.
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
-        const meeting = s.peer && (!s.scene || s.scene === 'ask' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye');
+        const meeting = s.peer && (!s.scene || s.scene === 'ask' || s.scene === 'way' || s.scene === 'child' || s.scene === 'elder' || s.scene === 'friend' || s.scene === 'quarrel' || s.scene === 'dropped' || s.scene === 'seeoff' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye');
         const stride = (s.v || a.spd) * dt;
         if (r2 > (meeting ? .0001 : s.scene ? min(.05, stride) : .15)) {
           let stp = min(r2, stride); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2;
@@ -3409,9 +3408,16 @@ export function createNpcManager(
           const sv = r2 > .9 && a._walk && flow.steer(a, lx, lz, a.spd, dt);
           if (sv && (sv.fx * lx + sv.fz * lz) > .3 && swOk(a.x + sv.fx * stp, a.z + sv.fz * stp, 1)) { lx = sv.fx; lz = sv.fz; }
           // street-scenes.js: they turn before they set off, and keep their heading beside somebody they walk with (s.go)
-          if (meeting) stp = meetStride(a, lx, lz, r2, s.v || a.spd, dt);
-          if (s.go && r2 < .8) { a.x += lx * stp; a.z += lz * stp; lx = sin(s.yaw); lz = cos(s.yaw); lk = 6; }
-          else { if (!meeting) { if (s.scene) stp *= turnStride(a, lx, lz, dt); else lk = 6; } a.x += lx * stp; a.z += lz * stp; }
+          if (s.go && r2 < .8) {
+            a.x += lx * stp; a.z += lz * stp; lx = sin(s.yaw); lz = cos(s.yaw);
+            if (meeting) turnStride(a, lx, lz, dt); else lk = 6;
+          }
+          else {
+            if (meeting && !s.follow) stp = meetStride(a, lx, lz, r2, s.v || a.spd, dt);
+            else if (s.scene) stp *= turnStride(a, lx, lz, dt);
+            else lk = 6;
+            a.x += lx * stp; a.z += lz * stp;
+          }
           mv = true; a.wt += dt;
         }
         else {
@@ -3518,7 +3524,9 @@ export function createNpcManager(
       }
       if (!(a.wt > 0)) { a.restYaw = null; a.ph = 0; a.smk = 0; }
       const busy = mv || kr || re || a.plazaLook || a.st?.peer || nc || tk || gr || hl || spc || arriving || glance || linger || a.wv > 0;
-      if (a.snackAt != null) {
+      if (a.st?.sharedMeal) {
+        a.snack = a.st.sharedMeal.bite(!busy && !isR && wxm !== 'snow' && !(a.gm > simT));
+      } else if (a.snackAt != null) {
         if (isR || wxm === 'snow') {
           // 받기 전에는 대기만 멈춘다. 우산을 펴느라 내려놓은 꼬치는 다시 꺼내지 않는다.
           a.snackAt = simT - dt < a.snackAt ? a.snackAt + dt : null;

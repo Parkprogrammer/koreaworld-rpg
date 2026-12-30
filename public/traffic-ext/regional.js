@@ -737,8 +737,8 @@ export function busDoors(T, scene, agents, now = Infinity, inside = null) { // i
     doorIM = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ color: 0x16191d }), 64);
     doorIM.name = 'regional-bus-doors'; doorIM.frustumCulled = false; doorIM.count = 0; scene?.add(doorIM);
   }
-  const M = doorIM._m ||= new T.Matrix4(), A = doorIM._a ||= new Array(16);
-  let n = 0;
+  const attr = doorIM.instanceMatrix, A = doorIM._a ||= new Float32Array(16);
+  let n = 0, changed = false;
   for (const a of agents) {
     const m = a.motion;
     if (!(a.isBus || a.hw) || a === inside || !a.active || !(m[2] > 0) || !a._dw || a._leaf || n + 2 > 64) continue; // _leaf: 가까운 버스는 bus-doors.js가 문짝을 접는다
@@ -750,13 +750,30 @@ export function busDoors(T, scene, agents, now = Infinity, inside = null) { // i
     // forward (m[7], m[8]) = (sin yaw, cos yaw), right of travel (-cos, sin); box: x across the bus, y up, z along it
     const fx = m[7], fz = m[8], rx = -fz, rz = fx, hw = (a.kind === 'coach' ? FLANK_COACH : FLANK_BUS) + 0.008, F = formOf(a), H = F ? F.top - DOOR_Y : DOOR_H;
     // a coach has one door, ahead of the front axle
-    for (const g of oneDoor(a) ? [0] : [0, 1]) {
+    for (let g = 0, gates = oneDoor(a) ? 1 : 2; g < gates; g++) {
       const o = gateZ(a, g), w = (F ? F.gates[g][1] - F.gates[g][0] : DOOR_W) * f;
-      A.splice(0, 16, fz * DOOR_T, 0, -fx * DOOR_T, 0, 0, H, 0, 0, fx * w, 0, fz * w, 0, m[4] + fx * o + rx * hw, m[5] + DOOR_Y + H / 2, m[6] + fz * o + rz * hw, 1);
-      doorIM.setMatrixAt(n++, M.fromArray(A));
+      // Compare the actual Float32 values. During a stop the clock ticks
+      // but the fully open doors can keep their previous GPU matrices.
+      A[0] = fz * DOOR_T; A[2] = -fx * DOOR_T; A[5] = H;
+      A[8] = fx * w; A[10] = fz * w;
+      A[12] = m[4] + fx * o + rx * hw; A[13] = m[5] + DOOR_Y + H / 2;
+      A[14] = m[6] + fz * o + rz * hw; A[15] = 1;
+      const offset = n++ * 16;
+      for (let i = 0; i < 16; i++) {
+        if (Object.is(attr.array[offset + i], A[i])) continue;
+        attr.array.set(A, offset);
+        changed = true;
+        break;
+      }
     }
   }
-  if (n || doorIM.count) { doorIM.count = n; doorIM.instanceMatrix.needsUpdate = true; }
+  // A growing batch may expose slots skipped by an earlier partial upload.
+  if (changed || n > doorIM.count) {
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0, n * 16);
+    attr.needsUpdate = true;
+  }
+  doorIM.count = n;
 }
 
 // [BLDG-B] Intercity coaches at regional bus terminals (estimated: no real coach timetable or terminal bay data). Terminals are the
@@ -1568,7 +1585,7 @@ export function regionalWays(ways) {
 // lane and signal rules and keep a private scratch object for phase readings.
 export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, throughEnd, unseen, corridorOffset, getData }) {
   const { nodes, edges, lights, edgeBuckets } = graph, _sigOut = {}, survey = getData ? createSignalPacks((f, signal) => getData('data/regional-signals/' + f, signal)) : null;
-  const turns = getData && createTurnRules(graph, f => getData('data/regional-turns/' + f), agents); // 회전 금지 (OSM), graph.tb에 넣는다
+  const turns = getData && createTurnRules(graph, (f, signal) => getData('data/regional-turns/' + f, signal), agents); // 회전 금지 (OSM), graph.tb에 넣는다
   let signals = null; // what the last street graph took from the survey
   // Posted speed limits outside Seoul (speed-survey/packs.js): the module and its tiles are asked for with the first regional graph,
   // which waits for them a second at most. After that the estimate serves and a later arrival rebuilds the graph (late).

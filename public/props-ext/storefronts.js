@@ -256,14 +256,18 @@ export function createStorefronts({ THREE }, scene) {
   // Keep this index independent of UV/room order. Inside a streamed tile
   // the old door instances and the replacement wall may coexist briefly.
   const sillKey = (x, z) => Math.round(x * 20) + ',' + Math.round(z * 20);
+  let motel = null; const floorTurn = () => scene.userData?.marketFloorTurn || 0;
+  const guest = { get rev() { return (motel?.rev || 0) + floorTurn(); }, at: (x, z) => !!motel?.at(x, z) || !!globalThis.__marketFloor?.(x, z, 0) };
   const stats = globalThis.__storefronts = {
     sills: null,
     sillAt(x, z) { return this.sills?.size ? this.sills.get(sillKey(x, z)) : null; },
     // The fronts of the bays of the wall whose middle is (x, z), as in the data. null until the files of this district have come.
     get ready() { return !!(find || detail); }, wallAt, wallSet: {},
-    leaves: [], thresholds: [], bays: 0, upper: 0, total: 0, triangles: 0, longest: 0, get rev() { return rev + (this.guest?.rev || 0); }, // guest: { rev, at(x, z) }, bays that another module fits out (motels.js)
+    leaves: [], thresholds: [], bays: 0, upper: 0, total: 0, triangles: 0, longest: 0, get rev() { return rev + this.guest.rev; },
+    // Bays that another module fits out: a motel (motels.js sets its { rev, at(x, z) }) or a market (markets/floor.js).
+    set guest(g) { motel = g; }, get guest() { return guest; },
     // Does the bay whose middle is near (x, z) have a front of its own?
-    owns(x, z) { for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) for (const p of known.get(Math.round(x / 2) + a + ',' + (Math.round(z / 2) + b)) || []) if (Math.hypot(p[0] - x, p[1] - z) < p[2] * .5) return true; return !!this.guest?.at(x, z); },
+    owns(x, z) { for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) for (const p of known.get(Math.round(x / 2) + a + ',' + (Math.round(z / 2) + b)) || []) if (Math.hypot(p[0] - x, p[1] - z) < p[2] * .5) return true; return this.guest.at(x, z); },
   };
   const PERIOD = 12;
   let displayed = [];
@@ -381,7 +385,7 @@ export function createStorefronts({ THREE }, scene) {
     const all = [], above = [], g = G(), coll = g.streamer.collider;
     for (const row of rows) {
       const [list, parts] = yield* baysOf(...row);
-      for (const b of list) all.push(b);
+      for (const b of list) if (!guest.at(b[0], b[1])) all.push(b);
       for (const b of parts) above.push(b);
       yield;
     }
@@ -539,8 +543,8 @@ export function createStorefronts({ THREE }, scene) {
       // An unlabelled workshop follows the print trade (estimate). Any
       // actual tenant's own schedule takes precedence, including at noon.
       const api = g.interact, shift = api?.shopSchedule?.(null, 'print')?.(api.metroHour());
-      const k = [Math.round(p.x / STEP), Math.round(p.z / STEP), shutterKey(dark, rate), g.streamer.relief.hoursRevision, shift, partsOff(g, Q.get('relief')), ...rows.map(([, geo, signs, faces]) => geo.id + '.' + (signs?.id ?? '') + (faces ? 'w' : ''))].join();
-      if (k !== key) { key = k; job = { run: build(p.x, p.z, dark, rate, rows, shift), hours: g.streamer.relief.hoursRevision }; stats.longest = 0; }
+      const k = [Math.round(p.x / STEP), Math.round(p.z / STEP), shutterKey(dark, rate), guest.rev, g.streamer.relief.hoursRevision, shift, partsOff(g, Q.get('relief')), ...rows.map(([, geo, signs, faces]) => geo.id + '.' + (signs?.id ?? '') + (faces ? 'w' : ''))].join();
+      if (k !== key) { key = k; job = { run: build(p.x, p.z, dark, rate, rows, shift), guest: guest.rev, hours: g.streamer.relief.hoursRevision }; stats.longest = 0; }
     }
     if (!job) return;
     const t0 = performance.now();
@@ -549,7 +553,7 @@ export function createStorefronts({ THREE }, scene) {
       if (r.done) {
         // A distant tile loading elsewhere in this district must not
         // starve this view. Recheck only walls the result actually draws.
-        if (job.hours !== g.streamer.relief.hoursRevision || !current(r.value.hosts, tiles) || Math.hypot(p.x - r.value.ox, p.z - r.value.oz) > RANGE) {
+        if (job.guest !== guest.rev || job.hours !== g.streamer.relief.hoursRevision || !current(r.value.hosts, tiles) || Math.hypot(p.x - r.value.ox, p.z - r.value.oz) > RANGE) {
           job = null; key = ''; wait = PERIOD - 1; break;
         }
         show(r.value); displayed = r.value.hosts; job = null;

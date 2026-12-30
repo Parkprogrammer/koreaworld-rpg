@@ -72,6 +72,9 @@ import { createScenery as unhungView } from '../public/app-ext/north-unhung-nurs
 import { createScenery as unhungStock } from '../public/app-ext/north-unhung-stock.js';
 import { myongsasimni } from '../public/app-ext/north-world.js';
 import { createScenery as myongsasimniView } from '../public/app-ext/north-myongsasimni-concourse.js';
+import { songgok } from '../public/app-ext/north-world.js';
+import { createScenery as songgokView } from '../public/app-ext/north-songgok-orchard.js';
+import { createScenery as chongjinView } from '../public/app-ext/north-chongjin-forecourt.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -252,6 +255,9 @@ try{
   points.push([kowon.x,kowon.z],[kowon.x-99,kowon.z-25],[kowon.x+126,kowon.z-16]);
   points.push([unhung.x,unhung.z],[unhung.x-154,unhung.z-132],[unhung.x+304,unhung.z+111],[unhung.x+83,unhung.z-166]);
   points.push([myongsasimni.x,myongsasimni.z],[myongsasimni.x-87,myongsasimni.z-176],[myongsasimni.x+107,myongsasimni.z+186]);
+  points.push([songgok.x,songgok.z],[songgok.x-119,songgok.z-179],[songgok.x+44,songgok.z+16]);
+  const stationYard=world.north.sites.find(p=>p.key==='chongjinStation');
+  for(const dz of [-166,0,166])points.push([stationYard.x,stationYard.z+dz]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -5890,6 +5896,152 @@ try{
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
     }
+  }
+  // Songgok. Step off the road, pass between the cases and reach
+  // the row ends along both cross paths.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='과일군 송곡리 과수원');
+    assert.equal(place?.en,'Songgok-ri Orchard, Kwail County');
+    assert.match(n.walls(-355,-189),/north-songgok-block\.js$/);
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X+177197.10597,Z+94384.09938)<.075);
+    assert.ok(Math.cos(Math.atan2(5.7198,5.80315)+yaw)>.999);
+    const {x,z,angle}=songgok,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const view=songgokView({T,scene,collider,sites:[songgok],terrain:n.terrain});
+    await view.ready;
+    const mesh=scene.getObjectByName('KP Songgok orchard');
+    const crew=scene.getObjectByName('KP Songgok sorters');
+    const g=mesh.geometry,h=g.attributes.uv,still=measure(mesh,true,false,true);
+    const moving=measure(crew,false,false,true);
+    const tris=still.tris+moving.tris,bytes=still.bytes+moving.bytes;
+    assert.ok(tris<43500&&bytes<1470000);
+    assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+    const fall=()=>({k:'autumn',a:.15});
+    const pos={x:X,z:Z},empty=g.drawRange.count,b=collider.extra.length;
+    view.watch(fall);
+    const [u,v]=at(-16.6725,-17.222);
+    view.frame(1,{x:u,z:v},11);
+    assert.ok(!crew.visible&&b===collider.extra.length);
+    view.frame(45,pos,7.5);
+    assert.ok(crew.visible&&collider.extra.length===b+2);
+    assert.ok(empty<g.drawRange.count&&g.drawRange.count===g.index.count);
+    const fruit=crew.skeleton.bones.find(q=>q.name==='0/fruit');
+    const start=fruit.position.clone();
+    view.frame(931,pos,12);
+    assert.ok(start.distanceTo(fruit.position)>.128);
+    let count=0;
+    function visit(a,b,m,n){
+      const steps=Math.ceil(Math.hypot(m-a,n-b)/.134);
+      for(let i=0;i<=steps;i++){
+        const [x,z]=at(a+(m-a)*i/steps,b+(n-b)*i/steps);
+        assert.ok(!collider.push({x,z},.396,surfaceAt(x,z)+.47));
+        count++;
+      }
+    }
+    visit(-20.165,-12.151,-14,-12);
+    visit(-24.1,-15.297,-7.425,-15.297);
+    visit(-22.217,-18.632,-7.82,-18.632);
+    visit(-3.614,-9,-3.74,-171);
+    visit(-6.263,-13.102,15.429,-13.102);
+    visit(6.701,-16.543,28.491,-16.543);
+    visit(15.992,-10.198,15.965,-19.613);
+    visit(-119,-59.489,79,-59.489);
+    visit(-119,-115.859,40,-115.859);
+    view.frame(950,pos,17.5);
+    assert.ok(!crew.visible&&collider.extra.length===b);
+    assert.equal(g.drawRange.count,g.index.count);
+    const marks=h.array.slice();
+    view.watch({k:'autumn',a:.88});view.frame(1400,pos,11);
+    assert.ok(!crew.visible&&g.drawRange.count===empty);
+    view.watch({k:'bare'});view.watch({k:'spring'});view.watch(fall);
+    assert.deepEqual(h.array,marks);
+    view.dispose();view.dispose();
+    assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Songgok orchard lanes, sorting, apple load and disposal',tris,'triangles',bytes,'bytes',count,'steps');
+  }
+
+  // Chongjin. Walk the two aisles, the gap beside the seats and
+  // the four lowered approaches to the centre of the green.
+  {
+    const {x,z,angle}=stationYard,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const make=()=>chongjinView({T,scene,collider,sites:[stationYard],terrain:world.north.terrain});
+    const first=make();
+    first.dispose();
+    await first.ready;
+    assert.equal(scene.children.length,0);
+    const view=make();
+    await view.ready;
+    const mesh=scene.getObjectByName('KP Chongjin forecourt');
+    const {geometry:g,material:{map,emissiveMap}}=mesh;
+    const stats=measure(mesh,true,false,true);
+    const {width,height}=emissiveMap.image;
+    const porter=scene.getObjectByName('KP Chongjin porter');
+    const moving=measure(porter,false,false,true);
+    const bytes=stats.bytes+Math.ceil(width*height*16/3)
+      +moving.bytes+porter.skeleton.bones.length*64;
+    assert.ok(stats.tris+moving.tris<52000&&bytes<1900000);
+    const [u,w]=at(-2,52),spot={x:u,z:w};
+    view.frame(15000,spot,7.49);
+    assert.ok(!porter.visible);
+    let freed=0,count=0;
+    emissiveMap.addEventListener('dispose',()=>freed++);
+    const v=map.version;
+    view.watch({k:'spring'},13);view.watch({k:'spring'},13);
+    assert.equal(map.version,v+1);
+    view.watch({k:'bare'},21);
+    assert.ok(g.drawRange.count<g.index.count);
+    view.watch({k:'summer'},12);
+    assert.equal(g.drawRange.count,g.index.count);
+    view.frame(15000,spot,7.5);
+    assert.ok(porter.visible);
+    const wheel=porter.skeleton.bones[0].position;
+    const point=wheel.clone(),gear=porter.geometry;
+    assert.ok(gear.drawRange.count<gear.index.count);
+    view.frame(16000,spot,9);
+    assert.ok(wheel.distanceTo(point)>.9);
+    view.frame(15000,spot,9);
+    assert.ok(wheel.distanceTo(point)<1e-6);
+    const [px,pz]=at(point.x,point.z);
+    view.frame(15000,{x:px,z:pz},12);
+    assert.ok(!porter.visible);
+    view.watch({k:'bare'},12);view.frame(15000,spot,12);
+    assert.ok(porter.visible);
+    assert.equal(gear.drawRange.count,gear.index.count);
+    view.frame(15000,spot,18);
+    assert.ok(!porter.visible);
+    function walk(u,v,a,b){
+      const n=Math.ceil(Math.hypot(u-a,v-b)/.124);
+      let prev;
+      for(let i=0;i<=n;i++){
+        const [x,z]=at(u+i*(a-u)/n,v+i*(b-v)/n);
+        const y=Math.max(surfaceAt(x,z),view.surface.floor(x,z)??-Infinity);
+        assert.ok(Math.abs(y-(prev??y))<.162);
+        assert.ok(!collider.push({x,z},.397,y+.47));
+        prev=y;count++;
+      }
+    }
+    for(const d of [-1.51,0,1.51]){
+      walk(-2.17+d,26.72,-2.17+d,78.67);
+      walk(-29.49,52.86+d,25.04,52.86+d);
+      walk(-28.12,-21+d,28.12,-21+d);
+    }
+    for(const d of [-.49,0,.49]){
+      walk(-123,-41.12+d,-106,-42.14+d);
+      walk(-106,-42.14+d,0,-43.97+d);
+      walk(0,-43.97+d,128,-45.16+d);
+      walk(-32,18.38+d,32,18.38+d);
+      walk(26.818+d,21.397,26.818+d,9.759);
+      walk(32.861+d,21.397,32.861+d,9.759);
+    }
+    view.dispose();view.dispose();
+    assert.equal(freed,1);assert.equal(stats.getReleased(),3);
+    assert.equal(moving.getReleased(),2);
+    assert.equal(view.surface.floor(...at(0,-41)),undefined);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Chongjin square and porter',stats.tris+moving.tris,'triangles',bytes,'bytes',count,'steps');
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
