@@ -1,4 +1,4 @@
-export { refineMeter } from './meter-mesh.js';
+export { refineMeter, patchHalf } from './meter-mesh.js';
 
 // YDM1 stores signed centimetre deltas split into low and high byte planes.
 export function decodeMeter(buf, offset, heights, cover) {

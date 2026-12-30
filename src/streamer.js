@@ -50,6 +50,7 @@ import { createTilePresentation, attachTrees, detachTrees, isTilePresented } fro
 import { createShellPool, SMALL, planes } from './shell-pool.js';
 import { restBuilders } from './builder-rest.js';
 import { createHorizon } from './horizon.js';
+import { signView } from './sign-view.js';
 import { skylineBox, skylineView } from './skyline-view.js';
 import { loadWorkerData, packTreeClear, shopRows } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
@@ -973,9 +974,13 @@ const t45Uv = sh => { sh.vertexShader = pFrag(sh.vertexShader, SH?.misc?.t45v); 
 // v*L: world position minus the uR01O anchor, built from the model matrix translation so fine detail keeps float precision far from Seoul
 const wvV = (s, p, h = SH.misc.gl[6]) => pFrag(s, [['common', `varying vec3 v${p}W,v${p}N,v${p}L;${SH.misc.r03u}`], [h, `v${p}W=(modelMatrix*vec4(transformed,1.)).xyz;v${p}N=normalize(mat3(modelMatrix)*objectNormal);v${p}L=mat3(modelMatrix)*transformed+(modelMatrix[3].xyz-uR01O);`]]);
 const hookM = (m, k, fn) => { m.onBeforeCompile = fn; m.customProgramCacheKey = () => k; return m; };
+// Static shell pages and the terrain overview already use world coordinates. Avoid fetching
+// a zero draw ID and four identity-matrix columns per vertex. Coloured archetypes still move.
+const worldVertices = s => pFrag(s, [['common', '#ifndef USE_BATCHING_COLOR\n#undef USE_BATCHING\n#endif']]);
 const pTerr = (sh, c = '', col = '', rgh = '', nrm = '') => {
   const T = SH?.terrain || ['', '', '', ''], gl = SH.misc.gl; Object.assign(sh.uniforms ||= {}, _px, SG_U);
   sh.vertexShader = wvV(T[5] ? pFrag(sh.vertexShader, [['begin_vertex', T[5]]]) : sh.vertexShader, 'Tr');
+  if (globalThis.__koopLite?.plain) sh.vertexShader = worldVertices(sh.vertexShader);
   sh.fragmentShader = pFrag(sh.fragmentShader, [['common', T[0] + c], [gl[7], T[1] + col], [gl[8], T[2] + rgh], [gl[9], T[3] + nrm], [gl[10], gl[1]], ['lights_fragment_end', T[6] || ''], ['opaque_fragment', T[4] || '']]);
 };
 // 땅의 철: 풀과 숲(초록이 도는 땅색)만 겨울엔 마른 잔디와 낙엽 숲의 누런 갈색으로, 단풍철엔 조금 누렇게. 소나무 숲이 섞여 있어 다 바꾸지 않는다(겨울 75%).
@@ -1988,7 +1993,7 @@ export function jobStages(inFl, tInFl, now = () => performance.now()) {
   };
 }
 
-export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch = null, msaa = false) {
+export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch = null, msaa = false, multi = false) {
   const UI = SH.ui, SS = UI.stS, NM = SS.nm;
   const root = Object.assign(new THREE.Group(), { name: NM[1] }), tGrp = Object.assign(new THREE.Group(), { name: NM[2] });
   scene.add(root, tGrp);
@@ -2032,9 +2037,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   for (const [mk, ck, ui, vp, vh, fk, t4] of UI.hk) hookM(mats[mk], ck, (s, renderer) => {
     Object.assign(s.uniforms, uS[ui], _px, mk === 'wall' ? wallLight : mk === 'road' ? null : glazing);
     s.vertexShader = vp === 'r01v' ? pFrag(s.vertexShader, SH?.misc?.r01v) : wvV(s.vertexShader, vp, vh || undefined);
-    // Static shells already carry world coordinates. Only the coloured
-    // archetype batches in arch-instancing need per-draw transforms.
-    if (mk === 'wall') s.vertexShader = pFrag(s.vertexShader, [['common', '#ifndef USE_BATCHING_COLOR\n#undef USE_BATCHING\n#endif']]);
+    if (mk === 'wall' || globalThis.__koopLite?.plain) s.vertexShader = worldVertices(s.vertexShader);
     if (vh === 'rd') s.vertexShader = pFrag(s.vertexShader, [['common', SH.misc.gl[4]], ['worldpos_vertex', SH.misc.gl[5]]]);
     s.fragmentShader = pFrag(s.fragmentShader, SH?.[fk]); if (t4) t45Uv(s);
     if (mk === 'road') {
@@ -2833,7 +2836,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // 시작과 순간이동 때 한꺼번에 읽는 청크들은 같은 글자 아틀라스를 쓴다.
   // 글자를 모두 채운 뒤 한 번만 전송하고 밉맵을 만든다.
   let initialAtlas;
-  const attSign = (e, sm, batch = false) => { sgRev++; if (batch) initialAtlas = sm.material.map; else zeroHitch?.initTexture?.(sm.material?.map); e.group.add(sm); e.signMesh = sm; e.ps = null; };
+  const attSign = (e, sm, batch = false) => { sgRev++; if (multi) signView(sm, horizon); if (batch) initialAtlas = sm.material.map; else zeroHitch?.initTexture?.(sm.material?.map); e.group.add(sm); e.signMesh = sm; e.ps = null; };
   const reqDefSigns = (k, e) => {
     if (e.sf || !(e.m?.sFile || commSignsMap.has(k)) || (!e.m.kr && seoulShops.waiting(k))) return;
     e.sf = true;
@@ -2879,7 +2882,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (lod === 'near') {
       if ((m.sFile || commSignsMap.has(k)) && sg === null) ps = undefined;
       else if (sg?.length || group.userData.shopGeo) {
-        if (i && signWidthsReady) { signMesh = buildSignChunkMesh(sg, heightAt, sgI, sCtx(group, b.coll, k)); if (signMesh) { initialAtlas = signMesh.material.map; group.add(signMesh); } }
+        if (i && signWidthsReady) { signMesh = buildSignChunkMesh(sg, heightAt, sgI, sCtx(group, b.coll, k)); if (signMesh) { if (multi) signView(signMesh, horizon); initialAtlas = signMesh.material.map; group.add(signMesh); } }
         else ps = sg || [];
       }
     }
@@ -2952,7 +2955,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (trace) performance.mark(trace + '/start');
     const start = trace && performance.now();
     for (const show of batch) show();
-    packTrees(camera);
+    // The tick already packed the trees. A terrain mask alone changes
+    // no stands. Street changes still reach this very draw.
+    if (treeDirty) packTrees(camera);
     if (trace) {
       const end = performance.now();
       performance.mark(trace + '/end');
@@ -3491,7 +3496,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     setWeatherPbr, ensurePbrTextures: () => Promise.race([Promise.all([pbrP, tGlbP]), new Promise(r => setTimeout(r, 25000))]).then(() => pbrTexs) /* late pictures and trees take their place by themselves */, getPbrTextures: () => pbrTexs,
     // Called when the start button is up. A fast line brings the full ground pictures at once, a slow one after the city around the player.
     sharpenGround(renderer) {
-      if (!renderer.isWebGLRenderer) return;
+      if (!renderer.isWebGLRenderer || globalThis.__koopLite?.plain) return;
       import(/* @vite-ignore */ new URL('lib/ground-scans.js', document.baseURI).href).then(({ fullScans, quietLine, lineRate }) => {
         const fast = lineRate(performance.getEntriesByType('resource')) > 3000, cover = document.getElementById('loading'); // 24 Mbit/s
         return fullScans({

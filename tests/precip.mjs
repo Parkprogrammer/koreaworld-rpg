@@ -2,7 +2,24 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../src/three-ns.js';
 import { createWeatherSystem } from '../src/weather.js';
-import { BOXES, COUNT, PERIOD, WRAP, createPrecip, dropAt, layerOf, wrap } from '../public/app-ext/precip.js';
+import { BOXES, COUNT, PERIOD, WRAP, createPrecip, dropAt, layerOf, sheetPixels, wrap } from '../public/app-ext/precip.js';
+
+{ // The distant rain texture must leave clear space, including next to lights.
+  let seed = 7, draws = 0;
+  const rgba = sheetPixels(() => { draws++; return (seed = seed * 16807 % 2147483647) / 2147483647; });
+  let clear = 0, bright = 0;
+  for (let i = 1; i < rgba.length; i += 4) {
+    if (rgba[i] === 0) clear++;
+    if (rgba[i] > 128) bright++;
+  }
+  assert.ok(clear > rgba.length / 4 * .65, 'no continuous veil between streaks');
+  assert.ok(bright > rgba.length / 4 * .01, 'enough distinct bright streaks');
+  assert.equal(draws, 2032, 'keep later snow and splash seeds unchanged');
+  // Force every footprint across the lower right corner of the repeating tile.
+  const edge = sheetPixels(() => 1 - 2 ** -32);
+  const n = Math.sqrt(edge.length / 4);
+  assert.ok(edge[4 * n + 1] && edge[4 * (2 * n - 1) + 1], 'wrap both axes');
+}
 
 const wait = ms => new Promise(r => setTimeout(r, ms)), P = new THREE.Vector3(0, 1.7, 0), wind = { x: 2, y: 0, z: 1 };
 const camera = new THREE.PerspectiveCamera(60, 16 / 9, .1, 1000);
@@ -16,6 +33,16 @@ const shown = s => { const n = []; s.traverse(o => { if (o.name.startsWith('prec
   for (const m of ['clear', 'wind', 'haze']) { W.setWeather(m, true); run(3); await wait(30); run(3); assert.equal(names(scene), '', m); }
   W.setWeather('rain', true); run(1); await wait(150); run(3); assert.equal(shown(scene), 'rain,splash');
   W.setWeather('snow', true); run(60); assert.equal(shown(scene), 'snow');
+  const material = scene.getObjectByName('precip-snow').material;
+  const pixels = material.uniforms.uSheet.value.image.data;
+  let holes = 0, flakes = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i] === 0) holes++;
+    if (pixels[i] > 100) flakes++;
+  }
+  assert.ok(holes > pixels.length / 4 * .65, 'clear space between distant flakes even under a lamp');
+  assert.ok(flakes > pixels.length / 4 * .005, 'keep bright flakes');
+  assert.doesNotMatch(material.vertexShader, /grain = .*uPx/, 'zoom cannot change the repeat count');
   W.setWeather('clear', true); run(60); assert.equal(shown(scene), '', 'nothing drawn after it stops');
   assert.equal(names(scene), 'rain,snow,splash');
   W.dispose(); assert.equal(names(scene), '');

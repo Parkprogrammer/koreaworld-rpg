@@ -1,5 +1,5 @@
 import { transferPins, insertTransfer, changeDetails, choices, kinds, loadBoard, loadDirectory, loadLinks, ridePoints } from './coach-data.js';
-import { coachOptions, insertRide } from './link-pairs.js';
+import { coachOptions, insertRide, noDirectReturn } from './link-pairs.js';
 import { button, itinerary } from './view.js';
 import { MAX_STOPS, units } from './plan.js';
 
@@ -62,9 +62,16 @@ export async function linkGuide(command, value, state, context) {
   }
 
   let { data, leg, results, services, index, changes, detail } = state;
+  // A short list often repeats the same endpoint for every connection.
+  // Share labels only while rendering this response, never across locales.
+  const names = globalThis.__i18n?.on ? new Map() : null;
   const name = id => {
+    const cached = names?.get(id);
+    if (cached !== undefined) return cached;
     const [label, , , , side] = data.places[id];
-    return enN(label) + (side === undefined ? '' : ' (' + ['N','NE','E','SE','S','SW','W','NW'][side] + ')');
+    const text = enN(label) + (side === undefined ? '' : ' (' + ['N','NE','E','SE','S','SW','W','NW'][side] + ')');
+    names?.set(id, text);
+    return text;
   };
   const route = ({ from, to }) => name(from) + ' → ' + name(to);
   const legs = button(transfer ? 'linktransfer' : 'link', '다른 구간 선택');
@@ -74,6 +81,8 @@ export async function linkGuide(command, value, state, context) {
       data = await loadDirectory(context);
       const graph = await loadLinks(data, context);
       ({ results, changes } = coachOptions(data, graph, stops[leg], stops[leg + 1]));
+      // Keep at most eight encoded rows until the user chooses a direct ride.
+      for (const pair of results) pair.returnRow = graph.links[pair.to];
     } catch {
       signal.throwIfAborted();
       return show(legs + retry(command + ':' + leg));
@@ -124,11 +133,16 @@ export async function linkGuide(command, value, state, context) {
       const pins = command === 'linkride' ? all : command === 'linkbays' ? middle : [arrival];
       return itinerary({ base, stops: insert(pins) }, context);
     }
-    const ride = (id, { row, at }) => '<b>' + kinds[row[0]] + ' ' + enN(row[1]) + '</b><b>' +
-      [name(id), ...row[4].slice(0, at + 1).map(([stop]) => name(stop))].join(' → ') + '</b>';
+    const label = '환승 승강장 간 추정 직선거리';
+    const distance = globalThis.__i18n?.tr?.(label) ?? label;
+    const ride = (id, { row, at }) => {
+      let line = '<b>' + kinds[row[0]] + ' ' + enN(row[1]) + '</b><b>' + name(id);
+      for (let i = 0; i <= at; i++) line += ' → ' + name(row[4][i][0]);
+      return line + '</b>';
+    };
     let html = menu + back + '<b>' + route({ from, to }) + '</b>' +
       '<b>게임 노선 자료입니다. 시간표와 환승 연결은 보장되지 않습니다.</b>' +
-      ride(from, first) + '<b>' + name(via) + ' 환승, 승강장 간 추정 직선거리 ' + units(gap) + '</b>' +
+      ride(from, first) + '<b>' + name(via) + ' / ' + distance + ' ' + units(gap) + '</b>' +
       ride(via, second);
     if (estimates) html += '<b>정류장 순서가 추정된 노선이 포함됩니다.</b>';
     // Keep the single arrival action on short itineraries too. Preview
@@ -170,6 +184,7 @@ export async function linkGuide(command, value, state, context) {
   }
   let html = previous + back + '<b>' + route(pair) + '</b>';
   html += '<b>게임 노선 자료이며 실시간 운행 정보가 아닙니다.</b>';
+  if (noDirectReturn(data.places, pair)) html += '<b>게임에서 이 두 정류장을 반대로 잇는 직행버스는 없습니다. 돌아갈 때는 다른 정류장이나 환승 경로를 찾아보세요.</b>';
   services.forEach((option, i) => {
     const { row, at } = option;
     html += '<b>' + kinds[row[0]] + ' ' + enN(row[1]) + '</b>';

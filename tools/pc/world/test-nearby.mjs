@@ -444,6 +444,18 @@ try {
   assert.throws(()=>gestureBlock({...both,gestures:[[...signal.slice(0,8),2]]}),/Invalid gesture/);
   assert.throws(()=>gestureBlock({...both,gestures:[[0,cues.thumb_up[0],1,.2,1,0,0,-1,1]]}),/Invalid gesture/);
   assert.deepEqual(show(lower),idle,'return to a relaxed grip');
+  // Read the screen normal in the same local coordinates as the two
+  // faces, in centimetres. Test both hands and both wardrobe rigs.
+  for (const side of [-1,1]) {
+    const shot=show([0,cues.selfie[0],side,1.6,1,0,0]);
+    for (const n of [56,28]) {
+      const [depth,x,,qz,nx,ny,w]=Array.from({length:7},(_,i)=>shot.readFloatLE(shot.length-n+4*i));
+      const yaw=Math.atan2(-2*(nx*qz+ny*w),2*(nx*nx+ny*ny)-1);
+      assert.ok(depth<-35 && -side*x>12 && -side*x<42,'hold the phone out between the friends');
+      for (const face of [0,-side*54])
+        assert.ok(Math.abs(yaw-Math.atan2(face-x,-depth))<Math.PI/4,'both friends face the screen');
+    }
+  }
   const selfie=[0,cues.selfie[0],-1,4,.96,0,0];
   const review=w=>show([0,cues.text[0],-1,w*.5,w,0,0,-1,selfie[3],selfie[4]]);
   assert.deepEqual(review(0),show(selfie),'keep the raised hand when looking at a selfie');

@@ -162,7 +162,7 @@ export function load() {
 export const sites = (L, x, z, r) => L.filter(s => hypot(s.x - x, s.z - z) < r + s.r);
 export function* build(s, env, out) { yield* KIND[s.t](s, env, out); }
 
-const WALK = 11.6, G0 = () => globalThis.__game; // height of the walk above the garden of time
+const G0 = () => globalThis.__game;
 const pathOf = (out, a, b, hw, rail = 0) => { const l = hypot(b[0] - a[0], b[2] - a[2]); if (l > .05) out.path(a[0], a[2], a[1], atan2(-(b[2] - a[2]), b[0] - a[0]), [[0, 0], [l, b[1] - a[1]]], hw, rail); };
 const wall = (out, a, b, top, r) => { const l = hypot(b[0] - a[0], b[1] - a[1]), n = max(1, ceil(l / (r * 1.8))); for (let i = 0; i <= n; i++) out.solid(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, r, top); };
 const clearAt = (env, x, z, r) => env.cover(x, z) !== 3 && env.free(x, z, r);
@@ -309,6 +309,9 @@ const KIND = {
   // below the deck. No depth is excavated into the game's 10 m terrain.
   * time({ e }, env, out) {
     const { far: S, near: N } = out, F = frame(TIME), at = (x, z) => env.H(...F(x, z)), bay = 41 / 6;
+    // The bays stream separately. Each needs the same level above the lower walk.
+    let WALK = 11.6;
+    for (let j = 0; j < 12; j++) WALK = max(WALK, at(2 + j * bay, 15.7) + 3.32);
     const moss = env.bare ? [.49, .43, .28] : [.28, .41, .15];
     for (let i = e * 3; i < e * 3 + 3; i++) {
       const u = 2 + i * bay, m = u + bay / 2, t = u + bay, slot = (i + (i < 6 ? 0 : 1)) % 3;

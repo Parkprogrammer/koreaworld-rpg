@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import * as NS from '../src/three-ns.js';
 import { sculpt, naturePool, CAP } from '../public/nature/kit.js';
+import { SKIN } from '../public/nature/surfaces.js';
 import '../scripts/lib/han-river.mjs';
 import { hanDecks } from '../src/han-geo.js';
 import { strip } from '../public/nature/index.js';
@@ -20,6 +21,18 @@ function crossing(s, ways) {
 
 const only = process.argv[2], dir = new URL('../public/nature/', import.meta.url), J = f => JSON.parse(fs.readFileSync(new URL('../public/data/' + f, import.meta.url)));
 const { origin: O } = JSON.parse(fs.readFileSync(new URL('../public/chunks/manifest.json', import.meta.url)));
+// Summit stone does not need UVs. A later net in the same batch still has its own coordinates.
+{
+  const face = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [.52, .51, .5]];
+  const sample = () => sculpt().skin('stone').tri(...face).skin().tri(...face);
+  const rock = sample().done(), net = () => ['net', { of: p => [p[0], p[1]] }];
+  assert.equal(rock.u, undefined);
+  assert.deepEqual(Array.from(rock.k.filter((_, i) => i % 4 === 2)), [20, 20, 20, 0, 0, 0]);
+  const mixed = sample().skin(...net()).tri(...face).done();
+  const alone = sculpt().skin(...net()).tri(...face).done();
+  assert.deepEqual(mixed.u.slice(12), alone.u);
+  assert.equal(mixed.k[26], SKIN.net);
+}
 // closed solids: signed volume > 0 when every face looks outwards
 {
   const vol = s => { const { p } = s.done(); let v = 0; for (let i = 0; i < p.length; i += 9) v += p[i] * (p[i + 4] * p[i + 8] - p[i + 5] * p[i + 7]) + p[i + 1] * (p[i + 5] * p[i + 6] - p[i + 3] * p[i + 8]) + p[i + 2] * (p[i + 3] * p[i + 7] - p[i + 4] * p[i + 6]); return v / 6; };
@@ -289,6 +302,13 @@ for (const f of fs.readdirSync(dir).filter(f => !/^(kit|surfaces|index|seoulsup-
     const out = { far: sculpt(), near: sculpt(), text(t, ...a) { assert.ok(typeof t === 'string' && a.slice(0, 7).every(Number.isFinite)); }, solid(...a) { assert.ok(a.every(Number.isFinite)); }, path(...a) { ways.push(a); }, crown(pool, ...a) { assert.ok(['pine', 'zelk', 'gink'].includes(pool) && a.every(Number.isFinite) && a[3] > 1 && a[3] < 40, 'crown of ' + s.k); } }, ways = [];
     for (const _ of m.build(s, env, out) || []);
     const t = out.far.tris + out.near.tris, a = out.far.done(), b = out.near.done(); for (const g of [a, b]) assert.ok(g.p.every(Number.isFinite), `${f} ${s.k}: not a number`);
+    if (m.id === 'hill-tops' && s.k === 'baegundae') {
+      for (const part of [a, b]) {
+        const tags = part.k.filter((_, i) => i % 4 === 2);
+        assert(tags.includes(SKIN.stone) && tags.includes(0), 'stone, flag and grass stay separate');
+        assert.equal(part.u, undefined);
+      }
+    }
     max = Math.max(max, t); n++; if (m.id === 'stream-stones' && s.kind < 2) crossing(s, ways);
   }
   assert.ok(max <= 6000, `${f}: ${max} triangles in one site`);

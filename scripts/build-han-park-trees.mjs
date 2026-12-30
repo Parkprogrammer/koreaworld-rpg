@@ -18,6 +18,7 @@ import { decodeTerrainTile, decodeChunk, RFLAG_BRIDGE } from '../src/chunk-forma
 import { setHanRiverData } from '../src/hanriver.js';
 import { bridgeSurfaceAt } from '../src/han-geo.js';
 import { dryHanBank } from '../src/streamer.js';
+import { local, UP, LOW, FALL } from '../public/nature/mulbit.js';
 import { pip } from '../public/props-ext/alley-life.js';
 import { edgeD } from '../public/props-ext/small-parks-seoul.js';
 import { OUTLINES } from '../public/sights/seoulham-ships.js';
@@ -41,6 +42,19 @@ const COVER = { 1: 1, 2: 1, 5: 1 }, over = (p, x0, z0, x1, z1) => p.x1 > x0 && p
 const parks = json('public/data/han-parks.json').parks.flatMap(p => { const holes = p.h.map(world); return p.o.map(o => ({ ...world(o), holes })); });
 for (const [, , x, z, yaw, L, W] of json('public/data/nature/han-park.json').courts) { const s = Math.sin(yaw / 1000), c = Math.cos(yaw / 1000), h = box2([[1, 1], [1, -1], [-1, -1], [-1, 1]].flatMap(([a, b]) => [(x + s * L / 2 * a + c * W / 2 * b) / 10, (z + c * L / 2 * a - s * W / 2 * b) / 10])); for (const p of parks) if (over(h, p.x0, p.z0, p.x1, p.z1)) p.holes.push(h); } // courts the map does not have
 
+// The park outline also contains Mulbit Square. In winter the basins
+// are empty, but the pavement, viewing slope and deck stay in place.
+// Trim the final list to keep the same tree spacing outside these edges.
+function mulbitPaving(x, z) {
+  const [s, v] = local(x, z);
+  if (s >= UP.s0 - 2.4 && s <= UP.s1 + 2 && v >= UP.v0 - 9.5 && v <= UP.v1 + (s < UP.s0 || s > UP.s1 ? 1 : 8)) return true;
+  if (s >= LOW.s0 - 2 && s <= FALL.s + FALL.n * FALL.run && v >= LOW.v0 - 1 && v <= LOW.v1 + 1) return true;
+  if (s >= -22 && s <= -12) return v >= UP.v0 && v <= UP.v1;
+  // The upper steps and the oblique approach between the surveyed rails.
+  const side = 12.25 + (-22 - s) / 4;
+  return s >= -44 && s < -22 && ((v >= 12 && v <= 20) || (v >= side && v <= side + 5));
+}
+
 export function build() {
   const cells = new Set(), out = [];
   for (const p of parks) for (let i = floor(p.x0 / TILE); i <= floor(p.x1 / TILE); i++) for (let j = floor(p.z0 / TILE); j <= floor(p.z1 / TILE); j++) cells.add(i + ',' + j);
@@ -63,7 +77,8 @@ export function build() {
     const pl = planter({ free, H: heightAt, river: true, only: true });
     for (const r of ways) if ((r.c === 6 || r.c === 7) && !r.bridge) for (const _ of pl.way(r.pts, r.w));
     for (const _ of pl.groves(x0, z0, x1, z1));
-    if (pl.out.trees.length) out.push({ i, j, trees: pl.out.trees });
+    const trees = pl.out.trees.filter(([x, , z]) => !mulbitPaving(x, z));
+    if (trees.length) out.push({ i, j, trees });
   }
   return out;
 }

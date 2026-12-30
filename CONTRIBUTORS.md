@@ -4,36 +4,35 @@
 
 [English](#contributors) | [한국어](#기여자)
 
-Who built KO-OP and how much, as of 2026-12-29. Thank you all. Points come only from the git history on `main` (work that passed the quality gate), computed by `scripts/credits.mjs`; nobody, human or AI, writes a number by hand.
+Who built KO-OP and how much, as of 2026-12-30. Thank you all. Points come only from the git history on `main` (work that passed the quality gate), computed by `scripts/credits.mjs`; nobody, human or AI, writes a number by hand.
 
 | # | Who | Points | Share | With AI | Commits | Recognition |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 4435.3 | 57.9% | 30.3% | 7443 | Pillar |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1511.1 | 19.7% | 15.8% | 2884 | Pillar |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1077.2 | 14.1% | 0.0% | 1141 | Pillar |
-| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 210.1 | 2.7% | 0.0% | 71 | Core contributor |
-| 5 | [usingcolor](https://github.com/usingcolor) | 205.2 | 2.7% | 100.0% | 69 | Core contributor |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 4561.3 | 57.9% | 29.5% | 7563 | Pillar |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1568.1 | 19.9% | 15.3% | 2940 | Pillar |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1098.8 | 13.9% | 0.0% | 1145 | Pillar |
+| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 218.5 | 2.8% | 0.0% | 76 | Core contributor |
+| 5 | [usingcolor](https://github.com/usingcolor) | 205.2 | 2.6% | 100.0% | 69 | Core contributor |
 | 6 | Codex | 138.4 | 1.8% | 0.0% | 110 | Core contributor |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.3% | 0.0% | 11 | Thanks list |
 | 8 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 0.3% | 0.0% | 6 | Thanks list |
 | 9 | [acensia](https://github.com/acensia) | 19.8 | 0.3% | 0.0% | 14 | Thanks list |
-| 10 | [codex](https://github.com/codex) | 8.5 | 0.1% | 0.0% | 1 |  |
+| 10 | [codex](https://github.com/codex) | 11.3 | 0.1% | 0.0% | 3 | Thanks list |
 | 11 | yj-yu | 8.3 | 0.1% | 0.0% | 1 |  |
 
-### This week (2026-12-23 to 2026-12-29)
+### This week (2026-12-24 to 2026-12-30)
 
 | # | Who | Points | Share of the week |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1530.5 | 41.2% |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1078.7 | 29.1% |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 592.4 | 16.0% |
-| 4 | [usingcolor](https://github.com/usingcolor) | 205.2 | 5.5% |
-| 5 | Codex | 138.4 | 3.7% |
-| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 106.7 | 2.9% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1366.4 | 39.4% |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1078.7 | 31.1% |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 529.1 | 15.2% |
+| 4 | [usingcolor](https://github.com/usingcolor) | 205.2 | 5.9% |
+| 5 | Codex | 138.4 | 4.0% |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 98.1 | 2.8% |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.7% |
-| 8 | [acensia](https://github.com/acensia) | 19.8 | 0.5% |
-| 9 | [codex](https://github.com/codex) | 8.5 | 0.2% |
-| 10 | yj-yu | 8.3 | 0.2% |
+| 8 | [acensia](https://github.com/acensia) | 18.7 | 0.5% |
+| 9 | [codex](https://github.com/codex) | 11.3 | 0.3% |
 
 Share is each person's points over all people's points. "With AI" is the part done through AI agents or machines working for that person. Recognition: Pillar 500+, Core contributor 100+, Thanks list 10+ points.
 
@@ -231,9 +230,11 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 ### [codex](https://github.com/codex)
 
-- Main areas: `tests`, `public/traffic-ext`, `public/hanriver`
+- Main areas: `tests`, `public/traffic-ext`, `public/hanriver`, `public/harbours`
 - Biggest pieces of work:
   - 2026-12-29 [b063366](https://github.com/yj-yu/koreaworld-rpg/commit/b063366cf3e01e2c88da72f08abb7f67cf9e9190) Release idle passenger ship interiors and pack cabin geometry without string keys
+  - 2026-12-29 [e75eb6e](https://github.com/yj-yu/koreaworld-rpg/commit/e75eb6e3e8afd5fd45c7c69c8fd48c7ec0a7b19f) Carry riders through car ferry collider swaps and retire idle slipways
+  - 2026-12-29 [df0267b](https://github.com/yj-yu/koreaworld-rpg/commit/df0267b8dafd40905e97c461802a2e472b39af5b) Keep coastal crossings with the passenger who boarded through loading and teardown
 
 ### yj-yu
 
@@ -254,36 +255,35 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 # 기여자
 
-2026-12-29 기준으로 KO-OP를 누가 얼마나 만들었는지 적습니다. 모두 고맙습니다. 점수는 `main`에 들어간(품질 검사를 통과한) git 기록에서만 `scripts/credits.mjs`가 계산하고, 사람이든 AI든 숫자를 손으로 쓰지 않습니다.
+2026-12-30 기준으로 KO-OP를 누가 얼마나 만들었는지 적습니다. 모두 고맙습니다. 점수는 `main`에 들어간(품질 검사를 통과한) git 기록에서만 `scripts/credits.mjs`가 계산하고, 사람이든 AI든 숫자를 손으로 쓰지 않습니다.
 
 | # | 누구 | 점수 | 비율 | AI와 함께 | 커밋 | 인정 |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 4435.3 | 57.9% | 30.3% | 7443 | 기둥 |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1511.1 | 19.7% | 15.8% | 2884 | 기둥 |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1077.2 | 14.1% | 0.0% | 1141 | 기둥 |
-| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 210.1 | 2.7% | 0.0% | 71 | 핵심 기여자 |
-| 5 | [usingcolor](https://github.com/usingcolor) | 205.2 | 2.7% | 100.0% | 69 | 핵심 기여자 |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 4561.3 | 57.9% | 29.5% | 7563 | 기둥 |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1568.1 | 19.9% | 15.3% | 2940 | 기둥 |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1098.8 | 13.9% | 0.0% | 1145 | 기둥 |
+| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 218.5 | 2.8% | 0.0% | 76 | 핵심 기여자 |
+| 5 | [usingcolor](https://github.com/usingcolor) | 205.2 | 2.6% | 100.0% | 69 | 핵심 기여자 |
 | 6 | Codex | 138.4 | 1.8% | 0.0% | 110 | 핵심 기여자 |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.3% | 0.0% | 11 | 감사 명단 |
 | 8 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 0.3% | 0.0% | 6 | 감사 명단 |
 | 9 | [acensia](https://github.com/acensia) | 19.8 | 0.3% | 0.0% | 14 | 감사 명단 |
-| 10 | [codex](https://github.com/codex) | 8.5 | 0.1% | 0.0% | 1 |  |
+| 10 | [codex](https://github.com/codex) | 11.3 | 0.1% | 0.0% | 3 | 감사 명단 |
 | 11 | yj-yu | 8.3 | 0.1% | 0.0% | 1 |  |
 
-### 이번 주 (2026-12-23 ~ 2026-12-29)
+### 이번 주 (2026-12-24 ~ 2026-12-30)
 
 | # | 누구 | 점수 | 이번 주 비율 |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1530.5 | 41.2% |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1078.7 | 29.1% |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 592.4 | 16.0% |
-| 4 | [usingcolor](https://github.com/usingcolor) | 205.2 | 5.5% |
-| 5 | Codex | 138.4 | 3.7% |
-| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 106.7 | 2.9% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1366.4 | 39.4% |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1078.7 | 31.1% |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 529.1 | 15.2% |
+| 4 | [usingcolor](https://github.com/usingcolor) | 205.2 | 5.9% |
+| 5 | Codex | 138.4 | 4.0% |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 98.1 | 2.8% |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.7% |
-| 8 | [acensia](https://github.com/acensia) | 19.8 | 0.5% |
-| 9 | [codex](https://github.com/codex) | 8.5 | 0.2% |
-| 10 | yj-yu | 8.3 | 0.2% |
+| 8 | [acensia](https://github.com/acensia) | 18.7 | 0.5% |
+| 9 | [codex](https://github.com/codex) | 11.3 | 0.3% |
 
 비율은 전체 점수 가운데 그 사람의 점수입니다. "AI와 함께"는 그 사람을 위해 AI 에이전트나 기기가 한 부분입니다. 인정 단계: 기둥 500+, 핵심 기여자 100+, 감사 명단 10+점.
 
@@ -481,9 +481,11 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 
 ### [codex](https://github.com/codex)
 
-- 주로 한 곳: `tests`, `public/traffic-ext`, `public/hanriver`
+- 주로 한 곳: `tests`, `public/traffic-ext`, `public/hanriver`, `public/harbours`
 - 가장 큰 작업:
   - 2026-12-29 [b063366](https://github.com/yj-yu/koreaworld-rpg/commit/b063366cf3e01e2c88da72f08abb7f67cf9e9190) Release idle passenger ship interiors and pack cabin geometry without string keys
+  - 2026-12-29 [e75eb6e](https://github.com/yj-yu/koreaworld-rpg/commit/e75eb6e3e8afd5fd45c7c69c8fd48c7ec0a7b19f) Carry riders through car ferry collider swaps and retire idle slipways
+  - 2026-12-29 [df0267b](https://github.com/yj-yu/koreaworld-rpg/commit/df0267b8dafd40905e97c461802a2e472b39af5b) Keep coastal crossings with the passenger who boarded through loading and teardown
 
 ### yj-yu
 

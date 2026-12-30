@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { setImmediate as turn } from 'node:timers/promises';
 import { airports } from '../public/airports/layout.js';
-import { decode, hourBlock, nextDepartures } from '../public/airports/timetable-core.js';
+import { decode, decodeAbroad, hourAbroad, hourBlock, nextDepartures } from '../public/airports/timetable-core.js';
 import { realFlight, useTimetable, useAbroad } from '../public/airports/timetable.js';
 
 const table = kind => JSON.parse(readFileSync(new URL('../public/data/airports/' + kind + '-flights.json', import.meta.url)));
@@ -18,6 +18,24 @@ for (const a of airports) for (let h = 0; h < 168; h++) {
   const hour = first + h * 3600, next = nextDepartures(tt, a.code, hour, 60);
   const expected = next.filter(f => Math.floor(f.at / 3600) === Math.floor(next[0].at / 3600));
   assert.deepEqual(hourBlock(tt, a.code, hour + 3599), expected, a.code + ' hour ' + h);
+}
+// Expand the published Monday-first masks twice so Sunday night can
+// borrow flights from next week. Each hour takes all its flights or at least 12.
+const abroad = decodeAbroad(international), cities = Object.keys(international.cities);
+for (const [key, raw] of Object.entries(international.dep)) {
+  const rows = abroad.get(key).flat(), timeline = [];
+  assert.equal(new Set(rows).size, raw.length / 4, key + ' shares one row per published departure');
+  assert.ok(rows.length > raw.length / 4);
+  for (let day = 0; day < 14; day++) for (let i = 0; i < raw.length; i += 4) {
+    if (raw[i + 3] & (1 << (day % 7))) timeline.push({
+      at: day * 1440 + raw[i], flight: [raw[i], cities[raw[i + 1]], raw[i + 2]],
+    });
+  }
+  for (let h = 0; h < 168; h++) {
+    const expected = timeline.filter(r => r.at >= h * 60).filter((r, i) => i < 12 || r.at < (h + 1) * 60);
+    const hour = hourAbroad(abroad, key, first + h * 3600 + 3599);
+    assert.deepEqual(hour.map(f => [f.min, f.dest.code, f.no]), expected.map(r => r.flight), key + ' hour ' + h);
+  }
 }
 const gate = (key, at) => realFlight.hub(key, 0, at, 60);
 assert.equal(gate('GMPGMP', first), null);
@@ -54,7 +72,6 @@ let jet = Promise.withResolvers();
 globalThis.document = { baseURI: 'https://airport.invalid/' };
 globalThis.fetch = async url => {
   if (String(url).includes('/airport-bus/')) return { ok: false };
-  if (String(url).includes('/airport-bus/')) return { ok: false };
   const kind = String(url).match(/\/(domestic|international)-flights\.json$/)?.[1];
   assert.ok(kind, String(url));
   calls.push(kind);
@@ -89,16 +106,17 @@ try {
     fields.update({ x, z });
   };
   visit('CJU');
-  await until(() => calls.includes('domestic'));
+  await until(() => calls.includes('domestic') && events.includes('jets'));
+  assert.deepEqual(events, ['jets'], 'model download starts before the timetable resolves');
   assert.deepEqual(calls, ['domestic']);
   visit('GMP');
   await until(() => calls.includes('international'));
   files.domestic.resolve(domestic);
   await turn();
-  assert.deepEqual(events, [], 'the hub must wait for its own dependencies');
+  assert.ok(events.every(s => s === 'jets'), 'the hub must wait for its own dependencies');
   visit('RSU');
-  await until(() => events.includes('jets'));
-  assert.deepEqual(events, ['build:RSU', 'jets'], 'a slow hub must not hold a regional hall');
+  await until(() => events.includes('build:RSU'));
+  assert.deepEqual(events.filter(s => s !== 'jets'), ['build:RSU'], 'a slow hub must not hold a regional hall');
   const stale = jet;
   jet = Promise.withResolvers();
   visit('GMP');
@@ -108,9 +126,45 @@ try {
   await until(() => events.includes('build:KPO'));
   visit(null);
   jet.resolve({});
-  files.international.resolve(international);
   await turn();
   assert.ok(!events.some(s => s.startsWith('fill:') || s === 'build:GMP'));
+
+  // Lose the model while the international timetable is still in flight.
+  // The active hall must open once, then accept a retry without rebuilding.
+  const now = performance.now, warn = console.warn, errors = [];
+  let ms = 100;
+  try {
+    performance.now = () => ms;
+    console.warn = (message, error) => errors.push([message, error]);
+    const firstRequest = events.length;
+    jet = Promise.withResolvers();
+    visit('ICN');
+    await until(() => events.length > firstRequest);
+    const offline = Error('model unavailable');
+    jet.reject(offline);
+    await turn();
+    assert.deepEqual(events.slice(firstRequest), ['jets']);
+    assert.deepEqual(errors, []);
+    files.international.resolve(international);
+    await until(() => errors.length);
+    assert.deepEqual(errors, [['Airport scenery', offline]]);
+    assert.deepEqual(events.slice(firstRequest), ['jets', 'build:ICN']);
+    jet = Promise.withResolvers();
+    ms += 4999;
+    visit('ICN');
+    await turn();
+    assert.deepEqual(events.slice(firstRequest), ['jets', 'build:ICN']);
+    ms++;
+    visit('ICN');
+    jet.resolve({});
+    await until(() => events.includes('fill:ICN'));
+    assert.deepEqual(events.slice(firstRequest), ['jets', 'build:ICN', 'jets', 'fill:ICN']);
+    visit(null);
+    events.length = 0;
+  } finally {
+    performance.now = now;
+    console.warn = warn;
+  }
   for (const { code } of airports) {
     visit(code);
     await until(() => events.includes('fill:' + code));
@@ -126,4 +180,4 @@ try {
 // Keep optimizing compiler jobs from temporarily pinning scene references during GC.
 execFileSync(process.execPath, ['--expose-gc', '--no-concurrent-recompilation',
   fileURLToPath(new URL('./lib/airport-visit-retention.mjs', import.meta.url))], { stdio: 'inherit' });
-console.log('[PASS] 15 airport visits, independent timetable recovery, 2520 KST hours');
+console.log('[PASS] 15 airport visits, independent timetable recovery, 2520 domestic and 504 international KST hours');

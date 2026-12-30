@@ -1,6 +1,7 @@
 import {laneSpots} from '../scripts/lib/lane-spots.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {checkNodeul} from './helpers/nodeul-survey.mjs';
 import {decodeTerrainTile,fineHeight,quadH,quadFlip} from '../src/chunk-decode.js';
 import {decodeSurfaceTile,buildTerrainTileMesh} from '../src/streamer.js';
 import {setHanRiverData} from '../src/hanriver.js';
@@ -81,7 +82,11 @@ for(const [key,[t,h]] of patches){
 console.log({changes,exterior,peakEdge});
 assert.equal(exterior,233376);
 assert(peakEdge<.006);
-assert.equal(joins,19990);
+const nodeul=decodeSurfaceTile(fs.readFileSync(new URL('height_-2_5.bin',dir)));
+checkNodeul(nodeul,['-4_10','-3_10'].map(key=>fs.readFileSync(new URL('c_'+key+'.bin',dir))));
+// The infill under the north path adds two shared edges. Both exposed
+// edges are still tested against the neighbouring 10 m triangles above.
+assert.equal(joins,19992);
 
 // Compare all 81 perimeter patches on the same original dry mask. Sample
 // across neighbouring patches, including the coarse side of a transition.

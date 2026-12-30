@@ -76,7 +76,7 @@ export async function connect(ctx) {
       } else {
         b = el('button',text,'display:block;box-sizing:border-box;min-height:44px;padding:10px 13px;border:0;border-radius:10px;text-align:left;white-space:normal;cursor:pointer;font:inherit;'+
           (primary?'background:#a2edc8;color:#102d32;':'background:#21464b;color:#fff;')+
-          (parent===head?'':'margin:7px 0;width:100%'),parent);
+          (parent===head?'':'margin:7px 0;width:100%;overflow-wrap:anywhere'),parent);
         if (kind) templates[kind] = b.cloneNode(false);
       }
       b.onclick = e => { if (!disposed && d.open) return fn(e); };
@@ -179,7 +179,7 @@ export async function connect(ctx) {
         const [mod,rows] = await Promise.all([
           import('./access/sheet.js'),
           import('./access/packs.js').then(m=>m.journeyRows(route,signal)),
-            import('./access/ranking.js')
+          import('./relay/directory.js')
         ]);
         if (signal.aborted || !d.open) return;
         const ui = {t,en,button,body,action,el,d,note};
@@ -345,6 +345,8 @@ export async function connect(ctx) {
     d.addEventListener('close',()=>{
       loads.cancel();
       d.remove();
+      // A detached dialog can still own the last view through a focused control.
+      reset();
       // Ignore late close events.
       if (dialog === d) dialog = pending = null;
       window.__i18n?.releaseDetached?.();
