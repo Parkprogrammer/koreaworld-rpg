@@ -25,7 +25,7 @@ import { buildingQuery } from './helpers/prop-spatial.mjs';
   let less = 0; for (let i = 0; i < 1000; i++) { const p = C.haggle(35000, i); assert(p >= 28000 && p <= 35000 && p % 1000 === 0); less += p < 35000; } assert(less > 600 && less < 800);
   const me = { body: 'f', top: 'f-casual-top', colors: { top: '#111111' }, acc: {} }; for (const [name, , , wear] of C.CLOTHES) { const p = C.dressed(me, { name, hex: '#abcdef', wear }); assert(JSON.stringify(p).includes('#abcdef'), name); assert(!JSON.stringify(p).includes('m-'), name); } assert.equal(me.colors.top, '#111111', 'the old profile stays');
   for (const [name, , , w] of C.CLOTHES) if (!w.acc) for (const b of 'mf') assert(({ top: wardrobe.TOPS, legs: wardrobe.LEGS, feet: wardrobe.FEET })[w.slot][w[b]], name);
-  for (const [z] of ZONES) assert.equal(C.CURIOS[z].length, 2);
+  for (const [z] of ZONES.slice(1)) assert.ok(C.CURIOS[z].length >= 2);
 }
 { // one payment per thing, however often it is pressed; nothing is kept when the purse is empty
   let purse = 6000, paid = 0; const said = [], K = { L: (s, o) => o ? s.replace(/{(\w+)}/g, (_, k) => o[k]) : s, say: (s, o) => said.push(K.L(s, o)), place: { id: 't' }, kept: {}, save() {}, pay: async n => { await new Promise(r => setTimeout(r, 2)); if (purse < n) return false; purse -= n; paid++; return true; } };
@@ -47,7 +47,7 @@ import { buildingQuery } from './helpers/prop-spatial.mjs';
   for (const q of [...STALLS, ...HEAPS]) test(S, q, .5); for (const q of [...PARASOLS, ...TENTS, ...GROUND]) test(F, q, .5); assert(!inB(...F.P(GATE.s, GATE.d))); assert(inB(...F.P(GATE.s, -20)) || inB(...F.P(GATE.s, -30)), 'the hall stands behind its gate');
 }
 { // the hall: walk from the door over a grid of 25 cm on both floors, stairs included
-  assert.equal(H.STALLS.length, 72); assert.equal(new Set(H.STALLS.map(q => q.n)).size, 72); assert.deepEqual([...new Set(H.STALLS.map(q => q.zone))].sort(), [0, 1, 2, 3, 4, 5, 6]);
+  assert.equal(H.STALLS.length, 72); assert.equal(new Set(H.STALLS.map(q => q.n)).size, 72); assert.deepEqual([...new Set(H.STALLS.map(q => q.zone))].sort(), [1, 2, 3, 4, 5, 6]); // red is the food court upstairs
   const get = globalThis.fetch, bmp = globalThis.createImageBitmap; globalThis.fetch = async u => ({ ok: true, arrayBuffer: async () => { const b = fs.readFileSync(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, blob: async () => null }); globalThis.createImageBitmap = async () => ({ width: 8, height: 8, close() {} });
   await load(); globalThis.fetch = get; globalThis.createImageBitmap = bmp; const solid = H.build(THREE, { low: false, day: 20000, walls: { width: 8, height: 8 } }), small = H.build(THREE, { low: true, day: 20000, walls: { width: 8, height: 8 } });
   assert(solid.triangles < 420000, 'triangles ' + solid.triangles); assert(small.triangles < 380000, 'triangles on a phone ' + small.triangles); solid.group.traverse(m => { const p = m.geometry?.attributes.position.array; if (p) for (let i = 0; i < p.length; i += 97) assert(Number.isFinite(p[i]), 'broken shape'); }); const step = .25, seen = new Map(), key = (i, j, y) => i + ',' + j + ',' + (y > 2 ? 1 : 0), queue = [[Math.round(solid.start.x / step), Math.round(solid.start.z / step), 0]]; seen.set(key(...queue[0]), 0);
@@ -64,4 +64,15 @@ import { buildingQuery } from './helpers/prop-spatial.mjs';
   const im = { setMatrixAt() {}, instanceMatrix: {} }, car = x => ({ i: 0, im, motion: [0, 0, 0, 0, x, 0, 0] }), parked = [car(1), car(50)]; globalThis.__game = { traffic: { parked } }; const c = clearCars(THREE, x => x < 10); c.step(); assert.equal(parked.length, 1); assert.equal(parked.gone.size, 1); c.clear(); assert.equal(parked.gone.size, 0); delete globalThis.__game;
 }
 for (const f of fs.readdirSync(new URL('../public/markets/', import.meta.url)).filter(f => f.startsWith('dongmyo') && f.endsWith('.js'))) assert(!/[\u2013\u2014\u00b7]/.test(fs.readFileSync(new URL('../public/markets/' + f, import.meta.url), 'utf8')), f);
+{ // the shops: every picture is on the sheet, every board, door and awning belongs to its own front, no telephone numbers in the pictures' source
+  const { FRONTS, SHED, covers } = await import('../public/markets/dongmyo-fronts.js'), { PIC } = await import('../public/markets/dongmyo/signs.js'), { S } = await import('../public/markets/dongmyo-street.js');
+  for (const f of [...FRONTS, ...SHED]) {
+    const [[a, b], [c, d]] = f.line, w = Math.hypot(c - a, d - b); assert.ok(a > c, f.id + ' runs from left to right');
+    for (const n of [f.skin, ...f.doors.map(q => q[2]), ...f.boards.map(q => q[0]), ...f.roofs.map(q => q[0]), ...(f.blades || []).map(q => q[0])]) assert.ok(PIC[n], n);
+    for (const q of f.boards) assert.ok(q[1] >= 0 && q[2] <= w + .1 && q[3] < q[4], f.id + ' ' + q[0]); for (const q of f.doors) assert.ok(q[0] >= 0 && q[1] <= w + .05, f.id + ' door');
+  }
+  const boards = FRONTS.flatMap(f => f.boards.map(q => q[0])); assert.ok(boards.length >= 25 && boards.includes('books') && boards.includes('hangil'));
+  const on = covers(S); assert.equal(on(...S.P(75, 15), 3), true); assert.equal(on(...S.P(75, 1), 1), false);
+  assert.doesNotMatch(fs.readFileSync(new URL('../scripts/blender/dongmyo/signs.py', import.meta.url), 'utf8'), /\d{3,4}-\d{4}/);
+}
 console.log('market-dongmyo ok'); process.exit(0);

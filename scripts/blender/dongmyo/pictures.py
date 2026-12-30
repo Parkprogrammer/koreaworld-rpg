@@ -1,6 +1,6 @@
 # Pictures the flea market goods are painted with: cloth weaves, book spines and covers, handwritten price boards, printed boards.
 # All drawn here (own work, CC-BY-SA-4.0). Letters use OFL fonts from the @fontsource packages (FONTS: a folder with the unpacked
-# packages); only the drawn pictures ship. Texts are invented general words, no real shop, brand, title or person.
+# packages); only the drawn pictures ship. Texts here are invented general words; the real shops' boards are in signs.py.
 import os, re, glob, json, functools
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -25,6 +25,7 @@ def font(face, size, ch, weight=400):
                 from fontTools.ttLib import TTFont
                 os.makedirs(CACHE, exist_ok=True); q = TTFont(f); q.flavor = None; q.save(t)
             return ImageFont.truetype(t, size)
+    if ord(ch) == 183 and face != 'sans': return font('sans', size, ch)
     raise ValueError(face + ' has no ' + ch)
 def ink(text, face, size, weight=400, jitter=0, r=None, track=0):
     """the text as a grey mask, letters a little uneven when written by hand"""
@@ -35,12 +36,12 @@ def ink(text, face, size, weight=400, jitter=0, r=None, track=0):
     pad = size // 3; im = Image.new('L', (int(x) + pad * 2 + 2, int(size * 1.6)), 0); d = ImageDraw.Draw(im)
     for ch, f, a, j in spots: d.text((pad + a, size * 1.12 + j * size), ch, 255, font=f, anchor='ls')
     return im.crop(im.getbbox())
-def fit(im, box, text, face, colour, weight=400, jitter=0, r=None, squeeze=1.0, outline=None, align='c'):
+def fit(im, box, text, face, colour, weight=400, jitter=0, r=None, squeeze=1.0, outline=None, align='c', stroke=.05):
     """writes the text into box = x0, y0, x1, y1"""
     x0, y0, x1, y1 = [int(round(v)) for v in box]; w, h = x1 - x0, y1 - y0; m = ink(text, face, max(24, h * 3), weight, jitter, r); k = min(w / m.width, h / m.height); m = m.resize((max(1, int(m.width * k * squeeze)), max(1, int(m.height * k))), Image.LANCZOS)
     x = x0 + (0 if align == 'l' else w - m.width if align == 'r' else (w - m.width) // 2); y = y0 + (h - m.height) // 2
     if outline:
-        n = max(1, int(h * .05)); im.paste(Image.new('RGB', m.size, outline), (x, y), m); big = Image.new('L', (m.width + 4 * n, m.height + 4 * n)); big.paste(m, (2 * n, 2 * n)); big = big.filter(ImageFilter.MaxFilter(2 * n + 1)); im.paste(Image.new('RGB', big.size, outline), (x - 2 * n, y - 2 * n), big)
+        n = max(1, round(h * stroke)); im.paste(Image.new('RGB', m.size, outline), (x, y), m); big = Image.new('L', (m.width + 4 * n, m.height + 4 * n)); big.paste(m, (2 * n, 2 * n)); big = big.filter(ImageFilter.MaxFilter(2 * n + 1)); im.paste(Image.new('RGB', big.size, outline), (x - 2 * n, y - 2 * n), big)
     im.paste(Image.new('RGB', m.size, colour), (x, y), m); return im
 
 def noise(n, s, r, oct=4):
@@ -133,3 +134,20 @@ def retro(text, sub, colour, w, h, r):
     if sub: fit(im, (w * .24, h * .7, w * .76, h * .83), sub, 'sans', '#22242a')
     a = np.asarray(im).copy(); n = noise(max(w, h), 34, r)[:h, :w]; g = noise(max(w, h), 90, r)[:h, :w]; m = (n > .44) & (g > .1); a[m] = (a[m] * .35 + np.array([225, 226, 222]) * .65); rust = (n < -.52); a[rust] = a[rust] * .5 + np.array([120, 78, 48]) * .5
     return worn(Image.fromarray(a.astype('uint8')), r, .8)
+def pack(S, W, H, out, name, by, q):
+    """all pictures of S on one sheet out/name.webp, and where each lies in out/name.js"""
+    g = 3; free = [(0, 0, W, H)]; at = {}
+    for k in sorted(S, key=lambda k: -max(S[k].size)):
+        w, h = S[k].width + g, S[k].height + g; b = min((f for f in free if f[2] >= w and f[3] >= h), key=lambda f: (min(f[2] - w, f[3] - h), max(f[2] - w, f[3] - h)), default=None)
+        if not b: raise SystemExit('no room for ' + k + f' {sum(i.width * i.height for i in S.values()) / W / H:.2f}')
+        x, y = b[:2]; at[k] = (x, y); new = []
+        for a, e, c, f in free:
+            if x >= a + c or x + w <= a or y >= e + f or y + h <= e: new.append((a, e, c, f)); continue
+            if x > a: new.append((a, e, x - a, f))
+            if x + w < a + c: new.append((x + w, e, a + c - x - w, f))
+            if y > e: new.append((a, e, c, y - e))
+            if y + h < e + f: new.append((a, y + h, c, e + f - y - h))
+        free = [f for i, f in enumerate(new) if not any(j != i and q[0] <= f[0] and q[1] <= f[1] and q[0] + q[2] >= f[0] + f[2] and q[1] + q[3] >= f[1] + f[3] and (q != f or j < i) for j, q in enumerate(new))]
+    im = Image.new('RGBA', (W, H), (150, 146, 138, 255))
+    for k, (x, y) in at.items(): im.paste(Image.fromarray(np.pad(np.asarray(S[k].convert('RGBA')), ((0, g), (0, g), (0, 0)), mode='edge')), (x, y))
+    im.save(f'{out}/{name}.webp', quality=q, method=6, exact=True); open(f'{out}/{name}.js', 'w').write('// Made by scripts/blender/dongmyo/' + by + ': where each picture lies on ' + name + '.webp [x, y, w, h].\nexport const WIDE = ' + f'{W}, HIGH = {H}, PIC = ' + json.dumps({k: [*at[k], *S[k].size] for k in at}, separators=(',', ':')) + ';\n'); print(os.path.getsize(f'{out}/{name}.webp'))

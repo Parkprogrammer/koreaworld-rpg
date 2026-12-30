@@ -9,5 +9,6 @@ These scripts make the two sheets and the shapes in `public/markets/dongmyo/`. M
 4. `pack.py DRY OUT`: all of it on `goods.webp`, shapes in `goods.bin`. `DRY`: the sheets of the shared dry goods (clothes on hangers, hats, bags, shoes) made for Namdaemun Market. 남대문시장용으로 만든 옷걸이, 모자, 가방, 신발 그림을 함께 넣음.
 5. `thin.mjs`: takes out triangles that nobody would miss. Run once after `pack.py`. 눈에 띄지 않는 삼각형을 뺌.
 6. `hall.py OUT`: `hall.webp`, walls, floor and boards of the Folk Flea Market. 풍물시장 안의 벽, 바닥, 간판.
+7. `signs.py OUT`: `signs.webp`, the boards and fronts of the real shops of 종로58길 and 난계로28길, copied by eye from road view (2026-07) and drawn anew. No photograph, emblem or telephone number. 실제 가게 간판과 앞면.
 
 Work files go to `KIT`, fonts are read from `FONTS` (npm packages `@fontsource/*`, unpacked). Letters: Nanum Pen Script, Nanum Brush Script, Black Han Sans, East Sea Dokdo, Gaegu, Do Hyeon, Song Myung, Yeon Sung, Noto Sans KR, all SIL Open Font License 1.1.

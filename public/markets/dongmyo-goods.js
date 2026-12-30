@@ -7,7 +7,7 @@ import { SIZE, POINTS, INDICES, SHAPE, FLAT } from './dongmyo/goods.js';
 const { sin, cos, PI, min, max, abs, hypot, floor, round, ceil } = Math;
 export const rng = s => () => (s = (s * 16807 + 11) % 2147483647) / 2147483647;
 const lin = h => [h >> 16 & 255, h >> 8 & 255, h & 255];
-export const ZONES = [['red', '빨강동', '구제 의류', 0xb8322e], ['orange', '주황동', '신발, 가방', 0xd9772a], ['yellow', '노랑동', '전자, 카메라', 0xd9b02e], ['green', '초록동', '골동품, 만물', 0x3f8a4c], ['blue', '파랑동', '시계, 장신구', 0x2f6fb0], ['navy', '남색동', '음반, 서적', 0x27376b], ['purple', '보라동', '공예, 생활', 0x75488f]];
+export const ZONES = [['red', '빨강동', '식당가', 0xb8322e], ['orange', '주황동', '구제 의류', 0xd9772a], ['yellow', '노랑동', '생활잡화', 0xd9b02e], ['green', '초록동', '골동품, 만물', 0x3f8a4c], ['blue', '파랑동', '의류', 0x2f6fb0], ['navy', '남색동', '생활잡화', 0x27376b], ['purple', '보라동', '취미생활', 0x75488f]];
 /** the place of a flat picture: left, bottom, right, top */
 export const uv = n => { const [x, y, w, h] = FLAT[n], b = .8; return [(x + b) / SIZE, (y + h - b) / SIZE, (x + w - b) / SIZE, (y + b) / SIZE]; };
 export const part = (n, a, b, w, h) => { const q = uv(n), u = q[2] - q[0], v = q[3] - q[1]; return [q[0] + u * a, q[1] + v * b, q[0] + u * (a + w), q[1] + v * (b + h)]; };
@@ -29,13 +29,13 @@ export function release() { kit?.bitmap.close?.(); kit = null; }
 export const picture = async (url, low) => { const o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }, b = await createImageBitmap(await fetch(url).then(r => { if (!r.ok) throw new Error(url); return r.blob(); }), o); if (!low) return b; const c = await createImageBitmap(b, { ...o, resizeWidth: b.width / 2, resizeHeight: b.height / 2, resizeQuality: 'high' }); b.close(); return c; };
 export function sheet(THREE, bitmap = kit.bitmap) { const t = new THREE.Texture(bitmap); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; }
 const inside = (n, f = uv) => { const q = f(n); return `vMapUv.x>${q[0].toFixed(5)}&&vMapUv.x<${q[2].toFixed(5)}&&vMapUv.y>${q[3].toFixed(5)}&&vMapUv.y<${q[1].toFixed(5)}`; };
-export function paint(THREE, map, night, hall = false) {
+export function paint(THREE, map, night, hall = false, at = hall === 'walls' ? pic : uv) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: .82, metalness: 0, envMapIntensity: .7, alphaTest: .5, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
     s.uniforms.uNight = night;
     s.fragmentShader = 'uniform float uNight;\n' + s.fragmentShader
       .replace('#include <color_fragment>', 'diffuseColor.rgb*=vColor.rgb*vColor.rgb;')
-      .replace('#include <emissivemap_fragment>', `if(${inside('glow', hall === 'walls' ? pic : uv)})totalEmissiveRadiance+=vColor.rgb*vec3(1.,.84,.62)*(.3+3.4*uNight);\n${hall ? '' : `else{totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.82,.6)*uNight*.2;if(${inside('led')})totalEmissiveRadiance+=diffuseColor.rgb*2.2;}\n`}`);
+      .replace('#include <emissivemap_fragment>', `if(${inside('glow', at)})totalEmissiveRadiance+=vColor.rgb*vec3(1.,.84,.62)*(.3+3.4*uNight);\n${hall && hall !== 'fronts' ? '' : `else{totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.82,.6)*uNight*.2;if(${inside('led', at)})totalEmissiveRadiance+=diffuseColor.rgb*2.2;}\n`}`);
   };
   m.customProgramCacheKey = () => 'market-dongmyo-2' + hall; return m;
 }
@@ -149,7 +149,7 @@ export function goods(T) {
     hats(x, z, w, y, seed) { const n = max(1, round(w / 1.28)); for (let i = 0; i < n; i++) T.put('hatsT', x - w / 2 + (i + .5) * w / n, y, z, (i + seed) % 2 ? PI : 0, { sx: w / n / 1.28 }); return G; },
     bags(x, z, w, y, seed) { const r = rng(seed * 17 + 2), n = floor(w / .36); for (let i = 0; i < n; i++) { const p = r() < .4 ? 'pack' : 'handbag'; T.put(p, x - w / 2 + (i + .5) * w / n, y, z, (r() - .5) * .3, { hex: CLOTH[r() * 12 | 0], rx: -.12 }); } return G; },
     /** a card with a price, written by hand: leaning, or on a stick */
-    card(n, x, y, z, w = .34, ry = 0, stick = 0) { const c = cos(ry), s = sin(ry), h = w * .66, v = (a, b, e = 0) => [x + c * a + s * e, y + stick + b, z - s * a + c * e]; if (stick) T.bar(0xc9a878, v(0, -stick, -.02), v(0, h * .7, -.02), .007, 4); T.quad([v(-w / 2, 0), v(w / 2, 0), v(w / 2, h, stick ? 0 : -.09), v(-w / 2, h, stick ? 0 : -.09)], 0xffffff, uv(n)); return G; },
+    card(n, x, y, z, w = .34, ry = 0, stick = 0) { const c = cos(ry), s = sin(ry), h = w * .66, v = (a, b, e = 0) => [x + c * a + s * e, y + stick + b, z - s * a + c * e]; if (stick) T.bar(0xc9a878, v(0, -stick, -.02), v(0, h * .7, -.02), .007, 4); T.quad([v(-w / 2, 0), v(w / 2, 0), v(w / 2, h, stick ? 0 : -.09), v(-w / 2, h, stick ? 0 : -.09)], 0xffffff, uv(n)).quad([v(w / 2, 0, -.006), v(-w / 2, 0, -.006), v(-w / 2, h, stick ? -.006 : -.096), v(w / 2, h, stick ? -.006 : -.096)], 0xb9a27c); return G; },
     /** goods packed under a tarpaulin, tied with cord */
     tarp(x, z, w, d, h, hex, seed) {
       T.field(hex, x, 0, z, w, d, max(9, round(w * 5)), 9, (u, v, r) => { const k = min(1, 4.5 * (1 - abs(u))) * min(1, 4 * (1 - abs(v))); return k <= 0 ? .01 : h * k ** .45 * (.82 + .13 * sin(u * 5 + seed) * cos(v * 3 + seed) + .06 * sin(u * 13 + seed * 2)) + (r() - .5) * .05; }, uv('tarp'), { wobble: .035, seed, tint: .05 });

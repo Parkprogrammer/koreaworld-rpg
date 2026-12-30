@@ -3,6 +3,7 @@
 // 난계로28길); only looked at. How many stalls, what each sells and the distances between them are estimates (추정).
 import { sheet, paint, builder, goods, stock, uv } from './dongmyo-goods.js';
 import { folkOpen, dayOf, curioOf } from './dongmyo-core.js';
+import { fronts, covers, SHED, release as releaseFronts } from './dongmyo-fronts.js';
 import { frame, stand, parts, walls, clearCars, each, under } from './dongmyo-site.js';
 export const F = frame([4110, -683.9], [.9392, .3433]); // s: metres east along the street, d: metres from its middle, the hall at d below -8
 export const GATE = { s: 71.5, d: -7.6 };
@@ -38,16 +39,19 @@ export function* folk(K, { night }) {
     solid.open.push(o.block(q.w - .1, 1.2, .9, -.1)); const [mx, mz] = o.W(-.15, -1.2), [x, z] = o.W(.2, 1.4), [hx, hz] = o.W(.2, .6);
     men.push({ id: q.id, x: mx, y: K.ground(mx, mz), z: mz, yaw: o.yaw, trade: q.what === 'drink' ? 'food' : ['clothes', 'shoes', 'hats', 'bags'].includes(q.what) ? 'cloth' : 'goods' });
     const s = { id: q.id, who: q.id, x, z, y: o.y, hx, hz, hy: .72, r: 1.6 };
-    if (q.what === 'clothes') spots.push({ ...s, kind: 'heap' }); else if (q.what === 'drink') spots.push({ ...s, kind: 'food', icon: '🍵', dish: '식혜 한 잔', won: 2000, after: '살얼음 뜬 식혜가 달고 시원해요.' }); else if (q.what === 'brass') spots.push({ ...s, kind: 'thing', q: curioOf('green', day0 + i) }); else if (q.what === 'lp') spots.push({ ...s, kind: 'thing', q: curioOf('navy', day0 + i) }); });
+    if (q.what === 'clothes') spots.push({ ...s, kind: 'heap' }); else if (q.what === 'drink') spots.push({ ...s, kind: 'food', icon: '🍵', dish: '식혜 한 잔', won: 2000, after: '살얼음 뜬 식혜가 달고 시원해요.' }); else if (q.what === 'brass') spots.push({ ...s, kind: 'thing', q: curioOf('green', day0 + i) }); else if (q.what === 'lp') spots.push({ ...s, kind: 'thing', q: curioOf('purple', day0 + i) }); });
   yield* each(GROUND, (q, i) => { const o = at(q); if (q.what === 'heap') M.heap(0, 0, q.w, 1.5, .62, 90 + i, { rug: 0xb0b4b8 }); else if (q.what === 'shoes') M.shoes(0, 0, q.w, 1.3, 90 + i); else M.junk(0, 0, q.w, 1.5, 90 + i, 0, 0xffffff, 32); M.stool(-q.w / 2 - .3, -.4, 0x3a6cb0, .34); const [mx, mz] = o.W(-q.w / 2 - .3, -.4), [x, z] = o.W(.2, 1.25), [hx, hz] = o.W(.2, .5); men.push({ id: q.id, x: mx, y: K.ground(mx, mz), z: mz, yaw: o.yaw, trade: 'goods', seat: .34 }); solid.open.push(o.block(q.w - .5, .8, .3)); if (q.what === 'heap') spots.push({ id: q.id, who: q.id, kind: 'heap', x, z, y: o.y, hx, hz, hy: .35, r: 1.8 }); }); });
   yield* Q.add('shut', () => each([...PARASOLS, ...TENTS], (q, i) => { if (i % 6 === 5) return; const o = at(q, -.1 * q.side); M.tarp(0, -.1, q.w * .92, 1.3, .85 + (i % 4) * .13, [0xa4abb0, 0x4676c0, 0x5c8a76, 0xb4babd][i % 4], i + 60); if (q.roof === 'square') { T.box(0x4c4f55, 0, 0, -.95, .46, .07, .46).bar(0xd8dade, [0, .06, -.95], [0, 2.75, -.95], .021, 5).turn(q.hex, 0, 1.0, -.95, [[.05, 0], [.13, .12], [.1, .7], [.06, 1.5], [0, 1.72]], 9, 'canvas'); } solid.shut.push(o.block(q.w * .8, 1, .8, -.1)); }));
+  // the shed across the street, and the name of the street's market on a post at the corner
+  const shop = yield* fronts(K, F, { night, list: SHED, more(T, uv) { const o = stand(K, T, F, 72.6, 4.3, -1, 1.2); T.bar(0x3f7fa8, [0, -.1, 0], [0, 3.7, 0], .045, 7).box(0xe9e9e6, 0, 3.2, .06, 1.24, .36, .05, { low: true }); for (const k of [1, -1]) T.quad([[-.6 * k, 3.22, .06 + .027 * k], [.6 * k, 3.22, .06 + .027 * k], [.6 * k, 3.54, .06 + .027 * k], [-.6 * k, 3.54, .06 + .027 * k]], 0xffffff, uv('folkway')); solid.always.push(o.block(.16, .16, 3)); } });
+  solid.always.push(...shop.solid);
   const mesh = K.show(Q.finish('market-dongmyo-folk', mat)); let state = '', lit = null; const W = walls();
   const cars = clearCars(THREE, (x, z) => { const [s, d] = F.of(x, z); return s > 14 && s < 132 && d > -7.5 && d < 7; });
   const glow = [...PARASOLS, ...TENTS].map(q => [q.o.x, q.o.z, q.o.y + 2, '', 0, Math.sin(q.o.yaw), Math.cos(q.o.yaw), 1, 2.4, 1.1, 1]);
   const lamps = on => { const l = K.G().streetlights; if (!l || on === lit) return; lit = on; if (on) (l.areaFronts ||= new Map()).set('market-dongmyo', glow); else l.areaFronts?.delete('market-dongmyo'); };
   return {
-    mesh, F, on: under(F, [...PARASOLS, ...TENTS, ...GROUND]), solid, men, spots, get state() { return state; }, rows: () => men, near: () => state === 'open' ? spots : [],
+    mesh, F, more: [shop.mesh], on: ((a, b) => (x, z, h = 0) => { if (a(x, z, h) || b(x, z, h)) return true; const [s, d] = F.of(x, z); return h < 5 && s > 95 && s < 123 && d > 7 && d < 11; })(under(F, [...PARASOLS, ...TENTS, ...GROUND]), covers(F, SHED)), solid, men, spots, get state() { return state; }, rows: () => men, near: () => state === 'open' ? spots : [],
     step(hour, kst) { const next = folkOpen(hour, dayOf(kst)) ? 'open' : 'shut'; cars.step(); lamps(next === 'open' && night.value > .3); if (next === state) return false; state = next; Q.show(['always', next]); W.set([...solid.always, ...solid[next]]); return true; },
-    dispose() { W.clear(); cars.clear(); lamps(false); },
+    dispose() { K.drop(shop.mesh); releaseFronts(); W.clear(); cars.clear(); lamps(false); },
   };
 }

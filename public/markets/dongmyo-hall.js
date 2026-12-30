@@ -9,9 +9,10 @@ import { curioOf, foodOpen, folkOpen, dayOf, hash } from './dongmyo-core.js';
 const { sin, cos, PI, abs, min, max, hypot, atan2, floor, round } = Math, G = () => globalThis.__game;
 export const HX = 21, HZ = 26, UP = 4, STAIR = { x0: -16, x1: -7, z0: 22.7, z1: 25.1 };
 const ROWS = [5.5, 12, 18.5], BLOCKS = [[-20, -12.4], [-9.2, -1.8], [1.8, 9.2], [12.4, 20]];
-const WHAT = { red: ['clothes', 'hats', 'clothes'], orange: ['shoes', 'bags', 'shoes'], yellow: ['radio', 'tools', 'radio'], green: ['brass', 'junk', 'brass'], blue: ['watch', 'junk', 'watch'], navy: ['lp', 'books', 'lp'], purple: ['brass', 'folded', 'junk'] };
-/** which part a block belongs to: from red at the west end to purple at the east */
-export const zoneOf = (b, r) => floor((b * 3 + r) * 7 / 12);
+// what each colour sells, as the city's magazine has it (mediahub.seoul.go.kr 2013302): the red part is the food court upstairs
+const WHAT = { orange: ['clothes', 'hats', 'shoes'], yellow: ['bags', 'radio', 'tools'], green: ['brass', 'junk', 'brass'], blue: ['clothes', 'folded', 'clothes'], navy: ['watch', 'bags', 'tools'], purple: ['lp', 'books', 'radio'] };
+/** which part a block belongs to: from orange at the west end to purple at the east */
+export const zoneOf = (b, r) => 1 + floor((b * 3 + r) / 2);
 /** every stall: middle, side it looks to, part, what it sells */
 export const STALLS = BLOCKS.flatMap(([a, b], i) => ROWS.flatMap((z, r) => [-1, 1].flatMap(side => [0, 1, 2].map(k => { const zone = zoneOf(i, r), w = (b - a) / 3; return { x: a + w * (k + .5), z: z + side * .75, side, w: w - .12, zone, what: WHAT[ZONES[zone][0]][k], n: i * 18 + r * 6 + (side > 0 ? 3 : 0) + k + 1 }; }))));
 export function floorAt(x, z, y) { const S = STAIR; if (x > S.x0 && x < S.x1 && z > S.z0 && z < S.z1) { const t = (S.x1 - x) / (S.x1 - S.x0) * UP; if (y > 2 || abs(t - y) < .7) return abs(t - y) < 1.2 ? t : y > 2 ? UP : 0; } return y > UP / 2 ? UP : 0; }
@@ -66,7 +67,7 @@ export function build(THREE, { low, day, hour = 12, closed, walls }) {
     if (typeof back === 'string') T.put(back, 0, .42, Z + .13, 0, { sx: (q.w + .1) / 1.8, sy: 1.08, sz: .72 }); else back.forEach((n, k) => T.put(n, 0, .5 + k * 1.1, Z + .02, 0, { sx: (q.w + .1) / 1.28, sy: 1.12, sz: .7 }));
     if (q.what === 'folded') M.table(0, .1, q.w, .85, .62, 0xffffff, 'plaidcloth').row(['smallchest', 'tray', 'mask', 'framed', 'bowls'], 0, -.1, q.w - .1, .625, i).row(['suitcase', 'onggi', 'bookbox', 'lantern'], 0, .66, q.w - .5, 0, i + 2); else counter(T, M, q, i, low);
     if (id === 'green' || id === 'purple') { const c = id === 'green' ? 0x4d9a68 : 0x8f6aa8; T.bar(0xc9ccd0, [-q.w / 2, 2.4, .52], [q.w / 2, 2.4, .52], .01, 5); for (let k = 0; k < 4; k++) { const x = -q.w / 2 + .03 + k * .07, e = .02 * (k % 2); T.quad([[x, 1.15, .5 + e], [x + .07, 1.15, .52 - e], [x + .07, 2.4, .52 - e], [x, 2.4, .5 + e]], c, uv('folds')); } }
-    if (id === 'red' || id === 'orange' || id === 'yellow' && i % 2) M.hang(-q.w / 2 + .2, q.w / 2 - .2, 2.36, .42, i, { bags: id === 'orange', ry: .2 });
+    if (id === 'blue' || id === 'orange' || id === 'yellow' && i % 2) M.hang(-q.w / 2 + .2, q.w / 2 - .2, 2.36, .42, i, { bags: id === 'yellow', ry: .2 });
     if (sits(q, i)) M.stool(q.w * .34, .74, [0xc0392f, 0x3a6cb0, 0xe6e2d8][i % 3], .38); else if (i % 5 === 2) M.chair(q.w * .3, .92, 0, PI - .5 + (i % 3) * .4);
     if (i % 3 === 1) M.lamp(0, 2.12, .2, .05);
     if (i % 2) number(q.x + q.w * .36, 2.3, q.z + q.side * .92, q.n, hex, PI / 2);
@@ -80,7 +81,7 @@ export function build(THREE, { low, day, hour = 12, closed, walls }) {
   for (const [i, q] of STALLS.entries()) { if (i % 6 === 5) continue; const n = 1 + (i % 3 > 0), e = 1; T.at(q.x, 0, q.z, q.side > 0 ? 0 : PI); for (let k = 0; k < n; k++) { const x = -e * (q.w / 2 - .3 - k * .55), z = .82; if (q.what === 'books' || q.what === 'lp') T.put(k ? 'records' : 'bookbox', x, 0, z, (k - .5) * .2); else if (q.what === 'clothes' || q.what === 'folded') T.put('carton', x, 0, z, .1).put(['g1', 'g3', 'g5'][(i + k) % 3], x, .28, z, i, { s: .55, sy: 2.4 }); else T.put([['onggi', 'millstone', 'chest'], ['fan', 'sewing', 'suitcase'], ['carton', 'crate', 'suitcase'], ['tv', 'carton', 'fan']][(i >> 1) % 4][(k + i) % 3], x, 0, z, (k - .5) * .3, { s: .85 }); } solid.add(q.x - (q.side > 0 ? 1 : -1) * e * (q.w / 2 - .3 - (n - 1) * .27), q.z + q.side * .82, n * .5, .4, .6); }
   T.at(0, 0, 0); for (const [i, x] of [-14.6, -7.2, 7.2, 14.6].entries()) T.put('wallfan', x, 1.9, HZ - .2, PI, { s: 1.15 });
   // the columns with the names of the parts in letters as tall as a hand
-  for (const x of [-10.8, 10.8]) ROWS.forEach((z, r) => { const zone = zoneOf(x < 0 ? (r === 2 ? 1 : 0) : (r === 0 ? 2 : 3), r); for (let k = 0; k < 4; k++) { const y = k * PI / 2; board('c' + zone, x + sin(y) * .32, 0, z + cos(y) * .32, .64, LOW, y); } S.box(0xf3f1ea, x, UP, z, .44, TOP, .44); });
+  for (const x of [-10.8, 10.8]) ROWS.forEach((z, r) => { const zone = zoneOf(x < 0 ? (r === 2 ? 1 : 0) : (r === 0 ? 2 : 3), r); for (let k = 0; k < 4; k++) { const y = k * PI / 2; board('c' + zone, x + sin(y) * .32, 0, z + cos(y) * .32, .64, LOW, y); } S.box(0xf3f1ea, x, UP, z, .44, TOP, .44); if (x > 0) for (const y of [0, PI]) { board('c0', x, UP, z + cos(y) * .235, .5, TOP - .05, y); } });
   // stairs: treads, a wall under them, a rail
   { const n = 24, run = (V.x1 - V.x0) / n, rise = UP / n; for (let i = 0; i < n; i++) { const x = V.x1 - (i + 1) * run, y = (i + 1) * rise; S.quad([[x, y, V.z1], [x + run, y, V.z1], [x + run, y, V.z0], [x, y, V.z0]], 0xb9b6ae).quad([[x + run, y - rise, V.z1], [x + run, y - rise, V.z0], [x + run, y, V.z0], [x + run, y, V.z1]], 0x9b988f).quad([[x + run - .05, y + .003, V.z1], [x + run, y + .003, V.z1], [x + run, y + .003, V.z0], [x + run - .05, y + .003, V.z0]], 0xe9c63c).quad([[x + run, 0, V.z0 - .02], [x, 0, V.z0 - .02], [x, y, V.z0 - .02], [x + run, y, V.z0 - .02]].map(p => p), 0xefece4); }
     S.bar(0xb4743c, [V.x1, .95, V.z0], [V.x0, UP + .95, V.z0], .03, 7); for (let i = 0; i <= 24; i++) { const x = V.x1 - i * (V.x1 - V.x0) / 24, y = i * UP / 24; S.bar(0xd0d4d7, [x, y, V.z0], [x, y + .95, V.z0], i % 4 ? .008 : .018, i % 4 ? 3 : 6); } plate('s0', V.x1 + .9, 2.0, HZ - .06, 1.7, .56, PI); board('posters', V.x1 + 2.9, 1.1, HZ - .03, 1.7, 1.06, PI); }
@@ -133,7 +134,7 @@ export function build(THREE, { low, day, hour = 12, closed, walls }) {
   const triangles = T.triangles + S.triangles, mesh = T.finish('folk-hall', mat), shell = S.finish('folk-hall-walls', mat2); mesh.castShadow = shell.castShadow = false; group.add(mesh, shell);
   // ---- people: a seller behind some of the counters, buyers who go up and down the aisles, somebody at the tea room
   const seen = new Set(); STALLS.forEach((q, i) => { if (sits(q, i)) people.push({ x: q.x + q.side * q.w * .34, z: q.z + q.side * .74, y: 0, yaw: q.side > 0 ? 0 : PI, duty: 'stall', mode: 'sit', seatHeight: .38, age: [45, 78], role: 'seller' + i }); });
-  ZONES.forEach(([id], zi) => { const own = STALLS.filter(q => q.zone === zi), q = own[(day + zi) % own.length]; if (seen.has(q)) return; seen.add(q); spots.push({ kind: 'thing', id, x: q.x, z: q.z + q.side * 1.15, y: 0, r: 1.35, q: curioOf(id, day) }); });
+  ZONES.forEach(([id], zi) => { const own = STALLS.filter(q => q.zone === zi), q = own[(day + zi) % own.length]; if (!q || seen.has(q)) return; seen.add(q); spots.push({ kind: 'thing', id, x: q.x, z: q.z + q.side * 1.15, y: 0, r: 1.35, q: curioOf(id, day) }); });
   const lanes = [2.4, 8.75, 15.25, 21.4], walkers = Array.from({ length: low ? 4 : 8 }, (_, i) => ({ x: -18 + i * 5, z: lanes[i % 4] + (i % 2 ? .35 : -.35), y: 0, yaw: i % 2 ? PI / 2 : -PI / 2, mode: 'walk', age: [20, 80], walk: 1, dir: i % 2 ? 1 : -1, rest: 0, sp: .7 + (i % 3) * .12 })); if (!closed) people.push(...walkers);
   people.push({ x: -20.1, z: 1.4, y: UP, yaw: 0, mode: 'sit', seatHeight: .4, age: [50, 75] }); people.at(-1).x = SHOP[0][0] - 1.2 - .75; people.at(-1).z = 4.2 - 1.2; people.at(-1).yaw = PI / 2;
   return {

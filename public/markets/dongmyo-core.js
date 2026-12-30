@@ -45,7 +45,7 @@ export function dressed(profile, q) {
 }
 // Old things of the Folk Flea Market, by part of the hall. Prices are estimates.
 export const CURIOS = {
-  red: [['구제 가죽 재킷 단추', 2000], ['색동 주머니', 8000]], orange: [['양은 도시락', 7000], ['놋수저 한 벌', 15000]], yellow: [['다이얼 전화기', 35000], ['트랜지스터 라디오', 25000]],
-  green: [['놋쇠 종', 12000], ['백자 접시', 20000]], blue: [['태엽 회중시계', 40000], ['필름 카메라', 45000]], navy: [['중고 가요 LP', 5000], ['카세트테이프', 2000]], purple: [['옛날 부채', 6000], ['나무 떡살', 10000]],
+  orange: [['구제 가죽 재킷 단추', 2000], ['청바지', 5000]], yellow: [['양은 도시락', 7000], ['트랜지스터 라디오', 25000], ['나무 떡살', 10000]], green: [['놋쇠 종', 12000], ['백자 접시', 20000], ['놋수저 한 벌', 15000]],
+  blue: [['색동 주머니', 8000], ['옛날 부채', 6000]], navy: [['태엽 회중시계', 40000], ['다이얼 전화기', 35000]], purple: [['중고 가요 LP', 5000], ['필름 카메라', 45000], ['카세트테이프', 2000]],
 };
-export const curioOf = (zone, day) => { const [name, won] = CURIOS[zone][hash(zone + day) % 2]; return { key: name, name, won }; };
+export const curioOf = (zone, day) => { const [name, won] = CURIOS[zone][hash(zone + day) % CURIOS[zone].length]; return { key: name, name, won }; };

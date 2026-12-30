@@ -4,6 +4,7 @@ import { merchants } from './merchants.js';
 import { holdFloor } from './floor.js';
 import { nightOf } from '../visit/market-table.js';
 import { street, S } from './dongmyo-street.js';
+import { load as loadFronts } from './dongmyo-fronts.js';
 import { load, release } from './dongmyo-goods.js';
 import { folkOpen, foodOpen, dayOf } from './dongmyo-core.js';
 import { folk, F, GATE } from './dongmyo-folk.js';
@@ -28,7 +29,7 @@ export function create(K) {
   function look() {
     if (hall) return;
     const P = G().st.pos; let best = null, d = 1e9; for (const s of SITES) { const e = hypot(P.x - s.at[0], P.z - s.at[1]) - (s === on ? 25 : 0); if (e < d) { d = e; best = s; } }
-    if (d > REACH) { job = next = null; return drop(); } if (best !== on || moved()) { if (next !== best) { next = best; load().then(() => { if (next === best && !job && !K.signal.aborted) job = best.make(); }, e => { if (next === best) next = null; wait = 20; console.warn('[dongmyo] goods', e); }); } }
+    if (d > REACH) { job = next = null; return drop(); } if (best !== on || moved()) { if (next !== best) { next = best; Promise.all([load(), loadFronts()]).then(() => { if (next === best && !job && !K.signal.aborted) job = best.make(); }, e => { if (next === best) next = null; wait = 20; console.warn('[dongmyo] goods', e); }); } }
     if (!live) return;
     night.value = nightOf(); if (live.step(K.hour(), K.kst())) men.set(live.state === 'shut' ? [] : live.rows());
   }

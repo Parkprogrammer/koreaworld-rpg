@@ -1,10 +1,10 @@
 # Pictures of the inside of the Seoul Folk Flea Market: floor paint, ceiling, columns with the names of the parts, the boards of 청춘1번가, brick, tiles.
 #   python3 hall.py OUT     hall.webp 1440 x 1024 and hall.js
-import sys, os, json, numpy as np
+import sys, os, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from pictures import fit, noise, hexc, worn, retro, card, covers, spines
+from pictures import fit, noise, hexc, worn, retro, card, covers, spines, pack
 r = np.random.default_rng(41); img = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255).astype('uint8')); one = np.ones(3)
-ZONES = [('빨강동', '구제 의류', '#c4302b'), ('주황동', '신발, 가방', '#df7a22'), ('노랑동', '전자, 카메라', '#d8a51c'), ('초록동', '골동품, 만물', '#2f9a4e'), ('파랑동', '시계, 장신구', '#2878c4'), ('남색동', '음반, 서적', '#2c3f8f'), ('보라동', '공예, 생활', '#8a4aa0')]
+ZONES = [('빨강동', '식당가', '#c4302b'), ('주황동', '구제 의류', '#df7a22'), ('노랑동', '생활잡화', '#d8a51c'), ('초록동', '골동품, 만물', '#2f9a4e'), ('파랑동', '의류', '#2878c4'), ('남색동', '생활잡화', '#2c3f8f'), ('보라동', '취미생활', '#8a4aa0')]
 def floor(n=256):
     """grey paint that shines: the lamp above mirrored in the middle, scuffs"""
     y, x = np.mgrid[0:n, 0:n] / n - .5; q = np.exp(-(x * x * 26 + y * y * 5)) * .2 + np.exp(-(x * x * 200 + y * y * 60)) * .2; s = .56 + .05 * noise(n, 5, r) + q; a = s[..., None] * (np.array([.93, .98, 1.02])); im = img(a); d = ImageDraw.Draw(im, 'RGBA')
@@ -97,23 +97,9 @@ def flat(t, bg, ink, w, h, face='dohyeon', sub=None):
 def main(out):
     B, G, R_ = '#2450a8', '#1c7a44', '#c22a24'; S = dict(floor=floor(), ceil=ceiling(), brick=brick(), rubble=rubble(), panel=panel(), tiles=tiles(), door=door(), blackboard=blackboard(), posters=posters(), discs=discs(), window=shopwindow(), menu=menu(), kitchen=kitchen(), leaves=leaves(), studio=studio(),
         s0=retro('청춘일번가', None, '#e8dcb8', 300, 100, r), s1=retro('청춘다방', '(tea room)', R_, 300, 128, r), s2=retro('레코드방', '(record room)', R_, 300, 128, r), s4=retro('문구점', '(stationery store)', B, 300, 128, r), s5=retro('추억의 교실', '(classroom)', G, 300, 128, r), s6=retro('풍물복덕방', '(real estate agency)', G, 300, 128, r), s7=retro('풍물전파사', '(radio repair)', G, 300, 128, r), s8=retro('청춘국밥', '(rice soup restaurant)', R_, 300, 128, r),
-        way0=way([('초록동', '#2f9a4e', 'l'), ('청춘1번가', '#a3479a', 'u'), ('화장실', '#2878c4', 'r')]), way1=way([('파랑동', '#2878c4', 'l'), ('식당가', '#df7a22', 'u'), ('빨강동', '#c4302b', 'r')]), exit=flat('나가는 곳', '#12813e', '#f2fff4', 160, 52, sub='EXIT'), music=flat('음악 신청', '#8c1c3c', '#f3d79a', 160, 44, 'brush'), post=flat('우편', '#b8251d', '#fff', 64, 28), court=flat('식당가', '#7c1f1a', '#f7e3b0', 256, 72, 'brush'), f1=flat('국밥', '#8c1f1c', '#fff3d6', 200, 64, 'brush'), f2=flat('빈대떡', '#26262a', '#f3cf62', 200, 64, 'brush'), f3=flat('잔치국수', '#c98a1e', '#241204', 200, 64, 'brush'), white=Image.new('RGB', (12, 12), '#fff'), glow=Image.new('RGB', (12, 12), '#fff'))
+        way0=way([('초록동', '#2f9a4e', 'l'), ('청춘1번가', '#a3479a', 'u'), ('화장실', '#2878c4', 'r')]), way1=way([('파랑동', '#2878c4', 'l'), ('식당가', '#c4302b', 'u'), ('보라동', '#8a4a9e', 'r')]), exit=flat('나가는 곳', '#12813e', '#f2fff4', 160, 52, sub='EXIT'), music=flat('음악 신청', '#8c1c3c', '#f3d79a', 160, 44, 'brush'), post=flat('우편', '#b8251d', '#fff', 64, 28), court=flat('식당가', '#7c1f1a', '#f7e3b0', 256, 72, 'brush'), f1=flat('소머리국밥', '#8c1f1c', '#fff3d6', 200, 64, 'brush'), f2=flat('녹두빈대떡', '#26262a', '#f3cf62', 200, 64, 'brush'), f3=flat('잔치국수', '#c98a1e', '#241204', 200, 64, 'brush'), white=Image.new('RGB', (12, 12), '#fff'), glow=Image.new('RGB', (12, 12), '#fff'))
     s0 = Image.new('RGB', (300, 100), '#4a3a26'); fit(s0, (24, 18, 276, 82), '청춘1번가', 'brush', '#efe3bf'); S['s0'] = worn(s0, r, .8)
     for i, (a, b, c) in enumerate(ZONES): S[f'c{i}'] = column(a, b, c)
     d = Image.new('RGB', (200, 28), '#fff'); [fit(d, (i * 20 + 3, 3, i * 20 + 17, 25), str(i), 'dohyeon', '#111') for i in range(10)]; S['digits'] = Image.fromarray(np.concatenate([np.full((28, 200, 3), 255, 'uint8'), 255 - np.asarray(d)[..., :1]], -1), 'RGBA')
-    W, H, g = 1440, 1024, 3; free = [(0, 0, W, H)]; at = {}
-    for k in sorted(S, key=lambda k: -max(S[k].size)):
-        w, h = S[k].width + g, S[k].height + g; b = min((f for f in free if f[2] >= w and f[3] >= h), key=lambda f: (min(f[2] - w, f[3] - h), max(f[2] - w, f[3] - h)), default=None)
-        if not b: raise SystemExit('no room for ' + k + f' {sum(i.width * i.height for i in S.values()) / W / H:.2f}')
-        x, y = b[:2]; at[k] = (x, y); new = []
-        for a, e, c, f in free:
-            if x >= a + c or x + w <= a or y >= e + f or y + h <= e: new.append((a, e, c, f)); continue
-            if x > a: new.append((a, e, x - a, f))
-            if x + w < a + c: new.append((x + w, e, a + c - x - w, f))
-            if y > e: new.append((a, e, c, y - e))
-            if y + h < e + f: new.append((a, y + h, c, e + f - y - h))
-        free = [f for i, f in enumerate(new) if not any(j != i and q[0] <= f[0] and q[1] <= f[1] and q[0] + q[2] >= f[0] + f[2] and q[1] + q[3] >= f[1] + f[3] and (q != f or j < i) for j, q in enumerate(new))]
-    im = Image.new('RGBA', (W, H), (150, 146, 138, 255))
-    for k, (x, y) in at.items(): im.paste(Image.fromarray(np.pad(np.asarray(S[k].convert('RGBA')), ((0, g), (0, g), (0, 0)), mode='edge')), (x, y))
-    im.save(f'{out}/hall.webp', quality=86, method=6, exact=True); open(f'{out}/hall.js', 'w').write('// Made by scripts/blender/dongmyo/hall.py: where each picture lies on hall.webp [x, y, w, h].\nexport const WIDE = 1440, HIGH = 1024, PIC = ' + json.dumps({k: [*at[k], *S[k].size] for k in at}, separators=(',', ':')) + ';\n'); print(os.path.getsize(f'{out}/hall.webp'))
+    pack(S, 1440, 1024, out, 'hall', 'hall.py', 86)
 main(sys.argv[1])

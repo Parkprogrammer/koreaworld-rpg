@@ -5,7 +5,8 @@
 // Which stall stands where, and how many heaps, is an estimate (추정).
 import { sheet, paint, builder, goods, stock, uv, part } from './dongmyo-goods.js';
 import { streetState, walkOnly, dayOf } from './dongmyo-core.js';
-import { frame, stand, parts, walls, clearCars, inRoad, each, under } from './dongmyo-site.js';
+import { fronts, covers, release as releaseFronts } from './dongmyo-fronts.js';
+import { frame, stand, parts, walls, clearCars, clearWalls, inRoad, each, under } from './dongmyo-site.js';
 export const S = frame([3507.7, -750.4], [.4118, .9113]); // s: metres south along the wall, d: metres from the wall towards the shops
 // posts of the wall as the shrine's model has them, and the height under its eaves there
 const POSTS = [[-5.4, 28.65], [4.2, 28.41], [13.65, 28.21], [23, 29.18], [32.5, 29.17], [41.9, 28.17], [51.3, 27.59], [60.7, 27.1], [70.2, 26.6], [79.6, 26.1], [89, 25.89], [98.8, 25.65]];
@@ -52,18 +53,22 @@ export function* street(K, { night }) {
   // what stays out at night, wrapped up: the stalls, and bundles against the railing
   yield* Q.add('shut', () => each(STALLS, (q, i) => { const o = at(q.s, q.d + .1, -1, q.w), h = .8 + (i % 4) * .14; M.tarp(0, -.1, q.w * .92, 1.35, h, [0x4676c0, 0xa4abb0, 0x5c8a76, 0xb4babd, 0x4676c0][i % 5], i + 2); if (Array.isArray(q.top) && q.top !== RED) { T.bar(0xd3d5d7, [q.w * .4, .05, -.95], [q.w * .4, 2.3, -.95], .02, 5); T.turn(q.top[0], q.w * .4, .95, -.95, [[.05, 0], [.11, .15], [.085, .6], [.05, 1.25], [0, 1.4]], 9, 'canvas'); } solid.shut.push(o.block(q.w * .8, 1, h - .1, -.1)); }));
   yield* Q.add('bundle', () => each(BUNDLES, ([s, w, hex], i) => { const o = at(s, 2.55, 1, w); M.tarp(0, 0, w, 1.15, .85 + (i % 3) * .16, hex, i + 31); if (i % 2) M.crate(w / 2 + .25, 0, .1, [0xe9bd3e, 0x5cb377][i / 2 % 2 | 0], .2), M.crate(w / 2 + .22, .3, .08, 0x4a7fd0, -.1); solid.shut.push(o.block(w * .85, .9, .8)); solid.few.push(o.block(w * .85, .9, .8)); }));
+  // the shops behind the stalls, and what they hang out by day
+  const shop = yield* fronts(K, S, { night });
+  yield* Q.add('open', () => each(shop.doors, (q, i) => { T.at(q.x, q.y, q.z, q.yaw); T.drape(null); if (q.kind === 'clothes') M.rack(0, 0, q.w, 31 + i); else if (q.kind === 'books') M.books(0, 0, q.w, 0, i + 5, 1.3); else if (q.kind === 'shoes') M.table(0, 0, q.w, .7, .55, 0xffffff, 'felt').shoes(0, 0, q.w, .7, i + 21, .55, null); else if (q.kind === 'hats') M.table(0, 0, q.w, .7, .66, 0xffffff, 'felt').hats(0, 0, q.w, .665, i); else { M.crate(-q.w * .3, 0, .05, 0x4a7fd0, .1).crate(-q.w * .3, .3, .05, 0xe9bd3e, -.05).carton(q.w * .1, 0, 0, .1).carton(q.w * .12, .3, 0, -.1, .9).carton(q.w * .38, 0, .05, .3); } }));
+  solid.always.push(...shop.solid); const garden = clearWalls((x, z) => { const [s, d] = S.of(x, z); return s > 24 && s < 39 && d > 6.5 && d < 14; });
   const mesh = K.show(Q.finish('market-dongmyo-street', mat)); let state = '', walk = null; const W = walls();
   const cars = clearCars(THREE, (x, z) => { const [s, d] = S.of(x, z); return s > -8 && s < 104 && d > -1 && d < 11; });
   return {
-    mesh, S, on: under(S, [...STALLS, ...HEAPS]), solid, men, spots, get state() { return state; },
+    mesh, more: [shop.mesh], S, on: ((a, b) => (x, z, h) => a(x, z, h) || b(x, z, h))(under(S, [...STALLS, ...HEAPS]), covers(S)), solid, men, spots, get state() { return state; },
     rows: all => all || state === 'full' ? [...men.open, ...men.full] : men.open, near: () => state === 'shut' ? [] : state === 'full' ? [...spots.open, ...spots.full] : spots.open,
     /** true when the state changed */
     step(hour, kst) {
       const day = dayOf(kst), next = streetState(hour, day), foot = walkOnly(hour, day); cars.step();
       if (foot !== walk) { walk = foot; inRoad(K.scene, 'dongmyo', next === 'full' || foot ? HEAPS.map(q => ({ x: q.o.x, z: q.o.z, yaw: Math.atan2(S.u[0], S.u[1]) })) : []); }
-      if (next === state) return false; state = next; Q.show(['always', ...(next === 'shut' ? ['shut', 'bundle'] : next === 'few' ? ['bundle', 'open'] : ['open', 'full'])]);
+      if (next === state) return false; state = next; shop.shut(next === 'shut'); Q.show(['always', ...(next === 'shut' ? ['shut', 'bundle'] : next === 'few' ? ['bundle', 'open'] : ['open', 'full'])]);
       W.set([...solid.always, ...(next === 'shut' ? solid.shut : [...solid.open, ...solid[next]])]); inRoad(K.scene, 'dongmyo', next === 'full' ? HEAPS.map(q => ({ x: q.o.x, z: q.o.z, yaw: Math.atan2(S.u[0], S.u[1]) })) : []); return true;
     },
-    dispose() { W.clear(); cars.clear(); inRoad(K.scene, 'dongmyo', []); },
+    dispose() { garden(); K.drop(shop.mesh); releaseFronts(); W.clear(); cars.clear(); inRoad(K.scene, 'dongmyo', []); },
   };
 }

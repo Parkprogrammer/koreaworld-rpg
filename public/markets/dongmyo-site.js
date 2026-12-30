@@ -43,3 +43,10 @@ export function clearCars(THREE, inside) {
 }
 /** stalls that stand in the carriageway: cars do not turn into the lane when what is left is too narrow (traffic-ext/alleys.js) */
 export function inRoad(scene, key, rows) { const U = scene.userData, rest = (U.marketInRoad || []).filter(q => q.key !== key); U.marketInRoad = rows.length || rest.length ? [...rest, ...rows.map(q => ({ key, ...q }))] : []; }
+/** Garden walls and gates that the map guesses before a house (props-ext/house-walls.js, house-gates.js read civicProps.items) are left out where the
+ *  shops of the market stand. Returns off(), which hands the whole list back */
+export function clearWalls(inside) {
+  const L = G()?.civicProps, own = L && Object.getOwnPropertyDescriptor(L, 'items'); if (!own?.get || !own.configurable) return () => {};
+  let last = null, rest = null; const get = () => { const all = own.get.call(L); if (all !== last) { last = all; rest = all?.some(q => inside(q.x, q.z)) ? all.filter(q => !inside(q.x, q.z)) : all; } return rest; };
+  Object.defineProperty(L, 'items', { ...own, get }); return () => { if (Object.getOwnPropertyDescriptor(L, 'items')?.get === get) Object.defineProperty(L, 'items', own); };
+}
