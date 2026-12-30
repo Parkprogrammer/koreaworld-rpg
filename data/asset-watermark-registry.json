@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3596,
-  "layer2Assets": 3491,
+  "totalAssets": 3598,
+  "layer2Assets": 3493,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -77705,6 +77705,64 @@
       "matchRate": 1,
       "zScore": 12.6491,
       "tris": 260
+    },
+    {
+      "path": "models/markets/gyeongdong-gates.glb",
+      "watermarkId": "models/markets/gyeongdong-gates.glb",
+      "sha256": "5a38beab6ecb52d83a050b8e1508a9ec9c671b47715b3b4fcf8ab8e0f4adba59",
+      "bytes": 1067488,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 0,
+      "geomBits": 13403,
+      "matchedBits": 6963,
+      "matchRate": 0.519511,
+      "zScore": 4.5175,
+      "tris": 24598,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00027771844787346194,
+            0.00027771844787346194,
+            0.00027771844787346194
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/markets/gyeongdong-herb.glb",
+      "watermarkId": "models/markets/gyeongdong-herb.glb",
+      "sha256": "d25cb62586f984e3746313792dee9172df7f34abc6b0f5b61a7484f61236fbb9",
+      "bytes": 1665684,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3429,
+      "matchedBits": 1745,
+      "matchRate": 0.508895,
+      "zScore": 1.0417,
+      "tris": 39388,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00037546923582062065,
+            0.00037546923582062065,
+            0.00037546923582062065
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/parcel-locker-far.glb",

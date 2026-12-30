@@ -16,7 +16,7 @@ from mathutils import Vector, noise
 FONT = lambda n: os.path.join(sys.argv[3], n)
 R = {k: uv(v) for k, v in RECT.items()}; WHITE = ((RECT['white'][0] + 20) / SHEET, (RECT['white'][1] + 12) / SHEET)
 part = lambda r, a, b, c, d: (r[0] + (r[2] - r[0]) * a, r[1] + (r[3] - r[1]) * b, r[0] + (r[2] - r[0]) * c, r[1] + (r[3] - r[1]) * d)
-RED, REDD, GREEN, GREEND, CREAM, TILE, TILED, STONE = '9c3f2b', '6a2a1e', '2b6350', '1d4438', 'd8ceb2', '6c6f70', '4b4e50', 'cfccc4'
+RED, REDD, GREEN, GREEND, CREAM, TILE, TILED, STONE = '84382a', '6a2a1e', '2b6350', '1d4438', 'd8ceb2', '6c6f70', '4b4e50', 'cfccc4'
 
 
 # ---- the gate of the herb street, seen from Wangsan-ro
@@ -45,13 +45,13 @@ def gate(q):
         for i in range(n):
             x = -W + .35 + i * (2 * W - .7) / (n - 1); o = Shape('b')
             for k in range(steps):
-                y, r = y0 + k * dy, .34 + k * dz; o.box('c4cac6', 0, y, 0, .13, .2, 2 * r, part(R['arms'], 0, .5, .25, 1), skip='sn' if q else '')
+                y, r = y0 + k * dy, .34 + k * dz; o.box('a9b2ac', 0, y, 0, .13, .2, 2 * r, part(R['arms'], 0, .5, .25, 1), skip='sn' if q else '')
                 for f in (-1, 1):
                     z = f * r
                     if q == 0:                                              # the tongue at the end of the arm: rises and tapers
                         o.poly([(-.065, y + .2, z), (-.065, y + .02, z), (-.05, y + .2, z + f * .2), (-.05, y + .27, z + f * .22)][::f], CREAM); o.poly([(.065, y + .02, z), (.065, y + .2, z), (.05, y + .27, z + f * .22), (.05, y + .2, z + f * .2)][::f], CREAM)
                         o.poly([(-.065, y + .02, z), (.065, y + .02, z), (.05, y + .2, z + f * .2), (-.05, y + .2, z + f * .2)][::f], 'c96a34'); o.poly([(-.05, y + .2, z + f * .2), (.05, y + .2, z + f * .2), (.05, y + .27, z + f * .22), (-.05, y + .27, z + f * .22)][::f], CREAM); o.poly([(-.065, y + .2, z), (-.05, y + .27, z + f * .22), (.05, y + .27, z + f * .22), (.065, y + .2, z)][::f], GREEN)
-                    L = .36 + .1 * (k % 2); o.box('c4cac6', 0, y + .02, f * (r - .1), 2 * L, .16, .1, part(R['arms'], 0, .5, .5, 1) if k % 2 else part(R['arms'], 0, 0, .5, .5), skip='tew' if q else 't')
+                    L = .36 + .1 * (k % 2); o.box('a9b2ac', 0, y + .02, f * (r - .1), 2 * L, .16, .1, part(R['arms'], 0, .5, .5, 1) if k % 2 else part(R['arms'], 0, 0, .5, .5), skip='tew' if q else 't')
                     if q == 0:
                         for a in (-1, 1): o.box([GREEN, '3f7a62', '9c4a34'][(k + a) % 3], a * (L - .07), y + .18, f * (r - .1), .13, .11, .13, skip='tb')
                     elif k == 4: o.box(CREAM, 0, y + .18, f * (r - .1), 2 * L, .1, .1, skip='tb')
@@ -665,8 +665,8 @@ def main():
     for name in only:
         shapes = {}
         for n, f in {'herb': HERB, 'gates': GATE_SHAPES}[name].items():
-            shapes[n] = [f(q) for q in range(3)]
-            for q, s in enumerate(shapes[n]): s.occlude([32, 20, 12][q], 1.6 if n == 'gate' else .6, floor=n not in ('gate', 'awning', 'lantern') and not n.startswith('blade') and n not in ('porch', 'blue', 'cloth', 'louv', 'hung'))
+            shapes[n] = [f(q) for q in ((0, 0, 2) if n in ('gate', 'portal') else range(3))]
+            for q, s in enumerate(shapes[n]): s.occlude([32, 32 if n in ('gate', 'portal') else 20, 12][q], 1.6 if n == 'gate' else .6, floor=n not in ('gate', 'awning', 'lantern') and not n.startswith('blade') and n not in ('porch', 'blue', 'cloth', 'louv', 'hung'))
         info = write(f'{out}/gyeongdong-{name}.glb', shapes, WHITE if name == 'herb' else GWHITE, {'name': 'gyeongdong-' + name, **({'pave': R['pave'], 'road': R['road'], 'white': WHITE} if name == 'herb' else {})}, f'{art}/{name}-sheet.webp'); print(info['vertices'], info['bytes'], 'gpu', info['gpu'])
         for k, v in info['triangles'].items(): print(' ', k, v)
 

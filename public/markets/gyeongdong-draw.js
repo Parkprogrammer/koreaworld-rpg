@@ -18,7 +18,7 @@ export async function model(THREE, url, signal) {
   return { geometry: m.geometry, map, shapes, scale, meta, free() { m.geometry.dispose(); map.dispose(); } };
 }
 
-const table = (THREE, n, per, int) => { const s = ceil(sqrt(n * per / 4)) * (per > 4 ? 4 : 1), side = per > 4 ? max(4, ceil(s / 4) * 4) : max(1, ceil(sqrt(n))); const t = int ? new THREE.DataTexture(new Uint32Array(side * side), side, side, 1029, 1014) : new THREE.DataTexture(new Float32Array(side * side * 4), side, side, THREE.RGBAFormat, 1015); t.needsUpdate = true; return t; };
+const table = (THREE, n, per, int) => { const side = per > 4 ? max(4, ceil(sqrt(n * per / 4) / 4) * 4) : max(1, ceil(sqrt(n))); const t = int ? new THREE.DataTexture(new Uint32Array(side * side), side, side, 1029, 1014) : new THREE.DataTexture(new Float32Array(side * side * 4), side, side, THREE.RGBAFormat, 1015); t.needsUpdate = true; return t; };
 
 /** Adds flat ground to the mesh: strips of quads in world metres, each its own shape. strips: [{ name, o: [x, y, z], quads: [[4 corners x y z], [4 uv], [r, g, b]][] }] */
 export function lawn(THREE, M, strips) {
@@ -38,18 +38,24 @@ export function lawn(THREE, M, strips) {
   G.setIndex(new THREE.BufferAttribute(J, 1)); G.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e3); g.dispose(); M.geometry = G;
 }
 
+/** How many things have a place in the tables at once: those near enough to be seen */
+export const SLOTS = 3000;
+
 /** list: { s: shape, x, y, z, yaw, tint: [r, g, b] linear, pick: herb, k: size, w: stretch along x, to: [x, y, z] for wires, seen: metres, when: 1 only while open, 0 only while closed }[] */
 export function draw(THREE, M, list, { name, night = () => 0, lit = () => 1, open = () => true, day = 0 }) {
-  const n = list.length, places = table(THREE, n, 16), tints = table(THREE, n, 4), order = table(THREE, n, 1, true), m4 = new THREE.Matrix4(), u = { gdNight: { value: 0 }, gdOpen: { value: 1 }, gdDay: { value: .5 }, gdShop: { value: day } };
+  const all = list.length, n = Math.min(all, SLOTS), places = table(THREE, n, 16), tints = table(THREE, n, 4), order = table(THREE, n, 1, true), m4 = new THREE.Matrix4(), u = { gdNight: { value: 0 }, gdOpen: { value: 1 }, gdDay: { value: .5 }, gdShop: { value: day } };
   const O = [0, 1, 2].map(a => { let lo = Infinity, hi = -Infinity; for (const q of list) { const v = [q.x, q.y, q.z][a]; lo = Math.min(lo, v); hi = max(hi, v); } return (lo + hi) / 2; });
   const items = list.map((q, i) => {
-    const [steps, b] = M.shapes[q.s], k = (q.k || 1), c = Math.cos(q.yaw || 0), s = Math.sin(q.yaw || 0), f = k * M.scale, X = q.x - O[0], Y = q.y - O[1], Z = q.z - O[2], w = q.w || 1, S = M.scale;
-    if (q.to) { const [dx, dy, dz] = [q.to[0] - q.x, q.to[1] - q.y, q.to[2] - q.z]; places.image.data.set([dx * S, dy * S, dz * S, 0, 0, S, 0, 0, -dz * S / hypot(dx, dz), 0, dx * S / hypot(dx, dz), 0, X, Y, Z, 1], i * 16); }
-    else places.image.data.set([c * f * w, 0, -s * f * w, 0, 0, f, 0, 0, s * f, 0, c * f, 0, X, Y, Z, 1], i * 16);
-    tints.image.data.set([...(q.tint || [1, 1, 1]), q.pick || 0], i * 4);
+    const [steps, b] = M.shapes[q.s], k = (q.k || 1), c = Math.cos(q.yaw || 0), s = Math.sin(q.yaw || 0), X = q.x - O[0], Y = q.y - O[1], Z = q.z - O[2], w = q.w || 1;
     const cx = (b[0] + b[3]) / 2 * k * w, cy = (b[1] + b[4]) / 2 * k, cz = (b[2] + b[5]) / 2 * k, r = q.to ? 1.5 : hypot((b[3] - b[0]) * w, b[4] - b[1], b[5] - b[2]) / 2 * k;
-    return { i, steps, r, x: X + (q.to ? 0 : c * cx + s * cz), y: Y + cy, z: Z + (q.to ? 0 : c * cz - s * cx), seen: q.seen || 30 + r * 60, when: q.when, flat: q.flat, d: 0 };
+    return { i, q, steps, r, x: X + (q.to ? 0 : c * cx + s * cz), y: Y + cy, z: Z + (q.to ? 0 : c * cz - s * cx), seen: q.seen || 30 + r * 60, when: q.when, flat: q.flat, d: 0, slot: -1, age: 0 };
   });
+  function write({ q, slot }) {
+    const f = (q.k || 1) * M.scale, c = Math.cos(q.yaw || 0), s = Math.sin(q.yaw || 0), X = q.x - O[0], Y = q.y - O[1], Z = q.z - O[2], w = q.w || 1, S = M.scale;
+    if (q.to) { const [dx, dy, dz] = [q.to[0] - q.x, q.to[1] - q.y, q.to[2] - q.z], l = hypot(dx, dz); places.image.data.set([dx * S, dy * S, dz * S, 0, 0, S, 0, 0, -dz * S / l, 0, dx * S / l, 0, X, Y, Z, 1], slot * 16); }
+    else places.image.data.set([c * f * w, 0, -s * f * w, 0, 0, f, 0, 0, s * f, 0, c * f, 0, X, Y, Z, 1], slot * 16);
+    tints.image.data.set([...(q.tint || [1, 1, 1]), q.pick || 0], slot * 4);
+  }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, map: M.map, roughness: .86, metalness: 0, envMapIntensity: .7 });
   material.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
@@ -77,12 +83,15 @@ export function draw(THREE, M, list, { name, night = () => 0, lit = () => 1, ope
   mesh.position.set(...O);
   const size = M.geometry.index.array.BYTES_PER_ELEMENT;
   // Only what is near enough is looked at in each frame. The list is made anew after two metres of way.
-  let close = 0, from = [1e9, 0, 0], was = null; const box = new Float32Array(n * 6), which = new Int32Array(n), PL = new Float32Array(24);
+  let close = 0, turn = 0, from = [1e9, 0, 0], was = null; const box = new Float32Array(n * 6), which = new Int32Array(n), rows = new Array(n).fill(null), PL = new Float32Array(24);
   function gather() {
     const now = !!open(); if (now === was && hypot(eye.x - from[0], eye.y - from[1], eye.z - from[2]) < 2) return;
     was = now; from = [eye.x, eye.y, eye.z]; const L = [];
     for (const e of items) { if (e.when !== undefined && !!e.when !== now) continue; e.d = hypot(e.x - eye.x, e.y - eye.y, e.z - eye.z); if (e.d < e.seen + 2) L.push(e); }
-    L.sort((a, b) => a.d - b.d); close = L.length;
+    L.sort((a, b) => a.d - b.d); if (L.length > n) L.length = n; close = L.length;
+    // a row of the tables for each: those that have one keep it, the others take the rows of what has gone
+    turn++; for (const e of L) e.age = turn; let f = 0, fresh = false; for (const e of L) if (e.slot < 0) { while (rows[f] && rows[f].age === turn) f++; if (rows[f]) rows[f].slot = -1; rows[f] = e; e.slot = f++; write(e); fresh = true; }
+    if (fresh) places.needsUpdate = tints.needsUpdate = true;
     L.forEach((e, k) => { const j = k * 6; which[k] = e.i; box[j] = e.x; box[j + 1] = e.y; box[j + 2] = e.z; box[j + 3] = e.r; box[j + 4] = e.d < 3.5 + e.r * 4 ? 0 : e.d < 12 + e.r * 9 ? 1 : 2; box[j + 5] = !(e.flat || e.r < .7 || e.d > 55); });
   }
   function pick(cam, shadow) {
@@ -93,12 +102,12 @@ export function draw(THREE, M, list, { name, night = () => 0, lit = () => 1, ope
     outer: for (let c = 0; c < close; c++) {
       const b = c * 6; if (shadow && !box[b + 5]) continue; const x = box[b], y = box[b + 1], z = box[b + 2], r = -box[b + 3];
       for (let j = 0; j < 24; j += 4) if (PL[j] * x + PL[j + 1] * y + PL[j + 2] * z + PL[j + 3] < r) continue outer;
-      const i = which[c], q = items[i].steps[shadow ? max(1, box[b + 4]) : box[b + 4]];
+      const e = items[which[c]], i = e.slot, q = e.steps[shadow ? max(1, box[b + 4]) : box[b + 4]];
       if (ids[k] !== i) { ids[k] = i; moved = true; } S[k] = q[0] * size; C[k++] = q[1];
     }
     mesh._multiDrawCount = k; if (moved) order.needsUpdate = true;
   }
-  mesh.userData.gyeongdong = { items, tint(i, c) { tints.image.data.set(c, i * 4); tints.needsUpdate = true; } };
+  mesh.userData.gyeongdong = { items, rows, get close() { return close; } };
   mesh.free = () => { mesh.removeFromParent(); material.dispose(); for (const t of [places, tints, order]) t.dispose(); };
   return mesh;
 }
