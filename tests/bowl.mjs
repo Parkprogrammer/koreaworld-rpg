@@ -42,6 +42,38 @@ assert.deepEqual(J.menu.bowl[0].slice(1), [6000, 'bowl']); assert.ok(J.t.bowl.in
 assert.ok(/fx === 'bowl'\) return bowlGame\(n,/.test(src) && /import\('\.\/bowl-game\.js'\)/.test(src) && !/^import .*bowl/m.test(src), 'loaded on demand');
 assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.url), 'utf8').includes("['볼링',"));
 
+// The guide is a coarser pass over the same oiled lane. A small left
+// curve turns farther at low speed. A gutter projection stops early.
+{
+  const { guide } = await import('../public/interact/bowl-game.js');
+  const line = v => guide(B, .2, 0, v, -.6).at(-1);
+  assert.ok(line(B.SPEED.min)[0] < line(B.SPEED.max)[0]);
+  assert.equal(guide(B, 0, 0, 7, 0).at(-1)[0], 0);
+  const edge = guide(B, .41, .04, 6, 1);
+  assert.equal(edge.length, 2, 'keep the arrow on wide shots');
+  assert.equal(edge[1][0], B.WIDE / 2);
+  for (const v of [B.SPEED.min, 7.5, B.SPEED.max]) {
+    const [x,y] = line(v), ball = B.throwBall(.2,0,v,-.6);
+    assert.ok(y > B.OIL && y < B.LANE);
+    while (ball.y < y && !ball.gone) B.step(ball,[],1/240);
+    assert.ok(Math.abs(ball.x-x) < .01, 'first 15 m within one centimetre of the full throw');
+  }
+}
+
+// Short landscape and narrow portrait canvases left after the controls take their rows.
+{
+  const { laneLayout } = await import('../public/interact/bowl-game.js');
+  for (const [w,h] of [[294,365],[364,470],[542,170],[818,228],[858,490]]) {
+    const L = laneLayout(w,h), r = L.radius;
+    const left = L.px - 5*r, upper = L.py - 8.3*r;
+    assert.ok(L.sx >= 0 && L.sx + 10.5*L.cw <= w);
+    assert.ok(left >= L.sx + 10.5*L.cw || upper >= L.top, 'ten frames clear of the pin monitor');
+    assert.ok(L.horizon > L.top && upper > 0 && L.px+5*r <= w);
+    assert.ok(L.meter - 3 > L.horizon + L.depth * 1.5 / 2.6, 'meter below foul line');
+    assert.ok(L.meter + 17 < h, 'meter stays above controls');
+  }
+}
+
 // Run the real shop card and bowling control with a small DOM and a delayed wallet.
 {
   const nodes = [], notices = [], events = [], timers = [];
@@ -69,8 +101,10 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
   globalThis.__game = { hour: 14 };
   globalThis.fetch = async () => ({ json: async () => J });
   globalThis.localStorage = { getItem: () => null, setItem() {} };
-  globalThis.requestAnimationFrame = () => 1;
-  globalThis.cancelAnimationFrame = () => {};
+  let raf = 0;
+  const frames = new Map();
+  globalThis.requestAnimationFrame = f => { frames.set(++raf, f); return raf; };
+  globalThis.cancelAnimationFrame = n => frames.delete(n);
   globalThis.dispatchEvent = e => { if (e.type === 'koop:act') events.push(e.detail.fx); };
   globalThis.setTimeout = (f, ms) => { if (ms === 1500) timers.push(f); return { unref() {} }; };
   let wallet = 12000, life = { n: { uuid: 'a', age: 30 } }, wait, canvas = true;
@@ -88,6 +122,12 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
   await Promise.all([buy(), buy()]);
   assert.equal(wallet, 6000);
   assert.ok(lane(), 'one lane available as the payment completes');
+  const [id, draw] = [...frames].find(([,f]) => f.name === 'loop');
+  frames.delete(id);
+  draw(performance.now());
+  assert.ok(![...frames.values()].includes(draw), 'no animation loop while choosing a stance');
+  lane().children.find(e => e.className === 'ci-bowl-bar').firstChild.onclick();
+  assert.ok([...frames.values()].includes(draw), 'wake the lane when the player moves');
   assert.equal(ci.use(), true);
   assert.ok(!ci.open, 'another F cannot buy a second game');
   for (const serve of timers) serve();
@@ -95,6 +135,7 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
   assert.deepEqual(events, ['bowl']);
   lane().children.find(e => e.className === 'ci-x').onclick();
   assert.ok(!lane());
+  assert.ok(![...frames.values()].includes(draw), 'closing cancels the pending frame');
   for (const change of ['close', 'body', 'travel']) {
     const confirm = await purchase();
     let resolve;
