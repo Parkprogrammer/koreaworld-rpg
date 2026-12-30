@@ -1473,6 +1473,19 @@ The map locates the lane and orchard northwest of Songgok-ri. Copernicus Sentine
 
 The county harvest spread on pages 28 and 29 covers several villages. It informed the low branches, white trunk bases, yellow bins and work clothes. The blue truck takes its proportions from a photograph of a peach delivery. The crop at this particular plot, tree spacing, loading area and working hours are interpretations. No photograph or satellite tile ships with the game.
 
+<a id="sabong"></a>
+### 청진 사봉 전차정류장 / Sabong tram stop, Chongjin
+
+[사봉 정류장](https://www.openstreetmap.org/node/8807715255)과 기존 전차 노선을 맞췄다. 정류장 표지는 지도 지점에서 약 4.5m 떨어진 게임 속 정차 위치를 기준으로 세웠다. [청진의 전차 사진](https://www.gruzovikpress.ru/article/9912-razvitie-transportnogo-turizma-v-severnoy-koree-krayniy-sever-korei/)에 보이는 1115호에서 회백색 차체, 청록색 띠, 기울어진 앞 유리와 세 곳의 출입문을 참고했다. 가려진 쪽과 대차, 집전장치의 구조, 문이 접히는 각도는 추정했다.
+
+[청진 시내 사진 모음](https://www.flickr.com/photos/tobeyfootsteps/albums/72157711191877598/)에서 낮은 주택의 벽돌색 난간과 긴 창열, 살림집의 녹색 발코니, 푸른 가로등 받침과 흰 사슬, 나무 아래를 달리는 자전거를 살펴봤다. [다른 청진 거리 사진](https://www.toonsarah-travels.blog/chongjin-a-very-different-north-korean-city/)으로 보도와 도로의 폭을 비교했다. 사진 속 건물이 사봉에 있다는 뜻은 아니다. 개별 건물의 층수와 입면, 상점의 종류와 진열품, 뒷문과 계단, 창가의 화분과 빨래, 가로수와 의자, 게시판과 자전거의 위치, 한 주민이 상가를 한 바퀴 도는 모습은 재구성했다.
+
+[평라선 위 전차교](https://www.openstreetmap.org/way/122712886)와 [반대편 구간](https://www.openstreetmap.org/way/122712887)은 길 양 끝에서 선로 높이가 이어지게 했다. 철도 위의 높이와 접속 경사는 추정값이다. 도로 양옆 선로와 겹친 추정 건물만 비웠다. 게임에 사진이나 위성 영상은 넣지 않았다.
+
+The mapped Sabong stop is about 4.5 metres from the stopping point on the in-game track. The photograph of car 1115 informed the pale body, teal band, raked cab windows and three folding entrances. The far side, running gear, pantograph and door angles are estimates.
+
+The street albums show brick-red rails, green recessed balconies, blue lamp bases, white chains and everyday bicycles. They document Chongjin at city scale. The elevations at these two addresses, shop trades, display goods, back steps, plants, laundry, trees, benches, notice case and the rider's circuit are interpretations. Both spans above the Pyongra Line have estimated clearances and approaches. Only generated infill on the tram path was removed. The game includes no photographs or satellite imagery.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

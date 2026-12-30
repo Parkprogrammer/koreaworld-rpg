@@ -173,6 +173,33 @@ const at = code => { const s = sites.find(s => s[0] === code), [x, z] = xz(s[5],
     assert.equal(svc.air.next('김해국제공항', '동대구', 430), 10);
     trip.follow('');
   }
+  // A fractional count breaks the three-day trips array. A negative
+  // fare would reach the ticket calculation as a credit. Neither should
+  // replace the ordinary route, even if other rows in the file are valid.
+  for (const damage of [
+    f => { f.c[1][4][2] = 30.5; },
+    f => { f.c[1][4][2] = 1e9; },
+    f => { f.c[1][5] = -11600; },
+    f => { f.c[1][4] = [440, 400, 600, -1]; },
+    f => { f.b[0][4] = 'weekend'; },
+    f => { f.b[0][2] = 7; },
+    f => { f.c[1][3] = 2 ** 32; },
+    f => { f.c[1][2] = '대전'; },
+    f => { f.c[0][5] = 0; },
+    f => { f.c.push(f.c[0]); },
+  ]) {
+    const bad = structuredClone(sets.PUS);
+    damage(bad);
+    let visits = 0;
+    const trip = createAirportBus(() => svc, async file =>
+      file === 'index.json' ? index : ++visits === 1 ? bad : sets.PUS);
+    trip.follow('PUS'); await tick(); await tick();
+    assert.equal(svc.air, null);
+    trip.follow(''); trip.follow('PUS'); await tick(); await tick();
+    assert.equal(visits, 2);
+    assert.equal(svc.air.fare('김해국제공항', '동대구'), 11600);
+    trip.follow('');
+  }
   // 버스 운행이 나중에 생기거나 새로 만들어지면 attach가 다시 붙인다. 남이 붙인 것은 떼지 않는다
   let now = null; const late = createAirportBus(() => now, get); late.follow('TAE'); await flush(); assert.equal(late.code, 'TAE');
   now = { air: null }; late.attach(); assert.ok(now.air); const old = now; now = { air: null }; late.attach(); assert.ok(now.air); assert.equal(old.air, null);
