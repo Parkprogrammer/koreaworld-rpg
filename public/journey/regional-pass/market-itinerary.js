@@ -1,8 +1,7 @@
 import { itinerarySearch } from './itinerary-search.js';
 import { connections, normalizeTripOptions, prepareNodes, timetable } from './market-network.js';
 
-// A beam bounds the working set even when many markets trade on the same date.
-// This recommends a promising sequence, not a proof of the shortest route.
+// The shortlist is bounded, so the result need not be optimal.
 const FRONTIER = 72;
 function key(state) {
   return state.key ??= (state.previous ? key(state.previous) + '/' : '') + state.node.job.id;
@@ -97,7 +96,6 @@ export function planDeliveries(routes, options = {}) {
     return earliest < best.last || (earliest === best.last && transfer <= best.transfer);
   }
   const deep = trips >= (startId ? 4 : 3);
-  // Restart in ID order after the early pickups.
   const open = !startId && trips === 5;
   const seeds = early => early && open
     ? [...starts()].filter(Boolean).sort((a,b) => a.first - b.first) : starts();

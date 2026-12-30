@@ -268,3 +268,14 @@ for (const [start, date, stamped, days, gap, itinerary] of [
   assert.equal(new Set(ids(result)).size, 5);
   assert.deepEqual(plan(options, routes.toReversed()), result);
 }
+
+// Regional circuits pass a reusable list and a fixed-start flag. Unlike
+// market seeds, the list must never be called as a generator factory.
+{
+  const { itinerarySearch } = await import('../public/journey/regional-pass/itinerary-search.js');
+  for (const count of [4, 5]) {
+    const result = itinerarySearch([1], count, 1, (a, b) => a - b,
+      () => [2, 1], (state, step) => state + step, true);
+    assert.equal(result, count);
+  }
+}

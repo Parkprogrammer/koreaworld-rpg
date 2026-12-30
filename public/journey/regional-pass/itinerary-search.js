@@ -1,6 +1,12 @@
-// Explore displaced prefixes without using shortlist slots. Both planners
-// cap depth at five. Charge rejected edges against the same visit budget.
 export function itinerarySearch(starts, count, width, compare, links, extend, canExplore, budget) {
+  // Fixed circuit uses one reusable seed list.
+  if (canExplore === true) {
+    const list = starts;
+    starts = () => list;
+    canExplore = () => true;
+    budget = 32000;
+  }
+  // Charge rejected links against the same budget.
   let best, length = 0, spare = 1200;
   function consider(state, depth) {
     if (depth > length || (depth === length && compare(state,best) < 0)) {

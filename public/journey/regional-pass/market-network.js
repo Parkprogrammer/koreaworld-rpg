@@ -1,6 +1,5 @@
 import { gameNow } from '../../lib/game-day.js';
-// Date and distance constraints for a string of voluntary market-day challenges.
-// The delivery game remains available every day. No road or ferry timings are inferred.
+// Optional straight-line challenges, independent of live transit.
 import { dateString, marketCalendar } from './market-calendar.js';
 import { distanceKm } from './market-rank.js';
 
@@ -18,15 +17,16 @@ function bounded(value, fallback, min, max, name, integer = false) {
 export function normalizeTripOptions(options) {
   const now = options.now ?? gameNow();
   if (!marketCalendar(now)) throw new RangeError('Invalid time');
-  const position = options.lat !== undefined || options.lon !== undefined;
-  if (position && (!Number.isFinite(options.lat) || !Number.isFinite(options.lon))) {
+  const { lat, lon } = options;
+  const position = lat !== undefined || lon !== undefined;
+  if (position && (!Number.isFinite(lat) || !Number.isFinite(lon))) {
     throw new RangeError('Both starting coordinates are required');
   }
   return {
     now,
     position: position ? {
-      lat: bounded(options.lat, null, 32, 40, 'latitude'),
-      lon: bounded(options.lon, null, 123, 133, 'longitude'),
+      lat: bounded(lat, null, 32, 40, 'latitude'),
+      lon: bounded(lon, null, 123, 133, 'longitude'),
     } : null,
     startId: options.startId,
     region: options.region,
@@ -45,8 +45,7 @@ function eligible(job) {
     s[2] > 33 && s[2] < 38.7 && s[3] > 124.5 && s[3] < 131 && Number.isInteger(s[4]) && s[4] >= 1 && s[4] <= 5);
 }
 
-// A plan spans at most 31 Korean dates. Share one five-cycle lookup
-// across all pickup and delivery pairs, including the month boundary.
+// Share pickup and delivery dates across all paths.
 export function timetable(now, days) {
   const day0 = Math.floor((now + OFFSET) / DAY);
   const next = new Uint8Array((days + 1) * 5);
@@ -103,9 +102,7 @@ export function connections(nodes, maxKm) {
     const end = node.delivery;
     for (const next of nodes) {
       if (next === node || next.island !== node.island) continue;
-      // Across the validated latitude band (<38.7 degrees), longitude
-      // spans at least 86 km per degree in distanceKm. Reject only
-      // pairs outside this conservative ellipse before cos and hypot.
+      // At 38.7 degrees, longitude still spans over 86 km per degree.
       const y = (next.pickup[2] - end[2]) * 111;
       if (Math.abs(y) > maxKm) continue;
       const x = (next.pickup[3] - end[3]) * 86;
@@ -113,7 +110,6 @@ export function connections(nodes, maxKm) {
       const km = distanceKm(end[2], end[3], next.pickup);
       if (km <= maxKm) choices.push({ node: next, km });
     }
-    // prepareNodes already supplies stable ID order. Rank complete legs, not gaps.
     cache.set(node, choices);
     return choices;
   };
