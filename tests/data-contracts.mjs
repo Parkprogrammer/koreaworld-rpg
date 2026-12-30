@@ -19,6 +19,7 @@ import { STATIONS } from '../public/powersites/places.js';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { urls as ruralFiles } from '../public/app-ext/regional/district/rural-index.js';
+import { urls as villageFiles } from '../public/app-ext/regional/district/village-index.js';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { regions as historyRegions } from '../public/journey/community-decades/regions.js';
 import { checkPage as checkHistory } from '../public/journey/community-decades/round.js';
@@ -169,6 +170,13 @@ for (const url of ruralFiles) {
   assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
   assert.equal(json(name).v,1);
   buildConsumers[name] = ['public/app-ext/regional/district/rural-index.js'];
+}
+for (const url of villageFiles) {
+  const name = 'village-rides/'+url.pathname.split('/').at(-1);
+  assert.match(name,/^village-rides\/[1-9]\d*-\d+\.json$/);
+  assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
+  assert.equal(json(name).v,1);
+  buildConsumers[name] = ['public/app-ext/regional/district/village-index.js'];
 }
 for (const [file, paths] of Object.entries(buildConsumers)) for (const path of paths) assert.ok(read(path).toString().includes(`${file}'`), `${path} must read data/${file}`);
 const staticConsumers = {

@@ -15,6 +15,10 @@ export async function districtGuide(action, options, io) {
     return parkBusGuide(action.slice('district:parkbus:'.length), options);
   }
   const { enN, labels } = options;
+  if (action.startsWith('district:village:')) {
+    const { villageGuide } = await import('./village-guide.js');
+    return villageGuide(action.slice('district:village:'.length), options);
+  }
   if (action.startsWith('district:rural:')) {
     const { ruralGuide } = await import('./rural-guide.js');
     return ruralGuide(action.slice('district:rural:'.length),options);
@@ -26,7 +30,9 @@ export async function districtGuide(action, options, io) {
     rows: places, district: cache
   });
   if (province === undefined) {
-    return view('menu', '시군구별 찾기', button('district:rural:open','읍면 버스 찾기') + index.districts.map(([name, n], i) =>
+    const buses = button('district:rural:open','읍면 버스 찾기') +
+      button('district:village:open','마을 간 직행버스');
+    return view('menu', '시군구별 찾기', buses + index.districts.map(([name, n], i) =>
       button('district:' + i, title(name, enN), n)).join(''));
   }
   const base = 'district:' + province;
