@@ -8,7 +8,7 @@ import { inflateRawSync } from 'node:zlib';
 import * as THREE from 'three';
 import { N, M, LC, LN, createSea, readLand, sampleFlat, seaMap } from '../public/nature/sea.js';
 import { groundOf, footing, WADE } from '../public/nature/flat-ground.js';
-import { warning } from '../public/nature/flat-walk.js';
+import { createFlatWalk, warning } from '../public/nature/flat-walk.js';
 import { flatAt } from '../public/nature/tidal-flats.js';
 import { between, reach } from '../public/nature/tides.js';
 
@@ -96,6 +96,40 @@ function coast() {
     assert.ok(mud.firm >= .5 && walk.dry > .45);
     assert.equal(warning({ rising: true, dry: walk.dry, shore: sea.at(a, b) }, {}, 1), 'turned');
     assert.ok(sea.at(a, b) >= 100, 'a coarse freshwater cell cannot erase an offshore warning');
+
+    // A walker 3 m west of the freshwater sample in the Geum estuary is
+    // already on a mudflat. The nearest 10 m sample is still a river cell.
+    sea.tick(-20980, 173460);
+    await flush();
+    const pos = { x: -21003, z: 175110 };
+    assert.equal(land(pos.x, pos.z), 1);
+    assert.equal(land(-21000, pos.z), 0);
+    assert.equal(sea.flat(-21000, pos.z), null);
+    assert.equal(sea.at(-21000, pos.z, true), 0, 'do not extend a previous tidal step onto a freshwater centre');
+    assert.equal(sea.at(pos.x, pos.z), 0, 'leave the farm placement query alone');
+    assert.ok(sea.at(-21006, pos.z) >= 60);
+    const st = { pos, mode: 'walk' }, messages = [];
+    Object.assign(globalThis.__game, { st, coverAt: () => 3, toast: text => messages.push(text) });
+    const rising = { ...sea, stats: { tide: { ...sea.stats.tide, share: .05 } }, next: () => ({ high: true, ms: 0 }) };
+    const walkIn = createFlatWalk(rising, { walk() {}, tick() {}, dispose() {} });
+    try {
+      const stride = () => {
+        st.mire(pos.x, 0, pos.z, .05);
+        walkIn.tick();
+      };
+      stride();
+      assert.ok(walkIn.stats.on && walkIn.stats.dry > .45);
+      assert.equal(messages.length, 1, 'warn on a walkable sliver next to a river sample');
+      pos.x = -21006;
+      stride();
+      assert.equal(messages.length, 1, 'crossing the sample boundary cannot repeat the warning');
+      pos.x = -21000;
+      stride();
+      assert.ok(!walkIn.stats.on, 'the freshwater centre is not a walkable flat');
+      assert.equal(messages.length, 1);
+    } finally {
+      walkIn.dispose();
+    }
   } finally {
     sea.dispose();
     delete globalThis.__game;

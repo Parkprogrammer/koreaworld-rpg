@@ -434,12 +434,19 @@ function marine(data, u, x, z, a, b) {
   return close + (far - close) * step(225, 250, edge);
 }
 
+// Use the same footprint for a walker's footing and tide warning,
+// including the narrow band where the wide water map takes over.
+function flatEdge(d, u, x, z, a, b) {
+  const edge = max(abs(a - 127.5), abs(b - 127.5));
+  return edge >= 124 || marine(d, u, x, z, a * 2, b * 2) <= .001 ? Infinity : edge;
+}
+
 /** Flat channels for walkers and mudflat animals. The flat quarter stores an
  * estimated slope everywhere, even in rivers where the shader rejects it. */
 export function sampleFlat(d, u, x, z) {
   const a = (x - u[0]) * u[2] * .5, b = (z - u[1]) * u[2] * .5;
-  const e = max(abs(a - 127.5), abs(b - 127.5));
-  if (e >= 124 || marine(d, u, x, z, a * 2, b * 2) <= .001) return null;
+  const e = flatEdge(d, u, x, z, a, b);
+  if (e === Infinity) return null;
   const i = floor(a), j = floor(b), s = a - i, t = b - j;
   const o = ((N + j) * N + M + i) * 4;
   return [sample(d, o, s, t), sample(d, o + 1, s, t), sample(d, o + 2, s, t),
@@ -538,15 +545,20 @@ export function createSea({ THREE, json }) {
   }
   return {
     stats,
-    /** Metres from a point of the open sea to the shore, 0 on land and on rivers, or null where no map reaches */
-    at(x, z) {
+    /** Distance to shore in metres, 0 on land and rivers, null off the map.
+     * A walker on a tidal flat also sees the water between cell centres. */
+    at(x, z, onFlat = false) {
       const u = U?.uSea.value; if (!tex || !stats.on) return null;
       const d = tex.image.data, i = round((x - u[0]) / CELL), j = round((z - u[1]) / CELL);
-      // The estuary fade controls reflection. Any positive sea share still needs tide warnings.
       const near = i >= 0 && j >= 0 && i < N && j < N;
       if (near) {
         const o = (j * N + i) * 4;
-        if (d[o + 3] === 0) return 0;
+        if (d[o + 3] === 0) {
+          // A foot can be on the tidal side of a 10 m sample that rounds
+          // to a river. Farm sites still need the whole centre in the sea.
+          if (!onFlat || u[19] < .5 ||
+              flatEdge(d, u, x, z, (x - u[0]) * u[2] * .5, (z - u[1]) * u[2] * .5) === Infinity) return 0;
+        }
         if (d[o] < 250) return max(0, d[o] / 2 - 24);
       }
       // A saturated 10 m sample is already at least 100 m out. The 128 m
