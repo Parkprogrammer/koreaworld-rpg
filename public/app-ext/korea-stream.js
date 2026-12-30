@@ -1330,7 +1330,7 @@ function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false, sign
   return { blds, signs };
 }
 
-function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seoulTilesByNum, seoulTile, terrainDetailInstaller, onWorldChange }) {
+function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, multi, seoulOv, seoulTilesByNum, seoulTile, terrainDetailInstaller, onWorldChange }) {
   const O = manifest.origin, KB = KOREA_WORLD_BOUNDS;
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
   let kov = null, atlas = null, horizon = null, gHex = 0, sCtx = null;
@@ -1366,7 +1366,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     ov = horizonOv(ov);
     const qW = ov.nx - 1, qH = ov.nz - 1, sq = new Uint8Array(qW * qH);
     const r = buildOvMesh(scene, ov, {
-      kr: 1, em: gHex, hook: terrainDetailInstaller, name: atlas?.cfg?.k?.[17] || 'korea-horizon-skirt',
+      kr: 1, multi, em: gHex, hook: terrainDetailInstaller, name: atlas?.cfg?.k?.[17] || 'korea-horizon-skirt',
       mask: seoulOv && (idx => {
         const sX0 = seoulOv.x0 + 1e3, sX1 = seoulOv.x0 + (seoulOv.nx - 1) * seoulOv.cell - 1e3, sZ0 = seoulOv.z0 + 1e3, sZ1 = seoulOv.z0 + (seoulOv.nz - 1) * seoulOv.cell - 1e3;
         for (let j = 0; j < qH; j++) for (let i = 0; i < qW; i++) {
@@ -1374,6 +1374,12 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
           if (qx >= sX0 && qx + ov.cell <= sX1 && qz >= sZ0 && qz + ov.cell <= sZ1) { const q = j * qW + i; sq[q] = 1; idx.fill(0, q * 6, q * 6 + 6); }
         }
       }),
+    });
+    // Replacing the national overview (north on/off) also retires the
+    // two lookup textures used to draw the visible row spans in one call.
+    if (multi) r.mesh.geometry.addEventListener('dispose', () => {
+      r.mesh._matricesTexture.dispose();
+      r.mesh._indirectTexture.dispose();
     });
     return { ...r, coverTile:horizonCover(r), qW, qH, sq, source: ov, mT: new Set(), qC: new Uint8Array(qW * qH) };
   }

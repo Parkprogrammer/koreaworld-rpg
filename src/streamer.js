@@ -368,7 +368,19 @@ export function buildOvMesh(scene, ov, o = {}) {
     _matricesTexture: new THREE.DataTexture(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), 4, 1, 1023, 1015),
     _indirectTexture: new THREE.DataTexture(new Uint32Array(nz), nz, 1, 1029, 1014),
   };
-  if (many) { Object.assign(mesh, many); many._matricesTexture.needsUpdate = many._indirectTexture.needsUpdate = true; }
+  if (many) {
+    Object.assign(mesh, many);
+    many._matricesTexture.needsUpdate = many._indirectTexture.needsUpdate = true;
+    // The national grid is already in world space. Keep its original
+    // shader math: an extra identity transform can change rasterisation.
+    if (o.kr) {
+      const compile = mat.onBeforeCompile;
+      hookM(mat, mat.customProgramCacheKey() + '-world-rows', (s, r) => {
+        compile.call(mat, s, r);
+        s.vertexShader = worldVertices(s.vertexShader);
+      });
+    }
+  }
   mesh.onBeforeRender = (r, s, camera) => {
     const ps = planes(camera, mesh.matrixWorld);
     let first = nz, last = 0, n = 0;
@@ -2279,7 +2291,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   };
   const enableKorea = () => krMod ? Promise.resolve(krMod) : (krProm ||= import('./lazy-entry.js').then(async ({ loadKoreaStream }) => {
     const { createKoreaStreamer } = await loadKoreaStream();
-    const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv: OV, seoulTile:(x,z)=>{
+    const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, multi, seoulOv: OV, seoulTile:(x,z)=>{
       const key=terrainTileKey(x,z);
       return tSet.has(key) && (tDataC.get(key) || fetchTRaw(x,z,false).then(b=>b && cacheTD(key,b)));
     }, terrainDetailInstaller: installTerrainDetail, onWorldChange });
