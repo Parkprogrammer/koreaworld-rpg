@@ -3,9 +3,12 @@
 // Only the sea bit in the near/wide pictures makes that slope walkable.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { setImmediate as flush } from 'node:timers/promises';
 import { inflateRawSync } from 'node:zlib';
-import { N, M, LC, LN, readLand, sampleFlat, seaMap } from '../public/nature/sea.js';
+import * as THREE from 'three';
+import { N, M, LC, LN, createSea, readLand, sampleFlat, seaMap } from '../public/nature/sea.js';
 import { groundOf, footing, WADE } from '../public/nature/flat-ground.js';
+import { warning } from '../public/nature/flat-walk.js';
 import { flatAt } from '../public/nature/tidal-flats.js';
 import { between, reach } from '../public/nature/tides.js';
 
@@ -46,7 +49,7 @@ function coast() {
     const key = i * 4096 + j;
     if (!files.has(key)) {
       try {
-        files.set(key, readLand(inflateRawSync(publicFile('korea/lc_' + i + '_' + j + '.bin'))));
+        files.set(key, readLand(inflateRawSync(publicFile('korea/lc_' + i + '_' + j + '.bin')), i, j));
       } catch (e) {
         if (e.code !== 'ENOENT') throw e;
         files.set(key, null);
@@ -55,6 +58,37 @@ function coast() {
     const tile = files.get(key);
     return tile ? tile[Math.floor((z - j * LC) / 40) * LN + Math.floor((x - i * LC) / 40)] : 1;
   };
+}
+
+// Sacheon Bay. A low share in either texture is still seawater. At low
+// tide a walker here used to miss the warning because shore returned 0.
+{
+  const origin = { lat: 37.5665, lon: 126.978, kx: 88237.38064104556, kz: 110950 };
+  const land = coast();
+  // Supply the same local files as below through the regional cover hook.
+  const korea = { atlas: { lcTiles: [] }, north: { seaMap: () => ({ land }) } };
+  globalThis.__game = { manifest: { origin }, streamer: { korea, hasTerrainAt: () => false } };
+  globalThis.__koopSea = { tSea: { value: null }, uSea: { value: new Float32Array(24) } };
+  const sea = createSea({ THREE, json: async () => ({ ports }) });
+  try {
+    sea.tick(92740, 283000);
+    await flush();
+    assert.ok(sea.stats.on);
+    const x = 94380, z = 283180;
+    assert.equal(land(x, z), 1);
+    const ground = groundOf(sea.flat(x, z), x, z);
+    const { dry } = footing(ground, .05, sea.stats.tide.range);
+    assert.ok(ground.firm >= .5 && dry > .45);
+    const shore = sea.at(x, z);
+    assert.equal(warning({ rising: true, dry, shore }, {}, 1), 'turned');
+    assert.equal(warning({ rising: true, dry: .1, shore }, {}, 1), 'close');
+    assert.ok(sea.at(92740, 283120) >= 100, 'offshore distance in the wide estuary map');
+    assert.equal(sea.at(92740, 282900), 0, 'freshwater stays outside the tidal area');
+  } finally {
+    sea.dispose();
+    delete globalThis.__game;
+    delete globalThis.__koopSea;
+  }
 }
 
 for (const [name, x, z] of [
