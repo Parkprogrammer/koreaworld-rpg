@@ -9,8 +9,8 @@ const QUARTER = 4;
 
 function decode([name, place, days, x, z, stalls, known, streets], no) {
   const [sido, county, town] = place.split('|');
-  const closed = [];
-  for (let i = 0; i < streets.length; i += 4) closed.push(streets.slice(i, i + 4));
+  const closed = new Array(Math.ceil(streets.length / 4));
+  for (let i = 0; i < streets.length; i += 4) closed[i / 4] = streets.slice(i, i + 4);
   return { no, name, sido, county, town, days, x, z, stalls, known: !!known, closed, pitches: null, lorries: null, today: '', traders: [], stamp: '', states: [] };
 }
 
