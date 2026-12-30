@@ -148,13 +148,13 @@ function openBowling(D, cv, x, B, o) {
   function finish(total) {
     phase = 'end'; label(); if (total > best) try { localStorage.setItem(KEY, total); } catch {}
     hud.textContent = tr('게임 끝: {n}점 (이 기기 최고 {b}점)', { n: total, b: Math.max(best, total) });
-    timer = setTimeout(() => close(total), 3200);
+    timer = setTimeout(close, 3200);
   }
-  function close(total) {
+  function close() {
     if (closed) return; closed = true; clearTimeout(timer); cancelAnimationFrame(raf); observer?.disconnect(); D.defaultView?.removeEventListener('resize',fit); D.removeEventListener('keydown', key, true); wrap.remove();
     floor.width = cv.width = 0;
     const sofar = sheet.findLast(f => f.total != null)?.total ?? 0;
-    o.done?.(total ?? sofar, total != null);
+    o.done?.(sofar, phase === 'end');
     const target = previous?.isConnected ? previous : D.querySelector?.('.ci-prompt');
     target?.focus?.({ preventScroll:true });
   }
@@ -297,7 +297,7 @@ function openBowling(D, cv, x, B, o) {
       x.textAlign = 'center'; x.textBaseline = 'middle';
       x.font = 'bold ' + Math.min(38, Math.max(18, Math.round(H * .08))) + 'px system-ui, sans-serif';
       x.lineWidth = 5; x.strokeStyle = '#151b29'; x.fillStyle = '#ffdf7d';
-      const cy = (H + top) * .5;
+      const cy = (H + lens.top) * .5;
       x.strokeText(note, W / 2, cy, W - 20); x.fillText(note, W / 2, cy, W - 20);
     }
   }

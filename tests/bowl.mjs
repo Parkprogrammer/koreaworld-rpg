@@ -77,6 +77,7 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
 // Run the real shop card and bowling control with a small DOM and a delayed wallet.
 {
   const nodes = [], notices = [], events = [], timers = [];
+  let scoreTimeout, results = 0;
   const node = tag => {
     const e = {
       ownerDocument: globalThis.document, style: {}, dataset: {}, children: [],
@@ -91,7 +92,14 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
       getContext: (_, opts) => {
         if (!canvas || (!layer && opts?.alpha === false)) return null;
         const gradient = { addColorStop() {} };
-        return new Proxy({}, { get: () => () => { e.paints++; return gradient; } });
+        return new Proxy({}, { get: (_, method) => (...args) => {
+          if (method === 'strokeText') {
+            assert.ok(Number.isFinite(args[2]) && args[2] > 0 && args[2] < e.height, 'visible throw result');
+            results++;
+          }
+          e.paints++;
+          return gradient;
+        } });
       },
     };
     nodes.push(e);
@@ -111,7 +119,7 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
   globalThis.requestAnimationFrame = f => { frames.set(++raf, f); return raf; };
   globalThis.cancelAnimationFrame = n => frames.delete(n);
   globalThis.dispatchEvent = e => { if (e.type === 'koop:act') events.push(e.detail.fx); };
-  globalThis.setTimeout = (f, ms) => { if (ms === 1500) timers.push(f); return { unref() {} }; };
+  globalThis.setTimeout = (f, ms) => { if (ms === 1500) timers.push(f); if (ms === 3200) scoreTimeout = f; return { unref() {} }; };
   let wallet = 12000, life = { n: { uuid: 'a', age: 30 } }, wait, canvas = true, layer = true;
   const st = { mode: 'walk', pos: { x: 0, z: 0 } };
   const account = { stats: () => ({ won: wallet }), addWon(n) { wallet += n; } };
@@ -191,13 +199,29 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
   canvas = true;
   layer = false;
   await (await purchase())();
-  const [, fallback] = [...frames].find(([, f]) => f.name === 'loop');
+  const [key, fallback] = [...frames].find(([, f]) => f.name === 'loop');
+  frames.delete(key);
   fallback(performance.now());
   assert.ok(lane().firstChild.paints > 0, 'one canvas still works without a second context');
   assert.ok(lane());
   assert.equal(wallet, 0);
   assert.deepEqual(events, ['bowl', 'bowl']);
+  assert.notEqual(st.walkMul, 1.3, 'quitting part way did not complete a game');
+  const bar = lane().children.find(e => e.className === 'ci-bowl-bar');
+  const play = bar.children[2];
+  let now = performance.now();
+  for (let i = 0; i < 7000 && !scoreTimeout; i++) {
+    if (!play.disabled) { play.onclick(); play.onclick(); play.onclick(); }
+    const [k, frame] = [...frames].find(([, f]) => f.name === 'loop');
+    frames.delete(k);
+    frame(now += 50);
+  }
+  assert.ok(scoreTimeout && results > 0, 'complete all ten frames with visible results');
   lane().children.find(e => e.className === 'ci-x').onclick();
+  assert.equal(st.walkMul, 1.3, 'closing the final score counts as finishing');
+  const count = notices.length;
+  scoreTimeout();
+  assert.equal(notices.length, count, 'timeout cannot finish the same game twice');
   await (await purchase())();
   assert.ok(!lane() && ci.open, 'insufficient funds keep only the shop open');
   assert.deepEqual(events, ['bowl', 'bowl']);
