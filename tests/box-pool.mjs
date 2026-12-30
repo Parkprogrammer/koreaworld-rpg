@@ -61,6 +61,20 @@ try {
   other.set('ac', ac.m, ac.c, ac.n);
   frame(); draw(3, 7);
 
+  // Neither a repeated submission nor a new array with identical values
+  // invalidates the copies used for the main view and the sun.
+  const versions = attrs.map(a => a.version);
+  other.set('ac', ac.m, ac.c, ac.n);
+  frame();
+  other.set('ac', ac.m.slice(), ac.c.slice(), ac.n);
+  frame();
+  assert.deepEqual(attrs.map(a => a.version), versions);
+  ac.c[1] = .5;
+  other.set('ac', ac.m, ac.c, ac.n);
+  frame();
+  other.set('ac', ac.m, ac.c, ac.n);
+  frame(); draw(3, 7); // a repeat must retain a pending colour change
+
   // Two flushes without a render. Both writes must reach the GPU.
   put('park', 3, 8); frame();
   put('gate', 5, 9); frame(); draw(0, 12);

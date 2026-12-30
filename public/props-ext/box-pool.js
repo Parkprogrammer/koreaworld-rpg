@@ -26,6 +26,12 @@ export function boxPool(THREE, scene) {
   } });
   const shade = thinShadow(scene, mesh);
   const parts = new Map();
+  // Clients reuse scratch arrays, so compare the last packed values, not
+  // the source references. A repeated tile must not rebuild the view grid.
+  const same = (dst, offset, src, length) => {
+    for (let i = 0; i < length; i++) if (!Object.is(dst[offset + i], src[i])) return false;
+    return true;
+  };
   let raf = 0;
   const flush = () => {
     raf = 0;
@@ -35,7 +41,8 @@ export function boxPool(THREE, scene) {
       const k = Math.min(p.n, MAX - n);
       // set() replaces the record, even for a reused scratch array. A
       // change of length can also move or uncover a later part.
-      if (k && (p.offset !== n || p.used !== k)) {
+      if (k && (p.offset !== n || p.used !== k) &&
+          (n + k > mesh.count || !same(A, n * 16, p.m, k * 16) || !same(C, n * 3, p.c, k * 3))) {
         A.set(p.m.subarray(0, k * 16), n * 16);
         C.set(p.c.subarray(0, k * 3), n * 3);
         first = Math.min(first, n);
@@ -45,7 +52,7 @@ export function boxPool(THREE, scene) {
       p.used = k;
       n += k;
     }
-    mesh.count = n; cull.changed(); shade.changed();
+    if (last || n !== mesh.count) { mesh.count = n; cull.changed(); shade.changed(); }
     if (last > first) for (const a of [mesh.instanceMatrix, mesh.instanceColor]) {
       const prev = a.updateRanges[0];
       const start = Math.min(first * a.itemSize, prev?.start ?? Infinity);
