@@ -35,7 +35,7 @@ import { createSuitUp } from './suit-up.js';
 import { cityTime } from './motion-clock.js';
 import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
 import { claimed } from './key-claims.js';
-import { frameLimit } from '../public/lib/frame-pacer.js';
+import { awayCap, frameLimit } from '../public/lib/frame-pacer.js';
 import { weakChip } from '../public/lib/weak-chip.js';
 import './ui/ui.css';
 import './ui/exploration.css';
@@ -1238,6 +1238,11 @@ function stepWorld(dt, fdt, live, brief) {
 
 // The loading overlay hands off to this loop once, after the citizen is ready.
 const frameDue = frameLimit();
+// Another window has the keyboard (public/lib/frame-pacer.js awayCap): 30 pictures a second until this one is used again.
+const focusCap = awayCap({ off: !!navigator.webdriver || qP.get('away') === '0' });
+addEventListener('blur', () => focusCap.blur(performance.now()));
+addEventListener('focus', focusCap.focus);
+if (!D.hasFocus()) focusCap.blur(performance.now());
 let worldFrames = 0, contextLost = false, unseen = false; // unseen: the loading screen hides the city, so the time goes into building it
 function resumeFrames(n) {
   clock._t = performance.now();
@@ -1301,7 +1306,10 @@ function requestPicture() { requested = true; }
 function resumeLoop() { loop(performance.now()); }
 function loop(now) {
   const { width, height } = renderer.domElement, blank = width !== drawnW || height !== drawnH;
-  const paced = !blank && !D.hidden && !contextLost && (!st.fpsCap || st.fpsCap >= 60) && !pacer && !window.__loopHook && draws >= 12;
+  // Not behind the loading screen: there the frames build the city, and people do switch windows while they wait.
+  const cap = unseen ? st.fpsCap : focusCap.cap(now, st.fpsCap);
+  st.away = cap !== st.fpsCap; // read by what learns from frame times: a held frame says nothing about the device
+  const paced = !blank && !D.hidden && !contextLost && (!cap || cap >= 60) && !pacer && !window.__loopHook && draws >= 12;
   if (paced && lead.later(resumeLoop)) return;
   requestAnimationFrame(loop);
   if (!paced) lead.reset(contextLost);
@@ -1310,8 +1318,8 @@ function loop(now) {
   // last picture is with the GPU. Never stack another picture on it.
   const ready = warmFrames.ready() || blank && drawnW > 0;
   if (!ready && !unseen) return;
-  if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now) && !blank) return; }
-  else if (!frameDue(now, blank ? 0 : st.fpsCap)) return;
+  if (pacer) { pacer.cap = cap; if (!pacer.due(now) && !blank) return; }
+  else if (!frameDue(now, blank ? 0 : cap)) return;
   const t0 = performance.now();
   const raw = clock.getDelta(), slice = clock.frame?.(raw) ?? raw;
   const dt = Mn(slice, .05), fdt = Mn(slice, 1), frameTime = Mn(clock.span ?? raw, 1);

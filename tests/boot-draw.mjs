@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { firstFrames } from '../src/startup.js';
-import { frameLimit } from '../public/lib/frame-pacer.js';
+import { awayCap, frameLimit } from '../public/lib/frame-pacer.js';
 
 // Run the actual loop against a GPU that finishes a picture only when
 // told. The scene managers count updates. None is a substitute for a draw.
@@ -19,7 +19,7 @@ function city() {
   const canvas = { width: 640, height: 360 }, idle = () => {};
   const ctx = {
     renderer: { domElement: canvas }, D: {}, G: {}, st: {}, window: {}, ldEl: { style: {} }, streamer: {},
-    worldFrames: 0, unseen: true, contextLost: false, pacer: null, toastCur: false, frameDue: frameLimit(),
+    worldFrames: 0, unseen: true, contextLost: false, pacer: null, toastCur: false, frameDue: frameLimit(), focusCap: awayCap(),
     frames: 0, fpsT: 0, exploration: null, Mn: Math.min, Mx: Math.max, performance: { now: () => now },
     clock: { getDelta: () => .016 }, requestAnimationFrame(cb) { next = cb; },
     lead: { later: () => false, reset: idle, beforeDraw: idle, submitted() { data.lead++; } },
@@ -60,4 +60,32 @@ assert.equal(data.lead, 1);
 ctx.D.hidden = true;
 frame();
 assert.equal(data.pictures, 13, 'no drawing in a hidden tab');
+// Another window takes the keyboard (public/lib/frame-pacer.js awayCap). In play the loop then draws 30 pictures a second, and
+// 60 again with the first frame after focus is back. Behind the loading screen it keeps every frame: they build the city.
+{
+  const { data, ctx, frame, finish } = city();
+  ctx.st.fpsCap = 60; ctx.unseen = false;
+  const second = () => { const before = data.steps; for (let i = 0; i < 60; i++) { finish(); frame(1000 / 60); } return data.steps - before; };
+  for (let i = 0; i < 3; i++) second();
+  assert.equal(second(), 60, 'focused: every frame');
+  assert.equal(ctx.st.away, false);
+  ctx.focusCap.blur(ctx.performance.now());
+  for (let i = 0; i < 4; i++) assert.equal(second(), 60, 'the first five seconds without focus change nothing');
+  second();
+  assert.equal(second(), 30, 'then half the frames');
+  assert.equal(ctx.st.away, true, 'and what learns from frame times is told');
+  ctx.unseen = true;
+  assert.equal(second(), 60, 'but every frame behind the loading screen');
+  assert.equal(ctx.st.away, false);
+  ctx.unseen = false;
+  assert.equal(second(), 30);
+  ctx.focusCap.focus();
+  assert.equal(second(), 60, 'all of them again once the window is used');
+  assert.equal(ctx.st.away, false);
+  // A chosen cap of 30 stays 30, and is not reported as held.
+  ctx.st.fpsCap = 30; ctx.focusCap.blur(ctx.performance.now());
+  for (let i = 0; i < 6; i++) second();
+  assert.equal(second(), 30);
+  assert.equal(ctx.st.away, false);
+}
 console.log('Loading updates keep their turn, only drawn pictures use GPU fences');
