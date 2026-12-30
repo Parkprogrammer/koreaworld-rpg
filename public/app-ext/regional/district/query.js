@@ -1,3 +1,4 @@
+import { scopedUnits } from './scoped-units.js';
 import { compact, districtLeaves, initialKey, initialPrefix, MAX_PAGES, namePlan } from '../indexing.js';
 import { loadIndex, loadPage, lookup } from '../lookup.js';
 import { englishFacility, englishLandmark, labels } from '../place.js';
@@ -229,8 +230,9 @@ function resolveArea(index, words, romanize, kind, cache, allowInitials = !!kind
   if (latin && !romanize) return;
   // Korean queries do not need to compare or copy the romanization cache.
   if (latin) cache ??= spellings(index.areas, romanize);
-  const expand = allowInitials && !latin && /[ㄱ-ㅎᄀ-ᄒ]$/.test(locality) && initialUnit(locality);
-  const literalStart = !latin && (!expand || /^[가-힣]/.test(locality));
+  const scope = allowInitials && !latin && /[ㄱ-ㅎᄀ-ᄒ]/.test(locality) && scopedUnits(words, regionNames);
+  const expand = !scope && allowInitials && !latin && /[ㄱ-ㅎᄀ-ᄒ]$/.test(locality) && initialUnit(locality);
+  const literalStart = !scope && !latin && (!expand || /^[가-힣]/.test(locality));
   const leading = latin && typeof romanize.leadingSounds === 'function' && romanize.leadingSounds;
   // Romanize administrative units separately so the last consonant never
   // shifts across a boundary. Share converted units across prefixes.
@@ -260,9 +262,15 @@ function resolveArea(index, words, romanize, kind, cache, allowInitials = !!kind
     // including the two separate aliases of 전남광주. Reject unrelated
     // districts before allocating their city, ward and province variants.
     if (literalStart && !area.includes(locality[0])) continue;
+    if (scope && !scope.candidate(area)) continue;
     if (leading && !possibleStart(area, locality, leading)) continue;
     const [region, city, ward] = area.split(' '), province = parents.get(region);
     if (province === undefined) continue;
+    if (scope) {
+      const match = scope.match(region, city, ward);
+      if (match) add(match === 'city' && ward ? region + ' ' + city : area, province, id, false);
+      continue;
+    }
     const aliases = regionNames(region, city || '');
     if (expand) {
       const district = expand(ward);

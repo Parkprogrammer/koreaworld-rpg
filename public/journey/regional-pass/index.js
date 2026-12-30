@@ -1,4 +1,4 @@
-import { restore,requests,extend } from './catalog.js';
+import { restore,requests,extend,checkpoint } from './catalog.js';
 import { bookmarks,legs } from './planner.js';
 import { createPass, reach } from './progress.js';
 const sections = new Map([
@@ -42,12 +42,10 @@ export async function connect(ctx) {
 
   async function restoreOuting(trip,valid,signal=ctx.signal) {
     const {category,id,index} = trip;
-    try {
+    return checkpoint(signal,async child=>{
       const {resumeOuting} = await import('./outings-data.js');
-      await resumeOuting(ctx,pass,trip,{category,id,index},valid,signal);
-    } catch {
-      // Keep the save for retry.
-    }
+      await resumeOuting(ctx,pass,trip,{category,id,index},valid,child);
+    });
   }
   function open() {
     if (disposed || dialog?.open) return;

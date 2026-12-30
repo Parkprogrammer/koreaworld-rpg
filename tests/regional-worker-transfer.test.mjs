@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPlanner } from '../public/app-ext/regional-transit/planner.js';
+import { servicesFor } from '../public/app-ext/regional-transit/planner-time.js';
 import { createSearch } from '../public/phone/transit/async-plan.js';
 
 // Capture the structured clone, then fail the worker after ownership has
@@ -37,6 +38,32 @@ async function capture(pack) {
 }
 
 const point = { lat: 36, lon: 127 };
+test('worker omits default bus fields without changing service days or travel estimates', async () => {
+  const stops = [point, { lat: 36, lon: 127.01 }];
+  const routes = [
+    { stops: [1, 0], kind: 'bus', departures: [360], previousEstimated: false },
+    { stops: [1, 0], kind: 'bus', departures: [410], departuresEstimated: true,
+      previousDepartures: [1450], previousEstimated: true, nextDepartures: [10], nextEstimated: false },
+    { stops: [1, 0], kind: 'bus', previousEstimated: false },
+    { stops: [1, 0], kind: 'rural', previousEstimated: true },
+    { stops: [1, 0], kind: 'branch' }
+  ];
+  const copy = await capture({ id: 'town', stops, routes });
+  assert.deepEqual(Object.keys(copy.routes[0]).sort(), ['departures', 'stops']);
+  assert.ok(!('previousEstimated' in copy.routes[1]));
+  assert.equal(copy.routes[2].previousEstimated, false);
+  assert.equal(copy.routes[3].kind, 'rural');
+  assert.equal(copy.routes[4].kind, 'branch');
+  assert.deepEqual(servicesFor(copy.routes, { length: 2, positions: copy.positions }),
+    servicesFor(routes, stops));
+});
+
+test('worker keeps operator flags when the first line belongs to the neighbouring area', async () => {
+  const routes = ['county', 'town', 'county'].map(areaId => ({ areaId, stops: [1, 0], departures: [360] }));
+  const copy = await capture({ id: 'town', stops: [point, point], routes });
+  assert.deepEqual(copy.routes.map(r => r.areaId), [true, false, true]);
+});
+
 test('one transferable buffer preserves call order, boundary indices and calendar flags', async () => {
   const departures = [360, 380];
   const routes = [

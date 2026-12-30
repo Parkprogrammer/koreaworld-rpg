@@ -30,6 +30,7 @@ import { FRAME, wallClass } from './facade-relief.js';
 import { wallReader } from './house-gates.js';
 import { shopFronts } from './shop-frames.js';
 import { signsRev, wallSigns } from './wall-signs.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 const R = 200, MAX = 700, PIECE = 16, COLD = 'cold'; // PIECE: shops looked at in the first piece, then 4 at a time
 // Convenience stores by name.
 export const isConv = name => /^(CU(?![A-Za-z])|GS25|GS 25|세븐일레븐|7-?ELEVEN|이마트24|emart24|미니스톱|씨스페이스|스토리웨이)|편의점/i.test(String(name || '').trim());
@@ -552,16 +553,16 @@ export function createShopBacks({ THREE }, scene, relief) {
     work: for (const t of tiles.values()) while (t.job) {
       const r = t.job.next();
       if (r.done) { t.job = null; t.list = r.value; changed = true; }
-      if (performance.now() - t0 > 2) { if (t.job) raf = requestAnimationFrame(pump); break work; }
+      if (performance.now() - t0 > 2) { if (t.job) raf = nextTurn(pump); break work; }
     }
     const next = Math.round(P.x / 8) + ',' + Math.round(P.z / 8) + ',' + signsRev(st);
     if (changed || next !== key) { key = next; draw(P.x, P.z); }
     stats.ms = Math.max(stats.ms, performance.now() - t0);
   }
-  const timer = setInterval(() => { if (!raf && !dead) raf = requestAnimationFrame(pump); }, 500);
+  const timer = setInterval(() => { if (!raf && !dead) raf = nextTurn(pump); }, 500);
   return {
     dispose() {
-      dead = true; clearInterval(timer); cancelAnimationFrame(raf); tiles.clear();
+      dead = true; clearInterval(timer); dropTurn(raf); tiles.clear();
       if (pool) { pool.clear('shop-backs'); pool.release(); pool = null; }
       delete scene.userData.shopBacks;
     },
