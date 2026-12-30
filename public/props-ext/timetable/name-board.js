@@ -64,11 +64,20 @@ export function addNames(quad, sites, v) {
   const [w, h] = SIZE, a = w / 2, T = .04;
   for (const { x, y, z, ux, uz } of sites) {
     const P = (t, o, k) => [x + ux * t - uz * o, y + k, z + uz * t + ux * o], y0 = BOTTOM, y1 = y0 + h;
-    // 앞면은 +o 쪽에서 보아 오른쪽이 축의 앞
-    quad(P(-a, T, y0), P(a, T, y0), P(a, T, y1), P(-a, T, y1), [0, v[0][0], 1, v[0][0], 1, v[0][1], 0, v[0][1]]);
-    quad(P(a, -T, y0), P(-a, -T, y0), P(-a, -T, y1), P(a, -T, y1), [0, v[1][0], 1, v[1][0], 1, v[1][1], 0, v[1][1]]);
-    quad(P(-a, -T, y1), P(-a, T, y1), P(a, T, y1), P(a, -T, y1)); quad(P(-a, T, y0), P(-a, -T, y0), P(-a, -T, y1), P(-a, T, y1)); quad(P(a, -T, y0), P(a, T, y0), P(a, T, y1), P(a, -T, y1));
-    for (const s of [-1, 1]) for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = s * (a - .1), e = .04, A = p ? [c + p * e, -p * e] : [c + q * e, q * e], B = p ? [c + p * e, p * e] : [c - q * e, q * e]; quad(P(B[0], B[1], -.02), P(A[0], A[1], -.02), P(A[0], A[1], y0 + .02), P(B[0], B[1], y0 + .02)); }
+    // Share each corner across the faces that meet there.
+    const a0 = P(-a, T, y0), b0 = P(a, T, y0), c0 = P(a, -T, y0), d0 = P(-a, -T, y0);
+    const a1 = P(-a, T, y1), b1 = P(a, T, y1), c1 = P(a, -T, y1), d1 = P(-a, -T, y1);
+    quad(a0, b0, b1, a1, [0, v[0][0], 1, v[0][0], 1, v[0][1], 0, v[0][1]]);
+    quad(c0, d0, d1, c1, [0, v[1][0], 1, v[1][0], 1, v[1][1], 0, v[1][1]]);
+    quad(d1, a1, b1, c1); quad(a0, d0, d1, a1); quad(c0, b0, b1, c1);
+    for (const side of [-1, 1]) {
+      const mid = side * (a - .1), e = .04, top = y0 + .02;
+      const low = mid - e, high = mid + e;
+      const a0 = P(high, e, -.02), b0 = P(high, -e, -.02), c0 = P(low, -e, -.02), d0 = P(low, e, -.02);
+      const a1 = P(high, e, top), b1 = P(high, -e, top), c1 = P(low, -e, top), d1 = P(low, e, top);
+      quad(a0, b0, b1, a1); quad(c0, d0, d1, c1);
+      quad(d0, a0, a1, d1); quad(b0, c0, c1, b1);
+    }
   }
 }
 export const namesFor = (stations, i, sites) => (sites.length && stations?.[i] ? alongAxis(stations, i, sites[0].ux, sites[0].uz) : null);
