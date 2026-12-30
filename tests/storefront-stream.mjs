@@ -163,13 +163,20 @@ try {
     settle();
     assert.deepEqual(front(), north.bays);
     assert.ok(layer.mesh && stats.bays === 1 && !back());
-    assert.equal(requests.size, AREAS.find(a => a.files?.includes('north')).files.length);
+    // This side of the station also reaches Bongcheon. Check every name and
+    // count, including other streets whose bounds come within 120 m of the player.
+    const station = AREAS.find(a => a.files?.includes('north')).files;
+    const nearby = Object.keys(STREETS).filter(k => {
+      const [x0, x1, z0, z1] = STREETS[k];
+      return Math.max(x0 - position.x, position.x - x1, z0 - position.z, position.z - z1) < 120;
+    });
+    const expected = new Map([...station, ...nearby].map(name => [name, 1]));
+    assert.deepEqual(requests, expected);
     ms = 4500; settle(); await next();
     assert.ok([...requests.values()].every(n => n === 1));
     ms = 5500; settle(); await next(); settle();
     assert.deepEqual(back(), retryWall.bays);
-    assert.deepEqual([...requests].filter(([, n]) => n === 2).map(([name]) => name).sort(), ['gwanak-west', 'station-back']);
-    assert.equal(requests.get('north'), 1);
+    assert.deepEqual(requests, expected.set('gwanak-west', 2).set('station-back', 2));
     late(); await next(); settle();
     assert.deepEqual(front(), first.bays, 'catalogue order breaks a tie, not response time');
     assert.equal(stats.bays, 1);
