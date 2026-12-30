@@ -75,8 +75,11 @@ export async function stationHubs(pages) {
     return tiles.get(path);
   }
   const squares = callsBySquare(tile);
+  // Nearby places often use the same station. Keep only the last
+  // station's two directional catchments, never a map per place.
+  let hub, arrivals, departures;
   const context = { signal: new AbortController().signal, assetUrl: path => path, readTile: tile };
-  async function add(start, end) {
+  async function add(start, end, station) {
     const origin = cell(start[3], start[4]), target = cell(end[3], end[4]);
     const page = pages[pageFor(origin)];
     const [points, groups] = page.cells[origin] ?? [[], []];
@@ -87,7 +90,12 @@ export async function stationHubs(pages) {
       const centre = pin(points[2 * id], points[2 * id + 1]);
       if ((await findTransfer(start, centre, end, context, plan)).pairs.length) return;
     }
-    const left = reachable(squares, start, 1), right = reachable(squares, end, -1);
+    if (hub !== station) {
+      hub = station;
+      arrivals = departures = undefined;
+    }
+    const left = start === station ? (departures ??= reachable(squares, start, 1)) : reachable(squares, start, 1);
+    const right = end === station ? (arrivals ??= reachable(squares, end, -1)) : reachable(squares, end, -1);
     const options = [];
     for (const [key, { point, distance }] of left) {
       const other = right.get(key);
@@ -105,7 +113,8 @@ export async function stationHubs(pages) {
   }
   const seen = new Set();
   const kinds = ['village', 'hamlet', 'market', 'traditional', 'fishery', 'civic',
-    'touristinfo', 'forest', 'heritage', 'temple', 'museum', 'attraction', 'waterfall'];
+    'touristinfo', 'forest', 'heritage', 'temple', 'museum', 'attraction', 'waterfall',
+    'homestay', 'library', 'bookstore', 'monument', 'sport', 'lighthouse'];
   for (const kind of kinds) for (const place of places(kind)) {
     const key = place[3] + '/' + place[4];
     if (seen.has(key)) continue;
@@ -113,8 +122,8 @@ export async function stationHubs(pages) {
     const station = stations.reduce((a, b) => separation(a, place) <= separation(b, place) ? a : b);
     const distance = separation(station, place);
     if (distance <= WALK || distance > 30000) continue;
-    await add(place, station);
-    await add(station, place);
+    await add(place, station, station);
+    await add(station, place, station);
   }
 }
 

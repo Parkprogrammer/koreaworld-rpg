@@ -29,6 +29,12 @@ test('station links share the existing hint pages and belong to one directed tri
 });
 
 for (const [place, x, z, u, v, first, second] of [
+  ['Yeosu Hwangto homestay to Yeosu Expo', 72132, 324370, 68005, 312113, '두문포 방면', '여수엑스포역 방면'],
+  ['Hoengseong to the Pyeongjang-ri stone head', 91096, 9287, 91040, 14969, '21', '둔내순환-횡성'],
+  ['Pyeongjang-ri to Hoengseong', 91040, 14969, 91096, 9287, '41', '21'],
+  ['Buan education centre to Sintaein', -21446, 203678, -8294, 208431, '노교종점 방면', '121'],
+  ['Yeongdeok to Cheongsong sports centre', 211796, 128258, 183852, 125835, '지품', '진보'],
+  ['Dongbaek bookstore to Dongtan', 15265, 32651, 10368, 40530, '66-4', '7-1A'],
   ['Gangchon to Palbong', 57893, -26539, 64236, -11297, '7-1', '410'],
   ['Palbong to Gangchon', 64236, -11297, 57893, -26539, '410', '남면3'],
   ['Bito to Bukcheon', 87722, 288384, 79908, 272360, '380', '370'],
