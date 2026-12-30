@@ -100,7 +100,7 @@ for (const cancel of [false,true]) {
     };
     const state = {signal:controller.signal,valid:()=>current};
     assert.equal(await restore(pass,trip,new Map(),undefined,state),false);
-    // Restore owns a child signal so a timeout can cancel just this read.
+    // checkpoint owns a child signal so a timeout cannot abort the parent.
     assert.ok(received instanceof AbortSignal);
     assert.notEqual(received,controller.signal);
     assert.equal(received.aborted,cancel);
