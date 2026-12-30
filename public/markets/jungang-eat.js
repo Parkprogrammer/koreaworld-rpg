@@ -4,6 +4,7 @@
 import { visitor } from '../lib/visitor.js';
 import { hand, takeSeat, chopsticks, cue, won } from '../visit/market-table.js';
 const { sin, cos, PI } = Math, G = () => globalThis.__game;
+export const BACK = .26; // a body sits this far before the point it is given, so the point lies behind the middle of the stool
 export const FOOD = {
   gop: { name: '곱창볶음', unit: '1인분', won: 12000, bites: 6, cook: 3.6, hot: true, say: '깻잎이랑 당면 넣고 볶아 드릴게요!', done: '쫄깃하고 매콤해요. 깻잎 향이 진하게 올라와요' },
   noodle: { name: '손칼국수', unit: '한 그릇', won: 7000, bites: 6, cook: 3.2, hot: true, soup: true, say: '면 바로 썰어 넣을게요!', done: '멸치 국물이 시원하고 면이 들쭉날쭉 쫄깃해요' },
@@ -29,7 +30,7 @@ export function eating(K, voice) {
     get seat() { return seat; }, get meal() { return meal; }, get busy() { return busy; },
     /** at: { x, y, z, yaw, h, table, plate: [x, y, z] }, foods: keys of FOOD, who(): the person who serves */
     sit(at, foods, who) {
-      if (seat || dead) return; const c = takeSeat({ x: at.x, y: at.y, z: at.z, yaw: at.yaw, h: at.h, table: at.table }, { back: .42, up: () => { if (seat?.c === c) seat = null; chop.reset(); if (meal?.stage === 'eat' && meal.left) voice(who(), '남은 건 싸 드릴게요!'); meal = null; }, ready: () => { G().st.camYaw = at.yaw + PI; voice(who(), '어서 오세요, 편하게 앉으세요!'); } });
+      if (seat || dead) return; const c = takeSeat({ x: at.x - sin(at.yaw) * BACK, y: at.y, z: at.z - cos(at.yaw) * BACK, yaw: at.yaw, h: at.h, table: at.table }, { back: .42, up: () => { if (seat?.c === c) seat = null; chop.reset(); if (meal?.stage === 'eat' && meal.left) voice(who(), '남은 건 싸 드릴게요!'); meal = null; }, ready: () => { G().st.camYaw = at.yaw + PI; voice(who(), '어서 오세요, 편하게 앉으세요!'); } });
       if (c) seat = { c, at, foods, who };
     },
     async order(f) {

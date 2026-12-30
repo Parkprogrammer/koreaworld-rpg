@@ -36,7 +36,7 @@ export function create(K) {
     // the merchants, one behind each stall, and the corn seller on a stool
     men.set([...STALLS.filter(s => s.kind !== 'shut').map(s => { const [x, z] = spotOf(s, (chance(s.n + 1) - .5) * 1.4, -.92), t = TRADE[s.kind]; return { id: s.id, x, y: high(x, z), z, yaw: s.yaw, trade: t, work: WORK[t].filter(w => w !== 'sit') }; }), { id: 'corn', x: CORN.x + .1, y: high(CORN.x, CORN.z), z: CORN.z - 1.25, yaw: 0, trade: 'food', age: 67, seat: .4, work: ['prep', 'prep', null] }]);
     // guests on the stools of the counters and at the night tables
-    const guests = []; const add = (id, x, z, yaw, seat, late) => { const h = chance(id.length * 7 + x * 3.1 + z); guests.push({ id: 'jungang-g' + id, x, y: high(x, z), z, yaw, seat, eat: 1, age: 22 + Math.floor(h * 48), sex: chance(x + z * 1.7) < .5 ? '남자' : '여자', p: h, late }); };
+    const guests = []; const add = (id, x, z, yaw, seat, late) => { const h = chance(id.length * 7 + x * 3.1 + z); guests.push({ id: 'jungang-g' + id, x: seat ? x - sin(yaw) * .2 : x, y: high(x, z), z: seat ? z - cos(yaw) * .2 : z, yaw, seat, eat: 1, age: 22 + Math.floor(h * 48), sex: chance(x + z * 1.7) < .5 ? '남자' : '여자', p: h, late }); };
     for (const s of STALLS) if (s.kind === 'gop' || s.kind === 'noodle') SEATS.forEach((r, i) => { if (i !== MINE && chance(s.n * 4 + i) < .55) { const [x, z] = spotOf(s, r, .82); add(s.id + i, x, z, s.yaw + PI, .43, 0); } });
     for (const t of TABLES) t.seats.forEach(([a, b], i) => { if (i !== MINE && chance(t.s.n * 9 + i) < .78) add(t.id + i, t.x + a, t.z + b, Math.atan2(-a, -b), .43, 1); });
     // shoppers who stand before the goods and look, by day
