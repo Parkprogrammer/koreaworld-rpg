@@ -1233,6 +1233,16 @@ Follow the lane down past the vegetable beds to a net hanging between posts on t
 
 Search for **Riverside fairground, Sinuiju**. The observation wheel rises behind the low ride at the entrance. Turn left for the ticket windows and suspended chairs, then climb four steps to the rail below the wheel. The rides stand still. The deciduous trees change colour in autumn and the bare forks frame the buildings in winter. [Views and estimates](NORTH_PHOTOS.md#amrok-fairground)
 
+### 신천군 송오리 탈곡마당 / Songo-ri threshing yard, Sinchon
+
+**신천군 송오리 탈곡마당**에서 포대 쪽으로 걸어가면 나무로 짠 작업대가 있다. 왼쪽 창고 앞 수레는 앞바퀴가 작고 수확기에는 짐칸 위로 볏단을 묶은 밧줄 두 가닥이 보인다. 수레 자국을 따라 서쪽으로 나가면 마을길이 나온다. 북쪽 건물 뒤편에는 양쪽 날개 사이로 들어가는 마당이 하나 더 있다.
+
+비나 눈, 폭풍이 없는 여름과 가을에는 멍석 네 장에 낟알을 말린다. 오전 7시 30분부터 오후 5시 30분까지 포대를 정리하고 손으로 낟알을 떠서 살피는 농장원 세 명을 볼 수 있다. 동작 줄이기를 켜면 이들이 멈춘다. 위치와 창고 용도는 추정이다. [지도와 사진](NORTH_PHOTOS.md#songo)
+
+Search for **Songo-ri threshing yard, Sinchon**. Walk toward the sacks to find a timber grain measure. The blue trailer on the left has smaller front wheels and two ropes over the load. Wheel tracks lead west to the village road. A second yard fits between the short wings at the back of the north shed.
+
+On dry summer and autumn days grain dries on four mats. Three workers tend the sacks and inspect the grain between 7.30 am and 5.30 pm. Reduced motion holds their poses. The location and the use of the sheds are estimates. [Map and photographs](NORTH_PHOTOS.md#songo)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
