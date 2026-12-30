@@ -72,10 +72,12 @@ function occupants(field,t) {
 
 export function boarding(field,stands,ready,detach,time=clock) {
   let inside, ticket, flight, passenger, reservation, run, pilot, left=null;
-  let cabinRow, approach, secondsToDock;
+  let cabinRow, approach, secondsToDock, crewSlot;
   let screened=false,checking=0,arrival=false;
   let leavingHall=false,claimTag,arrivalSlot,arrivalTrip;
-  const current=(t,ms=time.now())=>schedule(field,t,ms);
+  // A counter only reads the row synchronously. Hub passengers take a
+  // separate booking snapshot in board() when they enter the bridge.
+  const current=(t,ms=time.now())=>standSchedule(field,inside,ms);
   const checkIn=regionalCheckIn(time);
   const seatLabel=(t,st)=>t.hub?st.airTrip?.seat:checkIn.seat;
   function cancelPilot() {
@@ -91,7 +93,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     const plan=seatPlan(st,flightRoom(field,t,run),run,time,toast);
     let near;
     plan.act=choice=>{
-      if(st.airCabin!==plan || pilot || !cabin(st))return false;
+      if(st.airCabin!==plan || pilot || !cabin(st) || time.now()>=run.at*1000)return false;
       if(plan.mine)plan.release();
       else if(near){
         if(choice&&(choice.row!==near.row||choice.side!==near.side))return false;
@@ -103,7 +105,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     const prompt=cabinPrompt(plan.act,plan,printed);
     plan.offer=(x,z)=>{
       near=pilot||plan.mine?null:targetSeat(x,z,st.camYaw-t.ry-Math.PI,plan);
-      prompt?.offer(plan.mine?'일어나기':near?.cls.sit,!plan.mine,near,pilot?undefined:z);
+      prompt?.offer(pilot?undefined:plan.mine?'일어나기':near?.cls.sit,!plan.mine,near,pilot?undefined:z);
     };
     plan.dock({
       dispose(){
@@ -137,8 +139,51 @@ export function boarding(field,stands,ready,detach,time=clock) {
     leaveCabin();
     cancelPilot();
     if(passenger)passenger.hallEye=false;
-    inside=ticket=passenger=run=cabinRow=undefined;
+    inside=ticket=passenger=run=cabinRow=crewSlot=undefined;
     checking=0;screened=arrival=leavingHall=false;
+  }
+  function depart(p,oldX,oldZ,st,toast,t,d,k) {
+    // This frame's requested step has not passed collision yet. Freeze
+    // the last accepted position before deciding who made the flight.
+    p.x=oldX;p.z=oldZ;
+    if(cabin(st)) {
+      const stand=inside, booking=run;
+      const manual=pilot?.ready && pilot.crew===st.airCrew && pilot;
+      if(manual){
+        manual.crew?.depart();
+        pilot=null;
+      }
+      const seats=st.airCabin;
+      // Whoever is still standing takes the seat printed on the boarding pass.
+      const label=!manual&&!seats?.mine&&seatLabel(t,st);
+      const spot=!manual&&{x:d-stand.d,z:elbow-k};
+      const assigned=!manual&&seats?.depart(spot,label);
+      if(assigned&&assigned.label!==label)
+        toast(sign('기존 좌석이 사용 중이라 {0}석으로 변경했습니다.').replace('{0}',assigned.label));
+      const bagTag=checkIn.tag;
+      st.airCabin=null;
+      clear();
+      stand.taken=booking.slot;
+      detach(stand,true);
+      stand.sleeve.visible=true;
+      stand.extend(1);
+      if(manual){
+        seats?.depart();
+        manual.start(booking,stand,seats);
+      }
+      else {
+        st.airRide=passengerTrip(st,field,t,booking,toast,time,spot,seats,bagTag);
+        st.hallEye=true;
+        toast(sign('탑승교를 분리합니다. 곧 출발합니다.'));
+      }
+      return p.y;
+    }
+    // Nobody is left standing on a moving bridge after a missed flight.
+    cancelPilot();run=cabinRow=undefined;
+    if(t.hub){[p.x,p.z]=point(t,0,-16.4);left={t,missed:true};clear();st.hallEye=true;return field.y+t.deck;}
+    [p.x,p.z]=point(t,t.door,-11);
+    checkIn.missed(toast);
+    return field.y+sill;
   }
   function walk(p,oldX,oldZ,st,toast,dt) {
     if(inside && (passenger!==st || ticket!==st.tpFrom || !st.hallEye))clear();
@@ -164,54 +209,22 @@ export function boarding(field,stands,ready,detach,time=clock) {
     const d=ox*t.u+oz*t.v,k=oz*t.u-ox*t.v;
     const nx=px*t.u+pz*t.v,nz=pz*t.u-px*t.v;
     if(Math.abs(d-t.door)>17 || k<elbow-cabinLength || k>26) {clear();return;}
-    if(!arrival && run && time.now()>=run.at*1000) {
-      // This frame's requested step has not passed collision yet. Freeze
-      // the last accepted position before deciding who made the flight.
-      p.x=oldX;p.z=oldZ;
-      if(cabin(st)) {
-        const stand=inside, booking=run;
-        const manual=pilot?.ready && pilot.crew===st.airCrew && pilot;
-        if(manual){
-          manual.crew?.depart();
-          pilot=null;
-        }
-        const seats=st.airCabin;
-        // Whoever is still standing takes the seat printed on the boarding pass.
-        const label=!manual&&!seats?.mine&&seatLabel(t,st);
-        const spot=!manual&&{x:d-stand.d,z:elbow-k};
-        const assigned=!manual&&seats?.depart(spot,label);
-        if(assigned&&assigned.label!==label)
-          toast(sign('기존 좌석이 사용 중이라 {0}석으로 변경했습니다.').replace('{0}',assigned.label));
-        const bagTag=checkIn.tag;
-        st.airCabin=null;
-        clear();
-        stand.taken=booking.slot;
-        detach(stand,true);
-        stand.sleeve.visible=true;
-        stand.extend(1);
-        if(manual){
-          seats?.depart();
-          manual.start(booking,stand,seats);
-        }
-        else {
-          st.airRide=passengerTrip(st,field,t,booking,toast,time,spot,seats,bagTag);
-          st.hallEye=true;
-          toast(sign('탑승교를 분리합니다. 곧 출발합니다.'));
-        }
-        return p.y;
-      }
-      // Nobody is left standing on a moving bridge after a missed flight.
-      cancelPilot();run=cabinRow=undefined;
-      if(t.hub){[p.x,p.z]=point(t,0,-16.4);left={t,missed:true};clear();st.hallEye=true;return field.y+t.deck;}
-      [p.x,p.z]=point(t,t.door,-11);
-      checkIn.missed(toast);
-      return field.y+sill;
-    }
+    if(!arrival && run && time.now()>=run.at*1000)return depart(p,oldX,oldZ,st,toast,t,d,k);
     if(st.airCabin?.mine){
       p.x=oldX;p.z=oldZ;st.vy=0;st.walkPhase=0;
       if(Math.hypot(nx-d,nz-k)>.001)st.airCabin.release();
       st.airCabin.offer(0,elbow-k);
       return field.y+sill;
+    }
+    // A stationary check-in still advances its timer. The scanner starts
+    // at the lower edge of this strip, so it keeps the normal walk path.
+    if(!t.hub && !screened && !arrival && !leavingHall && !claimTag && !run &&
+       k>scanLine+.22 && k<17.8 && p.x===oldX && p.z===oldZ){
+      checking=0;
+      checkIn.scan(d-t.door,k,dt,current,t,toast,st.airCrew?.id);
+      st.hallEye=true;
+      st.vy=0;
+      return field.y+.12;
     }
     // The bridge latch only needs a fresh departure while approaching
     // the gate. An occupied cabin already owns its departure.
@@ -243,7 +256,11 @@ export function boarding(field,stands,ready,detach,time=clock) {
     // Substeps prevent sprinting through a railing or the bend at low fps.
     // Stationary and normal walking frames need only one collision step.
     const travelX=nx-d, travelZ=nz-k;
-    const steps=travelX*travelX+travelZ*travelZ<.15*.15?1:Math.ceil(Math.hypot(travelX,travelZ)/.15);
+    // The open gate and bridge share a straight unobstructed centre lane.
+    // Keep the gate validation and door cues below even on long frames.
+    const straight=open && screened && !t.hub && nz<k && k<=scanLine && nz>=elbow-.5 &&
+      Math.abs(d-t.door)<gateHalf-1e-6 && Math.abs(nx-t.door)<gateHalf-1e-6;
+    const steps=straight || travelX*travelX+travelZ*travelZ<.15*.15?1:Math.ceil(Math.hypot(travelX,travelZ)/.15);
     const dx=travelX/steps,dz=travelZ/steps;
     let x=d-t.door,z=k;
     // Roundoff from projecting back out of world coordinates can put a
@@ -357,7 +374,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
   function cabin(st) {
     if(arrival || !run || !inside || !ready() || inside.away || passenger!==st || ticket!==st.tpFrom ||
        !st.hallEye || st.mode!=='walk')return;
-    const [d,k]=local(inside.t,st.pos.x,st.pos.z);
+    const t=inside.t, dx=st.pos.x-t.x, dz=st.pos.z-t.z;
+    const d=dx*t.u+dz*t.v, k=dz*t.u-dx*t.v;
     if(Math.abs(d-inside.d)<=(st.airCabin?.mine?1.5:doorReach) && k<=elbow+.5 && k>=elbow-cabinLength &&
        Math.abs(st.pos.y-field.y-sill)<.2)return inside;
   }
@@ -369,8 +387,10 @@ export function boarding(field,stands,ready,detach,time=clock) {
     }
     return false;
   }
+  // A crew claim is keyed by terminal, not by departure.
+  function cockpit(){return crewSlot??=terminalSlot(field,inside.t);}
   function occupied() {
-    return !pilot && !!inside && !!passenger.airCrew?.owner(terminalSlot(field,inside.t));
+    return !pilot && !!inside && !!passenger.airCrew?.owner(cockpit());
   }
   function use(st,fleet,toast,setMode,force) {
     if(flight && st.mode==='drive')return true;
@@ -382,6 +402,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
       return block(st,fleet.currentId,toast);
     }
     if(force || !cabin(st)) {toast(gateHint());return true;}
+    // A delayed input can run before the first walk after departure.
+    if(time.now()>=run.at*1000)return true;
     if(pilot){
       cancelPilot();
       toast(sign('승객으로 탑승합니다.'));
@@ -391,8 +413,9 @@ export function boarding(field,stands,ready,detach,time=clock) {
       toast(sign('조종사가 있습니다. 기내에서 기다리면 함께 출발합니다.'));
       return true;
     }
-    st.airCabin?.release();
     const crew=st.airCrew;
+    // Keep the passenger seat until the cockpit is actually awarded.
+    if(!crew)st.airCabin?.release();
     pilot={crew,ready:!crew,start(booking,stand,seats){
       const car=st.car,t=stand.t;
       const [x,z]=point(t,stand.d,jetZ);
@@ -408,11 +431,20 @@ export function boarding(field,stands,ready,detach,time=clock) {
     // The flight this player has taken on (public/jobs/pilot.js).
     st.flightPlan={from:field,to:run.dest,phase:'seat'};
     if(!crew)toast(sign('활주로에서 직접 조종합니다.'));
-    else crew.reserve(terminalSlot(field,inside.t),ok=>{
-      if(!ok)pilot=st.flightPlan=null;
-      else pilot.ready=true;
-      toast(sign(ok?'조종석을 예약했습니다. 출발까지 기내에서 기다리세요.':'조종석을 예약할 수 없어 승객으로 탑승합니다.'));
-    });
+    else {
+      const requested=pilot;
+      crew.reserve(cockpit(),ok=>{
+        if(requested!==pilot)return;
+        if(!ok || time.now()>=run.at*1000 || crew!==st.airCrew){
+          cancelPilot();
+          toast(sign('조종석을 예약할 수 없어 승객으로 탑승합니다.'));
+          return;
+        }
+        st.airCabin?.release();
+        pilot.ready=true;
+        toast(sign('조종석을 예약했습니다. 출발까지 기내에서 기다리세요.'));
+      });
+    }
     return true;
   }
   function pushback(st,dt) {
@@ -542,7 +574,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
   function board(stand,st){
     clear();
     inside=stand;passenger=st;ticket=st.tpFrom;screened=true;checking=beltSeconds;
-    run=current(stand.t);
+    run=schedule(field,stand.t,time.now());
     st.hallEye=true;
   }
   return {walk,block,use,board,ready,get stand(){return inside;},get left(){return left;},set left(v){left=v;},pushback,update,cabin,clear,reserve,arrive,
