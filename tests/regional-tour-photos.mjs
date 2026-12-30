@@ -57,6 +57,21 @@ const tie = [{x:0,z:3}, {x:0,z:-3}];
 assert.equal(latitudeIndex(tie,true,tie,4)(0,0), tie[0]);
 assert.equal(latitudeIndex(tie,true,tie,3)(0,0), null);
 
+// Exercise the large catalogue path with a negative origin, empty bands,
+// duplicate points, alternate owners and exact radius boundaries.
+const grid = Array.from({ length: 320 }, (_, i) => ({
+  x: i % 7 - 3, z: -1000 + Math.floor(i / 8) * 32,
+}));
+grid.push({ ...grid[0] });
+const owners = grid.map((_, i) => ({ i }));
+const indexed = latitudeIndex(grid, true, owners, 4);
+assert.equal(indexed(grid[0].x, grid[0].z), owners[0]);
+for (let z = -1010; z < 270; z += 0.5) {
+  for (const x of [-7, -3, 0.5, 6, 7]) {
+    const expected = nearestScenic(grid, x, z, 4);
+    assert.equal(indexed(x, z), expected ? owners[grid.indexOf(expected)] : null);
+  }
+}
 const saved = {};
 const album = createAlbum(saved);
 for (const [i,s] of all.slice(legacy.length).entries()) {

@@ -4,16 +4,23 @@ const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[\s'()-]
 const timestamp = value => Number.isFinite(value) && value > 0 && value < 8640000000000000 - 9 * 3600000 ? value : 0;
 
 export function albumLocations(cd, position) {
-  const out = [];
+  const out = [], provinces = new Map();
   function add(spot, metro, stamped, last) {
     const { id, city, name, x, z } = spot;
     if (!Number.isFinite(x) || !Number.isFinite(z) || !city || !name || !id) return;
+    let province = provinces.get(city);
+    if (!province) {
+      const space = city.indexOf(' ');
+      province = space < 0 ? city : city.slice(0, space);
+      provinces.set(city, province);
+    }
     out.push({
       id: (metro ? 'p:' : 's:') + id,
-      name, city, province: city.split(' ')[0], metro, x, z,
+      name, city, province, metro, x, z,
       distance: Math.hypot(x - position.x, z - position.z),
       stamped, last: timestamp(last),
-      search: normalize(city + '|' + name), english: null,
+      // Scrolling and filtering by distance or stamp need no search strings.
+      search: null, english: null,
     });
   }
   const album = cd.core.saved.album || {};
@@ -75,7 +82,7 @@ function albumTerm(term) {
       return '[' + c + String.fromCharCode(start) + '-' + String.fromCharCode(start + 587) + ']';
     })) : null;
   return (row, en) => {
-    const text = row.search;
+    const text = row.search ??= normalize(row.city + '|' + row.name);
     // Joined names also start with at least two consecutive characters.
     // Reject rows missing that prefix before checking district boundaries.
     if (syllables) {
