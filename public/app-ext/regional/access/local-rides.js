@@ -131,7 +131,7 @@ export function collectTile(routes, region, tile, a, b, tileKey, next) {
 // Different route IDs can produce the same option to the rider. Compare
 // only tied scores (same walk, hops and estimate); retain distinct platforms
 // and service counts. Summing frequencies could double-count departures.
-const sameStop = (a, b) => a[3] === b[3] && a[4] === b[4] && a[0] === b[0];
+export const sameStop = (a, b) => a[3] === b[3] && a[4] === b[4] && a[0] === b[0];
 function offer(result, ride) {
   // One extra distinct ride beyond the twelve displayed signals truncation.
   const limit = 13;
@@ -157,7 +157,9 @@ export function bestRides(routes, a, b, selected, fits, serviceDay) {
   for (const route of routes.values()) {
     const { no, turn, estimate, counts, points } = route;
     const calls = route.positions ?? route.calls;
-    if (calls.length < 2 || !counts.some(Boolean)) continue;
+    // Check the calendar before ranking. A shorter service that does not
+    // run today must never clear the transfer stops of an active line.
+    if (calls.length < 2 || !(serviceDay == null ? counts.some(Boolean) : counts[serviceDay])) continue;
     // A single tile often delivers every call in route order. Avoid sorting
     // those short runs while still joining out-of-order fragments.
     for (let i = 1; i < calls.length; i++) if (points
@@ -198,7 +200,7 @@ export function bestRides(routes, a, b, selected, fits, serviceDay) {
         boarding = index;
       }
     }
-    if (!from || (serviceDay != null && !counts[serviceDay])) continue;
+    if (!from) continue;
     const ride = { no, estimate, counts, access, hops,
       from: from.stop, to: to.stop, start: from.start, end: to.end };
     const rank = offer(result, ride);
@@ -231,7 +233,7 @@ export function visitChanges(selected, ride, incoming, add) {
     const from = incoming ? startIndex : index, to = incoming ? index : endIndex;
     if (from >= to || (from < route.turn && to > route.turn)) continue;
     const point = route.points[n & MASK], stop = point.stop;
-    if (stop[3] === best[3] && stop[4] === best[4]) continue;
+    if (stop === best || sameStop(stop, best)) continue;
     const distance = incoming ? point.end : point.start;
     // The middle pin only defines the search radius. Compare walking to
     // the actual interchange with taking this leg, using distances already

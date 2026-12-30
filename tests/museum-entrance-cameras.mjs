@@ -76,6 +76,148 @@ await checkCameras({
       distance:4.31,
     }],
   },
+  'gwangyang-city-hall': {
+    doors:Array.from({length:6},(_,i)=>[.719+(i-2.5)*5.619/6,9.569,0,1,.937]),
+    distance:4.811,open:{roof:[.55,.8]},
+    otherEntrances:[[-53.631,12.857,3.791],[46.176,12.346,3.819]].map(([u,v,width])=>({
+      doors:Array.from({length:4},(_,i)=>[u+(i-1.5)*width/4,v,0,1,.937]),
+      // At a pace and a half from these shallower canopies a rising
+      // camera looks into open sky.
+      distance:4.763,open:{sky:[.55,.8]},
+    })),
+    // A steep turn can pass above the canopy and strike the raised
+    // trim under an upper window. Also try each inner corner on foot.
+    closeViews:[
+      [[45.032326,12.346,.223023,.974813,.937],.791566,4.720303],
+      [[-54.746644,12.857,-.103432,.994636,.937],.7873,4.704094],
+      [[-2.301806,9.569,-.391124,.920338,.937],.601868,4.778198],
+      [[3.730983,9.569,.382022,.924153,.937],.062402,4.806739],
+    ],
+    posts:[
+      [-2.402,31.897,0,-1,.937],[3.84,31.897,0,-1,.937],
+      [-61.589,13.174,0,1,.937],[-58.633,13.023,0,1,.937],
+    ],
+  },
+  'chuncheon-city-hall': {
+    doors:Array.from({length:6},(_,i)=>[-2.328+(i-2.5)*7.341/6,29.184,0,1,.812]),
+    distance:4.579,
+    open:{passages:[-1.611,6.831,18.039].map(v=>[31.332,v,0,1,.812])},
+    otherEntrances:[{
+      doors:Array.from({length:4},(_,i)=>[52.369+(i-1.5)*5.747/4,-18.601,0,1,.812]),
+      distance:4.386,open:{roof:[.8]},
+    }],
+    // At both ends of the entrance the return wall used to cut
+    // through the boom as the player turned towards the door.
+    closeViews:[
+      [[-5.807387,29.184,-.264214,.964464,.812],.200311,1.921108],
+      [[1.416307,29.184,.107626,.994191,.812],.102338,1.871937],
+      [[-5.936425,29.184,-.211716,.977331,.812],.691724,4.514708],
+      [[1.15284,29.184,.253928,.967223,.812],.532648,4.574411],
+    ],
+    posts:[
+      [37.718,4.417,0,1,.812],[37.718,12.35,0,1,.812],
+      [-18.757,74.283,0,-1,-.438],[-18.757,77.793,0,1,-.554],
+      [43.638,-14.899,0,1,.812],[61.1,-14.899,0,1,.812],
+    ],
+  },
+  'wonju-city-hall': {
+    doors:Array.from({length:6},(_,i)=>[18.143+(i-2.5)*8.137/6,22.416,0,1,1.874]),
+    distance:6.047,open:{roof:[.55,.8]},
+    otherEntrances:[{
+      doors:Array.from({length:8},(_,i)=>[-51.344+(i-3.5)*11.479/8,28.8773,0,1,1.874]),
+      distance:4.764,open:{roof:[.8]},
+    }],
+    // A camera aimed just off the middle of a door used to pass
+    // through the vertical bars above the lettering.
+    closeViews:[
+      [[16.73836,22.416,-.32403,.946047,1.874],.518152,5.70972],
+      [[-49.93656,28.8773,0,1,1.874],.8,3.132],
+      [[-55.67606,28.8773,0,1,1.874],.8,4.764],
+      // The urns beside the outermost doors must leave both jambs clear.
+      [[-57.05606,28.8773,0,1,1.874],.12,1.5],
+      [[-45.63194,28.8773,0,1,1.874],.12,1.5],
+      [[-57.0464,28.8773,-.395225,.918584,1.874],.74172,1.69148],
+      [[-45.63957,28.8773,.389019,.92123,1.874],.34694,1.70974],
+    ],
+    posts:[-1,1].flatMap(s=>[
+      [18.143+s*5.912,41.115,0,1,.623],
+      [-51.344+s*6.79,29.2093,0,1,1.874],
+    ]),
+  },
+  'jecheon-city-hall': {
+    doors:Array.from({length:4},(_,i)=>[3.592+(i-1.5)*2.089,11.911,0,1,1.926]),
+    distance:5.13,open:{roof:[.55,.8]},
+    otherEntrances:[{
+      doors:Array.from({length:4},(_,i)=>[-25.319+(i-1.5)*1.1345,14.267,0,1,1.926]),
+      // The lower ray clears the shorter awning. Both raised rays
+      // meet the curved glass behind the leading edge.
+      distance:3.562,open:{roof:[.743,.8]},
+    }],
+    posts:[-1,1].flatMap(s=>[
+      [3.592+s*4.979,18.271,0,1,1.926],
+      [-25.319+s*3.361,18.542,0,1,1.926],
+    ]),
+  },
+  'dangjin-city-hall': {
+    doors:Array.from({length:4},(_,i)=>[-41.877+(i-1.5)*1.5585,-6.468,0,1,1.46]),
+    distance:5.013,
+    open:{
+      roof:[.55,.8],
+      passages:[14.567,15.74,17.061].map(u=>[u,3.719,0,1,1.46]),
+    },
+    otherEntrances:[{
+      doors:Array.from({length:4},(_,i)=>[-7.913+(i-1.5)*1.5105,69.049,0,1,1.46]),
+      distance:4.671,open:{roof:[.55,.8]},
+    }],
+    // When the camera lifts on its short arm, check the pane above
+    // the main door and the underside of the lower council canopy.
+    closeViews:[
+      [[-43.851,-6.468,Math.sin(.40517),Math.cos(.40517),1.46],.7995,2.503],
+      [[-9.58,69.049,Math.sin(.27294),Math.cos(.27294),1.46],.6858,1.67],
+    ],
+    posts:[-1,1].flatMap(s=>[
+      [-41.877+s*5.38,.325,0,1,1.46],
+      [-7.913+s*4.396,73.168,0,1,1.46],
+      [-7.913+s*12.622,71.173,0,1,1.46],
+    ]),
+  },
+  'jinju-city-hall': {
+    doors:Array.from({length:4},(_,i)=>[4.1+(i-1.5)*1.3395,11.117,0,1,1.026]),
+    distance:4.93,open:{roof:[.55,.8]},
+    otherEntrances:[{
+      // Stand on the chord below the council hall, inside the drum.
+      doors:Array.from({length:4},(_,i)=>[
+        86.369+(i-1.5)*8.006*Math.sin(Math.PI/24),3.1+16.012*Math.cos(Math.PI/24),0,1,1.026]),
+      distance:4.211,
+    }],
+    // Look back across the two outside jambs, where the flat chord
+    // meets the raised drum. The shallow eave leaves the court open.
+    closeViews:[-1,1].map(s=>[
+      [86.369+s*2.173,18.975,-s*Math.sin(.388),Math.cos(.388),1.026],.749,2.182]),
+    posts:[-1,1].flatMap(s=>[
+      [4.1+s*3.97,17.799,0,1,1.026],
+      [86.369+s*(17.859*Math.sin(Math.PI/24)+1.021),2.779+17.859*Math.cos(Math.PI/24),0,1,1.026],
+    ]),
+  },
+  'gunsan-city-hall': {
+    doors:Array.from({length:4},(_,i)=>[.426+(i-1.5)*1.5625,-19.312,0,-1,1.087]),
+    distance:4.864,open:{roof:[.55,.8]},
+    otherEntrances:[{
+      doors:Array.from({length:4},(_,i)=>[.371+(i-1.5)*1.5625,21.151,0,1,1.087]),
+      distance:4.477,
+    },{
+      doors:Array.from({length:4},(_,i)=>[-43.383,-1.957+(i-1.5)*1.5625,-1,0,1.087]),
+      distance:3.613,
+    }],
+  },
+  'gangneung-city-hall': {
+    doors:[2.694,4.248,5.804,7.353].map(u=>[u,-23.734,0,-1,.682]),
+    distance:5.421,open:{roof:[.55,.8]},
+    otherEntrances:[{
+      doors:[-6.152,-4.604,-3.056,-1.508].map(v=>[82.214,v,1,0,.682]),
+      distance:4.556,
+    }],
+  },
   'busan-museum-of-art': {
     // APEC-ro has two banks of leaves under the five luminous bands.
     doors:[-13.059,-11.508,-9.958,-8.407,-3.932,-2.374,-.816,.742]
