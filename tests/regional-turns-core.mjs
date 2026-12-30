@@ -132,3 +132,79 @@ for (const [z, expected] of [[-25, 1], [-25.25, 0]]) {
   assert.deepEqual([near.nx, free.nx, next.nx, next.n2], [f, g, g, null]);
 }
 console.log('[PASS] 6. cars on the way choose again, those at the junction finish');
+
+// 7. Pause one of two listed tiles. Wait for a turn of the event loop so that all
+// immediately available data has been processed, without setting a network deadline.
+function delayed(graph, agents = []) {
+  const first = { x: 1, z: 2, in: N, out: W };
+  const second = { ...first, x: -1, out: E };
+  let release;
+  const slow = new Promise(resolve => { release = () => resolve(encodeTurns('-1_0', [second])); });
+  const asked = [];
+  const loader = createTurnRules(graph, file => {
+    asked.push(file);
+    if (file === 'index.json') return { tiles: ['0_0', '-1_0'] };
+    return file === '0_0.bin' ? encodeTurns('0_0', [first]) : slow;
+  }, agents);
+  return { loader, release, first, second, asked };
+}
+{
+  const g = graphOf(cross), agents = [];
+  const { loader, release, first, second, asked } = delayed(g, agents);
+  const [[e, f]] = named(g, [first]).turns;
+  const far = { active: true, edge: e, nf: e, nx: f, motion: [0] };
+  const close = { ...far, motion: [e.L - 1] };
+  agents.push(far, close);
+  const entering = loader.enter(0, 0);
+  await new Promise(setImmediate);
+  assert.equal(loader.size, 1, 'a slow neighbour must not hold up a ready tile');
+  assert.deepEqual(g.tb, resolveTurns([first], g).pairs);
+  assert.equal(far.nx, null, 'the car still has time to choose before the second tile arrives');
+  assert.equal(close.nx, f, 'a signalling car completes its turn');
+  release();
+  assert.equal(await entering, 2);
+  assert.deepEqual(g.tb, resolveTurns([first, second], g).pairs);
+  assert.equal(await loader.enter(0, 0), 2);
+  assert.deepEqual(asked.sort(), ['-1_0.bin', '0_0.bin', 'index.json']);
+  loader.leave();
+  assert.equal(g.tb.size, 0);
+}
+{
+  const g = graphOf([cross[0], cross[2], cross[3]]);
+  const { loader, release } = delayed(g);
+  g.tb = new Set([9e12]);
+  const entering = loader.enter(0, 0);
+  await new Promise(setImmediate);
+  assert.equal(loader.size, 1);
+  release();
+  assert.equal(await entering, 0, 'together the two bans would close the T junction');
+  assert.deepEqual([...g.tb], [9e12], 'the provisional ban is withdrawn and existing turns survive');
+}
+{
+  const g = graphOf(cross);
+  const { loader, release } = delayed(g);
+  const entering = loader.enter(0, 0);
+  await new Promise(setImmediate);
+  assert.equal(loader.size, 1);
+  loader.leave();
+  assert.equal(g.tb.size, 0, 'leave clears partial results immediately');
+  g.tb.add(42);
+  release();
+  assert.equal(await entering, 0);
+  assert.deepEqual([...g.tb], [42], 'a late result cannot affect reused edge ids');
+}
+{
+  const g = graphOf(cross);
+  const { loader, release, first } = delayed(g);
+  const existing = resolveTurns([first], g).pairs;
+  g.tb = new Set(existing);
+  const entering = loader.enter(0, 0);
+  await new Promise(setImmediate);
+  assert.deepEqual(g.tb, existing);
+  release();
+  await entering;
+  assert.equal(g.tb.size, 2);
+  loader.leave();
+  assert.deepEqual(g.tb, existing, 'leaving must preserve a matching restriction from another source');
+}
+console.log('[PASS] 7. tiles apply independently and shared junctions keep their ways out');

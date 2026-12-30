@@ -99,9 +99,7 @@ export async function services(places, pair, day, context) {
   const board = await timetable(trainStop(places[pair.from]), context);
   const [name, x, z] = places[pair.to];
   const id = board.places.findIndex(p => p[0] === name && p[1] === x && p[2] === z);
-  // Bongyang's selected board is also consumed by the dedicated guide. Keeping
-  // this call at the real timetable entry point prevents the guide from becoming
-  // an unreferenced test-only module while preserving the generic rail path.
+  // 봉양역의 전용 안내도 실제 timetable 진입점에서 동일한 보드를 사용한다.
   const origin = places[pair.from];
   const guide = isBongyang(origin) ? bongyangGuide(board, day) : null;
   const calls = guide
