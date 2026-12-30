@@ -222,6 +222,8 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
       if (facility && (row[3] !== facility.kind || !compact(row[0]).endsWith(facility.suffix))) continue;
       // Either axis alone can rule a point out. Keep hypot for contenders:
       // bookmarks and stable tie order use the original unrounded score.
+      // A shared destination has two category listings but just one name result.
+      if (!kind && !facility && row[3] === 'attraction' && row[5]?.alsoMuseum === true) continue;
       const dx = row[1] - pos.x, dz = row[2] - pos.z;
       if (outer !== undefined && (Math.abs(dx) > outer || Math.abs(dz) > outer)) continue;
       // Once full, even a discarded candidate can prove another page
