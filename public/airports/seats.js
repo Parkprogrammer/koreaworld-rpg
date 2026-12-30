@@ -1,7 +1,7 @@
 // Seat IDs follow the actual cabin, including the different letters in each class.
 import {seats,seatNear} from './cabin.js';
 import {seatDirection,seatHint} from './seat-guidance.js';
-import {replacementSeat} from './seat-allocation.js';
+import {replacementSeat,settleTicket} from './seat-allocation.js';
 const id=seat=>seats.indexOf(seat)+1;
 const tr=text=>globalThis.__i18n?.tr?.(text)??text;
 const earlier=(time,key,other,who)=>time<other || time===other && String(key)<String(who);
@@ -65,10 +65,21 @@ export function seatPlan(st,room,run,time,toast){
     get mine(){return mine;},
     get lastSeat(){return lastSeat;},
     dock(place){ground=place;},
-    depart(spot){
-      ground?.dispose();ground=null;
+    assignTicket(requested){
       refresh();
+      if(!requested)return;
+      const best=occupied.has(requested)?replacementSeat(plan,requested):requested;
+      if(best)return take(best);
+    },
+    depart(spot,label){
+      // Place a standing passenger while the stand still owns the cabin.
+      // A seated passenger must resolve a late rival in flight, not stand up.
+      const ticket=label&&!mine;
+      const assigned=ticket?settleTicket(plan,label):undefined;
+      ground?.dispose();ground=null;
+      if(!ticket)refresh();
       if(spot&&!mine)nearest(spot.x,spot.z);
+      return assigned;
     },
     busy(seat){return occupied.has(seat);},
     choose(seat){

@@ -54,6 +54,33 @@ for(const z of [.5,...monitors]) {
   assert.ok(wings.every(([x,y])=>door?x>0:y>0));
 }
 
+// A seat section follows a partial or full writable page. Rebase
+// indices in either build order and keep the next shape independent.
+for(const [triples,Source,shift] of [
+  [1,Float32Array], [4095,Float32Array], [8192,Uint16Array,65535], [4096,Uint32Array,-32]
+]){
+  const {pos,idx}=kit(undefined,{paged:true,normals:false});
+  const target=shift===undefined?pos:idx, Output=shift===undefined?Float32Array:Uint32Array;
+  const source=Source.from({length:triples*3+6},(_,i)=>shift===undefined?i/7:i+32).subarray(3,-3);
+  const start=triples===4096?4096*3:3, expected=new Output(start+source.length+6);
+  for(let i=0;i<start;i+=3){
+    target.push(i,i+1,i+2);
+    expected.set([i,i+1,i+2],i);
+  }
+  if(shift===undefined)target.append(source);
+  else target.append(source,shift);
+  for(let i=0;i<source.length;i++)expected[start+i]=source[i]+(shift??0);
+  target.push(4,5,6,7,8,9);
+  expected.set([4,5,6,7,8,9],source.length+start);
+  assert.equal(target.length,expected.length);
+  for(let i=0;i<expected.length;i++)assert.equal(target.at(i),expected[i]);
+  const result=target.finish(Output), second=target.finish(Output);
+  source.fill(0);
+  assert.deepEqual(result,expected);
+  result.fill(0);
+  assert.deepEqual(second,expected,'finished bytes are independent');
+}
+
 // At 20 m the two sides of this thin bevel round to the same Float32 Z.
 // Decide winding and bake the tube caps before rounding their coordinates.
 {
