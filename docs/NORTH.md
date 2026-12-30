@@ -1197,6 +1197,42 @@ Search for **Sabong tram stop, Chongjin**. Follow the chain fence along the pave
 
 Watch the four folding leaves at each of the three doors when a tram stops nearby. A cyclist with a parcel on the rear rack rides around the shops from 6 am to 6 pm, except in rain, snow and storms. Reduced motion holds the cyclist still and keeps the doors shut. [Location and photographs](NORTH_PHOTOS.md#sabong)
 
+### 만포 문악동 농로 / Munak Farm Lane, Manpo
+
+**만포 문악동 농로**에서 왼쪽으로 고추밭을 끼고 걸으면 마름모 무늬 담장이 끊긴다. 그 사이로 마당에 들어가면 파란 철문 옆 회벽에 작은 손자국 두 개가 있다. 반대쪽 대문을 나서면 강냉이밭 건너편에 자루가 놓인 긴 건물이 보인다. 네 계단과 양끝 경사로가 하역대로 이어진다.
+
+봄에는 어린 모, 여름에는 푸른 줄기, 가을에는 누렇게 마른 줄기, 겨울에는 밭이랑이 보인다. 겨울을 제외한 오전 6시 30분부터 오후 6시 30분까지 소 두 마리가 풀을 뜯는다. 가을에는 지붕에 강냉이를 널고 농장원이 풀단을 옮긴다. 비나 눈이 내리거나 폭풍이 불면 소와 농장원은 자리를 비우고 지붕 위 멍석도 걷는다. 동작 줄이기를 켜면 소와 농장원이 움직이지 않는다. [위치와 사진 자료](NORTH_PHOTOS.md#munak)
+
+Search for **Munak Farm Lane, Manpo**. Walk with the peppers on your left to a gap in the diamond wall. Look for two handprints beside a blue steel door. Leave through the other gate. Beyond the maize, four stairways and a ramp at either end lead to the loading platform.
+
+The rows change from seedlings to tall maize, dry stalks and bare ridges. Outside winter, two cattle graze from 6.30 am to 6.30 pm. In autumn a worker carries bundles between two stands and the roofs hold mats of drying maize. Rain, snow and storms clear the pasture and roof mats. Reduced motion holds the cattle and worker still. [Location and photographs](NORTH_PHOTOS.md#munak)
+
+### 통천 종합상점 / Tongchon Department Store
+
+**통천 종합상점**을 검색하면 다리를 건넌 쪽의 회전교차로에 도착한다. 타원형 장식 양쪽의 화단 사이로 들어가면 상점 계단이 있다. 짧은 쪽 건물 모서리를 돌아 보도를 따라가면 다음 건물의 발코니 열두 곳에 꽃무늬가 보인다.
+
+겨울을 제외하고 날씨가 맑은 오전 7시부터 오후 6시 30분 사이에는 장바구니를 든 주민이 가로수를 향해 걷다가 상점으로 돌아온다. 현관문 쪽에는 안내문을 읽는 주민과 쉬는 주민이 있다. 동작 줄이기를 켜면 다섯 명 모두 멈춘다. [자료와 추정한 범위](NORTH_PHOTOS.md#tongchon)
+
+Search for **Tongchon Department Store**. At the roundabout beyond the bridge, walk between the planters and the oval ornament on either side to reach the entrance steps. Follow the shorter wing to the next building and look up for twelve flower panels.
+
+In dry weather outside winter, a shopper walks towards the trees and back between 7 am and 6.30 pm. Two customers read a notice while two sit on the steps. Reduced motion holds all five figures still. [Sources and estimates](NORTH_PHOTOS.md#tongchon)
+
+### 락산 바닷마을 / Raksan coastal village
+
+**락산 바닷마을**을 검색하면 평라선과 바다 사이에 난 마을길에 도착한다. 언덕 쪽으로 올라가면 낮은 담 너머로 기와지붕, 안테나와 장독이 보인다. 열린 대문 여섯 곳을 지나 마당으로 들어갈 수 있다. 가을에 비가 그치면 처마 밑에 고추와 옥수수를 넌다.
+
+길을 내려와 밭을 지나면 모래밭에 세운 두 나무 기둥 사이에 그물이 걸려 있다. 목선의 뱃머리 너머로 바다에 솟은 바위가 보인다. 검색명은 가까운 역에서 따왔다. [사진과 위치 추정 근거](NORTH_PHOTOS.md#raksan)
+
+Search for **Raksan coastal village** to start between the Pyongra line and the sea. Look uphill over the low walls for tiled roofs, aerials and glazed jars. Six gates lead into the yards. Strings of peppers and maize dry under the eaves in clear autumn weather.
+
+Follow the lane down past the vegetable beds to a net hanging between posts on the sand. Look out past the beached boat for a rock rising from the sea. The game takes its name for the village from a nearby station. [Photographs and location estimate](NORTH_PHOTOS.md#raksan)
+
+### 신의주 압록강변 유희장 / Riverside fairground, Sinuiju
+
+**신의주 압록강변 유희장**을 검색하면 앞쪽의 낮은 놀이기구 너머로 대관람차가 보인다. 왼쪽으로 돌아 매표소 창구와 회전그네를 보고, 바퀴 앞 네 계단을 올라가면 양쪽에서 객실을 받치는 철골이 보인다. 놀이기구는 멈춘 모습으로 그렸다. 가을에는 강가의 활엽수가 물들고 겨울에는 잎이 져서 매표소 뒤 건물이 드러난다. [사진과 추정한 부분](NORTH_PHOTOS.md#amrok-fairground)
+
+Search for **Riverside fairground, Sinuiju**. The observation wheel rises behind the low ride at the entrance. Turn left for the ticket windows and suspended chairs, then climb four steps to the rail below the wheel. The rides stand still. The deciduous trees change colour in autumn and the bare forks frame the buildings in winter. [Views and estimates](NORTH_PHOTOS.md#amrok-fairground)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
