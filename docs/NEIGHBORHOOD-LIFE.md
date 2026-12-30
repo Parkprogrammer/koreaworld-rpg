@@ -8,7 +8,7 @@
 
 ### 플레이 중 확인하기
 
-- 혼자 플레이할 때는 휴식 중인 이웃이 대화를 마치는지 지켜본다. 다른 날 다시 만나면 인사와 화제가 달라질 수 있다. 각자 행선지가 달라도 보도가 잠시 겹치면 나란히 걷는다. 옆에서 인사를 받기만 한 사람은 아직 친구가 아니다.
+- 혼자 플레이할 때는 휴식 중인 이웃이 대화를 마치는지 지켜본다. 처음 인사할 때 상대가 점심을 먹으러 나왔거나 장을 보는 중이면 그 일과가 화제가 되기도 한다. 다른 날 다시 만나면 인사와 화제가 달라질 수 있다. 각자 행선지가 달라도 보도가 잠시 겹치면 나란히 걷는다. 옆에서 인사를 받기만 한 사람은 아직 친구가 아니다.
 - [공유 서버](SHARED-WORLD.md#run)에서 길에 있는 대표 시민에게 “동네에 친구가 있어요?”, “누구랑 다퉜어요?”, “이직을 생각해요?”라고 물어본다. 그 시민이 겪은 일이 있을 때만 대답이 달라진다. 서버가 없는 게임에서도 로컬 친구에 관해 물을 수 있다.
 - 이름을 소개하거나 이미 한 약속을 지킬 때는 그 대화가 우선이다. 공유 시민에게 근황을 물을 때는 대표 시민의 번호만 조회한다. 이 조회로 질문 내용이나 주제를 보내지 않는다.
 - 같은 번호가 다른 월드에서 다른 사람일 수 있다. 공유 시민과 플레이어 사이의 별명, 약속, 대화와 사고 기억은 현재 방문과 몸에만 남는다. 공유 시민으로 직접 살아갈 때는 월드와 시민 번호, 그 시민을 대표하는 개별 인물 번호로 이 기기의 몸을 구분한다. 이어하기는 같은 월드에 다시 연결해서 그 사람임을 확인할 수 있을 때만 가능하다. 예전 저장에 월드가 없으면 새 월드의 시민에게 그 돈이나 기억을 자동으로 옮기지 않는다. 서버가 바뀌면 창을 닫고 이전 답변이 늦게 도착해도 표시하지 않는다. 공유 시민끼리 쌓은 관계는 서버에서 이어진다. 개인 저장 파일의 기존 이웃과 약속도 그대로 남는다.
@@ -28,7 +28,7 @@
 
 Two people may have reasons to return to the same place. Neither owes the other a conversation. The distances, timings, psychological thresholds and occupational estimates below are modelling assumptions. No event calendar, designated pair or friendship quota drives the outcomes.
 
-**Try it.** Watch neighbours finish talking on breaks, then meet on another day. Where an open pavement and both plans permit it, they may walk together even when heading to different activities. Ask a nearby primary resident “Have you made any friends?”, “Did you have a fight?” or “Are you changing jobs?” The ordinary reply remains available without a matching experience. Local play supports the friendship question. The other experiences require a running [shared world](SHARED-WORLD.md#run).
+**Try it.** Watch neighbours finish talking on breaks, then meet on another day. A first greeting can pick up on the listener's current lunch break, shopping trip, cafe stop or park visit. Where an open pavement and both plans permit it, they may walk together even when heading to different activities. Ask a nearby primary resident “Have you made any friends?”, “Did you have a fight?” or “Are you changing jobs?” The ordinary reply remains available without a matching experience. Local play supports the friendship question. The other experiences require a running [shared world](SHARED-WORLD.md#run).
 
 | Decision | Evidence and limits |
 | --- | --- |
@@ -111,12 +111,13 @@ These 84-day runs start from the same three neighbourhood populations as the sho
 | 서로를 잊기 전에 다시 대화한 쌍 / Resumed talking before either forgot | 5 | 4 | 1 | 10 |
 | 그 뒤 서로 친구가 된 쌍 / Mutual friends after resuming | 5 | 0 | 0 | 5 |
 | 세 사람 모임 / Distinct trios | 3 | 1 | 3 | 7 |
+| 이후 두 사람이 다시 대화하고 이를 언급할 수 있었던 모임 / Trios with a later two-person catch-up | 3 | 0 | 1 | 4 |
 | 다른 날 다시 모인 세 사람 / Trios seen together on multiple days | 0 | 0 | 0 | 0 |
 
 재회한 날 대화를 시작하기 **전과 후**를 모두 확인했다. 한쪽이라도 친구로 여기지 않았다면 4주 계산을 처음부터 다시 한다. 한때 거리를 뒀던 두 사람이 다시 만났더라도 어느 한쪽이 상대를 잊었다면 대화 재개로 세지 않는다. 친구가 된 5쌍이 갈등 전에도 친구 사이였는지는 이 집계로 알 수 없다. 관측되지 않은 사람의 관계를 추정하지 않는다.
 
 The four-week count resets if either person no longer considers the other a friend before or after an exchange. A later friendship does not imply the two people were friends before the disagreement. We cannot infer relationship outcomes outside these observations.
 
-직종을 다시 물어볼 생각을 한 37명 중 탐색을 시작한 사람은 16명이고, 그중 11명은 여유 시간에 조건을 비교했다. 11명 모두 탐색을 이어갔다. 자연 관찰에서 현직 유지와 세 사람의 재회는 확인하지 못했다.
+직종을 다시 물어볼 생각을 한 37명 중 16명이 탐색을 시작했고, 12명이 여유 시간에 조건을 비교했다. 11명은 탐색을 이어갔고 1명은 현직을 택했다. 마지막 사람은 친구의 조언을 두 번 더 듣고 서비스직에 관심이 커졌지만, 직접 따져 보니 직종을 바꿀 만큼 이득이 크지 않았다. 세 사람의 재회는 조건을 지정한 별도 검사에서만 확인했다.
 
-Of 37 workers who considered asking about another occupation, 16 started looking and 11 compared options during free time. All 11 kept looking. Staying put and a second group meeting remain outcomes observed only in controlled checks.
+Of 37 workers who considered asking about another occupation, 16 started looking and 12 compared options during free time. Eleven kept looking and one chose to stay. Two more exchanges with a friend made service work more appealing to that worker. When they compared the options, they found too little benefit to switch fields. A second gathering of the same three people occurred only in controlled checks.

@@ -758,6 +758,24 @@ for (const mode of ['complete','interrupted','expired','other']) {
     assert.notDeepEqual(againSunday.slice(0,2),withoutMemory.slice(0,2));
     assert.notEqual(againSunday[2],completed[2],'remember the last subject after a day and a reload');
 
+    // Same building, same two voices, different reasons for being out.
+    // Only the listener's current, confirmed break can supply the reply.
+    hour = 12;
+    for (const [act, answer] of [
+      ['errand_shop', '살 게'], ['cafe_break', '카페'], ['park_leisure', '공원'], ['lunch_local', '점심시간'],
+    ]) for (const current of [false, true]) {
+      rawSave = null;
+      const play = load(), both = neighbours(1201);
+      change(both[0], act === 'lunch_local' ? 'errand_shop' : 'lunch_local');
+      change(both[1], act, current ? 13 : 11.5);
+      const lines = meet(play, both).map(q => q.s);
+      assert.equal(lines.join(' ').includes(answer), current, act);
+      assert.ok(!lines.join('').includes('애들'), 'an address is not a family history');
+      if (current) assert.deepEqual(lines.slice(2), J.lines.nb.during[act]);
+      play.dispose();
+      assert.ok(!rawSave || !rawSave.includes(act));
+    }
+
     // Yeongdeungpo -13,11. These neighbours can meet on different breaks
     // on consecutive days. A coincident heading alone isn't a friendship.
     rawSave=null;
@@ -774,6 +792,8 @@ for (const mode of ['complete','interrupted','expired','other']) {
       s.tick([],3); s.tick(both,.6);
       assert.equal(s.so.say.length,4);
       if (day) assert.deepEqual(s.so.say.slice(0,2).map(q=>q.s),againSunday.slice(0,2));
+      if (!day) assert.deepEqual(s.so.say.slice(2).map(q => q.s), ['점심시간이세요?', '네, 잠깐 나왔어요.']);
+      else assert.ok(!s.so.say.some(q => q.s.includes('점심시간')), 'yesterday\'s lunch has ended');
       for (let i=0;i<84;i++) s.tick(both,.1);
       assert.equal(both[0]._cp===both[1],day===1,'second day of conversation opens a shared leg');
       assert.deepEqual(both.map(a=>a.activity),acts);

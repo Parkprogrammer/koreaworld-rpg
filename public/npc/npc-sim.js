@@ -766,6 +766,9 @@ export function create(capBuf, o = {}) {
   }
   function onBreak(a,seconds=0) {
     if (!canPauseForChat(a) || a._rush || a._jog || a._hurryLeft > 0 || a._arc || a.npc.walkTo) return false;
+    return inPlan(a,seconds);
+  }
+  function inPlan(a,seconds) {
     const h = o.hr?.();
     return a.npc.plan?.some(r => h >= r[0] && h < r[1] && r[2] === a.activity &&
       (r[1]-h)*hourSeconds() >= seconds);
@@ -858,14 +861,19 @@ export function create(capBuf, o = {}) {
     const hello = past?.lastHere === 'walk'
       ? ['여기 오니까 지난번 생각 안 나세요?', '그날은 나란히 걷는 것만으로도 참 편했어요.']
       : past?.lastHere === 'talk' ? ['어, 안녕하세요! 여기서 또 뵙네요.', '네, 반가워요.'] : null;
-    // Seeing a face via a mutual contact does not reveal a name or children.
-    if (m.learned && intro === 1) intro = 0;
+    // Sharing a building says nothing about someone's children or name.
+    if (k === 'nb' && intro === 1 && (m.learned || !past?.talks)) intro = 0;
     const topics = m.learned ? Math.min(2,L.c.length) : L.c.length;
     topic %= topics;
     if (topic === previous) topic = (topic + 1) % topics;
-    if (!follow) m.topic = topic;
+    // The respondent may have changed plans during the approach. Ask only
+    // about their current break. Remember one topic code for any activity.
+    const during = m.personal && L.during && !again && (previous == null || hello && previous !== L.c.length) &&
+      first.activity !== second.activity && inPlan(second,duration) && L.during[second.activity];
+    if (!follow) m.topic = during ? L.c.length : topic;
     m.first = first;
-    (follow || [hello?.[0] ?? L.a[intro], hello?.[1] ?? L.b[intro], L.c[topic], L.d[topic]]).forEach((line, j) => {
+    (follow || [hello?.[0] ?? L.a[intro], hello?.[1] ?? L.b[intro],
+      during ? during[0] : L.c[topic], during ? during[1] : L.d[topic]]).forEach((line, j) => {
       so.say.push({ a: j % 2 ? second : first, s: fill(line, j % 2 ? first : second), t0: so.t + .3 + j * gp, meeting: m });
     });
     so.n[k]++; logEncounter(a,b,k);
