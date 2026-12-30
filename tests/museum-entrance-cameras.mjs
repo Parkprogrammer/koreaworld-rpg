@@ -76,12 +76,129 @@ await checkCameras({
       distance:4.31,
     }],
   },
+  'busan-museum-of-art': {
+    // APEC-ro has two banks of leaves under the five luminous bands.
+    doors:[-13.059,-11.508,-9.958,-8.407,-3.932,-2.374,-.816,.742]
+      .map(u=>[u,-39.675,0,-1,.638]),
+    distance:4.814,open:{roof:[.55,.8]},
+    // Looking up at an angle reaches the window uprights above each side door.
+    closeViews:[
+      [[-18.613,-1.229539,-.924305,-.381654,.638],.794848,3.668155],
+      [[18.192,.674095,.926442,.376438,.638],.794341,3.3037],
+    ],
+    otherEntrances:[{
+      doors:[-1.366,.203,1.772,3.341].map(v=>[-18.613,v,-1,0,.638]),
+      distance:4.342,
+    },{
+      doors:[-3.623,-2.026,-.429,1.168].map(v=>[18.192,v,1,0,.638]),
+      distance:4.556,
+    }],
+  },
+  'cheonan-arts-center': {
+    // The doors of the big hall follow two straight chords, not the
+    // outer face of the curved balcony above them.
+    doors:[5,6].flatMap(i=>{
+      const r=155.824,half=46.751*Math.PI/(16*360);
+      const a=-162.675*Math.PI/180+half*(2*i+1),c=Math.cos(a),s=Math.sin(a);
+      const u=122.74+c*r*Math.cos(half),v=53.98+s*r*Math.cos(half);
+      return [-.75,-.25,.25,.75].map(k=>{
+        const t=k*r*Math.sin(half);
+        return [u-s*t,v+c*t,c,s,.864];
+      });
+    }),
+    // The outer leaves look past the edge of a round column.
+    distance:3.68,open:{min:3.39},
+    otherEntrances:[{
+      doors:[-46.461,-44.734,-43.008,-41.281].map(u=>[u,28.142,0,1,.965]),
+      distance:2.441,open:{min:3.27,passages:[[-31.465,36.844,0,1,.965]]},
+    },{
+      doors:[[-79.442,-9.337],[-79.262,-11.181],[-79.082,-13.024],[-78.901,-14.867]]
+        .map(([u,v])=>[u,v,-.995259,-.097264,-6.474]),
+      distance:2.96,
+    }],
+  },
   'geoje-arts-center': {
     doors:[15.16,16.42,17.68,18.94].map(v=>[73.95,v,1,0,.34]), distance:4.54,
     otherEntrances:[{
       doors:[7.25,8.51,9.77,11.03].map(v=>[29.72,v,1,0,24.82]), distance:4.84,
     },{
       doors:[-18.55,-17.29,-16.03,-14.77].map(v=>[16.38,v,1,0,24.82]), distance:4.24,
+    }],
+  },
+  'gwangju-museum-of-art': {
+    // The main drum projects beyond the flat leaves on either side.
+    doors:[[-4.728,32.342],[-2.243,33.925],[-1.896,33.971],[-1.394,33.891]]
+      .map(([u,v])=>[u,v,0,1,2.738]),
+    distance:3.445,open:{passages:[[15.724,20.867,0,1,2.738]]},
+    otherEntrances:[{
+      // At the narrow leaf the camera draws in beside a diagonal brace.
+      doors:[[.042,32.342,0,1,2.738]],distance:3.445,open:{min:4.51,roof:[.58,.83]},
+    },{
+      doors:[22.627,24.316,25.528,26.979,28.078].map(u=>[u,-68.909,0,1,1.692]),
+      distance:2.729,
+    }],
+    posts:[[-7.84,37.596,1,0,2.738],[12.386,37.596,-1,0,2.738],
+      [19.389,23.146,-1,0,2.738],[1.222,37.481,-1,0,2.738],
+      [19.264,-34.193,1,0,1.939],[19.264,-32.647,1,0,1.939]],
+  },
+  'jinju-rhee-seundja': {
+    // Both views used to graze the underside of a lamp when the boom
+    // lifted. One is outside the angled entrance, one is in the passage.
+    closeViews:[
+      [[-1.195722698,-1.883214106,.730340465,.683083308,1.032],.260244992,1.62199102],
+      [[-.093,-11.892124664,.926363658,-.376630286,1.032],.507281101,2.15121938],
+    ],
+    // The acute corner of the upper window is open on the floor below.
+    doors:[2.049,2.427,3.672,4.651].map(v=>[-2.75,v,1,0,1.032]),
+    distance:3.945,open:{passages:[[3.127,-7.753,0,1,1.032]]},
+    otherEntrances:[{
+      doors:[.17,.37,.5,.63,.83].map(t=>{
+        const l=Math.hypot(2.657,6.285),u=6.285/l,v=2.657/l;
+        return [-.149-2.657*t+.056*u,-4.503+6.285*t+.056*v,u,v,1.032];
+      }),
+      // The outside view brushes the east wing at the first leaf.
+      distance:3.956,open:{min:6.6},
+    },{
+      doors:[-12.421,-11.852,-11.407].map(v=>[-.093,v,1,0,1.032]),
+      distance:2.913,open:{min:4.34,roof:[.55,.8]},
+    },{
+      doors:[-15.782,-14.531,-13.637,-12.371].map(v=>[11.145,v,1,0,4.182]),
+      distance:4.27,
+    }],
+    posts:[1.017,5.371].flatMap(u=>[-5.333,-9.727,-14.073,-18.421].map(v=>[u,v,u<3?1:-1,0,1.032])),
+  },
+  'namdo-sori-hall': {
+    prefetch:['jeonnam-provincial-library'],
+    // Both lintel corners project over the paired leaves.
+    closeViews:[
+      [[-2.69475,26.764,.158310749,.987389339,1.183],.6752,1.68048148],
+      [[3.4520907,26.764,.33287072,.94297247,1.183],.754093568,1.51295638],
+    ],
+    // Both bay centres keep the complete 7 m view. Near a jamb the
+    // camera starts easing in within 1.35 m of either column.
+    doors:[-2.033,2.033].map(u=>[u,26.764,0,1,1.183]),
+    distance:6.373,open:{roof:[.55,.8],passages:[[-3.304,28.766,1,0,1.183]]},
+    otherEntrances:[{
+      doors:[-2.781,-1.289,1.289,2.781].map(u=>[u,26.764,0,1,1.183]),
+      distance:6.373,open:{min:5.5,roof:[.55,.8]},
+    }],
+    posts:[-4.066,0,4.066].flatMap(u=>[30.685,34.343].map(v=>[u,v,u<0?-1:1,0,1.183])),
+  },
+  'jeonnam-provincial-library': {
+    // Both diagonal approaches used to look just inside the lamps
+    // under the stone hood at the top of the turn.
+    closeViews:[
+      [[-1.217616,15.382,.215847,.976427,.814],.742093,2.820695],
+      [[1.047977,15.382,.302616,.953113,.814],.738399,2.783727],
+    ],
+    // Look back from the stone canopy, then from the park under the
+    // pitched solar panels. Test the clear strip between the south piers.
+    doors:[-3.482,-2.509,-1.536,-.563,.564,1.537,2.51,3.483].map(u=>[u,15.382,0,1,.814]),
+    distance:5.412,open:{roof:[.55,.8]},
+    posts:[-5.331,5.331].flatMap(u=>[-1,1].map(s=>[u,s*16.314,0,s,.814])),
+    otherEntrances:[{
+      doors:[-3.482,-2.509,-1.536,-.563,.564,1.537,2.51,3.483].map(u=>[u,-15.382,0,-1,.814]),
+      distance:6.21,open:{roof:[.55,.8],passages:[[-32.451,-20.591,1,0,.814]]},
     }],
   },
   'hadong-arts-center': {

@@ -61,7 +61,10 @@ return fract(p.x*p.y);\
 float trN(vec2 p){\
 vec2 i=floor(p),f=fract(p);\
 f*=f*(3.-2.*f);\
-return mix(mix(trH(i),trH(i+vec2(1.,0.)),f.x),mix(trH(i+vec2(0.,1.)),trH(i+vec2(1.)),f.x),f.y);\
+vec4 c=fract(fract(vec4(i,i+1.)/1024.)*vec4(130150.4,319180.8,130150.4,319180.8)),a=c.xzxz,b=c.yyww,d=a*(a+34.23)+b*(b+34.23);\
+a=fract((a+d)*(b+d));\
+vec2 m=mix(a.xz,a.yw,f.x);\
+return mix(m.x,m.y,f.y);\
 }
 // Snow left where turning wheels cross. Asphalt and crossing paint share it, so stripes do not lie on top of the snow.
 float laidOver(vec2 at){return .33+.34*trN(r03(at,.31,1024.));}

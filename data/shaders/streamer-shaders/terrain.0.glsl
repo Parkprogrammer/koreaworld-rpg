@@ -29,7 +29,10 @@ return fract(p.x*p.y);\
 float trN(vec2 p){\
 vec2 i=floor(p),f=fract(p);\
 f*=f*(3.-2.*f);\
-return mix(mix(trH(i),trH(i+vec2(1.,0.)),f.x),mix(trH(i+vec2(0.,1.)),trH(i+vec2(1.)),f.x),f.y);\
+vec4 c=fract(fract(vec4(i,i+1.)/1024.)*vec4(130150.4,319180.8,130150.4,319180.8)),a=c.xzxz,b=c.yyww,d=a*(a+34.23)+b*(b+34.23);\
+a=fract((a+d)*(b+d));\
+vec2 m=mix(a.xz,a.yw,f.x);\
+return mix(m.x,m.y,f.y);\
 }\
 float trF(vec2 p){\
 return .55*trN(p)+.3*trN(p*2.13+7.1)+.15*trN(p*4.47+19.3);\
@@ -190,10 +193,16 @@ vec4 flatAt(vec2 w){
   vec4 t=textureGrad(tSea,(a+vec2(256.5,512.5))/vec2(512.,768.),vec2(0.),vec2(0.));
   return vec4(t.xyz,t.w*near);
 }
+// The four random numbers round a place, as trN works them out.
+vec4 trH4(vec2 i){
+  vec4 c=fract(fract(vec4(i,i+1.)/1024.)*vec4(130150.4,319180.8,130150.4,319180.8)),a=c.xzxz,b=c.yyww,d=a*(a+34.23)+b*(b+34.23);
+  return fract((a+d)*(b+d));
+}
 // trN with its slope: height, then change per unit of p.
 vec3 seaN(vec2 p){
   vec2 i=floor(p),f=p-i,u=f*f*(3.-2.*f),d=6.*f*(1.-f);
-  float a=trH(i),b=trH(i+vec2(1.,0.))-a,c=trH(i+vec2(0.,1.))-a,k=trH(i+vec2(1.))-a-b-c;
+  vec4 h=trH4(i);
+  float a=h.x,b=h.y-a,c=h.z-a,k=h.w-a-b-c;
   return vec3(a+b*u.x+c*u.y+k*u.x*u.y,d*vec2(b+k*u.y,c+k*u.x));
 }
 // Wind sea with sharp crests: slope in xy, height 0 to 1 in z. The scales have no common period.

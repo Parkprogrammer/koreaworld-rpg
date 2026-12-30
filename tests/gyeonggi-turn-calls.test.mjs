@@ -42,9 +42,17 @@ test('the city, road fragments and phone use the same outbound destination and r
   const sources = new Map(gyeonggiRoutes().map(r => [r.id, r]));
   const region = 'gyeonggi-south';
   const wanted = new Map();
-  for (const [slug, count] of [['icheon', 2], ['yangpyeong', 28], ['yeoju', 55]]) {
+  // Only a subset of city routes is distributed in the phone packs.
+  for (const [slug, count, phoneCount] of [
+    ['icheon', 2, 2], ['yangpyeong', 28, 28], ['yeoju', 55, 55],
+    ['ansan', 16, 16], ['anyang', 2, 0], ['gwangju', 11, 9], ['hwaseong', 17, 17],
+    ['osan', 1, 1], ['pyeongtaek', 1, 0], ['seongnam', 21, 0], ['siheung', 9, 9],
+    ['suwon', 31, 0], ['uiwang', 1, 1]
+  ]) {
     const city = read('data/bus/routes/' + region + '/' + slug + '.json');
-    const pack = read('public/data/regional-transit/kr-' + region + '-' + slug + '.json');
+    const pack = phoneCount && read('public/data/regional-transit/kr-' + region + '-' + slug + '.json');
+    const prefix = slug === 'gwangju' ? 'gwangju-gyeonggi-south' : slug;
+    let phones = 0;
     const start = wanted.size;
     for (const r of city.routes) {
       const ref = sources.get(r.id);
@@ -57,14 +65,18 @@ test('the city, road fragments and phone use the same outbound destination and r
       if (stops[t]?.[1] !== r.to || stops.filter(s => s[1] === r.to).length !== 1 ||
           stops[0][1] !== r.from || ![t - 1, t].includes(r.turn)) continue;
       assert.equal(r.turn, t, r.id);
-      const index = pack.routes.findIndex(q => q.id === slug + '-' + r.id);
+      wanted.set(slug + ':' + r.id, { name: r.to, turn: t });
+      if (!pack) continue;
+      const index = pack.routes.findIndex(q => q.id === prefix + '-' + r.id);
+      if (index < 0) continue;
+      phones++;
       const line = pack.routes[index];
       assert.equal(line.turn, t);
-      assert.equal(pack.stops[line.stops[t]].id, slug + '-' + stops[t][0]);
+      assert.equal(pack.stops[line.stops[t]].id, prefix + '-' + stops[t][0]);
       assert.equal(board(pack, index, t - 1), r.no + ' → ' + r.to);
       if (t + 1 < stops.length) assert.equal(board(pack, index, t), r.no + ' → ' + stops.at(-1)[1]);
-      wanted.set(slug + ':' + r.id, { name: r.to, turn: t });
     }
+    assert.equal(phones, phoneCount, slug);
     assert.equal(wanted.size - start, count, slug);
   }
   const path = 'public/bus/' + region + '/';

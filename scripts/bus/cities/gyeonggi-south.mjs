@@ -4,7 +4,7 @@
 // 확인만: --report (붙지 않은 노선과 빠진 노선을 모두 보여 준다)
 // Southern Gyeonggi: official stop order joined with each city's own first bus, last bus and interval. Everything else is marked as an estimate.
 import { gyeonggiRoutes, hhmm, key, minutes, nationalStops, parseCsv, readRaw, writeCity, RAW } from '../lib.mjs';
-import { EASTERN_TOWNS, confirmedTurn } from '../turn-calls.mjs';
+import { confirmedTurn } from '../turn-calls.mjs';
 import { fill, graphOf } from '../path.mjs';
 import { siheungServices } from './siheung-service.mjs';
 import fs from 'node:fs';
@@ -190,10 +190,8 @@ const F = (n, name, use, date, s = 'https://www.data.go.kr/data/' + n + '/fileDa
 const SRC = [F(15138309, '경기도 성남시_버스노선_현황', '첫차, 막차, 배차간격', '2026-11-12'), F(15041828, '경기도 화성시_시내버스노선현황', '첫차, 막차, 배차간격', '2026-02-01'), F(15052048, '경기도 화성시_마을버스노선현황', '첫차, 막차, 배차간격', '2026-02-01'), F(3045165, '경기도 안양시_버스노선 정보', '첫차, 막차, 배차간격', '2026-06-30'), F(3074141, '경기도 시흥시_버스현황', '첫차, 막차, 배차간격', '2026-08-19'), F(3035822, '경기도 안산시_시내버스노선 정보', '첫차, 막차, 배차간격', '2026-02-05'), F(3079770, '경기도 광주시_버스노선정보', '첫차, 막차, 배차간격', '2026-08-07'), F(3066397, '경기도 양평군_버스정보', '출발 시각', '2026-10-29'), F(15040660, '경기도 수원시_시내버스노선현황', '하루 횟수', '2026-09-15')];
 for (const [town, slug] of Object.entries(SLUG)) {
   const L = R.filter(r => r.town === town).sort((a, b) => a.no.localeCompare(b.no, 'ko', { numeric: true }) || (a.id < b.id ? -1 : 1)); if (!L.length) continue;
-  if (EASTERN_TOWNS.includes(slug)) {
-    for (const r of L) {
-      if (!r.est.has('stops') && r.turn) r.turn = confirmedTurn(r, r.stops, provincial.get(r.id));
-    }
+  for (const r of L) {
+    if (!r.est.has('stops') && r.turn) r.turn = confirmedTurn(r, r.stops, provincial.get(r.id));
   }
   const sources = [{ name: "경기데이터드림 '버스노선 경유정류소 정보'", license: '이용허락범위 제한 없음', url: 'https://www.data.go.kr/data/15124068/fileData.do', date: '2026-12-24', for: '정류장 순서' }, F(15129754, '국토교통부_대중교통 노선현황', '지금 다니는 노선인지 확인, 종류', '2026-07-03')];
   for (const s of SRC) if (L.some(r => r.src === s.n)) sources.push(s);
