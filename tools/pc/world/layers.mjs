@@ -58,7 +58,7 @@ export async function rigTable(session,faces,rigs,tracks) {
         faces.push(passerFace(body.id,person));
         if (rigs && armJoints.every((name,i)=>bones.boneNames[6+i]===name)) {
           const stance=stanceJoints.every((name,i)=>bones.boneNames[i<6?i:i+8]===name);
-          rigs.set(body.id,{...person.motion,stance});
+          rigs.set(body.id,{...person.motion,stance,pivot:person.pivot});
         }
         if (tracks?.length===index) {
           try { tracks.push(person.faceMotion()); }

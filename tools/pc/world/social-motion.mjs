@@ -307,19 +307,45 @@ function shoulderDepth(frame,j,side,readFit,height,estimate=.026) {
   return z>-.1*height && z<.04*height?z-.013:fallback;
 }
 
+// The street rig leans from the waist after skinning (KoopFaces.h).
+// Target the shared point before that rotation. The fitted portrait
+// only nods at the neck and still needs the original hand position.
+function crowdGrip(point,rig,posture) {
+  const tilt=posture<.5?-posture*.14:(posture-.5)*.44;
+  if (!tilt || !rig?.pivot) return point;
+  const [,head,waist]=rig.pivot,c=Math.cos(tilt),s=Math.sin(tilt);
+  const y=point.y/point.height-waist,z=point.z/point.width-head;
+  return {...point,y:(waist+y*c+z*s)*point.height,z:(head+z*c-y*s)*point.width,
+    palm:[-.9,-.3*s,-.3*c],fingers:[0,-c+.15*s,s+.15*c]};
+}
+
 // Both walkers must still be able to reach the shared point on this
 // step. Use the same grip and finger direction as people/habits.js.
 function handInHand(frame,rigs,request,width,other) {
-  const [i,code,side,,w,,,j,x,y,z]=request;
+  const [i,code,side,,w,,,j]=request;
+  let x=request[8],y=request[9],z=request[10];
   const a=frame.actors[i],b=frame.actors[j];
   if (!Number.isInteger(j) || i===j || b?.[1]!=='citizen' || other?.length!==11 ||
       other[1]!==code || other[2]!==-side || other[4]!==w || other[7]!==i ||
       other[8]!==x || other[9]!==y || other[10]!==z) throw Error('Unpaired walking hands');
   if (!(Math.cos(a[6]-b[6])>.32 && Math.abs(a[4]-b[4])<.24)) return;
+  // A child often trails by half a step. Bring the grip a few
+  // centimetres forward, within the child's reach, on both rigs.
+  const leader=side<0?a:b,follower=side<0?b:a;
+  const family=follower[2].startsWith('kr-child-');
+  let behind=0;
+  if (family) {
+    const s=Math.sin(leader[6]),c=Math.cos(leader[6]);
+    behind=Math.max(0,(leader[3]-x)*s+(leader[5]-z)*c-.03);
+    const dx=x-follower[3],dz=z-follower[5],cf=Math.cos(follower[6]),sf=Math.sin(follower[6]);
+    const push=Math.max(0,Math.min(behind*.2,.45-dx*sf-dz*cf,.02-dx*cf+dz*sf));
+    x+=s*push;
+    z+=c*push;
+  }
   // Lift the grip slightly as the trailing arm stretches. A low target
   // at full extension would leave one hand swinging below the other.
   const span=Math.hypot(a[3]-b[3],a[5]-b[5]);
-  let lift=Math.min(.14,(span-.46)*.72);
+  let lift=Math.min(.14,(span-.46)*.72),ceiling=Infinity;
   let contact;
   for (const p of [a,b]) {
     const k=p===a?side:-side;
@@ -329,11 +355,17 @@ function handInHand(frame,rigs,request,width,other) {
     const h=rigs.get(arch)?.height*height;
     if (!(row<20 && height>=.4 && height<=2 && -k*across>-.03 && -k*across<.53 &&
           Math.abs(forward)<.48 && up>h*.27 && up<h*.8)) return;
-    lift=Math.min(lift,.74*h-up);
-    if (p===a) contact={x:across,y:up,z:forward,height,width:height*width,
+    // Estimate a low, bent elbow for the taller walker and limit
+    // the grip to the shorter one's shoulder area, even on slopes.
+    if (family) {
+      const elbow=.53*h+.32*behind+.21*Math.max(0,span-.54);
+      lift=Math.max(lift,elbow-up);
+      ceiling=Math.min(ceiling,.875*h-up);
+    } else lift=Math.min(lift,.74*h-up);
+    if (p===a) contact={family,x:across,y:up,z:forward,height,width:height*width,
       palm:[-.9,0,-.3],fingers:[0,-1,.15],hand:'loose',via:'grip'};
   }
-  contact.y+=Math.max(0,lift);
+  contact.y+=Math.max(0,Math.min(lift,ceiling));
   return contact;
 }
 
@@ -496,7 +528,9 @@ export function gestureBlock(frame,bank,rigs,readFit,devices,stance,flyers,skewe
     function emit(parts,tips) {
       const giver=tips && frame.actors[values[7]];
       const base=tips?leafletTarget(actor,width,side,w,giver,tips[0]):contact;
-      const crowd=arms && sample(bank,rigs.get(arch),false,row,gait,name,side,t,w,base,prior,phones);
+      const rig=arms && rigs.get(arch);
+      const target=joined && base.family?crowdGrip(base,rig,frame.faces[cursor][2]):base;
+      const crowd=arms && sample(bank,rig,false,row,gait,name,side,t,w,target,prior,phones);
       const close=tips?.[1]?leafletTarget(actor,width,side,w,giver,tips[1]):base;
       const fit=crowd && fitting && sample(bank,readFit?.(fitting[1],fitting[2]),true,row,gait,name,side,t,w,close,prior,phones);
       if (!crowd && !brow && !voice) return;

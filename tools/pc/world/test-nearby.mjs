@@ -242,6 +242,17 @@ try {
   for (const child of [false,true]) for (let k=0;k<16;k++)
     save((child?'HoldingChild':'Holding')+k+'.kxl',link.write(walk(child,k),4));
   for (let k=0;k<16;k++) save('Following'+k+'.kxl',link.write(walk(true,k,.55),4));
+  // A tall adult, a short child half a stride behind and 5 cm lower.
+  // Include the full nod. On the street rig it rotates both arms.
+  for (let k=0;k<16;k++) {
+    const f=walk(true,k,.54);
+    f.actors[0][8]=1.045;
+    f.actors[1][8]=.95;
+    f.actors[1][4]-=.05;
+    f.faces[0][2]=.5+.184/.44;
+    f.faces[1][2]=.064/.14;
+    save('Looking'+k+'.kxl',link.write(f,4));
+  }
   const walking=walk(false,3);
   walking.near=both.near.map(([i,slot,rev])=>[i,slot,rev,walking.actors[i][0]]);
   const held=link.write(walking,4,channel.motion);

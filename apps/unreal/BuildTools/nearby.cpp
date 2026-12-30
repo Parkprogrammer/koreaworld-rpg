@@ -32,12 +32,14 @@ static void ReadHands(const Collection& Table,const KoopLayers::Frame& Pair,Palm
         const auto G=Pair.At(I);
         auto P=R->Sample(Row,G);
         if (Moving) Cue->Apply(P.V);
-        const auto W=A.Scale*Pair.AtFace(I).Width;
+        const auto F=Pair.AtFace(I);
+        const auto W=A.Scale*F.Width;
+        const Expression E(F,A.Id,Cue);
         const float Yaw=A.Yaw*.01745329252f,C=std::cos(Yaw),S=std::sin(Yaw);
         for (const auto& V:R->Rest)
         {
             if ((U32(V.UV[0])>>8)!=((bool(I)!=OtherSide)?13u:9u)) continue;
-            const auto T=R->Skin(V,P,Row,G);
+            const auto T=R->Detailed ? E.Skin(*R,V,P,Row,G,F) : R->Skin(V,P,Row,G);
             Hands[I].push_back({A.At.X+(C*T.P[0]-S*T.P[1])*W,A.At.Y+(S*T.P[0]+C*T.P[1])*W,
                 A.At.Z+T.P[2]*A.Scale});
         }
@@ -490,11 +492,14 @@ static void CheckGestures(const std::string& Root)
     const float Left=PalmGap(Table,Clasp),Right=PalmGap(Table,Clasp,true,true);
     std::cout<<"Hand clasp in cm "<<Left<<" and "<<Right<<std::endl;
     assert(Left<2.f && Right<2.f);
-    for (const auto* Name:{"Holding","HoldingChild","Following"})
+    Collection Detailed;
+    const auto Faces=Read(Root+"Faces.kgf");
+    assert(AddFaces(Table,Faces.data(),Faces.size(),Detailed));
+    for (const auto* Name:{"Holding","HoldingChild","Following","Looking"})
     {
         float Gap=0.f;
         for (U32 K=0;K<16;++K)
-            Gap=std::max(Gap,PalmGap(Table,Read(Root+Name+std::to_string(K)+".kxl")));
+            Gap=std::max(Gap,PalmGap(Detailed,Read(Root+Name+std::to_string(K)+".kxl")));
         std::cout<<Name<<" maximum gap in cm "<<Gap<<std::endl;
         assert(Gap<1.5f);
     }

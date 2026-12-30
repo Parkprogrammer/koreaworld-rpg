@@ -1103,6 +1103,66 @@ try {
     adult.xg=true;
     assert.deepEqual(hands(sample(6)),[],'a crossing takes precedence over the window');
   }
+  // A child looks up first. Parent and child already have the right
+  // heading and one shared grip. Only their vertical gaze should change.
+  {
+    const parent=actor(81,0),kid=actor(82,.42);
+    const point={x:.22,y:.7,z:2};
+    Object.assign(parent,{yaw:0,gaitMode:1,z:2,hM:1.79,_escort:true,hihK:kid,hH:point,hdY:.85});
+    Object.assign(kid,{yaw:0,gaitMode:1,z:1.88,hM:1.13,hih:true,hH:point,hdY:-.9,arch:'kr-child-girl'});
+    kid.npc.guardianUuid=parent.npc.uuid;
+    actors(parent,kid);
+    const look=(dt,who=kid)=>{
+      game.npc.simTime=so.t+dt;
+      parent._bd=who;parent._bdT=so.t+dt+.25;
+      return step(dt,false);
+    };
+    const pitch=(frame,i)=>{
+      const q=frame.faces[i][2];
+      return q<.5?-q*.14:(q-.5)*.44;
+    };
+    const plain=f=>assert.deepEqual(f.faces.map(row=>row[2]),[0,0]);
+    for (let i=0;i<10;i++) plain(look(.05));
+    parent.chat=kid.chat=1;
+    for (let i=0;i<9;i++) plain(look(.05,actor(351,1)));
+    const start=look(.05),early=look(.15);
+    assert.ok(pitch(early,1)<-.007 && pitch(early,0)<.002,'the child leads');
+    let last;
+    for (let i=0;i<15;i++) last=look(.05);
+    assert.deepEqual(view(),last);
+    assert.deepEqual(last.gestures,start.gestures);
+    assert.deepEqual(last.faces.map(row=>row[1]),[.85,-.9]);
+    assert.ok(pitch(last,0)>.09 && pitch(last,1)<-.034,'meet closer to eye level');
+    actors(kid,parent);
+    const swapped=look(.05);
+    assert.ok(pitch(swapped,1)>.09 && pitch(swapped,0)<-.034);
+    actors(parent,kid);
+    kid.chat=parent.chat=0;
+    assert.ok(pitch(look(.05),0)>.06,'look back smoothly');
+    // Resuming partway through a release must not snap the head back.
+    for (let i=0;i<5;i++) last=look(.05);
+    kid.chat=parent.chat=1;
+    assert.ok(Math.abs(pitch(look(.02),0)-pitch(last,0))<.014);
+    kid.chat=parent.chat=0;
+    for (let i=0;i<14;i++) last=look(.05);
+    plain(last);
+    kid.chat=parent.chat=1;
+    for (let i=0;i<15;i++) last=look(.05);
+    parent.xg=true;
+    const crossing=look(.05);
+    plain(crossing);
+    assert.deepEqual(hands(crossing),[0,1]);
+    parent.xg=false;
+    for (let i=0;i<14;i++) last=look(.05);
+    assert.ok(pitch(last,0)>.09);
+    kid.npc={...kid.npc};
+    plain(look(.05));
+    kid.hM=parent.hM;
+    for (let i=0;i<15;i++) plain(look(.05));
+    kid.hM=NaN;
+    plain(look(.05));
+    delete game.npc.simTime;
+  }
   // npc.js has already chosen who holds hands and written the grip in
   // world space. A nearby stranger, even in the same lane, is not a partner.
   for (const child of [false,true]) {
@@ -1268,6 +1328,22 @@ try {
   }
   actors(...walkers);
   game.st.pos.x=-.09;
+  const [leader,follower,other,kid]=walkers.slice(4);
+  const bid=(adult,child)=>{
+    delete child.cmp;
+    child.npc.guardianUuid=adult.npc.uuid;
+    Object.assign(adult,{hM:1.74,_bd:child,_bdT:so.t+3,chat:1,hdY:.9});
+    Object.assign(child,{hM:1.19,chat:1,hdY:-.86});
+  };
+  bid(leader,follower);bid(other,kid);
+  let held;
+  for (let j=0;j<18;j++) {
+    game.npc.simTime=so.t+.05;
+    held=step(.05,false);
+  }
+  assert.ok(held.faces[4][2]>.65);
+  assert.deepEqual(held.faces.slice(6).map(f=>f[2]),[0,0],'leave the pair outside the limit alone');
+  delete game.npc.simTime;
   const firstPair=hands(sample(10));
   assert.deepEqual(firstPair,[0,1,2,3,4,5]);
   for (const x of [.09,-.09,.09]) {

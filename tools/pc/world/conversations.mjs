@@ -71,6 +71,42 @@ export function installConversations({origin,budget,cues}) {
     return voice;
   }
   let sequence=0;
+  // turnHead in npc.js supplies the pair and both horizontal turns.
+  // Do not steer either head away from traffic or another response.
+  const distracted=(p,t)=>p.xg || p._crossWalk || p.lrT>t-1.35 || p.talkT>0 || p.grT>0 ||
+    p._cp || p.nodWeight>0 || p.ntL>t || p.snT>t || p.dgL>t || globalThis.__koopDetail?.alert?.(p);
+  function tilt(face,angle,weight) {
+    if (!(weight>0)) return;
+    const start=face[2]<.5?-face[2]*.14:(face[2]-.5)*.44;
+    const bend=start+(angle-start)*weight;
+    face[2]=bend<0?clamp(-bend/.14,0,.49):clamp(.5+bend/.44);
+  }
+  function familyLook(a,b,adult,child,grip,w,t) {
+    const dy=a.y-b.y+.92*(a.hM-b.hM),dt=t-grip.lookT;
+    if (a._bd!==b || !(dy>.02) || !Number.isFinite(dy) || !Number.isFinite(t) ||
+        distracted(a,t) || distracted(b,t)) {
+      grip.look=0;
+      return;
+    }
+    // A fleeting interruption can end before the heads return to
+    // centre. Resume from that angle instead of repeating the nod.
+    const looking=a.chat && b.chat && a._bdT>t;
+    if (!grip.look || !(dt>=0 && dt<=.3)) {
+      grip.look=looking?1:0;
+      grip.age=0;
+    } else {
+      grip.look=clamp(grip.look+(looking?dt:-dt)/.52);
+      if (looking) grip.age+=dt;
+    }
+    grip.lookT=t;
+    if (!grip.look) return;
+    const age=grip.age,delay=.17+.12*variation(a);
+    const angle=Math.atan2(dy,Math.hypot(a.x-b.x,a.z-b.z));
+    const weight=w*rise(grip.look);
+    tilt(child,-Math.min(.064,angle*.11),weight*rise(age/.32)*rise((-child[1]-.08)/.55));
+    tilt(adult,Math.min(.158,angle*.23)+.026*beat(age,delay+.31,.68),
+      weight*rise((age-delay)/.39)*rise((adult[1]-.08)/.55));
+  }
   let past=new WeakMap(),requests=new WeakMap(),grips=new WeakMap(),carried=new WeakMap(),previous,previousFrame;
   globalThis.__koopConversations=(viewer,owner,frame,scenes,weather,simTime)=>{
     if (!viewer || owner!==previous || frame<previousFrame) {
@@ -209,7 +245,8 @@ export function installConversations({origin,budget,cues}) {
         const i=face[0],j=peer.face[0],range=Math.max(distance(a,viewer),distance(b,viewer));
         row.grip=[i,cues.reach[0],-1,0,w,0,0,j,x,y,z];
         peer.grip=[j,cues.reach[0],1,0,w,0,0,i,x,y,z];
-        out.push({range,action:row.grip,state:grip,linked:true},{range,action:peer.grip,state:grip,linked:true});
+        out.push({range,action:row.grip,state:grip,linked:true,guardian:b.cmp?undefined:a},
+          {range,action:peer.grip,state:grip,linked:true});
       }
     }
     function atCounter(a,{face,t,pair,seed}) {
@@ -1076,7 +1113,12 @@ export function installConversations({origin,budget,cues}) {
       };
       const active=selected.filter((action,i)=>{
         if (!ready(action,i)) return false;
-        group[i].state.sent=sample;
+        const {state,guardian}=group[i];
+        state.sent=sample;
+        if (guardian) {
+          const child=guardian.hihK;
+          familyLook(guardian,child,walkers.get(guardian).face,walkers.get(child).face,state,action[4],simTime);
+        }
         return true;
       });
       // Fill spare places only. A wave, handoff or other grip wins.
