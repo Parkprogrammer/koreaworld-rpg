@@ -2,13 +2,15 @@
 // bridge profiles, including the low graphics path and the legacy fallback.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Scene, Vector3, AdditiveBlending, Raycaster, PerspectiveCamera, Frustum, Matrix4 } from 'three';
+import { Scene, Vector3, AdditiveBlending, Raycaster, PerspectiveCamera, OrthographicCamera, Frustum, Matrix4 } from 'three';
 import { tSeoulNight, fountainOn, setHanRiverData, setHanWaterShader } from '../src/hanriver.js';
 import { buildHanRiverSystem } from '../src/han-river-build.js';
 import { decodeTerrainTile } from '../src/chunk-format.js';
 import { sampleTri } from '../src/streamer.js';
 import { HAN_BRIDGE_PROFILES, deckYAt, offsetAt } from '../src/han-geo.js';
-import { pierStations } from '../public/app-ext/han-parts.js';
+import { pierStations, mapoPiers } from '../public/app-ext/han-parts.js';
+import { mapoEdge } from '../src/mapo-section.js';
+import { mapoPath } from '../public/app-ext/mapo-bridge.js';
 import { hanWater, range, island } from '../scripts/patches/han-water.mjs';
 import { lakeRipples, ripples, riverRipples } from '../scripts/patches/water-ripples.mjs';
 import { waveLake } from '../src/tree-wind.js';
@@ -40,6 +42,77 @@ for (const [i,row] of raw.packed.entries()) {
   for (const s of at) assert.ok(real.some(p=>Math.abs(p-s)<=1),'reflection without a pier '+i+' '+s);
   for (const s of real) if (s>row[6] && s<row[7]) assert.ok(at.some(p=>Math.abs(p-s)<=1),'pier without a reflection '+i+' '+s);
 }
+// Test both bridge buffers in the game camera and a light camera. Check
+// the rejected triangles directly, independently of the run boxes. A
+// skipped triangle must be wholly outside at least one clipping plane.
+function bridgeViews(multi) {
+  const renderer = { isWebGLRenderer: true, extensions: { has: k => multi && k === 'WEBGL_multi_draw' } };
+  const scene = new Scene(), river = buildHanRiverSystem(scene, origin, 3.55, renderer);
+  const parts = river.group.children.filter(m => m.receiveShadow && m.geometry.index);
+  assert.equal(parts.length, 2);
+  const cam = new PerspectiveCamera(65, 844/390, .2, 24000);
+  cam.position.set(-4404, 9.5, 3994);
+  const light = new OrthographicCamera(-500,500,500,-500,1,3000);
+  light.position.set(-2240, 550, 5250);
+  light.lookAt(-1840, 1, 5370);
+  const frustum = new Frustum(), vp = new Matrix4(), p = new Vector3();
+  let count = 0, freed = 0;
+  for (const m of parts) {
+    const g = m.geometry, ix = g.index.array, pos = g.attributes.position;
+    assert.equal(!!m.isBatchedMesh, multi);
+    if (multi) for (const a of [m._matricesTexture, m._indirectTexture]) a.addEventListener('dispose', () => freed++);
+    for (let view = 0; view <= 12; view++) {
+      const shadow = view === 12, eye = shadow ? light : cam;
+      if (!shadow) cam.rotation.y = view * Math.PI/6;
+      eye.updateMatrixWorld();
+      if (shadow) m.onBeforeShadow(renderer, null, cam, light);
+      else m.onBeforeRender(renderer, scene, cam);
+      frustum.setFromProjectionMatrix(vp.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(m.matrixWorld));
+      let i = 0;
+      function skip(to) {
+        for (; i < to; i += 3) {
+          const a = ix[i], b = ix[i+1], c = ix[i+2];
+          let outside = false;
+          for (const plane of frustum.planes) {
+            if (plane.distanceToPoint(p.fromBufferAttribute(pos, a)) < 0 &&
+                plane.distanceToPoint(p.fromBufferAttribute(pos, b)) < 0 &&
+                plane.distanceToPoint(p.fromBufferAttribute(pos, c)) < 0) { outside = true; break; }
+          }
+          if (!outside) assert.fail('missing bridge face at '+i+' in view '+view);
+        }
+      }
+      for (let j = 0; j < (multi ? m._multiDrawCount : 1); j++) {
+        const start = multi ? m._multiDrawStarts[j]/ix.BYTES_PER_ELEMENT : g.drawRange.start;
+        const n = multi ? m._multiDrawCounts[j] : g.drawRange.count;
+        assert.ok(start >= i && !(start % 6) && !(n % 6) && start+n <= ix.length);
+        skip(start);
+        i += n;
+        if (!shadow) count += n/3;
+      }
+      skip(ix.length);
+      if (shadow) m.onAfterShadow(renderer, null, cam, light);
+      else m.onAfterRender(renderer, scene, cam);
+      assert.deepEqual(g.drawRange, { start: 0, count: Infinity });
+      if (multi) {
+        assert.equal(m._multiDrawCount, 1);
+        assert.equal(m._multiDrawStarts[0], 0);
+        assert.equal(m._multiDrawCounts[0], ix.length);
+      }
+    }
+  }
+  const external = parts[0].onAfterShadow = () => {};
+  river.dispose();
+  assert.equal(freed, multi ? 4 : 0);
+  assert.equal(parts[0].onAfterShadow, external);
+  for (const m of parts) {
+    assert.equal(m.onBeforeRender, Object.getPrototypeOf(m).onBeforeRender);
+    assert(!m.isBatchedMesh && !m._matricesTexture && !m._indirectTexture && !m._multiDrawCounts && !m._multiDrawStarts);
+  }
+  return count;
+}
+const simple = bridgeViews(false), batched = bridgeViews(true);
+assert.ok(batched > 0 && batched < simple, 'fewer bridge triangles in the park');
+
 const scene=new Scene(), eye=new Vector3(), han=buildHanRiverSystem(scene,origin,undefined,undefined,eye);
 const water=han.group.getObjectByName('han-water');
 const {material,geometry}=water, {uniforms:u}=material;
@@ -111,11 +184,42 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
   assert.match(pass.fragmentShader,/vCast\.z<-\.5/);
   assert.ok(!/\bhalf\b/.test(pass.fragmentShader),'a reserved word of GLSL ES');
   const c=concrete.geometry.attributes.color, kinds=new Set();
+  // Each channel uses a different origin. Check the complete Mapo spans,
+  // including the tapered approaches, while checking all procedural decks.
+  const mapo=HAN_BRIDGE_PROFILES[8];
+  // Packed axes are rounded, so their inverse uses the squared length.
+  const axis2=mapo.ux**2+mapo.uz**2;
+  const end=Array.from({length:2},()=>[null,null,-120,mapoPath.start,mapoPath.start]);
   for(let i=0;i<p.count;i++) if(uv.getX(i)>128) {
+    const ch=Math.round(uv.getX(i)/256);
+    if(ch>1){
+      const s=uv.getY(i), x=p.getX(i)-mapo.x1, z=p.getZ(i)-mapo.z1;
+      const t=(x*mapo.ux+z*mapo.uz)/axis2, l=(z*mapo.ux-x*mapo.uz)/axis2-offsetAt(mapo.curve,s);
+      const side=Math.sign(l), road=mapoPath.road(s), across=uv.getX(i)-256*ch;
+      const expected=ch===2?l:ch===3?Math.abs(l)-road:l-side*(road+mapoPath.centre);
+      const y=deckYAt(mapo.decks[0],s)+(ch===2?0:ch===3?mapoPath.walk:mapoPath.cycle);
+      assert.ok(ch<=4 && Math.abs(t-s)<.002 && Math.abs(p.getY(i)-y)<.001 && Math.abs(across-expected)<.002,'surveyed UV in metres');
+      const right=i%4===1 || i%4===2, outer=right===(side>0);
+      const limit=mapoEdge(s,side,true);
+      const path=outer?Math.min(limit-.27,road+3.27):road+1.19;
+      const check=ch===2?mapoEdge(s,side,outer):ch===3?(outer?limit:road):path;
+      assert.ok(Math.abs(Math.abs(l)-check)<.002 && (ch!==4 || Math.abs(l)<limit-.255));
+      assert.equal(ch,Math.round(uv.getX(i-i%4)/256));
+      if(!(i%4)){
+        const strips=end[+(side>0)], next=uv.getY(i+2);
+        assert.equal(s,strips[ch]);
+        assert.ok(next>s && next-s<=5);
+        assert.equal(uv.getY(i+1),s);
+        assert.equal(uv.getY(i+3),next);
+        strips[ch]=next;
+      }
+      continue;
+    }
     const w=Math.round(c.getY(i)*255)*2.56+Math.round(c.getZ(i)*255)/100, k=Math.round(c.getX(i)*255);
     assert.ok(k<=4 && w>=7 && w<=60 && Math.abs(Math.abs(uv.getX(i)-256)-w/2)<.006,'deck edge '+[k,w,uv.getX(i)]);
     kinds.add(k);
   }
+  for(const sides of end) assert.deepEqual(sides.slice(2),[1448,1448,1448]);
   // Mapo uses two measured deck meshes instead of the procedural kind 3.
   assert.deepEqual([...kinds].sort(),[0,1,2,4]);
   const bridge=HAN_BRIDGE_PROFILES[14], deck=bridge.decks[0];
@@ -166,7 +270,6 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
   }
   assert.ok(heights.size>=3,'flat soffit '+[...heights]);
   // Mapo uses its own measured deck and groups the thin posts by station.
-  const mapo=HAN_BRIDGE_PROFILES[8];
   // Probe the rendered surface, independently of collision and the railing batch.
   // A continuous slab under the median would still pass a count of nearby posts.
   const down = new Raycaster(new Vector3(), new Vector3(0,-1,0), 0, 2);
@@ -183,6 +286,16 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
       assert.ok(hit && Math.abs(hit.point.y-grade)<.06, 'Mapo deck at '+[s,lane]);
     }
     assert.equal(surface(0),undefined,'Mapo open median at '+s);
+  }
+  // The cast finish wraps the shaft beneath the cap, at the same stations
+  // as the collision-free fittings. Do not tag the warning stripes.
+  const wet=mapoPiers.stations.find(s=>mapoPiers.wet(s) && s>=500);
+  for(const side of [-1,1]){
+    const t=offsetAt(mapo.curve,wet)+mapoPiers.centre(mapoEdge,wet,side);
+    const col=new Raycaster(new Vector3(mapo.x1+mapo.ux*(wet-3)-t*mapo.uz,han.waterY+4,
+      mapo.z1+mapo.uz*(wet-3)+t*mapo.ux),new Vector3(mapo.ux,0,mapo.uz),0,3);
+    const face=col.intersectObject(concrete,false)[0];
+    assert.ok(face && face.uv.x<0 && face.uv.y> -2 && face.uv.y<= -1,'bare Mapo shaft');
   }
   for(const s of [300,675,1020]){
     const x=mapo.x1+s*mapo.ux,z=mapo.z1+s*mapo.uz;
@@ -440,7 +553,43 @@ for(let k=0;k<n;k++) {
   assert.ok(hits);
   regions+=hits;
 }
-han.dispose();
+// Detail is rebuilt on approach. No discarded array is shared with the
+// concrete, the other bridges or the next copy of the same railings.
+{
+  const near=han.group.getObjectByName('han-bridge-near');
+  const b=HAN_BRIDGE_PROFILES[8],x=b.x1+675*b.ux,z=b.z1+675*b.uz;
+  han.nearAt(x,z);
+  const first=near.geometry,events=[],prior=globalThis.__koopRest;
+  function watch(g){
+    assert(near.visible);
+    if(ArrayBuffer.prototype.transfer)for(const a of [...Object.values(g.attributes),g.index]){
+      assert.equal(a.array.byteLength,a.array.buffer.byteLength);
+    }
+    g.addEventListener('dispose',()=>events.push(['dispose',g]));
+  }
+  watch(first);
+  try {
+    globalThis.__koopRest={discard(g){events.push(['discard',g]);}};
+    han.nearAt(x,z);
+    assert.equal(events.length,0);
+    han.nearAt(1e6,1e6);
+    assert(!near.visible);
+    assert.deepEqual(events,[['discard',first],['dispose',first]]);
+    han.nearAt(x,z);
+    const second=near.geometry;
+    watch(second);
+    assert.notEqual(first,second);
+    assert.deepEqual(second.attributes.position.array,first.attributes.position.array);
+    han.dispose();
+    han.nearAt(x,z);
+    han.dispose();
+    assert(!near.visible);
+    assert.deepEqual(events.slice(2),[['discard',second],['dispose',second]]);
+  } finally {
+    if(prior===undefined)delete globalThis.__koopRest;
+    else globalThis.__koopRest=prior;
+  }
+}
 assert.equal(scene.children.length,0);
 // A lost context invalidates the cached corners. Restore the exact target
 // or fall back to procedural noise when a float attachment fails.

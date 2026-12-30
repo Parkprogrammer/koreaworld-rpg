@@ -7,6 +7,7 @@
 //  5. 서울시 옥외광고물 조례 기준(높이 ≤0.80m, 폭 ≤칸폭 80%) 결정론적 생성 + createSignChunkTask 동등성
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { byCell } from '../src/sign-view.js';
 import { performance } from 'node:perf_hooks';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { planChunkSigns, buildSignChunkMesh, createSignChunkTask, countSignVerts, bakeGlyphSign, setSignBrands } from '../src/signs.js';
@@ -198,6 +199,7 @@ for (const c of builtChunks) {
   assert.ok(mesh && mesh.userData.isSign && !mesh.userData.ownMat && mesh.material.userData.shared, `${c.label}: invalid sign mesh metadata`);
   const pos = mesh.geometry.attributes.position.array;
   const norm = Array.from(mesh.geometry.attributes.normal.array, v => v / 127).filter((_, i) => i % 4 < 3);
+  byCell(placed); // the mesh keeps the signs of one square of ground together (sign-view.js)
   const [nvAll, niAll] = countSignVerts(placed);
   assert.equal(pos.length, nvAll * 3, `${c.label}: unexpected vertex count`);
   assert.equal(mesh.geometry.index.count, niAll, `${c.label}: unexpected index count`);
@@ -387,7 +389,7 @@ for (const c of builtChunks) {
   slot.splice(6, 3, 2, 4, '동양사진실');
   const plain = bake(), colors = bake(true);
   assert.deepEqual(colors, bake(true), 'the stripe colour must not depend on the last glyph');
-  assert.ok(colors[0] > .99 && colors[1] > .6 && colors[2] < .05, 'yellow stripe, linear RGB');
+  assert.ok(colors[0] > .85 && colors[1] > .83 && colors[2] > .75, 'warm white stripe, linear RGB');
   assert.equal(plain.length, 24, 'a flush window only needs the stripe and five letters');
   f[11].glassLobby = true;
   const decal = bake();

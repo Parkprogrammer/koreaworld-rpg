@@ -33,7 +33,7 @@ export const districts = [
   ["경기 수원시 권선구",76,new URL('../data/library-buses/76.json',import.meta.url),[-1771,33295]],
   ["경기 수원시 팔달구",77,new URL('../data/library-buses/77.json',import.meta.url),[4372,30595]],
   ["경기 수원시 영통구",78,new URL('../data/library-buses/78.json',import.meta.url),[6120,34081]],
-  ["경기 성남시 수정구",79,new URL('../data/library-buses/79.json',import.meta.url),[10968,15400]],
+  ["경기 성남시 수정구",79,new URL('../data/library-buses/79.json',import.meta.url),[16057,12238]],
   ["경기 성남시 중원구",80,new URL('../data/library-buses/80.json',import.meta.url),[15953,13137]],
   ["경기 성남시 분당구",81,new URL('../data/library-buses/81.json',import.meta.url),[8569,19578]],
   ["경기 의정부시",82,new URL('../data/library-buses/82.json',import.meta.url),[5843,-20178]],

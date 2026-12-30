@@ -1,7 +1,7 @@
 import {cabinPrompt,seatPlan,targetSeat} from './seats.js';
-import {settleTicket} from './seat-allocation.js';
+import {settleTicket,seatByLabel} from './seat-allocation.js';
 import {scanSeconds,beltSeconds,claimLine} from './checkpoint.js';
-import {cabinLength,aisle,seats as cabinSeats} from './cabin.js';
+import {cabinLength,aisle} from './cabin.js';
 import {bagReceipt,clock,schedule,standSchedule,departure,passengerTrip,itinerary,flightRoom,terminalSlot} from './service.js';
 import {local, point} from './layout.js';
 import {showArrivalGuide} from './arrival-guide.js';
@@ -12,7 +12,11 @@ import {regionalCheckIn} from './check-in.js';
 export const jetX=-10, jetZ=-76, sill=3.45, elbow=jetZ+21-5.3;
 export const hallHalf=11;
 // Keep the barrier and the overhead progress indicator in the same view.
-const scanLine=13.1, scannerHalf=1.12, gateHalf=1.05;
+const scanLine=13.1, scannerHalf=1.12, gateHalf=1.05, bridgeStart=-19;
+const stairHalf=2.1, landingEnd=6.48;
+// A step exactly on the one-metre cabin boundary can round either way
+// when projected back from world coordinates. Use the same limit at takeoff.
+const doorReach=1+1e-7;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const sign=text=>globalThis.__i18n?.tr?.(text)??text;
 const gateHint=()=>sign('여객청사 정문에서 탑승교를 따라 기내로 들어가세요.');
@@ -29,10 +33,10 @@ function allowed(x,z,open) {
   if(z>=16.8)return w<hallHalf-2.88;
   if(z>=13.28)return w<2 || (w>2.7 && w<4.48) || (w>5.18 && w<hallHalf-2.88);
   // The lower landing stops at the stair rails, before the timber panels.
-  if(z>6)return w<1.38 || (z<6.48 && w<2.1);
+  if(z>6)return w<1.38 || (z<landingEnd && w<stairHalf);
   // Follow either side of the stairwell back from the top landing.
   // The upper floor and the stairs overlap in Z but not in X.
-  if(z>-6.3)return w<2.1 || (z<1.95 && w>2.9 && w<9.65);
+  if(z>-6.3)return w<stairHalf || (z<1.95 && w>2.9 && w<9.65);
   if(z>-13.7)return w<6.55;
   // Space beside the gate desks reaches the apron windows. It is on
   // the lounge side of the ticket barrier even when boarding is closed.
@@ -70,7 +74,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
   let inside, ticket, flight, passenger, reservation, run, pilot, left=null;
   let cabinRow;
   let screened=false,checking=0,arrival=false;
-  let leavingHall=false,claimTag,arrivalSlot;
+  let leavingHall=false,claimTag,arrivalSlot,arrivalTrip;
   const current=(t,ms=time.now())=>schedule(field,t,ms);
   const checkIn=regionalCheckIn(time);
   const seatLabel=(t,st)=>t.hub?st.airTrip?.seat:checkIn.seat;
@@ -128,7 +132,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
       inside.indicators.pass=null;
       inside.indicators.reclaim=inside.indicators.arrival=false;
     }
-    claimTag=arrivalSlot=undefined;
+    claimTag=arrivalSlot=arrivalTrip=undefined;
     leaveCabin();
     cancelPilot();
     if(passenger)passenger.hallEye=false;
@@ -209,9 +213,9 @@ export function boarding(field,stands,ready,detach,time=clock) {
     const service=screened&&!arrival&&!run&&Math.min(k,nz)<-13.6?standSchedule(field,inside,time.now()):null;
     const open=ready()&&!inside.away&&(arrival||!!run||service?.open);
     if(!screened && k<=scanLine+.22 && k>=scanLine-.01 && Math.abs(d-t.door)<scannerHalf) {
-      leavingHall=false;
       checking+=dt;
       if(checking>=scanSeconds) {
+        leavingHall=false;
         screened=true;
         toast(sign('보안검색 통과. 01번 탑승구로 이동하세요.'));
       }
@@ -220,11 +224,13 @@ export function boarding(field,stands,ready,detach,time=clock) {
     // The centre lane from security to the gate and the straight bridge
     // are convex. Keep both ends of each step in the same clear stretch
     // so a long frame cannot skip a barrier, a cue or a cabin transition.
-    if(screened&&!pilot&&!st.airCabin&&
-       Math.abs(d-t.door)<1.049999&&Math.abs(nx-t.door)<1.049999){
+    if(screened&&!pilot&&!st.airCabin){
       const centre=!run&&!arrival&&!t.hub&&!leavingHall&&!claimTag&&
         k<=scanLine&&nz<=scanLine&&k> -13.6&&nz> -13.6;
-      if(centre || open&&(arrival||run)&&k< -19&&nz< -19&&k>elbow+4&&nz>elbow+4){
+      // Use the full stair width only above the first scanner narrowing.
+      const half=centre&&k<landingEnd&&nz<landingEnd?stairHalf-1e-6:gateHalf-1e-6;
+      if(Math.abs(d-t.door)<half&&Math.abs(nx-t.door)<half&&
+         (centre || open&&(arrival||run)&&k<bridgeStart&&nz<bridgeStart&&k>elbow+4&&nz>elbow+4)){
         st.vy=0;
         return field.y+floorAt(nz,nx-t.door,t.hub);
       }
@@ -268,9 +274,9 @@ export function boarding(field,stands,ready,detach,time=clock) {
       // the narrower seat row only when a straight step was blocked.
       else if(dz>0 && z<elbow-.5 && Math.abs(dx)<1e-7 && Math.abs(x-jetX)<.47)
         x+=clamp(jetX-x,-dz,dz);
-      // At the foot of the arrival stairs the path narrows twice.
+      // Arrivals and passengers returning to check-in share two narrowings.
       // Slide a blocked forward step inward, leaving steering untouched.
-      else if(leavingHall && dz>0 && z>6 && z<8.45 && Math.abs(dx)<1e-7 && Math.abs(x)<2.1)
+      else if(screened && !t.hub && dz>0 && z>6 && z<8.45 && Math.abs(dx)<1e-7 && Math.abs(x)<stairHalf)
         x+=clamp(-x,-dz,dz);
     }
     // The gate releases the stand as soon as the passenger reaches the
@@ -296,12 +302,13 @@ export function boarding(field,stands,ready,detach,time=clock) {
     p.x=t.x+along*t.u-z*t.v;
     p.z=t.z+along*t.v+z*t.u;
     // Back at the wall of a big terminal: hub-walk.js takes the next step.
-    if(t.hub && z>-18.4){left={t,arrived:arrival,slot:arrivalSlot};clear();st.hallEye=true;return field.y+t.deck;}
+    if(t.hub && z>-18.4){left={t,arrived:arrival,slot:arrivalSlot,trip:arrivalTrip};clear();st.hallEye=true;return field.y+t.deck;}
     if(z>scanLine+.8 && screened){screened=false;checking=0;}
     if(!t.hub&&!screened&&!arrival)checkIn.scan(x,z,dt,current,t,toast,st.airCrew?.id);
-    if(!arrival && z< -16.8 && Math.abs(x)<1.05 && !run && open){
-      leavingHall=false;
-      claimTag=undefined;
+    // A long diagonal step may already have rounded the bend. Only the
+    // lounge windows beside the barrier can be outside the lane before
+    // the straight bridge, so keep those visitors on the public side.
+    if(!arrival && !run && open && z< -16.8 && (Math.abs(x)<gateHalf || z<bridgeStart)){
       if(!t.hub && !checkIn.validate(service,toast)){
         [p.x,p.z]=point(t,t.door,-11);
         st.vy=0;
@@ -310,6 +317,12 @@ export function boarding(field,stands,ready,detach,time=clock) {
       // The stand ticks its clock in place. Only take a private snapshot
       // when the passenger crosses the barrier, even after a long wait.
       run={...service};
+    }
+    // A passenger can back through the gate and turn around before the
+    // straight bridge. Retire the arrival only once they enter that span.
+    if(leavingHall && run && z<bridgeStart){
+      leavingHall=false;
+      claimTag=undefined;
     }
     if(pilot && !cabin(st))cancelPilot();
     if(z> -16.7){
@@ -322,7 +335,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(!arrival && k>elbow+4 && z<=elbow+4)toast(sign('← 왼쪽 기내 입구'));
     if(!open && Math.abs(x)<1.05 && k>-16.7 && z<=-16.7)toast(sign('탑승 준비 중'));
     st.hallEye=true;
-    if(run&&!arrival&&Math.abs(x-jetX)<=1&&z<=elbow+.5){
+    if(run&&!arrival&&Math.abs(x-jetX)<=doorReach&&z<=elbow+.5){
       if(!st.airCabin){
         toast(sign('탑승 완료. 기다리면 자동으로 출발합니다.'));
         enterCabin(st,t,toast);
@@ -336,7 +349,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(arrival || !run || !inside || !ready() || inside.away || passenger!==st || ticket!==st.tpFrom ||
        !st.hallEye || st.mode!=='walk')return;
     const [d,k]=local(inside.t,st.pos.x,st.pos.z);
-    if(Math.abs(d-inside.d)<=(st.airCabin?.mine?1.5:1) && k<=elbow+.5 && k>=elbow-cabinLength &&
+    if(Math.abs(d-inside.d)<=(st.airCabin?.mine?1.5:doorReach) && k<=elbow+.5 && k>=elbow-cabinLength &&
        Math.abs(st.pos.y-field.y-sill)<.2)return inside;
   }
   function block(st,id,toast) {
@@ -419,11 +432,12 @@ export function boarding(field,stands,ready,detach,time=clock) {
     reservation={stand,remaining};
     return true;
   }
-  function arrive(t,st,toast,slot) {
+  function arrive(t,st,toast,slot,trip=st.airTrip) {
     clear();
     // Keep the incoming flight through the bridge walk. The stand itself
     // is already following the next departure, not the arriving aircraft.
     arrivalSlot=slot;
+    if(t.hub)arrivalTrip=trip;
     inside=reservation.stand;
     reservation=null;
     detach(inside,false);
@@ -431,8 +445,11 @@ export function boarding(field,stands,ready,detach,time=clock) {
     passenger=st;ticket=st.tpFrom;
     screened=arrival=st.hallEye=st.onGround=true;
     checking=beltSeconds;
-    const label=!t.hub&&st.airTrip?.seat;
-    const row=label&&cabinSeats.find(s=>s.label===label);
+    // Loading the stand can outlast a local ticket. Only consume the pass
+    // the arriving flight still owns, as on a fallback at the public door.
+    const regional=!t.hub&&trip===st.airTrip;
+    const label=regional&&trip?.seat;
+    const row=label&&seatByLabel(label);
     [st.pos.x,st.pos.z]=point(t,inside.d,elbow-(row?.z||0));
     st.pos.y=field.y+sill;
     st.camPitch=row ? .08 : .02;
@@ -440,8 +457,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(row){st.yaw=t.ry;st.walkPhase=0;st.vy=0;}
     // Hub belts use the original ticket. A regional walk retains just
     // the claim number, or true for older tickets without a number.
-    if(!t.hub&&st.airTrip?.bag==='sent')claimTag=st.airTrip.tag||true;
-    if(!t.hub)st.airTrip=null;
+    if(regional&&trip?.bag==='sent')claimTag=trip.tag||true;
+    if(regional)st.airTrip=null;
     if(row){
       toast(sign(claimTag?'통로를 따라 앞으로 이동하세요. 부친 가방은 1층 중앙 벨트에서 찾으세요.':'도착했습니다. 통로를 따라 기내 앞쪽으로 이동하세요.'));
       return;
@@ -477,8 +494,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
       panel.open=loaded&&!away&&(exit||boarded||booking.open);
       panel.boarded=boarded;
       panel.exit=exit;
-      panel.arrival=active&&!s.hub&&(arrival||leavingHall&&!checkIn.pass);
-      panel.reclaim=active&&!!claimTag;
+      panel.arrival=active&&!s.hub&&(arrival||leavingHall&&!boarded&&!checkIn.pass);
+      panel.reclaim=panel.arrival&&!!claimTag;
       panel.manual=active&&!!pilot?.ready;
       panel.occupied=active&&occupied();
       panel.incoming=incoming;
