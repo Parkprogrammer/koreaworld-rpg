@@ -709,6 +709,8 @@
   "어서 오십시오": "Welcome",
   "강계 장자강 선착장 (위치 추정)": "Jangja River Landing, Kanggye (approximate location)",
   "양덕 온정리 붉은지붕길 (위치 추정)": "Red Roof Lane, Onjong-ri, Yangdok (approximate location)",
+  "강령군 등암리 은정차밭 (위치 추정)": "Unjong tea fields, Tungam-ri, Kangryong (approximate location)",
+  "개성 고려박물관 옆 인삼밭": "Ginseng field by the Koryo Museum, Kaesong",
   "라진 어촌길": "Rajin Fishing Village Lane",
   "단천청년역": "Tanchon Chongnyon Station",
   "위대한 령도자 만세!": "Long live the great leader!",
@@ -34024,6 +34026,7 @@
   "영남대시외버스정류장": "Yeungnam University Intercity Bus Stop",
   "오산역환승센터": "Osan Station Transfer Center",
   "외포리버스정류장": "Oepo-ri Bus Stop",
+  "영흥도버스터미널": "Yeongheungdo Bus Terminal",
   "용계시외버스정류장": "Yonggye Intercity Bus Stop",
   "의왕고천시외버스정류장": "Uiwang Gocheon Intercity Bus Stop",
   "전의시외버스정류장": "Jeonui Intercity Bus Stop",
@@ -34463,5 +34466,9 @@
   "진주시립이성자미술관": "Rhee Seund Ja Jinju Museum of Art",
   "광주시립미술관": "Gwangju Museum of Art",
   "천안예술의전당": "Cheonan Arts Center",
-  "부산시립미술관": "Busan Museum of Art"
+  "부산시립미술관": "Busan Museum of Art",
+  "브릿지호텔 인천 송도": "Bridge Hotel Incheon Songdo",
+  "송도 센트럴파크 호텔": "Songdo Central Park Hotel",
+  "홀리데이 인 인천 송도": "Holiday Inn Incheon Songdo",
+  "쉐라톤 그랜드 인천 호텔": "Sheraton Grand Incheon Hotel"
 }

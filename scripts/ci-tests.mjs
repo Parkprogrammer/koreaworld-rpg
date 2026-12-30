@@ -402,6 +402,8 @@ const owners = [
   [/^(?:data\/(?:new-estate-walls|estate-gate-looks)\.json|scripts\/add-estate-gates\.mjs|scripts\/lib\/regional-new-estates\.json|public\/chunks\/(?:c_|manifest)|public\/data\/(?:estate-gates|building-colors)\.json|public\/props-ext\/(?:estate-gates|sign-extras)\.js)/, ['estate-gates']],
   [/^(?:scripts\/(?:(?:add|fetch)-river-paths|paint-stream-terraces|lib\/river-water)\.mjs|data\/roads\/river-paths\.json|public\/chunks\/(?:c_|height_|manifest)|public\/structs\/road-paint\.js|src\/streamer\.js)/, ['river-paths']],
   [/^(?:scripts\/add-estate-(?:paths|gates)\.mjs|public\/chunks\/(?:c_|manifest)|public\/data\/(?:estate-gates|building-colors)\.json|public\/props-ext\/estate-gates\.js|public\/structs\/road-(?:paint|structs)\.js)/, ['estate-paths']],
+  // How long a graphics driver on Windows builds the largest shaders.
+  [/^(?:data\/shaders\/|scripts\/patches\/car-cabin\.mjs|public\/props-ext\/(?:hardware-shops|laundries|workshop-fronts)\.js)/, ['shader-build-size']],
   // Ordinary buildings round Pangyo Station: the building tile, their walls and the lots without stalls.
   [/^(?:data\/pangyo-lots\.json|scripts\/pangyo-lots\.mjs|scripts\/patch-korea-buildings-overture\.mjs|public\/korea\/m_0_1\.bin|public\/data\/building-colors\.json|public\/props\/(?:pangyo-lots-data|block-yards)\.js)$/, ['pangyo-lots']],
   [/^(?:(?:data|scripts)\/streets\/|public\/data\/(?:street-walls|storefronts)\/|public\/props-ext\/(?:street-areas(?:-list)?|storefronts)\.js$|src\/worker-init-data\.js$)/, ['streets', 'storefronts', 'storefront-hours', 'data-contracts']],
@@ -682,6 +684,7 @@ const owners = [
   [/^(?:public\/app-ext\/shore-edits\.js|data\/osm-beaches\.json|scripts\/lib\/bathing-beaches\.mjs)$/, ['beach-ground', 'port-boats', 'countryside-harbour']],
   [/^public\/(?:props-ext\/town-signs|app-ext\/region-shops|props\/(?:town-fronts|corner-stores))\.js$/, ['town-signs', 'regional-town-fronts', 'regional-strip-fronts']],          // shop fronts and boards outside Seoul
   [/^(?:src\/signs|public\/props-ext\/(?:glass-words|floor-signs|window-words|facade-relief|myeongdong-s(?:igns|treet)))\.js$/, ['glass-words', 'window-words', 'floor-signs', 'regional-sign-letters']],
+  [/^public\/interact\/(?:rooms\/.+|rooms?-\w+|interiors)\.js$/, ['rooms-ahead']],          // made in small pieces, and the same room as in one go
   [/^public\/interact\/(?:rooms\/.+|room-kit|room-goods|interiors|till|shop-(?:crew|floor|people)|doorway|street-(?:view|live)|city-interact)\.js$/, ['shop-people', 'shop-till', 'shop-doorway', 'shop-outlook', 'indoor-seats', 'indoor-furnishings', 'room-goods']],
   [/^public\/(?:interact\/(?:rooms\/.+|room-kit|interiors|salon|shop-people)\.js|people\/mirror\.js|data\/city-interact\.json)$/, ['shop-mirrors']],       // mirrors and the hairdresser's chair
   // What the PC version makes of the realistic people. The packs and the modules that build a body can change its shape.
@@ -935,7 +938,10 @@ const owners = [
   [/^(?:scripts\/(?:gen-lct|lib\/haeundae\/lct(?:-[a-z]+)?)\.mjs|public\/models\/heroes\/(?:busan-bifc|haeundae-lct(?:-a|-b|-mall)?)\.glb)$/, ['busan-landmarks', 'haeundae-beach']],
   [/^(?:scripts\/(?:gen-haeundae-hotels|lib\/haeundae\/(?:hotel-glass|westin|grand-josun|paradise|pale-de-cz))\.mjs|(?:public\/models\/heroes|scripts\/regional-landmarks\/bespoke)\/haeundae-(?:westin-josun|grand-josun|paradise-busan|pale-de-cz)\.(?:glb|json))$/, ['haeundae-beach', 'bespoke-landmarks', 'bespoke-terraces']],
   [/^(?:scripts\/(?:gen-marine-city|lib\/marine-city\/[^/]+|lib\/leveled-glass)\.mjs|(?:public\/models\/heroes|scripts\/regional-landmarks\/bespoke)\/busan-(?:ipark-(?:[123]|retail|office)|park-hyatt|zenith-10[123]|marine-city-xi|hanwha-haeundae)\.(?:glb|json))$/, ['marine-city']],
-  [/^tests\/lib\/landmark-block\.mjs$/, ['marine-city', 'haeundae-beach']],
+  [/^(?:scripts\/(?:gen-songdo-residences|lib\/songdo-central-park|lib\/songdo\/(?:entrances|residences|windows)|lib\/leveled-glass)\.mjs|public\/models\/heroes\/songdo-(?:artwin|first-world|central-[12])-[a-z]+\.glb)$/, ['songdo-residences', 'songdo-waterfront']],
+  [/^(?:scripts\/(?:gen-songdo-hotels|lib\/songdo\/(?:hotel-sites|hotel-kit|sheraton|holiday-inn|central-park-hotel|bridge-hotel))\.mjs|(?:public\/models\/heroes|scripts\/regional-landmarks\/bespoke)\/songdo-(?:sheraton|holiday-inn|central-park-hotel|bridge-hotel)\.(?:glb|json))$/, ['songdo-waterfront']],
+  [/^scripts\/regional-landmarks\/bespoke\/songdo-(?:sheraton|holiday-inn|central-park-hotel|bridge-hotel)\.json$/, ['grounds-points-data']],
+  [/^tests\/lib\/landmark-block\.mjs$/, ['songdo-waterfront', 'marine-city', 'haeundae-beach']],
   [/^scripts\/regional-landmarks\/bespoke\/busan-(?:ipark-(?:office|retail)|marine-city-xi|hanwha-haeundae)\.json$/, ['grounds-points-data']],
   [/^(?:public\/models\/heroes\/[^/]+\.glb|scripts\/regional-landmarks\/reusable\/[^/]+\.json)$/, ['leveled-landmarks']],
   // Box yaw is absolute. Compare each corner with its GLB before a rotated
@@ -1000,6 +1006,8 @@ const owners = [
   [/^public\/ui\/(?:screens|menus|room-transition)\./, ['citizen-drawer', 'home-indoor-ui']],
   [/^public\/ui\/(?:transport|instruments|vehicles)/, ['citizen-drawer', 'traffic-render-camera']],
   [/^public\/(?:home|interact)\/(?:home|indoor-ui|city-interact)\./, ['home-indoor-ui', 'home-access']],
+  // Rooms with a scene of their own wait for their shaders behind the curtain.
+  [/^public\/(?:lib\/room-shaders|places\/hall|life\/stay-room|(?:museums|caves)\/room|sights\/(?:hyundai-seoul|insecthouse)|home\/home|people\/stage)\.js$/, ['room-shaders', 'places-hall']],
   [/^(?:src\/(?:map\.js|subway\.css)|public\/(?:ui\/indoor-map|interact\/(?:indoor-ui|interiors|city-interact)|home\/home|metro\/metro-(?:walk|path|concourse|rail|transfer))\.js)$/, ['indoor-map']],
   [/^(\.github\/(?:actions|workflows)\/|scripts\/ci-tests\.mjs)/, ['ci-tests']],
   [/^(?:index\.html|src\/(?:main|startup|seoul-boot)\.js)/, ['startup']],

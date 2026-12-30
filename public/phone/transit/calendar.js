@@ -67,7 +67,14 @@ export function scheduledDay(service, weekday) {
 // times explicitly assigned to today's timetable. No next morning rollover.
 // The day descriptor remains shared until it actually needs expansion.
 const NIGHT_END = 180;
-function overnight(values) {
+function overnight(values, expanded) {
+  // A repeated day was validated and converted already. Explicit
+  // departures need not be sorted, but interpolated spans always are.
+  if (expanded) {
+    const runs = expanded.departures;
+    if (typeof values[2] === 'number') return runs.length > 0 && runs[0] < NIGHT_END;
+    return runs.some(t => t < NIGHT_END);
+  }
   if (!values?.length) return false;
   if (typeof values[2] === 'number') return values[2] > 0 && minute(values[0]) < NIGHT_END;
   return values.some(t => typeof t === 'string' && /^(?:0?[012]):/.test(t));
@@ -120,7 +127,8 @@ export function withCalendar(pack, dates = calendar()) {
     }
     if (dates.tomorrow != null) {
       const tomorrow = runList(service, dates.tomorrow);
-      if (overnight(tomorrow)) {
+      const expanded = tomorrow === today ? current : tomorrow === yesterday ? previous : null;
+      if (overnight(tomorrow, expanded)) {
         const next = sameRuns(tomorrow, today) ? current
           : sameRuns(tomorrow, yesterday) ? previous : scheduledDay(service, dates.tomorrow);
         result.nextDepartures = next.departures.filter(t => t < NIGHT_END);

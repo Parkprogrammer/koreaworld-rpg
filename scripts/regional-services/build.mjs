@@ -3,8 +3,10 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync, unlinkSync } from 
 import { joinedTable } from './joined-ambiguity.mjs';
 import { districtDirectory } from './districts.mjs';
 import { countyLibraryHolds } from './county-library-holds.mjs';
-import { rejectedLibrary } from './library-conflict.mjs';
 import { reviewMuseums } from './museum-review.mjs';
+import { rejectedLibrary } from './library-conflict.mjs';
+import { reviewBoseoksa } from './temple-review.mjs';
+import { alignRegisteredSites } from './registered-sites.mjs';
 import { rejectedParks } from './park-conflicts.mjs';
 import { loadAreas } from './areas.mjs';
 import { portal } from './portal.mjs';
@@ -117,12 +119,18 @@ function index(partition, kind) {
   return keys.map((key, i) => [...key, files[i]]);
 }
 
+// Run after provider deduplication to preserve the separate tourism listing.
+const sharedTemple = reviewBoseoksa(groups, areas);
+const registered = alignRegisteredSites(groups, areas);
+sources.temple = 'wikidata+dataPortal+khs';
+sources.heritage = 'wikidata+khs';
 attachIslandStarts(groups.get('island'));
 attachShoreStarts(groups);
 attachGateStarts(groups.get('hamlet'), areas);
 // Preserve the existing median splits and prefix cuts so a location
 // correction cannot inflate unrelated downloads. Filter before emission.
 const rejected = rejectedParks(groups.get('park'), areas);
+rejected.add(registered.invalid);
 rejected.add(reviewMuseums(groups, areas));
 rejected.add(rejectedLibrary(groups.get('library')));
 for (const row of countyLibraryHolds(groups.get('library'), areas.names)) rejected.add(row);
@@ -132,14 +140,17 @@ for (const [kind, rows] of groups) {
   const local = ['bus', 'school', 'clinic', 'pharmacy', 'restroom'].includes(kind);
   // Keep broad park catchments intact. Compare the 5 km reach of both
   // median cuts only when each half can fit within one page's row limit.
-  const withheld = kind === 'park' || kind === 'library' || kind === 'museum' ? rejected : undefined;
+  const withheld = ['park', 'library', 'temple', 'museum'].includes(kind) ? rejected : undefined;
   const split = kind === 'sport' || kind === 'civic' ? (points, emit) => venueLeaves(points, emit, towns)
     : (points, emit) => spatialLeaves(points, emit, kind === 'park' ? 5000 : 0, 2 * MAX_ROWS, withheld);
   nearby[kind] = index(emit => local ? localLeaves(rows, emit, kind) : split(rows, emit), kind);
   console.log(kind, withheld ? rows.filter(row => !withheld.has(row)).length : rows.length, sources[kind]);
 }
 const all = [...groups.values()].flat();
-for (const kind of ['park', 'library', 'museum']) groups.set(kind, groups.get(kind).filter(row => !rejected.has(row)));
+for (const kind of ['park', 'library', 'temple', 'museum']) groups.set(kind, groups.get(kind).filter(row => !rejected.has(row)));
+// Both spatial categories are complete. A name search needs just one pin.
+rejected.add(sharedTemple);
+for (const duplicate of registered.duplicates) rejected.add(duplicate);
 const ko = index(emit => nameLeaves(all, false, emit, rejected));
 const en = index(emit => nameLeaves(all, true, emit, rejected));
 const directoryRows = directory.finish(page);

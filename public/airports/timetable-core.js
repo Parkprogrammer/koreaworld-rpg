@@ -115,8 +115,11 @@ export function decodeAbroad(table) {
   const codes=Object.keys(table.cities), place=codes.map(c=>({code:c,name:table.cities[c][0],en:table.cities[c][1],abroad:true})), by=new Map();
   for(const [key,a] of Object.entries(table.dep)) {
     const lists=Array.from({length:7},()=>[]);
-    for(let i=0;i<a.length;i+=4)for(let d=0;d<7;d++)
-      if(a[i+3]>>d&1)lists[d].push({min:a[i],dest:place[a[i+1]],no:a[i+2]});
+    // Weekdays share read-only departures, as in the domestic table.
+    for(let i=0;i<a.length;i+=4) {
+      const flight={min:a[i],dest:place[a[i+1]],no:a[i+2]};
+      for(let d=0;d<7;d++)if(a[i+3]>>d&1)lists[d].push(flight);
+    }
     by.set(key,lists);
   }
   return by;
@@ -127,9 +130,10 @@ export function hourAbroad(by,key,sec,least=12) {
   if(!lists)return out;
   for(let day=first;day<first+8 && out.length<least;day++) {
     const from=day===first?hour%24*60:0;
-    for(const f of lists[((day+3)%7+7)%7]) {
-      if(f.min<from || out.length>=least && (day>first || f.min>=from+60))continue;
-      out.push(f);
+    const list=lists[((day+3)%7+7)%7];
+    for(let i=from>0?firstAt(list,from*60):0;i<list.length;i++) {
+      if(out.length>=least && (day>first || list[i].min>=from+60))break;
+      out.push(list[i]);
     }
   }
   return out;
