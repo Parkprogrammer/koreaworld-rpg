@@ -524,6 +524,7 @@ export async function createCityInteract(g) {
   let lastPh = null, qRef = null;
   function scan() {
     if (entering || leaving) return;
+    if (seatAt && !open) seatAt.waitScan = false;
     const p = st.pos, out = [];
     // 주문창을 닫거나 한 발 물러나도 같은 방문이다.
     if (stallVisit && hypot(p.x-stallVisit.x,p.z-stallVisit.z)>5) stallVisit = null;
@@ -1426,6 +1427,18 @@ export async function createCityInteract(g) {
   control.walks = () => !!inside && !seatAt && !inside.out2; // on their own feet in a shop: npc/room-reacts.js
   // Who comes in for somebody on the floor, or for the player: npc/room-help.js
   control.indoor = () => { const r = inside; if (!r || r.out2) return null; const { W, D, solid, door, group } = r.room; return { kind: 'shop', where: r.c?.sk === 'bank' ? { type: 'store' } : null, o: group.position, W, D, solid, door, call: r.street, scene: r.scene, layer: r.layer, out: leave }; };
+  const lostSeat = s => st.seat !== control || st.mode !== 'walk' || s.arrival !== st.tpFrom || s.owner !== g.npc?.()?.life?.n?.uuid;
+  function movement() {
+    let mask = 0;
+    for (let i = 0; i < MOVE.length; ++i) if (g.keys.has(MOVE[i])) mask |= 1 << i;
+    return mask;
+  }
+  function wantsToStand(s) {
+    // Ignore only the directions held on approach, until each is released.
+    const now = movement();
+    s.held &= now;
+    return now !== s.held;
+  }
   const steer = dt => {
     if (door.step(dt)) return true;
     // A trip accepted indoors (search, taxi, random trip) ends the visit at the destination, not back at this door.
@@ -1434,8 +1447,11 @@ export async function createCityInteract(g) {
     // Outdoor travel replaces tpFrom only after the player accepts the trip.
     // Release the old seat before it can move the player back to the bench.
     // 바깥 자리에는 몸이 옮겨 가며 앉고, 움직이려 하면 먼저 일어선다 (실내 자리는 바로)
-    if (seatAt?.path && !seatAt.leave && MOVE.some(k => g.keys.has(k)) && st.mode === 'walk' && seatAt.arrival === st.tpFrom) { seatAt.leave = Math.max(.05, seatAt.t); }
-    if (seatAt && (MOVE.some(k => g.keys.has(k)) && !seatAt.path || st.mode !== 'walk' || !inside && seatAt.arrival !== st.tpFrom)) stand();
+    if (seatAt && lostSeat(seatAt)) stand();
+    else if (seatAt && !seatAt.leave && wantsToStand(seatAt)) {
+      if (seatAt.path) seatAt.leave = Math.max(.05, seatAt.t);
+      else stand();
+    }
     if (inside) {
       // 앉을 때와 일어날 때 시선도 상체를 따라간다.
       const target = seatAt?.seatHeight != null ? seatAt.seatHeight + .54 : 1.6;
@@ -1528,7 +1544,13 @@ export async function createCityInteract(g) {
   // What friends playing together see of it (online/place.js): the seat, the work of the hands and the dish on the table
   const dishNames = () => { const r = inside; return r ? r.names ||= (r.room.kind === 'rest' ? menuAt(r.c).items : J.menu[r.room.kind] || []).map(m => m[0]) : []; };
   control.netPose = () => (seatAt && !seatAt.lean && (!seatAt.path || seatAt.path === 'sit') ? { sit: seatAt.seatHeight || .45, do: control.doing?.do, dish: seatAt.dish } : null);
-  function stand() { salon?.end(); inside?.people?.stand?.(); seatAt = null; }
+  function stand() {
+    salon?.end(); inside?.people?.stand?.();
+    if (!seatAt) return;
+    seatAt = null;
+    // A seated order cannot turn into a counter purchase on the way out.
+    cur = held = lastPh = null; scanT = 0; prompt.style.display = 'none';
+  }
   // A paid cut or colour waits until the player sits before a mirror. The chairs there are higher than those of the waiting corner.
   let salon = null, hairDue = null, salonP = null;
   const inSalonChair = () => !!seatAt && seatAt.seatHeight > .55;
@@ -1550,7 +1572,8 @@ export async function createCityInteract(g) {
       const o = inside.room.group.position;
       if (!inside.people.sit(c.x - o.x, c.z - o.z)) { scanT = 0; if (T.seatBusy) g.toast(globalThis.__i18n?.tr?.(T.seatBusy) ?? T.seatBusy); return; }
     }
-    seatAt = { x: c.x, z: c.z, y: c.y, seatHeight: c.seatHeight, yaw: c.yaw + (J.seatYaw ?? 0), lean, arrival: st.tpFrom };
+    seatAt = { x: c.x, z: c.z, y: c.y, seatHeight: c.seatHeight, yaw: c.yaw + (J.seatYaw ?? 0), lean, arrival: st.tpFrom,
+      owner: g.npc?.()?.life?.n?.uuid, held: movement(), waitScan: !!inside };
     if (c.seatReady) seatAt.seatReady = c.seatReady;
     if (!inside) hands.stop(); // 멀리서 부른 자리(여행 등)는 예전처럼 바로 앉는다
     if (!inside && hypot(c.x - st.pos.x, c.z - st.pos.z) < 3.5) { Object.assign(seatAt, { path: 'walk', t: 0, age: 0, leave: 0 }); }
@@ -1874,6 +1897,8 @@ export async function createCityInteract(g) {
     if (entering || leaving || stopSong || inside && g.npc?.()?.open) return true;
     if (open) { close(); return true; }
     if (st.activityTrip?.pending?.()) return true;
+    if (seatAt && lostSeat(seatAt)) { stand(); return true; }
+    if (seatAt?.waitScan) return true; // retry between sitting and the first order prompt
     if (seatAt && !cur) { if (seatAt.path) seatAt.leave ||= Math.max(.05, seatAt.t); else stand(); return true; }
     if (!cur) return !!inside || !!st.home?.active;
     if (cur.kind === 'till') { till?.press(); return true; } // the prompt stays: a press only hurries or answers
