@@ -4,4 +4,4 @@
 
 Namdaemun Market rebuilt after road view and city pictures of 2026. Before is `main` 613e31560, After is this branch, from the same place, direction and field of view.
 
-`arcade-north`, `arcade-south`, `portal`, `cross`, `gate2`, `gate5`, `sungnyemun-side`. After만 / after only: `shops`, `night`, `goods`, `map-board`
+`arcade-north`, `portal`, `cross`, `gate2`, `gate5`, `sungnyemun-side`. After만 / after only: `shops`, `ginseng`, `coffee`, `north-end`, `night`, `goods`, `map-board`

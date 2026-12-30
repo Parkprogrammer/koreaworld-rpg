@@ -37,7 +37,7 @@ assert.ok(me && mesh, 'the market was built'); assert.equal(scene.children.lengt
 assert.ok(mesh.geometry.index.count / 3 < 125000, `${mesh.geometry.index.count / 3} triangles`);
 
 // ---- shops under the roof: filled with goods of the shared sheets, the floor lies just over the pavement
-{ const floor = mesh.getObjectByName('site-namdaemun-floor'); assert.ok(floor && floor.geometry.index.count > 3000 && floor.geometry.attributes.position === mesh.geometry.attributes.position); const p = floor.geometry.attributes.position; for (const i of floor.geometry.index.array) assert.ok(p.getY(i) > 0 && p.getY(i) < .15, 'floor over the feet'); }
+{ const m = mesh.material; assert.ok(!Array.isArray(m) && m.polygonOffset && m.polygonOffsetFactor < -2, 'the floor is drawn over the road'); assert.equal(mesh.children.length, 1, 'signs in one draw'); }
 for (const n of ['dry', 'dry2', 'dry3']) { const t = (await import(`../public/markets/sheets/${n}.js`)).default; for (const [k, q] of Object.entries(t)) assert.ok(q.w > 0 && q.d > 0 && q.up > 0 && Buffer.from(q.h, 'base64').length === 17 * 13, `${n} ${k}`); for (const k of USED) used.delete(k in t ? k : ''); }
 assert.equal(used.size, 0, 'goods without a picture: ' + [...used]);
 { const letters = lettering(THREE); assert.equal(letters, null, 'no letters without the letter sheet'); for (const [k, l] of [...Object.entries(BOARDS), ...Object.entries(PRINTS)]) for (const q of l) assert.ok(FACES.includes(q.at(-1)), `${k}: ${q}`); }

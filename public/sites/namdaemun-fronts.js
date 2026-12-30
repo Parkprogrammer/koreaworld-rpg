@@ -2,7 +2,9 @@
 //   Names, places, widths, layouts and what each shop sells after Kakao road view of June 2026 (looked at only). The signs are drawn by
 //   scripts/market-goods/fronts.mjs into markets/fronts/namdaemun.webp. The goods are our own 3D models. Estimates (추정): sizes within about 0.2 m, depths, prices.
 import { AXIS } from '../markets/namdaemun-line.js';
-import CELLS from '../markets/fronts/namdaemun.js';
+import SIGNS, { TALL } from '../markets/fronts/namdaemun.js';
+// the two pictures lie side by side on one sheet, 4096 x 2048
+const CELLS = Object.fromEntries(Object.entries(SIGNS).map(([id, q]) => { const k = (q.s || 1) - 1, y = v => 1 - (1 - v) * TALL[k] / 2048, [a, b, c, d] = q.uv; return [id, { ...q, uv: [(a + k) / 2, y(b), (c + k) / 2, y(d)] }]; }));
 export const EDGE = 3.3, LOW = 3.3, HIGH = 4.16; // the band over the shops: distance from the middle, underside and top
 export const SPAN = [701.5, 837];
 /** name boards on the band: [picture, side (1 east), north end] */
@@ -104,12 +106,11 @@ export const along = z => (z - AXIS.z) / dz;
 export const spot = (z, v) => [AXIS.x + dx * along(z) + dz * v, z - dx * v];
 const CASE = [0xe6cf3c, 0x5d7186, 0xe3a3b4, 0x3a3c40, 0x4c5b46, 0x9fc1cc, 0x23262b, 0xb9bcc0], BAG = [0x2a2b2f, 0x4a4d55, 0xd9c8b2, 0x7e8f66, 0x3a4a6b, 0xe0a7b4, 0x8d6a4c, 0xb9a6cf, 0xe5cf54, 0x5b5f63];
 
-/** s: the market's shape, sheets: a shape for the signs of each picture, P(t, h, v): a point of the street */
+/** s: the market's shape, f: a shape for the signs alone, P(t, h, v): a point of the street */
 // hanging cloth: only a part of its depth, or it bends in steps on a coarse grid
 const SOFT = { coats: .3, dresses: .3, sleeves: .25, tees: .4, tees2: .5, scarves: .35, jackets: .35, blouses: .35, rack: .3 };
-export function fronts({ THREE, s, sheets, C, goods: G0, P }) {
+export function fronts({ THREE, s, f, C, goods: G0, P }) {
   const goods = { ...G0, stand: (s, C, n, at, o) => G0.stand(s, C, n, at, { relief: SOFT[n], ...o }) };
-  const on = q => sheets[(q.s || 1) - 1];
   const bulb = new THREE.SphereGeometry(.058, 6, 4), can = new THREE.CylinderGeometry(.035, .05, .07, 6, 1, true), round8 = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), WHITE = 0xf1f1ec;
   /** a flat piece on the side e that looks to the middle of the street */
   const flat = (S, e, t0, t1, h0, h1, v, o) => { const [a, b] = e > 0 ? [t0, t1] : [t1, t0]; S.quad(P(a, h0, e * v), P(b, h0, e * v), P(b, h1, e * v), P(a, h1, e * v), { normal: [-e * dz, 0, e * dx], ...o }); };
@@ -118,7 +119,7 @@ export function fronts({ THREE, s, sheets, C, goods: G0, P }) {
 
   // ---- over the shops
   function board([id, e, z], no) {
-    const q = CELLS[id], f = on(q), l = CELLS[id + '_'], t = along(z), h = LOW + .05 + (no * 7 % 5) * .012, v = EDGE - .055, o = { color: 0xb89058 };
+    const q = CELLS[id], l = CELLS[id + '_'], t = along(z), h = LOW + .05 + (no * 7 % 5) * .012, v = EDGE - .055, o = { color: 0xb89058 };
     flat(f, e, t, t + q.w, h, h + q.h, v, { cell: q.uv }); under(s, e, t, t + q.w, h, v, EDGE, o); s.quad(P(t, h + q.h, e * v), P(t + q.w, h + q.h, e * v), P(t + q.w, h + q.h, e * EDGE), P(t, h + q.h, e * EDGE), { ...o, normal: [0, 1, 0] }); ends(e, t, t + q.w, h, h + q.h, v, EDGE, o);
     const a = e > 0 ? t + l.off[0] : t + q.w - l.off[0] - l.w; for (const [d, c] of [[.014, 0x77726a], [.027, 0x8d8880], [.04, 0x9a958c], [.05, 0xffffff]]) flat(f, e, a, a + l.w, h + l.off[1], h + l.off[1] + l.h, v - d, { cell: l.uv, color: c });
   }
@@ -130,12 +131,12 @@ export function fronts({ THREE, s, sheets, C, goods: G0, P }) {
   }
   // two faces of a plate that meet in front of the post
   function plates([e, z, ...ids]) {
-    const t = along(z); ids.forEach((id, j) => { const guide = id[0] === 'g', q = CELLS[id], f = on(q), h = HIGH + .3 + j * (guide ? .52 : .5), w = guide ? .42 : .52, H = guide ? .5 : .47, A = EDGE + .08, B = EDGE - .42;
+    const t = along(z); ids.forEach((id, j) => { const guide = id[0] === 'g', q = CELLS[id], h = HIGH + .3 + j * (guide ? .52 : .5), w = guide ? .42 : .52, H = guide ? .5 : .47, A = EDGE + .08, B = EDGE - .42;
       for (const k of [-1, 1]) { const T = [P(t + k * w, h, e * A), P(t, h, e * B), P(t, h + H, e * B), P(t + k * w, h + H, e * A)]; f.quad(...(k * e < 0 ? T : [T[1], T[0], T[3], T[2]]), { cell: q.uv }); }
       if (!j) s.quad(P(t - w, h, e * A), P(t, h, e * B), P(t + w, h, e * A), P(t + w, h, e * A), { color: 0x8a2f12, normal: [0, -1, 0] }); });
   }
   function hung([id, z, h, back], e) {
-    const q = CELLS[id], f = on(q), t = along(z); if (h === 'floor') { const a = t - e * q.w / 2, b = t + e * q.w / 2, y = .03, n = EDGE - .1, m = EDGE + .4; f.quad(P(a, y, e * n), P(b, y, e * n), P(b, y, e * m), P(a, y, e * m), { cell: q.uv, normal: [0, 1, 0] }); return; }
+    const q = CELLS[id], t = along(z); if (h === 'floor') { const a = t - e * q.w / 2, b = t + e * q.w / 2, y = .03, n = EDGE - .1, m = EDGE + .4; f.quad(P(a, y, e * n), P(b, y, e * n), P(b, y, e * m), P(a, y, e * m), { cell: q.uv, normal: [0, 1, 0] }); return; }
     const v = EDGE + back; if (id === 'sinsegae2') { const [a, b] = e > 0 ? [t - q.w / 2, t + q.w / 2] : [t + q.w / 2, t - q.w / 2], c = q.uv; f.quad(P(a, h, e * v), P(b, h + .04, e * v), P(b, h + q.h + .02, e * (v + .2)), P(a, h + q.h, e * (v + .2)), { cell: c }); return; }
     flat(f, e, t - q.w / 2, t + q.w / 2, h, h + q.h, v, { cell: q.uv }); if (!['window', 'doorword', 'ledspecs', 'galchi', 'manager3', 'takeout', 'chin5'].includes(id)) { ends(e, t - q.w / 2, t + q.w / 2, h, h + q.h, v, v + .05, { color: 0xaeb2b4 }); under(s, e, t - q.w / 2, t + q.w / 2, h, v, v + .05, { color: 0x8d9193 }); }
   }
@@ -206,7 +207,7 @@ export function fronts({ THREE, s, sheets, C, goods: G0, P }) {
       if (q.mat) s.quad(F.P(-W, .03, E + .3), F.P(W, .03, E + .3), F.P(W, .03, G), F.P(-W, .03, G), { color: q.mat, normal: [0, 1, 0] });
       const e = F.e, U = z => e * (z - F.zc); if (q.trayAt) { const u = U(q.trayAt); goods.lay(s, C, q.tray, (a, b, c) => F.P(u + a, .68 + b, E - .02 + c), { w: 1.65, d: .62, tilt: .42, nx: 6, ny: 4 }); box(F, u, .1, E - .32, 1.6, .6, .56, { color: q.trayC || 0x2c2f33 }); }
       if (q.socks) { const u = U(q.socks); goods.lay(s, C, 'heapT', (a, b, c) => F.P(u + a, .55 + b, E + .05 + c), { w: 1.5, d: .7, tilt: .5, nx: 6, ny: 5, color: 0xc9c9cc }); goods.stand(s, C, 'socksT', back(F, u, .05, E + .06), { w: 1.5, h: .52, nx: 5, ny: 2, part: [0, 0, 1, .5] }); }
-      if (q.tube) { const u = U(q.tube), p = CELLS.sols5, f = on(p); for (const [h, l, r, c] of [[0, .3, .33, 0x17181a], [.3, 1.35, .3, 0xf2df12]]) s.add(round8, new THREE.Matrix4().makeScale(r, l, r).setPosition(F.X(u, E + .05), F.y + h + l / 2, F.Z(u, E + .05)), { color: c }); s.add(bulb, [F.X(u, E + .05), F.y + 1.62, F.Z(u, E + .05), 0, 4.9], { color: 0xf1ead0 }); for (let i = 0; i < 4; i++) { const a = -.75 + i * .375, b = a + .375, r = .31, g = (a, h) => F.P(u + Math.sin(a) * r, h, E + .05 + Math.cos(a) * r), c = p.uv, m = k => c[0] + (c[2] - c[0]) * k; f.quad(g(a, .36), g(b, .36), g(b, 1.58), g(a, 1.58), { cell: [m(i / 4), c[1], m((i + 1) / 4), c[3]] }); } }
+      if (q.tube) { const u = U(q.tube), p = CELLS.sols5; for (const [h, l, r, c] of [[0, .3, .33, 0x17181a], [.3, 1.35, .3, 0xf2df12]]) s.add(round8, new THREE.Matrix4().makeScale(r, l, r).setPosition(F.X(u, E + .05), F.y + h + l / 2, F.Z(u, E + .05)), { color: c }); s.add(bulb, [F.X(u, E + .05), F.y + 1.62, F.Z(u, E + .05), 0, 4.9], { color: 0xf1ead0 }); for (let i = 0; i < 4; i++) { const a = -.75 + i * .375, b = a + .375, r = .31, g = (a, h) => F.P(u + Math.sin(a) * r, h, E + .05 + Math.cos(a) * r), c = p.uv, m = k => c[0] + (c[2] - c[0]) * k; f.quad(g(a, .36), g(b, .36), g(b, 1.58), g(a, 1.58), { cell: [m(i / 4), c[1], m((i + 1) / 4), c[3]] }); } }
     },
     // a steel counter with trays of food under lamps
     food(F, q, W, B, E) {

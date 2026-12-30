@@ -1,4 +1,5 @@
-// Written by scripts/market-goods/fronts.mjs: where each sign lies on namdaemun.webp (s: 2, on namdaemun2.webp), its size in metres, and where raised letters begin on their board.
+// Written by scripts/market-goods/fronts.mjs: where each sign lies on namdaemun.webp (s: 2, on namdaemun2.webp), its size in metres, and where raised letters begin on their board. TALL: heights of the two pictures.
+export const TALL = [2048, 1536];
 export default {
   ami: { s: 2, uv: [0.87451, 0.51432, 0.99561, 0.56706], w: 2.25, h: 0.74 },
   ami_: { s: 2, uv: [0.84912, 0.1263, 0.9873, 0.16471], w: 1.995, h: 0.4144, off: [0.0825, 0.148] },
