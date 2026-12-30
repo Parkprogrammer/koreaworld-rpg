@@ -4,8 +4,8 @@
 // The streets come from the loaded map: walls from the building outlines, so that stalls line the fronts and at least 3 m stay free.
 // Facts: gates 1 to 8 are the ways in, 2, 4, 5, 6 and 8 with pillars (m.go.seoul.co.kr/news/2015/03/31/20150331015009); gate 2 is the main
 //   street, gate 5 is at Hoehyeon station (asoview.com/note/6804); a roof of membrane shaped like hanok eaves covers 135 m of the main
-//   street since November 2025 (mediahub.seoul.go.kr/archives/2016212). Which stall sells what, sizes, prices, the look of the gates
-//   and the height and exact place of the roof are estimates (추정).
+//   street since November 2025 (mediahub.seoul.go.kr/archives/2016212). Which stall sells what, sizes and
+//   prices are estimates (추정). The roof, the gate pillars and the boards: namdaemun-arcade.js. Who stands there: markets/namdaemun.js.
 // Hours: shops about 9 to 18, many closed on Sunday (trvlogue.com/ko/namdaemun-market-guide), children's wear again 22:30 to 5:00 on weekday
 //   nights (yugacrew.com, 2016). Which stall stays till 21:30 or opens on Sunday is an estimate.
 // Draws: 1. Each stall has the triangles of its goods and of its blue cover, and the hour decides which of the two is in the index.
