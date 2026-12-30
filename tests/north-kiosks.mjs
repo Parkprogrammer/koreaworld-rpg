@@ -66,6 +66,7 @@ import { kowon } from '../public/app-ext/north-world.js';
 import { createScenery as kowonShops } from '../public/app-ext/north-kowon-fronts.js';
 import { lot as kowonLot } from '../public/app-ext/north-kowon-row.js';
 import { portals as kowonDoors } from '../public/app-ext/north-kowon-landing.js';
+import { createScenery as kowonCourt } from '../public/app-ext/north-kowon-activity.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -5601,6 +5602,74 @@ try{
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
     }
+  }
+  // Kowon. Keep the playground open when the daytime cart closes.
+  {
+    const {x,z,y,angle}=kowon,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const [a,b]=at(-66.337,-13.468),[m,n]=at(-64.92,-10.12);
+    const pos={x:m,z:n},weather={mode:'clear'},reduce={matches:false};
+    const before=globalThis.__game,media=globalThis.matchMedia;
+    const restore=(k,o)=>{if(o===undefined)delete globalThis[k];else globalThis[k]=o;};
+    globalThis.__game={weather,clockH:()=>11};
+    globalThis.matchMedia=()=>reduce;
+    try{
+      const view=kowonCourt({T,scene,collider,sites:[kowon]});
+      await view.ready;
+      const yard=scene.getObjectByName('KP Kowon courtyard');
+      const vendor=scene.getObjectByName('KP Kowon vendor');
+      const common=measure(yard,true,false,true),worker=measure(vendor,true,false,true);
+      const tris=common.tris+worker.tris,tex=yard.material.map;
+      const bytes=common.bytes+worker.bytes-Math.ceil(tex.image.width*tex.image.height*16/3);
+      assert.equal(tex,vendor.material.map);
+      assert.ok(tris<20800&&bytes<1360000);
+      const g=yard.geometry,still=collider.extra.length,foot=view.surface.floor;
+      const ladle=vendor.skeleton.bones.find(j=>j.name==='ladle');
+      const spot=()=>ladle.position.toArray();
+      let ms=0;
+      function frame(k='summer',hour=11,mode='clear',eye=pos){
+        weather.mode=mode;view.watch(()=>({k}),hour);view.frame(ms+=367,eye);
+        assert.equal(collider.extra.length,still+(g.drawRange.start===0?5:0));
+        return vendor.visible;
+      }
+      assert.ok(!frame('summer',10,'clear',{x:a,z:b}));
+      assert.ok(!collider.push({x:a,z:b},.35,y+.45));
+      assert.ok(frame('summer',9));assert.ok(collider.push({x:a,z:b},.35,y+.45));
+      assert.equal(g.drawRange.count,g.index.count);
+      const first=spot();assert.ok(frame());assert.notDeepEqual(spot(),first);
+      reduce.matches=true;
+      assert.ok(frame('spring'));const held=spot();
+      assert.ok(frame('autumn',17.92));assert.deepEqual(spot(),held);
+      reduce.matches=false;assert.ok(frame());assert.notDeepEqual(spot(),held);
+      function walk(a,b,m,n){
+        let h;
+        for(let i=0;i<=125;i++){
+          const [x,z]=at(a+(m-a)*i/125,b+(n-b)*i/125);
+          const value=foot(x,z)??y;
+          if(h!=null)assert.ok(Math.abs(h-value)<.1);
+          assert.ok(!collider.push({x,z},.36,value+.45));
+          h=value;
+        }
+      }
+      walk(-.882,-17.56,-.882,-32.943);
+      walk(-9.784,-32.943,8.608,-32.943);
+      walk(-78,-11.516,-54.054,-11.516);
+      walk(-64,-12.331,-64,-17.164);
+      assert.ok(!frame('summer',18)&&g.drawRange.start>0);
+      const full=g.drawRange.count;
+      assert.ok(!frame('bare')&&g.drawRange.count<full);
+      assert.ok(!frame('summer',12,'snow')&&g.drawRange.count<full);
+      assert.ok(!frame('spring',12,'storm')&&!frame('autumn',14,'rain'));
+      assert.ok(!collider.push({x:a,z:b},.35,y+.45));
+      const [u,v]=at(2.015,-35.21);
+      assert.ok(collider.push({x:u,z:v},.35,y+.45));
+      assert.ok(Math.abs(foot(u,v)-y-.016)<.001);
+      assert.ok(frame());view.dispose();view.dispose();
+      assert.equal(common.getReleased(),3);assert.equal(worker.getReleased(),3);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(u,v),undefined);
+      console.log('[PASS] Kowon cart, server, playground, gate and release',tris,'triangles',bytes,'bytes');
+    }finally{restore('__game',before);restore('matchMedia',media);}
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
