@@ -12,7 +12,7 @@ for (const [n, la, lo] of J.m) {
   assert.ok(la > 37.4 && la < 37.72 && lo > 126.75 && lo < 127.2, n);
 }
 // The markets stand in their own part of the city, not at a stray place point.
-for (const [n, la, lo] of [['구로시장', 37.4886, 126.8853], ['망원동월드컵시장', 37.5586, 126.9052]]) {
+for (const [n, la, lo] of [['구로시장', 37.4886, 126.8853], ['자양골목시장', 37.5337, 127.0815]]) {
   const at = J.m.filter(m => m[0] === n);
   assert.ok(at.length === 1 && Math.hypot(at[0][1] - la, at[0][2] - lo) < .003, n);
 }
