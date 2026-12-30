@@ -15,7 +15,7 @@ const settings={
     'seoulworld-rpg.gl','seoulworld-rpg.renderer.v1','seoulworld-rpg.graphics.v1','seoulworld-rpg.graphics.usual.v1'],
   // Mobile crash recovery includes the in-game position. SW flags store
   // an opt-out deadline and a retry count for this browser's cache.
-  device:['koop.run','koop.run.last','koop.sw.off','koop.sw.try','koop.lean','koop.resume','koop.ends',
+  device:['koop.run','koop.run.last','koop.sw.off','koop.sw.try','koop.lean','koop.resume','koop.ends','koop.desktop.1.6.13.until',
     'seoulworld-rpg.back.v1','seoulworld-rpg.gpu.v1',
     'seoulworld-rpg.gpu.why','seoulworld-rpg.speed.v1'],
   // The community outbox is an IndexedDB database tied to a local grant.
@@ -33,6 +33,9 @@ const unported={
   // Shared by this player's characters. Includes one-time rewards, scores,
   // bills, entitlements, route plans and the timed stop visit journal.
   localplay:['koop.sites','seoulworld-rpg.places.v1','seoulworld-rpg.haebangchon.v1','seoulworld-rpg.ci.bowl',
+    // Street relationships, households and county visits belong to
+    // the shared local world across changes of the active body.
+    'koop.neighbor-stories.v1','koreaworld.county-life.v1',
     'seoulworld-rpg.er-debt.v1','seoulworld-rpg.seongsu-shoes.v1','seoulworld-rpg.yeouido.ticket.v1',
     'seoulworld.trail-plans.v1','koreaworld.intermodal.visits.v1'],
   // Island and rural books nest entries by actor. The other four append an
