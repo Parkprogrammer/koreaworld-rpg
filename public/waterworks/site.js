@@ -32,7 +32,13 @@ export const open = (file, id) => ({
     const { works } = await figures(file);
     const work = works.find(w => w.id === id);
     const tide = work.type === 'barrage' ? await createTide(work.at) : null;
-    return createWork(K, work, tide);
+    let offerWater;
+    if (file === 'dams' && ['andong', 'imha', 'hapcheon', 'miryang'].includes(id)) {
+      // A missing game should not prevent the dam itself from appearing.
+      try { ({ offerWater } = await import('../grounds/dams/water-visit.js')); }
+      catch (error) { console.warn('[water game]', error); }
+    }
+    return createWork(K, work, tide, offerWater);
   },
 });
 
@@ -48,7 +54,7 @@ export function roadAlong(streamer, axis) {
   return found.length >= 6 ? min(...found) - .15 : null;
 }
 
-export function createWork(K, work, tide = null) {
+export function createWork(K, work, tide = null, offerWater) {
   const { THREE, G, scene } = K;
   const axis = createAxis(work, K.xz);
   const seed = seedOf(work.id);
@@ -189,6 +195,7 @@ export function createWork(K, work, tide = null) {
       return { x: mx + x + Math.sin(yaw), z: mz + z + Math.cos(yaw), r: 2, label: K.L('안내판 읽기') };
     },
     near(x, z, out) {
+      offerWater?.(K, work.id, x, z, out);
       if (!made || !K.onFoot()) return;
       const { sign, stamp } = made;
       const [mx, mz] = axis.mid;
