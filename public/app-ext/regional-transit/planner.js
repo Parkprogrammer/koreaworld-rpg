@@ -263,6 +263,8 @@ function itinerary(label, services, query, routes, index) {
   }
   legs.reverse();
   delayFeeders(legs, services, query);
+  // Compare later feeders at the confirmed exit whenever we can board there.
+  resumeAtExit(legs, routes, services, index.use, query);
   const trip = improveFeeders(legs, routes, services, index, query);
   avoidCrossings(trip, routes, services, index.use, query);
   resumeAtExit(trip, routes, services, index.use, query);

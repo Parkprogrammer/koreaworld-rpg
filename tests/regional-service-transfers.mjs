@@ -206,6 +206,19 @@ const line = (stops, departures, offsets, extra = {}) => ({ stops, departures, o
   assert.ok(trip.estimated);
 }
 
+{
+  // Saturday at Cheoram Middle and High School. The alternative boards
+  // across the road and skips the confirmed exit. The original bus stops
+  // here, with the same final arrival at Hwajeon Junction.
+  const file = new URL('../public/data/regional-transit/kr-gangwon-taebaek.json', import.meta.url);
+  const pack = withCalendar(JSON.parse(readFileSync(file)), { yesterday: 5, today: 6, tomorrow: 0 });
+  const trip = createPlanner(pack).plan(47, 150, 137, { transferArrival: 137 });
+  assert.equal(trip.status, 'ok');
+  assert.equal(trip.arrive, 579);
+  assert.equal(trip.legs[0].type, 'bus');
+  assert.equal(trip.legs[0].from, 47);
+}
+
 // Reference search enumerates every run of every route in every round,
 // without the production reverse index, binary searches or spatial grid.
 // All fixture points lie on one meridian, so distances are known directly.
