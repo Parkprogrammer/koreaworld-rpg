@@ -78,12 +78,20 @@ export function restoreShift(saved) {
 }
 
 export function create(c, D) {
-  let state = null, stopped = false, lastReady = null;
+  let state = null, stopped = false, lastReady = null, lastShown = null, lastProbe = 0, lastX = NaN, lastZ = NaN;
   const me = () => D.me();
+  const probe = () => {
+    if (stopped || state) return lastReady;
+    const p = me(), moved = Number.isFinite(lastX) && Math.hypot(p.x - lastX, p.z - lastZ) > 12;
+    if (lastReady === null || moved || Date.now() - lastProbe >= 1000) {
+      lastProbe = Date.now(); lastX = p.x; lastZ = p.z; lastReady = !!resolveSites(globalThis.__game, p);
+    }
+    return lastReady;
+  };
   const rest = () => {
     if (!state) {
-      const selected = resolveSites(globalThis.__game, me());
-      return { name: '양식장 작업자', line: selected ? '지역 양식 작업을 시작하세요' : '지역 양식 작업을 시작하세요', x: me().x, z: me().z, acts: selected ? [['start', '양식 시작', start]] : [] };
+      const p = me(), ready = probe();
+      return { name: '양식장 작업자', line: ready ? '지역 양식 작업을 시작하세요' : '지역 양식 작업을 시작하세요', x: p.x, z: p.z, acts: ready ? [['start', '양식 시작', start]] : [] };
     }
     if (state.stage === 3) return { name: '지역 시장 배송', line: tr('{0}kg을 지역 시장으로 직접 운송하세요', state.totalKg) + ' - ' + state.market.name, x: state.market.x, z: state.market.z, acts: [['deliver', '배송 완료', deliver]] };
     return { name: '양식장 작업자', line: tr('{0} 중', RULE.stages[Math.min(state.stage, 3)]), x: state.farm.x, z: state.farm.z };
@@ -93,7 +101,7 @@ export function create(c, D) {
     const selected = resolveSites(globalThis.__game, me());
     if (!selected) { D.say('지역 양식 작업을 시작하세요'); return; }
     state = startShift({ id: 'aquaculture:' + D.count + ':' + selected.farm.id, farm: selected.farm, market: selected.market, day: Math.floor(Date.now() / 864e5) });
-    D.here(); D.show(rest());
+    lastReady = true; lastShown = true; D.here(); D.show(rest());
   };
   const deliver = () => {
     if (!state) return;
@@ -104,8 +112,11 @@ export function create(c, D) {
   return {
     rest,
     step(dt) {
-      const ready = !!resolveSites(globalThis.__game, me());
-      if (!state && ready !== lastReady) { lastReady = ready; D.show(rest()); }
+      if (!state && !stopped) {
+        const ready = probe();
+        if (ready !== lastShown) { lastShown = ready; D.show(rest()); }
+        return;
+      }
       if (!state || stopped) return;
       if (state.stage < 3 && Math.hypot(me().x - state.farm.x, me().z - state.farm.z) > RULE.berthReach) return;
       const before = state.stage; advanceShift(state, dt);

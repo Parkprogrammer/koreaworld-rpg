@@ -3,8 +3,9 @@ import { create } from '../public/jobs/aquaculture.js';
 import { recordBatch } from '../public/jobs/fishery.js';
 import { RULE, resolveSites, startShift, advanceShift, deliverShift, recordShift, restoreShift } from '../public/jobs/aquaculture.js';
 
+let nearestCalls = 0;
 const game = {
-  portBoats: { nearest: () => [{ i: 4, x: 12, z: -7 }] },
+  portBoats: { nearest: () => { nearestCalls++; return [{ i: 4, x: 12, z: -7 }]; } },
   streamer: { korea: { toXZ: (lat, lon) => [lat * 100, lon * 10] } },
 };
 const selected = resolveSites(game, { x: 12, z: -7 });
@@ -38,8 +39,12 @@ const idle = job.rest();
 assert.equal(idle.acts.length, 1);
 idle.acts[0][2]();
 assert.equal(job.shift.stage, 0);
+nearestCalls = 0;
+for (let i = 0; i < 600; i++) job.step(1 / 60);
+assert.ok(nearestCalls <= 1);
 job.step(RULE.seconds.reduce((a, b) => a + b, 0));
 assert.equal(job.shift.stage, 3);
+assert.equal(nearestCalls, 0);
 assert.equal(paid, 0);
 pos = { x: job.shift.market.x, z: job.shift.market.z };
 const delivery = job.rest();
