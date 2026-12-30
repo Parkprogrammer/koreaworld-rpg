@@ -1111,6 +1111,12 @@ Search for **Haechilbo homestay village**. A sign by the steps of the central bu
 
 The beds are bare in winter. Vegetables appear in spring and sunflowers follow in summer. In dry summer and autumn weather, some households put maize and peppers out to dry. A few windows glow from 6 pm to 6 am. The location, building dimensions and assignment of doors are estimates. [Maps and photographs](NORTH_PHOTOS.md#chilbo-courts)
 
+#### 마을 배구장 / Village volleyball court
+
+**해칠보 민박마을**에서 안내도를 바라보고 왼쪽 길을 따라가면 소나무 사이에 배구장이 있다. 게임에서는 겨울을 뺀 계절에 비나 눈이 오지 않으면 오전 9시부터 오후 5시까지 네 명씩 편을 나눠 배구를 한다. 관람하려면 물통을 놓아둔 벤치 쪽으로 가면 된다. 기기에서 동작 줄이기를 켜면 선수와 공이 멈춘다. [배구장 사진과 추정 범위](NORTH_PHOTOS.md#chilbo-volleyball)
+
+Face the **Haechilbo homestay village** sign and take the lane to the left. The benches with the drinks flasks overlook the court. In the game two teams of four play from 9 am to 5 pm outside winter, weather permitting. The system setting for reduced motion holds the players and ball still.
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
