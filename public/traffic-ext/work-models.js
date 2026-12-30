@@ -80,6 +80,13 @@ function release(held) {
   held.clear();
 }
 
+// Every frame rewrites the entire live prefix, even after a skipped draw.
+function upload(attr, count) {
+  attr.clearUpdateRanges();
+  attr.addUpdateRange(0, count * attr.itemSize);
+  attr.needsUpdate = true;
+}
+
 // kinds: 팩 안 이름들(번호 = 종류), fine: 디테일한 버전의 거리(m), dist: 일반 버전의 거리(m), cap: 종류마다 두 버전 각각의 최대 대수, farCap: 멀리 있는 버전의 최대 대수
 export function workDetail({ THREE, scene, assetUrl, kinds, dist, fine = dist * .4, cap = 10, farCap = 72, quality = () => globalThis.__game?.env?.quality }) {
   const held = new Map();
@@ -125,7 +132,26 @@ export function workDetail({ THREE, scene, assetUrl, kinds, dist, fine = dist * 
       askFar(); if (d <= dist) { near++; askMid(); if (rich && d <= fine) { askNear(); if (add(meshes[k], M, c)) return true; } if (add(mid[k], M, c)) return true; }
       return add(far[k], M, c);
     },
-    end() { for (const m of all()) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } },
+    end(fallback, count) {
+      let drawn = 0;
+      for (const m of all()) {
+        m.visible = m.count > 0;
+        if (!m.visible) continue;
+        drawn += m.count;
+        upload(m.instanceMatrix, m.count);
+        upload(m.instanceColor, m.count);
+      }
+      if (!fallback) return;
+      // Scene movers read every transform, including the slots whose
+      // placeholder triangles are collapsed because a model took over.
+      fallback.count = count;
+      fallback.visible = drawn < count;
+      if (fallback.visible) {
+        upload(fallback.instanceMatrix, count);
+        upload(fallback.instanceColor, count);
+        upload(fallback.geometry.attributes.iKind, count);
+      }
+    },
     get near() { return near; },
     dispose() {
       if (dead) return;
