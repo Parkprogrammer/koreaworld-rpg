@@ -172,6 +172,24 @@ assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), 'bones');
   await goThing(w.G, what, pin);
   await staleTrip.run();
   assert.equal(w.won, before, 'an action from a prior selection is not a purchase');
+  // Opening the phone on a new save can leave 30,000 won against the
+  // 35,000 won fare. The player needs to know what would let them ride.
+  {
+    const { makeKit } = await import('../public/visit/kit.js');
+    const { pay } = makeKit(w.K), saved = w.K.pay, wallet = w.G.ensureQuests;
+    w.K.pay = pay;
+    w.G.ensureQuests = async () => ({ stats: () => ({ won: 30000 }), addWon() { assert.fail('overdraft'); } });
+    for (const quote of [NaN, -1]) assert.equal(await pay(quote), false);
+    await first().run();
+    assert.match(w.said.at(-1), /5,000원.*생활/);
+    assert.equal(w.P.rider, null);
+    w.G.ensureQuests = async () => { throw Error('wallet unavailable'); };
+    await first().run();
+    assert.match(w.said.at(-1), /결제.*다시/);
+    assert.equal(w.P.rider, null);
+    assert.equal(w.won, before);
+    w.K.pay = saved; w.G.ensureQuests = wallet;
+  }
   let returns = 0;
   w.G.teleport = async (x, z) => { if (++returns === 1) return false; if (returns === 2) throw Error('travel failed'); w.go(x, z); };
   const suit = w.G.st.costume = { id: 'job' };

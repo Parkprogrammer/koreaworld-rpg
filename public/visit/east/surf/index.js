@@ -127,7 +127,7 @@ export async function create(K) {
     if (!atShore() && !S.quick()) return;
     if (!open()) return about();
     const P = S.P, [, v] = uv(P.x, P.z), m = R.createSurfer(sea, 7, S.quick() ? 0 : max(-R.WIDE, min(R.WIDE, v)));
-    let turn = false, paddle = false, limit = false;
+    let turn = false, paddle = false, limit = false, pivot = 0, aligning = false;
     // Follow the board, not a timer. The same surfers mark the lineup in the scene.
     function coach() {
       if (m.mode !== 'paddle' || m.u < 15) return;
@@ -151,7 +151,14 @@ export async function create(K) {
       place(dt, o) {
         if (me !== m || !sea) return false;
         const st = G().st, steer = (down(LEFT) ? 1 : 0) - (down(RIGHT) ? 1 : 0), go = down(GO);
-        m.step(min(dt, .1), steer, go ? 1 : 0, go || !!G().keys?.has('Space')); if (m.note) note(m); else coach();
+        // One continuous sideways hold turns the stationary board back
+        // from open water. Stop within one step of shoreward even on slow
+        // touch frames. Release, countersteer or paddle to aim freely.
+        const side = !go && m.mode === 'paddle' && m.u >= 15 ? steer : 0;
+        if (pivot !== side) { pivot = side; aligning = false; }
+        if (side && cos(m.a) > 0) aligning = true;
+        const turnInput = aligning && cos(m.a) < -.995 ? 0 : steer;
+        m.step(min(dt, .1), turnInput, go ? 1 : 0, go || !!G().keys?.has('Space')); if (m.note) note(m); else coach();
         if (m.mode === 'out') return false;
         const [x, z] = world(m.u, m.v), want = m.mode === 'swim' ? 'tread' : m.mode === 'ride' ? (m.stand > 0 ? 'snowboard' : 'fly') : m.sp > .25 ? 'crawl' : 'hands_lap';
         if (want !== pose) {

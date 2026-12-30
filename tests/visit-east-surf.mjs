@@ -172,6 +172,21 @@ first().run(); assert.match(w.said.at(-1), /빌려주지 않습니다/); assert.
   hold('KeyA', 24);
   assert.ok(Math.cos(st.camYaw - st.yaw) < -.8, 'follow the turn toward shore');
   assert.match(w.said.at(-1), /해변을 향했어요.*스틱/);
+  // A slow touch frame left the stick sideways for 3.14 s at Jukdo.
+  // That turned past the beach to 4.08 radians, just outside the catch
+  // cone. Forward then took the rider 82 m sideways without a wave.
+  hold('KeyA', 8);
+  assert.ok(Math.cos(w.P.me.a) < -.99, 'the same held turn should finish facing the beach');
+  const shore = w.P.me.a;
+  hold('KeyA', 9);
+  assert.equal(w.P.me.a, shore, 'do not spin while waiting for the stick to move forward');
+  hold('KeyD', 2);
+  assert.ok(w.P.me.a < shore - .2, 'a countersteer takes effect immediately');
+  hold('KeyD', 50);
+  assert.ok(Math.cos(w.P.me.a) < -.99, 'the same help works in both directions');
+  const other = w.P.me.a;
+  hold('', 1); hold('KeyD', 3);
+  assert.ok(w.P.me.a < other - .3, 'release and turn again to aim along the beach');
   classList.contains = saved;
 }
 w.P.dispose(); assert.equal(w.shown.size, 0);

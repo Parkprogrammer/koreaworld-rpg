@@ -75,8 +75,12 @@ export function createSite(K, site) {
         const valid = () => live() && current() && K.onFoot() && S.day.n === day && counter &&
           (trip ? trip === G().st.activityTrip && S.quick() : Math.hypot(S.P.x - counter.x, S.P.z - counter.z) < radius) && available();
         if (!valid()) return;
-        if (await K.pay(won, valid)) issue();
-        else if (valid()) K.say('💸 돈이 모자랍니다');
+        let gap;
+        if (await K.pay(won, valid, short => { gap = short; })) issue();
+        else if (valid()) {
+          if (gap > 0) K.say('💸 {gap}원이 더 필요해요. 휴대폰 생활 폴더에서 일을 찾아보세요.', { gap: gap.toLocaleString('en-US') });
+          else K.say(gap === null ? '결제가 안 됐어요. 잠시 후 다시 시도해 주세요.' : '💸 돈이 모자랍니다');
+        }
       });
     },
     /** what a sight shows of itself to tests and the console, live */
