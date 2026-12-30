@@ -72,7 +72,7 @@ function occupants(field,t) {
 
 export function boarding(field,stands,ready,detach,time=clock) {
   let inside, ticket, flight, passenger, reservation, run, pilot, left=null;
-  let cabinRow;
+  let cabinRow, approach, secondsToDock;
   let screened=false,checking=0,arrival=false;
   let leavingHall=false,claimTag,arrivalSlot,arrivalTrip;
   const current=(t,ms=time.now())=>schedule(field,t,ms);
@@ -127,6 +127,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(printed)toast(sign('내 자리는 {0}입니다.').replace('{0}',printed));
   }
   function clear() {
+    reservation=null;
     checkIn.reset();
     if(inside?.indicators){
       inside.indicators.pass=null;
@@ -145,7 +146,11 @@ export function boarding(field,stands,ready,detach,time=clock) {
       if(!st.onGround || st.bike || Math.abs(p.y-field.y)>.65)return;
       for(const stand of stands) {
         const {t}=stand, [d,k]=local(t,oldX,oldZ);
-        if(stand.hub || stand.wrecked || Math.abs(d-t.door)>2.35 || k<19 || k>25)continue;
+        // The outdoor collider can slide a walker around either glass edge
+        // after they pass the front of the door. Cover the full vestibule
+        // but only take over inside the walkable opening behind the glass.
+        if(stand.hub || stand.wrecked || k<17.8 || k>25 ||
+           (k<19.8 ? Math.abs(d-t.door)>=2.2 : Math.abs(d-t.door)>2.65))continue;
         inside=stand; passenger=st; ticket=st.tpFrom;
         break;
       }
@@ -426,20 +431,27 @@ export function boarding(field,stands,ready,detach,time=clock) {
     return true;
   }
   function reserve(t,remaining) {
-    const stand=stands.find(s=>s.t===t||t.hub&&s.hub?.t===t.hub);
-    if(!stand || !ready())return false;
-    if(stand.t!==t)stand.move(t);
-    reservation={stand,remaining};
+    // During the last 45 seconds only the bridge extension changes on
+    // most frames. Reuse the stand lookup, never a previous reservation.
+    reservation=null;
+    if(!ready())return false;
+    if(approach?.t!==t){
+      approach=stands.find(s=>s.t===t||t.hub&&s.hub?.t===t.hub);
+      if(!approach)return false;
+      if(approach.t!==t)approach.move(t);
+    }
+    reservation=approach;
+    secondsToDock=remaining;
     return true;
   }
   function arrive(t,st,toast,slot,trip=st.airTrip) {
+    const stand=reservation;
     clear();
     // Keep the incoming flight through the bridge walk. The stand itself
     // is already following the next departure, not the arriving aircraft.
     arrivalSlot=slot;
     if(t.hub)arrivalTrip=trip;
-    inside=reservation.stand;
-    reservation=null;
+    inside=stand;
     detach(inside,false);
     inside.extend(1);
     passenger=st;ticket=st.tpFrom;
@@ -471,14 +483,14 @@ export function boarding(field,stands,ready,detach,time=clock) {
     for(const s of stands) {
       s.wrecked; // paints a burnt jet
       const active=s===inside, booking=standSchedule(field,s,now);
-      const incoming=reservation?.stand===s;
+      const incoming=reservation===s;
       const exit=arrival&&active, moving=flight?.stand===s;
       const boarded=active&&!!run;
       const elapsed=booking.elapsed;
       const away=incoming || moving || (!exit && !boarded && elapsed>=departure);
       if(loaded && !!s.away!==away)detach(s,away);
       if(loaded&&!moving) {
-        const f=incoming?1-clamp(reservation.remaining/1.6,0,1):
+        const f=incoming?1-clamp(secondsToDock/1.6,0,1):
           exit||boarded?1:away?1-clamp((elapsed-departure)/1.6,0,1):clamp((elapsed-2)/4,0,1);
         s.extend(.26+f*.74);
         if(away&&!incoming&&s.taken!==booking.slot)s.idle?.(elapsed-departure);

@@ -48,14 +48,17 @@ function bitCount(mask) {
 // Rank by extra length rather than just distance from the last stop. Prefer
 // a new activity over another of the same kind, within a fixed travel budget.
 function nextStop(origin, route, candidates, radius, excluded, probe = false, removed = null) {
-  const selected = route.legs.map(leg => leg.stop);
-  const covered = selected.reduce((bits, point) => bits | point.mask, 0);
+  const covered = route.legs.reduce((bits, leg) => bits | leg.stop.mask, 0);
   let chosen = null, best = Infinity, rejected = false;
-  for (const point of candidates) {
-    if (excluded?.has(point.key) || point.name === removed || !distinct(selected, point)) continue;
+  candidate: for (const point of candidates) {
+    if (excluded?.has(point.key) || point.name === removed) continue;
     let previous = distance(origin, point), extra = Infinity;
+    // The same distances decide separation and insertion cost. Avoid a
+    // second walk over every leg and another hypot for each candidate.
     for (const { stop, metres } of route.legs) {
+      if (stop.key === point.key || stop.name === point.name) continue candidate;
       const next = distance(point, stop);
+      if (next < MIN_GAP) continue candidate;
       extra = Math.min(extra, previous + next - metres);
       previous = next;
     }
@@ -71,7 +74,8 @@ function nextStop(origin, route, candidates, radius, excluded, probe = false, re
   // Inserting into the current order can prove a fit but cannot rule one out.
   // Only retry when the trip would otherwise end early. Reorder at most five
   // stops, including the proposed stop, never the entire regional catalogue.
-  if (chosen || !rejected || selected.length < 2) return chosen;
+  if (chosen || !rejected || route.legs.length < 2) return chosen;
+  const selected = route.legs.map(leg => leg.stop);
   for (const point of candidates) {
     if (excluded?.has(point.key) || point.name === removed || !distinct(selected, point)) continue;
     const { total } = orderStops(origin, [...selected, point]);

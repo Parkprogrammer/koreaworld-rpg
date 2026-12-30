@@ -1285,7 +1285,8 @@ for (const f of walk('public/app-ext')) {
       'access/nearby.js': ['../lookup.js', '../indexing.js', '../place.js', './plan.js'],
       'access/plan.js': [],
       'access/view.js': ['./plan.js', './nearby.js'],
-      'district/query.js': ['../indexing.js', '../lookup.js', '../place.js', './directory.js'],
+      'district/scoped-units.js': ['../indexing.js'],
+      'district/query.js': ['./scoped-units.js', '../indexing.js', '../lookup.js', '../place.js', './directory.js'],
       'district/directory.js': ['../lookup.js', '../indexing.js'],
       'district/guide.js': ['../place.js', './directory.js', './park-bus-guide.js', './rural-guide.js'],
       'district/rural-guide.js': ['../../../lib/kr-holidays.js', '../lookup.js', './rural-index.js', './rural-service.js', './rural-view.js'],
@@ -1415,6 +1416,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/prop-wear.js') {
     // Only the promise of the page's THREE.
     assert.deepEqual(imps, ['./prop-levels.js', './street-glow.js']);
+  } else if (f === 'public/app-ext/lm-shadow.js') {
+    // How one part is made ready, and where it lies on the card. Only this batch uses either.
+    assert.deepEqual(imps, ['./lm-shadow-bake.js', './lm-shadow-rows.js']);
   } else if (f === 'public/app-ext/flight-feel.js') {
     // The AI assist view of the suit, fetched the first time somebody looks through its eyes.
     assert.deepEqual(imps, ['./suit-view.js']);
