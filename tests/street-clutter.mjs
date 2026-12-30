@@ -4,8 +4,31 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { shopSpace, bagsFit, clutterParts, clutterOf, designOf, bannerOf, PART, DESIGNS, BANNERS } from '../public/props-ext/street-clutter.js';
+import { shopSpace, bagsFit, scooterFits, clutterParts, clutterOf, designOf, bannerOf, PART, DESIGNS, BANNERS } from '../public/props-ext/street-clutter.js';
 import { cellPlan, CELLS, FACE_L, FACE_H } from '../public/props-ext/cabinet-wear.js';
+
+// A handlebar can cross the yellow guide even when both tyres miss it.
+// A fallen scooter reaches across the path in its own +z direction.
+{
+  const { keepClear } = await import('../public/app-ext/keep-clear.js');
+  for (const yaw of [0, .57, Math.PI / 2, -2.2]) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), depth = (x, z) => s * x + c * z;
+    const coll = { kindAt: () => 2, walkEdge: depth, inTrafficLane: (x, z, y) => y === 5 && depth(x, z) < 0 };
+    const scene = { userData: {} }, clear = keepClear(scene, coll);
+    const fits = (d, tipped = false, y = 5) => scooterFits(coll, clear, s*d, c*d, y, yaw, tipped);
+    assert(fits(1.5));
+    assert(!fits(2.02));
+    assert(!fits(1.5, true));
+    assert(fits(.75, true));
+    assert(!fits(.2));
+    assert(fits(.2, false, 9));
+    scene.userData.roadCoverRows = () => [[s*.75, 5, c*.75, yaw, 3, .3, .3]];
+    assert(!fits(.75), 'crossing');
+    scene.userData.roadCoverRows = () => [];
+    scene.userData.mxSeoul = () => [{ x: 0, z: 0, yaw }];
+    assert(!fits(.75), 'station exit');
+  }
+}
 
 // Entrance-relative positions at Gangnam Exit 11 and a rotated regional stop.
 {
