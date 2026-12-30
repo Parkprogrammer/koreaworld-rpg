@@ -1046,6 +1046,8 @@ const owners = [
   [/^(?:public\/journey\/meals\/|public\/data\/local-meals\/|scripts\/local-meals\/)/,
     ['local-meals', 'local-meals-ui', 'data-contracts']],
   [/^public\/data\/(?:township-buses|regional-sports|daily-markets)\/.*\.json$/, ['data-contracts']],
+  [/^public\/data\/market-parking\/[^/]+\.json$/, ['data-contracts']],
+  [/^public\/data\/(?:daily-markets|market-parking)\/[^/]+\.json$/, ['market-parking']],
   [/^(?:public\/data\/(?:township|village)-buses\/|public\/journey\/(?:township-|connection-(?:core|directory)\.js)|scripts\/journey\/(?:township-|connection-(?:matches|pack)\.mjs))/,
     ['township-buses']],
   [/^(?:public\/data\/(?:township-buses|village-buses|township-arrivals)\/|public\/journey\/(?:township-|connection-core\.js)|scripts\/journey\/arrival-bake\.mjs)/,

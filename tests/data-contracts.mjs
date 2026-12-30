@@ -8,6 +8,9 @@ import { validate as checkVillages } from '../public/journey/rural/villages/dire
 import { regions as waterRegions, pageUrl as irrigationPage, records as waterRows } from '../public/journey/waterways/catalog.js';
 import { districtRows as heritageRows } from '../public/journey/local-heritage/catalog.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
+import { pages as marketParking } from '../public/journey/daily-markets/parking-files.js';
+import { bindLots } from '../public/journey/daily-markets/parking-data.js';
+import { xz as marketXZ } from '../scripts/lib/korea-cells.mjs';
 import { tours } from '../public/journey/tour-index.js';
 import { libraryAreas } from '../public/journey/reading-areas.js';
 import { libraryRows as readingRows } from '../public/journey/reading-catalog.js';
@@ -439,8 +442,18 @@ for (const [province, url] of marketRegions) {
   const name = 'daily-markets/' + url.pathname.split('/').pop();
   assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
   assert.ok(!Object.hasOwn(buildConsumers, name), 'duplicate market page');
-  checkMarkets(json(name), province);
+  const page = checkMarkets(json(name), province);
   buildConsumers[name] = ['public/journey/daily-markets/catalog.js'];
+  const parking = name.replace('daily-markets/', 'market-parking/');
+  assert.equal(marketParking.get(province)?.href, new URL('../public/data/' + parking, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, parking), 'duplicate market parking page');
+  const toXZ = (lat, lon) => marketXZ(lon, lat);
+  const markets = page.rows.map(([name,, lat, lon]) => {
+    const [x, z] = toXZ(lat / 1e6, lon / 1e6);
+    return { name, x, z };
+  });
+  bindLots(json(parking), province, markets, toXZ);
+  buildConsumers[parking] = ['public/journey/daily-markets/parking-files.js'];
 }
 for (const [key] of waterRegions) {
   const name = 'irrigation/' + key + '.json';
