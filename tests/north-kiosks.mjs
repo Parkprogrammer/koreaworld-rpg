@@ -75,6 +75,8 @@ import { createScenery as myongsasimniView } from '../public/app-ext/north-myong
 import { songgok } from '../public/app-ext/north-world.js';
 import { createScenery as songgokView } from '../public/app-ext/north-songgok-orchard.js';
 import { createScenery as chongjinView } from '../public/app-ext/north-chongjin-forecourt.js';
+import { sabong } from '../public/app-ext/north-world.js';
+import { createScenery as sabongView } from '../public/app-ext/north-sabong-stop.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -258,6 +260,7 @@ try{
   points.push([songgok.x,songgok.z],[songgok.x-119,songgok.z-179],[songgok.x+44,songgok.z+16]);
   const stationYard=world.north.sites.find(p=>p.key==='chongjinStation');
   for(const dz of [-166,0,166])points.push([stationYard.x,stationYard.z+dz]);
+  points.push([sabong.x,sabong.z],[sabong.x-119,sabong.z-179],[sabong.x+44,sabong.z+16]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -6042,6 +6045,83 @@ try{
     assert.equal(view.surface.floor(...at(0,-41)),undefined);
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Chongjin square and porter',stats.tris+moving.tris,'triangles',bytes,'bytes',count,'steps');
+  }
+  // Sabong boarding paths and both sets of doors. The cyclist
+  // never registers an obstacle or changes the household inventory.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='청진 사봉 전차정류장');
+    assert.equal(place?.en,'Sabong tram stop, Chongjin');
+    assert.match(n.walls(487,-931),/north-sabong-block\.js$/);
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X-243627.11984,Z+465184.55177)<.075);
+    assert.ok(Math.cos(yaw+178.524469*Math.PI/180)>.999);
+    const {x,z,angle}=sabong,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const view=sabongView({T,scene,collider,sites:[sabong],terrain:n.terrain});
+    await view.ready;
+    const mesh=scene.getObjectByName('KP Sabong'),bike=scene.getObjectByName('KP Sabong cyclist');
+    const still=measure(mesh,true,false,true),moving=measure(bike,false,false,true);
+    const tris=still.tris+moving.tris,light=mesh.material.emissiveMap;
+    const bytes=still.bytes+moving.bytes+Math.ceil(light.image.width*light.image.height*16/3);
+    assert.ok(tris<51000&&bytes<1775000);
+    const g=mesh.geometry,h=g.attributes.uv,all=g.index.count,uv=h.array.slice();
+    assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+    const pos={x:X,z:Z},b=collider.extra.length;
+    view.watch({k:'autumn'},12);view.frame(0,pos,12);
+    assert.ok(bike.visible&&g.drawRange.count===all&&h.version>0);
+    const rear=bike.skeleton.bones.find(q=>q.name==='rear');
+    const a=rear.getWorldPosition(new T.Vector3());
+    view.frame(478,pos,12);
+    assert.ok(rear.getWorldPosition(new T.Vector3()).distanceTo(a)>1);
+    view.watch({k:'bare'},21);view.frame(550,pos,21);
+    assert.ok(!bike.visible&&g.drawRange.count<all);
+    view.watch({k:'spring'},9);view.watch({k:'summer'},9);
+    assert.deepEqual(h.array,uv);
+    let count=0;
+    function visit(a,b,m,n){
+      const steps=Math.ceil(Math.hypot(m-a,n-b)/.137);
+      let last;
+      for(let i=0;i<=steps;i++){
+        const [x,z]=at(a+(m-a)*i/steps,b+(n-b)*i/steps);
+        const y=view.surface.floor(x,z);
+        assert.ok(Number.isFinite(y)&&(!i||Math.abs(last-y)<.043));
+        assert.ok(!collider.push({x,z},.395,y+.431));
+        last=y;count++;
+      }
+    }
+    visit(-34,5.63,22,5.63);
+    visit(-27,-25.52,12,-25.52);
+    visit(-39,12.4,-39,28.1);
+    visit(27,9.7,27,27.91);
+    visit(-36,28.3,25.8,28.3);
+    for(const u of [-5.67,-.45,4.77]){
+      visit(u,3.69,u,6.254);
+      visit(-u,-22.941,-u,-27);
+    }
+    for(const d of [-1,0,1]){
+      const u=-5.52+19.064*d,v=-5.91+16.513*d;
+      visit(u,5.2,u,12.431);
+      visit(v,-26.52,v,-36.61);
+    }
+    // Side benches face different ways. Leave room on each approach.
+    visit(-24.4,-28.36,-6.15,-28.36);
+    visit(-3.45,-34.84,10.11,-34.84);
+    const rowTurn=-1.219518*Math.PI/180;
+    for(const j of [-1,0,1]){
+      const u=j*19.064;
+      const point=(v)=>at(-5.4043+Math.cos(rowTurn)*u-Math.sin(rowTurn)*v,
+        19.661+Math.sin(rowTurn)*u+Math.cos(rowTurn)*v);
+      assert.ok(Math.abs(view.surface.floor(...point(6.26))-sabong.y-.207)<.001);
+      assert.ok(Math.abs(view.surface.floor(...point(6.69))-sabong.y-.082)<.001);
+    }
+    assert.equal(collider.extra.length,b);
+    let disposed=0;
+    light.addEventListener('dispose',()=>disposed++);
+    view.dispose();view.dispose();
+    assert.equal(disposed,1);
+    assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Sabong, two platforms, shops, ride and disposal',tris,'triangles',bytes,'bytes',count,'steps');
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
