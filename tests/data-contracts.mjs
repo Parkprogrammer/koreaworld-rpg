@@ -23,6 +23,8 @@ import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { regions as historyRegions } from '../public/journey/community-decades/regions.js';
 import { checkPage as checkHistory } from '../public/journey/community-decades/round.js';
 import { districts as hallDistricts } from '../public/journey/village-halls/catalog.js';
+import { stopPages as hallStopPages } from '../public/journey/village-halls/stop-pages.js';
+import { linkStops as linkHallStops } from '../public/journey/village-halls/stops.js';
 import { validate as checkHalls } from '../public/journey/village-halls/core.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
 import { railSources } from '../public/journey/connection-onward-core.js';
@@ -497,7 +499,15 @@ for (const district of hallDistricts) {
   const name = 'village-halls/' + key + '.json';
   assert.equal(district[2].href, new URL('../public/data/' + name, import.meta.url).href);
   assert.ok(!Object.hasOwn(buildConsumers, name));
-  checkHalls(json(name), district);
+  const rows = checkHalls(json(name), district);
+  const stops = hallStopPages.get(district[0]);
+  if (stops) {
+    const pack = 'hall-stops/' + key + '.json';
+    assert.equal(stops.href, new URL('../public/data/' + pack, import.meta.url).href);
+    assert.ok(!Object.hasOwn(buildConsumers, pack));
+    linkHallStops(json(pack), district[0], rows.map(([,,lat,lon]) => ({ lat, lon })));
+    buildConsumers[pack] = ['public/journey/village-halls/stop-pages.js'];
+  }
   buildConsumers[name] = ['public/journey/village-halls/catalog.js'];
 }
 const libraryFiles = new Set();
