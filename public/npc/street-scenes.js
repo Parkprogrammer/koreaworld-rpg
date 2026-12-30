@@ -705,6 +705,7 @@ export function createStreetScenes(o) {
     stats[cancelled ? 'cancelled' : 'ended']++; if (cancelled) stats.why = cancelled;
   }
   const upset = (s, taken) => {
+    if (s.valid && !s.valid()) return 'gone';
     // A pooled walker may have changed identity while the owner was free.
     if (s.owner && (s.cast[1]?.npc !== s.owner || s.cast[0]?.npc !== s.finder)) return 'gone';
     for (const a of s.cast) {
@@ -838,7 +839,7 @@ export function createStreetScenes(o) {
   };
   // Scenes from elsewhere (incident-scenes.js): make(tools) -> { kind: scene }. They never come up by themselves, only through start().
   // loud: the scene is itself what has happened in the street, so events do not end it and somebody in it may lie on the ground.
-  const tools = { put, stay, face, act, say, go, there, near, after, clear, open, meetAt, others, like, grown, empty, toward, dist, ageOf, rand, roll, pick, o, shop, idle,
+  const tools = { put, stay, face, act, say, go, there, near, after, clear, open, meetAt, others, like, grown, empty, hand, toward, dist, ageOf, rand, roll, pick, o, shop, idle,
     ok: (x, z, y) => o.ok(x, z, y), get T() { return T; }, get D() { return D; }, get px() { return px; }, get pz() { return pz; }, get all() { return P; },
     drop(s, a) { s.cast = s.cast.filter(b => b !== a); const st = s.held.get(a); s.held.delete(a); if (st && a.st === st) { a.st = 0; a.wt = 0; } } };       // out of the scene, which goes on without them
   const install = make => Object.assign(SCENES, make(tools));

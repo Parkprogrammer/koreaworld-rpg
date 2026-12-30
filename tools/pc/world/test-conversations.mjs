@@ -828,6 +828,82 @@ try {
     scenes.leave(roster[0]);
     assert.equal(sample(12).gestures,undefined);
   }
+  // Search scenes reuse the current speaker without exposing the line.
+  // The companion flag stays on while the parent comes back to the child.
+  for (const [quiet,far] of [[false,false],[true,false],[true,true]]) {
+    const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>.24,quiet:()=>quiet});
+    scenes.install(peopleScenes);game.npc.scenes=scenes;
+    const kid=actor(61,0),helper=actor(62,far?12:4),parent=actor(63,.7),roster=[kid,helper,parent];
+    Object.assign(parent,{_escort:true,hM:1.72,yaw:Math.PI/2});
+    Object.assign(kid,{arch:'kr-child-girl',hM:1.15});
+    parent.npc.age=37;kid.npc.age=7;kid.npc.guardianUuid=parent.npc.uuid;helper.npc.age=32;
+    for (const a of roster) Object.assign(a,{z:7,ws:0,_cid:'cr:'+a.hs0,gaitMode:1});
+    actors(...roster);
+    scenes.step(so.t,.05,roster,0,0,18);
+    const s=scenes.start('child');
+    assert.equal(s.F.g,parent);
+    const speakers=new Set();
+    let kneeling=0,pointed=false;
+    for (let i=0;i<700 && scenes.live.length;i++) {
+      scenes.step(so.t,.05,roster,0,0,18);
+      if (!scenes.live.length) break;
+      if (!parent.st) { parent.x+=.08;parent._kidLag=parent.x; }
+      for (const a of roster) if (a.st) Object.assign(a,{x:a.st.x,z:a.st.z,yaw:a.st.yaw,gaitMode:0});
+      const f=step(.05,false);
+      const speaking=roster.map((a,j)=>[scenes.speechAge(a),j])
+        .filter(([age])=>age!==undefined).sort((a,b)=>a[0]-b[0])[0];
+      if (speaking && speaking[0]>.22 && speaking[0]<1.24) {
+        const j=speaking[1];
+        assert.ok(byIndex(f,j)?.[6]>.01,'move the current speaker jaw');
+        for (const k of [0,1,2]) if (k!==j) assert.ok(!byIndex(f,k)?.[6]);
+        speakers.add(j);
+      }
+      const g=byIndex(f,2),hand=byIndex(f,1);
+      if (!pointed && hand?.[1]===cues.point[0] && hand[4]>.8) {
+        assert.equal(parent.st.peer,helper);
+        pointed=true;
+      }
+      if (g?.[1]===cues.reassure[0] && g[4]>.9) {
+        if (!kneeling++) {
+          assert.equal(parent.act.name,'reassure');
+          assert.equal(parent.st.peer,kid);assert.equal(kid.st.peer,parent);
+          assert.deepEqual(view(),f,'looking again must not start the crouch twice');
+          assert.ok(!JSON.stringify(f).includes(parent.gl || '한참 찾았잖아'));
+        }
+      }
+      if (quiet) assert.ok(roster.every(a=>!a.gl));
+    }
+    assert.equal(pointed,far);
+    assert.ok(s.F.found && kneeling>28);
+    assert.equal(speakers.size,3);
+    assert.equal(sample(12).gestures,undefined);
+    delete game.npc.scenes;
+  }
+  // The officer may leave with one actor. The helper still faces the
+  // departure point for the final wave or bow, without following a new
+  // occupant of the old actor slot.
+  for (const kind of ['child','elder']) {
+    const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>.24});
+    scenes.install(peopleScenes);game.npc.scenes=scenes;
+    const a=actor(68,0),h=actor(69,4),roster=[a,h];
+    a.npc.age=kind==='child'?8:79;h.npc.age=33;
+    for (const p of roster) Object.assign(p,{z:7,ws:0,_cid:'cr:'+p.hs0,gaitMode:1});
+    actors(...roster);scenes.step(so.t,.05,roster,0,0,18);
+    const s=scenes.start(kind),f=s.F;
+    let seen=false;
+    for (let i=0;i<600 && scenes.live.length;i++) {
+      if (f.called && !f.law) { f.led=a;f.rides=true;f.law='come'; }
+      else if (f.law) f.law='end';
+      scenes.step(so.t,.05,roster,0,0,18);
+      for (const p of roster) if (p.st) Object.assign(p,{x:p.st.x,z:p.st.z,yaw:p.st.yaw,gaitMode:0});
+      if (a.ab) actors(h);
+      const hand=byIndex(step(.05,false),0);
+      if (a.ab && hand?.[1]===cues[kind==='child'?'wave_small':'bow'][0] && hand[4]>.5) seen=true;
+    }
+    assert.ok(a.ab && seen,kind+' departure');
+    assert.equal(sample(12).gestures,undefined);
+    delete game.npc.scenes;
+  }
   // The child keeps the companion flag while looking at a shop window.
   // Neither is still holding hands when the game sends the child ahead.
   {

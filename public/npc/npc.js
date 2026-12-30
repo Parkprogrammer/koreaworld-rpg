@@ -3084,7 +3084,7 @@ export function createNpcManager(
       // 손잡고 걷기 (추정): 8살 이하 아이(9~11살은 길을 건너는 동안만, 어린이 교통안전 교육의 손잡고 건너기)는 우산, 유모차가 없으면 보호자 왼쪽(빈손 쪽)에 붙어 손을 잡는다
       // 연인은 같은 손잡기를 쓴다 (walk-style.js coupleHold, 추정). 아이가 이미 그 손을 잡고 있으면 양보
       const cpl = !!(g && !g.ab && a.cmp && a.npc && g.npc && !isKid(a.npc) && !(g.hihK && g.hihK !== a && g.hihT > simT - .3) && coupleHold(a.hs0, g.hs0, a.npc.age, g.npc.age, a.npc.sex === T.ch.sx[0], g.npc.sex === T.ch.sx[0], g.activity, simT));
-      a.hih = !!(g && !g.ab && (isKid(a.npc) && ((a.npc.age ?? 9) <= 8 || (a.npc.age ?? 9) <= 11 && (a.xg || g.xg || a._crossWalk || g._crossWalk || a.re || g.re)) && !(a.kdash > simT) || cpl) && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
+      a.hih = !!(g && !g.ab && a.st?.scene !== 'child' && (isKid(a.npc) && ((a.npc.age ?? 9) <= 8 || (a.npc.age ?? 9) <= 11 && (a.xg || g.xg || a._crossWalk || g._crossWalk || a.re || g.re)) && !(a.kdash > simT) || cpl) && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
       if (a.hih) g.hihK = a, g.hihT = simT;
       // 아이와 걷는 보호자는 아이 걸음에 맞추고, 아이가 1.2 m 넘게 처지면 점점 늦추고 6 m 넘게 처지면 서서 기다린다 (어른이 아이와 걸으면 느려진다; 크기는 추정)
       // 일행 걸음 (Moussaid 외 2010, PLoS ONE: 낮은 밀도에서 속도 = 1.26 - .04 x 일행 수 m/s): 리더는 따라오는 동료 수만큼 조금 느리게 걷는다 (2명 3%, 3명 7%). 아이와 걷는 보호자는 아래 아이 걸음 규칙
@@ -3385,7 +3385,7 @@ export function createNpcManager(
         // Come to rest in front of a passer just as for a friend.
         // At high frame rates even 5 cm can be several steps.
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
-        const meeting = s.peer && (!s.scene || s.scene === 'ask' || s.scene === 'way' || s.scene === 'friend' || s.scene === 'quarrel' || s.scene === 'dropped' || s.scene === 'seeoff' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye');
+        const meeting = s.peer && (!s.scene || s.scene === 'ask' || s.scene === 'way' || s.scene === 'child' || s.scene === 'elder' || s.scene === 'friend' || s.scene === 'quarrel' || s.scene === 'dropped' || s.scene === 'seeoff' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye');
         const stride = (s.v || a.spd) * dt;
         if (r2 > (meeting ? .0001 : s.scene ? min(.05, stride) : .15)) {
           let stp = min(r2, stride); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2;

@@ -167,7 +167,7 @@ try {
       assert.throws(()=>gestureBlock({...f,gestures:[[0,code,side,1.1,1,0,0]]}),/Invalid gesture/);
       continue;
     }
-    if (['pick_up','bow','bow_deep','lean_knees'].includes(name)) {
+    if (['pick_up','bow','bow_deep','lean_knees','reassure'].includes(name)) {
       assert.ok(bytes.includes('GST3'));
       assert.equal(bytes.length,acting.length+26*24+48+(name==='pick_up'?56:0));
       assert.equal(gestureBlock(f),undefined,'requires a client with stance support');
@@ -424,6 +424,9 @@ try {
   save('SmallBow.kxl',bend('bow'));
   save('DeepBow.kxl',bend('bow_deep'));
   save('RestKnees.kxl',bend('lean_knees'));
+  save('ChildLower.kxl',bend('reassure',1,.25,.5));
+  save('ChildKneel.kxl',bend('reassure',1,1.2));
+  save('ChildRise.kxl',bend('reassure',-1,3,.5));
   assert.deepEqual(link.write(stationary,3,channel.motion),atRest,'leave the original idle untouched');
   const chase=structuredClone(stationary);
   chase.actors[0][2]=first.arch+'_33';

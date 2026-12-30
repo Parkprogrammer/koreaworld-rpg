@@ -384,7 +384,7 @@ export function gestureBlock(frame,bank,rigs,readFit,devices,stance,flyers,skewe
     const action=actions[code-1];
     const ground=action==='pick_up',paper=action==='flyer',snack=action==='snack';
     const bow=action==='bow' || action==='bow_deep';
-    const bend=ground || bow || action==='lean_knees';
+    const bend=ground || bow || action==='lean_knees' || action==='reassure';
     const joined=values.length===11 && action==='reach';
     const local=action==='touch';
     const prior=!local && values.length===10 && {name:action==='text'?'selfie':'wave',t:values[8],w:values[9]};

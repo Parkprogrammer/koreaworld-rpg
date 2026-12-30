@@ -6,7 +6,7 @@ export const actions=['talk_hand','talk_both','wave_small','wave','point','give'
   'think','laugh','surprise','v_sign','hips','cheer','high_five','reach','beckon',
   'thumb_up','shrug','big_heart','smile_hair','hug','tears',
   'phone','photo','selfie','text','call','touch','pick_up','bow','bow_deep','lean_knees',
-  'watch','stretch','flyer','snack','map_point'];
+  'watch','stretch','flyer','snack','map_point','reassure'];
 // Keep the paper in one grip. The offer parameter moves that same
 // arm out towards the passer and back between offers.
 export const cues=Object.fromEntries(actions.map((name,i)=>[name,[i+1,name==='flyer'?0:GESTURES[name].seconds]]));
@@ -27,7 +27,7 @@ export function installConversations({origin,budget,cues}) {
   const atWindow=a=>a.st?.scene==='window' && a.st.peer?.st?.scene==='window' &&
     a.st.peer.npc?.guardianUuid===a.npc.uuid;
   const blocked=(a,joining,witness)=>a.ab || a.sit || a.kdT>0 || a.shv || a.re && !witness ||
-    a.specT>0 || a.dgT>0 || a.fell || !joining && (a._crossWalk || a.xg || a._escort && !atWindow(a)) ||
+    a.specT>0 || a.dgT>0 || a.fell || !joining && (a._crossWalk || a.xg || a._escort && !atWindow(a) && !(a.st?.loud && a.st.scene==='child')) ||
     a.st?.loud && a.st.scene!=='child' && a.st.scene!=='elder' ||
     // habits.js suspends screen and call walk styles during a street scene.
     a.hl || a.wsPh && !a.st?.scene || a.gesture && a.gesture!=='none' ||
@@ -36,7 +36,7 @@ export function installConversations({origin,budget,cues}) {
   // Respect the original hand assignments in people/habits.js. A briefcase
   // or cane leaves the left hand free, a cup or shopping bag the right.
   const both=new Set(['talk_both','give','take','think','surprise','hips','cheer',
-    'shrug','big_heart','hug','tears','photo','selfie','text','bow','bow_deep','lean_knees','stretch','flyer','map_point'].map(name=>cues[name][0]));
+    'shrug','big_heart','hug','tears','photo','selfie','text','bow','bow_deep','lean_knees','stretch','flyer','map_point','reassure'].map(name=>cues[name][0]));
   const replies=new Set(['take','give','wave_small','shake_head']);
   const available=a=>{
     if (a.hH || a.hih && a.st?.scene!=='window' || a.strl || a.soloCanopy || a.sharedCanopy || a.passGrip ||
@@ -281,7 +281,7 @@ export function installConversations({origin,budget,cues}) {
     function streetLines() {
       if (!scenes?.speechAge) return;
       for (const s of scenes.live) {
-        if (s.loud) continue;
+        if (s.loud && (s.kind!=='child' && s.kind!=='elder' || !s.held)) continue;
         // While pointing, the guide's mark faces a spot down the
         // street. Only the actual person who asked can get a look back.
         if (s.kind==='ask' && s.held) {
@@ -315,6 +315,7 @@ export function installConversations({origin,budget,cues}) {
         }
         let speaker,age=Infinity;
         for (const a of s.cast) {
+          if (s.loud && (!a.st || s.held.get(a)!==a.st)) continue;
           const elapsed=scenes.speechAge(a);
           if (elapsed<age) { age=elapsed;speaker=a; }
         }
@@ -322,6 +323,7 @@ export function installConversations({origin,budget,cues}) {
         for (const a of s.cast) {
           const row=cast.get(a);
           if (!row || a.st?.scene!==s.kind || a.talkT>0 || a.grT>0 || a.re) continue;
+          if (s.loud && s.held.get(a)!==a.st) continue;
           row.speaker=speaker;row.since=age;
         }
       }
@@ -584,6 +586,10 @@ export function installConversations({origin,budget,cues}) {
             // This mark is already in the child's local posing space.
             hand=cues.touch[0];elapsed=Math.min(s,5);strength=rise(s/.45);
             last.touch=act.arg.point;
+          } else if (name==='reassure' && st.scene==='child' && act.hold && peer.npc?.guardianUuid===a.npc.uuid &&
+              !a.gaitMode && !peer.gaitMode && distance(a,peer)<1.44) {
+            hand=cues.reassure[0];elapsed=Math.min(s,5);strength=rise(s/.55);
+            brow=.38*strength;
           } else if (name==='lean_knees' && act.hold) {
             hand=cues.lean_knees[0];elapsed=Math.min(s,5);strength=rise(s/.65);
           } else if (steady) {
