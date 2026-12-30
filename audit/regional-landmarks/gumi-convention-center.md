@@ -2,9 +2,9 @@
 
 ![교체 전과 교체 후 / Before and after replacement](gumi-convention-center-review.jpg)
 
-각 행은 같은 위치와 방향, 화각에서 촬영한 게임 화면이다. 왼쪽은 교체 전 지도(`cd691324a`), 오른쪽은 새 모형(`cfbee72ec`)이다. 위에서부터 주차장에서 본 정면, 남쪽 광장, 서쪽 옥외계단 자리, 위에서 본 전시동과 회의동이다.
+각 행은 같은 위치와 방향, 화각에서 촬영한 게임 화면이다. 왼쪽은 교체 전 지도(`6d7f1aaac`), 오른쪽은 새 모형(`b184b164e`)이다. 위에서부터 주차장에서 본 정면, 남쪽 광장, 서쪽 옥외계단 자리, 위에서 본 전시동과 회의동이다.
 
-Each row uses the same camera position, direction and field of view. The left column shows the original map (`cd691324a`), the right the new model (`cfbee72ec`). From the top, the rows show the facade from the car park, the south square, the site of the west stair and an aerial view of the exhibition and meeting halls.
+Each row uses the same camera position, direction and field of view. The left column shows the original map (`6d7f1aaac`), the right the new model (`b184b164e`). From the top, the rows show the facade from the car park, the south square, the site of the west stair and an aerial view of the exhibition and meeting halls.
 
 맨 아래 줄은 게임 시각 13시, 맑은 날에 촬영했다. 카메라 입력값은 위도 36.1403806, 경도 128.4433741, 방향 -38.73°, 지면 위 98.37m, 상하각 -26.24°, 화각 49.00°다.
 
@@ -37,9 +37,9 @@ The highest point sits 25.391 m above the model origin. Roof heights, finishes, 
 
 ![정오 이후와 밤의 같은 장소 / Matching afternoon and night views](gumi-convention-center.jpg)
 
-왼쪽은 게임 시각 13시, 오른쪽은 21시다. 위에서부터 광장 쪽 전시장 입구, 동쪽 계단, 위층 출입문, 동쪽 주차장의 충전기다.
+왼쪽은 게임 시각 13시, 오른쪽은 21시다. 위에서부터 광장 쪽 전시장 입구, 아래에서 올려다본 동쪽 계단, 위에서 내려다본 계단참, 동쪽 주차장의 충전기다.
 
-The left column shows 13:00 in the game and the right column shows 21:00. The rows show the entrance facing the square, the east stair, the upper doors and a charger in the east car park.
+The left column shows 13:00 in the game and the right column shows 21:00. From the top, the rows show the entrance facing the square, the east stair from below, the landing from above and a charger in the east car park.
 
 은색 외벽을 길게 잇는 띠창 사이로 승강기 유리탑을 돌출시켰다. 광장 양쪽에서 봐도 탑의 옆면이 보인다. 밤에는 승강기, 로비와 회의실의 불 켜진 칸이 한 줄로 반복되지 않도록 층마다 위치를 달리했다.
 
@@ -52,6 +52,10 @@ Short flags flank the paths to the two banks of doors. Each exterior stair has 4
 첫 야간 화면에서 계단 아래 양쪽 등은 잘 보이지만, 위쪽으로 갈수록 디딤판과 중간참의 경계가 어둠에 묻힌다.
 
 In the first night view, the two lamps at the foot of the stair stand out. Higher up, the treads blend into the landings.
+
+두 계단의 앞면에 작은 등 48개를 나누어 넣었다. 중간참 여섯 곳에는 길게 빛이 닿도록 해 계단이 잠시 평평해지는 위치를 아래에서도 알아볼 수 있다.
+
+The two flights now have 48 small riser lights between them. Wider pools of light pick out all six landings so walkers can locate the level sections from below.
 
 ## 보행과 시야 / Walking and camera clearance
 
@@ -69,7 +73,7 @@ Across 187 camera probes at the entrances, the smallest gap from the camera to t
 
 ## 재생성 / Reproduction
 
-GLB 1,281,236 bytes, 18,640 triangles, 2 draws.
+GLB 1,294,268 bytes, 18,640 triangles, 2 draws.
 
 ```sh
 node scripts/gen-gumi-convention-center.mjs
