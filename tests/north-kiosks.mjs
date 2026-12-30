@@ -79,6 +79,8 @@ import { sabong } from '../public/app-ext/north-world.js';
 import { createScenery as sabongView } from '../public/app-ext/north-sabong-stop.js';
 import { munak } from '../public/app-ext/north-world.js';
 import { createScenery as munakView } from '../public/app-ext/north-munak-lane.js';
+import { tongchon } from '../public/app-ext/north-world.js';
+import { createScenery as tongchonView } from '../public/app-ext/north-tongchon-lane.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -264,6 +266,7 @@ try{
   for(const dz of [-166,0,166])points.push([stationYard.x,stationYard.z+dz]);
   points.push([sabong.x,sabong.z],[sabong.x-119,sabong.z-179],[sabong.x+44,sabong.z+16]);
   points.push([munak.x,munak.z],[munak.x-38,munak.z-59],[munak.x+47,munak.z+64]);
+  points.push([tongchon.x,tongchon.z],[tongchon.x-38,tongchon.z-59],[tongchon.x+62,tongchon.z+55]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -304,7 +307,7 @@ try{
     beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){},fillRect(){},clearRect(){},
     fillText(){},strokeText(){},
     closePath(){},scale(){},ellipse(){},rect(){},clip(){},
-    rotate(){},quadraticCurveTo(){},
+    rotate(){},quadraticCurveTo(){},bezierCurveTo(){},transform(){},
     save(){},restore(){},translate(){},createLinearGradient(){return {addColorStop(){}};},
   };
   globalThis.document={createElement(){return {getContext(){return context;}};}};
@@ -6197,6 +6200,92 @@ try{
     assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Munak lanes, herd, harvest and release',tris,'triangles',bytes,'bytes',count,'steps');
+  }
+  // Tongchon. From the quay road to both sides of the shop entrance.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='통천 종합상점');
+    assert.equal(place?.en,'Tongchon Department Store');
+    assert.match(n.walls(161,-308),/north-tongchon-block\.js$/);
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X-80552.41371,Z+153949.08438)<.075);
+    assert.ok(Math.cos(Math.atan2(10.35099,0.0452)+yaw)>.999);
+    const {x,z,angle}=tongchon,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const view=tongchonView({T,scene,collider,sites:[tongchon],terrain:n.terrain});
+    await view.ready;
+    const mesh=scene.getObjectByName('KP Tongchon lane');
+    const crew=scene.getObjectByName('KP Tongchon shoppers');
+    const g=mesh.geometry,h=g.attributes.color,still=measure(mesh,true,false,true);
+    const moving=measure(crew,false,false,true);
+    const tris=still.tris+moving.tris,bytes=still.bytes+moving.bytes;
+    assert.ok(tris<55000&&bytes<1830000);
+    assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+    const pos={x:X,z:Z},rg=crew.geometry;
+    function show(k,ms=33){
+      view.watch(()=>({k}));view.frame(ms,pos,12);
+      return g.drawRange.count;
+    }
+    assert.equal(show('summer'),g.index.count);
+    const colors=h.array.slice();
+    assert.ok(crew.visible);
+    const winter=show('bare');
+    assert.ok(!crew.visible&&winter<g.index.count);
+    assert.equal(show('spring'),g.index.count);
+    assert.notDeepEqual(h.array,colors);
+    assert.equal(show('autumn'),g.index.count);
+    assert.notDeepEqual(h.array,colors);
+    show('summer');
+    assert.deepEqual(h.array,colors);
+    const find=key=>crew.skeleton.bones.find(b=>b.name===key);
+    const coat=find('jacket'),initial=coat.position.clone();
+    const foot=find('foot1');
+    const right=find('hand1'),bag=find('parcel');
+    const hem=find('hem');
+    let reach=0;
+    for(let k=0;k<=90;k++){
+      view.frame(797*k,pos,12);
+      assert.ok(right.position.distanceTo(bag.position)<.0001);
+      const [x,z]=at(foot.position.x,foot.position.z);
+      const above=yOf(foot)-view.surface.floor(x,z);
+      assert.ok(above>.083&&above<.203);
+      assert.ok(hem.scale.z>.18&&hem.scale.z<.49);
+      reach=Math.max(reach,coat.position.distanceTo(initial));
+    }
+    function yOf(part){return tongchon.y+part.position.y;}
+    assert.ok(reach>18);
+    const [u,v]=at(coat.position.x,coat.position.z);
+    view.frame(797*90,{x:u,z:v},12);
+    const rgba=rg.attributes.color;
+    assert.equal(rgba.getW(0),0);
+    assert.equal(rgba.getW(rgba.count-1),1);
+    view.frame(74000,pos,21);assert.ok(!crew.visible);
+    let count=0;
+    function visit(a,b,m,n){
+      const steps=Math.ceil(Math.hypot(m-a,n-b)/.126);
+      let last;
+      for(let i=0;i<=steps;i++){
+        const [x,z]=at(a+(m-a)*i/steps,b+(n-b)*i/steps);
+        const y=Math.max(surfaceAt(x,z),view.surface.floor(x,z)??-Infinity);
+        assert.ok(!collider.push({x,z},.358,y+.47));
+        assert.ok(!i||Math.abs(last-y)<.225);
+        last=y;count++;
+      }
+    }
+    const turn=(u,v)=>[(u-v)*Math.SQRT1_2,(u+v)*Math.SQRT1_2];
+    for(const d of [-1,1]){
+      visit(...turn(2.917*d,16.283),...turn(2.917*d,9.523));
+      visit(...turn(2.917*d,9.523),...turn(.261*d,9.523));
+      visit(...turn(.261*d,9.523),...turn(.261*d,9.045));
+    }
+    visit(-10.724,-24,-10.724,1.736);
+    visit(-14.27,-25,-14.27,4.687);
+    visit(1.375,10.782,14.231,10.782);
+    visit(12.314,13.711,65.4,9.991);
+    visit(20.034,9.94,65.182,7.277);
+    view.dispose();view.dispose();
+    assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Tongchon corner shop, steps, shopper, poplars and release',tris,'triangles',bytes,'bytes',count,'steps');
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
