@@ -70,6 +70,9 @@ function checkPacking() {
     }
   }
   assert.equal(city.root.children.reduce((sum,m)=>sum+m.count,0),n);
+  // Regrouping must not reverse depth ties with the primary skyline
+  // or another page when a tile crosses a page boundary.
+  city.root.children.forEach((m,i)=>assert.equal(m.renderOrder,i+1));
   assert.ok(n>1000 && n<total);
 }
 checkPacking();

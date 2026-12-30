@@ -53,6 +53,10 @@ export function nightBuildings(scene, skyline, buffer, heightAt, { THREE, planes
           if (!pages[page]) {
             const draw=batch(capacity);
             draw.frustumCulled=false;
+            // At several kilometres two roofs can share a depth value.
+            // Draw after the main skyline in tile order. A page's first
+            // bounding sphere need not describe its current contents.
+            draw.renderOrder=page+1;
             for (const a of [draw.instanceMatrix,draw.instanceColor]) {
               // WebGPU resends dynamic attributes every pass. Edits
               // below already advance the version and mark each range.
