@@ -149,6 +149,19 @@ function checkBaskets(mesh, open, name, spans) {
   const gear = park.sites(grid, 1040, 6490, 440).filter(({ kind, x, z }) =>
     [0, 1, 5].includes(kind) && x >= 750 && x <= 1330 && z > 6300 && z < 6665);
   for (const kind of [0, 1, 5]) assert(gear.some(s => s.kind === kind));
+  // Four searches used to accept the last point, 15 m inland, without
+  // testing it. Render each stand and warning at the baked coordinates.
+  // A runtime move to a different patch of dry ground would hide a bad bake.
+  const safety = gear.filter(s => s.kind < 2);
+  for (const [x, z] of [[810, 6630], [980, 6620], [1060, 6570], [1175, 6540]]) {
+    assert(safety.some(s => s.kind === 0 && hypot(x - s.x, z - s.z) < 30), 'missing lifebuoy near ' + [x, z]);
+  }
+  for (const s of safety) {
+    const out = { far: sculpt(), near: sculpt(), text() {}, solid() {} };
+    const free = (x, z) => hypot(x - s.x, z - s.z) < .01;
+    for (const _ of park.build(s, { H, free }, out)) {}
+    assert(out.far.tris + out.near.tris > 0, 'unsafe footing at ' + [s.x, s.z]);
+  }
   // The same issue affected path signs and seats by the floating
   // islands, and the swing and deck on the Yanghwa bank.
   const east = park.sites(grid, 1530, 6140, 230).filter(s => [2, 3, 5, 6].includes(s.kind));

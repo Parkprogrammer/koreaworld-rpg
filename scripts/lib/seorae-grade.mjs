@@ -83,13 +83,13 @@ function readPaths() {
   // at one height, even where two different road chunks own the ends.
   const paths = [
     profile(path('1_13', 489, 6769, 999, 6646), 800, 6696,
-      [9.25, 9.30, 11.8, 13.12, 14.72, 13.61, 12.04, 11.57, crossing, 10.33]),
+      [9.25, 9.30, 10.55, 11.18, 12.17, 13.56, 12.4, 11.97, crossing, 10.33]),
     profile(path('2_13', 999, 6646, 1199, 6561), 999, 6646,
-      [10.33, 9.65, 8.7, join, 8.98, 8.83, 6.95, 6.99, 7.3, 7.43]),
+      [10.33, 9.65, 8.7, join, 9.41, 8.83, 6.95, 6.99, 7.3, 7.43]),
     profile(path('1_13', 692, 6664, 1001, 6653, 5), 811, 6669,
-      [6.98, 8.44, 9.85, 10.57, 10.78, 11.54, 11.21, 10.98, crossing, 10.75]),
+      [6.98, 8.44, 9.38, 9.57, 9.71, 11.35, 10.75, 10.40, crossing, 11.31]),
     profile(path('2_13', 1001, 6653, 1310, 6502, 5), 1001, 6653,
-      [10.75, 10.32, 9.38, 8.89, 8.6, 7.65, 8.18]),
+      [11.31, 11.55, 11.25, 9.67, 8.6, 7.65, 8.18]),
     profile(path('2_13', 1002, 6593, 1024, 6642, 7, true), 1016, 6628, [ramp[2], join]),
   ];
   return { island: distances(loop), paths };
@@ -97,7 +97,7 @@ function readPaths() {
 
 // The paths cross west of the middle bridge, then part and follow
 // different levels of the embankment. The ramp only joins the lower one.
-const ramp = [1016.2, 6628.3, 6.52], join = 8.03, crossing = 10.88;
+const ramp = [1016.2, 6628.3, 6.52], join = 8.24, crossing = 10.88;
 const verge = x => min(6659.25 - .259 * (x - 1000), 6660.32 - .228 * (x - 1000));
 function profile({ pts: p, w }, fromX, fromZ, heights) {
   const start = p.findIndex((x, i) => i % 2 === 0 && Math.hypot(x - fromX, p[i + 1] - fromZ) < 1);
@@ -188,11 +188,11 @@ function finishPaths(banks, paths) {
         const x = ox + s * u, z = oz + s * v;
         if (x < 822 || x > 1184) continue;
         const at = (d, a, k) => [x + u * d - v * w * a, z + v * d + u * w * a, k];
-        rule(.022 * w, at(0, .5, 1), at(0, -.5, -1));
+        rule(.031 * w, at(0, .5, 1), at(0, -.5, -1));
         for (let m = -4; m <= 4; m++) {
           const side = m / 8;
           rule(.107, at(.5, side, 1), at(-.5, side, -1));
-          if (Math.abs(m) < 4) rule(.009, at(0, side, 1), at(0, .5, -.5 - side), at(0, -.5, -.5 + side));
+          if (Math.abs(m) < 4) rule(.022, at(0, side, 1), at(0, .5, -.5 - side), at(0, -.5, -.5 + side));
         }
       }
     }
@@ -209,12 +209,12 @@ function finishPaths(banks, paths) {
   // Smooth the uncovered ground between the two paths and the highway.
   // Leave every grid point touched by their pavement in place.
   const held = new Set(points.keys()), slope = [];
-  for (let x = 860; x <= 1085; x++) for (let z = Math.floor(verge(x)) - 11; z < verge(x); z++) {
+  for (let x = 835; x <= 1110; x++) for (let z = Math.floor(verge(x)) - 18; z < verge(x); z++) {
     if (held.has(x * 10000 + z)) continue;
     const p = node(x, z);
     if (p.free) slope.push([p, node(x, z - 1), node(x, z + 1), node(x - 1, z), node(x + 1, z)]);
   }
-  for (let n = 0; n < 12; n++) for (const [p, a, b, c, d] of slope) p.h = (a.h + b.h) * .43 + (c.h + d.h) * .07;
+  for (let n = 0; n < 30; n++) for (const [p, a, b, c, d] of slope) p.h = (a.h + b.h) * .43 + (c.h + d.h) * .07;
   for (const { tile } of banks) for (const [key, data] of tile.fine) {
     const a = Math.floor(key / 2048) * 50, b = key % 2048 * 50;
     if (a < 800 || a > 1150 || b < 6550 || b > 6700) continue;

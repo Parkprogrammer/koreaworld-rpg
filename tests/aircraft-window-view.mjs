@@ -119,6 +119,39 @@ function watch(expected){
   g.addEventListener('dispose',()=>disposed[i]++);
   return g;
 }
+// A rider can enter the cabin before the renderer has drawn the body.
+// The first exterior draw may keep the same range, but now owns buffers
+// that the window cut can borrow instead of keeping its private copy.
+{
+  const body=byDistance(prototype.clone(),coarse,build);
+  const group=new T.Group().add(body);
+  const rider=flightView(T,{airRide:{stage:'climb'},camYaw:0,camPitch:0},group,false);
+  rider.apply(camera,new T.Vector3(),.016);
+  const mesh=group.getObjectByName('outer-parts');
+  const first=mesh.geometry;
+  let releases=0;
+  first.addEventListener('dispose',()=>releases++);
+  assert.equal(first.index.count,normal*3);
+  assert.notEqual(first.attributes.position,body.geometry.attributes.position);
+  rider.next();
+  assert.equal(mesh.geometry,first);
+  rider.next();
+  draw(body,coarse.close+1);
+  rider.next();
+  const shared=mesh.geometry;
+  assert.equal(releases,1);
+  for(const key of ['position','normal','color'])
+    assert.equal(shared.attributes[key],body.geometry.attributes[key]);
+  compareIndices(shared,body.geometry,0,coarse.near*3);
+  rider.next();
+  rider.next();
+  draw(body,coarse.close+1);
+  rider.next();
+  assert.equal(mesh.geometry,shared);
+  rider.dispose();
+  assert.equal(releases,1);
+  assert.deepEqual(Object.keys(shared.attributes),[]);
+}
 draw(own,coarse.close+1);
 draw(other,far);
 assert.ok(own.geometry===other.geometry);
@@ -183,4 +216,27 @@ view.dispose();
 assert.equal(own.geometry.attributes.position,shared);
 assert.deepEqual(Object.keys(low.attributes),[]);
 assert.deepEqual(disposed,[1,1,1,1]);
+
+// Rising from mirrored seats and walking diagonally toward the front
+// should give the same vertical head motion on both sides of the aisle.
+function diagonal(side,keys){
+  const airRide={stage:'cruise',spot:{x:side*1.06,z:2.62}};
+  const rider=flightView(T,{airRide,camYaw:0,camPitch:0},new T.Group(),false);
+  const target=new T.Vector3(),dt=1/60,heights=[];
+  rider.apply(camera,target,dt);
+  rider.step(dt,keys);
+  assert.equal(rider.at,'up');
+  const {x,z}=rider.place;
+  for(let i=0;i<10;i++){
+    rider.step(dt,keys);
+    rider.apply(camera,target,dt);
+    heights.push(camera.position.y);
+  }
+  assert.ok((rider.place.x-x)*side>.15 && z-rider.place.z>.15);
+  assert.ok(heights.at(-1)>heights[0]);
+  rider.dispose();
+  return heights;
+}
+assert.deepEqual(diagonal(1,new Set(['KeyW','KeyA'])),
+  diagonal(-1,new Set(['ArrowUp','ArrowRight'])));
 console.log('[PASS] Window exterior triangles for normal, distant and joined detail',normal,distant,detail);

@@ -1395,6 +1395,28 @@ The veranda, windows, garden walls, gates and drying produce take their cues fro
 
 [Two views from the court](https://koryogroup.com/travel-guide/volleyball-with-north-koreans-chilbosan-north-korea-travel-guide) show pines lining a dirt pitch, a net on blue posts and a mix of everyday clothes and sportswear. The [village plan](#chilbo-courts) helped place the court. Trees, seating, flasks, line and net dimensions, outfits, movements, team size and hours are interpretations for the game.
 
+<a id="kowon-shops"></a>
+### 고원역 서쪽 상점거리 / Shops west of Kowon station
+
+레이먼드 커닝햄이 2010년 8월 10일에 찍은 [고원 사진](https://www.flickr.com/photos/zaruka/albums/72157624894153520/)을 참고했다. [고원상점](https://www.flickr.com/photos/zaruka/4964637811/)의 팔각 창 다섯 개와 계단, [국수집](https://www.flickr.com/photos/zaruka/4965232904/)의 기둥과 금색 글자, [리발과 한증](https://www.flickr.com/photos/zaruka/4965234896/)의 적청색 바탕, [닫힌 매대](https://www.flickr.com/photos/zaruka/4965241832/)의 다섯 아치와 새 장식을 따로 그렸다. 매대의 파란 글씨는 찬단물로 읽었다. 빨간 글씨는 흐려서 빙수로 해석했다. [가로수](https://www.flickr.com/photos/zaruka/4965252162/)의 밑동이 희고 [건물 사이](https://www.flickr.com/photos/zaruka/4964635703/)로 전선이 보인다.
+
+사진 24장의 위치 정보가 모두 같아서 개별 가게의 위치를 알 수 없다. [고원역](https://www.openstreetmap.org/node/2926171307) 서쪽 도로를 따라 © OpenStreetMap contributors의 [첫째](https://www.openstreetmap.org/way/974937129), [둘째](https://www.openstreetmap.org/way/974937128), [셋째](https://www.openstreetmap.org/way/974937127), [넷째](https://www.openstreetmap.org/way/974937124) 건물 윤곽에 외관을 맞췄다. 코페르니쿠스 Sentinel-2 L2A 영상 네 장(2025년 7월 12일과 10월 8일, 2026년 4월 11일과 10월 8일)에서 시가지와 철도를 대조했다. 한 화소가 약 10 m라서 상점은 구별할 수 없다. 가게 배치, 측면과 후면, 층수, 식물과 저녁 조명은 추정했다.
+
+[Raymond Cunningham's Kowon photographs](https://www.flickr.com/photos/zaruka/albums/72157624894153520/) from 10 August 2010 show the [octagonal windows](https://www.flickr.com/photos/zaruka/4964637811/), [noodle house](https://www.flickr.com/photos/zaruka/4965232904/), [red and blue signs](https://www.flickr.com/photos/zaruka/4965234896/) and [arched counter](https://www.flickr.com/photos/zaruka/4965241832/). The sign above the kiosk reads as cold sweet drinks. The faint red word is interpreted here as shaved ice. The [whitewashed trees](https://www.flickr.com/photos/zaruka/4965252162/) and [cables](https://www.flickr.com/photos/zaruka/4964635703/) also inform the scene.
+
+All 24 photographs have the same geotag. The shops follow four existing building outlines west of the station, linked above. We checked the town and railway against Copernicus Sentinel-2 L2A observations on 12 July and 8 October 2025 and 11 April and 8 October 2026. Ten metre pixels cannot identify these shops. Their placement, heights, unseen sides, plantings and evening lights are estimates. The game supplies its own geometry, signs and materials.
+
+<a id="kowon-court"></a>
+### 고원읍 골목과 수레 / A playground and cart in Kowon
+
+레이먼드 커닝햄의 2010년 8월 10일 [국수집 사진](https://www.flickr.com/photos/zaruka/4965232904/)에서 자전거와 노란 의자, 흰 차양을 확인했다. [다른 수레 사진](https://www.flickr.com/photos/zaruka/4965249366/)의 작은 바퀴, 푸른 천, 체크무늬 상자, 꽃무늬 가방과 초록 대야를 더했다. 상자의 글씨는 흐려서 눈꽃을 그렸다. 두 수레의 특징을 합쳤다. 판매원은 사진 속 체크무늬 옷만 참고한 가상의 인물이다.
+
+[놀이터 옆모습](https://www.flickr.com/photos/zaruka/4964635703/)에서 미끄럼틀의 세 줄과 측면 띠, 그네, 별 장식, 낮은 울타리와 뒤쪽 흰 담을 참고했다. 실제 골목 위치가 불분명해 [상점거리](#kowon-shops) 뒤 빈 곳에 넣었다. 보이지 않는 면과 벤치, 나무, 수레 위치와 시간은 추정이다. 사진 원본을 싣지 않았다.
+
+Raymond Cunningham photographed the [noodle house](https://www.flickr.com/photos/zaruka/4965232904/), [a cart](https://www.flickr.com/photos/zaruka/4965249366/) and [the playground](https://www.flickr.com/photos/zaruka/4964635703/) on 10 August 2010. The bicycle, yellow chair and white canopy follow the first image. Small wheels, a blue skirt, checked boxes, a floral bag and a green basin follow the second. Snowflakes stand in for illegible labels. The vendor is fictional.
+
+The third photograph shows the slide and its stripes, swings, stars, low railings and a white wall. The location is uncertain. The playground uses an open yard behind the [shop row](#kowon-shops). Hidden faces, trees, benches, cart position and hours are interpretations. No source images are shipped.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

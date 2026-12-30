@@ -60,7 +60,7 @@ const env = {
   }
   assert.ok(count > 1000 && !nearBank({x:0,z:0}) && !nearBank({x:-2200,z:9400}));
 }
-const distant = { 'banpo-far': 'banpo', 'seoulsup-far': 'seoulsup' };
+const distant = { 'banpo-far': 'banpo', 'seoulsup-far': 'seoulsup', 'seoulsup-halls': 'seoulsup' };
 assert.deepEqual(Object.keys(PARKS), Object.keys(scenery).filter(id => !distant[id]));
 for (const [view, park] of Object.entries(distant)) {
   assert.equal(scenery[view][2], park);
@@ -100,12 +100,12 @@ for (const [id, [R, fetchModule, anchor = id]] of Object.entries(scenery)) {
     }
     return { ...s, R: m.R, F: m.FINE, own: m.OWN, far: { n: 3 * far.tris }, near: { n: 3 * near.tris } };
   }
-  for (const id of ['seoulsup', 'insecthouse']) {
+  for (const id of ['seoulsup', 'seoulsup-halls', 'insecthouse']) {
     const m = await scenery[id][1]();
     for (const s of m.sites(null, x, z, 1000)) detailed.set(id + ':' + s.k, [s, m]);
   }
   const sites = far.sites(null, x, z, 1000).filter(s => !s.trees);
-  assert.equal(sites.length, 19);
+  assert.equal(sites.length, 24);
   const tennis = sites.filter(s => /^tennis/.test(s.k));
   assert.deepEqual(tennis.map(s => s.coveredBy), ['seoulsup:tennisA', 'seoulsup:tennisB']);
   assert.equal(tennis[0].L[0][1], tennis[1].L[0][0]);

@@ -10,7 +10,9 @@
 
 기존 수면의 직선 경계가 섬 남쪽 물길을 잘랐습니다. 같은 수면의 남쪽 삼각형 하나에 정점 6개를 추가해 물길을 덮습니다. 발밑 높이가 수면보다 낮을 때만 수영할 수 있습니다. 다리 위의 보행면과 둑에서는 수영을 시작하지 않습니다.
 
-지천을 그릴 때 이 물길은 제외합니다. 한강과 지천 수면이 두 겹으로 그려지던 곳입니다. 주변 40m 안의 물 비율 때문에 섬 끝 산책로와 맞은편 둑이 물색으로 보이기도 했습니다. 1m 격자가 사방에 있고 지면이 수면보다 45cm 넘게 높은 곳에서만 10m 격자에 마른 땅을 표시합니다. 서래섬 수로와 반포공원, 양화공원에서 물에 잠기거나 보이지 않던 구조 장비, 표지판, 긴 의자와 그네, 데크를 마른 땅으로 옮겼습니다. 자전거 표지판은 길을 따라 세웠습니다. 시설물 18곳의 위치는 추정치입니다.
+지천을 그릴 때 이 물길은 제외합니다. 한강과 지천 수면이 두 겹으로 그려지던 곳입니다. 주변 40m 안의 물 비율 때문에 섬 끝 산책로와 맞은편 둑이 물색으로 보이기도 했습니다. 1m 격자가 사방에 있고 지면이 수면보다 45cm 넘게 높은 곳에서만 10m 격자에 마른 땅을 표시합니다.
+
+폭이 좁은 물길에서는 10m 격자에서 찾은 물가가 수로 한가운데 놓일 수 있습니다. 구조 장비와 수심 경고 표지는 육지 방향으로 최대 24m까지 살피고, 자리가 없으면 좌우로 방향을 바꿉니다. 받침 가운데와 네 가장자리가 모두 수면보다 25cm 넘게 높고 높이 차가 45cm 미만인 곳을 고릅니다. 다른 흙길 제방에서는 15m까지만 확인합니다. 마지막 후보도 검사하며, 조건을 만족하는 곳이 없으면 설치하지 않습니다. 위치와 탐색 거리는 추정치입니다.
 
 서래2교 북쪽 입구에서 서쪽으로 이어지는 길은 두 경로가 같은 포장면을 지납니다. 갈림길을 유지하고 두 경로 중 안쪽 길의 굽은 곳 한 점을 조정했습니다. 동쪽으로 돌아가는 두 길은 따로 유지합니다. 보행로 위치와 폭은 추정치입니다.
 
@@ -28,7 +30,9 @@ From 476 m up, a brown bar crossed the east channel. The riverbed inherited enou
 
 A straight edge in the old river mesh cut across the channel. Six more vertices in the existing mesh extend its south edge. The swimmer uses the water height and local depth away from the main current. The dry banks and the decks stay walkable. The lower path south of Bridge 2 meets the landing. The upper path keeps its separate grade.
 
-This channel shares the Han water level. The tributary pass skips it to avoid a second surface. The 40 m water filter can colour a narrow tip blue even when the path is dry. At the tips and on the opposite bank the 10 m grid takes its dry cover from the metre grid only where that grid surrounds the point and the ground clears the water by more than 45 cm. Eighteen fittings were submerged or missing. Rescue gear, signs, loungers, swings and a deck now stand on dry ground along the channel, at Banpo and at Yanghwa. The cycle signs follow the paths. These positions are estimates.
+This channel shares the Han water level. The tributary pass skips it to avoid a second surface. The 40 m water filter can colour a narrow tip blue even when the path is dry. At the tips and on the opposite bank the 10 m grid takes its dry cover from the metre grid only where that grid surrounds the point and the ground clears the water by more than 45 cm.
+
+In a narrow inlet the 10 m contour can fall between the banks. For lifebuoys and deep water signs the generator looks up to 24 m inland along the channel and checks nearby directions if necessary. It requires the centre and four edges to clear the water by more than 25 cm with less than 45 cm of relief. On open banks elsewhere the search ends at 15 m. It checks the final candidate and skips the fitting if no position works. Positions and search distances are estimates.
 
 West of the north landing at Bridge 2, two mapped routes share the paved approach. Moving a single bend in the inner path closes the gap without moving a junction. The paths to the east remain separate. The extent of the shared surface is an estimate.
 
@@ -55,20 +59,20 @@ bank=$(mktemp -d)
 for tx in 0 1
 do
   tile="height_${tx}_6.bin"
-  git show "c9e62cf8ced137ca33dcee9458c1a97e7895bbc8:public/chunks/$tile" > "$bank/$tile"
+  git show "18b1049692159fbedf2605e8868daa10b42b2089:public/chunks/$tile" > "$bank/$tile"
 done
 node scripts/fit-seorae.mjs --check "$bank"
 node scripts/build-han-bank.mjs --check
 node scripts/build-bank-heights.mjs --check
-node scripts/nature/han-park.mjs --check-shore
+node tests/han-banks.mjs
 node tests/sights-banpo.mjs
 node tests/han-reflections.mjs
 node tests/han-bank-survey.mjs
 ```
 
-수면이나 지형을 고친 뒤에는 `node scripts/build-bank-heights.mjs --write`로 개발 서버용 길 높이 보정표도 갱신합니다. 물가 시설만 다시 배치할 때는 `node scripts/nature/han-park.mjs --shore`를 씁니다. 공원 전체를 생성하면 다른 공원도 지금의 강안선을 따라 달라집니다.
+지형이나 물길을 바꿨다면 `node scripts/build-bank-heights.mjs --write`로 개발 서버용 길 높이 보정표를 갱신합니다. `node scripts/nature/han-park.mjs`는 한강공원 전체의 시설을 새 물가와 산책로에 맞춰 다시 배치합니다. 생성 후 위의 검사로 다리 접속부와 구조 장비의 위치를 확인하고 다른 공원의 변경도 검토합니다.
 
-After changing terrain or water, run `node scripts/build-bank-heights.mjs --write` to update the road clearance table for the dev server. Use `node scripts/nature/han-park.mjs --shore` to update just these fittings. A full bake resamples all parks against the current bank.
+After changing the terrain or channel, run `node scripts/build-bank-heights.mjs --write` to update the road clearance table for the dev server. Run `node scripts/nature/han-park.mjs` to place fittings along the paths and waterline in all Hangang parks. Repeat the checks above for the landings and rescue gear and review any changes in other parks.
 
 ## 제방 높이가 달라질 때 / Reviewing a new levee
 

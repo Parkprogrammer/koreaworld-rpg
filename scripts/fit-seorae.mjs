@@ -20,8 +20,8 @@ if (!source || extra.length || (preview ? !dest : dest !== undefined || !['--che
 const data = new URL('../public/', import.meta.url);
 setHanRiverData(JSON.parse(readFileSync(new URL('data/han-river.json', data))));
 const originals = [
-  '853a3124c808df453861096466cb126fc616844a6b72638c8f7eb4dd996f877b',
-  '6f21e6b91a7ccef7f6aeea5ca5eb7c8475c8483a9f88087e62b9f9b540c79bc3',
+  'ffb6858a8b56ed6bc0075c0d32e8f3997a35b8867630724911c91c88100f9110',
+  '2cf00e324ff3fe208c507d51df8020b3bd6136636318e8e2ddc12aab42ce36f5',
 ];
 const banks = originals.map((hash, tx) => {
   const name = 'height_' + tx + '_6.bin';
