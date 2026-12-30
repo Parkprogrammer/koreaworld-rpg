@@ -11,11 +11,11 @@ export const MENU = {
   twist: ['찹쌀 꽈배기', 1000, 4, 'hand', '설탕이 묻은 겉이 바삭하고 속은 쫄깃해요'],
   jeon: ['동그랑땡 한 접시', 5000, 5, 'cup', '달걀옷이 노릇하고 속이 촉촉해요'], mandu: ['손만두', 6000, 5, 'cup', '피가 얇고 속이 꽉 찼어요'], galbi: ['떡갈비 한 장', 3000, 5, 'cup', '불 향이 나고 달큰해요'], tteok: ['콩가루 인절미', 3000, 4, 'cup', '말랑하고 콩가루가 고소해요'], noodle: ['손칼국수', 5000, 7, 'bowl', '손으로 민 면이 도톰하고 국물이 시원해요'],
 };
-export const BAG = { banchan: ['반찬 세 팩', 10000], fruit: ['제철 과일 한 바구니', 5000], greens: ['나물과 채소 한 봉지', 3000], fish: ['고등어 두 마리', 7000], meat: ['불고깃감 한 근', 12000], dried: ['볶음멸치 한 봉지', 8000], goods: ['국그릇 두 개', 6000], bedding: ['베갯잇 한 장', 7000] };
+export const BAG = { banchan: ['반찬 세 팩', 10000], fruit: ['제철 과일 한 바구니', 5000], greens: ['나물과 채소 한 봉지', 3000], fish: ['고등어 두 마리', 7000], meat: ['불고깃감 한 근', 12000], dried: ['볶음멸치 한 봉지', 8000], goods: ['국그릇 두 개', 6000], clothes: ['면양말 세 켤레', 5000], shoes: ['털실내화 한 켤레', 10000], bedding: ['베갯잇 한 장', 7000] };
 const HI = ['어서 오세요!', '뭐 드릴까요?', '금방 해 드릴게요!'], BYE = ['맛있게 드세요!', '또 오세요!', '고마워요, 조심히 가요!'], HIGH = .46;
 
-/** what a shop sells to eat: a shop named after twisted doughnuts sells those */
-export const dishOf = q => q.trade === 'hotteok' && q.name.includes('꽈배기') ? 'twist' : MENU[q.trade] ? q.trade : null;
+/** what a shop sells to eat: one known for its croquettes sells twisted doughnuts too */
+export const dishOf = q => q.trade === 'hotteok' && q.name.includes('고로케') ? 'twist' : MENU[q.trade] ? q.trade : null;
 
 export function table(K, all, who) {
   const { THREE, L } = K, G = K.G, white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
@@ -47,8 +47,8 @@ export function table(K, all, who) {
       if (dead || busy || meal || !K.onFoot()) return; let best = null;
       for (const a of all) if (a.P) { const [cx, cz] = a.P.at(0, 1.9), d = hypot(cx - x, cz - z); if (d < 1.7 && (!best || d < best.d)) best = { a, d }; }
       if (!best) return; const { a, d } = best, t = a.q.trade, item = { kind: 'visit', s: a.q.id, x, z, d: d * .5, r: 1.6, low: -1 };
-      if (!open(a.q)) { out.push({ ...item, icon: '🌙', label: L('{name}: 문 닫음', { name: a.q.name }), run: () => K.say('이 가게는 {a}시쯤 열어요', { a: a.q.hours[0] }) }); return; }
-      const M = MENU[dishOf(a.q)], [n, w] = M || BAG[t]; out.push({ ...item, icon: M ? M[3] === 'bowl' ? '🍜' : '🥢' : '🛍️', label: L(M ? '{name} 먹기 ({n}원)' : '{name} 사기 ({n}원)', { name: L(n), n: won(w) }), run: () => (M ? eat(a) : buy(a)) });
+      if (!open(a.q)) { out.push({ ...item, icon: '🌙', label: L('{name}: 문 닫음', { name: a.q.name || L('이 가게') }), run: () => K.say('이 가게는 {a}시쯤 열어요', { a: a.q.hours[0] }) }); return; }
+      const M = MENU[dishOf(a.q)]; if (!M && !BAG[t]) return; const [n, w] = M || BAG[t]; out.push({ ...item, icon: M ? M[3] === 'bowl' ? '🍜' : '🥢' : '🛍️', label: L(M ? '{name} 먹기 ({n}원)' : '{name} 사기 ({n}원)', { name: L(n), n: won(w) }), run: () => (M ? eat(a) : buy(a)) });
     },
     step(dt) {
       talk.step?.(dt); const m = meal; if (!m) { if (H.on) { H.begin(0, 0, 0); H.end(); H.on = false; } return; } const job = m.c.job, P = G().st.pos, d = m.dish, held = m.M[3] === 'hand'; H.begin(P.x, P.y, P.z); H.on = true;

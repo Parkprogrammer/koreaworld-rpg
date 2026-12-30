@@ -1,7 +1,7 @@
 // Mangwon market and Mangwon-dong World Cup market, the two covered streets north and south of 망원로. Plan: mangwon-plan.js, roof and floor: mangwon-roof.js.
 import { frame, isOpen, shops } from './mangwon-plan.js';
 import { buildRoof, mesher, roofMaterial } from './mangwon-roof.js';
-import { SHEETS, boardsOf, dress, place, stand } from './mangwon-shops.js';
+import { SHEETS, boardsOf, corner, dress, place, stand } from './mangwon-shops.js';
 import { goodsMaterial } from './kit/sheets.js';
 import { geometryOf, maker } from './kit/build.js';
 import { boards } from './kit/signs.js';
@@ -31,13 +31,13 @@ export function create(K) {
   const mark = () => all.reduce((n, a) => (n * 3 + (open(a.q) ? 1 : 0)) % 1000003, 7);
   // merchants behind their counters, and customers who stand before them and look or wait (추정: about every second shop)
   function serve(n) {
-    served = n; const on = all.filter(a => open(a.q) && roofs.some(r => r.id === a.q.lane)).map(a => ({ a, p: stand(a.q, a.P ||= place(a.q, (x, z) => K.ground(x, z))) }));
+    served = n; const on = all.filter(a => open(a.q) && roofs.some(r => r.id === a.q.lane)).flatMap(a => { a.P ||= place(a.q, (x, z) => K.ground(x, z)); const C = a.C ||= corner(a.q, a.P); return [a, ...(C ? [C] : [])].map(a => ({ a, p: stand(a.q, a.P) })); });
     men.set(on.map(({ a, p }) => ({ id: a.q.id, x: p.x, y: K.ground(p.x, p.z), z: p.z, yaw: p.yaw, trade: a.q.kind, work: a.q.kind === 'food' ? ['prep', 'serve', 'prep', null, 'call'] : undefined })));
     folk.set(on.flatMap(({ a, p }) => [0, 1].flatMap(i => { const h = a.q.h >>> (3 + i * 5); if (h % 10 >= (i ? 2 : 5)) return []; const [x, z] = a.P.at((i ? .75 : -.55) + (h % 7) * .03, (a.q.trade === 'noodle' ? 2.8 : a.q.kind === 'fruit' || a.q.kind === 'greens' ? 2.3 : 2.0) + (h % 5) * .05); return [{ id: `mangwon-guest-${a.q.id}-${i}`, x, y: K.ground(x, z), z, yaw: a.P.yaw + Math.PI + ((h % 9) - 4) * .07, age: 21 + h % 52, sex: h % 5 < 3 ? '여자' : '남자' }]; })));
   }
   function* restock(p) {
     const O = { x: Math.round(p.x), y: G().heightAt(p.x, p.z), z: Math.round(p.z) }, parts = []; let m = maker(O, SHEETS), n = 0;
-    for (const a of all) { if (!roofs.some(r => r.id === a.q.lane)) continue; const P = a.P ||= place(a.q, (x, z) => K.ground(x, z)), [x, z] = P.at(0, 1), d = Math.hypot(x - p.x, z - p.z); if (d > FAR) continue; dress(m, a.q, P, { far: d > NEAR, open: open(a.q) }); n += d < NEAR ? 4 : 1; if (n > 7) { n = 0; yield; parts.push(m.packed()); m = maker(O, SHEETS); yield; } }
+    for (const a of all) { if (!roofs.some(r => r.id === a.q.lane)) continue; const P = a.P ||= place(a.q, (x, z) => K.ground(x, z)), [x, z] = P.at(0, 1), d = Math.hypot(x - p.x, z - p.z); if (d > FAR) continue; dress(m, a.q, P, { far: d > NEAR, open: open(a.q) }); const C = a.C ||= corner(a.q, P); if (C) dress(m, C.q, C.P, { far: d > NEAR, open: open(a.q) }); n += d < NEAR ? 4 : 1; if (n > 7) { n = 0; yield; parts.push(m.packed()); m = maker(O, SHEETS); yield; } }
     if (m.triangles) parts.push(m.packed()); yield; const mesh = new THREE.Mesh(geometryOf(THREE, parts), goods); mesh.position.set(O.x, O.y, O.z); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.name = 'mangwon-goods'; light(mesh.geometry); if (stock) { stock.removeFromParent(); stock.geometry.dispose(); } K.scene.add(stock = mesh); made = { x: p.x, z: p.z, open: mark() };
   }
   return {
