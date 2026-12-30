@@ -95,6 +95,9 @@ try {
     null, { ...table, dep: {} }, overseas,
     corrupt(table, j => j.airports[j.dep.HIN[1]] = 'XXX'),
     corrupt(table, j => j.dep.RSU.pop()),
+    // Wonju is a destination only. Duplicating another valid code here
+    // would silently send Jeju's KO7368 to the wrong airport.
+    corrupt(table, j => j.airports[j.airports.indexOf('WJU')] = 'HIN'),
   ];
   for (const [i, data] of malformed.entries()) {
     const pending = loadTimetable(async () => data);
@@ -104,6 +107,8 @@ try {
     assert.deepEqual(legacy('HIN'), before.HIN);
   }
   const badRows = [
+    // A zero flight number used to show a fallback number as a real departure.
+    ['HIN', 14, 0], ['RSU', 2, 10000],
     ['HIN', 5, table.airports.indexOf('HIN')], ['KUV', 1, table.airports.length],
     ['CJJ', 4, table.dep.CJJ[0] - 1], ['KPO', 0, 1440], ['KWJ', 2, null], ['YNY', 3, 4],
   ];
@@ -139,7 +144,10 @@ try {
     assert.equal(realFlight.hub('ICNT1', 0, instant, 60), null);
     assert.equal(warnings.length, count + 1);
   }
-  for (const [key, terminal, index, value] of [['ICN2', 'ICNT2', 1, -1], ['GMP2', 'GMPINTL', 3, 128]]) {
+  for (const [key, terminal, index, value] of [
+    ['ICN2', 'ICNT2', 1, -1], ['GMP2', 'GMPINTL', 3, 128],
+    ['ICN2', 'ICNT2', 2, 0], ['GMP2', 'GMPINTL', 2, 10000],
+  ]) {
     const count = warnings.length;
     await loadAbroad(async () => corrupt(overseas, j => j.dep[key][index] = value));
     assert.ok(realFlight.hub('ICNT1', 0, instant, 60)?.dest.abroad);

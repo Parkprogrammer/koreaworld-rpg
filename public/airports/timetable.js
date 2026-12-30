@@ -52,8 +52,14 @@ function departures(json,international) {
   if(international) {
     if(!json.cities || typeof json.cities!=='object' || Array.isArray(json.cities))invalid();
   } else {
-    if(!Array.isArray(codes) || !codes.length)invalid();
-    for(const code of codes)if(!airports.some(a=>a.code===code))invalid();
+    // Destination indices are shared by every origin, including routes
+    // to airports with no departures of their own.
+    if(!Array.isArray(codes) || !codes.length || codes.length>airports.length)invalid();
+    // Count each known airport once. A duplicate or unknown code leaves
+    // fewer matches than indices without building a second lookup table.
+    let matches=0;
+    for(const airport of airports)if(codes.includes(airport.code))matches++;
+    if(matches!==codes.length)invalid();
   }
   for(const from of origins) {
     if(!known.includes(from) || !Array.isArray(dep[from]) || !dep[from].length || dep[from].length%4)invalid();
