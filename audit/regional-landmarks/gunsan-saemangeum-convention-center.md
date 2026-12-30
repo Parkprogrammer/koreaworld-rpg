@@ -2,9 +2,9 @@
 
 ![교체 전과 교체 후 / Before and after replacement](gunsan-saemangeum-convention-center-review.jpg)
 
-각 행은 같은 위치와 방향, 화각에서 촬영한 게임 화면이다. 왼쪽은 교체 전 지도(`cd691324a`), 오른쪽은 새 모형(`cfbee72ec`)이다. 위에서부터 본관 정면, 유리벽을 따라 놓인 의자와 화단, 전시동 경사로, 두 건물과 광장의 전경이다.
+각 행은 같은 위치와 방향, 화각에서 촬영한 게임 화면이다. 왼쪽은 교체 전 지도(`6d7f1aaac`), 오른쪽은 새 모형(`b184b164e`)이다. 위에서부터 본관 정면, 유리벽을 따라 놓인 의자와 화단, 전시동 경사로, 두 건물과 광장의 전경이다.
 
-Each row uses the same camera position, direction and field of view. The left column shows the original map (`cd691324a`), the right the new model (`cfbee72ec`). From the top, the rows show the main entrance, the seats and planters along the glass wall, the exhibition ramp and a view across the square to both buildings.
+Each row uses the same camera position, direction and field of view. The left column shows the original map (`6d7f1aaac`), the right the new model (`b184b164e`). From the top, the rows show the main entrance, the seats and planters along the glass wall, the exhibition ramp and a view across the square to both buildings.
 
 맨 아래 줄은 게임 시각 13시, 맑은 날에 촬영했다. 카메라 입력값은 위도 35.9482706, 경도 126.5854178, 방향 -45.75°, 지면 위 88.67m, 상하각 -26.93°, 화각 46.00°다.
 
@@ -49,6 +49,10 @@ The middle of the square stays open for outdoor exhibitions. Low seats and plant
 
 In the first pass, grass and shrubs poked through the paving. The site boundary now keeps automatic ground cover off the square, leaving the planted pots and the trees beside the approach in place.
 
+첫 야간 화면에서는 유리창의 불빛이 광장 벽돌 무늬에 번졌다. 두 무늬 사이에 빛이 나지 않는 여백을 두어 멀리서도 바닥과 유리벽이 갈라져 보이게 했다.
+
+In the first night view, light from the windows bled onto the brick paving. An unlit border between the two textures keeps the brick dark as the camera moves away.
+
 ## 보행과 시야 / Walking and camera clearance
 
 정밀 지형, 빠른 로딩용 지형, 오프라인 지형에서 각각 253개 경로를 왕복했다. 이동 중 총 1,526,886회 검사한 결과 발이 지면에서 떨어진 적은 없었다. 경로에서 20cm 이상 높이가 바뀐 49번은 정밀 지형의 기존 도로 경계와 일치했다.
@@ -65,7 +69,7 @@ Across 287 camera probes at the entrances, the smallest gap from the camera to t
 
 ## 재생성 / Reproduction
 
-GLB 1,279,076 bytes, 18,639 triangles, 2 draws.
+GLB 1,276,828 bytes, 18,639 triangles, 2 draws.
 
 ```sh
 node scripts/gen-gunsan-saemangeum-convention-center.mjs
