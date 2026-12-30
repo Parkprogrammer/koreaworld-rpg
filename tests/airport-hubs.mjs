@@ -100,6 +100,38 @@ function scene(f) {
   const model = buildAirport(T, world, coll, f, clock); model.fill(T, craft, parkedJets);
   return { world, coll, model };
 }
+function checkCoarse(v) {
+  assert.equal(v.far.geometry, v.coarse);
+  const g = v.jets.geometry, p = g.attributes.position, groups = new Map(), cell = [];
+  for (let i = 0; i < p.count; i++) {
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map(x => Math.round(x / 1.3)).join();
+    if (!groups.has(key)) groups.set(key, { id: groups.size, members: [] });
+    const group = groups.get(key);
+    group.members.push(i);
+    cell.push(group.id);
+  }
+  for (const name of ['position', 'color']) {
+    const source = g.attributes[name].array, values = [];
+    for (const { members } of groups.values()) {
+      for (let k = 0; k < 3; k++) {
+        values.push(members.reduce((sum, i) => sum + source[3 * i + k], 0) / members.length);
+      }
+    }
+    assert.deepEqual(v.coarse.attributes[name].array, Float32Array.from(values), 'jet cell mean ' + name);
+  }
+  const index = g.index.array, seen = new Set(), faces = [];
+  let collapsed = 0, duplicates = 0;
+  for (let i = 0; i < index.length; i += 3) {
+    const face = [cell[index[i]], cell[index[i + 1]], cell[index[i + 2]]];
+    if (new Set(face).size < 3) { collapsed++; continue; }
+    const key = face.slice().sort((a, b) => a - b).join();
+    if (seen.has(key)) { duplicates++; continue; }
+    seen.add(key);
+    faces.push(...face);
+  }
+  assert.ok(collapsed && duplicates, 'parked jet exercises collapsed and duplicate faces');
+  assert.deepEqual(Array.from(v.coarse.index.array), faces, 'first face order and winding');
+}
 function journey(f, t) {
   const h = hubOf(f, t), P = h.plan, name = h.key, { world, coll, model } = scene(f), gate = model.boarding, hub = model.hubs, w = hub.walker, said = [];
   const [x0, z0] = point(t, ...P.door.to(0, -8)), st = { pos: new T.Vector3(x0, f.y, z0), car: { pos: new T.Vector3() }, mode: 'walk', onGround: true, camYaw: 0, camPitch: 0, camDist: 0 }, p = st.pos;
@@ -123,6 +155,7 @@ function journey(f, t) {
   }
   for (let i = 0; i < 120 && !w.on; i++) toward(...P.door.to(0, 1), 2);
   assert.ok(w.on && gate.inside && gate.hub, name + ' walk in from the road'); assert.ok(st.hallEye);
+  checkCoarse(hub.view(h));
   assert.equal(gate.block(st, 'airliner', toast), true, 'no aircraft called indoors');
   tick(); assert.equal(w.next.key, 'kiosk');
   const map = indoorPlan({ pos: p, ...st }, null) || hub.map(st, 300); assert.ok(map.floors.length && map.marks.length && map.label === '도착층', name + ' floor plan');
