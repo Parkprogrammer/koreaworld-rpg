@@ -20,15 +20,15 @@ function walker(x, z, dir, age, more = {}) {
 function move(a, dt) {
   const x0 = a.x, z0 = a.z; if (a.wt > 0) a.wt -= dt;
   if (a.st && a.wt > 0) {
-    const s = a.st, r = hypot(s.x - a.x, s.z - a.z), speed = s.v || a.spd, asking = s.scene === 'ask';
-    if (r > (asking ? .0001 : min(.05, speed * dt))) {
+    const s = a.st, r = hypot(s.x - a.x, s.z - a.z), speed = s.v || a.spd, meeting = s.scene === 'ask' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye';
+    if (r > (meeting ? .0001 : min(.05, speed * dt))) {
       const lx = (s.x - a.x) / r, lz = (s.z - a.z) / r;
-      const step = asking ? meetStride(a, lx, lz, r, speed, dt) :
+      const step = meeting ? meetStride(a, lx, lz, r, speed, dt) :
         min(r, speed * dt) * (s.go && r < .8 ? 1 : turnStride(a, lx, lz, dt));
       a.x += lx * step; a.z += lz * step; a.wt += dt; a.gaitMode = 1;
     } else {
       a.x = s.x; a.z = s.z;
-      if (asking) turnStride(a, sin(s.yaw), cos(s.yaw), dt);
+      if (meeting) turnStride(a, sin(s.yaw), cos(s.yaw), dt);
       else a.yaw += atan2(sin(s.yaw - a.yaw), cos(s.yaw - a.yaw)) * min(1, dt * 4);
       a.gaitMode = 0;
     }
@@ -138,6 +138,90 @@ for (const hz of [10, 30, 60]) {
   }
   assert.ok(gap > .7 && gap < 1.09, `${hz} Hz: lost phone out of reach, ${gap} m`);
   assert.ok(!scenes.live.includes(lost));
+}
+
+// Approach from either side, including three people nearly in line.
+// Nobody should have to walk through somebody to get into the picture.
+for (const hz of [10, 60, 120]) for (const sign of [-1, 1]) for (const kind of ['photo', 'selfie', 'bye']) {
+  const peers = sign > 0;
+  const a = walker(0, 8, 1, kind === 'bye' && !peers ? 34 : 26), b = walker(.1 * sign, 9, -1, 25), c = walker(0, 9.8, -1, 38);
+  const all = kind === 'selfie' ? [a,b] : [a,b,c], dt = 1 / hz;
+  // At the end of one shoot, another person blocks the preview spot.
+  let blocked = false, posed = false, seen = false, shots = 0, last;
+  let bows = 0, farewell = 0, answer = 0, previous;
+  const ok = (x,z) => Math.abs(x) < 1.65 && !(blocked && sign*x > .4 && z > 9.5);
+  const scenes = createStreetScenes({ ok, wall:()=>false, rand:()=>.92 });
+  const gap = (a,b) => hypot(a.x-b.x, a.z-b.z);
+  scenes.step(0, 0, all, 0, 0, 15);
+  const scene = scenes.start(kind);
+  assert.equal(scene?.cast[0], a);
+  for (let i = 1; i < 38*hz && scenes.live.includes(scene); i++) {
+    if (kind === 'photo' && sign < 0 && a.act?.name === 'bow') blocked = true;
+    scenes.step(i*dt, dt, all, 0, 0, 15);
+    for (const p of all) if (p.st) {
+      const yaw = p.yaw;
+      assert.ok(move(p, dt) < 1.81);
+      assert.ok(Math.abs(atan2(sin(p.yaw-yaw), cos(p.yaw-yaw))) <= dt*5.201);
+      assert.ok(ok(p.x,p.z));
+    }
+    for (const p of all) for (const q of all)
+      if (p !== q && p.st && q.st) assert.ok(gap(p,q) > .44, kind + ' crossed another walker');
+    if (kind === 'bye') {
+      if (b.act !== last && b.act?.name.startsWith('bow')) bows++;
+      last = b.act;
+      if (b.act?.name === 'bow_deep') posed = true;
+      if (!c.st && a.st?.peer === b && b.st?.peer === a) {
+        const reply = peers ? b : a;
+        if (!farewell && (peers ? a.act?.name === 'wave_small' : b.act?.name === 'bow' && bows === 3)) {
+          farewell = i; previous = reply.act;
+        }
+        if (farewell && !answer && reply.act !== previous && reply.act?.name === 'nod') answer = i;
+      }
+    } else if (a.act?.name === 'selfie') {
+      if (last !== a.act) shots++;
+      last = a.act;
+      assert.equal(a.act.side, sign > 0 ? 'L' : 'R');
+      assert.ok(a.act.arg.pair && a.act.two);
+      assert.ok(sign*b.x > .52 && gap(a,b) < .56);
+      posed = true;
+    } else if (a.act?.name === 'v_sign') {
+      assert.equal(a.act.side, sign > 0 ? 'R' : 'L');
+      assert.equal(b.act.side, sign > 0 ? 'L' : 'R');
+      assert.ok(sign*b.x > .65 && c.act?.name === 'photo');
+      posed = true;
+    } else if (a.act?.name === 'text' && !a.gaitMode && !b.gaitMode && gap(a,b) < .7) {
+      if (kind === 'selfie') assert.equal(a.act.side, last.side);
+      else assert.ok(Math.abs(a.z - (blocked ? 8 : 10.05)) < .02);
+      seen ||= sign*sin(a.yaw) > .25 && sign*sin(b.yaw) < -.6;
+    }
+  }
+  assert.ok(posed && (kind === 'bye' || seen));
+  if (kind === 'bye') {
+    assert.equal(bows, peers ? 2 : 3, 'save the last bow for a senior colleague');
+    assert.ok(farewell && (answer - farewell) / hz >= .2, 'the other colleague answers the wave or bow');
+  }
+  assert.equal(shots, kind === 'selfie' ? 3 : 0);
+  assert.ok(!scenes.live.includes(scene) && !scenes.stats.cancelled);
+}
+
+// A companion holding a cup can still pose. A new action from an
+// interruption belongs to its own event, even between script steps.
+for (const immediate of [true, false]) {
+  const a = walker(0, 8, 1, 25), b = walker(2, 8, -1, 25, { sbg: 4 });
+  const scenes = createStreetScenes({ ok: pave, wall:()=>false, rand:()=>.92 });
+  const all = [a,b];
+  scenes.step(0, 0, all, 0, 0, 15);
+  const s = scenes.start('selfie');
+  for (let i = 1; i < 160 && b.act?.name !== 'v_sign'; i++) {
+    scenes.step(i*.05, .05, all, 0, 0, 15);
+    all.forEach(p => move(p,.05));
+  }
+  assert.equal(b.act?.side, 'R');
+  const replacement = b.act = { name: 'wave', side: 'R' };
+  if (immediate) scenes.leave(b);
+  else scenes.step(8, .05, all, 0, 0, 15);
+  assert.ok(!scenes.live.includes(s) && !a.st && !b.st && !a.act);
+  assert.equal(b.act, replacement);
 }
 
 // With clear space each friend takes a short step, embraces and steps

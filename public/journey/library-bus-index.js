@@ -7,7 +7,7 @@ export const districts = [
   ["전남광주 남구",8,new URL('../data/library-buses/8.json',import.meta.url),[-5814,268625]],
   ["전남광주 북구",9,new URL('../data/library-buses/9.json',import.meta.url),[-4627,265181]],
   ["전남광주 광산구",10,new URL('../data/library-buses/10.json',import.meta.url),[-15950,265187]],
-  ["전남광주 보성군",15,new URL('../data/library-buses/15.json',import.meta.url),[32184,302011]],
+  ["전남광주 보성군",15,new URL('../data/library-buses/15.json',import.meta.url),[32160,302081]],
   ["부산 북구",35,new URL('../data/library-buses/35.json',import.meta.url),[179891,255547]],
   ["부산 금정구",38,new URL('../data/library-buses/38.json',import.meta.url),[186729,258236]],
   ["대구 중구",44,new URL('../data/library-buses/44.json',import.meta.url),[142271,189512]],
