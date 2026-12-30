@@ -31699,17 +31699,17 @@
     {
       "path": "models/heroes/goyang-baekseok-annex.glb",
       "watermarkId": "models/heroes/goyang-baekseok-annex.glb",
-      "sha256": "4ddd6faead70930c40b7aefa3374aabf915ee1000f7290b68866bb3fe636b7b6",
-      "bytes": 152184,
+      "sha256": "255aca583360cfa9f861bf687bb18f99cb9676261cc18c03b21eefd516c78d51",
+      "bytes": 141132,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 622,
-      "matchedBits": 560,
-      "matchRate": 0.900322,
-      "zScore": 19.968,
-      "tris": 3162,
+      "geomBits": 504,
+      "matchedBits": 405,
+      "matchRate": 0.803571,
+      "zScore": 13.6303,
+      "tris": 3168,
       "quantTransforms": [
         {
           "s": [

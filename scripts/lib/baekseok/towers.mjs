@@ -92,41 +92,103 @@ export function annex(L, site) {
 }
 
 const white = 0xeeeae1, silver = 0xc0c3c5, graphite = 0x434b57;
-function offices(L, plan, top, floors, main) {
+
+function hall(L, e, side, x0, x1) {
+  const { b, d } = L, { bar, quad } = e;
+  const n = Math.max(1, Math.round((x1 - x0) / 6.2));
+  const depth = .94;
+  quad(b, x0, x1, -5, 10.95, 0, graphite);
+  for (let j = 0; j < n; j++) {
+    const a = x0 + j * (x1 - x0) / n, c = x0 + (j + 1) * (x1 - x0) / n;
+    storefront(L, e, a + .12, c - .12, -.23, 5.72, (3 * side + j) % 7, .13);
+    L.foyer(b, panel(e, a + .09, c - .09, 5.74, 10.91, .14), 4 + j % 3, 0x91b4bc);
+    const panes = 4;
+    for (let p = 1; p < panes; p++) {
+      const s = a + p * (c - a) / panes;
+      quad(d, s - .043, s + .043, .05, 10.9, .28, iron);
+    }
+    for (const y of [3.47, 5.62, 8.25]) quad(d, a, c, y, y + .14, .29, iron);
+    bar(b, a, a + .6, -.91, 11, 0, depth, silver);
+    quad(d, a, a + .6, -.91, 10.92, depth + .03, white);
+  }
+  bar(b, x1 - .6, x1, -.91, 11, 0, depth, silver);
+}
+
+// The glass hall is three storeys high beneath the larger tower.
+// Expose the deep piers and slim window rails at street level.
+function portico(L, e, i, height) {
+  const { b, d } = L, { len, quad, bar } = e;
+  const bays = len > 45 ? 6 : 4, depth = i === 0 ? 1.64 : .94;
+  const bottom = i === 2 ? 10.94 : -.05;
+  const footing = i === 2 ? bottom : -1.23;
+  quad(b, 0, len, bottom - 5, height, 0, graphite);
+  for (let j = 0; j < bays; j++) {
+    const a = len * j / bays, z = len * (j + 1) / bays;
+    const slot = (j + i) % 6;
+    const windows = (lo, hi, variant) => {
+      L.foyer(b, panel(e, a, z, lo, hi, .13), variant);
+    };
+    if (bottom < 0) {
+      windows(bottom, 5.6, [5, 7, 5, 6, 5, 6][slot]);
+      windows(5.6, 10.97, [6, 7, 5, 6, 7, 7][slot]);
+      for (const y of [3.18, 5.6, 8.23]) quad(d, a, z, y, y + .13, .25, iron);
+    }
+    windows(10.97, height, [7, 6, 5, 7, 7, 7][slot]);
+    bar(b, a, a + .6, footing, height, 0, depth, silver);
+    quad(d, a, a + .6, footing, height, depth + .03, white);
+    const panes = i === 0 ? 8 : 5;
+    for (let k = 1; k < panes; k++) {
+      const x = a + k * (z - a) / panes;
+      quad(d, x - .047, x + .047, bottom, height, .23, iron);
+    }
+    for (const y of [10.95, 13.78, 15.91]) quad(d, a, z, y, y + .12, .25, iron);
+  }
+  bar(b, len - .6, len, footing, height, 0, depth, silver);
+  bar(b, 0, len, height - .51, height, 0, depth + .16, white);
+}
+
+function offices(L, plan, top, main) {
   const { b, d } = L;
-  const lip = top - (main ? 5.4 : 2.1);
+  const sill = main ? 18.2 : 11.4;
+  const band = top - (main ? 5.4 : 2.1);
   walls(plan, (e, i) => {
-    const { len, bar, quad } = e;
-    const long = len > 35;
-    const n = Math.max(3, Math.round(len / (long ? 3.42 : 3.05)));
-    const base = main ? white : 0xdbdcdf;
-    quad(b, 0, len, 10.7, top, 0, base);
-    for (let j = 0; j < n; j++) {
-      const a = len * j / n, t = a + len / n;
-      const pair = (j + i) % 3 === 1;
-      L.panes(b, e, n * i + j, a + .28, t - .28, 11.3, lip, pair ? 1 : 2, floors, 0xc9d6de, .12);
-      quad(b, a - .09, a + .21, 11.2, lip, .21, white);
-      if (main && long && pair) {
-        bar(b, t - .78, t - .11, 11.2, lip, 0, .49, white);
-        for (let k = 0; k < floors; k++) {
-          const y = 11.3 + (k + .66) * (lip - 11.3) / floors;
-          quad(d, t - .68, t - .24, y, y + .95, .57, graphite);
+    const { len, quad, bar } = e;
+    const long = len > 45;
+    quad(b, 0, len, main ? sill : 10.89, top, 0, white);
+    if (main) {
+      portico(L, e, i, sill);
+      // Six texels per atlas unit. Two units make one full storey.
+      const count = long ? 8 : 4, rise = (band - sill) / 16;
+      for (let j = 0; j < count; j++) {
+        const a = j * len / count, z = (j + 1) * len / count;
+        for (let row = 0; row < 16; row += 8) {
+          const u = ((j + i * 5 + (row ? 3 : 0)) % 8) * 6;
+          const y = sill + row * rise;
+          L.pane(b, panel(e, a, z, y, y + 8 * rise, .18), u, u + 6, 4 / 6, 100 / 6);
+        }
+        // Near the pavement the stepped openings also have projecting sills.
+        for (let row = 0; row < 3; row++) for (const [u, v, h] of [[2, 10, 5], [14, 19, 5], [19, 22, 3]]) {
+          const y = sill + (row + h / 12) * rise;
+          const x = a + (z - a) * u / 24, t = a + (z - a) * v / 24;
+          quad(d, x, t, y - .094, y, .31, silver);
+          d.pushQuad(0, e.p(x, y, .18), e.p(x, y, .31), e.p(t, y, .31), e.p(t, y, .18), white, [0, 1, 0]);
         }
       }
-    }
-    for (let k = 0; k < floors; k++) {
-      const y = 11.3 + k * (lip - 11.3) / floors;
-      quad(b, 0, len, y, y + (main ? 1.56 : 1.17), .26, base);
-      quad(d, 0, len, y + .26, y + .41, .36, silver);
-      if (!main || k % 2) continue;
-      quad(d, 0, len, y + .05, y + .26, .39, 0xb7bcbd);
-    }
-    if (main && long) {
-      quad(b, 0, len, lip, top - 1.36, .14, graphite);
-      const count = Math.floor(len / 1.5);
-      for (let j = 0; j < count; j++) {
-        const x = len * (j + .5) / count;
-        quad(d, x, x + .18, lip, top - 1.36, .26, silver);
+      // A dark ribbon rounds the two corners at the top of the long street wall.
+      const a = i === 3 ? len * .63 : 0, z = i === 1 ? len * .37 : len;
+      if (i !== 2) {
+        quad(b, a, z, band, top - 2.04, .14, 0x394e68);
+        const n = Math.round((z - a) / 1.13);
+        for (let j = 1; j < n; j++) {
+          const s = a + j * (z - a) / n;
+          quad(d, s - .05, s + .05, band, top - 2.04, .19, graphite);
+        }
+      }
+    } else {
+      const count = len > 33 ? 16 : 12;
+      for (let j = 0; j < count; j += 4) {
+        const a = j * len / count, z = (j + 4) * len / count, u = 48 + ((i * 3 + j) % 5) * 2;
+        L.pane(b, panel(e, a, z, sill, band, .12), u, u + 8, 4 / 6, 100 / 6);
       }
     }
     quad(b, 0, len, top - .62, top, .16, silver);
@@ -140,30 +202,27 @@ export function cityHall(L, site) {
   const { b, d } = L, { plan, top, ring, farBox } = site;
   walls(plan, (e, i) => {
     const { len, bar, quad } = e;
-    const side = (left, right) => {
-      quad(b, left, right, -5, 11, 0, graphite);
-      const n = Math.max(1, Math.round((right - left) / 5));
-      for (let j = 0; j < n; j++) {
-        const a = left + j * (right - left) / n, c = a + (right - left) / n;
-        storefront(L, e, a + .16, c - .16, -.23, 5.72, (3 * i + j) % 7, .13);
-        L.foyer(b, panel(e, a + .17, c - .17, 6.04, 10.91, .14), (4 * i + j) % 7, 0x93a9b4);
-        bar(b, a - .13, a + .37, -.91, 11, 0, .99, silver);
-        quad(d, a - .13, a + .04, -.91, 10.92, 1.07, white);
-      }
-    };
+    // The portico wraps the long wall and 25 m of each return.
+    // The short end facing the inner court has a 1 m stone pier.
+    if (i === 0) return;
+    if (i === 1) {
+      bar(b, len - 1, len, -5, 11, 0, .43, white);
+      return;
+    }
+    const side = (x, z) => hall(L, e, i, x, z);
     if (i === 5) {
       const m = len * 19 / 63;
       side(0, m - 5);
-      side(m + 5, len);
+      side(m + 5, len - 25);
       entrance(L, e, m, 10, 0, graphite, silver);
       quad(b, m - 5, m + 5, 4.65, 11, 0, graphite);
       storefront(L, e, m - 4.87, m + 4.87, 4.93, 10.78, 4, .14);
     } else side(0, len);
-    bar(b, 0, len, 10.93, 11.14, 0, .84, silver);
+    bar(b, 0, i === 5 ? len - 25 : len, 10.93, 11.14, 0, .84, silver);
   });
   slab(b, plan, 11, graphite);
-  offices(L, ring(wings[0]), top - .64, 17, true);
-  offices(L, ring(wings[1]), 64.36, 12, false);
+  offices(L, ring(wings[0]), top - .64, true);
+  offices(L, ring(wings[1]), 64.36, false);
   for (const [wing, h] of [[wings[0], top], [wings[1], 65]]) {
     walls(ring(wing), e => {
       e.bar(b, 0, e.len, h - .69, h, -.42, .11, white);

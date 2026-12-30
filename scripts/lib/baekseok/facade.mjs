@@ -12,6 +12,77 @@ export function shell(b, plan, lo, hi, finish, cap = roof) {
   slab(b, plan, hi, cap);
 }
 
+// Ground-floor curtain wall. Cool daylight reaches the stone piers.
+// At night long ceiling fittings and one row of transoms stay visible.
+function civicLobby(day, night) {
+  for (let slot = 5; slot <= 7; slot++) {
+    for (let u = 0; u < 32; u++) for (let y = 0; y < 20; y++) {
+      const x = slot * 32 + u, row = y + 4;
+      const pier = u < 2 || u > 29;
+      const span = y === 4 || y === 14;
+      const reflection = Math.max(0, 1 - Math.abs(.25 * (u - slot * 5) - y * .3));
+      const k = (slot - 6) * 6 + reflection * 36 - y * 1.48;
+      const pane = [126 + k, 155 + k, 164 + k];
+      paint(day, x, row, pier || span ? [65, 87, 93] : pane);
+      const west = u < 16;
+      const lamp = y === 6 && (slot === 5 && u > 7 && u < 15 || slot === 6 && u > 19 && u < 25);
+      const desk = y > 11 && y < 15 && (slot === 5 ? u > 10 && u < 24 : slot === 6 && u > 17 && u < 23);
+      const light = slot === 7 ? .086 : slot === 5 ? (west ? .41 : .31) : (west ? .14 : .33);
+      const vertical = .39 + .63 * Math.max(0, 1 - Math.abs(y - 6) / 9);
+      const glow = pier || span ? .028 : lamp ? .83 : desk ? .46 :
+        light * vertical * (u % 8 === 0 ? .53 : 1) + .072 * reflection;
+      const tint = slot === 7 ? [161, 195, 228] : [251, 220, 176];
+      paint(night, x, row, tint.map(c => glow * c));
+    }
+  }
+  // Leave a four-texel margin for lower mip levels at both ends of
+  // the white wall. The lamp swatches are immediately across the seam.
+  for (let x = 0; x < 256; x++) for (let r = 0; r < 4; r++) {
+    for (const y of [24 + r, 124 + r]) {
+      paint(day, x, y, [241, 239, 232]);
+      paint(night, x, y, [0, 0, 0]);
+    }
+  }
+}
+
+// The tall wing has two stepped openings per bay. One post drops
+// below its neighbour while the opposite post rises above the sill.
+// Eight rows repeat above the midline with a different horizontal offset.
+// The right quarter holds the other wing's narrow vertical windows.
+function civicGlass(L, rng) {
+  const { day, night } = L;
+  civicLobby(day, night);
+  function tile(x, y, glass, amount, seam, edge) {
+    const k = seam ? 14 : 0;
+    const shade = edge ? .56 : .97;
+    const wall = [241 - k, 239 - k, 232 - k];
+    paint(day, x, y, glass ? [49, 72, 89].map(c => c * shade) : wall);
+    paint(night, x, y, glass ? [195, 223, 248].map(c => amount * c * shade) : [0, 0, 0]);
+  }
+  for (let bay = 0; bay < 8; bay++) {
+    for (let j = 0; j < 8; j++) {
+      const level = () => rng() < .23 ? .3 + .48 * rng() : .005;
+      const glow = [level(), level()];
+      for (let v = 0; v < 12; v++) for (let u = 0; u < 24; u++) {
+        const leg = u >= 2 && u < 5 && v >= 3 && v < 7 ||
+          u >= 19 && u < 22 && v >= 5 && v < 9;
+        const rail = (u >= 5 && u < 10 || u >= 14 && u < 19) && v >= 5 && v < 7;
+        const x = bay * 24 + 23 - u, y = 123 - j * 12 - v;
+        const seam = !(u % 6) || !(v % 4);
+        tile(x, y, leg || rail, glow[+(u >= 12)], seam, v === 6 || v === 8 || u === 4 || u === 19);
+      }
+    }
+    for (let j = 0; j < 12; j++) {
+      const glow = rng() < .2 ? .44 + rng() * .33 : .01;
+      for (let v = 0; v < 8; v++) for (let u = 0; u < 8; u++) {
+        const glass = u >= 2 && u < 6 && v >= 1 && v < 7;
+        tile(192 + 8 * bay + u, 123 - j * 8 - v, glass, glow, !u || !v, v === 6 || u === 2);
+      }
+    }
+  }
+  return L;
+}
+
 // A compact pair of 256 by 128 maps carries the entire elevation.
 // The eighth storefront swatch is used for masonry. Night lighting is
 // precomputed from each room group, with the shopfronts lit separately.
@@ -22,7 +93,7 @@ export function buildKit(site) {
   const rows = site.number === 1 ? 8 : 17, pixels = 6;
   const L = leveledGlass({ rows, pixels, height: 128, nightWidth: 256 });
   const { day, night } = L, rng = mulberry32(site.number * 379);
-  const civic = site.number === 3;
+  if (site.number === 3) return civicGlass(L, rng);
   for (let j = 0; j < 20; j++) {
     for (let i = 0; i < 32; i++) {
       const band = (i + 3 * ((j >> 1) % 2)) % 7;
@@ -34,7 +105,7 @@ export function buildKit(site) {
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < 64; i++) {
       const shade = 2 * j + Math.round(rng() * 29);
-      const on = rng() < (civic ? .19 : .27), warm = !civic && rng() < .66;
+      const on = rng() < .27, warm = rng() < .66;
       for (let v = 0; v < pixels; v++) {
         for (let u = 0; u < 4; u++) {
           const x = 4 * i + u, y = 127 - pixels * j - v;
@@ -49,7 +120,7 @@ export function buildKit(site) {
     }
   }
   const panes = (k, e, i, a, b, lo, hi, n, levels, tint = 0xffffff, off = 0) => {
-    if (n < 1 || n >= 64 || levels < 1 || levels > (civic ? 17 : 16)) throw Error('Window range');
+    if (n < 1 || n >= 64 || levels < 1 || levels > 16) throw Error('Window range');
     for (let row = 0; row < levels; row += rows) {
       const stop = Math.min(row + rows, levels);
       const y = k => lo + k * (hi - lo) / levels;

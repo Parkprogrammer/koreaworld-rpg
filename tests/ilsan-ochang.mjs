@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { inspectGlb } from '../public/contribute/asset-checks.mjs';
 import { validateBytes } from 'gltf-validator';
+import { district } from '../scripts/lib/baekseok/sites.mjs';
+import { readSurfaces } from './lib/packed-surfaces.mjs';
 import { ground } from '../scripts/lib/baekseok/green.mjs';
 import { checkBlock, checkApproach } from './lib/landmark-block.mjs';
 
@@ -59,6 +61,27 @@ for (const [i, id] of street.entries()) {
     id + ' no collapsed corners after clipping to the terrain grid');
   assert.equal(trees.filter(p => p[3] === '지방 랜드마크 ' + site.name).length, 1);
 }
+// The taller wing stands on seven deep piers. Both mesh levels must
+// leave all six bays open up to the underside of the stone wall.
+const { id: civicId, point } = district.find(site => site.number === 3);
+const civic = await readSurfaces(civicId);
+for (const standard of [false, true]) {
+  for (let j = 0; j < 6; j++) {
+    const v = -14 - (j + .5) * 9.5;
+    const [x, z] = point([-99.1, v]);
+    assert.ok(Math.abs(civic(x, 3, z, 0, 1, 0, standard) - 14.69) < .04,
+      civicId + ' three levels of glass in bay ' + j);
+  }
+  for (let j = 0; j <= 6; j++) {
+    const v = -14 - j * 9.5 + (j === 6 ? .3 : -.3);
+    const [x, z] = point([-101, v]), [u, w] = point([-98, v]);
+    for (const y of [2, 15]) {
+      const depth = civic(x, y, z, u - x, 0, w - z, standard);
+      assert.ok(Math.abs(depth - 1.36) < .06, civicId + ' continuous pier ' + j);
+    }
+  }
+}
+
 const all = ids.concat(street);
 
 // The last four metres into each porch, along the outward normal.
