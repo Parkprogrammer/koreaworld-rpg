@@ -1187,6 +1187,16 @@ Search for **Songgok-ri Orchard, Kwail County**. Walk between the cases and turn
 
 Two workers sort apples between 7.30 am and 5.30 pm in the harvest season. They leave in rain, snow or storms. With reduced motion on, each holds an apple still. [Location and photographs](NORTH_PHOTOS.md#songgok)
 
+### 청진 사봉 전차정류장 / Sabong tram stop, Chongjin
+
+**청진 사봉 전차정류장**을 찾아가면 상점과 선로 사이의 보도에 선다. 가로수와 흰 사슬을 따라 걸으면 일용품점 진열대에 보온병과 대야가 보인다. 모퉁이에서 리발소 옆으로 돌아가면 상가 뒤편 길이 나온다. 맞은편 살림집 1층 창가에는 작은 화분들이 줄지어 있고 위층 녹색 난간에는 이불이 걸려 있다.
+
+청진 전차가 가까이 멈추면 출입문 세 곳에서 문짝 네 개씩 양옆으로 접힌다. 오전 6시부터 오후 6시 사이에는 자전거에 짐을 싣고 상가를 도는 주민도 볼 수 있다. 비나 눈이 오거나 폭풍이 불면 자전거가 다니지 않는다. 동작 줄이기 설정에서는 자전거가 정지하고 문이 닫혀 있다. [위치와 사진 자료](NORTH_PHOTOS.md#sabong)
+
+Search for **Sabong tram stop, Chongjin**. Follow the chain fence along the pavement between the shops and the tracks. Look for flasks and basins in the window and turn past the barber to find the lane at the back. Across the tracks, look for potted plants on the windowsills and quilts draped over the green balcony rails.
+
+Watch the four folding leaves at each of the three doors when a tram stops nearby. A cyclist with a parcel on the rear rack rides around the shops from 6 am to 6 pm, except in rain, snow and storms. Reduced motion holds the cyclist still and keeps the doors shut. [Location and photographs](NORTH_PHOTOS.md#sabong)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
