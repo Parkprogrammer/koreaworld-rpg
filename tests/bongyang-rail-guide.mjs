@@ -12,7 +12,7 @@ const places = source.stations.filter(([, , , en]) => en !== BONGYANG.en)
 const ids = new Map(places.map((place, id) => [place[0], id]));
 const page = {
   v: 1,
-  from: [BONGYANG.name, BONGYANG.x, BONGYANG.z],
+  from: [BONGYANG.name, '기차역', 'p', BONGYANG.x, BONGYANG.z],
   places,
   trips: source.trains.flatMap(([type, number, mask, , stops]) => {
     const at = stops.findIndex(([id]) => id === sourceBongyang);
@@ -40,11 +40,16 @@ test('요일 마스크를 적용하고 출발 시각과 경유지 순서를 보�
 
 test('봉양역 경유지 요약은 중복 정차를 합치고 운행하지 않는 요일을 제외한다', () => {
   const monday = bongyangWaypoints(page, 1, 64);
-  // Three Cheongnyangni trains call at Deokso. Only 1601 and 1673
-  // continue beyond Jecheon, so its three terminating trains do not count.
+  // Three Cheongnyangni trains call at each of these intermediate stations.
+  // The three Jecheon-terminating trains have no onward via stop and do not count.
+  assert.deepEqual(monday.filter(stop => stop.count === 3).map(stop => stop.name), [
+    '덕소', '매곡', '삼산', '서원주', '석불', '양동', '양평', '용문', '원주', '일신', '지평',
+  ]);
   assert.equal(monday[0].name, '덕소');
   assert.equal(monday[0].count, 3);
   assert.deepEqual(monday.filter(stop => stop.name === '제천').map(stop => stop.count), [2]);
+  const terminators = bongyangDepartures(page, 1).filter(row => [1651, 1751, 1757].includes(row.number));
+  assert.deepEqual(terminators.map(row => row.via), [[], [], []]);
   assert.deepEqual(bongyangWaypoints(page, 0, 64).filter(stop => stop.name === '덕소').map(stop => stop.count), [2]);
   assert.equal(bongyangDepartures(page, 0).length, 8);
   const guide = bongyangGuide(page, 1, 3);
