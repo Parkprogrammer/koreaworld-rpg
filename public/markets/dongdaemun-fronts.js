@@ -2,9 +2,9 @@
 import { shade } from './dongdaemun-art.js';
 import { awning, cartons, bolt, pick, CLOTHS } from './dongdaemun-things.js';
 const { round, max, min, floor } = Math;
-/** the open front of a shop between x - w/2 and x + w/2: goods to the ceiling, a table with trays or folded cloth, bolts that lean on it */
-export function front(B, r, x, w, h, kinds, z = .06) {
-  B.face(x, 0, z, w, h, '#171513'); const n = max(1, round(w / 1.7)), e = w / n; for (let k = 0; k < n; k++) { const t = kinds[k % kinds.length], hang = t === 'swatch' || t === 'drapes'; if (!t) continue; B.wall(t, x - w / 2 + e * (k + .5), hang ? .62 : .08, z + .02, e - .05, min(h - .1 - (hang ? .54 : 0), 2.5), r(), '#d2cdc4'); if (hang) B.wall('bolts', x - w / 2 + e * (k + .5), .04, z + .03, e - .05, .56, r()); }
+/** the open front of a shop between x - w/2 and x + w/2, '' for a part behind a dark shutter: goods to the ceiling, a table with trays or folded cloth, bolts that lean on it */
+export function front(B, r, x, w, h, kinds, z = .06, steel = '#6b7180') {
+  B.face(x, 0, z, w, h, '#171513'); const n = max(1, round(w / 1.7)), e = w / n; for (let k = 0; k < n; k++) { const t = kinds[k % kinds.length], hang = t === 'swatch' || t === 'drapes'; if (!t) { B.face(x - w / 2 + e * (k + .5), 0, z + .02, e - .05, h, steel, B.pic('shutter')); continue; } B.wall(t, x - w / 2 + e * (k + .5), hang ? .62 : .08, z + .02, e - .05, min(h - .1 - (hang ? .54 : 0), 2.5), r(), '#d2cdc4'); if (hang) B.wall('bolts', x - w / 2 + e * (k + .5), .04, z + .03, e - .05, .56, r()); }
   for (const s of [-1, 1]) B.box(x + s * w / 2, 0, z + .04, .08, h, .1, '#9ba0a3', { sides: 'flr' }); B.box(x, h - .06, z + .04, w, .08, .1, '#9ba0a3', { sides: 'fu' });
   for (let k = -1; k < 2; k += 2) B.box(x + k * w * .22, h - .12, z + .3, min(.9, w * .4), .04, .1, '#fffdf4', { sides: 'flrbu', glow: true });
 }
@@ -27,7 +27,7 @@ export function glass(B, r, x, w, h, goods, { frame = '#9aa0a3', door = .5, pape
 export function shutters(B, r, x, w, h, hex = '#e3e6e6', half = false) { const n = max(1, round(w / 2.5)); for (let k = 0; k < n; k++) { const c = x - w / 2 + w * (k + .5) / n, up = half && k === 0 ? 1.5 : 0; if (up) B.face(c, 0, .05, w / n, up, '#17181a').wall('cartons', c, .04, .056, w / n - .2, 1.1, r(), '#a59a88'); B.face(c, up, .07, w / n - .05, h - up, hex, B.pic('shutter', 0, up / h, 1, 1)); B.box(c + w / n / 2, 0, .09, .07, h, .1, '#b9bdbe', { sides: 'flr' }); } B.box(x, h - .28, .16, w, .28, .24, shade(hex, .9), { sides: 'flrtu' }); }
 /** the grey stone pillar between two shops of the south side, with a round lamp on top */
 export function pillar(B, x, w = .74, lamp = true) { B.box(x, 0, .22, w, 3.72, .44, '#8f9593').box(x, 3.72, .24, w + .2, .14, .56, '#a3a8a5', { sides: 'flrtu' }); for (const y of [1.2, 2.5]) B.box(x, y, .225, w + .01, .012, .445, '#6f7573', { sides: 'flr' }); if (lamp) { B.box(x, 3.86, .24, .16, .28, .16, '#24262a').rod([x, 4.14, .24], [x, 4.42, .3], .014, .014, 4, '#24262a').rod([x, 4.42, .32], [x, 4.6, .34], .1, .16, 8, '#f4f1e2', null, null, true).rod([x, 4.6, .34], [x, 4.72, .35], .16, .06, 8, '#f4f1e2', '#f4f1e2', null, true); } }
-const SIDE = { mg: '#8fa4bd', dental: '#77756a', sena: '#8a6a6a', yeongchang: '#6a7f72', hibest: '#4f7f6a', tk: '#a5a392', sinbal: '#b9b6ac', money: '#6a6a70' };
+const SIDE = { mg: '#8fa4bd', dental: '#77756a', sena: '#8a6a6a', yeongchang: '#6a7f72', hibest: '#4f7f6a', tk: '#a5a392', money: '#6a6a70' };
 /** a real sign in its real size (k: pressed a little when the wall is shorter), on a box that covers what the map has there */
 export function hangSign(B, n, x, y, k = 1, out = .34, deep = .09) {
   const [w, h] = B.size(n).map(v => v * k); if (!B.flat1(n)) return B.cut(n, x - w / 2, y, out, h, .06, SIDE[n] || '#5d5c58');

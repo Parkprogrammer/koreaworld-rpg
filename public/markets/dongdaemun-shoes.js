@@ -59,7 +59,7 @@ export function build(K) {
     }
     // a white pipe along the wall over the outer units
     for (let k = 0; k < m; k++) { S.at(S.x0 + (S.x1 - S.x0) * (k + .5) / m); B.rod([-w / 2, 5.72, .17], [w / 2, 5.72, .17], .035, .035, 5, '#dfe2e2'); }
-    if (key === 'A') { for (const [n, x, y, o] of [['money', 2840.6, 7.3, .14], ['joeun', 2852, 1.75, 1.72], ['ace', 2864.2, 1.95, 1.72], ['sinbal', 2869, 7.15, .11], ['seven', 2900.4, 7.15, .2], ['grego', 2926, 5.75, .16]]) { S.at(x); if (o > 1) { const [w, h] = B.size(n); B.face(0, y, o, w, h, '#ffffff', B.pic(n), true).quad([w / 2, y, o - .02], [-w / 2, y, o - .02], [-w / 2, y + h, o - .02], [w / 2, y + h, o - .02], B.tint(n)); } else hangSign(B, n, 0, y, 1, o, n === 'grego' ? .03 : .09); } }
+    if (key === 'A') { for (const [n, x, y, o] of [['money', 2840.6, 7.3, .14], ['joeun', 2852, 1.75, 1.72], ['ace', 2864.2, 1.95, 2.02], ['sinbal', 2869, 7.15, .11], ['seven', 2900.4, 7.15, .2], ['grego', 2926, 5.75, .16]]) { S.at(x); if (n === 'sinbal') { const [w, h] = B.size(n); B.face(0, y, .128, w, h, '#ffffff', B.pic(n), true); } else if (o > 1) { const [w, h] = B.size(n); B.face(0, y, o, w, h, '#ffffff', B.pic(n), true).quad([w / 2, y, o - .02], [-w / 2, y, o - .02], [-w / 2, y + h, o - .02], [w / 2, y + h, o - .02], B.tint(n)); } else hangSign(B, n, 0, y, 1, o, n === 'grego' ? .03 : .09); } }
     else { S.at(3121.5); B.box(0, 6.95, .16, 51.4, 1.64, .3, '#3b4a44', { sides: 'lrtu' }).wall('slat', 0, 6.95, .315, 51.4, 1.64); for (const [n, x] of [['nameC1', 3104.6], ['nameC2', 3122.3], ['nameC3', 3139.6]]) { S.at(x); hangSign(B, n, 0, n === 'nameC3' ? 7.3 : 7.18, n === 'nameC2' ? .98 : 1, .33); } }
   }
   seats(B, folk); return { B, solids, folk, spots, name: 'dongdaemun-shoe-arcade' };
