@@ -34766,5 +34766,15 @@
   "잠깐 쉬다 가세요?": "Taking a break?",
   "네, 카페에 들르려고요.": "Yes, I'm stopping at a cafe.",
   "네, 공원에서 바람 좀 쐬려고요.": "Yes, getting some fresh air in the park.",
-  "마주칠 때마다 얘기를 조금씩 나누다 보니 친구가 됐어요.": "I made a friend just by stopping to talk whenever we crossed paths."
+  "마주칠 때마다 얘기를 조금씩 나누다 보니 친구가 됐어요.": "I made a friend just by stopping to talk whenever we crossed paths.",
+  "공동 식사": "Shared meal",
+  "성인 관계": "Adult relationship",
+  "가족 연쇄": "Family chain",
+  "시군 생활": "County life",
+  "{0} 완료 · {1} · +{2} 지역생활 포인트": "{0} complete · {1} · +{2} county life points",
+  "{0}에서 함께 식탁을 차렸습니다.": "You shared a meal with {0}.",
+  "{0} {1}을 시작합니다. 동행 NPC를 찾아 이동하세요.": "Starting {0} {1}. Find an accompanying NPC and travel there.",
+  "{0} 도착 · 동행 NPC와 상호작용하세요.": "Arrived at {0} · Interact with the accompanying NPC.",
+  "{0} 저장본을 복원했습니다.": "Restored the {0} save.",
+  "시군 생활 시작": "Start county life"
 }
