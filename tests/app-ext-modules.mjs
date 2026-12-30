@@ -1739,8 +1739,8 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/road-models.js') {
     // Road and pavement props: the modelling kit, the switch between their three versions and their weathering.
     assert.deepEqual(imps, ['./prop-shape.js', './prop-levels.js', './prop-wear.js', '../props-ext/lane-lamps.js', '../props-ext/site-lamps.js']);
-  } else if (f === 'public/app-ext/prop-levels.js') {
-    // The planes of the view, shared with the street boxes.
+  } else if (f === 'public/app-ext/prop-levels.js' || f === 'public/app-ext/zones.js') {
+    // The campus and road props share visibility checks with street boxes.
     assert.deepEqual(imps, ['../props-ext/view-cull.js']);
   } else if (f === 'public/app-ext/small-cockpit.js') {
     // Cockpit fittings of the light plane and the helicopter: the interior modelling kit and the switch panels.
