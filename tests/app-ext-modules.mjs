@@ -1436,6 +1436,10 @@ for (const f of walk('public/app-ext')) {
       assert.equal(staticCount, imps.length, f);
     }
     for (const spec of imps) assert.ok(fs.existsSync(new URL(spec, new URL('../' + f, import.meta.url))));
+  } else if (f === 'public/app-ext/regional/access/bongyang-guide.js') {
+    // This leaf is intentionally data-only: rail-pairs loads it on demand,
+    // and it must remain an explicit empty edge rather than an unlisted file.
+    assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/search-civic.js') {
     // The on-demand adapter shares the existing coverage and tile cache.
     assert.deepEqual(imps, ['./search-civic-query.js', './regional/education.js', './regional/play.js', './regional/nearby.js', '../lib/civic-kr.js', '../lib/civic-kr-core.js']);
