@@ -3,13 +3,28 @@ import { distance } from '../trails/line.js';
 // The register is capped at 900 points. Keep only source indices and
 // exact distances between draws, materializing rows for the visible page.
 export function rank(points, { road, required, origin }, matches) {
-  const order = new Uint16Array(points.length);
+  // A narrow search should not retain a full register of distances.
+  // Keep at most 32 indices before switching to the packed representation.
+  let order = matches || road || required ? [] : new Uint16Array(points.length);
   let length = 0;
   for (let i = 0; i < points.length; i++) {
     const point = points[i];
     if (road && road !== point.road) continue;
     if ((point.mask & required) !== required || (matches && !matches(point))) continue;
+    if (length === 32 && Array.isArray(order)) {
+      const packed = new Uint16Array(points.length);
+      packed.set(order);
+      order = packed;
+    }
     order[length++] = i;
+  }
+  if (Array.isArray(order)) {
+    for (let i = 0; i < length; i++) {
+      const point = points[order[i]];
+      order[i] = { point, metres: origin ? distance(origin, point) : null };
+    }
+    if (origin) order.sort((a, b) => a.metres - b.metres);
+    return order;
   }
   const ranges = origin && length ? new Float64Array(points.length) : null;
   let pending = length;
