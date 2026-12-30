@@ -54,10 +54,10 @@ export function create(K) {
     },
     offers(S, offer) {
       const a = action(false);
-      offer(a.x, a.z, a.r, a.icon, a.label, a.run, fare);
+      if (a) offer(a.x, a.z, a.r, a.icon, a.label, a.run, fare);
       if (onDeck()) return;
       const x = e.x + R.BOOTH.x, z = e.z + R.BOOTH.z, debt = !!K.kept.owed, r = debt ? 3.2 : 2.2;
-      if ((debt || running() && !K.kept.ticket) && Math.hypot(S.P.x - x, S.P.z - z) < r) {
+      if ((debt || canSell(K.kept)) && Math.hypot(S.P.x - x, S.P.z - z) < r) {
         const current = onVisit(K), day = S.day.n;
         const here = () => current() && day === S.day.n && K.onFoot() && !onDeck() && Math.hypot(S.P.x - x, S.P.z - z) < r;
         offer(x, z, r, '🎫', debt ? '뱃삯 {w}원 내기' : '갯배 표 사기 {w}원', payment(debt, here), fare);
@@ -70,14 +70,20 @@ export function create(K) {
   const fare = { w: R.FARE };
   let fareRevision = 0;
   const running = () => R.running(S.day.m, S.day.h) && G().weather?.mode !== 'storm';
+  // A tap to settle the outward fare must not also buy the return.
+  // The same passenger can step from the deck to the booth between taps.
+  const returnAfter = new WeakMap();
+  const canSell = k => !k.owed && !k.ticket && S.t >= (returnAfter.get(k) || 0) && running();
   const onDeck = () => !!deck && solidsOf()?.under(S.P) === deck && K.onFoot();
   const wait = () => K.say('⛴️ 선착장에 배가 닿으면 탈 수 있습니다');
   S.direct?.(offer => {
     const a = action(true);
-    offer(a.icon, a.label, a.run, fare);
+    if (a) offer(a.icon, a.label, a.run, fare);
   });
   S.guide?.(() => {
-    const { x, z, r, label } = action(false);
+    const a = action(false);
+    if (!a) return null;
+    const { x, z, r, label } = a;
     return { x, z, r, label: K.L(label, fare) };
   });
   // The market side takes no money. Pay on arrival at the village, then
@@ -94,7 +100,7 @@ export function create(K) {
     if (!running()) return choice('⛴️', '갯배 안내 보기', about);
     if (raft.side !== side || !deck) return choice('⛴️', '갯배 기다리기', wait);
     const ready = () => here() && raft.side === side && running() && deck;
-    if (side === 1 && !k.ticket) return choice('🎫', '갯배 표 사기 {w}원', payment(false, ready, !afloat));
+    if (side === 1 && !k.ticket) return canSell(k) ? choice('🎫', '갯배 표 사기 {w}원', payment(false, ready, !afloat)) : null;
     if (afloat) return choice('🪝', '쇠줄 당기기', () => { if (ready() && (side < 0 || k.ticket)) pull(); });
     return choice('⛴️', side < 0 ? '갯배 타기 (도착 후 {w}원)' : '갯배 타기', () => {
       if (ready() && (side < 0 || k.ticket)) board();
@@ -136,7 +142,7 @@ export function create(K) {
     const k = K.kept, landing = e, boat = deck, revision = fareRevision;
     return () => S.act(async live => {
       const present = () => live() && landing === e && deck === boat && K.kept === k && here();
-      const valid = () => revision === fareRevision && present() && (debt ? !!k.owed : !k.owed && !k.ticket && running());
+      const valid = () => revision === fareRevision && present() && (debt ? !!k.owed : canSell(k));
       if (!valid()) return;
       if (!await K.pay(R.FARE, valid)) {
         if (valid()) K.say('뱃삯이 모자랍니다. {w}원입니다', fare);
@@ -145,7 +151,7 @@ export function create(K) {
       // K.pay validates immediately before debit. A late departure cancels
       // boarding, never the paid ticket or the settlement.
       fareRevision++;
-      if (debt) delete k.owed;
+      if (debt) { delete k.owed; returnAfter.set(k, S.t + .75); }
       else k.ticket = 1;
       K.save();
       if (!present()) return;

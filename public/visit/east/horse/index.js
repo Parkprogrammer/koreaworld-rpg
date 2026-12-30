@@ -63,7 +63,8 @@ export async function create(K) {
   };
   const ready = () => S.on && !me && spot.x != null && K.onFoot();
   const near = direct => ready() && (direct ? direct() : hypot(S.P.x - spot.x, S.P.z - spot.z) < radius);
-  const canDismount = r => me === r && S.ride === r.ride && G().st.mode === 'walk' && !moved(r.ride.o) && r.h.m.v < .4;
+  // Let the rider settle in the saddle before the same input can get off.
+  const canDismount = r => me === r && S.ride === r.ride && S.t >= r.dismountAt && G().st.mode === 'walk' && !moved(r.ride.o) && r.h.m.v < .4;
   const say = (text, slots, gap = 0) => { if (S.t - told < gap) return; told = S.t; K.say(text, slots); };
   /** a horse back at the rail, at once */
   function back(h) { const [x, z] = stand(h.i), m = h.m; m.x = x; m.z = z; m.yaw = PI; m.v = 0; m.want = 0; m.rate = 0; m.auto = m.stuck = false; }
@@ -101,7 +102,7 @@ export async function create(K) {
     return S.buy(spot, radius, course.won, valid, () => { if (valid()) saddle(h, kind, course); });
   }
   function saddle(h, kind, course) {
-    const m = h.m, gear = { is: 'horse', lean: 0 }, arg = { saddle: P.seat, lean: 0 }, r = { h, kind, ride: null, gone: false }; m.far = 0; m.top = 0;
+    const m = h.m, gear = { is: 'horse', lean: 0 }, arg = { saddle: P.seat, lean: 0 }, r = { h, kind, ride: null, gone: false, dismountAt: S.t + .75 }; m.far = 0; m.top = 0;
     r.ride = startRide(S, {
       sit: 0, doing: 'horse', arg, gear, free: Infinity,
       place(dt, o) {

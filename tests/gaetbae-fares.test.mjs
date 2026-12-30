@@ -54,6 +54,7 @@ test('a paid booth offer cannot charge again after the payment lock clears', asy
 
 test('settling a crossing does not turn a repeated debt action into a new sale', async t => {
   const { W, fare, pay, won, book } = await landing(t);
+  const previousSale = fare();
   book.owed = 1;
   W.go(x + BOOTH.x - 2.8, z + BOOTH.z);
   const debt = fare();
@@ -63,9 +64,26 @@ test('settling a crossing does not turn a repeated debt action into a new sale',
   await pay(debt);
   assert.equal(book.ticket, undefined);
   assert.equal(W.won, won - FARE);
+  W.run(.2);
+  assert.equal(fare(), undefined, 'the next tap at the booth must not buy the return ticket');
+  W.run(.6);
+  await pay(debt);
+  await pay(previousSale);
+  assert.equal(W.won, won - FARE);
   await pay(fare());
   assert.equal(book.ticket, 1);
   assert.equal(W.won, won - 2 * FARE);
+});
+
+test('the brief pause after settling belongs only to this passenger', async t => {
+  const { W, fare, pay, won, book } = await landing(t);
+  book.owed = 1;
+  await pay(fare());
+  W.K.kept = {};
+  await pay(fare());
+  assert.equal(W.won, won - 2 * FARE);
+  assert.equal(W.K.kept.ticket, 1);
+  assert.ok(!book.ticket && !book.owed);
 });
 
 for (const [name, leave] of [

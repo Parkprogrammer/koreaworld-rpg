@@ -16,6 +16,9 @@ export function create(K) {
   const { G, THREE } = K, at = K.xz(36.576574, 128.761001), light = createShow(), jets = createShow(), fleet = []; let y0 = 0, dock = null, art = null, spray = null, work = -1, mine = null, seen = 0, lap = 0;
   const W = (u, side) => { const [x, z] = R.along(u, side); return [at[0] + x, at[1] + z]; }, wet = (x, z) => G().coverAt(x, z) === 3, piers = [];
   const free = (x, z) => wet(x, z) && !piers.some(([a, b, r]) => hypot(x - a, z - b) < r) && (hypot(x - at[0], z - at[1]) < 260);
+  // The paid ride starts within docking range. Ignore boarding taps
+  // carried over to the next prompt, without delaying a forced stop.
+  const canLand = boat => boat && mine === boat && boat.left <= R.HIRE - .75;
   const S = createSite(K, {
     at, r: 90, seen: 520,
     *build(S, T) {
@@ -44,7 +47,8 @@ export function create(K) {
     offers(S, offer) {
       if (S.ride) {
         const p = S.P, boat = mine;
-        const land = () => { if (boat === mine && S.ride) { S.ride.stop(); sound('slosh', .5); } };
+        if (!canLand(boat)) return;
+        const land = () => { if (canLand(boat) && S.ride) { S.ride.stop(); sound('slosh', .5); } };
         if (hypot(boat.x - dock.wx, boat.z - dock.wz) < 9) offer(p.x, p.z, 1, '⚓', '배 대고 내리기', land);
         else if (boat.left < R.HIRE - 5) offer(p.x, p.z, 1, '🌙', '나루로 돌아가기', land);
         return;

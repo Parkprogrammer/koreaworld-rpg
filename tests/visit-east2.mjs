@@ -292,6 +292,7 @@ async function tripTo(id, ...at) {
 }
 {
   const w = await tripTo('moonbridge', 2026, 12, 26, 20.5), d = w.P.dock;
+  w.K.onFoot = () => !w.G.st.seat;
   const offer = w.first(); assert.equal(offer.label, w.P.destination().label); assert.ok(offer.label.includes(Moon.PRICE.toLocaleString()));
   const wetting = offer.run(); w.G.weather.mode = 'rain'; await wetting; assert.match(w.said.at(-1), /비나 눈/);
   w.G.weather.mode = 'clear'; w.set(2026, 12, 26, 10).run(1); await w.first().run(); assert.match(w.said.at(-1), /토요일/);
@@ -301,9 +302,27 @@ async function tripTo(id, ...at) {
   const wallet = w.won; w.won = 0; await w.first().run(); assert.ok(!w.P.mine && !w.P.ride); w.won = wallet;
   const buy = w.first(); await Promise.all([buy.run(), buy.run()]); assert.equal(w.won, 1e6 - Moon.PRICE);
   assert.ok(w.P.mine && w.P.ride); w.G.camera.rotation.set(0, d.yaw + Math.PI, 0); w.G.camera.updateMatrixWorld();
-  for (let i = 0; i < 240; i++) w.G.st.seat(.05);
+  // The city refreshes its prompt every 150 ms. Two more presses can
+  // otherwise end a 150-second hire and charge for a second boat.
+  const sail = n => { for (let i = 0; i < n; i++) w.G.st.seat(.05); };
+  const firstBoat = w.P.mine;
+  for (let i = 0; i < 3; i++) {
+    sail(4); await w.first()?.run();
+    assert.ok(w.P.mine === firstBoat && w.P.ride, 'a follow-up tap must not end the new hire');
+  }
+  assert.equal(w.won, 1e6 - Moon.PRICE);
+  sail(4);
+  const dock = w.first(); assert.match(dock.label, /대고 내리기/); dock.run();
+  assert.ok(!w.G.st.seat && !w.P.mine && !wet(w.pos.x, w.pos.z));
+  await w.first().run(); sail(4); dock.run();
+  assert.ok(w.P.mine && w.P.mine !== firstBoat && w.P.ride, 'an old landing prompt cannot end the next hire');
+  assert.equal(w.won, 1e6 - 2 * Moon.PRICE);
+  sail(236);
   assert.ok(wet(w.pos.x, w.pos.z)); assert.match(w.first().label, /돌아가기/); w.first().run();
-  assert.ok(!w.P.ride && !wet(w.pos.x, w.pos.z)); w.P.dispose();
+  assert.ok(!w.P.ride && !wet(w.pos.x, w.pos.z));
+  await w.first().run(); sail(1); w.P.ride.stop();
+  assert.ok(!w.G.st.seat && !w.P.mine, 'forced cleanup still works immediately');
+  w.P.dispose();
 }
 {
   const w = await tripTo('gaetbae', 2027, 1, 30, 12), start = w.pos.clone(), board = w.first();
@@ -317,6 +336,12 @@ async function tripTo(id, ...at) {
   assert.ok(w.K.kept.owed); assert.equal(w.won, 1e6);
   const fare = w.first(); await Promise.all([fare.run(), fare.run()]); await fare.run();
   assert.equal(w.won, 999500); assert.ok(!w.K.kept.owed && !w.K.kept.ticket);
+  for (let i = 0; i < 3; i++) {
+    w.run(.2); await w.first()?.run();
+    assert.equal(w.won, 999500, 'a fresh tap after landing must not buy the return ticket');
+    assert.ok(!w.K.kept.ticket && w.P.aboard);
+  }
+  w.run(.2); await fare.run(); assert.equal(w.won, 999500);
   assert.match(w.first().label, /표 사기/); await w.first().run(); assert.equal(w.won, 999000);
   w.first().run(); w.run(70, 0, .2); assert.equal(w.P.raft.side, -1);
   assert.ok(!w.K.kept.ticket && !w.K.kept.owed);

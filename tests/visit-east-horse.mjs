@@ -76,9 +76,15 @@ w.K.pay = async (won, valid) => { await Promise.resolve(); return valid() && cha
 const pending = field.run(); w.G.weather.mode = 'rain'; await pending; assert.equal(w.won, 1e6);
 assert.equal(prompt()?.icon, '🐴'); w.G.weather.mode = 'clear';
 const real = document.createElement, made = []; document.createElement = () => { const e = { style: {}, textContent: '', remove() { e.gone = true; } }; made.push(e); return e; };
-await Promise.all([w.offers()[1].run(), track.run()]); assert.equal(w.P.destination(), null); assert.equal(w.won, 1e6 - 50000); const r = w.P.me; assert.ok(r && w.G.st.seat, 'in the saddle'); assert.equal(w.G.st.seat.doing.do, 'horse'); assert.equal(w.offers().length, 1, 'standing, one can get off');
-const leave = prompt();
+await Promise.all([w.offers()[1].run(), track.run()]); assert.equal(w.P.destination(), null); assert.equal(w.won, 1e6 - 50000); const r = w.P.me; assert.ok(r && w.G.st.seat, 'in the saddle'); assert.equal(w.G.st.seat.doing.do, 'horse');
 w.G.keys = new Set(); const sit = s => { for (let t = 0; t < s && w.G.st.seat; t += .05) { w.G.st.seat(.05); w.run(.05); } }, m = r.h.m, from = [m.x, m.z];
+for (let i = 0; i < 3; i++) {
+  sit(.2); prompt()?.run();
+  assert.ok(w.P.me === r && w.G.st.seat, 'a repeated tap cannot dismount a new rider');
+}
+sit(.2);
+assert.equal(w.offers().length, 1, 'standing, one can get off');
+const leave = prompt();
 // At the actual saddle, compare the player's skeleton to the horse's moving trunk in metres.
 const normal = w.G.getPerson;
 for (const [rig, body, heightM] of [['man', 'm', 1.74], ['man', 'm', 1.42], ['woman', 'f', 2.1], ['child', 'm', 1]]) {
@@ -109,7 +115,9 @@ assert.ok(Math.hypot(w.pos.x - m.x, w.pos.z - m.z) > .5 && Math.hypot(w.pos.x - 
 // the horse goes home alone (or is put back once nobody looks), and can be ridden again
 assert.ok(m.auto || m.stuck); w.go(w.pos.x + 60, w.pos.z).run(90); assert.ok(Math.hypot(m.x - from[0], m.z - from[1]) < 3.5, 'home again'); assert.ok(!m.auto && !m.stuck);
 // a jump on the map during a ride lets go and takes no second fare; nothing in the evening or in rain
-w.go(w.P.spot.x + 1, w.P.spot.z); assert.deepEqual(w.P.destination(), board); await prompt().run(); leave.run(); assert.equal(w.won, 1e6 - 62000); assert.ok(w.P.me); sit(1); const far = w.pos.x + 900; w.G.st.pos.x = far; w.G.st.seat?.(.05); assert.equal(w.P.me, null); assert.equal(w.G.st.pos.x, far);
+w.go(w.P.spot.x + 1, w.P.spot.z); assert.deepEqual(w.P.destination(), board); await prompt().run(); leave.run(); assert.equal(w.won, 1e6 - 62000); assert.ok(w.P.me);
+sit(1); leave.run(); assert.ok(w.P.me, 'an old dismount cannot end a later ride');
+const far = w.pos.x + 900; w.G.st.pos.x = far; w.G.st.seat?.(.05); assert.equal(w.P.me, null); assert.equal(w.G.st.pos.x, far);
 w.go(w.P.spot.x + 1, w.P.spot.z); const won = w.won; w.set(2026, 10, 10, 20).run(1); assert.equal(prompt()?.icon, '🐴'); prompt().run(); assert.ok(/태우지 않습니다/.test(w.said.at(-1))); assert.equal(w.won, won);
 w.set(2026, 10, 10, 13).run(1); w.won = 100; await prompt().run(); assert.ok(/모자랍니다/.test(w.said.at(-1))); assert.equal(w.P.me, null);
 // Start from the app pin. Losing proximity during checkout cancels even if the counter is still on screen.
@@ -122,6 +130,7 @@ const checkout = rideShort.run(); close = false; await checkout;
 assert.equal(w.won, 12000); assert.equal(w.P.me, null);
 close = true; await prompt().run(); assert.equal(w.won, 0); assert.equal(w.P.me.kind, 'track');
 w.G.st.seat(.05); assert.ok(Math.hypot(w.pos.x - w.P.me.h.m.x, w.pos.z - w.P.me.h.m.z) < .5);
+sit(.2); prompt()?.run(); assert.ok(w.P.me && w.G.st.seat, 'same protection at the app pin');
 // Choosing the same app pin again starts a new visit, even by the rail.
 const pin = w.K.xz(lat, lon);
 assert.ok(Math.hypot(w.pos.x - pin[0], w.pos.z - pin[1]) < 40);
