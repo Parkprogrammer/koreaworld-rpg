@@ -9,3 +9,4 @@ Left: before (main). Right: after. Same place and hour.
 - `mangwon.jpg` 망원시장 / Mangwon market
 - `yeongcheon.jpg` 영천시장, `yeongdeungpo.jpg` 영등포전통시장, 후 / after
 - `shop.jpg` 과일 가게, `night-gyeongdong.jpg` 경동시장 밤 8시, 후 / after
+- `gyeongdong-signs.jpg`, `gyeongdong-west.jpg`, `gyeongdong-haebae.jpg` 경동시장 동서 골목의 실제 상호 간판, 후 / the shops' own signs, after

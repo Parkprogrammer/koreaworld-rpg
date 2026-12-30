@@ -5,12 +5,12 @@
 //   Sexes, ages and what they do are estimates (추정). Nobody is a real person.
 //
 //   const men = merchants(K, { calls: ['싱싱해요!'] })
-//   men.set([{ id: 'stand-3', x, y, z, yaw, trade: 'fish' }])   yaw: towards the customers. Also: age, sex, seat (height, for one who always sits), col, work: ['prep', ...]
+//   men.set([{ id: 'stand-3', x, y, z, yaw, trade: 'fish' }])   yaw: towards the customers. duty: null for a customer in everyday clothes. Also: age, sex, seat (height, for one who always sits), col, work: ['prep', ...]
 //   men.step(dt, open)                                          every frame; open: whether the market is
 //   men.by('stand-3')                                           the person, to turn or to speak: men.say(who, '어서 오세요')
 //   men.clear()                                                 in dispose()
 import { speaker } from './voices.js';
-const { hypot, min } = Math, G = () => globalThis.__game;
+const { hypot, max, min } = Math, G = () => globalThis.__game;
 export const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0; };
 
 // ---- one list for the whole place
@@ -47,7 +47,9 @@ export function merchants(K, { most = 10, seen = SEEN, calls = null, prefix = K.
     if ((wait -= dt) > 0) return;
     wait = .4;
     const c = coll(), P = G()?.st?.pos; if (!c || !P) return;
-    const far = list.map(q => open && !q.away ? hypot(q.x - P.x, q.z - P.z) - (q.y > -1e3 ? 1.5 : 0) : 1e9), last = min(seen, [...far].sort((a, b) => a - b)[most - 1] ?? seen);
+    // in a crowded lane those in front of the eyes come before those behind
+    const E = G()?.camera?.matrixWorld?.elements, fx = -(E?.[8] || 0), fz = -(E?.[10] || 0);
+    const far = list.map(q => { if (!open || q.away) return 1e9; const x = q.x - P.x, z = q.z - P.z, d = hypot(x, z); return (d > 3 && x * fx + z * fz < 0 ? min(d * 2.2, max(d, seen - .1)) : d) - (q.y > -1e3 ? 1.5 : 0); }), last = min(seen, [...far].sort((a, b) => a - b)[most - 1] ?? seen);
     const now = Date.now() / 1e3, any = far.some(d => d < seen);
     if (!join(c, list, any)) { for (const q of list) q.y = -1e4; return; }
     list.forEach((q, i) => {
@@ -65,7 +67,7 @@ export function merchants(K, { most = 10, seen = SEEN, calls = null, prefix = K.
       const c = coll(); if (c) join(c, list, false);
       list = rows.map(r => {
         const id = prefix + '-' + r.id, h = hash(id), trade = r.trade || 'goods', A = APRON[trade] || APRON.goods;
-        return { id, uid: id, h, trade, own: r.work, seat: r.seat, x: r.x, z: r.z, floor: r.y, y: -1e4, yaw: r.yaw, mode: r.seat ? 'sit' : 'stand', age: r.age ?? 38 + h % 36, sex: r.sex ?? ((h >>> 8) % 100 < (trade === 'fish' || trade === 'meat' ? 45 : 66) ? '여자' : '남자'), duty: r.duty || 'stall', col: r.col ?? A[(h >>> 16) % A.length], p: (h % 100) / 100, key: r.id };
+        return { id, uid: id, h, trade, own: r.work, seat: r.seat, x: r.x, z: r.z, floor: r.y, y: -1e4, yaw: r.yaw, mode: r.seat ? 'sit' : 'stand', age: r.age ?? 38 + h % 36, sex: r.sex ?? ((h >>> 8) % 100 < (trade === 'fish' || trade === 'meat' ? 45 : 66) ? '여자' : '남자'), duty: r.duty === null ? undefined : r.duty || 'stall', col: r.col ?? A[(h >>> 16) % A.length], p: (h % 100) / 100, key: r.id };
       });
       wait = 0;
     },
