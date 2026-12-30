@@ -93,3 +93,22 @@ test('exit numbers preserve other facilities, directions and non-station village
   assert.deepEqual(search(pack, '', 'rail', 'exit'), [stops[4], stops[5]]);
   assert.deepEqual(search(pack, '', 'coach'), [stops[0]]);
 });
+
+test('Dongdaegu transfer centre keeps both platforms beyond the nearest station kerbs', () => {
+  const pack = load('kr-gyeongbuk-daegu');
+  for (const use of ['board', 'exit']) {
+    const bays = search(pack, '동대구역복합환승센터', 'rail', use);
+    assert.deepEqual(bays.map(s => s.id).sort(), ['daegu-DGB7011004000', 'daegu-DGB7011004100']);
+    assert.deepEqual(search(pack, '동대구역복합환승센터', '', use), bays);
+  }
+});
+
+test('a transfer centre sign must match the station and stay inside its own radius', () => {
+  const stops = ['가', '나', '다', '라', '동대구역복합환승센터앞', '동대구역복합환승센터건너',
+    '서대구역복합환승센터', '동대구역복합환승센터아파트'].map((name, i) => point(i * 50, name, i));
+  for (const name of ['동대구', '동대구역']) {
+    const pack = { stops, routes: [{ stops: [...stops.keys(), 0] }],
+      hubs: [hub('station', name, 0, 225), hub('coach', '서대구', 0)] };
+    assert.deepEqual(search(pack, '복합환승센터', 'rail'), [stops[4]]);
+  }
+});
