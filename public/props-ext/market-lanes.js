@@ -59,7 +59,7 @@ export const LANES = [
 ];
 // Raised roofs over the crossings of those streets: [x, z, radius, 1 = blue sheets]. Seen on satellite pictures, heights estimated.
 export const CROSSINGS = [
-  [-6348.3, 1104, 7], [-6329, 1178.2, 7], [-6401.4, 902.5, 6.5], [-6391.1, 938.6, 8],
+  [-6348.3, 1104, 7, 0, 11.8], [-6329, 1178.2, 7, 0, 11.8], [-6401.4, 902.5, 6.5, 0, 11.8], [-6391.1, 938.6, 8, 0, 11.8], // last: top of the higher domes of markets/mangwon-roof.js, for the wires (street-poles.js)
   [5390.8, -1586.4, 7.5], [5385.1, -1478, 7.5],
   [5326.8, -387.5, 8, 1], [5443, -361.8, 6, 1], [5604.8, -371.2, 6, 1], [5563.5, -299, 8, 1],
   [1968.3, 30.5, 7], [1971.3, 78, 7], [1973.9, 122, 7], [1976.6, 168.5, 7],

@@ -5,7 +5,7 @@ import { SHEETS, boardsOf, dress, place, stand } from './mangwon-shops.js';
 import { goodsMaterial } from './kit/sheets.js';
 import { geometryOf, maker } from './kit/build.js';
 import { boards } from './kit/signs.js';
-import { holdFloor, strip } from './floor.js';
+import { holdFloor, ownRoof, strip } from './floor.js';
 import { merchants } from './merchants.js';
 import { table } from './mangwon-eat.js';
 import { crowd, nightOf } from '../visit/market-table.js';
@@ -47,7 +47,7 @@ export function create(K) {
       goods.userData.shop.value = .30 + .62 * n;
       const p = G().st?.pos; if (ready2 && p && roofs.length) { if (!job && (!made || Math.hypot(p.x - made.x, p.z - made.z) > AGAIN)) job = restock({ x: p.x, z: p.z }); if (job) { const t = performance.now(); while (performance.now() - t < 1.5) if (job.next().done) { job = null; break; } } }
       if (roofs.length) { if ((slow -= dt) <= 0) { slow = .5; const k = mark(); if (k !== served) { serve(k); if (made && made.open !== k) made = null; } folk.step(true); } men.step(dt, true); eat.step(dt); }
-      if ((wait -= dt) > 0) return; wait = .5; if (roofs.length || !IDS.every(ready)) return; raise(); made = null; served = -1;
+      if ((wait -= dt) > 0) return; wait = .5; if (roofs.length || !IDS.every(ready)) return; raise(); held.push(ownRoof(K.scene, IDS)); made = null; served = -1;
       for (const id of IDS) { const F = frame(id), line = Array.from({ length: Math.floor(F.length / 4) + 1 }, (_, i) => { const q = F.at(i * 4); return [q.x, q.z]; }); held.push(holdFloor(K.scene, strip(line, 6.2, 4.9))); }
       for (const a of all) a.P ||= place(a.q, (x, z) => K.ground(x, z)); signs = boards(K, [...boardsOf(all), ...roofs.flatMap(r => r.R.signs)]);
     },
