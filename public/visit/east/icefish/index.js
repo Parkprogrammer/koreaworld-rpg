@@ -174,12 +174,42 @@ export function create(K) {
     }
     if (e) told(e);
   }
-  /** the nearest hole that nobody sits at */
-  function free(p, radius = 1.6) { let best = null, bd = radius; for (const h of R.HOLES) { const d = hypot(X(h[0]) - p.x, Z(h[1]) - p.z); if (d < bd && !S.crowd.F.some(f => f.on && hypot(f.x - h[0], f.z - h[1]) < .9)) { bd = d; best = h; } } return best; }
+  function free(p, radius = 1.6, anglers) {
+    let best = null, bd = radius;
+    for (const h of R.HOLES) {
+      const x = X(h[0]), z = Z(h[1]), d = hypot(x - p.x, z - p.z);
+      if (d >= bd || S.crowd.F.some(f => f.on && hypot(f.x - h[0], f.z - h[1]) < .9)) continue;
+      if (anglers?.some(f => hypot(f.x - x, f.z - z) < SEAT_BACK + .2)) continue;
+      bd = d; best = h;
+    }
+    return best;
+  }
+  // Keep the selected hole on foot and the one hole on the practice
+  // platform. Move the stool around it, always facing the same line.
+  function facing(x, z, a, anglers) {
+    if (!anglers?.length) return a;
+    let best = a, space = -1;
+    for (const turn of [0, PI / 2, -PI / 2, PI]) {
+      const b = a + turn, sx = x - sin(b) * SEAT_BACK, sz = z - cos(b) * SEAT_BACK;
+      let gap = Infinity;
+      for (const f of anglers) gap = Math.min(gap, hypot(f.x - sx, f.z - sz));
+      if (gap > 1) return b;
+      if (gap > space) { best = b; space = gap; }
+    }
+    return best;
+  }
   function sitDown(q, trial = false) {
     if (S.ride || !K.onFoot() || !trial && (!live() || !paidToday())) return;
-    const p = S.P, a = Math.atan2(X(q[0]) - p.x, Z(q[1]) - p.z), x = X(q[0]) - sin(a) * SEAT_BACK, z = Z(q[1]) - cos(a) * SEAT_BACK;
-    const top = practice?.top ?? F.top, current = visitor(K);
+    const top = practice?.top ?? F.top, current = visitor(K), p = S.P;
+    // One snapshot at seating, including arrivals while paying. This is
+    // local spacing, not a reservation or a per-frame network query.
+    const online = G().online, ox = X(q[0]), oz = Z(q[1]);
+    const anglers = online?.inSession && online.peers?.()?.filter(f => f.shown && !f.room && f.mode === 'w' &&
+      Math.abs(f.y - y0 - top) < 1 && Math.abs(f.x - ox) < 2 * F.hw && Math.abs(f.z - oz) < 2 * F.hd);
+    // At the festival choose a neighbouring hole so friends stay together.
+    if (anglers?.length && !practice && S.quick()) q = free({ x: ox, z: oz }, Infinity, anglers) || q;
+    const hx = X(q[0]), hz = Z(q[1]), a = facing(hx, hz, Math.atan2(hx - p.x, hz - p.z), anglers);
+    const x = hx - sin(a) * SEAT_BACK, z = hz - cos(a) * SEAT_BACK;
     const bank = S.quick() ? { x: p.x, z: p.z, trip: G().st.activityTrip } : null;
     const pose = { height: .46, pitch: 0, poseRide(o) { if (S.ride?.act.arg === o.arg) holdRod(o); } };
     hole = R.createHole();

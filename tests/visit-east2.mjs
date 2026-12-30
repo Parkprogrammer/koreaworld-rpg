@@ -168,6 +168,9 @@ for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [
   w.sit(.1);
   checkLine(w);
   if (month === 7) checkGrip(w);
+  const neighbour = { ...w.pos, shown: true, mode: 'w', room: '' };
+  const centre = () => new Vector3(0, 0, .9).applyMatrix4(new Matrix4().fromArray(w.mesh().skeleton.boneMatrices, 5 * 16)).add(w.mesh().position);
+  const original = centre();
   w.G.keys = new Set(['KeyW']);
   w.sit(.2);
   assert(!st.seat);
@@ -190,11 +193,30 @@ for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [
     w.P.ride.stop();
     assert.equal(w.pos.x, away.x, 'unloading after travel leaves the new position alone');
   }
+  // The friend arrives after the button appeared. Consult the latest
+  // outdoor positions only on a press, not in offers or on each frame.
+  let reads = 0, company = [];
+  w.G.online = { inSession: true, peers: () => { reads++; return company; } };
   await goThing(w.G, what, pin);
   w.run(2);
-  assert(w.offers()[0].quick);
-  await w.offers()[0].run();
+  const back = w.offers()[0];
+  assert(back.quick);
+  assert.equal(reads, 0);
+  const together = live || month === 7;
+  company = together ? [neighbour] : [
+    { ...neighbour, room: 'train' }, { ...neighbour, shown: false },
+    { ...neighbour, y: neighbour.y + 5 }, { ...neighbour, x: NaN },
+  ];
+  await back.run();
   assert(w.P.hole);
+  w.sit(.8);
+  checkLine(w);
+  const gap = Math.hypot(w.pos.x - neighbour.x, w.pos.z - neighbour.z);
+  if (together) assert.ok(gap > 1, 'sit clear of the other angler, got ' + gap);
+  else assert.ok(gap < .001, 'indoor, hidden or overhead visitors cannot take a seat');
+  if (live) assert.ok(centre().distanceTo(original) > 2 && gap < 5, 'use a neighbouring festival hole');
+  else assert.ok(centre().distanceTo(original) < .001, 'share the single practice hole');
+  assert.equal(reads, 1);
   assert.equal(w.won, 1e6 - (live ? Ice.FEE : 0), 'second visit honours the day ticket');
   w.P.dispose();
 }
