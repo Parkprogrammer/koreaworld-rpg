@@ -1126,6 +1126,7 @@ const owners = [
   [/^(?:src\/(?:model-module|glb-lite|gltf-lazy|landmarks\/index|fleet\/models)|public\/lib\/(?:meshopt_decoder|gltf-loader|fmb2))\.js$/, ['model-module']],
   [/^(?:src\/gltf-three\.js|scripts\/build-gltf-ext\.mjs|public\/lib\/(?:gltf-loader|picture-release|picture-stream)\.js)$/, ['gltf-release']],
   [/^(?:src|public)\/landmarks\//, ['landmark-anchors', 'landmark-merge']],
+  [/^(?:src\/landmarks\/merge-glb|public\/(?:lib\/corner-rows|props\/landmark-ground))\.js$/, ['corner-rows', 'landmark-merge', 'regional-hanok-ground-fit', 'regional-haenggung-fit', 'regional-street-props-fit']],
   [/^public\/landmarks\//, ['project-atlas']],
   [/^public\/landmarks\/(?:seokjojeon|shapes)\.js$/, ['seokjojeon-facade']],
   [/^public\/app-ext\/fountains\.js$/, ['webgpu-parity']],
