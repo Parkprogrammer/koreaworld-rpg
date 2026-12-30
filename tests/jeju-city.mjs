@@ -5,6 +5,7 @@ import { PNG } from 'pngjs';
 import { inspectGlb } from '../public/contribute/asset-checks.mjs';
 import { heroLandmarkExclusion, inHeroLandmarkExclusion } from '../src/districts.js';
 import { checkApproach, checkBlock, withApproach } from './lib/landmark-block.mjs';
+import { readParts } from './lib/packed-surfaces.mjs';
 
 const read = path => JSON.parse(readFileSync('public/' + path + '.json'));
 const catalog = read('data/landmarks-meta'), world = read('data/world-static');
@@ -83,6 +84,25 @@ for (const [i, id] of ids.entries()) {
 }
 
 await checkBlock(ids[0], ids, { close: 27500, standard: 11500, bytes: 1290000, trees: 0 });
+
+// The main pool is 30.8 m across. Its coping must stay face up after
+// position packing, including the sections between the shortest edges.
+let coping = 0;
+for (const { vertices, indices, standardCount } of await readParts(ids[0])) {
+  const rim = vertices.map(({ x, y, z }) => {
+    const radius = Math.hypot(x + 40.5, z + 29.1);
+    return Math.abs(y - 62.72) < .005 && radius > 13.81 && radius < 15.41;
+  });
+  for (let i = 0; i < standardCount; i += 3) {
+    const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+    if (!rim[a] || !rim[b] || !rim[c]) continue;
+    const p = vertices[a], q = vertices[b], r = vertices[c];
+    const up = (q.z - p.z) * (r.x - p.x) - (r.z - p.z) * (q.x - p.x);
+    assert.ok(up > 0, 'Dream Tower coping meets the water without a folded triangle');
+    coping += up / 2;
+  }
+}
+assert.ok(Math.abs(coping - Math.PI * 15.4 ** 2 * (1 - .898 ** 2)) < 1.5, 'Dream Tower coping area');
 
 // Small patches of the base and road-aware height grids in decimetres.
 // The two profiles share a row when their heights agree.

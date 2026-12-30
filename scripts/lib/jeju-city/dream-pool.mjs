@@ -11,7 +11,13 @@ function bowl(L, x, z, r, y, jets) {
   const ring = rim(x, z, r, count);
   const lip = rim(x, z, r * .898, count);
   const colour = jets ? bronze : 0x9c8d78;
-  slab(b, ring, y + .58, colour, { holes: [lip] });
+  // The lip and outer edge have matching stations. Join them in order
+  // so the packed rim never crosses itself at a shallow diagonal.
+  const top = ([u, v]) => [u, y + .58, v];
+  for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count;
+    b.pushQuad(0, top(ring[i]), top(lip[i]), top(lip[next]), top(ring[next]), colour, [0, 1, 0]);
+  }
   if (jets) slab(b, lip, y + .51, 0x876744);
   else {
     const surface = b.buckets[GLASS];
