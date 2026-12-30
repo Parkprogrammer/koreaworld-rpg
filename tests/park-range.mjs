@@ -84,7 +84,7 @@ for (const [id, [R, fetchModule, anchor = id]] of Object.entries(scenery)) {
 // The far floor used to disappear at a fixed distance, even when the
 // detailed court was still loading or out of the phone mesh budget.
 {
-  const { beginSite, showSites } = await import('../public/nature/index.js');
+  const { beginSite, showSites, siteReady, siteReadiness, needsBuild } = await import('../public/nature/index.js');
   const { selectParts, CAP, LOW } = await import('../public/nature/kit.js');
   const detailed = new Map(), far = await scenery['seoulsup-far'][1]();
   const [x, z] = env.xz(...PARKS.seoulsup);
@@ -116,6 +116,36 @@ for (const [id, [R, fetchModule, anchor = id]] of Object.entries(scenery)) {
   const river = await scenery['banpo-far'][1](), near = await scenery.banpo[1]();
   const spans = river.sites(null, 1325, 6385, river.R), bridges = near.sites(await near.load(env), 1000, 6600, 1000);
   assert.deepEqual(spans.map(s => s.coveredBy), ['banpo:bridge1', 'banpo:bridge2', 'banpo:bridge3']);
+  // Approaching from bridge 1, the next street tile can still be
+  // absent. Both banks must be present before building the silhouettes.
+  {
+    const tiles = new Set(), calls = [];
+    let streets = null, warm = false;
+    const st = {
+      groundReady: (x, z) => tiles.has(Math.floor(x / 1000) + ',' + Math.floor(z / 1000)),
+      roadsOfChunk(x, z, cached) { assert(cached); calls.push([x, z]); return streets; },
+      collider: { warmAt: () => warm },
+    };
+    const ready = s => siteReady(st, s);
+    assert.deepEqual(spans.map(ready), [false, false, false]);
+    tiles.add('1,6');
+    assert.deepEqual(spans.map(ready), [true, false, false]);
+    tiles.add('0,6');
+    assert.deepEqual(spans.map(ready), [true, true, true]);
+    const wait = siteReadiness(), built = new Map(), jobs = [];
+    for (let i = 1; i <= 3; i++) {
+      wait.begin();
+      for (const s of spans) assert.equal(needsBuild(river.id + ':' + s.k, s, built, jobs, ready, wait), i === 3);
+    }
+    assert.deepEqual(calls, []);
+    const deck = bridges.find(s => s.k === 'bridge2');
+    assert.equal(ready(deck), false);
+    assert.deepEqual(calls, [[1, 13]]);
+    streets = [];
+    assert.equal(ready(deck), false);
+    warm = true;
+    assert.equal(ready(deck), true);
+  }
   for (const s of spans) {
     const full = bridges.find(b => near.id + ':' + b.k === s.coveredBy);
     assert.equal(s.b, full.b, 'one surveyed alignment');

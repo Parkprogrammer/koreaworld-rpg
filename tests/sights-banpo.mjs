@@ -193,6 +193,17 @@ function checkBaskets(mesh, open, name, spans) {
     const sample = s => H(a + s * u - side * v, b + s * v + side * u);
     for (let i = 0; i + 1 <= len; i += .25) assert(Math.abs(sample(i + 1) - sample(i)) < .16);
   }
+  // Sample the nearest metre vertex. The cycle tint must follow the
+  // striped surface, including its bend across the terrain tile seam.
+  function paint(x, z) {
+    x = Math.round(x);
+    z = Math.round(z);
+    const tile = tiles[Math.floor(x / 1000)];
+    const h = tile.fine.get(Math.floor(x / 50) * 2048 + Math.floor(z / 50));
+    const i = z % 50 * 51 + x % 50;
+    return h[2601 + (i >> 3)] >> (2 * (i & 7)) & 3;
+  }
+
   // The two paths cross at the west bend and are only metres apart
   // east of it. Check the full width, on both sides of the tile boundary.
   let count = 0;
@@ -225,6 +236,12 @@ function checkBaskets(mesh, open, name, spans) {
         for (let s = 0; s < length; s += .25) {
           const x = p[i - 2] + s * u, z = p[i - 1] + s * v;
           if (x < 834 || x > 1172) continue;
+          if (c === 7 && x >= 855 && x <= 1148) {
+            assert.equal(paint(x, z), 3, 'missing cycle tint at ' + [x, z]);
+            for (const side of [-3, 3]) {
+              assert.notEqual(paint(x - v * side, z + u * side), 3, 'second cycle lane at ' + [x, z]);
+            }
+          }
           const at = (d, side) => H(x + u * d - v * side, z + v * d + u * side);
           assert(Math.abs(at(0, -w / 2) - at(0, w / 2)) < .05 * w, 'tilted path at ' + [x, z]);
           for (const side of [-w / 2, 0, w / 2]) {

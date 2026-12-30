@@ -116,6 +116,26 @@ function profile({ pts: p, w }, fromX, fromZ, heights) {
   return { parts, w };
 }
 
+// The metre grid also paints a cycle lane from N1L_A003. Here it
+// wandered up the bank between the two paths. Keep a narrow underlay
+// beneath the rendered lane, allowing for interpolation across 1 m cells.
+// Leave the road and footway materials and all elevations alone.
+function cyclePaint(segments, x, z, grid, i) {
+  if (x < 851 || x > 1152 || z < 6570 || z > 6695) return;
+  const word = 2601 + (i >> 3), shift = (i & 7) * 2;
+  const old = grid[word] >> shift & 3;
+  if (old === 1 || old === 2) return;
+  let d = Infinity;
+  for (const p of segments) {
+    const u = x - p.x, v = z - p.z;
+    const t = max(0, min(1, (u * p.dx + v * p.dz) / p.den));
+    d = min(d, (u - p.dx * t) ** 2 + (v - p.dz * t) ** 2);
+  }
+  if (d > 10 * 10) return;
+  const tint = d <= .75 ** 2 ? 3 : 0;
+  grid[word] = (grid[word] & ~(3 << shift)) | (tint << shift);
+}
+
 function approach(paths, x, z, y) {
   if (x < 799 || x > 1198 || z < 6554 || z > 6704) return y;
   // Keep the height samples used by Olympic-daero, including both
@@ -227,6 +247,9 @@ function finishPaths(banks, paths) {
 
 export function gradeSeorae(banks) {
   const { island, paths } = readPaths();
+  const cycles = paths.filter(p => Math.abs(p.w - 3.1) < .01);
+  assert.equal(cycles.length, 2);
+  const segments = cycles.flatMap(p => p.parts);
   const original = banks.map(({ tile }) => ({
     ...tile, fine: new Map([...tile.fine].map(([key, data]) => [key, data.slice()])),
   }));
@@ -268,9 +291,12 @@ export function gradeSeorae(banks) {
     const i = Math.floor(key / 2048), j = key % 2048;
     if (i < 14 || i > 27 || j < 126 || j > 134) continue;
     // HBM1 stores another 326 words after its 51 by 51 height field.
+    assert.equal(grid.length, 2601 + 326);
     for (let k = 0; k < 51 * 51; k++) {
       const a = k % 51, b = Math.floor(k / 51);
-      const y = grid[k] * .01, g = bed(i * 50 + a, j * 50 + b, y);
+      const x = i * 50 + a, z = j * 50 + b;
+      cyclePaint(segments, x, z, grid, k);
+      const y = grid[k] * .01, g = bed(x, z, y);
       if (Math.abs(g - y) < .005) continue;
       // All exposed edges still meet their original 10 m triangles.
       let side = min(patches.has(key + 1) ? 9 : 50 - b, patches.has(key - 1) ? 9 : b,

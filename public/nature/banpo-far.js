@@ -23,7 +23,7 @@ export function crossing({ b }, { H, cover }) {
 
 const spans = BRIDGES.map((b, i) => ({
   k: 'bridge' + (i + 1), b, x: (b[0] + b[2]) / 2, z: (b[1] + b[3]) / 2, r: 22,
-  coveredBy: 'banpo:bridge' + (i + 1),
+  terrainOnly: true, coveredBy: 'banpo:bridge' + (i + 1),
 }));
 export const sites = (_, x, z, r) => spans.filter(s => hypot(s.x - x, s.z - z) < r + s.r);
 

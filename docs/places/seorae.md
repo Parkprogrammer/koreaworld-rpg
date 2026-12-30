@@ -4,7 +4,7 @@
 
 서래1교부터 서래3교까지 동쪽에서 서쪽 순서입니다. 세 다리는 각각 하나의 보행면을 유지합니다. 다리 난간에 달리는 화분과 꽃은 가까이 왔을 때 추가합니다. 긴 화분은 상판과 같은 경사로 두고 꽃은 양쪽 입구에서 보이도록 난간을 따라 세 포기씩 묶었습니다. 플레이어가 떠나거나 자세한 모형을 그릴 여유가 없으면 장식만 먼저 빠집니다. 꽃을 보이는 기간은 5월부터 9월로 추정했습니다. 서래3교에는 흰색 난간과 접어 놓은 차단기, 공원에서 들어갈 때 오른쪽에 있는 표지를 넣었습니다.
 
-상세 모형을 그리지 못하는 거리에서는 같은 위치와 경사를 가진 상판과 교각 두 개를 그립니다. 이때 다리 하나에 삼각형 96개를 씁니다. 세 다리의 간이 모형은 한 번에 그리며 보행면, 충돌 판정, 나무, 표지판을 추가하지 않습니다. 해당 다리의 상세 모형을 그리는 순간 그 다리의 간이 모형은 빠집니다.
+상세 모형을 그리지 못하는 거리에서는 같은 위치와 경사를 가진 상판과 교각 두 개를 그립니다. 이때 다리 하나에 삼각형 96개를 씁니다. 양쪽 강둑의 지형을 읽으면 가까운 도로가 준비되기 전에도 간이 모형을 표시합니다. 보행면은 도로와 충돌 정보가 준비된 뒤에만 만듭니다. 세 다리의 간이 모형은 한 번에 그리며 보행면, 충돌 판정, 나무, 표지판을 추가하지 않습니다. 해당 다리의 상세 모형을 그리는 순간 그 다리의 간이 모형은 빠집니다.
 
 높이 476m에서 내려다보면 동쪽 물길을 가로지르는 띠가 보였습니다. 물에 잠긴 지형에도 강둑의 녹색이 섞여 먼 산의 숲처럼 솟아올랐습니다. 이제 한강의 수면을 포함하는 구역에서는 지형 높이 4m까지 이 효과를 끄고 8m까지 점차 원래 높이로 되돌립니다. 이 범위를 벗어나면 1km에 걸쳐 해안 숲의 높이를 복원합니다. 실제 나무와 충돌 지형은 그대로입니다.
 
@@ -13,6 +13,8 @@
 지천을 그릴 때 이 물길은 제외합니다. 한강과 지천 수면이 두 겹으로 그려지던 곳입니다. 주변 40m 안의 물 비율 때문에 섬 끝 산책로와 맞은편 둑이 물색으로 보이기도 했습니다. 1m 격자가 사방에 있고 지면이 수면보다 45cm 넘게 높은 곳에서만 10m 격자에 마른 땅을 표시합니다.
 
 폭이 좁은 물길에서는 10m 격자에서 찾은 물가가 수로 한가운데 놓일 수 있습니다. 구조 장비와 수심 경고 표지는 육지 방향으로 최대 24m까지 살피고, 자리가 없으면 좌우로 방향을 바꿉니다. 받침 가운데와 네 가장자리가 모두 수면보다 25cm 넘게 높고 높이 차가 45cm 미만인 곳을 고릅니다. 다른 흙길 제방에서는 15m까지만 확인합니다. 마지막 후보도 검사하며, 조건을 만족하는 곳이 없으면 설치하지 않습니다. 위치와 탐색 거리는 추정치입니다.
+
+서래2교 남쪽에는 지형에 칠한 자전거길이 실제로 그리는 차선을 벗어나 비탈을 가로질렀습니다. 원래 포장 표시는 수치지도 N1L_A003의 자전거전용도로를 따릅니다. 이 구간에서는 게임 도로의 위치를 기준으로 포장색을 길 안쪽에 맞췄습니다. 현장에서 잰 폭이나 위치는 아닙니다.
 
 서래2교 북쪽 입구에서 서쪽으로 이어지는 길은 두 경로가 같은 포장면을 지납니다. 갈림길을 유지하고 두 경로 중 안쪽 길의 굽은 곳 한 점을 조정했습니다. 동쪽으로 돌아가는 두 길은 따로 유지합니다. 보행로 위치와 폭은 추정치입니다.
 
@@ -24,7 +26,7 @@
 
 The bridges run east to west, numbered 1 to 3. Each has a single walkable deck. The local Banpo batch adds brackets and flowers near the visitor. The troughs follow the slope of the deck. Each section has three clumps of flowers with petals facing both approaches. Seasonal changes or a full batch can remove the trim while the deck stays in place. May through September is an estimate. Bridge 3 has straight white rails, an open barrier and a sign on the right when entering from the park.
 
-When the detailed model is outside its range or the park batch is full, a deck and two piers follow the same six slopes. Each distant bridge uses 96 triangles. All three share the existing distant scenery draw. The substitutes add no collision, paths, trees or signs. A substitute disappears in the same frame that the matching bridge enters the draw list.
+When the detailed model is outside its range or the park batch is full, a deck and two piers follow the same six slopes. Each distant bridge uses 96 triangles. Once both banks are in the terrain cache, the distant spans can appear without waiting for street tiles. The walkable decks still wait for roads and collision data. All three share the existing distant scenery draw. The substitutes add no collision, paths, trees or signs. A substitute disappears in the same frame that the matching bridge enters the draw list.
 
 From 476 m up, a brown bar crossed the east channel. The riverbed inherited enough green from the bank for the distant forest effect to lift it above the water. Within the bounds of the Han mesh, canopy displacement now fades in from 4 to 8 m above the map datum. Beyond these bounds, a 1 km transition restores the coastal forest effect. The actual trees, water level and collision surface are unchanged.
 
@@ -33,6 +35,8 @@ A straight edge in the old river mesh cut across the channel. Six more vertices 
 This channel shares the Han water level. The tributary pass skips it to avoid a second surface. The 40 m water filter can colour a narrow tip blue even when the path is dry. At the tips and on the opposite bank the 10 m grid takes its dry cover from the metre grid only where that grid surrounds the point and the ground clears the water by more than 45 cm.
 
 In a narrow inlet the 10 m contour can fall between the banks. For lifebuoys and deep water signs the generator looks up to 24 m inland along the channel and checks nearby directions if necessary. It requires the centre and four edges to clear the water by more than 25 cm with less than 45 cm of relief. On open banks elsewhere the search ends at 15 m. It checks the final candidate and skips the fitting if no position works. Positions and search distances are estimates.
+
+South of Bridge 2, the cycle tint in the metre grid followed the dedicated bicycle route in N1L_A003. It crossed the slope away from the striped lane. Here the terrain colour follows the inside of the game lane using an estimated width. It does not change the height or traffic network.
 
 West of the north landing at Bridge 2, two mapped routes share the paved approach. Moving a single bend in the inner path closes the gap without moving a junction. The paths to the east remain separate. The extent of the shared surface is an estimate.
 
