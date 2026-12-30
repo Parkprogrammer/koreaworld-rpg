@@ -30142,7 +30142,7 @@
   "터미널 간 직선거리 합 {0}": "Combined straight-line distance between terminals {0}",
   "환승 경로 선택": "Choose a connection",
   "게임 노선 자료입니다. 시간표와 환승 연결은 보장되지 않습니다.": "In-game route data. Schedules and transfers are not guaranteed.",
-  "{0} 환승, 승강장 간 추정 직선거리 {1}": "Transfer at {0}, estimated straight-line distance between bays {1}",
+  "환승 승강장 간 추정 직선거리": "Estimated straight-line distance between transfer bays",
   "정류장 순서가 추정된 노선이 포함됩니다.": "Includes a route with estimated stop order.",
   "두 버스의 승하차 위치를 일정에 넣기": "Add boarding and drop-off points for both buses",
   "환승 하차와 다음 승차 위치를 일정에 넣기": "Add both stops at the transfer",

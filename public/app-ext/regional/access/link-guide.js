@@ -124,11 +124,13 @@ export async function linkGuide(command, value, state, context) {
       const pins = command === 'linkride' ? all : command === 'linkbays' ? middle : [arrival];
       return itinerary({ base, stops: insert(pins) }, context);
     }
+    const label = '환승 승강장 간 추정 직선거리';
+    const distance = globalThis.__i18n?.tr?.(label) ?? label;
     const ride = (id, { row, at }) => '<b>' + kinds[row[0]] + ' ' + enN(row[1]) + '</b><b>' +
       [name(id), ...row[4].slice(0, at + 1).map(([stop]) => name(stop))].join(' → ') + '</b>';
     let html = menu + back + '<b>' + route({ from, to }) + '</b>' +
       '<b>게임 노선 자료입니다. 시간표와 환승 연결은 보장되지 않습니다.</b>' +
-      ride(from, first) + '<b>' + name(via) + ' 환승, 승강장 간 추정 직선거리 ' + units(gap) + '</b>' +
+      ride(from, first) + '<b>' + name(via) + ' / ' + distance + ' ' + units(gap) + '</b>' +
       ride(via, second);
     if (estimates) html += '<b>정류장 순서가 추정된 노선이 포함됩니다.</b>';
     // Keep the single arrival action on short itineraries too. Preview

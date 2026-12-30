@@ -1,5 +1,5 @@
-import { DAYS, fetchPage, pick, nav, describe, stationGroups } from './rail-transfer.js';
-import { trainStop, validate, timetable } from './rail-data.js';
+import { fetchPage, pick, nav, describe, stationGroups } from './rail-transfer.js';
+import { trainStop, validate, timetable, weekdayLabel } from './rail-data.js';
 import { connections } from './rail-change.js';
 import { appendStop, units, sameStation } from './plan.js';
 import { button, itinerary } from './view.js';
@@ -31,7 +31,7 @@ export async function segmentGuide(command, value, state, context) {
   const common = { base, stops, leg, data, day };
   const show = (body, extra) => ({
     head: '<nav class=kr>' + button('trainlist', '직행과 요일 선택') +
-      '<b>' + enN(a[0]) + ' → ' + enN(b[0]) + ' (' + DAYS[day] + ')</b>' + body + '</nav>',
+      '<b>' + enN(a[0]) + ' → ' + enN(b[0]) + ' (' + weekdayLabel(day) + ')</b>' + body + '</nav>',
     rows: [], access: { ...common, ...extra }
   });
   const retry = extra => {
