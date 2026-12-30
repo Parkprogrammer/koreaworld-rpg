@@ -55,6 +55,12 @@ const themes = new Map([
 ]);
 assert.deepEqual(new Set(Object.keys(data)),new Set(['atlas.json','summits.json',...themes.values()]));
 assert.ok(data['summits.json'].gzip<=8500);
+assert.deepEqual(views['summit-detail'].files,['summits.json']);
+assert.ok(views['summit-detail'].gzip<=8500);
+assert.ok(views['summit-detail'].js.includes('summits.js'));
+assert.ok(!views['trails-more'].js.includes('summits.js'));
+assert.deepEqual(views['scenic-full'].files,['heritage-trails.json','summits.json']);
+assert.ok(views['scenic-full'].gzip<=18000);
 assert.deepEqual(views['summit-restore'].files,['summits.json']);
 assert.ok(views['summit-restore'].gzip<=22000);
 for (const [category,file] of themes) {
@@ -66,7 +72,7 @@ for (const [category,file] of themes) {
   assert.equal(base.requests,1);
   assert.ok(base.gzip<=4000);
   assert.ok(extra.js.includes('browse.js'));
-  assert.deepEqual(extra.files,category==='trails'?[file,'summits.json']:[file]);
+  assert.deepEqual(extra.files,[file]);
   assert.deepEqual(resume.files,[file]);
   assert.ok(!resume.js.includes('browse.js'));
   assert.ok(!resume.js.includes('atlas-sheet.js'));

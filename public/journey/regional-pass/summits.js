@@ -54,7 +54,7 @@ export function readExpeditions(data,id) {
   return routes;
 }
 
-async function expeditions(signal,id) {
+export async function expeditions(signal,id) {
   const response = await fetch(url,{signal});
   if (!response.ok || response.status === 206) throw Error('Summit routes unavailable');
   const data = await response.json();

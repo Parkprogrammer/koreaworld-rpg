@@ -111,11 +111,13 @@ export function payload(root=publicRoot) {
     }
     const files = [file];
     if (category === 'trails') {
-      files.push('summits.json');
-      listing.push('summits.js');
       view('summit-restore',['index.js','summits.js'],['summits.json']);
     }
     const extra = view(category+'-more',['browse.js',entry,...listing],files,warm);
+    if (category==='trails') {
+      view('summit-detail',['summits.js'],['summits.json'],warm.concat(extra));
+      view('scenic-full',['summits.js'],[file,'summits.json'],home);
+    }
     const planning = ['plan-sheet.js'];
     if (category==='delivery') planning.push('market-itinerary.js');
     view(category+'-plan',planning,[],warm.concat(extra));
