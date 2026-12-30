@@ -1382,6 +1382,12 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
     if (available.has('webgpu-parity.mjs') && webgpuScenes().has(f)) add('webgpu-parity.mjs', f);
     const sibling = basename(f).replace(/\.[^.]+$/, '').replace(/^(?:bake|build|gen)-/, '') + '.mjs';
     if (available.has(sibling) && sibling !== 'index.mjs') add(sibling, f);
+    // public/markets/KEY.js and KEY-*.js belong to tests/market-KEY.mjs. The files all markets share run every market test.
+    const market = /^public\/markets\/([a-z]+)(?:-[\w-]+)?\.js$/.exec(f)?.[1];
+    if (market) {
+      const own = `market-${market}.mjs`, every = /^(?:list|merchants|keepers|voices)$/.test(market);
+      for (const name of tests) if (name === own || name === 'market-merchants.mjs' || every && name.startsWith('market-')) add(name, f);
+    }
     for (const [pattern, names] of owners) {
       if (pattern.test(f)) for (const name of names) add(name + '.mjs', f);
     }
