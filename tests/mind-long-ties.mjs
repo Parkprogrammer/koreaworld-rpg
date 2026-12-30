@@ -2,6 +2,7 @@
 // Observed stops use the real matching and opinion loop. The controlled
 // counterfactuals below describe model choices, not human conflict rates.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { MindService } from '../research/seoulsim/society/mind-service.mjs';
 import { TOPIC_IDS, runSocialRound } from '../research/seoulsim/society/social-loop.mjs';
 import { observeVisit } from '../research/seoulsim/society/shared-plans.mjs';
@@ -218,6 +219,32 @@ assert.equal(nextChoice(3), id(50));
   assert.equal(refreshBonds(a, 60 + 24 * 56), true);
   assert.equal(saveBonds(a), undefined);
   assert.deepEqual(a.ties, {});
+}
+
+// The offline report must distinguish a remembered friend from a bond
+// that drops below threshold before the return visit restores it.
+{
+  function report(days) {
+    const input = days.map(day => {
+      const t = day * 24 + 12;
+      return JSON.stringify([t * 3600, [5, 2].map((n, i) => ({
+        ...stop(n, t), age: i ? 21 : 58, job: '회사원',
+      }))]);
+    }).join('\n');
+    return spawnSync(process.execPath, ['research/nationsim/client/summarize-neighborhood.mjs', 'follow', '3'],
+      { input, encoding: 'utf8' });
+  }
+  for (const [day, lasting] of [[30, 1], [42, 0]]) {
+    const run = report([0, 1, 2, day]);
+    assert.equal(run.status, 0, run.stderr);
+    const counts = JSON.parse(run.stdout);
+    assert.equal(counts.exchanges, 4);
+    assert.equal(counts.everMutualFriends, 1);
+    assert.equal(counts.friendsFourWeeksLater, lasting);
+  }
+  const replay = report([0, 0]);
+  assert.notEqual(replay.status, 0);
+  assert.match(replay.stderr, /Expected increasing sample times/);
 }
 
 // Existing unlocated research citizens retain their independent sampling,

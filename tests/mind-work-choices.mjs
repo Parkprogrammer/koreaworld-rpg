@@ -2,7 +2,8 @@
 // Hold stops and people fixed, vary only their history and working conditions.
 import assert from 'node:assert/strict';
 import { MindService } from '../research/seoulsim/society/mind-service.mjs';
-import { atStop, observeVisit } from '../research/seoulsim/society/shared-plans.mjs';
+import { circleScore } from '../research/seoulsim/society/shared-circle.mjs';
+import { atStop, observeVisit, sharedMinutes } from '../research/seoulsim/society/shared-plans.mjs';
 import { relationship } from '../research/seoulsim/society/shared-ties.mjs';
 import { TOPIC_IDS, runSocialRound } from '../research/seoulsim/society/social-loop.mjs';
 import {
@@ -132,6 +133,61 @@ for (const x of [staying, looking, unsure]) {
   assert.deepEqual(restored, x.workChoice);
   assert.equal(x.p.job, '회사원');
   assert.equal(x.p.inc, 340);
+}
+
+// The search lasts from minute zero through minute eight. A dinner
+// companion cannot turn that time into a conversation once it is over.
+function sharedBreak(arrival, now, observed = now) {
+  const x = structuredClone(looking), y = worker(33, '판매');
+  x.p.stopStart = x.visit.start;
+  y.p.stopStart = 90 + arrival / 60;
+  stop(x, 90 + observed / 60);
+  stop(y, 90 + now / 60);
+  return runSocialRound([x, y], { t: 90 + now / 60 }).pairs;
+}
+assert.equal(sharedBreak(0.6, 9), 0, 'only a minute free after research');
+assert.equal(sharedBreak(0.6, 15, 6), 0, 'no new observation after research');
+assert.equal(sharedBreak(-2.65, 10.65), 0, 'do not stitch together two short gaps');
+assert.equal(sharedBreak(-6, 9), 1, 'enough shared time before research');
+assert.equal(sharedBreak(0.6, 15), 1, 'enough shared time after research');
+
+// Intervals [0, 8] and [3, 11] overlap. A third person comparing from
+// minute 13 cuts the seven remaining minutes to two, regardless of order.
+{
+  const t = 90 + 18 / 60;
+  const reviews = [3, 0, 13].map(min => ({
+    observedAt: t, visit: { start: 90 - 2 / 60 }, workChoice: { check: 90 + min / 60 },
+  }));
+  const [x, y, z] = reviews;
+  assert.ok(Math.abs(sharedMinutes(x, y, t) - 7) < 1e-8);
+  assert.ok(Math.abs(sharedMinutes(z, x, t, y) - 2) < 1e-8);
+}
+
+// The same constraint applies to a possible introducer. The two guests
+// cannot use time the host spent comparing jobs as a three-way break.
+{
+  const host = worker(40, '판매'), left = worker(41, '사무'), right = worker(42, '판매');
+  becomeFriends(host, left);
+  meet([host, right], 62);
+  Object.assign(host.psyche.traits, { openness: 1, conscientiousness: 1 });
+  host.psyche.stress = host.psyche.lonely = false;
+  host.mood = left.mood = right.mood = 0;
+  Object.assign(host.p, { stopKind: 'leisure', stopStart: 89.85 });
+  stop(host, 90);
+  assert.equal(host.workChoice.check, 90);
+  left.p.stopStart = right.p.stopStart = 90.01;
+  // A follow-up can end the lead before group selection in the same
+  // round. That does not give back the eight minutes already spent.
+  const [person, adviser] = structuredClone([host, left]);
+  adviser.p.workSample.ksco = '판매';
+  assert.equal(meet([person, adviser], 90.2).pairs, 1);
+  assert.equal(person.workChoice, null);
+  assert.ok(Math.abs(sharedMinutes(person, adviser, 90.2) - 4) < 1e-8);
+  const hot = new Map([host, left, right].map(m => [m.id, m]));
+  for (const t of [90.15, 90.25]) {
+    for (const m of hot.values()) stop(m, t);
+    assert.equal(circleScore(hot, left, right, t) > 0, t === 90.25);
+  }
 }
 
 // With the same three citizens and memories, asking about work can change

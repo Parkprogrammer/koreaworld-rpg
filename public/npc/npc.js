@@ -242,6 +242,15 @@ export function createNpcManager(
   const findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u) || (u && ux?.life?.n?.uuid === u ? ux.life.n : null);
   // at: 시작 화면에서 고른 사람의 { u, cell, h }. 없으면 이어하기 칸에서 찾는다
   async function resolveCitizen(u, at) {
+    if (u?.startsWith('nsim:')) {
+      await simReady;
+      if (disposed || !sim) return null;
+      const last = ldJ('seoulworld-rpg.cont.v1');
+      const slot = at?.u === u ? at : last?.u === u ? last : null;
+      // The start button forwards just the name and location of its save.
+      const card = slot?.nsCard ?? (last?.u === u && last.nm === slot?.nm ? last.nsCard : undefined);
+      return sim.resumeVisitor(u,citizens,slot?.nm,card);
+    }
     const existing = findNpc(u);
     if (!existing && u?.startsWith('census:')) {
       const { restoreCensus } = await import('./census-return.js');
@@ -4047,7 +4056,7 @@ export function createNpcManager(
     .catch(e => console.warn('[npc] regional crowd off', e.message)), null);
   getJ('data/seoul-markets.json').then(j => { if (!disposed && Array.isArray(j)) tradMk = j.filter(m => m?.c).map(m => [toX(m.c[1]), toZ(m.c[0])]); }).catch(() => {});
   // 시민 생활 밀도: NPC 준비와 독립 로드(실패해도 기존 군중 휴리스틱 유지). 도착하면 다음 갱신에 반영
-  Promise.all([getJ('data/citizens/capacity.bin', 'arrayBuffer'), getJ('data/citizens/curves.json')])
+  const simReady = Promise.all([getJ('data/citizens/capacity.bin', 'arrayBuffer'), getJ('data/citizens/curves.json')])
     .then(([b, c]) => { if (!disposed) { dens = createCitizenDensity(b, c); lastKey = ''; } return import(/* @vite-ignore */ new URL('npc/npc-sim.js', D.baseURI).href).then(m => { if (!disposed) { sim = m.create(b, {
         // A new world can reuse the same numeric IDs. Do not carry an
         // answer about a particular visit into a different community.

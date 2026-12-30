@@ -2,7 +2,7 @@
 // introduce two people, but only their own decisions can close the triangle.
 // No membership register or saved venue. Keep just the last shared break.
 import { citizen, relationship, validHour } from './shared-ties.mjs';
-import { atStop, separation } from './shared-plans.mjs';
+import { atStop, separation, sharedMinutes } from './shared-plans.mjs';
 
 const KEEP = 14 * 24;
 const BREAK = 5 / 60;
@@ -35,9 +35,7 @@ function includes(m, peer) {
 function withinReach(a, b, c, at) {
   const far = Math.max(separation(a, b), separation(a, c), separation(b, c));
   if (far > 100) return false;
-  const overlap = Math.min(at, a.observedAt, b.observedAt, c.observedAt) -
-    Math.max(a.visit.start, b.visit.start, c.visit.start);
-  return overlap * 60 >= 4 + 2 * far / 75;
+  return sharedMinutes(a, b, at, c) >= 4 + 2 * far / 75;
 }
 
 function together(a, b, c, t) {

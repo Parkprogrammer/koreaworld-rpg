@@ -7,7 +7,7 @@ import { OCC_MEAN } from '../../../public/lib/kr-wage.js';
 import { citizen, relationship } from './shared-ties.mjs';
 
 const DAY = 24;
-const REVIEW_HOURS = 8 / 60;
+export const REVIEW_HOURS = 8 / 60;
 const duration = { ask: 7 * DAY, seek: 28 * DAY };
 // Only broad fields with entry-level work. We have no credentials or training
 // history to justify switching to a specialist, manager or equipment role.
@@ -150,6 +150,9 @@ function compare(m, peer, advice) {
 function consider(m, peer, t, advice) {
   if (t <= m.workChoice?.at) return;
   const prev = activeWorkChoice(m, t);
+  // A conversation can replace this lead before the same round considers
+  // a group break. That cannot free time already spent on this visit.
+  if (prev?.check >= m.visit?.start) m.visit.reviewAt = prev.check;
   if (prev?.stage === 'seek' && prev.peer !== peer.id) {
     const sameField = peer.workSample?.field === prev.field;
     if (sameField && preference(m, t) === 'stay') return;

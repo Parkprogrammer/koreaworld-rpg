@@ -928,7 +928,8 @@ export function create(X) {
     g?.setSkinMode?.('avatar', true);
     // 길에서 보던 그 시민의 몸: 거리 NPC와 같은 부품, 같은 피부, 머리색, 옷 색, 안경 (public/avatar/look.js)
     const model = visitor || n;
-    const appearance = g?.avatar?.apply(model.profile ?? findAg(model.uuid)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === model.uuid)?.avatar ?? citizenAvatar(model), false);
+    const streetId = visitor?.streetId || model.uuid;
+    const appearance = g?.avatar?.apply(model.profile ?? findAg(streetId)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === streetId)?.avatar ?? citizenAvatar(model), false);
     { const me0 = D.getElementById?.('hud-me'); if (me0) { me0.dataset.h = ''; me0.innerHTML = ''; } } // 19차 비평: 몸을 바꾼 뒤 몇 초 동안 앞 사람의 목표가 HUD에 남았다
     life = { n, cell, workplace: censusWorkplace(n, X.detectDistrict), done: new Set(), k: '', dest: () => lx?.dest?.() || null,
       get waypoint() { return lx?.waypoint || null; } }; loadLG(); replan(life); // dest: 자동 생활이 걸어가는 곳 (경유 역 포함, 탐침과 HUD)
@@ -1928,7 +1929,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     if (S.disposed || !canResume(globalThis, chosen)) return;
     try {
       const u = localStorage[lifeKey];
-      const remote = /^(national|kr|census):/.test(u);
+      const remote = /^(national|kr|census|nsim):/.test(u);
       const c = remote ? await X.resolveCitizen(u) : u && S.citizens.find(c => c.uuid === u);
       if (remote && (c?.uuid !== u || S.disposed || !canResume(globalThis, chosen) || localStorage[lifeKey] !== u)) return;
       void liveAs(playable(c) ? c : null, 1);

@@ -1364,9 +1364,47 @@ export function create(capBuf, o = {}) {
     if (!origins?.has(n)) return;
     const source = origins.get(n);
     if (source !== (feed()?.communityId?.() ?? null)) return;
-    return source ? n.uuid + '@' + source : n.uuid;
+    return source ? (n.streetId || n.uuid) + '@' + source : n.uuid;
   }
-  const api = { retainWalker, neighborFacts, visitingId, get census() { return censusStats; }, get censusOn() { return censusOn; },
+  // A saved life can be far from its old street. Only the live world
+  // that issued this slot may identify the resident behind it.
+  async function resumeVisitor(uuid,pool,name,card) {
+    const match = /^nsim:(0|[1-9]\d{0,9}):(0|[1-9]\d{0,3})@([a-f0-9]{32})$/.exec(uuid);
+    if (!match || +match[1] > 0xffffffff) return null;
+    const id = +match[1], replica = +match[2], F = feed(), requested = visit;
+    const current = () => F && F === feed() && F.communityId?.() === match[3] && (!requested || requested === visit);
+    if (!current() || card && replica) return null;
+    let g = F.agent?.(id);
+    const valid = () => g?.id === id && Number.isInteger(g.archetype) && g.archetype >= 0 && g.archetype <= 255 &&
+      Object.hasOwn(NS_ACT,g.activity) && Number.isFinite(g.x) && Number.isFinite(g.z) &&
+      (g.hx === undefined || [g.hx,g.hz,g.wx,g.wz].every(Number.isFinite) && Number.isInteger(g.age) && g.age >= 0);
+    const model = ans => nsPerson(g,replica,F.clock?.()?.hour ?? nsH,lastPool || pool,ans).npc;
+    if (g && !valid()) return null;
+    let n = g && model();
+    // A primary representative met through nsTalk may have a server
+    // persona. Older slots only have the displayed name as a cross-check.
+    const needCard = () => card === true || (!replica && card == null && name && n?.displayName !== name);
+    if (!n || needCard()) {
+      if (!F.ask) return null;
+      let a;
+      try { a = await F.ask(id,1200); } catch { return null; }
+      if (!current() || a?.id !== id || !a.archetype || !a.now || !a.home?.length || !a.work?.length || !a.age_band) return null;
+      g = { id, archetype:a.archetype.id, activity:a.now.act, x:a.now.x, z:a.now.z,
+        hx:a.home[0], hz:a.home[1], wx:a.work[0], wz:a.work[1], age:a.age_band.band };
+      if (!valid()) return null;
+      if (!n) n = model();
+      if (needCard()) {
+        if (!a.ko_persona?.name || a.ko_persona.name !== name) return null;
+        n = model(a);
+      }
+    }
+    // Recreate the street identity without changing any visible actor.
+    if (!current() || visitingId(n) !== uuid || name && name !== n.displayName) return null;
+    n.streetId = n.uuid;
+    n.uuid = uuid;
+    return n;
+  }
+  const api = { retainWalker, neighborFacts, visitingId, resumeVisitor, get census() { return censusStats; }, get censusOn() { return censusOn; },
     dispose() {
       flushStreet(); globalThis.removeEventListener?.('pagehide',flushStreet);
       preview?.clear(); local?.clear(); history?.clear(); recent.clear(); visit++;

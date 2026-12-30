@@ -3,7 +3,7 @@
 // planned destination. All times are absolute game hours, including after midnight.
 import { hashStr } from '../../../public/npc/psyche.js';
 import { citizen, hasRoom, relationship, validHour } from './shared-ties.mjs';
-import { comparingJobs, seeksAdvice } from './shared-work.mjs';
+import { REVIEW_HOURS, comparingJobs, seeksAdvice } from './shared-work.mjs';
 
 const CELL_M = 20; // minds_bridge.to_profile
 const MAX_AGE = 10 / 60; // normal observation interval is 6 min 40 s
@@ -86,12 +86,31 @@ export function separation(a, b) {
   return CELL_M * Math.hypot(Math.abs(u.x - v.x) + 1, Math.abs(u.z - v.z) + 1);
 }
 
+const review = m => m?.visit.reviewAt ?? m?.workChoice?.check;
+
+// A conversation needs one continuous gap, including both walks. Never
+// infer fresh time from a clock tick alone. Reviews may overlap each other.
+export function sharedMinutes(a, b, t, c) {
+  const end = Math.min(t, a.observedAt, b.observedAt, c?.observedAt ?? t);
+  let start = Math.max(a.visit.start, b.visit.start, c?.visit.start ?? -Infinity);
+  if (end <= start) return 0;
+  const x = review(a), y = review(b), z = review(c);
+  const cutoff = start - REVIEW_HOURS;
+  if (!(x > cutoff || y > cutoff || z > cutoff)) return 60 * (end - start);
+  let longest = 0;
+  for (const at of [x, y, z].sort((p, q) => p - q)) {
+    if (at == null || at >= end) break;
+    longest = Math.max(longest, at - start);
+    start = Math.max(start, at + REVIEW_HOURS);
+  }
+  return 60 * Math.max(longest, end - start);
+}
+
 function compare(choices, a, b, t, circleScore, introductions, discover) {
-  const u = a.visit, v = b.visit;
   const distance = separation(a, b);
   if (distance > 100) return;
   // 1.25 m/s, including time to walk back. Only elapsed shared time counts.
-  const minutes = 60 * (Math.min(a.observedAt, b.observedAt) - Math.max(u.start, v.start)) - 2 * distance / 75;
+  const minutes = sharedMinutes(a, b, t) - 2 * distance / 75;
   if (minutes < 0.75) return;
   const ab = relationship(a, b.id, t), ba = relationship(b, a.id, t);
   if (discover && (ab || ba)) return; // checked through the remembered links below
