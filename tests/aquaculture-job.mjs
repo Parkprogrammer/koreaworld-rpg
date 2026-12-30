@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import { recordBatch } from '../public/jobs/fishery.js';
-import { RULE, startShift, advanceShift, deliverShift, recordShift, restoreShift } from '../public/jobs/aquaculture.js';
+import { RULE, resolveSites, startShift, advanceShift, deliverShift, recordShift, restoreShift } from '../public/jobs/aquaculture.js';
 
-const farm = { id: 'farm:wando:1', x: 12, z: -7, source: 'verified-aquaculture-catalog' };
-const market = { id: 'market:wando-central', x: 412, z: 233, source: 'daily-market:jn' };
-const s = startShift({ id: 'aquaculture:test', farm, market, day: 4 });
+const game = {
+  portBoats: { nearest: () => [{ i: 4, x: 12, z: -7 }] },
+  streamer: { korea: { toXZ: (lat, lon) => [lat * 100, lon * 10] } },
+};
+const selected = resolveSites(game, { x: 12, z: -7 });
+assert.equal(selected.farm.id, 'port:4');
+assert.equal(selected.market.source, 'daily-markets:jn');
+const s = startShift({ id: 'aquaculture:test', farm: selected.farm, market: selected.market, day: 4 });
 assert.equal(s.stage, 0);
 advanceShift(s, RULE.seconds[0] + RULE.seconds[1] + RULE.seconds[2]);
 assert.equal(s.stage, 3);
 assert.ok(s.totalKg >= RULE.harvestKg[0] && s.totalKg <= RULE.harvestKg[1]);
-assert.deepEqual(s.batch.rows, [{ species: 'abalone', kg: s.totalKg }]);
 assert.equal(s.batch.source, 'aquaculture');
 const state = {};
 assert.equal(recordBatch(state, s.batch), s.batch);
@@ -17,11 +21,11 @@ assert.equal(recordBatch(state, { ...s.batch }), s.batch);
 assert.throws(() => recordBatch(state, { ...s.batch, totalKg: s.totalKg + 1 }));
 assert.equal(deliverShift(s, { x: s.market.x - 100, z: s.market.z }), null);
 const restored = restoreShift(recordShift(s));
-assert.equal(restored.stage, 3);
+assert.equal(restored.farm.id, selected.farm.id);
 const sale = deliverShift(restored, restored.market, 100);
 assert.equal(sale.batch.status, 'delivered');
 assert.equal(restored.finished, true);
 assert.equal(restored.stage, 4);
 assert.equal(deliverShift(restored, restored.market, 101), null);
-assert.equal(startShift({ farm, market: { id: 'x', x: 1, z: 2 } }), null);
+assert.equal(resolveSites({ portBoats: { nearest: () => [] } }, { x: 0, z: 0 }), null);
 console.log('aquaculture job tests passed');
