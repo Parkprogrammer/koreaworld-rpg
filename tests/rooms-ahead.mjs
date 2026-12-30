@@ -45,15 +45,13 @@ for (const [sk, kind] of Object.entries(J.rooms)) {
     let steps = 0, done = false; looks = 0;
     while (!done) { done = ticking(() => advance(room.steps, 1)); assert.ok(++steps < 4000, at + ' never ends'); }   // twenty looks at the clock to a piece
     most = Math.max(most, steps);
+    assert.ok(steps > 40, `${at}: only ${steps} pieces`);
     if (kind === 'guestroom') {
       // A guest room is a small, collision-bearing interior rather than a shop stock room.
-      // Keep the room's measured reference size and its real furniture collision regions under test;
-      // do not inflate the mesh just to satisfy the shop-only piece-count heuristic.
+      // Keep the room's measured reference size and its real furniture collision regions under test.
       assert.equal(room.W, 5, at + ': guest-room width');
       assert.equal(room.D, 6.6, at + ': guest-room depth');
       assert.ok(room.solid.length >= 8, at + ': missing bed, bath or storage collision regions');
-    } else {
-      assert.ok(steps > 40, `${at}: only ${steps} pieces`);
     }
     assert.equal(room.group.children.length, bare);
     room.dress(); alike(whole, room, at); rooms++;
