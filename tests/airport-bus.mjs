@@ -143,6 +143,24 @@ const at = code => { const s = sites.find(s => s[0] === code), [x, z] = xz(s[5],
     assert.equal(requests, 2, 'reuse the current index');
     trip.follow('');
   }
+  // A successful HTTP response can still contain a broken index. Retry on
+  // the next visit without polling or trusting a partially valid list.
+  for (const bad of [{}, { a: [] }, { a: [null] }, { a: [['pus', 16, 1, 7, 5]] }, { a: [['PUS', 16, '1', 7, 5]] }, { a: [...index.a, null] }]) {
+    const calls = [];
+    const trip = createAirportBus(() => svc, async file => {
+      calls.push(file);
+      return calls.length === 1 ? bad : read(path.join(OUT, file));
+    });
+    trip.follow('PUS'); await tick();
+    trip.follow('PUS'); await tick();
+    assert.deepEqual(calls, ['index.json']);
+    assert.equal(svc.air, null);
+    trip.follow(''); trip.follow('PUS'); await tick();
+    assert.deepEqual(calls, ['index.json', 'index.json', 'PUS.json']);
+    assert.equal(svc.air.fare('김해국제공항', '동대구'), 11600);
+    assert.equal(svc.air.next('김해국제공항', '동대구', 430), 10);
+    trip.follow('');
+  }
   // 버스 운행이 나중에 생기거나 새로 만들어지면 attach가 다시 붙인다. 남이 붙인 것은 떼지 않는다
   let now = null; const late = createAirportBus(() => now, get); late.follow('TAE'); await flush(); assert.equal(late.code, 'TAE');
   now = { air: null }; late.attach(); assert.ok(now.air); const old = now; now = { air: null }; late.attach(); assert.ok(now.air); assert.equal(old.air, null);

@@ -149,6 +149,13 @@ function visit(p, e, k) {
   return c;
 }
 
+// A scheduled bus can traverse the platform road between two calls.
+// A route preview asks about a future edge, but a door check must match
+// the current occurrence. Keep the fallback during route reassignment.
+function onVisit(p, a, e) {
+  return a.edge === e && a.kri != null && p.seq[a.kri] === e;
+}
+
 /** 노선 거리 d(m)에 있는 버스의 길 위 자리(지나감의 처음부터 m). 둘레 밖이면 NaN */
 export function arcAt(p, d) {
   const C = p.calls;
@@ -738,6 +745,10 @@ export function createBusService({ origin, get }) {
     /** 버스 a가 길 e에서 태우나, 내려 주나: 첫 정류장에서는 내릴 사람이 없고 마지막 정류장에서는 타지 않는다 */
     at(a, e) {
       const p = passes[a.krt], c = visit(p, e, a.kri ?? 0);
+      if (p && c?.k !== a.kri && onVisit(p, a, e) && (c || p.stop.has(e))) {
+        // Null permits unscheduled boarding in bus-boarding.js.
+        return { takes: false, drops: false };
+      }
       return c ? { takes: takes(p, c), drops: c.i > 0 } : null;
     },
     // Only at card tap. Use the current visit on a loop, not the first
@@ -751,7 +762,14 @@ export function createBusService({ origin, get }) {
       const fareArea = fareAreaAt(c);
       if (fareArea) return { x: c.x, z: c.z, fareArea };
     },
-    calls: (a, e) => { const p = passes[a.krt]; return !p || p.stop.has(e); },
+    calls(a, e) {
+      const p = passes[a.krt];
+      if (!p) return true;
+      const first = p.stop.get(e);
+      if (!first) return false;
+      if (first.k === a.kri || !onVisit(p, a, e)) return true;
+      return first.k < a.kri && visit(p, e, a.kri)?.k === a.kri;
+    },
     /** 정류장 길 e에서 고속버스로 갈 수 있는 곳 [{ name, km, kind, est, stops, across }] 가까운 차례 */
     places(e) {
       const by = new Map(), marks = [], ix = lists.get('coach')?.ix; if (!ix || !e) return [];

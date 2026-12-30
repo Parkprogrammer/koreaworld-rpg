@@ -1025,6 +1025,48 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-chilbo-elbow.js') {
     assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-kowon-flats.js') {
+    assert.deepEqual(imps, ['./north-kowon-row.js']);
+  } else if (f === 'public/app-ext/north-kowon-paint.js') {
+    assert.deepEqual(imps, ['./north-kowon-leaves.js', './north-kimchaek-kit.js', './north-kowon-boards.js']);
+  } else if (f === 'public/app-ext/north-kowon-walk.js') {
+    assert.deepEqual(imps, ['./north-kowon-paint.js']);
+  } else if (f === 'public/app-ext/north-kowon-block.js') {
+    assert.deepEqual(imps, ['./north-homes.js', './north-rajin-masonry.js', './north-kowon-row.js', './north-kowon-flats.js']);
+  } else if (f === 'public/app-ext/north-kowon-sashes.js') {
+    assert.deepEqual(imps, ['./north-kowon-row.js', './north-kowon-flats.js', './north-kowon-paint.js']);
+  } else if (f === 'public/app-ext/north-kowon-octagon.js') {
+    assert.deepEqual(imps, ['./north-kowon-paint.js']);
+  } else if (f === 'public/app-ext/north-kowon-build.js') {
+    assert.deepEqual(imps, ['./north-kowon-arcade.js', './north-kowon-lines.js', './north-kowon-kiosk.js', './north-kowon-grove.js', './north-display-kit.js', './north-kowon-row.js', './north-kowon-paint.js', './north-kowon-sashes.js', './north-kowon-doors.js', './north-kowon-landing.js', './north-kowon-display.js', './north-kowon-walk.js']);
+  } else if (f === 'public/app-ext/north-kowon-fronts.js') {
+    assert.deepEqual(imps, ['./north-kowon-leaves.js', './north-kowon-build.js', './north-display-kit.js', './north-park-kit.js', './north-kowon-paint.js']);
+  } else if (f === 'public/app-ext/north-kowon-boards.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-kowon-doors.js') {
+    assert.deepEqual(imps, ['./north-kowon-boards.js', './north-kowon-paint.js']);
+  } else if (f === 'public/app-ext/north-kowon-display.js') {
+    assert.deepEqual(imps, ['./north-kowon-octagon.js', './north-kowon-paint.js']);
+  } else if (f === 'public/app-ext/north-kowon-row.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-kowon-landing.js') {
+    assert.deepEqual(imps, ['./north-kowon-paint.js']);
+  } else if (f === 'public/app-ext/north-kowon-leaves.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-kowon-grove.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-kowon-walk.js', './north-kowon-leaves.js']);
+  } else if (f === 'public/app-ext/north-kowon-motif.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-kowon-crown.js') {
+    assert.deepEqual(imps, ['./north-kowon-motif.js']);
+  } else if (f === 'public/app-ext/north-kowon-windows.js') {
+    assert.deepEqual(imps, ['./north-kowon-paint.js']);
+  } else if (f === 'public/app-ext/north-kowon-kiosk.js') {
+    assert.deepEqual(imps, ['./north-kowon-windows.js', './north-kowon-crown.js', './north-kowon-paint.js']);
+  } else if (f === 'public/app-ext/north-kowon-arcade.js') {
+    assert.deepEqual(imps, ['./north-kowon-paint.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-kowon-lines.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-kowon-row.js', './north-kowon-flats.js']);
   } else if (f === 'public/app-ext/north-apple-picker.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/north-musan-centre.js') {
@@ -1242,57 +1284,59 @@ for (const f of walk('public/app-ext')) {
   } else if (f.startsWith('public/app-ext/regional/')) {
     // The explorer is a closed lazy graph. No bundle imports or scene dependencies.
     const edges = {
+      'abort.js': [],
       'guide.js': ['./lookup.js', './district/query.js', './indexing.js', './place.js', './district/guide.js', './access/guide.js', './ports.js'],
-      'ports.js': ['./lookup.js', './indexing.js'],
-      'lookup.js': ['./indexing.js'],
+      'ports.js': ['./abort.js', './lookup.js', './indexing.js'],
+      'lookup.js': ['./abort.js', './indexing.js'],
       'nearby-index.json': [],
       'walking-index.json': [],
       'park-index.json': [],
       'play-index.json': [],
-      'play.js': ['./lookup.js', './place.js'],
-      'nearby.js': ['./indexing.js', './lookup.js', './place.js'],
+      'play.js': ['./abort.js', './lookup.js', './place.js'],
+      'nearby.js': ['./abort.js', './indexing.js', './lookup.js', './place.js'],
       'indexing.js': [],
       'place.js': [],
-      'access/guide.js': ['./plan.js', './nearby.js', './view.js', './current.js', './editor.js', './local-guide.js', './ferry.js', '../../../harbours/ports.js', './train-guide.js', './link-guide.js', './coach.js', './bus.js', './rail.js'],
-      'access/local-guide.js': ['./local-search.js', './link-pairs.js', './view.js', './plan.js', './local-rides.js', './local-change.js'],
-      'access/local-change.js': ['./local-rides.js', './local-transfer.js', './view.js', './plan.js', './local-hubs.js'],
-      'access/local-hubs.js': ['../lookup.js', './plan.js', './local-search.js', './local-cells.js', './local-transfer.js'],
-      'access/local-transfer.js': ['./local-search.js', '../lookup.js', './local-rides.js', './local-cells.js', './plan.js'],
-      'access/local-search.js': ['../lookup.js', './local-cells.js', './local-rides.js', './plan.js'],
+      'access/guide.js': ['../abort.js', './plan.js', './nearby.js', './view.js', './current.js', './editor.js', './local-guide.js', './ferry.js', '../../../harbours/ports.js', './train-guide.js', './link-guide.js', './coach.js', './bus.js', './rail.js'],
+      'access/local-guide.js': ['../abort.js', './local-search.js', './link-pairs.js', './view.js', './plan.js', './local-rides.js', './local-change.js'],
+      'access/local-change.js': ['../abort.js', './local-rides.js', './local-transfer.js', './view.js', './plan.js', './local-hubs.js'],
+      'access/local-hubs.js': ['../abort.js', '../lookup.js', './plan.js', './local-search.js', './local-cells.js', './local-transfer.js'],
+      'access/local-transfer.js': ['../abort.js', './local-search.js', '../lookup.js', './local-rides.js', './local-cells.js', './plan.js'],
+      'access/local-search.js': ['../abort.js', '../lookup.js', './local-cells.js', './local-rides.js', './plan.js'],
       'access/local-rides.js': ['./local-cells.js', './plan.js'],
       'access/local-cells.js': ['./plan.js'],
       'bus-cells.json': [],
       'education.json': [],
       'education.js': ['./lookup.js', './indexing.js', './place.js'],
       'access/ferry.js': ['./view.js', './plan.js'],
-      'access/train-guide.js': ['./rail-pairs.js', './rail-data.js', './link-pairs.js', './view.js', './plan.js', './train-change.js'],
-      'access/train-change.js': ['./rail-transfer.js', './rail-data.js', './rail-change.js', './plan.js', './view.js'],
-      'access/rail-pairs.js': ['../lookup.js', './rail-data.js', './link-pairs.js', './plan.js'],
-      'access/link-guide.js': ['./coach-data.js', './link-pairs.js', './view.js', './plan.js'],
+      'access/train-guide.js': ['../abort.js', './rail-pairs.js', './rail-data.js', './link-pairs.js', './view.js', './plan.js', './train-change.js'],
+      'access/train-change.js': ['../abort.js', './rail-transfer.js', './rail-data.js', './rail-change.js', './plan.js', './view.js'],
+      'access/rail-pairs.js': ['../abort.js', '../lookup.js', './rail-data.js', './link-pairs.js', './plan.js'],
+      'access/link-guide.js': ['../abort.js', './coach-data.js', './link-pairs.js', './view.js', './plan.js'],
       'access/link-pairs.js': ['./plan.js'],
-      'access/current.js': ['../lookup.js', '../indexing.js', './nearby.js', './plan.js', './view.js'],
+      'access/current.js': ['../abort.js', '../lookup.js', '../indexing.js', './nearby.js', './plan.js', './view.js'],
       'access/editor.js': ['./plan.js', './trip.js', './view.js'],
       'access/trip.js': ['./plan.js'],
-      'access/coach.js': ['./coach-data.js', './view.js', './plan.js'],
-      'access/coach-data.js': ['../lookup.js', './plan.js'],
-      'access/bus.js': ['../lookup.js', './plan.js', './view.js', './bus-page.js', './local-board.js'],
-      'access/local-board.js': ['../lookup.js', './local-cells.js', './bus-page.js'],
+      'access/coach.js': ['../abort.js', './coach-data.js', './view.js', './plan.js'],
+      'access/coach-data.js': ['../abort.js', '../lookup.js', './plan.js'],
+      'access/bus.js': ['../abort.js', '../lookup.js', './plan.js', './view.js', './bus-page.js', './local-board.js'],
+      'access/local-board.js': ['../abort.js', '../lookup.js', './local-cells.js', './bus-page.js'],
       'access/bus-page.js': ['./plan.js'],
-      'access/rail.js': ['./rail-data.js', './plan.js', './view.js', './rail-transfer.js'],
-      'access/rail-transfer.js': ['../lookup.js', './rail-data.js', './rail-change.js', './plan.js', './view.js'],
+      'access/rail.js': ['../abort.js', './rail-data.js', './plan.js', './view.js', './rail-transfer.js'],
+      'access/rail-transfer.js': ['../abort.js', '../lookup.js', './rail-data.js', './rail-change.js', './plan.js', './view.js'],
       'access/rail-change.js': [],
-      'access/rail-data.js': ['../lookup.js', './plan.js'],
-      'access/nearby.js': ['../lookup.js', '../indexing.js', '../place.js', './plan.js'],
+      'access/rail-data.js': ['../abort.js', '../lookup.js', './plan.js'],
+      'access/nearby.js': ['../abort.js', '../lookup.js', '../indexing.js', '../place.js', './plan.js'],
       'access/plan.js': [],
       'access/view.js': ['./plan.js', './nearby.js'],
-      'district/query.js': ['../indexing.js', '../lookup.js', '../place.js', './directory.js'],
-      'district/directory.js': ['../lookup.js', '../indexing.js'],
+      'district/scoped-units.js': ['../indexing.js'],
+      'district/query.js': ['../abort.js', './scoped-units.js', '../indexing.js', '../lookup.js', '../place.js', './directory.js'],
+      'district/directory.js': ['../abort.js', '../lookup.js', '../indexing.js'],
       'district/guide.js': ['../place.js', './directory.js', './park-bus-guide.js', './rural-guide.js'],
-      'district/rural-guide.js': ['../../../lib/kr-holidays.js', '../lookup.js', './rural-index.js', './rural-service.js', './rural-view.js'],
+      'district/rural-guide.js': ['../abort.js', '../../../lib/kr-holidays.js', '../lookup.js', './rural-index.js', './rural-service.js', './rural-view.js'],
       'district/rural-index.js': [],
       'district/rural-service.js': [],
       'district/rural-view.js': ['./rural-index.js', './rural-service.js'],
-      'district/park-bus-guide.js': ['../../../lib/kr-holidays.js', '../lookup.js', './park-bus-index.js', './park-bus-core.js'],
+      'district/park-bus-guide.js': ['../abort.js', '../../../lib/kr-holidays.js', '../lookup.js', './park-bus-index.js', './park-bus-core.js'],
       'district/park-bus-index.js': [],
       'district/park-bus-core.js': [],
     };

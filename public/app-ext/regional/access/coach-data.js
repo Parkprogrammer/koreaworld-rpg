@@ -1,3 +1,4 @@
+import { checkAbort } from '../abort.js';
 import { read } from '../lookup.js';
 import { appendStop, copyStop, MAX_STOPS } from './plan.js';
 
@@ -7,12 +8,19 @@ const safe = name => typeof name === 'string' && name.length <= 100 && !/[<>\p{C
 const validFile = name => typeof name === 'string' && /^[a-f0-9]{20}$/.test(name);
 
 async function load(key, { signal, assetUrl }) {
-  signal.throwIfAborted();
+  checkAbort(signal);
   const file = 'korea/coach-links/' + key + '.json';
   const url = assetUrl ? assetUrl(file) : new URL('../../../' + file, import.meta.url);
   const result = await read(url, signal, 32768);
-  signal.throwIfAborted();
+  checkAbort(signal);
   return result;
+}
+
+function sameTerminal(a, b) {
+  if (a[0] === b[0]) return a[1] === b[1] && a[2] === b[2];
+  const town = label => label.replace(/(?:고속|시외)버스터미널$/, '');
+  return a[3] && b[3] && town(a[0]) === town(b[0]) &&
+    Math.hypot(a[1] - b[1], a[2] - b[2]) <= 30;
 }
 
 export function directory(data) {
@@ -29,7 +37,7 @@ export function directory(data) {
     const id = Number(key), a = places[id], b = places[other];
     if (!integer(id, 0, places.length - 1) || !integer(other, 0, places.length - 1) ||
         id === other || data.twins[other] !== id ||
-        a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2]) throw Error('Invalid shared terminal');
+        !sameTerminal(a, b)) throw Error('Invalid shared terminal');
   }
   let last = -1;
   for (const entry of pages) {
@@ -123,7 +131,7 @@ export async function changeDetails(data, { from, via, to, boardAt = via }, cont
   const pages = new Map();
   if (boardAt !== via && data.twins?.[via] !== boardAt) throw Error('Invalid shared terminal');
   const [a, b] = await Promise.all([from, boardAt].map(id => board(data, id, context, pages)));
-  context.signal.throwIfAborted();
+  checkAbort(context.signal);
   const onward = [...callsAt(b, to, false)];
   let best;
   for (const first of callsAt(a, via, true)) for (const second of onward) {
@@ -144,7 +152,7 @@ export async function changeDetails(data, { from, via, to, boardAt = via }, cont
   const needed = best.gap ? 2 : 1;
   if (slots < needed || slots >= needed + 2) return best;
   function fits(pair) {
-    const pins = transferPins(data, { from, via }, pair, stops, leg).all;
+    const pins = transferPins(data, { from, via, boardAt }, pair, stops, leg).all;
     if (pins.length > slots) return false;
     try {
       insertTransfer(stops, leg, pins);
@@ -165,9 +173,9 @@ export async function changeDetails(data, { from, via, to, boardAt = via }, cont
   return saved ?? best;
 }
 
-export function transferPins(data, { from, via }, { first, second }, stops, leg) {
+export function transferPins(data, { from, via, boardAt = via }, { first, second }, stops, leg) {
   const [boarding, arrival] = ridePoints(data, from, first);
-  const [onward, finish] = ridePoints(data, via, second);
+  const [onward, finish] = ridePoints(data, boardAt, second);
   const same = (a, b) => a[3] === b[3] && a[4] === b[4];
   const middle = same(arrival, onward) ? [arrival] : [arrival, onward];
   const all = middle.slice();

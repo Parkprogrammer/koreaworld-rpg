@@ -1117,6 +1117,16 @@ The beds are bare in winter. Vegetables appear in spring and sunflowers follow i
 
 Face the **Haechilbo homestay village** sign and take the lane to the left. The benches with the drinks flasks overlook the court. In the game two teams of four play from 9 am to 5 pm outside winter, weather permitting. The system setting for reduced motion holds the players and ball still.
 
+### 고원읍 고원상점거리 (위치 추정) / Kowon shop street (approximate location)
+
+**고원읍 고원상점거리**에서 길가의 흰 밑동을 따라가면 옥색 벽에 팔각 창이 다섯 개 난 상점이 보인다. 양쪽으로 경사로가 있는 계단을 오르면 금색 글씨로 쓴 고원상점 간판이 있다. 서쪽 기둥 아래에는 국수집과 리발소가 있고 역 쪽으로 걸으면 새 장식을 올린 매대가 나온다.
+
+여름에는 녹색 잎이 무성하고 가을에는 단풍이 든다. 겨울에는 나뭇가지 사이로 지붕이 보인다. 저녁에 일부 창이 밝아진다. 건물 안이나 매대에서는 물건을 살 수 없다. 상점 위치와 층수는 추정이다. [사진과 배치 기준](NORTH_PHOTOS.md#kowon-shops)
+
+Search for **Kowon shop street**. Follow the whitewashed trees to a mint storefront with five octagonal windows and a gold sign above the steps. The noodle house and barbershop are under the arcade to the west. Walk east towards the station to find a closed kiosk with two birds on the roof.
+
+The trees turn gold in autumn and lose their leaves in winter. A few windows light up in the evening. These exteriors have no shopping interaction. Shop locations and floor counts are estimates. [Reference photographs and layout](NORTH_PHOTOS.md#kowon-shops)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
