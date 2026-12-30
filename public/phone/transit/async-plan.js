@@ -95,6 +95,9 @@ function initialize(worker, pack) {
     }
     return minutes.subarray(start, offset);
   }
+  // Unjoined packs have no per-line operator. Keep the original two
+  // ownership flags on joined packs, even when the first route is remote.
+  const hasAreas = pack.routes.some(route => route.areaId != null);
   const routes = new Array(pack.routes.length);
   for (let i = 0; i < pack.routes.length; i++) {
     const route = pack.routes[i];
@@ -110,18 +113,23 @@ function initialize(worker, pack) {
       cursor += stops.length;
       stops = calls.subarray(start, cursor);
     }
-    // A joined pack has two operators. Preserve ownership and the source
-    // of timings without cloning absent schedules or repeating today's runs.
-    const line = { areaId: route.areaId !== pack.id, stops, kind: route.kind };
+    // A missing kind uses the same speed and frequency as a regular bus.
+    const line = route.departures == null ? { stops } : { stops, departures: timetable(route.departures) };
+    if (hasAreas) line.areaId = route.areaId !== pack.id;
+    if (route.kind !== 'bus' && route.kind != null) line.kind = route.kind;
     if (route.orderEstimated) line.orderEstimated = true;
-    if (route.departures != null) line.departures = timetable(route.departures);
     if (route.departuresEstimated) line.departuresEstimated = true;
     if (route.offsets != null) line.offsets = route.offsets;
     if (route.offsetsEstimated) line.offsetsEstimated = true;
     if (route.previousDepartures != null && route.previousDepartures !== route.departures) {
       line.previousDepartures = timetable(route.previousDepartures);
     }
-    if (route.previousEstimated != null) line.previousEstimated = route.previousEstimated;
+    // makeService defaults yesterday's provenance to today's, including
+    // routes with no timetable. An explicit false can still be an override.
+    const estimated = route.departures == null || route.departuresEstimated === true;
+    if (route.previousEstimated != null && route.previousEstimated !== estimated) {
+      line.previousEstimated = route.previousEstimated;
+    }
     if (route.nextDepartures != null) line.nextDepartures = route.nextDepartures;
     if (route.nextEstimated != null) line.nextEstimated = route.nextEstimated;
     if (route.publishedOrigins) line.publishedOrigins = route.publishedOrigins;

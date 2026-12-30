@@ -104,9 +104,33 @@ try {
   await pending;
   assert.equal(cleared, 1);
   assert.deepEqual(legacy('HIN'), before.HIN);
-  globalThis.fetch = async url => { asked = String(url); return {ok: true, json: async () => table}; };
+  for(const status of [404,429,502,504]) {
+    const signals = [];
+    globalThis.fetch = async (_, {signal}) => {
+      signals.push(signal);
+      return {ok: false, status};
+    };
+    await loadTimetable();
+    assert.equal(signals.length, status >= 500 ? 2 : 1);
+    assert.ok(signals.every(s => s === signals[0]));
+    assert.deepEqual(legacy('HIN'), before.HIN);
+  }
+  const signals = [];
+  globalThis.fetch = async (url, {signal}) => {
+    asked = String(url);
+    signals.push(signal);
+    return {ok: true, json: async () => {
+      if(signals.length === 1) throw new TypeError('connection reset while reading');
+      return table;
+    }};
+  };
+  const recovery = loadTimetable();
+  assert.equal(loadTimetable(), recovery);
+  await recovery;
   await loadTimetable();
-  assert.equal(cleared, 2);
+  assert.equal(signals.length, 2);
+  assert.equal(signals[0], signals[1]);
+  assert.equal(cleared, 6);
 } finally {
   Object.assign(globalThis, saved);
   console.warn = quiet;

@@ -10,6 +10,7 @@ import { partsOff } from './box-set.js';
 import { front, writer } from './storefront-kit.js';
 import { streetsNear } from './street-areas.js';
 import { STREETS } from './street-areas-list.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 
 // Districts with fronts: their data files, the box round them [x0, x1, z0, z1] in metres and the 500 m tiles they touch. Only the files of the district
 //   the player is in are fetched. Another district is one more line here (at least 400 m from the others) and its areas in fronts.mjs.
@@ -265,7 +266,7 @@ export function createStorefronts({ THREE }, scene) {
     stats.longest = Math.max(stats.longest, performance.now() - t0);
   }
   stats.tick = tick;
-  const loop = () => { if (dead) return; raf = requestAnimationFrame(loop); tick(); };
-  if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
-  return { tick, get mesh() { return mesh; }, dispose() { dead = true; cancelAnimationFrame?.(raf); leave(); show.m?.dispose(); delete globalThis.__storefronts; } };
+  const loop = () => { if (dead) return; raf = nextTurn(loop); tick(); };
+  if (typeof requestAnimationFrame === 'function') raf = nextTurn(loop);
+  return { tick, get mesh() { return mesh; }, dispose() { dead = true; dropTurn(raf); leave(); show.m?.dispose(); delete globalThis.__storefronts; } };
 }

@@ -15,6 +15,7 @@ import { boxPool } from './box-pool.js';
 import { bench } from './park-furniture.js';
 import { kindOf, levelOf, maker, pergola, yard } from './small-park-sets.js';
 import { hash as hash3 } from '../nature/kit.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 // not neighbourhood parks: an open lawn with its own plaza model, or the front garden of a museum (no pergola or exercise yard on it)
 export const OPEN_LAWN = new Set(['서울광장', '서울시립 남서울미술관']);
 // Grounds of palaces and shrines, which the map also calls small parks: no exercise machines, pergolas or rows of trees. Middle of the outline (x, z).
@@ -87,7 +88,7 @@ export function createSmallParksSeoul({ THREE }, scene, signal) {
       if (r.value) { per.set(i, r.value); stats.parks++; key = ''; }
     }
     stats.maxMs = Math.max(stats.maxMs, performance.now() - t0);
-    if (jobs.size && !dead) raf = requestAnimationFrame(pump);
+    if (jobs.size && !dead) raf = nextTurn(pump);
   };
   function items(pk) {
     if (per.has(pk.i)) return per.get(pk.i);
@@ -96,7 +97,7 @@ export function createSmallParksSeoul({ THREE }, scene, signal) {
       for (let tx = Math.floor(pk.x0 / 500); tx <= Math.floor(pk.x1 / 500); tx++) for (let tz = Math.floor(pk.z0 / 500); tz <= Math.floor(pk.z1 / 500); tz++) if (!st.isChunkLoaded?.(tx, tz)) return null;
       if (coll.warmAt && coll.warmAt(pk.cx, pk.cz, 3) === false) return null;
       jobs.set(pk.i, work(pk));
-      raf ||= requestAnimationFrame(pump);
+      raf ||= nextTurn(pump);
     }
     return null;
   }
@@ -221,7 +222,7 @@ export function createSmallParksSeoul({ THREE }, scene, signal) {
   return {
     get count() { return mesh ? mesh.count : 0; }, // the shared box pool total
     dispose() {
-      dead = 1; clearInterval(tick); cancelAnimationFrame(raf); jobs.clear(); delete scene.userData.smallParkTaken; delete scene.userData.smallParks;
+      dead = 1; clearInterval(tick); dropTurn(raf); jobs.clear(); delete scene.userData.smallParkTaken; delete scene.userData.smallParks;
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
       for (const f of freeT) f(); freeT = [];
