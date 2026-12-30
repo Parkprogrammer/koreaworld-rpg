@@ -42,8 +42,8 @@ export function rememberGreeting({ pAff, getMem, addMem, saveMem, toLL, st, soci
   addMem(memory, `${peer.displayName} → ${me.displayName} “${line}”`, at, .65, lat, lon, ['p', 'greeting']);
   // A completed conversation counts as a meeting, never as a reply to
   // an invitation, a private confidence, or the player's promised words.
-  if (!peer.sim?.nsim) social?.journal.apply({type:'talk', id:peer.uuid, at, place:S.curGu, deferCheer:true});
-  pAff.set(peer.uuid, Math.min(1, (pAff.get(peer.uuid) || 0) + .04));
+  const first = social?.journal.forCitizen(peer).apply({type:'talk', id:peer.uuid, at, place:S.curGu, deferCheer:true});
+  if (first) pAff.set(peer.uuid, Math.min(1, (pAff.get(peer.uuid) || 0) + .04));
   saveMem(peer);
 }
 
@@ -347,8 +347,11 @@ export function create(X) {
   const checkIn = (n,now) => G()?.wishTalk?.(n.uuid) || previousCheckIn(getMem(n).entries,now);
   let lastCheckIn;
   let session, lastSession, hadBondButton, lastSpace, waiting, tableReply;
-  const canChat = (n,a) => !!a && n.uuid !== life?.n?.uuid && !localSelf(n.uuid) && !S.ride?.ag && !globalThis.__game?.traffic?.riding &&
-    !st?.inCar && !st?.bike && (!st?.mode || st.mode === 'walk') && st?.onGround !== false;
+  // A walking guide can have an active agent too. Passengers cannot
+  // meet pedestrians, but following directions still leaves us on foot.
+  const onFootWith = (n,a) => !!a && n.uuid !== life?.n?.uuid && !localSelf(n.uuid) && !S.ride?.boarded && !S.ride?.ag?.ab &&
+    !globalThis.__game?.traffic?.riding && !st?.inCar && !st?.bike && (!st?.mode || st.mode === 'walk') && st?.onGround !== false;
+  const canChat = (n,a) => !S.ride?.ag && onFootWith(n,a);
   // Offer a call only from the public stop this person actually occupies.
   // Leave time for a detour on foot and finding one another after arrival.
   function meetingSpot(id,until=24) {
@@ -1650,6 +1653,10 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     }
     const peer = !remote && !invite && text !== ui.gr && S.open && nearbyAdult(n);
     const local = canChat(n,peer), manual = local && life?.manual;
+    // The same drawer also lists people who are away. Only a meeting
+    // within earshot can leave a memory of meeting in this district.
+    const speaker = !remote && S.open && (peer || present(n.uuid));
+    const metHere = onFootWith(n,speaker) && (!!peer || inEarshot(speaker));
     const intro = text !== ui.gr && introduction(text);
     // The live receipt can already include today's drink. A table keeps
     // the previous visit with this particular guest and storefront.
@@ -1767,7 +1774,13 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     const { honorific: h, compliance: cp } = res;
     if (res.tierUsed === 'tier0' && !res.injectionDetected) res.reply = (globalThis.__i18n?.on && (si === 'day' || si === 'all') && (sy.brief?.(n, sc, si, h.level) || dayFacts(n, c, si))) || (si ? sy.tell(n, sc, si, h.level) : vary(n, c, koOf(text), h.level, res.reply, peer?.table, text));
     else if (sy?.pol(res.reply)) res.reply = sy.tell(n, sc, 'day', h.level);
-    const thanks = !turn && text !== ui.gr && sy && !res.injectionDetected && si !== 'pol' ? comfort(n, h.level) : null;
+    const faceToFace = metHere && !visiting && S.open && S.sel === n && S.curGu === district &&
+      present(n.uuid) === speaker && onFootWith(n,speaker) && inEarshot(speaker);
+    // A phone reply can help a lonely friend. Browsing the directory
+    // cannot, and server visitors must not claim a local person's days.
+    const conversation = (remote || faceToFace) && !res.injectionDetected;
+    const thanks = conversation && !n.sim?.nsim && !turn && text !== ui.gr && sy && si !== 'pol'
+      ? comfort(n, h.level) : null;
     if (thanks) res.reply += '  ' + thanks;
     // 지방 시민이면 대답 속 '서울' 을 그 도시로(regional-citizen.js), 기억에도 그대로
     const recall = !res.injectionDetected && si !== 'pol' && answer;
@@ -1804,9 +1817,13 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     res.reply = reply || regionText(n, res.reply);
     // A visiting ID belongs only to this server. The reply conveys a
     // neighbour's experience and does not create a cross-world player bond.
-    if (!remote && !visiting) journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel,
-      greeting:text === ui.gr,deferCheer:!(turn?.witness && reply),comforted:!!district && thanks !== null});
-    if (!visiting && (!initiated || !remote && !arrival && !welcomeBack)) pAff.set(n.uuid, cl((pAff.get(n.uuid) || 0) + .04, 0, 1));
+    // Wait for the player's reply to a welcome. Opening the panel must
+    // neither claim a visit nor consume the next real conversation.
+    if (!remote && conversation && !(initiated && (arrival || welcomeBack))) {
+      const first = journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel,
+        greeting:text === ui.gr,deferCheer:!(turn?.witness && reply),comforted:!!district && thanks !== null});
+      if (first) pAff.set(n.uuid, cl((pAff.get(n.uuid) || 0) + .04, 0, 1));
+    }
     if (welcomeBack) {
       if (note.tags) note.tags[5] = 'seen';
       else note.greeted = true;
@@ -1820,7 +1837,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     if (!visiting && !privateLine && !(remote && initiated)) {
       hvr[0]++; hvr[1] += !cp.compliant;
       addMem(ms, initiated ? res.reply : f(17, [text, res.reply.split(/(?<=[.!?])/)[0]]), Date.now(), .86,
-        remote ? null : c.lat, remote ? null : c.lon, [remote ? 'phone' : c.placeLabel, h.level, 'p']);
+        faceToFace ? c.lat : null, faceToFace ? c.lon : null, [remote ? 'phone' : faceToFace ? c.placeLabel : 'directory', h.level, 'p']);
     }
     const spoken = trip && reply ? T.reg.L1 : h;
     const g = f(16, [spoken.level, spoken.nameKo]);
@@ -1833,7 +1850,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     if (visiting) msgs.at(-1).visiting = true;
     redraw();
     if (!visiting) saveMem(n);
-    if (initiated && (remote || arrival || welcomeBack)) return;
+    if (!conversation || (initiated && (remote || arrival || welcomeBack))) return;
     if (local && !res.injectionDetected && S.open && S.sel === n &&
         !needsSpace(book[n.uuid]?.bond,Date.now()) && canChat(n,peer) && nearbyAdult(n) === peer) {
       manual?.('conversation',[],n.displayName);
@@ -1867,7 +1884,8 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
       return render();
     }
     if (atMeeting(n) ? waiting.greeted :
-        !witness && !person?.outing?.fresh && cm?.some(m => !m.o) && now-(person?.last || 0)<60000) return render();
+        !witness && !person?.outing?.fresh && cm?.some(m => !m.o) &&
+        (now-(person?.last || 0)<60000 || !inEarshot(present(n.uuid)))) return render();
     if (!cm) chatMap.set(n.uuid, []);
     void sendUtterance(ui.gr, !!cm?.length);
   }

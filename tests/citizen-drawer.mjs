@@ -36,7 +36,43 @@ try {
   });
   await page.goto(base);
   for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'src/ui/panels.css']) await page.addStyleTag({ path: file });
-  const setupDrawer = async ({id,at,bonds,conversation,wishes,regional,neighbours} = {}) => {
+  // Fast-forward at work can ease a need. It has no conversation partner.
+  const company = await page.evaluate(async()=>{
+    const W = await import('./god/wish.js'), n = {uuid:'work-break',displayName:'하윤',age:35,anchors:{}};
+    const npc = {life:{n}}, s = {};
+    window.__god = {s,sv(){}};
+    let world = 'a'.repeat(32);
+    const G = window.__game = {npc,clockH:()=>12,st:{mode:'walk',pos:{x:0,z:0}},nationsim:{communityId:()=>world}};
+    const life = await (await import('./life/life.js')).createLife({G});
+    life.state.n.soc = 15;
+    try {
+      const title = await W.start({n,npc,hr:12,sit:'lonely',fill:x=>x,v:{}});
+      const chip = () => [...document.querySelectorAll('#god-wish .sw')].find(x=>x.textContent.includes('수다'));
+      if (!chip() || !title?.includes('얘기')) throw Error('expected two wishes for conversation');
+      const send = d => {
+        dispatchEvent(new CustomEvent('koop:act',{detail:{fx:'talk',...d}}));
+        return [s.wn||0,chip().classList.contains('ok')];
+      };
+      const pause = send({work:1,slot:1,w:.5});
+      if (life.state.n.soc !== 21) throw Error('keep the rest break during work');
+      const wishes = [pause,send({u:n.uuid}),send({u:'neighbour'}),send({u:'another neighbour'})];
+      const people = life.state.cnt.talkU, start = people.length;
+      const counts = [];
+      for (const key of ['a','a','b','a']) {
+        world = key.repeat(32);
+        send({u:'nsim:41:0'});
+        send({u:'neighbour'});
+        counts.push(people.length - start);
+      }
+      return {wishes,counts};
+    } finally { W.stop(); }
+  });
+  assert.deepEqual(company.counts,[1,1,2,2],'two worlds with resident 41, one regular neighbour');
+  assert.deepEqual(company.wishes,[[0,false],[0,false],[1,true],[1,true]],'only a conversation with somebody else fulfils either wish');
+  await page.goto(base);
+  for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'src/ui/panels.css']) await page.addStyleTag({ path: file });
+  await page.evaluate(()=>localStorage.removeItem('seoulworld-rpg.life.v1'));
+  const setupDrawer = async ({id,at,bonds,conversation,wishes,regional,neighbours,reunions} = {}) => {
     const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
     const { citizenMemory } = await import('./npc/citizen-memory.js');
     const load = file => fetch('data/' + file + '.json').then(r => r.json());
@@ -56,7 +92,7 @@ try {
     const S = { active: [actor], crowd: [], citizens: friends, curGu: npc.districtShort, lastPX: 0, lastPZ: 0, speedMult: 1 };
     const drawerEl = document.getElementById('npc-drawer'), el = id => document.getElementById('ni-' + id);
     const { memoryStorage } = await import('./npc/memory-storage.js');
-    const store = memoryStorage(neighbours ? 'drawer-visit' : 'drawer-test',k => JSON.parse(localStorage.getItem(k)),
+    const store = memoryStorage(neighbours ? 'drawer-visit' : reunions ? 'drawer-reunions' : 'drawer-test',k => JSON.parse(localStorage.getItem(k)),
       (k,v) => localStorage.setItem(k,JSON.stringify(v)));
     const memory = new core.MemoryStream(), social = new core.SocialEngine({ journal: store.reload() });
     const bondBook = {}, noop = () => {}, chatMap = new Map(), packets = [];
@@ -102,6 +138,52 @@ try {
       saveMem: noop, track: noop, bump: noop, show: noop,
       closeDrawer: () => drawerEl.classList.toggle('open', S.open = false),
     });
+    if (reunions) {
+      const samples = [], id = npc.uuid;
+      const psyche = await (await import('./npc/psyche.js')).load(document.baseURI);
+      if (!psyche.prof(npc).lonely) throw Error('the neighbour should benefit from a chat');
+      const mark = () => {
+        const relief = psyche.rel(npc);
+        samples.push([social.journal.recall(id)?.visits, pAff.get(id), relief.visits, relief.friend]);
+      };
+      const hello = new Promise(done => addEventListener('koop:act',done,{once:true}));
+      if (!drawer.openDrawer(id)) throw Error('cannot meet the neighbour');
+      await hello;
+      mark();
+      for (let i = 0; i < 3; i++) {
+        window.at += 4000;
+        await drawer.sendUtterance(ui.st[0]);
+      }
+      mark();
+      store.flush();
+      social.journal = store.reload();
+      window.at += 4000;
+      await drawer.sendUtterance(ui.st[1]);
+      mark();
+      window.at += 86400000;
+      await drawer.chat(id,ui.st[0]);
+      mark();
+      window.at += 86400000;
+      actor.x = 30; // the directory stays open as the speaker walks away
+      const lines = chatMap.get(id).length;
+      drawer.openDrawer(id);
+      if (chatMap.get(id).length !== lines) throw Error('the directory repeated a greeting');
+      await drawer.sendUtterance(ui.st[0]);
+      mark();
+      actor.x = 1;
+      S.ride = {m:0,n:friend,ag:{npc:friend,ab:true},boarded:true};
+      await drawer.sendUtterance(ui.st[0]);
+      mark();
+      // A driver may offer a lift and speak before anyone gets in.
+      S.ride.ag.ab = S.ride.boarded = false;
+      await drawer.sendUtterance(ui.st[0]);
+      mark();
+      window.at += 61000;
+      S.ride.m = 1; // directions for a walk are not a passenger trip
+      await Promise.all([drawer.sendUtterance(ui.st[0]),drawer.sendUtterance(ui.st[1])]);
+      mark();
+      return samples;
+    }
     if (neighbours) {
       npc.sim = {agent:41,replica:0,nsim:true};
       npc.uuid = 'nsim:41:0';
@@ -247,7 +329,7 @@ try {
         let claims = 0;
         if (!sameBody) drawer.life.manual = kind => { if (kind === 'conversation') claims++; };
         window.channelState = () => ({claims, selected:S.sel.uuid, pick:el('pick').value,
-          visits:social.journal.recall(friend.uuid)?.visits||0,
+          visits:social.journal.recall(friend.uuid)?.visits||0, affinity:pAff.get(friend.uuid)||0,
           last:chatMap.get(npc.uuid)?.findLast(r=>r.r)?.t, reply:chatMap.get(friend.uuid)?.at(-1)?.t});
         const { createPhone } = await import('./phone/phone.js');
         const phone = await createPhone({G,toast:noop});
@@ -429,6 +511,15 @@ try {
     }));
     assert.ok(ok,selector+' covered at '+JSON.stringify(page.viewportSize()));
   };
+  const meetings = await page.evaluate(setupDrawer,{reunions:true,id:'009f15a42537445ab7fad126081390f1'});
+  assert.deepEqual(meetings,[
+    [1,.04,0,false], [1,.04,1,false], [1,.04,1,false], // meeting, real talk, reload
+    [1,.04,2,false], [1,.04,2,false], [1,.04,2,false], // phone, directory, taxi
+    [2,.08,3,true], // waiting on foot and the third day of relief
+    [3,.12,3,true], // two simultaneous replies on a guided walk
+  ],'A phone call helps. Only the return on foot makes this the third day we spoke.');
+  await page.goto(base);
+  for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'src/ui/panels.css']) await page.addStyleTag({ path: file });
   const experiences = await page.evaluate(setupDrawer,{neighbours:true});
   assert.deepEqual(experiences.slots,[['nsim:41:0@'+'a'.repeat(32),null],
     ['nsim:41:0@'+'b'.repeat(32),null],['nsim:41:0@'+'a'.repeat(32),'w']]);
@@ -1057,8 +1148,12 @@ try {
   assert.equal(await attended(),0);
   await page.evaluate(() => window.dateTest.remote());
   assert.doesNotMatch(await page.evaluate(() => window.channelState().reply),/여기예요|알아봤어요/);
+  const beforeWelcome = await page.evaluate(() => window.channelState());
   await page.evaluate(() => window.meetFriend(61000));
   await replies.filter({hasText:'오는 길은 괜찮았어요?'}).waitFor();
+  const welcomed = await page.evaluate(() => window.channelState());
+  assert.equal(welcomed.visits,beforeWelcome.visits);
+  assert.equal(welcomed.affinity,beforeWelcome.affinity);
   assert.match(await page.locator('#ni-chat .npc-msg.user').last().innerText(),/저 도착했어요/);
   assert.equal(await attended(),0,'neither texting nor opening the drawer counts');
   assert.deepEqual(await page.evaluate(() => window.dateTest.signals), []);
@@ -1067,6 +1162,9 @@ try {
   assert.deepEqual(await hello.allTextContents(),['잘 찾아왔어요!', '오래 기다렸어요?']);
   assert.equal(await page.locator('#ni-ride').isVisible(),false);
   await send('잘 지냈어요?',/바람 쐬러/);
+  const met = await page.evaluate(() => window.channelState());
+  assert.equal(met.visits,beforeWelcome.visits+1);
+  assert.equal(met.affinity,beforeWelcome.affinity+.04);
   assert.equal(await hello.count(),0);
   assert.ok(await page.locator('#ni-ride').isVisible());
   assert.ok(await page.evaluate(() => window.dateTest.wait() < 1));

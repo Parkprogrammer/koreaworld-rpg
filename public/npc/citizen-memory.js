@@ -366,7 +366,8 @@ export function citizenMemory(snapshot, changed = () => {}, claim) {
       else if (greeting && reunion(p,place,at))
         patch.kindness = { ...p.kindness, ready:at };
       save(id,{ ...patch, previous:previous || '', visits:(p?.visits || 0) + Number(visit), last:at, place:brief(place) });
-      return null;
+      // Credit the encounter once, even if replies finish out of order.
+      return visit;
     }
     if (type === 'waveBack') {
       if (!canWaveBack(p,place,at)) return null;
