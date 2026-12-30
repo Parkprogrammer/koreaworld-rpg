@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3592,
-  "layer2Assets": 3487,
+  "totalAssets": 3596,
+  "layer2Assets": 3491,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -22697,6 +22697,122 @@
             -18.033940472000012,
             6.116212064000001,
             -26.193488815600006
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/dongtan-metapolis-ab.glb",
+      "watermarkId": "models/heroes/dongtan-metapolis-ab.glb",
+      "sha256": "0cbc9ae3e8029f510e99ee2d69d50f59de6753d555703c5ff086e610700a4304",
+      "bytes": 427360,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1696,
+      "matchedBits": 1596,
+      "matchRate": 0.941038,
+      "zScore": 36.3261,
+      "tris": 8755,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/dongtan-metapolis-cd.glb",
+      "watermarkId": "models/heroes/dongtan-metapolis-cd.glb",
+      "sha256": "a36528f4e7e1d20dc88265d3d6cdd78f37a650c72995468cdd3cbf36ea491c3c",
+      "bytes": 368720,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1463,
+      "matchedBits": 1413,
+      "matchRate": 0.965824,
+      "zScore": 35.6347,
+      "tris": 7094,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/dongtan-station-department-store.glb",
+      "watermarkId": "models/heroes/dongtan-station-department-store.glb",
+      "sha256": "69b3384777b597f44c2f4ddb6f3f01812800de1f1b99e3f789f2972c9545152c",
+      "bytes": 362548,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1219,
+      "matchedBits": 1198,
+      "matchRate": 0.982773,
+      "zScore": 33.7112,
+      "tris": 6668,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/dongtan-station-lotte-castle.glb",
+      "watermarkId": "models/heroes/dongtan-station-lotte-castle.glb",
+      "sha256": "255ff53e26fba72438ff0ef678892b67c6ff1064894644aabb28b0ab61305b2f",
+      "bytes": 439536,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2236,
+      "matchedBits": 2167,
+      "matchRate": 0.969141,
+      "zScore": 44.368,
+      "tris": 10308,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
