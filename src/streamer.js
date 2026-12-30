@@ -2279,7 +2279,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   };
   const enableKorea = () => krMod ? Promise.resolve(krMod) : (krProm ||= import('./lazy-entry.js').then(async ({ loadKoreaStream }) => {
     const { createKoreaStreamer } = await loadKoreaStream();
-    const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv: OV, seoulTile:(x,z)=>{
+    const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, multi, seoulOv: OV, seoulTile:(x,z)=>{
       const key=terrainTileKey(x,z);
       return tSet.has(key) && (tDataC.get(key) || fetchTRaw(x,z,false).then(b=>b && cacheTD(key,b)));
     }, terrainDetailInstaller: installTerrainDetail, onWorldChange });
