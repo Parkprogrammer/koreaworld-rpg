@@ -1388,6 +1388,13 @@ The [2013 photograph of the lodging sign](https://josephferrispics.wordpress.com
 
 The veranda, windows, garden walls, gates and drying produce take their cues from the [exterior](https://www.flickr.com/photos/moreska/6846657501/) and [homestay guide](https://koryogroup.com/travel-guide/north-korea-homestay-chilbosan-north-korea-travel-guide). Seven mapped footprints are simplified. The seventeen additional homes, pin, building uses, sign position, crops and lighting schedule are estimates. The game draws its own geometry, sign and materials.
 
+<a id="chilbo-volleyball"></a>
+#### 해칠보 배구장 / Haechilbo volleyball court
+
+[고려투어의 배구장 사진 두 장](https://koryogroup.com/travel-guide/volleyball-with-north-koreans-chilbosan-north-korea-travel-guide)을 보면 흙바닥을 소나무가 둘러싸고 있고 파란색 지주에 그물이 걸려 있다. 운동복과 평상복을 입은 참가자가 섞여 있고 옆에서 경기를 보는 사람도 있다. 경기장은 [민박마을 배치도](#chilbo-courts)를 참고해 놓았다. 나무의 위치, 벤치, 물통, 선과 그물의 치수, 옷과 동작, 참가 인원과 경기 시간은 게임에서 정했다.
+
+[Two views from the court](https://koryogroup.com/travel-guide/volleyball-with-north-koreans-chilbosan-north-korea-travel-guide) show pines lining a dirt pitch, a net on blue posts and a mix of everyday clothes and sportswear. The [village plan](#chilbo-courts) helped place the court. Trees, seating, flasks, line and net dimensions, outfits, movements, team size and hours are interpretations for the game.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
