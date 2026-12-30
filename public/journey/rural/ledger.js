@@ -1,3 +1,4 @@
+import { validFarm, workFarm, loadFarm, finishFarm } from './farm/cycle.js';
 import { methods, methodOf, permitted, withinShift, packable, supplies, validSupplies, readyDay, crateKg } from './packing.js';
 import { goods } from './products.js';
 import { crew } from './crew.js';
@@ -69,6 +70,7 @@ export function valid(state) {
     balance += totals.points;
   }
   if (balance !== state.points || !validSupplies(state) || !validHistory(state)) return false;
+  if (state.farm !== undefined && !validFarm(state.farm, state.day, state.lot)) return false;
   if (state.lot === null) return true;
   const lot = state.lot;
   return validLot(lot) && lot.day <= state.day &&
@@ -114,7 +116,13 @@ export function execute(state, cmd, env) {
     day, claimed: day === state.day ? { ...state.claimed } : {} };
   if (day !== state.day) delete next.packing;
   const { lot } = state;
-  if (cmd.type === 'pin') {
+  if (cmd.type === 'farm') {
+    if (lot) return reject('busy');
+    if (!pair(cmd.region, cmd.crop)) return reject('invalid');
+    if (!(distance(position, source(cmd.region, 0)) <= radius)) return reject('away');
+    next.farm = workFarm(state.farm, day, cmd.region, cmd.crop, cmd.work);
+    if (!next.farm) return reject('invalid');
+  } else if (cmd.type === 'pin') {
     if (lot) return reject('busy');
     if (!validPlan(cmd.plan)) return reject('invalid');
     const { day: plannedDay, region, crop, centre, channel, slot } = cmd.plan;
@@ -153,6 +161,10 @@ export function execute(state, cmd, env) {
     next.claimed[key] = (next.claimed[key] || 0) + quantity;
     if (pack !== 'plain') next.packing = { ...next.packing,
       [pack]: (next.packing?.[pack] || 0) + quantity };
+    if (cmd.fromFarm === true) {
+      next.farm = loadFarm(state.farm, proposal);
+      if (!next.farm) return reject('capacity');
+    }
     next.lot = proposal;
     const plan = state.plan;
     if (plan && day === plan.day && region === plan.region && crop === plan.crop &&
@@ -163,6 +175,7 @@ export function execute(state, cmd, env) {
   else if (cmd.region !== undefined && cmd.region !== lot.region) return reject('stale');
   else if (cmd.expectedLot !== undefined && !sameLot(lot, cmd.expectedLot)) return reject('stale');
   else if (cmd.type === 'return') {
+    if (state.farm?.cargo) next.farm = finishFarm(state.farm, lot, false);
     // Returning a consignment does not refresh the daily allocation.
     next.lot = null;
   } else if (cmd.type === 'handoff') {
@@ -183,6 +196,7 @@ export function execute(state, cmd, env) {
         points: totals.points + bill.points,
       };
       next.stats = { ...state.stats, [lot.region]: updated };
+      if (state.farm?.cargo) next.farm = finishFarm(state.farm, lot, true);
       next.points += bill.points;
       Object.assign(next, settlement(next, lot, bill));
       next.lot = null;

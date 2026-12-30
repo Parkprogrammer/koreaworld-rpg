@@ -1,3 +1,4 @@
+import { supports } from './farm/cycle.js';
 import { methodOf, methods, cargoName, permitted, crateKg } from './packing.js';
 import { packingPanel, shippingTerms } from './pack-view.js';
 import { apcs } from './jeju.js';
@@ -46,7 +47,9 @@ export function mount(root, ctx) {
     distance(position, source(plan.region, plan.centre)) <= radius;
   const selected = validPlan && !requested ? plan : null;
   let region = Object.hasOwn(regions, requested) ? requested : selected?.region ?? nearest(position);
-  let crop = selected?.crop ?? regions[region].crops[0];
+  let crop = selected?.crop ?? (regions[region].crops.includes(ctx.intent?.crop) ?
+    ctx.intent.crop : regions[region].crops[0]);
+  let farmOpen = false;
   let centre = selected?.centre || (region === 'jeju' ? nearestCentre(position) : 21);
   let channel = selected?.channel ?? 'wholesale', quantity = selected?.quantity ?? 1, busy = false, alive = true;
   const ports = ctx.intent?.ports;
@@ -72,6 +75,7 @@ export function mount(root, ctx) {
     if (!alive || ctx.current?.() === false || ctx.active() !== cmd.actor) return;
     confirming = false;
     if (result.error) notice = t(messages[result.error]);
+    else if (cmd.type === 'farm') notice = t('농장 작업을 마쳤어요.');
     else if (cmd.type === 'pin') notice = t('출하 계획을 저장했어요.');
     else if (cmd.type === 'unpin') notice = t('출하 계획을 지웠어요.');
     else if (result.earned) {
@@ -210,6 +214,26 @@ export function mount(root, ctx) {
     if (max) {
       select(panel, '화물 수량', Array.from({ length: max }, (_, i) =>
         [i + 1, (i + 1) + ' × ' + crateKg(crop, pack) + ' kg']), quantity, n => { quantity = Number(n); refresh(); });
+    }
+    if (supports(region, crop)) {
+      button(row(producer), t(farmOpen ? '내 농장 닫기' : '내 농장 열기'), () => {
+        farmOpen = !farmOpen;
+        refresh();
+      });
+      if (farmOpen) {
+        const host = ui.add(producer, 'div');
+        const lot = max ? { ...choice, day: env.day, quantity, harvest: duty.harvest } : null;
+        const shipment = lot && quote(lot, env, state).eligible ? lot : null;
+        const current = () => alive && root.contains(host) && ctx.current?.() !== false && ctx.active() === env.actor;
+        line(host, t('불러오는 중'));
+        import('./farm/panel.js').then(({ showFarm }) => {
+          if (!current()) return;
+          host.replaceChildren();
+          showFarm(ui, host, t, state, env, choice, near, shipment, action);
+        }).catch(() => {
+          if (current()) host.textContent = t('여행 정보를 불러오지 못했어요.');
+        });
+      }
     }
     const picker = ui.add(panel, 'details');
     ui.add(picker, 'summary', t('주변 오일장 비교'), 'padding:12px 0;cursor:pointer;font-weight:700');
