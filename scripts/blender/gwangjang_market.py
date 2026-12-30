@@ -71,6 +71,7 @@ class Kit:
         v = np.cross(d, u); v /= np.linalg.norm(v); u = np.cross(v, d); u *= r * flat; v *= r
         c = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; p = [a + v * i + u * j for i, j in c] + [b + v * i + u * j for i, j in c]
         q = [(t[0], t[3]), (t[2], t[3]), (t[2], t[1]), (t[0], t[1])]
+        if r <= .03 and t == WHITE: return s.add(p, [(i, 4 + i, 4 + (i + 1) % 4, (i + 1) % 4) for i in range(4)], [q[0]] * 8, col, m, [v * i + u * j for i, j in c] * 2)  # thin rods: round shading, half the points
         for i in range(4): j = (i + 1) % 4; s.add([p[i], p[4 + i], p[4 + j], p[j]], [(0, 1, 2, 3)], q, col, m)
         return s
 
@@ -266,9 +267,9 @@ def stall_shut(seed=0):
 W0 = 4.3; X0, X1 = -W0 / 2 + .16, W0 / 2 - 1.1
 def shell(k, back, deep, light=True, wall=0xffffff):
     """the open front: wall behind the goods up to 2.5 m, posts, ceiling edge with a tube light"""
-    L, D = X1 - X0, .72 if deep else .26; k.quad((X0, 0, .03), (X1, 0, .03), (X1, .72, .03), (X0, .72, .03), T('dark'), 0xffffff); n = 4 if back == T('tiles') else 1; [k.quad((X0 + L * i / n, a, .04), (X0 + L * (i + 1) / n, a, .04), (X0 + L * (i + 1) / n, b, .04), (X0 + L * i / n, b, .04), back, wall, glow(.14)) for a, b in (((.62, 1.57), (1.57, 2.52)) if back in (T('packs'), T('tiles')) else ((.62, 2.52),)) for i in range(n)]
-    own = next((n for n in ('silks', 'rolls', 'quilts', 'gowns', 'buttons', 'shirts', 'drapes') if back == T(n)), None)  # the strip behind the merchant: more of the same cloth, white tiles in kitchens, bottles and boxes elsewhere
-    if deep: [k.quad((X1, a, .03), (W0 / 2 - .1, a, .03), (W0 / 2 - .1, a + h, .03), (X1, a + h, .03), t, 0xe6e0d6, glow(.16)) for a, h, t in ([(.12, 2.4, T({'gowns': 'silks', 'shirts': 'rail', 'drapes': 'rolls'}.get(own, own), .02, 0, .32, 1))] if own else [(.12, 1.2, T('tiles')), (1.32, 1.2, T('tiles'))] if back in (T('dark'), T('tiles')) else [(.12, 1.2, T('packs', .5, 0, .92, 1)), (1.32, 1.2, T('packs', .06, 0, .48, 1))])]
+    L, D = X1 - X0, .72 if deep else .26; k.quad((X0, 0, .03), (X1, 0, .03), (X1, .72, .03), (X0, .72, .03), T('dark'), 0xffffff); n = 4 if back == T('tiles') else 1; [k.quad((X0 + L * i / n, a, .04), (X0 + L * (i + 1) / n, a, .04), (X0 + L * (i + 1) / n, b, .04), (X0 + L * i / n, b, .04), back, wall, glow(.14)) for a, b in (((.62, 1.57), (1.57, 2.52)) if back == T('tiles') else ((.62, 2.52),)) for i in range(n)]
+    own = next((n for n in ('silks', 'rolls', 'quilts', 'gowns', 'buttons', 'shirts', 'drapes', 'seafood', 'snacks') if back == T(n)), None)  # the strip behind the merchant: more of the same goods, white tiles in kitchens
+    if deep: [k.quad((X1, a, .03), (W0 / 2 - .1, a, .03), (W0 / 2 - .1, a + h, .03), (X1, a + h, .03), t, 0xe6e0d6, glow(.16)) for a, h, t in ([(.12, 2.4, T({'gowns': 'silks', 'shirts': 'rail', 'drapes': 'rolls'}.get(own, own), .02, 0, .32, 1))] if own else [(.12, 1.2, T('tiles')), (1.32, 1.2, T('tiles'))])]
     for x in ((X0 - .05, W0 / 2 - .06) if deep else (X0 - .05, X1 + .05)): k.box(x, 0, .07, .07, 2.62, .14, 0xa9adaf, .3, skip='bk')
     x1 = W0 / 2 - .02 if deep else X1 + .08; k.box((X0 - .08 + x1) / 2, 2.52, D * .36, x1 - X0 + .08, .10, D * .72, 0xd9dbd9, PAINT, skip='k')
     if light: k.box((X0 + X1) / 2, 2.485, D * .52, 1.25, .035, .06, 0xf6faff, glow(1), skip='t')
@@ -373,7 +374,7 @@ def goods(back, sheet, deep, cells, rows=3, up=.05, crate=0xb08a56, front='wood'
     lamps(k, deep, 4 if deep else 3); return k
 
 
-def dried(deep): k = goods(T('packs'), 'nuts', deep, (4, 2), 3, .10); return k
+def dried(deep): k = goods(T('seafood'), 'nuts', deep, (4, 2), 3, .10); return k
 def candy(deep):
     k = goods(T('snacks'), 'snacks', deep, (3, 2), 3, .12, 0xd8d2c4, 'card')
     if deep: k.box((X0 + X1) / 2, 1.03, .17, X1 - X0, .03, .3, 0xd8d2c4, CLOTH, skip='k'); [k.heap(X0 + .4 + i * .7, 1.06, .16, .66, .24, .2, T('snacks', .1 + i * .2, .2, .35 + i * .2, .8), 5, 3, i) for i in range(4)]
@@ -520,6 +521,31 @@ def roof(lamp=True):
     k.bar((0, RE - .02, -RW / 2), (0, RE - .02, RW / 2), .06, G, .3, flat=1.7); k.bar((0, RE - .02, 0), (0, RC - .1, 0), .02, 0x6a706c)
     for a in (-2.1, 2.1): k.box(0, RE - .27, a, .16, .10, 1.3, 0xc79a5c, CLOTH, skip=''); k.box(0, RE - .285, a, .10, .02, 1.2, 0xfff4e0, glow(1), skip='t')
     return k
+def hall(poly, mouths):
+    """the high roof where lanes meet: poly round its middle, mouths = the sides where a vault of the lane comes in. Walls of the same milky sheets stand from the eaves of the lanes up to Y0, on them a flat dome with ribs"""
+    k = Kit(); G = 0x2f7d42; t = T('pane'); Y0, H = RC + .12, 1.9; P = []; ring = []; tops = []
+    def skin(rows, m=.751):  # a sheet of shared points; the picture is mirrored from field to field
+        nv, nu = len(rows), len(rows[0]); p = np.array(rows, float); du = np.gradient(p, axis=1); dv = np.gradient(p, axis=0); n = np.cross(du, dv).reshape(-1, 3); u = [(t[0] if i % 2 else t[2], t[1] if j % 2 else t[3]) for j in range(nv) for i in range(nu)]; F = [(j * nu + i, j * nu + i + 1, j * nu + nu + i + 1, j * nu + nu + i) for j in range(nv - 1) for i in range(nu - 1)]
+        k.add(p.reshape(-1, 3), F, u, 0xf2f5f0, m, n); k.add(p.reshape(-1, 3), [f[::-1] for f in F], u, 0xf2f5f0, m, -n)
+    for i, a in enumerate(poly):
+        b = poly[(i + 1) % len(poly)]; L = hypot(b[0] - a[0], b[1] - a[1]); mouth = i in mouths; n = 8 if mouth else max(1, round(L / 2.6)); at = lambda u: (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
+        low = [(*at(u / n), arch(u / n)[1] - .06 if mouth else RE - .5) for u in range(n + 1)]; skin([[(x, y, z) for x, z, y in low], [(x, Y0, z) for x, z, y in low]])
+        c, d = -(b[1] - a[1]) / L, (b[0] - a[0]) / L; e = -1 if c * a[0] + d * a[1] > 0 else 1; c *= e; d *= e  # inwards; the beams are bands: only their inner face and underside are ever seen
+        def band(p, q, h, w): i = lambda P, y, w: (P[0] + c * w, P[1] + y, P[2] + d * w); f = [(p, q, h, w)]; [(k.quad(i(p, 0, w), i(q, 0, w), i(q, h, w), i(p, h, w), WHITE, G, .3) if e > 0 else k.quad(i(q, 0, w), i(p, 0, w), i(p, h, w), i(q, h, w), WHITE, G, .3), k.quad(i(p, 0, 0), i(q, 0, 0), i(q, 0, w), i(p, 0, w), WHITE, G, .3) if e > 0 else k.quad(i(q, 0, 0), i(p, 0, 0), i(p, 0, w), i(q, 0, w), WHITE, G, .3)) for p, q, h, w in f]
+        for (x, z, y), (X, Z, Y) in zip(low, low[1:]) if mouth else [(low[0], low[-1])]: band((x, y, z), (X, Y, Z), .16, .1)
+        band((a[0], Y0 - .1, a[1]), (b[0], Y0 - .1, b[1]), .24, .16); m = 3 if mouth else n; ring += [at(u / m) for u in range(m)]
+    rise = lambda s: Y0 + H * (1 - s ** 1.7); S = (1, .7, .38, .001); skin([[(x * s, rise(s), z * s) for x, z in ring + ring[:1]] for s in S])
+    for i, (x, z) in enumerate(ring):  # ribs and purlins as flat bands under the sheets
+        L = hypot(x, z); a, b = -z / L * .045, x / L * .045; X, Z = ring[(i + 1) % len(ring)]
+        if i % 2 == 0: [k.quad((x * s - a, rise(s) - .09, z * s - b), (x * s + a, rise(s) - .09, z * s + b), (x * q + a, rise(q) - .09, z * q + b), (x * q - a, rise(q) - .09, z * q - b), WHITE, G, .3, True) for s, q in zip(S, S[1:])]
+        for s in S[1:3]: e = .05 / L; k.quad((x * s, rise(s) - .07, z * s), (X * s, rise(s) - .07, Z * s), (X * (s - e), rise(s) - .07, Z * (s - e)), (x * (s - e), rise(s) - .07, z * (s - e)), WHITE, 0x5b615e, PAINT, True)
+    for i in range(6):  # tubes of light hang from the ribs
+        a = i * pi / 3 + .3; r = min(hypot(*q) for q in poly) * .5; k.push(cos(a) * r, RC - .5, sin(a) * r, -a); k.box(0, 0, 0, .16, .1, 1.5, 0xe6e8e4, PAINT, skip=''); k.box(0, -.015, 0, .1, .02, 1.4, 0xfff4e0, glow(1), skip='t'); k.bar((0, .1, 0), (0, 2, 0), .008, 0x6a706c); k.pop()
+    k.P = [p * .5 for p in k.P]; return k  # whole numbers reach 10.9 m: put up at twice the size
+def halls():
+    """the same corners as in the plan"""
+    import re, os
+    text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/markets/gwangjang-plan.js')).read(); L = json.loads(re.search(r'export const HALLS = (\[.*?\]);\n', text, re.S)[1]); return [([(x - at[0], z - at[1]) for x, z in poly], mouths) for at, mouths, poly in L]
 def post():
     k = Kit(); k.box(0, 0, 0, .14, RE - .05, .14, 0x9ba19e, .3, skip='bt'); k.box(0, 0, 0, .3, .02, .3, 0x7d8280, .3, skip='b'); k.box(0, 1.35, .09, .24, .34, .05, 0xd9d6cc, PAINT, skip='b'); return k
 def canopy():
@@ -603,6 +629,7 @@ for d in (1, 0):
     e = '' if d else '_flat'
     SHAPES |= {'silk0' + e: lambda d=d: silk(d), 'silk1' + e: lambda d=d: hanbok(d), 'fabric0' + e: lambda d=d: fabric(d), 'bedding0' + e: lambda d=d: bedding(d), 'curtain0' + e: lambda d=d: curtain(d), 'vintage0' + e: lambda d=d: vintage(d)}
     for f in (dried, candy, banchan, fruit, trim, yukhoe, pancake, gimbap, donut): SHAPES[f.__name__ + '0' + e] = lambda f=f, d=d: f(d)
+for i, h in enumerate(halls()): SHAPES[f'roof_hall{i}'] = lambda h=h: hall(*h)
 SHAPES |= {'silk2': lambda: hanbok(1, 1)}
 SHAPES |= {'disc': disc_body, 'disc_top': disc_top, 'disc_full': disc_full, 'disc_ring': disc_ring, 'disc_bulbs': disc_bulbs, 'waves': waves_, 'dishes': dishes, 'fruits': fruits} | {f'menu{i}': (lambda i=i: menu(i)) for i in range(3)}
 

@@ -5,7 +5,7 @@
 //   item: { k: shape, x, y, z, yaw, sx, sy, sz, tint, far, on } far: metres from which it is left out, on: bits of the hours it is there (1 shut, 2 food only, 4 all open)
 // Fourth number of the colours: under .5 how glossy, over .5 how much it shines by itself.
 import { hung, FOOT, HIGH, DEEP, WAVES, DISC } from './gwangjang-signs.js';
-import { BAYS, CARTS, BEEF, STALLS, GATES, FOOD, front, gateFrame, roofs, out, chance } from './gwangjang-plan.js';
+import { BAYS, CARTS, BEEF, STALLS, GATES, FOOD, front, gateFrame, roofs, HALLS, out, chance } from './gwangjang-plan.js';
 const { floor, PI } = Math;
 export async function kit(url, signal) {
   const [glb, pic] = await Promise.all(['.glb', '.webp'].map(async e => { const r = await fetch(url + e, { signal }); if (!r.ok) throw new Error(`${url + e}: ${r.status}`); return e === '.glb' ? r.arrayBuffer() : r.blob(); }));
@@ -91,6 +91,7 @@ export function place(K, y, alone = false) {
   CARTS.forEach((c, i) => { put('stall' + [0, 1, 2, 0, 2, 1, 1][i % 7], [c[0], c[1], c[2] + (i % 2 ? PI : 0)], 0, 0, 0, { on: 6, far: 120 }); put('cover0', c, 0, 0, 0, { on: 1, far: 120 }); });
   BEEF.forEach(b => put('beefbar', b, 0, 0, 0, { far: 120 })); STALLS.forEach((s, i) => put('canopy', [s[0], s[1], s[2]], 0, 0, 0, { far: 140 }));
   roofs().forEach((q, i) => { put('roof', q, 0, 0, 0, { sz: q[3] / 8.2, far: 400 }); if (i % 2 && !(q[0] > 2033 && q[0] < 2051 && q[1] < -424)) put('post', q, 2.3, 0, (i % 4 > 1 ? 1 : -1) * (q[3] / 2 - .22), { far: 160 }); if (i % 6 === 2) put('exit', [q[0], q[1], q[2] + PI / 2], 0, 3.98, 0, { far: 90 }); });
+  HALLS.forEach(([at], i) => put('roof_hall' + i, [...at, 0], 0, 0, 0, { sx: 2, sy: 2, sz: 2, far: 400 }));
   GATES.map(gateFrame).forEach((g, i) => { const G = GATES[i], sx = g.wide / 13; put('gate_' + G.form, g.at, 0, 0, 0, { sx, far: 500 }); for (const e of [-1, 1]) put('plate' + ['북1문', '북2문', '동문', '남1문', '남2문', '남3문'].indexOf(G.name), g.at, e * (g.wide / 2 - .1), 3.0, .36, { far: 120 }); if (G.banner || i === 2) put('gate_cloth', g.at, 0, G.form === 'b' ? 4.95 : 4.5, .3, { sx: sx * .95, far: 220 }); });
   return list;
 }

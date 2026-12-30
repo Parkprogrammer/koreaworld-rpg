@@ -427,24 +427,51 @@ def buttons():
     wall_light(); camera(2.4, 1.8, top=False); render('buttons', 384, 288)
 
 
-def packs():
-    """steel shelves behind a stall: stacks of bowls, bottles, boxes and bags, 2.4 x 1.2 m"""
-    box(mat(0x4a4642, .8), 0, .4, .6, 3, .05, 1.8); st = mat(0xc6cacd, .3, metal=.55)
-    for s in range(3):
-        z = s * .4; box(mat(0x9aa0a4, .3, metal=1), 0, .1, z, 2.6, .5, .02, .003); x = -1.2
-        while x < 1.15:
-            k = R.random()
-            if k < .35:
-                for i in range(R.randint(4, 9)): lathe(st, [(.04, 0), (.07, .02), (.09, .06), (.092, .06), (.088, .056)], 24, at=(x + .1, 0, z + .01 + i * .026))
-                x += .2
-            elif k < .6:
-                for i in range(3): c = R.choice([0x2f6a34, 0x6a3a1a, 0xe9d9a0, 0x1f5a2a]); lathe(mat(c, .1, alpha=.85), [(.033, 0), (.034, .02), (.034, .17), (.014, .23), (.014, .28), (.017, .285)], 20, at=(x + .04 + i * .073, R.uniform(-.05, .05), z + .01)); lathe(mat(R.choice([0xffffff, 0xd8242a, 0xf2d21e]), .5), [(.0345, .05), (.0348, .05), (.0348, .13), (.0345, .13)], 20, at=(x + .04 + i * .073, 0, z + .01))
-                x += .225
-            elif k < .85: w = R.uniform(.16, .26); box(mat(R.choice([0xb98f5e, 0xd8242a, 0xf2efe6, 0x2a6a9a, 0xe8b81e]), .7), x + w / 2, 0, z + .13, w - .01, .3, .24, .005); box(mat(0xf6f2e4, .5), x + w / 2, -.152, z + .15, w * .6, .002, .1, 0); x += w
-            else: ball(mat(R.choice([0xf2f2f0, 0xe8e2d0]), .3), .12, 3, .4, 3, (1, .8, .9), x, at=(x + .12, 0, z + .11)); x += .24
-    wall_light(); camera(2.4, 1.2, top=False); render('packs', 384, 192)
+def fish(at, l, ms, fat=1, bend=0):
+    """one dried fish that hangs by its head: body, fins, tail"""
+    x, y, z = at; m = R.choice(ms); e = R.uniform(-.012, .012) + bend; tube(m, [(x, y, z), (x + e * .4, y, z - l * .25), (x + e, y, z - l * .6), (x + e * .6, y, z - l * .9)], .027 * fat, 10, lambda t: .55 + 1.1 * sin(min(1, t * 1.25 + .12) * pi) ** .8 * (1 - t * .35))
+    for a in (-1, 1): box(m, x + e * .6 + a * .012, y, z - l * .95, .012, .006, l * .16, 0, (0, a * -.35, 0))
+    ball(mat(0x241c14, .3), .006, 1, at=(x + .012, y - .024 * fat, z - .035))
 
 
-for f in (donuts, cakes, griddle, beef, gimbap, noodles, side_dishes, nuts, snacks, fruit, silks, rolls, rail, shirts, gowns, quilts, drapes, buttons, packs):
+def seafood():
+    """the wall of a dried fish shop: strings of dried croaker and pollack on a rail, under them bags of small fish and squid, bundles of laver, gift boxes; 3.04 x 1.9 m"""
+    box(mat(0xcfc6b4, .85), 0, .5, .95, 3.4, .05, 2.4); rail_ = mat(0xaab0b4, .25, metal=1)
+    for z in (1.84, ): tube(rail_, [(-1.7, 0, z), (0, 0, z), (1.7, 0, z)], .012, 8)
+    gold = [mat(c, .38, col2=d, scale=14, spec=.6) for c, d in ((0xc9a45a, 0x8f6a34), (0xb98f4a, 0xdcc48a), (0xd6b878, 0xa07a42))]; pale = [mat(c, .7, col2=d, scale=12) for c, d in ((0xd9c08a, 0x9a7a48), (0xc7a86c, 0xe6d5a8))]; straw = [mat(c, .8) for c in (0xd9b44a, 0x5fa04a, 0xe0c46a)]; x = -1.42
+    for n in range(12):
+        if n % 3 < 2:  # twenty croakers plaited on one straw rope, two and two
+            tube(straw[n % 3], [(x, .01, 1.84), (x + .01, .01, 1.45), (x, .01, .98)], .011, 6)
+            for i in range(9):
+                z = 1.76 - i * .082; box(straw[n % 3], x, -.02, z, .07, .03, .012, .003)
+                for a in (-1, 1): fish((x + a * .03, -.03 - i * .002, z), .19, gold, .95, a * .05)
+            x += .235
+        else:  # ten pollacks tied at the mouth
+            tube(straw[2], [(x + .02, 0, 1.84), (x + .02, 0, 1.76), (x + .02, 0, 1.7)], .008, 6)
+            for i in range(10): fish((x - .075 + i % 5 * .045, -.05 + i // 5 * .05, 1.72 - R.uniform(0, .03)), R.uniform(.5, .6), pale, .95, (i % 5 - 2) * .012)
+            box(straw[1], x + .015, -.02, 1.69, .22, .1, .022, .005); x += .28
+    wood = mat(0xb58a56, .7, col2=0x94693c, scale=6); film = mat(0xffffff, .08, alpha=.14, spec=1)
+    for s, z in enumerate((.02, .50)):
+        box(wood, 0, .1, z, 3.2, .52, .025, .003); x = -1.5; q = s
+        while x < 1.46:
+            k = q % 4; q += 1
+            if k in (0, 2):  # clear bags of anchovies, shrimps, squid
+                c = R.choice([[0xc3c8cb, 0x8f989e], [0xd8804a, 0xe8a878], [0xd9bf8c, 0xb8945a], [0xe9dcc0, 0xcdb68a]])
+                for b in range(2):
+                    X = x + .13 + b * .25
+                    for _ in range(90): ball(mat(R.choice(c), .5), .02, 1, .2, 2, (2.4, .6, .5), at=(X + R.uniform(-.1, .1), R.uniform(-.12, -.05), z + .03 + R.uniform(0, .25)), rot=(R.random(), R.uniform(-1, 1), R.random()))
+                    ball(film, .17, 3, .1, 3, (.76, .5, 1), b + q, at=(X, -.06, z + .17)); box(mat(R.choice([0xc8242a, 0x1f6a3a, 0xf2f0e6]), .5), X, -.155, z + .15, .13, .003, .08, 0); box(mat(0xd8242a, .4), X, -.05, z + .335, .1, .03, .02, .005)
+                x += .52
+            elif k == 1:  # bundles of a hundred sheets of laver
+                for i in range(5): box(mat([0x17241c, 0x1f2a24][i % 2], .35, col2=0x2f4032, scale=30), x + .16, -.03, z + .04 + i * .056, .29, .3, .05, .006, (0, 0, R.uniform(-.05, .05))); box(mat([0xf2f0e6, 0xc8242a, 0xe0b83a][i % 3], .5), x + .16, -.184, z + .04 + i * .056, .07, .004, .05, 0)
+                x += .35
+            else:  # gift boxes
+                c = R.choice([0x8f1f26, 0x1f3f6a, 0xd8c9a2, 0x2f5a3a])
+                for i in range(3): box(mat(c, .5), x + .2, -.02, z + .065 + i * .1, .37, .3, .095, .004); box(mat(0xf0dca0, .4), x + .2, -.172, z + .065 + i * .1, .18, .003, .035, 0)
+                x += .43
+    wall_light(1.25); camera(3.04, 1.9, top=False); render('seafood', 640, 400)
+
+
+for f in (donuts, cakes, griddle, beef, gimbap, noodles, side_dishes, nuts, snacks, fruit, silks, rolls, rail, shirts, gowns, quilts, drapes, buttons, seafood):
     if ONLY and f.__name__ not in ONLY: continue
     R.seed(f.__name__); reset(); f(); print('DONE', f.__name__, flush=True)

@@ -68,9 +68,11 @@ export const CARTS = [
   [2058.6, -379.4, 2.23], [2061.3, -375.8, 2.23], [2064.1, -372.3, 2.22], [2066.8, -368.7, 2.21],
   // the second row before the shops of the west side, north of the crossing
   [2038.4, -399.1, -0.877], [2035.0, -403.2, -0.877], [2031.5, -407.4, -0.877], [2028.1, -411.5, -0.877],
+  // the open floor of the crossing and of the corner to the lane of raw beef (추정, after the pictures of full lanes)
+  [2039.7, -392.6, 0.17], [2049, -386.2, 2.23], [2051.8, -382.6, 2.23], [2054.5, -379.1, 2.23], [2021.3, -430.3, 2.25], [2024.1, -426.9, 2.25], [2027, -423.4, 2.27],
 ];
 /** counters with raw beef down the middle of the east lane, east of the car lane that crosses it at x 2043 (추정): [x, z, yaw] */
-export const BEEF = [[2050.5, -430.7, .02], [2059, -430.9, .02], [2067.5, -431, .02], [2076, -431.2, .02], [2084.5, -431.4, .02]];
+export const BEEF = [[2050.5, -430.7, .02], [2059, -430.9, .02], [2067.5, -431, .02], [2076, -431.2, .02], [2084.5, -431.4, .02], [2029.8, -428.6, .05]];
 /** the nine stalls of ../visit/gwangjang.js (metres along its lane turned into places): only their covers are drawn here */
 export const STALLS = [[1858.2, -375.07, 0.023], [1863.6, -375.2, 0.023], [1869, -375.32, 0.03], [1874.4, -375.49, 0.03], [1886.99, -375.85, 0.027], [1892.39, -375.99, 0.027], [1897.79, -376.13, 0.027], [1903.19, -376.28, 0.027], [1908.59, -376.42, 0.027]];
 /** gates: one end of the arch, the other (the middle of both posts), its name on the blue plate, form. a: low arch under the name plate, b: high posts that bend in, the plate hangs between them */
@@ -136,18 +138,21 @@ export const LINES = [
   [[2071.4, -362.8], [2067.7, -367.6], [2058, -380.1], [2049.9, -390.7], [2038.4, -404.5], [2027, -418.2], [2012.7, -435.3], [1982, -472], [1980.5, -473.8]],
   [[2023.5, -428], [2042, -429], [2050.5, -430.7], [2076, -431.2], [2100.5, -431.3]],
 ];
+// the high roofs where the lanes meet, in place of their pieces there: [middle, sides (from corner i to i + 1) where a lane comes in, corners along the walls]
+export const HALLS = [[[2044.5, -395], [0, 3, 8], [[2036.9, -386], [2035.8, -392.6], [2033.8, -392.2], [2035, -398.5], [2042.7, -404.8], [2046, -401], [2049.2, -397.1], [2052, -393.1], [2055.4, -388.5], [2047.3, -382.3], [2043.8, -386], [2040.6, -386.9]]], [[2023, -422], [0, 3, 6], [[2025.6, -409.9], [2033.1, -416.2], [2031.8, -417.8], [2034, -422.9], [2033.4, -432.7], [2023.3, -433.7], [2016.9, -435.6], [2011.1, -430.7], [2012, -424.6], [2015, -418.6], [2018, -419.4]]]];
+const inside = (x, z, p) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return (a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0] ? !s : s; }, false);
 /** [x, z, yaw, width] of every piece of the roof: local x along the lane */
 export function roofs(long = 5) {
   const list = [];
   for (const line of LINES) {
     const at = []; for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L)); for (let k = 0; k < n; k++) at.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } at.push(line.at(-1));
     let s = 0, next = long / 2; for (let i = 1; i < at.length; i++) {
-      s += Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1]); if (s < next) continue; next += long; const a = at[Math.max(0, i - 3)], b = at[Math.min(at.length - 1, i + 3)], yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]), f = [...at[i], yaw]; let lo = -4, hi = 4;
+      s += Math.hypot(at[i][0] - at[i - 1][0], at[i][1] - at[i - 1][1]); if (s < next) continue; next += long; const a = at[Math.max(0, i - 3)], b = at[Math.min(at.length - 1, i + 3)], yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]), f = [...at[i], yaw]; let lo = -9, hi = 9;
       for (const w of BAYS) { const X = w[0] - f[0], Z = w[1] - f[1], A = Math.cos(yaw) * X - Math.sin(yaw) * Z, B = Math.sin(yaw) * X + Math.cos(yaw) * Z; if (Math.abs(A) > 5 || Math.abs(B) > 7.6 || Math.abs(B) < 2.2) continue; if (B > 0) hi = Math.min(hi, B); else lo = Math.max(lo, B); }
-      list.push([...out(f, 0, (lo + hi) / 2), yaw, hi - lo + .3]);
+      if (lo < -8) lo = -4; if (hi > 8) hi = 4; list.push([...out(f, 0, (lo + hi) / 2), yaw, hi - lo + .3]);
     }
   }
-  return list;
+  return list.filter(q => !HALLS.some(h => inside(q[0], q[1], h[2])));
 }
 
 /** ground filled by this market, for holdFloor() of floor.js: the lanes from front to front and the metres before every shop, up to the top of its board. h: metres over the street */

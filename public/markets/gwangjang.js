@@ -5,7 +5,7 @@
 import { visitor } from '../lib/visitor.js';
 import { gameWeekday } from '../lib/game-day.js';
 import { takeSeat, hand, chopsticks, solids, block, nightOf, smooth, cue, won } from '../visit/market-table.js';
-import { BAYS, CARTS, BEEF, TRADES, FOOD, YUKHOE, DONUT, GATES, gateFrame, stateOf, showing, out, front, chance, strips, stroll, roofs, filled } from './gwangjang-plan.js';
+import { BAYS, CARTS, BEEF, TRADES, FOOD, YUKHOE, DONUT, GATES, gateFrame, HALLS, stateOf, showing, out, front, chance, strips, stroll, roofs, filled } from './gwangjang-plan.js';
 import { kit, paint, field, place } from './gwangjang-kit.js';
 import { written } from './gwangjang-signs.js';
 import { merchants, join, hash } from './merchants.js';
@@ -34,11 +34,13 @@ export function staff(state, y) {
   if (state) BEEF.forEach((b, i) => put('y' + i, b, 2.62, 0, b[2] - PI / 2, 'meat', { work: ['prep', 'prep', 'wipe', 'serve'] }));
   return list;
 }
+/** how many seats of a stall are taken: most of them where the lanes meet (추정) */
+const full = c => HALLS.some(([at]) => hypot(c[0] - at[0], c[1] - at[1]) < 22) ? .8 : .5;
 /** guests at the counters and the queue for doughnuts (outdoorVisitors, npc/npc.js). Ages, sexes and how many are estimates */
 export function guests(state, y) {
   if (!state) return []; const list = [], put = (id, f, a, b, yaw, h, more) => { const [x, z] = out(f, a, b), q = hash(id); list.push({ id, uid: id, x, z, floor: y(x, z), y: -1e4, yaw, age: 20 + q % 48, sex: (q >>> 8) % 2 ? '여자' : '남자', p: (q % 100) / 100, mode: h ? 'sit' : 'stand', ...(h && { seatHeight: h, tableYaw: yaw, spoon: { weight: 0 } }), ...more }); };
   BEEF.forEach((b, i) => { for (const e of [1, -1]) SEATS.forEach((a, k) => { if (!(e > 0 && k === MINE) && chance(i * 7 + k, e + 3) < .6) put(`gj-y${i}-${e}-${k}`, b, a, e * ZS, b[2] + (e > 0 ? PI : 0), HB); }); });
-  CARTS.forEach((c, i) => { for (const e of [1, -1]) for (const a of [-1.2, -.4, .45, 1.2]) if (chance(i * 3 + a, e) < .5) put(`gj-c${i}-${e}-${a}`, c, a, e * 1.03, c[2] + (e > 0 ? PI : 0), .437); });
+  CARTS.forEach((c, i) => { for (const e of [1, -1]) for (const a of [-1.2, -.4, .45, 1.2]) if (chance(i * 3 + a, e) < full(c)) put(`gj-c${i}-${e}-${a}`, c, a, e * 1.03, c[2] + (e > 0 ? PI : 0), .437); });
   const d = BAYS[DOUGH]; for (let k = 0; k < 5; k++) put('gj-q' + k, d, .25 - k * .72, k ? 1.5 + chance(k, 2) * .16 : 1.32, k ? d[2] + PI / 2 + (chance(k, 3) - .5) * .5 : d[2] + PI, 0);
   return list;
 }
@@ -83,7 +85,7 @@ export async function create(K) {
     people.forEach((q, i) => { q.y = on && far[i] <= last && far[i] < 26 ? q.floor : -1e4; });
   }
   // light on the ground after dark: the tubes under every bay of the roof, the bulbs of the beef counters
-  const rows = () => [...roofs().map(([x, z]) => [x, z, y(x, z) + 4.4, '', 0, 0, 0, 1, 6, .8, 1]), ...BEEF.map(([x, z]) => [x, z, y(x, z) + 2.4, '', 0, 0, 0, 1, 1.5, .8, 1])];
+  const rows = () => [...roofs().map(([x, z]) => [x, z, y(x, z) + 4.4, '', 0, 0, 0, 1, 6, .8, 1]), ...HALLS.flatMap(([[x, z]]) => [[-5, 0], [5, 0], [0, 5], [0, -5]].map(([a, b]) => [x + a, z + b, y(x, z) + 6.3, '', 0, 0, 0, 1, 7, .8, 1])), ...BEEF.map(([x, z]) => [x, z, y(x, z) + 2.4, '', 0, 0, 0, 1, 1.5, .8, 1])];
   function lamps(on) { const l = G()?.streetlights; if (!l || on === lit) return; lit = on; if (on) (l.areaFronts ||= new Map()).set(LINE, rows()); else l.areaFronts?.delete(LINE); }
 
   // ---- what is held or lies on the counter: plain colours, no picture

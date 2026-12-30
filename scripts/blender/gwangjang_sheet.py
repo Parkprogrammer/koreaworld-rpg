@@ -19,7 +19,7 @@ tiles = {}
 
 
 def font(n, px): return ImageFont.truetype(f'{FONTS}/{F[n]}.ttf', max(4, int(px)))
-def pic(n): im = Image.open(f'{PICS}/{n}.png').convert('RGB'); return ImageEnhance.Color(im).enhance(.5) if n == 'packs' else im
+def pic(n): im = Image.open(f'{PICS}/{n}.png').convert('RGB'); return im
 
 
 def words(im, text, cx, cy, h, wide, face, ink, edge=None, ew=0, edge2=None, ew2=0, slant=0, spread=0):
@@ -112,7 +112,7 @@ w, h = 380, 54; im = grad(w * S, h * S, '#f7f2f6', '#ece4ec'); words(im, '광장
 im = Image.new('RGB', (256 * S, 30 * S), '#8b9297'); words(im, 'Kwangjang Market', 128 * S, 15 * S, 19 * S, 230 * S, 'bold', '#f2f3f3'); tiles['latin'] = im.resize((256, 30), Image.LANCZOS)
 
 # ---------------------------------------------------------------- rendered goods
-for n, w, h in [('silks', 384, 288), ('rolls', 352, 264), ('gowns', 384, 288), ('quilts', 352, 264), ('drapes', 224, 168), ('shirts', 352, 220), ('rail', 352, 176), ('buttons', 224, 168), ('packs', 256, 128), ('banchan', 288, 125), ('nuts', 288, 125), ('snacks', 280, 140), ('fruit', 224, 97), ('griddle', 256, 128), ('donut', 160, 120), ('gimbap', 176, 132), ('beef', 120, 90)]: k = 1.27 if w > 200 else 1.3; tiles[n] = pic(n).resize((round(w * k), round(h * k)), Image.LANCZOS)
+for n, w, h in [('silks', 384, 288), ('rolls', 352, 264), ('gowns', 384, 288), ('quilts', 352, 264), ('drapes', 224, 168), ('shirts', 352, 220), ('rail', 352, 176), ('buttons', 224, 168), ('seafood', 244, 152), ('banchan', 288, 125), ('nuts', 288, 125), ('snacks', 280, 140), ('fruit', 224, 97), ('griddle', 256, 128), ('donut', 160, 120), ('gimbap', 176, 132), ('beef', 120, 90)]: k = 1.27 if w > 200 else 1.3; tiles[n] = pic(n).resize((round(w * k), round(h * k)), Image.LANCZOS)
 
 # ---------------------------------------------------------------- surfaces and cloth
 def surf(name, w, h, col, f):
