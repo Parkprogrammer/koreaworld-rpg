@@ -26,9 +26,9 @@ export const TRADES = {
 const TINT = [[.03, .16, .42], [.55, .05, .035], [.05, .22, .08], [.5, .3, .04], [.45, .45, .42]], CLOTH = ['#1d5fa8', '#c7452f', '#2f7a46', '#e7e3d6', '#d98a2b'].map(lin), WOOD = [.2, .125, .065], STEEL = [.36, .37, .38];
 
 /** Splits a line into shops: [{ x, z, y, ux, uz, fx, fz, w, at, side, h }], (x, z) the middle of the front, (ux, uz) along it, (fx, fz) into the lane */
-export function cut({ id = 'row', line, half: most, wide = [2.7, 4.1], from = 0, to = Infinity, gaps = {}, sides = [-1, 1], walls, depth = 1.3, out: reach = .9, aisle = 1.3, far = 4.6, fronts }) {
+export function cut({ id = 'row', line, half: most, wide = [2.7, 4.1], from = 0, to = Infinity, gaps = {}, sides = [-1, 1], walls, depth = 1.3, out: reach = .9, aisle = 1.3, far = 4.6, fronts, along }) {
   const out = []; let s0 = 0;
-  if (fronts) return real({ id, line, most, fronts, walls, depth, reach, aisle, far });
+  if (fronts) return real({ id, line, most, fronts, along, walls, depth, reach, aisle, far });
   for (let k = 1; k < line.length; k++) {
     const [ax, az] = line[k - 1], dx = line[k][0] - ax, dz = line[k][1] - az, L = hypot(dx, dz), ux = dx / L, uz = dz / L;
     for (const side of sides) {
@@ -59,8 +59,8 @@ export function cut({ id = 'row', line, half: most, wide = [2.7, 4.1], from = 0,
 }
 
 // The shops of a lane whose signs were read one by one (../gyeongdong-signs.js): each stands where its sign hangs. A run of them shares one straight front, as the band of boards does
-function real({ id, line, most, fronts, walls, depth, reach, aisle, far }) {
-  const at = x => { let s0 = 0; for (let k = 1; ; k++) { const [ax, az] = line[k - 1], [bx, bz] = line[k], L = hypot(bx - ax, bz - az), t = (x - ax) / (bx - ax); if (t <= 1 || k === line.length - 1) return { s: s0 + t * L, x, z: az + (bz - az) * t, ux: (bx - ax) / L, uz: (bz - az) / L }; s0 += L; } };
+function real({ id, line, most, fronts, along, walls, depth, reach, aisle, far }) {
+  const at = along ? s => { let s0 = 0; for (let k = 1; ; k++) { const [ax, az] = line[k - 1], [bx, bz] = line[k], L = hypot(bx - ax, bz - az), t = (s - s0) / L; if (t <= 1 || k === line.length - 1) return { s, x: ax + (bx - ax) * t, z: az + (bz - az) * t, ux: (bx - ax) / L, uz: (bz - az) / L }; s0 += L; } } : x => { let s0 = 0; for (let k = 1; ; k++) { const [ax, az] = line[k - 1], [bx, bz] = line[k], L = hypot(bx - ax, bz - az), t = (x - ax) / (bx - ax); if (t <= 1 || k === line.length - 1) return { s: s0 + t * L, x, z: az + (bz - az) * t, ux: (bx - ax) / L, uz: (bz - az) / L }; s0 += L; } };
   const list = fronts.map(([side, a, b, kind, sign, trade, more = {}], i) => { const m = at((a + b) / 2), W = walls?.[side < 0 ? 0 : 1], D = []; if (W) for (let q = at(a).s; q < at(b).s; q += .5) { const d = wallAt(W[max(0, min(W.length - 1, Math.round(q / STEP)))]); if (d > aisle + .5 && d < most + far) D.push(d); }
     return { ...m, i, side, w: b - a, kind, sign, trade, more, wall: D.length ? min(...D) : 0, a, b }; });
   const run = []; for (const s of list) { const p = run.at(-1)?.at(-1); if (p && p.side === s.side && p.kind === s.kind && s.a - p.b < 3) run.at(-1).push(s); else run.push([s]); }
@@ -93,6 +93,7 @@ export function shopRow(K, spec) {
     const { S } = s, F = S.fascia, M = maker(O, names), at = (r, u, f) => [s.x + s.ux * r + s.fx * f, s.y + u, s.z + s.uz * r + s.fz * f], { yaw, w, r } = s, C = M.cells, D = s.depth, a = w / 2, room = s.gate ? .55 : 0, mid = -s.gate * room / 2, has = n => C[n];
     const box = (x, u, f, bw, h, d, col, o) => M.box(...at(x, u, f), yaw, bw, h, d, col, o), T = S.goods?.[s.trade] || TRADES[s.trade] || TRADES.veg, goods = T.goods.filter(has);
     const panel = (x0, x1, y0, y1, f, o) => M.face(at(x0, y0, f), at(x1, y0, f), at(x1, y1, f), at(x0, y1, f), o), top = F.y, wall = s.sign ? [.40, .40, .39] : [[.42, .37, .3], [.48, .43, .35], [.32, .31, .27], [.4, .3, .2]][floor(r('wall') * 4)];
+    if (S.draw) return S.draw(s, M, { at, box, panel, far }) || M; // a market that draws its fronts itself (yeongcheon-shops.js)
     // one leaf of a sliding door: eight sorts, from two pictures of two leaves each, either way round
     const leaf = (x0, x1, t, key, lit, dim = 1) => { const v = floor(r(key) * 8), c = v & 1 && has('door2') ? 'door2' : 'door', u = v & 2 ? [0, .5] : [.5, 1]; panel(x0, x1, 0, t, -.05, has(c) ? { cell: c, part: v & 4 ? [u[1], u[0]] : u, lit, col: [.95 * dim, .97 * dim, dim] } : { col: [.42, .43, .43] }); };
     // the fascia: one deep band along the whole row, its lower side lit by the lamps
@@ -171,7 +172,8 @@ export function shopRow(K, spec) {
 
   // A sign as it was read in the street, and what hangs by it
   const signOf = s => {
-    const F = s.S.fascia, W = s.w, mid = F.y + F.h / 2, put = (r, u, f, turn, b) => ({ x: s.x + s.ux * r + s.fx * f, z: s.z + s.uz * r + s.fz * f, y: s.y + u, yaw: s.yaw + turn, ...b }), M = s.more, out = [put(0, mid + (s.kind === 'wood' ? .05 : 0), s.kind === 'wood' ? .045 : .02, 0, (s.kind === 'wood' ? wood : printed)(s.sign, W, F.h))];
+    const F = s.S.fascia, W = s.w, mid = F.y + F.h / 2, put = (r, u, f, turn, b) => ({ x: s.x + s.ux * r + s.fx * f, z: s.z + s.uz * r + s.fz * f, y: s.y + u, yaw: s.yaw + turn, ...b }); if (s.S.signs) return s.S.signs(s, put);
+    const M = s.more, out = [put(0, mid + (s.kind === 'wood' ? .05 : 0), s.kind === 'wood' ? .045 : .02, 0, (s.kind === 'wood' ? wood : printed)(s.sign, W, F.h))];
     if (M.cloth) { const [name, bg, ink] = M.cloth, w = min(W - .5, 3); out.push(put(0, F.y - .16, .1, 0, cloth(w, .4, bg, [[name, .02, .02, .5, .5, ink, 7, .05]]))); }
     if (M.green) M.green.forEach((t, i, L) => { const w = W / L.length; out.push(put(-W / 2 + w * (i + .5), F.y - .2, -.04, 0, { w, h: .3, parts: [['print', t, 0, 0, w * .5, .15, .012, '#dfeee0', 9, .1, .5], ['band', -w * .36, 0, w * .16, .012, .012, '#dfeee0', .4], ['band', w * .36, 0, w * .16, .012, .012, '#dfeee0', .4]] })); });
     if (M.oct) out.push(put(W / 2 - .3, F.y + F.h + .5, .62, PI / 2, octagon(...M.oct)));
