@@ -78,17 +78,30 @@ assert.deepEqual(available('board', 6), []);
 // to select even by typing its entire name.
 {
   const area = city('kr-chungcheong-dangjin', 1);
-  const results = search(area, '합 덕', '', 'exit');
+  // The first stop in the pack follows route order. The registered
+  // platform for 523 and the original search origin share a name.
+  const origin = area.stops.find(s => s.id === 'dangjin-GGB300500050');
+  const platform = area.stops.find(s => s.id === 'dangjin-TSB300000146');
+  assert.equal(origin.name, '당진버스터미널');
+  assert.equal(platform.name, origin.name);
+  assert.notEqual(platform.index, origin.index);
+  const results = findStops(area, origin, '합 덕', s => s, match, '', 'exit');
   assert.equal(results.length, 14);
   const [village, distance] = results[0];
   assert.equal(village.id, 'dangjin-TSB300001693');
   assert.ok(results[1][1] < distance);
-  assert.equal(createPlanner(area).plan(0, village.index, 375).arrive, 467);
+  const planner = createPlanner(area);
+  assert.equal(planner.plan(origin.index, village.index, 375).arrive, 467);
+  const other = planner.plan(platform.index, village.index, 375);
+  assert.equal(other.arrive, 507);
+  assert.equal(other.legs[0].from, platform.index);
+  assert.equal(area.routes[other.legs[0].route].id, 'dangjin-29020413');
+  assert.equal(other.legs[0].depart, 425);
   const translated = name => name === village.name ? 'Hapdeok' : 'Hapdeok road';
-  const byDisplay = findStops(area, area.stops[0], 'HAP DEOK', translated, match, '', 'exit');
+  const byDisplay = findStops(area, origin, 'HAP DEOK', translated, match, '', 'exit');
   assert.equal(byDisplay[0][0], village);
   assert.equal(new Set(byDisplay.map(([s]) => s)).size, 14);
-  const codes = findStops(area, area.stops[0], village.id, () => village.id, match, '', 'exit');
+  const codes = findStops(area, origin, village.id, () => village.id, match, '', 'exit');
   assert.equal(codes[0][0], village, 'an exact platform code wins over displayed names');
 }
 

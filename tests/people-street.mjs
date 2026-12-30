@@ -25,6 +25,22 @@ for (const [c, want, drawn] of [
   [citizen({ smk: 1 }), 'cigarette.L', 0], [citizen({ snack: 3 }), 'skewer.R', 0], [citizen({ activity: 'dog_walk', gaitMode: 1 }), 'leash.L', 0], [citizen({ ...seat, sph: true }), 'phone.R', 0], [citizen({ ...seat, spoon: { lift: 0 } }), 'spoon.R', 0],
 ]) { const r = live(c); assert.equal(r.first, want); assert.equal(r.h.drawn, drawn, want); for (const n of ['strl', 'trl', 'sbg', 'smk', 'snack', 'sph', 'spoon', 'carry', 'soloCanopy', 'ws', 'activity']) c[n] = null; assert.equal(r.run(1.2), '', `${want} is not put away`); }
 
+// Use the same phone when a pair lowers it to see their selfie. The
+// preview needs a second hand even if the left one holds the device.
+for (const side of ['L', 'R']) {
+  const c = citizen({ st: { scene: 'selfie' }, act: { name: 'selfie', side, two: true, arg: { pair: true } } });
+  const r = live(c, 4.1);
+  assert.equal(r.first, 'phone.' + side);
+  c.act = { name: 'text', side, two: true, hold: true };
+  for (let i = 0; i < 10; i++) {
+    // Both poses are active during the blend. props.hold uses a key per hand.
+    assert.deepEqual([...new Set(r.run(.05).split(' '))], [r.first]);
+    assert.ok(!r.h.free.L && !r.h.free.R);
+  }
+  c.act = null;
+  assert.equal(r.run(1), '');
+}
+
 // The counter is a stop, even for someone whose walk uses a phone.
 // Keep a single prop across the ease-out boundary of each bite.
 {

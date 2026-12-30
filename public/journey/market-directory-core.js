@@ -1,3 +1,5 @@
+import { extractInitials } from './directory-initials.js';
+
 // On-demand directory. No global row cache or dependency on the render loop.
 // The market venue is the reported coordinate. The date follows the local five-day cycle.
 export const PARKING = 1, RESTROOM = 2, PRODUCE = 4, SEAFOOD = 8, FOOD = 16, STALLS = 32;
@@ -127,6 +129,7 @@ export function findMarkets(rows, calendar, { query = '', province, day = -1, ma
   const terms = query.trim().split(/\s+/).map(word => alias(normalize(word))).filter(Boolean);
   // Published English labels contain no Hangul. Try Korean words first so
   // a mixed query translates only surviving rows. Digits can occur in either.
+  const initials = extractInitials(terms);
   const local = [], other = [];
   for (const term of terms) {
     if (/[가-힣]/.test(term) && !term.includes('|')) local.push(term);
@@ -137,6 +140,7 @@ export function findMarkets(rows, calendar, { query = '', province, day = -1, ma
   const result = rows.filter(r => {
     if ((province && province !== r.province) || (selected && selected.digit !== r.digit) ||
         (r.flags & mask) !== mask) return false;
+    if (initials && !initials(r.localTokens ?? r.tokens)) return false;
     for (const term of local) if (!(r.localTokens ?? r.tokens).includes(term)) return false;
     if (other.length) {
       const index = literal ? r.tokens : r.searchTokens ?? r.tokens;
