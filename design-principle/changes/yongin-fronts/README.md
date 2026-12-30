@@ -1,10 +1,29 @@
 # 용인 보정동 카페거리 / Bojeong Cafe Street, Yongin
 
-기존 지역 지도와 상가 벽을 기준으로 건물 86동의 창과 외벽, 상점 벽 104면의 189칸을 구분했습니다. 사진 대조 전이라 재료, 색, 창 간격, 층수와 가게 배치는 추정입니다. 출입문, 간판, 건물 도형과 높이는 그대로입니다.
+건물 86동과 상가 벽 104면의 189칸을 구분했습니다. 위치는 37.3214, 127.11 부근입니다. 기존 간판, 건물 높이, 출입구와 충돌 도형을 유지합니다. #3258과 동일한 구역 등록 코드를 포함합니다.
 
-The building outlines and signs are from the game's regional tiles. Finishes on 86 buildings and 189 bays on 104 walls are estimates by trade and mapped dimensions. No street photographs were available for comparison. No new shop names are added.
+카카오맵 로드뷰(July 2026)를 참고해 상가 벽 4면을 손봤습니다. 상호가 다르거나 가려진 곳은 같은 거리의 외관을 참고해 추정했습니다. 나머지 벽과 정확한 색, 층수, 창 간격은 추정입니다.
 
-Desktop, Korean, 1120 × 630, 13:00. Before = `890f0daffea5344403e28cee10ea897d94ad8508`. After = this commit. The night views are mobile emulation at 844 × 390, 21:00. Traffic, people and streaming vary.
+We used Kakao Map Road View (July 2026, viewed 2026-12-30) to revise 4 storefront walls. Nearby finishes informed uncertain matches. Other walls, exact colours, dimensions and floor counts remain estimates. The original signs, entrances and collision geometry are unchanged.
+
+### 파노라마별 관찰 / Panorama notes
+
+- 1212551978  스시율의 옅은 석판, 검은 격자창과 낮은 회색 벽, 짙은 간판 띠.
+- 1212551976  편의점의 밝은 창틀과 통유리, 짙은 수평 띠.
+- 1212551894  카페 앞 회색 천 차양과 야외 좌석, 입간판을 참고해 추정.
+- 1212551892  골목의 짙은 목재와 붉은 차양을 참고해 추정.
+
+### 게임 화면 / In-game comparison
+
+`roastery`, 13:00, Korean desktop, nine regional branches tested together. The screenshots are from the game.
+
+| 기존 PR / Previous | 수정 후 / Revised |
+| --- | --- |
+| ![Previous](roastery-after.jpg) | ![Revised](roadview-pass.jpg) |
+
+### 첫 작업 기록 / Initial pass
+
+Desktop, Korean, 1120 × 630, 13:00. Before = `890f0daffea5344403e28cee10ea897d94ad8508`. After = `239619728b`. The night views are mobile emulation at 844 × 390, 21:00. Traffic, people and streaming vary.
 
 | View | Before | After |
 | --- | --- | --- |
