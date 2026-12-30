@@ -135,7 +135,9 @@ export function arrive(g, id, name, at, shop) {
       const d = valid(target) ? distance(st.pos, target) : Infinity;
       // Keep the route for a player walking to the sign. Do not replace
       // their normal actions if they choose a different direction.
-      if (left && (!valid(target) || d > distance(start, target) + 12)) return clear();
+      // A picnic still needs a return route after looking for grass or
+      // collecting food. Leaving the approach still disables shortcuts.
+      if (left && !trip.picnicCounter && (!valid(target) || d > distance(start, target) + 12)) return clear();
       const local = out.find(o => o.placeId === id && o.d <= o.r && (!target || o.label === target.label));
       if (!local && !target) return waiting();
       until = 0;
@@ -144,14 +146,20 @@ export function arrive(g, id, name, at, shop) {
       if (target.walkOnly && d <= target.r) return clear();
       if (d <= target.r) return !shop && out.find(o => o.d <= o.r && (o.label === target.label || o.placeId === id));
       trip.waypoint = { x: target.x, z: target.z, kind: 'pin' };
-      if (target.walkOnly || !g.teleport || !target.label || d < 1 || left) return;
+      if (target.walkOnly || !g.teleport || !target.label || d < 1) return;
+      // A newly packed mat gets a shortcut back to its rack. Taking a
+      // step leaves the marker and restores the normal spread action.
+      const packed = trip.picnicCounter?.packedAt;
+      const canJump = () => packed ? packed === trip.picnicCounter?.packedAt && !moving && alive() &&
+        !st.seat && distance(st.pos, packed) < 1 : trip.close();
+      if (!canJump()) return;
       // A press moves to the actual entrance. Payment and play still
       // require the live action at the new location.
       const shown = { x: target.x, z: target.z, label: target.label };
-      const label = tr('{action} 위치로 이동').replace('{action}', shown.label);
+      const label = packed ? tr('반납하러 가기') : tr('{action} 위치로 이동').replace('{action}', shown.label);
       return { kind: 'visit', icon: '📍', label, x: target.x, z: target.z, d: 0, r: 1, low: -3,
         async run() {
-          if (!trip.close()) return;
+          if (!canJump()) return;
           const now = dest();
           if (!valid(now) || distance(now, shown) > .5 || now.label !== shown.label) return;
           moving = new AbortController();
@@ -164,7 +172,7 @@ export function arrive(g, id, name, at, shop) {
             });
             if (ok === false || !alive() || st.seat || distance(st.pos, now) > 12) return clear();
             if (id === 'swim') clear();
-            else arrive(g, id, name, now, shop);
+            else if (!packed) arrive(g, id, name, now, shop);
           } catch {
             if (alive() && !st.seat) g.toast?.(tr(failure), true);
             clear();

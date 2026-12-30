@@ -225,9 +225,15 @@ export async function create(ctx) {
   // ---- the shop
   const counterLabel = () => hold === 'set' ? tr('반납하고 보증금 받기') : R.rentOpen(ctx.hour) ? tr('돗자리, 테이블 빌리기')
     : tr('대여소는 {a}시부터 {b}시까지 빌려줘요.', { a: R.RENT_H[0], b: R.RENT_H[1] - 1 });
-  let firstSpread = false;
+  // Each app rental owns one small marker, independent of the rack's
+  // drawing distance. An older rental cannot cancel a later trip.
+  let firstSpread = false, counter = null;
+  function endRental() {
+    if (counter && ctx.st.activityTrip?.picnicCounter === counter) ctx.st.activityTrip = null;
+    counter = null; set = null;
+  }
   async function rent(valid, trip) {
-    if (trip) return rentSet('table', valid, true);
+    if (trip) return rentSet('table', valid, trip);
     const h = ctx.hour, m = ctx.month; cue('kiosk_tap', .4);
     if (!R.rentOpen(h)) return ctx.say('대여소는 {a}시부터 {b}시까지 빌려줘요.', { a: R.RENT_H[0], b: R.RENT_H[1] - 1 });
     const other = R.second(m), no = other === 'tent' && R.tentNow(m, year(), h), th = R.tentHours(m, year()), choices = [], what = [];
@@ -239,17 +245,18 @@ export async function create(ctx) {
     if (k === 'kite') { if (!store().kite && await ctx.pay(R.KITE_WON, null, null, valid) && valid()) { store().kite = 1; ctx.keep(); ctx.say('🪁 방패연을 샀어요. 넓은 잔디밭에서 바람을 등지고 띄워 보세요.'); } return; }
     return rentSet(k, valid);
   }
-  async function rentSet(k, valid, direct = false) {
+  async function rentSet(k, valid, trip) {
     const allowed = () => valid() && !set && free() && R.rentOpen(ctx.hour) && (k !== 'tent' || !R.tentNow(ctx.month, year(), ctx.hour));
     if (!allowed() || !await ctx.pay(R.SETS[k].won + R.DEPOSIT, null, null, allowed) || !allowed()) return;
-    firstSpread = direct;
+    firstSpread = !!trip;
+    if (trip) trip.picnicCounter = counter = { rx: shop.rx, rz: shop.rz };
     set = { kind: k, at: null, food: null, waste: false }; warned = false; carry('set'); hands()?.react('take', { seconds: 1.2 }); ctx.say('🧺 잔디밭에서 마음에 드는 자리를 골라 펴세요.');
   }
   async function giveBack(valid) {
     const s = set; if (!s || hold !== 'set') return; hands()?.carry(null); const ok = await reach('use_at', { x: shop.rx, y: H(shop.rx, shop.rz) + .9, z: shop.rz }, { away: .7, hand: 'palm', hold: .2 }); if (set !== s) return;
     const q = ok !== false && valid() && await G().ensureQuests().catch(() => null);
     if (!valid() || !q?.addWon || q.addWon(R.DEPOSIT) === false) { if (set === s && hold === 'set') carry('set'); return; }
-    set = null; carry(''); rig.commit(); keep(); cue('pay'); ctx.say(s.waste ? '♻️ 쓰레기를 나눠 버리고 다 반납했어요. 보증금 {n}원을 돌려받았어요.' : '다 반납했어요. 보증금 {n}원을 돌려받았어요.', { n: won(R.DEPOSIT) });
+    endRental(); carry(''); rig.commit(); keep(); cue('pay'); ctx.say(s.waste ? '♻️ 쓰레기를 나눠 버리고 다 반납했어요. 보증금 {n}원을 돌려받았어요.' : '다 반납했어요. 보증금 {n}원을 돌려받았어요.', { n: won(R.DEPOSIT) });
     const d = today(); if (store().back !== d) { store().back = d; ctx.keep(); ctx.xp(20, '한강 피크닉 뒷정리'); }
   }
   const today = () => new Date(Date.now() + 324e5).toISOString().slice(0, 10);
@@ -267,16 +274,18 @@ export async function create(ctx) {
   }
   async function spread() {
     const m = spotAhead(); if (!m || hold !== 'set') return;
+    if (counter) counter.packedAt = null;
     firstSpread = false; set.at = m; set.waste = false; roll = 0; carry(''); lay(); unroll(0); cue('step_land', .25); // the edge is held down, the roll runs away
     const e = at(0, -1); reach('pick_up', { x: e.x, y: H(e.x, e.z) + .03, z: e.z }, { away: .42, arg: { two: true, wide: .18 }, reach: .4, back: .5, hold: 1.5 }); keep();
     ctx.say(set.kind === 'tent' ? '⛺ 두 면을 연 채로 텐트를 세웠어요. 앉아서 배달을 시켜 보세요.' : '🧺 자리를 폈어요. 앉아서 배달을 시켜 보세요.');
   }
   function pack() {
     if (!free()) return; if (order && !order.got) return ctx.say('배달이 오는 중이에요. 받고 나서 정리하세요.'); hands()?.react('pick_up', { arg: { k: .8 }, seconds: .8 });
-    set.waste = !!set.waste || !!set.food; set.food = null; set.at = null; removeEventListener('koop:act', onAct); rig.drop('mat', 'gear', 'food'); carry('set'); rig.commit(); keep(); ctx.say(set.waste ? '쓰레기까지 챙겼어요. 매점 옆 대여소에 반납하세요.' : '자리를 걷었어요. 매점 옆 대여소에 반납하세요.'); if (shopNear()) guide(tr('피크닉 대여소'), shopNear().q);
+    if (counter) counter.packedAt = { x: ctx.P.x, z: ctx.P.z };
+    set.waste = !!set.waste || !!set.food; set.food = null; set.at = null; removeEventListener('koop:act', onAct); rig.drop('mat', 'gear', 'food'); carry('set'); rig.commit(); keep(); ctx.say(set.waste ? '쓰레기까지 챙겼어요. 매점 옆 대여소에 반납하세요.' : '자리를 걷었어요. 매점 옆 대여소에 반납하세요.');
   }
-  function lose(why) { cancel(); removeEventListener('koop:act', onAct); set = null; roll = 0; if (hold === 'set') carry(''); rig.drop('mat', 'gear', 'food', 'load'); rig.commit(); keep(); if (why) ctx.say(why, { n: won(R.DEPOSIT) }); }
-  const shopNear = () => R.nearest(SHOPS, ctx.P.x, ctx.P.z), guide = (name, q) => { const current = visitor(ctx); try { G().phone?.()?.then?.(p => { if (!dead && current() && (order === q && !q.got || set?.at === q && bagHeld)) p.setNav?.({ name, x: q.x, z: q.z }); }); } catch { /* the phone is not there yet */ } };
+  function lose(why) { cancel(); removeEventListener('koop:act', onAct); endRental(); roll = 0; if (hold === 'set') carry(''); rig.drop('mat', 'gear', 'food', 'load'); rig.commit(); keep(); if (why) ctx.say(why, { n: won(R.DEPOSIT) }); }
+  const guide = (name, q) => { const current = visitor(ctx); try { G().phone?.()?.then?.(p => { if (!dead && current() && (order === q && !q.got || set?.at === q && bagHeld)) p.setNav?.({ name, x: q.x, z: q.z }); }); } catch { /* the phone is not there yet */ } };
 
   // ---- sitting and lying. walking.js calls st.seat each frame and leaves the walker alone while it answers true
   const DO = { sit: 'mat_sit', phone: 'mat_phone', lie: 'mat_lie', snack: 'mat_snack', eat: 'mat_eat' };
@@ -437,8 +446,9 @@ export async function create(ctx) {
       // Keep manual returns available at the cart, but lead a new
       // rental to the lawn before suggesting the return counter.
       if (firstSpread && hold === 'set') return spreadPoint();
-      if (!shop || hypot(ctx.P.x - shop.x, ctx.P.z - shop.z) >= 95 || hold && hold !== 'set') return null;
-      return { x: shop.rx, z: shop.rz, r: 2.9, label: counterLabel() };
+      if (hold && hold !== 'set') return null;
+      const rack = shop && hypot(ctx.P.x - shop.x, ctx.P.z - shop.z) < 95 ? shop : hold === 'set' && counter;
+      return rack ? { x: rack.rx, z: rack.rz, r: 2.9, label: counterLabel() } : null;
     },
     poll() {
       if (suspended) {

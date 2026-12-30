@@ -72,6 +72,58 @@ assert.equal(m.tick, undefined, 'idle: no work per frame'); assert.ok(D.SHOPS.le
   go(D.shop.rx, D.shop.rz); await trip.select(cands()).run();
   assert.equal(won, 100000 - R.SETS.table.won);
   assert.equal(D.set, null);
+  // A second trip goes past the 24 m arrival area. An obstructed
+  // lawn and the time it takes to unroll a mat both have no target.
+  const balance = won, counter = D.shop;
+  const guide = arrive(game, 'picnic', '여의도', st.pos);
+  ctx.arrival = id => id === guide.id && guide.close() ? guide : null;
+  await guide.select(cands()).run();
+  ms += 2000;
+  const scan = () => st.activityTrip?.select(cands());
+  go(...xz(37.529120, 126.933379));
+  go(st.pos.x, st.pos.z + 45); D.look();
+  open = false;
+  assert.equal(scan(), undefined);
+  assert.equal(st.activityTrip === guide, true, 'keep the rental while looking for grass');
+  open = true; st.yaw = .3;
+  await scan().run();
+  scan(); play(3);
+  const spot = D.set.at;
+  go(spot.x, spot.z);
+  assert.match(scan()?.label ?? '', /앉기/);
+  go(spot.x - sin(spot.yaw) * 1.25, spot.z - cos(spot.yaw) * 1.25);
+  await run(/정리하기/);
+  const rack = { x: counter.rx, z: counter.rz, kind: 'pin' };
+  const walk = scan();
+  assert.equal(walk?.label, '반납하러 가기', 'offer the refund route before another spread');
+  const packed = { x: st.pos.x, z: st.pos.z };
+  go(packed.x, packed.z + .99);
+  assert.equal(scan()?.label, walk.label);
+  go(packed.x, packed.z + 1.01);
+  assert.equal(scan(), undefined);
+  assert.ok(cands().some(c => /펴기/.test(c.label)), 'choose another patch instead');
+  for (const d of [50, 125, 40]) {
+    go(counter.x, counter.z + d); D.look();
+    assert.equal(scan(), undefined, 'the route does not buy, jump or return remotely');
+    assert.deepEqual(guide.waypoint, rack, 'guide to the actual rack even when it is out of view');
+  }
+  assert.equal(won, balance - R.SETS.table.won - R.DEPOSIT);
+  await walk.run(); // stale, cannot move the player once they have walked away
+  go(packed.x, packed.z);
+  let trips = 0;
+  game.teleport = async (x, z, prepared, { onMove }) => {
+    ++trips; st.tpFrom = [st.pos.x, st.pos.z]; go(x, z); onMove(); return true;
+  };
+  const shortcut = scan();
+  await Promise.all([shortcut.run(), shortcut.run()]);
+  assert.equal(trips, 1);
+  assert.deepEqual([st.pos.x, st.pos.z], [rack.x, rack.z]);
+  assert.equal(won, balance - R.SETS.table.won - R.DEPOSIT, 'the jump cannot refund');
+  const back = scan();
+  assert.match(back.label, /반납/);
+  await back.run(); await back.run(); scan();
+  assert.equal(won, balance - R.SETS.table.won, 'refund only once');
+  assert.equal(st.activityTrip, null, 'release the marker after returning the mat');
   delete st.activityTrip; delete ctx.arrival; delete game.scene; delete game.teleport;
   go(0, 0); D.look();
 }
