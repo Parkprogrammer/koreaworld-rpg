@@ -3962,6 +3962,11 @@ body.photo-mode #view-hint{display:none}`;
     if (turnedOff) sceneDist = null;
     return turnedOn && s ? frameScene(s) : null;
   }
+  function rewardScene(name) {
+    const R = SCENE_REWARD;
+    toast?.(`🖼️ 엽서 앨범에 담았어요: ${name} (${sceneGot()}/${scenic.length}) +${R[0]} XP`);
+    try { reward?.(R[0], R[1]); } catch {}
+  }
   function frameScene(s, now = Date.now()) {
     const st = G?.st; if (!st?.pos) return null;
     const f = sceneFrame(st.pos, s, G?.heightAt);
@@ -3972,11 +3977,9 @@ body.photo-mode #view-hint{display:none}`;
     st.camPitch = cs.pitch;
     if (Number.isFinite(st.camDist) && cs.dist !== st.camDist) { sceneDist = { prev: sceneDist?.prev ?? st.camDist, set: cs.dist }; st.camDist = cs.dist; }
     f.pitch = cs.pitch; f.dist = cs.dist; f.clear = cs.clear;
-    const ev = album.add(sceneId(s), s.name, '🖼️', now), R = SCENE_REWARD;
-    if (ev.first) {
-      toast?.(`🖼️ 엽서 앨범에 담았어요: ${s.name} (${sceneGot()}/${scenic.length}) +${R[0]} XP`);
-      try { reward?.(R[0], R[1]); } catch {}
-    } else toast?.(`🖼️ ${s.name} 구도를 잡았어요 (앨범에 있어요)`);
+    const ev = album.add(sceneId(s), s.name, '🖼️', now);
+    if (ev.first) rewardScene(s.name);
+    else toast?.(`🖼️ ${s.name} 구도를 잡았어요 (앨범에 있어요)`);
     save();
     return { spot: s, ...f, first: ev.first };
   }
@@ -4030,7 +4033,11 @@ body.photo-mode #view-hint{display:none}`;
     const name = `postcard-${safeName(pl.place)}-${kstStamp(now).file}.jpg`, a = D.createElement('a');
     a.href = url; a.download = name; D.body?.appendChild?.(a); a.click?.(); a.remove?.();
     if (!core.saved.post || typeof core.saved.post !== 'object') core.saved.post = {};
+    // Touch and keyboard exports share the F2 album key. Other stamps
+    // have their own rewards. Only a successful export can claim this one.
+    const firstScene = pl.id.startsWith('s:') && !album.has(pl.id);
     core.saved.post[pl.id] = (core.saved.post[pl.id] || 0) + 1; album.add(pl.id, pl.place, '📮', now); save();
+    if (firstScene) rewardScene(pl.place);
     toast?.(`📮 엽서 저장: ${pl.place}`);
     return { name, url, place: pl.place, w: L.W, h: L.H };
   }
