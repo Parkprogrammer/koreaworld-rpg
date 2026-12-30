@@ -39,7 +39,9 @@ export function provinceLoader(signal, fetchData, sources) {
       cancel();
       failed(error);
     } finally {
-      clearTimeout(timer);
+      // End the child signal even after a successful read. Once detached
+      // from the modal it would otherwise stay live after the map opens.
+      cancel();
       signal.removeEventListener('abort', cancel);
       if (current === request) current = undefined;
     }
