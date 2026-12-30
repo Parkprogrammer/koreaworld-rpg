@@ -1519,6 +1519,9 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
 
   // 활동: 앉기, 눕기, 서서 하기. 움직이면 일어난다(잠과 샤워는 끝날 때까지)
   // quiet: 일정 따라가기가 시키는 일. 자세와 화면만 보이고 욕구, 돈, 시계, 알림은 건드리지 않는다. 다음 일이 올 때까지 이어진다
+  // Translate the whole action. English uses different verb forms for
+  // starting and stopping the same chore.
+  const stopLabel = label => tr(fill(T.stop, { a: label }));
   function doAct(k, sp, quiet) {
     const c = cur, a = T.acts[k]; if (!c) return;
     if (c.act?.book) endAct(false);
@@ -1532,7 +1535,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       if (!quiet) input.picked(c.act);
       if (k === 'read') c.act.book = true; // 자리를 잡은 뒤에만 people/player.js에 책을 요청한다
       const mobile = D.body.classList.contains('mb-touch');
-      upB.textContent = mobile && dur ? fill(tr(T.stop), { a: tr(a[1]) }) : T.up;
+      upB.textContent = mobile && dur ? stopLabel(a[1]) : T.up;
       upB.classList.toggle('on', !quiet && (mobile || pose !== 'stand' || !!opt2.lock));
       // 카메라: 화면을 보는 일은 어깨 뒤에서, 눕기는 위에서, 나머지는 얼굴이 보이게 비스듬히 앞에서
       const behind = /^(tv|console|pc|game|cook|dishes|wash|air|art|watch|run)$/.test(k);
@@ -1752,7 +1755,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   function near(out) {
     const c = cur; if (!c || menuActs) return;
     const a = c.act;
-    if (a) { out.push({ kind: 'home', d: 0, r: 1, icon: '⏹️', label: fill(T.stop, { a: tr(a.label) }), run: () => input.valid(c, a) && endAct(false) }); return; }
+    if (a) { out.push({ kind: 'home', d: 0, r: 1, icon: '⏹️', label: stopLabel(a.label), run: () => input.valid(c, a) && endAct(false) }); return; }
     let best = null, bd = 9;
     for (const sp of c.built.spots) { if (sp.seat && (c.fam || []).some(f => f.seat === sp || f.goal?.sp === sp)) continue; /* 가족이 앉은 자리 */ const d = hypot(c.lx - sp.x, c.lz - sp.z); if (d < sp.r && d < bd) { bd = d; best = sp; } }
     for (const f of c.fam || []) { const d = hypot(c.lx - f.x, c.lz - f.z); if (d < 0.95 && d < bd) { bd = d; best = { id: 'fam', fam: f, r: 0.95 }; } }

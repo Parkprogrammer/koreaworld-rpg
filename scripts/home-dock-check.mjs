@@ -226,6 +226,12 @@ try {
   await check('English on rotation');
   await page.keyboard.press('5'); await check('shortcut');
   assert.equal(await page.evaluate(() => h.room.act.k), 'read');
+  assert.equal(await page.textContent('#hm-up'), 'Stop reading');
+  await tap('#hm-up');
+  await page.evaluate(() => move('sink'));
+  await tap('.ci-prompt');
+  assert.equal(await page.textContent('#hm-up'), 'Stop washing dishes');
+  assert.match(await page.textContent('.ci-prompt'), /Stop washing dishes$/);
   await tap('#hm-up'); await tap('[data-u="0"]');
   assert.equal(await page.evaluate(() => h.active), false);
   assert.equal(await page.evaluate(() => h.room), null, 'release the room on exit');
