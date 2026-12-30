@@ -479,13 +479,17 @@ export function createStreetScenes(o) {
     },
     // somebody drops a phone and does not notice; a stranger picks it up, runs after them and hands it over
     dropped: {
-      cast: (a, L) => { const b = day(ageOf(a), 14, 60) && others(a, L, 3, 9, b => { const u = toward(a, b); return cos(u - b.yaw) > .8 && cos(u - a.yaw) > .5 && b.gaitMode === 1; })[0]; return b && clear(a, b.x, b.z) ? { cast: [a, b] } : null; },
+      cast: (a, L) => { const b = !a.act?.hold && day(ageOf(a), 14, 60) && others(a, L, 3, 9, b => { const u = toward(a, b); return !b.act?.hold && cos(u - b.yaw) > .8 && cos(u - a.yaw) > .5 && b.gaitMode === 1; })[0]; return b && clear(a, b.x, b.z) ? { cast: [a, b] } : null; },
       *play(s, [a, b]) {
         s.finder = a.npc; s.owner = b.npc;
+        const prior = b.act;
         const x = a.x + sin(a.yaw) * .5, z = a.z + cos(a.yaw) * .5; s.held.set(b, null); put(s, a, ok(x, z, a.y) ? x : a.x, ok(x, z, a.y) ? z : a.z, toward(a, b), 0, b); yield there(s); const low = { x: a.x + sin(a.yaw) * .4, y: (a.y ?? 0) + .03, z: a.z + cos(a.yaw) * .4 }, arg = { k: 0 }; let t = 0; a.act = { name: 'pick_up', hold: true, arg, at: () => low };
         yield () => { t += D; arg.k = min(1, t / .7, max(0, (2.1 - t) / .6)); return t > 2.1; };
         a.st.returnTo = b.npc;
         act(a, 'surprise'); yield .7;
+        // A completed one-shot stays in the request slot. Retire it only
+        // if the owner has not started another action during the pickup.
+        if (prior && !prior.hold && b.act === prior) b.act = null;
         // after() allows a quarter metre for the last step. Finish within arm's reach.
         say(a, '저기요! 이거 떨어뜨리셨어요!'); yield after(s, a, b, .8, 3.1);
         stay(s, a, b); stay(s, b, a); a.st.returnTo = b.npc; yield .68;

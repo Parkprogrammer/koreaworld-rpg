@@ -205,6 +205,8 @@ for (const hz of [10, 30, 60]) {
   // The owner starts out walking. Both must stop close enough to
   // pass the phone without a jump or a long reach.
   const walkers = [walker(.2, 5, 1, 30), walker(0, 10, 1, 42)];
+  // The previous one-shot can still be in the request slot minutes later.
+  if (hz !== 30) walkers[1].act = { name:'take', two:true };
   scenes.step(41, dt, walkers, 0, 0, 15);
   const lost = scenes.start('dropped');
   assert.ok(lost);
@@ -237,11 +239,16 @@ for (const hz of [10, 30, 60]) {
 
   // The owner starts to cross or finds another task during the chase.
   // Neither person should be called back to an old handoff.
-  for (const change of ['cross', 'action', 'replace', 'waiting']) {
+  for (const change of ['cross', 'action', 'pickup', 'replace', 'waiting']) {
     const pair = [walker(.2, 5, 1, 30), walker(0, 10, 1, 42)];
     const scenes = createStreetScenes({ ok: pave, wall: () => false, rand: () => .92 });
-    const start = 0, action = { name:'watch', hold:true };
+    const start = 0, action = { name:'watch', hold:change !== 'pickup' };
     scenes.step(start, dt, pair, 0, 0, 15);
+    if (change === 'pickup') {
+      pair[1].act = { name:'watch', hold:true };
+      assert.ok(!scenes.start('dropped'));
+      pair[1].act = { name:'watch' };
+    }
     const interrupted = scenes.start('dropped');
     assert.ok(interrupted);
     const [caller, owner] = interrupted.cast;
@@ -249,6 +256,10 @@ for (const hz of [10, 30, 60]) {
     for (let j = 1; j < 18 * hz && scenes.live.includes(interrupted); j++) {
       scenes.step(start + j * dt, dt, pair, 0, 0, 15);
       if (change !== 'waiting' || switched) assert.ok(!owner.st);
+      if (change === 'pickup' && !switched && caller.act?.name === 'pick_up') {
+        owner.act = action;
+        switched = true;
+      }
       if (!switched && caller.st?.follow && (change !== 'waiting' || owner.st)) {
         if (change === 'cross') owner._crossWalk = true;
         else if (change === 'action') owner.act = action;
@@ -258,7 +269,7 @@ for (const hz of [10, 30, 60]) {
       for (const p of pair) move(p, dt);
     }
     assert.ok(switched && !scenes.live.includes(interrupted) && !caller.st);
-    if (change === 'action') assert.equal(owner.act, action);
+    if (change === 'action' || change === 'pickup') assert.equal(owner.act, action);
   }
 }
 
