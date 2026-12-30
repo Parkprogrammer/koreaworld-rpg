@@ -17,15 +17,15 @@ const NEAR = 26, FAR = 130, MOVE = 6, { sin, cos, atan2, hypot, max, min, floor,
 export const lin = h => [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
 // goods: cells of the sheets, most common first. boards: what a shop calls itself, by its goods. low: metres the tables stand
 export const TRADES = {
-  veg: { goods: ['cabbage', 'radish', 'scallion', 'lettuce', 'spinach', 'cucumber', 'carrot', 'potato', 'onion', 'greenchilli', 'mushroom', 'sweetpotato', 'garlic', 'redchilli', 'sprout'], boards: ['채소', '야채 도매', '나물 채소', '배추 무', '쌈채소', '마늘 양파', '햇감자', '고추 대파'], who: 'greens' },
-  fruit: { goods: ['apple', 'tangerine', 'pear', 'persimmon', 'strawberry', 'apple', 'tangerine'], boards: ['과일', '청과', '제철 과일', '사과 배', '과일 도매', '감귤 딸기'], who: 'fruit' },
-  fish: { goods: ['mackerel', 'squid', 'hairtail', 'pollack', 'croaker', 'shrimp', 'clams', 'mackerel'], boards: ['생선', '수산물', '고등어 갈치', '오징어 조개', '생물 생선'], who: 'fish', foam: 1 },
-  dried: { goods: ['anchovy', 'laver', 'seaweed', 'pollack', 'jujube', 'walnut', 'drychilli', 'bean', 'redbean', 'anchovy'], boards: ['건어물', '멸치 김', '황태 북어', '견과류', '미역 다시마', '건고추 참깨', '잡곡'], who: 'dried' },
+  veg: { back: 'back-produce', goods: ['cabbage', 'radish', 'scallion', 'lettuce', 'spinach', 'cucumber', 'carrot', 'potato', 'onion', 'greenchilli', 'mushroom', 'sweetpotato', 'garlic', 'redchilli', 'sprout'], boards: ['채소', '야채 도매', '나물 채소', '배추 무', '쌈채소', '마늘 양파', '햇감자', '고추 대파'], who: 'greens' },
+  fruit: { back: 'back-produce', goods: ['apple', 'tangerine', 'pear', 'persimmon', 'strawberry', 'apple', 'tangerine'], boards: ['과일', '청과', '제철 과일', '사과 배', '과일 도매', '감귤 딸기'], who: 'fruit' },
+  fish: { back: 'back-fish', goods: ['mackerel', 'squid', 'hairtail', 'pollack', 'croaker', 'shrimp', 'clams', 'mackerel'], boards: ['생선', '수산물', '고등어 갈치', '오징어 조개', '생물 생선'], who: 'fish', foam: 1 },
+  dried: { back: 'back-produce', goods: ['anchovy', 'laver', 'seaweed', 'pollack', 'jujube', 'walnut', 'drychilli', 'bean', 'redbean', 'anchovy'], boards: ['건어물', '멸치 김', '황태 북어', '견과류', '미역 다시마', '건고추 참깨', '잡곡'], who: 'dried' },
 };
 const TINT = [[.03, .16, .42], [.55, .05, .035], [.05, .22, .08], [.5, .3, .04], [.45, .45, .42]], CLOTH = ['#1d5fa8', '#c7452f', '#2f7a46', '#e7e3d6', '#d98a2b'].map(lin), WOOD = [.2, .125, .065], STEEL = [.36, .37, .38];
 
 /** Splits a line into shops: [{ x, z, y, ux, uz, fx, fz, w, at, side, h }], (x, z) the middle of the front, (ux, uz) along it, (fx, fz) into the lane */
-export function cut({ id = 'row', line, half, wide = [2.7, 4.1], from = 0, to = Infinity, gaps = {}, sides = [-1, 1], walls, depth = 1.3, out: reach = .9, aisle = 1.3 }) {
+export function cut({ id = 'row', line, half: most, wide = [2.7, 4.1], from = 0, to = Infinity, gaps = {}, sides = [-1, 1], walls, depth = 1.3, out: reach = .9, aisle = 1.3, far = 4.6 }) {
   const out = []; let s0 = 0;
   for (let k = 1; k < line.length; k++) {
     const [ax, az] = line[k - 1], dx = line[k][0] - ax, dz = line[k][1] - az, L = hypot(dx, dz), ux = dx / L, uz = dz / L;
@@ -34,15 +34,15 @@ export function cut({ id = 'row', line, half, wide = [2.7, 4.1], from = 0, to = 
       for (const [a, b] of no) { if (a > p) free.push([p, a]); p = max(p, b); } if (min(to, s0 + L) > p) free.push([p, min(to, s0 + L)]);
       if (walls) { // pieces of street with a wall of one depth behind them
         const W = walls[side < 0 ? 0 : 1], runs = []; let run = null;
-        for (const [a, b] of free) { run = null; for (let q = a; q < b - .01; q += .5) { const d = wallAt(W[Math.min(W.length - 1, Math.round(q / STEP))]); if (d > half + 2.6 || d < aisle + .5) { run = null; continue; } if (!run || abs(run[2] - d) > .7) runs.push(run = [q, q, d]); run[1] = min(b, q + .5); run[2] = min(run[2], d); } }
+        for (const [a, b] of free) { run = null; for (let q = a; q < b - .01; q += .5) { const d = wallAt(W[Math.min(W.length - 1, Math.round(q / STEP))]); if (d > most + far || d < aisle + .5) { run = null; continue; } if (!run || abs(run[2] - d) > .7) runs.push(run = [q, q, d]); run[1] = min(b, q + .5); run[2] = min(run[2], d); } }
         free.length = 0; free.push(...runs);
       }
       // on the inside of a bend the shops of two pieces would stand in each other
       const turn = q => { const a = line[q - 1], b = line[q], c = line[q + 1]; if (!a || !c) return 0; const t = atan2(c[1] - b[1], c[0] - b[0]) - atan2(b[1] - a[1], b[0] - a[0]); return max(-1.2, min(1.2, atan2(sin(t), cos(t)))) * side; };
-      for (let [a, b, wall] of free) {
+      for (let [a, b, wall] of free) { const half = most + (wall ? max(0, far - 2.6) : 0);
         if (a === s0) a += (wall ? min(half, wall) : half) * Math.tan(max(0, turn(k - 1)) / 2); if (b === s0 + L) b -= (wall ? min(half, wall) : half) * Math.tan(max(0, turn(k)) / 2);
         if (b - a < 1.8) continue;
-        const front = wall ? min(half, max(aisle + .25, min(wall - .3, max(wall - depth, aisle + reach)))) : half, D = wall ? min(2, wall - front - .04) : depth, spread = wall ? min(reach, front - aisle) : reach;
+        const front = wall ? min(half, max(aisle + .25, min(wall - .45, max(wall - depth - .15, aisle + reach)))) : half, D = wall ? min(2, wall - front - .2) : depth, spread = wall ? min(reach, front - aisle) : reach;
         const h0 = hash(`${id}/${side}/${floor(a)}`), mean = wide[0] + (wide[1] - wide[0]) * .5, n = max(1, Math.round((b - a) / mean)), parts = [...Array(n)].map((_, i) => 1 + ((hash(h0 + '/' + i) % 100) / 100 - .5) * (wide[1] - wide[0]) / mean), sum = parts.reduce((x, y) => x + y, 0); let q = a;
         parts.forEach((v, i) => {
           const w = v / sum * (b - a), m = q + w / 2 - s0; q += w;
@@ -73,6 +73,8 @@ export function shopRow(K, spec) {
     s.place = [s.x + s.ux * a + s.fx * f, s.y, s.z + s.uz * a + s.fz * f];
   }
   O.y = shops[0]?.y || 0;
+  // the sides where no shop follows
+  for (const s of shops) s.bare = [-1, 1].filter(q => { const x = s.x + s.ux * q * (s.w / 2 + .6), z = s.z + s.uz * q * (s.w / 2 + .6); return !shops.some(o => o !== s && abs((x - o.x) * o.ux + (z - o.z) * o.uz) < o.w / 2 + .1 && abs((x - o.x) * o.fx + (z - o.z) * o.fz) < .4); });
 
   // One shop. r to the right seen from the lane, u up, f towards the lane; the front is f = 0. far: the plain form
   function build(s, far) {
@@ -91,6 +93,8 @@ export function shopRow(K, spec) {
       stripes?.forEach((c, i) => { const y = y1 - .16 - i * .24; if (y > y0 + .1) panel(-a, a, y - .1, y, -.105, { col: c }); });
       for (let i = 0; i <= (far ? 0 : n - 1); i++) box(-a + w * i / n, y0, -.08, .06, y1 - y0, .06, STEEL);
     }
+    // the end of a row: grey sheet metal on the outside
+    for (const q of s.bare) { const x = q * (a + .005), e = [at(x, 0, .02), at(x, 0, -D), at(x, top + F.h, -D), at(x, top + F.h, .02)]; if (q < 0) e.splice(0, 4, e[1], e[0], e[3], e[2]); M.face(...e, { cell: has('louvre') ? 'louvre' : undefined, col: [.72, .72, .69] }); if (q > 0) box(a - .05, 0, -D / 2 + .03, .1, top, D, wall); }
     // the wall between two shops and the shutter's box
     box(-a + .06, 0, -D / 2 + .03, .12, top, D, wall);
     if (!far) box(0, top - .3, -.2, w - .14, .28, .28, [.5, .5, .48]);
@@ -103,16 +107,11 @@ export function shopRow(K, spec) {
     const warm = [.62, .56, .46], back = -D + .06;
     panel(-a + .12, a, 0, top, back, { col: wall.map((v, i) => v * warm[i]), lit: .26 });
     M.face(at(-a + .12, .01, back), at(-a + .12, .01, 0), at(a, .01, 0), at(a, .01, back), { col: [.16, .155, .15] });
+    const inside = S.back?.[s.trade] || T.back;
+    if (has(inside)) panel(-a + .12, a, .86, top - .04, back + .02, { cell: inside, lit: .3, col: [[1, 1, 1], [1, .9, .74], [.86, .92, .98], [.8, .76, .68]][floor(r('shade') * 4)] });
     if (!far) {
-      if (D > .45) for (const u of [1.02, 1.46, 1.9]) {
-        box(0, u, back + .16, w - .2, .03, .3, [.42, .4, .36], { lit: .2 });
-        for (let x = -a + .36, i = 0; x < a - .2; x += .4, i++) { const q = r(`s${u}${i}`); if (q < .16) continue;
-          if (q < .5) box(x, u + .03, back + .17, .36, .2 + q * .2, .24, [.4, .27, .15], { cell: q < .3 ? 'carton' : undefined, lit: .22, tint: [1, 1, 1] });
-          else if (q < .72) { box(x, u + .03, back + .17, .34, .09, .26, TINT[floor(q * 97) % 5], { lit: .2, open: true }); M.tray(goods[floor(q * 991) % goods.length], ...at(x, u + .09, back + .17), yaw, { w: .33, d: .25, far: true, lit: .22, tilt: .08 }); }
-          else { box(x - .09, u + .03, back + .14, .13, .24, .13, [[.5, .42, .2], [.45, .1, .05], [.55, .55, .5]][floor(q * 31) % 3], { lit: .22 }); box(x + .08, u + .03, back + .15, .13, .19 + q * .06, .13, [[.12, .3, .16], [.6, .5, .3], [.2, .25, .4]][floor(q * 57) % 3], { lit: .22 }); } }
-      }
       if (has('bags')) M.card('bags', ...at(a - .35, 1.55, -.3), yaw, { back: true });
-    } else panel(-a + .3, a - .2, .95, 1.75, back + .03, { cell: 'carton', col: [.8, .75, .7], lit: .3 });
+    }
     // tables: crates in three steps on legs or boxes, the lowest in front, then goods on the floor of some
     const trays = S.trays || [.5, .42], cols = max(2, floor((w - .3 - room) / (trays[0] + .03))), step = (w - .3 - room) / cols, low = .28 + r('low') * .24, rise = .09 + r('rise') * .1, rows = far ? 2 : 3, deep = max(.24, (s.out + min(.32, D * .3)) / rows), edge = s.out - r('out') * .18, foam = T.foam;
     const kind = floor(r('kind') * 3), crateCol = TINT[floor(r('tint') * 5)];

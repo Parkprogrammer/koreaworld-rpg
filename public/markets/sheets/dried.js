@@ -10,4 +10,6 @@ export default {
   "bean": {"at": 7, "w": 0.5, "d": 0.375, "view": "top", "up": 0.044, "h": "DRstPU1bZmpqaGZgU0UzHQ0cLkVZaXmGjY+Mh4F2Z1E0Hy9GY32Qoa+6vruyqZ6McEwyQlp6l67B0N3j39PHuqWCWz9PaImnwdbm8fj16drKso5lS1NukbHO5fL6AP/z4c61k2xTVG+Ut9Xr9fsAAPXizbSSbFJYb5S51Obw9vn58N7KsY9oTFlvkrTK2OPs7+3l1sKqiWFDU2iHo7XBztfZ1tDEsZp8VjhHW3OGlKCss7Kwr6eXg2lILzNFWWVue4eHgoSJhnhmUDYiHTBETlRibWhfZXBwYEw6JBM="},
   "sprout": {"at": 8, "w": 0.5, "d": 0.375, "view": "top", "up": 0.05, "h": "HT9oeXRsbHiQpq6dd1pVTDtca4WVlpKNjJq0xrqbhX5yYJeZp7S4uLOrrsLW076qnY1+lqS6y9DQzMXGztbY08Oslop1l8Db5+jg2t3e1tXd1rufj2+Yx+j6/fPs7u7f193aw6iXlrHU7/7++ff39ezi39nFr6TMztjk6eju9vf29evg2MWwq+LRyczP0Nrm6u3x5tXJt6Sizrixu8LBwcnR2t/TvKuai4qtmJqvtq2kp7bFx7SXg3hvaYJ3h6Gik4iHk6apkGpUWF1WV1t6l5SFe3Nygo93SS9CW1c="},
   "redbean": {"at": 9, "w": 0.5, "d": 0.375, "view": "top", "up": 0.048, "h": "Ch09WGJfWVVTU1VVVFNIKw4eMk9ocnR2d3d1dHJvaVtAKDpNaH+MlJyipKKel46Cb1VAU2R+lqi2v8bJx8C2p5V+YEhldI6rwtLd4+Xi2sy5o4loTWl6mLnT5O/29/Tq2sSrj3BWY3eZvdjp9f0A/PLgyK2SdV5gc5S10OLv+f76793GrJB1YV1vi6e/0uHs8ezh0b+njHBcU2R9lKm7y9XX0si+sp6DZlBBU2uAkaGtsrGtqaWfjnJTPSxAWm17hoyKiIeGhoN1WjokGzNPYWx0c21qa2traV5FJhA="},
+  "back-produce": {"at": 10, "across": 2, "w": 3.2, "d": 1.6, "view": "front"},
+  "back-fish": {"at": 12, "across": 2, "w": 3.2, "d": 1.6, "view": "front"},
 };
