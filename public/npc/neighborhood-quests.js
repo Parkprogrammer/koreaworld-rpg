@@ -12,19 +12,19 @@ export function neighborhoodQuests(notify) {
       if (!old && rows.size >= 256) return;
       const row = stage === 1 ? {stage,day,a,b} : {stage,day};
       rows.set(id,row);
-      notify?.(name + message);
+      notify?.(message);
       return stage;
     }
     if (!old || (old.stage === 1 && old.day !== day)) {
       if (event === 'lead')
-        return record(1,' 동네 소식 듣기 1/2. 오늘 이 동네에서 다른 두 사람의 대화도 들어 보세요.');
+        return record(1, `${name} 동네 소식 듣기 1/2. 오늘 이 동네에서 다른 두 사람의 대화도 들어 보세요.`);
     } else if (old.stage === 1) {
       if ((event === 'talk' || event === 'lead') && a !== old.a && b !== old.a && a !== old.b && b !== old.b)
-        return record(2,' 동네 소식 듣기 완료. 다음에는 두 이웃이 함께 먹는 모습을 끝까지 지켜보세요.');
+        return record(2, `${name} 동네 소식 듣기 완료. 다음에는 두 이웃이 함께 먹는 모습을 끝까지 지켜보세요.`);
     } else if (old.stage === 2 && event === 'meal') {
-      return record(3,' 한 끼 나누기 완료. 함께 걷는 두 이웃이 5미터를 갈 때까지 지켜보세요.');
+      return record(3, `${name} 한 끼 나누기 완료. 함께 걷는 두 이웃이 5미터를 갈 때까지 지켜보세요.`);
     } else if (old.stage === 3 && event === 'walk') {
-      return record(4,' 이웃 산책 완료! 동네 생활 도장을 받았어요.');
+      return record(4, `${name} 이웃 산책 완료! 동네 생활 도장을 받았어요.`);
     }
   }
   function load(data) {
