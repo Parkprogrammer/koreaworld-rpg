@@ -29,6 +29,12 @@ test('station links share the existing hint pages and belong to one directed tri
 });
 
 for (const [place, x, z, u, v, first, second] of [
+  ['Danyang Seolmadong to Maepo market', 111926, 71837, 116568, 59056, '403', '815'],
+  ['Oam village to Hyeondae clinic', 28990, 201043, 40014, 196734, '113', '148'],
+  ['Cheonil pharmacy to Dangdong village', 118766, 232964, 111944, 234680, '3-10', '2-37'],
+  ['Hampyeong machinery depot to Haebo market', -38587, 278824, -33151, 264689, '16', '81'],
+  ['Nam-myeon office to Palbong village', 69677, -5746, 64236, -11297, '150-1', '410'],
+  ['Goesan lodgings to education library', 92471, 84405, 71842, 83816, '242', '401'],
   ['Dain farm equipment depot to Sangju', 121483, 123278, 104667, 128269, '940', '474'],
   ['Buan elementary school to Sintaein', -21528, 203978, -8294, 208431, '노교종점 방면', '121'],
   ['Sintaein to Buan elementary school', -8294, 208431, -21528, 203978, '121', '노교종점 방면'],

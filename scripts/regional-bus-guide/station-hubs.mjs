@@ -72,7 +72,7 @@ export async function stationHubs(pages) {
   const places = kind => data.nearby[kind].flatMap(box =>
     read('korea/regional-pages/' + box.at(-1) + '.json'))
     .filter(row => !services.includes(kind) || regional.test(data.areas[row[4]]))
-    .map(([, x, z, , area]) => ({ point: pin(x, z), county: data.areas[area]?.endsWith('군') }));
+    .map(([, x, z, , area]) => ({ point: pin(x, z), area: data.areas[area] }));
   const stations = places('rail').map(row => row.point);
   const grid = read('app-ext/regional/bus-cells.json');
   const tiles = new Map();
@@ -85,7 +85,11 @@ export async function stationHubs(pages) {
   // station's two directional catchments, never a map per place.
   let hub, arrivals, departures;
   const context = { signal: new AbortController().signal, assetUrl: path => path, readTile: tile };
+  // A facility and a rail entrance can share the same coordinates.
+  const emitted = new Set();
   async function add(start, end, station) {
+    const trip = [start[3], start[4], end[3], end[4]].join('/');
+    if (emitted.has(trip)) return;
     const origin = cell(start[3], start[4]), target = cell(end[3], end[4]);
     const page = pages[pageFor(origin)];
     const [points, groups] = page.cells[origin] ?? [[], []];
@@ -116,6 +120,7 @@ export async function stationHubs(pages) {
       const result = await findTransfer(start, point, end, context, plan);
       if (!result.pairs.some(p => !p.gap && p.first.to[0] === p.second.from[0])) continue;
       const links = page.stationLinks ??= [];
+      emitted.add(trip);
       links.push(start[3], start[4], end[3], end[4], point[3], point[4]);
       return;
     }
@@ -143,19 +148,50 @@ export async function stationHubs(pages) {
     await add(station, place, station);
   }
 
+  const origins = new Set(['village', 'hamlet', 'fishery', 'homestay', 'machinery']);
+  const servicesInTown = new Set(['traditional', 'clinic', 'pharmacy', 'library', 'civic']);
+  const districts = new Map();
+  function remember(kind, point, area) {
+    if (!origins.has(kind) && !servicesInTown.has(kind)) return;
+    if (!regional.test(area) || !area.endsWith('군')) return;
+    if (!districts.has(area)) districts.set(area, { sources: new Map(), targets: new Map() });
+    const { sources, targets } = districts.get(area);
+    const key = point[3] + '/' + point[4];
+    if (origins.has(kind)) sources.set(key, point);
+    else {
+      if (!targets.has(kind)) targets.set(kind, new Map());
+      targets.get(kind).set(key, point);
+    }
+  }
+
   const counties = [];
-  for (const kind of kinds) for (const { point: place, county } of places(kind)) {
+  for (const kind of kinds) for (const { point: place, area } of places(kind)) {
+    remember(kind, place, area);
     const key = place[3] + '/' + place[4];
     if (seen.has(key)) continue;
     seen.add(key);
     const first = nearest(place);
-    if (county) counties.push([place, first.station]);
+    if (area?.endsWith('군')) counties.push([place, first.station]);
     await connect(place, first);
   }
 
   // The closest station in a rural area can be on a different bus
   // network. Try the second distinct station in both directions too.
   for (const [place, first] of counties) await connect(place, nearest(place, first));
+
+  // County trips need not pass a railway station. Check up to three
+  // destinations per service because adjacent villages may be served
+  // by different lines. Keep only verified, direction-specific transfers.
+  for (const { sources, targets } of districts.values()) {
+    for (const place of sources.values()) {
+      for (const group of targets.values()) {
+        const closest = [...group.values()].map(station => ({ station, distance: separation(station, place) }))
+          .filter(({ distance }) => distance > WALK && distance <= 30000)
+          .sort((a, b) => a.distance - b.distance).slice(0, 3);
+        for (const target of closest) await connect(place, target);
+      }
+    }
+  }
 }
 
 // Rebuild just these links against the committed hub pages. An update to
@@ -182,5 +218,5 @@ if (process.argv[1] === import.meta.filename) {
     if (process.argv.includes('--check')) throw Error('Stale station hints ' + id);
     writeFileSync(path(id), text);
   }
-  console.log('Directed station connections', links);
+  console.log('Directed station and county connections', links);
 }
