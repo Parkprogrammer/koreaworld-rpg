@@ -81,6 +81,11 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
   const row = page.getByText(lang === 'en' ? /^Ice fishing$/i : '얼음낚시', { exact: true }).first();
   await row.waitFor();
   if (!before) {
+    const buttons = page.locator('#ph [data-page=play] .ph-do .btn');
+    assert.ok(await buttons.count() > 100);
+    assert.deepEqual(await buttons.evaluateAll(all => all.filter(b =>
+      b.offsetHeight < 44 || b.offsetWidth < 44 || b.scrollWidth > b.clientWidth + 1
+    ).map(b => b.textContent)), [], 'destination tap targets');
     const help = await page.locator('#ph').innerText();
     assert.match(help, lang === 'ko' ? /동작과 요금/ : /action and any fee/);
     assert.match(help, touch ? lang === 'en' ? /hand on the right/ : /오른쪽 손 모양/ : /press F|F 키/);

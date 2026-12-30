@@ -63,13 +63,13 @@ function notice(place, moment, L) {
     return boardReading({ ...place, name: L(place.name) }, moment, L) + '. ' +
       L('저녁에 모닥불이 켜지면 불가에 앉을 수 있어요.');
   }
-  const parts = [L('족욕장이 닫혀 있어요.')];
+  const parts = [];
   if (place.hours) parts.push(place.hours.map(h => h + ':00').join(' ~ '));
   const [a, b] = place.months || [1, 12];
   if (a === 12 && b === 2) parts.push(L('동절기 12월 ~ 2월'));
   if (place.closed.includes('mon tue')) parts.push(L(place.closed.includes('holiday')
     ? '월요일, 화요일, 설날, 추석, 신정 휴무' : '월요일과 화요일 휴무'));
-  return parts.join(' ');
+  return [L('족욕장이 닫혀 있어요.'), parts.join(' / ')].join(' ').trim();
 }
 
 export function createLive(env, scene) {
