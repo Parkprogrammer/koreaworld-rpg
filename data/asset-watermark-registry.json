@@ -76088,17 +76088,17 @@
     {
       "path": "models/heroes/yeosu-sky-tower.glb",
       "watermarkId": "models/heroes/yeosu-sky-tower.glb",
-      "sha256": "1021b1cdd5c260cb1ee93483df24920152703b2a8c48593192f114d481d4c061",
-      "bytes": 375788,
+      "sha256": "68ad63521b83310e0133461be9d939e9dabfe49b46a0473ed86579b3f0d7bcdb",
+      "bytes": 338560,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1232,
-      "matchedBits": 1220,
-      "matchRate": 0.99026,
-      "zScore": 34.4161,
-      "tris": 13168,
+      "geomBits": 1222,
+      "matchedBits": 1211,
+      "matchRate": 0.990998,
+      "zScore": 34.3278,
+      "tris": 11928,
       "quantTransforms": [
         {
           "s": [
