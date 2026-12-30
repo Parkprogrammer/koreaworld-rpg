@@ -1,3 +1,4 @@
+import { checkAbort } from '../abort.js';
 import { transferPins, insertTransfer, changeDetails, choices, kinds, loadBoard, loadDirectory, loadLinks, ridePoints } from './coach-data.js';
 import { coachOptions, insertRide, noDirectReturn } from './link-pairs.js';
 import { button, itinerary } from './view.js';
@@ -84,7 +85,7 @@ export async function linkGuide(command, value, state, context) {
       // Keep at most eight encoded rows until the user chooses a direct ride.
       for (const pair of results) pair.returnRow = graph.links[pair.to];
     } catch {
-      signal.throwIfAborted();
+      checkAbort(signal);
       return show(legs + retry(command + ':' + leg));
     }
   }
@@ -120,16 +121,16 @@ export async function linkGuide(command, value, state, context) {
       try {
         detail = await changeDetails(data, changes[index], context, stops, leg);
       } catch {
-        signal.throwIfAborted();
+        checkAbort(signal);
         return show(menu + retry('linkvia:' + index), list);
       }
     }
-    const { from, via, to } = changes[index];
+    const { from, via, to, boardAt = via } = changes[index];
     const { first, second, gap, estimates } = detail;
     const { arrival, middle, all } = transferPins(data, changes[index], detail, stops, leg);
     const insert = pins => insertTransfer(stops, leg, pins);
     if (command !== 'linkvia') {
-      signal.throwIfAborted();
+      checkAbort(signal);
       const pins = command === 'linkride' ? all : command === 'linkbays' ? middle : [arrival];
       return itinerary({ base, stops: insert(pins) }, context);
     }
@@ -143,7 +144,7 @@ export async function linkGuide(command, value, state, context) {
     let html = menu + back + '<b>' + route({ from, to }) + '</b>' +
       '<b>게임 노선 자료입니다. 시간표와 환승 연결은 보장되지 않습니다.</b>' +
       ride(from, first) + '<b>' + name(via) + ' / ' + distance + ' ' + units(gap) + '</b>' +
-      ride(via, second);
+      ride(boardAt, second);
     if (estimates) html += '<b>정류장 순서가 추정된 노선이 포함됩니다.</b>';
     // Keep the single arrival action on short itineraries too. Preview
     // with the same duplicate and capacity rules used when saving.
@@ -171,7 +172,7 @@ export async function linkGuide(command, value, state, context) {
       services = legServices(data, rows, from, to, stops, leg);
       if (!services.length) throw Error('Link no longer runs');
     } catch {
-      signal.throwIfAborted();
+      checkAbort(signal);
       return show(previous + retry('linkpair:' + index), list);
     }
   } else if (command !== 'linkadd') throw Error('Unknown coach link action');

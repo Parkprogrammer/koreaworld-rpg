@@ -5,6 +5,10 @@
 // circles alone also include Jongdal and Hado on the other side of the sea.
 const udo = [[-3400, -400, 448200, 452520]];
 const shores = {
+  // The southern tip of Maemuldo can be closer to the Soemaemuldo
+  // pier than to Danggeum. The two land components are not connected.
+  somae: [[138320, 139160, 325720, 326600]],
+  dang: [[139640, 141720, 323560, 325480]],
   udo, udo2: udo,
   saryang: [
     [109840, 111880, 302360, 307480],
@@ -157,8 +161,11 @@ export function onShore(id, position) {
   if (!boxes) return true;
   const x = (position.lon - 126.978) * 88237.38064104556;
   const z = (37.5665 - position.lat) * 110950;
+  // Bounds come from a 40 m WorldCover grid. Cover half a cell at
+  // the edges, including fixes that round just past a grid sample.
+  // localPier still checks the recovery radius; boarding is separate.
   for (const [west, east, north, south] of boxes) {
-    if (x >= west && x < east && z >= north && z < south) return true;
+    if (x >= west - 20 && x < east + 20 && z >= north - 20 && z < south + 20) return true;
   }
   return false;
 }
