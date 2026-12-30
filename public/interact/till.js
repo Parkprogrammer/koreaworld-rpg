@@ -12,7 +12,10 @@ export const KEEP = 120;                              // seconds a drink or bag 
 
 // What the hands hold: one thing in the right hand, two in both, more in a basket (bread on a tray). bag: paid for and packed.
 export function handsFor(goods, kind, bag) {
-  const n = goods.length, inside = () => goods.map(g => g.id + ':' + g.colour).join(','), one = (g, side, grip = wearable(g.id)) => ({ key: side + g.id + g.colour, do: grip === 'hang' ? 'bag' : grip === 'both' ? 'carry_tray' : 'cup', side: grip === 'hang' ? 'L' : grip === 'both' ? 'R' : side, need: g.id, colour: g.colour, grip });
+  const n = goods.length, inside = () => goods.map(g => g.id + ':' + g.colour).join(','), one = (g, hand, grip = wearable(g.id)) => {
+    const side = grip === 'hang' ? 'L' : grip === 'both' ? 'R' : hand;
+    return { key: side + g.id + g.colour, do: grip === 'hang' ? 'bag' : grip === 'both' ? 'carry_tray' : 'cup', side, need: g.id, colour: g.colour, grip };
+  };
   if (!n) return [];
   if (bag) return [one({ id: 'grocery-bag', colour: '#d9c7a4' }, 'L', 'hang')];
   if (kind === 'bakery' && !goods.some(g => wearable(g.id) === 'hang')) return [one({ id: 'bread-tray', colour: inside() }, 'R', 'both')];
@@ -21,12 +24,49 @@ export function handsFor(goods, kind, bag) {
   return [one({ id: 'shop-basket', colour: inside() }, 'L', 'hang')];
 }
 
+// Only two hands are visible. Keep the previous purchase in the free hand
+// while the active item is in use. A wrapped order occupies one hand.
+function fillHands(held, next) {
+  if (!next?.length) return held || [];
+  const last = held?.[0], item = next[0];
+  if (!last || next.length > 1 || item.grip === 'both' || last.grip === 'both') return next;
+  if (last.side !== item.side) return [item, last];
+  const side = item.side === 'R' ? 'L' : 'R';
+  return [item, { ...last, side, key: side + last.need + last.colour }];
+}
+
+// Outdoor seconds only. Do not extend an earlier purchase when browsing
+// or paying elsewhere. Nothing here can replay a payment or a meal.
+export function carryHome(st) {
+  let owner, time = 0;
+  return (dt, goods, buyer) => {
+    if (owner && (!st.hands || !owner())) st.hands = owner = null;
+    if (goods?.length && buyer?.()) {
+      st.hands = fillHands(owner && st.hands, goods.map(h => ({ ...h, until: time + KEEP })));
+      owner = buyer;
+    }
+    if (!owner) return;
+    time += dt;
+    if (st.mode !== 'walk' || time >= st.hands[0].until) st.hands = owner = null;
+    else if (st.hands[1] && time >= st.hands[1].until) st.hands = [st.hands[0]];
+  };
+}
+
 // io: { THREE, layer, room, kind, st, crew(), basket(), T, fmt, tr, won, sfx, toast, buzz, poke, serve }
 export function createTill(io) {
   const { THREE, room, kind, st, T, fmt, tr, sfx } = io, F = tillOf(room), O = room.group.position, say = (text, sec) => io.crew()?.say(text, sec);
   const world = (x, y, z) => ({ x: O.x + x, y: O.y + y, z: O.z + z }), wait0 = { t: 0, done: null };
   let run = null, prompt = null, reach = null, extra = null, carried = [], bagged = false, basketN = -1, hands = null, dirty = true, order = null, cup = null, sipT = 0, sipping = false, warned = false, number = 100 + Math.floor(Math.random() * 60), outT = 0, over = false;
   const meshes = [], shapes = new Map(); let mat = null, screen = null, total = 0;
+
+  // Keep only the visible prop from an older purchase. Its receipt and
+  // seated callback belong to that transaction alone.
+  let earlier = [];
+  const paidHands = () => fillHands(earlier, handsFor(carried, '', bagged));
+  function accept(goods, bag) {
+    earlier = paidHands().slice(0, 1);
+    carried = goods; bagged = bag; sipping = false; sipT = goods[0]?.use === 'sip' ? 4 : 0; dirty = true;
+  }
 
   // ---- goods on the counter
   function shape(g) {
@@ -106,7 +146,7 @@ export function createTill(io) {
     if (n > 1 && kind === 'conv' && !bagless) { // no answer means no
       if (!r.fast) { say(tr(T.bagAsk), 1.8); clerk({}); ask('🛍️', fmt(T.bagYes, { n: BAG }), () => { bag = true; }); await wait(1.3); if (bag) { left += BAG; show(left); } }
     } else bag = n > 1 && !bagless;
-    const give = n ? () => { carried = goods; bagged = bag || n > 2; } : null;
+    const give = n ? () => accept(goods, bag || n > 2) : null;
     if (!await card(r, left, () => confirm(bag && kind === 'conv' ? BAG : 0), give)) return false;
     if (n) {
       clerk({ task: 'hand', handAt: at(F.give, .14) }); say(tr(T.thanks), 1.8); hold(F.give, { key: 'take', side: 'R', up: .14 }); await wait(.55 * quick());
@@ -127,16 +167,26 @@ export function createTill(io) {
     const o = order; o.ready = true; o.serving = 1.3; clerk({ task: 'hand', handAt: at(F.give, .10) }); sfx('buzz'); io.buzz(); say(fmt(tr(T.callSay), { n: o.n, s: tr(o.name) }), 3.2); cup = { mesh: put({ colour: o.good.colour, id: o.good.id }, F.give, F.yaw) }; io.poke();
   }
   const pickup = () => order?.ready ? errand(async r => { r.drive = true; for (let i = 0; i < 14 && r.drive; i++) await wait(.06); r.drive = false; r.paid = true; hold(F.give, { key: 'cup', side: 'R', up: .06 }); await wait(.45); receive(); await wait(.15); return true; }) : false;
-  function receive() { const o = order; if (!o) return; order = null; if (cup) { const m = cup.mesh; cup = null; clear(m); } carried = [{ ...o.good, name: o.name, use: 'sip', seated: over ? null : o.seated }]; bagged = false; extra = null; dirty = true; outT = 0; sipT = 4; o.taken?.(); }
+  function receive() {
+    const o = order; if (!o) return; order = null;
+    if (cup) { const m = cup.mesh; cup = null; clear(m); }
+    accept([{ ...o.good, name: o.name, use: 'sip', seated: over ? null : o.seated }], false);
+    extra = null; outT = 0; o.taken?.();
+  }
 
   // Off the shelf: the hand goes out, then it is in the basket. false when it cannot be shown.
   function pick(x, z) { const f = faceOf(room, x, z); if (!f) return; reach = { t: .75, yaw: f.yaw }; extra = { key: 'reachR', do: 'hold_at', side: 'R', at: world(x + sin(f.yaw) * (f.d + .06), 1.15 + .25 * Math.random(), z + cos(f.yaw) * (f.d + .06)), how: 'reach', lean: .07 }; dirty = true; }
 
   function compose() {
-    const b = io.basket(), laid = run?.laid || 0, goods = b.length ? b.slice(run && !run.fetch ? laid : 0).map(([name]) => goodOf(name)) : carried;
-    hands = handsFor(goods, b.length ? kind : '', !b.length && bagged); if (!b.length && order && !carried.length) hands = [{ key: 'pager' + order.ready, do: 'cup', side: 'L', need: 'pager', colour: order.ready ? [6, .3, .2] : null, grip: 'cup' }];
-    if (sipping && hands[0]?.grip === 'cup' && !extra) hands[0] = { ...hands[0], key: 'sip' + hands[0].key, do: 'sip' };
-    if (extra) { if (extra.side === 'R') hands = hands.filter(h => h.grip !== 'both' && h.side !== 'R'); hands.push(extra); } if (!hands.length) hands = null;
+    const b = io.basket(), laid = run?.laid || 0;
+    if (b.length) hands = handsFor(b.slice(run && !run.fetch ? laid : 0).map(([name]) => goodOf(name)), kind);
+    else {
+      hands = fillHands(st.hands, paidHands());
+      if (order) hands = fillHands(hands, [{ key: 'pager' + order.ready, do: 'cup', side: 'L', need: 'pager', colour: order.ready ? [6, .3, .2] : null, grip: 'cup' }]);
+      const item = hands[0];
+      if (sipping && carried.length && !order && item?.grip === 'cup' && !extra) hands[0] = { ...item, key: 'sip' + item.key, do: 'sip' };
+    }
+    if (extra) { hands = hands.filter(h => h.grip !== 'both' && h.side !== extra.side); hands.push(extra); } if (!hands.length) hands = null;
   }
   const slide = dt => { for (const m of meshes) { const t = m.userData.to; if (!t) continue; const k = 1 - Math.exp(-dt * 14); m.position.x += (t[0] - m.position.x) * k; m.position.z += (t[1] - m.position.z) * k; } };
 
@@ -160,11 +210,11 @@ export function createTill(io) {
   return {
     behind: (x, z) => staffOnly(F, x, z), told() { const t = performance.now() / 1000; if (t - toldAt > 6) { toldAt = t; say(tr(T.staffSay), 2.6); } },
     F, sale, cafe, pickup, pick, press, update, handsFor,
-    carry(goods) { carried = goods; bagged = false; dirty = true; }, // hired gear, handed over another counter
+    carry(goods) { earlier = []; carried = goods; bagged = false; dirty = true; }, // hired gear, handed over another counter
     get busy() { return !!run; }, get prompt() { return prompt; }, get hands() { return hands; }, get pending() { return !!order; }, get order() { return order; }, get carried() { return carried; }, get total() { return total; }, meshes,
     moved() { const r = run; if (!r) return; if (r.paid) { r.fast = true; if (r.wait) r.wait.t = min(r.wait.t, .05); } else cancel(); },
     unpaid() { if (warned || !io.basket().length) return; warned = true; say(tr(T.unpaidSay), 3); }, again() { warned = false; },
     // The shop is gone. What was paid for goes along: returns what the hands hold out in the street, or null.
-    leave() { if (over) return null; over = true; if (run) { run.off = true; const w = run.wait; run.wait = null; w?.stop(OFF); handoff(run); } receive(); sipping = false; const out = carried.length ? handsFor(carried, '', bagged) : null; for (const m of [...meshes]) clear(m); for (const g of shapes.values()) g.dispose(); mat?.dispose(); if (screen) { room.group.remove(screen.m); screen.map.dispose(); screen.m.geometry.dispose(); screen.m.material.dispose(); screen.back.geometry.dispose(); screen.back.material.dispose(); } return out; },
+    leave() { if (over) return null; over = true; if (run) { run.off = true; const w = run.wait; run.wait = null; w?.stop(OFF); handoff(run); } receive(); sipping = false; const out = paidHands(); for (const m of [...meshes]) clear(m); for (const g of shapes.values()) g.dispose(); mat?.dispose(); if (screen) { room.group.remove(screen.m); screen.map.dispose(); screen.m.geometry.dispose(); screen.m.material.dispose(); screen.back.geometry.dispose(); screen.back.material.dispose(); } return out.length ? out : null; },
   };
 }

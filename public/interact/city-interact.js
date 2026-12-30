@@ -1515,9 +1515,13 @@ export async function createCityInteract(g) {
   };
   // Goods, the till and the drink in the player's hands (interact/till.js). Only with the realistic people and somebody at the
   // counter. Without them the panels below do all of it.
-  let till = null, tillMod = null, tillFor = null, tillGo = null, carryT = 0, tillBody, carryBody;
+  let till = null, tillMod = null, tillFor = null, tillGo = null, carry, buyer;
   Object.defineProperty(control, 'hands', { get: () => till?.hands || null });
   const live = () => till && !seatAt && inside?.people?.live ? till : null;
+  function currentBuyer() {
+    const id = rxId(), world = window.__game?.manifest?.worldId, save = window.__game?.life?.state;
+    return () => id === rxId() && world === window.__game?.manifest?.worldId && (!save || save === window.__game?.life?.state);
+  }
   function atTill(dt) {
     if (st.gesture == null || st.gesture === '') st.gesture = 'calm'; // no stretching or scratching in a shop
     if (tillFor !== inside && inside.people?.live) {
@@ -1525,7 +1529,9 @@ export async function createCityInteract(g) {
       Promise.all([tillMod, roomMod]).then(([m, rooms]) => {
         if (!m || inside !== r || !r.people?.crew?.F) return; const tr = s => globalThis.__i18n?.tr?.(s) ?? s;
         // A body switch can close this room before the next street frame.
-        tillBody = rxId();
+        buyer = currentBuyer();
+        carry ||= m.carryHome(st);
+        carry(0);
         till = m.createTill({ THREE: g.THREE, layer: rooms.LAYER, room: r.room, kind: r.room.kind, st, crew: () => r.people?.crew, basket: () => basket, T, tr, fmt: (s, o) => fmt(tr(s), o), sfx, toast: s => g.toast(s), buzz: () => { try { navigator.vibrate?.([180, 90, 180]); } catch {} }, poke: () => { scanT = 0; }, warm: o => { const R = globalThis.__game?.renderer; R?.compileAsync?.(o, g.camera, o.parent)?.catch?.(() => {}); },
           serve(name) { const o = r.room.group.position; if (seatAt && inside === r) { r.room.serve?.(seatAt.x - o.x, seatAt.z - o.z, seatAt.yaw - (J.seatYaw ?? 0), name); seatAt.dish = dishNames().indexOf(name) + 1; work('boost'); } } });
       });
@@ -1543,13 +1549,10 @@ export async function createCityInteract(g) {
   }
   // Bought goods stay in the hand for a while in the street. The one thing eaten or drunk there is a gesture only.
   function outOfShop(dt) {
-    if (till) {
-      const goods = till.leave(); till = null;
-      // Browsing leaves the previous purchase and its remaining street time alone.
-      if (goods) { st.hands = goods; carryT = 120; carryBody = tillBody; }
-    }
-    tillFor = null; if (st.gesture === 'calm') st.gesture = '';
-    if (carryT > 0 && ((carryT -= dt) <= 0 || st.mode !== 'walk' || carryBody !== rxId())) { carryT = 0; st.hands = null; }
+    const goods = till?.leave();
+    till = tillFor = null; if (st.gesture === 'calm') st.gesture = '';
+    carry?.(dt, goods, buyer);
+    buyer = null;
   }
   // One thing at a time at the counter: the till before the people around it, and in short words.
   function atCounter(out) {

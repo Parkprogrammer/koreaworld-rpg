@@ -13,7 +13,7 @@ const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json'
 const { buildInterior } = await import('../public/interact/interiors.js');
 const { shopPeople } = await import('../public/interact/shop-people.js');
 const { createCrew } = await import('../public/interact/shop-crew.js');
-const { createTill, handsFor } = await import('../public/interact/till.js');
+const { createTill, handsFor, carryHome } = await import('../public/interact/till.js');
 const { tillOf, standsOf, queueOf, blocked, staffOnly } = await import('../public/interact/shop-floor.js');
 const { goodOf } = await import('../public/people/goods.js');
 const { gesture } = await import('../public/people/gestures.js');
@@ -53,6 +53,30 @@ for (const kind of ['conv', 'pharm', 'bakery', 'book', 'flower', 'cafe']) {
 // 2. Everything on a shelf or a counter has a shape that fits a hand; every hand entry is a movement and a prop that exist
 for (const [kind, shelves] of Object.entries(J.shelf)) if (Array.isArray(shelves)) for (const [, items] of shelves) for (const [name] of items) { const g = goodOf(name); assert.ok(HELD[g.id], name + ' -> ' + g.id); for (const h of [...handsFor([g], kind), ...handsFor([g, g], kind), ...handsFor([g, g, g], kind), ...handsFor([g], kind, true)]) assert.ok(gesture(h.do) && HELD[h.need], name + ': ' + h.do + ' ' + h.need); }
 
+// Identical purchases still need different animation keys. An older item
+// expires independently, and the next player never inherits either hand.
+{
+  const st = {mode:'walk'}, carry = carryHome(st), bag = handsFor([goodOf('감자칩')], '', true);
+  let who = 1;
+  const me = () => who === 1;
+  carry(0,bag,me);
+  carry(35);
+  carry(0,bag,me);
+  assert.equal(new Set(st.hands.map(h=>h.side)).size,2);
+  assert.equal(new Set(st.hands.map(h=>h.key)).size,2);
+  carry(85);
+  assert.equal(st.hands.length,1);
+  const pair = handsFor([goodOf('소보로빵'),goodOf('젤리')],'');
+  carry(0,pair,me);
+  assert.deepEqual(st.hands.map(h=>h.need),pair.map(h=>h.need));
+  carry(35);
+  assert.equal(st.hands.length,2);
+  who = 2;
+  carry(0,bag,me);
+  assert.equal(st.hands,null);
+  assert.equal(bag[0].side,'L');
+}
+
 // 3. The errand itself, on a clock of its own
 function counter(kind, wallet = 1e5, room = roomOf(kind)) {
   const F = tillOf(room), said = [], beeps = [], w = { won: wallet, basket: [], taken: 0 }, st = { yaw: 0, camYaw: 0 }, crew = { F, cmd: null, busy: false, say: t => said.push(t), brew() {} };
@@ -80,6 +104,35 @@ const shop = async (n, during) => { const c = counter('conv'); c.w.basket = Arra
   assert.equal(one.w.won, 1e5 - 1700);
   assert.deepEqual(one.till.leave(), handsFor([goodOf('감자칩')], ''));
 }
+// Pay twice without leaving. Only the two batches that were handed over count.
+{
+  const c = await shop(1);
+  c.w.basket.push(['젤리',1200]);
+  const ok = c.till.sale({items:c.w.basket.slice(),confirm:async()=>{
+    if (!await c.pay(1200)()) return false;
+    c.w.basket = [];
+    return true;
+  }});
+  await c.run(12);
+  assert.equal(await ok,true);
+  assert.equal(c.w.won,1e5-1700-1200);
+  const hands = handsFor([goodOf('젤리'),goodOf('감자칩')],'');
+  assert.deepEqual(c.till.hands,hands);
+  assert.deepEqual(c.till.leave(),hands);
+}
+
+// Finishing the last bite must not turn the previous purchase into a drink.
+{
+  const c = await shop(1);
+  c.st.hands = handsFor([goodOf('소보로빵')], '');
+  const before = structuredClone(c.st.hands);
+  await c.run(40, () => c.till.carried.length > 0);
+  assert.equal(c.till.carried.length, 0);
+  assert.deepEqual(c.st.hands, before);
+  assert.deepEqual(c.till.hands, before);
+  assert.equal(c.till.leave(), null);
+}
+
 // 4. A drink: made after it is paid, called out, picked up, carried or put on the table; paid drinks are never lost
 {
   const order = async () => { const c = counter('cafe'); let ok = null; c.till.cafe({ name: '아메리카노', price: 3500, confirm: c.pay(3500), taken: () => c.w.taken++ }).then(r => { ok = r; }); await c.run(12, () => ok === null); assert.equal(ok, true); assert.ok(c.till.pending); assert.equal(c.till.hands[0].need, 'pager'); return c; };

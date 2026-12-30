@@ -299,6 +299,38 @@ assert.equal(st.hands?.[0]?.need,'bun','a second visit does not drop the takeawa
 street(5);
 assert.equal(st.hands,null,'looking around did not restart the outdoor timer');
 
+// A bakery stop followed by coffee. Only outdoor time counts for each purchase.
+{
+  const before = won;
+  await enter(bakery);
+  city.run({kind:'spot',sk:'shelf',si:0});
+  await find('ci-list').children[0].onclick();
+  city.close();
+  await advance(3);
+  city.run(city.current);
+  await advance(80,()=>won!==before);
+  assert.equal(won,before-priceOfBun);
+  leave();
+  const bread = st.hands[0].need;
+  assert.equal(bread,'bun');
+  street(75);
+  await enter();
+  const drink = await order();
+  await ready();
+  assert.equal(st.seat.hands[1].need,bread);
+  await collect();
+  assert.equal(st.seat.hands[1].need,bread);
+  const cup = st.seat.hands[0].need;
+  leave();
+  assert.equal(won,before-priceOfBun-J.menu.cafe.find(([name])=>name===drink)[1]);
+  assert.deepEqual(st.hands.map(h=>h.need),[cup,bread]);
+  assert.equal(new Set(st.hands.map(h=>h.side)).size,2);
+  street(45);
+  assert.deepEqual(st.hands.map(h=>h.need),[cup]);
+  street(75);
+  assert.equal(st.hands,null);
+}
+
 // Only the walk to this door may keep the invitation alive during loading.
 {
   st.pos.set(shop.x,0,shop.z);
