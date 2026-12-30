@@ -51,6 +51,32 @@ for (const H of [.6, 1, 1.6]) {
 const [, lat, lon, , load] = EAST.find(e => e[0] === 'surf'), w = await visit('surf', load, lat, lon, {}), [bx, bz] = w.K.xz(lat, lon); w.go(bx, bz).set(2026, 10, 10, 13).run(10);
 assert.ok(w.mesh(), 'built'); const tri = [...w.shown].reduce((n, o) => n + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3, 0), mb = [...w.shown].reduce((n, o) => n + Object.values(o.geometry.attributes).reduce((a, b) => a + b.array.byteLength, 0) + (o.geometry.index?.array.byteLength || 0), 0) / 1e6;
 assert.equal(w.shown.size, 1, 'one mesh'); assert.ok(tri <= 9000, `${tri} triangles`); assert.ok(mb <= 1, `${mb} MB`);
+// A trough must reveal the actual coastal shader at both ends of a crest.
+// Keep all the hard surfaces in the shadow pass, never the wave rectangles.
+{
+  const mesh = w.mesh(), { material, geometry } = mesh;
+  const { color, aWave, position } = geometry.attributes;
+  assert.equal(color.itemSize, 4);
+  assert.ok(material.transparent && material.forceSinglePass && material.depthTest && material.depthWrite);
+  assert.ok(material.alphaTest > 0);
+  const { count } = geometry.drawRange;
+  mesh.onBeforeShadow();
+  const solid = geometry.drawRange.count;
+  assert.ok(solid > 0 && solid < color.count && solid % 3 === 0);
+  mesh.onAfterShadow();
+  assert.equal(geometry.drawRange.count, count);
+  let front = 0, back = 0, foam = 0, crest = 0;
+  for (let i = 0; i < color.count; i++) {
+    const a = color.getW(i), t = aWave.getX(i);
+    if (i < solid) { assert.equal(a, 1); assert.ok(t <= 0); }
+    else if (t > .6) { if (t < .9 && a > .7) foam++; }
+    else if (position.getY(i) < .1) {
+      assert.ok(a < material.alphaTest);
+      if (position.getZ(i) < 0) back++; else front++;
+    } else if (t > .4 && a > .3 && a < .9) crest++;
+  }
+  assert.ok(front && back && foam && crest);
+}
 const F = w.P.F, sea = w.P.sea; assert.ok(sea && sea.H > .3 && sea.H < 2.2); assert.equal(w.G.coverAt(...w.P.world(30, 0)), 3, 'the sea is where the waves run'); assert.notEqual(w.G.coverAt(...w.P.world(-8, 0)), 3, 'and the beach behind the waterline');
 { const [u, v] = w.P.uv(...w.P.world(37, -12)); assert.ok(Math.abs(u - 37) < 1e-6 && Math.abs(v + 12) < 1e-6); assert.notEqual(w.G.coverAt(w.P.spot.x, w.P.spot.z), 3, 'the rack stands on land'); }
 // E and a tap both run the first candidate. A second, tied rental behind the info action is unreachable.

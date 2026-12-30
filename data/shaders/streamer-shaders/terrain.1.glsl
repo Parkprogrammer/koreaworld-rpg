@@ -719,7 +719,7 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
     beach*=1.-.2*damp;
   }
   // The tide: ground above the level of the water is mud or wet sand, cut by creeks that drain it.
-  float bare=0.,overM=0.,flatK=0.;vec3 mud=vec3(.1);
+  float bare=0.,overM=0.,flatK=0.;vec3 mud=vec3(.1),riverBed=tL;
   if(uSea[4].w>.5&&wM>.001){
     vec4 fl=flatAt(vTrW.xz);
     flatK=fl.w*(1.-S(.96,1.,fl.x));
@@ -743,7 +743,12 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
       mud=mix(mud,vec3(.17,.062,.048)*(.8+.4*mid),.75*weed);
       float gleam=pow(1.-clamp(view.y,0.,1.),3.)*mix(.25,1.,pool)*(.35+.65*wet)*bare;
       mud=mix(mud,uSkyTint*vec3(.80,.84,.88)*mix(.8,.3,uNight),.5*gleam+.13*pool*bare);
-      tL=mix(tL,mud,flatK*S(0.,.1,w0));
+      // The river side has no refracted seabed. Tint it only where
+      // mud is actually exposed, and keep reflected light off dry ground.
+      float mudEdge=S(0.,.1,w0);
+      riverBed=mix(tL,mud,bare*mudEdge);
+      tL=mix(tL,mud,flatK*mudEdge);
+      wFo*=1.-bare;
       cover*=1.-bare;
       seaWet=max(seaWet,bare*(.45+.5*max(wet,pool)));
     }
@@ -824,9 +829,9 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   // The last film of water over the sand is thin and clear.
   float thin=sandy*(1.-S(-1.5,3.5,d));
   sea=mix(sea,mix(tL,skyC,min(fres*1.17,.46)),thin*(1.-foam)*.75);
-  tL=mix(tL,sea,seaK*cover);
+  tL=mix(riverBed,mix(tL,sea,cover),seaK);
   wFo=mix(wFo,uNight*uNight*uNight*(vec3(.05,.055,.06)*foam+(1.-foam)*min(fres,.6)*(uSkyTint*.95+vec3(.01,.008,.006)))*cover,seaK);
-  wM=mix(wM,cover,seaK);
+  wM=mix(wM*(1.-bare),cover,seaK);
   wX=mix(wX,slope.x*(1.-.7*foam),seaK);wZ=mix(wZ,slope.y*(1.-.7*foam),seaK);wD*=1.-seaK;
   seaRough=mix(.13+.24*lost+.095*thin,.85,foam);
 }
