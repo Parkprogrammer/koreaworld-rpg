@@ -89,6 +89,16 @@ function addPublished(result, values, day, shift) {
   if (first !== last && last < cutoff) published.push(shift + last);
 }
 
+// Weekend and holiday tables often repeat a complete list of strings
+// even after one JSON parse. Compare the source entries before expanding
+// them so a count and an explicit list never share provenance.
+function sameRuns(a, b) {
+  if (a === b) return true;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 // Yesterday or tomorrow may be a holiday even if today is a normal weekday.
 // The usual case is a single run list shared across all three days. Keep
 // that identity across the worker boundary instead of tripling its size.
@@ -98,7 +108,7 @@ export function withCalendar(pack, dates = calendar()) {
     const today = runList(service, dates.today);
     const yesterday = runList(service, dates.yesterday);
     const current = scheduledDay(service, dates.today);
-    const previous = yesterday === today ? current : scheduledDay(service, dates.yesterday);
+    const previous = sameRuns(yesterday, today) ? current : scheduledDay(service, dates.yesterday);
     const result = {
       ...line, departures: current.departures, departuresEstimated: current.estimated,
       previousDepartures: previous.departures, previousEstimated: previous.estimated
@@ -111,8 +121,8 @@ export function withCalendar(pack, dates = calendar()) {
     if (dates.tomorrow != null) {
       const tomorrow = runList(service, dates.tomorrow);
       if (overnight(tomorrow)) {
-        const next = tomorrow === today ? current
-          : tomorrow === yesterday ? previous : scheduledDay(service, dates.tomorrow);
+        const next = sameRuns(tomorrow, today) ? current
+          : sameRuns(tomorrow, yesterday) ? previous : scheduledDay(service, dates.tomorrow);
         result.nextDepartures = next.departures.filter(t => t < NIGHT_END);
         result.nextEstimated = next.estimated;
         if (knownHours) addPublished(result, tomorrow, next, 1440);

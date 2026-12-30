@@ -5,21 +5,29 @@ import { platformX, platformZ, projectedX, projectedZ } from '../../app-ext/regi
 function initialize(worker, pack) {
   const positions = new Float64Array(pack.stops.length * 2);
   // Only send extra coordinates for exceptions to the standard projection.
-  const moved = s => platformX(s) !== projectedX(s) || platformZ(s) !== projectedZ(s);
+  // Shelter coordinates are published in decimetres. Only use the
+  // narrower wire format when every displaced point round-trips exactly.
+  const exact = value => ((value * 10) | 0) / 10 === value;
+  let compact = pack.stops.length <= 0x80000000;
   let count = 0;
   for (let i = 0; i < pack.stops.length; i++) {
     const s = pack.stops[i];
     positions[i * 2] = s.lat;
     positions[i * 2 + 1] = s.lon;
-    if (moved(s)) count++;
+    const x = platformX(s), z = platformZ(s);
+    if (x === projectedX(s) && z === projectedZ(s)) continue;
+    count++;
+    if (compact && (!exact(x) || !exact(z))) compact = false;
   }
-  const shifts = new Float64Array(count * 3);
+  const shifts = compact ? new Int32Array(count * 3) : new Float64Array(count * 3);
+  const scale = compact ? 10 : 1;
   for (let i = 0, k = 0; i < pack.stops.length && k < shifts.length; i++) {
     const s = pack.stops[i];
-    if (!moved(s)) continue;
+    const x = platformX(s), z = platformZ(s);
+    if (x === projectedX(s) && z === projectedZ(s)) continue;
     shifts[k++] = i;
-    shifts[k++] = platformX(s);
-    shifts[k++] = platformZ(s);
+    shifts[k++] = x * scale;
+    shifts[k++] = z * scale;
   }
   // The board planner already validated each stop index. Send views into
   // one owned buffer, never detach the pack used by the on-device fallback.
