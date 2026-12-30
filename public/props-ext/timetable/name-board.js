@@ -1,10 +1,10 @@
 // 지방 역 승강장의 역명판: 가운데에 역 이름과 영문, 양옆에 앞뒤 역. 출발 안내판(departure-board.js)과 같은 그림, 같은 메시를 써서 그리기가 늘지 않는다.
 //   앞뒤 역은 시각표에서 이어지는 정차역이고(scripts/small-stations/neighbours.mjs) 실제 선로 방향에 맞춰 왼쪽과 오른쪽에 적는다.
 //   판은 선로와 나란히 서고 양면이라, 뒷면은 좌우를 바꾼 그림을 쓴다. 모양과 색은 일반적인 것이다(추정).
-import { alongAxis } from '../small-stations/data.js';
+import { alongAxis, signTitle } from '../small-stations/data.js';
 import { crossCut } from './board-sites.js';
 export const AT = [-46, -16, 34], SIZE = [2.7, .675], BOTTOM = 1.05, ROW = 128;
-const KO = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif', plain = s => s?.name.replace(/\(.*\)/, '') ?? '';
+const KO = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif', plain = s => s ? signTitle(s.name) : '';
 
 /** 그림의 두 줄(앞면, 뒷면)을 그린다. y0: 첫 줄의 위 */
 export function paintNames(c, W, y0, here, [back, fore]) {

@@ -57,7 +57,8 @@ export function createBoards({ THREE, scene, service, canvas = () => Object.assi
     update(dt, px, pz, plats) {
       t += dt; since += dt; if (t < LOOK) return; t = 0;
       const st = service.station(px, pz); if (!st || !Number.isFinite(service.min)) return hide();
-      const rows = service.departures(st.i, ROWS), sites = rows ? boardSites(plats, px, pz, st) : []; if (!sites.length) return hide();
+      const sites = boardSites(plats, px, pz, st, service.store?.index?.stations); if (!sites.length) return hide();
+      const rows = service.departures(st.i, ROWS); if (!rows) return hide();
       if (!mesh) make(); mesh.visible = true;
       const k = st.i + ':' + sites.map(s => [s.x, s.y, s.z].map(v => v.toFixed(1))).sort().join(';');
       if (k !== key) {
