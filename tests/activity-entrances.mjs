@@ -38,12 +38,13 @@ try {
   for (const [title, site, list, icon] of [
     ['동굴 탐험', cave, data('caves/caves'), '🎫'],
     ['국립박물관 관람', museum, PLACES.map(([id]) => data('museums/' + id)), '🏛️'],
-  ]) await visit(title, 13, (name, x, z) => {
+  ]) await visit(title, 13, async (name, x, z) => {
     const place = list.find(p => p.ko === name), it = site({ THREE, scene }, place), out = [];
     it.near(x, z, out);
     assert.ok(out.some(a => a.icon === icon && a.label.includes(name) && a.run), name);
+    const trip = st.activityTrip, a = trip.select(out);
+    assert.equal(a.icon, icon, 'the activity offers the open door, not the notice board');
     if (site === cave) {
-      const a = st.activityTrip.select(out);
       assert.ok(a.label.includes('바로 입장') && a.label.includes(place.fee.toLocaleString('en-US')), name + ': ' + a.label);
     }
     const g = place.gate;
@@ -52,7 +53,13 @@ try {
       assert.ok(front > .2, name + ' arrival in rock');
     }
     if (site === cave) assert.ok(!wet(x, z), name + ' arrival in water');
+    // The room or the purse loads asynchronously. Dispose before either
+    // resolves, just as the streamer can unload a cancelled visit.
+    const entering = a.run();
+    assert.ok(trip.pending(), name + ' keeps control during admission');
     it.dispose();
+    await entering;
+    assert.equal(trip.pending(), false, name + ' releases control on cancellation');
   });
 } finally { Date.now = now; }
 

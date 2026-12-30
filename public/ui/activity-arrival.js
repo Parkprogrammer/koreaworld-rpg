@@ -36,7 +36,7 @@ export function arrive(g, id, name, at, shop) {
   const { st } = g, origin = st.pos;
   if (!valid(origin) || !valid(at) || distance(origin, at) > 81) return;
   const context = { G: () => g }, same = samePlayer(context);
-  let owner = visitor(context), moving, left = false;
+  let owner = visitor(context), moving, entering = false, left = false;
   const start = { x: origin.x, z: origin.z };
   const alive = () => st.activityTrip === trip && owner() && st.mode === 'walk' &&
     !st.home?.active && !g.interact?.inside && !g.traffic?.riding;
@@ -57,6 +57,7 @@ export function arrive(g, id, name, at, shop) {
       clear();
       return false;
     }
+    if (entering) return trip.close();
     if (entrance || shop || !trip.close()) return false;
     const site = g.visit?.get?.(id);
     return !!(site?.busy || site?.settling);
@@ -103,7 +104,15 @@ export function arrive(g, id, name, at, shop) {
           ? o.rideGate || o.kind === 'ride' : o.kind === 'visit'));
         if (!door) return waiting();
         until = 0;
-        return door;
+        if (id || !door.run) return door;
+        // Caves and museums have no visit ID. Their offer vanishes
+        // between accepting admission and the room taking over input.
+        return { ...door, async run(action) {
+          if (entering || !trip.close()) return;
+          entering = true;
+          try { return await door.run(action); }
+          finally { entering = false; }
+        } };
       }
       if (shop) {
         // A step away restores the ordinary stacked-floor and companion controls.

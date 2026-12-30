@@ -145,6 +145,35 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
   assert.ok(hud.use(), 'F cannot call a car during the move to the sign');
   finish(false); await jump;
   assert.equal(hud.use(), false, 'a failed move releases control');
+  // Caves and museums remove their offer while the room opens. Unlike a
+  // zip line, they have no visit ID from which to read the busy state.
+  let entries = 0, room;
+  for (const interrupt of ['finish', 'cancel', 'leave']) {
+    const visit = arrive(g, null, '환선굴', pos);
+    const door = visit.select([{ kind: 'visit', x: pos.x, z: pos.z, d: 0, r: 6, label: '환선굴 바로 입장',
+      run: () => new Promise(resolve => { entries++; finish = resolve; }) }]);
+    sign.childNodes = [{ textContent: door.label }];
+    sign.style.display = 'block';
+    sign.click = () => { clear(); room = door.run(); };
+    g.interact.current = { ...door, activity: true };
+    hud.update(.16);
+    const n = entries;
+    assert.ok(hud.use());
+    assert.equal(entries, n + 1);
+    hud.update(.20);
+    assert.ok(hud.use(), 'second F during admission cannot board a car');
+    assert.ok(visit.pending(), 'E is also held until the door opens');
+    const another = door.run();
+    assert.equal(entries, n + 1, 'do not admit twice');
+    if (interrupt === 'leave') {
+      st.tpFrom = [];
+      assert.ok(!visit.pending(), 'a map jump releases the previous entrance');
+    }
+    finish(interrupt === 'finish');
+    await Promise.all([room, another]);
+    assert.equal(visit.pending(), false);
+    assert.equal(hud.use(), false, 'release the shortcut on success or cancellation');
+  }
   g.st.activityTrip = { preparing: () => true };
   assert.ok(hud.use(), 'an early press cannot call a car before the activity prompt appears');
   g.st.activityTrip = null;
