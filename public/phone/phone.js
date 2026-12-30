@@ -1600,7 +1600,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const gd = window.__god, got = () => sv.gift || gd?.s?.gift;
       if (!got()) G.ensureQuests().then(Q => { if (!got() && Q.addWon(FA.gift)) { sv.gift = 1; if (gd?.s) { gd.s.gift = 1; gd.sv?.(); } msg(T.telco, T.giftMsg); } data.q = Q; refresh(); });
       else quests();
-      render();
+      // The directory is static. Keep its translated rows and scroll
+      // position on return, but rebuild a loading card or a call.
+      if (cur !== 'play' || call || scr.dataset.page !== 'play' || !view.querySelector('.ph-do')) render();
     } else {
       // 입력은 바로 돌려주되 폰이 내려가는 동안에는 뒤쪽 HUD를 가린다.
       detachRegional?.();

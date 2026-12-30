@@ -92,6 +92,8 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
     assert.match(help, touch ? lang === 'en' ? /hand on the right/ : /오른쪽 손 모양/ : /press F|F 키/);
   }
   await row.scrollIntoViewIfNeeded();
+  const listY = () => row.evaluate(e => e.closest('.ph-c').scrollTop);
+  const pickedAt = await listY();
   await capture?.('activity-list', '#ph');
   await press(row);
   await page.waitForFunction(() => __game.st.pos.x > 64000);
@@ -152,7 +154,9 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
       createCaves(g, g.scene);
       phone.toggle(true);
     });
-    if (!await page.getByText('환선굴', { exact: true }).isVisible()) await press(page.locator('[data-app="play"]'));
+    // Return to the same part of the directory, even after the first
+    // catch. The destination list is rebuilt when the phone opens.
+    assert.ok(pickedAt > 0 && Math.abs(await listY() - pickedAt) <= 1, 'lost the selected activity on return');
     await press(page.getByText('환선굴', { exact: true }).first());
     await page.waitForFunction(() => __game.st.activityTrip?.name === '환선굴');
     await page.evaluate(() => step(24));
