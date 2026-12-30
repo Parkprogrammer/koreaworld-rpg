@@ -34,6 +34,8 @@ for (const f of files) {
 // Measurements are local to the model, independent of terrain loading.
 // Optional fourth height is the floor below the covered walkway.
 const surfaces = {
+  'pangyo1-southwest': [[-109.3, -3, 26.3], [-107, -3, 25.3]],
+  'pangyo2-east-hub': [[15.2, 68, 26], [16, 66, 24.3]],
   'pangyo1-square': [
     [91, -72, 45.83], [113, -50, 47.43], [-115, -44, 48.5], [108, -34, 12.63],
     [-90, -52, 46.4], [-106, 23, 43.11], // raised beds on the two roof gardens
