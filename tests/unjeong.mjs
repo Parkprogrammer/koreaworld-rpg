@@ -7,6 +7,7 @@ import { walls } from '../scripts/lib/leveled-kit.mjs';
 import { existing, additions } from '../scripts/lib/unjeong/sites.mjs';
 import { heroLandmarkExclusion, inHeroLandmarkExclusion } from '../src/districts.js';
 import { checkApproach, checkBlock } from './lib/landmark-block.mjs';
+import { readSurfaces } from './lib/packed-surfaces.mjs';
 
 const json = name => JSON.parse(readFileSync('public/' + name + '.json'));
 const { origin } = json('chunks/manifest'), world = json('data/world-static');
@@ -44,7 +45,22 @@ for (const block of blocks) {
       });
     assert.deepEqual(near, [t.encoded]);
   }
-  if (shops) assert.equal(row.coll.at(-1).h, 28.2);
+  if (shops) {
+    const end = row.coll.at(-1);
+    assert.equal(end.h, 28.2);
+    // The two lines of letters sit just outside the tall glass corner.
+    // Their fronts must survive the cut to the standard mesh.
+    const ray = await readSurfaces(id);
+    const corners = [];
+    walls(end.pts, e => corners.push(e));
+    const { p, len } = corners[13];
+    for (const [s, y] of [[3.9715, 21.765], [-.044, 23.22]]) {
+      const [u, , v] = p(len / 2 + s, y, 4);
+      const [a, , c] = p(len / 2 + s, y, 3);
+      for (const low of [true, false])
+        assert.ok(Math.abs(ray(u, y, v, a - u, 0, c - v, low) - 2.66) < .018, id + ' lettering');
+    }
+  }
   for (const { pts } of row.coll) {
     for (const pt of pts) assert.ok(Math.hypot(...pt) < row.r, id + ' radius');
     tiles.around(x, z);

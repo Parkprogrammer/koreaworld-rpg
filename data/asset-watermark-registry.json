@@ -52176,17 +52176,17 @@
     {
       "path": "models/heroes/paju-unjeong-village.glb",
       "watermarkId": "models/heroes/paju-unjeong-village.glb",
-      "sha256": "11ca9813b0ec425938c75ec17afbf4980b8ab50a78b76356b1009b78d93816d7",
-      "bytes": 429136,
+      "sha256": "1abd6f566eeff761b20d7271eddb331475929aaa0014732235e77d626c0d521f",
+      "bytes": 456764,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1918,
-      "matchedBits": 1729,
-      "matchRate": 0.90146,
-      "zScore": 35.1639,
-      "tris": 9666,
+      "geomBits": 2031,
+      "matchedBits": 1812,
+      "matchRate": 0.892171,
+      "zScore": 35.3477,
+      "tris": 10356,
       "quantTransforms": [
         {
           "s": [

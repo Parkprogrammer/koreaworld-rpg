@@ -33,7 +33,18 @@ export function street(L, e, face) {
       if (j === 2 || j === 4) bar(d, s + .142, s + .19, .86, 1.72, .379, .54, stone);
     }
     for (const s of [left, right - .49]) bar(b, s, s + .49, -.62, corner ? 4.91 : 8.29, .22, 1.11, stone);
-    if (!corner) bar(b, left, right, 7.83, 8.34, .2, 1.06, stone);
+    if (!corner) {
+      // Pull the red fins back from the stone gate. Four upper panes
+      // are visible above the projecting lintel when looking uphill.
+      bar(b, left, right, 7.83, 8.34, .2, 1.06, stone);
+      for (let k = 0; k < 4; k++) {
+        const x = left + .42 + k * (width - .84) / 4;
+        const u = x + (width - .84) / 4;
+        L.foyer(b, panel(e, x, u, 4.92, 7.83, .469), 2 + k % 3, 0xbfd5d7);
+        quad(d, x, x + .11, 4.91, 7.83, .535, dark);
+      }
+      L.light(b, panel(e, left + .51, right - .51, 7.62, 7.73, .57), 'lobby');
+    }
     bar(b, left - .34, right + .34, 4.05, 4.42, .35, 2.86, dark);
     L.light(b, panel(e, left, right, 4.25, 4.36, 2.94), 'white');
     for (let i = 0; i < 6; i++) {
@@ -51,7 +62,14 @@ export function street(L, e, face) {
     }
   }
   if (corner) {
-    L.foyer(b, panel(e, .49, len - .49, 5.11, 10.19, .17), 5);
+    for (let i = 0; i < 5; i++) {
+      const a = len * i / 5, u = len * (i + 1) / 5;
+      L.foyer(b, panel(e, a, u, 5.11, 10.19, .17), i % 3 === 0 ? 6 : 3, 0xd7eadf);
+      const x = (a + u) / 2;
+      quad(d, x - .061, x + .061, 5.11, 10.19, .199, dark);
+    }
+    quad(b, 0, len, 7.25, 7.41, .25, dark);
+    bar(d, 0, len, 9.61, 9.79, .17, .314, dark);
     for (let n = 1; n < 5; n++) {
       const x = n * len / 5;
       bar(d, x, x + .13, 4.56, 10.24, .19, .37, dark);

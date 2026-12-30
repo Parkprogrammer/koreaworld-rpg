@@ -1,6 +1,7 @@
 import { slab, walls } from '../leveled-kit.mjs';
 import { panel } from '../regional-highrises/windows.mjs';
 import { street } from './street.mjs';
+import { nameOnGlass } from './name.mjs';
 
 const porcelain = 0xd9d5cc, copper = 0xb28764, slate = 0x475558;
 function glass(L, e, left, right, high, corner) {
@@ -20,7 +21,19 @@ function glass(L, e, left, right, high, corner) {
     const y = base + k * (cap - base) / 5;
     quad(d, left, right, y, y + .136, out + .148, slate);
   }
-  if (corner) L.light(b, panel(e, left, right, cap - .34, cap - .07, out + .28), 'pearl');
+  if (corner) {
+    L.light(b, panel(e, left, right, cap - .34, cap - .07, out + .28), 'pearl');
+    for (const k of [1, 3, 4]) {
+      const h = base + k * (cap - base) / 5;
+      quad(b, left, right, h - .12, h + .1, out + .19, 0x849993);
+      if (k !== 3) L.light(d, panel(e, left, right, h - .13, h - .079, out + .22), 'lobby');
+    }
+    // Tall pearl mullions catch the light between the green fins.
+    for (let j = 0; j < count; j++) {
+      const x = left + (right - left) * (j + .59) / count;
+      bar(d, x - .061, x + .061, base, cap, out + .038, out + .237, 0xb0c9c2);
+    }
+  }
   for (const x of [left, right - .27])
     bar(b, x, x + .27, base - .16, cap + .047, 0, out + .45, corner ? 0xb0b39e : copper);
   bar(b, left, right, base - .26, base + .036, 0, out + .31, slate);
@@ -88,6 +101,7 @@ export function shoppingCentre(L, pts, far) {
   walls(pts, (e, i) => {
     street(L, e, i);
     upper(L, e, i);
+    if (i === 13) nameOnGlass(L, e);
   });
   slab(b, pts, 28.2, 0x8e998f);
   plant(b, d, 39, -117, 19, 12, 33.4);
