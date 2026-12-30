@@ -2,7 +2,24 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../src/three-ns.js';
 import { createWeatherSystem } from '../src/weather.js';
-import { BOXES, COUNT, PERIOD, WRAP, createPrecip, dropAt, layerOf, wrap } from '../public/app-ext/precip.js';
+import { BOXES, COUNT, PERIOD, WRAP, createPrecip, dropAt, layerOf, sheetPixels, wrap } from '../public/app-ext/precip.js';
+
+{ // The distant rain texture must leave clear space, including next to lights.
+  let seed = 7, draws = 0;
+  const rgba = sheetPixels(() => { draws++; return (seed = seed * 16807 % 2147483647) / 2147483647; });
+  let clear = 0, bright = 0;
+  for (let i = 1; i < rgba.length; i += 4) {
+    if (rgba[i] === 0) clear++;
+    if (rgba[i] > 128) bright++;
+  }
+  assert.ok(clear > rgba.length / 4 * .65, 'no continuous veil between streaks');
+  assert.ok(bright > rgba.length / 4 * .01, 'enough distinct bright streaks');
+  assert.equal(draws, 2032, 'keep later snow and splash seeds unchanged');
+  // Force every footprint across the lower right corner of the repeating tile.
+  const edge = sheetPixels(() => 1 - 2 ** -32);
+  const n = Math.sqrt(edge.length / 4);
+  assert.ok(edge[4 * n + 1] && edge[4 * (2 * n - 1) + 1], 'wrap both axes');
+}
 
 const wait = ms => new Promise(r => setTimeout(r, ms)), P = new THREE.Vector3(0, 1.7, 0), wind = { x: 2, y: 0, z: 1 };
 const camera = new THREE.PerspectiveCamera(60, 16 / 9, .1, 1000);
