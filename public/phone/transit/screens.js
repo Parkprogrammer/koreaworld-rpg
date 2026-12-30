@@ -5,6 +5,11 @@ import { history as historyPage } from './history.js';
 import { areaView } from './network.js';
 import { nextBoarding } from './transfer.js';
 
+// A zero-run service day can still have a trip from the previous night.
+function endedLabel(entry, route) {
+  return t(entry.last === null && route.departures?.length === 0 ? 'noTrips' : 'ended');
+}
+
 export function screens(ui, state, actions) {
   const { btn, card, row, note, m, arr, esc, nm, match, dist, dir, P } = ui;
   const { pack, planner, page, origin, selected, journey, ride } = state;
@@ -97,7 +102,7 @@ export function screens(ui, state, actions) {
         const next = stop(r.stops[e.index + 1]);
         return row('→', (r.areaName ? nm(r.areaName) + ' ' : '') + String(r.name) + ' → ' + headsign(r, e.index),
           (r.orderEstimated ? t('estimate') + ' / ' : '') + t('next') + ' ' + label(next),
-          e.ended ? t('ended') : time(e), () => { state.selected = e; show('sequence'); }, 'data-bus-stop');
+          e.ended ? endedLabel(e, r) : time(e), () => { state.selected = e; show('sequence'); }, 'data-bus-stop');
       }) || note(t('noLine')))) + (entries.every(e => e.ended) ? taxi() : '') + note(t('sim'));
   }
 
@@ -106,8 +111,8 @@ export function screens(ui, state, actions) {
     const offsets = planner.offsets(selected.route);
     const first = selected.index + 1;
     const endpoints = label(stop(origin)) + ' → ' + esc(headsign(r, selected.index, true));
-    return card(esc(line(r)), m(endpoints) + arr(label(stop(origin)), selected.ended ? t('ended') : time(selected))
-      + arr(t('last'), clock(selected.last)) + note(t('sim')))
+    return card(esc(line(r)), m(endpoints) + arr(label(stop(origin)), selected.ended ? endedLabel(selected, r) : time(selected))
+      + (selected.last == null ? '' : arr(t('last'), clock(selected.last))) + note(t('sim')))
       + card(t('exit'), pageOf(r.stops.slice(first), (s, i) =>
         row('↓', place(stop(s)), esc(stop(s).id), selected.ended ? '' :
           clock(selected.depart + offsets[first + i] - offsets[selected.index]), () => actions.direct(first + i), 'data-bus-stop')));
