@@ -2,7 +2,7 @@ import { checkAbort } from '../abort.js';
 import { read } from '../lookup.js';
 import { departures, stationKey, timetable, trainStop } from './rail-data.js';
 import { rankStationPairs } from './link-pairs.js';
-import { BONGYANG, bongyangGuide, isBongyang } from './bongyang-guide.js';
+import { bongyangGuide, isBongyang } from './bongyang-guide.js';
 import { MAX_STOPS, sameStation } from './plan.js';
 
 function checkDay(day) {
