@@ -1,5 +1,6 @@
 // Panels of the big terminals: the check-in screen, the boarding pass, and one line that says where to go next.
 import { card } from '../life/carried.js';
+import { transferNotice } from './transfer-safety.js';
 const tr = s => globalThis.__i18n?.tr?.(s) ?? s, en = () => document.documentElement?.lang === 'en';
 const CSS = `.hub-desk{box-sizing:border-box;margin:auto;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:1px solid #d1e6ff42;border-radius:18px;background:#0b1a2bf7;color:#f6f9fd;box-shadow:0 18px 60px #000a;font:500 15px/1.4 "Pretendard Variable",system-ui,sans-serif;overflow:hidden}
 .hub-desk[open]{display:flex;flex-direction:column}.hub-desk::backdrop{background:#07142470}
@@ -54,6 +55,8 @@ export function hubUi() {
     put('탑승구', String(f.gate), 'gate'); put('좌석', J.seat || '-', 'gate'); put('편명', f.number, ''); put('출발 시각', f.time); const wait = Math.ceil((f.at - 150 - now) / 60); put('탑승 시작', wait > 0 ? en() ? `in ${wait} min` : `${wait}분 뒤` : tr('지금')); put('수하물', J.bag === 'sent' ? tr('부침') : J.bag === 'with' ? en() ? `Counter ${f.letter}` : `${f.letter} 카운터` : tr('들고 탐')); body.append(dl);
     let x = 0, bars = '', seed = f.slot + f.gate * 31; while (x < 400) { seed = seed * 16807 % 2147483647; const w = 1 + seed % 4; bars += `<rect x="${x}" width="${w}" height="46"/>`; x += w + 1 + (seed >> 5) % 4; } const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 400 46'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true'); svg.innerHTML = bars; body.append(svg);
     body.append(make('p', '', tr(J.bag === 'with' ? '바닥의 화살표를 따라 수하물을 부친 뒤 출국장으로 가세요.' : J.stage >= 3 ? '바닥의 화살표를 따라 탑승구로 가세요.' : plan.passports && f.abroad ? '바닥의 화살표를 따라 보안검색과 출국심사를 지나 탑승구로 가세요.' : '바닥의 화살표를 따라 보안검색을 지나 탑승구로 가세요.')));
+    const transferText=transferNotice(J.transfer||f.transfer, en());
+    if(transferText) body.append(make('p', '', tr(transferText)));
     const go = make('button', 'go', tr('닫기')); go.onclick = () => d.close(); foot.append(go); go.focus();
   }
   /** One quiet line under the minimap, or a card with a button when something can be done here. */
