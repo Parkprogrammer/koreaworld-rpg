@@ -56,11 +56,11 @@ export function streetStories(o) {
         if (![source,other].some(id => id === task.source || id === task.other)) {
           finished = day;
           task = null;
-          o.ts?.(region.name + ' 동네 소식 듣기 완료 · 두 번째 이야기를 들었어요.');
+          o.ts?.(region.name + ' 동네 소식 듣기 완료. 두 번째 이야기를 들었어요.');
         }
       } else if (story.quest && finished !== day) {
         task = {day,source,other,region:region.id};
-        o.ts?.(region.name + ' 동네 소식 듣기 1/2 · 오늘 이 동네에서 다른 두 사람의 대화도 들어 보세요.');
+        o.ts?.(region.name + ' 동네 소식 듣기 1/2. 오늘 이 동네에서 다른 두 사람의 대화도 들어 보세요.');
       }
     }
     return {...story, complete};
