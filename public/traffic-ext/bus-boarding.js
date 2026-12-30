@@ -256,6 +256,14 @@ export function createBusBoarding(c) {
 
   // ---- 고속버스: 행선지와 건너뛰기 ----
   let places = [], placesAt, placesN, service, terminals, opening, CR, disposed = false;
+  // A coach choice belongs to the departure area, not a particular edge.
+  // Keep the coordinates through a tile reload without retaining the route.
+  let departure = '', originX, originZ;
+  function rememberDeparture(S) {
+    departure = S.wish;
+    originX = P.x;
+    originZ = P.z;
+  }
   // The optional module and its data are visit-scoped. Keep the original
   // destinations available while alias search is loading or offline.
   function clearPlaces() {
@@ -311,6 +319,8 @@ export function createBusBoarding(c) {
         if (S.target) armed = false;
         S.wish = '';
       }
+      // Reloading the list after each short walk must not move the origin.
+      if (S.wish && places.length && S.wish !== departure) rememberDeparture(S);
     }
     return places;
   }
@@ -352,6 +362,7 @@ export function createBusBoarding(c) {
     if (S) {
       if (S.select) S.select(name, point);
       else S.wish = name;
+      rememberDeparture(S);
       if (far(name)) armed = false;
       else if (name && !armed) wait(true);
       if (call && !fits(call.bus)) release();
@@ -604,6 +615,9 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     if (!to || bus) picker.close();
     else if (picker.open) picker.tick(service.minute, passengerAge(), priced);
     if (bar && host && btn.parentNode !== host) { host.append(dest, btn); shown = ''; } else if (bar && !host && btn.parentNode !== row) { row.append(dest, btn); shown = ''; }
+    // A short walk across the stop may end before any notice is due.
+    // Build the hidden bar and its listeners only with the first message.
+    if (!bar && !bus && !act && !line) return;
     const key = head + '|' + line + '|' + act + skippable + to;
     if (key === shown) return;
     if (!bar) build();
@@ -615,13 +629,15 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     if (act) { btn.textContent = tr(T[act]); if (act !== 'rung') { const k = document.createElement('kbd'); k.textContent = 'B'; if (host) btn.prepend(k); else btn.append(k); } }
   }
 
+  const hideRider = a => a === c.rider();
   let tick = 0;
   function frame(dt) {
     if (disposed) return;
     const bus = c.rider(), t = c.trip();
-    drawDoors(c.THREE, c.scene, fleet(), now(), G()?.camera?.position || P, c.uBusDoor, c.night(), a => a === bus && !!t?.cabinInside);
+    drawDoors(c.THREE, c.scene, fleet(), now(), G()?.camera?.position || P, c.uBusDoor, c.night(), bus && t?.cabinInside ? hideRider : undefined);
     if (step && st.seat !== control) step = null;
     if (bus) {
+      departure = '';
       armed = false; stop = null; clearPlaces();
       if (soon.length) soon = [];
       if (call) release();
@@ -647,6 +663,17 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
       }
       if ((scan -= dt) <= 0) {
         scan = .4;
+        const S = departure && !step && c.service?.();
+        if (S) {
+          const dx = P.x - originX, dz = P.z - originZ;
+          if (S.wish !== departure) departure = '';
+          // Allow the 130 m opposite-bay search and both walking margins.
+          else if (dx * dx + dz * dz > (130 + 2 * NEAR) ** 2) {
+            S.wish = '';
+            departure = '';
+            armed = false;
+          }
+        }
         const e = st.mode === 'walk' && !busy() && !st.bike ? findStop() : null;
         if (!e && stop && !stop.dead && (stop.stopS > 0 || (gone += .4) < 5) && (step || armed)) { /* 정류장 자료를 다시 만드는 동안에는 기다린다 */ }
         else if (e !== stop) {
