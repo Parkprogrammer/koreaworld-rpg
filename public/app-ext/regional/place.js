@@ -78,13 +78,15 @@ const facilities = {
   'administrative welfare center': ['civic', '행정복지센터'],
   'cultural hall': ['civic', '문화회관'],
   'cultural center': ['civic', '문화센터'],
+  station: ['rail', '역'],
   'village hall': ['civic', '마을회관'],
   'welfare center': ['civic', '복지관']
 };
 
 export function englishFacility(text, romanize) {
   if (!romanize || text.length > 100) return;
-  const value = text.toLowerCase().replace(/ +/g, ' ').replace(/children['’]s park$/, 'childrens park')
+  const raw = text.toLowerCase().replace(/ +/g, ' ');
+  const value = raw.endsWith(' station') ? raw : raw.replace(/children['’]s park$/, 'childrens park')
     .replace(/neighbourhood park$/, 'neighborhood park').replace(/ centre$/, ' center')
     .replace(/\b(?:natural )?recreation forest$/, 'recreational forest')
     .replace(/\bcommunity service center$/, 'administrative welfare center');
@@ -96,6 +98,8 @@ export function englishFacility(text, romanize) {
     const stem = words.slice(0, -size).join('').replaceAll('-', '');
     if (stem.length < 3 || !/[a-z]/.test(stem)) return;
     const [kind, suffix] = facilities[ending];
+    // Longer facility endings win first. Never reinterpret another service as a train stop.
+    if (kind === 'rail' && ' gas petrol fuel charging police fire bus subway metro train railway rail power station '.includes(' ' + words[words.length - 2] + ' ')) return;
     return { kind, suffix, name: stem + romanize(suffix) };
   }
 }
