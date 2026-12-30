@@ -16,8 +16,9 @@ export const BONGYANG = Object.freeze({
 
 const isDay = day => Number.isInteger(day) && day >= 0 && day < 7;
 const isMinute = value => Number.isInteger(value) && value >= 0 && value < 2880;
-const sameStation = (place, station) => Array.isArray(place) && place.length >= 3 &&
-  place[0] === station.name && place[1] === station.x && place[2] === station.z;
+const sameStation = (place, station) => Array.isArray(place) && place[0] === station.name &&
+  ((place.length >= 5 && place[3] === station.x && place[4] === station.z) ||
+   (place.length >= 3 && place[1] === station.x && place[2] === station.z));
 
 /** 봉양역 핀 또는 rail-data의 [이름, x, z] 역 행인지 확인한다. */
 export function isBongyang(place) {
