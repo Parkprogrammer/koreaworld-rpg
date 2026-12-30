@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import * as T from '../src/three-ns.js';
-import {decode} from '../public/app-ext/craft-pack.js';
+import {decode,byDistance} from '../public/app-ext/craft-pack.js';
+import {flightView} from '../public/airports/flight-view.js';
 import {outerParts} from '../public/airports/window-view.js';
 
 function body(suffix){
@@ -84,7 +85,135 @@ function check(parts,start,count){
   }
 }
 const coarse=body(''), fine=body('-fine');
-console.log('[PASS] Window exterior triangles for normal, distant and joined detail',
-  check([coarse],0,coarse.near*3),
-  check([coarse],coarse.near*3,Infinity),
-  check([coarse,fine],coarse.idx.length,Infinity));
+const normal=check([coarse],0,coarse.near*3), distant=check([coarse],coarse.near*3,Infinity);
+const detail=check([coarse,fine],coarse.idx.length,Infinity);
+
+// Fleet clones share both their starting geometry and the joined detail.
+function build(m){
+  const g=new T.BufferGeometry();
+  for(const [name,key] of Object.entries({position:'pos',normal:'norm',color:'col'}))
+    g.setAttribute(name,new T.BufferAttribute(m[key],3));
+  g.setIndex(new T.BufferAttribute(m.idx,1));
+  return g;
+}
+coarse.fine=async()=>fine;
+const prototype=new T.Mesh(build(coarse));
+prototype.name='body';
+prototype.userData.sharedGeo=true;
+const own=byDistance(prototype.clone(),coarse,build), other=byDistance(prototype.clone(),coarse,build);
+const jet=new T.Group().add(own), camera=new T.PerspectiveCamera(60,1,.1,2000);
+const view=flightView(T,{airRide:{stage:'climb'},camYaw:0,camPitch:0},jet,false);
+const renderer={shadowMap:{enabled:true}}, far=coarse.swap+100;
+function draw(mesh,z){
+  camera.position.set(0,0,z);
+  camera.updateMatrixWorld();
+  mesh.onBeforeRender(renderer,null,camera);
+}
+const wings=()=>jet.getObjectByName('outer-parts').geometry;
+const outside=()=>{view.next();view.next();assert.ok(!view.inside);};
+const disposed=[];
+function watch(expected){
+  const g=wings();
+  assert.equal(g.index.count/3,expected);
+  const i=disposed.push(0)-1;
+  g.addEventListener('dispose',()=>disposed[i]++);
+  return g;
+}
+// A rider can enter the cabin before the renderer has drawn the body.
+// The first exterior draw may keep the same range, but now owns buffers
+// that the window cut can borrow instead of keeping its private copy.
+{
+  const body=byDistance(prototype.clone(),coarse,build);
+  const group=new T.Group().add(body);
+  const rider=flightView(T,{airRide:{stage:'climb'},camYaw:0,camPitch:0},group,false);
+  rider.apply(camera,new T.Vector3(),.016);
+  const mesh=group.getObjectByName('outer-parts');
+  const first=mesh.geometry;
+  let releases=0;
+  first.addEventListener('dispose',()=>releases++);
+  assert.equal(first.index.count,normal*3);
+  assert.notEqual(first.attributes.position,body.geometry.attributes.position);
+  rider.next();
+  assert.equal(mesh.geometry,first);
+  rider.next();
+  draw(body,coarse.close+1);
+  rider.next();
+  const shared=mesh.geometry;
+  assert.equal(releases,1);
+  for(const key of ['position','normal','color'])
+    assert.equal(shared.attributes[key],body.geometry.attributes[key]);
+  compareIndices(shared,body.geometry,0,coarse.near*3);
+  rider.next();
+  rider.next();
+  draw(body,coarse.close+1);
+  rider.next();
+  assert.equal(mesh.geometry,shared);
+  rider.dispose();
+  assert.equal(releases,1);
+  assert.deepEqual(Object.keys(shared.attributes),[]);
+}
+draw(own,coarse.close+1);
+draw(other,far);
+assert.ok(own.geometry===other.geometry);
+view.apply(camera,new T.Vector3(),.016);
+const base=watch(normal);
+function compareIndices(cut,geometry,start,count){
+  const ids=geometry.index.array, p=geometry.attributes.position;
+  let n=0;
+  for(let i=start;i<Math.min(ids.length,start+count);i+=3){
+    if(ids.subarray(i,i+3).every(v=>Math.abs(p.getX(v))<1.99))continue;
+    for(let j=0;j<3;j++)assert.equal(cut.index.array[n++],ids[i+j]);
+  }
+  assert.equal(n,cut.index.count);
+}
+compareIndices(base,own.geometry,0,coarse.near*3);
+assert.equal(base.attributes.position,own.geometry.attributes.position);
+assert.notEqual(base.index,own.geometry.index);
+outside();
+draw(own,0);
+await coarse.wait;
+draw(own,0); // The swap is queued while the old geometry is drawn.
+assert.ok(own.geometry===coarse.full);
+view.next();
+assert.ok(wings()===base,'the swap frame still drew the normal range');
+outside();
+draw(own,0);
+draw(other,0);
+draw(other,far);
+assert.ok(own.geometry===other.geometry);
+own.onBeforeShadow(renderer,own,camera);
+view.next();
+const high=watch(detail);
+compareIndices(high,own.geometry,coarse.idx.length,Infinity);
+const shared=own.geometry.attributes.position;
+assert.equal(high.attributes.position,shared);
+assert.deepEqual(Object.keys(base.attributes),[],'release only private buffers');
+assert.deepEqual(disposed,[1,0]);
+outside();
+draw(own,0);
+view.next();
+assert.ok(wings()===high,'unchanged detail reuses the cut');
+outside();
+draw(own,far);
+draw(other,0);
+view.next();
+const low=watch(distant);
+compareIndices(low,own.geometry,coarse.near*3,coarse.idx.length-coarse.near*3);
+assert.equal(low.attributes.position,shared);
+assert.deepEqual(Object.keys(high.attributes),[]);
+assert.deepEqual(disposed,[1,1,0]);
+// Re-enter the normal range on the joined mesh. The prefix still has
+// the original IDs, but the active BufferAttribute now belongs to full.
+outside();
+draw(own,coarse.close+1);
+view.next();
+const again=watch(normal);
+assert.equal(again.attributes.position,shared);
+assert.equal(again.index.array,base.index.array);
+assert.notEqual(again.index,base.index);
+assert.deepEqual(disposed,[1,1,1,0]);
+view.dispose();
+assert.equal(own.geometry.attributes.position,shared);
+assert.deepEqual(Object.keys(low.attributes),[]);
+assert.deepEqual(disposed,[1,1,1,1]);
+console.log('[PASS] Window exterior triangles for normal, distant and joined detail',normal,distant,detail);

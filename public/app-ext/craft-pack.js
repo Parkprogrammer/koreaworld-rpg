@@ -111,6 +111,10 @@ function join(d, f) {
 export function byDistance(mesh, d, build) {
   const { near, swap, close, idx } = d;
   if (!near) return mesh;
+  // Clones share the BufferGeometry, so drawRange may describe a different
+  // aircraft by the time its passenger switches back to the cabin.
+  const cabin = mesh.name === 'body' ? { start: 0, count: near * 3, drawn: null } : null;
+  if (cabin) mesh.cabinRange = cabin;
   const pick = (renderer, object, camera) => {
     const g = object.geometry, e = object.matrixWorld.elements, c = camera.matrixWorld.elements, zoom = camera.projectionMatrix.elements[5] / 1.732;
     const far = camera.isPerspectiveCamera ? Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]) / (zoom * Math.hypot(e[0], e[1], e[2])) : 0, detail = !!build && far < close && renderer?.shadowMap.enabled;
@@ -123,7 +127,17 @@ export function byDistance(mesh, d, build) {
     else if (far > swap) g.setDrawRange(near * 3, idx.length - near * 3);
     else g.setDrawRange(0, near * 3);
   };
-  mesh.onBeforeRender = (renderer, scene, camera) => pick(renderer, mesh, camera);
+  mesh.onBeforeRender = (renderer, scene, camera) => {
+    // A swap schedules the joined mesh for the next frame. The old range
+    // still indexes its identical prefix. Ignore shadow-only selections.
+    const g = mesh.geometry;
+    pick(renderer, mesh, camera);
+    if (cabin) {
+      cabin.start = g.drawRange.start;
+      cabin.count = g.drawRange.count;
+      cabin.drawn = g;
+    }
+  };
   mesh.onBeforeShadow = (renderer, object, camera) => pick(renderer, mesh, camera);
   mesh.geometry.setDrawRange(0, near * 3);
   return mesh;

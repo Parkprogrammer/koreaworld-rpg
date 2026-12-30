@@ -14,9 +14,20 @@ async function get(url) {
   const timer=controller?setTimeout(()=>controller.abort(),4000):null;
   try {
     const signal=controller?controller.signal:AbortSignal.timeout(4000);
-    const r=await fetch(url,{signal});
-    if(!r.ok)throw Error('timetable '+r.status);
-    return await r.json(); // Keep the deadline active until the body arrives.
+    // A network handoff can interrupt the body after the headers arrived.
+    // Share the original deadline and finish before issuing any fallback pass.
+    try {
+      const r=await fetch(url,{signal});
+      if(r.ok)return await r.json();
+      if(r.status!==502 && r.status!==504)throw Error('timetable '+r.status);
+      r.body?.cancel().catch(()=>{});
+    } catch(e) {
+      if(!(e instanceof TypeError))throw e;
+    }
+    if(signal.aborted || globalThis.navigator?.onLine===false)throw Error('timetable unavailable');
+    const retry=await fetch(url,{signal});
+    if(!retry.ok)throw Error('timetable '+retry.status);
+    return await retry.json();
   } finally {
     if(controller)clearTimeout(timer);
   }

@@ -157,7 +157,9 @@ export function bestRides(routes, a, b, selected, fits, serviceDay) {
   for (const route of routes.values()) {
     const { no, turn, estimate, counts, points } = route;
     const calls = route.positions ?? route.calls;
-    if (calls.length < 2 || !counts.some(Boolean)) continue;
+    // Check the calendar before ranking. A shorter service that does not
+    // run today must never clear the transfer stops of an active line.
+    if (calls.length < 2 || !(serviceDay == null ? counts.some(Boolean) : counts[serviceDay])) continue;
     // A single tile often delivers every call in route order. Avoid sorting
     // those short runs while still joining out-of-order fragments.
     for (let i = 1; i < calls.length; i++) if (points
@@ -198,7 +200,7 @@ export function bestRides(routes, a, b, selected, fits, serviceDay) {
         boarding = index;
       }
     }
-    if (!from || (serviceDay != null && !counts[serviceDay])) continue;
+    if (!from) continue;
     const ride = { no, estimate, counts, access, hops,
       from: from.stop, to: to.stop, start: from.start, end: to.end };
     const rank = offer(result, ride);
