@@ -49,9 +49,22 @@ export function create(K) {
     let n = 0; for (const s of STALLS) { const d = hypot(s.x - p.x, s.z - p.z); if (d > NEAR) continue; stall(T, shutNow(s, h) ? { ...s, kind: 'shut' } : s, high(s.x, s.z), pane, { far: d > FINE }); if (++n % 3 === 0) { await new Promise(r => setTimeout(r, 4)); if (dead) return; } }
     if (isNight(h)) nightTables(T, high);
     const drop = o => { if (o) { o.removeFromParent(); o.geometry.dispose(); } }; drop(stalls); drop(panes); stalls = panes = null;
-    if (m.triangles) { stalls = m.mesh(THREE, mat); stalls.name = 'jungang-stalls'; K.scene.add(stalls); }
+    if (m.triangles) { stalls = m.mesh(THREE, mat); stalls.name = 'jungang-stalls'; bulbs(stalls, .42, .45); K.scene.add(stalls); }
     if (P.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.computeVertexNormals(); g.computeBoundingSphere(); panes = new THREE.Mesh(g, glass); panes.name = 'jungang-glass'; panes.position.set(O.x, O.y, O.z); panes.renderOrder = 3; K.scene.add(panes); }
     untable?.(); untable = isNight(h) ? solids(TABLES.map(t => box4(t.x, t.z, 0, .7, .7, high(t.x, t.z) + .75))) : null; shift = now; busy = false;
+  }
+  // the light of the bulbs on the paving and on people, in the list that street-glow.js reads (the lamps of the roof are in it already)
+  let glow = null, rows = null;
+  function shine(on, late) {
+    const l = G()?.streetlights, want = on ? late ? 'late' : 'day' : null; if (!l || want === glow) return; glow = want; if (!on) { l.areaFronts?.delete(KEY); return; }
+    rows = STALLS.filter(s => s.kind !== 'shut' && (!late || LATE.includes(s.kind))).map(s => [s.x - s.side * .9, s.z, high(s.x, s.z) + 2.7, '', 0, 0, 0, 1, 2.1, .8, 1]); if (late || isNight(K.hour())) for (const t of TABLES) rows.push([t.x, t.z, high(t.x, t.z) + 3, '', 0, 0, 0, 1, 1.8, .7, 1]);
+    (l.areaFronts ||= new Map()).set(KEY, rows);
+  }
+  // what stands under the bulbs of a stall takes their light after dark: most at counter height and on what looks up, little at the foot
+  function bulbs(mesh, most, foot) {
+    const { position: p, normal: n, aLit: l } = mesh.geometry.attributes, to = q => Math.round(q * 255); for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i) + mesh.position.y - high(p.getX(i) + mesh.position.x, p.getZ(i) + mesh.position.z), up = n.array[i * 4 + 1] / 127, k = foot + (1 - foot) * min(1, max(0, y - .1) / .8), e = to(most * k * (.72 + .28 * max(0, up)));
+      if (l.array[i * 4] < e) l.array[i * 4] = e; }
   }
   const dayName = { hen: '닭집', jok: '족발집', off: '순대집', gop: '곱창집', dry: '건생선 가게', rice: '떡집', veg: '채소 가게', noodle: '칼국숫집' };
   return {
@@ -76,14 +89,14 @@ export function create(K) {
         slow = .5; const near = hypot(P.x - midX(max(-197, min(79, P.z))), P.z - max(-197, min(79, P.z)));
         if (!busy) { if (!still) stand().catch(e => { busy = false; console.warn('jungang', e); }); else if (near < NEAR + 40 && (!stalls || !at || shift !== stateOf(h) || hypot(P.x - at[0], P.z - at[1]) > AGAIN)) stock(P, h).catch(e => { busy = false; console.warn('jungang', e); }); }
         // lamps and boxes lit from inside: soft by day, full after dark, only the gates' and signs' own glow when the market is shut
-        const dark = g.streamer?.relief?.night?.value ?? 0; mat.userData.shop.value = isOpen(h) || isNight(h) ? .75 + dark * .9 : .12;
+        const dark = g.streamer?.relief?.night?.value ?? 0; mat.userData.shop.value = isOpen(h) || isNight(h) ? .4 + dark * 1.5 : .12;
         const lit = isOpen(h), late = isNight(h); for (const q of men.list) { const s = STALLS.find(a => a.id === q.key); q.away = !(lit || late && s && LATE.includes(s.kind)); } for (const q of folk.list) q.away = q.late ? !late : !(lit && h >= 10.5);
-        folk.step(!!stalls && near < 45 && (lit || late));
+        shine(!!stalls && dark > .2 && (lit || late), !lit); folk.step(!!stalls && near < 45 && (lit || late));
       }
       men.step(dt, !!stalls && (isOpen(h) || isNight(h))); eat.step(dt);
     },
     dispose() {
-      dead = true; job = null; eat.clear(); men.clear(); folk.clear(); unblock?.(); untable?.(); for (const o of [stalls, panes]) if (o) { o.removeFromParent(); o.geometry.dispose(); } if (still) { still.removeFromParent(); still.geometry.dispose(); }
+      dead = true; shine(false); job = null; eat.clear(); men.clear(); folk.clear(); unblock?.(); untable?.(); for (const o of [stalls, panes]) if (o) { o.removeFromParent(); o.geometry.dispose(); } if (still) { still.removeFromParent(); still.geometry.dispose(); }
       pool?.clear(KEY); pool?.release?.(); glass.dispose(); mat.release(); void job;
     },
   };

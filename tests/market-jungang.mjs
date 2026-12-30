@@ -1,15 +1,21 @@
 // Seoul Jungang market (public/markets/jungang*.js): hours, stalls that stand in no house and leave the side streets and the aisle free, seats and tables one can
 // reach, one payment per dish, an arcade below the street whose shops and stairs can be walked to, and pictures that exist for every sign and tray.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import * as THREE from 'three';
 import * as P from '../public/markets/jungang-plan.js';
+import * as B from '../public/markets/jungang-build.js';
+import * as A from '../public/markets/jungang-arcade.js';
+import { eating, FOOD, TAKE } from '../public/markets/jungang-eat.js';
+import { maker } from '../public/markets/kit/build.js';
+import { loadTable } from '../public/markets/kit/sheets.js';
+import { shapes } from '../public/visit/kit.js';
+import goods from '../public/markets/sheets/jungang.js';
+import signs from '../public/markets/sheets/jungang-signs.js';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import { buildingQuery } from './helpers/prop-spatial.mjs';
-const shared = fs.existsSync(new URL('../public/markets/kit/build.js', import.meta.url)); assert(shared, 'the shared market kit (public/markets/kit) must be there');
-const B = await import('../public/markets/jungang-build.js'), A = await import('../public/markets/jungang-arcade.js'), { eating, FOOD, TAKE } = await import('../public/markets/jungang-eat.js'), { maker } = await import('../public/markets/kit/build.js');
-const goods = (await import('../public/markets/sheets/jungang.js')).default, signs = (await import('../public/markets/sheets/jungang-signs.js')).default, SHEETS = ['jungang', 'jungang-signs'], { abs, hypot } = Math;
+const SHEETS = ['jungang', 'jungang-signs', 'raw', 'shop'], { abs, hypot } = Math;
 
+await Promise.all(SHEETS.map(loadTable));
 { // hours: day 8 to 21, tables on the street 18 to 23, the passage below 7:30 to 24
   assert.deepEqual([7.9, 8, 20.9, 21].map(P.isOpen), [false, true, true, false]); assert.deepEqual([17.9, 18, 22.9, 23].map(P.isNight), [false, true, true, false]); assert.deepEqual(A.OPEN, [7.5, 24]);
 }
@@ -30,7 +36,7 @@ const goods = (await import('../public/markets/sheets/jungang.js')).default, sig
   const g = m.geometry(THREE), a = g.attributes.position.array; for (let i = 0; i < a.length; i++) assert(Number.isFinite(a[i])); g.dispose();
 }
 { // one payment per dish, however often it is pressed
-  let purse = 12000, paid = 0; const said = [], K = { THREE, L: (s, o) => o ? s.replace(/{(\w+)}/g, (_, k) => o[k]) : s, say: s => said.push(s), place: { id: 't' }, scene: new THREE.Scene(), kept: {}, save() {}, reward() {}, signal: new AbortController().signal, pay: async n => { await new Promise(r => setTimeout(r, 2)); if (purse < n) return false; purse -= n; paid++; return true; } };
+  let purse = 12000, paid = 0; const said = [], K = { THREE, G: () => globalThis.__game, shapes: () => shapes(THREE), L: (s, o) => o ? s.replace(/{(\w+)}/g, (_, k) => o[k]) : s, say: s => said.push(s), place: { id: 't' }, scene: new THREE.Scene(), kept: {}, save() {}, reward() {}, signal: new AbortController().signal, pay: async n => { await new Promise(r => setTimeout(r, 2)); if (purse < n) return false; purse -= n; paid++; return true; } };
   globalThis.__game = { st: { pos: { x: 0, y: 0, z: 0 }, tpFrom: null, mode: 'walk' } }; const e = eating(K, () => {});
   await Promise.all([e.take('corn', () => null), e.take('corn', () => null), e.take('corn', () => null)]); assert.equal(paid, 1); assert.equal(purse, 12000 - TAKE.corn.won); assert.equal(K.kept.bought.corn, 1); purse = 100; await e.take('hen', () => null); assert.equal(paid, 1); assert(said.at(-1).includes('모자라요')); e.clear(); delete globalThis.__game;
   for (const f of Object.values(FOOD)) assert(f.won >= 3000 && f.won <= 20000 && f.bites > 0);
