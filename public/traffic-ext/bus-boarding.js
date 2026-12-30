@@ -296,10 +296,10 @@ export function createBusBoarding(c) {
       if (places !== destinations || disposed) return;
       const real = CR = module.createCoachReal(undefined, () => {
         if (CR !== real || disposed) return;
-        real.tag(places, service.minute);
+        real.prefetch(places[0]?.from);
         if (picker.open && !step && !c.rider()) picker.refresh(priced(), service?.minute, passengerAge());
       });
-      real.tag(places, service.minute);
+      real.prefetch(places[0]?.from);
     }, () => {});
   }
   function reach() {
@@ -319,15 +319,30 @@ export function createBusBoarding(c) {
     return places;
   }
   /** 깃든 시민의 나이와 버스 시계로 셈한 고속버스 요금. 목록에 보이는 값과 단말기에서 내는 값이 같다 */
-  // 자료에 있는 터미널 쌍은 다음 출발의 실제 등급 요금을 낸다(나이 할인은 게임 규칙). to: 행선지 이름
+  // 실제 운행편은 출발 직후에도 그 편의 등급을 적용한다. to: 행선지 이름
   // origin: 노선의 기점 이름. 공항에서 떠나는 노선이면 공항공사가 실은 요금을 쓴다(service.air, airport-bus.js)
   const passengerAge = () => G()?.npc?.life?.n?.age;
-  const quote = (kind, km, to, origin) => { const o = { age: passengerAge(), min: c.service?.()?.minute, base: c.service?.()?.air?.fare(origin, to) }; return to && CR?.quote(places[0]?.from, to, kind, o) || coachQuote(kind, km, o); };
+  const quote = (kind, km, to, origin, run) => {
+    const S = c.service?.();
+    const o = { age: passengerAge(), min: S?.minute, base: S?.air?.fare(origin, to), run };
+    return to && CR?.quote(places[0]?.from, to, kind, o) || coachQuote(kind, km, o);
+  };
   const priced = () => {
     const list = reach();
     const named = terminals ? terminals.tag(list) : list;
     const timed = CR ? CR.tag(named, service.minute) : named;
-    return timed.map(p => ({ ...p, fare: quote(p.kind, p.km, p.name, p.origin).n }));
+    if (!timed.length) return [];
+    // One clock and one passenger for the entire board. tag() has already
+    // looked up each listed pair, including negative results. Only a stop
+    // with a different origin needs the original boarding-point lookup.
+    const from = list[0].from, age = passengerAge(), min = service.minute;
+    const options = { age, min, base: 0 };
+    return timed.map(p => {
+      const real = (p.real || p.from !== from) && CR?.quote(from, p.name, p.kind, options);
+      if (real) return { ...p, fare: real.n };
+      options.base = service.air?.fare(p.origin, p.name);
+      return { ...p, fare: coachQuote(p.kind, p.km, options).n };
+    });
   };
   /** 고른 곳으로 가는 버스가 길 건너 정류장에만 서나 */
   const chosen = (S, p) => p.name === S.wish && atCoachPoint(S.target, p.x, p.z);
@@ -474,7 +489,7 @@ export function createBusBoarding(c) {
     // distance. Never reuse a price from another bay, service class or town.
     const ticket = to && service?.wish && chosen(service, to) && bus.edge === placesN &&
       places.find(p => p.across === 0 && p.kind === r?.kind && chosen(service, p) && atCoachPoint(to, p.x, p.z));
-    const coach = to ? quote(r?.kind, ticket ? ticket.km : to.km, to.name, r?.from) : null;
+    const coach = to ? quote(r?.kind, ticket ? ticket.km : to.km, to.name, r?.from, service?.run?.(bus)) : null;
     if (!isCoach(bus) && bus.edge?.kr) {
       const stop = service?.boardingStop?.(bus);
       if (stop?.fareArea) return I.busEnter(c.no(bus), active, coach, stop);
