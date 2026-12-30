@@ -9,3 +9,4 @@ Desktop, Korean, 1280 x 800, 14:00 and 20:00. `south`, `middle`, `gate`, `north`
 | `gate` | 퇴계로 쪽 입구 문 / the gate on Toegye-ro |
 | `night-table` | 18시부터 23시까지 여는 야장에서 먹기 / eating at a street table, open 18:00 to 23:00 |
 | `arcade-fish`, `arcade-pottery` | 지하 창작아케이드의 횟집과 도자 공방 / raw fish restaurant and pottery studio below the street |
+| `roof` | 위에서 본 지붕, 옆 날개를 베이지색으로 / the roof from above, side roofs in cream |
