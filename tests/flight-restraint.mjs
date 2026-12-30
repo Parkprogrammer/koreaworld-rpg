@@ -89,7 +89,9 @@ try{
   draw();
   assert.equal(lamp.at(-1),'#35404a');
   assert.ok(!button().disabled);
-  button().onclick({stopPropagation:noop});
+  const standButton=button();
+  standButton.onclick({stopPropagation:noop});
+  standButton.onclick({stopPropagation:noop});
   assert.equal(view.at,'up');
   view.step(.016,keys);
   assert.equal(plan.net.x,0);
@@ -100,7 +102,13 @@ try{
   globalThis.__game={mobile:{enabled:true,releaseLeftStick(){virtual.clear();resets++;}}};
   draw();
   const windowButton=button();
+  const aisleButton=box.children[0].children[2];
   assert.ok(windowButton.textContent.startsWith('16A'));
+  windowButton.onclick({stopPropagation:noop});
+  // Before the next draw the old seat choices are still on screen.
+  // Neither a second finger nor a repeated tap should stand us back up.
+  aisleButton.onclick({stopPropagation:noop});
+  assert.equal(view.at,'seat');
   windowButton.onclick({stopPropagation:noop});
   assert.equal(plan.mine.label,'16A');
   view.step(.016,virtual);

@@ -1101,6 +1101,16 @@ Search for **Kumgol 1-dong hillside, Tanchon**. Round the corner at the grocery,
 
 From 8 am to 5 pm, a vendor wipes a cup and a worker sweeps the pavement unless there is a storm. Lamps and windows light up at night. Look for snow on the eaves and trees in winter. The building and stall positions are approximate.
 
+### 해칠보 민박마을 (위치 추정) / Haechilbo homestay village (approximate location)
+
+**해칠보 민박마을**을 검색하면 중앙 건물로 이어지는 입구에 도착한다. 왼쪽으로 갈라지는 길 옆에 숙소 배치 안내도가 서 있다. 1번부터 6번까지는 두 출입문이 처마를 같이 쓰고 7번부터 20번까지는 대문과 텃밭이 하나씩 있다. 담을 따라 걸어가 대문 안쪽 돌계단으로 마루에 올라설 수 있다.
+
+겨울에는 빈 이랑, 봄에는 채소, 여름과 가을에는 해바라기가 보인다. 여름과 가을에 날이 개면 일부 마루에 옥수수와 고추를 펼친다. 저녁 6시부터 아침 6시까지 곳곳의 창에 불이 들어온다. 마을의 위치, 집과 텃밭의 크기, 방 번호와 출입문의 대응은 추정했다. [지도와 사진 자료](NORTH_PHOTOS.md#chilbo-courts)
+
+Search for **Haechilbo homestay village**. A sign by the steps of the central building shows the two lanes. The first six numbers come in pairs under shared roofs. Look for the number beside each door. Follow a low wall through an open gate and climb the steps to a veranda.
+
+The beds are bare in winter. Vegetables appear in spring and sunflowers follow in summer. In dry summer and autumn weather, some households put maize and peppers out to dry. A few windows glow from 6 pm to 6 am. The location, building dimensions and assignment of doors are estimates. [Maps and photographs](NORTH_PHOTOS.md#chilbo-courts)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.

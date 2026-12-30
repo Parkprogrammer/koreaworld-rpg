@@ -965,6 +965,34 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-kumgol-poles.js', './north-display-kit.js', './north-kumgol-paint.js', './north-kumgol-gardens.js', './north-kumgol-stand.js', './north-kumgol-entry.js', './north-kumgol-shop.js', './north-kumgol-court.js', './north-kumgol-walk.js', './north-kumgol-stairs.js', './north-kumgol-blocks.js', './north-kumgol-stone.js', './north-kumgol-bays.js', './north-kumgol-end.js', './north-kumgol-roof.js']);
   } else if (f === 'public/app-ext/north-kumgol-poles.js') {
     assert.deepEqual(imps, ['./north-kumgol-paint.js', './north-kumgol-glass.js']);
+  } else if (f === 'public/app-ext/north-chilbo-mapped.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-chilbo-hall.js') {
+    assert.deepEqual(imps, ['./north-homes.js', './north-rajin-masonry.js', './north-chilbo-mapped.js']);
+  } else if (f === 'public/app-ext/north-chilbo-paint.js') {
+    assert.deepEqual(imps, ['./north-chilbo-sign.js', './north-chilbo-print.js']);
+  } else if (f === 'public/app-ext/north-chilbo-roof.js') {
+    assert.deepEqual(imps, ['./north-chilbo-paint.js']);
+  } else if (f === 'public/app-ext/north-chilbo-houses.js') {
+    assert.deepEqual(imps, ['./north-chilbo-paint.js', './north-chilbo-roof.js']);
+  } else if (f === 'public/app-ext/north-chilbo-build.js') {
+    assert.deepEqual(imps, ['./north-chilbo-beds.js', './north-chilbo-crop.js', './north-display-kit.js', './north-chilbo-paint.js', './north-chilbo-houses.js', './north-chilbo-wall.js', './north-chilbo-porch.js', './north-chilbo-steps.js']);
+  } else if (f === 'public/app-ext/north-chilbo-village.js') {
+    assert.deepEqual(imps, ['./north-chilbo-build.js', './north-display-kit.js', './north-park-kit.js', './north-chilbo-paint.js']);
+  } else if (f === 'public/app-ext/north-chilbo-steps.js') {
+    assert.deepEqual(imps, ['./north-chilbo-sign.js', './north-chilbo-paint.js']);
+  } else if (f === 'public/app-ext/north-chilbo-porch.js') {
+    assert.deepEqual(imps, ['./north-chilbo-paint.js']);
+  } else if (f === 'public/app-ext/north-chilbo-wall.js') {
+    assert.deepEqual(imps, ['./north-chilbo-paint.js']);
+  } else if (f === 'public/app-ext/north-chilbo-print.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-chilbo-crop.js') {
+    assert.deepEqual(imps, ['./north-chilbo-print.js', './north-chilbo-paint.js']);
+  } else if (f === 'public/app-ext/north-chilbo-beds.js') {
+    assert.deepEqual(imps, ['./north-chilbo-print.js', './north-chilbo-wall.js']);
+  } else if (f === 'public/app-ext/north-chilbo-sign.js') {
+    assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-apple-picker.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/north-musan-centre.js') {

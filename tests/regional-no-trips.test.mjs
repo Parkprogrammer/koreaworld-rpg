@@ -61,3 +61,35 @@ test('the last trip from yesterday still counts even at exactly midnight', t => 
   pack.routes[0].nextDepartures = [10];
   assert.deepEqual(render(pack, 0, 1380), ['시간표 +1 00:10', '+1 00:10']);
 });
+
+test('no-trip and midnight notices keep permitted exit visits in original order', t => {
+  const saved = globalThis.__i18n;
+  t.after(() => { globalThis.__i18n = saved; });
+  const stops = ['시점', '마을(승차전용)', '터미널(하차전용)', '종점'].map((name, i) => ({ name, id: String(i) }));
+  const route = { name: '1', stops: [0, 1, 2, 1, 2, 3], departures: [] };
+  for (const on of [false, true]) {
+    globalThis.__i18n = { on, tr: s => en[s] ?? s };
+    for (const ended of [true, false]) {
+      const details = [], exits = [], selectedVisits = [];
+      const selected = { route: 0, index: 0, ended, last: ended ? null : 0, depart: 0 };
+      const planner = { offsets() {
+        assert.equal(ended, false);
+        return [0, 1, 4, 7, 10, 14];
+      } };
+      const ui = {
+        btn: () => '', card: (_, body) => body, note: String, m: String, esc: String, nm: String,
+        arr: (_, value) => details.push(value),
+        row: (_, name, id, time, choose) => { exits.push([id, time]); choose(); return ''; }
+      };
+      const state = { pack: { stops, routes: [route] }, planner, origin: 0, page: 0, screen: 'sequence', selected };
+      screens(ui, state, { direct: i => selectedVisits.push(i) });
+      assert.deepEqual(selectedVisits, [2, 4, 5]);
+      assert.deepEqual(exits, [['2', ended ? '' : '00:04'], ['2', ended ? '' : '00:10'], ['3', ended ? '' : '00:14']]);
+      if (ended) assert.deepEqual(details, [on ? 'No trips listed' : '배차 기록 없음']);
+      else {
+        assert.match(details[0], / 00:00$/);
+        assert.equal(details[1], '00:00');
+      }
+    }
+  }
+});

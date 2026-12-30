@@ -14,7 +14,7 @@ async function capture(pack) {
   let copy, sent, shutdown = 0;
   globalThis.Worker = class {
     postMessage(data, transfer) {
-      if (!data.positions) return;
+      if (!data.positions && !data.survey) return;
       sent = transfer;
       copy = structuredClone(data, { transfer });
       queueMicrotask(() => this.onerror?.());
@@ -189,4 +189,69 @@ test('busy service days transfer once, preserve provenance and leave fallback ru
   a.departures[0] = 2880;
   assert.throws(() => createPlanner({ stops: { length: 2, positions }, routes: [a] }), RangeError);
   assert.equal(departures[0], 360);
+});
+
+test('repeated local runs transfer calls once without sharing departures or intersecting branches', async () => {
+  const stops = Array(5).fill(point);
+  const routes = [
+    { stops: [4, 1, 2, 0], departures: [360], offsets: [0, 1, 2, 4] },
+    { stops: [4, 1, 2, 0], departures: [400], offsets: [0, 2, 4, 6] },
+    { stops: [4, 3, 2, 0], departures: [420], offsets: [0, 1, 3, 4] },
+    { stops: [4, 3, 2, 0], departures: [440], offsets: [0, 4, 5, 6] }
+  ];
+  const copy = await capture({ stops, routes });
+  const [a, b, c, d] = copy.routes;
+  assert.equal(a.stops.buffer.byteLength, 16);
+  assert.equal(a.stops, b.stops);
+  assert.equal(c.stops, d.stops);
+  assert.notEqual(a.stops.byteOffset, c.stops.byteOffset);
+  for (const [i, line] of copy.routes.entries()) {
+    assert.deepEqual([...line.stops], routes[i].stops);
+    assert.deepEqual(line.departures, routes[i].departures);
+    assert.deepEqual(line.offsets, routes[i].offsets);
+  }
+  const remote = createPlanner({ stops: { length: stops.length, positions: copy.positions }, routes: copy.routes });
+  const local = createPlanner({ stops, routes });
+  for (const time of [360, 361, 401, 421, 441]) {
+    assert.deepEqual(remote.plan(4, 0, time), local.plan(4, 0, time));
+  }
+});
+
+test('packed displacements preserve both signs, the last 14-bit index and fallback ownership', async () => {
+  const origin = { lat: 37.5665, lon: 126.978 };
+  const stops = Array(16384).fill(origin);
+  stops[0] = { ...origin, x: -25.6, z: 25.5 };
+  stops[16383] = { ...origin, x: 25.5, z: -25.6 };
+  const routes = [{ stops: [16383, 0], departures: [360], offsets: [0, 1] }];
+  const copy = await capture({ stops, routes });
+  assert.equal(copy.positions, undefined);
+  assert.ok(copy.shifts instanceof Uint32Array);
+  assert.equal(copy.shifts.byteLength, 8);
+  assert.equal(copy.shifts[1] >>> 18, 16383);
+  assert.deepEqual([...copy.survey.slice(-2)], [origin.lat, origin.lon]);
+  const original = globalThis.self;
+  globalThis.self = {};
+  try {
+    await import('../public/phone/transit/worker.js?packed');
+    self.onmessage({ data: copy });
+    assert.deepEqual([...copy.survey.slice(0, 2)], [-25.6, 25.5]);
+    assert.deepEqual([...copy.survey.slice(-2)], [25.5, -25.6]);
+  } finally {
+    if (original === undefined) delete globalThis.self;
+    else globalThis.self = original;
+  }
+});
+
+test('one oversized displacement or platform index keeps every original triple', async () => {
+  const origin = { lat: 37.5665, lon: 126.978 };
+  for (const [index, z] of [[1, -25.7], [1, 25.6], [16384, 0.1]]) {
+    const stops = Array(index + 1).fill(origin);
+    stops[0] = { ...origin, x: -1.2, z: 0 };
+    stops[index] = { ...origin, x: 0, z };
+    const routes = [{ stops: [index, 0], departures: [360], offsets: [0, 1] }];
+    const copy = await capture({ stops, routes });
+    assert.ok(copy.positions instanceof Float64Array);
+    assert.ok(copy.shifts instanceof Int32Array);
+    assert.deepEqual([...copy.shifts], [0, -12, 0, index, 0, Math.round(z * 10)]);
+  }
 });
