@@ -105,6 +105,81 @@ for (const [hM, width] of [[1.74, 1.2], [1.61, .82]]) for (const side of [-1, 1]
   assert.equal(umbrella.count, 0, 'fully closed umbrella returned to pool');
   assert.ok(!a.passGrip && !a.soloCanopy);
 }
+// On a shared route in light rain only one person brought an umbrella.
+// Try both hands, the taller guest, reversed update order and a crossing.
+{
+  const game = globalThis.__game;
+  try {
+    const liveData = { precipMm:.2 };
+    globalThis.__game = { weather:{ mode:'rain', liveOn:true, liveData } };
+    for (const side of [-1,1]) for (const first of [false,true]) for (const [apart,lag] of [[.84,.1],[.5,-.27],[.98,-.27]]) {
+      const a = {x:6,y:5,z:2,hM:1.66,gaitMode:1,p:.2,yaw:0,_cid:'cr:20',npc:{uuid:'first',age:30}};
+      const b = {...a,x:a.x+apart*side,z:a.z+lag,hM:1.78,_cid:'cr:100',npc:{uuid:'second',age:31}};
+      const all = first ? [a,b] : [b,a];
+      a._cp=b; b._cp=a;
+      a._wt=b._wt={a,b,na:a.npc,nb:b.npc,ua:a.npc.uuid,ub:b.npc.uuid};
+      let t=0;
+      const tick=()=>{
+        b.wet=true;
+        props.props(all,true,t+=1/30);
+        assert.equal(umbrella.count,1);
+        umbrella.getMatrixAt(0,matrix);
+        return new THREE.Vector3().setFromMatrixPosition(matrix);
+      };
+      let top=tick();
+      assert.ok(a.soloCanopy && !b.soloCanopy && b.wet);
+      for (let i=0;i<45;i++) {
+        a.z+=.04;b.z+=.04;
+        const last=top;top=tick();
+        assert.ok(top.distanceTo(last)<.11,'raise the same umbrella gradually');
+      }
+      assert.equal(a.passGrip?.mix,1,'share one grip on the existing walk');
+      assert.ok(!b.wet && !b.soloCanopy && !b.passGrip);
+      for (const p of all) {
+        assert.ok(Math.hypot(p.x-top.x,p.z-top.z)<.59 && top.y>p.y+p.hM+.32);
+      }
+      b.xg=true;
+      for (let i=0;i<35;i++) {
+        const last=top;top=tick();
+        assert.ok(top.distanceTo(last)<.11,'take back the same umbrella');
+      }
+      assert.ok(a.soloCanopy && !a.passGrip && b.wet);
+      delete b.xg;
+      for (const change of [{y:7},{yaw:Math.PI},{sit:true},{_cp:null},{_wt:{}},
+        {npc:{...b.npc}},{hH:{}},{x:a.x+1.4},{gaitMode:2},{st:{scene:'friend'}}]) {
+        const copy={...b};
+        Object.assign(b,change);
+        tick();
+        assert.ok(!a.passGrip && b.wet);
+        for (const k of Object.keys(change)) b[k]=copy[k];
+      }
+      liveData.precipMm=2;
+      props.props(all,true,t+=1/30);
+      assert.ok(umbrella.count===2 && b.soloCanopy && !a.passGrip);
+      liveData.precipMm=.2;
+      // A shower can end while two friends are sharing. Finish the
+      // handover before the same canopy tilts, folds and is stowed.
+      props.props(all,true,t+=2);
+      for (let i=0;i<45;i++) top=tick();
+      assert.equal(a.passGrip?.mix,1);
+      // Allow up to 301 ms for the individual delay after returning.
+      for (let i=0;i<42;i++) {
+        const last=top;
+        props.props(all,false,t+=1/30);
+        assert.equal(umbrella.count,1,'no gap when rain stops mid-walk');
+        umbrella.getMatrixAt(0,matrix);
+        top=new THREE.Vector3().setFromMatrixPosition(matrix);
+        assert.ok(top.distanceTo(last)<.22,'steady return before closing');
+      }
+      assert.ok(!a.passGrip && a.soloCanopy?.solo && a.coverPhase>0);
+      props.props(all,false,t+=2);
+      assert.ok(!a.soloCanopy && !umbrella.count);
+    }
+  } finally {
+    if (game===undefined) delete globalThis.__game;
+    else globalThis.__game=game;
+  }
+}
 // A quiet nod while walking: a small smooth lean that settles back, with the mood kept.
 const lean = q => q < .5 ? -q * .14 : (q - .5) * .44;
 for (const [stoop, lift] of [[0,0], [.95,0], [0,.6], [0,.98]]) {

@@ -6,7 +6,7 @@ export const actions=['talk_hand','talk_both','wave_small','wave','point','give'
   'think','laugh','surprise','v_sign','hips','cheer','high_five','reach','beckon',
   'thumb_up','shrug','big_heart','smile_hair','hug','tears',
   'phone','photo','selfie','text','call','touch','pick_up','bow','bow_deep','lean_knees',
-  'watch','stretch','flyer','snack'];
+  'watch','stretch','flyer','snack','umbrella'];
 // Keep the paper in one grip. The offer parameter moves that same
 // arm out towards the passer and back between offers.
 export const cues=Object.fromEntries(actions.map((name,i)=>[name,[i+1,name==='flyer'?0:GESTURES[name].seconds]]));
@@ -38,9 +38,11 @@ export function installConversations({origin,budget,cues}) {
   const both=new Set(['talk_both','give','take','think','surprise','hips','cheer',
     'shrug','big_heart','hug','tears','photo','selfie','text','bow','bow_deep','lean_knees','stretch','flyer'].map(name=>cues[name][0]));
   const replies=new Set(['take','give','wave_small','shake_head']);
+  // _umb is the cached cloth colour. It can outlive a shower.
+  const hasCanopy=a=>a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip;
   const available=a=>{
-    if (a.hH || a.hih && a.st?.scene!=='window' || a.strl || a.soloCanopy || a.sharedCanopy || a.passGrip ||
-        a.liftGrip || a._umb || a.task || a.gaitMode<0 || a.fadeMode<0 || a.wv>0 ||
+    if (a.hH || a.hih && a.st?.scene!=='window' || a.strl || hasCanopy(a) ||
+        a.task || a.gaitMode<0 || a.fadeMode<0 || a.wv>0 ||
         a.carry && typeof a.carry!=='object' || a.sbg && !Number.isInteger(a.sbg)) return 0;
     const right=!(a.carry || a.snack);
     const left=!(a.sbg || a.trl || a.smk || a._dog || a.activity==='dog_walk');
@@ -54,10 +56,10 @@ export function installConversations({origin,budget,cues}) {
     return r.told && r.line && a.gl===r.line && r.t>=r.at?r.t-r.at:Infinity;
   };
   let sequence=0;
-  let past=new WeakMap(),requests=new WeakMap(),grips=new WeakMap(),previous,previousFrame;
+  let past=new WeakMap(),requests=new WeakMap(),grips=new WeakMap(),carried=new WeakMap(),previous,previousFrame;
   globalThis.__koopConversations=(viewer,owner,frame,scenes,weather,simTime)=>{
     if (!viewer || owner!==previous || frame<previousFrame) {
-      past=new WeakMap();requests=new WeakMap();grips=new WeakMap();
+      past=new WeakMap();requests=new WeakMap();grips=new WeakMap();carried=new WeakMap();
     }
     previous=owner;previousFrame=frame;
     if (!viewer) return;
@@ -65,7 +67,44 @@ export function installConversations({origin,budget,cues}) {
     let walkers;
     const so=globalThis.__seoulsim?.so;
     let counters;
+    // The game owns the umbrella and its place on the walking pair.
+    // Use the same grip as people/habits.js, including the instant the
+    // shaft moves from one person to the other. Never infer one from rain.
+    let covers;
+    function cover(a,face) {
+      const shared=a.passGrip || a.sharedCanopy, grip=shared || a.soloCanopy || a.liftGrip;
+      const range=distance(a,viewer);
+      if (!a.npc?.uuid || a.npc.uuid===owner || !(range<radius*radius) || !(Math.abs(a.y-viewer.y)<2) ||
+          a.sit || a.ab || a.hH || a.hih || a.strl || a.kdT>0 || a.fell || a.shv || a.snack ||
+          a.gaitMode<0 || a.fadeMode<0 && a.fadeWeight || a.st?.loud || a.re?.phone) return;
+      const phase=shared?0:Math.max(0,a.coverPhase||0);
+      // The closed cloth is invisible. The hands are already lifting
+      // before it opens and ease back into the stride after closing.
+      const closed=.15+1.1*.995;
+      const u=clamp((1.46-phase)/(1.46-closed));
+      const weight=grip===a.liftGrip ? grip.weight : grip.opening ? 1 : u*u*(3-2*u);
+      if (!(weight>0 && weight<=1) || phase>=2.2) return;
+      const c=Math.cos(a.yaw),s=Math.sin(a.yaw),dx=grip.x-a.x,dz=grip.z-a.z;
+      const x=c*dx-s*dz,y=grip.y-a.y-.77,z=s*dx+c*dz;
+      if (!(Math.abs(x)<=1.5 && y>.25 && y<2.4 && Math.abs(z)<=1.5)) return;
+      const side=x>0?-1:1;
+      const right=a.carry || a.bagHand,left=a._dog || a.smk || a.activity==='dog_walk';
+      if (side>0 ? right : left) return;
+      const lean=shared?.lean, lx=lean?.[0]??0,lz=lean?.[2]??0;
+      const tilt=shared?clamp(c*lx-s*lz,-.4,.4):grip.tilt??0;
+      const pitch=shared?clamp(s*lx+c*lz,-.4,.4):grip.pitch??0;
+      // Go from one hand to two before letting go. An occupied
+      // second hand never leaves its own grip.
+      const assist=right || left?0:shared?Math.sign(grip.exchange||0):phase>0?1:0;
+      const mix=shared?clamp(shared.mix??shared.weight??0):-1;
+      const colour=Number.isInteger(a._umb)?a._umb&0xffffff:0x2b3a55;
+      const action=[face[0],cues.umbrella[0],side,phase,weight,0,0,x,y,z,tilt,pitch,mix,assist,colour];
+      if (!action.every(Number.isFinite) || Math.abs(tilt)>.8 || Math.abs(pitch)>2.23) return;
+      const last=carried.get(a),keep=last?.npc===a.npc && last.sent===sample-1;
+      (covers??=[]).push({a,action,range:keep?Math.max(0,Math.sqrt(range)-.2)**2:range});
+    }
     function observe(a,face) {
+      if (hasCanopy(a)) cover(a,face);
       // The source assigns one seller and at most one guest to each
       // counter. Keep those exact identities, even on a crowded street.
       if (a.stall && !a.st && !a.act && !a.hH && !a._cp && !(a.talkT>0 || a.grT>0)) {
@@ -74,7 +113,7 @@ export function installConversations({origin,budget,cues}) {
             a.gaitMode || a.fadeWeight || a.ph || a.chatGaze || a.nodWeight || a.gm>t ||
             a.ntT>t || a.snT>t || a.ang>t || a.nodAt>t-.82 || a.wv>0 || a.task ||
             a.carry && typeof a.carry!=='object' || a.strl || a.trl || a.smk || a.sbg || a._dog ||
-            a.soloCanopy || a.sharedCanopy || a._umb || weather==='rain' || weather==='snow' ||
+            hasCanopy(a) || weather==='rain' || weather==='snow' ||
             !vendor && a._cid!=='guest:'+a.stall ||
             !(distance(a,viewer)<radius*radius && Math.abs(a.y-viewer.y)<2)) {
           past.delete(a);
@@ -107,8 +146,8 @@ export function installConversations({origin,budget,cues}) {
       }
       const t=Number.isFinite(so?.t)?so.t:face[4];
       if (joining) {
-        if (a.strl || a.trl || a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip ||
-            a._umb || a.task || a.gaitMode<0 || a.fadeMode<0 || a.fadeWeight && a.fadeMode===2 ||
+        if (a.strl || a.trl || hasCanopy(a) ||
+            a.task || a.gaitMode<0 || a.fadeMode<0 || a.fadeWeight && a.fadeMode===2 ||
             a.wv>0 || (a.hih ? a.carry || a.snack : a.smk || a._dog || a.activity==='dog_walk')) {
           past.delete(a);
           return;
@@ -845,7 +884,7 @@ export function installConversations({origin,budget,cues}) {
       }
     }
     return {observe,finish(seen,point) {
-      if (!cast.size && !walkers) return;
+      if (!cast.size && !walkers && !covers) return;
       if (cast.size) { turns();streetLines(); }
       // After the photographer leaves, only the companion still has a
       // reference to the owner who is showing them the picture.
@@ -898,7 +937,7 @@ export function installConversations({origin,budget,cues}) {
             row.grip[3]=1.6*row.turn.age/row.turn.length;
         }
       }
-      if (!out.length) return;
+      if (!out.length && !covers) return;
       // Walking sway can swap two equally distant gestures every other
       // step. Keep the previous selection within a 20 cm margin (estimate).
       // The hard radius and all eligibility checks apply on every sample.
@@ -938,11 +977,24 @@ export function installConversations({origin,budget,cues}) {
         action[8]=action[2];
         return true;
       };
-      return selected.filter((action,i)=>{
+      const active=selected.filter((action,i)=>{
         if (!ready(action,i)) return false;
         group[i].state.sent=sample;
         return true;
-      }).sort((a,b)=>a[0]-b[0]);
+      });
+      // Fill spare places only. A wave, handoff or other grip wins.
+      // A talking face can keep its own expression under the canopy.
+      if (covers) for (const {a,action} of covers.sort((x,y)=>x.range-y.range)) {
+        const r=active.find(g=>g[0]===action[0]);
+        if (r) {
+          if (r[1] || r.length!==7) continue;
+          action[5]=r[5];action[6]=r[6];
+          active[active.indexOf(r)]=action;
+        } else if (active.length<limit) active.push(action);
+        else continue;
+        carried.set(a,{npc:a.npc,sent:sample});
+      }
+      return active.sort((a,b)=>a[0]-b[0]);
     }};
   };
 }

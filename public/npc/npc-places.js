@@ -25,7 +25,8 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
     const behind = max(0,min(1,(-gz-.14)*7));
     g.tx = Math.sign(gx) * max(.42*behind,min(reach,Math.abs(gx)));
     const clear = .34-.67*max(0,Math.abs(g.tx)-.27), dx = 2*gx-g.tx;
-    g.tz = min(2*gz + Math.sqrt(max(0,.83*.83-dx*dx)),max(clear,min(.21,gz)));
+    const radius = shared.radius ?? .83;
+    g.tz = min(2*gz + Math.sqrt(max(0,radius*radius-dx*dx)),max(clear,min(.21,gz)));
     g.ty = h+.3 + (shared.y-a.y-h-.3)/w;
   }
   // A pause can end sharing in one step. Return from the current pose,
@@ -57,7 +58,34 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
     g.x -= m[4] * .56;
     g.z -= m[6] * .56;
   }
-  if (!t && !shared) a.passGrip = null;
+  // On a dry frame the ordinary fold must pick up this same grip.
+  if (!t && !shared) { a.passGrip = null; g.solo = true; }
+}
+
+// Only companions already walking side by side can share a single
+// umbrella. The social clock binds this walk to both original people.
+const beside = a => a.gaitMode === 1 && a.npc?.age >= 19 && (!a._cid || a._cid.startsWith('cr:')) && !a.xg &&
+  !a._crossWalk && !a.sit && !a.st && !a.ab && !(a.kdT > 0) && !a.re &&
+  !a.hH && !a.hih && !a.strl && !a.trl && !a.sharedCanopy && !a._dog;
+function shelter(a, share, cy, sy) {
+  const b = a._cp, w = a._wt;
+  if (!w || w !== b._wt || b._cp !== a ||
+      !(w.a === a && w.b === b || w.a === b && w.b === a) ||
+      w.a.npc !== w.na || w.b.npc !== w.nb || !w.na || !w.nb || w.ua !== w.na.uuid || w.ub !== w.nb.uuid ||
+      !beside(a) || !beside(b) || held(a) || a.sbg || a.smk || a.snack ||
+      b.soloCanopy || b.liftGrip || b.passGrip || (hs(b._cid || b.npc.uuid) >>> 5) % 100 < share ||
+      !(Math.abs(a.y - b.y) < .15) || Math.cos(b.yaw - a.yaw) < .86) return;
+  const dx = b.x - a.x, dz = b.z - a.z, x = cy*dx - sy*dz, z = sy*dx + cy*dz;
+  const h = a.y + (a.hM || 1.6), k = b.y + (b.hM || 1.6);
+  // If the companion has changed sides, settle the first handover
+  // before reaching across the body again. Distances in m (estimates).
+  if (!(Math.abs(x) >= .5 && Math.abs(x) < 1 && Math.abs(z) < .31 && k - h < .2) ||
+      a.passGrip && a.passGrip.tx*x < 0) return;
+  // The hand-held canopy is smaller than the distant baked model.
+  // Keep the second head within its inner edge, including on a bend.
+  const top = w.canopy ||= {weight:1, radius:.58};
+  top.x = a.x + dx * .5; top.z = a.z + dz * .5; top.y = max(h,k) + .39;
+  return top;
 }
 
 // 가방을 든 오른손 대신 우산은 늘 다른 손으로
@@ -1045,10 +1073,10 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const was=a.soloCanopy, solo=was?.solo, prep=a.liftGrip;
         if (prep) a.liftGrip=null;
         a.soloCanopy = null;
-        if (a.passGrip && (!rain || a.y == null || a.kdT > 0 || a.ab || a.sit)) a.passGrip = null;
+        if (a.passGrip && (a.y == null || a.kdT > 0 || a.ab || a.sit)) a.passGrip = null;
         if (a.y == null || a.kdT > 0 || a.ab) continue;
         // In mild weather most pedestrians have no props or breath to draw.
-        if (!gear && !solo && a.activity !== 'dog_walk' && !a.strl && !a.trl && !a.sbH && !a.sbg && !a.smP && !a._cid?.startsWith('dl:') &&
+        if (!gear && !solo && !a.passGrip && a.activity !== 'dog_walk' && !a.strl && !a.trl && !a.sbH && !a.sbg && !a.smP && !a._cid?.startsWith('dl:') &&
             !a._cid?.startsWith('sn:') && !a._cid?.startsWith('sa:')) continue;
         const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw), q = hs(a._cid || a.npc?.uuid || 'x'), seen = !(a._held & 32); // citizen-avatar.js NOBODY
         if (nr < 8 && a._cid?.startsWith('dl:') && a.pts?.length === 4) {
@@ -1066,7 +1094,10 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (seen && a.smP != null && nb < 96) { const ph = a.smP, hh = a.hM || 1.6, f = hh * .08 + ph * .35; m4.makeScale(.08 + ph * .32, .07 + ph * .22, .08 + ph * .32).setPosition(a.x + sy * f, (a._gy ?? a.y) + hh * .87 + ph * .12, a.z + cy * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, .95, 0)); } // 담배 연기 한 모금
         if (ns < 8 && a._cid?.startsWith('sn:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw + PI).setPosition(a.x + sy * 1.1, a.y, a.z + cy * 1.1); pr.sm.setMatrixAt(ns, m4); pr.sm.setColorAt(ns++, col.setHex(0xf8fafc)); }
         const sun = !rain && ps && !a.strl && !a.trl && !a.sit && !a.stall && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
-        const shared = rain && a.sharedCanopy?.weight > 0 && a.sharedCanopy;
+        if (a.passGrip && (a.coverOwner !== q || bT < a.coverAt)) a.passGrip = null;
+        const companion = rain && a._cp && ub < 100 && (q >>> 5) % 100 < ub && nu < 96 &&
+          (a.passGrip || solo && !(a.coverPhase > 0)) && shelter(a, ub, cy, sy);
+        const shared = companion || rain && a.sharedCanopy?.weight > 0 && a.sharedCanopy;
         const underAwning = a.stall && a._cid === a.stall;
         const underRoof = rain && underBusRoof(a, scene.userData?.xsS);
         const open=shared || a.passGrip || !underRoof && (rain && (q >>> 5) % 100 < ub || sun || sn && q % 100 < SNOW_UMB && !a._cid?.startsWith('sn:'));
@@ -1107,6 +1138,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           grip.drop=grip.tilt=grip.pitch=0;
           let fold=0;
           if (t>0) {
+            grip.opening=!!open;
             // Tip away from the face first. Lower only after the rim clears
             // the shoulder; turn about the grip, not the top of the pole.
             const sign=Math.sign(side), u=min(1,t*2.9), v=max(0,min(1,(t-.15)*1.79));
@@ -1133,6 +1165,9 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           }
           if (a.passGrip) { passUmbrella(a,grip,shared,side,forward,cy,sy,h,bT,m4); if (a._av) (grip.lean ||= [0,1,0]).splice(0,3,m4.elements[4],m4.elements[5],m4.elements[6]); }
           m4.setPosition(grip.x+.77*m4.elements[4],grip.y+.77*(m4.elements[5]-1),grip.z+.77*m4.elements[6]);
+          // Lower the companion's shielding arm only once the cloth
+          // actually covers them. npc.js checks for rain each frame.
+          if (companion && grip.mix > .85 && hypot(grip.x-a._cp.x,grip.z-a._cp.z) < .59) a._cp.wet = false;
           if (!shared) { a.soloCanopy = grip; lastHolder = a; }
           // Keep the shared umbrella visible even when the instance pool is full.
           if (nu === 96 && lastHolder) {
