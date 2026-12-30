@@ -2,13 +2,13 @@
 // from outside while they are in it, and moves the walk-in bridge, cabin and aircraft to the gate that is in use.
 import { buildHub } from './hub-build.js';
 import { hubs as hubWalk, ground } from './hub-walk.js';
-import { hubOf, upcoming, gateSlot } from './hub-flights.js';
+import { hubOf, boardRows, gateSlot } from './hub-flights.js';
 import { hubUi, placeName } from './hub-ui.js';
 import { hubMap } from './hub-map.js';
 import { gateDisplays } from './displays.js';
 import { local, point } from './layout.js';
 import { UPPER } from './hubs.js';
-import { timetable } from './service.js';
+import { timetable, timetableVersion } from './service.js';
 import { elbow, jetZ, sill } from './boarding.js';
 const NEAR = 170, FAR = 900;
 
@@ -89,7 +89,7 @@ export function hubScene(T, root, scene, field, stands, gate, collider, time, sh
   for (const s of list) s.rehang = () => { if (!s.place) return; const was = s.away; if (!was) collider.removeExtra([s.hull]); s.place(); if (!was) collider.addExtra([s.hull]); s.show(!was); };
   function view(h) {
     const s = standOf(h); if (s.view) return s.view;
-    const v = buildHub(T, h.t, h.plan, root); v.G = ground(h.plan, v.K); s.view = v; v.boardAt = 0; s.move(s.t); s.extend(s.f); boards(h);
+    const v = buildHub(T, h.t, h.plan, root); v.G = ground(h.plan, v.K); s.view = v; v.boardClock = {}; s.move(s.t); s.extend(s.f); boards(h);
     attachFleet(s);
     return v;
   }
@@ -192,8 +192,10 @@ export function hubScene(T, root, scene, field, stands, gate, collider, time, sh
   }
   const en = () => document.documentElement?.lang === 'en';
   function boards(h) {
-    const v = standOf(h).view, now = time.now() / 1000, rows = upcoming(h, now, real(), 26, 4), e = en();
-    for (const r of rows) r.dest = { ...r.dest, name: placeName(r.dest, false) };
+    const v = standOf(h).view, e = en();
+    const rows = boardRows(v.boardClock, h, time.now() / 1000, real(), timetableVersion, e);
+    if (!rows) return;
+    for (const r of rows) r.dest = { en: r.dest.en, name: placeName(r.dest, false) };
     for (const r of rows) { r.note = r.open ? e ? 'Boarding' : '탑승 중' : r.left < 200 ? e ? 'Gate opens' : '탑승 준비' : e ? 'Check-in' : '수속 중'; r.tone = r.open ? '#65f3c1' : r.left < 200 ? '#ffd267' : '#cfe3f2'; }
     v.flights(rows, l => rows.filter((r, i) => r.letter === l && r.left > 180 && rows.findIndex(o => o.number === r.number) === i));
   }
@@ -220,7 +222,7 @@ export function hubScene(T, root, scene, field, stands, gate, collider, time, sh
       for (const s of list) {
         const [d, k] = local(s.hub.t, pos.x, pos.z), door = s.hub.plan.door.to(0, 0), far = Math.hypot(d - door[0], k - door[1]);
         if (!s.view && far < NEAR && gate.ready()) view(s.hub); else if (s.view && far > FAR && s.hub !== shown) drop(s);
-        if (s.view && s.hub === shown) { s.view.step(dt); if (t - boardT > 1000) { boardT = t; boards(s.hub); hide(s.hub); } if (t - jetT > 2000 || s.view.stale) { jetT = t; fleet(s.hub); } eye(s.hub); }
+        if (s.view && s.hub === shown) { s.view.step(dt); if (t < boardT || t - boardT > 1000) { boardT = t; boards(s.hub); hide(s.hub); } if (t - jetT > 2000 || s.view.stale) { jetT = t; fleet(s.hub); } eye(s.hub); }
       }
     },
     visitors() { return walker.on && !gate.inside ? walker.visitors(time.now() / 1000) : undefined; },

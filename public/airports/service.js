@@ -16,7 +16,8 @@ const links={
 };
 export const clock=serviceClock();
 export const period=120, opens=6, closes=62, departure=102;
-let real, timetableVersion=0;
+let real;
+export let timetableVersion=0;
 export const followTimetable=pick=>{real=pick;timetableVersion++;};
 export const timetable=()=>real;
 // A gate of a big terminal has its own flights. Asked for the whole terminal, answer with
