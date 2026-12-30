@@ -1393,7 +1393,7 @@ for (const f of walk('public/app-ext')) {
       'access/bongyang-guide.js': [],
       'access/train-guide.js': ['../abort.js', './rail-pairs.js', './rail-data.js', './link-pairs.js', './view.js', './plan.js', './train-change.js'],
       'access/train-change.js': ['../abort.js', './rail-transfer.js', './rail-data.js', './rail-change.js', './plan.js', './view.js'],
-      'access/rail-pairs.js': ['../abort.js', '../lookup.js', './rail-data.js', './link-pairs.js', './plan.js'],
+      'access/rail-pairs.js': ['../abort.js', '../lookup.js', './rail-data.js', './link-pairs.js', './plan.js', './bongyang-guide.js'],
       'access/link-guide.js': ['../abort.js', './coach-data.js', './link-pairs.js', './view.js', './plan.js'],
       'access/link-pairs.js': ['./plan.js'],
       'access/current.js': ['../abort.js', '../lookup.js', '../indexing.js', './nearby.js', './plan.js', './view.js'],
