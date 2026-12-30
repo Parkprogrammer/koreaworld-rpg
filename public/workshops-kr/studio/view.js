@@ -53,8 +53,8 @@ export function startStudio(K, place, valid, words, context) {
     const hint = note('');
     hint.setAttribute('aria-live', 'polite');
     const sliders = tools.map((name, i) => {
-      const label = el(body, 'label', L(name), 'display:grid;grid-template-columns:32% 1fr 28px;align-items:center;gap:6px;min-height:42px');
-      const input = el(label, 'input', '', 'accent-color:#17554d;min-width:0;width:100%;height:32px;touch-action:pan-y');
+      const label = el(body, 'label', L(name), 'display:grid;grid-template-columns:32% 1fr 28px;align-items:center;gap:6px;min-height:44px');
+      const input = el(label, 'input', '', 'accent-color:#17554d;min-width:0;width:100%;height:44px;margin:3px 0;touch-action:pan-y');
       input.type = 'range';
       [input.min, input.max] = limits[i];
       input.value = shape[i];
