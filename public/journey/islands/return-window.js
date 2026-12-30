@@ -21,7 +21,7 @@ export function before(line, deadline) {
 export function lastConnection(from, to, deadline = DAY - 1, exitOnly = false) {
   if (!Object.hasOwn(piers, from) || !Object.hasOwn(piers, to) ||
       !validMinute(deadline) || from === to) return null;
-  const destination = { from: to, start: deadline, legs: [] };
+  const destination = { from: to, start: deadline, depth: 0 };
   const best = new Map([[to, destination]]);
   const queue = [destination];
   let latest = -1;
@@ -38,20 +38,28 @@ export function lastConnection(from, to, deadline = DAY - 1, exitOnly = false) {
       const slot = before(inbound, limit);
       if (!slot || slot.start <= latest || (prior && prior.start >= slot.start)) continue;
       if (edge.to === from) latest = slot.start;
-      const legs = [{ ...inbound, ...slot }, ...route.legs];
-      const end = route.end ?? slot.end;
-      if (prior && prior.legs.length === legs.length) {
+      const depth = route.depth + 1;
+      // A layer is complete before any of its entries are expanded.
+      // Never mutate a shorter chain already referenced by another pier.
+      if (prior && prior.depth === depth) {
         prior.start = slot.start;
-        prior.end = end;
-        prior.legs = legs;
+        prior.end = slot.end;
+        prior.line = inbound;
+        prior.onward = route;
       } else {
-        const next = { from: edge.to, to, start: slot.start, end, legs };
+        const next = { from: edge.to, depth, start: slot.start, end: slot.end, line: inbound, onward: route };
         best.set(edge.to, next);
         queue.push(next);
       }
     }
   }
-  return best.get(from) ?? null;
+  const chosen = best.get(from);
+  if (!chosen) return null;
+  const legs = [];
+  for (let step = chosen; step.line; step = step.onward) {
+    legs.push({ ...step.line, start: step.start, end: step.end });
+  }
+  return { from, to, start: chosen.start, end: legs.at(-1).end, legs };
 }
 
 // Suggestions for a day out never change the player's clock or book.
