@@ -249,7 +249,14 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     list.classList.toggle('touch', touch);
     jumps.length = 0;
     list.innerHTML = groups.map(([title, rows, doing], i) => {
-      const found = !query || match(title) ? rows : rows.filter(([l, k]) => match(l) || match(k));
+      const found = !query || match(title) ? rows : rows.flatMap(row => {
+        const [label, description, places] = row;
+        if (match(label) || match(description)) return [row];
+        // A place can appear only on its button. Keep the original target
+        // with each result so filtering cannot redirect a click to a sibling.
+        const hits = doing && places?.filter(([name]) => name && match(name));
+        return hits?.length ? [[label, description, hits]] : [];
+      });
       if (!found.length) return '';
       const items = found.map(([l, k, to]) => {
         // a thing to do with a place: the row (one place) or its chips (several) jump there

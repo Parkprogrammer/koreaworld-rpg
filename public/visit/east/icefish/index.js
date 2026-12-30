@@ -9,7 +9,28 @@ import { visitor } from '../../../lib/visitor.js';
 import { sound, heard } from '../sound.js';
 import { solidsOf } from '../../../traffic-ext/moving-solids.js';
 
-const FIELD = 0, ROD = 1, LINE = 2, FISH = 3, BUOY = 4, CROWD = 5, { sin, cos, PI, hypot } = Math;
+const FIELD = 0, ROD = 1, LINE = 2, FISH = 3, BUOY = 4, CHAIR = 5, CROWD = 6, { sin, cos, PI, hypot } = Math;
+
+// The regular rod gesture equips a full-length casting rod. The festival
+// already draws the ice rod, so aim an empty hand at its real handle.
+// Seat height and joint targets are expressed in the current rig's units.
+const STOOL = .18, SEAT_BACK = .90;
+function holdRod(o) {
+  if (!o.seat) return;
+  const scale = o.seat.height / STOOL, angle = Math.atan2(.08, .12) - o.arg.pitch;
+  const weight = o.w;
+  o.w = 1;
+  o.spine(.06);
+  o.head(.38);
+  for (const side of ['L', 'R']) {
+    const k = side === 'L' ? 1 : -1;
+    o.foot(side, [k * .18 * o.scale, o.floor + .067 * o.scale, .54 * o.leg], [Math.SQRT1_2, 0, 0, Math.SQRT1_2], 1, [k * .48, .8, 1], true);
+  }
+  o.hand('L', { at: 'knee', level: true, off: [-.025, .02, -.025], palm: [-.1, -1, 0], fingers: [-.35, -.1, 1], pole: [.45, -1, .1], hand: 'rest' });
+  o.hand('R', { point: [0, o.arg.height * scale, (SEAT_BACK - .5) * scale], palm: [0, cos(angle), -sin(angle)], fingers: [-1, 0, 0], pole: [.9, -.5, -.1], hand: 'shaft', via: 'grip' });
+  o.w = weight;
+}
+
 export function create(K) {
   const paidToday = () => hasDay(K.kept, 'ticket', S.day.n);
   const { G } = K, F = { ...R.FIELD }, at = [F.x, F.z], g = { x: 0, z: 0 }, X = u => F.x + u, Z = v => F.z + v, feel = { cheer: 0, hop: 0, clap: 0, film: 0 };
@@ -49,7 +70,15 @@ export function create(K) {
         // strings of lamps for the night, with little paper fish
         T.lit = 1; for (let k = 0; k < 3; k++) for (let i = 0; i < 15; i++) { const x = -F.hw + 2 + i * 3.4, z = -18 + k * 14, y = 4.2 - .5 * sin(i / 14 * PI * 3) ** 2; T.skin(FIELD, [[x, y, z - .3, .02, .02, 0xffd890], [x, y, z, .07, .14, [0xff9a5a, 0xffe08a, 0x8fd0ff][i % 3]], [x, y, z + .22, .03, .05], [x, y, z + .36, .02, .1]], 5, false); } T.lit = 0; yield;
       }
-      T.skin(ROD, [[0, 0, 0, .014, .014, 0x2a5fa8], [0, .1, .12, .012], [0, .34, .5, .005, .005, 0xd9dde0]], 5, false).skin(LINE, [[0, 0, 0, .003, .003, 0xe8ecee], [0, -1, 0, .003]], 3, false);
+      // A folding stool travels with the angler in the same skinned mesh.
+      T.box(CHAIR, 0x315256, 0, STOOL - .018, 0, .37, .036, .29)
+        .box(CHAIR, 0x477477, 0, STOOL + .024, 0, .365, .05, .285);
+      for (const side of [-1, 1]) {
+        T.box(CHAIR, 0x1f333c, 0, .012, side * .118, .39, .024, .027);
+        for (const leg of [-1, 1]) T.box(CHAIR, 0xabb8b9, side * (.154 + leg * .011), .084, 0,
+          .02, .28, .02, { rx: leg * 1.04 });
+      }
+      T.skin(ROD, [[0, -.032, -.048, .016, .016, 0x23303d], [0, 0, 0, .014, .014, 0x2a5fa8], [0, .08, .12, .012], [0, .34, .5, .005, .005, 0xd9dde0]], 5, false).skin(LINE, [[0, 0, 0, .003, .003, 0xe8ecee], [0, -1, 0, .003]], 3, false);
       T.skin(FISH, [[0, 0, .17, .008, .012, 0x7d8a80], [0, 0, .1, .022, .034, 0x8f9a86], [0, 0, 0, .028, .044, 0xb9bfae], [0, 0, -.1, .014, .024, 0x9aa38f], [0, 0, -.17, .006, .045, 0x7d8a80]], 7, false); for (let i = 0; i < 5; i++) T.box(FISH, 0x4d5a56, .026, .004, .1 - i * .05, .008, .034, .014);
       T.skin(BUOY, [[0, 0, 0, .001, .001, 0xe03a2a], [0, .02, 0, .02, .02, 0xe03a2a], [0, .05, 0, .015, .015, 0xffffff], [0, .06, 0, .001]], 6); yield;
       // anglers sit at every other hole, looking into it
@@ -60,21 +89,36 @@ export function create(K) {
     step(S, dt) {
       if (!season && !practice) return;
       const p = S.P, open = live(); near = heard(p, F.x, F.z, 40); feel.cheer = Math.max(0, feel.cheer - dt); S.crowd.step(S.R, dt, open ? R.isNight(S.day) ? .5 : 1 : 0, feel);
-      if (!hole) return S.R.hide(ROD, 4);
+      if (!hole) return S.R.hide(ROD, CROWD - ROD);
       if (!seat.current()) { S.ride?.stop(); return; }
       checkSession();
       const e = hole.step(dt); if (e) told(e); const [hx, hz] = seat.hole, y = seat.top + .04, dive = hole.state === 'bite' ? .05 * sin(S.t * 40) : 0;
-      const s = sin(seat.yaw), c = cos(seat.yaw), rx = hx - s * .5, rz = hz - c * .5, tip = .34 + .25 * hole.lift + (hole.state === 'pull' ? .3 : 0) - dive; S.R.put(ROD, rx, y + .42 + tip - .34, rz, seat.yaw, hole.state === 'bite' ? .25 : -.35 * hole.lift);
-      S.R.put(LINE, hx, y + .42 + tip, hz, 0, 0, 0, Math.max(.05, .42 + tip + Math.min(.05, hole.lure))); const float = hole.state === 'wait' || hole.state === 'sink'; if (float || hole.state === 'bite') S.R.put(BUOY, hx, y - .03 - Math.abs(dive) + .06 * hole.lift, hz); else S.R.hide(BUOY);
+      S.R.put(CHAIR, hx - sin(seat.yaw) * SEAT_BACK, seat.top, hz - cos(seat.yaw) * SEAT_BACK, seat.yaw);
+      if (hole.t < .13) return S.R.hide(ROD, CHAIR - ROD); // settle into the seat first
+      // Pivot the field's short rod at the player's hand. The line starts
+      // at its last ring (0, .34, .5) and stays over the same hole.
+      const a = seat.yaw, pose = seat.pose;
+      const pull = hole.state === 'pull' ? .8 + .2 * Math.max(0, 1 - (hole.t - hole.last) * 4) : hole.lift;
+      const target = hole.state === 'bite' ? .17 : -.21 * pull;
+      pose.pitch += (target - pose.pitch) * Math.min(1, dt * 14);
+      pose.height = .46 - .18 * pose.pitch;
+      const gy = seat.top + pose.height, sp = sin(pose.pitch), cp = cos(pose.pitch);
+      S.R.put(ROD, hx - sin(a) * .5, gy, hz - cos(a) * .5, a, pose.pitch);
+      const reach = .5 * cp + .34 * sp - .5, ty = gy + .34 * cp - .5 * sp;
+      const drop = ty - y + Math.min(.05, hole.lure);
+      S.R.put(LINE, hx + sin(a) * reach, ty, hz + cos(a) * reach, a, Math.atan2(reach, drop), 0, hypot(reach, drop));
+      if (hole.state === 'wait' || hole.state === 'sink' || hole.state === 'bite') {
+        S.R.put(BUOY, hx, y - .03 - Math.abs(dive) + .06 * hole.lift, hz);
+      } else S.R.hide(BUOY);
       if (hole.state === 'pull' && hole.up >= R.PULL - 1 || hole.state === 'done') { flop += dt; S.R.put(FISH, hx, y + (hole.state === 'done' ? .32 : -.05), hz, seat.yaw + 1.2, -PI / 2 + .5 * sin(flop * 17), 0, hole.size / 34); } else S.R.hide(FISH);
     },
     offers(S, offer) {
       const p = S.P;
       if (S.ride) {
         const here = hole, use = () => { if (here === hole) press(); };
-        if (hole.state === 'skim') return offer(p.x, p.z, 1, '🥄', '살얼음 걷기 ({n}번 남음)', use, { n: hole.left });
+        if (hole.state === 'skim') return offer(p.x, p.z, 1, '🥄', '살얼음 걷어내기 ({n}번 남음)', use, { n: hole.left });
         if (hole.state === 'pull') return offer(p.x, p.z, 1, '🎣', '줄 당기기 ({n}번 남음)', use, { n: R.PULL - hole.up });
-        return offer(p.x, p.z, 1, ...{ sink: ['🎣', '미끼가 내려가는 중'], wait: ['🎣', '낚싯대 살짝 들기'],
+        return offer(p.x, p.z, 1, ...{ sink: ['🎣', '미끼가 내려가는 중'], wait: ['🎣', '1초마다 낚싯대 들기'],
           bite: ['❗', '지금 챔질!'], done: ['🐟', '다시 미끼 내리기'] }[hole.state], use);
       }
       if (!season && practice) return;
@@ -127,11 +171,13 @@ export function create(K) {
   function free(p, radius = 1.6) { let best = null, bd = radius; for (const h of R.HOLES) { const d = hypot(X(h[0]) - p.x, Z(h[1]) - p.z); if (d < bd && !S.crowd.F.some(f => f.on && hypot(f.x - h[0], f.z - h[1]) < .9)) { bd = d; best = h; } } return best; }
   function sitDown(q, trial = false) {
     if (S.ride || !K.onFoot() || !trial && (!live() || !paidToday())) return;
-    const p = S.P, a = Math.atan2(X(q[0]) - p.x, Z(q[1]) - p.z), x = X(q[0]) - sin(a) * .66, z = Z(q[1]) - cos(a) * .66;
+    const p = S.P, a = Math.atan2(X(q[0]) - p.x, Z(q[1]) - p.z), x = X(q[0]) - sin(a) * SEAT_BACK, z = Z(q[1]) - cos(a) * SEAT_BACK;
     const top = practice?.top ?? F.top, current = visitor(K);
-    hole = R.createHole(); seat = { hole: q, top, trial, current, day: S.day.n };
+    const pose = { height: .46, pitch: 0, poseRide(o) { if (S.ride?.act.arg === o.arg) holdRod(o); } };
+    hole = R.createHole();
+    seat = { hole: q, yaw: a, pose, top, trial, current, day: S.day.n };
     if (!startRide(S, {
-      sit: .18, doing: 'rod',
+      sit: STOOL, doing: 'hands_lap', arg: pose,
       place(dt, o) {
         if (!current()) return false;
         o.x = x; o.z = z; o.y = y0 + top; o.yaw = a;

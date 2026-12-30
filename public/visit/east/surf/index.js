@@ -182,8 +182,8 @@ export async function create(K) {
       },
     });
     if (!r) return; me = m; pose = ''; r.act.off = true; G().st.costume ||= suit; sound('slosh', .4);
-    K.say(S.touch ? '🌊 스틱을 앞으로 밀어 서퍼들이 기다리는 곳까지 저으세요. 물가로 돌아오면 내려요'
-      : '🌊 W를 눌러 서퍼들이 기다리는 곳까지 저으세요. 물가로 돌아오면 내려요');
+    K.say(S.touch ? '🌊 스틱을 위로 미세요. 서퍼들까지 저어 가세요. 해변에 닿으면 내려요.'
+      : '🌊 W를 길게 누르세요. 서퍼들까지 저어 가세요. 해변에 닿으면 내려요.');
   }
   function note(m) {
     const n = m.note, r = m.last;

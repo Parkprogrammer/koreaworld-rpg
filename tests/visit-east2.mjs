@@ -1,7 +1,7 @@
 // Ice fishing at Hwacheon, the snow festival of Taebaeksan, the light and boats of Woryeonggyo, Dano in Gangneung: calendar, handling, real map.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Matrix4, Vector3, Ray } from 'three';
+import { Matrix4, Vector3, Ray, Quaternion } from 'three';
 import { personDouble, rigs } from './helpers/person-double.mjs';
 import { visit, inBuilding, onRoad, wet } from './helpers/east-world.mjs';
 import { EAST } from '../public/visit/east/list.js';
@@ -64,6 +64,46 @@ for (const [id, ...at] of RUN) {
   w.go(w.pos.x + 3000, w.pos.z).run(1); assert.equal(w.shown.size, 0, id + ' is put away'); assert.equal(w.G.streamer.collider.extra.length, 0); w.P.dispose();
 }
 const open = async (id, ...at) => { const [, lat, lon, , load] = EAST.find(e => e[0] === id), w = await visit(id, load, lat, lon); w.set(...at).run(6); w.press = async (i, why = i) => { const o = w.offers().find(o => o.icon === i); assert.ok(o, `${id}: ${why}`); o.run(); await new Promise(r => setTimeout(r, 20)); }; w.sit = s => { for (let t = 0; t < s; t += .05) { w.G.st.seat?.(.05); w.run(.05); } }; return w; };
+// Compare the actual animated tip and both ends of the line in field space.
+function checkLine(w) {
+  const bones = w.mesh().skeleton.boneMatrices;
+  const on = (bone, y, z) => new Vector3(0, y, z).applyMatrix4(new Matrix4().fromArray(bones, bone * 16));
+  assert.ok(bones.subarray(16, 6 * 16).every(Number.isFinite), 'no invalid fishing transforms');
+  const foot = w.pos.clone().sub(w.mesh().position);
+  assert.ok(foot.distanceTo(on(5, 0, 0)) < .001, 'stool is under the player on the ice');
+  assert.ok(on(1, .34, .5).distanceTo(on(2, 0, 0)) < .001, 'line starts at the moving tip');
+  if (w.P.hole.state === 'wait' || w.P.hole.state === 'bite') {
+    const end = on(2, -1, 0), bob = on(4, 0, 0);
+    assert.ok(Math.hypot(end.x - bob.x, end.z - bob.z) < .001, 'line reaches the ice hole');
+  }
+}
+function checkGrip(w) {
+  const act = w.P.ride.act, mesh = w.mesh();
+  const rod = new Matrix4().fromArray(mesh.skeleton.boneMatrices, 16);
+  const handle = new Vector3().applyMatrix4(rod);
+  const shaft = new Vector3(0, .08, .12).transformDirection(rod);
+  for (const [rig, scale] of [['woman', .9], ['man', 1], ['heavy man in a puffer', 1.11]]) {
+    const p = personDouble({ body: rig === 'woman' ? 'f' : 'm' }, { rig, scale, seed: 2166136261 });
+    p.obj.position.copy(w.pos).sub(mesh.position);
+    p.obj.rotation.y = w.G.st.yaw;
+    p.acts.start(act.do, { side: act.side, arg: act.arg, seconds: 10 });
+    for (let i = 0; i < 15; i++) p.step(.05, 0, null, { sit: true, st: { seatHeight: act.sit } });
+    assert.ok(!p.acts.needs().some(n => n.name === 'fishing-rod'), rig + ' carries only the ice rod');
+    // Reconstruct the grip from the right hand's rest landmarks.
+    const { bones, marks } = rigs[rig], at = n => new Vector3().fromArray(bones[n + '.R'].p);
+    const fingers = at('Middle2').sub(at('Wrist'));
+    const normal = at('Index2').sub(at('Pinky2')).cross(fingers).normalize();
+    const axis = fingers.clone().cross(normal).normalize();
+    const wrist = p.joints['Wrist.R'], rot = wrist.getWorldQuaternion(new Quaternion())
+      .multiply(new Quaternion().fromArray(bones['Wrist.R'].q).invert());
+    const grip = fingers.multiplyScalar(.98).addScaledVector(normal, .03 * marks.size)
+      .multiplyScalar(scale).applyQuaternion(rot).add(wrist.getWorldPosition(new Vector3()));
+    assert.ok(p.obj.worldToLocal(handle.clone()).z * scale >= .39, rig + ' grip clear of the chest');
+    assert.ok(grip.distanceTo(handle) < .005, rig + ' grip on the short rod');
+    assert.ok(axis.applyQuaternion(rot).angleTo(shaft) < .03, rig + ' grip follows the tilt');
+    p.dispose();
+  }
+}
 // Start from the same app button a player sees, with no visit to the kiosk.
 for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [1, 10, 23, false], [1, 10, 10, true]]) {
   const w = await open('icefish', 2027, month, day, hour);
@@ -85,6 +125,12 @@ for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [
   for (let i = 0; i < 3; ++i) await w.press('🥄');
   w.sit(2.5);
   assert.equal(w.P.hole.state, 'wait');
+  checkLine(w);
+  if (month === 7) checkGrip(w);
+  w.offers()[0].run();
+  w.sit(.1);
+  checkLine(w);
+  if (month === 7) checkGrip(w);
   w.G.keys = new Set(['KeyW']);
   w.sit(.2);
   assert(!st.seat);
@@ -123,6 +169,7 @@ for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
   w.sit(2.7);
   for (let i = 0; i < 12 && w.P.hole.state === 'wait'; i++) { tap(); w.sit(.95); }
   assert.equal(w.P.hole.state, 'bite', edge);
+  checkLine(w);
   tap();
   for (let i = 0; i < Ice.PULL; ++i) {
     w.sit(.2);
@@ -130,6 +177,7 @@ for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
     tap();
   }
   assert.equal(w.P.hole.state, 'done', edge);
+  checkLine(w);
   assert.equal(w.K.kept.fish || 0, edge === 'paid' ? 1 : 0, edge);
   assert.equal(w.xp || 0, edge === 'paid' ? 45 : 0, edge);
   assert.equal(w.won, wallet); assert.equal(w.K.kept.voucher, redeemed);

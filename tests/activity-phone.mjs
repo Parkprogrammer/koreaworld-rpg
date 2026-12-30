@@ -112,6 +112,29 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
   await page.evaluate(() => step(45));
   const waiting = await snapshot();
   assert.deepEqual(waiting.slice(2), ['wait', 100000, true]);
+  // Follow the visible cues through one whole fish. Step the regular game
+  // loop between actual clicks/taps, without changing bite odds or timers.
+  assert.match(waiting[1], lang === 'ko' ? /1초/ : /second/);
+  for (let i = 0; i < 11 && (await snapshot())[2] === 'wait'; i++) {
+    await press(action);
+    await page.evaluate(() => step(20));
+  }
+  const bite = await snapshot();
+  assert.equal(bite[2], 'bite');
+  assert.match(bite[1], lang === 'ko' ? /챔질/ : /Strike now/);
+  await press(action);
+  await page.evaluate(() => step(5));
+  for (let n = 5; n > 0; n--) {
+    const pull = await snapshot();
+    assert.equal(pull[2], 'pull');
+    assert.ok(pull[1].includes(String(n)));
+    await press(action);
+    await page.evaluate(() => step(5));
+  }
+  assert.deepEqual((await snapshot()).slice(2), ['done', 100000, true]);
+  await press(action);
+  await page.evaluate(() => step(7));
+  assert.deepEqual((await snapshot()).slice(2), ['sink', 100000, true]);
   await page.evaluate(() => { __game.keys.add('KeyW'); step(10); __game.keys.clear(); });
   assert.equal((await snapshot())[4], false);
   // A day ticket from the selected gate takes the same visitor all the
@@ -143,6 +166,36 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
       assert.equal((await snapshot())[1], '환선굴에 들어가기');
     }
   }
+  if (!capture) {
+    // A place may only be named on a destination button, not in the title.
+    const markup = index.match(/<div id="topbar"[\s\S]*?(?=<div id="loading")/)[0];
+    await page.evaluate(async html => {
+      phone.toggle(false);
+      const host = document.createElement('div');
+      host.innerHTML = html;
+      host.hidden = true;
+      host.querySelector('#ph')?.remove();
+      document.body.append(host, host.querySelector('#ui-menu'));
+      const { createUi } = await import('/ui/menu.js');
+      const g = __game;
+      g.ui = createUi({ ...g, P: g.st.pos, anyOpen: () => false });
+      g.ui.open('help');
+    }, markup);
+    await page.locator('#ui-help [data-jump]').first().waitFor({ state: 'attached' });
+    const find = page.locator('#ui-help-find');
+    const choices = page.locator('#ui-help button.ui-go');
+    const total = await choices.count();
+    assert.ok(total > 100);
+    await find.fill('no-such-destination-497');
+    assert.equal(await choices.count(), 0);
+    await find.fill('');
+    assert.equal(await choices.count(), total);
+    await find.fill(lang === 'ko' ? '국립 제주 박물관' : 'jeju national museum');
+    assert.equal(await choices.count(), 1);
+    await press(choices.first());
+    await page.waitForFunction(() => __game.st.activityTrip?.name === '국립제주박물관');
+    assert.equal(await page.evaluate(() => __game.ui.isOpen), false);
+  }
   assert.deepEqual(errors, []);
 }
 async function main() {
@@ -155,6 +208,6 @@ async function main() {
       await page.close();
     }
   } finally { await browser.close(); }
-  console.log('[PASS] Activity app, ice fishing seat and two cave visits on one ticket');
+  console.log('[PASS] Activity app, first catch, two cave visits on one ticket and destination search');
 }
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) await main();
