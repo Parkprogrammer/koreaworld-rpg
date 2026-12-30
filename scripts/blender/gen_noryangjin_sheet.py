@@ -142,6 +142,7 @@ def plates(w, h, head, words, nx, ny, bg='#eef1ee'):
     return grain(im, 2, 4)
 add('plates0', plates(96, 112, '#1f5fb4', '제철 모둠회', 2, 3)); add('plates1', plates(160, 64, '#18345f', '포장 모둠회', 4, 1, '#26303c')); add('plates2', plates(96, 112, '#0f7a58', '오늘의 회', 2, 3, '#f6f4ec'))
 # signs of the restaurants upstairs
+for n, s, f in (('fee', '상차림 5,000원', 'goth'), ('menu0', '모둠회 매운탕', 'goth'), ('menu1', '초밥 회덮밥', 'do')): strip('m-' + n, s, f, 144, 34, 4)
 for n, v in SIGNS['front'].items(): strip('e-' + n, n, v[2], 150, 36, 4)
 # the same foam boxes after a few trips: tape, a strap, a label, brown marks
 for n, c in (('foamA', '#2f78c8'), ('foamB', '#c8453a')):
@@ -170,7 +171,7 @@ X0 = Y0 = x = y = 0
 for n, s, e in (('zone-live', '활어 판매장', 'Raw Fish Stores'), ('sale', '경매장', 'Auction Area')): # sky blue lit plates across the aisles
     im = Image.new('RGB', (192, 24), '#54bfe2'); d = ImageDraw.Draw(im); d.polygon([(0, 0), (42, 0), (34, 24), (0, 24)], fill='#eef7fa'); text(im, (3, 7, 34, 17), '노량진', 'goth', '#2b4f86'); text(im, (54, 3, 122, 21), s, 'goth', '#ffffff'); text(im, (128, 7, 186, 18), e, 'bold', '#ffffff'); add(n, im)
 for i, s in enumerate(['국내산', '1kg', '한 마리', '생물', '한 상자', '자연산', '제철', '수입산', '활', '손질', '특', '당일', '한 접시', '양식']): im = Image.new('RGB', (48, 32), '#f8f9f7'); d = ImageDraw.Draw(im); d.rectangle((0, 0, 47, 8), fill=('#1d55b0', '#c4252b', '#1f8a4a')[i % 3]); text(im, (4, 11, 44, 30), s, ('goth', 'jua')[i % 2], '#16181c'); add(f'tag{i}', im.resize((42, 28), 1))
-for i, (n, s, bg, ink) in enumerate([('up2', '2층 식당가', '#17335f', '#ffffff'), ('fee', '상차림 5,000원', '#f6eeda', '#a81f22'), ('gate', '수산시장 입구', '#e9e0c4', '#1d4f8f'), ('menu0', '모둠회 매운탕', '#f4f1ea', '#23262b'), ('menu1', '초밥 회덮밥', '#a81f22', '#f7f1e2')]): im = Image.new('RGB', (112, 28), bg); text(im, (7, 4, 105, 25), s, ('goth', 'goth', 'do', 'goth', 'do', 'jua')[i], ink); at(n, grain(im, 2, 3), X0 + i * 112, Y0 + 128)
+for i, (n, s, bg, ink) in enumerate([('up2', '2층 식당가', '#17335f', '#ffffff'), ('gate', '수산시장 입구', '#e9e0c4', '#1d4f8f')]): im = Image.new('RGB', (112, 28), bg); text(im, (7, 4, 105, 25), s, ('goth', 'do')[i], ink); at(n, grain(im, 2, 3), X0 + i * 112, Y0 + 128)
 for i, (n, s, bg, ink) in enumerate([('banner1', '노량진수산시장은', '#2f8fd0', '#ffffff'), ('banner2', '살아 숨쉬는 바다입니다', '#2a86c8', '#0d2c5c')]): im = Image.new('RGB', (224, 20 * 1), bg); text(im, (6, 1, 218, 19), s, 'goth', ink); at(n, im, X0 + i * 224, Y0 + 156)
 # big pictures of the void: lit posters of the sea, a banner about scales, a screen with a lake
 def sea(w, h, top, low, waves=True):

@@ -10,6 +10,7 @@ const lin = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.05
 export const LAMP = 240, LED = 243, WET = 230, WATER = 220, STEP = 210, TANK = 200, ROOF = 190;
 /** kinds of letters: unlit without an edge, then lit without an edge and with the edges of the trades; one more is the darker one on the narrow sides of a box */
 export const WORD = 150, WORDS = { bare: 152, live: 154, fresh: 156, shell: 158, frozen: 160, white: 162 }, rgb = s => parseInt(s.slice(1), 16);
+export const BOARDS = { fee: [0xf6eeda, 0xa81f22], menu0: [0xf4f1ea, 0x23262b], menu1: [0xa81f22, 0xf7f1e2] };
 export function piece(cells) {
   const pos = [], col = [], uv = [], idx = [], late = [], plain = cells.plain, P = [(plain[0] + plain[2]) / 2, (plain[1] + plain[3]) / 2];
   const T = {
@@ -62,6 +63,8 @@ export function piece(cells) {
         const g = cells['g-' + c]; if (!g) throw new Error('no letter ' + c); const wide = (g[2] - g[0]) * 1024 + 2, h = across ? v - u : room * .97, w = min((across ? room : b - a) * fill * (/\d/.test(c) ? .72 : 1), (wide - 10) / 36 * h * 1.05), x = across ? a + room * (i + .5) : (a + b) / 2, y = across ? (u + v) / 2 : v - room * (i + .5), W = w / 2 * wide / (wide - 10), H = h / 2 * 46 / 36;
         T.quad(at(x - W, y - H), at(x + W, y - H), at(x + W, y + H), at(x - W, y + H), hex, 1, 'g-' + c, kind); }); return T;
     },
+    /** small board with a line of letters: k names its colours in BOARDS and its line in the sheet */
+    board(k, x, y, z, w, h, s = 1) { const [g, i] = BOARDS[k]; return T.pic('foam2', x, y, z, w * s, h, { tilt: PI / 2, hex: g }).pic('m-' + k, x, y, z + s * .014, w * .97 * s, h * .97, { tilt: PI / 2, hex: i, kind: WORD }); },
     /** digits: '14' as pictures upright towards +z */
     digits(s, x, y, z, w, h, hex, back = false, kind = 255) { const n = s.length; [...s].forEach((q, i) => { const k = /\d/.test(q) ? 'd' + q : 'L' + q; T.pic(k, x + (i - (n - 1) / 2) * w * (back ? -1 : 1), y, z, w * (back ? -1 : 1) * 1, h, { tilt: PI / 2, hex, kind }); }); return T; },
   };
@@ -192,7 +195,7 @@ export function stock(cells) {
   [0, 1, 2].forEach(k => { S['frozen' + k] = make((T, l) => {
     const q = [['shrimp', 'squid', 'bluecrab', 'mackerel'], ['hairtail', 'octopus', 'shrimp', 'croaker'], ['kingcrab', 'shrimp', 'salmon', 'squid']][k]; if (!l) return far(T, ['foam2', ''], q, [], .6, .1, 'red' + [6, 0, 1][k]);
     for (const s of [-1, 1]) { const x = s * .54; T.box(0xf1f3f3, x, .06, -.52, 1.04, .74, .88, { skip: 'tb' }); for (const o of [0, 1]) heap(T, l, q[(s + 1) + o], x - .25 + o * .5, .62, -.52, .47, .8, { shade: .95 }); if (l) T.quad([x - .5, .8, -.1], [x + .5, .8, -.1], [x + .5, .8, -.94], [x - .5, .8, -.94], GLASS, 1, null, 40); if (l > 1) { T.box(0x33383c, x, .09, -.078, .92, .13, .012, { skip: 'kb' }); T.box(0xaeb6ba, x, .79, -.52, .035, .03, .88); T.box(0xaeb6ba, x, .78, -.095, 1.04, .035, .03).box(0xaeb6ba, x, .78, -.945, 1.04, .035, .03); T.box(0x2a63b5, x, .62, -.078, 1.03, .1, .008, { skip: 'kb' }); } tag(T, l, 3 + k + s, x + .2, .88, -.2, .13); }
-    for (let i = 0; i < 4; i++) { const n = 5 + (i * 3 + k) % 3; if (l < 2) T.box(WOOD, -.81 + i * .54, .02, -2.0, .52, n * .3, .46, { skip: 'b', wrap: l ? 'carton' : null }); else for (let j = 0; j < n; j++) T.box(WOOD, -.81 + i * .54 + .01 * ((j * 3 + i) % 3), .02 + j * .3, -2.0, .52, .292, .46, { skip: 'b', wrap: (i + j + k) % 4 ? 'carton' : 'foam', shade: .85 + .07 * ((i + j * 2) % 3) }); }
+    for (let i = 0; i < 4; i++) { const n = 5 + (i * 3 + k) % 3; if (l < 2) { T.box(WOOD, -.81 + i * .54, .02, -2.0, .52, n * .3, .46, { skip: l ? 'bfk' : 'bk' }); if (l) for (let j = 0; j < n; j++) T.pic((i + j + k) % 4 ? 'carton' : 'foam', -.81 + i * .54, .17 + j * .3, -1.77, .52, .29, { tilt: PI / 2, shade: .8 + .07 * ((i + j * 2) % 3) }); } else for (let j = 0; j < n; j++) T.box(WOOD, -.81 + i * .54 + .01 * ((j * 3 + i) % 3), .02 + j * .3, -2.0, .52, .292, .46, { skip: 'b', wrap: (i + j + k) % 4 ? 'carton' : 'foam', shade: .85 + .07 * ((i + j * 2) % 3) }); }
     bench(T, l, .66); scale(T, l, -.6, .02, -1.36); lamp(T, l, 0, 2.05, -.7, 1.7); hand(T, l, 8, -.4, 1.0, -.98, .5); flag(T, l, [6, 0, 1][k], .5, 1.0, -.96, .7); litter(T, l, k); if (l > 1) foam(T, l, -.84, 0, .24, 2, .46, .34);
   }); });
 
@@ -259,7 +262,7 @@ export function stock(cells) {
   // boards over the fronts of the restaurants: ground, name, number plate
   for (const n of new Set(EAT)) S['eat-' + n] = make(T => { const [g, i, , no, end] = FRONT[n], w = no ? 1.74 : end ? 1.84 : 2.1; T.pic('foam2', 0, 0, 0, 2.2, .62, { tilt: PI / 2, hex: rgb(g) }); T.pic('e-' + n, no ? .2 : end ? -.16 : 0, 0, .018, w, w * .24, { tilt: PI / 2, hex: rgb(i), kind: WORD }); if (end) T.pic('plain', .93, 0, .012, .34, .62, { tilt: PI / 2, hex: rgb(end) }); if (no) { T.pic('plain', -.88, 0, .012, .3, .34, { tilt: PI / 2, hex: 0xb59a55 }); T.word(String(no), (a, b) => [-.88 + a, b, .026], -.12, .12, -.12, .12, 0x1c1710); } });
   S.kitchen = make((T, l) => { // serving hatch at the back of a restaurant, 9 m wide
-    T.box(0xd9d4c8, 0, 0, 0, 8.6, 1.02, .5, { skip: 'b' }); T.box(0x8a5f38, 0, 1.02, 0, 8.7, .05, .62); if (!l) return; T.box(STEEL, 0, 0, -1.72, 8.4, .9, .6, { skip: 'b' }); T.box(STEEL, -1.5, 1.9, -1.6, 4.4, .5, .9); for (let i = 0; i < 6; i++) T.tub(0xa8adb0, -3.4 + i * .8, .9, -1.72, .19, .2, .26, 8, { lid: i % 2 ? 0x9a2a14 : 0xb9bec0, full: .9 }); for (let i = 0; i < 5; i++) T.box(WHITE, 1.4 + i * .5, 1.07, 0, .24, .06 + .05 * (i % 3), .24, { skip: 'b' }); T.pic('fee', -2.6, 1.3, .1, 1.2, .3, { tilt: 1.35 }); T.box(0xdfe4e6, 3.4, 0, -1.7, .8, 1.9, .7, { skip: 'b' });
+    T.box(0xd9d4c8, 0, 0, 0, 8.6, 1.02, .5, { skip: 'b' }); T.box(0x8a5f38, 0, 1.02, 0, 8.7, .05, .62); if (!l) return; T.box(STEEL, 0, 0, -1.72, 8.4, .9, .6, { skip: 'b' }); T.box(STEEL, -1.5, 1.9, -1.6, 4.4, .5, .9); for (let i = 0; i < 6; i++) T.tub(0xa8adb0, -3.4 + i * .8, .9, -1.72, .19, .2, .26, 8, { lid: i % 2 ? 0x9a2a14 : 0xb9bec0, full: .9 }); for (let i = 0; i < 5; i++) T.box(WHITE, 1.4 + i * .5, 1.07, 0, .24, .06 + .05 * (i % 3), .24, { skip: 'b' }); T.board('fee', -2.6, 1.24, .1, 1.2, .3); T.box(0xdfe4e6, 3.4, 0, -1.7, .8, 1.9, .7, { skip: 'b' });
   });
   return S;
 }
