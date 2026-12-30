@@ -95,8 +95,8 @@ export function bongyangWaypoints(page, day, limit = 16) {
 
 /** 시간표 보드가 필요한 UI가 한 번에 사용할 수 있는 봉양역 안내 묶음. */
 export function bongyangGuide(page, day, limit = 16) {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 64) throw Error('잘못된 경유지 제한');
   const departures = bongyangDepartures(page, day);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 64) throw Error('잘못된 경유지 제한');
   return Object.freeze({
     station: BONGYANG,
     day,
