@@ -41,23 +41,23 @@ export function along(pts) {
 export function off(pts, x, z) { let best = 1e9; for (let i = 1; i < pts.length; i++) { const [ax, az] = pts[i - 1], dx = pts[i][0] - ax, dz = pts[i][1] - az, t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); best = min(best, hypot(x - ax - dx * t, z - az - dz * t)); } return best; }
 
 export const rand = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-// what the shops sell, as often as in the street: words of the board, what lies in front
+// what the shops sell, as often as in the street
 export const TRADES = [
-  { id: 'toy', words: ['장난감', '완구 도매', '완구 나라', '어린이 선물'], n: 5 }, { id: 'pen', words: ['문구 도매', '사무용품', '문구 완구'], n: 5 }, { id: 'ball', words: ['체육사'], n: 1 },
-  { id: 'party', words: ['파티용품'], n: 1 }, { id: 'bag', words: ['가방', '캠핑 등산'], n: 2 }, { id: 'doll', words: ['캐릭터 인형', '열쇠고리'], n: 2 }, { id: 'book', words: ['교재 교구'], n: 1 },
+  { id: 'toy', n: 5 }, { id: 'pen', n: 5 }, { id: 'ball', n: 1 },
+  { id: 'party', n: 1 }, { id: 'bag', n: 2 }, { id: 'doll', n: 2 }, { id: 'book', n: 1 },
 ];
-const AWN = ['#1fa7a0', '#1f8f86', '#2f7fc4', '#f2c22e', '#e86a8a', '#d8344a', '#2e9b5e', '#efe9dc', '#7a5a3c', '#3aa6c9'], AWN2 = ['#f3f1ea', null, null, null, '#f6d3da', null, '#f3f1ea', '#8a6a48', null, null];
-const BOARD = [['#f3cf2c', '#7a1f1a'], ['#bfe3f2', '#1f4f8f'], ['#f3f3ee', '#d22b3a'], ['#f28a1f', '#ffffff'], ['#2c4a8f', '#ffffff'], ['#d9335a', '#ffffff'], ['#a7d8b5', '#1f5a3a'], ['#f6c7d3', '#7a2a5a'], ['#f3f3ee', '#1f7a4a'], ['#e9e4d4', '#2a2a2a'], ['#3aa06a', '#fff6c8']];
+// cloth of the awnings as in the street: green, pink and thin stripes, plain sheets in turquoise, blue, yellow, pink and red
+const AWN = ['awn0', '#1fa79c', 'awn1', '#2b86cf', '#f0bf2e', 'awn0', '#1f8a78', '#e8708c', 'awn2', '#c9303f', '#23b3b5', 'awn3', '#8f8780'];
 /** The bays of the toy street: { x, z, yaw (out of the wall), w, d, depth of the stand and of the awning, trade, colours, closed for good } */
 export function bays() {
   const out = [], r = rand(52), bag = TRADES.flatMap(t => Array(t.n).fill(t));
   WALLS.forEach(([x0, z0, x1, z1, d, s, h], w) => {
     const l = hypot(x1 - x0, z1 - z0), n = max(1, round(l / 4.1)), tx = (x1 - x0) / l, tz = (z1 - z0) / l; let nx = -tz, nz = tx; const m = along(LANE).at(s); if ((m.x - (x0 + x1) / 2) * nx + (m.z - (z0 + z1) / 2) * nz < 0) { nx = -nx; nz = -nz; }
     for (let i = 0; i < n; i++) {
-      const k = (i + .5) / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, t = bag[floor(r() * bag.length)], a = floor(r() * AWN.length), c = BOARD[floor(r() * BOARD.length)], dd = min(off(LANE, x + tx * l / n / 2, z + tz * l / n / 2), off(LANE, x - tx * l / n / 2, z - tz * l / n / 2), off(LANE, x, z));
+      const k = (i + .5) / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, t = bag[floor(r() * bag.length)], a = floor(r() * AWN.length), dd = min(off(LANE, x + tx * l / n / 2, z + tz * l / n / 2), off(LANE, x - tx * l / n / 2, z - tz * l / n / 2), off(LANE, x, z));
       // the stand is as deep as leaves the green lane and a step beside it free, at both of its corners
       let D = min(1.65, dd - 1.6); const clear = q => [-.5, 0, .5].every(e => off(LANE, x + tx * (l / n - .16) * e + nx * q, z + tz * (l / n - .16) * e + nz * q) > GREEN + .22); while (D > .3 && !clear(D)) D -= .05;
-      out.push({ id: `${w}-${i}`, x, z, yaw: atan2(nx, nz), w: l / n, d: dd, h, s, trade: t.id, word: t.words[floor(r() * t.words.length)], stand: D - .35, roof: max(1.3, min(2.5, dd - .95)), awn: AWN[a], awn2: AWN2[a], board: c, shut: r() < .1, look: r() });
+      out.push({ id: `${w}-${i}`, x, z, yaw: atan2(nx, nz), w: l / n, d: dd, h, s, trade: t.id, stand: D - .35, roof: max(1.3, min(2.5, dd - .95)), awn: AWN[a], shut: r() < .1, look: r() });
     }
   });
   return out;
@@ -72,10 +72,10 @@ export const prize = v => CAPSULE.prizes[min(CAPSULE.prizes.length - 1, floor(v 
 // ---- the fabric market
 export const DOORS = [{ x: 2597, z: -494.2, yaw: Math.PI, name: '종로 쪽 문' }, { x: 2664, z: -384, yaw: 0, name: '청계천 쪽 문' }];
 export const FLOORS = [
-  { id: 'b1', name: '지하 1층 커튼, 이불, 털실', short: '지하 1층', hours: 'yarn', words: ['커튼 이불', '털실', '수예'], kinds: ['bed', 'yarn', 'yarn'] },
-  { id: 'f1', name: '1층 단추, 레이스, 부자재', short: '1층', hours: 'cloth', words: ['단추 부자재', '레이스', '리본 끈', '지퍼'], kinds: ['button', 'lace', 'ribbon', 'button'] },
-  { id: 'f2', name: '2층 원단', short: '2층', hours: 'cloth', words: ['원단', '면 원단', '린넨', '모직 원단'], kinds: ['cloth', 'cloth', 'cloth', 'cloth'] },
-  { id: 'f5', name: '5층 액세서리 부자재', short: '5층', hours: 'beads', words: ['비즈', '액세서리', '구슬 참'], kinds: ['bead', 'bead', 'bead'] },
+  { id: 'b1', name: '지하 1층 커튼, 이불, 털실', short: '지하 1층', hours: 'yarn', kinds: ['bed', 'yarn', 'yarn'] },
+  { id: 'f1', name: '1층 단추, 레이스, 부자재', short: '1층', hours: 'cloth', kinds: ['button', 'lace', 'ribbon', 'button'] },
+  { id: 'f2', name: '2층 원단', short: '2층', hours: 'cloth', kinds: ['cloth', 'cloth', 'cloth', 'cloth'] },
+  { id: 'f5', name: '5층 액세서리 부자재', short: '5층', hours: 'beads', kinds: ['bead', 'bead', 'bead'] },
 ];
 export const CLOTH = [ // [name, colour, won for one 마 (91 cm)]
   ['쑥색 린넨', '#7d8a5c', 6000], ['올리브 린넨', '#6d7448', 6000], ['연두 린넨', '#9aa86a', 6000], ['남색 모직', '#27324f', 12000], ['먹색 모직', '#34373d', 12000], ['잉크색 모직', '#1f3f5f', 12000],

@@ -5,54 +5,55 @@
 import { openHall } from '../places/hall.js';
 import { sideCard } from '../god/visit.js';
 import { gameDay } from '../lib/game-day.js';
-import { builder, cell, letGo, P, paint, shade } from './dongdaemun-art.js';
+import { builder, letGo, paint, shade } from './dongdaemun-art.js';
 import { CARTON, CLOTHS, bolt, cartons, pick } from './dongdaemun-things.js';
 import { CLOTH, ERRAND, FLOORS, HALL, LIFT, MA, START, hallHit, isOpen, errandOf, price, rand, stalls } from './dongdaemun-rules.js';
-const { PI, sin, cos, round, hypot, floor, random } = Math, won = n => n.toLocaleString('ko-KR');
-const STALLS = stalls(), PIC = { bed: P.cloth, yarn: P.wool, button: P.tray, lace: P.ribbon, ribbon: P.ribbon, cloth: P.cloth, bead: P.tray };
+const { PI, sin, cos, round, hypot, floor, random, min } = Math, won = n => n.toLocaleString('ko-KR');
+const STALLS = stalls(), PIC = { bed: ['beds', 'drapes', 'beds'], yarn: ['yarn', 'yarn', 'yarn'], button: ['tubes', 'tubes', 'ribbon'], lace: ['ribbon', 'drapes', 'swatch'], ribbon: ['ribbon', 'ribbon', 'tubes'], cloth: ['bolts', 'swatch', 'rolls'], bead: ['charms', 'strings', 'charms'] },
+  BOARD = { bed: [3], yarn: [4], button: [5, 8], lace: [6], ribbon: [7], cloth: [0, 1, 2], bead: [10] };
 const LINES = { b1: ['커튼은 창 크기부터 재 오세요', '털실은 같은 번호로 한 번에 사세요'], f1: ['단추는 열 개씩 묶어 팔아요', '레이스 폭 보여 드릴까요?'], f2: ['견본 떼어 가셔도 돼요', '한 마부터 끊어 드려요', '원단은 창고에서 바로 와요'], f5: ['바구니에 골라 담으세요', '고리는 저쪽 벽에 있어요'] };
 /** which cloth a stall of the second floor sells: twelve kinds, each at one stall, the others mixed */
 export const clothAt = i => { const k = (i * 5 + 3) % 48; return k < CLOTH.length ? k : -1; };
 const shutAt = (f, i) => rand(f * 97 + i * 13 + 5)() < .08 && !(f === 2 && clothAt(i) >= 0);
 
-function floorMesh(THREE, f, mat) {
-  const B = builder(THREE), F = FLOORS[f], r = rand(50 + f), H = HALL, hi = H.high; B.at(0, 0, 0);
+export function floorMesh(THREE, f, mat) {
+  const B = builder(THREE, 'cloth'), F = FLOORS[f], r = rand(50 + f), H = HALL, hi = H.high; B.at(0, 0, 0);
   // floor, yellow lines, ceiling with lamps and cool air outlets, end walls
-  for (const [x0, x1, z0, z1] of [...H.cross.map(c => [-H.x, H.x, ...c]), ...H.lanes.flatMap(l => [[l - 1.2, l + 1.2, 2.6, 15.8], [l - 1.2, l + 1.2, 18.2, 31.4]])]) { const a = round((x1 - x0) / 1.25), b = round((z1 - z0) / 1.3), dx = (x1 - x0) / a, dz = (z1 - z0) / b; for (let i = 0; i < a; i++) for (let k = 0; k < b; k++) B.flat(x0 + (i + .5) * dx, 0, z0 + (k + .5) * dz, dx, dz, f === 1 ? '#f2efe8' : '#e6e1d6', cell(P.floor)); }
+  for (const [x0, x1, z0, z1] of [...H.cross.map(c => [-H.x, H.x, ...c]), ...H.lanes.flatMap(l => [[l - 1.2, l + 1.2, 2.6, 15.8], [l - 1.2, l + 1.2, 18.2, 31.4]])]) { const a = round((x1 - x0) / 1.25), b = round((z1 - z0) / 1.3), dx = (x1 - x0) / a, dz = (z1 - z0) / b; for (let i = 0; i < a; i++) for (let k = 0; k < b; k++) B.flat(x0 + (i + .5) * dx, 0, z0 + (k + .5) * dz, dx, dz, f === 1 ? '#f2efe8' : '#e6e1d6', B.pic('floor')); }
   for (const l of H.lanes) for (const s of [-1, 1]) for (const [a, b] of [[2.6, 15.8], [18.2, 31.4]]) B.flat(l + s * (H.wide / 2 - .1), .006, (a + b) / 2, .1, b - a, '#d9b13a');
-  B.quad([-H.x, hi, 0], [H.x, hi, 0], [H.x, hi, H.z1], [-H.x, hi, H.z1], '#e9e4d6'); for (const l of H.lanes) for (let z = 1.2; z < H.z1; z += 1.75) { const p = k => [l + cos(k / 8 * PI * 2) * .13, hi - .012, z + sin(k / 8 * PI * 2) * .13]; for (let k = 0; k < 8; k += 2) B.quad([l, hi - .012, z], p(k), p(k + 1), p(k + 2), '#fffaf0', null, true); }
+  B.quad([-H.x, hi, 0], [H.x, hi, 0], [H.x, hi, H.z1], [-H.x, hi, H.z1], '#f8f6f0'); for (const l of H.lanes) for (let z = 1.2; z < H.z1; z += 1.75) { const p = k => [l + cos(k / 8 * PI * 2) * .13, hi - .012, z + sin(k / 8 * PI * 2) * .13]; for (let k = 0; k < 8; k += 2) B.quad([l, hi - .012, z], p(k), p(k + 1), p(k + 2), '#fffaf0', null, true); }
   for (const l of H.lanes) for (const z of [9, 25]) { B.box(l + .55, hi - .03, z, .84, .03, .84, '#f4f2ea', { sides: 'flrbu' }); B.box(l + .55, hi - .035, z, .4, .01, .4, '#8f918f', { sides: 'u' }); } for (const [a, b] of H.cross) for (let x = -11; x < 12; x += 4.4) B.box(x, hi - .05, (a + b) / 2, 1.2, .05, .16, '#fffdf4', { sides: 'flrbu', glow: true });
   B.quad([-H.x, 0, 0], [H.x, 0, 0], [H.x, hi, 0], [-H.x, hi, 0], '#efece2').quad([H.x, 0, H.z1], [-H.x, 0, H.z1], [-H.x, hi, H.z1], [H.x, hi, H.z1], '#efece2'); for (const [a, b] of H.cross) for (const s of [-1, 1]) B.side(s * H.x, 0, (a + b) / 2, b - a, hi, -s, '#e6e2d6');
   // the way out and the lift on the near wall, a plan of the floor between them
   B.box(START.x, 0, .06, 2.6, 2.4, .1, '#2a2c2f', { sides: 'flrt' }).face(START.x, .05, .13, 2.3, 2.25, '#b9cfdc', null, true); for (const x of [-1.2, 0, 1.2]) B.box(START.x + x, 0, .14, .07, 2.35, .06, '#c9ccce', { sides: 'flr' });
-  B.box(LIFT.x, 0, .06, 2.2, 2.45, .1, '#8f9497').face(LIFT.x - .5, 0, .13, .98, 2.2, '#c6cacc').face(LIFT.x + .5, 0, .13, .98, 2.2, '#bcc0c3').box(LIFT.x + 1.35, 1.05, .05, .16, .3, .05, '#3a3d41', { sides: 'flrt' }); B.box(LIFT.x, 2.5, .08, 1.5, .34, .06, '#1f5f9f'); if (f) B.word(F.short[0], LIFT.x - .16, 2.53, .12, .27, .4, '#ffffff').word('층', LIFT.x + .16, 2.53, .12, .27, .4, '#ffffff'); else B.word('지하', LIFT.x, 2.53, .12, .27, .8, '#ffffff');
-  B.box(5.4, .9, .05, 2.4, 1.3, .05, '#f7f5ee').box(5.4, 2.24, .06, 2.4, .32, .06, '#1f5f9f').word('동대문종합시장', 5.4, 2.28, .1, .24, 2.2, '#ffffff'); for (let k = 0; k < 24; k++) B.face(4.5 + (k % 8) * .26, 1.05 + floor(k / 8) * .36, .08, .22, .28, ['#cfe0ee', '#f0d9a0', '#d8e6c8'][k % 3]);
+  B.box(LIFT.x, 0, .06, 2.2, 2.45, .1, '#8f9497').face(LIFT.x - .5, 0, .13, .98, 2.2, '#c6cacc').face(LIFT.x + .5, 0, .13, .98, 2.2, '#bcc0c3').box(LIFT.x + 1.35, 1.05, .05, .16, .3, .05, '#3a3d41', { sides: 'flrt' }); B.box(LIFT.x, 2.5, .08, 1.5, .34, .06, '#1f5f9f'); B.face(LIFT.x, 2.5, .115, 1.5, .34, '#f4f2ea'); if (f) B.number(F.short[0], LIFT.x - .13, 2.52, .12, .3).face(LIFT.x + .14, 2.52, .12, .25, .3, '#ffffff', B.pic('digits', 280 / 384, 0, 320 / 384, 1)); else B.face(LIFT.x, 2.52, .12, .4, .3, '#ffffff', B.pic('digits', 320 / 384, 0, 1, 1));
+  B.box(5.4, .9, .05, 2.4, 1.3, .05, '#f7f5ee').board('cloth-11', 5.4, 2.24, .03, 2.4, { deep: .05 }); for (let k = 0; k < 24; k++) B.face(4.5 + (k % 8) * .26, 1.05 + floor(k / 8) * .36, .08, .22, .28, ['#cfe0ee', '#f0d9a0', '#d8e6c8'][k % 3]);
   // ---- the stalls
   STALLS.forEach((q, i) => {
     B.at(q.x, 0, q.z, q.yaw); const w = q.w, d = q.d, t = F.kinds[i % F.kinds.length], shut = shutAt(f, i), blue = (i * 7 + f) % 5 < 2, own = f === 2 ? clothAt(i) : -1;
     for (const s of [-1, 1]) B.quad([s * w / 2, 0, -d], [s * w / 2, 0, 0], [s * w / 2, hi, 0], [s * w / 2, hi, -d], '#ddd8ca');
-    B.box(0, 2.34, .02, w, .42, .1, blue ? '#2f6ba8' : '#efe7cf', { sides: 'flrtbu' }).word(F.words[i % F.words.length], -.2, 2.4, .08, .27, w * .6, blue ? '#ffffff' : '#2f4f7f'); B.face(0, 2.76, .02, w, hi - 2.76, '#e6e1d2');
+    const kinds = BOARD[t], name = 'cloth-' + kinds[i % kinds.length], sw = min(2, w - 1.1); B.box(0, 2.34, .02, w, .5, .1, blue ? '#4a7fae' : '#e9e1cb', { sides: 'flrtbu' }).face(0, 2.84, .02, w, hi - 2.84, '#e6e1d2').board(name, -.25, 2.35, .07, sw, { deep: .035, h: .48 });
     // number of the stall on a small hanging sign
-    const no = String(i + 1), nx = w / 2 - .34; B.box(nx, 2.0, .2, .04, .24, .4, '#f7f5ee', { sides: 'flrtbu' }); for (const [s, c] of [-1, 1].map(s => [s, B.to(nx + s * .024, 0, .2)])) { B.at(c[0], 0, c[2], q.yaw + s * PI / 2); [...no].forEach((n, k) => B.word(n, (k - (no.length - 1) / 2) * .13, 2.02, 0, .2, .3, '#2f4f7f', false)); } B.at(q.x, 0, q.z, q.yaw);
-    if (shut) { for (const s of [-1, 1]) B.face(s * w / 4, 0, -.04, w / 2, 2.34, '#4f7fae', cell(P.shutter)); return; }
-    const wall = t === 'button' || t === 'bead' ? P.tray : PIC[t], hang = t === 'cloth' ? P.swatch : t === 'bead' ? P.hang : t === 'lace' ? P.ribbon : null;
-    for (let k = 0; k < 2; k++) B.face(-w / 4 + k * w / 2, .06, -d + .32, w / 2 - .04, hi - .3, '#ffffff', cell(wall)); for (const s of [-1, 1]) { B.side(s * (w / 2 - .3), .06, -d / 2 - .1, d - .7, 2.2, -s, '#ffffff', cell(s > 0 && t === 'cloth' ? P.cloth : wall)); B.box(s * (w / 2 - .15), 0, -.48, .3, 2.3, .06, '#cfc9ba', { sides: 'f' }); }
+    const no = String(i + 1), nx = w / 2 - .34; B.box(nx, 2.0, .2, .04, .24, .4, '#f7f5ee', { sides: 'flrtbu' }); for (const [s, c] of [-1, 1].map(s => [s, B.to(nx + s * .024, 0, .2)])) { B.at(c[0], 0, c[2], q.yaw + s * PI / 2); B.number(no, 0, 2.02, 0, .2); } B.at(q.x, 0, q.z, q.yaw);
+    if (shut) { for (const s of [-1, 1]) B.face(s * w / 4, 0, -.04, w / 2, 2.34, '#6f9fc4', B.pic('shutter')); return; }
+    const [back, sideA, sideB] = PIC[t], hh = min(hi - .15, B.size(back)[1]); B.wall(back, 0, .04, -d + .3, w - .06, hh, r()); if (hh < hi - .4) B.wall(back, 0, .06 + hh, -d + .3, w - .06, hi - .1 - hh, r()); for (const s of [-1, 1]) { let y = .04; for (let row = 0; y < hi - .2 && row < 3; row++) { const n = row ? row % 2 ? pick(r, PIC[t]) : back : s > 0 ? sideA : sideB, [pw, ph] = B.size(n), h = min(ph, hi - .1 - y); let z = -d + .3, u = r(); while (z < -.52) { const e = min(-.5 - z, (1 - u) * pw); B.side(s * (w / 2 - .2), y, z + e / 2, e, h, -s, '#ffffff', B.pic(n, u, 0, u + e / pw, h / ph)); z += e; u = 0; } y += h + .02; } B.box(s * (w / 2 - .11), 0, -.48, .22, 2.32, .06, '#cfc9ba', { sides: 'f' }); }
     B.quad([-w / 2, .003, 0], [w / 2, .003, 0], [w / 2, .003, -d], [-w / 2, .003, -d], '#b9b2a2'); for (const x of [-.7, .7]) B.box(x, hi - .06, -d / 2, .9, .05, .16, '#fffdf4', { sides: 'flrbu', glow: true });
     // a table to the front with drawers, goods on it by trade, a gap where the merchant stands
     const g = i % 2 ? 1 : -1, tw = w - 1.15, tx = -g * .5;
     if (t === 'cloth') {
-      B.box(tx, 0, -.42, tw, .5, .7, '#d8cfba'); const n = 5; for (let k = 0; k < n; k++) { const h = own >= 0 && k < 3 ? CLOTH[own][1] : pick(r, CLOTHS), x = tx - tw / 2 + tw * (k + .5) / n, hh = .3 + r() * .42; for (let e = 0; e < 3; e++) B.box(x + (r() - .5) * .03, .5 + hh * e / 3, -.42, tw / n - .04, hh / 3 - .012, .62, shade(own >= 0 && k < 3 ? h : pick(r, [h, h, pick(r, CLOTHS)]), .92 + r() * .16)); }
-      for (let k = 0; k < 4; k++) bolt(B, g * (w / 2 - .16) - g * k * .0, -.9 - k * .24, 1.5 + r() * .4, .05, own >= 0 && k < 2 ? CLOTH[own][1] : pick(r, CLOTHS), .085); for (const s of [-1, 0, 1]) B.face(tx + s * tw / 3, 1.42, -.1, tw / 3 - .06, .86, '#ffffff', cell(P.swatch, 0, 0, .75, .66)); B.rod([tx - tw / 2, 2.29, -.1], [tx + tw / 2, 2.29, -.1], .012, .012, 4, '#9a9c9d');
+      B.box(tx, 0, -.42, tw, .5, .7, '#d8cfba', { sides: 'lrt' }).wall('bolts', tx, 0, -.065, tw, .5, r()); const n = 4; for (let k = 0; k < n; k++) { const h = own >= 0 && k < 3 ? CLOTH[own][1] : null, x = tx - tw / 2 + tw * (k + .5) / n, hh = .3 + r() * .42; let y = .5; const c = pick(r, CLOTHS); while (y < .5 + hh) { const e = .045 + r() * .03; B.box(x + (r() - .5) * .03, y, -.42, tw / n - .04, e - .006, .62, shade(h || (r() < .5 ? c : pick(r, CLOTHS)), .92 + r() * .16)); y += e; } }
+      for (let k = 0; k < 4; k++) bolt(B, g * (w / 2 - .16), -.9 - k * .24, 1.5 + r() * .4, .05, own >= 0 && k < 2 ? CLOTH[own][1] : pick(r, CLOTHS), .085); B.face(tx, 1.5, -.1, min(1.45, tw), .74, '#ffffff', B.pic('swatch', .02, .52, .98, 1));
       if (own >= 0) B.quad([tx - .3, .72, -.06], [tx + .3, .72, -.06], [tx + .3, 1.3, -.09], [tx - .3, 1.3, -.09], CLOTH[own][1]);
     } else {
-      B.box(tx, 0, -.42, tw, .78, .7, '#f3f1ea'); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) B.box(tx - tw / 3 + a * tw / 3, .08 + b * .23, -.055, tw / 3 - .06, .2, .02, '#e2ded2', { sides: 'ft' }).box(tx - tw / 3 + a * tw / 3, .16 + b * .23, -.035, .1, .025, .02, '#8a8d8f', { sides: 'ft' });
-      const p = t === 'bed' ? P.cloth : t === 'yarn' ? P.wool : t === 'lace' || t === 'ribbon' ? P.ribbon : P.tray; for (let k = 0; k < 2; k++) B.quad([tx - tw / 2 + k * tw / 2, .8, -.08], [tx + k * tw / 2, .8, -.08], [tx + k * tw / 2, 1.02, -.76], [tx - tw / 2 + k * tw / 2, 1.02, -.76], '#ffffff', cell(p, 0, 0, 1, .7));
-      if (hang) for (const s of [-1, 1]) { B.face(tx + s * tw / 4, 1.5, -.12, tw / 2 - .1, .78, '#ffffff', cell(hang, 0, 0, 1, .8)); B.rod([tx - tw / 2, 2.29, -.12], [tx + tw / 2, 2.29, -.12], .012, .012, 4, '#9a9c9d'); }
+      B.box(tx, 0, -.42, tw, .78, .7, '#f3f1ea'); if (t !== 'bead') for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) B.box(tx - tw / 3 + a * tw / 3, .08 + b * .23, -.055, tw / 3 - .06, .2, .02, '#e2ded2', { sides: 'ft' }).box(tx - tw / 3 + a * tw / 3, .16 + b * .23, -.035, .1, .025, .02, '#8a8d8f', { sides: 'ft' });
+      const p = t === 'bed' || t === 'yarn' ? null : 'beads'; if (p) B.heap(p, tx, tw, -.76, .98, -.08, .8, r()); else B.quad([tx - tw / 2, .8, -.08], [tx + tw / 2, .8, -.08], [tx + tw / 2, .98, -.76], [tx - tw / 2, .98, -.76], '#efe9dc');
+      // what hangs at the front, open below so that the stall can be seen
+      if (t === 'bead') B.wall('strings', tx, .05, -.04, tw, .68, r()); if (t === 'lace' || t === 'bead') { B.wall(t === 'bead' ? 'charms' : 'swatch', tx, 1.72, -.12, tw, .56, r()); B.rod([tx - tw / 2, 2.29, -.12], [tx + tw / 2, 2.29, -.12], .012, .012, 4, '#9a9c9d'); }
       if (t === 'bed') for (let k = 0; k < 4; k++) B.box(tx - tw / 3 + (k % 2) * tw / 2, 1.02 + floor(k / 2) * .2, -.45, tw / 2.4, .19, .5, pick(r, ['#e9e0c9', '#c98f9a', '#93a7b8', '#efece2', '#7c3a3e']));
-      if (t === 'yarn') for (let k = 0; k < 3; k++) B.box(tx - tw / 3 + k * tw / 3, .98, -.3, .36, .24, .3, pick(r, CARTON), { top: cell(P.wool, .1, .1, .5, .5) });
+      if (t === 'yarn') for (let k = 0; k < 3; k++) B.box(tx - tw / 3 + k * tw / 3, .98, -.3, .36, .24, .3, pick(r, CARTON), { front: B.pic('box1'), top: B.pic('yarn', .1, .02, .34, .16) });
     }
     if (i % 6 === 4) B.rod([g * (w / 2 - .52), 0, -.72], [g * (w / 2 - .52), .44, -.72], .17, .16, 8, '#2f6fb0', '#3a7fc0');
-    if (i % 5 === 2) cartons(B, r, g * (w / 2 - .3), .2, 2 + i % 2, CARTON, .4);
+    if (i % 5 === 2) cartons(B, r, g * (w / 2 - .3), .2, 2 + i % 2, null, .4);
   });
   return B.mesh('dongdaemun-hall-' + F.id, mat);
 }
@@ -79,7 +80,7 @@ export async function enter(kit) {
   const plan = {
     group: root, start: { ...START, yaw: 0 }, exits: [{ x: START.x, z: .7, r: 1.3, label: '밖으로 나가기' }], hit: (x, z) => hallHit(x, z), block: (x, y, z) => y > HALL.high - .1 || y < .1 || hallHit(x, z), camMax: 3.4, exposure: .86, sky: ['#fffbf2', '#d6cfc2', 2.7], back: '#d8d2c4', lights: [], people: [],
     tick(dt) { for (const q of S.people || []) { const p = q.room; if (!p?.walk || q.held) continue; p.z += p.walk.dir * p.walk.v * dt; if (p.z > p.walk.b || p.z < p.walk.a) { p.walk.dir *= -1; p.x = 2 * HALL.lanes.reduce((a, b) => Math.abs(b - p.x) < Math.abs(a - p.x) ? b : a) - p.x; } p.yaw = p.walk.dir > 0 ? 0 : PI; } if (S.talk) { E.bubble(S.talk, dt); if (!S.talk.el) S.talk = null; } if ((S.say -= dt) < 0) { S.say = 11; const at = S.hall?.at, who = at && (S.people || []).filter(q => q.room?.stall != null && hypot(q.room.x - at.x, q.room.z - at.z) < 5)[0]; if (who && !S.busy) tell(who, LINES[FLOORS[S.level].id][floor(random() * LINES[FLOORS[S.level].id].length)]); } },
-    near, dispose() { inside = null; kit.signal.removeEventListener('abort', off); if (S.talk) { S.talk.el?.remove(); } mat?.dispose(); letGo(); },
+    near, dispose() { inside = null; kit.signal.removeEventListener('abort', off); if (S.talk) { S.talk.el?.remove(); } mat?.dispose(); if (mat) letGo('cloth'); },
   };
   const merchant = i => (S.people || []).find(q => q.room?.stall === i), kept = () => kit.kept;
   const card = (html, list, run) => sideCard(html, list.map(t => ({ t })), run, '다음에', '', quit.signal), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), head = (a, b) => `<h4>${esc(L(a))}</h4><p>${esc(b)}</p>`;
@@ -113,7 +114,7 @@ export async function enter(kit) {
   function beads(q) { const N = ['별', '하트', '달', '곰', '진주', '구름', '꽃', '물방울', '리본'], r = rand(day() * 31 + q.i), a = N[floor(r() * 3)], b = N[3 + floor(r() * 3)], c = N[6 + floor(r() * 3)], mix = [[a, b], [b, c], [c, a]]; card(head('구슬 열쇠고리', L('어떤 구슬을 꿸까요? 하나에 4,000원')), mix.map(m => L(m[0]) + ', ' + L(m[1])), i => string(q, mix[i])); }
   const string = act(async (q, m) => { const who = merchant(q.i); if (!await kit.pay(4000, live)) return void (live() && tell(who, '돈이 조금 모자라네요')); (kept().rings ||= []).push(m.join('+')); kept().rings = kept().rings.slice(-12); kit.save(); K.cue('card_pay', .3); if (!live()) return; tell(who, '고리는 제가 채워 드릴게요'); K.say('{a}, {b} 구슬 열쇠고리를 만들었어요', { a: L(m[0]), b: L(m[1]) }); });
 
-  inside = S; const hall = await openHall(K, { name: '동대문종합시장', build: () => { mat = paint(THREE, U); show(1); return plan; }, onEnter(H) { S.hall = H; S.people = H.people(folk()); tell(S.people.find(q => q.room?.tailor), '저기요, 심부름 하나 해 주실래요?'); }, onExit() { quit.abort(); }, guards: true }).catch(e => { inside = null; throw e; });
-  if (!hall) { inside = null; kit.signal.removeEventListener('abort', off); } return hall;
+  inside = S; mat = paint(kit, 'cloth', U); const seen = await mat.userData.ready.then(() => true, () => false); if (!seen || quit.signal.aborted) { off(); if (!seen) kit.say('문이 잠깐 안 열려요. 조금 있다가 다시 와 주세요'); kit.signal.removeEventListener('abort', off); inside = null; mat.dispose(); letGo('cloth'); return null; } const hall = await openHall(K, { name: '동대문종합시장', build: () => { show(1); return plan; }, onEnter(H) { S.hall = H; S.people = H.people(folk()); tell(S.people.find(q => q.room?.tailor), '저기요, 심부름 하나 해 주실래요?'); }, onExit() { quit.abort(); }, guards: true }).catch(e => { inside = null; throw e; });
+  if (!hall) { if (inside === S) { mat.dispose(); letGo('cloth'); } inside = null; kit.signal.removeEventListener('abort', off); } return hall;
 }
 export const current = () => inside;
