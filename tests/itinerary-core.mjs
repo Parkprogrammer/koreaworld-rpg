@@ -172,3 +172,26 @@ const excursion = planTrip(yanggu, photos, 30000, 5);
 assert.equal(excursion.legs.length, 5);
 assert.ok(excursion.total <= 60000);
 assert.equal(new Set(excursion.legs.map(l => l.stop.name)).size, 5);
+
+// More than eight options used to leave the automatic route one short
+// even when five distinct stops with the requested activities fit.
+for (const [city, mask] of [
+  ['전남 여수시', DISCOVERY], ['전남 해남군', DISCOVERY | VIEW],
+  ['경북 문경시', DISCOVERY], ['충남 부여군', DISCOVERY],
+]) {
+  const origin = origins.get(city);
+  const points = nearbyStops(cd, { origin, radius: 30000, mask, date: fixed });
+  const trip = planTrip(origin, points, 30000, 5);
+  assert.equal(trip.legs.length, 5, city);
+  assert.ok(trip.total <= 60000);
+  assert.equal(trip.legs.reduce((bits, l) => bits | l.stop.mask, 0), mask);
+  const keys = trip.legs.map(l => l.stop.key);
+  assert.equal(new Set(keys).size, 5);
+  assert.deepEqual(restoreTrip(origin, points, 30000, 5, keys), trip);
+}
+
+// The last bit of a 16-point set must still block the same marker.
+const repeats = Array.from({ length: 16 }, (_, i) => ({
+  name: 'same', key: String(i), x: i * 200, z: 0, mask: PHOTO,
+}));
+assert.equal(planTrip(start, repeats, 5000, 5).legs.length, 1);

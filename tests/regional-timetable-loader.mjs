@@ -113,6 +113,38 @@ const busanRuns = () => decodeTile(data).ways.map(({ p, D, L }) => ({
   pts: Array.from(D, (_, i) => [p[2 * i], p[2 * i + 1]]), D, L,
 }));
 
+test('a mismatched Busan tile retries before reaching the rail service', async t => {
+  const tick = clock(t);
+  for (const [at, value] of [[0, 2 * data.w.length], [1, index.trains.length],
+    [4, index.stations.length], [0, -1], [1, null], [4, .5], ['length', 6]]) {
+    const stale = structuredClone(data);
+    stale.p[0][at] = value;
+    let requests = 0;
+    const store = createStore(base, async url => {
+      if (url.pathname.startsWith('/data/')) return index;
+      return ++requests === 1 ? stale : data;
+    });
+    const service = createService({ store, day: () => 20790 });
+    service.setRuns(busanRuns());
+    const step = async () => {
+      service.step(.25, { px: point[0], pz: point[1], h: 4.5 });
+      await flush();
+    };
+    await step(); // index
+    await step(); // mismatched tile
+    assert.equal(store.tiles.size, 0);
+    tick(999);
+    await step();
+    assert.equal(service.departures(data.p[0][4]), null);
+    assert.equal(requests, 1);
+    tick(1);
+    await step();
+    await step();
+    assert.equal(requests, 2);
+    assert.ok(service.departures(data.p[0][4]).length);
+  }
+});
+
 test('leaving the last regional track releases stalled requests before a Busan return', async t => {
   const tick = clock(t);
   const pending = [];
