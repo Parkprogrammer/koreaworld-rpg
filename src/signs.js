@@ -1883,9 +1883,33 @@ globalThis.__signRound = (cx, cz, tx, tz, half, w, y0, y1, col, edge, years) => 
 // a fascia, boxes lit from inside, discs, small boxes and boards that hang over the lane. b: [x, z, nx, nz, y, w, h, text, sub, kind, bg, ink, strip, face, age].
 // (x, z) is the middle of the back, (nx, nz) where it looks, y the middle. One typeface for a board, with the bold gothic where a letter is missing.
 const typed = (text, f) => { const c = [...text]; for (const k of faced ? [f, 9] : []) { const set = LOOK.faces?.sets[k - 1]; if (set && c.every(q => q === ' ' || set.includes(q))) return c.map(q => q === ' ' ? q : String.fromCharCode(k) + q); } return c; };
-function marketBoard(B, [x, z, nx, nz, y, w, h, text, sub, kind, bg, ink, strip, f = 9, years = 20], atlas) {
+// A sign written down part by part, as it hangs in the real street (public/markets/kit/real-signs.js). Metres from the middle of the board: u to the right, v up, d from the wall.
+//   ['box', u, v, w, h, d, col, lit?, side?] | ['band', u, v, w, h, d, col, lit?] | ['disc', u, v, r, d, col, sides?] | ['print', text, u, v, w, h, d, ink, face?, gap?, lit?]
+//   ['raise', text, u, v, w, h, d0, d1, face ink, side ink, lit, face?, gap?]: letters as thick as d1 - d0, their sides seen from along the street | ['fine', u, v, w, h, d, ink, n]: small print that cannot be read
+function signParts(B, x, z, nx, nz, y, parts, atlas) {
+  const at = u => [x + nz * u, z - nx * u];
+  for (const [t, ...q] of parts) {
+    if (t === 'box') { const [u, v, w, h, d, col, lit = .3, side] = q; box(B, ...at(u), nx, nz, w / 2, y + v - h / 2, y + v + h / 2, d, lin(col), side ? lin(side) : lin(col, .6), lit); }
+    else if (t === 'band') { const [u, v, w, h, d, col, lit = .3] = q; quad(B, x, z, nx, nz, d, u - w / 2, u + w / 2, y + v - h / 2, y + v + h / 2, _su, lin(col), lit); }
+    else if (t === 'disc') { const [u, v, r, d, col, lit = .3] = q; slab(B, ...at(u), nx, nz, d, 0, outline(0, r, y + v - r, y + v + r, 0, 8), lin(col), lin(col), lit); }
+    else if (t === 'print') { const [text, u, v, w, h, d, ink, f = 9, gap = 0, lit = .5] = q; line(B, x, z, nx, nz, d, u, w, y + v, h, typed(text, f), atlas, lin(ink), lit, gap); }
+    else if (t === 'raise') { const [text, u, v, w, h, d0, d1, ink, side, lit, f = 9, gap = 0] = q, n = Mmax(2, Math.round((d1 - d0) / .0075)), sideC = lin(side);
+      raised(B, x, z, nx, nz, u, w, y + v, h, typed(text, f), atlas, [[d1, lin(ink), lit], ...[...Array(n)].map((_, i) => [d1 - .006 - (d1 - d0 - .006) * i / n, lin(side, 1 - .4 * i / n), lit > .5 ? .22 : 0])], gap); }
+    else if (t === 'fine') { const [u, v, w, h, d, ink, n = 8, bg = '#4a2c20', lit = .4] = q, step = Mmin(w / n, h * .66), col = lin(ink), off = lin(bg), s0 = Math.round(Math.abs(x * 7 + u * 31)); // figures of worn film: a part of each is gone
+      for (let i = 0; i < n; i++) { const m = u + (i + .5 - n / 2) * step, k = (i * i * 3 + i * 5 + s0) % 6; if (i === (n >> 1) - 1 && n > 6) { quad(B, x, z, nx, nz, d, m - step * .25, m + step * .25, y + v - h * .05, y + v + h * .05, _su, col, lit); continue; }
+        line(B, x, z, nx, nz, d, m, step, y + v, h, [k === 4 ? '0' : '8'], atlas, col, lit); const r = step * .5, e = [[-r, 0, .04, .4], [0, r, -.42, -.05], [-r, 0, -.42, -.04], [-r, r, -.16, .1], [0, r, .02, .5], [-r, .2 * r, -.6, -.2]][k]; quad(B, x, z, nx, nz, d + .002, m + e[0], m + e[1], y + v + e[2] * h, y + v + e[3] * h, _su, off, lit); } }
+  }
+}
+function marketBoard(B, [x, z, nx, nz, y, w, h, text, sub, kind, bg, ink, strip, f = 9, years = 20, parts], atlas) {
   age = years; frameUv(atlas);
   const hw = w / 2, a = y - h / 2, b = y + h / 2, inkC = lin(ink), bgC = bg && lin(bg), name = typed(text, f), fine = sub && typed(sub, 9), steel = lin('#5d6164');
+  if (parts) { // from both sides where it hangs over the lane
+    if (kind === 'octagon') { const r = w / 2 , col = [[-r, -r * .41, r * .41], [-r * .41, -r, r], [r * .41, -r, r], [r, -r * .41, r * .41]], ring = e => col.map(([a, b, c]) => [a * e, y + b * e, y + c * e]);
+      slab(B, x, z, nx, nz, .08, .16, ring(1), lin('#dfeeea'), lin('#23282a'), .7); slab(B, x, z, -nx, -nz, .08, 0, ring(1), lin('#dfeeea'), lin('#23282a'), .7);
+      for (const e of [1, -1]) { slab(B, x, z, nx * e, nz * e, .083, 0, ring(.93), bgC, bgC, 3); signParts(B, x, z, nx * e, nz * e, y, parts, atlas); } }
+    else signParts(B, x, z, nx, nz, y, parts, atlas);
+    return;
+  }
   if (kind === 'letters') { // metal letters 5 cm deep, a plate behind them where bg is given
     const d = bg ? .05 : .015; if (bg) box(B, x, z, nx, nz, hw, a, b, .045, bgC, lin(bg, .5), 0);
     const w0 = fine ? w * .62 : w * .92, u = fine ? -w * .17 : 0; raised(B, x, z, nx, nz, u, w0, y, h * .74, name, atlas, [[d + .055, inkC, 1], ...[.041, .028, .014].map(q => [d + q, lin(ink, .34), 0])]);

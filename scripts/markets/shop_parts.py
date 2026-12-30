@@ -87,6 +87,32 @@ def card1(): cardn('3,000', '한 바구니', BR, BK)
 def card2(): cardn('5,000', '국산', WH, RD)
 def card3(): cardn('2,000', '한 봉지', YE, BK)
 def card4(): cardn('10,000', '싱싱해요', BR, RD)
+def plank(): # six dark boards with gaps, as the fascia of Gyeongdong's lane: grain, knots, screw heads
+    s = front(1.6, 1.2); rnd = random.Random(8); k = mat('k', G(.05, .045, .04), G(.09, .08, .07), 9, .4)
+    for i in range(6):
+        v = rnd.uniform(.82, 1.2); m = mat('w%d' % i, G(.050 * v, .021 * v, .013 * v), G(.150 * v, .068 * v, .042 * v), 17, .6, stretch=(.16, 1, 7), spots=((.02, .009, .006), 5, .10), bump=.7); cube(0, 0, .1 + i * .2, 1.62, .04, .186, m, .007)
+        for x in (-.72, -.12, .5): o = lathe('n', [(-.002, .006), (.002, .006)], k, 10, 0); add(o, x + .02 * i, -.021, .1 + i * .2 + .05, (0, 0, math.pi / 2)); add(o, x + .02 * i, -.021, .1 + i * .2 - .05, (0, 0, math.pi / 2))
+    cube(0, .04, .6, 1.7, .01, 1.3, mat('d', G(.004, .003, .002), G(.006, .004, .003)))
+def jalousie(): # broad glass louvres in aluminium, a post at the left
+    s = front(1.1, 1.2); al = mat('a', G(.58, .59, .59), G(.70, .71, .71), 14, .35, spots=((.40, .38, .35), 9, .10), bump=.06); gl = mat('g', G(.24, .27, .30), G(.36, .39, .42), 2.4, .22, stretch=(1, 1, 3), coat=.4, bump=.04)
+    for i in range(8): o = cube(.02, .03, .02 + i * .168, 1.1, .012, .19, gl); o.rotation_euler[0] = -.42; o = cube(.02, -.012, -.055 + i * .168, 1.1, .016, .014, al, .003)
+    cube(-.52, -.04, .6, .06, .06, 1.25, al, .006); cube(.0, .16, .6, 1.3, .01, 1.4, mat('d', G(.10, .11, .12), G(.16, .17, .18)))
+def door(): # two sliding leaves of glass in aluminium with the shop dimly behind them
+    s = front(2, 2.2); rnd = random.Random(12); al = mat('a', G(.50, .50, .49), G(.62, .62, .61), 9, .32, spots=((.34, .31, .28), 14, .12), bump=.05); l = bpy.data.lights.new('in', 'AREA'); l.energy = 26; l.size = 1.4; o = bpy.data.objects.new('in', l); o.location = (0, .55, 2.15); s.collection.objects.link(o)
+    cube(0, 1.0, 1.1, 2.2, .02, 2.4, mat('w', G(.36, .37, .36), G(.52, .53, .51), 4, .8))
+    sh = mat('s', G(.30, .31, .31), G(.38, .39, .39), 9, .4); C = [mat('c%d' % i, *c, 40, .8, stretch=(1, 1, 9)) for i, c in enumerate([(G(.42, .27, .14), G(.52, .35, .2)), (G(.62, .62, .58), G(.72, .72, .68)), (G(.44, .29, .15), G(.5, .33, .18)), (G(.10, .22, .12), G(.14, .30, .16)), (G(.55, .40, .10), G(.62, .47, .14))])]
+    for z in (.62, 1.12, 1.6):
+        cube(-.35, .8, z, 1.25, .34, .03, sh); x = -.92
+        while x < .2: w = rnd.uniform(.16, .34); h = rnd.uniform(.16, .38); cube(x + w / 2, .72, z + .015 + h / 2, w * .94, .26, h, rnd.choice(C), .008); x += w
+    x = -.95
+    while x < .95: w = rnd.uniform(.3, .46); cube(x + w / 2, .5, .18 + .16 * (rnd.random() < .5), w * .95, .34, .34, rnd.choice(C[:3]), .008); x += w
+    for i, c in enumerate([(G(.02, .10, .38), G(.03, .14, .46)), (G(.03, .28, .10), G(.05, .36, .14)), (G(.03, .03, .035), G(.05, .05, .055))]): add(cloth('b', .2, .62, .1, mat('b%d' % i, *c, 6, .25, coat=.6, bump=.4), i * 3 + 1, .5, .4), .45 + i * .17, .45, 1.95, (math.pi, 0, .3))
+    m = bpy.data.materials.new('glass'); m.use_nodes = True; n = m.node_tree; n.nodes.clear(); o = n.nodes.new('ShaderNodeOutputMaterial'); mx = n.nodes.new('ShaderNodeMixShader'); t = n.nodes.new('ShaderNodeBsdfTransparent'); t.inputs[0].default_value = (.74, .80, .80, 1); d = n.nodes.new('ShaderNodeBsdfDiffuse'); d.inputs[0].default_value = (.62, .68, .70, 1)
+    q = n.nodes.new('ShaderNodeTexNoise'); q.inputs['Scale'].default_value = 1.6; r = n.nodes.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].position = .42; r.color_ramp.elements[0].color = (.04, .04, .04, 1); r.color_ramp.elements[1].position = .72; r.color_ramp.elements[1].color = (.34, .34, .34, 1); n.links.new(q.outputs[0], r.inputs[0]); n.links.new(r.outputs[0], mx.inputs[0]); n.links.new(t.outputs[0], mx.inputs[1]); n.links.new(d.outputs[0], mx.inputs[2]); n.links.new(mx.outputs[0], o.inputs[0])
+    cube(0, .02, 1.1, 2, .004, 2.2, m)
+    for x, y in ((-.97, 0), (-.03, 0), (.03, -.04), (.97, -.04)): cube(x, y, 1.1, .055, .04, 2.2, al, .005)
+    for z in (.05, .78, 2.16): cube(-.5, .003, z, .93, .04, .06 if z > .1 else .1, al, .005); cube(.5, -.037, z, .93, .04, .06 if z > .1 else .1, al, .005)
+    cube(.09, -.07, 1.02, .02, .03, .2, al, .006); cube(-.62, -.004, 1.35, .22, .003, .3, mat('p', G(.80, .79, .74), G(.86, .85, .8), 20)); cube(-.62, -.007, 1.44, .16, .002, .05, mat('q', G(.55, .03, .05), G(.6, .04, .06)))
 if __name__ == '__main__':
     for n in names:
         globals()[n](); s = bpy.context.scene; s.render.filepath = os.path.join(out, n + '.png'); s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'; bpy.ops.render.render(write_still=True); print('done', n)
