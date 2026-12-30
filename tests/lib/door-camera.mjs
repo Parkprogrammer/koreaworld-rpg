@@ -106,6 +106,10 @@ export async function checkCameras(cases, { readSingleRange } = {}) {
         const outside = arm(p,.08,1.5,true);
         assert.ok(outside.length > (open?.min || 6.99) && outside.gap > 0, 'obstructed square '+[id,p,outside.length]);
         for (const angle of open?.roof || []) covered(p,angle,1.5,true);
+        for (const angle of open?.sky || []) {
+          const up = arm(p,angle,1.5,true);
+          assert.ok(up.length > 6.99 && up.gap > .08, 'blocked sky '+[id,p,angle,up.length,up.gap]);
+        }
       }
       for (const p of open?.passages || []) {
         const through = arm(p,.08,1.5,false);
