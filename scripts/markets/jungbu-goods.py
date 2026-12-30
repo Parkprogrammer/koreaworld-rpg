@@ -180,7 +180,7 @@ def kelp():
     for i in range(46): put(h, [sheetf(R.uniform(.22, .34), R.uniform(.12, .17), [hexc('#2e3a22'), hexc('#3e4628'), hexc('#22281b'), hexc('#59603f')][R.integers(4)], .01)], np.array([*R.uniform(-.45, .45, 2), i * .006]), rot(R.normal(0, .35) + (i % 2) * .2, R.normal(0, .06), R.normal(0, .06)))
     h.object(mat(.45, .4, 30)); floor('#1c2016')
 def bag(fill, tint=(1, 1, 1), px=144, py=112, card='#e9e4d6', th=.06):
-    stage(px, py, 1.0); w, hh = 1.0, py / px; h = Heap(); fill(h, w, hh); h.object(mat(.45)); floor(card, -.01); pillow(w * .99, hh * .98, .12, th, wr=.004, mt=film(tint, .4, 5, .02))
+    stage(px, py, 1.0); w, hh = 1.0, py / px; h = Heap(); fill(h, w, hh); h.object(mat(.45)); floor(card, -.01); pillow(w * .99, hh * .98, .12, th * 1.3, wr=.006, mt=film(tint, .5, 6, .0))
     # the welded edge of the bag
     e = Heap()
     for x, y, a, b in ((0, hh / 2, w, .022), (0, -hh / 2, w, .022)): e.add(np.array([[x - a, y - b, .13], [x + a, y - b, .13], [x + a, y + b, .13], [x - a, y + b, .13]]), [[0, 1, 2, 3]], hexc('#dfe3e2'))
@@ -222,19 +222,40 @@ def laver():
     stage(160, 120, 1.); h = Heap(); 
     for i in range(7): h.add(*[x if k != 0 else x + np.array([R.normal(0, .006), R.normal(0, .006), i * .012]) for k, x in enumerate(sheetf(.98, .73, hexc('#15191a') if i % 2 else hexc('#1d2422'), .004, 40, .004))])
     h.object(mat(.33, .7, 45, .7)); floor('#111111'); pillow(1.0, .75, .085, .015, wr=.004, mt=film((1, 1, 1), .6, 6, .03))
-@job(176, 96)
-def squidflat(): 
-    stage(176, 96, 1.1, 'cut'); h = Heap(); put(h, squid(1.02), np.zeros(3), np.eye(3)); h.object(mat(.5, .25, 30, sss=.1))
 @job(192, 64)
 def hwangtae(): # a whole dried pollack, for the bundles that hang
     stage(192, 64, 1.02, 'cut'); h = Heap(); put(h, fish(1., .22, .14, hexc('#8d6a3a'), hexc('#d3aa66'), hexc('#ecd6a2'), .03, 40, 24, spots=.12), np.zeros(3), np.eye(3))
     for x, y, w, q, k in ((-.10, .085, .2, .06, 1), (.14, .055, .2, .045, 1), (.0, -.09, .1, .05, -1), (.18, -.045, .16, .045, -1)): v, f, c = fin(w, q, hexc('#b58d50')); v[:, 1] *= k; put(h, [(v, f, c)], np.array([x, y, .02]), np.eye(3))
     h.object(mat(.55, .5, 26))
 @job(192, 64)
-def gulbi(): # a salted yellow corvina
-    stage(192, 64, 1.02, 'cut'); h = Heap(); put(h, fish(1., .27, .16, hexc('#6f6a58'), hexc('#c8b98c'), hexc('#e8c566'), .02, 40, 24, spots=.10), np.zeros(3), np.eye(3))
-    for x, y, w, q, k in ((-.12, .105, .22, .06, 1), (.13, .065, .26, .05, 1), (-.08, -.12, .1, .06, -1), (.2, -.05, .1, .05, -1)): v, f, c = fin(w, q, hexc('#c4a455')); v[:, 1] *= k; put(h, [(v, f, c)], np.array([x, y, .02]), np.eye(3))
-    h.object(mat(.3, .5, 45, .7))
+def gulbi(): # five yellow corvinas tied to a straw cord in a net bag, as they hang there (Kyunghyang weekly, June 2022). The knot is on the left
+    stage(192, 64, 1.02, 'cut'); n = 60; t = np.linspace(0, 1, n); half = np.interp(t, [0, .05, .10, .16, .26, .8, .93, 1], [.085, .06, .022, .075, .138, .150, .128, .06]); half = half * (1 + .03 * np.sin(t * 40)); u = np.linspace(-1, 1, 24)
+    def bagside(z, col): X = np.repeat((t - .5)[:, None], 24, 1); Y = half[:, None] * u[None]; Z = z * np.sqrt(np.clip(1 - (u[None] * .98) ** 2, 0, 1)) + .006 * np.sin(X * 60 + Y * 45); return np.stack([X, Y, Z], -1).reshape(-1, 3), [[a * 24 + k, (a + 1) * 24 + k, (a + 1) * 24 + k + 1, a * 24 + k + 1] for a in range(n - 1) for k in range(23)], hexc(col)
+    h = Heap(); h.add(*bagside(-.05, '#979282'))
+    for i in range(5): put(h, fish(.335, .36, .22, hexc('#565a5f'), hexc('#e2dfd4'), hexc('#d8bf74'), .05, 30, 20, spots=.1), np.array([-.24 + i * .155, 0, .02 + .012 * i]), rot(math.radians(118) + R.normal(0, .05)))
+    q = np.linspace(-.36, .46, 40); h.add(*tube(np.stack([q, .007 * np.sin(q * 70), np.full(40, .115)], 1), np.full(40, .012), np.full(40, .012), 8)[:2], hexc('#efe2bd'))
+    for i in range(5): h.add(*tube(np.stack([np.full(6, -.24 + i * .155) + np.linspace(-.03, .03, 6), np.linspace(-.045, .045, 6), np.full(6, .11)], 1), np.full(6, .009), np.full(6, .006), 6)[:2], hexc('#e8d7a6'))
+    h.object(mat(.35, .4, 45, .6))
+    m = Heap() # threads of the net
+    for i in range(13):
+        for d in (-1, 1):
+            a = np.linspace(-1, 1, 14); x = -.42 + i * .077 + a * .10 * d; y = a * np.interp(x + .5, t, half); k = (x > -.42) & (x < .49)
+            if k.sum() > 3: m.add(*tube(np.stack([x[k], y[k], .136 * np.sqrt(np.clip(1 - (a[k] * .98) ** 2, 0, 1)) + .004], 1), np.full(k.sum(), .0006), np.full(k.sum(), .0006), 4)[:2], hexc('#e6e2d4'))
+    m.object(mat(.5))
+# ---- salted seafood in steel pans, as sold from the middle row (Kyunghyang weekly, June 2022)
+def sauced(make, n, floorcol, wide=.8, tilt=.25, kinds=24): stage(96, 64, wide); h = Heap(); scatter(h, make, n, tilt, .12, .5, kinds, roll=.2); h.object(mat(.13, .12, 70, .8)); floor(floorcol)
+@job(96, 64)
+def roe(): # pollack roe
+    def sac(): b, f = ball(14, 9); L = R.uniform(.12, .17); b = b * [L, L * .34, L * .28]; b[:, 1] += .25 * b[:, 0] ** 2 / L; c = hexc(['#c93a2a', '#d9553c', '#b92a22', '#de6b4e'][R.integers(4)]); return [(b, f, c * (.88 + .2 * R.random((len(b), 1))))]
+    stage(96, 64, .95); h = Heap(); kit = [sac() for _ in range(16)]
+    for i in range(150): put(h, kit[R.integers(16)], np.array([R.uniform(-.55, .55), R.uniform(-.4, .4), .1 * i / 150]), rot(R.normal(.5, .28), R.normal(0, .1)))
+    h.object(mat(.12, .1, 60, .8, .15)); floor('#7d1712')
+@job(96, 64)
+def changnan(): q = [hexc(c) for c in ('#c43a1d', '#d9552b', '#a92716', '#e0703c')]; sauced(lambda: strand(R.uniform(.12, .22), R.uniform(.016, .026), q, 1.6), 520, '#7a1a0e')
+@job(96, 64)
+def saeujeot(): sauced(lambda: [(v, f, np.clip(np.asarray(c) * .25 + hexc('#e6b9a6') * .75, 0, 1)) for v, f, c in shrimp(R.uniform(.07, .10))], 900, '#c69a88', .8, .4)
+@job(96, 64)
+def myeolchijeot(): sauced(lambda: [(v, f, np.asarray(c) * .45 + hexc('#6d4a35') * .45) for v, f, c in ANCH(R.uniform(.16, .22))], 420, '#4f3324')
 # ---- Bangsan: seen from the front
 def fbox(h, x, z, w, t, d, col, y=0):
     v = np.array([[x + a * w / 2, y + b * d / 2, z + c * t] for a in (-1, 1) for b in (-1, 1) for c in (0, 1)]); h.add(v, [[0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6], [1, 3, 7, 5], [0, 4, 6, 2]], col)

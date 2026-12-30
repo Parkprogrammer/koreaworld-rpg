@@ -120,7 +120,7 @@ def hang(n, bg, big, col, face, low=None, lc='#ffffff', lb=None, **a):
     else: b.fit(big, face, .5, .5, .86, .72, col, **a)
     keep(n, b.age(.5).frame('#c9ccce', 1.2))
 hang('h0', '#f7d51d', '멸치', '#c81d25', 'black', '다시용 볶음용', '#ffffff', '#1b3f96'); hang('h1', '#f6f5ef', '황태채', '#1b3f96', 'go', '도매가격', '#ffffff', '#c81d25'); hang('h2', '#1d4a9e', '오징어', '#ffffff', 'black', '마른안주', '#ffe14a')
-hang('h3', '#f6f5ef', '진미채', '#c81d25', 'jua', '맛보고 사세요', '#ffffff', '#12703f'); hang('h4', '#12703f', '돌김 파래김', '#ffffff', 'go', '백 장 한 톳', '#ffe98a'); hang('h5', '#f7d51d', '호두 잣', '#4a2512', 'black', '햇견과', '#ffffff', '#4a2512'); hang('h6', '#c81d25', '건새우', '#ffffff', 'go', '꽃새우 두절새우', '#ffe9c0'); hang('h7', '#26292c', '굴비 세트', '#f4d79a', 'my', '택배 발송', '#ffffff', bold=2)
+hang('h3', '#f6f5ef', '진미채', '#c81d25', 'jua', '맛보고 사세요', '#ffffff', '#12703f'); hang('h4', '#12703f', '돌김 파래김', '#ffffff', 'go', '백 장 한 톳', '#ffe98a'); hang('h5', '#f7d51d', '호두 잣', '#4a2512', 'black', '햇견과', '#ffffff', '#4a2512'); hang('h6', '#c81d25', '건새우', '#ffffff', 'go', '꽃새우 두절새우', '#ffe9c0'); hang('h7', '#b5161c', '보리굴비', '#ffe14a', 'black', '영광 법성포', '#ffffff', '#1d1b1a'); hang('h8', '#b5161c', '젓갈', '#ffffff', 'black', '명란 창난 새우젓', '#1d1b1a', '#ffe14a')
 def disc(n, bg, rim, a, b, col):
     s = Board(80, 80, '#4b4640'); s.d.ellipse([2 * Q, 2 * Q, 78 * Q, 78 * Q], fill=rgb('#d5d8d8')); s.d.ellipse([4 * Q, 4 * Q, 76 * Q, 76 * Q], fill=rgb(rim)); s.d.ellipse([10 * Q, 10 * Q, 70 * Q, 70 * Q], fill=rgb(bg)); s.fit(a, 'go', .5, .33, .5, .15, rim); s.fit(b, 'black', .5, .56, .66, .26, col); keep(n, s.age(.25, .2))
 disc('o0', '#fbfaf2', '#1b3f96', '건어물', '도매', '#c81d25'); disc('o1', '#fbfaf2', '#c81d25', '국물용', '멸치', '#1b3f96'); disc('o2', '#fff3b8', '#12703f', '제사용', '황태', '#c81d25')
@@ -166,7 +166,7 @@ def card(n, bg, rows, w=60, h=44):
     b = Board(w, h, bg)
     for i, (t, k, col, hh) in enumerate(rows): b.fit(t, k, .5, (i + .5) / len(rows), .9, hh, col, bold=1 if k == 'pen' else 0)
     keep(n, b.age(.3, 0))
-card('p0', '#f4efdf', [('볶음멸치', 'pen', '#1b1b1b', .42), ('1근 9,000', 'pen', '#c01820', .42)]); card('p1', '#fbfbf4', [('황태채', 'pen', '#1b2f86', .42), ('만원', 'pen', '#c01820', .44)]); card('p2', '#f7ee6a', [('건새우', 'pen', '#1b1b1b', .4), ('8,000원', 'pen', '#c01820', .42)]); card('p3', '#f7a8b8', [('오징어 5미', 'pen', '#1b1b1b', .36), ('15,000', 'pen', '#1b2f86', .42)]); card('p4', '#c9b48c', [('돌김 1톳', 'pen', '#1b1b1b', .4), ('12,000', 'pen', '#7d1414', .42)]); card('p5', '#a9e07a', [('쥐포 특', 'pen', '#1b1b1b', .4), ('만원', 'pen', '#c01820', .44)])
+card('p6', '#fbfbf4', [('명란젓', 'pen', '#1b1b1b', .42), ('100g 4,000', 'pen', '#c01820', .38)]); card('p7', '#f7ee6a', [('새우젓', 'pen', '#1b1b1b', .42), ('1kg 15,000', 'pen', '#1b2f86', .38)]); card('p0', '#f4efdf', [('볶음멸치', 'pen', '#1b1b1b', .42), ('1근 9,000', 'pen', '#c01820', .42)]); card('p1', '#fbfbf4', [('황태채', 'pen', '#1b2f86', .42), ('만원', 'pen', '#c01820', .44)]); card('p2', '#f7ee6a', [('건새우', 'pen', '#1b1b1b', .4), ('8,000원', 'pen', '#c01820', .42)]); card('p3', '#f7a8b8', [('오징어 5미', 'pen', '#1b1b1b', .36), ('15,000', 'pen', '#1b2f86', .42)]); card('p4', '#c9b48c', [('돌김 1톳', 'pen', '#1b1b1b', .4), ('12,000', 'pen', '#7d1414', .42)]); card('p5', '#a9e07a', [('쥐포 특', 'pen', '#1b1b1b', .4), ('만원', 'pen', '#c01820', .44)])
 # ---- cartons, seen from the side
 def carton(n, bg, big, sub, col, face='go', tape='#c9a56a', w=112, h=72):
     b = Board(w, h, bg); a = np.asarray(b.im).astype(float) * (1 + noise(b.w, b.h, 9, .07) + noise(b.w, b.h, 90, .04))[..., None]; b.put(a)
@@ -181,7 +181,7 @@ C = lambda h: np.array(rgb(h), float)
 def stripes(n, a, b, k=8):
     def f(x, y): m = ((x * k) % 1 < .5)[..., None]; q = np.where(m, C(a), C(b)); st = np.interp(noise(q.shape[1], q.shape[0], 5, 1), [-.5, 0, .5], [.88, 1, 1.03]); return q * (st * (1.04 - .22 * y ** 2))[..., None] * (1 - .28 * (y > .93))[..., None]
     field(n, 96, 72, f)
-stripes('a0', '#26282a', '#e9e7df'); stripes('a1', '#1f6fb5', '#2a7cc2', 12); stripes('a2', '#8f3f34', '#97473a', 5); stripes('a3', '#f1efe6', '#d9a62c', 9); stripes('a4', '#c2514c', '#f0e6de', 7); stripes('a5', '#1c7f6a', '#23896f', 10)
+stripes('a0', '#26282a', '#e9e7df'); stripes('a1', '#1f6fb5', '#2a7cc2', 12); stripes('a2', '#8f3f34', '#97473a', 5); stripes('a3', '#f1efe6', '#d9a62c', 9); stripes('a4', '#c2514c', '#f0e6de', 7); stripes('a5', '#1c7f6a', '#23896f', 10); stripes('a6', '#d23b2e', '#f0c25a', 9)
 field('shut', 64, 64, lambda x, y: C('#aeb4b6')[None, None] * np.interp((y * 11) % 1, [0, .1, .2, .8, 1], [.55, 1.12, 1.04, .9, .62])[..., None] * (1 + noise(x.shape[1], x.shape[0], 6, .12))[..., None])
 field('louv', 64, 48, lambda x, y: C('#c3c6c5')[None, None] * np.interp((y * 7) % 1, [0, .25, .6, .75, 1], [1.08, .95, .7, .3, .28])[..., None])
 field('poly', 64, 64, lambda x, y: C('#d5dcd9')[None, None] * (1 - .16 * ((x * 8) % 1 < .12) + noise(x.shape[1], x.shape[0], 5, .16) - .1 * y)[..., None])
@@ -204,7 +204,7 @@ colourrolls()
 # ---- goods from Blender
 for f in sorted(glob.glob(GOODS + '/*.png')):
     n = os.path.basename(f)[:-4]; im = Image.open(f)
-    if n in ('hwangtae', 'gulbi', 'squidflat'):
+    if n in ('hwangtae', 'gulbi'):
         a = np.asarray(im.convert('RGBA')).astype(float); A = a[..., 3] > 60; hh, ww = A.shape; out = []
         for i in range(7): # outline as pairs of heights along the length
             x = min(ww - 1, int((.008 + .984 * i / 6) * ww)); col = A[:, max(0, x - 5):x + 6].any(1); ys = np.nonzero(col)[0]; out.append([round(x / ww, 3), round(1 - ys.max() / hh, 3), round(1 - ys.min() / hh, 3)] if len(ys) else [round(x / ww, 3), .5, .5])
@@ -214,6 +214,10 @@ for f in sorted(glob.glob(GOODS + '/*.png')):
     im = im.convert('RGB')
     if n in ('bagpollack', 'baganchovy', 'bagshrimp', 'bagsquid', 'bagred', 'bagjwipo', 'bagmushroom', 'bagkelp', 'laver'):
         b = Board(1, 1, '#ffffff'); b.im = im; b.w, b.h = im.size; b.d = ImageDraw.Draw(im); q = {'bagpollack': ('황태채', '#1b3f96', '#f7f7f0'), 'baganchovy': ('멸치', '#ffffff', '#1b3f96'), 'bagshrimp': ('건새우', '#c01820', '#f7f7f0'), 'bagsquid': ('오징어', '#ffffff', '#c01820'), 'bagred': None, 'bagjwipo': ('쥐포', '#c01820', '#f7d51d'), 'bagmushroom': ('표고', '#ffffff', '#12703f'), 'bagkelp': ('다시마', '#12703f', '#f7f7f0'), 'laver': ('재래김', '#ffffff', '#c01820')}[n]
+        if n != 'laver': # light on the creases of the clear bag: short bent strokes, a bright core in a soft one
+            for k in range(26):
+                x, y, t, l = rng.random() * b.w, rng.random() * b.h, rng.normal(.5, .7), (.05 + .16 * rng.random()) * b.w; c = rng.normal(0, .8); u = np.linspace(0, 1, 9); ang = t + c * u; X = x + np.cumsum(np.cos(ang)) * l / 9; Y = y + np.cumsum(np.sin(ang)) * l / 9; v = .35 + .6 * rng.random()
+                for wd, al in ((5, .16), (2, .75)): m = Image.new('L', im.size, 0); ImageDraw.Draw(m).line(list(zip(X, Y)), fill=int(255 * al * v), width=wd, joint='curve'); im.paste((255, 255, 252), None, m.filter(ImageFilter.GaussianBlur(wd * .35)))
         if q: x0, y0, x1, y1 = (.30, .0, .70, 1.) if n == 'laver' else (.60, .08, .93, .36); b.rect(x0, y0, x1, y1, q[2]); b.fit(q[0], 'go', (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) * .84, .26 if n == 'laver' else (y1 - y0) * .66, q[1])
         if n == 'laver': b.rect(.30, .1, .70, .13, '#f4e9c0'); b.rect(.30, .87, .70, .9, '#f4e9c0')
         im = b.im

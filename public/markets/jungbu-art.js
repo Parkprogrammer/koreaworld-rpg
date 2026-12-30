@@ -27,9 +27,9 @@ export function paint(THREE, U) {
         vec3 jc=pow(vColor.rgb,vec3(2.2));if(jCard)jc=vec3(.42,.31,.19);else if(jPic)jc*=mix(vec3(.2),pow(texture2D(uSheet,vJb).rgb,vec3(2.2)),uHas);diffuseColor=vec4(jc,1.);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if(jLamp)totalEmissiveRadiance+=jc*uOn*(1.6+3.*uNight);if(jSign)totalEmissiveRadiance+=jc*uOn*.75*uNight;
-        if(jWarm)totalEmissiveRadiance+=jc*vec3(1.,.86,.66)*uOn*(.16+.42*uNight);if(jRoom)totalEmissiveRadiance+=jc*vec3(1.,.95,.86)*uOn*(.34+.36*uNight);`);
+        if(jWarm)totalEmissiveRadiance+=jc*vec3(1.,.97,.92)*uOn*(.16+.42*uNight);if(jRoom)totalEmissiveRadiance+=jc*vec3(1.,.95,.86)*uOn*(.34+.36*uNight);`);
   };
-  m.customProgramCacheKey = () => 'jungbu-1'; return m;
+  m.customProgramCacheKey = () => 'jungbu-2'; return m;
 }
 
 export const rgb = h => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
@@ -86,8 +86,8 @@ export function builder() {
     fish(name, a, b, up, high, hex = '#ffffff', light = WARM) {
       const L = EDGE[name], u = pic(name), q = n, e = col(hex); L.forEach(([t, lo, hi], i) => { for (const s of [lo, hi]) { const w = (s - .5) * high; vert(a[0] + (b[0] - a[0]) * t + up[0] * w, a[1] + (b[1] - a[1]) * t + up[1] * w, a[2] + (b[2] - a[2]) * t + up[2] * w, e, light | PIC, u[0] + (u[2] - u[0]) * t, u[1] + (u[3] - u[1]) * s); } if (i) { const k = q + i * 2; I0.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); } }); return B;
     },
-    /** a bare bulb on its cord, which comes from `top` */
-    bulb(x, y, z, top, r = .042, far = false) { const e = col('#ffe6bd'), q = n, m = far ? 4 : 9, L = far ? [[0, 1]] : [[-.88, .58], [-.2, 1], [.5, .86], [1.15, .44]]; vert(x, y - r * 1.25, z, e, LAMP, 0, 0); for (const [h, w] of L) for (let k = 0; k < m; k++) vert(x + Math.cos(k / m * TAU) * w * r, y + h * r, z + Math.sin(k / m * TAU) * w * r, e, LAMP, 0, 0); for (let k = 0; k < m; k++) { const a = 1 + k, b = 1 + (k + 1) % m; I0.push(q, q + b, q + a); for (let l = 1; l < L.length; l++) { const u = (l - 1) * m, v = l * m; I0.push(q + a + u, q + b + u, q + b + v, q + a + u, q + b + v, q + a + v); } } return B.box(x, y + r * 1.1, z, .034, .075, .034, '#3a3632', { sides: 'flrb' }).line([x, y + r, z], [x, top, z], .01, '#2a2724'); },
+    /** a white LED lamp with a flat round head, on its cord from `top` */
+    bulb(x, y, z, top, r = .042, far = false) { const e = col('#f6f9ff'), q = n, m = far ? 4 : 9, L = far ? [[0, 1.2]] : [[-1.3, .95], [-.9, 1.22], [.9, 1.12], [1.7, .5]]; vert(x, y - r * 1.42, z, e, LAMP, 0, 0); for (const [h, w] of L) for (let k = 0; k < m; k++) vert(x + Math.cos(k / m * TAU) * w * r, y + h * r, z + Math.sin(k / m * TAU) * w * r, e, LAMP, 0, 0); for (let k = 0; k < m; k++) { const a = 1 + k, b = 1 + (k + 1) % m; I0.push(q, q + b, q + a); for (let l = 1; l < L.length; l++) { const u = (l - 1) * m, v = l * m; I0.push(q + a + u, q + b + u, q + b + v, q + a + u, q + b + v, q + a + v); } } return B.box(x, y + r * 1.65, z, .034, .06, .034, '#d9dcdd', { sides: 'flrb' }).line([x, y + r, z], [x, top, z], .01, '#2a2724'); },
     /** what was built, packed: places in steps of the shared frame F = { x, y, z, sx, sy, sz } */
     done(F) {
       const P = new Int16Array(n * 4), D = new Uint8Array(K), U = new Uint16Array(n * 2); for (let i = 0; i < n; i++) { P[i * 4] = round((V[i * 3] - F.x) / F.sx); P[i * 4 + 1] = round((V[i * 3 + 1] - F.y) / F.sy); P[i * 4 + 2] = round((V[i * 3 + 2] - F.z) / F.sz); U[i * 2] = round(T[i * 2] * 65535); U[i * 2 + 1] = round(T[i * 2 + 1] * 65535); }

@@ -13,7 +13,10 @@ export const KINDS = [
   { packs: ['laver', 'laver', 'bagkelp'], loose: ['kelp', 'anchovybig'], hang: null, board: ['j3'], sign: ['h4'], card: ['p4'], carton: ['c4', 'c2'], buy: 'laver' },
   { packs: ['bagmushroom', 'bagred', 'bagpollack'], loose: ['walnut', 'almond', 'jujube', 'pinenut', 'peanut', 'shiitake', 'chillies'], hang: null, board: ['j5', 'j8', 'j9'], sign: ['h5'], card: ['p2', 'p0'], carton: ['c2'], buy: 'shrimp' },
   { packs: ['bagpollack', 'bagjwipo'], loose: ['pollackshred', 'jujube'], hang: 'gulbi', board: ['j7', 'j6'], sign: ['h7'], card: ['p1', 'p4'], carton: ['c1', 'c0'], buy: 'gulbi' },
+  // salted seafood in steel pans: only in the middle row, where it is most of what is sold (Kyunghyang weekly, June 2022)
+  { pans: ['roe', 'changnan', 'saeujeot', 'myeolchijeot'], board: ['j7'], sign: ['h8'], card: ['p6', 'p7'], carton: ['c2'], hang: null, buy: 'roe' },
 ];
+export const DRY = KINDS.length - 1; // the kinds of the shops
 
 /** packs laid out in rows over a slope of w x d that rises from y to y1 towards the wall: the picture on top of each, a rounded edge along each row */
 export function rows(B, r, names, x, y, z, w, d, y1, far) {
@@ -22,7 +25,7 @@ export function rows(B, r, names, x, y, z, w, d, y1, far) {
   for (let j = 0; j < nz; j++) {
     const s = (j + .5) / nz, Y = y1 + (y - y1) * s, k = (y1 - y) / nz / 2, z1 = z - d / 2 + (j + 1) * b, z0 = z1 - b * 1.06;
     for (let i = 0, from = 0; i < nx; i++) {
-      const t = .055 + r() * .055, X = x - w / 2 + (i + .5) * a + (r() - .5) * .02, h = a * (.46 + r() * .03), e = r() * .03 - .015, f = r() * .03, u = r() < .5 ? pic(col[i]) : pic(col[i], .02, .04, .98, .98);
+      const t = .055 + r() * .055, X = x - w / 2 + (i + .5) * a + (r() - .5) * .02, h = a * (.46 + r() * .03), e = r() * .03 - .015, f = r() * .03, u = r() < .25 || col[i] === 'laver' ? pic(col[i]) : r() < .5 ? pic(col[i], .02, .02, .98, .62) : pic(col[i], .98, .02, .02, .62); // most bags carry no label
       B.quad([X - h, Y - k + t, z1 - .02 - f], [X + h, Y - k + t, z1 - .02 - f], [X + h + e, Y + k + t, z0 - f], [X - h + e, Y + k + t, z0 - f], '#ffffff', u, WARM);
       if (i === nx - 1 || col[i + 1] !== col[i]) { const l = x - w / 2 + from * a + .01, q = x - w / 2 + (i + 1) * a - .01; B.quad([l, Y - k - .01, z1 + .012], [q, Y - k - .01, z1 + .012], [q, Y - k + .075, z1 - .022], [l, Y - k + .075, z1 - .022], EDGE_OF[col[i]], null, WARM); from = i + 1; }
     }
@@ -39,11 +42,23 @@ export function tipped(B, r, name, box, x, y, z, w, d, far) {
 export function basket(B, r, name, x, y, z, R, far) { if (far) return B.flat(x, y + .2, z, R * 1.8, R * 1.8, '#ffffff', pic(name), WARM); B.rod(x, y, z, R * .8, .12, far ? 6 : 9, r() < .55 ? '#e6e4dc' : '#c9a25c', { r1: R }).heap(x, y + .11, z, R * 1.93, R * 1.93, .10 + r() * .07, pic(name), { p: far ? 3 : 5, f: far ? null : () => r() }); }
 /** a price card on a stick */
 export function priced(B, r, n, x, y, z, turn = 0) { const w = .19 + r() * .05, h = w * .73, a = (r() - .5) * .5 + turn, c = Math.cos(a) * w / 2, s = Math.sin(a) * w / 2; B.quad([x - c, y, z + s], [x + c, y, z - s], [x + c, y + h, z - s - .05], [x - c, y + h, z + s - .05], '#ffffff', pic(n), WARM | CARDB); }
-/** dried pollack or gulbi on a yellow cord, hanging from y */
+/** dried pollack on a yellow cord, hanging from y */
 export function string(B, r, kind, x, y, z, far) {
-  const n = far ? 3 : kind === 'gulbi' ? 7 : 9, L = kind === 'gulbi' ? .27 : .40, high = kind === 'gulbi' ? .17 : .17, step = (kind === 'gulbi' ? .105 : .085) * (far ? 2.6 : 1), end = y - .12 - n * step;
+  const n = far ? 3 : 9, step = .085 * (far ? 2.6 : 1), end = y - .12 - n * step;
   B.line([x - .012, end, z + .012], [x, y, z], .016, '#e0b51e').line([x + .03, end + .06, z - .01], [x, y, z], .012, '#e8c22c');
-  for (let k = 0; k < n; k++) { const s = k % 2 ? 1 : -1, Y = y - .14 - k * step, t = (r() - .5) * .12, q = (r() - .5) * .10, l = L * (.92 + r() * .16); B.fish(kind, [x - s * l * .42, Y - .02 + t * .3, z + .03 + q], [x + s * l * .58, Y + t * .3 - .05 * r(), z + .03 - q], [0, 1, 0], high * (far ? 1.7 : 1)); }
+  for (let k = 0; k < n; k++) { const s = k % 2 ? 1 : -1, Y = y - .14 - k * step, t = (r() - .5) * .12, q = (r() - .5) * .10, l = .4 * (.92 + r() * .16); B.fish(kind, [x - s * l * .42, Y - .02 + t * .3, z + .03 + q], [x + s * l * .58, Y + t * .3 - .05 * r(), z + .03 - q], [0, 1, 0], .17 * (far ? 1.7 : 1)); }
+}
+/** a row of net bags with five gulbi each, tied to a bar at y over w metres, seen from both sides */
+export function nets(B, r, x, y, z, w, far) {
+  const n = max(2, floor(w / .25)); for (let i = 0; i < n; i++) { if (far && i % 2) continue; const X = x - w / 2 + (i + .5) * w / n, l = .70 + r() * .06, e = (r() - .5) * .05, t = (r() - .5) * .10; B.fish('gulbi', [X, y + .01, z], [X + e, y - l, z + t], [1, 0, t], .25 * (far ? 1.6 : 1)); }
+}
+/** steel pans of salted seafood in rows over a slope of w x d that rises from y to y1 */
+export function pans(B, r, names, x, y, z, w, d, y1, far) {
+  const m = far ? 1 : 2, n = far ? 3 : max(2, Math.round(w / .42)), a = w / n, b = d / m;
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+    const s0 = j / m, s1 = (j + 1) / m, X = x - w / 2 + (i + .5) * a, Z = z - d / 2 + (j + .5) * b, h1 = y1 + (y - y1) * s1, h0 = y1 + (y - y1) * s0, t = pic(names[(i + j * 2 + floor(r() * 1.3)) % names.length]); if (far) { B.flat(X, h1 + .05, Z, a * .96, b, '#ffffff', t, WARM, h0 + .05); continue; }
+    B.flat(X, h1 + .045, Z, a * .97, b * .97, '#b3b9bb', null, WARM, h0 + .045).flat(X, h1 + .052, Z, a * .89, b * .87, '#e6e6e6', t, WARM, h0 + .052).face(X, h1 - .03, Z + b * .485, a * .97, .075, '#b4babc', null, WARM).heap(X, h1 + .05, Z, a * .86, b * .84, .035 + r() * .035, t, { p: 4, y1: h0 + .05, round: 0, f: () => r() });
+  }
 }
 /** a board that hangs across the aisle, seen from both ends */
 export function hung(B, n, x, y, z, w, top, turn = false) { const h = w / ratio(n); if (turn) { for (const s of [1, -1]) B.quad([x - s * w / 2, y, z + s * .025], [x + s * w / 2, y, z + s * .025], [x + s * w / 2, y + h, z + s * .025], [x - s * w / 2, y + h, z + s * .025], '#ffffff', pic(n), SIGN | WARM); for (const s of [-.38, .38]) B.line([x + w * s, y + h, z], [x + w * s, top, z], .012, '#77797a'); } else { B.side(x, y, z, w, h, '#ffffff', pic(n), SIGN | WARM, .05); for (const s of [-.38, .38]) B.line([x - .006, y + h, z + w * s], [x + .006, top, z + w * s], .014, '#77797a'); } }

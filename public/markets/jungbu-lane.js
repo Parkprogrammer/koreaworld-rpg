@@ -2,7 +2,7 @@
 //   The middle row is real (Jung-gu office, 2019: the stalls in the middle of the arcade were given names) and seen in road view of 2013-04.
 import { BAYS } from './jungbu/bays.js';
 import { pic, ratio } from './jungbu-art.js';
-import { basket, cartons, cartonSide, dice, front, hung, KINDS, priced, round, rows, string, tipped, WARM } from './jungbu-goods.js';
+import { awning, basket, cartons, cartonSide, dice, DRY, front, hung, KINDS, nets, pans, priced, round, rows, string, tipped, WARM } from './jungbu-goods.js';
 const { atan2, hypot, min, max, floor } = Math;
 export const LINE = [[1965.7, -15.9], [1968.6, 35], [1972.6, 100], [1976.7, 170], [1979, 208]];
 const CROSS = [46, 94, 138, 184.6], FREE = 5.4; // metres along the street where another one comes in
@@ -13,12 +13,12 @@ const ROOFTOP = 5.4; // where boards and bulbs hang from
 export function plan() {
   const out = [];
   for (const lane of ['main', 'side', 'curve']) for (const [s, x, z, nx, nz, w, h, sd, off, booth] of BAYS[lane]) {
-    const seed = (x * 7.31 + z * 3.17) % 97 / 97, r = dice(seed < 0 ? seed + 1 : seed), kind = KINDS[floor(r() * KINDS.length)], q = { lane, s, x, z, yaw: atan2(nx, nz), w, h, seed: r(), kind, side: sd, booth };
+    const seed = (x * 7.31 + z * 3.17) % 97 / 97, r = dice(seed < 0 ? seed + 1 : seed), kind = KINDS[floor(r() * DRY)], q = { lane, s, x, z, yaw: atan2(nx, nz), w, h, seed: r(), kind, side: sd, booth };
     // how far the table may come out: 3.4 m from the middle of the main street, 1.75 in the narrow ones
     const room = lane === 'main' ? off - 3.35 : off - 1.75, mouth = lane === 'main' && CROSS.some(c => Math.abs(c - s) < 3.2);
     q.out = mouth ? 0 : min(2.5, room); if (q.out < .55) q.out = 0; out.push(q);
   }
-  for (let s = 21, i = 0; s < 216; s += 4.3, i++) { if (CROSS.some(c => Math.abs(c - s) < FREE)) continue; const m = at(LINE, s); out.push({ lane: 'mid', s, i, x: m.x, z: m.z, yaw: atan2(m.uz, -m.ux), w: 3.3, seed: (i * .61803) % 1, kind: KINDS[(i * 5 + 1) % KINDS.length] }); }
+  for (let s = 21, i = 0; s < 216; s += 4.3, i++) { if (CROSS.some(c => Math.abs(c - s) < FREE)) continue; const m = at(LINE, s); out.push({ lane: 'mid', s, i, x: m.x, z: m.z, yaw: atan2(m.uz, -m.ux), w: 3.3, seed: (i * .61803) % 1, kind: i % 5 < 3 ? KINDS[DRY] : KINDS[(i * 5 + 1) % DRY] }); }
   return out;
 }
 /** collision of a stall: corners x, z in the world and its height */
@@ -57,21 +57,24 @@ export function draw(B, q, y, far) {
   if (q.lane !== 'mid') {
     front(B, q.w, { board: r.of(k.board), room: 'indried', seed: q.seed, top: 3.08, h: min(1, max(.8, q.w / 4.1)), booth: q.booth, dim: '#a39c90' }, far); if (!q.out) return;
     const [z0, z1] = table(q), w = q.w - .5; bench(B, r, k, w, z0, z1, far); B.part('open'); if (q.seed > .55 && !far) cartons(B, r, k.carton, q.w / 2 - .02, 0, z1 - .35 - r() * .3, .44, .36, 2 + floor(r() * 3));
-    if (k.hang) for (let i = 0; i < (far ? 1 : 3); i++) string(B, r, k.hang, -w * .36 + i * .42, 2.2, z1 - .5 - r() * .1, far); B.part('both');
+    if (k.hang === 'gulbi') nets(B, r, 0, 2.23, z1 - .5, w * .9, far); else if (k.hang) for (let i = 0; i < (far ? 1 : 3); i++) string(B, r, k.hang, -w * .36 + i * .42, 2.2, z1 - .5 - r() * .1, far); B.part('both');
     if (!far) { B.box(0, 2.24, z1 - .55, w, .03, .03, '#8b9092', { sides: 'flrtbu' }); for (const s of [-1, 1]) B.line([s * w * .48, 2.25, z1 - .55], [s * w * .48, 3.1, .3], .02, '#8b9092'); }
-    for (const s of far ? [0] : [-.3, .28]) B.bulb(s * w, 1.86 + r() * .12, z1 - .42, 2.25, .042, far);
+    if (q.lane !== 'main' && q.seed > .4) { const n = r.of(['a6', 'a3', 'a4', 'a6']); awning(B, n, q.w - .04, 3.04, .5, max(1.1, z1 + .15), .3); B.part('both'); }
+    for (const s of far ? [0] : [-.36, -.02, .33]) B.bulb(s * w, 1.86 + r() * .12, z1 - .42, 2.25, .042, far);
     if (r() < .5 && q.lane === 'main') hung(B, r.of(k.sign), w * .3, 2.5, z1 - .15, .82, ROOFTOP); else if (r() < .35 && !far) round(B, r.of(['o0', 'o1', 'o2']), -w * .2, 2.75, z1 - .2, .27, ROOFTOP); return;
   }
   // the middle row: goods slope down to both aisles from a ridge, a steel frame with a bar over it
   const w = 3.3, leg = r.of(LEGS), d = .62; B.part('both').box(0, .4, 0, w, .05, d * 2, leg, { sides: 'flrbt', topHex: '#a3937a' }); for (const x of [-w / 2 + .03, w / 2 - .03]) { B.box(x, .45, 0, .05, 1.95, .05, '#8b9092', { sides: 'flrb' }); } B.box(0, 2.36, 0, w, .045, .045, '#8b9092', { sides: 'flrbu' });
   for (const s of [0, 1]) {
-    B.at(q.x, y, q.z, q.yaw + s * Math.PI).part('open'); const e = s ? KINDS[(KINDS.indexOf(k) + (q.i % 3 ? 0 : 2)) % KINDS.length] : k; under(B, r, e, w - .1, d - .03, far, d - .06);
+    B.at(q.x, y, q.z, q.yaw + s * Math.PI).part('open'); const e = s && !k.pans ? KINDS[(KINDS.indexOf(k) + (q.i % 3 ? 0 : 2)) % DRY] : k; under(B, r, e, w - .1, d - .03, far, d - .06);
+    if (k.pans) { pans(B, r, k.pans, 0, .48, .34, w - .04, .56, .76, far); if (!far) for (let i = 0; i < 4; i++) priced(B, r, r.of(k.card), (i - 1.5) * w * .23, .74, .12); } else {
     const half = w * (.45 + r() * .15), x0 = -w / 2 + half / 2, rest = w - half, x1 = w / 2 - rest / 2; rows(B, r, e.packs, x0, .46, .32, half - .03, .6, .78, far);
     const n = max(1, Math.round(rest / .5)); for (let i = 0; i < n; i++) { const x = x1 - rest / 2 + (i + .5) * rest / n, g = r.of(e.loose); if (far && i % 2) continue; if (r() < .5) tipped(B, r, g, r.of(e.carton), x, .46, .36, rest / n * (far ? 1.9 : .95), .5, far); else basket(B, r, g, x, .48, .36, .245, far); if (!far && r() < .6) priced(B, r, r.of(e.card), x, .8, .22); }
     if (!far) for (let i = 0; i < 2; i++) priced(B, r, r.of(e.card), x0 + (i - .5 + (r() - .5) * .4) * half * .5, .62, .28 + r() * .2);
+    }
     const c = TARP[q.i % 4]; B.part('shut').quad([-w / 2, .08, d + .03], [w / 2, .08, d + .03], [w / 2, .6, d], [-w / 2, .6, d], c, pic('cloth')).quad([-w / 2, .6, d], [w / 2, .6, d], [w / 2, .95, 0], [-w / 2, .95, 0], c, pic('cloth')).quad([-w / 2, .08, -d], [-w / 2, .08, d], [-w / 2, .6, d], [-w / 2, .6, -d], c, pic('cloth', 0, 0, .4, 1)).quad([-w / 2, .6, -d], [-w / 2, .6, d], [-w / 2, .95, .01], [-w / 2, .95, -.01], c, pic('cloth', 0, .5, .4, 1)); if (!far) rope(B, w, [[.08, d + .045], [.61, d + .014], [.962, 0]]);
   }
-  B.at(q.x, y, q.z, q.yaw).part('open'); if (q.i % 4 === 3 && !far) { cartons(B, r, k.carton, 2.0, 0, .2, .5, .4, 4); cartons(B, r, [...k.carton, 'c2'], 2.05, 0, -.28, .46, .4, 2); } if (k.hang) for (let i = 0; i < (far ? 2 : 5); i++) string(B, r, k.hang, -w * .34 + i * (far ? 1.2 : .46), 2.35, 0, far); B.part('both');
-  for (const s of far ? [0] : [-.34, .02, .36]) B.bulb(s * w, 1.80 + r() * .16, r() * .3 - .15, 2.36, .042, far);
+  B.at(q.x, y, q.z, q.yaw).part('open'); if (q.i % 4 === 3 && !far) { cartons(B, r, k.carton, 2.0, 0, .2, .5, .4, 4); cartons(B, r, [...k.carton, 'c2'], 2.05, 0, -.28, .46, .4, 2); } if (k.hang === 'gulbi') nets(B, r, 0, 2.35, 0, w * .9, far); else if (k.hang) for (let i = 0; i < (far ? 2 : 5); i++) string(B, r, k.hang, -w * .34 + i * (far ? 1.2 : .46), 2.35, 0, far); B.part('both');
+  for (const s of far ? [0] : [-.40, -.14, .12, .38]) B.bulb(s * w, 1.80 + r() * .16, r() * .3 - .15, 2.36, .042, far);
   hung(B, r.of(k.sign), -w * .42, 2.52, 0, .9, ROOFTOP); if (q.i % 3 === 0) round(B, r.of(['o0', 'o1', 'o2']), w * .3, 2.95, 0, .3, ROOFTOP);
 }

@@ -1,7 +1,7 @@
 // What one can do in Jungbu and Bangsan markets: buy at a stall (a card with the goods of that stall), taste, and once a day fetch the three things for a soup stock.
 import { GOODS, STOCK, dayOf } from './jungbu-rules.js';
 const { hypot } = Math, wonOf = n => n.toLocaleString('ko-KR'), REACH = 1.9;
-const BESIDE = { anchovy: ['anchovy', 'shrimp'], pollack: ['pollack', 'jwipo'], squid: ['squid', 'jwipo'], laver: ['laver', 'kelp'], shrimp: ['shrimp', 'anchovy'], gulbi: ['gulbi', 'pollack'], box: ['box', 'bags'], bags: ['bags', 'bubble'], bubble: ['bubble', 'box'], mould: ['mould', 'flour'], wall: ['wall'] };
+const BESIDE = { anchovy: ['anchovy', 'shrimp'], pollack: ['pollack', 'jwipo'], squid: ['squid', 'jwipo'], laver: ['laver', 'kelp'], shrimp: ['shrimp', 'anchovy'], gulbi: ['gulbi', 'pollack'], roe: ['roe', 'saeujeot'], box: ['box', 'bags'], bags: ['bags', 'bubble'], bubble: ['bubble', 'box'], mould: ['mould', 'flour'], wall: ['wall'] };
 export function play(K, { stalls, men, open }) {
   const list = stalls.filter(q => q.part === 'bangsan' || q.out || q.lane === 'mid').map((q, i) => ({ q, i, ...q.art.counter(q) }));
   let busy = false; const kept = () => K.kept.jungbu ||= {}, today = () => dayOf(K.kst());
@@ -19,7 +19,7 @@ export function play(K, { stalls, men, open }) {
   async function choose(s) {
     const { sideCard } = await import('../god/visit.js'); if (K.signal.aborted) return; const esc = t => String(t).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), ids = BESIDE[s.q.kind.buy] || ['anchovy'], dried = s.q.part === 'jungbu', k = errand();
     const more = dried ? [{ t: K.L('조금 맛보기'), f: () => { const who = keeper(s); if (who) men.say(who, '짜지 않고 고소해요'); K.say('한 점 맛봤어요. 고소하고 짭짤해요'); } }] : [];
-    sideCard(`<h4>${esc(K.L(dried ? '건어물 가게' : '포장재 가게'))}</h4><p>${esc(dried && !k.done ? K.L('육수 심부름: 멸치, 다시마, 황태채 ({n}/{all})', { n: k.stock.length, all: STOCK.length }) : K.L('도매 시장이라 봉지째 싸게 팔아요. 가격은 추정이에요.'))}</p>`,
+    sideCard(`<h4>${esc(K.L(s.q.kind.pans ? '젓갈 가게' : dried ? '건어물 가게' : '포장재 가게'))}</h4><p>${esc(dried && !k.done ? K.L('육수 심부름: 멸치, 다시마, 황태채 ({n}/{all})', { n: k.stock.length, all: STOCK.length }) : K.L('도매 시장이라 봉지째 싸게 팔아요. 가격은 추정이에요.'))}</p>`,
       [...ids.map(id => ({ t: K.L('{name} ({n}원)', { name: K.L(GOODS[id].name), n: wonOf(GOODS[id].won) }) })), ...more.map(({ t }) => ({ t }))], i => i < ids.length ? buy(s, ids[i]) : more[i - ids.length].f(), '다음에', '', K.signal);
   }
   return {
