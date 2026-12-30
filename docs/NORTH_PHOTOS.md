@@ -1302,6 +1302,35 @@ The road south of Ipal-ri and the two rows of buildings come from the OpenStreet
 - Photos from elsewhere in the country informed the loose outer leaves, headscarf and loaded ox cart. The two Korean signs, open gate, harvest gestures and work hours are interpretations.
 - Copernicus Sentinel-2 L2A tile 52TCK shows field boundaries and seasonal colour on 10 July and 3 October 2025 and 31 May and 8 October 2026. Its 10 m pixels do not identify the crop or resolve wall details. The game ships original geometry and procedural textures.
 
+<a id="hyoksin-morning"></a>
+### 평양 혁신역 출근길 / Morning at Hyoksin Station, Pyongyang
+
+[혁신역](https://www.openstreetmap.org/node/10020463973)의 [육각형 역사](https://www.openstreetmap.org/way/53302964)와 [혁신거리](https://www.openstreetmap.org/way/1052294183), [보도](https://www.openstreetmap.org/way/1226915557)를 대조해 광장 쪽 면을 정했다.
+
+- [평화문제연구소 사진](https://ipa.re.kr/service/selectBoard?aCate=%ED%8F%89%EC%96%91&aKey=&aPage=1&aType=&bId=25384&bNo=135&cId=741&lang=kr&mId=51&mode=view&sType=modal&tId=134&theme=ipa&type=contents)에서 세 장의 역명판, 시계와 창의 간격, 벽 타일, 밑동을 희게 칠한 나무, 접이식 안내판, 두 손의 기와 붉은 가방을 참고했다.
+- [다른 거리의 여름 복장](https://m.seoul.co.kr/news/2016/09/29/20160929500047)에서 반소매 끝의 띠와 단추 세 개, 흰 구두를 참고했다. 계절마다 복장을 바꾸는 방식과 인원, 동작, 시간대는 게임을 위해 정했다. 현관 안쪽, 측면과 뒷면, 자전거 배치도 추정했다.
+- 코페르니쿠스 Sentinel-2 L2A 51SYD 영상(2025년 9월 21일과 11월 10일, 2026년 5월 31일과 10월 1일)으로 광장과 도로의 방향을 확인했다. 10m 해상도로는 표지나 개별 나무를 구별하기 어렵다.
+
+The OpenStreetMap station, six-sided building, avenue and footpath establish the orientation of the apron.
+
+- The station photograph informed the three name panels, clock, window rhythm, wall tiles, whitewashed trunks, folding sign, flags and red bags. A second street photograph informed the summer sleeve band, three buttons and white shoes.
+- The vestibule, side and rear elevations, bicycle arrangement, head count, choreography, seasonal wardrobe and hours are estimates. The four Sentinel-2 scenes show the relationship of the square to the road. They cannot resolve lettering or individual trees. All geometry, lettering and textures are drawn in game.
+
+<a id="jangja-landing"></a>
+### 강계 장자강 선착장 (위치 추정) / Jangja River Landing, Kanggye (approximate location)
+
+[인풍원](https://www.openstreetmap.org/way/263842669)의 긴 벽과 [장자강](https://www.openstreetmap.org/way/37690752)을 기준으로 방향을 맞췄다. [강변의 식당 건물](https://www.openstreetmap.org/way/1121944962)이 있는 구간에 배를 배치했다. 지도에 적힌 식당과 사진의 배가 같은 곳인지는 확인하지 못했다.
+
+- [강계 인풍원 사진](https://kancc.org/bbs/board.php?bo_table=data&wr_id=1799)과 [2015년 3월 화보](https://bannedthought.net/Korea-DPRK/PictorialKorea/2015/PK2015-03-OCR.pdf#page=22)에서 강변과 건물의 높이 차이를 살폈다. 야경에 보이는 배의 긴 창, 두 층을 잇는 사선 장식, 수면에 가까운 흰 선을 참고했다.
+- [평양 무지개호 실내](https://www.kancc.org/bbs/board.php?bo_table=news&wr_id=11471)에서 창가 좌석, 붉은색 바닥 무늬와 배식대를, [종업원 사진](https://www.kwnews.co.kr/article/201808160962526)에서 분홍색 옷의 색과 주름을 참고했다. 계단과 다리의 수, 조타실과 선미 모양, 실내 배치와 차를 내는 모습은 게임을 위해 구성했다.
+- 코페르니쿠스 Sentinel-2 L2A 51TYF 영상(2025년 8월 12일과 11월 22일, 2026년 9월 16일과 10월 8일)으로 강의 굽이와 시가지 방향을 살폈다. 10m 해상도에서 접안 위치나 계단 형태를 확인하기는 어렵다.
+
+The long wall of Inpung Health Complex and the river outline set the axes of the scene. The mapped restaurant helps locate this stretch of the river. Its identity relative to the boat in the night photograph is uncertain.
+
+- The Kanggye photographs show the embankment, a long band of windows, diagonal trim across two decks and a white line just above the water.
+- The window seats, runner and counter draw on a different restaurant boat in Pyongyang. A separate photograph informed the pink outfit. The flights of steps, gangways, wheelhouse, stern, room plan and tea service are artistic choices.
+- Copernicus Sentinel-2 L2A tile 51TYF from 12 August and 22 November 2025 and 16 September and 8 October 2026 shows the bend of the river and the direction of the built-up area. At 10 m it cannot locate the berth or resolve the steps.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

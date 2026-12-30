@@ -145,6 +145,8 @@ def main():
                  ['개성 북안동 기와골목', 'Buk-an-dong Tiled Alley, Kaesong', 37.975091798, 126.551779959, 'l'],
                  ['락원군 어촌문화주택지구', 'Fishing Village Housing District, Ragwon County', 39.893016449, 127.820205417, 'l'],
                  ['부전고원 배추밭길 (위치 추정)', 'Pujon Highlands Cabbage Fields (approximate location)', 40.524138576, 127.675096849, 'l'],
+                 ['평양 혁신역 출근길', 'Morning at Hyoksin Station, Pyongyang', 39.048690226, 125.74033031, 'l'],
+                 ['강계 장자강 선착장 (위치 추정)', 'Jangja River Landing, Kanggye (approximate location)', 40.967861834, 126.588704002, 'l'],
                  ['라진 어촌길', 'Rajin Fishing Village Lane', 42.200861441, 130.31426363, 'l'],
                  ['단천청년역', 'Tanchon Chongnyon Station', 40.454247821, 128.90547035, 'l'],
                  ['무산군 종합봉사소 (위치 추정)', 'Musan County Service Centre (approximate location)', 42.229087772, 129.214930212, 'l'],

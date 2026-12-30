@@ -73,9 +73,26 @@ function indexFor(pack, minute, role) {
   return index;
 }
 
-function category(name, filter) {
+// The nearest four kerbs can all be on the other side of a large
+// interchange. Confirm the full station name and reach before accepting
+// a transfer centre sign (동대구역 contains the otherwise ambiguous 구역).
+function stationCentre(stop, hubs) {
+  if (!hubs) return false;
+  const sign = /^(.+역)(?:복합|광역)?환승센터(?:앞|건너|맞은편)?$/.exec(stop.name);
+  if (!sign) return false;
+  for (const [type, name, lat, lon, , radius = 650] of hubs) {
+    if (type !== 'station' || (name.endsWith('역') ? name : name + '역') !== sign[1]) continue;
+    const x = (lon - 126.978) * 88237.38064104556, z = (37.5665 - lat) * 110950;
+    if (Math.hypot(stop.x - x, stop.z - z) <= Math.min(radius, 650)) return true;
+  }
+  return false;
+}
+
+function category(stop, filter, hubs) {
+  const { name } = stop;
   if (filter === 'rail') {
     if (!name.includes('역')) return null;
+    if (stationCentre(stop, hubs)) return 'rail';
     // A sign can also name a coach terminal. Keep its original coach match.
     // Numbered exits distinguish station signs such as 탄방역1번출구
     // from 방역 and 구역. A bare number can be a village (입석역3리).
@@ -238,7 +255,7 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
   const hits = closest(pack.stops, origin, (stop, position) => {
     if (role && index && !(index.flags[position] & role)) return false;
     const links = hubs?.get(stop);
-    if (filter && category(stop.name, filter) !== filter && !links?.some(h => h.kind === filter)) return false;
+    if (filter && category(stop, filter, pack.hubs) !== filter && !links?.some(h => h.kind === filter)) return false;
     if (!q) return 1;
     // A syllable cannot match an ASCII platform code even after the
     // phone's initials conversion. Keep codes written in native script.
@@ -272,7 +289,7 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
     if (fallback) {
       const found = closest(pack.stops, origin, (stop, position) => {
         if (!(fallback[position] & (role || BOARD | EXIT))) return 0;
-        if (filter && category(stop.name, filter) !== filter && !hubs.get(stop)?.some(h => h.kind === filter)) return 0;
+        if (filter && category(stop, filter, pack.hubs) !== filter && !hubs.get(stop)?.some(h => h.kind === filter)) return 0;
         return 1;
       }, 14);
       if (includeLine && role === BOARD) for (const hit of found) hit.push(q);

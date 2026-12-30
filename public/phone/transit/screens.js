@@ -97,7 +97,7 @@ export function screens(ui, state, actions) {
         const next = stop(r.stops[e.index + 1]);
         return row('→', (r.areaName ? nm(r.areaName) + ' ' : '') + String(r.name) + ' → ' + headsign(r, e.index),
           (r.orderEstimated ? t('estimate') + ' / ' : '') + t('next') + ' ' + label(next),
-          e.ended ? t('ended') : time(e), () => { state.selected = e; show('sequence'); });
+          e.ended ? t('ended') : time(e), () => { state.selected = e; show('sequence'); }, 'data-bus-stop');
       }) || note(t('noLine')))) + (entries.every(e => e.ended) ? taxi() : '') + note(t('sim'));
   }
 
@@ -110,7 +110,7 @@ export function screens(ui, state, actions) {
       + arr(t('last'), clock(selected.last)) + note(t('sim')))
       + card(t('exit'), pageOf(r.stops.slice(first), (s, i) =>
         row('↓', place(stop(s)), esc(stop(s).id), selected.ended ? '' :
-          clock(selected.depart + offsets[first + i] - offsets[selected.index]), () => actions.direct(first + i))));
+          clock(selected.depart + offsets[first + i] - offsets[selected.index]), () => actions.direct(first + i), 'data-bus-stop')));
   }
 
   function plan() {
