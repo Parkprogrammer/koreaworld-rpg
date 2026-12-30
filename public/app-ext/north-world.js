@@ -101,6 +101,7 @@ const sabongHomes=new URL('./north-sabong-block.js',import.meta.url).href;
 const munakRoof=new URL('./north-munak-block.js',import.meta.url).href;
 const tongchonRoof=new URL('./north-tongchon-block.js',import.meta.url).href;
 const raksanRoof=new URL('./north-raksan-block.js',import.meta.url).href;
+const riverWalls=new URL('./north-riverpark-block.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const musanRoofs=new URL('./north-musan-market.js',import.meta.url).href;
@@ -2634,6 +2635,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(tx===-118&&tz===-809)return munakRoof;
       if(tx===161&&tz===-308)return tongchonRoof;
       if(tx===566&&tz===-1012)return raksanRoof;
+      if(tx===-456&&tz===-565)return riverWalls;
       if(shopCells.has(tx*65536+tz))return shops;
       if(tx===-243 && tz===-452)return sinanjuHomes;
       if(tx===97 && (tz===-496 || tz===-497))return ryonphoHomes;
