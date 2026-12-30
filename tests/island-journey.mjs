@@ -8,6 +8,25 @@ import {
   KEY, activity, completed, openBook, readBook, rescue,
 } from '../public/journey/islands/log.js';
 import { liveBoard } from '../public/journey/islands/view.js';
+import { localPier } from '../public/journey/islands/return-window.js';
+
+// Connected dry samples from the game's 40 m WorldCover grid. Check
+// departure as well as rescue: both Maemuldo islands exit at Tongyeong.
+for (const [x, z, island, exit] of [
+  [140040, 325120, 'dang', 'tong'],
+  [138520, 325920, 'somae', 'tong'],
+  [-62880, 493720, 'mara', 'mokpo'],
+  [29600, 390560, 'dongdo', 'yeosu'],
+  [27360, 391880, 'seodo', 'nok'],
+  [72400, 341200, 'ando', 'singi'],
+  [-136520, 318640, 'heuksan', 'songgong'],
+  [112760, 306000, 'saryang', 'gaochi'],
+  [57200, 330280, 'hahwa', 'nangdo'],
+]) {
+  const point = { lat: 37.5665 - z / 110950, lon: 126.978 + x / 88237.38064104556 };
+  assert.equal(localPier(point)?.id, island, island);
+  assert.equal(rescue({}, point), exit, island);
+}
 
 // Check the municipal calls independently of the ship register. The game
 // uses dry road meeting points, not necessarily the actual dock coordinates.

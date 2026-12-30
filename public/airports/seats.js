@@ -1,7 +1,7 @@
 // Seat IDs follow the actual cabin, including the different letters in each class.
 import {seats,seatNear} from './cabin.js';
 import {seatDirection,seatHint} from './seat-guidance.js';
-import {replacementSeat,settleTicket} from './seat-allocation.js';
+import {replacementSeat,rowStart,seatByLabel,settleTicket} from './seat-allocation.js';
 const id=seat=>seats.indexOf(seat)+1;
 const tr=text=>globalThis.__i18n?.tr?.(text)??text;
 const earlier=(time,key,other,who)=>time<other || time===other && String(key)<String(who);
@@ -40,6 +40,11 @@ export function seatPlan(st,room,run,time,toast){
     if(entry.seen)entry.seen=false;
     else occupied.delete(seat);
   }
+  function dock(place){
+    // A stand can change while the seat plan and its network bids survive.
+    if(ground && ground!==place)occupied.forEach(entry=>{entry.parked=null;});
+    ground=place;
+  }
   function refresh(){
     const crew=st.airCrew;
     crew?.passengers?.(room,bid);
@@ -50,7 +55,9 @@ export function seatPlan(st,room,run,time,toast){
     // assigns the pilot remotely so both clients don't switch seats together.
     const stamp=st.airPilot?.seats===plan?-121:net.z;
     if(!earlier(rival.stamp,rival.peer.id,stamp,crew.id)){occupied.delete(mine);return;}
-    if(ground)release();
+    // A network update can beat the first movement frame after departure.
+    // Resolve that bid as in flight even if the stand is still attached.
+    if(ground && time.now()<run.at*1000)release();
     else {
       // Respect the selected class and seat kind. If the class is full,
       // a belted passenger still needs the nearest available seat.
@@ -64,7 +71,7 @@ export function seatPlan(st,room,run,time,toast){
     net,refresh,release,nearest,
     get mine(){return mine;},
     get lastSeat(){return lastSeat;},
-    dock(place){ground=place;},
+    dock,
     assignTicket(requested){
       refresh();
       if(!requested)return;
@@ -76,7 +83,7 @@ export function seatPlan(st,room,run,time,toast){
       // A seated passenger must resolve a late rival in flight, not stand up.
       const ticket=label&&!mine;
       const assigned=ticket?settleTicket(plan,label):undefined;
-      ground?.dispose();ground=null;
+      ground?.dispose();dock(null);
       if(!ticket)refresh();
       if(spot&&!mine)nearest(spot.x,spot.z);
       return assigned;
@@ -92,8 +99,12 @@ export function seatPlan(st,room,run,time,toast){
     },
     peer(e){
       const seat=seats[(e.flight?e.attitude?.seat:e.tx)-1];
-      if(occupied.get(seat)?.peer!==e)return;
-      return ground?{...seat,world:ground.position(seat)}:seat;
+      const entry=occupied.get(seat);
+      if(entry?.peer!==e)return;
+      if(!ground)return seat;
+      // Only the seat determines the parked position, even when the
+      // winning passenger changes. Vacating the seat drops this entry.
+      return entry.parked??={...seat,world:ground.position(seat)};
     },
     close(){ground?.dispose();ground=null;occupied.clear();release();}
   };
@@ -118,9 +129,8 @@ export function targetSeat(x,z,yaw,plan){
   // Keep a deliberate look towards a full side. Walking straight, offer
   // the opposite seats if this whole side is occupied. All seats in a row
   // share z and are contiguous, so compare only their lateral distances.
-  let start=seats.indexOf(near), best, distance=Infinity;
-  while(start && seats[start-1].row===near.row)start--;
-  for(let i=start;i<seats.length&&seats[i].row===near.row;i++){
+  let best, distance=Infinity;
+  for(let i=rowStart(near.row);i<seats.length&&seats[i].row===near.row;i++){
     const seat=seats[i], across=seat.side!==near.side;
     if(seat===near || (across && lookingAcross) || plan.busy(seat))continue;
     const delta=Math.abs(seat.x-px);
@@ -138,7 +148,7 @@ export function cabinPrompt(act,plan,printed){
   box.style.cssText='position:fixed;left:50%;transform:translateX(-50%);z-index:30;white-space:nowrap;width:max-content;max-width:calc(100vw - 16px)';
   box.hidden=true;
   document.body.append(box);
-  const preferred=printed&&seats.find(seat=>seat.label===printed);
+  const preferred=printed&&seatByLabel(printed);
   const hint=preferred&&document.createElement('div');
   if(hint){
     plan.preferred=preferred;
@@ -150,7 +160,8 @@ export function cabinPrompt(act,plan,printed){
   const actions=document.createElement('div');
   actions.style.cssText='display:flex;justify-content:center;max-width:calc(100vw - 16px);margin:auto';
   box.append(actions);
-  let row,choices=[],lastNear,lastText,lastKey,lastUp,lastBusy,lastDirection,lastLang,lastLocked;
+  const choices=[];
+  let row,lastNear,lastText,lastKey,lastUp,lastBusy,lastDirection,lastLang,lastLocked;
   let pending=false;
   function button(label,seat,disabled=false){
     const b=document.createElement('button');
@@ -186,7 +197,15 @@ export function cabinPrompt(act,plan,printed){
       const key=touch||locked?'':'E  ';
       if(row?.row!==near?.row || row?.side!==near?.side){
         row=near;
-        choices=near?seats.filter(s=>s.row===near.row&&s.side===near.side).sort((a,b)=>b.x-a.x):[];
+        choices.length=0;
+        if(near){
+          // Both sides are built window first. Show letters in reading
+          // order on the right too, without sorting or a new array.
+          for(let i=rowStart(near.row);i<seats.length&&seats[i].row===near.row;i++){
+            if(seats[i].side===near.side)choices.push(seats[i]);
+          }
+          if(near.side<0)choices.reverse();
+        }
       }
       // No strings, DOM edits or seat filtering for ordinary walking
       // within a half-row. A distant seat can change independently.
