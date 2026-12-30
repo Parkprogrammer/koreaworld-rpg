@@ -6,14 +6,22 @@ import { amend, decode, fareTo, minutesToNext } from './airport-bus-core.js';
 const BASE = '../data/airport-bus/';
 const read = (f, signal) => fetch(new URL(BASE + f, import.meta.url), { signal }).then(r => (r.ok ? r.json() : null));
 
+// Only the codes with routes need to survive the first visit. Never
+// cache a partial result if a damaged row follows a usable one.
+function routeCodes(rows) {
+  if (!Array.isArray(rows) || !rows.length) return;
+  const codes = [];
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length < 5 || typeof row[0] !== 'string' || !/^[A-Z]{3}$/.test(row[0])) return;
+    for (let i = 1; i <= 4; i++) if (!Number.isSafeInteger(row[i]) || row[i] < 0) return;
+    if (row[2] || row[3]) codes.push(row[0]);
+  }
+  return codes;
+}
+
 /** service(): 지금의 버스 운행(아직 없으면 null), get(파일 이름, 취소 신호) → Promise(JSON 또는 null). 시험에서는 파일을 읽는 함수를 넣는다 */
 export function createAirportBus(service, get = read) {
   let index = null, code = '', set = null, stop = null, on = null;
-  function listed(here) {
-    if (!index) return false;
-    for (const row of index.a) if (row[0] === here) return row[2] + row[3] > 0;
-    return false;
-  }
   const api = {
     amend: (r, speed) => !!set && amend(set, r, speed),
     fare: (from, to) => (set ? fareTo(set, from, to) : 0),
@@ -34,9 +42,9 @@ export function createAirportBus(service, get = read) {
         if (!index) {
           const list = await get('index.json', mine.signal);
           if (!live()) return;
-          index = list;
+          index = routeCodes(list?.a);
         }
-        if (!listed(here)) return;
+        if (!index?.includes(here)) return;
         const file = await get(here + '.json', mine.signal);
         if (live() && file) { set = decode(file); this.attach(); }
       })().catch(() => {}); // 받지 못해도 버스는 게임 자료대로 다닌다. 다시 들어서면 다시 받는다

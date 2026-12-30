@@ -1388,6 +1388,24 @@ The [2013 photograph of the lodging sign](https://josephferrispics.wordpress.com
 
 The veranda, windows, garden walls, gates and drying produce take their cues from the [exterior](https://www.flickr.com/photos/moreska/6846657501/) and [homestay guide](https://koryogroup.com/travel-guide/north-korea-homestay-chilbosan-north-korea-travel-guide). Seven mapped footprints are simplified. The seventeen additional homes, pin, building uses, sign position, crops and lighting schedule are estimates. The game draws its own geometry, sign and materials.
 
+<a id="chilbo-volleyball"></a>
+#### 해칠보 배구장 / Haechilbo volleyball court
+
+[고려투어의 배구장 사진 두 장](https://koryogroup.com/travel-guide/volleyball-with-north-koreans-chilbosan-north-korea-travel-guide)을 보면 흙바닥을 소나무가 둘러싸고 있고 파란색 지주에 그물이 걸려 있다. 운동복과 평상복을 입은 참가자가 섞여 있고 옆에서 경기를 보는 사람도 있다. 경기장은 [민박마을 배치도](#chilbo-courts)를 참고해 놓았다. 나무의 위치, 벤치, 물통, 선과 그물의 치수, 옷과 동작, 참가 인원과 경기 시간은 게임에서 정했다.
+
+[Two views from the court](https://koryogroup.com/travel-guide/volleyball-with-north-koreans-chilbosan-north-korea-travel-guide) show pines lining a dirt pitch, a net on blue posts and a mix of everyday clothes and sportswear. The [village plan](#chilbo-courts) helped place the court. Trees, seating, flasks, line and net dimensions, outfits, movements, team size and hours are interpretations for the game.
+
+<a id="kowon-shops"></a>
+### 고원역 서쪽 상점거리 / Shops west of Kowon station
+
+레이먼드 커닝햄이 2010년 8월 10일에 찍은 [고원 사진](https://www.flickr.com/photos/zaruka/albums/72157624894153520/)을 참고했다. [고원상점](https://www.flickr.com/photos/zaruka/4964637811/)의 팔각 창 다섯 개와 계단, [국수집](https://www.flickr.com/photos/zaruka/4965232904/)의 기둥과 금색 글자, [리발과 한증](https://www.flickr.com/photos/zaruka/4965234896/)의 적청색 바탕, [닫힌 매대](https://www.flickr.com/photos/zaruka/4965241832/)의 다섯 아치와 새 장식을 따로 그렸다. 매대의 파란 글씨는 찬단물로 읽었다. 빨간 글씨는 흐려서 빙수로 해석했다. [가로수](https://www.flickr.com/photos/zaruka/4965252162/)의 밑동이 희고 [건물 사이](https://www.flickr.com/photos/zaruka/4964635703/)로 전선이 보인다.
+
+사진 24장의 위치 정보가 모두 같아서 개별 가게의 위치를 알 수 없다. [고원역](https://www.openstreetmap.org/node/2926171307) 서쪽 도로를 따라 © OpenStreetMap contributors의 [첫째](https://www.openstreetmap.org/way/974937129), [둘째](https://www.openstreetmap.org/way/974937128), [셋째](https://www.openstreetmap.org/way/974937127), [넷째](https://www.openstreetmap.org/way/974937124) 건물 윤곽에 외관을 맞췄다. 코페르니쿠스 Sentinel-2 L2A 영상 네 장(2025년 7월 12일과 10월 8일, 2026년 4월 11일과 10월 8일)에서 시가지와 철도를 대조했다. 한 화소가 약 10 m라서 상점은 구별할 수 없다. 가게 배치, 측면과 후면, 층수, 식물과 저녁 조명은 추정했다.
+
+[Raymond Cunningham's Kowon photographs](https://www.flickr.com/photos/zaruka/albums/72157624894153520/) from 10 August 2010 show the [octagonal windows](https://www.flickr.com/photos/zaruka/4964637811/), [noodle house](https://www.flickr.com/photos/zaruka/4965232904/), [red and blue signs](https://www.flickr.com/photos/zaruka/4965234896/) and [arched counter](https://www.flickr.com/photos/zaruka/4965241832/). The sign above the kiosk reads as cold sweet drinks. The faint red word is interpreted here as shaved ice. The [whitewashed trees](https://www.flickr.com/photos/zaruka/4965252162/) and [cables](https://www.flickr.com/photos/zaruka/4964635703/) also inform the scene.
+
+All 24 photographs have the same geotag. The shops follow four existing building outlines west of the station, linked above. We checked the town and railway against Copernicus Sentinel-2 L2A observations on 12 July and 8 October 2025 and 11 April and 8 October 2026. Ten metre pixels cannot identify these shops. Their placement, heights, unseen sides, plantings and evening lights are estimates. The game supplies its own geometry, signs and materials.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

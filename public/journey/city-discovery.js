@@ -590,11 +590,9 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   function errandNow(x = G?.st?.pos?.x, z = G?.st?.pos?.z, now = Date.now()) {
     if (errands.job) { errands.cancel(); erUnmark(); erMsg = '<b>✋ 심부름을 그만뒀어요</b>'; erMsgT = now + 3000; erDraw(x, z, now); return null; }
     if (!erOffer) return null;
-    if (erOffer.key) {
-      const shown = erOffer;
-      checkErrand(x, z, now);
-      if (shown !== erOffer) return null;
-    }
+    const shown = erOffer;
+    checkErrand(x, z, now);
+    if (shown !== erOffer) return null;
     const j = errands.accept(erOffer, now, kstDay(now).key);
     if (!j) return null;
     erOffer = null; erMark(j); save(); erDraw(x, z, now);

@@ -76,8 +76,14 @@ export function closest(stops, p, rank = () => 1, limit = 8) {
       i--;
     }
     if (i === limit) continue;
-    found.splice(i, 0, { stop, d, priority });
-    if (found.length > limit) found.pop();
+    // Reuse the displaced tail even if the feed is farthest first.
+    // Equal-priority ties still follow native platform order.
+    const row = found.length === limit ? found.pop() : { stop, d, priority };
+    row.stop = stop;
+    row.d = d;
+    row.priority = priority;
+    for (let j = found.length; j > i; j--) found[j] = found[j - 1];
+    found[i] = row;
   }
   return found.map(({ stop, d }) => [stop, Math.sqrt(d)]);
 }

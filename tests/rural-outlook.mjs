@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { outlook, rankAreas, seasonBreadth } from '../public/journey/rural/outlook.js';
 import { regions } from '../public/journey/rural/places.js';
 import { goods, season } from '../public/journey/rural/products.js';
-import { clock, daily } from '../public/journey/rural/daily.js';
+import { clock, daily, dailyRange } from '../public/journey/rural/daily.js';
+import { week } from '../public/journey/rural/receipts.js';
 import { blank } from '../public/journey/rural/ledger.js';
 
 const env = { ...clock(new Date(2028, 1, 28, 10)), position:regions.wando };
@@ -63,4 +64,39 @@ assert.notEqual(rankAreas(remaining.areas, 'new')[0].id, 'wando');
 assert.deepEqual(outlook(used, env, { offset:1 }).summary.remaining,
   outlook(state, env, { offset:1 }).summary.remaining);
 assert.equal(JSON.stringify(used), snapshot);
+
+// Month boundaries can switch to a different product and shelf life.
+// Neither yesterday's reserves nor a daily receipt may count a carry twice.
+for (const date of [new Date(2028, 1, 27), new Date(2027, 0, 30), new Date(2026, 11, 29)]) {
+  const start = clock(date).day;
+  for (const [region, site] of Object.entries(regions)) {
+    for (const crop of site.crops) {
+      const rows = dailyRange(region, crop, start, 7);
+      assert.equal(rows.length, 7);
+      let released = 0, lost = 0;
+      for (const [offset, row] of rows.entries()) {
+        const day = start + offset;
+        assert.deepEqual(row, daily(region, crop, day));
+        let carry = 0;
+        for (let age = 1; age <= Math.min(2, row.life); age++) {
+          const previous = daily(region, crop, day - age);
+          if (previous.fresh === row.fresh) carry += Math.floor(previous.output * .36 ** age);
+        }
+        assert.equal(row.carry, carry);
+        released += row.output * goods[crop].kg;
+        lost += row.loss * goods[crop].kg;
+      }
+      const history = week(state, region, crop, start + 6);
+      assert.equal(history.released, released);
+      assert.equal(history.lost, lost);
+    }
+  }
+}
+for (const count of [0, 8, 2.5, Infinity]) {
+  assert.deepEqual(dailyRange('ulleung', 'squid', env.day, count), []);
+}
+const series = dailyRange('ulleung', 'squid', env.day, 5);
+series[0].event.name = '';
+assert.ok(series[1].event.name);
+assert.deepEqual(dailyRange('ulleung', 'squid', env.day, 1)[0], daily('ulleung', 'squid', env.day));
 console.log('Outlook: weighted production and allocation, regions, leap day and first delivery', here.hubs.size);
