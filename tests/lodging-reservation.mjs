@@ -1,5 +1,7 @@
 import { ok } from 'node:assert/strict';
-import { reserve, status, finish, checkIn, visit } from '../public/journey/lodging/reservation.js';
+import { realKey, addDays, setGameDay } from '../public/lib/game-day.js';
+import { create } from '../public/journey/lodging/haeundae.js';
+import { lodgingTime, reserve, status, finish, checkIn, visit } from '../public/journey/lodging/reservation.js';
 
 const room = {site:'a', id:'twin', open:true, capacity:3, arrive:900, depart:660, hold:540};
 const yes = () => true, sites = new Set(['ski']);
@@ -53,4 +55,61 @@ for(const [site, types] of Object.entries({"yp-dragon":{"triple":3,"deluxeTwin":
  ok(reserve(x, 0, unit, 1, capacity,[1]));
  ok(!finish(x, 0, 'wrong', 'cancel'));
  ok(finish(x, 0, site, 'cancel'));
+}
+
+for (const stay of [false, 0, '']) {
+  const wallet = { stay };
+  ok(status(stay, 0) === 'invalid');
+  ok(finish(wallet, 0, undefined, 'clear'));
+  ok(status(wallet.stay, 0) === 'free');
+}
+
+// A free clock can run through two nights on the same real afternoon.
+// The beach first loads on the morning after the initial payment.
+{
+  const wallet = {}, originalNow = Date.now, oldGame = globalThis.__game, oldGod = globalThis.__god;
+  const site = 'haeundae-grand-josun';
+  let h = 16;
+  try {
+    Date.now = () => Date.UTC(2026, 11, 30, 7);
+    globalThis.__game = { clockH: () => h };
+    globalThis.__god = { s: { visit: { lodging: wallet } } };
+    const day = Date.parse(realKey()) / 864e5;
+    const desk = () => lodgingTime(wallet, () => 12);
+    ok(desk() === day * 1440 + 16 * 60);
+    ok(reserve(wallet, desk(), {...room, site}, day, 1, [70000, 70000]));
+    ok(await checkIn(wallet, site, desk, yes, (amount, valid) => amount === 140000 && valid()));
+    const offers = () => {
+      const beach = create({ place:{x:0,z:0}, hour:() => h, onFoot:yes, L:s => s });
+      const out = [];
+      beach.near(0, 51, out);
+      return out.length;
+    };
+    h = 8;
+    ok(offers() === 1);
+    ok(desk() === (day + 1) * 1440 + 480);
+    ok(lodgingTime({}, () => 12) === day * 1440 + 480);
+    h = 17;
+    ok(desk() === (day + 1) * 1440 + 1020);
+    h = 10.5;
+    ok(offers() === 1);
+    ok(status(wallet.stay, desk()) === 'guest');
+    for (h of [11, 12, 16]) {
+      ok(status(wallet.stay, desk()) === 'expired');
+      ok(offers() === 0);
+    }
+    setGameDay(addDays(realKey(), 3), true);
+    ok(desk() === (day + 3) * 1440 + 960);
+    h = 8;
+    ok(desk() === (day + 3) * 1440 + 480);
+    globalThis.__game.online = { hour:h };
+    ok(desk() === day * 1440 + 480);
+    delete globalThis.__game.clockH;
+    ok(desk() === day * 1440 + 720);
+  } finally {
+    setGameDay(null, true);
+    globalThis.__game = oldGame;
+    globalThis.__god = oldGod;
+    Date.now = originalNow;
+  }
 }

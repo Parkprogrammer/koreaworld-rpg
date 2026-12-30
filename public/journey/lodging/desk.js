@@ -1,8 +1,6 @@
-import { status, reserve, checkIn, finish } from './reservation.js';
+import { lodgingTime, status, reserve, checkIn, finish } from './reservation.js';
 import { guestRoom } from './guest-room.js';
-import { createVisitDay } from '../../visit/visit-day.js';
 
-const day = createVisitDay();
 export function desk({ shop, price, hour, here, show, enter, pay, say }) {
   const owner = globalThis.__god?.s;
   if (!here()) return;
@@ -12,10 +10,7 @@ export function desk({ shop, price, hour, here, show, enter, pay, say }) {
   const site = shop.lodgingId || JSON.stringify([shop.name, Math.round(shop.x), Math.round(shop.z)]);
   const room = {site, id:'solo', capacity:1, open:true, arrive:900, depart:660, hold:540};
   const live = () => here() && owner === globalThis.__god?.s && wallet === owner.visit?.lodging;
-  const time = () => {
-    const d = day.step(hour(), Date.now());
-    return d.n * 1440 + Math.floor(d.h * 60);
-  };
+  const time = () => lodgingTime(wallet, hour);
   const save = () => globalThis.__god.sv();
   const title = shop.icon + ' ' + shop.name;
   function display() {
@@ -39,7 +34,7 @@ export function desk({ shop, price, hour, here, show, enter, pay, say }) {
       return show(title, ['게임 내 1인 숙박, 입실 15시부터 자정 전까지, 퇴실 11시', price.toLocaleString('ko-KR') + ' KRW'], rows);
     }
     if (state === 'invalid') add('잘못된 예약 정리', () => {
-      if (finish(wallet, time(), s.site, 'clear')) save();
+      if (finish(wallet, time(), s.site, 'clear')) { save(); display(); }
     });
     else if (s?.site !== site) return say('다른 숙소에 예약이 있습니다');
     else if (state === 'guest') {

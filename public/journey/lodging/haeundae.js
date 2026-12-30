@@ -1,7 +1,6 @@
 // The seaward approach is checked by tests/haeundae-beach.mjs.
 // The three stops are game waypoints on the existing promenade.
-import { status, visit } from './reservation.js';
-import { createVisitDay } from '../../visit/visit-day.js';
+import { lodgingTime, status, visit } from './reservation.js';
 
 const site = 'haeundae-grand-josun';
 const trail = [
@@ -12,12 +11,9 @@ const trail = [
 const allowed = new Set(trail.map(row => row[2]));
 
 export function create(K) {
-  const {x:cx, z:cz} = K.place, day = createVisitDay();
+  const {x:cx, z:cz} = K.place;
   const wallet = () => globalThis.__god?.s?.visit?.lodging;
-  function time() {
-    const d = day.step(K.hour(), Date.now());
-    return d.n * 1440 + Math.floor(d.h * 60);
-  }
+  const time = () => lodgingTime(wallet(), K.hour);
   function next() {
     const s = wallet()?.stay;
     if (s?.site !== site || status(s, time()) !== 'guest') return;
