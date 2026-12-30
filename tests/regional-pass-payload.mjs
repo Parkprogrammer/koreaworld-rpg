@@ -28,6 +28,10 @@ assert.throws(()=>summarize(graph,['missing']),/Unknown/);
 
 const {dormant,views,data,code} = payload();
 assert.deepEqual(dormant,[]);
+assert.ok(views['bus-more'].js.includes('rail-relay.js'));
+assert.ok(!views['bus-restore'].js.includes('rail-relay.js'));
+assert.ok(views['bus-relay-restore'].gzip<=22000);
+assert.deepEqual(views['bus-relay-restore'].files,['transit-bus.json']);
 assert.deepEqual(views.open.files,[]);
 assert.deepEqual(views.open.js,['../map-pins.js','catalog.js','index.js','planner.js','progress.js']);
 assert.equal(views.open.requests,5);

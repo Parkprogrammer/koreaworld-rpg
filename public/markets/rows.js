@@ -1,10 +1,11 @@
 // The shop rows of the covered market streets (props-ext/market-lanes.js), as rows for kit/row.js: what is sold, the boards, what stands over them up to the roof.
 //   Read by eye from road view inside the markets (Gyeongdong 2025-11, Jungbu and Jungang 2013) and photos of the city magazine; which shop sells what is an estimate (추정).
 //   A market with a module of its own leaves out what it draws itself: keepers(K, 'gyeongdong', { rows: [...] }).
+import { GYEONGDONG_EW } from './gyeongdong-signs.js';
 const RAINBOW = ['#e3b32c', '#c0342b', '#2c8a4a', '#2a5db0'], BROWN = { col: '#54301c', wood: 1, kind: 'letters' }, BLUE = '#26406b';
 const print = (list, o) => ({ looks: list.map(([bg, ink, strip, face]) => ({ kind: 'flex', bg, ink, strip, face, w: .97, full: 1 })), col: '#5c5a55', ...o });
 export const ROWS = {
-  'gyeongdong-ew': { trades: { veg: 5, fruit: 1 }, upper: { cell: 'louvre', col: '#9a9a96' }, fascia: { ...BROWN, ink: '#f6f4ea', strip: BLUE, face: [9, 8, 12], blade: { kind: 'round', bg: '#0f8f86', ink: '#f2f7c9', share: .3, y: 4 } } },
+  'gyeongdong-ew': { fronts: GYEONGDONG_EW, trades: { veg: 1 }, upper: { cell: 'jalousie', col: '#d2d5d6' }, fascia: { ...BROWN, y: 2.76, h: .96 } }, // every sign read one by one
   'gyeongdong-e2': { trades: { veg: 2, fruit: 2, dried: 2 }, upper: { cell: 'louvre', col: '#9a9a96' }, fascia: { kind: 'lit', bg: ['#e9f3e6', '#e4f1ee'], ink: '#1d3f8a', face: [9, 4], h: .9, full: 1, col: '#3a3d3c' } },
   'gyeongdong-ns': { trades: { veg: 4, fruit: 1, dried: 2 }, upper: { col: '#b9bab4', cell: 'louvre' }, awning: .6, stripe: .2, fascia: print([['#efebdc', '#22201c', '', 4], ['#efebdc', '#22201c', '#2c7a45', 4], ['#efebdc', '#22201c', '#b5342a', 4], ['#e6b93a', '#22201c', '', 9]], { h: .62, blade: { kind: 'round', bg: '#1f9e8c', ink: '#f6f3b8', share: .35, y: 4 } }) },
   'gyeongdong-n': { trades: { veg: 2, dried: 4 }, upper: { cell: 'louvre', col: '#9a9a96', stripes: RAINBOW }, fascia: { ...BROWN, ink: '#e8c02a', strip: BLUE, face: [9, 12] } },

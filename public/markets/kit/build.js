@@ -55,10 +55,10 @@ export function maker(O, names) {
       quad(...p, n, col, q, lit); if (back) quad(p[1], p[0], p[3], p[2], n.map(v => -v), col, [q[1], q[0], q[3], q[2]], lit);
       return api;
     },
-    /** Any four corners, [x, y, z] in world metres, against the clock seen from outside; cell: a picture on it (first corner = its lower left) */
-    face(a, b, c, d, { cell, col = ONE, lit = 0 } = {}) {
+    /** Any four corners, [x, y, z] in world metres, against the clock seen from outside; cell: a picture on it (first corner = its lower left), part: [u0, u1] only so much of its width */
+    face(a, b, c, d, { cell, col = ONE, lit = 0, part: [u0, u1] = [0, 1] } = {}) {
       const p = [a, b, c, d].map(q => [q[0] - O.x, q[1] - O.y, q[2] - O.z]), e = [0, 1, 2].map(k => p[1][k] - p[0][k]), f = [0, 1, 2].map(k => p[3][k] - p[0][k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1, uv = cell && uvOf(find(cell));
-      quad(...p, n.map(v => v / l), col, uv && [uv(0, 1), uv(1, 1), uv(1, 0), uv(0, 0)], lit); return api;
+      quad(...p, n.map(v => v / l), col, uv && [uv(u0, 1), uv(u1, 1), uv(u1, 0), uv(u0, 0)], lit); return api;
     },
     get triangles() { return I.length / 3; },
     /** Plain lists, metres from the origin given to maker() */
