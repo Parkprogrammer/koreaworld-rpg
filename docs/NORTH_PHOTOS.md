@@ -1446,6 +1446,17 @@ The [June 2026 exterior](https://kpl.gov.la/en/detail.aspx?id=101808) shows the 
 
 The [station point](https://www.openstreetmap.org/node/13968292523) and [roof outline](https://www.openstreetmap.org/way/1532715323) were checked against Copernicus Sentinel-2 L2A scenes S2C_52SCJ_20251008_0_L2A and S2B_52SCJ_20261008_0_L2A, distinguishing this site from the [Kalma building](https://www.openstreetmap.org/way/1435686843) to the southwest. The platforms follow five tracks in the game. The rear elevation, passages, signs, planting and lighting are interpretations. The game contains no photographs or satellite tiles.
 
+<a id="songgok"></a>
+### 과일군 송곡리 과수원 / Songgok-ri Orchard, Kwail County
+
+[송곡리](https://www.openstreetmap.org/node/10034726937) 북서쪽에서 [과수원](https://www.openstreetmap.org/way/1562145236)을 지나는 [농로](https://www.openstreetmap.org/way/1562145235)가 [큰길](https://www.openstreetmap.org/way/1095703385)을 만난다. 2026년 5월과 10월 위성 영상에서 주변 과수 지대를 비교했다. [맞은편 긴 건물](https://www.openstreetmap.org/way/1254687474)은 윤곽만 알려져 있다. 경사지의 창 높이와 여섯 출입구, 지붕 모양은 추정했다.
+
+[과일군 수확 화보 28, 29쪽](https://assets.korearisk.com/uploads/sites/5/2020/10/dprk-korea-2020-1101.pdf#page=16)에서 낮게 퍼진 가지, 흰 나무 밑동, 노란 상자와 선별하는 두 사람의 옷차림을 참고했다. 화보는 여러 리를 다룬다. 사진 속 밭이 이곳인지는 확인되지 않았다. 화물차와 짐 묶는 방식은 [과일군 복숭아 운송 사진](https://www.sisaweekly.com/news/articleView.html?idxno=32187)을 참고했다. 이 필지의 작물과 나무 간격, 작업 위치와 시각은 게임에서 정했다.
+
+The map locates the lane and orchard northwest of Songgok-ri. Copernicus Sentinel-2 L2A scenes S2C_51SXC_20260529_0_L2A and S2A_51SXC_20261028_0_L2A show the surrounding fields. Only the footprint is known for the long building across the road. Its six gates, roof and stepped windows are estimates.
+
+The county harvest spread on pages 28 and 29 covers several villages. It informed the low branches, white trunk bases, yellow bins and work clothes. The blue truck takes its proportions from a photograph of a peach delivery. The crop at this particular plot, tree spacing, loading area and working hours are interpretations. No photograph or satellite tile ships with the game.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
