@@ -23,6 +23,7 @@ const god = globalThis.__god = { s: {}, sv() {
 
 for (const site of WATER_SITES) {
   const place = PLACES.find(p => p.id === 'work-' + site.id);
+  assert.ok(Math.hypot(place.x - site.x, place.z - site.z) + 35 < place.r, site.id + ' active throughout the game area');
   const K = makeKit({ place });
   const visit = await (await place.load()).create(K);
   function offer() {

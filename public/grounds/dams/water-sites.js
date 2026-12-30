@@ -1,4 +1,4 @@
-// In-game roadside viewpoints, estimated from public/data/waterworks/dams.json
+// In-game roadside viewpoints, estimated from public/data/waterworks/{dams,weirs}.json
 // and public/korea/r_*.bin. Map data © OpenStreetMap contributors via Overture,
 // ODbL 1.0 (see LICENSE-DATA.md). These are game targets, not visitor access points.
 export const WATER_SITES = [
@@ -23,4 +23,18 @@ export const WATER_SITES = [
   { id: 'doam', name: '도암댐', en: 'Doam Dam', x: 153704.5, z: -4732.2 },
   { id: 'yeongju', name: '영주댐', en: 'Yeongju Dam', x: 147800.6, z: 93705.3 },
   { id: 'seongdeok', name: '성덕댐', en: 'Seongdeok Dam', x: 175427.9, z: 147036.9 },
+  { id: 'gangcheon', name: '강천보', en: 'Gangcheon Weir', x: 62000, z: 32164.3 },
+  { id: 'yeoju', name: '여주보', en: 'Yeoju Weir', x: 55372.9, z: 26670.1 },
+  { id: 'ipo', name: '이포보', en: 'Ipo Weir', x: 49255.2, z: 18114.4 },
+  { id: 'sangju', name: '상주보', en: 'Sangju Weir', x: 112241.6, z: 125963.6 },
+  { id: 'nakdan', name: '낙단보', en: 'Nakdan Weir', x: 117067.7, z: 133595.6 },
+  { id: 'chilgok', name: '칠곡보', en: 'Chilgok Weir', x: 125598.9, z: 172125.5 },
+  { id: 'gangjeong', name: '강정고령보', en: 'Gangjeong-Goryeong Weir', x: 131023.2, z: 191266.6 },
+  { id: 'dalseong', name: '달성보', en: 'Dalseong Weir', x: 127199.2, z: 203009.4 },
+  { id: 'hapchang', name: '합천창녕보', en: 'Hapcheon-Changnyeong Weir', x: 121376.1, z: 219207.1 },
+  { id: 'haman', name: '창녕함안보', en: 'Changnyeong-Haman Weir', x: 138786.2, z: 242893 },
+  { id: 'sejong', name: '세종보', en: 'Sejong Weir', x: 24840.7, z: 121297.9 },
+  { id: 'gongju', name: '공주보', en: 'Gongju Weir', x: 10456.5, z: 122466.9 },
+  { id: 'seungchon', name: '승촌보', en: 'Seungchon Weir', x: -18873.9, z: 277280.1 },
+  { id: 'juksan', name: '죽산보', en: 'Juksan Weir', x: -30830.1, z: 287937.6 },
 ];

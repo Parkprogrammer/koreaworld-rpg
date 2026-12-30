@@ -29,6 +29,20 @@ const boards = {
   doam: { start: 7, rain: [6, 4, 0, 5], goal: 6, deals: [3, 5, 0, 2] },
   yeongju: { start: 3, rain: [3, 5, 7, 1], goal: 8, deals: [2, 6, 0, 3] },
   seongdeok: { start: 7, rain: [4, 6, 0, 2], goal: 8, deals: [3, 6, 5, 1] },
+  gangcheon: { start: 6, rain: [7, 2, 1, 3], goal: 8, deals: [5, 1, 6, 3] },
+  yeoju: { start: 4, rain: [5, 1, 4, 7], goal: 8, deals: [5, 3, 1, 0] },
+  ipo: { start: 6, rain: [1, 0, 7, 2], goal: 6, deals: [4, 3, 0, 1] },
+  sangju: { start: 3, rain: [7, 5, 3, 0], goal: 6, deals: [6, 0, 1, 2] },
+  nakdan: { start: 7, rain: [2, 3, 4, 1], goal: 7, deals: [0, 3, 6, 1] },
+  chilgok: { start: 6, rain: [3, 6, 0, 1], goal: 6, deals: [4, 0, 2, 3] },
+  gangjeong: { start: 7, rain: [0, 2, 1, 6], goal: 5, deals: [3, 5, 0, 6] },
+  dalseong: { start: 3, rain: [7, 0, 5, 6], goal: 7, deals: [4, 1, 3, 0] },
+  hapchang: { start: 2, rain: [3, 2, 7, 0], goal: 5, deals: [0, 4, 3, 1] },
+  haman: { start: 6, rain: [5, 6, 1, 0], goal: 6, deals: [3, 1, 6, 2] },
+  sejong: { start: 6, rain: [1, 6, 0, 5], goal: 7, deals: [0, 5, 1, 4] },
+  gongju: { start: 6, rain: [6, 5, 1, 0], goal: 5, deals: [6, 2, 4, 5] },
+  seungchon: { start: 3, rain: [4, 5, 1, 6], goal: 6, deals: [5, 4, 2, 1] },
+  juksan: { start: 5, rain: [7, 1, 4, 5], goal: 6, deals: [5, 3, 0, 1] },
 };
 
 // Each day offers two bundles, village first and garden second. The
