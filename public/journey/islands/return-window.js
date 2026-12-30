@@ -89,9 +89,11 @@ const recoveryBounds = {
 export function localPier(pos, here = nearest(pos)) {
   if (here) return piers[here.id].island ? here : null;
   let chosen = null;
-  for (const [id, p] of Object.entries(piers)) {
+  for (const id in piers) {
+    if (!Object.hasOwn(piers, id)) continue;
+    const p = piers[id];
     if (!p.island) continue;
-    const metres = meetingDistance(pos, p);
+    const metres = meetingDistance(pos, p, p.radius);
     if (metres > p.radius || (chosen && chosen.metres <= metres)) continue;
     const bounds = recoveryBounds[id];
     if (!onShore(id, pos)) continue;
