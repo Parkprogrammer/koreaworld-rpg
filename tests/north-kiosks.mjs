@@ -60,6 +60,12 @@ import { chilbo } from '../public/app-ext/north-world.js';
 import { createScenery as chilboVillage } from '../public/app-ext/north-chilbo-village.js';
 import { home as chilboHome } from '../public/app-ext/north-chilbo-houses.js';
 import { court as chilboCourt } from '../public/app-ext/north-chilbo-wall.js';
+import { createScenery as chilboPlay } from '../public/app-ext/north-chilbo-play.js';
+import { X as courtX,Z as courtZ,H as courtH } from '../public/app-ext/north-chilbo-clay.js';
+import { kowon } from '../public/app-ext/north-world.js';
+import { createScenery as kowonShops } from '../public/app-ext/north-kowon-fronts.js';
+import { lot as kowonLot } from '../public/app-ext/north-kowon-row.js';
+import { portals as kowonDoors } from '../public/app-ext/north-kowon-landing.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -237,6 +243,7 @@ try{
   points.push([insam.x,insam.z],[insam.x-90,insam.z-20],[insam.x+80,insam.z+60]);
   points.push([kumgol.x,kumgol.z],[kumgol.x-70,kumgol.z-180],[kumgol.x+178,kumgol.z+60]);
   points.push([chilbo.x,chilbo.z],[chilbo.x-71,chilbo.z+171],[chilbo.x+86,chilbo.z-155]);
+  points.push([kowon.x,kowon.z],[kowon.x-99,kowon.z-25],[kowon.x+126,kowon.z-16]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -5438,6 +5445,159 @@ try{
       assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
       assert.equal(foot(...at(1.36,11.65)),undefined);
       console.log('[PASS] Chilbo, 20 doorways, stairs, gardens, drying racks, lights and release',bed.tris,'triangles',bytes,'bytes');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+    }
+  }
+  // Haechilbo. Play can pause independently of the static court.
+  {
+    const {x,z,y,angle}=chilbo,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+(courtX+u)*c-(courtZ+v)*s,z+(courtZ+v)*c+(courtX+u)*s];
+    const [u,v]=at(-10,5),pos={x:u,z:v},weather={mode:'clear'};
+    const before=globalThis.__game,media=globalThis.matchMedia,reduce={matches:false};
+    const restore=(k,value)=>{if(value===undefined)delete globalThis[k];else globalThis[k]=value;};
+    globalThis.__game={weather,clockH:()=>11};
+    globalThis.matchMedia=()=>reduce;
+    try{
+      const court=chilboPlay({T,scene,collider,sites:[chilbo],terrain:world.north.terrain});
+      await court.ready;
+      const ground=scene.getObjectByName('KP Chilbo court');
+      const team=scene.getObjectByName('KP Chilbo volleyball');
+      const pad=measure(ground,true,false,true),rally=measure(team,false,false,true);
+      const tris=pad.tris+rally.tris,bytes=pad.bytes+rally.bytes;
+      const still=collider.extra.length,foot=court.surface.floor;
+      assert.ok(tris<39300&&bytes<1620000&&still>base+20);
+      assert.equal(team.visible,false);
+      let ms=0;
+      function frame(k='summer',light=11,mode='clear',eye=pos){
+        weather.mode=mode;
+        court.watch(()=>({k}),light,eye);
+        court.frame(ms+=233,eye);
+        assert.equal(collider.extra.length,still+(team.visible?8:0));
+        return team.visible;
+      }
+      const [px,pz]=at(-6.27,-2.246);
+      assert.ok(!frame('summer',11,'clear',{x:px,z:pz}));
+      assert.ok(frame('summer',9));
+      const ball=team.skeleton.bones.at(-1),spot=()=>ball.position.toArray();
+      const first=spot();
+      assert.ok(frame());
+      assert.notDeepEqual(spot(),first);
+      reduce.matches=true;
+      assert.ok(frame('spring'));
+      const held=spot();
+      assert.ok(frame('autumn',16.99));assert.deepEqual(spot(),held);
+      reduce.matches=false;assert.ok(frame());assert.notDeepEqual(spot(),held);
+      function walk(a,b,m,n){
+        let h;
+        for(let i=0;i<=128;i++){
+          const [x,z]=at(a+(b-a)*i/128,m+(n-m)*i/128);
+          const value=foot(x,z)??surfaceAt(x,z);
+          if(h!=null)assert.ok(Math.abs(h-value)<.16);
+          assert.ok(!collider.push({x,z},.35,value+.45));
+          h=value;
+        }
+      }
+      for(const d of [-1,1]){
+        walk(d*10.34,d*10.34,8.26,-6.3);
+        walk(d*10.34,d*1.2,5.18,5.18);
+      }
+      walk(-10.34,10.34,-6.3,-6.3);
+      walk(-1.2,1.2,6.4,6.4);
+      assert.ok(collider.push({x:px,z:pz},.35,y+courtH+.5));
+      assert.ok(!frame('summer',11,'clear',{x:x-281,z}));
+      assert.ok(!frame('summer',17)&&!frame('summer',8.99));
+      assert.ok(!frame('bare')&&!frame('spring',11,'snow'));
+      assert.ok(!frame('summer',12,'storm')&&!frame('autumn',13,'rain'));
+      assert.ok(!collider.push({x:px,z:pz},.35,y+courtH+.5));
+      assert.ok(Math.abs(foot(px,pz)-y-courtH)<1e-6);
+      assert.equal(foot(...at(13,0)),undefined);
+      assert.ok(frame());
+      court.dispose();court.dispose();
+      assert.equal(pad.getReleased(),3);assert.equal(rally.getReleased(),2);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(px,pz),undefined);
+      console.log('[PASS] Chilbo volleyball, apron, net, match, reduced motion and release',tris,'triangles',bytes,'bytes');
+    }finally{restore('__game',before);restore('matchMedia',media);}
+  }
+  // Kowon. Keep the drink stand and nine doors on the walking side
+  // of the avenue. Check the apron at both ends of the long block.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='고원읍 고원상점거리 (위치 추정)');
+    assert.equal(place?.en,'Kowon shop street (approximate location)');
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X-23650.72622,Z+207929.21172)<.08);
+    assert.ok(Math.cos(Math.atan2(-15.55017,9.14294)+yaw)>.999);
+    const {x,z,angle}=kowon,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+c*v+s*u];
+    const old=globalThis.__game,weather={mode:'clear'};
+    globalThis.__game={weather,clockH:()=>12};
+    try{
+      const row=kowonShops({T,scene,collider,sites:[kowon],terrain:n.terrain});
+      await row.ready;
+      const shops=scene.getObjectByName('KP Kowon shops');
+      const cost=measure(shops,true,false,true),g=shops.geometry,mat=shops.material;
+      const light=mat.emissiveMap,foot=row.surface.floor;
+      const bytes=cost.bytes+Math.ceil(light.image.width*light.image.height*16/3);
+      assert.ok(cost.tris<30000&&bytes<1510000);
+      assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+      let count=0;
+      function walk(a,b,u,v){
+        const steps=Math.ceil(Math.hypot(u-a,v-b)/.116);
+        let y;
+        for(let j=0;j<=steps;j++){
+          const [x,z]=at(a+(u-a)*j/steps,b+(v-b)*j/steps);
+          const h=foot(x,z)??surfaceAt(x,z);
+          if(y!=null)assert.ok(Math.abs(h-y)<.18);
+          assert.ok(h>=surfaceAt(x,z)-.013);
+          assert.ok(!collider.push({x,z},.35,h+.47));
+          count++;y=h;
+        }
+        return y;
+      }
+      let doors=0;
+      for(let i=0;i<4;i++){
+        const a=kowonLot(i);
+        for(const u of kowonDoors(i)){
+          const x=a.x+u,v=a.front+(i===1?1.391:.909);
+          for(const d of [-1,0,1]){
+            const p=x+d*(i===1?1.745:1.326);
+            assert.ok(walk(p,-9.376,p,v)>4.25);
+          }
+          doors++;
+        }
+      }
+      assert.equal(doors,9);
+      for(const v of [-9.247,-10.034])walk(-92,v,125,v);
+      for(let j=0;j<=96;j++)walk(-92,-11+j*.044,-90,-11+j*.044);
+      assert.ok(Math.abs(foot(23636.43656,-207936.73734)-4.791)<.018);
+      assert.equal(foot(...at(137,-10)),undefined);
+      const [vx,vz]=at(22.517,-13.262);
+      assert.ok(collider.push({x:vx,z:vz},.32,4.51));
+      const step=(k,hour,mode='clear')=>{
+        weather.mode=mode;
+        row.watch(()=>({k}),hour,{x:X,z:Z});
+        return g.drawRange.count;
+      };
+      const full=step('summer',12),colors=g.attributes.color.array;
+      const leaves=colors.slice(-896);
+      assert.ok(full>0&&g.drawRange.start>0);
+      assert.equal(step('autumn',16),full);
+      assert.notDeepEqual(colors.slice(-896),leaves);
+      const empty=step('bare',21);
+      assert.ok(empty<full&&g.drawRange.start===0&&mat.emissiveIntensity>.4);
+      assert.equal(step('spring',10,'snow'),empty);
+      assert.equal(mat.emissiveIntensity,0);
+      assert.equal(step('summer',9),full);
+      assert.deepEqual(colors.slice(-896),leaves);
+      let freed=0;
+      light.addEventListener('dispose',()=>freed++);
+      row.dispose();row.dispose();
+      assert.equal(freed,1);
+      assert.equal(cost.getReleased(),3);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(X,Z),undefined);
+      console.log('[PASS] Kowon shops, portals, kiosk, autumn trees, lights and release',cost.tris,'triangles',bytes,'bytes',count,'steps');
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
     }

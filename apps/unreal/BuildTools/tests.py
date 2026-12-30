@@ -168,6 +168,11 @@ class LocalTools(unittest.TestCase):
         # draws at full size with plain temporal anti-aliasing instead, which costs less.
         self.assertIn("r.AntiAliasingMethod 2", mini[2].split("=", 1)[1].split(","))
         self.assertIn("r.ScreenPercentage 100", mini[2].split("=", 1)[1].split(","))
+        # Nothing in the light profile's scenes lies beyond 2.6 km, the render thread need not wait
+        # for the last frame's occlusion answers, and no light here uses distance field shadows.
+        for command in ("r.Shadow.Virtual.Clipmap.LastLevel 18", "r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0",
+                        "r.DistanceFieldShadowing 0", "r.NumBufferedOcclusionQueries 2"):
+            self.assertIn(command, mini[2].split("=", 1)[1].split(","))
         self.assertNotIn("r.AntiAliasingMethod", full[2])
         with self.assertRaises(KeyError):
             prepare.graphics("cinema")
