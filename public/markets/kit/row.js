@@ -13,7 +13,7 @@ import { hash } from '../merchants.js';
 import { holdFloor, strip } from '../floor.js';
 import { STEP, wallAt } from './walls-code.js';
 import { dropTurn, nextTurn } from '../../lib/build-turn.js';
-const NEAR = 26, FAR = 130, MOVE = 6, { sin, cos, atan2, hypot, max, min, floor, abs, PI } = Math;
+const NEAR = 22, FAR = 130, MOVE = 6, { sin, cos, atan2, hypot, max, min, floor, abs, PI } = Math;
 export const lin = h => [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
 // goods: cells of the sheets, most common first. boards: what a shop calls itself, by its goods. low: metres the tables stand
 export const TRADES = {
@@ -124,7 +124,7 @@ export function shopRow(K, spec) {
         if (far) { if (i % 2) continue; const ww = min(step * 2, step * (cols - i)); M.tray(own, ...at(mid - (w - .3 - room) / 2 + step * i + ww / 2, y - .03, f), yaw, { w: ww, d: deep, far: true, tilt: .1, up: .8 }); continue; }
         const tint = foam ? [.92, .93, .92] : q < .5 ? crateCol : q < .8 ? [.4, .26, .14] : TINT[floor(q * 131) % 5];
         box(x, y - .1, f, step - .025, .13, deep - .02, tint, { cell: j === 0 ? foam ? 'foam' : q >= .5 && q < .8 ? 'carton' : 'crate' : undefined, tint: foam || q >= .5 && q < .8 ? [1, 1, 1] : tint.map(v => min(1, v * 1.7 + .05)), open: true });
-        M.tray(own, ...at(x, y, f), yaw, { w: step - .05, d: deep - .05, tilt: .07, up: .9, fine: j === 0 && deep > .35 });
+        M.tray(own, ...at(x, y, f), yaw, { w: step - .05, d: deep - .05, tilt: .07, up: .9 });
         if (r(`p${j}${i}`) < .42) M.card('card' + (1 + floor(q * 53) % 4), ...at(x + .06, y + .15, f - deep * .22), yaw, { w: .19, h: .14, lean: .04 });
       }
     }
@@ -167,7 +167,7 @@ export function shopRow(K, spec) {
     for (const q of signs) if (q.board.mesh) q.board.mesh.visible = q.shops.some(s => hypot(s.x - px, s.z - pz) < 170);
   }
   if (shops.length) Promise.all([m.ready, m.painted]).then(() => {
-    if (dead) return; ready = true; for (const l of lanes) { const mine = shops.filter(s => s.S === l); if (!mine.length) continue; signs.push({ shops: mine, board: boards(K, boardsOf(l)) }); if (l.hold !== false) free.push(holdFloor(scene, strip(l.line, max(...mine.map(s => s.front + s.depth)) + .9, l.fascia.y + l.fascia.h + 1.5))); }
+    if (dead) return; ready = true; if (shops.length) signs.push({ shops, board: boards(K, lanes.flatMap(boardsOf)) }); for (const l of lanes) { const mine = shops.filter(s => s.S === l); if (!mine.length) continue; if (l.hold !== false) free.push(holdFloor(scene, strip(l.line, max(...mine.map(s => s.front + s.depth)) + .9, l.fascia.y + l.fascia.h + 1.5))); }
     solid(); near();
   });
   function solid() {
