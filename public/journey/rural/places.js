@@ -129,7 +129,7 @@ export function source(region, centre) {
 function serviceArea(region) {
   const passage = crossings[region];
   const hub = passage?.[passage.length - 1] || regions[region];
-  return { region, primary: regions[region].market, jeju: region === 'jeju', range: stop => distance(hub, stop) };
+  return { region, hub, primary: regions[region].market, jeju: region === 'jeju', range: stop => distance(hub, stop) };
 }
 
 export function fairOptions(region) {
