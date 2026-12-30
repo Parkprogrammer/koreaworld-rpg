@@ -245,3 +245,12 @@ export function cullToView(scene, mesh, { count, boxOf, plain, makeIndex, rechec
   const leave = join(scene, look);
   return { changed() { cells = null; ready = false; }, dispose: leave, get cells() { return cells; }, get packed() { return ready ? packed : 0; } };
 }
+
+// Unit boxes with a separate instance colour and any rotation or scale.
+export function cullBoxes(scene, mesh) {
+  // half the size of a turned box along the axes of the world: half of the sum of its edges there
+  return cullToView(scene, mesh, { count: () => mesh.count, boxOf(i, b) {
+    const A = mesh.instanceMatrix.array, o = i * 16;
+    for (let q = 0; q < 3; q++) { const h = (Math.abs(A[o + q]) + Math.abs(A[o + 4 + q]) + Math.abs(A[o + 8 + q])) / 2; b[q] = A[o + 12 + q] - h; b[q + 3] = A[o + 12 + q] + h; }
+  } });
+}
