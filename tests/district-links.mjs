@@ -54,7 +54,7 @@ for (const [a, b, row] of links) {
   assert.equal(tour.step(second.x, second.z).n, 2);
 
   // Rebuild the route from a persisted ID without opening the directory.
-  const copy = decode(encode(saved));
+  const { data: copy } = await decode(await encode(saved));
   const resumed = createTourCore([], copy, resolve);
   await resumed.restore();
   assert.equal(resumed.next().stop.name, third.name);
