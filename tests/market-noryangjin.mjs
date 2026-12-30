@@ -35,6 +35,12 @@ for (const t of M.TABLES) { const r = M.ROOMS[t.room]; assert(t.x - 1.1 > r.x0 &
 for (const [x, z] of [[-3500, 5700], [-3600, 5760]]) { const [a, b] = M.toPlan(x, z), [c, d] = M.toWorld(a, b); assert(Math.hypot(c - x, d - z) < 1e-6); }
 assert.equal(M.placeAt(60, M.F1, 12), 'hall'); assert.equal(M.placeAt(60, M.F2, 12), 'up'); assert.equal(M.placeAt(5, M.F1, 5), 'sale'); assert.equal(M.placeAt(-20, 0, 30), 'dock'); assert.equal(M.placeAt(60, 0, 60), '');
 
+// ---- the signs: every number once, a name that was read stays with its number, every name has its picture, no name is made up
+{
+  const { KNOWN, LOOSE, EAT } = await import('../public/markets/noryangjin-signs.js'), { default: own } = await import('../public/markets/noryangjin/sheet.js');
+  for (const [t, list] of Object.entries(KNOWN)) { const here = M.STALLS.filter(s => s.trade === t), read = new Set([...Object.values(list), ...LOOSE[t], '']); assert.equal(new Set(here.map(M.signNo)).size, here.length, 'numbers are not used twice'); for (const s of here) { assert(read.has(s.name), s.name); assert(!s.name || own['n-' + t + '-' + s.name], 'picture of ' + s.name); if (s.no in list) assert.equal(s.name, list[s.no]); } }
+  assert.equal(M.ROOMS.length, EAT.length); for (const r of M.ROOMS) assert(own['eat-' + r.name], r.name); assert.equal(M.signNo(M.STALLS.find(s => s.trade === 'live')), '001');
+}
 // ---- hours as published by the market; 27 December 2026 is a Sunday
 {
   const day = n => new Date(Date.UTC(2026, 11, n)), id = (d, h) => M.saleAt(day(d), h)?.id ?? null;
@@ -57,7 +63,7 @@ globalThis.addEventListener ||= () => {}; globalThis.removeEventListener ||= () 
 { // the picture sheets: every cell lies inside, heaps have a full grid of heights, and both ways of packing give back about the same colour
   const { default: sea } = await import('../public/markets/sheets/seafood.js'), { cellsOf, RELIEF, SIZE } = await import('../public/markets/noryangjin/atlas.js'), { pack } = await import('../public/markets/noryangjin/pack-worker.js'), cells = cellsOf();
   assert.equal(new Set(Object.values(sea).map(v => v.at)).size, Object.keys(sea).length); for (const [k, u] of Object.entries(cells)) assert(u.every(v => v >= 0 && v <= 1) && u[0] < u[2] && u[3] < u[1], k); for (const k in sea) { assert.equal(RELIEF[k].h.length, 17 * 13, k); assert(sea[k].up > .005 && sea[k].up < .3, k); }
-  for (const [f, h] of [['sheets/seafood.webp', 1024], ['noryangjin/sheet.webp', SIZE[1] - 1024]]) { const b = fs.readFileSync(new URL('../public/markets/' + f, import.meta.url)); assert.equal(b.toString('latin1', 8, 15), 'WEBPVP8', f); assert.equal((b.readUInt16LE(28) & 16383), h, f); assert(b.length < 320000, f); }
+  for (const [f, h] of [['sheets/seafood.webp', 1024], ['noryangjin/sheet.webp', SIZE[1] - 1024]]) { const b = fs.readFileSync(new URL('../public/markets/' + f, import.meta.url)); assert.equal(b.toString('latin1', 8, 15), 'WEBPVP8', f); assert.equal((b.readUInt16LE(28) & 16383), h, f); assert(b.length < 420000, f); }
   const px = new Uint8ClampedArray(64).fill(255); for (let i = 0; i < 16; i++) px.set([200, 60, 30], i * 4); const d = pack('dxt', px, 4, 4), e = pack('etc', px, 4, 4); assert.equal(d.length, 8); assert(Math.abs((d[1] >> 3) * 255 / 31 - 200) < 9 && (d[0] & 31) < 6); assert.equal(e.length, 8); assert(Math.abs((e[0] >> 3) * 255 / 31 - 200) < 12);
 }
 {

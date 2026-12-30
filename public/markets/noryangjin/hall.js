@@ -1,13 +1,13 @@
 // The inside of the fish market as ONE mesh and one draw call. The rooms are fixed; the stalls, tables, boxes and signs near the
 // player are copied into it from pieces.js, the nearest in full detail, so 488 stalls cost what forty would. Glass comes last.
 import { atlas } from './atlas.js';
-import { piece, stock, LAMP, WET, WATER, STEP, ROOF, LIVE, LED, TANK } from './pieces.js';
+import { piece, stock, LAMP, WET, WATER, STEP, ROOF, LED, TANK, TONE } from './pieces.js';
 import * as M from './plan.js';
 const { min, max, hypot, abs, round, sin, cos, PI } = Math;
-const K = 150, VERTS = 43500, FACES = 88000; // metres that a full 16 bit number stands for, room in the buffers
+const K = 150, VERTS = 36000, FACES = 70000; // metres that a full 16 bit number stands for, room in the buffers
 const FEET = 12;
 const SIGNS = 12, PX = 3.6, PZ = 3; // lit signs that the floor mirrors, metres between the light panels of the ceiling
-const FAR = 64, MID = 12, CLOSE = 5.5, HAND = 2.6; // metres: further off only a block with a picture is left, then more, then everything
+const FAR = 64, FARTHER = 24, MID = 10, CLOSE = 5.5, HAND = 2.6; // metres: further off only a block with a picture is left, then more, then everything
 
 const VERT = `varying vec3 vP;varying vec3 vE;attribute float aK;varying float vK;`;
 const VERT2 = `vP=position*${K}.;vE=transpose(mat3(modelMatrix))*(cameraPosition-modelMatrix[3].xyz)/${K}.;vK=aK*255.;`;
@@ -22,9 +22,9 @@ const FLOOR = `if(vK>225.&&vK<235.){vec3 d=normalize(vP-vE);bool up=vP.y>5.;floa
   diffuseColor.rgb*=.78+.30*wear+.10*fine-.20*pud;vec2 j=(vec2(nN(vP.xz*3.),nN(vP.zx*3.+3.))-.5)*mix(.30,.07,pud);
   vec2 hit=vP.xz+d.xz/max(.04,-d.y)*(c-vP.y)*.94+j*2.;float f=pow(1.-abs(d.y),3.),far=1.-smoothstep(16.,50.,distance(vP,vE)),gl=.35+.9*nN(vP.xz*.45+20.);
   vec2 g=normalize(d.xz+1e-4)*mix(1.1,.25,pud);float lm=(lamps(hit-g*1.9,.9)+lamps(hit-g*.9,.6)*1.3+lamps(hit,mix(.55,.08,pud))*1.5+lamps(hit+g*.9,.6)*1.3+lamps(hit+g*1.9,.9))*.17;if(vP.x<31.)lm*=.6;
-  diffuseColor.rgb+=vec3(1.,.97,.90)*lm*(.55+.6*gl)*(.05+.85*f)*(up?.3:.9+.5*pud)*far;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.45,.43),f*(up?.12:.38));
+  diffuseColor.rgb+=vec3(1.,.97,.90)*lm*(.55+.6*gl)*(.05+.85*f)*(up?.3:1.25+.9*pud)*far;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.45,.43),f*(up?.12:.38));
   if(!up){vec3 e=vec3(d.x,-d.y,d.z);float l2=dot(e.xz,e.xz);for(int i=0;i<${SIGNS};i++){vec4 q=uSign[i];vec2 o=q.xy-vP.xz+j*.8;float t=dot(o,e.xz)/l2;if(t<=0.)continue;vec2 m=o-e.xz*t;float h=vP.y+e.y*t-${(M.F1 + 2.85).toFixed(2)};
-    diffuseColor.rgb+=(q.w>.5?vec3(.10,.16,1.):vec3(.95,.10,.85))*exp(-dot(m,m)*9.)*smoothstep(1.1,.1,abs(h))*(.22+1.6*f)*(.7+.7*pud)*gl*q.z;}}
+    diffuseColor.rgb+=(q.w>2.5?vec3(1.,.42,.05):q.w>1.5?vec3(.35,.95,.12):q.w>.5?vec3(.10,.16,1.):vec3(.95,.10,.85))*exp(-dot(m,m)*9.)*smoothstep(1.1,.1,abs(h))*(.22+1.6*f)*(.7+.7*pud)*gl*q.z;}}
   for(int i=0;i<${FEET};i++){vec3 q=uFeet[i];if(abs(q.y-vP.y)<1.){vec2 e=vP.xz-q.xz;diffuseColor.rgb*=1.-.55*exp(-dot(e,e)*9.);}}}
 else if(vK>215.&&vK<225.){float w=nN(vP.xz*7.+vec2(uT*.6,-uT*.4))*nN(vP.xz*11.-uT*.5);diffuseColor.rgb*=.82+.6*w;diffuseColor.rgb+=vec3(.75,.92,1.)*smoothstep(.40,.60,w)*.45;}
 else if(vK>195.&&vK<205.){vec2 q=vec2(vP.x+vP.z,vP.y);float w=nN(q*vec2(5.,9.)+vec2(uT*.35,uT*.2))*nN(q*vec2(9.,4.)-uT*.3);diffuseColor.rgb*=.85+.7*w;vec3 d=normalize(vP-vE);diffuseColor.rgb+=vec3(.5,.62,.68)*pow(1.-min(1.,max(abs(d.x),abs(d.z))),2.)*.35+vec3(.8,.95,1.)*smoothstep(.985,1.,sin(q.x*1.7+q.y*.9))*.10;}
@@ -56,7 +56,7 @@ function rooms(cells) {
   const under = (T, x0, x1, z0, z1, y, hex, shade = .5) => T.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], hex, shade);
   const roof = (T, x0, x1, z0, z1, y, hex = 0xdcdbd4) => { const n = max(1, round((x1 - x0) / 16)), m = max(1, round((z1 - z0) / 16)); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = x0 + (x1 - x0) * i / n, b = x0 + (x1 - x0) * (i + 1) / n, c = z0 + (z1 - z0) * j / m, d = z0 + (z1 - z0) * (j + 1) / m; T.quad([a, y, c], [b, y, c], [b, y, d], [a, y, d], hex, .62, null, ROOF); } };
   const beams = (T, x0, x1, z0, z1) => { for (const z of [-20.2, -12.2, -4.2, 3.8, 11.8, 19.8, 27.8]) if (z > z0 + .5 && z < z1) T.box(0x8f9698, (x0 + x1) / 2, C1 - .45, z, x1 - x0, .14, .1, { skip: 'lrt' }); };
-  const OCHRE = 0xd0963f, NAVY = 0x27375a, CREAM = 0xe9e7e0;
+  const OCHRE = 0xc27f36, NAVY = 0x27375a, CREAM = 0xe9e7e0;
   // ground floor with the stalls
   { const T = part('hall'); floor(T, H.x0, H.x1, H.z0, 24, F1, OCHRE); floor(T, 36.4, H.x1, 24, 33.6, F1, OCHRE);
     wall(T, H.x0, H.z0, H.x1, H.z0, F1, C1, CREAM, 0x8d9aa8); wall(T, H.x1, H.z0, H.x1, 33.1, F1, C1, NAVY, 0x1f2b46);
@@ -66,12 +66,13 @@ function rooms(cells) {
     for (const q of [[H.x0, A.x0, H.z0, H.z1], [A.x1, H.x1, H.z0, H.z1], [A.x0, A.x1, H.z0, A.z0]]) { roof(T, ...q, C1); }
     for (const [x, z] of M.COLUMNS) if (x > 31) column(T, x, z);
     // the sheets over the seaward aisle, the direction boards, the big picture by the gate
-    for (const x of [58, 88, 116]) { T.box(0x17335f, x, 4.5, 29.4, 3.1, .7, .1, { kind: LAMP }); for (const o of [1, -1]) T.pic(x === 58 ? 'sale' : 'up2', x, 4.85, 29.4 + o * .06, 3 * o, .64, { tilt: PI / 2, kind: LAMP }); }
+    for (const x of [58, 88, 116]) { T.box(0x17335f, x, 4.5, 29.4, 3.1, .7, .1, { kind: LAMP }); for (const o of [1, -1]) T.pic(x === 58 ? 'sale' : x === 116 ? 'zone-live' : 'up2', x, 4.85, 29.4 + o * .06, 3 * o, x === 88 ? .64 : .4, { tilt: PI / 2, kind: LAMP }); }
   }
+  { const T = part('hall'); for (const [x, z, k] of [[37.2, 11.8, 'zone-live'], [62.5, 19.8, 'zone-live'], [90.2, 3.8, 'zone-live'], [37.2, 3.8, 'sale']]) { T.box(0x15171a, x, 3.72, z, .12, .44, 3.1, { skip: '' }); for (const o of [1, -1]) { const X = x + o * .066; T.quad([X, 3.75, z + o * 1.52], [X, 3.75, z - o * 1.52], [X, 4.13, z - o * 1.52], [X, 4.13, z + o * 1.52], 0xffffff, 1, k, LAMP); T.box(0x15171a, x, 4.16, z + o * 1.1, .03, 2.04, .03, { skip: 'tb' }); } } } // sky blue plates across the aisles
   function column(T, x, z) { T.box(0xe4e2da, x, F1, z, .9, C1 - F1, .9, { skip: 'tb' }); T.box(0x3b5f9a, x, F1, z, .92, 1.3, .92, { skip: 'tb', shade: .8 }); const s = M.columnName(x, z); for (const o of [1, -1]) T.digits(s, x, F1 + 3.6, z + o * .47, .2, .32, 0x1d3f78, o < 0, 242); }
   // void with the escalators
   { const T = part('atrium'), { x0, x1, lanes, w } = M.RISE; for (const q of [[A.x0, A.z0, A.x0, 33.1], [A.x1, 33.1, A.x1, A.z0], [A.x1, A.z0, A.x0, A.z0]]) wall(T, ...q.slice(0, 4), C1, F2, 0xf1efe9); roof(T, A.x0, A.x1, A.z0, A.z1, C2, 0xd8c3a2); wall(T, A.x1, 33.1, A.x0, 33.1, C1, C2, 0xf1efe9);
-    for (const [x, o, k] of [[A.x0 + .05, 1, 'poster0'], [A.x1 - .05, -1, 'poster1']]) { const y0 = 6.5, y1 = 8.05, a = o > 0 ? 29.2 : 25.2, b = o > 0 ? 25.2 : 29.2; T.quad([x, y0, a], [x, y0, b], [x, y1, b], [x, y1, a], 0xffffff, k === 'poster0' ? 1 : .95, k, k === 'poster0' ? LAMP : 255); }
+    for (const [x, o, k] of [[A.x0 + .05, 1, 'poster0'], [A.x1 - .05, -1, 'poster0']]) { const y0 = 6.5, y1 = 8.05, a = o > 0 ? 29.2 : 25.2, b = o > 0 ? 25.2 : 29.2; T.quad([x, y0, a], [x, y0, b], [x, y1, b], [x, y1, a], 0xffffff, 1, k, LAMP); }
     T.pic('screen', 100.3, 7.2, A.z0 + .06, 2.9, 1.6, { tilt: PI / 2, kind: LAMP }); for (const o of [-1, 1]) T.box(0x101214, 100.3 + o * 1.85, 6.4, A.z0 + .04, .8, 1.6, .05, { skip: 'kb' });
     for (let x = A.x0 + 2.4; x < A.x1; x += 2.4) T.box(0xc9c7c0, x, C1, 33.06, .02, C2 - C1, .02, { skip: 'tbk' });
     for (const l of lanes) { const a = l.z - w / 2, b = l.z + w / 2;
@@ -80,7 +81,7 @@ function rooms(cells) {
         for (const e of [f, -f]) T.quad([x0 - .5, F1, z + e], [x1, F2 - .9, z + e], [x1, F2 + .1, z + e], [x0 - .5, F1 + .12, z + e], 0xb9bfc2, .85); T.quad([x0 - .5, F1 + .12, z - .1], [x1, F2 + .1, z - .1], [x1, F2 + .1, z + .1], [x0 - .5, F1 + .12, z + .1], 0xc9ced0, 1);
         T.quad([x0 - .5, F1 + .12, z], [x1, F2 + .1, z], [x1, F2 + .98, z], [x0 - .5, F1 + 1.0, z], 0xcfe8f2, 1, null, 50); T.quad([x0 - .7, F1 + 1.0, z - .05], [x1 + 1, F2 + .98, z - .05], [x1 + 1, F2 + 1.02, z + .05], [x0 - .7, F1 + 1.04, z + .05], 0x1c1d1f, 1); } }
     T.quad([x0 + 3, F1, 19.5], [x1, F1, 19.5], [x1, F2 - .5, 19.5], [x0 + 3, M.risen(x0 + 3) - .5, 19.5], 0xdfe1df, .8); T.quad([x1, F1, 16.2], [x0 + 3, F1, 16.2], [x0 + 3, M.risen(x0 + 3) - .5, 16.2], [x1, F2 - .5, 16.2], 0xdfe1df, .75);
-    for (let x = x0 + 5; x < x1; x += 1.8) for (const [z, o] of [[19.51, 1], [16.19, -1]]) T.box(0xb9bdbd, x, F1, z, .025, M.risen(x) - .55 - F1, .02, { skip: o > 0 ? 'tbk' : 'tbf' }); T.box(0x27375a, (x0 + 3.4 + x1) / 2, F1, 19.51, x1 - x0 - 3.4, .5, .02, { skip: 'tbk' }).box(0x27375a, (x0 + 3.4 + x1) / 2, F1, 16.19, x1 - x0 - 3.4, .5, .02, { skip: 'tbf' }); T.pic('poster1', x1 - 3, F1 + 1.55, 19.54, 3.2, 1.25, { tilt: PI / 2 });
+    for (let x = x0 + 5; x < x1; x += 1.8) for (const [z, o] of [[19.51, 1], [16.19, -1]]) T.box(0xb9bdbd, x, F1, z, .025, M.risen(x) - .55 - F1, .02, { skip: o > 0 ? 'tbk' : 'tbf' }); T.box(0x27375a, (x0 + 3.4 + x1) / 2, F1, 19.51, x1 - x0 - 3.4, .5, .02, { skip: 'tbk' }).box(0x27375a, (x0 + 3.4 + x1) / 2, F1, 16.19, x1 - x0 - 3.4, .5, .02, { skip: 'tbf' });
     // glass rail of the second floor
     for (const [a, b, c, d] of [[A.x0, A.z0, A.x0, A.z1], [A.x0, A.z0, A.x1, A.z0], [A.x1, A.z0, A.x1, 16.2], [A.x1, 19.5, A.x1, A.z1]]) { T.quad([a, F2, b], [c, F2, d], [c, F2 + 1.05, d], [a, F2 + 1.05, b], 0xcfe8f2, 1, null, 46); T.box(0xc3c9cc, (a + c) / 2, F2 + 1.05, (b + d) / 2, abs(c - a) + .06, .05, abs(d - b) + .06); }
   }
@@ -111,7 +112,7 @@ function rooms(cells) {
         on('poster0', -2.6, 1.62, 1.9, .74, LAMP, 0xb0b0b0); on('sashimi', 0, 1.6, 1.4, .7); on('menu' + r.i % 2, 1.75, 1.95, 1.3, .33); for (let q = 0; q < 4; q++) on('hand' + (r.i * 3 + q * 3 + (o > 0 ? 0 : 5)) % 10, 1.35 + q % 2 * .85, 1.42 + (q >> 1) * -0 + (q > 1 ? .95 : 0), .66, .3); on('tall' + (r.i + (o > 0 ? 0 : 1)) % 4, 3.2, 1.4, .3, 1.32); }
       for (const [p, q] of [[r.x0 + .1, m - 1.1], [m + 1.1, r.x1 - .1]]) { T.box(0x8a5f38, (p + q) / 2, F2, f, q - p, .8, .12, { skip: 'b' }); T.box(0x5a3d28, (p + q) / 2, F2 + .8, f, q - p, .06, .2); T.quad([p, F2 + .86, f], [q, F2 + .86, f], [q, F2 + 2.15, f], [p, F2 + 2.15, f], GLASS, 1, null, 34); for (let k = 0; k <= 3; k++) part('near' + r.i).box(0x5a3d28, p + (q - p) * k / 3, F2 + .86, f, .07, 1.29, .1, { skip: 'tb' });
         tankOut(part('near' + r.i), (p + q) / 2, f + s * .42, min(2.4, q - p - .4), s, r.i); }
-      T = part('shell'); T.box([0x2a2d33, 0xe9e6dc, 0x5a3d28, 0x1c2f55, 0xd9d4c6][r.i % 5], m, F2 + 2.15, f + s * .08, w - .2, .72, .16, {}); T.pic('r' + r.i % 18, m, F2 + 2.51, f + s * .17, 2.2 * s, .62, { tilt: PI / 2 }); T.pic('fee', m + s * w * .32, F2 + 2.51, f + s * .17, 1.5 * s, .37, { tilt: PI / 2 }); T = part('up'); }
+      T = part('shell'); T.box([0x2a2d33, 0xe9e6dc, 0x5a3d28, 0x1c2f55, 0xd9d4c6][r.i % 5], m, F2 + 2.15, f + s * .08, w - .2, .72, .16, {}); T.pic('eat-' + r.name, m, F2 + 2.51, f + s * .17, 2.2 * s, .62, { tilt: PI / 2 }); T.pic('menu' + r.i % 2, m - s * w * .32, F2 + 2.51, f + s * .17, 1.7 * s, .43, { tilt: PI / 2 }); T.pic('fee', m + s * w * .32, F2 + 2.51, f + s * .17, 1.5 * s, .37, { tilt: PI / 2 }); T = part('up'); }
   }
   // what hangs outside: names of the gates, ramps to the pavement, open glass doors, the long banner in the east
   { const T = part('out'); for (const g of M.GATES) { T.pic('gate', g.x, 4.62, 35.12, 2.3, .5, { tilt: PI / 2, hex: 0xd9d9d9 }).box(0xe9e0c4, g.x, 4.34, 35.06, 2.4, .56, .1, { skip: '' }); T.pic('south' + g.n, g.x, 4.3, 34.17, .9, .3, { tilt: PI / 2 }); T.pic('nosmoke', g.x + 2.9, 3.2, 33.72, .5, .5, { tilt: PI / 2 });
@@ -133,7 +134,8 @@ export function buildHall(T, ground, gl = null) {
   const mesh = new T.Mesh(geo, mat); mesh.name = 'market-noryangjin'; mesh.scale.setScalar(K); mesh.visible = false; mesh.renderOrder = -1;
   // everything that stands somewhere: piece, place, half its width, floor, where it belongs
   const list = [], put = (k, x, y, z, yaw = 0, r = 1.3, where = 'hall', when = null) => { if (!S[k]) throw new Error('no piece ' + k); list.push({ p: S[k], k, x, y, z, c: cos(yaw), s: sin(yaw), r, where, when, d: 0 }); };
-  for (const s of M.STALLS) { put(s.trade + M.variant(s), s.x, s.y, s.z, s.yaw); put('s-' + s.trade + (s.trade === 'live' ? M.hash('sign' + s.i) % LIVE : M.hash('sign' + s.i) % (s.trade === 'frozen' ? 3 : 4)), s.x, s.y, s.z, s.yaw); const o = list[list.length - 1]; o.no = M.signNo(s); o.blue = s.trade === 'live' ? 1 : 0; }
+  for (const s of M.STALLS) { put(s.trade + M.variant(s), s.x, s.y, s.z, s.yaw); list[list.length - 1].stall = true; // from the next aisle the wall of boxes hides it
+    const two = typeof s.no === 'string'; put('s-' + s.trade + (two ? 1 : 0) + s.name, s.x, s.y, s.z, s.yaw); const o = list[list.length - 1]; o.no = M.signNo(s); o.lit = two ? 1 : 0; o.trade = s.trade; o.tone = ['frozen', 'live', 'fresh', 'shell'].indexOf(s.trade); }
   for (const r of M.ROOMS) put('kitchen', (r.x0 + r.x1) / 2 - .9 * r.front, r.y, r.front > 0 ? r.z0 + 2.2 : r.z1 - 2.2, r.front > 0 ? 0 : PI, 4.5, 'up');
   for (const t of M.TABLES) put('table', t.x, t.y, t.z, 0, 1.2, 'up'); for (const t of M.PARTIES) put('feast', t.x, t.y, t.z, 0, 1.2, 'up', 'eat'); for (const s of M.SHOPS) put(s.kind, s.x, s.y, s.z, s.yaw, 1.5, 'up');
   for (const [k, a] of [['common', -57], ['choice', -35], ['shell', -13], ['live', 9]]) for (const z of [-12, -9.4, -6.8, -4.2, 1.9, 4.5]) for (let j = 0; j < 5; j++) if (M.chance('lot', k, z, j) < .9) put('lot-' + k, a + 2 + j * 4 + .3 * M.chance(j, z), M.F1, z, 0, 2, 'sale', 'lots');
@@ -152,22 +154,22 @@ export function buildHall(T, ground, gl = null) {
     p.C ||= Uint8Array.from({ length: N * 3 }, (_, i) => p.col[(i / 3 | 0) * 4 + i % 3]); p.D ||= Uint8Array.from({ length: N }, (_, i) => p.col[i * 4 + 3]); p.V ||= Uint16Array.from(p.uv, v => round(v * 65535));
     col.array.set(p.C, n * 3); kind.array.set(p.D, n); uv.array.set(p.V, n * 2); for (let i = 0; i < p.idx.length; i++) idx.array[m + i] = p.idx[i] + n; m += p.idx.length; if (p.late.length) { glass.push(p, n); lateFaces += p.late.length; } n += N; return true;
   }
-  const D = Array.from({ length: 11 }, (_, i) => { const t = piece(A.cells); t.pic(i > 9 ? 'dash' : 'd' + i, 0, 0, 0, .105, .17, { tilt: PI / 2, hex: 0x8fb0ff, kind: LED }); return t; }), spot = { x: 0, y: 0, z: 0, c: 1, s: 0 };
-  /** the number of the stall in lit digits: beside the word in front and behind, alone on both sides of the box */
-  function numbers(o, all) { for (const [t, out, from] of all ? [[0, .238, .02], [PI, .238, .02], [PI / 2, .418, -.16], [-PI / 2, .418, -.16]] : [[0, .238, .02]]) { const c = o.c * cos(t) - o.s * sin(t), s = o.s * cos(t) + o.c * sin(t), cx = o.x - .3 * o.s, cz = o.z - .3 * o.c; spot.c = c; spot.s = s; spot.y = o.y + 2.42 + .74 - .115; for (let i = 0; i < o.no.length; i++) { const a = from + .04 + i * .092, q = o.no.charCodeAt(i) - 48; spot.x = cx + a * c + out * s; spot.z = cz - a * s + out * c; copy(D[q < 0 ? 10 : q], spot); } } }
-  const size = (o, l) => o.p[l].pos.length / 3;
+  const digit = {}, spot = { x: 0, y: 0, z: 0, c: 1, s: 0 }, glyph = (c, trade, lit) => digit[c + trade + lit] ||= (t => t.pic(c === '-' ? 'dash' : 'd' + c, 0, 0, 0, .092, .155, { tilt: PI / 2, hex: TONE[trade][lit], kind: lit ? LAMP + 1 : LED }))(piece(A.cells));
+  /** the number of the place in lit digits: after the word in front and behind, alone on both sides of the box */
+  function numbers(o, all) { for (const [t, out, side] of all ? [[0, .221, 0], [PI, .221, 0], [PI / 2, .461, 1], [-PI / 2, .461, 1]] : [[0, .221, 0]]) { const c = o.c * cos(t) - o.s * sin(t), s = o.s * cos(t) + o.c * sin(t), cx = o.x - .3 * o.s, cz = o.z - .3 * o.c, no = side ? o.no.split('-').pop() : o.lit ? o.no : '-' + o.no, from = side ? -(no.length - 1) * .0425 : .02; spot.c = c; spot.s = s; spot.y = o.y + 2.4 + .84 - .12; for (let i = 0; i < no.length; i++) { const a = from + i * .085 + (!side && !o.lit && i ? .03 : 0); spot.x = cx + a * c + out * s; spot.z = cz - a * s + out * c; copy(glyph(no[i], o.trade, side ? 0 : o.lit), spot); } } }
+  const size = (o, l) => o.p[l].pos.length / 3 + (!o.no || l > 3 || !l ? 0 : l > 1 ? 56 : 20); // with the digits
   /** fills the mesh for somebody at x, y, z of the plan. lots: boxes are out in the auction hall */
   function aim(x, y, z, lots, force) {
     const place = M.placeAt(x, y, z), up = place === 'up', key = place + (lots ? 1 : 0) + (api.eat ? 2 : 0); if (!force && key === seen.key && hypot(x - seen.x, z - seen.z) < 2.5 && abs(y - seen.y) < 1.5) return false;
     Object.assign(seen, { x, y, z, key }); n = m = lateFaces = 0; glass.length = 0; stat.full = 0; stat.near = 0;
     const V = M.ATRIUM, void_ = x > V.x0 - 14 && x < V.x1 + 14 && z > V.z0 - 12, moving = place === 'hall' && y > M.F1 + 1.2;
-    const show = { hall: !up || void_, sale: !up && (place !== 'hall' || x < 78), dock: !up, up: up || moving, shell: up || moving || place === 'hall' && void_, atrium: up || place === 'hall' || z > 33, out: true };
+    const show = { hall: !up || void_, sale: !up && (place !== 'hall' || x < 56), dock: !up, up: up || moving, shell: up || moving || place === 'hall' && void_, atrium: up || place === 'hall' || z > 33, out: true };
     for (const k in R) if (k.startsWith('near')) { if (show.up && y > M.F1 + 4) { const q = M.ROOMS[+k.slice(4)]; if (hypot(max(q.x0 - x, 0, x - q.x1), max(q.z0 - z, 0, z - q.z1)) < 20) copy(R[k], null); } } else if (show[k]) copy(R[k], null);
-    const near = []; for (const o of list) { if (!show[o.where] || (o.when === 'eat' ? !api.eat : o.when && !lots)) continue; const d = max(0, hypot(o.x - x, o.z - z) - o.r + abs(o.y - y) * (abs(o.y - y) > 3 ? 1.4 : 0)); if (d > FAR || up && o.where !== 'up' && d > 42 || o.where === 'up' && d > (up ? 40 : 14) || o.no && d > 26 && (z - o.z) * o.c < -.5) continue; o.d = d; near.push(o); }
-    near.sort((a, b) => a.d - b.d); let rest = 0; for (const o of near) rest += size(o, 0);
-    for (const o of near) { let l = o.d < HAND ? 3 : o.d < CLOSE ? 2 : o.d < (up && o.where === 'hall' ? 42 : MID) ? 1 : 0; if (l && o.no && (z - o.z) * o.c < -.5) l--; rest -= size(o, 0); while (l && (n + size(o, l) + 80 + rest > VERTS || m + lateFaces + o.p[l].idx.length + o.p[l].late.length + 120 + rest * 1.5 > FACES)) l--; // from behind another stall hides it; room is kept for all that is further off
-      if (l > 1) stat.near++; if (!copy(o.p[l], o) && l) copy(o.p[0], o); if (l && o.no) numbers(o, l > 1); }
-    let g = 0; for (const o of near) { if (g >= SIGNS) break; if (o.no) U.uSign.value.set([o.x - .3 * o.s, o.z - .3 * o.c, 1, o.blue], 4 * g++); } U.uSign.value.fill(0, g * 4);
+    const near = []; for (const o of list) { if (!show[o.where] || (o.when === 'eat' ? !api.eat : o.when && !lots)) continue; const d = max(0, hypot(o.x - x, o.z - z) - o.r + abs(o.y - y) * (abs(o.y - y) > 3 ? 1.4 : 0)); if (d > FAR || up && o.where !== 'up' && d > 42 || o.where === 'up' && d > (up ? 40 : 14) || o.no && d > 15 && (z - o.z) * o.c < -.5) continue; if (place === 'hall' && !moving && abs(o.z - z) > 6 && d > (o.no ? 40 : o.stall ? 34 : 1e9)) continue; o.d = d; near.push(o); } // beyond the next aisles the walls of boxes hide them
+    near.sort((a, b) => a.d - b.d); let rest = 0; for (const o of near) { o.behind = place === 'hall' && !moving && o.stall && o.d > 6 && abs(o.z - z) > 6; o.f = o.d > (o.no && abs(o.z - z) > 6 ? 15 : FARTHER) || o.behind ? 4 : o.d < MID ? 1 : 0; rest += size(o, o.f); } while (rest + n + 300 > VERTS) { const o = near.findLast(q => q.f === 1); if (!o) break; rest -= size(o, 1) - size(o, 0); o.f = 0; } // what is near keeps at least its shape, the nearest get the rest
+    for (const o of near) { let l = o.behind ? 0 : o.d < HAND ? 3 : o.d < CLOSE ? 2 : o.d < (up && o.where === 'hall' ? 42 : MID) ? 1 : 0; if (l && o.no && (z - o.z) * o.c < -.5) l--; rest -= size(o, o.f); while (l > (o.f === 1 ? 1 : 0) && (n + size(o, l) + 40 + rest > VERTS || m + lateFaces + o.p[l].idx.length + o.p[l].late.length + 120 + rest * 1.5 > FACES)) l--; // from behind another stall hides it; room is kept for all that is further off
+      if (l > 1) stat.near++; if (!copy(o.p[l || o.f], o)) copy(o.p[0], o); if (l && o.no) numbers(o, l > 1); }
+    let g = 0; for (const o of near) { if (g >= SIGNS) break; if (o.no) U.uSign.value.set([o.x - .3 * o.s, o.z - .3 * o.c, 1, o.tone], 4 * g++); } U.uSign.value.fill(0, g * 4);
     for (let i = 0; i < glass.length; i += 2) { const p = glass[i], b = glass[i + 1]; for (let k = 0; k < p.late.length; k++) idx.array[m + k] = p.late[k] + b; m += p.late.length; }
     stat.verts = n; stat.faces = m / 3; for (const [a, w] of [[pos, n * 4], [col, n * 3], [kind, n], [uv, n * 2], [idx, m]]) { a.clearUpdateRanges(); a.addUpdateRange(0, w); a.needsUpdate = true; } geo.setDrawRange(0, m); return true;
   }

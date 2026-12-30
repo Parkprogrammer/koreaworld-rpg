@@ -5,6 +5,7 @@
 // From sources: the floors and what is on them, 4.95 m2 a stall, gates South 1 to 3, bays 01 to 36, columns A02 to A15 and C22 by the
 // escalator, the colours of the signs, hours, auction times and prices (list with addresses and dates: the pull request of this file).
 // Estimates (추정): the rows and aisles, which trade stands where, the rooms of the second floor, the weights, how far a price comes down.
+import { numbersOf, EAT } from '../noryangjin-signs.js';
 const { floor, max, min, round, hypot, sin, cos } = Math;
 export const CENTRE = { x: -3552.7, z: 5745.4, ry: .197 };
 const C = cos(CENTRE.ry), S = sin(CENTRE.ry);
@@ -25,14 +26,15 @@ export const PASS = [[-14, -9.5], [1.5, 6.5]]; // openings between the auction h
 
 // ---- stalls. yaw 0 looks south (+z), Math.PI north. kind: live fish, fresh fish on ice, shellfish, frozen and dried
 export const W = 2.2, D = 2.3;
-export const TRADES = { live: { sign: '활어', col: 0x1f5fae }, fresh: { sign: '선어', col: 0xb03a8c }, shell: { sign: '패류', col: 0xb03a8c }, frozen: { sign: '냉동', col: 0xb03a8c } };
+export const TRADES = { live: '활어', fresh: '선어', shell: '패류', frozen: '냉동' };
+export const SIGNS = Object.fromEntries(Object.keys(TRADES).map(t => [t, numbersOf(t, hash)])); // number and name of every place, see noryangjin-signs.js
 const ISLANDS = [[-16.2, 'shell', 'frozen'], [-8.2, 'fresh', 'shell'], [-.2, 'live', 'fresh'], [7.8, 'live', 'live'], [15.8, 'live', 'live'], [23.8, 'live', 'live']];
 const BLOCKS = [[39.4, 10], [64.4, 11], [92, 8], [113, 11]];
 export const STALLS = [];
 function row(z, yaw, trade, blocks) {
   for (const [b, [x, n]] of blocks.entries()) for (let i = 0; i < n; i++) {
-    const no = STALLS.filter(s => s.trade === trade).length + 1;
-    STALLS.push({ i: STALLS.length, no, trade, x: x + (i + .5) * W, z, yaw, y: F1, end: i === 0 ? -1 : i === n - 1 ? 1 : 0, b });
+    const q = SIGNS[trade][STALLS.filter(s => s.trade === trade).length];
+    STALLS.push({ i: STALLS.length, no: q.no, name: q.name, trade, x: x + (i + .5) * W, z, yaw, y: F1, end: i === 0 ? -1 : i === n - 1 ? 1 : 0, b });
   }
 }
 row(HALL.z0 + D + .1, 0, 'frozen', BLOCKS);
@@ -42,8 +44,8 @@ for (const [z, south, north] of ISLANDS) {
 }
 export const at = (s, a, b) => s.yaw ? [s.x - a, s.z - b] : [s.x + a, s.z + b];
 /** what lies on a stall: the same one for everybody, all day */
-/** the number on the sign: 1-01 to 1-99, then 2-01 */
-export const signNo = s => (1 + (s.no > 99)) + '-' + String((s.no - 1) % 99 + 1).padStart(2, '0');
+/** the number as the sign writes it: 065, 2-55 */
+export const signNo = s => typeof s.no === 'number' ? String(s.no).padStart(3, '0') : s.no;
 export const LAYOUT = { live: 5, fresh: 4, shell: 4, frozen: 3 };
 export const variant = s => hash('stall' + s.i) % LAYOUT[s.trade];
 export const COLUMNS = []; for (let k = 0; k < 11; k++) for (const z of [-16.2, -.2, 15.8]) { const x = 33 + k * 10; if (!(z > 12 && x > 91 && x < 112)) COLUMNS.push([x, z]); }
@@ -52,8 +54,7 @@ export const columnName = (x, z) => 'ABCDE'[z > 20 ? 0 : z > 10 ? 1 : z > -10 ? 
 
 // ---- second floor: restaurants with open fronts round a void, and small shops by the head of the escalator
 export const ROOMS = [];
-const NAMES = ['너울식당', '한강횟집', '새벽식당', '해물마을', '파도식당', '물보라식당', '등댓불식당', '조약돌식당', '갯마을', '초장집', '매운탕집', '그물식당', '아침배식당', '물결식당', '은빛식당', '포구식당', '섬마을', '해돋이식당'];
-const room = (x0, x1, z0, z1, front) => ROOMS.push({ i: ROOMS.length, name: NAMES[ROOMS.length % NAMES.length], x0, x1, z0, z1, front, y: F2 });
+const room = (x0, x1, z0, z1, front) => ROOMS.push({ i: ROOMS.length, name: EAT[ROOMS.length], x0, x1, z0, z1, front, y: F2 });
 for (let k = 0; k < 9; k++) room(32 + k * 12, 43.6 + k * 12, -23.6, -10.6, 1);
 for (let k = 0; k < 5; k++) room(32 + k * 11.8, 43.4 + k * 11.8, 13.4, 32.6, -1);
 for (let k = 0; k < 4; k++) room([33, 47, 61, 75][k], [46.6, 60.6, 74.6, 88.6][k], -6.6, 9.4, k % 2 ? 1 : -1);

@@ -28,7 +28,7 @@ export function create(K) {
   function look(s) {
     const who = folk.seller(s), list = M.offer(s, K.kst());
     folk.busy(who, 'serve'); folk.say(who, '어서 오세요! 뭐 찾으세요?');
-    menu(L('활어 {n}', { n: M.signNo(s) }), [L('오늘 들어온 활어예요. 무게를 달고 값을 흥정한 다음, 회로 떠서 2층 식당에서 먹어요.')], list.map(o => [L('{name} {kg} kg', { name: L(o.name), kg: o.kg }) + ', ' + L('1 kg에 {n}원', { n: won(o.rate) }), money(o.won), () => { talk(s, o, { off: 0, n: 0, gift: false }); }]));
+    menu((s.name ? L(s.name) + ', ' : '') + L('활어 {n}', { n: M.signNo(s) }), [L('오늘 들어온 활어예요. 무게를 달고 값을 흥정한 다음, 회로 떠서 2층 식당에서 먹어요.')], list.map(o => [L('{name} {kg} kg', { name: L(o.name), kg: o.kg }) + ', ' + L('1 kg에 {n}원', { n: won(o.rate) }), money(o.won), () => { talk(s, o, { off: 0, n: 0, gift: false }); }]));
   }
   function talk(s, o, d) {
     const who = folk.seller(s), price = M.priceOf(o, d.off); deal = { s, o, d };
