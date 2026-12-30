@@ -1,5 +1,5 @@
 import { piers } from './piers.js';
-import { hold, itineraries, minute, nearest } from './network.js';
+import { hold, itineraries, leg, minute, nearest } from './network.js';
 import { islandAtlas } from './atlas.js';
 import { activity, cargo, completed, openBook, rescue, rescueFrom } from './log.js';
 import { controls, liveBoard } from './view.js';
@@ -33,6 +33,12 @@ const vessel = {
   mixed: '차량선과 여객 전용선 혼재', unknown: '차량 선적 미확인',
   restricted: '차량 반입 제한',
 };
+
+// Opening a direct connection only needs a link check. Leave route building
+// to the planner, which uses the traveller's actual departure time.
+function connected(from, to) {
+  return to && (leg(from, to) || itineraries(from, 0, { target: to }).length);
+}
 
 export function mount(root, ctx) {
   const { t } = ctx;
@@ -262,6 +268,9 @@ export function mount(root, ctx) {
     const now = ctx.now();
     const time = minute(now);
     if (!Number.isFinite(time)) return note(t(errors.clock));
+    // A queued mainland shortcut must not follow a selection into an island.
+    const page = ticket, from = origin;
+    const current = () => page === ticket && active() && !busy;
     const list = itineraries(origin, time);
     const saved = remaining(s.plan, time);
     const picked = direct && remaining({ stops: [origin, dest], index: 0 }, time);
@@ -294,6 +303,7 @@ export function mount(root, ctx) {
     title(t('출발 선착장'));
     const choices = close.length ? close.map(q => q.id) : Object.keys(piers);
     select(choices.map(id => [id, name(id)]), origin, t('출발 선착장'), id => {
+      if (!current()) return;
       origin = id;
       direct = freight = false;
       dest = null;
@@ -303,15 +313,15 @@ export function mount(root, ctx) {
     if (away) note(t('선착장까지 직선거리') + ' ' + (away.metres < 1000
       ? Math.round(away.metres) + ' m' : (away.metres / 1000).toFixed(1) + ' km'));
     if (here !== origin) {
-      button(t('출발지 길 안내'), () => navigate(origin, true));
-      if (!piers[origin].island && !s.trip) button(t('출발 항구로 빠른 이동'), () => travel(origin));
-      if (here) button(t('현재 선착장 선택'), () => { origin = here; draw(); });
+      button(t('출발지 길 안내'), () => current() && navigate(from, true));
+      if (!piers[from].island && !s.trip) button(t('출발 항구로 빠른 이동'), () => current() && travel(from));
+      if (here) button(t('현재 선착장 선택'), () => { if (current()) { origin = here; draw(); } });
     } else if (!s.trip && (!s.visits[origin] || ctx.isNext?.('islands', origin))) {
       button(t(s.visits[origin] ? '현재 선착장 방문 확인' : '방문 도장 찍기'),
         () => act({ type: 'visit', pier: origin }, '도착을 기록했어요.'));
     }
     note(t('현재 항구 일과 추정') + ' / ' + t(shifts[activity(origin, now)]));
-    liveBoard(ctx, origin, note, button, active);
+    liveBoard(ctx, origin, note, button, current);
     button(t('항구 출발과 도착 보기'), () => { showBoard = true; draw(); });
     const reverse = fromHere(here, s.back);
     if (reverse && !s.plan && !s.parcel) {
@@ -328,7 +338,10 @@ export function mount(root, ctx) {
       const shown = q.to === trip.to ? trip : q;
       return [q.to, name(q.to) + (shown.legs.length > 1 ? ' / ' + t('환승') : '')];
     }),
-      dest, t('목적지와 환승'), id => { dest = id; direct = freight = false; draw(); });
+      dest, t('목적지와 환승'), id => {
+        if (!current()) return;
+        dest = id; direct = freight = false; draw();
+      });
     const show = displayTime;
     if (!continuing) button(t('이 여정 저장'), () => act({ type: 'plan', plan: itinerary }, '여정을 저장했어요.'));
     if (trip.legs.length > 1) note(t('환승마다 최소 15분의 여유를 두었어요.'));
@@ -355,7 +368,7 @@ export function mount(root, ctx) {
       }
       if (!blocked) {
         const label = line.land ? '섬 안 빠른 이동' : '승선 후 빠른 이동';
-        button(t(label) + ' → ' + name(line.to), () => travel(line.to, true), root, true);
+        button(t(label) + ' → ' + name(line.to), () => current() && travel(line.to, true), root, true);
         note(t('이동 후 섬과 항구를 다시 열어 하선하세요.'));
       }
     }
@@ -382,11 +395,11 @@ export function mount(root, ctx) {
       launched = true;
       const intent = ctx.intent;
       if (!s.trip && !s.plan && intent?.via && here !== intent.from &&
-          Object.hasOwn(piers, intent.via) && itineraries(intent.via, 0).some(q => q.to === intent.from)) {
+          Object.hasOwn(piers, intent.via) && connected(intent.via, intent.from)) {
         origin = intent.via;
         dest = intent.from;
       } else if (!s.trip && intent && Object.hasOwn(piers, intent.from) &&
-          ((!intent.to && !s.plan) || itineraries(intent.from, 0).some(q => q.to === intent.to))) {
+          (intent.to ? connected(intent.from, intent.to) : !s.plan)) {
         origin = intent.from;
         dest = intent.to;
         freight = !!intent.cargo;
