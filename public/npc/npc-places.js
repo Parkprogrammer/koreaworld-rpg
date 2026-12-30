@@ -1073,7 +1073,11 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const was=a.soloCanopy, solo=was?.solo, prep=a.liftGrip;
         if (prep) a.liftGrip=null;
         a.soloCanopy = null;
-        if (a.passGrip && (a.y == null || a.kdT > 0 || a.ab || a.sit)) a.passGrip = null;
+        // The first shared sample only reserves a grip. If the rain
+        // stops before the reach begins, only an existing owner has
+        // a canopy to put away.
+        if (a.passGrip && (a.y == null || a.kdT > 0 || a.ab || a.sit ||
+            !rain && !a.passGrip.t && !a.passGrip.fromSolo)) a.passGrip = null;
         if (a.y == null || a.kdT > 0 || a.ab) continue;
         // In mild weather most pedestrians have no props or breath to draw.
         if (!gear && !solo && !a.passGrip && a.activity !== 'dog_walk' && !a.strl && !a.trl && !a.sbH && !a.sbg && !a.smP && !a._cid?.startsWith('dl:') &&
@@ -1114,7 +1118,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         else if (lifting && prep.blocked) t=2.2;
         else if (lifting || tuck) t=a.coverPhase+(bT-a.coverAt)*(open ? -1.4 : 1);
         if (!underAwning && a._gy !== null && (open || tuck && t<1.46) && (nu < 96 || shared)) {
-          const grip = t>1.46 ? prep || {solo:true} : shared ? (a.passGrip ||= { weight:1 }) : a.passGrip || (grips[nu] ||= {weight:1, solo:true});
+          const grip = t>1.46 ? prep || {solo:true} : shared ? (a.passGrip ||= { weight:1, fromSolo:!!solo && retained }) : a.passGrip || (grips[nu] ||= {weight:1, solo:true});
           const beat = K.umbrellaStride[(a.p * 48 | 0) % 48] || K.umbrellaStride[0];
           // A short walker cannot reach an adult's forward offset. Keep
           // the shaft lateral enough to pass the brim and clear the face.

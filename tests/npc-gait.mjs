@@ -105,6 +105,26 @@ for (const [hM, width] of [[1.74, 1.2], [1.61, .82]]) for (const side of [-1, 1]
   assert.equal(umbrella.count, 0, 'fully closed umbrella returned to pool');
   assert.ok(!a.passGrip && !a.soloCanopy);
 }
+// A shared slot may appear for just one sample at the edge of a
+// shower. Return a previously held canopy but never create a new
+// solo grip for somebody who did not start the exchange.
+for (const solo of [false,true]) {
+  const walker = { x:0, y:0, z:0, yaw:0, hM:1.7, p:.2, npc:{uuid:'rain0'} };
+  if (solo) {
+    props.props([walker],true,4);
+    assert.ok(walker.soloCanopy);
+  }
+  walker.sharedCanopy = { x:.48, y:2, z:.26, weight:1 };
+  props.props([walker],true,4.1);
+  assert.equal(walker.passGrip?.t,0);
+  walker.sharedCanopy = null;
+  props.props([walker],false,4.2);
+  assert.equal(umbrella.count,solo?1:0);
+  assert.equal(!!walker.soloCanopy,solo);
+  assert.ok(!walker.passGrip);
+  props.props([walker],false,6.3);
+  assert.equal(umbrella.count,0);
+}
 // On a shared route in light rain only one person brought an umbrella.
 // Try both hands, the taller guest, reversed update order and a crossing.
 {
