@@ -235,7 +235,7 @@ export function hubs(field, api) {
       if (J.bag === 'with' && s.kind !== 'kiosk') {
         if (s.letter !== issued.letter) return { text: '', line: `이 항공편 수하물은 ${issued.letter} 카운터에서 받습니다` };
         return { text: '수하물 부치기', line: `${s.letter} 카운터, ${issued.number}`, run() {
-          if (api.ui.open || J.bag !== 'with' || !atDesk(s, J, issued, opened)) return;
+          if (api.ui.open || J.bag !== 'with' || !atDesk(s, J, issued, opened) || issued.at - now() <= SHUT - 1) return;
           handIn(s, toast);
         } };
       }
