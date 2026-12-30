@@ -1,6 +1,15 @@
 import { read } from '../lookup.js';
 import { copyStop } from './plan.js';
 
+export const railDays = ['일', '월', '화', '수', '목', '금', '토'];
+
+// A translated station name is wrapped in its own element. Translate
+// the weekday before adding parentheses to the separate text node.
+export function weekdayLabel(day) {
+  const label = railDays[day];
+  return globalThis.__i18n?.tr?.(label) ?? label;
+}
+
 export const types = ['KTX', '무궁화호', 'ITX-마음', 'ITX-청춘', 'ITX-새마을', '관광열차'];
 const valid = (n, limit) => Number.isInteger(n) && n >= 0 && n < limit;
 

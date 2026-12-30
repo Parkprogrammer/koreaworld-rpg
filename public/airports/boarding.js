@@ -1,5 +1,5 @@
 import {cabinPrompt,seatPlan,targetSeat} from './seats.js';
-import {settleTicket,seatByLabel} from './seat-allocation.js';
+import {seatByLabel} from './seat-allocation.js';
 import {scanSeconds,beltSeconds,claimLine} from './checkpoint.js';
 import {cabinLength,aisle} from './cabin.js';
 import {bagReceipt,clock,schedule,standSchedule,departure,passengerTrip,itinerary,flightRoom,terminalSlot} from './service.js';
@@ -173,7 +173,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
         const seats=st.airCabin;
         // Whoever is still standing takes the seat printed on the boarding pass.
         const label=!manual&&!seats?.mine&&seatLabel(t,st);
-        const assigned=label&&settleTicket(seats,label);
+        const spot=!manual&&{x:d-stand.d,z:elbow-k};
+        const assigned=!manual&&seats?.depart(spot,label);
         if(assigned&&assigned.label!==label)
           toast(sign('기존 좌석이 사용 중이라 {0}석으로 변경했습니다.').replace('{0}',assigned.label));
         const bagTag=checkIn.tag;
@@ -188,8 +189,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
           manual.start(booking,stand,seats);
         }
         else {
-          // Take the seat nearest to where the passenger is standing.
-          st.airRide=passengerTrip(st,field,t,booking,toast,time,{x:d-stand.d,z:elbow-k},seats,bagTag);
+          st.airRide=passengerTrip(st,field,t,booking,toast,time,spot,seats,bagTag);
           st.hallEye=true;
           toast(sign('탑승교를 분리합니다. 곧 출발합니다.'));
         }

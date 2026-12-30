@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { source as deskServices, attach as attachDesks } from '../public/journey/regional-pass/desks/services.js';
 import { source as deskRegister, validate as validateDesks } from '../public/journey/regional-pass/desks/register.js';
 import { regions as campRegions, validate as checkCamps } from '../public/journey/trails/camps/catalog.js';
 import { areas as mealAreas } from '../public/journey/meals/areas.js';
@@ -8,6 +9,9 @@ import { validate as checkVillages } from '../public/journey/rural/villages/dire
 import { regions as waterRegions, pageUrl as irrigationPage, records as waterRows } from '../public/journey/waterways/catalog.js';
 import { districtRows as heritageRows } from '../public/journey/local-heritage/catalog.js';
 import { regions as marketRegions, checkPage as checkMarkets } from '../public/journey/daily-markets/catalog.js';
+import { pages as marketParking } from '../public/journey/daily-markets/parking-files.js';
+import { bindLots } from '../public/journey/daily-markets/parking-data.js';
+import { xz as marketXZ } from '../scripts/lib/korea-cells.mjs';
 import { tours } from '../public/journey/tour-index.js';
 import { libraryAreas } from '../public/journey/reading-areas.js';
 import { libraryRows as readingRows } from '../public/journey/reading-catalog.js';
@@ -23,11 +27,15 @@ import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { regions as historyRegions } from '../public/journey/community-decades/regions.js';
 import { checkPage as checkHistory } from '../public/journey/community-decades/round.js';
 import { districts as hallDistricts } from '../public/journey/village-halls/catalog.js';
+import { stopPages as hallStopPages } from '../public/journey/village-halls/stop-pages.js';
+import { linkStops as linkHallStops } from '../public/journey/village-halls/stops.js';
 import { validate as checkHalls } from '../public/journey/village-halls/core.js';
 import { REGIONS } from '../public/traffic-ext/bases.js';
 import { railSources } from '../public/journey/connection-onward-core.js';
 import { areas as connectionAreas } from '../public/journey/connection-index.js';
 import { townshipHubs,villageHubs } from '../public/journey/township-index.js';
+import { districts as arrivalDistricts } from '../public/journey/township-arrivals/districts.js';
+import { checkDistrict as checkArrivals } from '../public/journey/township-arrivals/core.js';
 import { pages as storagePages } from '../public/journey/trails/storage/pages.js';
 import { readAreas as storageAreas, readSites as storageSites } from '../public/journey/trails/storage/catalog.js';
 import { areas as cycleAreas } from '../public/journey/trails/cycle-roads/areas.js';
@@ -435,8 +443,18 @@ for (const [province, url] of marketRegions) {
   const name = 'daily-markets/' + url.pathname.split('/').pop();
   assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
   assert.ok(!Object.hasOwn(buildConsumers, name), 'duplicate market page');
-  checkMarkets(json(name), province);
+  const page = checkMarkets(json(name), province);
   buildConsumers[name] = ['public/journey/daily-markets/catalog.js'];
+  const parking = name.replace('daily-markets/', 'market-parking/');
+  assert.equal(marketParking.get(province)?.href, new URL('../public/data/' + parking, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, parking), 'duplicate market parking page');
+  const toXZ = (lat, lon) => marketXZ(lon, lat);
+  const markets = page.rows.map(([name,, lat, lon]) => {
+    const [x, z] = toXZ(lat / 1e6, lon / 1e6);
+    return { name, x, z };
+  });
+  bindLots(json(parking), province, markets, toXZ);
+  buildConsumers[parking] = ['public/journey/daily-markets/parking-files.js'];
 }
 for (const [key] of waterRegions) {
   const name = 'irrigation/' + key + '.json';
@@ -495,7 +513,15 @@ for (const district of hallDistricts) {
   const name = 'village-halls/' + key + '.json';
   assert.equal(district[2].href, new URL('../public/data/' + name, import.meta.url).href);
   assert.ok(!Object.hasOwn(buildConsumers, name));
-  checkHalls(json(name), district);
+  const rows = checkHalls(json(name), district);
+  const stops = hallStopPages.get(district[0]);
+  if (stops) {
+    const pack = 'hall-stops/' + key + '.json';
+    assert.equal(stops.href, new URL('../public/data/' + pack, import.meta.url).href);
+    assert.ok(!Object.hasOwn(buildConsumers, pack));
+    linkHallStops(json(pack), district[0], rows.map(([,,lat,lon]) => ({ lat, lon })));
+    buildConsumers[pack] = ['public/journey/village-halls/stop-pages.js'];
+  }
   buildConsumers[name] = ['public/journey/village-halls/catalog.js'];
 }
 const libraryFiles = new Set();
@@ -534,6 +560,13 @@ const trailPacks = new Set(json('trails/catalog.json').rows.map(row => {
   assert.ok(Number.isSafeInteger(row.pack) && row.pack >= 0);
   return 'trails/pack-' + row.pack + '.json';
 }));
+for (const [district, id, url] of arrivalDistricts) {
+  const name = 'township-arrivals/' + id + '.json';
+  assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
+  assert.ok(!Object.hasOwn(buildConsumers, name), name);
+  checkArrivals(json(name), district, id);
+  buildConsumers[name] = ['public/journey/township-arrivals/districts.js'];
+}
 // Check the generated URL against each hub identity, including its coordinates.
 // The complete inventory check below also rejects abandoned pages.
 const missingGuides = new Set(terminalGuides);
@@ -626,7 +659,9 @@ buildConsumers['skywatch/sites.json'] = ['public/skywatch/site.js']; // tests/sk
 for (const path of files('public/data/museums', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/museums/index.js']; // tests/museums.mjs
 for (const f of ['index', 'towers', ...json('building-names/index.json').tiles.map(id => 't_' + id)]) buildConsumers[`building-names/${f}.json`] = ['public/props-ext/building-names/' + (f === 'towers' ? 'towers.js' : 'numbers.js')]; // tests/building-names-bake.mjs
 assert.equal(deskRegister.href, new URL('../public/data/regional-desks.json', import.meta.url).href);
-validateDesks(json('regional-desks.json'));
+assert.equal(deskServices.href, new URL('../public/data/desk-services.json', import.meta.url).href);
+attachDesks(validateDesks(json('regional-desks.json')), json('desk-services.json'));
+buildConsumers['desk-services.json'] = ['public/journey/regional-pass/desks/services.js'];
 buildConsumers['regional-desks.json'] = ['public/journey/regional-pass/desks/register.js'];
 buildConsumers['grounds/grounds.json'] = ['public/grounds/site.js']; // tests/grounds-data.mjs
 for (const id of ['index', ...json('junction-names/index.json').tiles]) buildConsumers[`junction-names/${id}.json`] = ['public/traffic-ext/junction-names/index.js']; // tests/junction-names-bake.mjs
