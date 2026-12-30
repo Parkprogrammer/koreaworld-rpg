@@ -340,19 +340,69 @@ def inbake(): # baking tins, moulds, jars of sprinkles, bags of flour
         fbox(h, W * .28, -H / 2, .6, .5, .45, hexc('#d9d4c8'), .7)
     shop(224, 176, 3.2, 2.5, f, '#efece4')
 @job(224, 176)
-def indried(): # behind the stalls of the dried fish market: shelves of jars and cartons, a fridge
+def indried(): # behind the stalls of the dried fish market: boards full of clear packs and jars to the ceiling, strips of small packs on hooks, a fridge
     def f(h, W, H, D):
         def row(r, z, t):
-            x = -W * .46
-            while x < W * .2:
-                if r: roll(h, x + .075, z, .07, t * .72, pick(['#c98a4a', '#a8552c', '#d9b070', '#7a3a1e', '#e0c08a', '#8a5a34']), D - .32); roll(h, x + .075, z + t * .72, .073, .03, pick(['#c9372c', '#e8e8e4', '#2f7a4a', '#d9a92c']), D - .32); x += .165
-                else: w = R.uniform(.22, .36); fbox(h, x + w / 2, z, w * .95, t * R.uniform(.6, .9), .3, pick(['#c79a66', '#efece2', '#2f6ea8', '#c9372c', '#e0b03a', '#b98a56', '#3d8a55']), D - .3); x += w + .01
-        rack(h, W * .72, H, D - .3, [0, 1, 1, 0], lambda r, z, t: row(r, z, t), '#2f7d62')
-        fbox(h, W * .36, -H / 2, .72, 2.0, .6, hexc('#e6e9ea'), D - .4)
-        for i in range(4):
-            for j in range(4): fbox(h, W * .36 - .24 + j * .16, -H / 2 + .25 + i * .42, .14, .3, .05, pick(['#e8dcc0', '#c98a4a', '#9a3a24', '#dfe3e2', '#3b4327']), D - .73)
-        for i in range(7): fbox(h, -W * .33 + (i % 3) * .46, -H / 2 + (i // 3) * .26, .42, .24, .34, pick(['#c79a66', '#efece2', '#2f6ea8', '#b98a56']), .55 + R.uniform(-.08, .08))
-    shop(224, 176, 3.2, 2.5, f, '#d9d5c6', lamp=26)
+            x = -W * .47
+            while x < W * .24:
+                if r == 1: roll(h, x + .055, z, .05, t * .7, pick(['#c98a4a', '#a8552c', '#d9b070', '#7a3a1e', '#e0c08a', '#8a5a34']), D - .34, 12); roll(h, x + .055, z + t * .7, .053, .03, pick(['#c9372c', '#e8e8e4', '#2f7a4a', '#d9a92c']), D - .34, 12); x += .114
+                elif r == 2:
+                    w = R.uniform(.1, .15); c = pick(['#e6d3a8', '#d9b98a', '#c98a4a', '#a8552c', '#efe6cf', '#3b3a26', '#c9644a', '#e0c08a'])
+                    for j in range(2): fbox(h, x + w / 2, z + j * t * .46, w * .92, t * .42, .06, c * R.uniform(.88, 1.06), D - .42 + R.uniform(-.02, .02)); fbox(h, x + w / 2, z + j * t * .46 + t * .34, w * .9, t * .08, .065, pick(['#c9372c', '#f3f1e8', '#2f6ea8', '#d9a92c', '#2f7a4a']), D - .42)
+                    x += w + .01
+                else: w = R.uniform(.18, .32); k = R.integers(1, 4); e = t * R.uniform(.7, .98); [fbox(h, x + w / 2, z + j * e / k, w * .96, e / k * .96, .3, pick(['#c79a66', '#efece2', '#c79a66', '#b98a56', '#e0b03a', '#c9372c', '#d9b98a']), D - .3) for j in range(k)]; x += w + .006
+        rack(h, W * .74, H, D - .3, [0, 2, 1, 2, 2, 0], lambda r, z, t: row(r, z, t), '#9a9d9a')
+        fbox(h, W * .36, -H / 2, .78, 2.0, .6, hexc('#dfe3e4'), D - .4); fbox(h, W * .36, H / 2 - .42, .7, .3, .5, hexc('#c79a66'), D - .4)
+        for i in range(5):
+            for j in range(6): fbox(h, W * .36 - .3 + j * .12, -H / 2 + .2 + i * .34, .11, R.uniform(.16, .27), .05, pick(['#e8dcc0', '#c98a4a', '#9a3a24', '#dfe3e2', '#3b4327', '#c9372c', '#d9b070']), D - .73)
+        for i in range(12): fbox(h, -W * .38 + (i % 5) * .4, -H / 2 + (i // 5) * .25, .37, .24, .34, pick(['#c79a66', '#efece2', '#c79a66', '#b98a56', '#e0b03a']), .55 + R.uniform(-.08, .08))
+    shop(224, 176, 3.2, 2.5, f, '#d9d5c6', lamp=34)
+@job(224, 176)
+def inred(): # ginseng shop: white shelves full of red and gold gift boxes and jars, rows of tubes on the ceiling
+    def f(h, W, H, D):
+        def row(r, z, t):
+            x = -W * .47
+            while x < W * .47:
+                if r: q = R.uniform(.035, .05); roll(h, x + q, z, q * .95, t * R.uniform(.5, .66), pick(['#9a4a1c', '#7a2c14', '#c98a3a', '#5a1e12']), D - .34, 12); roll(h, x + q, z + t * .66, q, .03, pick(['#d9a92c', '#c9372c', '#efe9d8']), D - .34, 12); x += 2 * q + .008
+                else:
+                    w = R.uniform(.12, .3); k = R.integers(1, 4); c = pick(['#b81e28', '#c42a2e', '#a3151f', '#d8b04a', '#8a1220', '#e8dcc0', '#c42a2e']); e = t * R.uniform(.62, .94)
+                    for j in range(k): fbox(h, x + w / 2, z + j * e / k, w * .95, e / k * .95, .28, c * R.uniform(.92, 1.06), D - .3 + R.uniform(-.02, .02)); fbox(h, x + w / 2, z + (j + .4) * e / k, w * .5, e / k * .2, .02, pick(['#e8c86a', '#f3ead0']), D - .46)
+                    x += w + .006
+        rack(h, W, H, D - .3, [0, 0, 1, 0, 1, 0], row, '#f0efea')
+        for y in (.3, .62, .94, 1.26):
+            for x in (-.32, .32): fbox(h, x * W * .72, H / 2 - .05, .95, .025, .04, np.array([6., 6., 6.]), y)
+        fbox(h, -W * .2, -H / 2, 1.5, .62, .42, hexc('#e9e4d8'), .62)
+        for i in range(12): fbox(h, -W * .2 - .66 + i * .12, -H / 2 + .62, .11, R.uniform(.12, .26), .2, pick(['#b81e28', '#d8b04a', '#8a1220', '#c42a2e']), .62)
+    shop(224, 176, 3.2, 2.5, f, '#efeee8', lamp=34)
+@job(224, 176)
+def instock(): # a store crammed to the ceiling: clear packs on boards, cartons in towers, hanging bags
+    def f(h, W, H, D):
+        def row(r, z, t):
+            x = -W * .47
+            while x < W * .47:
+                w = R.uniform(.16, .3); k = R.integers(2, 6); e = t * R.uniform(.7, 1.02); c = pick(['#d9b98a', '#c98a4a', '#e6d3a8', '#a8552c', '#efe6cf', '#3b3a26', '#b9a98a', '#d98a5a'] if r else ['#c79a66', '#efece2', '#b98a56', '#2f6ea8', '#c79a66', '#d9b98a', '#c9372c', '#c79a66'])
+                for j in range(k): fbox(h, x + w / 2 + R.uniform(-.01, .01), z + j * e / k, w * .97, e / k * (.86 if r else .96), .3, c * R.uniform(.86, 1.08), D - .3 + R.uniform(-.04, .04))
+                x += w + .004
+        rack(h, W, H, D - .3, [0, 1, 1, 1, 0], row, '#8a6a46')
+        for s in (-1, 1):
+            for i in range(4):
+                z = -H / 2
+                while z < H * (.34 - i * .06): e = R.uniform(.2, .3); fbox(h, s * (W * .43 - R.uniform(0, .03)), z, .42, e * .97, .36, pick(['#c79a66', '#b98a56', '#efece2', '#c79a66', '#2f6ea8', '#a87a48']), D - .75 - i * .3); z += e
+        for i in range(9): x = -W * .3 + i * .22; z = -H / 2; e = R.uniform(.3, .62); fbox(h, x, z, .2, e, .3, pick(['#e6d3a8', '#d9b98a', '#efe6cf', '#c98a4a', '#c79a66']), .75 + R.uniform(-.05, .05))
+    shop(224, 176, 3.2, 2.5, f, '#c9bfa8', lamp=26)
+@job(224, 176)
+def incase(): # white tiled shop with a lit glass case of pans, scales and a board of wares
+    def f(h, W, H, D):
+        for i in range(11):
+            for j in range(16): fbox(h, -W / 2 + .1 + j * .2, -H / 2 + i * .23, .194, .224, .01, hexc('#eceeea') * R.uniform(.95, 1.02), D - .01)
+        fbox(h, -W * .05, -H / 2, W * .84, .62, .5, hexc('#d5d9da'), .55); fbox(h, -W * .05, -H / 2 + .2, W * .84, .16, .02, hexc('#b8242c'), .29)
+        for j in range(2):
+            for i in range(9): fbox(h, -W * .05 - 1.18 + i * .295, -H / 2 + .64 + j * .22, .27, .05, .3, hexc('#c2c7c9'), .5 + j * .2); [fbox(h, -W * .05 - 1.18 + i * .295 + R.uniform(-.09, .09), -H / 2 + .68 + j * .22, R.uniform(.05, .11), .05, .08, pick(['#b0342c', '#c25a44', '#8f2a22', '#d98a6a', '#c9a25a', '#3d5a30', '#b0342c']), .42 + j * .2 + R.uniform(0, .14)) for _ in range(9)]
+        fbox(h, -W * .05, -H / 2 + 1.14, W * .84, .03, .5, hexc('#e6e9ea'), .55); fbox(h, W * .2, -H / 2 + 1.17, .34, .2, .26, hexc('#d9dcdc'), .5); fbox(h, W * .2, -H / 2 + 1.37, .26, .1, .03, hexc('#20342a'), .42)
+        fbox(h, W * .36, -H / 2, .62, 1.95, .5, hexc('#e8ebec'), D - .3); fbox(h, W * .36 - .29, -H / 2 + .8, .02, .5, .03, hexc('#8c9294'), D - .57)
+        fbox(h, -W * .22, .22, 1.3, .5, .03, hexc('#f4f2ea'), D - .05)
+        for i in range(5): fbox(h, -W * .22 + (i % 2 - .5) * .6, .62 - (i // 2) * .16, .42, .05, .01, pick(['#b8242c', '#22409a', '#2b2b2b']), D - .08)
+    shop(224, 176, 3.2, 2.5, f, '#eceeea', lamp=36)
 @job(96, 160)
 def bubble(): # a standing roll of bubble wrap, flat picture that is wrapped round a cylinder
     stage(96, 160, 1.); h = Heap(); v, f = ball(10, 6)

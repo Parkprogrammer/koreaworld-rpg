@@ -27,9 +27,9 @@ export function paint(THREE, U) {
         vec3 jc=pow(vColor.rgb,vec3(2.2));if(jCard)jc=vec3(.42,.31,.19);else if(jPic)jc*=mix(vec3(.2),pow(texture2D(uSheet,vJb).rgb,vec3(2.2)),uHas);diffuseColor=vec4(jc,1.);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if(jLamp)totalEmissiveRadiance+=jc*uOn*(1.6+3.*uNight);if(jSign)totalEmissiveRadiance+=jc*uOn*.75*uNight;
-        if(jWarm)totalEmissiveRadiance+=jc*vec3(1.,.97,.92)*uOn*(.16+.42*uNight);if(jRoom)totalEmissiveRadiance+=jc*vec3(1.,.95,.86)*uOn*(.34+.36*uNight);`);
+        if(jWarm)totalEmissiveRadiance+=jc*vec3(1.,.93,.80)*uOn*(.46+.16*uNight);if(jRoom)totalEmissiveRadiance+=jc*vec3(1.,.95,.86)*uOn*(.68+.06*uNight);`);
   };
-  m.customProgramCacheKey = () => 'jungbu-2'; return m;
+  m.customProgramCacheKey = () => 'jungbu-3'; return m;
 }
 
 export const rgb = h => { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; };

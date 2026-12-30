@@ -68,68 +68,6 @@ class Board:
 PIC, EDGE = {}, {}
 def keep(name, b): PIC[name] = (b.im if isinstance(b, Board) else b)
 
-# ---- fascia boards of Bangsan (about 4 m x 1 m), each in the manner of one seen in the street
-def fascia(n, bg, main, col, face, top=None, low=None, slats=0, depth=0, shade=None, outline=None, strip=None, side=None, frame='#b9bdc0', age=.6, w=288, h=72, **a):
-    b = Board(w, h, bg)
-    if slats: b.slats(slats)
-    y0, y1 = .08, .94
-    if strip: b.rect(0, 0, 1, .24, strip[0]); b.fit(top, strip[2] if len(strip) > 2 else 'gom', .5, .125, .9, .15, strip[1]); y0 = .27
-    elif top: b.fit(top, 'gom', .5, .15, .86, .14, low[1] if low else col); y0 = .25
-    if low:
-        if len(low) > 2: b.rect(0, .78, 1, 1, low[2])
-        b.fit(low[0], low[3] if len(low) > 3 else 'go', .5, .875, .84, .135, low[1]); y1 = .76
-    x0 = .04
-    if side: # small words in lines beside the large ones
-        x0 = side[2]
-        if len(side) > 3: b.rect(0, y0 - .02, x0 - .015, y1 + .02, side[3])
-        for i, t in enumerate(side[0]): e = (y1 - y0) / len(side[0]); b.fit(t, 'go', x0 / 2, y0 + e * (i + .5), x0 - .05, e * .74, side[1])
-    b.fit(main, face, (x0 + .96) / 2, (y0 + y1) / 2, .94 - x0, (y1 - y0) * .86, col, depth, shade, outline, **a)
-    b.age(age, seams=1 if w > 200 else 0)
-    if frame: b.frame(frame)
-    keep(n, b)
-fascia('f0', '#c4183c', '포장박스', '#ffffff', 'black', low=('칼라박스  택배박스  주문 제작', '#ffe9a8'), track=.03)
-fascia('f1', '#17285e', '비닐 포장', '#f4f4f0', 'go', low=('PE  PP  OPP  HD  각종 봉투', '#f0c62c'), track=.04)
-fascia('f2', '#e9ebea', '패키지', '#26292c', 'do', slats=13, depth=2.2, shade='#6a6e70', side=(['종이컵', '용기'], '#1f9a68', .36), frame='#d9dcdc', age=.35)
-fascia('f3', '#18a7a0', '지물 벽지', '#ffd91f', 'black', top='벽지  장판  바닥재  인테리어 필름', strip=('#f0f2ee', '#22418a'), low=('시공 상담 환영', '#22418a', '#ffd91f'), depth=1, shade='#0c5f5c', track=.12)
-fascia('f4', '#e2512a', '포장자재', '#ffffff', 'my', top='PE PP OPP HD 인쇄, 각종 비닐, 대형 봉투', strip=('#f3f1ea', '#33414f'), side=(['비니루', '봉투류'], '#fff3d8', .3), bold=2, low=('도매 소매 전국 배송', '#3b3f44', '#f3f1ea'))
-fascia('f5', '#8d1426', '칼라박스', '#5b7be8', 'black', slats=12, depth=2.4, shade='#e9ecf6', top='박스 및 디자인 상담환영', low=('디자인  목형  인쇄', '#ffd23a'), frame='#5c0f1b', age=.4)
-fascia('f6', '#f7f5ee', '벽지', '#c8202a', 'black', side=(['실크', '합지', '수입'], '#1d3f8f', .34), low=('벽지  장판  타일  시트지', '#ffffff', '#c8202a'), track=.5, outline=None)
-fascia('f7', '#f3c41c', '제과 제빵 재료', '#5a2412', 'jua', top='베이킹 도구  초콜릿  몰드  포장', low=('소량 구매 환영', '#b3261e'), outline='#fff6d8', ow=1.4)
-fascia('f8', '#2b46a6', '인쇄 스티커', '#ff6a2a', 'noto', slant=.18, outline='#ffffff', ow=.8, low=('카탈로그  라벨  명함  박스  쇼핑백', '#dfe6ff'), track=.02)
-fascia('f9', '#f1efe9', '종이가방', '#2456a8', 'my', bold=2, strip=('#e87a93', '#ffffff'), top='OPP 인쇄  PET 전문포장지  PE PP HD PVC', low=('쇼핑백  부직포  에코백', '#24356b'))
-fascia('f10', '#f3f0ea', '리본 포장지', '#33363a', 'song', strip=None, low=('선물포장  리본끈  꽃 포장', '#a07a86', '#f0c9cf'), track=.12, age=.8)
-fascia('f11', '#24282b', '에어캡 완충재', '#f2f2ee', 'do', depth=1.6, shade='#8a8f92', slats=10, low=('뽁뽁이  테이프  스트레치 필름', '#7fd7c4'), frame='#3b4044', age=.3)
-fascia('f12', '#12703f', '인조잔디 매트', '#ffffff', 'black', low=('현관매트  미끄럼방지  롤 판매', '#ffe14a'), track=.02)
-fascia('f13', '#c01f2e', '달력 판촉물', '#ffffff', 'dok', strip=('#eceae2', '#2b2b2b', 'go'), top='카렌다 제작 판매', side=(['봉투', '스티커', '쇼핑백'], '#ffe9e0', .24), bold=1)
-# ---- boards over the shops inside Jungbu market (about 3 m x 0.7 m)
-def small(n, *a, **k): fascia(n, *a, w=232, h=56, **k)
-small('j0', '#f6d021', '건어물 도매', '#c01820', 'black', low=('멸치  황태  오징어  새우', '#1c2f7a'))
-small('j1', '#f4f3ec', '멸치 전문', '#1b3f96', 'go', low=('볶음용  국물용  선물세트', '#ffffff', '#c9202c'), side=(['남해', '여수'], '#c9202c', .24))
-small('j2', '#1c3f94', '황태 북어', '#ffffff', 'black', low=('황태채  북어포  코다리', '#ffe14a'), track=.05)
-small('j3', '#0f7a48', '김 미역 다시마', '#ffffff', 'go', low=('산지 직송  도매 소매', '#ffe98a'))
-small('j4', '#c81e2a', '오징어 쥐포', '#fff7e0', 'black', low=('마른안주  반건조', '#ffffff'), outline='#7d0f18', ow=.8)
-small('j5', '#f3efe2', '견과류', '#6a3a18', 'jua', side=(['호두', '아몬드', '잣'], '#2f7a3a', .3), low=('호두 땅콩 대추 곶감', '#ffffff', '#6a3a18'), track=.18)
-small('j6', '#f2b91c', '제수용품', '#1b1b1b', 'my', bold=2, low=('굴비  북어  대추  밤', '#8f1a1a'), track=.1)
-small('j7', '#ffffff', '굴비', '#14408e', 'black', side=(['영광', '법성포'], '#c9202c', .36), low=('선물용  제사용  택배', '#ffffff', '#14408e'), track=.4)
-small('j8', '#a51622', '건고추 고춧가루', '#ffffff', 'go', low=('국산  직접 빻아 드립니다', '#ffe14a'))
-small('j9', '#3b2a1e', '버섯 나물', '#f4ead2', 'song', low=('표고  목이  고사리  취나물', '#d9b46a'), track=.14, bold=1)
-# ---- boards that hang over the aisle, both sides alike (0.9 m x 0.55 m), and round lit ones
-def hang(n, bg, big, col, face, low=None, lc='#ffffff', lb=None, **a):
-    b = Board(88, 56, bg)
-    if low: b.rect(0, .68, 1, 1, lb or bg); b.fit(low, 'go', .5, .83, .86, .19, lc); b.fit(big, face, .5, .36, .88, .5, col, **a)
-    else: b.fit(big, face, .5, .5, .86, .72, col, **a)
-    keep(n, b.age(.5).frame('#c9ccce', 1.2))
-hang('h0', '#f7d51d', '멸치', '#c81d25', 'black', '다시용 볶음용', '#ffffff', '#1b3f96'); hang('h1', '#f6f5ef', '황태채', '#1b3f96', 'go', '도매가격', '#ffffff', '#c81d25'); hang('h2', '#1d4a9e', '오징어', '#ffffff', 'black', '마른안주', '#ffe14a')
-hang('h3', '#f6f5ef', '진미채', '#c81d25', 'jua', '맛보고 사세요', '#ffffff', '#12703f'); hang('h4', '#12703f', '돌김 파래김', '#ffffff', 'go', '백 장 한 톳', '#ffe98a'); hang('h5', '#f7d51d', '호두 잣', '#4a2512', 'black', '햇견과', '#ffffff', '#4a2512'); hang('h6', '#c81d25', '건새우', '#ffffff', 'go', '꽃새우 두절새우', '#ffe9c0'); hang('h7', '#b5161c', '보리굴비', '#ffe14a', 'black', '영광 법성포', '#ffffff', '#1d1b1a'); hang('h8', '#b5161c', '젓갈', '#ffffff', 'black', '명란 창난 새우젓', '#1d1b1a', '#ffe14a')
-def disc(n, bg, rim, a, b, col):
-    s = Board(80, 80, '#4b4640'); s.d.ellipse([2 * Q, 2 * Q, 78 * Q, 78 * Q], fill=rgb('#d5d8d8')); s.d.ellipse([4 * Q, 4 * Q, 76 * Q, 76 * Q], fill=rgb(rim)); s.d.ellipse([10 * Q, 10 * Q, 70 * Q, 70 * Q], fill=rgb(bg)); s.fit(a, 'go', .5, .33, .5, .15, rim); s.fit(b, 'black', .5, .56, .66, .26, col); keep(n, s.age(.25, .2))
-disc('o0', '#fbfaf2', '#1b3f96', '건어물', '도매', '#c81d25'); disc('o1', '#fbfaf2', '#c81d25', '국물용', '멸치', '#1b3f96'); disc('o2', '#fff3b8', '#12703f', '제사용', '황태', '#c81d25')
-# ---- upright signs on the walls (0.6 m x 1.8 m)
-def up(n, bg, t, col, face, foot=None, fb='#ffffff', fc='#222222', **a):
-    b = Board(48, 144, bg); y = .97
-    if foot: b.rect(0, .84, 1, 1, fb); b.fit(foot, 'go', .5, .92, .84, .09, fc); y = .82
-    b.fit(t, face, .5, y / 2 + .01, .74, y - .07, col, vertical=True, track=.02, **a); keep(n, b.age(.6).frame('#c2c6c8', 1.4))
-up('u0', '#c4183c', '포장자재', '#ffffff', 'black', '도매'); up('u1', '#f3c41c', '벽지장판', '#1c2f7a', 'go', '2층', '#1c2f7a', '#ffffff'); up('u2', '#1f3f98', '인쇄박스', '#ffffff', 'go', '제작', '#ffe14a', '#1f3f98'); up('u3', '#f5f3ec', '제과제빵', '#8a3a18', 'jua', '재료', '#8a3a18', '#ffffff'); up('u4', '#12703f', '비닐봉투', '#ffffff', 'black'); up('u5', '#f5f3ec', '스티커', '#c4183c', 'go', '라벨', '#1f3f98', '#ffffff')
 # ---- pieces of the two gates: blue letters standing on a white board
 WHITE = '#eceff1'; NAVY = '#1b3a8c'
 def letters(n, w, h, rows, seams=0):
@@ -182,6 +120,14 @@ def stripes(n, a, b, k=8):
     def f(x, y): m = ((x * k) % 1 < .5)[..., None]; q = np.where(m, C(a), C(b)); st = np.interp(noise(q.shape[1], q.shape[0], 5, 1), [-.5, 0, .5], [.88, 1, 1.03]); return q * (st * (1.04 - .22 * y ** 2))[..., None] * (1 - .28 * (y > .93))[..., None]
     field(n, 96, 72, f)
 stripes('a0', '#26282a', '#e9e7df'); stripes('a1', '#1f6fb5', '#2a7cc2', 12); stripes('a2', '#8f3f34', '#97473a', 5); stripes('a3', '#f1efe6', '#d9a62c', 9); stripes('a4', '#c2514c', '#f0e6de', 7); stripes('a5', '#1c7f6a', '#23896f', 10); stripes('a6', '#d23b2e', '#f0c25a', 9)
+def lines(n, ground, bars, k): # printed cloth: broad bars with thin lines beside them. bars: (from, to, colour) in one repeat
+    def f(x, y):
+        u = (x * k) % 1; q = np.broadcast_to(C(ground), (*u.shape, 3)).copy()
+        for a, b, col in bars: q[(u >= a) & (u < b)] = C(col)
+        st = np.interp(noise(q.shape[1], q.shape[0], 5, 1), [-.5, 0, .5], [.86, 1, 1.03]); return q * (st * (1.04 - .22 * y ** 2))[..., None] * (1 - .28 * (y > .93))[..., None]
+    field(n, 96, 72, f)
+lines('a7', '#e6e6e0', [(.06, .46, '#4b7fb8'), (.52, .56, '#4b6f98'), (.92, .96, '#4b6f98')], 5); lines('a8', '#e3e5da', [(.05, .28, '#63a48c'), (.34, .42, '#8d968a'), (.5, .54, '#63a48c'), (.7, .74, '#8d968a')], 4); lines('a9', '#f1e9ea', [(0, .5, '#e46aa8')], 6)
+field('brick', 96, 64, lambda x, y: np.where((((y * 16) % 1 < .2) | (((x * 16 + .5 * (np.floor(y * 16) % 2)) % 1) < .1))[..., None], C('#a59a8c')[None, None], C('#8a4a3a')[None, None] * (1 + .28 * np.sin(np.floor(x * 16 + .5 * (np.floor(y * 16) % 2)) * 12.9 + np.floor(y * 16) * 78.2))[..., None]) * (1 + noise(x.shape[1], x.shape[0], 6, .2))[..., None])
 field('shut', 64, 64, lambda x, y: C('#aeb4b6')[None, None] * np.interp((y * 11) % 1, [0, .1, .2, .8, 1], [.55, 1.12, 1.04, .9, .62])[..., None] * (1 + noise(x.shape[1], x.shape[0], 6, .12))[..., None])
 field('louv', 64, 48, lambda x, y: C('#c3c6c5')[None, None] * np.interp((y * 7) % 1, [0, .25, .6, .75, 1], [1.08, .95, .7, .3, .28])[..., None])
 field('poly', 64, 64, lambda x, y: C('#d5dcd9')[None, None] * (1 - .16 * ((x * 8) % 1 < .12) + noise(x.shape[1], x.shape[0], 5, .16) - .1 * y)[..., None])
@@ -224,7 +170,7 @@ for f in sorted(glob.glob(GOODS + '/*.png')):
     keep(n, im)
 
 # ---- all on one sheet: cells start on whole blocks of 4 texels and carry 4 texels of their own edge round them, for the smaller copies
-SMALL = {n: 112 / 144 for n in 'anchovy anchovybig shrimps pollackshred squidshred chillies walnut almond peanut jujube pinenut shiitake kelp'.split()} | {n: 6 / 7 for n in 'inbox invinyl inpaper inbake indried'.split()}
+SMALL = {n: 112 / 144 for n in 'anchovy anchovybig shrimps pollackshred squidshred chillies walnut almond peanut jujube pinenut shiitake kelp'.split()} | {n: 6 / 7 for n in 'inbox invinyl inpaper inbake indried inred instock incase'.split()}
 cells = []
 for n, im in PIC.items():
     k = 2 if os.path.exists(f'{GOODS}/{n}.png') else Q; g = SMALL.get(n, 1) if k == 2 else 1; w, h = round(im.width / k * g), round(im.height / k * g); im = im.resize((w, h), Image.LANCZOS)

@@ -1,23 +1,27 @@
 // Bangsan market: the packaging street (Eulji-ro 35-gil) and the lane west of it. Wide boards wall to wall, cloth awnings, and the goods out on the pavement.
-//   Read off Kakao Map road view of June 2026 by eye. What each front sells is an estimate (추정); no board names a real shop.
-import { BAYS } from './jungbu/bays.js';
-import { pic, ratio } from './jungbu-art.js';
-import { awning, cartons, dice, front, ROOM, SIGN } from './jungbu-goods.js';
+//   Read off Kakao Map road view of June 2026 by eye. The boards are the real ones (jungbu-signs.js); goods follow the words on them, where a board says nothing they are an estimate (추정).
+import { pic } from './jungbu-art.js';
+import { numbered } from './jungbu-lane.js';
+import { AWN, SIGNS } from './jungbu-signs.js';
+import { awning, cartons, dice, front, plates } from './jungbu-goods.js';
 const { atan2, max, min, floor, PI } = Math;
 export const SHOPS = [
-  { id: 'box', board: ['f0', 'f5', 'f2'], room: 'inbox', up: ['u0', 'u2'], goods: 'box', buy: 'box', n: 5 }, { id: 'vinyl', board: ['f1', 'f4', 'f9'], room: 'invinyl', up: ['u4', 'u0'], goods: 'vinyl', buy: 'bags', n: 5 },
-  { id: 'wrap', board: ['f11', 'f1'], room: 'invinyl', up: ['u0'], goods: 'bubble', buy: 'bubble', n: 3 }, { id: 'paper', board: ['f3', 'f6'], room: 'inpaper', up: ['u1'], goods: 'rolls', buy: 'wall', n: 3 },
-  { id: 'bake', board: ['f7'], room: 'inbake', up: ['u3'], goods: 'bake', buy: 'mould', n: 2 }, { id: 'print', board: ['f8', 'f13'], room: 'inbox', up: ['u5', 'u2'], goods: 'print', buy: 'box', n: 3 },
-  { id: 'bag', board: ['f9', 'f10'], room: 'inbox', up: ['u4'], goods: 'bag', buy: 'bags', n: 2 }, { id: 'mat', board: ['f12'], room: 'invinyl', up: ['u1'], goods: 'grass', buy: 'wall', n: 1 },
+  { id: 'box', room: 'inbox', goods: 'box', buy: 'box', n: 5 }, { id: 'vinyl', room: 'invinyl', goods: 'vinyl', buy: 'bags', n: 5 },
+  { id: 'wrap', room: 'invinyl', goods: 'bubble', buy: 'bubble', n: 3 }, { id: 'paper', room: 'inpaper', goods: 'rolls', buy: 'wall', n: 3 },
+  { id: 'bake', room: 'inbake', goods: 'bake', buy: 'mould', n: 2 }, { id: 'print', room: 'inbox', goods: 'print', buy: 'box', n: 3 },
+  { id: 'bag', room: 'inbox', goods: 'bag', buy: 'bags', n: 2 }, { id: 'mat', room: 'invinyl', goods: 'grass', buy: 'wall', n: 1 },
 ];
 /** depth of pavement in front of a shop that goods may take. off: metres from the wall to the middle of the road */
 export const pave = (lane, off) => max(0, min(1.25, off - ROAD[lane] - .45));
 const POOL = SHOPS.flatMap(s => Array(s.n).fill(s)), ROAD = { b35: 3.75, b33: 2 };
+const FOOT = 2.95, TRADE = { // what the words on the board say
+  b35: { 1: 'paper', 2: 'bag', 3: 'paper', 4: 'box', 5: 'print', 6: 'wrap', 7: 'wrap', 8: 'box', 9: 'paper', 10: 'vinyl', 11: 'wrap', 12: 'box', 13: 'bag', 14: 'vinyl', 15: 'bag', 16: 'bag', 17: 'vinyl', 18: 'paper', 19: 'vinyl', 20: 'vinyl', 21: 'box', 22: 'bake', 23: 'vinyl', 24: 'vinyl', 25: 'bag', 26: 'paper', 27: 'wrap', 28: 'box', 29: 'box', 30: 'bag', 31: 'vinyl', 32: 'wrap' },
+  b33: { 0: 'print', 1: 'print', 2: 'box', 3: 'box', 4: 'box', 5: 'box', 7: 'paper', 8: 'bag', 9: 'print', 10: 'print', 11: 'print', 12: 'vinyl' } };
 export function plan() {
   const out = []; let last = null, i = 0;
-  for (const lane of ['b35', 'b33']) for (const [s, x, z, nx, nz, w, h, sd, off] of BAYS[lane]) {
-    const seed = Math.abs(Math.sin(x * 12.9 + z * 78.2) * 43758.5) % 1, r = dice(seed); let k = r.of(POOL); for (let t = 0; k === last && t < 4; t++) k = r.of(POOL); last = k;
-    out.push({ lane, s, x, z, yaw: atan2(nx, nz), w, h, seed: r(), kind: k, side: sd, i: i++, deep: pave(lane, off) });
+  for (const lane of ['b35', 'b33']) for (const [s, x, z, nx, nz, w, h, sd, off, , n] of numbered(lane)) {
+    const seed = Math.abs(Math.sin(x * 12.9 + z * 78.2) * 43758.5) % 1, r = dice(seed); let k = r.of(POOL); for (let t = 0; k === last && t < 4; t++) k = r.of(POOL); const said = TRADE[lane][n]; if (said) k = SHOPS.find(q => q.id === said); last = k;
+    out.push({ lane, s, n, foot: FOOT, inside: false, signs: SIGNS[lane][n] || [], awn: AWN[lane][n], x, z, yaw: atan2(nx, nz), w, h, seed: r(), kind: k, side: sd, i: i++, deep: pave(lane, off) });
   }
   return out;
 }
@@ -41,10 +45,9 @@ function goods(B, r, q, far) {
   if (!far && (k === 'vinyl' || k === 'bag') && d > .5) B.face(m, .02, d - .02, min(1.3, w * .8), .62, '#ffffff', pic('vinyl'), 0, .2);
 }
 export function draw(B, q, y, far) {
-  const r = dice(q.seed), k = q.kind, w = q.w, board = r.of(k.board), H = min(1.05, max(.7, w / ratio(board))), top = 3.1; B.at(q.x, y, q.z, q.yaw);
-  front(B, w, { board, room: k.room, seed: q.seed, top, h: H, doors: true, dim: '#b5b0a6' }, far);
-  if (r() < .74) { const n = r.of(['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a0', 'a1']), out = min(1.45, .75 + q.deep); B.part('open'); awning(B, n, w - .04, top - .02, .2, .2 + out, .16 + out * .30); B.part('shut'); awning(B, n, w - .04, top - .04, .5, 1, .3, false); B.part('both'); }
-  if (q.h > 5.4 && r() < .42) { const n = r.of(k.up), s = r() < .5 ? -1 : 1, t = top + H + .1, h = min(1.75, q.h - t - .3); if (h > 1) { B.side(s * (w / 2 - .12), t, .72, h * ratio(n), h, '#ffffff', pic(n), SIGN, .16).box(s * (w / 2 - .12), t - .03, .72, .19, .03, h * ratio(n) + .04, '#8d9296', { sides: 'flrbt' }).box(s * (w / 2 - .12), t + h, .72, .19, .03, h * ratio(n) + .04, '#8d9296', { sides: 'flrbt' }); if (!far) for (const e of [.25, .75]) B.box(s * (w / 2 - .12), t + h * e, .24, .05, .05, .46, '#6f7478', { sides: 'lrt' }); } }
+  const r = dice(q.seed), k = q.kind, w = q.w; B.at(q.x, y, q.z, q.yaw);
+  front(B, w, { room: k.room, how: r() < .5 ? 'glass' : 'open', seed: q.seed, top: 2.86, up: max(.5, ...q.signs.filter(s => !s.hang && (s.v || 0) < 1).map(s => (s.v || 0) + s.h + .12)), dim: '#b5b0a6', plain: true }, far); plates(B, w, q.signs, FOOT, far);
+  if (q.awn) { const [n, hex] = q.awn, out = min(1.45, .75 + q.deep); B.part('open'); awning(B, n, w - .04, 2.93, .2, .2 + out, .16 + out * .30, true, hex); B.part('shut'); awning(B, n, w - .04, 2.9, .3, 1, .3, false); B.part('both'); }
   if (q.deep > .3) { B.part('open'); goods(B, r, q, far); B.part('both'); }
 }
 /** a hand truck, blue as most here, leaning on nothing: x, z in the world */

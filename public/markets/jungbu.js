@@ -1,5 +1,6 @@
 // Jungbu dried fish market and Bangsan packaging market (visit place `market-jungbu`), Euljiro 4-ga. Two streets of shops that share Euljiro.
 //   jungbu-lane.js the covered lanes, jungbu-gates.js the gates, jungbu-bangsan.js the packaging street, jungbu-goods.js the pieces, jungbu-art.js picture sheet and mesh,
+//   jungbu-signs.js the real signboards, jungbu-board.js how they are put together,
 //   jungbu-rules.js hours and prices, jungbu-play.js buying. Facts, sources and estimates stand at the top of each.
 // One mesh for all of it: every stretch of about 13 m is built once in two forms (near and far) and kept packed; the mesh holds those round the player, so the
 // memory on the graphics card stays the same however long the streets are.
@@ -11,9 +12,12 @@ import { GATES, gate, mouth } from './jungbu-gates.js';
 import { cartons, dice } from './jungbu-goods.js';
 import { isOpen } from './jungbu-rules.js';
 import { merchants } from './merchants.js';
+import { boards } from './kit/signs.js';
+import { hangUp } from './jungbu-board.js';
+import { WALL } from './jungbu-goods.js';
 import { play } from './jungbu-play.js';
 const { hypot, min, max } = Math;
-const F = { x: 1985, y: 0, z: 8, sx: 100 / 32000, sy: 14 / 32000, sz: 220 / 32000 }, NEAR = 12, SEE = 130, MOST = 36000, STEP = 13;
+const F = { x: 1985, y: 0, z: 8, sx: 100 / 32000, sy: 14 / 32000, sz: 220 / 32000 }, NEAR = 10, SEE = 108, MOST = 42000, STEP = 13, READ = 78, BACK = 25;
 export const CALLS = ['멸치 보고 가세요!', '황태채 좋아요, 맛보세요!', '오늘 김 새로 들어왔어요!', '선물하실 거면 포장해 드려요!'];
 
 export function create(K) {
@@ -69,6 +73,12 @@ export function create(K) {
     if (!mesh) { mesh = K.show(new T.Mesh(g, mat)); mesh.name = 'market-jungbu'; mesh.position.set(F.x, F.y, F.z); mesh.scale.set(F.sx, F.sy, F.sz); mesh.castShadow = mesh.receiveShadow = true; } else { mesh.geometry.dispose(); mesh.geometry = g; }
     mesh.userData.count = { vertices: n, triangles: m / 3, bytes: P.byteLength + D.byteLength + V.byteLength + I.byteLength, stretches: use.length, of: pick.length }; shown = key;
   }
+  /** the boards within reading distance in one mesh of their own, made anew every BACK metres of the way */
+  let signs = null, at = null;
+  function hang(x, z) {
+    if (at && at.state === state && hypot(x - at.x, z - at.z) < BACK) return; at = { x, z, state }; const old = signs, list = stalls.filter(q => q.signs?.length && hypot(q.x - x, q.z - z) < READ).flatMap(q => hangUp(q, q.y ??= K.ground(q.x + Math.sin(q.yaw) * .8, q.z + Math.cos(q.yaw) * .8), q.signs, q.foot, WALL, q.inside, !open(q.part)));
+    signs = list.length ? boards(K, list) : null; old?.dispose();
+  }
   return {
     near(x, z, out) { if (fun && K.onFoot()) fun.near(x, z, out); },
     step(dt) {
@@ -77,12 +87,12 @@ export function create(K) {
         tick = .4; if (parts) claim(); if (!parts) { if (!loaded()) return; survey(); start(); return; }
         const P = K.G().st.pos; U.night.value = nightOf(); const a = open('jungbu'), b = open('bangsan'); state = `|${a}${b}`; U.on.value = P.z > -30 ? +a : +b;
         // the paving can arrive after the place woke: everything is set on it again once it lies still
-        const now = probe(), same = (u, v) => u.every((h, i) => Math.abs(h - v[i]) < .02); if (was && same(now, was) && !same(now, level)) { level = now; for (const q of stalls) q.y = undefined; for (const p of parts) p.near = p.far = null; for (const q of men.list) q.floor = K.ground(q.x, q.z); shown = ''; } was = now;
-        show(P.x, P.z);
+        const now = probe(), same = (u, v) => u.every((h, i) => Math.abs(h - v[i]) < .02); if (was && same(now, was) && !same(now, level)) { level = now; for (const q of stalls) q.y = undefined; for (const p of parts) p.near = p.far = null; for (const q of men.list) q.floor = K.ground(q.x, q.z); shown = ''; at = null; } was = now;
+        show(P.x, P.z); hang(P.x, P.z);
       }
       if (!men) return; const at = K.G().st.pos.z > -30 ? 'jungbu' : 'bangsan'; men.step(dt, open(at)); fun.step(dt);
     },
-    dispose() { dead = true; if (host) { before(); if (host.guest === undefined) delete host.guest; for (const h of globalThis.__storefrontsChanged || []) h(); host = null; } fun?.dispose(); men?.clear(); free?.(); if (mesh) K.drop(mesh); else mat?.dispose(); pic.dispose(); parts = null; mesh = null; },
-    get mesh() { return mesh; }, get stalls() { return stalls; }, get men() { return men; }, get parts() { return parts; }, U,
+    dispose() { dead = true; off?.(); off = null; signs?.dispose(); fun?.dispose(); men?.clear(); free?.(); if (mesh) K.drop(mesh); else mat?.dispose(); pic.dispose(); parts = null; mesh = null; },
+    get mesh() { return mesh; }, get signs() { return signs?.mesh; }, get stalls() { return stalls; }, get men() { return men; }, get parts() { return parts; }, U,
   };
 }

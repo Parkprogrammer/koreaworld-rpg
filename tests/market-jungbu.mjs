@@ -34,9 +34,16 @@ for (const [list, art] of [[A, lane], [B, bang]]) for (const q of list) { const 
 
 // ---- shapes: everything draws, with pictures that exist, light enough
 const F = { x: 1985, y: 0, z: 8, sx: 100 / 32000, sy: 14 / 32000, sz: 220 / 32000 }, count = (list, art, far) => { let n = 0; for (const q of list) { const b = builder(); art.draw(b, q, 0, far); const g = b.done(F); n += g.n; for (const l of [g.I.both, g.I.open, g.I.shut]) for (const i of l) assert.ok(i < g.n); } return n / list.length; };
-for (const [list, art, near, far] of [[A, lane, 1000, 200], [B, bang, 320, 140]]) { const a = count(list, art, false), b = count(list, art, true); assert.ok(a < near && b < far, `corners per place: ${a | 0} near, ${b | 0} far`); }
+for (const [list, art, near, far] of [[A, lane, 1000, 200], [B, bang, 320, 150]]) { const a = count(list, art, false), b = count(list, art, true); assert.ok(a < near && b < far, `corners per place: ${a | 0} near, ${b | 0} far`); }
 { const b = builder(); for (const g of GATES) gate(b, g, () => 0, false); mouth(b, () => 0, false); assert.ok(b.done(F).n < 900); }
 for (const [n, [x, y, w, h]] of Object.entries(SPOT)) assert.ok(x >= 0 && y >= 0 && x + w <= W && y + h <= H, n); assert.ok(W <= 2048 && H <= 2048 && Object.keys(EDGE).length > 1);
+
+// ---- the real signs: every number belongs to a front, the letters fill their boards without leaving them, and no telephone number is one that somebody could have
+{ const { hangUp } = await import('../public/markets/jungbu-board.js'), { SIGNS, AWN } = await import('../public/markets/jungbu-signs.js'); let n = 0, m = 0;
+  for (const [k, l] of Object.entries(SIGNS)) for (const i of [...Object.keys(l), ...Object.keys(AWN[k])]) assert.ok([...A, ...B].some(q => q.lane === k && q.n === +i), `no front ${k} ${i}`);
+  for (const q of [...A, ...B].filter(q => q.signs?.length)) for (const b of (m++, hangUp(q, 0, q.signs, q.foot, .2, q.inside))) { n++; assert.ok(b.y - b.h / 2 > 1.4 && b.y + b.h / 2 < 7.5, `height of a board, ${q.lane} ${q.n}`);
+    for (const [t, ...p] of b.parts) { assert.ok(p.every(v => typeof v === 'string' || Number.isFinite(v)), `a piece without a size, ${q.lane} ${q.n}`); if (t !== 'print' && t !== 'raise') continue; assert.ok(Math.abs(p[1]) + p[3] / 2 < b.w / 2 + .12, `letters beside the board: ${p[0]}, ${q.lane} ${q.n}`); for (const s of p[0].match(/\d{3,4}-\d{4}/g) || []) assert.match(s, /^0{3,4}-/, 'telephone number ' + p[0]); } }
+  assert.ok(m > 150 && n > 280, `${m} fronts, ${n} boards`); }
 
 // ---- hours
 const d = (y, m, n) => new Date(Date.UTC(y, m - 1, n));
