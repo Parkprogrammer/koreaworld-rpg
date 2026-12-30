@@ -7,7 +7,7 @@ export const KIND = { matte: 0, metal: 1, slats: 2, foam: 3, cloth: 4, pane: 5, 
 export const OPEN = 64, SHUT = 128;
 const rgb = h => [h >> 16 & 255, h >> 8 & 255, h & 255], q8 = v => max(-127, min(127, Math.round(v * 127))), enc = m => max(0, min(65535, Math.round((m + 32) / 64 * 65535)));
 
-export function writer(cap = 84000, tris = 76000) {
+export function writer(cap = 122000, tris = 110000) {
   const P = new Int16Array(cap * 4), N = new Int8Array(cap * 4), C = new Uint8Array(cap * 4), U = new Uint16Array(cap * 2), I = new Uint32Array(tris * 3); let n = 0, k = 0, flag = 0, fine = 0, A = [0, 0, 0], F = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]; const stack = [];
   const mul = (x, y, z, w) => [F[0] * x + F[3] * y + F[6] * z + w * F[9], F[1] * x + F[4] * y + F[7] * z + w * F[10], F[2] * x + F[5] * y + F[8] * z + w * F[11]];
   const S = {
@@ -112,7 +112,11 @@ else if(k<14.5){vec2 g=vec2(m.x/.34,m.y/.26);g.x+=.5*mod(floor(g.y),2.);vec2 i=f
 else if(k<15.5){vec2 e=m*(c.b<.5?2.5:1.);vec2 q=vec2(e.x*1.6,e.y);float s=yF(vec2(q.x*3.+yW.x,q.y*2.6-yT*.55))*yF(vec2(q.x*5.-yW.z,q.y*4.-yT*.9));float r=1.-smoothstep(.0,1.,abs(e.x)/(.12+.3*q.y));a=clamp(s*2.6*r,0.,1.)*smoothstep(0.,.12,q.y)*(1.-smoothstep(.35,1.05,q.y))*.5*yO;if(a<.01)discard;c=vec3(.86);yE=vec3(.22)*yD+vec3(.5,.4,.28)*yN;}
 else if(k<16.5){float d=length(m)*2./.7;a=pow(max(0.,1.-d),2.4)*(.10+.55*yN)*yO;if(a<.006)discard;c=vec3(0.);yE=vec3(1.,.72,.38)*1.7;}
 else if(k<17.5){float t=fract(m.y/.09);c*=mix(.68,1.06,smoothstep(0.,.5,t)*smoothstep(1.,.7,t));c*=.8+.3*dirt;yR=.5;yM=.2;yG=.12;}
-else if(k<18.5){float g=yV(yW.xz*70.),b=yF(yW.xz*.55),w=smoothstep(.62,.74,yF(yW.xz*.38+7.))*.7,cr=smoothstep(.006,.0,abs(yF(yW.xz*.8+20.)-.5))*.5;c*=.72+.5*b+.22*(g-.5)*(1.-smoothstep(.004,.02,px));c*=1.-.45*w;yR=mix(.92,.22,w);yG=.5;}
+else if(k<18.5){float g=yV(yW.xz*70.),b=yF(yW.xz*.55),w=smoothstep(.62,.74,yF(yW.xz*.38+7.))*.7,cr=smoothstep(.006,.0,abs(yF(yW.xz*.8+20.)-.5))*.5;c*=.72+.5*b+.22*(g-.5)*(1.-smoothstep(.004,.02,px));c*=1.-.45*w;
+vec2 r2=mat2(.97,-.24,.24,.97)*yW.xz,ci=floor(r2/vec2(5.2,3.7)),cf=(fract(r2/vec2(5.2,3.7))-.5)*vec2(5.2,3.7);float h1=yH(ci+5.),h2=yH(ci+31.);if(h1<.42){vec2 q=abs(cf-vec2(h2-.5,h1-.2))-vec2(.6+h2*1.1,.35+h1*1.6);float e=max(q.x,q.y)+.03*yV(yW.xz*6.);c*=mix(1.,h2<.6?.72:1.22,smoothstep(.01+px,-.01-px,e));c*=1.-.55*smoothstep(.035+px,.01,abs(e));}
+vec2 mi=floor(r2/9.),mf=(fract(r2/9.)-.5)*9.-vec2(yH(mi+3.)-.5,yH(mi+8.)-.5)*5.;float md=length(mf);if(md<.42&&yH(mi+1.)<.6){float gr=step(.5,fract(mf.x*9.))*step(.5,fract(mf.y*9.));c=md>.36?vec3(.23,.22,.2):mix(vec3(.10,.095,.09),vec3(.17,.16,.15),gr)*smoothstep(.36,.34,md);}
+float sp=smoothstep(.62,.95,yF(yW.xz*2.3))*smoothstep(.45,.7,yV(yW.xz*.4+3.));c*=1.-.45*sp;float gum=step(.93,yH(floor(yW.xz*2.2)))*smoothstep(.035+px,.025,length(fract(yW.xz*2.2)-.5)/2.2);c*=1.-.4*gum*step(px,.03);
+float yl=smoothstep(.055+px,.045,abs(abs(m.y)-2.35))*smoothstep(.42,.6,yF(yW.xz*1.6+4.));c=mix(c,vec3(.42,.33,.12),yl*.42*step(abs(m.x),40.));yR=mix(.92,.22,w);yG=.5;}
 else if(k<19.5){vec2 g=vec2(m.x/.21,m.y/.105);g.x+=.5*mod(floor(g.y),2.);vec2 i=floor(g),f=fract(g);float e=min(min(f.x,1.-f.x)*.21,min(f.y,1.-f.y)*.105);c*=mix(.72+.4*yH(i),.93+.08*yH(i),smoothstep(.35,.55,c.g))*mix(mix(.55,.8,smoothstep(.35,.55,c.g)),1.,mix(smoothstep(.002,.008+px,e),.85,smoothstep(.02,.06,px)));c*=.8+.35*yF(yW.xz*.6);yR=.88;}
 else if(k<20.5){float kd=vColor.g;vec3 t;float sh=1.;if(kd>.7){vec2 g=vec2(m.x/.085,(m.y-.1)/1.12);float row=floor(g.y);g.x+=yH(vec2(row,2.))*3.;float i=floor(g.x),fx=fract(g.x),f=fract(g.y),q=yH(vec2(i,row)),w=.5+.5*smoothstep(0.,.25,.95-f);t=q<.3?vec3(.03,.04,.08):q<.5?vec3(.10,.11,.12):q<.62?vec3(.22,.05,.05):q<.74?vec3(.05,.10,.09):q<.86?vec3(.25,.22,.17):vec3(.10,.14,.26);float fold=yV(vec2(m.x*46.,m.y*2.5+i));t*=.55+.9*fold;float on=step(f,.9)*step(.08+.2*yH(vec2(i,row+3.)),f)*step(abs(fx-.5),.5*w);t=mix(vec3(.02),t,on);if(abs(f-.95)<.012)t=vec3(.4);}
 else if(kd<.2){vec2 g=vec2(m.x/.34,m.y/.3);float row=floor(g.y);g.x+=yH(vec2(row,c.r*7.))*2.;vec2 i=vec2(floor(g.x),row),f=fract(g)-.5;float q=yH(i+c.r*3.),r=.3+.18*yH(i+4.),d=length(f*vec2(.34,.3)/.3+vec2(0.,.5-r-.04)*vec2(0.,1.))/r;t=vec3(.035,.037,.04);vec3 s=q<.62?vec3(.40,.42,.43):q<.74?vec3(.36,.05,.05):q<.86?vec3(.05,.16,.36):vec3(.40,.38,.33);if(d<1.){float a=atan(f.y,f.x);t=s*(.45+.35*smoothstep(1.,.86,d)-.25*smoothstep(.84,.8,d)+.5*pow(abs(cos(a*2.+q*6.)),6.)*step(d,.8));}if(fract(g.y)<.05)t=vec3(.22,.22,.21);}
@@ -142,7 +146,7 @@ export function paint(THREE, U) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=yR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=yM;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=yE+diffuseColor.rgb*(vec3(1.,.8,.54)*yN*yO*yG*1.25+vec3(.92,.97,1.)*yD*.40);');
   };
-  m.customProgramCacheKey = () => 'yeongdeungpo-4';
+  m.customProgramCacheKey = () => 'yeongdeungpo-5';
   // the shadow: the same corners are left out, and steam and shine throw none
   const d = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   d.onBeforeCompile = s => { s.uniforms.yO = U.yO; s.uniforms.yA = U.yA; s.vertexShader = 'uniform float yO;uniform vec3 yA;attribute vec4 color,aN;\n' + s.vertexShader.replace('#include <begin_vertex>', GRID).replace('#include <project_vertex>', `#include <project_vertex>\n${HIDE}float q=mod(yk0,64.);if(yOff||(q>7.5&&q<11.5)||(q>14.5&&q<16.5)||(q>21.5&&q<22.5))gl_Position=vec4(2.,2.,2.,1.);`); };

@@ -13,14 +13,14 @@ from scipy.ndimage import distance_transform_edt as edt
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')
 OUT = os.path.join(ROOT, 'public/markets/yeongdeungpo')
-W, H, CELL, SIZE, SPREAD, UP = 1024, 572, 44, 33, 5, 6      # pixels; UP: how much larger the letter is drawn first
-words = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', "import { TEXT, SHOPS, HOUSE_NAME, WEST } from './public/markets/yeongdeungpo-signs.js'; const f = o => typeof o === 'string' ? [o] : Object.values(o || []).flatMap(f); console.log(JSON.stringify([[...Object.values(SHOPS).map(q => q[0] || ''), HOUSE_NAME, ...TEXT.inn], f(TEXT), ...['b', 'r', 's'].map(k => WEST.flatMap(q => [q[5].face === k ? q[5].name || '' : '', ...(k === 'b' ? [q[5].sub?.[0], q[5].foot?.[1], ...(q[5].round?.[2] || []), ...(q[5].hang || []).slice(2)] : [])]).join(''))]))"], cwd=ROOT))
+W, H, CELL, SIZE, SPREAD, UP = 1024, 836, 44, 33, 5, 6      # pixels; UP: how much larger the letter is drawn first
+words = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', "import { TEXT, SHOPS, HOUSE_NAME, WEST } from './public/markets/yeongdeungpo-signs.js'; const f = o => typeof o === 'string' ? [o] : Object.values(o || []).flatMap(f); console.log(JSON.stringify([[...Object.values(SHOPS).map(q => q[0] || ''), HOUSE_NAME, ...TEXT.inn], f(TEXT), ...['b', 'r', 's'].map(k => Object.values(WEST).flatMap(o => [...o[-1], ...o[1]]).map(q => q[2]).filter(Boolean).flatMap(q => [q.face === k ? q.name || '' : '', ...(k === 'b' ? [q.sub?.[0], q.foot?.[1], ...(q.round?.[2] || []), ...(q.hang || []).slice(2), q.big?.[2].length > 1 ? q.big[2][0] : ''] : []), k === 's' ? q.big?.[2].at(-1) || '' : '']).join(''))]))"], cwd=ROOT))
 WHOLE = {'serif': 'https://raw.githubusercontent.com/google/fonts/main/ofl/songmyung/SongMyung-Regular.ttf', 'black': 'https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Black.ttf'}
 def whole(name):
     to = os.path.join(tempfile.gettempdir(), name + '-whole.ttf')
     if not os.path.exists(to): urllib.request.urlretrieve(WHOLE[name], to)
     return to
-FACES = {'b': ('black', ''.join(words[1]) + words[2] + '0123456789원,'), 'r': ('round', '영등포순대국머리고기술국왕순대포장' + words[3]), 's': ('serif', ''.join(words[0]) + words[4])}
+FACES = {'b': ('black', ''.join(words[1]) + words[2] + '0123456789원,'), 'r': ('round', '영등포순대국머리고기술국왕순대포장백반찌개식사국밥' + words[3]), 's': ('serif', ''.join(words[0]) + words[4] + '영신상가고려인삼도매')}
 BOLD = {'s': .9}       # the lit letters of the market are a stroke fatter than the font, pixels
 sheet, table, n = np.zeros((H, W), np.uint8), {}, 0
 for face, (name, text) in FACES.items():

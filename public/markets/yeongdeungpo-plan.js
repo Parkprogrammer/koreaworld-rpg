@@ -5,7 +5,7 @@
 //   white posts, warm bulbs, asphalt in the main street, red blocks at the east gate, fish and dried goods on the main street, work clothes at the east gate,
 //   the sundae alley with steel counters and cauldrons, five kinds of gate.
 //   Estimates (추정): every size, which bay sells what, hours, prices, where a merchant stands. which bay a name of the register hangs on. No telephone number is copied.
-const { hypot, atan2, min, max, abs, floor, sin } = Math;
+const { hypot, atan2, min, max, abs, floor, sin } = Math, PI2 = Math.PI / 2;
 /** half: middle to the posts, eave and rise of the roof. The lines follow props-ext/market-lanes.js; g: height of the grey fascia (lower and upper edge) */
 export const ROOFS = {
   main: { half: 5, eave: 7.2, rise: 2.5, g: [2.95, 3.75], line: [[-6146.3, 5061], [-6153, 5100], [-6160, 5140], [-6165.6, 5170], [-6172.7, 5197.7], [-6176.6, 5214.5]] },
@@ -37,8 +37,8 @@ export const free = (k, side, s) => { let w = 0; for (const [at, v] of FREE[k][s
 
 import { SHOPS, down } from './yeongdeungpo-signs.js';
 /** what lies in the boxes: names on the picture sheets of all markets (kit/sheets.js) */
-export const SHEETS = ['raw', 'seafood'];
-export const GOODS = { fish: ['mackerel', 'croaker', 'hairtail', 'squid', 'mackerel', 'bream', 'shrimp', 'clam', 'salmon', 'bluecrab', 'oyster', 'octopus', 'conch', 'squirt', 'razor'], greens: ['scallion', 'spinach', 'lettuce', 'cabbage', 'radish', 'cucumber', 'greenchilli', 'carrot', 'onion', 'potato', 'garlic', 'mushroom', 'sweetpotato'], fruit: ['apple', 'tangerine', 'pear', 'persimmon', 'strawberry', 'tangerine', 'apple'], dried: ['redchilli', 'garlic', 'jujube', 'mushroom', 'redchilli', 'onion', 'sweetpotato', 'jujube'] };
+export const SHEETS = ['raw', 'seafood', 'dried'];
+export const GOODS = { fish: ['mackerel', 'croaker', 'hairtail', 'squid', 'mackerel', 'bream', 'shrimp', 'clam', 'salmon', 'bluecrab', 'oyster', 'octopus', 'conch', 'squirt', 'razor'], greens: ['scallion', 'spinach', 'lettuce', 'cabbage', 'radish', 'cucumber', 'greenchilli', 'carrot', 'onion', 'potato', 'garlic', 'mushroom', 'sweetpotato'], fruit: ['apple', 'tangerine', 'pear', 'persimmon', 'strawberry', 'tangerine', 'apple'], dried: ['redchilli', 'garlic', 'jujube', 'mushroom', 'redchilli', 'onion', 'sweetpotato', 'jujube'], store: ['anchovy', 'laver', 'drychilli', 'bean', 'pollack', 'redbean', 'seaweed', 'walnut', 'jujube', 'anchovy', 'garlic', 'sprout'] };
 export const MERCHANT = { fish: 'fish', dried: 'dried', greens: 'greens', fruit: 'fruit', kitchen: 'goods', cloth: 'cloth', bedding: 'cloth', rice: 'food', sundae: 'food', jokbal: 'food', meal: 'food', meat: 'fish', chicken: 'fish', toys: 'goods' };
 /** the eating house of the sundae alley: a yard between two houses, open to the alley */
 export const HOUSE = { k: 'd', side: 1, s0: 17.25, s1: 20.85, deep: 5.2 };
@@ -61,12 +61,26 @@ export function bays() {
   }
   return out;
 }
+/** open boxes on steps: these shops reach far into the street, as on the photographs */
+export const STEPS = ['fish', 'greens', 'fruit', 'dried'];
+/** nobody stands before these: glass fronts */
+export const GLASS = ['diner', 'office'];
 /** the counter of a bay in its own metres (x to the right seen from the street, z towards the street): [x, z, half length, half depth] */
-export function counter(b) { const deep = b.deep > 1, alley = b.k === 'd', d = alley ? .36 : .5; return deep ? alley ? [0, -.1, b.w / 2 - .5, d] : [0, .22, b.w / 2 - .42, .78] : [(b.seed < .5 ? 1 : -1) * .42, alley ? .5 : .82, b.w / 2 - .72, d]; }
+export function counter(b) {
+  if (b.mid) return [0, 0, b.w / 2, .62]; if (b.k === 'w' && (!b.trade || GLASS.includes(b.trade))) return [0, -max(.25, b.deep / 2), b.w / 2 - .02, max(.2, b.deep / 2 - .1)];
+  const deep = b.deep > 1, alley = b.k === 'd', d = alley ? .36 : .5; if (!deep && b.k === 'w') { const h = (b.f - 1.15) / 2; return [(b.seed < .5 ? 1 : -1) * .38, h, b.w / 2 - .5, h]; } if (!deep) { const far = !alley && b.k !== 'w' && STEPS.includes(b.trade) ? min(2.2, b.f - 2.3) : 1.32, h = alley ? .36 : max(.5, (far - .32) / 2); return [(b.seed < .5 ? 1 : -1) * .42, alley ? .5 : .32 + h, b.w / 2 - .62, h]; }
+  if (alley) return [0, -.1, b.w / 2 - .5, d]; const reach = b.k === 'w' ? min(1.7, b.f - 1.2) : STEPS.includes(b.trade) ? min(2.3, b.f - 2.4) : 1, z = max(1, reach) - .56; return [0, z / 2, b.w / 2 - (b.k === 'w' ? .16 : .3), z / 2 + .56];
+}
 export const local = (b, x, z) => { const c = Math.cos(b.yaw), n = sin(b.yaw); return [b.x + c * x + n * z, b.z - n * x + c * z]; };
+/** stalls in the middle of the main street (one is on the photograph of 2023; number, places and goods are estimates) */
+export const MID = ['greens', 'fruit', 'dried', 'greens', 'fish', 'fruit', 'greens', 'dried', 'greens', 'fruit', 'fish', 'greens', 'dried', 'fruit'].map((trade, i) => [8.5 + i * 7, trade, .45 + i % 3 * .1]).concat([[106.5, 'greens', .3], [115, 'dried', 1.6], [120.5, 'fruit', -1.6], [129.5, 'greens', -.6], [137.5, 'fish', -.4], [145.5, 'fruit', -.4]]).map(([s, trade, o], i) => { const [x, z] = beside('main', s, 1, o), [, , ux, uz] = LINES.main.at(s), side = i % 2 ? 1 : -1, w = 3.2 + (i * 7 % 4) * .5; return { id: 'mid' + i, mid: 1, k: 'main', side, s0: s - w / 2, s1: s + w / 2, f: 9, deep: .02, x, z, yaw: atan2(uz * side, -ux * side), w, trade, name: null, from: null, seed: hash(i * 3.7 + 1) }; });
+/** what is left standing in the streets: [kind, x, z, yaw, seed]. Bicycles and hand carts lean where a shutter is down */
+export const LEFT = (() => { const out = []; for (const b of bays()) { if (b.k === 'd' || b.trade || b.more) continue; const q = hash(b.seed * 31), [x, z] = local(b, (q - .5) * (b.w - 2), .75 + (b.f > 4.5 ? .5 : 0)); out.push([q < .5 ? 'bike' : 'cart', x, z, b.yaw + PI2 + (q - .5) * .3, q]); }
+  for (const [k, s, o, kind] of [['main', 6.5, -2, 'bike'], ['main', 21.5, 3, 'cart'], ['main', 34.5, -2.5, 'cone'], ['main', 46.5, 2.6, 'bike'], ['main', 57, 2.8, 'cart'], ['main', 84, -2.4, 'bike'], ['main', 96, 2.6, 'cone'], ['main', 107, 2.8, 'bike'], ['main', 121.5, -4, 'cart'], ['main', 124, 3.6, 'bike'], ['x', 27, 2.4, 'bike'], ['x', 42, -2.6, 'cart'], ['x', 63, -2.7, 'bike']]) { const [x, z] = beside(k, s, 1, o), [, , ux, uz] = LINES[k].at(s); out.push([kind, x, z, atan2(ux, uz) + (hash(s) - .5) * .5, hash(s * 3)]); }
+  for (const [x, z, yaw, kind] of [[-6312, 5136.4, 1.2, 'bike'], [-6309.5, 5136.2, 1.5, 'cart'], [-6316, 5141.4, 1, 'cone']]) out.push([kind, x, z, yaw, hash(x)]); return out; })();
 /** one merchant to a bay: behind the counter, or beside it where the wall is close */
 export function people(list = bays()) {
-  return list.filter(b => b.trade).map(b => { const [cx, , hl] = counter(b), deep = b.deep > 1, p = deep ? local(b, (b.seed - .5) * b.w * .4, -1.02) : local(b, cx > 0 ? cx - hl - .42 : cx + hl + .42, b.k === 'd' ? .42 : .6); return { id: b.id, x: p[0], z: p[1], yaw: b.yaw, trade: MERCHANT[b.trade] }; });
+  return list.filter(b => b.trade && !GLASS.includes(b.trade)).map(b => { const [cx, , hl] = counter(b), deep = b.deep > 1, p = b.mid ? local(b, b.w / 2 + .4, -.1) : deep ? local(b, (b.seed - .5) * b.w * .4, -.98) : local(b, cx > 0 ? cx - hl - .42 : cx + hl + .42, b.k === 'd' ? .42 : .6); return { id: b.id, x: p[0], z: p[1], yaw: b.yaw, trade: MERCHANT[b.trade] }; });
 }
 export const OPEN = { d: [9, 22.5], other: [7, 20.5] };
 export const openAt = (k, h) => { const [a, b] = OPEN[k] || OPEN.other; return h >= a && h < b; };
