@@ -990,3 +990,6 @@ for (const mode of ['complete','interrupted','expired','other']) {
   assert.deepEqual(conversation(), lines.again[heard]);
   console.log('[PASS] A local story leaves no phantom family question. The next real topic has its own follow-up.');
 }
+
+// Exercise the entire simulator-to-meal transition in the existing CI suite.
+await import('./npc-meal-integration.mjs');
