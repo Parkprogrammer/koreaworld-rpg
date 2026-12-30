@@ -33,7 +33,11 @@ function walkableEdge(x, z) {
   return false;
 }
 
-assert.deepEqual(WATER_SITES.map(site => site.id), ['andong', 'imha', 'hapcheon', 'miryang']);
+assert.deepEqual(WATER_SITES.map(site => site.id), [
+  'andong', 'imha', 'hapcheon', 'miryang', 'unmun', 'yeongcheon', 'bohyeonsan',
+  'gunwi', 'buhang', 'yongdam', 'seomjingang', 'juam', 'sangsa', 'jangseong',
+  'boryeong', 'cheongpyeong', 'chuncheon', 'peace', 'doam', 'yeongju', 'seongdeok',
+]);
 for (const { id, name, en, x, z } of WATER_SITES) {
   const dam = works.find(work => work.id === id);
   assert.equal(dam?.name, name);

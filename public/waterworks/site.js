@@ -21,6 +21,14 @@ const SLICE = 2; // ms of building in one frame
 const LOOK = .5; // seconds between two looks at weather and ground
 const HEARD = 900; // metres within which the notice of a release is given
 
+// Limit the optional game import to dams with a surveyed roadside target.
+const waterGames = new Set([
+  'andong', 'imha', 'hapcheon', 'miryang',
+  'unmun', 'yeongcheon', 'bohyeonsan', 'gunwi', 'buhang',
+  'yongdam', 'seomjingang', 'juam', 'sangsa', 'jangseong', 'boryeong',
+  'cheongpyeong', 'chuncheon', 'peace', 'doam', 'yeongju', 'seongdeok',
+]);
+
 const files = new Map();
 let course = [];
 function figures(file) {
@@ -38,7 +46,7 @@ export const open = (file, id) => ({
     const work = works.find(w => w.id === id);
     const tide = work.type === 'barrage' ? await createTide(work.at) : null;
     let offerWater;
-    if (file === 'dams' && ['andong', 'imha', 'hapcheon', 'miryang'].includes(id)) {
+    if (file === 'dams' && waterGames.has(id)) {
       // A missing game should not prevent the dam itself from appearing.
       try { ({ offerWater } = await import('../grounds/dams/water-visit.js')); }
       catch (error) { console.warn('[water game]', error); }
