@@ -7,6 +7,7 @@ import {CHUNK_SIZE,QUANT,chunkCoord,chunkOrigin} from '../../src/chunk-format.js
 import {heroLandmarkExclusion,overlapsHeroLandmark} from '../../src/districts.js';
 import {createKoreaTiles} from './korea-tiles.mjs';
 import {parseExact} from './json-merge.mjs';
+import {putTreeCircles} from './landmark-tree-clear.mjs';
 import {exportHeritageGlb} from './heritage-park-kit.mjs';
 
 export async function writeOffice(site){
@@ -113,11 +114,11 @@ export function registerTower({id,name,title,assetName,x,z,top,plan,coll,far,wal
   if(preserveYardRows)site.yardFootprints=yardFootprints(site);
   put(world.heroLandmarks,site);
   world.landmarkDemY[id]=dem;
-  const label='지방 랜드마크 '+name,i=trees.circles.findIndex(a=>a[3]===label);
+  const label='지방 랜드마크 '+name;
   // A paved forecourt can be well away from the building centre. Use
   // world offsets here, as for the entrance terrain sample.
   const treeCentre=ll(x+treeOffset[0],z+treeOffset[1]);
-  trees.circles[i<0?trees.circles.length:i]=[...treeCentre,treeRadius,label];
+  putTreeCircles(trees.circles,[[...treeCentre,treeRadius,label]]);
   if(!names[name]){
     const path='public/i18n/en.json';
     fs.writeFileSync(path,fs.readFileSync(path,'utf8').trimEnd().slice(0,-1).trimEnd()+',\n  '+JSON.stringify(name)+': '+JSON.stringify(title)+'\n}\n');
