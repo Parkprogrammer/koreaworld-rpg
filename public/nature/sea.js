@@ -125,8 +125,11 @@ export function openness(x, z, wetAt, sizeAt) {
     const a = i / 8 * Math.PI, dx = Math.cos(a), dz = Math.sin(a);
     let r = 25;
     // Two steps in a row on land end a way, so that a single bad cell does not.
-    for (let dry = 0; r < 9000 && dry < 2; r += sizeAt(r)) dry = wetAt(x + dx * r, z + dz * r) ? 0 : dry + 1;
+    // Each ray is saturated at 6 km, the whole score at 4.2.
+    // Further water samples can only add to an already full score.
+    for (let dry = 0; r < 6000 && dry < 2; r += sizeAt(r)) dry = wetAt(x + dx * r, z + dz * r) ? 0 : dry + 1;
     k += step(1200, 6000, r);
+    if (k >= 4.2) return 1;
   }
   return step(.9, 4.2, k);
 }
@@ -167,6 +170,44 @@ function* fadeEstuary(map, queue, n, cell, joined) {
       around(queue[i]);
       if ((i & 4095) === 4095) yield;
     }
+  }
+}
+
+// The first dry ring needs a scan. Only cells touching the last ring
+// can change afterwards. Keep the strongest share arriving on the same
+// step, never overwrite one that arrived earlier. Reuse the shore index.
+function* runUp(open, next, wet, queue, n) {
+  let end = 0;
+  const stop = open.length - n - 1;
+  next.fill(0);
+  for (let q = n + 1; q < stop; q++) {
+    if (wet[q] < .5 && !open[q]) {
+      const share = max(q % n ? open[q - 1] : 0, q % n < n - 1 ? open[q + 1] : 0, open[q - n], open[q + n]);
+      if (share) { queue[end++] = q; next[q] = share; }
+    }
+    if ((q & 16383) === 16383) yield;
+  }
+  function visit(q, share) {
+    if (q <= n || q >= stop || wet[q] >= .5 || open[q] || next[q] >= share) return;
+    if (!next[q]) queue[end++] = q;
+    next[q] = share;
+  }
+  for (let head = 0, step = 1; head < end; step++) {
+    const last = end;
+    for (let i = head; i < last; i++) {
+      open[queue[i]] = next[queue[i]];
+      if ((i & 32767) === 32767) yield;
+    }
+    if (step === 4) break;
+    for (; head < last; head++) {
+      const q = queue[head], share = open[q];
+      if (q % n) visit(q - 1, share);
+      if (q % n < n - 1) visit(q + 1, share);
+      visit(q - n, share);
+      visit(q + n, share);
+      if ((head & 4095) === 4095) yield;
+    }
+    yield;
   }
 }
 
@@ -253,31 +294,28 @@ export function* seaMap(px, pz, cover, land, data, place = null) {
     const m = near[q];
     if (m >= 0) { if (dist[q] > -5) { const s = spot(m); surge[q] = max(s[0], step(25, 60, dist[q])); sand[q] = s[1]; } }
     else surge[q] = wet[q];
+    // Keep the water-side share here, without another full-grid pass.
+    // Shore type sampling still reads kind, but no longer needs sea.
+    if (m >= 0 && wet[q] < .5) sea[q] = 0;
     // Long runs on the same shore can hit the cache all the way across
     // the map. Bound the slice by pixels as well as by newly sampled spots.
     if (n > 600 || (q & 8191) === 8191) { n = 0; yield; }
   }
   // Sea or river is decided on the water side of the shore and carried a few cells inland for the run-up.
   // No more shore types are sampled. Reuse the two byte grids for the water share and run-up.
-  const open = kind, was = sea;
-  for (let q = 0; q < N * N; q++) open[q] = wet[q] >= .5 || near[q] < 0 ? sea[q] : 0;
+  const open = sea, was = kind;
   if (river) yield* fadeEstuary(open, near, N, CELL);
-  spent(near);
-  for (let k = 0; k < 4; k++) {
-    was.set(open);
-    for (let q = N + 1; q < N * N - N - 1; q++) {
-      if (wet[q] < .5 && !was[q]) open[q] = max(q % N ? was[q - 1] : 0, q % N < N - 1 ? was[q + 1] : 0, was[q - N], was[q + N]);
-      if ((q & 32767) === 32767) yield;
-    }
-    yield;
-  }
-  spent(wet, was);
+  yield* runUp(open, was, wet, near, N);
+  spent(near, wet, was);
   yield* soften(surge, N, 3);
   yield* soften(sand, N, 3);
   // Off the shore the bed follows the coast of some 400 m around, not the one clump of trees or the pier that happens to be nearest:
   // the mean over the water, on cells of 80 m.
   const B = N / 8, sum = new Float32Array(B * B), num = new Float32Array(B * B);
-  for (let q = 0; q < N * N; q++) if (dist[q] > 0 && dist[q] < 60) { const b = (q / N >> 3) * B + (q % N >> 3); sum[b] += sand[q]; num[b]++; }
+  for (let q = 0; q < N * N; q++) {
+    if (dist[q] > 0 && dist[q] < 60) { const b = (q / N >> 3) * B + (q % N >> 3); sum[b] += sand[q]; num[b]++; }
+    if ((q & 32767) === 32767) yield;
+  }
   yield* soften(sum, B, 10);
   yield* soften(num, B, 10);
   for (let b = 0; b < B * B; b++) sum[b] = num[b] > .01 ? sum[b] / num[b] : 0;
@@ -326,6 +364,7 @@ export function* seaMap(px, pz, cover, land, data, place = null) {
     data[o] = clamp(round(d / 10), 0, 255); data[o + 1] = 255; data[o + 2] = 0;
     // Keep the run-up over unsampled dry cells, never over a known river.
     data[o + 3] = flat[q] === 1 ? 0 : flat[q] || (d > -200 ? 255 : 0);
+    if ((q & 16383) === 16383) yield;
   }
   if (place) {
     const cell = (x, z) => clamp(round((z - Z) / CELL), 0, N - 1) * N + clamp(round((x - X) / CELL), 0, N - 1);
