@@ -19,6 +19,7 @@ export const DISTRICTS = [
   { files: ['jongno-nakwon', 'jongno-insadong', 'jongno-donhwamun', 'jongno-avenue', 'jongno-samga', 'jongno-euljiro'], box: [380, 2060, -1250, 330], tiles: [0, 4, -3, 0] },
   { files: ['gangnam-east', 'gangnam-west', 'gangnam-south'], box: [4060, 4800, 6940, 8000], tiles: [8, 9, 13, 16] }, // round Gangnam Station: scripts/gangnam/README.md
   // Myeongdong lies inside the south west corner of the Jongno box, which has no fronts there: the last district that fits counts, up to pad metres outside its box.
+  { place: 'pyeongtaek', files: ['pyeongtaek-sinjang'], box: [6340, 6700, 53780, 54035], tiles: [12, 13, 107, 108] }, // 송탄신장쇼핑몰
   { files: ['myeongdong'], box: [345, 735, 180, 690], pad: 95, tiles: [0, 1, 0, 1] },
   { place: 'goyang', files: ['goyang-lafesta'], box: [-18600, -18110, -10740, -10230], tiles: [-38, -37, -22, -21] }, // 일산라페스타
   { files: ['sinchon-yonsei', 'sinchon-myeongmul', 'sinchon-south'], box: [-3990, -3040, 720, 1480], tiles: [-8, -7, 1, 2] },
