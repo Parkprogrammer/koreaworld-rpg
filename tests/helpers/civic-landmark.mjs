@@ -263,7 +263,7 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
           }
         }
       }
-      inspect({...probes,walk});
+      inspect({...probes,walk,nightImage:{data,width,height}});
       if(probes.roof)lookOut.forEach(lookout);
     }
     // Each lookout gives the walking coordinates, ground level and optional view.

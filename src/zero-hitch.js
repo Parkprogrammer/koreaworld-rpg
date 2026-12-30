@@ -309,7 +309,13 @@ export function createZeroHitch({ renderer, scene, camera }) {
       m.needsUpdate = true;
     }
   }
+  // Check only static survey meshes and only for the current camera.
+  // The shadow pass may need the building even when it is behind us.
+  const surveyBounds = new THREE.Box3();
   const rbd = (cam, sc, geo, mat, obj, grp) => {
+    const box = obj.userData?.surveyBox;
+    if (box && cam === camera && sc === scene && !mat.displacementMap &&
+        !viewFrustum(cam).intersectsBox(surveyBounds.copy(box).applyMatrix4(obj.matrixWorld).expandByScalar(.1))) return;
     if (observed && sc === scene && frameOn && cutaway.has(mat) && !observed.has(mat)) rememberCut(obj, mat);
     const seen = capturing ? null : shown.get(obj);
     if (!skipOk || !frameOn || catching || (sc && sc !== scene) || sc && !mat.plain && !loading && seen?.has(mat)) return drawn(cam, sc, geo, mat, obj, grp);
@@ -431,6 +437,9 @@ export function createZeroHitch({ renderer, scene, camera }) {
   function updateFrustum(cam = camera) {
     if (!cam) return;
     cam.updateMatrixWorld();
+    return viewFrustum(cam);
+  }
+  function viewFrustum(cam) {
     _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     if (!frOk || !_lpm.equals(_pm)) { _fr.setFromProjectionMatrix(_pm); _lpm.copy(_pm); frOk = true; }
     return _fr;
