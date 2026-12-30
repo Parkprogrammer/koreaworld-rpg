@@ -72,10 +72,32 @@ export function checkAcoustics(caves) {
       assert(a.level >= 0 && a.level <= .29 && a.cutoff > 0);
       assert(Math.abs(a.pan) <= .81 && Math.abs(a.pan + b.pan) < 1e-9);
     }
+    // Crossing a river bank or passing between two falls must not swap
+    // speakers in a single step. Test both sides of the actual joins.
+    for (const boundary of R.starts.slice(1)) {
+      const a = waterAt(R, falls, boundary - .001, 0, {});
+      const b = waterAt(R, falls, boundary + .001, 0, {});
+      assert(Math.abs(a.level - b.level) < .001);
+      if (Math.min(a.level, b.level) > .01) assert(Math.abs(a.pan - b.pan) < .01);
+    }
     for (const f of falls) {
       assert(waterAt(R, falls, f.at, 0, {}).level > .1);
     }
   }
+  // In a straight dry passage equally strong falls to either side must
+  // balance, independent of which was listed first.
+  const straight = {
+    parts: [{ len: 60, k: 'passage' }], starts: [0], P: new Uint8Array(61),
+    x: () => 0, z: s => s,
+  };
+  const left = { x: -3, z: 25, at: 25, height: 5 };
+  const right = { x: 3, z: 35, at: 35, height: 5 };
+  const mid = waterAt(straight, [left, right], 30, 0, {});
+  assert.equal(mid.pan, 0);
+  assert.deepEqual(mid, waterAt(straight, [right, left], 30, 0, {}));
+  assert.equal(mid.level, waterAt(straight, [left], 30, 0, {}).level);
+  assert(waterAt(straight, [left, right], 25, 0, {}).pan < 0);
+  assert(waterAt(straight, [left, right], 35, 0, {}).pan > 0);
   assert.deepEqual(surfaces, new Set(['deck', 'gravel', 'stair']));
   assert.deepEqual(halls, new Set([0, 1, 2]));
 

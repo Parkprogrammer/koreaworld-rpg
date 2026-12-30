@@ -26,9 +26,10 @@ function runningWater(c, buffer) {
   let level = 0, cutoff = 0, pan = 0;
   return {
     adjust(target) {
-      if (level !== target.level) gain.gain.setTargetAtTime(level = target.level, c.currentTime, .065);
-      if (cutoff !== target.cutoff) filter.frequency.setTargetAtTime(cutoff = target.cutoff, c.currentTime, .08);
-      if (stereo && pan !== target.pan) stereo.pan.setTargetAtTime(pan = target.pan, c.currentTime, .055);
+      // Accumulate small changes against the last scheduled value. Always fade to zero.
+      if (Math.abs(level - target.level) >= .001 || !!level !== !!target.level) gain.gain.setTargetAtTime(level = target.level, c.currentTime, .065);
+      if (Math.abs(cutoff - target.cutoff) >= 10) filter.frequency.setTargetAtTime(cutoff = target.cutoff, c.currentTime, .08);
+      if (stereo && Math.abs(pan - target.pan) >= .01) stereo.pan.setTargetAtTime(pan = target.pan, c.currentTime, .055);
     },
     stop() {
       source.stop();
