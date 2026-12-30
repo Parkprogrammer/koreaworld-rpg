@@ -90,10 +90,18 @@ assert.deepEqual(open[2].slice(6), [true, true]);
   // The private record carries no profile. Supply the same person.
   const restored = ms.mind(who, m.p);
   assert.deepEqual(restored.psyche, m.psyche, 'same day relief survives eviction');
-  ms.socialTick(500000, {}, true);
+  const timer = ms.socialTick(500000, {}, true);
+  assert.equal(timer.sentiment.lonelyRate, 0);
   assert.equal(ms.snapshot([who])[who].sit, 'relief');
-  ms.socialTick(60);
+  const next = ms.socialTick(60, { normsEnabled: false });
+  // The very first regional report must expire yesterday's relief,
+  // even if nobody has asked about this citizen today.
+  assert.equal(restored.psycheDay, 1, 'an aggregate alone need not recompute mood');
+  assert.equal(next.sentiment.lonelyRate, 1);
+  assert.equal(ms.sentiment().lonelyRate, 1);
+  assert.equal(Object.values(next.sentiment.byRegion)[0].lonelyRate, 1);
   assert.equal(ms.snapshot([who])[who].sit, expected(2).sit);
+  assert.equal(ms.sentiment().lonelyRate, 1);
   assert.equal(restored.psyche.na, expected(2).na);
   const same = restored.psyche;
   await ms.tick(12, [who]);
@@ -109,6 +117,59 @@ assert.deepEqual(open[2].slice(6), [true, true]);
   assert.equal(ms.worldBrief.gameDay, 4, 'keep the actual bulletin untouched');
   ms.demote(who);
   assert.deepEqual(ms.mind(who, restored.p).psyche, restored.psyche);
+}
+
+// Even a round with a second citizen follows the shared clock. A late
+// packet or a research tick must neither age nor revive the relief.
+{
+  const ms = new MindService({ personaCorpusPath: null });
+  const who = id(4), peer = id(13);
+  await ms.tick(36, [who, peer], {
+    [who]: { ...stop(4, 36), age: 48, job: '회사원' },
+    [peer]: { ...stop(13, 36), region: '경기/파주시' },
+  });
+  await ms.chat(who, 36, '안녕하세요');
+  const at = (t, timer) => ms.socialTick(t, {}, timer).sentiment.lonelyRate;
+  const eased = at(36);
+  assert.equal(at(6000, true), eased);
+  assert.equal(at(60), eased + 0.5);
+  assert.equal(at(36), eased + 0.5);
+  assert.equal(at(36, true), eased + 0.5);
+}
+
+// Checking on a neighbour must not change tomorrow's goal.
+{
+  const goal = async inspect => {
+    const who = id(4), ms = new MindService({ personaCorpusPath: null });
+    await ms.tick(36, [who], { [who]: { ...stop(4, 36), age: 48, job: '회사원' } });
+    await ms.chat(who, 36, '안녕');
+    ms.socialTick(60);
+    if (inspect) ms.snapshot([who]);
+    ms.socialTick(60.1);
+    const { activeGoal, goalScores } = ms.hot.get(who).cognitive;
+    return [activeGoal, goalScores];
+  };
+  const first = await goal(false);
+  assert.deepEqual(first, await goal(true));
+  assert.equal(first[0], 'social_belonging');
+}
+
+// The host stops reporting rain. A shared citizen no longer carries
+// the alert as today's forecast. Research subjects still use the brief.
+{
+  const forecast = async day => {
+    const ms = new MindService({ personaCorpusPath: null });
+    ms.applyWorldBrief({ gameDay: day, weather: { rain: true, label: '폭우' } });
+    const people = [id(1), id(4), 'panel'];
+    const inputs = Object.fromEntries(people.map(who => [who, { age: 48, job: '회사원', activity: 'out' }]));
+    const states = await ms.tick(60, people, inputs);
+    return [states[id(1)].thought, ...people.slice(1).map(who => ms.hot.get(who).cognitive.goalScores.rest_recovery)];
+  };
+  const [old, dry, panel] = await forecast(1), [now, wet, comparison] = await forecast(2);
+  assert.match(now, /우산/);
+  assert.doesNotMatch(old, /우산/);
+  assert.equal(Math.round(100 * (wet - dry)), 12);
+  assert.equal(panel, comparison);
 }
 
 // Conversation hints cannot turn one moment of relief into a trait.

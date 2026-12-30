@@ -50,11 +50,11 @@ Two people may have reasons to return to the same place. Neither owes the other 
 
 **하루가 바뀌면**
 
-같은 두 시민을 일주일간 매일 정오에 만나게 한다. 그날의 소식이 없어도 공유 서버의 시간으로 일별 감정을 계산한다. 같은 날에는 같은 조건으로 저장본을 불러와도 감정의 일별 변동분이 달라지지 않는다. 지난 폭우를 새 예보로 간주하지 않으며, 어제 시작한 대화의 답장이 늦게 도착해도 위로가 하루 늘지 않는다.
+같은 두 시민을 일주일간 매일 정오에 만나게 한다. 그날의 소식이 없어도 공유 서버의 시간으로 일별 감정을 계산한다. 같은 날에는 같은 조건으로 저장본을 불러와도 감정의 일별 변동분이 달라지지 않는다. 지난 폭우를 새 예보로 간주하지 않으며, 어제 시작한 대화의 답장이 늦게 도착해도 위로가 하루 늘지 않는다. 다음 날 이 시민을 먼저 조회하든 그대로 두든 외로움 집계와 다음 목표는 같다. 기상 소식이 끊기면 어제의 폭우를 이유로 오늘도 우산을 챙기지 않는다.
 
 **A change of day**
 
-In `tests/mind-long-ties.mjs`, two people meet at noon over seven days. Their daily affect follows the shared simulation clock even if there is no bulletin. Revisiting a profile or restoring its record does not reroll the day. Yesterday's rain does not enter today's calculation. A reply sent before midnight can arrive afterwards without extending relief. This requires no browser timer or population sweep.
+In `tests/mind-long-ties.mjs`, two people meet at noon over seven days. Their daily affect follows the shared simulation clock even if there is no bulletin. Revisiting a profile or restoring its record does not reroll the day. Yesterday's rain does not enter today's calculation. A reply sent before midnight can arrive afterwards without extending relief. Checking on a citizen before the next round leaves the loneliness count and the next goal unchanged. A storm alert can prompt a thought about an umbrella on the reported day. The host uses the existing goal evaluation loop with no additional population scan or browser timer.
 
 **은퇴 소식**. `tests/mind-work-choices.mjs`는 같은 성인에게 현재 직업을 알 수 없는 경우와 은퇴를 확인한 경우를 따로 입력한다. 짧은 인사가 끝나도 아직 질문이 남는다. 충분히 대화한 뒤에만 계획이 달라진다. 기존 인구 모형이 자동으로 은퇴 시기를 정한다는 뜻은 아니다.
 

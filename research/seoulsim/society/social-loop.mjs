@@ -10,7 +10,7 @@ import { profile, today, hashStr } from '../../../public/npc/psyche.js';
 import { TOPICS, initialOpinion, deffuant, mediaPull, opinionStats } from './diffusion.mjs';
 import { diffuseCivicNorms } from './cognitive-controller.mjs';
 import { sharedPairs } from './shared-plans.mjs';
-import { rememberExchange } from './shared-ties.mjs';
+import { citizen, rememberExchange } from './shared-ties.mjs';
 import {
   ensureBehavioralHistory,
   recordBriefBehavioralEvents,
@@ -1180,7 +1180,7 @@ export function runSocialRound(mindsMap, opts = {}) {
       behavioralEventsAdded: 0,
       layerCounts,
       contacts,
-      sentiment: aggregateSentiment(mindsMap, { worldBrief, calibration, layerCounts }),
+      sentiment: aggregateSentiment(mindsMap, { worldBrief, calibration, layerCounts, sharedDay: o.sharedDay }),
       estimated: true,
     };
   }
@@ -1360,7 +1360,7 @@ export function runSocialRound(mindsMap, opts = {}) {
     behavioralEventsAdded,
     layerCounts,
     contacts,
-    sentiment: aggregateSentiment(mindsMap, { worldBrief, calibration, layerCounts }),
+    sentiment: aggregateSentiment(mindsMap, { worldBrief, calibration, layerCounts, sharedDay: o.sharedDay }),
     estimated: true,
   };
 }
@@ -1401,7 +1401,10 @@ export function aggregateSentiment(mindsMap, opts = {}) {
     ensureMindSocialState(m);
     const mood = safeNum(m.mood, 0);
     const ls = safeNum(m.psyche?.ls, 6.4);
-    const relieved = m.psyche?.sit === 'relief';
+    // Unpaired people may still hold yesterday's cached state. The host
+    // clock, not a research timer or a read of one resident, ends relief.
+    const relieved = m.psyche?.sit === 'relief' &&
+      (o.sharedDay == null || m.socialReliefDay === o.sharedDay || !citizen.test(m.id));
     const lonely = Boolean(m.psyche?.lonely) && !relieved;
     const stress = Boolean(m.psyche?.stress);
     const tc = tieCount(m.ties);
