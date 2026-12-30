@@ -362,17 +362,19 @@ SHEETS = {
     'cooked': 'chicken-red chicken-gold chicken-soy croquette twist corndog hotteok tteokbokki sundae fishcake bindae smalljeon kimbap patty dumpling chilli-fry mixed-fry trotters noodles soup-red'.split(),
     'sides': 'kimchi glass-noodle namul-spinach sprouts bracken squid-red anchovy black-bean lotus spring-greens egg-roll ricecake-rolls ricecake-bean ricecake-half photo-chicken photo-croquette photo-pancake photo-tteok beef pork'.split(),
     'backs': 'back-kitchen back-kitchen-warm back-butcher back-produce back-goods back-bedding back-fish back-noodle-room curtain cover quilts wares'.split(),
+    'backs2': 'back-shoes back-fruit back-greens back-dried back-banchan back-clothes back-office shoes-a shoes-b folded stacks'.split(),
 }
-def pack(out):
+def pack(out, only=()):
     import base64
     from PIL import Image, ImageDraw, ImageEnhance
     to = os.path.join(ROOT, 'public', 'markets', 'sheets'); os.makedirs(to, exist_ok=True)
     for sheet, names in SHEETS.items():
+        if only and sheet not in only: continue
         im = Image.new('RGBA', (1024, 1024), (255, 255, 255, 255)); rows = []
         for i, n in enumerate(names):
             back = n.startswith('back-'); q = Image.open(f'{out}/{n[5:] if back else n}.png').convert('RGBA')
             if back: row = dict(at=i * 2, across=2, w=3.2, d=1.6, up=0, view='front')
-            elif sheet == 'backs': row = dict(at=i + 8, w={'curtain': .42, 'cover': 2.8}.get(n, .8), d=2.1 if n in ('curtain', 'cover') else .6, up=0, view='front')
+            elif sheet.startswith('backs'): row = dict(at=i + sum(q.startswith('back-') for q in names), w={'curtain': .42, 'cover': 2.8}.get(n, .8), d=2.1 if n in ('curtain', 'cover') else .6, up=0, view='front')
             elif n.startswith('photo'): row = dict(at=i, w=.8, d=.6, up=0, view='front')
             else:
                 F, g = FOODS[n], np.load(f'{out}/{n}.npy'); up = float(max(.004, g.max())); row = dict(at=i, w=F['w'], d=round(F['d'], 3), up=round(up, 4), view='top', **({'round': 1} if F['round'] else {}), h=base64.b64encode(np.clip(np.round(g / up * 255), 0, 255).astype('u1').tobytes()).decode())
@@ -380,6 +382,6 @@ def pack(out):
             if row.get('round'): a = Image.new('L', (W * 4, H * 4), 0); ImageDraw.Draw(a).ellipse(((W - H) * 2 + 6, 6, (W + H) * 2 - 6, H * 4 - 6), fill=255); q.putalpha(a.resize((W, H), Image.LANCZOS))
             im.paste(q, (row['at'] % 4 * W, row['at'] // 4 * H)); rows.append(f"  '{n}': {json.dumps(row, separators=(',', ':'))},")
         im.save(f'{to}/{sheet}.webp', quality=88, method=6)
-        open(f'{to}/{sheet}.js', 'w').write(f'// Made by scripts/markets/{"shop-backs" if sheet == "backs" else "cooked-food"}.py: do not edit. at: cell, w, d: metres, up: height of the relief, h: 17 x 13 bytes, row by row from the far edge. Modelled and rendered from code, sizes are estimates.\nexport default {{\n' + '\n'.join(rows) + '\n};\n'); print(sheet, len(rows), os.path.getsize(f'{to}/{sheet}.webp') // 1024, 'KB')
+        open(f'{to}/{sheet}.js', 'w').write(f'// Made by scripts/markets/{"shop-backs" if sheet.startswith("backs") else "cooked-food"}.py: do not edit. at: cell, w, d: metres, up: height of the relief, h: 17 x 13 bytes, row by row from the far edge. Modelled and rendered from code, sizes are estimates.\nexport default {{\n' + '\n'.join(rows) + '\n};\n'); print(sheet, len(rows), os.path.getsize(f'{to}/{sheet}.webp') // 1024, 'KB')
 
-if __name__ == '__main__' and len(sys.argv) > 2: render(sys.argv[2], sys.argv[3:]) if sys.argv[1] == 'render' else pack(sys.argv[2])
+if __name__ == '__main__' and len(sys.argv) > 2: render(sys.argv[2], sys.argv[3:]) if sys.argv[1] == 'render' else pack(sys.argv[2], sys.argv[3:])

@@ -4,7 +4,7 @@
 import { frame } from './mangwon-plan.js';
 import { arm, face, flag } from './mangwon-signs.js';
 const { sin, cos, atan2, min, max, floor, PI } = Math;
-export const SHEETS = ['raw', 'cooked', 'shop', 'sides', 'backs', 'seafood'];
+export const SHEETS = ['raw', 'cooked', 'shop', 'sides', 'backs', 'backs2', 'seafood'];
 const lin = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
 const STEEL = lin(0xb4b8ba), STEEL_D = lin(0x7e8386), WHITE = lin(0xecebe5), CREAM = lin(0xdcd5c2), BLACK = lin(0x1f1f20), WOOD = lin(0x8a5a30), PALE = lin(0xc79a62), GREEN = lin(0x1d5a3c), GREEN_D = lin(0x164a31), RED = lin(0xb3241c), YELLOW = lin(0xe8b61e), BLUE = lin(0x22509a), BULB = [1, .86, .58], TUBE = [1, 1, .96], ONE = [1, 1, 1], TILE = lin(0xd9dbd6), ICE = lin(0xdfe8ec);
 export const DEPTH = 1.5;           // metres from the back wall to the front edge of a counter
@@ -27,7 +27,7 @@ export function dress(m, q, P, { far = false, open = true, night = 0 } = {}) {
   // the wall behind and the piers to the neighbours
   b(0, 0, .02, q.w, 3.72, .06, q.kind === 'food' || q.kind === 'meat' ? TILE : CREAM, { lit: lit * .5 });
   for (const e of [-1, 1]) b(e * q.w / 2, 0, .3, .12, 3.5, .56, e * q.side > 0 ? CREAM : WHITE, { lit: .12 });
-  if (open) { const [x, z] = P.at(0, .056), c = cos(yw), s = sin(yw), a = W / 2 - .04, pt = (r, y) => [x + c * r, Y + y, z - s * r]; const n = max(1, Math.round(a * 2 / 3.3)), t = a * 2 / n; for (let i = 0; i < n; i++) m.face(pt(-a + i * t, .86), pt(-a + (i + 1) * t, .86), pt(-a + (i + 1) * t, 2.52), pt(-a + i * t, 2.52), { cell: 'back-' + q.pic, lit: .75 }); }
+  if (open) { const [x, z] = P.at(0, .056), c = cos(yw), s = sin(yw), a = W / 2 - .04, pt = (r, y) => [x + c * r, Y + y, z - s * r]; const n = max(1, Math.round(a * 2 / 3.3)), t = a * 2 / n; for (let i = 0; i < n; i++) m.face(pt(-a + i * t, .86), pt(-a + (i + 1) * t, .86), pt(-a + (i + 1) * t, 2.52), pt(-a + i * t, 2.52), { cell: 'back-' + q.pic, lit: .75, part: q.h >> 4 & 1 ? [1, 0] : [0, 1] }); }
   photos(m, q, P);
   b(0, 2.6, .9, q.w - .02, .74, .07, CREAM, { lit: .15 });
   // the ceiling of the shop and its tubes
@@ -37,7 +37,7 @@ export function dress(m, q, P, { far = false, open = true, night = 0 } = {}) {
     b(0, .02, 1.0, W, 2.52, .05, lin(0x3a392e), far ? {} : { cell: 'cover', tint: q.h & 1 ? ONE : q.h & 2 ? [.62, .8, 1.25] : [.7, 1, .8] }); return;
   }
   const T = q.trade;
-  if (q.kind === 'food' && T !== 'noodle') cooked(); else if (T === 'noodle') noodle(); else if (T === 'fruit' || T === 'greens' || T === 'dried') crates(); else if (T === 'fish') fish(); else if (T === 'meat') meat(); else if (T === 'bedding' || T === 'clothes') bedding(); else if (T === 'front') front(); else if (T === 'shoes') shoes(); else goods();
+  if (q.kind === 'food' && T !== 'noodle') cooked(); else if (T === 'noodle') noodle(); else if (T === 'fruit' || T === 'greens' || T === 'dried') crates(); else if (T === 'fish') fish(); else if (T === 'meat') meat(); else if (T === 'bedding') bedding(); else if (T === 'clothes') clothes(); else if (T === 'front') front(); else if (T === 'shoes') shoes(); else goods();
   // pictures of the food on a strip under the board, as at most counters there
   { const F = { chicken: ['photo-chicken'], croquette: ['photo-croquette'], bunsik: ['photo-tteok', 'photo-croquette'], banchan: ['photo-pancake', 'photo-tteok'], jeon: ['photo-pancake'], galbi: ['trotters', 'patty', 'sundae'], mandu: ['photo-pancake'] }[T];
     if (F && !far && q.h % 5 < 3) { const n = 2 + q.h % 3, w = .62, o = R(-.5, .5) * max(0, W - n * w - .7); b(o, 2.14, 1.0, n * w + .06, .44, .03, q.h & 16 ? WHITE : q.h & 32 ? YELLOW : [.55, .06, .05], { lit: .4 }); for (let i = 0; i < n; i++) card(F[(i + q.h) % F.length], o + (i - (n - 1) / 2) * w, 2.17, 1.022, w - .05, .38, { lit: .5 }); } }
@@ -94,17 +94,26 @@ export function dress(m, q, P, { far = false, open = true, night = 0 } = {}) {
     const C = [RED, BLUE, YELLOW, WHITE, GREEN, lin(0xe58fa4), lin(0x7a4a9a), lin(0x3fa08a), PALE]; for (const [y, f, d] of [[.36, 1.32, .5], [.72, 1.0, .4]]) { b(0, y - .03, f, W, .03, d, STEEL); for (const e of [-1, 1]) b(e * (W / 2 - .04), 0, f, .04, y, .04, STEEL_D); let r = -W / 2 + .05; while (r < W / 2 - .2) { if (!far) { const w = min(W / 2 - .05 - r, R(.62, .8)); if (w > .3) card('wares', r + w / 2, y, f + d * .3, w, .5 * R(.9, 1.1) * (y < .5 ? .7 : 1), { lit: .14 }); b(r + w / 2, y, f - d * .1, w * .94, .04, d * .7, C[floor(R(0, 9))], { lit: .1 }); r += w + .02; continue; } const w = R(.14, .3), k = R(); const h = R(.08, .26), c = C[floor(R(0, C.length))]; if (k < .4) for (let i = 0; i < (far ? 1 : 4); i++) b(r + w / 2, y + i * .035, f, w * (1 - i * .02), far ? .14 : .03, d * .7, c, { lit: .12 }); else b(r + w / 2, y, f, w, h, d * .7, c, { lit: .12 }); r += w + .03; } }
     if (!far) { b(0, .02, 1.3, W - .1, .28, .4, PALE, { cell: 'carton', lit: .1 }); for (let i = 0; i < 6; i++) { const r = -W / 2 + .3 + i * (W - .6) / 5; b(r, 1.72 + R(0, .15), 1.0, .2, R(.2, .36), .06, C[i % C.length], { lit: .15 }); } }
   }
-  // shoes in pairs on three steps
+  // shoes in pairs on two sloping boards, the boxes they came in below
   function shoes() {
-    const C = [0x1b1a1a, 0x5a3420, 0xf0eee8, 0x23355e, 0xb8475e, 0x8a8c90, 0xc8a878, 0x7a1f28].map(lin); [[1.32, .22], [.98, .52], [.64, .82]].forEach(([f, y], j) => { b(0, 0, f, W, y, .33, j ? CREAM : PALE, { lit: .15 }); if (far) return; const n = floor(W / .3); for (let i = 0; i < n; i++) { const c = C[floor(R(0, 8))], r = -W / 2 + W * (i + .5) / n, high = R() < .25 ? .12 : 0; for (const e of [-.055, .055]) { b(r + e, y, f, .078, .025, .25, R() < .5 ? WHITE : BLACK, { lit: .2 }); b(r + e, y + .025, f + .02, .07, .042, .19, c, { lit: .2 }); b(r + e, y + .067, f - .055, .066, .035 + high, .09, c, { lit: .2 }); } if (i % 4 === 1) price(r + .02, y + .01, f + .15, i); } });
+    const n = max(2, Math.round(W / .78)), tw = W / n, side = (r, f, y, g, u) => { const [a, c] = P.at(r, f), [d, e] = P.at(r, g), p = [a, Y + y, c], t = [d, Y + y, e], h = [d, Y + u, e]; m.face(p, t, h, h, { col: CREAM, lit: .1 }); m.face(t, p, h, h, { col: CREAM, lit: .1 }); };
+    [[1.5, .28], [1.04, .64]].forEach(([f, y], j) => {
+      b(0, 0, f - .23, W, y, .46, j ? CREAM : PALE, { lit: .15 }); b(0, y, f, W, .035, .025, CREAM, { lit: .2 }); for (const e of [-W / 2, W / 2]) side(e, f, y, f - .46, y + .33);
+      for (let i = 0; i < n; i++) { const r = -W / 2 + tw * (i + .5); if (far) { b(r, y, f - .3, tw * .9, .2, .3, i % 2 ? PALE : STEEL_D, { lit: .15 }); continue; } card((i + j + q.h) % 2 ? 'shoes-a' : 'shoes-b', r, y + .01, f - .01, tw, .33, { lean: .46, lit: .5 }); if ((i + j) % 2) price(r + tw * .25, y + .03, f + .015, i + j); }
+    });
   }
   // a glass front with its door, the shelves behind it
   function front() {
     const n = max(3, Math.round(W / 1.05)), tw = W / n, door = q.h % n; b(0, 2.46, .92, W, .1, .08, STEEL); b(0, 0, .92, W, .05, .1, STEEL_D);
     for (let i = 0; i <= n; i++) b(-W / 2 + .03 + (W - .06) * i / n, 0, .92, .055, 2.5, .08, STEEL); for (let i = 0; i < n; i++) { const r = -W / 2 + tw * (i + .5); if (i === door) { b(r + tw * .32, .95, .985, .03, .42, .03, BLACK); b(r, .86, .93, tw - .08, .03, .03, STEEL); continue; } b(r, .05, .9, tw - .06, .42, .05, WHITE, { lit: .15 }); if (!far) card('wares', r, .5, .7, tw - .1, .42, { lit: .3 }); b(r, .46, .66, tw - .06, .03, .4, WHITE, { lit: .2 }); }
   }
+  // folded clothes in piles on a low table, the best ones spread on top
+  function clothes() {
+    const n = max(3, Math.round(W / .8)), tw = W / n; b(0, 0, 1.12, W, .34, .7, PALE, { lit: .1 }); b(0, .34, 1.12, W - .04, .34, .56, far ? lin(0x8fa9c8) : lin(0x3a3a40), { lit: .1 });
+    if (!far) for (let i = 0; i < n; i++) { const r = -W / 2 + tw * (i + .5); card('stacks', r, .34, 1.42, tw - .01, .48, { lit: .2 }); card('folded', r, .69, 1.41, tw - .01, .03, { lean: .57, lit: .5 }); if (i % 2) price(r, .36, 1.46, i); }
+  }
   function bedding() {
-    const C = [0xe58fa4, 0xf3e3e6, 0x9cb7d6, 0xf4f1e8, 0xc9a7c8, 0xb8d0b0, 0xd9b88a, 0x8c3b4a, 0x4b5f8a].map(lin), n = max(3, Math.round(W / .82)), tw = W / n; b(0, 0, 1.12, W, .34, .7, PALE, { lit: .1 }); for (let i = 0; i < n; i++) { let y = .34; const k = 4 + (q.h >>> i) % 3; for (let j = 0; j < k; j++) { const h = R(.08, .12); b(-W / 2 + tw * (i + .5) + R(-.02, .02), y, 1.1 + R(-.02, .02), tw - .05, h, .56, C[(i * 3 + j * 5 + q.h) % C.length], { lit: .14 }); y += h + .004; } if (!far && T !== 'clothes') card('quilts', -W / 2 + tw * (i + .5), .33, 1.4, tw - .02, y - .32, { lit: .14 }); }
+    const C = [0xe58fa4, 0xf3e3e6, 0x9cb7d6, 0xf4f1e8, 0xc9a7c8, 0xb8d0b0, 0xd9b88a, 0x8c3b4a, 0x4b5f8a].map(lin), n = max(3, Math.round(W / .82)), tw = W / n; b(0, 0, 1.12, W, .34, .7, PALE, { lit: .1 }); for (let i = 0; i < n; i++) { let y = .34; const k = 4 + (q.h >>> i) % 3; for (let j = 0; j < k; j++) { const h = R(.08, .12); b(-W / 2 + tw * (i + .5) + R(-.02, .02), y, 1.1 + R(-.02, .02), tw - .05, h, .56, C[(i * 3 + j * 5 + q.h) % C.length], { lit: .14 }); y += h + .004; } if (!far) card('quilts', -W / 2 + tw * (i + .5), .33, 1.4, tw - .02, y - .32, { lit: .14 }); }
   }
 }
 /** Where the merchant of a shop stands and the customer in front of it */

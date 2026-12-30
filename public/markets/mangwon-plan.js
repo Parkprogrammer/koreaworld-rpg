@@ -34,20 +34,20 @@ const TRADE = {
   hotteok: ['food', 'kitchen-warm', ['hotteok', 'twist', 'hotteok', 'twist']],
   jeon: ['food', 'kitchen', ['bindae', 'smalljeon', 'smalljeon', 'chilli-fry']],
   bunsik: ['food', 'kitchen', ['tteokbokki', 'kimbap', 'sundae', 'mixed-fry', 'fishcake']],
-  banchan: ['food', 'kitchen', ['kimchi', 'namul-spinach', 'glass-noodle', 'squid-red', 'sprouts', 'anchovy', 'bracken', 'black-bean', 'lotus', 'spring-greens', 'egg-roll']],
+  banchan: ['food', 'banchan', ['kimchi', 'namul-spinach', 'glass-noodle', 'squid-red', 'sprouts', 'anchovy', 'bracken', 'black-bean', 'lotus', 'spring-greens', 'egg-roll']],
   tteok: ['food', 'kitchen-warm', ['ricecake-half', 'ricecake-bean', 'ricecake-rolls', 'ricecake-half']],
   galbi: ['food', 'kitchen', ['patty', 'trotters', 'patty', 'sundae']],
   mandu: ['food', 'kitchen', ['dumpling', 'dumpling', 'dumpling']],
   noodle: ['food', 'noodle-room', []],
-  fruit: ['fruit', 'produce', ['apple', 'tangerine', 'pear', 'persimmon', 'strawberry', 'apple']],
-  greens: ['greens', 'produce', ['cabbage', 'scallion', 'radish', 'carrot', 'onion', 'potato', 'sweetpotato', 'garlic', 'cucumber', 'greenchilli', 'redchilli', 'spinach', 'lettuce', 'mushroom']],
+  fruit: ['fruit', 'fruit', ['apple', 'tangerine', 'pear', 'persimmon', 'strawberry', 'apple']],
+  greens: ['greens', 'greens', ['cabbage', 'scallion', 'radish', 'carrot', 'onion', 'potato', 'sweetpotato', 'garlic', 'cucumber', 'greenchilli', 'redchilli', 'spinach', 'lettuce', 'mushroom']],
   fish: ['fish', 'fish', ['mackerel', 'croaker', 'hairtail', 'bream', 'squid', 'shrimp', 'clam', 'oyster', 'bluecrab']],
   meat: ['meat', 'butcher', []],
-  dried: ['dried', 'produce', ['jujube', 'anchovy', 'redchilli', 'black-bean', 'garlic', 'mushroom']],
+  dried: ['dried', 'dried', ['jujube', 'anchovy', 'redchilli', 'black-bean', 'garlic', 'mushroom']],
   goods: ['goods', 'goods', []],
   bedding: ['cloth', 'bedding', []],
-  clothes: ['cloth', 'bedding', []],
-  shoes: ['cloth', 'produce', []],
+  clothes: ['cloth', 'clothes', []],
+  shoes: ['cloth', 'shoes', []],
   front: ['goods', 'goods', []], // a glass front: wine, beauty, phones, printing
 };
 const h32 = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0; };
@@ -62,7 +62,7 @@ export function shops() {
       const share = rows.reduce((a, r) => a + (r[3]?.wide || 1), 0); let at = from;
       for (const [name, trade, sign, more = {}] of rows) {
         const w = (to - from) * (more.wide || 1) / share, s = at + w / 2; at += w; const behind = walls.filter(q => Math.abs(q[0] - s) < (q[1] + w) / 2 - .3), T = TRADE[trade], key = `${id}/${side > 0 ? 'w' : 'e'}${i++}`, h = h32(key), late = T[0] === 'food';
-        made.push({ id: key, lane: id, s, side, w, back: min(...behind.map(q => q[2])), open: behind.some(q => q[3]) ? 1 : 0, trade, kind: T[0], pic: T[1], goods: T[2], name, sign, no: more.no, arm: more.arm, dim: more.dim, pen: more.pen, corner: more.corner, turn: more.turn, flag: more.flag, h,
+        made.push({ id: key, lane: id, s, side, w, back: min(...behind.map(q => q[2])), open: behind.some(q => q[3]) ? 1 : 0, trade, kind: T[0], pic: more.pic || T[1], goods: T[2], name, sign, no: more.no, arm: more.arm, dim: more.dim, pen: more.pen, corner: more.corner, turn: more.turn, flag: more.flag, h,
           hours: [trade === 'tteok' || T[0] === 'fish' || T[0] === 'greens' ? 8 : 9 + (h >>> 9) % 2, late ? 20.5 + ((h >>> 11) % 2) * .5 : 19.5 + ((h >>> 11) % 3) * .5], rest: (h >>> 13) % 9 === 0 });
       }
     }
