@@ -123,7 +123,8 @@ assert.match(blueHour, /smoothstep\(\.035,\.12,vSunDirection.y\)\)\*\(1\.-uOvc\)
     expected.push(...Array.from(raw.matchAll(/\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g),
       ([, text])=>'\n'+minifyGLSL(text,false)+'\n'));
   }
-  assert.equal(expected.length,39);
+  assert.equal(expected.length,40);
+  assert.equal(fragments.filter(s=>s.includes('float nearGlass=') && s.includes('step(464.,row)')).length,1,'one Jongno Tower glazing shader');
   assert.equal(fragments.filter(s=>s.includes('textureLod(map,vMapUv,1.8')).length,1,'one baked skyline filter');
   assert.equal(fragments.filter(s=>s.includes('textureLod(uStreetLight')).length,1);
   assert.deepEqual(fragments,expected);
