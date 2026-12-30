@@ -54,7 +54,8 @@ export function compile(regions) {
     const id = hub[4];
     const values = terms(key);
     if (!values.length || !Number.isSafeInteger(id)) throw Error('Invalid ferry hub ' + key);
-    const line = `    case ${id}: return '|${values.join('|')}|'.includes(token);`;
+    if (values.some(value => !/^[가-힣a-z]+$/.test(value))) throw Error('Invalid search term ' + key);
+    const line = `    case ${id}: return /^(?:${values.join('|')})$/.test(token);`;
     if (rows.has(id) && rows.get(id) !== line) throw Error('Ambiguous ferry hub ' + id);
     rows.set(id, line);
   }
