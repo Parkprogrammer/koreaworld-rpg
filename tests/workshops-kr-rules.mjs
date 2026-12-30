@@ -114,3 +114,38 @@ for (const hall of halls) {
   assert.equal(pieceAt({ [hall.name]: { vessel: { shape: [null], pattern: -1 } } }, hall), null);
 }
 assert.equal(Object.keys(kept).length, 5);
+
+// Weave each pattern on every available loom and reverse each pass.
+import { studioFor, studios, swatch, pass, undo, keepCloth, clothAt, threadAt } from '../public/workshops-kr/studio/weave.js';
+const looms = places.flatMap(p => p.at.filter(([role]) => role === 'loom').map(() => p));
+for (const studio of studios) {
+  const matching = looms.filter(p => studioFor(p) === studio);
+  assert(matching.length > 0);
+  for (const place of matching) {
+    const save = { [place.name]: { day: 19 } };
+    let work = swatch(studio);
+    assert.equal(clothAt(save, studio), null);
+    assert(!keepCloth(save, studio, work));
+    assert(!keepCloth(save, studio, swatch(studio, '2'.repeat(studio.rows.length), true)));
+    for (const [i, colour] of [...studio.rows].entries()) {
+      assert.equal(work.right, i % 2 === 0);
+      assert.equal(pass(studio, work, (+colour + 1) % 3), null);
+      const next = pass(studio, work, +colour);
+      assert.deepEqual(undo(studio, next), work);
+      for (let x = 0; x < 16; x++) {
+        assert.equal(threadAt(studio, next.rows, x, i), (x + i) % 2 ? colour : studio.warp[x % 8]);
+      }
+      work = next;
+    }
+    assert(work.done);
+    assert.equal(pass(studio, work, 1), null);
+    assert(keepCloth(save, studio, work));
+    const custom = swatch(studio, '2'.repeat(studio.rows.length), true);
+    assert(keepCloth(save, studio, custom));
+    assert.equal(save[place.name].day, 19);
+    assert.equal(clothAt(JSON.parse(JSON.stringify(save)), studio), custom.rows);
+    for (const bad of [null, 4, {}, '9', studio.rows + '0', [studio.rows]]) {
+      assert.equal(clothAt({ [place.name]: { cloth: bad } }, studio), null);
+    }
+  }
+}

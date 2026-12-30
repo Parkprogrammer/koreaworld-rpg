@@ -5,6 +5,7 @@ import { createRising } from '../../retreats/live/air.js';
 import { createProviders } from '../../retreats/live/index.js';
 import { makeKit } from '../../visit/kit.js';
 import { visitor } from '../../lib/visitor.js';
+import { SEAT } from '../cloth/loom.js';
 import { WHEEL } from '../fire/pots.js';
 import { open as isOpen, working } from '../calendar.js';
 import { createFolk } from '../folk/index.js';
@@ -26,9 +27,11 @@ export function createLive(env, scene) {
   let studio = null;
   let pending = null;
 
-  function offerWheel(p, x, z, out) {
+  function offerStudio(p, x, z, out) {
     if (!p.spot || !isOpen(p.place, moment)) return;
-    const [wx, wz] = p.spot.point(WHEEL.u, WHEEL.v);
+    const weaving = p.role === 'loom';
+    const anchor = weaving ? SEAT : WHEEL;
+    const [wx, wz] = p.spot.point(anchor.u, anchor.v);
     const d = hypot(wx - x, wz - z);
     if (d >= READ) return;
     const { K } = live;
@@ -42,7 +45,7 @@ export function createLive(env, scene) {
       if (pending || studio?.active() || !valid()) return;
       pending = valid;
       try {
-        const { startStudio } = await import('../studio/view.js');
+        const { startStudio } = weaving ? await import('../studio/textiles.js') : await import('../studio/view.js');
         if (pending === valid && valid()) studio = startStudio(K, p.place, valid, TOLD[p.place.crafts[0]]);
       } catch {
         if (valid()) K.say('공방을 열지 못했어요. 다시 시도해 주세요.');
@@ -50,7 +53,7 @@ export function createLive(env, scene) {
         if (pending === valid) pending = null;
       }
     }
-    out.push({ kind: 'visit', x: wx, z: wz, d, r: READ, low: -2, icon: '🏺', label: K.L('도자기 공방'), run });
+    out.push({ kind: 'visit', x: wx, z: wz, d, r: READ, low: -2, icon: weaving ? '🧵' : '🏺', label: K.L(weaving ? '베틀 체험' : '도자기 공방'), run });
   }
 
   function open() {
@@ -81,7 +84,7 @@ export function createLive(env, scene) {
     live.hands.near(pieces, x, z, moment, place => working(place, moment), out);
     if (!live.K.onFoot()) return;
     if (!live.hands.busy && !studio?.active()) {
-      for (const piece of pieces) if (piece.role === 'wheel') offerWheel(piece, x, z, out);
+      for (const piece of pieces) if (piece.role === 'wheel' || piece.role === 'loom') offerStudio(piece, x, z, out);
     }
     const p = pieces.find(q => q.role === 'board' && q.spot && hypot(q.spot.x - x, q.spot.z - z) < READ);
     if (!p) return;

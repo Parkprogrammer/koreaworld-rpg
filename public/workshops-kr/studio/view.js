@@ -1,3 +1,4 @@
+import { panel } from './panel.js';
 import { collect, fit, hallFor, halls, initial, limits, patterns, pieceAt, schedule, tools, turn } from './lesson.js';
 import { paint } from './paint.js';
 
@@ -5,44 +6,13 @@ export function startStudio(K, place, valid, words) {
   const hall = hallFor(place);
   if (!hall || !valid()) return;
   const { L, kept } = K;
-  const d = document.createElement('dialog');
-  d.style.cssText = 'box-sizing:border-box;width:min(94vw,440px);max-height:90dvh;margin:auto;overflow:auto;overscroll-behavior:contain;background:#faf4e7;color:#202f32;border:0;border-radius:16px;padding:16px;font:15px/1.45 system-ui;pointer-events:auto;overflow-wrap:anywhere';
-  const el = (parent, tag, text, css = '') => {
-    const n = document.createElement(tag);
-    n.textContent = text;
-    n.style.cssText = css;
-    parent.append(n);
-    return n;
-  };
-  const row = parent => el(parent, 'div', '', 'display:flex;gap:6px;align-items:center;justify-content:space-between');
-  const header = row(d);
-  const body = el(d, 'section', '');
-  const active = () => d.open && valid() && K.kept === kept;
-  const button = (parent, text, fn, main = false) => {
-    const b = el(parent, 'button', text, 'font:inherit;cursor:pointer;min-height:44px;border:0;padding:7px 10px;border-radius:9px;white-space:normal;overflow-wrap:anywhere;' +
-      (main ? 'background:#17554d;color:white;width:100%;margin-top:8px' : 'background:#e8dfcc;color:#253337'));
-    b.type = 'button';
-    b.onclick = () => active() ? fn() : d.close();
-    return b;
-  };
-  const note = text => el(body, 'p', text, 'margin:8px 0;word-break:keep-all');
+  const { el, row, body, button, note, reset, handle } = panel(K, hall, valid, '도자기 공방');
   const preview = (parent, h, piece, small = false) => {
     const canvas = el(parent, 'canvas', '', 'display:block;margin:auto;width:' + (small ? '76px' : 'min(100%,224px)'));
     canvas.setAttribute('aria-label', L(h.title));
     paint(canvas, h, piece.shape, piece.pattern);
     return canvas;
   };
-  const reset = title => {
-    body.replaceChildren();
-    el(body, 'h2', title, 'font:600 19px/1.3 system-ui;margin:10px 0');
-    d.scrollTop = 0;
-    body.focus({ preventScroll: true });
-  };
-  body.tabIndex = -1;
-  body.style.outline = 'none';
-  el(header, 'strong', L(hall.name));
-  button(header, L('닫기'), () => d.close());
-  d.setAttribute('aria-label', L('도자기 공방'));
   const home = () => {
     reset(L(hall.title));
     preview(body, hall, pieceAt(kept, hall) || { shape: hall.shape, pattern: 0 });
@@ -157,11 +127,6 @@ export function startStudio(K, place, valid, words) {
     }, true);
     button(body, L('저장하지 않고 돌아가기'), home, true);
   }
-  for (const event of ['keydown', 'keyup', 'pointerdown', 'touchstart', 'wheel']) d.addEventListener(event, e => e.stopPropagation());
-  d.onclose = () => d.remove();
-  document.exitPointerLock?.();
-  document.body.append(d);
-  d.showModal();
   home();
-  return { active, close: () => d.close() };
+  return handle;
 }
