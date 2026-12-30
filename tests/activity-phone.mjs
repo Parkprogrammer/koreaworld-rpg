@@ -73,7 +73,8 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
     return route.fulfill({ path });
   });
   await page.goto(url);
-  for (const path of ['src/ui/ui.css', 'src/mobile-touch.css', 'src/ui/exploration.css']) await page.addStyleTag({ path });
+  const styles = ['src/ui/ui.css', 'src/mobile-touch.css', 'src/ui/exploration.css'];
+  for (const path of styles) await page.addStyleTag({ path });
   await page.clock.setFixedTime(new Date('2027-07-03T04:00:00Z'));
   await page.evaluate(boot, { touch, lang });
   const press = locator => touch ? locator.tap() : locator.click();
@@ -217,6 +218,29 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
     const coach = page.locator('#ui-coach.open');
     await coach.waitFor({ state: 'attached' });
     assert.equal(await coach.isVisible(), false, 'a ready activity takes the place of the first guide');
+    if (touch) {
+      // During an arrival the first lesson is paused but remains mounted.
+      // Its missing CSS anchor used to drop the tour invite onto the fare.
+      await page.evaluate(async () => {
+        const g = __game;
+        const [{ createPalaceGuide }, { palaceSites }] = await Promise.all([
+          import('/palaces/guide.js'), import('/palaces/sites.js')
+        ]);
+        const { routes, tours, sideTours } = palaceSites(g.manifest.origin);
+        const [x,z] = routes.gyeongbokgung[0];
+        const P = new g.THREE.Vector3(x, 0, z);
+        const guide = createPalaceGuide({ ...g, P, st: { mode: 'walk', camYaw: 0 }, blocked: () => false },
+          routes, { ...tours, ...sideTours }, g.THREE.RingGeometry, {}, tours, sideTours);
+        document.getElementById('explore-use').hidden = false;
+        document.getElementById('use-more').hidden = true;
+        document.querySelector('#use-action span').textContent = '입장권 사기 3,000원';
+        guide.update(.5);
+      });
+      const invite = await page.locator('#palace-guide .invite').boundingBox();
+      const hand = await page.locator('#use-action').boundingBox();
+      assert.ok(invite && hand && invite.y + invite.height + 8 <= hand.y, 'the palace tour leaves the ticket action clear');
+      await page.evaluate(() => document.getElementById('palace-guide').remove());
+    }
     await page.evaluate(() => {
       const { st, keys } = __game;
       st.activityTrip = null; st.seat = Object.assign(() => true, { jump: true });
@@ -229,6 +253,35 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
     assert.equal(await page.locator('#uc-n').textContent(), '1/3');
     await page.evaluate(() => { __game.st.pos.x += 4; });
     await page.waitForFunction(() => document.getElementById('uc-n').textContent === '2/3');
+    // On a quiet beach the folded heading is the only sign of the game.
+    // Use a clean shoreline so that an earlier tour cannot supply any cards.
+    await page.goto(url);
+    for (const path of styles) await page.addStyleTag({ path });
+    await page.evaluate(async ({ touch, lang }) => {
+      if (touch) document.body.classList.add('mb-touch', 'mb-port');
+      if (lang === 'en') { await import('/i18n/i18n.js'); await __i18n.enable(); }
+      const { start } = await import('/ui/side-dock.js');
+      start();
+      const { createCityDiscovery } = await import('/journey/city-discovery.js');
+      const toXZ = (lat, lon) => [(lon - 126.978)*88237.38, (37.5665 - lat)*110950];
+      const [x, z] = toXZ(37.9754, 128.7596);
+      const G = { st: { pos: { x, z }, mode: 'walk' }, env: { tod: 'noon' }, weather: { mode: 'clear' },
+        heightAt: () => 0, traffic: { riding: null, agents: [] }, coverAt: (_, pz) => pz > z + 5 ? 3 : 1 };
+      const cd = createCityDiscovery({ toast() {}, toXZ, G, reward() {}, teleport() {} });
+      cd.checkSkip(x, z);
+    }, { touch, lang });
+    const tray = page.locator('#ui-nearby summary');
+    const only = tray.filter({ hasText: lang === 'ko' ? '물수제비' : /Stone skipping/i });
+    await press(only);
+    const play = page.locator('#journey-skip [data-skip]');
+    await play.waitFor();
+    if (touch) assert.ok((await play.boundingBox()).height >= 44);
+    await press(play);
+    await page.locator('#journey-skip .bar').waitFor();
+    await press(tray);
+    await page.evaluate(() => document.getElementById('journey-fish').classList.add('on'));
+    await tray.filter({ hasText: lang === 'ko' ? '주변 활동' : /Nearby activities/i }).waitFor();
+    assert.equal(await play.isVisible(), false);
   }
   assert.deepEqual(errors, []);
 }
@@ -242,6 +295,6 @@ async function main() {
       await page.close();
     }
   } finally { await browser.close(); }
-  console.log('[PASS] Activity app, first catch, two cave visits on one ticket and destination search');
+  console.log('[PASS] Activity app, first catch, two cave visits on one ticket and destination search, tour clearance and the shoreline tray');
 }
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) await main();

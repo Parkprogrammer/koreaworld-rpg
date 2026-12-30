@@ -403,7 +403,9 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const head = `<b>🪨 물수제비</b>` + (b ? ` <small>이곳 최고 ${b}번</small>` : '');
     const body = skMsg && now < skMsgT ? `<div>${skMsg}</div>`
       : w != null ? `<div><small>한 번 더 누르면 놓기</small></div><div class="bar"><i></i></div>`
-      : `<div><small>${SKIP_KEY.label} 로 돌 던지기</small></div>`;
+      : D.body?.classList?.contains?.('mb-touch')
+        ? '<div><small>던지기를 누른 뒤 막대가 꽉 차면 놓기를 누르세요.</small></div>'
+        : `<div><small>${SKIP_KEY.label} 로 돌 던지기</small></div>`;
     const html = head + body + `<button type="button" data-skip="1">🪨 ${w != null ? '놓기' : '던지기'}</button>`;
     if (html !== skSig) { skSig = html; showCard(skBox, html); }
   }
