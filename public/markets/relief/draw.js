@@ -4,7 +4,7 @@
 //   goods.lay(shape, cells, 'shoesT', at, { w, d, tilt })   a tray, at(0, 0, 0) is the middle of its front edge
 const heights = q => q.deep ||= Uint8Array.from(atob(q.h), c => c.charCodeAt(0)); // 17 x 13 bytes, the far or the upper row first
 export async function load(names) {
-  const list = await Promise.all(names.map(async n => { const url = e => new URL(n + e, import.meta.url).href, [t, b] = await Promise.all([import(/* @vite-ignore */ url('.js')), fetch(url('.webp')).then(r => r.blob()).then(q => createImageBitmap(q)).catch(() => null)]); return { table: t.default, picture: b }; }));
+  const list = await Promise.all(names.map(async n => { const url = e => new URL('../sheets/' + n + e, import.meta.url).href, [t, b] = await Promise.all([import(/* @vite-ignore */ url('.js')), fetch(url('.webp')).then(r => r.blob()).then(q => createImageBitmap(q)).catch(() => null)]); return { table: t.default, picture: b }; }));
   const T = Object.assign({}, ...list.map(q => q.table));
   // a grid of quads over a cell; put(a, b, up) gives the point for a, b in 0..1 (b from the lower or near edge) and a height
   function grid(s, C, name, put, { nx = 8, ny = 6, part = [0, 0, 1, 1], flip, color } = {}) {

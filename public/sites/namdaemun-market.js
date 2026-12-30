@@ -18,8 +18,8 @@ import { arcade, marks } from './namdaemun-arcade.js';
 import { shops, USED } from './namdaemun-shops.js';
 import { BLADES, BLADE_INK as INK } from './namdaemun-words.js';
 import { lettering } from './namdaemun-signs.js';
-import { pack, canPack } from '../markets/sheets/pack.js';
-import { load as loadGoods } from '../markets/sheets/draw.js';
+import { pack, canPack } from '../markets/relief/pack.js';
+import { load as loadGoods } from '../markets/relief/draw.js';
 import { MAIN, CROSS } from '../markets/namdaemun-line.js';
 const { sin, cos, PI, hypot, min, max, abs, floor, atan2, round } = Math;
 const LANE = 3, FULL = [92000, 112000]; // triangles after the main street and after the cross street
