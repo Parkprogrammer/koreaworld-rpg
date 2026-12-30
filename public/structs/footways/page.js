@@ -1,25 +1,84 @@
 // Page side: loads the footway pack of a chunk, checks it against the road tile that is really in use, and picks what the
 // builder needs. A pack that fails or does not fit leaves the default pavement, as before.
-import { decodeWalks } from './codec.js';
+import { crossings, crossingAt } from '../overpasses/directory.js';
+import { cellKey } from '../overpasses/axis.js';
+import { indexWalks } from './codec.js';
 import { packOf, slotKey, slotRange, slotRoads } from './slot.js';
+const WINDOW = 3 * 3;
 const KEEP = 96; // cells: as many as the regional chunk cache holds
+
+// A single surveyed cell needs neither an index nor a retained binary buffer.
+function pagePack(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const index = indexWalks(bytes);
+  if (bytes[4] === 1) {
+    const id = index.keys().next().value;
+    return { id, cell: index.get(id), get: getSingle };
+  }
+  index.version = Symbol();
+  return index;
+}
+function getSingle(slot) {
+  if (slot === this.id) return this.cell;
+}
 
 // roadPack(name): the decoded road tile { u8, dv } of public/korea/r_<name>.bin, shared with the road reader.
 export function createWalkSurvey({ assetUrl, tileFiles, roadPack }) {
   const good = r => { if (!r.ok) throw Error('Missing footway pack'); return r; };
-  const list = tileFiles(1, async (_, signal) => new Set((await good(await fetch(assetUrl('data/regional-footways/index.json'), { signal })).json()).packs));
-  const files = tileFiles(6, async (k, signal) => decodeWalks(await good(await fetch(assetUrl(`data/regional-footways/${k}.bin`), { signal })).arrayBuffer()));
+  let overpasses;
+  const list = tileFiles(1, async (_, signal) => {
+    const index = await good(await fetch(assetUrl('data/regional-footways/index.json'), { signal })).json();
+    overpasses = crossings(index.overpasses);
+    return new Set(index.packs);
+  });
+  const files = tileFiles(6, async (k, signal) => pagePack(await good(await fetch(assetUrl(`data/regional-footways/${k}.bin`), { signal })).arrayBuffer()));
   const cells = new Map();
+  let recent;
   return {
     async ready(tx, tz) {
-      const at = tx + ',' + tz, name = packOf(tx, tz);
-      if (cells.has(at) || !(await list('all'))?.has(name)) return;
-      const [walks, roads] = await Promise.all([files(name), roadPack(name)]);
+      const at = cellKey(tx, tz);
+      if (cells.has(at)) return;
+      const name = packOf(tx, tz);
+      const catalog = list.peek?.('all') || await list('all');
+      if (!catalog?.has(name)) return;
+      // A resident file still needs an LRU touch. Only the road
+      // lookup may be pending when the survey is already present.
+      let walks, roads;
+      if (files.peek?.(name)) {
+        walks = await files(name);
+        roads = await roadPack(name);
+      } else {
+        [walks, roads] = await Promise.all([files(name), roadPack(name)]);
+      }
       if (!walks || !roads?.dv) return; // asked for again with a later build
-      cells.set(at, handOver(walks.get((tz & 31) << 5 | tx & 31), roads, tx, tz));
-      if (cells.size > KEEP) cells.delete(cells.keys().next().value);
+      if (cells.has(at)) return; // Another caller finished the same cell while the files were pending.
+      // Keep up to one neighbouring 3 by 3 window for re-entry only.
+      // A new survey file or changed road bytes invalidate the old result.
+      const saved = recent?.get(at);
+      if (saved) recent.delete(at);
+      if (saved && saved.version === walks.version &&
+          saved.key === slotKey(roads.u8, ...slotRange(roads.dv, tx, tz))) {
+        cells.set(at, saved);
+      } else {
+        const cell = walks.get((tz & 31) << 5 | tx & 31);
+        const value = handOver(cell, roads, tx, tz);
+        cells.set(at, value && walks.version ? { version: walks.version, key: cell.key, value } : value);
+      }
+      if (cells.size > KEEP) {
+        const id = cells.keys().next().value, entry = cells.get(id);
+        cells.delete(id);
+        if (entry?.version) {
+          if (!recent) recent = new Map();
+          recent.set(id, entry);
+          if (recent.size > WINDOW) recent.delete(recent.keys().next().value);
+        }
+      }
     },
-    of: (tx, tz) => cells.get(tx + ',' + tz) || null,
+    overpass: (tx, tz) => crossingAt(overpasses, tx, tz),
+    of(tx, tz) {
+      const result = cells.get(cellKey(tx, tz));
+      return result?.value || result || null;
+    },
   };
 }
 

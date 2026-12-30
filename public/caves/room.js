@@ -31,7 +31,8 @@ export async function enterCave({ K, cave, low, asleep, ...calls }) {
   const drop = () => { pieces.dispose(); material.dispose(); };
 
   function furnish({ scene, root, zero, from, place }) {
-    const sky = new T.HemisphereLight(0xffe2ba, 0x4a4238, 1), lamp = new T.DirectionalLight(0xffdcae, .8), flight = cave.bats && createFlight(T, R, material), sound = createCaveSound(R);
+    const sky = new T.HemisphereLight(0xffe2ba, 0x4a4238, 1), lamp = new T.DirectionalLight(0xffdcae, .8), flight = cave.bats && createFlight(T, R, material);
+    let sound;
     scene.background = new T.Color(0x010102);
     root.add(body); scene.add(sky, lamp, lamp.target);
     if (flight) body.add(flight.mesh);
@@ -47,6 +48,7 @@ export async function enterCave({ K, cave, low, asleep, ...calls }) {
     }
     const view = {
       c, plan: null,
+      ready() { sound = createCaveSound(R); },
       room: { cave, route: R, pieces, material, to(m) { c.s = m; c.u = 0; [c.x, c.z] = R.side(m, 0); c.y = R.y(m); c.yaw = R.yaw(m); c.far = max(c.far, m); shift(Math.floor(m / SEGMENT)); place(); } },
       walk(dt, ahead, right, camYaw, hurry) {
         walk(R, c, dt, ahead, right, camYaw, hurry);
@@ -60,7 +62,7 @@ export async function enterCave({ K, cave, low, asleep, ...calls }) {
         lamp.position.copy(camera.position); lamp.target.position.copy(s.pos); lamp.target.updateMatrixWorld();
       },
       crew: npc => createCrew(R, npc, zero, scene, low),
-      dispose() { sound.stop(); flight?.dispose(); drop(); },
+      dispose() { sound?.stop(); flight?.dispose(); drop(); },
     };
     shift(0);
     return view;

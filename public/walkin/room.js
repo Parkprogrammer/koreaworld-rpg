@@ -3,6 +3,7 @@
 // the E key, the floor plan and the way out. Nothing of it is left after leave(). What the room looks like and how one walks in it comes from furnish().
 import { open as openRoom, roomId } from '../online/place.js';
 import { visitor } from '../lib/visitor.js';
+import { roomShaders } from '../lib/room-shaders.js';
 import { indoorUi } from '../interact/indoor-ui.js';
 const { hypot, min, PI } = Math;
 
@@ -41,6 +42,19 @@ export async function enterRoom({ K, look, door, work, abandon, furnish, onStep,
   let crew = null, npc = null, over = false, last = 0, px = 0, pz = 0;
   scene.add(root);
   const V = furnish({ scene, root, zero, from, place }), { c } = V;
+
+  // Build programs after furnishing, while the visitor is still outside.
+  // The view now owns the materials, including those allocated by work().
+  const built = await roomShaders(renderer, scene, camera, {
+    guests: [g.getPerson?.()], quit: () => !arrived(), name: L(look.title),
+  }).catch(e => (console.warn('[' + door.kind + '] shaders', e), true));
+  if (!built || !arrived()) {
+    V.dispose();
+    scene.clear();
+    fade.remove();
+    return null;
+  }
+  V.ready?.();
 
   function place() {
     s.pos.set(zero.x + c.x, zero.y + (c.y || 0), zero.z + c.z);

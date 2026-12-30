@@ -22,11 +22,11 @@ export function clearForChat(a, p, coll) {
 
 // Only the person who agreed to wait scans for a guest. Don't turn toward
 // someone behind a shop or across a lane. Recheck after either moves 25 cm.
-export function seeGuest(a,p,coll) {
+export function seeGuest(a,p,coll,refresh=false) {
   if (!sameLevel(a,p) || !clearForChat(a,p,coll)) return false;
   if (!coll?.hits) return true;
   const v = a.sight ||= {};
-  if (v.point && Math.abs(v.x-p.x)+Math.abs(v.z-p.z)+Math.abs(v.ax-a.x)+Math.abs(v.az-a.z) < .25) return v.ok;
+  if (!refresh && v.point && Math.abs(v.x-p.x)+Math.abs(v.z-p.z)+Math.abs(v.ax-a.x)+Math.abs(v.az-a.z) < .25) return v.ok;
   v.x=p.x; v.z=p.z; v.ax=a.x; v.az=a.z;
   const dx=p.x-a.x, dz=p.z-a.z, steps=Math.ceil(Math.hypot(dx,dz)*2);
   const q = v.point ||= {};
@@ -128,4 +128,78 @@ export function settleBump(contact, deed, affinity) {
   const record = deed?.[0] === 'b' && !deed[1] && deed[2] === contact.stamp
     ? ['b', 'sorry', deed[2]] : null;
   return { affinity:after, record };
+}
+
+// Completed street encounters between two simulated citizens. The caller
+// verifies presence and completion. No spoken words or player state enter.
+// Model choices: remember three separate days per activity for one week.
+const HOUR = 3600000, WEEK = 168 * HOUR, LIMIT = 128;
+const time = t => Number.isSafeInteger(t) && t >= 0;
+const tile = n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
+// Keep the population namespace and regional roster tag, including signed
+// grid indices. A slot, a display name and a player profile are not IDs.
+const citizen = id => typeof id === 'string' && id.length <= 64 &&
+  /^(?:census:[1-9]\d*|nsim:\d+:\d+|sim:(?:(?:seoul|r-?\d+,-?\d+):)?\d+(?::\d+)?|\d+:\d+)$/.test(id);
+const pair = (a,b) => a < b ? a + '|' + b : b + '|' + a;
+
+export function sharedHistory(saved, now, utcOffset = 9) {
+  const day = t => Math.floor((t / HOUR + utcOffset) / 24);
+  const pairs = new Map();
+  function record(a,b,at,place,kind,topic) {
+    if (kind !== 'talk' && kind !== 'walk' || !time(at) || !tile(place) ||
+        a === b || !citizen(a) || !citizen(b)) return false;
+    const key = pair(a,b), past = pairs.get(key) || [];
+    if (past.length && past.at(-1)[0] > at) return false;
+    const last = past.findLast(e => e[2] === kind);
+    // Keep only the latest neighbour topic index, never the dialogue.
+    // Older v1 saves have three fields and simply omit this hint.
+    const subject = kind === 'talk' && Number.isInteger(topic) && topic >= 0 && topic < 256;
+    // Walking away together after a conversation can count on the same
+    // outing. Repeatedly crossing the same person, even at midnight, cannot.
+    if (last && (day(at) === day(last[0]) || at - last[0] < 6 * HOUR)) {
+      if (subject) last[3] = topic;
+      return false;
+    }
+    const next = past.filter(e => at - e[0] < WEEK);
+    if (next.filter(e => e[2] === kind).length === 3) next.splice(next.findIndex(e => e[2] === kind), 1);
+    if (last?.length === 4) last.pop();
+    next.push(subject ? [at,place,kind,topic] : [at,place,kind]);
+    pairs.delete(key);
+    pairs.set(key,next);
+    if (pairs.size > LIMIT) pairs.delete(pairs.keys().next().value);
+    return true;
+  }
+  function recall(a,b,at,place) {
+    if (!pairs.size || !time(at) || !tile(place) || a === b || !citizen(a) || !citizen(b)) return null;
+    const past = pairs.get(pair(a,b));
+    if (!past) return null;
+    const ageMs = at - past.at(-1)[0];
+    if (ageMs < 0 || ageMs >= WEEK) return null;
+    const result = {talks:0,walks:0,familiar:false,ageMs};
+    for (const [t,p,k,topic] of past) {
+      if (at - t >= WEEK) continue;
+      if (k === 'walk') result.walks++; else result.talks++;
+      if (p === place) result.familiar = true;
+      if (topic !== undefined) result.topic = topic;
+    }
+    return result;
+  }
+  function save(at) {
+    const rows = [];
+    if (time(at)) for (const [key,past] of pairs) {
+      const live = past.filter(e => at >= e[0] && at - e[0] < WEEK);
+      if (live.length) rows.push([...key.split('|'), live.map(e => e.slice())]);
+    }
+    return {version:1,rows};
+  }
+  if (time(now) && saved?.version === 1 && Array.isArray(saved.rows)) {
+    for (const row of saved.rows.slice(-LIMIT)) {
+      if (!Array.isArray(row) || !Array.isArray(row[2])) continue;
+      for (const e of row[2].slice(-6)) {
+        if (Array.isArray(e) && time(e[0]) && now >= e[0] && now - e[0] < WEEK)
+          record(row[0], row[1], e[0], e[1], e[2], e[3]);
+      }
+    }
+  }
+  return {record,recall,save,clear:() => pairs.clear()};
 }

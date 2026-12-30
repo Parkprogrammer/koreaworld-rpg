@@ -1,13 +1,12 @@
 import { read } from '../lookup.js';
-import { trainStop, validate, clock, types } from './rail-data.js';
+import { trainStop, validate, clock, types, weekdayLabel } from './rail-data.js';
 import { connectionChoices } from './rail-change.js';
-import { appendStop, MAX_STOPS } from './plan.js';
+import { appendStop, MAX_STOPS, sameStation } from './plan.js';
 import { button, itinerary } from './view.js';
 
 const SIZE = 12, OPTIONS = 4;
-const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
-export { DAYS, fetchPage, pick, nav, describe };
+export { fetchPage, pick, nav, describe };
 
 async function fetchPage(key, limit, { signal, assetUrl }) {
   signal.throwIfAborted();
@@ -124,7 +123,7 @@ export async function changeGuide(command, value, state, context) {
   }
   if (command === 'railxadd') return itinerary({ base, stops: extend(options[pick(value, options.length)]) }, context);
   let html = button('railxslice:' + slice, '도착역 선택') + back +
-    '<b>' + enN(rail.from[0]) + ' → ' + enN(dest[0]) + ' (' + DAYS[day] + ')</b>' +
+    '<b>' + enN(rail.from[0]) + ' → ' + enN(dest[0]) + ' (' + weekdayLabel(day) + ')</b>' +
     '<b>열차 운행일 기준, 2026.09.08~11.13 자료, 실시간 정보 아님</b>' +
     '<b>같은 역에서 10~120분 대기하는 환승 예시입니다.</b>';
   if (!options.length) html += '<b>해당 요일에 맞는 환승편이 없습니다.</b>';
@@ -140,7 +139,7 @@ export async function changeGuide(command, value, state, context) {
     for (let i = start; i < Math.min(start + OPTIONS, options.length); i++) {
       const item = options[i], via = rail.places[item.via];
       const label = describe(item, via, enN);
-      const repeated = stops.some(s => [via, dest].some(p => s[3] === p[1] && s[4] === p[2]));
+      const repeated = stops.some(s => [via, dest].some(p => (s[3] === p[1] && s[4] === p[2]) || sameStation(p, s)));
       html += repeated || stops.length > MAX_STOPS - 2 ? '<b>' + label + '</b>' : button('railxadd:' + i, label);
     }
   }

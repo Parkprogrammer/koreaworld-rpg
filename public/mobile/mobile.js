@@ -58,8 +58,14 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     const q = small = picked();
     lowSpecActive = q !== 'high'; lowSpecReason = lowSpecActive ? reason : '';
     if (q) { if (env && env.quality !== q) env.setQuality?.(q); if (!lowSpecActive) avatar?.setShadowCast?.(true); return lowSpecActive; }
-    env?.setQuality?.('low');
-    if (renderer) { renderer.setPixelRatio(Mn((typeof window !== 'undefined' && window.devicePixelRatio) || 1, globalThis.__koopLite?.cap?.() || 1)); renderer.shadowMap.enabled = false; }
+    const lite = globalThis.__koopLite;
+    if (!lite || env?.quality !== 'low') env?.setQuality?.('low');
+    if (renderer) {
+      const cap = Mn((typeof window !== 'undefined' && window.devicePixelRatio) || 1, lite?.cap?.() || 1);
+      // Keep any reduction the frame guard made before the touch controls were enabled.
+      if (!lite || renderer.getPixelRatio() > cap) renderer.setPixelRatio(cap);
+      renderer.shadowMap.enabled = false;
+    }
     if (sun) sun.castShadow = false;
     avatar?.setShadowCast?.(false);
     if (!quiet) onToast?.('📱 모바일 최적화 적용 (DPR ≤ 1.0, 그림자 OFF, 저화질)');
@@ -224,11 +230,12 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     const upd = e => { const r = el.getBoundingClientRect(), hw = Mx(minH, r.width / 2), hh = Mx(minH, r.height / 2); set((e.clientX - r.left - hw) / hw, (e.clientY - r.top - hh) / hh); };
     el.onpointerdown = e => { if (!enabled || S.id !== null) return; e.stopPropagation(); S.id = e.pointerId; cap(el, e.pointerId); upd(e); };
     el.onpointermove = e => { if (e.pointerId === S.id) upd(e); };
-    const rel = e => { if (e.pointerId !== S.id) return; S.id = null; set(0, 0); onRel?.(); };
+    const release = () => { S.id = null; set(0, 0); onRel?.(); };
+    const rel = e => { if (e.pointerId === S.id) release(); };
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, rel);
-    return [set, upd];
+    return [set, upd, release];
   };
-  const [setLeftStick, updL] = mkStick(L, LEl, LKnob, 36, 24, syncKeys, () => { if (LEl.classList.contains('mb-float')) resetFloat(); });
+  const [setLeftStick, updL, releaseLeftStick] = mkStick(L, LEl, LKnob, 36, 24, syncKeys, () => { if (LEl.classList.contains('mb-float')) resetFloat(); });
   stickZone.onpointerdown = e => {
     if (!enabled || L.id !== null) return;
     const w = LEl.offsetWidth || 118, maxL = Mx(8, (innerWidth || 390) - w - 8), maxT = Mx(8, (innerHeight || 640) - w - 8);
@@ -368,7 +375,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
   if (enabled) setEnabled(true, true); else syncClasses();
 
   return {
-    update, setEnabled, toggle, setLeftStick, dragLook: applyLookDelta, clearVirtualInputs, applyLowSpecSafeguard, followPick, evaluateFpsSample, refreshContextLabels,
+    update, setEnabled, toggle, setLeftStick, releaseLeftStick, dragLook: applyLookDelta, clearVirtualInputs, applyLowSpecSafeguard, followPick, evaluateFpsSample, refreshContextLabels,
     dispose() {
       if (disposed) return; disposed = true; adoptMo?.disconnect(); clearVirtualInputs(); drive.show(false); style.remove();
       removeEventListener('pointerdown', onTap2); removeEventListener('pointerup', onTap2); removeEventListener('click', onOwn, true);

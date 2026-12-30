@@ -28,9 +28,11 @@ import { createZeroHitch, warmHidden } from './zero-hitch.js';
 import { getJ, loadSeoulBootData } from './seoul-boot.js';
 import { cgcFloorAt, cgcUnder } from './cheonggyecheon.js';
 import { createWalking } from './walking.js';
+import { nightRoads } from './night-flight.js';
 import { landmarkModule, modelModule, modelTask } from './model-module.js';
 import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createSuitUp } from './suit-up.js';
+import { cityTime } from './motion-clock.js';
 import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
 import { claimed } from './key-claims.js';
 import { frameLimit } from '../public/lib/frame-pacer.js';
@@ -53,7 +55,8 @@ const qP = new URLSearchParams(location.search), forceLow = qP.get('lowspec') ==
 // The lowest preset (public/lib/lite.js, set in index.html): a cap on the pixels drawn, plainer shaders and no multisampling.
 const lite = !!globalThis.__koopLite;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !lite, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Mn(devicePixelRatio, forceLow ? .85 : 1.5)); renderer.setSize(innerWidth, innerHeight);
+// Lite chooses its pixel budget in begin(). Don't allocate a full 1.5x viewport just to discard it.
+if (!lite) { renderer.setPixelRatio(Mn(devicePixelRatio, forceLow ? .85 : 1.5)); renderer.setSize(innerWidth, innerHeight); }
 // Three asks the driver for these five upload settings at the first copy between textures, unless it has set them itself. Asked in play the answer
 // waits for everything the graphics card still has to do (1.5 s in the first frame on a busy Mac). They all start at 0: said once, never asked.
 for (const setting of [0xcf2, 0xcf3, 0xcf4, 0x806d, 0x806e]) renderer.state?.pixelStorei?.(setting, 0); // UNPACK_ROW_LENGTH, SKIP_ROWS, SKIP_PIXELS, SKIP_IMAGES, IMAGE_HEIGHT
@@ -63,6 +66,7 @@ for (const setting of [0xcf2, 0xcf3, 0xcf4, 0x806d, 0x806e]) renderer.state?.pix
   renderer.gpuName = String(gl.getParameter?.(gl.getExtension('WEBGL_debug_renderer_info') ? 0x9246 : 0x1f01) || ''); } // public/mobile/mobile.js
 // Before the first shader. Without the module (offline, an old copy) the page still runs, as Low.
 if (lite || renderer.isWebGLRenderer && weakChip(renderer)) await import(/* @vite-ignore */ new URL('lib/lite.js', D.baseURI).href).then(m => m.begin(renderer)).catch(console.warn);
+if (lite) renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .56;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap was removed in three r18x (it fell back to PCF with a warning)
 const CAMERA_NEAR = .3, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, CAMERA_NEAR, 24e3);
@@ -136,10 +140,11 @@ try {
   initTerrainOverview(manifest.grid, overviewBuf);
   farShadow = (await farMod)?.createFarShadow?.({ THREE, scene, sun, renderer, version: () => streamer?.committedCount });
   await step(UI.st[0], .5);
-  const terrainOverview = buildTerrainOverview(scene, renderer.isWebGLRenderer && renderer.getContext().getExtension('WEBGL_multi_draw'));
+  const multi = renderer.isWebGLRenderer && renderer.getContext().getExtension('WEBGL_multi_draw');
+  const terrainOverview = buildTerrainOverview(scene, multi);
   hanRiver = (await hanMod)?.default(hanRiverDeps()).buildHanRiverSystem(scene, manifest.origin, undefined, renderer, camera.position) ?? null; // without it the game runs with no river
   await step(UI.st[1], .6);
-  streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias);
+  streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias, multi);
   coll = streamer.collider;
   for (const z of manifest.zones || []) {
     coll.addExtra((z.b || []).map(a => {
@@ -164,11 +169,8 @@ try {
     renderer, scene, camera, sky, sun, sunDir, hemi, streamer, overviewMaterial: terrainOverview?.mat,
     landmarks: { setTod: p => R.landmarks?.setTod?.(p), setCutaway: on => R.landmarks?.setCutaway?.(on) }, onToast: toast, here: () => toLL(P.x, P.z),
   });
-  await tiles;
-  await step(UI.st[3], .9);
-  map = makeMap(manifest, streamer, UI.map);
-  // Apply the requested preset before shader warm-up, even on desktop
-  // where the touch module remains lazy.
+  // Leave the requests in flight, but select the preset before yielding.
+  // Even a cached grid resumes at the first await in runTJ to build its mesh.
   if (forceLow || lite) env.setQuality('low', false, true);
   else { // The menu (public/ui/menu.js) loads only after Start. Make its choice of a saved preset, or Low on touch screens and weak Intel
     // chips, here, so the shaders built while loading already have its lights and shadows; otherwise Low built them all twice.
@@ -176,6 +178,9 @@ try {
     const touch = qP.get('touch') === '1' || qP.get('touch') !== '0' && matchMedia?.('(pointer: coarse)').matches;
     if (['high', 'med', 'low'].includes(q)) env.setQuality(q, false, true); else if (!q && (touch || weakChip(renderer, D))) env.setQuality('low', false, true);
   }
+  await tiles;
+  await step(UI.st[3], .9);
+  map = makeMap(manifest, streamer, UI.map);
 } catch (e) { $('ld-status').open = true; $('ld-scene').textContent = '불러오지 못했습니다'; $('lmsg').textContent = (boot.ui?.st[8] || '') + e.message; console.error(e); throw e; }
 
 const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
@@ -275,7 +280,7 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
   mergeSubwayStations, getRoofProgress, updateCamera, updateHud, fleet, traffic, avatar, weather, subway,
   quests, zones, landmarks, () => univOnline, ensureFleet, a => { streetProps = a; }, () => streetProps,
   assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, p => { photo = p; }, border,
-  () => !contextLost && !photo && !changingWorld, (dt, fdt) => piece('world', stepWorld, dt, fdt, 0),
+  () => !contextLost && !photo && !changingWorld, (dt, fdt, whole) => piece('world', stepWorld, dt, fdt, 0, !whole),
 ])));
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => {
   const load = () => getLazy().then(L => L[k]());
@@ -799,7 +804,11 @@ const upSun = (x, y, z) => {
   placeSun(sun, sunDir, x, y, z, g, alt, S, st.mode === 'fly');
   farShadow?.update(x, g, z, alt, sunDir);
 };
-let flightGlow, loadingGlow, cityBlocks, loadingBlocks;
+const updateNightRoads = nightRoads(scene, async cancelled => {
+  const { flightLights } = await modelModule('app-ext/flight-lights.js')();
+  if (!cancelled()) return flightLights(manifest.mapRoads, heightAt, coverAt, nightUniform, { value: 0 }, { THREE, bridgeSurfaceAt, cancelled });
+});
+let cityBlocks, loadingBlocks;
 // Depth is finest just behind the near plane. At 30 cm two surfaces 2 km away have to lie a metre apart to keep their order, so bridges,
 // lane paint and tower walls flickered in flight. In open air the plane moves out to 2.4 m, in steps so that it rarely changes.
 // Below 30 m trees, poles and wires are close. 2.5: the corners of a wide picture reach that much further than its middle.
@@ -817,26 +826,14 @@ const upFog = h => {
   if (camera.near !== near) { camera.near = near; upCam(); }
   const alt = Mx(0, h); scene.fog.near = (env?.fogNear ?? 260) + alt * 2.5; scene.fog.far = (env?.fogFar ?? 5800) + alt * 6; env?.setAltitude(alt);
   const light = nightUniform.value;
-  if (alt > 75 && light > .44 && manifest?.mapRoads && !loadingGlow) {
-    loadingGlow = modelModule('app-ext/flight-lights.js')().then(async ({ flightLights }) => {
-      flightGlow = await flightLights(manifest.mapRoads, heightAt, coverAt, nightUniform, { value: 0 }, { THREE, bridgeSurfaceAt });
-      scene.add(flightGlow);
-    }).catch(e => console.warn('Seoul road lights', e));
-  }
-  const overSeoul = Ma(camera.position.x) < 24000 && Ma(camera.position.z) < 24000;
+  const distance = Mx(Ma(camera.position.x), Ma(camera.position.z)), overSeoul = distance < 24000;
+  if (manifest?.mapRoads) updateNightRoads(distance, alt, light);
   if (!loadingBlocks && overSeoul && light > .44 && alt > 60 && streamer?.hlod) {
     loadingBlocks = Promise.all([modelModule('app-ext/night-buildings.js')(), getJ(assetUrl('data/seoul-night-buildings.bin'), 'arrayBuffer')])
       .then(([m, buf]) => { cityBlocks = m.nightBuildings(scene, streamer.hlod, buf, heightAt, { THREE, planes, inSphere, ROOF_PALETTE, CHUNK_SIZE }); })
       .catch(e => console.warn('Seoul night buildings', e));
   }
   cityBlocks?.update(camera.position, overSeoul && light > .44 && alt > 80);
-  if (flightGlow) {
-    flightGlow.visible = light > .44 && alt > 100 && Ma(camera.position.x) < 30000 && Ma(camera.position.z) < 30000;
-    const u = flightGlow.material.uniforms;
-    u.time.value = performance.now() * .001;
-    u.altitude.value = alt;
-    u.horizon.value = scene.fog.far;
-  }
   const tf = Mx(24e3, alt * 10); if (Ma(camera.far - tf) > 25) { camera.far = tf; upCam(); }
 };
 let vistaT = 0, camSY = NaN;
@@ -975,8 +972,7 @@ function updateHud(dt) {
 await step(UI.st[4], .96);
 await streamer.ensurePbrTextures();
 const cA = zones.sharedAssets?.(), M = streamer.mats;
-zeroHitch.prewarmShaders([M.wall, M.glass, M.shop, M.road, M.tree0, M.tree1, M.trunk, streamer.hlod?.mat, cA?.bldgMat],
-  [...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap]);
+zeroHitch.prewarmShaders([...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap]);
 if (!firstPin?.defer) { streamer.update(P, null, true, camera); zones.update(P); }
 updateHud(1);
 
@@ -1058,6 +1054,7 @@ function enterCity(pk, bs, named, loading) {
     catch (e) { console.warn('[shell]', e); }
     const fallback = hideStandIn(skins.casual, avatar);
     clock._t = performance.now();
+    zeroHitch.cover(true);
     requestAnimationFrame(loop);
     // 로딩 화면은 셰이더 준비로 빠진 물체 없이 두 번 그리면 걷는다.
     await zeroHitch.whenWhole();
@@ -1078,7 +1075,7 @@ function enterCity(pk, bs, named, loading) {
     }
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
     const enter = () => {
-      frameWork.cover(0);
+      frameWork.cover(0); zeroHitch.cover(false);
       loading.style.display = 'none'; playBegins();
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
@@ -1116,7 +1113,8 @@ const propNames = [], keepBody = steadyBody({ st, vel: velVec, camera, car: C })
 function stepFlightFx(dt) {
   if (flightFx?.update(dt, st.mode === 'fly', P, st.flyVel, skimY, FLY_MAX, env.tod === 'night')) toast('💥 소닉붐! 베이퍼 콘 (마하 0.82)', 'tip');
 }
-function stepWorld(dt, fdt, live) {
+const cityT = cityTime();
+function stepWorld(dt, fdt, live, brief) {
   if (border.busy || changingWorld) return;
   const prevX=P.x, prevY=P.y, prevZ=P.z;
   syncTime();
@@ -1186,7 +1184,11 @@ function stepWorld(dt, fdt, live) {
     person.rotation.set(0,st.yaw,0);
   }
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) piece('walk', updateWalk, dt, palaceGuide?.forward(dt)); else if (st.mode === 'fly') piece('fly', updateFly, dt);
-  part('fleet', fleet, dt, keys, velVec); part('racing', R.racing, dt, env.tod); part('traffic', traffic, dt, P, C.pos, R.npc); if (st.seat?.late) piece('seat', st.seat.late, dt);
+  part('fleet', fleet, dt, keys, velVec); part('racing', R.racing, dt, env.tod);
+  // On the road the other cars move as finely as one's own. So does the car or helicopter that carries the player.
+  const carT = cityT.cars(dt, brief && st.mode !== 'drive' && !traffic.riding && !st.seat);
+  if (carT || !brief) part('traffic', traffic, carT, P, C.pos, R.npc);
+  if (st.seat?.late) piece('seat', st.seat.late, dt);
   if (border.needed(P.x,P.z,true)) {
     const target = P.clone();
     P.set(prevX,prevY,prevZ);
@@ -1207,7 +1209,12 @@ function stepWorld(dt, fdt, live) {
   part('avatar', avatar, dt, st, fleet, velVec);
   if (live && st.mode === 'drive') setReading($(HP[15]), String(Ma(Mr(C.speed * 3.6))));
   piece('flight', stepFlightFx, dt);
-  piece('camera', updateCamera, dt); st.window?.(1); flightFx?.shakeCam(camera); part('streamer', streamer, P, st.seat?.vel || velVec, false, camera); part('zones', zones, P); part('landmarks', landmarks, P, camera, clock.elapsedTime);
+  piece('camera', updateCamera, dt); st.window?.(1); flightFx?.shakeCam(camera); part('streamer', streamer, P, st.seat?.vel || velVec, false, camera);
+  // Turns that only move the player end here, with the next street on its way. The city catches up in one go: its people know long turns, everything else gets at most 100 ms.
+  const all = cityT.rest(dt, brief);
+  if (brief) return;
+  dt = Mn(.1, all);
+  part('zones', zones, P); part('landmarks', landmarks, P, camera, clock.elapsedTime);
   if (live) part('river', hanRiver, clock.elapsedTime, su.sunPosition.value, env.tod, isLow(), weather, env.sunShade);
   part('streetlights', R.streetlights, dt, P, env.tod); part('busStops', R.busStops, dt, P, env.tod); part('rooftops', R.rooftops, dt, P, env.tod);
   part('mountainDecks', R.mountainDecks, dt, P, env.tod); part('tunnels', R.tunnels, dt, P, env.tod);
@@ -1226,7 +1233,7 @@ function stepWorld(dt, fdt, live) {
       palaceRetry = performance.now()+30000;
     });
   }
-  if (live) part('online', univOnline, dt); part('quests', quests, dt); part('npc', R.npc, dt, P, env.tod, weather.mode);
+  if (live) part('online', univOnline, dt); part('quests', quests, dt); part('npc', R.npc, all, P, env.tod, weather.mode);
 }
 
 // The loading overlay hands off to this loop once, after the citizen is ready.

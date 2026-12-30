@@ -531,6 +531,14 @@ Search for Chongjin Theatre to start on the forecourt near the shore. Walk betwe
 
 The [mapped outline](https://www.openstreetmap.org/way/1150527799), [front elevation](https://m.news.nate.com/view/20211002n02393) and [overhead view](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/zoominnk-09282023095612.html) guide the shape and roof placement. The tile loses one ordinary building and twenty estimated infills across the forecourt. The 24.92 m height, step dimensions, second drum, stage doors and planting layout are estimates. Door hardware, glazing bars, cladding joints and rails load on approach.
 
+### 의주군 어적도 살림집 / Eojeok Island Apartments, Uiju
+
+**의주군 어적도 살림집**을 찾으면 붉은 지붕 사이로 난 골목에 도착한다. 가장 높은 집 왼쪽 계단 옆에서 날이 맑으면 낮에 자전거에 바람을 넣는 주민을 볼 수 있다. 기둥 사이를 지나 반대쪽 계단으로 나가거나, 건물 앞 큰길을 따라 서쪽 두 동을 찾아갈 수 있다. 위치는 추정했다.
+
+Search for **Eojeok Island Apartments, Uiju**. Look for the bicycle beside the left steps of the tallest block. In dry daylight a resident works a hand pump there. Walk through the open bays to the steps on the other side or follow the main street west to two more blocks. The location is approximate.
+
+[사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#eojeok)
+
 ### 김책역 북쪽 빨래터와 김책시장 북쪽 기와골목 / Two walks in Kimchaek
 
 **김책역 북쪽 빨래터**에서 물길을 따라 다리 쪽으로 걸어가 보자. 빨랫돌에 앉은 두 사람은 서로 다른 박자로 빨래를 문지른다. 조금 더 가면 두 사람이 천의 양쪽 끝을 잡고 있다. 겨울에는 물가에 얇게 얼음이 언다.
@@ -542,6 +550,14 @@ Search **Riverside Washing Stones, Kimchaek** and follow the shallow stream towa
 At **Tiled Lane, Kimchaek**, cross to the white wall and walk in through the open gate. Look for straw on the tiles, two sets of stone steps and a green bicycle behind the red pennant. The people at both stops appear in dry weather from 7 am until 6 pm, outside winter.
 
 [김책의 빨래터와 기와골목 사진 / Photographs and placement](NORTH_PHOTOS.md#kimchaek-walks)
+
+### 길주읍 북쪽 개울다리 / Stream Bridge North of Kilju
+
+**길주읍 북쪽 개울다리**를 찾으면 수확한 밭과 개울 사이에 선다. 비탈길을 따라 올라가 난간 옆으로 건너거나, 아래로 돌아 교각 사이로 난 자갈길을 걷는다. 맑은 낮에는 물가에 주민 두 사람이 서 있고 양쪽에서 자전거가 지나간다. 위치는 추정했다.
+
+Search for **Stream Bridge North of Kilju**. Walk up to the rail or take the gravel path below the deck. In dry daylight look for two neighbours by the channel and cyclists crossing in opposite directions. The location is approximate.
+
+[사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#kilju)
 
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
 
@@ -921,6 +937,16 @@ The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors
 
 Search for **Potato Fields, Taehongdan** and follow the tyre marks downhill. White flowers fill the rows beside a blue tractor in summer. In autumn, walk behind the red digger to see its open belt. On dry days a worker in a straw hat holds a sack open and picks up potatoes. The machinery and sacks stay after dusk. In spring and after the autumn harvest, only the ridges and tracks remain. [Field photographs and placement](NORTH_PHOTOS.md#taehongdan)
 
+### 신도군 비단섬 갈대밭 / Pidan Island reed beds in Sindo County
+
+**신도군 비단섬 갈대밭 (위치 추정)**에서 물길을 따라가면 이중 수문과 작은 콘크리트 다리가 보인다. 다리 건너편 양수장에는 갈대로 엮은 울타리와 손수레가 있다. 녹색 트랙터 옆을 돌아 마당으로 들어가거나, 흙길의 바퀴 자국을 따라가 보자. 베었던 자리에는 봄에 새순이 돋고 가을에는 이삭이 핀다. 늦가을부터 겨울에는 길 옆에 갈단을 묶어 세워 둔다.
+
+물길과 다리, 양수장 자리는 지도에서 가져왔다. [사진과 위성 영상](NORTH_PHOTOS.md#sindo)을 바탕으로 갈대밭 범위와 수문, 건물 정면과 기계 배치를 추정했다. 갈단의 수와 수확 시기는 장면 연출용이다.
+
+Look up **Reed beds on Pidan Island, Sindo (approximate location)**. Follow the water to a pair of sluice gates and a concrete bridge. Across the road, a handcart stands beside a reed screen at the pumping station. Walk past the green tractor into the yard or follow the wheel ruts along the bank. New shoots rise from the cut patch in spring. The reeds flower in autumn. Sheaves stand beside the track from late autumn through winter.
+
+The watercourse, bridge and pumping station follow the map. The reed bed boundaries, gates, facade and placement of equipment are estimates based on [photographs and satellite imagery](NORTH_PHOTOS.md#sindo). The number of sheaves and harvest dates are illustrative.
+
 ### 만포 포상 농로 / Posang Farm Track, Manpo
 
 **만포 포상 농로**를 검색하면 달구지가 보이는 길에 선다. 채소 이랑 사이로 들어가면 누운 황소의 코뚜레에서 마부의 손을 지나 짐칸에 묶인 고삐가 보인다. 맑은 낮에 사람들이 포대를 든 채 잠시 쉬고, 밤이 되거나 비나 눈이 오면 달구지만 남는다. 농로를 따라가다 보면 굽은 길에 맞춰 이랑의 방향이 달라진다. 가을에는 베어 낸 옥수숫대를 묶어 밭에 세워 두고 겨울에는 그루터기와 마른 잎이 남는다.
@@ -955,6 +981,136 @@ Search for **Taebong Pavilion, Haeju** on the path from Puyong. Step onto the st
 - [책장 사진 / Lending shelf](NORTH_PHOTOS.md#haeju-books)
 - [정류장 / Shelter](NORTH_PHOTOS.md#haeju-stops)
 
+### 라진 청록색 상가 / Turquoise Shops, Rajin
+
+**라진 청록색 상가**를 검색한 뒤 가로수를 지나 흰 기둥 사이로 들어간다. 둥근 채광창이 세 개 있는 쪽은 직매점이다. 진열대 안의 병과 통조림, 사과 상자와 빨간 바늘이 달린 저울을 살펴볼 수 있다. 옆 문으로 들어가면 의자 네 개가 거울 앞에 놓인 리발소가 있다. 오전 8시 반부터 오후 6시 사이에는 이발사가 빗과 이발기로 머리를 다듬는다. 비가 내려도 가게 안에서는 일을 계속한다.
+
+맑은 낮에는 푸른 가방을 단 자전거가 지나간다. 해가 지면 가게 안 형광등과 가로등에 불이 켜진다. 상가 모퉁이를 돌아가면 복숭아색 살림집의 발코니와 초록 지붕이 보인다. [지도와 사진](NORTH_PHOTOS.md#rajin-jade)에서 건물 두 채의 윤곽과 거리의 생김새를 참고했다. 이 거리에 사진 속 가게가 있던 위치와 간판, 영업시간, 실내 구성은 추정했다.
+
+Search for **Turquoise Shops, Rajin**. Walk past the street trees and through the opening between the white pillars. Three arched fanlights mark the shop. Look for rows of bottles and tins behind glass, crates of apples and a red needle on the dial of the scale. The next doorway leads to four chairs facing the mirrors in the barbershop. Between 8:30 am and 6 pm the barber trims a customer's hair with a comb and clippers, even in the rain.
+
+A cyclist with a blue bag passes in dry weather. The shop lights and street lamps come on at dusk. Turn the corner for a view of the balconies and green roof of the peach apartment block. The [map and photographs](NORTH_PHOTOS.md#rajin-jade) inform the outlines of two buildings and the appearance of the avenue. The match between the street photo and this block, signs, opening hours and interior layout are estimates.
+
+### 회령 음식점거리 / Hoeryong Food Street
+
+**회령 음식점거리**를 검색하면 돌 벤치와 가로수 사이 넓은 보도에 선다. 둥근 창을 따라 걷다 보면 붉은 바탕에 노란 글씨로 **국수집**이라 적힌 간판이 나온다. 세 계단을 올라 안으로 들어가면 숟가락과 젓가락, 랭면과 반찬을 차려 놓은 둥근 상이 있다.
+
+오전 10시 반부터 오후 7시까지 안쪽 조리대에서 국수를 누르는 모습을 볼 수 있다. 손잡이가 내려갈 때 솥 위로 면발이 떨어지는 곳을 살펴보자. 맑은 날에는 바깥 벤치에서 책을 든 손님과 가방을 든 사람이 이야기를 나눈다. 길 양쪽 끝에는 기초식품, 백살구공장, 고려약공장을 가리키는 파란 표지판이 있다. [거리와 음식 사진](NORTH_PHOTOS.md#hoeryong-food)을 바탕으로 가게 위치와 실내, 작업 모습과 시간대를 추정했다.
+
+Search for **Hoeryong Food Street**. Follow the round windows past the stone benches to the red sign reading **국수집**. Climb three steps and look for the cold noodles and side dishes on a round table. Between 10.30 am and 7 pm, watch the cook lower the handle of a noodle press over the pot.
+
+On dry days two people chat by the benches. Look for the book and the handled bag. The three blue arrows along the street point to a food plant, a white apricot factory and a traditional medicine factory. Individual doors, interiors, working hours and the people are interpretations based on the [reference photos](NORTH_PHOTOS.md#hoeryong-food).
+
+### 세포등판 목장 / Sepho Tableland Farm
+
+**세포등판 목장**을 검색하면 살림집과 붉은 우리 사이에 선다. 가운데 축사의 열린 통로를 지나면 흙길 양쪽으로 지붕을 씌운 건초 저장고가 보인다. 풀밭 한쪽에서 일꾼이 갈퀴로 풀을 모으고 맞은편에서 양떼가 풀을 뜯는다. 흰 말뚝 사이로 난 틈을 통해 울타리 밖으로도 나갈 수 있다. 봄부터 가을까지 날이 갠 낮에 들러 보자. 양의 앞을 가로막으면 걸음을 멈추고, 길을 비켜 주면 다시 걷는다.
+
+[지도와 사진](NORTH_PHOTOS.md#sepho-tableland)에서 확인한 곳은 ㄷ자 건물 세 채와 맞은편 작은 집 세 채가 있는 터다. 이 건물들의 정확한 용도와 동물 종류는 확인되지 않아 지도에 위치 추정으로 표시했다.
+
+Search for **Sepho Tableland Farm** to stand between the houses and the red pens. Walk down the middle of the open barn and turn at the feeding troughs to look along the stalls. There are covered hay stores on both sides of the track beyond the barn. Visit in fair weather during the day from spring to autumn to see a worker raking grass. Step in front of the sheep near the white fence. They wait, then move on when you step aside.
+
+[The map and photographs](NORTH_PHOTOS.md#sepho-tableland) show the setting for the three U-shaped buildings and the three smaller buildings opposite. The pin says approximate location because the exact use of each building and the animals kept here are uncertain.
+
+### 개성 북안동 기와골목 / Buk-an-dong Tiled Alley, Kaesong
+
+**개성 북안동 기와골목**으로 가면 돌길이 갈라지는 삼거리 앞에 선다. 건너편 나무 대문을 지나면 작은 뜰과 세 면의 살창, 안채로 올라가는 돌계단이 보인다. 맑은 낮에는 두 학생이 돌길을 따라 걷는다. 학생들 앞으로 다가가면 잠시 멈춰 길을 내준다. 잎이 나는 철에는 안마당에서 화분에 물을 주는 사람도 만날 수 있다.
+
+집 열세 채와 길은 [지도와 사진](NORTH_PHOTOS.md#pukan-lane)을 참고했다. 담과 대문의 모양, 집 안쪽 풍경과 사람들은 개성 옛 시가지의 생활을 상상해 만든 장면이다.
+
+Search for **Buk-an-dong Tiled Alley, Kaesong**. Cross the junction and walk under the timber gate to a small courtyard surrounded on three sides by lattice doors. Two pupils walk the lane on dry days. They wait if you step in front of them. Look for someone watering the pots when the courtyard tree is in leaf.
+
+[Maps and photographs](NORTH_PHOTOS.md#pukan-lane) informed the lane and thirteen buildings. The gates, household details and people are an interpretation of daily life in the old city.
+
+### 락원군 어촌문화주택지구 / Fishing Village Housing District, Ragwon County
+
+**락원군 어촌문화주택지구**를 검색하면 바닷가 도로에 도착한다. 길 건너 붉은 지붕 세 채 가운데 집은 현관이 열려 있다. 부엌의 솥과 찬장을 둘러보고 바닷가로 돌아와 다섯 단을 내려가면 어선이 보인다. 서쪽 언덕에는 둥근 흰 건물이 있다. 현관 위를 올려다보면 들보 사이로 청록색 채광창이 보인다.
+
+비나 눈이 오지 않는 날 오전 7시부터 오후 5시 반까지 어선 위에서 두 사람이 통발 모양의 양식망을 건져 올린다. 위쪽 산책로에서는 부표를 나르는 손수레가 사람을 만나면 멈춰 선다. 두 방파제와 잔교도 걸을 수 있다. [항구와 주택 사진](NORTH_PHOTOS.md#ragwon-bay)을 참고했다. 집을 배치한 자리와 가구, 작업 풍경과 시간은 게임을 위해 구성했다.
+
+Search for **Fishing Village Housing District, Ragwon County**. Cross the coast road and step into the middle of the three red-roofed houses. Follow the path back to the sea and descend five steps to the boat. Look up from the entrance of the round hall on the western slope to see the turquoise roof glazing between the beams.
+
+On dry days between 7 am and 5:30 pm, two workers lift lantern nets beside the boat. On the upper promenade a handcart carrying floats stops for visitors. Both breakwaters and the two inner piers are walkable. See the [photographs and map notes](NORTH_PHOTOS.md#ragwon-bay) for the sources. The individual plots, furnishings, people and hours are interpretations for the game.
+
+### 부전고원 배추밭길 (위치 추정) / Pujon Highlands Cabbage Fields (approximate location)
+
+**부전고원 배추밭길 (위치 추정)**을 검색하면 함경남도 부전군 이팔리의 흙길에 도착한다. 수레바퀴 자국을 따라 언덕으로 오르면 두 줄로 늘어선 집들이 보인다. 창고 옆 사다리를 지나 전봇대가 선 골목을 걸어 보자.
+
+여름과 가을에 비나 눈이 내리지 않으면 오전 7시부터 오후 5시 반까지 밭에서 일하는 사람과 소달구지가 나온다. 배추를 두 손으로 들어 살피는 동안 소는 고개를 숙이고 귀를 움직인다. 겨울에는 이랑만 남는다. [이팔리 지도와 부전군 사진](NORTH_PHOTOS.md#pujon-cabbage)을 참고했다. 사진을 찍은 밭의 정확한 위치는 확인하지 못했다.
+
+Search for **Pujon Highlands Cabbage Fields (approximate location)**. Follow the cart tracks uphill in Ipal-ri, Pujon County, South Hamgyong. Two rows of buildings stand above the beds. Pass the ladder by the storehouse and turn into the lane beneath the power lines.
+
+In dry summer and autumn weather from 07:00 to 17:30, a worker turns a cabbage in both hands beside a loaded cart. Look for the ox lowering its head and flicking its ears. Only the furrows remain in winter. See the [map and photographs](NORTH_PHOTOS.md#pujon-cabbage). The photographs do not establish which field this was.
+
+### 평양 혁신역 출근길 / Morning at Hyoksin Station, Pyongyang
+
+**평양 혁신역 출근길**을 검색하면 역 앞 보도에서 커다란 시계와 세 개의 역명판이 보인다. 앞으로 걸어가면 두 줄 사이로 현관까지 갈 수 있다. 시곗바늘은 게임 시각에 맞춰 움직인다.
+
+겨울을 제외하고 비나 눈이 오지 않는 아침 6시 45분부터 8시 45분까지 열두 명이 작은 붉은 기를 흔든다. 여름에는 반소매와 흰 구두를 착용한다. [사진과 지도](NORTH_PHOTOS.md#hyoksin-morning)를 바탕으로 게임에 맞춰 시간과 동작을 정했다. 지하 승강장으로 내려갈 수는 없다.
+
+Search for **Morning at Hyoksin Station, Pyongyang**. Look up from the pavement to see the three name panels and a clock that keeps game time. Walk between the two rows and into the vestibule.
+
+On dry mornings outside winter, twelve people wave small red flags from 06:45 to 08:45. Look for short sleeves and white shoes in summer. The gestures and hours are an interpretation of the [street photographs](NORTH_PHOTOS.md#hyoksin-morning). The walk ends at the inner doors.
+
+### 강계 장자강 선착장 (위치 추정) / Jangja River Landing, Kanggye (approximate location)
+
+**강계 장자강 선착장 (위치 추정)**을 검색하면 인풍원 아래의 강변 산책로가 나온다. 벤치 옆 난간이 끊긴 곳에서 계단을 내려가면 강에 뜬 식당이 보인다. 다리 두 곳 중 한 곳으로 들어가 맞은편 창가까지 걸어가 보자.
+
+오전 11시부터 오후 2시까지, 오후 5시부터 9시 30분까지는 분홍색 옷을 입은 종업원이 두 손님에게 차를 낸다. 오후 6시가 되면 배 옆을 따라 흰 줄에 불이 들어온다. [강계의 강변과 다른 식당 사진](NORTH_PHOTOS.md#jangja-landing)을 바탕으로 선착장 위치와 실내를 추정했다. 시간은 게임에 맞춰 정했다.
+
+Search for **Jangja River Landing, Kanggye (approximate location)**. Follow either staircase beside the benches down from Inpung Health Complex. Cross a gangway and walk through the dining room to the windows overlooking the river.
+
+A server in pink pours tea for two guests between 11:00 and 14:00 and again from 17:00 until 21:30. At 18:00 a white stripe lights up along the hull. The mooring and room layout are interpretations of the [riverbank and dining photographs](NORTH_PHOTOS.md#jangja-landing). The hours follow the game clock.
+
+### 양덕 온정리 붉은지붕길 (위치 추정) / Red Roof Lane, Onjong-ri, Yangdok (approximate location)
+
+**양덕 온정리 붉은지붕길 (위치 추정)**을 검색하면 여덟 동이 들어선 비탈길에 도착한다. 두 현관의 높이가 달라 건물 한 채에도 용마루가 두 개씩 보인다. 흰 담 너머 꽃밭을 지나 양쪽 계단으로 올라갈 수 있다.
+
+겨울을 제외하고 비나 눈이 오지 않는 날 오전 9시부터 오후 4시까지는 꽃줄을 두른 이삿짐차 앞에서 주민들이 장구와 꽹과리를 치고 꽃다발을 흔든다. 소리는 없다. 날이 궂으면 빨래를 걷고 해가 지면 현관에 불이 들어온다. 이사 풍경은 [양덕군의 여러 마을 사진](NORTH_PHOTOS.md#onjong-lane)을 한 마당에 모아 재구성했다.
+
+Search for **Red Roof Lane, Onjong-ri, Yangdok (approximate location)**. The eight blocks climb the hillside. Each pair of entrances has separate stairs and stepped roof ridges. Look for the round vents above the doors and the rows of flowers behind the low walls.
+
+From 09:00 to 16:00 on dry days outside winter, three neighbours greet a flower-trimmed lorry with a janggu, a small gong and a bouquet. The performance is silent. Washing comes in when it rains and porch lights come on at 18:00. The courtyard brings together scenes in [photographs of several Yangdok villages](NORTH_PHOTOS.md#onjong-lane).
+
+### 강령군 등암리 은정차밭 (위치 추정) / Unjong tea fields, Tungam-ri, Kangryong (approximate location)
+
+**강령군 등암리 은정차밭 (위치 추정)**을 검색하면 농로와 맞닿은 밭에 도착한다. 오르막길 두 갈래로 차나무 서른 줄 사이를 오갈 수 있다. 겨울에도 잎이 남고 가을에는 흰 꽃과 둥근 열매가 보인다.
+
+겨울을 제외하고 비나 눈이 오지 않는 날 오전 7시 30분부터 오후 4시 30분까지 두 사람이 첫 이랑에서 찻잎을 딴다. 목도리를 두른 사람과 파란 옷을 입은 사람이 서로 다른 박자로 움직인다. 작업대의 광주리와 보온병은 [사진을 바탕으로 재구성한 장면](NORTH_PHOTOS.md#tungam-tea)에 더한 소품이다.
+
+Search for **Unjong tea fields, Tungam-ri, Kangryong (approximate location)**. Two climbing paths cross thirty rows of tea. The bushes stay green in winter. Look for white flowers and round fruit in autumn.
+
+On dry days outside winter, two people pick tea between 07:30 and 16:30. Watch each hand carry a shoot from the first row to a hanging basket. The flask and baskets on the bench are part of the [reconstruction](NORTH_PHOTOS.md#tungam-tea).
+
+### 개성 고려박물관 옆 인삼밭 / Ginseng field by the Koryo Museum, Kaesong
+
+**개성 고려박물관 옆 인삼밭**을 검색하면 돌담 안쪽 흙길에 도착한다. 대문으로 들어오면 작업대 너머로 멍석을 걷어 놓은 인삼밭이 보인다. 두둑 사이를 따라가거나 돌담의 샛문으로 나가 박물관 쪽 길로 돌아갈 수 있다.
+
+여름에는 잎 위에 붉은 열매가 달리고 가을에는 잎이 노랗게 물든다. 겨울에는 해가림틀과 두둑이 남는다. 겨울을 제외하고 비나 눈이 내리지 않는 날 오전 9시부터 오후 4시 30분 전까지 작업대에서 두 사람이 인삼 뿌리를 살펴본다. [장소와 사진 자료](NORTH_PHOTOS.md#kaesong-insam)
+
+Search for **Ginseng field by the Koryo Museum, Kaesong**. Enter through the double gate, look past the bench under the raised mat and walk between the beds. The second opening in the wall leads back to the museum road.
+
+Look for red berries in summer and yellow leaves in autumn. The shade frames and earth ridges stay in winter. Outside winter, two people examine forked roots from 9 am to 4:30 pm on dry days.
+
+### 단천시 금골1동 비탈길 (위치 추정) / Kumgol 1-dong hillside, Tanchon (approximate location)
+
+**단천시 금골1동 비탈길**을 검색하면 비탈길이 갈라지는 곳에 도착한다. 식료품점에서 모퉁이를 돌아 파란 단물 매대를 지나면 살림집 현관으로 오르는 돌계단이 나온다. 큰길 건너편에서는 층이 진 화단과 지붕을 한눈에 볼 수 있다.
+
+오전 8시부터 오후 5시 전까지 폭풍이 없으면 매대에서 잔을 닦는 사람과 보도를 쓰는 사람을 만난다. 밤에는 가로등과 창문에 불이 들어오고 겨울에는 지붕과 나무에 눈이 얹힌다. 건물과 매대의 위치는 추정했다. [거리와 사진 자료](NORTH_PHOTOS.md#kumgol-hillside)
+
+Search for **Kumgol 1-dong hillside, Tanchon**. Round the corner at the grocery, pass the blue drinks stall and climb the stone steps. Cross the street to see how the conifers and roof lines step up the hill.
+
+From 8 am to 5 pm, a vendor wipes a cup and a worker sweeps the pavement unless there is a storm. Lamps and windows light up at night. Look for snow on the eaves and trees in winter. The building and stall positions are approximate.
+
+### 해칠보 민박마을 (위치 추정) / Haechilbo homestay village (approximate location)
+
+**해칠보 민박마을**을 검색하면 중앙 건물로 이어지는 입구에 도착한다. 왼쪽으로 갈라지는 길 옆에 숙소 배치 안내도가 서 있다. 1번부터 6번까지는 두 출입문이 처마를 같이 쓰고 7번부터 20번까지는 대문과 텃밭이 하나씩 있다. 담을 따라 걸어가 대문 안쪽 돌계단으로 마루에 올라설 수 있다.
+
+겨울에는 빈 이랑, 봄에는 채소, 여름과 가을에는 해바라기가 보인다. 여름과 가을에 날이 개면 일부 마루에 옥수수와 고추를 펼친다. 저녁 6시부터 아침 6시까지 곳곳의 창에 불이 들어온다. 마을의 위치, 집과 텃밭의 크기, 방 번호와 출입문의 대응은 추정했다. [지도와 사진 자료](NORTH_PHOTOS.md#chilbo-courts)
+
+Search for **Haechilbo homestay village**. A sign by the steps of the central building shows the two lanes. The first six numbers come in pairs under shared roofs. Look for the number beside each door. Follow a low wall through an open gate and climb the steps to a veranda.
+
+The beds are bare in winter. Vegetables appear in spring and sunflowers follow in summer. In dry summer and autumn weather, some households put maize and peppers out to dry. A few windows glow from 6 pm to 6 am. The location, building dimensions and assignment of doors are estimates. [Maps and photographs](NORTH_PHOTOS.md#chilbo-courts)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
@@ -977,11 +1133,47 @@ Search for **Taechong-ri Houses, Unpha County** and look across the road at the 
 
 The 79 lots in the game follow the road grid and the grouping of red roofs visible from above. Their individual positions, number, contents and lighting are estimates. The old block on the northwest side keeps its mapped buildings. See the [photographs and placement notes](NORTH_PHOTOS.md#taechong-houses).
 
+### 광량만염전 / Kwangnyang Bay Salt Pans
+
+**광량만염전**을 찾으면 화도역 남쪽 소금밭의 흙길에 선다. 흰 버팀대가 줄지어 선 수로 오른편에는 짐자전거와 밀대를 든 염부가 있다. 비나 눈이 오거나 겨울이면 작업을 쉰다. 수로를 따라가서 왼쪽으로 돌면 손수레가 보인다. 열린 문을 지나 자루와 수문용 널빤지 사이로 들어갈 수 있다.
+
+Search for **Kwangnyang Bay Salt Pans** to reach the dirt track south of Hwado Station. Follow the ditch with the white braces. Look right for a bicycle and a worker drawing salt toward a pile. Work stops in winter, rain and snow. Turn left at the far end to find a barrow. Go through the open doors and walk between the sacks and the stacks of spare sluice boards.
+
+[사진과 추정 범위 / Photos and estimates](NORTH_PHOTOS.md#hwado-salt)
+
+### 희천려관 / Huichon Hotel
+
+**희천려관**을 고르면 주차장 쪽에서 현관을 바라본다. 분홍색 발코니가 세 줄로 이어지고 오른쪽 푸른 유리벽에 려관 이름이 금빛으로 쓰여 있다. 계단 왼쪽의 깃대에서 벽을 따라가면 아래층 창 너머로 주름진 커튼이 보인다. 양옆의 경사로로 올라 중앙 현관의 바둑판무늬 가리개 앞까지 갈 수 있다.
+
+[정면 사진](NORTH_PHOTOS.md#huichon)과 건물 외곽선을 참고했다. 층별 높이, 경사로와 화단의 치수, 뒷면과 옆면은 추정했다. 여름에 꽃이 피는 시기는 게임에서 정했다. 객실과 현관 안쪽은 들어갈 수 없다.
+
+Choose **Huichon Hotel** to face the pink balconies across the forecourt. Look for the gold lettering on the blue glass. Walk up the centre steps or follow the slopes on either side of the potted plants. From the landing you can see the woven screen, door pulls and the folds of the curtains.
+
+The [front photograph](NORTH_PHOTOS.md#huichon) and building outline guide the exterior. Storey heights, side and rear walls, ramps, planting and summer flowers are estimates. The doors stay closed.
+
+### 청산리 청산상점 / Chongsan Store, Chongsan-ri
+
+**청산리 청산상점**을 검색하면 길가 상점 앞에 도착한다. 간판은 붉은 글자 네 자를 따로 세웠다. 녹색 무늬 담을 따라 건물 뒤로 가면 박 넝쿨 아래 파란 문 다섯 개와 돌계단이 있다. 맞은편 살림집 벽 옆에는 고무신이 놓였다. 겨울이면 담 너머로 나뭇가지가 드러난다. 길 건너 늘어선 상록수를 따라 흰 탑이 있는 굽이까지 걸어갈 수 있다.
+
+비나 눈이 오지 않는 가을 오전 6시부터 오후 7시 전까지 길가에 옥수수 알곡을 펴 놓는다. 오전 8시부터 오후 5시 전까지는 상점 옆에서 모자를 쓴 주민이 갈퀴로 알곡을 뒤집는다. 안마당의 흰 울타리 아래에는 천을 펴고 옥수수 이삭을 널었다. 작업 시간과 위치는 추정이다. [참고한 사진과 추정 범위](NORTH_PHOTOS.md#chongsan-store)
+
+Search for **Chongsan Store, Chongsan-ri**. From the four red letters above the entrance, follow the scalloped wall into a lane. Five blue doors open towards a row of houses. Look under the roof tiles for gourds and along the opposite steps for shoes. The branches behind the wall are bare in winter. Follow the evergreens across the road to the white monument at the bend.
+
+In dry autumn weather between 6 am and 7 pm, look for the rows of kernels along the road and the ears on a folded cloth by the white fence. A local resident turns the grain beside the shop from 8 am until 5 pm. The work hours and location are estimates. [Reference photographs and map notes](NORTH_PHOTOS.md#chongsan-store)
+
 ### 온성 남양농장 / Namyang Farm, Onsong
 
 **온성 남양농장**을 찾으면 붉은 양개문이 달린 창고와 여물통이 보인다. 비나 눈이 내리지 않는 낮에는 마당에서 거위가 낟알을 줍는다. 천천히 다가가면 목을 세우고 몇 걸음 물러선다. 멀찍이 서서 기다리면 다시 모여든다. 가을에는 배추밭 옆에 볏가리가 생긴다. 싸리문 사이로 들어가면 흰 벽에 푸른 띠를 두른 살림집이 아홉 채다. 해가 드는 지붕에는 옥수수를 널어 놓았다.
 
 Search for **Namyang Farm, Onsong**. On dry days, geese peck at grain beside a trough and the red double doors of the storehouse. Walk closer and they raise their heads and back away. Give them room and they return. In autumn, look for rice stacks beside the cabbages. The gaps in the brush fence lead to nine white houses with blue trim and ears of maize drying on the roofs.
+
+### 안주 신안주청년역 / Sinanju Chongnyon Station, Anju
+
+**신안주청년역**을 찾으면 광장 건너편에 붉은 글자 여섯 자가 보인다. 맑은 낮에는 계단 왼편 짐수레 옆에 종이꾸러미를 든 사람이 서 있다. 여섯 단을 올라 매표창구 사이를 지나면 승강장이다. 흰 화단을 돌아보면 뒤쪽 벽에는 ‘신안주’ 세 글자만 붙어 있다. 해가 지면 통로 천장과 문설주에 불이 들어온다.
+
+Search for **Sinanju Chongnyon Station**. Look for the six red letters across the square. On a dry day, a passenger with a paper parcel waits beside the cart to the left of the steps. Climb six steps and walk between the ticket windows onto the platform. Turn by the white planters to read the shorter name on the wall facing the tracks. Lamps above the passage and beside the doors come on in the evening.
+
+[역의 앞뒤 사진과 추정한 부분 / Photographs and estimates](NORTH_PHOTOS.md#sinanju-station)
 
 ### 라진 해안공원 북문 / North entrance to Haean Park in Rajin
 
@@ -994,6 +1186,14 @@ Search **Haean Park, Rajin** to start on the approach from the square. Walk thro
 The path towards the sea forks around a rock garden. Both branches pass three diamond beds between rows of lamps. Flowers line the edges from spring to autumn. In winter look for the clipped hedges inside the pale kerbs.
 
 [사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#haean-gate)
+
+### 단천청년역 / Tanchon Chongnyon Station
+
+**단천청년역**에서 푸른 철책의 문을 찾아보자. 나무판을 밟고 선로를 건너거나 시계 아래로 들어가 매표구를 지나갈 수 있다. 통로 끝은 계단과 경사로가 있는 뒷길이다. 시계는 게임 속 시간을 가리킨다. 낮에 날이 개면 나무 의자에 앉아 표를 들여다보는 승객도 보인다.
+
+Search for **Tanchon Chongnyon Station**. At the gap in the blue fence, follow the planks across the rails or go under the clock. A ticket window faces the passage to the rear steps and ramp. The hands keep game time. In dry daylight a passenger on a wooden bench looks up from his ticket.
+
+[사진과 추정 범위 / Photos and estimates](NORTH_PHOTOS.md#tanchon-station)
 
 ### 라진 바닷가 부두 / Rajin Waterfront Landing
 
@@ -1011,6 +1211,16 @@ Search for **Majon Beach, Hamhung**. Stand on the sand with the wing emblem in f
 
 [사진과 추정한 부분 / Photographs and estimates](NORTH_PHOTOS.md#majon-guest-house)
 
+### 신포시 바다가양식사업소 / Sinpho City Offshore Farm
+
+**신포시 바다가양식사업소**를 찾으면 풍어동 앞바다의 안쪽 방파제에 선다. 낮은 턱 너머로 흰 작업선과 붉은 뱃전이 줄지어 보인다. 배가 매인 줄을 따라가 보면 옆구리에 단 타이어와 고물에 드러난 기관이 보인다. 맑은 낮에는 두 사람이 부두 작업대에서 채롱을 살핀다. 포장된 마당을 건너 긴 방파제로 나오면 다른 쪽 끝까지 걸을 수 있다.
+
+[현장 사진과 위성영상](NORTH_PHOTOS.md#sinpho)으로 확인한 곳은 방파제의 방향과 건물 정면이다. 건물 높이와 배 간격, 마당과 창고 뒤편, 작업 시간과 자세는 추정했다. 게임에서는 배에 타거나 양식장 안에 들어갈 수 없다.
+
+Choose **Sinpho City Offshore Farm** to stand above the inner basin. Look over the low kerb for the orange gunwales and the tyres hung from the workboats. In dry weather between 8 am and 5 pm, two workers examine a lantern net. Walk towards the round glass stair, past the drying racks, then follow the longer arm out to the concrete blocks on the seaward side.
+
+The two arms follow the [photographs and satellite views](NORTH_PHOTOS.md#sinpho). Heights, boat spacing, working hours, the yard and rear walls are estimates. The boats and buildings are exterior models.
+
 ### 라선 비파 유람선 선착장 / Bipa Sightseeing Pier, Rason
 
 **비파 유람선 선착장**을 검색하면 비파도다리 북쪽에 도착한다. 흰 물범상 옆에서 초록색 판자 길로 들어서자. 오른쪽 파란 난간이 끊긴 자리로 건너가 구명조끼 옆 계단으로 올라가면 바다와 다리가 보인다. 배는 매어 둔 상태로 선실 안에는 들어갈 수 없다.
@@ -1018,6 +1228,22 @@ Search for **Majon Beach, Hamhung**. Stand on the sand with the wing emblem in f
 Search **Bipa Sightseeing Pier** to arrive north of the causeway. Follow the green boards past the white seal. Step through the gap in the right rail, turn by the rack of life jackets and climb to the open deck overlooking the water. The boat stays moored and the cabin is closed.
 
 [사진과 위치 자료 / Photographs and location](NORTH_PHOTOS.md#bipa-pier)
+
+### 무산군 종합봉사소 / Musan County Service Centre
+
+**무산군 종합봉사소** 앞에서 둥근 창 아래로 들어가면 왼쪽으로 곡물 매대와 인형이 보인다. 맑은 낮에는 기둥 옆에서 아이와 어른이 곰 인형을 함께 든다. 오른쪽의 별도 출입구는 영화관이다. 붉은 좌석 사이로 걸어가면 막에 비친 저녁 호수가 보인다. 위치는 추정했다.
+
+Search for **Musan County Service Centre**. Enter below the curved windows and look left for grain bins and a shelf of toys. In dry daylight an adult and a child hold a teddy bear outside. Take the separate door on the right and follow the aisle to the lake on the cinema screen. The location is approximate.
+
+[사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#musan-centre)
+
+### 무산시장 / Musan Market
+
+**무산시장**을 찾아 짐수레 옆의 푸른 글씨 아래로 들어가자. 맨 앞 알곡 매대에는 저울과 열린 자루가 있다. 낮에 쌀을 바가지로 떠 담는 상인과 장바구니를 든 손님을 볼 수 있다. 기둥 사이로 매달린 일곱 표지를 따라가면 옷감 매대 뒤로 둑 쪽 문이 보인다.
+
+Search for **Musan Market**. Go past the handcart and under the blue letters. Look for a scale and open sacks at the grain counter. During the day, a vendor scoops grain into a bag while a shopper looks over the sacks. Follow the seven hanging signs past the bolts of cloth to the gate on the embankment side.
+
+[사진과 추정 범위 / Photos and estimates](NORTH_PHOTOS.md#musan-market)
 
 ### 신의주 / Sinuiju
 
@@ -1058,6 +1284,24 @@ Look near the eaves of low houses in the North for small, silver-edged electrici
 낮은 살림집을 옆으로 돌아가면 일부 집 처마 밑에 쌓은 [땔나무](NORTH_PHOTOS.md#firewood)가 보인다. 문이 없는 쪽의 두 말뚝 사이로 잘린 나무의 밝은 단면이 드러난다. 윗줄에는 아랫단과 방향이 다른 긴 장작도 있다.
 
 Walk round the gable ends of low houses. Some have [firewood](NORTH_PHOTOS.md#firewood) under the eaves. The pale ends of the short logs face out between two stakes. Longer pieces lie across the top.
+
+### 개풍군 논길 / Paddy Lane, Kaepung
+
+**개풍군 논길**을 검색하면 림한리 살림집에서 남동쪽으로 약 1.2km 떨어진 물길 옆에 선다. 돌로 받친 수문과 판자다리를 지나 건너편 자전거 옆에 서면 두 바퀴 자국이 난 흙길이 보인다. 비나 눈이 오지 않는 낮에는 농민이 황소를 이끌고 간다. 둑 너머에서 기다렸다가 달구지가 지나갈 때 바퀴와 멍에, 코뚜레에 매인 줄을 살펴볼 수 있다.
+
+봄에 낮게 돋은 모가 여름에는 무릎 위로 자란다. 가을에는 길 북쪽에 베어 눕힌 벼와 세워 묶은 볏단이 나타난다. 겨울에는 베어 낸 밑동이 남는다. [지도와 사진](NORTH_PHOTOS.md#gaepung-field)에서 확인한 농로와 논을 바탕으로 여러 날의 풍경을 한곳에 구성했다. 개별 수문과 볏단, 달구지의 위치와 작업 시간은 추정이다.
+
+Search for **Paddy Lane, Kaepung**. The lane is about 1.2 km southeast of the houses at Rimhan-ri. Cross the boards by the sluice and stand beside the parked bicycle. Two wheel tracks run through the dirt. On dry days, watch from the bank as the farmer leads the ox past. Follow the line from the farmer's hand to the nose ring and the two shafts from the yoke to the cart.
+
+Short seedlings in spring grow past knee height in summer. In autumn the north field has a strip of cut rice laid out in rows and a line of tied stacks beside the track. In winter only the stubble remains. The [map and photographs](NORTH_PHOTOS.md#gaepung-field) show the fields and track. This scene combines observations from several dates. The individual sluices, stacks, cart position and working hours are estimates.
+
+### 개성 림한리 살림집 / Rimhan-ri Homes, Kaesong
+
+북한 지도에서 **개성 림한리 살림집**을 찾으면 낮은 담장 너머로 둥근 아치 두 개가 보인다. 파란 지붕을 따라 서쪽으로 걸으면 흰 박공이 두 개씩 나란히 선 집이 나온다. 동쪽에서 밭 쪽으로 돌면 평지붕 집 두 채가 한 단 낮은 땅에 서 있다. 경사에 따라 현관 앞 돌계단의 단수가 달라진다. 대문 가까이에서 벽돌 사이로 마당을 들여다볼 수 있다. 늦가을이면 어린나무 잎이 물들고 겨울에는 지지대와 매듭이 드러난다.
+
+Search the northern map for **Rimhan-ri Homes, Kaesong**. Look for two arches under the blue roof. Walk west along the low wall for pairs of white gables. At the other end of the lane, turn towards the fields to see the flat roofs on the lower terrace. Count the steps at the two entrances as the yard slopes downhill. The brickwork lets you see into the yards. Look beside the gates for saplings braced with poles.
+
+[거리 사진과 지붕 배치 추정 / Street photographs and roof estimates](NORTH_PHOTOS.md#rimhan-ri)
 
 ### 련포 농장마을 / Ryonpho Farm Village
 
@@ -1118,6 +1362,16 @@ The [photographs and maps](NORTH_PHOTOS.md#glasshouses) show broad production ha
 From **Sariwon Folk Street Entrance**, look for the griddle under the eaves. The cook glances up at visitors after turning a pancake. Look above the stack of bowls for a red funnel on the blue rack. Walk past the tray of rice cakes to see two players take turns moving their chariots on a stone janggi table. The griddle and the empty seats stay out overnight.
 
 [사진과 추정한 부분 / Photographs and estimates](NORTH_PHOTOS.md#sariwon-food)
+
+### 재령 삼지강농장 논판양어 / Rice and fish at Samjigang Farm, Jaeryong
+
+**재령 삼지강농장 논판양어 (위치 추정)**를 찾으면 논 사이로 이어지는 바퀴 자국이 보인다. 오른쪽에 있는 파란 수조를 돌아가면 상자에 가려졌던 수레와 바퀴 받침이 드러난다. 물을 댄 논, 푸른 벼, 고개를 숙인 이삭과 그루터기가 철에 따라 바뀐다. 여름과 가을에는 수조 안에 메기가 보인다. 한국 시각 7시부터 18시 전까지 비나 눈이 오지 않으면 농장원이 뜰채를 담갔다 들어 올린다.
+
+[삼지강리와 양어 사진](NORTH_PHOTOS.md#samjigang)을 참고했다. 논 위치, 장비와 작업 시각은 추정이다. 농장원은 장면 안에서만 움직인다. 물고기 수, 생산량이나 주민 통계와 연결하지 않는다.
+
+Search for **Rice and fish at Samjigang Farm, Jaeryong (approximate location)**. Take the wheel tracks between the plots. Round the blue tank to see the loaded bed on the other side of the crates. Flooded beds give way to green rice, drooping grain and short stubble. Catfish appear in summer and autumn. A worker dips a scoop from 07:00 until 18:00 Korea time in dry weather.
+
+See the [village and fish farming photographs](NORTH_PHOTOS.md#samjigang). The location of the plots, equipment layout and working hours are estimates. The worker is local to this scene. Fish counts, yields and population statistics are independent of the display.
 
 ### 사리원 미곡농장 / Migok Farm in Sariwon
 

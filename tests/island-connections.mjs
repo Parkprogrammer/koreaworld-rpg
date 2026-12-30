@@ -334,4 +334,68 @@ for (const [origin, route] of [['incheon', 'baengnyeong'], ['sammok', 'jangbong'
   assert.equal(nav.length, 1, 'the other pier has closed');
 }
 
+// The two counters at the same port lead to different destinations. Use
+// the actual ship endpoints, including reverse sailings from island piers.
+for (const [origin, pairs] of [
+  ['yeosu', [['yeosu', 'yeondo']]],
+  ['yeokpo', [['yeondo', 'yeosu']]],
+  ['jeo', [['jeodong', 'pohang'], ['jeodong2', 'hupo']]],
+  ['incheon', [['incheon', 'baengnyeong'], ['incheon2', 'jawol']]],
+]) {
+  const ports = pairs.flatMap(([id, to]) => {
+    const l = lines.find(r => (r.a === id && r.b === to) || (r.b === id && r.a === to));
+    return [l.a, l.b].map((key, e) => {
+      const [x, z] = PORTS[key].at;
+      return { id: key, e, l, name: PORTS[key].name, quay: { ...port.quay, pl: { x, z, s: 0, c: 1 } } };
+    });
+  }).reverse();
+  let active = true;
+  const nav = [], alerts = [], signs = [], actions = [];
+  const harbours = { ports, now: l => stateAt(l, l.shift + 10), goes: p => !p.stopped };
+  const ctx = { game: { ...game, harbours }, t: s => s, navigate: (...args) => nav.push(args),
+    notify: msg => alerts.push(msg) };
+  const render = () => {
+    signs.length = actions.length = 0;
+    liveBoard(ctx, origin, s => signs.push(s), (label, go) => actions.push({ label, go }), () => active);
+  };
+  render();
+  assert.equal(signs.length, pairs.length, origin);
+  assert.equal(new Set(actions.map(a => a.label)).size, pairs.length, 'distinguish counters by destination');
+  for (const [id, to] of pairs) {
+    const i = signs.findIndex(s => s.includes(PORTS[to].name));
+    assert.notEqual(i, -1, to);
+    const from = ports.find(p => p.id === id);
+    const { lat, lon } = counterLocation(game, from);
+    const { go } = actions[i];
+    go();
+    assert.deepEqual(nav.pop().slice(0, 2), [lat, lon]);
+    from.stopped = true;
+    go();
+    assert.equal(alerts.pop(), '운항 중지');
+    from.stopped = false;
+    const quay = from.quay;
+    from.quay = null;
+    go();
+    from.quay = quay;
+    const detached = ports.filter(p => p.id !== to);
+    harbours.ports = detached;
+    go();
+    harbours.ports = ports;
+    ctx.game.harbours = { ...harbours };
+    go();
+    ctx.game.harbours = harbours;
+    active = false;
+    go();
+    active = true;
+    assert.equal(nav.length, 0, 'never navigate using stale counter coordinates');
+  }
+  if (pairs.length > 1) {
+    ports.find(p => p.id === pairs[0][0]).ok = false;
+    render();
+    assert.equal(actions.length, 1);
+    assert.ok(signs[0].includes(PORTS[pairs[1][1]].name));
+  }
+}
+
+
 console.log('Island transfer, counter navigation and interruption checks passed');

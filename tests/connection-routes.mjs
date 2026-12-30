@@ -1,6 +1,7 @@
 // Audit the compact directory against the routes actually loaded by bus-service.
 // The two directions are checked independently, including which side to board.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { areas } from '../public/journey/connection-index.js';
@@ -130,6 +131,17 @@ for (const [key,province,url,centers] of areas) {
     }
   }
   assert.equal(byRail.length+byAir.length+filterConnections(directory.pairs,{both:true,hub:'terminal'}).length,forward.length);
+  if (key==='ulsan') {
+    // The first stop after boarding distinguishes services to the same
+    // station. Its label belongs to one direction of one bus.
+    const search = (query,back=0)=>filterConnections(directory.pairs,{hub:'airport',query,back})
+      .flatMap(row=>row.routes.map(leg=>[leg.line.no,leg.board.name,leg.alight.name]));
+    assert.deepEqual(search('울산공항 울산역 5005 북구청앞'),[['5005','울산공항','울산역(종점)']]);
+    assert.deepEqual(search('태화강역 482 화봉중학교앞'),[['482','울산공항','태화강역(2번 정류소)']]);
+    assert.deepEqual(search('태화강역 762 화봉중학교앞'),[]);
+    assert.deepEqual(search('태화강역 482 화봉중학교앞',1),[]);
+    assert.deepEqual(search('태화강역 482 평창리비에르아파트앞',1),[['482','태화강역(1번 정류소)','울산공항']]);
+  }
   railTrips += byRail.length;
   if (key==='gangwon') {
     const found = filterConnections(directory.pairs,{hub:'station',query:'Jeongdongjin 등명사지',both:true,exact:true});
@@ -169,6 +181,13 @@ for (const [key,province,url,centers] of areas) {
 // imply that the player can board the same bus towards a sailing.
 for (const [id,hubs] of [
   ['wando',['완도공용버스터미널','남창정류소']],
+  ['sinjin',['태안공영버스터미널']],
+  ['mukho',['동해역','동해시종합버스터미널','삼척시외버스터미널']],
+  ['sadong',['천부버스정류장','도동정류소']],
+  ['gaochi',['통영종합버스터미널']],
+  ['hyang',['영광종합버스터미널']],
+  ['unjin',['제주시외버스터미널','서귀포시외버스터미널']],
+  ['incheon',['인천종합터미널','부천터미널 소풍']],
   ['paeng',['진도공용터미널']],
   ['tong',['통영종합버스터미널']],
   ['seong',['제주시외버스터미널','서귀포시외버스터미널']],
@@ -196,7 +215,7 @@ for (const [region,rows] of checks) {
     const route = routes.get(key.slice(region.length+1)), end = start+count;
     assert.ok(route && route.no===no && route.est===est,key);
     assert.ok(end<route.stops.length && end>start && !(start<route.turn && route.turn<end));
-    for (const day of [1,6,0]) assert.equal(!!(mask&serviceDay(day)),!!departures(dayOf(route,day)).length);
+    for (const day of [1,6,0]) assert.equal(!!(mask&serviceDay(day)),!!departures(dayOf(route,day)).length, key+' day '+day);
     assert.deepEqual(data.stops[a],stopPoint(route.stops[start]));
     assert.deepEqual(data.stops[next],stopPoint(route.stops[start+1]));
     assert.deepEqual(data.stops[b],stopPoint(route.stops[end]));
@@ -227,4 +246,6 @@ assert.ok(legs>=10000 && served.size>=400 && sites.size>=1200 && roundTrips>=250
 for (const name of ['평택지제역','진주역','조치원역','만종역']) assert.ok(moved.has(name),name);
 assert.ok(stations.size>=125 && railTrips>=650);
 assert.ok(largest<60000,'largest province gzip '+largest);
+// Semantic checks above audit existing legs. Rebuild in memory to catch missing new links too.
+execFileSync(process.execPath, ['scripts/journey/connection-bake.mjs','--check'], {cwd:new URL('..',import.meta.url)});
 console.log('[PASS]',{legs,estimated,terminals:served.size,stations:stations.size,destinations:sites.size,roundTrips,railTrips,largest});

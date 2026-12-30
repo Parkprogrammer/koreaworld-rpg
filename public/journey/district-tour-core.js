@@ -11,7 +11,7 @@ export function projectCircuit(row, city, toXZ) {
   for (let i = 1; i < row.length; i++) {
     const [name, kind, lat, lon] = row[i];
     const [x, z] = toXZ(lat, lon);
-    if (!name || !Object.hasOwn(icons, kind) || !Number.isFinite(x + z)) throw Error('Invalid district stop');
+    if (!name || !Object.prototype.hasOwnProperty.call(icons, kind) || !Number.isFinite(x + z)) throw Error('Invalid district stop');
     stops.push({ name, kind, icon: icons[kind], x, z });
   }
   return { id: 'district:' + city.id, city: city.name, stops, len: loopLen(stops) };
@@ -115,4 +115,32 @@ export function filterCircuits(index, { province, status, query }, en) {
     if (status && (status === 'done') !== entry.completed) return false;
     return matches(entry.city.id, entry.city.name, entry.row);
   });
+}
+
+export async function showDistrictSites(button, route, toXZ, status) {
+  const parent = button.closest('dialog');
+  if (button.disabled || !parent?.open) return;
+  button.disabled = true;
+  try {
+    const { showSites } = await import('./district-sites.js');
+    if (parent.open && parent.contains(button)) showSites(route, toXZ);
+  } catch {
+    if (parent.open && parent.contains(button)) {
+      status.textContent = window.__i18n?.on ? 'Could not load facilities. Try again.' : '주변 시설을 불러오지 못했습니다. 다시 시도하세요.';
+    }
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// A focused control can outlive a closed dialog. Drop the callbacks that
+// capture routes and searches, but leave an open parent intact on detail close.
+export function releaseDistrictList({ dialog, controller }) {
+  controller.signal.addEventListener('abort', () => {
+    for (const el of dialog.querySelectorAll('button,input,select')) {
+      el.onclick = el.oninput = el.onchange = null;
+    }
+    dialog.onclose = dialog.onkeydown = null;
+    dialog.replaceChildren();
+  }, { once: true });
 }

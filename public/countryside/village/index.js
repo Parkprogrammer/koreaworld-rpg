@@ -22,18 +22,19 @@ const PAST = 62;  // metres an entrance can lie beyond the circle of its village
 // would also keep the yard and herd plans for tiles already left behind.
 let known;
 
-// Only a built platform in walking range needs the interaction module.
+// Only a built seat or board in walking range needs the interaction module.
 // Store its shape against the collision array owned by this exact build.
 // An abandoned generator, replacement or dropped village has no lasting entry.
-const platforms = new WeakMap();
-let reader, opening;
+const restPlaces = new WeakMap();
+let reader, opening, notice, loadingNotice;
 export function load() {
-  return { nearby: [] };
+  return { nearby: [], boards: [], boardVisit:0 };
 }
 
 export function away(data) {
   if (data) {
     data.nearby.length = 0;
+    if (data.boards) { data.boards.length = 0; data.boardVisit++; }
     reader?.detach(data);
   }
   known = null;
@@ -62,6 +63,8 @@ export function sites(data, x, z, r, env) {
   const out = [];
   let day, cold, drying, clock;
   if (data?.nearby?.length) data.nearby.length = 0;
+  const hadBoards = data?.boards?.length;
+  if (hadBoards) data.boards.length = 0;
   for (const v of env.villages.near(x, z, r + PAST)) {
     for (const s of sitesOf(v, env)) {
       const dx = s.x - x, dz = s.z - z, range = r + s.r;
@@ -81,36 +84,60 @@ export function sites(data, x, z, r, env) {
           if (next !== s.phase) { s.phase = next; s.version = (s.version || 0) + 1; }
         }
       }
-      if (distance2 < 19 * 19 && s.canDry != null && data?.nearby) {
+      if (distance2 < 19 * 19 && data?.nearby && s.place) {
         const key = 'village:' + s.k;
         const drawn = globalThis.__game?.scene?.userData?.nature?.built?.get(key);
-        const seats = platforms.get(drawn?.coll);
-        if (seats && drawn.version === s.version) data.nearby.push(seats);
+        if (drawn?.coll && drawn.version === s.version) {
+          const seats = restPlaces.get(drawn.coll);
+          if (seats) data.nearby.push(seats);
+          if (data.boards && s.customs.hall.includes('board')) {
+            if (!notice && !loadingNotice) {
+              loadingNotice = import('./notice.js').then(m => { notice = m; }, () => {})
+                .finally(() => { loadingNotice = null; });
+            }
+            const board = notice?.locate(s, drawn.coll, env);
+            if (board) data.boards.push(board);
+          }
+        }
       }
       out.push(s);
     }
   }
-  if (data?.nearby?.length && !reader && !opening) {
+  if (hadBoards && !data.boards.length) data.boardVisit++;
+  const active = data?.nearby?.length || data?.boards?.length;
+  if ((active || loadingNotice) && !reader && !opening) {
     opening = import('./rest.js').then(m => { reader = m; }, () => {}).finally(() => { opening = null; });
   }
   if (reader && data?.nearby) {
-    if (data.nearby.length) reader.attach(data, env);
-    else if (data.provider) reader.detach(data);
+    if (active) {
+      data.offerBoard = notice?.offer;
+      reader.attach(data, env);
+    } else if (data.provider) reader.detach(data);
   }
   return out;
 }
 
+function keepSeat(coll, seat) {
+  const seats = restPlaces.get(coll);
+  if (seats) seats.push(seat);
+  else restPlaces.set(coll, [seat]);
+}
+
 const BUILD = {
   *tree(env, out, p, t) { yield* tree(env, out, p, litter(p.species, t.day, t.lat), papers(t.day)); },
-  *ring(env, out, p, t) { yield* ring(env, out, p, t.trunk); },
+  *ring(env, out, p, t) {
+    const y = yield* ring(env, out, p, t.trunk);
+    // One deferred seat choice per finished ring. Do not claim an index
+    // used by the villagers on the neighbouring pavilion or platform.
+    if (out.coll) keepSeat(out.coll, { x:p.x, z:p.z, y, radius:p.r,
+      key:'village:' + t.key, coll:out.coll });
+  },
   platform(env, out, p, t) {
     const drying = p.drying && peppers(t.day, t.hour);
     const height = platform(env, out, p, { mats: mats(t.day), peppers: drying });
     if (!drying && out.coll) {
-      const seats = platforms.get(out.coll) || [];
-      seats.push({ x: p.x, z: p.z, yaw: p.yaw, y: height, drying: p.drying, mat: mats(t.day),
+      keepSeat(out.coll, { x: p.x, z: p.z, yaw: p.yaw, y: height, drying: p.drying, mat: mats(t.day),
         key: 'village:' + t.key, crew: 'rest:' + t.key + ':' + t.rest, coll: out.coll });
-      platforms.set(out.coll, seats);
     }
   },
   pavilion,
