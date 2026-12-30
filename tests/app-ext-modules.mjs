@@ -1415,6 +1415,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/prop-wear.js') {
     // Only the promise of the page's THREE.
     assert.deepEqual(imps, ['./prop-levels.js', './street-glow.js']);
+  } else if (f === 'public/app-ext/lm-shadow.js') {
+    // How one part is made ready, and where it lies on the card. Only this batch uses either.
+    assert.deepEqual(imps, ['./lm-shadow-bake.js', './lm-shadow-rows.js']);
   } else if (f === 'public/app-ext/flight-feel.js') {
     // The AI assist view of the suit, fetched the first time somebody looks through its eyes.
     assert.deepEqual(imps, ['./suit-view.js']);
