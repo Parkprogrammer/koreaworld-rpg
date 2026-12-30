@@ -45,7 +45,11 @@ function verify(roadBook,journey){
   const start=()=>journey(book);
   function doIt(game,id){
     const n=game.state.events.length;
+    const before=JSON.stringify(game.state);
+    const candidate=game.preview(id);
+    assert(JSON.stringify(game.state)===before,'Preview mutated the active trip');
     assert(game.play(id,n),'Unavailable '+id+' at '+game.state.place+' '+game.state.energy);
+    assert(JSON.stringify(game.state)===JSON.stringify(candidate.state),'Preview differs from play');
     assert(!game.play(id,n),'Double tap');
     assert(game.state.won>=0&&game.state.energy>=0&&game.state.energy<=6,'Resource bounds');
     assert(JSON.stringify(journey(book,game.save()).state)===JSON.stringify(game.state),'Replay');
@@ -140,12 +144,46 @@ function smoke(mount,mountRoad,document,storage,art){
   return n;
 }
 
+async function pendingSave(){
+  const root=document.createElement('div');
+  const flatten=node=>[node,...node.children.flatMap(flatten)];
+  const find=label=>flatten(root).find(node=>node.tag==='button'&&
+    flatten(node).some(child=>child.textContent===label));
+  let release;
+  const writes=[];
+  const stop=mountRoad(root,{art:roadArt,commit(next){
+    writes.push(next);
+    if(writes.length===1)throw Error('Unavailable lock');
+    return new Promise(resolve=>{release=resolve});
+  }});
+  const ride=find('기차 → 익산');
+  ride.onclick();
+  assert.ok(flatten(root).some(node=>node.textContent==='저장하지 못했습니다. 여행을 다시 열어 주세요.'));
+  ride.onclick();
+  ride.onclick();
+  assert.equal(writes.length,2);
+  release(false);
+  await Promise.resolve();
+  assert.equal(find('기차 → 익산'),ride);
+  ride.onclick();
+  release(true);
+  await Promise.resolve();
+  assert.deepEqual(writes,[['go:ik'],['go:ik'],['go:ik']]);
+  assert.ok(find('잃어버린 우산'));
+  find('잃어버린 우산').onclick();
+  stop();
+  release(true);
+  await Promise.resolve();
+  assert.deepEqual(root.children,[]);
+}
+
 const { document, storage } = makeDOM();
 const previous = ['document','localStorage','navigator'].map(k => [k,Object.getOwnPropertyDescriptor(globalThis,k)]);
 try {
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{}});
   Object.defineProperty(globalThis,'document',{configurable:true,value:document});
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage});
+  await pendingSave();
   console.log(verify(roadBook,journey),smoke(mount,mountRoad,document,storage,roadArt));
 } finally {
   for (const [key,descriptor] of previous) {

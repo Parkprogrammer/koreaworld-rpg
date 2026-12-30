@@ -109,8 +109,7 @@ export function mountRoad(root, options={}){
     const controls=el(page,'div','actions');
     let failure;
     function move(id){
-      const next=id==='reset'?[]:[...game.save(),id];
-      const candidate=journey(book,next);
+      const candidate=id==='reset'?journey(book):game.preview(id);
       function finish(ok){
         saving=false;
         if(!live||revision!==paint)return;
@@ -120,7 +119,13 @@ export function mountRoad(root, options={}){
         }
         game=candidate;confirm=false;render();
       }
-      const written=options.commit?options.commit(next,candidate.state,s.place):true;
+      let written;
+      try{
+        written=options.commit?options.commit(candidate.save(),candidate.state,s.place):true;
+      }catch{
+        finish(false);
+        return;
+      }
       if(written&&typeof written.then==='function'){
         saving=true;
         written.then(finish,()=>finish(false));

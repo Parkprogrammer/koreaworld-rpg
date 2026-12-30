@@ -80,8 +80,13 @@ export function roadBook(){
 }
 
 export function journey(book,history=[]){
-  const {legs,shifts}=book;
+  if(!Array.isArray(history)||history.length>256)throw new Error('Invalid travel log');
   const state={place:'dae',minute:360,won:10000,energy:6,stamps:{},route:['dae'],work:[],parcel:null,accepted:[],delivered:[],events:[],ending:null};
+  return openRoad(book,state,history);
+}
+
+function openRoad(book,state,history){
+  const {legs,shifts}=book;
   const deadline=3*1440+1080;
   const modes={rail:['기차','Train'],boat:['배','Ferry'],bus:['버스','Bus'],walk:['걸어서','Walk']};
   function actions(){
@@ -178,9 +183,19 @@ export function journey(book,history=[]){
     state.events.push({...a,place,result});
     if(!state.ending&&!actions().length)state.ending='late';
   }
-  if(!Array.isArray(history)||history.length>256)throw new Error('Invalid travel log');
   for(const id of history)apply(id);
-  return {state,actions,deadline,play(id,revision){
+
+  // Stage one choice without replaying the whole trip or mutating the
+  // current screen while a storage lock is pending. Past events, earned
+  // stamps and the parcel are never edited after they have been created.
+  function preview(id){
+    if(state.events.length>=256)throw Error('Invalid travel log');
+    const copy={...state,stamps:{...state.stamps},route:state.route.slice(),
+      work:state.work.slice(),accepted:state.accepted.slice(),
+      delivered:state.delivered.slice(),events:state.events.slice()};
+    return openRoad(book,copy,[id]);
+  }
+  return {state,actions,deadline,preview,play(id,revision){
     if(revision!==state.events.length||state.events.length>=256)return false;
     if(!actions().some(a=>a.id===id)&&!(state.events.length===0&&typeof id==='string'&&id.startsWith('start:')&&id!=='start:salt'&&Object.hasOwn(shifts,id.slice(6))))return false;
     apply(id);return true;
