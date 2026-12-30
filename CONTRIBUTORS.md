@@ -8,11 +8,11 @@ Who built KO-OP and how much, as of 2026-12-30. Thank you all. Points come only 
 
 | # | Who | Points | Share | With AI | Commits | Recognition |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 4597.3 | 57.4% | 29.2% | 7590 | Pillar |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1600.2 | 20.0% | 14.9% | 3059 | Pillar |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1138.0 | 14.2% | 0.0% | 1403 | Pillar |
-| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 243.5 | 3.0% | 0.0% | 92 | Core contributor |
-| 5 | [usingcolor](https://github.com/usingcolor) | 205.2 | 2.6% | 100.0% | 69 | Core contributor |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 4620.3 | 56.9% | 29.1% | 7633 | Pillar |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1624.8 | 20.0% | 14.7% | 3163 | Pillar |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1138.3 | 14.0% | 0.0% | 1410 | Pillar |
+| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 254.3 | 3.1% | 0.0% | 98 | Core contributor |
+| 5 | [usingcolor](https://github.com/usingcolor) | 253.7 | 3.1% | 100.0% | 139 | Core contributor |
 | 6 | Codex | 138.8 | 1.7% | 0.0% | 112 | Core contributor |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.3% | 0.0% | 11 | Thanks list |
 | 8 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 0.3% | 0.0% | 6 | Thanks list |
@@ -24,12 +24,12 @@ Who built KO-OP and how much, as of 2026-12-30. Thank you all. Points come only 
 
 | # | Who | Points | Share of the week |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1402.4 | 38.9% |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1110.8 | 30.8% |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 568.3 | 15.8% |
-| 4 | [usingcolor](https://github.com/usingcolor) | 205.2 | 5.7% |
-| 5 | Codex | 138.8 | 3.9% |
-| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 123.1 | 3.4% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1425.4 | 38.4% |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1135.4 | 30.6% |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 568.6 | 15.3% |
+| 4 | [usingcolor](https://github.com/usingcolor) | 253.7 | 6.8% |
+| 5 | Codex | 138.8 | 3.7% |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 133.9 | 3.6% |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.7% |
 | 8 | [acensia](https://github.com/acensia) | 18.7 | 0.5% |
 | 9 | [codex](https://github.com/codex) | 11.3 | 0.3% |
@@ -151,7 +151,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
   - 2026-12-24 [f3b179c](https://github.com/yj-yu/koreaworld-rpg/commit/f3b179cb5dc97cd9fc69407ac8e8ae92a8b5f12d) Put official bus stops nationwide and a per-region kit for real bus routes
   - 2026-12-24 [3abe39c](https://github.com/yj-yu/koreaworld-rpg/commit/3abe39cee2e65b3cb086403e7289026b55779e74) Stand bus shelters only where a known route calls, test the estimated service on the old OSM stops
   - 2026-12-30 [49662fb](https://github.com/yj-yu/koreaworld-rpg/commit/49662fb65499022bbb6d6ec4f99b77ce53176a9e) Bake the bus guides again and repair the nightly checks of 30 December
-  - 2026-12-21 [f8ebab0](https://github.com/yj-yu/koreaworld-rpg/commit/f8ebab04f50f0f5ce0493bddc58f79bb3eae8b85) Build walkable subway stations, timed trains, fare gates and transfers
+  - 2026-12-30 [c8e254e](https://github.com/yj-yu/koreaworld-rpg/commit/c8e254eab114cbb778e88c09c860bd54bfaeaf19) feat(streets): real walls, heights and shop fronts for the last ten Seoul streets, north and east, four older streets again
 
 ### [Parkprogrammer](https://github.com/Parkprogrammer)
 
@@ -162,26 +162,26 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 - 2026-12-21: Thank you for casting shadows from vehicles, streetlights, traffic signals and bus stops and keeping people and vehicle shadows visible on cloudy days.
 - 2026-12-23: Thank you for lamp shadows at night, spray behind cars on wet roads, citizens who open umbrellas in the rain, and snow and rain on landmark forecourts.
 
-- Main areas: `tests`, `apps/unreal`, `public/app-ext`, `public/npc`
+- Main areas: `tests`, `public/app-ext`, `apps/unreal`, `public/npc`
 - Biggest pieces of work:
+  - 2026-12-30 [5f545c8](https://github.com/yj-yu/koreaworld-rpg/commit/5f545c8b0a29d8f01190d16177f4bd82632f47d0) 랜드마크가 하나 들어올 때마다 그림자를 전부 다시 만들던 것 고침
   - 2026-12-22 [5e92dff](https://github.com/yj-yu/koreaworld-rpg/commit/5e92dffe5f9be72138a49ac2ff8a0548898e1b69) 밤 가로등 그림자, 젖은 길에서 차 뒤에 이는 물보라
   - 2026-12-16 [22d430c](https://github.com/yj-yu/koreaworld-rpg/commit/22d430c8e7e991ecdfda78d248be425a753329d8) 우주: 지구 궤도 인공위성과 실제 타원 궤도, 고정 시점에서 로켓으로 태양계 탐색
   - 2026-12-22 [d668754](https://github.com/yj-yu/koreaworld-rpg/commit/d6687542c5187b59a984933390d9b00cf03ee7ce) 차량 유리 너머 실내, 유리와 도장에 비치는 길가 건물, 이륜차의 회전 기울임
   - 2026-12-21 [56ad27f](https://github.com/yj-yu/koreaworld-rpg/commit/56ad27f71a8900e2ccea3c89ce9cb34ba497f526) 창 실시간 반사: 시야를 돌리거나 오르내리거나 걸을 때 반사가 튀고 띠로 켜지던 것을 고침
-  - 2026-12-24 [95f5814](https://github.com/yj-yu/koreaworld-rpg/commit/95f581498330410144ac32514bd6f7f0b3c43e7a) 눈비 올 때 랜드마크 건물의 앞마당, 계단, 테라스가 맨바닥으로 남던 것 고침
 
 ### [usingcolor](https://github.com/usingcolor)
 
 - 2026-12-24: Thank you for rebuilding Seongsu Bridge with its real wall piers and portals, so the bridge stands where and how it does over the Han.
 - 2026-12-27: Thank you for fitting 182 km of Seoul's elevated roads and ramps to the national road survey, and for giving Hannam Bridge its real slope, piers and green girders.
 
-- Main areas: `scripts/lib`, `scripts`, `public/data`, `public/props-ext`
+- Main areas: `scripts/lib`, `public/data`, `scripts`, `tests`
 - Biggest pieces of work:
+  - 2026-12-27 [9184e63](https://github.com/yj-yu/koreaworld-rpg/commit/9184e636db7315f8eacd2938f225c60ff92e391c) Draw the mapped cycleways of the Hangang parks as cycle paths
   - 2026-12-25 [7c006ba](https://github.com/yj-yu/koreaworld-rpg/commit/7c006bae70cda20b3d542c662116ccafc13d1eff) Fit the elevated roads of Seoul and Hannam Bridge to the survey
+  - 2026-12-28 [243086b](https://github.com/yj-yu/koreaworld-rpg/commit/243086b3af0c872596e851fa699361b92c2e62fc) Lay the levee roads on the surveyed banks without touching Yeouido
+  - 2026-12-27 [29a16e5](https://github.com/yj-yu/koreaworld-rpg/commit/29a16e52207a1f19633cec0a2bf165dbe2bfc438) Give the floating buildings of the Han their own look
   - 2026-12-25 [cfe9f90](https://github.com/yj-yu/koreaworld-rpg/commit/cfe9f90b984e418af1af2a8add3cb2b0a3445967) Lay the Cheonggyecheon cycle tracks and close the railings a car fell through
-  - 2026-12-25 [029e180](https://github.com/yj-yu/koreaworld-rpg/commit/029e180930e145e4488a79c6e7bd4d5b3895dc32) fix(cheonggyecheon): fit the plaza and Mojeongyo to the HD road survey
-  - 2026-12-27 [4439028](https://github.com/yj-yu/koreaworld-rpg/commit/4439028f271a55b25f2235a3cdeaf9179b3a599d) feat(seongbukcheon): run the stream from Hansung University to the Cheonggyecheon
-  - 2026-12-27 [2d84da3](https://github.com/yj-yu/koreaworld-rpg/commit/2d84da31250ecb52805d8d18e05f6dd7cb6678ae) feat(yeongju): Seonbichon, Sosuseowon, Sosu Museum and Museom rebuilt after the city's own maps and photos
 
 ### Codex
 
@@ -259,11 +259,11 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 | # | 누구 | 점수 | 비율 | AI와 함께 | 커밋 | 인정 |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 4597.3 | 57.4% | 29.2% | 7590 | 기둥 |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1600.2 | 20.0% | 14.9% | 3059 | 기둥 |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1138.0 | 14.2% | 0.0% | 1403 | 기둥 |
-| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 243.5 | 3.0% | 0.0% | 92 | 핵심 기여자 |
-| 5 | [usingcolor](https://github.com/usingcolor) | 205.2 | 2.6% | 100.0% | 69 | 핵심 기여자 |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 4620.3 | 56.9% | 29.1% | 7633 | 기둥 |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1624.8 | 20.0% | 14.7% | 3163 | 기둥 |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 1138.3 | 14.0% | 0.0% | 1410 | 기둥 |
+| 4 | [Parkprogrammer](https://github.com/Parkprogrammer) | 254.3 | 3.1% | 0.0% | 98 | 핵심 기여자 |
+| 5 | [usingcolor](https://github.com/usingcolor) | 253.7 | 3.1% | 100.0% | 139 | 핵심 기여자 |
 | 6 | Codex | 138.8 | 1.7% | 0.0% | 112 | 핵심 기여자 |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.3% | 0.0% | 11 | 감사 명단 |
 | 8 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 0.3% | 0.0% | 6 | 감사 명단 |
@@ -275,12 +275,12 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 | # | 누구 | 점수 | 이번 주 비율 |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1402.4 | 38.9% |
-| 2 | [eetaekim](https://github.com/eetaekim) | 1110.8 | 30.8% |
-| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 568.3 | 15.8% |
-| 4 | [usingcolor](https://github.com/usingcolor) | 205.2 | 5.7% |
-| 5 | Codex | 138.8 | 3.9% |
-| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 123.1 | 3.4% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 1425.4 | 38.4% |
+| 2 | [eetaekim](https://github.com/eetaekim) | 1135.4 | 30.6% |
+| 3 | [lastdefiance20](https://github.com/lastdefiance20) | 568.6 | 15.3% |
+| 4 | [usingcolor](https://github.com/usingcolor) | 253.7 | 6.8% |
+| 5 | Codex | 138.8 | 3.7% |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 133.9 | 3.6% |
 | 7 | [YeonwooSung](https://github.com/YeonwooSung) | 24.8 | 0.7% |
 | 8 | [acensia](https://github.com/acensia) | 18.7 | 0.5% |
 | 9 | [codex](https://github.com/codex) | 11.3 | 0.3% |
@@ -402,7 +402,7 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
   - 2026-12-24 [f3b179c](https://github.com/yj-yu/koreaworld-rpg/commit/f3b179cb5dc97cd9fc69407ac8e8ae92a8b5f12d) Put official bus stops nationwide and a per-region kit for real bus routes
   - 2026-12-24 [3abe39c](https://github.com/yj-yu/koreaworld-rpg/commit/3abe39cee2e65b3cb086403e7289026b55779e74) Stand bus shelters only where a known route calls, test the estimated service on the old OSM stops
   - 2026-12-30 [49662fb](https://github.com/yj-yu/koreaworld-rpg/commit/49662fb65499022bbb6d6ec4f99b77ce53176a9e) Bake the bus guides again and repair the nightly checks of 30 December
-  - 2026-12-21 [f8ebab0](https://github.com/yj-yu/koreaworld-rpg/commit/f8ebab04f50f0f5ce0493bddc58f79bb3eae8b85) Build walkable subway stations, timed trains, fare gates and transfers
+  - 2026-12-30 [c8e254e](https://github.com/yj-yu/koreaworld-rpg/commit/c8e254eab114cbb778e88c09c860bd54bfaeaf19) feat(streets): real walls, heights and shop fronts for the last ten Seoul streets, north and east, four older streets again
 
 ### [Parkprogrammer](https://github.com/Parkprogrammer)
 
@@ -413,26 +413,26 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 - 2026-12-21: 자동차, 가로등, 신호등과 정류장에 햇빛 방향을 따르는 그림자를 더하고 구름 낀 낮에도 사람과 차의 그림자가 보이도록 해 주셔서 감사합니다.
 - 2026-12-23: 밤 가로등 아래 사람과 차의 그림자, 젖은 길에서 차 뒤에 이는 물보라, 비 올 때 우산을 드는 시민과 눈비 속 랜드마크 앞마당을 사실적으로 다듬어 주셔서 감사합니다.
 
-- 주로 한 곳: `tests`, `apps/unreal`, `public/app-ext`, `public/npc`
+- 주로 한 곳: `tests`, `public/app-ext`, `apps/unreal`, `public/npc`
 - 가장 큰 작업:
+  - 2026-12-30 [5f545c8](https://github.com/yj-yu/koreaworld-rpg/commit/5f545c8b0a29d8f01190d16177f4bd82632f47d0) 랜드마크가 하나 들어올 때마다 그림자를 전부 다시 만들던 것 고침
   - 2026-12-22 [5e92dff](https://github.com/yj-yu/koreaworld-rpg/commit/5e92dffe5f9be72138a49ac2ff8a0548898e1b69) 밤 가로등 그림자, 젖은 길에서 차 뒤에 이는 물보라
   - 2026-12-16 [22d430c](https://github.com/yj-yu/koreaworld-rpg/commit/22d430c8e7e991ecdfda78d248be425a753329d8) 우주: 지구 궤도 인공위성과 실제 타원 궤도, 고정 시점에서 로켓으로 태양계 탐색
   - 2026-12-22 [d668754](https://github.com/yj-yu/koreaworld-rpg/commit/d6687542c5187b59a984933390d9b00cf03ee7ce) 차량 유리 너머 실내, 유리와 도장에 비치는 길가 건물, 이륜차의 회전 기울임
   - 2026-12-21 [56ad27f](https://github.com/yj-yu/koreaworld-rpg/commit/56ad27f71a8900e2ccea3c89ce9cb34ba497f526) 창 실시간 반사: 시야를 돌리거나 오르내리거나 걸을 때 반사가 튀고 띠로 켜지던 것을 고침
-  - 2026-12-24 [95f5814](https://github.com/yj-yu/koreaworld-rpg/commit/95f581498330410144ac32514bd6f7f0b3c43e7a) 눈비 올 때 랜드마크 건물의 앞마당, 계단, 테라스가 맨바닥으로 남던 것 고침
 
 ### [usingcolor](https://github.com/usingcolor)
 
 - 2026-12-24: 성수대교의 실제 벽식 교각과 출입부를 다시 세워 한강 위 다리가 실제 자리와 모양대로 서도록 해 주셔서 감사합니다.
 - 2026-12-27: 서울 고가도로와 램프 182km를 정밀도로지도의 실측 높이에 맞추고 한남대교의 경사, 교각과 초록색 거더를 실제대로 고쳐 주셔서 감사합니다.
 
-- 주로 한 곳: `scripts/lib`, `scripts`, `public/data`, `public/props-ext`
+- 주로 한 곳: `scripts/lib`, `public/data`, `scripts`, `tests`
 - 가장 큰 작업:
+  - 2026-12-27 [9184e63](https://github.com/yj-yu/koreaworld-rpg/commit/9184e636db7315f8eacd2938f225c60ff92e391c) Draw the mapped cycleways of the Hangang parks as cycle paths
   - 2026-12-25 [7c006ba](https://github.com/yj-yu/koreaworld-rpg/commit/7c006bae70cda20b3d542c662116ccafc13d1eff) Fit the elevated roads of Seoul and Hannam Bridge to the survey
+  - 2026-12-28 [243086b](https://github.com/yj-yu/koreaworld-rpg/commit/243086b3af0c872596e851fa699361b92c2e62fc) Lay the levee roads on the surveyed banks without touching Yeouido
+  - 2026-12-27 [29a16e5](https://github.com/yj-yu/koreaworld-rpg/commit/29a16e52207a1f19633cec0a2bf165dbe2bfc438) Give the floating buildings of the Han their own look
   - 2026-12-25 [cfe9f90](https://github.com/yj-yu/koreaworld-rpg/commit/cfe9f90b984e418af1af2a8add3cb2b0a3445967) Lay the Cheonggyecheon cycle tracks and close the railings a car fell through
-  - 2026-12-25 [029e180](https://github.com/yj-yu/koreaworld-rpg/commit/029e180930e145e4488a79c6e7bd4d5b3895dc32) fix(cheonggyecheon): fit the plaza and Mojeongyo to the HD road survey
-  - 2026-12-27 [4439028](https://github.com/yj-yu/koreaworld-rpg/commit/4439028f271a55b25f2235a3cdeaf9179b3a599d) feat(seongbukcheon): run the stream from Hansung University to the Cheonggyecheon
-  - 2026-12-27 [2d84da3](https://github.com/yj-yu/koreaworld-rpg/commit/2d84da31250ecb52805d8d18e05f6dd7cb6678ae) feat(yeongju): Seonbichon, Sosuseowon, Sosu Museum and Museom rebuilt after the city's own maps and photos
 
 ### Codex
 

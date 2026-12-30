@@ -1117,6 +1117,42 @@ The beds are bare in winter. Vegetables appear in spring and sunflowers follow i
 
 Face the **Haechilbo homestay village** sign and take the lane to the left. The benches with the drinks flasks overlook the court. In the game two teams of four play from 9 am to 5 pm outside winter, weather permitting. The system setting for reduced motion holds the players and ball still.
 
+### 고원읍 고원상점거리 (위치 추정) / Kowon shop street (approximate location)
+
+**고원읍 고원상점거리**에서 길가의 흰 밑동을 따라가면 옥색 벽에 팔각 창이 다섯 개 난 상점이 보인다. 양쪽으로 경사로가 있는 계단을 오르면 금색 글씨로 쓴 고원상점 간판이 있다. 서쪽 기둥 아래에는 국수집과 리발소가 있고 역 쪽으로 걸으면 새 장식을 올린 매대가 나온다.
+
+여름에는 녹색 잎이 무성하고 가을에는 단풍이 든다. 겨울에는 나뭇가지 사이로 지붕이 보인다. 저녁에 일부 창이 밝아진다. 건물 안이나 매대에서는 물건을 살 수 없다. 상점 위치와 층수는 추정이다. [사진과 배치 기준](NORTH_PHOTOS.md#kowon-shops)
+
+Search for **Kowon shop street**. Follow the whitewashed trees to a mint storefront with five octagonal windows and a gold sign above the steps. The noodle house and barbershop are under the arcade to the west. Walk east towards the station to find a closed kiosk with two birds on the roof.
+
+The trees turn gold in autumn and lose their leaves in winter. A few windows light up in the evening. These exteriors have no shopping interaction. Shop locations and floor counts are estimates. [Reference photographs and layout](NORTH_PHOTOS.md#kowon-shops)
+
+### 고원읍 놀이터와 음료 수레 / Kowon playground and drinks cart
+
+**고원읍 고원상점거리**에서 팔각 창이 있는 상점 오른쪽 골목으로 들어가면 세 줄 미끄럼틀과 그네가 보인다. 동네 아이들이 이용하는 놀이터를 본뜬 배경이다. 골목과 담장 안을 걸어 다닐 수 있다.
+
+국수집 앞 수레에는 체크무늬 상자가 두 개 있고 옆에 꽃무늬 가방이 걸려 있다. 판매원은 봄부터 가을까지 오전 9시부터 오후 6시 전까지 컵에 음료를 담는다. 비나 눈이 내리면 수레를 거둔다. 기기에서 동작 줄이기를 켜면 판매원의 동작이 멎는다. 구매 기능은 없다. [사진과 배치 기준](NORTH_PHOTOS.md#kowon-court)
+
+At **Kowon shop street**, take the passage to the right of the octagonal windows. Walk through the low fence to find a three-lane slide and two swings. The equipment is scenery.
+
+The cart outside the noodle house has two checked boxes and a red floral bag. A vendor serves drinks between 09:00 and 18:00 from spring through autumn, except during rain, storms or snow. Reduced motion holds the pose. There is no purchase interaction. [Photographs and placement](NORTH_PHOTOS.md#kowon-court)
+
+### 평성 운흥리 평안남도양묘장 (위치 추정) / South Phyongan Tree Nursery in Unhung-ri (approximate location)
+
+**평성 운흥리 평안남도양묘장**을 검색하면 둥근 건물 두 동과 그 사이의 현관이 보인다. 도로를 따라 안으로 들어가면 초록색 문이 두 개 달린 경기질생산장이 있다. 차광막을 씌운 온실 여덟 동은 길 양쪽으로 네 동씩 갈라진다. 그 맞은편에는 물을 대는 관과 낮은 턱으로 구획을 나눈 야외 묘목밭이 있다.
+
+가운데 갈림길에서 경사진 길로 올라가면 산기슭 건물 세 동을 볼 수 있다. 겨울과 눈 오는 날에는 흙이 드러난다. 건물과 온실은 외관만 보인다. [사진과 위성 영상](NORTH_PHOTOS.md#unhung-nursery)
+
+Search for **South Phyongan Tree Nursery in Unhung-ri**. Follow the road past the circular entrance buildings and the green doors of the substrate workshop. Two groups of four shade houses face the outdoor growing beds. Look for the irrigation pipes along the ends of the rows.
+
+At the crossing, take the uphill path to the three buildings on the high terrace. In winter and in snow, the seedlings give way to exposed soil. The buildings and greenhouses are exteriors. [Photographs and satellite imagery](NORTH_PHOTOS.md#unhung-nursery)
+
+### 운흥리 큰나무 재배장 / The large sapling beds in Unhung-ri
+
+**평성 운흥리 평안남도양묘장**에서 초록색 문 쪽으로 걸어가면 잎 모양 표지판이 보인다. 검은 화분 줄을 따라가다 가운데에서 옆길로 빠질 수 있다. 잎이 나는 계절의 맑은 낮에는 물을 주는 관리인을 볼 수 있다. 동작 줄이기를 켜면 관리인이 멈춘다. [참고 사진](NORTH_PHOTOS.md#unhung-stock)
+
+At **South Phyongan Tree Nursery in Unhung-ri**, walk towards the green doors and look for a leaf-shaped sign. Follow the black planters to a path across the middle of the beds. Look for the attendant watering a tree in dry weather during daylight in the growing season. Reduced motion holds the pose. [Photographs](NORTH_PHOTOS.md#unhung-stock)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
