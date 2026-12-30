@@ -67,19 +67,36 @@ for (const low of [true, false]) {
   assert.ok(Math.abs(ray(10.95, 40, 128.83, 0, -1, 0, low) - 9.41) < .16, 'top of the plaza ring');
 }
 
+// At the kerb the upper and lower contact points fall on opposite
+// sides of the bevel. Both distances must agree at either resolution.
+for (const [index, x, z, height] of [[0, 35, 148.1, .199], [1, 72, -30.17, -1.0464]]) {
+  const record = catalog.meta.find(a => a.id === ids[index]);
+  assert.equal(record.plat.length, 1);
+  const [plate] = record.plat;
+  assert.equal(plate.d, .044);
+  assert.ok(plate.pts.every(q => Math.hypot(...q) < record.r));
+  const floor = index ? await readSurfaces(ids[index]) : ray;
+  for (const low of [true, false]) {
+    const gap = floor(x, height + .2, z, 0, -1, 0, low);
+    assert.ok(Math.abs(gap - .2) < .03, 'kerb ' + [index, x, z, gap]);
+  }
+}
+
 // Survey samples on the 10 m game grid, decimetres, X first.
-// Both streaming modes give the same samples on these nine routes.
+// Both streaming modes give the same samples on all thirteen routes.
+// The paving is 44 mm above grade. The last four paths cross the
+// plaza, its kerb and both axes of the dry fountain.
 // The first route crosses below the bridge. The eighth crosses the
 // whole courtyard, from the south pavement to the shopping arcade.
 const routes = [
   [0, [8010, 40190, 4, 4], [4, 102], [28, 102], 60.0401, [
     597, 599, 601, 602, 597, 599, 601, 602, 597, 599, 601, 602,
     597, 599, 601, 602,
-  ]],
+  ], .044, .044],
   [0, [8020, 40190, 4, 5], [31.98, 109.27], [35.12, 93.18], 60.0401, [
     599, 601, 602, 602, 599, 601, 602, 602, 599, 601, 602, 602,
     599, 601, 602, 602, 599, 601, 602, 602,
-  ]],
+  ], .044, 0],
   [1, [7960, 40250, 7, 5], [-10.5, -78.22], [-12.31, -60.64], 58.7903, [
     588, 589, 590, 593, 595, 597, 599, 588, 589, 590, 593, 595, 597, 599,
     585, 586, 587, 589, 591, 593, 595, 582, 583, 584, 586, 587, 589, 590,
@@ -115,11 +132,29 @@ const routes = [
     712, 714, 714, 713, 713, 713, 715, 710, 712, 711, 710, 712, 714, 716,
     708, 704, 702, 704, 700, 700, 700, 705, 700, 700, 700, 700, 700, 700,
   ]],
+  [0, [7990, 40190, 8, 6], [-13, 120], [48, 120], 60.0401, [
+    593, 595, 597, 599, 601, 602, 602, 602, 593, 595, 597, 599, 601, 602, 602, 602,
+    593, 595, 597, 599, 601, 602, 602, 602, 593, 595, 597, 599, 601, 602, 602, 602,
+    593, 595, 597, 599, 601, 602, 602, 602, 593, 595, 597, 599, 601, 602, 602, 602,
+  ], .044, .044],
+  [0, [8020, 40190, 4, 9], [35, 150], [35, 140], 60.0401, [
+    599, 601, 602, 602, 599, 601, 602, 602, 599, 601, 602, 602,
+    599, 601, 602, 602, 599, 601, 602, 602, 599, 601, 602, 602,
+    599, 601, 602, 602, 599, 601, 602, 602, 595, 596, 597, 597,
+  ], 0, .044],
+  [1, [8010, 40280, 7, 3], [62.5, -39], [83, -39], 58.7903, [
+    589, 590, 591, 593, 593, 593, 593, 581, 583, 584, 586, 587, 587, 587,
+    569, 573, 578, 580, 581, 582, 582,
+  ]],
+  [1, [8010, 40280, 6, 4], [72, -49], [72, -28], 58.7903, [
+    589, 590, 591, 593, 593, 593, 581, 583, 584, 586, 587, 587, 569, 573, 578, 580, 581, 582,
+    553, 557, 567, 571, 573, 575,
+  ]],
 ];
-for (const [i, grid, from, to, y, values] of routes) {
+for (const [i, grid, from, to, y, values, start, end] of routes) {
   // The distant silhouette must meet the same pavement before tile arrival.
   assert.ok(Math.abs(world.landmarkDemY[ids[i]] - y) <= .005, ids[i]);
-  await checkApproach(ids[i], grid, from, to, [[y, values]]);
+  await checkApproach(ids[i], grid, from, to, [[y, values, start, end]]);
 }
 await checkBlock(ids[0], ids, { close: 34000, standard: 16000, bytes: 1600000, trees: 0 });
-console.log('[PASS] Dongtan station and plaza, 72 legs, bridge, courtyard, maps and memory');
+console.log('[PASS] Dongtan station and plaza, 104 legs, bridge, courtyard, maps and memory');
