@@ -89,13 +89,14 @@ vec3 mgPaint(vec3 c,vec2 u,float k){
   if(k>13.5){vec3 g=mix(vec3(.012,.19,.075),vec3(.03,.10,.03),smoothstep(-.1,.1,sin(u.x*.9+u.y*.55)));float l=min(min(abs(dot(u-vec2(1.6,4.4),normalize(vec2(.55,1.)))),abs(dot(u-vec2(6.3,2.),normalize(vec2(-.5,1.))))),abs(dot(u-vec2(7.4,3.2),normalize(vec2(1.,.62)))));mgGlow=.2;return mix(vec3(.42,.55,.40),g,smoothstep(.05-a,.06+a,l));}
   {vec2 q=u/vec2(.2,.067);float row=floor(q.y);q.x+=.5*mod(row,2.);vec2 f=fract(q);float j=max(mgL(f.x-.5+.5*sign(.5-f.x),.0,.0),0.);float e=min(min(f.x,1.-f.x)*.2,min(f.y,1.-f.y)*.067);float h=mgH(vec2(floor(q.x),row));c*=.70+.5*h;return mix(c*(.9+.2*n),vec3(.33,.30,.27),(1.-smoothstep(.004-a*.4,.005+a,e))*(1.-far)*.8);}
 }`;
+const MAIN = /void\s+main\s*\(\s*\)\s*\{/; // the build writes three's own shaders without the blanks
 export function roofMaterial(THREE) {
   const U = { uDay: { value: 1 }, uLit: { value: 0 } }, m = new THREE.MeshStandardMaterial({ roughness: .78, metalness: 0, envMapIntensity: .55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -60 });
   m.defines = { USE_UV: '' };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = 'attribute vec4 aLook;\nvarying vec4 vLook;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook=aLook;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', PAINT + '\nvoid main() {')
+    s.fragmentShader = s.fragmentShader.replace(MAIN, PAINT + '\nvoid main() {')
       .replace('#include <color_fragment>', 'float mgK=floor(vLook.a*25.5+.5);diffuseColor.rgb=mgPaint(vLook.rgb,vUv,mgK);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {vec3 al=diffuseColor.rgb;bool sheet=mgK>3.5&&mgK<4.5;float up=normalize(vNormal).y;
@@ -106,7 +107,7 @@ export function roofMaterial(THREE) {
   m.customProgramCacheKey = () => 'mangwon-roof-2';
   // the sun comes through the milky sheets, only what is solid throws a shadow
   const depth = new THREE.MeshDepthMaterial({ depthPacking: 3201, side: THREE.DoubleSide });
-  depth.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 aLook;\nvarying float vK;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=aLook.a;'); s.fragmentShader = 'varying float vK;\n' + s.fragmentShader.replace('void main() {', 'void main() {\nif(abs(vK*25.5-4.)<.4)discard;'); };
+  depth.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 aLook;\nvarying float vK;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=aLook.a;'); s.fragmentShader = 'varying float vK;\n' + s.fragmentShader.replace(MAIN, 'void main() {\nif(abs(vK*25.5-4.)<.4)discard;'); };
   depth.customProgramCacheKey = () => 'mangwon-roof-depth'; return { m, U, depth };
 }
 
