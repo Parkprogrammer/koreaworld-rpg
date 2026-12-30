@@ -723,11 +723,6 @@ export function* planSignsGen(shops, ctx) {
     }
   }
   const fixed = placed.length;
-  // Room links use placement order. Keep those slots when byCell sorts
-  // the mesh for drawing. Plaques and rooftop signs have no signInfo row.
-  let infoCount = 0;
-  if (occupants) for (const p of placed) if (p[6] < 5) p.infoIndex = infoCount++;
-
   // 3) 실제 상가 우선 스냅 (16m 내 외벽 없으면 폐기 → 공중부양 0%, 1~3층 입체 스택 지원)
   for (let i = 0; i < real.length && placed.length < maxN; i++) {
     if (!(i & 31)) yield;
@@ -790,89 +785,20 @@ export function* planSignsGen(shops, ctx) {
     if (sl) {
       sl.push(cat, name, 1);
       sl.tenant = s;
-      if (occupants) sl.infoIndex = infoCount++;
       placed.push(sl);
-      if (uv && sl[6] === 1 && sl[0][12]) packed = putRoom(packed, posA.length, uv, sl[0], sl[1], cat, name, open, occupants, sl.infoIndex);
+      // Keep the window assigned at the door even if the letters move.
+      if (uv && sl[6] === 1 && sl[0][12]) sl.roomAt = sl[1];
     }
   }
 
-  // The windows of a shop wall are equal parts of it. A board belongs over its own window: shops that share one stand side by side in it,
-  // and none runs across the pillar into the next shop. Modelled buildings and brands keep what was fitted to them.
-  const bays = f => Mmax(1, uv && Mrd(uv[f[18] * 2 + 2]) - Mrd(uv[f[18] * 2]) || Mrd(f[10] / 4.5)), walls = new Map();
-  for (let i = fixed; i < placed.length; i++) {
-    const it = placed[i], f = it[0], fl = it[6], name = it[8];
-    if (fl === 1 && f[12] && !f[11].glassLobby && f[19] === undefined && f[20] === undefined && !BRAND_STYLE[name] && ctx.plain?.(f[11])) putG(walls, f, placed[i]);
-  }
-  for (const [f, all] of walls) overWindows(f, all, bays(f), hitB);
+  yield* fitBoards(placed, fixed, uv, ctx, putG, hitB);
 
-  // Elsewhere a shop's board runs over most of its window (estimate), whatever the length of the name. Landmark walls and brands keep their size.
-  // First it grows around its own place, then it moves to the middle of the window. Three rounds, because a neighbour that moved leaves room.
-  // The blade above stays by the first place (home).
-  for (let k = 0; k < 3; k++) for (let i = fixed; i < placed.length; i++) {
-    const it = placed[i], f = it[0], t = it[1], hw = it[2], yB = it[4], fl = it[6], name = it[8];
-    const home = it[11] ??= [t, hw, hw];
-    if (it[14] || fl !== 1 || !f[12] || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name]) continue;
-    const bay = f[10] / Mmax(1, Mrd(f[10] / 4.5)), c = k ? (Mfl(t / bay) + .5) * bay : t, u = c % bay, s0 = t - hw, own = f[13].find(o => Mabs(o[0] - s0) < 1e-6);
-    let w = (Mmin(u, bay - u) - .3) * (k && calm(it) ? 1 : .8 + hashStr(name) % 5 * .05);
-    for (const o of f[13]) if (o !== own) w = Mmin(w, (o[0] > t ? o[0] - c : c - o[1]) - SIGN_GAP);
-    if (!own || w < home[2] + .1 || [-w, w].some(e => hitB(f[0] + f[8] * (c + e) + f[6] * .25, f[1] + f[9] * (c + e) + f[7] * .25, f[11], yB))) continue;
-    it[1] = c; it[2] = w; own[0] = c - w; own[1] = c + w;
-    if (!k) home[1] = w;
-  }
-  // Then each shop has the board it could pay for: a wide band, a slim strip, a shape, or letters without a board. Modelled fronts keep theirs.
-  for (let i = fixed; i < placed.length; i++) {
-    const it = placed[i], f = it[0], t = it[1], W = it[2], h0 = it[3], yT = it[5], fl = it[6], cat = it[7], name = it[8];
-    if (fl > 3 || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name] || !faced || !ctx.plain?.(f[11]) || (fl < 2 ? !f[12] : h0 < .5)) continue;
-    const form = fl < 2 ? formOf(cat, name) : upperForm(cat, name);
-    if (fl > 1 && !form) continue;
-    const [off, hw, lo, hi] = fitForm(form, fl > 1 ? W * .88 : W, yT - h0 / 2, name);
-    if (lo < f[2] + 2.25 || hi > f[5] - .4) continue;
-    it[1] = t + off; it[2] = hw; it[3] = hi - lo; it[4] = lo; it[5] = hi; it[12] = 0; it[13] = form;
-  }
-
-  // A convenience store is often wider than one window: it also takes the free window under the rest of its board.
-  if (open.size) for (const it of placed) {
-    const [f, t, hw, , , , fl, cat, name] = it;
-    if (fl !== 1 || !f[12] || !ALL_NIGHT.test(name)) continue;
-    const width = f[10] / Mrd(uv[f[18] * 2 + 2] - uv[f[18] * 2]);
-    for (const side of [-1, 1]) {
-      const next = (Mfl(t / width) + side + .5) * width;
-      if (!(Mabs(next - t) < hw + width * .1)) continue;
-      const taken = placed.some(o => o[0] === f && o[6] === 1 && Mabs(o[1] - next) < width / 2);
-      if (!taken) packed = putRoom(packed, posA.length, uv, f, next, cat, name, open, occupants, it.infoIndex);
-    }
-  }
-  // Outside Seoul the free windows near a shop, on its own building, are the same shop's: round the corner, or a front of up to three windows
-  // (estimate). Clinics and schools are mostly upstairs and take none. They show its room, and shop-words.js puts its name there again instead of a trade word.
-  if (ctx.wide && uv) {
-    const hosts = new Map();
-    for (const it of placed) {
-      const [f, t, , , , , fl, cat, name] = it;
-      if (fl === 1 && f[12] && !f[11].glassLobby && ((cat !== 2 && cat !== 3) || pharmacy(cat, name))) putG(hosts, f[11], [f[0] + f[8] * t, f[1] + f[9] * t, cat, name, 0, f, it.infoIndex]);
-    }
-    let nb = 0;
-    for (const [b, mine] of hosts) {
-      if (!(++nb & 15)) yield;
-      const spare = [], used = new Set();
-      for (const f of shopByB.get(b)) for (let n = bays(f), w = f[10] / n, k = 0; k < n; k++) {
-        const t = (k + .5) * w, x = f[0] + f[8] * t, z = f[1] + f[9] * t;
-        if (f[13]?.some(o => o[0] < t + w * .3 && o[1] > t - w * .3)) continue;
-        for (const s of mine) { const d = Mhy(s[0] - x, s[1] - z) + (s[5] === f ? 0 : 3); if (d < 18) spare.push([d, f, t, x, z, s]); }
-      }
-      for (const [, f, t, x, z, s] of spare.sort((p, q) => p[0] - q[0])) {
-        const key = Mrd(x * 4) + ',' + Mrd(z * 4);
-        if (s[4] > 1 || used.has(key)) continue;
-        used.add(key); s[4]++;
-        packed = putRoom(packed, posA.length, uv, f, t, s[2], s[3], open, occupants, s[6]);
-        ctx.wide.push(x, z, s[3]);
-      }
-    }
-  }
-  if (packed) ctx.rooms(packed, open, occupants);
-  const plans = yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, ctx.plain);
+  let checked = 0;
+  let plans = yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, ctx.plain);
   // Keep the original blade positions and budget. Move only a clear
   // board, with its final letter height and the neighbour's tray known.
   for (const [it, centre] of fitted) {
+    if (!(checked++ & 63)) yield;
     const [f, t, w, h] = it, lo = centre - h / 2, hi = centre + h / 2;
     if (lo < f[3] + .05 || hi > f[5] - .95) continue;
     if ([-w, 0, w].some(d => {
@@ -889,6 +815,7 @@ export function* planSignsGen(shops, ctx) {
   // are known. The shallowest raised letters sit 7 cm off the backing.
   // Leave 2 cm clear of trim. Door positions and tenant floors stay put.
   if (ctx.shopTrim) for (const it of plans) {
+    if (!(checked++ & 127)) yield;
     const [f, t, w, , lo, hi] = it, trim = ctx.shopTrim[f[18]];
     if (!trim || !onBand(it)) continue;
     const [groundY, profile, wall] = trim;
@@ -910,8 +837,74 @@ export function* planSignsGen(shops, ctx) {
     it[4] = f[2] + 6.16; it[5] = f[2] + 6.76;
     it[8] = 'OSULLOC'; it[10] = ['#282d32', '#ffffff'];
     it[12] = it[13] = 0;
-    return plans.filter(p => p[0] !== f || p[6] !== 5 || p[8] !== '오설록 해운대점');
+    plans = plans.filter(p => p[0] !== f || p[6] !== 5 || p[8] !== '오설록 해운대점');
+    break;
   }
+  // The market owns the ground under its stalls. Test the final board,
+  // then link only visible tenants to their windows, in placement order.
+  // byCell can now reorder the mesh without leaving holes in signInfo.
+  const market = ctx.marketFloor;
+  if (market) {
+    let count = 0;
+    for (let i = 0; i < plans.length; i++) {
+      if ((i & 31) === 31) yield;
+      const it = plans[i], f = it[0], x = f[0] + f[8] * it[1], z = f[1] + f[9] * it[1];
+      if (!market(x, z, it[4] - H(x, z), ctx.tileKey)) plans[count++] = it;
+    }
+    plans.length = count;
+  }
+  const fronts = market ? plans : placed;
+  if (occupants || uv) {
+    let index = 0;
+    for (let i = 0; i < fronts.length; i++) {
+      if ((i & 63) === 63) yield;
+      const it = fronts[i];
+      if (it[6] >= 5) continue;
+      if (occupants) it.infoIndex = index++;
+      if (it.roomAt != null) packed = putRoom(packed, posA.length, uv, it[0], it.roomAt, it[7], it[8], open, occupants, it.infoIndex);
+    }
+  }
+  // A convenience store is often wider than one window: it also takes the free window under the rest of its board.
+  if (open.size) for (const it of fronts) {
+    if (!(checked++ & 127)) yield;
+    const [f, t, hw, , , , fl, cat, name] = it;
+    if (fl !== 1 || !f[12] || !ALL_NIGHT.test(name)) continue;
+    const width = f[10] / Mrd(uv[f[18] * 2 + 2] - uv[f[18] * 2]);
+    for (const side of [-1, 1]) {
+      const next = (Mfl(t / width) + side + .5) * width;
+      if (!(Mabs(next - t) < hw + width * .1)) continue;
+      const taken = fronts.some(o => o[0] === f && o[6] === 1 && Mabs(o[1] - next) < width / 2);
+      if (!taken && !market?.(f[0] + f[8] * next, f[1] + f[9] * next, 0, ctx.tileKey)) packed = putRoom(packed, posA.length, uv, f, next, cat, name, open, occupants, it.infoIndex);
+    }
+  }
+  // Outside Seoul the free windows near a shop, on its own building, are the same shop's: round the corner, or a front of up to three windows
+  // (estimate). Clinics and schools are mostly upstairs and take none. They show its room, and shop-words.js puts its name there again instead of a trade word.
+  if (ctx.wide && uv) {
+    const hosts = new Map();
+    for (const it of fronts) {
+      const [f, t, , , , , fl, cat, name] = it;
+      if (fl === 1 && f[12] && !f[11].glassLobby && ((cat !== 2 && cat !== 3) || pharmacy(cat, name))) putG(hosts, f[11], [f[0] + f[8] * t, f[1] + f[9] * t, cat, name, 0, f, it.infoIndex]);
+    }
+    let nb = 0;
+    for (const [b, mine] of hosts) {
+      if (!(++nb & 15)) yield;
+      const spare = [], used = new Set();
+      for (const f of shopByB.get(b)) for (let n = bays(f, uv), w = f[10] / n, k = 0; k < n; k++) {
+        const t = (k + .5) * w, x = f[0] + f[8] * t, z = f[1] + f[9] * t;
+        // A building plaque (floor 7) takes wall space but never a room.
+        if (f[13]?.some(o => o[2] !== 7 && o[0] < t + w * .3 && o[1] > t - w * .3)) continue;
+        for (const s of mine) { const d = Mhy(s[0] - x, s[1] - z) + (s[5] === f ? 0 : 3); if (d < 18) spare.push([d, f, t, x, z, s]); }
+      }
+      for (const [, f, t, x, z, s] of spare.sort((p, q) => p[0] - q[0])) {
+        const key = Mrd(x * 4) + ',' + Mrd(z * 4);
+        if (s[4] > 1 || used.has(key) || market?.(x, z, 0, ctx.tileKey)) continue;
+        used.add(key); s[4]++;
+        packed = putRoom(packed, posA.length, uv, f, t, s[2], s[3], open, occupants, s[6]);
+        ctx.wide.push(x, z, s[3]);
+      }
+    }
+  }
+  if (packed) ctx.rooms(packed, open, occupants);
   return plans;
 }
 
@@ -936,6 +929,59 @@ export function shopFrontInfo(it, x, z) {
   return row;
 }
 
+const bays = (f, uv) => Mmax(1, uv && Mrd(uv[f[18] * 2 + 2]) - Mrd(uv[f[18] * 2]) || Mrd(f[10] / 4.5));
+
+// A busy tile may have over a thousand names. Return to the frame budget
+// while fitting windows as well as while searching for walls. Only boards
+// left free after matching the windows need all three widening passes.
+function* fitBoards(placed, fixed, uv, ctx, putG, hitB) {
+  // The windows of a shop wall are equal parts of it. A board belongs over its own window: shops that share one stand side by side in it,
+  // and none runs across the pillar into the next shop. Modelled buildings and brands keep what was fitted to them.
+  const walls = new Map();
+  for (let i = fixed; i < placed.length; i++) {
+    if (!(i & 127)) yield;
+    const it = placed[i], f = it[0], fl = it[6], name = it[8];
+    if (fl === 1 && f[12] && !f[11].glassLobby && f[19] === undefined && f[20] === undefined && !BRAND_STYLE[name] && ctx.plain?.(f[11])) putG(walls, f, placed[i]);
+  }
+  let done = 0;
+  for (const [f, all] of walls) {
+    if (!(done++ & 31)) yield;
+    overWindows(f, all, bays(f, uv), hitB);
+  }
+
+  // Elsewhere a shop's board runs over most of its window (estimate), whatever the length of the name. Landmark walls and brands keep their size.
+  // First it grows around its own place, then it moves to the middle of the window. Three rounds, because a neighbour that moved leaves room.
+  // The blade above stays by the first place (home).
+  const loose = [];
+  for (let i = fixed; i < placed.length; i++) {
+    if (!(i & 127)) yield;
+    const it = placed[i], f = it[0];
+    it[11] ??= [it[1], it[2], it[2]];
+    if (!it[14] && it[6] === 1 && f[12] && !f[11].glassLobby && f[19] === undefined && f[20] === undefined && !BRAND_STYLE[it[8]]) loose.push(it);
+  }
+  for (let k = 0; k < 3; k++) for (let i = 0; i < loose.length; i++) {
+    if (!(i & 63)) yield;
+    const it = loose[i], f = it[0], t = it[1], hw = it[2], yB = it[4], name = it[8], home = it[11];
+    const bay = f[10] / Mmax(1, Mrd(f[10] / 4.5)), c = k ? (Mfl(t / bay) + .5) * bay : t, u = c % bay, s0 = t - hw, own = f[13].find(o => Mabs(o[0] - s0) < 1e-6);
+    let w = (Mmin(u, bay - u) - .3) * (k && calm(it) ? 1 : .8 + hashStr(name) % 5 * .05);
+    for (const o of f[13]) if (o !== own) w = Mmin(w, (o[0] > t ? o[0] - c : c - o[1]) - SIGN_GAP);
+    if (!own || w < home[2] + .1 || [-w, w].some(e => hitB(f[0] + f[8] * (c + e) + f[6] * .25, f[1] + f[9] * (c + e) + f[7] * .25, f[11], yB))) continue;
+    it[1] = c; it[2] = w; own[0] = c - w; own[1] = c + w;
+    if (!k) home[1] = w;
+  }
+  // Then each shop has the board it could pay for: a wide band, a slim strip, a shape, or letters without a board. Modelled fronts keep theirs.
+  for (let i = fixed; i < placed.length; i++) {
+    if (!(i & 63)) yield;
+    const it = placed[i], f = it[0], t = it[1], W = it[2], h0 = it[3], yT = it[5], fl = it[6], cat = it[7], name = it[8];
+    if (fl > 3 || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name] || !faced || !ctx.plain?.(f[11]) || (fl < 2 ? !f[12] : h0 < .5)) continue;
+    const form = fl < 2 ? formOf(cat, name) : upperForm(cat, name);
+    if (fl > 1 && !form) continue;
+    const [off, hw, lo, hi] = fitForm(form, fl > 1 ? W * .88 : W, yT - h0 / 2, name);
+    if (lo < f[2] + 2.25 || hi > f[5] - .4) continue;
+    it[1] = t + off; it[2] = hw; it[3] = hi - lo; it[4] = lo; it[5] = hi; it[12] = 0; it[13] = form;
+  }
+}
+
 function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, plain) {
   // 3.5) 건물 명판(fl 7): 1층 출입구 위 높이(바닥 +2.3m)에 작게. 상가 없는 벽 우선, 같은 벽 1층 간판과 겹치지 않게
   const extra = [];
@@ -949,7 +995,7 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, pl
       for (const t of [clamp(tC, hw + .4, L - hw - .4), L * .5, hw + .5, L - hw - .5]) {
         if (occ.some(([a, b]) => t - hw < b + MIN_GAP && t + hw > a - MIN_GAP)) continue;
         if ([-hw, 0, hw].some(e => { const x = f[0] + f[8] * (t + e), z = f[1] + f[9] * (t + e); return !pip(x - f[6] * .18, z - f[7] * .18, own.pts) || hitB(x + f[6] * .25, z + f[7] * .25, own, yB); })) continue;
-        occ.push([t - hw, t + hw]); extra.push([f, t, hw, h, yB, yT, 7, 5, name, 1]); done = 1; break;
+        occ.push([t - hw, t + hw, 7]); extra.push([f, t, hw, h, yB, yT, 7, 5, name, 1]); done = 1; break;
       }
     }
   }
@@ -1847,14 +1893,11 @@ export function createSignChunkTask(shops, heightAt, em = .08, ctx = null) {
     step(deadlineMs, maxPerStep = 48, getEm = null) {
       if (disposed || mesh) return mesh;
       if (!items) {
-        gen ||= planSignsGen(shops, { ...ctx, heightAt });
+        gen ||= planSignsGen(shops, { ...ctx, heightAt, marketFloor: globalThis.__marketFloor });
         let r;
         do r = gen.next(); while (!r.done && performance.now() < deadlineMs);
         if (!r.done) return null;
-        items = byCell(globalThis.__marketFloor ? r.value.filter(([f, t, , , y]) => {
-          const x = f[0] + f[8] * t, z = f[1] + f[9] * t;
-          return !globalThis.__marketFloor(x, z, y - heightAt(x, z)); // a market has boards of its own there (public/markets/floor.js)
-        }) : r.value); gen = null;
+        items = byCell(r.value); gen = null;
         n = items.length;
         if (!n) { disposed = true; return null; }
         if (performance.now() >= deadlineMs) return null;
