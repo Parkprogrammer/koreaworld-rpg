@@ -1,4 +1,4 @@
-import { boardEntry, latestOrigin, nextOrigin, originEstimated, servicesFor } from './planner-time.js';
+import { boardEntry, latestOrigin, latestPublishedOrigin, nextOrigin, originEstimated, servicesFor } from './planner-time.js';
 import { createWalkIndex, stopUse, PICKUP_ONLY, DROP_OFF_ONLY } from './planner-walk.js';
 
 export const CHANGE_MINUTES = 2;
@@ -116,11 +116,12 @@ function alternateFeeder(routes, services, index, query, leg, deadline, shift) {
     if (end < 0) continue;
     const elapsed = service.elapsed[end] - service.elapsed[start];
     if (elapsed > duration || deadline - elapsed <= (choice?.depart ?? leg.depart)) continue;
-    const origin = latestOrigin(service, end, deadline, query);
+    const origin = published
+      ? latestPublishedOrigin(service, end, deadline, query)
+      : latestOrigin(service, end, deadline, query);
     const arrive = origin + service.elapsed[end], depart = arrive - elapsed;
     if (depart <= (choice?.depart ?? leg.depart) || arrive < leg.arrive + shift) continue;
-    const inferred = originEstimated(service, origin);
-    if (published && inferred) continue;
+    const inferred = !published && originEstimated(service, origin);
     choice = { ...leg, route, start, end, depart, arrive, estimated: inferred || service.travelEstimated };
   }
   return choice;
