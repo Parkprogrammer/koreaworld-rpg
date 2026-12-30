@@ -42,6 +42,12 @@ const {origin}=JSON.parse(readFileSync('public/chunks/manifest.json'));
 const {heroLandmarks}=JSON.parse(readFileSync('public/data/world-static.json'));
 const site=heroLandmarks.find(p=>p.id==='gwangyang-city-hall');
 assert.ok(site.groundsByOutline);
+// The old hall's 47.5 m side puts both ends halfway between codec
+// ticks. Rounding world coordinates moved the entire row by 10 cm.
+const former=site.yardFootprints.find(b=>b.h===14.5);
+assert.deepEqual(former,{tx:126,tz:582,h:14.5,pts:[
+  63313.2,291311.5,63385.7,291311.5,63385.7,291359,63313.2,291359,
+]},'Gwangyang parking reference in the original chunk');
 const {poly}=heroLandmarkExclusion(site,lon=>(lon-origin.lon)*origin.kx,lat=>(origin.lat-lat)*origin.kz);
 function outside(a,b,gap){
   assert.ok(!tiles.pip(a,b,poly),'fence or rack inside the forecourt');

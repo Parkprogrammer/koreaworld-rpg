@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import {NodeIO} from '@gltf-transform/core';
 import {PNG} from 'pngjs';
-import {CHUNK_SIZE,QUANT} from '../../src/chunk-decode.js';
+import {CHUNK_SIZE,QUANT,chunkCoord,chunkOrigin} from '../../src/chunk-format.js';
 import {heroLandmarkExclusion,overlapsHeroLandmark} from '../../src/districts.js';
 import {createKoreaTiles} from './korea-tiles.mjs';
 import {parseExact} from './json-merge.mjs';
@@ -71,7 +71,14 @@ function yardFootprints(site){
         z0=Math.min(z0,b);z1=Math.max(z1,b);
       }
       if(overlapsHeroLandmark(area,u*2/P.length,v*2/P.length,P,x0,z0,x1,z1)){
-        polys.push({tx,tz,h,pts:P.map(t=>Math.round(t*QUANT)/QUANT)});
+        // The chunk encoder rounds offsets, not absolute coordinates.
+        // A rotated corner can fall on opposite sides of a half tick.
+        const origin=chunkOrigin(tx,tz);
+        const pts=P.map((t,i)=>{
+          const base=origin[i%2];
+          return base+chunkCoord(t,base)/QUANT;
+        });
+        polys.push({tx,tz,h,pts});
       }
     });
   }

@@ -5,7 +5,7 @@ import {validateBytes} from 'gltf-validator';
 import {PNG} from 'pngjs';
 import {Group,Matrix4,Raycaster,Scene,Vector3} from 'three';
 import {checkGlbStats,inspectGlb} from '../../public/contribute/asset-checks.mjs';
-import {QUANT} from '../../src/chunk-decode.js';
+import {QUANT,decodeChunk,encodeChunk} from '../../src/chunk-format.js';
 import {ChunkCollider} from '../../src/streamer.js';
 import '../../scripts/lib/world-static.mjs';
 import {createWalkCamera} from '../../public/structs/walk-camera.js';
@@ -66,7 +66,12 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
     for(let i=0;i<P.length;i+=2){cx+=P[i]*2/P.length;cz+=P[i+1]*2/P.length}
     if(overlapsHeroLandmark(exclusion,cx,cz,P,x0,z0,x1,z1)){
       replaced.push(P.length/2);
-      if(site.yardFootprints)mapped.push(P.map(t=>Math.round(t*QUANT)/QUANT));
+      if(site.yardFootprints){
+        const {tx,tz}=item;
+        const raw=encodeChunk(tx,tz,[{pts:P,h:1}],[]);
+        const saved=decodeChunk(raw).buildings[0].pts;
+        mapped.push(Array.from(saved,t=>Math.round(t*QUANT)/QUANT));
+      }
     }
     else kept.push(P);
   }
