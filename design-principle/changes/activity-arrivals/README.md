@@ -219,9 +219,9 @@ We used Chromium at device scale 1 and the same flat test site as the first arri
 
 ### 여의도에서 돗자리 반납하기 / Returning a mat in Yeouido
 
-Before `3f4534efb58991f9e17345a4b818e7f1a459be0d`
-After `940c34ad3a3f5006b8c74ec42165402927ff5f33`
+Before `9a7012086e937e317de4b0416506bde67c99b9da`
+After `d5a591e624342ff29182ec6fb51ca1f947fd83c6`
 
-한영 PC 1280 x 720과 모바일 390 x 844에서 2027년 7월 3일 오후 1시로 맞췄습니다. 여의도 한강공원 매점에서 돗자리를 빌린 뒤 같은 잔디밭에서 정리했습니다. 전에는 펼치기만 보이던 곳에서 이제 반납 장소와 49m 거리가 보입니다. 정리한 자리를 한 걸음 벗어나면 다시 펼칠 수 있습니다. 창구까지 가는 동작과 보증금 환급을 분리했습니다.
+한영 PC 1280 x 720과 모바일 390 x 844에서 2027년 7월 3일 오후 1시로 맞췄습니다. 여의도 한강공원 매점에서 돗자리를 빌린 뒤 같은 잔디밭에서 정리했습니다. 전에는 펼치기만 보이던 곳에서 이제 반납 장소와 116m 거리가 보입니다. 정리한 자리를 한 걸음 벗어나면 다시 펼칠 수 있습니다. 창구까지 가는 동작과 보증금 환급을 분리했습니다. 창구 앞에 도착하고 게임 시간으로 0.30초 뒤에 확인하니 기존 버전은 돗자리 펼치기를, 수정본은 돗자리 반납을 제안했습니다. 기존 버전도 0.85초에 다시 확인했을 때 반납할 수 있었습니다.
 
-Both runs use Chromium at scale 1, the same flat test ground, the game's park map and a 100,000 won test wallet. On main we placed the player at the stand and chose the mat. On the branch we selected it on arrival. After paying 22,000 won we walked 45 m south of the app's new arrival point, stepped while unrolling, then packed up at the mat edge. The captures use the live actions, marker and interaction controls over a plain background. They do not show park scenery or full HUD placement. In the PC action handler and by touch, the trip to the stand left 78,000 won. Returning the mat there left 88,000 won. The stand sits 4.2 m from the shop origin in this fixture. In separate checks the route also survived collecting a meal and moving 125 m from the shop. The camera and ground are controlled, travel and the wallet use local doubles.
+Both runs use Chromium at scale 1, the same flat test ground, the game's park map and a 100,000 won test wallet. On main we placed the player at the stand and chose the mat. On the branch we selected it on arrival. After paying 22,000 won we walked 112 m south of the app's new arrival point, stepped while unrolling, then packed up at the mat edge. The captures use the live actions, marker and interaction controls over a plain background. They do not show park scenery or full HUD placement. In the PC action handler and by touch, the trip to the stand left 78,000 won. Returning the mat there left 88,000 won. We checked the action after six 50 ms steps at the stand. The old build still offered to spread the mat and the branch offered to return it. After eleven more steps the old build also offered the refund. The stand sits 4.2 m from the shop origin in this fixture. In separate checks the route also survived collecting a meal and moving 125 m from the shop. The camera and ground are controlled, travel and the wallet use local doubles.
