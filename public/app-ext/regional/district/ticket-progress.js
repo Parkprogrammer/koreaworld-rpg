@@ -40,6 +40,9 @@ export function readBook(raw) {
   const step = raw?.active?.step;
   const trip = step==='village' || step==='return' ? snapshot(raw.active.trip) : null;
   const active = trip && !earned.includes(trip.station[0]) ? {trip,step} : null;
+  // Older saves have no run ID. Keep those trips playable.
+  const run = raw?.active?.run;
+  if (active && Number.isSafeInteger(run) && run>0) active.run = run;
   return {active,earned};
 }
 
@@ -58,7 +61,11 @@ export function progress(raw,selection,player,action) {
     if (!trip) return result('invalid');
     if (book.earned.includes(trip.station[0])) return result('owned');
     if (!near(player,trip.station)) return result('far');
-    book.active = {trip,step:'village'};
+    // Restarting the very same route must invalidate controls in other tabs.
+    // Keep 52 random bits so even the largest run plus one is a safe integer.
+    const [high,low] = crypto.getRandomValues(new Uint32Array(2));
+    const run = (high & 0xfffff)*2**32 + low + 1;
+    book.active = {trip,step:'village',run};
     return result('started');
   }
   if (!book.active) return result('invalid');

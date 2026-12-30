@@ -19,7 +19,8 @@ test('outbound and return check-ins survive reload and use the original itinerar
   assert.equal(start.status,'started');
   selection.village[1] = 500;
   const first = reload(start.book);
-  assert.deepEqual(first.active,{step:'village',trip:sample()});
+  assert.ok(start.book.active.run);
+  assert.deepEqual(first.active,{step:'village',trip:sample(),run:start.book.active.run});
   assert.equal(progress(first,null,at(-100),'visit').status,'far');
   assert.equal(progress(first,selection,at(500),'visit').status,'far');
   const visit = progress(first,null,at(955),'visit');

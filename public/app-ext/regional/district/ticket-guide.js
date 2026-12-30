@@ -93,6 +93,18 @@ function itinerary(trip,step,name,confirm) {
   };
 }
 
+// Compare the saved itinerary without serializing the two snapshots per tap.
+function samePin(a,b) {
+  return Array.isArray(a) && a.length===3 && a[0]===b[0] && a[1]===b[1] && a[2]===b[2];
+}
+function sameTrip(a,b) {
+  return Object.keys(a).length===Object.keys(b).length &&
+    a.area===b.area && a.town===b.town && a.line===b.line &&
+    a.returnLine===b.returnLine && a.next===b.next &&
+    samePin(a.station,b.station) && samePin(a.board,b.board) && samePin(a.village,b.village) &&
+    samePin(a.returnBoard,b.returnBoard) && samePin(a.back,b.back);
+}
+
 export async function ticketGuide(key,{previous,signal,enN: name=escape},load,day) {
   const prev = previous?.ticket;
   let book = readBook(loadTickets());
@@ -107,9 +119,10 @@ export async function ticketGuide(key,{previous,signal,enN: name=escape},load,da
   } else if (key!=='book') {
     // A stale page must never stamp or cancel another trip.
     const step = book.active?.step;
-    if (!prev?.trip || prev.step!==step || (step && JSON.stringify(prev.trip)!==JSON.stringify(trip)))
+    if (!prev?.trip || prev.step!==step || prev.run!==book.active?.run ||
+        (step && !sameTrip(prev.trip,trip)))
       return ticketGuide('book',{signal,enN:name},load,day);
-    trip = prev.trip;
+    if (!step) trip = prev.trip;
     if (key==='cancel' && step) confirm = true;
     else if (key!=='keep' || !prev.confirm) {
       const action = key==='confirm' && prev.confirm ? 'cancel' :
@@ -136,7 +149,7 @@ export async function ticketGuide(key,{previous,signal,enN: name=escape},load,da
     '<button data-region="district:rural:open">'+tr('뒤로')+'</button>';
   const view = trip ? itinerary(trip,step,name,confirm) : {head:choices(book,name),rows:[]};
   return {
-    ticket:{trip,step,confirm},rows:view.rows,
+    ticket:{trip,step,confirm,run:book.active?.run},rows:view.rows,
     head:nav(back+'<b>'+tr('역과 마을 왕복 수첩')+'</b>')+
       (status?'<p role=status>'+tr(messages[status])+'</p>':'')+
       view.head+collection(book,name)+

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ruralGuide } from '../public/app-ext/regional/district/rural-guide.js';
 import { routes } from '../public/app-ext/regional/district/ticket-routes.js';
-import { loadTickets } from '../public/app-ext/regional/district/ticket-player.js';
+import { loadTickets, saveTickets } from '../public/app-ext/regional/district/ticket-player.js';
 
 function play(t) {
   const st = {mode:'walk',onGround:true,pos:{x:0,z:0}};
@@ -110,6 +110,50 @@ test('cancel requires confirmation and a stale prompt cannot cancel another trip
   assert.deepEqual((await click(cancel,'confirm')).ticket.trip,another.ticket.trip);
   assert.deepEqual((await reopen()).ticket.trip,another.ticket.trip);
   assert.equal(stats.writes,3);
+});
+
+test('a stale tab cannot stamp or cancel a restart of the identical course',async t=>{
+  const {click,reopen,walkTo,stats} = play(t);
+  const preview = await click(await reopen(),'route0');
+  walkTo(preview,'station');
+  const first = await click(preview,'start');
+  const prompt = await click(first,'cancel');
+  await click(await click(await reopen(),'cancel'),'confirm');
+  const fresh = await click(await click(await reopen(),'route0'),'start');
+  walkTo(fresh,'village');
+  assert.equal((await click(prompt,'confirm')).ticket.step,'village');
+  assert.equal((await click(first,'stamp')).ticket.step,'village');
+  assert.equal(stats.writes,3);
+  assert.equal((await click(fresh,'stamp')).ticket.step,'return');
+});
+
+test('a matching run cannot cancel a changed stop or route',async t=>{
+  const {click,reopen,walkTo,stats} = play(t);
+  const preview = await click(await reopen(),'route0');
+  walkTo(preview,'station');
+  const prompt = await click(await click(preview,'start'),'cancel');
+  const saved = loadTickets();
+  for (const key of Object.keys(prompt.ticket.trip)) {
+    const stale = structuredClone(prompt);
+    const trip = stale.ticket.trip;
+    if (Array.isArray(trip[key])) trip[key][1]++;
+    else trip[key] += '!';
+    await click(stale,'confirm');
+    assert.deepEqual(loadTickets(),saved,key);
+  }
+  assert.equal(stats.writes,1);
+});
+
+test('a saved trip from before run IDs can still be stamped and completed',async t=>{
+  const {click,reopen,walkTo} = play(t);
+  const {ticket:{trip}} = await click(await reopen(),'route0');
+  assert.ok(saveTickets({active:{trip,step:'village'},earned:[]}));
+  const active = await reopen();
+  walkTo(active,'village');
+  const returning = await click(active,'stamp');
+  walkTo(returning,'back');
+  await click(returning,'finish');
+  assert.deepEqual(loadTickets(),{active:null,earned:[trip.station[0]]});
 });
 
 test('boarding a vehicle, distance and failed storage never advance the saved step',async t=>{
