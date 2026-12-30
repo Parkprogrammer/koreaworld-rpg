@@ -1044,6 +1044,8 @@ const owners = [
   [/^public\/data\/(?:township-buses|regional-sports|daily-markets)\/.*\.json$/, ['data-contracts']],
   [/^(?:public\/data\/(?:township|village)-buses\/|public\/journey\/(?:township-|connection-(?:core|directory)\.js)|scripts\/journey\/(?:township-|connection-(?:matches|pack)\.mjs))/,
     ['township-buses']],
+  [/^(?:public\/data\/(?:township-buses|village-buses|township-arrivals)\/|public\/journey\/(?:township-|connection-core\.js)|scripts\/journey\/arrival-bake\.mjs)/,
+    ['township-arrivals']],
   [/^public\/(?:journey\/(?:daily-markets\/|market-directory(?:-core)?\.js|directory-controls\.js|market-directory\.css)|data\/daily-markets\/)/, ['daily-markets', 'daily-markets-ui', 'market-directory', 'market-directory-ui']],
   [/^(?:scripts\/regional-services\/(?:daily-pages\.mjs|daily-markets\.py|portal_source\.py|import-portal\.py|areas\.mjs)|data\/places\/(?:portal-regions\.json|daily-market-goods\.json|regional-areas\.json\.gz)|public\/(?:data\/market-directory\.json|journey\/(?:market-data|rural\/fair-directory)\.js))$/, ['daily-markets', 'daily-markets-ui']],
   [/^(?:public\/journey\/(?:school-years[./-]|city-data\.js$)|scripts\/regional-services\/(?:school_album|school_source|portal_source)\.py$)/, ['school-years']],
