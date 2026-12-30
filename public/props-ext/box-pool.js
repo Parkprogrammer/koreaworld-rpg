@@ -29,7 +29,11 @@ export function boxPool(THREE, scene) {
   // Clients reuse scratch arrays, so compare the last packed values, not
   // the source references. A repeated tile must not rebuild the view grid.
   const same = (dst, offset, src, length) => {
-    for (let i = 0; i < length; i++) if (!Object.is(dst[offset + i], src[i])) return false;
+    // A changing tail (for example a newly placed last box) should also
+    // fail fast rather than scanning the whole street first.
+    const tail = Math.max(0, length - 16);
+    for (let i = tail; i < length; i++) if (!Object.is(dst[offset + i], src[i])) return false;
+    for (let i = 0; i < tail; i++) if (!Object.is(dst[offset + i], src[i])) return false;
     return true;
   };
   let raf = 0;
