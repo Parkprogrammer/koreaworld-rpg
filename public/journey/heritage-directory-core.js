@@ -170,7 +170,7 @@ export function heritageRows(data, province, { x, z }, toXZ, en = s => s) {
   // Registry IDs are already normalized digits.
   const districts = new Map();
   const rows = data.rows.map(([id, district, name, type, lat, lon, stamp = 0]) => {
-    if (typeof id !== 'string' || !/^\d{13}$/.test(id) || !Object.hasOwn(types, type) ||
+    if (typeof id !== 'string' || !/^\d{13}$/.test(id) || !Object.prototype.hasOwnProperty.call(types, type) ||
         !name || !district || ![0, 1].includes(stamp) || !Number.isFinite(lat) || !Number.isFinite(lon) ||
         lat < 33 || lat > 39 || lon < 124 || lon > 132) throw Error('Invalid heritage record');
     const [mx, mz] = toXZ(lat, lon);
