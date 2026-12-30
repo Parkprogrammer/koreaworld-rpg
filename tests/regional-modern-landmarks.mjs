@@ -44,7 +44,6 @@ function checkSite(e) {
     'incheon-g-tower': [14500, 510],
     'sokcho-expo-tower': [16000, 575],
     'yeosu-sonocalm': [16000, 580],
-    'yeosu-sky-tower': [13500, 370],
   }[id] ?? [12000, 350];
   assert.ok(glb.drawCalls <= 4 && glb.tris <= triangles && glb.bytes < kib * 1024, id);
   assert.ok(glb.min[1] < 0 && Math.abs(glb.max[1] - heights.get(id)) < .05, id);
