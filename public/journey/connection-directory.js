@@ -58,7 +58,7 @@ function routeCard(item,dialog,options,{pair,routes,reverse},filters,kinds) {
   render(routes);
 }
 
-function renderArea(root,dialog,options,data,pinned,touring=false,menus={},signKinds) {
+export function renderArea(root,dialog,options,data,pinned,touring=false,menus={},signKinds) {
   const kinds = data.school ? {school:'학교 인근 정류장'} : signKinds ?? (touring ? tourCategories : categories);
   const form = element('form',root,null,'md-filters');
   form.onsubmit = e=>e.preventDefault();
