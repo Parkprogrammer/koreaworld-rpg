@@ -2,12 +2,13 @@
 // markets (kit/). Which fruit lies in which crate is an estimate (추정).
 import * as Y from './yeongcheon-plan.js';
 import { maker } from './kit/build.js';
+import { SHEETS } from './yeongcheon-shops.js';
 const { chance } = Y, { sin, cos, atan2, floor } = Math;
 const CRATE = [[.08, .22, .52], [.62, .07, .05], [.1, .36, .16], [.74, .5, .1]], WOOD = [.3, .19, .1];
 const FRUIT = { cold: ['apple', 'tangerine', 'pear', 'persimmon', 'strawberry', 'tangerine', 'apple'], warm: ['apple', 'tangerine', 'pear', 'cucumber', 'potato', 'apple'] };
 /** y(s, off): ground */
 export function mouths(THREE, material, y, warm) {
-  const list = FRUIT[warm ? 'warm' : 'cold'], O = Y.at(Y.LONG), m = maker({ x: O.x, y: y(Y.LONG, 0), z: O.z }, Y.ROW.sheets);
+  const list = FRUIT[warm ? 'warm' : 'cold'], O = Y.at(Y.LONG), m = maker({ x: O.x, y: y(Y.LONG, 0), z: O.z }, SHEETS);
   for (const [end, x0, z0, seed] of [[1, 2.7, 1.75, 5], [0, -2.8, 1.35, 9]]) {
     const p = Y.at(end ? Y.LONG + .9 : 0), f = end ? p.u : p.u.map(v => -v), yaw = atan2(f[0], f[1]), c = cos(yaw), n = sin(yaw), g = y(end ? Y.LONG : 0, 0), w = 2.2, W = w / 4, r = (i, k = 0) => chance(seed * 3.7 + i, k);
     const pt = (x, up, z) => [p.x + c * (x0 + x) + n * (z0 + z), g + up, p.z - n * (x0 + x) + c * (z0 + z)];

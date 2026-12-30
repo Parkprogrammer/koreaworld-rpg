@@ -1,29 +1,9 @@
-// What stands in the lane of Yeongcheon Market besides its shops: both gates, hanging signs, cloths, floor, outer wall and sheet roofs, the
+// What stands in the lane of Yeongcheon Market besides its shops: both gates, floor, outer wall and sheet roofs, the
 // doughnut shop and the snack counter. Sources and estimates: yeongcheon-plan.js.
 import * as Y from './yeongcheon-plan.js';
-import { cut } from './kit/row.js';
-const { sin, cos, PI, min, max, hypot, atan2, sign, abs, floor } = Math, { at, chance, SIGNS } = Y;
+import { CLOTH, WORDS } from './yeongcheon-signs.js';
+const { sin, cos, PI, min, max, hypot, atan2, sign, abs, floor } = Math, { at, chance } = Y;
 const STEEL = '#8d9294', DARK = '#33322f', WHITE = '#eceae3', FLOUR = '#efe8d6', FRIED = ['#cf9348', '#c28238', '#d9a45a', '#b87430', '#d3994f'];
-const along = u => atan2(-u[0], -u[1]);          // turned to the north, against those who walk south
-
-// ---- signs over the lane
-function board(T, y0) {
-  return (q, p) => {
-    const S = SIGNS[q.i], w = S.w / 2, h = q.h / 2, out = sign(p.n[0] * cos(p.a) - p.n[1] * sin(p.a)) * q.side, th = S.t === 'disc' ? .055 : .07; T.at(p.x, y0 + q.y, p.z, p.a);
-    // the arm to the shop wall and two short irons down from it
-    T.use('steel').pipe(STEEL, [out * (w * -.55), h + .1, 0], [out * (3.04 - q.off), h + .1, 0], .017, .017, 4); for (const x of [-.5, .5]) T.pipe(STEEL, [x * w, h - (S.t === 'disc' ? .1 * w : 0), 0], [x * w, h + .1, 0], .01, .01, 3);
-    for (const back of [false, true]) {
-      const s = back ? -1 : 1, z = s * th, d = [0, 0, s]; T.use('board', .62);
-      if (S.t === 'disc') { T.disc(S.rim, [0, 0, z], d, w, 16).disc(S.bg, [0, 0, z + s * .003], d, w * .9, 16); }
-      else { T.face(S.rim || S.bg, 0, 0, z, S.w, q.h, null, 0, back); if (S.rim && S.rim !== S.bg) T.face(S.bg, 0, 0, z + s * .003, S.w - .07, q.h - .07, null, 0, back); }
-      for (const [text, face, ink, size, mid, across = .5] of S.words) {
-        if (S.t === 'tall') { const c = [...text], step = (q.h - .16) / c.length; c.forEach((t, k) => T.text(t, face, ink, 0, h - .08 - step * (k + .5), z + s * .007, min(step * .98, S.w * .92), S.bg, { most: S.w * .9, back })); }
-        else T.text(text, face, ink, s * (across - .5) * S.w * .94, (mid - .5) * q.h, z + s * .007, size * q.h * 1.08, S.bg, { back, most: across === .5 ? (S.t === 'disc' ? hypot(1, 0) * S.w * .88 * max(.5, Math.sqrt(1 - ((mid - .5) * 2) ** 2)) : S.w * .88) : S.w * .4 });
-      }
-    }
-    T.use('steel'); if (S.t === 'disc') T.pipe('#b9b7b0', [0, 0, -th], [0, 0, th], w, w, 16); else T.box('#a9a8a2', 0, -h, 0, S.w, q.h, th * 2, 'fb');
-  };
-}
 
 // ---- the two gates. Seen from outside: x to the right, z towards the street. side 1: the low wing on the right (big road), -1: on the left (north)
 const STRIPE = { blue: '#7cc3d2', yellow: '#efb23c', cream: '#f3cfb4', salmon: '#ee9466' };
@@ -63,8 +43,6 @@ function parasol(T, x, z, r = 1.55) {
   const C = ['#de4f78', '#f2f0ea', '#3fae8c', '#f0cf3a', '#8b78c6', '#de4f78', '#f0cf3a', '#3fae8c', '#f2f0ea', '#8b78c6'], y = 2.28, n = C.length; T.use('steel').pipe('#d8d8d4', [x, 0, z], [x, y + .5, z], .022, .022, 6).use('plain').lump('#5a5d5f', x, 0, z, .28, .14, .28, 8, 2).use('cloth');
   C.forEach((c, k) => { const a = k * 2 * PI / n, b = (k + 1) * 2 * PI / n, P = (w, q, h) => [x + cos(w) * q, h, z + sin(w) * q]; T.quad(c, P(b, r, y), P(a, r, y), P(a, r * .5, y + .34), P(b, r * .5, y + .34)).quad(c, P(b, r * .5, y + .34), P(a, r * .5, y + .34), P(a, .02, y + .52), P(b, .02, y + .52)).quad(c, P(b, r, y - .16), P(a, r, y - .16), P(a, r, y), P(b, r, y)); });
 }
-/** a big white lamp shade on a wire over a stall, as over most stalls in the photographs */
-function shade(T, x, y, z, r = .2) { T.use('steel').pipe(DARK, [x, y + .16, z], [x, y + 1.5, z], .006, .006, 3).lump('#e9ebe8', x, y + .02, z, r * 2, .2, r * 2, 10, 3).use('plain', 1).disc('#fff6df', [x, y + .012, z], [0, -1, 0], r * .82, 10); }
 
 // ---- the doughnut shop: window front with a dark awning, floured table, oil pot, heaps of twists, prices of 2023
 function lampTube(T, x, y, z, l) { T.use('steel').box('#dcdcd8', x, y + .03, z, l, .05, .12).use('plain', 1).box('#fdfcf4', x, y, z, l - .06, .03, .05); }
@@ -76,7 +54,7 @@ export function twistShop(T, S, p, y, shut) {
   T.use('wall').quad('#8f8a80', [-W / 2, .012, 0], [W / 2, .012, 0], [W / 2, .012, -D], [-W / 2, .012, -D]); T.use('board', .12); for (let k = 0; k < 7; k++) for (let j = 0; j < 3; j++) T.face('#e9e8e2', -W / 2 + (k + .5) * W / 7, (j + .5) * H / 3, -D, W / 7, H / 3, tile, '#a5a49c'); for (const e of [-1, 1]) for (let j = 0; j < 3; j++) for (let k = 0; k < 2; k++) { const x = e * W / 2, a = -D + k * D / 2, b = a + D / 2, h = j * H / 3; T.quad('#e4e2da', e < 0 ? [x, h, b] : [x, h, a], e < 0 ? [x, h, a] : [x, h, b], e < 0 ? [x, h + H / 3, a] : [x, h + H / 3, b], e < 0 ? [x, h + H / 3, b] : [x, h + H / 3, a], tile, '#a5a49c'); }
   T.use('plain').quad('#d9d7d0', [-W / 2, H, 0], [W / 2, H, 0], [W / 2, H, -D], [-W / 2, H, -D]); lampTube(T, -2, H - .12, -.9, 1.25); lampTube(T, .5, H - .12, -.9, 1.25); lampTube(T, 2.7, H - .12, -.9, 1.0);
   // sign: pale lime ground, brush letters, one of them pink. Below it the dark awning
-  T.use('board', .5).box('#e8ebbb', 0, H + .02, .06, W, .92, .16); const Z = .146; T.quad('#d3dc8a', [-W / 2, H + .02, Z], [W / 2, H + .02, Z], [W / 2, H + .16, Z], [-W / 2, H + .16, Z]); T.text('손', 'brush', '#2c2f63', -2.55, H + .53, Z + .004, .7, '#e8ebbb', { px: 96 }); [['꽈', '#d64f6d'], ['배', '#2c2f63'], ['기', '#2c2f63']].forEach(([t, c], k) => T.text(t, 'myeongjo', c, -1.5 + k * .92, H + .53, Z + .004, .8, '#e8ebbb', { px: 104 })); T.text('찹쌀도넛 팥도넛', 'gothic', '#4a5a1c', 2.35, H + .66, Z + .004, .3, '#e8ebbb', { most: 2.2, px: 42 }).text('매일 아침 반죽합니다', 'gothic', '#7a4a1c', 2.35, H + .34, Z + .004, .22, '#e8ebbb', { most: 2.2, px: 42 });
+  T.use('board', .5).box('#e8ebbb', 0, H + .02, .06, W, .92, .16); const Z = .146; T.quad('#d3dc8a', [-W / 2, H + .02, Z], [W / 2, H + .02, Z], [W / 2, H + .16, Z], [-W / 2, H + .16, Z]); [['달', '#2c2f63'], ['인', '#d64f6d'], ['꽈', '#2c2f63'], ['배', '#2c2f63'], ['기', '#2c2f63']].forEach(([t, c], k) => T.text(t, 'brush', c, -2.75 + k * .84, H + .53, Z + .004, .84, '#e8ebbb', { px: 104 })); T.text('찹쌀도넛 팥도넛', 'gothic', '#4a5a1c', 2.35, H + .66, Z + .004, .3, '#e8ebbb', { most: 2.2, px: 42 }).text(WORDS.twist, 'gothic', '#7a4a1c', 2.35, H + .34, Z + .004, .22, '#e8ebbb', { most: 2.2, px: 42 });
   awning(T, '#3a3431', 0, W, H, .14, .75, .34, '#2d2826'); if (shut) return shutter(T, W - .04, H, .34);
   // pillars, sills, sliding windows pushed open
   T.use('board'); for (const x of [-W / 2 + .12, -.62, .62, W / 2 - .12]) T.box('#a5895f', x, 0, -.02, .24, H, .22, 'tu'); T.use('steel'); for (const [a, b] of [[-W / 2 + .24, -.74], [.74, W / 2 - .24]]) { const m = (a + b) / 2, w = b - a; T.box('#9da2a4', m, 0, .06, w, .84, .5, 'u').box('#c3c7c8', m, .84, .08, w + .04, .035, .62); T.box('#6c6f70', m, 2.12, -.05, w, .07, .1).box('#6c6f70', m, H - .1, -.05, w, .1, .1); for (let k = 0; k <= 3; k++) T.box('#6c6f70', a + k * w / 3, 2.12, -.05, .045, H - 2.12, .08); T.use('board').text('찹쌀도넛 팥도넛', 'gothic', '#7a4a1c', m, .46, .316, .24, '#e8ebbb', { most: w - .3, px: 42 }).use('steel'); }
@@ -104,7 +82,7 @@ export function twistShop(T, S, p, y, shut) {
 export function snackBar(T, S, p, y, shut) {
   const W = 5.4, H = 2.75; T.at(p.x, y, p.z, p.yaw).lamp(shut ? 0 : .34);
   T.use('wall').quad('#77736a', [-W / 2, .012, .5], [W / 2, .012, .5], [W / 2, .012, -1.75], [-W / 2, .012, -1.75]).box('#d8d3c2', 0, 0, -1.8, W, H, .08, 'tu').box('#cfcab9', -W / 2, 0, -.9, .08, H, 1.8, 'tu').box('#cfcab9', W / 2, 0, -.9, .08, H, 1.8, 'tu').use('plain').quad('#c9c6bb', [-W / 2, H, 0], [W / 2, H, 0], [W / 2, H, -1.8], [-W / 2, H, -1.8]);
-  T.use('board', .5).box('#b8261d', 0, H, .04, W, .74, .14); T.text('떡볶이', 'fat', '#fff5e2', -1.55, H + .38, .114, .52, '#b8261d', {}).text('튀김 순대 어묵', 'black', '#ffd95e', 1.1, H + .38, .114, .4, '#b8261d', { most: 2.8 }); awning(T, '#a32b26', 0, W, H, .1, .8, .3, '#8a211d'); lampTube(T, -1.2, H - .12, -.7, 1.2); lampTube(T, 1.2, H - .12, -.7, 1.2); if (shut) return shutter(T, W - .04, H, .66);
+  T.use('board', .75).box('#f0761a', 0, H, .04, W, .78, .14); T.text(WORDS.name, 'black', '#ffffff', -.95, H + .43, .114, .52, '#f0761a', { px: 84, most: 2.9 }).text(WORDS.snack, 'gothic', '#fff1de', -.95, H + .12, .114, .14, '#f0761a', { most: 2.6, px: 42 }).text(WORDS.market, 'gothic', '#fbe6cf', 2.1, H + .14, .114, .12, '#f0761a', { most: .9, px: 42 }); awning(T, '#a32b26', 0, W, H, .1, .8, .3, '#8a211d'); lampTube(T, -1.2, H - .12, -.7, 1.2); lampTube(T, 1.2, H - .12, -.7, 1.2); if (shut) return shutter(T, W - .04, H, .66);
   T.use('steel').box('#a3a8aa', 0, .08, -.02, W - .3, .72, .72).box('#c4c8c9', 0, .8, -.02, W - .24, .03, .8).use('cloth').box('#b98a52', 0, .8, .5, W - .3, .035, .26);          // wooden edge to eat at
   const pan = (x, w, d, hex) => T.use('steel').box('#c9cdce', x, .83, -.1, w, .09, d, 't').use('food').quad(hex, [x - w / 2 + .015, .895, -.1 + d / 2 - .015], [x + w / 2 - .015, .895, -.1 + d / 2 - .015], [x + w / 2 - .015, .895, -.1 - d / 2 + .015], [x - w / 2 + .015, .895, -.1 - d / 2 + .015]);
   pan(-1.75, 1.1, .6, '#a5220c'); for (let k = 0; k < 48; k++) { const x = -2.2 + chance(k, 1) * .9, z = -.32 + chance(k, 2) * .44, a = chance(k, 3) * PI, d = .042; T.pipe(k % 5 ? '#c93a16' : '#dd5a2a', [x - cos(a) * d, .905 + chance(k, 4) * .02, z - sin(a) * d], [x + cos(a) * d, .905 + chance(k, 5) * .02, z + sin(a) * d], .015, .015, 5, true); } for (let k = 0; k < 14; k++) { const x = -2.2 + chance(k, 11) * .9, z = -.32 + chance(k, 12) * .44; T.quad('#c98a3e', [x, .925, z], [x + .07, .93, z + .02], [x + .05, .925, z - .07], [x - .02, .922, z - .06]); }
@@ -133,13 +111,14 @@ export async function street(T, S, y, { shut = {}, pause = async () => {} } = {}
   // cream outer wall with a sheet roof edge
   for (const [a, b, side, off] of Y.WALLS) for (let q = a; q < b; q += 3) { const e = min(b, q + 3), p = at(q, off * side), r = at(e, off * side), g = min(y(q, off * side), y(e, off * side)) - .1, h = 4.5; T.at(0, 0, 0).use('wall'); for (const t of [0, .14 * side]) { const A = at(q, off * side + t), C = at(e, off * side + t); T.quad('#dcd8bd', [A.x, g, A.z], [C.x, g, C.z], [C.x, g + h, C.z], [A.x, g + h, A.z], null, 0, [[0, 0], [0, 0], [0, h], [0, h]]); } const c = at(q, (off + .5) * side), d = at(e, (off + .5) * side), k = at(q, 4.7 * side), l = at(e, 4.7 * side); T.use('tin').quad('#a9aaa2', [c.x, g + h - .15, c.z], [d.x, g + h - .15, d.z], [l.x, g + h + .4, l.z], [k.x, g + h + .4, k.z], null, 0, [[0, 0], [(e - q) * 5, 0], [(e - q) * 5, 1], [0, 1]]); }
   for (const [a, b, side, near, far] of Y.SHEETS) for (let q = a; q < b; q += 3) { const e = min(b, q + 3), c = at(q, far * side), d = at(e, far * side), k = at(q, near * side), l = at(e, near * side), g = y(q, near * side); T.at(0, 0, 0).use('tin').quad('#2f72b4', [c.x, g + 3.75, c.z], [d.x, g + 3.75, d.z], [l.x, g + 4.55, l.z], [k.x, g + 4.55, k.z], null, 0, [[0, 0], [(e - q) * 5, 0], [(e - q) * 5, 1], [0, 1]]); }
-  const hang = Y.hanging(); for (let k = 0; k < hang.length; k++) { const q = hang[k], p = at(q.s, q.off * q.side); p.a = along(p.u); board(T, y(q.s, 0))(q, p); if (k % 12 === 11) await pause(); }
-  for (const [q, bg, ink, words] of Y.CLOTHS) { const p = at(q), g = y(q, 0); T.at(p.x, g, p.z, along(p.u)); for (const back of [false, true]) { const z = back ? -.01 : .01; T.use('cloth', .1).face(bg, 0, 4.5, z, 5.2, .78, null, 0, back).text(words, 'gothic', ink, 0, 4.5, z * 1.6, .44, bg, { most: 4.8, back, px: 42 }); } T.use('steel'); for (const e of [-1, 1]) for (const h of [4.12, 4.88]) T.pipe('#d8d5cc', [e * 2.6, h, 0], [e * 4.6, h + .1, 0], .006, .006, 3); }
+  for (const q of CLOTH) { const p = at(q.s), g = y(q.s, 0) + q.y; T.at(p.x, g, p.z, atan2(-p.u[0], -p.u[1])).use('steel'); for (const e of [-1, 1]) for (const h of [-1, 1]) T.pipe('#d8d5cc', [e * q.w / 2, h * (q.h / 2 - .02), 0], [e * 3.0, h * (q.h / 2 - .02) + .12, 0], .006, .006, 3); }
+  // under the roof: a water pipe on each side with sprinklers, thin ones across, and white fans with a camera dome on every fourth rib
+  for (let q = 3; q < Y.LONG - 3; q += 6) { const e = min(q + 6, Y.LONG - 3), g = y(q, 0), h = y(e, 0); T.at(0, 0, 0).use('steel'); for (const o of [-2.15, 1.75]) { const a = at(q, o), b = at(e, o); T.pipe('#6f7682', [a.x, g + 5.85, a.z], [b.x, h + 5.85, b.z], .055, .055, 6); T.pipe('#8a8f96', [a.x, g + 5.35, a.z], [a.x, g + 5.85, a.z], .02, .02, 4); T.pipe('#a33a30', [a.x, g + 5.28, a.z], [a.x, g + 5.36, a.z], .035, .02, 5); }
+    const a = at(q, -2.15), b = at(q, 1.75); T.pipe('#7d838b', [a.x, g + 5.95, a.z], [b.x, g + 5.95, b.z], .022, .022, 4); if (Math.round((q - 3) / 6) % 3 === 1) { const c = at(q, .1), d = at(q + .5, .1); T.pipe('#d9d9d3', [c.x, g + 6.0, c.z], [d.x, g + 5.94, d.z], .24, .2, 12); T.pipe('#3a3c3e', [d.x, g + 5.94, d.z], [d.x + (d.x - c.x) * .02, g + 5.94, d.z + (d.z - c.z) * .02], .19, .19, 12, true); T.lump('#e9e9e4', c.x, g + 5.62, c.z, .26, .3, .26, 10, 5); T.pipe('#d9d9d3', [c.x, g + 6.6, c.z], [c.x, g + 6.2, c.z], .03, .03, 5); } }
   await pause();
   const g1 = at(Y.LONG + .9), g0 = at(-.4 < 0 ? 0 : 0); gate(T, { x: g1.x, z: g1.z, yaw: atan2(g1.u[0], g1.u[1]) }, y(Y.LONG, 0), 1); gate(T, { x: g0.x - g0.u[0] * .5, z: g0.z - g0.u[1] * .5, yaw: atan2(-g0.u[0], -g0.u[1]) }, y(0, 0), -1); await pause();
   // south mouth: red awning on the right, brown on the left, the parasol and its fruit; north mouth: awning, parasol, fruit
   const f = at(Y.LONG + .9); T.at(f.x, y(Y.LONG, 0), f.z, atan2(f.u[0], f.u[1])); awning(T, '#c02634', 2.9, 3.4, 4.2, .1, 1.9, 1.0, '#a81f2c'); awning(T, '#6b5546', -3.6, 2.2, 3.7, .1, 1.6, .7, '#584538'); parasol(T, 2.5, 1.6);
   const n = at(0); T.at(n.x, y(0, 0), n.z, atan2(-n.u[0], -n.u[1])); awning(T, '#8a7f78', -3.3, 2.6, 3.6, .2, 1.3, .6, '#6f655f'); parasol(T, -2.7, 1.3, 1.4); await pause();
-  for (const q of cut(Y.ROW)) if (q.h % 5) { const g = y(q.at, 2.4 * q.side); T.at(q.x + q.fx * .55, g, q.z + q.fz * .55, q.yaw); shade(T, (q.h % 9 - 4) * .1, 2.16 + q.h % 7 * .02, 0); }
   const place = ([a, b, side]) => at((a + b) / 2, Y.FRONT * side), d = Y.SHOPS; const t = place(d.twist); twistShop(T, S, t, y((d.twist[0] + d.twist[1]) / 2, Y.FRONT * d.twist[2]), shut.twist); await pause(); const c = place(d.snack); snackBar(T, S, c, y((d.snack[0] + d.snack[1]) / 2, Y.FRONT * d.snack[2]), shut.snack);
 }
