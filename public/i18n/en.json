@@ -35379,7 +35379,7 @@
   "🧗 {name}: 지형을 확인해 안전거리를 확보할 때까지 운행을 쉽니다": "🧗 {name} is closed until there is enough clearance along the cable",
   "🧗 {name}: 내릴 곳이 막혀 지금은 운행하지 않습니다": "🧗 {name} is closed because the landing area is blocked",
   "물가에서 수영 시작": "Swim from the shore",
-  "{action} 위치로 이동": "Go to {action}",
+  "{action} 위치로 이동": "Go there first → {action}",
   "살얼음 걷어내기 ({n}번 남음)": "Clear the ice ({n} left)",
   "줄 당기기 ({n}번 남음)": "Reel in ({n} left)",
   "🎣 지금부터 무료 연습입니다. 축제 기록에는 남지 않아요.": "🎣 You can keep fishing for free. Practice catches do not count toward festival records.",
