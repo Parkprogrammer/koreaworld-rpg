@@ -1332,6 +1332,17 @@ The OpenStreetMap station, six-sided building, avenue and footpath establish the
 - The station photograph informed the three name panels, clock, window rhythm, wall tiles, whitewashed trunks, folding sign, flags and red bags. A second street photograph informed the summer sleeve band, three buttons and white shoes.
 - The vestibule, side and rear elevations, bicycle arrangement, head count, choreography, seasonal wardrobe and hours are estimates. The four Sentinel-2 scenes show the relationship of the square to the road. They cannot resolve lettering or individual trees. All geometry, lettering and textures are drawn in game.
 
+<a id="jangja-skating"></a>
+### 장자강의 겨울 빙판 / Winter skating on the Jangja River
+
+[2025년 1월 2일 데일리NK 기사](https://www.dailynk.com/english/north-korea-frozen-rivers-competition-thaws-state-control/)에는 자강도 장자강에 얼음이 얼면 주민들이 스케이트 경기를 보러 온다고 나온다. 기사 사진은 평양이다. [평양의 긴 겨울옷 사진](https://www.koreatimes.co.kr/foreignaffairs/northkorea/20190219/north-koreans-love-long-padded-jackets-photos)에서 털깃과 누빔, [대동강변 사진](https://regimewatch.com/nk/article/taedong-riverside-resounds-with-people-s-happy-laughter-ff6aae97)에서 밝은 색 부츠와 몸을 기울인 자세를 참고했다. [장자강](https://www.openstreetmap.org/way/37690752)에서 경기한 위치를 특정할 자료는 없다. 인풍원 앞의 자리와 코스, 경기 시간, 사람 수, 작은 깃발과 보온병은 추정이다.
+
+Copernicus Sentinel-2 L2A 51TYF의 [지표 분류](https://docs.sentinel-hub.com/api/latest/data/sentinel-2-l2a/)에서 코스 안을 2m 간격으로 찍어 20m 격자 13칸을 살폈다. 2025년 8월 12일과 11월 22일에는 13칸이 모두 물이었다. 2024년 12월 5일에는 물 7칸과 눈 또는 얼음 6칸이었다. 2025년 1월 24일, 2026년 1월 4일과 2월 13일에는 모두 눈 또는 얼음이었다. 영상으로 얼음 두께나 실제 방문 시 안전을 판단할 수 없다.
+
+[Daily NK](https://www.dailynk.com/english/north-korea-frozen-rivers-competition-thaws-state-control/) reported crowds watching skating on the Changja River in Jagang Province. The article's photograph shows Pyongyang. [Padded coats](https://www.koreatimes.co.kr/foreignaffairs/northkorea/20190219/north-koreans-love-long-padded-jackets-photos) and [bright skates](https://regimewatch.com/nk/article/taedong-riverside-resounds-with-people-s-happy-laughter-ff6aae97) are visual references from Pyongyang. The course below Inpung Health Complex, racing hours, people, pennants, stool and flask are estimates.
+
+Samples at 2 m spacing within the oval covered thirteen 20 m cells of Copernicus Sentinel-2 L2A tile 51TYF. All were classified as water on 12 August and 22 November 2025. Seven were water and six snow or ice on 5 December 2024. All thirteen were snow or ice on 24 January 2025, 4 January and 13 February 2026. These classifications cannot establish the thickness or safety of the ice. Only the game's weather and tree season drive the scene.
+
 <a id="jangja-landing"></a>
 ### 강계 장자강 선착장 (위치 추정) / Jangja River Landing, Kanggye (approximate location)
 

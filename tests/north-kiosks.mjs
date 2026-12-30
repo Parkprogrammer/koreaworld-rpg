@@ -5006,6 +5006,92 @@ try{
       hourNow=11;
       row.frame(8751,jangja);
       assert.ok(team.visible);
+      // Match a fully frozen lake. The platform and the tea service
+      // are independent of the temporary course and its spectators.
+      const name='KP Jangja winter',weather={lakeIce:.96,mode:'clear'};
+      globalThis.__game.weather=weather;
+      const ice=()=>scene.getObjectByName(name);
+      const shore={x:X,z:Z},surface=()=>foot(...at(-51,105));
+      function winter(ms,h=15,p=shore){
+        row.watch(()=>({k:'bare'}),h,p);
+        return row.frame(ms,p,h);
+      }
+      await winter(9050);
+      assert.ok(!ice()&&surface()==null&&!team.visible);
+      weather.lakeIce=1;
+      await winter(10150);
+      const pack=ice(),iceCost=measure(pack,false,false,true);
+      const {skeleton,geometry:geo}=pack;
+      const side=Math.ceil(Math.sqrt(skeleton.bones.length*4)/4)*4;
+      const memory=iceCost.bytes+side*side*16;
+      assert.ok(memory<1710000&&iceCost.tris>31000&&iceCost.tris<39000);
+      assert.ok(geo.index.array instanceof Uint16Array);
+      assert.ok(Math.abs(surface()-276.047)<.0001);
+      assert.equal(foot(...at(-51,128)),undefined);
+      const fullIce=geo.index.count,track=geo.drawRange.count;
+      assert.ok(track>0&&track<fullIce);
+      const closed=()=>assert.equal(geo.drawRange.count,track);
+      winter(10192,9,ptAt(-29.778,65.982));
+      closed();
+      winter(10242,9,ptAt(-28.104,66.089));
+      closed();
+      winter(10295,8.99);
+      closed();
+      winter(10361,9);
+      assert.equal(geo.drawRange.count,fullIce);
+      assert.equal(collider.extra.length,count+5);
+      function ptAt(u,v){
+        const [x,z]=at(u,v);
+        return {x,z};
+      }
+      for(let i=0;i<345;i++)clear(-30+i*.219,65.156);
+      for(let i=0;i<144;i++)clear(-24.89,62.121+i*.027);
+      const athletes=Array.from({length:6},(_,i)=>[-1,1].map(s=>
+        skeleton.bones.find(b=>b.name===i+'/boot'+s)));
+      const positions=()=>{skeleton.update();return skeleton.boneMatrices.slice();};
+      const tip=new T.Vector3(),heel=new T.Vector3(),ankle=new T.Vector3();
+      let hits=0;
+      for(let j=0;j<341;j++){
+        winter(10401+j*97);
+        for(const pair of athletes){
+          let down=false;
+          for(const shoe of pair){
+            const m=shoe.matrixWorld;
+            tip.set(0,0,.143).applyMatrix4(m);
+            heel.set(0,0,-.133).applyMatrix4(m);
+            assert.ok(Math.min(tip.y,heel.y)>=.04699);
+            if(Math.max(tip.y,heel.y)<.04701){hits++;down=true;}
+            assert.ok(foot(...at(tip.x,tip.z))>276);
+            if(shoe===pair[0])ankle.set(0,.132,0).applyMatrix4(m);
+            else assert.ok(heel.set(0,.132,0).applyMatrix4(m).distanceTo(ankle)>.18);
+          }
+          assert.ok(down);
+        }
+      }
+      assert.ok(hits>2090&&hits<2500);
+      pref.matches=true;
+      winter(45000);
+      const posed=positions();
+      winter(47600);
+      assert.deepEqual(positions(),posed);
+      pref.matches=false;
+      winter(47800,16.49);
+      assert.notDeepEqual(positions(),posed);
+      const lead=athletes[0][0].parent.position,rgba=geo.attributes.color.array;
+      const hidden=()=>rgba.some((v,i)=>i%4===3&&v<65535);
+      winter(47801,16.49,ptAt(lead.x,lead.z));
+      assert.ok(hidden());
+      winter(47807,16.5);
+      closed();
+      assert.equal(collider.extra.length,count);
+      winter(47820);
+      assert.ok(!hidden());
+      weather.mode='rain';
+      winter(47850);
+      assert.ok(!ice()&&surface()==null);
+      assert.equal(collider.extra.length,count);
+      assert.equal(iceCost.getReleased(),2);
+      console.log('[PASS] Jangja skating',hits,'blade contacts',iceCost.tris,'triangles',memory,'bytes');
       let freed=false;
       light.addEventListener('dispose',()=>{freed=true;});
       row.dispose();row.dispose();
