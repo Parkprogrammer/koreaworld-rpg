@@ -225,11 +225,11 @@ assert.deepEqual(errors, []);
     assert.deepEqual([...live], wanted);
   }
   try {
-    await at(2500);
+    await at(2600);
     await at(2000, far);
     await at(790, far, near);
-    await at(1000, far);
-    await at(2300);
+    await at(1020, far);
+    await at(2520);
     await at(500, far, near);
     state.metro = true;
     await at(500);
