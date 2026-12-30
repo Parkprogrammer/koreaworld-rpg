@@ -565,6 +565,20 @@ def check_reader(meshes):
             print("C++ reader checked every regional frame and mesh")
 
 
+def graphics(profile):
+    """Window size and console commands of a hardware profile.
+
+    graphics.json is also read by the live launcher, tools/pc/world/unreal-client.mjs, so that
+    pc:drive and pc:link draw with the settings that play, visit and benchmark use.
+    """
+    entry = json.loads(Path(__file__).with_name("graphics.json").read_text(encoding="utf-8"))[profile]
+    width, height = entry["window"]
+    ensure(type(width) is int and type(height) is int and 320 <= width <= 7680 and 200 <= height <= 4320 and
+           all(re.fullmatch(r"[A-Za-z][\w.]* -?\d+(?:\.\d+)?", command) for command in entry["commands"]),
+           "Invalid graphics profile")
+    return [f"-ResX={width}", f"-ResY={height}", "-ExecCmds=" + ",".join(entry["commands"])]
+
+
 def metrics(values):
     ensure(values and all(math.isfinite(t) and t > 0 for t in values), "Invalid frame samples")
     times = sorted(values)
@@ -667,11 +681,7 @@ def main():
         env.pop("KOOP_NODE", None)
         print("Local runtime unavailable. Two precomputed days remain accessible.")
     flags = ["-nop4", "-nosplash", "-NoLiveCoding", "-NoSound"]
-    preview = ["-windowed"]
-    if args.profile == "mini":
-        preview.extend(["-KoopCentre", "-ResX=1440", "-ResY=900", "-ExecCmds=sg.ShadowQuality 2,sg.GlobalIlluminationQuality 1,sg.ReflectionQuality 1,r.ScreenPercentage 75"])
-    else:
-        preview.extend(["-ResX=2560", "-ResY=1440", "-ExecCmds=sg.ShadowQuality 3,sg.GlobalIlluminationQuality 3,sg.ReflectionQuality 3,r.ScreenPercentage 100"])
+    preview = ["-windowed", *(["-KoopCentre"] if args.profile == "mini" else []), *graphics(args.profile)]
     if args.base:
         preview.append("-KoopBase")
     shared = preview.copy()

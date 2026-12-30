@@ -159,6 +159,23 @@ class LocalTools(unittest.TestCase):
         with self.assertRaises(ValueError):
             prepare.check_lenses(dict(id="crowd/doctor", category="actor", lenses=rig))
 
+    def test_graphics_profiles(self):
+        # One file holds the hardware profiles for prepare.py and for the live launcher.
+        mini, full = prepare.graphics("mini"), prepare.graphics("full")
+        self.assertEqual(mini[:2], ["-ResX=1440", "-ResY=900"])
+        self.assertEqual(full[:2], ["-ResX=2560", "-ResY=1440"])
+        # Temporal super resolution took a quarter of the frame on a Mac. The light profile
+        # draws at full size with plain temporal anti-aliasing instead, which costs less.
+        self.assertIn("r.AntiAliasingMethod 2", mini[2].split("=", 1)[1].split(","))
+        self.assertIn("r.ScreenPercentage 100", mini[2].split("=", 1)[1].split(","))
+        self.assertNotIn("r.AntiAliasingMethod", full[2])
+        with self.assertRaises(KeyError):
+            prepare.graphics("cinema")
+        table = (prepare.PROJECT / "BuildTools/graphics.json").read_text(encoding="utf-8")
+        with patch.object(prepare.Path, "read_text", return_value=table.replace("sg.ShadowQuality 2", "quit")):
+            with self.assertRaisesRegex(ValueError, "graphics"):
+                prepare.graphics("mini")
+
     def test_timing(self):
         path = self.path / "sample.csv"
         header = "frame,frame_ms,view\n"
