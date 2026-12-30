@@ -1,5 +1,19 @@
 # 수원메쎄 / Suwon Messe
 
+![교체 전과 교체 후 / Before and after replacement](suwon-messe-review.jpg)
+
+각 행은 같은 위치와 방향, 화각에서 촬영한 게임 화면이다. 왼쪽은 교체 전 지도(`cd691324a`), 오른쪽은 새 모형(`cfbee72ec`)이다. 위에서부터 수원역 환승센터 쪽 보행로, 2홀 입구, 후면 하역구와 지붕이다. 입구 앞에 있던 주차면을 비워 보도와 연결했다.
+
+Each row uses the same camera position, direction and field of view. The left column shows the original map (`cd691324a`), the right the new model (`cfbee72ec`). From the top, the path from the Suwon Station transfer centre, the Hall 2 entrance, the loading bay and the roof. Space for the entrance walk replaces the parking stalls by the doors.
+
+맨 아래 줄은 게임 시각 13시, 맑은 날에 촬영했다. 카메라 입력값은 위도 37.2656633, 경도 126.9982895, 방향 -33.30°, 지면 위 82.00m, 상하각 -26.51°, 화각 49.00°다.
+
+The last row was taken in clear weather at 13:00 in the game. Camera inputs were latitude 37.2656633, longitude 126.9982895, heading -33.30°, height 82.00 m above ground, pitch -26.51° and field of view 49.00°.
+
+비교할 때 양쪽 모두 지형 로딩 거리를 850m로 설정해 주변 타일 9개를 불러왔다. 게임의 기본 설정은 그대로다.
+
+For both captures the terrain range was 850 m to load all 9 surrounding tiles. The default game settings are unchanged.
+
 ## 위치와 자료 / Site and references
 
 수원역 서쪽 환승센터에서 보면 수원메쎄의 짧은 동쪽 벽이 먼저 보인다. 주황색 금속판이 벽에서 접혀 나와 출입구를 표시한다. 긴 쪽을 따라 걸으면 낮은 차양 두 곳과 그 아래의 유리문이 보인다.
@@ -21,6 +35,12 @@ The highest point sits 18.268 m above the model origin. Roof heights, finishes, 
 
 ## 외관과 조명 / Exterior and lighting
 
+![정오 이후와 밤의 같은 장소 / Matching afternoon and night views](suwon-messe.jpg)
+
+왼쪽은 게임 시각 13시, 오른쪽은 21시다. 1홀 앞 유리벽, 2홀 출입구, 하역구와 동쪽 벽이다. 관람객이 쓰는 문은 흰 글자와 연속 조명으로, 하역구는 번호판과 짧은 작업등으로 구별했다.
+
+The left column shows 13:00 in the game and the right column shows 21:00. The glass wall at Hall 1, the Hall 2 doors, a loading bay and the east wall. White lettering and continuous light mark the public entrances. A number plate and short work lights mark the loading bay.
+
 남쪽 보도에서 긴 창틀 사이로 출입구를 알아볼 수 있게 낮은 날개벽을 문 쪽으로 틀고 네 곳의 출입구까지 유도 블록을 이었다. 밤에는 환승센터를 향한 두 면의 지붕 아래로 빛이 이어진다.
 
 Low wing walls turn towards the doors to mark the entrances between the repeated window frames on the south pavement. Tactile paving leads to all four entrances. At night a strip of light follows the two faces towards the transfer centre.
@@ -34,6 +54,10 @@ The nine pines on the approach have sparse lower branches so pedestrians can see
 정밀 지형, 빠른 로딩용 지형, 오프라인 지형에서 각각 162개 경로를 왕복했다. 이동 중 총 453,246회 검사한 결과 발이 지면에서 떨어진 적은 없었다. 검사한 경로에서 한 번에 20cm 이상 높이가 바뀌는 지점은 없었다.
 
 We walked 162 routes in both directions on the detailed, fast and offline terrain. The character stayed grounded across all 453,246 movement samples. No individual step in the tested routes changed the walking height by 20 cm or more.
+
+위 수치는 경로를 따로 실행한 결과다. 실제 게임에서 151,082개 보행 지점을 다시 확인했을 때 한 번에 20cm 이상 높이가 바뀐 곳은 없었다.
+
+Those counts come from isolated route tests. We replayed 151,082 movement samples in the running game. No single step changed the walking height by 20 cm or more.
 
 출입구 주변 시점 197개를 검사했다. 시선 방향으로 카메라에서 첫 표면까지의 최소 거리는 약 0.154m였다.
 
