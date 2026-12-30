@@ -962,3 +962,6 @@ for (const mode of ['complete','interrupted','expired','other']) {
   }
   console.log('[PASS] Verified encounters change turns and walks, while plans, interruptions and worlds stay separate');
 }
+
+// Exercise the entire simulator-to-meal transition in the existing CI suite.
+await import('./npc-meal-integration.mjs');
