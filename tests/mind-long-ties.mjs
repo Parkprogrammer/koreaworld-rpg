@@ -139,6 +139,57 @@ for (const pressured of [false, true]) {
   assert.ok(a.ties[b.id] >= 0.4);
 }
 
+// When they meet after ten days, old tension has faded enough to talk.
+// Only the tone of that conversation differs. The next day neither
+// contact is barred, and both people are back at the same stop.
+function reunion(pressure, gap = 10) {
+  const a = person(1), b = person(2), c = person(3);
+  const lunch = day => 12 + 24 * day;
+  const disagreement = () => {
+    a.opinions.bike = a.opinions.local = 0.6;
+    b.opinions.bike = b.opinions.local = -0.6;
+  };
+  for (let d = 0; d < 7; d++) meet(lunch(d), [[a], [b]]);
+  a.psyche.stress = true;
+  for (const d of [7, 8]) {
+    disagreement();
+    meet(lunch(d), [[a], [b]]);
+  }
+  assert.ok(relationship(a, b.id, lunch(8)).avoiding);
+  assert.equal(meet(lunch(9), [[a], [b]]).pairs, 0);
+  a.bonds = readBonds(a.id, saveBonds(a));
+  a.psyche.stress = false;
+  meet(lunch(8 + gap - 2), [[a], [c]]);
+  const t = lunch(8 + gap);
+  const prior = relationship(a, b.id, t);
+  assert.equal(prior?.tension ?? 0, 0);
+  assert.equal(prior?.trust ?? 0, gap === 10 ? 0.92 : 0);
+  a.psyche.stress = pressure;
+  disagreement();
+  assert.equal(meet(t, [[a], [b]]).pairs, 1);
+  const state = relationship(a, b.id, t);
+  if (!prior) {
+    assert.equal(state.days, 1);
+    assert.equal(state.avoiding, false);
+    return;
+  }
+  assert.equal(state.trust, pressure ? 0.84 : 1);
+  assert.equal(state.friend, !pressure);
+  assert.equal(!!a.ties[b.id], !pressure);
+  assert.equal(relationship(b, a.id, t).friend, true);
+  assert.equal(relationship(a, b.id, t + 24).avoiding, false);
+  a.psyche.stress = false;
+  meet(t + 24, [[a], [b], [c]]);
+  assert.equal(a.encounter.at, t + 24);
+  const choice = a.encounter.peer;
+  assert.equal(meet(t + 6 * 24, [[a], [b]]).pairs, 1);
+  assert.equal(relationship(a, b.id, t + 6 * 24).friend, true);
+  return choice;
+}
+assert.equal(reunion(false), id(2));
+assert.equal(reunion(true), id(3));
+reunion(true, 57); // A forgotten quarrel cannot make a first exchange a conflict.
+
 // A different recent companion, a crowded stop and a closer stranger used
 // to hide an older friend. Only the number of earlier exchanges differs.
 function nextChoice(repeats) {
