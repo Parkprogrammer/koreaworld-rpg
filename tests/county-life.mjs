@@ -43,4 +43,17 @@ test('adult relationship remains a non-explicit consented social quest', () => {
   life.interact();
   assert.equal(life.current(), null);
 });
-console.log('[PASS] nationwide county life quest flow');
+test('a destination keeps just its finite local coordinates', () => {
+  const pos = { x: 0, z: -9, other: true };
+  const rows = countyList({ regions: [{ cities: [
+    { name: '충주시', point: { x: NaN, z: 5 }, entrance: pos },
+    { name: '안동시', pos: { x: 7, z: 4 } },
+    { name: '울릉군', point: { x: Infinity, z: 1 } },
+  ] }] });
+  pos.x = 100;
+  assert.deepEqual(rows.map(c => c.point), [{ x: 0, z: -9 }, { x: 7, z: 4 }, undefined]);
+  const defaults = countyList();
+  assert.equal(defaults.find(c => c.name === '춘천시').region, '강원특별자치도');
+  assert.equal(defaults.find(c => c.name === '여수시').region, '전라남도');
+  assert.equal(defaults.find(c => c.name === '서귀포시').region, '제주특별자치도');
+});
