@@ -45,6 +45,7 @@ export function createNeighbors() {
     const update = headline(economy, bond.visits);
     const gap = day - bond.day;
     let lines, action = null, quest = null, topic = 'chat';
+    const reconciling = bond.conflict, recalledNews = bond.topic === "news";
     if (bond.conflict) {
       lines = ['지난번에 괜히 서운한 소리를 했네요. 미안해요.', '나도 연락 못 해서 미안했어요. 같이 좀 걸을까요?'];
       bond.conflict = false;
@@ -96,7 +97,7 @@ export function createNeighbors() {
     bond.visits++;
     bond.topic = action || topic;
     if (!preview) remember(bonds, key, bond, pairLimit);
-    return { lines, action, quest };
+    return { lines, action, quest, reconciling, recalledNews };
   }
   function save() {
     const rows = map => Array.from(map, ([key, item]) => [key, { ...item }]);

@@ -53,6 +53,26 @@ const shown = s => { const n = []; s.traverse(o => { if (o.name.startsWith('prec
   const share = m => [0, 1, 2, 3].map(l => Array.from({ length: m }, (_, i) => layerOf(i)).filter(x => x === l).length / m), a = share(600), b = share(COUNT.rain);
   a.forEach((v, i) => assert.ok(v > 0 && Math.abs(v - b[i]) < .01, 'layer ' + i));
   globalThis.matchMedia = q => ({ matches: /coarse/.test(q) }); assert.equal(n(1), COUNT.rain / 2, 'phone'); delete globalThis.matchMedia;
+  const storm = { k: 1, amt: 1 }, ranges = k => {
+    S.update(.03, P, { ...storm, k }, { ...storm, k }, wind);
+    return ['rain', 'splash', 'snow'].map(key => S.sets[key].mesh.geometry.drawRange.count / 3);
+  };
+  const game = globalThis.__game;
+  try {
+    globalThis.__game = { env: { quality: 'low' }, mobile: { enabled: false } };
+    assert.deepEqual(ranges(1), [12000, 640, 16000], 'desktop Low');
+    globalThis.__game.mobile.enabled = true;
+    assert.deepEqual(ranges(1), [7200, 384, 9600], 'touch Low triangles');
+    assert.deepEqual(ranges(.5), [3600, 192, 4800]);
+    globalThis.matchMedia = () => ({ matches: true });
+    for (const quality of ['med', 'high', 'low']) {
+      globalThis.__game.env.quality = quality;
+      assert.deepEqual(ranges(1), quality === 'low' ? [7200, 384, 9600] : [12000, 640, 16000]);
+    }
+  } finally {
+    globalThis.__game = game;
+    delete globalThis.matchMedia;
+  }
   // 바람과 떨어진 거리는 되감아도 모든 상자에서 이어짐
   for (const [w, h] of BOXES) { assert.equal(PERIOD % w, 0); assert.equal(PERIOD % h, 0); for (let k = 12; k <= 20; k++) assert.equal(WRAP * k / 16 % h, 0); }
   S.dispose();

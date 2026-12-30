@@ -309,7 +309,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       const hide = horizon && !shadow && cam.userData?.main;
       const F = r.runs, bands = r.bands;
       if (!F || k > MAXD - F.length / 8) { S[k] = r.is * 4; C[k++] = bands ? bands.near : r.ni; }
-      else for (let o = 0, U = r.firsts, at = -1e9, end = -1e9; o < F.length; o += 8) if (inBox(P, F, o) && !(hide && horizon.run(F, o))) {
+      else for (let o = 0, U = r.firsts, at = -1e9, end = -1e9; o < F.length; o += 8) if (inBox(P, F, o) && !(hide && horizon.shellRun(r, o))) {
         let start = U[o + 3], count = U[o + 7];
         if (bands && bands.far[o / 4 + 1] && farPatch(bands, F, o, cam)) {
           start = bands.far[o / 4]; count = bands.far[o / 4 + 1];

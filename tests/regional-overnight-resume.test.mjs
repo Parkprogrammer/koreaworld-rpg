@@ -251,3 +251,118 @@ test('Cheongju remembers a longer connection chosen after missing the 21:44 bus'
   assert.equal(reopened.html, plan);
   reopened.phone.dispose();
 });
+
+test('lost and invalid tickets cannot continue a pending Cheongju timetable load', async tc => {
+  const original = Date.now;
+  tc.after(() => { Date.now = original; });
+  Date.now = () => Date.parse('2026-12-19T00:07:00+09:00');
+  for (const change of ['deleted', 'invalid', 'history']) {
+    const sv = saveAtExit();
+    const { ui, buttons } = transferPhone(sv, base.stops[exit], () => 7);
+    const phone = createRegional(ui);
+    try {
+      await phone.reload();
+      phone.render();
+      const loading = buttons.get(t('resume'))();
+      if (change === 'deleted') delete sv.pendingRegional;
+      if (change === 'invalid') sv.pendingRegional.version++;
+      if (change === 'history') sv.regional.trips[0].time++;
+      await loading;
+      await new Promise(resolve => setImmediate(resolve));
+      buttons.clear();
+      phone.render();
+      assert.ok(!buttons.has(t('board')), change);
+      assert.ok(!buttons.has(t('resume')), change);
+    } finally {
+      phone.dispose();
+    }
+  }
+});
+
+test('a replacement confirmed exit wins before and during alighting', async tc => {
+  const original = Date.now;
+  tc.after(() => { Date.now = original; });
+  Date.now = () => Date.parse('2026-12-19T00:07:00+09:00');
+  for (const stage of ['before', 'during', 'unchanged']) {
+    const sv = saveAtExit();
+    const replacement = saveAtExit();
+    replacement.pendingRegional.time += 60000;
+    replacement.regional.trips[0].time = replacement.pendingRegional.time;
+    let saves = 0, moves = 0;
+    const { ui, buttons } = transferPhone(sv, base.stops[exit], () => 7, () => {}, () => saves++);
+    ui.safeTeleport = async () => {
+      moves++;
+      if (stage === 'during') Object.assign(sv, replacement);
+      return true;
+    };
+    const phone = createRegional(ui);
+    try {
+      await phone.reload();
+      phone.render();
+      await buttons.get(t('resume'))();
+      await new Promise(resolve => setImmediate(resolve));
+      phone.render();
+      buttons.get(t('board'))();
+      phone.render();
+      (buttons.get(t('skip')) || buttons.get(t('go')))();
+      phone.render();
+      if (stage === 'before') Object.assign(sv, replacement);
+      await buttons.get(t('leave'))();
+      assert.equal(moves, stage === 'before' ? 0 : 1, stage);
+      if (stage === 'unchanged') {
+        assert.equal(saves, 1);
+        assert.equal(sv.pendingRegional, undefined);
+        assert.equal(sv.regional.trips.length, 2);
+      } else {
+        assert.equal(saves, 0, stage);
+        assert.equal(sv.pendingRegional, replacement.pendingRegional);
+        assert.equal(sv.regional, replacement.regional);
+        buttons.clear();
+        phone.render();
+        assert.ok(buttons.has(t('resume')), stage);
+      }
+    } finally {
+      phone.dispose();
+    }
+  }
+});
+
+test('a stale Cheongju transfer cannot discard or board a replacement ticket', async tc => {
+  const original = Date.now;
+  tc.after(() => { Date.now = original; });
+  Date.now = () => Date.parse('2026-12-19T00:07:00+09:00');
+  for (const trigger of ['back', 'board', 'loading']) {
+    const sv = saveAtExit();
+    const replacement = saveAtExit();
+    replacement.pendingRegional.time += 60000;
+    replacement.regional.trips[0].time = replacement.pendingRegional.time;
+    assert.equal(pendingTransfer(replacement, index.regions), replacement.pendingRegional);
+    let saves = 0;
+    const { ui, buttons } = transferPhone(sv, base.stops[exit], () => 7, assert.fail, () => saves++);
+    const phone = createRegional(ui);
+    try {
+      await phone.reload();
+      phone.render();
+      const loading = buttons.get(t('resume'))();
+      if (trigger === 'loading') Object.assign(sv, replacement);
+      await loading;
+      await new Promise(resolve => setImmediate(resolve));
+      buttons.clear();
+      const screen = phone.render();
+      if (trigger !== 'loading') {
+        assert.match(screen, /00:08/);
+        Object.assign(sv, replacement);
+        if (trigger === 'back') phone.back();
+        else buttons.get(t('board'))();
+      }
+      assert.equal(saves, 0, trigger);
+      assert.equal(sv.pendingRegional, replacement.pendingRegional);
+      buttons.clear();
+      phone.render();
+      assert.ok(!buttons.has(t('board')), trigger);
+      if (trigger !== 'back') assert.ok(buttons.has(t('resume')), trigger);
+    } finally {
+      phone.dispose();
+    }
+  }
+});
