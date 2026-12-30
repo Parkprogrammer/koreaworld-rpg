@@ -1,5 +1,5 @@
 import { transferPins, insertTransfer, changeDetails, choices, kinds, loadBoard, loadDirectory, loadLinks, ridePoints } from './coach-data.js';
-import { coachOptions, insertRide } from './link-pairs.js';
+import { coachOptions, insertRide, noDirectReturn } from './link-pairs.js';
 import { button, itinerary } from './view.js';
 import { MAX_STOPS, units } from './plan.js';
 
@@ -74,6 +74,8 @@ export async function linkGuide(command, value, state, context) {
       data = await loadDirectory(context);
       const graph = await loadLinks(data, context);
       ({ results, changes } = coachOptions(data, graph, stops[leg], stops[leg + 1]));
+      // Keep at most eight encoded rows until the user chooses a direct ride.
+      for (const pair of results) pair.returnRow = graph.links[pair.to];
     } catch {
       signal.throwIfAborted();
       return show(legs + retry(command + ':' + leg));
@@ -170,6 +172,7 @@ export async function linkGuide(command, value, state, context) {
   }
   let html = previous + back + '<b>' + route(pair) + '</b>';
   html += '<b>게임 노선 자료이며 실시간 운행 정보가 아닙니다.</b>';
+  if (noDirectReturn(data.places, pair)) html += '<b>게임에서 이 두 정류장을 반대로 잇는 직행버스는 없습니다. 돌아갈 때는 다른 정류장이나 환승 경로를 찾아보세요.</b>';
   services.forEach((option, i) => {
     const { row, at } = option;
     html += '<b>' + kinds[row[0]] + ' ' + enN(row[1]) + '</b>';
