@@ -23,7 +23,7 @@ export function lastConnection(from, to, deadline = DAY - 1, exitOnly = false) {
   if (!Object.hasOwn(piers, from) || !Object.hasOwn(piers, to) ||
       !validMinute(deadline) || from === to) return null;
   const final = new Set();
-  const best = new Map([[to, { start: deadline, legs: [] }]]);
+  const best = new Map([[to, { start: deadline }]]);
   while (true) {
     let pier, route;
     for (const [id, candidate] of best) {
@@ -32,12 +32,20 @@ export function lastConnection(from, to, deadline = DAY - 1, exitOnly = false) {
       route = candidate;
     }
     if (!route) return null;
-    if (pier === from) return { from, to, ...route };
+    if (pier === from) {
+      // Routes can share the same onward crossings. Materialize the legs
+      // only for the selected trip, in boarding order.
+      const legs = [];
+      for (let step = route; step.line; step = step.onward) {
+        legs.push({ ...step.line, start: step.start, end: step.end });
+      }
+      return { from, to, start: route.start, end: legs.at(-1).end, legs };
+    }
     // Settled ports cannot improve again. The map holds only the
     // pending routes, in discovery order for equal departure times.
     best.delete(pier);
     final.add(pier);
-    const limit = route.start - (route.legs.length ? CHANGE : 0);
+    const limit = route.start - (pier === to ? 0 : CHANGE);
     for (const edge of edges(pier)) {
       if (final.has(edge.to) || (exitOnly && !piers[edge.to].island)) continue;
       const inbound = leg(edge.to, pier);
@@ -45,10 +53,7 @@ export function lastConnection(from, to, deadline = DAY - 1, exitOnly = false) {
       if (!slot) continue;
       const prior = best.get(edge.to);
       if (prior && prior.start >= slot.start) continue;
-      best.set(edge.to, {
-        start: slot.start, end: route.end ?? slot.end,
-        legs: [{ ...inbound, ...slot }, ...route.legs],
-      });
+      best.set(edge.to, { start: slot.start, end: slot.end, line: inbound, onward: route });
     }
   }
 }
