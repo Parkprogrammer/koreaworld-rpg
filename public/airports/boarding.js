@@ -72,7 +72,7 @@ function occupants(field,t) {
 
 export function boarding(field,stands,ready,detach,time=clock) {
   let inside, ticket, flight, passenger, reservation, run, pilot, left=null;
-  let cabinRow, approach, secondsToDock, crewSlot;
+  let cabinRow, approach, secondsToDock;
   let screened=false,checking=0,arrival=false;
   let leavingHall=false,claimTag,arrivalSlot,arrivalTrip;
   // A counter only reads the row synchronously. Hub passengers take a
@@ -139,7 +139,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     leaveCabin();
     cancelPilot();
     if(passenger)passenger.hallEye=false;
-    inside=ticket=passenger=run=cabinRow=crewSlot=undefined;
+    inside=ticket=passenger=run=cabinRow=undefined;
     checking=0;screened=arrival=leavingHall=false;
   }
   function depart(p,oldX,oldZ,st,toast,t,d,k) {
@@ -387,10 +387,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
     }
     return false;
   }
-  // A crew claim is keyed by terminal, not by departure.
-  function cockpit(){return crewSlot??=terminalSlot(field,inside.t);}
   function occupied() {
-    return !pilot && !!inside && !!passenger.airCrew?.owner(cockpit());
+    return !pilot && !!inside && !!passenger.airCrew?.owner(terminalSlot(field,inside.t));
   }
   function use(st,fleet,toast,setMode,force) {
     if(flight && st.mode==='drive')return true;
@@ -433,7 +431,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(!crew)toast(sign('활주로에서 직접 조종합니다.'));
     else {
       const requested=pilot;
-      crew.reserve(cockpit(),ok=>{
+      crew.reserve(terminalSlot(field,inside.t),ok=>{
         if(requested!==pilot)return;
         if(!ok || time.now()>=run.at*1000 || crew!==st.airCrew){
           cancelPilot();
