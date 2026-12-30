@@ -310,7 +310,10 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
   assert.deepEqual(errors, []);
 }
 async function main() {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  // The hosted runner has system Chrome but no Playwright browser download.
+  const executablePath = process.env.CHROME_PATH || process.env.CHROMIUM_PATH ||
+    ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
+  const browser = await chromium.launch({ executablePath });
   try {
     for (const [device,[width,height,touch]] of Object.entries(views)) {
       const page = await browser.newPage({ viewport:{ width, height }, isMobile:touch, hasTouch:touch });
