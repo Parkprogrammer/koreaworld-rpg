@@ -178,5 +178,15 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
   assert.ok(hud.use(), 'an early press cannot call a car before the activity prompt appears');
   g.st.activityTrip = null;
   assert.equal(hud.use(), false);
+  // A crossing ends on the opposite quay, outside the app's arrival area.
+  g.visit = { settling: true };
+  assert.ok(hud.use(), 'F cannot summon a vehicle midway through paying on foot');
+  offer(false); sign.style.display = 'block';
+  hud.update(.16);
+  assert.ok(hud.use());
+  assert.equal(paid, 1, 'ignore another offer while paying the outward fare');
+  g.visit.settling = false;
+  clear(); hud.update(.16);
+  assert.equal(hud.use(), false, 'ordinary F is restored ashore');
 }
 console.log('[PASS] Nearby actions, station options, priority and delayed activation');

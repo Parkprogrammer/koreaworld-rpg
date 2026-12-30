@@ -56,8 +56,8 @@ export function create(K) {
       const a = action(false);
       if (a) offer(a.x, a.z, a.r, a.icon, a.label, a.run, fare);
       if (onDeck()) return;
-      const x = e.x + R.BOOTH.x, z = e.z + R.BOOTH.z, debt = !!K.kept.owed, r = debt ? 3.2 : 2.2;
-      if ((debt || canSell(K.kept)) && Math.hypot(S.P.x - x, S.P.z - z) < r) {
+      const x = e.x + R.BOOTH.x, z = e.z + R.BOOTH.z, k = passenger().data, debt = !!k.owed, r = debt ? 3.2 : 2.2;
+      if ((debt || canSell(k)) && Math.hypot(S.P.x - x, S.P.z - z) < r) {
         const current = onVisit(K), day = S.day.n;
         const here = () => current() && day === S.day.n && K.onFoot() && !onDeck() && Math.hypot(S.P.x - x, S.P.z - z) < r;
         offer(x, z, r, '🎫', debt ? '뱃삯 {w}원 내기' : '갯배 표 사기 {w}원', payment(debt, here), fare);
@@ -73,6 +73,39 @@ export function create(K) {
   // A tap to settle the outward fare must not also buy the return.
   // The same passenger can step from the deck to the booth between taps.
   const returnAfter = new WeakMap();
+  // The site save survives a change of citizen. Store only outstanding
+  // fares, and keep a just-settled passenger in memory for the input pause.
+  let last;
+  function passenger() {
+    const book = K.kept, npc = G().npc;
+    const id = (typeof npc === 'function' ? npc() : npc)?.life?.n?.uuid;
+    const key = id == null ? '' : 'p:' + id;
+    if (last?.book === book && last.key === key) return last;
+    if (!key) return last = { book, key, data: book };
+    const data = book.fares?.[key] || {};
+    // A save predating passenger names can have one payment on file.
+    // Bind it once, without charging or discarding a paid crossing.
+    if (!book.fares && (book.ticket || book.owed)) {
+      // Loading the quay while passing through town is not a claim.
+      if (!aboard && !atFare() && !S.quick()) return { book, key, data };
+      if (book.ticket) data.ticket = 1;
+      if (book.owed) data.owed = 1;
+      delete book.ticket; delete book.owed;
+      book.fares = { [key]: data };
+      K.save();
+    }
+    return last = { book, key, data };
+  }
+  function saveFare({ book, key, data }) {
+    // An empty directory distinguishes a new anonymous ticket from a
+    // pre-existing one. Passing the booth creates no saved passenger.
+    book.fares ||= {};
+    if (key) {
+      if (data.ticket || data.owed) book.fares[key] = data;
+      else delete book.fares[key];
+    }
+    K.save();
+  }
   const canSell = k => !k.owed && !k.ticket && S.t >= (returnAfter.get(k) || 0) && running();
   const onDeck = () => !!deck && solidsOf()?.under(S.P) === deck && K.onFoot();
   const wait = () => K.say('⛴️ 선착장에 배가 닿으면 탈 수 있습니다');
@@ -89,7 +122,7 @@ export function create(K) {
   // The market side takes no money. Pay on arrival at the village, then
   // deliberately buy a separate ticket if making the return crossing.
   function action(quick) {
-    const afloat = onDeck(), side = S.P.x < e.x ? -1 : 1, day = S.day.n, k = K.kept;
+    const afloat = onDeck(), side = S.P.x < e.x ? -1 : 1, day = S.day.n, k = passenger().data;
     const x = afloat ? S.P.x : e.x + side * 21.5, z = afloat ? S.P.z : e.z, r = afloat ? 1 : 3.5;
     const current = onVisit(K), trip = G().st.activityTrip, way = raft.way;
     const here = () => S.on && current() && S.day.n === day && K.onFoot() && afloat === onDeck() &&
@@ -125,12 +158,13 @@ export function create(K) {
     const side = Math.sign(c.z); m.put(HOOKS + c.i, p.x + w * .45, R.DECK + .72 + up, c.z + side * .16, w > 0 ? Math.PI / 2 : -Math.PI / 2, going ? 1.1 : .3, 0);
   }
   function landed() {
-    const p = S.P, on = aboard, k = K.kept; sound('iron', heard(p, e.x + raft.x, e.z)); sound('slosh', heard(p, e.x + raft.x, e.z), .1); if (!on) return;
+    const p = S.P, on = aboard; sound('iron', heard(p, e.x + raft.x, e.z)); sound('slosh', heard(p, e.x + raft.x, e.z), .1); if (!on) return;
+    const rider = passenger(), k = rider.data;
     fareRevision++;
     const { strokes, good } = raft.done; if (raft.side === 1) { if (k.ticket) delete k.ticket; else k.owed = 1; } else delete k.ticket;
     if (strokes < 4) K.say(raft.side === 1 ? '⛴️ 아바이마을에 닿았습니다. 뱃삯은 내려서 냅니다' : '⛴️ 중앙동에 닿았습니다');
     else { const first = S.once('cross', 25), even = good / strokes > .7; K.say(even ? '⛴️ {n}번 당겨서 건넜습니다. 박자가 고르니 배가 미끄러지듯 나갑니다' : '⛴️ {n}번 당겨서 건넜습니다. 조금 더 고르게 당기면 가볍습니다', { n: strokes }); if (first) G().hands?.react?.('stretch', { seconds: 2 }); }
-    K.save();
+    saveFare(rider);
   }
   function pull() {
     const r = raft.pull(); if (r === 'soon') return; stroke = 1; G().hands?.react?.('broom', { seconds: .9 }); sound('wire', .5); sound('slosh', r === 'good' ? .5 : .3, .15);
@@ -139,9 +173,9 @@ export function create(K) {
   // A fare prompt belongs to one crossing and one ledger. A second prompt
   // for the same fare must expire too, even when the next crossing costs the same.
   function payment(debt, here, embark = false) {
-    const k = K.kept, landing = e, boat = deck, revision = fareRevision;
+    const rider = passenger(), k = rider.data, landing = e, boat = deck, revision = fareRevision;
     return () => S.act(async live => {
-      const present = () => live() && landing === e && deck === boat && K.kept === k && here();
+      const present = () => live() && landing === e && deck === boat && passenger() === rider && here();
       const valid = () => revision === fareRevision && present() && (debt ? !!k.owed : canSell(k));
       if (!valid()) return;
       if (!await K.pay(R.FARE, valid)) {
@@ -153,7 +187,7 @@ export function create(K) {
       fareRevision++;
       if (debt) { delete k.owed; returnAfter.set(k, S.t + .75); }
       else k.ticket = 1;
-      K.save();
+      saveFare(rider);
       if (!present()) return;
       globalThis.__koopSfx?.cue?.('card_pay', .4);
       const A = S.person('cashier'); if (A) K.keepDoing(A, 'nod', { seconds: 1.2 });
@@ -162,7 +196,24 @@ export function create(K) {
     });
   }
   function about() { if (G().weather?.mode === 'storm') return K.say('⛴️ 강풍으로 갯배 운항을 쉽니다'); const [a, b] = R.hours(S.day.m); K.say(running() ? '⛴️ 갯배 {a}~{b}, 어른 {w}원, 아이 300원. 배는 탄 사람들이 직접 당깁니다' : '⛴️ 지금은 쉽니다. 운항 시간 {a}~{b}', { a: clock(a), b: clock(b), w: R.FARE }); }
-  return S.expose({ raft, get aboard() { return aboard; } });
+  function atFare() {
+    const x = S.P.x - e.x, z = S.P.z - e.z;
+    return Math.hypot(x - R.BOOTH.x, z - R.BOOTH.z) < 3.2 || Math.hypot(x - 21.5, z) < 3.5;
+  }
+  return S.expose({
+    raft, get aboard() { return aboard; },
+    get settling() {
+      return S.on && !!(S.busy || S.t < returnAfter.get(passenger().data)) && K.onFoot() && (onDeck() || S.quick() || atFare());
+    },
+    // City and HUD scan at different times. A missing prompt on the raft
+    // or at the return counter must never open the car instead.
+    get reservesKey() {
+      const paidUntil = returnAfter.get(passenger().data) ?? -Infinity;
+      // A city scan (150 ms) plus one HUD refresh (100 ms) can follow the
+      // end of the sales pause. This guard never suppresses a fresh offer.
+      return S.on && K.onFoot() && (aboard || (S.t < paidUntil + .3 && atFare()));
+    },
+  });
 }
 
 /** a plain head for the two at the wire: face, hair, cap */

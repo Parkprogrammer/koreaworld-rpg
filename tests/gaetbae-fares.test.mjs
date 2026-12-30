@@ -58,7 +58,9 @@ test('settling a crossing does not turn a repeated debt action into a new sale',
   book.owed = 1;
   W.go(x + BOOTH.x - 2.8, z + BOOTH.z);
   const debt = fare();
-  await pay(debt);
+  const paying = pay(debt);
+  assert.ok(W.P.settling, 'the passenger keeps the action until the wallet responds');
+  await paying;
   assert.equal(book.owed, undefined);
   W.go(x + BOOTH.x - 1, z + BOOTH.z);
   await pay(debt);
@@ -66,7 +68,12 @@ test('settling a crossing does not turn a repeated debt action into a new sale',
   assert.equal(W.won, won - FARE);
   W.run(.2);
   assert.equal(fare(), undefined, 'the next tap at the booth must not buy the return ticket');
+  assert.ok(W.P.settling, 'the next press belongs to the fare and cannot call a vehicle');
+  W.go(x + BOOTH.x + 6, z + BOOTH.z);
+  assert.ok(!W.P.settling, 'release away from the quay');
+  W.go(x + BOOTH.x - 1, z + BOOTH.z);
   W.run(.6);
+  assert.ok(!W.P.settling, 'the pause ends when the return can be bought');
   await pay(debt);
   await pay(previousSale);
   assert.equal(W.won, won - FARE);
@@ -80,6 +87,7 @@ test('the brief pause after settling belongs only to this passenger', async t =>
   book.owed = 1;
   await pay(fare());
   W.K.kept = {};
+  assert.ok(!W.P.settling, 'a different passenger can act immediately');
   await pay(fare());
   assert.equal(W.won, won - 2 * FARE);
   assert.equal(W.K.kept.ticket, 1);
@@ -172,4 +180,56 @@ test('an onboard debt can only be settled at the village landing', async t => {
   await paying;
   assert.equal(W.won, won);
   assert.equal(book.owed, 1);
+});
+
+test('a shared visit save never lends a paid return to the next body', async t => {
+  const { W, fare, pay, won } = await landing(t);
+  const life = { n: { uuid: 'first' } };
+  W.G.npc = { life };
+  const old = fare();
+  life.n = { uuid: 'second' };
+  await pay(old);
+  assert.equal(W.won, won);
+  await pay(fare());
+  assert.equal(fare(), undefined);
+  // A reload gives a new object, but the ticket stays with its purchaser.
+  W.K.kept = JSON.parse(JSON.stringify(W.K.kept));
+  life.n = { uuid: 'third' };
+  assert.ok(fare());
+  await pay(fare());
+  life.n = { uuid: 'second' };
+  assert.equal(fare(), undefined);
+  life.n = { uuid: 'first' };
+  assert.ok(fare());
+  life.n = { uuid: 'third' };
+  assert.equal(fare(), undefined);
+  assert.equal(W.won, won - 2 * FARE);
+});
+
+test('a new fare, a payment in flight and a settled debt belong to one body', async t => {
+  const { W, fare, pay, won } = await landing(t);
+  const life = { n: { uuid: 'first' } };
+  W.G.npc = () => ({ life });
+  const pending = pay(fare());
+  life.n.uuid = 'second';
+  await pending;
+  assert.equal(W.won, won);
+  // Old saves have a single unnamed debt. The first real passenger at
+  // the counter still has it, and a second account can buy its own fare.
+  W.K.kept = { owed: 1 };
+  W.go(x + BOOTH.x + 6, z + BOOTH.z);
+  assert.equal(fare(), undefined);
+  assert.deepEqual(W.K.kept, { owed: 1 });
+  W.go(x + BOOTH.x - 1, z + BOOTH.z);
+  assert.match(fare().label, /뱃삯/);
+  await pay(fare());
+  assert.ok(W.P.settling);
+  life.n.uuid = 'third';
+  assert.ok(!W.P.settling);
+  assert.match(fare().label, /표 사기/);
+  await pay(fare());
+  life.n.uuid = 'second';
+  W.run(.9);
+  assert.match(fare().label, /표 사기/);
+  assert.equal(W.won, won - 2 * FARE);
 });

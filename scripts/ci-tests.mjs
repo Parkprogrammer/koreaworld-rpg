@@ -1135,6 +1135,8 @@ const owners = [
   [/^(?:public\/(?:ui\/(?:things-to-do|activity-arrival|activity-shops|menu)\.js|phone\/phone\.js|data\/phone\.json|quests\/quests\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
   [/^public\/ui\/(?:things-to-do|activity-arrival)\.js$/, ['activity-pins', 'activity-entrances']],
   [/^public\/(?:ui\/(?:things-to-do|activity-arrival|nearby)|visit\/east\/icefish\/index)\.js$/, ['activity-phone']],
+  [/^public\/(?:visit\/(?:index\.js|east\/(?:gaetbae\/|site\.js))|(?:interact\/city-interact|ui\/nearby|carjack\/carjack)\.js)/, ['gaetbae-input']],
+  [/^public\/visit\/east\/gaetbae\//, ['gaetbae-fares.test']],
   [/^public\/visit\/east\/(?:hahoe|jinju|homigot)\//, ['visit-east-app-sites']],
   [/^public\/journey\/(?:skip-throw|city-discovery)\.js$/, ['stone-skipping']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],

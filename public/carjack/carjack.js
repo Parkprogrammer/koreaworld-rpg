@@ -2106,7 +2106,7 @@ export function createCarjack(g) {
     const city = G().interact;
     // A pending trip is not a prompt. Yield F only to the activity the
     // city has selected, including the frame between two vehicle scans.
-    return city?.current?.kind === 'meet' || st.activityTrip?.preparing?.() || (city?.current?.activity === true &&
+    return city?.current?.kind === 'meet' || G().visit?.settling || G().visit?.reservesKey || st.activityTrip?.preparing?.() || (city?.current?.activity === true &&
       !!st.activityTrip && st.mode === 'walk' && !st.seat && !city.open && !city.inside);
   };
   let scanT = 0, scanT2 = 0, near = null;

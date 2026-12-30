@@ -1925,11 +1925,11 @@ export async function createCityInteract(g) {
     if (st.stay) return true; // 실려 가거나 유치장, 응급실에 있다: 자기 카드가 E를 받는다 (life/carried.js, life/stay-room.js)
     if (entering || leaving || stopSong || inside && g.npc?.()?.open) return true;
     if (open) { close(); return true; }
-    if (st.activityTrip?.pending?.()) return true;
+    if (st.activityTrip?.pending?.() || globalThis.__game?.visit?.settling) return true;
     if (seatAt && lostSeat(seatAt)) { stand(); return true; }
     if (seatAt?.waitScan) return true; // retry between sitting and the first order prompt
     if (seatAt && !cur) { if (seatAt.path) seatAt.leave ||= Math.max(.05, seatAt.t); else stand(); return true; }
-    if (!cur) return !!inside || !!st.home?.active;
+    if (!cur) return !!inside || !!st.home?.active || !!globalThis.__game?.visit?.reservesKey;
     if (cur.kind === 'till') { till?.press(); return true; } // the prompt stays: a press only hurries or answers
     const c = cur; cur = null; prompt.style.display = 'none'; lastPh = null;
     if (c.kind === 'taxi' && !canHail(st.pos)) return true;
