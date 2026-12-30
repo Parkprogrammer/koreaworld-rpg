@@ -225,3 +225,21 @@ After `d5a591e624342ff29182ec6fb51ca1f947fd83c6`
 한영 PC 1280 x 720과 모바일 390 x 844에서 2027년 7월 3일 오후 1시로 맞췄습니다. 여의도 한강공원 매점에서 돗자리를 빌린 뒤 같은 잔디밭에서 정리했습니다. 전에는 펼치기만 보이던 곳에서 이제 반납 장소와 116m 거리가 보입니다. 정리한 자리를 한 걸음 벗어나면 다시 펼칠 수 있습니다. 창구까지 가는 동작과 보증금 환급을 분리했습니다. 창구 앞에 도착하고 게임 시간으로 0.30초 뒤에 확인하니 기존 버전은 돗자리 펼치기를, 수정본은 돗자리 반납을 제안했습니다. 기존 버전도 0.85초에 다시 확인했을 때 반납할 수 있었습니다.
 
 Both runs use Chromium at scale 1, the same flat test ground, the game's park map and a 100,000 won test wallet. On main we placed the player at the stand and chose the mat. On the branch we selected it on arrival. After paying 22,000 won we walked 112 m south of the app's new arrival point, stepped while unrolling, then packed up at the mat edge. The captures use the live actions, marker and interaction controls over a plain background. They do not show park scenery or full HUD placement. In the PC action handler and by touch, the trip to the stand left 78,000 won. Returning the mat there left 88,000 won. We checked the action after six 50 ms steps at the stand. The old build still offered to spread the mat and the branch offered to return it. After eleven more steps the old build also offered the refund. The stand sits 4.2 m from the shop origin in this fixture. In separate checks the route also survived collecting a meal and moving 125 m from the shop. The camera and ground are controlled, travel and the wallet use local doubles.
+
+### 송지호에서 두 날짜의 서핑 대여권 / Returning to Songjiho on a paid day
+
+Before `34c7fdde63b2792d7f49f4716b92b98e3b0bf2de`
+After `08e97ac491479235bd55af25138913342f8f9df3`
+
+한국어와 영어, PC 1280 x 720과 모바일 390 x 844, 배율 1의 Chromium에서 2027년 8월 14일 낮 12시로 설정했다. 같은 시민이 14일과 싱글에서 넘긴 15일에 각각 3만 원을 내고 보드와 슈트를 빌렸다. 저장 내용을 다시 읽고 함께하기의 날짜로 돌아가 액티비티 앱에서 송지호로 이동했다. 이전에는 이용권이 있는데도 다시 대여를 권했다. 수정 후에는 손 버튼이나 F 동작으로 바로 타고 잔액도 6만 원으로 유지했다.
+
+Both runs place a test rack at the app pin on the same stretch of beach. We supplied the same coordinates to the travel handler on both revisions. The fixture fixes the sea, sky, ground, wallet, visitor, clock and travel response. The screenshots show the real nearby controls on a plain background. The test uses the web client's online clock flag without connecting to an online server. A purchase requires a press. No money is taken merely by changing dates.
+
+A separate replay used the current directory, the real rental module and a 120,000 won test wallet at Songjiho, Gisamun, Mangsang, Wolpo, Yonghan and Namyeol. Each visitor boarded four times across those two dates. Comparing `e3e568fb4206cf43df10fe9a13ad75ed3644d52d` with the revision above, the number of payments per beach fell from four to two. `node tests/visit-day-sales.mjs` repeats the date changes, finishes the last metre of a wave, checks the first-ride award and leaves a gap between two purchases. It preserves existing dates. Receipts already lost from an older save cannot be reconstructed.
+
+| View | Before | After | Diff |
+|---|---|---|---|
+|Board ko pc|![B](board-ko/pc-before.png)|![A](board-ko/pc-after.png)|![D](board-ko/pc-diff.png)|
+|Board ko mobile|![B](board-ko/mobile-before.png)|![A](board-ko/mobile-after.png)|![D](board-ko/mobile-diff.png)|
+|Board en pc|![B](board-en/pc-before.png)|![A](board-en/pc-after.png)|![D](board-en/pc-diff.png)|
+|Board en mobile|![B](board-en/mobile-before.png)|![A](board-en/mobile-after.png)|![D](board-en/mobile-diff.png)|
