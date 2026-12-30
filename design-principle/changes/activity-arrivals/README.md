@@ -142,3 +142,28 @@ Before `2098e2d161e3662675025265a76a23a6b150556a`. After `4a6d21ba63ad11207c1eb0
 | Phone distance ko (mobile) | [before](agenda-ko/mobile-before.png) | [after](agenda-ko/mobile-after.png) | [diff](agenda-ko/mobile-diff.png) |
 | Phone distance en (pc) | [before](agenda-en/pc-before.png) | [after](agenda-en/pc-after.png) | [diff](agenda-en/pc-diff.png) |
 | Phone distance en (mobile) | [before](agenda-en/mobile-before.png) | [after](agenda-en/mobile-after.png) | [diff](agenda-en/mobile-diff.png) |
+
+## 볼링장 결제와 투구 / Paying and rolling at the bowling alley
+
+Before `c0abb94b015c69806311b4801594a07a1bb1bbd9`
+
+After `88c41435db5d9c19a5d9b611103691454a5c0cb3`
+
+Chromium, `npm run ui:visual`, 1280 x 720 PC and 390 x 844 touch, device scale 1. July 3, 2027, 13:00 KST.
+
+- 평지에 테스트용 볼링장 하나를 등록하고 20,000원에서 시작했다. 첫 결제 후 예전 버전의 1.5초 타이머가 실행되기 전인 950ms에 다시 상호작용했다. 왼쪽은 두 번째 결제 버튼을 누르기 직전이고 오른쪽은 첫 결제에서 열린 레인이다. 기존 화면에서 한 번 더 결제하면 한 게임에 12,000원이 나갔다. 수정 후 같은 입력에 6,000원만 나갔다. 게임 파일을 읽지 못한 경우 잔액은 20,000원 그대로였고 같은 창에서 다시 시작할 수 있었다.
+- 첫 프레임에서 공을 놓을 위치와 회전 방향을 그대로 두고 세기 조절 단계로 넘어갔다. 영어 320 x 568과 568 x 320에서는 조작부가 막대를 각각 33px, 37px 침범했다. 수정 후 두 경우 모두 7px 간격이 남았다. 안내선은 핀 앞에서 끝나는 예상 경로다. 첫 투구의 결과가 화면 안에 그려지고 2구로 넘어간 뒤 닫을 수 있었다. 별도의 모의 시계 검사에서는 10프레임 직후 닫아도 자동으로 닫힐 때와 같은 60점 완주로 기록됐다.
+- A test alley on flat ground uses the game interaction panel and bowling code. With 20,000 won, interact again 950 ms after paying, holding the previous 1.5 second delay until after the second attempt. The first pair shows a second payment prompt and the open lane. Confirming again used to cost 12,000 won for one game. Now one game costs 6,000 won even with the second interaction. Blocking the game or physics file kept the full balance and allowed a retry.
+- The second pair shows the first ball at the speed step with the default stance and spin. The guide estimates the curve up to the last few metres. The meter used to overlap the controls by 33 and 37 pixels in English at 320 x 568 and 568 x 320. Both now leave 7 pixels. Keyboard and touch both drew the pin result within the screen and advanced to the second ball. In a separate simulated clock trial, closing the final score immediately and waiting for automatic close both registered one completed game with 60 points.
+- 도시 배경과 실제 단말은 이 비교에 포함되지 않는다. 움직이는 막대의 위치는 촬영 시점에 따라 다르다. The meter runs during capture. Its phase can differ. These views isolate the controls and do not measure the city scene or a physical phone.
+
+| Screen | Before | After | Difference |
+| --- | --- | --- | --- |
+| Lane entry ko (pc) | [before](entry-ko/pc-before.png) | [after](entry-ko/pc-after.png) | [diff](entry-ko/pc-diff.png) |
+| Lane entry ko (mobile) | [before](entry-ko/mobile-before.png) | [after](entry-ko/mobile-after.png) | [diff](entry-ko/mobile-diff.png) |
+| Speed ko (pc) | [before](bowl-ko/pc-before.png) | [after](bowl-ko/pc-after.png) | [diff](bowl-ko/pc-diff.png) |
+| Speed ko (mobile) | [before](bowl-ko/mobile-before.png) | [after](bowl-ko/mobile-after.png) | [diff](bowl-ko/mobile-diff.png) |
+| Lane entry en (pc) | [before](entry-en/pc-before.png) | [after](entry-en/pc-after.png) | [diff](entry-en/pc-diff.png) |
+| Lane entry en (mobile) | [before](entry-en/mobile-before.png) | [after](entry-en/mobile-after.png) | [diff](entry-en/mobile-diff.png) |
+| Speed en (pc) | [before](bowl-en/pc-before.png) | [after](bowl-en/pc-after.png) | [diff](bowl-en/pc-diff.png) |
+| Speed en (mobile) | [before](bowl-en/mobile-before.png) | [after](bowl-en/mobile-after.png) | [diff](bowl-en/mobile-diff.png) |
