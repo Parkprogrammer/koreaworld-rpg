@@ -190,24 +190,31 @@ export function insertTransfer(stops, leg, pins) {
 
 // Select the shortest sequence of calls for each destination and type.
 // Keep the actual service so the rider can inspect intermediate stops.
-export function choices(data, rows, lastKerb, destination) {
+export function choices(data, rows, lastKerb, destination, a, b) {
   const byDestination = new Map();
-  for (const row of rows) row[4].forEach(([id], at) => {
-    if (destination !== undefined && id !== destination) return;
+  for (const row of rows) for (let at = 0; at < row[4].length; at++) {
+    const call = row[4][at], id = call[0];
+    if (destination !== undefined && id !== destination) continue;
     const key = id * 10 + row[0];
     const old = byDestination.get(key);
-    // With one slot left, only a service from the exact last pin can
-    // fit. Preserve the normal ranking within each group of services.
-    if (old && lastKerb) {
+    if (!old) {
+      byDestination.set(key, { row, id, at });
+      continue;
+    }
+    let better = at < old.at || (at === old.at && row[5] < old.row[5]);
+    if (lastKerb) {
+      // With one slot left, boarding at the last pin takes priority.
       const same = row[2] === lastKerb[3] && row[3] === lastKerb[4];
       const prior = old.row[2] === lastKerb[3] && old.row[3] === lastKerb[4];
-      if (same !== prior) {
-        if (same) byDestination.set(key, { row, id, at });
-        return;
-      }
+      if (same !== prior) better = same;
+    } else if (a && b && at === old.at && row[5] === old.row[5]) {
+      // Equal services can board across the road. Keep the one already
+      // pinned at both ends, with no extra itinerary slot required.
+      better = row[2] === a[3] && row[3] === a[4] && call[1] === b[3] && call[2] === b[4] &&
+        (old.row[2] !== a[3] || old.row[3] !== a[4] || old.row[4][at][1] !== b[3] || old.row[4][at][2] !== b[4]);
     }
-    if (!old || at < old.at || (at === old.at && row[5] < old.row[5])) byDestination.set(key, { row, id, at });
-  });
+    if (better) { old.row = row; old.at = at; }
+  }
   return [...byDestination.values()].sort((a, b) => {
     const x = data.places[a.id][0], y = data.places[b.id][0];
     return x < y ? -1 : x > y ? 1 : a.id - b.id || a.row[0] - b.row[0];

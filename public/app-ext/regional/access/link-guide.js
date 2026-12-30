@@ -16,9 +16,9 @@ const retry = action => '<b role=alert>노선을 불러오지 못했습니다.</
 // the shortest example and, if it cannot fit, offer one actual through
 // service of the same kind that reuses an endpoint. Never mix rows.
 export function legServices(data, rows, from, to, stops, leg) {
-  const options = choices(data, rows, undefined, to);
-  if (stops.length !== MAX_STOPS - 1) return options;
   const a = stops[leg], b = stops[leg + 1];
+  const options = choices(data, rows, undefined, to, a, b);
+  if (stops.length !== MAX_STOPS - 1) return options;
   function fits(option) {
     const { row, at } = option, [, x, z] = row[4][at];
     if ((row[2] !== a[3] || row[3] !== a[4]) && (x !== b[3] || z !== b[4])) return false;
