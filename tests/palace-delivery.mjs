@@ -45,6 +45,42 @@ try{
   assert.equal(requests.length,2);
 }finally{globalThis.fetch=originalFetch}
 
+// A turn can put a new gate ahead of an already downloaded hall while
+// the decoder is busy. Give the buffered file the next slot, but keep
+// distance order if the download is still in flight or has failed.
+try{
+  for(const state of ['ready','pending','failed','left']){
+    let release,finish;
+    const busy=new Promise(r=>{release=r});
+    const file=new Promise(r=>{finish=r});
+    const gates=[1,2].map(distance=>enqueue({distance},new AbortController().signal,()=>busy));
+    await Promise.resolve();
+    const log=[],hall=new AbortController();
+    let requests=0;
+    globalThis.fetch=async()=>{
+      if(++requests===2)return new Response(raw);
+      return {ok:state!=='failed',blob:()=>file};
+    };
+    const visit=enqueue({distance:60,spec:['geunjeongjeon']},hall.signal,()=>{
+      log.push('hall');
+      return fetchModel(async()=>({parseAsync(bytes){assert.deepEqual(new Uint8Array(bytes),raw);return {}}}),
+        'models/khs/geunjeongjeon.glb',hall.signal);
+    });
+    const gate=enqueue({distance:4},new AbortController().signal,()=>{
+      log.push('gate');
+      if(state==='pending')finish(new Blob([raw]));
+    });
+    if(state!=='pending')finish(new Blob([raw]));
+    await new Promise(r=>setImmediate(r));
+    assert.deepEqual(log,[],'no extra decoder while travelling');
+    if(state==='left')hall.abort();
+    release();
+    await Promise.all([...gates,gate,state==='left'?assert.rejects(visit,{name:'AbortError'}):visit]);
+    assert.deepEqual(log,state==='left'?['gate']:state==='ready'?['hall','gate']:['gate','hall'],state);
+    assert.equal(requests,state==='failed'?2:1);
+  }
+}finally{globalThis.fetch=originalFetch}
+
 const old=globalThis.requestAnimationFrame,frames=[],uploads=[];
 try{
   globalThis.requestAnimationFrame=f=>frames.push(f);
