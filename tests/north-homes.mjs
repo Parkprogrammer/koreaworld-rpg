@@ -168,6 +168,39 @@ for(const [x,z,w,rows,east,limit,stacks,kind] of [
     assert(b.cross(c).dot(a.fromArray(norm,3*v))>1e-5);
   }
 }
+// Hoeryong, Hamhung, Migok. The projected door and the front of
+// the hood must remain separate even with 6.25 cm Float32 steps.
+// Keep the previous near geometry allowance and the same roof hull.
+for(const [pts,h,shape,finish,limit]of [
+  [[245904,-539198.625,245917,-539207.125,245920.203125,-539202.1875,245907.203125,-539193.6875],4,2,7,76],
+  [[48534.30078125,-260311.796875,48542.8984375,-260317.703125,48546,-260313.296875,48537.30078125,-260307.40625],4,1,5,80],
+  [[-109115.6015625,-101602.5,-109103.1015625,-101602.1015625,-109103.296875,-101595.1015625,-109115.796875,-101595.5],5,2,7,56],
+]){
+  const near=await build(true,shape,finish,pts,2,h);
+  const mid=await build(true,shape,finish,pts,2,h,'mid');
+  assert.deepEqual(near.wall,mid.wall);
+  assert.ok(!mid.det&&!mid.coll&&near.coll.length===1);
+  const {pos,idx,detail,norm}=near.det;
+  assert.ok(pos.length<=6*limit+6&&idx.length<=3*limit);
+  const start=detail.findIndex((v,i)=>v===5000&&norm[i*3+1]===1&&
+    norm[i*3+4]===1&&norm[i*3+43]===-1);
+  assert.ok(start>=0,'two roof panels over a closed soffit');
+  const point=j=>new T.Vector3().fromArray(pos,(start+j)*3);
+  const face=new T.Vector3().fromArray(norm,(start+18)*3);
+  const depth=(a,b)=>point(a).sub(point(b)).dot(face);
+  for(const [a,b]of [[21,18],[22,19],[23,20],[4,24],[10,24],[28,24],[31,24]]){
+    assert.ok(depth(a,b)>.012,'the inset, panes and grip clear the backing');
+  }
+  assert.ok(point(14).y-point(26).y>.04);
+  assert.ok(depth(0,1)>1&&Math.abs(depth(14,15))<.061);
+  for(let i=0;i<idx.length;i+=3){
+    const a=idx[i]-start;
+    if(a<0||a>=32)continue;
+    const p=point(a),u=point(idx[i+1]-start).sub(p),v=point(idx[i+2]-start).sub(p);
+    const n=new T.Vector3().fromArray(norm,idx[i]*3);
+    assert.ok(u.cross(v).dot(n)>1e-5,'outward face on porch');
+  }
+}
 // Actual projected corners from Hyesan, Hamhung and Chongjin. Exercise
 // both pitched shapes and the Float32 spacing at the northern edge.
 for(const [pts,h,shape,finish,tank] of [

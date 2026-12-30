@@ -1790,6 +1790,14 @@ The low roofs follow the bridge view above. All eight outlines are mapped, inclu
 - [데일리NK의 지붕 사진](https://www.dailynk.com/english/massive-increase-in-solar-panel-use-in-north-korea/) 오른쪽의 파란 지붕과 [온수기 근접 사진](https://www.fntoday.co.kr/news/articleView.html?idxno=405175)에서 붉은 받침과 가로 물통, 물통 아래로 비스듬히 내려오는 관들을 확인했다. The water heater above the blue roof has a cylindrical tank and a red frame. The closer view shows the tubes and triangular braces below.
 - 지붕 방향과 경사, 용마루 길이를 보고 놓을 수 있는 곳만 골랐다. 위치, 크기, 전지와 관의 수, 나타나는 빈도는 추정했다. 공동주택 창밖에 매단 판은 별개다. The renderer uses roof direction, slope and available ridge length. The fittings, dimensions, cell and tube counts and frequency are illustrative. Panels hanging from apartment windows are a separate case.
 
+<a id="porch-roof"></a>
+
+### 현관의 맞배지붕 / Gables over front doors
+
+[원산 인근 농가 두 채](https://www.flickr.com/photos/mytripsmypics/8237615068/)에서 현관 위로 짧게 내민 지붕과 푸른 테두리, 유리가 두 칸인 문을 참고했다. [안변군 천삼리 살림집](https://www.flickr.com/photos/mytripsmypics/39179278494/)은 현관 옆의 넓은 박공과 푸른색 처마를 보여 준다. 게임에서는 일부 단층집의 지붕 높이와 벽 길이에 맞춰 작은 차양을 붙였다. 집마다의 위치, 폭과 색은 추정했다.
+
+[Two houses near Wonsan](https://www.flickr.com/photos/mytripsmypics/8237615068/) show short gables with blue trim and two panes above each door panel. A [house in Chonsam-ri, Anbyon](https://www.flickr.com/photos/mytripsmypics/39179278494/) has a wider projecting gable beside the entrance and blue eaves. The game fits a small hood to some rectangular one-storey homes. Locations, sizes and colours are estimates.
+
 <a id="firewood"></a>
 
 ### 처마 밑 땔나무 / Firewood under the eaves
