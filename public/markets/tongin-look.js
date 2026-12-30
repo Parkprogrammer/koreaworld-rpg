@@ -13,7 +13,7 @@ const ROOM = `vec3 tRoom(vec2 q,float W,float k,float lit,vec3 wn){vec3 d=normal
   if(z>=D-1e-3)c=textureGrad(uMap,r.xy+vec2(fract(e.x*max(1.,floor(W/3.4+.5))),1.-e.y)*r.zw,dFdx(q)*r.zw/3.,dFdy(q)*r.zw/3.).rgb;
   else if(zy<zx&&zy<D){if(d.y>0.){float l=smoothstep(.09,.05,abs(w-.45))*step(.2,fract(p.x/2.))*step(fract(p.x/2.),.8);c=mix(vec3(.62,.60,.54),vec3(2.6,2.5,2.2),l);}else c=vec3(.20,.17,.15)*(.7+.5*tN(p*vec2(3.,1.)+w*9.));}
   else{vec2 s=vec2(w*.6+.2,1.-e.y);c=mix(vec3(.42,.38,.32),textureLod(uMap,r.xy+s*r.zw,1.).rgb,.72)*.8;}
-  c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,.72);float glow=.35+.65*exp(-pow((z-1.05)*.9,2.));return c*lit*glow*mix(.62,1.,smoothstep(0.,.8,p.y));}
+  c=mix(vec3(dot(c,vec3(.3,.55,.15))),c,.98)*vec3(1.22,.97,.64);c*=.45+c*1.1;float glow=.35+.65*exp(-pow((z-1.05)*.9,2.));return c*lit*glow*mix(.62,1.,smoothstep(0.,.8,p.y));}
 `;
 export function material(THREE, U, d) {
   const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, envMapIntensity: .55, transparent: true, forceSinglePass: true }), [W, H] = d.sheet, rooms = Float32Array.from(d.rooms.flatMap(([x, y, w, h]) => [(x + 1) / W, (y + 1) / H, (w - 2) / W, (h - 2) / H]));
@@ -30,7 +30,8 @@ export function material(THREE, U, d) {
         if(K==T_LETTERS){alpha=smoothstep(.5-max(fwidth(tx.r),.08),.5+max(fwidth(tx.r),.08),tx.r);if(alpha<.02)discard;col=vec3(.86,.88,.86);tGlow=vec3(.9,.95,1.)*uNight*1.5;rough=.5;}
         else{col=tx;
           if(K==T_LIT)tGlow=tx*(.10+uNight*1.35*par*mix(.12,1.,uOpen));
-          if(K==T_BOARD&&par>.5){float y=vW.y*16.,f=fwidth(y),r=fract(y)-.5;bump.y=-sign(r)*smoothstep(.0,.5,abs(r))*.9*tFade(f*1.4);col*=1.-.16*smoothstep(.36,.5,abs(r))*tFade(f*1.4);rough=.42;tGlow=tx*uNight*.10*uOpen;}
+          if(K==T_BOARD)tGlow=tx*(.16+uNight*.10)*uOpen;
+          if(K==T_BOARD&&par>.5){float y=vW.y*16.,f=fwidth(y),r=fract(y)-.5;bump.y=-sign(r)*smoothstep(.0,.5,abs(r))*.9*tFade(f*1.4);col*=1.-.16*smoothstep(.36,.5,abs(r))*tFade(f*1.4);rough=.42;}
           if(K==T_CLOTH){tGlow=tx*tx*(vS*.30*(1.-uNight));rough=.95;}}}
       else if(K==T_MILK){float x=min(q.x,0.);vec2 g=vec2(abs(fract(vW.x*.5)-.5),0.);col=vec3(.78,.82,.84)*(.93+.07*dirt);float day=1.-uNight;if(wn.y<-.05&&par>.5){float o=abs(q.y),l=min(min(abs(o-1.),abs(o-1.7)),min(abs(o-2.3),abs(o-.42)))-.022,s=min(abs(fract(vW.x*.88)-.5)*1.13,9.)-.014;vec2 w=vec2(fw.y,fwidth(vW.x))+.004;float k=max(1.-smoothstep(0.,w.x,l),(1.-smoothstep(0.,w.y,s))*step(.42,o));col=mix(col*mix(vec3(.80,.90,1.),vec3(1.),step(o,.42)),vec3(.07,.05,.04),k*.92);}
         if(wn.y>.05){col=vec3(.36,.42,.42)*(.8+.3*dirt);day=0.;}tGlow=col*(par*1.75*day*uDay()+uNight*.05);tSky=.8;rough=.35;}
@@ -39,8 +40,8 @@ export function material(THREE, U, d) {
       else if(K==T_ASPHALT){float a=tN(vW.xz*46.)*.5+tN(vW.xz*19.)*.5,b=tN(vW.xz*.6),e=tN(vW.xz*2.4+7.);col*=mix(1.,.72+.56*a,tFade(fw.x*30.))*(.80+.34*b)*(.92+.16*e);float cr=abs(tN(vW.xz*.85+tN(vW.xz*2.)*.6)-.5);col*=1.-.22*(1.-smoothstep(.0,.008,cr))*tFade(fw.x*18.);
         float w=1.-smoothstep(.045,.055+fw.y,abs(abs(q.y)-1.62+tN(vec2(vW.x*.4,1.))*.05));col=mix(col,vec3(.52,.36,.06)*(.7+.4*a),w*(.35+.5*smoothstep(.35,.7,tN(vW.xz*3.+2.))));rough=mix(.92,.55,smoothstep(.62,.8,tN(vW.xz*.45+4.))*.7);}
       else if(K==T_GLOW){tGlow=vC.rgb*vC.rgb*par*mix(1.5,3.4,uNight)*mix(.0,1.,max(uOpen,step(.99,par)*.35));if(vK.y==1){float y=fract((vW.y*2.2+atan(vWn.x,vWn.z)/6.2832));col=y<.33?vec3(.6,.03,.04):y<.66?vec3(.85):vec3(.05,.10,.45);tGlow=col*uNight*.8;}}
-      else if(K==T_GLASS){float r=pow(1.-abs(dot(normalize(cameraPosition-vW),wn)),3.);alpha=.10+.45*r;col=vec3(.10,.13,.13);rough=.06;}
-      else if(K==T_ROOM){float lit=uOpen*(vC.b*.55+.25*uNight);tGlow=tRoom(q-vec2(0.,0.),vC.r*12.,floor(vC.g*8.),lit,wn)*(1.15+par*1.3);col=vec3(.02);tSky=.2;rough=1.;}
+      else if(K==T_GLASS){float r=pow(1.-abs(dot(normalize(cameraPosition-vW),wn)),3.);alpha=.04+.40*r;col=vec3(.10,.13,.13);rough=.06;}
+      else if(K==T_ROOM){float lit=uOpen*(vC.b*.55+.25*uNight);tGlow=tRoom(q-vec2(0.,0.),vC.r*12.,floor(vC.g*8.),lit,wn)*(1.7+par*1.7);col=vec3(.02);tSky=.2;rough=1.;}
       else if(K==T_BRICK){vec2 b=q*vec2(4.6,14.);b.x+=.5*mod(floor(b.y),2.);vec2 f=abs(fract(b)-.5);float k=tFade(max(fw.x*4.6,fw.y*14.)),j=max(smoothstep(.45,.48,f.x),smoothstep(.38,.44,f.y));col=mix(col*(.72+.5*tH(floor(b))),vec3(.34,.31,.27),j*k);rough=.9;}
       else if(K==T_SHUTTER){float y=q.y*12.,f=fract(y)-.5,k=tFade(fwidth(y));bump.y=f*1.6*k;col*=1.-.35*smoothstep(.34,.5,abs(f))*k;rough=.45;metal=.3;}
       else if(K==T_CONCRETE){vec2 b=q*vec2(1.6,1.6);float k=tFade(fw.x*12.),h=1.-smoothstep(.03,.045,length(fract(b)-.5));vec2 s=abs(fract(q*vec2(.55,1.1))-.5);col*=(.84+.2*tN(q*3.)+.1*tN(q*17.)*k)*(par>.6?(1.-.6*h*k)*(1.-.28*max(smoothstep(.488,.497,s.x),smoothstep(.48,.495,s.y))):1.);rough=.9;}
@@ -49,13 +50,13 @@ export function material(THREE, U, d) {
       else if(K==T_CLOTH){float w=tN(q*vec2(3.,2.2))+.5*tN(q*vec2(9.,5.));col*=.74+.34*w;bump=vec3(tN(q*4.)-.5,0.,tN(q*4.+9.)-.5)*.7;rough=.9;}
       else if(K==T_STONE){col*=.85+.25*tN(vW.xz*22.+vW.y*22.);}
       if(K!=T_MILK&&K!=T_GLOW&&K!=T_GLASS&&K!=T_ROOM){col*=.90+.16*dirt;if(K!=T_ASPHALT)col*=mix(.68,1.,1.);}
-      float lamp=vC.a*vC.a*1.6;tGlow+=col*vec3(1.,.70,.40)*lamp*uOpen*mix(1.5,4.4,uNight);if(K!=T_MILK)tGlow+=col*vec3(1.,.80,.58)*uOpen*uNight*(.18+.18*smoothstep(4.6,1.,vH));
+      float lamp=vC.a*vC.a*1.6;tGlow+=col*vec3(1.,.64,.29)*lamp*uOpen*mix(7.5,6.,uNight);if(K!=T_MILK)tGlow+=col*vec3(1.,.80,.58)*uOpen*uNight*(.18+.18*smoothstep(4.6,1.,vH));
       diffuseColor=vec4(col,alpha);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=metal;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(dot(bump,bump)>0.){vec3 t=normalize(inverseTransformDirection(normal,viewMatrix)+bump*.45);normal=normalize((viewMatrix*vec4(t,0.)).xyz);}')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=tGlow;')
-      .replace('#include <aomap_fragment>', `float ao=mix(tSky,1.,.10);{vec3 i=reflectedLight.indirectDiffuse;i=mix(i,col*dot(i/max(col,vec3(.02)),vec3(.3,.45,.25))*vec3(1.06,1.,.92),.8);reflectedLight.indirectDiffuse=i*ao*2.9;}reflectedLight.indirectSpecular*=min(1.,ao*1.1);reflectedLight.directDiffuse*=smoothstep(.45,1.,tSky);reflectedLight.directSpecular*=smoothstep(.45,1.,tSky);`)
+      .replace('#include <aomap_fragment>', `float ao=mix(tSky,1.,.10);{vec3 i=reflectedLight.indirectDiffuse;i=mix(i,col*dot(i/max(col,vec3(.02)),vec3(.3,.45,.25))*vec3(1.06,1.,.92),.8);reflectedLight.indirectDiffuse=i*ao*2.1;}reflectedLight.indirectSpecular*=min(1.,ao*1.1);reflectedLight.directDiffuse*=smoothstep(.45,1.,tSky);reflectedLight.directSpecular*=smoothstep(.45,1.,tSky);`)
       .replaceAll('uDay()', '1.');
   };
-  m.customProgramCacheKey = () => 'market-tongin-2'; return m;
+  m.customProgramCacheKey = () => 'market-tongin-3'; return m;
 }

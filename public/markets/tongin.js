@@ -3,7 +3,8 @@
 //   Looked at, nothing stored: Kakao Map road view (gates 17 and 24 July 2026, the whole street inside 5 and 6 November 2013), photographs of
 //   Seoul's city magazine (mediahub.seoul.go.kr 1289607, 2004101, 2008037, 2014553; 2020 to 2025).
 //   Which trade stands where follows the road view of 2013, so today's order, every size, price and hour is an estimate (추정). The boards
-//   carry general words, never the name of a real shop.
+//   are the real ones of that year, read one by one and drawn anew (scripts/markets/tongin/signs.py): names, small lines, colours, lettering.
+//   Telephone numbers carry the exchange 000, portraits and company marks are left out. Two boards that hung blank carry a name of data/real-shops.
 //   Made by scripts/markets/tongin/ (layout.py what stands where, art.py the pictures, mesh.py the shapes with daylight and lamp light worked out
 //   beforehand). One mesh, one draw. The roof sheets above it and the paving below: ../props-ext/market-lanes.js ('tongin').
 //   The lunch box paid with brass coins is ../visit/seochon.js.

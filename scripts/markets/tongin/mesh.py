@@ -4,7 +4,7 @@ Then daylight through the vault and the light of the lamps are worked out for ev
 Sizes are read off photographs by eye against people and doors (estimate). OUT_DIR/tongin.bin and tongin.json (goods, people, solids)."""
 import json, math, os, random, sys
 import numpy as np
-sys.path.insert(0, os.path.dirname(__file__)); from layout import *
+sys.path.insert(0, os.path.dirname(__file__)); from layout import *; from signs import ROUND, UNDER
 GROUND, SHEET = json.load(open(sys.argv[1])), json.load(open(sys.argv[2])); OUT = sys.argv[3]; R = random.Random(11)
 PLAIN, PIC, LIT, BOARD, LOUVRE, SLATS, MILK, ASPHALT, GLOW, GLASS, ROOM, BRICK, SHUTTER, CONCRETE, WOOD, LETTERS, STEEL, CLOTH, STONE = range(19)
 L = np.array([(-600., -1593.43)] + LINE + [(-850., -1582.25)]); D = np.diff(L, axis=0); LEN = np.hypot(*D.T); S0 = np.concatenate([[0], np.cumsum(LEN)]); S0 -= S0[1]          # s = 0 at the first point of the street
@@ -67,8 +67,8 @@ class Side:
         if ends:
             for i, s in ((0, 1), (-1, -1)): fan(q[i], rings[i], (q[i] - q[1 if i == 0 else -2]), col, kind)
     def lamp(self, x, o, h, r=.17, long=.4):          # a cone shade of zinc on its cord, a bulb in it
-        self.tube([(x, o, h + .1), (x, o, h + long)], .006, (.1, .1, .1), 3); n = 8; a, b = self.p(x, o, h + .19), self.p(x, o, h - .05); ring = lambda c, q: [c + np.array([math.cos(k / n * 6.2832), 0, math.sin(k / n * 6.2832)]) * q for k in range(n)]
-        smooth([ring(b, r), ring(a, .025)], [b, a], (.52, .54, .55), n, STEEL); smooth([ring(b, r), ring(a, .025)], [b, a], (.95, .82, .6), n, GLOW, inside=True, par=60); c = self.p(x, o, h + .0); fan(c, ring(c, .055), (0, -1, 0), (1, .9, .68), GLOW, par=255); LAMPS.append((*self.p(x, o, h - .03), 1.))
+        self.tube([(x, o, h + .1), (x, o, h + long)], .006, (.1, .1, .1), 3); n = 8; a, b = self.p(x, o, h + .21), self.p(x, o, h - .07); ring = lambda c, q: [c + np.array([math.cos(k / n * 6.2832), 0, math.sin(k / n * 6.2832)]) * q for k in range(n)]
+        smooth([ring(b, r), ring(a, .034)], [b, a], (.52, .54, .55), n, STEEL); smooth([ring(b, r), ring(a, .034)], [b, a], (.95, .82, .6), n, GLOW, inside=True, par=60); c = self.p(x, o, h + .0); fan(c, ring(c, .055), (0, -1, 0), (1, .9, .68), GLOW, par=255); LAMPS.append((*self.p(x, o, h - .13), 1.5))
 def smooth(rings, mids, col, n, kind, inside=False, par=0):          # a round surface with shared corners
     b = M.n; g = -1 if inside else 1; c = sum(mids) / len(mids)
     for i, ring in enumerate(rings):
@@ -93,7 +93,7 @@ WALL = {'N': [(-627, 3.4), (-656, 3.4), (-668, 3.5), (-676, 3.7), (-690, 3.75), 
 def wall(side, x0, x1):          # the nearest it comes between two x
     W = WALL[side]; a = [w for w, _ in W][::-1]; b = [d for _, d in W][::-1]; return min(np.interp(np.linspace(x0, x1, 6), a, b)) - .17
 
-STEELC, DARK, BROWN, GALV = (.50, .515, .52), (.13, .13, .135), (.24, .155, .10), (.60, .615, .62)
+STEELC, DARK, BROWN, GALV = (.50, .515, .52), (.13, .13, .135), (.40, .28, .22), (.60, .615, .62)
 def arch(o, half=2.68, foot=5.08, rise=1.32): return foot + rise * (1 - min(1, abs(o) / half)) ** .60
 
 def vault():
@@ -120,7 +120,7 @@ def post(f, k):
     d = wall(side, x - .3, x + .3); o = min(2.44, d - .12)
     if any(a[0] == side and a[2] - .3 < x < a[1] + .3 for a in ALLEYS) and True: o = 2.5
     f.tube([(0, o, -.35), (0, o, 1.6), (0, o, 4.15)], .072, GALV, 8); f.tube([(0, o, 4.15), (0, 2.6, 5.02)], [.066, .05], BROWN, 6)
-    for h in (.0, 2.58, 3.92): f.tube([(0, o, h), (0, o, h + (.14 if h == 0 else .07))], [.105, .095], (.40, .41, .42), 8)
+    for h, q, c in ((0, .105, (.40, .41, .42)), (2.70, .19, BROWN), (2.98, .19, BROWN), (3.92, .19, BROWN)): f.tube([(0, o, h), (0, o, h + (.14 if h == 0 else .022))], [q, q], c, 8, STEEL); h and fan(f.p(0, o, h), [f.p(0, o, h) + np.array([math.cos(t), 0, math.sin(t)]) * q for t in np.arange(8) / 8 * 6.2832], (0, -1, 0), c, STEEL)
     for a, b, r in ((4.1, 4.95, .55),):          # the plate with holes between post and rib
         Q = [(0, o - .05, a), (0, 2.6, b + .1), (0, 1.86, b + .52), (0, 2.02, b + .12), (0, 2.22, b - .34)]
         for w in (-.02, .02):
@@ -144,25 +144,25 @@ def clerestory():          # milky windows between dark louvres over the boards,
 # ---- one shop
 OPEN = {'fruit', 'greens', 'eggs', 'grain', 'dried', 'salt', 'kimchi', 'banchan', 'fish', 'butcher', 'boxes', 'chicken', 'gimbap', 'gim', 'jeon', 'case', 'tteokbokki', 'dumpling', 'mill', 'tteok', 'pots', 'plastics', 'shoes', 'clothes', 'cloth', 'bags', 'bedding', 'soup', 'herb', 'wood', 'craft'}
 INSIDE = dict(fruit='jars', grill='table', soup='kitchen', pots='plastics', eggs='jars', banchan='kitchen', shoes='jars', gimbap='kitchen', diner='table', gim='kitchen', grain='herbs', tailor='clothes', greens='jars', salon='table', cloth='clothes', fish='fridge', clothes='clothes', boxes='fridge', craft='herbs', chicken='fridge', herb='herbs', dried='jars', butcher='fridge', bags='clothes', tteok='kitchen', tteokbokki='kitchen', jeon='kitchen', case='kitchen', mill='kitchen', dumpling='kitchen', bedding='soft', salt='herbs', kimchi='kitchen', plastics='plastics', temple='table', wood='herbs')
-FRAMES = [(.23, .14, .08), (.62, .64, .65), (.30, .20, .13), (.78, .78, .76), (.16, .18, .17)]
+FRAMES = [(.40, .24, .11), (.62, .64, .65), (.34, .21, .11), (.20, .42, .32), (.46, .30, .15)]
 def shop(i, S):
-    side, x0, x1, trade, text, small, ground_, ink, face, sq, word = S; a, b = s_of(x0), s_of(x1); W = b - a; e = 1 if side == 'N' else -1; f = Side((a + b) / 2, e); d = wall(side, x0, x1); r = random.Random(i * 13 + 5); w = W / 2 - .02; F = min(2.60, d - .10)
+    side, x0, x1, trade = S; a, b = s_of(x0), s_of(x1); W = b - a; e = 1 if side == 'N' else -1; f = Side((a + b) / 2, e); d = wall(side, x0, x1); r = random.Random(i * 13 + 5); w = W / 2 - .02; F = min(2.60, d - .10)
     if trade == 'center': return center(f, w, d)
-    # the board: a leaning sheet of ribbed metal in a thin frame
+    # the board: a leaning sheet in a thin frame, pressed in waves on the north side, flat on the south
     lo, hi, lean = 2.76, 3.78, .13
     for q in range(4):
         u0, u1 = -w + 2 * w * q / 4, -w + 2 * w * (q + 1) / 4; A = rect(f'board{i}', 1); m = lambda t: [(A[0][0] + (A[1][0] - A[0][0]) * t), A[0][1], A[3][1]]; g0, g1 = m(q / 4), m((q + 1) / 4)
-        f.quad([(u0, F, lo), (u1, F, lo), (u1, F + lean, hi), (u0, F + lean, hi)], (0, -1, .1), (1, 1, 1), BOARD, [(g0[0], g0[1]), (g1[0], g1[1]), (g1[0], g1[2]), (g0[0], g0[2])], 255 if ground_ not in ('tiles', 'mosaic') else 0)
+        f.quad([(u0, F, lo), (u1, F, lo), (u1, F + lean, hi), (u0, F + lean, hi)], (0, -1, .1), (1, 1, 1), BOARD, [(g0[0], g0[1]), (g1[0], g1[1]), (g1[0], g1[2]), (g0[0], g0[2])], 255 if side == 'N' and trade not in ('craft', 'chicken', 'tailor', 'grill', 'cloth', 'clothes') and x0 not in (-729.2, -762.4, -690) else 0)
     trim = (.56, .57, .57) if i % 3 else (.30, .24, .20)
     f.box(-w, w, F - .02, F + .03, lo - .045, lo, trim, STEEL, 'blr'); f.box(-w, w, F + lean - .03, F + lean + .05, hi, hi + .04, trim, STEEL, 'blr')
     for x in (-w, w - .025): f.quad([(x, F - .012, lo - .03), (x + .025, F - .012, lo - .03), (x + .025, F + lean - .012, hi + .02), (x, F + lean - .012, hi + .02)], (0, -1, 0), trim, STEEL)
     f.quad([(-w, F + lean, hi + .04), (w, F + lean, hi + .04), (w, 2.75, hi + .06), (-w, 2.75, hi + .06)], (0, 0, 1), (.4, .4, .4), PLAIN)
     n = max(2, round(W / 1.6)); lift = 2.66
-    for x in (-w, w): [f.quad([(x, F + .02, h0), (x, max(d, 2.8) + .22, h0), (x, max(d, 2.8) + .22, h1), (x, F + .02, h1)], (-x, 0, 0), (.44, .40, .36), CONCRETE, [(0, h0), (.8, h0), (.8, h1), (0, h1)], 0, True) for h0, h1 in ((-.3, 1.2), (1.2, 2.72), (2.72, 3.86))]
+    for x in (-w, w): [f.quad([(x, F + .02, h0), (x, max(d, 2.8) + .22, h0), (x, max(d, 2.8) + .22, h1), (x, F + .02, h1)], (-x, 0, 0), (.62, .54, .40), CONCRETE, [(0, h0), (.8, h0), (.8, h1), (0, h1)], 0, True) for h0, h1 in ((-.3, 1.2), (1.2, 2.72), (2.72, 3.86))]
     for q in range(n): u, v = -w + 2 * w * q / n, -w + 2 * w * (q + 1) / n; f.quad([(u, F, lo - .04), (v, F, lo - .04), (v, d, lift), (u, d, lift)], (0, 0, -1), (.47, .30, .16) if i % 4 != 2 else (.55, .53, .48), SLATS, [(u, 0), (v, 0), (v, d - F), (u, d - F)])
     # the front below it
     fr = FRAMES[(i * 7 + 2) % 5]; room = ROOMS[INSIDE[trade]]; jam = .16; brick = trade in ('jeon', 'tteokbokki', 'dumpling', 'salt', 'kimchi', 'grill') or i % 9 == 4
-    for x in (-w, w - jam): f.quad([(x, d, -.3), (x + jam, d, -.3), (x + jam, d, lift), (x, d, lift)], (0, -1, 0), (.42, .22, .15) if brick else (.55, .53, .50) if i % 2 else (.40, .36, .32), BRICK if brick else CONCRETE, [(x, -.3), (x + jam, -.3), (x + jam, lift), (x, lift)])
+    for x in (-w, w - jam): f.quad([(x, d, -.3), (x + jam, d, -.3), (x + jam, d, lift), (x, d, lift)], (0, -1, 0), (.42, .22, .15) if brick else [(.66, .58, .42), (.70, .66, .55), (.58, .47, .30), (.62, .60, .54)][i % 4], BRICK if brick else CONCRETE, [(x, -.3), (x + jam, -.3), (x + jam, lift), (x, lift)])
     top = 2.34; M.part = 'open'; X0, X1 = -w + jam, w - jam; WW = X1 - X0
     def window(x0, x1, h0, h1, o=d): f.quad([(x0, o, h0), (x1, o, h0), (x1, o, h1), (x0, o, h1)], (0, -1, 0), (min(1, WW / 12), room / 8 + 1 / 16, .85 + .15 * r.random()), ROOM, [(x0 - X0, h0), (x1 - X0, h0), (x1 - X0, h1), (x0 - X0, h1)], 40 if brick else 90 + r.randrange(120))
     M.part = 'all'; f.box(X0, X1, d - .16, d, top, lift, (.62, .63, .62) if i % 3 else (.50, .44, .36), SHUTTER, 'blr')          # the shutter rolled up in its box
@@ -175,33 +175,59 @@ def shop(i, S):
             f.box(u - .03, u + .03, d - .05, d, -.2, top, fr, STEEL, 'btu'); f.quad([(u, d - .03, k), (v, d - .03, k), (v, d - .03, top), (u, d - .03, top)], (0, -1, 0), (.7, .8, .8), GLASS, [(u, k), (v, k), (v, top), (u, top)], 40)
             for h in (k, 1.78, top - .05): f.box(u, v, d - .045, d, h - .025, h + .025, fr, STEEL, 'blr')
             if q == door: f.tube([(v - .1, d - .09, .95), (v - .1, d - .09, 1.25)], .014, GALV, 5)
-            elif r.random() < .6: f.pic(f'menu{r.randrange(4)}', (u + v) / 2 - .2, (u + v) / 2 + .2, 1.05, 1.58, d - .05)
+            else: dress(f, r, u, v, d, trade, q)
     else:
         window(X0, X1, -.3, top)
         if trade not in ('greens', 'fruit', 'fish') and WW > 3: u = X0 + WW * r.uniform(.3, .7); f.box(u - .035, u + .035, d - .05, d, -.2, top, fr, STEEL, 'btu')
-        if trade in ('salt', 'kimchi', 'jeon', 'dumpling', 'tteokbokki', 'tteok', 'gimbap') or i % 5 == 1:          # short cloths over the opening
-            n = int(WW / .62); C = [(.52, .09, .10), (.82, .78, .68), (.13, .16, .30), (.82, .78, .68)]
-            for q in range(n): u = X0 + WW * (q + .06) / n; v = u + WW / n * .86; f.quad([(u, d - .08, 1.72 + r.random() * .05), (v, d - .08, 1.72 + r.random() * .05), (v, d - .07, top), (u, d - .07, top)], (0, -1, 0), C[(q + i) % (2 if i % 2 else 4)], CLOTH, [(0, 0), (.5, 0), (.5, .6), (0, .6)])
+        if trade in ('salt', 'kimchi', 'jeon', 'dumpling', 'tteok', 'mill', 'gimbap', 'banchan'):          # short cloths over the opening
+            n = max(1, int(WW / .78)); k0 = {'gimbap': 4, 'tteok': 4, 'mill': 4, 'jeon': 5, 'dumpling': 5}.get(trade, 0)
+            for q in range(n):
+                if r.random() < .3: continue
+                u = X0 + WW * (q + .2) / n + r.uniform(-.06, .06); v = u + .46; y = 1.76 + r.random() * .06; f.quad([(u, d - .10, y), (v, d - .09, y + .01), (v, d - .07, top), (u, d - .07, top)], (0, -1, 0), (1, 1, 1), CLOTH, rect(f'noren{(k0 + q) % 4 if k0 == 0 else 5 if trade == 'gimbap' else 4 if k0 == 4 else (3, 5)[q % 2]}', .5), 255)
+        if trade not in ('greens', 'fruit', 'fish', 'tteokbokki', 'kimchi', 'salt') and WW > 2.2:          # part of the opening is closed with doors and panes, full of notices
+            g = WW * r.uniform(.36, .58); n = max(1, round(g / .82)); s0 = X0 if r.random() < .5 else X1 - g
+            for q in range(n):
+                u, v = s0 + g * q / n, s0 + g * (q + 1) / n; k = r.choice((.12, .62, .78)); f.quad([(u, d - .03, -.3), (v, d - .03, -.3), (v, d - .03, k), (u, d - .03, k)], (0, -1, 0), fr, WOOD if fr[0] > fr[2] * 1.3 else STEEL, [(u, 0), (v, 0), (v, .5), (u, .5)])
+                f.box(u - .03, u + .03, d - .06, d, -.2, top, fr, STEEL, 'btu'); f.quad([(u, d - .04, k), (v, d - .04, k), (v, d - .04, top), (u, d - .04, top)], (0, -1, 0), (.7, .8, .8), GLASS, [(u, k), (v, k), (v, top), (u, top)], 60); [f.box(u, v, d - .055, d, h - .025, h + .025, fr, STEEL, 'blr') for h in (k, 1.86, top - .05)]
+                if trade == 'gim': f.pic('tiled', u + .03, v - .03, max(k, .15), 1.84, d - .035)
+                else: dress(f, r, u, v, d, trade, q)
+            f.box(s0 + g - .03, s0 + g + .03, d - .06, d, -.2, top, fr, STEEL, 'btu')
     M.part = 'shut'; f.quad([(X0, d - .02, -.3), (X1, d - .02, -.3), (X1, d - .02, top), (X0, d - .02, top)], (0, -1, 0), [(.60, .61, .60), (.47, .53, .55), (.62, .58, .48), (.42, .46, .44)][i % 4], SHUTTER, [(X0, 0), (X1, 0), (X1, 2.6), (X0, 2.6)]); M.part = 'all'
-    if trade in ('diner', 'grill', 'jeon', 'tteokbokki', 'chicken', 'gim', 'dumpling') and i % 2 == 0: f.tube([(w - .5, d - .05, 2.5), (w - .5, F + .1, 2.55), (w - .5, F - .1, 2.9), (w - .5, F - .06, 3.5), (w - .5, F + .12, 3.95), (w - .5, 2.7, 4.1)], .11, (.46, .47, .48), 8)
-    for q in range(r.choice([1, 2, 2, 3])): u = r.choice([-1, 1]) * (w - .1 - r.random() * .3); h = 1.3 + r.random() * .7; f.pic(f'note{r.randrange(5)}' if r.random() < .7 else 'member', u - .14, u + .14, h, h + .2, d - .10 - q * .004)
+    if trade in PIN or trade == 'gim': m = {'butcher': 2, 'boxes': 2, 'chicken': 2, 'tteok': 3, 'mill': 3, 'jeon': 1, 'tteokbokki': 1, 'dumpling': 1}.get(trade, 0); long = min(WW * .8, 2.9); u = X0 + (WW - long) * r.random(); f.pic(f'photos{m}', u, u + long, 2.33, 2.33 + long * .1375, d - .17)
+    if (side, x0) in (('S', -680.2), ('S', -688.8), ('S', -684.6), ('S', -661), ('N', -729.2), ('S', -739.4)): roll(f, -w + .1, w * r.uniform(.3, .8), F - .10, 2.74, r)
+    for q in range(r.choice([1, 2, 2, 3])): u = r.choice([-1, 1]) * (w - .1 - r.random() * .3); h = 1.3 + r.random() * .7; f.pic(slip(r, trade) if r.random() < .7 else 'member', u - .14, u + .14, h, h + .2, d - .10 - q * .004)
+    if x0 == -721.8: [f.quad([(u, F - .02, 1.95), (u + .52, F - .02, 1.95), (u + .52, F, 2.62), (u, F, 2.62)], (0, -1, 0), (1, 1, 1), CLOTH, rect(k, .5), 255, True) for u, k in ((-.54, 'noren6'), (.04, 'noren7'))]
     n = max(2, round(W / 1.75))
     for q in range(n): f.lamp(-w + W * (q + .5) / n + r.uniform(-.12, .12), F - .22, 2.26 + r.uniform(-.06, .05), .16 + .02 * (i % 2), .52)
-    if word: roundsign(f, w - .55, F, word)
+    if S[:2] in ROUND: roundsign(f, w - .3, F, f'round{side}{x0}')
     stand(i, f, trade, w, d, F, r); clutter(i, f, trade, w, d, F, random.Random(i * 7 + 1))
     if trade in ('greens', 'fruit', 'banchan', 'case', 'gimbap', 'jeon', 'fish', 'butcher', 'grain', 'tteok', 'dried', 'clothes', 'dumpling', 'kimchi') and i % 5 != 2:
         x = random.Random(i).uniform(-w * .5, w * .5); buyer(f, x, 1.32); i % 4 == 1 and buyer(f, x + .62, 1.28)
+PIN = dict(banchan=(0, 1, 2, 3, 5), case=(0, 1, 2, 3, 5), gimbap=(7, 3, 7), jeon=(5, 6, 9), tteok=(12, 8, 7), mill=(12, 8, 12), dumpling=(9, 9, 5), butcher=(10, 11), boxes=(10, 11), chicken=(10,), diner=(2, 5, 6, 9), grill=(1, 6, 2), temple=(0, 2, 5), soup=(1, 1, 0), tteokbokki=(4, 6, 4, 5), kimchi=(1, 0), salt=(1, 0))
+MENU = dict(gimbap='gimbap', gim='gimbap', tteokbokki='tteokbokki', banchan='banchan', case='banchan', kimchi='banchan', salt='banchan', soup='banchan', jeon='tteokbokki', butcher='butcher', boxes='butcher', chicken='butcher', tteok='tteok', mill='tteok')
+def slip(r, trade): return 'member' if r.random() < .5 else 'note%d' % r.choice([3, 2] + [4] * (trade in FOOD) + [1, 1] * (trade in ('tteok', 'mill', 'gimbap')) + [0] * (trade in ('tteokbokki', 'jeon')))
+def menu(r, trade): t = MENU.get(trade, 'diner'); return f'menu-{t}{r.randrange(len(MENUS[t]))}'
+def dress(f, r, u, v, d, trade, q):          # what sticks to a pane: a word on the glass, a poster of a dish, slips of paper
+    m = (u + v) / 2; k = r.random(); w = min(.27, (v - u) * .42)
+    if k < .30: f.pic(f"pane{ {'grain': 0, 'mill': 0, 'tailor': 2, 'herb': 5, 'salt': 4}.get(trade, r.choice((1, 3, 5))) }", m - w, m + w, 1.12, 1.12 + w * 2, d - .036)
+    elif k < .82 and trade in PIN:
+        for j in range(r.choice((1, 2, 2))): x = m + (j - .3) * .1; h = 1.42 - j * .52; f.pic(f'poster{r.choice(PIN[trade])}', x - .17, x + .17, h, h + .43, d - .056 - j * .002)
+    elif k < .92 and trade in FOOD: f.pic(menu(r, trade), m - .2, m + .2, 1.1, 1.64, d - .056)
+    if r.random() < .3: x = m + r.uniform(-.15, .15); h = r.uniform(.95, 1.2); f.pic(slip(r, trade), x - .13, x + .13, h, h + .17, d - .062)
+def roll(f, a, b, o, h, r):          # the clear plastic that is let down on cold days, rolled up and strapped
+    n = max(2, round((b - a) / 1.1)); P_ = [(a + (b - a) * q / n, o + r.uniform(-.01, .01), h + (r.uniform(-.03, .015) if 0 < q < n else 0)) for q in range(n + 1)]; f.tube(P_, [.085 + r.uniform(-.012, .012) for _ in P_], (.60, .53, .49), 7, STEEL, True)
+    for x in np.arange(a + .5, b - .2, 1.25): f.tube([(x - .02, o, h - .005), (x + .02, o, h - .005)], .098, (.05, .05, .05), 7, PLAIN)
 def roundsign(f, x, F, word):
-    f.tube([(x, F + .12, 3.98), (x, F - .14, 4.18), (x, F - .42, 4.14), (x, F - .5, 4.02)], .014, (.55, .57, .58), 5); c = f.p(x, F - .5, 3.75); n = 14; k = [t / n * 6.2832 for t in range(n)]; X, Y, W, H = SHEET['at']['round-' + word]; r = .27
+    f.tube([(x, F + .12, 3.98), (x, F - .14, 4.18), (x, F - .42, 4.14), (x, F - .5, 4.02)], .014, (.55, .57, .58), 5); c = f.p(x, F - .5, 3.75); n = 14; k = [t / n * 6.2832 for t in range(n)]; X, Y, W, H = SHEET['at'][word]; r = .27
     for s in (1, -1):
-        ring = [f.p(x + s * .035, F - .5 + math.cos(t) * r, 3.75 + math.sin(t) * r) for t in k]; m = -s if f.k * 1 else s
-        fl = lambda t: math.cos(t) * s * 1.0; uv = [((X + W / 2 + fl(t) * W * .47) / SHEET['w'], (Y + H / 2 - math.sin(t) * H * .47) / SHEET['h']) for t in k]; fan(f.p(x + s * .035, F - .5, 3.75), ring, f.way(s, 0, 0), (1, 1, 1), LIT, 90, (((X + W / 2) / SHEET['w'], (Y + H / 2) / SHEET['h']), uv))
-    smooth([[f.p(x + s * .035, F - .5 + math.cos(t) * r, 3.75 + math.sin(t) * r) for t in k] for s in (-1, 1)], [f.p(x - .035, F - .5, 3.75), f.p(x + .035, F - .5, 3.75)], (.5, .52, .54), n, STEEL)
+        ring = [f.p(x + s * .055, F - .5 + math.cos(t) * r, 3.75 + math.sin(t) * r) for t in k]; m = -s if f.k * 1 else s
+        fl = lambda t: math.cos(t) * s * 1.0; uv = [((X + W / 2 + fl(t) * W * .47) / SHEET['w'], (Y + H / 2 - math.sin(t) * H * .47) / SHEET['h']) for t in k]; fan(f.p(x + s * .055, F - .5, 3.75), ring, f.way(s, 0, 0), (1, 1, 1), LIT, 90, (((X + W / 2) / SHEET['w'], (Y + H / 2) / SHEET['h']), uv))
+    for a, b, c in ((-.055, .055, (.76, .72, .64)), (-.016, .016, (.08, .11, .30))): q = r + (.003 if a > -.02 else 0); smooth([[f.p(x + s, F - .5 + math.cos(t) * q, 3.75 + math.sin(t) * q) for t in k] for s in (a, b)], [f.p(x + a, F - .5, 3.75), f.p(x + b, F - .5, 3.75)], c, n, STEEL)
 
 # ---- what stands in front: counters, crates, cases. The goods themselves are laid on by the game from the shared picture sheets (GOODS)
 def goods(f, name, x, o, h, w, d, tilt=0, **k): p = f.p(x, o, h); q = f.p(x, o - .1, h) - p; GOODS.append(dict(n=name, x=round(float(p[0]), 3), y=round(float(p[1]), 3), z=round(float(p[2]), 3), a=round(math.atan2(q[0], q[2]), 3), w=round(w, 3), d=round(d, 3), t=tilt, **k))
 def buyer(f, x, o, seat=0):          # somebody who looks at the goods, or eats on a stool
-    p = f.p(x, o, 0); q = f.p(x, 2, 0) - f.p(x, 1, 0); BUYERS.append(dict(x=round(float(p[0]), 2), y=round(float(p[1] if seat else ground(p[0], p[2]) + .02), 2), z=round(float(p[2]), 2), yaw=round(math.atan2(q[0], q[2]), 3), **({'seat': seat} if seat else {})))
+    p = f.p(x, o, 0); q = f.p(x, 2, 0) - f.p(x, 1, 0); p[0] < -630.2 and BUYERS.append(dict(x=round(float(p[0]), 2), y=round(float(p[1] if seat else ground(p[0], p[2]) + .02), 2), z=round(float(p[2]), 2), yaw=round(math.atan2(q[0], q[2]), 3), **({'seat': seat} if seat else {})))
 def crate(f, x, o, h, w, d, t, col, kind=PLAIN, tilt=0):          # an open box: four sides and a floor, leaning to the street by tilt
     a, b = o - d / 2, o + d / 2; y = lambda q: h + (q - a) * tilt; e = .018
     for A, B, n in (((-w / 2, a), (w / 2, a), (0, -1, 0)), ((w / 2, a), (w / 2, b), (1, 0, 0)), ((w / 2, b), (-w / 2, b), (0, 1, 0)), ((-w / 2, b), (-w / 2, a), (-1, 0, 0))):
@@ -209,7 +235,7 @@ def crate(f, x, o, h, w, d, t, col, kind=PLAIN, tilt=0):          # an open box:
         i = (n[0] * -e, n[1] * -e); f.quad([q[3], q[2], (q[2][0] + i[0], q[2][1] + i[1], q[2][2]), (q[3][0] + i[0], q[3][1] + i[1], q[3][2])], (0, 0, 1), col, kind)
 def tub(f, x, o, h, r, t, col, flare=.8, n=10):          # a round basin
     c0, c1 = f.p(x, o, h), f.p(x, o, h + t); ring = lambda c, q: [c + np.array([math.cos(k / n * 6.2832), 0, math.sin(k / n * 6.2832)]) * q for k in range(n)]; A, B = ring(c0, r * flare), ring(c1, r); smooth([A, B], [c0, c1], col, n, PLAIN); smooth([A, B], [c0, c1], tuple(v * .85 for v in rgb(col)), n, PLAIN, True)
-def stool(f, x, o): c = f.p(x, o, .46); n = 12; ring = lambda y, r: [f.p(x, o, y) + np.array([math.cos(k / n * 6.2832) * r, 0, math.sin(k / n * 6.2832) * r]) for k in range(n)]; smooth([ring(.42, .16), ring(.47, .165)], [f.p(x, o, .42), f.p(x, o, .47)], (.04, .04, .045), n, STEEL); fan(f.p(x, o, .475), ring(.47, .165), (0, 1, 0), (.05, .05, .055), STEEL); [f.tube([(x + a * .13, o + b * .13, -.1), (x + a * .09, o + b * .09, .43)], .011, (.12, .12, .12), 3) for a in (-1, 1) for b in (-1, 1)]; f.tube([(x + math.cos(t) * .115, o + math.sin(t) * .115, .2) for t in np.arange(7) / 6 * 6.2832], .007, (.12, .12, .12), 3)
+def stool(f, x, o): c = f.p(x, o, .46); n = 12; ring = lambda y, r: [f.p(x, o, y) + np.array([math.cos(k / n * 6.2832) * r, 0, math.sin(k / n * 6.2832) * r]) for k in range(n)]; smooth([ring(.42, .16), ring(.47, .165)], [f.p(x, o, .42), f.p(x, o, .47)], (.24, .09, .05), n, PLAIN); fan(f.p(x, o, .475), ring(.47, .165), (0, 1, 0), (.30, .12, .06), WOOD); [f.tube([(x + a * .13, o + b * .13, -.1), (x + a * .09, o + b * .09, .43)], .011, (.12, .12, .12), 3) for a in (-1, 1) for b in (-1, 1)]; f.tube([(x + math.cos(t) * .115, o + math.sin(t) * .115, .2) for t in np.arange(7) / 6 * 6.2832], .007, (.12, .12, .12), 3)
 def tarp(f, x0, x1, o0, o1, h, col):
     M.part = 'shut'; n = max(2, round((x1 - x0) / .7)); r = random.Random(int(abs(f.sc * 10))); H = [[h + r.uniform(-.03, .07) for _ in range(3)] for _ in range(n + 1)]; O = [o0 - .04, (o0 + o1) / 2, o1 + .02]
     for q in range(n):
@@ -252,14 +278,16 @@ def stand(i, f, trade, w, d, F, r):
                 for row in (0, 1): x = a + c * (q + .5); o = o0 + .25 + row * .30; crate(f, x, o, .75 + row * .05, c * .9, .27, .05, (.62, .64, .65), STEEL, .1); goods(f, T[(k0 + q + row * 2) % len(T)], x, o, .775 + row * .05, c * .86, .25, .1, **({'b': 1} if row else {}))
             f.pic('member', b - .42, b - .14, 1.21, 1.50, o0 + .5, par=0); h = 1.2
         else:
-            h = .80; f.box(a, b, o0 + .04, o1, -.35, h, [(.60, .62, .63), (.46, .30, .17), (.66, .64, .58)][i % 3], [STEEL, WOOD, PLAIN][i % 3], 'b'); f.box(a - .02, b + .02, o0, o1 + .02, h, h + .035, (.66, .68, .69), STEEL, 'bu'); n = max(3, round((b - a) / .52)); c = (b - a) / n
+            h = .80; f.box(a, b, o0 + .04, o1, -.35, h, [(.62, .44, .22), (.40, .25, .13), (.74, .70, .60)][i % 3], [WOOD, WOOD, PLAIN][i % 3], 'b'); f.box(a - .02, b + .02, o0, o1 + .02, h, h + .035, (.66, .68, .69), STEEL, 'bu'); n = max(3, round((b - a) / .52)); c = (b - a) / n
             for q in range(n):
                 for row in (0, 1):
                     x = a + c * (q + .5) + r.uniform(-.02, .02); o = o0 + .20 + row * .37; g = T[(k0 + q * 2 + row) % len(T)]
-                    if (q + row + i) % 3 == 0: tub(f, x, o, h + .035, min(c, .4) * .47, .09, (.82, .81, .77), .68); goods(f, g, x, o, h + .095, min(c, .4) * .80, min(c, .4) * .80, 0, r=1)
+                    if (q + row + i) % 3 == 0: tub(f, x, o, h + .035, min(c, .4) * .47, .09, [(.82, .81, .77), (.46, .10, .05), (.82, .81, .77), (.10, .28, .52)][(q + i) % 4], .68); goods(f, g, x, o, h + .095, min(c, .4) * .80, min(c, .4) * .80, 0, r=1)
                     else: crate(f, x, o, h + .036, c * .88, .32, .055, (.62, .64, .65) if (q + row) % 2 else WHITEP, STEEL, .06); goods(f, g, x, o, h + .062, c * .84, .30, .06)
             if trade in ('jeon', 'gimbap'): f.quad([(a, o0 + .02, h + .035), (b, o0 + .02, h + .035), (b, o0 + .06, h + .34), (a, o0 + .06, h + .34)], (0, -1, 0), (.75, .85, .85), GLASS, None, 24); f.tube([(a, o0 + .06, h + .34), (b, o0 + .06, h + .34)], .01, GALV, 4)
-            f.pic(f'note{i % 5}', a + .15, a + .60, .30, .58, o0 + .03); f.pic('member', b - .5, b - .2, .26, .60, o0 + .03)
+            for q in range(int((b - a - .9) / .52)):          # posters along the front of the counter
+                if r.random() < .75 and trade in PIN: x = a + .8 + q * .52; j = r.uniform(-.03, .03); f.pic(f'poster{r.choice(PIN[trade])}', x - .16 + j, x + .16 + j, .26 + j, .67 + j, o0 + .03)
+            f.pic(slip(r, trade), a + .15, a + .60, .30, .58, o0 + .03); f.pic('member', b - .5, b - .2, .26, .60, o0 + .03)
         solid(a, b, o0, o1, h); tarp(f, a, b, o0, o1, h + .05, [(.50, .51, .50), (.10, .20, .42), (.45, .40, .30)][i % 3]); man((X1 - .3) if near else -w * .35)
         if W2(w) > 5.2 and not near: man(w * .45)
     elif trade == 'tteokbokki':          # the griddles with stools in front, as people know this market
@@ -273,7 +301,10 @@ def stand(i, f, trade, w, d, F, r):
     elif trade == 'fish':
         a, b = X0, X1 - gap; f.box(a, b, o0, o1, -.35, .58, (.55, .57, .58), STEEL, 'b'); n = max(3, round((b - a) / .62)); c = (b - a) / n; T = ['mackerel', 'hairtail', 'croaker', 'squid-fresh', 'clam', 'shrimp']
         for q in range(n):
-            for row in (0, 1): x = a + c * (q + .5); o = o0 + .2 + row * .4; crate(f, x, o, .585 + row * .06, c * .95, .38, .08, WHITEP, PLAIN, .16); goods(f, T[(q + row * 3) % 6], x, o, .62 + row * .06, c * .9, .35, .16)
+            for row in (0, 1):
+                x = a + c * (q + .5); o = o0 + .2 + row * .4
+                if (q * 2 + row + i) % 5 in (1, 4): tub(f, x, o - .02, .585 + row * .08, .20, .10, [(.50, .12, .05), (.05, .22, .50), (.80, .80, .78), (.40, .09, .05)][(q + row) % 4], .74, 12); goods(f, T[3 + (q + row) % 3], x, o - .02, .665 + row * .08, .35, .35, 0, r=1)
+                else: crate(f, x, o, .585 + row * .06, c * .95, .38, .08, WHITEP if (q + row) % 4 else (.10, .30, .58), PLAIN, .16); goods(f, T[(q + row * 3) % 6], x, o, .62 + row * .06, c * .9, .35, .16)
         solid(a, b, o0, o1, .8); tarp(f, a, b, o0, o1, .8, (.10, .20, .42)); man(X1 - .3 if near else 0)
     elif trade in ('grain', 'mill'):
         a, b = X0, X1 - gap; n = max(3, round((b - a) / .5)); c = (b - a) / n; T = ['rice', 'bean', 'sesame', 'redbean', 'chilli-powder', 'barley', 'millet', 'blackbean']; f.box(a, b, o0 + .4, o1, -.35, .42, (.26, .10, .06), WOOD, 'b'); f.box(a, b, o0, o0 + .4, -.35, .22, (.26, .10, .06), WOOD, 'b')
@@ -281,7 +312,7 @@ def stand(i, f, trade, w, d, F, r):
             for row in (0, 1): x = a + c * (q + .5); o = o0 + .2 + row * .4; h = .23 + row * .20; crate(f, x, o, h, c * .96, .39, .15, (.30, .09, .05), WOOD, .12); goods(f, T[(q + row * 3 + i) % 8], x, o, h + .09, c * .9, .35, .12); (f.pic(f'price{(q + row) % 6}', x - .07, x + .07, h + .24, h + .33, o + .05) if (q + row) % 2 else None)
         solid(a, b, o0, o1, .75); tarp(f, a, b, o0, o1, .72, (.45, .46, .46)); man(X1 - .3 if near else w * .4)
     elif trade in ('shoes', 'clothes', 'cloth', 'bags', 'bedding', 'pots', 'plastics', 'craft'):          # racks and shelves: standing pictures of goods
-        a, b = X0, X1 - .75; T = {'shoes': ['shoes', 'shoes2'], 'clothes': ['rack', 'dress', 'rack2'], 'cloth': ['underwear', 'socks', 'shirt'], 'bags': ['bags', 'umbrella', 'bags2'], 'bedding': ['bedding', 'bedding2'], 'pots': ['pots', 'bowls', 'pots2'], 'plastics': ['basins', 'plastics', 'basins2'], 'craft': ['gifts', 'gifts2']}[trade]; n = max(2, round((b - a) / 1.0)); c = (b - a) / n
+        o0 = max(o0, 1.26); a, b = X0, X1 - .75; T = {'shoes': ['shoes', 'shoes2'], 'clothes': ['rack', 'dress', 'rack2'], 'cloth': ['underwear', 'socks', 'shirt'], 'bags': ['bags', 'umbrella', 'bags2'], 'bedding': ['bedding', 'bedding2'], 'pots': ['pots', 'bowls', 'pots2'], 'plastics': ['basins', 'plastics', 'basins2'], 'craft': ['gifts', 'gifts2']}[trade]; n = max(2, round((b - a) / 1.0)); c = (b - a) / n
         for q in range(n):
             x = a + c * (q + .5); g = T[q % len(T)]; hang = trade in ('clothes',)
             if hang: f.tube([(x - c * .45, o0 + .4, -.2), (x - c * .45, o0 + .4, 1.62), (x + c * .45, o0 + .4, 1.62), (x + c * .45, o0 + .4, -.2)], .014, GALV, 5); goods(f, g, x, o0 + .4, .42, c * .86, 1.18, up=1)
@@ -290,12 +321,12 @@ def stand(i, f, trade, w, d, F, r):
         solid(a, b, o0 - .2, o1, 1.2); tarp(f, a, b, o0 - .22, o1, 1.32 if trade != 'clothes' else 1.5, (.38, .42, .47)); man(X1 - .32, d - .35 if not near else o1 - .2)
     else:          # restaurants, repair shops: a bench, a menu stand, a gas range with a pot
         if trade in ('diner', 'grill', 'temple'):
-            x = -w * .55; f.box(x - .45, x + .45, o1 - .55, o1, -.35, .72, (.60, .62, .63), STEEL, 'b'); tub(f, x - .2, o1 - .28, .73, .19, .26, GALV, 1, 14); tub(f, x + .22, o1 - .28, .73, .17, .2, GALV, 1, 14); goods(f, 'soup', x - .2, o1 - .28, .95, .33, .33, 0, r=1); goods(f, 'soup', x + .22, o1 - .28, .89, .3, .3, 0, r=1); solid(x - .45, x + .45, o1 - .55, o1, .95); f.box(w * .25, w * .8, o1 - .42, o1 - .36, .05, 1.05, (.2, .2, .2), STEEL); f.pic(f'menu{i % 4}', w * .25 + .02, w * .8 - .02, .12, 1.0, o1 - .43); f.tube([(w * .3, o1 - .3, -.1), (w * .3, o1 - .3, .4)], .015, DARK, 4); man(-w * .5 if not near else 0, d - .26 if not near else o1 - .1)
+            x = -w * .55; f.box(x - .45, x + .45, o1 - .55, o1, -.35, .72, (.60, .62, .63), STEEL, 'b'); tub(f, x - .2, o1 - .28, .73, .19, .26, GALV, 1, 14); tub(f, x + .22, o1 - .28, .73, .17, .2, GALV, 1, 14); goods(f, 'soup', x - .2, o1 - .28, .95, .33, .33, 0, r=1); goods(f, 'soup', x + .22, o1 - .28, .89, .3, .3, 0, r=1); solid(x - .45, x + .45, o1 - .55, o1, .95); f.box(w * .25, w * .8, o1 - .42, o1 - .36, .05, 1.05, (.2, .2, .2), STEEL); f.pic(menu(r, trade), w * .25 + .02, w * .8 - .02, .12, 1.0, o1 - .43); f.tube([(w * .3, o1 - .3, -.1), (w * .3, o1 - .3, .4)], .015, DARK, 4); man(-w * .5 if not near else 0, d - .26 if not near else o1 - .1)
         elif trade == 'wood': f.box(X0, X1, o0 + .1, o1 + .2, -.3, .40, (.40, .26, .14), WOOD, 'b'); solid(X0, X1, o0 + .1, o1 + .2, .4); man(X1 - .5, o1 - .3, seat=.40)
         else: f.box(-w * .6, w * .1, o1 - .4, o1, .40, .45, (.42, .28, .15), WOOD); [f.box(x - .03, x + .03, o1 - .38, o1 - .05, -.3, .40, (.2, .2, .2), STEEL) for x in (-w * .55, w * .05)]; solid(-w * .6, w * .1, o1 - .4, o1, .45); man(w * .5, d - .3)
 def W2(w): return 2 * w
 FOOD = {'diner', 'grill', 'jeon', 'tteokbokki', 'gimbap', 'dumpling', 'soup', 'banchan', 'case', 'tteok', 'temple'}
-def clutter(i, f, trade, w, d, F, r):          # what gathers round a shop: a bare tube under the ceiling, cartons, menus, clothes hung out, rolls of bags
+def clutter(i, f, trade, w, d, F, r):          # what gathers round a shop: a bare tube under the ceiling, cartons, menus, clothes hung out
     room = d - F; a = min(1.2, w * .8)
     for x in ([-w * .5, w * .5] if w > 2 else [0]):
         o = F + max(.18, room * .5); f.box(x - a / 2, x + a / 2, o - .05, o + .05, 2.56, 2.61, (.75, .75, .73), PLAIN, 'tu'); f.quad([(x - a / 2, o - .03, 2.555), (x + a / 2, o - .03, 2.555), (x + a / 2, o + .03, 2.555), (x - a / 2, o + .03, 2.555)], (0, 0, -1), (1, .97, .90), GLOW, None, 220)
@@ -307,17 +338,13 @@ def clutter(i, f, trade, w, d, F, r):          # what gathers round a shop: a ba
                 bw, bd, bh = r.uniform(.36, .52), r.uniform(.3, .4), r.uniform(.2, .32); c = (.80, .81, .80) if trade in ('fish', 'butcher', 'chicken', 'boxes') or r.random() < .25 else (r.uniform(.44, .56), r.uniform(.31, .38), .20); q = x + r.uniform(-.04, .04)
                 f.box(q - bw / 2, q + bw / 2, d - .16 - bd, d - .16, h, h + bh, c, PLAIN, 'bu'); f.quad([(q - .03, d - .163 - bd, h + bh * .45), (q + .03, d - .163 - bd, h + bh * .45), (q + .03, d - .163 - bd, h + bh), (q - .03, d - .163 - bd, h + bh)], (0, -1, 0), tuple(v * .8 for v in c)); h += bh + .004
     if trade in FOOD:          # menus in a row under the board
-        n = max(2, int(w * 2 / .62)); k0 = r.randrange(4); h = 2.02 + r.random() * .06
+        n = max(2, int(w * 2 / .62)); h = 2.02 + r.random() * .06
         for q in range(n):
-            if r.random() < .25: continue
-            x = -w + .1 + (2 * w - .2) * (q + .5) / n; f.pic(f'menu{(k0 + q) % 4}', x - .21, x + .21, h, h + .54, F + .16, LIT, par=70); f.quad([(x - .22, F + .165, h - .01), (x + .22, F + .165, h - .01), (x + .22, F + .165, h + .56), (x - .22, F + .165, h + .56)], (0, 1, 0), (.5, .5, .48))
+            if r.random() < .5: continue
+            x = -w + .1 + (2 * w - .2) * (q + .5) / n; L = MENUS[MENU.get(trade, 'diner')]; c = MENU.get(trade, 'diner'); f.pic(f'menu-{c}{(q + i) % len(L)}', x - .19, x + .19, h, h + .51, F + .16, LIT, par=70); f.quad([(x - .2, F + .165, h - .01), (x + .2, F + .165, h - .01), (x + .2, F + .165, h + .52), (x - .2, F + .165, h + .52)], (0, 1, 0), (.5, .5, .48))
     if trade in ('clothes', 'cloth', 'bags', 'bedding'):          # hung out over the counter
         n = max(2, int(w * 2 / 1.05)); g = {'clothes': 'dress', 'cloth': 'shirt', 'bags': 'umbrella', 'bedding': 'rack2'}[trade]; f.tube([(-w + .1, F + .08, 2.44), (w - .1, F + .08, 2.44)], .012, GALV, 4)
         for q in range(n): x = -w + .1 + (2 * w - .2) * (q + .5) / n; goods(f, g, x, F + .08, 1.62, 1.0, .8, up=1)
-    if trade in ('greens', 'fruit', 'dried', 'grain', 'eggs', 'fish', 'salt', 'kimchi'):          # bundles of thin bags, a scale
-        for x in (-w * .72, w * .66):
-            for k in range(3): c = r.choice([(.86, .86, .85), (.10, .10, .11), (.80, .80, .82), (.12, .24, .50)]); y = 1.72 + r.random() * .1; u = x + k * .09; f.quad([(u - .07, F - .02 - k * .015, y), (u + .08, F - .02 - k * .015, y - .03), (u + .03, F - .01, y + .42), (u - .03, F - .01, y + .42)], (0, -1, 0), c, CLOTH, [(0, 0), (.3, 0), (.2, .5), (.1, .5)])
-            f.tube([(x + .08, F, 2.14), (x + .08, F, 2.66)], .004, (.7, .7, .7), 3)
 
 def center(f, w, d):          # the customer centre: a bare concrete storey over a sunken front with brick, an old map and wide glass
     n = 8
@@ -344,16 +371,23 @@ def center(f, w, d):          # the customer centre: a bare concrete storey over
             for a in (-.75, .75): g.box(a - .03, a + .03, o - .11, o + .11, -.3, .41, (.34, .21, .11), WOOD, 'tu')
 
 def alleys():          # the ways out at the sides: a low lintel with green words, dark walls of the houses beside it
-    for side, x0, x1, word in ALLEYS:
+    for i, (side, x0, x1, word) in enumerate(ALLEYS):
         a, b = s_of(x0), s_of(x1); f = Side((a + b) / 2, 1 if side == 'N' else -1); w = (b - a) / 2; d = 2.62
-        f.box(-w, w, d, d + .12, 3.0, 3.9, (.25, .27, .26), STEEL, 'b'); word and f.pic(next(f'alley{i}' for i, q in enumerate(ALLEYS) if q[3] == word), -min(w * .92, 1.25), min(w * .92, 1.25), 3.12, 3.12 + min(w * .92, 1.25) * .42, d - .01, LIT, par=140)
+        f.box(-w, w, d, d + .12, 3.0, 3.9, (.25, .27, .26), STEEL, 'b'); f.box(-w, w, d - .14, d, 2.72, 2.76, (.5, .5, .5), STEEL, 'b'); f.pic(f'alley{i}', -w, w, 2.76, 3.78, d - .14, LIT, d, 60, 1)
         f.quad([(-w, d + .1, 3.0), (w, d + .1, 3.0), (w, d + 1.2, 3.1), (-w, d + 1.2, 3.1)], (0, 0, -1), (.3, .31, .31), SHUTTER, [(-w, 0), (w, 0), (w, 1.1), (-w, 1.1)])
         for x in (-w, w): f.quad([(x, d - .02, -.3), (x, d + 1.1, -.3), (x, d + 1.1, 3.05), (x, d - .02, 3.05)], (-x, 0, 0), (.44, .40, .36), CONCRETE, [(0, -.3), (1.1, -.3), (1.1, 3.05), (0, 3.05)])
+def under():          # what hangs below the boards: banners, printed strips, small house plates
+    for i, (side, x, long, high, *_) in enumerate(UNDER):
+        f = Side(s_of(x), 1 if side == 'N' else -1); w = long / 2; o = min(2.60, wall(side, x + w * .6, x - w * .6) - .10) + (-.03 if i % 2 else .015); h = 2.70 - high; f.box(-w, w, o, o + .02, h, h + high, (.55, .54, .50), PLAIN, 'fb'); f.pic(f'under{i}', -w, w, h, h + high, o - .001)
+        for q in (-w * .9, w * .9): f.tube([(q, o, h + high), (q, o + .03, 2.76)], .005, (.3, .3, .3), 3)
 def uprights():
     for i, (side, x, t, g, k, form) in enumerate(UPRIGHTS):
-        f = Side(s_of(x), 1 if side == 'N' else -1); d = wall(side, x - .3, x + .3); o = min(2.18, d - .45); w = .21; h0, h1 = (1.3, 2.98) if form == 'boxes' else (.12, 1.72); nm = f'upright{i}'; f.box(-.09, .09, o - w - .015, o + w + .015, h0 - .02, h1 + .02, (.5, .5, .5), STEEL)
-        for s in (1, -1): q = [(s * .095, o - w, h0), (s * .095, o + w, h0), (s * .095, o + w, h1), (s * .095, o - w, h1)]; u = rect(nm, .5); f.quad(q, (s, 0, 0), (1, 1, 1), LIT, u if s > 0 else [u[1], u[0], u[3], u[2]], 200)
-        if form == 'panel': SOLID.append(['post', *[round(float(v), 2) for v in f.p(0, o, 0)[[0, 2]]], .2]); f.box(-.16, .16, o - .22, o + .22, -.3, .11, (.12, .12, .12))
+        f = Side(s_of(x), 1 if side == 'N' else -1); d = wall(side, x - .3, x + .3); o = min(2.18, d - .45) if form != 'front' else 1.42; w = .21; h0, h1 = (1.3, 2.98) if form == 'boxes' else (.12, 1.72); nm = f'upright{i}'; n = len(t) if form == 'boxes' else 1; w = .17 if n > 1 else w; (X, Y), (X1, _), _, (_, Y1) = rect(nm, .5)
+        if n > 1: h0 = 2.98 - n * .42
+        for j in range(n):          # single lit boxes one above the other, or one tall case
+            a, b = h1 - (h1 - h0) * (j + 1) / n + (.025 if n > 1 else 0), h1 - (h1 - h0) * j / n; v0, v1 = Y1 + (Y - Y1) * (.035 + .93 * (j + 1) / n if n > 1 else 1), Y1 + (Y - Y1) * (.035 + .93 * j / n if n > 1 else 0); f.box(-.09, .09, o - w - .015, o + w + .015, a - .012, b + .012, (.10, .10, .11) if n > 1 else (.5, .5, .5), STEEL)
+            for s in (1, -1): q = [(s * .095, o - w, a), (s * .095, o + w, a), (s * .095, o + w, b), (s * .095, o - w, b)]; u = [(X, v0), (X1, v0), (X1, v1), (X, v1)]; f.quad(q, (s, 0, 0), (1, 1, 1), LIT, u if s > 0 else [u[1], u[0], u[3], u[2]], 200)
+        if form != 'boxes': SOLID.append(['post', *[round(float(v), 2) for v in f.p(0, o, 0)[[0, 2]]], .2]); f.box(-.16, .16, o - .22, o + .22, -.3, .11, (.12, .12, .12))
 def cloths():
     spots = [(-652 - k * 5.4, k) for k in range(19)] + [(-634, 21), (-641, 22), (-772, 25), (-781, 27), (-790, 29), (-803, 31), (-812, 32)]
     for x, k in spots:
@@ -429,7 +463,7 @@ def gate(x, out, east):          # a pointed arch of grey green steel with uprig
             bar((e * a, 4.80, q(z)), (e * b, 4.80, q(z1)), .09, .12, (.50, .53, .53), STEEL)
 
 def count(name, f, had=[0]): f(); n = sum(len(v) for v in M.t.values()); print(f'{name} {n - had[0]}', end='  '); had[0] = n
-count('vault', vault); count('windows', clerestory); count('floor', floor); count('shops', lambda: [shop(i, S) for i, S in enumerate(SHOPS)]); count('alleys', alleys); count('uprights', uprights); count('cloths', cloths); count('strings', strings); count('east gate', lambda: gate(-626.6, -1, True)); count('west gate', lambda: gate(-822.2, 1, False)); print()
+count('vault', vault); count('windows', clerestory); count('floor', floor); count('shops', lambda: [shop(i, S) for i, S in enumerate(SHOPS)]); count('alleys', alleys); count('uprights', uprights); count('under', under); count('cloths', cloths); count('strings', strings); count('east gate', lambda: gate(-626.6, -1, True)); count('west gate', lambda: gate(-822.2, 1, False)); print()
 
 # ---- light: how much of the bright vault and sky each corner sees, how much the lamps give it
 V = np.array(M.v); pos, nor, col, kind, par, uv, mid = V[:, :3], V[:, 3:6], V[:, 6:9], V[:, 9].astype(int), V[:, 10], V[:, 11:13], V[:, 13:16]
@@ -448,6 +482,10 @@ from collections import defaultdict
 for x, y, z, p in lamps:
     d = np.array([x, y, z]) - pos; l2 = (d ** 2).sum(axis=1); near = np.where(l2 < 25)[0]; dd = d[near]; l = np.sqrt(l2[near]) + 1e-6; un = dd / l[:, None]; c = (un * nor[near]).sum(axis=1); down = np.clip(un[:, 1] * 1.6 + .25, 0, 1); g = np.clip(c, 0, 1) * down * p / (l ** 2 + .25); k = near[g > .004]; g = g[g > .004]
     if len(k): dist = scene.run(start[k].astype('float32'), (np.array([x, y, z]) - origin - start[k]).astype('float32'), query='DISTANCE'); warm[k] += g * (dist > .93)
+b = np.where(kind == BOARD)[0].reshape(-1, 16)          # one sheet, one light: no seams where its pieces meet
+for q in b:
+    up = pos[q, 1] > pos[q, 1].mean()
+    for k in (up, ~up): sky[q[k]] = sky[q[k]].mean(); warm[q[k]] = warm[q[k]].mean()
 print('corners', N, 'triangles', {k: len(v) for k, v in T.items()}, 'lamps', len(lamps), 'sky', np.percentile(sky, [5, 50, 95]).round(2), 'warm', np.percentile(warm, [5, 50, 95]).round(2), 'goods', len(GOODS), 'people', len(PEOPLE))
 # ---- file: the triangles, then 20 bytes a corner: places (int16, 4 mm), uv, [kind, its own number, daylight, lamp light], normals, colours
 O = np.round((pos.max(axis=0) + pos.min(axis=0)) / 2, 2); STEP = .004; q = np.round((pos - O) / STEP); assert np.abs(q).max() < 32767; pictures = np.isin(kind, [PIC, LIT, BOARD, LETTERS]) | (kind == CLOTH) & (par == 255)

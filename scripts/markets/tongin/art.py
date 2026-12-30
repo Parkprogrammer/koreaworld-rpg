@@ -3,10 +3,10 @@ Faces (SIL OFL 1.1) come from the @fontsource packages, unpacked below FONTS. Ev
 import json, math, os, random, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
-sys.path.insert(0, os.path.dirname(__file__)); from layout import *; from faces import Face
+sys.path.insert(0, os.path.dirname(__file__)); from layout import *; from faces import Face; from signs import SIGNS, WAYS, UNDER, ROUND, make
 W = 2048; random.seed(5); np.random.seed(5)
 FACE = {'gothic': ('gothic-a1', 800, .92), 'black': ('black-han-sans', 400, 1), 'brush': ('yeon-sung', 400, 1.06), 'brushfat': ('bagel-fat-one', 400, 1), 'pen': ('nanum-pen-script', 400, 1.25), 'serif': ('song-myung', 400, 1),
-        'myeongjo': ('hahmlet', 800, .95), 'round': ('jua', 400, 1), 'logo': ('east-sea-dokdo', 400, 1.35), 'plain': ('gothic-a1', 600, .9), 'square': ('do-hyeon', 400, 1), 'cute': ('gaegu', 700, 1.1)}
+        'myeongjo': ('hahmlet', 800, .95), 'round': ('jua', 400, 1), 'logo': ('east-sea-dokdo', 400, 1.35), 'plain': ('gothic-a1', 600, .9), 'square': ('do-hyeon', 400, 1), 'cute': ('gaegu', 700, 1.1), 'dry': ('nanum-brush-script', 400, 1.3), 'clerk': ('song-myung', 400, 1)}
 faces = {k: Face(n, w) for k, (n, w, _) in FACE.items()}
 S = 3          # drawn three times as large, then brought down
 def rgb(h): return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
@@ -15,7 +15,7 @@ def mask(text, face, size, gap=0, wob=0):
     f, k = faces[face], FACE[face][2]; size = int(size * k); x = size; im = Image.new('L', (int(size * (len(text) + 3) * 1.25 + gap * len(text)), size * 3)); d = ImageDraw.Draw(im)
     for c in text:
         if c == ' ': x += size * .34 + gap; continue
-        q = f.at(c, size); d.text((x, size + (random.uniform(-wob, wob) * size if wob else 0)), c, 255, q); x += q.getlength(c) * (.98 if face != 'pen' else .9) + gap
+        q = (f if ord(c) in f.part else faces['plain']).at(c, size); d.text((x, size + (random.uniform(-wob, wob) * size if wob else 0)), c, 255, q); x += q.getlength(c) * (.98 if face != 'pen' else .9) + gap
     return im.crop(im.getbbox())
 def fit(text, face, w, h, spread=1.0, wob=0):
     m = mask(text, face, h * 1.18, 0, wob); n = len(text.replace(' ', '')) - 1
@@ -24,16 +24,6 @@ def fit(text, face, w, h, spread=1.0, wob=0):
 def put(im, m, x, y, ink, a=1.0): im.paste(Image.new('RGB', m.size, ink), (int(x), int(y)), m.point(lambda v: int(v * a)) if a < 1 else m)
 def grow(m, r):
     b = Image.new('L', (m.width + 2 * r + 2, m.height + 2 * r + 2)); b.paste(m, (r + 1, r + 1)); return b.filter(ImageFilter.MaxFilter(2 * (r // 2) + 1)).filter(ImageFilter.GaussianBlur(r * .3)).point(lambda v: min(255, v * 2))
-def squares(d, x, y, r, dark, light):
-    """The three squares standing on a corner with a winding line in them, on the boards of 2010: x, y the middle, r half a diagonal"""
-    for a, b, ground, ink in ((x - r * .5, y - r * .98, dark, light), (x - r * .5, y + r * .98, dark, light), (x + r * .48, y, light, dark)):
-        d.polygon([(a - r, b), (a, b - r), (a + r, b), (a, b + r)], fill=ground)
-        def p(u, v): return (a + (u - v) * r * .5, b + (u + v) * r * .5)          # u, v from -1 to 1 along the sides
-        w = max(2, int(r * .1))
-        for sx, sy in ((-1, -1), (1, 1), (-1, 1), (1, -1)):
-            q = [(.08, .08), (.08, .74), (.74, .74), (.74, .3), (.32, .3), (.32, .5), (.54, .5)]
-            if sx * sy < 0: q = [(b, a) for a, b in q]
-            d.line([p(sx * u, sy * v) for u, v in q], fill=ink, width=w, joint='curve')
 def age(im, dirt=.10, seed=0):
     """years: soft stains, runs from the upper edge, a paler middle"""
     r = np.random.RandomState(seed); a = np.asarray(im).astype(float); h, w = a.shape[:2]
@@ -45,49 +35,6 @@ def age(im, dirt=.10, seed=0):
     g = np.asarray(Image.fromarray((r.rand(h, w) * 255).astype('uint8'))) / 255.
     k = 1 - dirt * (.34 * n + 1.1 * s) - .02 * g; m = a.mean(axis=2, keepdims=True); a = a * (1 - dirt * .7) + m * dirt * .7
     return Image.fromarray(np.clip(a * k[..., None] + np.array([6, 5, 2]) * dirt * 4 * n[..., None], 0, 255).astype('uint8'))
-
-def board(shop, w, h):
-    side, x0, x1, trade, text, small, ground, ink, face, sq, _ = shop; W2, H2 = w * S, h * S; seed = int(-x0 * 7) + (side == 'N')
-    im = Image.new('RGB', (W2, H2), rgb(ground) if ground[0] == '#' else (60, 60, 60)); d = ImageDraw.Draw(im); r = random.Random(seed)
-    if ground == 'mosaic':
-        q = H2 / 7
-        for i in range(int(W2 / q) + 1):
-            for j in range(7): d.rectangle([i * q, j * q, i * q + q - 2, j * q + q - 2], fill=r.choice([(62, 72, 128), (168, 58, 92), (54, 130, 132), (196, 170, 60), (120, 62, 118), (70, 110, 170), (188, 104, 60), (96, 140, 70), (40, 48, 70), (150, 150, 160)]))
-    elif ground == 'tiles': d.rectangle([0, 0, W2, H2], fill=(34, 33, 34))
-    else:          # a soft fall of light over the sheet
-        g = np.asarray(im).astype(float); u = np.linspace(-1, 1, W2)[None, :]; v = np.linspace(0, 1, H2)[:, None]; g *= (1.05 - .09 * v - .05 * u ** 2)[..., None]; im = Image.fromarray(np.clip(g, 0, 255).astype('uint8')); d = ImageDraw.Draw(im)
-    left, right = H2 * .22, W2 - H2 * .22
-    lum = sum(rgb(ground)) / 3 if ground[0] == '#' else 80
-    dark, light = (tuple(int(v * .28) for v in rgb(ground)), tuple(int(v * .45 + 255 * .55) for v in rgb(ground))) if ground[0] == '#' else ((30,) * 3, (200,) * 3)
-    if sq:          # their colours change from board to board
-        dark, light = [(dark, light), ((38, 40, 44), (228, 228, 222)), ((52, 84, 120), (206, 224, 232)), ((108, 62, 36), (240, 224, 186)), ((44, 92, 66), (222, 230, 200)), ((240, 238, 230), dark)][r.choice([0, 1, 1, 2, 3, 4, 5])]
-    if 'l' in sq: squares(d, H2 * .62, H2 * .5, H2 * .36, dark, light); left = H2 * 1.30
-    if 'r' in sq: squares(d, W2 - H2 * .52, H2 * .5, H2 * .36, dark, light); right = W2 - H2 * 1.18
-    if trade in ('banchan', 'case', 'dumpling', 'tteokbokki', 'jeon') and not sq and r.random() < .75 and right - left > H2 * 3:          # a plate of food printed on the sheet
-        c = H2 * .42; X = left + c * 1.05; Y = H2 * .52; d.ellipse([X - c * 1.12, Y - c, X + c * 1.12, Y + c], fill=(236, 232, 220))
-        P = {'case': [(150, 34, 16), (188, 60, 20), (110, 20, 10)], 'banchan': [(66, 92, 30), (180, 60, 24), (206, 168, 60)], 'tteokbokki': [(196, 62, 22), (224, 96, 36), (150, 34, 12)], 'dumpling': [(228, 214, 182), (210, 190, 150), (240, 232, 210)], 'jeon': [(212, 150, 54), (184, 110, 34), (228, 180, 90)]}[trade]
-        for _ in range(170): t = r.random() * 6.28; q = r.random() ** .5 * c * .82; z = c * r.uniform(.08, .2); a = r.random() * 3; d.line([X + math.cos(t) * q * 1.1 - math.cos(a) * z, Y + math.sin(t) * q * .85 - math.sin(a) * z, X + math.cos(t) * q * 1.1 + math.cos(a) * z, Y + math.sin(t) * q * .85 + math.sin(a) * z], fill=r.choice(P), width=int(c * .12))
-        left += c * 2.3
-    high = .56 if small else .62; m = fit(text, face, (right - left) * .94, H2 * high, 1.8 if len(text) < 7 else 1.25)
-    x = left + (right - left - m.width) / 2; y = H2 * (.58 if small else .5) - m.height / 2
-    if face in ('gothic', 'black', 'round', 'brushfat') and ground not in ('mosaic', 'tiles'):          # white line round the letters and a soft shadow, as on those boards
-        e = grow(m, int(H2 * .022)); o = int(H2 * .022) + 1
-        pale = sum(rgb(ink)) / 3 > 170
-        if pale and lum > 95: put(im, e, x - o, y - o, tuple(int(v * .32) for v in rgb(ground)))
-        elif lum > 95: put(im, e, x - o + H2 * .022, y - o + H2 * .03, (70, 70, 70), .5); put(im, e, x - o, y - o, (248, 246, 240))
-        else: put(im, e, x - o + H2 * .02, y - o + H2 * .025, (8, 8, 10), .55)
-    put(im, m, x, y, rgb(ink))
-    if small: q = fit(small, 'plain', (right - left) * .6, H2 * .15); put(im, q, x + H2 * .05, H2 * .075, (rgb(ink) if lum < 95 else (52, 34, 30) if sum(rgb(ink)) / 3 > 170 else tuple(int(v * .8) for v in rgb(ink))))
-    return age(im, .1 + .1 * r.random(), seed).resize((w, h), Image.LANCZOS)
-
-def rounded(text, i):          # the round signs on their arms: a white face with a thin ring, or a coloured one
-    n = 112 * S; im = Image.new('RGB', (n, n), (40, 42, 46)); d = ImageDraw.Draw(im); r = random.Random(i)
-    ground, ink, ring = [('#f2f0ea', '#23506f', '#23506f'), ('#f2f0ea', '#2f6b3c', '#2f6b3c'), ('#efeee8', '#33363a', '#7b7f83'), ('#2f7a4c', '#f6f4ea', '#f6f4ea'), ('#f4efe0', '#a8322a', '#a8322a'), ('#3a5a9a', '#f6f4ea', '#f6f4ea'), ('#efc95a', '#4a2c18', '#8a5a20'), ('#a8304c', '#fbeef0', '#fbeef0')][r.choice([0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 7])]
-    d.ellipse([2, 2, n - 2, n - 2], fill=rgb(ground)); d.ellipse([n * .05, n * .05, n * .95, n * .95], outline=rgb(ring), width=int(n * .012))
-    half = [text] if len(text) < 4 else [text[:len(text) // 2], text[len(text) // 2:]]
-    for k, t in enumerate(half): m = fit(t, r.choice(['round', 'brush', 'gothic', 'square', 'myeongjo']), n * .68, n * (.32 if len(half) < 2 else .26)); put(im, m, (n - m.width) / 2, n * ((.5 if len(half) < 2 else .36 + k * .3)) - m.height / 2, rgb(ink))
-    d.arc([n * .12, n * .12, n * .88, n * .88], 200, 340, fill=rgb(ring), width=int(n * .008)); d.arc([n * .12, n * .12, n * .88, n * .88], 20, 160, fill=rgb(ring), width=int(n * .008))
-    return age(im, .1, i).resize((112, 112), Image.LANCZOS)
 
 def upright(text, ground, ink, w=72, h=288):
     im = Image.new('RGB', (w * S, h * S), rgb(ground)); d = ImageDraw.Draw(im); t = text.replace(' ', '') if len(text) < 6 else text.split()[0] + text.split()[-1] if ' ' in text else text; n = len(t); q = (h * S - w * S * .3) / n
@@ -167,6 +114,24 @@ def note(w, h, lines, ground, ink, face='plain', head=None):
     q = (h * S * .96 - y) / len(lines)
     for t in lines: m = fit(t, face, w * S * .86, q * .7); put(im, m, (w * S - m.width) / 2, y + q / 2 - m.height / 2, rgb(ink)); y += q
     return age(im, .1, len(lines)).resize((w, h), Image.LANCZOS)
+def photos(w, h, names):          # a strip of food photographs over an opening: our own rendered goods
+    im = Image.new('RGB', (w * 2, h * 2), (236, 230, 214)); q = w * 2 / len(names)
+    for i, n in enumerate(names): c = cells[n]; c = c.crop((20, 20, c.width - 20, c.height - 20)).resize((int(q) - 6, int((q - 6) * .8))); im.paste(c.crop((0, 0, c.width, min(c.height, h * 2 - 8))), (int(i * q) + 3, 4))
+    return age(im, .16, len(names)).resize((w, h), Image.LANCZOS)
+def poster(w, h, name, text, ground, ink, price):
+    im = Image.new('RGB', (w * S, h * S), rgb(ground)); c = cells[name].resize((int(w * S * .88), int(h * S * .54))); im.paste(c, (int(w * S * .06), int(h * S * .27))); m = fit(text, 'brush' if len(text) < 5 else 'square', w * S * .84, h * S * .18); put(im, m, (w * S - m.width) / 2, h * S * .06, rgb(ink)); m = fit(price, 'gothic', w * S * .6, h * S * .1); put(im, m, w * S * .92 - m.width, h * S * .85, rgb(ink))
+    return age(im, .12, len(text)).resize((w, h), Image.LANCZOS)
+def noren(w, h, text, ground, ink):          # a short cloth with a word brushed on it
+    im = Image.new('RGB', (w * S, h * S), rgb(ground)); n = len(text)
+    for k, c in enumerate(text): m = fit(c, 'dry', w * S * .62, h * S * (.38 if n > 1 else .6)); put(im, m.filter(ImageFilter.MaxFilter(3)), (w * S - m.width) / 2, h * S * ((.29 + .43 * k) if n > 1 else .5) - m.height / 2, rgb(ink))
+    a = np.asarray(im).astype(float); x = np.linspace(0, 1, w * S)[None, :, None]; a *= .86 + .14 * np.sin(x * 21 + n); return age(Image.fromarray(a.astype('uint8')), .2, n).resize((w, h), Image.LANCZOS)
+def tiled(w, h):          # the front of the laver shop: coloured glass panes between brown bars
+    im = Image.new('RGB', (w * 2, h * 2), (58, 36, 22)); d = ImageDraw.Draw(im); C = [(226, 176, 40), (232, 222, 170), (206, 88, 30), (232, 214, 140), (70, 140, 150), (150, 160, 40), (226, 176, 40), (236, 228, 190)]; r = random.Random(3); y = 0
+    while y < h * 2:
+        q = r.choice([44, 62, 80]); x = 0
+        while x < w * 2: z = r.choice([54, 80, 110]); d.rectangle([x + 3, y + 3, x + z - 3, y + q - 3], fill=r.choice(C)); x += z
+        y += q
+    return age(im, .1, 2).resize((w, h), Image.LANCZOS)
 def member(w, h):          # the plate of a shop that takes coins
     im = Image.new('RGB', (w * S, h * S), (226, 224, 216)); d = ImageDraw.Draw(im); d.rectangle([w * S * .1, h * S * .1, w * S * .46, h * S * .46], fill=(178, 34, 84)); m = fit('통', 'myeongjo', w * S * .28, h * S * .28); put(im, m, w * S * .28 - m.width / 2, h * S * .28 - m.height / 2, (250, 244, 240))
     m = fit('도시락카페', 'plain', w * S * .4, h * S * .12); put(im, m, w * S * .52, h * S * .16, (40, 40, 40)); m = fit('엽전 받아요', 'plain', w * S * .4, h * S * .1); put(im, m, w * S * .52, h * S * .33, (90, 90, 90)); m = fit('가맹점', 'gothic', w * S * .6, h * S * .24); put(im, m, (w * S - m.width) / 2, h * S * .6, (110, 108, 104))
@@ -182,19 +147,25 @@ def oldmap(w, h):          # the wall of the customer centre: an old map of the 
     m = fit('통인시장 이야기', 'pen', w2 * .2, h2 * .1); put(im, m, w2 * .3 - m.width / 2, h2 * .02, (50, 36, 20)); return im.resize((w, h), Image.LANCZOS)
 
 if __name__ == '__main__':
-    T = {}
+    T = {}; row, strip, roundel, cells = make((mask, put, grow, rgb, age)); PPM = 82          # points a metre of a board
     for i, s in enumerate(SHOPS):
-        if s[3] != 'center': T[f'board{i}'] = board(s, 384 if s[2] - s[1] < -4.7 else 320, 80)
-    words = sorted({s[10] for s in SHOPS if s[10]})
-    for i, t in enumerate(words): T['round-' + t] = rounded(t, i * 7 + 3)
+        if s[3] != 'center': T[f'board{i}'] = row(SIGNS[s[:2]], round((s[1] - s[2]) * PPM / 4) * 4, 84, i * 13 + 5)
+    for i, ((side, x), (t, c)) in enumerate(ROUND.items()): T[f'round{side}{x}'] = roundel(t, c)
+    for i, u in enumerate(UNDER): T[f'under{i}'] = strip(round(u[2] * 30) * 4, round(u[3] * 30) * 4, *u[4:7], seed=i)
     for i, u in enumerate(UPRIGHTS): T[f'upright{i}'] = upright(*u[2:5])
     for i, k in enumerate(['tiger', 'leopard', 'crane', 'tiger2', 'carp']): T[f'cloth{i}'] = cloth(256, 144, i, k)
     T['cloth5'] = striped(128, 72)
     T['gate'] = gate(384, 160); T['banner-e'] = banner(384, 64, '통인시장에서 만나요', '엽전 도시락 기름떡볶이', '#f0c34a', '#3a2a6a'); T['banner-w'] = banner(384, 64, '통인시장 할인행사', '이번 주 금요일부터 일요일까지', '#d9b8d8', '#6a2a7a')
     T['way-s'] = banner(384, 72, '통인시장을 찾아 주셔서 감사합니다', '경복궁역 방향', '#4aa0c8', '#173a5a'); T['center'] = note(256, 48, ['고객만족센터'], '#8b9096', '#f7f7f4', 'black')
-    for i, a in enumerate(ALLEYS):
-        if a[3]: T[f'alley{i}'] = note(192, 40, [a[3]], '#28352e', '#a9d2b4', 'brush')
-    for i, m in enumerate(MENUS): T[f'menu{i}'] = note(96, 128, m.split() + ['비빔국수', '콩국수'][:2 - i % 2], ['#f4f0e2', '#f3cf3a', '#ffffff', '#efe6cf'][i], ['#2a2a2e', '#a3201c', '#b3262b', '#26361f'][i], ['plain', 'black', 'gothic', 'pen'][i], [('차림표', '#a3201c', '#ffffff'), None, ('식사', '#2b4a86', '#ffffff'), None][i])
+    for i, a in enumerate(ALLEYS): T[f'alley{i}'] = row(WAYS[i], round((a[1] - a[2]) * PPM / 4) * 4, 84, i * 17 + 3)
+    for t, L in MENUS.items():
+        for i, (m, g, k, fc, hd) in enumerate(L): T[f'menu-{t}{i}'] = note(80, 108, m.split(), g, k, fc, hd)
+    P = [('namul-spinach', '시금치나물'), ('kimchi', '배추김치'), ('glass-noodle', '잡채'), ('egg-roll', '계란말이'), ('tteokbokki', '기름떡볶이'), ('smalljeon', '모듬전'), ('bindae', '녹두빈대떡'), ('kimbap', '김밥'), ('ricecake-rolls', '가래떡'), ('dumpling', '손만두'), ('beef', '한우'), ('trotters', '족발'), ('ricecake-half', '꿀떡')]
+    for i, (n, t) in enumerate(P): T[f'poster{i}'] = poster(72, 92, n, t, ['#f4efe2', '#8a1f1c', '#f0c632', '#2f5a3a'][i % 4], ['#7a1c14', '#fbf3e0', '#22262c', '#f6f0e0'][i % 4], '%d,000원' % (3 + i * 5 % 9))
+    for i, q in enumerate([(0, 1, 3, 5, 2, 8, 6), (4, 6, 5, 7, 9, 3), (10, 11, 10, 11, 10), (12, 7, 8, 12, 8, 2)]): T[f'photos{i}'] = photos(320, 44, [P[k][0] for k in q])
+    for i, (t, g, k, f) in enumerate([('참기름 들기름', '#2b3634', '#d8442c', 'black'), ('어서 오세요', '#2f3b3a', '#e9e6da', 'round'), ('옷 수선', '#2b3436', '#e8c23a', 'gothic'), ('포장 환영', '#28352f', '#f0ede2', 'brush'), ('국산 고춧가루', '#33302b', '#e8dcb8', 'brush'), ('택배 배달', '#2a3438', '#e9e6da', 'black')]): T[f'pane{i}'] = note(96, 96, t.split(), g, k, f)
+    for i, (t, g, k) in enumerate([('식혜', '#a81c20', '#f4ead8'), ('김치', '#e9e3d2', '#22242a'), ('젓갈', '#a81c20', '#f4ead8'), ('반찬', '#e9e3d2', '#7a1c14'), ('떡', '#24386a', '#eee6d2'), ('국수', '#e9e3d2', '#24386a'), ('풍', '#3a4a86', '#eee9da'), ('산', '#3a4a86', '#eee9da')]): T[f'noren{i}'] = noren(68, 80, t, g, k)
+    T['tiled'] = tiled(128, 192)
     for i, (t, g, k) in enumerate([('순대 떡볶이', '#f0c62e', '#b3262b'), ('국내산 쌀 100%', '#f4f1e6', '#b3262b'), ('엽전 두 냥', '#fffdf4', '#c02a50'), ('택배 됩니다', '#e8f0e4', '#23508f'), ('무료 시식', '#f7e06a', '#222222'), ('소화기', '#c4211c', '#ffffff')]): T[f'note{i}'] = note(96, 64, t.split() if i != 5 else [t], g, k, ['black', 'gothic', 'pen', 'round', 'cute', 'black'][i])
     for i, (t, g, k, fc) in enumerate([('엽전 도시락 카페', '#4a2f1b', '#f3d58c', 'brush'), ('엽전 한 냥 500원', '#f6efdc', '#8b1f22', 'myeongjo'), ('스무 냥 10,000원', '#f6efdc', '#2a2522', 'myeongjo'), ('평일 11~15시 주말 11~16시', '#f6efdc', '#2a2522', 'plain')]): T[f'coin{i}'] = note(256, 48, [t], g, k, fc)
     T['member'] = member(96, 112); T['oldmap'] = oldmap(384, 128)
@@ -203,7 +174,7 @@ if __name__ == '__main__':
     if extra:
         for f in sorted(os.listdir(extra)):
             if f.endswith('.png') and not f.endswith('_h.png'): T[f[:-4]] = Image.open(os.path.join(extra, f)).convert('RGB')
-    PAD = 4; R = {}; H = int(os.environ.get('SHEET_H', 2176)); sheet = Image.new('RGB', (W, H), (90, 90, 90)); top = np.zeros(W // 4, int); full = 0
+    PAD = 4; R = {}; H = int(os.environ.get('SHEET_H', 3040)); sheet = Image.new('RGB', (W, H), (90, 90, 90)); top = np.zeros(W // 4, int); full = 0
     for k in sorted(T, key=lambda k: (-T[k].height, -T[k].width, k)):          # each where it lies highest; every picture is drawn on over its edge for the smaller copies
         im = T[k]; w, h = im.size; w2, h2 = (w + 2 * PAD + 3) // 4 * 4, (h + 2 * PAD + 3) // 4 * 4; n = w2 // 4
         y, i = min((int(top[i:i + n].max()), i) for i in range(len(top) - n + 1)); x = i * 4

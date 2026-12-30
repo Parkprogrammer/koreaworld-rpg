@@ -18,7 +18,7 @@ function place(x, z) {
   return best;
 }
 // the file: triangles, then 20 bytes a corner
-const tri = d.idx.reduce((a, b) => a + b), n = d.n; assert.equal(raw.length, tri * 4 + n * 20); assert.ok(d.idx.every(k => k > 0 && k % 3 === 0)); assert.ok(tri / 3 < 100e3, 'weight ' + tri / 3); assert.ok(raw.length < 4.5e6);
+const tri = d.idx.reduce((a, b) => a + b), n = d.n; assert.equal(raw.length, tri * 4 + n * 20); assert.ok(d.idx.every(k => k > 0 && k % 3 === 0)); assert.ok(tri / 3 < 110e3, 'weight ' + tri / 3); assert.ok(raw.length < 4.9e6);
 const I = new Uint32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + tri * 4)); let most = 0; for (const i of I) if (i > most) most = i; assert.ok(most < n);
 const at = raw.byteOffset + tri * 4, P = new Int16Array(raw.buffer.slice(at, at + n * 6)), A = new Uint8Array(raw.buffer.slice(at + n * 10, at + n * 14)), look = readFileSync(url('public/markets/tongin-look.js'), 'utf8');
 const kinds = look.match(/const KIND = \[(.*?)\]/)[1].split(',').length; for (let i = 0; i < n; i++) assert.ok(A[i * 4] < kinds);
