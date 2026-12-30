@@ -70,6 +70,10 @@ import { createScenery as kowonCourt } from '../public/app-ext/north-kowon-activ
 import { unhung } from '../public/app-ext/north-world.js';
 import { createScenery as unhungView } from '../public/app-ext/north-unhung-nursery.js';
 import { createScenery as unhungStock } from '../public/app-ext/north-unhung-stock.js';
+import { myongsasimni } from '../public/app-ext/north-world.js';
+import { createScenery as myongsasimniView } from '../public/app-ext/north-myongsasimni-concourse.js';
+import { songgok } from '../public/app-ext/north-world.js';
+import { createScenery as songgokView } from '../public/app-ext/north-songgok-orchard.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -249,6 +253,8 @@ try{
   points.push([chilbo.x,chilbo.z],[chilbo.x-71,chilbo.z+171],[chilbo.x+86,chilbo.z-155]);
   points.push([kowon.x,kowon.z],[kowon.x-99,kowon.z-25],[kowon.x+126,kowon.z-16]);
   points.push([unhung.x,unhung.z],[unhung.x-154,unhung.z-132],[unhung.x+304,unhung.z+111],[unhung.x+83,unhung.z-166]);
+  points.push([myongsasimni.x,myongsasimni.z],[myongsasimni.x-87,myongsasimni.z-176],[myongsasimni.x+107,myongsasimni.z+186]);
+  points.push([songgok.x,songgok.z],[songgok.x-119,songgok.z-179],[songgok.x+44,songgok.z+16]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -5802,6 +5808,157 @@ try{
       console.log('[PASS] Unhung stock, water, doors and release',tris,'triangles',bytes,'bytes');
     }finally{restore('__game',before);restore('matchMedia',media);}
   }
+  // Myongsasimni. Approach from the existing road, use the hall
+  // and both staircases and walk each platform to its ends.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='원산 명사십리역');
+    assert.equal(place?.en,'Myongsasimni Station, Wonsan');
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X-44641.52166,Z+175999.33438)<.075);
+    assert.ok(Math.cos(Math.atan2(-59.90911,-8.66159)+yaw)>.999);
+    const {x,z,y,angle}=myongsasimni,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    let hour=11;
+    const old=globalThis.__game;
+    globalThis.__game={clockH:()=>hour};
+    try{
+      const view=myongsasimniView({T,scene,collider,sites:[myongsasimni],terrain:n.terrain});
+      await view.ready;
+      const mesh=scene.getObjectByName('KP Myongsasimni concourse');
+      const g=mesh.geometry,mat=mesh.material,light=mat.emissiveMap;
+      const cost=measure(mesh,true,false,true),foot=view.surface.floor;
+      const bytes=cost.bytes+Math.ceil(light.image.width*light.image.height*16/3);
+      assert.ok(cost.tris<44800&&bytes<1870000);
+      assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+      let count=0;
+      assert.match(n.walls(89,-352),/north-myongsasimni-block\.js$/);
+      function visit(a,b,m,n){
+        let prev;
+        const steps=Math.ceil(Math.hypot(m-a,n-b)/.116);
+        for(let i=0;i<=steps;i++){
+          const [x,z]=at(a+(m-a)*i/steps,b+(n-b)*i/steps);
+          const ground=surfaceAt(x,z),h=foot(x,z)??ground;
+          assert.ok(Number.isFinite(h)&&h>=ground-.013);
+          if(prev!=null)assert.ok(Math.abs(prev-h)<.167);
+          assert.ok(!collider.push({x,z},.36,h+.43));
+          prev=h;count++;
+        }
+      }
+      visit(25,81,25,23.5);
+      visit(0,80,0,-17.53);
+      visit(-13.643,24.381,13.643,24.381);
+      visit(-16.11,-11.18,16.11,-11.18);
+      for(const u of [-10.8,10.8]){
+        visit(u,10.119,u,-9.37);
+        assert.ok(Math.abs(foot(...at(u,-6.83))-y-4.193)<.009);
+      }
+      for(const v of [-16.24,-32.74,-36.13,-55.33,-61.56])visit(-154,v,154,v);
+      for(const [u,v]of [[-6.878,22.661],[10.4,26],[33.14,68.101],[51.37,51.581],[46.31,8.563]]){
+        const [x,z]=at(u,v);
+        assert.ok(collider.push({x,z},.36,y+.48));
+      }
+      view.watch({k:'bare'},21);
+      const cut=g.drawRange.count;
+      assert.ok(cut<g.index.count&&mat.emissiveIntensity>.4);
+      const {position:p,uv}=g.attributes,start=g.index.getX(cut-30*6);
+      function digits(){
+        const seen=[];
+        for(let i=0;i<4;i++){
+          let mask=0;
+          for(let j=0;j<7;j++){
+            if(uv.getY(start+8+28*i+4*j)>.13)mask|=1<<j;
+          }
+          seen.push(mask);
+        }
+        return seen;
+      }
+      assert.deepEqual(digits(),[6,6,63,63]);
+      hour=15.25;view.watch({k:'summer'},12);
+      assert.equal(g.drawRange.count,g.index.count);
+      assert.deepEqual(digits(),[6,109,6,109]);
+      const [a,b]=[p.getX(start+6)*mesh.scale.x,p.getY(start+6)*mesh.scale.y];
+      assert.ok(Math.abs(a-47.943)<.008&&Math.abs(b-22.864)<.008);
+      const versions=[p.version,uv.version];
+      hour+=.01;view.watch({k:'summer'},12);
+      assert.deepEqual([p.version,uv.version],versions);
+      hour=0;view.watch({k:'bare'},20);
+      assert.deepEqual(digits(),[63,63,63,63]);
+      let gone=0;
+      light.addEventListener('dispose',()=>gone++);
+      view.dispose();view.dispose();
+      assert.equal(gone,1);assert.equal(cost.getReleased(),3);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(X,Z),undefined);
+      console.log('[PASS] Myongsasimni platforms, clock, plaza, winter cut and release',cost.tris,'triangles',bytes,'bytes',count,'steps');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+    }
+  }
+  // Songgok. Step off the road, pass between the cases and reach
+  // the row ends along both cross paths.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='과일군 송곡리 과수원');
+    assert.equal(place?.en,'Songgok-ri Orchard, Kwail County');
+    assert.match(n.walls(-355,-189),/north-songgok-block\.js$/);
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X+177197.10597,Z+94384.09938)<.075);
+    assert.ok(Math.cos(Math.atan2(5.7198,5.80315)+yaw)>.999);
+    const {x,z,angle}=songgok,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const view=songgokView({T,scene,collider,sites:[songgok],terrain:n.terrain});
+    await view.ready;
+    const mesh=scene.getObjectByName('KP Songgok orchard');
+    const crew=scene.getObjectByName('KP Songgok sorters');
+    const g=mesh.geometry,h=g.attributes.uv,still=measure(mesh,true,false,true);
+    const moving=measure(crew,false,false,true);
+    const tris=still.tris+moving.tris,bytes=still.bytes+moving.bytes;
+    assert.ok(tris<43500&&bytes<1470000);
+    assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+    const fall=()=>({k:'autumn',a:.15});
+    const pos={x:X,z:Z},empty=g.drawRange.count,b=collider.extra.length;
+    view.watch(fall);
+    const [u,v]=at(-16.6725,-17.222);
+    view.frame(1,{x:u,z:v},11);
+    assert.ok(!crew.visible&&b===collider.extra.length);
+    view.frame(45,pos,7.5);
+    assert.ok(crew.visible&&collider.extra.length===b+2);
+    assert.ok(empty<g.drawRange.count&&g.drawRange.count===g.index.count);
+    const fruit=crew.skeleton.bones.find(q=>q.name==='0/fruit');
+    const start=fruit.position.clone();
+    view.frame(931,pos,12);
+    assert.ok(start.distanceTo(fruit.position)>.128);
+    let count=0;
+    function visit(a,b,m,n){
+      const steps=Math.ceil(Math.hypot(m-a,n-b)/.134);
+      for(let i=0;i<=steps;i++){
+        const [x,z]=at(a+(m-a)*i/steps,b+(n-b)*i/steps);
+        assert.ok(!collider.push({x,z},.396,surfaceAt(x,z)+.47));
+        count++;
+      }
+    }
+    visit(-20.165,-12.151,-14,-12);
+    visit(-24.1,-15.297,-7.425,-15.297);
+    visit(-22.217,-18.632,-7.82,-18.632);
+    visit(-3.614,-9,-3.74,-171);
+    visit(-6.263,-13.102,15.429,-13.102);
+    visit(6.701,-16.543,28.491,-16.543);
+    visit(15.992,-10.198,15.965,-19.613);
+    visit(-119,-59.489,79,-59.489);
+    visit(-119,-115.859,40,-115.859);
+    view.frame(950,pos,17.5);
+    assert.ok(!crew.visible&&collider.extra.length===b);
+    assert.equal(g.drawRange.count,g.index.count);
+    const marks=h.array.slice();
+    view.watch({k:'autumn',a:.88});view.frame(1400,pos,11);
+    assert.ok(!crew.visible&&g.drawRange.count===empty);
+    view.watch({k:'bare'});view.watch({k:'spring'});view.watch(fall);
+    assert.deepEqual(h.array,marks);
+    view.dispose();view.dispose();
+    assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Songgok orchard lanes, sorting, apple load and disposal',tris,'triangles',bytes,'bytes',count,'steps');
+  }
+
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
   for(const [origin,make,key,en] of [

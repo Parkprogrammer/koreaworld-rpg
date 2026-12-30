@@ -1,4 +1,5 @@
 import { directoryTerms, districtMatch } from './heritage-directory-core.js';
+import { localQuery } from './province-query.js';
 
 const number = (n,min,max)=>Number.isSafeInteger(n) && n>=min && n<=max;
 const count = (n,max)=>n===null || number(n,1,max);
@@ -61,10 +62,22 @@ export function libraryRows(page,region,position,translate) {
   }).sort((a,b)=>a.distance-b.distance);
 }
 
-export function selectLibraries(rows,{query='',district='',seats=0,books=0,order='near'}={}) {
-  const terms = directoryTerms(query,true);
+export function selectLibraries(rows,{query='',district='',seats=0,books=0,order='near'}={},scope) {
+  if (!query && !district && !seats && !books && !scope && order==='near') return rows.slice();
+  const terms = query && directoryTerms(query,true);
+  const single = terms && terms.length===1 && terms[0].ranges && terms[0];
+  if (single && !district && !seats && !books && !scope && order==='near') {
+    const text = single.text;
+    if (/[ㄱ-ㅎ]/.test(text)) return rows.filter(row=>districtMatch(single,row.area.local,null,row.local));
+    return rows.filter(row=>{
+      if (row.local.includes(text)) return true;
+      const area = row.area.local;
+      return area.includes(text) || text[0]===area[0] && districtMatch(single,area,null,row.local);
+    });
+  }
   const list = rows.filter(row=>{
-    if (district && row.area.name!==district || seats>row.seats || books>row.books) return false;
+    if (district && row.area.name!==district || seats>row.seats || books>row.books || scope && !inScope(row,scope)) return false;
+    if (!terms) return true;
     return terms.every(term=>term.ranges
       ? districtMatch(term,row.area.local,null,row.local)
       : row.local.includes(term.text) || row.search.includes(term.text) ||
@@ -124,10 +137,63 @@ export function collectionRows(page,region,position,translate) {
   return rows;
 }
 
+// The southwest register contains two jurisdictions. Keep the distinction
+// on this query, rather than tagging every row or loading another register.
+const cities = {
+  광주: /^(?:광주광역시|광주|gwangju(?: metropolitan city)?)/i,
+  대구: /^(?:대구광역시|대구|daegu(?: metropolitan city)?)/i,
+  대전: /^(?:대전광역시|대전|daejeon(?: metropolitan city)?)/i,
+  부산: /^(?:부산광역시|부산|busan(?: metropolitan city)?)/i,
+  울산: /^(?:울산광역시|울산|ulsan(?: metropolitan city)?)/i,
+  인천: /^(?:인천광역시|인천|incheon(?: metropolitan city)?)/i,
+  세종시: /^(?:세종특별자치시|세종시|세종|sejong(?: city)?)/i,
+};
+
+function address(query,region) {
+  const input = query.trim().normalize('NFC');
+  const shared = region==='전남광주';
+  if (shared) {
+    const heading = /^(?:전남광주|Jeonnam\s*\/\s*Gwangju)(?:\s+|$)/i.exec(input);
+    if (heading) return {query:input.slice(heading[0].length)};
+  }
+  const city = shared ? '광주' : region;
+  const prefix = Object.hasOwn(cities,city) && cities[city].exec(input)?.[0];
+  if (prefix) {
+    const tail = input.slice(prefix.length);
+    // Preserve registered names such as 대구광역시립2.28학생도서관.
+    if (!tail || /^\s/.test(tail) || prefix==='세종특별자치시' ||
+        prefix.endsWith('광역시') && /^[가-힣]{1,4}[군구]/.test(tail)) {
+      return { query:tail.trim(), scope:shared ? '광주' : null };
+    }
+  }
+  const local = localQuery(input,shared ? '전남' : region);
+  return { query:local, scope:shared && local!==input ? '전남' : null };
+}
+
+function inScope(row,scope) {
+  return !scope || row.area.name.endsWith('구')===(scope==='광주');
+}
+
 export function selectCollections(rows,options={}) {
-  const hits = selectLibraries(rows,options);
-  if (hits.length || !options.query) return hits;
-  const full = key(options.query);
-  return rows.filter(row=>row.alias?.local===full && (!options.district || row.area.name===options.district) &&
-    !(options.seats>row.seats || options.books>row.books));
+  if (!options.query) return selectLibraries(rows,options);
+  const {query,scope} = options.region ? address(options.query,options.region) : options;
+  // Join a split municipal address before directoryTerms sees a final ward
+  // fused to the library name (e.g. 청주시 흥덕구…).
+  const text = options.region && query.includes('시 ') ?
+    query.replace(/^([가-힣]{1,5}시)\s+(?=[가-힣]{1,5}구\S)/,'$1') : query;
+  const hits = selectLibraries(rows,text===options.query ? options : {...options,query:text},scope);
+  if (hits.length || !query) return hits;
+  // Yearbook names are exact fallback spellings, never fuzzy alternatives.
+  const full = key(query);
+  const latin = /[a-z]/.test(full);
+  return rows.filter(row=>{
+    if (!row.alias || !inScope(row,scope) || options.district && row.area.name!==options.district ||
+        options.seats>row.seats || options.books>row.books) return false;
+    if (row.alias.local===full) return true;
+    if (!options.region) return false;
+    if (row.area.local+row.alias.local===full) return true;
+    if (!latin) return false;
+    return row.alias.search===full || row.area.local+row.alias.search===full ||
+      row.area.search+row.alias.search===full || row.area.search+row.alias.local===full;
+  });
 }
