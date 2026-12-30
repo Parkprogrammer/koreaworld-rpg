@@ -90,12 +90,23 @@ export function hubScene(T, root, scene, field, stands, gate, collider, time, sh
   function view(h) {
     const s = standOf(h); if (s.view) return s.view;
     const v = buildHub(T, h.t, h.plan, root); v.G = ground(h.plan, v.K); s.view = v; v.boardAt = 0; s.move(s.t); s.extend(s.f); boards(h);
+    attachFleet(s);
+    return v;
+  }
+  // A traveller can enter before the aircraft download or its retry
+  // finishes. A loaded terminal must keep its walk, ticket and baggage.
+  function attachFleet(s) {
+    const v = s.view, h = s.hub;
+    if (!v || v.jets) return;
     const jets = root.getObjectByName('parked-airliners');
     if (jets) {
       const some = (geometry, n, name) => { const m = new T.InstancedMesh(geometry, jets.material, n); m.name = name; m.frustumCulled = false; m.count = 0; v.group.add(m); return m; };
-      v.jets = some(jets.geometry, 2, 'hub-jets'); v.far = some(v.coarse = coarse(T, jets.geometry), h.gates.length, 'hub-jets-far'); v.lift = .06 - jets.geometry.boundingBox.min.y; fleet(h);
+      v.jets = some(jets.geometry, 2, 'hub-jets'); v.far = some(v.coarse = coarse(T, jets.geometry), h.gates.length, 'hub-jets-far'); v.lift = .06 - jets.geometry.boundingBox.min.y;
+      v.nearFrames = [];
+      v.farFrames = [];
+      v.parked = [];
+      fleet(h);
     }
-    return v;
   }
   function drop(s) {
     const v = s.view; if (!v) return;
@@ -105,15 +116,66 @@ export function hubScene(T, root, scene, field, stands, gate, collider, time, sh
   }
   /** Aircraft at the other gates: gone for the minute after their departure, and never two on one spot. */
   function fleet(h) {
-    const s = standOf(h), v = s.view; if (!v?.jets) return; const now = time.now() / 1000, free = [];
-    const mine = local(h.t, ...point(s.t, s.d, jetZ)); free.push(mine);
-    v.parked = [];
-    h.gates.forEach((g, i) => {
-      const p = local(h.t, ...point(g, -10, jetZ)), away = gateSlot(h, i, now) * h.period < now, close = free.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 37);
-      if (g !== s.t && !away && !close) { free.push(p); v.parked.push({ d: p[0], k: p[1], f: h.plan.gates[i].f }); }
-      if (g === s.t) v.mine = i;
-    });
-    v.stale = false; v.again = true;
+    const s = standOf(h), v = s.view;
+    v.mine = h.gates.indexOf(s.t);
+    v.stale = false;
+    v.again = true;
+    if (!v.jets) return;
+    const now = time.now() / 1000, parked = v.parked;
+    const [x, z] = local(h.t, ...point(s.t, s.d, jetZ));
+    let count = 0;
+    for (let i = 0; i < h.gates.length; i++) {
+      if (i === v.mine || gateSlot(h, i, now) * h.period < now) continue;
+      const [d, k] = local(h.t, ...point(h.gates[i], -10, jetZ));
+      if (Math.hypot(x - d, z - k) < 37) continue;
+      let j = 0;
+      while (j < count && Math.hypot(parked[j].d - d, parked[j].k - k) >= 37) j++;
+      if (j < count) continue;
+      const q = parked[count] ??= {};
+      q.d = d; q.k = k; q.f = h.plan.gates[i].f; q.order = i;
+      count++;
+    }
+    parked.length = count;
+  }
+  // Slot transforms depend only on the gate frame and the fixed lift of
+  // this aircraft. Reducing the instance count needs no matrix upload.
+  function placeJets(v, mesh, frames, first, end) {
+    let changed = false;
+    for (let i = first; i < end; i++) {
+      const f = v.parked[i].f, slot = i - first;
+      if (frames[slot] === f) continue;
+      v.put(mesh, slot, f, -10, -18.5 - jetZ, v.lift);
+      frames[slot] = f;
+      changed = true;
+    }
+    mesh.count = end - first;
+    mesh.visible = end > first;
+    if (changed) mesh.instanceMatrix.needsUpdate = true;
+  }
+  function drawJets(v, up, d, k, wide, off) {
+    const parked = v.parked;
+    let end = 0;
+    if (up) {
+      for (let i = 0; i < parked.length; i++) {
+        const q = parked[i], r = Math.hypot(q.d - d, q.k - k);
+        if (r > 45 && off(q.d, q.k) > wide + .3 + 30 / r) continue;
+        q.range = r;
+        // The previous camera turn usually left the visible prefix almost
+        // sorted. Insert this jet there, breaking ties by gate order.
+        parked[i] = parked[end];
+        let j = end++;
+        while (j > 0) {
+          const prev = parked[j - 1];
+          if (prev.range < r || (prev.range === r && prev.order < q.order)) break;
+          parked[j--] = prev;
+        }
+        parked[j] = q;
+      }
+    }
+    let near = 0;
+    while (near < end && near < 2 && parked[near].range < 90) near++;
+    placeJets(v, v.jets, v.nearFrames, 0, near);
+    placeJets(v, v.far, v.farFrames, near, end);
   }
   /** What is drawn follows the eye: the tiles in view, the two nearest aircraft in full and the rest coarse, moving parts only near them. */
   function eye(h) {
@@ -126,12 +188,7 @@ export function hubScene(T, root, scene, field, stands, gate, collider, time, sh
     steps.visible = h.plan.escalators.some(q => by(q.f, 0, q.run / 2, 50, 12)); leaves.visible = trays.visible = up && h.plan.clear.some(c => by(c.f, 0, 10, c.half + 45, c.half + 4)); cases.visible = !!v.S.bag || !up && v.loops.some(f => by(f, 0, 0, 70, 8));
     // The bridge that can be walked through replaces the plain one only near its gate.
     const gateF = h.plan.gates[v.mine]?.f; v.walkIn.visible = !gateF || by(gateF, 0, -10, 80, 100); v.without(v.walkIn.visible ? v.mine : -1);
-    if (!v.jets) return; let n = 0, m = 0;
-    if (up) for (const q of v.parked.map(q => [Math.hypot(q.d - d, q.k - k), q]).sort((p, q) => p[0] - q[0])) {
-      const [r, { d: x, k: z, f }] = q; if (r > 45 && off(x, z) > wide + .3 + 30 / r) continue;
-      if (n < 2 && r < 90) v.put(v.jets, n++, f, -10, -18.5 - jetZ, v.lift); else v.put(v.far, m++, f, -10, -18.5 - jetZ, v.lift);
-    }
-    for (const [l, c] of [[v.jets, n], [v.far, m]]) { l.count = c; l.visible = c > 0; l.instanceMatrix.needsUpdate = true; }
+    if (v.jets) drawJets(v, up, d, k, wide, off);
   }
   const en = () => document.documentElement?.lang === 'en';
   function boards(h) {
@@ -152,6 +209,7 @@ export function hubScene(T, root, scene, field, stands, gate, collider, time, sh
   });
   const out = {
     walker, ui, view, stands: list,
+    fill() { for (const s of list) attachFleet(s); },
     /** Floor plan for the minimap (ui/indoor-map.js), null on the bridge and in the cabin. */
     map: (st, size) => walker.on && !gate.inside ? maps.plan(walker, view(walker.on), st, size) : null,
     pass() { const J = walker.trip; if (J?.flight) ui.pass(J, walker.on.plan, time.now() / 1000); },
