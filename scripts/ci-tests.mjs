@@ -1021,7 +1021,7 @@ const owners = [
   // Direct village pairs are generated from reviewed municipal feeds and actual game stops.
   [/^(?:public\/data\/village-rides\/|public\/app-ext\/regional\/district\/village-|scripts\/journey\/village-)/,
     ['village-ride-data', 'data-contracts']],
-  [/^(?:public\/bus\/(?:gangwon|chungcheong|gyeongbuk|gyeongnam)\/|data\/bus\/(?:routes\/|official\/stops\.tsv\.gz)|data\/places\/(?:regional-areas|regional-town-parts|registered-ri)\.json\.gz)/,
+  [/^(?:public\/bus\/(?:gangwon|chungcheong|gyeongbuk|gyeongnam|gyeonggi-north|gyeonggi-south|jeju)\/|data\/bus\/(?:routes\/|official\/stops\.tsv\.gz)|data\/places\/(?:regional-areas|regional-town-parts|registered-ri)\.json\.gz)/,
     ['village-ride-data']],
   // Bus service days and meeting points are read dynamically by the connection bakers.
   [/^(?:public\/bus\/(?!coach\/|seoul\/)[^/]+\/(?:index|t_[^/]+)\.json$|public\/data\/connection-local\/|public\/journey\/connection-index\.js$|scripts\/journey\/connection-(?:bake|matches)\.mjs$)/,

@@ -13,6 +13,12 @@ function button(action,label,pressed) {
   return '<button data-region="district:village:'+action+'"'+state+'>'+(pressed?'✓ ':'')+label+'</button>';
 }
 
+// Each translated name is its own span. Keep names and arrows in one text
+// flow instead of making each span compete for space as a separate flex item.
+function row(action,label) {
+  return '<button data-region="district:village:'+action+'" style="grid-column:1/-1;display:block;overflow-wrap:anywhere">'+label+'</button>';
+}
+
 function pages(at,total,step) {
   if (total<=step) return '';
   const range = step===1?at+1:(at+1)+' - '+Math.min(at+step,total);
@@ -26,7 +32,7 @@ function villages(s,name) {
   const choices = localities(s);
   if (!choices.length) return filters+'<p role=status>'+tr('선택한 조건에 해당하는 운행 정보가 없습니다.')+'</p>';
   return filters+nav(choices.slice(s.at,s.at+6).map(({id,both})=>
-    button('name'+id,name(s.pack.names[id][0])+(both?'<small>'+tr('양방향')+'</small>':''))).join(''))+
+    row('name'+id,name(s.pack.names[id][0])+(both?'<small>'+tr('양방향')+'</small>':''))).join(''))+
     pages(s.at,choices.length,6)+'<p>'+tr('양방향은 같은 요일 구분에 오가는 노선이 있다는 뜻입니다. 당일 귀가를 보장하지 않습니다.')+'</p>';
 }
 
@@ -41,7 +47,7 @@ function connections(s,name) {
     const remote = name(town)+' '+name(label);
     const route = both?local+' ↔ '+remote:out?local+' → '+remote:remote+' → '+local;
     const direction = both?tr('양방향'):tr('한 방향만 확인됨');
-    links.set(id,button('target'+id,route+'<small>'+direction+'</small>'));
+    links.set(id,row('target'+id,route+'<small>'+direction+'</small>'));
   }
   return nav([...links.values()].slice(s.at,s.at+6).join(''))+pages(s.at,links.size,6);
 }
@@ -56,7 +62,7 @@ function detail(s,name) {
   const route = out?local+' → '+remote:remote+' → '+local;
   const notes = escape(pack.lines[line][0])+' / '+tr('정류장 수')+' '+count+
     '<br>'+tr('승차 후 첫 정류장')+' '+name(pack.stops[next][0]);
-  const direction = both?button('reverse',tr('반대편 운행 보기')):tag(tr('반대편 운행 미확인'));
+  const direction = both?row('reverse',tr('반대편 운행 보기')):tag(tr('반대편 운행 미확인'));
   return {
     head:nav(tag(route)+tag(notes))+nav(direction)+pages(s.at,trips.length,1),
     rows:[pin(start,'승차 정류장'),pin(end,'하차 정류장')]
@@ -68,15 +74,15 @@ export function render(s,name=escape) {
   const head = text=>nav(button('up',tr('뒤로'))+tag(text));
   if (!s.province) return {
     head:nav('<button data-region="district:open">'+tr('뒤로')+'</button>'+tag(tr('마을 간 직행버스')))+
-      nav(provinces.map((p,i)=>button('province'+i,name(p))).join(''))+
+      nav(provinces.map((p,i)=>row('province'+i,name(p))).join(''))+
       '<p>'+tr('마을 정류장 사이를 환승 없이 오가는 버스를 찾습니다.')+'</p>'
   };
   if (!s.region) return {
     head:head(name(s.province))+nav(regions.map(([area],i)=>
-      area.split(' ')[0]===s.province?button('area'+i,name(area)):'').join(''))
+      area.split(' ')[0]===s.province?row('area'+i,name(area)):'').join(''))
   };
   const [area,towns] = s.region;
-  if (!s.pack) return {head:head(name(area))+nav(towns.map(([t],i)=>button('town'+i,name(t))).join(''))};
+  if (!s.pack) return {head:head(name(area))+nav(towns.map(([t],i)=>row('town'+i,name(t))).join(''))};
   const body = s.index===null?{head:villages(s,name)}:s.target===undefined?{head:connections(s,name)}:detail(s,name);
   const day = s.index===null?'':' / '+tr(days[s.day]);
   return {

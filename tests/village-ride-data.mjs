@@ -31,6 +31,20 @@ test('Cross-district calls, repeated labels, detours and passing the terminus ar
   }
 });
 
+test('A repeated terminal splits a ride even with an absent or unrelated turn',()=>{
+  const stops = ['T','A','T','B','Z'].map((name,i)=>({name,i,x:i*1000,z:0}));
+  const route = {turn:0,stops};
+  const a = {area:'D',key:'a',stop:stops[1],length:1000};
+  const b = {area:'D',key:'b',stop:stops[3],length:3000};
+  assert.ok(directLeg(route,a,b)); // Different platform, same label.
+  stops[2].x = stops[0].x;
+  assert.equal(directLeg(route,a,b),false);
+  assert.equal(directLeg({...route,turn:1},a,b),false);
+  assert.ok(directLeg(route,a,{...b,stop:stops[2],length:2000}));
+  stops[2] = {...stops[4],i:2};
+  assert.equal(directLeg(route,a,b),false);
+});
+
 test('All documented directions are accessible from either endpoint without inventing a return bus',()=>{
   const links = villageLinks();
   const expected = new Set(), daysByPair = new Map();
@@ -49,6 +63,14 @@ test('All documented directions are accessible from either endpoint without inve
     const pair = id([village(start),village(end)]);
     daysByPair.set(pair,(daysByPair.get(pair)??0)|days);
     expected.add(JSON.stringify([pair,route.no,days,pin(start.stop),pin(end.stop),pin(next),count]));
+  }
+  for (const [route,breaks] of [
+    ['yeoju:240000076',[23]],['yangpyeong:240000092',[26,27,51,52]],
+    ['yangpyeong:240000111',[18,19]],['yangpyeong:240000164',[46]]
+  ]) {
+    const remaining = links.filter(l=>l.route.id===route);
+    assert.ok(remaining.length);
+    for (const i of breaks) assert.ok(!remaining.some(l=>l.start.stop.i<i && i<l.end.stop.i));
   }
   const {files,source} = generate(links);
   assert.equal(source,readFileSync(new URL('../public/app-ext/regional/district/village-index.js',import.meta.url),'utf8'));
@@ -99,7 +121,13 @@ test('All documented directions are accessible from either endpoint without inve
   }
   assert.deepEqual(covered[0],expected);
   assert.deepEqual(covered[1],expected);
-  assert.ok(daysByPair.size>=772 && towns.size>=55 && names.size>=256);
+  assert.ok(daysByPair.size>=3094 && towns.size>=127 && names.size>=797);
+  assert.ok(links.length>=5156 && new Set(links.map(l=>l.route.id)).size>=447);
+  assert.ok(daysByPair.has('경기 양평군|양동면|단석2리>경기 양평군|지평면|일신3리'));
+  const jeju = links.filter(l=>l.route.no==='732-1' && l.start.area==='제주 서귀포시');
+  for (const [from,to] of [['세화3리','성읍신문화마을'],['성읍신문화마을','세화3리']]) {
+    assert.ok(jeju.some(l=>l.start.name===from && l.end.name===to && l.count===14 && l.days===7));
+  }
   assert.ok(daysByPair.has('경남 창녕군|창녕읍|하리>경남 창녕군|고암면|상월마을'));
 });
 

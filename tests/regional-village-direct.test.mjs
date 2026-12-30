@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { render } from '../public/app-ext/regional/district/village-view.js';
 import { regionalGuide } from '../public/app-ext/regional/guide.js';
 
 function session(t) {
@@ -63,4 +64,33 @@ test('stale selections and a cancelled search do not request a timetable', async
   controller.abort();
   await assert.rejects(open('district:village:open'), {name: 'AbortError'});
   assert.deepEqual(requests, []);
+});
+
+test('translated village and destination buttons retain a single full-width text flow', () => {
+  const labels = {하리:'Ha-ri', 고암면:'Goam-myeon', 상월마을:'Sangwolmaeul'};
+  const name = text => '<span translate="no">'+(labels[text] ?? text)+' ('+text+')</span>';
+  const pack = {
+    towns:[['창녕읍',0,1]], names:[['하리',0,2]], targets:[['상월마을',0,0,3,'고암면']],
+    lines:[['8-21',7,0]], legs:[[0,1,0],[0,0,0]]
+  };
+  const state = {province:'경남', region:['경남 창녕군',pack.towns], town:'창녕읍',
+    pack, index:null, day:1, kind:null, pairs:false, at:0};
+  function check(action, label) {
+    const {head} = render(state,name);
+    const start = '<button data-region="district:village:'+action+'"';
+    const button = head.split(start)[1]?.split('</button>')[0];
+    assert.ok(button);
+    assert.match(button, /grid-column:1\/-1/);
+    assert.match(button, /display:block/);
+    assert.match(button, /overflow-wrap:anywhere/);
+    assert.equal(button.slice(button.indexOf('>')+1),label);
+  }
+  const local = name('하리'), remote = name('고암면')+' '+name('상월마을');
+  check('name0',local+'<small>양방향</small>');
+  state.index = 0;
+  check('target0',local+' ↔ '+remote+'<small>양방향</small>');
+  pack.names[0][2] = 1;
+  check('target0',local+' → '+remote+'<small>한 방향만 확인됨</small>');
+  pack.legs.shift();
+  check('target0',remote+' → '+local+'<small>한 방향만 확인됨</small>');
 });

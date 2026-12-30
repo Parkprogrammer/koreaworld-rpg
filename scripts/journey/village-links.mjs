@@ -11,7 +11,10 @@ const feeds = {
   gangwon:['chuncheon','pyeongchang','wonju'],
   chungcheong:['chungju','sejong'],
   gyeongbuk:['daegu'],
-  gyeongnam:['changnyeong','miryang','ulsan','yangsan']
+  gyeongnam:['changnyeong','miryang','ulsan','yangsan'],
+  'gyeonggi-north':['dongducheon','gapyeong','namyangju','pocheon','uijeongbu','yangju','yeoncheon'],
+  'gyeonggi-south':['ansan','gwangju','hwaseong','icheon','suwon','yangpyeong','yeoju'],
+  jeju:['jeju']
 };
 const dist = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const dry = p=>groundAt(p.x,p.z).every(c=>c!==13 && c!==255);
@@ -34,6 +37,11 @@ function* reviewedServices() {
   }
 }
 
+// A second visit to the same terminal can mark a separate run even
+// when the feed supplies no turn or marks a different turning point.
+// Do not exclude an opposite platform just because the names match.
+const sameStop = (a,b)=>a.name===b.name && a.x===b.x && a.z===b.z;
+
 // Reject a repeated boarding/alighting name inside the leg. A player
 // should not have to guess which occurrence the displayed stop means.
 export function directLeg(route,a,b) {
@@ -43,7 +51,8 @@ export function directLeg(route,a,b) {
   const direct = dist(a.stop,b.stop), path = b.length-a.length;
   if (direct<1000 || path>75000 || path>direct*4) return false;
   for (let k=i+1;k<j;k++) {
-    const label = route.stops[k].name;
+    const stop = route.stops[k], label = stop.name;
+    if (sameStop(stop,route.stops[0]) || sameStop(stop,route.stops.at(-1))) return false;
     if (label===a.stop.name || label===b.stop.name) return false;
   }
   return true;
