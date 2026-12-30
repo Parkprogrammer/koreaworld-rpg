@@ -2,7 +2,7 @@
 //   of the shop signs (src/signs.js), so letters stay sharp and cost no memory. World metres, the middle of the board; yaw 0 looks to +z.
 //   kind: 'flex' printed board | 'letters' raised metal letters on a fascia | 'lit' box lit from inside | 'round', 'arm', 'hang': read from both sides, yaw along the lane
 //   strip: colour of a strip (below, or behind `sub` with 'letters'), face: 1 heavy, 2 round, 3 brush, 4 serif, 5 square, 6 pen, 8 black gothic, 9 bold gothic, 11 myeongjo, 12 fat, 13 calligraphy
-//   parts: the sign as it hangs in the real street, written down piece by piece (real-signs.js), in place of all that. Telephone numbers are never written, only small print that cannot be read.
+//   parts: the sign as it hangs in the real street, written down piece by piece (real-signs.js), in place of all that. Telephone numbers are never copied.
 const G = () => globalThis.__game;
 export function boards(K, list) {
   const { THREE } = K, scene = K.scene || G().scene; let mesh = null, dead = false, timer = 0;

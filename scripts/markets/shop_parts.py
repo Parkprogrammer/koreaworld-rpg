@@ -97,16 +97,26 @@ def jalousie(): # broad glass louvres in aluminium, a post at the left
     s = front(1.1, 1.2); al = mat('a', G(.58, .59, .59), G(.70, .71, .71), 14, .35, spots=((.40, .38, .35), 9, .10), bump=.06); gl = mat('g', G(.24, .27, .30), G(.36, .39, .42), 2.4, .22, stretch=(1, 1, 3), coat=.4, bump=.04)
     for i in range(8): o = cube(.02, .03, .02 + i * .168, 1.1, .012, .19, gl); o.rotation_euler[0] = -.42; o = cube(.02, -.012, -.055 + i * .168, 1.1, .016, .014, al, .003)
     cube(-.52, -.04, .6, .06, .06, 1.25, al, .006); cube(.0, .16, .6, 1.3, .01, 1.4, mat('d', G(.10, .11, .12), G(.16, .17, .18)))
-def door(): # two sliding leaves of glass in aluminium with the shop dimly behind them
+def door2(): door(1)
+def door(other=0): # two sliding leaves of glass in aluminium with the shop dimly behind them
     s = front(2, 2.2); rnd = random.Random(12); al = mat('a', G(.50, .50, .49), G(.62, .62, .61), 9, .32, spots=((.34, .31, .28), 14, .12), bump=.05); l = bpy.data.lights.new('in', 'AREA'); l.energy = 26; l.size = 1.4; o = bpy.data.objects.new('in', l); o.location = (0, .55, 2.15); s.collection.objects.link(o)
     cube(0, 1.0, 1.1, 2.2, .02, 2.4, mat('w', G(.36, .37, .36), G(.52, .53, .51), 4, .8))
     sh = mat('s', G(.30, .31, .31), G(.38, .39, .39), 9, .4); C = [mat('c%d' % i, *c, 40, .8, stretch=(1, 1, 9)) for i, c in enumerate([(G(.42, .27, .14), G(.52, .35, .2)), (G(.62, .62, .58), G(.72, .72, .68)), (G(.44, .29, .15), G(.5, .33, .18)), (G(.10, .22, .12), G(.14, .30, .16)), (G(.55, .40, .10), G(.62, .47, .14))])]
-    for z in (.62, 1.12, 1.6):
-        cube(-.35, .8, z, 1.25, .34, .03, sh); x = -.92
-        while x < .2: w = rnd.uniform(.16, .34); h = rnd.uniform(.16, .38); cube(x + w / 2, .72, z + .015 + h / 2, w * .94, .26, h, rnd.choice(C), .008); x += w
-    x = -.95
-    while x < .95: w = rnd.uniform(.3, .46); cube(x + w / 2, .5, .18 + .16 * (rnd.random() < .5), w * .95, .34, .34, rnd.choice(C[:3]), .008); x += w
-    for i, c in enumerate([(G(.02, .10, .38), G(.03, .14, .46)), (G(.03, .28, .10), G(.05, .36, .14)), (G(.03, .03, .035), G(.05, .05, .055))]): add(cloth('b', .2, .62, .1, mat('b%d' % i, *c, 6, .25, coat=.6, bump=.4), i * 3 + 1, .5, .4), .45 + i * .17, .45, 1.95, (math.pi, 0, .3))
+    if other: # green crates and white sacks behind one leaf, a cold store and work clothes behind the other
+        gr = mat('gr', G(.04, .26, .12), G(.06, .33, .16), 12, .4); wt = mat('wt', G(.70, .71, .70), G(.80, .81, .80), 5, .3)
+        for i in range(3):
+            for k in range(5 - i): z = .16 + k * .27; cube(-.78 + i * .3, .5 + .1 * i, z, .28, .4, .25, gr if (i + k) % 3 else C[0], .01); cube(-.78 + i * .3, .295 + .1 * i, z + .03, .2, .01, .05, mat('h%d%d' % (i, k), G(.02, .05, .03), G(.03, .07, .04)))
+        for i in range(2): add(cloth('s%d' % i, .42, .6, .3, mat('s%d' % i, G(.66, .65, .60), G(.78, .77, .72), 40, .6, stretch=(3, 3, .4), bump=.3), 5 + i), -.72 + i * .44, .24, .02)
+        cube(-.45, .9, 1.78, .5, .02, .34, mat('cal', G(.76, .76, .72), G(.82, .82, .78))); cube(-.45, .88, 1.9, .5, .01, .08, mat('cr', G(.05, .15, .4), G(.06, .18, .45)))
+        cube(.62, .75, .95, .62, .5, 1.85, wt, .02); cube(.62, .49, 1.0, .012, .01, 1.7, mat('gap', G(.1, .1, .1), G(.12, .12, .12))); cube(.55, .47, 1.15, .02, .03, .34, al); cube(.62, .49, 1.72, .3, .01, .08, mat('bl', G(.05, .16, .4), G(.06, .2, .46)))
+        for i, c in enumerate([(G(.42, .03, .05), G(.5, .05, .07)), (G(.10, .13, .2), G(.14, .17, .25))]): add(cloth('w%d' % i, .26, .85, .09, mat('w%d' % i, *c, 9, .7, bump=.5), i * 5 + 2, .6, .25), .16 + i * .2, .4, 1.98, (math.pi, 0, .2))
+    else:
+        for z in (.62, 1.12, 1.6):
+            cube(-.35, .8, z, 1.25, .34, .03, sh); x = -.92
+            while x < .2: w = rnd.uniform(.16, .34); h = rnd.uniform(.16, .38); cube(x + w / 2, .72, z + .015 + h / 2, w * .94, .26, h, rnd.choice(C), .008); x += w
+        x = -.95
+        while x < .95: w = rnd.uniform(.3, .46); cube(x + w / 2, .5, .18 + .16 * (rnd.random() < .5), w * .95, .34, .34, rnd.choice(C[:3]), .008); x += w
+        for i, c in enumerate([(G(.02, .10, .38), G(.03, .14, .46)), (G(.03, .28, .10), G(.05, .36, .14)), (G(.03, .03, .035), G(.05, .05, .055))]): add(cloth('b', .2, .62, .1, mat('b%d' % i, *c, 6, .25, coat=.6, bump=.4), i * 3 + 1, .5, .4), .45 + i * .17, .45, 1.95, (math.pi, 0, .3))
     m = bpy.data.materials.new('glass'); m.use_nodes = True; n = m.node_tree; n.nodes.clear(); o = n.nodes.new('ShaderNodeOutputMaterial'); mx = n.nodes.new('ShaderNodeMixShader'); t = n.nodes.new('ShaderNodeBsdfTransparent'); t.inputs[0].default_value = (.74, .80, .80, 1); d = n.nodes.new('ShaderNodeBsdfDiffuse'); d.inputs[0].default_value = (.62, .68, .70, 1)
     q = n.nodes.new('ShaderNodeTexNoise'); q.inputs['Scale'].default_value = 1.6; r = n.nodes.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].position = .42; r.color_ramp.elements[0].color = (.04, .04, .04, 1); r.color_ramp.elements[1].position = .72; r.color_ramp.elements[1].color = (.34, .34, .34, 1); n.links.new(q.outputs[0], r.inputs[0]); n.links.new(r.outputs[0], mx.inputs[0]); n.links.new(t.outputs[0], mx.inputs[1]); n.links.new(d.outputs[0], mx.inputs[2]); n.links.new(mx.outputs[0], o.inputs[0])
     cube(0, .02, 1.1, 2, .004, 2.2, m)

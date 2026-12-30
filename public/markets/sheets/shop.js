@@ -19,4 +19,5 @@ export default {
   "plank": {"at": 16, "w": 1.6, "d": 1.2, "view": "front"},
   "jalousie": {"at": 17, "w": 1.1, "d": 1.2, "view": "front"},
   "door": {"at": 18, "w": 2.0, "d": 2.2, "view": "front"},
+  "door2": {"at": 19, "w": 2.0, "d": 2.2, "view": "front"},
 };

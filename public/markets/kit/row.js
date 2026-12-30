@@ -92,7 +92,9 @@ export function shopRow(K, spec) {
   function build(s, far) {
     const { S } = s, F = S.fascia, M = maker(O, names), at = (r, u, f) => [s.x + s.ux * r + s.fx * f, s.y + u, s.z + s.uz * r + s.fz * f], { yaw, w, r } = s, C = M.cells, D = s.depth, a = w / 2, room = s.gate ? .55 : 0, mid = -s.gate * room / 2, has = n => C[n];
     const box = (x, u, f, bw, h, d, col, o) => M.box(...at(x, u, f), yaw, bw, h, d, col, o), T = S.goods?.[s.trade] || TRADES[s.trade] || TRADES.veg, goods = T.goods.filter(has);
-    const panel = (x0, x1, y0, y1, f, o) => M.face(at(x0, y0, f), at(x1, y0, f), at(x1, y1, f), at(x0, y1, f), o), top = F.y, wall = [[.42, .37, .3], [.48, .43, .35], [.32, .31, .27], [.4, .3, .2]][floor(r('wall') * 4)];
+    const panel = (x0, x1, y0, y1, f, o) => M.face(at(x0, y0, f), at(x1, y0, f), at(x1, y1, f), at(x0, y1, f), o), top = F.y, wall = s.sign ? [.40, .40, .39] : [[.42, .37, .3], [.48, .43, .35], [.32, .31, .27], [.4, .3, .2]][floor(r('wall') * 4)];
+    // one leaf of a sliding door: eight sorts, from two pictures of two leaves each, either way round
+    const leaf = (x0, x1, t, key, lit, dim = 1) => { const v = floor(r(key) * 8), c = v & 1 && has('door2') ? 'door2' : 'door', u = v & 2 ? [0, .5] : [.5, 1]; panel(x0, x1, 0, t, -.05, has(c) ? { cell: c, part: v & 4 ? [u[1], u[0]] : u, lit, col: [.95 * dim, .97 * dim, dim] } : { col: [.42, .43, .43] }); };
     // the fascia: one deep band along the whole row, its lower side lit by the lamps
     const band = lin(F.cols ? F.cols[floor(r('band') * F.cols.length)] : F.col);
     if (s.kind === 'wood') { // dark planks one over the other with a gap between them, lamps on short arms below
@@ -114,7 +116,7 @@ export function shopRow(K, spec) {
     // the wall between two shops and the shutter's box
     box(-a + .06, 0, -D / 2 + .03, .12, top, D, wall);
     if (!far) box(0, top - .3, -.2, w - .14, .28, .28, [.5, .5, .48]);
-    if (s.shut && s.sign) { const t = top - .42, k = max(1, Math.round(w / 1.9)); for (let i = 0; i < k; i++) panel(-a + w * i / k, -a + w * (i + 1) / k, 0, t, -.05, { cell: has('door') ? 'door' : undefined, col: [.4, .42, .44] }); panel(-a, a, t, top, -.05, { col: [.16, .17, .17] }); box(0, t, -.03, w, .05, .06, [.42, .43, .43]); return M; }
+    if (s.shut && s.sign) { const t = top - .42, k = max(2, Math.round(w / .95)); for (let i = 0; i < k; i++) leaf(-a + w * i / k, -a + w * (i + 1) / k, t, 'dl' + i, 0, .42); panel(-a, a, t, top, -.05, { col: [.16, .17, .17] }); box(0, t, -.03, w, .05, .06, [.42, .43, .43]); return M; }
     if (s.shut) {
       M.face(at(-a + .12, 0, -.08), at(a, 0, -.08), at(a, top - .28, -.08), at(-a + .12, top - .28, -.08), { cell: 'shutter', col: [[1, 1, 1], [.62, .75, .86], [.8, .78, .7]][floor(r('c') * 3)] });
       if (!far && r('left') < .7) { for (let i = 0; i < 3; i++) box(-a + .6 + (i % 2) * .5, floor(i / 2) * .32, .26, .46, .31, .36, [.36, .23, .12], { cell: 'carton', tint: [1, 1, 1] }); if (r('tarp') < .6 && has('tarp')) panel(-.1, a - .3, 0, .85, .5, { cell: 'tarp' }), M.face(at(-.1, .85, .5), at(a - .3, .85, .5), at(a - .3, .95, 0), at(-.1, .95, 0), { cell: 'tarp' }); }
@@ -122,9 +124,9 @@ export function shopRow(K, spec) {
     }
     if (s.sign) { // sliding glass doors in aluminium, a row of small panes over them, part of the front pushed open
       const AL = [.42, .43, .43], t = top - .42, n = s.more.green?.length || max(2, Math.round(w / 1.05)), open = w < 2.6 || s.more.green ? 0 : min(w * .5, 2.2), side = r('open') < .5 ? 1 : -1, d0 = side > 0 ? -a : -a + open, d1 = side > 0 ? a - open : a, k = max(1, Math.round((d1 - d0) / 1.9));
-      for (let i = 0; i < k; i++) panel(d0 + (d1 - d0) * i / k, d0 + (d1 - d0) * (i + 1) / k, 0, t, -.05, has('door') ? { cell: 'door', lit: .16, col: [.95, .97, 1] } : { col: AL });
+      const m = k * 2, x = i => d0 + (d1 - d0) * i / m; for (let i = 0; i < m; i++) leaf(x(i), x(i + 1), t, 'dl' + i, .16);
       if (!far) { box(0, t, -.03, w, .05, .08, AL); for (const x of [-a + .04, a - .04, side > 0 ? d1 : d0]) box(x, 0, -.03, .08, top, .08, AL); }
-      for (let i = 0; i < (far ? 1 : n); i++) { const q = far ? 1 : n; panel(-a + w * i / q + .03, -a + w * (i + 1) / q - .03, t + .05, top - .02, -.05, { col: s.more.green ? [.05, .24, .11] : [.30, .33, .33], lit: .3 }); if (i && !far) box(-a + w * i / n, t, -.03, .045, .4, .06, AL); }
+      for (let i = 0; i < (far ? 1 : n); i++) { const q = far ? 1 : n; panel(-a + w * i / q + .03, -a + w * (i + 1) / q - .03, t + .05, top - .02, -.05, { col: s.more.green ? [.05, .24, .11] : [[.30, .33, .33], [.42, .45, .44], [.2, .23, .24]][floor(r('tp' + i) * 3)], lit: .3 }); if (!far && !s.more.green && r('tube' + i) < .4) panel(-a + w * i / q + .1, -a + w * (i + 1) / q - .1, t + .24, t + .27, -.045, { col: [.95, 1, 1], lit: 1 }); if (i && !far) box(-a + w * i / n, t, -.03, .045, .4, .06, AL); }
     }
     // inside: a lit wall with shelves, darker towards the ceiling
     const warm = [.62, .56, .46], back = -D + .06;
@@ -132,8 +134,9 @@ export function shopRow(K, spec) {
     M.face(at(-a + .12, .01, back), at(-a + .12, .01, 0), at(a, .01, 0), at(a, .01, back), { col: [.16, .155, .15] });
     const inside = S.back?.[s.trade] || T.back;
     if (has(inside)) panel(-a + .12, a, .86, top - .04, back + .02, { cell: inside, lit: .3, col: [[1, 1, 1], [1, .9, .74], [.86, .92, .98], [.8, .76, .68]][floor(r('shade') * 4)] });
+    if (s.sign && !far && has(inside)) for (const q of [-1, 1]) { const x = q * (a - (q > 0 ? .01 : .13)), p = [at(x, .86, back), at(x, .86, -.08), at(x, top - .3, -.08), at(x, top - .3, back)]; M.face(...(q > 0 ? p : [p[1], p[0], p[3], p[2]]), { cell: inside, part: [.1, .1 + min(.8, D / 2)], lit: .24, col: [.9, .9, .9] }); }
     if (!far) {
-      if (has('bags')) M.card('bags', ...at(a - .35, 1.55, -.3), yaw, { back: true });
+      if (has('bags') && (!s.sign || r('bg') < .4)) M.card('bags', ...at(a - .35, 1.55, -.3), yaw, { back: true });
     }
     // tables: crates in three steps on legs or boxes, the lowest in front, then goods on the floor of some
     const trays = S.trays || [.5, .42], cols = max(2, floor((w - .3 - room) / (trays[0] + .03))), step = (w - .3 - room) / cols, low = .28 + r('low') * .24, rise = .09 + r('rise') * .1, rows = far ? 2 : 3, deep = max(.24, (s.out + min(.32, D * .3)) / rows), edge = s.out - r('out') * .18, foam = T.foam;
@@ -152,8 +155,9 @@ export function shopRow(K, spec) {
       }
     }
     if (!far) {
-      if (r('sack') < .5 && has('sack')) { const f = edge + .12; for (let i = 0; i < 1 + floor(r('sn') * 2); i++) M.card(r('sk' + i) < .5 ? 'sack' : 'netbag', ...at((r('sx') < .5 ? -1 : 1) * (a - .36 - i * .5), 0, f + i * .04), yaw + (r('sy' + i) - .5) * .4, { w: .44, h: .56 }); }
-      if (r('stack') < .45) { const n = 2 + floor(r('stn') * 4), x = (r('stx') < .5 ? -1 : 1) * (a - .3); for (let i = 0; i < n; i++) box(x + (r('sj' + i) - .5) * .04, i * .3, edge + .16, .44, .295, .34, foam ? [.8, .81, .8] : [.4, .27, .15], { cell: foam ? 'foam' : 'carton', tint: [1, 1, 1] }); }
+      if (r('sack') < (s.sign ? .8 : .5) && has('sack')) { const f = edge + .12; for (let i = 0; i < 1 + floor(r('sn') * 2); i++) { M.card(r('sk' + i) < .5 ? 'sack' : 'netbag', ...at((r('sx') < .5 ? -1 : 1) * (a - .36 - i * .5), 0, f + i * .04), yaw + (r('sy' + i) - .5) * .4, { w: .44, h: .56 }); if (s.sign) M.card(r('sk' + i) < .5 ? 'sack' : 'netbag', ...at((r('sx') < .5 ? -1 : 1) * (a - .36 - i * .5), 0, f + i * .04), yaw + (r('sy' + i) - .5) * .4 + PI / 2, { w: .36, h: .56, back: true }); } }
+      if (s.sign) { if (r('stack') < .5) { const n = 2 + floor(r('stn') * 3), x = (r('stx') < .5 ? -1 : 1) * (a - .36); let y = 0; for (let i = 0; i < n; i++) { const v = r('sb' + i), f = v < .3, h = .17 + r('sh' + i) * .14, [bx, by, bz] = at(x + (v - .5) * .07, y, edge + .16); M.box(bx, by, bz, yaw + (r('sj' + i) - .5) * .26, .36 + r('sw' + i) * .16, h, .34, f ? [.8, .81, .8] : v < .5 ? [.62, .6, .55] : [.4, .27, .15], { cell: f ? 'foam' : v < .5 ? 'crate' : 'carton', tint: v >= .3 && v < .5 ? TINT[floor(v * 97) % 5].map(q => min(1, q * 1.7 + .05)) : [1, 1, 1], all: true }); y += h; } } }
+      else if (r('stack') < .45) { const n = 2 + floor(r('stn') * 4), x = (r('stx') < .5 ? -1 : 1) * (a - .3); for (let i = 0; i < n; i++) box(x + (r('sj' + i) - .5) * .04, i * .3, edge + .16, .44, .295, .34, foam ? [.8, .81, .8] : [.4, .27, .15], { cell: foam ? 'foam' : 'carton', tint: [1, 1, 1] }); }
       if (r('scale') < .4 && has('scale')) M.card('scale', ...at((r('scx') - .5) * w * .5, low + rise * 2 + .12, edge - deep * 2.7), yaw, { back: true });
       // lamps on wires under the fascia
       const lamps = s.sign ? 0 : max(2, floor(w / 1.1)); for (let i = 0; i < lamps; i++) { const x = -a + w * (i + .5) / lamps, u = top - .42 - r('l' + i) * .12; box(x, u + .1, .12, .012, top - u - .1, .012, [.05, .05, .05]); box(x, u, .12, .09, .11, .09, [1, .93, .78], { lit: 1 }); }
