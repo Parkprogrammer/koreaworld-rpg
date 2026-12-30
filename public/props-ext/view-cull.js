@@ -235,6 +235,10 @@ export function cullToView(scene, mesh, { count, boxOf, plain, makeIndex, rechec
     copy(seenCount);
     sign(camera, seen); ready = true;
   }
+  // The previous packed copy already covers the tight frustum. Retain the
+  // tight count too so a stationary camera still trims an oversized copy.
+  const previous = new Float64Array(16);
+  let tight;
   function look(camera) {
     ready = false;
     if (!live.enabled || !mesh.visible || !mesh.parent) return;
@@ -246,8 +250,14 @@ export function cullToView(scene, mesh, { count, boxOf, plain, makeIndex, rechec
     }
     sidePlanes(camera.projectionMatrix.elements, camera.matrixWorldInverse.elements, mesh.matrixWorld.elements, P);
     let miss = packed === NONE;
-    const n = inView(cells, P, on, .05);
-    if (packed >= 0) for (let c = 0; c < on.length; c++) if (on[c] > had[c]) { miss = true; break; }
+    let i = 0;
+    if (!miss) while (i < 16 && P[i] === previous[i]) i++;
+    if (i !== 16) {
+      previous.set(P);
+      tight = inView(cells, P, on, .05);
+      if (packed >= 0) for (let c = 0; c < on.length; c++) if (on[c] > had[c]) { miss = true; break; }
+    }
+    const n = tight;
     // The whole mesh drawn, or a copy that has grown too large for the view (after a turn, or zoomed in): look again now and then.
     if (age >= recheck && (packed === WHOLE ? n < cells.n * .6 : n < packed * .5)) { age = 0; miss = true; }
     age++;
