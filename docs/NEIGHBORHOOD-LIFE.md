@@ -95,3 +95,28 @@ Seven considered asking about an occupation again. Two began a search. One compa
 9만 6천 명씩 세 표본에서 첫 주에 대화한 810쌍은 두 방식에서 모두 같았다. 둘째 주에도 대화가 관찰된 쌍은 전체를 교체할 때 9쌍, 절반만 교체할 때 49쌍이었다. 관찰이 이어진 횟수로, 우정이 유지된 비율은 알 수 없다.
 
 Across the three larger populations, the first week produced the same 810 talking pairs in both arms. In the next week 9 were seen speaking again under full replacement (1, 4, 4), compared with 49 under staggered replacement (14, 23, 12). This measures repeated observation. It does not establish friendship survival.
+
+### 열두 주 동안 다시 만난 사람 / Twelve weeks of return visits
+
+시민을 미리 짝짓지 않고 표본마다 같은 2만 4천 명을 84일 동안 관찰했다. 28일 실험과 같은 출발점이므로 위 표에 더하지 않는다. 31,570건의 정차 관찰에서 직접 대화 10,597건, 서로 다른 쌍 6,508쌍을 보았다.
+
+These 84-day runs start from the same three neighbourhood populations as the shorter runs. Each follows 24,000 people. They cover 31,570 stop observations and 10,597 conversations between 6,508 distinct pairs. They include the earlier weeks.
+
+| 관찰 결과 / Observation | Seed 3 | Seed 21 | Seed 42 | 합계 / Total |
+| --- | ---: | ---: | ---: | ---: |
+| 여러 날 대화한 쌍 / Pairs on multiple days | 765 | 701 | 702 | 2,168 |
+| 서로 친구로 여긴 쌍 / Ever mutual friends | 116 | 104 | 107 | 327 |
+| 4주 뒤 대화 전에도 친구였던 쌍 / Still friends before speaking after four weeks | 27 | 19 | 24 | 70 |
+| 한쪽 이상이 거리를 둔 쌍 / Avoidance on either side | 8 | 5 | 5 | 18 |
+| 서로를 잊기 전에 다시 대화한 쌍 / Resumed talking before either forgot | 5 | 4 | 1 | 10 |
+| 그 뒤 서로 친구가 된 쌍 / Mutual friends after resuming | 5 | 0 | 0 | 5 |
+| 세 사람 모임 / Distinct trios | 3 | 1 | 3 | 7 |
+| 다른 날 다시 모인 세 사람 / Trios seen together on multiple days | 0 | 0 | 0 | 0 |
+
+재회한 날 대화를 시작하기 **전과 후**를 모두 확인했다. 한쪽이라도 친구로 여기지 않았다면 4주 계산을 처음부터 다시 한다. 한때 거리를 뒀던 두 사람이 다시 만났더라도 어느 한쪽이 상대를 잊었다면 대화 재개로 세지 않는다. 친구가 된 5쌍이 갈등 전에도 친구 사이였는지는 이 집계로 알 수 없다. 관측되지 않은 사람의 관계를 추정하지 않는다.
+
+The four-week count resets if either person no longer considers the other a friend before or after an exchange. A later friendship does not imply the two people were friends before the disagreement. We cannot infer relationship outcomes outside these observations.
+
+직종을 다시 물어볼 생각을 한 37명 중 탐색을 시작한 사람은 16명이고, 그중 11명은 여유 시간에 조건을 비교했다. 11명 모두 탐색을 이어갔다. 자연 관찰에서 현직 유지와 세 사람의 재회는 확인하지 못했다.
+
+Of 37 workers who considered asking about another occupation, 16 started looking and 11 compared options during free time. All 11 kept looking. Staying put and a second group meeting remain outcomes observed only in controlled checks.
