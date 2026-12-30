@@ -99,6 +99,6 @@ export function planDeliveries(routes, options = {}) {
   const open = !startId && trips === 5;
   const seeds = early => early && open
     ? [...starts()].filter(Boolean).sort((a,b) => a.first - b.first) : starts();
-  return itinerary(itinerarySearch(deep ? seeds : starts(), trips, FRONTIER,
+  return itinerary(itinerarySearch(deep ? seeds : starts(), trips, open ? 80 : FRONTIER,
     better, links, advance, deep && canExplore, open ? 4096 : 32000), trips);
 }

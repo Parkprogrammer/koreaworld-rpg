@@ -279,3 +279,34 @@ for (const [start, date, stamped, days, gap, itinerary] of [
     assert.equal(result, count);
   }
 }
+
+// Start in the pickup district, even for a handoff across the provincial
+// border. Exercise the last day of February and the year boundary in Korea.
+for (const slug of ['wasu', 'nammyeon', 'dangye', 'jindong', 'yeonil', 'nampyeong']) {
+  const startId = 'cargo-extra-' + slug;
+  for (const now of [Date.UTC(2028, 1, 28, 15), Date.UTC(2028, 11, 30, 15)]) {
+    const settings = { startId, now, days: 21, trips: 3, transferKm: 40, totalKm: 200 };
+    const result = planDeliveries(full, settings);
+    assert.equal(result.complete, true, slug);
+    assert.equal(result.legs[0].route.id, startId);
+    assert.ok(result.totalKm <= settings.totalKm && result.daysUsed <= settings.days);
+    for (const [index, leg] of result.legs.entries()) {
+      assert.ok(leg.transferKm <= settings.transferKm);
+      if (index) assert.ok(result.legs[index - 1].deliveryDate < leg.pickupDate);
+      for (const [j, date] of [leg.pickupDate, leg.deliveryDate].entries()) {
+        assert.equal(Number(date.slice(-2)) % 5 || 5, leg.route.stops[j][4]);
+      }
+    }
+    assert.deepEqual(planDeliveries(full.toReversed(), settings), result);
+  }
+}
+
+// More early pickups must not displace the shorter Boryeong chain when
+// the Korean month rolls over between the search and the first pickup.
+{
+  const settings = { now: Date.UTC(2027, 0, 31), days: 14, trips: 5, transferKm: 60, totalKm: 180 };
+  const result = planDeliveries(full, settings);
+  assert.equal(result.newTrips, 5);
+  assert.ok(result.daysUsed < 12 || result.daysUsed === 12 && result.transferKm < 108);
+  assert.deepEqual(planDeliveries(full.toReversed(), settings), result);
+}
