@@ -7,6 +7,7 @@ const sections = [
   ['rural', '산지 장터', () => import('../rural/index.js')],
   ['islands', '섬과 항구', () => import('../islands/index.js')],
   ['trails', '여행 코스', () => import('../trails/index.js')],
+  ['postcard', '땅끝길', () => import('../postcard/index.js')],
   ['journal', '발자취', () => import('./history.js')],
 ];
 
