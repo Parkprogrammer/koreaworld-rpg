@@ -20,6 +20,7 @@ const unhungBlock=new URL('../../public/app-ext/north-unhung-block.js',import.me
 const myongsasimniBlock=new URL('../../public/app-ext/north-myongsasimni-block.js',import.meta.url).href;
 const songgokBlock=new URL('../../public/app-ext/north-songgok-block.js',import.meta.url).href;
 const sabongBlock=new URL('../../public/app-ext/north-sabong-block.js',import.meta.url).href;
+const munakBlock=new URL('../../public/app-ext/north-munak-block.js',import.meta.url).href;
 const seafront=new Set(['497,-937','497,-936','498,-936']);
 export function facade(atlas,tx,tz) {
   if((tx===236 || tx===237) && tz===-940)return samjiyon;
@@ -32,6 +33,7 @@ export function facade(atlas,tx,tz) {
   if(tx===89&&tz===-352)return myongsasimniBlock;
   if(tx===-355&&tz===-189)return songgokBlock;
   if(tx===487&&tz===-931)return sabongBlock;
+  if(tx===-118&&tz===-809)return munakBlock;
   if(atlas.fronts.some(([x,z])=>x===tx && z===tz))return shops;
   if(tx===-225 && tz===-106)return haeju;
   if(tx===-201 && tz===-316)return jangchon;
