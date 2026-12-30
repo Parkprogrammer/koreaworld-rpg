@@ -836,7 +836,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
   // Convenience stores on a narrow pavement: the ice cream chest and the water packs of the model (freezer x -1.78, water x 1.75, up to 1 m
   // off the wall) stood on the yellow guide strip or its tiles. Such a store gets a scale no other prop has, TIDY, and the vertex shader
   // above folds these goods into the wall.
-  const FRONTS = new Set(['seoul-convenience-front', 'commercial-awning', 'building-glass-canopy']);
+  const FRONTS = new Set(['seoul-convenience-front', 'commercial-awning', 'building-glass-canopy', 'market-stall-awning', 'market-standing-sign']);
   const STORE = 'seoul-convenience-front', TIDY = [.9965, .9935];
   let keep = null;
   if (importExt && coll.kindAt && coll.warmAt) importExt('keep-clear.js').then(K => { if (!disposed) { keep = K.keepClear(scene, coll); lastC = -1; } }).catch(() => {});
