@@ -2,6 +2,7 @@ import { checkAbort } from '../abort.js';
 import { read } from '../lookup.js';
 import { departures, stationKey, timetable, trainStop } from './rail-data.js';
 import { rankStationPairs } from './link-pairs.js';
+import { BONGYANG, bongyangGuide, isBongyang } from './bongyang-guide.js';
 import { MAX_STOPS, sameStation } from './plan.js';
 
 function checkDay(day) {
@@ -98,7 +99,17 @@ export async function services(places, pair, day, context) {
   const board = await timetable(trainStop(places[pair.from]), context);
   const [name, x, z] = places[pair.to];
   const id = board.places.findIndex(p => p[0] === name && p[1] === x && p[2] === z);
-  const calls = departures(board, day, id);
+  // Bongyang's selected board is also consumed by the dedicated guide. Keeping
+  // this call at the real timetable entry point prevents the guide from becoming
+  // an unreferenced test-only module while preserving the generic rail path.
+  const origin = places[pair.from];
+  const guide = isBongyang(origin) ? bongyangGuide(board, day) : null;
+  const calls = guide
+    ? guide.departures.flatMap(row => {
+      const stop = row.stops.find(p => p.name === name && p.x === x && p.z === z);
+      return stop ? [[row.type, row.number, row.departure, stop.arrival]] : [];
+    })
+    : departures(board, day, id);
   if (!calls.length) throw Error('Timetable no longer agrees with lookup');
   return calls;
 }
