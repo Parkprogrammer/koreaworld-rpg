@@ -14,7 +14,7 @@ function tiles(parent) {
     }
     const junction = element('b',tile);
     junction.setAttribute('aria-hidden','true');
-    return { tile, branches, junction };
+    return { tile, branches, junction, mask:0, wet:null };
   });
 }
 
@@ -38,20 +38,30 @@ export function showBoard(parent, area, row, active, leave) {
 
   function draw() {
     const complete = round.wet.size === size;
-    hint.disabled = complete;
-    cells.forEach(({tile,branches,junction},i) => {
-      const mask = round.board[i];
-      const wet = round.wet.has(i);
+    if (hint.disabled !== complete) hint.disabled = complete;
+    const board = round.board, connected = round.wet;
+    cells.forEach((cell,i) => {
+      const { tile, branches, junction } = cell;
+      const mask = board[i];
+      const wet = connected.has(i);
       const locked = !i || mask === 15;
+      // Completion and restart can change controls even on unchanged tiles.
+      const disabled = complete || locked;
+      if (tile.disabled !== disabled) tile.disabled = disabled;
+      if (mask === cell.mask && wet === cell.wet) return;
       const state = !i ? tr('물 공급원') : wet ? tr('물길 연결') : tr('연결 전');
       const exits = [];
-      for (const [d,arm] of branches.entries()) {
-        arm.hidden = !(mask & (1 << d));
-        if (!arm.hidden) exits.push(labels[d]);
+      for (let d=0; d<4; d++) {
+        const bit = 1 << d;
+        if (!cell.mask || ((mask ^ cell.mask) & bit)) branches[d].hidden = !(mask & bit);
+        if (mask & bit) exits.push(labels[d]);
       }
-      junction.textContent = !i ? 'S' : wet ? '●' : '○';
-      tile.dataset.wet = String(wet);
-      tile.disabled = complete || locked;
+      if (wet !== cell.wet) {
+        junction.textContent = !i ? 'S' : wet ? '●' : '○';
+        tile.dataset.wet = String(wet);
+      }
+      cell.mask = mask;
+      cell.wet = wet;
       const coords = (Math.floor(i/side)+1)+', '+(i%side+1);
       tile.setAttribute('aria-label',[coords,state,exits.join(' '),locked ? tr('고정') : tr('시계 방향 회전')].join(' / '));
     });
