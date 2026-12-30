@@ -3,12 +3,12 @@
 // articles of mediahub.seoul.go.kr 2013622, 2018145, 2007137: the low wall of grey stone under a cap of tiles, the railing with blue posts and
 // white curved rails, rainbow and blue parasols, striped awnings, books in stacks, the yellow letters on the road.
 // Which stall stands where, and how many heaps, is an estimate (추정).
-import { sheet, paint, builder, goods, stock, uv } from './dongmyo-goods.js';
+import { sheet, paint, builder, goods, stock, uv, part } from './dongmyo-goods.js';
 import { streetState, walkOnly, dayOf } from './dongmyo-core.js';
 import { frame, stand, parts, walls, clearCars, inRoad, each } from './dongmyo-site.js';
 export const S = frame([3507.7, -750.4], [.4118, .9113]); // s: metres south along the wall, d: metres from the wall towards the shops
 // posts of the wall as the shrine's model has them, and the height under its eaves there
-const POSTS = [[-5.4, 28.65], [4.2, 28.41], [13.6, 28.21], [13.61, 29.4], [23, 29.19], [32.5, 29.18], [32.51, 28.5], [41.9, 28.17], [51.3, 27.59], [60.7, 27.1], [70.2, 26.6], [79.6, 26.1], [89, 25.89], [98.8, 25.65]];
+const POSTS = [[-5.4, 28.65], [4.2, 28.41], [13.65, 28.21], [23, 29.18], [32.5, 29.17], [41.9, 28.17], [51.3, 27.59], [60.7, 27.1], [70.2, 26.6], [79.6, 26.1], [89, 25.89], [98.8, 25.65]];
 const eave = s => { let i = 1; while (i < POSTS.length - 1 && POSTS[i][0] < s) i++; const [a, p] = POSTS[i - 1], [b, q] = POSTS[i]; return p + (q - p) * (s - a) / (b - a); };
 const RAIN = [0xc8352e, 0xe8b530, 0x3f8f4e, 0x2f62ad, 0xe8e6de, 0xd8732c], BLUE = [0x2450a4], STRIPE = [0x3a6fb0, 0xeceae2], TEAL = [0x2c8a86, 0xe6e4da], RED = [0xb8434a, 0xe9e0d6];
 // stalls on the kerb: s, width, what, cover
@@ -20,7 +20,7 @@ export const STALLS = [
 // heaps under the wall at weekends: s, width, and what
 export const HEAPS = [[2, 3], [6.4, 2.8], [10.4, 2.6, 'shoes'], [14.4, 3], [18.8, 3], [23.2, 2.6], [27.2, 3, 'shoes'], [31.6, 3], [36, 2.8], [40, 2.4, 'junk'], [44, 3], [64.6, 3], [69, 2.8], [73.2, 2.8, 'shoes'], [77.4, 3], [81.6, 2.6], [85.6, 2.6, 'junk'], [89.6, 2.8]].map(([s, w, what = 'heap'], i) => ({ id: 'h' + i, s, w, what, d: 3.0 }));
 export const RACKS = [[4.2, 1.6], [12.4, 1.8], [16.6, 1.6], [21, 1.8], [33.8, 1.7], [42, 1.5], [66.8, 1.7], [75.4, 1.7], [83.6, 1.6]];
-const BUNDLES = [[0, 2.6, 0x5d6f86], [8, 3, 0x8b9094], [19, 3.2, 0x2f59a0], [30, 2.6, 0x7d8a7a], [43, 3.2, 0x8b9094], [67, 2.8, 0x2f59a0], [79, 3, 0x737a80], [88, 2.4, 0x5d6f86]];
+const BUNDLES = [[0, 2.6, 0x8199b8], [8, 3, 0xb9bec2], [19, 3.2, 0x4676c0], [30, 2.6, 0xa9b8a4], [43, 3.2, 0xb9bec2], [67, 2.8, 0x4676c0], [79, 3, 0xa2a9b0], [88, 2.4, 0x8199b8]];
 
 export function* street(K, { night }) {
   const { THREE } = K, T = builder(THREE), M = goods(T), Q = parts(T), solid = { always: [], few: [], full: [], shut: [], open: [] }, spots = { open: [], full: [] }, men = { open: [], full: [] };
@@ -30,7 +30,7 @@ export function* street(K, { night }) {
   yield* Q.add('always', () => {
     // the stone face of the wall towards the street, over the plaster of the palace model
     T.at(0, 0, 0); const p = (s, y, d) => { const [x, z] = S.P(s, d); return [x, y, z]; };
-    for (let i = 1; i < POSTS.length; i++) { const [a, b] = [POSTS[i - 1][0], POSTS[i][0]]; if (b - a < 1) continue; const n = Math.ceil((b - a) / 3.2); for (let k = 0; k < n; k++) { const s = a + (b - a) * k / n, e = a + (b - a) * (k + 1) / n, f = q => .045 - .0029 * q, g = q => gy(q, .5) - .12; T.quad([p(s, g(s), f(s)), p(e, g(e), f(e)), p(e, eave(e - .03) + .03, f(e)), p(s, eave(s + .03) + .03, f(s))], 0xf2f0ea, uv('stone')); } }
+    for (let i = 1; i < POSTS.length; i++) { const [a, b] = [POSTS[i - 1][0], POSTS[i][0]]; if (b - a < 1) continue; const n = Math.ceil((b - a) / 2.1); for (let k = 0; k < n; k++) { const s = a + (b - a) * k / n, e = a + (b - a) * (k + 1) / n, f = q => .045 - .0029 * q, g = q => gy(q, .5) - .12; T.quad([p(s, g(s), f(s)), p(e, g(e), f(e)), p(e, eave(e - .03) + .03, f(e)), p(s, eave(s + .03) + .03, f(s))], 0xffffff, part('stone', 0, 0, 1, 1)); } }
     // the railing on the kerb: blue posts, three white rails that hang like garlands
     for (let s = -5; s < 98; s += 2.4) { if (s > 48 && s < 61) continue; const e = s + 2.4, A = gy(s, 1.75), B = gy(e, 1.75); at(s, 1.75, 1, .4); T.turn(0x2456a8, 0, 0, 0, [[.05, 0], [.05, 1.0], [0, 1.03]], 5); T.turn(0xe6e3da, 0, .8, 0, [[.053, 0], [.053, .07]], 5); T.at(0, 0, 0); if (e > 98 || e > 48 && s < 48) continue; for (const [h, dip] of [[.94, .13], [.68, .1], [.42, .07]]) { const m = p((s + e) / 2, (A + B) / 2 + h - dip, 1.75); T.bar(0xe9e9e4, p(s, A + h, 1.75), m, .017, 3).bar(0xe9e9e4, m, p(e, B + h, 1.75), .017, 3); } }
     // letters on the road
@@ -41,17 +41,17 @@ export function* street(K, { night }) {
 
   const cover = (q, o) => { const { top, hex, w } = q; if (top === 'tent') { M.tent(0, 0, w, 2.2, hex); for (const x of [-w / 2 + .15]) T.quad([[x, .1, -1], [x, .1, .6], [x, 2, .6], [x, 2, -1]], hex, uv('tarp')); } else if (top === RED) M.awning(0, -.9, .95, w + .3, RED, 2.45, 2.2), T.bar(0xb9bcbf, [-w / 2, 0, -.85], [-w / 2, 2.4, -.85], .02).bar(0xb9bcbf, [w / 2, 0, -.85], [w / 2, 2.4, -.85], .02); else if (top) M.parasol(w * .12, -.25, w * .52, top, 2.1 + (q.s % 3) * .06, .05); };
   T.drape((x, z, y) => { const g = K.ground(x, z, y); return Math.abs(g - y) < .5 ? g : y; });
-  yield* Q.add('open', () => each(STALLS, (q, i) => { const o = q.o = at(q.s, q.d, -1, q.w); cover(q, o); stock(T, M, q, i, o); if (i % 3 === 1) M.chair(q.w * .3, -1.35, [0xd8452f, 0xdcdcd6, 0x2f5a9a][i % 9 / 3 | 0], 0); else M.stool(-q.w * .3, -1.4, [0xb3322c, 0x2f5a9a, 0xd8d4c8][i % 3]);
+  yield* Q.add('open', () => each(STALLS, (q, i) => { const o = q.o = at(q.s, q.d, -1, q.w); cover(q, o); stock(T, M, q, i, o); if (i % 3 === 1) M.chair(q.w * .3, -1.38, 0, 0); else M.stool(-q.w * .3, -1.4, [0xc0392f, 0x3a6cb0, 0xe6e2d8][i % 3]);
     solid.open.push(o.block(q.w, 1.3, .9, -.15)); const [hx, hz] = o.W(.2, .7), [x, z] = o.W(.2, 1.35), [mx, mz] = o.W(-.1, -1.35);
     men.open.push({ id: q.id, x: mx, y: K.ground(mx, mz), z: mz, yaw: o.yaw, trade: q.what === 'toast' ? 'food' : ['clothes', 'shoes', 'hats', 'bags'].includes(q.what) ? 'cloth' : 'goods' });
     if (q.what === 'clothes') spots.open.push({ id: q.id, who: q.id, kind: 'heap', x, z, y: o.y, hx, hz, hy: .75, r: 1.7 }); if (q.what === 'toast') spots.open.push({ id: q.id, who: q.id, kind: 'food', x, z, y: o.y, r: 1.7, icon: '🍞', dish: '계란 토스트', won: 1000, after: '설탕 솔솔 뿌린 토스트, 천 원에 든든해요.' }); }));
-  yield* Q.add('full', function* () { yield* each(HEAPS, (q, i) => { const o = q.o = at(q.s, q.d, 1, q.w); if (q.what === 'heap') { M.heap(0, 0, q.w, 1.5, .5 + (i % 3) * .08, i + 1, { rug: [0x2f5aa0, 0xb03a35, 0x3f7f5a, 0x8a8f94][i % 4] }); M.card(i % 3 ? 'c1000' : 'c2000', q.w * .28, .5, -.25, .55); } else if (q.what === 'shoes') M.shoes(0, 0, q.w, 1.4, i, 0, 0xb03a35), M.card('c5000', q.w * .3, .1, -.7, .5); else M.junk(0, 0, q.w, 1.4, i, 0, 0, 9);
-      if (i % 3 !== 1) M.stool(-q.w / 2 - .35, -.35, [0x2f5a9a, 0xb3322c, 0xd8d4c8][i % 3], .34); const [mx, mz] = o.W(-q.w / 2 - .35, -.35), [x, z] = o.W(.2, 1.2), [hx, hz] = o.W(.2, .55);
+  yield* Q.add('full', function* () { yield* each(HEAPS, (q, i) => { const o = q.o = at(q.s, q.d, 1, q.w); if (q.what === 'heap') { M.heap(0, 0, q.w, 1.5, .6 + (i % 3) * .1, i + 1, { rug: [0x4a78bc, 0xc0504a, 0x55997a, 0xa9adb0][i % 4], loose: 4 }); M.card(['c1', 'c2', 'c3', 'c5'][i % 4], q.w * .22, .3, .1, .44, (i % 3 - 1) * .3, .34); } else if (q.what === 'shoes') M.shoes(0, 0, q.w, 1.4, i, 0, 0xc0504a), M.card('c4', q.w * .3, 0, -.72, .42, 0, .3); else M.junk(0, 0, q.w, 1.4, i, 0, 0xffffff, 30), M.card('c10', q.w * .36, 0, -.7, .42, 0, .3);
+      if (i % 3 !== 1) M.stool(-q.w / 2 - .35, -.35, [0x3a6cb0, 0xc0392f, 0xe6e2d8][i % 3], .34); const [mx, mz] = o.W(-q.w / 2 - .35, -.35), [x, z] = o.W(.2, 1.2), [hx, hz] = o.W(.2, .55);
       men.full.push({ id: q.id, x: mx, y: K.ground(mx, mz), z: mz, yaw: o.yaw, trade: q.what === 'junk' ? 'goods' : 'cloth', ...(i % 3 !== 1 && { seat: .34 }) }); if (q.what === 'heap') spots.full.push({ id: q.id, who: q.id, kind: 'heap', x, z, y: o.y, hx, hz, hy: .4, r: 1.9 }); solid.full.push(o.block(q.w - .5, .8, .3)); });
     for (const [s, l] of RACKS) { const o = at(s, 2.35, 1, l); M.rack(0, 0, l, s | 0, { h: 1.6 }); solid.full.push(o.block(l, .5, 1.6)); } });
   // what stays out at night, wrapped up: the stalls, and bundles against the railing
-  yield* Q.add('shut', () => each(STALLS, (q, i) => { const o = at(q.s, q.d + .1, -1, q.w), h = .8 + (i % 4) * .14; M.tarp(0, -.1, q.w * .92, 1.35, h, [0x2f59a0, 0x7d8488, 0x3f5f52, 0x8f969a, 0x2f59a0][i % 5], i + 2); if (Array.isArray(q.top) && q.top !== RED) { T.bar(0xd3d5d7, [q.w * .4, .05, -.95], [q.w * .4, 2.3, -.95], .02, 5); T.turn(q.top[0], q.w * .4, .95, -.95, [[.05, 0], [.1, .15], [.05, 1.25], [0, 1.4]], 7); } solid.shut.push(o.block(q.w * .8, 1, h - .1, -.1)); }));
-  yield* Q.add('bundle', () => each(BUNDLES, ([s, w, hex], i) => { const o = at(s, 2.55, 1, w); M.tarp(0, 0, w, 1.15, .85 + (i % 3) * .16, hex, i + 31); if (i % 2) M.crate(w / 2 + .25, 0, .1, [0xe0a51e, 0x3f9a55][i / 2 % 2 | 0], .2), M.crate(w / 2 + .22, .3, .08, 0x2f62ad, -.1); solid.shut.push(o.block(w * .85, .9, .8)); solid.few.push(o.block(w * .85, .9, .8)); }));
+  yield* Q.add('shut', () => each(STALLS, (q, i) => { const o = at(q.s, q.d + .1, -1, q.w), h = .8 + (i % 4) * .14; M.tarp(0, -.1, q.w * .92, 1.35, h, [0x4676c0, 0xa4abb0, 0x5c8a76, 0xb4babd, 0x4676c0][i % 5], i + 2); if (Array.isArray(q.top) && q.top !== RED) { T.bar(0xd3d5d7, [q.w * .4, .05, -.95], [q.w * .4, 2.3, -.95], .02, 5); T.turn(q.top[0], q.w * .4, .95, -.95, [[.05, 0], [.11, .15], [.085, .6], [.05, 1.25], [0, 1.4]], 9, 'canvas'); } solid.shut.push(o.block(q.w * .8, 1, h - .1, -.1)); }));
+  yield* Q.add('bundle', () => each(BUNDLES, ([s, w, hex], i) => { const o = at(s, 2.55, 1, w); M.tarp(0, 0, w, 1.15, .85 + (i % 3) * .16, hex, i + 31); if (i % 2) M.crate(w / 2 + .25, 0, .1, [0xe9bd3e, 0x5cb377][i / 2 % 2 | 0], .2), M.crate(w / 2 + .22, .3, .08, 0x4a7fd0, -.1); solid.shut.push(o.block(w * .85, .9, .8)); solid.few.push(o.block(w * .85, .9, .8)); }));
   const mesh = K.show(Q.finish('market-dongmyo-street', mat)); let state = '', walk = null; const W = walls();
   const cars = clearCars(THREE, (x, z) => { const [s, d] = S.of(x, z); return s > -8 && s < 104 && d > -1 && d < 11; });
   return {

@@ -9,4 +9,5 @@ Left: before (`613e31560`). Right: after, on a Saturday. All pictures are from t
 | `weekday` | 평일 오후. 담장 앞은 비고 노점만 / a weekday afternoon, stalls only |
 | `folk-front`, `folk-street`, `folk-e` | 난계로28길, 풍물시장 앞의 파라솔과 천막 / parasols and tents before the Folk Flea Market |
 | `night`, `closed` | 해 진 뒤 장사할 때와 문 닫은 뒤 / after dark while open, and closed |
-| `hall-ground`, `hall-red`, `hall-youth-street`, `hall-food` | 풍물시장 안 1층, 빨강동, 청춘1번가, 식당가 / inside: ground floor, red part, Youth 1st Street, food court |
+| `hall-ground`, `hall-red`, `hall-green` | 풍물시장 안 1층: 입구, 빨강동, 초록동 / inside, ground floor: entrance, red and green parts |
+| `hall-youth-street`, `hall-tea-room`, `hall-food` | 2층: 청춘1번가의 레코드방과 사진관, 다방, 식당가 / upstairs: Youth 1st Street and the food court |

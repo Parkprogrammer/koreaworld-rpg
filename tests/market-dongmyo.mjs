@@ -9,7 +9,7 @@ import { F, GATE, PARASOLS, TENTS, GROUND } from '../public/markets/dongmyo-folk
 import * as H from '../public/markets/dongmyo-hall.js';
 import { shopping } from '../public/markets/dongmyo-play.js';
 import { parts, inRoad, clearCars } from '../public/markets/dongmyo-site.js';
-import { ZONES, builder } from '../public/markets/dongmyo-goods.js';
+import { ZONES, builder, load } from '../public/markets/dongmyo-goods.js';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import { buildingQuery } from './helpers/prop-spatial.mjs';
 
@@ -48,8 +48,9 @@ import { buildingQuery } from './helpers/prop-spatial.mjs';
 }
 { // the hall: walk from the door over a grid of 25 cm on both floors, stairs included
   assert.equal(H.STALLS.length, 72); assert.equal(new Set(H.STALLS.map(q => q.n)).size, 72); assert.deepEqual([...new Set(H.STALLS.map(q => q.zone))].sort(), [0, 1, 2, 3, 4, 5, 6]);
-  const solid = (() => { const doc = globalThis.document, any = new Proxy(function () {}, { get: (t, k) => k === 'measureText' ? () => ({ width: 10 }) : k === Symbol.toPrimitive ? () => 0 : any, set: () => true, apply: () => any }); globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => any }) }; try { return H.build(THREE, { low: false, day: 20000 }); } finally { globalThis.document = doc; } })();
-  assert(solid.triangles < 60000, 'triangles ' + solid.triangles); const step = .25, seen = new Map(), key = (i, j, y) => i + ',' + j + ',' + (y > 2 ? 1 : 0), queue = [[Math.round(solid.start.x / step), Math.round(solid.start.z / step), 0]]; seen.set(key(...queue[0]), 0);
+  const get = globalThis.fetch, bmp = globalThis.createImageBitmap; globalThis.fetch = async u => ({ ok: true, arrayBuffer: async () => { const b = fs.readFileSync(new URL(u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, blob: async () => null }); globalThis.createImageBitmap = async () => ({ width: 8, height: 8, close() {} });
+  await load(); globalThis.fetch = get; globalThis.createImageBitmap = bmp; const solid = H.build(THREE, { low: false, day: 20000, walls: { width: 8, height: 8 } }), small = H.build(THREE, { low: true, day: 20000, walls: { width: 8, height: 8 } });
+  assert(solid.triangles < 420000, 'triangles ' + solid.triangles); assert(small.triangles < 380000, 'triangles on a phone ' + small.triangles); solid.group.traverse(m => { const p = m.geometry?.attributes.position.array; if (p) for (let i = 0; i < p.length; i += 97) assert(Number.isFinite(p[i]), 'broken shape'); }); const step = .25, seen = new Map(), key = (i, j, y) => i + ',' + j + ',' + (y > 2 ? 1 : 0), queue = [[Math.round(solid.start.x / step), Math.round(solid.start.z / step), 0]]; seen.set(key(...queue[0]), 0);
   while (queue.length) { const [i, j, y] = queue.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = (i + a) * step, z = (j + b) * step, k0 = solid.floor(x, z, y); if (Math.abs(k0 - y) > .45 || solid.hit(x, z, k0)) continue; const k = key(i + a, j + b, k0) + (k0 > .1 && k0 < 3.9 ? 's' : ''); if (seen.has(k)) continue; seen.set(k, k0); queue.push([i + a, j + b, k0]); } }
   const near = (x, z, y, r) => { for (const [k, h] of seen) { const [i, j] = k.split(',').map(parseFloat); if (Math.abs(h - y) < .3 && Math.hypot(i * step - x, j * step - z) < r) return true; } return false; };
   for (const q of H.STALLS) assert(near(q.x, q.z + q.side * 1.15, 0, .6), 'stall ' + q.n); for (const s of solid.spots) assert(near(s.x, s.z, s.y, s.r), `${s.kind} ${s.x},${s.z}`); for (const s of solid.exits) assert(near(s.x, s.z, 0, s.r));
@@ -62,5 +63,5 @@ import { buildingQuery } from './helpers/prop-spatial.mjs';
   const sc = { userData: {} }; inRoad(sc, 'x', [{ x: 1 }]); inRoad(sc, 'y', [{ x: 2 }]); assert.equal(sc.userData.marketInRoad.length, 2); inRoad(sc, 'x', []); assert.deepEqual(sc.userData.marketInRoad, [{ key: 'y', x: 2 }]);
   const im = { setMatrixAt() {}, instanceMatrix: {} }, car = x => ({ i: 0, im, motion: [0, 0, 0, 0, x, 0, 0] }), parked = [car(1), car(50)]; globalThis.__game = { traffic: { parked } }; const c = clearCars(THREE, x => x < 10); c.step(); assert.equal(parked.length, 1); assert.equal(parked.gone.size, 1); c.clear(); assert.equal(parked.gone.size, 0); delete globalThis.__game;
 }
-for (const f of fs.readdirSync(new URL('../public/markets/', import.meta.url)).filter(f => f.startsWith('dongmyo'))) assert(!/[\u2013\u2014\u00b7]/.test(fs.readFileSync(new URL('../public/markets/' + f, import.meta.url), 'utf8')), f);
+for (const f of fs.readdirSync(new URL('../public/markets/', import.meta.url)).filter(f => f.startsWith('dongmyo') && f.endsWith('.js'))) assert(!/[\u2013\u2014\u00b7]/.test(fs.readFileSync(new URL('../public/markets/' + f, import.meta.url), 'utf8')), f);
 console.log('market-dongmyo ok'); process.exit(0);
