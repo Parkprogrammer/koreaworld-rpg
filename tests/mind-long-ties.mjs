@@ -224,11 +224,11 @@ assert.equal(nextChoice(3), id(50));
 // The offline report must distinguish a remembered friend from a bond
 // that drops below threshold before the return visit restores it.
 {
-  function report(days) {
-    const input = days.map(day => {
+  function report(days, groups) {
+    const input = days.map((day, index) => {
       const t = day * 24 + 12;
-      return JSON.stringify([t * 3600, [5, 2].map((n, i) => ({
-        ...stop(n, t), age: i ? 21 : 58, job: '회사원',
+      return JSON.stringify([t * 3600, (groups?.[index] ?? [5, 2]).map((n, i) => ({
+        ...stop(n, t), age: groups ? 39 : i ? 21 : 58, job: '회사원',
       }))]);
     }).join('\n');
     return spawnSync(process.execPath, ['research/nationsim/client/summarize-neighborhood.mjs', 'follow', '3'],
@@ -242,6 +242,15 @@ assert.equal(nextChoice(3), id(50));
     assert.equal(counts.everMutualFriends, 1);
     assert.equal(counts.friendsFourWeeksLater, lasting);
   }
+  // Two follow-up conversations around a second group meeting. Each
+  // count belongs to the same trio, whichever person spoke first.
+  const groups = [[5, 2], [5, 6], [2, 6], [5, 2, 6], [5, 2], [5, 2, 6], [2, 6]];
+  const run = report(groups.map((_, i) => i), groups);
+  assert.equal(run.status, 0, run.stderr);
+  const counts = JSON.parse(run.stdout);
+  assert.equal(counts.gatherings, 2);
+  assert.equal(counts.triosWithCatchup, 1);
+  assert.equal(counts.triosOnMultipleDays, 1);
   const replay = report([0, 0]);
   assert.notEqual(replay.status, 0);
   assert.match(replay.stderr, /Expected increasing sample times/);

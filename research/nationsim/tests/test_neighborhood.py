@@ -176,12 +176,18 @@ def test_present_activities_control_detours_and_only_public_fields_leave_the_ser
         assert answer["mind"]["circle"] == "known"
         assert answer["mind"]["companion"] and "apart" not in answer["mind"]
         assert "PRIVATE" not in json.dumps(answer)
+        for circle, event in (("known", "catchup"), ("together", "reunion")):
+            for value in ("catchup", "reunion", {"peer": "PRIVATE", "at": 12}):
+                reply = b.l3_finish(person, {**snap, "circle": circle, "circleEvent": value})
+                assert reply["mind"].get("circleEvent") == (event if value == event else None)
+                assert "PRIVATE" not in json.dumps(reply)
         for choice in ("pursue", "stay", "hired"):
             decision = {"stage": "seek", "field": "판매", "reason": "pay", "preference": choice}
             reply = b.l3_finish(person, {**snap, "career": decision})
             assert reply["mind"]["career"].get("preference") == (None if choice == "hired" else choice)
-        bad = b.l3_finish(person, {**snap, "career": {**actual, "stage": "hired"}, "circle": "PRIVATE"})
-        assert "circle" not in bad["mind"] and "career" not in bad["mind"]
+        bad = b.l3_finish(person, {**snap, "career": {**actual, "stage": "hired"},
+                                   "circle": "PRIVATE", "circleEvent": "catchup"})
+        assert not {"circle", "circleEvent", "career"}.intersection(bad["mind"])
         assert talk.occupation_label(["3_사무"], 255) == ""
         assert talk.occupation_label(["판매"], 0) == "판매"
         b._used.add((3, 1))

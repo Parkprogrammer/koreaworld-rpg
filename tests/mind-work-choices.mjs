@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // Hold stops and people fixed, vary only their history and working conditions.
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { MindService } from '../research/seoulsim/society/mind-service.mjs';
 import { circleScore } from '../research/seoulsim/society/shared-circle.mjs';
 import { atStop, observeVisit, sharedMinutes } from '../research/seoulsim/society/shared-plans.mjs';
@@ -60,12 +63,13 @@ for (const bad of [
 ]) assert.equal(readWorkChoice(a.id, bad), undefined);
 a.workChoice = readWorkChoice(a.id, row);
 meet([b, a], 108);
-const choice = activeWorkChoice(a, 108);
+const choice = structuredClone(activeWorkChoice(a, 108));
 assert.equal(choice.stage, 'seek');
 assert.equal(choice.peer, b.id);
 assert.equal(activeWorkChoice(a, choice.until), null);
 meet([a, b], 132);
-assert.deepEqual(a.workChoice, choice, 'another chat cannot extend the deadline indefinitely');
+assert.equal(a.workChoice.at, choice.at);
+assert.equal(a.workChoice.until, choice.until, 'another chat cannot extend the deadline indefinitely');
 assert.deepEqual([a.p, b.p], original, 'no changes to pay, current work or schedule');
 
 // One side withdraws. The other side still feels close but loses the lead.
@@ -84,6 +88,16 @@ assert.equal(activeWorkChoice(a, 180), null);
 const local = worker(10, '기능원', 16), contact = worker(11, '사무', 1);
 becomeFriends(local, contact);
 assert.equal(local.workChoice.reason, 'commute');
+{
+  const [x, y] = structuredClone([local, contact]);
+  x.psyche.traits.openness = 0.9;
+  x.psyche.lonely = false;
+  meet([x, y], 84);
+  assert.equal(x.workChoice.reason, 'commute');
+  y.p.workSample.workX = 13;
+  meet([x, y], 108);
+  assert.equal(x.workChoice.reason, 'fit', 'the commute is no longer the main advantage');
+}
 contact.p.workSample.workX = 40;
 meet([local, contact], 84);
 assert.equal(activeWorkChoice(local, 84), null, 'the new commute is too long');
@@ -133,6 +147,62 @@ for (const x of [staying, looking, unsure]) {
   assert.deepEqual(restored, x.workChoice);
   assert.equal(x.p.job, '회사원');
   assert.equal(x.p.inc, 340);
+}
+
+// No injected lead values. The fourth exchange makes the same suggestion
+// more credible. The fifth can reveal a longer commute or new tension.
+{
+  const person = worker(70, '서비스'), source = worker(71, '사무'), other = worker(72, '사무', 50);
+  for (const t of [12, 36]) {
+    meet([person, source], t);
+    meet([person, other], t + 2);
+  }
+  person.psyche.lonely = false;
+  Object.assign(person.psyche.traits, { openness: 0.29, conscientiousness: 0.92 });
+  function research(x) {
+    x.mood = 0;
+    x.psyche.stress = x.psyche.lonely = false;
+    x.p.stopKind = 'leisure';
+    stop(x, 100);
+    x.p.stopKind = 'shop';
+    assert.equal(x.workChoice.check, 100);
+    return preference(x, 101);
+  }
+  meet([person, source], 60);
+  assert.equal(research(structuredClone(person)), 'stay');
+  meet([person, source], 84);
+  meet([person, other], 86);
+  assert.equal(research(person), 'pursue');
+  const lead = structuredClone(person.workChoice);
+  assert.equal(lead.review, other.id);
+  assert.equal(seeksAdvice(person, other, 132), true);
+  for (const condition of ['commute', 'tension']) {
+    const [x, y] = structuredClone([person, source]);
+    if (condition === 'commute') y.p.workSample.workX = 7;
+    else {
+      Object.assign(x.opinions, { tax: 1, jobs: 1 });
+      Object.assign(y.opinions, { tax: -1, jobs: -1 });
+      y.psyche.na = 5;
+    }
+    stop(y, 107);
+    assert.deepEqual(x.workChoice, lead, 'observation alone cannot revise a decision');
+    assert.equal(meet([x, y], 108).pairs, 1);
+    assert.ok(relationship(y, x.id, 108).friend);
+    assert.equal(preference(x, 108), 'stay', condition);
+    assert.ok(x.workChoice.value < lead.value);
+    assert.deepEqual(x.workChoice, { ...lead, value: x.workChoice.value });
+    assert.equal(seeksAdvice(x, other, 132), false);
+  }
+  // A source now working in another field no longer supports the old
+  // suggestion. The new lead starts without that search's endorsements.
+  Object.assign(source.p.workSample, { ksco: '판매', workX: 8 });
+  meet([person, source], 108);
+  assert.equal(person.workChoice.field, '판매');
+  assert.ok(person.workChoice.value < lead.value);
+  assert.equal(person.workChoice.stage, 'ask');
+  assert.equal(person.workChoice.at, 108);
+  assert.equal(person.workChoice.check, undefined);
+  assert.equal(person.workChoice.review, undefined);
 }
 
 // The search lasts from minute zero through minute eight. A dinner
@@ -253,6 +323,12 @@ assert.equal(activeWorkChoice(seeker, 228).stage, 'seek');
 assert.equal(seeksAdvice(seeker, colleague, 252), false);
 meet([seeker, colleague], 252);
 assert.equal(seeksAdvice(seeker, colleague, 276), false);
+const reviewed = structuredClone(seeker.workChoice);
+assert.equal(reviewed.review, 'done');
+close.p.workSample.workX = 8;
+meet([seeker, close], 276);
+assert.ok(seeker.workChoice.value < reviewed.value);
+assert.deepEqual(seeker.workChoice, { ...reviewed, value: seeker.workChoice.value });
 
 // A real server card overrides the browser fallback. An unavailable one
 // cannot silently change occupation. Missing fields never reuse older cells.
@@ -348,5 +424,33 @@ assert.ok(['stay','pursue'].includes(later.career.preference));
 assert.match((await ms.chat(seekerId, 132, 'What about your job?')).reply, /openings|switch/);
 assert.equal(ms.mind(seekerId).p.job, '회사원');
 assert.match((await ms.chat(seekerId, 132, '이직해요?')).reply, /친구 얘길 듣고/);
+
+// Replaying a visit after a restart cannot be counted as another review.
+{
+  const profiles = km => Object.fromEntries(ids.map((id, i) => [id, {
+    ...freeTime(156, { stopKind: 'shop' }), ...worker(i + 3, i ? '사무' : '판매', i ? km : 4).p,
+  }]));
+  const old = structuredClone(ms.mind(seekerId).workChoice);
+  await ms.tick(156, ids, profiles(8));
+  assert.deepEqual(ms.mind(seekerId).workChoice, old);
+  for (const m of ms.hot.values()) for (const topic of TOPIC_IDS) m.opinions[topic] = 0;
+  assert.equal(ms.socialTick(156).pairs, 1);
+  const updated = structuredClone(ms.mind(seekerId).workChoice);
+  assert.ok(updated.value < old.value);
+  assert.equal(updated.check, old.check);
+  const dir = mkdtempSync(join(tmpdir(), 'mind-work-'));
+  try {
+    const file = join(dir, 'minds.jsonl');
+    ms.save(file);
+    const restarted = new MindService({ personaCorpusPath: null });
+    restarted.load(file);
+    assert.deepEqual(restarted.mind(seekerId).workChoice, updated);
+    await restarted.tick(156, ids, profiles(4));
+    assert.equal(restarted.socialTick(156).pairs, 0);
+    assert.deepEqual(restarted.mind(seekerId).workChoice, updated);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 console.log('mind-work-choices ok');

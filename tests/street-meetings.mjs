@@ -526,6 +526,18 @@ for (const mode of ['complete','interrupted','expired','other']) {
     assert.match(describe(story,topic,false),/지금 셋이서/);
     assert.equal(await server.neighborFacts(same[1].npc,topic),undefined);
     assert.deepEqual(sent,[[44,1200]],'only the ID and timeout, only the primary citizen');
+    for (const [circle, circleEvent, ko, en] of [
+      ['together','reunion',/두 분을 또 만났어요/,/same two neighbors again/],
+      ['known','catchup',/오늘은 그중 한 분이랑/,/one of them today/],
+      ['known','reunion',/얼마 전 함께/,/two neighbors recently/],
+      ['together','catchup',/다들 시간이 맞았/,/all three of us/],
+    ]) {
+      feed.ask = async () => ({id:44,mind:{...embedded,circle,circleEvent}});
+      const facts = await server.neighborFacts(same[0].npc,topic);
+      assert.match(describe(facts,topic,false),ko);
+      assert.match(describe(facts,topic,true),en);
+    }
+    feed.ask = async () => ({id:44,mind:embedded});
     assert.equal(describe({career:{field:'secret',stage:'seek',reason:'pay'}},'career',true),undefined);
     const main = await server.nsTalk(44);
     assert.equal(main.npc.sim.mind,embedded);

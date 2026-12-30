@@ -2,6 +2,9 @@
 // End-to-end choices in the mind service. Time and the opportunity to meet
 // are controlled. The service chooses partners; the test never creates ties.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { MindService } from '../research/seoulsim/society/mind-service.mjs';
 import { runSocialRound } from '../research/seoulsim/society/social-loop.mjs';
 import { relationship, saveBonds } from '../research/seoulsim/society/shared-ties.mjs';
@@ -141,6 +144,47 @@ for (const [dx, dz] of [[0, 0], [1, 1], [3, 0]]) for (const introduce of [false,
   }
 }
 
+// An older conversation can expire the day after the three meet.
+// Keep the fact that they took a break, never a new introduction or
+// friendship credit. The two who met first have not spoken for 13 days.
+{
+  const ms = make();
+  for (const [d, pair] of [[1, [2, 3]], [3, [1, 3]], [10, [1, 2]]]) {
+    await visit(ms, d, pair);
+    assert.equal(choose(ms, d).pairs, 1);
+  }
+  await visit(ms, 14);
+  assert.equal(choose(ms, 14).gatherings, 1);
+  const [, b, c] = keys.map(k => ms.hot.get(k));
+  assert.equal(relationship(b, c.id, at(14)).last, at(1));
+  const saved = keys.map(k => saveBonds(ms.hot.get(k)));
+  for (const k of keys) ms.demote(k);
+  await visit(ms, 15, abc, {}, 60);
+  const residents = keys.map(k => ms.hot.get(k));
+  for (const m of residents) {
+    const fact = ms.snapshot([m.id])[m.id];
+    assert.equal(fact.circle, 'known');
+    assert.equal(fact.companion, undefined);
+  }
+  const [, one, two] = residents;
+  assert.equal(relationship(one, two.id, at(15) + 1), null);
+  assert.equal(circleScore(ms.hot, one, two, at(15) + 1), 0);
+  assert.equal(circleScore(ms.hot, two, one, at(15) + 1), 0);
+  assert.equal(one.ties[two.id], undefined);
+  assert.equal(two.ties[one.id], undefined);
+  for (const [i, m] of residents.entries()) {
+    for (const row of saveBonds(m) || []) assert.deepEqual(row, saved[i].find(x => x[0] === row[0]));
+  }
+  for (const k of keys) ms.demote(k);
+  await visit(ms, 27);
+  for (const k of keys) {
+    assert.equal(ms.snapshot([k])[k].circle, 'known');
+  }
+  assert.equal(ms.hot.get(c.id).bonds?.length || 0, 0);
+  await visit(ms, 28);
+  assert.ok(keys.every(k => !ms.snapshot([k])[k].circle));
+}
+
 // Restoring just one member cannot hold a live break open. All three
 // observations must still support the meeting. Any departure ends it.
 {
@@ -185,6 +229,7 @@ for (const order of [abc, [...abc].reverse()]) {
   assert.equal(changed.length, 2, 'no free friendship for joining');
   for (const k of keys) {
     assert.equal(snap[k].circle, 'together');
+    assert.equal(snap[k].circleEvent, undefined, 'first time these three take a break');
     assert.doesNotMatch(JSON.stringify(snap[k]), /nsim:|stopX|stopZ|peer/);
     ms.demote(k);
     assert.doesNotMatch(JSON.stringify(ms.cold.get(k)), /stopX|stopZ|seenAt|homeX|workX/);
@@ -196,10 +241,94 @@ for (const order of [abc, [...abc].reverse()]) {
   assert.match((await ms.chat(keys[0], at(4), '친한 이웃이 있어요?')).reply, /이웃이 둘/);
   assert.ok(circleScore(ms.hot, ms.hot.get(keys[0]), ms.hot.get(keys[1]), at(4)) > 0);
   assert.equal(choose(ms, 4).reunions, 1);
+  for (const s of Object.values(ms.snapshot(keys))) {
+    assert.equal(s.circle, 'together');
+    assert.equal(s.circleEvent, 'reunion');
+    assert.doesNotMatch(JSON.stringify(s), /nsim:|stopX|stopZ|peer|"at"|"last"/);
+  }
+  assert.match((await ms.chat(keys[0], at(4), '친한 이웃이 있어요?')).reply, /두 분을 또 만났어요/);
+  assert.match((await ms.chat(keys[1], at(4), 'Are you here together?')).reply, /same two neighbors again/);
+  await visit(ms, 4, order, {}, 4.9);
+  assert.equal(ms.snapshot(keys)[keys[2]].circleEvent, 'reunion');
+  await visit(ms, 4, order, {}, 5);
+  for (const s of Object.values(ms.snapshot(keys))) {
+    assert.equal(s.circle, 'known');
+    assert.equal(s.circleEvent, undefined, 'the pair that opened the break is not a later conversation');
+  }
   await visit(ms, 5, abc, { 1: { activity: 'transit' } });
   assert.notEqual(ms.snapshot(keys)[keys[0]].circle, 'together');
   assert.equal(choose(ms, 5).gatherings, undefined);
   await visit(ms, 21);
   assert.ok(keys.every(k => !ms.snapshot(keys)[k].circle));
 }
-console.log('mind-circle ok: introductions, consent, break, reunion, privacy, expiry and cold restore');
+// A hello takes a visit but leaves last unchanged. Only the two who
+// actually talked on a later day have an update, until game midnight.
+{
+  const ms = await init(), pair = [1, 2], [a, b, c] = keys;
+  await visit(ms, 3);
+  assert.equal(choose(ms, 3).gatherings, 1);
+  const before = relationship(ms.hot.get(a), b, at(3)).last;
+  await visit(ms, 4, pair, { 1: { stopStart: at(4) - 2 / 60 } });
+  assert.equal(choose(ms, 4).pairs, 1);
+  assert.equal(ms.hot.get(a).encounter.at, at(4));
+  assert.equal(relationship(ms.hot.get(a), b, at(4)).last, before);
+  assert.equal(ms.snapshot(keys)[a].circleEvent, undefined);
+  await visit(ms, 5, pair);
+  assert.equal(choose(ms, 5).pairs, 1);
+  const snap = ms.snapshot(keys);
+  assert.equal(snap[a].circle, 'known');
+  assert.equal(snap[a].circleEvent, 'catchup');
+  assert.equal(snap[b].circleEvent, 'catchup');
+  assert.equal(snap[c].circleEvent, undefined);
+  assert.doesNotMatch(JSON.stringify(snap[a]), /nsim:|stopX|stopZ|peer|"at"|"last"/);
+  assert.match((await ms.chat(a, at(5), '친구가 있어요?')).reply, /오늘은 그중 한 분이랑/);
+  assert.match((await ms.chat(b, at(5), 'Do you know your neighbors?')).reply, /one of them today/);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mind-circle-'));
+  try {
+    const file = path.join(dir, 'minds.jsonl');
+    ms.save(file);
+    for (const line of fs.readFileSync(file, 'utf8').trim().split('\n')) {
+      const [, row] = JSON.parse(line);
+      assert.equal(row.circle.length, 3);
+      assert.ok(!('circleEvent' in row));
+    }
+    const next = make();
+    assert.equal(next.load(file).loaded, 3);
+    await visit(next, 5, [1], {}, 1);
+    assert.equal(next.snapshot(keys)[a].circleEvent, 'catchup', 'no other mind needs to be loaded');
+    next.socialTick(6 * 24 - 1 / 60, { maxPairs: 0 });
+    assert.equal(next.snapshot(keys)[a].circleEvent, 'catchup');
+    next.socialTick(6 * 24, { maxPairs: 0 });
+    assert.equal(next.snapshot(keys)[a].circleEvent, undefined);
+    assert.match((await next.chat(a, 6 * 24, 'Any neighbors?')).reply, /two neighbors recently/);
+    await visit(next, 6);
+    assert.equal(choose(next, 6).reunions, 1);
+    assert.equal(next.snapshot(keys)[a].circleEvent, 'reunion');
+    await visit(next, 6, [3], { 3: { activity: 'transit' } }, 1);
+    assert.equal(next.snapshot(keys)[a].circleEvent, undefined, 'leaving ends the live reunion');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// A strained exchange cannot become an upbeat update about the group.
+{
+  const ms = await init();
+  await visit(ms, 3);
+  assert.equal(choose(ms, 3).gatherings, 1);
+  for (const day of [4, 5]) {
+    await visit(ms, day, [1, 2]);
+    for (const i of [1, 2]) {
+      const m = ms.hot.get(id(i));
+      m.psyche.stress = true;
+      m.psyche.na = 3.5;
+      m.opinions.bike = m.opinions.local = i === 1 ? -0.6 : 0.6;
+    }
+    assert.equal(ms.socialTick(at(day), { eps: 0.45 }).pairs, 1);
+    const s = ms.snapshot(keys)[id(1)];
+    assert.equal(s.circle, 'known');
+    assert.equal(s.circleEvent, undefined);
+    if (day === 5) assert.equal(s.apart, true);
+  }
+}
+console.log('mind-circle ok: introductions, consent, break, reunion, catch-up, privacy, expiry and cold restore');

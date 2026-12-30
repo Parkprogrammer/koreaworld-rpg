@@ -1,15 +1,22 @@
 // No names, peer IDs, scores, job samples or meeting places leave the service.
 import { relationship } from './shared-ties.mjs';
-import { remembersCircle, sharingBreak } from './shared-circle.mjs';
+import { attendedCircle, remembersCircle, sharingBreak } from './shared-circle.mjs';
 import { activeWorkChoice, comparingJobs, preference } from './shared-work.mjs';
 
 export function socialFacts(m, t, hot) {
-  if (!m.bonds?.length) return;
+  const circle = attendedCircle(m, t) && m.circle;
+  if (!m.bonds?.length) return circle ? { circle: 'known' } : undefined;
   const facts = {};
+  const today = circle && Math.floor(t / 24) * 24;
+  let caughtUp = false;
   for (const bond of m.bonds) {
     const status = relationship(m, bond.peer, t);
     if (status?.friend) facts.companion = true;
     if (status?.avoiding) facts.apart = true;
+    // Only a completed, mutual conversation advances last. A greeting
+    // can also set encounter.at, and a break may follow a talk that day.
+    if (circle && circle.at < today && status?.last >= today &&
+        (bond.peer === circle.one || bond.peer === circle.two)) caughtUp = true;
   }
   const job = activeWorkChoice(m, t);
   if (job) {
@@ -18,7 +25,12 @@ export function socialFacts(m, t, hot) {
     const choice = preference(m, t);
     if (choice) facts.career.preference = choice;
   }
-  if (remembersCircle(m, t)) facts.circle = sharingBreak(m, t, hot) ? 'together' : 'known';
+  if (circle) {
+    const live = sharingBreak(m, t, hot);
+    facts.circle = live ? 'together' : 'known';
+    if (live && circle.reunion) facts.circleEvent = 'reunion';
+    else if (!live && caughtUp && remembersCircle(m, t)) facts.circleEvent = 'catchup';
+  }
   return facts;
 }
 

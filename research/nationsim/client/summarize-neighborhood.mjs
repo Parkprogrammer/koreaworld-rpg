@@ -2,6 +2,7 @@
 // was observed on the preceding sample. Never print IDs, profiles or places.
 import { createInterface } from 'node:readline';
 import { MindService } from '../../seoulsim/society/mind-service.mjs';
+import { socialFacts } from '../../seoulsim/society/shared-voice.mjs';
 import { preference } from '../../seoulsim/society/shared-work.mjs';
 import { relationship } from '../../seoulsim/society/shared-ties.mjs';
 
@@ -9,6 +10,7 @@ const server = new MindService({ personaCorpusPath: null, hot: 64, cold: 10000 }
 const pairs = new Map(), friends = new Set(), distance = new Set(), groups = new Map();
 const follow = process.argv[2] === 'follow';
 const togetherSince = new Map(), lasting = new Set(), metAgain = new Set();
+const catchups = new Set();
 const cooling = new Set(), resumed = new Set(), friendsAfter = new Set();
 let lastSeconds = -1;
 const inquiries = new Set(), seekers = new Set(), comparisons = new Set();
@@ -59,6 +61,16 @@ for await (const line of createInterface({ input: process.stdin })) {
     const a = relationship(m, peer.id, t), b = relationship(peer, m.id, t);
     if (a?.last !== t || b?.last !== t) continue;
     exchanges++;
+    // A later conversation between two former participants can matter
+    // even when we never see all three together again. Count a trio once
+    // if at least one speaker remembers that break during the exchange.
+    if (follow) for (const [speaker, listener] of [[m, peer], [peer, m]]) {
+      const c = speaker.circle;
+      if (c && (c.one === listener.id || c.two === listener.id) &&
+          socialFacts(speaker, t, server.hot)?.circleEvent === 'catchup') {
+        catchups.add([speaker.id, c.one, c.two].sort().join('/'));
+      }
+    }
     const key = m.id + '/' + peer.id;
     if (!pairs.has(key)) pairs.set(key, new Set());
     pairs.get(key).add(Math.floor(t / 24));
@@ -86,7 +98,7 @@ console.log(JSON.stringify({
   }),
   ...(follow && {
     friendsFourWeeksLater: lasting.size, talkedAfterAvoidance: resumed.size,
-    friendsAfterAvoidance: friendsAfter.size, triosOnMultipleDays: metAgain.size,
+    friendsAfterAvoidance: friendsAfter.size, triosOnMultipleDays: metAgain.size, triosWithCatchup: catchups.size,
   }),
   everMutualFriends: friends.size, everAvoided: distance.size, asked: inquiries.size, sought: seekers.size,
   compared: comparisons.size, stayed: stayed.size, pursuing: pursuing.size,

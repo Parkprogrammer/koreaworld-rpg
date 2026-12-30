@@ -45,12 +45,18 @@ export function describe(facts, topic, en) {
     ? "We kept disagreeing. I'd like a little space for now."
     : '몇 번 얘기해도 생각이 자꾸 엇갈려서요. 당분간은 좀 따로 지내려고요.';
   if (topic !== 'company') return;
+  if (facts.circle === 'together' && facts.circleEvent === 'reunion') return en
+    ? "I ran into the same two neighbors again. The three of us are taking a break together."
+    : '저번에 같이 쉬던 두 분을 또 만났어요. 지금 셋이서 잠깐 쉬고 있어요.';
   if (facts.circle === 'together') return en
     ? "We're taking a break together, all three of us."
     : '지금 셋이서 잠깐 쉬고 있어요. 다들 시간이 맞았거든요.';
+  if (facts.circle === 'known' && facts.circleEvent === 'catchup') return en
+    ? 'Three of us took a break together the other day. I caught up with one of them today.'
+    : '지난번엔 셋이서 같이 쉬었어요. 오늘은 그중 한 분이랑 또 얘기했어요.';
   if (facts.circle === 'known') return en
-    ? 'There are two people I take a break with when our schedules line up.'
-    : '시간이 맞으면 같이 쉬는 이웃이 둘 있어요.';
+    ? 'I took a break with two neighbors recently.'
+    : '얼마 전 함께 쉬었던 이웃이 둘 있어요.';
   if (facts.companion === true) return en
     ? 'I made a friend just by stopping to talk whenever we crossed paths.'
     : '마주칠 때마다 얘기를 조금씩 나누다 보니 친구가 됐어요.';

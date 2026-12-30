@@ -21,9 +21,17 @@ function knows(m, id, t) {
   return r && r.trust > 0 && r.tension < 0.35;
 }
 
-export function remembersCircle(m, t) {
+// The break has its own date. A brief introduction might already be
+// thirteen days old when all three first make time to sit together.
+export function attendedCircle(m, t) {
   const c = m.circle;
-  return !!c && c.at <= t && t - c.at < KEEP && knows(m, c.one, t) && knows(m, c.two, t);
+  return !!c && c.at <= t && t - c.at < KEEP;
+}
+
+// Recognising a face is not consent to another break. Only current,
+// unstrained support on both links can influence a renewed invitation.
+export function remembersCircle(m, t) {
+  return attendedCircle(m, t) && knows(m, m.circle.one, t) && knows(m, m.circle.two, t);
 }
 
 function includes(m, peer) {
@@ -69,7 +77,10 @@ function host(hot, a, b, t) {
 export function circleScore(hot, a, b, t, includeHost = false) {
   if (!a.bonds || !b.bonds) return 0;
   if (includes(a, b.id) && includes(b, a.id) && remembersCircle(a, t) && remembersCircle(b, t)) return 0.10;
-  if (a.ties[b.id] || b.ties[a.id]) return 0;
+  // Even one witness can recognise someone from the last gathering.
+  // Do not award a first introduction when an older direct tie fades.
+  if (a.ties[b.id] || b.ties[a.id] || (includes(a, b.id) && attendedCircle(a, t)) ||
+      (includes(b, a.id) && attendedCircle(b, t))) return 0;
   const c = host(hot, a, b, t);
   if (!c) return 0;
   // A rupture can remove both support ties. Let them reconnect on their
@@ -87,9 +98,10 @@ export function meetNeighbors(hot, a, b, t) {
   if (![relationship(a, b.id, t), relationship(a, c.id, t), relationship(b, c.id, t)]
       .some(r => r.days >= 2)) return;
   const reunion = includes(c, a.id) && includes(c, b.id) && remembersCircle(c, t);
-  a.circle = { one: b.id, two: c.id, at: t };
-  b.circle = { one: a.id, two: c.id, at: t };
-  c.circle = { one: a.id, two: b.id, at: t };
+  // Only a live break can use this distinction. Keep the saved triple unchanged.
+  a.circle = { one: b.id, two: c.id, at: t, reunion };
+  b.circle = { one: a.id, two: c.id, at: t, reunion };
+  c.circle = { one: a.id, two: b.id, at: t, reunion };
   return reunion ? 'reunion' : 'gathering';
 }
 

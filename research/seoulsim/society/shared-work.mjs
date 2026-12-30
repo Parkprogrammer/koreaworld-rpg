@@ -178,10 +178,19 @@ function consider(m, peer, t, advice) {
     if (prev?.peer === peer.id) m.workChoice = null;
     return;
   }
-  const follow = prev?.peer === peer.id && prev.field === lead.field;
-  if (follow && (prev.stage === 'seek' || Math.floor(prev.at / DAY) === Math.floor(t / DAY))) return;
-  // Abandoning a search already under way costs more than changing whom to ask.
-  if (!follow && prev && lead.value <= prev.value + (prev.stage === 'seek' ? 60 : 25)) return;
+  const fromSource = prev?.peer === peer.id;
+  const follow = fromSource && prev.field === lead.field;
+  if (follow && Math.floor(prev.at / DAY) === Math.floor(t / DAY)) return;
+  if (follow && prev.stage === 'seek') {
+    // Revise the estimate after a conversation. Keep the original deadline,
+    // the break already spent comparing jobs and any second opinion.
+    prev.value = lead.value;
+    prev.reason = lead.reason;
+    return;
+  }
+  // Switching advisers has a cost. If the same person changed fields,
+  // their old suggestion no longer competes with their new one.
+  if (!fromSource && prev && lead.value <= prev.value + (prev.stage === 'seek' ? 60 : 25)) return;
   const stage = follow ? 'seek' : 'ask';
   m.workChoice = { peer: peer.id, ...lead, at: t, until: t + duration[stage], stage, estimated: true };
 }

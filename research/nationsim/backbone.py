@@ -4004,7 +4004,7 @@ class BackboneServer:
         loop = asyncio.get_running_loop()
         # Conversation hints cannot assert that a server-side citizen was present.
         reserved = {"nsim", "activity", "stopX", "stopZ", "stopStart", "stopEnd", "stopKind", "seenAt",
-                    "workSample", "workChoice", "bonds", "circle"}
+                    "workSample", "workChoice", "bonds", "circle", "circleEvent"}
         if agent_idx is not None:
             # A conversation cannot change a resident's work or social eligibility.
             reserved.update(("job", "age", "sex", "home", "work", "region", "inc", "ties", "commH", "workH"))

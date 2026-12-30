@@ -806,6 +806,9 @@ class MindsBridge:
                     info["mind"]["career"]["preference"] = job["preference"]
             if snap.get("circle") in ("together", "known"):
                 info["mind"]["circle"] = snap["circle"]
+                event = "reunion" if snap["circle"] == "together" else "catchup"
+                if snap.get("circleEvent") == event:
+                    info["mind"]["circleEvent"] = event
             for key in ("companion", "apart"):
                 if snap.get(key) is True:
                     info["mind"][key] = True
