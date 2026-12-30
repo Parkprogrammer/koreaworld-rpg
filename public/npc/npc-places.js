@@ -79,11 +79,17 @@ function shelter(a, share, cy, sy) {
   const h = a.y + (a.hM || 1.6), k = b.y + (b.hM || 1.6);
   // If the companion has changed sides, settle the first handover
   // before reaching across the body again. Distances in m (estimates).
-  if (!(Math.abs(x) >= .5 && Math.abs(x) < 1 && Math.abs(z) < .31 && k - h < .2) ||
+  if (!(Math.abs(x) >= .5 && Math.abs(x) < 1.12 && Math.abs(z) < .31 && k - h < .2) ||
       a.passGrip && a.passGrip.tx*x < 0) return;
   // The hand-held canopy is smaller than the distant baked model.
   // Keep the second head within its inner edge, including on a bend.
+  // Pairs normally aim one metre apart. Ask for closer targets once
+  // on the same pavement, then let each walker take their own steps.
+  // Do not clear a detour, a crossing approach or a trip to a door.
+  if (!w.canopy && a.pts && a.pts === b.pts && a.ch === b.ch && a.pts === a.ch?.p && a.vi === b.vi && a.d === b.d &&
+      !a._arc && !b._arc && !a._np && !b._np) a._tv = b._tv = -1;
   const top = w.canopy ||= {weight:1, radius:.58};
+  if (Math.abs(x) >= 1) return;
   top.x = a.x + dx * .5; top.z = a.z + dz * .5; top.y = max(h,k) + .39;
   return top;
 }

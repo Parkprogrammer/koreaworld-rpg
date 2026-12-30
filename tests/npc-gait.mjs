@@ -5,6 +5,7 @@ import { idleCue, stepGait, stepPosture, writeFade } from '../public/npc/gait.js
 import { getArchetypeCadence, stepNeighborGreeting } from '../public/npc/core.js';
 import { faceGuest, seeGuest } from '../public/npc/citizen-ties.js';
 import { create as places } from '../public/npc/npc-places.js';
+import { pavementOffset } from '../public/npc/pace.js';
 import { rainWalk } from '../public/npc/walking.js';
 
 const tpl = JSON.parse(fs.readFileSync('public/data/npc/templates.json'));
@@ -199,6 +200,46 @@ for (const solo of [false,true]) {
       assert.ok(!a.passGrip && a.soloCanopy?.solo && a.coverPhase>0);
       props.props(all,false,t+=2);
       assert.ok(!a.soloCanopy && !umbrella.count);
+    }
+    // The usual metre between walkers is just outside the reach of
+    // one umbrella. They may step closer, never teleport their feet.
+    for (const [side,obstacle] of [[-1],[1],[1,{_arc:2}],[-1,{_np:{}}],[1,{vi:0}],[-1,{d:-1}]]) {
+      const pts=[0,0,0,20],ch={p:pts};
+      const a={x:0,y:5,z:2,hM:1.7,gaitMode:1,p:.2,yaw:0,_cid:'cr:20',npc:{uuid:'a',age:30},
+        pts,ch,vi:1,_tv:1,d:1,ln:.45};
+      const b={...a,x:side,_cid:'cr:100',npc:{uuid:'b',age:31},...obstacle};
+      const w={a,b,na:a.npc,nb:b.npc,ua:'a',ub:'b'};
+      a._cp=b; b._cp=a; a._wt=b._wt=w;
+      const gap=(r=1,l=.8)=>side*(pavementOffset(r,l,a.ln,a,0,1)-pavementOffset(r,l,b.ln,b,0,1));
+      if(!obstacle)assert.equal(gap(),1);
+      const all=side>0?[a,b]:[b,a];
+      let t=0;
+      while(t<2)props.props(all,true,t+=1/30);
+      assert.deepEqual([a.x,b.x],[0,side]);
+      assert.ok(!a.passGrip && !w.canopy?.since);
+      if (obstacle) {
+        assert.deepEqual([a._tv,b._tv],[1,1],'leave a detour or a separate route alone');
+        continue;
+      }
+      assert.equal(a._tv,-1,'the first offer refreshes both walking targets');
+      assert.equal(b._tv,-1);
+      assert.ok(Math.abs(gap()-.8)<1e-6);
+      assert.equal(gap(.4,.4)+0,0);
+      a._tv=b._tv=1;
+      for(let j=0;j<65;j++) {
+        const step=side*Math.min(j,10)*.01;
+        a.x=step; b.x=side-step;
+        props.props(all,true,t+=1/30);
+      }
+      assert.equal(a.passGrip?.mix,1);
+      assert.equal(w.canopy.now,t);
+      assert.equal(a._tv,1); assert.equal(b._tv,1);
+      assert.ok(Math.abs(gap()-.8)<1e-6);
+      b._crossWalk=true;
+      assert.equal(gap()+0,0);
+      b._crossWalk=false;
+      while(t<7)props.props(all,false,t+=1/30);
+      assert.equal(gap(),1);
     }
   } finally {
     if (game===undefined) delete globalThis.__game;
