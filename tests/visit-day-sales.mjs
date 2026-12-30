@@ -309,13 +309,39 @@ try {
     await stale(() => { ready = false; }, () => { ready = true; });
     await stale(() => { v.flag = 'red'; }, () => { v.flag = 'green'; });
     delete game.npc;
+    // The city prompt shows one action. Keep paddling available and leave
+    // the board with a deliberate pull back, even on the mobile stick (KeyS).
+    const frames = n => { for (let i = 0; i < n && game.st.seat; i++) game.st.seat(.1); };
+    game.keys = new Set(['KeyS']);
     await ask().run();
-    assert(rental.ride);
-    assert.equal(charges, 1, 'same-day pass starts a second ride without paying');
+    frames(10);
+    assert.equal(rental.ride.mode, 'out', b.id + ' ignores a key held while boarding');
+    game.keys.clear(); frames(1);
+    game.keys.add('KeyS'); frames(2);
+    game.keys.add('KeyA'); frames(8);
+    game.keys.clear(); frames(500);
+    assert.equal(rental.ride.mode, 'wait', b.id + ' ignores taps and diagonal steering');
+    game.keys.add('ArrowDown'); frames(6);
+    assert.equal(rental.ride.mode, 'home');
+    frames(520);
+    assert(!rental.ride && !game.st.seat && !game.st.swimP);
+    pos.set(at.x, 0, at.z);
+    game.keys.clear(); await ask().run(); frames(1);
+    game.keys.add('KeyS'); frames(6);
+    assert.equal(rental.ride.mode, 'home');
+    frames(100);
+    assert(!game.st.seat);
+    pos.set(at.x, 0, at.z);
+    game.keys.clear(); await ask().run(); frames(500);
+    const prompts = [];
+    rental.near(pos.x, pos.z, prompts);
+    prompts[0].run();
+    assert.equal(rental.ride.mode, 'paddle', b.id + ' the first action still takes a wave');
+    assert.equal(charges, 1, 'same-day pass starts another ride without paying');
     rental.dispose();
     K.clear();
   }
-  assert(tested.has('gisamun') && tested.has('yonghan'));
+  for (const id of ['songjiho', 'gisamun', 'mangsang', 'yonghan', 'wolpo', 'namyeol']) assert(tested.has(id), id);
 } finally {
   [globalThis.__game, globalThis.__god, Date.now] = before;
 }

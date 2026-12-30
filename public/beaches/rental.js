@@ -13,6 +13,7 @@ const { atan2, cos, hypot, max, min, round, sin, PI } = Math;
 export const PRICE = 30000;
 const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
+const BACK = ['KeyS', 'ArrowDown'];
 const TOLD = {
   line: '🌊 파도가 부서지는 바깥까지 나왔어요. 뒤에서 오는 파도를 보고 저어 나가세요',
   early: '🌊 너무 일찍 저었어요. 파도가 지나갔습니다. 물마루가 3초쯤 앞에 있을 때가 좋아요',
@@ -28,7 +29,7 @@ export function createRental({ K, b, env, place, piece, water, now, board, hide,
   const all = Array.from({ length: stretches(b) }, (_, i) => i);
   const racks = all.filter(i => rolesOf(b, i).rack);
   const reports = all.filter(i => rolesOf(b, i).report);
-  let r = null; // the ride
+  let r = null, pull = 0;
   let shore = null, disposed = false;
 
   const held = codes => codes.some(k => G().keys?.has(k));
@@ -90,6 +91,7 @@ export function createRental({ K, b, env, place, piece, water, now, board, hide,
     const s = lane ?? entryAt(p.x, p.z);
     if (s === null) return;
     r = createBoardRide(s, 6);
+    pull = held(BACK) ? -1 : 0;
     const act = startRide(S, {
       sit: 0, doing: null, free: Infinity,
       place(dt, o) {
@@ -113,6 +115,9 @@ export function createRental({ K, b, env, place, piece, water, now, board, hide,
       },
     });
     if (!act) r = null;
+    else K.say(globalThis.document?.body?.classList?.contains('mb-touch')
+      ? '🏄 해변으로 돌아가려면 스틱을 아래로 길게 당기세요'
+      : '🏄 해변으로 돌아가려면 S 또는 ↓ 키를 길게 누르세요');
   }
 
   const tell = what => TOLD[what] && K.say(TOLD[what]);
@@ -127,6 +132,11 @@ export function createRental({ K, b, env, place, piece, water, now, board, hide,
   }
 
   function ride(dt, o, act) {
+    // Only one action is shown. Keep it for paddling and standing up.
+    // Ignore a held key or diagonal stick until the player releases it.
+    if (!held(BACK)) pull = 0;
+    else if (r.mode !== 'out' && r.mode !== 'wait' || held(LEFT) || held(RIGHT)) pull = -1;
+    else if (pull >= 0 && (pull += min(dt, .1)) >= .5) r.home();
     const what = r.step(dt, lean(), water);
     r.s = max(3, min(b.long - 3, r.s));
     if (what === 'beach' && r.metres > 8) reward(r.metres);
@@ -178,7 +188,6 @@ export function createRental({ K, b, env, place, piece, water, now, board, hide,
       };
       if (r) {
         offer(x, z, 1, ...LABEL[r.mode], press);
-        if (r.mode === 'wait' || r.mode === 'out') out.push({ kind: 'visit', x, z, d: .5, r: 1, low: -2, icon: '🏖️', label: K.L('모래로 돌아가기'), run: () => r?.home() });
         return;
       }
       if (!racks.length || !K.onFoot()) return;
