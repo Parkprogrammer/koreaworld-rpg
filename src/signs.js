@@ -791,10 +791,15 @@ export function* planSignsGen(shops, ctx) {
   const bays = f => Mmax(1, uv && Mrd(uv[f[18] * 2 + 2]) - Mrd(uv[f[18] * 2]) || Mrd(f[10] / 4.5)), walls = new Map();
   const fronts = new Map(), street = [];
   for (let i = fixed; i < placed.length; i++) {
-    const it = placed[i], f = it[0], fl = it[6], name = it[8], plain = ctx.plain?.(f[11]);
-    // Fit the projecting signs of a modelled frontage together. Its tenants
-    // can be hundreds of rows apart. Keep the other shops in street order.
-    if (plain) street.push(it); else putG(fronts, f, it);
+    const it = placed[i], f = it[0], fl = it[6], name = it[8], plain = fl === 1 && ctx.plain?.(f[11]);
+    // Only a continuous ground-floor wall shares brackets. Window bays,
+    // upper floors and measured mounts have their own clearance.
+    const shared = fl === 1 && !f[12] && f[19] === undefined && f[20] === undefined;
+    if (shared && !plain) putG(fronts, f, it);
+    // Fit known models first. Without a model index, every frontage
+    // keeps the place of its first tenant, including single boards.
+    else if (ctx.plain) street.push(it);
+    else fronts.set(it, [it]);
     if (fl === 1 && f[12] && !f[11].glassLobby && f[19] === undefined && f[20] === undefined && !BRAND_STYLE[name] && plain) putG(walls, f, it);
   }
   fronts.set(null, street);
