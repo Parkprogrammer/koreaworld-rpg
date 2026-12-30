@@ -62,9 +62,16 @@ export async function linkGuide(command, value, state, context) {
   }
 
   let { data, leg, results, services, index, changes, detail } = state;
+  // A short list often repeats the same endpoint for every connection.
+  // Share labels only while rendering this response, never across locales.
+  const names = globalThis.__i18n?.on ? new Map() : null;
   const name = id => {
+    const cached = names?.get(id);
+    if (cached !== undefined) return cached;
     const [label, , , , side] = data.places[id];
-    return enN(label) + (side === undefined ? '' : ' (' + ['N','NE','E','SE','S','SW','W','NW'][side] + ')');
+    const text = enN(label) + (side === undefined ? '' : ' (' + ['N','NE','E','SE','S','SW','W','NW'][side] + ')');
+    names?.set(id, text);
+    return text;
   };
   const route = ({ from, to }) => name(from) + ' → ' + name(to);
   const legs = button(transfer ? 'linktransfer' : 'link', '다른 구간 선택');
@@ -126,11 +133,16 @@ export async function linkGuide(command, value, state, context) {
       const pins = command === 'linkride' ? all : command === 'linkbays' ? middle : [arrival];
       return itinerary({ base, stops: insert(pins) }, context);
     }
-    const ride = (id, { row, at }) => '<b>' + kinds[row[0]] + ' ' + enN(row[1]) + '</b><b>' +
-      [name(id), ...row[4].slice(0, at + 1).map(([stop]) => name(stop))].join(' → ') + '</b>';
+    const label = '환승 승강장 간 추정 직선거리';
+    const distance = globalThis.__i18n?.tr?.(label) ?? label;
+    const ride = (id, { row, at }) => {
+      let line = '<b>' + kinds[row[0]] + ' ' + enN(row[1]) + '</b><b>' + name(id);
+      for (let i = 0; i <= at; i++) line += ' → ' + name(row[4][i][0]);
+      return line + '</b>';
+    };
     let html = menu + back + '<b>' + route({ from, to }) + '</b>' +
       '<b>게임 노선 자료입니다. 시간표와 환승 연결은 보장되지 않습니다.</b>' +
-      ride(from, first) + '<b>' + name(via) + ' 환승, 승강장 간 추정 직선거리 ' + units(gap) + '</b>' +
+      ride(from, first) + '<b>' + name(via) + ' / ' + distance + ' ' + units(gap) + '</b>' +
       ride(via, second);
     if (estimates) html += '<b>정류장 순서가 추정된 노선이 포함됩니다.</b>';
     // Keep the single arrival action on short itineraries too. Preview
