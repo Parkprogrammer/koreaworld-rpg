@@ -76,6 +76,11 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
       return false;
     }
     const {category,route,index,stop:here} = active;
+    // Save a completed bus leg in the same write as the next pin. Leaving
+    // a rail relay early keeps that stamp, never the entire journey.
+    if (category === 'bus' && route.awards?.has(index)) {
+      stamp(category,route.awards.get(index));
+    }
     const en = english(), cargo = category === 'delivery' || category === 'relay';
     if (index+1 === route.stops.length) {
       if (category==='relay') {
