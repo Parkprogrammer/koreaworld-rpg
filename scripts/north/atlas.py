@@ -149,6 +149,7 @@ def main():
                  ['강계 장자강 선착장 (위치 추정)', 'Jangja River Landing, Kanggye (approximate location)', 40.967861834, 126.588704002, 'l'],
                  ['양덕 온정리 붉은지붕길 (위치 추정)', 'Red Roof Lane, Onjong-ri, Yangdok (approximate location)', 39.204861875, 126.820572106, 'l'],
                  ['강령군 등암리 은정차밭 (위치 추정)', 'Unjong tea fields, Tungam-ri, Kangryong (approximate location)', 37.727257667, 125.354231484, 'l'],
+                 ['개성 고려박물관 옆 인삼밭', 'Ginseng field by the Koryo Museum, Kaesong', 37.991496636, 126.571815794, 'l'],
                  ['라진 어촌길', 'Rajin Fishing Village Lane', 42.200861441, 130.31426363, 'l'],
                  ['단천청년역', 'Tanchon Chongnyon Station', 40.454247821, 128.90547035, 'l'],
                  ['무산군 종합봉사소 (위치 추정)', 'Musan County Service Centre (approximate location)', 42.229087772, 129.214930212, 'l'],

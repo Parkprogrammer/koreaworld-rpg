@@ -1081,6 +1081,16 @@ Search for **Unjong tea fields, Tungam-ri, Kangryong (approximate location)**. T
 
 On dry days outside winter, two people pick tea between 07:30 and 16:30. Watch each hand carry a shoot from the first row to a hanging basket. The flask and baskets on the bench are part of the [reconstruction](NORTH_PHOTOS.md#tungam-tea).
 
+### 개성 고려박물관 옆 인삼밭 / Ginseng field by the Koryo Museum, Kaesong
+
+**개성 고려박물관 옆 인삼밭**을 검색하면 돌담 안쪽 흙길에 도착한다. 대문으로 들어오면 작업대 너머로 멍석을 걷어 놓은 인삼밭이 보인다. 두둑 사이를 따라가거나 돌담의 샛문으로 나가 박물관 쪽 길로 돌아갈 수 있다.
+
+여름에는 잎 위에 붉은 열매가 달리고 가을에는 잎이 노랗게 물든다. 겨울에는 해가림틀과 두둑이 남는다. 겨울을 제외하고 비나 눈이 내리지 않는 날 오전 9시부터 오후 4시 30분 전까지 작업대에서 두 사람이 인삼 뿌리를 살펴본다. [장소와 사진 자료](NORTH_PHOTOS.md#kaesong-insam)
+
+Search for **Ginseng field by the Koryo Museum, Kaesong**. Enter through the double gate, look past the bench under the raised mat and walk between the beds. The second opening in the wall leads back to the museum road.
+
+Look for red berries in summer and yellow leaves in autumn. The shade frames and earth ridges stay in winter. Outside winter, two people examine forked roots from 9 am to 4:30 pm on dry days.
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
