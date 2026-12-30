@@ -1,0 +1,58 @@
+// The lane of Sinheung Market (public/markets/haebangchon*.js): one can walk round it and in at both ends, nothing stands inside a house, it opens and shuts, one pays once, nothing stays behind.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { decodeChunk } from '../src/chunk-format.js';
+import { ring, reach, fronts, legs, people, open, TABLES, BENCH, PASSAGE, STAIR, ROOMS } from '../public/markets/haebangchon-plan.js';
+
+const { hypot } = Math, inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
+const houses = decodeChunk(Uint8Array.from(readFileSync(new URL('../public/chunks/c_1_4.bin', import.meta.url))).buffer).buildings.map(b => b.pts).filter(p => p.some((v, i) => !(i & 1) && Math.abs(v - 620) < 45 && Math.abs(p[i + 1] - 2366) < 45));
+const house = (x, z) => houses.some(p => inside(p, x, z)), R = ring();
+
+// ---- plan against the tile
+assert.ok(R.length > 95 && R.length < 120, 'ring ' + R.length);
+for (let s = 0; s < R.length; s += .5) { const [x, z] = R.at(s), [a, b] = reach(s, R.length); assert.ok(!house(x, z), 'a house on the lane at ' + s.toFixed(1)); assert.ok(a + b > 2.1, 'lane too narrow at ' + s.toFixed(1)); }
+for (let t = 0; t <= 1; t += .05) for (const k of [.3, .5, .7]) { const [a, b, c, d, e, f, g, h] = PASSAGE, x = (a + (g - a) * t) * (1 - k) + (c + (e - c) * t) * k, z = (b + (h - b) * t) * (1 - k) + (d + (f - d) * t) * k; assert.ok(!house(x, z), 'the gate is shut'); }
+for (let t = 0; t <= 1; t += .05) assert.ok(!house(STAIR[0] + (STAIR[2] - STAIR[0]) * t, STAIR[1] + (STAIR[3] - STAIR[1]) * t), 'the steps are shut');
+const L = legs(), F = fronts(), P = people();
+assert.equal(L.length * 3, 48, '48 pipes');
+for (const [x, z] of L) assert.ok(!house(x, z), `leg in a house ${x} ${z}`);
+for (const [x, z] of [...TABLES, BENCH]) assert.ok(!house(x, z), `table in a house ${x} ${z}`);
+for (const q of [...P.men, ...P.seats]) { assert.ok(!house(q.x, q.z), 'person in a house ' + q.id); assert.ok(L.every(l => hypot(l[0] - q.x, l[1] - q.z) > .4), 'person in a leg ' + q.id); }
+for (const f of F) assert.ok(!house(f.x + f.nx * .7, f.z + f.nz * .7) && house(f.x - f.nx * .8, f.z - f.nz * .8), 'front not on a wall ' + f.i);
+assert.equal(new Set([...P.men, ...P.seats].map(q => q.id)).size, P.men.length + P.seats.length);
+assert.deepEqual(Object.values(ROOMS).map(r => r[0]).sort(), ['arc', 'den', 'knit']);
+assert.ok(!open(9) && open(12) && open(22.5) && !open(23.5) && !open(3), 'hours');
+
+// ---- the lane built with a stand-in for the city
+const node = () => new Proxy(function () {}, { get: (o, k) => k in o ? o[k] : k === Symbol.toPrimitive ? () => 0 : o[k] = node(), set: (o, k, v) => (o[k] = v, true), apply: () => node() });
+globalThis.document ||= node(); globalThis.window ||= globalThis;
+const { createMarket } = await import('../public/markets/haebangchon.js');
+const scene = new THREE.Scene(), solids = [], paid = [], won = [], crowd = { outdoorVisitors: undefined, roofAt: () => 98 }, lights = {};
+let hour = 20, night = 1, held = null;
+const still = new THREE.MeshStandardMaterial({ vertexColors: true }); let freed = 0; still.addEventListener('dispose', () => freed++);
+const st = { pos: { x: 630, y: 80, z: 2360 }, camYaw: 0 };
+const K = { THREE, g: { st, env: {}, streetlights: lights }, low: false, closed: false, p: st.pos, coll: () => crowd, tr: t => t, ground: () => 80, hour: () => hour, dark: () => night, say() {}, toast() {}, cue() {}, prompt: (out, q) => { if (!q.ok || q.ok()) out.push(q); },
+  add: m => (scene.add(m), m), drop: m => { m.removeFromParent(); m.geometry.dispose(); for (const q of [].concat(m.material)) q.dispose(); }, solid: l => (solids.push(...l), l), unsolid: l => { for (const b of l) solids.splice(solids.indexOf(b), 1); },
+  pay: async n => { paid.push(n); return true; }, reward: (...a) => { won.push(a[0]); }, hold: (at, o) => (held = { at, on: true, stop() { held.on = false; o.onStop?.(); } }) };
+globalThis.__game = { camera: new THREE.PerspectiveCamera(), st, streamer: { collider: crowd } };
+const rooms = [], M = createMarket(K, { still, room: id => rooms.push(id), told: { rooms: true } });
+await new Promise(r => setTimeout(r, 20));
+assert.equal(scene.children.length, 2, 'two draws');
+const { lane, film, way } = M.test, verts = lane.mesh.geometry.attributes.position.count + film.geometry.attributes.position.count;
+assert.ok(lane.triangles + film.geometry.index.count / 3 < 32000, 'triangles ' + lane.triangles); assert.ok(verts < 42000, 'corners ' + verts);
+for (const m of scene.children) for (const v of m.geometry.attributes.position.array) assert.ok(Number.isFinite(v));
+// one walks round: a body of .27 m stays clear of everything that stands there
+const clear = (x, z, r = .27) => !solids.some(b => !b.low && hypot(Math.max(b.x0 - x, x - b.x1, 0), Math.max(b.z0 - z, z - b.z1, 0)) < r);
+for (let s = 0; s < R.length; s += .4) { const [x, z, ux, uz] = R.at(s), o = way(s), X = x + uz * o, Z = z - ux * o; assert.ok(clear(X, Z) && !house(X, Z), 'the round is blocked at ' + s.toFixed(1)); }
+assert.ok(solids.some(b => b.low > 82.5 && b.walkableRoof), 'the house over the gate can be walked under');
+// doors and one paid seat
+const list = []; M.near(620, 2367, list); assert.ok(list.length >= 7);
+for (const q of list.filter(q => q.id)) q.run(); assert.deepEqual(rooms.sort(), ['arc', 'den', 'knit']);
+const tea = list.find(q => q.icon === '🍵'); await tea.run(); assert.deepEqual(paid, [4500]); const now = []; M.near(620, 2367, now); assert.ok(!now.some(q => q.icon === '🍵'), 'no second cup while seated'); held.stop();
+hour = 3; const shut = []; M.near(620, 2367, shut); assert.ok(!shut.some(q => q.icon === '🍵') && shut.some(q => q.icon === '🪑'), 'shut at night, the bench stays');
+hour = 20; M.tick(.1); assert.ok(lights.areaFronts.get('market-haebangchon').length > 20, 'light on the ground'); hour = 1; M.tick(.1); assert.equal(lights.areaFronts.size, 0, 'dark after closing');
+hour = 20; M.tick(.1); M.dispose(); M.near(620, 2367, []);
+assert.equal(scene.children.length, 0); assert.equal(solids.length, 0, 'collisions left'); assert.equal(lights.areaFronts.size, 0); assert.ok(!crowd.outdoorVisitors, 'people left'); assert.equal(freed, 0, 'the material of the steps stays');
+console.log('market-haebangchon ok:', verts, 'corners,', lane.triangles, 'triangles');
+process.exit(0);
