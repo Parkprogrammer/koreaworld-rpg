@@ -493,6 +493,8 @@ await cross('deok');
 time = 515;
 show();
 const atTransfer = book().current();
+assert.ok(has('오늘 복귀할 수 있는 마지막 출발 11:30 → ' + piers.daebu.name));
+assert.ok(!has('오늘 돌아오는 마지막 배 추정'));
 button('당일치기 계산')();
 assert.ok(has('다음 날 이후 도착'));
 assert.ok(has('오늘 복귀할 수 있는 마지막 출발 11:30'));
@@ -503,6 +505,12 @@ shorter.value = '30';
 shorter.onchange();
 assert.ok(has('오늘 안에 복귀 가능'));
 assert.ok(!has('부족한 시간'));
+assert.deepEqual(book().current(), atTransfer);
+button('배편으로 돌아가기')();
+time = 556;
+button('위치와 시간 새로고침')();
+assert.ok(has('도착 후 오늘 안에 출발지로 돌아갈 연결편이 없어요.'));
+assert.ok(!has('오늘 돌아오는 마지막 배 추정'));
 assert.deepEqual(book().current(), atTransfer);
 
 // Board each new western crossing from the island and the road side.
