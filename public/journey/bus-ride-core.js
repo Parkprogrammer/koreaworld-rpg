@@ -24,6 +24,16 @@ export const stopName = raw => placeName(raw) || STOP_KIND.find(([re]) => re.tes
 // A route can visit A, B, then a different platform named A. Check every
 // intervening mapped call against the announcement so a missing road or a
 // stale distance cannot shift the exit to a different visit.
+// On a village loop, the road can also be traversed without a call.
+// Older ride snapshots only carry a set of stopping edges.
+function callsHere(calls, edge, index) {
+  if (!calls) return true;
+  let call = calls.get?.(edge);
+  if (!Number.isInteger(call?.k)) return calls.has(edge);
+  while (call && call.k < index) call = call.nextVisit;
+  return call?.k === index;
+}
+
 function announcedRepeat(r, out, edge, index, distance) {
   if (!r.ahead || !r.calls?.get || r.coach || edge.dead) return false;
   const now = r.ahead[out.length];
@@ -57,7 +67,7 @@ export function nextStops(r, n = NEXT_N, withRoute = false) {
   for (let k = 0; k <= S.length && out.length < n; k++) {
     const e = S[i];
     // 지금 가장자리의 정류장은 아직 앞에 있을 때만(2 m 넘게 남음)
-    if (e && e.stopS >= 0 && e.sn && (!r.calls || r.calls.has(e)) && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) {
+    if (e && e.stopS >= 0 && e.sn && callsHere(r.calls, e, i) && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) {
       seen.add(e);
       const name = r.calls ? e.sn : stopName(e.sn); // 실제 노선은 공식 정류장 이름 그대로
       const d = Math.max(0, Math.round(acc + e.stopS));
@@ -122,7 +132,7 @@ export function dropState(stop, r, trip, ahead) {
   if (!bus?.active || bus.spawnN !== trip.spawn || bus.off || bus.respawn ||
       !r?.seq || r.e?.dead || stop.edge.stopS !== stop.at || stop.edge.sn !== stop.raw ||
       bus.edge !== r.e) return 'lost';
-  if (sameKerb(stop,r.e)) {
+  if (sameKerb(stop, r.e) && (r.seq[r.i] !== r.e || callsHere(r.calls, r.e, r.i))) {
     if (r.s > stop.at + 2) return 'lost';
     if (Math.abs(stop.at - r.s) <= 2) {
       if (bus.doorAt != null && bus.motion[2] > 0 && Math.abs(bus.motion[1]) < .3) return 'open';

@@ -193,3 +193,28 @@ test('Naju 610 lets the rider pick the later 문화예술회관 only with all th
   partial.delete(middle);
   assert.deepEqual(picks({ calls: partial }).map(s => s.edge), [first]);
 });
+
+
+test('assisted exit waits for the scheduled pass over a repeated platform road', () => {
+  const bay = { L: 80, stopS: 25, sn: 'Village', kr: true };
+  const loop = { L: 140 };
+  const seq = [bay, loop, bay, loop, bay];
+  const last = { e: bay, k: 4, i: 5 };
+  const calls = new Map([[bay, { e: bay, k: 0, i: 2, nextVisit: last }]]);
+  const ride = { seq, calls, i: 2, e: bay, s: 10, loop: -1 };
+  const trip = { spawn: 1, bus: { active: true, spawnN: 1, edge: bay, motion: [10, 3, 0] } };
+  const ahead = () => nextStops(ride, 3, true);
+  const [target] = ahead();
+  assert.equal(target.d, 235);
+  assert.equal(dropState(target, ride, trip, ahead()), 'waiting');
+  ride.s = 30;
+  assert.equal(dropState(target, ride, trip, ahead()), 'waiting');
+  ride.i = 4;
+  ride.s = 25;
+  trip.bus.motion = [25, 0, 1];
+  trip.bus.doorAt = 1;
+  assert.equal(dropState(target, ride, trip, ahead()), 'open');
+  ride.s = 31;
+  assert.deepEqual(ahead(), []);
+  assert.equal(dropState(target, ride, trip, []), 'lost');
+});
