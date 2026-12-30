@@ -24,7 +24,7 @@ export function returnView(sheet, ctx, ui, state, handlers) {
       const guide = alightingGuide(line);
       if (guide) {
         note(t('연계버스 하차 안내') + ': ' + name(guide.stop), panel);
-        note(t('하선 후 연계버스 정류장으로 이동하세요.'), panel);
+        if (i > 0 && !trip.legs[i - 1].land) note(t('하선 후 연계버스 정류장으로 이동하세요.'), panel);
       }
     }
   };
