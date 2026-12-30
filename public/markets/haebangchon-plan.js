@@ -71,7 +71,7 @@ export const ROOMS = { arcade: ['arc', '🕹️', '별세계 오락실 들어가
 export const open = h => h >= 11.5 && h < 23;
 /** Who stands and sits where. Merchants: rows of merchants.js without the height. Guests sit at the tables from noon, more in the evening */
 export function people() {
-  const F = fronts(), G = legs(), men = F.filter(f => f.board != null && !ROOMS[f.kind]).map(f => { const spot = side => [f.x + f.nx * .5 + f.nz * f.w * .2 * side, f.z + f.nz * .5 - f.nx * f.w * .2 * side], free = s => { const p = spot(s); return !G.some(l => hypot(l[0] - p[0], l[1] - p[1]) < .55); }, own = f.i % 2 ? 1 : -1, [x, z] = spot(free(own) ? own : -own); return { id: 'front-' + f.i, x, z, yaw: atan2(f.nx, f.nz), trade: f.kind === 'shop' ? 'goods' : 'food', age: 24 + (f.i * 7) % 34 }; });
+  const F = fronts(), G = legs(), men = F.filter(f => f.board != null && !ROOMS[f.kind]).map(f => { const spot = side => [f.x + f.nx * .5 + f.nz * f.w * .2 * side, f.z + f.nz * .5 - f.nx * f.w * .2 * side], free = s => { const p = spot(s); return !G.some(l => hypot(l[0] - p[0], l[1] - p[1]) < .55); }, own = f.i % 2 ? 1 : -1, [x, z] = spot(free(own) ? own : -own); return { id: 'front-' + f.i, x, z, yaw: atan2(f.nx, f.nz), trade: f.kind === 'shop' ? 'goods' : 'food', work: f.kind === 'shop' ? ['shelve', 'shelve', null, 'till'] : ['prep', 'prep', 'serve', null, 'call'], age: 24 + (f.i * 7) % 34 }; });
   const seats = []; TABLES.forEach(([x, z, yaw, n], i) => { for (let k = 0; k < n; k++) { const a = yaw + (n > 2 ? (k >> 1) * PI + (k % 2 ? .42 : -.42) : k * PI), r = n > 2 ? .92 : .72; seats.push({ id: `seat-${i}-${k}`, x: x + sin(a) * r, z: z + cos(a) * r, yaw: a + PI, table: i }); } });
   return { men, seats };
 }

@@ -19,7 +19,7 @@ export function createMarket(K, { still, room, told = {} }) {
   // ---- people. merchants.js of all markets keeps the one list of the crowd; without it nobody stands here
   let M = null, men = null, dead = false, wait = 0, guests = [];
   const bench = { id: 'hbc-old', uid: 'hbc-old', age: 78, sex: '남자', x: BENCH[0] + cos(BENCH[2]) * .36, z: BENCH[1] - sin(BENCH[2]) * .36, yaw: BENCH[2], mode: 'sit', seatHeight: .43, p: .4 }; bench.floor = y(bench);
-  const mine = new Set(['seat-3-0', 'seat-6-0', 'seat-2-3']); // kept free for the player
+  const mine = new Set(['seat-3-1', 'seat-6-1', 'seat-2-1']); // kept free for the player, with room behind for the camera
   import('./merchants.js').then(m => {
     if (dead) return; M = m; men = m.merchants({ L: K.tr }, { most: K.low ? 4 : 6, seen: 26, prefix: 'haebangchon' });
     men.set(plan.men.map(q => ({ ...q, y: y(q) })));
@@ -50,16 +50,16 @@ export function createMarket(K, { still, room, told = {} }) {
   // ---- things to do
   const P = [], g = K.g; let sat = null, line = 0;
   for (const f of F) if (ROOMS[f.kind]) { const [id, icon, label] = ROOMS[f.kind]; P.push({ x: f.x + f.nx * .75, z: f.z + f.nz * .75, r: 1.7, icon, label, id, run: () => room(id) }); }
-  const sit = (q, o) => { sat = K.hold({ x: q.x, y: y(q), z: q.z, yaw: q.yaw }, { focusY: 1.15, ...o, onStop: () => { sat = null; } }); g.st.camYaw = q.yaw + PI; return sat; };
+  const sit = (q, o, turn = PI) => { sat = K.hold({ x: q.x, y: y(q), z: q.z, yaw: q.yaw }, { focusY: 1.15, ...o, onStop: () => { sat = null; } }); g.st.camYaw = q.yaw + turn; return sat; };
   const eat = (id, won, label, icon, key, words) => {
     const q = plan.seats.find(s => s.id === id), shop = men => { let b = null, d = 9; for (const m of men?.list || []) { const e = hypot(m.x - q.x, m.z - q.z); if (e < d) b = m, d = e; } return b; };
     P.push({ x: q.x, z: q.z, r: 1.5, icon, label, ok: () => !sat && open(K.hour()), run: async () => { if (!await K.pay(won) || K.closed || dead) return; K.cue('card_pay', .3); const s = sit(q, { seat: .45, doing: key === 'lane-tea' ? 'sip' : 'table' }); men?.say(shop(men), words); setTimeout(() => { if (s.on) K.reward(key, 20, { fx: 'eat', icon }); }, 6000); } });
   };
-  eat('seat-3-0', 4500, '유자차 마시기 (4,500원)', '🍵', 'lane-tea', '유자차 나왔습니다. 천천히 드세요');
-  eat('seat-6-0', 6500, '버터 토스트 먹기 (6,500원)', '🍞', 'lane-toast', '토스트 나왔어요. 뜨거우니 조심하세요');
-  eat('seat-2-3', 14000, '닭구이 한 접시 먹기 (14,000원)', '🍢', 'lane-grill', '닭구이 나왔습니다. 맛있게 드세요');
+  eat('seat-2-1', 4500, '유자차 마시기 (4,500원)', '🍵', 'lane-tea', '유자차 나왔습니다. 천천히 드세요');
+  eat('seat-6-1', 6500, '버터 토스트 먹기 (6,500원)', '🍞', 'lane-toast', '토스트 나왔어요. 뜨거우니 조심하세요');
+  eat('seat-3-1', 14000, '닭구이 한 접시 먹기 (14,000원)', '🍢', 'lane-grill', '닭구이 나왔습니다. 맛있게 드세요');
   const side = { x: BENCH[0] - cos(BENCH[2]) * .36, z: BENCH[1] + sin(BENCH[2]) * .36, yaw: BENCH[2] };
-  P.push({ ...side, r: 1.5, icon: '🪑', label: '골목 벤치에 앉기', ok: () => !sat, run: () => { const s = sit(side, { seat: .43 }), talk = () => { if (s.on && bench.on) men?.say(bench, OLD[line++ % 4], 7); }; talk(); setTimeout(() => { talk(); if (s.on) K.reward('old', 20, { fx: 'talk', icon: '🪑' }); }, 7500); } });
+  P.push({ ...side, r: 1.5, icon: '🪑', label: '골목 벤치에 앉기', ok: () => !sat, run: () => { const s = sit(side, { seat: .43 }, .7) /* a wall behind: seen from the lane */, talk = () => { if (s.on && bench.on) men?.say(bench, OLD[line++ % 4], 7); }; talk(); setTimeout(() => { talk(); if (s.on) K.reward('old', 20, { fx: 'talk', icon: '🪑' }); }, 7500); } });
 
   let hello = false, dark = nightOf(K); const m = film.material;
   return {
