@@ -51,9 +51,8 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
   function target(category, route, index) {
     const stop = route.stops[index];
     const [x,z] = toXZ(stop[2],stop[3]);
-    const point = category === 'ferry' && route.landings?.[index];
-    const landing = point ? toXZ(point[0],point[1]) : undefined;
-    active = { category, route, index, stop, x, z, landing };
+    const p = category === 'ferry' && route.landings?.[index];
+    active = { category, route, index, stop, x, z, landing: p ? toXZ(p[0],p[1]) : undefined };
     saved.passTrip = { category, id:route.id, index };
   }
   let disposed = false;
@@ -83,7 +82,8 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
       return false;
     }
     const {category,route,index,stop:here} = active;
-    // Stamp the bus leg before advancing the relay.
+    // Save a completed bus leg in the same write as the next pin. Leaving
+    // a rail relay early keeps that stamp, never the entire journey.
     if (category === 'bus' && route.awards?.has(index)) {
       stamp(category,route.awards.get(index));
     }
