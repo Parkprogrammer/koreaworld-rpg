@@ -174,6 +174,31 @@ class LocalTools(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prepare.check_stats(path)
 
+    def test_geometry_numbers(self):
+        # The quick checks of a mesh must agree with a plain reading of every number,
+        # wherever the bad one sits and whatever its sign or payload.
+        isfinite = prepare.math.isfinite
+        plain = lambda raw: all(isfinite(v) for v, in struct.iter_unpack("<f", raw))
+        good = struct.pack("<10f", 0., -0., 1.5, -3.25e9, 1e-45, 3.4e38, -3.4e38, 1.7e38, 2.**127, -(2.**127))
+        self.assertTrue(plain(good) and prepare.finite_floats(good))
+        for bad in (0x7f800000, 0xff800000, 0x7fc00000, 0xffc00000, 0x7f800001, 0xffffffff):
+            for at in range(11):
+                raw = good[:4*at] + struct.pack("<I", bad) + good[4*at:]
+                self.assertFalse(prepare.finite_floats(raw), (hex(bad), at))
+                self.assertFalse(prepare.finite_floats(memoryview(bytes(16) + raw)[16:]))
+        # Every pattern of the sign, the exponent and the top of the fraction.
+        for high in range(65536):
+            raw = struct.pack("<I", high << 16 | 1)
+            self.assertEqual(prepare.finite_floats(raw), plain(raw), hex(high))
+        long = struct.pack("<f", 12.5)*100000
+        self.assertTrue(prepare.finite_floats(long))
+        self.assertFalse(prepare.finite_floats(long + struct.pack("<f", float("inf"))))
+        corners = struct.pack("<6I", 0, 3, 1, 2, 3, 0)
+        self.assertTrue(prepare.indices_below(corners, 4))
+        self.assertFalse(prepare.indices_below(corners, 3))
+        self.assertFalse(prepare.indices_below(corners + struct.pack("<I", 0xffffffff), 4))
+        self.assertTrue(prepare.indices_below(memoryview(bytes(16) + corners)[16:], 4))
+
     def test_review(self):
         for i, name in enumerate(review.VIEWS):
             (self.path / (name + ".png")).write_bytes(image(i))

@@ -35,6 +35,29 @@ def ensure(valid, reason):
         raise ValueError(reason)
 
 
+# The low seven bits of the top byte of a float32. 0x7f there says its exponent may be all ones.
+TOP_BITS = bytes(b & 0x7f for b in range(256))
+
+
+def finite_floats(data):
+    """True if no little-endian float32 in data is infinite or NaN.
+
+    A pack holds hundreds of millions of them. A Python step for each took half a minute before
+    every launch. Only a number of 2**127 or more has 0x7f in the low bits of its top byte, so
+    look at those bytes together and read the numbers themselves only where one shows up.
+    """
+    if b"\x7f" not in bytes(memoryview(data)[3::4]).translate(TOP_BITS):
+        return True
+    return all(math.isfinite(v) for v, in struct.iter_unpack("<f", data))
+
+
+def indices_below(data, limit):
+    """True if every little-endian uint32 in data is less than limit."""
+    if sys.byteorder == "little" and len(data):
+        return max(memoryview(data).cast("I")) < limit
+    return all(i < limit for i, in struct.iter_unpack("<I", data))
+
+
 def probe(*args):
     if not shutil.which(args[0]):
         return None
@@ -430,9 +453,8 @@ def check_pack(directory):
                 ensure(magic == b"KWM1" and stride == 14 and 0 < nv == part["vertices"] and
                        0 < ni == part["indices"] and ni % 3 == 0 and len(payload) == 16 + 56*nv + 4*ni,
                        "Invalid geometry layout")
-                ensure(all(i < nv for i, in struct.iter_unpack("<I", memoryview(payload)[16+56*nv:])), "Invalid index")
-                ensure(all(math.isfinite(v) for v, in struct.iter_unpack("<f", memoryview(payload)[16:16+56*nv])),
-                       "Non-finite geometry")
+                ensure(indices_below(memoryview(payload)[16+56*nv:], nv), "Invalid index")
+                ensure(finite_floats(memoryview(payload)[16:16+56*nv]), "Non-finite geometry")
                 if material == "water":
                     check_water(payload, nv, seams)
                 paths.add(path)
