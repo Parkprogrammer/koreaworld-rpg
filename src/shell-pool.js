@@ -94,20 +94,6 @@ function rebaseIndices(dst, src, base, start, end) {
   for (let i = start; i < end; i++) dst[i] = src[i] + base;
 }
 
-// A sorted tile has its own array. Put the page offsets there without
-// another set of indices, in the same slices as the other tile uploads.
-function offsetPart(a, base, start, end) {
-  for (let i = start; i < end; i++) a[i] += base;
-}
-function* pageIndices(dst, src, base, sliced) {
-  const n = src.length, step = sliced ? STEP * 3 : Math.max(1, n);
-  for (let j = 0; j < n; j += step) {
-    if (src === dst) offsetPart(src, base, j, Math.min(n, j + step));
-    else rebaseIndices(dst, src, base, j, Math.min(n, j + step));
-    if (j + step < n) yield;
-  }
-}
-
 // Phone memory (2026-12-22, phone setting at Gangnam): the pages held 210 MB of GPU buffers for 34 MB of tiles, four of them
 // empty since a shadow setting change at start, and iOS reloads the page when memory runs out. Phones get half-size pages
 // (one wall page still holds Gangnam), and a page left empty for EMPTY_MS is released; the next tile there makes a new one.
@@ -494,7 +480,13 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     const result = yield* runs(pos, idx, flat, true);
     // Both terrain sorters return a new Uint32Array. The bounds above
     // needed local indices. Now offset it in place, still in slices.
-    if (flat && vs) yield* pageIndices(result[0], result[0], vs, true);
+    if (flat && vs) {
+      const a = result[0], n = a.length;
+      for (let j = 0; j < n; j += STEP * 3) {
+        rebaseIndices(a, a, vs, j, Math.min(n, j + STEP * 3));
+        if (j + STEP * 3 < n) yield;
+      }
+    }
     return result;
   }
   function cutLater() {
@@ -586,7 +578,13 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
         indices = new Uint32Array(indexBuffer(size), 0, ni);
         if (urgent) yield;
       }
-      if (pooled || vs) yield* pageIndices(indices, src, vs, sliced);
+      if (pooled || vs) {
+        const step = sliced ? STEP * 3 : Math.max(1, ni);
+        for (let j = 0; j < ni; j += step) {
+          rebaseIndices(indices, src, vs, j, Math.min(ni, j + step));
+          if (j + step < ni) yield;
+        }
+      }
       const norm = pack.norm && (pack.packed || (yield* packNormals(pack.norm, sliced)));
       pack.packed = null;
       const mine = f => !!spare?.includes(f) && whole(pack[f]) && !(wait && f === 'pos');
