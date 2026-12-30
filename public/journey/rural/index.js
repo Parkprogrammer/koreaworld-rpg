@@ -34,6 +34,22 @@ const messages = {
 // across that close, without reserving any goods or adding another save key.
 const pending = new WeakMap();
 
+// A failed import is cached for this document. Change the panel URL only
+// on a manual retry, keeping the import map's content key at the end.
+let radioAttempt = 0;
+async function loadRadio() {
+  const attempt = radioAttempt;
+  try {
+    if (!attempt) return await import('./radio/panel.js');
+    const url = new URL(import.meta.resolve?.('./radio/panel.js') ?? './radio/panel.js', import.meta.url);
+    url.search = '?retry=' + attempt + (url.search && '&' + url.search.slice(1));
+    return await import(url.href);
+  } catch (error) {
+    if (radioAttempt === attempt) radioAttempt++;
+    throw error;
+  }
+}
+
 export function mount(root, ctx) {
   const t = key => ctx.t(key);
   const ui = view(root, t);
@@ -317,7 +333,7 @@ export function mount(root, ctx) {
     const owner = ctx.active();
     opening = true;
     try {
-      const module = radio ? await import('./radio/panel.js') : await import('./villages/view.js');
+      const module = radio ? await loadRadio() : await import('./villages/view.js');
       if (!alive || ctx.current?.() === false || owner !== ctx.active() || busy) return;
       guide = module.mount(root, ui, ctx, () => {
         guide?.();
